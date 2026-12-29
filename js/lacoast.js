@@ -387,7 +387,7 @@ function* laBuildPier(W) {
       RP.stalls.forEach((st, i) => {
         const x = st.x, z = st.stallZ, col = new THREE.MeshStandardMaterial({ color: stallCols[i], roughness: 0.6 });
         stands.push({ file: i === 1 ? 'tackle-stand.glb' : 'pier-stand.glb', color: stallCols[i], x, y: Y, z, w: 8, h: 4.8, d: 4.5 });
-        { const q = laPierPt({ x: x + 0.7, y: Y + 0.13, z: z + 1.35 }); (W.servers = W.servers || []).push({ x: q.x, y: Y + 0.13, z: q.z, yaw: laPierYaw(0), k: [5, 10, 0][i] }); }
+        { const q = laPierPt({ x: x + 0.7, y: Y + 0.13, z: z + 1.35 }); (W.servers = W.servers || []).push({ x: q.x, y: Y + 0.13, z: q.z, yaw: laPierYaw(0), k: [5, 10, 0][i], lamp: laStandLamp(g, stands[stands.length - 1], true) }); }
         { const q = laPierPt({ x, y: Y, z: z + 4.4 }); (W.poolSpots = W.poolSpots || []).push({ x: q.x, y: Y, z: q.z, size: 10, k: 1 }); }
         const stSg = laPolSignNight(W, stallNames[i], 5.2, 0.65, { bg: '#ffffff', fg: '#1e293b', on: 0.9, day: 0 }); stSg.position.set(x, Y + 5.46, z + 2.6); g.add(stSg);
         laBox(g, 5.4, 0.78, 0.07, col, x, Y + 5.46, z + 2.55);   // (its board up on the roof's front edge: between roof and awning half of the name was hidden)
@@ -1198,7 +1198,7 @@ function laBuildAmusements(W) {
         // (two west of the arcade's door, one east of it: the way in stays open)
         const x = i < 2 ? doorX - 13 - (1 - i) * 12 : doorX + 13, c = new THREE.MeshStandardMaterial({ color: col, roughness: 0.6 });
         stands.push({ file: 'food-stall.glb', color: col, x, y: 0.1, z: sz, w: 10, h: 5, d: 5 });
-        (W.servers = W.servers || []).push({ x: x + 0.8, y: 0.23, z: sz + 1.55, yaw: 0, k: [2, 7, 6][i] });
+        (W.servers = W.servers || []).push({ x: x + 0.8, y: 0.23, z: sz + 1.55, yaw: 0, k: [2, 7, 6][i], lamp: laStandLamp(g, stands[stands.length - 1], true) });
         laBox(g, 7.4, 1.05, 0.07, c, x, 5.88, sz + 2.76);
         const sg = laPolSignNight(W, label, 7, 0.9, { bg: '#ffffff', fg: '#' + ((col >> 1) & 0x7f7f7f).toString(16).padStart(6, '0'), family: 'Arial Black, Arial, sans-serif', on: 0.9, day: 0 }); sg.position.set(x, 5.88, sz + 2.81); g.add(sg);   // (its board on the roof's edge, over the awning)
         W.stalls.push({ x, z: sz + 4.1, label, food, price });
@@ -1207,14 +1207,14 @@ function laBuildAmusements(W) {
       W.tables = [];
       for (let i = 0; i < 6; i++) {
         const x = lot.x0 + 7 + (i % 3) * 13, z = sz + 10 + Math.floor(i / 3) * 7.5;
-        laCyl(g, 0.9, 0.9, 0.08, M.white, x, 1.1, z, 16); laCyl(g, 0.08, 0.08, 1.1, M.steel, x, 0.55, z, 8);
-        laCyl(g, 0.04, 0.04, 2.8, M.steel, x, 2.4, z, 6);
+        laCyl(g, 0.04, 0.04, 3.5, M.steel, x, 2.0, z, 6);
         const um = new THREE.Mesh(new THREE.ConeGeometry(2.0, 0.65, 10), new THREE.MeshStandardMaterial({ color: [0x0ea5e9, 0xf97316, 0x10b981][i % 3], roughness: 0.6, side: THREE.DoubleSide }));
         um.position.set(x, 3.8, z); um.castShadow = true; g.add(um);
-        [-1, 1].forEach(sd => intChairLA(g, x + sd * 1.4, z, sd > 0 ? -Math.PI / 2 : Math.PI / 2));
-        W.tables.push({ x, z });
+        [-1, 1].forEach(sd => intChairLA(g, x + sd * LA_TABLE.cafe.at, z, sd > 0 ? -Math.PI / 2 : Math.PI / 2));
+        W.tables.push({ x, y: LA_CURB + 0.06, z });
       }
       laMergeStatic(g);
+      laTables(g, 'cafe', W.tables);
       W.group.add(g);
       // string lights over the plaza (its posts either side of the arcade's door)
       const pts = []; for (let x = doorX - 4 - 8 * Math.floor((doorX - 5 - lot.x0) / 8); x <= lot.x1 - 1; x += 8) pts.push({ x, y: 0, z: sz + 7.5 });
@@ -1226,13 +1226,71 @@ function laBuildAmusements(W) {
       laPlace(W, 'foodStalls', 'the food stalls', { x: W.stalls[1].x, z: W.stalls[1].z + 2.8, y: LA_CURB });
     }
 
+// Pieces of models ({ g: geometry, m: where, rgb }) as one drawing in g, each its own colour in it if colours
+function laJoinParts(g, name, parts, mat, colours, shadow = false) {
+      const pos = [], nor = [], col = [], idx = [], v = new THREE.Vector3(), N = new THREE.Matrix3();
+      parts.forEach(({ g: geo, m, rgb }) => { const p = geo.attributes.position, n = geo.attributes.normal, b = pos.length / 3; N.getNormalMatrix(m);
+        for (let k = 0; k < p.count; k++) { v.fromBufferAttribute(p, k).applyMatrix4(m); pos.push(v.x, v.y, v.z); v.fromBufferAttribute(n, k).applyMatrix3(N).normalize(); nor.push(v.x, v.y, v.z); if (colours) col.push(...rgb); }
+        if (geo.index) for (let k = 0; k < geo.index.count; k++) idx.push(b + geo.index.getX(k)); else for (let k = 0; k < p.count; k++) idx.push(b + k); });
+      const G = new THREE.BufferGeometry(); G.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); G.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3)); if (colours) G.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); G.setIndex(idx);
+      const o = new THREE.Mesh(G, mat); o.name = name; o.userData.laKeep = o.userData.realModel = true; o.castShadow = shadow && !(typeof laLowShadows === 'function' && laLowShadows()); o.receiveShadow = true; o.layers.enable(LA_LAYER); g.add(o); return o;
+    }
+// The tables people eat at out of doors (tools/blender/buildings/la_tables.py), plain ones where they stand until the file is in, then all of one place in one
+// drawing (p.row: laTableSeat keeps the lens from fading the one he sits at). kind 'picnic' (lies along x) or 'cafe'; spots: [{ x, y (the ground there), z }]. LA_TABLE, in units from the ground and the middle: the top, the half
+// of it towards him, the bench or chair, and how far along a picnic bench he sits (near its open end)
+const LA_TABLE = { picnic: { top: 0.762 * LA_U, half: 0.3556 * LA_U, bench: 0.457 * LA_U, at: 0.66 * LA_U, end: 0.9145 * LA_U, along: 0.78 * LA_U }, cafe: { top: 0.75 * LA_U, half: 0.441 * LA_U, bench: 0.69, at: 1.1, by: 0.85 } };
+let laTablePaint = null;
+function laTables(g, kind, spots) {
+      const T = LA_TABLE[kind], M = laMaterials(), old = new THREE.Group(); old.userData.laKeep = true; g.add(old);
+      spots.forEach(p => {
+        if (kind === 'cafe') { laCyl(old, T.half, T.half, 0.05, M.white, p.x, p.y + T.top - 0.025, p.z, 16); laCyl(old, 0.05, 0.05, T.top, M.steel, p.x, p.y + T.top / 2, p.z, 8); return; }
+        laBox(old, T.end * 2, 0.06, T.half * 2, M.boardwalk, p.x, p.y + T.top - 0.03, p.z);
+        [-1, 1].forEach(s => { laBox(old, T.end * 2, 0.06, 0.44, M.boardwalk, p.x, p.y + T.bench - 0.03, p.z + s * 0.622 * LA_U); laBox(old, 0.1, T.top, T.half * 2, M.boardwalk, p.x + s * 0.9, p.y + T.top / 2, p.z); });
+      });
+      if (typeof laItemGlb !== 'function') return;
+      laItemGlb(`../la-stands/${kind}-table.glb`).then(root => {
+        if (!root || !old.parent || !laIsLive(old)) return;
+        const parts = [], at = new THREE.Matrix4(); root.updateMatrixWorld(true); at.makeScale(LA_U, LA_U, LA_U);
+        root.traverse(o => { if (o.isMesh) parts.push({ g: o.geometry, m: new THREE.Matrix4().multiplyMatrices(at, o.matrixWorld), rgb: o.material.color.toArray() }); });
+        if (!laTablePaint) { laTablePaint = new THREE.MeshStandardMaterial({ color: 0xffffff, vertexColors: true, roughness: 0.7 }); if (typeof matchRendererEncoding === 'function') matchRendererEncoding(laTablePaint); }
+        g.remove(old); old.traverse(o => { if (o.isMesh) o.geometry.dispose(); });
+        const one = laJoinParts(g, 'la-tables', parts, laTablePaint, true, true), row = new THREE.InstancedMesh(one.geometry, laTablePaint, spots.length); g.remove(one);
+        spots.forEach((p, i) => { row.setMatrixAt(i, at.makeTranslation(p.x, p.y, p.z)); p.row = row; }); row.instanceMatrix.needsUpdate = true;
+        row.name = one.name; Object.assign(row.userData, one.userData); row.castShadow = one.castShadow; row.receiveShadow = true; row.layers.mask = one.layers.mask; row.computeBoundingSphere(); g.add(row);
+      });
+    }
+
+// After dark the light of the lamps over a hatch, on what is painted with mat: worked out in its own colouring (how near, how it faces the lamp), no lamp of the
+// renderer's. lamps: up to three { g, a, b }, each a tube from a to b in the frame of g, where the lamp is drawn. (Counters and cooks stood black before a wall
+// that shone by itself)
+const LA_HATCH = { on: 2.2, truck: 0.9, near: 1.5, far: 5.5, color: [1.0, 0.80, 0.55] };
+function laHatchLight(W, mat, lamps, on = LA_HATCH.on) {
+      const n = lamps.length, V = () => Array.from({ length: n }, () => new THREE.Vector3()), U = { laHatchA: { value: V() }, laHatchB: { value: V() }, laHatchO: { value: new THREE.Vector3() }, laHatchOn: { value: 0 } }; let placed = false;
+      const place = () => { lamps.forEach((l, i) => { l.g.updateWorldMatrix(true, false); U.laHatchA.value[i].fromArray(l.a).applyMatrix4(l.g.matrixWorld); U.laHatchB.value[i].fromArray(l.b).applyMatrix4(l.g.matrixWorld); }); const o = U.laHatchO.value.copy(U.laHatchA.value[0]); [...U.laHatchA.value, ...U.laHatchB.value].forEach(v => v.sub(o)); placed = true; };
+      const was = mat.onBeforeCompile, key = mat.customProgramCacheKey ? mat.customProgramCacheKey.bind(mat) : () => '', of = key();
+      mat.onBeforeCompile = function (sh, r) {
+        if (was) was.call(this, sh, r); Object.assign(sh.uniforms, U);
+        sh.vertexShader = 'uniform vec3 laHatchO;\nvarying vec3 vHatch;\n' + sh.vertexShader.replace('#include <project_vertex>', '#include <project_vertex>\n\tvHatch = ( modelMatrix * vec4( transformed, 1.0 ) ).xyz - laHatchO;');
+        sh.fragmentShader = `uniform vec3 laHatchA[ ${n} ];\nuniform vec3 laHatchB[ ${n} ];\nuniform float laHatchOn;\nvarying vec3 vHatch;\n` + sh.fragmentShader.replace('#include <lights_fragment_end>', `#include <lights_fragment_end>
+	if ( laHatchOn > 0.01 ) { vec3 hN = inverseTransformDirection( normal, viewMatrix ); float hL = 0.0;
+		for ( int i = 0; i < ${n}; i ++ ) { vec3 hD = laHatchB[ i ] - laHatchA[ i ]; hD = laHatchA[ i ] + hD * clamp( dot( vHatch - laHatchA[ i ], hD ) / dot( hD, hD ), 0.0, 1.0 ) - vHatch; float hR = length( hD ); hL += max( dot( hN, hD ) / max( hR, 0.05 ), 0.0 ) * ( 1.0 - smoothstep( ${LA_HATCH.far.toFixed(1)} * 0.4, ${LA_HATCH.far.toFixed(1)}, hR ) ) / ( 1.0 + hR * hR / ${(LA_HATCH.near * LA_HATCH.near).toFixed(3)} ); }
+		reflectedLight.directDiffuse += laHatchOn * hL * vec3( ${LA_HATCH.color.map(c => c.toFixed(2)).join(', ')} ) * BRDF_Lambert( diffuseColor.rgb ); }`);
+      };
+      mat.customProgramCacheKey = () => `laHatch${n}|${of}`;
+      (W.nightMats = W.nightMats || []).push({ mat: { set night(v) { if (v > 0 && !placed) place(); U.laHatchOn.value = v; } }, on: on * Math.PI, day: 0, prop: 'night' });
+      return mat;
+    }
+
 // The kiosks with their hatches (tools/blender/buildings/food_stall.py): plain boxes where they stand until the files are in, then all of one place
 // joined into a few drawings: what is painted (every part its own colour in it), the lamps, the lit lining, the small things inside. list: [{ file, color, x, y, z, w, h, d }]
 const LA_STAND_NEAR = 40;   // units past the last of them (25 m)
+// (its two lamps, as drawn: the tube under the roof, and front: the one over the counter, which falls on the face of who serves)
+const laStandLamp = (g, q, front = false) => { const y = q.y + (front ? 2.27 * LA_U : q.h - 0.2 * LA_U), z = q.z + q.d / 2 + (front ? 0.05 : -0.55) * LA_U; return { g, a: [q.x - 0.33 * q.w, y, z], b: [q.x + 0.33 * q.w, y, z] }; };
 function laStands(W, g, list, lamp) {
       const old = new THREE.Group(), white = laMaterials().white; old.userData.laKeep = true; g.add(old);
       list.forEach(q => { laBox(old, q.w, q.h, q.d, white, q.x, q.y + q.h / 2, q.z); laBox(old, q.w + 0.6, 0.2, q.d + 0.6, white, q.x, q.y + q.h + 0.1, q.z); });
-      const inside = laPolNightMat(W, { color: 0xf3e6cd, emissive: 0xffdca0, on: 0.5, day: 0.16, roughness: 0.8 });
+      const inside = laPolNightMat(W, { color: 0xf3e6cd, emissive: 0xffdca0, on: 0.1, day: 0.16, roughness: 0.8, metalness: 0 }), lamps = list.map(q => laStandLamp(g, q));
+      laHatchLight(W, inside, lamps);
       if (typeof laItemGlb !== 'function') return;
       Promise.all(list.map(q => laItemGlb('../la-stands/' + q.file))).then(roots => {
         if (roots.some(r => !r) || !old.parent || !laIsLive(old)) return;
@@ -1243,15 +1301,8 @@ function laStands(W, g, list, lamp) {
           if (own) tint.set(q.color).convertSRGBToLinear(); else tint.copy(o.material.color);
           P[n === 'StallGlow' ? 'lamp' : n === 'StallInside' ? 'inside' : o.parent && o.parent.name === 'fit' ? 'fit' : 'paint'].push({ g: o.geometry, m: M.clone().multiplyMatrices(at, o.matrixWorld), rgb: tint.toArray() });
         }); });
-        const add = (parts, mat, colours, shadow = false) => {
-          const pos = [], nor = [], col = [], idx = [], v = new THREE.Vector3(), N = new THREE.Matrix3();
-          parts.forEach(({ g: geo, m, rgb }) => { const p = geo.attributes.position, n = geo.attributes.normal, b = pos.length / 3; N.getNormalMatrix(m);
-            for (let k = 0; k < p.count; k++) { v.fromBufferAttribute(p, k).applyMatrix4(m); pos.push(v.x, v.y, v.z); v.fromBufferAttribute(n, k).applyMatrix3(N).normalize(); nor.push(v.x, v.y, v.z); if (colours) col.push(...rgb); }
-            if (geo.index) for (let k = 0; k < geo.index.count; k++) idx.push(b + geo.index.getX(k)); else for (let k = 0; k < p.count; k++) idx.push(b + k); });
-          const G = new THREE.BufferGeometry(); G.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); G.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3)); if (colours) G.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); G.setIndex(idx);
-          const o = new THREE.Mesh(G, mat); o.name = 'la-stands'; o.userData.laKeep = o.userData.realModel = true; o.castShadow = shadow && !(typeof laLowShadows === 'function' && laLowShadows()); o.receiveShadow = true; o.layers.enable(LA_LAYER); g.add(o); return o;
-        };
-        const paint = new THREE.MeshStandardMaterial({ color: 0xffffff, vertexColors: true, roughness: 0.65 }); if (typeof matchRendererEncoding === 'function') matchRendererEncoding(paint);
+        const add = (parts, mat, colours, shadow) => laJoinParts(g, 'la-stands', parts, mat, colours, shadow);
+        const paint = new THREE.MeshStandardMaterial({ color: 0xffffff, vertexColors: true, roughness: 0.65 }); if (typeof matchRendererEncoding === 'function') matchRendererEncoding(paint); laHatchLight(W, paint, lamps);
         g.remove(old); old.traverse(o => { if (o.isMesh) o.geometry.dispose(); });
         add(P.paint, paint, true, true); const lit = [add(P.lamp, lamp, false), add(P.inside, inside, false)];
         // (the jars, the drawers' lines, the board's letters: shown from near only)
@@ -1337,14 +1388,12 @@ async function laSnack(W) {
       await laTake(laItemModel({ name: st.food, model: st.food, color: 0xd97706 }), new THREE.Vector3(st.x + LA_ORIGIN.x, 1.7, st.z - 1.0 + LA_ORIGIN.z), { served: true });
       const tb = W.tables[Math.floor(Math.random() * W.tables.length)];
       // (along the stalls' row, then straight down beside the table column: clear of the chairs)
-      await laWalkLocal([{ x: tb.x - 2.3, z: st.z }, { x: tb.x - 2.3, z: tb.z + 0.85 }, { x: tb.x - 1.45, z: tb.z + 0.85 }]);
+      await laWalkLocal([{ x: tb.x - 2.3, z: st.z }, { x: tb.x - 2.3, z: tb.z + LA_TABLE.cafe.by }, { x: tb.x - LA_TABLE.cafe.at, z: tb.z + LA_TABLE.cafe.by }]);
       // (on and off the chair from beside it: from behind he went through its back)
-      const stood = { ...indoorTrip.pos };
-      laFace(Math.PI / 2);
-      await laTakeSeat({ x: tb.x - 1.4 + LA_ORIGIN.x, y: LA_CURB + 0.06 + 0.69 - (KELO_LEG_Y - KELO_THIGH_R), z: tb.z + LA_ORIGIN.z });
+      const seat = await laTableSeat(laChairAt(tb, Math.PI / 2));
       await laWait(700);
-      await laEatIt(st.food, { seated: true, key: 'la.stall.meal', t0, lines: [`Mmm, ${st.food} by the ocean.`, 'Mm.', 'A bite, a look at the sea.', 'Good stuff.'], done: () => laEatTreat({ fill: 18 }) });
-      await laLeaveSeat(stood);
+      await laEatIt(st.food, { seated: true, table: seat, key: 'la.stall.meal', t0, lines: [`Mmm, ${st.food} by the ocean.`, 'Mm.', 'A bite, a look at the sea.', 'Good stuff.'], done: () => laEatTreat({ fill: 18 }) });
+      await seat.up();
       // (out between the table columns to the stalls' row, then along it: never across the chairs)
       const fd = W.places.foodStalls.door;
       await laWalkLocal([{ x: tb.x - 2.3, z: tb.z + 0.85 }, { x: tb.x - 2.3, z: fd.z }, { x: fd.x, z: fd.z }]);
@@ -1390,7 +1439,7 @@ function laLemonadeCup() {
 // mouth). Gives what clears the cup away again
 const LA_SPOON = { long: 0.11, every: 4.6 };   // m; s a spoonful
 async function laCupAndSpoon(tb) {
-      const at = new THREE.Vector3(tb.x + LA_ORIGIN.x, 1.08, tb.z - 0.42 + LA_ORIGIN.z), cup = carriedObject; if (!cup) return null;
+      const at = new THREE.Vector3(tb.x + LA_ORIGIN.x, tb.y + LA_TABLE.cafe.top, tb.z - 0.42 + LA_ORIGIN.z), cup = carriedObject; if (!cup) return null;
       await new Promise(done => { setCarriedObject(null, 0, { to: at.clone(), placed: done }); setTimeout(done, 4000); });
       if (typeof keloHandoffSettled === 'function') await keloHandoffSettled();
       const u = 1.6, ice = [], wood = []; cup.traverse(o => { const n = (o.isMesh && o.material && o.material.name) || ''; if (/mint|chip/.test(n)) ice.push([o, o.scale.y]); else if (/spoon/.test(n)) wood.push(o); });
@@ -1416,7 +1465,7 @@ async function laCupAndSpoon(tb) {
       };
       wood.forEach(o => { o.visible = false; }); setKeloReach(reach, 10 * 60000, { held: true }); laWorld.ticks.push(lay);
       const sip = k => { left = 1 - k; ice.forEach(([o, s]) => { o.scale.y = s * (1 - 0.6 * k); }); };
-      const clear = () => { clearKeloReach(reach); const i = laWorld ? laWorld.ticks.indexOf(lay) : -1; if (i >= 0) laWorld.ticks.splice(i, 1); if (spoon.parent) spoon.parent.remove(spoon); [stick, blade, dab].forEach(o => o.geometry.dispose()); mat.dispose(); dab.material.dispose(); wood.forEach(o => { o.visible = true; }); if (cup.parent && cup !== carriedObject) keloHandoffStow(cup); };
+      const clear = next => { clearKeloReach(reach); if (next) setKeloReach(next, 20 * 60000, { held: true }); const i = laWorld ? laWorld.ticks.indexOf(lay) : -1; if (i >= 0) laWorld.ticks.splice(i, 1); if (spoon.parent) spoon.parent.remove(spoon); [stick, blade, dab].forEach(o => o.geometry.dispose()); mat.dispose(); dab.material.dispose(); wood.forEach(o => { o.visible = true; }); if (cup.parent && cup !== carriedObject) keloHandoffStow(cup); };
       return { sip, clear };
     }
 // Pier Lemonade Stand: fresh-squeezed lemonade for hydration + happiness
@@ -1597,12 +1646,12 @@ function laBeachIceCream(W, fx, z, Wd, D) {
       const tables = [];
       [-6, 6].forEach((dz, k) => {
         const tp = laShopToLocal({ g }, dz, 5.4), tg = new THREE.Group();
-        laCyl(tg, 0.75, 0.75, 0.06, white, tp.x, 1.05, tp.z, 14); laCyl(tg, 0.06, 0.06, 1.0, M.steel, tp.x, 0.55, tp.z, 6); laCyl(tg, 0.04, 0.04, 2.6, M.steel, tp.x, 2.1, tp.z, 6);
+        laCyl(tg, 0.04, 0.04, 3.0, M.steel, tp.x, 1.75, tp.z, 6);
         const um = new THREE.Mesh(new THREE.ConeGeometry(1.7, 0.5, 10), new THREE.MeshStandardMaterial({ color: k ? 0x7dd3fc : 0xf9a8d4, roughness: 0.6, side: THREE.DoubleSide }));
         um.position.set(tp.x, 3.3, tp.z); tg.add(um);
-        intChairLA(tg, tp.x, tp.z - 1.3, 0); intChairLA(tg, tp.x, tp.z + 1.3, Math.PI);
+        intChairLA(tg, tp.x, tp.z - LA_TABLE.cafe.at, 0); intChairLA(tg, tp.x, tp.z + LA_TABLE.cafe.at, Math.PI);
         W.group.add(tg);
-        tables.push(tp);
+        tp.y = LA_CURB + 0.06; tables.push(tp); laTables(tg, 'cafe', [tp]);
       });
       return { id: 'iceCream', name: 'Boardwalk Ice Cream', lightAt: { x: 0, z: -7, y: 5.4 }, g, custom: true, door: { x: 0, z: 1.0 }, entryIn: { x: 0, z: 1.0 }, tables,
         catalog: [
@@ -1633,17 +1682,13 @@ async function laEatIceCream(W) {
       await laTake(treat, new THREE.Vector3(win.x + LA_ORIGIN.x, 1.1, win.z + LA_ORIGIN.z), { served: true });
       const tb = s.tables[Math.floor(Math.random() * s.tables.length)];
       // to the chair on the north side of the table (it faces the table, +z), then sit
-      const seat = { x: tb.x, z: tb.z - 1.3 }, before = { x: tb.x - 1.25, z: tb.z - 1.3 };
+      const before = { x: tb.x - LA_TABLE.cafe.by, z: tb.z - LA_TABLE.cafe.at };
       await laWalkLocal([{ x: before.x, z: before.z, y: LA_CURB }]);
-      laFace(0);
-      indoorTrip.pos.x = seat.x + LA_ORIGIN.x; indoorTrip.pos.z = seat.z + LA_ORIGIN.z; indoorTrip.pos.y = LA_CURB + 0.06 + 0.69 - (KELO_LEG_Y - KELO_THIGH_R);
-      indoorTrip.pose = () => keloAction('sit');
+      const seat = await laTableSeat(laChairAt(tb, 0));
       const cup = it.id === 'bi-mint' ? await laCupAndSpoon(tb) : null;
       state.speechBubble = 'Cold! Sweet! Perfect.';
-      try { await laEatIt(it.name, { seated: true, drink: it.id === 'bi-float', key: 'la.snack', t0, cup, lines: ['Before it melts…', it.id === 'bi-mint' ? 'Mm, mint.' : it.id === 'bi-float' ? 'Fizzy!' : 'Mm, strawberry.'], done: () => laEatTreat(it) }); } finally { if (cup) cup.clear(); }
-      indoorTrip.pose = null;
-      indoorTrip.pos.x = before.x + LA_ORIGIN.x; indoorTrip.pos.z = before.z + LA_ORIGIN.z; indoorTrip.pos.y = LA_CURB;
-      await laWait(1200);
+      try { await laEatIt(it.name, { seated: true, table: seat, drink: it.id === 'bi-float', key: 'la.snack', t0, cup, lines: ['Before it melts…', it.id === 'bi-mint' ? 'Mm, mint.' : it.id === 'bi-float' ? 'Fizzy!' : 'Mm, strawberry.'], done: () => laEatTreat(it) }); } finally { if (cup) cup.clear(seat.reach); }
+      await seat.up();
       // back the way he came (round the chair), to the shop's door on the walk
       await laWalkLocal([P(-3.6, 2.0), P(0, 3.6)]);
     }

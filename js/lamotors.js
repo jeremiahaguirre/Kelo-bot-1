@@ -481,8 +481,11 @@ function laBusModel(color = 0xf8fafc, stripe = 0x1d4ed8) {
 // A food truck (a step van with a kitchen body, e.g. a 20 ft / 6.1 m one: 6.1 m long, 2.4 m wide, 3.2 m high,
 // 0.8 m wheels on a 3.7 m wheelbase), length along x, the serving window on its left (-z). glow: the window's
 // lit material. Paint weathered like the cars.
-function laFoodTruckModel(color, glow) {
-      const g = new THREE.Group(), M = laCarMats(), paint = laCarPaint(color), white = laCarPaint(0xf1f5f9);
+// (the lamp over its hatch, from end to end, in units of the truck: tools/blender/la-vehicles/foodtruck.py)
+const LA_TRUCK_LAMP = [[-1.85 * 1.6, 2.48 * 1.6, -1.125 * 1.6], [-0.15 * 1.6, 2.48 * 1.6, -1.125 * 1.6]];
+function laFoodTruckModel(color, glow, world = null) {
+      const g = new THREE.Group(), M = laCarMats(), paint = laCarPaint(color), white = laCarPaint(0xf1f5f9), cloth = new THREE.MeshStandardMaterial({ color, roughness: 0.92 });
+      cloth.userData.laNoShare = true; cloth.userData.finish = 'canvas';
       const L = 9.76, W = 3.84, H = 5.12, cl = 0.4, R = 0.64, hw = W / 2;
       const shell = new THREE.Group();
       shell.userData.laKeep = true;
@@ -506,10 +509,11 @@ function laFoodTruckModel(color, glow) {
       laLoadVehicleGlb('food-truck.glb').then(root => {
         if (!root || !laIsLive(g) || !shell.parent) return;
         const U = typeof LA_U === 'number' ? LA_U : 1.6;
-        const own = new Map(), mesh = laCloneVehicleGlb(root, 'Body', U, { TruckPaint: paint, TruckCab: white, ServingGlow: glow, TruckHead: M.head }, own);
+        const own = new Map(), mesh = laCloneVehicleGlb(root, 'Body', U, { TruckPaint: paint, TruckCab: white, ServingGlow: glow, TruckHead: M.head, TruckCloth: cloth }, own);
         if (!mesh) return;
         laDisposeTempShell(shell, [paint, white, glow]);
-        laJoinRest(mesh, root, 'Body', [paint, white, glow], null);
+        const rest = laJoinRest(mesh, root, 'Body', [paint, white, glow, cloth], null);
+        if (rest && world && typeof laHatchLight === 'function') laHatchLight(world, rest.material, [{ g, a: LA_TRUCK_LAMP[0], b: LA_TRUCK_LAMP[1] }], LA_HATCH.truck);
         g.add(mesh);
         laGlbWheels(g, root, U, own, laStandingWheels(g, tyres));
         g.userData.blenderModel = 'food-truck.glb';

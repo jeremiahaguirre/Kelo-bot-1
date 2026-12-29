@@ -1,0 +1,8 @@
+// 1: seated and eating, where his knees, feet, hands and the food are: u ahead of his root, and over the floor (FLOOR)
+await enter(false); const W = laWorld; state.wallet.balance = 300; const jl = laJobLeft; laJobLeft = (k, t) => Math.min(jl(k, t), 15000); const V = new THREE.Vector3(), B3 = new THREE.Box3();
+let on = '', R = {}; const rec = (n, v, fl) => { const k = keloGroup.position, a = keloGroup.rotation.y, f = (v.x - k.x) * Math.sin(a) + (v.z - k.z) * Math.cos(a), h = v.y - fl, r = R[n] = R[n] || [9, -9, 9, -9]; r[0] = Math.min(r[0], f); r[1] = Math.max(r[1], f); r[2] = Math.min(r[2], h); r[3] = Math.max(r[3], h); };
+setInterval(() => { if (!on || !/^(Eating|Drinking|Having)/.test(state.moodTitle || '')) return; const fl = on === "truck" ? 0.215 : LA_CURB + 0.06; keloGroup.updateWorldMatrix(true, true);
+  for (const [n, o] of [['hip', keloLeftLeg], ['knee', keloLeftKnee], ['foot', keloLeftFoot], ['handR', keloRightHand], ['handL', keloLeftHand], ['mouth', keloMouth]]) rec(n, o.getWorldPosition(V), fl);
+  if (carriedObject) { B3.setFromObject(carriedObject); rec('foodlow', V.set((B3.min.x + B3.max.x) / 2, B3.min.y, (B3.min.z + B3.max.z) / 2), fl); rec('foodtop', V.setY(B3.max.y), fl); keloRightHand.getWorldPosition(V); R.gap = [Math.max(R.gap ? R.gap[0] : 0, B3.distanceToPoint(V))]; } }, 100);
+for (const [n, id, f] of [['truck', 'parkTrucks', laParkFood], ['stall', 'foodStalls', laSnack], ['ice', 'iceCream', laEatIceCream], ['cafe', 'cafe', laCoffee]]) { await near(id); on = n; R = {}; await f(W); on = ''; N('NOTE', n, JSON.stringify(R, (k, v) => typeof v === 'number' ? +v.toFixed(2) : v)); }
+window.__over = true; return 'measured';

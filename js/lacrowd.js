@@ -197,7 +197,10 @@ function laBuildCrowd(W) {
         // somebody at every hatch: the pier's stands, the food stalls, the park's trucks ({ x, y, z, yaw, k: who })
         (W.servers || []).forEach(s => {
           const p = laMakePerson(s.k, 0.95); if (!p) return;
-          p.root.position.set(s.x, s.y, s.z); p.root.rotation.y = s.yaw; p.idleOnly = p.fixed = p.server = true; p.root.traverse(o => { if (o.isMesh) o.castShadow = false; });   // (under a roof, and small behind a hatch from far off)
+          p.root.position.set(s.x, s.y, s.z); p.root.rotation.y = s.yaw; p.idleOnly = p.fixed = p.server = true; p.root.traverse(o => { if (!o.isMesh) return; o.castShadow = false; if (!s.lamp || !o.isSkinnedMesh) return;
+            // (lit by the lamp over the hatch after dark, in a paint of their own: js/lacoast.js laHatchLight)
+            if (!o.userData.laOwnMaterial) { const m = o.material.clone(); m.defines = Object.assign({}, o.material.defines); m.onBeforeCompile = o.material.onBeforeCompile; m.customProgramCacheKey = o.material.customProgramCacheKey; o.material = m; o.userData.laOwnMaterial = true; }
+            laHatchLight(W, o.material, [s.lamp], s.lampOn); });   // (under a roof, and small behind a hatch from far off)
           if (p.walk) p.walk.weight = 0; if (p.idle) p.idle.weight = 1; p.w = 0;
           W.group.add(p.root); W.crowd.people.push(p);
         });

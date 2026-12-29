@@ -517,6 +517,7 @@ const exploreRoofPoint = new THREE.Vector3();
 function exploreRoofFrame(force) {
       const now = performance.now();
       if (!force && now - exploreRoofFrameAt < 12) return;
+      if (!force && typeof frameFull === 'function' && frameFull('roofs')) { exploreRoofUntil = now; return; }   // (js/scene.js)
       exploreRoofFrameAt = now;
       exploreRoofUntil = now + EXPLORE_ROOF_MS;
       exploreRoofScan(now + EXPLORE_ROOF_SCAN_MS);

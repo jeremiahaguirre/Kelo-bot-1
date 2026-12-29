@@ -3365,7 +3365,7 @@ function findPathNow(from, to) {
 // pathSoon) they go on for PATH_SLICE_MS a frame. A search that is not done yet leaves the question altogether (throw PATH_LATER, as
 // js/driving.js drvAskAhead does); the question is asked again from its beginning in the next frame, with the searches that are done at hand:
 // the very same way comes out. Everybody else gets it at once, as ever.
-const PATH_THROUGH_WATER = Object.freeze([]), PATH_LATER = { later: true }, PATH_SLICE_MS = 6, PATH_WAIT_MS = 2500;
+const PATH_THROUGH_WATER = Object.freeze([]), PATH_LATER = { later: true }, PATH_SLICE_MS = 6, PATH_STAND_MS = 12, PATH_WAIT_MS = 2500;   // (standing for it he looks for as long again of each frame: he stood 0.4 to 1.1 s before the longest ways)
 const pathSlow = { on: false, may: false, key: '', got: new Map(), job: null, until: 0, end: -1e9, t0: 0 };
 function pathLater(name, steps) {
       const S = pathSlow;
@@ -3390,12 +3390,12 @@ function pathJobOn() {
     }
 // A question asked over frames: what plan() gives as { r, partial }, or null: not yet, ask again in the next frame with the same key. Longer than
 // PATH_WAIT_MS nobody waits: then the rest at once
-function pathSoon(key, plan) {
+function pathSoon(key, plan, ms = PATH_SLICE_MS) {
       const S = pathSlow, t = performance.now(), partial = currentPathPartial;
       if (S.key !== key) { S.key = key; S.got.clear(); S.job = null; S.t0 = t; S.end = -1e9; }
       if (t - S.end < 4) return null;   // (two of his steps in one frame)
       if (t - S.end > 500) S.t0 = t;   // (left for a while)
-      S.until = t - S.t0 > PATH_WAIT_MS ? Infinity : t + PATH_SLICE_MS; S.on = true;
+      S.until = t - S.t0 > PATH_WAIT_MS ? Infinity : t + ms; S.on = true;
       try {
         for (;;) {
           if (S.job && !pathJobOn()) return null;
@@ -3576,7 +3576,7 @@ function walkWatch(px, pz, dt, goalKey) {
         const partial = currentPathPartial, end = currentPath[currentPath.length - 1] || wp;
         if (pathSlow.may && !state.riding) {
           // (over frames too: he stands against something meanwhile)
-          const from = S.from = S.from || { x: px, z: pz }, got = pathSoon(`stuck ${from.x},${from.z},${end.x},${end.z}`, () => findPath(from, end));
+          const from = S.from = S.from || { x: px, z: pz }, got = pathSoon(`stuck ${from.x},${from.z},${end.x},${end.z}`, () => findPath(from, end), PATH_STAND_MS);
           if (!got) { S.fails = 0; S.secs = WALK_STUCK_SECS; return; }
           S.from = null; currentPath = got.r; currentPathPartial = partial || got.partial;
         } else {
@@ -3671,13 +3671,15 @@ function nextPathDirection(px, pz, target, dt = 0) {
             const same = currentPathKey && !moved && !currentPathPartial && !walkSqueezeTo && currentPath.length > 0 && W.last === there;
             Object.assign(W, { on: true, there, from: at, key, walk: same && !(W.on && W.walk), n: W.n + 1 });
           }
-          const got = pathSoon('way ' + W.n, () => findPath(W.from, goal));
+          const got = pathSoon('way ' + W.n, () => findPath(W.from, goal), W.walk ? PATH_SLICE_MS : PATH_STAND_MS);
           if (!got) { if (!W.walk) { currentPath = []; currentPathPartial = false; return PATH_STAND; } }
           else {
             W.on = false;
             const way = got.r, off = Math.hypot(px - W.from.x, pz - W.from.z), on = q => segmentClear(px, pz, q.x, q.z, goal);
             // (he has gone on a little since: into the way where he is now, else once more from here, standing)
             if (off > 0.05 && !got.partial) while (way.length > 1 && !way[0].door && on(way[1])) way.shift();
+            // (or by the place it was looked for from, a step or two back)
+            if (off > 0.05 && way.length && !on(way[0]) && off < PATH_WAIT_FAR && on(W.from)) way.unshift({ x: W.from.x, z: W.from.z });
             if (off > 0.05 && way.length && !on(way[0])) { Object.assign(W, { on: true, from: at, key, walk: false, n: W.n + 1 }); currentPath = []; currentPathPartial = false; return PATH_STAND; }
             currentPath = way; currentPathPartial = got.partial; currentPathKey = W.key; W.last = there;
             pathDetourNote(at, goal, currentPath);
@@ -3703,7 +3705,7 @@ function nextPathDirection(px, pz, target, dt = 0) {
           // (shut in a pocket something new made round him: he edges out of it sideways, and walks on from there)
           let out;
           if (pathSlow.may && !state.riding) {
-            const W = pathWait, from = W.shut && Math.hypot(W.shut.x - px, W.shut.z - pz) < 0.3 ? W.shut : (W.shut = { x: px, z: pz }), got = pathSoon(`out ${from.x},${from.z},${key}`, () => pathSqueezeOut(from, goal));
+            const W = pathWait, from = W.shut && Math.hypot(W.shut.x - px, W.shut.z - pz) < 0.3 ? W.shut : (W.shut = { x: px, z: pz }), got = pathSoon(`out ${from.x},${from.z},${key}`, () => pathSqueezeOut(from, goal), PATH_STAND_MS);
             if (!got) return PATH_STAND;
             W.shut = null; out = got.r;
           } else out = pathSqueezeOut({ x: px, z: pz }, goal);
@@ -4025,8 +4027,19 @@ function keloMakeClock() {
       };
     }
 
+// Has this frame had its share already? For work that can as well be done in the next one (a model or a shader made ahead, the list of roofs): each
+// kept to its own few ms, and three or four of them in the same frame were 60 to 100. Measured by what the frames usually have had when it is
+// asked (so on a slow computer nothing waits longer than on a quick one), and never more than FRAME_WAITS frames in a row
+const FRAME_WAITS = 4, FRAME_OVER_MS = 6, frameShare = { at: 0, who: new Map() };
+function frameFull(who) {
+      let w = frameShare.who.get(who); if (!w) frameShare.who.set(who, w = { usual: 6, n: 0 });
+      const had = performance.now() - frameShare.at; if (!(had < 1000)) return false;   // (asked outside a frame)
+      const full = had > w.usual + FRAME_OVER_MS && w.n < FRAME_WAITS; w.usual += (Math.min(had, 60) - w.usual) * 0.05; w.n = full ? w.n + 1 : 0;
+      return full;
+    }
 function animateDiorama() {
       requestAnimationFrame(animateDiorama);
+      frameShare.at = performance.now();
       obstacleSum.frame++;
       const t = clock.getElapsedTime();
       // Joints start each frame at rest; the code below writes the pose it wants, and

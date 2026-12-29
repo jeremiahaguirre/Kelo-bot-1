@@ -421,7 +421,7 @@ updateGrassTufts = function scatUpdateGrass() {
       if (J.steps) {
         // (how far the view has gone from the middle of the grass that lies there: slowly on foot, quicker at speed, and for a cut to another place, where none of it is seen, at once)
         const off = Math.hypot(tg.x - J.x, tg.z - J.z), toNew = Math.hypot(tg.x - grassState.x, tg.z - grassState.z);
-        if (toNew < R * 0.5) { scatGrassRun(off < R * 0.25 ? SCAT_GRASS_MS : off < R * 0.6 ? SCAT_GRASS_MS * 2.5 : Infinity); return; }
+        if (toNew < R * 0.5) { scatGrassRun(off < R * 0.25 ? SCAT_GRASS_MS : off < R * 0.6 ? SCAT_GRASS_MS * 2.5 : scatGrassCut(now)); return; }
         J.steps = null;
       } else if (!moved && (key === grassState.key || now - grassState.at < 1500)) return;
       const was = J.x < 1e8 ? { x: J.x, z: J.z } : null;
@@ -432,12 +432,14 @@ updateGrassTufts = function scatUpdateGrass() {
       (state.worldEdits || []).forEach(e => { if (e.type === 'road' && Number.isFinite(e.toX)) grassState.near.push({ road: true, x: e.x, z: e.z, toX: e.toX, toZ: e.toZ, ...(e.pro ? { rw: (e.width || 5.6) / 2 + (e.ditches ? 1.5 : 0.3) } : {}) }); });   // (a road of his own as wide as it is, its ditches too: grass stood in it, BUG-572)
       (state.concretePours || []).forEach(p => { if (Number.isFinite(p.toX)) grassState.near.push({ road: true, x: p.x, z: p.z, toX: p.toX, toZ: p.toZ, rw: (p.w || 1.2) / 2 + 0.3 }); });
       J.steps = scatGrassLay(tg.x, tg.z, R, q);
-      scatGrassRun(!was || Math.hypot(tg.x - was.x, tg.z - was.z) > R * 0.6 ? Infinity : SCAT_GRASS_MS);
+      scatGrassRun(!was || Math.hypot(tg.x - was.x, tg.z - was.z) > R * 0.6 ? scatGrassCut(now) : SCAT_GRASS_MS);
     };
 // The patch is laid a little a frame, out of sight, and shown when it is whole (all of it in one frame was 40 to 60 ms and up to 0.25 s by the
 // farm, every few steps he took: the most frequent hitch there was). The one that lies there stays till then
 const SCAT_GRASS_MS = 2;
-const scatGrassJob = { steps: null, x: 1e9, z: 1e9, mat: null, col: null, fmat: null, fcol: null };
+const scatGrassJob = { steps: null, x: 1e9, z: 1e9, cutAt: -1e9, cutFrom: -1e9, mat: null, col: null, fmat: null, fcol: null };
+// A cut to another place: all of it at once. Not where the lens flies there, 10 u and more a frame for a second (a patch in every one of those frames, up to 29 ms)
+function scatGrassCut(now) { const J = scatGrassJob, fly = now - J.cutAt < 250; if (!fly || now - J.cutFrom > 1500) J.cutFrom = now; J.cutAt = now; return fly && now - J.cutFrom < 1500 ? SCAT_GRASS_MS * 2.5 : Infinity; }
 function scatGrassRun(ms) {
       const J = scatGrassJob, t0 = performance.now(); let s;
       do s = J.steps.next(); while (!s.done && performance.now() - t0 < ms);

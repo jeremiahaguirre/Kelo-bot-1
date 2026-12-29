@@ -858,10 +858,10 @@ function* planLowloaderTrip(plan, cells, why0, learnFor, fuelFor) {
       plan.reasoning = `I want to ${TRIP_VERBS.excavator} ${dest.label}, but ${why0}, and it's too wide for a lowboy trailer. It goes on the low-loader: up the ramps, chained down, driven there and unloaded.`;
       if (!ll) { plan.missing.push({ item: LOWLOADER_ASK, category: 'vehicle', why: `The ${plain} is too big for a trailer behind the dump truck.` }); return plan; }
       const from = tripCellAt(cells, ll.x, ll.z), flood = yield* tripFloodSteps(cells, 'dump truck', [from]), near = [];
-      cells.forEach((c, k) => { const d = Math.hypot(c.x - dest.x, c.z - dest.z); if (Number.isFinite(flood.dist[k]) && d < TRIP_DOWN_NEAR && !c.water && !tripIndoors(c.x, c.z) && !(typeof inTownNoVehicles === 'function' && inTownNoVehicles(c.x, c.z))) near.push({ c, d, k }); });
+      cells.forEach((c, k) => { const d = Math.hypot(c.x - dest.x, c.z - dest.z); if (Number.isFinite(flood.dist[k]) && d < TRIP_DOWN_NEAR && !c.water) near.push({ c, d, k }); });
       // (the nearest few, apart from each other: which of them the rig gets to and out of again is worked out as he sets off)
       const at = [];
-      for (const q of near.sort((a, b) => a.d - b.d)) { if (at.length >= TRIP_DOWN_TRIES) break; yield; if (!at.some(p => Math.hypot(p.c.x - q.c.x, p.c.z - q.c.z) < TRIP_DOWN_APART) && (typeof llUnloadRoom !== 'function' || llUnloadRoom(ll, v, q.c))) at.push(q); }
+      for (const q of near.sort((a, b) => a.d - b.d)) { if (at.length >= TRIP_DOWN_TRIES) break; yield; if (tripIndoors(q.c.x, q.c.z) || (typeof inTownNoVehicles === 'function' && inTownNoVehicles(q.c.x, q.c.z))) continue; if (!at.some(p => Math.hypot(p.c.x - q.c.x, p.c.z - q.c.z) < TRIP_DOWN_APART) && (typeof llUnloadRoom !== 'function' || llUnloadRoom(ll, v, q.c))) at.push(q); }
       if (!at.length) return { ...plan, ok: false, why: `I'd like to ${TRIP_VERBS.excavator} ${dest.label}, but ${why0}, and there's no room near there for the low-loader to let it down.` };
       plan.drops = at.map(q => ({ x: q.c.x, z: q.c.z })); plan.drop = plan.drops[0]; plan.length = Math.max(...at.map(q => flood.dist[q.k]));
       learnFor(ll); fuelFor(ll, plan.length + Math.hypot(v.x - ll.x, v.z - ll.z)); fuelFor(v, 10);

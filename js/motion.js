@@ -217,7 +217,11 @@ function keloLocomote(dist, dt, t) {
       // (his way is looked for over a few frames, js/scene.js pathSoon: he comes to a stand in the way he was going, never into anything)
       if (slow && dir === PATH_STAND) {
         const v = Math.max(0, m.speed - KELO_GAIT.decel * dt), to = { x: p.x + Math.sin(m.heading) * v * dt, z: p.z + Math.cos(m.heading) * v * dt }, go = v > 0.05 && !pointBlocked(to.x, to.z, state.targetPos);
-        m.speed = go ? v : 0; m.acc = 0; m.yawRate = 0; const was = { x: p.x, z: p.z }; if (go) { p.x = to.x; p.z = to.z; }
+        m.speed = go ? v : 0; m.acc = 0; const was = { x: p.x, z: p.z }; if (go) { p.x = to.x; p.z = to.z; }
+        // (and turns to where he wants to go meanwhile, as he would to set off: no standing stiff)
+        const gx = state.targetPos.x - p.x, gz = state.targetPos.z - p.z, err = !go && Math.hypot(gx, gz) > 2 ? keloMotionWrap(Math.atan2(gx, gz) - m.heading) : 0, cap = typeof pushTurnCap === 'function' && pushTurnCap() || KELO_GAIT.pivotRate;
+        const rate = Math.max(-cap, Math.min(cap, err * 6)), most = KELO_GAIT.turnAccel * dt; m.yawRate += Math.max(-most, Math.min(most, rate - m.yawRate)); if (go) m.yawRate = 0;
+        const turn = m.yawRate * dt; if (Math.abs(turn) > Math.abs(err)) m.yawRate = 0; m.heading = keloMotionWrap(m.heading + (Math.abs(turn) > Math.abs(err) ? err : turn));
         m.lastX = p.x; m.lastZ = p.z; m.lastStep = [p.x - was.x, p.z - was.z];
         return [Math.sin(m.heading), Math.cos(m.heading), go ? v * dt : 0];
       }

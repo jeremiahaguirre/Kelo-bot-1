@@ -3635,16 +3635,6 @@ keloEveryFrame(keloStepFrame);
 // What he looks up at NetNode is said there: called on his way with the look-up's own title already on the card
 function keloToNetNode() { const S = keloStep; if (!(S.way && state.moodTitle === S.way)) keloStepAt(state.moodTitle, 'NetNode', TOWN_LOCATIONS.cyber, '', 2.5); }
 
-// Two short things over one card, and the first ends first (the gate opened while he waded in snow): the second gave the card back to the first,
-// and "Opening the gate" stayed. Whoever ends with another text over his own leaves here what was under him (keloAsideOver); whoever gives the
-// card back asks what is really under it now (keloAsideUnder, since: keloAsideMark() as he began)
-const keloAsides = []; let keloAsideN = 0;
-function keloAsideMark() { return keloAsideN; }
-function keloAsideOver(title, was) { keloAsides.push({ title, was, n: ++keloAsideN }); if (keloAsides.length > 6) keloAsides.shift(); }
-function keloAsideUnder(was, since) {
-      for (let i = 0; i < 6; i++) { const a = keloAsides.find(q => q.n > since && q.title === was.moodTitle); if (!a) break; since = a.n; was = a.was; }
-      return was;
-    }
 
 // Scripted motion (a plane pushed by hand, a truck bed tipping, an item dropped in the pit) waits for
 // the next drawn frame instead of a fixed timer, and works out where it is from the clock, so it is

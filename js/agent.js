@@ -1318,6 +1318,17 @@ async function directKeloToActivity(locKey, customReason = '', originLabel = 'Su
     showToast(`🚶 Kelo-1 headed over to ${loc.name}!`);
   }
 
+// Two short things over one card, and the first ends first (the gate opened while he waded in snow): the second gave the card back to the first,
+// and "Opening the gate" stayed. Whoever ends with another text over his own leaves here what was under him (keloAsideOver); whoever gives the
+// card back asks what is really under it now (keloAsideUnder, since: keloAsideMark() as he began)
+const keloAsides = []; let keloAsideN = 0;
+function keloAsideMark() { return keloAsideN; }
+function keloAsideOver(title, was) { keloAsides.push({ title, was, n: ++keloAsideN }); if (keloAsides.length > 6) keloAsides.shift(); }
+function keloAsideUnder(was, since) {
+      for (let i = 0; i < 6; i++) { const a = keloAsides.find(q => q.n > since && q.title === was.moodTitle); if (!a) break; since = a.n; was = a.was; }
+      return was;
+    }
+
 // Until he is there the card says where he goes; then what he does there and its words, unless he has gone on to something else.
 // onWay: the words are already about the way ("Let's go see!")
 function walkingCard(loc, onWay = false) {

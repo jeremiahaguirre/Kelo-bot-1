@@ -8,7 +8,7 @@
 - Bed: nightBedDue (js/needs.js): from 21:30, once a night (state.sleptAt), however full the battery. Cause before: only under 65 %, and small pleasures kept it over that. NOT yet seen in play.
 - Cards: idleCardTick after 1.5 s, also in the chair and with something in his hands; the campfire story names no fire where none burns; no "Going to NetNode" in the chair there.
 - Tool: `--answer 1` (hours of his day) presses the real Send button, sendRoadworkList, sendBomList; table lines: NetNode visits, same pastime within 3 h, answered, slept, stale cards. daily-life/day.sh; daily-life/farm-year-110.json = the farm save with its year running, day 110 (made by farm-year.x.js).
-- Tests: tests/rest-rule.test.js (new), tests/pastime-rest.test.js (now three hours). Affected tests NOT run on this part.
+- Tests: tests/rest-rule.test.js (new), tests/pastime-rest.test.js (now three hours). Affected tests run on 8e76e05: see the gate line under Next.
 
 Played (answered after half an hour of his day): seed 7, 7:00 to 9:59: NetNode 3, no pastime twice within 3 h, 22 letters answered, 0 stale cards, 0 page errors, the gas cylinder brought to the welder. READY A the same hours, unanswered: NetNode 19, 14 pastimes again within 3 h. Farm year, 7:00 to 8:25: cows fed, milk bottled, eggs packed, the south field ploughed: he farms by himself.
 
@@ -20,7 +20,8 @@ Found there: "A survey kit ... arrived at pickup!" stood 117 min over real staki
 He farms by himself: all three fields ploughed, disced, fertilized and seeded in the one day; cows fed, milk, eggs, a parcel run to the lighthouse site, one LA trip with the penthouse. NetNode 3; slept 15:07, 18:10 (LA) and 22:03; welding under way only as a plan (wire, gas, gloves asked for in the evening); 15 of 15 letters answered; standing free 13 min; 0 stale cards; 0 page errors; 0 things held that no step names; 255 min of riding. Rowed twice in the day (7:01, 19:22); the balloon once, it crashed. Not compared with live yet.
 
 ## Next, in this order
-1. The whole answered days B7a, BFa (tables below when they are in): welds to the end? bed at night? 2. The same unanswered. 3. Live (origin/main) the same four. 4. Every other make-something plan as one plan (paint, print, project). 5. held-page.js over the days, the week (7, 23, 42), an LA day. 6. The closing gates, then READY B.
+Gates on 8e76e05 (all but the last fixes were played in the two days above): affected tests: all passed but one (takeItEasy was not in the every-job list; added since, its tests pass; the whole set not run again after that list-only change), both builds, smoke 0 errors. Played days used the build before the staking card and the five small fixes. GEMINI.md and tasks.md are not touched by this branch: the coordinator keeps the state there.
+1. Mail tried 17 times for nothing and 20 answers not taken on seed 7 (post office full?). 2. The same two days unanswered. 3. Live (origin/main) the same four. 4. Every other make-something plan as one plan (paint, print, project). 5. held-page.js over the days, the week (7, 23, 42), an LA day. 6. The closing gates, then READY B.
 
 # Daily life #1 (before)
 From fix/hands-mind4 f9b24344a + trial/update4c 5e82dd92d (8118d6c93). Brief: the table, BUG-706, 704, 705, practice hops, proof, closing gates.

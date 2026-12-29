@@ -12,7 +12,7 @@ const ask = (from, to, o = {}) => JSON.parse(run(`(() => { const wall = z => z >
   drvGridRoute = (a, b) => { asked.push([a.x, a.z, b.x, b.z, Boolean(drvState.blockedFor)]); currentPathPartial = wall(a.z) !== wall(b.z); return [{ x: b.x, z: b.z }]; };
   drvOffGridPath = (base, a, b) => ${o.over || '[{ x: b.x, z: b.z }]'};
   drvEdgeRoute = () => null;
-  drvState.blockedFor = { x: 1, z: 1, at: 5 }; state.speechBubble = 'before'; currentPathPartial = true;
+  drvState.blockedFor = { x: 1, z: 1, at: 5 }; state.speechBubble = 'before'; currentPathPartial = true; drvAhead.on = true; drvOtherVehicles = () => []; worldObstacles = [];
   const way = drvAroundOutside(${JSON.stringify(from)}, ${JSON.stringify(to)}, { v: { id: 'g' }, kind: '${o.kind || 'grader'}', half: 2.8, len: 16 });
   return JSON.stringify({ way, asked, partial: currentPathPartial, said: state.speechBubble, kept: Boolean(drvState.blockedFor) }); })()`));
 
@@ -35,6 +35,12 @@ describe('round outside when the grid has no way', () => {
   });
   it('never straight over the grid between two roads, and as it was where there is none', () => {
     const r = ask(pass, west, { over: '[{ x: 0, z: -60 }, { x: b.x, z: b.z }]' }); assert.equal(r.way, null); assert.equal(r.partial, true); assert.equal(r.kept, true);
+  });
+  it('on the move it keeps to the one it is on and looks for none; not with something in it', () => {
+    ask(pass, west);
+    const kept = (at, ob = '') => JSON.parse(run(`(() => { drvAhead.on = false; drvGridRoute = () => { throw new Error('a search in one frame'); }; worldObstacles = [${ob}]; currentPathPartial = true; const w = drvAroundOutside(${JSON.stringify(at)}, ${JSON.stringify(west)}, { v: { id: 'g' }, kind: 'grader', half: 2.8, len: 16 }); return JSON.stringify({ w, p: currentPathPartial }); })()`));
+    const a = kept({ x: -66, z: -70 }); assert.ok(a.w && a.p === false && Math.round(a.w[0].z) === -9 && a.w[a.w.length - 1].x === west.x, JSON.stringify(a));
+    assert.equal(kept({ x: 20, z: -60 }).w, null, 'far off it'); assert.equal(kept({ x: -66, z: -70 }, 'obstacleBox(-66, -40, 3, 3)').w, null, 'shut since');
   });
   it('not for a bicycle, that crosses the open ground', () => assert.equal(ask(pass, west, { kind: 'bike' }).way, null));
 });

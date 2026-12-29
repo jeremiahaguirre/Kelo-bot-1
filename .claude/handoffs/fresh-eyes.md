@@ -6,6 +6,16 @@ fix/fresh-eyes3 merged at 2a14583d1 (one conflict, in GEMINI.md, both kept). No 
 2. CARDS. a) Every look-up at NetNode says "Going to NetNode" first (walkThere, keloToNetNode in js/scene.js; a test finds one that forgets), "Logged on..." comes there: seen live for browseInternet, the others by the same code. b) keloStepAt goes on when its words come back after a gate or the snow. "Opening the gate" stayed when the snow began over it and it ended first (keloAsideOver / keloAsideUnder): by test, the gate itself seen live, both at once not. c) snow he knows: 20 minutes. d) At the gold vein the drill in his fist hung beside his leg and touched nothing: he crouches and looks now, true words. e) the stray thought only while he is free.
 3. FARM ORDERS. On the counter, through a gap in the grille (two bars out), what is too big for it on the floor as before: seen (crate-on-the-counter.jpg). Several go in one walk up to 25 kg, flour only with flour: two played, $73. Dropped hay and beef: no money, goods, mood or word (test). The green wall at the packing shed was seen on a branch without Camera #1's cure; here the lens came in with him. In the cooler it stood 4 s before the shut door, now 1.6 s, then one cut (FCAM_SHUT_S).
 
+Tests (the card helper moved to js/agent.js: the farm's tests load no scene.js and hung): affected against df6f065 532 files, 5383 checks, 0 failures; bundle-load and guard-names by hand 6 of 6 (the picker misses them). build:site, build:web, smoke 168 models 0 page errors. Saves made on live 58092d4 (plain, FARM=whole, IN_LA=1): 0 page errors, same facts. NOT run: the full npm test.
+Whole frames against 5cb313d2d (perf-same.cjs, 400 frames, 3 browsers of each; second number the builds swapped, turned back):
+| | Low | High |
+|---|---|---|
+| town walk | +0.9 (0.3), +1.7 (0.7), +0.3 (1.2) | -1.1 (1.1), -0.1 (1.2) |
+| lathe, AT=290 | +0.5 (0.5), -2.7 (0.3) | +0.2 (0.7), 0.0 (0.9) |
+One more Low town run said +3.2 (1.0), he 31 u apart in the two builds: not counted. The town walk's camera stands still; the lathe has the follow camera.
+
+NOT done yet: 4 (standing on the wave, the portal's stone, dust at 0.42, frame time of both), 5 (BUG-646: scripts/shader-jolts.cjs is written, never run).
+
 ---
 # Camera and cards #4 (2026-12-28), on fix/fresh-eyes. READ FIRST
 

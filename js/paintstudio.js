@@ -883,6 +883,8 @@ function paintFromHobby(hobby, originLabel) {
       const fromTool = paintMediumOf(hobby && hobby.tool);
       const ready = paintReadyMedia();
       const medium = fromTool && (ready.includes(fromTool) || !ready.length) ? fromTool : (ready[0] || fromTool || 'watercolour');
+      // (a picture waits for its paints already, perhaps a visitor's: no second one is planned in its place)
+      if (state.paintPlan && !ready.includes(medium) && (state.paintPlan.medium !== medium || state.paintPlan.for)) return false;
       return paintPicture(medium, null, { originLabel });
     }
 

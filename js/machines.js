@@ -1592,6 +1592,17 @@ function wsMachineInventoryScore(def) {
       return score;
     }
 
+// One plan of his own at a time: what he asked supplies for is made first once they are here, and until then (a day of his at most: nobody may answer) he
+// thinks up nothing on another machine that needs asking for. What he can make right away, orders and services go on (state.workshop.plan { key, at, tries })
+function wsPlanOpen(now = Date.now()) {
+      const w = workshopState(), p = w.plan, def = p && WORKSHOP_MACHINES[p.key];
+      if (!p) return null;
+      const missing = def && machineKnown(p.key) ? missingSupplies(def) : null;
+      if (missing && !missing.length && !(p.tries >= 3)) return { key: p.key, ready: true };
+      if (missing && missing.length && missing.some(supplyAwaited) && now >= p.at && now - p.at < 24 * wsWorldHourMs()) return { key: p.key, ready: false };
+      delete w.plan;
+      return null;
+    }
 function pickWorkshopActivity() {
       const w = workshopState();
       const queued = w.queue.filter(q => q.status === 'queued');
@@ -1628,6 +1639,8 @@ function pickWorkshopActivity() {
         if (readyQ) return { key: readyQ.machine, job: readyQ.job || {}, queueId: readyQ.id };
       }
       const machines = Object.values(WORKSHOP_MACHINES).filter(d => d.plan && !d.noSolo && !wsMachineTaken(d.key));
+      const plan = wsPlanOpen();
+      if (plan && plan.ready && machines.some(d => d.key === plan.key)) return { key: plan.key, job: {} };
       const recent = new Set(w.log.slice(0, 4).map(l => l.key));
       // Ready to go (known and stocked), scored by inventory & least practised
       const ready = machines.filter(d => machineKnown(d.key) && !missingSupplies(d).length && !recent.has(d.key))
@@ -1635,6 +1648,7 @@ function pickWorkshopActivity() {
       // (equally good ones: any of them, not always the first listed)
       const best = ready.length ? ready.filter(d => wsMachineInventoryScore(d) === wsMachineInventoryScore(ready[0])) : [];
       if (ready.length && Math.random() < 0.75) return { key: best[Math.floor(Math.random() * best.length)].key, job: {} };
+      if (plan && !plan.ready) return ready.length ? { key: best[Math.floor(Math.random() * best.length)].key, job: {} } : null;
       // Known but waiting on supplies he hasn't asked for yet
       const short = machines.filter(d => machineKnown(d.key) && missingSupplies(d).some(k => !supplyAwaited(k)));
       if (short.length && Math.random() < 0.5) return { key: short[Math.floor(Math.random() * short.length)].key, job: {} };
@@ -1694,7 +1708,10 @@ function workshopOnMyOwn(given = null) {   // (given: this very job of the queue
       const def = WORKSHOP_MACHINES[pick.key];
       if (!def) return false;
       if (!machineKnown(pick.key)) return researchMachine(pick.key, 'Curious About a Machine');
-      if (!machineReady(pick.key, pick.job, { context: 'Planning a Workshop job' })) return 'needs-materials';
+      if (!machineReady(pick.key, pick.job, { context: 'Planning a Workshop job' })) {
+        if (!given && !qItem && !pick.why && !wsPlanOpen()) { w.plan = { key: pick.key, at: Date.now() }; savePersistentBrainState(); }
+        return 'needs-materials';
+      }
       if (pick.why) state.speechBubble = pick.why;
       if (qItem) { qItem.status = 'running'; w.lastBatchMachine = qItem.machine; savePersistentBrainState(); renderWorkshopBrain(); }
       const board = qItem && typeof vorderForJob === 'function' ? vorderForJob(qItem) : null;
@@ -1714,6 +1731,10 @@ function workshopOnMyOwn(given = null) {   // (given: this very job of the queue
         }, () => { qItem.status = 'queued'; savePersistentBrainState(); renderWorkshopBrain(); return false; });
       }
       if (qItem && p === false) { qItem.status = 'queued'; savePersistentBrainState(); renderWorkshopBrain(); }
+      if (!qItem && w.plan && w.plan.key === pick.key) {
+        const plan = w.plan, over = ok => { if (w.plan === plan) { if (ok === false) plan.tries = (plan.tries || 0) + 1; else delete w.plan; savePersistentBrainState(); } return ok; };
+        return p && typeof p.then === 'function' ? p.then(over, () => over(false)) : over(p);
+      }
       return p;
     }
 

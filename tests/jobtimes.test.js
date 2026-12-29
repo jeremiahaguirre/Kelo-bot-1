@@ -108,10 +108,10 @@ describe('job fill', () => {
     assert.equal(m('paint.canvas'), 60);
     assert.equal(m('la.office.shift'), 7);
     assert.equal(m('la.shop.browse'), 4);
-    // LA (Jeremiah 2026-12-29): at one spot 4 at most, things that move 8, surfing 10, a studio day 20
+    // LA (Jeremiah 2026-12-29): at one spot 4 at most, things that move 8, surfing 12, a studio day 20
     for (const k of ['cafe.meal', 'cafe.coffee', 'stall.meal', 'snack', 'park', 'viewpoint', 'penthouse.rest', 'audition', 'costume', 'dealer.lounge', 'atm']) assert.ok(m('la.' + k) <= 4, k);
     for (const k of ['shop.browse', 'arcade', 'ride.wheel', 'ride.coaster', 'ride.carousel', 'bike.rental', 'beach.swim', 'pier.stroll', 'dealer.testdrive', 'walkoffame', 'penthouse.visit', 'skylounge']) assert.ok(m('la.' + k) <= 8, k);
-    assert.equal(m('la.surf.session'), 10); assert.equal(m('la.studio.day'), 20);
+    assert.equal(m('la.surf.session'), 12); assert.equal(m('la.studio.day'), 20);
     assert.equal(m('quarry.strip'), 20);
     assert.equal(m('quarry.load.truck'), 3);
     assert.equal(m('home.sleep'), 5);   // a robot's sleep (Jeremiah 2026-12-21)

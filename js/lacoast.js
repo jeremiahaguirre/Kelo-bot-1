@@ -2507,7 +2507,7 @@ async function laRentSurfboard(W) {
         await laWadeOut(shoreX, zSurf);
         ride = laBoardAfloat();
         carrying = false;
-        tally = await laSurfSession(ride, 3, t0);
+        tally = await laSurfSession(ride, 2, t0);
         // he stands beside it again, his hand on it, and wades in with it
         state.moodTitle = 'Wading out with the board';
         { const b = ride.userData.board; ride = null; carrying = true; laBoardBeside(b); }

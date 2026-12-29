@@ -53,7 +53,7 @@ describe('LA surfer', () => {
     const s = read('js/lacoast.js'), rent = s.slice(s.indexOf('async function laRentSurfboard'), s.indexOf('async function laGoSurfing')), swim = s.slice(s.indexOf('async function laGoSurfing'));
     assert.ok(rent.indexOf('laSurferHomeward()') > 0 && rent.lastIndexOf('laSurferHomeward()', rent.indexOf('walletSpend(')) > rent.indexOf("laGoTo('pacificSurf'"), 'no board is paid for on a sea he will not go out on, nor when he is called home');
     assert.match(read('js/lasurfer.js'), /const laSurferHomeward = \(\) => laCalledHome\(\)[^\n]*laSurferNo\(\)/);
-    assert.match(rent, /await laSurfSession\(ride, 3, t0\)/); assert.match(rent, /finally \{[^}]*if \(laSurfer\.on\) laSurferOff\(\)/); assert.match(swim, /await laBodySurfSession\(t0\)/);
+    assert.match(rent, /await laSurfSession\(ride, 2, t0\)/); assert.match(rent, /finally \{[^}]*if \(laSurfer\.on\) laSurferOff\(\)/); assert.match(swim, /await laBodySurfSession\(t0\)/);
     assert.match(read('js/latrip.js'), /laSurferOff\(\);[^\n]*\n\s*if \(typeof laSurfMark !== 'undefined'\) laSurfMarkOff\(\)/);
     let why = ''; run('laSurfLeashOff = () => {}; keloGroup = { rotation: {} }; laSurfer.on = true;'); run('laSurfer').fail = e => { why = e.message; }; run('laSurferOff()'); assert.equal(why, 'aborted'); assert.equal(run('laSurfer.on'), false);
   });

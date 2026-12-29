@@ -160,7 +160,7 @@ const JOB_TIMES = Object.freeze({
   'shopmaker.item': 30,
 
   // --- Los Angeles ---
-  // (Jeremiah, short: at one spot 4 at most, a thing that moves 8, surfing 10, a studio day 20)
+  // (Jeremiah, short: at one spot 4 at most, a thing that moves 8, surfing 12, a studio day 20)
   'la.shop.browse': 4,
   'la.shop.tryon': 2,                 // one outfit in the fitting room
   'la.shop.pay': 0.5,
@@ -182,7 +182,7 @@ const JOB_TIMES = Object.freeze({
   'la.arcade': 4,
   'la.shop.tackle': 3,
   'la.bike.rental': 8,
-  'la.surf.session': 10,
+  'la.surf.session': 12,
   'la.audition': 4,
   'la.costume': 4,
   'la.walkoffame': 4,

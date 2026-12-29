@@ -637,6 +637,22 @@ async function farm2BesideHer(a) {
       }
       return null;
     }
+// The syringe out of his pack, in his fist at her side, and back into the pack (BUG-689: he stood by her for two and a half minutes with empty hands)
+const FARM_SYRINGE = { file: 'items/vet-syringe.glb', metres: 0.225 };
+async function farm2TreatHands(ms, own) {
+      const t0 = Date.now(), m = own && typeof loadRealModelFile === 'function' ? await Promise.race([loadRealModelFile(FARM_SYRINGE), farmPause(6000)]) : null, left = () => Math.max(60, ms - (Date.now() - t0));
+      if (!m || !m.isObject3D || (typeof carriedObject !== 'undefined' && carriedObject)) return farmPause(left());
+      const o = realSize(new THREE.Group()); o.add(copyRealModel(m));
+      Object.assign(o.userData, { itemName: 'A livestock syringe', realModelFile: FARM_SYRINGE.file, fist: { at: [0, 0.05, 0], thick: 0.012, tilt: [0, -Math.PI / 2] } });
+      o.children[0].rotation.y = -Math.PI / 2;   // (its needle before him)
+      o.userData.fist.tilt = [0, 0];
+      try {
+        setCarriedObject(o, 0);
+        await farmPause(1800);
+        keloDoing('machine');
+        await farmPause(Math.max(60, left() - 1500));
+      } finally { keloDoing(null); if (carriedObject === o) setCarriedObject(null, 0, { stow: true }); }
+    }
 async function farm2Treat(a) {
       const X = farm2State();
       farmSay(`Going to see to ${a.name}`, '🩺');
@@ -647,7 +663,7 @@ async function farm2Treat(a) {
         pinkeye: 'A cloudy eye: a patch and an antibiotic shot.', scours: 'Weak and loose: electrolytes in a bottle twice a day, kept warm.' }[a.sick] || 'Temperature, a look, the right treatment.';
       const kit = farmStock('vetkit') >= 0.1;
       farmSay(`Treating ${a.name}`, '🩺', kit ? T : `I have no vet supplies left, so I call the vet out for ${a.name}.`);
-      try { await farmPause(jobMinutesMs(kit ? 5 : 10)); } finally { letGo(); }
+      try { await farm2TreatHands(jobMinutesMs(kit ? 5 : 10), Boolean(kit)); } finally { letGo(); }
       if (kit) farmUse('vetkit', 0.15);
       else { farm2Earn(-180, `Vet call for ${a.name}`); farm2SupplyOrder(['vetkit'], 'The vet kit is used up'); }
       X.vet.unshift({ day: Math.floor(farmDayNow()), who: a.name, what: a.sick, by: kit ? 'him' : 'the vet' });

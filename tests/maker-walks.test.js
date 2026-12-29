@@ -27,7 +27,7 @@ const idle = s => assert.deepEqual([s.isBusy, s.isPracticing, s.isBrowsing], [fa
 describe('a maker\'s walk that gave up', () => {
   it('casting: no form, no ready-mix used, the order waits', async () => {
     const g = setup();
-    g.run(`var used = 0; readyMixName = () => 'Ready-mix'; useReadyMixFor = () => { used++; }; runBatchPlant = async () => true; groundworkReady = () => true; plantSpot = () => ({ x: 40, z: 40 });`);
+    g.run(`var used = 0; readyMixName = () => 'Ready-mix'; useReadyMixFor = () => { used++; }; runBatchPlant = async () => true; groundworkReady = () => true; plantSpot = () => ({ x: 40, z: 40 }); castYardReady = async () => ({ stand: { x: 40, z: 40 }, heap: null });`);   // (the yard with the form is there; without its models he does not start at all)
     assert.equal(await g.run(`makerCastRun({ make: 'planter', product: 'A concrete planter' })`), 'blocked');
     assert.equal(g.run('used'), 0);
     assert.equal((g.state.makerCastings || []).length, 0);

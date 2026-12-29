@@ -450,12 +450,10 @@ async function workFirewoodPile(pile) {
 async function workFirewoodPileOnce(pile) {
       const S = (typeof TOWN_LOCATIONS !== 'undefined' && TOWN_LOCATIONS.storehouse) || null;
       if (!pile) return 0;
-      let atPile = { x: pile.x - 1.2, z: pile.z };
+      const atPile = { x: pile.x - 1.2, z: pile.z };
       if (pile.unsplit > 0 && !(await walkTo(atPile))) return 0;
       if (pile.unsplit > 0 && typeof holdJobTool === 'function' && !(await holdJobTool(/^(?!.*pick ?ax).*(\baxe\b|hatchet)/i, 'normal'))) return 0;   // (with the axe in his hands, or later)
-      if (pile.unsplit > 0) { const near = Math.hypot(pile.x - state.botPos.x, pile.z - state.botPos.z) < 1.8; atPile = near ? { ...state.botPos } : chopSpot(pile.x, pile.z); }
       if (pile.unsplit > 0 && !arrivedAt(atPile) && !(await walkTo(atPile))) return 0;
-      state.botRotY = Math.atan2(pile.x - state.botPos.x, pile.z - state.botPos.z);
       state.moodTitle = 'Bucking and splitting the wood';
       while (pile.unsplit > 0) {   // (never below 0)
         state.speechBubble = `Splitting load ${pile.split + 1} of ${pile.split + pile.unsplit}...`;
@@ -547,15 +545,6 @@ function fellDirection(tree, lengthU) {
       return best;
     }
 
-// Beside the trunk or the pile, a quarter turn from the way he comes: seen from behind, he swings the axe across the picture (straight on, his own
-// back and the trunk hid it, BUG-689). r: how far off it, in units
-function chopSpot(x, z, r = 1.2) {
-      const dx = x - state.botPos.x, dz = z - state.botPos.z, L = Math.hypot(dx, dz);
-      if (L < r * 1.5) return { x: x - r, z };
-      const P = [1, -1].map(s => ({ x: x - s * dz / L * r, z: z + s * dx / L * r }));
-      return P.find(p => typeof pointBlocked !== 'function' || !pointBlocked(p.x, p.z, { x: 999, z: 999 })) || { x: x - r, z };
-    }
-
 async function chopTree(x = state.botPos.x, z = state.botPos.z, why = '', originLabel = 'Shaping the Valley') {
       const axe = hasItem(/^(?!.*pick ?ax).*(\baxe\b|hatchet)/i);
       if (!axe) {
@@ -574,7 +563,7 @@ async function chopTree(x = state.botPos.x, z = state.botPos.z, why = '', origin
         }
         state.currentLocKey = 'custom';
         state.customPlaceName = 'a tree in the valley';
-        const stump = chopSpot(tree.x, tree.z);
+        const stump = { x: tree.x - 1.2, z: tree.z };
         state.moodEmoji = '🪓';
         state.moodTitle = 'Walking over to chop a tree';
         renderAllUI();

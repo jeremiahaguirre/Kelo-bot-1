@@ -2140,7 +2140,7 @@ async function farmSellAndMill() {
 // he lifts it onto the counter, sets the goods out with his hands on them, and puts the empty crate back down.
 const FARM_STAND_CRATE = { file: 'items/stand-crate.glb', metres: 0.5 };
 let farmStandCrate = null;   // { group, goods }
-function farmStandSpot(r) { return { x: r.x + r.hw * 0.45, z: r.z + r.hd + 0.42 * FARM_U }; }
+function farmStandSpot(r) { return { x: r.x + r.hw * 0.45, z: r.z + r.hd + 0.12 * FARM_U }; }
 function farmStandCrateAt(r) { const x = r.x + r.hw * 0.9 + 0.1 * FARM_U, z = r.z + r.hd + 0.3 * FARM_U; return new THREE.Vector3(x, getAnalyticalGroundHeight(x, z), z); }
 function farmStandCrateShow() {
       const b = farmState().buildings.stand;
@@ -2156,14 +2156,14 @@ async function farmStandStock(r, ms) {
       const C = farmStandCrate, t0 = Date.now(), wait = t => new Promise(q => setTimeout(q, t)), left = () => Math.max(0, ms - (Date.now() - t0));
       state.botRotY = Math.PI;
       if (!C || !C.group.parent || (typeof carriedObject !== 'undefined' && carriedObject)) { farmStandCrateShow(); keloDoing('machine'); try { await farmPause(ms); } finally { keloDoing(null); } return; }
-      const down = C.group.position.clone(), top = new THREE.Vector3(state.botPos.x, getAnalyticalGroundHeight(state.botPos.x, r.z) + 0.95 * FARM_U, r.z + r.hd * 0.55);
+      const down = C.group.position.clone(), top = new THREE.Vector3(state.botPos.x, getAnalyticalGroundHeight(state.botPos.x, r.z) + 0.95 * FARM_U, r.z + r.hd * 0.70);
       const put = to => new Promise(q => { let done = false; const fin = () => { if (!done) { done = true; C.group.position.copy(to); C.group.rotation.set(0, 0, 0); if (C.group.parent !== scene) scene.attach(C.group); q(); } }; setCarriedObject(null, 0, { to, placed: o => { if (o && o.parent) o.parent.remove(o); C.group.visible = true; fin(); } }); setTimeout(fin, 4000); });
       const take = async () => { const copy = C.group.clone(true); copy.scale.setScalar(FARM_U * 0.9999); setCarriedObject(copy, 0, { from: C.group }); C.group.visible = false; await wait(2200); };
       try {
         if (C.goods) C.goods.visible = true;
         await take(); await put(top);
         state.botRotY = Math.PI;
-        keloDoing('sand');
+        keloDoing('machine');
         await farmPause(Math.max(2000, left() - 7000));
         if (C.goods) C.goods.visible = false;   // (it is all out on the counter)
         keloDoing(null);

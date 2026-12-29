@@ -509,8 +509,6 @@ async function eatStoredFood(name = storedFoodName(), originLabel = 'Hungry') {
         state.moodEmoji = drink ? '🥤' : '🍽️';
         state.moodTitle = `${drink ? 'Drinking' : 'Eating'} some of the ${plain}`.slice(0, 80);
         renderAllUI();
-        // (a quarter turn first: with his back to whoever watches, what he eats was never seen, BUG-689)
-        state.botRotY = keloGroup.rotation.y + 1.3;
         const piece = !drink && typeof biteOfStored === 'function' ? biteOfStored(name) : null, stay = Math.max(3500, typeof jobMs === 'function' ? jobMs('home.eat.snack') : 0);
         if (piece && await biteReady(piece) && biteFood(piece)) {   // (a slice of the loaf, one peach of the basket: bite after bite, js/bites.js)
           if (!(await eatPieces(piece, Math.max(1, Math.round(stay / (biteFoodMs(piece) + 4000)))))) return false;

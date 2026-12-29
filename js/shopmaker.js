@@ -1004,7 +1004,7 @@ function castFormModel(w, h, d) {
 let castYard = null;
 async function castYardReady(product, spot) {
       castYardClear();
-      if (typeof loadRealModelFile !== 'function' || !(await loadRealModelFile(CAST_KIT))) return null;
+      if (typeof loadRealModelFile !== 'function' || !(await loadRealModelFile(CAST_KIT)) || !castPart('panel')) return null;
       const probe = lifeSize(buildItemModel3D(product, { label: false }), 1), size = new THREE.Box3().setFromObject(probe).getSize(new THREE.Vector3()).divideScalar(ITEM_LIFE_SCALE);
       const w = Math.max(0.2, size.x), h = Math.max(0.05, size.y), d = Math.max(0.2, size.z), U = ITEM_LIFE_SCALE, y = getAnalyticalGroundHeight(spot.x, spot.z);
       const F = castFormModel(w, h, d), stand = { x: spot.x + (w / 2 + 0.42) * U, z: spot.z };

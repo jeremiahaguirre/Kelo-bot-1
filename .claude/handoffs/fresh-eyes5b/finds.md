@@ -122,3 +122,17 @@ Proof: the serpent's head changes ends between neighbouring pictures (28278/2828
 | 21230 to 21256 | ride to the pit | broken snow shovel gone while he rides, back after | hands | helper |
 | 21188 to 21718 | everywhere | leather gloves on 7.5 minutes after the job | hands | helper |
 | 17000 | bedroom | the little robot's lamp glares orange over the bed, one picture | light | yes |
+## seed 23, 10590 to 16276 s (12:54 to 16:02), by a helper. No farm work.
+| second | place | what | whose | seen |
+|---|---|---|---|---|
+| 15718 | dock (1.7,16.8) | swims through the moored rowboat, his head inside the hull | walking, water | helper |
+| 10728 to 15336 | storehouse (8,-10) | a second loaf lies on the grass while he holds one, and stays there | hands, things | helper |
+| 16008 to 16068 | lake (4,12) | "Getting a drink": stands 60 s, never bends | poses, card | helper |
+| 15234, 15338 to 15358 | storehouse | black wall over the right half | camera | helper |
+| 16164, 16262 | north building's stair | white glare on the wall, no lamp seen | light | helper |
+| 13614, 13752 | balloon, west shore | the land ends in a straight cut, pale slab behind | ground | helper |
+| 14578, 15922, 15942 | machine yard | getting out: tow or dump truck before the lens, orange veil | camera | helper |
+| 11746 to 11754, 11794 | north building's front (76..82,-147..-155) | excavator: the lens stands inside the building; the wall fades, what hangs on it stays in the air | camera | helper |
+| 10606, 10730, 11712 | (56,-90), storehouse, (65,-4) | black wall, his head, an orange post: one picture each | camera | helper |
+| 10742 to 10772 | storehouse | stands 30 s after the bread, "Needs jackhammer to keep digging", fetches none | mind, card | helper |
+| 11670 | shore by the cafe (-11.7,7) | a flat wedge of water colour on the dry paving | ground | helper |

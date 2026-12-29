@@ -45,3 +45,20 @@ CHECKED BY ME: 656 neither he nor the cab in the picture (he is at 11834,5); 105
 - 7110-7176, 8456-8522 straight-edged band across the lake; pale grey boxes under the serpent (unsure)
 - 7286 black slab half picture; 7864, 7920 lens swings while he stands
 CHECKED BY ME: 7750 "Eating Heritage Tomatoes", nothing in his hands; 7890 half the picture is a wall in black shade; 7250 stands facing NetNode's door; 7420 "west meadow" on the middle line of the road; 6420 gold vein: green lumps, no gold seen; 7286 black wall over the right third; 7140, 8480 the band on the lake is the shallows' edge, as in other pictures: no fault.
+## day7 sheets 41-65 (viewer)
+- 5688-5848 (-10.6,0) Eating Okanagan Peaches 160 s, empty hands; 5698-5836 picture mostly black (shade of a wall)
+- 5418-5562 (1,9) lake shore 145 s; 6018-6112, 4744-4818 NetNode doorway; 6168-6262, 4100 pit; 4856 meadow=road; 5608 road; 5056, 4936, 4610 viewpoints
+- 5028 (120,-106), 5144 yellow strip in the air at the platform, across him; he walks through the rail? (unsure)
+- 5860 (4392,4428,5372,6120,6276 unsure) NetNode: stands inside his chair getting on/off
+- 4698, 5850 (4720, 4848) flat glassy blue sheet over the paving by the cafe
+- 4246-4328 shovel card on the hill; 5866 tidy-up with nothing
+- 5886-5992 (20.6,4.3) e-scooter dock: lens changes angle every 2-4 s, post/red box before him; 5198, 4190 hidden one picture
+CHECKED BY ME: 5028 and 5144 the yellow edge strips of the freight platforms stay solid while the platform under them fades: they hang in the air (camera, js/followcam.js); 5860 he stands with the chair's seat and foot between his legs; 4698 lake water lies over the cafe's paving, he walks in it; 5780 picture half black; 5970 lamp post over him; 5198 pillar hides him, one picture.
+## day23 sheets 43-63 (viewer)
+- 3904-3910 (-89,-61) sun glare whites out most of the picture; 3772,3780 burnt sun patch from the balloon
+- 3686-3692 (10,-12.6) "Stack of ticket stubs" is a toy train in his hands; 3696-3706 black wall right half
+- 4110 helicopter see-through as he boards; 3766 balloon basket see-through; 3822 on the beach, card says flying
+- 4114-4172 helicopter up and down three times; 4094-4106 walk-round away from the helicopter
+- 3474-3488 footbridge rails hang in the air (LA); 3646-3668 (122,-29) blank grey sign panel at the crossing, home
+- 3712 NetNode lens from overhead; 4056 posts; 3534-3546 walks past the open train door and back
+CHECKED BY ME: 4110 helicopter and 3766 balloon basket are a ghost while he boards them (camera: what he gets into must not fade); 3772, 3908 low sun burns a third of the picture white and washes the rest out, at home too; 3688, 3702 right part of the picture black wall; 3712 lens from overhead in NetNode; 3824 he is at the basket on the beach, card "Flying ... over the town"; 3478, 3484 rails of the stair without posts (LA); 3650 the grey panel is a sign's plain back on its post: no fault.

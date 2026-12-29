@@ -2846,7 +2846,8 @@ function doWhenFree(fn, opts = {}) {
       if (freeQueue.some(j => j.key === key)) return false;
       const now = Date.now();
       const delay = Math.max(0, Number.isFinite(opts.delayMs) ? opts.delayMs : 3000);
-      freeQueue.push({ fn, key, notBefore: now + delay, expires: now + delay + (opts.maxWaitMs || 45 * 60000), onDrop: typeof opts.onDrop === 'function' ? opts.onDrop : null });
+      // (opts.first: what Jeremiah himself pressed comes before what Kelo has lined up for himself)
+      freeQueue[opts.first ? 'unshift' : 'push']({ fn, key, notBefore: now + delay, expires: now + delay + (opts.maxWaitMs || 45 * 60000), onDrop: typeof opts.onDrop === 'function' ? opts.onDrop : null });
       if (!freeQueueTimer) freeQueueTimer = setInterval(runFreeQueue, 2500);
       if (delay < 2500) setTimeout(runFreeQueue, delay + 25);
       return true;

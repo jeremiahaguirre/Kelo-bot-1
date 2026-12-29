@@ -11,6 +11,7 @@ const ask = (from, to, o = {}) => JSON.parse(run(`(() => { const wall = z => z >
   drvEdgeGates = () => [{ x: PATH_MIN_X + 1.2, z: -122 }, { x: PATH_MIN_X + 1.2, z: -9 }, { x: PATH_MAX_X - 1.2, z: -106 }];
   drvGridRoute = (a, b) => { asked.push([a.x, a.z, b.x, b.z, Boolean(drvState.blockedFor)]); currentPathPartial = wall(a.z) !== wall(b.z); return [{ x: b.x, z: b.z }]; };
   drvOffGridPath = (base, a, b) => ${o.over || '[{ x: b.x, z: b.z }]'};
+  drvEdgeRoute = () => null;
   drvState.blockedFor = { x: 1, z: 1, at: 5 }; state.speechBubble = 'before'; currentPathPartial = true;
   const way = drvAroundOutside(${JSON.stringify(from)}, ${JSON.stringify(to)}, { v: { id: 'g' }, kind: '${o.kind || 'grader'}', half: 2.8, len: 16 });
   return JSON.stringify({ way, asked, partial: currentPathPartial, said: state.speechBubble, kept: Boolean(drvState.blockedFor) }); })()`));
@@ -26,6 +27,11 @@ describe('round outside when the grid has no way', () => {
     assert.equal(ask(west, pass).way.pop().z, -100);
     const a = ask({ x: -90, z: -100 }, west).way; assert.deepEqual(a.map(q => Math.round(q.z)), [-9, -9, -25]);
     const b = ask(pass, { x: -90, z: -14 }).way; assert.equal(b[b.length - 1].x, -90);
+  });
+  it('out in the west, in again, and out in the east; and that way back', () => {
+    const farm = { x: 330, z: -90 }, a = ask(west, farm, { edge: true }).way; assert.ok(a, 'home to the farm'); assert.equal(a[a.length - 1].x, 330);
+    assert.ok(a.some(q => q.x < -61 && Math.round(q.z) === -122) && a.some(q => q.x > 85 && Math.round(q.z) === -106), JSON.stringify(a));
+    const b = ask(farm, west, { edge: true }).way; assert.ok(b && b[b.length - 1].x === -38, JSON.stringify(b));
   });
   it('never straight over the grid between two roads, and as it was where there is none', () => {
     const r = ask(pass, west, { over: '[{ x: 0, z: -60 }, { x: b.x, z: b.z }]' }); assert.equal(r.way, null); assert.equal(r.partial, true); assert.equal(r.kept, true);

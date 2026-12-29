@@ -472,7 +472,7 @@ function drvArticLead(me, from, route) {
 // it held the picture up for 60 to 80 ms. may: the driving asks (nextPathDirection), nobody else, who wants the way at once. on: within
 // such a question. A search that is not there yet is begun and DRV_LATER thrown; the question is asked again when it is done (got)
 const DRV_LATER = { later: true };
-const drvAhead = { may: false, on: false, got: new Map(), job: null, asked: 0 }, DRV_AHEAD_ASKS = 12;
+const drvAhead = { may: false, on: false, got: new Map(), job: null, asked: 0 }, DRV_AHEAD_ASKS = 24;
 function drvFindPath(from, to) {
       const A = drvAhead;
       if (A.on) {
@@ -1194,6 +1194,15 @@ function drvAroundOutside(from, to, me) {
           const first = offA ? [] : kept('a' + g.x + ',' + g.z, () => leg(from, { x: g.x, z: g.z }, false)); if (!first) continue;
           const e = first[first.length - 1]; if (e && d(e, g) > 2) { way = first; break; }
           const w = over(g.out, q.out); if (w) { way = [...first, ...(offA ? [] : [{ ...g.out }]), ...w, ...(offB ? [] : [{ x: q.x, z: q.z }]), ...last]; break; }
+        }
+        // (out on the one side and in again, over the grid and out on the other, or that the other way about: from West Road home to the farm in the east)
+        if (!way && offA !== offB) {
+          const end = offA ? from : to, near = gates.filter(q => q.side === sideOf(end)).sort((a, b) => d(a, end) - d(b, end)).slice(0, 2);
+          for (const q of near) {
+            const at = { x: q.x, z: q.z }, rest = offA ? drvEdgeRoute(end, at, me) || over(end, q.out) : drvEdgeRoute(at, end, me) || over(q.out, end); if (!rest) continue;
+            S.blockedFor = null; S.edgeStart = false; const w = offA ? drvAroundOutside(at, to, me) : drvAroundOutside(from, at, me); if (!w) continue;
+            way = offA ? [...rest, at, ...w] : d(w[w.length - 1], at) > 2 ? w : [...w, { ...q.out }, ...rest]; break;
+          }
         }
       } finally { S.edgeStart = was.edgeStart; S.blockedFor = was.blockedFor; if (!way) S.saidBlocked = was.saidBlocked; else S.blockedFor = null; state.speechBubble = was.said; currentPathPartial = way ? false : was.partial; }
       if (way) drvNote('around-outside', { pts: way.length });

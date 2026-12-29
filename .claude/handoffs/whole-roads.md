@@ -6,7 +6,7 @@ A wait ends after 15 game min (KEEP_MAX_MS): the drive is false then and the job
 BUG-653, 654, 659: cured, see the commits.
 Tests: affected (--base 0a9988a60) 356 of 663 files: all pass but tests/guard-names.test.js (2, faceGear: the WIP commit fb4cae269 is in the trial, js/facegear.js not loaded; coordinator told) and tests/mount-after-climb-out.test.js (cured, 760c02e). Smoke 168 real models, 0 page errors, build:site and build:web good on 760c02e.
 After 760c02e only the pass check looks at fewer obstacles (js/driving.js drvPassRound).
-RUNNING / NEXT: 1) 94 jobs beside 0a9988a60 (pf.sh shows the command; --only '^(round|drive|haul):|^trip:(bike|pickup|dump truck|scooter|mixer|grader|excavator|paver|tow truck|bulldozer|low-loader)|^farm2:haul', groups of five, about 2 h with two pages). A job false or over 30 % longer: play it alone on both. 2) three of live's old saves. 3) frame times: planning was NOT measured (no frame over 50 ms from it, whole frames at most 2 % more). 4) paver haul far after the last changes. 5) step 4 of the job: home 11 and farm 8 as whole roads, BUG-600, 605, 606: not begun.
+NEXT: 1) (stopped, see the end) 94 jobs beside 0a9988a60 (pf.sh shows the command; --only '^(round|drive|haul):|^trip:(bike|pickup|dump truck|scooter|mixer|grader|excavator|paver|tow truck|bulldozer|low-loader)|^farm2:haul', groups of five, about 2 h with two pages). A job false or over 30 % longer: play it alone on both. 2) three of live's old saves. 3) frame times: planning was NOT measured (no frame over 50 ms from it, whole frames at most 2 % more). 4) paver haul far after the last changes. 5) step 4 of the job: home 11 and farm 8 as whole roads, BUG-600, 605, 606: not begun.
 Finds without a number: on the way north round the farm a road passes the ultralight airplane's wing (about (203,-173)): held once, 3 to 5 s, then round it. Farm truck stands slanting at the east gate as it stops there.
 Traps: a barrier tagged parkedMachine is seen by the grid only, not by the ways past it nor by js/rigplan.js; use solid ones there, or real machines. Pictures in the play page need TAG=<name> (draws are off else).
 ## The long wait (Driving #72, coordinator's word: the small step is enough for update 4). Written, unit tests only, NOT PLAYED: Driving #73 plays it
@@ -25,5 +25,40 @@ e) What a caller does with false, read in the code (not every one of the 80):
 - LA: no driveVehicle in js/la*.js; he goes there on foot and by train.
 - Not covered by the rule: the fuel trailer's drives (opts.towArtic, opts.planned) and js/trips.js tripDrive.
 Later, not for update 4: doing something else on foot meanwhile with js/findaway.js wayKeep. It asks for his way on foot, and begins the job from its start.
-Comparison with 0a9988a60: code of 760c02e, results below when it ends.
+Comparison with 0a9988a60 STOPPED on the coordinator's word (join #8 plays the same entries): 33 of 188 plays finished, code of 760c02e, 0 entries on both builds. List at the end.
 Known until the next trial is merged: 2 faceGear failures in tests/guard-names.test.js; run it and tests/bundle-load.test.js by hand. For part 4: the mixer's tour home from (210,-21) to (183,-59), .claude/handoffs/fresh-eyes/mixer-practice.js on fix/fresh-eyes.
+
+## What the stopped comparison had (in groups of five on one page: a false may only be a taken parking place at (100,-22); none played again alone)
+- 760c02e | drive:dump truck | there | 77.4 s | vehicles touch 0 s | alone False
+- 760c02e | trip:bike | true | 143.8 s | vehicles touch 0 s | alone False
+- 760c02e | drive:pickup truck | there | 53.4 s | vehicles touch 0 s | alone False
+- 760c02e | drive:KX308 excavator | false | 106.7 s | vehicles touch 0 s | alone False
+- 760c02e | drive:concrete mixer truck | false | 119.8 s | vehicles touch 0 s | alone False
+- 760c02e | trip:pickup | true | 290.7 s | vehicles touch 0 s | alone False
+- 760c02e | trip:excavator | cannot | 0 s | vehicles touch 0 s | alone False
+- 760c02e | drive:motor grader with a 14 f | false | 86.2 s | vehicles touch 0 s | alone False
+- 760c02e | trip:dump truck | turned-back | 86.9 s | vehicles touch 0 s | alone False
+- 760c02e | trip:scooter | true | 54.9 s | vehicles touch 0 s | alone False
+- 760c02e | drive:low-loader: a heavy-haul | there | 99.9 s | vehicles touch 0 s | alone False
+- 760c02e | round:dump truck | true there true 11.8 u off 81 s, home true 0.5 u off 52 s | 132.9 s | vehicles touch 0 s | alone False
+- 760c02e | haul:paver | true out true 3.4 u off, on the deck 0 s of 60; home true 0.4 u off, on the | 108.1 s | vehicles touch 0 s | alone False
+- 760c02e | haul:paver far | true out true 10.8 u off, on the deck 0 s of 129; home true 0.0 u off, on t | 210.1 s | vehicles touch 0 s | alone False
+- 760c02e | round:Stand-up electric scoote | true there true 10.0 u off 46 s, home true 0.0 u off 43 s | 89 s | vehicles touch 0 s | alone False
+- 760c02e | round:pickup truck | true there true 0.5 u off 38 s, home true 0.5 u off 33 s | 71.2 s | vehicles touch 0 s | alone False
+- 760c02e | round:KX308 excavator | false there true 0.5 u off 79 s, home false 124.2 u off 159 s | 238 s | vehicles touch 0 s | alone False
+- 760c02e | drive:tracked asphalt paver wi | there | 730.3 s | vehicles touch 0 s | alone False
+- 760c02e | drive:heavy wrecker tow truck | there | 77 s | vehicles touch 0 s | alone False
+- 760c02e | round:concrete mixer truck | true there true 0.5 u off 116 s, home true 0.4 u off 91 s | 206.6 s | vehicles touch 0 s | alone False
+- 760c02e | drive:mountain bike | there | 57.3 s | vehicles touch 0 s | alone False
+- 760c02e | drive:Stand-up electric scoote | false | 191 s | vehicles touch 0 s | alone False
+- 760c02e | round:motor grader with a 14 f | true there true 0.5 u off 102 s, home true 0.8 u off 89 s | 191.5 s | vehicles touch 0 s | alone False
+- 760c02e | round:tracked asphalt paver wi | true there true 0.5 u off 123 s, home true 0.5 u off 66 s | 188.3 s | vehicles touch 0 s | alone False
+- 760c02e | round:heavy wrecker tow truck | true there true 0.4 u off 106 s, home true 3.3 u off 73 s | 179.7 s | vehicles touch 0 s | alone False
+- 760c02e | round:mountain bike | true there true 0.4 u off 50 s, home true 0.5 u off 38 s | 88.6 s | vehicles touch 0 s | alone False
+- 760c02e | drive:bulldozer | false | 304.8 s | vehicles touch 0 s | alone False
+- 760c02e | trip:bike to lake | cannot | 0 s | vehicles touch 0 s | alone False
+- 760c02e | round:electric forklift | true there true 0.5 u off 51 s, home true 0.5 u off 36 s | 87 s | vehicles touch 0 s | alone False
+- 760c02e | trip:bike to anywhere | true | 69 s | vehicles touch 0 s | alone False
+- 760c02e | trip:pickup to lake | cannot | 0 s | vehicles touch 0 s | alone False
+- 760c02e | trip:pickup to anywhere | PAGE page.evaluate: Target page, context or browser has been closed | 0 s | vehicles touch None s | alone False
+- 760c02e | round:low-loader: a heavy-haul | PAGE page.evaluate: Target page, context or browser has been closed | 0 s | vehicles touch None s | alone False

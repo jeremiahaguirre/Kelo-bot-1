@@ -229,6 +229,26 @@ function parkBody(v, m) {
       if (clear !== null && clear < 2.4) body.union(boom);
       return (parkBodies[v.id] = { cx: (body.min.x + body.max.x) / 2 - m.position.x, len: body.max.x - body.min.x, half: d.foot || d.half, bucket: clear !== null && clear >= 2.4 ? bucket : null, clear });
     }
+// What stands out past that one box at the height of a man, as boxes of its own in the machine's frame: the dozer's blade, the grader's, a header.
+// The box is as wide as the tracks: the way he was given led through the blade, and he stood pushing against it (BUG-684)
+const PARK_OUT = { LOW: 0.36, HIGH: 2.2, PAST: 0.08 };
+function parkStandsOut(v, m, b) {
+      if (typeof vsBoxes !== 'function' || v.kind === 'lowloader') return [];
+      const x0 = b.cx - b.len / 2, x1 = b.cx + b.len / 2, door = m.userData && m.userData.door, out = [];
+      for (const q of vsBoxes(v.id, m).out) {
+        if (q.y0 > PARK_OUT.HIGH || q.y1 < PARK_OUT.LOW || (door && q.part === door)) continue;
+        const ex = Math.abs(q.ux) * q.hl + Math.abs(q.uz) * q.hw, ez = Math.abs(q.uz) * q.hl + Math.abs(q.ux) * q.hw;
+        if (Math.abs(q.z) + ez > b.half + PARK_OUT.PAST || q.x - ex < x0 - PARK_OUT.PAST || q.x + ex > x1 + PARK_OUT.PAST) out.push({ x: q.x, z: q.z, hl: q.hl, hw: q.hw, a: Math.atan2(-q.uz, q.ux) });
+      }
+      // (measured in slices: those side by side are one box, where that takes next to no more room)
+      for (let i = 0; i < out.length; i++) for (let j = i + 1; j < out.length; j++) {
+        const p = out[i], q = out[j]; if (Math.abs(p.a) > 0.02 || Math.abs(q.a) > 0.02) continue;
+        const lo = (k, h) => Math.min(p[k] - p[h], q[k] - q[h]), hi = (k, h) => Math.max(p[k] + p[h], q[k] + q[h]), ax = lo('x', 'hl'), bx = hi('x', 'hl'), az = lo('z', 'hw'), bz = hi('z', 'hw');
+        if ((bx - ax) * (bz - az) > 4 * (p.hl * p.hw + q.hl * q.hw) + 0.2) continue;
+        out.splice(j, 1); out[i] = { x: (ax + bx) / 2, z: (az + bz) / 2, hl: (bx - ax) / 2, hw: (bz - az) / 2, a: 0 }; j = i;
+      }
+      return out;
+    }
 let parkObs = [], parkObsKey = '', parkTools = null;
 function parkObstaclesFrame() {
       if (!state.vehicles || typeof worldObstacles === 'undefined' || typeof vehicleMeshes === 'undefined') return;
@@ -253,6 +273,7 @@ function parkObstaclesFrame() {
         const two = v.kind === 'lowloader' && typeof llTwoBoxes === 'function' ? llTwoBoxes(v, v.x, v.z, a, b.cx - b.len / 2, b.cx + b.len / 2) : null;
         if (two) for (const q of two) parkObs.push(obstacleBox(q.x, q.z, q.hl, b.half, { rot: q.a, parkedMachine: v.id }));
         else parkObs.push(obstacleBox(v.x + fx * b.cx, v.z + fz * b.cx, b.len / 2, b.half, { rot: a, parkedMachine: v.id }));
+        for (const q of parkStandsOut(v, vehicleMeshes[v.id], b)) parkObs.push(obstacleBox(v.x + Math.cos(a) * q.x + Math.sin(a) * q.z, v.z - Math.sin(a) * q.x + Math.cos(a) * q.z, q.hl, q.hw, { rot: a + q.a, parkedMachine: v.id }));
         // (where its house has it: an excavator beside a truck it has loaded holds its arm over the dig, not ahead)
         const bm = b.bucket && vehicleMeshes[v.id], sw = a + (bm && bm.userData.house ? bm.userData.house.rotation.y : 0);
         if (b.bucket) parkObs.push({ x: v.x + Math.cos(sw) * b.bucket.lx, z: v.z - Math.sin(sw) * b.bucket.lx, r: b.bucket.r, parkedMachine: v.id });

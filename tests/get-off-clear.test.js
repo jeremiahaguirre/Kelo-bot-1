@@ -94,3 +94,20 @@ describe('a vehicle just made beside him', () => {
     assert.deepEqual(r, [60, 0, 60, 61]);
   });
 });
+
+describe('clear of his own machine', () => {
+  it('BUG-684: a parked machine is as wide to him as it stands: the blade past its tracks is a box too, the ground beside the tracks behind it stays free', () => {
+    const run = loadReal(); const r = JSON.parse(run(`(() => { const g = new THREE.Group(), box = (w, h, d, x, y, z) => { const o = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), new THREE.MeshStandardMaterial()); o.position.set(x, y, z); g.add(o); };
+      box(6, 2, 3, 0, 1, 0); box(0.4, 1.4, 6, 3.4, 0.7, 0); box(0.3, 0.3, 6, 0, 3.2, 0); vehicleMeshes.d = g; g.position.set(50, 0, 40); g.rotation.y = 0.7;
+      const v = { id: 'd', kind: 'dozer', name: 'A bulldozer', x: 50, z: 40, rotY: 0.7 }; state.vehicles = [v]; state.riding = null; invalidateParkBody(); parkObsKey = ''; drvSize = () => ({ half: 1.5, foot: 1.5 }); parkObstaclesFrame();
+      const P = worldObstacles.filter(o => o.parkedMachine === 'd'), at = (x, z) => { const X = 50 + Math.cos(0.7) * x + Math.sin(0.7) * z, Z = 40 - Math.sin(0.7) * x + Math.cos(0.7) * z; return Math.min(...P.map(o => obstacleProbe(o, X, Z).d)); };
+      return JSON.stringify({ n: P.length, blade: at(3.4, 2.8), other: at(3.4, -2.8), side: at(0, 2.6), body: at(0, 0) }); })()`));
+    assert.ok(r.blade < 0 && r.other < 0, `both ends of the blade: ${JSON.stringify(r)}`); assert.ok(r.body < 0); assert.ok(r.side > 0.9, 'the bar over his head shuts nothing'); assert.ok(r.n <= 4, `${r.n} boxes`);
+  });
+  it('BUG-684: pushed off his place beside the door by what stands there, he is not set down in his own machine; its door leaf does not count', () => {
+    const run = loadReal(), go = (own, leaf, post) => JSON.parse(run(`(() => { solid.pass = 2; keloFloorAt = () => 0; worldObstacles.length = 0; const m = new THREE.Group(), b = new THREE.Group(), d = new THREE.Group(); m.add(b, d); m.userData.door = d; vehicleMeshes.t = m;
+      const L = [${own ? '{ o: b, r: 0.5, x: 1.3, z: -2.5 },' : ''} ${leaf ? '{ o: d, r: 0.3, x: 0.4, z: -2.6 },' : ''} ${post ? '{ o: new THREE.Group(), r: 0.13, x: 0.4, z: -2.6 }' : ''}]; solidAround = () => L.map(p => ({ o: p.o, i: -1, round: p.r, x: p.x, z: p.z, b: [p.x - p.r, 0, p.z - p.r, p.x + p.r, 1, p.z + p.r] }));
+      const q = vehOutSpot({ id: 't', name: 'A pickup truck', x: 0, z: 0, rotY: 0 }, { x: 0, z: 0 }, { x: 0.4, z: -2.6 }); return JSON.stringify({ q, own: Math.hypot(q.x - 1.3, q.z + 2.5) - 0.5, post: Math.hypot(q.x - 0.4, q.z + 2.6) - 0.13 }); })()`));
+    assert.deepEqual(go(false, true, false).q, { x: 0.4, z: -2.6 }); const a = go(true, false, true); assert.ok(a.own >= 0.3 && a.post >= 0.3, JSON.stringify(a));
+  });
+});

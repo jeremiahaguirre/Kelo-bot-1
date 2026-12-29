@@ -1097,22 +1097,48 @@ function laBuildBank(g, W, L, front) {
       return { door: { x: ax - 2.4, z: atmZ }, atm: { x: ax - 0.31, y: 1.5, z: atmZ } };
     }
 
+// The cafe's bar: a hatch 2.6 m wide on the patio with its ledge at 1 m, the machine, cups and the board behind it, somebody serving, a lamp over it. The
+// front of the house round it is drawn here too. F: the front wall's face
+function laCafeBar(W, g, L, F, h, wood) {
+      const M = laMaterials(), deep = laM(1.9), half = laM(1.3), fl = LA_CURB + 0.05, ledge = fl + laM(1.0), top = fl + laM(2.25), z = L.cz, D = L.d - 2;
+      const wall = new THREE.MeshStandardMaterial({ color: 0xf3e3c3, roughness: 0.8 }), dark = new THREE.MeshStandardMaterial({ color: 0x4a2f20, roughness: 0.7 }), lampMat = new THREE.MeshStandardMaterial({ color: 0xfff3da, emissive: 0xffd9a0, emissiveIntensity: 0.3 });
+      const side = D / 2 - half;
+      [-1, 1].forEach(sd => laBox(g, deep, h, side, wall, F + deep / 2, h / 2, z + sd * (half + side / 2)));
+      laBox(g, deep, h - top, half * 2, wall, F + deep / 2, (h + top) / 2, z);
+      laBox(g, 0.3, ledge, half * 2, wall, F + 0.15, ledge / 2, z);
+      laBox(g, deep - 0.3, fl, half * 2, dark, F + 0.3 + (deep - 0.3) / 2, fl / 2, z, { shadow: false });
+      laBox(g, 0.95, 0.09, half * 2 + 0.2, wood, F + 0.12, ledge + 0.045, z);
+      // (behind: a worktop with the machine and its cups, the board over it)
+      const bx = F + deep - 0.5, wt = fl + laM(0.92);
+      laBox(g, 1.0, wt - fl, half * 2, dark, bx, (wt + fl) / 2, z, { shadow: false }); laBox(g, 1.04, 0.06, half * 2, wood, bx, wt + 0.03, z, { shadow: false });
+      const mz = z + laM(0.62), my = wt + 0.06, cup = M.white;
+      laBox(g, laM(0.46), laM(0.2), laM(0.72), M.steel, bx, my + laM(0.35), mz, { shadow: false }); laBox(g, laM(0.2), laM(0.27), laM(0.7), M.steel, bx + laM(0.13), my + laM(0.135), mz, { shadow: false }); laBox(g, laM(0.44), laM(0.05), laM(0.7), M.dark, bx, my + laM(0.025), mz, { shadow: false });
+      [-0.18, 0.18].forEach(o => { laCyl(g, laM(0.032), laM(0.032), laM(0.06), M.dark, bx - laM(0.1), my + laM(0.22), mz + laM(o), 8); laBox(g, laM(0.13), laM(0.022), laM(0.025), M.dark, bx - laM(0.19), my + laM(0.2), mz + laM(o), { shadow: false }); });
+      for (let i = 0; i < 6; i++) laCyl(g, laM(0.036), laM(0.028), laM(0.06), cup, bx - laM(0.08) + laM(0.12) * (i % 2), my + laM(0.48), mz + laM(-0.24 + 0.2 * (i >> 1) + 0.04), 10);
+      for (let i = 0; i < 5; i++) laCyl(g, laM(0.036), laM(0.028), laM(0.1), cup, bx, my + laM(0.05), z - laM(0.35 + i * 0.13), 10);
+      const board = new THREE.Mesh(new THREE.PlaneGeometry(laM(1.5), laM(0.42)), new THREE.MeshStandardMaterial({ map: laSignTexture('ESPRESSO   FLAT WHITE   TEA', { bg: '#1f2421', fg: '#f6ead2', font: 'bold 44px Georgia, serif' }), roughness: 0.9 })); board.position.set(F + deep - 0.03, fl + laM(1.92), z); board.rotation.y = -Math.PI / 2; g.add(board);
+      laBox(g, 0.1, 0.09, half * 1.5, lampMat, F + 0.42, top - 0.07, z, { shadow: false }); (W.nightMats = W.nightMats || []).push({ mat: lampMat, on: 2.6, day: 0.3 });
+      const lamp = { g, a: [F + 0.42, top - 0.1, z - half * 0.75], b: [F + 0.42, top - 0.1, z + half * 0.75] };
+      if (typeof laHatchLight === 'function') [wall, dark].forEach(m => laHatchLight(W, m, [lamp], LA_HATCH.truck));
+      (W.servers = W.servers || []).push({ x: F + 1.25, y: fl, z: z - laM(0.3), yaw: -Math.PI / 2, k: 8, lamp, lampOn: LA_HATCH.truck });
+      return { deep, half, ledge: ledge + 0.09 };
+    }
 // The cafe: warm glass corners, a patio with umbrellas and tables (he has a coffee there)
 function* laBuildCafe(W) {
       const M = laMaterials(), L = laLot('cafe'), g = new THREE.Group();
       g.name = 'la-cafe';
       const wood = new THREE.MeshStandardMaterial({ color: 0x8a5a3c, roughness: 0.7 }), cream = new THREE.MeshStandardMaterial({ color: 0xf3e3c3, roughness: 0.8 });
       const h = 6.2;
-      laBox(g, L.w - 6, h, L.d - 2, cream, L.cx + 3, h / 2, L.cz);
+      const F = L.x0 + 6, bar = laCafeBar(W, g, L, F, h, wood);   // (the bar behind its hatch on the patio: he ordered at a bare wall)
+      laBox(g, L.x1 - F - bar.deep, h, L.d - 2, cream, (L.x1 + F + bar.deep) / 2, h / 2, L.cz);
       laWallDetail(W, g, { x: L.cx + 3 + (L.w - 6) / 2, z: L.cz, ry: Math.PI / 2, len: L.d - 2, h, service: true });
-      laBox(g, 0.12, h - 1.6, L.d - 4, M.glass, L.x0 + 5.9, (h - 1.6) / 2 + 0.3, L.cz, { shadow: false });
+      { const n = (L.d - 4) / 2 - bar.half; [-1, 1].forEach(sd => laBox(g, 0.12, h - 1.6, n, M.glass, L.x0 + 5.9, (h - 1.6) / 2 + 0.3, L.cz + sd * (bar.half + n / 2), { shadow: false })); }
       laBox(g, L.w - 5, 0.4, L.d - 1, wood, L.cx + 3, h + 0.2, L.cz);
       laPolRooftopUnits(g, L.w - 7, L.d - 3, h + 0.4, { cx: L.cx + 3, cz: L.cz, count: 1 });
       const awMat = new THREE.MeshStandardMaterial({ color: 0xb5562e, roughness: 0.8, side: THREE.DoubleSide });
       laBox(g, 2.2, 0.1, L.d - 4, awMat, L.x0 + 4.9, 4.3, L.cz, { rz: 0.35 });
       const sg = laPolSignNight(W, 'CAFÉ SOLANA', 6.6, 1.05, { bg: '#4a2412', fg: '#ffedb0', family: 'Georgia, serif', on: 1.3, day: 0.9 }); sg.position.set(L.x0 + 5.8, h - 0.9, L.cz); sg.rotation.y = -Math.PI / 2; g.add(sg);
       [-L.d / 2 + 2.5, L.d / 2 - 2.5].forEach(dz => laPolSconce(W, g, L.x0 + 5.85, 3.2, L.cz + dz, -Math.PI / 2));
-      laCounter(g, L.cx + 4.5, L.cz, 4, 1.0, Math.PI / 2, wood, cream, 1.33);   // worktop 0.9 m over the floor at kerb height
       yield;
       // the patio on its west side
       const tables = [], shade = new THREE.MeshStandardMaterial({ color: 0xf5f5f4, roughness: 0.9, side: THREE.DoubleSide }); shade.userData.finish = 'canvas';   // (cloth: without a finish of its own it was given stone, spotted like a cow)
@@ -1127,7 +1153,7 @@ function* laBuildCafe(W) {
       laTables(g, 'cafe', tables);
       W.group.add(g);
       W.done.cafe = true;
-      W.cafe = { tables, counter: { x: L.x0 + 4.2, z: L.cz }, door: { x: L.x0 - 1.2, z: L.cz } };
+      W.cafe = { tables, counter: { x: F + 0.1, y: bar.ledge + 0.12, z: L.cz }, order: { x: F - 1.05, z: L.cz }, door: { x: L.x0 - 1.2, z: L.cz } };
       laPlace(W, 'cafe', 'Café Solana', { x: L.x0 - 1.2, z: L.cz, y: LA_CURB });
     }
 
@@ -1373,14 +1399,14 @@ async function laCoffee(W) {
       if (!walletCanAfford(4.5)) return;
       if (!(await laGoTo('cafe', W))) return;
       const t0 = Date.now();   // js/jobtimes.js la.cafe.coffee: ordering to the last sip
-      await laWalkLocal([{ x: C.counter.x - 2.2, z: C.counter.z, y: LA_CURB + 0.05 }]);
+      await laWalkLocal([{ x: C.order.x, z: C.order.z, y: LA_CURB + 0.05 }]);
       laFace(Math.PI / 2);
       state.moodTitle = 'Buying a coffee at Café Solana';
       state.speechBubble = 'One flat white, please.';
       await laWait(1500);
       const cup = await laCafeCup();
       if (!cup || !walletSpend(4.5, 'Coffee (Café Solana)', 'la-food')) return;
-      await laTake(cup, new THREE.Vector3(C.counter.x + LA_ORIGIN.x, 1.1, C.counter.z + LA_ORIGIN.z), { served: true });
+      await laTake(cup, new THREE.Vector3(C.counter.x + LA_ORIGIN.x, C.counter.y, C.counter.z + LA_ORIGIN.z), { served: true });
       const tb = C.tables[Math.floor(Math.random() * C.tables.length)];
       await laWalkLocal([{ x: C.door.x, z: C.door.z }, { x: tb.x - LA_TABLE.cafe.by, z: tb.z - LA_TABLE.cafe.at }]);
       const seat = await laTableSeat(laChairAt(tb, 0));

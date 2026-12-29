@@ -1032,7 +1032,6 @@ function* laBuildStageTwo(W, st, H) {
       yield;
       // moving / switching parts (kept apart from the merge): Fresnel lights + beams, dolly/tripod cameras, boom, clapperboard
       const lights = [], spotLights = [], lightMat = new THREE.MeshStandardMaterial({ color: 0xffffff, emissive: 0xfff4d6, emissiveIntensity: 0 });
-      const beamMat = new THREE.MeshBasicMaterial({ color: 0xfff4d6, transparent: true, opacity: 0, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending });
       [[-8, -9], [8, -9], [-6, -18], [7, -17]].forEach(([x, z], idx) => {
         const s = new THREE.Group(); s.position.set(x, sh.F, z); s.userData.laKeep = true;
         // C-stand with 3 splayed legs and riser collars
@@ -1042,7 +1041,7 @@ function* laBuildStageTwo(W, st, H) {
           laCyl(s, 0.07, 0.07, 0.12, M.dark, 0, 2.6, 0, 8),
           ...[0, 2.1, 4.2].map(a => laBox(s, 0.06, 0.05, 1.05, M.steel, Math.cos(a) * 0.42, 0.14, Math.sin(a) * 0.42, { ry: a }))
         ];
-        // U-yoke + Fresnel lamp housing + 4 barn doors + volumetric beam cone
+        // U-yoke + Fresnel lamp housing + 4 barn doors (no drawn cone of light: it lay as a hard-edged fan on wall and floor)
         const head = new THREE.Group(); head.position.y = 3.75;
         const headParts = [
           laBox(head, 0.96, 0.06, 0.1, M.steel, 0, -0.4, 0),
@@ -1054,11 +1053,6 @@ function* laBuildStageTwo(W, st, H) {
           laBox(head, 0.28, 0.66, 0.03, M.dark, 0.44, 0.05, 0.48, { ry: -0.45, shadow: false })
         ];
         laCyl(head, 0.32, 0.32, 0.04, lightMat, 0, 0.05, 0.37, 12, { rx: Math.PI / 2, shadow: false });
-        // volumetric light beam cone pointing forward (+z)
-        const beam = new THREE.Mesh(new THREE.ConeGeometry(2.3, 8.5, 14, 1, true), beamMat);
-        beam.rotation.x = -Math.PI / 2;
-        beam.position.set(0, 0.05, 4.65);
-        head.add(beam);
         if (idx < 2) {
           const sp = new THREE.SpotLight(0xfff4d6, 0, 34, Math.PI / 3.8, 0.55, 1.1);
           sp.position.set(0, 0.05, 0.4);
@@ -1480,7 +1474,7 @@ async function laAudition(W) {
           await laWalkLocal([S(-of.Wd / 2 + 1.6, -4.2)]);
         }
         state.speechBubble = role.isCallback
-          ? `It's my callback for "${role.title}" — I practiced all week!`
+          ? `It's my callback for "${role.title}" — I know every line of it!`
           : `"${role.title}"… I could do that!`;
         // wait his turn on a lobby chair (smooth sit/stand, no teleport)
         const ch = S(-of.Wd / 2 + 3.2, -7.7);
@@ -2005,7 +1999,6 @@ async function laShootStage(W, role) {
       };
       const setLights = on => {
         st.lightMat.emissiveIntensity = on ? 2.6 : 0;
-        if (st.beamMat) st.beamMat.opacity = on ? 0.045 : 0;
         // (the working lamps go down for a take, not out: the set's own light spills over the floor round it, BUG-141)
         if (st.spotLights) st.spotLights.forEach(sp => { sp.intensity = on ? 90 : 0; });
         if (st.workMat) st.workMat.emissiveIntensity = on ? 0.5 : 2.4;
@@ -2154,8 +2147,6 @@ async function laShootBacklot(W, role) {
       // Portable Fresnel light stands (no new GPU SpotLights — reuses W.roomLight so zero shader rebuilds)
       const lightMat = new THREE.MeshStandardMaterial({ color: 0xffffff, emissive: 0xfff4d6, emissiveIntensity: 0 });
       lightMat.userData.laNoShare = true;
-      const beamMat = new THREE.MeshBasicMaterial({ color: 0xfff4d6, transparent: true, opacity: 0, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending });
-      beamMat.userData.laNoShare = true;
       const focusTarget = new THREE.Vector3(fx, fy + 1.6, fz + 5.8 * dir);
       [-7.5, 7.5].forEach(dx => {
         const s = new THREE.Group(); s.position.set(fx + dx * dir, fy, fz + 10.5 * dir);
@@ -2166,9 +2157,7 @@ async function laShootBacklot(W, role) {
         const hd = new THREE.Group(); hd.position.y = 3.75;
         const headParts = [laCyl(hd, 0.34, 0.38, 0.68, M.dark, 0, 0.05, 0, 10, { rx: Math.PI / 2 })];
         laCyl(hd, 0.3, 0.3, 0.04, lightMat, 0, 0.05, 0.37, 10, { rx: Math.PI / 2, shadow: false });
-        const bm = new THREE.Mesh(new THREE.ConeGeometry(2.1, 7.5, 12, 1, true), beamMat);
-        bm.rotation.x = -Math.PI / 2; bm.position.set(0, 0.05, 4.15);
-        hd.add(bm); s.add(hd);
+        s.add(hd);
         hd.lookAt(focusTarget);
         shootGroup.add(s);
         laSwapStudioProp(s, standParts, 'fresnel-light.glb', 'Stand', null);
@@ -2269,7 +2258,6 @@ async function laShootBacklot(W, role) {
       };
       const setLights = on => {
         lightMat.emissiveIntensity = on ? 2.6 : 0;
-        beamMat.opacity = on ? 0.035 : 0;
         if (W && W.roomLight) {
           W.roomLight.position.set(fx, 7.5, fz + 9.5 * dir);
           W.roomLight.intensity = on ? 70 : 0;

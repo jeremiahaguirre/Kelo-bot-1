@@ -138,7 +138,7 @@ async function laGoToOnce(id, W = laWorld, opts = null) {
       if (Math.hypot(pts[0].x - here.x, pts[0].z - here.z) < 0.3) pts.shift();
       let dist = 0;
       for (let i = 1; i < pts.length; i++) dist += Math.hypot(pts[i].x - pts[i - 1].x, pts[i].z - pts[i - 1].z);
-      const wantKuber = (opts && opts.kuber) || (laTrip.phase === 'la' && !(opts && opts.walkOnly) && dist > 110 && Math.random() < 0.42);
+      const wantKuber = (opts && opts.kuber) || (laTrip.phase === 'la' && !(opts && opts.walkOnly) && laKuberWorth(W, here, W.places[id].door, dist));
       if (wantKuber && typeof laKuberRide === 'function') {
         const rode = await laKuberRide(id, W);
         if (rode === null) return false;
@@ -223,6 +223,7 @@ async function laLife(resume = false) {
       // (where he came out: the station's door, or over the footbridge at the foot of its tower across the street)
       if (!resume) laLifeNow.at = laTrip.overBridge ? 'stationBridge' : 'station';
       laTrip.overBridge = false;
+      if (!resume && laWorld && typeof keloDiscover === 'function' && !(typeof keloHasDiscovered === 'function' && keloHasDiscovered('la', 'station'))) keloDiscover('la', 'station', 'LA Station', false);   // (he came out of it: half an hour later he "found" it)
       const goHomeAfter = 6 + Math.floor(Math.random() * 4);
       let done = 0;
       try {
@@ -734,22 +735,36 @@ async function laKuberWalkTo(W, spot) {
 
 // False means no ride was available and walking is still possible from the start.
 // Null means a required walk failed after dispatch. Discard the original route.
+// Where it stops for him, where it lets him out and the way between, both kerbs tried at both ends: the shortest ride counts, the far kerb as LA_KUBER_OVER more
+// (he walks over the crossing). It took the kerb beside each door first and drove round the whole town, 100 s and more, for a place 190 m up the street.
+// It comes from a street's end at least LA_KUBER.reach away along the streets and drives off to one after the drop-off (out of sight)
+const LA_KUBER_OVER = 90;
+function laKuberPlan(W, here, door) {
+      const P0 = laKuberStreetSpot(W, here, true), E0 = laKuberStreetSpot(W, door, true); if (!P0 || !E0) return null;
+      const flip = q => ({ ...q, side: -q.side, dx: -q.dx, dz: -q.dz }), near = [P0, flip(P0)].map(q => laKuberSpotClear(W, q)), far = [E0, flip(E0)].map(q => laKuberSpotClear(W, q));
+      let best = null;
+      near.forEach((P, i) => far.forEach((E, k) => {
+        const poly = laKuberRoute(W, P, E); if (!poly) return;
+        const len = poly.reduce((t, q, j) => t + (j ? Math.hypot(q.x - poly[j - 1].x, q.z - poly[j - 1].z) : 0), 0), cost = len + (i + k) * LA_KUBER_OVER;
+        if (best && cost >= best.cost) return;
+        const inPoly = laKuberFar(W, P, true), outPoly = inPoly && laKuberFar(W, E, false); if (outPoly) best = { P, E, poly, inPoly, outPoly, len, cost };
+      }));
+      return best;
+    }
+// Would he take one by himself: a real way to go, and no long round for it (he stood 40 s for a car to be driven 45 m)
+const LA_KUBER_WISH = { from: 260, round: 1.5, often: 0.6 };
+function laKuberWorth(W, here, door, dist) {
+      if (dist < LA_KUBER_WISH.from || Math.random() >= LA_KUBER_WISH.often) return false;
+      const Q = laKuberPlan(W, here, door); if (!Q) return false;
+      const feet = Math.hypot(Q.P.x - here.x, Q.P.z - here.z) + Math.hypot(Q.E.x - door.x, Q.E.z - door.z);
+      return Q.len > feet * 1.5 && Q.len + feet < dist * LA_KUBER_WISH.round;
+    }
 async function laKuberRide(id, W = laWorld) {
       if (!W || !W.places || !W.places[id] || !laTrip.walkRoot || !W.streets) return false;
       const K = LA_KUBER, dest = W.places[id], called = laPlaceSaid(W, id), here = laHere();
-      const P0 = laKuberStreetSpot(W, here, true), E0 = laKuberStreetSpot(W, dest.door, true);
-      if (!P0 || !E0) return false;
-      // The kerb on his side of the street if it can get there; if not (a dead end), the far side, and he walks
-      // over the crossing. It comes from a street's end at least LA_KUBER.reach away along the streets, and
-      // drives off to one after the drop-off, where it goes (out of sight)
-      const flip = q => ({ ...q, side: -q.side, dx: -q.dx, dz: -q.dz });
-      let P = null, E = null, poly = null, inPoly = null, outPoly = null;
-      const near = [P0, flip(P0)].map(q => laKuberSpotClear(W, q)), far = [E0, flip(E0)].map(q => laKuberSpotClear(W, q));
-      for (const [p, e] of [[near[0], far[0]], [near[0], far[1]], [near[1], far[0]], [near[1], far[1]]]) {
-        const r = laKuberRoute(W, p, e), a = r && laKuberFar(W, p, true), b = a && laKuberFar(W, e, false);
-        if (b) { P = p; E = e; poly = r; inPoly = a; outPoly = b; break; }
-      }
-      if (!poly) return false;
+      const Q = laKuberPlan(W, here, dest.door);
+      if (!Q) return false;
+      const { P, E, poly, inPoly, outPoly } = Q;
       const approach = laDriveLane(W, inPoly, false, true, LA_KUBER), ride = laDriveLane(W, poly, true, true, LA_KUBER), away = laDriveLane(W, outPoly, true, false, LA_KUBER);
       const car = laKuberCar();
       laTrip.walkRoot.add(car);
@@ -805,7 +820,7 @@ async function laKuberRide(id, W = laWorld) {
           if (laTrip.kuberRoute.eta !== eta) { laTrip.kuberRoute.eta = eta; state.moodTitle = `In a Kuber to ${called} (about ${eta}s)`; }
         };
         state.speechBubble = `Free Kuber ride to ${called}!`;
-        const etaTimer = setInterval(showEta, 250); showEta();
+        d.s = 0; const etaTimer = setInterval(showEta, 250); showEta();   // (from the ride's beginning: d.s still held its way here, and the card said "about 1s")
         try { await laKuberGo(W, d, ride); } finally { clearInterval(etaTimer); }
         laTrip.kuber = null;
         laTrip.kuberRoute = null;

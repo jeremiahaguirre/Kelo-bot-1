@@ -33,7 +33,9 @@ Tests: tests/home-to-the-bay.test.js. Tool: fix-whole-roads/tj.sh <out> <regex> 
 - Alone beside live (72cd2bf4): the rounds of the KX308, low-loader, bulldozer and paver and fuel:KX308 true on ours, false on live; nothing false on ours
   among the 12 played, no vehicle touched.
 - fuel:mixer 465 s (update4c 278): held by the fuel trailer it pressed on for the plain place 3 min before the line-up had its turn. `fuelToPump`
-  (js/fueldepot.js): the plain way with `oneOf`, then the line-up at once; further than 40 u from the pump he keeps on. In the game: being played.
+  (js/fueldepot.js): the plain way with `oneOf`, then the line-up at once; further than 40 u from the pump he keeps on. Played beside update4c, all 8 `fuel:` entries
+  true: mixer 278 s (278), pickup 123 s (false there), the others within 15 s; no vehicle touched.
+- `fix-whole-roads/oldsave3.cjs <live site> <this site>`: three saves of live opened here (written, not run yet).
 - trip:mixer and farm truck to anywhere are slower (570/233, 589/246 s) because they get there: the mountain bike shuts the only road, he drives it out
   of the way; update4c and live stop 100 u short, "near enough". trip:pickup 292 s, update4c 291 s.
 - Finds, on update4c too: a farm tool scrapes the farm lane it is drawn over at x 305 to 313, z -20 to -25 (cart 2 to 8 s, plough 2, square baler 3);

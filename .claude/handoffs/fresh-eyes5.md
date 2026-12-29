@@ -37,3 +37,5 @@ The farmhouse meal: played and looked at up to the cooking at the stove (hands s
 - affected tests: all pass but one, tests/welding-jobs.test.js "a turn to face the table takes time" (it measures real time; the computer was busy). Alone: 24 of 24, three times running.
 - bundle-load and guard-names 6 of 6; syntax of every file; both builds ready; smoke: 172 models, 0 page errors.
 - The full npm test was NOT run (that is for the join).
+- old save made on live 5d6b655 (whole farm, LA) loads: 0 page errors, 14 buildings, nothing differs in the farm.
+- frame times against trial/update4c 9d80630 (perf-same, 200 frames, 2 copies), High / Low: town -1.7 / +1.6 %, farm -0.5 / 0.0 %, LA street -1.6 / +0.5 %, LA beach +0.1 / +0.6 %; 0 page errors. Limit 2 %.

@@ -2357,14 +2357,17 @@ async function driveVehicleRun(v, target, label, opts = {}) {
         else { await articFollowPts(on); if (!heldUp()) await lastWay(); }
         return true;
       };
+      // (the road itself is shut: no way as things stand, and there was one, or is with nothing parked there. Further back is no nearer to it, he waits for it here,
+      // js/drivekeep.js. Backing out ever further, each time with the whole search anew, the loaded rig was minutes at it before it waited)
+      const roadShut = async () => typeof driveWayNow === 'function' && (await driveWayNow(v, target)) === null
+        && (Math.hypot(state.botPos.x - droveFrom.x, state.botPos.z - droveFrom.z) > 10 || Boolean(await driveWayNow(v, target, true)));
       const backAndOn = async () => {
         for (let n = 0; n < ARTIC_OUTS.length && heldUp() && state.riding === v.id; n++) {
+          if (await roadShut()) break;
           drvState.articHeld = null; drvState.articSolo = null;
           const out = await articBackOut(v, ARTIC_OUTS[n]);
           if (state.riding !== v.id) break;
-          if (await onAgain(out) || typeof driveWayNow !== 'function') continue;
-          // (the road itself is shut: further back is no nearer to a way, he waits for it here, js/drivekeep.js)
-          const now = await driveWayNow(v, target); if (now === null && await driveWayNow(v, target, true)) break;
+          await onAgain(out);
         }
       };
       if (solo) await backAndOn();

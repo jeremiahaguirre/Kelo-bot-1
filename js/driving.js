@@ -1040,6 +1040,18 @@ function drvEdgeGates(g) {
     }
 // The road out there is its centre line: with a machine or anything solid right across it, or a place marked shut (drvStuckSpots), that
 // stretch is laid round it over the ground beside it. pts: from end to end. The way, or null: no way round (BUG-657)
+// The roads out there that come with LA, and the bridge: laid round what stands on them; shut, the next road over the edge; none: known here,
+// as on the pass (drvPassRound), not only when he stands before it. A rig keeps to its line, js/lowloader.js looks along that itself. The loaded
+// low-loader drove up to a road that was shut, and backed off ever further from it, before it waited. The way, or { shut, way }
+function drvChainOpen(chain, from, to, me) {
+      if (me.artic && !drvState.wholeWay) return chain;
+      const partial = currentPathPartial, open = drvRoadClear(chain, me);
+      if (open) { currentPathPartial = partial; return me.artic ? chain : open; }
+      const round = !me.artic && pathOffGrid(from) !== pathOffGrid(to) && !drvChainOnBridge(from) ? drvEdgeRoute(from, to, me) : null;
+      if (round) { currentPathPartial = false; return round; }
+      currentPathPartial = true; drvState.blockedFor = { x: to.x, z: to.z, at: performance.now() }; drvNote('chain-shut');
+      return { shut: true, way: [{ x: from.x, z: from.z }] };
+    }
 const DRV_ROUND_ROOM = 14;   // units before it and behind it where it leaves the road and is back on it
 function drvRoadClear(pts, me) {
       const body = me.half * 0.8, close = me.half + 0.5, boxes = drvOtherVehicles(me), marks = drvStuckSpots(), out = [pts[0]];
@@ -1053,7 +1065,7 @@ function drvRoadClear(pts, me) {
         if (!B.length && !M.length && !O.length) continue;
         for (let s = 0; s <= n; s++) {
           const x = a.x + (b.x - a.x) * s / n, z = a.z + (b.z - a.z) * s / n, d = at[i - 1] + L * s / n;
-          if (d < me.len / 2 || d > len - me.len / 2 || pathOffGrid({ x, z }) === false) continue;
+          if (d < me.len / 2 || d > len - me.len / 2 || pathOffGrid({ x, z }) === false || drvChainOnBridge({ x, z })) continue;   // (up on the bridge: what stands under it is not in the way)
           const by = B.some(q => drvInBox(q, x, z, close));   // (its wing or its nose a little over the way: round that too, and on as before with no room for it)
           if (!(by || M.some(q => Math.hypot(q.x - x, q.z - z) < (q.r || DRV_STUCK_R)) || O.some(o => obstacleProbe(o, x, z).d < body))) continue;
           const h = hits[hits.length - 1], only = by && !B.some(q => drvInBox(q, x, z, body));
@@ -1472,10 +1484,11 @@ if (typeof findPath === 'function') {
       if (typeof pathOffGrid === 'function' && (pathOffGrid(from) || pathOffGrid(to))) {
         let chain = null;
         try { chain = me.v && me.kind !== 'boat' ? drvChainRoute(from, to, me) : null; } catch (e) { if (e === DRV_LATER) throw e; console.warn('driving.js road chain:', e); }
+        if (chain) { chain = drvChainOpen(chain, from, to, me); if (chain.shut) return chain.way; }
         if (chain && !drvRingIn(from, to)) return chain;
         if (chain) { const out = drvRingOut(drvBaseFindPath, from, to, me); if (out) return out; return chain; }
         const beside = me.v && me.kind !== 'boat' && !me.artic && pathOffGrid(from) && pathOffGrid(to) && drvSameSide(from, to);
-        if (beside && Math.hypot(to.x - from.x, to.z - from.z) > 2 * me.len) { const out = drvOutsideRoute(from, to); if (out) { currentPathPartial = false; return out; } }
+        if (beside && Math.hypot(to.x - from.x, to.z - from.z) > 2 * me.len) { let out = drvOutsideRoute(from, to); if (out) out = drvRoadClear(out, me); if (out) { currentPathPartial = false; return out; } }
         let exit = null;
         // (only for a goal well beyond the grid: DRV_EXIT_FAR)
         const far = pathOffGrid(to) && Math.hypot(pathGridEdge(to).x - to.x, pathGridEdge(to).z - to.z) > DRV_EXIT_FAR;

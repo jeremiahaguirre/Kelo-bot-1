@@ -620,7 +620,9 @@ function* articWayJob(v, A, from, goal, route, room = articRoom(v, from, route),
       }
       if (into) return Object.assign(done(into.q, into.pts, into.n), { hair: into.good });
       if (typeof maintNote === 'function') maintNote('artic-way-none', { to: [+goal.x.toFixed(1), +goal.z.toFixed(1)], ms: Math.round(performance.now() - t0) });
-      return [];
+      // (from = the ground round that place is joined to the goal's; past what was looked over: nobody knows, so yes)
+      const joined = p => { for (let a = -9; a <= 9; a += C) for (let b = -9; b <= 9; b += C) { const i = at(p.x + a, p.z + b); if (i < 0 || D[i] < Infinity) return true; } return false; };
+      return Object.assign([], { joined });
     }
 // Would the rig get along the route planner's way (after `lead`, a curve onto it) as it steers there: toward the next point, no tighter than its circle?
 function* articGoesJob(v, A, from, route, lead, room, B = null) {
@@ -806,6 +808,8 @@ async function articWholeWay(v, A, to, rotY, whole = false, on = 0) {
         if (!b) return null;
         const p = b.W.find(q => q.d >= Math.min(b.d, b.free)) || b.W[b.W.length - 1], B = Object.assign(articBody(v, { ...p, straight: true }), { bx: p.ax, bz: p.az });
         b.d += ARTIC_TURN.step;
+        // (what shuts the way shuts it from there too: each such look took four seconds, and with the road shut there were thirty before he waited, BUG-657)
+        if (way.joined && !way.joined(p)) continue;
         const on = await articInSlices(articWayJob(v, A, p, goal, route, room1, B));
         if (!on.length || !(await articLookAlong(on))) continue;
         if (typeof maintNote === 'function') maintNote('artic-back', { by: Math.round(p.d), straight: b.W.from >= 0 });

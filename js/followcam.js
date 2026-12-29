@@ -778,7 +778,7 @@ const FCAM_WORK_SIDE = 0.95;
 // (to the side where head and hands are seen best, fcamSightCost, and that one as long as he stays at that seam: on the floor pallet one side is the plasma table)
 const fcamWeld = { side: 0, x: 0, z: 0 };
 function fcamWorkSide() {
-  if (!(typeof weldRig !== 'undefined' && weldRig.active && !state.isWalking && (weldRig.arc || weldRig.grinding || weldRig.pose && weldRig.pose.kind === 'weld'))) { return fcamLineSide(); }
+  if (!(typeof weldRig !== 'undefined' && weldRig.active && !state.isWalking && (weldRig.arc || weldRig.grinding || weldRig.pose && weldRig.pose.kind === 'weld'))) { return fcamLineSide() || fcamToolSide(); }
   const W = fcamWeld, k = keloGroup.position;
   if (!W.side || Math.hypot(k.x - W.x, k.z - W.z) > 0.8) { const y = keloGroup.rotation.y + Math.PI, c = s => fcamSightCost(fcamSightSpot(y + s)); W.x = k.x; W.z = k.z; W.side = c(-FCAM_WORK_SIDE) < c(FCAM_WORK_SIDE) - 0.4 ? -FCAM_WORK_SIDE : FCAM_WORK_SIDE; }
   return W.side;
@@ -858,6 +858,21 @@ function fcamLineSide() {
   };
   L.key = key;
   return L.side = room(-1) > room(1) + 0.3 ? -FCAM_LINE_SIDE : FCAM_LINE_SIDE;
+}
+
+// Chopping, splitting, digging, raking, sweeping, drilling (KELO_ACTS of mode 'dig'): the tool swings right before him, and straight behind him his back hid
+// it. His hands come out over his shoulder at every stroke, so fcamSightYaw, which waits till they have been hidden for a while, never asked for a side.
+// The side with room where head and hands are seen best; the same one from stroke to stroke and at the next spot beside it, till he walks off
+const fcamTool = { side: 0, last: 1, x: 0, z: 0 };
+function fcamToolSide() {
+  const T = fcamTool, c = typeof keloClip !== 'undefined' && keloClip.cur, k = keloGroup.position, on = Boolean(c) && c.A.mode === 'dig' && c.phase !== 'out';
+  if (state.isWalking || state.riding || (!on && !fcamAtWork())) return T.side = 0;
+  if (T.side && Math.hypot(k.x - T.x, k.z - T.z) < 0.8) return T.side;
+  if (!on) return T.side = 0;
+  const V = fcamView, y = keloGroup.rotation.y + Math.PI, need = Math.min(FCAM_NEED, V.base * V.zoom * 0.95) * 0.8, was = T.last;
+  const cost = s => { const P = fcamSightSpot(y + s * FCAM_WORK_SIDE), room = P.room; return fcamSightCost(P) + (room < need ? 1.5 : 0); };
+  T.x = k.x; T.z = k.z; T.last = cost(-was) < cost(was) - 0.4 ? -was : was;
+  return T.side = T.last * FCAM_WORK_SIDE;
 }
 
 // Where the view belongs on foot (exploreCam.goal): behind him, at the length for indoors or out

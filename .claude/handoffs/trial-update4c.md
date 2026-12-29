@@ -26,7 +26,9 @@ TESTED SHA: the commit "Three joins tested" (code 3be3bb7ae): 582 affected files
 One indoor search, four ways out of floor 1, in node, median of 40, three rounds, 17e82647d / 3be3bb7ae: with nothing remembered 47.4 / 51.2 ms (+8 %), a second time 36.1 / 37.6 ms (+4 %). By the count of lines it is the post.
 Played: the weld of BUG-661 (missing, 400 looks in 100 farm days = 1 try, both asked once, on the panel, delivered, fetched, welded, 268 s). The LA button: pressed while busy, he leaves 3 s after he is done, in LA at 328 s.
 DECIDED by the coordinator: the helmet's post stays (+1 ms for one way, +4 % the second time).
-FRAME TIMES LA street and beach: STILL BEING MEASURED (ft26.sh), join #8 has not stopped yet.
+FRAME TIMES 3be3bb7ae beside 17e82647d (what fix/la-check, and the post, cost), noon, 2 copies a reading, ours slower (+):
+High street +4.4, -0.5, +0.6, +2.6 = +1.8 %; High beach +3.2, +0.5, +2.2, +2.7 = +2.2 %: OVER THE 2 % by a little, all four readings on the slow side (draws +5 to 12, triangles +9 to 12 thousand in the same picture). Low street +1.7, +1.3 = +1.5 %; Low beach +1.9, -0.5 = +0.7 %. Cause not looked for; LA check's things (food trucks, hatches, waves) are the first suspects. Not measured: night, Balanced, 6 copies.
+Join #8 has STOPPED here; nothing of mine is running.
 ## Next, for join #9
 Set up (S = your scratchpad): build live (origin/main) to $S/b/live and this branch to $S/b/n26 (npm run build:site, cp -r _site); mkdir $S/t4; cp scripts/*.cjs scripts/*.js .claude/handoffs/trial-update4c/*.{cjs,js,py,sh} $S/t4/; put your scratchpad in the .sh files; cd $S; export NODE_PATH=$(npm root -g). C="--site b/n26 --main b/live --la 1 --touch 1 --jobs 4".
 1. When named, one at a time, affected tests with the base BEFORE any play: fix/whole-roads, fix/la-check2, fix/fresh-eyes2, fix/cab-skins2, fix/every-job. Then both builds, smoke, live's six saves (node scripts/live-old-save.cjs b/live b/n26, with IN_LA=1, FARM=whole, FARM=half, QUARRY=1; live-old-save-park.cjs b/live b/n26 <out>).

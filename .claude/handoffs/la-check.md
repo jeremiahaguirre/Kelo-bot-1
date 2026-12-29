@@ -29,3 +29,5 @@ Scenes day.js (seed 7, from 9:30) and day-surf.js (seed 23, a day of big waves, 
 6. Ten walks again on the final code.
 ## Finds of the first day so far (old build)
 - Pacific Motors: 152 s standing at (12173.0,222.2) on "At Pacific Motors", then motors:lounge once more (seed 7, 316 to 503 s).
+- Coordinator 01:38: nothing is joined before a tested sha is named. Passers-by before the lens are Camera and cards #5's now. After the eating cure: scene eat.js, all five places that sell food (stalls, pretzel, lemonade, ice cream, cafe; no theatre snacks): in his hand, to his mouth, gone, not in the bag, paid once, hunger up. Then both days again on the final code.
+- For part 3: the park's food trucks (js/ladowntown.js:1211) are scenery, he cannot buy there.

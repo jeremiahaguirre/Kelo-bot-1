@@ -14,4 +14,4 @@ it('on average no cab is worse than before by more than the measuring itself wav
   for (const c in live) for (const i of [0, 2]) assert.ok(mean(now[c], i) <= Math.max(mean(live[c], i) + 1, 5), `${c} ${i ? 'out' : 'in'} ${mean(now[c], i).toFixed(1)}, before ${mean(live[c], i).toFixed(1)}`);
   const over = cabs.flatMap(c => Object.keys(now[c]).flatMap(s => [0, 2].filter(i => now[c][s][i] > 10).map(i => `${c} ${s} ${i ? 'out' : 'in'} ${now[c][s][i]}`))); assert.ok(over.length <= MOST, over.join(', '));
 });
-const MOST = 22;
+const MOST = 27;   // (22 with his feet half off the steps of combine and dozer: feet first, tests/step-ball.test.js)

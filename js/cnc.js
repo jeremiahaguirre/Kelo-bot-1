@@ -1327,11 +1327,13 @@ function haasDef(spec) {
           // (the green Cycle Start button, bottom left of the pendant)
           const pendantButton = m => { const p = W(), u = m.userData; return () => ({ r: u.startBtn.getWorldPosition(p), l: null }); };
           // in front of a part of the machine (its own frame): walked to and faced square to the front, side along it
-          const inFront = async (ctx, part, side = 0) => {
+          const inFront = async (ctx, part, side = 0, out = 0) => {
             const m = ctx.model, u = m.userData, a = def.at.ry || 0;
             m.updateWorldMatrix(true, true);
             const p = m.worldToLocal(part.getWorldPosition(W())), lx = p.x + side, f = Math.max(u.d / 2, p.z) + 0.3;
             const x = def.at.x + Math.cos(a) * lx + Math.sin(a) * f, z = def.at.z - Math.sin(a) * lx + Math.cos(a) * f;
+            // (out: from another part of the front, that much further from it on the way: close along it a step put his shin 5 cm into the machine)
+            if (out) await ctx.walk(x + Math.sin(a) * out, z + Math.cos(a) * out);
             await ctx.walk(x, z);
             ctx.face(x - Math.sin(a), z - Math.cos(a));
             if (typeof woodTurnedRound === 'function') await woodTurnedRound(ctx);
@@ -1392,7 +1394,7 @@ function haasDef(spec) {
                 const billet = haasRackBillet(m, steel);
                 if (billet) billet.visible = true;
                 ctx.say(`Fetching a ${steel ? '1018 steel' : '6061 aluminium'} billet from the rack beside the machine`);
-                if (billet) { await inFront(ctx, billet); leanIn(billet.getWorldPosition(W())); }
+                if (billet) { await inFront(ctx, billet, 0, 0.4); leanIn(billet.getWorldPosition(W())); }
                 const carry = haasPiece('billet', steel);
                 const took = billet && typeof garageTake === 'function' ? await garageTake(carry, billet) : false;
                 await atDoor(ctx);

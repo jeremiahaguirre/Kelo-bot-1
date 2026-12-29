@@ -25,8 +25,8 @@ test('rehearsing he goes from mark to mark with his lines, and the picture is fr
   vm.runInContext(s.slice(a, b), c);
   const R = { at: i => ({ x: i * 2, z: 0 }), yaw: 0, floor: 0, beats: [{ mark: 0, act: 'greet', line: 'One' }, { mark: 1, act: 'inspect', line: 'Two' }, { mark: 2, line: 'Three' }] };
   c.R = R; assert.equal(await vm.runInContext('laPrepareTake(1, R)', c), true);
-  assert.ok(c.now >= 150000 && c.now < 153000, String(c.now));                        // (as long as it was)
-  assert.deepEqual(c.went.slice(0, 6), [0, 2, 4, 0, 2, 4]); assert.ok(c.said.some(t => /Three/.test(t)));
+  assert.ok(c.now >= 27000 && c.now < 30000, String(c.now));                        // (each line once: a take needs no more, Jeremiah 2026-12-29)
+  assert.deepEqual(c.went, [0, 2, 4]); assert.ok(c.said.some(t => /Three/.test(t)));
   assert.ok(c.laTrip.shot.pos.z > 5 && Math.abs(c.laTrip.shot.pos.x - 12002) < 1.5); assert.equal(c.state.moodTitle, 'Shooting'); assert.equal(c.indoorTrip.pose, null);
 });
 test('his tricks at the lake are on dry sand', () => {

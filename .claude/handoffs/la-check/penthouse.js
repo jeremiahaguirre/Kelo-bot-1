@@ -1,0 +1,6 @@
+// 3: the penthouse by his own choice: only the money is given. What he wants, the way there, buying it; ends when he is home again
+await ensureLaLoaded(); laSetUnlocked(true, 'test'); state.wallet.balance = 1650; state.fullness = 85; state.hydration = 85; state.energy = 90;
+const lt = () => penthouseLongTerm().lt; let g = ''; N('NOTE own', lt().laLoftUnlocked, 'price', penthousePrice(), 'choosable', penthouseChoosable());
+setInterval(() => { const s = goalsOpen().map(x => x.title + ':' + x.status).join('; ') + ' | own ' + lt().laLoftUnlocked + ' | phase ' + laTrip.phase + ' | wallet ' + state.wallet.balance.toFixed(0) + ' | sign ' + (laWorld && laWorld.penthouse && laWorld.penthouse.signs ? ['sale', 'banner', 'plate'].map(k => k + ' ' + (laWorld.penthouse.signs[k] ? laWorld.penthouse.signs[k].visible : '-')).join(' ') : '-'); if (s !== g) { g = s; N('NOTE', s); } if (laTrip.phase === 'home' && !laTrip.busy && (laState().trips || 0) > 0 && !window.__over && lt().laLoftUnlocked) setTimeout(() => { window.__over = true; }, 60000); }, 1000);
+let act = ''; setInterval(() => { const a = laLifeNow.inAct && laState().resume ? laState().resume.wantActivity : ''; if (a !== act) { act = a; if (a) N('DOES', a, 'from', laLifeNow.at); } }, 500);
+return 'money given';

@@ -143,6 +143,11 @@ const REAL_MODELS = [
   { re: /^(?!.*\blead\b).*(\btig torch\b|tig welding torch)/, file: 'items/tig-torch.glb', metres: 0.202 },
   { re: /^(?!.*(sticks?|\bbags?\b|chocolate)).*\bpretzels?\b/, file: 'items/soft-pretzel.glb', metres: 0.155 },
   { re: /^(?!.*(sauce|seasoning|shells?|\bkit\b)).*\btacos?\b/, file: 'items/fish-tacos.glb', metres: 0.2 },
+  // LA's food trucks and stalls (js/ladowntown.js, js/lacoast.js)
+  { re: /\bcorn ?dogs?\b/, file: 'items/corn-dog.glb', metres: 0.216 },
+  { re: /\bfunnel cakes?\b/, file: 'items/funnel-cake.glb', metres: 0.229 },
+  { re: /^(?!.*(\bbowls?\b|spinner|dressing|tongs|servers?|\bforks?\b|seeds?|\bkit\b)).*\bsalads?\b/, file: 'items/salad-bowl.glb', metres: 0.185 },
+  { re: /^(?!.*(\bpans?\b|maker|\bmix\b|spreader|paper|myrtle|bandage)).*\bcr[eê]pes?\b/, file: 'items/crepe-cone.glb', metres: 0.197 },
   // the oil change (js/maintenance.js) and the boardwalk's ice cream (js/lacoast.js)
   { re: /combination wrench(?!( |-)?(set|es))/, file: 'items/combination-wrench.glb', metres: 0.318 },
   { re: /(oil )?filter wrench/, file: 'items/filter-wrench.glb', metres: 0.34 },

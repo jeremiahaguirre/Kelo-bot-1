@@ -334,7 +334,7 @@ function* laBuildDowntown(W) {
       laAddActivity('downtown:skyLounge', 'skyLounge', laSkyLoungeWeight, laVisitSkyLounge);
     }
 // How much he feels like going up there (a sit cut off by a reload: back to it first)
-function laPenthouseWeight() { return laPenthouseOwned() ? (laState().sit?.key === 'la.penthouse.visit' ? 20 : 0.8) : 0; }
+function laPenthouseWeight() { return laPenthouseOwned() ? (/^la\.penthouse/.test(laState().sit?.key) ? 20 : !laState().sleptAt || state.health < 40 ? 2.4 : 0.8) : 0; }
 function laSkyLoungeWeight() { return laState().sit?.key === 'la.skylounge' ? 20 : 0.45; }
 
 // The Sky Lounge on Tower A's roof (h is the tower's height): an 18 x 10 m glass room on the crown that the
@@ -781,7 +781,9 @@ function* laBuildPenthouse(g, W, tb, h) {
       // where he goes in it (metres, local): out of the lift, the kitchen, the sofa, the south glass
       const spots = {
         out: { x: 0, z: zf + 1.6 }, hall: { x: -2.5, z: zf + 2.1 }, kitchen: { x: islandX + 0.95, z: kitZ - 0.625 },   // (at the espresso machine, the middle of the run)
-        living: { x: -4.95, z: -7.0 }, sofaFront: { x: -4.95, z: sofa.z }, seat: { x: -4.08, z: sofa.z }, glass: { x: -4.95, z: -0.9 }
+        living: { x: -4.95, z: -7.0 }, sofaFront: { x: -4.95, z: sofa.z }, seat: { x: -4.08, z: sofa.z }, glass: { x: -4.95, z: -0.9 },
+        // (to the bed: before the core, past the stair and the dining table, in at the bedroom's door, up to the bed's south side)
+        toBed: [{ x: 5.0, z: zf + 2.1 }, { x: 5.1, z: zW + 0.7 }, { x: 5.1, z: zW - 0.7 }], byBed: { x: bedX + 0.1, z: bedZ + 0.965 + 0.5 }, inBed: { x: bedX - 0.62, z: bedZ + 0.42 }, bedView: { x: bedX + 2.4, z: bedZ + 2.5 }
       };
       yield;
       // (the room's light in front of the lift door, not in the middle of the floor plate, which is the core)
@@ -858,15 +860,46 @@ async function laSitFor(seat, ms, key = null) {
       await laLeaveSeat({ x: x0, y: y0, z: z0 });
     }
 
+// His own bed up there (js/jobtimes.js la.penthouse.rest): the first time he is in it, and when he is tired or it is night. The time slept is kept
+// like a sit's (state.la.sit), and he gets up rested. inBed is where his head lies
+const LA_BED = { top: 0.655, back: 0.2, head: 2.02 };   // (m: what he lies on, over the floor; units: his back from his middle, his head's middle from his soles)
+function laPenthouseTired() { const h = typeof worldNow === 'function' ? worldNow().hour : 12; return laState().sit?.key === 'la.penthouse.rest' || !laState().sleptAt || state.health < 65 || h >= 20.5 || h < 6; }
+async function laPenthouseSleep(W, ph) {
+      const S = ph.spots, A = p => laPhAt(ph, p), L = laState(), key = 'la.penthouse.rest', head = A(S.inBed), before = state.health;
+      await laWalkLocal([...S.toBed.map(A), A(S.byBed)], 1.2);
+      const stood = { ...indoorTrip.pos }, yaw = laShopYaw(ph, Math.PI / 2), at = { x: head.x + LA_ORIGIN.x + Math.sin(yaw) * LA_BED.head, y: ph.g.position.y + laM(LA_BED.top) + LA_BED.back, z: head.z + LA_ORIGIN.z + Math.cos(yaw) * LA_BED.head };
+      laFace(yaw);
+      await laWait(500);
+      state.moodEmoji = '😴'; state.moodTitle = 'Asleep in his penthouse'; state.speechBubble = 'Zzz...';
+      const pose = () => keloAction('sleep');
+      keloBedAt(at, yaw, ph.g.position.y, laM(0.545), -1);   // (0.965 to the bed's edge, he lies 0.42 to that side)
+      Object.assign(indoorTrip.pos, at); indoorTrip.lean = -Math.PI / 2; indoorTrip.pose = pose; indoorTrip.inBed = true; state.isSleeping = true;
+      const eye = A(S.bedView), v = (p, y) => new THREE.Vector3(p.x + LA_ORIGIN.x, ph.g.position.y + laM(y), p.z + LA_ORIGIN.z);   // (the lens stood over his feet, he out of the picture)
+      setTimeout(() => { if (indoorTrip.pose === pose && !laTrip.abort) laTrip.shot = { pos: v(eye, 2.1), look: v(head, 0.9).lerp(new THREE.Vector3(at.x, at.y, at.z), 0.4) }; }, 2600 * LA_TIME_SCALE);
+      try {
+        const prev = L.sit && L.sit.key === key ? Math.max(0, Number(L.sit.doneMs) || 0) : 0, all = jobMs(key);
+        L.sit = { key, doneMs: prev };
+        for (let left = all - prev; left > 0 && !laCalledHome(); left -= 5000) {
+          await laWait(Math.min(left, 5000));
+          L.sit.doneMs += 5000; state.health = Math.max(state.health, before + (100 - before) * Math.min(1, L.sit.doneMs / all));
+          if (typeof savePersistentBrainState === 'function') savePersistentBrainState();
+        }
+        L.sit = null; L.sleptAt = Date.now();
+      } finally { if (indoorTrip.pose === pose) indoorTrip.pose = null; indoorTrip.inBed = false; indoorTrip.lean = 0; laTrip.shot = null; state.isSleeping = false; Object.assign(indoorTrip.pos, stood); }
+      state.moodEmoji = '🌅'; state.moodTitle = 'Up again in his penthouse'; state.speechBubble = 'I slept above the whole city. I feel brand new.';
+      await laWait(5900);   // (the clip brings him to his feet beside it)
+      await laWalkLocal(S.toBed.slice().reverse().map(A), 1.2);
+    }
+
 // A visit to his penthouse (only once it is his): the tower from the street, in through the lobby to the
 // central lift, up into the penthouse, a coffee made in the kitchen, a sit on the sofa looking out to sea, a
 // look out of the south glass, and back down.
 async function laVisitPenthouse(W) {
-      const t0 = Date.now();   // js/jobtimes.js la.penthouse.visit
       const ph = W && W.penthouse;
       if (!ph || !laPenthouseOwned()) return;
       const L = ph.lift, S = ph.spots, A = p => laPhAt(ph, p);
       if (!(await laGoTo('penthouse', W))) return;
+      const t0 = Date.now();   // js/jobtimes.js la.penthouse.visit
       try {
         state.moodEmoji = '🏙️';
         state.moodTitle = 'Going up to his penthouse';
@@ -874,6 +907,8 @@ async function laVisitPenthouse(W) {
         await laTowerEstablishing(L, '🏙️ Tower B: his penthouse is the top floor');
         await laPenthouseUp(ph);
         state.moodTitle = 'In his penthouse';
+        const tired = laPenthouseTired();
+        if (tired) await laPenthouseSleep(W, ph);
         // the kitchen: a coffee from the machine on the counter
         await laWalkLocal([A(S.hall), A(S.kitchen)], 1.2);
         laFace(laShopYaw(ph, Math.PI / 2));
@@ -887,6 +922,8 @@ async function laVisitPenthouse(W) {
         state.moodTitle = 'Relaxing in his penthouse';
         state.speechBubble = 'The whole of LA out of my own window…';
         const seat = A(S.seat);
+        if (tired) await laSitFor({ x: seat.x, z: seat.z, y: ph.g.position.y + laM(0.45) }, 20000);   // (he has slept: a short sit)
+        else
         // he sits with the view for the visit's time (the rest of the visit, about 40 s of it, comes after)
         await laSitFor({ x: seat.x, z: seat.z, y: ph.g.position.y + laM(0.45) }, Math.max(8000, (typeof laJobLeft === 'function' ? laJobLeft('la.penthouse.visit', t0) : 0) / (LA_TIME_SCALE || 1) - 40000), 'la.penthouse.visit');
         await laWalkLocal([A(S.glass)], 1.2);
@@ -975,10 +1012,10 @@ async function laSkyLiftRide(L, up) {
 // The Sky Lounge: up the lift, out into the lounge, to the rail and its binoculars, a sit in a lounge chair
 // facing the view, and back down
 async function laVisitSkyLounge(W) {
-      const t0 = Date.now();   // js/jobtimes.js la.skylounge
       const p = W && W.places && W.places.skyLounge, L = W && W.skyLift, R = W && W.skyLounge;
       if (!p || !L || !R) return;
       if (!(await laGoTo('skyLounge', W))) return;
+      const t0 = Date.now();   // js/jobtimes.js la.skylounge
       const at = (x, z, y) => ({ x, z, y });
       const P = (x, z) => { const q = laShopToLocal(R, laM(x), laM(z)); return { x: q.x, z: q.z, y: R.g.position.y }; };
       const S = R.m, bino = S.binos[0], seat = S.seats[S.seats.length - 1];
@@ -1010,6 +1047,7 @@ async function laVisitSkyLounge(W) {
         state.moodTitle = 'Taking in the view from the Sky Lounge';
         const sp = P(seat.x, seat.z);
         await laSitFor({ x: sp.x, z: sp.z, y: R.g.position.y + laM(0.46) }, Math.max(6000, (typeof laJobLeft === 'function' ? laJobLeft('la.skylounge', t0) : 0) / (LA_TIME_SCALE || 1) - 40000), 'la.skylounge');
+        laLeaving(W, 'skyLounge');
         await laWalkLocal([P(seat.x + 0.75, seat.z - 0.65), P(seat.x + 0.75, -6.6), P(1.8, -5.2), P(0, S.exitIn.z)], 1.2);
         laShowRoomOf(R, false);
         await laWalkLocal([L.roofIn, at(L.x, L.z, L.y1)], 1.2);
@@ -1043,7 +1081,7 @@ function laBuildBank(g, W, L, front) {
       laBox(g, L.w - 3.6, 0.55, L.d - 0.5, M.concreteDark, x + 1.5, h + 0.28, z);
       laPolRooftopUnits(g, L.w - 5, L.d - 3, h + 0.55, { cx: x + 1.5, cz: z, count: 1 });
       for (let i = 0; i < 3; i++) laBox(g, 3.2 - i * 0.8, 0.33, L.d - 2, stone, fx - 1.6 + i * 0.4, 0.17 + i * 0.33, z);
-      const sg = laPolSignNight(W, 'PACIFIC SAVINGS BANK', 8, 0.9, { bg: '#e7dfd1', fg: '#1f2937', family: 'Georgia, serif', on: 0.9, day: 0.05 }); sg.position.set(fx - 2.65, h - 1.2, z); sg.rotation.y = -Math.PI / 2; g.add(sg);
+      const sg = laPolSignNight(W, 'PACIFIC SAVINGS BANK', 9.6, 1.15, { bg: '#16382f', fg: '#ffe7ab', family: 'Georgia, serif', on: 1.1, day: 0.9 }); sg.position.set(fx - 2.65, h - 1.2, z); sg.rotation.y = -Math.PI / 2; g.add(sg);
       laBox(g, 0.2, 4.2, 3.4, M.dark, fx - 0.1, 3.1, z, { shadow: false });
       [-2.4, 2.4].forEach(dz => laPolSconce(W, g, fx - 0.15, 3.4, z + dz, -Math.PI / 2));
       const bankWin = laPolNightMat(W, { color: 0x455a6e, emissive: 0xffe4a8, on: 0.85, day: 0, roughness: 0.15 });
@@ -1069,7 +1107,7 @@ function* laBuildCafe(W) {
       laPolRooftopUnits(g, L.w - 7, L.d - 3, h + 0.4, { cx: L.cx + 3, cz: L.cz, count: 1 });
       const awMat = new THREE.MeshStandardMaterial({ color: 0xb5562e, roughness: 0.8, side: THREE.DoubleSide });
       laBox(g, 2.2, 0.1, L.d - 4, awMat, L.x0 + 4.9, 4.3, L.cz, { rz: 0.35 });
-      const sg = laPolSignNight(W, 'CAFÉ SOLANA', 6, 0.9, { bg: '#3b2414', fg: '#fde68a', family: 'Georgia, serif', on: 1.3, day: 0.1 }); sg.position.set(L.x0 + 5.8, h - 0.9, L.cz); sg.rotation.y = -Math.PI / 2; g.add(sg);
+      const sg = laPolSignNight(W, 'CAFÉ SOLANA', 6.6, 1.05, { bg: '#4a2412', fg: '#ffedb0', family: 'Georgia, serif', on: 1.3, day: 0.9 }); sg.position.set(L.x0 + 5.8, h - 0.9, L.cz); sg.rotation.y = -Math.PI / 2; g.add(sg);
       [-L.d / 2 + 2.5, L.d / 2 - 2.5].forEach(dz => laPolSconce(W, g, L.x0 + 5.85, 3.2, L.cz + dz, -Math.PI / 2));
       laCounter(g, L.cx + 4.5, L.cz, 4, 1.0, Math.PI / 2, wood, cream, 1.33);   // worktop 0.9 m over the floor at kerb height
       yield;
@@ -1223,7 +1261,9 @@ function* laBuildPark(W) {
           grillPuffs.push({ m: vp, phase: (i * 0.3 + v * 0.5) % 1 });
         }
         t.position.set(x, 0, z); t.rotation.y = Math.PI / 2; g.add(t);
-        W.parkTrucks.push({ x: x - 3.3, z, name: n });
+        W.parkTrucks.push({ x: x - 3.9, z: z + 1.6, name: n, ...LA_TRUCK_FOOD[i] });   // (before its hatch, which is behind the truck's middle)
+        // (the cook behind the hatch, on the truck's floor 0.62 m up: tools/blender/la-vehicles/foodtruck.py)
+        (W.servers = W.servers || []).push({ x: x - 0.78 * LA_U, y: 0.62 * LA_U, z: z + 0.22 * LA_U, yaw: -Math.PI / 2, k: [6, 9, 3][i] });
       });
       W.ticks.push(t => {
         grillPuffs.forEach(p => {
@@ -1233,7 +1273,10 @@ function* laBuildPark(W) {
           p.m.material.opacity = (1 - u) * 0.24;
         });
       });
-      for (let i = 0; i < 4; i++) { const x = L.x0 + 180 + (i % 2) * 8, z = L.z0 + 72 + Math.floor(i / 2) * 7; laBox(g, 3, 0.1, 1.2, M.boardwalk, x, 1.0, z); [-1, 1].forEach(s2 => laBox(g, 3, 0.08, 0.4, M.boardwalk, x, 0.55, z + s2 * 1.0)); }
+      W.parkTables = [];
+      for (let i = 0; i < 4; i++) { const x = L.x0 + 180 + (i % 2) * 8, z = L.z0 + 72 + Math.floor(i / 2) * 7; W.parkTables.push({ x, z, out: i < 2 ? -1 : 1 }); laBox(g, 3, 0.1, 1.2, M.boardwalk, x, 1.0, z); [-1, 1].forEach(s2 => laBox(g, 3, 0.08, 0.4, M.boardwalk, x, 0.55, z + s2 * 1.0));
+        // (its frame: two crossed pairs of legs, the bearer the benches lie on, the one under the top; it hung in the air)
+        [-1.05, 1.05].forEach(dx => { [-1, 1].forEach(s2 => laBox(g, 0.14, 0.92, 0.07, M.boardwalk, x + dx, 0.57, z + s2 * 0.42, { rx: -s2 * 0.42 })); laBox(g, 0.07, 0.14, 2.3, M.boardwalk, x + dx + 0.1, 0.44, z); laBox(g, 0.07, 0.1, 1.1, M.boardwalk, x + dx, 0.91, z); }); }
       yield;
       // benches and lamps along the paths
       const parkLampMat = laPolNightMat(W, { color: 0xfff8e6, emissive: 0xffd98e, on: 2.2, day: 0.1 });
@@ -1250,7 +1293,37 @@ function* laBuildPark(W) {
       W.done.park = true;
       W.park = { pc, lot: L };
       laPlace(W, 'park', 'Oceanfront Park', { x: pc.x, z: L.z0 - 0.6, y: LA_CURB });
+      laPlace(W, 'parkTrucks', 'the food trucks', { x: L.x0 + 190, z: L.z0 + 60, y: 0.2 }, [{ x: L.x0 + 176, z: L.z0 - 0.6, y: LA_CURB }, { x: L.x0 + 176, z: L.z0 + 44, y: 0.2 }], { joinAt: { x: L.x0 + 176, z: L.z0 - 0.6 } });
     }
+
+// Lunch from one of the three trucks: ordered at its hatch, handed down by the cook, eaten on a picnic bench, his back to the table
+const LA_TRUCK_FOOD = [{ food: 'Fish tacos', price: 9, fill: 18 }, { food: 'Garden salad', price: 10, fill: 16 }, { food: 'Strawberry crepe', price: 8, fill: 15 }];
+const laTruckCan = () => walletCanAfford(8);
+async function laParkFood(W) {
+      const can = W.parkTrucks.filter(t => walletCanAfford(t.price)), t = can[Math.floor(Math.random() * can.length)];
+      if (!t || !(await laGoTo('parkTrucks', W))) return;
+      const t0 = Date.now(), y = 0.2, door = W.places.parkTrucks.door;   // js/jobtimes.js la.stall.meal
+      await laWalkLocal([{ x: t.x - 1.2, z: door.z, y }, { x: t.x - 1.2, z: t.z, y }, { x: t.x, z: t.z, y }]);
+      laFace(Math.PI / 2);
+      state.moodTitle = `At the ${t.name.toLowerCase()} truck in the park`;
+      state.speechBubble = `One ${t.food.toLowerCase()}, please.`;
+      await laWait(1600);
+      if (!walletSpend(t.price, `${t.food} (park food truck)`, 'la-food')) { state.speechBubble = 'Not enough in my wallet. Maybe later.'; return; }
+      await laTake(laItemModel({ name: t.food, model: t.food, color: 0xd97706 }), new THREE.Vector3(t.x + 1.3 + LA_ORIGIN.x, 2.05, t.z + LA_ORIGIN.z), { served: true });
+      state.moodTitle = 'Finding a bench for his lunch';
+      const tb = W.parkTables[Math.floor(Math.random() * W.parkTables.length)], front = tb.z + tb.out * 1.95;
+      await laWalkLocal([{ x: t.x - 1.2, z: t.z, y }, { x: laTruckLane(W), z: t.z, y }, { x: laTruckLane(W), z: front, y }, { x: tb.x, z: front, y }]);
+      const stood = { ...indoorTrip.pos };
+      laFace(tb.out > 0 ? 0 : Math.PI);
+      await laTakeSeat({ x: tb.x + LA_ORIGIN.x, y: 0.63 - (KELO_LEG_Y - KELO_THIGH_R), z: tb.z + tb.out * 1.0 + LA_ORIGIN.z });
+      await laWait(500);
+      await laEatIt(t.food, { seated: true, key: 'la.stall.meal', t0, lines: [`Mmm, ${t.food.toLowerCase()} in the park.`, 'I can smell the next one frying.', 'Grass, trees and lunch.', 'Good stuff.'], done: () => laEatTreat({ fill: t.fill }) });
+      await laLeaveSeat(stood);
+      laLeaving(W, 'parkTrucks');
+      await laWalkLocal([{ x: laTruckLane(W), z: front, y }, { x: laTruckLane(W), z: door.z, y }, { x: door.x, z: door.z, y }]);
+    }
+// (between the tables and the trucks, clear of both)
+const laTruckLane = W => W.parkTrucks[0].x - 2.6;
 
 // A coffee at the cafe: order at the counter, sit at a patio table
 async function laCoffee(W) {
@@ -1274,15 +1347,12 @@ async function laCoffee(W) {
       indoorTrip.pose = () => keloAction('sit');
       state.moodTitle = 'Having a coffee at Café Solana';
       state.speechBubble = 'Coffee, a sunny patio and the city going by.';
-      await laWait(6000);
+      await laWait(1500);
       // he sits over it for the coffee's time, a sip now and then, watching the street
-      if (typeof laJobFill === 'function') await laJobFill('la.cafe.coffee', t0, async k => {
-        state.speechBubble = ['A sip… still hot.', 'People-watching.', 'Good coffee.', ''][k % 4];
-        await laWait(5000 + Math.random() * 4000);
-      });
-      if (typeof setCarriedObject === 'function') setCarriedObject(null, 0, { stow: true });
+      await laEatIt('coffee', { seated: true, drink: true, title: 'Having a coffee at Café Solana', key: 'la.cafe.coffee', t0, lines: ['A sip… still hot.', 'People-watching.', 'Good coffee.', ''], done: () => { state.hydration = Math.min(100, (state.hydration || 0) + 12); } });
       indoorTrip.pose = null;
       indoorTrip.pos.x = tb.x - 1.0 + LA_ORIGIN.x; indoorTrip.pos.z = tb.z - 1.4 + LA_ORIGIN.z; indoorTrip.pos.y = LA_CURB;
+      laLeaving(W, 'cafe');
       await laWait(1200);
       await laWalkLocal([{ x: C.door.x, z: C.door.z }]);
     }
@@ -1302,7 +1372,7 @@ async function laAtm(W) {
       if (typeof laJobFill === 'function') await laJobFill('la.atm', t0, async () => laCaption(`ATM: balance ${walletMoney(walletBalance())}`, 3000));
       if (typeof clearKeloReach === 'function') clearKeloReach(fn);
       if (typeof clearKeloFocus === 'function') clearKeloFocus();
-      state.speechBubble = `${walletMoney(walletBalance())} — all earned at home.`;
+      state.speechBubble = `${walletMoney(walletBalance())} — every bit of it earned by working.`;
       await laWait(1200);
     }
 
@@ -1324,14 +1394,15 @@ async function laParkVisit(W) {
       });
       indoorTrip.pose = null;
       indoorTrip.pos.y = 0.2;
+      laLeaving(W, 'park');
       await laWait(1200);
       await laWalkLocal([{ x: P.pc.x, z: P.lot.z0 + 6, y: 0.2 }, { x: P.pc.x, z: P.lot.z0 - 0.6, y: LA_CURB }]);
     }
 
-// Estimated game minutes for each desk task. Travel and seating are separate.
+// Game minutes for each desk task: 5 to 7 a shift, one shift a day. Travel and seating are separate.
 const LA_OFFICE_JOBS = [
   {
-    id: 'analyst', minutes: [25, 25, 10], title: 'Data & Logistics Analyst', pay: 85, desk: 0,
+    id: 'analyst', minutes: [2, 2, 1], title: 'Data & Logistics Analyst', pay: 85, desk: 0,
     steps: [
       'Auditing downtown supply manifests and shipping routes…',
       'Reconciling warehouse batch numbers on the spreadsheet…',
@@ -1340,7 +1411,7 @@ const LA_OFFICE_JOBS = [
     diary: 'worked a shift as a Data & Logistics Analyst at Pacific Office Tower, auditing supply manifests and batch reports'
   },
   {
-    id: 'cad', minutes: [10, 70, 10], title: 'CAD & 3D Design Consultant', pay: 120, desk: 1,
+    id: 'cad', minutes: [1, 4, 1], title: 'CAD & 3D Design Consultant', pay: 120, desk: 1,
     steps: [
       'Loading structural CAD drawings on the dual monitors…',
       'Refining bracket tolerances and 3D print clearances…',
@@ -1349,7 +1420,7 @@ const LA_OFFICE_JOBS = [
     diary: 'consulted on CAD & 3D design at Pacific Office Tower, refining structural tolerances and blueprints'
   },
   {
-    id: 'qa', minutes: [40, 70, 10], title: 'Robotics QA & Firmware Review', pay: 140, desk: 2,
+    id: 'qa', minutes: [2, 4, 1], title: 'Robotics QA & Firmware Review', pay: 140, desk: 2,
     steps: [
       'Running automated telemetry diagnostics on the test bench…',
       'Patching a conveyor timing edge case in the firmware…',
@@ -1358,7 +1429,7 @@ const LA_OFFICE_JOBS = [
     diary: 'worked a Robotics QA & Firmware Review shift at Pacific Office Tower and shipped a green build'
   },
   {
-    id: 'coord', minutes: [15, 20, 10], title: 'Project Coordinator', pay: 110, desk: 3,
+    id: 'coord', minutes: [2, 2, 1.5], title: 'Project Coordinator', pay: 110, desk: 3,
     steps: [
       'Reviewing milestone schedules at the conference table…',
       'Assigning sprint priorities and resource allocations…',
@@ -1454,12 +1525,16 @@ function* laBuildOfficeTower(W) {
       laPlace(W, 'officeTower', 'Pacific Office Tower', { x: door.x, z: door.z, y: LA_CURB });
     }
 
+// (a shift cut off by a reload is ended first; else one a day)
+const laOfficeDone = () => !laState().shift && laState().officeDay === worldNow().day;
+function laOfficeWish() { return laState().shift ? 20 : laOfficeDone() ? 0 : 1.1; }
 async function laOfficeShift(W) {
       const O = W.office;
       if (!O || !O.desks || !O.desks.length) return false;
       // a shift's worked time is kept in the save (state.la.shift: job, step, ms done in that step), so a shift cut
       // off by a reload is carried on next time; leaving LA or an errand ends it unpaid, as before
       const L0 = laState();
+      if (laOfficeDone()) { state.speechBubble = 'I’ve done my shift for today. The office can wait till tomorrow.'; return false; }
       if (L0.shift && !LA_OFFICE_JOBS[L0.shift.job]) L0.shift = null;
       const jobIdx = L0.shift ? L0.shift.job : Math.floor(Math.random() * LA_OFFICE_JOBS.length);
       const job = LA_OFFICE_JOBS[jobIdx];
@@ -1507,7 +1582,7 @@ async function laOfficeShift(W) {
         }
         walletEarn(job.pay, 'office', `${job.title} (Pacific Office Tower)`);
         const L = laState();
-        L.officeShifts = (L.officeShifts || 0) + 1;
+        L.officeShifts = (L.officeShifts || 0) + 1; L.officeDay = worldNow().day;
         state.speechBubble = `Finished my ${job.title} shift — earned ${walletMoney(job.pay)}!`;
         if (Array.isArray(state.diaryEntries)) {
           state.diaryEntries.unshift({
@@ -1518,6 +1593,7 @@ async function laOfficeShift(W) {
         }
         if (typeof savePersistentBrainState === 'function') savePersistentBrainState();
         await laWait(900);
+        laLeaving(W, 'officeTower');
         await laWalkLocal(exit);
         return true;
       } finally {
@@ -1532,7 +1608,7 @@ LA_BUILDERS.push(function* laDowntown(W) {
       yield* laBuildDowntown(W);
       yield;
       yield* laBuildPark(W);
-      [['cafe', 0.9, laCoffee], ['bank', 0.3, laAtm], ['park', 0.8, laParkVisit], ['officeTower', 1.1, laOfficeShift]].forEach(([place, w, fn]) => {
+      [['cafe', 0.9, laCoffee], ['bank', 0.3, laAtm], ['park', 0.8, laParkVisit], ['parkTrucks', () => (laTruckCan() ? 0.7 : 0), laParkFood], ['officeTower', laOfficeWish, laOfficeShift]].forEach(([place, w, fn]) => {
         laAddActivity('city:' + place, place, w, fn);
       });
     });

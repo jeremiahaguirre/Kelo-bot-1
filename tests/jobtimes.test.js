@@ -106,14 +106,18 @@ describe('job fill', () => {
     assert.equal(m('assembly.step'), 10);
     assert.equal(m('assembly.inspect'), 5);
     assert.equal(m('paint.canvas'), 60);
-    assert.equal(m('la.office.shift'), 120);
-    assert.equal(m('la.shop.browse'), 10);
+    assert.equal(m('la.office.shift'), 7);
+    assert.equal(m('la.shop.browse'), 4);
+    // LA (Jeremiah 2026-12-29): at one spot 4 at most, things that move 8, surfing 12, a studio day 20
+    for (const k of ['cafe.meal', 'cafe.coffee', 'stall.meal', 'snack', 'park', 'viewpoint', 'penthouse.rest', 'audition', 'costume', 'dealer.lounge', 'atm']) assert.ok(m('la.' + k) <= 4, k);
+    for (const k of ['shop.browse', 'arcade', 'ride.wheel', 'ride.coaster', 'ride.carousel', 'bike.rental', 'beach.swim', 'pier.stroll', 'dealer.testdrive', 'walkoffame', 'penthouse.visit', 'skylounge']) assert.ok(m('la.' + k) <= 8, k);
+    assert.equal(m('la.surf.session'), 12); assert.equal(m('la.studio.day'), 20);
     assert.equal(m('quarry.strip'), 20);
     assert.equal(m('quarry.load.truck'), 3);
     assert.equal(m('home.sleep'), 5);   // a robot's sleep (Jeremiah 2026-12-21)
     assert.equal(m('home.doze'), 2);
     const t = runInCtx(ctx, 'JSON.parse(JSON.stringify(JOB_TIMES))'), U = runInCtx(ctx, 'JSON.parse(JSON.stringify(JOB_UNATTENDED))');
-    const bigBuild = /^(build\.|farm\.(build|barn|house|shed|small)|dig\.basement|la\.studio\.day|assembly\.vehicle)/;
+    const bigBuild = /^(build\.|farm\.(build|barn|house|shed|small)|dig\.basement|assembly\.vehicle)/;
     for (const [k, v] of Object.entries(t)) {
       if (k in U || bigBuild.test(k)) continue;
       assert.ok(v <= 3 * 60, `${k}: ${v} min of Kelo's own time`);

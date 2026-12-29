@@ -13,7 +13,7 @@ it('a surfboard stands upright in his hands on the streets and the beach of LA, 
 it('down the sand and back he has it under one arm, and before him again where he steps into the water or onto the boardwalk', () => {
   const s = read('js/lacoast.js'), a = s.indexOf('async function laRentSurfboard'), f = s.slice(a, s.indexOf('async function laGoSurfing', a));
   assert.deepEqual([...f.matchAll(/await tuck\((true|false)\)/g)].map(m => m[1]), ['true', 'false', 'true', 'false', 'true', 'false']);   // (he waxes it on the sand going, and dries himself off there coming; in the water it never stands upright before him)
-  const say = ['await laWaxBoard()', 'await laWadeOut(', 'laBoardAfloat()', 'await laSurfSession(ride)', 'laBoardBeside(b)', 'await laShakeDry()'].map(w => f.indexOf(w));
+  const say = ['await laWaxBoard()', 'await laWadeOut(', 'laBoardAfloat()', 'await laSurfSession(ride', 'laBoardBeside(b)', 'await laShakeDry()'].map(w => f.indexOf(w));
   assert.ok(say[0] > 0 && say.every((x, i) => !i || x > say[i - 1]), say.join());
   assert.match(read('js/longtools.js'), /if \(G\.oneHand\) G\.reach\.l = null;/);
   // (the board is laid on the water, he stands on the sand under it: he walked on the water there)
@@ -41,7 +41,7 @@ it('he thinks of surfing by himself, but not in the dark, called home or without
   const s = read('js/lacoast.js'), a = s.indexOf('const LA_COAST_CAN'), can = (paid, money, home, no) => new Function('laSurfPaid', 'walletCanAfford', 'laSurferHomeward', 'laSurferNo', 'LA_SURF_RENT', s.slice(a, s.indexOf('\n', a)) + 'return LA_COAST_CAN;')(() => paid, n => money >= n, () => home, () => no, 18);
   assert.equal(can(false, 100, false, '').pacificSurf(), true); assert.equal(can(false, 10, false, '').pacificSurf(), false); assert.equal(can(true, 0, false, '').pacificSurf(), true); assert.equal(can(false, 100, true, 'dark').pacificSurf(), false);
   assert.equal(can(false, 100, false, 'dark').beach(), false); assert.equal(can(false, 100, false, '').beach(), true);
-  assert.match(s, /\['pacificSurf', 0\.6, laRentSurfboard\]/); assert.match(s, /can \? \(\) => \(can\(\) \? w : 0\) : w/);
+  assert.match(s, /\['pacificSurf', 0\.6, laRentSurfboard\]/); assert.match(s, /laSurfWish\(\) : w\) : 0\) : w/);
 });
 
 it('as he wades in the board tips over from under his arm on to the water, deck up, and his palm goes over its rail on to the deck', () => {

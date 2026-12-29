@@ -1,0 +1,7 @@
+// 7: lunch at each food truck in the park, at each food stall and the pier's stands: is somebody there, is it paid, eaten, walked away from
+await enter(false); const W = laWorld; state.wallet.balance = 300; keloHasDiscovered = () => true; laKuberRide = async () => false; const jl = laJobLeft; laJobLeft = (k, t) => Math.min(jl(k, t), 15000); const R0 = Math.random; let force = null; Math.random = () => (force === null ? R0() : force);
+await until(() => W.crowd && W.crowd.ready, 60); N('NOTE servers', (W.servers || []).length, 'people', W.crowd.people.length, 'trucks', JSON.stringify(W.parkTrucks), 'door', JSON.stringify(W.places.parkTrucks.door));
+const run = async (what, f) => { const m = state.wallet.balance; let r = 'ok'; try { await f(W); } catch (e) { r = 'ERR ' + (e && e.message); } N('NOTE', what, r, 'paid', (m - state.wallet.balance).toFixed(2), 'card', state.moodTitle, 'hands', carriedObject ? 'full' : 'empty'); };
+await near('parkTrucks'); for (const q of [0.1, 0.5, 0.9]) { const p = laParkFood; await run('truck ' + q, async w => { let n = 0; Math.random = () => (n++ < 1 ? q : R0()); await p(w); Math.random = R0; }); }
+await near('foodStalls'); for (const q of [0.1, 0.5]) await run('stall ' + q, async w => { let n = 0; Math.random = () => (n++ < 1 ? q : R0()); await laSnack(w); Math.random = R0; });
+await near('pierPretzels'); await run('pretzels', laPierPretzels); await run('lemonade', laPierLemonade); await run('tackle', laPierTackle); window.__over = true; return 'fed';

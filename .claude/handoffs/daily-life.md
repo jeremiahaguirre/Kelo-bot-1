@@ -1,0 +1,22 @@
+# fix/daily-life (Daily life #1): his whole day
+From fix/hands-mind4 f9b24344a + trial/update4c 5e82dd92d (8118d6c93). Brief: the table, BUG-706, 704, 705, practice hops, proof, closing gates.
+
+## The tool
+`node scripts/play-check.cjs ... --diary` writes his day down line by line (scripts/day-page.js); `node scripts/day-table.mjs <dir> [--rows]` makes the numbers or the table (from, to, what he picked, cards, how it ended, seconds standing free / at work or busy / on foot / riding).
+A whole day without pictures: --every as long as --game (30000 = 7:00 to 23:40). About 9 s of game a real second with two browsers: near an hour a day. Exact calls: daily-life/day.sh (seed 7: la-on.x.js; seed 23: --save fresh-eyes3b/farm.json). Live: `git worktree add` of origin/main, build:site there.
+In the table "busy" also counts standing inside NetNode or the cafe with nothing to do: read the card.
+
+## Done
+1. cf926ed: he sat 150 s at NetNode under "Off to the lakeshore" / "Lost in thought" EACH time he had been there. Cause, an update 4 fault (2a217df, INTERIOR_SITS): the free queue starts nothing while he is indoors, and he only gets up once his target moves. Now he gets up when something is due elsewhere (js/agent.js freeJobElsewhere, js/interiors.js interiorShouldLeave), and does look-ups and thinking that are due in his chair. Test fails without it. NOT yet played in a whole day.
+2. cf926ed: practice in the air 60 u or more, on wheels a real place (practicePlace) or none (js/skills.js). Tested as code, NOT played.
+
+## Seen, not cured (seed 7, morning; causes read in the code unless marked)
+- NetNode again and again: every free roll of `browse`, and 13 kinds of look-up (researchJob, projects, knowhow, machines, paintstudio, photobrowse, refpaint, shopkeeping, shopmaker, assembly, seasons, conversation, upgrades) each walk there alone. js/loopguard.js pursuitDone rests hobbies and vehicles for 30 min only, not NetNode, not the deeds (js/readydeeds.js), not the overlook/ridge. Live does it too (15 times to 9:05, trial 10).
+  Plan, one rule: what he has just done rests for hours (a name per pastime and per place); a look-up he thinks of between two sittings goes on a list, and the next sitting does the list one after another in the chair (freeJobInChair is the way in). Careful: researchJob and others return false when not done, callers must not take "later" for a failure. What a visitor asks, or the task in hand waits for, goes at once.
+- Welding: a new game has no wire, gas or gear and nobody answers his letters in a run, so it cannot be done; yet js/agent.js generateProceduralDecision (`builds`, 12 %) plans a NEW piece each time, which piles up in state.pendingBuilds, and applyDecision puts up "Planning to weld ...". weldingReady (js/welding.js) asks over a 4 min gate, and a researchJob that fell because he was busy waits for the next loud time. Plan: while one piece waits for supplies no new one is thought of; the card names what is missing once. Not checked yet whether supplies that do come get welded.
+- `vorder` false 12 or 13 times in two hours (harmless, 0 s).
+- Farm (seed 23): agenda farm:main or farmseason decides (js/agenda.js agendaNextTask); cause not found.
+- Cards (BUG-705): not begun. idleCardTick (js/readydeeds.js) takes finished "...ing" cards down after 2 s only when he is free, still, with nothing in his hands and off a trip.
+
+## Next
+Read the tables of the four baseline days (below), then the farm, the rest rule, the welding rule, the cards; then the proof days, the week (seeds 7, 23, 42), gates. Nothing of the closing list has run except six test files (24/24).

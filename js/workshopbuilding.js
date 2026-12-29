@@ -1165,7 +1165,7 @@ function buildWorkshop3D() {
           center: () => wsGroup.position.clone().setY(WORKSHOP_PAD_Y + 3),
           forced: () => Boolean(workshopTrip.active) || (typeof shopVisitActive === 'function' && shopVisitActive()),
           show: near => wsShowFloor1(near),
-          tick: near => { if (near) { wsBuildQueued(2); wsViewCull(); } }
+          tick: near => { if (near) { if (wsQueue.length && perfMayBuild()) wsBuildQueued(1); wsViewCull(); } }
         });
       } else wsShowFloor1(true);
       wsInitHover();

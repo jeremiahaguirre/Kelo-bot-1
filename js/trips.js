@@ -1699,7 +1699,7 @@ async function takeTrip(name, to = null, why = '', originLabel = 'Taking a Trip'
           renderAllUI();
           return 'turned-back';
         }
-        const skill = typeof skillCandidates === 'function' && skillCandidates().find(c => c.vehicle === v);
+        const skill = typeof skillCandidates === 'function' && skillCandidates(v).find(c => c.vehicle === v);
         if (skill && typeof gainSkill === 'function') gainSkill(skill.key, skill.label, 8);
         state.happiness = Math.min(100, state.happiness + 8);
         state.diaryEntries.unshift({

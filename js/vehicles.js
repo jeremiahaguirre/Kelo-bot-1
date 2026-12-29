@@ -2353,7 +2353,7 @@ async function driveVehicleRun(v, target, label, opts = {}) {
       if (typeof wearVehicle === 'function') wearVehicle(v, Math.hypot(state.botPos.x - v.x, state.botPos.z - v.z));
       // Every real trip is a little practice (js/skills.js)
       if (typeof gainSkill === 'function' && typeof skillCandidates === 'function') {
-        const c = skillCandidates().find(x => x.vehicle === v);
+        const c = skillCandidates(v).find(x => x.vehicle === v);
         if (c && !skillSessionRunning) gainSkill(c.key, c.label, 2);
       }
       // (his own side shut in: on or back a little until it is free, js/ownside.js. Not when he stays in his seat)

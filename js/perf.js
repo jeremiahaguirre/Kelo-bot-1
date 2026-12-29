@@ -166,6 +166,9 @@ function perfCheckBuildings(now) {
     }
 
 // Every frame: a building that is filling in builds its next few models
+// One new model a frame, whoever builds it: a machine of the Workshop and a thing for the Storehouse's shelves in the same frame were 60 to 120 ms
+let perfBuiltAt = -1;
+function perfMayBuild() { if (perfBuiltAt === perfTickCount) return false; perfBuiltAt = perfTickCount; return true; }
 function perfBuildingsWork() {
       for (let i = 0; i < perfWatched.length; i++) {
         const w = perfWatched[i];

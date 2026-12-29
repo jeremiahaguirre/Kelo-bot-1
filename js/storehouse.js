@@ -1078,7 +1078,7 @@ function showStorehouseModels(near) {
 
 // Every frame while it is watched: build a few more
 function storehouseModelsTick(near) {
-      if (near && shelfBuildQueue.length) buildQueuedShelfModels(12);
+      if (near && shelfBuildQueue.length && (typeof perfMayBuild !== 'function' || perfMayBuild())) buildQueuedShelfModels(12);
     }
 
 // Name tag for whatever shelf item the cursor is over

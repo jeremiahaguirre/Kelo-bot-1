@@ -138,6 +138,11 @@ function wayBodyGo(from, to) {
       wayOut.body = null; const on = B.end ? [] : findPath(B.from, to); if (B.end) currentPathPartial = false; if (currentPathPartial) return null;
       const p = { x: B.from.x, z: B.from.z, body: true }; walkSqueezeTo = p; wayOut.outs = (wayOut.outs || 0) + 1; return [...B.from.via.map(q => ({ x: q.x, z: q.z })), p, ...on];
     }
+// On that way still, to the same place: the drawn squares round him come and go as he walks, and the way planned anew each time took him back to where he had stood, again
+// and again, for the planner sees none here. What really comes in his way stops him (js/scene.js walkWatch), and then it is planned anew
+function wayBodyKeeps(key) {
+      const S = walkSqueezeTo, two = k => k.split(',').slice(0, 2).join(); return Boolean(S && S.body && currentPathKey && currentPath.includes(S) && two(key) === two(currentPathKey));
+    }
 // Is he in a pocket: no way, by the planner, to any place 12 u round him that is free itself?
 function wayPocket() {
       const p = state.botPos, part = currentPathPartial, from = { x: p.x, z: p.z }; let asked = 0;

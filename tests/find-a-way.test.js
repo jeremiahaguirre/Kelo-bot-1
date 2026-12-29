@@ -156,3 +156,9 @@ test('BUG-684: where the planner wants more room than his body has, he goes the 
   assert.equal(r.far, null, 'only from where the look began'); assert.deepEqual(r.way[0], { x: 4, z: 1 }); assert.ok(r.way[1].body && r.way[1].x >= 5 && r.way[1].x < 7, JSON.stringify(r.way)); assert.deepEqual(r.way[2], { x: 30, z: 0 });
   assert.equal(r.sq.body, true); assert.equal(r.again, null); assert.equal(r.let0, null, 'off that way he has all his room again'); assert.equal(r.none, null); assert.ok(r.k < 12 && r.asked.length < 12);
 });
+test('on the way his body found he stays on it while the drawn squares round him change; put elsewhere, sent elsewhere or stopped it is planned anew', () => {
+  const run = outside(), r = JSON.parse(run(`(() => { const S = { x: 6, z: 1, body: true }, on = { x: 30, z: 0 }; walkSqueezeTo = S; currentPath = [{ x: 4, z: 1 }, S, on]; currentPathKey = '30.00,0.00,17,a'; const out = [wayBodyKeeps('30.00,0.00,18,b'), wayBodyKeeps('31.00,0.00,18,b')];
+    currentPathKey = ''; out.push(wayBodyKeeps('30.00,0.00,18,b')); currentPathKey = '30.00,0.00,17,a'; currentPath = [on]; out.push(wayBodyKeeps('30.00,0.00,18,b')); currentPath = [S, on]; walkSqueezeTo = null; out.push(Boolean(wayBodyKeeps('30.00,0.00,18,b'))); return JSON.stringify(out); })()`));
+  assert.deepEqual(r, [true, false, false, false, false]);
+  const src = require('fs').readFileSync(require('path').join(__dirname, '../js/scene.js'), 'utf8'); assert.match(src, /!moved && key !== currentPathKey[^\n]*wayBodyKeeps\(key\)\) currentPathKey = key;\n\s*if \(key !== currentPathKey \|\| moved\)/, 'asked before the way is planned anew');
+});

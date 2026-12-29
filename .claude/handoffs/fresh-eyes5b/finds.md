@@ -91,3 +91,34 @@ Repeats: lawn floor 13610, 14262, 14658, 14906, 15454; scooter dock 14006, 14064
 | 10270 to 10308 | Trade Counter (-46,-19) | sells 38 s to a bare wall, empty hand held out | poses, place | no |
 | 8860, 8790 | grader | gets out: building parts, or only a dark wall in the picture | camera | no |
 Repeats: 9062 bench veil; 9508 grain truck in the crop; 9716, 10564 hops for practice; 9588 tidy-up empty handed; 9778 through the railway bank; 10108, 10400 scooter dock.
+## seed 7, 18320 to 23776 s (17:10 to 20:12), by a helper; no farm, no sleep, no welding
+| second | place | what | whose | seen |
+|---|---|---|---|---|
+| 19450 to 19650 | cafe door (-16.8,5.5) | the cafe's outer wall fills the right half, he at its edge, 2.5 of 4 minutes | camera | yes |
+| 21780, 23572 | (-31,-11) | "Telling stories by the campfire": no fire, empty grass; summerCampfireStory (js/weather.js) lights none | mind, card | helper |
+| 21898, 23578 | behind the cafe | the green ball comes half out through the cafe's wall | cafe's things | yes |
+| 18702 to 18760 | shore (4.4,11.8) | "Getting a drink at the lake": 60 s, arms down, no scooping | hands | helper |
+| 22476 to 22490 | cafe | out of the door, straight back in, sits at the empty table, out again | mind | helper |
+| 21006 | (-192,-128) | runs right through a bush: legs and belly inside it | walking | yes |
+| 20866 | (76,-140) | grass and flowers out of bare grey ground | ground | helper |
+## seed 7, 23778 to 30000 s (20:12 to 23:40, the end). Never a bed or sleep card; no job but the e-scooter; 0 page errors in the whole day
+| second | place | what | whose | seen |
+|---|---|---|---|---|
+| 26212 to 26920 | east road, way to the overlook (21:20 to 21:57) | too dark: a black shape under his antenna light, middle brightness 10 of 255; better from 22:00 (moon) | light | yes |
+| all evening | | no sleep though up from 7:00 to 23:40; why is not known | mind | log of helper |
+| 24290 and five more | (-31,-11) | the campfire story again, no fire | mind, card | helper |
+| 25208, 25848, 26370, 27946 | lake by NetNode | hard bright cyan stripes on the water | water | yes |
+| 29478 to 29538 | lake (4,12) | "Getting a drink": crouches 60 s, never scoops | hands | helper |
+| 29304 | (-2,-14) | lens inside a lit house, one picture (fcamHouseAt may cure it) | camera | yes |
+| 26004, 26538, 27924 | (3..5,1..7) | black wall or orange pane over half the picture, one each | camera | yes |
+Proof: the serpent's head changes ends between neighbouring pictures (28278/28280, 27180/27182).
+## seed 23, 16278 to 21758 s (16:02 to 19:05), by a helper. NO farm work, only the gate and the empty grain truck. Slept 16980 to 17132 (16:26), looked right
+| second | place | what | whose | seen |
+|---|---|---|---|---|
+| 17916 to 18666 | (-52,5) | "Bucking and splitting the wood" 750 s, one loop; the axe stops at chest height, the log lies at his shins, yet it splits (pictures 2 s apart) | hands | yes |
+| 16742 to 16860 | (5,-160) | parks the tow truck: 40 s still, loops through the garage hall and yard, ends 40 m off | driving | log of helper |
+| 21114 to 21144 | (80,-23) | digging: pale rings like ripples round his legs in a dry hole | ground | yes |
+| 18960, 19022 | Workshop, scooter dock | a bundle of firewood suddenly in his arms | hands | yes |
+| 21230 to 21256 | ride to the pit | broken snow shovel gone while he rides, back after | hands | helper |
+| 21188 to 21718 | everywhere | leather gloves on 7.5 minutes after the job | hands | helper |
+| 17000 | bedroom | the little robot's lamp glares orange over the bed, one picture | light | yes |

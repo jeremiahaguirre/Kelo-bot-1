@@ -1376,7 +1376,7 @@ function fcamRowLook(T, now) {
     for (let i = 0; i < o.count; i++) {
       const x = a[i * 16 + 12] + w[12], z = a[i * 16 + 14] + w[14];   // (near him, or near the lens on its way to him)
       if (!(Math.abs(x - T.x) < R && Math.abs(z - T.z) < R || Math.abs(x - L.x) < R && Math.abs(z - L.z) < R) || !a[i * 16 + 5]) continue;
-      for (const q of parts) if (i < q.count && q.geometry) fcamRowNear.push(fcamRowThing(parts, q, i));
+      for (const q of parts) if (i < q.count && q.geometry && q.instanceMatrix.array[i * 16 + 5]) fcamRowNear.push(fcamRowThing(parts, q, i));
     }
   }
   return fcamRowNear;

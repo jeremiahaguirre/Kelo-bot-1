@@ -69,6 +69,7 @@ function drvSize(v, m) {
         // An articulated rig (its vehicle type has `articulated`, e.g. the low-loader, js/lowloader.js): planned
         // at its whole length with its real turning circle and room for the trailer, and driven by drvArticStep
         d.rough = Boolean(shape && !E && v.kind !== 'boat');
+        d.ends = E;
         const at = typeof vehicleTypeFor === 'function' ? vehicleTypeFor(v.name) : null, A0 = at && at.articulated, A = A0 && typeof A0.sized === 'function' ? A0.sized(v) : A0;
         if (A) Object.assign(d, { len: A.len, cx: A.cx, wid: A.planWidth, half: A.planWidth / 2, turnR: A.turnR, artic: A });
         // (`long`: its whole length as the others see it. The screening plant is 26 u long and stood on their map with 18: with LA the dump truck's way to the
@@ -76,7 +77,21 @@ function drvSize(v, m) {
         else if (s.x > len && at && at.mode === 'land') d.long = s.x;
       }
       d.v = v; d.shape = shape;
-      return d;
+      return shape && typeof vsExtent === 'function' ? drvReach(v, m, d) : d;
+    }
+// (its nose and tail go with its arm, its bed or its blade: the excavator, measured with its arm drawn in, was planned 1.6 u shorter than it stood
+// there, its bucket came up against the parked dump truck and no plan saw anything to get away from, till he gave up: BUG-673. Looked at only when a
+// part has moved, vsBoxes' new list; its width and its turning circle stay. With its house turned the arm is not ahead of it: drvOtherVehicles)
+const DRV_REACH = 0.1;
+function drvReach(v, m, d) {
+      const out = vsBoxes(v.id, m).out, H = m.userData && m.userData.house;
+      if (d.out === out || d.artic || d.rough || d.long || v.kind === 'boat' || (H && H.rotation && Math.abs(Math.sin(H.rotation.y / 2)) > 0.15)) return d;
+      d.out = out;
+      const E = vsExtent(v.id, m), was = d.ends; if (!E || !was) return d;
+      const back = E.x0 - was.x0, nose = E.x1 - was.x1;
+      if (Math.abs(back) <= DRV_REACH && Math.abs(nose) <= DRV_REACH) return d;
+      // (a new one: a plan that is being made keeps the size it began with)
+      return drvDims[v.id] = { ...d, len: Math.max(1.2, Math.min(18, d.len + nose - back)), cx: d.cx + (nose + back) / 2, ends: E };
     }
 
 // --- Grids -------------------------------------------------------------------------------------------
@@ -473,6 +488,9 @@ function drvFindPath(from, to) {
 // The question by the driving: whole at once when it moves, else in slices while it stands: null, and it is asked again
 function drvAskAhead(ask, from, to, me) {
       const A = drvAhead, M = typeof manState !== 'undefined' ? manState : null;
+      // (a question within the question: what is found so far stays. Thrown away, the pass shut and the plants past the grid's edge were
+      // looked for over and over, never found out, BUG-657)
+      if (A.on) return ask(from, to);
       if (!A.may || A.on || !M || M.traj || !state.riding || !me.v || me.artic || me.kind === 'boat' || (keloMotion.speed || 0) > 0.05 || typeof keloSim === 'undefined' || Math.hypot(from.x - state.botPos.x, from.z - state.botPos.z) > 0.01
         // (one that stands in something is eased out of it a little each step: held still it never came out. And never over and over)
         || A.asked >= DRV_AHEAD_ASKS || worldObstacles.some(o => obstacleProbe(o, from.x, from.z).d < KELO_RADIUS)) { A.got.clear(); A.asked = 0; return ask(from, to); }
@@ -540,8 +558,8 @@ function* drvFindPathSteps(from, to) {
       yield;
       // (where its front was stopped this ride: kept off for a while, drvStuckAt)
       drvStuckSpots().forEach(q => {
-        const n = Math.ceil(DRV_STUCK_R / PATH_CELL);
-        for (let r = -n; r <= n; r++) for (let c = -n; c <= n; c++) if ((r * r + c * c) * PATH_CELL * PATH_CELL <= DRV_STUCK_R * DRV_STUCK_R) { const i = drvCell(q.x + c * PATH_CELL, q.z + r * PATH_CELL); if (i >= 0) blocked[i] = 1; }
+        const R = q.r || DRV_STUCK_R, n = Math.ceil(R / PATH_CELL);
+        for (let r = -n; r <= n; r++) for (let c = -n; c <= n; c++) if ((r * r + c * c) * PATH_CELL * PATH_CELL <= R * R) { const i = drvCell(q.x + c * PATH_CELL, q.z + r * PATH_CELL); if (i >= 0) blocked[i] = 1; }
       });
       if (!drvBuf.room || drvBuf.room.length !== N) drvBuf.room = new Uint8Array(N);
       drvBuf.room.set(blocked);
@@ -696,7 +714,8 @@ function* drvFindPathSteps(from, to) {
           return lead.map(p => ({ x: p.x, z: p.z })).concat(lead.rest);
         }
       }
-      if (!me.tracked && !me.artic && here && !drvState.edgeStart && out.length && state.riding) {
+      // (wholeWay: asked how the whole of it goes, js/drivekeep.js)
+      if (!me.tracked && !me.artic && here && !drvState.edgeStart && !drvState.wholeWay && out.length && state.riding) {
         const w = out[0], d = Math.atan2(w.x - from.x, w.z - from.z) - (state.botRotY || 0), dd = Math.atan2(Math.sin(d), Math.cos(d));
         // (room for a forward loop onto the way, js/manoeuvre.js manLoop: it loops round from here instead)
         const loops = typeof manLoop === 'function' && typeof manRouteTarget === 'function' && Math.abs(dd) > 1.4 &&
@@ -1034,12 +1053,65 @@ function drvEdgeGates(g) {
       });
       return g.gates;
     }
-// From `out` (off the grid) to the grid: { gate, pts: the way from out to the gate, both left out }; null: no road there
-function drvEdgeRoad(out, to) {
+// The road out there is its centre line: with a machine or anything solid right across it, or a place marked shut (drvStuckSpots), that
+// stretch is laid round it over the ground beside it. pts: from end to end. The way, or null: no way round (BUG-657)
+// The roads out there that come with LA, and the bridge: laid round what stands on them; shut, the next road over the edge; none: known here,
+// as on the pass (drvPassRound), not only when he stands before it. A rig keeps to its line, js/lowloader.js looks along that itself. The loaded
+// low-loader drove up to a road that was shut, and backed off ever further from it, before it waited. The way, or { shut, way }
+function drvChainOpen(chain, from, to, me) {
+      if (me.artic && !drvState.wholeWay) return chain;
+      const partial = currentPathPartial, open = drvRoadClear(chain, me);
+      if (open) { currentPathPartial = partial; return me.artic ? chain : open; }
+      const round = !me.artic && pathOffGrid(from) !== pathOffGrid(to) && !drvChainOnBridge(from) ? drvEdgeRoute(from, to, me) : null;
+      if (round) { currentPathPartial = false; return round; }
+      currentPathPartial = true; drvState.blockedFor = { x: to.x, z: to.z, at: performance.now() }; drvNote('chain-shut');
+      return { shut: true, way: [{ x: from.x, z: from.z }] };
+    }
+const DRV_ROUND_ROOM = 14;   // units before it and behind it where it leaves the road and is back on it
+function drvRoadClear(pts, me) {
+      const body = me.half * 0.8, close = me.half + 0.5, boxes = drvOtherVehicles(me), marks = drvStuckSpots(), out = [pts[0]];
+      const near = (a, b, q, r) => q.x > Math.min(a.x, b.x) - r && q.x < Math.max(a.x, b.x) + r && q.z > Math.min(a.z, b.z) - r && q.z < Math.max(a.z, b.z) + r;
+      let len = 0; const at = pts.map((q, i) => (len += i ? Math.hypot(q.x - pts[i - 1].x, q.z - pts[i - 1].z) : 0));
+      const point = d => { let i = 1; while (i < pts.length - 1 && at[i] < d) i++; const a = pts[i - 1], b = pts[i], f = Math.max(0, Math.min(1, (d - at[i - 1]) / (at[i] - at[i - 1] || 1))); return { x: a.x + (b.x - a.x) * f, z: a.z + (b.z - a.z) * f }; };
+      const hits = [];   // [from, to] along the way
+      for (let i = 1; i < pts.length; i++) {
+        const a = pts[i - 1], b = pts[i], L = at[i] - at[i - 1], n = Math.max(1, Math.ceil(L)), B = boxes.filter(q => near(a, b, q, Math.hypot(q.hl, q.hw) + close)), M = marks.filter(q => near(a, b, q, q.r || DRV_STUCK_R));
+        const O = worldObstacles.filter(o => !o.parkedMachine && !o.drawn && near(a, b, o, (o.hw !== undefined ? Math.hypot(o.hw, o.hd) : o.r || 0) + body));
+        if (!B.length && !M.length && !O.length) continue;
+        for (let s = 0; s <= n; s++) {
+          const x = a.x + (b.x - a.x) * s / n, z = a.z + (b.z - a.z) * s / n, d = at[i - 1] + L * s / n;
+          if (d < me.len / 2 || d > len - me.len / 2 || pathOffGrid({ x, z }) === false || drvChainOnBridge({ x, z })) continue;   // (up on the bridge: what stands under it is not in the way)
+          const by = B.some(q => drvInBox(q, x, z, close));   // (its wing or its nose a little over the way: round that too, and on as before with no room for it)
+          if (!(by || M.some(q => Math.hypot(q.x - x, q.z - z) < (q.r || DRV_STUCK_R)) || O.some(o => obstacleProbe(o, x, z).d < body))) continue;
+          const h = hits[hits.length - 1], only = by && !B.some(q => drvInBox(q, x, z, body));
+          if (h && d - h[1] < 2 * DRV_ROUND_ROOM) { h[1] = d; h[2] = h[2] && only; } else hits.push([d, d, only]);
+        }
+      }
+      if (!hits.length) return pts;
+      let from = 0;
+      for (const [d0, d1, only] of hits) {
+        const a = Math.max(from, d0 - DRV_ROUND_ROOM), b = Math.min(len, d1 + DRV_ROUND_ROOM), A = point(a), B = point(b);
+        currentPathPartial = false;
+        const way = drvOffGridPath(pathOffGridLeg, A, B, me), shut = currentPathPartial;
+        currentPathPartial = false;
+        if ((shut || !way || !way.length) && only) continue;
+        if (shut || !way || !way.length) { drvNote('road-shut', { at: [+point(d0).x.toFixed(1), +point(d0).z.toFixed(1)] }); return null; }
+        drvNote('road-round', { at: [+point(d0).x.toFixed(1), +point(d0).z.toFixed(1)], pts: way.length });
+        pts.forEach((q, i) => { if (at[i] > from && at[i] < a) out.push(q); });
+        if (a > from) out.push(A);
+        out.push(...way); from = b;
+      }
+      pts.forEach((q, i) => { if (i && at[i] > from) out.push(q); });
+      return out;
+    }
+// From `out` (off the grid) to the grid: { gate, pts: the way from out to the gate, both left out }; null: no road there. not: gates tried and shut
+const DRV_EDGE_TRIES = 3;
+function drvEdgeRoad(out, to, not = []) {
       const g = drvChainGraphOf(drvEdgeRoads(), drvEdgeChain), at = drvChainNearest(out, g, DRV_CHAIN_OFF);
       if (!at) return null;
       let best = null;
       for (const gate of drvEdgeGates(g)) {
+        if (not.some(q => q.x === gate.x && q.z === gate.z)) continue;
         const N = g.nodes.length, adj = g.adj.map(a => a.slice()).concat([[], []]);
         const hook = (v, q) => { [q.sg.a, q.sg.b].forEach(n => { const d = Math.hypot(g.nodes[n].x - q.x, g.nodes[n].z - q.z); adj[v].push([n, d]); adj[n].push([v, d]); }); };
         hook(N, at); hook(N + 1, gate);
@@ -1052,16 +1124,32 @@ function drvEdgeRoad(out, to) {
       }
       return best;
     }
+// (by the road that is shortest; that one shut, by the next one over the edge)
 function drvEdgeRoute(from, to, me) {
+      const not = [];
+      for (let i = 0; i < DRV_EDGE_TRIES; i++) {
+        const n = not.length, way = drvEdgeRouteBy(from, to, me, not);
+        if (way || not.length === n) return way;
+      }
+      return null;
+    }
+function drvEdgeRouteBy(from, to, me, not) {
       const out = pathOffGrid(from), far = out ? from : to, near = out ? to : from;
       // (close beside the grid, the garage hall's yard: straight over its edge, in line with the stops there. By the road it
       // came at them from the side and stood 1.3 u off, 'stuck')
       const edge = pathGridEdge(far), beside = Math.hypot(edge.x - far.x, edge.z - far.z) < DRV_EDGE_BESIDE;
-      const road = beside ? null : drvEdgeRoad(far, near), gate = road ? road.gate : edge;
+      const road = beside ? null : drvEdgeRoad(far, near, not), gate = road ? road.gate : edge;
       const S = drvState, was = { blockedFor: S.blockedFor, saidBlocked: S.saidBlocked, said: state.speechBubble };
       const none = () => { S.blockedFor = was.blockedFor; S.saidBlocked = was.saidBlocked; state.speechBubble = was.said; currentPathPartial = false; return null; };
       // (off the road: round what stands there, as drvOffGridPath)
+      if (!road && not.length) return none();
       let lead = road ? road.pts : [];
+      if (road) {
+        // (its pieces are looked at from the place to the gate; back at the place itself drvChainSimplify joins it)
+        const clear = drvRoadClear([{ x: far.x, z: far.z }, ...lead, { x: gate.x, z: gate.z }], me);
+        if (!clear) { not.push(gate); return none(); }
+        lead = clear.slice(1, -1);
+      }
       if (!road) {
         currentPathPartial = false;
         lead = drvOffGridPath(pathOffGridLeg, out ? far : gate, out ? gate : far, me);
@@ -1070,7 +1158,7 @@ function drvEdgeRoute(from, to, me) {
       let grid;
       S.edgeStart = out;   // (it is not there yet: no turning round at the edge)
       try { grid = drvGridRoute(out ? gate : from, out ? to : gate); } finally { S.edgeStart = false; }
-      if (!grid || !grid.length || currentPathPartial) return none();
+      if (!grid || !grid.length || currentPathPartial) { if (road) not.push(gate); return none(); }
       drvNote('edge-route', { gate: [+gate.x.toFixed(1), +gate.z.toFixed(1)], road: Boolean(road) });
       if (out) return drvChainSimplify([...lead, { x: gate.x, z: gate.z }]).concat(grid);
       // (first to a place to turn round in: the way on is planned again from there)
@@ -1096,6 +1184,14 @@ function drvOutsideRoute(from, to) {
       drvNote('outside-route', { len: Math.round(way.len) });
       return drvChainSimplify([{ x: A.x, z: A.z }, ...way.chain.map(i => ({ x: g.nodes[i].x, z: g.nodes[i].z })), { x: B.x, z: B.z }, { x: to.x, z: to.z }]);
     }
+// Planned out over the grid's edge again and again from close by it, on one drive
+const DRV_EXIT_AGAIN = 4, DRV_EXIT_BY = 16;
+function drvExitAgain(from, to) {
+      const S = drvState, E = S.exits && S.exits.ride === state.riding && Math.hypot(S.exits.x - to.x, S.exits.z - to.z) < 1 ? S.exits : (S.exits = { ride: state.riding, x: to.x, z: to.z, n: 0, at: -1e9 });
+      const b = pathOffGrid(from) ? null : Math.min(from.x - PATH_MIN_X, PATH_MAX_X - from.x, from.z - PATH_MIN_Z, PATH_MAX_Z - from.z), now = performance.now();
+      if (b !== null && b < DRV_EXIT_BY && now - E.at > 1000) { E.n++; E.at = now; }
+      return E.n >= DRV_EXIT_AGAIN;
+    }
 // Both ends on the grid: over the range by the pass, each leg planned with the rules
 function drvGridRoute(from, to) {
       const pass = typeof pathPassRoute === 'function' ? pathPassRoute(from, to) : null;
@@ -1105,25 +1201,33 @@ function drvGridRoute(from, to) {
       if (currentPathPartial) return a;
       const b = drvFindPath(pass[pass.length - 1], to), partial = currentPathPartial, mid = partial ? null : drvPassRound(pass);
       currentPathPartial = partial;
+      // (shut, and no way round: known here, not only when he stands before it, js/drivekeep.js)
+      if (mid === DRV_PASS_SHUT) {
+        currentPathPartial = true; drvState.blockedFor = { x: to.x, z: to.z, at: performance.now() }; drvNote('pass-shut');
+        return [{ x: from.x, z: from.z }];
+      }
       return [...a, ...(mid || pass.slice(1)), ...b];
     }
 // The pass is a fixed line down the middle of its road. With another vehicle standing on that line the stretch is planned round it from
-// the start: he drove up to it, backed off and only then went round (BUG-287). Null: nothing stands there, or there is no way round
+// the start: he drove up to it, backed off and only then went round (BUG-287). So with anything solid put up across it. Null: nothing stands
+// there, or it only stands a little into the way and there is none round it; DRV_PASS_SHUT: right across it, and no way round (BUG-657)
+const DRV_PASS_SHUT = { shut: true };
 function drvPassRound(pass) {
       const me = drvRiding();
-      if (!me || me.artic || pass.length < 2) return null;
-      const others = drvOtherVehicles(me);
+      if (!me || (me.artic && !drvState.wholeWay) || pass.length < 2) return null;
+      const others = drvOtherVehicles(me), body = me.half * 0.8, xs = pass.map(q => q.x), zs = pass.map(q => q.z), X0 = Math.min(...xs) - body, X1 = Math.max(...xs) + body, Z0 = Math.min(...zs) - body, Z1 = Math.max(...zs) + body;
+      const solid = worldObstacles.filter(o => { const r = o.hw !== undefined ? Math.hypot(o.hw, o.hd) : o.r || 0; return !o.parkedMachine && !o.drawn && o.x + r > X0 && o.x - r < X1 && o.z + r > Z0 && o.z - r < Z1; }); let across = false, near = false;
       const met = pass.some((q, i) => {
         if (!i) return false;
         const o = pass[i - 1], n = Math.ceil(Math.hypot(q.x - o.x, q.z - o.z));
-        for (let s = 0; s <= n; s++) { const x = o.x + (q.x - o.x) * s / (n || 1), z = o.z + (q.z - o.z) * s / (n || 1); if (others.some(b => drvInBox(b, x, z, me.half + DRV_VEH_PAD))) return true; }
+        for (let s = 0; s <= n; s++) { const x = o.x + (q.x - o.x) * s / (n || 1), z = o.z + (q.z - o.z) * s / (n || 1); if (others.some(b => drvInBox(b, x, z, me.half + DRV_VEH_PAD))) near = true; if (others.some(b => drvInBox(b, x, z, body)) || solid.some(b => obstacleProbe(b, x, z).d < body)) return (across = true); }
         return false;
-      });
+      }) || near;
       if (!met) return null;
       const blockedFor = drvState.blockedFor, way = drvFindPath(pass[0], pass[pass.length - 1]);
       if (!currentPathPartial) { drvNote('pass-round', { pts: way.length }); return way; }
       drvState.blockedFor = blockedFor; drvState.saidBlocked = false;
-      return null;
+      return across ? DRV_PASS_SHUT : null;
     }
 // A leg beyond the grid laid for the machine, not for a man on foot: every wall, tank and parked vehicle keeps it off by its half width and
 // the room its tail takes in a turn; with no way as wide, by its half width and a hand. (The walking planner's way touched the corners:
@@ -1144,14 +1248,24 @@ function drvDrawnRounds(i, j, bits) {
       return [...at.values()];
     }
 // The ground there too steep to drive on (a ditch's banks, the lake's shore), the same way
-function drvSteepRounds(i, j) {
+// (told once and kept while the ground there stays as it is: five heights a unit, asked again on every plan of a drive, were half of a search that held the
+// picture up for 60 to 120 ms. parts: what can change the ground now, drvGroundParts)
+const drvSteepKept = new Map();
+function drvSteepRounds(i, j, parts = null) {
+      const x0 = i * VS_TILE, x1 = x0 + VS_TILE, z0 = j * VS_TILE, z1 = z0 + VS_TILE, k = parts && `${i},${j},${drvMaxGrade()}`;
+      let sig = '';
+      if (parts) {
+        parts.forEach((p, key) => { if (p.minX < x1 + 1 && p.maxX > x0 - 1 && p.minZ < z1 + 1 && p.maxZ > z0 - 1) sig += key + '=' + p.sig + ';'; });
+        const K = drvSteepKept.get(k); if (K && K.sig === sig) return K.out;
+      }
       const out = [];
-      for (let x = i * VS_TILE + 0.5; x < (i + 1) * VS_TILE; x++) for (let z = j * VS_TILE + 0.5; z < (j + 1) * VS_TILE; z++) if (pathOffGrid({ x, z }) && drvOffGridGrade(x, z)) out.push({ x, z, r: 0.7, steep: true });
+      for (let x = x0 + 0.5; x < x1; x++) for (let z = z0 + 0.5; z < z1; z++) if (pathOffGrid({ x, z }) && drvOffGridGrade(x, z)) out.push({ x, z, r: 0.7, steep: true });
+      if (parts) { if (drvSteepKept.size > 4000) drvSteepKept.clear(); drvSteepKept.set(k, { sig, out }); }
       return out;
     }
 // Those within `keep` of the way, with all that is drawn in their tiles, and the steep ground; `had`: the tiles told before
 function* drvDrawnBeside(from, way, keep, bits, had) {
-      const out = [];
+      const out = [], parts = drvGroundParts();
       let a = from;
       for (const q of way) {
         const L = Math.hypot(q.x - a.x, q.z - a.z), dx = (q.x - a.x) / (L || 1), dz = (q.z - a.z) / (L || 1);
@@ -1161,7 +1275,7 @@ function* drvDrawnBeside(from, way, keep, bits, had) {
             const J = vsMap.tiles.has(vsKey(i, j)) ? null : vsTileJob(i, j);
             if (J) { let r = J.steps.next(); while (!r.done) { yield; r = J.steps.next(); } vsTilePut(J, r.value); }
             if (had.has(vsKey(i, j))) continue;
-            const rounds = drvDrawnRounds(i, j, bits).concat(drvSteepRounds(i, j));
+            const rounds = drvDrawnRounds(i, j, bits).concat(drvSteepRounds(i, j, parts));
             yield;
             if (!rounds.some(o => { const t = Math.max(0, Math.min(L, (o.x - a.x) * dx + (o.z - a.z) * dz)); return Math.hypot(o.x - a.x - dx * t, o.z - a.z - dz * t) < keep + o.r; })) continue;
             had.add(vsKey(i, j)); out.push(...rounds);
@@ -1220,8 +1334,10 @@ function* drvWideSame(from, to, me, way) {
       drvNote('wide-same', { pts: rest.length, len: Math.round(drvWayLen(from, rest)), other: Math.round(drvWayLen(from, way)) });
       return rest.map(q => ({ ...q }));
     }
+// (marked shut where he was held, js/drivekeep.js: solid for the ways past the grid too, but for one either end lies in)
+function drvShutRounds(from, to) { return drvStuckSpots().filter(q => q.r && [from, to].every(p => Math.hypot(p.x - q.x, p.z - q.z) > q.r + 0.5)).map(q => ({ x: q.x, z: q.z, r: q.r })); }
 function* drvWideLegSteps(from, to, me) {
-      const others = drvOtherVehicles(me).map(b => obstacleBox(b.x, b.z, b.hl, b.hw, { rot: b.a }));
+      const others = drvOtherVehicles(me).map(b => obstacleBox(b.x, b.z, b.hl, b.hw, { rot: b.a })).concat(drvShutRounds(from, to));
       let list = worldObstacles.filter(o => !o.parkedMachine).concat(others), way = null;
       const looks = typeof vsReady === 'function' && vsReady(), bits = looks ? vsBitsFor(vsHigh(me.v)) : 0, had = new Set();
       // (straight there, where its real body fits all along: a bend round what it clears anyway set the mixer askew beside the north yard's
@@ -1288,7 +1404,7 @@ function drvOffGridPath(base, from, to, me) {
       if (base === pathOffGridLeg || (pathOffGrid(from) && pathOffGrid(to) && !pathPassRoute(from, to))) { const wide = drvLegWide(from, to, me); if (wide) return wide; }
       const keep = worldObstacles, pad = me.half - KELO_RADIUS;
       const boxes = drvOtherVehicles(me).map(b => obstacleBox(b.x, b.z, b.hl + pad, b.hw + pad, { rot: b.a }))
-        .filter(o => obstacleProbe(o, from.x, from.z).d > 0 && obstacleProbe(o, to.x, to.z).d > 0);
+        .filter(o => obstacleProbe(o, from.x, from.z).d > 0 && obstacleProbe(o, to.x, to.z).d > 0).concat(drvShutRounds(from, to));
       if (boxes.length) {
         worldObstacles = keep.filter(o => !o.parkedMachine).concat(boxes);
         try { const r = base(from, to); if (!currentPathPartial) return r; } finally { worldObstacles = keep; }
@@ -1310,27 +1426,33 @@ function drvFarmGateWay(base, from, to, me) {
 // goes on a slice a frame. The way ([{ x, z }]; one to a turning place counts), null: there is none, undefined: nobody can tell yet
 const DRV_ASK_MS = 3, DRV_ASK_ROUNDS = 12;
 let drvWayAsk = null;
-async function drvPlanFor(v, to) {
+async function drvPlanFor(v, to, o = {}) {   // (o.bare: as if no vehicle stood there, or not that one; o.grid: for an articulated rig too, by the roads only, js/drivekeep.js)
       const A = drvAhead, got = new Map(), m = typeof vehicleMeshes !== 'undefined' ? vehicleMeshes[v.id] : null;
-      if (!drvWayAsk || !m || drvSize(v, m).artic) return undefined;
+      if (!drvWayAsk || !m || (drvSize(v, m).artic && !o.grid)) return undefined;
+      const bare = o.bare === undefined ? null : o.bare, gone = q => bare !== null && Boolean(q.parkedMachine) && (bare === true || q.parkedMachine === bare);
+      let wide = null;
       // (as if he sat in it, for the length of a slice; everything a question leaves behind is put back)
       const seated = f => {
         const M = typeof manState !== 'undefined' ? manState : null, S = state, was = { riding: S.riding, ridingMode: S.ridingMode, botPos: S.botPos, botRotY: S.botRotY, speechBubble: S.speechBubble };
         const D = { ...drvState }, man = M && { ...M }, partial = currentPathPartial, last = drvLastRoute, obs = worldObstacles, a = [A.on, A.got, A.job], notes = drvLog.slice();
         Object.assign(S, { riding: v.id, ridingMode: 'land', botPos: { x: v.x, z: v.z }, botRotY: (v.rotY || 0) + Math.PI / 2 });
         for (const k in drvState) delete drvState[k];
-        Object.assign(drvState, { rev: false, holdSince: 0, lastStop: 0 });
+        Object.assign(drvState, { rev: false, holdSince: 0, lastStop: 0 }); if (o.grid) drvState.noLeadIn = drvState.wholeWay = true;
+        const bareWas = typeof driveBare !== 'undefined' ? driveBare : null; if (bare !== null) driveBare = bare; const wideWas = drvWideOn; if (o.grid) drvWideOn = wide;
         // (its own parked box, and what is drawn round him as he stands there, itself among it: neither is there while he drives, js/solid.js solidYardFrame)
-        if (obs.some(o => o.drawn || o.parkedMachine === v.id)) worldObstacles = obs.filter(o => !o.drawn && o.parkedMachine !== v.id);
+        if (obs.some(q => q.drawn || q.parkedMachine === v.id || gone(q))) worldObstacles = obs.filter(q => !q.drawn && q.parkedMachine !== v.id && !gone(q));
         Object.assign(A, { on: true, got, job: null }); currentPathPartial = false;
         try { return f(); } finally {
+          if (bare !== null) driveBare = bareWas;
+          if (o.grid) { wide = drvWideOn; drvWideOn = wideWas; }
           Object.assign(S, was); for (const k in drvState) delete drvState[k]; Object.assign(drvState, D);
           if (M) { for (const k in M) if (!(k in man)) delete M[k]; Object.assign(M, man); }
           currentPathPartial = partial; drvLastRoute = last; worldObstacles = obs; [A.on, A.got, A.job] = a; drvLog.length = 0; drvLog.push(...notes);
         }
       };
+      // (the way kept from the drive under way is not this question's, js/drivekeep.js: asked as if nothing stood there it gave the long way round it)
       let job = null;
-      for (let n = 0; n < DRV_ASK_ROUNDS;) {
+      for (let n = 0, most = DRV_ASK_ROUNDS * (o.grid ? 6 : 1); n < most;) {
         const r = seated(() => {
           if (job) {
             const t0 = performance.now(); let q;
@@ -1387,14 +1509,17 @@ if (typeof findPath === 'function') {
       if (typeof pathOffGrid === 'function' && (pathOffGrid(from) || pathOffGrid(to))) {
         let chain = null;
         try { chain = me.v && me.kind !== 'boat' ? drvChainRoute(from, to, me) : null; } catch (e) { if (e === DRV_LATER) throw e; console.warn('driving.js road chain:', e); }
+        if (chain) { chain = drvChainOpen(chain, from, to, me); if (chain.shut) return chain.way; }
         if (chain && !drvRingIn(from, to)) return chain;
         if (chain) { const out = drvRingOut(drvBaseFindPath, from, to, me); if (out) return out; return chain; }
         const beside = me.v && me.kind !== 'boat' && !me.artic && pathOffGrid(from) && pathOffGrid(to) && drvSameSide(from, to);
-        if (beside && Math.hypot(to.x - from.x, to.z - from.z) > 2 * me.len) { const out = drvOutsideRoute(from, to); if (out) { currentPathPartial = false; return out; } }
+        if (beside && Math.hypot(to.x - from.x, to.z - from.z) > 2 * me.len) { let out = drvOutsideRoute(from, to); if (out) out = drvRoadClear(out, me); if (out) { currentPathPartial = false; return out; } }
         let exit = null;
         // (only for a goal well beyond the grid: DRV_EXIT_FAR)
         const far = pathOffGrid(to) && Math.hypot(pathGridEdge(to).x - to.x, pathGridEdge(to).z - to.z) > DRV_EXIT_FAR;
         try { exit = me.v && me.kind !== 'boat' && far && !beside ? drvGridExitRoute(from, to) : null; } catch (e) { if (e === DRV_LATER) throw e; console.warn('driving.js grid exit:', e); }
+        // (turned to and fro before the same edge, a few units short of it, for minutes: by the road over the edge then, where there is one, BUG-657)
+        if (exit && drvExitAgain(from, to)) { let road = null; try { road = drvEdgeRoute(from, to, me); } catch (e) { if (e === DRV_LATER) throw e; } if (road) exit = road; }
         if (exit) { drvRingLeft(from, to); return exit; }
         // (the low-loader and trucks with a trailer keep the ways they were proved on, js/lowloader.js, js/rigplan.js)
         let edge = null;
@@ -1739,7 +1864,7 @@ const DRV_STUCK_R = 1.6, DRV_STUCK_MAX = 3, DRV_STUCK_MS = 60000;
 function drvStuckAt(x, z) {
       const S = drvState, now = performance.now();
       if (!S.stuck || S.stuckRide !== state.riding) { S.stuck = []; S.stuckRide = state.riding; }
-      S.stuck = S.stuck.filter(q => now - q.at < DRV_STUCK_MS);
+      S.stuck = S.stuck.filter(q => now - q.at < (q.ms || DRV_STUCK_MS));
       let q = S.stuck.find(o => Math.hypot(o.x - x, o.z - z) < DRV_STUCK_R);
       // (one stop is many movement steps: counted again only after a back-off since the last count)
       if (q) { if (q.backoffs !== S.backoffs) { q.n++; q.backoffs = S.backoffs; q.at = now; } }
@@ -1748,7 +1873,7 @@ function drvStuckAt(x, z) {
     }
 function drvStuckSpots() {
       const S = drvState, now = performance.now();
-      return S.stuck && S.stuckRide === state.riding ? S.stuck.filter(q => now - q.at < DRV_STUCK_MS) : [];
+      return S.stuck && S.stuckRide === state.riding ? S.stuck.filter(q => now - q.at < (q.ms || DRV_STUCK_MS)) : [];
     }
 const DRV_STUCK_LETS = 2;
 function drvStuckLet() {

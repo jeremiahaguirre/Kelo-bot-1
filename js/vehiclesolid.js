@@ -66,6 +66,8 @@ function vsJoin(slots) {
       }
       return out;
     }
+// (as it is made, not as the camera has faded it: the hay wagon was measured with its deck at 8 %, kept without one, and stood in the sprayer with it)
+function vsOwnMat(o) { const f = typeof fcamFades !== 'undefined' && fcamFades.get(o), m = f && o.material === f.copy ? f.own : o.material; return Array.isArray(m) ? m[0] : m; }
 function vsMeasure(m) {
       if (!m.isObject3D) return [];
       const u = m.userData || {}, nodes = new Map([[m, new Map()]]);
@@ -76,7 +78,7 @@ function vsMeasure(m) {
         if (o.visible === false || skip.has(o) || o.isSprite || o.isLight || VS_NOT.has(o.name)) return;
         if (nodes.has(o)) part = o;
         if (o.isMesh && !o.isInstancedMesh && o.geometry && o.geometry.attributes.position) {
-          const mt = Array.isArray(o.material) ? o.material[0] : o.material;
+          const mt = vsOwnMat(o);
           if (!(mt && (mt.blending === THREE.AdditiveBlending || (mt.transparent && mt.opacity < 0.2)))) vsAddMesh(o, vsRel(o, part, rel), nodes.get(part), ups.get(part));
         }
         for (const c of o.children || []) go(c, part);

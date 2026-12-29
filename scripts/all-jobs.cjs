@@ -80,7 +80,7 @@ async function open(base, b, o) {
 }
 const one = (page, key, job, cap, stay = false) => page.evaluate(async ({ key, run, cap, prep, stay }) => {
   const C = window.__clock, act = (0, eval)('(async () => (' + run + '))'); let r0 = C.real(), out;   // (compiled first: after a wait the page's own rules refuse it)
-  const S = window.__solid; if (S) { S.step = key; S.walked = 0; S.done.length = 0; S.events.clear(); S.hits.clear(); }
+  const wall0 = Date.now(), S = window.__solid; if (S) { S.step = key; S.walked = 0; S.done.length = 0; S.events.clear(); S.hits.clear(); }
   const W = window.__watch; if (W) Object.assign(W, { hops: [], off: 0, frames: 0, worst: 0, at: '' });
   // (never begun while something of his own is still under way: he was on his way to look at the Workshop, and the job said false without having begun)
   // (between two jobs of a chain too: an errand of his own, the lighthouse's planning, may begin in the very moment the job before is done; in the game the next job is asked for again)
@@ -96,6 +96,7 @@ const one = (page, key, job, cap, stay = false) => page.evaluate(async ({ key, r
   let ok = Boolean(window.__res); if (ok) { let fr = null; free(60).then(v => { fr = v; }); while (fr === null) await C.go(1000 / 30); ok = fr; if (!fr) out.after = 'never free again'; } out.free = ok; if (stay) { const L1 = window.__left(); out.left = Object.keys(L1).filter(k => L1[k] !== L0[k]).map(k => k + ': ' + (L0[k] || '-') + ' -> ' + L1[k]).concat(Object.keys(L0).filter(k => !(k in L1)).map(k => k + ': ' + L0[k] + ' -> gone')); }
   if (W) out.watch = { ...W };
   if (window.__hands) { out.hands = window.__hands.by; const h = window.__held.sum(); if (h.length) out.held = h; if (window.__held.vanished.length) out.vanished = window.__held.vanished.slice(); }
+  if (typeof solidShut !== 'undefined' && solidShut.log) { const T = solidShut.log.filter(l => l.did === 'let through' && l.at >= wall0); if (T.length) out.let = T.map(l => l.x + ',' + l.z); }   // (let through something as the last way out: has to be 0)
   if (TR) { clearInterval(trI); for (const k in TR.by) for (const f in TR.by[k]) TR.by[k][f] = +TR.by[k][f].toFixed(1); out.trace = TR; }
   if (S) { const q = S.report(), sum = f => +q.events.filter(f).reduce((n, e) => n + e.s, 0).toFixed(2), veh = e => /^vehicle/.test(e.who); out.touch = { he: sum(e => e.who === 'he'), veh: sum(veh), other: sum(e => e.who !== 'he' && !veh(e)), walked: q.walked, ev: q.events.sort((a, b) => b.s - a.s).slice(0, 6).map(e => [e.who, e.at.join(), e.s, e.cm].join(' ')), cab: q.hits.filter(h => /^(seated|lying|boarding|climbing)/.test(h.how)).sort((a, b) => b.s - a.s).slice(0, 4).map(h => [h.how, h.vehicle || '', h.part || '', String(h.what).slice(0, 60), h.s, h.cm].join(' ')), on: q.hits.filter(h => !/^(seated|lying|boarding|climbing)/.test(h.how)).sort((a, b) => b.s - a.s).filter((h, i, l) => l.slice(0, i).filter(q => !q.vehicle === !h.vehicle).length < 4).map(h => [h.vehicle || 'he', h.what.slice(0, 60), h.at.join(), h.cm, h.s].join(' | ')) }; }
   return out;
@@ -136,5 +137,6 @@ const same = (a, b) => kind(a) === kind(b);
   const cell = v => String(v || '').replace(/\|/g, '/').replace(/\n/g, ' '), row = k => { const q = R[k], f = v => (v ? `${cell(v.r)} | ${v.s}` : '- | -'); return `| ${k} | ${f(q.main)} | ${f(q.build)} | ${q.build.no ? 'RIGHT: ' + cell(q.build.no) + '. ' : ''}${cell(q.build.title)}: ${cell(q.build.says).slice(0, 110)} (${q.build.at})${q.build.errs ? ' **' + cell(q.build.errs[0]).slice(0, 120) + '**' : ''}${q.build.after ? ' ' + q.build.after : ''} |`; };
   fs.writeFileSync(path.join(A.out, 'table.md'), Object.entries(T).map(([n, l]) => `## ${n}: ${l.length}\n\n` + (l.length ? '| job | main gives | s | build gives | s | on the build he says (where) |\n|---|---|---|---|---|---|\n' + l.map(row).join('\n') + '\n' : '')).join('\n'));
   console.log(Object.entries(T).map(([n, l]) => n + ' ' + l.length).join(', '), 'in', Math.round((Date.now() - t00) / 60000), 'min'); T.BLOCKER.forEach(k => console.log('BLOCKER', k, '| main', R[k].main.r, '| build', R[k].build.r, '|', R[k].build.says));
+  const thru = keys.filter(k => R[k] && R[k].build && R[k].build.let); console.log('LET THROUGH', thru.length, thru.map(k => k + ' ' + R[k].build.let.join(' ')).join('; '));
   await b.close(); srvs.forEach(s => s.close()); process.exit(T.BLOCKER.length ? 1 : 0);
 })().catch(e => { console.error(String(e.stack || e).slice(0, 1200)); process.exit(3); });

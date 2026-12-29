@@ -304,3 +304,7 @@ function siteShoreZ(x) {
     }
 // A place on the beach or in the water of the old shore, as far from the water's edge as it was: z moved out with the shore at x
 function siteLakeZ(x, z) { return z + siteShoreZ(x) - SITE.lake.shoreZ; }
+// The wildflowers west of the cafe: clumps round a middle (js/scene.js plants them) and where he crouches to look (js/readydeeds.js), one place after the other
+const FLOWER_PATCH = { x: -27.4, z: 3.3,
+  clumps: [[0, 0], [-0.45, 0.35], [0.4, 0.45], [-0.35, -0.5], [0.5, -0.35], [-0.75, -0.05], [0.05, 0.8], [0.85, 0.1], [0.05, -0.85], [-0.8, 0.7], [0.8, -0.8], [-0.7, -0.75]],
+  stands: [{ x: -28.8, z: 3.3 }, { x: -27.9, z: 4.7 }, { x: -28.2, z: 2 }] };

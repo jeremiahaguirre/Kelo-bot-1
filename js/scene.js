@@ -1484,6 +1484,8 @@ function buildValleyScenery3D() {
         flower.position.set(x, gy, z);
         scene.add(flower);
       }
+      // (a real patch where he goes to look at them: one small flower stood there, BUG-669, js/readydeeds.js)
+      if (typeof FLOWER_PATCH !== 'undefined') FLOWER_PATCH.clumps.forEach(([dx, dz], i) => { const x = FLOWER_PATCH.x + dx, z = FLOWER_PATCH.z + dz; if (clearOf(x, z, 0.3)) flowerSpots.push({ x, z, color: petalColors[i % petalColors.length] }); });
       if (flowerSpots.length) scatValleyFlowers(flowerSpots);
       const rockMat = new THREE.MeshStandardMaterial({ color: 0x8d877d, roughness: 0.85 });
       if (typeof finishMaterial === 'function') finishMaterial(rockMat, 'stone');

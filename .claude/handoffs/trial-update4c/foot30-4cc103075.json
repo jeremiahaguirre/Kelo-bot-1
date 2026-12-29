@@ -1,0 +1,1347 @@
+{
+ "do:cleanTheSolarPanels": {
+  "build": {
+   "r": "{\"ok\":true,\"reason\":\"\"}",
+   "s": 121.5,
+   "title": "Washed the solar panel",
+   "says": "The solar panel shines again, and the ladder is back on its wall.",
+   "at": "-4,-16",
+   "free": true,
+   "touch": {
+    "he": 8.86,
+    "veh": 0,
+    "other": 0,
+    "walked": 23,
+    "ev": [
+     "he -2.8,-16.7 4.47 6.9",
+     "he -4.2,-16.6 4.3 6.9",
+     "he -2.7,-15.8 0.03 3.5",
+     "he -2.4,-16.5 0.03 3.3",
+     "he -4.2,-15.8 0.03 6.9"
+    ],
+    "cab": [
+     "seated  thigh fly__ld_alu < fly < Scene < roofKit:ladder 2.93 6.9",
+     "seated  thigh fly__ld_alu < fly < Scene < roofKit:ladder 0.27 6.9",
+     "seated  thigh base__ld_alu < base < Scene < roofKit:ladder 0.2 3.1",
+     "seated  thigh base__ld_alu < base < Scene < roofKit:ladder 0.07 3.1"
+    ],
+    "on": [
+     "he | fly__ld_alu < fly < Scene < roofKit:ladder | -3.05,1.16,-16.64 | 6.9 | 6",
+     "he | fly__ld_alu < fly < Scene < roofKit:ladder | -3.07,1.21,-16.64 | 5 | 1.6",
+     "he | base__ld_alu < base < Scene < roofKit:ladder | -3.06,1.19,-16.64 | 5.4 | 1.2",
+     "he | fly__ld_alu < fly < Scene < roofKit:ladder | -2.9,0.69,-16.64 | 6.9 | 0.7"
+    ]
+   },
+   "alone": true
+  },
+  "main": {
+   "r": "{\"ok\":true,\"reason\":\"\"}",
+   "s": 121.6,
+   "title": "Washed the solar panel",
+   "says": "The solar panel shines again, and the ladder is back on its wall.",
+   "at": "-4,-16",
+   "free": true,
+   "touch": {
+    "he": 8.8,
+    "veh": 0,
+    "other": 0,
+    "walked": 23,
+    "ev": [
+     "he -2.8,-16.7 4.47 6.9",
+     "he -4.2,-16.6 4.3 6.9",
+     "he -2.7,-15.8 0.03 3.5"
+    ],
+    "cab": [
+     "seated  thigh fly__ld_alu < fly < Scene < roofKit:ladder 2.93 6.9",
+     "seated  thigh fly__ld_alu < fly < Scene < roofKit:ladder 0.27 6.9",
+     "seated  thigh base__ld_alu < base < Scene < roofKit:ladder 0.2 3.1",
+     "seated  thigh base__ld_alu < base < Scene < roofKit:ladder 0.07 3.1"
+    ],
+    "on": [
+     "he | fly__ld_alu < fly < Scene < roofKit:ladder | -3.05,1.16,-16.64 | 6.9 | 6",
+     "he | fly__ld_alu < fly < Scene < roofKit:ladder | -3.07,1.21,-16.64 | 5 | 1.6",
+     "he | base__ld_alu < base < Scene < roofKit:ladder | -3.06,1.19,-16.64 | 5.4 | 1.2",
+     "he | fly__ld_alu < fly < Scene < roofKit:ladder | -2.9,0.69,-16.64 | 6.9 | 0.7"
+    ]
+   },
+   "alone": true
+  }
+ },
+ "do:mowTheLawn": {
+  "build": {
+   "r": "{\"ok\":true,\"reason\":\"\"}",
+   "s": 208,
+   "title": "Mowed the lawn",
+   "says": "All mown, and the battery is back on its charger. Look at those stripes!",
+   "at": "2,-16",
+   "free": true,
+   "touch": {
+    "he": 0.67,
+    "veh": 0,
+    "other": 0,
+    "walked": 278,
+    "ev": [
+     "he 1.8,-12.5 0.57 10.5",
+     "he 1,-16.3 0.1 6.9"
+    ],
+    "cab": [
+     "seated  shin body_ct_black < body < Scene < chore:mower 2.57 5",
+     "seated  shin body_ct_steel < body < Scene < chore:mower 0.03 3.1"
+    ],
+    "on": [
+     "he | body_ct_black < body < Scene < chore:mower | 2.2,-0.05,-11.39 | 10.3 | 0.27",
+     "he | body_ct_grey < body < Scene < chore:mower | 2.4,-0.02,-10.78 | 8.7 | 0.17",
+     "he | body_ct_black < body < Scene < chore:mower | 2.38,-0.05,-10.84 | 10.5 | 0.17",
+     "he | body_ct_alu < body < Scene < chore:mower | 2.17,-0.06,-11.49 | 7.7 | 0.17"
+    ]
+   },
+   "alone": true
+  },
+  "main": {
+   "r": "{\"ok\":true,\"reason\":\"\"}",
+   "s": 208,
+   "title": "Mowed the lawn",
+   "says": "All mown, and the battery is back on its charger. Look at those stripes!",
+   "at": "2,-16",
+   "free": true,
+   "touch": {
+    "he": 0.67,
+    "veh": 0,
+    "other": 0,
+    "walked": 278,
+    "ev": [
+     "he 1.8,-12.5 0.57 10.5",
+     "he 1,-16.3 0.1 6.9"
+    ],
+    "cab": [
+     "seated  shin body_ct_black < body < Scene < chore:mower 2.57 5",
+     "seated  shin body_ct_steel < body < Scene < chore:mower 0.03 3.1"
+    ],
+    "on": [
+     "he | body_ct_black < body < Scene < chore:mower | 2.2,-0.05,-11.39 | 10.3 | 0.27",
+     "he | body_ct_grey < body < Scene < chore:mower | 2.4,-0.02,-10.78 | 8.7 | 0.17",
+     "he | body_ct_black < body < Scene < chore:mower | 2.38,-0.05,-10.84 | 10.5 | 0.17",
+     "he | body_ct_alu < body < Scene < chore:mower | 2.17,-0.06,-11.49 | 7.7 | 0.17"
+    ]
+   },
+   "alone": true
+  }
+ },
+ "do:digAt": {
+  "build": {
+   "r": "dug",
+   "s": 190.5,
+   "title": "Digging at the dig site (79.4, -27.7)",
+   "says": "Dug down to 1.6 m (bedrock). The dirt pile is 2.5 high. I leaned my whole weight on the snow shovel against the bedrock. The snow shovel's p",
+   "at": "77,-28",
+   "free": true,
+   "touch": {
+    "he": 0,
+    "veh": 0,
+    "other": 0,
+    "walked": 63,
+    "ev": [],
+    "cab": [],
+    "on": []
+   },
+   "alone": true
+  },
+  "main": {
+   "r": "dug",
+   "s": 190.5,
+   "title": "Digging at the dig site (79.4, -27.7)",
+   "says": "Dug down to 1.6 m (bedrock). The dirt pile is 2.5 high. I leaned my whole weight on the snow shovel against the bedrock. The snow shovel's p",
+   "at": "77,-28",
+   "free": true,
+   "touch": {
+    "he": 0,
+    "veh": 0,
+    "other": 0,
+    "walked": 63,
+    "ev": [],
+    "cab": [],
+    "on": []
+   },
+   "alone": true
+  }
+ },
+ "do:cookAMeal": {
+  "build": {
+   "r": "true",
+   "s": 187.3,
+   "title": "Ate his own peach and blueberry cobbler",
+   "says": "The peach and blueberry cobbler tastes sweet fruit under a buttery, flaky crust. Not for me, I think.",
+   "at": "-14,-12",
+   "free": true,
+   "touch": {
+    "he": 0,
+    "veh": 0,
+    "other": 0,
+    "walked": 13,
+    "ev": [],
+    "cab": [],
+    "on": []
+   },
+   "alone": true
+  },
+  "main": {
+   "r": "true",
+   "s": 187.3,
+   "title": "Ate his own peach and blueberry cobbler",
+   "says": "The peach and blueberry cobbler tastes sweet fruit under a buttery, flaky crust. Not for me, I think.",
+   "at": "-14,-12",
+   "free": true,
+   "touch": {
+    "he": 0,
+    "veh": 0,
+    "other": 0,
+    "walked": 13,
+    "ev": [],
+    "cab": [],
+    "on": []
+   },
+   "alone": true
+  }
+ },
+ "do:goFishing": {
+  "build": {
+   "r": "true",
+   "s": 175,
+   "title": "Caught a smallmouth bass!",
+   "says": "I wasn't hungry, so I slipped it back into the water and watched it swim away.",
+   "at": "-8,9",
+   "free": true,
+   "touch": {
+    "he": 0,
+    "veh": 0,
+    "other": 0,
+    "walked": 18,
+    "ev": [],
+    "cab": [],
+    "on": []
+   },
+   "alone": true
+  },
+  "main": {
+   "r": "true",
+   "s": 170.3,
+   "title": "Caught a burbot!",
+   "says": "I wasn't hungry, so I slipped it back into the water and watched it swim away.",
+   "at": "-8,9",
+   "free": true,
+   "touch": {
+    "he": 0,
+    "veh": 0,
+    "other": 0,
+    "walked": 18,
+    "ev": [],
+    "cab": [],
+    "on": []
+   },
+   "alone": true
+  }
+ },
+ "do:waterPlants": {
+  "build": {
+   "r": "true",
+   "s": 101.6,
+   "title": "Watered 4 plants",
+   "says": "There. Dark, damp soil. They should perk up.",
+   "at": "-9,5",
+   "free": true,
+   "touch": {
+    "he": 0.07,
+    "veh": 0,
+    "other": 0,
+    "walked": 35,
+    "ev": [
+     "he -12,3.3 0.07 5"
+    ],
+    "cab": [],
+    "on": [
+     "he | unnamed BufferGeometry in the scene | -11.98,-0.34,3.23 | 5 | 0.07",
+     "he | unnamed BufferGeometry in the scene | -11.98,-0.34,3.23 | 3.3 | 0.03"
+    ]
+   },
+   "alone": true
+  },
+  "main": {
+   "r": "true",
+   "s": 101.9,
+   "title": "Watered 4 plants",
+   "says": "There. Dark, damp soil. They should perk up.",
+   "at": "-9,5",
+   "free": true,
+   "touch": {
+    "he": 0.13,
+    "veh": 0,
+    "other": 0,
+    "walked": 34,
+    "ev": [
+     "he -11.8,4.3 0.13 5"
+    ],
+    "cab": [],
+    "on": [
+     "he | unnamed BufferGeometry in the scene | -11.96,-0.35,3.52 | 5 | 0.13",
+     "he | unnamed BufferGeometry in the scene | -11.96,-0.35,3.52 | 5 | 0.1"
+    ]
+   },
+   "alone": true
+  }
+ },
+ "do:pickUpMail": {
+  "build": {
+   "r": "true",
+   "s": 30.7,
+   "title": "Unwrapping 3D printer",
+   "says": "Off to the post office: a 3d printer and 1 more waiting for me.",
+   "at": "17,8",
+   "free": true,
+   "touch": {
+    "he": 0.03,
+    "veh": 0,
+    "other": 0,
+    "walked": 29,
+    "ev": [
+     "he 11.1,6.7 0.03 5"
+    ],
+    "cab": [
+     "seated  trunk unnamed BufferGeometry in the scene 0.53 9.4"
+    ],
+    "on": [
+     "he | body__po_brushed < body | 11.1,0.17,6.73 | 5 | 0.03"
+    ]
+   },
+   "alone": true
+  },
+  "main": {
+   "r": "true",
+   "s": 30.7,
+   "title": "Unwrapping 3D printer",
+   "says": "Off to the post office: a 3d printer and 1 more waiting for me.",
+   "at": "17,8",
+   "free": true,
+   "touch": {
+    "he": 0.03,
+    "veh": 0,
+    "other": 0,
+    "walked": 29,
+    "ev": [
+     "he 11.1,6.7 0.03 5"
+    ],
+    "cab": [
+     "seated  trunk unnamed BufferGeometry in the scene 0.53 9.7"
+    ],
+    "on": [
+     "he | body__po_brushed < body | 11.1,0.17,6.73 | 5 | 0.03"
+    ]
+   },
+   "alone": true
+  }
+ },
+ "do:putAwayItems": {
+  "build": {
+   "r": "true",
+   "s": 14.6,
+   "title": "Stored brass compass in BAY A-29",
+   "says": "All put away: A brass compass. The shelves are filling up.",
+   "at": "8,-11",
+   "free": true,
+   "touch": {
+    "he": 0,
+    "veh": 0,
+    "other": 0,
+    "walked": 9,
+    "ev": [],
+    "cab": [],
+    "on": []
+   },
+   "alone": true
+  },
+  "main": {
+   "r": "true",
+   "s": 14.6,
+   "title": "Stored brass compass in BAY A-29",
+   "says": "All put away: A brass compass. The shelves are filling up.",
+   "at": "8,-11",
+   "free": true,
+   "touch": {
+    "he": 0,
+    "veh": 0,
+    "other": 0,
+    "walked": 9,
+    "ev": [],
+    "cab": [],
+    "on": []
+   },
+   "alone": true
+  }
+ },
+ "do:wadeIntoLake": {
+  "build": {
+   "r": "true",
+   "s": 9.5,
+   "title": "Can't breathe!",
+   "says": "Blub! The water's over my head. I CAN'T BREATHE! Back, back, back!",
+   "at": "-3,9",
+   "free": true,
+   "touch": {
+    "he": 0,
+    "veh": 0,
+    "other": 0,
+    "walked": 21,
+    "ev": [],
+    "cab": [],
+    "on": []
+   },
+   "alone": true
+  },
+  "main": {
+   "r": "true",
+   "s": 9.5,
+   "title": "Can't breathe!",
+   "says": "Blub! The water's over my head. I CAN'T BREATHE! Back, back, back!",
+   "at": "-3,9",
+   "free": true,
+   "touch": {
+    "he": 0,
+    "veh": 0,
+    "other": 0,
+    "walked": 21,
+    "ev": [],
+    "cab": [],
+    "on": []
+   },
+   "alone": true
+  }
+ },
+ "machine:sls": {
+  "build": {
+   "r": "running",
+   "s": 196.8,
+   "title": "Left the SLS printer running",
+   "says": "The EOS Formiga P 110 (SLS) is running: about 12 h to go. I'll come back for SLS-printed nylon go-kart duct.",
+   "at": "42,-32",
+   "free": true,
+   "touch": {
+    "he": 0,
+    "veh": 0,
+    "other": 0,
+    "walked": 184,
+    "ev": [],
+    "cab": [],
+    "on": []
+   },
+   "alone": true
+  },
+  "main": {
+   "r": "running",
+   "s": 194.2,
+   "title": "Left the SLS printer running",
+   "says": "The EOS Formiga P 110 (SLS) is running: about 12 h to go. I'll come back for SLS-printed nylon go-kart duct.",
+   "at": "42,-32",
+   "free": true,
+   "touch": {
+    "he": 0,
+    "veh": 0,
+    "other": 0,
+    "walked": 181,
+    "ev": [],
+    "cab": [],
+    "on": []
+   },
+   "alone": true
+  }
+ },
+ "machine:avid4896": {
+  "build": {
+   "r": "running",
+   "s": 902.8,
+   "title": "Left the Avid PRO4896 running",
+   "says": "The Avid CNC PRO4896 is running: about 30 min to go. I'll come back for Avid-routed plywood sign.",
+   "at": "42,-32",
+   "free": true,
+   "touch": {
+    "he": 1.1,
+    "veh": 0,
+    "other": 0,
+    "walked": 620,
+    "ev": [
+     "he 32.8,-61.2 1 4.2",
+     "he 36.6,-62.7 0.1 3.5"
+    ],
+    "cab": [
+     "boarding  thigh body_anthracite < vglb:body < An electric forklift < An elec 1.6 7.6",
+     "boarding  shin body_anthracite < vglb:body < An electric forklift < An elec 1.03 5",
+     "boarding  thigh body_anthracite < vglb:body < An electric forklift < An elec 0.7 6.9",
+     "boarding  shin body_anthracite < vglb:body < An electric forklift < An elec 0.57 3.3"
+    ],
+    "on": [
+     "he | body__steel < avid4896 | 32.78,20.04,-61.2 | 4.2 | 1",
+     "he | body__black < avid4896 | 32.78,20.04,-61.2 | 3.2 | 0.63",
+     "he | body__aluAnod < avid4896 | 36.62,20.04,-62.71 | 3.5 | 0.1",
+     "he | body__castIron < avid4896 | 36.62,20.04,-62.71 | 3.3 | 0.07"
+    ]
+   },
+   "alone": true
+  },
+  "main": {
+   "r": "running",
+   "s": 903.8,
+   "title": "Left the Avid PRO4896 running",
+   "says": "The Avid CNC PRO4896 is running: about 30 min to go. I'll come back for Avid-routed plywood sign.",
+   "at": "42,-32",
+   "free": true,
+   "touch": {
+    "he": 1.2,
+    "veh": 0,
+    "other": 0,
+    "walked": 621,
+    "ev": [
+     "he 32.8,-61.2 0.7 4.1",
+     "he 36.6,-62.7 0.27 4.7",
+     "he 36.6,-64.6 0.2 5.1",
+     "he 36.6,-63.8 0.03 3.7"
+    ],
+    "cab": [
+     "boarding  thigh body_anthracite < vglb:body < An electric forklift < An elec 1.63 7.6",
+     "boarding  shin body_anthracite < vglb:body < An electric forklift < An elec 1.03 5",
+     "boarding  thigh body_anthracite < vglb:body < An electric forklift < An elec 0.7 6.9",
+     "boarding  shin body_anthracite < vglb:body < An electric forklift < An elec 0.53 3.3"
+    ],
+    "on": [
+     "he | body__steel < avid4896 | 32.78,20.04,-61.2 | 4.1 | 0.7",
+     "he | body__aluAnod < avid4896 | 36.62,20.04,-62.71 | 4.7 | 0.27",
+     "he | body__black < avid4896 | 36.62,20.04,-62.71 | 4.2 | 0.23",
+     "he | body__castIron < avid4896 | 36.62,20.04,-62.71 | 4.4 | 0.23"
+    ]
+   },
+   "alone": true
+  }
+ },
+ "machine:altmill": {
+  "build": {
+   "r": "running",
+   "s": 830.1,
+   "title": "Left the AltMill running",
+   "says": "The Sienci AltMill 4x8 is running: about 30 min to go. I'll come back for AltMill-routed MDF speaker baffle.",
+   "at": "42,-32",
+   "free": true,
+   "touch": {
+    "he": 0,
+    "veh": 0,
+    "other": 0,
+    "walked": 617,
+    "ev": [],
+    "cab": [
+     "boarding  thigh body_anthracite < vglb:body < An electric forklift < An elec 1.93 7.6",
+     "boarding  shin body_anthracite < vglb:body < An electric forklift < An elec 1.03 5",
+     "boarding  thigh body_anthracite < vglb:body < An electric forklift < An elec 0.7 6.9",
+     "boarding  shin body_anthracite < vglb:body < An electric forklift < An elec 0.57 3.3"
+    ],
+    "on": []
+   },
+   "alone": true
+  },
+  "main": {
+   "r": "running",
+   "s": 829.2,
+   "title": "Left the AltMill running",
+   "says": "The Sienci AltMill 4x8 is running: about 30 min to go. I'll come back for AltMill-routed MDF speaker baffle.",
+   "at": "42,-32",
+   "free": true,
+   "touch": {
+    "he": 0,
+    "veh": 0,
+    "other": 0,
+    "walked": 618,
+    "ev": [],
+    "cab": [
+     "boarding  thigh body_anthracite < vglb:body < An electric forklift < An elec 1.73 7.6",
+     "boarding  shin body_anthracite < vglb:body < An electric forklift < An elec 1.03 5",
+     "boarding  thigh body_anthracite < vglb:body < An electric forklift < An elec 0.7 6.9",
+     "boarding  thigh body_paint_yellow < vglb:body < An electric forklift < An el 0.7 6.9"
+    ],
+    "on": []
+   },
+   "alone": true
+  }
+ },
+ "machine:pcbmill": {
+  "build": {
+   "r": "not-ready",
+   "s": 0,
+   "title": "First Day Awake",
+   "says": "The LPKF ProtoMat PCB mill isn't in its place on floor 2 yet. That job waits.",
+   "at": "4,-9",
+   "free": true,
+   "touch": {
+    "he": 0,
+    "veh": 0,
+    "other": 0,
+    "walked": 0,
+    "ev": [],
+    "cab": [],
+    "on": []
+   },
+   "alone": true
+  },
+  "main": {
+   "r": "not-ready",
+   "s": 0,
+   "title": "First Day Awake",
+   "says": "The LPKF ProtoMat PCB mill isn't in its place on floor 2 yet. That job waits.",
+   "at": "4,-9",
+   "free": true,
+   "touch": {
+    "he": 0,
+    "veh": 0,
+    "other": 0,
+    "walked": 0,
+    "ev": [],
+    "cab": [],
+    "on": []
+   },
+   "alone": true
+  }
+ },
+ "machine:haasvs1": {
+  "build": {
+   "r": "running",
+   "s": 172.6,
+   "title": "Left the Haas VS-1 running",
+   "says": "The Haas VS-1 is running: about 10 min to go. I'll come back for Haas-machined steel go-kart spindle.",
+   "at": "42,-32",
+   "free": true,
+   "touch": {
+    "he": 0.1,
+    "veh": 0,
+    "other": 0,
+    "walked": 109,
+    "ev": [
+     "he 36.9,-49.9 0.1 5"
+    ],
+    "cab": [],
+    "on": [
+     "he | body__steel | 36.9,0.11,-49.85 | 5 | 0.1"
+    ]
+   },
+   "alone": true
+  },
+  "main": {
+   "r": "running",
+   "s": 172.4,
+   "title": "Left the Haas VS-1 running",
+   "says": "The Haas VS-1 is running: about 10 min to go. I'll come back for Haas-machined steel go-kart spindle.",
+   "at": "42,-32",
+   "free": true,
+   "touch": {
+    "he": 0,
+    "veh": 0,
+    "other": 0,
+    "walked": 109,
+    "ev": [],
+    "cab": [],
+    "on": []
+   },
+   "alone": true
+  }
+ },
+ "machine:plasma": {
+  "build": {
+   "r": "true",
+   "s": 278.2,
+   "title": "Stored plasma-cut steel go-kart frame gusset in BAY A-29",
+   "says": "All put away: A plasma-cut steel go-kart frame gusset. The shelves are filling up.",
+   "at": "8,-11",
+   "free": true,
+   "touch": {
+    "he": 0,
+    "veh": 0,
+    "other": 0,
+    "walked": 132,
+    "ev": [],
+    "cab": [],
+    "on": []
+   },
+   "alone": true
+  },
+  "main": {
+   "r": "true",
+   "s": 293.9,
+   "title": "Stored plasma-cut steel go-kart frame gusset in BAY A-29",
+   "says": "All put away: A plasma-cut steel go-kart frame gusset. The shelves are filling up.",
+   "at": "8,-11",
+   "free": true,
+   "touch": {
+    "he": 0,
+    "veh": 0,
+    "other": 0,
+    "walked": 132,
+    "ev": [],
+    "cab": [],
+    "on": []
+   },
+   "alone": true
+  }
+ },
+ "machine:migtig": {
+  "build": {
+   "r": "true",
+   "s": 258.4,
+   "title": "Fabricating a steel trailer hitch",
+   "says": "",
+   "at": "54,2",
+   "free": true,
+   "touch": {
+    "he": 0,
+    "veh": 0,
+    "other": 0,
+    "walked": 95,
+    "ev": [],
+    "cab": [],
+    "on": []
+   },
+   "alone": true
+  },
+  "main": {
+   "r": "true",
+   "s": 274.1,
+   "title": "Fabricating a steel trailer hitch",
+   "says": "Something is in the way and I can't get through to it. I'll come back when the way is clear.",
+   "at": "54,2",
+   "free": true,
+   "touch": {
+    "he": 0,
+    "veh": 0,
+    "other": 0,
+    "walked": 95,
+    "ev": [],
+    "cab": [],
+    "on": []
+   },
+   "alone": true
+  }
+ },
+ "machine:glassstudio": {
+  "build": {
+   "r": "running",
+   "s": 724.3,
+   "title": "Left the annealer running",
+   "says": "The Annealer (lehr) is running: about 12 h to go. I'll come back for hand-blown glass ornament.",
+   "at": "54,2",
+   "free": true,
+   "touch": {
+    "he": 0,
+    "veh": 0,
+    "other": 0,
+    "walked": 227,
+    "ev": [],
+    "cab": [],
+    "on": []
+   },
+   "alone": true
+  },
+  "main": {
+   "r": "running",
+   "s": 723.1,
+   "title": "Left the annealer running",
+   "says": "The Annealer (lehr) is running: about 12 h to go. I'll come back for hand-blown glass ornament.",
+   "at": "54,2",
+   "free": true,
+   "touch": {
+    "he": 0.1,
+    "veh": 0,
+    "other": 0,
+    "walked": 222,
+    "ev": [
+     "he 47.9,-7.2 0.07 5",
+     "he 51.5,-9.1 0.03 3.6"
+    ],
+    "cab": [],
+    "on": [
+     "he | body__castIron | 47.95,13,-7.2 | 5 | 0.07",
+     "he | body__alu | 51.5,12.99,-9.07 | 3.6 | 0.03"
+    ]
+   },
+   "alone": true
+  }
+ },
+ "shape:chop a tree": {
+  "build": {
+   "r": "true",
+   "s": 343.5,
+   "title": "Chopped down a tree",
+   "says": "Down it came: 1 load of firewood, and the stump can stay as a seat.",
+   "at": "8,-10",
+   "free": true,
+   "touch": {
+    "he": 0,
+    "veh": 0,
+    "other": 0,
+    "walked": 59,
+    "ev": [],
+    "cab": [
+     "seated  thigh hide < leatherGlove left 0.37 4.4",
+     "seated  shin handle < axe < Scene < An axe 0.07 5"
+    ],
+    "on": []
+   },
+   "alone": true
+  },
+  "main": {
+   "r": "true",
+   "s": 343.2,
+   "title": "Chopped down a tree",
+   "says": "Down it came: 1 load of firewood, and the stump can stay as a seat.",
+   "at": "8,-10",
+   "free": true,
+   "touch": {
+    "he": 0,
+    "veh": 0,
+    "other": 0,
+    "walked": 59,
+    "ev": [],
+    "cab": [
+     "seated  thigh hide < leatherGlove left 0.37 4.4",
+     "seated  shin handle < axe < Scene < An axe 0.07 5"
+    ],
+    "on": []
+   },
+   "alone": true
+  }
+ },
+ "walk:storehouse": {
+  "build": {
+   "r": "true",
+   "s": 4.5,
+   "title": "First Day Awake",
+   "says": "The circuit board line on floor 2 needs a Heller reflow oven. I've asked for one at the Post Office.",
+   "at": "8,-10",
+   "free": true,
+   "touch": {
+    "he": 0,
+    "veh": 0,
+    "other": 0,
+    "walked": 12,
+    "ev": [],
+    "cab": [],
+    "on": []
+   },
+   "alone": true
+  },
+  "main": {
+   "r": "true",
+   "s": 4.5,
+   "title": "First Day Awake",
+   "says": "The circuit board line on floor 2 needs a Heller reflow oven. I've asked for one at the Post Office.",
+   "at": "8,-10",
+   "free": true,
+   "touch": {
+    "he": 0,
+    "veh": 0,
+    "other": 0,
+    "walked": 12,
+    "ev": [],
+    "cab": [],
+    "on": []
+   },
+   "alone": true
+  }
+ },
+ "walk:bed": {
+  "build": {
+   "r": "true",
+   "s": 4,
+   "title": "First Day Awake",
+   "says": "The circuit board line on floor 2 needs a Heller reflow oven. I've asked for one at the Post Office.",
+   "at": "-10,-16",
+   "free": true,
+   "touch": {
+    "he": 0,
+    "veh": 0,
+    "other": 0,
+    "walked": 7,
+    "ev": [],
+    "cab": [],
+    "on": []
+   },
+   "alone": true
+  },
+  "main": {
+   "r": "true",
+   "s": 4,
+   "title": "First Day Awake",
+   "says": "The circuit board line on floor 2 needs a Heller reflow oven. I've asked for one at the Post Office.",
+   "at": "-10,-16",
+   "free": true,
+   "touch": {
+    "he": 0,
+    "veh": 0,
+    "other": 0,
+    "walked": 7,
+    "ev": [],
+    "cab": [],
+    "on": []
+   },
+   "alone": true
+  }
+ },
+ "walk:garden": {
+  "build": {
+   "r": "true",
+   "s": 6.3,
+   "title": "First Day Awake",
+   "says": "The circuit board line on floor 2 needs a Heller reflow oven. I've asked for one at the Post Office.",
+   "at": "-11,5",
+   "free": true,
+   "touch": {
+    "he": 0,
+    "veh": 0,
+    "other": 0,
+    "walked": 7,
+    "ev": [],
+    "cab": [],
+    "on": []
+   },
+   "alone": true
+  },
+  "main": {
+   "r": "true",
+   "s": 6.3,
+   "title": "First Day Awake",
+   "says": "The circuit board line on floor 2 needs a Heller reflow oven. I've asked for one at the Post Office.",
+   "at": "-11,5",
+   "free": true,
+   "touch": {
+    "he": 0,
+    "veh": 0,
+    "other": 0,
+    "walked": 7,
+    "ev": [],
+    "cab": [],
+    "on": []
+   },
+   "alone": true
+  }
+ },
+ "walk:cafe": {
+  "build": {
+   "r": "true",
+   "s": 15.2,
+   "title": "First Day Awake",
+   "says": "The circuit board line on floor 2 needs a Heller reflow oven. I've asked for one at the Post Office.",
+   "at": "-22,1",
+   "free": true,
+   "touch": {
+    "he": 0,
+    "veh": 0,
+    "other": 0,
+    "walked": 17,
+    "ev": [],
+    "cab": [
+     "seated  thigh unnamed BufferGeometry in the scene 0.1 3.4"
+    ],
+    "on": []
+   },
+   "alone": true
+  },
+  "main": {
+   "r": "true",
+   "s": 15.2,
+   "title": "First Day Awake",
+   "says": "The circuit board line on floor 2 needs a Heller reflow oven. I've asked for one at the Post Office.",
+   "at": "-22,1",
+   "free": true,
+   "touch": {
+    "he": 0,
+    "veh": 0,
+    "other": 0,
+    "walked": 17,
+    "ev": [],
+    "cab": [
+     "seated  thigh unnamed BufferGeometry in the scene 0.1 3.4"
+    ],
+    "on": []
+   },
+   "alone": true
+  }
+ },
+ "walk:mountain_peak": {
+  "build": {
+   "r": "true",
+   "s": 68.8,
+   "title": "First Day Awake",
+   "says": "The circuit board line on floor 2 needs a Heller reflow oven. I've asked for one at the Post Office.",
+   "at": "-240,-345",
+   "free": true,
+   "touch": {
+    "he": 0,
+    "veh": 0,
+    "other": 0,
+    "walked": 328,
+    "ev": [],
+    "cab": [],
+    "on": []
+   },
+   "alone": true
+  },
+  "main": {
+   "r": "true",
+   "s": 68.8,
+   "title": "First Day Awake",
+   "says": "The circuit board line on floor 2 needs a Heller reflow oven. I've asked for one at the Post Office.",
+   "at": "-240,-345",
+   "free": true,
+   "touch": {
+    "he": 0,
+    "veh": 0,
+    "other": 0,
+    "walked": 328,
+    "ev": [],
+    "cab": [],
+    "on": []
+   },
+   "alone": true
+  }
+ },
+ "walk:museum": {
+  "build": {
+   "r": "true",
+   "s": 4,
+   "title": "First Day Awake",
+   "says": "The circuit board line on floor 2 needs a Heller reflow oven. I've asked for one at the Post Office.",
+   "at": "-23,-8",
+   "free": true,
+   "touch": {
+    "he": 0,
+    "veh": 0,
+    "other": 0,
+    "walked": 9,
+    "ev": [],
+    "cab": [],
+    "on": []
+   },
+   "alone": true
+  },
+  "main": {
+   "r": "true",
+   "s": 4,
+   "title": "First Day Awake",
+   "says": "The circuit board line on floor 2 needs a Heller reflow oven. I've asked for one at the Post Office.",
+   "at": "-23,-8",
+   "free": true,
+   "touch": {
+    "he": 0,
+    "veh": 0,
+    "other": 0,
+    "walked": 9,
+    "ev": [],
+    "cab": [],
+    "on": []
+   },
+   "alone": true
+  }
+ },
+ "machine:woodshop": {
+  "build": {
+   "r": "true",
+   "s": 1999.9,
+   "title": "Stored handmade cherry wall shelf in BAY A-29",
+   "says": "All put away: A handmade cherry wall shelf. The shelves are filling up.",
+   "at": "8,-11",
+   "free": true,
+   "touch": {
+    "he": 7.61,
+    "veh": 0,
+    "other": 0,
+    "walked": 419,
+    "ev": [
+     "he 34.6,-38.2 3.17 7.4",
+     "he 34.7,-38.1 0.67 8",
+     "he 34.7,-38.1 0.67 7.4",
+     "he 34.7,-38.1 0.63 7.1",
+     "he 26.6,-36.6 0.27 6.9",
+     "he 34.1,-45.7 0.23 12.5"
+    ],
+    "cab": [
+     "seated  thigh top < Scene 0.77 6.9",
+     "seated  thigh top < Scene 0.77 3.5",
+     "lying  thigh top < Scene 0.77 3.5",
+     "seated  thigh Scene 0.03 3.3"
+    ],
+    "on": [
+     "he | Scene | 34.61,13.64,-38.22 | 8 | 5.23",
+     "he | Scene | 34.62,13.64,-38.19 | 6.7 | 1.1",
+     "he | board < A maple board < Scene | 34.08,13.61,-45.69 | 12.5 | 0.23",
+     "he | top < Scene | 29.4,13.55,-41.44 | 5 | 0.2"
+    ]
+   },
+   "alone": true
+  },
+  "main": {
+   "r": "true",
+   "s": 2017.5,
+   "title": "Stored handmade cherry wall shelf in BAY A-29",
+   "says": "All put away: A handmade cherry wall shelf. The shelves are filling up.",
+   "at": "8,-11",
+   "free": true,
+   "touch": {
+    "he": 7.11,
+    "veh": 0,
+    "other": 0,
+    "walked": 419,
+    "ev": [
+     "he 34.6,-38.2 3.13 7.2",
+     "he 34.7,-38.1 0.57 7.3",
+     "he 34.7,-38.1 0.53 7.8",
+     "he 34.7,-38.1 0.53 8",
+     "he 34.1,-45.7 0.27 12.5",
+     "he 34.6,-38.2 0.27 6.3"
+    ],
+    "cab": [
+     "seated  thigh top < Scene 1.3 3.4",
+     "seated  thigh top < Scene 0.6 6.9",
+     "seated  thigh Scene 0.07 3.6"
+    ],
+    "on": [
+     "he | Scene | 34.61,13.64,-38.22 | 8 | 5",
+     "he | Scene | 34.61,13.64,-38.19 | 6.6 | 1.07",
+     "he | board < A maple board < Scene | 34.08,13.62,-45.69 | 12.5 | 0.27",
+     "he | A handmade cherry wall shelf < stand < Scene | 26.65,13.6,-36.64 | 5.2 | 0.17"
+    ]
+   },
+   "alone": true
+  }
+ },
+ "do:stargaze": {
+  "build": {
+   "r": "true",
+   "s": 26.7,
+   "title": "Stargazing through the telescope",
+   "says": "I can see Cygnus (the Northern Cross). Cygnus is a swan flying down the Milky Way. Its brightest star, Deneb, is one of the most distant sta",
+   "at": "-29,-5",
+   "free": true,
+   "touch": {
+    "he": 0,
+    "veh": 0,
+    "other": 0,
+    "walked": 33,
+    "ev": [],
+    "cab": [],
+    "on": [
+     "he | body__sh_steel < body | 8.4,0.19,-12.7 | 3.4 | 0.03"
+    ]
+   },
+   "alone": true
+  },
+  "main": {
+   "r": "true",
+   "s": 26.7,
+   "title": "Stargazing through the telescope",
+   "says": "I can see Cygnus (the Northern Cross). Cygnus is a swan flying down the Milky Way. Its brightest star, Deneb, is one of the most distant sta",
+   "at": "-29,-5",
+   "free": true,
+   "touch": {
+    "he": 0,
+    "veh": 0,
+    "other": 0,
+    "walked": 33,
+    "ev": [],
+    "cab": [],
+    "on": [
+     "he | body__sh_steel < body | 8.4,0.19,-12.7 | 3.4 | 0.03"
+    ]
+   },
+   "alone": true
+  }
+ },
+ "do:goToSleep": {
+  "build": {
+   "r": "true",
+   "s": 158.3,
+   "title": "Woke up rested",
+   "says": "I feel brand new.",
+   "at": "-10,-16",
+   "free": true,
+   "touch": {
+    "he": 0,
+    "veh": 0,
+    "other": 0,
+    "walked": 13,
+    "ev": [],
+    "cab": [],
+    "on": []
+   },
+   "alone": true
+  },
+  "main": {
+   "r": "true",
+   "s": 158.3,
+   "title": "Woke up rested",
+   "says": "I feel brand new.",
+   "at": "-10,-16",
+   "free": true,
+   "touch": {
+    "he": 0,
+    "veh": 0,
+    "other": 0,
+    "walked": 13,
+    "ev": [],
+    "cab": [],
+    "on": []
+   },
+   "alone": true
+  }
+ },
+ "do:sitByCampfire": {
+  "build": {
+   "r": "true",
+   "s": 6.8,
+   "title": "Laying logs for tonight's fire",
+   "says": "It's too bright for a fire now. The logs are ready for tonight.",
+   "at": "-34,-11",
+   "free": true,
+   "touch": {
+    "he": 0,
+    "veh": 0,
+    "other": 0,
+    "walked": 24,
+    "ev": [],
+    "cab": [],
+    "on": []
+   },
+   "alone": true
+  },
+  "main": {
+   "r": "true",
+   "s": 6.8,
+   "title": "Laying logs for tonight's fire",
+   "says": "It's too bright for a fire now. The logs are ready for tonight.",
+   "at": "-34,-11",
+   "free": true,
+   "touch": {
+    "he": 0,
+    "veh": 0,
+    "other": 0,
+    "walked": 24,
+    "ev": [],
+    "cab": [],
+    "on": []
+   },
+   "alone": true
+  }
+ },
+ "do:buildSnowmanActivity": {
+  "build": {
+   "r": "true",
+   "s": 29.8,
+   "title": "Building a snowman",
+   "says": "The snow is packing together nicely—time to build a snowman!",
+   "at": "-15,-10",
+   "free": true,
+   "touch": {
+    "he": 0.1,
+    "veh": 0,
+    "other": 0,
+    "walked": 27,
+    "ev": [
+     "he -15.9,-9.7 0.07 5",
+     "he -15.4,-9.7 0.03 3.1"
+    ],
+    "cab": [],
+    "on": [
+     "he | rolled ball | -15.9,-0.2,-9.69 | 5 | 0.07",
+     "he | rolled ball | -15.44,-0.25,-9.74 | 3.1 | 0.03"
+    ]
+   },
+   "alone": true
+  },
+  "main": {
+   "r": "true",
+   "s": 30.8,
+   "title": "Building a snowman",
+   "says": "The snow is packing together nicely—time to build a snowman!",
+   "at": "-15,-10",
+   "free": true,
+   "touch": {
+    "he": 0.2,
+    "veh": 0,
+    "other": 0,
+    "walked": 26,
+    "ev": [
+     "he -16.1,-9.7 0.1 5",
+     "he -15.8,-9.7 0.1 5"
+    ],
+    "cab": [],
+    "on": [
+     "he | rolled ball | -16.13,-0.2,-9.71 | 5 | 0.1",
+     "he | rolled ball | -15.9,-0.2,-9.71 | 5 | 0.1"
+    ]
+   },
+   "alone": true
+  }
+ },
+ "do:clearTheSnow": {
+  "build": {
+   "r": "{\"ok\":true,\"reason\":\"\"}",
+   "s": 87.4,
+   "title": "Cleared the snow",
+   "says": "My front path is clear.",
+   "at": "-7,-11",
+   "free": true,
+   "touch": {
+    "he": 12.14,
+    "veh": 0,
+    "other": 0,
+    "walked": 24,
+    "ev": [
+     "he -12.1,-8.8 4.93 9.7",
+     "he -12.1,-9.4 3.07 10.3",
+     "he -8.7,-8.8 1.97 9.5",
+     "he -8.6,-11 1.8 8.3",
+     "he -8.5,-11 0.27 6.8",
+     "he -6.6,-10.7 0.1 3"
+    ],
+    "cab": [],
+    "on": [
+     "he | cuff < leatherGlove right | -9.46,0.23,-9.87 | 8.5 | 3.37",
+     "he | welt < leatherGlove right | -9.46,0.23,-9.87 | 8.3 | 3.37",
+     "he | hide < leatherGlove right | -9.46,0.23,-9.87 | 7.8 | 3.23",
+     "he | cuff < leatherGlove right | -8.86,0.61,-10.95 | 10.3 | 1.83"
+    ]
+   },
+   "alone": true
+  },
+  "main": {
+   "r": "{\"ok\":true,\"reason\":\"\"}",
+   "s": 89,
+   "title": "Cleared the snow",
+   "says": "My front path is clear.",
+   "at": "-7,-11",
+   "free": true,
+   "touch": {
+    "he": 12.1,
+    "veh": 0,
+    "other": 0,
+    "walked": 25,
+    "ev": [
+     "he -8.6,-11 3.8 8.9",
+     "he -12.1,-9.4 3.1 9.6",
+     "he -8.6,-9.4 2.37 8.9",
+     "he -12.1,-8.8 2.33 9.1",
+     "he -8.5,-11 0.4 9.1",
+     "he -6.6,-10.7 0.1 3"
+    ],
+    "cab": [],
+    "on": [
+     "he | cuff < leatherGlove right | -9.25,-0.19,-9.4 | 8.6 | 3.27",
+     "he | welt < leatherGlove right | -9.25,-0.19,-9.4 | 8.4 | 3.23",
+     "he | hide < leatherGlove right | -9.25,-0.19,-9.4 | 7.9 | 3.13",
+     "he | cuff < leatherGlove right | -8.79,0.62,-10.92 | 9.6 | 1.97"
+    ]
+   },
+   "alone": true
+  }
+ }
+}

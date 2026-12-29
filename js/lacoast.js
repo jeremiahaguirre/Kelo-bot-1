@@ -399,7 +399,7 @@ function* laBuildPier(W) {
       // The Ferris wheel on the square: two A-frames holding the axle, a lit rim and spokes that turn,
       // sixteen gondolas that hang level; a loading platform at the bottom
       const wc = RP.wc, R = 18.0, hang = 3.8, hubY = Y + 0.05 + hang + R;
-      const frame = new THREE.MeshStandardMaterial({ color: 0xe5e7eb, roughness: 0.4, metalness: 0.6 });
+      const frame = new THREE.MeshStandardMaterial({ color: 0xe5e7eb, roughness: 0.55, metalness: 0.1 }); frame.userData.surface = 'paint';   // (painted white: as bare steel a spoke mirrored the sun into the lens, BUG-670)
       [-2.4, 2.4].forEach(dz => [-1, 1].forEach(sd => { const leg = laBox(g, 0.55, hubY + 1.0, 0.55, frame, wc.x + sd * 5.5, (Y + hubY) / 2, wc.z + dz, { rz: sd * 0.24 }); }));
       laCyl(g, 0.45, 0.45, 5.2, frame, wc.x, hubY, wc.z, 12, { rx: Math.PI / 2 });
       const wheel = new THREE.Group();

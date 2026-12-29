@@ -43,13 +43,14 @@ async function open(site, first) {
 // He walks: in the town to and fro between two spots, in a building from machine to machine; the camera is a visitor's there
 // play_weld, play_lathe, play_cell (the robot cell), play_garage (the pickup's frame), play_farm, play_la: the real thing with the game's own follow camera (each build its own view): the floor weld at its arc, the lathe at the bowl,
 // AT=240: both go on to that second of the game's clock first. (a build in which he gets there later is else measured later)
-// to and fro in the farm's yard, along an LA street. The place is played up to without pictures; each wants a run of its own (one area a call)
+// play_train (the train home from LA), to and fro in the farm's yard, along an LA street. The place is played up to without pictures; each wants a run of its own (one area a call)
 const PLAYS = {
   weld: { prep: '', run: () => makerWeldRun({ make: 'stool', product: 'A welded steel stool', metal: 'steel' }), there: () => weldRig.arc && indoorTrip.active },
   lathe: { prep: '', run: () => runMachineJob('woodturning', {}), there: () => /Turning the bowl/.test(state.moodTitle || '') && !state.isWalking },
   garage: { prep: '', run: () => { const v = state.vehicles.find(q => /pickup/i.test(q.name)); vehicleService(v); Object.keys(v.service).forEach(k => { v.service[k] = 95; }); maintServiceLines(v, 'body').forEach(l => { const L = maintLedgerOf(l.key); L.owned = Math.max(L.owned, l.qty); }); return runMachineJob('garage', { vehicle: v, service: 'body' }); }, there: () => /^MIG welding/.test(state.moodTitle || '') && !state.isWalking },   // (the pickup on the four-post lift)
   cell: { prep: '', run: () => runMachineJob('ded', {}), there: () => /Depositing/.test(state.moodTitle || '') && !state.isWalking },   // (he watches the first bead 12 s: 300 frames at the most)
   farm: { prep: 'farm', walk: () => [farmWorld(40, 50), farmWorld(40, 72)] },
+  train: { prep: 'la', run: async () => { const n = laWorld.places.station.node || laWorld.places.station.door; Object.assign(indoorTrip.pos, { x: n.x + LA_ORIGIN.x, z: n.z + LA_ORIGIN.z, y: n.y ?? LA_CURB }); laLifeNow.at = 'station'; return laTripReturn(); }, there: () => laTrip.phase === 'arriving' },   // (the train home, out of the tunnel and through the fields: 600 frames at the most)
   la: { prep: 'la', walk: () => [{ x: state.botPos.x, z: state.botPos.z }, { x: state.botPos.x + 24, z: state.botPos.z }] }
 };
 async function beginPlay(page, name) {

@@ -17,7 +17,7 @@ const READY_DEEDS = [
   { key: 'shore-ice', title: 'Looking at the ice on the lake', emoji: '🧊', place: 'the edge of the lake', spot: () => ({ x: 1, z: siteShoreZ(1) - 1.1 }), face: s => ({ x: s.x, z: s.z + 10 }), act: 'inspect',
     when: () => lakeFrozen(), about: 'the frozen lake', wonder: 'How does water decide where to start freezing?', say: 'Look at that. There is ice on the lake.',
     diary: 'I crouched at the edge of the lake and had a close look at the ice.' },
-  { key: 'flowers', title: 'Looking closely at the wildflowers', emoji: '🌼', place: 'the wildflowers west of the cafe', spot: () => ({ x: -28.9, z: 3.3 }), face: () => ({ x: -27.9, z: 3.3 }), act: 'inspect',
+  { key: 'flowers', title: 'Looking closely at the wildflowers', emoji: '🌼', place: 'the wildflowers west of the cafe', spot: () => FLOWER_PATCH.stands[0], face: () => FLOWER_PATCH, stops: () => FLOWER_PATCH.stands.slice(1), act: 'inspect',
     when: now => now.season === 'Spring' || now.season === 'Summer', about: 'wildflowers', wonder: 'How does a flower know which way is up?', say: 'Hold on, look at these. So much care in something so small.',
     diary: 'I crouched down by the wildflowers west of the cafe and looked at them one at a time.' },
   { key: 'garden', title: 'Looking over the garden', emoji: '🌱', place: 'the garden', spot: () => TOWN_LOCATIONS.garden, face: () => ({ x: MAP_LAYOUT.garden.x, z: MAP_LAYOUT.garden.z }), act: 'look',
@@ -99,7 +99,18 @@ async function doReadyDeed(deed, originLabel = 'Own Whim', what = '') {
         state.moodTitle = deed.title.slice(0, 80);
         state.speechBubble = deed.say;
         renderAllUI();
-        if (!(await keloStay(Math.max(8000, typeof jobMs === 'function' ? jobMs('pastime.look') : 0)))) return false;
+        const stops = spot && deed.stops ? deed.stops() : [], stay = Math.max(8000, typeof jobMs === 'function' ? jobMs('pastime.look') : 0) / (stops.length + 1);
+        if (!(await keloStay(stay))) return false;
+        // (a few looks from different sides, not a minute before the same flower: BUG-669)
+        for (const s of stops) {
+          const doing = { micro: state.microPose, motion: state.proceduralMotion };
+          state.microPose = 'normal';
+          if (!(await walkThere(s, deed.place))) return false;
+          const to = deed.face && deed.face(s);
+          if (to) state.botRotY = Math.atan2(to.x - state.botPos.x, to.z - state.botPos.z);
+          state.microPose = doing.micro; state.proceduralMotion = doing.motion;
+          if (!(await keloStay(stay))) return false;
+        }
         state.happiness = Math.min(100, state.happiness + 4);
         state.wonderLevel = Math.min(100, state.wonderLevel + 5);
         state.calmLevel = Math.min(100, state.calmLevel + 4);

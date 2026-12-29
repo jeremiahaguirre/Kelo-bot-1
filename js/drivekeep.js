@@ -98,11 +98,10 @@ function driveStandStill() {
 const driveKeepSleep = ms => new Promise(done => { const t0 = driveGameMs(); const f = () => (driveGameMs() - t0 >= ms || !vehFramesRunning() ? done() : setTimeout(f, 100)); f(); });
 const driveKeepName = v => String(v.name).replace(/^(an?|the)\s+/i, '').replace(/ with .*$/, '');
 
-// K: { there(): arrived; go(): on to the place from where it stands, false if it has no way there; way(): is there one now (default: the
-// grid's); had: there was a way on this drive; began: Date.now() at its start; move: his own machines may be moved }
+// K: { there(): arrived; go(): on to the place from where it stands, false if it has no way there; once: it has tried its own ways already; had: there was a way on this drive; began: Date.now() at its start; move: his own machines may be moved }
 async function driveKeepOn(v, to, K) {
       const start = driveGameMs(), was = state.walkBlocked;
-      let best = Infinity, rounds = 0, shutAt = null, looked = '', lookedAt = 0, aside = false, had = K.had, bare = null;
+      let best = Infinity, rounds = 0, shutAt = null, looked = '', lookedAt = 0, aside = false, had = K.had, bare = null, waited0 = false;
       while (state.riding === v.id && !K.there()) {
         const b = state.walkBlocked;
         // (his bike and e-scooter he turns by hand where they have no room, js/vehicles.js driveVehicle)
@@ -112,12 +111,13 @@ async function driveKeepOn(v, to, K) {
         drvState.blockedFor = null;
         const look = await driveWayNow(v, to);
         if (state.riding !== v.id) return;
-        const open = look !== null && (!K.way || await K.way());
-        if (open) {
+        if (look !== null) {
           const len = look ? look.len : Math.hypot(to.x - state.botPos.x, to.z - state.botPos.z);
-          if (shutAt !== null) { drvNote('keep-open', { after: Math.round((driveGameMs() - shutAt) / 1000) }); shutAt = null; rounds = 0; best = Infinity; aside = false; state.speechBubble = 'The way is clear again. On we go.'; }
+          if (shutAt !== null) { waited0 = true; drvNote('keep-open', { after: Math.round((driveGameMs() - shutAt) / 1000) }); shutAt = null; rounds = 0; best = Infinity; aside = false; state.speechBubble = 'The way is clear again. On we go.'; }
           if (len < best - 5) { best = len; rounds = 0; }
-          if (++rounds > KEEP_ROUNDS) { drvNote('keep-end', { left: Math.round(len) }); return; }
+          // (K.once: the low-loader has backed out and looked for its own ways already; the road is open and it finds none to turn on. Its load goes on
+          // from there by itself, js/lowloader.js. Kept at it, the paver's haul stood for minutes)
+          if (++rounds > (K.once && !waited0 ? 0 : KEEP_ROUNDS)) { drvNote('keep-end', { left: Math.round(len) }); return; }
           if (b && b.at >= K.began || rounds > 1) driveMarkShut(to, rounds, look && look.way);
           drvNote('keep-on', { n: rounds, why: b && b.at >= K.began ? b.why : 'no nearer', left: Math.round(len) });
           had = had || Boolean(look);
@@ -131,8 +131,6 @@ async function driveKeepOn(v, to, K) {
         if (shutAt === null) {
           bare = await driveWayNow(v, to, true);
           if (!bare && !had) { drvNote('keep-none', { to: [Math.round(to.x), Math.round(to.z)] }); return; }
-          // (the grid has a way and only the rig finds none for itself: nothing that would go away again)
-          if (look && !had) { drvNote('keep-none', { rig: true }); return; }
           shutAt = driveGameMs(); lookedAt = shutAt;
           drvNote('keep-wait', { at: [+state.botPos.x.toFixed(1), +state.botPos.z.toFixed(1)] });
           state.speechBubble = `There's no way through with the ${driveKeepName(v)} just now. I'll wait here and go on as soon as it's clear.`;

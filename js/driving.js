@@ -1157,6 +1157,14 @@ function drvOutsideRoute(from, to) {
       drvNote('outside-route', { len: Math.round(way.len) });
       return drvChainSimplify([{ x: A.x, z: A.z }, ...way.chain.map(i => ({ x: g.nodes[i].x, z: g.nodes[i].z })), { x: B.x, z: B.z }, { x: to.x, z: to.z }]);
     }
+// Planned out over the grid's edge again and again from close by it, on one drive
+const DRV_EXIT_AGAIN = 4, DRV_EXIT_BY = 16;
+function drvExitAgain(from, to) {
+      const S = drvState, E = S.exits && S.exits.ride === state.riding && Math.hypot(S.exits.x - to.x, S.exits.z - to.z) < 1 ? S.exits : (S.exits = { ride: state.riding, x: to.x, z: to.z, n: 0, at: -1e9 });
+      const b = pathOffGrid(from) ? null : Math.min(from.x - PATH_MIN_X, PATH_MAX_X - from.x, from.z - PATH_MIN_Z, PATH_MAX_Z - from.z), now = performance.now();
+      if (b !== null && b < DRV_EXIT_BY && now - E.at > 1000) { E.n++; E.at = now; }
+      return E.n >= DRV_EXIT_AGAIN;
+    }
 // Both ends on the grid: over the range by the pass, each leg planned with the rules
 function drvGridRoute(from, to) {
       const pass = typeof pathPassRoute === 'function' ? pathPassRoute(from, to) : null;
@@ -1468,6 +1476,8 @@ if (typeof findPath === 'function') {
         // (only for a goal well beyond the grid: DRV_EXIT_FAR)
         const far = pathOffGrid(to) && Math.hypot(pathGridEdge(to).x - to.x, pathGridEdge(to).z - to.z) > DRV_EXIT_FAR;
         try { exit = me.v && me.kind !== 'boat' && far && !beside ? drvGridExitRoute(from, to) : null; } catch (e) { if (e === DRV_LATER) throw e; console.warn('driving.js grid exit:', e); }
+        // (turned to and fro before the same edge, a few units short of it, for minutes: by the road over the edge then, where there is one, BUG-657)
+        if (exit && drvExitAgain(from, to)) { let road = null; try { road = drvEdgeRoute(from, to, me); } catch (e) { if (e === DRV_LATER) throw e; } if (road) exit = road; }
         if (exit) { drvRingLeft(from, to); return exit; }
         // (the low-loader and trucks with a trailer keep the ways they were proved on, js/lowloader.js, js/rigplan.js)
         let edge = null;

@@ -1551,7 +1551,7 @@ function waitForDriveArrival(maxMs = 600000, stallMs = 40000, onCheck = null) {
           // (suddenly very much longer: what stands there may drive off again, js/drivekeep.js)
           if (Number.isFinite(left)) {
             if (state.riding && typeof drvState !== 'undefined') drvState.keepHad = { ride: state.riding, x: tp.x, z: tp.z, at: Date.now() };
-            const at = leftWas; leftWas = left;
+            const at = leftWas; if (!manoeuvring) leftWas = left;
             if (Number.isFinite(at) && left > at + 100 && !manoeuvring && state.riding && state.ridingMode === 'land' && typeof driveLongWay === 'function') {
               const v = (state.vehicles || []).find(o => o.id === state.riding);
               driveLongWay(v, { x: tp.x, z: tp.z }, left, at).catch(e => console.warn('drive: a long way round', e)).then(() => {
@@ -2183,7 +2183,7 @@ async function driveVehicleRun(v, target, label, opts = {}) {
       };
       if (solo) { drvState.articSolo = v.id; drvState.articHeld = null; drvState.articMet = []; }
       const articFollowPts = async pts => {
-        if (pts.length && typeof drvState !== 'undefined') { drvState.articFollow = true; drvState.articWay = v.kind === 'lowloader' && typeof articDense === 'function' ? articDense(pts) : null; }
+        if (pts.length && typeof drvState !== 'undefined') { drvState.keepHad = { ride: v.id, x: target.x, z: target.z, at: Date.now() }; drvState.articFollow = true; drvState.articWay = v.kind === 'lowloader' && typeof articDense === 'function' ? articDense(pts) : null; }
         try { for (const wp of pts) {
           state.targetPos = { x: wp.x, z: wp.z };
           let best = Infinity, bestAt = driveGameMs();
@@ -2350,7 +2350,9 @@ async function driveVehicleRun(v, target, label, opts = {}) {
           drvState.articHeld = null; drvState.articSolo = null;
           const out = await articBackOut(v, ARTIC_OUTS[n]);
           if (state.riding !== v.id) break;
-          await onAgain(out);
+          if (await onAgain(out) || typeof driveWayNow !== 'function') continue;
+          // (the road itself is shut: further back is no nearer to a way, he waits for it here, js/drivekeep.js)
+          const now = await driveWayNow(v, target); if (now === null && await driveWayNow(v, target, true)) break;
         }
       };
       if (solo) await backAndOn();
@@ -2378,7 +2380,7 @@ async function driveVehicleRun(v, target, label, opts = {}) {
       if (mayKeep) {
         const H = drvState.keepHad, to = rigged === null && !solo ? vehicleDestination(v, type, target, posed) : target;
         await driveKeepOn(v, to, {
-          there: isThere, began: driveStartedAt, move: !(opts && opts.seated && opts.stayIn), had: Boolean(H && H.ride === v.id && H.at >= driveStartedAt && Math.hypot(H.x - to.x, H.z - to.z) < 2),
+          there: isThere, began: driveStartedAt, once: solo, move: !(opts && opts.seated && opts.stayIn), had: Boolean(H && H.ride === v.id && H.at >= driveStartedAt && Math.hypot(H.x - to.x, H.z - to.z) < 2),
           go: async () => {
             if (rigged !== null) { rigged = await rigDrive(v, target, opts.rig); return; }
             if (solo) { if (!(await onAgain(0)) || heldUp()) await backAndOn(); return; }

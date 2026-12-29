@@ -7,6 +7,7 @@ const W = { day: 20 }, N = { hour: 23 };
 const ACTS = {
   visitLookSpot: ['(lookSpot = { x: 40, z: 15 }, visitLookSpot())'], synthesizeUnboundedExperience: ['synthesizeUnboundedExperience("a walk to look at the lake")'],
   learnToFly: ['(async () => { await researchBuild("a small airplane"); await free(); const p = (state.buildProjects || []).find(q => q.bom && q.bom.vehicle === "plane"); if (!p) return "no plane build"; p.status = "complete"; return learnToFly(); })()'], researchBuild: ['researchBuild("a wooden canoe")'], flyBuiltAirplane: ['flyBuiltAirplane()'],
+  tradeCounterVisit: ['(async () => { await ensureLaLoaded(); laSetUnlocked(true, "test"); for (let i = 0; i < 100 && !railShown; i++) await wait(300); quarryState().stock.gravel = 260; return tradeCounterVisit(); })()'],
   mowTheLawn: ['mowTheLawn()'], cleanTheSolarPanels: ['(async () => { choreState().roofKit = "wall"; solarSync(); await wait(4000); return cleanTheSolarPanels(); })()'], solarBringHome: ['(async () => { choreState().roofKit = "post"; solarSync(); await wait(4000); return solarBringHome(); })()'],
   chatWithCompanion: ['chatWithCompanion()'], petCompanion: ['petCompanion()'], playFetch: ['playFetch()'], dropPetTreat: ['dropPetTreat()'],
   walkToNetNodeAndLookUp: ['walkToNetNodeAndLookUp("how bridges stand up", "a visitor")'], disposeItem: ['disposeItem("A broken umbrella")'],

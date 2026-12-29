@@ -1214,7 +1214,7 @@ function laBuildAmusements(W) {
         W.tables.push({ x, y: LA_CURB + 0.06, z });
       }
       laMergeStatic(g);
-      laTables(g, 'cafe', W.tables);
+      laBeachTables(W, W.tables);
       W.group.add(g);
       // string lights over the plaza (its posts either side of the arcade's door)
       const pts = []; for (let x = doorX - 4 - 8 * Math.floor((doorX - 5 - lot.x0) / 8); x <= lot.x1 - 1; x += 8) pts.push({ x, y: 0, z: sz + 7.5 });
@@ -1238,7 +1238,7 @@ function laJoinParts(g, name, parts, mat, colours, shadow = false) {
 // The tables people eat at out of doors (tools/blender/buildings/la_tables.py), plain ones where they stand until the file is in, then all of one place in one
 // drawing (p.row: laTableSeat keeps the lens from fading the one he sits at). kind 'picnic' (lies along x) or 'cafe'; spots: [{ x, y (the ground there), z }]. LA_TABLE, in units from the ground and the middle: the top, the half
 // of it towards him, the bench or chair, and how far along a picnic bench he sits (near its open end)
-const LA_TABLE = { picnic: { top: 0.762 * LA_U, half: 0.3556 * LA_U, bench: 0.457 * LA_U, at: 0.66 * LA_U, end: 0.9145 * LA_U, along: 0.78 * LA_U }, cafe: { top: 0.75 * LA_U, half: 0.441 * LA_U, bench: 0.69, at: 1.1, by: 0.85 } };
+const LA_TABLE = { picnic: { top: 0.762 * 1.6, half: 0.3556 * 1.6, bench: 0.457 * 1.6, at: 0.66 * 1.6, end: 0.9145 * 1.6, along: 0.78 * 1.6 }, cafe: { top: 0.75 * 1.6, half: 0.441 * 1.6, bench: 0.69, at: 1.1, by: 0.85 } };
 let laTablePaint = null;
 function laTables(g, kind, spots) {
       const T = LA_TABLE[kind], M = laMaterials(), old = new THREE.Group(); old.userData.laKeep = true; g.add(old);
@@ -1258,6 +1258,12 @@ function laTables(g, kind, spots) {
         spots.forEach((p, i) => { row.setMatrixAt(i, at.makeTranslation(p.x, p.y, p.z)); p.row = row; }); row.instanceMatrix.needsUpdate = true;
         row.name = one.name; Object.assign(row.userData, one.userData); row.castShadow = one.castShadow; row.receiveShadow = true; row.layers.mask = one.layers.mask; row.computeBoundingSphere(); g.add(row);
       });
+    }
+
+// (the food stalls' and the ice cream shop's, a street apart, in one drawing: once both are built)
+function laBeachTables(W, list) {
+      const all = W.beachTables = [...(W.beachTables || []), list]; if (all.length < 2) return;
+      const g = new THREE.Group(); W.group.add(g); laTables(g, 'cafe', all.flat());
     }
 
 // After dark the light of the lamps over a hatch, on what is painted with mat: worked out in its own colouring (how near, how it faces the lamp), no lamp of the
@@ -1662,7 +1668,7 @@ function laBeachIceCream(W, fx, z, Wd, D) {
         W.group.add(tg);
         tp.y = LA_CURB + 0.06; tables.push(tp);
       });
-      { const both = new THREE.Group(); W.group.add(both); laTables(both, 'cafe', tables); }
+      laBeachTables(W, tables);
       return { id: 'iceCream', name: 'Boardwalk Ice Cream', lightAt: { x: 0, z: -7, y: 5.4 }, g, custom: true, door: { x: 0, z: 1.0 }, entryIn: { x: 0, z: 1.0 }, tables,
         catalog: [
           { id: 'bi-cone', name: 'strawberry waffle cone', price: 6.5, kind: 'food', fill: 14 },

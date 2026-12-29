@@ -357,6 +357,8 @@ function laCrowdTick(W, dt) {
         }
         const far = Math.hypot(p.root.position.x - cx, p.root.position.z - cz);
         p.root.visible = far < (p.server ? 55 : 240);
+        // (one behind a hatch too far off to see is out of the scene: hidden, his skeleton was still worked out every frame)
+        if (p.server) { if (!p.root.visible) { if (p.root.parent) p.root.parent.remove(p.root); } else if (!p.root.parent) W.group.add(p.root); }
         const every = far < 60 ? 1 : far < 140 ? 3 : 6;
         // (our people: the walk clip runs at the rate that keeps the planted foot still on the ground)
         if (p.root.visible && (laCrowdFrame + i) % every === 0) p.mixer.update(dt * every * (p.walking ? (p.rate ? p.speed / p.rate : p.speed * 0.8) : 1));

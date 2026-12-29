@@ -33,11 +33,11 @@ function wayCard(H, what, to = null, site = null) {
       if (what === 'wait') { const p = wayHere(); H.px = p.x; H.pz = p.z; }
       H.kind = what; wayCardNow = H;
       if (c === H.card && state.moodTitle === c) return;   // (said already)
-      H.card = c; state.moodTitle = c; state.speechBubble = what === 'wait' ? 'It is shut here. I\'ll wait and go on as soon as there is a way.' : 'Something is in the way. I\'ll go round another way.';
+      H.card = c; state.moodTitle = c; state.speechBubble = what === 'wait' ? 'Something is in the way here. I\'ll wait and go on as soon as it is clear.' : 'Something is in the way. I\'ll go round another way.';
       if (typeof renderAllUI === 'function') renderAllUI();
     }
 function wayIn() { return typeof indoorTrip !== 'undefined' && indoorTrip.active && indoorTrip.site || null; }
-function wayHere() { return typeof indoorTrip !== 'undefined' && indoorTrip.active && indoorTrip.pos ? indoorTrip.pos : state.botPos; }
+function wayHere() { return typeof indoorTrip !== 'undefined' && indoorTrip.active && indoorTrip.pos ? indoorTrip.pos : state.botPos || indoorTrip.pos; }
 // (he has set off again after a wait: the card has the job's own words again. Another way it says only of one that is another: wayTry, laGoTo)
 function wayCardFrame(H) { if (H.card && H.kind === 'wait') { const p = wayHere(); if (Math.hypot(p.x - H.px, p.z - H.pz) > 0.6) wayCardOff(H); } }
 function wayCardOff(H) { if (H.card && state.moodTitle === H.card) { state.moodTitle = H.title; if (typeof renderAllUI === 'function') renderAllUI(); } H.card = ''; }

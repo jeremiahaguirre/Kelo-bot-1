@@ -1,0 +1,428 @@
+{
+ "round:pickup truck": {
+  "build": {
+   "r": "true there true 0.4 u off 38 s, home true 0.4 u off 33 s",
+   "s": 71.5,
+   "title": "Parking the pickup truck at its bay",
+   "says": "The circuit board line on floor 2 needs a Heller reflow oven. I've asked for one at the Post Office.",
+   "at": "23,-2",
+   "free": true,
+   "touch": {
+    "he": 0,
+    "veh": 0,
+    "other": 0,
+    "walked": 166,
+    "ev": [],
+    "cab": [],
+    "on": []
+   },
+   "alone": true
+  }
+ },
+ "drive:dump truck": {
+  "build": {
+   "r": "there",
+   "s": 77.5,
+   "title": "A drive",
+   "says": "The circuit board line on floor 2 needs a Heller reflow oven. I've asked for one at the Post Office.",
+   "at": "101,-25",
+   "free": true,
+   "touch": {
+    "he": 0.1,
+    "veh": 0,
+    "other": 0,
+    "walked": 267,
+    "ev": [
+     "he 75.8,-158.8 0.07 3.6",
+     "he 101.7,-24.2 0.03 3.3"
+    ],
+    "cab": [
+     "climbing in  shin body_steel < vglb:body < A dump truck < A dump truck 0.03 3.4",
+     "climbing in  shin body_paint_red < vglb:body < A dump truck < A dump truck 0.03 3.6",
+     "climbing out  shin body_steel < vglb:body < A dump truck < A dump truck 0.03 3.3"
+    ],
+    "on": []
+   },
+   "alone": true
+  }
+ },
+ "trip:helicopter": {
+  "build": {
+   "r": "true",
+   "s": 170.6,
+   "title": "Flying the helicopter home",
+   "says": "Lifting off!",
+   "at": "195,-190",
+   "free": true,
+   "touch": {
+    "he": 0,
+    "veh": 0,
+    "other": 0,
+    "walked": 625,
+    "ev": [],
+    "cab": [],
+    "on": []
+   },
+   "alone": true
+  }
+ },
+ "round:concrete mixer truck": {
+  "build": {
+   "r": "true there true 0.4 u off 114 s, home true 3.0 u off 89 s",
+   "s": 203.1,
+   "title": "Parking the concrete mixer truck at its bay",
+   "says": "The circuit board line on floor 2 needs a Heller reflow oven. I've asked for one at the Post Office.",
+   "at": "183,-60",
+   "free": true,
+   "touch": {
+    "he": 0.2,
+    "veh": 0,
+    "other": 0,
+    "walked": 586,
+    "ev": [
+     "he 181.2,-59.7 0.07 3.6",
+     "he 98.1,-19.8 0.07 3.4",
+     "he 98.2,-19.8 0.03 3.2",
+     "he 184.2,-59.9 0.03 6.9"
+    ],
+    "cab": [
+     "boarding  trunk ctl_steering_black < vglb:ctl_steering < A concrete mixer tr 0.1 4",
+     "climbing in  shin body_steel < vglb:body < A concrete mixer truck < A concrete 0.03 3.4",
+     "climbing in  shin body_paint_white < vglb:body < A concrete mixer truck < A co 0.03 3.6",
+     "boarding  trunk ctl_steering_black < vglb:ctl_steering < A concrete mixer tr 0.03 3"
+    ],
+    "on": []
+   },
+   "alone": true
+  }
+ },
+ "round:motor grader with a 14 f": {
+  "build": {
+   "r": "true there true 0.5 u off 96 s, home true 3.5 u off 81 s",
+   "s": 176.6,
+   "title": "Parking the motor grader with a 14 ft moldboard at its bay",
+   "says": "The circuit board line on floor 2 needs a Heller reflow oven. I've asked for one at the Post Office.",
+   "at": "48,-155",
+   "free": true,
+   "touch": {
+    "he": 0.18,
+    "veh": 0,
+    "other": 0,
+    "walked": 422,
+    "ev": [
+     "he 54.1,-162.6 0.03 4.4",
+     "he 51.9,-162.1 0.03 5",
+     "he 98.5,-22 0.03 5",
+     "he 97.9,-24.2 0.03 3",
+     "he 98.5,-22 0.03 5",
+     "he 51.8,-156.5 0.03 5"
+    ],
+    "cab": [
+     "boarding  trunk ctl_steering_black < vglb:ctl_steering < A motor grader with 0.27 4.5",
+     "boarding  trunk ctl_steering_black < vglb:ctl_steering < A motor grader with 0.23 4.3",
+     "climbing in  thigh body_steel < vglb:body < A motor grader with a 14 ft moldboa 0.03 4.4",
+     "climbing in  shin body_console_grey < vglb:body < A motor grader with a 14 ft  0.03 5"
+    ],
+    "on": []
+   },
+   "alone": true
+  }
+ },
+ "round:electric forklift": {
+  "build": {
+   "r": "true there true 0.4 u off 53 s, home true 0.5 u off 37 s",
+   "s": 89.1,
+   "title": "Parking the electric forklift at its bay",
+   "says": "The circuit board line on floor 2 needs a Heller reflow oven. I've asked for one at the Post Office.",
+   "at": "50,-20",
+   "free": true,
+   "touch": {
+    "he": 0.12,
+    "veh": 0,
+    "other": 0,
+    "walked": 172,
+    "ev": [
+     "he 50.7,-16.6 0.03 5",
+     "he 99.7,-23.3 0.03 5",
+     "he 99.7,-23.3 0.03 5",
+     "he 50.6,-19.2 0.03 5"
+    ],
+    "cab": [
+     "boarding  trunk ctl_steering_black < vglb:ctl_steering < An electric forklif 0.47 6.2",
+     "boarding  trunk ctl_steering_black < vglb:ctl_steering < An electric forklif 0.13 3.6",
+     "climbing in  shin body_paint_yellow < vglb:body < An electric forklift < An el 0.03 5",
+     "climbing out  shin body_paint_yellow < vglb:body < An electric forklift < An el 0.03 5"
+    ],
+    "on": []
+   },
+   "alone": true
+  }
+ },
+ "round:heavy wrecker tow truck": {
+  "build": {
+   "r": "true there true 0.4 u off 106 s, home true 3.1 u off 74 s",
+   "s": 180.1,
+   "title": "Parking the heavy wrecker tow truck at its bay",
+   "says": "The circuit board line on floor 2 needs a Heller reflow oven. I've asked for one at the Post Office.",
+   "at": "-3,-159",
+   "free": true,
+   "touch": {
+    "he": 0,
+    "veh": 0,
+    "other": 0,
+    "walked": 469,
+    "ev": [],
+    "cab": [
+     "boarding  thigh body_frame_dark < vglb:body < A heavy wrecker tow truck < A  0.03 3.6"
+    ],
+    "on": []
+   },
+   "alone": true
+  }
+ },
+ "round:bulldozer": {
+  "build": {
+   "r": "true there true 0.4 u off 88 s, home true 0.4 u off 56 s",
+   "s": 143.7,
+   "title": "Parking the bulldozer at its bay",
+   "says": "There's no open ground near the bulldozer for the low-loader to load it, so it goes there on its own tracks. Slowly.",
+   "at": "58,-157",
+   "free": true,
+   "touch": {
+    "he": 1.4,
+    "veh": 0,
+    "other": 0,
+    "walked": 415,
+    "ev": [
+     "he 98.6,-23.6 0.6 6.9",
+     "he 59,-159 0.3 6.9",
+     "he 98.6,-22.6 0.27 3.8",
+     "he 60.3,-161.8 0.23 4.3"
+    ],
+    "cab": [
+     "climbing out  thigh body_console_grey < vglb:body < A bulldozer < A bulldozer 0.37 4.2",
+     "climbing in  thigh body_console_grey < vglb:body < A bulldozer < A bulldozer 0.27 3.8",
+     "climbing in  thigh body_console_grey < vglb:body < A bulldozer < A bulldozer 0.23 4.3",
+     "climbing out  thigh body_black < vglb:body < A bulldozer < A bulldozer 0.23 6.9"
+    ],
+    "on": []
+   },
+   "alone": true
+  }
+ },
+ "trip:tow truck to mountain": {
+  "build": {
+   "r": "true",
+   "s": 235.5,
+   "title": "Bringing the heavy wrecker tow truck home",
+   "says": "The way is blocked. I will wait here rather than drive off the road.",
+   "at": "2,-159",
+   "free": true,
+   "touch": {
+    "he": 0,
+    "veh": 0,
+    "other": 0,
+    "walked": 724,
+    "ev": [],
+    "cab": [],
+    "on": []
+   },
+   "alone": true
+  }
+ },
+ "trip:forklift to mountain": {
+  "build": {
+   "r": "true",
+   "s": 200.3,
+   "title": "Bringing the electric forklift home",
+   "says": "What a view. The yards look like toys from here.",
+   "at": "50,-20",
+   "free": true,
+   "touch": {
+    "he": 0.12,
+    "veh": 0,
+    "other": 0,
+    "walked": 610,
+    "ev": [
+     "he 50.7,-16.6 0.03 5",
+     "he -159.6,-143.8 0.03 5",
+     "he -159.6,-143.8 0.03 5",
+     "he 50.8,-19.2 0.03 5"
+    ],
+    "cab": [
+     "boarding  trunk ctl_steering_black < vglb:ctl_steering < An electric forklif 0.3 4.4",
+     "boarding  trunk ctl_steering_black < vglb:ctl_steering < An electric forklif 0.23 3.9",
+     "climbing in  shin body_paint_yellow < vglb:body < An electric forklift < An el 0.03 5",
+     "climbing out  shin body_paint_yellow < vglb:body < An electric forklift < An el 0.03 5"
+    ],
+    "on": []
+   },
+   "alone": true
+  }
+ },
+ "round:grain truck": {
+  "build": {
+   "r": "true graintruck there true 0.5 u off 117 s, home true at 374,-88",
+   "s": 235.4,
+   "title": "Parking the tandem-axle grain truck with a 20 ft box and roll tarp at its bay",
+   "says": "The circuit board line on floor 2 needs a Heller reflow oven. I've asked for one at the Post Office.",
+   "at": "372,-90",
+   "free": true,
+   "touch": {
+    "he": 0,
+    "veh": 0,
+    "other": 0,
+    "walked": 604,
+    "ev": [],
+    "cab": [
+     "boarding  trunk ctl_steering_black < vglb:ctl_steering < A tandem-axle grain 0.3 6.2",
+     "boarding  thigh body_frame_dark < vglb:body < A tandem-axle grain truck with 0.1 4.2"
+    ],
+    "on": []
+   },
+   "alone": true
+  }
+ },
+ "round:farm bigtractor": {
+  "build": {
+   "r": "true there true 0.5 u off 191 s, home true 0.0 u off 202 s",
+   "s": 392.7,
+   "title": "Parking the 450 hp four-wheel-drive articulated tractor at its bay",
+   "says": "The circuit board line on floor 2 needs a Heller reflow oven. I've asked for one at the Post Office.",
+   "at": "347,-84",
+   "free": true,
+   "touch": {
+    "he": 0.09,
+    "veh": 0,
+    "other": 0,
+    "walked": 832,
+    "ev": [
+     "he 347.6,-88.8 0.03 3.1",
+     "he 305.9,-21 0.03 3.6",
+     "he 305.6,-20.6 0.03 3.1"
+    ],
+    "cab": [
+     "boarding  trunk ctl_steering_black < vglb:ctl_steering < A 450 hp four-wheel 0.27 9.3",
+     "climbing in  thigh body_black < vglb:body < A 450 hp four-wheel-drive articulat 0.03 3.1",
+     "climbing out  shin body_console_grey < vglb:body < A 450 hp four-wheel-drive ar 0.03 3.6",
+     "climbing in  thigh body_black < vglb:body < A 450 hp four-wheel-drive articulat 0.03 3.1"
+    ],
+    "on": []
+   },
+   "alone": true
+  }
+ },
+ "round:farm combine": {
+  "build": {
+   "r": "true there true 0.5 u off 224 s, home true 0.5 u off 210 s",
+   "s": 433.6,
+   "title": "Parking the combine harvester, class 7 (rotary) at its bay",
+   "says": "The circuit board line on floor 2 needs a Heller reflow oven. I've asked for one at the Post Office.",
+   "at": "422,-176",
+   "free": true,
+   "touch": {
+    "he": 0,
+    "veh": 0,
+    "other": 0,
+    "walked": 951,
+    "ev": [],
+    "cab": [
+     "boarding  trunk ctl_steering_black < vglb:ctl_steering < A combine harvester 0.17 10.6",
+     "boarding  trunk ctl_steering_black < vglb:ctl_steering < A combine harvester 0.1 4",
+     "boarding  trunk ctl_steering_black < vglb:ctl_steering < A combine harvester 0.07 3.4"
+    ],
+    "on": []
+   },
+   "alone": true
+  }
+ },
+ "round:low-loader: a heavy-haul": {
+  "build": {
+   "r": "true there true 0.5 u off 96 s, home true 1.4 u off 349 s",
+   "s": 445.7,
+   "title": "Parking the low-loader: a heavy-haul tractor unit with a detachable-gooseneck lo",
+   "says": "The circuit board line on floor 2 needs a Heller reflow oven. I've asked for one at the Post Office.",
+   "at": "-46,-143",
+   "free": true,
+   "touch": {
+    "he": 0,
+    "veh": 0,
+    "other": 0,
+    "walked": 739,
+    "ev": [],
+    "cab": [],
+    "on": []
+   },
+   "alone": true
+  }
+ },
+ "round:farm tractor with plough": {
+  "build": {
+   "r": "true there true 0.6 u off 293 s, home true 0.0 u off 157 s",
+   "s": 450.1,
+   "title": "Parking the 180 hp row-crop tractor with 3-point hitch and PTO at its bay",
+   "says": "Out to the farm. There is work waiting.",
+   "at": "331,-86",
+   "free": true,
+   "touch": {
+    "he": 0.24,
+    "veh": 2.07,
+    "other": 0,
+    "walked": 866,
+    "ev": [
+     "vehicle farm tool plough 305.6,-20.9 2.07 57.6",
+     "he 331.7,-88.5 0.03 5",
+     "he 432.7,-161.5 0.03 5",
+     "he 335.5,-21.7 0.03 5",
+     "he 299.7,-20.6 0.03 5",
+     "he 101.7,-21.3 0.03 3.1"
+    ],
+    "cab": [
+     "boarding  trunk steeringWheel_black < vglb:steeringWheel < A 180 hp row-crop 0.3 6.3",
+     "boarding  thigh ctl_reverser_bits < vglb:ctl_reverser < A 180 hp row-crop tr 0.17 5.5",
+     "boarding  shin body_chassis_dark < vglb:body < A 180 hp row-crop tractor wi 0.13 5",
+     "boarding  shin body_chassis_dark < vglb:body < A 180 hp row-crop tractor wi 0.13 5"
+    ],
+    "on": [
+     "farm tool plough | farmLane < farm | 309.42,0.36,-20.89 | 57.6 | 1.3",
+     "farm tool plough | farmLane < farm | 310.04,0.43,-20.89 | 31.9 | 0.47",
+     "farm tool plough | farmLane < farm | 305.96,0.09,-20.89 | 25.5 | 0.17",
+     "farm tool plough | farmLane < farm | 314.37,0.97,-20.89 | 38.7 | 0.13"
+    ]
+   },
+   "alone": true
+  }
+ },
+ "round:tracked asphalt paver wi": {
+  "build": {
+   "r": "true there true 0.5 u off 706 s, home true 0.5 u off 94 s",
+   "s": 800.2,
+   "title": "Parking the tracked asphalt paver with a heated screed at its bay",
+   "says": "There's no open ground near the tracked asphalt paver with a heated screed for the low-loader to load it, so it goes there on its own tracks",
+   "at": "7,-157",
+   "free": true,
+   "touch": {
+    "he": 3.5,
+    "veh": 0,
+    "other": 0,
+    "walked": 1468,
+    "ev": [
+     "he 10.8,-109.7 1.8 12.5",
+     "he -74.4,-150.8 0.4 6.9",
+     "he -21.4,-111 0.3 5",
+     "he 10.7,-109.2 0.27 12.5",
+     "he -87.6,-163.6 0.2 5.2",
+     "he -21.2,-110.5 0.17 3.8"
+    ],
+    "cab": [
+     "boarding  thigh body_frame_dark < vglb:body < A tracked asphalt paver with a 1.6 6.9",
+     "boarding  thigh body_rubber < vglb:body < A tracked asphalt paver with a hea 1.33 6.9",
+     "climbing in  trunk body_frame_dark < vglb:body < A low-loader: a heavy-haul tra 0.83 12.5",
+     "climbing in  trunk body_rubber < vglb:body < A low-loader: a heavy-haul tractor 0.83 12.5"
+    ],
+    "on": []
+   },
+   "alone": true
+  }
+ }
+}

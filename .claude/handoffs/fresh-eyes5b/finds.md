@@ -162,3 +162,14 @@ BUG-699, the printer: held.x.js on this build, same save and seed: his hands are
 | 29560, 29592 | campfire | the bench half as wide on the way back | hands |
 | 28480, 28676 | shore by NetNode | two hard white strips shine in the dark | water or ground |
 Looked right: SLS unloading and depowdering, gloves on and off, carrots, the campfire with a fire (28140, 28390).
+
+## seed 23, 21760 to 25190 s and the print work to 27090 (19:05 to 22:03), by a helper. No farm work
+| second | place | what | whose |
+|---|---|---|---|
+| 26636 to 27086 | bead blaster (46.6,-37.2) | blasts 7.5 minutes with bare fingertips at the rims of the ports, arms not inside | hands |
+| 26604 to 26616 | depowdering box | gloves gone, then on again at "Peeling the gloves off"; no part in his hands on the way to the blaster | hands |
+| 23740 to 23746, 24758 | bulldozer, grader | the lens jumps to his face, then into the cab (8 s); getting out only a wall, 4 s | camera |
+| 24996 | dock (2.2,14.4) | out of the rowboat waist deep in the boards, one picture | walking |
+| 24676 to 24830 | motor grader | its rear grille changes between orange mesh and black while driving | vehicle model |
+| 22292 to 24994 | lake, balloon | six rowboat trips and three balloon flights in 90 game minutes | mind |
+| 24298, 24362 | meadow, zebra crossing | flat yellow disc with a white cross, cut off by the ground (perhaps showGlint, js/mining.js) | ground |

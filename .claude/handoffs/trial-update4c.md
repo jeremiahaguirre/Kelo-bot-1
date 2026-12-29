@@ -1,5 +1,5 @@
 # Update 4 join #9 (2026-12-29), branch trial/update4c. No PR, no AI lines
-Live = origin/main 17d5c6966, ours 4cc103075 (code of 8dfbd6ac4). LA on, seed 7.
+Live = origin/main 17d5c698a, ours 4cc103075 (code of 8dfbd6ac4). LA on, seed 7.
 ## THE FINAL CHECK, prepared, NOT run
 trial-update4c/final/: part1.txt to part4.txt (191, 123, 121, 118 entries, all 553, each once; about 88300 game seconds a part, both builds together, by the times of earlier rounds; 93 entries had no time and are guessed at 300, LA 600), and final.sh: `STEP=jobs bash .claude/handoffs/trial-update4c/final/final.sh <1..4> <scratchpad>`, then STEP=trips, saves, frames (nothing else running for frames). Machine 1: trips without LA, live's saves, High by day; 2: trips with LA, High at night; 3: Balanced day and night; 4: Low day and night. The list is from 4cc103075: list again after the joins (all-jobs.cjs --list 1), new entries go into the shortest part. The script itself was only checked for syntax and that its four patterns take every entry once.
 ## The 30 jobs on foot of join #9's own choice (instead of find-a-way's lost names), on 4cc103075 beside live: DONE, none lost

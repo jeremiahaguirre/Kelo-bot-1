@@ -7,18 +7,24 @@ Most lacked something in the prepared game (scripts/all-jobs-list.cjs now has it
 2. BUG-686 js/forklift.js FL_OUT_STOPS: a weld over 25 kg never got out past a snowmobile in its own bay; 572 s (live never).
 3. BUG-679 js/garage.js vehiclePower, js/maintenance.js: engine, oil and battery by what a vehicle is; tests/vehicle-power.test.js over every kind and name.
 4. js/weather.js iceWalkX: on the ice he walks west of the dock, not between the boats frozen in: 13.5 s (94).
-5. js/scene.js pathOffGridLeg: on foot off the grid he paced before a long wall between two ways round, live too; the wider window is looked at whenever a way outside could be shorter. To the plant's mixer 33 s (never).
+5. BUG-694 js/scene.js pathOffGridLeg: on foot off the grid he paced before a long wall between two ways round, live too; the wider window is looked at whenever a way outside could be shorter. To the plant's mixer 33 s (never).
 6. js/leathergloves.js gloveHomeFirst, js/agent.js keloIsFree: not free while he lays his gloves back; a garage job after a pour was lost to the lighthouse's planning.
 7. js/garage.js garagePartsNew: parts are new from the job's last step on (he said "bald" on new tires).
-8. js/plants.js servicePlantNow: the new part and his wrench come along and are in his hands.
+8. js/plants.js servicePlantNow: the new part and his wrench come along and are in his hands; at the baghouse from its open side. All four true (filter 354 s, mixer 1488, bags 1079, burner 774). Pictures: every-job/service-*.jpg.
 9. Checks: scripts/solid-page.js onHisHand (gloves he wears are his). Counts of touches from before are not to be compared with new ones.
 ## Chains: every-job/chains.json
-CHAINS_RESULT
+C1, C2, C3, C4: five of five each (C2 and C4 in their second round, after cures 6 and the wait in all-jobs.cjs). C5: C5_RESULT
+No vehicle left in a way, nothing left in his hands. In C4 the solar panels' ladder is 8.8 s in him, as alone and on live.
 ## Closing
 CLOSING_RESULT
+## The merge with fix/cab-skins3 (ad1ac1e), tried in a throwaway tree
+js/scene.js merges by itself and right: meadowFenceWay first in pathOffGridLeg, each of its legs then looks for the shorter end of a wall. By hand:
+- scripts/all-jobs.cjs `one`: this branch's lines, with theirs added: `S.climbLog.length = 0; S.climbOf = null;` where S.hits is cleared, and `out.climbs = S.climbLog.map(...)` before `const q = S.report()`.
+- GEMINI.md: both.
+Joined: 106 tests (long wall, unlisted things, routes, fuel, maintenance); XJ=every-job/walks.js --only '^way:': mixer 36 s (before: never), farm 45 (56), both pastures round or by the gate, no rail walked through; findPath mean 31 ms at the worst walk (21), 50 times for 86; find-a-way plays: FAW_RESULT
 ## Open, without a number
-- The plant's services are done from the ground; the silo's dust collector is drawn on top of the silo.
-- At the baghouse he touches 1.23 s, 12.5 cm at (244.6, -92.6): the gap he stands in is as wide as he is.
+- BUG-695: the silo's dust collector is drawn on top, he services it from the ground.
+- On the way round the wall's south end he brushes the railway at (120, -105.6): 0.2 s, 24 cm, his foot at the rail.
 - He rides to and fro between dock and Workshop while a weld waits for the forklift (every 85 s): only when it has no way at all.
 
 # Before that: Every job #2 (2026-12-29), branch fix/every-job2 (from fix/every-job 083479cc5, trial/update4c c881235da merged in). For update 4, NOT live. No PR, no AI lines

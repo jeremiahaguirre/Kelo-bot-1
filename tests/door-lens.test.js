@@ -100,3 +100,12 @@ test('a chair beside him does not fade for his legs or back; far off, or higher 
   const c = vm.createContext({ keloGroup: { position: { x: 0, y: 0, z: 0 } }, Math }); vm.runInContext(cut(F, 'function fcamLowBeside', '// Another vehicle') + cut(F, 'const fcamGap =', 'function fcamWorksWith') + '\nglobalThis.low = fcamLowBeside;', c);
   const low = (...box) => c.low({ box }); assert.equal(low(0.6, 0.9, -0.2, 1.2, 1.7, 0.1), true); assert.equal(low(3, 0, 0, 4, 1, 1), false); assert.equal(low(0.5, 0, 0, 1, 2.6, 1), false);
 });
+
+test('NetNode stays as it is while the lens is still in there, and is closed half a second after it is out', () => {
+  const I = read('interiors.js'), o = v => ({ visible: v }), room = { root: { position: { x: 0, y: 0, z: 0 } }, inside: o(true), front: o(false), roof: o(false) };
+  const c = vm.createContext({ interiorRooms: { cyber: room }, INTERIOR_SPECS: { cyber: { w: 8, d: 6, H: 4 } }, interiorScale: () => 1, interiorBuildInside() {}, inRoom: true, fcamLensInRoom: (a, b, d, e, f, was) => Boolean(was) || c.inRoom, fcamInDoorway: () => false });
+  vm.runInContext(cut(I, 'function interiorShow(', 'if (typeof keloEveryFrame', ) + '\nthis.show = interiorShow; this.frame = interiorCloseFrame;', c);
+  c.show('cyber', false); assert.ok(room.inside.visible && room.front.visible, 'its floor is there under the lens');
+  c.frame(100); c.frame(103); assert.ok(room.inside.visible); c.inRoom = false; c.frame(103.1); assert.ok(room.inside.visible); c.frame(103.7); assert.ok(!room.inside.visible && room.roof.visible);
+  c.show('cyber', true); c.show('cyber', false); assert.ok(!room.inside.visible, 'no lens in there: at once');
+});

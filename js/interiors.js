@@ -570,11 +570,11 @@ function interiorLensStill(key, room) {
       const S = INTERIOR_SPECS[key], o = room.root.position, k = interiorScale(key), hw = S.w / 2 * k, hd = S.d / 2 * k;
       return fcamLensInRoom(o.x - hw, o.x + hw, o.z - hd, o.z + hd, o.y + S.H * k, false) || (typeof fcamInDoorway === 'function' && fcamInDoorway({ x: o.x, z: o.z + hd }));
     }
-function interiorCloseFrame(dt) {
+function interiorCloseFrame(now) {   // (now: seconds)
       for (const key in interiorRooms) {
         const room = interiorRooms[key], c = room && room.closing; if (!c) continue;
-        c.t = interiorLensStill(key, room) ? 0 : c.t + (dt > 0 ? Math.min(dt, 0.1) : 1 / 60);
-        if (c.t > 0.5) { room.closing = null; interiorShow(key, false); }
+        if (!c.t || interiorLensStill(key, room)) c.t = now;
+        if (now - c.t > 0.5) { room.closing = null; interiorShow(key, false); }
       }
     }
 if (typeof keloEveryFrame === 'function') keloEveryFrame(interiorCloseFrame);

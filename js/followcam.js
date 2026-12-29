@@ -658,6 +658,22 @@ function fcamPorch(p) {
   for (const k of FCAM_ROOMS) { if (k === 'workshop' || k === 'workshop2') continue; const b = fcamRoomKnown(k); if (b && p.z > b.z1 && fcamInBox(b, p, FCAM_PORCH)) return true; }
   return false;
 }
+// He is out of doors: how far that way till the lens would be in one of the town's houses. Glass and an open door are no wall to the rays, so as he stood before
+// NetNode looking at the lake it settled in there behind him and watched him through the doorway, 80 s long; at the cafe 22 s
+const FCAM_HOUSES = FCAM_ROOMS.filter(k => k !== 'workshop' && k !== 'workshop2');
+function fcamHouseAt(S, x, y, z) {
+  let near = Infinity;
+  for (const k of FCAM_HOUSES) {
+    const b = fcamRoomKnown(k); if (!b || Math.abs(S.x - (b.x0 + b.x1) / 2) > 25 || Math.abs(S.z - (b.z0 + b.z1) / 2) > 25) continue;
+    let t0 = 0, t1 = Infinity;
+    for (const [o, d, lo, hi] of [[S.x, x, b.x0, b.x1], [S.y, y, b.y0 - 1, b.y1], [S.z, z, b.z0, b.z1]]) {
+      if (Math.abs(d) < 1e-6) { if (o < lo || o > hi) t1 = -1; continue; }
+      const p = (lo - o) / d, q = (hi - o) / d; t0 = Math.max(t0, Math.min(p, q)); t1 = Math.min(t1, Math.max(p, q));
+    }
+    if (t1 > t0 && t0 > 0) near = Math.min(near, t0);   // (0: he is in it himself)
+  }
+  return near;
+}
 // The room of the town or the farm whose box he is in (LA's have a way of their own). Without the farm's the lens stood in the milk house's wall for six seconds as he walked off to the hens
 function fcamTownRoom(p) { for (const k of FCAM_ROOMS) { const b = fcamRoomKnown(k); if (b && fcamInBox(b, p, 0)) return b; } return fcamFarmRoom(p); }
 // How far from S that way (a unit direction) to m short of the box's walls and ceiling
@@ -753,7 +769,7 @@ function fcamFrame(dt) {
   } else if (V.box) { V.wall = cur.dist; V.wallAt = Infinity; V.walled = false; }
   else {
     V.wallT = (V.wallT || 0) - dt;
-    if (V.wallT <= 0) { V.wallT = 0.15; V.wallAt = V.inside && !riding ? Math.max(FCAM_MIN, fcamWallAt(cast, fcamPivot, cur.yaw, cur.pitch, cur.dist)) : Infinity; }
+    if (V.wallT <= 0) { V.wallT = 0.15; V.wallAt = V.inside && !riding ? Math.max(FCAM_MIN, fcamWallAt(cast, fcamPivot, cur.yaw, cur.pitch, cur.dist)) : riding ? Infinity : Math.max(FCAM_MIN, fcamHouseAt(fcamPivot, Math.sin(cur.yaw) * Math.cos(cur.pitch), Math.sin(cur.pitch), Math.cos(cur.yaw) * Math.cos(cur.pitch)) - EXPLORE_ARM_KEEP); }
     if (V.wallAt < cur.dist) V.walled = true;
     if (!V.walled || !(V.wall < cur.dist)) { V.wall = cur.dist; V.walled = V.wallAt < cur.dist; }   // (no wall: the asked distance itself)
     // (let out only once there has been clearly more room for a while)
@@ -1048,7 +1064,7 @@ function fcamOpenSide(V, dt) {
   let best = V.bias, most = -1;
   // (the side it is on already wins a tie, so it does not swing to and fro)
   for (const b of V.bias ? [0, V.bias, ...FCAM_SIDES] : FCAM_SIDES) {
-    const y = from + b, r = Math.min(len, fcamCast(V.s, { x: Math.sin(y) * cp, y: Math.sin(V.basePitch), z: Math.cos(y) * cp }, 0.1, len + 1) - 0.6, V.inside ? fcamWallAt(fcamCast, V.s, y, V.basePitch, len) : Infinity);
+    const y = from + b, r = Math.min(len, fcamCast(V.s, { x: Math.sin(y) * cp, y: Math.sin(V.basePitch), z: Math.cos(y) * cp }, 0.1, len + 1) - 0.6, V.inside ? fcamWallAt(fcamCast, V.s, y, V.basePitch, len) : fcamHouseAt(V.s, Math.sin(y) * cp, Math.sin(V.basePitch), Math.cos(y) * cp) - EXPLORE_ARM_KEEP);
     if (r >= 0.8 * len) return b;
     if (r > most + 0.3) { most = r; best = b; }
   }
@@ -1407,6 +1423,7 @@ function fcamRowBack() {
 }
 const fcamCloseSet = new Set();
 const FCAM_AHEAD_KEEP = 0.3;
+const FCAM_VEIL = 1.6;   // units from the lens
 function fcamFadeStep(T, dt) {
   if (typeof shaderWarmFirst !== 'undefined' && shaderWarmFirst.hold) return;   // (no picture yet, js/shaderwarm.js: its shaders were made for lamps that were still changing)
   const now = performance.now();
@@ -1462,7 +1479,10 @@ function fcamFadeStep(T, dt) {
     if (f.k <= 0 && !out) { fcamFadeEnd(o, f); continue; }
     if (o.material !== f.copy) o.material = f.copy;
     const u = f.k * f.k * (3 - 2 * f.k);
-    [].concat(f.copy).forEach((m, i) => { m.opacity = f.full[i] * (1 - (1 - f.to[i]) * u); m.depthWrite = u < 0.5;
+    // (right before the lens even the rest of it lies over the whole picture: under the cafe's parasol all was red for 50 s, his bench stood behind a milky veil)
+    const box = (fcamMeshes.get(o) || {}).box, veil = T && box && !o.userData.fcamRow && fcamGap(box, fcamView.p.x, fcamView.p.y, fcamView.p.z) < FCAM_VEIL;
+    f.veil = Math.max(0, Math.min(1, (f.veil || 0) + (veil ? dt : -dt) / 0.3));
+    [].concat(f.copy).forEach((m, i) => { m.opacity = f.full[i] * (1 - (1 - f.to[i] * (1 - 0.9 * f.veil)) * u); m.depthWrite = u < 0.5;
       // (its glint goes with it: polished metal kept bright slivers in the air where the bottle's valve had been)
       const own = Array.isArray(f.own) ? f.own[i] : f.own; if (own.roughness !== undefined) { m.roughness = own.roughness + (1 - own.roughness) * u; m.envMapIntensity = own.envMapIntensity * (1 - 0.8 * u); }
       });

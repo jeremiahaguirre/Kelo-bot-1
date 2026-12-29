@@ -109,3 +109,10 @@ test('NetNode stays as it is while the lens is still in there, and is closed hal
   c.frame(100); c.frame(103); assert.ok(room.inside.visible); c.inRoom = false; c.frame(103.1); assert.ok(room.inside.visible); c.frame(103.7); assert.ok(!room.inside.visible && room.roof.visible);
   c.show('cyber', true); c.show('cyber', false); assert.ok(!room.inside.visible, 'no lens in there: at once');
 });
+
+test('out of doors a house of the town is a wall for the lens, its glass and open door too', () => {
+  const c = vm.createContext({ Math, FCAM_ROOMS: ['cyber', 'workshop'], fcamRoomKnown: k => (k === 'cyber' ? room : { x0: -99, x1: 99, z0: -99, z1: 99, y0: 0, y1: 9 }) });
+  vm.runInContext(cut(F, 'const FCAM_HOUSES', '// The room of the town or the farm whose box he is in') + '\nthis.at = fcamHouseAt;', c);
+  const S = { x: 1, y: 1.7, z: 9 }; assert.ok(Math.abs(c.at(S, 0, 0, -1) - 4) < 1e-9, 'before its door, looking at the lake'); assert.equal(c.at(S, 0, 0, 1), Infinity); assert.equal(c.at(S, 1, 0, 0), Infinity, 'to the side');
+  assert.equal(c.at({ x: 1, y: 1.7, z: 3 }, 0, 0, -1), Infinity, 'he is in there himself');
+});

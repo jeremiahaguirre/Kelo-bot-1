@@ -61,3 +61,14 @@ Not a fault by my look: 8956 the block by the cafe door is a thing on the floor 
 | 7248 to 7258 | (460,-71) | turns the grain truck in the ripe crop | driving | yes |
 | 8246 | storehouse | wall and shelves, he not in the picture, one picture | camera | yes |
 | 8254 to 8280 | storehouse | "Taking the leather work gloves off", gloves off already, stands 26 s | card | no |
+## seed 7, 12906 to 15750 s (14:10 to 15:45)
+| second | place | what | whose | seen |
+|---|---|---|---|---|
+| 14284 to 14364 | shore before NetNode (1,9) | the lens stays INSIDE NetNode for 80 s and watches him through the doorway; the cafe the same, 8 and 22 s (13572, 15272): cure written (fcamHouseAt), not played | camera | yes |
+| 13338 to 13388 | garden (-11,5) | all the picture red for 50 s, the faded parasol before the lens: cure written (f.veil), not played | camera | yes |
+| 13138 and three more | NetNode | coming in, a wall is missing for one picture, street and museum behind the furniture | camera, interiors | yes |
+| 13958 | shore (-22,9) | runs with his feet on top of the water | walking | yes |
+| 15108 to 15258 | cafe | "Eating a bowl of soup": cup and flat plate, no bowl made out | cafe's things | yes, small |
+| 13570, 15280 | cafe door | a thin yellow-green bar level in the air behind him | unknown | yes |
+| 14976 | road (-48,-6) | a red glow on his back, one picture | unknown | yes |
+Repeats: lawn floor 13610, 14262, 14658, 14906, 15454; scooter dock 14006, 14064; stands on Pass Road 12968, 14110, 15366.

@@ -127,6 +127,7 @@ describe('hatches and food trucks (2026-12-29)', () => {
     const ctx = createGameContext([]); runInCtx(ctx, `var LA_CURB = 0.15, KELO_LEG_Y = 1.04, KELO_THIGH_R = 0.1, LA_BUILDERS = [], reachNow = null, clockMs = 0, indoorTrip = { pos: { x: 1, y: 0.15, z: 2 } }, LA_TABLE = ${JSON.stringify(TABLE)}; function laOnReady() {} function keloAction() { return true; }`);
     for (const f of ['latrain', 'latrip']) loadScript(ctx, `js/${f}.js`);
     const r = JSON.parse(await runInCtx(ctx, `(async () => { laTrip.phase = 'la'; laTrip.abort = false; keloClock = () => () => clockMs; setKeloReach = f => { reachNow = f; }; clearKeloReach = () => { reachNow = null; };
+      THREE.Vector3.prototype.lerp = function (v, k) { this.x += (v.x - this.x) * k; this.y += (v.y - this.y) * k; this.z += (v.z - this.z) * k; return this; };
       keloGroup = new THREE.Group(); const row = { userData: {} }, low = [], q = laChairAt({ x: 5, y: 0.21, z: 7, row }, 0), look = () => { keloGroup.position.set(indoorTrip.pos.x, indoorTrip.pos.y, indoorTrip.pos.z); keloGroup.rotation.y = indoorTrip.rotY; const h = reachNow(); low.push(h.l.y - q.top, h.r.y - q.top); };
       keloMouth = { getWorldPosition: v => v.set(q.x, q.top + 0.3, q.z + 0.25) }; laTween = async (ms, f) => { for (let i = 0; i <= 10; i++) { f(i / 10); look(); } };
       const S = await laTableSeat(q), kept = row.userData.fcamKeep, yaw = indoorTrip.rotY; S.eat(true); let up = 0; for (let i = 0; i < 60; i++) { clockMs += 100; look(); up = Math.max(up, reachNow().r.y - q.top); } S.eat(false); await S.up();

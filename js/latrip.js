@@ -47,7 +47,7 @@ function laState() {
 
 const laTrip = {
   phase: 'home', busy: false, train: null, homePath: null, homeStopS: 0, station: null,
-  walkRoot: null, inLA: false, cam: null, camCur: null, reason: '', abort: false, ticket: null,
+  walkRoot: null, inLA: false, cam: null, camCur: null, rideCur: null, camAt: null, cabCur: null, reason: '', abort: false, ticket: null,
   saved: null, homeHidden: false, inHall: false, overBridge: false, dark: false
 };
 
@@ -442,6 +442,8 @@ async function laBoard(platformY, side) {
       if (typeof setCarriedObject === 'function' && carriedObject && carriedObject.userData.laTicket) setCarriedObject(null, 0, { stow: true });
       laKeepStub();
       laTrip.ticket = null;
+      laTrip.camAt = { car: pick.car, door: d.x, side, seat };
+      laTrip.cam = 'board';
       await laWalk([out, sill, aisle, gapAisle, gapSeat], 1.5);
       seat.taken = true;
       laTrip.seat = seat;
@@ -452,6 +454,7 @@ async function laBoard(platformY, side) {
       indoorTrip.pose = t => keloAction('sit');
       indoorTrip.into = car.group;   // (js/solid.js: in its seat the train carries him)
       laSeatFollow();
+      laTrip.cam = 'ride';
       await laWait(1400);
     }
 // Up from the seat and out of the nearest door on the platform side, onto the platform
@@ -463,6 +466,8 @@ async function laAlight(platformY, side) {
       const W = (x, z, y = F) => { const p = laCarToWorld(car, x, y, z); return { x: p.x, y: p.y, z: p.z }; };
       const gapX = seat.x + seat.dir * 0.82;
       const stand = W(gapX, seat.z);
+      laTrip.camAt = Object.assign(laTrip.camAt || { car: seat.car, seat }, { door: d.x, side });
+      laTrip.cam = 'alight';
       laTrip.seat = null;
       seat.taken = false;
       indoorTrip.pose = null;
@@ -473,8 +478,16 @@ async function laAlight(platformY, side) {
       await laWalk([W(gapX, 0), W(d.x, 0), W(d.x, side * (LA_CAR.w / 2 - 0.25)), out], 1.5);
     }
 
+// He walks on; the doors shut once he and the lens are clear of them
+async function laDoorsAfterHim(side) {
+      const t0 = Date.now();
+      while (laTrip.cam === 'alight' && !laTrip.abort && Date.now() - t0 < 6000) await laWait(100);
+      if (laTrip.cam === 'alight') laRideCamOff();
+      await laDoors(side, false);
+    }
+
 // --- The camera ---------------------------------------------------------------------------------------
-// On the train (follow view): from beside the car, a little ahead, so he is seen through the window.
+// On the train (follow view): in the car with him, behind his seat (laRideCamFrame).
 // Everywhere else the game's own follow and explore views work (the LA ground and bounds are known).
 const laCamTmp = { p: new THREE.Vector3(), t: new THREE.Vector3() };
 function laCamFrame(dt) {
@@ -486,6 +499,7 @@ function laCamFrame(dt) {
         camera.position.copy(laTrip.camCur.p); controls.target.copy(laTrip.camCur.t);
         return true;
       }
+      if (laTrip.cabCur && laTrip.room !== laTrip.cabCur.room) laTrip.cabCur = null;
       if (laTrip.room && state.cameraMode === 'follow') return laRoomFollows(laTrip.room) ? false : laRoomCamFrame(dt);
       if (laTrip.kuber && state.cameraMode === 'follow') {
         const car = laTrip.kuber, yaw = car.rotation.y, fwdX = Math.cos(yaw), fwdZ = -Math.sin(yaw);
@@ -497,33 +511,146 @@ function laCamFrame(dt) {
         camera.position.copy(laTrip.camCur.p); controls.target.copy(laTrip.camCur.t);
         return true;
       }
-      if (laTrip.cam !== 'ride' || !laTrip.train || state.cameraMode !== 'follow') return false;
-      const seat = laTrip.seat, car = laTrip.train.cars[seat ? seat.car : 0];
-      // (from the open side of the train, away from the platform)
-      const side = -(laTrip.camSide || 1);
-      const want = laCarToWorld(car, seat ? seat.x + 5.5 : 6, LA_CAR.floor + 3.2, side * 9.5, laCamTmp.p);
-      const look = laCarToWorld(car, seat ? seat.x : 0, LA_CAR.floor + 1.0, seat ? seat.z : 0, laCamTmp.t);
-      const gy = (typeof laInLaArea === 'function' && laInLaArea(want.x, want.z) && typeof laGroundWorld === 'function')
-        ? laGroundWorld(want.x, want.z)
-        : getIslandGroundHeight(want.x, want.z);
-      if (want.y < gy + 1.6) want.y = gy + 1.6;
-      if (!laTrip.camCur) laTrip.camCur = { p: want.clone(), t: look.clone() };
-      const k = 1 - Math.exp(-20 * dt);
-      laTrip.camCur.p.lerp(want, k);
-      laTrip.camCur.t.lerp(look, k);
-      camera.position.copy(laTrip.camCur.p);
-      controls.target.copy(laTrip.camCur.t);
+      if (!laTrip.cam || !laTrip.train || !laTrip.camAt) return false;
+      const at = laCamTmp.him || (laCamTmp.him = new THREE.Vector3());
+      laTrip.train.cars[laTrip.camAt.car].group.updateMatrixWorld(true);
+      laTrip.train.cars[laTrip.camAt.car].group.worldToLocal(at.set(indoorTrip.pos.x, indoorTrip.pos.y, indoorTrip.pos.z));
+      // (he is off the train and on his way, the lens out of the door after him: the follow view goes on from here)
+      if (laTrip.cam === 'alight' && laAlongPlatform(at) > (laTrip.rideCur && laTrip.rideCur.p.z * laTrip.camAt.side < 3.1 ? 5 : 2.6)) { laRideCamOff(); return false; }
+      if (state.cameraMode !== 'follow') return false;
+      return laRideCamFrame(dt, at);
+    }
+// (how far he has gone from the door's foot, once he is out on the platform; him in the car's own frame)
+const LA_DOOR_FOOT = 3.3;   // (laAlight's last step: half the car's width and 1.0)
+function laAlongPlatform(him) {
+      const A = laTrip.camAt, z = him.z * A.side;
+      return z > LA_DOOR_FOOT - 0.4 ? Math.hypot(him.x - A.door, z - LA_DOOR_FOOT) : 0;
+    }
+// The whole ride the lens is in the car with him, over his shoulder from the doorway behind his seat, and moves with the
+// car. From beside the train it climbed over the hill at every tunnel (nothing but ground in the picture), stood behind the
+// platforms' posts, and flew in through the wall when he got up (BUG-668). It gets in and out as he does, by the open door behind
+// him ('board', 'alight'): the follow view stood outside and turned half the train to glass.
+// All of it in the car's own frame. laTrip.camAt: { car, door (its x), side (the platform's), seat }
+const LA_RIDE_CAM = { back: 2.2, up: 2.6, ahead: 0.7, lookUp: 1.55, aside: [2.3, 2.0, 1.6, 1.2, 0.7], pole: 0.4, speed: 6 };
+function laRideSpot(seat) {
+      if (seat.cam) return seat.cam;
+      const C = LA_RIDE_CAM, x = seat.x - seat.dir * C.back, to = seat.z;
+      // (past the poles by the door, not with one across him)
+      let z = to, best = -1;
+      for (const a of C.aside) {
+        const from = seat.z - seat.side * a;
+        let gap = 9;
+        for (const d of [-LA_CAR.doorX, LA_CAR.doorX]) for (const ox of [-1, 1]) {
+          const t = (d + ox * 1.45 - x) / (seat.x - x);
+          if (t > 0.05 && t < 1) gap = Math.min(gap, Math.abs(from + (to - from) * t - 0.55 * ox));
+        }
+        if (Math.min(gap, C.pole) > best + 0.01) { best = Math.min(gap, C.pole); z = from; }
+      }
+      return seat.cam = { p: new THREE.Vector3(x, LA_CAR.floor + C.up, z), t: new THREE.Vector3(seat.x + seat.dir * C.ahead, LA_CAR.floor + C.lookUp, seat.z + seat.side * 0.3) };
+    }
+// (how far he has walked in, the lens's z on the platform's side, its x from the door along his seat's way, its height)
+const LA_BOARD_WAY = [[0.3, 6.3, 0, 2.4], [3.3, 3.3, 0, 2.25], [4.6, 2.5, 0, 2.25], [5.4, 1.6, -0.2, 2.35], [6.4, 0.3, -0.2, 2.5]];
+function laRideCamWant(him, want, look) {
+      const A = laTrip.camAt, spot = laRideSpot(A.seat), F = LA_CAR.floor, z = him.z * A.side, ease = v => { v = Math.max(0, Math.min(1, v)); return v * v * (3 - 2 * v); };
+      want.copy(spot.p); look.copy(spot.t);
+      if (laTrip.cam === 'ride') return;
+      look.set(him.x, him.y + 1.35, him.z);
+      if (laTrip.cam === 'board') {
+        // (behind him before the door, at the door as he stands in the aisle, and through it before he is far to one side: else
+        // the door post is all there is to see. A step back from him meanwhile, then to its place behind the seat)
+        const gone = A.gone = Math.max(A.gone || 0, Math.max(0, LA_DOOR_FOOT - z) + (z < 0.6 ? Math.abs(him.x - A.door) : 0)), K = LA_BOARD_WAY;   // (only ever further in: the step to a seat on the platform's side is no way out)
+        let i = 1; while (i < K.length - 1 && gone > K[i][0]) i++;
+        const a = K[i - 1], b = K[i], k = Math.max(0, Math.min(1, (gone - a[0]) / (b[0] - a[0]))), v = n => a[n] + (b[n] - a[n]) * k;
+        want.set(A.door + v(2) * A.seat.dir, F + v(3), A.side * v(1));
+        return;
+      }
+      // (he comes back to the door: before him, further back past it, on the side away from the platform; then out after him)
+      const out = ease(z / 2.8), dir = A.seat.dir, back = Math.max(-3.2, Math.min(0, (him.x - A.door) * dir - 3.4)) * dir;
+      want.x = A.door + back * (1 - out);
+      want.y = F + 2.2;  // (under the grab rails)
+      // (back there in the middle of the aisle, or with the pole by the door on that side clear of him)
+      const in0 = -dir * A.side < 0 ? 0.25 : -1.1;
+      want.z = A.side * (in0 + (Math.max(-1.4, z - 3.1) - in0) * out + 3.4 * Math.min(1, laAlongPlatform(him) / 3));
+    }
+function laRideCamFrame(dt, him) {
+      const A = laTrip.camAt, seat = A.seat, g = laTrip.train.cars[A.car].group, F = LA_CAR.floor, ride = laTrip.cam === 'ride';
+      const want = laCamTmp.p, look = laCamTmp.t;
+      laRideCamWant(him, want, look);
+      let c = laTrip.rideCur;
+      if (!c || c.at !== A) {
+        // (taken on from where the follow view stood, if that was by him; else at once)
+        c = laTrip.rideCur = { at: A, p: g.worldToLocal(camera.position.clone()), t: g.worldToLocal(controls.target.clone()), yaw: 0, pitch: 0, seen: null };
+        if (c.p.distanceTo(him) > 9) { c.p.copy(want); c.t.copy(look); }
+      }
+      // (the player turns it round him; let go, it comes back)
+      const goal = typeof exploreCam !== 'undefined' && exploreCam.goal, drag = goal && exploreCam.drag && exploreCam.drag.moved;
+      const held = ride && goal && (drag || (typeof fcamState !== 'undefined' && Date.now() - fcamState.lastUserOrbitAt < 3000));
+      if (held && c.seen) { c.yaw += goal.yaw - c.seen.yaw; c.pitch = Math.max(-0.5, Math.min(0.5, c.pitch + goal.pitch - c.seen.pitch)); }
+      else if (!held) { c.yaw = Math.atan2(Math.sin(c.yaw), Math.cos(c.yaw)) * Math.exp(-2 * dt); c.pitch *= Math.exp(-2 * dt); }
+      if (goal) { c.seen = c.seen || {}; c.seen.yaw = goal.yaw; c.seen.pitch = goal.pitch; }
+      if (Math.abs(c.yaw) > 0.002 || Math.abs(c.pitch) > 0.002) {
+        const turn = Math.min(1, Math.hypot(c.yaw, c.pitch) * 2), dx = want.x - seat.x, dz = want.z - seat.z, r = Math.hypot(dx, dz), a = Math.atan2(dx, dz) + c.yaw;
+        want.set(seat.x + Math.sin(a) * r, want.y + c.pitch * r, seat.z + Math.cos(a) * r);
+        look.x += (seat.x - look.x) * turn; look.z += (seat.z - look.z) * turn;
+        want.z = Math.max(-LA_CAR.w / 2 + 0.4, Math.min(LA_CAR.w / 2 - 0.4, want.z));
+        want.y = Math.max(F + 1.2, Math.min(F + LA_CAR.inside - 0.35, want.y));
+      }
+      const k = 1 - Math.exp(-(drag && ride ? 16 : ride ? 3 : 4) * dt), far = c.p.distanceTo(want) * k;
+      c.p.lerp(want, drag && ride ? k : k * Math.min(1, LA_RIDE_CAM.speed * dt / Math.max(1e-6, far)));
+      c.t.lerp(look, k);
+      g.localToWorld(camera.position.copy(c.p));
+      g.localToWorld(controls.target.copy(c.t));
+      laCamClose();
       return true;
+    }
+// He gets up: the follow view goes on from where this lens stands
+function laRideCamOff() {
+      const was = laTrip.rideCur;
+      laTrip.cam = laTrip.rideCur = laTrip.camAt = null;
+      if (!was || state.cameraMode !== 'follow' || typeof exploreCam === 'undefined' || !exploreCam.ready) return;
+      try { exploreSyncFromCamera(); exploreCam.goalWas = null; if (typeof fcamLetGo === 'function') fcamLetGo(); } catch (e) {}
+    }
+// The orbit controls keep a lens 4 away from what it looks at: one that belongs nearer was pushed back, out through the train's
+// wall and roof, and out of the lift's cab into its shaft (BUG-668). As in js/followcam.js
+function laCamClose() {
+      if (typeof exploreCam === 'undefined') return;
+      if (exploreCam.orbitMin === undefined) exploreCam.orbitMin = controls.minDistance;
+      controls.minDistance = Math.min(exploreCam.orbitMin, camera.position.distanceTo(controls.target) * 0.98);
     }
 // In LA's rooms the lens follows him over his shoulder as everywhere else (js/followcam.js). A lift's cab is too small
 // for that and moves: it keeps the view below
 function laRoomFollows(r) { return Boolean(r) && !r.camSnap && typeof fcamFrame === 'function' && typeof fcamLensInRoom === 'function'; }
-// Inside a lift's cab in LA (follow view): from above its open roof and a little out in front, looking
-// down at him, so the room he is in is seen
+// In a lift's cab with him: in the corner beside the door, high, with a wide view. In front of the cab, where it was, its own shut
+// doors and the shaft's wall were all there was to see for the whole way up (BUG-668)
+const LA_CAB_CAM = { x: 1.02, y: 2.95, z: 0.86, door: 1.3, fov: 76, near: 0.07 };
+function laCabCamFrame(dt, r, g) {
+      const C = LA_CAB_CAM, him = laCamTmp.him || (laCamTmp.him = new THREE.Vector3()), k = indoorTrip.pos;
+      g.worldToLocal(him.set(k.x, k.y, k.z));
+      let c = laTrip.cabCur;
+      if (!c || c.room !== r) {
+        // (from where the follow view stood behind him, in by the open door; from anywhere else at once)
+        c = laTrip.cabCur = { room: r, at: 0, p: g.worldToLocal(camera.position.clone()), t: g.worldToLocal(controls.target.clone()) };
+        if (c.p.distanceTo(him) > 9) { c.p.set(C.x, C.y, C.z); c.t.set(him.x, him.y + 1.15, him.z); }
+      }
+      // (through the middle of the door first, then to its corner)
+      const out = c.p.z > C.door, want = laCamTmp.p.set(out ? 0.35 : C.x, C.y, C.z), look = laCamTmp.t.set(him.x, him.y + 1.15, him.z);
+      const e = 1 - Math.exp(-5 * dt);
+      c.p.lerp(want, e); c.t.lerp(look, e);
+      g.localToWorld(camera.position.copy(c.p)); g.localToWorld(controls.target.copy(c.t));
+      // (the follow view eases the width back afterwards: js/followcam.js fcamFovStep)
+      if (typeof fcamView !== 'undefined') {
+        if (!fcamView.fov) { fcamView.fov = camera.fov; fcamView.near = camera.near; }
+        camera.fov += (C.fov - camera.fov) * e; camera.near += (C.near - camera.near) * e; camera.updateProjectionMatrix();
+      }
+      laCamClose();
+      return true;
+    }
+// Inside a room of LA that the follow view does not know
 function laRoomCamFrame(dt) {
       const r = laTrip.room, g = r.g || r.frame, k = indoorTrip.pos;
       if (!g || !k) return false;
       g.updateMatrixWorld(true);
+      if (r.camSnap) return laCabCamFrame(dt, r, g);
       const inv = laCamTmp.inv || (laCamTmp.inv = new THREE.Matrix4());
       inv.copy(g.matrixWorld).invert();
       const loc = laCamTmp.loc || (laCamTmp.loc = new THREE.Vector3());
@@ -532,11 +659,12 @@ function laRoomCamFrame(dt) {
       const look = laCamTmp.t.set(k.x, k.y + 1.0, k.z);
       // (a room with cutIn starts from its own framing, a cut, not a pan from wherever the camera was)
       if (!laTrip.camCur) laTrip.camCur = r.cutIn ? { p: want.clone(), t: look.clone() } : { p: camera.position.clone(), t: controls.target.clone() };
-      const e = r.camSnap ? 1 : 1 - Math.exp(-4 * dt);   // (a room that moves, like a lift cab, is followed without lag)
+      const e = 1 - Math.exp(-4 * dt);
       laTrip.camCur.p.lerp(want, e);
       laTrip.camCur.t.lerp(look, e);
       camera.position.copy(laTrip.camCur.p);
       controls.target.copy(laTrip.camCur.t);
+      laCamClose();
       return true;
     }
 // Put the camera somewhere at once (a cut) and tell the explore view
@@ -625,6 +753,15 @@ function laTransitionFlash(ms = 420) {
       setTimeout(() => { el.style.opacity = '0'; }, Math.round(ms * 0.5));
     }
 
+// Every palm of the city is in one mesh (js/lacity.js laPalms: the trunks, then their crowns, the same number the same palm): the one that
+// stands before him can fade, as home's trees do (js/followcam.js fcamRowLook; let go of in fcamForget). It filled the picture (BUG-668)
+function laPalmRows(W) {
+      W.group.traverse(o => {
+        if (!o.isInstancedMesh || !/^palm fronds/.test(o.userData.fx || '')) return;
+        const all = o.parent.children, trunks = all[all.indexOf(o) - 1];
+        if (trunks && trunks.isInstancedMesh && trunks.count === o.count) (window.KELO_ROWS = window.KELO_ROWS || []).push([trunks, o]);
+      });
+    }
 function laWorldIntoScene(W) {
       laOnLayers(W.group);
       (W.solidPieces || []).forEach(o => o.layers.disableAll());   // (js/lamap.js laSolidPieces: no camera and no ray meets them, only his body)
@@ -636,6 +773,7 @@ function laWorldIntoScene(W) {
         if (lowShadows && o.isSkinnedMesh) o.castShadow = false;
         o.userData.castLocked = true;
       });
+      laPalmRows(W);
       scene.add(W.group);
     }
 
@@ -1093,11 +1231,10 @@ async function laTripStart(reason = 'Off to LA') {
         state.moodEmoji = '🚆';
         state.speechBubble = 'Next stop, Los Angeles.';
         laTrainLights(laTrip.train, 1);
-        laTrip.cam = 'ride';
-        laTrip.camSide = side;
         let faded = false;
+        const mouthS = laHomeMouthS(path) - LA_TRAIN_SPEED * 0.8;   // (black takes 0.7 s to come)
         await laRun(path, stopS, path.len + 40, 'go', (k, s) => {
-          if (!faded && s > path.len - 25) { faded = true; laFade(true, 'In the tunnel…'); }
+          if (!faded && s > mouthS) { faded = true; laFade(true, 'In the tunnel…'); }
         });
         if (!faded) await laFade(true, 'In the tunnel…');
         // Black: the home world is hidden and LA is built
@@ -1157,6 +1294,10 @@ async function laBuyTicket(tm, y, to) {
       await laWait(700);
     }
 
+// Home's tunnel is only a dark mouth in the hill: past it the hill's own ground lies in the car. So it is black while any of
+// his car is in there. How far along the line the train's front is when his car's nose is at the mouth (its line ends 40 inside)
+const LA_HOME_BORE = 40;
+function laHomeMouthS(path) { return path.len - LA_HOME_BORE + (laTrip.seat ? laTrip.seat.car : 0) * (LA_CAR.len + LA_CAR.gap); }
 // Out of the tunnel at LA, into LA Station, off the train, out to the plaza
 async function laArriveLA(W) {
       const L = W.station, path = W.line;
@@ -1184,15 +1325,13 @@ async function laArriveLA(W) {
       laFade(false, '');
       await laRun(path, startS, L.stopS, 'stop');
       const side = laPlatformSide(laTrip.train, L.waitSpot);
-      laTrip.camSide = side;
       laSetPhase('arriving-la');
       await laWait(500);
       await laDoors(side, true);
-      laTrip.cam = null;
       // (the card still said "On the train to LA" all the way through the station and over the footbridge)
       state.moodTitle = 'Arriving in Los Angeles'; state.moodEmoji = '🌴';
       await laAlight(L.platformY, side);
-      await laDoors(side, false);
+      laDoorsAfterHim(side).catch(() => {});
       // the train stays in the station (its doors shut) until he goes home. Out to the street, or (half the
       // time) up to the footbridge and over it to the downtown plaza (js/labridge.js)
       const SB = laWorld.stationBridge;
@@ -1251,8 +1390,6 @@ async function laTripReturn() {
         await laBoard(L.platformY, side);
         await laDoors(side, false);
         laSetPhase('riding-back');
-        laTrip.cam = 'ride';
-        laTrip.camSide = side;
         const portalS = L.portalS !== undefined ? L.portalS : 91.5;
         const endS = Math.max(4, portalS - 18);
         let faded = false;
@@ -1290,7 +1427,7 @@ async function laArriveHome() {
       scene.add(laTrip.walkRoot);
       indoorTrip.site = { key: 'la-home-station', name: 'Station', group: laTrip.walkRoot, w: 6, d: 60, camDist: 10, cutFlat: 4, floorY: st.platformY };
       indoorTrip.door = { x: st.entrance.x, z: st.entrance.z };
-      const path = line.path, from = path.len + 40;
+      const path = line.path, from = laHomeMouthS(path) - 1;   // (out of the black as his car comes out of the hill)
       laTrainLights(laTrip.train, -1);
       laTrainPlace(laTrip.train, path, from);
       laSeatFollow();
@@ -1305,14 +1442,13 @@ async function laArriveHome() {
       const side = laPlatformSide(laTrip.train, st.waitSpot);
       await laWait(400);
       await laDoors(side, true);
-      laTrip.cam = null;
       await laAlight(st.platformY, side);
-      await laDoors(side, false);
+      const shut = laDoorsAfterHim(side);
       // He is home: what he bought comes with him
       laUnpackBag();
       // The train goes back into the tunnel while he walks off the platform
       laTrainLights(laTrip.train, 1);
-      const leave = laRun(path, line.stopS, path.len + 40, 'go');
+      const leave = shut.then(() => laRun(path, line.stopS, path.len + 40, 'go'));
       const back = st.ramp ? st.ramp.slice().reverse() : [];
       const gy = getIslandGroundHeight(st.entrance.x, st.entrance.z);
       await laWalk([...back.map((p, i) => ({ x: p.x, z: p.z, y: p.y !== undefined ? p.y : i === back.length - 1 ? gy + 0.2 : getIslandGroundHeight(p.x, p.z) })), { x: st.entrance.x, z: st.entrance.z, y: gy }]);
@@ -1329,7 +1465,7 @@ function laClearTrain() {
 function laFinishHome(at) {
       laTrip.seat = null;
       laGait.hurry = false;
-      laTrip.cam = null;
+      laTrip.cam = laTrip.rideCur = laTrip.camAt = null;
       laRelease(at);
       laSetPhase('home');
       state.isBusy = false;
@@ -1355,7 +1491,7 @@ function laTripAbortHome(quiet) {
       if (typeof camera !== 'undefined' && camera && camera.layers && camera.layers.isEnabled(LA_HOLD_LAYER)) camera.layers.set(0);   // (called off while the camera was held blank)
       const st = laTrip.station || (laUnlocked() ? laHomeStation() : null);
       laTrip.seat = null;
-      laTrip.cam = null;
+      laTrip.cam = laTrip.rideCur = laTrip.camAt = null;
       laTrip.room = null;
       laTrip.shot = null;
       laFade(false, '');

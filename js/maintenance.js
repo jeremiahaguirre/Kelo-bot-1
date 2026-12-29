@@ -352,7 +352,7 @@ function maintPartsLedger() {
 function maintLedgerOf(name) { const L = maintPartsLedger(); return L[name] || (L[name] = { owned: 0, carrying: 0 }); }
 // The list lines for a service on this machine: one line per part, by its real name
 function maintServiceLines(v, service) {
-      const P = maintParts(v), want = (MAINT_SERVICE_PARTS[service] || (() => []))(v);
+      const P = maintParts(v), want = typeof garageNoEngine === 'function' && garageNoEngine(v) && GARAGE_ENGINE_JOBS.has(service) ? [] : (MAINT_SERVICE_PARTS[service] || (() => []))(v);
       return want.filter(([k]) => P[k]).map(([k, qty]) => ({ id: 'svc-' + k, fk: 'svc', key: P[k], name: P[k], qty, unit: '', kind: 'part', why: `${service} service on the ${typeof plainItem === 'function' ? plainItem(v.name).toLowerCase() : v.name}` }));
     }
 // (the list card counts a part as got only once it is in the shop: carried there, not just in the mailbox)

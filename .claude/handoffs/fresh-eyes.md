@@ -1,3 +1,80 @@
+# Camera and cards #9 (2026-12-29), on fix/fresh-eyes2. READ FIRST. For whoever comes next
+
+trial/update4c 8dfbd6ac4 is merged in. Everything on the list of #8 is done but the small point 6.
+
+## Done, and how it was seen
+1. BUG-668, the train:
+   - Ride there, 142.5 s: NOT to be seen. With the black drawn (there-black.x.js: the black on the game's clock) it is fully black from 134.5 to 142.5 s; at 143.0 s, as it lifts, the car is round him.
+   - Sun on the floor in LA's tunnel: the bore (js/lamap.js) throws no shadow. js/latrain.js laTunnelShade/laPlaceShade: a shell round as much of each car as is in the bore, that only throws a shadow.
+   - The black wedge: the other car's whole end came up to 0.42 u inside the end wall (54 of 1370 places on the home line, 34 of 328 in LA; the cars turn up to 22 degrees against each other). The bodies end 0.35 sooner where they are coupled (LA_CAR.short), a bellows that bends in place of two stiff boxes (laPlaceBellows). At least 0.35 u clear at every place. Train length, gap, stops, doors, bogies unchanged. (A wider gap was tried first and taken back: the train came too near Valley Station's buffer.)
+   - Both rides on the final build, a picture every 0.5 s, all sheets looked at (there 70 to 200 s, home 60 to 176 s; home 0 to 66 s just before the last change to the train's ends). train-final-both-rides.jpg.
+2. BUG-670: the post was a spoke of the Ferris wheel; js/surfaces.js took its material for bare steel. Painted white now (js/lacoast.js `frame`, allowed by the coordinator). No glare 110 to 141 s; the coaster's ride looked at too, none. wheel-before-over-after.jpg.
+
+## Beside the trial, play-check --sight, seed 23, hour 10, Medium: head hidden s / lens jumps
+| | trial | this |
+|---|---|---|
+| ride home | 33.5 / 101 | 0.1 / 1 (under the black) |
+| ride there | 13.4 / 93 | 0.6 / 1 (under the black) |
+| Sky Lounge lift | 40.1 / 82 (off the picture 8.6) | 0.8 / 81 (off the picture 8.9) |
+| walk by the palms | 0.7 / 78 | 0.7 / 78 |
+| surf shop | 0.5 / 78 | 0.5 / 78 |
+| Ferris wheel | 0.6 / 78 | 0.6 / 78 |
+| cafe | 1.5 / 67 | 1.5 / 67 |
+| find-a-way walls | 2.7 / 79 | 2.3 / 79 |
+| farmhouse meal | 2.1 / 145 | 2.1 / 145 |
+| workshop jobs1 | 1.5 / 44 | 1.5 / 44 |
+The 44 to 145 jumps that both builds share were not looked into. These ten were played before BUG-670's paint.
+
+## Whole frames against the trial (perf-same.cjs, 300 frames, one browser of each, both orders, twice; play_train is new)
+| | High | Low |
+|---|---|---|
+| town | -1.4 % | -0.1 % |
+| LA street | +0.9 % | +0.4 % |
+| LA street, follow camera (play_la) | +0.4 % | 0.0 % |
+| train home | -6.6 % | -4.1 % |
+Single runs scatter by up to 4 %. In the train the two builds were 44 to 52 u apart along the line.
+
+## Tests
+466 affected files against the trial, bundle-load and guard-names among them: 4236 of 4236. Smoke: 172 models, 0 page errors, 0 missing files. build:site, build:web good. NOT run: the full npm test, an old save (nothing saved was changed).
+
+## Found, not mine, no number
+- "LA STATION" on the platform reads mirrored from its back (js/lamap.js; ride home 46 to 55 s, seed 23).
+- White hairlines one pixel high at the lens's horizon, single frames, through everything; the old build has them too. Cause not found (it is not one object that could be named).
+- Dotted sparkle lines standing upright on the sea, seen from the Ferris wheel (seed 23, 114, 121, 125, 133 and 137 s), with the old steel too.
+- Not looked at: the lift's way down, Tower B's lift.
+
+---
+
+# Camera and cards #8 (2026-12-29), on fix/fresh-eyes2. READ FIRST. For whoever comes next
+
+Begun from fix/fresh-eyes ef3b672c7, main 9af136c13 (LA train button) merged in. Scenes and the sheet: .claude/handoffs/fresh-eyes2/ (`node scripts/play-check.cjs --out <dir> --do <scene>.x.js --game 262 --every 0.5 --size 480x300 --hour 10 --seed 23 --day 200 --mode follow --sight`).
+
+## Done, and how it was seen
+1. BUG-668, the train (js/latrip.js laRideCamFrame, LA_RIDE_CAM, LA_BOARD_WAY, laDoorsAfterHim). THE LOOK HAS CHANGED: the lens is in the car with him the whole ride, over his shoulder, no longer beside the train. Jeremiah should see train-before-after.jpg. The old lens outside was the cause of all of it: the hill lifted it (only ground), the follow view flew in from it (147 s, and the all-white picture at 162 s in LA; 3012 s of seed 23's day is the same place, that day itself was NOT played again). It goes in and out by the open door behind him; the doors shut once he and the lens are clear. Home's tunnel is black while his car is in the hill (black ordered at 133.8 s, full after 0.7 s, lifted from 142.9 s).
+   Ride home and ride there, a picture every 0.5 s, every sheet looked at. After the ride home was played one fault was cured (77.6 s: the lens jumped out as he stepped to a seat on the platform's side); the ride there has such a seat and shows it cured, the ride home was not played again.
+2. A wall ahead no longer fades (js/followcam.js fcamFadeStep: the look ahead stops at what is in his way). find-a-way lastreet: solid at 11.2 s.
+3. Lift: the lens stands in the cab's corner (laCabCamFrame): 0 s hidden, 0 jumps on the way up; before, 79 jumps and his head hidden 20.5 s in a longer stretch. The way down and Tower B's lift NOT looked at. Surf shop: the lens goes out by the door after him (fcamLeaveStep), 0 s hidden. Palms of LA fade like home's trees (laPalmRows): hidden 0.8 -> 0.4 s in the lastreet scene. The picture at 2460 s itself did not come again in the short scene (palm.x.js), old build or new.
+4. BUG-669: a patch of 12 clumps (FLOWER_PATCH, js/sitedata.js), looked at from three sides, about 65 s in all. Played once to its end.
+
+The cause behind several: the orbit controls keep a lens 4 u away (controls.minDistance) and push a nearer one back, through walls. laCamClose() for every close lens of the trip.
+
+## The 128 s of "Arriving in Los Angeles" (asked by the coordinator's other machine)
+Not a new game against a farm save: laTrip.overBridge, a coin toss each trip. Straight out 41 s, over the footbridge 129 s; places noted every 5 s, never the same twice. He walks, he waits for nothing.
+
+## NOT done: for Camera #9 (list agreed with the coordinator, 2026-12-29)
+1. Ride there, 142.5 s: he sits by the rails with no car round him. By the log it is under the tunnel's black (it lifts from 142.9 s); play-check hides that black unless run with --ui, and its fade runs on real time, not on the play's clock. Not SEEN under the black: check it, or draw the train in that moment too.
+2. In the tunnel the car's floor has patches of sunlight while the windows are black (ride there 143 to 145 s; ride home 95.6 to 97.6 s). Not begun.
+3. The black wedge through the car's end wall on bends (js/latrain.js; Camera #9 may cure it itself): ride home 94.6 and 126.5 s, ride there 102.5 and 133.5 s, seed 23. It looks like the other car's gangway box (M.under, 0.5 x 1.9); not proven.
+4. The ride home once more, a picture every 0.5 s, after the 77.6 s cure (home.x.js).
+5. BUG-670 (the burnt-out post by the Ferris wheel, Medium, hour 10); play-check --sight on ten scenes beside the trial; frame times High and Low (laPalmRows adds every LA palm to what fcamRowLook goes through twice a second); smoke; both builds (build:site is good, build:web not run).
+6. Small: ride there at 2.0 s the platform hides him about 0.2 s as he turns to go. The lift's way down and Tower B's lift not looked at.
+The footbridge stays as often as it is (coordinator).
+
+## Tests
+54 files round the camera, LA, bundle-load and guard-names: 591 of 592, the one (follow-tree-fade) lacked a function in its cut-out, passes now. New: tests/train-lens.test.js (3). The other 500 files that affected-tests picks against fix/fresh-eyes: 4328 of 4335 pass (at the head with the mended test). The 7 are all in tests/line-floor1.test.js (pallet truck, pair and tug "in gearDed") and fail the same way, with the same places, on ef3b672c7 without any of this work: not cured, for the owner of the circuit board line.
+
+---
+
 # Camera and cards #7 (2026-12-29), on fix/fresh-eyes. READ FIRST. For whoever comes next
 
 ## 1. BUG-646, bursts of shader building

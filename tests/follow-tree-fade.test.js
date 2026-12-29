@@ -10,7 +10,7 @@ it('the tree between the lens and him fades, crown and trunk together, the rest 
     crown.setMatrixAt(i, m); trunk.setMatrixAt(i, m); crown.setColorAt(i, new THREE.Color(0.5, 0.6, 0.7)); }
   scene.add(crown, trunk); scene.updateMatrixWorld(true);
   const before = [Array.from(crown.instanceMatrix.array), Array.from(trunk.instanceMatrix.array)];
-  const ctx = vm.createContext({ THREE, scene, window: { KELO_ROWS: [[crown, trunk]] }, console, Map, WeakMap, performance: { now: () => ctx.t }, t: 1000, fcamOpened: new Map(), fcamMeshes: new Map(), fcamNear: [], EXPLORE_ARM_AXES: [], fcamLook() {},
+  const ctx = vm.createContext({ THREE, scene, window: { KELO_ROWS: [[crown, trunk]] }, console, Map, WeakMap, performance: { now: () => ctx.t }, t: 1000, fcamOpened: new Map(), fcamMeshes: new Map(), fcamNear: [], EXPLORE_ARM_AXES: [], fcamLook() {}, fcamCast: () => Infinity,   // (nothing solid ahead of him)
     fcamView: { p: { x: 0, y: 2, z: 0 } }, camera: { fov: 56, aspect: 16 / 9 }, fcamPivot: { x: 0, y: 2, z: 6 }, state: {}, keloGroup: { position: { x: 0, y: 0, z: 6 }, rotation: { y: 0 } } });
   const K = [...src.matchAll(/^const (FCAM_FADE\w+)[^\n]*/gm)].map(q => q[0]).join('\n');
   vm.runInContext('var fcamAtWork = () => false;' + K + '\nfunction fcamMeshHit(c, o, d, a, b) { const x = c.box; for (let t = a; t < b; t += 0.05) { const X = o.x + d.x * t, Y = o.y + d.y * t, Z = o.z + d.z * t; if (X > x[0] && X < x[3] && Y > x[1] && Y < x[4] && Z > x[2] && Z < x[5]) return t; } return Infinity; }\n' + src.slice(from, to) + '\nthis.F = { fcamFades, fcamFadeStep, fcamRowOut };', ctx);

@@ -1,0 +1,121 @@
+do:walkToNetNodeAndLookUp
+do:forkliftFetchPoCrate
+do:fuelDepotRefuel
+do:doReadyDeed
+do:useItemFor
+do:goToSleep
+do:researchMedium
+do:learnConstellation
+do:sitByCampfire
+do:photoBrowse
+do:runBatchPlant
+do:pickUpMail
+do:setUpPrinter
+do:buildProject
+do:makerIdeaFromInternet
+do:practiseSkill
+do:returnVehicleHome
+do:researchIce
+do:studyWildlife
+machine:msla
+machine:sls
+machine:dmls
+machine:ebm
+machine:avid60120
+machine:laguna
+machine:haasvs1
+machine:haasvs3
+machine:glassstudio
+garage:tires mixer
+garage:oil excavator
+garage:engine pickup
+trip:snowmobile
+trip:rowboat
+trip:scooter
+drive:KX308 excavator
+drive:tracked asphalt paver wi
+farm:field till
+farm:field orchardspray
+farm:field mow
+farm:field bale
+farmland:drain
+garage to the end:engine truck
+round:combine
+round:big tractor
+round:pickup
+round:dump truck
+round:tractor and spreader
+project:doghouse
+shape:chop a tree
+own:getStuckInSnow
+walk:post_office
+walk:couch
+walk:weld
+walk:garden
+walk:shoreline
+walk:mountain_peak
+walk:museum
+walk:workshop
+round:Stand-up electric scoote
+round:concrete mixer truck
+round:low-loader: a heavy-haul
+round:farm bigtractor
+round:farm tractor with spreader
+round:farm compact with tiller
+round:farm compact with digger
+round:farm compact with airblast
+round:farm tractor with baler
+trip:snowmobile to anywhere
+trip:helicopter to mountain
+trip:mixer to mountain
+trip:farm tractor to anywhere
+garage:battery dump truck
+garage:battery KX308 excavator
+garage:engine KX308 excavator
+garage:oil concrete mixer truck
+garage:battery concrete mixer truck
+garage:engine concrete mixer truck
+fuel:motor grader with a 14 f
+garage:brakes mountain bike
+own:choreOnMyOwn
+own:paintOnMyOwn
+own:shapeTheValleyOnMyOwn
+do:pourConcrete pad
+do:paveRoad
+deed:think
+deed:overlook
+farm2:rake
+farm2:bale round
+farm2:bale square
+farm2:cultivate
+farm2:open the drip
+farm2:bed the stalls
+farm2:dead hens
+farm2:calving pen
+farm2:unload, dry and mill
+farm2:haul grain to sell
+farm2:coop:tend
+farm2:shed:sharpen
+farmland:drain with later tries
+la place:sunsetThreads
+la place:casaLuz
+la place:motors
+la place:foodStalls
+la place:iceCream
+la place:bikeRental
+la place:carousel
+la place:pierObs
+la place:pierTackle
+la place:beach
+la place:casting
+la place:backlot
+la place:officeTower
+la place:plaza
+la place:bank
+la place:park
+la place:stationBridge
+la:shop:sunsetThreads
+la:shop:casaLuz
+la:shop:pacificSurf
+la:coast:iceCream
+la:city:officeTower

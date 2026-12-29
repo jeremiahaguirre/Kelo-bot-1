@@ -72,3 +72,12 @@ Not a fault by my look: 8956 the block by the cafe door is a thing on the floor 
 | 13570, 15280 | cafe door | a thin yellow-green bar level in the air behind him | unknown | yes |
 | 14976 | road (-48,-6) | a red glow on his back, one picture | unknown | yes |
 Repeats: lawn floor 13610, 14262, 14658, 14906, 15454; scooter dock 14006, 14064; stands on Pass Road 12968, 14110, 15366.
+## seed 7, 15750 to 18320 s (15:45 to 17:10): mostly the known ones again (NetNode's computer 16 more times; its step, the scooter dock, green ball, soup)
+| second | place | what | whose | seen |
+|---|---|---|---|---|
+| 18204 to 18252 | garden (-11,6) | dark veil and a post over the picture, 50 s (as the red one at 13338) | camera | see below |
+| 16288, 16314, 17598, 17624 | lake | the serpent's head at the other end 2 s later | water | log of helper |
+| 16346 | cafe | sits 30 s at the empty table, card "Off to the lakeshore" | card, mind | no |
+| 16736 | NetNode | out for Pass Road, back in from the step, out again at 16764 | mind | log |
+| 16378 | cafe | floor is gravel for one picture as he leaves (the same cure as NetNode's floor) | camera | see below |
+| 17856 | lake | walks in to the top of his head, stands 4 s, out again | mind | no |

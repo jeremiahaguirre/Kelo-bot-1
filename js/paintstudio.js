@@ -196,6 +196,7 @@ async function researchMedium(medium, originLabel = 'Learning to Paint') {
       const m = PAINT_MEDIA[medium];
       if (!m || paintKnows(medium)) return false;
       if (state.isBusy || state.isBrowsing || state.isBuilding || state.isPracticing || state.isSleeping) return false;
+      if (typeof netLater === 'function' && netLater('medium:' + medium, () => researchMedium(medium, originLabel))) return false;
       state.isBusy = true;
       state.isBrowsing = true;
       try {

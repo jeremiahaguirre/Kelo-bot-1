@@ -77,7 +77,7 @@ function groundworkReady(key, context = 'Shaping the valley', { quiet = false, j
         if (!quiet) {
           state.speechBubble = `I don't really know the right way to go about ${job.title}. I'll research it at NetNode before I start.`;
           renderAllUI();
-          doWhenFree(() => researchJob(key), { key: 'research-job:' + key });
+          doWhenFree(netKeep(() => researchJob(key)), { key: 'research-job:' + key });
         }
         return false;
       }
@@ -122,6 +122,7 @@ async function researchJob(key, originLabel = 'Researching the Right Way') {
       const job = GROUND_JOBS[key] ? { ...GROUND_JOBS[key] } : null;
       if (!job || jobKnown(key)) return false;
       if (state.isBusy || state.isBrowsing || state.isBuilding || state.isPracticing || state.isSleeping) return false;
+      if (typeof netLater === 'function' && netLater('job:' + key, () => researchJob(key, originLabel))) return false;
       state.isBusy = true;
       state.isBrowsing = true;
       try {

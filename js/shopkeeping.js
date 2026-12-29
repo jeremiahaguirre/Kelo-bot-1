@@ -934,6 +934,7 @@ async function listForSale(c, price, description, originLabel = 'Working on His 
       const shop = ensureShop();
       if (shop.listings.length >= MAX_LISTINGS || kindCount(c.kind) >= def.cap) return false;
       const firstTime = !shop.builtAt;
+      if (typeof netLater === 'function' && netLater('shop', () => tendShop())) return false;
       state.isBusy = true;
       state.isBrowsing = true;
       try {

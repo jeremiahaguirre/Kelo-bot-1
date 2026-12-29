@@ -15,12 +15,13 @@ function activityCoolingDown(key) {
       const until = state.activityCooldowns && state.activityCooldowns[key];
       // No cooldown is longer than half an hour: one ending later than an hour from now was saved under a
       // clock that has since been set back, and would block the activity until the clock caught up
-      return Boolean(until && Date.now() < until && until - Date.now() < 60 * 60 * 1000);
+      // (a pastime's rest is longer, PURSUIT_REST_MS: the same guard, with its own length)
+      return Boolean(until && Date.now() < until && until - Date.now() < (/^did:/.test(key) ? PURSUIT_REST_MS + 60000 : 60 * 60 * 1000));
     }
 
 // May he try this kind of activity now?
 function canTry(key) {
-      if (activityCoolingDown(key)) return false;
+      if (activityCoolingDown(key) || pursuitResting(pastimeOf(key)) || (key === 'browse' && netResting())) return false;
       // Not the same failing plan again while nothing has changed (js/outcomes.js)
       if (typeof outcomeCanTry === 'function' && !outcomeCanTry(key)) return false;
       const lastTwo = recentActivities.slice(-2);
@@ -39,12 +40,15 @@ function coolDownActivity(key, ms = ACTIVITY_COOLDOWN_MS) {
 // of them: by day he set up his telescope as a skill, as a hobby and as a favourite in turn, saw nothing and picked it again,
 // 143 times in 8 hours. So a pastime also rests under its own name, whichever way he came to it and however it ended. Only what
 // he picks by himself asks for it: a visitor's wish, a goal and the AI's decision do not.
-const PURSUIT_REST_MS = 30 * 60 * 1000;      // (an hour of his day)
+const PURSUIT_REST_MS = 90 * 60 * 1000;      // (three hours of his day: at half an hour he rowed six times and flew three times in one evening, BUG-704)
+// The kinds of activity that are a pastime themselves, by the name it rests under (a practice row and a trip on the lake are the same boat)
+const PASTIMES = { campfirestory: 'campfirestory', boat: 'ride:boat', balloon: 'ride:balloon', stargaze: 'stargaze', wade: 'wade', ice: 'ice', snowman: 'snowman', fire: 'fire' };
+function pastimeOf(key) { return PASTIMES[key] || ''; }
 function pursuitOf(c) {
       if (!c) return '';
       const h = c.hobby || (c.style && c.name ? c : null);
       if (c.telescope || (h && typeof hobbyPurpose === 'function' && hobbyPurpose(h) === 'stargaze')) return 'stargaze';
-      return h ? 'hobby:' + h.name : c.vehicle ? 'ride:' + c.key : '';
+      return h ? 'hobby:' + h.name : c.vehicle ? 'ride:' + (c.kind || c.key) : '';
     }
 function pursuitDone(p) { if (p) coolDownActivity('did:' + p, PURSUIT_REST_MS); }
 function pursuitResting(p) { return Boolean(p) && activityCoolingDown('did:' + p); }
@@ -53,6 +57,36 @@ function pursuitOpen(p) {
       if (pursuitResting(p)) return false;
       return p !== 'stargaze' || typeof worldNow !== 'function' || worldNow().isNight;
     }
+
+// --- One sitting at NetNode (BUG-704) ----------------------------------------------------------------------
+// He set off to NetNode about ninety times a day: each thing he thought of looking up was a walk there of its own, thirteen kinds of them. Now, once he has
+// been, the place rests like a pastime: what he thinks of meanwhile goes on a list, and the next sitting does the list one after another, in his chair.
+// What the task in hand waits for (js/agenda.js agendaWorking) or a visitor asks goes at once, and he does the list while he is there.
+const NET_LIST_MAX = 12, NET_ASKED_MS = 10 * 60 * 1000;
+const netList = [];                          // { key, fn }: this session only, as the free queue
+let netUrgent = 0, netVisitorAt = -Infinity;
+function netSitting() { const v = typeof interiorVisitNow !== 'undefined' ? interiorVisitNow : null; return Boolean(v && v.key === 'cyber' && v.readyAt && !v.leaving); }
+function netResting() { return !netSitting() && pursuitResting('netnode'); }
+function netVisitorAsked() { netVisitorAt = Date.now(); }
+function netHurry() { return netUrgent > 0 || (typeof agendaWorking !== 'undefined' && Boolean(agendaWorking)) || (Date.now() >= netVisitorAt && Date.now() - netVisitorAt < NET_ASKED_MS); }
+// Start a look-up that goes at once
+function netAtOnce(fn) { netUrgent++; try { return fn(); } finally { netUrgent--; } }
+// A look-up that is put off a moment (doWhenFree) stays as urgent as it was when he thought of it
+function netKeep(fn) { return netHurry() ? () => netAtOnce(fn) : fn; }
+// Asked first thing by every look-up. True: it is on the list, he does not set off now
+function netLater(key, fn) {
+      if (netHurry() || !netResting()) return false;
+      if (!netList.some(j => j.key === key)) { netList.push({ key, fn }); if (netList.length > NET_LIST_MAX) netList.shift(); }
+      return true;
+    }
+// The next of the list: in his chair, or when it is time to go there again
+function netListGo() {
+      if (!netList.length || netResting() || !keloIsFree()) return false;
+      const job = netList.shift();
+      try { Promise.resolve(job.fn()).catch(e => console.warn('A look-up failed:', e)); } catch (e) { console.warn('A look-up failed:', e); }
+      return !keloIsFree();
+    }
+if (typeof perfEvery === 'function') perfEvery(1000, () => { if (netList.length && netSitting()) netListGo(); });
 
 // Run an activity and judge how it went: a reason string ('needs-tools', 'getting-ready'...) means it's
 // blocked for a while; false/null means it simply didn't start, so a short pause.
@@ -77,6 +111,7 @@ function tryActivity(key, fn) {
           if (typeof noteBlockedActivity === 'function') noteBlockedActivity(key, r);
         }
         else if (r === false || r === null) coolDownActivity(key, QUICK_COOLDOWN_MS);
+        else pursuitDone(pastimeOf(key));
       }).catch(() => coolDownActivity(key, QUICK_COOLDOWN_MS));
       return result;
     }

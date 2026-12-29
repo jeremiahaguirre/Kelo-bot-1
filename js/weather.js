@@ -620,6 +620,7 @@ async function firstLookAtIce(originLabel) {
 
 async function researchIce(originLabel = 'Reading About Ice') {
       if (state.isBusy || state.isBrowsing || state.isBuilding || state.isPracticing || state.isSleeping) return false;
+      if (typeof netLater === 'function' && netLater('ice', () => researchIce(originLabel))) return false;
       state.isBusy = true;
       state.isBrowsing = true;
       try {

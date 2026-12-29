@@ -37,13 +37,13 @@ function pbSubjects() {
       const now = readyNow();
       const out = [];
       const add = (text, cat, extra = {}) => { if (text) out.push({ text: String(text).slice(0, 70), cat, ...extra }); };
-      readyDeedsNow().forEach(d => add(d.about, 'deed', { deed: d, w: now.isNight && d.key === 'stars' ? 1.6 : 1.1 }));
-      if (typeof GOAL_SPOTS !== 'undefined') GOAL_SPOTS.forEach(s => add(s.place, 'place', { deed: pbLookRound(s), w: 0.9 }));
+      readyDeedsOpen().forEach(d => add(d.about, 'deed', { deed: d, w: now.isNight && d.key === 'stars' ? 1.6 : 1.1 }));
+      if (typeof GOAL_SPOTS !== 'undefined') GOAL_SPOTS.map(s => ({ s, d: pbLookRound(s) })).filter(o => readyOpen(o.d)).forEach(o => add(o.s.place, 'place', { deed: o.d, w: 0.9 }));
       (state.concepts || []).slice(0, 6).forEach(c => add(`the idea of "${c.name}"`, 'idea', { revisit: c, w: 0.8 }));
       (state.webHistory || []).slice(0, 4).forEach(h => h && h.query && add(keloTopicName(String(h.query).toLowerCase().replace(/^what is\s+/, '')), 'topic', { w: 0.9 }));
       (state.hobbies || []).forEach(h => add(`my ${String(h.name).toLowerCase()}`, 'hobby', { w: 0.7 }));
       (typeof goalsOpen === 'function' ? goalsOpen() : []).forEach(g => add(pbPlanName(g.title), 'plan', { w: 1.2, goal: g }));
-      return out;
+      return out.filter(s => s.deed || readyOpen({ key: 'think', about: s.text }));   // (a thought he has only just had rests too)
     }
 
 function pbChooseSubject() {

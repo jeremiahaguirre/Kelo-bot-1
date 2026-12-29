@@ -300,7 +300,7 @@ function farm2YearSummary(year) {
 async function farm2Learn(v) {
       // (the chore lock marks him busy; learning at NetNode wants him free)
       state.isPracticing = false;
-      const ok = await learnToUse(v.name, 'Learning the Farm Machines');
+      const ok = await netAtOnce(() => learnToUse(v.name, 'Learning the Farm Machines'));
       state.isPracticing = true;
       const rule = knowHowRule(v.name);
       return ok || (rule && state.knowHow[rule.key]) ? true : { type: 'skill', label: `learning to drive the ${farmPlain(v.name)}` };

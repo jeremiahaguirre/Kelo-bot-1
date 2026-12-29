@@ -1072,6 +1072,7 @@ function upgradePlansTick() {
 async function codeAnUpgrade(originLabel = 'Coding an Upgrade', given = null) {
       if (upgradeSessionRunning || state.isBusy || state.isBuilding || state.isPracticing || state.isSleeping) return false;
       if ((state.worldUpgrades || []).length >= MAX_WORLD_UPGRADES && !given) return 'full';
+      if (typeof netLater === 'function' && netLater('upgrade', () => codeAnUpgrade(originLabel, given))) return false;
       upgradeSessionRunning = true;
       try {
         directKeloToActivity('cyber', 'Sat down at a NetNode terminal to code an upgrade for my world.', originLabel);
@@ -1361,7 +1362,7 @@ document.addEventListener('click', e => {
   const t = e.target && e.target.closest ? e.target : null;
   if (!t) return;
   if (t.closest('[data-upg-code-now]')) {
-    codeAnUpgrade('Owner Asked for Upgrade');
+    netAtOnce(() => codeAnUpgrade('Owner Asked for Upgrade'));
     if (typeof showToast === 'function') showToast('⌨️ Kelo-1 is heading to NetNode to code an upgrade');
     return;
   }

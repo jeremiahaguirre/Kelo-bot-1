@@ -20,6 +20,10 @@ function weldAndPlace(creation, placeLabel = state.customPlaceName, resuming = f
       if (!workshopRunning) runWorkshop();
     }
 
+// The piece of his that is not welded yet: planned and waiting for wire, gas or gear, or under way. While there is one he thinks up no new one by himself
+// (he planned 14 to 19 of them a day and welded none, BUG-706); what a visitor asks for is taken on all the same
+function weldPlanOpen() { const j = (state.pendingBuilds || []).find(j => j && j.creation && !j.creation.welded); return j ? j.creation : null; }
+
 // A finished piece of art (a print, a glass ornament, a maker piece) goes to the Museum in his hands: the
 // same queue as a welded sculpture, already made, so it survives a reload and he carries it in himself
 function museumCarryLater(creation) {

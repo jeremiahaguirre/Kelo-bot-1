@@ -61,6 +61,22 @@ function readyDeedsNow() {
       const now = readyNow();
       return READY_DEEDS.filter(d => !d.when || d.when(now));
     }
+// What he does by himself rests after he has done it (js/loopguard.js): sitting by the lake, the ripples and the ice are the same shore. With everything
+// at rest he goes back to what he did longest ago
+const READY_REST = { 'shore-sit': 'shore', 'shore-ripples': 'shore', 'shore-ice': 'shore', stars: 'shore' };
+function readyRestName(deed) { return 'deed:' + (READY_REST[deed.key] || (deed.key === 'think' ? 'think:' + String(deed.about).toLowerCase() : deed.key)); }
+function readyOpen(deed) { return typeof pursuitResting !== 'function' || !(pursuitResting(readyRestName(deed)) || (deed.key === 'think' && activityCoolingDown('thinking'))); }
+function readyDeedsOpen() {
+      const all = readyDeedsNow(), open = all.filter(readyOpen);
+      if (open.length || !all.length) return open;
+      const until = d => (state.activityCooldowns || {})['did:' + readyRestName(d)] || 0;
+      return [all.slice().sort((a, b) => until(a) - until(b))[0]];
+    }
+function readyDone(deed) {
+      if (typeof pursuitDone !== 'function') return;
+      pursuitDone(readyRestName(deed));
+      if (deed.key === 'think') coolDownActivity('thinking', 30 * 60 * 1000);   // (an hour of his day between two thoughts of standing still)
+    }
 function readyDeed(key) { return READY_DEEDS.find(d => d.key === key) || null; }
 // "Sitting by the lake" inside a sentence
 function readyDoing(deed) { return deed.title[0].toLowerCase() + deed.title.slice(1); }
@@ -105,6 +121,7 @@ if (typeof perfEvery === 'function') perfEvery(500, idleCardTick);
 // Do one: he walks there, turns to it, does it, and it is written down once it is done. what: the diary's words (js/procbrain.js)
 async function doReadyDeed(deed, originLabel = 'Own Whim', what = '') {
       if (!deed || !keloIsFree()) return false;
+      if (originLabel !== 'Asked') readyDone(deed);   // (taken up, however it ends: a way that is shut is not tried again at once)
       if (deed.visit) { directKeloToActivity(deed.visit, deed.say, originLabel); return true; }
       state.isBusy = true;
       try {

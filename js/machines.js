@@ -836,7 +836,7 @@ function machineReady(key, job = {}, { quiet = false, context = 'Workshop' } = {
         if (!quiet) {
           state.speechBubble = `I've never used the ${def.name}. I'll read up on how it's really done at NetNode before I touch it.`;
           renderAllUI();
-          doWhenFree(() => researchMachine(key), { key: 'research-machine:' + key });
+          doWhenFree(netKeep(() => researchMachine(key)), { key: 'research-machine:' + key });
         }
         return false;
       }
@@ -909,6 +909,7 @@ async function researchMachine(key, originLabel = 'Reading Up on a Machine') {
       const def = WORKSHOP_MACHINES[key];
       if (!def || machineKnown(key)) return false;
       if (state.isBusy || state.isBrowsing || state.isBuilding || state.isPracticing || state.isSleeping) return false;
+      if (typeof netLater === 'function' && netLater('machine:' + key, () => researchMachine(key, originLabel))) return false;
       state.isBusy = true;
       state.isBrowsing = true;
       try {
@@ -1767,7 +1768,7 @@ function takeWorkshopAsk() {
       if (!workshopAsks.length || workshopJobRunning) return false;
       if (state.isBusy || state.isBuilding || state.isPracticing || state.isSleeping || state.isCollectingMail) { setTimeout(takeWorkshopAsk, 8000); return false; }
       const ask = workshopAsks.shift();
-      if (!machineKnown(ask.key)) { researchMachine(ask.key, 'A Visitor Asked'); workshopAsks.unshift(ask); setTimeout(takeWorkshopAsk, 20000); return true; }
+      if (!machineKnown(ask.key)) { netAtOnce(() => researchMachine(ask.key, 'A Visitor Asked')); workshopAsks.unshift(ask); setTimeout(takeWorkshopAsk, 20000); return true; }
       // Not ready yet (its supplies were just asked for): keep the ask and try again later, for about a day
       if (!machineReady(ask.key, ask.job, { context: 'A visitor asked', quiet: ask.tries > 0 })) {
         ask.tries = (ask.tries || 0) + 1;
@@ -1835,7 +1836,7 @@ function renderWorkshopBrain() {
               if (wsIsOutsideShop(key) && typeof makerShopLearn === 'function') {
                 makerShopLearn(key, {}, 'Learning a Shop');
               } else if (WORKSHOP_MACHINES[key]) {
-                doWhenFree(() => researchMachine(key, 'Requested by Human'), { key: 'research-machine:' + key });
+                doWhenFree(() => netAtOnce(() => researchMachine(key, 'Requested by Human')), { key: 'research-machine:' + key });
               }
               if (typeof showToast === 'function') showToast(`📘 Kelo-1 will learn ${wsIsOutsideShop(key) ? makerShopName(key) : (WORKSHOP_MACHINES[key] ? WORKSHOP_MACHINES[key].name : key)} when free`);
             } else if (act === 'run') {

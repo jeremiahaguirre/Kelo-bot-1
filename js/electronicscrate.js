@@ -136,7 +136,7 @@ function lineFirstBoard(next) {
 function lineBoardStep() {
       const w = state.workshop, q = lineRecord() && w.line.first && !lineNext() && (w.queue || []).find(e => e.machine === 'pcbline' && e.status === 'queued' && e.priority === 'high');
       if (!q || (typeof workshopJobRunning !== 'undefined' && workshopJobRunning) || wsMachineTaken('pcbline')) return false;
-      if (!machineKnown('pcbline')) return () => researchMachine('pcbline', 'The first circuit board');
+      if (!machineKnown('pcbline')) return () => netAtOnce(() => researchMachine('pcbline', 'The first circuit board'));
       const miss = missingSupplies(WORKSHOP_MACHINES.pcbline, q.job || {});
       if (miss.length) return miss.every(supplyAwaited) ? false : () => { requestSupplies(WORKSHOP_MACHINES.pcbline, miss, 'The first circuit board'); return 'needs-materials'; };
       return () => workshopOnMyOwn({ key: 'pcbline', job: q.job || {}, queueId: q.id });

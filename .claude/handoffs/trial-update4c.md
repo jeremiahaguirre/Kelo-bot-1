@@ -1,4 +1,15 @@
-# Update 4 join #9 (2026-12-29), branch trial/update4c. No PR, no AI lines
+# Update 4 join #9 (2026-12-29), branch trial/update4c. No PR, no AI lines. HANDED OVER to #10
+Follow GEMINI.md section 3 Blender rules and 4.5 owners.
+TESTED SHA 6a742aa48. After it only handoffs, final.sh, scripts/all-jobs*.cjs. Everything named so far is joined: every-job, fresh-eyes2, every-job2, cab-skins2, la-check2.
+## Next, for join #10, in this order
+Set up as "Next, for join #9" below says (build live and this branch, tools to t4). Never write the end of a sha from memory: git rev-parse.
+1. fix/whole-roads, when named, a merge of its own: affected tests (base = the tip before), both builds, smoke, six saves (three at a time, 4 to 6 min), then points 4 and 5 of "Next, for join #9": every round, trip, drive and fuel entry ENDS (drive:mountain bike is still lost, round:heavy wrecker is home since cab-skins2), quarry:shift, towed tools level on the ramp. A background run ends after TWO HOURS: parts of at most 40 min.
+2. Then fix/every-job3 and fix/cab-skins3. From cab-skins3 on LIVE is counted again with the new checker (see "THE CHECKER WAS BLIND"); until then no long comparisons of touches.
+3. Not played or not to the end: farm:from the start; farmland:fence and farm2:haul square bales (left running on join #9's machine, it writes the results here and pushes, if it still can); farmland:grade again without the fields' soil on bare land; machine:pcbmill, pcbline and laser with prep 'line'.
+4. final.sh: the steps jobs, trips and saves were tried with one or ten items; frames NOT (empty machine; WAYS=ab1 AREAS=town). After all joins list the entries again (all-jobs.cjs --list 1) and put new ones into the shortest part.
+5. The hay way behind the pasture (point 6 below) and BUG-693 (excavator through the stones at the drain) are for driving, after whole-roads.
+Jeremiah has NOT answered yet: the lens inside the LA train, the bicycle stand, the LA pictures of la-check2. Each is a merge of its own.
+Tools new here: scripts/all-jobs.cjs STORE=<file> XJ=<file> (a play from an old save: bikesave.js, bikesave2.js), trace3.js and trace4.js (who touches what at which step, frame by frame), fence.js, fl.sh (LA's frame time, two builds), cmp.py. To test while a run of your own goes on: kill -STOP its process tree, kill -CONT after; not for frame times at High (memory).
 Live = origin/main 17d5c698a, ours 4cc103075 (code of 8dfbd6ac4). LA on, seed 7.
 ## THE CHECKER WAS BLIND (coordinator, 2026-12-29 11:26 UTC; found by Cab skins #6, cured on fix/cab-skins3, not joined yet)
 js/solid.js and scripts/solid-page.js let things pass by pieces of their names (pasture fences "meadow", the paver's screed "reed", every seat "sea", drains "rain", the mixer's tank, smoked lids), on both builds. NO count of touches in this file, old or new, holds them. After its join LIVE is counted again with the new checker; old and new counts are never compared. Until then no long comparisons of touches: what counts now is whether a job ends.
@@ -9,8 +20,6 @@ trial-update4c/final/: part1.txt to part4.txt (191, 123, 121, 118 entries, all 5
 foot30-4cc103075.json: 29 good on both, none slower; pcbmill "not-ready" on both (not set up in the prepared game). He touches 30.68 s, live 30.34. More than live: woodshop 7.61 (7.11, floor 3 at (34.6,-38.2)), haasvs1 0.10 (0; 5 cm, body__steel at (36.9,-49.9)), solar panels 8.86 (8.80, the ladder he carries): not cured, not looked at.
 Indoors: machine: migtig, plasma, altmill, pcbmill, glassstudio, haasvs1, sls, woodshop, avid4896; do: cookAMeal, goToSleep, putAwayItems; walk: bed, storehouse, museum.
 Outdoors: do: mowTheLawn, cleanTheSolarPanels, stargaze, goFishing, wadeIntoLake, sitByCampfire, waterPlants, buildSnowmanActivity, pickUpMail, digAt, clearTheSnow; walk: garden, cafe, mountain_peak; shape:chop a tree.
-## The ten long farm entries: RUNNING in parts (dL, on 4cc103075; all-jobs goes on from results.json, but a run that is killed leaves "PAGE" entries: take them out first)
-So far, ours: harvest true 1064 s (live 1250.6), grade true 2871.6, clear 3434.7, drain 5531.7, lane 1732, fence still at it at 6000 (live not played yet).
 ## Joined: fix/every-job 083479cc5 = a31dafeb8. TESTED SHA
 121 affected files (base 51bbc9f) pass, both builds, smoke 0, live's six saves nothing lost, 0 page errors, all machines clear. No save with a worn bicycle was loaded in the browser: tests/maintenance has it, and maintClearStale and maintCovered leave bicycles out.
 Small find, as on live: "Pacific Motors electric bike" counts as with engine and oil (garageNoEngine looks for "motor" in the name).
@@ -35,13 +44,6 @@ haasvs1 0.10 to 0 s (js/cnc.js). Woodshop 7.61 to 0.70 s (live 7.11): the rule t
   d. spray booth, he at (26.65,-36.64) to (26.65,-36.69): the turntable's edge, setting the piece down after the clamps and at the start of "Finishing it in the spray booth", 0.3 to 0.4 s together, 4 cm.
 ## The long farm entries on 4cc103075 beside live (long-farm-4cc103075.json): no loss where both are played
 harvest 1064 / 1251 s, grade 2872 / 2868, clear 3435 / still at it at 6000, drain 5532 / 5549, lane 1732 / 1897; fence still at it on BOTH at 6000. He touches: 0.07 / 16.17, 0.60 / 1.19, 12.61 / 9.08 (all of it climbing into the bulldozer, with Cab skins #6), 0 / 1.83, 1.28 / 29.81. Vehicles: grade 2.53 / 2.37: the check's own fault, on both: the soil sheets (farmSoil:f3) of fields it had laid out and taken off the list again lay there still; prep 'farmbare' lays out none now (scripts/all-jobs-list.cjs), to be played. Drain 8.6 / 11.63: the excavator through the stones shoved out north of the farm (farmStones, z -351, x 395, 449, 503, 558, 613), live the same: a find, NOT cured. Lane 0 / 3.43. NOT played: farm:from the start, farm2:haul square bales, the fence to its end. A background run ends after two hours: play them one by one.
-## In work (coordinator, 08:29 UTC)
-1. Touches: see above.
-2. machine:pcbmill was "not-ready" on both: a new game's circuit board line is not in its place. scripts/all-jobs-list.cjs now has prep 'line' for pcbline, pcbmill, laser (all of the line placed before the Workshop is built). NOT played yet.
-3. farmland:fence once to its end on both, with a high cap.
-4. final.sh: jobs step tried with ten entries, runs to its end. trips, saves (TRIPS=v1a, SAVES=X=1) and frames (WAYS=ab1 AREAS=town) NOT tried yet. says-nothing.txt: 29 entries that prove nothing, with Every job #2.
-What is next: "Next, for join #9" below.
-
 # Before: Update 4 join #8 (2026-12-29), branch trial/update4c. No PR, no AI lines
 Live = origin/main (js of 07d72f324, BUG-645 in). TESTED SHA: the commit "The welding helmet's post out of the aisle" (below); 42d5e53 before it. LA on, seed 7.
 ## Done

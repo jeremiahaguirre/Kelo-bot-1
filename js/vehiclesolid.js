@@ -392,7 +392,9 @@ function vsInDrawn(body, pad = 0) {
         // (the bands the planners count this box in, over what it stands on. It stands some centimetres higher or lower than the ground right
         // under the box, and that alone put the mixer's mirrors, 1.67 u up, in the band of a 1 m railing: held there for good on a way planned
         // over it, BUG-527. In a band the plan does not have, what is drawn there is asked for its true height)
-        const sure = b.own === undefined ? bits : bits & vsBands(b.y0 - b.own, b.y1 - b.own);
+        // (up on the rail bridge over the rail or Pass Road: the squares there may be those of the ground under it. The grader stood on the deck held by the abutment's
+        // face, 13 u below its blade: up there the shapes alone tell)
+        const sure = typeof railBridgeAboveGround === 'function' && railBridgeAboveGround(b.x, b.z) ? 0 : b.own === undefined ? bits : bits & vsBands(b.y0 - b.own, b.y1 - b.own);
         for (let u = Math.floor((b.x - ex) / VS_CELL), u1 = Math.floor((b.x + ex) / VS_CELL); u <= u1; u++) for (let v = Math.floor((b.z - ez) / VS_CELL), v1 = Math.floor((b.z + ez) / VS_CELL); v <= v1; v++) {
           const i = Math.floor(u / VS_N), j = Math.floor(v / VS_N);
           if (i !== ti || j !== tj) { ti = i; tj = j; T = vsTile(i, j); }

@@ -82,12 +82,13 @@ test('his look at a wall is a short one when there is another way, a thing that 
   const still = await told(), door = await told((w, wall) => { wall.userData.solidDoor = true; }), stirred = await told((w, wall) => { w.ctx.solid.recs.get(wall).list.forEach(r => { r.moved = 990; }); }), car = await told((w, wall) => { wall.userData.solidMover = true; });
   assert.ok(still >= 2 && still <= 4.5, `a wall ${still} s`); for (const s of [door, stirred, car]) assert.ok(s >= 8.5, `may go: ${s} s`);
 });
-test('the card: waiting for what, another way only once he walks it, and the job\'s own words after it', () => {
+test('the card: waiting for what, another way only when it is another, and the job\'s own words as soon as he goes on', () => {
   const run = outside(); run(`wayOut.card = ''; state.moodTitle = 'Walking to the pier'; wayCard(wayOut, 'wait', { x: 0, z: 0 })`); assert.equal(run('state.moodTitle'), 'Waiting: the way to the pier is shut');
-  run('wayCardFrame(wayOut)'); assert.match(run('state.moodTitle'), /^Waiting/); run('state.botPos.x += 1; wayCardFrame(wayOut)'); assert.equal(run('state.moodTitle'), 'Walking to the pier: taking another way');
-  run('wayCardOff(wayOut)'); assert.equal(run('state.moodTitle'), 'Walking to the pier');
+  run('wayCardFrame(wayOut)'); assert.match(run('state.moodTitle'), /^Waiting/); run('state.botPos.x += 1; wayCardFrame(wayOut)'); assert.equal(run('state.moodTitle'), 'Walking to the pier');
+  run(`state.moodTitle = 'In Pacific Surf Co.'; wayCard(wayOut, 'wait', null, { key: 'la-station', name: 'LA Station' })`); assert.equal(run('state.moodTitle'), 'Waiting: the way to Pacific Surf Co. is shut'); run('wayCardOff(wayOut)');
+  run(`wayCard(wayOut, 'other')`); assert.equal(run('state.moodTitle'), 'In Pacific Surf Co.: taking another way'); run('wayCardOff(wayOut)');
   run(`state.moodTitle = 'Oiling the lathe'; wayCard(wayOut, 'wait', { x: WORKSHOP_SITE.x, z: WORKSHOP_SITE.z })`); assert.equal(run('state.moodTitle'), 'Waiting: the way to the Workshop is shut'); run('wayCardOff(wayOut)');
-  run(`wayCard(wayOut, 'wait', null, { name: 'North building' })`); assert.equal(run('state.moodTitle'), 'Waiting: the way inside the north building is shut');
+  run(`wayCard(wayOut, 'wait', null, { key: 'north-building', name: 'North building' })`); assert.equal(run('state.moodTitle'), 'Waiting: the way inside the north building is shut');
 });
 test('d) a job begun without tryActivity is kept too, and comes first after the game was closed: with what it was given, his own thing by its place in his state', async () => {
   const run = outside(); run(`var got = []; delete state.wayKept; state.belongings = [{ id: 'b7', name: 'kite' }]; wayJob = null; keloHolds.clear();
@@ -104,4 +105,9 @@ test('d) a task of his agenda (farm, quarry, roads) goes on as that task, also a
 });
 test('a chore\'s time stands still while the way is shut', async () => {
   const run = outside(); run(`var D = 1e12; Date.now = () => D; var on = 40; keloSeeingTo = () => on > 0; setTimeout = f => { D += 10000; on--; if (on < 0) state.botPos = { x: -30, z: 20 }; Promise.resolve().then(f); return 0; }; var r = choreGo(-30, 20);`); assert.equal(await run('r'), true);
+});
+test('the small assembly bay\'s sawhorses and cart are known to his way inside: none leads nearer to them than his body', () => {
+  const run = outside(); const C = JSON.parse(run(`JSON.stringify(wsObstacles(1).filter(c => c.station === 'smallAssembly'))`));
+  for (const [x, z] of [[-5.9, 3.7], [-6.4, 5.5], [-5.4, 5.5], [-4.65, 2.8]]) assert.ok(C.some(c => Math.hypot(c.x - x, c.z - z) <= c.r + 0.01), `${x},${z}`);
+  assert.ok(!C.some(c => Math.hypot(c.x + 5.9, c.z - 4.6) < c.r + 0.3), 'he can still stand between the two');
 });

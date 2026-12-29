@@ -214,7 +214,8 @@ const WORKSHOP_STATIONS = {
     foot: [[-1.1, 1.15, -0.46, 0.46], [1.22, 4.45, -0.45, 0.45]] },   // (the bench; the steel one with the drill press, saws, notcher and vise: js/benchtools.js, js/metalbench.js)
   assembly: { local: { x: -5.9, z: 4.6 }, floor: 1, rotY: 0, size: { w: 17, d: 12.7 }, label: 'Hangar build bay 1', world: { x: 33.1 - 2.7, z: -16.5 - 1.85 } },
   assembly2: { local: { x: -5.9, z: 4.6 }, floor: 1, rotY: 0, size: { w: 7.0, d: 3.6 }, label: 'Hangar build bay 2', world: { x: 33.1 - 7.6, z: -16.5 + 6.5 } },
-  smallAssembly: { local: { x: -5.9, z: 4.6 }, floor: 1, rotY: 0, size: { w: 3.4, d: 4.6 }, label: 'Small-parts assembly bay' },
+  smallAssembly: { local: { x: -5.9, z: 4.6 }, floor: 1, rotY: 0, size: { w: 3.4, d: 4.6 }, label: 'Small-parts assembly bay',
+    foot: [[-0.5, 0.5, -1.05, -0.75], [-0.5, 0.5, 0.75, 1.05], [0.95, 1.55, -2.0, -1.6]] },   // (its two sawhorses and the parts cart: no way knew of them, and he walked up to one on his way to the stairs until he touched it)
   electronics: { local: { x: 2.86, z: -1.0 }, floor: 2, rotY: -Math.PI / 2, size: { w: 2.4, d: 1.2 }, label: 'Electronics bench' },
 };
 
@@ -2536,7 +2537,7 @@ function wsObstacles(floor) {
       if (floor === 1) {
         // The deck columns, the high bay's edge, the stations
         for (let z = -WS_IN.z + 1.45; z < WS_IN.z - 0.4; z += 3.5) out.push({ x: -3.8, z, r: 0.35 });
-        ['weld', 'bench'].forEach(k => out.push(...wsStationCircles(k)));
+        ['weld', 'bench', 'smallAssembly'].forEach(k => out.push(...wsStationCircles(k)));
         // The back wall between the shop and the wing, open at door 4
         const sd = WS_WING.doors.shop;
         for (let x = -WS_IN.x; x <= WS_IN.x; x += 0.5) if (Math.abs(x - sd.x) > sd.w / 2 - 0.2) out.push({ x, z: -WORKSHOP_SITE.d / 2, r: 0.32, wall4: true });

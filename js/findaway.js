@@ -15,8 +15,8 @@ let wayLookAt = 0;
 // Where he is on his way to, for the card: the building he is in, what the job itself says ("Walking to ..."), or the place at the goal
 function wayPlaceName(to, site) {
       const the = n => (/^(The |the |[A-Z]\S* & )/.test(n) ? n : `the ${n}`);
-      if (site && site.name) return the(site.name.replace(/^(North|Garage) /, m => m.toLowerCase()));
-      const m = /^(?:Walking|Going|On (?:his|my) way) to (?:the )?([^:.]{2,40})/.exec(String(state.moodTitle || '')); if (m) return the(m[1]);
+      if (site && site.name && !/^la-/.test(site.key)) return the(site.name.replace(/^(North|Garage) /, m => m.toLowerCase()));
+      const m = (site ? /^(?:Walking to|Going to|On (?:his|my) way to|In|At) (the )?([^:]{2,40})/ : /^(?:Walking to|Going to|On (?:his|my) way to) (the )?([^:]{2,40})/).exec(String(state.moodTitle || '')); if (m && m[2] !== 'Los Angeles') return (m[1] || '') + m[2];   // (site: in LA, where the card says "In Pacific Surf Co.")
       if (!to) return '';
       let name = '', d = 9;
       const look = (n, x, z, w = 0, l = 0) => { const q = Math.hypot(Math.max(0, Math.abs(to.x - x) - w / 2), Math.max(0, Math.abs(to.z - z) - l / 2)); if (q < d) { d = q; name = n; } };
@@ -29,7 +29,7 @@ function wayPlaceName(to, site) {
 function wayCard(H, what, to = null, site = null) {
       if (!H.card || state.moodTitle !== H.card) H.title = String(state.moodTitle || '');
       const n = what === 'wait' ? wayPlaceName(to, site) : '', t = H.title;
-      const c = (what === 'wait' ? `Waiting: the way ${!n ? '' : site ? `inside ${n} ` : `to ${n} `}is shut` : `${t.slice(0, 46)}${t ? ': ' : ''}taking another way`).slice(0, 80);
+      const c = (what === 'wait' ? `Waiting: the way ${!n ? '' : site && !/^la-/.test(site.key) ? `inside ${n} ` : `to ${n} `}is shut` : `${t.slice(0, 46)}${t ? ': ' : ''}taking another way`).slice(0, 80);
       if (what === 'wait') { const p = wayHere(); H.px = p.x; H.pz = p.z; }
       H.kind = what; wayCardNow = H;
       if (c === H.card && state.moodTitle === c) return;   // (said already)
@@ -38,8 +38,8 @@ function wayCard(H, what, to = null, site = null) {
     }
 function wayIn() { return typeof indoorTrip !== 'undefined' && indoorTrip.active && indoorTrip.site || null; }
 function wayHere() { return typeof indoorTrip !== 'undefined' && indoorTrip.active && indoorTrip.pos ? indoorTrip.pos : state.botPos; }
-// (he has set off again after a wait: then, and not before, the card says so)
-function wayCardFrame(H) { if (H.card && H.kind === 'wait') { const p = wayHere(); if (Math.hypot(p.x - H.px, p.z - H.pz) > 0.6) wayCard(H, 'other'); } }
+// (he has set off again after a wait: the card has the job's own words again. Another way it says only of one that is another: wayTry, laGoTo)
+function wayCardFrame(H) { if (H.card && H.kind === 'wait') { const p = wayHere(); if (Math.hypot(p.x - H.px, p.z - H.pz) > 0.6) wayCardOff(H); } }
 function wayCardOff(H) { if (H.card && state.moodTitle === H.card) { state.moodTitle = H.title; if (typeof renderAllUI === 'function') renderAllUI(); } H.card = ''; }
 // May what stops him go away by itself? A door, somebody, what moved a moment ago, a vehicle with its engine on. Not: a wall, a crate, a parked
 // machine. That he looks at for a moment (WAY.GLANCE_MS) and goes another way; js/solid.js solidTripWatch waited nine seconds before anything

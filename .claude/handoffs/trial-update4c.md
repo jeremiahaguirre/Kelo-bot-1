@@ -8,7 +8,7 @@ Indoors: machine: migtig, plasma, altmill, pcbmill, glassstudio, haasvs1, sls, w
 Outdoors: do: mowTheLawn, cleanTheSolarPanels, stargaze, goFishing, wadeIntoLake, sitByCampfire, waterPlants, buildSnowmanActivity, pickUpMail, digAt, clearTheSnow; walk: garden, cafe, mountain_peak; shape:chop a tree.
 ## The ten long farm entries: RUNNING in parts (dL, on 4cc103075; all-jobs goes on from results.json, but a run that is killed leaves "PAGE" entries: take them out first)
 So far, ours: harvest true 1064 s (live 1250.6), grade true 2871.6, clear 3434.7, drain 5531.7, lane 1732, fence still at it at 6000 (live not played yet).
-## Joined: fix/every-job 083479cc5 = a31dafe5f. TESTED SHA
+## Joined: fix/every-job 083479cc5 = a31dafeb8. TESTED SHA
 121 affected files (base 51bbc9f) pass, both builds, smoke 0, live's six saves nothing lost, 0 page errors, all machines clear. No save with a worn bicycle was loaded in the browser: tests/maintenance has it, and maintClearStale and maintCovered leave bicycles out.
 Small find, as on live: "Pacific Motors electric bike" counts as with engine and oil (garageNoEngine looks for "motor" in the name).
 What is next: "Next, for join #9" below.

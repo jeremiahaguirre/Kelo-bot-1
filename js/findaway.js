@@ -8,7 +8,7 @@
 //   - only shut for WAY.LONG_MS he may do something else: the job is kept (state.wayKept) and comes first again as soon as there is a way.
 // The wheel has rules of its own (js/driving.js).
 const WAY = { AGAIN_MS: 3000, SLOW_MS: 6000, LONG_MS: 5 * 60000, NEAR: 1.2, LOOK_MS: 15000 };
-const wayOut = { on: false, x: 0, z: 0, since: 0, last: 0, until: 0, n: 0, bare: null, title: '', card: '', skip: null, look: null, looked: -1e9 };   // outside
+const wayOut = { on: false, x: 0, z: 0, since: 0, last: 0, until: 0, n: 0, bare: null, title: '', card: '', skip: null, look: null, looked: -1e9, near: 0 };   // outside
 let wayOther = 0;          // (> 0: the caller of this walk has another way and is told at once)
 let wayJob = null;         // what he is at: { key, fn } (js/loopguard.js tryActivity)
 let wayLookAt = 0;
@@ -27,7 +27,7 @@ function wayWaiting() { return wayOut.on && !state.riding; }   // (whoever waits
 // A walk outside that ends with no way: true, he stays with it. false: as near as that is there, or nothing he is on an errand for
 function wayHold(why, now = performance.now()) {
       const H = wayOut, t = state.targetPos, p = state.botPos;
-      if (why !== 'no-path' && why !== 'stuck' || state.riding || state.isSleeping || !wayAtWork()) return false;
+      if (why !== 'no-path' && why !== 'stuck' || state.riding || state.isSleeping || !wayAtWork() && !(H.since && H.n && Math.hypot(H.x - t.x, H.z - t.z) <= 0.3)) return false;   // (once he waits he stays with it, whatever took the busy flag away)
       const d = Math.hypot(t.x - p.x, t.z - p.z);
       if (d <= WAY.NEAR || typeof keloArrivedAt === 'function' && keloArrivedAt(t, 0.3)) { wayLetGo(); return false; }
       if (H.skip && now - H.skip.at < 60000 && Math.hypot(H.skip.x - t.x, H.skip.z - t.z) < 0.3) return false;
@@ -55,10 +55,13 @@ function wayStands(now = performance.now()) {
       // at every try it took him, before a wall in the open, for shut in, and he went through that wall)
       if (H.n > 1 && !H.look && now - H.looked > 15000 && typeof solidWayOutSteps === 'function') { H.looked = now; const p = state.botPos; H.look = solidWayOutSteps({ x: p.x, z: p.z }, keloFloorAt(p.x, p.z), []); }
       if (H.look) { const t0 = performance.now(); let r; do r = H.look.next(); while (!r.done && performance.now() - t0 < 1); if (!r.done) return true; H.look = null; if (r.value && r.value.through) solidShutIn(state.botPos); }
+      // (what stands near him is looked at anew a moment before the way is planned: is it gone, or somewhere else?)
+      if (now > H.until - 800 && H.near !== H.until) { H.near = H.until; wayLook(state.botPos); }
       if (now < H.until) return true;
       H.on = false; currentPathKey = '';
       return false;
     }
+function wayLook(p) { if (typeof solidLookAnew !== 'function') return; solidLookAnew(p.x, p.z); if (typeof solidYard !== 'undefined') { solidYard.from = null; solidYard.job = null; } }
 function wayBare(to) {
       const keep = worldObstacles, part = currentPathPartial;
       try { worldObstacles = keep.filter(o => !o.drawn && !o.parkedMachine); findPath({ x: state.botPos.x, z: state.botPos.z }, to); return !currentPathPartial; }
@@ -87,6 +90,7 @@ function wayTripStands(trip, now = performance.now()) {
       // (shut in on every side in LA, looked at twice: js/lalife.js laTurnBack lets him out, as before)
       if (A.look) { const t0 = performance.now(); let r; do r = A.look.next(); while (!r.done && performance.now() - t0 < SOLID.PLAN_MS); if (r.done) { A.look = null; A.shut = Boolean(r.value && r.value.through); } }
       if (now >= A.until) return false;
+      if (now - (A.near || 0) > 1000) { A.near = now; wayLook(trip.pos); }
       if (now - (A.step || 0) < 250) return true;
       A.step = now;
       const q = trip.path[0], d = Math.hypot(q.x - trip.pos.x, q.z - trip.pos.z) || 1, k = Math.min(1, 0.6 / d), to = { x: trip.pos.x + (q.x - trip.pos.x) * k, z: trip.pos.z + (q.z - trip.pos.z) * k }, m = solidMove(trip.pos, to, trip.pos.y);
@@ -96,6 +100,8 @@ function wayTripStands(trip, now = performance.now()) {
 // (there, or on another errand: the card says the job's own words again)
 function wayFrame() {
       const H = wayOut, t = state.targetPos, p = state.botPos;
+      // (standing still the look round everything goes at a thirtieth of its pace, js/solid.js solidFrame: a wall long gone was one to him for 40 s and more)
+      if ((H.on || typeof indoorTrip !== 'undefined' && indoorTrip.anew) && typeof solidScanFrame === 'function') solidScanFrame(0.4);
       if (H.since && !H.on && t && p && (Math.hypot(H.x - t.x, H.z - t.z) > 0.3 || Math.hypot(t.x - p.x, t.z - p.z) <= WAY.NEAR || typeof keloArrivedAt === 'function' && keloArrivedAt(t))) wayLetGo();
       if (typeof indoorTrip !== 'undefined' && indoorTrip.anew && !indoorTrip.path) wayTripDone(indoorTrip);
     }

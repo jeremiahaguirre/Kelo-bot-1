@@ -21,7 +21,7 @@ test('a) something in his way with room beside it: round it and there', async ()
 test('c) shut from side to side for 20 s: he waits beside it, his card says another way, and goes on the moment it is gone', async () => {
   const w = world(), wall = w.add(60, 3, 0.3, 0, 0); w.look(); w.go(3); await w.run(20);
   assert.equal(w.R.end, null); assert.ok(w.ctx.indoorTrip.pos.z < -0.4, 'on his side of it'); assert.equal(w.ctx.state.moodTitle, 'Fetching the plank: taking another way');
-  w.ctx.scene.remove(wall); w.look(); await w.run(12); assert.equal(w.R.end, 'there');
+  w.ctx.scene.remove(wall); await w.run(12);   // (he sees by himself that it is gone) assert.equal(w.R.end, 'there');
 });
 test('d) shut for two minutes the walk is still his; only past WAY.LONG_MS is its caller told, and it never went through', async () => {
   const w = world(); w.add(60, 3, 0.3, 0, 0); w.look(); w.go(3); await w.run(120); assert.equal(w.R.end, null); await w.run(w.ctx.WAY.LONG_MS / 1000); assert.equal(w.R.end, 'given up'); assert.ok(w.ctx.indoorTrip.pos.z < -0.4);

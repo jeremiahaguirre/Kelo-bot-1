@@ -681,6 +681,7 @@ async function laShopVisit(shopId, wantId = null) {
     }
 // Out again, his purchase in his hands (into his bag at the door), back along the aisle
 async function laShopLeave(shop, S, back, bought) {
+      if (laWorld && laWorld.places && laWorld.places[shop.id]) laLeaving(laWorld, shop.id);
       const hereL = laShopToLocalInv(shop, laHere());
       const out = back.length ? back.filter(v => !v.start).reverse() : [{ x: shop.entryIn.x, z: hereL.z }];
       await laWalkLocal([...out.map(v => S(v.x, v.z)), S(shop.entryIn.x, shop.entryIn.z)]);

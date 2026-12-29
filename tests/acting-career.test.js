@@ -57,6 +57,7 @@ function makeStudioCtx(opts = {}) {
     function laFace(y) { indoorTrip.rotY = y; }
     async function laWait() { if (laTrip.abort) throw new Error('aborted'); }
     globalThis._tweens = 0;
+    function laLeaving() {}
     async function laTween(ms, fn) {
       if (laTrip.abort) throw new Error('aborted');
       globalThis._tweens++;

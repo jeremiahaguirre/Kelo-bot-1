@@ -1357,18 +1357,36 @@ function laLemonadeCup() {
     }
 // The ice cream in its paper cup: the cup stands on the table before him and he eats out of it with its wooden spoon (he lifted the whole cup to his
 // mouth). Gives what clears the cup away again
+const LA_SPOON = { long: 0.11, every: 4.6 };   // m; s a spoonful
 async function laCupAndSpoon(tb) {
       const at = new THREE.Vector3(tb.x + LA_ORIGIN.x, 1.08, tb.z - 0.42 + LA_ORIGIN.z), cup = carriedObject; if (!cup) return null;
       await new Promise(done => { setCarriedObject(null, 0, { to: at.clone(), placed: done }); setTimeout(done, 4000); });
       if (typeof keloHandoffSettled === 'function') await keloHandoffSettled();
       const u = 1.6, ice = [], wood = []; cup.traverse(o => { const n = (o.isMesh && o.material && o.material.name) || ''; if (/mint|chip/.test(n)) ice.push([o, o.scale.y]); else if (/spoon/.test(n)) wood.push(o); });
-      const spoon = new THREE.Group(), mat = new THREE.MeshStandardMaterial({ color: 0xcc9e66, roughness: 0.8 }), stick = new THREE.Mesh(new THREE.BoxGeometry(0.009 * u, 0.0016 * u, 0.07 * u), mat), blade = new THREE.Mesh(new THREE.CylinderGeometry(0.0095 * u, 0.0095 * u, 0.0016 * u, 18), mat);
-      const dab = new THREE.Mesh(new THREE.SphereGeometry(0.0085 * u, 12, 8), new THREE.MeshStandardMaterial({ color: 0xa8ebcc, roughness: 0.55 })); blade.scale.z = 1.4; blade.position.z = 0.043 * u; dab.scale.y = 0.6; dab.position.set(0, 0.004 * u, 0.043 * u);
-      spoon.add(stick, blade, dab); spoon.traverse(o => { if (o.isMesh) o.layers.enable(LA_LAYER); }); spoon.userData.itemName = 'Wooden spoon'; spoon.userData.ownSize = true;
-      wood.forEach(o => { o.visible = false; });
-      setCarriedObject(spoon, 0, { from: at.clone().setY(1.2) }); if (typeof keloHandoffSettled === 'function') await keloHandoffSettled();
-      spoon.userData.sip = k => { ice.forEach(([o, s]) => { o.scale.y = s * (1 - 0.6 * k); }); if (k >= 1) dab.visible = false; };
-      return () => { if (cup.parent && cup !== carriedObject) keloHandoffStow(cup); };
+      const L = LA_SPOON, spoon = new THREE.Group(), mat = new THREE.MeshStandardMaterial({ color: 0xcc9e66, roughness: 0.8 }), stick = new THREE.Mesh(new THREE.BoxGeometry(0.009 * u, 0.002 * u, L.long * u), mat), blade = new THREE.Mesh(new THREE.CylinderGeometry(0.011 * u, 0.011 * u, 0.002 * u, 18), mat);
+      const dab = new THREE.Mesh(new THREE.SphereGeometry(0.0105 * u, 12, 8), new THREE.MeshStandardMaterial({ color: 0xa8ebcc, roughness: 0.55 })); stick.position.z = L.long * u / 2; blade.scale.z = 1.4; blade.position.z = L.long * u; dab.scale.y = 0.7; dab.position.set(0, 0.006 * u, L.long * u);
+      spoon.name = 'la-spoon'; spoon.add(stick, blade, dab); spoon.traverse(laSeen); spoon.visible = false; scene.add(spoon);
+      // (the cup's ice, the way there and back: down into it, up to his mouth, a moment there, down again. His hand goes there; the spoon lies in it and
+      // points at what it is going to, turned after his arm is where it goes)
+      const ran = keloClock(), M = new THREE.Vector3(), T = new THREE.Vector3(), H = new THREE.Vector3(), dir = new THREE.Vector3(), Z = new THREE.Vector3(0, 0, 1), ease = k => { k = Math.max(0, Math.min(1, k)); return k * k * (3 - 2 * k); };
+      let left = 1, full = false; const reachR = new THREE.Vector3(), dip = at.clone(); dip.y += 0.1 * u * 0.6;
+      const reach = () => {
+        const t = (ran() / 1000) % L.every, up = ease((t - 1.0) / 0.8) * (1 - ease((t - 2.5) / 0.8)); full = t > 0.9 && t < 2.3;
+        keloMouth.getWorldPosition(M); const y = keloGroup.rotation.y, fx = Math.sin(y), fz = Math.cos(y);
+        M.x += fx * 0.05; M.z += fz * 0.05; T.copy(dip); if (t < 0.9 || t > 3.3) T.x += Math.sin(t * 5) * 0.03; T.y -= 0.03 * (1 - left);
+        T.lerp(M, up); T.y += 0.05 * Math.sin(Math.PI * up);
+        // (his hand: to the right of the cup and over it; before his chin, a little to the right)
+        const side = 0.09 + 0.03 * up, ahead = -0.07 + 0.19 * up; reachR.set(T.x + fz * side + fx * ahead, T.y + 0.17 - 0.29 * up, T.z - fx * side + fz * ahead);
+        return { l: null, r: reachR };
+      };
+      const lay = () => {
+        spoon.visible = true; dab.visible = full && left > 0; keloRightHand.localToWorld(H.set(0, -KELO_PALM, 0.02)); 
+        spoon.position.copy(H); dir.copy(T).sub(H); if (dir.lengthSq() < 1e-6) return; spoon.quaternion.setFromUnitVectors(Z, dir.normalize());
+      };
+      wood.forEach(o => { o.visible = false; }); setKeloReach(reach, 10 * 60000, { held: true }); laWorld.ticks.push(lay);
+      const sip = k => { left = 1 - k; ice.forEach(([o, s]) => { o.scale.y = s * (1 - 0.6 * k); }); };
+      const clear = () => { clearKeloReach(reach); const i = laWorld ? laWorld.ticks.indexOf(lay) : -1; if (i >= 0) laWorld.ticks.splice(i, 1); if (spoon.parent) spoon.parent.remove(spoon); [stick, blade, dab].forEach(o => o.geometry.dispose()); mat.dispose(); dab.material.dispose(); wood.forEach(o => { o.visible = true; }); if (cup.parent && cup !== carriedObject) keloHandoffStow(cup); };
+      return { sip, clear };
     }
 // Pier Lemonade Stand: fresh-squeezed lemonade for hydration + happiness
 async function laPierLemonade(W) {
@@ -1589,9 +1607,9 @@ async function laEatIceCream(W) {
       laFace(0);
       indoorTrip.pos.x = seat.x + LA_ORIGIN.x; indoorTrip.pos.z = seat.z + LA_ORIGIN.z; indoorTrip.pos.y = LA_CURB + 0.06 + 0.69 - (KELO_LEG_Y - KELO_THIGH_R);
       indoorTrip.pose = () => keloAction('sit');
-      const clear = it.id === 'bi-mint' ? await laCupAndSpoon(tb) : null;
+      const cup = it.id === 'bi-mint' ? await laCupAndSpoon(tb) : null;
       state.speechBubble = 'Cold! Sweet! Perfect.';
-      try { await laEatIt(it.name, { seated: true, drink: it.id === 'bi-float', key: 'la.snack', t0, lines: ['Before it melts…', it.id === 'bi-mint' ? 'Mm, mint.' : it.id === 'bi-float' ? 'Fizzy!' : 'Mm, strawberry.'], done: () => laEatTreat(it) }); } finally { if (clear) clear(); }
+      try { await laEatIt(it.name, { seated: true, drink: it.id === 'bi-float', key: 'la.snack', t0, cup, lines: ['Before it melts…', it.id === 'bi-mint' ? 'Mm, mint.' : it.id === 'bi-float' ? 'Fizzy!' : 'Mm, strawberry.'], done: () => laEatTreat(it) }); } finally { if (cup) cup.clear(); }
       indoorTrip.pose = null;
       indoorTrip.pos.x = before.x + LA_ORIGIN.x; indoorTrip.pos.z = before.z + LA_ORIGIN.z; indoorTrip.pos.y = LA_CURB;
       await laWait(1200);
@@ -2540,6 +2558,7 @@ async function laGoSurfing(W) {
         laFace(laSurferYaw(0, 1));
         await laWait(500);
         await laBodySurfSession(t0);
+        laLeaving(W, 'beach'); state.speechBubble = 'That was good. Salt water in every joint.';
         // back up the sand to where he came down
         await laWalkLocal([
           ...way.slice().reverse(),

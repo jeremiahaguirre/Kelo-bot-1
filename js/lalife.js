@@ -214,10 +214,12 @@ async function laLife(resume = false) {
             laState().resume = { at: Date.now(), wantActivity: act.key, place: laLifeNow.at };
             if (typeof savePersistentBrainState === 'function') savePersistentBrainState();
           }
+          let said = '';
           laLifeNow.arrivedInAct = false;
           laLifeNow.inAct = true;
           try {
             const outcome = await act.run(laWorld);
+            said = state.speechBubble;
             // Multi-stop activities can decline credit after reaching an intermediate stop.
             if (laLifeNow.arrivedInAct && outcome !== false) {
               done++;
@@ -229,7 +231,9 @@ async function laLife(resume = false) {
             else { console.warn('LA activity', act.key, e); await laTurnBack(e, act.key, act.place || (laLifeNow.at !== 'station' && laLifeNow.at)); }
           } finally { laLifeNow.inAct = false; }
           if (laLifeNow.stop) break;
+          // (what he said there is not said on, all the way to the next place)
           if (!laLifeNow.errand) await laWait(1500);
+          if (said && state.speechBubble === said) state.speechBubble = '';
         }
       } finally {
         laLifeNow.running = false;

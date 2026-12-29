@@ -1,18 +1,345 @@
-=== day
-5000 s of the game's clock watched; loading 34 s, playing 443 s; 4 jumps, 3 long stands, 0 page errors
-real ms: game 252041 pictures 101746 n 200
+--out /tmp/claude-0/s/646922915241/scratchpad/day/day --do /tmp/claude-0/s/646922915241/scratchpad/day/day.x.js --game 5000 --every 12 --size 480x300 --level balanced --hour 9 --seed 7 --day 200 --mode follow --site /tmp/claude-0/s/646922915241/scratchpad/site5 --sight
+0.0s 9:00 126.7,0.0,-67.9 Going to the station
 0.1 NOTE start food 70 water 80 energy NaN wallet 300.00
+12.1s 9:00 121.7,0.0,-25.1 Going to the station
+24.1s 9:00 121.9,2.9,-43.0 Buying a ticket
+36.1s 9:01 122.5,2.9,-65.8 Buying a ticket
+48.1s 9:01 122.7,2.9,-70.7 Waiting for the train
+60.1s 9:02 121.1,3.0,-62.0 Waiting for the train
+72.1s 9:02 121.1,3.0,-62.0 Waiting for the train
+84.1s 9:02 116.0,3.0,-62.0 Waiting for the train
+96.1s 9:03 117.1,2.7,-93.1 On the train to LA
+108.0s 9:03 151.2,9.8,-320.1 On the train to LA
+120.0s 9:04 152.0,10.2,-784.2 On the train to LA
+132.0s 9:04 154.7,10.0,-1403.6 On the train to LA
 135.2 JUMP 12312.39 flat 15.64 high, from 190.8,-1497.2 to 12368.0,322.4 riding - | On the train to LA
-141.4 JUMP 0.82 flat 0.00 high, from 12368.0,322.4 to 12368.0,321.5 riding - | On the train to LA
-287.8 NOTE in LA food 69 water 78 energy NaN wallet 300.00
-485.2 STOOD 152 s at 12173.0,222.2 | At Pacific Motors
-671.6 STOOD 150 s at 12173.0,222.2 | At Pacific Motors
-1228.3 NOTE leaves leaving-la did coast:beach stroll shop:motors motors:lounge motors:lounge stroll
-1408.4 JUMP 12315.64 flat 15.64 high, from 12365.9,344.4 to 188.8,-1498.0 riding - | Going home
-1409.6 JUMP 1.72 flat 0.00 high, from 188.8,-1498.0 to 188.2,-1496.4 riding - | Going home
-1488.7 NOTE home food 65 water 71 energy NaN wallet 300.00 bag was empty unstored 1
-1488.7 NOTE ledger 
-1488.7 DONE home
-1595.5 KELO SAYS I want to think about the 3D printer for a bit.
-1658.1 STOOD 66 s at 16.0,8.7 | Carrying his new 3D printer to the Workshop
-1788.7 NOTE after 5 minutes at home: unstored nothing belongings Stack of Valley–LA train ticket stubs, Stand-up electric scooter
+141.5 JUMP 0.82 flat 0.00 high, from 12368.0,322.4 to 12368.0,321.5 riding - | On the train to LA
+144.0s 9:04 12361.6,-4.8,260.8 On the train to LA
+156.0s 9:05 12323.5,0.1,123.4 On the train to LA
+159.8 CARD 323.5,0.30,120.3 Arriving in Los Angeles | empty | "Next stop, Los Angeles."
+168.0s 9:05 12319.1,0.3,123.4 Arriving in Los Angeles
+180.0s 9:06 12312.5,0.3,130.6 Arriving in Los Angeles
+192.0s 9:06 12294.0,0.3,127.7 Arriving in Los Angeles
+204.0s 9:06 12302.3,0.2,115.2 Arriving in Los Angeles
+216.0s 9:07 12289.6,5.4,115.2 Arriving in Los Angeles
+228.0s 9:07 12277.1,9.0,111.9 Arriving in Los Angeles
+240.0s 9:08 12260.3,9.0,111.9 Arriving in Los Angeles
+252.0s 9:08 12243.5,9.0,111.9 Arriving in Los Angeles
+264.1s 9:08 12235.7,6.1,105.7 Arriving in Los Angeles
+276.1s 9:09 12233.5,1.8,107.9 Arriving in Los Angeles
+288.0 CARD 240.9,0.15,115.0 Calling a Kuber to Pacific Surf Co. | empty | "Calling a free Kuber to Pacific Surf Co.!"
+288.0 DOES stroll from stationBridge
+288.0 NOTE in LA food 69 water 78 energy NaN wallet 300.00
+288.1s 9:09 12241.0,0.1,115.0 Calling a Kuber to Pacific Surf Co.
+300.1s 9:10 12245.0,0.1,113.1 Calling a Kuber to Pacific Surf Co.
+312.1s 9:10 12245.0,0.1,113.1 Calling a Kuber to Pacific Surf Co.
+324.1s 9:10 12245.0,0.1,113.1 Calling a Kuber to Pacific Surf Co.
+331.5 CARD 247.6,-0.28,114.8 In a Kuber to Pacific Surf Co. (about 17s) | empty | "Free Kuber ride to Pacific Surf Co.!"
+336.1s 9:11 12254.4,-0.3,156.4 In a Kuber to Pacific Surf Co. (about 46s)
+348.1s 9:11 12254.4,-0.3,171.9 In a Kuber to Pacific Surf Co. (about 45s)
+360.1s 9:12 12186.2,-0.3,187.5 In a Kuber to Pacific Surf Co. (about 38s)
+372.1s 9:12 12099.2,-0.3,133.1 In a Kuber to Pacific Surf Co. (about 28s)
+384.1s 9:12 12099.2,-0.3,60.0 In a Kuber to Pacific Surf Co. (about 24s)
+396.1s 9:13 12045.2,-0.3,37.7 In a Kuber to Pacific Surf Co. (about 17s)
+408.1s 9:13 11852.8,-0.3,37.7 In a Kuber to Pacific Surf Co. (about 7s)
+415.0 CARD -166.2,-0.28,76.7 Getting out of the Kuber at Pacific Surf Co. | empty | "Free Kuber ride to Pacific Surf Co.!"
+420.1s 9:14 11831.3,0.1,74.8 Getting out of the Kuber at Pacific Surf Co.
+420.5 CARD -168.7,0.15,74.7 Walking to Pacific Surf Co. | empty | "Thanks, Kuber!"
+432.1s 9:14 11762.4,-0.0,56.1 Walking to Pacific Surf Co.
+437.5 CARD -242.8,0.15,77.1 At Pacific Surf Co. | empty | "Pacific Surf Co.!"
+440.0 CARD -242.8,0.15,77.1 Renting a surfboard | empty | "Pacific Surf Co.!"
+444.1s 9:14 11763.8,0.2,77.1 Renting a surfboard
+455.8 CARD -221.0,0.20,79.6 Renting a surfboard | empty | "One surfboard rental, please!"
+456.1s 9:15 11779.0,0.2,79.6 Renting a surfboard
+462.8 CARD -218.8,0.20,85.1 Renting a surfboard | holds A surfboard | "One surfboard rental, please!"
+468.1s 9:15 11779.7,0.1,85.0 Renting a surfboard
+480.1s 9:16 11769.3,0.2,82.3 Renting a surfboard
+489.0 CARD -241.5,0.15,77.1 Heading to the surf | holds A surfboard | "Time to catch a wave!"
+492.1s 9:16 11742.4,-0.0,77.1 Heading to the surf
+504.1s 9:16 11721.9,0.1,116.6 Heading to the surf
+516.1s 9:17 11707.5,-0.1,147.3 Heading to the surf
+528.1s 9:17 11640.3,-0.4,147.3 Heading to the surf
+539.5 CARD -412.7,-0.60,147.3 Waxing the surfboard | empty | "Time to catch a wave!"
+540.1s 9:18 11587.3,-1.3,147.3 Waxing the surfboard
+542.3 CARD -412.7,-0.60,147.3 Waxing the surfboard | empty | "A bit of wax, so I don’t slip."
+552.1s 9:18 11587.3,-0.7,147.3 Waxing the surfboard
+552.8 CARD -412.7,-0.60,147.3 Strapping on the leash | empty | "A bit of wax, so I don’t slip."
+563.3 CARD -412.7,-0.60,147.3 Heading to the surf | empty | "A bit of wax, so I don’t slip."
+563.5 CARD -412.7,-0.60,147.3 Heading to the surf | holds A surfboard | "A bit of wax, so I don’t slip."
+564.1s 9:18 11587.3,-1.3,147.3 Heading to the surf
+570.3 CARD -418.9,-0.65,147.3 Wading in with the board | holds A surfboard | "A bit of wax, so I don’t slip."
+576.0s 9:19 11570.1,-1.3,147.3 Wading in with the board
+577.5 CARD -432.3,-1.59,147.3 Wading in with the board | empty | "A bit of wax, so I don’t slip."
+579.8 CARD -431.3,-0.47,147.9 Paddling out | empty | "Out past where they break. Long, even strokes."
+588.0s 9:19 11549.0,-0.1,157.6 Paddling out
+600.0s 9:20 11525.4,-0.4,192.4 Paddling out
+600.3 CARD -474.8,-0.43,193.1 Paddling out to the white water | empty | "Out past where they break. Long, even strokes."
+612.0s 9:20 11494.7,1.1,221.0 Paddling out to the white water
+616.8 CARD -515.5,-0.49,230.3 Waiting for white water | empty | "Out past where they break. Long, even strokes."
+617.3 CARD -516.7,-0.47,230.9 Paddling for the white water | empty | "Here it comes!"
+620.8 CARD -515.4,0.04,233.5 Riding the white water on his belly | empty | "Here it comes!"
+624.0s 9:20 11502.1,0.1,238.0 Riding the white water on his belly
+628.3 CARD -478.6,0.01,243.6 Riding the white water on his belly | empty | "All the way in! Again!"
+629.0 CARD -476.9,0.11,244.1 Paddling back in | empty | "All the way in! Again!"
+636.0s 9:21 11529.2,-0.5,229.4 Paddling back in
+648.0s 9:21 11538.4,-0.3,195.7 Paddling back in
+660.0s 9:22 11552.6,-0.5,156.8 Paddling back in
+669.5 CARD -434.3,-1.80,148.4 Wading out with the board | holds A surfboard | "All the way in! Again!"
+672.0s 9:22 11570.4,-1.3,147.6 Wading out with the board
+683.0 CARD -412.7,-0.60,147.3 Shaking off the water | empty | "All the way in! Again!"
+684.0s 9:22 11587.3,-0.8,147.3 Shaking off the water
+688.3 CARD -412.7,-0.60,147.3 Taking off the leash | empty | "All the way in! Again!"
+696.0s 9:23 11587.5,-1.1,148.2 Taking off the leash
+701.3 CARD -412.7,-0.60,147.3 Bringing the board back | empty | "All the way in! Again!"
+701.5 CARD -412.7,-0.60,147.3 Bringing the board back | holds A surfboard | "All the way in! Again!"
+708.0s 9:23 11602.7,-0.7,147.3 Bringing the board back
+720.0s 9:24 11669.9,-0.2,147.3 Bringing the board back
+732.0s 9:24 11721.9,0.1,147.2 Bringing the board back
+744.0s 9:24 11721.9,0.1,85.3 Bringing the board back
+756.0s 9:25 11758.3,0.1,77.1 Bringing the board back
+768.0s 9:25 11777.3,0.2,82.3 Bringing the board back
+770.8 CARD -221.5,0.20,79.8 Bringing the board back | holds A surfboard | "Awesome waves today! Thanks for the board."
+777.0 CARD -218.8,0.20,85.1 Bringing the board back | empty | "Awesome waves today! Thanks for the board."
+780.0s 9:26 11779.2,0.1,84.6 Bringing the board back
+783.5 CARD -221.0,0.20,79.6 Leaving the surf shop | empty | "Awesome waves today! Thanks for the board."
+792.0s 9:26 11771.4,0.2,82.3 Leaving the surf shop
+801.8 CARD -241.6,0.15,77.1 Walking to the bank | empty | "Awesome waves today! Thanks for the board."
+802.0 DOES city:bank from pacificSurf
+804.0s 9:26 11757.2,0.0,65.9 Walking to the bank
+816.0s 9:27 11831.3,0.0,54.5 Walking to the bank
+828.0s 9:27 11923.4,0.0,56.0 Walking to the bank
+840.0s 9:28 12024.2,-0.0,56.0 Walking to the bank
+852.0s 9:28 12080.7,-0.1,93.0 Walking to the bank
+864.0s 9:28 12098.1,0.0,177.6 Walking to the bank
+870.0 CARD 110.7,0.15,156.9 At the bank | empty | "Awesome waves today! Thanks for the board."
+871.5 CARD 112.0,0.15,156.9 Checking his balance at the bank's machine | empty | "Awesome waves today! Thanks for the board."
+876.0s 9:29 12112.0,0.1,156.9 Checking his balance at the bank's machine
+888.0s 9:29 12112.0,0.1,156.9 Checking his balance at the bank's machine
+900.0s 9:30 12112.0,0.1,156.9 Checking his balance at the bank's machine
+904.0 CARD 112.0,0.15,156.9 Checking his balance at the bank's machine | empty | "$282.00 CAD — all earned at home."
+906.8 CARD 112.0,0.15,157.1 Walking to the beach | empty | "$282.00 CAD — all earned at home."
+907.0 DOES coast:beach from bank
+912.0s 9:30 12105.7,-0.0,177.6 Walking to the beach
+924.0s 9:30 12006.5,-0.1,175.3 Walking to the beach
+936.0s 9:31 11905.7,-0.2,175.2 Walking to the beach
+948.0s 9:31 11806.6,-0.3,175.6 Walking to the beach
+960.0s 9:32 11721.9,-0.0,162.6 Walking to the beach
+965.5 CARD -291.2,-0.01,147.3 Going for a swim in the surf | empty | "Wading out to catch a wave!"
+972.0s 9:32 11674.5,-0.2,147.3 Going for a swim in the surf
+984.0s 9:32 11607.5,-0.6,147.3 Going for a swim in the surf
+996.0s 9:33 11564.8,-0.9,181.2 Going for a swim in the surf
+1008.0s 9:33 11539.1,-0.9,237.9 Going for a swim in the surf
+1010.5 CARD -464.0,-1.13,236.6 Swimming out through the surf | empty | "Out to where the waves come in broken."
+1020.0s 9:34 11522.4,-0.9,231.1 Swimming out through the surf
+1025.0 CARD -486.4,-1.04,227.6 Bodysurfing at Pacific Beach | empty | "Here it comes, riding it in!"
+1032.0s 9:34 11533.7,-0.8,230.0 Bodysurfing at Pacific Beach
+1032.3 CARD -465.9,-0.80,230.1 Swimming out through the surf | empty | "Out to where the waves come in broken."
+1044.0s 9:34 11516.1,-1.0,227.6 Swimming out through the surf
+1045.0 CARD -486.2,-0.98,227.1 Waiting for white water | empty | "Treading water till a good one comes."
+1056.0s 9:35 11512.3,-2.3,226.8 Waiting for white water
+1062.5 CARD -487.5,-2.47,226.8 Bodysurfing at Pacific Beach | empty | "Here it comes, riding it in!"
+1068.0s 9:35 11522.2,-0.6,230.5 Bodysurfing at Pacific Beach
+1070.8 CARD -467.2,-0.46,233.1 Swimming out through the surf | empty | "Out to where the waves come in broken."
+1080.0s 9:36 11522.1,-0.9,229.2 Swimming out through the surf
+1083.5 CARD -486.6,-1.04,227.4 Bodysurfing at Pacific Beach | empty | "Here it comes, riding it in!"
+1090.8 CARD -465.4,-0.80,230.0 Standing up in the shallows | empty | "Here it comes, riding it in!"
+1092.0s 9:36 11536.3,-1.4,230.4 Standing up in the shallows
+1104.0s 9:36 11558.3,-0.8,197.3 Standing up in the shallows
+1116.0s 9:37 11590.1,-0.7,147.3 Standing up in the shallows
+1128.0s 9:37 11657.3,-0.4,147.3 Standing up in the shallows
+1139.0 CARD -291.0,-0.01,147.3 Walking to Pacific Office Tower | empty | "Here it comes, riding it in!"
+1139.0 DOES stroll from beach
+1140.0s 9:38 11713.5,-0.0,147.3 Walking to Pacific Office Tower
+1152.0s 9:38 11724.0,0.1,62.7 Walking to Pacific Office Tower
+1164.0s 9:38 11814.3,0.1,56.0 Walking to Pacific Office Tower
+1167.5 CARD -168.6,0.15,54.4 Waiting for the walk signal | empty | "Here it comes, riding it in!"
+1176.0s 9:39 11831.4,0.1,54.4 Waiting for the walk signal
+1181.3 CARD -168.5,0.15,54.4 Walking to Pacific Office Tower | empty | "Here it comes, riding it in!"
+1188.0s 9:39 11883.3,0.1,57.3 Walking to Pacific Office Tower
+1200.1s 9:40 11983.8,-0.0,56.0 Walking to Pacific Office Tower
+1212.1s 9:40 12084.6,-0.1,54.4 Walking to Pacific Office Tower
+1221.5 CARD 152.7,0.15,56.9 At Pacific Office Tower | empty | "Pacific Office Tower!"
+1224.1s 9:40 12152.7,0.1,56.9 At Pacific Office Tower
+1236.1s 9:41 12168.1,0.2,61.7 At Pacific Office Tower
+1248.1s 9:41 12185.8,0.1,62.4 At Pacific Office Tower
+1251.0 CARD 186.6,-0.07,63.3 Working: Data & Logistics Analyst | empty | "Auditing downtown supply manifests and shipping routes…"
+1260.1s 9:42 12186.6,-0.1,63.3 Working: Data & Logistics Analyst
+1272.1s 9:42 12186.6,-0.1,63.3 Working: Data & Logistics Analyst
+1284.1s 9:42 12186.6,-0.1,63.3 Working: Data & Logistics Analyst
+1296.1s 9:43 12186.6,-0.1,63.3 Working: Data & Logistics Analyst
+1308.1s 9:43 12186.6,-0.1,63.3 Working: Data & Logistics Analyst
+1311.0 CARD 186.6,-0.07,63.3 Working: Data & Logistics Analyst | empty | "Reconciling warehouse batch numbers on the spreadsheet…"
+1320.1s 9:44 12186.6,-0.1,63.3 Working: Data & Logistics Analyst
+1332.1s 9:44 12186.6,-0.1,63.3 Working: Data & Logistics Analyst
+1344.1s 9:44 12186.6,-0.1,63.3 Working: Data & Logistics Analyst
+1356.1s 9:45 12186.6,-0.1,63.3 Working: Data & Logistics Analyst
+1368.1s 9:45 12186.6,-0.1,63.3 Working: Data & Logistics Analyst
+1371.0 CARD 186.6,-0.07,63.3 Working: Data & Logistics Analyst | empty | "Submitting the quarterly logistics report!"
+1380.1s 9:46 12186.6,-0.1,63.3 Working: Data & Logistics Analyst
+1392.1s 9:46 12186.6,-0.1,63.3 Working: Data & Logistics Analyst
+1401.1 STOOD 150 s at 12186.6,63.3 | Working: Data & Logistics Analyst
+1402.3 CARD 185.6,0.20,63.3 Working: Data & Logistics Analyst | empty | "Finished my Data & Logistics Analyst shift — earned $85.00 CAD!"
+1403.3 CARD 185.6,0.20,63.3 Leaving Pacific Office Tower | empty | "Finished my Data & Logistics Analyst shift — earned $85.00 CAD!"
+1404.1s 9:46 12185.6,0.2,63.3 Leaving Pacific Office Tower
+1416.1s 9:47 12171.8,0.2,61.7 Leaving Pacific Office Tower
+1428.1s 9:47 12152.7,0.1,59.5 Leaving Pacific Office Tower
+1430.8 CARD 152.7,0.15,57.5 Calling a Kuber to Pacific Surf Co. | empty | "Calling a free Kuber to Pacific Surf Co.!"
+1431.0 DOES shop:pacificSurf from officeTower
+1440.1s 9:48 12150.7,0.1,54.1 Calling a Kuber to Pacific Surf Co.
+1452.1s 9:48 12150.7,0.1,54.1 Calling a Kuber to Pacific Surf Co.
+1462.5 CARD 152.4,-0.28,51.5 In a Kuber to Pacific Surf Co. (about 38s) | empty | "Free Kuber ride to Pacific Surf Co.!"
+1464.1s 9:48 12158.4,-0.3,50.8 In a Kuber to Pacific Surf Co. (about 62s)
+1476.1s 9:49 12239.1,-0.3,44.7 In a Kuber to Pacific Surf Co. (about 56s)
+1488.1s 9:49 12241.5,-0.3,44.7 In a Kuber to Pacific Surf Co. (about 56s)
+1500.1s 9:50 12254.4,-0.3,172.1 In a Kuber to Pacific Surf Co. (about 45s)
+1512.1s 9:50 12209.0,-0.3,187.5 In a Kuber to Pacific Surf Co. (about 40s)
+1524.1s 9:50 12101.3,-0.3,184.8 In a Kuber to Pacific Surf Co. (about 32s)
+1536.1s 9:51 12099.2,-0.3,60.1 In a Kuber to Pacific Surf Co. (about 24s)
+1548.1s 9:51 12038.3,-0.3,37.7 In a Kuber to Pacific Surf Co. (about 17s)
+1560.1s 9:52 11857.4,-0.3,37.7 In a Kuber to Pacific Surf Co. (about 8s)
+1567.5 CARD -166.2,-0.28,76.7 Getting out of the Kuber at Pacific Surf Co. | empty | "Free Kuber ride to Pacific Surf Co.!"
+1572.1s 9:52 11831.3,0.1,74.8 Getting out of the Kuber at Pacific Surf Co.
+1573.0 CARD -168.7,0.15,74.7 Walking to Pacific Surf Co. | empty | "Thanks, Kuber!"
+1584.1s 9:52 11766.6,0.0,56.3 Walking to Pacific Surf Co.
+1590.0 CARD -242.8,0.15,77.1 In Pacific Surf Co. | empty | "Thanks, Kuber!"
+1596.1s 9:53 11765.8,0.2,75.4 In Pacific Surf Co.
+1608.1s 9:53 11772.3,0.2,69.6 In Pacific Surf Co.
+1620.1s 9:54 11769.6,0.2,81.0 In Pacific Surf Co.
+1632.1s 9:54 11779.0,0.2,77.5 In Pacific Surf Co.
+1641.5 CARD -220.1,0.20,77.6 In Pacific Surf Co. | holds a thing | "Thanks, Kuber!"
+1643.5 CARD -221.0,0.20,77.5 In Pacific Surf Co. | holds a thing | "Bar of surf wax. $4.00 CAD… I can afford that."
+1644.1s 9:54 11779.0,0.2,77.5 In Pacific Surf Co.
+1654.5 CARD -220.5,0.20,79.6 In Pacific Surf Co. | holds a thing | "Card, please… there."
+1656.1s 9:55 11779.5,0.1,79.6 In Pacific Surf Co.
+1668.1s 9:55 11779.5,0.1,79.6 In Pacific Surf Co.
+1668.8 CARD -220.5,0.20,79.6 In Pacific Surf Co. | holds a thing | "Thank you! Bar of surf wax — it's coming home with me."
+1680.1s 9:56 11766.1,0.2,79.2 In Pacific Surf Co.
+1685.0 CARD -241.4,0.15,77.1 In Pacific Surf Co. | empty | "Thank you! Bar of surf wax — it's coming home with me."
+1686.5 CARD -241.4,0.15,77.1 Walking to the bank | empty | "Thank you! Bar of surf wax — it's coming home with me."
+1686.5 DOES city:bank from pacificSurf
+1692.1s 9:56 11766.6,-0.2,56.0 Walking to the bank
+1704.1s 9:56 11849.8,0.1,54.4 Walking to the bank
+1716.1s 9:57 11950.0,-0.0,56.0 Walking to the bank
+1728.1s 9:57 12050.8,-0.3,56.0 Walking to the bank
+1740.1s 9:58 12081.0,-0.0,119.6 Walking to the bank
+1752.1s 9:58 12108.6,-0.0,174.7 Walking to the bank
+1755.8 CARD 110.7,0.15,156.9 At the bank | empty | "Thank you! Bar of surf wax — it's coming home with me."
+1757.0 CARD 112.0,0.15,156.9 Checking his balance at the bank's machine | empty | "Thank you! Bar of surf wax — it's coming home with me."
+1764.1s 9:58 12112.0,0.1,156.9 Checking his balance at the bank's machine
+1776.1s 9:59 12112.0,0.1,156.9 Checking his balance at the bank's machine
+1788.1s 9:59 12112.0,0.1,156.9 Checking his balance at the bank's machine
+1790.0 CARD 112.0,0.15,156.9 Checking his balance at the bank's machine | empty | "$363.00 CAD — all earned at home."
+1792.8 CARD 111.8,0.15,156.9 Calling a Kuber to Sunset Threads | empty | "Calling a free Kuber to Sunset Threads!"
+1793.0 DOES stroll from bank
+1800.1s 10:00 12108.6,0.1,158.9 Calling a Kuber to Sunset Threads
+1812.1s 10:00 12108.6,0.1,158.9 Calling a Kuber to Sunset Threads
+1824.1s 10:00 12108.6,0.1,158.9 Calling a Kuber to Sunset Threads
+1836.1s 10:01 12108.6,0.1,158.9 Calling a Kuber to Sunset Threads
+1839.8 STOOD 45 s at 12108.6,158.9 | Calling a Kuber to Sunset Threads
+1845.5 CARD 106.0,-0.28,157.2 In a Kuber to Sunset Threads (about 13s) | empty | "Free Kuber ride to Sunset Threads!"
+1848.1s 10:01 12103.4,-0.3,144.2 In a Kuber to Sunset Threads (about 30s)
+1860.1s 10:02 12099.2,-0.3,-88.8 In a Kuber to Sunset Threads (about 18s)
+1872.1s 10:02 12099.2,-0.3,-127.0 In a Kuber to Sunset Threads (about 16s)
+1884.1s 10:02 12078.7,-0.3,-149.5 In a Kuber to Sunset Threads (about 11s)
+1895.0 CARD -88.0,-0.28,-156.3 Getting out of the Kuber at Sunset Threads | empty | "Free Kuber ride to Sunset Threads!"
+1896.1s 10:03 11912.0,-0.3,-156.4 Getting out of the Kuber at Sunset Threads
+1900.5 CARD -86.3,0.15,-158.9 Walking to Sunset Threads | empty | "Thanks, Kuber!"
+1907.8 CARD -88.4,0.15,-197.1 At Sunset Threads | empty | "Sunset Threads!"
+1908.1s 10:03 11911.6,0.1,-197.1 At Sunset Threads
+1910.3 CARD -88.4,0.15,-197.1 In Sunset Threads | empty | "Sunset Threads!"
+1920.1s 10:04 11911.6,0.2,-214.5 In Sunset Threads
+1932.1s 10:04 11891.1,0.2,-215.3 In Sunset Threads
+1944.1s 10:04 11880.4,0.2,-218.7 In Sunset Threads
+1956.1s 10:05 11893.4,0.1,-217.3 In Sunset Threads
+1968.1s 10:05 11916.1,0.2,-215.3 In Sunset Threads
+1980.1s 10:06 11938.9,0.2,-215.3 In Sunset Threads
+1992.1s 10:06 11942.8,0.2,-218.7 In Sunset Threads
+2004.1s 10:06 11921.7,0.2,-216.4 In Sunset Threads
+2016.1s 10:07 11921.2,0.2,-215.3 In Sunset Threads
+2028.1s 10:07 11922.0,0.2,-218.7 In Sunset Threads
+2040.1s 10:08 11903.1,0.1,-216.1 In Sunset Threads
+2052.1s 10:08 11910.5,0.1,-216.1 In Sunset Threads
+2060.0 CARD -83.8,0.20,-216.8 In Sunset Threads | holds a thing | "Sunset Threads!"
+2061.5 CARD -83.8,0.20,-216.4 In Sunset Threads | holds a thing | "Gold-rim sunglasses. $35.00 CAD… I can afford that."
+2064.1s 10:08 11914.3,0.2,-216.0 In Sunset Threads
+2075.0 CARD -95.1,0.20,-223.6 In Sunset Threads | holds a thing | "Card, please… there."
+2076.1s 10:09 11904.9,0.2,-223.6 In Sunset Threads
+2088.1s 10:09 11904.9,0.2,-223.6 In Sunset Threads
+2089.8 CARD -95.1,0.20,-223.6 In Sunset Threads | holds a thing | "Thank you! Gold-rim sunglasses — it's coming home with me."
+2090.8 CARD -95.1,0.20,-223.6 In Sunset Threads | empty | "Thank you! Gold-rim sunglasses — it's coming home with me."
+2100.1s 10:10 11909.1,0.2,-215.3 In Sunset Threads
+2112.1s 10:10 11911.6,0.1,-198.1 In Sunset Threads
+2113.3 CARD -88.4,0.15,-198.1 Walking to the station footbridge | empty | "What a day. Time to catch the train home."
+2113.4 NOTE leaves leaving-la did shop:sunsetThreads stroll city:bank shop:pacificSurf city:officeTower stroll coast:beach city:bank coast:pacificSurf stroll
+2124.1s 10:10 11952.3,0.1,-160.9 Walking to the station footbridge
+2136.1s 10:11 12053.1,-0.1,-160.8 Walking to the station footbridge
+2141.0 CARD 82.6,0.15,-158.4 Waiting for the walk signal | empty | "What a day. Time to catch the train home."
+2148.1s 10:11 12082.6,0.1,-158.4 Waiting for the walk signal
+2150.3 CARD 82.6,0.15,-158.2 Walking to the station footbridge | empty | "What a day. Time to catch the train home."
+2160.1s 10:12 12081.0,0.0,-80.7 Walking to the station footbridge
+2172.1s 10:12 12081.0,0.0,19.0 Walking to the station footbridge
+2179.8 CARD 108.2,0.15,28.8 Waiting for the walk signal | empty | "What a day. Time to catch the train home."
+2184.1s 10:12 12108.2,0.1,28.8 Walking to the station footbridge
+2184.3 CARD 108.2,0.15,29.0 Walking to the station footbridge | empty | "What a day. Time to catch the train home."
+2196.1s 10:13 12170.0,-0.1,56.0 Walking to the station footbridge
+2208.1s 10:13 12242.6,0.1,77.4 Walking to the station footbridge
+2214.0 CARD 240.7,0.15,115.0 Taking the footbridge to the station | empty | "What a day. Time to catch the train home."
+2220.1s 10:14 12233.5,0.1,115.0 Taking the footbridge to the station
+2232.1s 10:14 12233.5,4.5,102.1 Taking the footbridge to the station
+2244.1s 10:14 12235.7,9.0,111.9 Taking the footbridge to the station
+2256.1s 10:15 12251.7,8.9,111.9 Taking the footbridge to the station
+2268.1s 10:15 12268.5,8.9,111.9 Taking the footbridge to the station
+2280.1s 10:16 12283.6,9.0,115.1 Taking the footbridge to the station
+2292.1s 10:16 12295.9,3.4,115.2 Taking the footbridge to the station
+2301.0 CARD 302.0,0.30,117.2 Going home | empty | "Time to go home."
+2304.1s 10:16 12301.6,0.3,114.0 Going home
+2309.3 CARD 294.8,0.30,107.7 Going home | empty | "One ticket to the Valley, please."
+2312.0 CARD 294.8,0.30,107.7 Going home | holds a thing | "One ticket to the Valley, please."
+2312.8 CARD 294.8,0.30,107.7 Going home | holds a thing | "My free pass to the Valley. Got it!"
+2316.1s 10:17 12294.6,0.2,110.1 Going home
+2328.1s 10:17 12296.1,0.2,128.5 Going home
+2340.1s 10:18 12316.8,0.2,124.4 Going home
+2352.1s 10:18 12319.2,0.3,123.2 Going home
+2354.8 CARD 319.3,0.30,122.1 Going home | empty | "My free pass to the Valley. Got it!"
+2364.1s 10:18 12321.3,0.2,120.3 Going home
+2376.1s 10:19 12323.1,-0.1,195.1 Going home
+2383.6 JUMP 12315.64 flat 15.64 high, from 12365.9,344.4 to 188.8,-1498.0 riding - | Going home
+2384.8 JUMP 1.58 flat 0.00 high, from 188.8,-1498.0 to 188.2,-1496.5 riding - | Going home
+2388.1s 10:19 150.8,9.7,-1335.0 Going home
+2400.1s 10:20 149.8,9.6,-721.7 Going home
+2412.1s 10:20 149.0,6.9,-282.9 Going home
+2424.1s 10:20 114.9,2.7,-81.2 Going home
+2436.1s 10:21 116.0,3.0,-60.1 Going home
+2448.1s 10:21 120.4,2.9,-46.6 Going home
+2460.0s 10:22 121.7,0.5,-27.6 Going home
+2464.0 NOTE home food 61 water 66 energy NaN wallet 328.00 bag was Bar of surf wax, Gold-rim sunglasses unstored 3
+2464.0 NOTE ledger -35 la-shop; -4 la-shop; 85 office; -18 la-fun
+2464.0 DONE home
+2472.0s 10:22 71.4,-0.1,-25.3 Putting away Stack of Valley–LA train ticket stubs
+2484.0s 10:22 8.4,-0.0,-11.1 Putting away Stack of Valley–LA train ticket stubs
+2496.0s 10:23 8.4,0.1,-10.5 Stored Stack of Valley–LA train ticket stubs in BAY A-01
+2508.0s 10:23 -3.7,0.3,2.9 Reading how to build a wind chime
+2520.0s 10:24 -1.5,0.2,3.1 Planning a wind chime
+2532.0s 10:24 8.4,0.2,-12.5 Putting away Bar of surf wax
+2544.0s 10:24 8.4,0.1,-10.5 Stored Bar of surf wax in BAY A-02
+2556.0s 10:25 8.4,0.1,-10.5 Stored Bar of surf wax in BAY A-02
+2568.0s 10:25 9.4,0.1,-12.7 Checking in Gold-rim sunglasses for storage (BAY A-03)
+2580.0s 10:26 6.9,0.1,-6.8 Out and about
+2592.0s 10:26 -4.6,0.1,2.9 Out and about
+2604.0s 10:26 1.3,0.1,6.4 Out and about
+2616.0s 10:27 20.6,0.2,4.5 Unplugging the e-scooter
+2628.0s 10:27 20.7,0.2,5.0 Wheeling the e-scooter off its dock
+2640.0s 10:28 -4.9,0.4,-28.0 [ride] Practising riding the e-scooter
+2652.0s 10:28 6.9,0.0,-26.8 [ride] Bringing the e-scooter home
+2664.0s 10:28 21.7,0.3,8.1 Bringing the e-scooter home
+2676.0s 10:29 20.6,0.2,4.5 Plugging the e-scooter in
+2688.0s 10:29 20.6,0.2,4.3 Plugging the e-scooter in
+2700.0s 10:30 20.4,-0.1,7.7 Out and about
+2712.0s 10:30 -4.6,0.1,2.9 Out and about
+2724.0s 10:30 -2.5,0.2,3.0 Walking to Concrete & Asphalt Plant
+2736.0s 10:31 57.4,-0.1,2.8 Walking to Concrete & Asphalt Plant
+2748.0s 10:31 142.1,-0.0,-17.9 Walking to Concrete & Asphalt Plant
+2760.0s 10:32 128.3,-0.1,-18.7 Researching the HP Jet Fusion 5200 (MJF)
+2764.0 NOTE after 5 minutes at home: unstored nothing belongings Gold-rim sunglasses, Bar of surf wax, Stack of Valley–LA train ticket stubs, Stand-up electric scooter
+2772.0s 10:32 36.3,-0.1,5.5 Researching the HP Jet Fusion 5200 (MJF)
+SIGHT {"seconds":2772.1,"head":295.6,"hands":84.4,"atWork":1203,"behindHisBack":33.6,"offPicture":9,"jumps":429,"pumps":77,"by":{"la-kuber/Body/Body_all":238.1,"hands: la-walk-home/la-train/la-train-car":30,"la-walk-home/la-train/la-train-car":17.8,"la-walk-la/la-train/la-train-car":15.1,"la-world/la-station/la-tunnel-portal":9.4,"aggregatePlant":9,"hands: la-walk-la/la-train/la-train-car":6.3,"hands: Mesh":3.1}}

@@ -1488,12 +1488,14 @@ async function laAudition(W) {
         await laWalkLocal([S(-of.Wd / 2 + 4.6, -4.2), up]);
         laFace(laShopYaw(of, Math.PI / 2));
         await laTakeSeat({ x: ch.x + LA_ORIGIN.x, y: LA_CURB + 0.05 + 0.69 - (KELO_LEG_Y - KELO_THIGH_R), z: ch.z + LA_ORIGIN.z });
+        state.moodTitle = 'Waiting his turn at the casting office';
         // waiting his turn on the chair, reading his sides over (the reading itself takes about a minute after)
         for (let k = 0; k < 60 && (typeof laJobLeft === 'function' ? laJobLeft('la.audition', tAud) : 0) > 60000 * LA_TIME_SCALE; k++) {
           state.speechBubble = ['(reading his sides under his breath)', 'Another actor goes in…', 'Deep breath. I know these lines.'][k % 3];
           await laWait(6000 + Math.random() * 4000);
         }
         await laCaption('Casting assistant: "Kelo-1? They\'re ready for you."', 2600);
+        state.moodTitle = `Auditioning for "${role.title}"`;
         await laLeaveSeat({ x: up.x + LA_ORIGIN.x, y: up.y, z: up.z + LA_ORIGIN.z });
         await laWait(600);
         // into the audition room, onto the mark facing the casting table
@@ -1533,6 +1535,7 @@ async function laAudition(W) {
             vitals: typeof needsVitalsText === 'function' ? needsVitalsText() : '',
             text: `Dear Diary, I auditioned for "${role.title}" (${role.genre.toLowerCase()}) at the studio casting office. It was a stretch role above my current rank (${laCareerRank(career).title}), and the casting director gave me notes and invited me back for a callback. No part today, no pay yet, but my craft grew to ${career.craft}%.`
           });
+          laLeaving(W, 'casting');
           await laWalkLocal([S(3.2, -7.5), S(1.0, -7.7), S(0, -2.0), S(0, 1.8, LA_CURB)]);
         } else {
           const venueLabel = role.location === 'backlot' ? 'Backlot Street Sets' : 'Stage 2';
@@ -1540,6 +1543,7 @@ async function laAudition(W) {
           indoorTrip.pose = () => keloAction('celebrate');
           await laWait(1600);
           indoorTrip.pose = null;
+          laLeaving(W, 'casting');
           await laWalkLocal([S(3.2, -7.5), S(1.0, -7.7), S(0, -2.0), S(0, 1.8, LA_CURB)]);
           booked = role;
         }
@@ -1839,6 +1843,7 @@ async function laCostumeReturn(W) {
           await laCostumeWait(fin => setCarriedObject(null, 0, { to: spot, placed: o => { if (o.parent) o.parent.remove(o); p.holder.visible = true; fin(); } }), 3000);
           p.on = false;
         }
+        laLeaving(W, 'costume');
         await laWalkLocal([S(0, -2.0), S(0, 1.8, LA_CURB)]);
       } finally {
         if (typeof laWorld !== 'undefined' && laWorld) laShowRoomOf(cs, false);
@@ -1869,6 +1874,7 @@ async function laMakeup(W, role) {
         await laWait(1600);
         indoorTrip.pose = null;
         state.speechBubble = '';
+        laLeaving(W, 'costume');
         await laWalkLocal([S(0, -2.0), S(0, 1.8, LA_CURB)]);
         return true;
       } finally {

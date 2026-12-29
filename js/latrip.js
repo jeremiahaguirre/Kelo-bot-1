@@ -308,16 +308,17 @@ async function laLeaveSeat(to) {
 // What he bought to eat or drink, eaten: bite after bite (sip after sip) at his mouth, less of it each time, until the job's time is up. (It went
 // into his bag, and he said "Mmm".) On his feet, or seated at a table; the card says what he has
 const LA_BITES = 8;
-async function laEatIt(name, { seated = false, drink = false, key = null, t0 = Date.now(), lines = [], title = '', done = () => {} } = {}) {
+async function laEatIt(name, { seated = false, drink = false, key = null, t0 = Date.now(), lines = [], title = '', cup = null, done = () => {} } = {}) {
       const o = typeof carriedObject !== 'undefined' ? carriedObject : null, was = state.moodTitle, n = String(name).replace(/^./, c => c.toLowerCase());
       state.moodTitle = title || `${drink ? 'Drinking' : 'Eating'} ${/s$/.test(n) || /^(fresh|seafood|lemonade)/.test(n) ? '' : /^[aeiou]/.test(n) ? 'an ' : 'a '}${n}`;
-      const pose = () => keloAction(seated ? 'eat' : 'eatStand'), full = o ? o.scale.x : 1;
+      const pose = () => keloAction(cup ? 'sit' : seated ? 'eat' : 'eatStand'), full = o ? o.scale.x : 1;
       indoorTrip.pose = pose;
       try {
         const ms = Math.max(14000, (key ? laJobLeft(key, t0) : 0) / (LA_TIME_SCALE || 1)) / LA_BITES;
         for (let b = 1; b <= LA_BITES; b++) {
           await laWait(ms);
-          if (o && o.userData.sip) o.userData.sip(b / LA_BITES);   // (its own way of getting less: the drink sinks in the cup)
+          if (cup) cup.sip(b / LA_BITES);   // (out of a cup on the table, with a spoon: js/lacoast.js laCupAndSpoon)
+          else if (o && o.userData.sip) o.userData.sip(b / LA_BITES);   // (its own way of getting less: the drink sinks in the cup)
           else if (o && !drink && carriedObject === o) o.scale.setScalar(full * (1 - 0.6 * b / LA_BITES));
           if (lines.length && b % 2 === 0) state.speechBubble = lines[(b / 2 - 1) % lines.length];
         }

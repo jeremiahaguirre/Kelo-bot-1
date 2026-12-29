@@ -1,4 +1,4 @@
-const PICK = ['pierLemonade', 'stage2', 'penthouse'];
+const PICK = ["pierLemonade", "pierPretzels", "pierTackle", "foodStalls"];
 // 1b: the Places list in LA, through its own button; every LA place pressed; a picture 0.2 s before each 4th second, 3.5 s after the press (--every 4)
 await enter(false); await wait(1000); const btn = document.getElementById('btnPlaces'), list = document.getElementById('explorePlacesList'), sec = () => (window.__clock.now - window.__from) / 1000; if (window.EDGE) state.weather = state.weather;
 btn.click(); await wait(400); const txt = [...list.querySelectorAll('button')].map(b => b.textContent.trim());

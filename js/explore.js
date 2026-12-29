@@ -230,7 +230,7 @@ function exploreFlyTo(dest) {
       to.yaw = from.yaw + dy;
       const travel = from.target.distanceTo(to.target);
       exploreCam.fly = {
-        from, to, follow: Boolean(dest.follow),
+        from, to, follow: Boolean(dest.follow), high: !dest.follow && Number.isFinite(dest.y) ? target.clone() : null,
         ran: keloClock(),
         // (back to him from near by: long enough that the lens, swinging round behind him too, keeps under
         // EXPLORE_FLY_TOP; the ease runs at 3 times the average speed half way)
@@ -240,6 +240,13 @@ function exploreFlyTo(dest) {
       // Nothing else may move the camera during the flight
       state.cameraMode = dest.follow ? 'follow' : 'explore';
       exploreUpdateUI();
+    }
+
+// A place looked at half way up (a tower, a wheel) stays so once the flight has landed: the look point sank to the ground and only the tower's foot
+// was left in the picture. Panned away it comes down to the ground again over 20 units.
+function exploreHighAt(x, z, ground) {
+      const h = exploreCam.high; if (!h) return ground;
+      return ground + (h.y - ground) * Math.max(0, 1 - Math.hypot(x - h.x, z - h.z) / 20);
     }
 
 const EXPLORE_FLY_TOP = 26;   // units a second
@@ -320,6 +327,7 @@ function exploreCameraUpdate() {
           exploreCam.fly = null;
           exploreCam.goal = exploreCopy(f.to);
           exploreCam.cur = exploreCopy(f.to);
+          exploreCam.high = f.high || null;
           exploreSetMode(f.follow ? 'follow' : 'explore');
         }
       } else {
@@ -329,7 +337,7 @@ function exploreCameraUpdate() {
           if (typeof fcamRide === 'function' ? fcamRide() : state.riding) { if (typeof fcamChaseUpdate === 'function') fcamChaseUpdate(dt); fcamView.base = goal.dist; fcamView.basePitch = goal.pitch; fcamView.wrote = null; }
           else { fcamChaseUpdate(dt); fcamWalkGoal(dt); }
         }
-        else goal.target.y = exploreGroundAt(goal.target.x, goal.target.z) + 0.4;
+        else goal.target.y = exploreHighAt(goal.target.x, goal.target.z, exploreGroundAt(goal.target.x, goal.target.z) + 0.4);
         exploreClampState(goal);
         // Ease what is shown toward the goal: quick while dragging, gentler otherwise
         const dragging = Boolean(exploreCam.drag && exploreCam.drag.moved);
@@ -1657,11 +1665,14 @@ function exploreLaFrontOf(p) {
 // (the ones whose own front that does not find: they showed bare ground, a roof or the dark inside. x, z: what is looked at, y how high, in LA's own
 // frame; yaw 0 from the south, PI/2 from the east)
 const EXPLORE_LA_VIEWS = {
-      overview: { x: -40, z: 20, y: 12, yaw: -1.25, pitch: 0.34, dist: 140 }, bank: { yaw: -1.35, pitch: 0.2, dist: 34, y: 5 }, cafe: { yaw: -1.35, pitch: 0.3, dist: 30, y: 2 },
-      station: { yaw: -1.3, pitch: 0.24, dist: 38, y: 4 }, plaza: { x: 175, yaw: -1.35, pitch: 0.3, dist: 62, y: 8 }, beach: { x: -330, yaw: 1.4, pitch: 0.26, dist: 58, y: 2 },
-      backlot: { z: -72, yaw: 0, pitch: 0.32, dist: 44, y: 3 }, park: { z: 245, yaw: Math.PI, pitch: 0.36, dist: 52, y: 1 }, motors: { z: 232, yaw: Math.PI, pitch: 0.26, dist: 48, y: 3 },
-      officeTower: { yaw: Math.PI - 0.3, pitch: 0.12, dist: 58, y: 16 }, stage2: { yaw: Math.PI, pitch: 0.3, dist: 34, y: 4 }, skyLounge: { yaw: -1.35, pitch: 0.12, dist: 58, y: 14 },
-      penthouse: { yaw: 1.35, pitch: 0.12, dist: 58, y: 14 }, wheel: { yaw: 0.6, pitch: 0.12, dist: 58, y: 14 }, coaster: { yaw: 0.6, pitch: 0.3, dist: 56, y: 4 }, pierLemonade: { pitch: 0.3, dist: 12, y: 1.5 }
+      overview: { x: 60, z: 40, y: 35, yaw: -0.9, pitch: 0.45, dist: 140 }, bank: { x: 116, z: 151, yaw: -1, pitch: 0.15, dist: 34, y: 6 }, cafe: { x: 212, z: 156, yaw: -1.57, pitch: 0.2, dist: 30, y: 3 },
+      station: { yaw: -1.3, pitch: 0.24, dist: 38, y: 4 }, plaza: { x: 180, z: -45, yaw: 0, pitch: 0.75, dist: 80, y: 2 }, beach: { x: -330, yaw: 1.4, pitch: 0.26, dist: 58, y: 2 },
+      backlot: { z: -60, yaw: 0, pitch: 0.3, dist: 36, y: 3 }, park: { x: -54, z: 240, yaw: 0, pitch: 0.5, dist: 75, y: 1 }, motors: { x: 166, z: 213, yaw: 2.35, pitch: 0.15, dist: 27, y: 4 },
+      officeTower: { x: 153, z: 72, yaw: -2.2, pitch: 0.28, dist: 125, y: 20 }, stage2: { x: -46, z: 90, yaw: Math.PI, pitch: 0.3, dist: 45, y: 4 }, skyLounge: { x: 139, z: -96, yaw: 0, pitch: 0.42, dist: 130, y: 34 },
+      penthouse: { x: 223, z: -99, yaw: 0, pitch: 0.42, dist: 115, y: 30 }, wheel: { x: -365, z: -30, yaw: 0, pitch: 0.15, dist: 80, y: 14 }, coaster: { x: -350, z: -45, yaw: 0.35, pitch: 0.35, dist: 70, y: 6 },
+      carousel: { x: -311, z: -3, yaw: 0.25, pitch: 0.22, dist: 32, y: 5 }, pierObs: { x: -297, z: -34, yaw: 0, pitch: 0.45, dist: 24, y: 1 }, pierLemonade: { x: -313, z: -21, yaw: -0.8, pitch: 0.2, dist: 15, y: 3 },
+      pierPretzels: { x: -334, z: -27, yaw: 0, pitch: 0.2, dist: 17, y: 3 }, pierTackle: { x: -324, z: -24, yaw: -0.3, pitch: 0.2, dist: 17, y: 3 }, casting: { x: -80, z: 14, yaw: 0, pitch: 0.42, dist: 22, y: 4 },
+      costume: { x: 27, z: 14, yaw: 0, pitch: 0.42, dist: 22, y: 4 }, arcade: { x: -223, z: -70, yaw: 0, pitch: 0.2, dist: 28, y: 4 }, brightByte: { x: 3, z: -200, yaw: 0, pitch: 0.2, dist: 38, y: 5 }
     };
 function exploreLaFront(pl) {
       const V = EXPLORE_LA_VIEWS[pl.id];

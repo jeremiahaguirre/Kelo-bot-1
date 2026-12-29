@@ -330,7 +330,8 @@ async function farm2FencePasture() {
       if (!hasItem(/post driver/i)) return { type: 'delivery', label: 'the fence post driver' };
       if (farmStock('posts') < 1 || farmStock('wire') < 1) return { type: 'delivery', label: 'fence posts and wire for the pasture' };
       if (!hasItem(/stock tank/i)) return { type: 'delivery', label: 'the stock tank for the pasture' };
-      farmSay('Fencing the pasture', '🪵', 'A post every 3 m with the driver, three strands of high-tensile wire, the gate by the yard and a stock tank with a float.');
+      const card = () => farmSay('Fencing the pasture', '🪵', 'A post every 3 m with the driver, three strands of high-tensile wire, the gate by the yard and a stock tank with a float.');
+      card();
       if (typeof holdJobTool === 'function') await holdJobTool(/post driver/i, 'normal');
       const P = FARM2_LAYOUT.pasture, o = 0.7, corners = [[P.x0 - o, P.d0 - o], [P.x0 - o, P.d1 + o], [P.x1 + o, P.d1 + o], [P.x1 + o, P.d0 - o], [P.x0 - o, P.d0 - o]];   // (o: metres outside the wire: on its line the corner post stood in him)
       const k = farmFastK();
@@ -349,6 +350,7 @@ async function farm2FencePasture() {
           const f = j / n, x = a.x + (b.x - a.x) * f, z = a.z + (b.z - a.z) * f, ms = jobMinutesMs(1.5);
           if (!open(f)) {   // (none where the gate goes)
             if (!(await farmGo({ x: x + nx * o * FARM_U, z: z + nz * o * FARM_U }, 240000))) return farmRouteWait('reaching the pasture fence');
+            card();   // (the way's card was still up: "Off to work on the farm" while he drove the post)
             await farmFaceTo(Math.atan2(-nx, -nz));
             const f0 = (j - 1) / n, back = j && !open((f + f0) / 2) && !open(f0) ? [a.x + (b.x - a.x) * f0, a.z + (b.z - a.z) * f0] : null;
             if (!(await farmPostWork({ x, z, nx, nz, from: back, h: 1.2 * FARM_U + 0.05, r: 0.07 * FARM_U, wires: [0.45, 0.85, 1.2].map(h => h * FARM_U), post: 0x7a5a3a, wire: 0x9aa0a6 }, ms))) await farmTimedWork(X.pasture, 'side' + i + ':' + j, ms);

@@ -1,0 +1,18 @@
+{"checker":"917c48a7ba","who":"live","build":"origin/main 261a941, game code the same as 3d6f65ad1","part":3,"entries":{
+"do:walkToNetNodeAndLookUp":{"k":"good","r":"[[\"h\",null],[\"o\",null]]","s":15,"he":0,"veh":0,"town":{},"walked":17,"ev":[],"on":[],"climb":[],"at":"-5,3"},
+"do:forkliftFetchPoCrate":{"k":"good","r":"true","s":143,"he":2.6,"veh":0,"town":{},"walked":123,"ev":["he 35.1,0.1 0.73 5.5","he 50.9,-17.4 0.7 6.9","he 35,-0.7 0.7 6.9","he 51.2,-16.9 0.37 12.5","he 42.3,-9.7 0.1 8"],"on":["he | ctl_steering_black < vglb:ctl_steering < An electric forklif | 42.34,0.88,-9.76 | 8 | 0.1","he | body_seat < vglb:body < An electric forklift < An electric f | 42.31,0.88,-9.71 | 3.5 | 0.03"],"climb":["climbing out  thigh body_paint_yellow < vglb:body < An electric forklift < An el 0.6 5.5","climbing in  shin body_anthracite < vglb:body < An electric forklift < An elec 0.4 5"],"at":"51,-16"},
+"do:fuelDepotRefuel":{"k":"good","r":"true","s":95.8,"he":0.6,"veh":0,"town":{},"walked":227,"ev":["he 77.7,-158.9 0.4 5.3","he -13.9,-154.5 0.2 5"],"on":[],"climb":["climbing in  shin body_steel < vglb:body < A dump truck < A dump truck 0.23 5","climbing out  shin body_steel < vglb:body < A dump truck < A dump truck 0.13 5","climbing in  thigh body_paint_red < vglb:body < A dump truck < A dump truck 0.1 5.3"],"at":"-11,-147"},
+"do:doReadyDeed":{"k":"good","r":"true","s":65.8,"he":0,"veh":0,"town":{},"walked":18,"ev":[],"on":[],"climb":[],"at":"-9,5"},
+"do:useItemFor":{"k":"good","r":"true","s":175.8,"he":0,"veh":0,"town":{"carried":0.37},"walked":24,"ev":[],"on":["he | body__fin_plaster < body | -13.46,-0.26,-2.19 | 7.6 | 0.37"],"climb":[],"at":"-14,-2"},
+"do:researchMedium":{"k":"good","r":"true","s":20,"he":0,"veh":0,"town":{},"walked":17,"ev":[],"on":[],"climb":[],"at":"-5,3"},
+"do:photoBrowse":{"k":"good","r":"0","s":17,"he":0,"veh":0,"town":{},"walked":17,"ev":[],"on":[],"climb":[],"at":"-5,3"},
+"do:runBatchPlant":{"k":"good","r":"true","s":188.6,"he":0,"veh":0,"town":{},"walked":173,"ev":[],"on":[],"climb":[],"at":"177,-81"},
+"do:pickUpMail":{"k":"good","r":"true","s":30.7,"he":0.03,"veh":0,"town":{},"walked":29,"ev":["he 11.1,6.7 0.03 3.7"],"on":["he | body__po_brushed < body | 11.1,0.14,6.73 | 3.7 | 0.03"],"climb":[],"at":"17,8"},
+"do:setUpPrinter":{"k":"good","r":"true","s":41.8,"he":0,"veh":0,"town":{},"walked":53,"ev":[],"on":[],"climb":[],"at":"54,2"},
+"do:makerIdeaFromInternet":{"k":"bad","r":"no-article","s":17,"he":0,"veh":0,"town":{},"walked":17,"ev":[],"on":[],"climb":[],"at":"-5,3","says":"I couldn't find anything about birdhouses just now."},
+"do:practiseSkill":{"k":"good","r":"true","s":154.2,"he":0,"veh":0,"town":{},"walked":135,"ev":[],"on":[],"climb":[],"at":"21,4"},
+"do:returnVehicleHome":{"k":"good","r":"true","s":37.1,"he":0.54,"veh":0,"town":{},"walked":147,"ev":["he 64.6,-22 0.37 5","he 73.1,-162.8 0.17 5"],"on":[],"climb":["climbing in  shin body_steel < vglb:body < A dump truck < A dump truck 0.23 5","climbing in  shin body_paint_red < vglb:body < A dump truck < A dump truck 0.1 5"],"at":"72,-162"},
+"do:studyWildlife":{"k":"good","r":"true","s":69.3,"he":0,"veh":0,"town":{},"walked":171,"ev":[],"on":[],"climb":[],"at":"-167,-135"},
+"machine:msla":{"k":"good","r":"running","s":74.5,"he":0,"veh":0,"town":{},"walked":55,"ev":[],"on":[],"climb":[],"at":"54,2"},
+"machine:sls":{"k":"good","r":"running","s":194,"he":0,"veh":0,"town":{},"walked":181,"ev":[],"on":[],"climb":[],"at":"42,-32"},
+"machine:dmls":{"k":"good","r":"running","s":193,"he":0,"veh":0,"town":{},"walked":179,"ev":[],"on":[],"climb":[],"at":"42,-32"}}}

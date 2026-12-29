@@ -477,7 +477,7 @@ function buildStove3D() {
       g.add(pan);
       const steam = [];
       for (let i = 0; i < 5; i++) {
-        const puff = new THREE.Mesh(new THREE.SphereGeometry(0.08, 8, 6), new THREE.MeshStandardMaterial({ color: 0xffffff, transparent: true, opacity: 0.5 }));
+        const puff = steamPuff(0.07);
         puff.visible = false;
         g.add(puff);
         steam.push(puff);
@@ -1106,8 +1106,7 @@ function updatePastimes(t) {
           if (!u.cooking) return;
           const k = (t * 0.5 + i / u.steam.length) % 1;
           p.position.set(-0.3 + Math.sin(k * 6 + i) * 0.08, 1.3 + k * 1.1, 0);
-          p.scale.setScalar(0.6 + k * 1.6);
-          p.material.opacity = 0.45 * (1 - k);
+          steamPuffAt(p, 0.6 + k * 1.9, 0.6 * steamFade(k));
         });
       }
       // Campfire: lit at night (or while he sits by it), cold ashes by day

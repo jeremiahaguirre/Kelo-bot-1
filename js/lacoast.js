@@ -2715,18 +2715,17 @@ LA_BUILDERS.push(function* laCoast(W) {
       // Subtle rising steam puffs over the food stalls on the pier
       const fs = W.places && W.places.foodStalls;
       if (fs && fs.door) {
-        const steamMat = new THREE.MeshBasicMaterial({ color: 0xf8fafc, transparent: true, opacity: 0.28, depthWrite: false });
         const puffs = Array.from({ length: 4 }, (_, i) => {
-          const m = new THREE.Mesh(new THREE.SphereGeometry(0.28, 6, 6), steamMat);
+          const m = steamPuff(0.24);
           m.position.set(fs.door.x - 1.2 + i * 0.4, LA_PIER_Y + 2.8, fs.door.z);
           W.group.add(m);
-          return { m, baseX: m.position.x, baseZ: m.position.z, phase: i * 1.4 };
+          return { m, baseX: m.position.x, baseZ: m.position.z, phase: i * 1.35 };
         });
         W.ticks.push(t => puffs.forEach(p => {
           const k = ((t * 0.45 + p.phase) % 1);
           p.m.position.y = LA_PIER_Y + 2.6 + k * 2.2;
           p.m.position.x = p.baseX + Math.sin(t * 1.3 + p.phase) * 0.25;
-          p.m.scale.setScalar(0.6 + k * 1.1);
+          steamPuffAt(p.m, 0.6 + k * 1.5, 0.34 * steamFade(k));
         }));
       }
       // Night boardwalk fireworks over the Pacific Ocean past the pier

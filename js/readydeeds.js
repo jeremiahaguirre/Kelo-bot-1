@@ -35,9 +35,9 @@ const READY_DEEDS = [
   { key: 'overlook', title: 'Looking out over the valley', emoji: '🏔️', place: 'the mountain overlook', spot: () => TOWN_LOCATIONS.east_cliff, face: () => ({ x: 0, z: -60 }), act: 'look',
     about: 'the view from the slopes', wonder: 'Why does everything look tidier from far away?', say: 'You can see right down to the yards from up here.',
     diary: 'I walked up the slopes north of the valley and looked back down at everything I know.' },
-  { key: 'vein', title: 'A close look at the gold vein', emoji: '⛏️', place: 'the gold vein in the north-west foothills', spot: () => TOWN_LOCATIONS.mountain_peak, act: 'inspect',   // (the card said he drilled: the drill in his fist hung beside his leg and touched nothing)
-    about: 'gold', wonder: 'Why do people value gold because it is scarce, when I like it because it never corrodes?', say: 'If there is gold in here, it hides well.',
-    diary: 'I went all the way up to the gold vein, crouched down and had a close look at the ground. No gold to be seen, but a good walk.' },
+  { key: 'vein', title: 'A close look at the gold vein', emoji: '⛏️', place: 'the gold vein in the north-west foothills', spot: () => TOWN_LOCATIONS.mountain_peak, face: () => goldVeinSpot(), act: 'inspect',   // (the card said he drilled: the drill in his fist hung beside his leg and touched nothing)
+    about: 'gold', wonder: 'Why do people value gold because it is scarce, when I like it because it never corrodes?', say: 'There it is: threads of gold, thinner than my wiring, in white quartz.',
+    diary: 'I went all the way up to the gold vein, crouched down and had a close look at the rock. A band of white quartz runs through it, with threads and grains of gold in it. I left them where they are.' },
   // (a visit: the door, the counter and the seat are the cafe's own, js/interiors.js)
   { key: 'cafe', title: 'A visit to Bean & Byte', emoji: '☕', place: 'the cafe', visit: 'cafe', spot: () => TOWN_LOCATIONS.cafe,
     about: 'the sound of the cafe', wonder: 'Why does an espresso machine sound like rain far out at sea?', say: 'I missed the hiss of the steam wand.' }

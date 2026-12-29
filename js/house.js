@@ -278,9 +278,8 @@ function buildKeloHouse3D() {
       const smokeGroup = new THREE.Group();
       smokeGroup.userData.popOk = 'chimney smoke';   // (scripts/pop-page.js)
       smokeGroup.position.set(chimX, ridgeY + 1.66, chimZ);
-      const smokeGeo = new THREE.SphereGeometry(0.16, 7, 6);
       const smokePuffs = [0, 1, 2, 3].map(i => {
-        const sm = new THREE.Mesh(smokeGeo, new THREE.MeshBasicMaterial({ color: 0xe2e8f0, transparent: true, opacity: 0, depthWrite: false }));
+        const sm = steamPuff(0.17, 0xd5dae0);
         sm.userData.phase = i / 4;
         smokeGroup.add(sm);
         return sm;
@@ -310,8 +309,7 @@ function buildKeloHouse3D() {
           p.visible = true;
           const u = (now * 0.32 + p.userData.phase) % 1;
           p.position.set(Math.sin(u * 4 + p.userData.phase * 6) * 0.22 + u * 0.35, u * 2.4, Math.cos(u * 3) * 0.14);
-          p.scale.setScalar(0.75 + u * 1.6);
-          p.material.opacity = (1 - u) * 0.26;
+          steamPuffAt(p, 0.75 + u * 1.9, 0.42 * steamFade(u));
         }
       });
       house.add(smokeGroup);

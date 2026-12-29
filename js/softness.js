@@ -21,29 +21,33 @@ function softTessellate(geo, edge, maxVerts = SOFT.maxVerts) {
       if (softLongest(geo) <= edge * 1.5) return geo.clone(); // fine enough as it is
       let g = geo.index ? geo.toNonIndexed() : geo;
       const names = Object.keys(g.attributes), size = names.map(n => g.attributes[n].itemSize), stride = size.reduce((a, b) => a + b, 0), po = size.slice(0, names.indexOf('position')).reduce((a, b) => a + b, 0);
-      const count = g.attributes.position.count, V = [];
-      for (let i = 0; i < count; i++) { const v = new Float32Array(stride); let k = 0; names.forEach((n, q) => { for (let c = 0; c < size[q]; c++) v[k++] = g.attributes[n].getComponent(i, c); }); V.push(v); }
-      let tris = []; for (let i = 0; i + 2 < count; i += 3) tris.push([V[i], V[i + 1], V[i + 2]]);
-      const long = (a, b) => { const x = a[po] - b[po], y = a[po + 1] - b[po + 1], z = a[po + 2] - b[po + 2]; return x * x + y * y + z * z > edge * edge; };
-      const mid = (a, b) => { const m = new Float32Array(stride); for (let i = 0; i < stride; i++) m[i] = (a[i] + b[i]) / 2; return m; };
+      // (all points one after another in one array, a triangle three numbers: thousands of little arrays took 20 ms of a frame)
+      const count = g.attributes.position.count; let V = new Float32Array(Math.max(256, count * 4) * stride), nV = count;
+      { let k = 0; const A = names.map(n => g.attributes[n]); for (let i = 0; i < count; i++) for (let q = 0; q < A.length; q++) for (let c = 0; c < size[q]; c++) V[k++] = A[q].getComponent(i, c); }
+      let tris = []; for (let i = 0; i + 2 < count; i += 3) tris.push(i, i + 1, i + 2);
+      const E2 = edge * edge, long = (a, b) => { a = a * stride + po; b = b * stride + po; const x = V[a] - V[b], y = V[a + 1] - V[b + 1], z = V[a + 2] - V[b + 2]; return x * x + y * y + z * z > E2 ? 1 : 0; };
+      const mid = (a, b) => {
+        if ((nV + 1) * stride > V.length) { const W = new Float32Array(V.length * 2); W.set(V); V = W; }
+        a *= stride; b *= stride; const m = nV * stride; for (let i = 0; i < stride; i++) V[m + i] = (V[a + i] + V[b + i]) / 2; return nV++;
+      };
       for (let pass = 0; pass < 7; pass++) {
         const next = []; let split = false;
-        for (const t of tris) {
-          const [a, b, c] = t, ab = long(a, b), bc = long(b, c), ca = long(c, a), n = ab + bc + ca;
-          if (!n) { next.push(t); continue; }
+        for (let i = 0; i < tris.length; i += 3) {
+          const a = tris[i], b = tris[i + 1], c = tris[i + 2], ab = long(a, b), bc = long(b, c), ca = long(c, a), n = ab + bc + ca;
+          if (!n) { next.push(a, b, c); continue; }
           split = true;
-          if (n === 3) { const p = mid(a, b), q = mid(b, c), r = mid(c, a); next.push([a, p, r], [p, b, q], [r, q, c], [p, q, r]); continue; }
+          if (n === 3) { const p = mid(a, b), q = mid(b, c), r = mid(c, a); next.push(a, p, r, p, b, q, r, q, c, p, q, r); continue; }
           // turn it so that ab is split (one), or ab and bc are (two)
-          let [x, y, z] = n === 1 ? (ab ? [a, b, c] : bc ? [b, c, a] : [c, a, b]) : (!ca ? [a, b, c] : !ab ? [b, c, a] : [c, a, b]);
+          const turn = n === 1 ? (ab ? 0 : bc ? 1 : 2) : (!ca ? 0 : !ab ? 1 : 2), x = turn === 0 ? a : turn === 1 ? b : c, y = turn === 0 ? b : turn === 1 ? c : a, z = turn === 0 ? c : turn === 1 ? a : b;
           const p = mid(x, y);
-          if (n === 1) { next.push([x, p, z], [p, y, z]); continue; }
-          const q = mid(y, z); next.push([p, y, q], [x, p, q], [x, q, z]);
+          if (n === 1) { next.push(x, p, z, p, y, z); continue; }
+          const q = mid(y, z); next.push(p, y, q, x, p, q, x, q, z);
         }
-        if (next.length * 3 > maxVerts) break;
+        if (next.length > maxVerts) break;
         tris = next; if (!split) break;
       }
-      const out = new THREE.BufferGeometry(), n = tris.length * 3; let o = 0;
-      names.forEach((name, q) => { const s = size[q], arr = new Float32Array(n * s); let k = 0; for (const t of tris) for (const v of t) for (let c = 0; c < s; c++) arr[k++] = v[o + c]; out.setAttribute(name, new THREE.BufferAttribute(arr, s)); o += s; });
+      const out = new THREE.BufferGeometry(), n = tris.length; let o = 0;
+      names.forEach((name, q) => { const s = size[q], arr = new Float32Array(n * s); let k = 0; for (let i = 0; i < n; i++) { const v = tris[i] * stride + o; for (let c = 0; c < s; c++) arr[k++] = V[v + c]; } out.setAttribute(name, new THREE.BufferAttribute(arr, s)); o += s; });
       return out;
     }
 
@@ -58,7 +62,7 @@ function softSheetGeometry(outline, thick, { round = 0.022, rumple = 0.3, wave =
       const flat = new THREE.ShapeGeometry(new THREE.Shape(outline.map(([x, y]) => new THREE.Vector2(x, y))));
       const g = softTessellate(flat, edge), p = g.attributes.position, n = p.count; flat.dispose();
       const pos = new Float32Array(n * 6), E = outline.map((a, i) => [a, outline[(i + 1) % outline.length]]);
-      const dist = (x, y) => { let b = 1e9; for (const [q, r] of E) { const dx = r[0] - q[0], dy = r[1] - q[1], t = Math.max(0, Math.min(1, ((x - q[0]) * dx + (y - q[1]) * dy) / (dx * dx + dy * dy || 1))); b = Math.min(b, Math.hypot(x - q[0] - t * dx, y - q[1] - t * dy)); } return b; };
+      const dist = (x, y) => { let b = 1e18, u = 0, w = 0; for (const [q, r] of E) { const dx = r[0] - q[0], dy = r[1] - q[1], t = Math.max(0, Math.min(1, ((x - q[0]) * dx + (y - q[1]) * dy) / (dx * dx + dy * dy || 1))), X = x - q[0] - t * dx, Y = y - q[1] - t * dy, d = X * X + Y * Y; if (d < b) { b = d; u = X; w = Y; } } return Math.hypot(u, w); };
       for (let i = 0; i < n; i++) {
         const x = p.getX(i), y = p.getY(i), k = Math.min(1, dist(x, y) / round), f = Math.sqrt(Math.max(0, 1 - (1 - k) * (1 - k)));
         const top = thick * (0.5 + 0.5 * f * (1 - rumple * (0.5 + 0.5 * softNoise(x / wave * 3, y / wave * 3, seed)))), low = thick * 0.5 * (1 - f);
@@ -89,10 +93,12 @@ function softBoxGeometry(w, h, d, { round = null, rumple = 0.012, wave = 0.5, se
 
 // Points on the same spot become one (smooth shading over the whole piece)
 function softWeld(geo) {
-      const p = geo.attributes.position, map = new Map(), pos = [], idx = [];
+      const p = geo.attributes.position, map = new Map(), pos = [], idx = [], H = 1 << 17, near = v => v > -H && v < H;
       for (let i = 0; i < p.count; i++) {
-        const k = Math.round(p.getX(i) * 2e4) + ',' + Math.round(p.getY(i) * 2e4) + ',' + Math.round(p.getZ(i) * 2e4); let q = map.get(k);
-        if (q === undefined) { q = pos.length / 3; map.set(k, q); pos.push(p.getX(i), p.getY(i), p.getZ(i)); } idx.push(q);
+        const x = p.getX(i), y = p.getY(i), z = p.getZ(i), a = Math.round(x * 2e4), b = Math.round(y * 2e4), c = Math.round(z * 2e4);
+        // (one number for the spot as long as it lies within 6 m, 53 bits hold no more; words take three times as long)
+        const k = near(a) && near(c) && b > -(1 << 16) && b < 1 << 16 ? ((a + H) * 262144 + c + H) * 131072 + b + 65536 : a + ',' + b + ',' + c; let q = map.get(k);
+        if (q === undefined) { q = pos.length / 3; map.set(k, q); pos.push(x, y, z); } idx.push(q);
       }
       const out = new THREE.BufferGeometry(); out.setAttribute('position', new THREE.BufferAttribute(new Float32Array(pos), 3)); out.setIndex(idx); geo.dispose();
       return out;

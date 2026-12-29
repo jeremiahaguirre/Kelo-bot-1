@@ -201,12 +201,12 @@ async function choreBatteryMove(to, ms = 1100) {
 // times in 13 s at a tool he could not get to (BUG-529). In the eight seconds he stands there he tries a few times, for what moves or opens
 const CHORE_AGAIN_MS = 2000;
 async function choreGo(x, z, tol = 0.3, ms = 90000, face = null) {
-      const t0 = Date.now(), aim = { x, z };
+      let t0 = Date.now(); const aim = { x, z };
       let looked = Infinity;
       let still = 0, last = null;
       state.targetPos = { x, z };
       while (Date.now() - t0 < ms) {
-        if (typeof keloSeeingTo === 'function' && keloSeeingTo()) { still = 0; await sleep(100); continue; }   // (js/snowgear.js)
+        if (typeof keloSeeingTo === 'function' && keloSeeingTo()) { const a = Date.now(); still = 0; await sleep(100); t0 += Date.now() - a; continue; }   // (js/snowgear.js, and a way that is shut, js/findaway.js: his time stands)
         let d = Math.hypot(state.botPos.x - x, state.botPos.z - z);
         // (seen as he comes near, and once more at the spot: what is about there may have been moved, or only just looked over)
         if (typeof solidStandSpot === 'function' && !choreRolls() && d < looked && d < 3) {

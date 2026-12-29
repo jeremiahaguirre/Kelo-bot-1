@@ -217,4 +217,35 @@ describe('farm2: season index, seed windows, and farm2Chores transitions', () =>
     const r = await runInCtx(ctx, `(async () => { const X = farm2State(); farm2Locked = f => f(); const r = await farm2DoChore({ id: 'x', data: {} }, { key: 'shed:weld', label: 'Weld', run: async () => false }); return [r, X.retryAfter['shed:weld'] > Date.now()]; })()`);
     assert.deepEqual([...r], [false, true]);
   });
+
+  // BUG-661: the cracked gate hinge was tried 1503 times in a farm year without steel or wire
+  const lackYear = `
+    var _tries = 0, _asks = 0, _have = [], _box = [];
+    hasItem = re => _have.find(n => re.test(n)) || null; jobKnown = () => true; farm2Locked = f => f(); agendaWait = () => {}; farmMillBatchT = () => 0;
+    state.requestsToUser = []; state.mailbox = []; state.unstoredItems = [];
+    var _ask = () => { ['MIG wire', 'argon CO2 gas'].forEach(n => { if (hasItem(new RegExp(n)) || state.requestsToUser.some(q => !q.fulfilled && q.requestedGear === n)) return; _asks++; state.requestsToUser.push({ requestedGear: n, fulfilled: false }); }); };
+    var _weld = { key: 'shed:weld', label: 'Weld the cracked gate hinge', score: 37, run: async () => { _tries++; if (hasItem(/MIG wire/) && hasItem(/argon/)) return true; _ask(); return { type: 'supply', label: 'wire and gas', needs: [{ item: 'MIG wire' }, { item: 'argon' }] }; } };
+    farm2Chores = () => [_weld];
+    var _turns = async (days, perDay) => { const X = farm2State(); for (let i = 0; i < days * perDay; i++) { _testDay += 1 / perDay; X.retryAfter = {}; const c = farm2NextChore(); if (c && (await farm2DoChore({ id: 'x', data: {} }, c)) === true && !(X.lacks || {})['shed:weld'] && _have.length) farm2Chores = () => []; } };`;
+  it('a chore that lacks something is tried once in a year, asked for once, said once, and done when it has come', async () => {
+    const ctx = setup(); runInCtx(ctx, lackYear);
+    const r = JSON.parse(await runInCtx(ctx, `(async () => { const X = farm2State(), logs = []; farm2Log = t => logs.push(t);
+      await _turns(365, 48); const year = { tries: _tries, asks: _asks, logs: logs.length, card: farm2LackNotes() };
+      state.requestsToUser = []; state.mailbox = [{ name: 'MIG wire' }, { name: 'argon CO2 gas' }]; await _turns(10, 48); const post = _tries;
+      state.mailbox = []; _have = ['MIG wire', 'argon CO2 gas']; await _turns(1, 48); return JSON.stringify({ year, post, end: _tries, left: X.lacks, last: X.lastChore.ok }); })()`));
+    assert.deepEqual(r, { year: { tries: 1, asks: 2, logs: 1, card: ['Weld the cracked gate hinge: waiting for wire and gas'] }, post: 1, end: 2, left: {}, last: true });
+  });
+  it('one of two has come: it still waits; what you said no to is asked for again after 20 farm days; what could not be asked for, the next day', async () => {
+    const ctx = setup(); runInCtx(ctx, lackYear);
+    const r = JSON.parse(await runInCtx(ctx, `(async () => { farm2Log = () => {}; await _turns(1, 48); _have = ['MIG wire']; await _turns(30, 48); const half = _tries;
+      state.requestsToUser.forEach(q => { q.fulfilled = q.declined = true; }); await _turns(100, 48); const no = [_tries, _asks];
+      const X = farm2State(); state.requestsToUser = []; _ask = () => {}; X.lacks = {}; _tries = 0; await _turns(10, 48); return JSON.stringify({ half, no, unasked: _tries }); })()`));
+    assert.equal(r.half, 1); assert.ok(r.no[0] === 2 && r.no[1] === 3, 'asked again once: ' + r.no); assert.ok(r.unasked >= 10 && r.unasked <= 11, 'once a day: ' + r.unasked);
+  });
+  it('the animals\' feed is looked at again every farm day, and at once when there is grain', () => {
+    const ctx = setup(); runInCtx(ctx, lackYear);
+    const r = JSON.parse(runInCtx(ctx, `(() => { const X = farm2State(), F = farmState(); farmToHaul = () => ({ layerfeed: 5 }); F.bins = {}; const put = () => { X.lacks = { feedhens: { label: 'ration', any: true, needs: [{ stock: 'layerfeed', n: 1 }, { grain: 40 }], day: _testDay } }; };
+      put(); const now = farm2Lacks('feedhens'); _testDay += 1; const next = farm2Lacks('feedhens'); put(); F.bins.corn = { t: 0.1 }; return JSON.stringify([now, next, farm2Lacks('feedhens')]); })()`));
+    assert.deepEqual(r, [true, false, false]);
+  });
 });

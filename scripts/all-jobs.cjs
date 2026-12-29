@@ -4,6 +4,7 @@
 // Without --main: one build only. Jobs run --group to a page; one that is not the same on both, or fails, is run again alone in a page of its own on both,
 // and that is what counts (--group 1: each alone from the start). Writes <dir>/results.json (kept up as it goes: started again with the same --out it goes on from there; delete it for a fresh
 // run) and <dir>/table.md. BLOCKER: works on main, not on the build. OUT OF TIME: the build was still at it, that says NOTHING, not even beside a main that was too (a tire change lost at 1910 s was missed that way): play it again with a longer --cap2. QUEUE: works on neither (or the prepared state lacks something: look). SLOWER: over 30 %.
+// [--skin id]: he wears it, and results.json holds, by job, every hop of his body and how long his hands were off what they hold at the wheel (watch).
 // Exit 1 when there is a blocker.
 const fs = require('fs'), path = require('path'), { chromium } = require('playwright'), { serve } = require('./perf-lib.cjs'), { CLOCK } = require('./solid-check.cjs'), L = require('./all-jobs-list.cjs');
 const A = { site: '_site', jobs: '3', cap: '900', cap2: '3600', group: '5' }; for (let i = 2; i < process.argv.length; i += 2) A[process.argv[i].slice(2)] = process.argv[i + 1];
@@ -43,18 +44,26 @@ async function open(base, b, o) {
       if (prep === 'la') { await ensureLaLoaded(); laSetUnlocked(true, 'test'); laLife = async () => {}; laPenthouseOwned = () => true; await laTripTeleport(); } window.__done = 1; })().catch(e => { window.__done = 'prepare: ' + e.stack; });
     for (let i = 0; i < 6000 && !window.__done; i++) await C.go(1000 / 30); if (window.__done !== 1) throw new Error(String(window.__done || 'never ready').slice(0, 300));
   }, o);
+  // (--skin id: he wears it; and what his body does between two frames, and at the wheel how far his palms are from what they hold)
+  if (A.skin) await page.evaluate(async ({ skin }) => { const C = window.__clock; state.skins = state.skins || { owned: [] }; state.skins.owned = KELO_SKINS.map(q => q.id); equipKeloSkin(skin, { quiet: true }); for (let i = 0; i < 60 && !(keloSkinBuilt && keloSkinBuilt.skin === skin); i++) await C.go(100);
+    const W = window.__watch = { worn: keloSkinBuilt && keloSkinBuilt.skin, hops: [], off: 0, frames: 0, worst: 0, at: '' }, V = () => new THREE.Vector3(), a = V(), b = V(), t = V(), was = V(); let have = false, d0 = 0; const go = C.go;
+    C.go = async ms => { await go(ms); keloGroup.updateMatrixWorld(true); keloGroup.getWorldPosition(a); const rides = Boolean(state.riding), d = have ? a.distanceTo(was) : 0; if (have && d > 0.3 && d > 2 * d0 + 0.05 && W.hops.length < 40) W.hops.push([+(C.now / 1000).toFixed(1), +(d / 1.6).toFixed(2), rides ? 1 : 0, String(state.moodTitle || '').slice(0, 24)]); d0 = d; was.copy(a); have = true;
+      const K = typeof keloCabRiding === 'function' && !keloCabBoarding() && keloCabRiding(); if (!K || !K.hand) return;
+      let far = 0, g = ''; for (const [k, h, e] of [[K.hand.l, keloLeftHand, keloLeftElbow], [K.hand.r, keloRightHand, keloRightElbow]]) if (k) { h.getWorldPosition(a); e.getWorldPosition(b); a.add(t.copy(a).sub(b).normalize().multiplyScalar(KELO_PALM)); const f = a.distanceTo(k.getWorldPosition(b)) / 1.6 * 100; if (f > far) { far = f; g = k.name; } } W.frames++; if (far > 8) W.off++; if (far > W.worst) { W.worst = +far.toFixed(1); W.at = g + ' ' + (C.now / 1000).toFixed(1) + (typeof keloDoor !== 'undefined' && keloDoor ? ' at the door (' + keloDoor.part + ')' : ''); } }; }, { skin: A.skin });
   if (A.touch === '1') { for (const f of ['solid-page.js', 'solid-page-out.js']) await page.evaluate(fs.readFileSync(path.join(__dirname, f), 'utf8')); await page.evaluate(() => { const C = window.__clock, S = window.__solid, go = C.go; S.real = C.real; C.go = async ms => { await go(ms); S.frame(ms); }; }); }
   return page;
 }
 const one = (page, key, job, cap) => page.evaluate(async ({ key, run, cap, prep }) => {
   const C = window.__clock, r0 = C.real(); let out;
   const S = window.__solid; if (S) { S.step = key; S.walked = 0; S.done.length = 0; S.events.clear(); S.hits.clear(); }
+  const W = window.__watch; if (W) Object.assign(W, { hops: [], off: 0, frames: 0, worst: 0, at: '' });
   window.__res = null; if (prep !== 'farm' && prep !== 'farmbare' && prep !== 'la' && !/^walk:|^drive:/.test(key) && !indoorTrip.active && !state.riding) __put(4, -9);
   const t0 = C.now, act = (0, eval)('(async () => (' + run + '))'); act().then(r => { window.__res = { r: r === undefined ? 'undefined' : typeof r === 'string' ? r : JSON.stringify(r) }; }, e => { window.__res = { r: 'ERROR ' + String(e && e.stack || e).slice(0, 220) }; });
   while (!window.__res && C.now - t0 < cap * 1000 && C.real() - r0 < 3000000) await C.go(1000 / 30);
   out = { r: window.__res ? String(window.__res.r).slice(0, 400) : 'still at it', s: Math.round((C.now - t0) / 100) / 10, title: String(state.moodTitle || '').slice(0, 80), says: String(state.speechBubble || '').slice(0, 140), at: [state.botPos.x, state.botPos.z].map(v => +v.toFixed(0)).join(',') };
   let ok = Boolean(window.__res); if (ok) { let fr = null; free(60).then(v => { fr = v; }); while (fr === null) await C.go(1000 / 30); ok = fr; if (!fr) out.after = 'never free again'; } out.free = ok;
-  if (S) { const q = S.report(), sum = f => +q.events.filter(f).reduce((n, e) => n + e.s, 0).toFixed(2), veh = e => /^vehicle/.test(e.who); out.touch = { he: sum(e => e.who === 'he'), veh: sum(veh), other: sum(e => e.who !== 'he' && !veh(e)), walked: q.walked, ev: q.events.sort((a, b) => b.s - a.s).slice(0, 6).map(e => [e.who, e.at.join(), e.s, e.cm].join(' ')), on: q.hits.filter(h => !/^(seated|lying|boarding|climbing)/.test(h.how)).sort((a, b) => b.s - a.s).slice(0, 4).map(h => [h.vehicle || 'he', h.what.slice(0, 60), h.at.join(), h.cm, h.s].join(' | ')) }; }
+  if (W) out.watch = { ...W };
+  if (S) { const q = S.report(), sum = f => +q.events.filter(f).reduce((n, e) => n + e.s, 0).toFixed(2), veh = e => /^vehicle/.test(e.who); out.touch = { he: sum(e => e.who === 'he'), veh: sum(veh), other: sum(e => e.who !== 'he' && !veh(e)), walked: q.walked, ev: q.events.sort((a, b) => b.s - a.s).slice(0, 6).map(e => [e.who, e.at.join(), e.s, e.cm].join(' ')), cab: q.hits.filter(h => /^(seated|lying|boarding|climbing)/.test(h.how)).sort((a, b) => b.s - a.s).slice(0, 4).map(h => [h.how, h.vehicle || '', h.part || '', String(h.what).slice(0, 60), h.s, h.cm].join(' ')), on: q.hits.filter(h => !/^(seated|lying|boarding|climbing)/.test(h.how)).sort((a, b) => b.s - a.s).slice(0, 4).map(h => [h.vehicle || 'he', h.what.slice(0, 60), h.at.join(), h.cm, h.s].join(' | ')) }; }
   return out;
 }, { key, run: job.run, cap, prep: job.prep });
 const good = q => q && !/^(false|still at it|turned-back|machine out of reach|failed|ERROR|PAGE|undefined$|null$|"?not[- ]|"?no[- ]|"?cannot|"?busy|"?truck-|"?control|"?needs|"?stopped|"?learning|"?nothing|"?interrupted|not in)/.test(q.r) && !(q.r[0] === '{' && !/"ok":true/.test(q.r));

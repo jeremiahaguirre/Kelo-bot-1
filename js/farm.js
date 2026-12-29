@@ -105,11 +105,13 @@ async function farmTimedWork(owner, key, ms) {
 function farmCard() {
       const was = {};
       for (const k of ['currentLocKey', 'customPlaceName', 'moodEmoji', 'moodTitle', 'speechBubble']) was[k] = state[k];
-      return () => {
-        Object.assign(state, was);
+      const since = keloAsideMark(), back = () => {
+        Object.assign(state, keloAsideUnder(was, since));
         if (typeof keloVoice !== 'undefined' && keloVoice) keloVoice.lastBubbleRaw = String(state.speechBubble ?? '');
         if (typeof renderAllUI === 'function') renderAllUI();
       };
+      back.was = was;
+      return back;
     }
 // Says what he does now. The function it returns gives the card back what it said before, for a short act in the middle of
 // something longer (a gate, fuel, a hitch); once something else is on the card it leaves that alone.
@@ -122,7 +124,7 @@ function farmSay(title, emoji, speech) {
       if (speech) state.speechBubble = clipSaid(String(speech), 400);
       if (typeof renderAllUI === 'function') renderAllUI();
       const mine = farmSay.mine = state.moodTitle;
-      return () => { if (state.moodTitle === mine) before(); };
+      return () => { if (state.moodTitle === mine) before(); else keloAsideOver(mine, before.was); };
     }
 // On his way in a farm job with the card of what he did before it still up: the way's own card. "Stored framing kit" stayed while he fetched the tractor
 // and drove out with it (BUG-566)
@@ -1410,7 +1412,7 @@ function farmAskFor(k, amount) {
     }
 function farmMissingInput(uses) {
       for (const [k, a] of uses) if (farmStock(k) < a && (farmAskFor(k, a), true))
-        return { type: 'supply', label: `${farmFmt(k, a)} of ${FARM_SUPPLIES[k].label}` };
+        return { type: 'supply', label: `${farmFmt(k, a)} of ${FARM_SUPPLIES[k].label}`, needs: [{ stock: k, n: a }] };
       return null;
     }
 // Keep completed strips until the original machine is parked. A retry must
@@ -1461,7 +1463,7 @@ async function farmWorkField(f, opKey) {
       const v = O.machine === 'combine' ? farmMachineOf('combine') : O.machine === 'compact' ? (farmMachineOf('compact') || farmMachineOf('tractor')) : ((opKey === 'plough' || opKey === 'disc') && big) ? big : farmMachineOf('tractor');
       if (!v) return { type: 'delivery', label: `the ${O.machine === 'combine' ? 'combine' : O.machine === 'compact' ? 'compact tractor' : 'tractor'}` };
       if (!F.owned[O.impl]) return { type: 'delivery', label: `the ${I.label.toLowerCase()}` };
-      if (!(await farmFuelUp(v))) return farmFuelUp.why || { type: 'supply', label: `diesel for the ${farmPlain(v.name).replace(/ with .*$/, '')}` };
+      if (!(await farmFuelUp(v))) return farmFuelUp.why || { type: 'supply', label: `diesel for the ${farmPlain(v.name).replace(/ with .*$/, '')}`, needs: [{ fuel: v.id }] };
       const ha = farmFieldHa(f);
       // what it uses
       const uses = farmOpUses(f, opKey);

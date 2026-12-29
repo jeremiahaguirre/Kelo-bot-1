@@ -202,9 +202,47 @@ function farm2RetryTimes(X) {
       for (const key of Object.keys(retry)) if (retry[key] <= now) delete retry[key];
       return retry;
     }
+// What a chore lacks (its answer's `needs`): kept with the farm, and the chore rests until that is there. It was tried again every few minutes, the
+// cracked gate hinge 1503 times in a year without steel or wire (BUG-661). A need: { stock, n } in the farm's store, { item } a tool or a material of his
+// (the source of its pattern), { know } a trade read up on, { own } an implement, { hay } or { grain } kg of his own, { fuel }
+// the vehicle that is dry. any: one of them is enough
+function farm2NeedThere(n) {
+      if (n.stock) return farmStock(n.stock) >= n.n;
+      if (n.item) return Boolean(hasItem(new RegExp(n.item, 'i')));
+      if (n.know) return jobKnown(n.know);
+      if (n.own) return Boolean(farmState().owned[n.own]);
+      if (n.fuel) { const v = state.vehicles.find(q => q.id === n.fuel); return !v || fuelLeft(v) > 5 || farmStock('diesel') >= 40; }
+      if (n.hay) return farm2HayKg() >= n.hay;
+      if (n.grain) { const b = farmState().bins; return (((b.corn || {}).t || 0) + Math.max(0, ((b.wheat || {}).t || 0) - farmMillBatchT(farmState()))) * 1000 >= n.grain; }
+      return true;
+    }
+// Asked for and still to come: 'coming'; you said no: 'refused'; else ''
+function farm2NeedAsked(n) {
+      const Q = state.requestsToUser || [];
+      if (n.stock) return farmToHaul()[n.stock] > 0 || farm2AskedLines(n.stock).length ? 'coming' : Q.some(q => q.category === 'joblist' && q.farm && q.declined && (q.lines || []).some(l => l.key === n.stock)) ? 'refused' : '';
+      if (!n.item) return '';
+      const re = new RegExp(n.item, 'i');
+      if ((state.mailbox || []).some(q => re.test(q.name || '')) || Q.some(q => !q.fulfilled && !q.declined && re.test(q.requestedGear || '')) || (state.unstoredItems || []).some(q => re.test(String(q)))) return 'coming';
+      return Q.some(q => q.declined && re.test(q.requestedGear || '')) ? 'refused' : '';
+    }
+// Does this chore still wait for what it lacks? What is on its way is waited for; what he could not ask for yet (too many open requests) he sees to
+// once a farm day, what you said no to after 20. The animals' feed: once a farm day whatever is on its way
+function farm2Lacks(key) {
+      const X = farm2State(), L = (X.lacks || {})[key]; if (!L) return false;
+      const miss = L.needs.filter(n => !farm2NeedThere(n));
+      if (!miss.length || (L.any && miss.length < L.needs.length)) { delete X.lacks[key]; return false; }
+      const open = miss.map(farm2NeedAsked).filter(q => q !== 'coming');
+      if (!open.length && !L.any) return true;
+      return farmDayNow() - L.day < (!L.any && open.every(q => q === 'refused') ? 20 : 1);
+    }
 function farm2NextChore() {
       const retry = farm2RetryTimes(farm2State());
-      return farm2Chores().find(c => !retry[c.key]) || null;
+      return farm2Chores().find(c => !retry[c.key] && !farm2Lacks(c.key)) || null;
+    }
+// For the farm's card: what waits for something, one line each
+function farm2LackNotes() {
+      const X = farm2State(); if (!X.lacks || !Object.keys(X.lacks).length) return [];
+      return farm2Chores().filter(c => farm2Lacks(c.key)).map(c => `${c.label}: waiting for ${X.lacks[c.key].label}`);
     }
 function farm2ChoreCheck() { farm2Simulate(); return Boolean(farm2NextChore()); }
 
@@ -235,12 +273,14 @@ async function farm2DoChore(t, chore) {
       // (it could not even begin: the others have their turn first. The hinge he had yet to read up on kept every lesser job waiting behind it)
       if (r === false) { farm2RetryTimes(X)[chore.key] = Date.now() + 8 * 60000 / farmFastK(); return false; }
       X.lastChore = { key: chore.key, label: chore.label, day: Math.floor(farmDayNow()), ok: r === true };
-      if (r === true) { t.data.chores = (t.data.chores || 0) + 1; return true; }
+      if (r === true) { if (X.lacks) delete X.lacks[chore.key]; t.data.chores = (t.data.chores || 0) + 1; return true; }
       // it could not be done now (a delivery, the weather, know-how): note it, and wait on it if nothing else is pressing
       const retry = farm2RetryTimes(X);
       if (r?.type !== 'weather') retry[chore.key] = Date.now() + 8 * 60000 / farmFastK();
-      farm2Log(`Could not ${chore.label.toLowerCase()}: waiting for ${r && r.label || 'something'}`);
-      const other = farm2Chores().find(c => c.key !== chore.key && !retry[c.key]);
+      const had = (X.lacks || {})[chore.key], said = had && had.label === (r && r.label);
+      if (r && r.needs) (X.lacks || (X.lacks = {}))[chore.key] = { label: r.label, needs: r.needs, any: Boolean(r.any), day: farmDayNow() }; else if (had) delete X.lacks[chore.key];
+      if (!said) farm2Log(`Could not ${chore.label.toLowerCase()}: waiting for ${r && r.label || 'something'}`);
+      const other = farm2Chores().find(c => c.key !== chore.key && !retry[c.key] && !farm2Lacks(c.key));
       if (other) return true;
       agendaWait(t.id, { ...r, until: (r && r.until) || (Date.now() + 30000 / farmFastK()), test: 'farm2ChoreCheck', retry: true });
       return 'waiting';
@@ -288,7 +328,7 @@ async function farm2FeedCattle() {
       const haveHay = farm2HayKg(), corn = ((farmState().bins.corn || {}).t || 0) * 1000, wheat = Math.max(0, (farmState().bins.wheat?.t || 0) - farmMillBatchT(farmState())) * 1000;
       if (haveHay < 50 && corn + wheat < 50) {
         farm2OrderHay(Math.max(10, Math.ceil(dem.hay * 30 / 450)), 'The stack is empty and so are the bins');
-        return { type: 'delivery', label: 'hay for the cattle' };
+        return { type: 'delivery', label: 'hay for the cattle', any: true, needs: [{ hay: 50 }, { grain: 50 }] };
       }
       const tractor = farmMachineOf('tractor');
       const useMixer = tractor && farmState().owned.mixer && (!farmVehicleBlock(tractor));
@@ -455,7 +495,7 @@ async function farm2FeedHens() {
       // no grain of his own left for mash: bought layer ration instead (ordered when it runs low)
       if (corn + wheat < kg * 0.5) {
         if (farmStock('layerfeed') < kg) farm2SupplyOrder(['layerfeed'], 'The bins are empty and the hens need feed');
-        if (farmStock('layerfeed') < 1) return { type: 'supply', label: 'layer ration for the hens' };
+        if (farmStock('layerfeed') < 1) return { type: 'supply', label: 'layer ration for the hens', any: true, needs: [{ stock: 'layerfeed', n: 1 }, { grain: kg * 0.5 }] };
         farmSay('Going to feed the hens', '🐔');
         if (!(await farmGo(farmFeedSpot(), 240000))) return farmRouteWait('fetching the feed');
         const sack = farm2InHands('A bag of layer ration');
@@ -783,7 +823,7 @@ function farm2ClaimHayField() {
 // Sowing it: disc the stubble, drill the alfalfa-grass mix
 async function farm2SowHay(f) {
       const X = farm2State(), F = farmState(), ha = farmFieldHa(f), need = FARM_CROPS.hay.seed * ha;
-      if (farmStock('seed_hay') < need) { farm2SendList('mixed-hayseed', 'Farm list: hay seed', '🌿', 'Alfalfa-grass seed for the north field.', [farm2Line('seed_hay', (need - farmStock('seed_hay')) / FARM_SUPPLIES.seed_hay.per, `${Math.round(need)} kg for ${Math.round(ha * 100) / 100} ha`)]); return { type: 'supply', label: 'hay seed' }; }
+      if (farmStock('seed_hay') < need) { farm2SendList('mixed-hayseed', 'Farm list: hay seed', '🌿', 'Alfalfa-grass seed for the north field.', [farm2Line('seed_hay', (need - farmStock('seed_hay')) / FARM_SUPPLIES.seed_hay.per, `${Math.round(need)} kg for ${Math.round(ha * 100) / 100} ha`)]); return { type: 'supply', label: 'hay seed', needs: [{ stock: 'seed_hay', n: need }] }; }
       if (f.soil !== 'harrowed') { const r = await farmWorkField(f, 'disc'); if (r !== true) return r; }
       f.crop = 'hay'; f.planned = 'hay';
       const r = await farmWorkField(f, 'seed');
@@ -795,8 +835,8 @@ async function farm2SowHay(f) {
 async function farm2Bale(f) {
       const X = farm2State(), sq = (X.hay.square || 0) + ((X.fieldBales || {}).square || 0) < 60 && FARM_CROPS.hay && (f.cutsThisYear || 0) >= 2;
       const key = sq ? 'balesq' : 'bale';
-      if (!farmState().owned[FARM_OPS[key].impl]) return { type: 'delivery', label: `the ${FARM_IMPLEMENTS[FARM_OPS[key].impl].label.toLowerCase()}` };
-      if (farmStock(sq ? 'twine' : 'netwrap') < 1) { farm2SupplyOrder([sq ? 'twine' : 'netwrap'], 'Out of baling supplies'); return { type: 'supply', label: sq ? 'baler twine' : 'net wrap' }; }
+      if (!farmState().owned[FARM_OPS[key].impl]) return { type: 'delivery', label: `the ${FARM_IMPLEMENTS[FARM_OPS[key].impl].label.toLowerCase()}`, needs: [{ own: FARM_OPS[key].impl }] };
+      if (farmStock(sq ? 'twine' : 'netwrap') < 1) { farm2SupplyOrder([sq ? 'twine' : 'netwrap'], 'Out of baling supplies'); return { type: 'supply', label: sq ? 'baler twine' : 'net wrap', needs: [{ stock: sq ? 'twine' : 'netwrap', n: 1 }] }; }
       const S = f.swath;
       farmSay('Checking the hay', '🌾', `Moisture tester into the windrow: ${Math.round(S.m)}%. ${sq ? 'Small squares this cut, for the stand and the hens.' : 'Round bales for the cows.'}`);
       if (!(await farmGo({ x: f.x0 - 2, z: (f.z0 + f.z1) / 2 }, 240000))) return farmRouteWait('reaching the windrow');
@@ -813,7 +853,7 @@ async function farmHayYard(v) {
 async function farm2HaulBales() {
       const X = farm2State(), B = X.fieldBales, v = farmMachineOf('compact') || farmMachineOf('tractor');
       if (!v) return { type: 'delivery', label: 'a tractor' };
-      if (!(await farmFuelUp(v))) return farmFuelUp.why || { type: 'supply', label: 'diesel' };
+      if (!(await farmFuelUp(v))) return farmFuelUp.why || { type: 'supply', label: 'diesel', needs: [{ fuel: v.id }] };
       const f = X.plots.find(p => p.id === B.field) || farm2HayField();
       const hs = farmWorld(28, 81.5);   // (the wagon, 12 m long with the tractor, along the hay shed's front; he backs out east from there)
       const trips = Math.max(1, Math.ceil(B.round / 8) + (B.square ? 1 : 0)), k = farmFastK();
@@ -865,7 +905,7 @@ async function farm2Plant(p) {
           `${farmFmt(k, a)} of ${FARM_SUPPLIES[k].label}`));
         farm2SendList('mixed-seed-' + p.id + '-' + worldNow().year, `Supplies for the ${p.name.toLowerCase()}`,
           C.emoji, `I need these supplies to plant the ${p.name.toLowerCase()}.`, lines);
-        return { type: 'supply', label: missing.map(([k]) => FARM_SUPPLIES[k].label).join(', ') };
+        return { type: 'supply', label: missing.map(([k]) => FARM_SUPPLIES[k].label).join(', '), needs: missing.map(([k, a]) => ({ stock: k, n: a })) };
       }
       p.crop = crop;
       const r = await farm2Pass(p, 'plant');
@@ -935,7 +975,7 @@ async function farm2OrchardRows(crop, fn) {
     }
 async function farm2Prune(crop) {
       const X = farm2State(), B = X.orchard.blocks[crop];
-      if (!hasItem(/pruning shears|loppers/i)) return { type: 'delivery', label: 'the pruning shears and loppers' };
+      if (!hasItem(/pruning shears|loppers/i)) return { type: 'delivery', label: 'the pruning shears and loppers', needs: [{ item: 'pruning shears|loppers' }] };
       farmSay(`Pruning the ${crop} trees`, '✂️', crop === 'apple' ? 'Tall spindle: the leader kept, any limb more than half its thickness cut back to a stub, nothing crowding the light.' : 'Cherries on Gisela: thin the tops, keep the fruiting spurs, open the middle to the sun.');
       if (typeof holdJobTool === 'function') await holdJobTool(/pruning shears|loppers/i, 'normal');
       if (!(await farm2OrchardRows(crop, () => farmPause(jobMinutesMs(4))))) return farmRouteWait('reaching the pruning row');
@@ -946,7 +986,7 @@ async function farm2Prune(crop) {
     }
 async function farm2SprayOrchard(crop) {
       const X = farm2State(), B = X.orchard.blocks[crop];
-      if (farmStock('insecticide') < 0.5) { farm2SupplyOrder(['insecticide'], `${B.pest} in the ${FARM2_PLURAL[crop]} and no spray left`); return { type: 'supply', label: 'insecticide for the orchard' }; }
+      if (farmStock('insecticide') < 0.5) { farm2SupplyOrder(['insecticide'], `${B.pest} in the ${FARM2_PLURAL[crop]} and no spray left`); return { type: 'supply', label: 'insecticide for the orchard', needs: [{ stock: 'insecticide', n: 0.5 }] }; }
       const r = await farm2Pass(farm2OrchardField(), 'orchardspray');
       if (r !== true) return r;
       farmUse('insecticide', 0.6);
@@ -957,7 +997,7 @@ async function farm2SprayOrchard(crop) {
 async function farm2Pick(crop) {
       if (farm2State().orchard.blocks[crop].toPack) return farm2PackFruit(crop);
       const X = farm2State(), B = X.orchard.blocks[crop], C = FARM_CROPS[crop];
-      if (!hasItem(/tripod ladder|picking bag/i)) return { type: 'delivery', label: 'the orchard ladder and picking bags' };
+      if (!hasItem(/tripod ladder|picking bag/i)) return { type: 'delivery', label: 'the orchard ladder and picking bags', needs: [{ item: 'tripod ladder|picking bag' }] };
       farmSay(`Picking ${FARM2_PLURAL[crop]}`, C.emoji, crop === 'apple' ? 'Picking bag on, the ladder against the trellis, each apple lifted and twisted so the stem stays on. Into the bins.' : 'Cherries picked with the stems on, straight into lugs, into the cooler within the hour.');
       if (typeof holdJobTool === 'function') await holdJobTool(/picking bag|basket|bucket/i, 'normal');
       const total = B.fruitKg;

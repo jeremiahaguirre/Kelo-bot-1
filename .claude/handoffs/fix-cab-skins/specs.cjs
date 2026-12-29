@@ -1,0 +1,3 @@
+const fs=require('fs'),s=fs.readFileSync('/home/user/Kelo-bot-1/js/kelo-cab.js','utf8'),i=s.indexOf('const KELO_CAB_IN = {'),I=new Function('return '+s.slice(i+20,s.indexOf('\n};',i)+2))();
+const W={dozer:{ins:I.dozer,ball:0.02},grader:{ins:I.grader,ball:0.15},tractor:{ins:I.tractor,ball:0.06},tractor4wd:{ins:I.tractor4wd,aside:0.12},tandemroller:{ins:[{hip:[0.42,1.86,-0.38],foot:[0.45,1.23,-0.32],turn:0.5}],ball:0.11,t:[4.1,3]},forklift:{ins:[{hip:[0.12,1.24,-0.38],foot:[0.12,0.56,-0.32],turn:0.5}],t:[4.1,3]}};
+for(const k in W)fs.writeFileSync('/tmp/claude-0/s/631783120724/scratchpad/o/spec-'+k+'.json',JSON.stringify(W[k]));

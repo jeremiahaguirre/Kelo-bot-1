@@ -1079,7 +1079,7 @@ function laBuildBank(g, W, L, front) {
       laBox(g, L.w - 3.6, 0.55, L.d - 0.5, M.concreteDark, x + 1.5, h + 0.28, z);
       laPolRooftopUnits(g, L.w - 5, L.d - 3, h + 0.55, { cx: x + 1.5, cz: z, count: 1 });
       for (let i = 0; i < 3; i++) laBox(g, 3.2 - i * 0.8, 0.33, L.d - 2, stone, fx - 1.6 + i * 0.4, 0.17 + i * 0.33, z);
-      const sg = laPolSignNight(W, 'PACIFIC SAVINGS BANK', 8, 0.9, { bg: '#e7dfd1', fg: '#1f2937', family: 'Georgia, serif', on: 0.9, day: 0.05 }); sg.position.set(fx - 2.65, h - 1.2, z); sg.rotation.y = -Math.PI / 2; g.add(sg);
+      const sg = laPolSignNight(W, 'PACIFIC SAVINGS BANK', 9.6, 1.15, { bg: '#16382f', fg: '#ffe7ab', family: 'Georgia, serif', on: 1.1, day: 0.9 }); sg.position.set(fx - 2.65, h - 1.2, z); sg.rotation.y = -Math.PI / 2; g.add(sg);
       laBox(g, 0.2, 4.2, 3.4, M.dark, fx - 0.1, 3.1, z, { shadow: false });
       [-2.4, 2.4].forEach(dz => laPolSconce(W, g, fx - 0.15, 3.4, z + dz, -Math.PI / 2));
       const bankWin = laPolNightMat(W, { color: 0x455a6e, emissive: 0xffe4a8, on: 0.85, day: 0, roughness: 0.15 });
@@ -1105,7 +1105,7 @@ function* laBuildCafe(W) {
       laPolRooftopUnits(g, L.w - 7, L.d - 3, h + 0.4, { cx: L.cx + 3, cz: L.cz, count: 1 });
       const awMat = new THREE.MeshStandardMaterial({ color: 0xb5562e, roughness: 0.8, side: THREE.DoubleSide });
       laBox(g, 2.2, 0.1, L.d - 4, awMat, L.x0 + 4.9, 4.3, L.cz, { rz: 0.35 });
-      const sg = laPolSignNight(W, 'CAFÉ SOLANA', 6, 0.9, { bg: '#3b2414', fg: '#fde68a', family: 'Georgia, serif', on: 1.3, day: 0.1 }); sg.position.set(L.x0 + 5.8, h - 0.9, L.cz); sg.rotation.y = -Math.PI / 2; g.add(sg);
+      const sg = laPolSignNight(W, 'CAFÉ SOLANA', 6.6, 1.05, { bg: '#4a2412', fg: '#ffedb0', family: 'Georgia, serif', on: 1.3, day: 0.9 }); sg.position.set(L.x0 + 5.8, h - 0.9, L.cz); sg.rotation.y = -Math.PI / 2; g.add(sg);
       [-L.d / 2 + 2.5, L.d / 2 - 2.5].forEach(dz => laPolSconce(W, g, L.x0 + 5.85, 3.2, L.cz + dz, -Math.PI / 2));
       laCounter(g, L.cx + 4.5, L.cz, 4, 1.0, Math.PI / 2, wood, cream, 1.33);   // worktop 0.9 m over the floor at kerb height
       yield;

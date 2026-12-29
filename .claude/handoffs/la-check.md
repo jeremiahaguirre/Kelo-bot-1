@@ -29,6 +29,16 @@ Told to the coordinator: the lounge chair is faded under him (js/followcam.js, n
 Seen for part G: the pier stands and food stalls are closed white boxes, no serving hatch, nobody inside.
 Scenes new: days.js (what he chooses; put `const BIG = 1;` before it), views.js (VIEWS side by side), geo.js, feet.js, motors.js, eat-cups.js. TRAP: run.sh plays _site; for another build PLAY="--site <dir>". A day takes 4 to 10 minutes real, surfing runs near real time.
 
+## LA check #3 (from 9d334fe92)
+| point | state |
+|---|---|
+| 1 times | DONE, played (times.js; numbers in docs/JOB_TIMES.md). Office 7.7 with its walks, one a day (state.la.officeDay), old half shift ended first. Surf 21 -> 12.6 from the shop's door in to the door out, 10 of it from the door with the board till it is back; usually ONE wave a rental for a beginner now (a second did not fit in 10), he jogs to the water (LA_JOG). Swim 11.2 -> 5.9, bike 8.8 -> 7.8, studio day 16.5 |
+| 2 strolls | DONE: laDoHere after the find, a look round where there is nothing to do (gate, stage 2, costume, plaza, bridge ...); never two things running at one place |
+| 3 penthouse | DONE by his own choice (penthouse.js): goal 2 s after the money, train, tower, bought, sign off, plate on, visited again the same day. New: he sleeps in its bed (bed.js, penthouse-bed.jpg; first visit, tired or night). After a reload still his (buy.js, after.js). His shops: Casa Luz found and chosen by himself; what he buys goes home (whole days). No shop of his own exists in LA |
+| 4 signs | DONE (signs-before.jpg, signs-after.jpg). Cause of the dark posters: a sign with day glow 0 had no glow at all, so it never lit at night |
+Read, not played, not ours: wakeBed (js/kelo-clips.js keloBedPose) puts him by HOUSE.bedLie, his bed in town; the farmhouse bed uses the same act 'sleep' (js/farmhouselife.js farmLifeLie), so getting up there may show him in town for 5.6 s.
+TRAP: run.sh from the repository's root only (--site is relative).
+
 ### NEXT for LA check #3, in this order (the coordinator's decisions of 2026-12-29 02:53 UTC; nothing of 1 to 5 is begun)
 NOT READY: no sha for the join. Tip: 63 of 63 in tests/la-check and la-life; the other LA, camera, bundle-load and guard-names tests passed in the run before (462 of 464, the two cured since). Smoke, whole affected list, both builds as a gate, old save and frame times: not run.
 1. OFFICE SHIFT: 5 to 7 game minutes in all (now 45 to 120), same steps and pay, at most ONE a day; a shift saved half done in an old save (state.la.shift: job, step, ms done) ends properly. js/ladowntown.js LA_OFFICE_JOBS, laOfficeShift, laAddActivity 'officeTower' (surf's day mark laState().surfDay is a pattern for once a day). js/jobtimes.js la.office.shift. Then a list of the other LA things over about 6 game minutes. From the table in js/jobtimes.js (minutes, read, not timed): studio day 4 hours, surf 30, penthouse visit 30 and rest 30, Sky Lounge 30, swim 20, cafe meal 20, park 15, audition 15, costume 15, penthouse viewing 15, test drive 15, shop 10, coffee 10, stall meal 10, wheel 10, arcade 10, Walk of Fame 10, pier stroll 10. (Played: coffee stood 281 to 287 s, lounge 153 s.)

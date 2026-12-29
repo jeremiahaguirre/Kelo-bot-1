@@ -123,7 +123,8 @@ function laShopYaw(shop, faceY) { return (shop.g || shop.frame).rotation.y + fac
 // A sign plane on a canvas (text, colours, font)
 function laSignPlane(text, w, h, opts = {}) {
       const px = Math.max(256, Math.min(1024, Math.round(512 * w / Math.max(h, 0.1) / 4) * 4));
-      const tex = laSignTexture(text, { bg: opts.bg === undefined ? '#111827' : opts.bg, fg: opts.fg || '#ffffff', w: px, h: Math.round(px * h / w), font: opts.font || `bold ${Math.round(px * h / w * 0.6)}px ${opts.family || 'Inter, Arial, sans-serif'}` });
+      const L = String(text).split('\n'), H = Math.round(px * h / w), size = L.length > 1 ? Math.min(H * 0.55 / L.length, (px - 60) / (Math.max(...L.map(q => q.length)) * 0.78)) : px * h / w * 0.6;
+      const tex = laSignTexture(text, { bg: opts.bg === undefined ? '#111827' : opts.bg, fg: opts.fg || '#ffffff', w: px, h: Math.round(px * h / w), font: opts.font || `bold ${Math.round(size)}px ${opts.family || 'Inter, Arial, sans-serif'}` });
       const mat = opts.glow ? new THREE.MeshStandardMaterial({ map: tex, emissive: 0xffffff, emissiveMap: tex, emissiveIntensity: opts.glow, transparent: opts.bg === null, roughness: 0.4 })
         : new THREE.MeshStandardMaterial({ map: tex, transparent: opts.bg === null, roughness: 0.6 });
       const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), mat);
@@ -234,7 +235,7 @@ function laSignDay(opts) {
     }
 function laPolSignNight(W, text, w, h, opts = {}) {
       const day = laSignDay(opts);
-      const m = laSignPlane(text, w, h, { ...opts, glow: day });
+      const m = laSignPlane(text, w, h, { ...opts, glow: Math.max(day, 0.001) });   // (dark by day it still has to light up at night: with no glow at all its film posters and stage names never did)
       if (W && m.material && m.material.emissive) {
         W.nightMats = W.nightMats || [];
         W.nightMats.push({ mat: m.material, on: opts.on !== undefined ? opts.on : 1.6, day, prop: 'emissiveIntensity' });

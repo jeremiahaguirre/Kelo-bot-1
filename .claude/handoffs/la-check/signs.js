@@ -1,0 +1,7 @@
+// 4: the three signs from before them (hour with run.sh)
+await ensureLaLoaded(); laSetUnlocked(true,"t"); const VIEWS = [["bank", { x: 122, z: 151, y: 9, yaw: -1.57, pitch: 0.05, dist: 22 }], ["cafe", { x: 212, z: 156, y: 4.5, yaw: -1.57, pitch: 0.05, dist: 16 }], ["stage3", { x: 0, z: 0, y: 7, yaw: 0, pitch: 0.05, dist: 26 }], ["stage3 far", { x: 0, z: 0, y: 7, yaw: 0, pitch: 0.12, dist: 45 }]]; { const z = laSheet(0, 1145).z, a = laSheet(995, 0).x, b = laSheet(1120, 0).x; for (const k of [2, 3]) { VIEWS[k][1].x = (a + b) / 2; VIEWS[k][1].z = z; } const L = laLot("bankNorth"), C = laLot("cafe"); VIEWS[0][1].x = L.x0 + 1; VIEWS[0][1].z = L.cz; VIEWS[1][1].x = C.x0 + 6; VIEWS[1][1].z = C.cz; }
+// tries looks at LA places side by side: VIEWS = [[name, { x, z, y, yaw, pitch, dist }], ...] in LA's own frame, two seconds each (--every 2)
+await enter(false); await wait(1000); const sec = () => (window.__clock.now - window.__from) / 1000; let k = Math.ceil(sec() / 2);
+for (const [n, v] of VIEWS) { while (sec() < k * 2 + 0.1) await wait(30); k++; const s = { target: new THREE.Vector3(LA_ORIGIN.x + v.x, v.y, LA_ORIGIN.z + v.z), yaw: v.yaw, pitch: v.pitch, dist: v.dist };
+  state.cameraMode = 'explore'; state.followCam = false; exploreCam.fly = null; exploreCam.driving = true; exploreCam.cur = exploreCopy(s); exploreCam.goal = exploreCopy(s); exploreCam.high = s.target.clone(); exploreCam.adj = null; state.moodTitle = n + ' ' + JSON.stringify(v); }
+while (sec() < k * 2 + 0.1) await wait(30); window.__over = true;

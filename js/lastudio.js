@@ -860,7 +860,7 @@ function laStageElephantDoor(parent, x, z, dir, M) {
 // What a big plain stage wall has on it (BUG-161: bare walls 40 m long): buttresses, a painted base, a belt course,
 // rainwater pipes, a caged roof ladder, a fire door with its lamp, and on the street side the stage's name and a painted
 // poster with its own lamps. The posters are the game's own films.
-const LA_STAGE_POSTERS = [['THE LAST ORCHARD', '#8a3b1c', '#ffe9c4'], ['MIDNIGHT EXPRESS WEST', '#16324f', '#f7d774'], ['KELO AND THE STARS', '#3d1f52', '#ffd9ec']];
+const LA_STAGE_POSTERS = [['THE LAST\nORCHARD', '#8a3b1c', '#ffe9c4'], ['MIDNIGHT\nEXPRESS WEST', '#16324f', '#f7d774'], ['KELO AND\nTHE STARS', '#4a2370', '#ffe9f4']];
 function laStageDress(W, g, M, st, i) {
       const w = st.x1 - st.x0, d = st.z1 - st.z0, cx = (st.x0 + st.x1) / 2, cz = (st.z0 + st.z1) / 2, H = 20, U = LA_U;
       const base = W.stageBaseMat || (W.stageBaseMat = new THREE.MeshStandardMaterial({ color: 0x96705a, roughness: 0.85 })), butt = W.stageButtMat || (W.stageButtMat = new THREE.MeshStandardMaterial({ color: 0xbdb5a6, roughness: 0.9 }));
@@ -894,7 +894,7 @@ function laStageDress(W, g, M, st, i) {
       nm.position.set(st.x0 + 0.4 + bay * 0.5, 16.2, st.z1 + 0.12); g.add(nm);
       const [title, bg, fg] = LA_STAGE_POSTERS[i % 3], pb = 1 + (n > 4 ? 1 : 0), px = st.x0 + 0.4 + bay * (pb + 0.5), pw = bay - 1.6, ph = pw * 0.62, py = 7.2;
       laBox(g, pw + 0.4, ph + 0.4, 0.14, M.steel, px, py, st.z1 + 0.1, sh);
-      const post = laPolSignNight(W, title, pw, ph, { bg, fg, family: 'Georgia, serif', on: 0.7, day: 0 }); post.position.set(px, py, st.z1 + 0.2); g.add(post);
+      const post = laPolSignNight(W, title, pw, ph, { bg, fg, family: 'Georgia, serif', on: 1.0, day: 0.5 }); post.position.set(px, py, st.z1 + 0.2); g.add(post);
       const strip = W.stageLampMat || (W.stageLampMat = laPolNightMat(W, { color: 0xfff3d6, emissive: 0xffe2b0, on: 2.0, day: 0.05 }));
       [-0.3, 0, 0.3].forEach(f => { laBox(g, 0.05 * U, 0.05 * U, 0.8 * U, M.steel, px + f * pw, py + ph / 2 + 0.55, st.z1 + 0.5 * U, sh); laBox(g, 0.5 * U, 0.12 * U, 0.2 * U, strip, px + f * pw, py + ph / 2 + 0.5, st.z1 + 0.85 * U, sh); });
       (W.poolSpots = W.poolSpots || []).push({ x: px, y: 0.1, z: st.z1 + 2.4, size: 12, k: 0.6 }, { x: cx + 6.4, y: 0.1, z: st.z0 - 2.0, size: 10, k: 0.9 });

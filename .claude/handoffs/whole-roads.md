@@ -18,6 +18,9 @@ Tests: tests/home-to-the-bay.test.js. Tool: fix-whole-roads/tj.sh <out> <regex> 
 - Whole frames, scripts/perf-drive.cjs, each order once: driving High +0.3 / -1.6 %, Low +0.3 / -2.4 %; standing High +0.4 / +0.6 %, Low +0.3 / -3.9 %; the start +3.6 / -1.4 and +6.3 / -2.0 % (whichever is played second is quicker). Longest start frames alike (57 to 75 against 45 to 65 ms).
 - Town, scripts/perf-two.cjs (free running): High +0.7 / -4.1 %; Low against what this branch stands on (69118e0ee) +4.1 / +1.1 %, that against itself +1.4 %. Nothing of ours runs in a frame in which he does not drive.
 
+## After READY (coordinator, 2026-12-29), its own small commit: BUG-672, from Join #8
+To the hay field's west edge (445.8,-244.4) the tractor with its implement goes north along x 380 and round the BACK of the pasture, through the gap between its fence (z -347) and the field stones (z -350), not by the field road: caught once at the corner post (383,-347), job failed; once 0.37 s in the stones at (387 to 396,-350). Runs: .claude/handoffs/trial-update4c/hay-runs.json on trial/update4c (3be3bb7ae). Wanted: the field road where there is one, never a gap narrower than machine plus implement plus a hand each side. First see whether this branch cures it: hay chain mow, ted, rake, round bales, square bales, two seeds.
+
 # Driving #73, branch fix/whole-roads (Driving #72's notes below). No PR, no AI lines
 trial/update4c (69118e0ee) is merged; bundle-load and guard-names 6 of 6. NOT READY: steps 4 and 5 of the job are open.
 On the last code (983a5c9): affected tests (--base trial/update4c) 367 of 367 files; build:site and build:web good, smoke 168 real models, 0 page errors, 0 local 4xx

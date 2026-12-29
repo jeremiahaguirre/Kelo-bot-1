@@ -107,8 +107,10 @@ function skillPracticeChance() {
 
 // Somewhere to fly or drive to on a practice run: further and harder as he improves
 function practiceWaypoint(v, kind, level, i) {
-      const reach = 10 + level * 3 + i * 2;
-      for (let n = 0; n < 30; n++) {
+      // (a round in the air is one: 10 u off, 6 m, the helicopter hopped over its own pad and he said he had practised)
+      const reach = /^(air|snowmobile)$/.test(kind) ? Math.min(160, 60 + level * 8 + i * 10) : 10 + level * 3 + i * 2;
+      if (!/^(air|balloon|boat|snowmobile)$/.test(kind)) return null;   // (on wheels and tracks: a real place, practicePlace, or no practice)
+      for (let n = 0; n < 60; n++) {
         const a = Math.random() * Math.PI * 2;
         const x = v.x + Math.cos(a) * reach, z = v.z + Math.sin(a) * reach;
         if (x < WORLD_MIN_X + 3 || x > WORLD_MAX_X - 3 || z < WORLD_VALLEY_MIN_Z + 3) continue;
@@ -118,7 +120,7 @@ function practiceWaypoint(v, kind, level, i) {
         if (kind !== 'air' && kind !== 'balloon' && z < -14) continue; // wheels stay off the steep mountain
         return { x: Math.round(x * 10) / 10, z: Math.round(z * 10) / 10 };
       }
-      return { x: v.x + 8, z: v.z };
+      return null;
     }
 
 // A real place for a round on wheels or tracks: a turning pad, a road or the farm's field road, 30 to 90 units off, that the planner which drives him says it
@@ -174,6 +176,7 @@ async function practiseSkill(c, visitor = null) {
         renderAllUI();
         for (let i = 0; i < laps; i++) {
           const wp = await practicePlace(v, c.kind, level) || practiceWaypoint(v, c.kind, level, i);
+          if (!wp) { if (i) break; state.moodTitle = 'Out and about'; state.speechBubble = `There is no room for a real round ${/^(bike|scooter|snowmobile)$/.test(c.kind) ? 'on' : 'in'} the ${c.noun} from here just now.`; renderAllUI(); return 'no-room'; }
           // (he could not get to it: no practice happened, so none is counted and nothing is said of it; a practice lap
           // is driven on its own wheels or tracks, never taken on the low-loader, js/lowloader.js)
           if ((await driveVehicle(v, wp, `Practising ${c.label}${laps > 1 ? ` (run ${i + 1} of ${laps})` : ''}`, { ownPower: true })) === false) { renderAllUI(); return false; }

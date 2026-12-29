@@ -3,7 +3,7 @@
 import fs from 'node:fs';
 const dir = process.argv[2], rows = process.argv.includes('--rows'), L = fs.readFileSync(dir + '/log.txt', 'utf8').split('\n');
 const E = []; for (const l of L) { const m = / DAY (\w+) (\{.*)$/.exec(l); if (m) try { E.push({ k: m[1], ...JSON.parse(m[2]) }); } catch { /* a line cut short */ } }
-const spells = []; let cur = null; const open = new Map(), zero = () => ({ idle: 0, work: 0, foot: 0, u: 0, ride: 0 }), add = (a, b) => { for (const k in a) a[k] += b[k] || 0; };
+const spells = []; let cur = null; const open = new Map(), zero = () => ({ idle: 0, work: 0, foot: 0, u: 0, ride: 0 }), add = (a, b) => { for (const k in b) a[k] += b[k] || 0; };
 const all = { ...zero() }, acts = {}, places = {}, cards = {}, wants = {}, standing = [], hours = [], asks = []; let last = null;
 const start = (e, why) => { if (cur) cur.to = e.h; cur = { from: e.h, to: e.h, t: e.t, why, at: e.at || '', cards: [], end: '', ...zero() }; spells.push(cur); };
 for (const e of E) {

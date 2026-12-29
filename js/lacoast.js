@@ -1393,7 +1393,7 @@ async function laSnack(W) {
       const t0 = Date.now();   // js/jobtimes.js la.stall.meal
       await laWalkLocal([{ x: st.x, z: st.z }]);
       laFace(Math.PI);
-      state.speechBubble = `One ${st.food}, please.`;
+      state.speechBubble = laOneFood(st.food);
       await laWait(1200);
       if (!walletSpend(st.price, `${st.food} (pier food stall)`, 'la-food')) {
         state.speechBubble = 'Not enough in my wallet. Maybe later.';

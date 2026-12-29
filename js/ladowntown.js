@@ -1316,18 +1316,19 @@ async function laParkFood(W) {
       await laWalkLocal([{ x: t.x - 1.2, z: door.z, y }, { x: t.x - 1.2, z: t.z, y }, { x: t.x, z: t.z, y }]);
       laFace(Math.PI / 2);
       state.moodTitle = `At the ${t.name.toLowerCase()} truck in the park`;
-      state.speechBubble = `One ${t.food.toLowerCase()}, please.`;
+      state.speechBubble = laOneFood(t.food);
       await laWait(1600);
       if (!walletSpend(t.price, `${t.food} (park food truck)`, 'la-food')) { state.speechBubble = 'Not enough in my wallet. Maybe later.'; return; }
       await laTake(laItemModel({ name: t.food, model: t.food, color: 0xd97706 }), new THREE.Vector3(t.x + 1.3 + LA_ORIGIN.x, 2.05, t.z + LA_ORIGIN.z), { served: true });
-      state.moodTitle = 'Finding a bench for his lunch';
+      const meal = laMealNow(); state.moodTitle = `Finding a bench for his ${meal}`;   // (lunch at twenty past seven in the morning, it was)
       // (round to the bench's open end; down on it with his back along it, then round on it, his legs in under the table)
       const tb = W.parkTables[Math.floor(Math.random() * W.parkTables.length)], T = LA_TABLE.picnic, at = tb.z + tb.out * T.at, front = tb.z + tb.out * 2.1, end = tb.x + T.end + 0.6;
       await laWalkLocal([{ x: t.x - 1.2, z: t.z, y }, { x: laTruckLane(W), z: t.z, y }, { x: laTruckLane(W), z: front, y }, { x: end, z: front, y }, { x: end, z: at, y }]);
       const yaw = tb.out > 0 ? Math.PI : 0;
       const seat = await laTableSeat({ x: tb.x + T.along + LA_ORIGIN.x, y: tb.y + T.bench - (KELO_LEG_Y - KELO_THIGH_R), z: at + LA_ORIGIN.z, yaw, turn: tb.out > 0 ? Math.PI / 2 : -Math.PI / 2, top: tb.y + T.top, edge: T.at - T.half, table: tb });
       await laWait(500);
-      await laEatIt(t.food, { seated: true, table: seat, key: 'la.stall.meal', t0, lines: [`Mmm, ${t.food.toLowerCase()} in the park.`, 'I can smell the next one frying.', 'Grass, trees and lunch.', 'Good stuff.'], done: () => laEatTreat({ fill: t.fill }) });
+      laHereTitle(W, 'parkTrucks', true);   // (eaten up: he is not finding a bench any more)
+      await laEatIt(t.food, { seated: true, table: seat, key: 'la.stall.meal', t0, lines: [`Mmm, ${t.food.toLowerCase()} in the park.`, 'I can smell the next one frying.', `Grass, trees and ${meal}.`, 'Good stuff.'], done: () => laEatTreat({ fill: t.fill }) });
       await seat.up();
       laLeaving(W, 'parkTrucks');
       await laWalkLocal([{ x: end, z: front, y }, { x: laTruckLane(W), z: front, y }, { x: laTruckLane(W), z: door.z, y }, { x: door.x, z: door.z, y }]);

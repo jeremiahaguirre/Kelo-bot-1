@@ -171,7 +171,11 @@ async function laGoToOnce(id, W = laWorld, opts = null) {
 // minute he stood at its machine, and all through his coffee and the park)
 // (and once he is done there and walks off: "Riding the carousel" stood on the card down the whole pier)
 function laLeaving(W, id) { state.moodTitle = `Leaving ${laPlaceSaid(W, id)}`; }
-function laHereTitle(W, id) { if (/^(Walking to |(Calling|In) a Kuber to |Getting out of the Kuber at )/.test(state.moodTitle || '')) state.moodTitle = `At ${laPlaceSaid(W, id)}`; }
+function laHereTitle(W, id, now = false) { if (now || /^(Walking to |(Calling|In) a Kuber to |Getting out of the Kuber at )/.test(state.moodTitle || '')) state.moodTitle = `At ${laPlaceSaid(W, id)}`; }
+
+// What he eats by the hour, and how he asks for it ("One fish tacos, please", he said)
+function laMealNow(h = worldNow().hour) { return h >= 5 && h < 10.5 ? 'breakfast' : h >= 10.5 && h < 15 ? 'lunch' : h >= 17 && h < 23 ? 'dinner' : 'snack'; }
+function laOneFood(food) { const f = String(food).toLowerCase(); return /s$/.test(f) ? `${f.replace(/^./, c => c.toUpperCase())}, please.` : `One ${f}, please.`; }
 
 // Something solid stopped him (js/solid.js solidTripEnd). He turns back over free ground to the nearest point of the streets and takes another way to the
 // same place (laGoTo, BUG-656). Only shut for minutes, js/findaway.js, is it left alone for a little and he does something else; what he was at is kept

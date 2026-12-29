@@ -22,6 +22,13 @@ describe('the oil change things at rest', () => {
     assert.ok(Math.abs(c[0][0] - 0xaa / 255) < 1e-6);
     assert.ok(Math.abs(c[1][1] - (1.055 * Math.pow(0x44 / 255, 1 / 2.4) - 0.055)) < 1e-5);
   });
+  it('BUG-646: thrown away and made anew, its shaders are kept first (thrown away while the driver is at them, the picture stood still for seconds)', () => {
+    const r = J(`stillKit(); oilStillOn(); const log = [], had = [typeof shaderWarmKeepNew === 'undefined' ? undefined : shaderWarmKeepNew, renderer]; let first = true;
+      oilStill.g.children.forEach(q => { const d = q.material.dispose; q.material.dispose = function () { log.push('gone'); return d.call(this); }; }); oilStill.key = 'other';
+      globalThis.shaderWarmKeepNew = () => log.push('kept'); renderer = { info: { programs: [] } };
+      try { oilStillOn(); } finally { globalThis.shaderWarmKeepNew = had[0]; renderer = had[1]; } return log;`);
+    assert.equal(r[0], 'kept'); assert.ok(r.includes('gone') && r.lastIndexOf('kept') < r.indexOf('gone'), r.join());
+  });
   it('gone when a visit to the hall begins, not made during one, made anew when something stands elsewhere', () => {
     const r = J(`stillKit(); oilStillOn(); const a = oilStill.g; oilStillOff(); const o = [a.visible, oilKit.root.visible]; wnTrip.active = true; oilStillOn(); o.push(a.visible); wnTrip.active = false; oilStillOn(); o.push(oilStill.g === a, a.visible); oilStillOff(); oilKit.root.children[0].position.x = -5; oilStillOn(); o.push(oilStill.g === a, a.parent === null, oilStill.g.visible); return o`);
     assert.deepEqual(r, [false, true, false, true, true, false, true, true]);

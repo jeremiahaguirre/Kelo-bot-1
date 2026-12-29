@@ -11,6 +11,7 @@
 // TWINS=1: which shaders need not exist: programs three.js keeps apart that are the same text for the graphics card (as the browser translates it, unused lines gone). Not for timing.
 // LAMPS=1: how many lamps the shaders are made for, how many are shown and how many shine, each time that changes. HOUR=22: that hour from the start.
 // BACK=1 (la): 8 s in LA, then the train home and 15 s there.
+// STALL=1: every graphics call that holds the page up over 300 ms: which one, for which shader, asked by whom; and every program thrown away within 5 s of its making (the driver then stands still, now and then, for seconds).
 // INIT='js': run in the page before he sets off (to try something without a build)
 const fs = require('fs'), path = require('path'), { serve, levelOf } = require('./perf-lib.cjs'), { chromium } = require('playwright'), { execSync } = require('child_process');
 const [SITE = '_site', LEVEL = 'balanced', MIN = '10', OUT = '', PLAN = 'long'] = process.argv.slice(2), PAR = process.env.PAR === '1'; levelOf(LEVEL);
@@ -18,6 +19,13 @@ const { prepare } = require('./all-jobs-list.cjs');
 (async () => {
   const srv = await serve(path.resolve(SITE)), base = `http://127.0.0.1:${srv.address().port}`, browser = await chromium.launch(), page = await (await browser.newContext({ viewport: { width: 640, height: 400 }, serviceWorkers: 'block' })).newPage(), errs = [];
   page.on('pageerror', e => errs.push(String(e.message || e))); await page.route('**/*', r => (r.request().url().startsWith(base) ? r.continue() : r.fulfill({ status: 404, body: '' })));
+  if (process.env.STALL === '1') await page.addInitScript(() => {
+    const pr = WebGL2RenderingContext.prototype, T = window.__stalls = [], nm = new WeakMap(), born = new WeakMap(), last = [], who = () => { Error.stackTraceLimit = 30; return (new Error().stack.match(/at (?:async )?([\w$.]+) \(/g) || []).slice(1).map(q => q.replace(/^at (async )?/, '').replace(' (', '')).join(' < '); }, src = pr.shaderSource, at = pr.attachShader;
+    pr.shaderSource = function (o, t) { nm.set(o, (/#define SHADER_NAME (.*)/.exec(t) || [])[1] || (/#define SHADER_TYPE (.*)/.exec(t) || [])[1]); return src.call(this, o, t); }; pr.attachShader = function (p, o) { nm.set(p, nm.get(o)); return at.call(this, p, o); };
+    for (const m of Object.getOwnPropertyNames(pr)) { const d = Object.getOwnPropertyDescriptor(pr, m); if (typeof d.value !== 'function' || /^uniform/.test(m)) continue; const f = d.value;
+      pr[m] = function (...a) { const t = performance.now(); if (m === 'linkProgram') born.set(a[0], t); if (m === 'deleteProgram' && t - born.get(a[0]) < 5000) T.push(`${(t / 1000).toFixed(1)} s YOUNG ${nm.get(a[0])} thrown away after ${Math.round(t - born.get(a[0]))} ms | ${who()}`); const r = f.apply(this, a), ms = performance.now() - t; if (/^(link|delete(Program|Shader)|fence)/.test(m)) { last.push(`${m} ${nm.get(a[0]) || ''}@${(t / 1000).toFixed(2)}`); if (last.length > 8) last.shift(); }
+        if (ms > 300) { T.push(`${(t / 1000).toFixed(1)} s ${m} ${nm.get(a[0]) || ''} ${typeof a[1] === 'number' ? a[1] : ''} ${Math.round(ms)} ms | ` + who() + ' | before it: ' + last.join(', ')); } return r; }; }
+  });
   if (process.env.TWINS === '1') await page.addInitScript(() => {
     const pr = WebGL2RenderingContext.prototype, at = new WeakMap(), text = new WeakMap(), T = window.__twins = [], a = pr.attachShader, l = pr.linkProgram, src = pr.shaderSource;
     pr.shaderSource = function (o, t) { text.set(o, t); return src.call(this, o, t); }; pr.attachShader = function (p, o) { at.set(p, [...(at.get(p) || []), o]); return a.call(this, p, o); };
@@ -100,7 +108,7 @@ const { prepare } = require('./all-jobs-list.cjs');
     })();
   }, { plan: PLAN, minutes: +MIN, lamps: process.env.LAMPS === '1', hourAt: +(process.env.HOUR || 0), init: process.env.INIT || '', back: process.env.BACK === '1' });
   await page.waitForFunction(() => window.__marks.some(m => m[1] === 'end'), null, { timeout: MIN * 60000 + (PLAN === 'long' ? 240000 : 0), polling: 500 }).catch(() => {}); clearInterval(sampler);
-  const { sec, marks, programs, big, names, has, keys, twins } = await page.evaluate(() => ({ big: window.__J.big, names: window.__J.names, sec: window.__J.sec, marks: window.__marks, programs: renderer.info.programs.length, has: window.__has, twins: window.__twins && window.__twins.map(({ p, ...q }) => { const k = renderer.info.programs.find(z => z.program === p); return { ...q, key: k ? k.cacheKey : '' }; }), keys: renderer.info.programs.map(p => [p.name, p.usedTimes, p.cacheKey]) })), r = { site: SITE, level: LEVEL, plan: PLAN, par: PAR, has, keys, twins, load, errs, marks, programs, big, names, sec: sec.map(s => ({ ...s, gpu: (load.find(q => Math.floor(q[0]) === s.t + 1) || load.find(q => Math.floor(q[0]) === s.t) || [])[1] })) };
+  const { sec, marks, programs, big, names, has, keys, twins, stalls } = await page.evaluate(() => ({ big: window.__J.big, names: window.__J.names, sec: window.__J.sec, marks: window.__marks, programs: renderer.info.programs.length, has: window.__has, stalls: window.__stalls, twins: window.__twins && window.__twins.map(({ p, ...q }) => { const k = renderer.info.programs.find(z => z.program === p); return { ...q, key: k ? k.cacheKey : '' }; }), keys: renderer.info.programs.map(p => [p.name, p.usedTimes, p.cacheKey]) })), r = { site: SITE, level: LEVEL, plan: PLAN, par: PAR, has, keys, twins, load, errs, marks, programs, big, names, sec: sec.map(s => ({ ...s, gpu: (load.find(q => Math.floor(q[0]) === s.t + 1) || load.find(q => Math.floor(q[0]) === s.t) || [])[1] })) };
   if (OUT) fs.writeFileSync(OUT, JSON.stringify(r));
   const late = r.sec.filter(s => s.t > 25), sum = (l, k) => l.reduce((a, s) => a + (s[k] || 0), 0), med = v => v.sort((a, b) => a - b)[v.length >> 1];
   console.log('page errors', errs.length, errs[0] || '', '| programs now', programs, '| linked in the first 25 s', sum(r.sec.filter(s => s.t <= 25), 'link'), 'after', sum(late, 'link'));
@@ -117,6 +125,7 @@ const { prepare } = require('./all-jobs-list.cjs');
   { const n = {}; names.filter(q => q[0] > 25).forEach(q => { n[q[1]] = (n[q[1]] || 0) + 1; }); console.log('programs made after 25 s, by kind:', JSON.stringify(n)); }
   const c = (k, q) => { const a = late.map(s => s[k] || 0), b = late.map(s => s[q] || 0), n = a.length, ma = sum(late, k) / n, mb = sum(late, q) / n; let x = 0, y = 0, z = 0; a.forEach((v, i) => { x += (v - ma) * (b[i] - mb); y += (v - ma) ** 2; z += (b[i] - mb) ** 2; }); return (x / Math.sqrt(y * z)).toFixed(2); };
   console.log('goes with the graphics process load: programs', c('link', 'gpu'), 'textures', c('tex', 'gpu'), 'shapes MB', c('bufKB', 'gpu'), 'uniforms', c('uni', 'gpu'), 'draws', c('draws', 'gpu'));
+  if (stalls) console.log('STALLS ' + stalls.length + '\n' + stalls.join('\n'));
   if (twins) { const m = new Map(); twins.forEach(q => { const k = q.gl.join('\n//\n'); m.set(k, [...(m.get(k) || []), q]); }); const v = [...m.values()].filter(q => q.length > 1).sort((a, b) => b.length - a.length);
     console.log(`TWINS: ${twins.length} programs made, ${m.size} different for the graphics card`); v.forEach(q => console.log(' ', q.length + 'x', q.map(z => `${z.name}@${z.s}`).join(', '))); }
   await browser.close(); srv.close();

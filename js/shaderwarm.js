@@ -954,14 +954,9 @@ function shaderWarmFrame(now) {
       shaderWarmWalk(typeof now === 'number' ? now : performance.now());
       // (what the first picture did without: a few at a time, the next when the driver has those. What he turns to waits for no others)
       if (shaderWarmFirst.rest && shaderWarm.calm) shaderWarmFirst.rest = false;
-      // (one new shader at a time: three asked for together kept every core at it, BUG-646. Materials that share one already there cost next to nothing)
+      if (shaderWarmFirst.rest) shaderWarm.perFrame = SHADER_WARM.PER_FRAME;
       const t0 = performance.now(), spent = () => performance.now() - t0 > SHADER_WARM.ONE_MS;
-      if (!shaderWarmFirst.rest) shaderWarmBuild();
-      else if (!shaderWarm.asking) {
-        const L = renderer.info.programs, had = L.length;
-        for (let n = 0; n < SHADER_WARM.PER_FRAME_MAX && shaderWarm.queue.length && L.length === had && !spent(); n++) { shaderWarm.perFrame = 1; shaderWarmBuild(); }
-        shaderWarm.perFrame = SHADER_WARM.PER_FRAME;
-      }
+      if (!(shaderWarmFirst.rest && shaderWarm.asking)) shaderWarmBuild();
       // (one of the three a frame: a shader asked for, one taken up and a picture sent, 10 to 30 ms each, made one frame in the first half minute too long)
       if (spent()) shaderWarm.asking = true; else shaderWarm.asking = !shaderWarmLink(SHADER_WARM.LINK_MS);
       shaderWarmLetGo(performance.now());

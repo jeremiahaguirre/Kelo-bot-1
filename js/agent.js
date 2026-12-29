@@ -3132,6 +3132,8 @@ function runAutonomousLifeTick() {
       if (typeof wishFeatureActivity === 'function' && wishFeatureActivity()) return;
       // The lawn is long: now and then he sees to it himself (js/chores.js)
       if (typeof choreOnMyOwn === 'function' && canTryKey('chore') && Math.random() < choreChance()) { tryKey('chore', () => choreOnMyOwn()); return; }
+      // More in his stores than he needs: he sells it at the Trade Counter (js/lawallet.js)
+      if (typeof tradeCounterOnMyOwn === 'function' && canTryKey('trade') && Math.random() < tradeCounterChance()) { tryKey('trade', () => tradeCounterOnMyOwn()); return; }
       // Coding an upgrade for his world at NetNode, or a routine he coded (js/upgrades.js)
       if (disc('netnode') && typeof upgradeLifeTick === 'function' && upgradeLifeTick()) return;
       // Now and then he reshapes a bit of the valley

@@ -1130,10 +1130,10 @@ async function farm2Sell() {
       const X = farm2State();
       if ((farmState().buildings.stand || {}).stage === 'done') {
         const r = farmBuildingRect('stand');
-        if (!(await farmGo({ x: r.x + r.hw + 2, z: r.z + r.hd + 1.5 }, 240000))) return farmRouteWait('reaching the work site');
+        if (!(await farmGo(farmStandSpot(r), 240000))) return farmRouteWait('reaching the work site');
         const have = Object.keys(FARM2_CASE).filter(k => farm2StoreUnits(k) >= 1);
         farmSay('Stocking the farm stand', '🧺', `On the stand today: ${have.map(k => `${FARM_RETAIL[k].label.toLowerCase()} ${farm2Money(FARM_RETAIL[k].price)}`).slice(0, 5).join(', ')}. Eggs and milk in the little cooler, the honesty box by the till.`);
-        await farmPause(jobMinutesMs(2 + have.length));
+        await farmStandStock(r, jobMinutesMs(2 + have.length));
         farmState().stand.open = true;
       }
       farm2ListOnWebsite();

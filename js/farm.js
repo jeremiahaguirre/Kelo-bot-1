@@ -2127,15 +2127,56 @@ async function farmSellAndMill() {
       if ((F.buildings.stand || {}).stage === 'done') {
         const r = farmBuildingRect('stand');
         farmSay('Going to the farm stand', '🧺');
-        if (!(await farmGo({ x: r.x + r.hw + 2, z: r.z + r.hd + 1.5 }, 240000))) return farmRouteWait('reaching the farm stand');
+        if (!(await farmGo(farmStandSpot(r), 240000))) return farmRouteWait('reaching the farm stand');
         farmSay('Stocking the farm stand', '🧺', `Flour ${farmRetailPrice('flour')} a bag, wheat berries ${farmRetailPrice('wheat')}, canola seed, feed corn. An honesty box for when I'm out in the fields.`);
-        await farmPause(jobMinutesMs(2 + Object.values(F.bins).filter(b => b.t > 0).length + (F.flour ? 1 : 0)));
+        await farmStandStock(r, jobMinutesMs(2 + Object.values(F.bins).filter(b => b.t > 0).length + (F.flour ? 1 : 0)));
         F.stand.open = true;
       }
       delete F.milledForStand;
       // the website: one listing per crop with grain to spare (the buyer collects by the tonne)
       farmListOnWebsite();
     }
+// At the farm stand (BUG-689: he stood two metres beside it with empty hands): the crate with the goods stands on the ground at the end of the counter;
+// he lifts it onto the counter, sets the goods out with his hands on them, and puts the empty crate back down.
+const FARM_STAND_CRATE = { file: 'items/stand-crate.glb', metres: 0.5 };
+let farmStandCrate = null;   // { group, goods }
+function farmStandSpot(r) { return { x: r.x + r.hw * 0.45, z: r.z + r.hd + 0.42 * FARM_U }; }
+function farmStandCrateAt(r) { const x = r.x + r.hw * 0.9 + 0.1 * FARM_U, z = r.z + r.hd + 0.3 * FARM_U; return new THREE.Vector3(x, getAnalyticalGroundHeight(x, z), z); }
+function farmStandCrateShow() {
+      const b = farmState().buildings.stand;
+      if (farmStandCrate || !b || b.stage !== 'done' || typeof loadRealModelFile !== 'function') return;
+      loadRealModelFile(FARM_STAND_CRATE).then(m => {
+        if (!m || farmStandCrate) return;
+        const g = new THREE.Group(); g.add(copyRealModel(m)); g.scale.setScalar(FARM_U); g.userData.itemName = 'A crate of farm goods'; g.name = 'farmStandCrate'; g.userData.realModelFile = FARM_STAND_CRATE.file;
+        g.position.copy(farmStandCrateAt(farmBuildingRect('stand'))); scene.add(g);
+        farmStandCrate = { group: g, goods: g.getObjectByName('goods') };
+      });
+    }
+async function farmStandStock(r, ms) {
+      const C = farmStandCrate, t0 = Date.now(), wait = t => new Promise(q => setTimeout(q, t)), left = () => Math.max(0, ms - (Date.now() - t0));
+      state.botRotY = Math.PI;
+      if (!C || !C.group.parent || (typeof carriedObject !== 'undefined' && carriedObject)) { farmStandCrateShow(); keloDoing('machine'); try { await farmPause(ms); } finally { keloDoing(null); } return; }
+      const down = C.group.position.clone(), top = new THREE.Vector3(state.botPos.x, getAnalyticalGroundHeight(state.botPos.x, r.z) + 0.95 * FARM_U, r.z + r.hd * 0.55);
+      const put = to => new Promise(q => { let done = false; const fin = () => { if (!done) { done = true; C.group.position.copy(to); C.group.rotation.set(0, 0, 0); if (C.group.parent !== scene) scene.attach(C.group); q(); } }; setCarriedObject(null, 0, { to, placed: o => { if (o && o.parent) o.parent.remove(o); C.group.visible = true; fin(); } }); setTimeout(fin, 4000); });
+      const take = async () => { const copy = C.group.clone(true); copy.scale.setScalar(FARM_U * 0.9999); setCarriedObject(copy, 0, { from: C.group }); C.group.visible = false; await wait(2200); };
+      try {
+        if (C.goods) C.goods.visible = true;
+        await take(); await put(top);
+        state.botRotY = Math.PI;
+        keloDoing('sand');
+        await farmPause(Math.max(2000, left() - 7000));
+        if (C.goods) C.goods.visible = false;   // (it is all out on the counter)
+        keloDoing(null);
+        await take(); await put(down);
+      } finally { keloDoing(null); C.group.visible = true; }
+    }
+if (typeof perfEvery === 'function') perfEvery(5000, () => {   // (there, and filled again, while nobody is near)
+  const b = state.farm && state.farm.buildings && state.farm.buildings.stand;
+  if (!b || b.stage !== 'done') return;
+  const r = farmBuildingRect('stand');
+  if (![camera, keloGroup].every(o => Math.hypot(o.position.x - r.x, o.position.z - r.z) > 22)) return;
+  if (!farmStandCrate) farmStandCrateShow(); else if (farmStandCrate.goods) farmStandCrate.goods.visible = true;
+});
 function farmRetailPrice(k) { const p = FARM_RETAIL[k]; return typeof formatCAD === 'function' ? formatCAD(p.price) : '$' + p.price; }
 function farmListOnWebsite() {
       const F = farmState(), shop = typeof ensureShop === 'function' ? ensureShop() : null;

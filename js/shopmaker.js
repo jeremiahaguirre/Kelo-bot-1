@@ -974,37 +974,107 @@ const CAST_POUR_GAME_HOURS = 0.5;
 // True while he is pouring a form (the busy watchdog in agent.js leaves a real job alone)
 let makerCastBusy = false;
 
+// What he casts in (BUG-689: he knelt at bare gravel and shovelled nothing into nothing): four plywood sides on their ties round the piece, a barrow
+// with the fresh concrete, assets/models/items/cast-kit.glb. In real metres, made to the size of the piece (w, h, d of its own box).
+const CAST_KIT = { file: 'items/cast-kit.glb', metres: 1 };
+function castPart(name) {
+      const rec = realModelFiles.get(CAST_KIT.file), o = rec && rec.scene && rec.scene.getObjectByName(name);
+      if (!o) return null;
+      const c = copyRealModel(o);
+      c.position.set(0, 0, 0); c.rotation.set(0, 0, 0); c.scale.setScalar(1);
+      return c;
+    }
+// { group, sides, wet, set(k): how many of its sides stand, level(k): how full it is }
+function castFormModel(w, h, d) {
+      const g = new THREE.Group(), sides = [], W = w + 0.02, D = d + 0.02, H = h + 0.03;
+      g.scale.setScalar(ITEM_LIFE_SCALE); g.userData.realModelFile = CAST_KIT.file;
+      [[0, D / 2, 0, W], [W / 2, 0, Math.PI / 2, D], [0, -D / 2, Math.PI, W], [-W / 2, 0, -Math.PI / 2, D]].forEach(([x, z, ry, len], i) => {
+        const side = new THREE.Group(), p = castPart('panel');
+        if (!p) return;
+        p.scale.set(len + (i % 2 ? 0 : 0.036), H / 0.4, -1); p.traverse(o => { if (o.isMesh && !o.userData.backed) { o.userData.backed = true; o.material.side = THREE.DoubleSide; } });
+        side.add(p); side.position.set(x, 0, z); side.rotation.y = ry;
+        if (i % 2 === 0) [-1, 1].forEach(s => { const c = castPart('clamp'); if (c) { c.position.set(s * (len / 2 - 0.03), H * 0.675, 0.06); c.rotation.y = Math.PI; side.add(c); } });
+        side.visible = false; g.add(side); sides.push(side);
+      });
+      const wet = castPart('wet');
+      if (wet) { wet.scale.set(w, 1, d); wet.visible = false; g.add(wet); }
+      return { group: g, sides, wet, set: n => sides.forEach((s, i) => { s.visible = i < n; }), level: k => { if (wet) { wet.visible = k > 0.01; wet.position.y = Math.max(0, h * k - 0.03); } } };
+    }
+// The yard made ready before he comes (put there while he is still away): the sides lie on a stack, the barrow stands by. Gone again when he has left
+let castYard = null;
+async function castYardReady(product, spot) {
+      castYardClear();
+      if (typeof loadRealModelFile !== 'function' || !(await loadRealModelFile(CAST_KIT))) return null;
+      const probe = lifeSize(buildItemModel3D(product, { label: false }), 1), size = new THREE.Box3().setFromObject(probe).getSize(new THREE.Vector3()).divideScalar(ITEM_LIFE_SCALE);
+      const w = Math.max(0.2, size.x), h = Math.max(0.05, size.y), d = Math.max(0.2, size.z), U = ITEM_LIFE_SCALE, y = getAnalyticalGroundHeight(spot.x, spot.z);
+      const F = castFormModel(w, h, d), stand = { x: spot.x + (w / 2 + 0.42) * U, z: spot.z };
+      F.group.position.set(spot.x, y, spot.z);
+      const by = new THREE.Group(), stack = [], at = { x: spot.x, z: spot.z - (d / 2 + 0.55) * U };
+      by.position.set(at.x, getAnalyticalGroundHeight(at.x, at.z), at.z); by.scale.setScalar(U);
+      F.sides.forEach((s, i) => { const p = s.children[0].clone(); p.position.set(0, 0.095 * (3 - i) + 0.002, 0.2); p.rotation.x = -Math.PI / 2; const lie = new THREE.Group(); lie.add(p); by.add(lie); stack.push(lie); });
+      const barrow = lifeSize(buildItemModel3D('A wheelbarrow', { label: false }), 3), bx = stand.x, bz = stand.z + 0.95 * U, heap = castPart('heap');
+      barrow.position.set(bx, getAnalyticalGroundHeight(bx, bz), bz); barrow.rotation.y = Math.PI / 2;
+      if (heap) { heap.scale.setScalar(U); heap.position.set(bx, barrow.position.y + 0.50 * U, bz); heap.rotation.y = Math.PI / 2; heap.visible = false; }
+      scene.add(F.group, by, barrow); if (heap) scene.add(heap);
+      castYard = { spot, stand, w, h, d, F, by, stack, barrow, heap, over: false };
+      return castYard;
+    }
+function castYardClear() {
+      if (!castYard) return;
+      [castYard.F && castYard.F.group, castYard.by, castYard.barrow, castYard.heap].forEach(o => { if (o && o.parent) o.parent.remove(o); });
+      castYard = null;
+    }
+if (typeof perfEvery === 'function') perfEvery(5000, () => {
+  if (castYard && castYard.over && [camera, keloGroup].every(o => Math.hypot(o.position.x - castYard.spot.x, o.position.z - castYard.spot.z) > 22)) castYardClear();
+});
+// He sets the form: one side after the other off the stack to its place, on his knees, then checks that it is level
+async function castSetForm(Y, ms) {
+      const n = Y.stack.length, step = Math.min(14000, ms / (n + 1)), t0 = Date.now(), wait = t => new Promise(r => setTimeout(r, t));
+      for (let i = 0; i < n; i++) {
+        const lie = Y.stack[i], side = Y.F.sides[i], copy = new THREE.Group(), p = lie.children[0].clone();
+        p.position.set(0, 0, 0); copy.add(p); copy.scale.setScalar(ITEM_LIFE_SCALE * 0.9999); copy.userData.itemName = 'A form side';
+        keloDoing(null);
+        setCarriedObject(copy, 0, { from: lie }); lie.visible = false;
+        await wait(2600);
+        let there = false;
+        setCarriedObject(null, 0, { to: side.getWorldPosition(new THREE.Vector3()), placed: o => { there = true; if (o && o.parent) o.parent.remove(o); side.visible = true; } });
+        for (let k = 0; k < 40 && !there; k++) await wait(100);
+        side.visible = true;
+        keloDoing('kneelLow');
+        await wait(Math.max(0, step * (i + 1) - (Date.now() - t0)));
+      }
+      keloDoing('kneelLow');
+      await wait(Math.max(0, ms - (Date.now() - t0)));
+    }
+
 // --- The batch plant as a shop: ready-mix cast in a form in the plant yard, then it cures ----------------
 // state.makerCastings: [{ id, order, product, noun, x, z, castAt }]; the form comes off after a world day
 async function makerCastRun(job, label = 'Casting Concrete') {
       if (state.isBusy || state.isBuilding || state.isPracticing || state.isSleeping) return false;
       if (typeof runBatchPlant !== 'function') return false;
+      const yard = plantSpot('batch', 'stockpile');
+      const spot = (typeof openGroundNear === 'function' && openGroundNear({ x: yard.x - 2.5, z: yard.z + 1.5 }, 1.8)) || { x: yard.x - 2.5, z: yard.z + 1.5 };
+      const Y = await castYardReady(job.product, spot);
+      if (!Y) return 'not-ready';   // (no form, nothing cast: tried again later)
       if (!readyMixName()) {
         const r = await runBatchPlant('pad', `For a cast concrete ${job.make}.`, label);
         if (r !== true) return 'not-ready';
       }
       if (!groundworkReady('concretePour', label)) return 'not-ready';
       state.isPracticing = true;
-      let mesh = null;
       try {
-        const yard = plantSpot('batch', 'stockpile');
-        const spot = (typeof openGroundNear === 'function' && openGroundNear({ x: yard.x - 2.5, z: yard.z + 1.5 }, 0.8)) || { x: yard.x - 2.5, z: yard.z + 1.5 };
+        if (Y.heap) Y.heap.visible = true;
         state.currentLocKey = 'aggregate_plant';
         state.moodEmoji = '🧱';
         renderAllUI();
         // (no form filled from afar: the order waits and is tried again, its ready-mix still there)
-        if (!(await walkThere({ x: spot.x + 0.9, z: spot.z }, 'the casting yard'))) return 'blocked';
-        state.botRotY = Math.atan2(spot.x - state.botPos.x, spot.z - state.botPos.z);
-        mesh = lifeSize(buildItemModel3D(job.product, { label: false }), 1);
-        mesh.traverse(o => { if (o.isMesh) { o.material = o.material.clone(); o.material.color.set('#b9b6ae'); o.material.roughness = 0.95; o.material.metalness = 0; } });
-        mesh.position.set(spot.x, getAnalyticalGroundHeight(spot.x, spot.z), spot.z);
-        const full = mesh.scale.y;
-        mesh.scale.y = full * 0.02;
-        scene.add(mesh);
+        if (!(await walkThere(Y.stand, 'the casting yard'))) return 'blocked';
+        const toForm = () => { state.botRotY = Math.atan2(spot.x - state.botPos.x, spot.z - state.botPos.z); };
+        toForm();
         // [card, words, how full, the tool in his hands or null for his bare hands, his pose] (the shovel, and even the snow shovel, was in his
         // hands and digging through all four: he does with his hands what he has no tool for, and the card says that, BUG-689)
         const steps = [['Setting the form and levelling it', 'A nudge here, a nudge there, till it sits dead level.', 0, null, 'kneelLow'],
-          ['Shovelling ready-mix into the form', 'In it goes, a layer at a time, right into the corners.', 0.7, /shovel|spade/i, null],
+          ['Shovelling ready-mix into the form', 'In it goes, a layer at a time, right into the corners.', 0.9, /shovel|spade/i, null],
           ['Patting the form to bring the air out', 'Pat, pat, pat: the bubbles come up and the face fills in.', 0.95, null, 'kneelLow'],
           ['Smoothing the top by hand', 'Smoothed off flat. Now it has to stay damp and cure.', 1, null, 'kneelLow']];
         // Oiling, filling, rodding and striking off a small form by hand takes about half an hour (one world hour
@@ -1016,15 +1086,18 @@ async function makerCastRun(job, label = 'Casting Concrete') {
           state.moodTitle = title;
           state.speechBubble = say;
           if (typeof keloDoing === 'function') keloDoing(null);
-          if (tool) { if (typeof holdJobTool === 'function') await holdJobTool(tool, 'digging'); }
+          // (the barrow before him, the form at his right hand: that is the side his shovel tips to)
+          if (tool) { if (typeof holdJobTool === 'function') await holdJobTool(tool, 'normal'); if (!(await walkThere(Y.stand, 'the casting yard'))) return 'blocked'; state.botRotY = 0; state.microPose = 'digging'; }
           else {
             if (typeof jobToolInHand === 'function' && jobToolInHand()) await jobToolDown();
             state.microPose = 'normal';
-            if (typeof keloDoing === 'function') keloDoing(act);
+            toForm();
+            if (typeof keloDoing === 'function' && h > 0) keloDoing(act);
           }
           renderAllUI();
-          const y0 = mesh.scale.y / full;
-          const grow = k => { mesh.scale.y = full * Math.max(0.02, y0 + (h - y0) * k); };
+          if (!h) castSetForm(Y, stepMs - 3000).catch(e => console.warn('form', e));
+          const y0 = Y.full || 0;
+          const grow = k => { Y.full = y0 + (h - y0) * k; Y.F.level(Y.full); if (Y.heap) { Y.heap.scale.y = ITEM_LIFE_SCALE * Math.max(0.12, 1 - 0.95 * Y.full); } };
           const t0 = Date.now();
           let lastSay = 0;
           while (Date.now() - t0 < stepMs) {
@@ -1036,10 +1109,11 @@ async function makerCastRun(job, label = 'Casting Concrete') {
         }
         if (typeof keloDoing === 'function') keloDoing(null);
         makerCastBusy = false;
+        if (Y.F.group.parent) Y.F.group.parent.remove(Y.F.group);   // (the same form stands there on, js/shopmaker.js makerShowCastings)
         useReadyMixFor(`casting ${wsWhat(job.product)}`);
         const s = makerState();
         if (!Array.isArray(s.makerCastings)) s.makerCastings = [];
-        s.makerCastings.push({ id: 'cast-' + Date.now().toString(36), order: job.order || null, line: makerJob && makerJob.line || null, product: job.product, noun: job.make, x: spot.x, z: spot.z, castAt: Date.now() });
+        s.makerCastings.push({ id: 'cast-' + Date.now().toString(36), order: job.order || null, line: makerJob && makerJob.line || null, product: job.product, noun: job.make, x: spot.x, z: spot.z, castAt: Date.now(), form: [Y.w, Y.h, Y.d].map(v => +v.toFixed(3)) });
         if (typeof gainSkill === 'function') gainSkill('pouring concrete', 'pouring concrete', 4);
         state.diaryEntries.unshift({ time: label, location: 'his concrete plant', mood: `🧱 Cast ${wsWhat(job.product)}`.slice(0, 80), vitals: typeof needsVitalsText === 'function' ? needsVitalsText() : '',
           text: `Dear Diary, I batched ready-mix at my own plant and cast ${wsWhat(job.product)} in a form in the yard. The form comes off tomorrow; then it keeps curing and gets stronger for weeks.` });
@@ -1050,7 +1124,7 @@ async function makerCastRun(job, label = 'Casting Concrete') {
       } finally {
         makerCastBusy = false;
         if (typeof keloDoing === 'function') keloDoing(null);
-        if (mesh && mesh.parent) mesh.parent.remove(mesh);
+        Y.over = true;
         if (typeof setCarriedObject === 'function') setCarriedObject(null);
         state.microPose = 'normal';
         state.isPracticing = false;
@@ -1079,6 +1153,12 @@ function makerShowCastings() {
       Object.keys(makerCastMeshes).forEach(id => { if (!list.some(c => c.id === id)) { scene.remove(makerCastMeshes[id]); delete makerCastMeshes[id]; } });
       list.forEach(c => {
         if (makerCastMeshes[c.id] || typeof scene === 'undefined' || !scene) return;
+        // (still in its form, the concrete level with the top of it: older saves have no form's size, the grey piece stands there)
+        if (Array.isArray(c.form)) {
+          if (!castPart('panel')) { if (!makerShowCastings.asked && typeof loadRealModelFile === 'function') { makerShowCastings.asked = true; loadRealModelFile(CAST_KIT).then(ok => { if (ok) makerShowCastings(); }); } return; }
+          const f = castFormModel(...c.form); f.set(4); f.level(1); f.group.position.set(c.x, getAnalyticalGroundHeight(c.x, c.z), c.z);
+          scene.add(f.group); makerCastMeshes[c.id] = f.group; return;
+        }
         const g = lifeSize(buildItemModel3D(c.product, { label: false }), 1);
         g.traverse(o => { if (o.isMesh) { o.material = o.material.clone(); o.material.color.set('#9d9a93'); o.material.roughness = 0.95; o.material.metalness = 0; } });
         g.position.set(c.x, getAnalyticalGroundHeight(c.x, c.z), c.z);

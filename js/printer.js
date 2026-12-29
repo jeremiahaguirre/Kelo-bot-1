@@ -485,7 +485,7 @@ async function setUpPrinter(originLabel = 'Setting Up the 3D Printer') {
         state.speechBubble = 'A 3D printer! I\'ll give it its own bench next to the Welding Studio.';
         renderAllUI();
         if (!(await walkThere(PRINTER_STAND, 'my 3D printer'))) return false;
-        state.botRotY = Math.PI;
+        facePrinter();
         buildPrinterStation3D(true);
         await printerOntoBench(typeof printerBenchCtx !== 'undefined' ? printerBenchCtx : null);
         await new Promise(r => setTimeout(r, 1500));   // (levelled and plugged in)
@@ -665,7 +665,7 @@ async function printSomething(idea = null, originLabel = 'Printing Something') {
         state.speechBubble = p.prints ? `Let's print ${idea.what.replace(/^A 3D-printed /, 'a ').toLowerCase()}.` : 'My very first print. I\'ve read how it works... let\'s see if I understood.';
         renderAllUI();
         if (!(await walkThere(PRINTER_STAND, 'my 3D printer'))) return false;
-        state.botRotY = Math.PI;
+        facePrinter();
         // His part is only the set-up (js/jobtimes.js jobSplit('additive.print.small'), unattended: about 3 game
         // minutes to slice the file, level the bed and watch the first layer); then it prints by itself
         await printKeloTime('setup', 'Slicing the file, levelling the bed, watching the first layer go down');
@@ -690,6 +690,9 @@ async function printSomething(idea = null, originLabel = 'Printing Something') {
         state.isPracticing = false;
       }
     }
+
+// (to it, wherever its bench stands: he always turned to the south, and in the Workshop his back was to it, BUG-689)
+function facePrinter() { state.botRotY = Math.atan2(PRINTER_SPOT.x - state.botPos.x, PRINTER_SPOT.z - state.botPos.z); }
 
 // Print time on the world clock: a desktop FDM printer with a 0.4 mm nozzle at 0.2 mm layers lays down
 // roughly 10-15 g of plastic an hour; 12 g an hour here, at least half an hour (warm-up, first layer) and
@@ -829,7 +832,7 @@ async function collectPrint(originLabel = 'Collecting a Print') {
         state.targetPos = { ...PRINTER_STAND };
         renderAllUI();
         if (!(await walkThere(PRINTER_STAND, 'my 3D printer'))) { r.retryAt = Date.now() + 2 * 60000; return false; }
-        state.botRotY = Math.PI;
+        facePrinter();
         // and the unload: about 2 game minutes to let the bed cool, pop the part off and clean the plate
         await printUnload();
         const spool = p.spools.find(s => s.id === r.spoolId) || { id: r.spoolId, grams: 0, color: r.color, material: 'PLA' };

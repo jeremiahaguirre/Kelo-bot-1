@@ -10,6 +10,7 @@
 // Entries in results.json: 'name | 1 job', 'name | 2 job'... each with 'left', what it left behind: vehicles that moved, what is hitched, held, worn or still running. One page a chain;
 // it stops at the job after which he is never free again. --only then goes by the chain's name.]
 // [--hands 1: what he has in his hands under every card (scripts/hands-page.js); scripts/hands-table.cjs makes the table]
+// [--looks 1 (with --hands 1): pictures of him under every card, in <out>/look-*.jpg, their words in looks.txt (scripts/hands-look.js)]
 // Exit 1 when there is a blocker.
 const fs = require('fs'), path = require('path'), { chromium } = require('playwright'), { serve } = require('./perf-lib.cjs'), { CLOCK } = require('./solid-check.cjs'), L = require('./all-jobs-list.cjs');
 const A = { site: '_site', jobs: '3', cap: '900', cap2: '3600', group: '5' }; for (let i = 2; i < process.argv.length; i += 2) A[process.argv[i].slice(2)] = process.argv[i + 1];
@@ -69,6 +70,7 @@ async function open(base, b, o) {
       const p = keloGroup.getWorldPosition(new THREE.Vector3()); cam.position.set(p.x + q.o[0], p.y + q.o[1], p.z + q.o[2]); cam.lookAt(p.x + (q.o[3] || 0), p.y + 1.3, p.z + (q.o[4] || 0)); cam.updateMatrixWorld(); renderer.setRenderTarget(null); renderer.render(scene, cam); window.__pics.push([t.slice(0, 60) + ' ' + (now / 1000).toFixed(1), renderer.domElement.toDataURL('image/jpeg', 0.85)]); }; }, A.shots);
   if (A.touch === '1') { for (const f of ['solid-page.js', 'solid-page-out.js']) await page.evaluate(fs.readFileSync(path.join(__dirname, f), 'utf8')); await page.evaluate(() => { const C = window.__clock, S = window.__solid, go = C.go; S.real = C.real; C.go = async ms => { await go(ms); S.frame(ms); }; }); }
   if (A.hands === '1') await page.evaluate(fs.readFileSync(path.join(__dirname, 'hands-page.js'), 'utf8'));
+  if (A.looks === '1') { await page.evaluate(() => { state.cameraMode = 'follow'; state.followCam = true; }); await page.evaluate(fs.readFileSync(path.join(__dirname, 'hands-look.js'), 'utf8')); }
   return page;
 }
 const one = (page, key, job, cap, stay = false) => page.evaluate(async ({ key, run, cap, prep, stay }) => {
@@ -89,6 +91,7 @@ const one = (page, key, job, cap, stay = false) => page.evaluate(async ({ key, r
   if (S) { const q = S.report(), sum = f => +q.events.filter(f).reduce((n, e) => n + e.s, 0).toFixed(2), veh = e => /^vehicle/.test(e.who); out.touch = { he: sum(e => e.who === 'he'), veh: sum(veh), other: sum(e => e.who !== 'he' && !veh(e)), walked: q.walked, ev: q.events.sort((a, b) => b.s - a.s).slice(0, 6).map(e => [e.who, e.at.join(), e.s, e.cm].join(' ')), cab: q.hits.filter(h => /^(seated|lying|boarding|climbing)/.test(h.how)).sort((a, b) => b.s - a.s).slice(0, 4).map(h => [h.how, h.vehicle || '', h.part || '', String(h.what).slice(0, 60), h.s, h.cm].join(' ')), on: q.hits.filter(h => !/^(seated|lying|boarding|climbing)/.test(h.how)).sort((a, b) => b.s - a.s).slice(0, 4).map(h => [h.vehicle || 'he', h.what.slice(0, 60), h.at.join(), h.cm, h.s].join(' | ')) }; }
   return out;
 }, { key, run: job.run, cap, prep: job.prep, stay });
+let looked = fs.readdirSync(A.out).filter(f => /^look-/.test(f)).length;
 const good = q => q && !/^(false|still at it|turned-back|machine out of reach|failed|ERROR|PAGE|undefined$|null$|"?not[- ]|"?no[- ]|"?cannot|"?busy|"?truck-|"?control|"?needs|"?stopped|"?learning|"?nothing|"?interrupted|not in)/.test(q.r) && !(q.r[0] === '{' && !/"ok":true/.test(q.r));
 const same = (a, b) => good(a) === good(b);
 (async () => {
@@ -106,7 +109,7 @@ const same = (a, b) => good(a) === good(b);
       console.log(Math.round((Date.now() - t00) / 60000), 'min', n, c.list.map((k, j) => { const q = (R[`${n} | ${j + 1} ${k}`] || {})[s]; return q ? `${good(q) ? 'good' : 'BAD'} ${q.r.slice(0, 40)} ${q.s} s, he ${q.touch ? q.touch.he : '-'} veh ${q.touch ? q.touch.veh : '-'}` : 'not played'; }).join(' || ')); } };
     await Promise.all(Array.from({ length: +A.jobs }, play)); await b.close(); srvs.forEach(q => q.close()); process.exit(0); }
   const runAll = async (tasks) => { let n = 0; const go = async () => { while (tasks.length) { const { s, list, alone } = tasks.shift(), o = J[list[0]]; let page = null;
-    for (const k of list) { try { if (!page) page = await open(base[s], b, { day: o.day || 200, hour: o.hour || 9, prep: o.prep || '', fresh: Boolean(o.fresh), la: A.la === '1' }); page.errs.length = 0; const r = await one(page, k, J[k], alone ? +A.cap2 : +A.cap); if (page.errs.length) r.errs = [...new Set(page.errs)].slice(0, 3); r.alone = alone; (R[k] = R[k] || {})[s] = r; if (!r.free) { await page.context().close(); page = null; } }
+    for (const k of list) { try { if (!page) page = await open(base[s], b, { day: o.day || 200, hour: o.hour || 9, prep: o.prep || '', fresh: Boolean(o.fresh), la: A.la === '1' }); page.errs.length = 0; const r = await one(page, k, J[k], alone ? +A.cap2 : +A.cap); if (page.errs.length) r.errs = [...new Set(page.errs)].slice(0, 3); r.alone = alone; (R[k] = R[k] || {})[s] = r; if (A.looks === '1') (await page.evaluate(() => window.__looks.splice(0))).forEach(([t, d]) => { const f = `look-${String(++looked).padStart(4, '0')}.jpg`; fs.writeFileSync(path.join(A.out, f), Buffer.from(d.split(',')[1], 'base64')); fs.appendFileSync(path.join(A.out, 'looks.txt'), `${f}\t${k}\t${t}\n`); }); if (!r.free) { await page.context().close(); page = null; } }
       catch (e) { if (!b.isConnected()) return; (R[k] = R[k] || {})[s] = { r: 'PAGE ' + String(e.message).slice(0, 200), s: 0, alone }; try { if (page) await page.context().close(); } catch (x) {} page = null; } save(); }
     if (page) await page.context().close(); if (!(++n % 10)) console.log(Math.round((Date.now() - t00) / 60000), 'min,', tasks.length, 'pages to go'); } };
     await Promise.all(Array.from({ length: +A.jobs }, go)); };

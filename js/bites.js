@@ -10,8 +10,16 @@ const BITE_FOODS = {
   'Okanagan Peaches': { name: 'A peach', file: 'items/peach-bites.glb', metres: 0.0750, act: 'eatStand', fist: [0, 0.034, 0], thick: 0.034, states: 6, s: 7 },
   'Heritage Tomatoes': { name: 'A tomato', file: 'items/tomato-bites.glb', metres: 0.0818, act: 'eatStand', fist: [0, 0.030, 0], thick: 0.036, states: 6, s: 7 },
   'Carrots': { name: 'A carrot', file: 'items/carrot-bites.glb', metres: 0.2872, act: 'eatLong', fist: [0, 0.200, 0], thick: 0.012, tilt: [-0.45, 0.55], grip: [0.200, 0.170, 0.142, 0.122, 0.122, 0.122, 0.122], states: 7, s: 8 },
-  'Blueberries': { name: 'A handful of blueberries', file: 'items/blueberries-bites.glb', metres: 0.0713, act: 'eatPalm', fist: [0, 0.016, 0], thick: 0.010, states: 6, s: 6 }
+  'Blueberries': { name: 'A handful of blueberries', file: 'items/blueberries-bites.glb', metres: 0.0713, act: 'eatPalm', fist: [0, 0.016, 0], thick: 0.010, states: 6, s: 6 },
+  'Bread': { name: 'A slice of bread', file: 'items/bread-slice-bites.glb', metres: 0.1100, act: 'eatStand', fist: [0, 0.018, 0], thick: 0.010, states: 6, s: 8 }
 };
+// Which of them a thing from the Storehouse is eaten as (a whole loaf went to his mouth, or stayed at his belt); null: as it is, in his hand
+const BITE_STORED = [[/\b(bread|loaf|loaves|toast)\b/i, 'Bread'], [/\bpeach(es)?\b/i, 'Okanagan Peaches'], [/\btomato(es)?\b/i, 'Heritage Tomatoes'], [/\bcarrots?\b/i, 'Carrots'], [/\bblueberr(y|ies)\b/i, 'Blueberries']];
+function biteOfStored(name) {
+      if (/\b(jam|soup|juice|sauce|cake|pie|tart|cobbler|crumble|crumbs|salad|sandwich|muffins?|seeds?|jar|tin|can|canned|pudding|butter|mix|flour)\b/i.test(name)) return null;
+      const hit = BITE_STORED.find(([re]) => re.test(name));
+      return hit ? hit[1] : null;
+    }
 function biteEntry(food) { const F = BITE_FOODS[food]; return F ? { file: F.file, metres: F.metres } : null; }
 // (fetched on his way to the bed, so the real one is there when he picks it)
 function biteReady(food) { const e = biteEntry(food); return e && typeof loadRealModelFile === 'function' ? loadRealModelFile(e) : Promise.resolve(null); }

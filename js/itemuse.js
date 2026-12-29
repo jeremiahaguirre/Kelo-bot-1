@@ -509,9 +509,16 @@ async function eatStoredFood(name = storedFoodName(), originLabel = 'Hungry') {
         state.moodEmoji = drink ? '🥤' : '🍽️';
         state.moodTitle = `${drink ? 'Drinking' : 'Eating'} some of the ${plain}`.slice(0, 80);
         renderAllUI();
+        // (a quarter turn first: with his back to whoever watches, what he eats was never seen, BUG-689)
+        state.botRotY = keloGroup.rotation.y + 1.3;
+        const piece = !drink && typeof biteOfStored === 'function' ? biteOfStored(name) : null, stay = Math.max(3500, typeof jobMs === 'function' ? jobMs('home.eat.snack') : 0);
+        if (piece && await biteReady(piece) && biteFood(piece)) {   // (a slice of the loaf, one peach of the basket: bite after bite, js/bites.js)
+          if (!(await eatPieces(piece, Math.max(1, Math.round(stay / (biteFoodMs(piece) + 4000)))))) return false;
+        } else {
         // (a small one goes to his mouth; a sack or a box he holds)
         if (typeof carriedObject !== 'undefined' && carriedObject && typeof eatStandingPose === 'function' && maxSizeOf(carriedObject) < 0.45) eatStandingPose(true);
-        if (!(await keloStay(drink ? Math.max(3500, typeof jobMs === 'function' ? jobMs('home.drink') : 0) : Math.max(3500, typeof jobMs === 'function' ? jobMs('home.eat.snack') : 0)))) return false;   // js/jobtimes.js
+        if (!(await keloStay(drink ? Math.max(3500, typeof jobMs === 'function' ? jobMs('home.drink') : 0) : stay))) return false;   // js/jobtimes.js
+        }
         if (drink) state.hydration = Math.min(100, state.hydration + 30);
         else state.fullness = Math.min(100, state.fullness + 30);
         const taste = typeof tasteFood === 'function' ? tasteFood(name) : null;

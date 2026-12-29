@@ -178,6 +178,27 @@ async function eatFromTheBed(food, bed) {
         if (typeof carriedObject !== 'undefined' && carriedObject) setCarriedObject(null, 0, { stow: true });
       }
     }
+// n pieces out of what he holds (a loaf, a basket): the whole goes into his pack, the piece comes out of it into his right hand
+async function eatPieces(food, n) {
+      try {
+        for (let k = 0; k < n; k++) {
+          eatStandingPose(false);
+          const o = biteFood(food), whole = typeof carriedObject !== 'undefined' ? carriedObject : null, from = whole ? whole.getWorldPosition(new THREE.Vector3()) : keloRightHand.getWorldPosition(new THREE.Vector3());
+          if (!o) return false;
+          if (whole) { setCarriedObject(null, 0, { stow: true }); if (!(await keloStay(1200))) return false; }
+          setCarriedObject(o, 0, { from });
+          if (!(await keloStay(1800))) return false;
+          eatStandingPose(true, o.userData.eatAct);
+          const bites = o.userData.biteStates - 1, ms = biteFoodMs(food) / bites;
+          for (let b = 1; b <= bites; b++) {
+            if (!(await eatOneBite(ms))) return false;
+            biteShow(o, b);
+          }
+          setCarriedObject(null, 0, { stow: true });
+        }
+        return true;
+      } finally { eatStandingPose(false); }
+    }
 // One bite: ms of it, and then until what he holds is at his mouth (it gets smaller there, and nowhere else)
 function eatAtMouth() {
       if (typeof keloHead === 'undefined' || !keloHead || !carriedObject) return true;

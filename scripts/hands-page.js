@@ -24,6 +24,7 @@
     if (!any) { if (C.now - listAt > 1000) { listAt = C.now; list = []; const walk = o => { if (!o.visible || o === keloGroup) return; if (o.isMesh && !o.isInstancedMesh && !o.isSkinnedMesh && o.geometry && o.geometry.attributes.position) { const G = o.geometry; if (!G.boundingSphere) G.computeBoundingSphere(); const s = V().copy(G.boundingSphere.center).applyMatrix4(o.matrixWorld), r = G.boundingSphere.radius * o.matrixWorld.getMaxScaleOnAxis(); if (r < 2 && s.distanceTo(p) < r + 2.5) list.push(o); } o.children.forEach(walk); }; walk(scene); }
       let best = null, bs = 1e9; for (const o of list) { if (!o.parent) continue; const d = dist(o); if (d < REACH && small()) { const v = size.length(); if (v < bs) { bs = v; best = o; } } } if (best) { any = true; add(B.near, name(best), dt); } }
     if (!any) B.empty = +(B.empty + dt).toFixed(2);
+    if (window.__lookFor) window.__lookFor(t, B.still);
   };
   C.go = async ms => { await go(ms); if (C.now - at >= 250) { const dt = Math.min(0.5, (C.now - at) / 1000); at = C.now; look(dt); } };
 }

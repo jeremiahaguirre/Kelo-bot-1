@@ -1745,7 +1745,7 @@ function buildCafe3D() {
       const reedMat = new THREE.MeshStandardMaterial({ color: 0x4d7c0f, roughness: 0.9 });
       reedMat.userData.solidPass = 'reeds bend aside';   // (js/solid.js)
       for (let rx = -34; rx <= 26; rx += 3.2) {
-        const rz = siteShoreZ(rx) + Math.sin(rx * 0.7) * 0.45;
+        const rz = offShorePaving(rx, siteShoreZ(rx) + Math.sin(rx * 0.7) * 0.45);
         if (shoreGroundEdge(rx + 0.2, rz) < 0.8 || Math.abs(rx - 24) < 3.6) continue;   // (none on the shore's gravel, nor where boats are launched)
         const ry = getAnalyticalGroundHeight(rx, rz);
         const peb = new THREE.Mesh(new THREE.DodecahedronGeometry(0.22 + (Math.abs(rx) % 3) * 0.06, 0), pebMat);
@@ -1754,12 +1754,18 @@ function buildCafe3D() {
         if (typeof natureRock === 'function') natureRock(peb, 'pebble', Math.round(rx * 10), (0.22 + (Math.abs(rx) % 3) * 0.06) * 2.8, ry); // (js/naturemodels.js)
         if (Math.abs(rx) > 6 && Math.floor(Math.abs(rx)) % 2 === 0) {
           const reed = new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.035, 0.95, 5), reedMat);
-          reed.position.set(rx + 0.4, ry + 0.45, rz + 0.35); reed.rotation.z = Math.sin(rx) * 0.12; reed.castShadow = false;
+          reed.position.set(rx + 0.4, ry + 0.45, offShorePaving(rx + 0.4, rz + 0.35)); reed.rotation.z = Math.sin(rx) * 0.12; reed.castShadow = false;
           streetProps.add(reed);
           if (typeof natureReed === 'function') natureReed(reed, ry); // a real-size cattail clump once loaded (js/naturemodels.js)
         }
       }
       scene.add(streetProps);
+    }
+
+// What grows or lies along the water stands clear of the promenade's paving, in the shallows before it (reeds and stones stood up through the slabs)
+function offShorePaving(x, z, off = 0.45) {
+      const r = typeof keloRoadAt === 'function' ? keloRoadAt(x, z, off) : null;
+      return r && r.id === 'shore_promenade' ? r.pts[0][1] + r.w / 2 + off : z;
     }
 
 function buildNetNode3D() {

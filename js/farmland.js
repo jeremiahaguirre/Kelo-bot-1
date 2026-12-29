@@ -599,6 +599,9 @@ async function farmYardLeg(v, target, rotY = null) {   // (rotY: how it is to st
       if (manState.traj && manState.rider === v.id) manState.traj = null;
       state.targetPos = { ...state.botPos }; currentPathKey = '';
       const to = inside ? { x: target.x, z: target.z } : farmGateStop('in', true, false), card = [state.moodEmoji, state.moodTitle, state.speechBubble], fuel = v.fuel;
+      // (home with a tool on: that first to its own place, then the tractor alone to its bay, as a farmer does it and as after the farm's own jobs. With the
+      // nine metres of the hay wagon behind it there is no turn into the small tractor's bay past the big one: it turned to and fro before it till he gave up)
+      if (inside && rotY !== null && farmToolOn(v.id) && typeof farmUnhitch === 'function') { await farmUnhitch(); if (state.riding !== v.id) return; }
       if (inside) { if (rotY === null || farmToolOn(v.id) || !(await farmBayIn(v, [to.x, to.z, rotY])) && state.riding === v.id) await farmDrive(v, to); }
       else {
         for (const q of farmRoadWay(state.botPos, to, !FARM_BAYS[v.kind])) if (!(await farmDrive(v, q, 1, 300000, q.near || 3)) || state.riding !== v.id) break;
@@ -737,6 +740,17 @@ function farmDrivePath(from, to) {
       const id = state.riding, t = id && typeof farmTurnTool === 'function' && typeof vehicleMeshes !== 'undefined' && vehicleMeshes[id] && farmTurnTool({ v: state.vehicles.find(q => q.id === id) || null });
       return (t && farmDriveWay(from, to, Math.abs(t.side) + t.half)) || farmDriveWay(from, to, 0);
     }
+// Behind the pasture there is only a strip, 2.5 m from its fence to the bank of the ditch: no way for what does not fit there with a hand to either side.
+// With the field road's corner shut to him once, the tractor and the baler went up beside the pasture and round there, into its corner post (BUG-672).
+// Null: no pasture or no ditch yet, or it fits. half: half as wide as it is, with its tool
+const FARM_BACK_HAND = 0.5;
+function farmPastureBack(half) {
+      const F = state.farm, S = farmSite(), X = F && F.mixed; if (!S || S.id === 'west' || !X || !X.laidOut || !X.pasture || !(X.pasture.fenced > 0) || !(F.land.drained > 0)) return null;
+      const P = farm2RectWorld(FARM2_LAYOUT.pasture), z0 = S.minZ + 4.2 * FARM_U;
+      return 2 * (half + FARM_BACK_HAND) > P.z0 - z0 ? { x: (P.x0 + P.x1) / 2, z: (S.minZ + P.z0) / 2, hw: (P.x1 - P.x0) / 2, hd: (P.z0 - S.minZ) / 2, rot: 0, r: Math.hypot(P.x1 - P.x0, P.z0 - S.minZ) / 2, back: true } : null;
+    }
+// How far to a side what he drives reaches, its tool with it
+function farmHalfWith(me) { const t = me && typeof farmTurnTool === 'function' && farmTurnTool(me); return Math.max(me ? me.half : 0, t ? Math.abs(t.side) + t.half : 0); }
 function farmDriveWay(from, to, tool, squares = false) {   // (squares: what the way is looked for on, js/farmshunt.js farmToolRoute)
       const v = typeof parkRoomOf === 'function' && state.riding && state.vehicles.find(q => q.id === state.riding);
       if (!v || Math.hypot(from.x - state.botPos.x, from.z - state.botPos.z) > 2) return null;
@@ -764,6 +778,7 @@ function farmDriveWay(from, to, tool, squares = false) {   // (squares: what the
           if (e < 0 && e > -ditch - half && !(Math.abs(z - gate.z) < 6 && x < gate.x + 16)) D.wide[i] = 2;
         }
         for (const o of worldObstacles) if (!o.drawn && farmInSite(o.x, o.z, 40)) mark(o.x, o.z, (o.hw === undefined ? o.r || 0 : Math.hypot(o.hw, o.hd)) + half, (x, z) => obstacleProbe(o, x, z).d);
+        const back = farmPastureBack(Math.max(half - 0.35, farmHalfWith(typeof drvRiding === 'function' ? drvRiding() : null))); if (back) for (let i = 0; i < C * R; i++) if (Math.abs(G.x0 + (i % C + 0.5) * G.cell - back.x) < back.hw && Math.abs(G.z0 + (((i / C) | 0) + 0.5) * G.cell - back.z) < back.hd) D.wide[i] = 3;
         for (const b of boxes) mark(b.x, b.z, Math.hypot(b.hl, b.hw) + half, (x, z) => { const dx = x - b.x, dz = z - b.z; return Math.hypot(Math.max(0, Math.abs(dx * b.ux + dz * b.uz) - b.hl), Math.max(0, Math.abs(-dx * b.uz + dz * b.ux) - b.hw)); });
       }
       const at = p => Math.max(0, Math.min(R - 1, Math.floor((p.z - G.z0) / G.cell))) * C + Math.max(0, Math.min(C - 1, Math.floor((p.x - G.x0) / G.cell)));
@@ -1181,11 +1196,13 @@ if (typeof keloEveryFrame === 'function') keloEveryFrame(farmFellFrame);
 // The middle of a thing on the ground: a lying trunk's, else where it stands
 function farmWildMid(q) { const l = farmLying()[q.key], k = l && !q.stone ? 1.1 * q.t.s : 0; return l ? { x: l[0] + Math.sin(l[2]) * k, z: l[1] + Math.cos(l[2]) * k } : { x: q.t.x, z: q.t.z }; }
 function farmRefreshWild() { if (farmWildMeshes) farmDrawWild(null); }
+const FARM_OLD_PILES = 3.4;   // (m past the north line)
 function farmDrawWild(only) {
       const m = new THREE.Matrix4(), q = new THREE.Quaternion(), tip = new THREE.Quaternion(), up = new THREE.Vector3(0, 1, 0), v = new THREE.Vector3(), s = new THREE.Vector3(), ax = new THREE.Vector3();
       farmWildList();
-      // Stones he picked before there were decks are on piles along the north fence
-      const pileAt = k => farmWorld(10 + (k % 6) * 34, 216 - Math.floor(k / 6) * 1.2);
+      // Stones he picked before there were decks are on piles along the north fence, outside it: inside they lay on the very line of the ditch, and the excavator
+      // that dug it, and the baler on its way behind the pasture, went through them (BUG-693, 672)
+      const S0 = farmSite(), pileAt = k => farmWorld(10 + (k % 6) * 34, (S0.maxZ - S0.minZ) / FARM_U + FARM_OLD_PILES);
       let picked = 0;
       const rocks = farmWildMeshes.find(o => o.name === 'farmStones'), place = (t, i, stone) => {
           const w = t.wild; if (only && !only(w)) return false;

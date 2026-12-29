@@ -1290,7 +1290,8 @@ function* drvDrawnBeside(from, way, keep, bits, had) {
 function drvMeadow(from, to, by = 170) {
       if (typeof meadowSolids !== 'function' || !(pathOffGrid(from) || pathOffGrid(to))) return [];
       const x0 = Math.min(from.x, to.x) - by, x1 = Math.max(from.x, to.x) + by, z0 = Math.min(from.z, to.z) - by, z1 = Math.max(from.z, to.z) + by;
-      return meadowSolids().filter(o => { const w = o.hw === undefined ? o.r : o.hw, h = o.hw === undefined ? o.r : o.hd; return o.x + w > x0 && o.x - w < x1 && o.z + h > z0 && o.z - h < z1; });
+      const me = drvRiding(), back = me && typeof farmPastureBack === 'function' && farmPastureBack(farmHalfWith(me));   // (nor behind the farm's pasture: no room there)
+      return (back ? meadowSolids().concat(back) : meadowSolids()).filter(o => { const w = o.hw === undefined ? o.r : o.hw, h = o.hw === undefined ? o.r : o.hd; return o.x + w > x0 && o.x - w < x1 && o.z + h > z0 && o.z - h < z1; });
     }
 // How far from its middle a way round a pasture's fence stays (js/scene.js): half as wide as it is, and a hand
 function drvMeadowRoom() { const me = drvRiding(); return me && me.half ? me.half + DRV_WIDE_HAND : 2.2; }

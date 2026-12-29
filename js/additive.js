@@ -334,8 +334,8 @@ const AM_PORTS = {
 // his bare fingertips at the rims, for as long as it took.) Returns { out(): his arms out again, the gloves hang there }, or null
 const AM_ARMS = { near: 0.34, deep: 0.21, inMs: 1100, wrist: 0.2 };   // (near: his middle that far before the rings, units; wrist: the sleeve ends that far up his forearm, under the cuff)
 async function amPortArms(ctx, m, key, part) {
-      const u = (m.userData.inner || m).userData, ports = AM_PORTS[key], set = workGloves.port;
-      if (!u.gloves || !ports || typeof keloGroup === 'undefined' || !keloGroup || !(await workGloveLoad(set))) return null;
+      const u = (m.userData.inner || m).userData, ports = AM_PORTS[key], set = typeof workGloves !== 'undefined' ? workGloves.port : null;
+      if (!u.gloves || !ports || !set || typeof keloGroup === 'undefined' || !keloGroup || !(await workGloveLoad(set))) return null;
       const def = WORKSHOP_MACHINES[key], ring = i => wshWorld(m, ...ports[i], new THREE.Vector3()), mid = ring(0).add(ring(1)).multiplyScalar(0.5);
       // (straight before the ports, as the machine stands and not as he does: back from the glove bin he was still turning)
       const out = wshWorld(m, ports[0][0], ports[0][1], ports[0][2] + 1, new THREE.Vector3()).sub(ring(0)).setY(0).normalize(), to = mid.clone().addScaledVector(out, AM_ARMS.near);

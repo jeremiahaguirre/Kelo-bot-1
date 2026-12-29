@@ -547,7 +547,10 @@ function finishKeloPose(t) {
       // --- Standing around: looking about now and then, and shifting his weight
       const idle = a.mode === 'idle' && !walking && !(typeof keloClipActive === 'function' && keloClipActive());
       a.idleW = dampTo(a.idleW, idle ? 1 : 0, 3, dt);
-      a.lookW = dampTo(a.lookW, idle || riding ? 1 : 0, 3, dt);
+      // (climbing in or out he minds where he puts his head: he looked about at random, up to half a radian aside, and by luck a hat was in the door's
+      // post or clear of it, 15 cm or 3 for the same bow, BUG-667)
+      const climbs = typeof vehClimb !== 'undefined' && Boolean(vehClimb);
+      a.lookW = dampTo(a.lookW, (idle || riding) && !climbs ? 1 : 0, climbs ? 8 : 3, dt);
       if (a.lookW > 0.01 && t > a.nextLookAt) {
         const wide = riding ? 0.5 : 0.75;
         a.lookTarget = Math.random() < 0.35 ? { x: 0, y: 0, z: 0 }

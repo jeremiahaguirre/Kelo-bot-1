@@ -63,9 +63,14 @@ function softSheetGeometry(outline, thick, { round = 0.022, rumple = 0.3, wave =
       const g = softTessellate(flat, edge), p = g.attributes.position, n = p.count; flat.dispose();
       const pos = new Float32Array(n * 6), E = outline.map((a, i) => [a, outline[(i + 1) % outline.length]]);
       const dist = (x, y) => { let b = 1e18, u = 0, w = 0; for (const [q, r] of E) { const dx = r[0] - q[0], dy = r[1] - q[1], t = Math.max(0, Math.min(1, ((x - q[0]) * dx + (y - q[1]) * dy) / (dx * dx + dy * dy || 1))), X = x - q[0] - t * dx, Y = y - q[1] - t * dy, d = X * X + Y * Y; if (d < b) { b = d; u = X; w = Y; } } return Math.hypot(u, w); };
+      const known = new Map();   // (x -> y -> [top, low]: a point belongs to six triangles, it is worked out once)
+      const high = (x, y) => {
+        let c = known.get(x); if (!c) known.set(x, c = new Map()); let h = c.get(y); if (h) return h;
+        const k = Math.min(1, dist(x, y) / round), f = Math.sqrt(Math.max(0, 1 - (1 - k) * (1 - k)));
+        c.set(y, h = [thick * (0.5 + 0.5 * f * (1 - rumple * (0.5 + 0.5 * softNoise(x / wave * 3, y / wave * 3, seed)))), thick * 0.5 * (1 - f)]); return h;
+      };
       for (let i = 0; i < n; i++) {
-        const x = p.getX(i), y = p.getY(i), k = Math.min(1, dist(x, y) / round), f = Math.sqrt(Math.max(0, 1 - (1 - k) * (1 - k)));
-        const top = thick * (0.5 + 0.5 * f * (1 - rumple * (0.5 + 0.5 * softNoise(x / wave * 3, y / wave * 3, seed)))), low = thick * 0.5 * (1 - f);
+        const x = p.getX(i), y = p.getY(i), [top, low] = high(x, y);
         const a = i * 3, b = (n + (i - i % 3) + (2 - i % 3)) * 3; // the underside, wound the other way
         pos[a] = x; pos[a + 1] = top; pos[a + 2] = -y; pos[b] = x; pos[b + 1] = low; pos[b + 2] = -y;
       }
@@ -96,7 +101,7 @@ function softWeld(geo) {
       const p = geo.attributes.position, map = new Map(), pos = [], idx = [], H = 1 << 17, near = v => v > -H && v < H;
       for (let i = 0; i < p.count; i++) {
         const x = p.getX(i), y = p.getY(i), z = p.getZ(i), a = Math.round(x * 2e4), b = Math.round(y * 2e4), c = Math.round(z * 2e4);
-        // (one number for the spot as long as it lies within 6 m, 53 bits hold no more; words take three times as long)
+        // (one number for the spot as long as it lies within 6 m, 53 bits hold no more)
         const k = near(a) && near(c) && b > -(1 << 16) && b < 1 << 16 ? ((a + H) * 262144 + c + H) * 131072 + b + 65536 : a + ',' + b + ',' + c; let q = map.get(k);
         if (q === undefined) { q = pos.length / 3; map.set(k, q); pos.push(x, y, z); } idx.push(q);
       }

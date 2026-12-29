@@ -58,12 +58,20 @@ Tests: tests/home-to-the-bay.test.js. Tool: fix-whole-roads/tj.sh <out> <regex> 
 - 33 rounds, drives, hauls and 8 refuellings: all true, no vehicle touch, before the fade cure. Played once more on 4fdb1080 with the checker that sees faded parts: 41 of 41 true, vehicles touch 0.00 s (he himself 10.51 s over all 41, no live figure beside it).
   Times: the paver's round is 717 s out (a whole low-loader haul, as before), 94 s home. fuel:low-loader 169 s in a group of five, but alone 93.3 s (update4c 94.9 s).
 
-### After READY, first: BUG-685 (its own commit, before BUG-672; measured by Every job #3)
+## READY was adce3863 (joined by Join #10). After it:
 
-With both yard bays taken the mountain bike gets (24.8,-29.8) as its home bay: in the lane behind the town, the big trucks' only way west. With it there the
-mixer has no way to West Road from (70.7,-25.5), without it it has. (Hence trip:mixer and trip:farm truck: he drives the bike out of the way first.)
-Cure: no overflow parking place on a road or lane a big truck needs. Test over every overflow place and every vehicle: with it full, all roads of the
-biggest rig are still there. An old save with the bike there: he takes it to its new place himself, it does not jump.
+### 9. BUG-685: the bicycle's bay in the trucks' lane (cured)
+
+- The overflow places (yard full) keep off roads, but the ground behind the town, the big trucks' way from Pass Road to West Road, is no road. Three places shut it for
+  every truck: (24.8,-29.8), (35.6,-29.8), (46.4,-29.8). Cure: `TOWN_BACK_WAY` / `onTownBackWay` (js/vehicles.js), nothing is parked on it. The bicycle's place is now (-4.1,-40.6).
+- Old save: it stands there as it loads (no jump); `townBackWayClear` looks every 30 s and he drives it to its place when he is free. Played: home in 49 s, biggest step 0.35 u a tick.
+- Asked of the planner in the game (`fix-whole-roads/overflow-ways.js`, played with `probe.sh`): the bicycle on each of the 23 places left, 8 big machines, 11 ways between the lay-by, Pass Road, West Road, the
+  bypass, the shore, the garage hall, the Workshop and the far west: no way lost, none over 30 u longer. Other vehicles: tests/town-back-way.test.js (their real size against the lane).
+- Affected tests (--base adce3863): 236 of 236 files. No vehicle touch in 5 plays.
+- trip:mixer 525 s (570 before), farm truck 516 (589): the bicycle is no longer moved first, the rest is the way to the meadow itself.
+- FIND, not cured: with nothing on it the grader, wrecker, low-loader and bulldozer have NO way along that lane to West Road (-38,-25) once the world has loaded (they have one in the
+  first seconds, before the drawn things are in). What stands there was not looked for.
+- Trap: ask the planner only when the world has settled (90 s of game time), the obstacles went from 1081 to 1288.
 
 ## After READY (coordinator, 2026-12-29), its own small commit: BUG-672, from Join #8
 To the hay field's west edge (445.8,-244.4) the tractor with its implement goes north along x 380 and round the BACK of the pasture, through the gap between its fence (z -347) and the field stones (z -350), not by the field road: caught once at the corner post (383,-347), job failed; once 0.37 s in the stones at (387 to 396,-350). Runs: .claude/handoffs/trial-update4c/hay-runs.json on trial/update4c (3be3bb7ae). Wanted: the field road where there is one, never a gap narrower than machine plus implement plus a hand each side. First see whether this branch cures it: hay chain mow, ted, rake, round bales, square bales, two seeds.

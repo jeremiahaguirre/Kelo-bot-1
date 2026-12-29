@@ -153,6 +153,7 @@ function walletWatch() {
 // Buyers pay a trade price: TRADE_COUNTER_RATE of the retail price.
 const TRADE_COUNTER_RATE = 0.6;
 // Quarry stone by the tonne, if the quarry's own prices aren't there
+const TRADE_STONE_KEEP = 20;   // t of each that never go over the counter
 const TRADE_STONE_PRICE = { aggregate: 32, gravel: 24, fines: 14 };
 
 function tradeCounterLots() {
@@ -188,7 +189,7 @@ function tradeCounterLots() {
         if (state.quarry && state.quarry.stock) {
           const Q = state.quarry;
           Object.entries(Q.stock).forEach(([k, t]) => {
-            const keep = 20, n = Math.floor(Math.max(0, (Number(t) || 0) - keep));
+            const keep = TRADE_STONE_KEEP, n = Math.floor(Math.max(0, (Number(t) || 0) - keep));
             const price = (typeof QUARRY_PRICES !== 'undefined' && QUARRY_PRICES[k]) || TRADE_STONE_PRICE[k];
             if (n < 1 || !price) return;
             lots.push({ id: 'stone:' + k, source: 'quarry', label: `Crushed ${k}`, qty: n, unit: 't', price: walletRound(price * TRADE_COUNTER_RATE), take: q => { const got = Math.min(Math.floor(Q.stock[k] - keep), q); Q.stock[k] -= got; if (typeof quarryShowStock === 'function') quarryShowStock(); return got; } });
@@ -198,29 +199,67 @@ function tradeCounterLots() {
       return lots;
     }
 
+// What he sells of his own accord: what is left of those lots once everything he may still need is kept back. The open orders and what he offers on his website, the
+// 200 t of each stone he keeps for his plants and roads (js/shopkeeping.js QUARRY_RESERVE_T), two bags of flour for his own bread
+const TRADE_OWN = { worth: 60, chance: 0.15, from: 9, till: 18, flourBags: 2 };   // $: less is not worth the walk; as likely as his other errands (js/chores.js), by day
+function tradeCounterSpare() {
+      const need = {}, add = (id, n) => { need[id] = (need[id] || 0) + (Number(n) || 0); };
+      ((state.vorders && state.vorders.open) || []).forEach(o => (o.reqs || []).forEach(r => add(r.type === 'quarry' ? 'stone:' + r.material : r.type === 'farm_grain' ? 'grain:' + r.crop : r.type === 'farm_flour' ? 'flour' : r.type === 'farm_produce' ? 'produce:' + r.key : '', r.need)));
+      ((state.shop && state.shop.listings) || []).forEach(l => {
+        if (l.quarry) add('stone:' + l.quarry.material, l.quarry.t);
+        const f = l.farm; if (!f) return;
+        if (f.flour) add('flour', (f.kg || 10) / 10); else if (f.produce) add('produce:' + f.produce, f.units || 1); else if (f.crop) add('grain:' + f.crop, f.t);
+      });
+      add('flour', TRADE_OWN.flourBags);
+      return tradeCounterLots().map(l => {
+        const more = l.source === 'quarry' ? Math.max(0, (typeof QUARRY_RESERVE_T === 'number' ? QUARRY_RESERVE_T : 200) - TRADE_STONE_KEEP) : 0;
+        return { ...l, qty: Math.floor(Math.max(0, l.qty - more - (need[l.id] || 0)) * 10 + 1e-6) / 10 };
+      }).map(l => (l.unit === 't' ? l : { ...l, qty: Math.floor(l.qty) })).filter(l => l.qty > 0);
+    }
+const tradeCounterWorth = lots => walletRound(lots.reduce((s, l) => s + l.qty * l.price, 0));
+// His own errand (js/agent.js runAutonomousLifeTick): how likely he is to feel like it now, and the going
+function tradeCounterChance() {
+      if (!laUnlocked() || tradeCounterBusy || !tradeCounterWhere() || (typeof laIsAway === 'function' && laIsAway())) return 0;
+      const h = typeof worldNow === 'function' ? worldNow().hour : 12;
+      if (h < TRADE_OWN.from || h > TRADE_OWN.till || Date.now() - (Number(walletState().ownTradeAt) || 0) < WORLD_DAY_MS) return 0;   // (once a day at the most)
+      return tradeCounterWorth(tradeCounterSpare()) >= TRADE_OWN.worth ? TRADE_OWN.chance : 0;
+    }
+async function tradeCounterOnMyOwn() {
+      if (tradeCounterWorth(tradeCounterSpare()) < TRADE_OWN.worth) return false;
+      const ok = await tradeCounterVisit('Selling at the Trade Counter', true);
+      if (ok) { walletState().ownTradeAt = Date.now(); if (typeof savePersistentBrainState === 'function') savePersistentBrainState(); }
+      return ok;
+    }
+
 // Sell n of a lot (all of it by default). The money goes through the business's own books, so its
-// panel shows the sale and walletWatch moves it into the wallet; returns { ok, got, cash }.
+// panel shows the sale, and into the wallet at once; returns { ok, got, cash }.
 function tradeCounterSell(lotId, n = Infinity) {
       const lot = tradeCounterLots().find(l => l.id === lotId);
-      if (!lot) return { ok: false, reason: 'none' };
-      const want = Math.min(lot.qty, Math.max(0, Number(n) || 0));
-      if (!(want > 0)) return { ok: false, reason: 'none' };
-      const got = Number(lot.take(want)) || 0;
-      if (!(got > 0)) return { ok: false, reason: 'none' };
-      const cash = walletRound(got * lot.price);
-      if (lot.source === 'farm') {
-        if (typeof farm2Earn === 'function' && state.farm && state.farm.mixed) farm2Earn(cash, `Trade Counter: ${lot.label}`);
-        else { const F = farmState(); F.earnings = walletRound(F.earnings + cash); F.sold.unshift({ what: `Trade Counter: ${lot.label}`.slice(0, 80), price: cash, day: typeof farmDayNow === 'function' ? Math.floor(farmDayNow()) : 0 }); }
-      } else if (lot.source === 'quarry') {
-        state.quarry.sold = (Number(state.quarry.sold) || 0) + got;
-        state.quarry.earnings = walletRound((Number(state.quarry.earnings) || 0) + cash);
-      } else {
-        walletEarn(cash, 'trade', `Trade Counter: ${lot.label}`);
-      }
+      if (!lot || !(Math.min(lot.qty, Math.max(0, Number(n) || 0)) > 0)) return { ok: false, reason: 'none' };
+      const r = tradeCounterPay([{ ...lot, qty: Math.min(lot.qty, Number(n)) }]);
+      return r.sold.length ? { ok: true, ...r.sold[0] } : { ok: false, reason: 'none' };
+    }
+// Lots handed over and paid for in one sum: one entry in the wallet for all of them. (What a business's book takes in is marked as seen, or walletWatch paid it again)
+function tradeCounterPay(lots) {
       walletWatch();
-      const W = walletState();
-      W.trades = (W.trades || 0) + 1;
-      return { ok: true, got, cash, label: lot.label, unit: lot.unit };
+      const W = walletState(), sold = [];
+      lots.forEach(lot => {
+        const got = Number(lot.take(lot.qty)) || 0, cash = walletRound(got * lot.price);
+        if (!(cash > 0)) return;
+        const book = WALLET_SOURCES[lot.source], was = book ? book.read() : 0;
+        if (lot.source === 'farm') {
+          if (typeof farm2Earn === 'function' && state.farm && state.farm.mixed) farm2Earn(cash, `Trade Counter: ${lot.label}`);
+          else { const F = farmState(); F.earnings = walletRound(F.earnings + cash); F.sold.unshift({ what: `Trade Counter: ${lot.label}`.slice(0, 80), price: cash, day: typeof farmDayNow === 'function' ? Math.floor(farmDayNow()) : 0 }); }
+        } else if (lot.source === 'quarry') {
+          state.quarry.sold = (Number(state.quarry.sold) || 0) + got;
+          state.quarry.earnings = walletRound((Number(state.quarry.earnings) || 0) + cash);
+        }
+        if (book && Number.isFinite(book.read())) W.seen[lot.source] = (Number.isFinite(W.seen[lot.source]) ? W.seen[lot.source] : was || 0) + book.read() - (was || 0);
+        sold.push({ got, cash, label: lot.label, unit: lot.unit });
+      });
+      const total = walletRound(sold.reduce((s, q) => s + q.cash, 0));
+      if (total > 0) { W.trades = (W.trades || 0) + 1; walletEarn(total, 'trade', `Trade Counter: ${sold.map(q => q.label).join(', ')}`); }
+      return { sold, total };
     }
 
 // Where the counter stands on the home map, or null while the map doesn't have it yet
@@ -232,33 +271,32 @@ function tradeCounterWhere() {
 // He walks to the counter and sells everything on offer, a lot at a time. Only with the expansion on
 // and the counter built; true if he sold anything.
 let tradeCounterBusy = false;
-async function tradeCounterVisit(why = 'Selling at the Trade Counter') {
+async function tradeCounterVisit(why = 'Selling at the Trade Counter', own = false) {
       if (!laUnlocked() || tradeCounterBusy) return false;
-      const spot = tradeCounterWhere();
-      const lots = tradeCounterLots();
-      if (!spot || !lots.length) return false;
+      const spot = tradeCounterWhere(), offer = () => (own ? tradeCounterSpare() : tradeCounterLots());
+      if (!spot || !offer().length) return false;
       if (typeof laIsAway === 'function' && laIsAway()) return false;
       tradeCounterBusy = true;
       state.isBusy = true;
+      let reach = null;
       try {
-        state.moodTitle = why;
-        state.speechBubble = 'Off to the Trade Counter with what I can spare.';
+        state.moodTitle = 'Walking to the Trade Counter';
+        state.moodEmoji = '💵';
+        state.speechBubble = `Off to the Trade Counter: I can spare some ${offer()[0].label.toLowerCase()}.`;
         if (!(await laWalkTo(spot))) return false;
+        state.moodTitle = why;
         state.botRotY = Number.isFinite(spot.rotY) ? spot.rotY : state.botRotY;
-        const sold = [];
-        let total = 0;
-        // his hand on the counter while the buyer weighs and pays
-        const ct = spot.counter ? new THREE.Vector3(spot.counter.x, spot.counter.y + 0.1, spot.counter.z) : null;
-        const reach = () => (ct ? { l: null, r: ct } : null);
+        // his hand on the ledge while the buyer weighs it up and pays
+        const ct = spot.counter ? new THREE.Vector3(spot.counter.x, spot.counter.y, spot.counter.z) : null;
+        reach = () => (ct ? { l: null, r: ct } : null);
         if (ct && typeof setKeloReach === 'function') setKeloReach(reach);
         if (ct && typeof setKeloFocus === 'function') setKeloFocus(() => ct);
-        for (const lot of lots) {
-          const r = tradeCounterSell(lot.id);
-          if (r.ok) { sold.push(`${Math.round(r.got * 10) / 10} ${r.unit} ${r.label.toLowerCase()}`); total += r.cash; }
-          await new Promise(res => setTimeout(res, 900));
+        const lots = offer(), ms = Math.max(1800, typeof jobMs === 'function' ? jobMs('trade.counter.sell') : 0);
+        for (const l of lots.slice(0, 3)) {
+          state.speechBubble = `${Math.round(l.qty * 10) / 10} ${l.unit} of ${l.label.toLowerCase()}, at ${walletMoney(l.price)} each?`;
+          await new Promise(res => setTimeout(res, ms / Math.min(3, lots.length)));
         }
-        if (typeof clearKeloReach === 'function') clearKeloReach(reach);
-        if (typeof clearKeloFocus === 'function') clearKeloFocus();
+        const paid = tradeCounterPay(offer()), total = paid.total, sold = paid.sold.map(r => `${Math.round(r.got * 10) / 10} ${r.unit} ${r.label.toLowerCase()}`);
         if (sold.length) {
           state.speechBubble = `Sold ${sold.slice(0, 2).join(' and ')}${sold.length > 2 ? ' and more' : ''} for ${walletMoney(total)}. I have ${walletMoney(walletBalance())} now.`;
           if (Array.isArray(state.diaryEntries)) state.diaryEntries.unshift({ time: 'Trade Counter', location: 'the Trade Counter', mood: '💵 Sold my surplus',
@@ -266,8 +304,11 @@ async function tradeCounterVisit(why = 'Selling at the Trade Counter') {
             text: `Dear Diary, I took my surplus to the Trade Counter: ${sold.join(', ')}. The buyers paid ${walletMoney(total)}, and my balance is ${walletMoney(walletBalance())}.` });
         }
         if (typeof renderAllUI === 'function') renderAllUI();
+        if (sold.length) await new Promise(res => setTimeout(res, 2500));
         return sold.length > 0;
       } finally {
+        if (reach && typeof clearKeloReach === 'function') clearKeloReach(reach);
+        if (reach && typeof clearKeloFocus === 'function') clearKeloFocus();
         tradeCounterBusy = false;
         state.isBusy = false;
       }

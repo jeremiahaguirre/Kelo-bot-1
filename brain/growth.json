@@ -1,10 +1,10 @@
 {
   "format": "kelo1-growth",
   "version": 1,
-  "updatedAt": "2026-12-29T07:24:29.198Z",
-  "runs": 107,
+  "updatedAt": "2026-12-29T20:09:53.004Z",
+  "runs": 108,
   "curiosities": [
-    "Anthocephala"
+    "Amazilis"
   ],
   "entries": [
     {
@@ -3753,6 +3753,41 @@
       "shapeFrom": "Archaeodromus",
       "nextCuriosity": "Anthocephala",
       "coreMemory": null
+    },
+    {
+      "id": "dream-1798574993004",
+      "at": 1798574993004,
+      "brain": "procedural",
+      "topic": "Anthocephala",
+      "title": "Dreaming of Brown nightjar",
+      "text": "Dear Diary, while nobody was around I looked up \"Anthocephala\" and drifted from Blossomcrown to Brown nightjar. The brown nightjar is a species of nightjar in the family Caprimulgidae. I keep turning it over in my head.",
+      "read": [
+        {
+          "title": "Blossomcrown",
+          "url": "https://en.wikipedia.org/wiki/Blossomcrown",
+          "extract": "The two blossomcrowns comprise the genus Anthocephala. They were formerly considered conspecific. The SACC accepted both as distinct species in 2015."
+        },
+        {
+          "title": "Brown nightjar",
+          "url": "https://en.wikipedia.org/wiki/Brown_nightjar",
+          "extract": "The brown nightjar is a species of nightjar in the family Caprimulgidae. It is the only species in the genus Veles. It is found in Cameroon, Central African Republic, Republic of the Congo, Democratic Republic of the Congo, Ivory Coast, Gabon, Ghana, and Liberia."
+        }
+      ],
+      "concept": {
+        "name": "Blossomcrown Nightjar Craft",
+        "emoji": "🌙",
+        "definition": "The idea that blossomcrown and brown nightjar share a hidden pattern.",
+        "builtFrom": [
+          "Blossomcrown",
+          "Brown nightjar"
+        ]
+      },
+      "shapeFrom": "Brown nightjar",
+      "nextCuriosity": "Amazilis",
+      "coreMemory": {
+        "text": "I remember a quiet night dreaming about Apodinae. The Apodinae are a subfamily of swifts and contain the following species: It still makes me curious.",
+        "emoji": "🌙"
+      }
     }
   ]
 }

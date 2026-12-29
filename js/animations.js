@@ -334,7 +334,7 @@ function finishKeloPose(t) {
       const a = keloAnim, dt = a.dt;
       const riding = Boolean(state.riding);
       const walking = state.isWalking && !riding;
-      const resting = !state.isWalking && (state.microPose === 'collapsed' || state.currentLocKey === 'bed' || keloBedOn());
+      const resting = !state.isWalking && (state.microPose === 'collapsed' || state.currentLocKey === 'bed' || keloBedOn() || (typeof indoorTrip !== 'undefined' && indoorTrip.inBed === true));
       const holding = typeof carriedObject !== 'undefined' && carriedObject && carriedObject.parent === keloGroup;
       if (!state.isWalking) a.ramp = 0;
 

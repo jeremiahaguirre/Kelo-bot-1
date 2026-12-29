@@ -89,3 +89,12 @@ it('what he drinks and spoons gets less in its own cup; what he holds to eat get
     carriedObject = { userData: {}, scale: { x: 1, setScalar: v => { scale = v; } } }; await laEatIt('pretzel'); out.eaten = scale; laWorld = { places: { carousel: { name: 'the carousel' } } }; laLeaving(laWorld, 'carousel'); out.off = state.moodTitle; return JSON.stringify(out); })()`));
   assert.deepEqual(r.sips, [8, 0.125, 1]); assert.equal(r.kept, 1); assert.ok(r.empty && Math.abs(r.eaten - 0.4) < 1e-9); assert.deepEqual([r.card, r.off], ['At the stand', 'Leaving the carousel']);
 });
+
+test('his penthouse has a night in it: slept in the first time, when tired or at night, and a sleep cut off goes on', () => {
+  const s = require('node:fs').readFileSync(require('node:path').join(__dirname, '../js/ladowntown.js'), 'utf8'), a = s.indexOf('function laPenthouseTired()'), f = s.slice(a, s.indexOf('\n', a));
+  const tired = (la, health, hour) => new Function('laState', 'worldNow', 'state', f + ' return laPenthouseTired();')(() => la, () => ({ hour }), { health });
+  assert.equal(tired({}, 100, 12), true); assert.equal(tired({ sleptAt: 1 }, 100, 12), false); assert.equal(tired({ sleptAt: 1 }, 40, 12), true); assert.equal(tired({ sleptAt: 1 }, 100, 22), true);
+  assert.equal(tired({ sleptAt: 1, sit: { key: 'la.penthouse.rest', doneMs: 5 } }, 100, 12), true);
+  const sleep = s.slice(s.indexOf('async function laPenthouseSleep('), s.indexOf('// A visit to his penthouse'));
+  assert.match(sleep, /finally \{[^}]*indoorTrip\.inBed = false; indoorTrip\.lean = 0; laTrip\.shot = null; state\.isSleeping = false/);   // (however it ends he is up, and the lens his again)
+});

@@ -733,6 +733,7 @@ const KELO_ACTS = {
   typeStand: { loop: ['typeBurst', 'typeBurst', 'typePause'] },
   sitGround: { in: 'sitDownGround', loop: ['shoreIdle', 'shoreLook'], out: 'standUpGround', hold: 1 },
   sleep: { in: 'lieDown', loop: ['sleepBreathe', 'sleepBreathe', 'sleepShift'], out: 'wakeBed', hold: 1, bi: 0.1 },
+  sleepOut: { in: 'lieDown', loop: ['sleepBreathe', 'sleepBreathe', 'sleepShift'], out: 'wake', hold: 1, bi: 0.1 },   // (in a bed away from home: wakeBed goes by the place of his own)
   doze: { in: 'collapse', loop: ['sleepBreathe', 'sleepShift'], out: 'wake', hold: 1, bi: 0.1 },
   dig: { loop: ['dig', 'dig', 'dig', 'digRest'], mode: 'dig', sep: 0.32 },
   pick: { loop: ['pick'], mode: 'dig', grip: 0.15, sep: 0.13 },

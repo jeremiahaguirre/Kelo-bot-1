@@ -334,7 +334,7 @@ function* laBuildDowntown(W) {
       laAddActivity('downtown:skyLounge', 'skyLounge', laSkyLoungeWeight, laVisitSkyLounge);
     }
 // How much he feels like going up there (a sit cut off by a reload: back to it first)
-function laPenthouseWeight() { return laPenthouseOwned() ? (laState().sit?.key === 'la.penthouse.visit' ? 20 : 0.8) : 0; }
+function laPenthouseWeight() { return laPenthouseOwned() ? (/^la\.penthouse/.test(laState().sit?.key) ? 20 : !laState().sleptAt || state.health < 40 ? 2.4 : 0.8) : 0; }
 function laSkyLoungeWeight() { return laState().sit?.key === 'la.skylounge' ? 20 : 0.45; }
 
 // The Sky Lounge on Tower A's roof (h is the tower's height): an 18 x 10 m glass room on the crown that the
@@ -781,7 +781,9 @@ function* laBuildPenthouse(g, W, tb, h) {
       // where he goes in it (metres, local): out of the lift, the kitchen, the sofa, the south glass
       const spots = {
         out: { x: 0, z: zf + 1.6 }, hall: { x: -2.5, z: zf + 2.1 }, kitchen: { x: islandX + 0.95, z: kitZ - 0.625 },   // (at the espresso machine, the middle of the run)
-        living: { x: -4.95, z: -7.0 }, sofaFront: { x: -4.95, z: sofa.z }, seat: { x: -4.08, z: sofa.z }, glass: { x: -4.95, z: -0.9 }
+        living: { x: -4.95, z: -7.0 }, sofaFront: { x: -4.95, z: sofa.z }, seat: { x: -4.08, z: sofa.z }, glass: { x: -4.95, z: -0.9 },
+        // (to the bed: before the core, past the stair and the dining table, in at the bedroom's door, up to the bed's south side)
+        toBed: [{ x: 5.0, z: zf + 2.1 }, { x: 5.1, z: zW + 0.7 }, { x: 5.1, z: zW - 0.7 }], byBed: { x: bedX + 0.1, z: bedZ + 0.965 + 0.5 }, inBed: { x: bedX - 0.62, z: bedZ + 0.42 }, bedView: { x: bedX + 2.4, z: bedZ + 2.5 }
       };
       yield;
       // (the room's light in front of the lift door, not in the middle of the floor plate, which is the core)
@@ -858,6 +860,36 @@ async function laSitFor(seat, ms, key = null) {
       await laLeaveSeat({ x: x0, y: y0, z: z0 });
     }
 
+// His own bed up there (js/jobtimes.js la.penthouse.rest): the first time he is in it, and when he is tired or it is night. The time slept is kept
+// like a sit's (state.la.sit), and he gets up rested. inBed is where his head lies
+const LA_BED = { top: 0.655, back: 0.2, head: 2.02 };   // (m: what he lies on, over the floor; units: his back from his middle, his head's middle from his soles)
+function laPenthouseTired() { const h = typeof worldNow === 'function' ? worldNow().hour : 12; return laState().sit?.key === 'la.penthouse.rest' || !laState().sleptAt || state.health < 65 || h >= 20.5 || h < 6; }
+async function laPenthouseSleep(W, ph) {
+      const S = ph.spots, A = p => laPhAt(ph, p), L = laState(), key = 'la.penthouse.rest', head = A(S.inBed), before = state.health;
+      await laWalkLocal([...S.toBed.map(A), A(S.byBed)], 1.2);
+      const stood = { ...indoorTrip.pos }, yaw = laShopYaw(ph, Math.PI / 2), at = { x: head.x + LA_ORIGIN.x + Math.sin(yaw) * LA_BED.head, y: ph.g.position.y + laM(LA_BED.top) + LA_BED.back, z: head.z + LA_ORIGIN.z + Math.cos(yaw) * LA_BED.head };
+      laFace(yaw);
+      await laWait(500);
+      state.moodEmoji = '😴'; state.moodTitle = 'Asleep in his penthouse'; state.speechBubble = 'Zzz...';
+      const pose = () => keloAction('sleepOut');
+      Object.assign(indoorTrip.pos, at); indoorTrip.lean = -Math.PI / 2; indoorTrip.pose = pose; indoorTrip.inBed = true; state.isSleeping = true;
+      const eye = A(S.bedView), v = (p, y) => new THREE.Vector3(p.x + LA_ORIGIN.x, ph.g.position.y + laM(y), p.z + LA_ORIGIN.z);   // (the lens stood over his feet, he out of the picture)
+      setTimeout(() => { if (indoorTrip.pose === pose && !laTrip.abort) laTrip.shot = { pos: v(eye, 2.1), look: v(head, 0.9).lerp(new THREE.Vector3(at.x, at.y, at.z), 0.4) }; }, 2600 * LA_TIME_SCALE);
+      try {
+        const prev = L.sit && L.sit.key === key ? Math.max(0, Number(L.sit.doneMs) || 0) : 0, all = jobMs(key);
+        L.sit = { key, doneMs: prev };
+        for (let left = all - prev; left > 0 && !laCalledHome(); left -= 5000) {
+          await laWait(Math.min(left, 5000));
+          L.sit.doneMs += 5000; state.health = Math.max(state.health, before + (100 - before) * Math.min(1, L.sit.doneMs / all));
+          if (typeof savePersistentBrainState === 'function') savePersistentBrainState();
+        }
+        L.sit = null; L.sleptAt = Date.now();
+      } finally { if (indoorTrip.pose === pose) indoorTrip.pose = null; indoorTrip.inBed = false; indoorTrip.lean = 0; laTrip.shot = null; state.isSleeping = false; Object.assign(indoorTrip.pos, stood); }
+      state.moodEmoji = '🌅'; state.moodTitle = 'Up again in his penthouse'; state.speechBubble = 'I slept above the whole city. I feel brand new.';
+      await laWait(3400);   // (the clip brings him to his feet beside it)
+      await laWalkLocal(S.toBed.slice().reverse().map(A), 1.2);
+    }
+
 // A visit to his penthouse (only once it is his): the tower from the street, in through the lobby to the
 // central lift, up into the penthouse, a coffee made in the kitchen, a sit on the sofa looking out to sea, a
 // look out of the south glass, and back down.
@@ -874,6 +906,8 @@ async function laVisitPenthouse(W) {
         await laTowerEstablishing(L, '🏙️ Tower B: his penthouse is the top floor');
         await laPenthouseUp(ph);
         state.moodTitle = 'In his penthouse';
+        const tired = laPenthouseTired();
+        if (tired) await laPenthouseSleep(W, ph);
         // the kitchen: a coffee from the machine on the counter
         await laWalkLocal([A(S.hall), A(S.kitchen)], 1.2);
         laFace(laShopYaw(ph, Math.PI / 2));
@@ -887,6 +921,8 @@ async function laVisitPenthouse(W) {
         state.moodTitle = 'Relaxing in his penthouse';
         state.speechBubble = 'The whole of LA out of my own window…';
         const seat = A(S.seat);
+        if (tired) await laSitFor({ x: seat.x, z: seat.z, y: ph.g.position.y + laM(0.45) }, 20000);   // (he has slept: a short sit)
+        else
         // he sits with the view for the visit's time (the rest of the visit, about 40 s of it, comes after)
         await laSitFor({ x: seat.x, z: seat.z, y: ph.g.position.y + laM(0.45) }, Math.max(8000, (typeof laJobLeft === 'function' ? laJobLeft('la.penthouse.visit', t0) : 0) / (LA_TIME_SCALE || 1) - 40000), 'la.penthouse.visit');
         await laWalkLocal([A(S.glass)], 1.2);

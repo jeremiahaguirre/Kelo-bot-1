@@ -1193,6 +1193,20 @@ function fcamBehindIt(V, y) {
   }
   return near;
 }
+// How much of the picture is what stands nearer than he, from there: of eight looks round him, how many end before they are at him. (A wall beside his way hides
+// nothing of him, so nothing asked for another side, and half the picture was the storehouse's wall)
+const FCAM_FILL = [-0.52, -0.27, 0.27, 0.52].flatMap(a => [-0.2, 0.16].map(b => [a, b])), FCAM_FILL_MOST = 4, FCAM_FILL_S = 0.25;
+function fcamFill(P, S, stop = 99) {
+  const x = S.x - P.x, y = S.y - P.y, z = S.z - P.z, h = Math.hypot(x, z) || 1, far = Math.hypot(h, y) * 0.75, a0 = Math.atan2(x, z), p0 = Math.atan2(y, h), D = fcamFillD; let n = 0;
+  for (const [a, b] of FCAM_FILL) {
+    const p = p0 + b, c = Math.cos(p); D.x = Math.sin(a0 + a) * c; D.y = Math.sin(p); D.z = Math.cos(a0 + a) * c;
+    if ((fcamBoxes.length && fcamBoxCast(P, D, 0, far) < far) || fcamNear.some(q => q.solid && !fcamFades.has(q.o) && fcamMeshHit(q, P, D, 0, far) < Infinity)) { if (++n >= stop) return n; }
+  }
+  return n;
+}
+const fcamFillD = { x: 0, y: 0, z: 0 }, fcamFillP = { x: 0, y: 0, z: 0 };
+// (from its place that way round, r off)
+function fcamFillAt(V, y, r) { const c = Math.cos(V.basePitch), P = fcamFillP; P.x = V.s.x + Math.sin(y) * c * r; P.y = V.s.y + Math.sin(V.basePitch) * r; P.z = V.s.z + Math.cos(y) * c * r; return fcamFill(P, V.s, FCAM_FILL_MOST); }
 // Right behind him is no room (he came out of a door and turned along the wall, or works with his back to one):
 // how far round, to the nearer side, the view has most of its length. 0: behind him is fine
 const FCAM_SIDES = [0, 0.5, -0.5, 1, -1, 1.5, -1.5, 2.1, -2.1];
@@ -1201,7 +1215,8 @@ function fcamOpenSide(V, dt) {
   V.lift = 0;
   // (its place behind him is free, but a vehicle stands between it and him: he got out and turned, and the lens went round behind the grader)
   if (V.on && !V.inside && performance.now() - (V.behindAt || 0) > 200) { V.behindAt = performance.now(); V.behindIt = fcamBehindIt(V, V.turnTo !== null ? V.turnTo : exploreCam.goal.yaw) < Infinity; }
-  if (V.behindIt && V.on && !V.inside) V.tight = Math.max(V.tight || 0, 0.35); else
+  if (V.on && !V.inside && performance.now() - (V.fillAt || 0) > 120) { const now = performance.now(), gone = Math.min(0.3, (now - (V.fillAt || now)) / 1000); V.fillAt = now; V.fillT = fcamFill(V.p, V.s, FCAM_FILL_MOST) >= FCAM_FILL_MOST ? (V.fillT || 0) + gone : 0; }
+  if ((V.behindIt || V.fillT > FCAM_FILL_S) && V.on && !V.inside) V.tight = Math.max(V.tight || 0, 0.35); else
   V.tight = V.on && (V.short && V.reach < 0.6 * exploreCam.cur.dist || V.wall < 0.6 * exploreCam.cur.dist) ? (V.tight || 0) + dt : 0;
   if (!V.bias && V.tight < 0.35) return 0;
   const now = performance.now();
@@ -1211,8 +1226,10 @@ function fcamOpenSide(V, dt) {
   let best = V.bias, most = -1;
   // (the side it is on already wins a tie, so it does not swing to and fro)
   for (const b of V.bias ? [0, V.bias, ...FCAM_SIDES] : FCAM_SIDES) {
-    const y = from + b, r = Math.min(len, fcamCast(V.s, { x: Math.sin(y) * cp, y: Math.sin(V.basePitch), z: Math.cos(y) * cp }, 0.1, len + 1) - 0.6, V.inside ? fcamWallAt(fcamCast, V.s, y, V.basePitch, len) : Math.min(fcamHouseAt(V.s, Math.sin(y) * cp, Math.sin(V.basePitch), Math.cos(y) * cp) - EXPLORE_ARM_KEEP, fcamBehindIt(V, y) - 0.6));
-    if (r >= 0.8 * len) return b;
+    const y = from + b; let r = Math.min(len, fcamCast(V.s, { x: Math.sin(y) * cp, y: Math.sin(V.basePitch), z: Math.cos(y) * cp }, 0.1, len + 1) - 0.6, V.inside ? fcamWallAt(fcamCast, V.s, y, V.basePitch, len) : Math.min(fcamHouseAt(V.s, Math.sin(y) * cp, Math.sin(V.basePitch), Math.cos(y) * cp) - EXPLORE_ARM_KEEP, fcamBehindIt(V, y) - 0.6));
+    const full = V.inside || r < 0.8 * len && r < most ? 0 : fcamFillAt(V, y, Math.max(FCAM_MIN, r)) >= FCAM_FILL_MOST;
+    if (r >= 0.8 * len && !full) return b;
+    if (full) r -= 0.35 * len;
     if (r > most + 0.3) { most = r; best = b; }
   }
   return best;

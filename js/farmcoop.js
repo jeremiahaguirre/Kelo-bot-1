@@ -93,7 +93,7 @@ async function farmCoopGather(eggs, ms) {
           for (const i of mine) {
             if (i % 2 !== level) { level = i % 2; keloDoing(level ? 'workMid' : 'workLow'); await farmPause(500); }
             const c = keloClock(); let had = false;
-            const hand = () => { const k = Math.min(1, c() / each), e = farmLifeSmooth; farmCoopEggAt(i, A); A.y += 0.05; basket.getWorldPosition(B); B.y += 0.22 * FARM_U; const f = k < 0.36 ? 1 - e(k / 0.36) : k < 0.5 ? 0 : e((k - 0.5) / 0.38); H.lerpVectors(A, B, f); H.y += Math.sin(Math.PI * f) * 0.1 * FARM_U; keloGroup.localToWorld(Lh.set(-0.14, KELO_SHOULDER.y - 0.2, 0.42)); return { l: Lh, r: H, own: true }; };
+            const hand = () => { const k = Math.min(1, c() / each), e = farmLifeSmooth; farmCoopEggAt(i, A); A.y += 0.05; basket.getWorldPosition(B); B.y += 0.22 * FARM_U; const f = k < 0.36 ? 1 - e(k / 0.36) : k < 0.5 ? 0 : e((k - 0.5) / 0.38); H.lerpVectors(A, B, f); H.y += Math.sin(Math.PI * f) * 0.1 * FARM_U; keloGroup.localToWorld(Lh.set(-0.2, KELO_SHOULDER.y - 0.22, 0.5)); return { l: Lh, r: H, own: true }; };
             setKeloReach(hand, each + 4000, { held: true }); const T = () => { const k = c() / each; egg.visible = k >= 0.46 && k < 0.9; if (egg.visible) { keloRightHand.localToWorld(P.set(0, -KELO_PALM, 0)); egg.position.copy(P); } if (k >= 0.46 && !had) { had = true; C.gone.add(i); farmCoopHide(i); } };
             try { while (c() < each) { await keloNextFrame(); T(); if (state.riding) { ok = false; break; } } } finally { clearKeloReach(hand); } heap.count = Math.min(30, heap.count + 1); if (!ok) break;
           }

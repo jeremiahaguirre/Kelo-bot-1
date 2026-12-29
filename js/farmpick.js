@@ -108,9 +108,9 @@ function farmPickHangs(t) {
 // How many of these he gets at from (x, y, z) facing (fx, fz)
 const farmPickArm = () => (KELO_UPPER_ARM + KELO_FOREARM) * 0.97;
 function farmPickCount(L, x, y, z, fx, fz) { const A = farmPickArm() * 0.92; let n = 0; for (const f of L) for (const s of [-1, 1]) { const sx = x + fz * KELO_SHOULDER.x * s + fx * 0.05, sz = z - fx * KELO_SHOULDER.x * s + fz * 0.05, d = Math.hypot(f.x - sx, f.y - y - KELO_SHOULDER.y, f.z - sz); if (d < A && (f.x - x) * fx + (f.z - z) * fz > 0.25) { n++; break; } } return n; }
-// The best place on the ground before a tree for what still hangs there (null: nothing in reach)
+// The best place on the ground before a tree for what still hangs there (null: nothing in reach). Always out in the alley: between two young trees he shut himself in
 function farmPickGround(t, L, nz) {
-      let best = null; for (let a = -70; a <= 70; a += 10) for (const d of [1.0, 1.15, 1.3, 1.45]) { const w = a * Math.PI / 180, ox = Math.sin(w), oz = Math.cos(w) * nz, x = t.x + ox * d, z = t.z + oz * d, n = farmPickCount(L, x, keloFloorAt(x, z), z, -ox, -oz) - Math.abs(a) * 0.002 + d * 0.05; if (n > 0.9 && (!best || n > best.n)) best = { n, x, z, face: Math.atan2(-ox, -oz) }; }
+      let best = null; for (let a = -70; a <= 70; a += 10) for (const d of [1.0, 1.15, 1.3, 1.45]) { const w = a * Math.PI / 180, ox = Math.sin(w), oz = Math.cos(w) * nz; if (Math.cos(w) * d < 0.98) continue; const x = t.x + ox * d, z = t.z + oz * d, n = farmPickCount(L, x, keloFloorAt(x, z), z, -ox, -oz) - Math.abs(a) * 0.002 + d * 0.05; if (n > 0.9 && (!best || n > best.n)) best = { n, x, z, face: Math.atan2(-ox, -oz) }; }
       return best;
     }
 // The tree and the place of the ladder before it from which he gets at the most, step by step: { t, dx, steps, n }

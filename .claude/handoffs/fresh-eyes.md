@@ -14,13 +14,14 @@ The cause behind several: the orbit controls keep a lens 4 u away (controls.minD
 ## The 128 s of "Arriving in Los Angeles" (asked by the coordinator's other machine)
 Not a new game against a farm save: laTrip.overBridge, a coin toss each trip. Straight out 41 s, over the footbridge 129 s; places noted every 5 s, never the same twice. He walks, he waits for nothing.
 
-## NOT done, in this order
-1. BUG-670, the burnt-out post by the Ferris wheel (Medium, hour 10): not begun.
-2. Closing: play-check --sight on ten scenes beside the trial, frame times High and Low, smoke, build:web: not begun. laPalmRows adds every LA palm to what fcamRowLook goes through twice a second: measure it.
-3. Ride there at 2.0 s: the platform hides him about 0.2 s as he turns to go (js/railway.js's mesh does not fade).
-
-## For others
-- js/latrain.js (LA check #3): on bends a black wedge comes through the car's end wall, ride home 94.6 and 126.5 s, ride there 102.5 and 133.5 s, seed 23. It looks like the other car's gangway box (M.under, 0.5 x 1.9); not proven. Seen now because the lens is inside.
+## NOT done: for Camera #9 (list agreed with the coordinator, 2026-12-29)
+1. Ride there, 142.5 s: he sits by the rails with no car round him. By the log it is under the tunnel's black (it lifts from 142.9 s); play-check hides that black unless run with --ui, and its fade runs on real time, not on the play's clock. Not SEEN under the black: check it, or draw the train in that moment too.
+2. In the tunnel the car's floor has patches of sunlight while the windows are black (ride there 143 to 145 s; ride home 95.6 to 97.6 s). Not begun.
+3. The black wedge through the car's end wall on bends (js/latrain.js; Camera #9 may cure it itself): ride home 94.6 and 126.5 s, ride there 102.5 and 133.5 s, seed 23. It looks like the other car's gangway box (M.under, 0.5 x 1.9); not proven.
+4. The ride home once more, a picture every 0.5 s, after the 77.6 s cure (home.x.js).
+5. BUG-670 (the burnt-out post by the Ferris wheel, Medium, hour 10); play-check --sight on ten scenes beside the trial; frame times High and Low (laPalmRows adds every LA palm to what fcamRowLook goes through twice a second); smoke; both builds (build:site is good, build:web not run).
+6. Small: ride there at 2.0 s the platform hides him about 0.2 s as he turns to go. The lift's way down and Tower B's lift not looked at.
+The footbridge stays as often as it is (coordinator).
 
 ## Tests
 54 files round the camera, LA, bundle-load and guard-names: 591 of 592, the one (follow-tree-fade) lacked a function in its cut-out, passes now. New: tests/train-lens.test.js (3). The other 500 files that affected-tests picks against fix/fresh-eyes: still running as this was written.

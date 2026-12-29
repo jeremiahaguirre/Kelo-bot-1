@@ -142,6 +142,16 @@ function vehicleCondition(v) {
       return Math.max(0, Math.round(100 - worst));
     }
 
+// The parts of a job are new from the moment its last step is done, not only when it is booked at home: on the ride home on four new tires he said they
+// were getting bald (js/garagehall.js runGarageHallVisit, and once more when it is booked)
+function garagePartsNew(v, service) {
+      const s = vehicleService(v);
+      // (hydraulics and the battery are not in GARAGE_PARTS: js/maintenance.js keeps their wear)
+      if (GARAGE_PARTS[service] && service in s) s[service] = 0;
+      if (service === 'engine' && 'oil' in s) s.oil = 0;
+      v.wear = Math.round(100 - vehicleCondition(v));
+    }
+
 // Called after every drive (js/vehicles.js): distance in world units
 function wearVehicle(v, dist) {
       if (!v || !Number.isFinite(dist) || dist <= 0) return;
@@ -726,11 +736,7 @@ registerWorkshopMachine({
         if (service === 'oil') delete v.oilDone;
         if (service === 'hydraulics') delete v.hydDone;
         if (v.hallWork) delete v.hallWork[service];
-        const s = vehicleService(v);
-        // (hydraulics and the battery are not in GARAGE_PARTS: js/maintenance.js keeps their wear)
-        if (GARAGE_PARTS[service]) s[service] = 0;
-        if (service === 'engine') s.oil = 0;
-        v.wear = Math.round(100 - vehicleCondition(v));
+        garagePartsNew(v, service);
         machineSkill('garage', 8);
         state.moodEmoji = '🔧';
         state.moodTitle = `Finished ${svc.title} on the ${vname}`.slice(0, 80);

@@ -943,8 +943,8 @@ function fcamCabCost(P, most) {
   { const w = S[0][0], x = P.x - L.x, z = P.z - L.z, q = x * x + z * z, t = q > 1e-6 ? Math.max(0, Math.min(1, ((w.x - L.x) * x + (w.z - L.z) * z) / q)) : 0; if (t > 0 && t < 1 && Math.hypot(L.x + x * t - w.x, L.z + z * t - w.z) < 3) c += 1.6; }
   if (P.y < C.low || P.y < exploreSolidGroundAt(P.x, P.z) + 0.85 || (C.box && !fcamInBox(C.box, P, -0.45))) return Infinity;
   if (!C.box && fcamTownRoom(P)) return Infinity;
-  // (steep down on him where he stands by the door: most of the picture is the top of his head and the ground)
-  { const w = S[0][0]; c += 4 * Math.max(0, Math.atan2(P.y - w.y + 0.3, Math.hypot(P.x - w.x, P.z - w.z)) - 0.75);
+  // (steep down on him where he stands by the door, or a step out from it: most of the picture is the top of his head and the ground)
+  { const w = S[0][0], h = Math.min(Math.hypot(P.x - w.x, P.z - w.z), Math.hypot(P.x - w.x - C.outX * 1.1, P.z - w.z - C.outZ * 1.1)); c += 4 * Math.max(0, Math.atan2(P.y - w.y + 0.3, h) - 0.75);
     // (from the far side of what he gets into or out of he is seen through its windows only: a step aside and he is gone, at the helicopter)
     const x = P.x - w.x, z = P.z - w.z; c += 0.9 * Math.max(0, -(x * C.outX + z * C.outZ) / (Math.hypot(x, z) || 1)); if (c >= most) return Infinity; }
   for (const [w, k, stop, own] of S) { if (!fcamCabSees(P, w, stop, own)) c += k; if (c >= most) return Infinity; }
@@ -987,6 +987,8 @@ function fcamCabAsk(v, seat, door, dir) {
   const oh = Math.hypot(door.x - sat.x, door.z - sat.z) || 1, ox = (door.x - sat.x) / oh * 1.1, oz = (door.z - sat.z) / oh * 1.1;
   C.outX = ox / 1.1; C.outZ = oz / 1.1;
   const s0 = way[0], close = [0.45, 0.85].map(t => [at(door.x + (s0.x - door.x) * t, g + 1.9, door.z + (s0.z - door.z) * t), 1.1, 0.35]);
+  // (his feet find the first step from nearer in than the straight way: behind the dump truck's open leaf)
+  { const x = (door.x + s0.x) / 2, z = (door.z + s0.z) / 2, h = Math.hypot(seat.x - x, seat.z - z) || 1; close.push([at(x + (seat.x - x) / h * 0.45, g + 2.2, z + (seat.z - z) / h * 0.45), 1.4, 0.35]); }
   C.seen = [[at(door.x, g + 1.9, door.z), 3, 0.35], ...close, [at(door.x + ox, g + 1.9, door.z + oz), 1.2, 0.35], [at(door.x, g + 1, door.z), 0.8, 0.35], ...way.map(p => [head(p), 3 / way.length, 0.35]), [[way[way.length - 1], sat].map(head).reduce((a, b) => at((a.x + b.x) / 2, (a.y + b.y) / 2, (a.z + b.z) / 2)), 1, 0.35]];   // (and between the last step and the seat: the combine's auger hid him there)
   C.own = []; C.shut = []; const list = []; if (top) top.traverseVisible(o => { if (o.isMesh && !o.isSkinnedMesh && o.geometry && o.geometry.attributes.position && o.material) list.push(o); }); fcamLook(list, C.shut); C.seen.push([head(sat), 1.3, 0.35, C.shut], [head(sat), 1, 0.35]);
   // (its door as it will stand open: the leaf swung in between him and the lens as he climbed)

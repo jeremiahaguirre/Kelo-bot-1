@@ -978,15 +978,19 @@ async function farm2PackPlot(p) {
     }
 
 // --- The orchard -------------------------------------------------------------------------------------------------------------
-async function farm2OrchardRows(crop, fn) {
+async function farm2OrchardRows(crop, fn, stops = 1) {   // (stops: how many times along a row fn is called, each its share of it)
       const L = FARM2_LAYOUT.orchard, rows = crop === 'apple' ? [...Array(L.rows.apple).keys()] : [...Array(L.rows.cherry).keys()].map(i => i + L.rows.apple), k = farmFastK(), card = [state.moodTitle, state.moodEmoji, state.speechBubble];
       for (let j = 0; j < rows.length; j++) {
         if (k > 1 && j % k !== 0 && j !== rows.length - 1) continue;
         const dm = L.d0 + 1.75 + rows[j] * L.rowM + 1.75, a = farm2W(L.x0 + 1, dm), b = farm2W(L.x1 - 1, dm);
         if (!(await farmGo(j % 2 ? { x: b.x, z: b.z } : { x: a.x, z: a.z }, 120000))) return false;
-        if (!(await farmGo(j % 2 ? { x: a.x, z: a.z } : { x: b.x, z: b.z }, 120000))) return false;
-        farmSay(...card);   // (the way's card was up since the first row: "Off to work on the farm" while he pruned and picked)
-        if (fn) await fn(j, rows.length);
+        // (the work along the row, a sixth of it at each stop; it was all done from its end, BUG-696)
+        const [p, q] = j % 2 ? [b, a] : [a, b], n = fn && k <= 1 ? stops : 1;
+        for (let s = 1; s <= n; s++) {
+          if (!(await farmGo({ x: p.x + (q.x - p.x) * s / n, z: p.z + (q.z - p.z) * s / n }, 120000))) return false;
+          farmSay(...card);   // (the way's card was up since the first row: "Off to work on the farm" while he pruned and picked)
+          if (fn) await fn(j, rows.length, 1 / n);
+        }
       }
       return true;
     }
@@ -1003,7 +1007,7 @@ async function farm2Prune(crop) {
       if (!hasItem(/pruning shears|loppers/i)) return { type: 'delivery', label: 'the pruning shears and loppers', needs: [{ item: 'pruning shears|loppers' }] };
       farmSay(`Pruning the ${crop} trees`, '✂️', crop === 'apple' ? 'Tall spindle: the leader kept, any limb more than half its thickness cut back to a stub, nothing crowding the light.' : 'Cherries on Gisela: thin the tops, keep the fruiting spurs, open the middle to the sun.');
       if (typeof holdJobTool === 'function') await holdJobTool(/pruning shears|loppers/i, 'normal');
-      if (!(await farm2OrchardRows(crop, () => farm2Lop(jobMinutesMs(1))))) return farmRouteWait('reaching the pruning row');
+      if (!(await farm2OrchardRows(crop, (j, rows, part) => farm2Lop(jobMinutesMs(1) * part), 6))) return farmRouteWait('reaching the pruning row');
       B.prunedYear = worldNow().year;
       if (typeof gainSkill === 'function') gainSkill('orcharding', 'orcharding', 3);
       farmLog(`Pruned the ${crop} trees`);

@@ -232,11 +232,13 @@ function dirtClods3D(p, dirt, id) {
     }
 
 // Ask for missing equipment once (no duplicate letters)
+function equipmentAsked(kind) {
+      const need = TOOL_NEEDS[kind];
+      return state.requestsToUser.some(r => !r.fulfilled && need.re.test(r.requestedGear || '')) || state.mailbox.some(m => need.re.test(m.name || ''));
+    }
 function requestEquipment(kind) {
       const need = TOOL_NEEDS[kind];
-      const already = state.requestsToUser.some(r => !r.fulfilled && need.re.test(r.requestedGear || ''))
-        || state.mailbox.some(m => need.re.test(m.name || ''));
-      if (!already) addItemRequest(need.ask, kind === 'dig' || kind === 'rock' ? 'tool' : 'vehicle', need.why, 'Digging');
+      if (!equipmentAsked(kind)) addItemRequest(need.ask, kind === 'dig' || kind === 'rock' ? 'tool' : 'vehicle', need.why, 'Digging');
       return need;
     }
 
@@ -347,9 +349,10 @@ async function digAt(x, z, originLabel = 'Digging', opts = {}) {
 
       const missing = missingEquipmentFor(site);
       if (missing) {
-        const need = requestEquipment(missing);
-        state.moodEmoji = '📝';
-        state.moodTitle = `Needs ${need.ask.replace(/^an? /i, '').toLowerCase()} to keep digging`;
+        // (asked for already: it comes when it comes, and he thinks no more of it. And no card of it: he does nothing about it now, and it stood over
+        // a walk of 300 m to somewhere else, there and back with empty hands, BUG-690)
+        const asked = equipmentAsked(missing), need = requestEquipment(missing);
+        if (asked && !opts.asked) return 'needs-' + missing;
         state.speechBubble = `${need.why} I wrote a letter asking for ${need.ask.toLowerCase()}.`;
         state.diaryEntries.unshift({
           time: originLabel, location: currentPlaceLabel(), mood: '📝 Waiting for equipment',
@@ -547,6 +550,7 @@ function chooseDigSpot() {
 function diggingChance() {
       // He has to discover that digging is a thing first
       if (!state.knowsDigging) return 0;
+      if (!hasEquipment('dig') && equipmentAsked('dig')) return 0;   // (he waits for the shovel he wrote for)
       // More likely once he owns digging tools; occasionally he wants to dig (and will ask) anyway
       return hasEquipment('dig') ? 0.16 : 0.05;
     }

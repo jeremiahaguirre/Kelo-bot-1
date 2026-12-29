@@ -696,9 +696,25 @@ function interiorShouldLeave(v) {
       if (v.flags.length) {
         if (interiorAnyBusy(v.flags)) { v.freeSince = 0; return false; }
         if (!v.freeSince) v.freeSince = Date.now();
-        return Date.now() - v.freeSince > 1500;
+        return Date.now() - v.freeSince > (INTERIOR_SITS[v.key] || 1500);
       }
-      return Date.now() - v.readyAt > 30000;
+      return Date.now() - v.readyAt > (INTERIOR_SITS[v.key] || 30000);
+    }
+// He sits on where there is a seat, until he has somewhere to go (his target moves) or it gets long: a thought of a second while he sat there counted
+// as "done", and he went out, stood up to two minutes with his face to the shut door, and in again (BUG-690)
+const INTERIOR_SITS = { cyber: 150000, cafe: 150000 };
+// Out with nowhere to go: a few steps along from the door, his back to the house, not on the threshold
+function interiorStepAside(key) {
+      const pin = TOWN_LOCATIONS[key], tp = state.targetPos;
+      if (!pin || !tp || Math.hypot(tp.x - pin.x, tp.z - pin.z) > 0.35 || state.riding) return null;
+      const room = interiorRooms[key], c = room ? room.root.position : pin, away = Math.atan2(pin.x - c.x, pin.z - c.z);
+      for (const r of [3.4, 4.4, 5.6]) for (const t of [1.1, -1.1, 0.7, -0.7, 0]) {
+        const q = { x: pin.x + Math.sin(away + t) * r, z: pin.z + Math.cos(away + t) * r };
+        if (standsInTheWay(q.x, q.z) || pointBlocked(q.x, q.z, { x: 999, z: 999 }) || getIslandGroundHeight(q.x, q.z) < -0.35 || (typeof keloWayClear === 'function' && !keloWayClear(pin, q))) continue;
+        state.targetPos = q;
+        return q;
+      }
+      return null;
     }
 
 // Sit down on a seat {x, z, rotY, h} (building-local)
@@ -827,6 +843,7 @@ async function interiorRunVisit(v) {
         interiorShow(key, false);
         interiorLastExit = { x: state.targetPos.x, z: state.targetPos.z };
         interiorVisitNow = null;
+        try { interiorStepAside(key); } catch (e) { console.warn('interior aside', e); }
       }
     }
 

@@ -52,3 +52,12 @@ test('on his head only after his hands put it there; cut short it is off him and
   assert.match(read('woodshop.js'), /if \(shield\) await faceGearDown\(true, ctx, 'Face shield down'/); assert.equal(read('woodshop.js').split('await faceGearOff(ctx)').length - 1, 2);
   for (const f of ['additive.js', 'garage.js']) assert.match(read(f), /if \(hood\) await faceGearOff\(ctx/, f); assert.match(read('workshopnorth.js'), /if \(hood\) await faceGearOff\(welds\)/);
 });
+test('the four-post lift up at his chest: its beams are in his way, his way from the machine to the helmet goes round them; low or over his head they are not', () => {
+  const r = JSON.parse(run(`(() => { const was = { lift: wnTrip.lift, liftH: wnTrip.liftH }, d = WORKSHOP_MACHINES.lift4, n = h => { wnTrip.lift = 'lift4'; wnTrip.liftH = h; return hallLiftBeamCircles(); }, o = { low: n(0.1).length, up: n(1.7).length, mid: n(1.1), post: d.posts.map(p => [d.at.x + p.x, d.at.z + p.z]), x: d.at.x, z: d.at.z }; wnTrip.lift = 'lift2'; o.other = hallLiftBeamCircles().length; Object.assign(wnTrip, was); return JSON.stringify(o); })()`));
+  assert.equal(r.low, 0); assert.equal(r.up, 0); assert.equal(r.other, 0);
+  for (const z of new Set(r.post.map(p => p[1]))) for (let x = r.x - 2.3; x < r.x + 2.3; x += 0.1) assert.ok(r.mid.some(c => Math.hypot(c.x - x, c.z - z) < 0.45) || r.post.some(p => Math.hypot(p[0] - x, p[1] - z) < 0.45), `a gap in the beam at ${x.toFixed(1)}`);
+  assert.ok(!r.mid.some(c => Math.abs(c.z - r.z) < 3), 'he works beside the runways');
+});
+test('on the way to it the card says so; "putting on" only before the hook', () => {
+  const s = read('facegear.js'); assert.match(s, /ctx\.say\(FACE_GEAR\[kind\]\.go, why\)/); assert.match(s, /ctx\.say\(FACE_GEAR\[F\.kind\]\.back,/); assert.match(s, /state\.moodTitle === \(dir > 0 \? say\.go : say\.back\)\) ctx\.say\(dir > 0 \? say\.on : say\.off/);
+});

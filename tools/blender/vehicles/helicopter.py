@@ -27,7 +27,7 @@ def sec(x):
 def pt(x, a, o=0):
     c, u, d, w = sec(x); sn, cs = math.sin(R(a)), max(0, math.cos(R(a))); n = 2.4 if a >= 0 else 2.4 + 1.6*min(1, -a/14)
     return (x, c + (u+o if a >= 0 else -(d+o)) * abs(sn)**(2/n), (w+o)*cs**(2/n))
-def skin(xs, th, m, o=0):
+def skin(xs, th, m, o=0, inside=False):
     bm = bmesh.new(); V = {}; ok = lambda i, j: V.setdefault((i, j), bm.verts.new(pt(xs[i], th[j], o))) if (i, j) not in V else V[(i, j)]
     for i in range(len(xs)-1):
         for j in range(len(th)-1):
@@ -35,7 +35,7 @@ def skin(xs, th, m, o=0):
     bmesh.ops.remove_doubles(bm, verts=bm.verts, dist=1e-5); bmesh.ops.dissolve_degenerate(bm, edges=bm.edges, dist=1e-5)
     for f in bm.faces:
         f.normal_update(); q = f.calc_center_median()
-        if f.normal.dot(q - Vector((.2, 1.05, 0))) < 0: f.normal_flip()
+        if f.normal.dot(q - Vector((.2, 1.05, 0))) < 0 if not inside else f.normal.dot(q - Vector((.2, 1.05, 0))) > 0: f.normal_flip()
     put(bm, m[1])
 XS = [-.55, -.45, -.348, -.340, -.29, -.1, .1, .3, .50, .552, .560, .60] + [.58 + .77*s for s in (.12, .27, .42, .56, .69, .80, .89, .955, .99, 1)]
 TH = [-90, -66, -50, -48.6, -38, -27, -17, -7, 2, 8, 20, 33, 46, 58, 66, 67.6, 78, 86, 90]
@@ -45,17 +45,39 @@ def kind(x0, x1, a0, a1):
     if -.34 < x < .552 and -48.6 < a < 66: return 'glass' if -.29 < x < .50 and 8 < a < 58 else P if a > -27 else W
     if (-.348 < x < .560) and -50 < a < 67.6: return B       # (the joint round the door)
     return P if a > -27 else W
-for s in both():
-    for m in (P, W, B, 'glass'): skin(XS, TH, (lambda *q, m=m: kind(*q) == m, m))
-    # the window's rubber, the handle, two hinges, the vent in the window
+# His door, on the right (+z): a leaf of its own on the two hinges (node door, its axis upright through HINGE), 0.89 m wide and from the sill to the roof's
+# edge as the lines round it always were; the skin inside, the edges all round, the pull rail he draws it shut by. The passenger's is only drawn on
+HINGE = (.556, .585); DX, DA, THK = (-.340, .552), (-48.6, 66), .024; leafs = lambda x0, x1, a0, a1: DX[0] < (x0+x1)/2 < DX[1] and DA[0] < (a0+a1)/2 < DA[1]
+def rim(o0, o1, m, out):
+    """A band all round the door's line, through the skin from o0 to o1: the door's own edge (out) or the frame it shuts in."""
+    xs = [x for x in XS if DX[0] <= x <= DX[1]]; th = [a for a in TH if DA[0] <= a <= DA[1]]; mid = Vector(pt(.1, 8, -.1)); bm = bmesh.new()
+    L = [(x, DA[0]) for x in xs] + [(DX[1], a) for a in th[1:]] + [(x, DA[1]) for x in xs[-2::-1]] + [(DX[0], a) for a in th[-2::-1]]
+    for p, q in zip(L, L[1:]):
+        f = bm.faces.new([bm.verts.new(pt(*c, o)) for c, o in ((p, o0), (q, o0), (q, o1), (p, o1))]); f.normal_update()
+        if (f.normal.dot(f.calc_center_median() - mid) > 0) != out: f.normal_flip()
+    bmesh.ops.remove_doubles(bm, verts=bm.verts, dist=1e-5); put(bm, m)
+def leaf(real):
+    for m in (P, W, 'glass'): skin(XS, TH, (lambda *q, m=m: leafs(*q) and kind(*q) == m, m))
+    # the window's rubber, the handle, the vent in the window
     edge = [pt(x, 8, .001) for x in (-.29, 0, .25, .50)] + [pt(.50, a, .001) for a in (20, 33, 46, 58)] + [pt(x, 58, .001) for x in (.25, 0, -.29)] + [pt(-.29, a, .001) for a in (46, 33, 20, 8)]
     look_sweep([Vector(p) for p in edge], .006, 'rubber', 4)
-    for a in (-30, 0): x, y, z = pt(.556, a); cyl((x, y-.03, z+.004), (x, y+.03, z+.004), .009, S)
     x, y, z = pt(-.22, -8); box(x-.05, x+.05, y-.018, y+.018, z-.006, z+.008, B, .004); box(x-.04, x+.03, y-.008, y+.008, z+.006, z+.018, S, .003)
     x, y, z = pt(.34, 22);
     with at(x, y, z+.0, rx=-14): lathe([(.040, -.004), (.040, .006), (.032, .008), (0, .008)], B, seg=14, cap=False)
     # the pitot side's step, and the navigation lamp on the belly's edge
-    x, y, z = pt(.2, -30); box(x-.05, x+.04, y-.018, y+.018, z-.01, z+.018, B, .006); box(x-.03, x+.03, y-.012, y+.012, z+.012, z+.032, 'lamp_green' if s > 0 else 'lamp_red', .006)
+    x, y, z = pt(.2, -30); box(x-.05, x+.04, y-.018, y+.018, z-.01, z+.018, B, .006); box(x-.03, x+.03, y-.012, y+.012, z+.012, z+.032, 'lamp_green' if real else 'lamp_red', .006)
+    if real:
+        skin(XS, TH, (lambda *q: leafs(*q) and kind(*q) != 'glass', 'console_grey'), -THK, True); rim(0, -THK, P, True)
+        look_sweep([Vector(pt(*q, -THK)) for q in ((-.29, 8), (0, 8), (.25, 8), (.50, 8), (.50, 20), (.50, 33), (.50, 46), (.50, 58), (.25, 58), (0, 58), (-.29, 58), (-.29, 46), (-.29, 33), (-.29, 20), (-.29, 8))], .006, 'rubber', 4)
+        # the pull rail under the window, on two feet
+        rail([(PULL[0], PULL[2], PULL[3]+.055), (PULL[0], PULL[2], PULL[3]), (PULL[1], PULL[2], PULL[3]), (PULL[1], PULL[2], PULL[3]+.055)], .010, B, .02)
+PULL = (.10, .46, 1.05, .505)      # (x from, to; how high; how far out)
+for s in both():
+    for m in (P, W, B, 'glass'): skin(XS, TH, (lambda *q, m=m: not leafs(*q) and kind(*q) == m, m))
+    for a in (-30, 0): x, y, z = pt(.556, a); cyl((x, y-.03, z+.004), (x, y+.03, z+.004), .009, S)
+    if s < 0: leaf(False)
+    else: rim(0, -.034, D, False)
+with on(empty('door', (HINGE[0], 0, HINGE[1]))), at(-HINGE[0], 0, -HINGE[1]): leaf(True)
 for z0 in (-.075, .075):      # the landing lamps in the chin
     with at(1.312, .845, z0, rz=-24):
         with wall(0, 0, 0, 'x'): lathe([(.052, -.03), (.052, .010), (.044, .012)], B, seg=14, cap=False); lathe([(.044, .006), (0, .012)], 'lamp_white', seg=12, cap=False)
@@ -126,7 +148,7 @@ for s in both():
         box(-.12, .36, FLOOR-.002, CUSH-.10, SZP-.195, SZP+.195, 'console_grey', .012)
     seat(.15, CUSH, SZP, 'seat' if s > 0 else 'seat_passenger', w=.42, back=.58, belt=True)
     hose([(-.17, CUSH+.56, SZP-.10), (-.06, CUSH+.50, SZP-.10), (-.04, CUSH+.26, SZP-.12), (-.03, CUSH+.05, SZP-.16)], .009, B, 4, 3)
-    rail([pt(-.30, 6, -.002), (-.28, 1.16, .53), (-.28, 1.38, .515), pt(-.30, 30, -.002)], .012, B, .03)
+    rail([pt(-.36, 6, -.002), (-.28, 1.16, .53), (-.28, 1.38, .515), pt(-.36, 30, -.002)], .012, B, .03)      # (its feet on the post, clear of the door)
 box(-.548, -.30, FLOOR, 1.12, -.44, .44, 'console_grey', .02)       # the shelf behind the seats
 with tag('console'):
     prism([(.76, FLOOR), (.92, FLOOR), (.93, 1.0), (.72, 1.0)], -.085, .085, 'console_grey', b=.015)

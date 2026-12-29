@@ -15,8 +15,19 @@ describe('the welding hood on his skins', () => {
     wear(false); assert.ok(see().every(Boolean)); assert.equal(wear(true), 1); assert.ok(see().every(v => !v)); wear(false); assert.ok(see().every(Boolean));
   });
   it('under a cab\'s roof what is too high is away, what fits stays, and all of it is back when he gets out', () => {
-    const roof = (id, h) => { const F = G.figure(id); G.ctx.__R = F.R; F.R.hat = 1; F.group.updateMatrixWorld(true); G.ctx.__h = h; G.run(`skinRoofOver = () => __h; skinUnderRoof(KELO_SKIN_BY_ID['${id}'], __R)`); const gone = under[id].filter(n => !F.R.parts[n].visible); G.run(`__h = 9; skinUnderRoof(KELO_SKIN_BY_ID['${id}'], __R)`); assert.ok(under[id].every(n => F.R.parts[n].visible), id); return gone; };
+    // (half a second each way: solid parts keep their size and lie back, slide in or are pushed down, js/skins.js SKIN_FOLDS; only flame and light grow small)
+    G.run('if (typeof smoothstep === "undefined") globalThis.smoothstep = v => { const c = Math.max(0, Math.min(1, v)); return c * c * (3 - 2 * c); };');
+    const roof = (id, h) => { const F = G.figure(id), P = n => F.R.parts[n], at = o => [...o.position.toArray(), ...o.quaternion.toArray(), ...o.scale.toArray()], turn = n => G.run(`for (let i = 0; i < ${n}; i++) { skinRoofBack(__R); skinUnderRoof(KELO_SKIN_BY_ID['${id}'], __R, 1 / 60); skinRoofGo(__R, 1 / 60, '${id}'); }`);
+      G.ctx.__R = F.R; F.R.hat = 1; F.group.updateMatrixWorld(true); G.ctx.__h = h; G.run('skinRoofOver = () => __h'); const was = under[id].map(n => at(P(n))), far = () => under[id].map((n, i) => Math.max(...at(P(n)).map((x, k) => Math.abs(x - was[i][k])))), steps = [];
+      let last = far(); for (let i = 0; i < 40; i++) { turn(1); const now = far(); steps.push(Math.max(...now.map((x, k) => Math.abs(x - last[k])))); last = now; } assert.ok(Math.max(...steps) < 0.08, `${id} jumps ${Math.max(...steps)}`);
+      const gone = under[id].filter((n, i) => last[i] > 0.05); for (const n of gone) { const s = P(n).scale, k = was[under[id].indexOf(n)]; assert.ok(Math.abs(s.x - k[7]) < 1e-6 && Math.abs(s.z - k[9]) < 1e-6, `${id} ${n} shrank`); }
+      G.run('__h = 9'); turn(40); assert.ok(far().every(x => x < 1e-6) && under[id].every(n => P(n).visible), id); return gone; };
     assert.deepEqual(roof('ember', 0.77), ['horns']); assert.deepEqual(roof('ember', 1.35), []); assert.deepEqual(roof('ember', 9), []); assert.deepEqual(roof('nebula_violet', 0.77), ['hat']);
+  });
+  it('his aerial slides into his head and stays there however it sways, and comes back up to where it was', () => {
+    const F = G.figure('classic'), A = F.R.antenna, y = A.position.y; G.ctx.__R = F.R; F.R.hat = 1; F.group.updateMatrixWorld(true); G.run('skinRoofOver = () => __h');
+    const turn = (h, n) => { G.ctx.__h = h; for (let i = 0; i < n; i++) { A.rotation.z = 0.1 * Math.sin(i); G.run("skinRoofBack(__R); skinUnderRoof(KELO_SKIN_BY_ID.classic, __R, 1 / 60); skinRoofGo(__R, 1 / 60, 'classic')"); } };
+    turn(0.77, 400); assert.ok(Math.abs(y - A.position.y - 0.25) < 1e-6, `${y - A.position.y}`); turn(9, 60); assert.ok(Math.abs(A.position.y - y) < 1e-9); turn(0.77, 400); assert.ok(Math.abs(y - A.position.y - 0.25) < 1e-6);
   });
   it('a tall head sinks a little under a low roof, the same however often he changes his skin there, and is up again outside', () => {
     G.run('globalThis.__low = 0.65; skinRoofOver = () => __low'); const A = G.figure('marshmallow'), y0 = A.R.head.position.y; G.ctx.__R = A.R; const ride = id => { A.R.hat = 1; delete A.R.roofed; G.run(`__R.group && __R.group.updateMatrixWorld(true); for (let i = 0; i < 120; i++) skinUnderRoof(KELO_SKIN_BY_ID['${id}'], __R)`); return A.R.head.position.y; };

@@ -1,0 +1,5 @@
+const fs=require('fs');const d=process.argv[2],O=['dozer','grader','tractor','combine','paver','excavator','tandemroller','roller','pickup','dumptruck','mixer','graintruck','lowloader','wrecker','tractor4wd','compact','forklift','helicopter','crusher','screenplant'];const R={},only=process.argv[3];
+for(const c of O){const f=`${d}/${c}.json`;if(!fs.existsSync(f))continue;for(const q of JSON.parse(fs.readFileSync(f)).out||[])(R[q.skin]=R[q.skin]||{})[c]=q;}
+const m=q=>q?`${Math.round(Math.max(q.in,q.seat,q.out))}${q.bad?'!':''}`:'-';console.log('skin'.padEnd(16),O.map(c=>c.slice(0,6).padStart(6)).join(' '));
+for(const s of Object.keys(R).sort((a,b)=>Object.values(R[b]).reduce((x,q)=>x+Math.max(q.in,q.out),0)-Object.values(R[a]).reduce((x,q)=>x+Math.max(q.in,q.out),0)))console.log(s.padEnd(16),O.map(c=>m(R[s][c]).padStart(6)).join(' '));
+let seat=[],n=0,bad=0;for(const s in R)for(const c in R[s]){n++;const q=R[s][c];if(Math.max(q.in,q.out,q.seat)>3)bad++;if(q.seat>1)seat.push(`${c} ${s} ${q.seat}`);}console.log('over 3 cm:',bad,'of',n,' seated over 1:',seat.join('; ')||'none');

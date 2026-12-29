@@ -177,12 +177,14 @@ const FCAM_SIDE = 0.75, FCAM_UP = 0.3;      // what it looks at: this far right 
 const FCAM_FOV_IN = 56, FCAM_UP_IN = 0.02, FCAM_NEED = 2.8;
 const FCAM_ORBIT_MS = 3000;
 const FCAM_ZOOM = [0.6, 2.4];               // the player's zoom, as a share of the usual distance
-const FCAM_BLOCK_S = 0.3, FCAM_CLEAR_S = 1.4, FCAM_LOST_S = 1.5, FCAM_OUTSIDE_S = 4;
+const FCAM_BLOCK_S = 0.3, FCAM_CLEAR_S = 1.4, FCAM_LOST_S = 1.5, FCAM_OUTSIDE_S = 4, FCAM_SHUT_S = 1.6;
 const FCAM_IN_SPEED = 5, FCAM_OUT_SPEED = 1.8;   // units a second, drawing in and letting out (faster out of a very close view)
 const FCAM_CORNER_S = 0.35;                 // so long before a house of LA comes between them it follows him round
 const FCAM_MIN = 1.2;                       // never drawn in closer than this
 const FCAM_LENS_SPEED = 5;                  // the lens catches up with where it belongs at this much a second...
 const FCAM_LENS_TOP = 11;                   // ...faster from further off, up to this
+const FCAM_PAST = 1;                        // on foot it goes round him this far off, not through him
+const FCAM_SWING = 4.5;                     // radians a second at most that the picture turns, whatever comes near the lens (the player's own hand and a cut are free)
 const FCAM_TURN = 1.7;                      // radians a second at most, going behind him
 const FCAM_TURN_RIDE = 1.4;                 // ...and behind a vehicle he drives, further off
 const FCAM_ROOF = 14;                       // something solid this close over his head: he is indoors
@@ -464,7 +466,7 @@ function fcamLensStep(V, S, yaw, pitch, dist, dt, cast, floorAt) {
     if (V.stuckT > FCAM_BLOCK_S || hid) {
       for (let i = V.trail.length - 1; i >= 0; i--) {
         const q = V.trail[i], w = { x: q.x, y: q.y + FCAM_UP, z: q.z };
-        if (Math.hypot(w.x - S.x, w.y - S.y, w.z - S.z) < FCAM_MIN + 0.2) continue;   // (not on to him himself)
+        if (Math.hypot(w.x - S.x, w.y - S.y, w.z - S.z) < (V.rideT > 0 ? Math.min(6, dist * 0.5) : FCAM_MIN + 0.2)) continue;   // (not on to him himself; nor into what he drives: backing into a bay it came to 1.5 u, through the mixer's drum, and swung round there)
         if (!fcamClear(cast, P, w)) continue;
         G = w; round = true;
         // (nothing further on in sight: is it a door that shut behind him?)
@@ -484,8 +486,9 @@ function fcamLensStep(V, S, yaw, pitch, dist, dt, cast, floorAt) {
   V.round = round;
   // (no way at all, for longer than a moment: a clean cut to right behind him, in front of what is there)
   // (nor one along his steps that gets it nowhere: he in his room, the lens still outside it, FCAM_OUTSIDE_S long)
-  if (V.stuckT > 2.5 && (!round || V.lostT > FCAM_OUTSIDE_S)) {
-    V.lostT = 0;
+  // (he in his room, the door shut behind him, and the lens stands before it: nothing to wait for. The packing shed's cooler: four seconds of door)
+  if ((V.stuckT > 2.5 && (!round || V.lostT > FCAM_OUTSIDE_S)) || (V.lostT > FCAM_SHUT_S && V.halt > 0.7 && V.stuckT > 0)) {
+    V.lostT = V.halt = 0;
     const wall = cast(S, dir, 0.1, dist + 1), g = at(Math.max(0.6, Math.min(dist, wall - EXPLORE_ARM_KEEP)));
     P.x = g.x; P.y = g.y; P.z = g.z; V.stuckT = 0; V.cuts++;
     return P;
@@ -506,6 +509,15 @@ function fcamLensStep(V, S, yaw, pitch, dist, dt, cast, floorAt) {
     if (h > 0.3 && h1 < Math.min(h, FCAM_OFF, dist * 0.8)) {
       const a0 = Math.atan2(hx, hz), step = Math.hypot(ex, ez) * k, a = a0 + Math.max(-step / h, Math.min(step / h, fcamWrapAngle(yaw - a0)));
       gx = S.x + Math.sin(a) * h; gz = S.z + Math.cos(a) * h;
+    }
+  }
+  // (nor anywhere on foot straight past him: where he turned back on his way the lens met him at 0.3 u and the view swung round 0.7 rad in a frame)
+  else if (!(V.rideT > 0)) {
+    const h1 = Math.hypot(gx - S.x, gz - S.z);
+    if (h1 < FCAM_PAST) {
+      const h = Math.hypot(Q.x - S.x, Q.z - S.z), a0 = h > 0.05 ? Math.atan2(Q.x - S.x, Q.z - S.z) : yaw, r = Math.max(h1, Math.min(FCAM_PAST, h + FCAM_LENS_SPEED * dt));
+      const step = Math.max(Math.hypot(ex, ez) * k, FCAM_LENS_SPEED * dt * 0.5) / Math.max(r, 0.3), a = a0 + Math.max(-step, Math.min(step, fcamWrapAngle(Math.atan2(G.x - S.x, G.z - S.z) - a0)));
+      gx = S.x + Math.sin(a) * r; gz = S.z + Math.cos(a) * r;
     }
   }
   exploreArmSlide(cast, P, gx - x0, Q.y + ey * k - y0, gz - z0);
@@ -531,6 +543,7 @@ function fcamLensStep(V, S, yaw, pitch, dist, dt, cast, floorAt) {
     P.x += d.x * go; P.y += d.y * go; P.z += d.z * go;
   }
   if (floorAt) { const f = floorAt(P.x, P.z) - 0.5; if (P.y < f) P.y = f; }
+  V.halt = Math.hypot(P.x - x0, P.y - y0, P.z - z0) < 0.3 * dt ? (V.halt || 0) + dt : 0;
   return P;
 }
 
@@ -610,6 +623,23 @@ function fcamPut(v, was, x, y, z) {
   v.set(was.x, was.y, was.z);
 }
 
+// Where it looks from V.p, asked to look at (x, y, z): turned towards it no faster than FCAM_SWING
+const fcamSwingAt = { x: 0, y: 0, z: 0 };
+function fcamSwing(V, x, y, z, dt) {
+  const o = fcamSwingAt, P = V.p, dx = x - P.x, dy = y - P.y, dz = z - P.z, L = Math.hypot(dx, dy, dz) || 1e-6, D = V.dir;
+  o.x = x; o.y = y; o.z = z;
+  const mine = Date.now() - fcamState.lastUserOrbitAt < 500 || Boolean(exploreCam.drag && exploreCam.drag.moved);
+  if (!D || D.cuts !== V.cuts || mine) { V.dir = { x: dx / L, y: dy / L, z: dz / L, cuts: V.cuts }; return o; }
+  const h0 = Math.hypot(D.x, D.z), h1 = Math.hypot(dx, dz), y0 = Math.atan2(D.x, D.z), p0 = Math.atan2(D.y, h0), most = FCAM_SWING * dt;
+  const a = fcamWrapAngle(Math.atan2(dx, dz) - y0), b = Math.atan2(dy, h1) - p0, all = Math.hypot(a * Math.cos(p0), b);
+  if (all > most) {
+    const k = most / all, ny = y0 + a * k, np = p0 + b * k, c = Math.cos(np), far = Math.max(L, FCAM_PAST);
+    D.x = Math.sin(ny) * c; D.y = Math.sin(np); D.z = Math.cos(ny) * c;
+    o.x = P.x + D.x * far; o.y = P.y + D.y * far; o.z = P.z + D.z * far;
+  } else { D.x = dx / L; D.y = dy / L; D.z = dz / L; }
+  return o;
+}
+
 // Called by exploreCameraUpdate (js/explore.js) once exploreCam.cur has been eased: places the camera
 function fcamFrame(dt) {
   const V = fcamView, cur = exploreCam.cur, goal = exploreCam.goal, riding = Boolean(fcamRide());
@@ -638,6 +668,7 @@ function fcamFrame(dt) {
     V.on = true; V.p = { x: camera.position.x, y: camera.position.y, z: camera.position.z }; V.s = { x: fcamPivot.x, y: fcamPivot.y, z: fcamPivot.z };
     V.stepYaw = undefined; V.short = false; V.blockT = V.clearT = V.stuckT = 0; V.lookK = 0;
     V.look = { x: controls.target.x, y: controls.target.y, z: controls.target.z };
+    V.dir = null;
   }
   // (beside a machine that stands still, he climbing in or out, no faster than on foot: at the ride's own speed it leapt 1.4 u in a frame)
   V.rideT = state.riding ? (V.rideT || 0) + dt : 0;
@@ -680,7 +711,8 @@ function fcamFrame(dt) {
   // (taken on from another view: what it looks at moves over too, not at once)
   V.lookK = Math.min(1, V.lookK + dt / 0.6);
   const lk = V.lookK * V.lookK * (3 - 2 * V.lookK);
-  fcamPut(controls.target, fcamPutLook, V.look.x + (fcamPivot.x - V.look.x) * lk, V.look.y + (fcamPivot.y - V.look.y) * lk, V.look.z + (fcamPivot.z - V.look.z) * lk);
+  const look = fcamSwing(V, V.look.x + (fcamPivot.x - V.look.x) * lk, V.look.y + (fcamPivot.y - V.look.y) * lk, V.look.z + (fcamPivot.z - V.look.z) * lk, dt);
+  fcamPut(controls.target, fcamPutLook, look.x, look.y, look.z);
   if (exploreCam.orbitMin === undefined) exploreCam.orbitMin = controls.minDistance;
   controls.minDistance = Math.min(exploreCam.orbitMin, camera.position.distanceTo(controls.target) * 0.98);
   fcamFadeStep(T, dt);
@@ -704,8 +736,8 @@ function fcamWorkSide() {
 // Where he stands at his work and head or hands have not been seen for a while, the view swings slowly to the nearest side that shows them, and stays there
 // until he walks on or it is hidden there too. What only stands between has faded by then: this is for what never fades (what he works with, a
 // building's frame) and for his own back.
-const FCAM_SIGHT_S = 2, FCAM_SIGHT_TURN = 0.7, FCAM_SIGHTS = [0.5, -0.5, 0.95, -0.95, 1.3, -1.3, 1.7, -1.7, 2.1, -2.1];   // (seconds hidden before it swings; radians a second)
-const fcamSight = { t: 0, ago: 0, yaw: null, x: 0, z: 0, rest: 0 };
+const FCAM_SIGHT_S = 2, FCAM_SIGHT_WALL_S = 0.4, FCAM_SIGHT_AGAIN_S = 8, FCAM_SIGHT_TURN = 0.7, FCAM_SIGHTS = [0.5, -0.5, 0.95, -0.95, 1.3, -1.3, 1.7, -1.7, 2.1, -2.1];   // (seconds hidden before it swings; radians a second)
+const fcamSight = { t: 0, ago: 0, yaw: null, x: 0, z: 0, rest: 0, wall: false, none: false, hid: 0 };   // (wall: what hides him never fades; none: looked round and found no side)
 const fcamSightP = { x: 0, y: 0, z: 0 }, fcamSightD = { x: 0, y: 0, z: 0 }, fcamSightW = new THREE.Vector3();
 // Where the lens would stand that way round (yaw) from him, as far off as there is room; .room: how far
 function fcamSightSpot(yaw) {
@@ -721,6 +753,7 @@ function fcamSightLine(P, w, stop) {
   D.x = x / L; D.y = y / L; D.z = z / L;
   for (const q of fcamNear) {
     if (!q.solid || !(fcamMeshHit(q, P, D, 0, L - stop) < Infinity)) continue;
+    if (typeof fcamIsHis === 'function' && (fcamIsHis(q.o) || fcamWallNow(q.o))) { fcamSight.wall = true; return 1; }
     if (fcamFades.has(q.o) || (!fcamWorksWith(q) && !fcamHisMachine(q.o) && fcamFadeable(q.o))) { c = Math.max(c, 0.1); continue; }
     return 1;
   }
@@ -731,19 +764,25 @@ function fcamSightBack(P, w) {
   const k = keloGroup.position, dx = w.x - P.x, dz = w.z - P.z, a = Math.hypot(dx, dz) || 1, x = k.x - P.x, z = k.z - P.z, t = (x * dx + z * dz) / a;
   return t < a - 0.1 && Math.abs(x * dz - z * dx) / a < 0.27;
 }
+// (outside the picture: what he does belongs in it with him)
+function fcamSightAside(P, w) {
+  const S = fcamView.s, a = Math.atan2(S.x - P.x, S.z - P.z), b = Math.atan2(w.x - P.x, w.z - P.z), cam = typeof camera !== 'undefined' && camera.fov ? camera : null;
+  return Boolean(cam) && Math.abs(fcamWrapAngle(b - a)) > Math.atan(Math.tan(cam.fov * Math.PI / 360) * cam.aspect) * 0.92;
+}
 function fcamSightCost(P) {
   const head = keloHead.getWorldPosition(fcamSightW); let c = 3 * fcamSightLine(P, head, 0.5);
-  for (const h of [keloRightHand, keloLeftHand]) { const w = h.getWorldPosition(fcamSightW); c += fcamSightBack(P, w) ? 0.8 : fcamSightLine(P, w, 0.35); }
+  for (const h of [keloRightHand, keloLeftHand]) { const w = h.getWorldPosition(fcamSightW); c += fcamSightBack(P, w) ? 0.8 : fcamSightLine(P, w, 0.35) || (fcamSightAside(P, w) ? 0.8 : 0); }
   return c;
 }
 const fcamSightHidden = c => c >= 1.6;   // (his head, or both hands)
 function fcamSightYaw(V, dt) {
   const S = fcamSight, k = keloGroup.position;
-  if (!V.on || !fcamAtWork() || Math.hypot(k.x - S.x, k.z - S.z) > 0.9 || typeof keloHead === 'undefined' || !keloHead || !keloRightHand || !keloLeftHand) { S.t = 0; S.rest = 0; S.yaw = null; S.x = k.x; S.z = k.z; return null; }
+  if (!V.on || !fcamAtWork() || Math.hypot(k.x - S.x, k.z - S.z) > 0.9 || typeof keloHead === 'undefined' || !keloHead || !keloRightHand || !keloLeftHand) { S.t = 0; S.rest = 0; S.yaw = null; S.none = false; S.x = k.x; S.z = k.z; return null; }
   S.ago += dt; if (S.ago < 0.2) return S.yaw;
   const gone = Math.min(0.4, S.ago); S.ago = 0; S.rest = Math.max(0, S.rest - gone);
-  S.t = fcamSightHidden(fcamSightCost(V.p)) ? S.t + gone : Math.max(0, S.t - gone * 0.5);
-  if (S.t < FCAM_SIGHT_S || S.rest) return S.yaw;
+  // (behind what he works at or another vehicle, which stay: at once. One swing a work place, and it stays there; a second only once he has been hidden long)
+  S.wall = false; S.t = fcamSightHidden(fcamSightCost(V.p)) ? S.t + gone : Math.max(0, S.t - gone * 0.5);
+  if (S.t < (S.yaw !== null ? FCAM_SIGHT_AGAIN_S : S.wall ? FCAM_SIGHT_WALL_S : FCAM_SIGHT_S) || S.rest) return S.yaw;
   const back = fcamWrapAngle(keloGroup.rotation.y + Math.PI), from = exploreCam.cur.yaw, need = Math.min(FCAM_NEED, V.base * V.zoom * 0.95) * 0.8, was = fcamSightCost(V.p);
   let best = null, most = was - 0.7;
   for (const b of FCAM_SIGHTS) {
@@ -752,7 +791,7 @@ function fcamSightYaw(V, dt) {
     if (c < most) { most = c; best = back + b; }
   }
   S.t = 0; S.rest = best === null ? 6 : 4;   // (nowhere better: not asked again at once)
-  if (best !== null) S.yaw = best;
+  S.none = best === null; if (best !== null) S.yaw = best;
   return S.yaw;
 }
 // The electronics line and its benches (js/electronics.js elAtWork): the board lies on them right before his chest, and at most steps his back hid it (BUG-358).
@@ -952,7 +991,65 @@ function fcamTowed(o) {
   for (let p = o; p; p = p.parent) if ((t && p === t) || (p.userData && p.userData.vsVehicle)) return true;
   return false;
 }
+// THE VEHICLE RULE (BUG-662: he welded the pickup's frame and the pickup was gone, he welded in the air). What he works at, sits on or rides in never fades, not as
+// a whole and not in parts: the lens takes it for a wall and looks for a side of him (fcamSightYaw). Found anew a few times a second and kept until he walks
+// on: whole things (a vehicle, a machine, what carries him), or one mesh of what belongs to nothing.
+const fcamHis = { tops: new Set(), at: -1e9, x: 0, z: 0 }, FCAM_SEAT = 0.45, fcamHisD = { x: 0, y: 0, z: 0 }, fcamHisO = { x: 0, y: 0, z: 0 };
+function fcamVehicleOf(o) {
+  let top = null;
+  for (let p = o; p; p = p.parent) if (p.userData && (p.userData.vsVehicle || (typeof vehicleMeshes !== 'undefined' && Object.values(vehicleMeshes).includes(p)))) top = p;
+  return top;
+}
+function fcamIsHis(o) { if (fcamHis.tops.size) for (let p = o; p; p = p.parent) if (fcamHis.tops.has(p)) return true; return false; }
+function fcamCarrier() { return typeof indoorTrip !== 'undefined' && indoorTrip.active && indoorTrip.into && indoorTrip.into.isObject3D ? indoorTrip.into : null; }   // (the gondola, the carousel's platform, the coaster's car)
+function fcamSits() {
+  const c = !state.isWalking && !state.riding && typeof keloClip !== 'undefined' && keloClip ? keloClip.cur : null;
+  return Boolean(c && c.A && /^(sit|sleep)/.test(c.A.name));
+}
+// Is it right before him, or at a hand? Asked of its triangles where its box says little: one bigger than a tool, or turned
+function fcamAtHim(c, k, a) {
+  const b = c.box;
+  if (fcamGap(b, k.x, k.y + 1, k.z) > FCAM_HIS_REACH + 1) return false;
+  const O = fcamHisO, D = fcamHisD; D.y = 0;
+  for (const up of [0.5, 1.1, 1.6]) for (const t of [0, 0.5, -0.5]) { O.x = k.x; O.y = k.y + up; O.z = k.z; D.x = Math.sin(a + t); D.z = Math.cos(a + t); if (fcamMeshHit(c, O, D, 0, FCAM_HIS_REACH) < Infinity) return true; }
+  for (const w of _fcamHand) if (fcamGap(b, w.x, w.y, w.z) < FCAM_HAND_ON) for (const d of EXPLORE_ARM_AXES) if (fcamMeshHit(c, w, d, 0, FCAM_HAND_ON) < Infinity) return true;
+  return false;
+}
+// (straight under his hips: his seat, however big its mesh; a cafe's chairs are one, 14 u long. Behind his back: not a wall)
+function fcamUnderHim(c, k, a) {
+  const b = c.box, O = fcamHisO, D = fcamHisD; if (typeof keloHead === 'undefined' || !keloHead) return false;
+  keloHead.getWorldPosition(fcamSightW); O.x = k.x; O.y = fcamSightW.y - 0.75; O.z = k.z;
+  if (Math.max(b[3] - b[0], b[5] - b[2]) <= FCAM_WORK_SIZE) return fcamGap(b, O.x, O.y, O.z) < FCAM_SEAT;
+  D.x = D.z = 0; D.y = -1; if (fcamMeshHit(c, O, D, 0, 0.9) < Infinity) return true;
+  D.y = 0; D.x = -Math.sin(a); D.z = -Math.cos(a); return (c.many || !fcamShell(b)) && fcamMeshHit(c, O, D, 0, 0.7) < Infinity;
+}
+function fcamHisLook(now) {
+  const H = fcamHis, k = keloGroup.position, into = fcamCarrier(), work = fcamAtWork(), sits = fcamSits();
+  if (now - H.at < 85) return;
+  H.at = now;
+  if ((!work && !sits && !into) || Math.hypot(k.x - H.x, k.z - H.z) > 0.9) { H.tops.clear(); H.x = k.x; H.z = k.z; }
+  if (into) {
+    H.tops.add(into);
+    // (the coaster's cars are coupled: all of his train, or he rode in one car behind ghosts of the others)
+    const C = typeof laWorld !== 'undefined' && laWorld && laWorld.coaster, cars = C && C.cars ? C.cars.map(q => (q.isObject3D ? q : q.g || q.group)) : [];
+    if (cars.includes(into)) cars.forEach(q => q && H.tops.add(q));
+  }
+  if (!work && !sits) return;
+  if (work && keloRightHand && keloLeftHand) { keloRightHand.getWorldPosition(_fcamHand[0]); keloLeftHand.getWorldPosition(_fcamHand[1]); }
+  const a = keloGroup.rotation.y, was = H.tops.size;
+  for (const c of fcamNear) {
+    if (!c.solid || !c.o || fcamIsHis(c.o) || fcamGap(c.box, k.x, null, k.z) > FCAM_HIS_REACH) continue;
+    if (work && !fcamNotHis(c.o) && fcamAtHim(c, k, a)) { const top = fcamVehicleOf(c.o) || fcamMachineOf(c.o); if (top || !fcamShell(c.box)) H.tops.add(top || c.o); }
+    else if (sits && fcamUnderHim(c, k, a)) H.tops.add(fcamVehicleOf(c.o) || c.o);
+  }
+  // (one that had begun to fade as he walked up to it comes back at once)
+  if (H.tops.size > was || into) for (const [o, f] of fcamFades) if (f.hold > 0 && fcamIsHis(o)) f.hold = 0;
+}
+// Another vehicle between the lens and him at his work (a trailer beside the diesel pump: he stood there behind its orange ghost) is a wall too, unless the lens
+// has looked round and found no side without it, or the player turns the view himself
+function fcamWallNow(o) { return typeof fcamSight !== 'undefined' && !fcamSight.none && fcamAtWork() && Date.now() - fcamState.lastUserOrbitAt > FCAM_ORBIT_MS && Boolean(fcamVehicleOf(o)); }
 function fcamFadeable(o) {
+  if (typeof fcamIsHis === 'function' && fcamIsHis(o)) return false;
   if (typeof laSurfer !== 'undefined' && laSurfer.on && (o === laSurfLeash.mesh || o === laSurfLeash.strap || laSurferOwns(o))) return false;   // (his surfboard and its leash: they are his, js/lasurfer.js)
   if (o.userData.fcamRow) return true;
   if (fcamTowed(o)) return false;
@@ -1047,6 +1144,9 @@ function fcamFadeKinStep(kin) {
 const fcamKinReady = kin => kin.every(q => { const f = fcamFades.get(q); return f && f.ready; });
 // It stays faded, or begins to, with all that goes with it: 1 when that is a new one
 function fcamFadeKeep(o, now) {
+  if (typeof fcamIsHis === 'function' && fcamIsHis(o)) return 0;
+  // (one that faded as he walked stays so until the lens is round; and the lens cut off from him behind it sees through: at the pump it stood behind his truck, two seconds of black)
+  if (typeof fcamWallNow === 'function' && !fcamFades.has(o) && !(fcamView.stuckT > 0) && !fcamView.round && fcamWallNow(o)) return 0;
   const f = fcamFades.get(o), kin = f ? f.kin : fcamFadeKin(o);
   if (kin) { if (!kin.length || kin.look === now) return 0; kin.look = now; fcamFadeKinStep(kin); return f ? 0 : 1; }
   if (f) { f.hold = FCAM_FADE_HOLD_S; return 0; }
@@ -1185,7 +1285,7 @@ function fcamFadeStep(T, dt) {
   const now = performance.now();
   for (const [o, until] of fcamOpened) if (now > until || !fcamFades.has(o)) fcamOpened.delete(o);
   if (now - fcamFadeLook > 90) {
-    fcamFadeLook = now;
+    fcamFadeLook = now; fcamHisLook(now);
     const V = fcamView, W = V.fadeWas, gone = W ? Math.max(0.03, (now - W.at) / 1000) : 1;
     // (and where both will be a moment from now: what is about to come between is faded by the time it does)
     const lead = p => (W && gone < 0.5 ? { x: V.p.x + (V.p.x - W.p.x) / gone * 0.3 * p, y: V.p.y, z: V.p.z + (V.p.z - W.p.z) / gone * 0.3 * p, tx: T.x + (T.x - W.t.x) / gone * 0.3 * p, tz: T.z + (T.z - W.t.z) / gone * 0.3 * p } : { x: V.p.x, y: V.p.y, z: V.p.z, tx: T.x, tz: T.z });
@@ -1217,7 +1317,7 @@ function fcamFadeStep(T, dt) {
   for (const [o, f] of fcamFades) {
     // (the lens is right at it or going through it, a door's leaf: it stays faded until the lens is clear of it)
     const c = T && f.k > 0 && f.hold < 0.2 ? fcamMeshes.get(o) : null;
-    if (c && EXPLORE_ARM_AXES.some(ax => fcamMeshHit(c, fcamView.p, ax, 0, 0.6) < Infinity)) { f.hold = 0.2; if (fcamOpened.has(o)) fcamOpened.set(o, now + 300); }
+    if (c && !fcamIsHis(o) && EXPLORE_ARM_AXES.some(ax => fcamMeshHit(c, fcamView.p, ax, 0, 0.6) < Infinity)) { f.hold = 0.2; if (fcamOpened.has(o)) fcamOpened.set(o, now + 300); }
     f.hold -= dt;
     const out = f.hold > 0;
     if (o.material !== f.copy && o.material !== f.own) { [].concat(f.copy).forEach(m => m.dispose()); fcamFades.delete(o); continue; }   // (something else dressed it anew)

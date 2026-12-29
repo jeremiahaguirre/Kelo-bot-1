@@ -748,7 +748,7 @@ function snowmobileModel() {
 // apart, a bubble cabin 1.2 m wide with two seats side by side (Kelo-1 in the left one, cushion 0.85 m up, so
 // adult Kelo, about 1.03 m tall seated, fits under the 2.15 m cabin top). assets/models/vehicles/helicopter.glb
 // (js/vehicleglb.js) is drawn over it.
-const HELI_DIM = { hubY: 2.62, rotorR: 3.835, tailX: -4.39, tailY: 1.55, tailR: 0.535, tailZ: 0.22, skidZ: 0.95, seatX: 0.15, seatZ: 0.28, cushion: 0.85 };   // the right seat: the R22 is flown solo from the right (POH)
+const HELI_DIM = { hubY: 2.62, rotorR: 3.835, tailX: -4.39, tailY: 1.55, tailR: 0.535, tailZ: 0.22, skidZ: 0.95, seatX: 0.15, seatZ: 0.28, cushion: 0.85, doorX: 0.556, doorZ: 0.585, doorW: 0.89 };   // the right seat: the R22 is flown solo from the right (POH)
 function helicopterModel() {
       const body = 0x2563eb, dark = 0x1f2937, silver = 0xcbd5e1, M = 1.6, D = HELI_DIM;
       const b = group();
@@ -791,7 +791,11 @@ function helicopterModel() {
         rotor.add(blade);
       });
       b.add(rotor);
-      return miniature(b, { seat: { x: D.seatX * M, y: D.cushion * M - KELO_SIT_OFFSET, z: D.seatZ * M }, rotor, tailRotor });
+      // His door, on the right: hinged in front (the file's whole door is drawn over it), a panel with its handle
+      const door = at(group(), D.doorX * M, 0, D.doorZ * M);
+      door.add(at(gMatSet(mesh(gRBox(D.doorW * M, 0.5 * M, 0.03 * M, 0.01 * M), body), 'paint:2563eb@2.2'), -D.doorW / 2 * M, 0.98 * M, 0.02 * M), at(gMatSet(mesh(gRBox(0.09 * M, 0.02 * M, 0.02 * M, 0.004 * M), silver), 'alu:cbd5e1'), -0.77 * M, 0.94 * M, 0.045 * M));
+      b.add(door);
+      return miniature(b, { seat: { x: D.seatX * M, y: D.cushion * M - KELO_SIT_OFFSET, z: D.seatZ * M }, rotor, tailRotor, door, doorHinge: 'front' });
     }
 
 // A hot-air balloon at real size (1.6 units a metre). Reference: Cameron O-77, about 2,195 m³ (Cameron flight

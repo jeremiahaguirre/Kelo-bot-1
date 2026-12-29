@@ -1,0 +1,1 @@
+cd /home/user/Kelo-bot-1; S=/tmp/claude-0/s/631783120724/scratchpad; node --test tests/kelo-cab.test.js > $S/a.txt 2>&1; grep PACE $S/a.txt | awk '$5>2.5||$10>2.5||1{printf "%s %s/%s ",$3,$5,$10}'; echo; grep -A16 "^ *not ok" $S/a.txt | grep -E "not ok|error:|cm" | cut -c1-200; grep "^# \(pass\|fail\)" $S/a.txt

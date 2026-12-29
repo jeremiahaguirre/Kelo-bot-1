@@ -1,0 +1,4 @@
+#!/bin/bash
+# exp.sh cab tag=SET ... : Classic, limbs, each with its numbers; W=least cm listed
+cd /home/user/Kelo-bot-1; c=$1; shift; mkdir -p /tmp/claude-0/s/631783120724/scratchpad/o/exp; i=0
+for a in "$@"; do t="${a%%=*}"; ( SET="${a#*=}" LIMBS=1 TOPL=${TOPL:-5} TAG=-$t timeout 200 node scripts/cab-skins.cjs ${SITE:-_site} /tmp/claude-0/s/631783120724/scratchpad/o/exp $c ${SK:-classic} > /tmp/claude-0/s/631783120724/scratchpad/o/exp/$c-$t.txt 2>&1; echo "# $t $(grep -h limbs /tmp/claude-0/s/631783120724/scratchpad/o/exp/$c-$t.txt | cut -c1-${CUT:-430}) HEAD $(grep -h over3 /tmp/claude-0/s/631783120724/scratchpad/o/exp/$c-$t.txt | grep -oE 'in .* over3')"; grep -hE 'Error|none' /tmp/claude-0/s/631783120724/scratchpad/o/exp/$c-$t.txt | head -2 ) & i=$((i+1)); [ $((i%4)) = 0 ] && wait; done; wait

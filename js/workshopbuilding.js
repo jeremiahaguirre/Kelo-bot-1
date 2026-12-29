@@ -214,7 +214,8 @@ const WORKSHOP_STATIONS = {
     foot: [[-1.1, 1.15, -0.46, 0.46], [1.22, 4.45, -0.45, 0.45]] },   // (the bench; the steel one with the drill press, saws, notcher and vise: js/benchtools.js, js/metalbench.js)
   assembly: { local: { x: -5.9, z: 4.6 }, floor: 1, rotY: 0, size: { w: 17, d: 12.7 }, label: 'Hangar build bay 1', world: { x: 33.1 - 2.7, z: -16.5 - 1.85 } },
   assembly2: { local: { x: -5.9, z: 4.6 }, floor: 1, rotY: 0, size: { w: 7.0, d: 3.6 }, label: 'Hangar build bay 2', world: { x: 33.1 - 7.6, z: -16.5 + 6.5 } },
-  smallAssembly: { local: { x: -5.9, z: 4.6 }, floor: 1, rotY: 0, size: { w: 3.4, d: 4.6 }, label: 'Small-parts assembly bay' },
+  smallAssembly: { local: { x: -5.9, z: 4.6 }, floor: 1, rotY: 0, size: { w: 3.4, d: 4.6 }, label: 'Small-parts assembly bay', past: true,
+    foot: [[-0.5, 0.5, -2.05, -0.75], [0.95, 1.55, -2.0, -1.6]] },   // (its two sawhorses, as one, and the parts cart: no way knew of them, and he walked up to one on his way to the stairs until he touched it)
   electronics: { local: { x: 2.86, z: -1.0 }, floor: 2, rotY: -Math.PI / 2, size: { w: 2.4, d: 1.2 }, label: 'Electronics bench' },
 };
 
@@ -332,7 +333,8 @@ function wsStationCircles(key) {
         }
         // (and a small one on each corner: a walk that ends right up to the thing trims the big circles back to that spot,
         // and a line past them then cut the welder cart's corner, once the Haas VS-1 no longer stood in that line)
-        [x0, x1].forEach(x => [z0, z1].forEach(z => out.push({ x: st.local.x + x, z: st.local.z + z, r: 0.1, station: key })));
+        // (none where he only walks past: st.past)
+        if (!st.past) [x0, x1].forEach(x => [z0, z1].forEach(z => out.push({ x: st.local.x + x, z: st.local.z + z, r: 0.1, station: key })));
       });
       return out;
     }
@@ -1468,8 +1470,8 @@ function buildWorkshopStations() {
       WORKSHOP_STATIONS.bench.group = bg;
       const ab = WORKSHOP_STATIONS.assembly;
       const ag = mmGroup(wsGroup, ab.local.x, WS_F1, ab.local.z);
-      // Two sawhorses and a parts cart wait in the bay
-      [-0.9, 0.9].forEach(z => {
+      // Two sawhorses and a parts cart wait in the bay, at its back: the way from the door to the stairs goes over its front half
+      [-1.9, -0.9].forEach(z => {
         mmBox(ag, 1.0, 0.06, 0.12, 'wood', 0, 0.7, z);
         [-0.4, 0.4].forEach(x => mmBox(ag, 0.05, 0.7, 0.3, 'wood', x, 0, z));
       });
@@ -2477,12 +2479,43 @@ async function wsShortestWayOut(site, here, exits, len) {
 // Walk out from wherever he is inside, by the nearest door with a clear way to it. No clear way to
 // any of them: he says so and stays where he is (never walks through a wall or a machine). Returns
 // the world point outside he ended at, or null.
+// In by the staff door; that shut, back out, round the building and in by the hangar door (js/findaway.js)
+async function wsWalkIn(site, outside) {
+      const hub = site.walkIn[site.walkIn.length - 1], out = { ...outside, y: getIslandGroundHeight(outside.x, outside.z) };
+      const doors = wsExits(site).filter(e => e.name === 'the hangar door'), pick = doors.filter((e, i) => i === Math.floor(doors.length / 2) || i === 0);
+      return wayTry([null, ...pick], async e => {
+        if (!e) { await tripWalk([out, ...site.walkIn.map(p => siteToWorld(site, p.x, p.z, p.y))]); return { x: hub.x, z: hub.z }; }
+        const to = e.out[e.out.length - 1], part = currentPathPartial, way = findPath({ x: out.x, z: out.z }, { x: to.x, z: to.z }), shut = currentPathPartial;
+        currentPathPartial = part; if (shut) throw waySolidError('no way round to the hangar door');
+        const round = [out, ...way.map(p => ({ x: p.x, y: getIslandGroundHeight(p.x, p.z), z: p.z }))];
+        try { await tripWalk([...round, ...e.out.slice().reverse(), siteToWorld(site, e.hub.x, e.hub.z, wsFloorY(1))]); }
+        catch (x) {   // (shut too: round again to the first)
+          if (!x || !x.solid) throw x;
+          let k = 0, d = Infinity; round.forEach((p, i) => { const q = Math.hypot(p.x - indoorTrip.pos.x, p.z - indoorTrip.pos.z); if (q < d) { d = q; k = i; } });
+          await tripWalk(round.slice(0, k + 1).reverse()); throw x;
+        }
+        return { x: e.hub.x, z: e.hub.z };
+      });
+    }
 async function wsWalkOut(site, cur) {
       if (workshopTrip.floor !== 1) cur = await wsChangeFloor(site, cur, 1);
       const S = WORKSHOP_SITE;
       const here = indoorTrip.pos ? { x: indoorTrip.pos.x - S.x, z: indoorTrip.pos.z - S.z } : cur;
       const len = (a, r) => r.reduce((n, p, i) => n + Math.hypot(p.x - (i ? r[i - 1] : a).x, p.z - (i ? r[i - 1] : a).z), 0);
-      const best = await wsShortestWayOut(site, here, wsExits(site), len);
+      // (a door that is shut before him: out by another, and all shut: he looks again, js/findaway.js)
+      const shut = new Set(), at = () => (indoorTrip.pos ? { x: indoorTrip.pos.x - S.x, z: indoorTrip.pos.z - S.z } : here);
+      let best = null; const H = { title: '', card: '' };
+      for (const t0 = performance.now(); ;) {
+        const doors = wsExits(site).filter(e => !shut.has(e.name));
+        best = doors.length ? await wsShortestWayOut(site, at(), doors, len) : null;
+        const late = performance.now() - t0 > WAY.LONG_MS;
+        if (!best && late) { wayCardOff(H); break; }
+        if (!best) { wayCard(H, 'wait', null, site); shut.clear(); await tripPause(WAY.AGAIN_MS); continue; }
+        const e = best.e, y = wsFloorY(1); wayCardOff(H); workshopTrip.exitBy = e.name; wayOther++;
+        try { await tripWalk([...best.route.map(p => siteToWorld(site, p.x, p.z, y)), ...e.out]); const end = e.out[e.out.length - 1]; return { x: end.x, z: end.z }; }
+        catch (x) { if (!x || !x.solid) throw x; shut.add(e.name); if (late) { best = null; break; } }
+        finally { wayOther--; }
+      }
       if (!best) {
         state.speechBubble = "I can't find a clear way out of the Workshop right now. Something is in the way, so I'll stay put until it's moved.";
         state.moodTitle = 'Waiting inside the Workshop: no clear way out';
@@ -2490,12 +2523,7 @@ async function wsWalkOut(site, cur) {
         if (typeof renderAllUI === 'function') renderAllUI();
         return null;
       }
-      const { e, route } = best;
-      workshopTrip.exitBy = e.name;
-      const y = wsFloorY(1);
-      await tripWalk([...route.map(p => siteToWorld(site, p.x, p.z, y)), ...e.out]);
-      const end = e.out[e.out.length - 1];
-      return { x: end.x, z: end.z };
+      return null;
     }
 
 function wsObstacles(floor) {
@@ -2510,7 +2538,9 @@ function wsObstacles(floor) {
       if (floor === 1) {
         // The deck columns, the high bay's edge, the stations
         for (let z = -WS_IN.z + 1.45; z < WS_IN.z - 0.4; z += 3.5) out.push({ x: -3.8, z, r: 0.35 });
-        ['weld', 'bench'].forEach(k => out.push(...wsStationCircles(k)));
+        ['weld', 'bench', 'smallAssembly'].forEach(k => out.push(...wsStationCircles(k)));
+        // The stairs' lowest flight, as far as its underside is lower than he is tall: his way led him in under it, and there he stood
+        for (let z = WS_STAIR_Z0 - 0.6; z > WS_STAIR_Z1 && (WS_STAIR_Z0 - z) / (WS_STAIR_Z0 - WS_STAIR_Z1) * (WS_F2 - WS_F1) / 2 < 1.9; z -= 0.5) out.push({ x: WS_STAIR_X1, z, r: 0.4, stair: true });
         // The back wall between the shop and the wing, open at door 4
         const sd = WS_WING.doors.shop;
         for (let x = -WS_IN.x; x <= WS_IN.x; x += 0.5) if (Math.abs(x - sd.x) > sd.w / 2 - 0.2) out.push({ x, z: -WORKSHOP_SITE.d / 2, r: 0.32, wall4: true });
@@ -2553,14 +2583,9 @@ async function wsRouteInside(site, a, b) {
 // Walk inside to a local point on the floor he is on
 async function wsWalkTo(site, from, to) {
       const y = wsFloorY(workshopTrip.floor);
-      const route = await wsRouteInside(site, from, to);
-      if (!route) {
-        // No clear way (something parked in the aisle): he says so and the visit stops, never walking through it
-        state.speechBubble = "Something is in the way and I can't get through to it. I'll come back when the way is clear.";
-        if (typeof renderAllUI === 'function') renderAllUI();
-        throw new Error('no clear route inside the Workshop');
-      }
-      return tripWalk(route.map(p => siteToWorld(site, p.x, p.z, y)));
+      // (no clear way, something parked in the aisle: planned again until there is one, never through it, js/findaway.js)
+      const route = await wayPlan(() => wsRouteInside(site, from, to), 'no clear route inside the Workshop');
+      return tripWalk(wayToPlace(route.map(p => siteToWorld(site, p.x, p.z, y))));
     }
 
 function wsOnLift(p) {
@@ -2765,9 +2790,7 @@ async function runWorkshopVisit(plan) {
         } else if (startArea) {
           cur = { x: state.botPos.x - WORKSHOP_SITE.x, z: state.botPos.z - WORKSHOP_SITE.z };
         } else {
-          await tripWalk([outside, ...site.walkIn.map(p => siteToWorld(site, p.x, p.z, p.y))]);
-          const hub = site.walkIn[site.walkIn.length - 1];
-          cur = { x: hub.x, z: hub.z };
+          cur = await wsWalkIn(site, outside);
         }
         const taskLight = new THREE.PointLight(0xffe8c2, 0, 7, 1.8);
         wsGroup.add(taskLight);
@@ -2977,10 +3000,15 @@ function wsChooseFloorRoute(cur, fromFloor, toFloor) {
     }
 
 // Walk onto the platform and ride it, OR walk up/down the switchback steel stairs
+let wayFloorTry = false;
 async function wsChangeFloor(site, cur, floor, via = null) {
       const from = workshopTrip.floor;
       if (from === floor) return cur;
       const route = via || wsChooseFloorRoute(cur, from, floor);
+      if (!wayFloorTry) {   // (the one shut, the other: js/findaway.js)
+        wayFloorTry = true;
+        try { return await wayTry(route === 'stairs' ? ['stairs', 'lift'] : ['lift', 'stairs'], w => wsChangeFloor(site, indoorTrip.pos ? { x: indoorTrip.pos.x - WORKSHOP_SITE.x, z: indoorTrip.pos.z - WORKSHOP_SITE.z } : cur, floor, w)); } finally { wayFloorTry = false; }
+      }
       if (route === 'stairs') {
         const entry = wsStairEntry(from);
         await wsWalkTo(site, cur, entry);
@@ -3000,7 +3028,14 @@ async function wsChangeFloor(site, cur, floor, via = null) {
           // (as far as this floor's points go in one walk: he sees the turn, and the next flight, coming)
           const on = [p];
           while (i + 1 < pts.length && pts[i + 1].floor === p.floor) on.push(pts[++i]);
-          await tripWalk(on.map(q => siteToWorld(site, q.x, q.z, q.y)));
+          try { await tripWalk(on.map(q => siteToWorld(site, q.x, q.z, q.y))); }
+          catch (e) {   // (shut half way: down the flight again to where he came from, and by the other way)
+            if (!e || !e.solid) throw e;
+            const y = indoorTrip.pos.y, back = pts.slice(0, i + 1).filter(q => floor > from ? siteToWorld(site, q.x, q.z, q.y).y < y - 0.02 : siteToWorld(site, q.x, q.z, q.y).y > y + 0.02).reverse();
+            await tripWalk([...back.map(q => siteToWorld(site, q.x, q.z, q.y)), siteToWorld(site, entry.x, entry.z, wsFloorY(from))]);
+            workshopTrip.floor = from; if (typeof wsSetDecksFor === 'function') wsSetDecksFor(from);
+            throw e;
+          }
         }
         workshopTrip.floor = floor;
         if (typeof wsSetDecksFor === 'function') wsSetDecksFor(floor);

@@ -19,7 +19,7 @@ describe('his own ready-made activities', () => {
   it('each has a movement the game can show', () => {
     const src = require('node:fs').readFileSync(require('node:path').join(__dirname, '../js/kelo-clips.js'), 'utf8');
     const clips = [...src.slice(src.indexOf('KELO_ACTS = {')).matchAll(/^  (\w+): \{[^\n]*loop:/gm)].map(m => m[1]);
-    for (const d of deeds) assert.ok(d.visit || d.act === 'look' || d.act === 'drill' || clips.includes(d.act), `${d.key}: ${d.act}`);
+    for (const d of deeds) assert.ok(d.visit || d.act === 'look' || clips.includes(d.act), `${d.key}: ${d.act}`);
     assert.ok(clips.includes('think'));
   });
 
@@ -84,14 +84,14 @@ describe('his own ready-made activities', () => {
       keloStay = async () => { calls.push([state.moodTitle, state.microPose, state.isBusy]); return true; };
       walkThere = async s => { calls.push([state.moodTitle, state.microPose, state.isBusy]); if (globalThis.__blocked) return false; state.botPos = { ...s }; return true; };
       const n = state.diaryEntries.length;
-      const ok = await doReadyDeed(readyDeed('vein'), 'Test'), tool = state.proceduralMotion.tool, a = state.diaryEntries.length - n;
+      const ok = await doReadyDeed(readyDeed('vein'), 'Test'), tool = state.proceduralMotion.clip, a = state.diaryEntries.length - n;
       globalThis.__blocked = true;
       const no = await doReadyDeed(readyDeed('garden'), 'Test');
       return JSON.stringify({ calls, ok, no, tool, a, b: state.diaryEntries.length - n, busy: state.isBusy, pose: state.microPose });
     })()`);
     const o = JSON.parse(r);
     assert.deepEqual(o.calls[0], ['Walking to the gold vein in the north-west foothills', 'normal', true]);
-    assert.deepEqual(o.calls[1], ['Drilling a test hole at the gold vein', 'procedural_custom', true]);
-    assert.deepEqual([o.ok, o.no, o.tool, o.a, o.b, o.busy, o.pose], [true, false, 'drill', 1, 1, false, 'normal']);
+    assert.deepEqual(o.calls[1], ['A close look at the gold vein', 'procedural_custom', true]);
+    assert.deepEqual([o.ok, o.no, o.tool, o.a, o.b, o.busy, o.pose], [true, false, 'inspect', 1, 1, false, 'normal']);
   });
 });

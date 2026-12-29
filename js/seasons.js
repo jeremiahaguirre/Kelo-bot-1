@@ -189,11 +189,12 @@ function snowDepthFor(p) {
     }
 
 // --- Getting stuck, and working out what to do about it ------------------------------------------
+const SNOW_AGAIN_MS = 20 * 60000;   // (he knows snow by then: said every minute and a half it was on the card all winter)
 function checkSnowStuck() {
       if (!state.isWalking || state.riding || state.isSleeping || snowWorn() || !inDeepSnow(state.botPos)) return;
       // (indoors, in any building he walks through on a trip: no snow to wade in, and his step titles stay)
       if (typeof indoorTrip !== 'undefined' && indoorTrip && indoorTrip.active) return;
-      if (Date.now() - lastStuckAt < 90000) return;
+      if (Date.now() - lastStuckAt < (state.knowsSnow ? SNOW_AGAIN_MS : 90000)) return;
       lastStuckAt = Date.now();
       getStuckInSnow();
     }
@@ -221,7 +222,7 @@ async function getStuckInSnow() {
       const onTrip = snowOnDeliberateWalk();
       // He stops dead, up to his knees
       const stopped = onTrip ? null : (state.targetPos = { ...state.botPos });
-      const was = { moodEmoji: state.moodEmoji, moodTitle: state.moodTitle, speechBubble: state.speechBubble };
+      const was = { moodEmoji: state.moodEmoji, moodTitle: state.moodTitle, speechBubble: state.speechBubble }, since = keloAsideMark();
       const title = !firstTime ? 'Wading through snow again' : onTrip ? 'Wading through deep snow' : 'Stuck in deep snow!';
       state.moodEmoji = '🥶';
       state.moodTitle = title;
@@ -237,7 +238,7 @@ async function getStuckInSnow() {
       const goOn = Boolean(stopped) && !snowOnDeliberateWalk() && state.targetPos.x === stopped.x && state.targetPos.z === stopped.z;
       const mine = state.speechBubble === said;
       // (and what he is doing gets its own title back)
-      if (state.moodTitle === title && was.moodTitle) { state.moodEmoji = was.moodEmoji; state.moodTitle = was.moodTitle; if (mine) state.speechBubble = was.speechBubble; }
+      if (state.moodTitle === title && was.moodTitle) { const { speechBubble, ...card } = keloAsideUnder(was, since); Object.assign(state, card); if (mine) state.speechBubble = speechBubble; }
       if (firstTime) {
         state.knowsSnow = true;
         if (mine) state.speechBubble = "I'll wade on, slowly. Snow is soft, so my feet push straight through it. I need something wider to stand on.";

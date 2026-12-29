@@ -292,10 +292,18 @@
       else if (part === 'sole' && at.y < on.y - 0.4 * Math.abs(d)) ok = 'sole';
       else if ((part === 'trunk' || part === 'thigh') && R && !noSeat) { const v = at.clone().sub(R.h), x = v.dot(R.x) / U, y = v.dot(R.y) / U, z = v.dot(R.z) / U; if (Math.abs(z) < 0.3 && ((y < 0 && y > -0.2 && x < 0.4 && x > -0.4) || (part === 'trunk' && x < -0.03 && x > -0.35 && y > -0.2 && y < 0.7))) ok = 'seat'; }
       if (deep <= S.tol || (ok && deep <= CAB_OK[ok] * U + S.tol) || (best && deep <= best.deep)) return;
-      best = { deep, at, ok };
+      best = { deep, at, ok, thru: d < 0 };
     });
+    // (its middle line is through it: the measure above ends there. S.deeper: the distance he would have to move that limb aside, the shortest way, until it is through nothing of it, up to 24 cm)
+    if (best && best.thru && S.deeper) best.deep = r + aside(T, s, a, b);
     return best;
   };
+  const ASIDE = []; for (const x of [-1, 0, 1]) for (const y of [-1, 0, 1]) for (const z of [-1, 0, 1]) if (x || y || z) ASIDE.push(V().set(x, y, z).normalize());
+  function aside(T, s, a, b) {
+    const t = T.tri, A = V(), B = V(), free = (D, k) => { const p = into(s, A.copy(a).addScaledVector(D, k)), q = into(s, B.copy(b).addScaledVector(D, k)); let hit = false;
+      visit(T, Math.min(p[0], q[0]), Math.min(p[1], q[1]), Math.min(p[2], q[2]), Math.max(p[0], q[0]), Math.max(p[1], q[1]), Math.max(p[2], q[2]), o => { if (!hit && segHitsTri(p, q, [t[o], t[o + 1], t[o + 2]], [t[o + 3], t[o + 4], t[o + 5]], [t[o + 6], t[o + 7], t[o + 8]]) >= 0) hit = true; }); return !hit; };
+    for (let k = 1; k <= 24; k++) for (const D of ASIDE) if (free(D, k * 0.01 * U)) return k * 0.01 * U; return 0.24 * U;
+  }
   S.cabStart = v => { S.cab = { v, id: v.id, t: 0, any: { in: 0, seat: 0, out: 0 }, past: { in: [0, 0], seat: [0, 0], out: [0, 0] }, T: new Map(), out: false, sat: false, door: { ms: 0, free: 0, was: null } }; };
   S.cabHolds = m => {   // where a palm may be on something: the marks of grips and handles, along the bars
     const C = typeof keloCabOf === 'function' ? keloCabOf(m) : null, H = [], w = o => o.getWorldPosition(V()); if (!C) return H;
@@ -319,7 +327,7 @@
     // a door that moves with no palm on it
     const D = m.userData.door; if (D) { const y = D.rotation.y; if (K.door.was !== null && Math.abs(y - K.door.was) > 1e-4) { K.door.ms += ms; const hs = typeof boardHandles === 'function' ? boardHandles(m) : [], palms = body.filter(q => q[0].startsWith('hand')).map(q => q[2]); const off = Math.min(9, ...hs.flatMap(h => palms.map(p => p.distanceTo(h) / U))); if (off >= 0.05) { K.door.free += ms; (K.door.when = K.door.when || []).push(ph + ' ' + Math.abs(y).toFixed(2) + ' rad, palm ' + Math.round(off * 100) + ' cm'); } } K.door.was = y; }
   };
-  S.cabEnd = () => { const K = S.cab; S.cab = null; return { any: K.any, past: K.past, t: K.t, door: K.door.ms ? [K.door.ms, K.door.free] : null, free: (K.door.when || []).filter((_, i) => i % 9 === 0).slice(0, 5), list: [...K.T].map(([k, e]) => [k, +(e.deep / U * 100).toFixed(1), Math.round(e.ms), Math.round(e.long), e.at, e.u, e.ok || '']).sort((a, b) => b[1] * b[2] - a[1] * a[2]).slice(0, 14) }; };
+  S.cabEnd = (top = 14) => { const K = S.cab; S.cab = null; return { any: K.any, past: K.past, t: K.t, door: K.door.ms ? [K.door.ms, K.door.free] : null, free: (K.door.when || []).filter((_, i) => i % 9 === 0).slice(0, 5), list: [...K.T].map(([k, e]) => [k, +(e.deep / U * 100).toFixed(1), Math.round(e.ms), Math.round(e.long), e.at, e.u, e.ok || '']).sort((a, b) => b[1] * b[2] - a[1] * a[2]).slice(0, top) }; };
   // His forearms and hands while he walks (at work they are meant to be on things): each frame with one of them over 3 cm deep in a thing once
   S.arms = { walking: 0, ms: 0, things: new Map() };
   const A1 = V(), A2 = V();

@@ -43,6 +43,7 @@ test('the dust over a running plant is soft puffs, and none of it is worked on w
   ctx.run(group, 0, null); assert.equal(puts, 0); assert.equal(group.visible, false);
   for (let i = 0; i < 120; i++) ctx.run(group, i / 30, 'batch'); assert.ok(group.visible); assert.ok(puts >= ctx.N * 100); assert.ok(most > 0.15 && most < 0.5, 'how much a puff hides: ' + most);
   ctx.run(group, 5, 'asphalt'); assert.deepEqual([...ctx.plantDustPlaceAt], ['batch', 'asphalt']);
+  vm.runInContext('var plantModels = { asphalt: {} }', ctx); const k = group.userData.k; ctx.run(group, 5.1, 'asphalt'); ctx.run(group, 5.2, 'asphalt'); assert.deepEqual([...ctx.plantDustPlaceAt], ['batch', 'asphalt', 'asphalt'], 'its model came: over its bins, once'); assert.ok(group.userData.k >= k, 'and it does not start over');
   for (let i = 0; i < 200; i++) ctx.run(group, 6 + i / 30, null); assert.equal(group.visible, false); const was = puts; ctx.run(group, 20, null); assert.equal(puts, was);
   seen = false; ctx.run(group, 21, 'batch'); ctx.run(group, 21.1, 'batch'); assert.equal(puts, was, 'worked on while the lens does not see it');
 });

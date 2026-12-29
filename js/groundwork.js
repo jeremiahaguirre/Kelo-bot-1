@@ -134,6 +134,7 @@ async function researchJob(key, originLabel = 'Researching the Right Way') {
         state.moodTitle = `Researching ${job.title}`.slice(0, 80);
         state.speechBubble = `If I'm going to do ${job.title}, I want to do it properly.`;
         renderAllUI();
+        if (typeof keloToNetNode === 'function') keloToNetNode();
         if ((await waitForArrival(60000)) === false || !(await workAtPoint(cafe, 5, atResearchDesk))) return false;
         const hops = [];
         for (const title of job.wiki) {

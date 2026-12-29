@@ -1867,15 +1867,10 @@ function wnForkliftLampTick() {
       } else if (wnForkliftLit) { wnLampAt(null); wnForkliftLit = false; }
     }
 
-function wnWalkInside(site, from, to) {
+async function wnWalkInside(site, from, to) {
       const y = NORTH_BUILDING.floors[wnJobTrip.floor - 1];
-      const route = routeInsideOrNull(site, from, to);
-      if (!route) {
-        state.speechBubble = "Something is in the way and I can't get through to it. I'll come back when the way is clear.";
-        if (typeof renderAllUI === 'function') renderAllUI();
-        return Promise.reject(new Error('no clear route inside the north building'));
-      }
-      return tripWalk(route.map(p => siteToWorld(site, p.x, p.z, y)));
+      const route = await wayPlan(() => routeInsideOrNull(site, from, to), 'no clear route inside the north building');
+      return tripWalk(wayToPlace(route.map(p => siteToWorld(site, p.x, p.z, y))));
     }
 
 // The freight lift: to the landing, onto the cab, up or down with it (he rides on its floor), off again
@@ -1886,7 +1881,13 @@ async function wnTakeStair(site, cur, floor) {
       await wnWalkInside(site, cur, G.door);
       tripMood(`Taking the stair to floor ${floor}`, null);
       wnSetDecksFor(Math.min(wnJobTrip.floor, floor));
-      await tripWalk(northStairPath(wnJobTrip.floor, floor).slice(1).map(p => siteToWorld(site, p.x, p.z, p.y)));
+      const up = northStairPath(wnJobTrip.floor, floor).map(p => siteToWorld(site, p.x, p.z, p.y));
+      try { await tripWalk(up.slice(1)); }
+      catch (e) {   // (shut half way: back to the landing he came from)
+        if (!e || !e.solid) throw e;
+        const y = indoorTrip.pos.y; await tripWalk([...up.slice(1).filter(p => floor > wnJobTrip.floor ? p.y < y - 0.02 : p.y > y + 0.02).reverse(), up[0]]);
+        wnSetDecksFor(wnJobTrip.floor); throw e;
+      }
       wnJobTrip.floor = floor;
       wnSetDecksFor(floor);
       wnLampWith(floor);
@@ -1895,8 +1896,8 @@ async function wnTakeStair(site, cur, floor) {
 
 // A floor change: the stair for one floor, the freight lift for more
 async function wnChangeFloor(site, cur, floor) {
-      if (Math.abs(floor - wnJobTrip.floor) === 1) return wnTakeStair(site, cur, floor);
-      return wnRideLift(site, cur, floor);
+      const g = site.group.position, stair = Math.abs(floor - wnJobTrip.floor) === 1;   // (the one shut, the other: js/findaway.js)
+      return wayTry(stair ? [wnTakeStair, wnRideLift] : [wnRideLift, wnTakeStair], go => go(site, indoorTrip.pos ? { x: indoorTrip.pos.x - g.x, z: indoorTrip.pos.z - g.z } : cur, floor));
     }
 
 async function wnRideLift(site, cur, floor) {

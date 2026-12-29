@@ -7,6 +7,11 @@ Coordinator's decision: driveRigPlaces never found a place in six plays, so it d
 - fuel:pickup false on live too: in a full yard the wrecker's OWN bay (-0.5,-161, 16.4 u long) has its nose on the gasoline pump's place. It now draws up alongside the pump (js/fueldepot.js fuelLinePlaces). Played: true, 102 s.
 Tests: tests/home-to-the-bay.test.js. Tool: fix-whole-roads/tj.sh <out> <regex> <site..> with trace.js: one entry with every drive note.
 
+## 3. The short plays (LA on, seed 7; entries x:.. in fix-whole-roads/x.json, X=x.json tj.sh)
+- Fuel trailer behind the dump truck, the pass shut 1 min: waits on the road, on 2 s after it opens, excavator filled, trailer home: true, 373 s. Cured on the way: it pulled off the road into a place looked for without the trailer (drivePulls: nothing with a trailer, the bowser or a farm implement on goes aside).
+- Low-loader with the excavator, all shut 20 min: waits where it was held, arrives 32 s after it opens, true, load on.
+- Snowmobile, shut 2 min: said "no way there" and ended: the place he had had a way to (drvState.keepHad) was overwritten by the spot he is told to stand on. Any vehicle could have it. Cured (js/vehicles.js waitForDriveArrival goal0): waits, aside, on 2 s after it opens, true.
+
 # Driving #73, branch fix/whole-roads (Driving #72's notes below). No PR, no AI lines
 trial/update4c (69118e0f) is merged; bundle-load and guard-names 6 of 6. NOT READY: steps 4 and 5 of the job are open.
 On the last code (983a5c9): affected tests (--base trial/update4c) 367 of 367 files; build:site and build:web good, smoke 168 real models, 0 page errors, 0 local 4xx

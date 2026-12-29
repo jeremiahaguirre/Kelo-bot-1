@@ -1516,7 +1516,7 @@ function driveWayLeft(p, to) {
 function driveMuchLonger(left, was, d) { return state.riding && !(typeof manState !== 'undefined' && manState.traj && manState.traj.exact) && state.ridingMode === 'land' && (Number.isFinite(was) ? left > was + 100 : left > 1.5 * d + 120); }
 function waitForDriveArrival(maxMs = 600000, stallMs = 40000, onCheck = null) {
       return new Promise(resolve => {
-        const t0 = driveGameMs();
+        const t0 = driveGameMs(), goal0 = { x: state.targetPos.x, z: state.targetPos.z };
         // (the scooter to its own dock: its turn is driven to the end. Near enough was up to 3.4 u out in the yard's road by the
         // corner, where the mixer then could not get round: 0 of 3, and 60 of 60 with it at its dock. The stop beside it is 1.2 u off, vehicleDestination)
         const small = (state.vehicles || []).find(o => o.id === state.riding && o.kind === 'scooter'), dock = small && typeof homeBayFor === 'function' ? homeBayFor(small) : null;
@@ -1553,7 +1553,8 @@ function waitForDriveArrival(maxMs = 600000, stallMs = 40000, onCheck = null) {
           const left = driveWayLeft(p, tp);
           // (suddenly very much longer: what stands there may drive off again, js/drivekeep.js)
           if (Number.isFinite(left)) {
-            if (state.riding && typeof drvState !== 'undefined') drvState.keepHad = { ride: state.riding, x: tp.x, z: tp.z, at: Date.now() };
+            // (not of the spot he is told to stand still on: that wiped out the place he had had a way to, and he gave up there instead of waiting)
+            if (state.riding && d > 2 && Math.hypot(tp.x - goal0.x, tp.z - goal0.z) < 2 && typeof drvState !== 'undefined') drvState.keepHad = { ride: state.riding, x: tp.x, z: tp.z, at: Date.now() };
             const at = leftWas; leftWas = left;
             if (driveMuchLonger(left, at, d) && typeof driveLongWay === 'function') {
               const v = (state.vehicles || []).find(o => o.id === state.riding);

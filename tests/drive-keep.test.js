@@ -79,6 +79,11 @@ describe('a wait that takes long', () => {
       eatSomething = async () => { state.botPos = { x: 5, z: 5 }; state.vehicles[0].broken = { why: 'test' }; return true; };`);
     assert.equal(r.res, false); assert.equal(r.x, 60);
   });
+  it('beside the road only with nothing behind it: not with the fuel trailer or a farm implement on', () => {
+    const { run } = loadBundle();
+    assert.equal(run(`(() => { const all = new Uint8Array(PATH_COLS * PATH_ROWS), v = { id: 'pk', name: 'A pickup truck', kind: 'pickup', x: 60, z: 0 }; state.botPos = { x: 60, z: 0 }; all[drvCell(60, 0)] = 1; drvRoads = () => all; drvOpenSpotNear = (o, q) => ({ ...q });
+      const out = []; fuelBowserTow = null; out.push(Boolean(driveAsidePlace(v))); fuelBowserTow = 'pk'; out.push(Boolean(driveAsidePlace(v))); fuelBowserTow = null; state.farm = { hitch: { vid: 'pk', impl: 'cart' } }; out.push(Boolean(driveAsidePlace(v))); return out.join(); })()`), 'true,false,false');
+  });
   it('no way at all, asked again at once: the same answer without getting in', async () => {
     const r = await play(['never'], 9, {}, `const dv = driveVehicle; driveVehicle = async (...a) => { const x = await dv(...a), n = drives; const y = await dv(...a); if (y !== false || drives !== n) throw new Error('driven again'); return x; };`);
     assert.equal(r.res, false); assert.equal(r.drives, 1);

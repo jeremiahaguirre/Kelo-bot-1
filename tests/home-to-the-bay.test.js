@@ -20,3 +20,10 @@ it('the wrecker in its bay by the gasoline pump: the pickup draws up alongside t
   assert.ok(Math.abs(shut[0].z + 149.9) < 0.01 && shut[0].z + 1.7 < -145.6 - 1.3 - 0.7);
   assert.equal(open.length, 5); assert.ok(nose(open[0]) && nose(open[1]) && !nose(open[2]) && nose(open[4]));   // (the nose-on places first, as before)
 });
+it('told to stand still where he is, he does not forget that there was a way to the place he is going to', async () => {
+  const had = JSON.parse(await loadBundle().run(`(async () => { let t = 0; driveGameMs = () => t; const go = []; setTimeout = f => { go.push(f); return 1; }; driveMuchLonger = () => false; arrivalRadius = () => 0.2;
+    state.vehicles = [{ id: 's', name: 'A snowmobile', kind: 'snowmobile', x: 0, z: 0 }]; state.riding = 's'; state.ridingMode = 'snow'; state.botPos = { x: 0, z: 0 }; const out = []; drvState.keepHad = null;
+    waitForDriveArrival.call(null, (state.targetPos = { x: 0, z: 60 }, 1e6)); for (const to of [{ x: 0, z: 60 }, { x: 0, z: 5 }, { x: 0, z: 1 }]) { state.targetPos = to; currentPath = [{ ...to }]; for (let i = 0; i < 30; i++) { t += 100; go.splice(0).forEach(q => q()); await null; } out.push(drvState.keepHad && drvState.keepHad.z); }
+    return JSON.stringify(out); })()`));
+  assert.deepEqual(had, [60, 60, 60]);
+});

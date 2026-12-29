@@ -63,11 +63,15 @@ function driveMayMove(o) {
       const type = o && vehicleTypeFor(o.name);
       return Boolean(type && type.mode === 'land' && !o.broken && !(o.llHaul && o.llHaul.onLowloader) && (typeof readyToOperate !== 'function' || readyToOperate(o.name, o, { quiet: true })));
     }
+// Has it anything behind it? (a trailer, the fuel trailer, a farm implement: a place found for it alone has no room for that)
+function drivePulls(v) {
+      return Boolean((typeof rigTrailerOn === 'function' && rigTrailerOn(v)) || (typeof fuelBowserTow !== 'undefined' && fuelBowserTow === v.id) || (state.farm && state.farm.hitch && state.farm.hitch.vid === v.id));
+    }
 // Off the road, near enough to look on from; null: he stays where he is
 function driveAsidePlace(v, p = state.botPos) {
       if (typeof drvOpenSpotNear !== 'function' || typeof drvRoads !== 'function') return null;
       const roads = drvRoads(), here = drvCell(p.x, p.z), type = vehicleTypeFor(v.name);
-      if (here < 0 || !roads[here] || !type || type.articulated || (typeof rigTrailerOn === 'function' && rigTrailerOn(v))) return null;
+      if (here < 0 || !roads[here] || !type || type.articulated || drivePulls(v)) return null;
       for (const r of [7, 10, 14]) for (let a = 0; a < 12; a++) {
         const q = { x: p.x + Math.cos(a / 6 * Math.PI) * r, z: p.z + Math.sin(a / 6 * Math.PI) * r }, i = drvCell(q.x, q.z);
         if (i < 0 || drvIsRoadNear(roads, q, 3)) continue;

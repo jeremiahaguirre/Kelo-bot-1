@@ -100,7 +100,7 @@ function meadowCellMeshes(name, geo, mat, items, place) {
         list.forEach((it, i) => { place(it, p, q, s, col); m.compose(p, q, s); mesh.setMatrixAt(i, m); mesh.setColorAt(i, col); });
         mesh.computeBoundingSphere();
         mesh.name = name;
-        mesh.castShadow = hi; mesh.receiveShadow = true; mesh.userData.castLocked = true;
+        mesh.castShadow = hi; mesh.receiveShadow = true; mesh.userData.castLocked = true; mesh.userData.solidKept = true;   // (not drawn when the camera is far off, there all the same: js/solid.js)
         const [cx, cz] = key.split(':').map(Number);
         meadowLife.cells.push({ mesh, x0: cx * C, z0: cz * C, x1: cx * C + C, z1: cz * C + C, n: list.length, keep: keep.length });
         scene.add(mesh);
@@ -124,6 +124,69 @@ function meadowFenceRuns(P) {
         }
       });
       return runs;
+    }
+// The way round a pasture's fence, or through its gate (BUG-682: solid, it shut him out of whole stretches of the meadow: it lies beyond the squares his
+// way is searched on, and round its 70 to 120 u he found no way by himself). The bends between from and to, or null where no rail is across the straight line.
+// Pieces as they stand, so a road's gap is a gap; wide: how far from his middle line it must stay clear
+const meadowWayKept = {};
+function meadowWayPieces(P) {
+      if (meadowLife.la && meadowPastureCutByLa(P)) return null;   // (no fence there while LA is on)
+      if (meadowWayKept[P.id]) return meadowWayKept[P.id];
+      const runs = meadowFenceRuns(P), gaps = [], n = runs.length;
+      // (the middle of every gap, a gate or a road's, seen from both its sides)
+      for (let i = 0; i < n; i++) { const a = runs[i], b = runs[(i + 1) % n], g = Math.hypot(b[0] - a[2], b[1] - a[3]); if (g > 2.4) { const x = (a[2] + b[0]) / 2, z = (a[3] + b[1]) / 2, l = Math.hypot(a[2] - a[0], a[3] - a[1]), nx = -(a[3] - a[1]) / l, nz = (a[2] - a[0]) / l; if (Math.abs((b[0] - a[2]) * nx + (b[1] - a[3]) * nz) < 0.2) gaps.push([x + nx * 3, z + nz * 3], [x - nx * 3, z - nz * 3]); } }
+      return (meadowWayKept[P.id] = { runs, gaps });
+    }
+function meadowGapTo(a, b, r) {   // the least distance between the line a-b and a piece of fence, on the map
+      const d = (px, pz, ax, az, bx, bz) => { const u = bx - ax, w = bz - az, t = Math.max(0, Math.min(1, ((px - ax) * u + (pz - az) * w) / (u * u + w * w || 1))); return Math.hypot(px - ax - u * t, pz - az - w * t); }, s = (ax, az, bx, bz, cx, cz) => (bx - ax) * (cz - az) - (bz - az) * (cx - ax);
+      if (s(a.x, a.z, b.x, b.z, r[0], r[1]) * s(a.x, a.z, b.x, b.z, r[2], r[3]) < 0 && s(r[0], r[1], r[2], r[3], a.x, a.z) * s(r[0], r[1], r[2], r[3], b.x, b.z) < 0) return 0;
+      return Math.min(d(a.x, a.z, ...r), d(b.x, b.z, ...r), d(r[0], r[1], a.x, a.z, b.x, b.z), d(r[2], r[3], a.x, a.z, b.x, b.z));
+    }
+function meadowFenceWay(from, to, wide = 0.6) {
+      const line = (P, m) => Math.max(from.x, to.x) > P.minX - m && Math.min(from.x, to.x) < P.maxX + m && Math.max(from.z, to.z) > P.minZ - m && Math.min(from.z, to.z) < P.maxZ + m;
+      for (const P of MEADOW.pastures) {
+        if (!line(P, 1)) continue;
+        const K = meadowWayPieces(P); if (!K) continue;
+        if (!K.runs.some(r => meadowGapTo(from, to, r) < 0.12)) continue;
+        // (who stands nearer to a rail than that may go away from it)
+        const o = wide + 1.2, near = q => K.runs.reduce((d, r) => Math.min(d, meadowGapTo(q, q, r)), wide), clear = (a, b) => { const w = Math.min(near(a), near(b)) - 0.02; return K.runs.every(r => meadowGapTo(a, b, r) > w); };
+        const pts = [from, ...[[P.minX - o, P.minZ - o], [P.maxX + o, P.minZ - o], [P.maxX + o, P.maxZ + o], [P.minX - o, P.maxZ + o], ...K.gaps].map(([x, z]) => ({ x, z })), to], cost = pts.map((_, i) => (i ? Infinity : 0)), prev = pts.map(() => -1), done = pts.map(() => false);
+        for (;;) {
+          let i = -1; for (let k = 0; k < pts.length; k++) if (!done[k] && cost[k] < Infinity && (i < 0 || cost[k] < cost[i])) i = k;
+          if (i < 0) break; done[i] = true;
+          if (i === pts.length - 1) { const way = []; for (let k = prev[i]; k > 0; k = prev[k]) way.unshift(pts[k]); return way.length ? way : null; }
+          for (let k = 1; k < pts.length; k++) if (!done[k]) { const c = cost[i] + Math.hypot(pts[k].x - pts[i].x, pts[k].z - pts[i].z); if (c < cost[k] && clear(pts[i], pts[k])) { cost[k] = c; prev[k] = i; } }
+        }
+      }
+      return null;
+    }
+// The pastures' rails and the boulders as obstacles for whoever plans a way for a vehicle (js/driving.js drvMeadow): a side of the fence is one box as
+// far as it goes without a gap, a boulder a round as wide as it is drawn. Told anew when LA comes or goes and when the boulders' real model is in.
+// A stone lower than 0.25 u goes under what drives over it (js/vehiclesolid.js VS_LOW)
+const meadowSolidKept = { key: null, list: [] };
+function meadowSolids() {
+      const cells = meadowLife.cells.filter(c => c.mesh && c.mesh.name === 'meadowRocks'), key = [meadowLife.la, meadowLife.cells.length, ...cells.map(c => c.mesh.geometry.uuid + ':' + c.mesh.count)].join();
+      if (meadowSolidKept.key === key) return meadowSolidKept.list;
+      const list = [];
+      if (meadowLife.cells.some(c => c.pasture)) MEADOW.pastures.forEach(P => {
+        const K = meadowWayPieces(P); if (!K) return;
+        let a = null;
+        const put = () => { if (a) list.push({ x: (a[0] + a[2]) / 2, z: (a[1] + a[3]) / 2, hw: Math.abs(a[2] - a[0]) / 2 + 0.12, hd: Math.abs(a[3] - a[1]) / 2 + 0.12, rot: 0, r: Math.hypot(a[2] - a[0], a[3] - a[1]) / 2 + 0.2, meadow: 'fence' }); };
+        K.runs.forEach(r => { const on = a && Math.hypot(r[0] - a[2], r[1] - a[3]) < 0.01 && Math.abs((a[2] - a[0]) * (r[3] - r[1]) - (a[3] - a[1]) * (r[2] - r[0])) < 0.01; if (on) a = [a[0], a[1], r[2], r[3]]; else { put(); a = r.slice(); } });
+        put();
+      });
+      const M = new THREE.Matrix4(), v = new THREE.Vector3();
+      cells.forEach(({ mesh }) => {
+        const g = mesh.geometry.attributes.position;
+        for (let i = 0; i < mesh.count; i++) {
+          mesh.getMatrixAt(i, M);
+          const x = M.elements[12], z = M.elements[14]; let r = 0, top = -Infinity;
+          for (let k = 0; k < g.count; k++) { v.fromBufferAttribute(g, k).applyMatrix4(M); r = Math.max(r, Math.hypot(v.x - x, v.z - z)); top = Math.max(top, v.y); }
+          if (top - getAnalyticalGroundHeight(x, z) > 0.25) list.push({ x, z, r, meadow: 'rock' });
+        }
+      });
+      Object.assign(meadowSolidKept, { key, list });
+      return list;
     }
 function buildMeadowFences3D() {
       const wood = new THREE.MeshStandardMaterial({ color: 0x8a6f52, roughness: 0.9 });
@@ -155,7 +218,7 @@ function buildMeadowFences3D() {
         // meadowLaSync; Jeremiah, 2026-12-15: "the fence, I'm not sure what it's for")
         const laCut = meadowPastureCutByLa(P);
         [posts, rails].forEach(o => {
-          o.computeBoundingSphere(); o.name = 'meadowFences'; o.castShadow = hi; o.receiveShadow = true; o.userData.castLocked = true;
+          o.computeBoundingSphere(); o.name = 'meadowFences'; o.castShadow = hi; o.receiveShadow = true; o.userData.castLocked = true; o.userData.solidKept = true;
           meadowLife.cells.push({ mesh: o, x0: P.minX, z0: P.minZ, x1: P.maxX, z1: P.maxZ, n: o.count, keep: laCut ? 0 : o.count, pasture: P.id });
           scene.add(o);
         });

@@ -20,7 +20,7 @@ describe('climbing in and out', () => {
     assert.ok(node(g, 'mark_step_5').translation[2] - node(g, 'mark_step_1').translation[2] > 0.6, 'they lean in');
   });
   it('the checker looks at the row-crop tractor (its name has "crop" in it), and not at crops', () => {
-    const m = src('scripts/solid-page.js').match(/\[(\/grass\|[^\n]*?\/i), 'soft plants/), re = new RegExp(m[1].slice(1, -2), 'i');
+    const p = src('scripts/solid-page.js'), at = p.indexOf('  const words = n =>'), re = new Function(p.slice(at, p.indexOf('  ];', p.indexOf('  const PASS = [')) + 4) + '; return { test: n => PASS[0][0].test(words(n)) };')();
     assert.equal(re.test('body_glass < A 180 hp row-crop tractor with 3-point hitch and PTO'), false); assert.equal(re.test('crops'), true); assert.equal(re.test('farm crop rows'), true);
   });
   it('what he goes through while he climbs counts, his seat and the controls do not', () => {

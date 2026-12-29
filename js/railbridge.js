@@ -69,7 +69,11 @@ function railBridgeOnTop(x, z, fromY) {
 // Is he driving a motor vehicle (not the bike or the e-scooter, which go where he walks: the footpath rule,
 // coordinator 2026-12-21)?
 const RAIL_BRIDGE_FOOT_KINDS = ['bike', 'scooter'];
+// (asked for a machine while he is still on foot: railBridgeForMotor(true) before, with what it gives back after)
+let railBridgeAsMotor = false;
+function railBridgeForMotor(on) { const was = railBridgeAsMotor; railBridgeAsMotor = on; return was; }
 function railBridgeMotorRiding() {
+      if (railBridgeAsMotor) return true;
       if (typeof state === 'undefined' || !state.riding) return false;
       const v = (state.vehicles || []).find(x => x.id === state.riding);
       return !(v && RAIL_BRIDGE_FOOT_KINDS.includes(v.kind));

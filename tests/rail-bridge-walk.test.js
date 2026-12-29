@@ -171,3 +171,11 @@ test('his shoreline place is dry, a step from the water', () => {
   const r = JSON.parse(run(`JSON.stringify((() => { const s = TOWN_LOCATIONS.shoreline, d = z => WATER_LEVEL - getAnalyticalGroundHeight(s.x, z); return [d(s.z), d(s.z + 1.6)]; })())`));
   assert.ok(r[0] < 0 && r[1] > 0, `water over the ground there ${r[0]}, 1 m on ${r[1]}`);
 });
+test('the low-loader\'s ground beside the bridge is the same whether he is asked on foot or in its cab', () => {
+  const ask = setup();
+  const r = ask(`worldObstacles = railBridgeObstacles.slice(); obstacleVersion++; drvBadGround = () => false; drvOffGridGrade = () => false; drvInTown = () => false; llDrawnNear = () => false; drvOtherVehicles = () => [];
+    const V = { id: 'rig', kind: 'lowloader', name: 'A low-loader', x: 110, z: -60, rotY: 0 }; state.vehicles = [V]; const B = RAIL_BRIDGE, x = (B.deck.x0 + B.deck.x1) / 2, z = B.z + B.w / 2 + 0.7;
+    state.botPos = { x: 0, z: 0 }; railBridgeBot = null; const room = () => articRoom(V, { x, z: z + 40, h: 0 }, [{ x, z }])(x, z), foot0 = railBridgeColliderOnTop(x, z);
+    state.riding = null; const foot = room(); state.riding = 'rig'; const cab = room(); state.riding = null; return { foot, cab, foot0, after: railBridgeMotorRiding() };`);
+  assert.equal(r.foot, r.cab); assert.equal(r.foot0, false, 'he himself on foot is under it, as before'); assert.equal(r.after, false);
+});

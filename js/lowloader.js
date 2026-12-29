@@ -507,7 +507,11 @@ function articRoom(v, from, route, round = LL_ROUND, high = 0) {
           r = 2;
           if ((typeof drvBadGround === 'function' && RIM.some(q => drvBadGround(x + q[0] * round, z + q[1] * round, land))) || (typeof drvOffGridGrade === 'function' && drvCell(x, z) < 0 && drvOffGridGrade(x, z)) || (town && drvInTown(x, z)) || !beside(x, z) || onRails(x, z) || llDrawnNear(v, x, z, round, true, high) || met.some(o => Math.hypot(o.x - x, o.z - z) < o.r + round)) r = 0;
           else {
+            // (by the rail bridge as the rig meets it, he on foot or not: chosen on foot, the excavator's loading place beside its span was shut to the
+            // rig once he sat in it, and it was not fetched from (100,-22) at all, nor on live)
+            const was = typeof railBridgeForMotor === 'function' && railBridgeForMotor(true);
             for (const o of B.get(Math.floor(x / S) * 4096 + Math.floor(z / S)) || []) { const d = obstacleProbe(o, x, z).d; if (d < round) { r = 0; break; } if (d < wide) r = 1; }
+            if (typeof railBridgeForMotor === 'function') railBridgeForMotor(was);
             for (const b of others) if (r && drvInBox(b, x, z, wide)) r = drvInBox(b, x, z, round) ? 0 : 1;
             if (r === 2 && llDrawnNear(v, x, z, wide, false, high)) r = 1;
           }
@@ -1772,12 +1776,13 @@ async function llLoadPlace(v, ll, dest, look = true, plain = false, far = false)
       const half = me ? me.half + 0.3 : 2.2;
       // (the same tests as drvSpotBlocked, with the other machines listed once and each spot (to 0.5 u) worked out once)
       const others = me && typeof drvOtherVehicles === 'function' ? drvOtherVehicles(me) : [], memo = new Map();
+      const asRig = f => { const was = typeof railBridgeForMotor === 'function' && railBridgeForMotor(true); try { return f(); } finally { if (typeof railBridgeForMotor === 'function') railBridgeForMotor(was); } };
       const blocked = (x, z) => !llOffRunway(x, z) || drvBadGround(x, z) || (typeof worldObstacles !== 'undefined' && worldObstacles.some(o => !(o.parkedMachine && (o.parkedMachine === ll.id || o.parkedMachine === v.id)) && obstacleProbe(o, x, z).d < 0.4)) || others.some(b => drvInBox(b, x, z, 0.4));
       const open1 = (x, z) => {
         if (!me) return llOffRunway(x, z) && (typeof openGroundAt === 'function' ? openGroundAt(x, z, 2.2) : (typeof obstacleClearAt !== 'function' || obstacleClearAt(x, z, 2.2)));
         const k = Math.round(x * 2) * 100003 + Math.round(z * 2);
         let r = memo.get(k);
-        if (r === undefined) { r = !blocked(x, z); memo.set(k, r); }
+        if (r === undefined) { r = !asRig(() => blocked(x, z)); memo.set(k, r); }
         return r;
       };
       // (room for all of the machine where it is to stand, not only for its middle: with LA the excavator was sent to a place 3.6 u from the parked

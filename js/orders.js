@@ -728,7 +728,13 @@ async function vorderDeliverAndFulfil(id) {
     return ok;
   } finally {
     vorderHanding = null; vorderLaid = false;
-    if (!ok && vorderInHand && typeof carriedObject !== 'undefined' && carriedObject === vorderInHand) setCarriedObject(null, 0, { stow: true });
+    // (set down by hand, not gone out of his arms: his own thing lies there until he takes it home, the crate stays till he is far off, BUG-699)
+    if (vorderInHand && typeof carriedObject !== 'undefined' && carriedObject === vorderInHand) {
+      const his = ownedItemNames().some(n => jobSameName(n, vorderInHand.userData.itemName)); vorderInHand.userData.jobTool = his;
+      state.targetPos = { x: state.botPos.x, z: state.botPos.z };
+      if (his) await jobToolDown(); else { for (let i = 0; i < 20 && state.isWalking; i++) await new Promise(r => setTimeout(r, 50)); setCarriedObject(null); await keloHandoffSettled(); }
+      if (his && typeof putAwayItems === 'function') doWhenFree(putAwayItems, { key: 'putaway' });
+    }
     vorderInHand = null;
     state.isBusy = false;
     vorderTripRunning = false;

@@ -1024,9 +1024,16 @@ async function farm2Pick(crop) {
       const X = farm2State(), B = X.orchard.blocks[crop], C = FARM_CROPS[crop];
       if (!hasItem(/tripod ladder|picking bag/i)) return { type: 'delivery', label: 'the orchard ladder and picking bags', needs: [{ item: 'tripod ladder|picking bag' }] };
       farmSay(`Picking ${FARM2_PLURAL[crop]}`, C.emoji, crop === 'apple' ? 'Picking bag on, the ladder against the trellis, each apple lifted and twisted so the stem stays on. Into the bins.' : 'Cherries picked with the stems on, straight into lugs, into the cooler within the hour.');
-      if (typeof holdJobTool === 'function') await holdJobTool(/picking bag|basket|bucket/i, 'normal');
-      const total = B.fruitKg;
-      if (!(await farm2OrchardRows(crop, (_, rows) => farmPause(jobMinutesMs(2 + total / rows / 20))))) return farmRouteWait('reaching the picking row');
+      if (typeof holdJobTool === 'function') await holdJobTool(/tripod ladder|picking bag/i, 'normal');
+      if (typeof realModelsPending === 'function' && carriedObject && realModelsPending(carriedObject)) await Promise.race([realModelsPending(carriedObject), farmPause(8000)]);
+      const total = B.fruitKg, picks = typeof farmPickRow === 'function'; let all = false;
+      try {
+        // (the ladder up, the low fruit from the ground and the high from its steps, into the bag before his chest: js/farmpick.js)
+        if (!(await farm2OrchardRows(crop, async (j, rows) => { if (!picks || !(await farmPickRow(crop, (j + 1) / rows))) await farmPause(jobMinutesMs(1)); }))) return farmRouteWait('reaching the picking row');
+        all = true;
+      } finally { if (picks) await farmPickOver(all); }
+      // (the ladder lies at the row's end until the fruit is packed, then he takes it home: js/storehouse.js putAwayItems)
+      if (typeof jobToolDown === 'function' && jobToolInHand()) { await jobToolDown(); doWhenFree(putAwayItems, { key: 'putaway' }); }
       const kg = Math.round(total * 0.96);
       B.pickedKg = (B.pickedKg || 0) + kg; B.fruitKg = 0; B.ripe = false;
       B.toPack = { kg };
@@ -1039,6 +1046,7 @@ async function farm2PackFruit(crop) {
       farmSay(`Taking the ${C.label.toLowerCase()} to the cooler`, '📦');
       const indoors = typeof farmPackOpen === 'function' && farmPackOpen();
       if (!(await farmGo(indoors ? farmPackSpot(...FARM_PACK.sill, 0, -1) : farm2Spot('packshed'), 240000))) return farmRouteWait('reaching the packing shed');
+      if (typeof farmPickBagOff === 'function') await farmPickBagOff();
       farmSay('Into the cooler', '📦', `${kg} kg of ${C.label.toLowerCase()} sorted, the bruised ones out for the cows, the rest into the cooler.`);
       if (indoors) { if (!(await farmPackJob(B.toPack, 'fruit', jobMinutesMs(1 + kg / 60), crop))) return farmRouteWait('packing the fruit'); } else await farmTimedWork(B.toPack, 'fruit', jobMinutesMs(1 + kg / 60));
       farm2StoreAdd(crop, kg);

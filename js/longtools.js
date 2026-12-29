@@ -58,6 +58,7 @@ function keloLongKind(obj) {
       const n = String(u.itemName || '').toLowerCase(), pair = /skis and (ski )?poles/.test(n);
       let k = null;
       if (n && !KELO_LONG_NOT.test(n) && (pair || !/,|&|\band\b/.test(n))) k = KELO_LONG_KINDS.find(e => e.re.test(n)) || null;
+      if (/^(?!.*toy).*\btripod ladder\b/.test(n)) return (u.longKind = 'bar');   // (wider than a bar, and he takes it by its two rails: js/farmpick.js)
       if (!k && u.realModelPending) return null;                       // (its shape is not known yet)
       return (u.longKind = k ? k.kind : keloLongBar(obj) ? 'bar' : null);
     }

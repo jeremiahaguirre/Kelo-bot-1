@@ -245,7 +245,7 @@ function farmClimbHands() {
       const side = (k, off) => { const m = Math.floor((p + off) / 2), e = farmEase(((p + off) / 2 - m) * 2.4 - 0.2), y = Math.min(4.25, (2 * (m + e) - off + 2.8) * A.rung), x = A.x + k * (0.26 + 0.1 * farmEase((y - 3.24) / 0.25)); return farmBarnV(x, y, A.z0 - A.lean * y + 0.03, k > 0 ? (W.hr || (W.hr = new THREE.Vector3())) : (W.hl || (W.hl = new THREE.Vector3()))); };
       return { l: side(-1, 0), r: side(1, 1) };
     }
-function farmClimbStand() { return farmClimb.on ? farmClimb.at : null; }
+function farmClimbStand() { return farmClimb.on ? farmClimb.at : typeof farmPickStand === 'function' ? farmPickStand() : null; }
 async function farmLoftGo(up) {
       const A = FARM_LADDER, U = farmClimb; if (farmLoft.on === up) return true;
       if (!(await farmBarnStand(A.x, up ? A.z0 + 0.36 : A.top, 0, -1))) return false;

@@ -1,3 +1,31 @@
+# Hands and mind #4 (2026-12-29), on fix/hands-mind4 (from fix/hands-mind3 bf8d37b7b, trial/update4c 361439a merged in). READ FIRST; #3's, #2's and #1's handoffs follow below
+
+## Seen happen, cured, seen after
+| what | cause | cure |
+|---|---|---|
+| BUG-699 the new 3D printer in his arms through other jobs | the set-up waited in the queue; whatever came first ran with it in his arms. In my scene (parcel, then eating and fishing asked for) it was worse than told: it was GONE from his arms as he took up the tomato, a second one came "from the Storehouse", and after the set-up he carried a third one back there | js/jobtools.js jobKept / jobKeptGo / jobKeptDown: a thing marked onFoot with a step of its own (userData.go) is in his arms only while that step runs (underWay) or on the way straight to it. The mail over, its step begins in the same moment (js/postoffice.js); the free queue and his free time wait for it; if it cannot begin or gives up he sets it down by hand and fetches it from there later. state.printer.laid: where it is, so it is on no shelf meanwhile and lies there again after a reload. The shelves are read again when it stands |
+| an order he could not bring (js/orders.js, the other onFoot) | shrank away in his arms | set down by hand; his own thing is taken home later. Played: stopped on the way, down, fetched, on its shelf, delivered at the next try |
+| Picking apples | a CAMERA TRIPOD was in his hands (js/realmodels.js took "tripod ladder" for one); nothing else was there | orchard-ladder.glb (ladder, third leg, bag, apples in it), js/farmpick.js: ladder up, bag on, low fruit from the ground, high fruit from its steps, each in his palm and into the bag, which fills; ladder home. Whole job 760 s (11 rows). A young orchard is picked from the ground, the ladder stands where he took the bag off it: played, 2 rows, seen |
+| Hen house chain | links 38 mm high every 50 mm: they never touched | oval links through each other (coop.py); seen from near |
+| Hen house scraper | its blade 7.5 cm over the board, gone while he walked | blade measured 0.2 cm over the board while it scrapes, handle under the bars; off its hook and in his hand between the places; hung back on its hook: seen |
+
+carriedUntil = 0 at js/lacoast.js (surfboard) read: only within the surf's own step, left as it is.
+
+## The check
+scripts/held-page.js: what stays in his hands over 20 s though he was free with it since and no card names it. In every play-check (held.json, HELD lines) and all-jobs --hands 1 ("held"). It does NOT find a thing that vanishes out of his arms.
+Whole days (scripts/play-check.cjs, farm prepared, day 200, from 6:00, --game 43200): seed 23 still running at this commit (over 12000 s in, on the build of 'BUG-699' without the later parts); its result comes at the end only. Seed 7 NOT run yet. It goes about 4 to 6 times faster than the game's clock: 2 to 3 hours a day.
+
+## Gates for this part
+- Affected tests against trial 361439a: 518 files, 4910 of 4910; the last edit after it (js/farmpick.js, he stays in the alley): its affected files again, all passed. Full npm test NOT run.
+- build:site, build:web, smoke (174 models, 0 page errors, 0 missing files). A save from live with a whole farm: 0 page errors, 14 buildings, differs: nothing.
+- A save of the build before with the printer in his arms, and one with it set down: both set it up by themselves.
+- Frame times against trial 361439a (the branch before it was merged in): town High +0.2 % (+/- 0.4), Low -2.6 (2.9), LA street Low -1.7 (0.5), High +0.3 (1.6), farm yard High +2.8 (3.8): the last says neither yes nor no.
+
+## OPEN
+Points 4 and 5 of the order (the cards nobody has seen; concrete, rule and block, balloon card, dryer's propane, steam, chimney, espresso, stove, Workshop puffs, plants on LA's paving). The camera is often behind a tree while he picks (Camera's file).
+
+---
+
 # Hands and mind #3 (2026-12-29), on fix/hands-mind3 (from fix/hands-mind2 84de198fa). READ FIRST; #2's and #1's handoffs follow below
 
 READY for the part below, stopped at the context limit. NOT in it: BUG-699 (cause known, cure for the next machine) and 56 cards nobody has seen. The trial has moved on since this branch was cut from it (99 commits when looked): not merged in here.

@@ -39,3 +39,19 @@ Read the tables of the four baseline days (below), then the farm, the rest rule,
 | page errors | 0 | 0 |
 One day of each: chance is in every number. The NetNode round, welding thought of and never done, and the campfire story over and over are LIVE's too; only the sitting on (busy or indoors 367 against 302) is worse than live, cured by cf926ed, not yet measured again.
 "asked for" in these four runs is NOT measured: the logger read state.requests, his letters are in state.requestsToUser (cured in scripts/day-page.js after the runs). "Stood free 40 s" counts only standing with no busy flag under one card.
+
+## Baseline seed 23 (farm save), only 7:00 to 16:15: both runs were STOPPED by the 2 h limit of a background command, not finished; letters unanswered
+| 7:00 to 16:15 | trial | live |
+|---|---|---|
+| standing free / busy or indoors, min | 12 / 104 | 11 / 155 (61 of it one LA office shift) |
+| on foot, min (u) / riding, min | 103 (29728) / 58 | 76 (22215) / 35 |
+| practice (`skill`) ok / not | 34 / 1 (74 min) | 19 / 6 (34 min) |
+| came to NetNode | 17 | 9 |
+| farm work | none | none (it handed over a farm order, 20 hay, at 7:02 and 12:22) |
+| page errors | 0 | 0 |
+Another day on each: live took shifts and film work in LA, the trial did not. Files: daily-life/a23-*.txt, l23-*.txt.
+
+## Why no farm work on seed 23 (read in the code and the save, NOT proven by a run)
+farm.json holds NO farm task: its only open tasks are the LA penthouse and a coastal unwind. Farm work comes from the agenda kinds farmseason and farmmixed, made only when the plan's last step is done (js/farm.js 2415, js/farm2.js 295) or by a year already running (2031, farm2year.js 260). scripts/all-jobs-list.cjs prepare('farm') sets the buildings done and the fields to stubble without that step. So it is a fault of the TEST SAVE, on live as well, and says nothing about a player's farm.
+Next: make the save anew with `farmStartSeason('The farm is built: now the first crop'); farm2StartYear('The mixed farm is set up: now its first year');` after the preparation, in both sites, and play the day again. Only then is it known whether he farms. (Day 200 of the year: look first at what the season has to do then.)
+Run each day as a command of its own: a whole one took about 50 min with two at a time.

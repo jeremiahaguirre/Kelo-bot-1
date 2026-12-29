@@ -41,6 +41,8 @@ async function open(base, b, o) {
   const page = await (await b.newContext({ viewport: { width: 320, height: 200 }, serviceWorkers: 'block' })).newPage(); page.errs = [];
   page.on('pageerror', e => page.errs.push(String(e.stack || e).slice(0, 200))); page.on('console', m => { if (m.type() === 'warning' || m.type() === 'error') { const t = m.text(); if (!/404|GPU stall|WebGL|THREE\./.test(t)) page.errs.push('said: ' + t.slice(0, 400)); } });
   await page.route('**/*', r => (r.request().url().startsWith(base) ? r.continue() : r.fulfill({ status: 404, body: '' }))); await page.addInitScript(CLOCK, +o.seed || +A.seed || 7);
+  // (STORE=<file.json>: a save's localStorage, put in before the game starts: a play from an old save. Not into the page that only lists LA's places)
+  if (process.env.STORE && o.prep !== 'la') await page.addInitScript(q => { if (!sessionStorage.getItem('put')) { for (const k in q) localStorage.setItem(k, q[k]); sessionStorage.setItem('put', '1'); } }, JSON.parse(fs.readFileSync(process.env.STORE, 'utf8')));
   await page.goto(base + '/index.html', { timeout: 180000, waitUntil: 'load' }); await page.evaluate(PAGE);
   // (a bare name in the list, findVehicle, is found as the game's own scripts see it)
   await page.evaluate('window.__prepare = ' + L.prepare.toString() + '; window.moreJobs = ' + L.moreJobs.toString() + '; window.__all = ' + L.allJobs.toString() + '; 0');

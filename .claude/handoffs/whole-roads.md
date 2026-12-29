@@ -55,7 +55,8 @@ Tests: tests/home-to-the-bay.test.js. Tool: fix-whole-roads/tj.sh <out> <regex> 
   excavator and grader stand in update4c's bays (the same there, not on live); opened a second time nothing stands elsewhere.
 - Smoke: 168 real models, 0 page errors, 0 local 4xx. build:site and build:web good. Affected tests against trial/update4c: 493 of 493 files.
 - Planning (q:plan): longest frame with planning in it 51 ms, about 39 of it planning; update4c 141 ms.
-- 33 rounds, drives, hauls and 8 refuellings: all true, no vehicle touch, before the fade cure; played once more on 4fdb1080: RUNNING.
+- 33 rounds, drives, hauls and 8 refuellings: all true, no vehicle touch, before the fade cure. Played once more on 4fdb1080 with the checker that sees faded parts: 41 of 41 true, vehicles touch 0.00 s (he himself 10.51 s over all 41, no live figure beside it).
+  Times: the paver's round is 717 s out (a whole low-loader haul, as before), 94 s home. fuel:low-loader 169 s in a group of five, but alone 93.3 s (update4c 94.9 s).
 
 ### After READY, first: BUG-685 (its own commit, before BUG-672; measured by Every job #3)
 

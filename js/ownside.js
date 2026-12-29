@@ -92,20 +92,26 @@ if (typeof gradeGetOff === 'function') { const ownBase = gradeGetOff; gradeGetOf
 // (the pickup against the corner of the house: he was let out through the house and the pickup.) First: he never leaves one so. About to get out he asks
 // whether there is a way on from where he will stand; if not it rolls on or back a little, as for his own side (js/ownside.js). And if one shuts him in all
 // the same (an old save, something put down later) he gets in, if he can reach its door, moves it a few metres and goes on with what he was doing
-const WAY_MOVE = { FAR: 5.5, CELL: 0.3, NEAR: 4, GO_MS: 20000 };
-// Open ground on foot from spot p, with v standing at q ({ x, z, rotY })?
+const WAY_MOVE = { FAR: 24, CELL: 0.3, MOST: 9000, NEAR: 16, GO_MS: 20000 };   // (FAR: past the far wall of his house; its front door is no way on)
+// Open ground on foot from spot p, with v standing at q ({ x, z, rotY }; null: with v gone)? The ground is gone over outward, the farthest square first:
+// in the open that is a line of them, in a pocket no more than the pocket
 function wayOpenFrom(p, v, q) {
       const m = vehicleMeshes[v.id]; if (!m || typeof solidAround !== 'function' || solid.pass < 2) return true;
-      const W = WAY_MOVE, y = keloFloorAt(p.x, p.z), R = SOLID.R + 0.03, mine = o => { for (; o; o = o.parent) if (o === m) return true; return false; };
-      const list = solidAround(p.x, p.z, y, W.FAR + 0.6).filter(r => !mine(r.o) && !solidDoor(r.o)), box = vsPlace(vsBoxes(v.id, m).out.filter(b => b.y0 < SOLID.TOP && b.y1 > SOLID.FOOT), q.x, 0, q.z, q.rotY || 0);
-      const free = (x, z, soft) => { if (box.some(b => { const dx = x - b.x, dz = z - b.z; return Math.hypot(Math.max(0, Math.abs(dx * b.ux + dz * b.uz) - b.hl), Math.max(0, Math.abs(-dx * b.uz + dz * b.ux) - b.hw)) < (soft ? 0.05 : R); })) return false; return solidRoom(list, x, z, y, R).d >= (soft ? 0.05 : R) && !solidWithin(list, x, z, y); };
-      for (let k = 0; k < 16; k++) { const c = Math.cos(k * Math.PI / 8), s = Math.sin(k * Math.PI / 8); let d = 0; while (d < W.FAR && free(p.x + c * d, p.z + s * d, d < 0.4)) d += 0.25; if (d >= W.FAR) return true; }
-      const seen = new Set(['0,0']), list2 = [[0, 0]];
-      for (let n = 0; n < list2.length; n++) {
-        const [i, j] = list2[n], d = Math.hypot(i, j) * W.CELL; if (d >= W.FAR) return true;
-        for (const [a, b] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const I = i + a, J = j + b, k = I + ',' + J; if (seen.has(k)) continue; seen.add(k); if (free(p.x + I * W.CELL, p.z + J * W.CELL, Math.hypot(I, J) * W.CELL < 0.4)) list2.push([I, J]); }
+      const W = WAY_MOVE, y = keloFloorAt(p.x, p.z), R = SOLID.R + 0.03, T = 4, tiles = new Map(), mine = o => { for (; o; o = o.parent) if (o === m) return true; return false; };
+      const near = (x, z) => { const i = Math.floor(x / T), j = Math.floor(z / T), k = i + ',' + j; let l = tiles.get(k); if (!l) tiles.set(k, l = solidAround((i + 0.5) * T, (j + 0.5) * T, y, T / 2 + R + 0.1).filter(r => !solidDoor(r.o) && !mine(r.o))); return l; };
+      const box = q ? vsPlace(vsBoxes(v.id, m).out.filter(b => b.y0 < SOLID.TOP && b.y1 > SOLID.FOOT), q.x, 0, q.z, q.rotY || 0) : [];
+      const free = (x, z, room) => !box.some(b => { const dx = x - b.x, dz = z - b.z; return Math.hypot(Math.max(0, Math.abs(dx * b.ux + dz * b.uz) - b.hl), Math.max(0, Math.abs(-dx * b.uz + dz * b.ux) - b.hw)) < room; }) && solidRoom(near(x, z), x, z, y, R).d >= room && !solidWithin(near(x, z), x, z, y);
+      const seen = new Set(['0,0']), rings = [[[0, 0]]]; let top = 0;
+      for (let n = 0; n < W.MOST; n++) {
+        while (top >= 0 && !(rings[top] && rings[top].length)) top--; if (top < 0) return false;
+        const [i, j] = rings[top].pop();
+        for (const [a, b] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+          const I = i + a, J = j + b, k = I + ',' + J, d = Math.hypot(I, J) * W.CELL; if (seen.has(k)) continue; seen.add(k);
+          if (!free(p.x + I * W.CELL, p.z + J * W.CELL, d < 0.4 ? 0.05 : R)) continue; if (d >= W.FAR) return true;
+          const g = Math.floor(d); (rings[g] = rings[g] || []).push([I, J]); if (g > top) top = g;
+        }
       }
-      return false;
+      return true;   // (so much room is not shut in)
     }
 function wayGetOffAt(v, here, q) { const p = boardingSpot(here); return { x: p.x + q.x - here.x, z: p.z + q.z - here.z }; }   // (it rolls straight: the spot goes with it)
 {
@@ -122,8 +128,8 @@ function wayMoveOut(to) {
       if (wayMover) return true;
       if (state.riding || typeof ownSideRoll !== 'function' || (typeof carriedObject !== 'undefined' && carriedObject) || (typeof vehDriveRunning !== 'undefined' && vehDriveRunning)) return false;   // (his hands full: he waits, with the load)
       const p = state.botPos, off = v => { let d = 99; for (const b of vsPlace(vsBoxes(v.id, vehicleMeshes[v.id]).out, v.x, 0, v.z, v.rotY || 0)) { const dx = p.x - b.x, dz = p.z - b.z; d = Math.min(d, Math.hypot(Math.max(0, Math.abs(dx * b.ux + dz * b.uz) - b.hl), Math.max(0, Math.abs(-dx * b.uz + dz * b.ux) - b.hw))); } return d; };
-      const sign = v => [v.x, v.z, v.rotY || 0].map(q => q.toFixed(1)).join(), list = (state.vehicles || []).filter(v => { const T = vehicleTypeFor(v.name); return vehicleMeshes[v.id] && T && T.mode === 'land' && !/^(trailer|scooter|bike)$/.test(T.kind || '') && !/^(trailer|scooter|bike|bicycle)$/.test(v.kind || '') && !v.broken && !(v.fuel <= 0) && Math.hypot(v.x - p.x, v.z - p.z) < 16 && wayMoved.get(v.id) !== sign(v); })
-        .map(v => ({ v, d: off(v) })).filter(q => q.d < WAY_MOVE.NEAR).sort((a, b) => a.d - b.d);
+      const sign = v => [v.x, v.z, v.rotY || 0].map(q => q.toFixed(1)).join(), list = (state.vehicles || []).filter(v => { const T = vehicleTypeFor(v.name); return vehicleMeshes[v.id] && T && T.mode === 'land' && !/^(trailer|scooter|bike)$/.test(T.kind || '') && !/^(trailer|scooter|bike|bicycle)$/.test(v.kind || '') && !v.broken && !(v.fuel <= 0) && Math.hypot(v.x - p.x, v.z - p.z) < 28 && wayMoved.get(v.id) !== sign(v); })
+        .map(v => ({ v, d: off(v) })).filter(q => q.d < WAY_MOVE.NEAR).sort((a, b) => a.d - b.d).filter(q => wayOpenFrom(p, q.v, null)).slice(0, 1);   // (the one without which he is free)
       if (!list.length) return false;
       const v = list[0].v; wayMoved.set(v.id, sign(v)); wayMover = v;
       wayMoveGo(v, { x: to.x, z: to.z }).catch(e => console.warn('way: moving it', e)).finally(() => { wayMover = null; });

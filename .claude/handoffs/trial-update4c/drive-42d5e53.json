@@ -1,0 +1,2558 @@
+{
+ "do:farmHaulSupplies": {
+  "build": {
+   "r": "true",
+   "s": 0,
+   "title": "First Day Awake",
+   "says": "The circuit board line on floor 2 needs a Heller reflow oven. I've asked for one at the Post Office.",
+   "at": "384,-86",
+   "free": true,
+   "touch": {
+    "he": 0,
+    "veh": 0,
+    "other": 0,
+    "walked": 0,
+    "ev": [],
+    "on": []
+   },
+   "alone": false
+  },
+  "main": {
+   "r": "true",
+   "s": 0,
+   "title": "First Day Awake",
+   "says": "The circuit board line on floor 2 needs a Heller reflow oven. I've asked for one at the Post Office.",
+   "at": "384,-86",
+   "free": true,
+   "touch": {
+    "he": 0,
+    "veh": 0,
+    "other": 0,
+    "walked": 0,
+    "ev": [],
+    "on": []
+   },
+   "alone": false
+  }
+ },
+ "round:tractor and sprayer": {
+  "build": {
+   "r": "false farmtractor there false 242.0 u off 0 s, home false at 333,-88",
+   "s": 3,
+   "title": "First Day Awake",
+   "says": "The sprayer is too long to turn out of the farm's gate. It stays on the farm.",
+   "at": "384,-86",
+   "free": true,
+   "touch": {
+    "he": 0,
+    "veh": 0,
+    "other": 0,
+    "walked": 0,
+    "ev": [],
+    "on": []
+   },
+   "alone": false
+  },
+  "main": {
+   "r": "false farmtractor there false 243.0 u off 18 s, home false at 334,-88",
+   "s": 21.1,
+   "title": "A drive",
+   "says": "The circuit board line on floor 2 needs a Heller reflow oven. I've asked for one at the Post Office.",
+   "at": "333,-92",
+   "free": true,
+   "touch": {
+    "he": 4.63,
+    "veh": 0.2,
+    "other": 0,
+    "walked": 42,
+    "ev": [
+     "he 331,-88.3 2.33 12.5",
+     "he 333.3,-91 2.3 12.5",
+     "vehicle farm tool sprayer 330,-89.1 0.2 288.5"
+    ],
+    "on": [
+     "farm tool sprayer | farmFence < farm | 329.95,1.3,-89.03 | 288.5 | 0.2"
+    ]
+   },
+   "alone": false
+  }
+ },
+ "round:tractor": {
+  "build": {
+   "r": "true farmtractor there true 0.5 u off 135 s, home true at 333,-88",
+   "s": 277.1,
+   "title": "Parking the 180 hp row-crop tractor with 3-point hitch and PTO at its bay",
+   "says": "The circuit board line on floor 2 needs a Heller reflow oven. I've asked for one at the Post Office.",
+   "at": "331,-86",
+   "free": true,
+   "touch": {
+    "he": 0,
+    "veh": 0,
+    "other": 0,
+    "walked": 622,
+    "ev": [],
+    "on": []
+   },
+   "alone": false
+  },
+  "main": {
+   "r": "true farmtractor there true 0.4 u off 145 s, home true at 333,-88",
+   "s": 254.4,
+   "title": "Parking the 180 hp row-crop tractor with 3-point hitch and PTO at its bay",
+   "says": "The circuit board line on floor 2 needs a Heller reflow oven. I've asked for one at the Post Office.",
+   "at": "331,-85",
+   "free": true,
+   "touch": {
+    "he": 27.15,
+    "veh": 0,
+    "other": 0,
+    "walked": 676,
+    "ev": [
+     "he 331,-88.4 2.37 12.5",
+     "he 301.6,-27.6 2.37 12.5",
+     "he 300.4,-25.5 2.37 12.5",
+     "he 339.3,-22 2.33 12.5",
+     "he 100.5,-18.8 2.3 12.5",
+     "he 101.8,-20.8 2.3 12.5"
+    ],
+    "on": []
+   },
+   "alone": false
+  }
+ },
+ "round:pickup": {
+  "build": {
+   "r": "true pickup there true 2.7 u off 179 s, home true at 24,-4",
+   "s": 289.6,
+   "title": "Parking the pickup truck at its bay",
+   "says": "The circuit board line on floor 2 needs a Heller reflow oven. I've asked for one at the Post Office.",
+   "at": "23,-2",
+   "free": true,
+   "touch": {
+    "he": 0,
+    "veh": 0,
+    "other": 0,
+    "walked": 873,
+    "ev": [],
+    "on": []
+   },
+   "alone": false
+  },
+  "main": {
+   "r": "true pickup there true 2.8 u off 180 s, home true at 25,-4",
+   "s": 272.9,
+   "title": "Parking the pickup truck at its bay",
+   "says": "The circuit board line on floor 2 needs a Heller reflow oven. I've asked for one at the Post Office.",
+   "at": "22,-3",
+   "free": true,
+   "touch": {
+    "he": 7.66,
+    "veh": 0,
+    "other": 0,
+    "walked": 871,
+    "ev": [
+     "he 341.5,-22.9 0.9 12.5",
+     "he 298.3,-24.9 0.9 12.5",
+     "he 24.7,-5.6 0.87 12.5",
+     "he 350,-34.4 0.83 12.5",
+     "he 306.2,-25.6 0.8 12.5",
+     "he 336.9,-22.5 0.77 12.5"
+    ],
+    "on": [
+     "he | wheel_FL_rim < vglb:wheel_FL < A pickup truck < A pickup tru | 307.78,0.01,-26.68 | 4.5 | 0.03"
+    ]
+   },
+   "alone": false
+  }
+ },
+ "round:tractor and spreader": {
+  "build": {
+   "r": "true farmtractor there true 0.4 u off 144 s, home true at 333,-88",
+   "s": 280.3,
+   "title": "Parking the 180 hp row-crop tractor with 3-point hitch and PTO at its bay",
+   "says": "The sprayer is too long to turn out of the farm's gate. It stays on the farm.",
+   "at": "330,-88",
+   "free": true,
+   "touch": {
+    "he": 0,
+    "veh": 0,
+    "other": 0,
+    "walked": 593,
+    "ev": [],
+    "on": []
+   },
+   "alone": false
+  },
+  "main": {
+   "r": "true farmtractor there true 0.2 u off 99 s, home true at 333,-88",
+   "s": 206.7,
+   "title": "Parking the 180 hp row-crop tractor with 3-point hitch and PTO at its bay",
+   "says": "The circuit board line on floor 2 needs a Heller reflow oven. I've asked for one at the Post Office.",
+   "at": "330,-86",
+   "free": true,
+   "touch": {
+    "he": 27.5,
+    "veh": 0,
+    "other": 0,
+    "walked": 538,
+    "ev": [
+     "he 302,-25.5 2.4 12.5",
+     "he 301.3,-26 2.37 12.5",
+     "he 338,-24.1 2.33 12.5",
+     "he 339.3,-22 2.33 12.5",
+     "he 332.2,-88.9 2.3 12.5",
+     "he 339.4,-22.2 2.3 12.5"
+    ],
+    "on": []
+   },
+   "alone": false
+  }
+ },
+ "round:farm compact": {
+  "build": {
+   "r": "true there true 0.6 u off 167 s, home true 0.0 u off 166 s",
+   "s": 333.6,
+   "title": "Parking the 55 hp compact utility tractor with front loader and 3-point hitch at",
+   "says": "The circuit board line on floor 2 needs a Heller reflow oven. I've asked for one at the Post Office.",
+   "at": "338,-160",
+   "free": true,
+   "touch": {
+    "he": 0,
+    "veh": 0,
+    "other": 0,
+    "walked": 839,
+    "ev": [],
+    "on": []
+   },
+   "alone": false
+  },
+  "main": {
+   "r": "false there false 264.7 u off 129 s, home true 0.6 u off 55 s",
+   "s": 183.6,
+   "title": "Parking the 55 hp compact utility tractor with front loader and 3-point hitch at",
+   "says": "The circuit board line on floor 2 needs a Heller reflow oven. I've asked for one at the Post Office.",
+   "at": "340,-159",
+   "free": true,
+   "touch": {
+    "he": 2.69,
+    "veh": 0.4,
+    "other": 0,
+    "walked": 391,
+    "ev": [
+     "he 337.8,-162 0.73 12.5",
+     "he 365.6,-36.7 0.73 12.5",
+     "he 365.9,-35.1 0.63 12.5",
+     "he 339.8,-159.8 0.6 12.5",
+     "vehicle A 55 hp compact utility tractor with front loader and 3-point hitch 365.5,-36.7 0.2 25.5",
+     "vehicle A 55 hp compact utility tractor with front loader and 3-point hitch 365.5,-36.7 0.2 30.9"
+    ],
+    "on": [
+     "A 55 hp compact utility tractor with front loader and 3-point hitch | farmBuilding:farmhouse < farm | 365.5,1.29,-36.67 | 30.9 | 0.4"
+    ]
+   },
+   "alone": false
+  }
+ },
+ "round:grain truck": {
+  "build": {
+   "r": "true graintruck there true 0.5 u off 122 s, home true at 374,-88",
+   "s": 239.4,
+   "title": "Parking the tandem-axle grain truck with a 20 ft box and roll tarp at its bay",
+   "says": "The circuit board line on floor 2 needs a Heller reflow oven. I've asked for one at the Post Office.",
+   "at": "372,-90",
+   "free": true,
+   "touch": {
+    "he": 0,
+    "veh": 0,
+    "other": 0,
+    "walked": 627,
+    "ev": [],
+    "on": []
+   },
+   "alone": false
+  },
+  "main": {
+   "r": "true graintruck there true 0.2 u off 138 s, home true at 374,-88",
+   "s": 243.3,
+   "title": "Parking the tandem-axle grain truck with a 20 ft box and roll tarp at its bay",
+   "says": "The circuit board line on floor 2 needs a Heller reflow oven. I've asked for one at the Post Office.",
+   "at": "371,-92",
+   "free": true,
+   "touch": {
+    "he": 5.59,
+    "veh": 0,
+    "other": 0,
+    "walked": 659,
+    "ev": [
+     "he 306.3,-27.6 0.7 6.9",
+     "he 306.3,-27.6 0.6 5.6",
+     "he 96.5,-22.6 0.5 6.9",
+     "he 343.9,-24.1 0.5 6.9",
+     "he 377.4,-90.3 0.47 6.9",
+     "he 335.9,-20.3 0.47 6.9"
+    ],
+    "on": []
+   },
+   "alone": false
+  }
+ },
+ "round:tractor and cart": {
+  "build": {
+   "r": "true farmtractor there true 0.5 u off 146 s, home true at 333,-88",
+   "s": 297.2,
+   "title": "Parking the 180 hp row-crop tractor with 3-point hitch and PTO at its bay",
+   "says": "The sprayer is too long to turn out of the farm's gate. It stays on the farm.",
+   "at": "330,-88",
+   "free": true,
+   "touch": {
+    "he": 0.26,
+    "veh": 1.73,
+    "other": 0,
+    "walked": 557,
+    "ev": [
+     "vehicle farm tool cart 306,-22 1.7 175.5",
+     "he 334.5,-22.7 0.2 5.3",
+     "vehicle farm tool cart 313.5,-22 0.03 43.5",
+     "he 319.8,-22 0.03 5.3",
+     "he 302.6,-24.9 0.03 3"
+    ],
+    "on": [
+     "farm tool cart | farmLane < farm | 307.99,0.22,-22 | 175.5 | 1.47",
+     "farm tool cart | farmLane < farm | 310.33,0.47,-22 | 166.2 | 0.23",
+     "he | farmImpl:cart < farm | 334.51,1.25,-22.68 | 5.3 | 0.2",
+     "farm tool cart | farmLane < farm | 305.98,0.09,-22 | 20.6 | 0.03"
+    ]
+   },
+   "alone": false
+  },
+  "main": {
+   "r": "false farmtractor there false 246.2 u off 30 s, home true at 333,-88",
+   "s": 45.3,
+   "title": "Parking the 180 hp row-crop tractor with 3-point hitch and PTO at its bay",
+   "says": "I can't get to NetNode from here, so I'll leave it for now.",
+   "at": "332,-85",
+   "free": true,
+   "touch": {
+    "he": 10.5,
+    "veh": 0,
+    "other": 0,
+    "walked": 43,
+    "ev": [
+     "he 332.3,-86.1 2.37 12.5",
+     "he 340.6,-81.8 2.3 12.5",
+     "he 332.2,-85.2 2.3 12.5",
+     "he 340.3,-79.4 2.23 12.5",
+     "he 330.5,-80.9 1.3 22.5"
+    ],
+    "on": [
+     "he | farmImpl:cart < farm | 330.59,1.19,-80.65 | 18.7 | 0.53",
+     "he | farmImpl:cart < farm | 329.74,1.19,-77.75 | 18.8 | 0.47",
+     "he | farmImpl:cart < farm | 328.76,0.93,-79.37 | 22.5 | 0.13",
+     "he | farmImpl:cart < farm | 328.82,1.17,-78.61 | 22.5 | 0.1"
+    ]
+   },
+   "alone": false
+  }
+ },
+ "round:farm tractor with plough": {
+  "build": {
+   "r": "true there true 0.4 u off 298 s, home true 0.0 u off 161 s",
+   "s": 459,
+   "title": "Parking the 180 hp row-crop tractor with 3-point hitch and PTO at its bay",
+   "says": "Out to the farm. There is work waiting.",
+   "at": "331,-86",
+   "free": true,
+   "touch": {
+    "he": 0,
+    "veh": 2.07,
+    "other": 0,
+    "walked": 882,
+    "ev": [
+     "vehicle farm tool plough 305.6,-20.9 2.07 57.6"
+    ],
+    "on": [
+     "farm tool plough | farmLane < farm | 309.41,0.36,-20.89 | 57.6 | 1.3",
+     "farm tool plough | farmLane < farm | 310.04,0.43,-20.89 | 31.9 | 0.47",
+     "farm tool plough | farmLane < farm | 305.96,0.09,-20.89 | 25.5 | 0.17",
+     "farm tool plough | farmLane < farm | 314.37,0.97,-20.89 | 38.8 | 0.13"
+    ]
+   },
+   "alone": false
+  },
+  "main": {
+   "r": "false there true 0.2 u off 299 s, home false 66.3 u off 312 s",
+   "s": 611.8,
+   "title": "Parking the 180 hp row-crop tractor with 3-point hitch and PTO at its bay",
+   "says": "The circuit board line on floor 2 needs a Heller reflow oven. I've asked for one at the Post Office.",
+   "at": "326,-25",
+   "free": true,
+   "touch": {
+    "he": 33.25,
+    "veh": 6.67,
+    "other": 0,
+    "walked": 1047,
+    "ev": [
+     "vehicle farm tool plough 304.8,-24.5 3.57 57.7",
+     "vehicle farm tool plough 324.9,-21.4 2.6 58.2",
+     "he 301.3,-25.5 2.37 12.5",
+     "he 328.2,-22.1 2.37 12.5",
+     "he 339.4,-19.8 2.33 12.5",
+     "he 300.8,-28.1 2.33 12.5"
+    ],
+    "on": [
+     "farm tool plough | farmFence < farm | 324.3,1.3,-21.59 | 58.2 | 2.13",
+     "farm tool plough | farmLane < farm | 309.07,0.32,-25.07 | 57.7 | 1.97",
+     "he | farmImpl:plough < farm | 326.28,1.23,-21.03 | 5.3 | 1.07",
+     "farm tool plough | farmFence < farm | 312.17,0.7,-23.89 | 32.2 | 0.77"
+    ]
+   },
+   "alone": false
+  }
+ },
+ "round:combine": {
+  "build": {
+   "r": "true combine there true 0.5 u off 227 s, home true at 428,-176",
+   "s": 438.7,
+   "title": "Parking the combine harvester, class 7 (rotary) at its bay",
+   "says": "The circuit board line on floor 2 needs a Heller reflow oven. I've asked for one at the Post Office.",
+   "at": "422,-175",
+   "free": true,
+   "touch": {
+    "he": 0,
+    "veh": 0,
+    "other": 0,
+    "walked": 966,
+    "ev": [],
+    "on": []
+   },
+   "alone": false
+  },
+  "main": {
+   "r": "true combine there true 0.2 u off 210 s, home true at 428,-176",
+   "s": 409.5,
+   "title": "Parking the combine harvester, class 7 (rotary) at its bay",
+   "says": "The circuit board line on floor 2 needs a Heller reflow oven. I've asked for one at the Post Office.",
+   "at": "422,-175",
+   "free": true,
+   "touch": {
+    "he": 35.62,
+    "veh": 0,
+    "other": 0,
+    "walked": 969,
+    "ev": [
+     "he 334.2,-20.9 3.23 12.5",
+     "he 305.5,-26 3.23 12.5",
+     "he 423.7,-175.4 3.2 12.5",
+     "he 97.2,-24.1 3.13 12.5",
+     "he 302.5,-25.6 3.13 12.5",
+     "he 296.3,-28.1 3.1 12.5"
+    ],
+    "on": []
+   },
+   "alone": false
+  }
+ },
+ "round:combine and header": {
+  "build": {
+   "r": "true combine there true 0.5 u off 459 s, home true at 428,-176",
+   "s": 674.6,
+   "title": "Parking the combine harvester, class 7 (rotary) at its bay",
+   "says": "I can't get to NetNode from here, so I'll leave it for now.",
+   "at": "422,-176",
+   "free": true,
+   "touch": {
+    "he": 0,
+    "veh": 0,
+    "other": 0,
+    "walked": 1862,
+    "ev": [],
+    "on": []
+   },
+   "alone": false
+  },
+  "main": {
+   "r": "true combine there true 0.3 u off 442 s, home true at 428,-176",
+   "s": 644,
+   "title": "Parking the combine harvester, class 7 (rotary) at its bay",
+   "says": "I can't get to NetNode from here, so I'll leave it for now.",
+   "at": "422,-175",
+   "free": true,
+   "touch": {
+    "he": 35.19,
+    "veh": 0,
+    "other": 0,
+    "walked": 1853,
+    "ev": [
+     "he 305.5,-26.5 3.2 12.5",
+     "he 423.7,-175.3 3.17 12.5",
+     "he 334,-21 3.17 12.5",
+     "he 296.3,-28.1 3.1 12.5",
+     "he 97.3,-24 3.1 12.5",
+     "he 344.8,-22.6 3.1 12.5"
+    ],
+    "on": [
+     "he | farmBuilding:shed < farm | 382.3,1.14,-121.82 | 6.9 | 0.07"
+    ]
+   },
+   "alone": false
+  }
+ },
+ "round:farm bigtractor": {
+  "build": {
+   "r": "true there true 0.4 u off 198 s, home true 0.0 u off 209 s",
+   "s": 406.9,
+   "title": "Parking the 450 hp four-wheel-drive articulated tractor at its bay",
+   "says": "The sprayer is too long to turn out of the farm's gate. It stays on the farm.",
+   "at": "347,-84",
+   "free": true,
+   "touch": {
+    "he": 2.1,
+    "veh": 0,
+    "other": 0,
+    "walked": 848,
+    "ev": [
+     "he 304.5,-22.4 2.1 5"
+    ],
+    "on": []
+   },
+   "alone": false
+  },
+  "main": {
+   "r": "still at it",
+   "s": 900,
+   "title": "A drive",
+   "says": "I can't get to NetNode from here, so I'll leave it for now.",
+   "at": "336,-25",
+   "free": false,
+   "touch": {
+    "he": 1.44,
+    "veh": 0,
+    "other": 0,
+    "walked": 1078,
+    "ev": [
+     "he 338.3,-24.4 0.27 5",
+     "he 338.3,-24.4 0.2 5",
+     "he 337.6,-23.7 0.2 5",
+     "he 337.5,-23.6 0.2 5",
+     "he 337.6,-23.7 0.2 5",
+     "he 337.5,-23.6 0.2 5"
+    ],
+    "on": []
+   },
+   "alone": false
+  }
+ },
+ "round:farm tractor with disc": {
+  "build": {
+   "r": "false there false 325.0 u off 248 s, home false 48.3 u off 105 s",
+   "s": 352.6,
+   "title": "Parking the 180 hp row-crop tractor with 3-point hitch and PTO at its bay",
+   "says": "The disc harrow is wider than the farm's gate. It stays on the farm.",
+   "at": "369,-59",
+   "free": true,
+   "touch": {
+    "he": 0,
+    "veh": 0,
+    "other": 0,
+    "walked": 420,
+    "ev": [],
+    "on": []
+   },
+   "alone": false
+  },
+  "main": {
+   "r": "not hitched: false",
+   "s": 85.9,
+   "title": "Parking the 180 hp row-crop tractor with 3-point hitch and PTO at its bay",
+   "says": "The circuit board line on floor 2 needs a Heller reflow oven. I've asked for one at the Post Office.",
+   "at": "327,-25",
+   "free": true,
+   "touch": {
+    "he": 4.5,
+    "veh": 53.1,
+    "other": 0,
+    "walked": 53,
+    "ev": [
+     "vehicle farm tool plough 325.5,-22.2 34.27 13.5",
+     "vehicle farm tool plough 325.5,-22.2 18.8 17.8",
+     "he 326.7,-21.8 2.3 12.5",
+     "he 327.6,-24.6 2.2 12.5",
+     "vehicle farm tool plough 324.9,-21.4 0.03 13.1"
+    ],
+    "on": [
+     "farm tool plough | farmFence < farm | 325.32,1.3,-22.16 | 13.5 | 51.97",
+     "farm tool plough | farmFence < farm | 324.82,1.3,-21.46 | 17.8 | 0.7",
+     "farm tool plough | farmFence < farm | 324.89,1.3,-21.36 | 13.1 | 0.5"
+    ]
+   },
+   "alone": false
+  }
+ },
+ "round:big tractor": {
+  "build": {
+   "r": "true farmbigtractor there true 0.4 u off 210 s, home true at 348,-88",
+   "s": 436.9,
+   "title": "Parking the 450 hp four-wheel-drive articulated tractor at its bay",
+   "says": "The circuit board line on floor 2 needs a Heller reflow oven. I've asked for one at the Post Office.",
+   "at": "349,-84",
+   "free": true,
+   "touch": {
+    "he": 2.13,
+    "veh": 0,
+    "other": 0,
+    "walked": 933,
+    "ev": [
+     "he 304.5,-21.4 2.13 5"
+    ],
+    "on": []
+   },
+   "alone": false
+  },
+  "main": {
+   "r": "still at it",
+   "s": 900,
+   "title": "A drive",
+   "says": "The circuit board line on floor 2 needs a Heller reflow oven. I've asked for one at the Post Office.",
+   "at": "337,-23",
+   "free": false,
+   "touch": {
+    "he": 1.3,
+    "veh": 0,
+    "other": 0,
+    "walked": 1076,
+    "ev": [
+     "he 339.4,-22.6 0.3 6.9",
+     "he 339,-22.4 0.2 5",
+     "he 338.2,-22.1 0.2 5",
+     "he 338.2,-22 0.2 5",
+     "he 338.2,-22.1 0.2 5",
+     "he 338.1,-22 0.2 5"
+    ],
+    "on": []
+   },
+   "alone": false
+  }
+ },
+ "round:tractor and plough": {
+  "build": {
+   "r": "true farmtractor there true 0.5 u off 147 s, home true at 333,-88",
+   "s": 308.3,
+   "title": "Parking the 180 hp row-crop tractor with 3-point hitch and PTO at its bay",
+   "says": "I can't get to NetNode from here, so I'll leave it for now.",
+   "at": "331,-86",
+   "free": true,
+   "touch": {
+    "he": 0,
+    "veh": 2.03,
+    "other": 0,
+    "walked": 687,
+    "ev": [
+     "vehicle farm tool plough 305.6,-20.9 2.03 56.9"
+    ],
+    "on": [
+     "farm tool plough | farmLane < farm | 309.43,0.36,-20.89 | 56.9 | 1.33",
+     "farm tool plough | farmLane < farm | 310.06,0.43,-20.89 | 31.3 | 0.4",
+     "farm tool plough | farmLane < farm | 305.97,0.09,-20.89 | 26.3 | 0.17",
+     "farm tool plough | farmLane < farm | 314.3,0.96,-20.89 | 41.7 | 0.13"
+    ]
+   },
+   "alone": false
+  },
+  "main": {
+   "r": "false farmtractor there false 257.7 u off 62 s, home true at 333,-88",
+   "s": 107.1,
+   "title": "Parking the 180 hp row-crop tractor with 3-point hitch and PTO at its bay",
+   "says": "I can't get to NetNode from here, so I'll leave it for now.",
+   "at": "331,-85",
+   "free": true,
+   "touch": {
+    "he": 9.17,
+    "veh": 0,
+    "other": 0,
+    "walked": 237,
+    "ev": [
+     "he 360,-30.1 2.3 12.5",
+     "he 359.3,-32.4 2.3 12.5",
+     "he 331,-85.5 2.3 12.5",
+     "he 330.9,-88.3 2.27 12.5"
+    ],
+    "on": []
+   },
+   "alone": false
+  }
+ },
+ "round:tractor and disc": {
+  "build": {
+   "r": "false farmtractor there false 242.0 u off 0 s, home false at 333,-88",
+   "s": 3,
+   "title": "Parking the 180 hp row-crop tractor with 3-point hitch and PTO at its bay",
+   "says": "The disc harrow is wider than the farm's gate. It stays on the farm.",
+   "at": "331,-86",
+   "free": true,
+   "touch": {
+    "he": 0,
+    "veh": 0,
+    "other": 0,
+    "walked": 0,
+    "ev": [],
+    "on": []
+   },
+   "alone": false
+  },
+  "main": {
+   "r": "false farmtractor there false 253.6 u off 27 s, home true at 334,-87",
+   "s": 55.8,
+   "title": "Parking the 180 hp row-crop tractor with 3-point hitch and PTO at its bay",
+   "says": "I can't get to NetNode from here, so I'll leave it for now.",
+   "at": "334,-90",
+   "free": true,
+   "touch": {
+    "he": 8.97,
+    "veh": 0,
+    "other": 0,
+    "walked": 45,
+    "ev": [
+     "he 333.3,-86 2.3 12.5",
+     "he 345.2,-79.6 2.3 12.5",
+     "he 334,-89.5 2.3 12.5",
+     "he 345.8,-81.9 2.07 12.5"
+    ],
+    "on": []
+   },
+   "alone": false
+  }
+ },
+ "round:tractor and drill": {
+  "build": {
+   "r": "false farmtractor there false 242.0 u off 0 s, home false at 333,-88",
+   "s": 3,
+   "title": "Parking the 180 hp row-crop tractor with 3-point hitch and PTO at its bay",
+   "says": "The seed drill is wider than the farm's gate. It stays on the farm.",
+   "at": "331,-86",
+   "free": true,
+   "touch": {
+    "he": 0,
+    "veh": 0,
+    "other": 0,
+    "walked": 0,
+    "ev": [],
+    "on": []
+   },
+   "alone": false
+  },
+  "main": {
+   "r": "false farmtractor there false 242.6 u off 14 s, home false at 334,-87",
+   "s": 16.9,
+   "title": "A drive",
+   "says": "I can't get to NetNode from here, so I'll leave it for now.",
+   "at": "334,-90",
+   "free": true,
+   "touch": {
+    "he": 4.63,
+    "veh": 0,
+    "other": 0,
+    "walked": 13,
+    "ev": [
+     "he 332.6,-87.6 2.33 12.5",
+     "he 334.3,-89.7 2.3 12.5"
+    ],
+    "on": []
+   },
+   "alone": false
+  }
+ },
+ "round:farm combine": {
+  "build": {
+   "r": "true there true 0.5 u off 227 s, home true 0.4 u off 212 s",
+   "s": 438.7,
+   "title": "Parking the combine harvester, class 7 (rotary) at its bay",
+   "says": "The sprayer is too long to turn out of the farm's gate. It stays on the farm.",
+   "at": "422,-176",
+   "free": true,
+   "touch": {
+    "he": 0,
+    "veh": 0,
+    "other": 0,
+    "walked": 970,
+    "ev": [],
+    "on": []
+   },
+   "alone": false
+  },
+  "main": {
+   "r": "true there true 0.2 u off 205 s, home true 0.4 u off 200 s",
+   "s": 405.3,
+   "title": "Parking the combine harvester, class 7 (rotary) at its bay",
+   "says": "The circuit board line on floor 2 needs a Heller reflow oven. I've asked for one at the Post Office.",
+   "at": "422,-175",
+   "free": true,
+   "touch": {
+    "he": 35.64,
+    "veh": 0,
+    "other": 0,
+    "walked": 951,
+    "ev": [
+     "he 423.7,-175.3 3.17 12.5",
+     "he 333.6,-21.3 3.17 12.5",
+     "he 305.5,-25.2 3.17 12.5",
+     "he 332.8,-18.4 3.13 12.5",
+     "he 97.2,-24.1 3.13 12.5",
+     "he 302.5,-24.8 3.13 12.5"
+    ],
+    "on": []
+   },
+   "alone": false
+  }
+ },
+ "round:farm tractor with drill": {
+  "build": {
+   "r": "not hitched: false",
+   "s": 313.9,
+   "title": "Parking the 180 hp row-crop tractor with 3-point hitch and PTO at its bay",
+   "says": "The disc harrow is wider than the farm's gate. It stays on the farm.",
+   "at": "384,-53",
+   "free": true,
+   "touch": {
+    "he": 0,
+    "veh": 0,
+    "other": 0,
+    "walked": 368,
+    "ev": [],
+    "on": []
+   },
+   "alone": false
+  },
+  "main": {
+   "r": "not hitched: false",
+   "s": 133.5,
+   "title": "Parking the 180 hp row-crop tractor with 3-point hitch and PTO at its bay",
+   "says": "The circuit board line on floor 2 needs a Heller reflow oven. I've asked for one at the Post Office.",
+   "at": "327,-25",
+   "free": true,
+   "touch": {
+    "he": 4.6,
+    "veh": 83.26,
+    "other": 0,
+    "walked": 80,
+    "ev": [
+     "vehicle farm tool plough 325.4,-22.2 34.13 13.7",
+     "vehicle farm tool plough 325.5,-22.2 16.47 13.5",
+     "vehicle farm tool plough 325.5,-22.2 16.33 13.5",
+     "vehicle farm tool plough 325.5,-22.2 16.33 13.5",
+     "he 327.3,-22.2 2.3 12.5",
+     "he 327.4,-24.6 2.3 12.5"
+    ],
+    "on": [
+     "farm tool plough | farmFence < farm | 325.31,1.3,-22.16 | 13.7 | 83.27"
+    ]
+   },
+   "alone": false
+  }
+ },
+ "round:farm tractor with spreader": {
+  "build": {
+   "r": "true there true 0.5 u off 250 s, home true 0.0 u off 134 s",
+   "s": 383.9,
+   "title": "Parking the 180 hp row-crop tractor with 3-point hitch and PTO at its bay",
+   "says": "Out to the farm. There is work waiting.",
+   "at": "330,-88",
+   "free": true,
+   "touch": {
+    "he": 0.07,
+    "veh": 0,
+    "other": 0,
+    "walked": 627,
+    "ev": [
+     "he 333.6,-27.5 0.07 4.4"
+    ],
+    "on": [
+     "he | farmImpl:spreader < farm | 333.59,0.91,-27.49 | 4.4 | 0.07"
+    ]
+   },
+   "alone": false
+  },
+  "main": {
+   "r": "true there true 0.5 u off 230 s, home true 0.2 u off 108 s",
+   "s": 338.7,
+   "title": "Parking the 180 hp row-crop tractor with 3-point hitch and PTO at its bay",
+   "says": "The circuit board line on floor 2 needs a Heller reflow oven. I've asked for one at the Post Office.",
+   "at": "330,-86",
+   "free": true,
+   "touch": {
+    "he": 31.83,
+    "veh": 0,
+    "other": 0,
+    "walked": 620,
+    "ev": [
+     "he 302.2,-25.5 2.4 12.5",
+     "he 337,-27 2.37 12.5",
+     "he 339.4,-22 2.37 12.5",
+     "he 300.3,-22.4 2.33 12.5",
+     "he 102.3,-21.9 2.33 12.5",
+     "he 330.9,-88.3 2.3 12.5"
+    ],
+    "on": []
+   },
+   "alone": false
+  }
+ },
+ "round:farm compact with cultivator": {
+  "build": {
+   "r": "true there true 0.5 u off 269 s, home true 0.0 u off 167 s",
+   "s": 436.8,
+   "title": "Parking the 55 hp compact utility tractor with front loader and 3-point hitch at",
+   "says": "Out to the farm. There is work waiting.",
+   "at": "338,-160",
+   "free": true,
+   "touch": {
+    "he": 0,
+    "veh": 0,
+    "other": 0,
+    "walked": 883,
+    "ev": [],
+    "on": []
+   },
+   "alone": false
+  },
+  "main": {
+   "r": "false there false 248.6 u off 135 s, home false 70.2 u off 3 s",
+   "s": 137.8,
+   "title": "Parking the 55 hp compact utility tractor with front loader and 3-point hitch at",
+   "says": "The circuit board line on floor 2 needs a Heller reflow oven. I've asked for one at the Post Office.",
+   "at": "339,-94",
+   "free": true,
+   "touch": {
+    "he": 4.13,
+    "veh": 0,
+    "other": 0,
+    "walked": 152,
+    "ev": [
+     "he 342.7,-128.1 1.4 12.5",
+     "he 339,-93.7 1.37 12.5",
+     "he 337.8,-162 0.73 12.5",
+     "he 339,-93.6 0.63 12.5"
+    ],
+    "on": []
+   },
+   "alone": false
+  }
+ },
+ "round:farm tractor with sprayer": {
+  "build": {
+   "r": "not hitched: false",
+   "s": 314.2,
+   "title": "Parking the 180 hp row-crop tractor with 3-point hitch and PTO at its bay",
+   "says": "The disc harrow is wider than the farm's gate. It stays on the farm.",
+   "at": "383,-53",
+   "free": true,
+   "touch": {
+    "he": 0,
+    "veh": 0,
+    "other": 0,
+    "walked": 383,
+    "ev": [],
+    "on": []
+   },
+   "alone": false
+  },
+  "main": {
+   "r": "not hitched: false",
+   "s": 32.5,
+   "title": "Parking the 180 hp row-crop tractor with 3-point hitch and PTO at its bay",
+   "says": "The circuit board line on floor 2 needs a Heller reflow oven. I've asked for one at the Post Office.",
+   "at": "327,-25",
+   "free": true,
+   "touch": {
+    "he": 4.53,
+    "veh": 17.4,
+    "other": 0,
+    "walked": 21,
+    "ev": [
+     "vehicle farm tool plough 325.4,-22.2 17.4 13.5",
+     "he 327.2,-22.2 2.3 12.5",
+     "he 327.5,-24.6 2.23 12.5"
+    ],
+    "on": [
+     "farm tool plough | farmFence < farm | 325.32,1.3,-22.16 | 13.5 | 17.4"
+    ]
+   },
+   "alone": false
+  }
+ },
+ "round:farm tractor with rake": {
+  "build": {
+   "r": "false there false 294.4 u off 127 s, home false 16.5 u off 356 s",
+   "s": 483.2,
+   "title": "Parking the 180 hp row-crop tractor with 3-point hitch and PTO at its bay",
+   "says": "The wheel rake is wider than the farm's gate. It stays on the farm.",
+   "at": "348,-77",
+   "free": true,
+   "touch": {
+    "he": 0,
+    "veh": 0,
+    "other": 0,
+    "walked": 772,
+    "ev": [],
+    "on": []
+   },
+   "alone": false
+  },
+  "main": {
+   "r": "false there false 226.0 u off 805 s, home false 63.0 u off 45 s",
+   "s": 849.2,
+   "title": "Parking the 180 hp row-crop tractor with 3-point hitch and PTO at its bay",
+   "says": "The circuit board line on floor 2 needs a Heller reflow oven. I've asked for one at the Post Office.",
+   "at": "365,-36",
+   "free": true,
+   "touch": {
+    "he": 41.33,
+    "veh": 0.27,
+    "other": 0,
+    "walked": 1053,
+    "ev": [
+     "he 327.6,-19.5 4.57 12.5",
+     "he 332.3,-24.5 2.37 12.5",
+     "he 338.4,-21.7 2.33 12.5",
+     "he 332.5,-24.9 2.33 12.5",
+     "he 326,-21.9 2.33 12.5",
+     "he 330.9,-88.3 2.3 12.5"
+    ],
+    "on": [
+     "A 180 hp row-crop tractor with 3-point hitch and PTO | farmFence < farm | 323.94,1.3,-22 | 16.5 | 0.27"
+    ]
+   },
+   "alone": false
+  }
+ },
+ "round:farm compact with digger": {
+  "build": {
+   "r": "true there true 0.5 u off 296 s, home true 0.0 u off 169 s",
+   "s": 464.5,
+   "title": "Parking the 55 hp compact utility tractor with front loader and 3-point hitch at",
+   "says": "Out to the farm. There is work waiting.",
+   "at": "338,-160",
+   "free": true,
+   "touch": {
+    "he": 0,
+    "veh": 0,
+    "other": 0,
+    "walked": 850,
+    "ev": [],
+    "on": []
+   },
+   "alone": false
+  },
+  "main": {
+   "r": "not hitched: false",
+   "s": 5.8,
+   "title": "Parking the 55 hp compact utility tractor with front loader and 3-point hitch at",
+   "says": "The circuit board line on floor 2 needs a Heller reflow oven. I've asked for one at the Post Office.",
+   "at": "339,-94",
+   "free": true,
+   "touch": {
+    "he": 1.36,
+    "veh": 0,
+    "other": 0,
+    "walked": 3,
+    "ev": [
+     "he 337.6,-92.8 0.73 12.5",
+     "he 339,-93.7 0.63 12.5"
+    ],
+    "on": []
+   },
+   "alone": false
+  }
+ },
+ "round:farm combine with header": {
+  "build": {
+   "r": "true there true 0.5 u off 409 s, home true 0.4 u off 210 s",
+   "s": 618.7,
+   "title": "Parking the combine harvester, class 7 (rotary) at its bay",
+   "says": "Out to the farm. There is work waiting.",
+   "at": "422,-176",
+   "free": true,
+   "touch": {
+    "he": 0,
+    "veh": 0,
+    "other": 0,
+    "walked": 1127,
+    "ev": [],
+    "on": []
+   },
+   "alone": false
+  },
+  "main": {
+   "r": "true there true 0.3 u off 379 s, home true 0.2 u off 202 s",
+   "s": 580.5,
+   "title": "Parking the combine harvester, class 7 (rotary) at its bay",
+   "says": "The circuit board line on floor 2 needs a Heller reflow oven. I've asked for one at the Post Office.",
+   "at": "422,-175",
+   "free": true,
+   "touch": {
+    "he": 45.91,
+    "veh": 0,
+    "other": 0,
+    "walked": 1125,
+    "ev": [
+     "he 420.2,-175.3 5.67 12.5",
+     "he 333.9,-21 3.2 12.5",
+     "he 305.4,-26.6 3.2 12.5",
+     "he 423.7,-175.3 3.17 12.5",
+     "he 296.2,-28.2 3.1 12.5",
+     "he 97.3,-23.9 3.1 12.5"
+    ],
+    "on": []
+   },
+   "alone": false
+  }
+ },
+ "trip:farm tractor to anywhere": {
+  "build": {
+   "r": "true",
+   "s": 302.2,
+   "title": "Bringing the 180 hp row-crop tractor with 3-point hitch and pto home",
+   "says": "This is as near as the 180 hp row-crop tractor with 3-point hitch and pto goes. Good enough for a look round.",
+   "at": "332,-91",
+   "free": true,
+   "touch": {
+    "he": 0.03,
+    "veh": 0,
+    "other": 0,
+    "walked": 678,
+    "ev": [
+     "he 302.7,-25.2 0.03 3.1"
+    ],
+    "on": []
+   },
+   "alone": false
+  },
+  "main": {
+   "r": "true",
+   "s": 355.9,
+   "title": "Bringing the 180 hp row-crop tractor with 3-point hitch and pto home",
+   "says": "This is as near as the 180 hp row-crop tractor with 3-point hitch and pto goes. Good enough for a look round.",
+   "at": "331,-91",
+   "free": true,
+   "touch": {
+    "he": 27.13,
+    "veh": 0.3,
+    "other": 0,
+    "walked": 784,
+    "ev": [
+     "he 301.7,-23.5 2.37 12.5",
+     "he 331,-88.3 2.33 12.5",
+     "he 339.1,-22.1 2.33 12.5",
+     "he 339.5,-24 2.3 12.5",
+     "he 301.2,-27.2 2.3 12.5",
+     "he 70.7,-26.4 2.3 12.5"
+    ],
+    "on": [
+     "A 180 hp row-crop tractor with 3-point hitch and PTO | signLamp sign_lamp_metal < signLamps | 277.52,0.09,-27.08 | 81.6 | 0.23",
+     "A 180 hp row-crop tractor with 3-point hitch and PTO | signLamp sign_lamp_lens < signLamps | 277.52,0.09,-27.08 | 11.2 | 0.2",
+     "A 180 hp row-crop tractor with 3-point hitch and PTO | signLamp sign_lamp_lens < signLamps | 278.23,0.09,-27.1 | 10.5 | 0.07",
+     "A 180 hp row-crop tractor with 3-point hitch and PTO | signLamp sign_lamp_metal < signLamps | 278.23,0.09,-27.1 | 36.4 | 0.07"
+    ]
+   },
+   "alone": false
+  }
+ },
+ "trip:farm bigtractor to lake": {
+  "build": {
+   "r": "cannot",
+   "s": 0,
+   "title": "Bringing the 180 hp row-crop tractor with 3-point hitch and pto home",
+   "says": "I'd like to go out on the lake, but the 450 hp four-wheel-drive articulated tractor can't get there: it's for fields and the lane; too wide ",
+   "at": "332,-91",
+   "free": true,
+   "touch": {
+    "he": 0,
+    "veh": 0,
+    "other": 0,
+    "walked": 0,
+    "ev": [],
+    "on": []
+   },
+   "alone": false
+  },
+  "main": {
+   "r": "cannot",
+   "s": 0,
+   "title": "Bringing the 180 hp row-crop tractor with 3-point hitch and pto home",
+   "says": "I'd like to go out on the lake, but the 450 hp four-wheel-drive articulated tractor can't get there: it's for fields and the lane; too wide ",
+   "at": "331,-91",
+   "free": true,
+   "touch": {
+    "he": 0,
+    "veh": 0,
+    "other": 0,
+    "walked": 0,
+    "ev": [],
+    "on": []
+   },
+   "alone": false
+  }
+ },
+ "round:farm tractor with baler": {
+  "build": {
+   "r": "not hitched: false",
+   "s": 66.2,
+   "title": "Parking the 180 hp row-crop tractor with 3-point hitch and PTO at its bay",
+   "says": "The wheel rake is wider than the farm's gate. It stays on the farm.",
+   "at": "361,-85",
+   "free": true,
+   "touch": {
+    "he": 0,
+    "veh": 0,
+    "other": 0,
+    "walked": 22,
+    "ev": [],
+    "on": []
+   },
+   "alone": false
+  },
+  "main": {
+   "r": "not hitched: false",
+   "s": 308,
+   "title": "Parking the 180 hp row-crop tractor with 3-point hitch and PTO at its bay",
+   "says": "The circuit board line on floor 2 needs a Heller reflow oven. I've asked for one at the Post Office.",
+   "at": "365,-36",
+   "free": true,
+   "touch": {
+    "he": 4.4,
+    "veh": 0,
+    "other": 0,
+    "walked": 389,
+    "ev": [
+     "he 367.6,-34.9 2.3 12.5",
+     "he 365.9,-36 2.1 12.5"
+    ],
+    "on": []
+   },
+   "alone": false
+  }
+ },
+ "round:farm tractor with cart": {
+  "build": {
+   "r": "false there true 0.6 u off 276 s, home true 25.1 u off 147 s",
+   "s": 423.1,
+   "title": "Parking the 180 hp row-crop tractor with 3-point hitch and PTO at its bay",
+   "says": "Out to the farm. There is work waiting.",
+   "at": "330,-88",
+   "free": true,
+   "touch": {
+    "he": 0.14,
+    "veh": 3.06,
+    "other": 0,
+    "walked": 691,
+    "ev": [
+     "vehicle farm tool cart 305.8,-21 3.03 192.2",
+     "he 302.3,-25.2 0.07 3.4",
+     "he 334.5,-22.7 0.07 4",
+     "vehicle farm tool cart 313.7,-22 0.03 39"
+    ],
+    "on": [
+     "farm tool cart | farmLane < farm | 306.99,0.14,-21.33 | 191.3 | 2.63",
+     "farm tool cart | farmLane < farm | 310.68,0.51,-22 | 192.2 | 0.33",
+     "farm tool cart | farmLane < farm | 305.99,0.09,-21 | 33.8 | 0.1",
+     "he | farmImpl:cart < farm | 334.51,1.25,-22.74 | 4 | 0.07"
+    ]
+   },
+   "alone": false
+  },
+  "main": {
+   "r": "false there true 0.2 u off 264 s, home true 27.3 u off 119 s",
+   "s": 383.5,
+   "title": "Parking the 180 hp row-crop tractor with 3-point hitch and PTO at its bay",
+   "says": "The circuit board line on floor 2 needs a Heller reflow oven. I've asked for one at the Post Office.",
+   "at": "329,-86",
+   "free": true,
+   "touch": {
+    "he": 37.54,
+    "veh": 1.8,
+    "other": 0,
+    "walked": 713,
+    "ev": [
+     "he 424.6,-178 3.07 12.5",
+     "he 422.6,-175.7 2.67 12.5",
+     "he 332.8,-27.5 2.37 12.5",
+     "he 300.8,-23.4 2.37 12.5",
+     "he 339.5,-22 2.37 12.5",
+     "he 339.4,-59.5 2.33 12.5"
+    ],
+    "on": [
+     "farm tool cart | farmLane < farm | 308.72,0.28,-22.28 | 192.7 | 1.47",
+     "farm tool cart | farmLane < farm | 310.42,0.48,-22.19 | 180.6 | 0.3",
+     "farm tool cart | farmLane < farm | 305.99,0.09,-22.44 | 3.3 | 0.03"
+    ]
+   },
+   "alone": false
+  }
+ },
+ "trip:farm bigtractor to anywhere": {
+  "build": {
+   "r": "true",
+   "s": 388.3,
+   "title": "Bringing the 450 hp four-wheel-drive articulated tractor home",
+   "says": "This is as near as the 450 hp four-wheel-drive articulated tractor goes. Good enough for a look round.",
+   "at": "348,-93",
+   "free": true,
+   "touch": {
+    "he": 0,
+    "veh": 0,
+    "other": 0,
+    "walked": 760,
+    "ev": [],
+    "on": []
+   },
+   "alone": false
+  },
+  "main": {
+   "r": "still at it",
+   "s": 900,
+   "title": "Driving the 450 hp four-wheel-drive articulated tractor the meadow",
+   "says": "I'd like to go out on the lake, but the 450 hp four-wheel-drive articulated tractor can't get there: it's for fields and the lane; too wide ",
+   "at": "336,-25",
+   "free": false,
+   "touch": {
+    "he": 1.3,
+    "veh": 0,
+    "other": 0,
+    "walked": 1073,
+    "ev": [
+     "he 338.5,-24.6 0.3 6.9",
+     "he 338.4,-24.9 0.2 5",
+     "he 338.5,-24.7 0.2 5",
+     "he 338.2,-24.3 0.2 5",
+     "he 338.2,-24.3 0.2 5",
+     "he 337.8,-23.9 0.2 5"
+    ],
+    "on": []
+   },
+   "alone": false
+  }
+ },
+ "trip:farm combine to lake": {
+  "build": {
+   "r": "cannot",
+   "s": 0,
+   "title": "Bringing the 450 hp four-wheel-drive articulated tractor home",
+   "says": "I'd like to go out on the lake, but the combine harvester, class 7 (rotary) can't get there: it's for fields and the farm roads; header off ",
+   "at": "348,-93",
+   "free": true,
+   "touch": {
+    "he": 0,
+    "veh": 0,
+    "other": 0,
+    "walked": 0,
+    "ev": [],
+    "on": []
+   },
+   "alone": false
+  },
+  "main": {
+   "r": "cannot",
+   "s": 0,
+   "title": "First Day Awake",
+   "says": "I'd like to go out on the lake, but the combine harvester, class 7 (rotary) can't get there: it's for fields and the farm roads; header off ",
+   "at": "384,-86",
+   "free": true,
+   "touch": {
+    "he": 0,
+    "veh": 0,
+    "other": 0,
+    "walked": 0,
+    "ev": [],
+    "on": []
+   },
+   "alone": false
+  }
+ },
+ "round:farm tractor with squarebaler": {
+  "build": {
+   "r": "not hitched: false",
+   "s": 38.2,
+   "title": "Parking the 180 hp row-crop tractor with 3-point hitch and PTO at its bay",
+   "says": "The wheel rake is wider than the farm's gate. It stays on the farm.",
+   "at": "361,-85",
+   "free": true,
+   "touch": {
+    "he": 0,
+    "veh": 0,
+    "other": 0,
+    "walked": 6,
+    "ev": [],
+    "on": []
+   },
+   "alone": false
+  },
+  "main": {
+   "r": "false there false 257.4 u off 223 s, home true 63.5 u off 43 s",
+   "s": 265.8,
+   "title": "Parking the 180 hp row-crop tractor with 3-point hitch and PTO at its bay",
+   "says": "The circuit board line on floor 2 needs a Heller reflow oven. I've asked for one at the Post Office.",
+   "at": "331,-85",
+   "free": true,
+   "touch": {
+    "he": 13.73,
+    "veh": 0,
+    "other": 0,
+    "walked": 325,
+    "ev": [
+     "he 367.5,-34.3 2.3 12.5",
+     "he 351.9,-73.7 2.3 12.5",
+     "he 359.7,-29.5 2.3 12.5",
+     "he 359,-31.8 2.3 12.5",
+     "he 330.8,-85.8 2.3 12.5",
+     "he 349.5,-74 2.23 12.5"
+    ],
+    "on": []
+   },
+   "alone": false
+  }
+ },
+ "round:farm compact with tiller": {
+  "build": {
+   "r": "true there true 0.5 u off 367 s, home true 0.0 u off 155 s",
+   "s": 522.4,
+   "title": "Parking the 55 hp compact utility tractor with front loader and 3-point hitch at",
+   "says": "Out to the farm. There is work waiting.",
+   "at": "338,-160",
+   "free": true,
+   "touch": {
+    "he": 0,
+    "veh": 0,
+    "other": 0,
+    "walked": 904,
+    "ev": [],
+    "on": []
+   },
+   "alone": false
+  },
+  "main": {
+   "r": "false there false 266.9 u off 306 s, home true 1.4 u off 53 s",
+   "s": 358.9,
+   "title": "Parking the 55 hp compact utility tractor with front loader and 3-point hitch at",
+   "says": "The circuit board line on floor 2 needs a Heller reflow oven. I've asked for one at the Post Office.",
+   "at": "337,-165",
+   "free": true,
+   "touch": {
+    "he": 8.6,
+    "veh": 0.17,
+    "other": 0,
+    "walked": 516,
+    "ev": [
+     "he 332.3,-85.9 2.3 12.5",
+     "he 329,-59.7 2.23 12.5",
+     "he 353.6,-128.1 1.37 12.5",
+     "he 337.8,-162 0.77 12.5",
+     "he 367.6,-38.3 0.73 12.5",
+     "he 368.1,-36.7 0.6 12.5"
+    ],
+    "on": [
+     "A 55 hp compact utility tractor with front loader and 3-point hitch | farmBuilding:farmhouse < farm | 366.41,1.3,-37.59 | 58.1 | 0.13",
+     "A 55 hp compact utility tractor with front loader and 3-point hitch | farmBuilding:farmhouse < farm | 367.11,1.3,-38.01 | 5.6 | 0.03"
+    ]
+   },
+   "alone": false
+  }
+ },
+ "trip:farm combine to anywhere": {
+  "build": {
+   "r": "true",
+   "s": 450.9,
+   "title": "Bringing the combine harvester, class 7 (rotary) home",
+   "says": "This is as near as the combine harvester, class 7 (rotary) goes. Good enough for a look round.",
+   "at": "423,-172",
+   "free": true,
+   "touch": {
+    "he": 0,
+    "veh": 0.2,
+    "other": 0,
+    "walked": 985,
+    "ev": [
+     "vehicle A combine harvester, class 7 (rotary) 136.3,-22 0.2 73.5"
+    ],
+    "on": [
+     "A combine harvester, class 7 (rotary) | plant-barrier < aggregatePlant | 136.84,0.1,-22 | 37.6 | 0.17",
+     "A combine harvester, class 7 (rotary) | plant-barrier < aggregatePlant | 138.89,0.09,-22 | 73.5 | 0.03"
+    ]
+   },
+   "alone": false
+  },
+  "main": {
+   "r": "true",
+   "s": 409.4,
+   "title": "Bringing the combine harvester, class 7 (rotary) home",
+   "says": "This is as near as the combine harvester, class 7 (rotary) goes. Good enough for a look round.",
+   "at": "424,-172",
+   "free": true,
+   "touch": {
+    "he": 35.08,
+    "veh": 0,
+    "other": 0,
+    "walked": 876,
+    "ev": [
+     "he 334.1,-20.9 3.2 12.5",
+     "he 306.2,-26 3.2 12.5",
+     "he 423.7,-175.3 3.17 12.5",
+     "he 296.3,-28.1 3.1 12.5",
+     "he 304.5,-28.4 3.1 12.5",
+     "he 345,-22.6 3.1 12.5"
+    ],
+    "on": []
+   },
+   "alone": false
+  }
+ },
+ "trip:farm truck to lake": {
+  "build": {
+   "r": "cannot",
+   "s": 0,
+   "title": "First Day Awake",
+   "says": "I'd like to go out on the lake, but the tandem-axle grain truck with a 20 ft box and roll tarp can't get there: it's for roads, the lane and",
+   "at": "384,-86",
+   "free": true,
+   "touch": {
+    "he": 0,
+    "veh": 0,
+    "other": 0,
+    "walked": 0,
+    "ev": [],
+    "on": []
+   },
+   "alone": false
+  },
+  "main": {
+   "r": "cannot",
+   "s": 0,
+   "title": "First Day Awake",
+   "says": "I'd like to go out on the lake, but the tandem-axle grain truck with a 20 ft box and roll tarp can't get there: it's for roads, the lane and",
+   "at": "384,-86",
+   "free": true,
+   "touch": {
+    "he": 0,
+    "veh": 0,
+    "other": 0,
+    "walked": 0,
+    "ev": [],
+    "on": []
+   },
+   "alone": false
+  }
+ },
+ "round:farm compact with balewagon": {
+  "build": {
+   "r": "not hitched: false",
+   "s": 32.7,
+   "title": "Parking the 180 hp row-crop tractor with 3-point hitch and PTO at its bay",
+   "says": "The wheel rake is wider than the farm's gate. It stays on the farm.",
+   "at": "358,-84",
+   "after": "never free again",
+   "free": false,
+   "touch": {
+    "he": 0,
+    "veh": 0,
+    "other": 0,
+    "walked": 3,
+    "ev": [],
+    "on": []
+   },
+   "alone": false
+  },
+  "main": {
+   "r": "false there false 272.6 u off 216 s, home false 98.0 u off 43 s",
+   "s": 258.8,
+   "title": "Parking the 55 hp compact utility tractor with front loader and 3-point hitch at",
+   "says": "The circuit board line on floor 2 needs a Heller reflow oven. I've asked for one at the Post Office.",
+   "at": "422,-109",
+   "free": true,
+   "touch": {
+    "he": 8.63,
+    "veh": 2.9,
+    "other": 0,
+    "walked": 321,
+    "ev": [
+     "vehicle farm tool balewagon 425,-109.5 2.9 218.6",
+     "he 333.2,-86.2 2.3 12.5",
+     "he 349.5,-78 2.23 12.5",
+     "he 363.2,-73.2 1.37 12.5",
+     "he 337.8,-162 0.77 12.5",
+     "he 366.3,-80.6 0.73 12.5"
+    ],
+    "on": [
+     "farm tool balewagon | farmBuilding:milkhouse < farm | 425.55,1.3,-109.82 | 216.8 | 1.67",
+     "farm tool balewagon | farmBuilding:milkhouse < farm | 424.36,1.3,-110.26 | 218.6 | 1.2",
+     "farm tool balewagon | farmBuilding:milkhouse < farm | 425.65,1.3,-109.79 | 216.3 | 0.4",
+     "farm tool balewagon | farmBuilding:milkhouse < farm | 425.55,1.3,-109.82 | 215.8 | 0.2"
+    ]
+   },
+   "alone": false
+  }
+ },
+ "round:farm compact with planter": {
+  "build": {
+   "r": "true there true 0.4 u off 282 s, home true 0.0 u off 150 s",
+   "s": 432.1,
+   "title": "Parking the 55 hp compact utility tractor with front loader and 3-point hitch at",
+   "says": "Out to the farm. There is work waiting.",
+   "at": "338,-160",
+   "free": true,
+   "touch": {
+    "he": 0,
+    "veh": 0,
+    "other": 0,
+    "walked": 733,
+    "ev": [],
+    "on": []
+   },
+   "alone": false
+  },
+  "main": {
+   "r": "false there false 268.0 u off 172 s, home true 0.4 u off 54 s",
+   "s": 225.4,
+   "title": "Parking the 55 hp compact utility tractor with front loader and 3-point hitch at",
+   "says": "The circuit board line on floor 2 needs a Heller reflow oven. I've asked for one at the Post Office.",
+   "at": "337,-165",
+   "free": true,
+   "touch": {
+    "he": 4.03,
+    "veh": 0.37,
+    "other": 0,
+    "walked": 296,
+    "ev": [
+     "he 337.4,-128.1 1.37 12.5",
+     "he 336.5,-162.7 0.73 12.5",
+     "he 368.7,-38.9 0.73 12.5",
+     "he 369.1,-37.3 0.6 12.5",
+     "he 337.2,-164.3 0.6 12.5",
+     "vehicle A 55 hp compact utility tractor with front loader and 3-point hitch 366.6,-37.7 0.2 7.8"
+    ],
+    "on": [
+     "A 55 hp compact utility tractor with front loader and 3-point hitch | farmBuilding:farmhouse < farm | 366.37,1.3,-37.6 | 61.6 | 0.33",
+     "A 55 hp compact utility tractor with front loader and 3-point hitch | farmBuilding:farmhouse < farm | 367.1,1.3,-38.02 | 7.8 | 0.03"
+    ]
+   },
+   "alone": false
+  }
+ },
+ "trip:farm truck to anywhere": {
+  "build": {
+   "r": "true",
+   "s": 289,
+   "title": "Bringing the tandem-axle grain truck with a 20 ft box and roll tarp home",
+   "says": "This is as near as the tandem-axle grain truck with a 20 ft box and roll tarp goes. Good enough for a look round.",
+   "at": "376,-90",
+   "free": true,
+   "touch": {
+    "he": 0,
+    "veh": 0,
+    "other": 0,
+    "walked": 686,
+    "ev": [],
+    "on": []
+   },
+   "alone": false
+  },
+  "main": {
+   "r": "true",
+   "s": 264.9,
+   "title": "Bringing the tandem-axle grain truck with a 20 ft box and roll tarp home",
+   "says": "This is as near as the tandem-axle grain truck with a 20 ft box and roll tarp goes. Good enough for a look round.",
+   "at": "378,-92",
+   "free": true,
+   "touch": {
+    "he": 5.68,
+    "veh": 0,
+    "other": 0,
+    "walked": 590,
+    "ev": [
+     "he 307,-27.6 0.7 6.9",
+     "he 306.9,-27.6 0.6 6.9",
+     "he 335.5,-20.2 0.53 6.9",
+     "he 295.6,-26.8 0.5 6.9",
+     "he 343.9,-24.1 0.5 6.9",
+     "he 377.4,-90.3 0.47 6.9"
+    ],
+    "on": []
+   },
+   "alone": false
+  }
+ },
+ "trip:farm compact to lake": {
+  "build": {
+   "r": "cannot",
+   "s": 0,
+   "title": "Bringing the tandem-axle grain truck with a 20 ft box and roll tarp home",
+   "says": "I'd like to go out on the lake, but the 55 hp compact utility tractor with front loader and 3-point hitch can't get there: it's for orchard ",
+   "at": "376,-90",
+   "free": true,
+   "touch": {
+    "he": 0,
+    "veh": 0,
+    "other": 0,
+    "walked": 0,
+    "ev": [],
+    "on": []
+   },
+   "alone": false
+  },
+  "main": {
+   "r": "cannot",
+   "s": 0,
+   "title": "Bringing the tandem-axle grain truck with a 20 ft box and roll tarp home",
+   "says": "I'd like to go out on the lake, but the 55 hp compact utility tractor with front loader and 3-point hitch can't get there: it's for orchard ",
+   "at": "378,-92",
+   "free": true,
+   "touch": {
+    "he": 0,
+    "veh": 0,
+    "other": 0,
+    "walked": 0,
+    "ev": [],
+    "on": []
+   },
+   "alone": false
+  }
+ },
+ "trip:farm tractor to lake": {
+  "build": {
+   "r": "cannot",
+   "s": 0,
+   "title": "First Day Awake",
+   "says": "I'd like to go out on the lake, but the 180 hp row-crop tractor with 3-point hitch and PTO can't get there: it's for fields, farm roads and ",
+   "at": "384,-86",
+   "free": true,
+   "touch": {
+    "he": 0,
+    "veh": 0,
+    "other": 0,
+    "walked": 0,
+    "ev": [],
+    "on": []
+   },
+   "alone": false
+  },
+  "main": {
+   "r": "cannot",
+   "s": 0,
+   "title": "Parking the 55 hp compact utility tractor with front loader and 3-point hitch at",
+   "says": "I'd like to go out on the lake, but the 180 hp row-crop tractor with 3-point hitch and PTO can't get there: it's for fields, farm roads and ",
+   "at": "422,-109",
+   "free": true,
+   "touch": {
+    "he": 0,
+    "veh": 0,
+    "other": 0,
+    "walked": 0,
+    "ev": [],
+    "on": []
+   },
+   "alone": false
+  }
+ },
+ "round:farm compact with airblast": {
+  "build": {
+   "r": "false there true 0.5 u off 316 s, home false 71.0 u off 207 s",
+   "s": 523.4,
+   "title": "Parking the 55 hp compact utility tractor with front loader and 3-point hitch at",
+   "says": "Out to the farm. There is work waiting.",
+   "at": "337,-90",
+   "free": true,
+   "touch": {
+    "he": 0.13,
+    "veh": 1.6,
+    "other": 0,
+    "walked": 779,
+    "ev": [
+     "vehicle farm tool airblast 309.4,-21.9 1.6 49.4",
+     "he 303.3,-23.4 0.13 6.9"
+    ],
+    "on": [
+     "farm tool airblast | farmLane < farm | 310.33,0.47,-21.58 | 49.4 | 1.43",
+     "farm tool airblast | farmLane < farm | 309.94,0.42,-21.68 | 43.3 | 0.17",
+     "he | farmImpl:airblast < farm | 303.28,-0.05,-23.39 | 6.9 | 0.1",
+     "he | farmImpl:airblast < farm | 303.27,0.04,-23.37 | 6.9 | 0.03"
+    ]
+   },
+   "alone": false
+  },
+  "main": {
+   "r": "not hitched: false",
+   "s": 5.4,
+   "title": "Parking the 55 hp compact utility tractor with front loader and 3-point hitch at",
+   "says": "The circuit board line on floor 2 needs a Heller reflow oven. I've asked for one at the Post Office.",
+   "at": "339,-94",
+   "free": true,
+   "touch": {
+    "he": 1.4,
+    "veh": 0,
+    "other": 0,
+    "walked": 3,
+    "ev": [
+     "he 337.6,-92.8 0.73 12.5",
+     "he 339,-93.7 0.67 12.5"
+    ],
+    "on": []
+   },
+   "alone": false
+  }
+ },
+ "trip:farm compact to anywhere": {
+  "build": {
+   "r": "true",
+   "s": 436.2,
+   "title": "Bringing the 55 hp compact utility tractor with front loader and 3-point hitch h",
+   "says": "Made it, all on the right ground for the 55 hp compact utility tractor with front loader and 3-point hitch.",
+   "at": "339,-164",
+   "free": true,
+   "touch": {
+    "he": 0,
+    "veh": 0,
+    "other": 0,
+    "walked": 1078,
+    "ev": [],
+    "on": []
+   },
+   "alone": false
+  },
+  "main": {
+   "r": "true",
+   "s": 220.3,
+   "title": "Bringing the 55 hp compact utility tractor with front loader and 3-point hitch h",
+   "says": "This is as near as the 55 hp compact utility tractor with front loader and 3-point hitch goes. Good enough for a look round.",
+   "at": "338,-164",
+   "free": true,
+   "touch": {
+    "he": 2.72,
+    "veh": 0.43,
+    "other": 0,
+    "walked": 403,
+    "ev": [
+     "he 337.8,-162 0.73 12.5",
+     "he 365.6,-36.7 0.73 12.5",
+     "he 365.9,-35.1 0.63 12.5",
+     "he 338.2,-163.6 0.63 12.5",
+     "vehicle A 55 hp compact utility tractor with front loader and 3-point hitch 365.5,-36.7 0.23 29",
+     "vehicle A 55 hp compact utility tractor with front loader and 3-point hitch 365.5,-36.7 0.2 27.9"
+    ],
+    "on": [
+     "A 55 hp compact utility tractor with front loader and 3-point hitch | farmBuilding:farmhouse < farm | 365.54,1.3,-36.69 | 29 | 0.43"
+    ]
+   },
+   "alone": false
+  }
+ },
+ "round:farm tractor with mower": {
+  "build": {
+   "r": "not hitched: false",
+   "s": 71.4,
+   "title": "Parking the 55 hp compact utility tractor with front loader and 3-point hitch at",
+   "says": "Out to the farm. There is work waiting.",
+   "at": "339,-91",
+   "after": "never free again",
+   "free": false,
+   "touch": {
+    "he": 0,
+    "veh": 0,
+    "other": 0,
+    "walked": 4,
+    "ev": [],
+    "on": []
+   },
+   "alone": false
+  },
+  "main": {
+   "r": "not hitched: false",
+   "s": 4.2,
+   "title": "Parking the 55 hp compact utility tractor with front loader and 3-point hitch at",
+   "says": "The circuit board line on floor 2 needs a Heller reflow oven. I've asked for one at the Post Office.",
+   "at": "339,-92",
+   "after": "never free again",
+   "free": false,
+   "touch": {
+    "he": 0.73,
+    "veh": 0,
+    "other": 0,
+    "walked": 2,
+    "ev": [
+     "he 337.6,-92.8 0.73 12.5"
+    ],
+    "on": []
+   },
+   "alone": false
+  }
+ },
+ "round:farm tractor with tedder": {
+  "build": {
+   "r": "false there false 283.6 u off 111 s, home true 0.0 u off 38 s",
+   "s": 148.9,
+   "title": "Parking the 180 hp row-crop tractor with 3-point hitch and PTO at its bay",
+   "says": "The hay tedder is wider than the farm's gate. It stays on the farm.",
+   "at": "331,-86",
+   "free": true,
+   "touch": {
+    "he": 0,
+    "veh": 0,
+    "other": 0,
+    "walked": 151,
+    "ev": [],
+    "on": []
+   },
+   "alone": false
+  },
+  "main": {
+   "r": "false there false 261.3 u off 156 s, home true 1.6 u off 69 s",
+   "s": 224.8,
+   "title": "Parking the 180 hp row-crop tractor with 3-point hitch and PTO at its bay",
+   "says": "The circuit board line on floor 2 needs a Heller reflow oven. I've asked for one at the Post Office.",
+   "at": "329,-85",
+   "free": true,
+   "touch": {
+    "he": 13.56,
+    "veh": 2.17,
+    "other": 0,
+    "walked": 221,
+    "ev": [
+     "he 330.9,-88.3 2.3 12.5",
+     "he 382.6,-43 2.3 12.5",
+     "he 363.5,-32 2.3 12.5",
+     "he 362.8,-34.3 2.3 12.5",
+     "he 380.2,-43.3 2.23 12.5",
+     "vehicle A 180 hp row-crop tractor with 3-point hitch and PTO 380.9,-43.6 2.17 209.7"
+    ],
+    "on": [
+     "A 180 hp row-crop tractor with 3-point hitch and PTO | farmImpl:tedder < farm | 377.98,1.3,-41.11 | 204 | 1.07",
+     "A 180 hp row-crop tractor with 3-point hitch and PTO | farmImpl:tedder < farm | 379.46,1.3,-42.09 | 128.9 | 0.63",
+     "A 180 hp row-crop tractor with 3-point hitch and PTO | farmImpl:tedder < farm | 379.37,1.3,-42.01 | 125.5 | 0.6",
+     "A 180 hp row-crop tractor with 3-point hitch and PTO | farmImpl:tedder < farm | 377.88,1.3,-41.06 | 127 | 0.57"
+    ]
+   },
+   "alone": false
+  }
+ },
+ "do:digAt": {
+  "build": {
+   "r": "dug",
+   "s": 190.5,
+   "title": "Digging at the dig site (79.4, -27.7)",
+   "says": "Dug down to 1.6 m (bedrock). The dirt pile is 2.5 high. I leaned my whole weight on the snow shovel against the bedrock. The snow shovel's p",
+   "at": "77,-28",
+   "free": true,
+   "touch": {
+    "he": 0,
+    "veh": 0,
+    "other": 0,
+    "walked": 63,
+    "ev": [],
+    "on": []
+   },
+   "alone": false
+  }
+ },
+ "do:paveWithOwnAsphalt": {
+  "build": {
+   "r": "nothing-to-pave",
+   "s": 0,
+   "title": "Digging at the dig site (79.4, -27.7)",
+   "says": "All my roads are paved or I have none. Making asphalt now would just cool and go to waste.",
+   "at": "4,-9",
+   "free": true,
+   "touch": {
+    "he": 0,
+    "veh": 0,
+    "other": 0,
+    "walked": 0,
+    "ev": [],
+    "on": []
+   },
+   "alone": false
+  }
+ },
+ "do:runBatchPlant": {
+  "build": {
+   "r": "true",
+   "s": 189.8,
+   "title": "Batched 2 m³ of ready-mix concrete",
+   "says": "Two cubic metres of fresh concrete in the drum. Slump 110 mm: right where it should be. It has to be poured within about 90 minutes.",
+   "at": "177,-81",
+   "free": true,
+   "touch": {
+    "he": 0,
+    "veh": 0,
+    "other": 0,
+    "walked": 174,
+    "ev": [],
+    "on": []
+   },
+   "alone": false
+  }
+ },
+ "do:servicePlant": {
+  "build": {
+   "r": "true",
+   "s": 334.3,
+   "title": "Serviced the silo dust collectors",
+   "says": "New set of silo dust-collector filter cartridges fitted. The silo dust collectors runs like new.",
+   "at": "165,-61",
+   "free": true,
+   "touch": {
+    "he": 0,
+    "veh": 0,
+    "other": 0,
+    "walked": 146,
+    "ev": [],
+    "on": []
+   },
+   "alone": false
+  }
+ },
+ "garage:tires pickup": {
+  "build": {
+   "r": "false",
+   "s": 7.6,
+   "title": "Putting away an old bottle cap",
+   "says": "Taking an old bottle cap to the Storehouse.",
+   "at": "8,-11",
+   "free": true,
+   "touch": {
+    "he": 0.2,
+    "veh": 0,
+    "other": 0,
+    "walked": 15,
+    "ev": [
+     "he 6.7,-13.1 0.2 6.9"
+    ],
+    "on": [
+     "he | cuff < leatherGlove left | 6.7,0.21,-13.11 | 3.8 | 0.17",
+     "he | hide < leatherGlove left | 6.7,0.21,-13.11 | 6.9 | 0.13",
+     "he | welt < leatherGlove left | 6.7,0.21,-13.11 | 4.1 | 0.13"
+    ]
+   },
+   "alone": false
+  }
+ },
+ "garage:tires truck": {
+  "build": {
+   "r": "still at it",
+   "s": 900,
+   "title": "Demounting the old tire, new one on · 25 min left",
+   "says": "Rim clamped, head set a hair off the rim, tire iron over the head... turntable round. Then the new one on.",
+   "at": "92,-137",
+   "free": false,
+   "touch": {
+    "he": 0.43,
+    "veh": 0,
+    "other": 0,
+    "walked": 350,
+    "ev": [
+     "he 83.7,-128 0.23 5",
+     "he 75.8,-158.8 0.1 3.6",
+     "he 83.8,-151.6 0.07 3.6",
+     "he 83.8,-151.6 0.03 6.9"
+    ],
+    "on": []
+   },
+   "alone": false
+  }
+ },
+ "trip:rowboat": {
+  "build": {
+   "r": "true",
+   "s": 119.2,
+   "title": "Back from the lake",
+   "says": "I can see Ogopogo's ripples!",
+   "at": "2,10",
+   "free": true,
+   "touch": {
+    "he": 0,
+    "veh": 0,
+    "other": 0,
+    "walked": 114,
+    "ev": [],
+    "on": []
+   },
+   "alone": false
+  }
+ },
+ "trip:canoe": {
+  "build": {
+   "r": "true",
+   "s": 112.2,
+   "title": "Back from the lake",
+   "says": "The water is so calm today.",
+   "at": "2,10",
+   "free": true,
+   "touch": {
+    "he": 0,
+    "veh": 0,
+    "other": 0,
+    "walked": 122,
+    "ev": [],
+    "on": []
+   },
+   "alone": false
+  }
+ },
+ "trip:kayak": {
+  "build": {
+   "r": "true",
+   "s": 97.8,
+   "title": "Back from the lake",
+   "says": "The water is so calm today.",
+   "at": "2,10",
+   "free": true,
+   "touch": {
+    "he": 0,
+    "veh": 0,
+    "other": 0,
+    "walked": 103,
+    "ev": [],
+    "on": []
+   },
+   "alone": false
+  }
+ },
+ "trip:dump truck": {
+  "build": {
+   "r": "turned-back",
+   "s": 41.2,
+   "title": "Driving the dump truck the meadow",
+   "says": "I can't get over to the dump truck from here, so the trip waits.",
+   "at": "76,-160",
+   "free": true,
+   "touch": {
+    "he": 0.1,
+    "veh": 0,
+    "other": 0,
+    "walked": 154,
+    "ev": [
+     "he 75.8,-158.8 0.07 3.6",
+     "he 75.8,-158.8 0.03 6.9"
+    ],
+    "on": []
+   },
+   "alone": false
+  }
+ },
+ "garage:oil truck": {
+  "build": {
+   "r": "still at it",
+   "s": 900,
+   "title": "[Step 3/3] Peeling the gloves off",
+   "says": "Off inside out, so nothing on them touches my hands. Into the bin.",
+   "at": "80,-123",
+   "free": false,
+   "touch": {
+    "he": 1.86,
+    "veh": 0,
+    "other": 0,
+    "walked": 429,
+    "ev": [
+     "he 84.8,-128.9 0.43 12.5",
+     "he 74.8,-119.5 0.33 9.2",
+     "he 83.7,-128 0.23 5",
+     "he 83.2,-129 0.17 11",
+     "he 80.9,-128.7 0.13 7.6",
+     "he 75.3,-116.3 0.13 5"
+    ],
+    "on": [
+     "he | unnamed CylinderGeometry in the scene | 84.54,0.09,-129.07 | 12.5 | 0.33",
+     "he | unnamed BufferGeometry in the scene | 84.54,0.09,-129.07 | 10 | 0.27",
+     "he | unnamed BufferGeometry in the scene | 75.06,0.15,-119.58 | 9.2 | 0.2",
+     "he | unnamed BufferGeometry in the scene | 75.01,0.16,-119.58 | 5.2 | 0.17"
+    ]
+   },
+   "alone": false
+  }
+ },
+ "trip:scooter": {
+  "build": {
+   "r": "true",
+   "s": 55.7,
+   "title": "Bringing the stand-up electric scooter home",
+   "says": "Made it, all on the right ground for the stand-up electric scooter.",
+   "at": "23,7",
+   "free": true,
+   "touch": {
+    "he": 0,
+    "veh": 0,
+    "other": 0,
+    "walked": 95,
+    "ev": [],
+    "on": []
+   },
+   "alone": false
+  }
+ },
+ "garage:engine pickup": {
+  "build": {
+   "r": "still at it",
+   "s": 900,
+   "title": "Pulling the engine with the hoist · 16 min left",
+   "says": "A tune has been stuck in my head all day.",
+   "at": "100,-125",
+   "free": false,
+   "touch": {
+    "he": 0,
+    "veh": 0,
+    "other": 0,
+    "walked": 187,
+    "ev": [],
+    "on": []
+   },
+   "alone": false
+  }
+ },
+ "garage:tires mixer": {
+  "build": {
+   "r": "still at it",
+   "s": 900,
+   "title": "Demounting the old tire, new one on · 29 min left",
+   "says": "Rim clamped, head set a hair off the rim, tire iron over the head... turntable round. Then the new one on.",
+   "at": "92,-138",
+   "free": false,
+   "touch": {
+    "he": 0.27,
+    "veh": 0,
+    "other": 0,
+    "walked": 740,
+    "ev": [
+     "he 181.2,-59.7 0.07 3.6",
+     "he 83.9,-153 0.07 3.5",
+     "he 83.7,-128 0.07 5",
+     "he 83.9,-153 0.03 6.9",
+     "he 91.8,-137.5 0.03 5.2"
+    ],
+    "on": [
+     "he | s3 < turntable < Scene | 91.1,0.07,-137.22 | 3.7 | 0.07",
+     "he | s29 < sideWheel < Scene | 91.79,0.11,-137.51 | 5.2 | 0.03"
+    ]
+   },
+   "alone": false
+  }
+ },
+ "trip:helicopter": {
+  "build": {
+   "r": "true",
+   "s": 158.7,
+   "title": "Flying the helicopter home",
+   "says": "Lifting off!",
+   "at": "196,-191",
+   "free": true,
+   "touch": {
+    "he": 0,
+    "veh": 0,
+    "other": 0,
+    "walked": 616,
+    "ev": [],
+    "on": []
+   },
+   "alone": false
+  }
+ },
+ "trip:airplane": {
+  "build": {
+   "r": "cannot",
+   "s": 0,
+   "title": "Flying the helicopter home",
+   "says": "I'd like to go the meadow, but the Home-built ultralight airplane can't get there: it's for other ground.",
+   "at": "4,-9",
+   "free": true,
+   "touch": {
+    "he": 0,
+    "veh": 0,
+    "other": 0,
+    "walked": 0,
+    "ev": [],
+    "on": []
+   },
+   "alone": false
+  }
+ },
+ "drive:dump truck": {
+  "build": {
+   "r": "there",
+   "s": 78,
+   "title": "A drive",
+   "says": "I'd like to go the meadow, but the Home-built ultralight airplane can't get there: it's for other ground.",
+   "at": "101,-24",
+   "free": true,
+   "touch": {
+    "he": 0.1,
+    "veh": 0,
+    "other": 0,
+    "walked": 269,
+    "ev": [
+     "he 75.8,-158.8 0.07 3.6",
+     "he 101.8,-24.2 0.03 3.3"
+    ],
+    "on": []
+   },
+   "alone": false
+  }
+ },
+ "drive:pickup truck": {
+  "build": {
+   "r": "there",
+   "s": 53.4,
+   "title": "A drive",
+   "says": "I'd like to go the meadow, but the Home-built ultralight airplane can't get there: it's for other ground.",
+   "at": "105,-16",
+   "free": true,
+   "touch": {
+    "he": 0,
+    "veh": 0,
+    "other": 0,
+    "walked": 138,
+    "ev": [],
+    "on": []
+   },
+   "alone": false
+  }
+ },
+ "drive:KX308 excavator": {
+  "build": {
+   "r": "false",
+   "s": 83.2,
+   "title": "A drive",
+   "says": "There's no open ground near the kx308 excavator for the low-loader to load it, so it goes there on its own tracks. Slowly.",
+   "at": "94,-16",
+   "free": true,
+   "touch": {
+    "he": 0,
+    "veh": 0,
+    "other": 0,
+    "walked": 256,
+    "ev": [],
+    "on": []
+   },
+   "alone": false
+  }
+ },
+ "garage:body pickup": {
+  "build": {
+   "r": "true",
+   "s": 617.3,
+   "title": "Finished a weld repair on the frame on the pickup truck",
+   "says": "All done: the pickup truck is at 3% now.",
+   "at": "100,-104",
+   "free": true,
+   "touch": {
+    "he": 0.03,
+    "veh": 0,
+    "other": 0,
+    "walked": 232,
+    "ev": [
+     "he 100,-131.8 0.03 3.6"
+    ],
+    "on": []
+   },
+   "alone": false
+  }
+ },
+ "drive:concrete mixer truck": {
+  "build": {
+   "r": "there",
+   "s": 116.7,
+   "title": "A drive",
+   "says": "While I was exploring, something glinted between the rocks and then disappeared. I think things are buried in this island. I could dig for t",
+   "at": "100,-20",
+   "free": true,
+   "touch": {
+    "he": 0.1,
+    "veh": 0,
+    "other": 0,
+    "walked": 446,
+    "ev": [
+     "he 181.2,-59.7 0.07 3.6",
+     "he 98.3,-19.8 0.03 3.2"
+    ],
+    "on": []
+   },
+   "alone": false
+  }
+ },
+ "trip:bike": {
+  "build": {
+   "r": "true",
+   "s": 141.7,
+   "title": "Bringing the mountain bike home",
+   "says": "What a view. The yards look like toys from here.",
+   "at": "25,-32",
+   "free": true,
+   "touch": {
+    "he": 0,
+    "veh": 0,
+    "other": 0,
+    "walked": 557,
+    "ev": [],
+    "on": []
+   },
+   "alone": false
+  }
+ },
+ "trip:pickup": {
+  "build": {
+   "r": "turned-back",
+   "s": 0,
+   "title": "Bringing the mountain bike home",
+   "says": "I can't get over to the pickup truck from here, so the trip waits.",
+   "at": "4,-9",
+   "free": true,
+   "touch": {
+    "he": 0.03,
+    "veh": 0,
+    "other": 0,
+    "walked": 0,
+    "ev": [
+     "he 11.7,-17.5 0.03 6.9"
+    ],
+    "on": [
+     "he | body__sh_wall < body | 11.7,0.08,-17.51 | 6.9 | 0.03",
+     "he | unnamed BufferGeometry in the scene | 11.7,0.08,-17.51 | 6.9 | 0.03",
+     "he | unnamed BufferGeometry in the scene | 11.7,0.08,-17.51 | 6.9 | 0.03"
+    ]
+   },
+   "alone": false
+  }
+ },
+ "trip:excavator": {
+  "build": {
+   "r": "cannot",
+   "s": 0,
+   "title": "Bringing the mountain bike home",
+   "says": "There is no road up the mountain for the KX308 excavator, and it is much too far to crawl.",
+   "at": "4,-9",
+   "free": true,
+   "touch": {
+    "he": 0,
+    "veh": 0,
+    "other": 0,
+    "walked": 0,
+    "ev": [],
+    "on": []
+   },
+   "alone": false
+  }
+ },
+ "drive:motor grader with a 14 f": {
+  "build": {
+   "r": "there",
+   "s": 92.2,
+   "title": "A drive",
+   "says": "While I was exploring, something glinted between the rocks and then disappeared. I think things are buried in this island. I could dig for t",
+   "at": "101,-15",
+   "free": true,
+   "touch": {
+    "he": 0.29,
+    "veh": 0,
+    "other": 0,
+    "walked": 248,
+    "ev": [
+     "he 54,-162.6 0.1 5",
+     "he 52.2,-162 0.1 5",
+     "he 54,-162.6 0.03 4.9",
+     "he 101.5,-11.4 0.03 5",
+     "he 101,-13.5 0.03 5.1"
+    ],
+    "on": []
+   },
+   "alone": false
+  }
+ },
+ "drive:Stand-up electric scoote": {
+  "build": {
+   "r": "there",
+   "s": 46.7,
+   "title": "A drive",
+   "says": "The circuit board line on floor 2 needs a Heller reflow oven. I've asked for one at the Post Office.",
+   "at": "100,-24",
+   "free": true,
+   "touch": {
+    "he": 0,
+    "veh": 0,
+    "other": 0,
+    "walked": 90,
+    "ev": [],
+    "on": []
+   },
+   "alone": false
+  }
+ },
+ "garage:oil excavator": {
+  "build": {
+   "r": "true",
+   "s": 819,
+   "title": "Finished an oil change with new oil and air filters on the kx308 excavator",
+   "says": "All done: the kx308 excavator is at 5% now.",
+   "at": "78,-164",
+   "free": true,
+   "touch": {
+    "he": 0.95,
+    "veh": 0,
+    "other": 0,
+    "walked": 398,
+    "ev": [
+     "he 74.8,-119.5 0.33 8.8",
+     "he 75.3,-115.2 0.2 9.8",
+     "he 75.3,-116.3 0.13 5",
+     "he 75.3,-116 0.1 5.2",
+     "he 82.4,-126.2 0.1 6.3",
+     "he 83.9,-128 0.03 3"
+    ],
+    "on": [
+     "he | unnamed CylinderGeometry in the scene | 75.26,0.12,-115.11 | 9.8 | 0.17",
+     "he | unnamed BufferGeometry in the scene | 75.05,0.15,-119.58 | 8.8 | 0.17",
+     "he | unnamed BufferGeometry in the scene | 74.99,0.16,-119.58 | 8.7 | 0.17",
+     "he | unnamed BufferGeometry in the scene | 75.05,0.15,-119.58 | 4.9 | 0.13"
+    ]
+   },
+   "alone": false
+  }
+ },
+ "drive:bulldozer": {
+  "build": {
+   "r": "false",
+   "s": 85.5,
+   "title": "A drive",
+   "says": "There's no open ground near the bulldozer for the low-loader to load it, so it goes there on its own tracks. Slowly.",
+   "at": "92,-25",
+   "free": true,
+   "touch": {
+    "he": 0.53,
+    "veh": 0,
+    "other": 0,
+    "walked": 253,
+    "ev": [
+     "he 60.3,-161.8 0.5 6.9",
+     "he 92.7,-22.8 0.03 5"
+    ],
+    "on": []
+   },
+   "alone": false
+  }
+ },
+ "garage:tires excavator": {
+  "build": {
+   "r": "true",
+   "s": 688.4,
+   "title": "Finished a track service on the kx308 excavator",
+   "says": "All done: the kx308 excavator is at 4% now.",
+   "at": "83,-160",
+   "free": true,
+   "touch": {
+    "he": 0.07,
+    "veh": 0,
+    "other": 0,
+    "walked": 456,
+    "ev": [
+     "he 74.9,-121.6 0.07 5"
+    ],
+    "on": [
+     "he | unnamed BufferGeometry in the scene | 74.94,0.11,-121.6 | 5 | 0.07"
+    ]
+   },
+   "alone": false
+  }
+ }
+}

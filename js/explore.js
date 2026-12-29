@@ -101,8 +101,10 @@ function exploreSyncFromCamera() {
 
 function exploreClampState(s) {
       // (on his surfboard he is out past LA's shore, and the view with him: js/lasurfer.js)
-      s.target.x = exploreClamp(s.target.x, EXPLORE_BOUNDS.minX - (typeof laSurfer !== 'undefined' && laSurfer.on ? 170 : 0), EXPLORE_BOUNDS.maxX);
-      s.target.z = exploreClamp(s.target.z, EXPLORE_BOUNDS.minZ, EXPLORE_BOUNDS.maxZ);
+      // (and wherever he is while it follows him: rowing on the lake he went on over the border and out of the picture for twelve seconds)
+      const k = state.cameraMode === 'follow' && typeof keloGroup !== 'undefined' && keloGroup ? keloGroup.position : null, B = EXPLORE_BOUNDS;
+      s.target.x = exploreClamp(s.target.x, Math.min(B.minX - (typeof laSurfer !== 'undefined' && laSurfer.on ? 170 : 0), k ? k.x - 2 : B.minX), Math.max(B.maxX, k ? k.x + 2 : B.maxX));
+      s.target.z = exploreClamp(s.target.z, Math.min(B.minZ, k ? k.z - 2 : B.minZ), Math.max(B.maxZ, k ? k.z + 2 : B.maxZ));
       s.dist = exploreClamp(s.dist, state.cameraMode === 'follow' ? EXPLORE_LIMITS.minFollow : EXPLORE_LIMITS.minDist, EXPLORE_LIMITS.maxDist);
       s.pitch = exploreClamp(s.pitch, EXPLORE_LIMITS.minPitch, EXPLORE_LIMITS.maxPitch);
     }

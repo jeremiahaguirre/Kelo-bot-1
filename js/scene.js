@@ -3604,7 +3604,7 @@ function nextPathDirection(px, pz, target, dt = 0) {
 // Hard guarantee: never end a step inside something solid
 function pushOutOfObstacles(pos, target, among = obstaclesNear(pos.x, pos.z)) {
       // (edging out of a pocket, sideways: walkSqueezeTo)
-      const room = walkSqueezeTo && Math.hypot(walkSqueezeTo.x - pos.x, walkSqueezeTo.z - pos.z) < SQUEEZE_REACH ? SQUEEZE_RADIUS : KELO_RADIUS;
+      const room = walkSqueezeTo && (walkSqueezeTo.body || Math.hypot(walkSqueezeTo.x - pos.x, walkSqueezeTo.z - pos.z) < SQUEEZE_REACH) ? SQUEEZE_RADIUS : KELO_RADIUS;
       for (let pass = 0; pass < 2; pass++) {
         for (const o of among) {
           // (the small circles drawn things leave in the list are for his planner: his body is kept off the things themselves by the

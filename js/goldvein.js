@@ -6,7 +6,7 @@ const GOLD_VEIN_FILE = 'gold-vein.glb', GOLD_VEIN_OFF = 1.15;   // (units from w
 let goldVeinAt = null, goldVeinGroup = null;
 function goldVeinSpot() {
       if (goldVeinAt) return goldVeinAt;
-      const S = SITE.goldVein, h = (x, z) => getIslandGroundHeight(x, z), gx = h(S.x + 2, S.z) - h(S.x - 2, S.z), gz = h(S.x, S.z + 2) - h(S.x, S.z - 2), n = Math.hypot(gx, gz);
+      const S = SITE.goldVein, h = (x, z) => siteNaturalHeight(x, z), gx = h(S.x + 2, S.z) - h(S.x - 2, S.z), gz = h(S.x, S.z + 2) - h(S.x, S.z - 2), n = Math.hypot(gx, gz);
       const ux = n > 0.02 ? gx / n : 0, uz = n > 0.02 ? gz / n : -1;
       return goldVeinAt = { x: S.x + ux * GOLD_VEIN_OFF, z: S.z + uz * GOLD_VEIN_OFF, ry: Math.atan2(-ux, -uz) };
     }

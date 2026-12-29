@@ -6,7 +6,7 @@ const { describe, it } = require('node:test');
 const assert = require('node:assert/strict');
 const { createGameContext, runInCtx } = require('./harness');
 
-const FILES = ['js/sitedata.js', 'js/siteterrain.js', 'js/agent.js', 'js/loopguard.js', 'js/disposal.js', 'js/goals.js', 'js/goaltemplates.js', 'js/readydeeds.js', 'js/procbrain.js'];
+const FILES = ['js/sitedata.js', 'js/siteterrain.js', 'js/agent.js', 'js/loopguard.js', 'js/disposal.js', 'js/goals.js', 'js/goaltemplates.js', 'js/readydeeds.js', 'js/goldvein.js', 'js/procbrain.js'];
 const c = createGameContext(FILES);
 const get = code => JSON.parse(runInCtx(c, `JSON.stringify(${code})`));
 runInCtx(c, `globalThis.WIND_SOCK_SPOT = { x: MAP_LAYOUT.windSock.x, z: MAP_LAYOUT.windSock.z };   // (js/wind.js)

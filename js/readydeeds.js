@@ -74,16 +74,16 @@ function readyThought(about, emoji = '💭') {
 function standsInTheWay(x, z) {
       const road = typeof keloRoadAt === 'function' ? keloRoadAt(x, z, 0.8) : null;
       if (road && road.kind !== 'path' && !road.walkOnly) return true;
-      return Object.values(TOWN_LOCATIONS).some(p => p.building && Math.hypot(p.x - x, p.z - z) < 2.6 && !READY_THINK_AT.some(q => Math.hypot(q.x - p.x, q.z - p.z) < 0.1));
+      return Object.values(TOWN_LOCATIONS).some(p => p.building && Math.hypot(p.x - x, p.z - z) < 2.6 && !readyThinkAt().some(q => Math.hypot(q.x - p.x, q.z - p.z) < 0.1));
     }
 // Where he goes to think when he stands in the way or is on his way somewhere: by the water, the flowers, the Pit's rail
-const READY_THINK_AT = [TOWN_LOCATIONS.shoreline, { x: FLOWER_PATCH.stands[0].x, z: FLOWER_PATCH.stands[0].z }, { x: PIT_EDGE.x, z: PIT_EDGE.z }];
+const readyThinkAt = () => [TOWN_LOCATIONS.shoreline, FLOWER_PATCH.stands[0], PIT_EDGE].map(p => ({ x: p.x, z: p.z }));
 function readyThinkSpot() {
       const p = state.botPos, t = state.targetPos;
       if (typeof interiorVisitNow !== 'undefined' && interiorVisitNow && !interiorVisitNow.leaving) return null;   // (he thinks in his chair)
       if (typeof indoorTrip !== 'undefined' && indoorTrip.active) return null;
       if (!standsInTheWay(p.x, p.z) && !(t && Math.hypot(t.x - p.x, t.z - p.z) > 1.5)) return null;
-      return READY_THINK_AT.slice().sort((a, b) => Math.hypot(a.x - p.x, a.z - p.z) - Math.hypot(b.x - p.x, b.z - p.z))[0];
+      return readyThinkAt().sort((a, b) => Math.hypot(a.x - p.x, a.z - p.z) - Math.hypot(b.x - p.x, b.z - p.z))[0];
     }
 
 // The card once a thing is done: nobody took it down, and "Sitting by the lake" stood over him on his feet until the next idea came, 10 s and more

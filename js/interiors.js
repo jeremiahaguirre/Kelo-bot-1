@@ -720,7 +720,7 @@ function interiorStepAside(key) {
       const room = interiorRooms[key], c = room ? room.root.position : pin, away = Math.atan2(pin.x - c.x, pin.z - c.z);
       for (const r of [3.4, 4.4, 5.6]) for (const t of [1.1, -1.1, 0.7, -0.7, 0]) {
         const q = { x: pin.x + Math.sin(away + t) * r, z: pin.z + Math.cos(away + t) * r };
-        if (standsInTheWay(q.x, q.z) || pointBlocked(q.x, q.z, { x: 999, z: 999 }) || getIslandGroundHeight(q.x, q.z) < -0.35 || (typeof keloWayClear === 'function' && !keloWayClear(pin, q))) continue;
+        if (standsInTheWay(q.x, q.z) || pointBlocked(q.x, q.z, { x: 999, z: 999 }) || getIslandGroundHeight(q.x, q.z) < -0.35 || [0.35, 0.7].some(k => pointBlocked(pin.x + (q.x - pin.x) * k, pin.z + (q.z - pin.z) * k, { x: 999, z: 999 }))) continue;   // (nor anything on the way there)
         state.targetPos = q;
         if (keloIsFree() && state.moodTitle === pin.name) state.moodTitle = `Outside ${key === 'cyber' ? 'NetNode' : pin.name}`.slice(0, 80);
         return q;

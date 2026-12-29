@@ -34,7 +34,7 @@ describe('his mind and his cards (BUG-690)', () => {
   it('no place he goes to look round, think or paint lies on a road', () => {
     const { run } = loadBundle();
     const bad = run(`(() => { const out = [], ask = (n, p) => { const r = p && keloRoadAt(p.x, p.z, 0.5); if (r && r.kind !== 'path' && !r.walkOnly) out.push(n + ' on ' + r.name); };
-      GOAL_SPOTS.forEach(s => ask(s.place, s)); READY_THINK_AT.forEach(s => ask('thinking', s)); READY_DEEDS.filter(d => d.spot && !d.visit).forEach(d => { ask(d.key, d.spot()); (d.stops ? d.stops() : []).forEach(s => ask(d.key, s)); });
+      GOAL_SPOTS.forEach(s => ask(s.place, s)); readyThinkAt().forEach(s => ask('thinking', s)); READY_DEEDS.filter(d => d.spot && !d.visit).forEach(d => { ask(d.key, d.spot()); (d.stops ? d.stops() : []).forEach(s => ask(d.key, s)); });
       for (const k in PAINT_SUBJECTS) (PAINT_SUBJECTS[k].spots || [PAINT_SUBJECTS[k].spot]).forEach(s => ask('painting ' + k, s)); return out.join('; '); })()`);
     assert.equal(bad, '');
   });

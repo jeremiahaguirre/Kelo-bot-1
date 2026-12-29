@@ -65,7 +65,7 @@ function driveMayMove(o) {
 function driveAsidePlace(v, p = state.botPos) {
       if (typeof drvOpenSpotNear !== 'function' || typeof drvRoads !== 'function') return null;
       const roads = drvRoads(), here = drvCell(p.x, p.z), type = vehicleTypeFor(v.name);
-      if (here < 0 || !roads[here] || !type || type.articulated) return null;
+      if (here < 0 || !roads[here] || !type || type.articulated || (typeof rigTrailerOn === 'function' && rigTrailerOn(v))) return null;
       for (const r of [7, 10, 14]) for (let a = 0; a < 12; a++) {
         const q = { x: p.x + Math.cos(a / 6 * Math.PI) * r, z: p.z + Math.sin(a / 6 * Math.PI) * r }, i = drvCell(q.x, q.z);
         if (i < 0 || drvIsRoadNear(roads, q, 3)) continue;
@@ -124,7 +124,10 @@ async function driveKeepOn(v, to, K) {
           state.walkBlocked = was && was.at < K.began ? was : null;   // (what comes now counts, not what held him before)
           drvState.saidBlocked = false; drvState.blockedFor = null; if (typeof manState !== 'undefined') manState.tried = '';
           if (typeof currentPathKey !== 'undefined') currentPathKey = '';
+          const t1 = driveGameMs(), x1 = state.botPos.x, z1 = state.botPos.z;
           await K.go();
+          // (given up on the spot, before it moved: a moment for what is there to change, not three times in one second)
+          if (state.riding === v.id && !K.there() && driveGameMs() - t1 < 3000 && Math.hypot(state.botPos.x - x1, state.botPos.z - z1) < 1) await driveKeepSleep(KEEP_LOOK_MS);
           continue;
         }
         // No way as things stand

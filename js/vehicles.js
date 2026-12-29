@@ -2380,7 +2380,7 @@ async function driveVehicleRun(v, target, label, opts = {}) {
       if (mayKeep) {
         const H = drvState.keepHad, to = rigged === null && !solo ? vehicleDestination(v, type, target, posed) : target;
         await driveKeepOn(v, to, {
-          there: isThere, began: driveStartedAt, once: solo, move: !(opts && opts.seated && opts.stayIn), had: Boolean(H && H.ride === v.id && H.at >= driveStartedAt && Math.hypot(H.x - to.x, H.z - to.z) < 2),
+          there: isThere, began: driveStartedAt, once: solo, move: !(opts && opts.seated && opts.stayIn), had: Boolean(H && H.ride === v.id && H.at >= driveStartedAt && Math.hypot(H.x - to.x, H.z - to.z) < 2) || (rigged !== null && Math.hypot(state.botPos.x - droveFrom.x, state.botPos.z - droveFrom.z) > 10),   // (a towing rig that got under way had a way)
           go: async () => {
             if (rigged !== null) { rigged = await rigDrive(v, target, opts.rig); return; }
             if (solo) { if (!(await onAgain(0)) || heldUp()) await backAndOn(); return; }

@@ -856,12 +856,14 @@ function* laBuildStation(W) {
       yield;
       // station signs and hanging track wayfinding signs on the canopy columns
       [side.x, island.x].forEach((x, k) => [cz - 10, cz + 10].forEach(z => {
-        const s = new THREE.Mesh(new THREE.PlaneGeometry(4.4, 0.7), new THREE.MeshBasicMaterial({ map: laSignTexture('LA STATION', { bg: '#1e3a5f' }), side: THREE.DoubleSide }));
+        const s = new THREE.Mesh(new THREE.PlaneGeometry(4.4, 0.7), new THREE.MeshBasicMaterial({ map: laSignTexture('LA STATION', { bg: '#1e3a5f' }) }));
+        laSignBack(s, true);
         s.position.set(x + (k ? 0 : -0.6), PY + 3.6, z);
         s.rotation.y = Math.PI / 2;
         g.add(s);
       }));
-      const trackSign = new THREE.Mesh(new THREE.PlaneGeometry(4.2, 0.65), new THREE.MeshBasicMaterial({ map: laSignTexture('TRACK 1 · VALLEY', { bg: '#0f172a', fg: '#fbbf24' }), side: THREE.DoubleSide }));
+      const trackSign = new THREE.Mesh(new THREE.PlaneGeometry(4.2, 0.65), new THREE.MeshBasicMaterial({ map: laSignTexture('TRACK 1 · VALLEY', { bg: '#0f172a', fg: '#fbbf24' }) }));
+      laSignBack(trackSign, true);
       trackSign.position.set(side.x + 0.2, PY + 4.4, cz);
       trackSign.rotation.y = Math.PI / 2;
       g.add(trackSign);

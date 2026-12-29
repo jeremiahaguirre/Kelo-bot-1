@@ -666,12 +666,14 @@ const LOOK_WATER_U = { lookSunDir: { value: new THREE.Vector3(0, 1, 0) }, lookSu
 				if ( kCp.w <= 0.0 ) break;
 				vec2 kUv = kCp.xy / kCp.w * 0.5 + 0.5;
 				if ( kUv.x < 0.0 || kUv.y < 0.0 || kUv.x > 1.0 || kUv.y > 1.0 ) break;
-				vec4 kS = texture2D( lookPrev, kUv );
+				// (the distance of the one pixel there, not a mean of it and its neighbours: at the edge of something near, the
+				// mean with the far sea behind it is a distance where nothing stands, and the edge drew a dotted line on the water, BUG-676)
+				float kAt = texelFetch( lookPrev, ivec2( kUv * vec2( textureSize( lookPrev, 0 ) ) ), 0 ).a;
 				float kRay = - kVp.z;
-				if ( kRay > kS.a + 0.05 && kRay - kS.a < kT * 0.4 + 0.8 ) {
+				if ( kRay > kAt + 0.05 && kRay - kAt < kT * 0.4 + 0.8 ) {
 					vec2 kE = smoothstep( 0.0, 0.1, kUv ) * smoothstep( 0.0, 0.1, 1.0 - kUv );
 					kHit = kE.x * kE.y * ( 1.0 - smoothstep( 0.6, 1.0, kR.y ) );
-					kCol = kS.rgb;
+					kCol = texture2D( lookPrev, kUv ).rgb;
 					break;
 				}
 				kT *= ${LOOK.water.ssrGrow.toFixed(3)};

@@ -67,7 +67,7 @@ function fcamIsYielded() {
   if (typeof indoorTrip !== 'undefined' && indoorTrip.active) return true;
   if (typeof CAMERA_PRESET_VIEWS !== 'undefined' && CAMERA_PRESET_VIEWS[mode]) return true;
   if (typeof exploreCam !== 'undefined' && exploreCam.fly) return true;
-  if (typeof laTrip !== 'undefined' && (laTrip.shot || laTrip.room || (laTrip.cam === 'ride' && laTrip.train))) return true;
+  if (typeof laTrip !== 'undefined' && (laTrip.shot || laTrip.room || (laTrip.cam && laTrip.train))) return true;
   if (document.getElementById('keloViewer')) return true;
   return false;
 }

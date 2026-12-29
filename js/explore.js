@@ -1672,7 +1672,7 @@ const EXPLORE_LA_VIEWS = {
       penthouse: { x: 223, z: -99, yaw: 0, pitch: 0.42, dist: 115, y: 30 }, wheel: { x: -365, z: -30, yaw: 0, pitch: 0.15, dist: 80, y: 14 }, coaster: { x: -350, z: -45, yaw: 0.35, pitch: 0.35, dist: 70, y: 6 },
       carousel: { x: -311, z: -3, yaw: 0.25, pitch: 0.22, dist: 32, y: 5 }, pierObs: { x: -297, z: -34, yaw: 0, pitch: 0.45, dist: 24, y: 1 }, pierLemonade: { x: -313, z: -21, yaw: -0.8, pitch: 0.2, dist: 15, y: 3 },
       pierPretzels: { x: -334, z: -27, yaw: 0, pitch: 0.2, dist: 17, y: 3 }, pierTackle: { x: -324, z: -24, yaw: -0.3, pitch: 0.2, dist: 17, y: 3 }, casting: { x: -80, z: 14, yaw: 0, pitch: 0.42, dist: 22, y: 4 },
-      costume: { x: 27, z: 14, yaw: 0, pitch: 0.42, dist: 22, y: 4 }, arcade: { x: -223, z: -70, yaw: 0, pitch: 0.2, dist: 28, y: 4 }, brightByte: { x: 3, z: -200, yaw: 0, pitch: 0.2, dist: 38, y: 5 }
+      costume: { x: 27, z: 14, yaw: 0, pitch: 0.42, dist: 22, y: 4 }, arcade: { x: -223, z: -70, yaw: 0, pitch: 0.2, dist: 28, y: 4 }, parkTrucks: { x: 56, z: 270, yaw: -1.15, pitch: 0.24, dist: 34, y: 2 }, foodStalls: { x: -244, z: -66, yaw: 0, pitch: 0.2, dist: 30, y: 3 }, brightByte: { x: 3, z: -200, yaw: 0, pitch: 0.2, dist: 38, y: 5 }
     };
 function exploreLaFront(pl) {
       const V = EXPLORE_LA_VIEWS[pl.id];

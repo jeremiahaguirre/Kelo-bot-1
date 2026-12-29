@@ -194,6 +194,12 @@ function laBuildCrowd(W) {
           W.crowd.people.push(p);
         });
         laDressCrew(W);
+        // somebody at every hatch: the pier's stands, the food stalls, the park's trucks ({ x, y, z, yaw, k: who })
+        (W.servers || []).forEach(s => {
+          const p = laMakePerson(s.k, 0.95); if (!p) return;
+          p.root.position.set(s.x, s.y, s.z); p.root.rotation.y = s.yaw; p.idleOnly = p.fixed = true; if (p.walk) p.walk.weight = 0; if (p.idle) p.idle.weight = 1; p.w = 0;
+          W.group.add(p.root); W.crowd.people.push(p);
+        });
         W.crowd.ready = true;
       });
       W.ticks.push((t, dt) => laCrowdTick(W, dt));

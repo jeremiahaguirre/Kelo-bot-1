@@ -946,7 +946,7 @@ const LA_PLACE_WORDS = [
   [/\bbank\b/, 'bank'], [/\b(train|station)\b/, 'station'], [/\bpenthouse\b/, 'penthouse'],
   [/\b(sky ?lounge|observatory)\b/, 'skyLounge'], [/\b(observation deck|end of the pier)\b/, 'pierObs'],
   [/\b(ferris )?wheel\b/, 'wheel'], [/\b(roller ?)?coaster\b/, 'coaster'], [/\bcarousel\b/, 'carousel'],
-  [/\barcade\b/, 'arcade'], [/\b(ice ?cream)\b/, 'iceCream'], [/\bfood stalls?\b/, 'foodStalls'],
+  [/\barcade\b/, 'arcade'], [/\b(ice ?cream)\b/, 'iceCream'], [/\bfood stalls?\b/, 'foodStalls'], [/\b(food trucks?|taco truck|picnic)\b/, 'parkTrucks'],
   [/\bsurf/, 'pacificSurf'], [/\bbikes?\b/, 'bikeRental'], [/\bpier\b/, 'pierObs'],
   [/\b(walk of fame|his star|my star|your star)\b/, 'keloStar'], [/\b(casting|audition)\b/, 'casting'],
   [/\b(studios?|film lot|movie lot)\b/, 'studioGate'], [/\b(sound ?stage)\b/, 'stage2'], [/\bbacklot\b/, 'backlot'],

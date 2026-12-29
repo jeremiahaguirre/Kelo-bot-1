@@ -98,3 +98,24 @@ it('his penthouse has a night in it: slept in the first time, when tired or at n
   const sleep = s.slice(s.indexOf('async function laPenthouseSleep('), s.indexOf('// A visit to his penthouse'));
   assert.match(sleep, /finally \{[^}]*indoorTrip\.inBed = false; indoorTrip\.lean = 0; laTrip\.shot = null; state\.isSleeping = false/);   // (however it ends he is up, and the lens his again)
 });
+
+describe('hatches and food trucks (2026-12-29)', () => {
+  const fs = require('node:fs'), path = require('node:path'), root = path.join(__dirname, '..');
+  // the file's triangles, metres, x across, y up, z to the counter
+  const tris = file => { const b = fs.readFileSync(path.join(root, 'assets/models/la-stands', file)), n = b.readUInt32LE(12), J = JSON.parse(b.subarray(20, 20 + n)), bin = b.subarray(28 + n), out = [];
+    const read = i => { const a = J.accessors[i], v = J.bufferViews[a.bufferView], o = (v.byteOffset || 0) + (a.byteOffset || 0), w = { SCALAR: 1, VEC3: 3 }[a.type]; return { a, get: (k, c) => (a.componentType === 5126 ? bin.readFloatLE(o + (v.byteStride || w * 4) * k + 4 * c) : a.componentType === 5125 ? bin.readUInt32LE(o + 4 * k) : bin.readUInt16LE(o + 2 * k)) }; };
+    J.meshes.forEach(m => m.primitives.forEach(p => { const P = read(p.attributes.POSITION), I = read(p.indices); for (let k = 0; k < I.a.count; k += 3) out.push([0, 1, 2].map(q => { const i = I.get(k + q); return [P.get(i, 0), P.get(i, 1), P.get(i, 2)]; })); })); return out; };
+  // does the straight line from before it, along -z at (x, y), meet anything between the two depths
+  const meets = (T, x, y, z0, z1) => T.some(([a, b, c]) => { const d = (b[0] - a[0]) * (c[1] - a[1]) - (c[0] - a[0]) * (b[1] - a[1]); if (Math.abs(d) < 1e-9) return false; const u = ((x - a[0]) * (c[1] - a[1]) - (c[0] - a[0]) * (y - a[1])) / d, v = ((b[0] - a[0]) * (y - a[1]) - (x - a[0]) * (b[1] - a[1])) / d; if (u < 0 || v < 0 || u + v > 1) return false; const z = a[2] + u * (b[2] - a[2]) + v * (c[2] - a[2]); return z < z0 && z > z1; });
+  for (const [file, D] of [['pier-stand.glb', 2.8125], ['tackle-stand.glb', 2.8125], ['food-stall.glb', 3.125]]) it(`${file}: its hatch is open, somebody fits behind it, the counter is at 0.92 m`, () => {
+    const T = tris(file), zf = D / 2;
+    for (const x of [-0.7, -0.2, 0.31, 0.9]) for (const y of [1.15, 1.4, 1.7]) assert.equal(meets(T, x, y, zf + 0.5, 0.1), false, `shut at ${x} ${y}`);
+    assert.equal(meets(T, 0.31, 0.5, zf + 0.5, zf - 0.1), true);   // (under the counter it is closed)
+    const top = Math.max(...T.flat().filter(p => p[1] < 0.96 && p[2] > zf + 0.2).map(p => p[1])); assert.ok(Math.abs(top - 0.9425) < 0.01, String(top));
+  });
+  it('a truck sells what he can pay for, and nothing is wanted there without the money', () => {
+    const s = fs.readFileSync(path.join(root, 'js/ladowntown.js'), 'utf8'), food = new Function(s.match(/const LA_TRUCK_FOOD = .*/)[0] + ' return LA_TRUCK_FOOD;')(), can = m => new Function('walletCanAfford', s.match(/const laTruckCan = .*/)[0] + ' return laTruckCan();')(n => m >= n);
+    assert.equal(food.length, 3); assert.equal(Math.min(...food.map(f => f.price)), 8); assert.equal(can(8), true); assert.equal(can(7), false);
+    const lic = fs.readFileSync(path.join(root, 'assets/LICENSES.md'), 'utf8'); for (const f of ['pier-stand', 'tackle-stand', 'food-stall']) assert.match(lic, new RegExp(f));
+  });
+});

@@ -1260,7 +1260,9 @@ function* laBuildPark(W) {
           grillPuffs.push({ m: vp, phase: (i * 0.3 + v * 0.5) % 1 });
         }
         t.position.set(x, 0, z); t.rotation.y = Math.PI / 2; g.add(t);
-        W.parkTrucks.push({ x: x - 3.3, z, name: n });
+        W.parkTrucks.push({ x: x - 3.9, z: z + 1.6, name: n, ...LA_TRUCK_FOOD[i] });   // (before its hatch, which is behind the truck's middle)
+        // (the cook behind the hatch, on the truck's floor 0.62 m up: tools/blender/la-vehicles/foodtruck.py)
+        (W.servers = W.servers || []).push({ x: x - 0.78 * LA_U, y: 0.62 * LA_U, z: z + 0.22 * LA_U, yaw: -Math.PI / 2, k: [6, 9, 3][i] });
       });
       W.ticks.push(t => {
         grillPuffs.forEach(p => {
@@ -1270,7 +1272,10 @@ function* laBuildPark(W) {
           p.m.material.opacity = (1 - u) * 0.24;
         });
       });
-      for (let i = 0; i < 4; i++) { const x = L.x0 + 180 + (i % 2) * 8, z = L.z0 + 72 + Math.floor(i / 2) * 7; laBox(g, 3, 0.1, 1.2, M.boardwalk, x, 1.0, z); [-1, 1].forEach(s2 => laBox(g, 3, 0.08, 0.4, M.boardwalk, x, 0.55, z + s2 * 1.0)); }
+      W.parkTables = [];
+      for (let i = 0; i < 4; i++) { const x = L.x0 + 180 + (i % 2) * 8, z = L.z0 + 72 + Math.floor(i / 2) * 7; W.parkTables.push({ x, z, out: i < 2 ? -1 : 1 }); laBox(g, 3, 0.1, 1.2, M.boardwalk, x, 1.0, z); [-1, 1].forEach(s2 => laBox(g, 3, 0.08, 0.4, M.boardwalk, x, 0.55, z + s2 * 1.0));
+        // (its frame: two crossed pairs of legs, the bearer the benches lie on, the one under the top; it hung in the air)
+        [-1.05, 1.05].forEach(dx => { [-1, 1].forEach(s2 => laBox(g, 0.14, 0.92, 0.07, M.boardwalk, x + dx, 0.57, z + s2 * 0.42, { rx: -s2 * 0.42 })); laBox(g, 0.07, 0.14, 2.3, M.boardwalk, x + dx + 0.1, 0.44, z); laBox(g, 0.07, 0.1, 1.1, M.boardwalk, x + dx, 0.91, z); }); }
       yield;
       // benches and lamps along the paths
       const parkLampMat = laPolNightMat(W, { color: 0xfff8e6, emissive: 0xffd98e, on: 2.2, day: 0.1 });
@@ -1287,7 +1292,37 @@ function* laBuildPark(W) {
       W.done.park = true;
       W.park = { pc, lot: L };
       laPlace(W, 'park', 'Oceanfront Park', { x: pc.x, z: L.z0 - 0.6, y: LA_CURB });
+      laPlace(W, 'parkTrucks', 'the food trucks', { x: L.x0 + 190, z: L.z0 + 60, y: 0.2 }, [{ x: L.x0 + 176, z: L.z0 - 0.6, y: LA_CURB }, { x: L.x0 + 176, z: L.z0 + 44, y: 0.2 }], { joinAt: { x: L.x0 + 176, z: L.z0 - 0.6 } });
     }
+
+// Lunch from one of the three trucks: ordered at its hatch, handed down by the cook, eaten on a picnic bench, his back to the table
+const LA_TRUCK_FOOD = [{ food: 'Fish tacos', price: 9, fill: 18 }, { food: 'Garden salad', price: 10, fill: 16 }, { food: 'Strawberry crepe', price: 8, fill: 15 }];
+const laTruckCan = () => walletCanAfford(8);
+async function laParkFood(W) {
+      const can = W.parkTrucks.filter(t => walletCanAfford(t.price)), t = can[Math.floor(Math.random() * can.length)];
+      if (!t || !(await laGoTo('parkTrucks', W))) return;
+      const t0 = Date.now(), y = 0.2, door = W.places.parkTrucks.door;   // js/jobtimes.js la.stall.meal
+      await laWalkLocal([{ x: t.x - 1.2, z: door.z, y }, { x: t.x - 1.2, z: t.z, y }, { x: t.x, z: t.z, y }]);
+      laFace(Math.PI / 2);
+      state.moodTitle = `At the ${t.name.toLowerCase()} truck in the park`;
+      state.speechBubble = `One ${t.food.toLowerCase()}, please.`;
+      await laWait(1600);
+      if (!walletSpend(t.price, `${t.food} (park food truck)`, 'la-food')) { state.speechBubble = 'Not enough in my wallet. Maybe later.'; return; }
+      await laTake(laItemModel({ name: t.food, model: t.food, color: 0xd97706 }), new THREE.Vector3(t.x + 1.3 + LA_ORIGIN.x, 2.05, t.z + LA_ORIGIN.z), { served: true });
+      state.moodTitle = 'Finding a bench for his lunch';
+      const tb = W.parkTables[Math.floor(Math.random() * W.parkTables.length)], front = tb.z + tb.out * 1.95;
+      await laWalkLocal([{ x: t.x - 1.2, z: t.z, y }, { x: laTruckLane(W), z: t.z, y }, { x: laTruckLane(W), z: front, y }, { x: tb.x, z: front, y }]);
+      const stood = { ...indoorTrip.pos };
+      laFace(tb.out > 0 ? 0 : Math.PI);
+      await laTakeSeat({ x: tb.x + LA_ORIGIN.x, y: 0.63 - (KELO_LEG_Y - KELO_THIGH_R), z: tb.z + tb.out * 1.0 + LA_ORIGIN.z });
+      await laWait(500);
+      await laEatIt(t.food, { seated: true, key: 'la.stall.meal', t0, lines: [`Mmm, ${t.food.toLowerCase()} in the park.`, 'I can smell the next one frying.', 'Grass, trees and lunch.', 'Good stuff.'], done: () => laEatTreat({ fill: t.fill }) });
+      await laLeaveSeat(stood);
+      laLeaving(W, 'parkTrucks');
+      await laWalkLocal([{ x: laTruckLane(W), z: front, y }, { x: laTruckLane(W), z: door.z, y }, { x: door.x, z: door.z, y }]);
+    }
+// (between the tables and the trucks, clear of both)
+const laTruckLane = W => W.parkTrucks[0].x - 2.6;
 
 // A coffee at the cafe: order at the counter, sit at a patio table
 async function laCoffee(W) {
@@ -1572,7 +1607,7 @@ LA_BUILDERS.push(function* laDowntown(W) {
       yield* laBuildDowntown(W);
       yield;
       yield* laBuildPark(W);
-      [['cafe', 0.9, laCoffee], ['bank', 0.3, laAtm], ['park', 0.8, laParkVisit], ['officeTower', laOfficeWish, laOfficeShift]].forEach(([place, w, fn]) => {
+      [['cafe', 0.9, laCoffee], ['bank', 0.3, laAtm], ['park', 0.8, laParkVisit], ['parkTrucks', () => (laTruckCan() ? 0.7 : 0), laParkFood], ['officeTower', laOfficeWish, laOfficeShift]].forEach(([place, w, fn]) => {
         laAddActivity('city:' + place, place, w, fn);
       });
     });

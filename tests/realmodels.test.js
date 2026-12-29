@@ -188,6 +188,10 @@ const REAL_DIMENSIONS = {
   'items/tig-torch.glb': [0.202, 0.092, 0.028],
   'items/soft-pretzel.glb': [0.155, 0.121, 0.037],
   'items/fish-tacos.glb': [0.2, 0.13, 0.075],
+  'items/corn-dog.glb': [0.216, 0.045, 0.048],
+  'items/funnel-cake.glb': [0.229, 0.229, 0.045],
+  'items/salad-bowl.glb': [0.185, 0.185, 0.098],
+  'items/crepe-cone.glb': [0.197, 0.098, 0.062],
   'items/steel-railing.glb': [1.5, 1.07, 0.1],
   'items/timber-piling.glb': [3.0, 0.203, 0.203],
   'items/grade-stakes.glb': [0.621, 0.2, 0.165],
@@ -294,6 +298,10 @@ describe('real models: names', () => {
       yes: ['Pretzel', 'Salted pretzel'],
       no: ['Pretzel sticks', 'A bag of pretzels']
     },
+    'items/corn-dog.glb': { yes: ['corn dog', 'Corndogs'], no: ['A cob of corn', 'A hot dog'] },
+    'items/funnel-cake.glb': { yes: ['funnel cake'], no: ['Kitchen funnel', 'A cake'] },
+    'items/salad-bowl.glb': { yes: ['Garden salad', 'Greek salad'], no: ['Salad bowl', 'Salad spinner', 'Salad dressing'] },
+    'items/crepe-cone.glb': { yes: ['Strawberry crepe', 'A crêpe'], no: ['Crepe pan', 'Crepe paper'] },
     'items/fish-tacos.glb': {
       yes: ['fish tacos', 'A taco'],
       no: ['A fish', 'A packet of taco seasoning']

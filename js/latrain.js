@@ -16,9 +16,12 @@
 //   train.floor   the floors Kelo-1 stands on (invisible proxies; js/kelo-ik.js rays hit them)
 //   laTrainSetDoors(train, side, k)   slide the doors on one side open (k 0..1)
 //   laTrainPlace(train, path, s)      the front of the train at distance s along a path
+//                                     (the bellows between the cars and the tunnel's shade go with it)
 
 const LA_U = 1.6;                       // world units per metre
-const LA_CAR = { len: 35.8, w: 4.64, floor: 1.76, inside: 3.5, gap: 0.8, doorX: 10.4, doorW: 2.24, doorH: 3.1 };
+// (gap: the datasheet's 45.7 m over both cars. With 0.8 the other car's end stood up to 0.42 inside the end wall on bends, where
+// the cars turn up to 22 degrees against each other: BUG-668)
+const LA_CAR = { len: 35.8, w: 4.64, floor: 1.76, inside: 3.5, gap: 1.5, doorX: 10.4, doorW: 2.24, doorH: 3.1 };
 const LA_SEAT_H = 0.69;                 // seat top above the floor (the town's chairs are the same height)
 const LA_SEAT_Z = [1.06, 1.82];         // aisle and window seat centres, either side of the middle
 // the middle of each bay of face-to-face seats (car x): five between the doors, two beyond each door
@@ -321,7 +324,6 @@ function laBuildCar(cab, label) {
           laBox(g, 0.12, top - 0.75, W - 0.12, M.body, x, (top + 0.75) / 2, 0);
           // gangway door (a window in it) inside
           laBox(g, 0.05, 2.6, 1.3, M.doorGlass, x - sd * 0.07, F + 1.6, 0, { shadow: false });
-          laBox(g, 0.5, H + 0.4, 1.9, M.under, x + sd * 0.3, F + H / 2, 0);
         }
       });
       // Seats: bays of four facing four (two each side of the aisle, two rows facing each other)
@@ -398,8 +400,73 @@ function laBuildTrain(label = 'VALLEY – LA LINE') {
         l.position.set(0, LA_CAR.floor + LA_CAR.inside - 0.4, 0);
         c.group.add(l);
         c.light = l;
+        c.group.add(c.shade = laTunnelShade());
       });
-      return { group, cars, len: cars.length * LA_CAR.len + (cars.length - 1) * LA_CAR.gap, s: 0, path: null };
+      const bellows = laBuildBellows();
+      cars[0].group.add(bellows);
+      return { group, cars, bellows, len: cars.length * LA_CAR.len + (cars.length - 1) * LA_CAR.gap, s: 0, path: null };
+    }
+
+// The bellows round the way from one car to the other: folds that bend with the train, from the end of the one to the end of
+// the other wherever those stand (two stiff boxes before, that went through the other car's wall on a bend)
+const LA_BELLOWS = { w: 1.9, over: 0.2, folds: 7, deep: 0.09 };
+function laBuildBellows() {
+      const n = LA_BELLOWS.folds * 2, g = new THREE.BufferGeometry();
+      g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(n * 4 * 6 * 3), 3));
+      const m = new THREE.Mesh(g, laTrainMaterials().under);
+      m.name = 'la-train-bellows';
+      m.userData.laKeep = true;
+      m.castShadow = m.receiveShadow = true;
+      return m;
+    }
+const laBellowsTmp = { v: new THREE.Vector3(), a: [], b: [] };
+function laPlaceBellows(train) {
+      const m = train.bellows, A = train.cars[0].group, B = train.cars[1].group, C = LA_CAR, T = laBellowsTmp, n = LA_BELLOWS.folds * 2;
+      const y0 = C.floor - LA_BELLOWS.over, y1 = C.floor + C.inside + LA_BELLOWS.over, hw = LA_BELLOWS.w / 2;
+      // (all of it in the front car's frame: corner c of the ring at each end, wide and drawn in)
+      let moved = false;
+      for (let k = 0; k < 2; k++) for (let c = 0; c < 4; c++) {
+        const d = k ? LA_BELLOWS.deep : 0, y = c === 0 || c === 3 ? y0 + d : y1 - d, z = c < 2 ? -hw + d : hw - d, i = (k * 4 + c) * 3;
+        T.a[i] = -C.len / 2; T.a[i + 1] = y; T.a[i + 2] = z;
+        A.worldToLocal(B.localToWorld(T.v.set(C.len / 2, y, z)));
+        if (!(Math.abs(T.v.x - m.userData['x' + i]) < 1e-3 && Math.abs(T.v.y - m.userData['y' + i]) < 1e-3 && Math.abs(T.v.z - m.userData['z' + i]) < 1e-3)) moved = true;
+        T.b[i] = T.v.x; T.b[i + 1] = T.v.y; T.b[i + 2] = T.v.z;
+      }
+      if (!moved) return;
+      for (let i = 0; i < 24; i += 3) { m.userData['x' + i] = T.b[i]; m.userData['y' + i] = T.b[i + 1]; m.userData['z' + i] = T.b[i + 2]; }
+      const P = m.geometry.attributes.position, out = P.array;
+      let o = 0;
+      const put = (ring, c) => { const i = ((ring % 2) * 4 + c) * 3, t = ring / n; for (let q = 0; q < 3; q++) out[o++] = T.a[i + q] + (T.b[i + q] - T.a[i + q]) * t; };
+      for (let r = 0; r < n; r++) for (let c = 0; c < 4; c++) { const e = (c + 1) % 4; put(r, c); put(r + 1, c); put(r, e); put(r, e); put(r + 1, c); put(r + 1, e); }
+      P.needsUpdate = true;
+      m.geometry.computeVertexNormals();
+      m.geometry.computeBoundingSphere();
+    }
+
+// No sun in a tunnel. LA's bore (js/lamap.js) throws no shadow, so the sun came through it onto the car's floor while the windows were
+// black. Not seen, it only throws the shadow: a shell round as much of the car as is in the bore, narrower than the bore
+const LA_TUNNEL_SHADE = { w: 5.6, h: 6.1 };
+let laTunnelShadeParts = null;
+function laTunnelShade() {
+      const S = laTunnelShadeParts = laTunnelShadeParts || { mat: new THREE.MeshBasicMaterial({ transparent: true, opacity: 0, colorWrite: false, depthWrite: false, side: THREE.DoubleSide }) };
+      const m = new THREE.Mesh(new THREE.BoxGeometry(1, LA_TUNNEL_SHADE.h, LA_TUNNEL_SHADE.w), S.mat);
+      m.name = 'la-tunnel-shade';
+      m.position.y = LA_TUNNEL_SHADE.h / 2 - 0.1;
+      m.userData.laKeep = true;
+      m.castShadow = true;
+      m.visible = false;
+      return m;
+    }
+// (the bore is all of LA's line before portalS)
+function laPlaceShade(train, path, s) {
+      const W = typeof laWorld !== 'undefined' ? laWorld : null, end = W && W.line === path && W.station ? W.station.portalS : 0, C = LA_CAR;
+      train.cars.forEach((car, i) => {
+        const back = s - i * (C.len + C.gap) - C.len - C.gap / 2, long = Math.min(C.len + C.gap, end - back);
+        car.shade.visible = long > 0.05;
+        if (!car.shade.visible) return;
+        car.shade.scale.x = long;
+        car.shade.position.x = -(C.len + C.gap) / 2 + long / 2;
+      });
     }
 
 function laDisposeTrain(train) {
@@ -463,7 +530,9 @@ function laTrainPlace(train, path, s) {
         car.group.position.set((a.x + b.x) / 2, (a.y + b.y) / 2, (a.z + b.z) / 2);
         car.group.rotation.set(0, Math.atan2(-(a.z - b.z), a.x - b.x), Math.atan2(a.y - b.y, flat));
       });
+      laPlaceShade(train, path, s);
       train.group.updateMatrixWorld(true);
+      laPlaceBellows(train);
     }
 
 // A point in a car's own frame, in the world

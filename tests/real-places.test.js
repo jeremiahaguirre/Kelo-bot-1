@@ -35,7 +35,8 @@ describe('products go home with him (BUG-244)', () => {
 });
 describe('the new 3D printer is one thing from the parcel to its bench (BUG-245)', () => {
   const p = fs.readFileSync(path.join(__dirname, '../js/printer.js'), 'utf8'), cut = (a, b) => p.slice(p.indexOf(a), p.indexOf(b, p.indexOf(a)));
-  const code = `const PRINTER_RE = /\\b3-?d printer\\b/i; function isPrinterName(n) { return PRINTER_RE.test(String(n || '')); } var printerGroup = null, printerName = () => 'A 3D printer';\n${cut('async function printerOntoBench', '// Show the loaded')}`;
+  const code = `const PRINTER_RE = /\\b3-?d printer\\b/i; function isPrinterName(n) { return PRINTER_RE.test(String(n || '')); } var printerGroup = null, printerName = () => 'A 3D printer';\n${cut('async function printerOntoBench', '// Show the loaded')}
+var printerState = () => PS, PS = {}, state = { botPos: { x: 1, z: 2 }, botRotY: 0 };`;
   it('out of its wrapping it stays in his arms, with no time running out', () => {
     const ctx = { console, carriedUntil: 5, carriedObject: { userData: {}, children: [{ userData: { itemName: 'A 3D printer' } }] } };
     vm.createContext(ctx); vm.runInContext(code, ctx);

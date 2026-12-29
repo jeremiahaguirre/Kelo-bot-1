@@ -1354,15 +1354,17 @@ function boardingSpot(v) {
 // obstacles: he was set down in one) the nearest place he may stand on, on the same side, as far from the vehicle and within his reach of it
 function vehOutSpot(v, from, to) {
       if (typeof solidAround !== 'function' || typeof keloFloorAt !== 'function' || solid.pass < 2 || vehicleTypeFor(v.name)?.mode === 'water') return to;
-      const y = keloFloorAt(to.x, to.z), own = vehicleMeshes[v.id], R = SOLID.R + 0.08, its = o => { while (o) { if (o === own) return true; o = o.parent; } return false; };
-      const list = solidAround(to.x, to.z, y, 2.6).filter(r => !its(r.o)), dx = to.x - v.x, dz = to.z - v.z, D = Math.hypot(dx, dz);
+      const y = keloFloorAt(to.x, to.z), own = vehicleMeshes[v.id], leaf = own && own.userData.door, R = SOLID.R + 0.08, its = o => { while (o) { if (o === own) return true; o = o.parent; } return false; };
+      const all = solidAround(to.x, to.z, y, 2.6), list = all.filter(r => !its(r.o)), dx = to.x - v.x, dz = to.z - v.z, D = Math.hypot(dx, dz);
       // (and the second half of his way down to it, when there is such a place)
       const free = (x, z, way) => way.every(k => { const a = from.x + (x - from.x) * k, b = from.z + (z - from.z) * k; return solidRoom(list, a, b, y, R).d >= R && !solidWithin(list, a, b, y); });
+      // (and there he stands clear of the machine he came out of, too: its door's leaf comes shut after him. BUG-684)
+      const body = all.filter(r => { for (let o = r.o; o && o !== own; o = o.parent) if (o === leaf) return false; return its(r.o); }), off = (x, z) => solidRoom(body, x, z, y, R).d >= R && !solidWithin(body, x, z, y), clear = off(to.x, to.z);
       for (const way of [[1, 0.92, 0.84, 0.76, 0.68, 0.6, 0.5], [1]]) {
-        if (free(to.x, to.z, way)) return to;
+        if (clear && free(to.x, to.z, way)) return to;
         for (let r = 0.1; r <= 1.6; r += 0.1) for (let k = 0; k < 16; k++) {
           const q = { x: to.x + Math.cos(k * Math.PI / 8) * r, z: to.z + Math.sin(k * Math.PI / 8) * r }, d = Math.hypot(q.x - v.x, q.z - v.z);
-          if (d >= D - 0.15 && d <= Math.max(D, KELO_MOUNT_REACH) && (q.x - v.x) * dx + (q.z - v.z) * dz > 0 && !boardingSpotInside(q) && free(q.x, q.z, way)) return q;
+          if (d >= D - 0.15 && d <= Math.max(D, KELO_MOUNT_REACH) && (q.x - v.x) * dx + (q.z - v.z) * dz > 0 && !boardingSpotInside(q) && free(q.x, q.z, way) && off(q.x, q.z)) return q;
         }
       }
       return to;

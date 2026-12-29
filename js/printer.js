@@ -243,11 +243,12 @@ function printerStationModel() {
       const printer = printerModel();
       printer.position.set(-0.12, 0.77, -0.02);
       // A scraper and a pot of glue stick lie beside it
-      const scraper = group(at(mesh(new THREE.BoxGeometry(0.1, 0.006, 0.04), 0xcbd5e1, { metalness: 0.8 }), 0.05, 0, 0), at(mesh(new THREE.BoxGeometry(0.08, 0.015, 0.025), 0x111827), -0.04, 0.004, 0));
+      const scraper = buildItemModel3D('A print scraper', { label: false }); scraper.userData.popOk = 'on its bench';
       const glue = mesh(new THREE.CylinderGeometry(0.014, 0.014, 0.09, 12), 0x7c3aed);
-      const station = group(at(top, 0, 0.75, 0), ...legs, at(shelf, 0, 0.18, 0), printer, at(scraper, 0.33, 0.775, 0.12), at(glue, 0.38, 0.815, -0.12));
+      const station = group(at(top, 0, 0.75, 0), ...legs, at(shelf, 0, 0.18, 0), printer, at(scraper, 0.33, 0.77, 0.14), at(glue, 0.38, 0.815, -0.12));
       // Finished prints wait on the right-hand end of the bench until he puts them away
       station.userData.printer = printer;
+      station.userData.scraper = scraper;
       return station;
     }
 
@@ -439,8 +440,32 @@ function printerInArms() {
 function printerKeep(item) {
       const o = typeof carriedObject !== 'undefined' ? carriedObject : null;
       if (!o || !(isPrinterName(o.userData.itemName) || o.children.some(q => isPrinterName(q.userData.itemName)))) return;
-      Object.assign(o.userData, { itemName: item, jobTool: true, onFoot: true });
+      Object.assign(o.userData, { itemName: item, jobTool: true, onFoot: true, go: () => setUpPrinter('Setting Up the 3D Printer') });
       carriedUntil = 0;
+      printerNoteSpot();
+    }
+// Where it is until it stands on its bench (state.printer.laid): never on a Storehouse shelf as well, and there again after a reload
+function printerNoteSpot() {
+      const p = printerState(), was = p.laid, laid = typeof jobLaid !== 'undefined' ? jobLaid.find(l => l.obj.parent && isPrinterName(l.name)) : null;
+      const at = printerInArms() ? { x: state.botPos.x, z: state.botPos.z, yaw: state.botRotY || 0 } : laid ? { x: laid.obj.position.x, z: laid.obj.position.z, yaw: laid.obj.userData.hoYaw || 0 } : null;
+      if (at && !p.setUp) p.laid = at;
+      if (Boolean(was) !== Boolean(p.laid) && typeof invalidateStoreCache === 'function') invalidateStoreCache();
+    }
+function printerNotShelved(name) { return isPrinterName(name) && !printerState().setUp && Boolean(printerState().laid); }
+if (typeof perfEvery === 'function') perfEvery(5000, () => { if (printerState().laid && !printerState().setUp) printerNoteSpot(); });
+// The game loaded again before it was set up: it stands on the ground where he had it
+function printerLaidAtLoad() {
+      const p = printerState(), at = p.laid, name = printerName();
+      if (!at || p.setUp || !name || !Number.isFinite(at.x) || !Number.isFinite(at.z)) { if (at) { delete p.laid; if (typeof invalidateStoreCache === 'function') invalidateStoreCache(); } return false; }
+      if (jobLaidFind(name) || printerInArms()) return false;
+      const o = buildItemModel3D(name, { label: false });
+      if (o.scale.x === 1 && !o.userData.ownSize) lifeSize(o, Infinity);
+      Object.assign(o.userData, { itemName: name, jobTool: true, onFoot: true, hoYaw: at.yaw || 0 });
+      o.rotation.y = at.yaw || 0; o.position.set(at.x, 0, at.z); scene.add(o);
+      const rest = () => { if (o.parent !== scene) return; o.updateMatrixWorld(true); const b = new THREE.Box3().setFromObject(o); if (!b.isEmpty()) o.position.y += keloFloorAt(at.x, at.z) - b.min.y; };
+      rest(); if (typeof realModelsPending === 'function') Promise.resolve(realModelsPending(o)).then(rest, () => {});
+      jobLaid.push({ name, obj: o });
+      return true;
     }
 
 // Show the loaded spool (in its colour, as full as it is) on the holder
@@ -461,7 +486,8 @@ function receivePrinterThing(item) {
         // It doesn't go on a shelf: he sets it up on the bench by the Welding Studio
         state.unstoredItems = state.unstoredItems.filter(n => n !== item);
         if (!p.setUp) printerKeep(item);
-        if (!p.setUp) doWhenFree(() => setUpPrinter('Setting Up the 3D Printer'), { key: 'printer-setup' });
+        // (in his arms: straight to its bench once the mail is done, js/jobtools.js jobKeptGo)
+        if (!p.setUp && !printerInArms()) doWhenFree(() => setUpPrinter('Setting Up the 3D Printer'), { key: 'printer-setup' });
       } else if (FILAMENT_RE.test(item)) {
         const spool = addSpool(item);
         if (printerState().setUp && !loadedSpool()) loadSpool(spool.material);
@@ -484,12 +510,14 @@ async function setUpPrinter(originLabel = 'Setting Up the 3D Printer') {
         state.speechBubble = 'A 3D printer! I\'ll give it its own bench next to the Welding Studio.';
         renderAllUI();
         if (!(await walkThere(PRINTER_STAND, 'my 3D printer'))) return false;
-        state.botRotY = Math.PI;
+        facePrinter();
         buildPrinterStation3D(true);
         await printerOntoBench(typeof printerBenchCtx !== 'undefined' ? printerBenchCtx : null);
         await new Promise(r => setTimeout(r, 1500));   // (levelled and plugged in)
         p.setUp = true;
         p.setUpAt = Date.now();
+        delete p.laid;
+        if (typeof invalidateStoreCache === 'function') invalidateStoreCache();   // (off his shelves with it: he carried a second one back there)
         state.unstoredItems = state.unstoredItems.filter(n => n !== name);
         if (typeof renderStorehouseShelves3D === 'function') renderStorehouseShelves3D();
         loadSpool();
@@ -664,7 +692,7 @@ async function printSomething(idea = null, originLabel = 'Printing Something') {
         state.speechBubble = p.prints ? `Let's print ${idea.what.replace(/^A 3D-printed /, 'a ').toLowerCase()}.` : 'My very first print. I\'ve read how it works... let\'s see if I understood.';
         renderAllUI();
         if (!(await walkThere(PRINTER_STAND, 'my 3D printer'))) return false;
-        state.botRotY = Math.PI;
+        facePrinter();
         // His part is only the set-up (js/jobtimes.js jobSplit('additive.print.small'), unattended: about 3 game
         // minutes to slice the file, level the bed and watch the first layer); then it prints by itself
         await printKeloTime('setup', 'Slicing the file, levelling the bed, watching the first layer go down');
@@ -690,6 +718,9 @@ async function printSomething(idea = null, originLabel = 'Printing Something') {
       }
     }
 
+// (to it, wherever its bench stands: he always turned to the south, and in the Workshop his back was to it, BUG-689)
+function facePrinter() { state.botRotY = Math.atan2(PRINTER_SPOT.x - state.botPos.x, PRINTER_SPOT.z - state.botPos.z); }
+
 // Print time on the world clock: a desktop FDM printer with a 0.4 mm nozzle at 0.2 mm layers lays down
 // roughly 10-15 g of plastic an hour; 12 g an hour here, at least half an hour (warm-up, first layer) and
 // at most 12 hours. One world hour is WORLD_DAY_MS / 24 (30 real minutes).
@@ -705,7 +736,38 @@ async function printKeloTime(phase, title) {
       if (!(ms > 0)) return;
       state.moodTitle = title.slice(0, 80);
       if (typeof renderAllUI === 'function') renderAllUI();
+      if (typeof keloDoing === 'function') keloDoing('machine');   // (his hands at the printer's knob and bed)
       await new Promise(r => setTimeout(r, ms));
+      if (typeof keloDoing === 'function') keloDoing(null);
+    }
+
+// Taking a print off, step by step, the scraper from the bench in his hand while he needs it (he stood there with empty hands for a minute, BUG-689)
+async function printUnload() {
+      const ms = typeof jobUnloadMs === 'function' ? jobUnloadMs('additive.print.small') : 0;
+      if (!(ms > 0)) return;
+      const say = t => { state.moodTitle = t; if (typeof renderAllUI === 'function') renderAllUI(); }, sleepFor = t => new Promise(r => setTimeout(r, t));
+      const lies = printerGroup && printerGroup.userData.scraper, can = lies && typeof setCarriedObject === 'function' && !(typeof carriedObject !== 'undefined' && carriedObject);
+      say('Letting the print bed cool');
+      if (typeof keloDoing === 'function') keloDoing('machine');
+      await sleepFor(ms * 0.4);
+      if (typeof keloDoing === 'function') keloDoing(null);
+      if (!can) { say('Popping the print off the plate'); await sleepFor(ms * 0.6); return; }
+      const held = buildItemModel3D('A print scraper', { label: false }), at = lies.getWorldPosition(new THREE.Vector3());
+      held.userData.fist = { at: [-0.055, 0.012, 0], thick: 0.012, tilt: [0, 0] };
+      say('Popping the print off the plate');
+      setCarriedObject(held, 0, { from: lies });
+      await sleepFor(1800);
+      if (typeof keloDoing === 'function') keloDoing('sand');
+      await sleepFor(ms * 0.3);
+      say('Scraping the plate clean');
+      await sleepFor(ms * 0.2);
+      if (typeof keloDoing === 'function') keloDoing(null);
+      say('Putting the scraper back');
+      await sleepFor(500);
+      let back = false;
+      setCarriedObject(null, 0, { to: at, placed: o => { back = true; if (o && o.parent) o.parent.remove(o); lies.visible = true; } });
+      for (let i = 0; i < 30 && !back; i++) await sleepFor(100);
+      lies.visible = true;
     }
 
 // How far the running print is (0..stopAt), from the clock
@@ -797,9 +859,9 @@ async function collectPrint(originLabel = 'Collecting a Print') {
         state.targetPos = { ...PRINTER_STAND };
         renderAllUI();
         if (!(await walkThere(PRINTER_STAND, 'my 3D printer'))) { r.retryAt = Date.now() + 2 * 60000; return false; }
-        state.botRotY = Math.PI;
+        facePrinter();
         // and the unload: about 2 game minutes to let the bed cool, pop the part off and clean the plate
-        await printKeloTime('unload', 'Letting the bed cool, popping the print off, cleaning the plate');
+        await printUnload();
         const spool = p.spools.find(s => s.id === r.spoolId) || { id: r.spoolId, grams: 0, color: r.color, material: 'PLA' };
         const reached = r.stopAt;
         const used = Math.min(spool.grams, Math.round(grams * reached * 10) / 10);

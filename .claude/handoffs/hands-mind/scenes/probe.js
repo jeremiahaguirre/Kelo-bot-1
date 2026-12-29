@@ -1,0 +1,5 @@
+window.__log=[]; const V=()=>new THREE.Vector3(); let key='';
+window.__pi=setInterval(()=>{ const c=carriedObject, l=keloLeftHand.getWorldPosition(V()), r=keloRightHand.getWorldPosition(V()), h=keloHead.getWorldPosition(V()); let s='none';
+ if(c){ c.updateWorldMatrix(true,true); const b=new THREE.Box3().setFromObject(c,true), m=b.getCenter(V()), z=b.getSize(V()); let vis=c.visible; for(let p=c;p;p=p.parent) if(!p.visible) vis=false; let n=0; c.traverse(o=>{if(o.isMesh&&o.visible)n++;});
+  s=[c.userData.itemName, 'vis',vis,'mesh',n,'par',c.parent&&(c.parent===scene?'scene':c.parent===keloGroup?'kelo':c.parent.name),'size',z.toArray().map(v=>v.toFixed(3)).join('x'),'dL',b.distanceToPoint(l).toFixed(2),'dR',b.distanceToPoint(r).toFixed(2),'dHead',m.distanceTo(h).toFixed(2)].join(' '); }
+ const d=c?Math.min(new THREE.Box3().setFromObject(c,true).distanceToPoint(l),new THREE.Box3().setFromObject(c,true).distanceToPoint(r)):9; const k=[state.moodTitle,c?c.userData.itemName:'-',c&&c.parent===scene?'inworld':'',c?(d<0.32?'inhand':'OFF'):''].join(' | '); if(k!==key){key=k; __notes.push('P '+k+(c?' '+s.slice(-90):''));} },500);

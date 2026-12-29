@@ -27,7 +27,8 @@ const SOLAR_LANES = [-0.40, 0, 0.40];
 const SOLAR_GRID = { nx: 37, nz: 29 };
 // His way home with it: down the lane between the parcel pad and the yard's bays (it led over the first bay, and any vehicle
 // parked there stopped him: "way blocked", BUG-364)
-const SOLAR_HOME_WAY = [[20, 0.9], [20, -6.3], [8, -7.4], [-2.0, -7.2]];
+// (he turns west a step past the pickup's bay: turned before it, the ladder's rear end swung through the pickup's bed for 36 s)
+const SOLAR_HOME_WAY = [[20, 0.9], [19.6, -7.9], [8, -7.6], [-2.0, -7.2]];
 const SOLAR_POST = { x: 16.19, z: 1.2 };     // between the windows of the Post Office's east wall
 
 const solarKit = { ready: false, gripAt: SOLAR_POLE.grip, water: false, ladder: null, pole: null, reel: null, hose: null, tap: null, dust: null, dustAlpha: null, bits: null, wet: null };

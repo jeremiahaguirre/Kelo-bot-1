@@ -78,7 +78,7 @@ function keloReachTargets() {
         const p = keloReach.fn();
         if (!p) return null;
         const ok = q => q && Number.isFinite(q.x) && Number.isFinite(q.y) && Number.isFinite(q.z) ? q : null;
-        if (p.l !== undefined || p.r !== undefined) { const l = ok(p.l), r = ok(p.r); if (p.sure) return { l, r, sure: p.sure }; return l || r ? keloReachSides(l, r) : null; }
+        if (p.l !== undefined || p.r !== undefined) { const l = ok(p.l), r = ok(p.r); if (p.own) return l || r ? { l, r } : null; if (p.sure) return { l, r, sure: p.sure }; return l || r ? keloReachSides(l, r) : null; }
         return ok(p) ? { both: p } : null;
       } catch (e) { return null; }
     }

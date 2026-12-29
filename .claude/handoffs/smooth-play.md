@@ -1,3 +1,32 @@
+# Smooth play #2 (2026-12-29), branch fix/smooth-play, trial/update4c aa251479 merged in. For update 4, NOT live. No PR, no AI lines
+STATUS_LINE
+
+## Frames with over 30 ms of script (drawing left out), two runs each, both orders, nothing beside them
+`node scripts/hitches.cjs --sites <name>=<_site> --scene town|farm|haul|walks|la --min 21 --out <dir>`. live = origin/main; before = trial/update4c + cab-skins3 without this branch; after = this branch before aa251479 was merged in. In brackets: over 100 ms.
+| scene | live | before | after |
+|---|---|---|---|
+| town, 1275 s | 144 (4), 229 (4) | 165 (2), 162 (2) | 147 (2), 281 (2) |
+| farm, 1275 s | 510 (13), 329 (5) | 431 (3), 446 (11) | 139 (2), 181 (3) |
+| hauling, 1275 s | 496 (10), 351 (12) | 169 (6), 156 (6) | 57 (0), 73 (0) |
+| walks | 128 in 329 s, 106 in 328 s | 309 in 307 s, 281 in 220 s | 39 in 217 s, 41 in 216 s |
+| LA with the train, 1275 s | 99 (3), 88 (4) | 113 (6), 80 (4) | 132 (3), 76 (2) |
+Longest in one frame: town 751 / 1092 / 185 ms (route into the plasma room), hauling before 5957 ms (obstacleProbe), after under 100. TOWN AND LA ARE NOT FEWER THAN LIVE in the small frames of 30 to 50 ms, only the long ones are gone; the scatter from run to run (machine speed, mean frame 8.4 to 10.1 ms) is as large as the difference. The excavator's trip ends "turned-back" on live, before and after alike.
+TOWN3_LINE
+
+What stays over 30 ms: garbage 40 to 120; shader links (getProgramParameter) 40 to 146 and pictures sent (texSubImage2D) 30 to 55, software driver here; one model built 30 to 50 (perfMayBuild cannot cut one); fcamFadeStart's compileAsync 20 to 57 (js/followcam.js, Camera #12's); the house mirror's first drawings up to 150; articWholeWay's findPath 24 to 45 (Driving's); interiorBuildInside 60 to 80; the LA train building the world, once 247 with garbage; the first seconds after loading, workers piling up.
+
+## Done
+1. Looked at. Grass (scripts/grass-late.cjs, pictures High and Low, walking, running, turning, driving): no difference seen; a new patch comes 4 to 8 frames later, no nearer in view than before. NOT looked at again after the last change of scatGrassCut. Setting off (scripts/set-off.cjs, ten starts): turns and walks; standing for a way over 0.2 s: 0 to 4 times a scene, longest 0.59 s, on the long way to the mixer, right after the start. One model a frame: read only, no picture.
+2. Same results. Low-loader's place (scripts/same-load.cjs) 30 of 30 the same; KX308's round true there and home (live false both); grader, paver, bulldozer 2 better, 2 good, none slower; find-a-way ten plays as they should (before aa251479's last resort was merged in); same-ways 200 ways 0 differ, mean 13.5 ms against 17.7. The trip plan (planTrip) was NOT compared by a script, only by its tests.
+3. New cures: trip planning over frames (js/trips.js planTripSlow); camera arm by balls (js/explore.js); roof scan; leg search by each wall's true extent (js/scene.js); workers wait when a frame is full (frameFull, js/scene.js); grass at a flight of the lens (js/scatter.js).
+
+## For Driving #75 (js/scene.js)
+pathLegSteps now takes each obstacle's cells by its true extent (ex, ez), no longer a square by its diagonal; pathOffGridLeg itself unchanged. The rest is in #1's note below.
+For everybody: work that can wait asks frameFull('name') first, it says no at most 4 frames in a row.
+
+CHECKS_BLOCK
+
+# Below: Smooth play #1, older
 # Smooth play #1 (2026-12-29), branch fix/smooth-play (from fix/every-job3 7b089d6c9, fix/cab-skins3 ad1ac1e merged in). For update 4, NOT live, NOT READY. No PR, no AI lines
 Job: no frame with over 30 ms of script in ordinary play, none worse than live, no visible loss. Steps: 1 list DONE, 2 cures PARTLY, 3 frame times NOT BEGUN, 4 BUG-677 NOT BEGUN, 5 closing NOT DONE.
 

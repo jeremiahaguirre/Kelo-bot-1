@@ -2239,13 +2239,25 @@ if (typeof setUpPrinter === 'function') {
     // (in his arms already, or from where he laid it down, or off its shelf: never a new one at the bench)
     if (!printerInArms() && typeof holdJobTool === 'function') {
       state.isPracticing = true;
-      try { if (!(await holdJobTool(PRINTER_RE, 'normal')) || !printerInArms()) return false; } finally { state.isPracticing = false; }
+      state.moodTitle = 'Fetching the 3D printer for its bench'; state.moodEmoji = '🖨️';
+      if (typeof renderAllUI === 'function') renderAllUI();
+      try {
+        if (!(await holdJobTool(PRINTER_RE, 'normal')) || !printerInArms()) {
+          // (it lies where he cannot get to it: after the third try, and with nobody near it, it is taken for one off its shelf)
+          const l = jobLaidFind(printerName());
+          if (l && (l.missed = (l.missed || 0) + 1) >= 3 && [camera, keloGroup].every(o => Math.hypot(o.position.x - l.obj.position.x, o.position.z - l.obj.position.z) > 22)) { jobLaid.splice(jobLaid.indexOf(l), 1); keloHandoffDispose(l.obj); delete printerState().laid; invalidateStoreCache(); }
+          return false;
+        }
+      } finally { state.isPracticing = false; }
       printerKeep(printerName());
     }
+    // (in his arms only while this runs: given up, it is set down by hand and he comes back for it, BUG-699)
+    const his = carriedObject; if (his) his.userData.underWay = true;
+    if (typeof interiorVisitNow !== 'undefined' && interiorVisitNow) { state.isPracticing = true; try { await interiorVisitOver(); } finally { state.isPracticing = false; } }
     state.moodTitle = 'Carrying his new 3D printer to the Workshop';
     state.speechBubble = 'A 3D printer! It gets its own bench in my Workshop.';
     if (typeof renderAllUI === 'function') renderAllUI();
-    return printerErrandInWorkshop(baseSetUpPrinter, [originLabel], (phase) => {
+    const done = await printerErrandInWorkshop(baseSetUpPrinter, [originLabel], (phase) => {
       if (phase === 'start') {
         state.customPlaceName = 'the printer bench in his Workshop';
         state.speechBubble = 'A 3D printer! It goes on its own bench in my Workshop, right by the other printers.';
@@ -2257,6 +2269,9 @@ if (typeof setUpPrinter === 'function') {
         }
       }
     });
+    if (his) his.userData.underWay = false;
+    if (jobKept()) { await jobKeptDown(); setUpPrinter.at = Date.now(); }
+    return done;
   };
 }
 

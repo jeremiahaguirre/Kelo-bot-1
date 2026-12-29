@@ -76,6 +76,7 @@ the game gives them its own drawn finishes when they load (js/buildingmodels.js)
 | `models/buildings/town-lamppost.glb` | Town lamppost (post-top acorn lamp, Main Street and the promenade) | CC0 1.0 (original work) |
 | `models/buildings/buffer-stop.glb` | Buffer stop at the end of the LA line | CC0 1.0 (original work) |
 | `models/buildings/mine-portal.glb` | The old mine portal in the quarry | CC0 1.0 (original work) |
+| `models/buildings/gold-vein.glb` | The gold vein in the north-west foothills (`tools/blender/buildings/gold_vein.py`) | CC0 1.0 (original work) |
 | `models/buildings/wall-mirror.glb` | Full-length mirror by Kelo's front door | CC0 1.0 (original work) |
 | `models/buildings/sign-gooseneck.glb`, `sign-bar.glb`, `sign-flood.glb` | Lamps at the signs: gooseneck, bar light, ground flood lamp | CC0 1.0 (original work) |
 | `models/buildings/station-stair-rail.glb` | Handrail with posts for Valley Station's stairs | CC0 1.0 (original work) |
@@ -358,7 +359,12 @@ at real sizes, with plain PBR colours and no textures. Original work for this pr
 | `items/tig-torch.glb` | 40 KB | `tig-torch.py` | CC0 1.0 (original work) | TIG torch |
 | `items/soft-pretzel.glb` | 42 KB | `soft-pretzel.py` | CC0 1.0 (original work) | soft pretzel |
 | `items/fish-tacos.glb` | 62 KB | `fish-tacos.py` | CC0 1.0 (original work) | two fish tacos in a paper food boat |
+| `items/print-scraper.glb` | 9 KB | `print-scraper.py` | CC0 1.0 (original work) | the scraper on the 3D printer's bench |
 | `items/corn-dog.glb` | 30 KB | `corn-dog.py` | CC0 1.0 (original work) | corn dog on a stick |
+| `items/peach-bites.glb` | 182 KB | `peach-bites.py` | CC0 1.0 (original work) | a peach, whole and after each bite |
+| `items/tomato-bites.glb` | 212 KB | `tomato-bites.py` | CC0 1.0 (original work) | a heritage tomato, whole and after each bite |
+| `items/carrot-bites.glb` | 127 KB | `carrot-bites.py` | CC0 1.0 (original work) | a carrot with its greens, whole and after each bite |
+| `items/blueberries-bites.glb` | 167 KB | `blueberries-bites.py` | CC0 1.0 (original work) | a handful of blueberries, whole and after each bite |
 | `items/funnel-cake.glb` | 222 KB | `funnel-cake.py` | CC0 1.0 (original work) | funnel cake on a paper plate |
 | `items/salad-bowl.glb` | 116 KB | `salad-bowl.py` | CC0 1.0 (original work) | salad in a paper bowl |
 | `items/crepe-cone.glb` | 127 KB | `crepe-cone.py` | CC0 1.0 (original work) | crepe folded into a cone |

@@ -780,7 +780,7 @@ function* laBuildPenthouse(g, W, tb, h) {
       yield;
       // where he goes in it (metres, local): out of the lift, the kitchen, the sofa, the south glass
       const spots = {
-        out: { x: 0, z: zf + 1.6 }, hall: { x: -2.5, z: zf + 2.1 }, kitchen: { x: islandX + 0.95, z: kitZ - 0.625 },   // (at the espresso machine, the middle of the run)
+        out: { x: 0, z: zf + 1.6 }, hall: { x: -2.5, z: zf + 2.1 }, kitchen: { x: islandX + 0.95, z: kitZ - 0.625 }, spout: 0.735,   // (at the espresso machine, the middle of the run)
         living: { x: -4.95, z: -7.0 }, sofaFront: { x: -4.95, z: sofa.z }, seat: { x: -4.08, z: sofa.z }, glass: { x: -4.95, z: -0.9 },
         // (to the bed: before the core, past the stair and the dining table, in at the bedroom's door, up to the bed's south side)
         toBed: [{ x: 5.0, z: zf + 2.1 }, { x: 5.1, z: zW + 0.7 }, { x: 5.1, z: zW - 0.7 }], byBed: { x: bedX + 0.1, z: bedZ + 0.965 + 0.5 }, inBed: { x: bedX - 0.62, z: bedZ + 0.42 }, bedView: { x: bedX + 2.4, z: bedZ + 2.5 }
@@ -907,6 +907,7 @@ async function laVisitPenthouse(W) {
         state.moodTitle = 'Going up to his penthouse';
         state.speechBubble = 'Home, high above LA!';
         await laTowerEstablishing(L, '🏙️ Tower B: his penthouse is the top floor');
+        laKitchenCup(ph);
         await laPenthouseUp(ph);
         state.moodTitle = 'In his penthouse';
         const tired = laPenthouseTired();
@@ -915,9 +916,7 @@ async function laVisitPenthouse(W) {
         await laWalkLocal([A(S.hall), A(S.kitchen)], 1.2);
         laFace(laShopYaw(ph, Math.PI / 2));
         state.moodTitle = 'Making a coffee in his kitchen';
-        indoorTrip.pose = () => keloAction('machine');
-        await laWait(5000);
-        indoorTrip.pose = null;
+        await laKitchenCoffee(ph);
         // the sofa, facing west to the sea
         await laWalkLocal([A(S.hall), A(S.living), A(S.sofaFront)], 1.2);
         laFace(laShopYaw(ph, -Math.PI / 2));
@@ -957,6 +956,7 @@ async function laPenthouseViewing(W, pay) {
         state.moodEmoji = '🏙️';
         state.moodTitle = 'Going up to see the penthouse';
         await laTowerEstablishing(L, '🏙️ Tower B: the penthouse for sale is the top floor');
+        laKitchenCup(ph);
         await laPenthouseUp(ph);
         up = true;
         state.moodTitle = 'Looking round the penthouse';
@@ -1335,6 +1335,37 @@ async function laParkFood(W) {
 // (between the tables and the trucks, clear of both)
 const laTruckLane = W => W.parkTrucks[0].x - 2.6;
 
+// The cup it comes in (assets/models/items/cafe-cup.glb, tools/blender/items/models/cafe-cup.py; it was a white peg with nothing in it): the coffee in it
+// sinks with every sip
+const LA_CAFE_CUP = { file: 'items/cafe-cup.glb', metres: 0.11, at: 0.058, r: [0.0385, 0.030], empty: 0.011 };
+async function laCafeCup() {
+      const m = await Promise.race([loadRealModelFile(LA_CAFE_CUP), new Promise(q => setTimeout(q, 8000))]); if (!m) return null;
+      const g = new THREE.Group(), body = copyRealModel(m), S = LA_CAFE_CUP; g.add(body); g.scale.setScalar(1.6); body.traverse(o => { if (o.isMesh) { o.castShadow = true; o.layers.enable(LA_LAYER); } });
+      const top = body.getObjectByName('coffee'); g.userData.itemName = 'A flat white'; g.userData.ownSize = true; g.userData.realModelFile = S.file;
+      g.userData.sip = k => { if (!top) return; top.visible = k < 0.99; const y = S.at + (S.empty - S.at) * k, r = y > 0.034 ? 1 - (S.at - y) * 3.2 : 0.92 - (0.034 - y) * 14; top.position.y = y; top.scale.set(r, 1, r); }; g.userData.sip(0);
+      return g;
+    }
+// In his own kitchen: an empty cup stands under the machine's spout (put there while he is on his way up); he works the machine, the coffee runs into it,
+// he takes it and drinks it there. (He stood at the machine for five seconds, took nothing and sat down)
+function laKitchenAt(ph, h, ahead, o = new THREE.Vector3()) { const p = laPhAt(ph, { x: ph.spots.kitchen.x + ahead, z: ph.spots.kitchen.z }); return o.set(p.x + LA_ORIGIN.x, ph.g.position.y + laM(h), p.z + LA_ORIGIN.z); }
+async function laKitchenCup(ph) {
+      try {
+        if (ph.cup && ph.cup.parent) return ph.cup; const cup = await laCafeCup(); if (!cup) return null;
+        cup.userData.sip(1); laKitchenAt(ph, 0.901, ph.spots.spout, cup.position); cup.rotation.y = laShopYaw(ph, Math.PI / 2); scene.add(cup); return ph.cup = cup;
+      } catch (e) { return null; }
+    }
+async function laKitchenCoffee(ph) {
+      const cup = await laKitchenCup(ph), at = laKitchenAt(ph, 0.901, ph.spots.spout), run = new THREE.Mesh(new THREE.CylinderGeometry(0.004, 0.003, 1, 6), new THREE.MeshStandardMaterial({ color: 0x4a2c17, roughness: 0.3 }));
+      await laStepNear(at); indoorTrip.pose = () => keloAction('machine');
+      try {
+        await laWait(1400); if (!cup) { await laWait(3600); return; }
+        run.layers.enable(LA_LAYER); run.scale.y = laM(0.088); laKitchenAt(ph, 0.957, ph.spots.spout, run.position); scene.add(run);
+        await laTween(4200, k => { cup.userData.sip(1 - k); });
+      } finally { indoorTrip.pose = null; scene.remove(run); run.geometry.dispose(); run.material.dispose(); }
+      await laWait(500); ph.cup = null; await laTake(cup, at);
+      await laWalkLocal([laPhAt(ph, { x: ph.spots.kitchen.x - 0.1, z: ph.spots.kitchen.z })], 1.2);   // (a step back from the worktop with it)
+      await laEatIt('coffee', { drink: true, title: 'Having a coffee in his kitchen', lines: ['Hot.', 'Good.', ''] });
+    }
 // A coffee at the cafe: order at the counter, sit at a patio table
 async function laCoffee(W) {
       const C = W.cafe;
@@ -1346,9 +1377,8 @@ async function laCoffee(W) {
       state.moodTitle = 'Buying a coffee at Café Solana';
       state.speechBubble = 'One flat white, please.';
       await laWait(1500);
-      if (!walletSpend(4.5, 'Coffee (Café Solana)', 'la-food')) return;
-      const cup = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.05, 0.12, 10), new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.6 }));
-      cup.scale.setScalar(1.6);
+      const cup = await laCafeCup();
+      if (!cup || !walletSpend(4.5, 'Coffee (Café Solana)', 'la-food')) return;
       await laTake(cup, new THREE.Vector3(C.counter.x + LA_ORIGIN.x, 1.1, C.counter.z + LA_ORIGIN.z), { served: true });
       const tb = C.tables[Math.floor(Math.random() * C.tables.length)];
       await laWalkLocal([{ x: C.door.x, z: C.door.z }, { x: tb.x - LA_TABLE.cafe.by, z: tb.z - LA_TABLE.cafe.at }]);

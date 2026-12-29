@@ -13,7 +13,7 @@ const MAX_DEPTH = 6;
 const PILE_LIMIT = 6;          // dirt pile size at which he needs a truck and excavator
 
 const TOOL_NEEDS = {
-  dig: { re: /shovel|spade|pick ?axe|mattock/i, ask: 'A sturdy shovel', why: 'I want to dig, but I have nothing to dig with.' },
+  dig: { re: /^(?!.*\bsnow\b).*(shovel|spade|pick ?axe|mattock)/i, ask: 'A sturdy shovel', why: 'I want to dig, but I have nothing to dig with.' },
   rock: { re: /jack ?hammer|rock breaker|demolition hammer/i, ask: 'A jackhammer', why: 'I hit solid rock. My shovel just bounces off it.' },
   truck: { re: /dump ?truck/i, ask: 'A dump truck', why: 'The dirt pile is taller than me. I need something to haul it away.' },
   excavator: { re: /excavator|digger|backhoe/i, ask: 'An excavator', why: 'The pile is too big to move by hand; an excavator could load it.' }
@@ -232,11 +232,13 @@ function dirtClods3D(p, dirt, id) {
     }
 
 // Ask for missing equipment once (no duplicate letters)
+function equipmentAsked(kind) {
+      const need = TOOL_NEEDS[kind];
+      return state.requestsToUser.some(r => !r.fulfilled && need.re.test(r.requestedGear || '')) || state.mailbox.some(m => need.re.test(m.name || ''));
+    }
 function requestEquipment(kind) {
       const need = TOOL_NEEDS[kind];
-      const already = state.requestsToUser.some(r => !r.fulfilled && need.re.test(r.requestedGear || ''))
-        || state.mailbox.some(m => need.re.test(m.name || ''));
-      if (!already) addItemRequest(need.ask, kind === 'dig' || kind === 'rock' ? 'tool' : 'vehicle', need.why, 'Digging');
+      if (!equipmentAsked(kind)) addItemRequest(need.ask, kind === 'dig' || kind === 'rock' ? 'tool' : 'vehicle', need.why, 'Digging');
       return need;
     }
 
@@ -347,9 +349,10 @@ async function digAt(x, z, originLabel = 'Digging', opts = {}) {
 
       const missing = missingEquipmentFor(site);
       if (missing) {
-        const need = requestEquipment(missing);
-        state.moodEmoji = '📝';
-        state.moodTitle = `Needs ${need.ask.replace(/^an? /i, '').toLowerCase()} to keep digging`;
+        // (asked for already: it comes when it comes, and he thinks no more of it. And no card of it: he does nothing about it now, and it stood over
+        // a walk of 300 m to somewhere else, there and back with empty hands, BUG-690)
+        const asked = equipmentAsked(missing), need = requestEquipment(missing);
+        if (asked && !opts.asked) return 'needs-' + missing;
         state.speechBubble = `${need.why} I wrote a letter asking for ${need.ask.toLowerCase()}.`;
         state.diaryEntries.unshift({
           time: originLabel, location: currentPlaceLabel(), mood: '📝 Waiting for equipment',
@@ -547,6 +550,7 @@ function chooseDigSpot() {
 function diggingChance() {
       // He has to discover that digging is a thing first
       if (!state.knowsDigging) return 0;
+      if (!hasEquipment('dig') && equipmentAsked('dig')) return 0;   // (he waits for the shovel he wrote for)
       // More likely once he owns digging tools; occasionally he wants to dig (and will ask) anyway
       return hasEquipment('dig') ? 0.16 : 0.05;
     }

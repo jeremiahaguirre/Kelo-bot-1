@@ -62,7 +62,7 @@ function farm2BuildOrchard() {
       const X = farm2State(), spots = farm2TreeSpots(), lv = farm2Level();
       const looks = { apple: farm2OrchardLook('apple'), cherry: farm2OrchardLook('cherry') };
       const sig = `${spots.length}|${looks.apple.st}|${looks.cherry.st}|${looks.apple.fruit}|${looks.cherry.fruit}|${Math.round(X.orchard.blocks.apple.fruitG * 5)}|${Math.round(X.orchard.blocks.cherry.fruitG * 5)}|${Math.floor(farm2TreeAge('apple') * 4)}|${lv.blossom}|${lv.treeShadows}|${X.orchard.trellisRows}`;
-      if (sig === farm2V.orchardSig) return;
+      if (sig === farm2V.orchardSig || (typeof farmPick !== 'undefined' && farmPick.busy && farm2V.orchard)) return;   // (never made anew while he picks in it: js/farmpick.js)
       farm2V.orchardSig = sig;
       if (farm2V.orchard) { farm2Group.remove(farm2V.orchard); farm2V.orchard.traverse(o => { if (o.isInstancedMesh && o.userData.ownGeo) o.geometry.dispose(); }); }
       const g = new THREE.Group(); g.name = 'farm2Orchard';

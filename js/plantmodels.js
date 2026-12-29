@@ -1005,6 +1005,25 @@ function plantPuffTexture() {
       return PLANT_GEO.puff;
     }
 
+// One puff of steam or smoke, soft at its edge from every side (BUG-692: balls of six sides, the same grey all over, stood over LA's stalls as flat
+// discs). r: about the radius of what is seen of it. steamPuffAt(s, k, opacity): k times its size, so faint. One drawing each, as a ball was
+function steamPuff(r, color = 0xf8fafc) {
+      const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: plantPuffTexture(), color, transparent: true, opacity: 0, depthWrite: false }));
+      s.raycast = () => {};
+      s.userData.puffD = r * 3.4; s.userData.tint = s.material.color.clone();
+      s.material.rotation = Math.random() * 6.28;
+      return s;
+    }
+function steamPuffAt(s, k, opacity) {
+      const d = s.userData.puffD * k;
+      s.scale.set(d, d, 1);
+      s.material.color.copy(s.userData.tint).multiplyScalar(typeof hemiLight !== 'undefined' && hemiLight ? Math.max(0.12, Math.min(1, hemiLight.intensity / 0.75)) : 1);   // (a sprite takes no light: white in the night)
+      s.material.opacity = opacity;
+      return s;
+    }
+// Up from nothing and away to nothing, u 0..1 over its rise (it stood there whole from the first picture on, and went out like a lamp)
+function steamFade(u) { return Math.min(1, u / 0.18) * (1 - u) * (1 - u * 0.35); }
+
 // A plume: `count` sprites cycling up from a point. color, rise (units/s), spread, size
 function makePlantPlume(parent, color, { count = 14, rise = 1.2, spread = 0.6, size = 1.0, life = 4, opacity = 0.55, label = 'Steam' } = {}) {
       const mat = new THREE.SpriteMaterial({ map: plantPuffTexture(), color, transparent: true, opacity, depthWrite: false });

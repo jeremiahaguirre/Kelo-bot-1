@@ -137,3 +137,14 @@ test('a thing he could not bring to the Storehouse because the way stayed shut i
   const go = async kept => { const run = outside(); run(`Object.assign(state, { isBusy: false, isPracticing: false, isBuilding: false, wayKept: null, unstoredItems: ['A kite'], belongings: [{ name: 'A kite', category: 'toy' }] }); storehouseHasPutAway = () => true; jobLaidFind = () => null; syncStoreCopies = () => []; storehouseSlotFor = () => null; setCarriedObject = () => {}; buildItemModel3D = () => ({ userData: {} }); renderStorehouseShelves3D = () => {}; var shelf = []; storePlaceNewCopy = n => { shelf.push(n); }; goIndoors = async (site, jobs) => { ${kept ? 'state.wayKept = { key: "putaway", at: Date.now() };' : ''} finishSkippedJobs(jobs); return false; }; var r = putAwayItems();`); return [await run('r'), JSON.parse(run('JSON.stringify([shelf, state.unstoredItems])'))]; };
   assert.deepEqual(await go(true), [false, [[], ['A kite']]]); assert.deepEqual((await go(false))[1][0], ['A kite']);
 });
+test('BUG-684: nearer to a machine than his body is thick and no way from there: he walks out from it first, never deeper into it, and on from the first spot a way is found from', () => {
+  const { ctx, add, look } = world(); add(4, 2, 2, 0, 0); add(0.2, 2, 3, 2.6, 0); look();   // (the machine, and a strut that shuts his gap on the far side)
+  ctx.indoorTrip.active = false; ctx.state.riding = null;
+  vm.runInContext('var currentPathPartial = true, walkSqueezeTo = null, asked = []; function findPath(p, to) { const y = 0, d = solidRoom(solidAround(p.x, p.z, y, 1), p.x, p.z, y, 1).d; asked.push(d); currentPathPartial = d < 0.36; return [{ x: to.x, z: to.z }]; }', ctx);
+  const from = { x: 0, z: 1.13 }, to = { x: 0, z: -9 }, room = p => vm.runInContext(`solidRoom(solidAround(${p.x}, ${p.z}, 0, 1), ${p.x}, ${p.z}, 0, 1).d`, ctx);
+  assert.ok(room(from) < 0.2); const way = ctx.wayStepOut(from, to);
+  assert.ok(way && way.length >= 2, 'a way out'); assert.ok(room(way[way.length - 2]) >= 0.355); assert.deepEqual({ ...way[way.length - 1] }, to); assert.equal(vm.runInContext('currentPathPartial', ctx), false);
+  let a = from, least = room(from); for (const b of way.slice(0, -1)) { for (let k = 1; k <= 20; k++) { const p = { x: a.x + (b.x - a.x) * k / 20, z: a.z + (b.z - a.z) * k / 20 }, d = room(p); assert.ok(d >= Math.min(0.3, least) - 0.01, `deeper: ${d}`); least = Math.max(least, d); } a = b; }
+  assert.equal(ctx.wayStepOut({ x: 0, z: 2.5 }, to), null, 'with room round him it is not his affair');
+  vm.runInContext('findPath = (p, to) => { currentPathPartial = true; return []; }', ctx); assert.equal(ctx.wayStepOut(from, to), null); assert.equal(vm.runInContext('currentPathPartial', ctx), true);
+});

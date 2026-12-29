@@ -1,0 +1,3 @@
+# feed.sh <sheets together> : makes sheets once a minute till that many are there, both days are over, or he sleeps
+S=/tmp/claude-0/s/233580951655/scratchpad; for i in $(seq 1 115); do for k in 7 23b; do python3 $S/x/sheets.py $S/day$k $S/sh$k >/dev/null; done; n=$(ls $S/sh7/s-*.jpg $S/sh23b/s-*.jpg | wc -l); a=$(pgrep -fc "play-check.cjs --site"); [ $n -ge $1 ] && break; [ "$a" = 0 ] && break; sleep 60; done
+echo "sheets day7 $(ls $S/sh7/s-*.jpg | wc -l) day23b $(ls $S/sh23b/s-*.jpg | wc -l) playing $a"; tail -qn1 $S/day7/log.txt $S/day23b/log.txt | cut -c1-90; grep -hE "PAGE ERROR|STOOD" $S/day7/log.txt $S/day23b/log.txt | cut -c1-160 | tail -30

@@ -1941,6 +1941,33 @@ function laRehearseView(R) {
       const P = R.beats.map(b => R.at(b.mark || 0)), n = P.length, x = P.reduce((t, p) => t + p.x, 0) / n + LA_ORIGIN.x, z = P.reduce((t, p) => t + p.z, 0) / n + LA_ORIGIN.z, f = { x: Math.sin(R.yaw), z: Math.cos(R.yaw) };
       laTrip.shot = { pos: new THREE.Vector3(x + f.x * 8.2 + f.z * 1.2, R.floor + 3, z + f.z * 8.2 - f.x * 1.2), look: new THREE.Vector3(x, R.floor + 1.5, z) };
     }
+// The view of a shoot is from behind the film camera, over its top. Straight behind it the camera itself hid him, 14 seconds in one take (BUG-687): as far round
+// him to one side as it takes to see his head, chest and hips past the camera, the boom, the lamps and the crew. root: what may stand between
+const LA_SHOT_ROUND = [0, 0.16, -0.16, 0.28, -0.28, 0.42, -0.42, 0.58, -0.58];
+const laShotTmp = { ray: new THREE.Raycaster(), a: new THREE.Vector3(), d: new THREE.Vector3() };
+function laShotHidden(root, from, look) {
+      const T = laShotTmp; let n = 0;
+      root.updateWorldMatrix(true, true); if (typeof camera !== 'undefined') { T.ray.camera = camera; T.ray.layers.enableAll(); }
+      for (const [up, w] of [[0.55, 3], [0, 2], [-0.6, 1]]) {
+        T.a.set(look.x, look.y + up, look.z); const L = T.d.copy(T.a).sub(from).length();
+        T.ray.set(from, T.d.multiplyScalar(1 / L)); T.ray.near = 0; T.ray.far = L - 0.7;
+        // (thick enough that he does not peep out at its edge)
+        if (T.ray.intersectObject(root, true).some(h => { const m = [].concat(h.object.material)[0]; if (!m || m.visible === false || (m.transparent && m.opacity < 0.5)) return false; for (let o = h.object; o; o = o.parent) if (!o.visible) return false; return true; })) n += w;
+      }
+      return n;
+    }
+function laShotPast(root, shot) {
+      const x = shot.pos.x - shot.look.x, z = shot.pos.z - shot.look.z, p = new THREE.Vector3(), side = new THREE.Vector3(); let best = null, least = Infinity;
+      for (const r of LA_SHOT_ROUND) {
+        const c = Math.cos(r), s = Math.sin(r); p.set(shot.look.x + x * c + z * s, shot.pos.y, shot.look.z - x * s + z * c);
+        // (and from a hand's breadth to either side: he moves about on his mark)
+        let n = laShotHidden(root, p, shot.look); if (!n) for (const q of [0.35, -0.35]) n += 0.5 * laShotHidden(root, side.set(p.x + z / Math.hypot(x, z) * q, p.y, p.z - x / Math.hypot(x, z) * q), shot.look);
+        if (n < least) { least = n; best = p.clone(); }
+        if (!n) break;
+      }
+      shot.pos.copy(best);
+      return shot;
+    }
 async function laShoot(W, role) {
       if (role && role.location === 'backlot' && W && W.studio && W.studio.backlot && W.places && W.places.backlot) {
         return laShootBacklot(W, role);
@@ -1974,6 +2001,7 @@ async function laShootStage(W, role) {
         if (close) laFace(Math.atan2(camW.x - (m.x + LA_ORIGIN.x), camW.z - (m.z + LA_ORIGIN.z)));
         c.userData.body.lookAt(lookAt);
         c.userData.body.rotateY(Math.PI);
+        laShotPast(st.cams[0].parent || c, laTrip.shot);
       };
       const setLights = on => {
         st.lightMat.emissiveIntensity = on ? 2.6 : 0;
@@ -2237,6 +2265,7 @@ async function laShootBacklot(W, role) {
         if (close) laFace(Math.atan2(camW.x - (m.x + LA_ORIGIN.x), camW.z - (m.z + LA_ORIGIN.z)));
         c.userData.body.lookAt(lookAt);
         c.userData.body.rotateY(Math.PI);
+        laShotPast(shootGroup, laTrip.shot);
       };
       const setLights = on => {
         lightMat.emissiveIntensity = on ? 2.6 : 0;

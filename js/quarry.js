@@ -753,7 +753,7 @@ async function quarryShift() {
             // rock it is out of the way already)
             if (typeof excavatorReady === 'function' && Math.abs(Math.atan2(Math.sin((ex.rotY || 0) - QUARRY_NOSE), Math.cos((ex.rotY || 0) - QUARRY_NOSE))) > 0.35) await quarryInSeat(ex, () => excavatorReady(ex, muck));
             let there = false;
-            for (const q of typeof excavatorLoadSpots === 'function' ? excavatorLoadSpots(ex, tr, loadSpot, crushSpot) : []) if ((there = (await driveVehicle(tr, q, 'Bringing the dump truck to the face', { rotY: q.rotY })) !== false)) break;
+            for (const q of typeof excavatorLoadSpots === 'function' ? excavatorLoadSpots(ex, tr, loadSpot, crushSpot) : []) if ((there = (await driveVehicle(tr, q, 'Bringing the dump truck to the face', { rotY: q.rotY, oneOf: true })) !== false)) break;
             if (!there && (await driveVehicle(tr, loadSpot, 'Bringing the dump truck to the face')) === false) return 'machine out of reach';
           } else if (tr && typeof farmBoard === 'function') {
             if (!(await quarryFallbackDrive(tr, loadSpot))) return 'stuck';

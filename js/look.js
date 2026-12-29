@@ -27,7 +27,7 @@ const LOOK = {
   edgeFade: { from: 1750, to: 2350 },
   // Colour grading (display space). Tints are multipliers; split toning adds to shadows/highlights.
   grade: {
-    contrast: 1.11, saturation: 1.15, vignette: 0.22,
+    contrast: 1.11, toe: 0.2, saturation: 1.15, vignette: 0.22,
     day: { tint: [1.0, 1.0, 0.985], shadows: [-0.006, 0.0, 0.012], highlights: [0.012, 0.006, -0.008] },
     dusk: { tint: [1.1, 0.99, 0.84], shadows: [0.01, -0.004, 0.02], highlights: [0.03, 0.01, -0.02] },
     night: { tint: [0.95, 1.0, 1.12], shadows: [0.012, 0.018, 0.04], highlights: [0.0, 0.0, 0.0] }, nightContrast: 0.98
@@ -336,7 +336,11 @@ void main() {
 	#ifdef KELO_GRADE
 	float l = dot( s, vec3( 0.2126, 0.7152, 0.0722 ) );
 	s = mix( vec3( l ), s, gradeSaturation );
-	s = ( s - 0.5 ) * gradeContrast + 0.5;
+	// (the contrast is a straight line down to a toe, as film has one: straight on it cut everything under 5 % to nothing, and a dark wall in the shade
+	// by day, NetNode's or the Storehouse's, was a black hole over half the picture, BUG-688. At night the contrast is under 1 and cuts nothing)
+	vec3 kc = ( s - 0.5 ) * gradeContrast + 0.5;
+	float kt = ${LOOK.grade.toe.toFixed(3)}, kf = ( kt - 0.5 ) * gradeContrast + 0.5;
+	s = gradeContrast > 1.0 ? mix( max( s, 0.0 ) * kf / kt, kc, step( kt, s ) ) : kc;
 	s *= gradeTint;
 	s += gradeShadows * ( 1.0 - smoothstep( 0.0, 0.55, l ) ) + gradeHighlights * smoothstep( 0.45, 1.0, l );
 	vec2 v = ( vUv - 0.5 ) * vec2( aspect, 1.0 );
@@ -666,12 +670,14 @@ const LOOK_WATER_U = { lookSunDir: { value: new THREE.Vector3(0, 1, 0) }, lookSu
 				if ( kCp.w <= 0.0 ) break;
 				vec2 kUv = kCp.xy / kCp.w * 0.5 + 0.5;
 				if ( kUv.x < 0.0 || kUv.y < 0.0 || kUv.x > 1.0 || kUv.y > 1.0 ) break;
-				vec4 kS = texture2D( lookPrev, kUv );
+				// (the distance of the one pixel there, not a mean of it and its neighbours: at the edge of something near, the
+				// mean with the far sea behind it is a distance where nothing stands, and the edge drew a dotted line on the water, BUG-676)
+				float kAt = texelFetch( lookPrev, ivec2( kUv * vec2( textureSize( lookPrev, 0 ) ) ), 0 ).a;
 				float kRay = - kVp.z;
-				if ( kRay > kS.a + 0.05 && kRay - kS.a < kT * 0.4 + 0.8 ) {
+				if ( kRay > kAt + 0.05 && kRay - kAt < kT * 0.4 + 0.8 ) {
 					vec2 kE = smoothstep( 0.0, 0.1, kUv ) * smoothstep( 0.0, 0.1, 1.0 - kUv );
 					kHit = kE.x * kE.y * ( 1.0 - smoothstep( 0.6, 1.0, kR.y ) );
-					kCol = kS.rgb;
+					kCol = texture2D( lookPrev, kUv ).rgb;
 					break;
 				}
 				kT *= ${LOOK.water.ssrGrow.toFixed(3)};

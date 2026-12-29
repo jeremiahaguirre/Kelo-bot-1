@@ -82,6 +82,14 @@ describe('maintenance: which machines can break down', () => {
     assert.ok(runInCtx(ctx, `'engine' in vehicleService(state.vehicles[1])`));
   });
 
+  it('new tires are new from the last step on: on the ride home he does not say they are getting bald', () => {
+    const ctx = setup();
+    add(ctx, { id: 'p', name: 'A pickup truck', kind: 'truck', x: 0, z: 0, service: { tires: 95, oil: 5, engine: 5, brakes: 5, body: 5 } });
+    const r = JSON.parse(runInCtx(ctx, `(() => { const v = state.vehicles[0], R = Math.random; Math.random = () => 0.1; wearVehicle(v, 5); const before = state.speechBubble; state.speechBubble = ''; garagePartsNew(v, 'tires'); maintAfterService(v, 'tires'); state.speechBubble = ''; wearVehicle(v, 5); Math.random = R; return JSON.stringify([before, state.speechBubble, v.service.tires < 1]); })()`));
+    assert.match(r[0], /getting bald/); assert.deepEqual(r.slice(1), ['', true]);
+    assert.match(fs.readFileSync(path.join(ROOT, 'js/garagehall.js'), 'utf8'), /v\.hallDone = service; garagePartsNew\(v, service\);/);
+  });
+
   it('a tracked machine has no tyres to go flat', () => {
     const ctx = setup();
     add(ctx, { id: 'd', name: 'A bulldozer', kind: 'dozer', x: 0, z: 0, service: { tires: 100, oil: 0, engine: 0, brakes: 0, body: 0 } });

@@ -35,7 +35,7 @@ test('in and out: the lens passes the wall only through the open door, and never
 });
 
 test('he leaves a room of LA: the lens goes along his steps to the door, then the usual view goes on', () => {
-  const F = read('followcam.js'), c2 = vm.createContext({ Math, FCAM_UP: 0.3, laTrip: { room: { id: 'shop' } } });
+  const F = read('followcam.js'), c2 = vm.createContext({ Math, FCAM_UP: 0.3, fcamTownRoom: () => null, laTrip: { room: { id: 'shop' } } });
   vm.runInContext(cut(F, 'const FCAM_LEAVE_S', '// One step of the lens.') + '\nglobalThis.step = fcamLeaveStep;', c2);
   const trail = []; for (let x = 0; x <= 8; x += 0.25) trail.push({ x, y: 1, z: 0 });
   const v = { trail, p: { x: 4, y: 1, z: 0 } }, S = { x: 8, y: 1, z: 0 };

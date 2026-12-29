@@ -363,7 +363,7 @@ function* laBuildPier(W) {
       railRun(obs.x0, obs.z0, obs.x1, obs.z0); railRun(obs.x0, obs.z0, obs.x0, obs.z1); railRun(obs.x1, obs.z0, obs.x1, obs.z1);
       [obs.x0 + 3, obs.x0 + 7].forEach(x => { laBox(g, 2.6, 0.08, 0.7, deck, x, Y + 0.72, obs.z0 + 1.6); laBox(g, 2.6, 0.7, 0.12, deck, x, Y + 1.05, obs.z0 + 1.95); });
       [obs.x0 + 1.2, obs.x1 - 2.2].forEach(x => { laCyl(g, 0.08, 0.1, 1.7, M.steel, x, Y + 0.85, obs.z0 + 0.8, 8); laBox(g, 0.6, 0.3, 0.45, new THREE.MeshStandardMaterial({ color: 0x1d4ed8, roughness: 0.4, metalness: 0.5 }), x, Y + 1.75, obs.z0 + 0.8); });
-      const obsSg = laPolSignNight(W, 'OBSERVATION DECK', 4.4, 0.6, { bg: '#1e3a5f', fg: '#fde68a', on: 0.6, day: 0.1 }); obsSg.position.set((obs.x0 + obs.x1) / 2, Y + 3.75, obs.z1 - 0.1); obsSg.rotation.y = Math.PI; g.add(obsSg);
+      const obsSg = laPolSignNight(W, 'OBSERVATION DECK', 4.4, 0.6, { bg: '#1e3a5f', fg: '#fde68a', on: 0.6, day: 0.1 }); laSignBack(obsSg); obsSg.position.set((obs.x0 + obs.x1) / 2, Y + 3.75, obs.z1 - 0.1); obsSg.rotation.y = Math.PI; g.add(obsSg);
       // (2.16 m clear under it, hung from a beam between its two posts: it hung 1.4 m over the deck, held by nothing, and people walked through it)
       [obs.x0 + 0.3, obs.x1 - 0.3].forEach(x => laBox(g, 0.12, 4.18, 0.12, M.steel, x, Y + 2.09, obs.z1 - 0.1));
       laBox(g, obs.x1 - obs.x0 - 0.48, 0.12, 0.12, M.steel, (obs.x0 + obs.x1) / 2, Y + 4.11, obs.z1 - 0.1);
@@ -432,7 +432,7 @@ function* laBuildPier(W) {
       laBox(g, 6.0, 0.15, 4.4, laFloor('concrete', { size: null, color: 0xb4afa4 }), wc.x, Y + 0.02, wc.z + 0.0, { shadow: false });
       // (and the floor he walks on there, js/kelo-ik.js: without it his feet went to the deck below, through the platform)
       laBox(PF, 6.0, 0.1, 4.4, M.proxy, wc.x, Y + LA_WHEEL_STEP - 0.05, wc.z, { shadow: false });
-      const wl = laSignPlane('THE WHEEL', 4.6, 0.9, { bg: '#7c2d12', fg: '#fde68a' }); wl.position.set(wc.x + 5.2, Y + 3.6, wc.z + 3.2); g.add(wl);
+      const wl = laSignPlane('THE WHEEL', 4.6, 0.9, { bg: '#7c2d12', fg: '#fde68a' }); laSignBack(wl, true); wl.position.set(wc.x + 5.2, Y + 3.6, wc.z + 3.2); g.add(wl);
       laBox(g, 0.14, 3.2, 0.14, M.steel, wc.x + 5.2, Y + 1.6, wc.z + 3.18);
       // the bar across each opening, on a hinge at its left post: all sixteen in one drawing, put in place every frame (laWheelBars)
       const bars = new THREE.InstancedMesh(new THREE.BoxGeometry(2.6, 0.1, 0.1).translate(1.3, 0, 0), new THREE.MeshStandardMaterial({ roughness: 0.5 }), 16);
@@ -574,7 +574,7 @@ function* laBuildPier(W) {
         arm.add(sg); return sg;
       });
       tilt.add(arm); g.add(tilt);
-      const tSign = laSignPlane('THE TILT', 3.0, 0.6, { bg: '#14532d', fg: '#fde68a' }); tSign.position.set(tc.x, Y + 2.2, tc.z + 3.7); g.add(tSign);
+      const tSign = laSignPlane('THE TILT', 3.0, 0.6, { bg: '#14532d', fg: '#fde68a' }); laSignBack(tSign, true); tSign.position.set(tc.x, Y + 2.2, tc.z + 3.7); g.add(tSign);
       W.tiltRide = { c: tc, tilt, arm, seats };
       W.ticks.push((t) => {
         const T = W.tiltRide, a = Math.sin(t * 0.55) * 1.25;
@@ -603,7 +603,7 @@ function* laBuildPier(W) {
       laCyl(house, 0.08, 0.2, 1.4, new THREE.MeshStandardMaterial({ color: 0xfacc15, roughness: 0.3, metalness: 0.7 }), cc.x, Y + 12.9, cc.z, 8);
       laCyl(house, 0.6, 0.6, 6.8, M.white, cc.x, Y + 3.6, cc.z, 12);
       const carSign = laPolSignNight(W, 'CAROUSEL', 3.4, 0.72, { bg: '#991b1b', fg: '#fde68a', on: 0.55, day: 0.2, family: 'Arial Black, Arial, sans-serif' });
-      carSign.position.set(cc.x + 3.6, Y + 3.0, cc.z + 7.6); g.add(carSign);
+      laSignBack(carSign); carSign.position.set(cc.x + 3.6, Y + 3.0, cc.z + 7.6); g.add(carSign);
       laBox(house, 0.12, 2.7, 0.12, M.steel, cc.x + 3.6, Y + 1.35, cc.z + 7.58);
       laMergeStatic(house);
       const spin = new THREE.Group(); spin.position.set(cc.x, Y + 0.4, cc.z); spin.userData.laKeep = true;
@@ -1650,7 +1650,7 @@ function laBeachIceCream(W, fx, z, Wd, D) {
       [-9.5, 9.5].forEach(sx => laPolSconce(W, f, sx, 3.6, 0.05, 0, { emissive: 0xfbcfe8 }));
       for (let k = 0; k < 14; k++) { const s = new THREE.Mesh(new THREE.PlaneGeometry(Wd / 14 - 0.03, 1.8), k % 2 ? white : new THREE.MeshStandardMaterial({ color: 0xf472b6, roughness: 0.8, side: THREE.DoubleSide })); s.position.set(-Wd / 2 + (k + 0.5) * Wd / 14, 5.4, 0.75); s.rotation.x = -0.85; f.add(s); }
       laBox(f, Wd - 2.0, 0.12, 0.7, white, 0, 1.1, 0.35);
-      const menu = laSignPlane('CONES · CUPS · FLOATS', 3.6, 1.2, { bg: '#1f2937', fg: '#fde68a' }); menu.position.set(-6.8, 3.2, 0.08); f.add(menu);
+      const menu = laSignPlane('CONES · CUPS · FLOATS', 3.6, 1.2, { bg: '#1f2937', fg: '#fde68a' }); laSignBack(menu); menu.position.set(-6.8, 3.2, 0.08); f.add(menu);
       g.add(f);
       laPolRooftopUnits(sh.roof, Wd, D, H + 0.35, { count: 1 });
       // inside: the L-shaped freezer display cases, waffle cone makers, prep area

@@ -1822,7 +1822,7 @@ function buildNetNode3D() {
       let netDoorOpen = 0, netDoorLast = null;
       const netDoorFrame = () => {
         const p = state.botPos || { x: 999, z: 999 };
-        const near = Math.hypot(p.x - TOWN_LOCATIONS.cyber.x, p.z - TOWN_LOCATIONS.cyber.z) < 2.6 || (typeof indoorTrip !== 'undefined' && indoorTrip.active && indoorTrip.site && indoorTrip.site.key === 'interior-cyber');
+        const near = Math.hypot(p.x - TOWN_LOCATIONS.cyber.x, p.z - TOWN_LOCATIONS.cyber.z) < 2.6 || (typeof fcamInDoorway === 'function' && fcamInDoorway(TOWN_LOCATIONS.cyber)) || (typeof indoorTrip !== 'undefined' && indoorTrip.active && indoorTrip.site && indoorTrip.site.key === 'interior-cyber');
         const now = performance.now(), dt = netDoorLast === null ? 1 / 60 : Math.min(0.1, (now - netDoorLast) / 1000);
         netDoorLast = now;
         netDoorOpen = doorEase(netDoorOpen, near ? 1 : 0, 6 * dt);
@@ -1919,7 +1919,7 @@ function buildPostOffice3D() {
       let poDoorOpen = 0, poDoorLast = null;
       const poDoorFrame = () => {
         const p = state.botPos || { x: 999, z: 999 };
-        const near = Math.hypot(p.x - TOWN_LOCATIONS.post_office.x, p.z - TOWN_LOCATIONS.post_office.z) < 2.6 || (typeof indoorTrip !== 'undefined' && indoorTrip.active && indoorTrip.site && indoorTrip.site.key === 'interior-post_office');
+        const near = Math.hypot(p.x - TOWN_LOCATIONS.post_office.x, p.z - TOWN_LOCATIONS.post_office.z) < 2.6 || (typeof fcamInDoorway === 'function' && fcamInDoorway(TOWN_LOCATIONS.post_office)) || (typeof indoorTrip !== 'undefined' && indoorTrip.active && indoorTrip.site && indoorTrip.site.key === 'interior-post_office');
         const now = performance.now(), dt = poDoorLast === null ? 1 / 60 : Math.min(0.1, (now - poDoorLast) / 1000);
         poDoorLast = now;
         poDoorOpen = doorEase(poDoorOpen, near ? 1 : 0, 6 * dt);
@@ -2396,7 +2396,7 @@ function cafeDoorHang(cafe) {
         // (indoors by where he stands: open before he comes within the leaf's reach, shut once he is out of it. It shut on him as he came in, and as he
         // went out it opened only once he stood in its way, 27 to 49 cm through the big heads)
         const q = keloGroup.position, w = CAFE_DOOR_AT.setFromMatrixPosition(hinge.matrixWorld), inside = Math.hypot(q.x - w.x, q.z - w.z) < 3.4 && Math.abs(q.y - w.y) < 2;
-        const near = Math.hypot(p.x - at.x, p.z - at.z) < 2.6 || inside || Boolean(trip && trip.key === 'cafe'), now = performance.now(), dt = last === null ? 1 / 60 : Math.min(0.1, (now - last) / 1000);
+        const near = Math.hypot(p.x - at.x, p.z - at.z) < 2.6 || inside || (typeof fcamInDoorway === 'function' && fcamInDoorway(at)) || Boolean(trip && trip.key === 'cafe'), now = performance.now(), dt = last === null ? 1 / 60 : Math.min(0.1, (now - last) / 1000);
         last = now;
         open = doorEase(open, near ? 1 : 0, 6 * dt);
         hinge.rotation.y = open * 1.75;
@@ -2668,6 +2668,14 @@ function segmentTouches(o, ax, az, bx, bz, steps, i0) {
         if (reach2 < 0) return false;
         const half = Math.sqrt(reach2 / len2);
         a = Math.max(i0, Math.floor((at - half) * steps)); b = Math.min(steps, Math.ceil((at + half) * steps));
+        // (a long wall beside a long line: its real reach across the line and along it, not a circle round its ends. Each was asked every 0.3 u of the way,
+        // and joining up the corners of a way past the grid took 50 to 70 ms)
+        if (o.hw !== undefined) {
+          const L = Math.sqrt(len2), c = o.rot ? Math.cos(o.rot) : 1, s = o.rot ? Math.sin(o.rot) : 0, lx = Math.abs(dx * c - dz * s) / L, lz = Math.abs(dx * s + dz * c) / L, R = KELO_RADIUS + 1e-3;
+          if (Math.abs(off) / L > o.hw * lz + o.hd * lx + R) return false;
+          const along = (o.hw * lx + o.hd * lz + R) / L;
+          a = Math.max(a, Math.floor((at - along) * steps)); b = Math.min(b, Math.ceil((at + along) * steps));
+        }
       }
       for (let i = a; i <= b; i++) {
         const t = i / steps;
@@ -2971,13 +2979,20 @@ function pathOffGridLeg(from, to) {
       if (kept) { if (kept.out.partial) currentPathPartial = true; return kept.out.path.map(p => ({ ...p })); }
       // A wider window when the way round lies outside the first one (a row of platforms end to end)
       let out = null;
+      let best = null;
       for (const pad of [6, 40, 160]) {
         out = pathLegSearch(from, to, pad, PATH_CELL, pad < 160);
-        if (!out.partial) return out.path;
+        if (!out.partial) { if (!best || pathLegLength(from, out.path) < pathLegLength(from, best.path)) best = out; if (pathLegSure(from, to, best.path, pad)) break; }
       }
+      if (best) return best.path;
       currentPathPartial = true;
       return out.path;
     }
+function pathLegLength(from, path) { let L = 0, a = from; for (const b of path) { L += Math.hypot(b.x - a.x, b.z - a.z); a = b; } return L; }
+// Could a way that leaves this window be shorter than the one found in it? It goes at least `pad` out beyond both ends and back. (A long wall between him
+// and the plant: from the one side of its middle only its north end lay in the window, from the other only its south end. He turned round there, was sent
+// to the other end, and paced before it until the job gave up)
+function pathLegSure(from, to, path, pad) { return pathLegLength(from, path) <= Math.hypot(to.x - from.x, to.z - from.z, 2 * pad) + 1; }
 // The same leg looked for a little at a time (60 to 90 ms when there is no way), kept for the findPath that needs it next: for a
 // planner that has the time (js/pushroute.js)
 let pathLegsKept = [];
@@ -2987,8 +3002,9 @@ function* pathLegAhead(from, to) {
       for (const [p, q] of a && b ? [[from, to]] : a ? [[from, pathGridEdge(from)]] : b ? [[pathGridEdge(to), to]] : []) {
         const key = pathLegKey(p, q);
         if (pathLegsKept.some(k => k.key === key) || segmentClear(p.x, p.z, q.x, q.z, q)) continue;
-        let out = null;
-        for (const pad of [6, 40, 160]) { out = yield* pathLegSteps(p, q, pad, PATH_CELL, pad < 160); if (!out.partial) break; }
+        let out = null, best = null;
+        for (const pad of [6, 40, 160]) { out = yield* pathLegSteps(p, q, pad, PATH_CELL, pad < 160); if (!out.partial) { if (!best || pathLegLength(p, out.path) < pathLegLength(p, best.path)) best = out; if (pathLegSure(p, q, best.path, pad)) break; } }
+        out = best || out;
         pathLegsKept = [{ key, out }, ...pathLegsKept].slice(0, 6);
       }
     }

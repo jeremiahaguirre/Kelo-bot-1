@@ -507,7 +507,11 @@ function articRoom(v, from, route, round = LL_ROUND, high = 0) {
           r = 2;
           if ((typeof drvBadGround === 'function' && RIM.some(q => drvBadGround(x + q[0] * round, z + q[1] * round, land))) || (typeof drvOffGridGrade === 'function' && drvCell(x, z) < 0 && drvOffGridGrade(x, z)) || (town && drvInTown(x, z)) || !beside(x, z) || onRails(x, z) || llDrawnNear(v, x, z, round, true, high) || met.some(o => Math.hypot(o.x - x, o.z - z) < o.r + round)) r = 0;
           else {
+            // (by the rail bridge as the rig meets it, he on foot or not: chosen on foot, the excavator's loading place beside its span was shut to the
+            // rig once he sat in it, and it was not fetched from (100,-22) at all, nor on live)
+            const was = typeof railBridgeForMotor === 'function' && railBridgeForMotor(true);
             for (const o of B.get(Math.floor(x / S) * 4096 + Math.floor(z / S)) || []) { const d = obstacleProbe(o, x, z).d; if (d < round) { r = 0; break; } if (d < wide) r = 1; }
+            if (typeof railBridgeForMotor === 'function') railBridgeForMotor(was);
             for (const b of others) if (r && drvInBox(b, x, z, wide)) r = drvInBox(b, x, z, round) ? 0 : 1;
             if (r === 2 && llDrawnNear(v, x, z, wide, false, high)) r = 1;
           }
@@ -620,7 +624,9 @@ function* articWayJob(v, A, from, goal, route, room = articRoom(v, from, route),
       }
       if (into) return Object.assign(done(into.q, into.pts, into.n), { hair: into.good });
       if (typeof maintNote === 'function') maintNote('artic-way-none', { to: [+goal.x.toFixed(1), +goal.z.toFixed(1)], ms: Math.round(performance.now() - t0) });
-      return [];
+      // (from = the ground round that place is joined to the goal's; past what was looked over: nobody knows, so yes)
+      const joined = p => { for (let a = -9; a <= 9; a += C) for (let b = -9; b <= 9; b += C) { const i = at(p.x + a, p.z + b); if (i < 0 || D[i] < Infinity) return true; } return false; };
+      return Object.assign([], { joined });
     }
 // Would the rig get along the route planner's way (after `lead`, a curve onto it) as it steers there: toward the next point, no tighter than its circle?
 function* articGoesJob(v, A, from, route, lead, room, B = null) {
@@ -806,6 +812,8 @@ async function articWholeWay(v, A, to, rotY, whole = false, on = 0) {
         if (!b) return null;
         const p = b.W.find(q => q.d >= Math.min(b.d, b.free)) || b.W[b.W.length - 1], B = Object.assign(articBody(v, { ...p, straight: true }), { bx: p.ax, bz: p.az });
         b.d += ARTIC_TURN.step;
+        // (what shuts the way shuts it from there too: each such look took four seconds, and with the road shut there were thirty before he waited, BUG-657)
+        if (way.joined && !way.joined(p)) continue;
         const on = await articInSlices(articWayJob(v, A, p, goal, route, room1, B));
         if (!on.length || !(await articLookAlong(on))) continue;
         if (typeof maintNote === 'function') maintNote('artic-back', { by: Math.round(p.d), straight: b.W.from >= 0 });
@@ -1769,12 +1777,13 @@ async function llLoadPlace(v, ll, dest, look = true, plain = false, far = false)
       const half = me ? me.half + 0.3 : 2.2;
       // (the same tests as drvSpotBlocked, with the other machines listed once and each spot (to 0.5 u) worked out once)
       const others = me && typeof drvOtherVehicles === 'function' ? drvOtherVehicles(me) : [], memo = new Map();
+      const asRig = f => { const was = typeof railBridgeForMotor === 'function' && railBridgeForMotor(true); try { return f(); } finally { if (typeof railBridgeForMotor === 'function') railBridgeForMotor(was); } };
       const blocked = (x, z) => !llOffRunway(x, z) || drvBadGround(x, z) || (typeof worldObstacles !== 'undefined' && worldObstacles.some(o => !(o.parkedMachine && (o.parkedMachine === ll.id || o.parkedMachine === v.id)) && obstacleProbe(o, x, z).d < 0.4)) || others.some(b => drvInBox(b, x, z, 0.4));
       const open1 = (x, z) => {
         if (!me) return llOffRunway(x, z) && (typeof openGroundAt === 'function' ? openGroundAt(x, z, 2.2) : (typeof obstacleClearAt !== 'function' || obstacleClearAt(x, z, 2.2)));
         const k = Math.round(x * 2) * 100003 + Math.round(z * 2);
         let r = memo.get(k);
-        if (r === undefined) { r = !blocked(x, z); memo.set(k, r); }
+        if (r === undefined) { r = !asRig(() => blocked(x, z)); memo.set(k, r); }
         return r;
       };
       // (room for all of the machine where it is to stand, not only for its middle: with LA the excavator was sent to a place 3.6 u from the parked
@@ -1940,14 +1949,14 @@ async function llAside(ll, tries = 1) {
         // (as it comes to stand at the end of that way, its trailer near enough in line)
         if (!e) { if (blind.length < LL_ASIDE.tries - 1 && !blind.some(q => Math.hypot(q.x - p.x, q.z - p.z) < 30) && [0, 1, 2, 3].every(k => llStandsClear(ll, p.x, p.z, k * Math.PI / 2))) blind.push(p); continue; }
         if (!llStandsClear(ll, e.x, e.z, e.h)) continue;
-        await driveVehicle(ll, { x: e.x, z: e.z }, 'Taking the low-loader out of the way of the work');
+        await driveVehicle(ll, { x: e.x, z: e.z }, 'Taking the low-loader out of the way of the work', { oneOf: true });
         const clear = llStandsClear(ll, ll.x, ll.z, (ll.rotY || 0) + Math.PI / 2);
         maintNote('lowloader-aside', { ll: ll.id, at: [+ll.x.toFixed(1), +ll.z.toFixed(1)], moved: true, clear });
         if (clear || tries >= LL_ASIDE.tries) return clear;
         return llAside(ll, tries + 1);
       }
       // (none ahead of it: to one it may get to once it has backed out)
-      if (tries < LL_ASIDE.tries) for (const p of blind) { await driveVehicle(ll, p, 'Taking the low-loader out of the way of the work'); if (llStandsClear(ll, ll.x, ll.z, (ll.rotY || 0) + Math.PI / 2)) { maintNote('lowloader-aside', { ll: ll.id, at: [+ll.x.toFixed(1), +ll.z.toFixed(1)], moved: true, clear: true }); return true; } }
+      if (tries < LL_ASIDE.tries) for (const p of blind) { await driveVehicle(ll, p, 'Taking the low-loader out of the way of the work', { oneOf: true }); if (llStandsClear(ll, ll.x, ll.z, (ll.rotY || 0) + Math.PI / 2)) { maintNote('lowloader-aside', { ll: ll.id, at: [+ll.x.toFixed(1), +ll.z.toFixed(1)], moved: true, clear: true }); return true; } }
       maintNote('lowloader-aside-none', { ll: ll.id, at: [+ll.x.toFixed(1), +ll.z.toFixed(1)] });
       return false;
     }

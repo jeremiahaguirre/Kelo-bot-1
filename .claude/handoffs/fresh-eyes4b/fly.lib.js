@@ -1,0 +1,3 @@
+const own = n => { if (!ownedItemNames().includes(n)) state.belongings.push({ name: n, category: 'vehicle', at: Date.now() }); return state.vehicles.find(v => v.name === n) || registerVehicle(n); };
+// GHOST: how much of the vehicle is see-through while he is at it or in it
+const ghosts = v => setInterval(() => { const m = vehicleMeshes[v.id]; if (!m) return; const k = keloGroup.position, d = Math.hypot(k.x - m.position.x, k.z - m.position.z); if (d > 12) return; let n = 0, all = 0; m.traverseVisible(o => { if (!o.isMesh) return; all++; const f = fcamFades.get(o); if (f && f.k > 0.3) n++; }); if (n) N('GHOST', n, 'of', all, 'd', d.toFixed(1), state.riding ? 'RIDING' : '', state.moodTitle); }, 200);

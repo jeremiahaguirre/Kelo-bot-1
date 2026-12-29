@@ -207,7 +207,7 @@ describe('farm2: season index, seed windows, and farm2Chores transitions', () =>
       const seen = []; farmListDone = () => true; farm2WelcomeAnimals = async () => {}; farmSendList = k => { seen.push(k); return null; };
       for (let i = 0; i < 8 && t.status !== 'done'; i++) { seen.push(keys[t.step]); state.isPracticing = state.isBusy = false; t.status = 'active'; await farm2RunPlan(t); }
       const has = () => farm2Chores().some(c => c.key === 'plantorchard'), winter = has(); _testDay = 95; _testSeason = 'Spring'; _testFrozen = false; const spring = has();
-      farmWorld = (x, z) => ({ x, z }); farmGo = async () => true; farmTimedWork = async () => {}; farmPause = async () => {}; const r = await farm2Chores().find(c => c.key === 'plantorchard').run();
+      farmWorld = (x, z) => ({ x, z }); farmGo = async () => true; farmTimedWork = async () => {}; farmPause = async () => {}; farmFaceTo = async () => {}; const r = await farm2Chores().find(c => c.key === 'plantorchard').run();
       return JSON.stringify({ held, seen: seen.filter(k => keys.includes(k)), end: t.status, winter, spring, r, trees: X.orchard.planted.apple === farm2OrchardTrees().apple, after: has() }); })()`);
     assert.deepEqual(JSON.parse(r), { held: null, seen: ['orchard', 'plotlist', 'animallist', 'animals', 'year'], end: 'done', winter: false, spring: true, r: true, trees: true, after: false });
   });

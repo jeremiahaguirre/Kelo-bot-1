@@ -1015,12 +1015,13 @@ function fcamAtHim(c, k, a) {
   for (const w of _fcamHand) if (fcamGap(b, w.x, w.y, w.z) < FCAM_HAND_ON) for (const d of EXPLORE_ARM_AXES) if (fcamMeshHit(c, w, d, 0, FCAM_HAND_ON) < Infinity) return true;
   return false;
 }
+// (straight under his hips: his seat, however big its mesh; a cafe's chairs are one, 14 u long. Behind his back: not a wall)
 function fcamUnderHim(c, k, a) {
   const b = c.box, O = fcamHisO, D = fcamHisD; if (typeof keloHead === 'undefined' || !keloHead) return false;
   keloHead.getWorldPosition(fcamSightW); O.x = k.x; O.y = fcamSightW.y - 0.75; O.z = k.z;
   if (Math.max(b[3] - b[0], b[5] - b[2]) <= FCAM_WORK_SIZE) return fcamGap(b, O.x, O.y, O.z) < FCAM_SEAT;
   D.x = D.z = 0; D.y = -1; if (fcamMeshHit(c, O, D, 0, 0.9) < Infinity) return true;
-  D.y = 0; D.x = -Math.sin(a); D.z = -Math.cos(a); return fcamMeshHit(c, O, D, 0, 0.7) < Infinity;
+  D.y = 0; D.x = -Math.sin(a); D.z = -Math.cos(a); return (c.many || !fcamShell(b)) && fcamMeshHit(c, O, D, 0, 0.7) < Infinity;
 }
 function fcamHisLook(now) {
   const H = fcamHis, k = keloGroup.position, into = fcamCarrier(), work = fcamAtWork(), sits = fcamSits();
@@ -1034,7 +1035,7 @@ function fcamHisLook(now) {
   for (const c of fcamNear) {
     if (!c.solid || !c.o || fcamIsHis(c.o) || fcamGap(c.box, k.x, null, k.z) > FCAM_HIS_REACH) continue;
     if (work && !fcamNotHis(c.o) && fcamAtHim(c, k, a)) { const top = fcamVehicleOf(c.o) || fcamMachineOf(c.o); if (top || !fcamShell(c.box)) H.tops.add(top || c.o); }
-    else if (sits && fcamUnderHim(c, k, a) && (!fcamShell(c.box) || c.many)) H.tops.add(fcamVehicleOf(c.o) || c.o);
+    else if (sits && fcamUnderHim(c, k, a)) H.tops.add(fcamVehicleOf(c.o) || c.o);
   }
   // (one that had begun to fade as he walked up to it comes back at once)
   if (H.tops.size > was || into) for (const [o, f] of fcamFades) if (f.hold > 0 && fcamIsHis(o)) f.hold = 0;

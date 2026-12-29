@@ -37,6 +37,7 @@ test('a trailer behind him at his work is a wall, until the lens found no side w
 test('the chair he sits on stays, one across the table may fade; all of the gondola he rides in stays', () => {
   const sit = { cur: { A: { name: 'sit' } } }, chair = box(0.5, 0.9, 0.5, 0, 0.5, -0.1), other = box(0.5, 0.9, 0.5, 0, 0.5, 2.5), c = play({}, { chair, other }, { keloClip: sit });
   assert.ok(c.R.his(chair)); assert.ok(!c.R.his(other)); assert.ok(c.R.can(other));
+  const row = box(14, 0.4, 0.5, 5, 0.5, 0), wall = box(14, 3, 0.2, 0, 1.5, -0.5), q = play({}, { row, wall }, { keloClip: sit }); assert.ok(q.R.his(row), 'a row of seats in one mesh'); assert.ok(!q.R.his(wall));
   const G = new THREE.Group(), roof = box(2, 0.1, 2, 0, 2.6, 0); G.add(roof); const r = play({}, { G }, { indoorTrip: { active: true, into: G } }); assert.ok(r.R.his(roof));
 });
 test('the followed point goes over the map border with him, and in the free view it does not', () => {

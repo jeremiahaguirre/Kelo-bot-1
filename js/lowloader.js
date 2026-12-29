@@ -1561,7 +1561,8 @@ async function llCarryRun(v, ll, K) {
       llLive.add(v.id);
       // (a working machine he drives down himself: from beside the deck into its cab, along the climb, and out
       // again at the foot of the ramps; if he can't get beside it, it comes down on the winch brake instead)
-      const rideDown = K.ride && crawl && (await llGo({ x: cm.position.x + f2z * llSideOff(ll), z: cm.position.z - f2x * llSideOff(ll) }));
+      // (on the side its steps are on: one loaded backwards has them on the rig's other side, and he went up through the excavator, BUG-666)
+      const rideDown = K.ride && crawl && ((await llGo(llDeckSideSpot(ll, v))) || (await llGo({ x: cm.position.x + f2z * llSideOff(ll), z: cm.position.z - f2x * llSideOff(ll) })));
       ll.load = null;
       if (rideDown) {
         state.riding = v.id; state.ridingMode = 'land'; state.ridingSpeed = 0.3;

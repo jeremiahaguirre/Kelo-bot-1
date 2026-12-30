@@ -95,18 +95,18 @@ function laStationMaterials(W) {
       // (what glows through it after dark is the hall's lamps: over the hall, most in the clear strips, hardly through the solar glass)
       const pane = laPolNightMat(W, { color: 0xffffff, emissive: 0xff9a48, on: 0.95, day: 0.5, roughness: 0.42, metalness: 0 }), skin = laStationSkinPicture();
       Object.assign(pane, { map: skin.map, emissiveMap: skin.glow, transparent: true, depthWrite: false });
-      const smoke = std(0x5e4431, 0.1, 0.1, { transparent: true, opacity: 0.6, depthWrite: false, side: THREE.DoubleSide, envMapIntensity: 0.9 });   // the entrance roof
+      const bronzeglass = std(0x5e4431, 0.1, 0.1, { transparent: true, opacity: 0.6, depthWrite: false, side: THREE.DoubleSide, envMapIntensity: 0.9 });   // the entrance roof
       const white = laPolNightMat(W, { color: 0xeeeae2, emissive: 0xffd9a8, on: 0.1, day: 0, roughness: 0.6, metalness: 0 });
       // (golden, as drawn: the panes themselves are tinted, and after dark the hall's lamps stand in them)
       const glass = laPolNightMat(W, { color: 0xf0c078, emissive: 0xffa445, on: 0.34, day: 0.3, roughness: 0.06, metalness: 0.25 });
       Object.assign(glass, { transparent: true, opacity: 0.44, depthWrite: false, side: THREE.DoubleSide, envMapIntensity: 1.2 });
-      calm(glass); calm(smoke);
+      calm(glass); calm(bronzeglass);
       const m = {
         frame: std(0x4c4a4f, 0.5, 0.1),   // (the roof's own steel: dark grey, as sheet A-105 has it)
         steel: std(0x827f94, 0.5, 0.12), mullion: std(0x5d5969, 0.5, 0.15), girder: std(0x5d5791, 0.5, 0.1), roof: std(0xeee9e1, 0.6, 0), joint: std(0xb3aea6, 0.7, 0),
         balustrade: std(0xa9d2d6, 0.05, 0.3, { transparent: true, opacity: 0.3, depthWrite: false, side: THREE.DoubleSide }),
         clear: std(0xcfe0e4, 0.05, 0.1, { transparent: true, opacity: 0.16, depthWrite: false, side: THREE.DoubleSide }),   // (the footbridge's panes: the white wing is seen through them)
-        lamp, letters, soffit, pane, paneunder, smoke, white, glass, stone: M.concrete, concrete: M.concrete, castwall: M.castWall, deck: M.roofDeck, platform: laFloor('concrete', { size: null, color: 0xaaa69d }), yellow: M.yellow, rail: M.steel, wood: M.boardwalk, dark: M.dark,
+        lamp, letters, soffit, pane, paneunder, bronzeglass, white, glass, stone: M.concrete, concrete: M.concrete, castwall: M.castWall, deck: M.roofDeck, platform: laFloor('concrete', { size: null, color: 0xaaa69d }), yellow: M.yellow, rail: M.steel, wood: M.boardwalk, dark: M.dark,
         asphalt: M.asphalt, paint: M.paint, paving: M.paving, kerb: M.concrete, cloth: std(0xefdcb6, 0.95, 0), soil: std(0x4c3a2a, 1, 0)
       };
       m.cloth.userData.finish = 'canvas'; m.soil.userData.finish = 'bark';
@@ -120,10 +120,10 @@ function laStationPaneTint(r, s, c, geo, mat) { const k = typeof postComposer !=
 // The roof's skin as sheet A-105 has it, one picture over the whole rectangle (js laStationPartAt lays it on): smoked glass, bronze to amber, with thin joints,
 // two broad strips of blue solar glass with their cells, and where the clear strips and the trellis are, clearer glass. How dense each is stands in its alpha
 function laStationSkinPicture() {
-      const H = LA_STATION_HALL, R = H.roof, S = 2048, c = document.createElement('canvas'), x = c.getContext('2d'), w = S / R.cols, h = S / R.rows, rnd = seededRandom(105); c.width = c.height = S;
+      const H = LA_STATION_HALL, R = H.roof, S = 2048, c = document.createElement('canvas'), x = c.getContext('2d'), w = S / R.cols, h = S / R.rows; c.width = c.height = S;
       const on = (q, i, k) => q[0] <= i && i < q[1] && q[2] <= k && k < q[3];
       for (let k = 0; k < R.rows; k++) for (let i = 0; i < R.cols; i++) {
-        const n = rnd() * 0.25 + 0.5 + 0.25 * Math.sin(i * 0.31 + k * 0.17) * Math.cos(k * 0.23 - i * 0.11), warm = Math.max(0, 1 - Math.abs(k - 18) / 16), sun = R.solar.some(q => on(q, i, k)), clear = R.vaults.some(q => on(q, i, k)), open = on(R.trellis, i, k), X = i * w, Y = k * h;
+        const n = ((i * 73 + k * 151) % 17) / 68 + 0.5 + 0.25 * Math.sin(i * 0.31 + k * 0.17) * Math.cos(k * 0.23 - i * 0.11), warm = Math.max(0, 1 - Math.abs(k - 18) / 16), sun = R.solar.some(q => on(q, i, k)), clear = R.vaults.some(q => on(q, i, k)), open = on(R.trellis, i, k), X = i * w, Y = k * h;
         const mix = (a, b, t) => a.map((v, j) => Math.round(v + (b[j] - v) * t)), col = sun ? mix([134, 139, 160], [154, 159, 178], n) : clear ? mix([186, 206, 192], [208, 224, 208], n) : open ? [150, 122, 84] : mix(mix([160, 144, 128], [176, 158, 140], n), [204, 168, 128], warm * 0.5);
         x.fillStyle = `rgba(${col},${sun ? 0.94 : clear ? 0.6 : open ? 0.45 : 0.95 - 0.04 * warm})`; x.fillRect(X, Y, w + 1, h + 1);
         if (sun) { x.fillStyle = 'rgba(170,186,226,0.6)'; x.fillRect(X + w / 2 - 0.5, Y, 1, h); x.fillRect(X, Y + h / 2 - 0.5, w, 1); }
@@ -147,7 +147,7 @@ function* laStationPlace(W, g, parts, at, skip) {
         if (!q.uv) laStationPartAt(q, at);
         const geo = new THREE.BufferGeometry(), n = q.P.length / 3;
         geo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(q.at), 3)); geo.setAttribute('normal', new THREE.BufferAttribute(new Float32Array(q.N), 3)); geo.setAttribute('uv', new THREE.BufferAttribute(new Float32Array(q.uv), 2));
-        const mesh = new THREE.Mesh(geo, M[q.mat] || M.concrete), clear = /glass|smoke|pane|balustrade|lamp|letters|dark|yellow/.test(q.mat);
+        const mesh = new THREE.Mesh(geo, M[q.mat] || M.concrete), clear = /glass|pane|balustrade|lamp|letters|dark|yellow/.test(q.mat);
         mesh.castShadow = !clear; mesh.receiveShadow = !clear; mesh.name = 'la-st-' + q.part;
         if (/^pane/.test(q.mat)) { mesh.userData.laKeep = true; if (q.mat === 'pane') { mesh.renderOrder = 1; mesh.castShadow = q.part === 'bentskin'; } else mesh.onBeforeRender = laStationPaneTint; g.add(mesh); continue; }   // (the roof's glass: meshes of its own. Dark glass throws a shade, the clear strips let the sun in)
         laNoteLots(mesh, q.lots, n);

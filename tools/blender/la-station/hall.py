@@ -33,7 +33,7 @@ paneu = kb.mat('st:paneunder', 0x6b5f66, 0.05, 0.3, alpha=0.45)
 lampm = kb.mat('st:lamp', 0xfff3da, 0.4)
 letter = kb.mat('st:letters', 0xfaf6ee, 0.5)
 stone = kb.mat('st:stone', 0x9b958b, 0.85)
-smoke = kb.mat('st:smoke', 0x5a4434, 0.1, 0.1, alpha=0.6)      # the entrance roof's tinted glass
+bronzeglass = kb.mat('st:bronzeglass', 0x5a4434, 0.1, 0.1, alpha=0.6)      # the entrance roof's tinted glass
 wood = kb.mat('st:wood', 0x8a6242, 0.7)
 
 # --- the roof's line -----------------------------------------------------------------------------------------
@@ -402,7 +402,7 @@ for i in range(len(zs) - 1):
         q = [k for n_, k in enumerate(q) if all(math.dist(v[k], v[o]) > 1e-4 for o in q[:n_])]
         if len(q) > 2:
             f.append(q)
-raw('canopyglass', v, f, smoke)
+raw('entryroof', v, f, bronzeglass)
 def rib(z, w, d1):
     e, m = west(z), fx(min(z, VZ))
     if e < m - 0.05:

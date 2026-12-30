@@ -373,8 +373,8 @@ async function amPortArms(ctx, m, key, part) {
       if (P0) await go({ x: to.x, y: P0.y, z: to.z });
       await ctx.wait(500);
       u.gloves.visible = false; set.st = m; set.key = key; set.busy = true; ['left', 'right'].forEach(k => { Object.assign(set[k], { at: 'on', by: null, key: '' }); set[k].group.userData.solidPass = 'on his hands'; }); if (tool) tool.userData.solidPass = 'in his hand';   // (they pushed him back from it, 32 to 50 cm)
-      frame(); await glide(1, AM_ARMS.inMs);
-      return { out: async () => { if (gun) { tool.position.copy(gun); delete tool.userData.solidPass; } await glide(0, AM_ARMS.inMs); on = false; sleeves.forEach(o => { scene.remove(o); o.geometry.dispose(); }); set.busy = false; workGloveSettle(set); u.gloves.visible = true; free(); if (P0) await go(P0); } };
+      frame(); await glide(1, AM_ARMS.inMs); await ctx.wait(700); if (typeof skinAway !== 'undefined') skinAway.still = true;
+      return { out: async () => { if (typeof skinAway !== 'undefined') skinAway.still = false; if (gun) { tool.position.copy(gun); delete tool.userData.solidPass; } await glide(0, AM_ARMS.inMs); on = false; sleeves.forEach(o => { scene.remove(o); o.geometry.dispose(); }); set.busy = false; workGloveSettle(set); u.gloves.visible = true; free(); if (P0) await go(P0); } };
     }
 function postStop(key, title, ms, anim, opts = {}) {
       return {

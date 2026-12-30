@@ -14,3 +14,8 @@ test('his arms go in before the work begins and come out before the part does', 
   const i = f.indexOf('await amPortArms('), w = f.indexOf('await machineStep(ctx, title'), o = f.indexOf('await arms.out()'), t = f.indexOf('await wshTake(part)');
   assert.ok(i > 0 && i < w && w < o && o < t);
 });
+test('his arms in, he stays where he stands: no more steps back from the moving lance; free again as they come out', () => {
+  const s = read('js/additive.js'), f = s.slice(s.indexOf('async function amPortArms('), s.indexOf('function postStop('));
+  assert.ok(f.indexOf('glide(1,') < f.indexOf('skinAway.still = true') && f.indexOf('skinAway.still = true') < f.indexOf('skinAway.still = false'));
+  assert.match(read('js/skins.js'), /if \(!t \|\| A\.still \|\|/);
+});

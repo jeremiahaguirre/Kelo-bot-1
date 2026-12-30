@@ -308,6 +308,7 @@ Audit (get_session usage, 2026-12-15): almost all cost is cache reads, the whole
 ## 5. Current status
 
 - 2026-12-28 UPDATE 4: Jeremiah approved the look of the rock drill and the quarry shift and of the new blast dust ("Yes" to both; not going live).
+- 2026-12-30 17:20 UTC Jeremiah: "Yes, the vehicle views look right" (the look). Still open with him: LA roofs, streets, towers (sheets 2 to 4), the two studio rooms, the five camera views.
 - 2026-12-30 17:10 UTC fix/camera-out6 038e69c5 READY (whole vehicles in Follow), to join #17 after workshop-view; Camera #21 stopped. LA penthouse #1 STARTED on fix/la-penthouse (`.claude/plans/la-penthouse.md`).
 - 2026-12-30 17:00 UTC trial/update4c TESTED SHA 555a917b4: hands-mind8 b35a25831 joined (267 of 267 files, builds, smoke, six saves, 11 of 11 clear). Next in join #17: BUG-752 against live, workshop-view.
 - 2026-12-30 16:50 UTC LA studio #6 stopped at fix/la-studio2 0c2da8da5 (fronts after the drawing), LA studio #7 STARTED on it. fix/daily-life2 fa050bc: forklift jump and circles cured, a whole day stood 95 min (limit 60), being played again.

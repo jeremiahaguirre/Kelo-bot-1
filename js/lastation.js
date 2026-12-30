@@ -91,8 +91,8 @@ function laStationMaterials(W) {
         steel: std(0x827f94, 0.5, 0.12), mullion: std(0x5d5969, 0.5, 0.15), girder: std(0x5d5791, 0.5, 0.1), roof: std(0xe4dfd6, 0.55, 0.05), joint: std(0xb3aea6, 0.7, 0),
         balustrade: std(0xa9d2d6, 0.05, 0.3, { transparent: true, opacity: 0.3, depthWrite: false, side: THREE.DoubleSide }),
         clear: std(0xcfe0e4, 0.05, 0.1, { transparent: true, opacity: 0.16, depthWrite: false, side: THREE.DoubleSide }),   // (the footbridge's panes: the white wing is seen through them)
-        lamp, letters, soffit, white, glass, stone: laFloor('concrete', { size: null, color: 0x8f8a82 }), concrete: M.concrete, castwall: M.castWall, deck: M.roofDeck, platform: laFloor('concrete', { size: null, color: 0xaaa69d }), yellow: M.yellow, rail: M.steel, wood: M.boardwalk, dark: M.dark,
-        asphalt: M.asphalt, paint: M.paint, paving: M.paving, kerb: laFloor('concrete', { size: null, color: 0xb9b4aa }), cloth: std(0xefdcb6, 0.95, 0), soil: std(0x4c3a2a, 1, 0)
+        lamp, letters, soffit, white, glass, stone: M.concrete, concrete: M.concrete, castwall: M.castWall, deck: M.roofDeck, platform: laFloor('concrete', { size: null, color: 0xaaa69d }), yellow: M.yellow, rail: M.steel, wood: M.boardwalk, dark: M.dark,
+        asphalt: M.asphalt, paint: M.paint, paving: M.paving, kerb: M.concrete, cloth: std(0xefdcb6, 0.95, 0), soil: std(0x4c3a2a, 1, 0)
       };
       m.cloth.userData.finish = 'canvas'; m.soil.userData.finish = 'bark';
       laStationMatsAt = { W, M: m };

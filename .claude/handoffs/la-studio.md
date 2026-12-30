@@ -1,3 +1,26 @@
+# fix/la-studio2 (LA studio #6; go on as LA studio #7), has fix/la-surfaces3 7bb357b5a in it. No pull request, no AI lines
+| point of the order | state |
+|---|---|
+| 1 join with fix/la-surfaces3 | DONE, no conflict |
+| 2 casting offices | DONE: tools/blender/studio/set_fronts.py casting -> lot-casting.glb (Front: ground floor's wall, wide windows, piers, canopy, planting; Roof: upper storey with 14 lit rooms, balcony, parapet, tower). The furnished ground floor is now drawn whenever its front is in the picture (R.wide) |
+| 3 stages, lot | DONE: lot-front1..3.glb (gable, name, lamp and its light, pipes, stairs), lot-yard.glb (tower, lamps, cases), lot-truck.glb x 3; sheet la-studio/sheet-lot-3.jpg |
+| 4 the coordinator's points on sheet 1 | halls no brighter by night or on Low (laHousesFrame divides by the exposure). NOT done: floors, brick flat; plan below |
+| 5 frame time | NOT measured since the new fronts; nothing saved yet (gate still 8 meshes). perf-houses.cjs |
+| 6 BUG-738, 7 insides behind the five shop fronts, 8 small points | NOT begun |
+
+## How the outsides work (js/lastudiolot.js laFaceMats, laFaceAdd, laFaceTick, laFaceIn, laYardAdd)
+- W.studio.faces: { file, shop, plain }; the model takes the plain groups' place beyond 150 u or out of the picture, as the gate does. Part Front goes to the shop's group, part Roof into the building's roof group (away while one looks in).
+- Surfaces with a material of the game: wall (plaster over painted colour; laFaceUv gives it picture places, laFaceMean keeps the picture from darkening it; KELO_LINEAR_COLORS must be set BEFORE finishMaterial or every colour is read twice), window, night, wash (additive, opacity by night). The upper rooms' level goes by W.nightMats { prop: 'level' }.
+- laShopShell opts.top: how high the flat roof lies over an upper storey, set in behind the parapet.
+- The yard keeps within 4.6 m of the wall (the painted walk begins there), on the side away from the small door (LA_YARD.beside).
+- In the game the stages are across the boulevard: the drawing's picture is had from inside the lot, over the gate, [-9, 6.5, -11] to [-40, 7.5, 60].
+- Pictures: S=<dir> two.sh '<views>' <name> <hour> <level> <name> <hour> <level> (two at once, 40 s); from p-0005 on they are in the order of the views.
+
+## Point 4, floors: the plan
+Class 'floor' in set_lib.CLASSES and lot_lib.OWN; S.floor puts it white; export paints S.shone on it as on 'baked'. In laSetDress own.floor = floorMaterial(kind, { own: true, ... }) with vertexColors, KELO_LINEAR_COLORS and its colour made linear, onBeforeCompile = floorShader, then after '#include <emissivemap_fragment>': totalEmissiveRadiance = diffuseColor.rgb * level; diffuseColor.rgb = vec3(0.0); a customProgramCacheKey of its own. The level must follow laHousesFrame's.
+Kinds: Stage 1 ply sheets (deckboards, size [2.44, 1.22], bond 0.5, worn) with tape marks and paint; scenic, props, grip shopfloor (joints at 4.5 m) with scuffs, sawdust by the saws; Stage 3 shopfloor painted black. tests/studio-lot.test.js allows 4 meshes a hall: 5 then.
+Brick flat (set_lot.py line 137): stand it up on its foot with S.brace behind instead of flat on the table, lighter mortar, the right third still bare ply.
+
 # fix/la-studio2 (LA studio #5; go on as LA studio #6), from fix/la-studio d027969f. No pull request, no AI lines
 | point of the order | state |
 |---|---|

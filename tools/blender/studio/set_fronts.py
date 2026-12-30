@@ -134,7 +134,7 @@ def stage(n, wu, door, east):
     for q, x in ((-1, dx0 - 0.36), (1, dx1 + 0.36)): S.box(x, 0, 0.24, 0.72, DH + 0.72, 0.48, weather(0xd6c5a2, 99, 1.2), 'wall')
     S.box(door, DH, 0.24, 6.88, 0.72, 0.48, 0xd6c5a2, 'wall'); S.box(door, DH + 0.72, 0.27, 8.6, 0.1, 0.6, TRIM, 'wall')
     # his name over it, a lamp over the name and its light down the wall
-    S.text(f'STAGE {n}', door, 9.55, 0.036, 1.45, 0x54402e, 'satin', 0.03, fat=0.012); S.packlamp(door, 12.15, 0.03, 1.5); S.wash(door, 12.1, 0.05, 1.6, 8.5, 4.3)
+    S.text(f'STAGE {n}', door, 9.55, 0.036, 1.45, 0x54402e, 'satin', 0.12, fat=0.012); S.packlamp(door, 12.15, 0.03, 1.5); S.wash(door, 12.1, 0.05, 6.0, 11.0, 4.3)
     # three thick pipes come along the wall, climb round the door and go on; two rise to the eaves
     for k in range(3):
         o = 0.27 * k; y = 5.3 + o; a, b, t = dx0 - 1.05 - o, dx1 + 1.05 + o, DH + 1.1 + o; z = 0.2; L = [(-h + 0.05, y, z), (a, y, z), (a, t, z), (b, t, z)]

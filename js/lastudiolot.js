@@ -49,13 +49,13 @@ function laStreetTick(W) {
 // The rooms he uses for each job, furnished (tools/blender/studio/set_rooms.py: metres, the origin on the floor in the middle of the front, the room at -z):
 // the casting and production offices, costume and make-up. W.studio.rooms: { file, shop, inner, plain }. Fetched as he comes near the lot, put in while the roof is on
 // or he is far; drawn only when one can see in: the roof off, or the lens before its window
-const LA_ROOM = { ask: 420, seen: 42, level: 1.9 };   // (level: how bright the painted lamplight of the halls and shops is drawn)
+const LA_ROOM = { ask: 420, seen: 42, level: 1.9, exposure: 0.6 };   // (level: how bright the painted lamplight of the halls and shops is drawn)
 function laStudioRoomIn(W, R) {
       const rec = laStudioGlbCache.get(R.file);
       if (R.room || !rec || !rec.scene) return R.room || null;
       const g = new THREE.Group(), body = rec.scene.clone(true); g.name = 'la-room-' + R.file.replace(/^room-|\.glb$/g, ''); g.userData.laKeep = true;
       laSetDress(body, null, !laLowShadows()); body.traverse(o => { if (o.isMesh) o.userData.keloStandIn = true; });   // (one mesh a kind of surface: the follow view must not fade the whole room for one chair)
-      if (R.door) body.traverse(o => { if (o.isMesh && o.material.isMeshBasicMaterial) o.material.color.setScalar(LA_ROOM.level); });
+      if (R.door) { R.lit = new Set(); body.traverse(o => { if (o.isMesh && o.material.isMeshBasicMaterial) { o.material.color.setScalar(LA_ROOM.level); R.lit.add(o.material); } }); }
       g.add(body); R.inner.add(g); laOnLayers(g);
       if (R.plain) { R.plain.removeFromParent(); laDisposeObject(R.plain); R.plain = null; }
       return (R.room = g);
@@ -98,7 +98,7 @@ function laFaceMats(W) {
       const own = m => { m.userData.laNoShare = true; return m; }, night = o => { (W.nightMats = W.nightMats || []).push(o); return o.mat; };
       const wall = own(new THREE.MeshStandardMaterial({ color: 0xffffff, vertexColors: true, roughness: 0.9 })); if (typeof matchRendererEncoding === 'function') matchRendererEncoding(wall); if (typeof finishMaterial === 'function') { finishMaterial(wall, 'plaster'); wall.color.setScalar(1 / laFaceMean(wall.map)); }   // (the paint is the model's: the plaster's own picture must not darken it)
       const pane = own(laPolNightMat(W, { color: 0x1b2226, emissive: 0xffab45, on: 2.0, day: 0, roughness: 0.12 })); pane.transparent = true; pane.opacity = 0.34; pane.depthWrite = false;
-      const wash = own(new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }));
+      const wash = own(new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false }));
       if (typeof matchRendererEncoding === 'function') matchRendererEncoding(wash);
       return (W.faceMats = { wall, window: pane, night: own(laPolNightMat(W, { color: 0xf3ead6, emissive: 0xffdc9c, on: 1.8, day: 0.05 })), wash: night({ mat: wash, prop: 'opacity', on: 0.55, day: 0 }) });
     }
@@ -186,6 +186,8 @@ function laHousesFrame(W) {
           on = T.cut.intersectsBox(R.box);
         }
         if (R.room.visible !== on) { R.room.visible = on; R.room.userData.solidKept = !on; }
+        // (the picture is taken brighter after dark, and on Low: a hall whose light is painted on would be brighter by night than by day)
+        if (on && R.lit) { const k = Math.min(1, LA_ROOM.exposure / Math.max(0.05, renderer.toneMappingExposure)); if (R.k === undefined || Math.abs(k - R.k) > 0.01) { R.k = k; R.lit.forEach(m => m.color.setScalar(LA_ROOM.level * k)); } }
       }
     }
 // (for a check: both rooms and the three fronts, now)

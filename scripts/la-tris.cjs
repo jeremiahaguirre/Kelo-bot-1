@@ -8,7 +8,7 @@ require('./perf-lib.cjs').levelOf(LEVEL);   // (an unknown name is refused, not 
   const r = await page.evaluate(async top => {
     const wait = ms => new Promise(q => setTimeout(q, ms));
     decideNextAction = async () => {}; await ensureLaLoaded(); laLife = () => {}; laSetUnlocked(true, 'test');
-    if (typeof laKitsReady === 'function') await laKitsReady();
+    if (typeof laKitsReady === 'function') await laKitsReady(); if (typeof laStationModels === 'function') await laStationModels();
     renderWorld = (f => function () { return window.__hold ? undefined : f.apply(this, arguments); })(window.__rw = renderWorld); window.__hold = true;
     laSceneEnter(); laShowLayers(true); await wait(9000);
     const name = o => { const l = []; for (let q = o; q && q !== scene; q = q.parent) if (q.name && q.name !== 'la-world') l.unshift(q.name); return l.slice(0, 2).join('>') || o.type + ':' + ((o.material && (o.material.name || o.material.userData.finish)) || '') + (o.isInstancedMesh ? ' x' + o.count : ''); };

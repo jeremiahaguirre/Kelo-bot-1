@@ -8,7 +8,7 @@ const path = require('path'), { chromium } = require('playwright'), { serve, glC
 const [A, B, LEVEL = 'high', AREAS = 'town,workshop,north', FRAMES = '300', COPIES = '3'] = process.argv.slice(2), TURN = +(process.env.TURN || 2), STEP = 1000 / 60;
 require('./perf-lib.cjs').levelOf(LEVEL);   // (an unknown name is refused, not played as balanced)
 const med = v => { v = v.slice().sort((a, b) => a - b); return v[v.length >> 1]; }, mid = v => { v = v.slice().sort((a, b) => a - b); return mean(v.slice(v.length >> 2, v.length - (v.length >> 2))); }, mean = v => v.reduce((a, q) => a + q, 0) / v.length, pc = q => ((q - 1) * 100).toFixed(1) + ' %';
-const LA_EYES = { street: [[0, 14, 3], [-60, 12, 2]], beach: [[-250, 40, 4], [-200, 0, 3]] };
+const LA_EYES = { street: [[0, 14, 3], [-60, 12, 2]], beach: [[-250, 40, 4], [-200, 0, 3]], station: [[239, 195, 9], [317, 133, 9]] };
 // HOUR=22: that hour of the day all along
 const DOY = process.env.DOY && `if (typeof ensureCalendar === 'function') ensureCalendar().startDayOfYear = ${+process.env.DOY}`;   // DOY=180: that day of the year (180 summer, 20 winter); without it the day of the clock, 22 December, snow
 const HOUR = process.env.HOUR && `{ window.__hourSet = true; const wn = worldNow; worldNow = function () { const r = wn.apply(this, arguments), h = ${+process.env.HOUR}; return { ...r, hour: h, isNight: h < 6 || h > 20.5 }; }; }`;
@@ -167,7 +167,7 @@ async function begin(page, area) {
   }, area);
   // (LA by its beach or its boulevard, the eyes of scripts/sky-same.cjs; he stays at home. The clock has to go on while it loads)
   if (LA_EYES[area]) return page.evaluate(async ([area, a, b]) => {
-    let done = 0, bad = null; const run = (async () => { await ensureLaLoaded(); if (typeof laScrubLoad === 'function') await Promise.all([laRoofKitLoad(), laScrubLoad()]);   /* (as the trip does, js/latrip.js: without them LA stood there without its plants and roof units, and none of them was measured, 2026-12-30) */ laSetUnlocked(true, 'test'); laSceneEnter(); laShowLayers(true); })().then(() => { done = 1; }, e => { done = 1; bad = e; });
+    let done = 0, bad = null; const run = (async () => { await ensureLaLoaded(); if (typeof laScrubLoad === 'function') await Promise.all([laRoofKitLoad(), laScrubLoad()]); if (typeof laStationModels === 'function') await laStationModels();   /* (as the trip does, js/latrip.js: without them LA stood there without its plants and roof units, and none of them was measured, 2026-12-30) */ laSetUnlocked(true, 'test'); laSceneEnter(); laShowLayers(true); })().then(() => { done = 1; }, e => { done = 1; bad = e; });
     __pictures(false); for (let i = 0; i < 400 && !done; i++) await __frames(10, 50); if (bad) throw bad; if (!done) throw new Error('LA not there'); await run;
     for (let i = 0; i < 60; i++) await __frames(10, 50);
     const p = q => new THREE.Vector3(LA_ORIGIN.x + q[0], laGroundLocal(q[0], q[1]) + q[2], LA_ORIGIN.z + q[1]), e = p(a), t = p(b);

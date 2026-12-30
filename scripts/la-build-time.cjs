@@ -15,7 +15,7 @@ const mid = a => { const b = [...a].sort((x, y) => x - y), n = b.length; return 
     await p.addInitScript(g => { localStorage.setItem('kelo-graphics', g); const iv = () => { try { state.isBusy = true; } catch (e) {} requestAnimationFrame(iv); }; requestAnimationFrame(iv); }, GFX);
     await p.goto(`http://127.0.0.1:${await serve(path.resolve(site))}/`); await new Promise(r => setTimeout(r, 9000));
     await p.evaluate(async () => {
-      await ensureLaLoaded(); await new Promise(r => setTimeout(r, 2500)); if (typeof laKitsReady === 'function') await laKitsReady(); if (!laUnlocked()) laSetUnlocked(true, 'test');
+      await ensureLaLoaded(); await new Promise(r => setTimeout(r, 2500)); if (typeof laKitsReady === 'function') await laKitsReady(); if (typeof laStationModels === 'function') await laStationModels(); if (!laUnlocked()) laSetUnlocked(true, 'test');
       window.requestAnimationFrame = () => 0;
       // (the stages that are no builder of LA_BUILDERS, and the joining of meshes wherever it is called: their own steps added up)
       const S = window.__stages = {}, wrap = n => { const f = window[n]; if (typeof f !== 'function') return; window[n] = function* (...a) { const it = f.apply(this, a); for (;;) { const t = performance.now(), r = it.next(); S[n] = (S[n] || 0) + performance.now() - t; if (r.done) return r.value; yield r.value; } }; };

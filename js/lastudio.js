@@ -341,8 +341,10 @@ function laFetchStudioGlb(file) {
       }
       rec.promise = new Promise(resolve => {
         laStudioGlbLoader.load('assets/models/studio/' + file, gltf => {
-          rec.scene = gltf.scene;
-          resolve(rec.scene);
+          // (a furnished room: its things told apart for the Follow camera first, a few thousandths of a second at a time, js/fadelots.js)
+          const steps = /^room-/.test(file) && typeof fcamLotsPieces === 'function' ? fcamLotsPieces(gltf.scene) : null;
+          const go = () => { const end = performance.now() + 4; let r = { done: !steps }; try { while (!r.done && performance.now() < end) r = steps.next(); } catch (e) { console.warn('LA room in pieces', e); r = { done: true }; } if (!r.done) { setTimeout(go, 0); return; } rec.scene = gltf.scene; resolve(rec.scene); };
+          go();
         }, undefined, () => {
           rec.failed = true;
           resolve(null);

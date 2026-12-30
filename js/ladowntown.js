@@ -515,6 +515,7 @@ function laBuildCoreLift(g, W, T, h, yTop, glowMat, name, towerName = 'the tower
       cab.name = name;
       const panel = new THREE.MeshStandardMaterial({ color: 0xb9bec6, roughness: 0.35, metalness: 0.6 });
       laBox(cab, cabW + 0.2, 0.3, cabD + 0.2, M.steel, 0, -0.15, 0);
+      laBox(cab, cabW, 0.06, cabD, laFloor('carpettile', { color: 0x4d5258 }, cx, cz), 0, 0.005, 0, { shadow: false });   // (the bare polished steel mirrored the lamp as a white ball before his feet, BUG-754)
       laBox(cab, cabW + 0.2, 0.3, cabD + 0.2, M.steel, 0, cabH + 0.15, 0);
       [-1, 1].forEach(k => laBox(cab, 0.1, cabH, cabD, panel, k * (cabW / 2 + 0.05), cabH / 2, 0));
       laBox(cab, cabW, cabH, 0.1, panel, 0, cabH / 2, -cabD / 2 - 0.05);

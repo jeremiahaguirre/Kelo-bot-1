@@ -170,6 +170,8 @@ function laMaterials() {
       laMats.sidewalk = laFloor('concrete', { own: true, size: null, color: 0xc4beb2 }); laMats.paving = laFloor('paving', { color: 0xc2bcb0 });
       // cast concrete, roofs and what stands on them (js/laroofs.js)
       laSurfaceMaterials(laMats);
+      // the lines on the ground, worn (js/lapaving.js)
+      laMats.paint = laRoadPaint(0xd9d7cf); laMats.lineYellow = laRoadPaint(0xd8a52c);
       // the boardwalk's and the pier's deck: real boards (laDeckTexture), across the way people walk
       laMats.deck = laDeckMaterial(false); laMats.deckPier = laDeckMaterial(true);
       return laMats;
@@ -235,7 +237,7 @@ const LA_PBR_WEATHER = { stucco: 'plaster', brick: 'brick' };
 const laPbrCache = {};
 // LA's pictures are fetched as he sets off, while he walks to the station and rides, so they are there when LA is built (BUG-741). Only
 // the files: they are unpacked and sent behind the black as ever, no work while the ride is seen.
-const LA_FLOORS_USED = ['asphalt', 'ballast', 'capsheet', 'cast', 'castforms', 'concrete', 'flags', 'gravel', 'marble', 'membrane', 'paving', 'porcelain', 'sand', 'shopfloor', 'wideoak', 'vinyl'];
+const LA_FLOORS_USED = ['asphalt', 'ballast', 'capsheet', 'cast', 'castforms', 'concrete', 'flags', 'gravel', 'marble', 'membrane', 'paving', 'porcelain', 'sand', 'shopfloor', 'wideoak', 'vinyl', 'soil'];
 let laPicturesHeld = null;
 function laPicturesAhead() {
       if (laPicturesHeld) return;

@@ -102,8 +102,10 @@ const FLOOR_FRAG_MAP = `{
 	float fSeal = 0.0;
 	#ifdef KELO_FLOOR_RICH
 	if ( floorWear.w > 0.0 ) { // a crack sealed with tar: a band some 6 cm wide, here and there
-		vec2 fcp = fp * vec2( 0.17, 0.035 ) / 16.0 + 0.006 * ( texture2D( floorSpots, fp * 0.056 ).ra - 0.5 ); float fcn = texture2D( floorSpots, fcp ).a - 0.5, fcw = max( fwidth( fcn ), 1e-5 );
-		fSeal = clamp( ( 0.006 + fcw * 0.5 - abs( fcn ) ) / fcw, 0.0, min( 1.0, 0.012 / fcw ) ) * smoothstep( 0.52, 0.62, texture2D( floorSpots, fp * 0.0044 + 0.4 ).a ) * floorWear.w;
+		vec2 fcp = fp * vec2( 0.17, 0.035 ) / 16.0 + 0.006 * ( texture2D( floorSpots, fp * 0.056 ).ra - 0.5 ); float fcn = texture2D( floorSpots, fcp ).a - 0.5;
+		vec2 fcd = vec2( dFdx( fcn ), dFdy( fcn ) ); float fdt = fdx.x * fdy.y - fdx.y * fdy.x; vec2 fcg = vec2( fcd.x * fdy.y - fcd.y * fdx.y, fcd.y * fdx.x - fcd.x * fdy.x ) / ( abs( fdt ) < 1e-12 ? 1e-12 : fdt );
+		float fcl = max( length( fcg ), 1e-4 ), fcq = max( length( fcd ) / fcl, 1e-5 ), fcm = abs( fcn ) / fcl; // (how far from its middle in metres, and a pixel across it: as wide on the slack of the noise as on its slope)
+		fSeal = clamp( ( 0.03 + fcq * 0.5 - fcm ) / fcq, 0.0, min( 1.0, 0.06 / fcq ) ) * smoothstep( 0.52, 0.62, texture2D( floorSpots, fp * 0.0044 + 0.4 ).a ) * smoothstep( 0.0015, 0.004, fcl ) * floorWear.w;
 		diffuseColor.rgb = mix( diffuseColor.rgb, vec3( 0.012 ), fSeal );
 	}
 	#endif

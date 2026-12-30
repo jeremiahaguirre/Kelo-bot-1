@@ -146,7 +146,7 @@ function* laBuildStreets(W) {
         yield;
         for (let x = s.a + 1; x < s.b - 1; x += 3) {
           if (nearX(x, s.z)) continue;
-          [-0.12, 0.12].forEach(o => laBox(g, 2.9, 0.012, 0.1, M.yellow, x + 1.5, 0.066, s.z + o, { shadow: false }));
+          [-0.12, 0.12].forEach(o => laBox(g, 2.9, 0.012, 0.1, M.lineYellow, x + 1.5, 0.066, s.z + o, { shadow: false }));
           if ((x | 0) % 6 < 3) [-1, 1].forEach(sd => laBox(g, 1.6, 0.012, 0.1, M.paint, x + 1.5, 0.066, s.z + sd * H / 2, { shadow: false }));
         }
       }
@@ -154,7 +154,7 @@ function* laBuildStreets(W) {
         yield;
         for (let z = s.a + 1; z < s.b - 1; z += 3) {
           if (nearZ(s.x, z)) continue;
-          [-0.12, 0.12].forEach(o => laBox(g, 0.1, 0.012, 2.9, M.yellow, s.x + o, 0.066, z + 1.5, { shadow: false }));
+          [-0.12, 0.12].forEach(o => laBox(g, 0.1, 0.012, 2.9, M.lineYellow, s.x + o, 0.066, z + 1.5, { shadow: false }));
           if ((z | 0) % 6 < 3) [-1, 1].forEach(sd => laBox(g, 0.1, 0.012, 1.6, M.paint, s.x + sd * H / 2, 0.066, z + 1.5, { shadow: false }));
         }
       }
@@ -477,29 +477,23 @@ function laStreetLamps(W, spots) {
 // Paving detail at real size (instanced: one draw call each): sidewalk slab joints every 1.5 m with a kerb line,
 // the Walk of Fame's paver grid, and on the asphalt darker tyre-worn bands in each lane and repair patches
 function laPavingDetail(W, g, hs, vs, hb, strips) {
-      const H = LA_ROAD_HALF, SW = LA_WALK_W, C = LA_CURB, J = [], P = [], B = [];
-      const jointMat = new THREE.MeshStandardMaterial({ color: 0x6f6a62, roughness: 1 }), wearMat = new THREE.MeshStandardMaterial({ color: 0x101214, roughness: 0.9, transparent: true, opacity: 0.16, depthWrite: false }), patchMat = new THREE.MeshStandardMaterial({ color: 0x55575a, roughness: 0.95 });
+      const H = LA_ROAD_HALF, SW = LA_WALK_W, C = LA_CURB, J = [];
+      const jointMat = new THREE.MeshStandardMaterial({ color: 0x7a746a, roughness: 1 });
       const slab = laM(1.5);
       // (on the pavements only: they were drawn across every road and its stripes)
       const kerb = laM(0.3) - SW / 2, near = (list, k, v) => list.reduce((a, b) => (Math.abs(b[k] - v) < Math.abs(a[k] - v) ? b : a));
-      strips.h.forEach(q => { for (let x = q.x0 + slab; x < q.x1; x += slab) J.push({ x, z: q.z, sx: laM(0.04), sz: SW }); J.push({ x: (q.x0 + q.x1) / 2, z: q.z + Math.sign(q.z - near(hs, 'z', q.z).z) * kerb, sx: q.x1 - q.x0, sz: laM(0.05) }); });
-      strips.v.forEach(q => { for (let z = q.z0 + slab; z < q.z1; z += slab) J.push({ x: q.x, z, sx: SW, sz: laM(0.04) }); J.push({ x: q.x + Math.sign(q.x - near(vs, 'x', q.x).x) * kerb, z: (q.z0 + q.z1) / 2, sx: laM(0.05), sz: q.z1 - q.z0 }); });
+      strips.h.forEach(q => { for (let x = q.x0 + slab; x < q.x1; x += slab) J.push({ x, z: q.z, sx: laM(0.022), sz: SW }); J.push({ x: (q.x0 + q.x1) / 2, z: q.z + Math.sign(q.z - near(hs, 'z', q.z).z) * kerb, sx: q.x1 - q.x0, sz: laM(0.022) }); });
+      strips.v.forEach(q => { for (let z = q.z0 + slab; z < q.z1; z += slab) J.push({ x: q.x, z, sx: SW, sz: laM(0.022) }); J.push({ x: q.x + Math.sign(q.x - near(vs, 'x', q.x).x) * kerb, z: (q.z0 + q.z1) / 2, sx: laM(0.022), sz: q.z1 - q.z0 }); });
       for (let x = hb.a.x; x < hb.b.x; x += laM(2.0)) J.push({ x, z: (hb.a.z + hb.b.z) / 2, sx: laM(0.04), sz: hb.b.z - hb.a.z });
       for (let z = hb.a.z; z < hb.b.z; z += laM(2.0)) J.push({ x: (hb.a.x + hb.b.x) / 2, z, sx: hb.b.x - hb.a.x, sz: laM(0.04) });
-      // tyre wear: two slightly darker bands per lane, the asphalt showing through (lanes centred at +/-H/4 and +/-3H/4)
-      hs.forEach(s => [-3, -1, 1, 3].forEach(k => [-1, 1].forEach(w => B.push({ x: (s.a + s.b) / 2, z: s.z + k * H / 4 + w * laM(0.85), sx: s.b - s.a, sz: laM(0.5) }))));
-      vs.forEach(s => [-3, -1, 1, 3].forEach(k => [-1, 1].forEach(w => B.push({ x: s.x + k * H / 4 + w * laM(0.85), z: (s.a + s.b) / 2, sx: laM(0.5), sz: s.b - s.a }))));
-      // patches: rectangles of newer asphalt here and there
-      let seed = 7; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
-      hs.forEach(s => { for (let i = 0; i < (s.b - s.a) / laM(30); i++) P.push({ x: s.a + rnd() * (s.b - s.a), z: s.z + (rnd() - 0.5) * H * 1.6, sx: laM(1.5 + rnd() * 3), sz: laM(1 + rnd() * 2.5) }); });
-      vs.forEach(s => { for (let i = 0; i < (s.b - s.a) / laM(30); i++) P.push({ x: s.x + (rnd() - 0.5) * H * 1.6, z: s.a + rnd() * (s.b - s.a), sx: laM(1 + rnd() * 2.5), sz: laM(1.5 + rnd() * 3) }); });
+      // (tyre wear, repairs, covers, gutters: js/lapaving.js)
       const put = (list, mat, y) => {
         if (!list.length) return;
         const m = new THREE.InstancedMesh(new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2), mat, list.length), m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), v = new THREE.Vector3(), sc = new THREE.Vector3();
         list.forEach((r, i) => { m4.compose(v.set(r.x, y, r.z), q, sc.set(r.sx, 1, r.sz)); m.setMatrixAt(i, m4); });
         m.receiveShadow = true; m.userData.laKeep = true; g.add(m);
       };
-      put(J, jointMat, C + 0.004); put(B, wearMat, 0.062); put(P, patchMat, 0.063);
+      put(J, jointMat, C + 0.004);
     }
 
 // The joints of a paved area (x0..x1, z0..z1, its top at y): long thin strips both ways, step apart, one draw call

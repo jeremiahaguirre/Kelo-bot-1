@@ -536,9 +536,9 @@ function natureLaPlanters(root) {
         else if (o.geometry.type === 'CylinderGeometry' && p.radiusTop === 7.5 && p.height === 0.5) found.push([o, 'round', 15, 0.5]);
       });
       if (!found.length) return 0;
-      if (!natureLaPlanterMats) natureLaPlanterMats = { concrete: new THREE.MeshStandardMaterial({ color: 0xb9b2a6, roughness: 0.85 }), soil: new THREE.MeshStandardMaterial({ color: 0x4a3a2a, roughness: 1 }) };
+      if (!natureLaPlanterMats) natureLaPlanterMats = { concrete: laFloor('cast', { color: 0xb3ada1 }), soil: laFloor('soil', { color: 0x6b5744 }), shrub: new THREE.MeshStandardMaterial({ color: 0x51653d, roughness: 0.95 }) };
       found.forEach(([m, kind, size, h]) => {
-        const hedgeMat = m.material, top = m.position.y + h / 2;
+        const top = m.position.y + h / 2;
         m.material = natureLaPlanterMats.concrete;           // the planter's wall
         m.userData.naturePlanter = true;
         const soil = new THREE.Mesh(kind === 'box' ? new THREE.BoxGeometry(size - 0.5, 0.04, size - 0.5) : new THREE.CylinderGeometry(size / 2 - 0.25, size / 2 - 0.25, 0.04, 24), natureLaPlanterMats.soil);
@@ -549,7 +549,7 @@ function natureLaPlanters(root) {
         if (kind === 'box') { const e = size / 2 - 0.75; [[-1, -1], [0, -1], [1, -1], [1, 0], [1, 1], [0, 1], [-1, 1], [-1, 0]].forEach(([a, b]) => spots.push([a * e, b * e])); }
         else for (let k = 0; k < 18; k++) { const a = k / 18 * Math.PI * 2; spots.push([Math.cos(a) * (size / 2 - 0.8), Math.sin(a) * (size / 2 - 0.8)]); }
         spots.forEach(([dx, dz], k) => {
-          const s = new THREE.Mesh(shrub, hedgeMat);
+          const s = new THREE.Mesh(shrub, natureLaPlanterMats.shrub);
           s.position.set(m.position.x + dx, top, m.position.z + dz);
           s.rotation.y = k * 1.7;
           s.scale.set(1, 0.62, 1);

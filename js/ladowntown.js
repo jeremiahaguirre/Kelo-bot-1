@@ -1122,7 +1122,7 @@ function laCafeBar(W, g, L, F, h, wood) {
       laBox(g, 0.1, 0.09, half * 1.5, lampMat, F + 0.42, top - 0.07, z, { shadow: false }); (W.nightMats = W.nightMats || []).push({ mat: lampMat, on: 2.6, day: 1.8 });
       const lamp = { g, a: [F + 0.42, top - 0.1, z - half * 0.75], b: [F + 0.42, top - 0.1, z + half * 0.75] };
       if (typeof laHatchLight === 'function') [wall, dark, chalk].forEach(m => laHatchLight(W, m, [lamp], LA_HATCH.truck, m === chalk ? 1.6 : 0.6));
-      (W.servers = W.servers || []).push({ x: F + 1.25, y: fl, z: z - laM(0.3), yaw: -Math.PI / 2, k: 19, lamp, lampOn: LA_HATCH.truck, lampDay: 0.6 });
+      (W.servers = W.servers || []).push({ x: F + 1.25, y: fl, z: z - laM(0.3), yaw: -Math.PI / 2, k: 8, lamp, lampOn: 1.8, lampDay: 1.8 });
       return { deep, half, ledge: ledge + 0.09 };
     }
 // The cafe: warm glass corners, a patio with umbrellas and tables (he has a coffee there)

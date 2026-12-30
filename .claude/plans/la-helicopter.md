@@ -4,12 +4,12 @@ Jeremiah, 2026-12-30, with the drawing: "Here is the usable futuristic helicopte
 Drawing: `docs/design/la/la-penthouse-helicopter-A402.jpg` on `design/map-plan`. The pad: A-401, `.claude/plans/la-penthouse.md`.
 
 ## Fixed by him
-- Usable: he really flies it. It stands on the penthouse's helipad and comes WITH the penthouse: part of the $1,500, no price of its own.
+- Usable: he really goes up in it. It stands on the penthouse's helipad and comes WITH the penthouse: part of the $1,500, no price of its own.
 - It looks like the drawing (the sheet's name: Aero-X190 Apex).
-ASKED, open: where he flies it (over LA and back to the pad, or also between LA and home). Do not build the route before his answer; the model does not depend on it.
+- 2026-12-30, asked whether only over LA or also between LA and home: "No this isn't the heli for his home world and make it autonomous. So he can enjoy the luxury in the cabin. The helicopter for the home world stays the same." So: LA ONLY; it FLIES ITSELF, nobody in the cockpit; he rides in the CABIN and enjoys it; the home helicopter (js/gearmodels.js helicopterModel, js/flight.js at home) is not touched, in looks or in use.
 
 ## Decided by the coordinator, told to Jeremiah
-- He flies it himself, from the pilot's seat. Whoever owns the penthouse in an old save gets it too. Before the purchase it is not his to fly.
+- From the pad over LA and back to the same pad. Whoever owns the penthouse in an old save gets it too. Before the purchase it is not his to use. The cockpit is built as drawn, its two seats stay empty, the instruments work by themselves.
 
 ## What the sheet shows
 | part | on the sheet |
@@ -33,8 +33,8 @@ ASKED, open: where he flies it (over LA and back to the pad, or also between LA 
 
 ## Order
 1. Model by Blender script (`kelo-blender-model`): outside, cockpit, cabin, doors, rotors, gear as parts that move; levels of detail; measuring test, nothing floating. Sheet for Jeremiah: the drawing's own view beside the game's, side view, cabin, cockpit.
-2. On the pad: tied down, lights, looked at from the street, terrace and roof. 3. He walks up the roof's stair, looks it over, opens the door, sits, belts, starts, gear up, flies, lands on the pad, shuts down. Hands on the controls, rotors never through anything, nobody near them turning.
-4. Way by his answer. Clear of towers, sky bridges, palms, wheel, coaster and the train. Follow and Explore camera, no jumps. No landing beside people or on streets.
-5. His own wish to fly (goals, daily habits), short job time, card says what he does. Chat and Places. 6. Old saves, a reload in the air, frame times Low to High beside the build before.
+2. On the pad: tied down, lights, looked at from the street, terrace and roof. 3. He walks up the roof's stair, the gull-wing door swings up, he steps in, sits down in an armchair, belts himself; the door closes, the rotor starts, it lifts off, gear up, tour, gear down, lands on the pad; the rotor stands still before he gets out. Rotors never through anything, nobody near them turning. In the cabin: looks out of the windows, leans back, a drink from the table, starlight ceiling by night; what he holds and does matches the card.
+4. Its own way over LA: the beach and pier, downtown, the studio lot, the hills, not the same tour each time. Clear of towers, sky bridges, palms, wheel, coaster and the train; it never shows the map's empty edges. Camera: in the cabin with him and from outside, no jumps. It lands nowhere but on its pad. An own flight script for LA; js/flight.js at home stays as it is.
+5. His own wish for a flight (goals, daily habits), short job time, card says what he does. Chat and Places. 6. Old saves, a reload in the air, frame times Low to High beside the build before.
 
 Not tied to update 4. Going live only on his own yes.

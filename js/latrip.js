@@ -266,6 +266,9 @@ function laJobLeft(key, t0) { return laCalledHome() ? 0 : typeof jobFillLeftMs =
 async function laJobFill(key, t0, step, maxSteps = 80) {
       for (let k = 0; k < maxSteps && laJobLeft(key, t0) > 0; k++) await step(k, laJobLeft(key, t0));
     }
+// What he says at step k of such a time: each thing once, and then he is quiet and just does it (the same three went round and round: "Another round!",
+// "High score…", "One more go." six times over at one machine)
+function laSayOnce(lines, k) { state.speechBubble = lines[k] || ''; }
 // "Come home" was pressed while he is doing something here: he ends it early (laWait, laJobLeft, laSitFor and the
 // longer activities ask this), but always properly: off the ride at its gate, the board and the bike handed back
 // (the same when Jeremiah asks him to go somewhere, a Kuber or on foot, while he is at something: he said "right after" and sat on for two

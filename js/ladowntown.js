@@ -1438,7 +1438,7 @@ async function laParkVisit(W) {
       state.speechBubble = 'Grass, sea air and nobody in a hurry. I could sit here for hours.';
       await laWait(7000);
       if (typeof laJobFill === 'function') await laJobFill('la.park', t0, async k => {
-        state.speechBubble = ['The palms are moving in the wind.', 'I can hear the city from here.', 'The sun on the terraces.', ''][k % 4];
+        laSayOnce(['The palms are moving in the wind.', 'I can hear the city from here.', 'The sun on the terraces.'], k);
         await laWait(6000 + Math.random() * 5000);
       });
       indoorTrip.pose = null;

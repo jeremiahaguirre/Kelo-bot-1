@@ -1180,7 +1180,7 @@ async function laVisitPierObs(W) {
       state.moodTitle = 'On the observation deck';
       state.speechBubble = 'You can see the whole beach from here, and the Tilt swinging away!';
       await laWait(5000);
-      if (typeof laJobFill === 'function') await laJobFill('la.viewpoint', t0, async k => { state.speechBubble = ['Whales out there?', 'The whole bay.', 'Gulls riding the wind.'][k % 3]; await laWait(4000 + Math.random() * 4000); });
+      if (typeof laJobFill === 'function') await laJobFill('la.viewpoint', t0, async k => { laSayOnce(['Whales out there?', 'The whole bay.', 'Gulls riding the wind.'], k); await laWait(4000 + Math.random() * 4000); });
       await laWalkPier([{ x: (OB.x0 + OB.x1) / 2, z: OB.z0 + 3.2, y: LA_PIER_Y }]);
     }
 
@@ -1408,7 +1408,7 @@ async function laPlayArcade(W) {
       state.moodTitle = 'Playing an arcade game';
       state.speechBubble = 'Come on, come on… yes!';
       await laWait(9000);
-      if (typeof laJobFill === 'function') await laJobFill('la.arcade', t0, async k => { state.speechBubble = ['Another round!', 'High score…', 'One more go.'][k % 3]; await laWait(4000 + Math.random() * 4000); });
+      if (typeof laJobFill === 'function') await laJobFill('la.arcade', t0, async k => { laSayOnce(['Another round!', 'High score…', 'One more go.'], k); await laWait(4000 + Math.random() * 4000); });
       if (typeof clearKeloReach === 'function') clearKeloReach(reach);
       if (typeof clearKeloFocus === 'function') clearKeloFocus();
       tilt.x = tilt.z = 0; setStick();   // (let go, the stick springs upright)

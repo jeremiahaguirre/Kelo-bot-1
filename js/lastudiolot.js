@@ -5,7 +5,7 @@
 
 const LA_STREET_SETS = { DINER: 'cafe_extra', SALOON: 'saloon', THEATRE: 'boulevard_heist' };
 // ask: from how near its file is fetched; swap: beyond this nobody sees the change, nearer only out of the picture; done: nothing more to do
-const LA_STREET = { ask: 420, swap: 150 };   // (from the station on: he is a minute's walk away when they change)
+const LA_STREET = { ask: 420, swap: 150, small: 45 };   // (from the station on: he is a minute's walk away when they change)
 
 // A front's own frame, like Sound Stage 2's: its set's marks and ways are the same numbers on the street as on the stage (js/lastudio.js laStreetStage)
 function laStreetFront(W, name) {
@@ -25,6 +25,8 @@ function laStreetTick(W) {
       T.at = now;
       const c = camera.position, h = indoorTrip.pos; let left = 0;
       for (const R of W.studio.rooms || []) laStudioRoomTick(W, R, c, h);
+      // (cups, keys and the like are drawn from where one can see them)
+      for (const name in LA_STREET_SETS) { const F = bk.fronts[name], H = F && F.set && F.set.userData.hand; if (!H) continue; const on = Math.hypot(c.x - F.x - LA_ORIGIN.x, c.z - F.z - LA_ORIGIN.z) < LA_STREET.small; if (F.small !== on) { F.small = on; for (const k in H) H[k].children[0].visible = on; } }
       if (T.done) return;
       for (const name in LA_STREET_SETS) {
         const F = bk.fronts[name]; if (!F || F.set || F.none) continue;

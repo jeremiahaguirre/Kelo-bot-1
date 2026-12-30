@@ -1263,7 +1263,7 @@ const LA_SETS = {
   saloon: { file: 'set-saloon.glb', out: true, fill: 30, high: 6.8, via: [[-1.5, -14.5], [2.75, -14.1]], block: [[-0.2, 0.4, 0, 0.95, 2.2, 2.85], [2.8, 3.45, 0, 0.95, 3.2, 3.8], [0.2, 4.1, 0, 2.6, 0.1, 1.65], [-3, -2.5, 0, 0.8, 3.35, 3.8], [-10.95, 10.95, 0, 6, -4, -1.6], [-10.95, 10.95, 2.9, 3.4, -1.6, 0]],
     hand: { inspect0: { part: 'Watch', at: [-2.62, 0.8, 3.62], pour: { spout: [0.045, 0, 0], to: [-2.32, 1.0, 4.2], tip: 0.25, show: 0.5 } },
       water1: { part: 'Jug', at: [-0.07, 0.875, 2.53], pour: { spout: [0.152, 0.104, 0], to: [0.225, 0.94, 2.5], over: 0.06, tip: -1.1, r: 0.005, color: 0xf6f3ea, fill: [0.805, 0.923, 0.028, 0.032], rest: [0.28, 0.8, 2.37] } },
-      twist1: { part: 'Wrench', at: [0.7, 0.502, 2.4], turn: 1.75, pour: { spout: [0.338, 0, 0], to: [1, 0.752, 1.65], tip: 0, crank: 0.45, rest: [0.53, 1.31, 1.52] } },
+      twist1: { part: 'Wrench', at: [0.74, 0.502, 2.4], turn: 1.75, pour: { spout: [0.278, 0, 0], to: [1, 0.752, 1.65], tip: 0, crank: 0.3, rest: [0.53, 1.31, 1.52] } },
       celebrate2: { part: 'Toast', at: [2.93, 0.864, 3.42], pour: { spout: [0, 0, 0], to: [2.3, 1.06, 3.62], tip: 0.1, show: 0.3 } } } },
   boulevard_heist: { file: 'set-palace.glb', out: true, fill: 26, high: 10.3, via: [[-1.5, -14.5], [2.9, -14.3]], moves: { Bulbs: { blink: 2, with: ['inspect0'] } }, block: [[-0.2, 0.55, 0, 0.9, 2.28, 2.76], [2.8, 3.3, 0, 1, 3.25, 3.75], [-10.95, 10.95, 0, 7, -4, -0.4], [-5.25, 5.25, 3.3, 4.7, -0.4, 1.35]],
     hand: { inspect0: { pose: 'think', turn: 2.5 }, think1: { part: 'Keys', at: [0.1, 0.8465, 2.4], pour: { spout: [0.05, 0, 0], to: [0.14, 1.02, 2.36], tip: 0.3, show: 0.7 } },
@@ -1462,6 +1462,7 @@ async function laSetTake(set, act, mark = 1) {
       if (face) { face(); await laWait(350); }
       if (Q.hands) { const H = laSetHands(set, Q.hands); H.start(); return done(Object.assign(async () => H.stop(), { pose: () => { H.step(); return keloAction(Q.pose || 'workMid'); } })); }
       if (!h || !h.visible || typeof setCarriedObject !== 'function') return Q.part ? null : done(async () => {});
+      h.children[0].visible = true;   // (hidden from afar, js/lastudiolot.js: the copy he takes must be seen)
       await laMakeupTake(h);
       h.visible = false;
       const D = h.userData.pour, pour = D && carriedObject ? laSetPour(set, { ry: Q.ry, ...D }) : null;

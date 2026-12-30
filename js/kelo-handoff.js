@@ -30,7 +30,7 @@ const KELO_HANDOFF = {
   contactUp: 0.4, contactUpHeavy: 0.5, contactDown: 0.47, contactUpLow: 0.7, contactDownLow: 0.78, high: 0.55, ghostFar: 14, ghostNear: 8, ghostMs: 180000, ghostMax: 6, settleMs: 2500 };
 const keloHand = { up: null, down: null, pack: null, out: null, after: null, ghosts: [], stows: [], waiters: [], placeholder: null, release: null };
 const _hoV = new THREE.Vector3(), _hoW = new THREE.Vector3(), _hoBox = new THREE.Box3(), _hoQ = new THREE.Quaternion();
-const _hoMid = new THREE.Vector3(), _hoL = new THREE.Vector3(), _hoR = new THREE.Vector3(), _hoReach = { l: null, r: null, w: 0 };
+const _hoTri = new THREE.Triangle(), _hoMid = new THREE.Vector3(), _hoL = new THREE.Vector3(), _hoR = new THREE.Vector3(), _hoReach = { l: null, r: null, w: 0 };
 
 // Laid down on their back, never on their strings
 const KELO_LIE_BACK = /\b(cello|guitar|violin|viola|double bass|ukulele|banjo|mandolin)s?\b/i;
@@ -89,7 +89,7 @@ function keloHandoffMeasure(obj) {
 
 // Something came off it or went back on (a shirt off its hanger): measured anew as he takes it. (The empty hanger was held as if the
 // shirt still hung there, 30 cm over his hands)
-function keloHandoffForget(obj) { for (const k of ['hoH', 'hoBottom', 'hoW', 'hoMid', 'hoBackZ', 'carrySize', 'carryTurn', 'carryCentre', 'inFist', 'soft', 'gripHeight']) delete obj.userData[k]; }
+function keloHandoffForget(obj) { for (const k of ['hoH', 'hoBottom', 'hoW', 'hoMid', 'hoBackZ', 'carrySize', 'carryTurn', 'carryCentre', 'inFist', 'soft', 'bends', 'gripHeight', 'handGrips', 'carryBand']) delete obj.userData[k]; }
 
 // The floor point in front of him (a hand-span ahead), where things are picked up or set down by default
 function keloHandoffFront(out, ahead = 0.55) {
@@ -164,7 +164,7 @@ function keloHandoffUp(obj, opts) {
         // (in the world where it lies, turned the way he faces, its bottom on the spot)
         scene.add(obj);
         obj.rotation.set(0, 0, 0);   // (measured square to him: a tee off a rail across the shop was held edge on, 30 cm off his hands)
-        if (typeof keloCarrySize === 'function' && !obj.userData.realModelPending) keloCarrySize(obj);
+        if (typeof keloCarrySize === 'function' && !obj.userData.realModelPending) { keloCarrySize(obj); keloGrips(obj); }
         obj.rotation.set(0, keloGroup.rotation.y + (obj.userData.carryTurn || 0), 0);
         // (opts.turned: as it lies, eased round into his hands with the lift; a routed sheet flipped 90 degrees in a frame)
         if (opts.turned && hide) opts.from.getWorldQuaternion(obj.quaternion);
@@ -427,7 +427,7 @@ function keloHandoffUpFrame(U, dt) {
       _hoQ.copy(U.q0).slerp(obj.quaternion, k);
       obj.quaternion.copy(_hoQ);
       // (his hands let the reach go as the carrying grip takes over)
-      keloHandoffSides(obj, 0.1, 1);
+      keloHandoffSides(obj, 0.1, 1, null, null, U.k);
       if (U.grips) {   // (it comes upright in his hands: from where he took hold of it to its sides, not at once: 27 cm off a guitar, BUG-173)
         _hoL.lerpVectors(obj.localToWorld(_hoBox.min.copy(U.grips[0])), _hoBox.max.copy(_hoL), k);
         _hoR.lerpVectors(obj.localToWorld(_hoBox.min.copy(U.grips[1])), _hoBox.max.copy(_hoR), k);
@@ -451,37 +451,63 @@ function keloHandoffKeep(obj, dt) {
         const u = keloHandoffMeasure(obj); K.obj = obj; K.w = 0; K.fits = u.hoW < KELO_KEEP.wide && !(obj.userData.fist || obj.userData.pushTool);
         if (K.fits) { const w = _hoReach.w; keloHandoffSides(obj, 0.1, 1); _hoReach.w = w; keloGroup.updateMatrixWorld(true); keloGroup.worldToLocal(K.l.copy(_hoL)); keloGroup.worldToLocal(K.r.copy(_hoR)); }
         // (where its own faces are at the height it is held: an easel, a bench, a guitar stood 9 to 28 cm from either palm)
-        if (!(obj.userData.fist || obj.userData.pushTool)) { const f = keloHandoffFaces(obj); if (f) { K.l.copy(f[0]); K.r.copy(f[1]); K.fits = true; } }
+        if (!(obj.userData.fist || obj.userData.pushTool)) { const G = keloGrips(obj); if (G) { obj.updateMatrix(); K.l.copy(G.hold.l).applyMatrix4(obj.matrix); K.r.copy(G.hold.r).applyMatrix4(obj.matrix); K.fits = true; } }
       }
       const on = K.fits && typeof keloAnim !== 'undefined' && !state.riding && keloAnim.mode !== 'dig' && keloAnim.mode !== 'weld' && !(typeof keloClip !== 'undefined' && keloClip.cur) && !(typeof keloReach !== 'undefined' && keloReach.fn);
       K.w = Math.max(0, Math.min(1, K.w + (on ? dt / KELO_KEEP.on : -dt / KELO_KEEP.off)));
       const w = smoothstep(K.w); if (w <= 0.001 || w <= _hoReach.w) return;
       keloGroup.localToWorld(_hoL.copy(K.l)); keloGroup.localToWorld(_hoR.copy(K.r)); _hoReach.l = _hoL; _hoReach.r = _hoR; _hoReach.w = w; K.on = true;
     }
-// Where his palms find something to hold on its two sides, at the height it is carried by: [his -x side, his +x side] in his own frame, or null (nothing there
-// within his reach). Looked for once, as he has it. (At that very height: it hangs by the middle of his palms, other heights would push it up or down)
-const _hoTri = new THREE.Triangle(), _hoAt = new THREE.Vector3(), _hoTo = new THREE.Matrix4();
-function keloHandoffFaces(obj) {
-      if (typeof keloCarryBand !== 'function' || typeof KELO_SHOULDER === 'undefined') return null;
-      const size = keloCarrySize(obj), c = keloCarryCentre(obj), band = keloCarryBand(obj), O = obj.position, y = O.y + c.y - size.y / 2 + keloCarryGripY(size.y, obj), mid = O.x + band.x, z = Math.min(O.z + band.z, 0.72), half = Math.min(0.5, band.w / 2);
-      keloGroup.updateMatrixWorld(true); const inv = _hoTo.copy(keloGroup.matrixWorld).invert(), best = [null, null], far = [0.16, 0.16];
-      let n = 0; obj.traverse(o => { if (o.isMesh && o.geometry.attributes.position) n += (o.geometry.index ? o.geometry.index.count : o.geometry.attributes.position.count) / 3; });
-      const step = Math.max(1, Math.ceil(n / 30000)), m = new THREE.Matrix4(), F = 6;   // (up and down counts six times)
+// Where his palms find something to hold on its two sides. By the height it is carried by; with no face there for both (an easel's thin legs, the open side of a
+// bench, a printer's frame: 9 to 28 cm from either palm), by the height nearest to it that has them. Looked for once, on its own upright: { y: that height over its
+// foot, l, r: the points in its own frame (his -x side, his +x side) }, or null: held as its size says. heights: over its foot, the first is the one he would like
+const KELO_GRIPS = { far: 0.5, step: 0.09, most: 1.15, tris: 30000 };
+function keloGripSearch(obj, heights) {
+      const size = keloCarrySize(obj), c = keloCarryCentre(obj), turn = obj.userData.carryTurn || 0, parent = obj.parent, p0 = obj.position.clone(), q0 = obj.quaternion.clone();
+      if (parent) parent.remove(obj); obj.position.set(0, 0, 0); obj.rotation.set(0, turn, 0); obj.updateMatrixWorld(true);
+      const cx = c.x * Math.cos(turn) + c.z * Math.sin(turn), cz = c.z * Math.cos(turn) - c.x * Math.sin(turn), foot = c.y - size.y / 2, half = Math.max(0.12, Math.min(0.5, size.x / 2)), held = Math.max(0.6, KELO_CHEST + size.z / 2), z = Math.min(held, 0.72) - held + cz, H = heights.map(h => foot + h);
+      const far = H.map(() => [KELO_GRIPS.far, KELO_GRIPS.far]), at = H.map(() => [null, null]), lo = Math.min(...H), hi = Math.max(...H), A = [_hoTri.a, _hoTri.b, _hoTri.c]; let n = 0;
+      obj.traverse(o => { if (o.isMesh && o.geometry.attributes.position) n += (o.geometry.index ? o.geometry.index.count : o.geometry.attributes.position.count) / 3; });
+      const step = Math.max(1, Math.ceil(n / KELO_GRIPS.tris));
       obj.traverseVisible(o => {
         if (!o.isMesh || o.isInstancedMesh || !o.geometry.attributes.position || o.userData.isLabel) return;
-        const P = o.geometry.attributes.position, I = o.geometry.index, N = (I ? I.count : P.count) / 3; m.multiplyMatrices(inv, o.matrixWorld);
+        const P = o.geometry.attributes.position, I = o.geometry.index, N = (I ? I.count : P.count) / 3;
         for (let i = 0; i < N; i += step) {
-          [_hoTri.a, _hoTri.b, _hoTri.c].forEach((v, k) => { v.fromBufferAttribute(P, I ? I.getX(i * 3 + k) : i * 3 + k).applyMatrix4(m); v.y = (v.y - y) * F; });
-          if (Math.min(_hoTri.a.y, _hoTri.b.y, _hoTri.c.y) > 0.4 || Math.max(_hoTri.a.y, _hoTri.b.y, _hoTri.c.y) < -0.4) continue;
-          for (const k of [0, 1]) {
-            const s = k ? 1 : -1; _hoTri.closestPointToPoint(_hoAt.set(mid + s * half, 0, z), _hoBox.min);
-            const q = _hoBox.min, d = q.distanceToSquared(_hoAt); if (d >= far[k] || (q.x - mid) * s < 0.02 || Math.hypot(q.x - s * KELO_SHOULDER.x, q.z, y - KELO_SHOULDER.y) > 1.15) continue;
-            far[k] = d; best[k] = (best[k] || new THREE.Vector3()).set(q.x + s * 0.02, y, q.z);
+          for (let k = 0; k < 3; k++) A[k].fromBufferAttribute(P, I ? I.getX(i * 3 + k) : i * 3 + k).applyMatrix4(o.matrixWorld);
+          const y0 = Math.min(A[0].y, A[1].y, A[2].y), y1 = Math.max(A[0].y, A[1].y, A[2].y); if (y0 > hi || y1 < lo) continue;
+          for (let j = 0; j < H.length; j++) {
+            const y = H[j]; if (y0 > y || y1 < y || y1 - y0 < 1e-6) continue;
+            // (the cut through the triangle at that height, and its nearest point to where that palm would like to be)
+            let u = 0; for (let k = 0; k < 3 && u < 2; k++) { const a = A[k], b = A[(k + 1) % 3]; if ((a.y - y) * (b.y - y) > 0 || a.y === b.y) continue; (u++ ? _hoTo2 : _hoTo1).copy(a).lerp(b, (y - a.y) / (b.y - a.y)); } if (u < 2) continue;
+            for (const k of [0, 1]) {
+              const s = k ? 1 : -1, dx = _hoTo2.x - _hoTo1.x, dz = _hoTo2.z - _hoTo1.z, l2 = dx * dx + dz * dz, t = l2 > 1e-12 ? Math.max(0, Math.min(1, ((cx + s * half - _hoTo1.x) * dx + (z - _hoTo1.z) * dz) / l2)) : 0, x = _hoTo1.x + dx * t, w = _hoTo1.z + dz * t, d = Math.hypot(x - cx - s * half, w - z);
+              if (d >= far[j][k] || (x - cx) * s < 0.04 || Math.hypot(x - cx - s * KELO_SHOULDER.x, w - cz + held, 0.35) > KELO_GRIPS.most) continue;
+              far[j][k] = d; at[j][k] = (at[j][k] || new THREE.Vector3()).set(x + s * 0.02, y, w);
+            }
           }
         }
       });
-      return best[0] && best[1] ? best : null;
+      let best = -1, least = 1e9; for (let j = 0; j < H.length; j++) { const d = far[j][0] + far[j][1] + 0.3 * Math.abs(heights[j] - heights[0]); if (at[j][0] && at[j][1] && d < least - 1e-6) { least = d; best = j; } if (!j && best === 0 && Math.max(...far[0]) < 0.16) break; }
+      const own = best < 0 ? null : { y: heights[best], l: obj.worldToLocal(at[best][0]), r: obj.worldToLocal(at[best][1]) };
+      obj.position.copy(p0); obj.quaternion.copy(q0); if (parent) parent.add(obj); obj.updateMatrixWorld(true);
+      return own;
     }
+const _hoTo1 = new THREE.Vector3(), _hoTo2 = new THREE.Vector3();
+// { hold: as he carries it, take: as something tall stands before him (KELO_HANDOFF.tall): there he takes it higher up }, or null
+function keloGrips(obj) {
+      const u = obj.userData; if (u.handGrips !== undefined) return u.handGrips;
+      if (u.realModelPending || typeof KELO_SHOULDER === 'undefined' || typeof keloCarrySize !== 'function') return null;
+      u.handGrips = null; if (keloCarrySoft(obj) || u.fist || u.pushTool || u.hangAt || u.armHold || (typeof keloLongKind === 'function' && keloLongKind(obj)) || keloHandlesOf(obj)) return null;
+      const h = keloCarrySize(obj).y, w = Math.max(keloCarrySize(obj).x, keloCarrySize(obj).z); if (w < 0.45) return null;   // (in one fist, or small enough between his palms)
+      const want = keloCarryGripLow(h), row = (y, lo, hi) => { const L = [y]; for (let k = 1; k < 8; k++) for (const s of [-1, 1]) { const q = y + s * k * KELO_GRIPS.step; if (q > lo && q < hi) L.push(q); } return L; };
+      const rows = row(want, 0.02, Math.min(h - 0.02, KELO_GRIPS.most)); let hold = keloGripSearch(obj, rows);
+      // (nothing for both hands on this side of it: its other side before him, unless he has it in his hands already. An easel's one back leg was towards him)
+      if (!hold && obj.parent !== keloGroup) { const t = u.carryTurn || 0; u.carryTurn = t + Math.PI; hold = keloGripSearch(obj, rows); if (!hold) u.carryTurn = t; else delete u.carryBand; }
+      if (!hold) return null;
+      const y = h * keloHandoffUpAt(h), take = h > KELO_HANDOFF.tall ? keloGripSearch(obj, row(y, y - 0.3, Math.min(h - 0.02, y + 0.3))) : null;
+      return (u.handGrips = { hold, take });
+    }
+const keloHandoffUpAt = h => (h > KELO_HANDOFF.tall ? Math.min(0.8, Math.max(0.45, 1.4 / h)) : 0.45);
 // Something held between both palms (not in one fist, by a loop or by handles of its own)
 function keloHandoffWide(obj) {
       const u = obj.userData;
@@ -541,11 +567,11 @@ function keloHandoffDownFrame(D, dt) {
     }
 
 // Reach targets for both hands at the thing's sides, weighted up to the contact frame
-function keloHandoffSides(obj, contact, t, to, u) {
+function keloHandoffSides(obj, contact, t, to, u, lift = null) {
       u = u || keloHandoffMeasure(obj);
       const half = Math.min(0.32, Math.max(0.06, u.hoW / 2));
       const yaw = keloGroup.rotation.y, rx = Math.cos(yaw), rz = -Math.sin(yaw);
-      const tallH = u.hoH * obj.scale.y, up = tallH > KELO_HANDOFF.tall ? Math.min(0.8, Math.max(0.45, 1.4 / tallH)) : 0.45;
+      const tallH = u.hoH * obj.scale.y, up = keloHandoffUpAt(tallH), G = keloGrips(obj);
       if (to) _hoW.set(to.x, to.y + tallH * up, to.z);
       else {
         obj.updateMatrixWorld(true);
@@ -564,9 +590,22 @@ function keloHandoffSides(obj, contact, t, to, u) {
       }
       _hoL.set(_hoW.x - rx * half, _hoW.y, _hoW.z - rz * half);
       _hoR.set(_hoW.x + rx * half, _hoW.y, _hoW.z + rz * half);
+      if (G) keloHandoffGrips(obj, G, to, u, lift);
       _hoReach.l = _hoL; _hoReach.r = _hoR;
       _hoReach.w = smoothstep((t - 0.08) / Math.max(0.1, contact - 0.12));
     }
+
+// ...and at the points of it his palms hold it by (keloGrips): as it stands there (to: as it will stand there), or going over from where he took it to where he
+// carries it (lift: how far he has it up, 0 to 1)
+function keloHandoffGrips(obj, G, to, u, lift) {
+      obj.updateWorldMatrix(true, false); const A = G.take && (lift === null ? to || obj.parent !== keloGroup : true) ? G.take : G.hold, turn = obj.userData.carryTurn || 0, yaw = keloGroup.rotation.y;
+      // (as far as it is turned to him as he carries it: what lies askew is taken by its sides)
+      _hoGL.set(-Math.sin(turn), 0, Math.cos(turn)).applyQuaternion(obj.getWorldQuaternion(_hoQ)); const on = smoothstep((_hoGL.x * Math.sin(yaw) + _hoGL.z * Math.cos(yaw) - 0.75) / 0.2); if (on <= 0) return;
+      _hoGL.copy(A.l); _hoGR.copy(A.r); if (A === G.take && lift !== null) { _hoGL.lerp(G.hold.l, smoothstep(lift)); _hoGR.lerp(G.hold.r, smoothstep(lift)); }
+      if (to) for (const v of [_hoGL, _hoGR]) { v.multiply(obj.scale).applyQuaternion(_hoQ); v.x += to.x; v.y += to.y - u.hoBottom * obj.scale.y; v.z += to.z; } else { obj.localToWorld(_hoGL); obj.localToWorld(_hoGR); }
+      _hoL.lerp(_hoGL, on); _hoR.lerp(_hoGR, on);
+    }
+const _hoGL = new THREE.Vector3(), _hoGR = new THREE.Vector3();
 
 // The same for a thing `len` long lying across in front of him, its middle at `mid`: a hand to each side of the middle
 function keloHandoffAlong(mid, len, contact, t) {

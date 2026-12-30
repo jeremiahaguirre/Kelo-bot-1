@@ -244,17 +244,19 @@ function keloHandlesOf(obj) {
     }
 function keloCarryGripY(h, obj = null) {
       const H = obj && keloHandlesOf(obj);
-      return H ? H.y * obj.scale.x : keloCarryGripLow(h);
+      const G = !H && obj && typeof keloGrips === 'function' ? keloGrips(obj) : null;   // (where his palms find a face of it, js/kelo-handoff.js)
+      return H ? H.y * obj.scale.x : G ? G.hold.y : keloCarryGripLow(h);
     }
 function keloCarryGripLow(h) { return Math.min(h * 0.45, h > 0.9 ? h * 0.33 : 0.3); }
+const keloCarrySoft = obj => (typeof softBends === 'function' ? softBends(obj) : Boolean(obj.userData.soft));   // (js/softness.js)
 function keloCarryBand(obj) {
       const u = obj.userData, size = keloCarrySize(obj);
       if (u.carryBand) return u.carryBand;
-      const c = keloCarryCentre(obj), turn = u.carryTurn || 0, whole = { w: size.x, x: turn ? c.z : c.x, z: turn ? -c.x : c.z };
+      const c = keloCarryCentre(obj), turn = u.carryTurn || 0, whole = { w: size.x, x: c.x * Math.cos(turn) + c.z * Math.sin(turn), z: c.z * Math.cos(turn) - c.x * Math.sin(turn) };
       if (u.realModelPending) return whole;
       const H = keloHandlesOf(obj);
       if (H) return (u.carryBand = { w: H.w * obj.scale.x, x: whole.x, z: 0 });
-      if (size.y < 0.5 || u.soft) return (u.carryBand = whole);
+      if (size.y < 0.5 || keloCarrySoft(obj)) return (u.carryBand = whole);
       const at = c.y - size.y / 2 + keloCarryGripY(size.y, obj), parent = obj.parent, p = obj.position.clone(), q = obj.quaternion.clone();
       let lo = 1e9, hi = -1e9, zl = 1e9, zh = -1e9;
       if (parent) parent.remove(obj);
@@ -342,7 +344,7 @@ function finishKeloPose(t) {
       // Carrying something: forearms out in front, palms angled inward and hands gripping it from the sides
       if (holding && !riding && (a.mode === 'walk' || a.mode === 'idle')) {
         const size = keloCarrySize(carriedObject);
-        const reach = Math.max(-0.35, Math.min(0.12, (Math.min(keloCarryBand(carriedObject).w, 0.9) / 2 + (carriedObject.userData.soft ? -0.05 : 0.03) - KELO_SHOULDER.x) / ((KELO_UPPER_ARM + KELO_FOREARM) * 0.75)));
+        const reach = Math.max(-0.35, Math.min(0.12, (Math.min(keloCarryBand(carriedObject).w, 0.9) / 2 + (keloCarrySoft(carriedObject) ? -0.05 : 0.03) - KELO_SHOULDER.x) / ((KELO_UPPER_ARM + KELO_FOREARM) * 0.75)));
         keloLeftArm.rotation.set(-0.38, 0, -Math.asin(reach));
         keloRightArm.rotation.set(-0.38, 0, Math.asin(reach));
         keloLeftElbow.rotation.x = keloRightElbow.rotation.x = -1.05;

@@ -687,9 +687,23 @@ function pcCanModel(had = null) {
       Object.assign(outer.userData, { itemName: can.userData.itemName || name, ownSize: true, jobTool: can.userData.jobTool });
       // (long from front to back, and held so: not turned across in front of him, js/animations.js keloCarrySize)
       if (typeof keloCarrySize === 'function') { const z = keloCarrySize(outer); if (outer.userData.carryTurn) { outer.userData.carryTurn = 0; z.set(z.z, z.y, z.x); } }
-      const held = { obj: outer, tilt, rose, body, can, want: 0 };
+      const held = { obj: outer, tilt, rose, body, can, want: 0, tip: 0 };
+      // (by the back of the handle that arches over it, his other hand under its foot as he pours: it was hugged by its drum, his palms 8 to 9 cm off it)
+      { outer.updateMatrixWorld(true); const b = new THREE.Box3().setFromObject(outer); if (!b.isEmpty() && b.max.z - b.min.z > 1.4 * (b.max.x - b.min.x)) { const m = (b.max.z - b.min.z) / PC_CAN.long, o = outer.position;
+        held.foot = new THREE.Vector3((b.min.x + b.max.x) / 2 - o.x, b.min.y - o.y, b.min.z - o.z + PC_CAN.foot * m); outer.userData.fist = { at: [held.foot.x, b.min.y - o.y + PC_CAN.grip[1] * m, b.min.z - o.z + PC_CAN.grip[0] * m], thick: PC_CAN.thick * m, tilt: [0, 0] }; } }
       pcCans.set(outer, held);
       return held;
+    }
+// (metres on assets/models/items/watering-can.glb, from its back and its foot: its length, its handle where that rises aslant over the drum's back, the middle of its foot; how thick the bar is)
+const PC_CAN = { long: 0.54, grip: [0.04, 0.33], foot: 0.14, thick: 0.012 };
+// How far it is tipped (0 level): the whole can round his fist, or in his palms as before
+function pcTip(k) { if (!pcHeld) return; pcHeld.tip = k; const F = pcHeld.obj.userData.fist; if (F) F.tilt[0] = k; else pcHeld.tilt.rotation.x = k; }
+// While he pours: his fist before the middle of him, sweeping a little, his other palm under the can's foot
+function pcPourHands() {
+      const H = pcHeld; if (!H || !H.obj.userData.fist || typeof setKeloReach !== 'function') return () => {};
+      const l = new THREE.Vector3(), r = new THREE.Vector3(), ar = new THREE.Vector3(), run = keloClock();
+      const fn = () => { keloGroup.localToWorld(r.set(0.14 + 0.09 * Math.sin(run() / 900), 1.5, 0.62)); H.obj.updateWorldMatrix(true, false); H.obj.localToWorld(l.copy(H.foot)); ar.set(0, 1, 1).transformDirection(H.obj.matrixWorld); return { l, r, ar }; };
+      setKeloReach(fn, 10 * 60000, { held: true }); return () => clearKeloReach(fn);
     }
 function pcHoldCan() {
       const had = typeof carriedObject !== 'undefined' && carriedObject && PC_CAN_RE.test(carriedObject.userData.itemName || '') && typeof keloHand !== 'undefined' && carriedObject.parent === keloGroup ? carriedObject : null;
@@ -732,7 +746,7 @@ function pcRoseSource(floorY, rate = 230) {
         pcHeld.rose.getWorldPosition(pos);
         pcHeld.body.getWorldPosition(base);
         dir.copy(pos).sub(base).normalize();
-        if (pcHeld.tilt.rotation.x < 0.5) return null; // not tipped far enough to pour yet
+        if (pcHeld.tip < 0.5) return null; // not tipped far enough to pour yet
         return { pos, dir, speed: 1.3, spread: 0.45, rate, floorY: floorY(), splash: true };
       };
     }
@@ -776,17 +790,17 @@ async function pcPour(t, amount, ms = jobMinutesMs(0.5)) {
       pcHeld.want = 0.95;
       // leaning in with the can held out, sweeping the rose over the plants (js/kelo-clips.js)
       if (typeof keloDoing === 'function') keloDoing('water');
-      const parts = 8;
+      const parts = 8, free = pcPourHands();
       await pcWait(500);
       for (let i = 0; i < parts; i++) {
         await pcWait(ms / parts);
-        if (!atJobSpot(spot)) return false;
+        if (!atJobSpot(spot)) { free(); return false; }
         pcSyncAll();
         t.rec.m = Math.min(1, t.rec.m + amount / parts);
         pc.can = Math.max(0, pc.can - 0.22 / parts);
         refreshPlantLooks();
       }
-      pcHeld.want = 0;
+      pcHeld.want = 0; free();
       if (typeof keloDoing === 'function') keloDoing(null);
       await pcWait(400);
       pcWater.source = null;
@@ -799,7 +813,7 @@ async function pcSetCanUnderTap(down) {
       const can = pcHeld.obj, at = new THREE.Vector3(PC_TAP.x, getAnalyticalGroundHeight(PC_TAP.x, PC_TAP.z) + 0.08, PC_TAP.z + PC_TAP_SIDE * 0.3);
       if (down) {
         state.microPose = 'normal';
-        pcHeld.tilt.rotation.x = 0;
+        pcTip(0);
         await keloHandoffSettled();
         let set = false;
         if (carriedObject === can && can.parent) setCarriedObject(null, 0, { to: at, placed: () => { set = true; } });
@@ -885,13 +899,14 @@ async function waterInPlanting(x, z) {
         state.microPose = 'normal';
         pcWater.source = pcRoseSource(() => getIslandGroundHeight(x, z) + 0.03);
         pcHeld.want = 0.95;
-        if (!(await workAtPoint(spot, 0.5))) return false;
+        const free = pcPourHands(), ok = await workAtPoint(spot, 0.5).finally(free);
+        if (!ok) return false;
         pcHeld.want = 0;
         pcWater.source = null;
         await pcWait(300);
         pc.can = Math.max(0, pc.can - 0.2);
         pc.waterings++;
-        pcHeld.tilt.rotation.x = 0;
+        pcTip(0);
         return true;
       } finally { pcDropHeld(); }
     }
@@ -1139,7 +1154,7 @@ if (typeof ITEM_MODEL_RULES !== 'undefined') {
 function pcFrame(dt, realDt = dt) {
       pcUpdateSpray(pcWater, dt);
       pcUpdateSpray(pcGrain, dt);
-      if (pcHeld) pcHeld.tilt.rotation.x += (pcHeld.want - pcHeld.tilt.rotation.x) * (1 - Math.exp(-3 * realDt));
+      if (pcHeld) pcTip(pcHeld.tip + (pcHeld.want - pcHeld.tip) * (1 - Math.exp(-3 * realDt)));
       const k = (1 - Math.exp(-1.5 * dt));
       if (typeof editMeshes !== 'undefined') {
         (state.worldEdits || []).forEach(e => {

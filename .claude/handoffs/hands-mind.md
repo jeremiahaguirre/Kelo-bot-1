@@ -12,17 +12,17 @@ STOPPED at the context limit: point 1 (BUG-744 a, b, c) done but for the open li
 
 ## The check
 all-jobs.cjs --tools 1 (scripts/tool-page.js): under each card, standing: tool drawn, palm to its faces, how far that hand is shut, its far end to the nearest face of the world. `node scripts/tool-table.cjs <out>` prints the misses, worst first.
-@@RESULT@@
+On b35a25831 it finds all three: sawing (open hand 71 % of the step), the truck weld (open 100 %, nozzle 23 cm from anything), lemons (no palm within 7 cm, 10), sugar (9), bottle and spoon (open hand). Here, the same scenes: 0 misses; hand 1 to 6 cm from the thing, shut 0.5 to 0.92, the nozzle on the steel. It does not see a thing that goes THROUGH him (OPEN 1), nor whether a gun points at the right place, only that it is near something. "Sawing" was measured with its first version only.
 
 ## OPEN, in this order
-1. Carrying the cut planks to the bay: they stand aslant THROUGH his body and his fingers come out of the board (look-pictures of "sh:1 bench"). Not looked into.
+1. Carrying the cut planks to the bay: they stand aslant THROUGH his body and his fingers come out of the board (look-pictures of "sh:1 bench"), before and after. Cause not looked into.
 2. Run --tools 1 over the whole job list (home, then --la 1), the table, cures. Reaches that give no gl/gr still have open hands: 60 and more callers of setKeloReach({ held: true }); the table names them. Give each gl, gr, al, ar.
 3. A soup and another dish in the pan with the new stoveTipIn: NOT played.
-4. The pans of point 4 (dead cards), the three missing pictures, sheet 12, frame times, live's six saves.
+4. Point 4 of the brief (the two dead cards), the three missing pictures, sheet 12, frame times, live's six saves.
 Blender: PYTHONPATH with numpy for Python 3.12 (pip install --target X --python-version 3.12 --only-binary=:all: numpy).
 
 ## Gates
-@@GATES@@
+Affected tests against b35a25831: 152 of 152 files. build:site, build:web good. Smoke 174 models, 0 page errors, 0 missing files. NOT run: live's six saves, frame times, full npm test. Test: tests/shut-fist.test.js.
 
 ---
 

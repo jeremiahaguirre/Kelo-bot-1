@@ -67,3 +67,26 @@ The drawing on the card is left out; the towers' shader costs the card more and 
 Sheet 4, before (92f3a6297) beside now, not yet shown to Jeremiah: `.claude/handoffs/la-surfaces-sheet-4.jpg`.
 
 Sheet, before beside now at 13:00 and 17:18: `.claude/handoffs/la-surfaces-sheet-2.jpg` (replaces sheet 1; not yet shown to Jeremiah). Views and hours: 1 roofs [120,60,40 to 60,0,-30, 50], 2 street [300,22,190 to 225,5,155, 45], 3 land [300,25,220 to 330,0,520, 60], 4 cutting [345,9,190 to 362,-4,284, 55].
+
+## READY 3 (LA surfaces #5, 2026-12-30), branch fix/la-surfaces3, with fix/la-studio d027969f merged in
+- **Bright spots in panes at night**: street lamps in the night photo itself (`moonless_golf`, up to 10880 over a sky of 0.02 to 0.4), mirrored by everything smooth, at home too. Taken out where the photos are mixed (`nightSky`, js/realism.js), their light given back to the whole sky: home at 22 h is as bright as before (47.8/47.4, 61.9/62, 28.6/27.7).
+- **Low's draws**: `laTownJoin` (js/latrain.js): cast concrete, cast walls and membrane are drawn once for the west and once for the east of the town. The houses' own pieces stay in the scene for js/solid.js, the follow camera and rays; one that is hidden, faded, moved, dressed anew or gone draws itself again in the same frame (`laTownJoinFrame`, called by renderWorld). Compared by pixels: 0 to 477 differ, at edges. Not joined: roof units and steel (100k triangles for 7 draws). `KELO_TOWN_JOIN_OFF` turns it off.
+- **Fronts**: saloon, coffee house, palace are the studio's film sets (js/lastudiolot.js); the Blender fronts are five now (0.8 MB). What stands out from them under 1.9 m is in his way, from the model's own triangles (`laSetStandsOut`). Kelo walked: no front crossed, both rows passed end to end, plaza to backlot reached. Walked before the merge; the film sets' own solidity is LA studio's.
+- **Small things**: repairs paler and worn; trunks of loose fibres; old sealed cracks dull (one was a white line toward the sun); the searchlight on Stage 2 is a soft beam (js/map-realism-30.js); the theatre stood in its own shade because it looks north, that was right.
+- **BUG-748**: surfaceFitFrame measured before three.js had placed the thing. Now placed first; test in tests/surfaces.test.js fails without it. NOT put on a live branch.
+- **Saves from main** (origin/main of today), at home and in LA: 0 page errors, the compared state the same (before the merge of la-studio). The station's palms at 17:24 and 21 h: no hard patches.
+
+### Against 92f3a6297 (perf-same, drawing on the card left out; mean of both orders, Medium 2 copies)
+| | street | beach | draws street, beach | triangles street, beach |
+|---|---|---|---|---|
+| Low | -1.2 % | +0.4 % | 364 -> 380, 410 -> 456 | 1073k -> 903k, 1067k -> 1077k |
+| Medium | +0.2 % (+/- 1.2) | +0.1 % (+/- 1.7) | 438 -> 447, 541 -> 564 | 1110k -> 1092k, 1125k -> 1271k |
+| High | -0.6 % | +1.8 % | 468 -> 476, 547 -> 582 | 1111k -> 1099k, 1136k -> 1292k |
+
+Low and High are one copy per order, so good to some 3 %. Low still has 16 and 46 more draws; the time is level. The film sets are in these numbers (before them: Low beach 437 draws, 912k). An earlier Medium pair with one copy said +7 % and -0.2 %: noise. Building LA: 924 -> 860 ms (4 each), longest step 23 -> 29.
+- Affected tests against f0d6c672 (452 files): all pass but the old one about scripts/cam-cabs.cjs. Both builds made, smoke 174 models, 0 page errors.
+- **Trial join with fix/smooth-play4 09cd03ae9** (made before the merge of la-studio, not pushed): two conflicts. js/shaderwarm.js: keep `pictureArrived(texture)` as first line of shaderWarmHandOver and `pictureStandIn(...)` before `came`, everything else theirs. scripts/perf-same.cjs: theirs. 26 tests pass; the real trip with every cc0 picture failing twice: none missing when the black lifts; 16 s late: only the surf's foam still missing.
+- fix/la-days2 fd8b875 also touches the shadow's box in LA rooms (laShadowRoom): at the join check Sunset Threads and Bright Byte at 10:00.
+
+### Next
+Points 7 and 8 of the task. Seen already: the park's grass glows green at night (Medium). Wet: js/matterstate.js multiplies every roughness by 0.45, so rough things mirror.

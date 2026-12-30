@@ -308,8 +308,10 @@ function laSkyLoungeWeight() { return laState().sit?.key === 'la.skylounge' ? 20
 // A room's inside for the follow view (js/followcam.js fcamRoomAt), from LA-local walls, in the world: glass all round and a
 // lift shaft in the middle, so what stands in it counts too (solid)
 // The same room for what the lens can see out of it (js/roomsight.js): walls as there, all the rest glass
-function laGlassRoom(W, key, box, group, walls = []) {
-      (W.glassRooms = W.glassRooms || []).push({ key, box, walls: walls.map(w => ({ y0: box.y0, y1: box.y1, holes: [], ...w })), lid: () => { const r = (W.roofs || []).find(q => q.group === group && !q.tag); return Boolean(r && r.roof.visible); } });
+// (wells: where a lift's shaft goes through its floor, laLiftWell. With the lens up in the room and him in the car still below the floor, his body was taken for hidden)
+function laLiftWell(L) { const s = laShaftSize(), x = L.x + LA_ORIGIN.x, z = L.z + LA_ORIGIN.z; return { x0: x - s.w / 2, x1: x + s.w / 2, z0: z - s.d / 2, z1: z + s.d / 2 }; }
+function laGlassRoom(W, key, box, group, walls = [], wells = []) {
+      (W.glassRooms = W.glassRooms || []).push({ key, box, wells, walls: walls.map(w => ({ y0: box.y0, y1: box.y1, holes: [], ...w })), lid: () => { const r = (W.roofs || []).find(q => q.group === group && !q.tag); return Boolean(r && r.roof.visible); } });
     }
 function laViewBox(x0, x1, z0, z1, y0, y1) { return { x0: x0 + LA_ORIGIN.x, x1: x1 + LA_ORIGIN.x, z0: z0 + LA_ORIGIN.z, z1: z1 + LA_ORIGIN.z, y0, y1, solid: true }; }
 function* laBuildSkyLounge(g, W, ta, h) {
@@ -750,7 +752,7 @@ function* laBuildPenthouse(g, W, tb, h) {
         sofa: { x: laM(sofa.x), z: laM(sofa.z) }, bed: { x: laM(bedX), z: laM(bedZ) }, half, D, coreZ, coreFront: laM(zf + 1.2), lift, terrace: kit, signs: { sale, banner, plate }, lampMat, spots };
       if (kit) { ph.spots = laPhSpots(spots); ph.padWay = () => laPhPadWay(ph); const a = laPhXZ(0, 0), b = laPhXZ(30, 24.6); ph.camBox = new THREE.Box3(new THREE.Vector3(a.x + LA_ORIGIN.x, floorY, a.z + LA_ORIGIN.z), new THREE.Vector3(b.x + LA_ORIGIN.x, floorY + laM(7.2), b.z + LA_ORIGIN.z)); }   // (both floors: the lens is in the room with him upstairs too)
       W.penthouse = ph;
-      laGlassRoom(W, 'penthouse', ph.viewBox, frame);
+      laGlassRoom(W, 'penthouse', ph.viewBox, frame, [], [laLiftWell(lift)]);
       let owned = null, next = 0;
       const showOwner = () => {
         const now = laPenthouseOwned();

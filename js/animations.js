@@ -88,7 +88,7 @@ function beginKeloPose(t) {
 // Bend his knees into a squat that lowers his hips by `drop`, feet staying under him. Returns the
 // hip angle; the caller lowers keloGroup by the same drop.
 function keloSquat(drop, lean = 0) {
-      const a = Math.acos(Math.max(0.2, 1 - Math.max(0, drop) / (KELO_STRIDE_Y + KELO_SHIN)));
+      const a = Math.acos(Math.max(0.2, 1 - Math.max(0, drop) / (KELO_THIGH + KELO_SHIN)));
       keloLeftLeg.rotation.x = keloRightLeg.rotation.x = -a - lean;
       keloLeftKnee.rotation.x = keloRightKnee.rotation.x = 2 * a;
       return a;
@@ -105,8 +105,8 @@ function keloSitPose(seatAbove, kneeBend = 1.35) {
 // For sitting on the ground: with his hips hipH above the ground and thighs raised to hip angle a
 // (more negative is higher), how far his knees must bend for his feet to rest flat on the ground
 function keloSitKnee(a, hipH) {
-      const ankleY = KELO_LEG_Y - KELO_STRIDE_Y - KELO_SHIN;
-      const kneeY = hipH - KELO_STRIDE_Y * Math.cos(a);
+      const ankleY = KELO_LEG_Y - KELO_THIGH - KELO_SHIN;
+      const kneeY = hipH - KELO_THIGH * Math.cos(a);
       const shin = Math.acos(Math.max(-1, Math.min(1, (kneeY - ankleY) / KELO_SHIN)));
       return -a - shin;
     }
@@ -134,7 +134,7 @@ function keloWeldPose(t) {
 // Channels: <joint>X/Y/Z for lArm, rArm, lLeg, rLeg, head, body; bodyLift and bodyShift move his
 // upper body; lift raises his whole body; yaw turns him around.
 // Hip angle for a squat that lowers him by `drop` (the knee bends twice as far)
-const squatAngle = drop => Math.acos(Math.max(0.2, 1 - Math.max(0, drop) / (KELO_STRIDE_Y + KELO_SHIN)));
+const squatAngle = drop => Math.acos(Math.max(0.2, 1 - Math.max(0, drop) / (KELO_THIGH + KELO_SHIN)));
 
 const KELO_EMOTES = {
   // wave, think, celebrate and sit are hand-keyed clips (js/kelo-clips.js)
@@ -628,7 +628,7 @@ function finishKeloPose(t) {
       // --- His hips take his legs along: as he shifts his weight the sockets go with them, and both legs lean back to where his feet stand (not on a
       // seat or in a cab, whose own code places his hips)
       a.hipW = dampTo(a.hipW === undefined ? 1 : a.hipW, riding || resting || (typeof keloCabOwnsRoot === 'function' && keloCabOwnsRoot()) ? 0 : 1, 10, dt);
-      const hips = out.bodyShift * a.hipW, leanBack = Math.asin(Math.max(-0.5, Math.min(0.5, hips / (KELO_STRIDE_Y + KELO_SHIN))));
+      const hips = out.bodyShift * a.hipW, leanBack = Math.asin(Math.max(-0.5, Math.min(0.5, hips / (KELO_THIGH + KELO_SHIN))));
       out.lLegZ -= leanBack; out.rLegZ -= leanBack; if (resting) { out.lFootZ += leanBack; out.rFootZ += leanBack; }
 
       // --- Beside something close his arms give way: forearms up and folded in front of him, each as much as its side needs (js/solid.js)

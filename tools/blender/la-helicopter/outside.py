@@ -10,49 +10,39 @@ from lines import *
 FAR = bool(os.environ.get('FAR'))
 body = begin()
 EVERY = [0, .06, .14, .25, .4, .6, .8, 1, 1.25, 1.5, 1.75, 2, 2.25, 2.5, 2.75, 3, 3.3, 3.6, 4, 4.4, 4.8, 5.2, 5.6, 6, 6.4, 6.8, 7.2, 7.6, 8, 8.4, 8.8, 9.3, 9.8, 10.4, 11, 11.8, 12.6, 13.6]
-skin = Skin(LINES, EVERY[::2]+EVERY[-1:] if FAR else EVERY, 1 if FAR else 3)
-# --- windows (the drawing's outlines): glass 15 mm in, thick gold frames round it ---
-WIND = [(.93, 1.66), (1.20, 1.665), (1.86, 1.86), (2.46, 2.60), (2.80, 2.86), (2.78, 3.1), (.93, 3.1)]
-GOLD = dict(m='gold', up=.012, g='gold')
-def windows(k, side):
-    # the pod: the armour in front of the door, an air intake's mouth at its front (shape() below lifts it)
-    k.cut(POD, m='lacquer', g='pod', wall='dark')
-    k.band([(2.60, .82), (3.05, 1.18), (3.55, 1.52), (4.05, 1.78), (4.45, 1.915)], [.05, .075, .08, .075, .065], **{**GOLD, 'g': 'pod'}, where=lambda P, t: t.get('g') == 'pod')
-    k.frame(COCK, .11, **GOLD); k.frame(SECOND, .13, **GOLD)
-    k.band([(1.22, 1.62), (1.90, 1.80), (2.52, 2.56), (2.90, 2.74), (3.22, 2.70)], [.05, .10, .13, .12, .08], **GOLD)
-    k.cut(WIND, m='smoked', up=-.012, g='glass', wall='carbon', where=lambda P, t: sum(v[1] for v in P)/len(P) > 1.60)
-    k.cut([(.5, -.055), (3.0, -.055), (3.0, .055), (.5, .055)], top=True, m='lacquer', up=0, g=None, where=lambda P, t: t['k'] == 6 and t['m'] == 'smoked')
-    k.cut(COCK, m='smoked', up=-.012, g='glass', wall='gold'); k.cut(SECOND, m='smoked', up=-.012, g='glass', wall='gold'); k.cut(REARW, m='smoked', up=-.012, g='glass', wall='carbon')
-POD = [(2.62, .80), (2.50, 1.22), (3.05, 1.72), (3.42, 1.94), (4.40, 2.06), (4.43, 1.40), (4.60, .98), (4.40, .80)]
-def shape(X, y, z, t):
-    if t.get('g') != 'pod': return 0
-    a = max(0, 1 - max(0, X - 2.5)/1.95); return .02 + .17*a**1.1 * (1 - .75*min(1, max(0, (y - 1.05)/.95)))
-# the gold line from under the nose up past the door to the tail, as on the side view, and the one below it that runs down the pod to the sill
-SWEEP = [(1.75, 1.02), (2.3, 1.28), (3.0, 1.58), (3.8, 1.80), (4.42, 1.92)]
-def stripes(k):
-    k.band([(X, curve((6.1, 2.02), (7, 2.10), (8, 2.26), (9.2, 2.40), (10.5, 2.50), (12.9, 2.58))(X)) for X in (6.12, 6.6, 7.1, 7.7, 8.3, 9, 10, 11, 12, 12.9)], [.06, .06, .065, .07, .08, .09, .08, .06, .05, .03], **GOLD)
-    # the nose: a thin gold line on its sharp edge, dark under it
-    k.cut([(-.1, .3), (2.2, .3), (2.2, .97), (1.5, .92), (.9, 1.02), (-.1, 1.115)], m='carbon', g='chin')
-    k.band([(-.05, 1.13), (.3, 1.135), (.7, 1.14), (1.2, 1.155), (1.72, 1.20)], .028, **GOLD)
-    k.cut([(1.62, .93), (2.04, .90), (1.96, 1.20), (1.70, 1.20)], **{**GOLD, 'm': 'bronze'})
-    k.band([(7.0, 1.44), (7.6, 1.72), (8.3, 1.92), (8.9, 2.04)], [.05, .06, .05, .02], **GOLD)
-    
-def lamps(k):
-    H = [(1.06, 1.265), (1.20, 1.395), (2.02, 1.655), (2.10, 1.60), (1.62, 1.375)]
-    k.frame(H, .045, **GOLD); k.cut(grow(H, -.02), m='dark', up=-.02, g='lampbed', wall='dark')
-    for i in range(6 if not FAR else 1): X = 1.28+i*.125; k.cut([(X, 1.2), (X+(.085 if not FAR else .7), 1.2), (X+(.145 if not FAR else .7), 1.75), (X+.06, 1.75)], m='headlamp', up=-.008, g='lamp', where=lambda P, t: t.get('g') == 'lampbed')
-    k.frame([(.66, 1.335), (.88, 1.45), (.90, 1.50), (.70, 1.405)], .018, **GOLD); k.cut([(.66, 1.335), (.88, 1.45), (.90, 1.50), (.70, 1.405)], m='headlamp', up=-.012, g='lamp', wall='dark')
-stripes(skin); lamps(skin)
+skin = Skin(LINES, EVERY[::2]+EVERY[-1:] if FAR else EVERY, 1)
+for q in skin.F:      # (light and dark by facet, as drawn: the hood's flank and the back's upper planes are the lighter sapphire)
+    X = sum(v[0] for v in q[0])/len(q[0]); q[1]['m'] = 'sapphire' if (q[1]['k'] == 3 and X < 3) or (q[1]['k'] in (4, 5) and X > 6.1) else 'carbon' if q[1]['k'] < 3 and X < 2.6 else 'lacquer'
+GOLD = dict(m='gold', up=.012, g='gold'); SLIM = dict(m='gold', up=.010, g='gold')
+both_ = lambda f: [f(k) for k in (skin,)]
+# --- the canopy: one smoked glass from the hood over the roof, a slim rib along its middle, slim gold round it ---
+skin.frame(WIND, .034, **SLIM); skin.cut(WIND, m='smoked', up=-.010, g='glass', wall='carbon')
+skin.cut([(.5, -.022), (3.6, -.022), (3.6, .022), (.5, .022)], top=True, m='carbon', up=.004, g='rib', where=lambda P, t: t['k'] == 6 and t['m'] == 'smoked')
+# --- its broad gold frame: from the lamps up between canopy and side window, round the window and slim down its back ---
+GF = [(1.44, 1.355), (2.36, 1.83), (2.45, 1.91), (2.90, 2.56), (3.30, 2.735), (3.50, 2.79), (3.53, 2.64), (3.43, 2.33), (3.14, 1.96), (2.70, 1.62), (2.42, 1.52), (2.09, 1.45)]
+skin.cut(GF, m='gold', up=.022, g='goldframe', wall='gold')
+skin.band([(2.56, 1.95), (2.98, 2.51), (3.40, 2.69)], .012, m='dark', up=.012, g='groove', where=lambda P, t: t.get('g') == 'goldframe')
+skin.cut(COCK, m='smoked', up=-.012, g='glass', wall='gold')
+LAMP = [(1.56, 1.40), (2.31, 1.775), (2.25, 1.64), (2.03, 1.525)]
+skin.cut(LAMP, m='dark', up=-.030, g='lampbed', wall='dark')
+for i in range(6 if not FAR else 1): X = 1.62+i*.105; w = .075 if not FAR else .55; skin.cut([(X, 1.36), (X+w, 1.36), (X+w+.10, 1.80), (X+.10, 1.80)], m='headlamp', up=-.012, g='lamp', wall='dark', where=lambda P, t: t.get('g') == 'lampbed')
+L2 = [(1.19, 1.215), (1.50, 1.385), (1.535, 1.355), (1.36, 1.245)]; skin.frame(L2, .016, **SLIM); skin.cut(L2, m='headlamp', up=-.010, g='lamp2', wall='dark')
+L3 = [(1.20, 1.45), (1.24, 1.505), (1.53, 1.675), (1.50, 1.575)]; skin.cut(L3, m='dark', up=-.022, g='slot', wall='carbon'); skin.cut([(1.255, 1.455), (1.33, 1.50), (1.36, 1.565), (1.28, 1.52)], m='headlamp', up=-.006, g='slotlamp', wall='gold')
+# --- the nose's sharp gold edge over the dark chin; the bronze plate that ends it ---
+skin.band([(.02, 1.098), (.2, 1.052), (.4, 1.014), (.9, 1.004), (1.4, 1.034), (1.70, 1.094)], [.020, .026, .030, .034, .036, .034], **{**SLIM, 'up': .014})
+skin.cut([(1.41, 1.05), (1.72, 1.105), (1.70, .84), (1.56, .80)], m='bronze', up=.020, g='chinplate', wall='gold')
+# --- the gold line aft of the door and along the boom ---
+skin.band([(6.12, 2.30), (6.9, 2.37), (8.1, 2.36), (9.3, 2.33), (10.4, 2.30), (11.4, 2.36), (12.6, 2.41)], [.05, .075, .08, .085, .085, .07, .05], **GOLD)
+skin.cut([(6.74, 2.06), (7.02, 2.20), (7.10, 2.03)], m='bronze', up=.008, g='emblem', wall='gold')
 left = Skin.__new__(Skin); left.L = skin.L; left.F = [[list(p), dict(t)] for p, t in skin.F]
 for k, side in ((skin, 1), (left, -1)):
-    windows(k, side)
+    k.cut(grow(SECOND, .03), m=None, deep=0, g='hole'); k.frame(REARW, .035, **SLIM); k.cut(REARW, m='smoked', up=-.012, g='glass', wall='carbon')
     p = 'door' if side < 0 and not FAR else None
     k.frame(grow(DOOR, .004), .012, m='dark', up=-.02, g='gap', wall='dark')
-    k.cut(DOOR, part=p, g='door', **({'m': 'lacquer', 'up': 0}))
-    k.band([(4.40, 1.90), (4.9, 1.965), (5.5, 1.99), (6.14, 2.02)], .062, part=p, **{**GOLD, 'g': 'doorgold'}, where=lambda P, t: t.get('g') == 'door')
-    k.frame(DOORW, .09, part=p, **{**GOLD, 'g': 'doorgold'}); k.cut(DOORW, part=p, m='smoked', up=-.012, g='doorglass', wall='gold')
-    if side < 0 and not FAR:      # (the way in: the strip between door and frame is the seal)
-        pass
+    k.cut(DOOR, part=p, g='door', up=0)
+    k.band([(4.68, 2.02), (5.2, 2.09), (6.12, 2.05)], .062, part=p, **{**GOLD, 'g': 'doorgold'}, where=lambda P, t: t.get('g') == 'door')
+    k.frame(DOORW, .05, part=p, **{**GOLD, 'g': 'doorgold'}); k.cut(DOORW, part=p, m='smoked', up=-.012, g='doorglass', wall='gold')
+
 HINGE = (MAST - 5.3, 2.975, -.69)
 if not FAR:
     door = empty('door', HINGE); PIVOT['door'] = HINGE
@@ -74,27 +64,48 @@ GL = 'farglass' if FAR else 'smoked'
 for k in (skin, left):
     for q in k.F:
         if q[1].get('m') == 'smoked': q[1]['m'] = GL
-skin.build(1, shape); left.build(-1, shape)
+skin.build(1); left.build(-1)
 
-# --- the engines' cowling and the rotor's fairing on the roof ---
-top = curve((3.35, 2.92), (3.9, 3.22), (4.6, 3.46), (5.3, 3.56), (6.6, 3.56), (7.8, 3.52), (8.8, 3.36), (9.6, 3.10), (10.3, 2.86))
-cw = [(lambda X: crown(X)-.18, curve((3.35, .30), (4.2, .74), (5.4, .86), (7, .84), (8.6, .62), (9.6, .36), (10.3, .12)), .03),
-      (lambda X: crown(X)+(top(X)-crown(X))*.45, curve((3.35, .20), (4.2, .66), (5.4, .82), (7, .82), (8.6, .60), (9.6, .32), (10.3, .08)), .04),
-      (lambda X: crown(X)+(top(X)-crown(X))*.92-.01, curve((3.35, .08), (4.2, .34), (5.4, .46), (7, .48), (8.6, .34), (9.6, .14), (10.3, .03)), .03), (top, zero, 0)]
-C1 = Skin(cw, [3.35, 3.5, 3.7, 3.95, 4.25, 4.6, 5, 5.4, 5.8, 6.2, 6.6, 7, 7.4, 7.8, 8.2, 8.6, 9, 9.3, 9.6, 9.95, 10.3][::2 if FAR else 1], 1 if FAR else 3)
-C1.cut([(4.35, 3.10), (4.95, 3.12), (5.10, 3.42), (4.62, 3.36)], m='dark', up=-.06, g='in', wall='carbon'); C1.frame([(4.35, 3.10), (4.95, 3.12), (5.10, 3.42), (4.62, 3.36)], .035, **GOLD)
-C1.band([(5.35, 3.12), (6.2, 3.20), (7.1, 3.22), (7.9, 3.16), (8.6, 3.12)], [.05, .07, .08, .07, .03], **GOLD)
-C1.cut([(6.75, 3.28), (6.95, 3.28), (6.95, 3.50), (6.75, 3.50)], m='dark', up=-.03, g='vent', wall='carbon')
+# --- the shield: a raised armour of flat planes from behind the canopy down to the sill, a dark gap all round, a gold sweep across it, the second window in it ---
+S = dict(a=(2.05, 1.08, 1.11), a2=(2.00, .66, .99), b=(2.47, 1.02, 1.21), b2=(2.62, .94, 1.215), d0=(2.18, .59, 1.05), d1=(2.38, .59, 1.075), e=(2.50, 1.44, 1.24), f=(3.07, 1.89, 1.315), g=(3.50, 2.34, 1.25), h=(3.63, 2.66, 1.155),
+         c1=(2.66, 1.36, 1.315), c2=(3.56, 1.80, 1.425), c3=(3.70, 2.26, 1.315), i=(3.74, 2.77, 1.11), j=(4.38, 2.85, 1.045), k=(4.60, 2.75, 1.10), l=(4.665, 2.40, 1.275),
+         g1=(3.90, 2.14, 1.355), g2=(4.58, 2.40, 1.265), g3=(4.53, 2.66, 1.145), g4=(4.36, 2.73, 1.10), g5=(3.94, 2.59, 1.185), l2=(4.665, 2.33, 1.30), m1=(3.92, 1.99, 1.395),
+         s1=(2.97, 1.31, 1.365), s2=(3.60, 1.65, 1.445), s3=(4.67, 2.10, 1.385), t1=(3.02, 1.21, 1.365), t2=(3.64, 1.50, 1.455), t3=(4.675, 1.95, 1.425),
+         w=(3.30, .98, 1.33), u1=(3.00, .70, 1.17), u2=(3.42, .69, 1.17), u3=(3.95, .69, 1.13), v1=(4.60, 1.20, 1.36), v2=(4.58, 1.09, 1.31), n1=(3.62, 1.71, 1.44), n3=(4.67, 2.15, 1.37))
+def armour(side, FAR=False):
+    plates(S, [('a e c1 b'.split(), 'sapphire'), ('b c1 s1'.split(), 'sapphire'), ('e f g c2 c1'.split(), 'sapphire'), ('c1 c2 n1 s2 s1'.split(), 'sapphire'), ('g h c3 c2'.split(), 'sapphire'),
+               ('a b d0 a2'.split(), 'lacquer'), ('b s1 t1 b2'.split(), 'lacquer'), ('b b2 d1 d0'.split(), 'lacquer'), ('s1 s2 t2 t1'.split(), 'lacquer'), ('s2 n1 n3 s3'.split(), 'lacquer'), ('s2 s3 t3 t2'.split(), 'lacquer'),
+               ('c3 h i g5 g1 c2'.split(), 'lacquer'), ('i j g4 g5'.split(), 'lacquer'), ('j k g3 g4'.split(), 'lacquer'), ('k l g2 g3'.split(), 'lacquer'), ('c2 g1 g2 l l2 m1'.split(), 'lacquer'),
+               ('c2 m1 l2 n3 n1'.split(), 'sapphire'), ('d1 b2 t1 u1'.split(), 'lacquer'), ('u1 t1 t2 w'.split(), 'lacquer'), ('w t2 t3 v1'.split(), 'lacquer'), ('u1 w v1 u2'.split(), 'lacquer'), ('u2 v1 v2 u3'.split(), 'sapphire')], side, deep=.17, wall='carbon')
+    for F in (['b s1 t1 b2', 'b b2 d1 d0', 's1 s2 t2 t1', 's2 s3 t3 t2'], ['c3 h i g5 g1 c2', 'i j g4 g5', 'j k g3 g4', 'c2 g1 g2 l l2 m1']): plates(S, [(f.split(), 'gold') for f in F], side, deep=.03, wall='gold', up=.017)
+    plates(S, [('g1 g2 g3 g4 g5'.split(), GL)], side, deep=.004, wall='dark', up=.004)
+    # (the light plane that runs in before it, over the dark recess)
+    Q = dict(a=(1.66, 1.10, .91), b=(1.79, 1.31, .985), c=(2.39, 1.46, 1.125), d=(2.66, 1.635, 1.17), e=(2.44, 1.38, 1.13), f=(1.90, 1.13, .99)); plates(Q, [('a b f'.split(), 'sapphire'), ('b c e f'.split(), 'sapphire'), ('c d e'.split(), 'sapphire')], side, deep=.08)
+for s in (1, -1): armour(s)
+
+
+# --- the rotor's fairing: it sweeps up from the roof to a flat deck under the hub, a gold swoosh along it; two wedges aft of it over the exhausts ---
+cw = [(lambda X: crown(X)-.12, curve((2.75, .05), (3.2, .52), (4.0, .84), (5.4, .90), (7, .86), (8.6, .62), (9.6, .36), (10.3, .12)), 0),
+      (curve((2.75, 2.88), (3.6, 3.14), (4.3, 3.34), (5.2, 3.46), (6.8, 3.46), (7.8, 3.34), (9, 3.08), (10.3, 2.86)), curve((2.75, .03), (3.6, .40), (4.3, .56), (5.2, .63), (7, .62), (8, .46), (9.4, .2), (10.3, .04)), -.03),
+      (curve((2.75, 2.90), (3.6, 3.25), (4.15, 3.60), (4.45, 3.72), (6, 3.80), (7.3, 3.88), (7.5, 3.82), (7.85, 3.50), (9, 3.14), (10.3, 2.87)), curve((2.75, .02), (3.6, .22), (4.2, .36), (4.6, .45), (6, .50), (7.2, .44), (7.55, .32), (8.2, .2), (10.3, .02)), 0),
+      (curve((2.75, 2.91), (3.6, 3.28), (4.15, 3.66), (4.45, 3.77), (6, 3.86), (7.3, 3.94), (7.5, 3.86), (7.85, 3.53), (9, 3.17), (10.3, 2.88)), zero, 0)]
+C1 = Skin(cw, [2.75, 3.0, 3.3, 3.6, 3.9, 4.15, 4.3, 4.45, 4.7, 5.2, 5.7, 6.2, 6.8, 7.3, 7.42, 7.5, 7.68, 7.85, 8.2, 8.6, 9, 9.5, 10.3], 1 if FAR else 3)
+C1.cut([(3.62, 3.17), (3.80, 3.22), (4.22, 3.56), (4.10, 3.52)], m='dark', up=-.05, g='in', wall='carbon')
+C1.cut([(4.55, 3.10), (5.45, 3.50), (6.35, 3.62), (7.05, 3.58), (6.4, 3.50), (5.75, 3.40), (4.82, 3.10)], **{**GOLD, 'up': .018, 'g': 'swoosh'})
+C1.cut([(4.45, 3.40), (4.47, 3.70), (7.25, 3.86), (7.25, 3.62), (6.35, 3.66), (5.4, 3.55)], m='sapphire', up=0, g='upper', where=lambda P, t: t.get('g') is None)
 C1.build(1); C1.build(-1)
-ptop = lambda X: 3.97 - .02*(X-5.2)
-pw = [(lambda X: 3.30, curve((4.45, .02), (4.9, .30), (5.6, .50), (6.6, .52), (7.6, .30), (8.2, .02)), .02), (curve((4.45, 3.42), (4.9, 3.60), (5.25, 3.80), (7.4, 3.78), (8.2, 3.40)), curve((4.45, .015), (4.9, .24), (5.4, .38), (6.6, .40), (7.5, .22), (8.2, .015)), .03),
-      (curve((4.45, 3.44), (4.9, 3.66), (5.25, 3.93), (7.5, 3.90), (8.2, 3.42)), curve((4.45, .01), (4.9, .22), (5.25, .40), (6.4, .46), (7.5, .26), (8.2, .01)), .0), (curve((4.45, 3.445), (4.9, 3.67), (5.25, 3.97), (7.5, 3.93), (8.2, 3.425)), zero, 0)]
-C2 = Skin(pw, [4.45, 4.65, 4.9, 5.05, 5.15, 5.25, 5.6, 6, 6.4, 6.8, 7.2, 7.5, 7.7, 7.95, 8.2], 1 if FAR else 2); C2.band([(4.7, 3.44), (5.3, 3.60), (6.1, 3.68), (7.0, 3.66), (7.7, 3.52)], [.03, .06, .08, .07, .03], **GOLD); C2.build(1); C2.build(-1)
+for s in both():
+    loft([[(MAST-X, y, z) for y, z in q] for X, q in ((5.75, ((3.30, .70), (3.28, .78), (3.10, .86), (3.08, .60))), (7.00, ((3.44, .52), (3.52, .80), (3.12, .93), (3.02, .52))), (7.95, ((3.50, .30), (3.70, .76), (3.12, .88), (3.00, .36))), (8.12, ((3.40, .30), (3.54, .72), (3.06, .82), (2.98, .36))))], 'sapphire', b=0)
+    loft([[(MAST-X, y+dy, z+dz) for dy, dz in ((.012, -.02), (.012, .014), (-.03, .020), (-.03, -.02))] for X, y, z in ((5.85, 3.30, .775), (7.00, 3.525, .80), (7.96, 3.705, .76))], 'gold')
+    box(MAST-5.92, MAST-5.74, 3.12, 3.27, .74, .885, 'dark', .01)      # (the intake's mouth at its front)
+    prism([(MAST-2.55, 0), (MAST-3.15, -.06), (MAST-3.25, .14), (MAST-2.80, .12)], 0, .01, 'dark') if False else None
 SEG = 14 if FAR else 28
 for _ in both():      # the two exhausts, their round ends turned out and back
-    a, b = Vector((MAST-8.25, 3.12, .44)), Vector((MAST-9.05, 3.20, .62)); d = (b-a).normalized()
-    cyl(a, b, .20, 'lacquer', .185, SEG); cyl(b-d*.02, b+d*.05, .20, 'gold', .20, SEG); cyl(b+d*.0502, b+d*.051, .165, 'dark', None, SEG)
-    if not FAR: cyl(b+d*.03, b+d*.07, .168, 'steel', .160, SEG, cap=False); cyl(b+d*.052, b+d*.064, .07, 'steel', .02, 16)
+    a, b = Vector((MAST-7.9, 3.24, .56)), Vector((MAST-8.75, 3.26, .70)); d = (b-a).normalized()
+    cyl(a, b, .21, 'lacquer', .20, SEG); cyl(b-d*.02, b+d*.05, .215, 'gold', .215, SEG); cyl(b+d*.0502, b+d*.051, .175, 'dark', None, SEG)
+    if not FAR: cyl(b+d*.03, b+d*.07, .178, 'steel', .170, SEG, cap=False); cyl(b+d*.052, b+d*.064, .07, 'steel', .02, 16)
+# the shoulders behind the cabin: a faceted scoop each side
+for s in (1, -1): plates(dict(a=(7.96, 2.08, 1.20), b=(8.30, 2.42, 1.07), c=(9.45, 2.585, .76), d=(10.05, 2.27, .60), e=(8.62, 1.93, 1.09), f=(8.42, 2.17, 1.185)), [('a b f'.split(), 'lacquer'), ('b c d f'.split(), 'sapphire'), ('a f e'.split(), 'lacquer'), ('f d e'.split(), 'lacquer')], s, deep=.22)
 
 # --- the rotor: mast, open gold-bronze hub under a dark cap, five blades (each hinged at its root: blade_1 to 5) ---
 RY, RR = 4.42, 7.65
@@ -184,35 +195,59 @@ for s in both():
     loft([[(MAST-X, y, z(y)+t) for X, y in P] for t in (-.022, .022)], 'lacquer', b=.006 if not FAR else 0)
     if not FAR: loft([[(MAST-X, y, z(y)+t) for X, y in ((12.60, 2.40), (12.84, 3.03), (12.875, 3.03), (12.65, 2.42), (13.115, 1.575), (13.08, 1.575))] for t in (-.026, .026)], 'gold')
 
-# --- below: the sill's blades with blue lamps, the step's housing, the stubs that carry the main wheels ---
+
+# --- below: the sill in layers, each with its gold edge, blue lamps between; the fixed step with its open vents; the stubs over the main wheels ---
+def slab(P, y0, y1, m, edge=None, w=.03, inz=.0):
+    """A flat blade from its outline [(X, z)], its outer edge in gold (edge: which of its sides, by their first corner)."""
+    loft([[(MAST-X, y, z) for X, z in P] for y in (y0, y1)], m, b=0)
+    for i in edge or ():
+        (X, z), (U, v) = P[i], P[(i+1) % len(P)]; d = Vector((U-X, v-z)).normalized(); n = Vector((d.y, -d.x)); c = Vector((sum(p[0] for p in P)/len(P), sum(p[1] for p in P)/len(P)))
+        if n.dot(Vector((X, z))-c) < 0: n = -n
+        loft([[(MAST-X_, y, z_) for X_, z_, y in ((p[0]+n.x*.012, p[1]+n.y*.012, y0-.006), (p[0]+n.x*.012, p[1]+n.y*.012, y1+.006), (p[0]-n.x*w, p[1]-n.y*w, y1+.006), (p[0]-n.x*w, p[1]-n.y*w, y0-.006))] for p in (Vector((X, z)), Vector((U, v)))], 'gold')
+def lamps_(P, n, m='field'):
+    """A lamp field: a blue plane [(X, y, z)] with n small lamps along it."""
+    a, b, c, d = [Vector((MAST-p[0], p[1], p[2])) for p in P]; loft([[tuple(q), tuple(q+Vector((0, 0, -.05)))] for q in (a, b)] , m) if False else None
+    k = (b-a).cross(d-a).normalized(); k = -k if k.z < 0 else k; raw_side(m, [([a, b, c, d], [k]*4)])
+    for i in range(n if not FAR else max(1, n//2)):
+        t = (i+.6)/(n+.2)
+        for q in (.34, .68)[:1 if n < 6 else 2]: p = a.lerp(b, t+(.04 if q > .5 else 0)).lerp(d.lerp(c, t+(.04 if q > .5 else 0)), q); ball(p.x, p.y, p.z, .021, 'glow', 8 if not FAR else 5)
+def raw_side(m, F): raw('body', m, F, SIDE[0])
+SIDE = [1]
 for s in both():
-    loft([[(MAST-2.35, .60, .90), (MAST-2.35, .57, .90), (MAST-2.42, .57, 1.00), (MAST-2.42, .60, 1.00)], [(MAST-2.62, .63, 1.02), (MAST-2.62, .57, 1.02), (MAST-2.75, .57, 1.44), (MAST-2.75, .60, 1.44)], [(MAST-4.10, .66, .98), (MAST-4.10, .58, .98), (MAST-4.20, .58, 1.52), (MAST-4.20, .61, 1.52)], [(MAST-4.42, .66, .98), (MAST-4.42, .60, .98), (MAST-4.42, .60, 1.12), (MAST-4.42, .63, 1.12)]], 'lacquer')
-    loft([[(MAST-X, y+h, z+w), (MAST-X, y+h, z-.03), (MAST-X, y-h, z-.03), (MAST-X, y-h, z+w)] for X, y, z, w, h in ((2.38, .585, .985, .012, .017), (2.75, .585, 1.445, .014, .02), (4.20, .595, 1.525, .014, .02), (4.44, .615, 1.115, .012, .017))], 'gold')
-    box(MAST-3.95, MAST-2.95, .64, .76, .95, 1.10, 'carbon', .02)
-    for X in ((3.08, 3.30, 3.52, 3.74) if not FAR else (3.3, 3.6)): box(MAST-X-.05, MAST-X+.05, .68, .715, 1.09, 1.112, 'glow', .008)
-    # (behind the door: two fields of blue lamps under a gold edge)
-    loft([[(MAST-X, y+h, z+w), (MAST-X, y+h, z-.10), (MAST-X, y-h, z-.10), (MAST-X, y-h, z+w)] for X, y, z, w, h in ((5.75, .62, 1.10, .015, .017), (6.3, .61, 1.30, .015, .02), (7.1, .61, 1.32, .015, .02))], 'gold'); loft([[(MAST-X, y, z) for y, z in ((.60, .95), (.625, zz), (.90, .98))] for X, zz in ((5.8, 1.08), (6.3, 1.27), (7.1, 1.29))], 'lacquer')
-    if not FAR:
-        for X in (6.15, 6.38, 6.61, 6.84):
-            for q in (.35, .62): y = .625+.275*q; z = 1.27-(1.27-.98)*q; ball(MAST-X, y+.006, z+.004, .020, 'glow', 8)
-    # the fixed step under the door: a gold edge and three dark slots, as drawn; its top is the last tread but one
-    HB = [(1.02, .725), (1.02, .56), (1.27, .56), (1.29, .60), (1.29, .705), (1.27, .725)]
-    loft([[(MAST-X, .56+(y-.56)*k+(.05 if k < 1 else 0), 1.02+(z-1.02)*q) for z, y in HB] for X, k, q in ((4.44, .5, .35), (4.62, 1, 1), (5.72, 1, 1), (5.92, .5, .35))], 'lacquer')
+    SIDE[0] = s
+    slab([(2.10, .92), (2.55, 1.24), (3.98, 1.40), (4.42, 1.22), (4.42, .90)], .645, .690, 'lacquer', (0, 1, 2))
+    lamps_([(2.45, .635, 1.08), (4.05, .640, 1.27), (4.05, .52, 1.30), (2.45, .52, 1.12)], 7)
+    slab([(1.50, .96), (2.10, 1.38), (3.35, 1.56), (3.98, 1.34), (4.10, .92)], .470, .520, 'lacquer', (0, 1, 2)); box(MAST-4.0, MAST-2.2, .50, .66, .70, 1.06, 'carbon', .01)
+    # (the second gold-edged lip, under the chin's bronze plate)
+    loft([[(MAST-X, y, z) for y, z in q] for X, q in ((1.36, ((.80, .40), (.80, .66), (.70, .64), (.70, .40))), (1.56, ((.84, .45), (.84, .79), (.66, .74), (.66, .45))), (2.12, ((.80, .60), (.80, .95), (.67, .93), (.67, .60))))], 'carbon', b=0)
+    hose([(MAST-1.36, .70, .645), (MAST-1.56, .66, .745), (MAST-2.12, .67, .935)], .014, 'gold', 5 if not FAR else 4, 1)
+    # behind the door: a gold-edged blade and two fields of blue lamps over it
+    slab([(5.70, .95), (5.86, 1.26), (6.35, 1.36), (7.0, 1.30), (7.1, .90)], .600, .640, 'lacquer', (0, 1, 2)); box(MAST-7.0, MAST-5.75, .61, .80, .80, 1.05, 'carbon', .01)
+    lamps_([(5.72, .93, 1.12), (6.18, 1.00, 1.18), (6.22, .65, 1.27), (5.80, .65, 1.22)], 6)
+    lamps_([(6.40, 1.02, 1.26), (7.12, .92, 1.34), (7.05, .65, 1.36), (6.40, .65, 1.32)], 6)
+    loft([[(MAST-X, y, z) for y, z in ((1.12, 1.10), (1.10, zz+.02), (.93, zz-.01), (.64, zz+.045), (.62, .90))] for X, zz in ((6.27, 1.24), (6.36, 1.28))], 'lacquer', b=0)
+    # the fixed step under the door: a gold-edged box with three open vents as drawn; its top is the last tread but one
+    HB = [(1.02, .725), (1.02, .515), (1.25, .515), (1.29, .555), (1.29, .705), (1.27, .725)]
+    loft([[(MAST-X, .60+(y-.60)*k+(.02 if k < 1 else 0), 1.02+(z-1.02)*q) for z, y in HB] for X, k, q in ((4.30, .35, .35), (4.62, 1, 1), (5.72, 1, 1), (5.98, .5, .35))], 'carbon', b=0)
     for i in range(3 if not FAR else 0):
-        X = 4.70+i*.34
-        box(MAST-X-.28, MAST-X, .60, .695, 1.285, 1.292, 'dark', 0); box(MAST-X-.31, MAST-X-.28, .59, .705, 1.28, 1.300, 'gold', .004)
-    box(MAST-5.72, MAST-4.64, .572, .597, 1.27, 1.303, 'gold', .005); box(MAST-5.72, MAST-4.64, .703, .729, 1.27, 1.300, 'gold', .005); box(MAST-4.70, MAST-4.66, .59, .705, 1.28, 1.300, 'gold', .004)
+        X = 4.68+i*.34; loft([[(MAST-(X+dx), y, z) for dx, y in ((.03, .705), (.31, .705), (.35, .54), (.07, .54))] for z in (1.286, 1.293)], 'dark', b=0); loft([[(MAST-(X+dx), y, z) for dx, y in ((.31, .712), (.335, .712), (.375, .535), (.35, .535))] for z in (1.28, 1.302)], 'gold')
+        loft([[(MAST-(X+dx), y, z) for dx, y in ((.09, .66), (.24, .69), (.27, .60), (.13, .56))] for z in (1.291, 1.297)], 'carbon', b=0)
+    for a, b in (((4.60, .725), (5.74, .725)), ((4.64, .53), (5.78, .53)), ((4.28, .665), (4.61, .724)), ((4.28, .650), (4.65, .53))): z0, z1 = (1.10 if a[0] < 4.5 else 1.285), 1.285; loft([[(MAST-p[0], p[1]+dy, z+dz) for dy, dz in ((-.013, -.01), (.013 if p[1] < .7 else .004, -.01), (.013 if p[1] < .7 else .004, .017), (-.013, .017))] for p, z in ((a, z0), (b, z1))], 'gold')
     if not FAR: box(MAST-5.66, MAST-4.70, .722, .729, 1.13, 1.255, 'dark', .002)
-    # the stub: a swept wing root with a gold edge: along its root up and back, round the front, along its outer lower edge
-    S = [(1.00, 6.72, 8.85, .68, 1.30, 1.74), (1.30, 6.86, 8.86, .645, 1.24, 1.50), (1.60, 7.06, 8.90, .625, 1.14, 1.31), (1.82, 7.26, 8.94, .635, .90, .96)]      # z, front, back, underside, top at 0.28, top at 0.62
-    loft([[(MAST-a, u+.10, z), (MAST-(a+.10), u, z), (MAST-(b-.12), u, z), (MAST-b, u+.06, z), (MAST-(b-.10), u+(h2-u)*.72, z), (MAST-(a+(b-a)*.62), h2, z), (MAST-(a+(b-a)*.28), h, z)] for z, a, b, u, h, h2 in S], 'lacquer', b=0 if FAR else .012)
-    r = .022; z, a, b, u, h, h2 = S[-1]
-    hose([(MAST-8.05, 1.68, 1.03), (MAST-7.32, 1.30, 1.03), (MAST-6.74, .80, 1.03), (MAST-6.88, .765, 1.30), (MAST-7.08, .745, 1.60), (MAST-7.27, .74, 1.815)], r, 'gold', 6 if not FAR else 4, 3 if not FAR else 1); hose([(MAST-7.27, .74, 1.815), (MAST-7.38, .645, 1.82), (MAST-8.82, .645, 1.82), (MAST-8.93, .70, 1.82)], r, 'gold', 6 if not FAR else 4, 2)
+    # the stub: a wedge that stands out over the wheels, its gold edge from high on the body down its front to its tip and back along its foot
+    root = [(6.62, .66), (6.36, 1.20), (6.98, 1.56), (8.45, 1.72), (8.96, 1.10), (8.90, .66)]; half = [(7.02, .650), (6.62, 1.21), (7.05, 1.47), (8.10, 1.42), (8.90, .95), (8.88, .650)]; tip = [(7.46, .640), (6.93, 1.17), (7.16, 1.33), (7.66, 1.10), (8.78, .80), (8.82, .640)]
+    zr, zh, zt = (1.02, 1.12, 1.02, .82, .80, .86), (1.46, 1.44, 1.32, 1.26, 1.38, 1.46), (1.86, 1.70, 1.62, 1.69, 1.80, 1.86)
+    loft([[(MAST-X, y, z) for (X, y), z in zip(P, Z)] for P, Z in ((root, zr), (half, zh), (tip, zt))], 'lacquer', b=0)
+    if s: raw_side('sapphire', [([Vector((MAST-tip[i][0], tip[i][1]-.012 if i else tip[i][1]+.02, zt[i]+.006)) for i in I], [Vector((.1, .25, 1)).normalized()]*len(I)) for I in ((1, 2, 3, 0), (3, 4, 5, 0))])
+    def ribbon(P, w):      # [(X, y, z)], w: which way it is broad
+        loft([[(MAST-p[0], p[1], p[2]), (MAST-(p[0]+q[0]), p[1]+q[1], p[2]+q[2]), (MAST-(p[0]+q[0]), p[1]+q[1], p[2]+q[2]-.05), (MAST-p[0], p[1], p[2]-.05)] for p, q in zip(P, w)], 'gold')
+    ribbon([(8.40, 1.93, 1.13), (6.42, 1.235, 1.325), (6.90, 1.20, 1.725)], [(.30, -.05, -.05), (.24, .10, -.01), (.10, .12, -.02)]); ribbon([(6.90, 1.20, 1.725), (7.44, .635, 1.885)], [(.10, .06, .005), (.12, .02, .003)]); ribbon([(7.44, .628, 1.885), (8.86, .628, 1.885)], [(.02, .045, .0), (.0, .045, -.005)])
     if not FAR:
-        box(MAST-8.56, MAST-7.30, .612, .640, 1.20, 1.70, 'dark', .004)      # (the wheels' bay)
-        ball(MAST-7.62, .76, 1.825, .035, 'navgreen' if s > 0 else 'navred', 10)
+        box(MAST-8.38, MAST-7.22, .628, .646, 1.15, 1.76, 'dark', .004)      # (the wheels' bay)
+        ball(MAST-7.70, .80, 1.85, .035, 'navgreen' if s > 0 else 'navred', 10)
+
 # (the nose: gold plate before the glass, lamps under the chin, the landing light)
-with at(MAST-.80, 1.655, 0, rz=-33): box(-.11, .11, -.012, .012, -.075, .075, 'gold', .008)
+with at(MAST-1.06, 1.845, 0, rz=-35): box(-.15, .13, -.020, .016, -.085, .085, 'gold', .008)
 if not FAR:
     for s in both():
         with at(MAST-.58, .93, .20, ry=-22, rz=-18): box(-.03, .05, -.045, .045, -.09, .09, 'carbon', .012); box(.045, .056, -.032, .032, -.076, .076, 'headlamp', .006)
@@ -220,7 +255,7 @@ if not FAR:
     cyl((MAST-6.6, .60, 0), (MAST-6.6, .55, 0), .05, 'navred', .035)      # (the beacon below)
     # letters on the boom, gold, as on the drawing (its scribble says nothing)
     for s in (1, -1):
-        X, y = 10.55, 2.16; z = on_skin(LINES, X, y); up = math.degrees(math.atan2(on_skin(LINES, X, y+.1)-on_skin(LINES, X, y-.1), .2)); yaw = math.degrees(math.atan2(on_skin(LINES, X-.4, y)-on_skin(LINES, X+.4, y), .8))
+        X, y = 10.75, 2.10; z = on_skin(LINES, X, y); up = math.degrees(math.atan2(on_skin(LINES, X, y+.1)-on_skin(LINES, X, y-.1), .2)); yaw = math.degrees(math.atan2(on_skin(LINES, X-.4, y)-on_skin(LINES, X+.4, y), .8))
         with at(MAST-X, y, s*(z+.022), ry=(-yaw if s > 0 else 180+yaw), rx=up): text('KELO 1', .19, 'gold')
 
 # --- the wheels: legs that swing up into the body and the stubs, each with the lid that closes its bay ---

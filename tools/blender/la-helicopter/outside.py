@@ -89,15 +89,15 @@ if not FAR:
     dl = lambda X, y, d, w=0: (MAST-X-HINGE[0]+w, y-HINGE[1], -(on_skin(LINES, X, y)-d)-HINGE[2])
     with on(door):
         for x in (-.45, .45): cyl((x-.10, .0, .03), (x+.10, .0, .03), .022, 'gold'); box(x-.05, x+.05, -.10, .0, -.10, .02, 'carbon', .01)
-        for X, w, ys in ((5.12, .028, (1.10, 1.3, 1.5, 1.7, 1.94, 2.08)), (5.60, .028, (1.10, 1.3, 1.5, 1.7, 1.94, 2.08))): loft([[dl(X, y, TL-.01, -w), dl(X, y, TL+.035, -w*.7), dl(X, y, TL+.035, w*.7), dl(X, y, TL-.01, w)] for y in ys], 'carbon', b=0)      # its ribs
-        loft([[dl(X, 2.05, TL-.01), dl(X, 2.055, TL+.04), dl(X, 2.095, TL+.04), dl(X, 2.10, TL-.01)] for X in (4.78, 5.4, 6.0)], 'carbon', b=0)
+        for X, w, ys in ((5.12, .028, (1.10, 1.3, 1.5, 1.66, 1.80)), (5.60, .028, (1.10, 1.3, 1.5, 1.66, 1.80))): loft([[dl(X, y, TL-.01, -w), dl(X, y, TL+.035, -w*.7), dl(X, y, TL+.035, w*.7), dl(X, y, TL-.01, w)] for y in ys], 'carbon', b=0)      # its ribs
+        loft([[dl(X, 1.775, TL-.01), dl(X, 1.78, TL+.04), dl(X, 1.815, TL+.04), dl(X, 1.82, TL-.01)] for X in (4.78, 5.4, 6.0)], 'carbon', b=0)
         rail([dl(5.0, 1.36, TL-.01), dl(5.0, 1.36, TL+.09), dl(5.42, 1.36, TL+.09), dl(5.42, 1.36, TL-.01)], .014, 'gold')      # (the handle inside)
         for X in (4.79, 5.96): box(MAST-X-HINGE[0]-.02, MAST-X-HINGE[0]+.02, -1.255, -1.195, -.49, -.40, 'steel', .006)
     # (LA_HELI.strut has the same two points: on the frame, on the door)
     for i, X in ((1, 4.79), (2, 5.96)):
         box(MAST-X-.02, MAST-X+.02, 2.39, 2.45, -1.03, -.905, 'steel', .006); e = -1 if i == 1 else 1; box(*sorted((MAST-X, MAST-X-e*.12)), 2.395, 2.445, -1.03, -1.00, 'steel', .004)
-        with on(empty('strut_%d' % i, (MAST-X, 2.42, -.93))): cyl((-.026, 0, 0), (.026, 0, 0), .024, 'rim', None, 12); cyl((0, 0, 0), (0, -.62, 0), .021, 'dark', None, 14); cyl((0, -.60, 0), (0, -.625, 0), .024, 'gold', None, 14)
-        with on(empty('rod_%d' % i, (0, -.705, 0), bpy.data.objects['strut_%d' % i])): cyl((0, .60, 0), (0, 0, 0), .010, 'steel', None, 10); cyl((-.026, 0, 0), (.026, 0, 0), .022, 'rim', None, 12)
+        with on(empty('strut_%d' % i, (MAST-X, 2.42, -.93))): cyl((-.022, 0, 0), (.022, 0, 0), .018, 'rim', None, 10); cyl((0, 0, 0), (0, -.62, 0), .015, 'dark', None, 10); cyl((0, -.60, 0), (0, -.625, 0), .018, 'gold', None, 10)
+        with on(empty('rod_%d' % i, (0, -.705, 0), bpy.data.objects['strut_%d' % i])): cyl((0, .60, 0), (0, 0, 0), .008, 'steel', None, 8); cyl((-.022, 0, 0), (.022, 0, 0), .016, 'rim', None, 10)
     for x in (.25, 1.15): box(x-.05, x+.05, 2.86, 2.955, -.70, -.56, 'carbon', .01)
 GL = 'farglass' if FAR else 'smoked'
 for k in (skin, left):
@@ -296,6 +296,12 @@ for s in both():
     if not FAR: loft([[(MAST-X, y, z(y)+t) for X, y in ((13.24, 2.44), (13.80, 2.56), (13.86, 2.48), (13.30, 2.38))] for t in (-.026, .026)], 'gold')
 
 
+# (its own small lamps, that light its fin and its flanks by night: on the tailplane and on the stubs; js/laheli.js LA_HELI_OWN reckons what they light)
+if not FAR:
+    for s in both():
+        for X, y, z, h in ((12.90, 2.40, .95, .075), (7.95, .95, 1.60, .20)):
+            cyl((MAST-X, y, z), (MAST-X, y+h, z), .040, 'carbon', .034, 8)
+            with at(MAST-X, y+h, z): lathe([(.030, -.006), (.026, .014), (.012, .024), (0, .026)], 'flood', 'y', 0, 0, 0, 8, cap=False)
 # --- below: the sill in layers, each with its gold edge, blue lamps between; the fixed step with its open vents; the stubs over the main wheels ---
 def slab(P, y0, y1, m, edge=None, w=.03, inz=.0):
     """A flat blade from its outline [(X, z)], its outer edge in gold (edge: which of its sides, by their first corner)."""

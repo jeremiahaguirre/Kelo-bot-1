@@ -13,7 +13,7 @@ K = lambda v: (lambda X: v)
 def x(X): return MAST - X
 # --- the walls: cream panels over a fluted walnut dado, round windows with gold rims ---
 WALL = [(K(FLOOR), K(1.03), 0), (K(1.45), K(1.165), .02), (K(1.94), K(1.15), .02), (K(2.40), K(1.02), .02), (K(2.62), K(.90), 0)]
-IN2, INR, IND = rounded(3.78, 4.42, 2.08, 2.56, .11), rounded(6.27, 6.84, 2.18, 2.57, .10), rounded(4.84, 5.74, 2.14, 2.57, .10)
+IN2, INR, IND = rounded(3.78, 4.42, 2.08, 2.56, .11), rounded(6.27, 6.84, 2.18, 2.57, .10), rounded(4.84, 5.74, 1.90, 2.57, .10)
 def wall_z(X, y): return on_skin(WALL, X, y)
 def by_angle(o, n=44):
     c = (sum(p[0] for p in o)/len(o), sum(p[1] for p in o)/len(o)); return c

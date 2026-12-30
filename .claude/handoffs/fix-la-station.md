@@ -1,3 +1,31 @@
+# fix/la-station: LA Station after the drawing (LA station #3), READY for the coordinator, NOT live
+Sheet for Jeremiah: `.claude/handoffs/la-station-sheet-4.jpg` (not shown yet). Base: fix/la-surfaces2 f0d6c672 joined. The parts below (#2, #1) are older; where they differ, this holds.
+
+## Done by #3 (30 December)
+- **LA surfaces joined.** The station uses its materials: castWall (bank, tunnel mouth), cast concrete (piers, kerbs, stone), roofDeck and a roof unit on the white wing, its shrubs (laScrubPlant) in the beds.
+- **The train, as drawn**: LA_HALL.stop 20.8, nose at hall z 57 (picture x 1384, drawn 1385). Platforms to z 62.8, the fall from 64.4, rail at the mouth 2.33. It stays on its track: 10 u west leaves 1.4 u between it and the hall, the platform there needs 4.7. So it is 62 px high at the nose, drawn 75 to 80. Its blunt end is the car model (the same train runs at home).
+- **Stairs, as drawn**: back stair at z 14 (top at x 899, foot 1042; drawn 905, 1040); front stair at hall x 6.2 to 9.8 with a bridge to the platform (foot 1098, drawn 1097). Closed underneath.
+- **The white wing**: any bridge between bank and cafe (hall z -32 to +8) with its deck at 9.0 crosses the line of sight (y 6.5 to 11.9 there; the bridge fills 8.35 to 12.75). Its panes are clear now, the wing shows faintly through; whole on the sheet from the north.
+- **Behind**: LA surfaces' hills stand about as high as the drawn mountains, but rounder. The tunnel's hill is out of this picture (to the right of its edge). Five palms behind the line (LA_HALL.palms, one line in js/lacity.js laBuildStreetTrees).
+- Small list: board has text; Kuber waits for Ocean Avenue's lights before the pavement (js/latraffic.js, W.kuberLane.kerb); glass golden by day; the two station lifts run by themselves (laStationLiftAt). The footbridge's two lifts still stand still.
+- **Ways**: on arrival footbridge, hall, or the nearest outside stair (W.station.outside; `laTrip.wayOut` for checks). Without a ticket he goes back down the way he came. Out of the hall by its door.
+
+## Run (numbers)
+- Played, checker, Low (`LA=1 JOBS=2 node scripts/solid-check.cjs lastationA,lastationB,lastationC,lastationD,lakuber2,lakuber3,lawalk1,lawalk3`): there and back by each way out, B and C at 22:00, D without a ticket, Kubers from and to the station: 0 things gone through, 0 page errors, all steps done. Hands or forearms brushed something for 0.6 s of 2099 (4.7 cm, hall stair and gallery).
+- Affected tests: the join itself 460 files, 1 failure that is not of this branch (scripts/cam-cabs.cjs does not ask levelOf; the same before the join); after it 88, 25, 25 files, all passed. Both builds, smoke 174 models 0 errors.
+- Live's six saves: 0 page errors, nothing lost; the one made in LA again on the last code, the other five on be98a109 or just before it.
+- Building LA, High, median ms: 1013 (LA surfaces 1042), 1052 (main 1123); longest step 25 to 27. Real trip until LA is ready, 4 each: 12.4 s, LA surfaces 12.3, main 10.9 (runs differ by 2 s).
+- Frame against LA surfaces / main: High street -1.6 / -0.2 %, beach -1.1 / +1.1, before the station +3.4 / +6.2; Low street -0.2 / -0.9, beach +0.3 / +0.6, before the station +3.4 / +7.3 (0.2 to 1 ms; 32 to 69 draws more). Measured before the last change (kerbs and stone to one material). The drawing itself is left out here: no real graphics card measured.
+- NOT run: full npm test, Medium, rain, main merged in (main has no merge base in this shallow clone).
+
+## Tools
+- `scripts/perf-same.cjs` area `station`; it, la-build-time and la-tris wait for the station's models. Affected tests need a full or 7-digit sha as base in a shallow clone.
+- Blender: as in "LA station #1" below, plus PYTHONDONTWRITEBYTECODE=1. A leaf-card tree is some 1,700 triangles twice over: never for bushes.
+
+## Open
+- More rugged mountains far behind (js/laland.js, LA surfaces). Frame time before the station (draws). A slanted nose for the train, if Jeremiah wants it (it changes home too).
+
+---
 # fix/la-station: LA Station after the drawing (LA station #2 -> #3)
 
 Read first: `git show origin/main:.claude/plans/la-station-corrections.md` (Jeremiah's corrections), then this top part, then `js/lastation.js`. The part under "LA station #1" is older: where the two differ, this part holds.

@@ -25,8 +25,8 @@ const KELO_LONG_NOT = /^(parts kit|tools for|set of|kit of|box of|bundle of|bag 
 // hands down the handle)
 const KELO_LONG_WORK = {
   dig: [
-    [0, 0, 0.06, 1.5, 0.44, -0.1, 0, 0], [0.3, 0.3, 0.06, 1.56, 0.44, -0.05, 0, 0], [0.48, -0.16, 0.05, 1.38, 0.62, 0, 0, 0],
-    [0.62, -0.16, 0.05, 1.34, 0.6, 0, 0, 0], [1.05, 0.42, 0.02, 1.36, 0.44, 0.05, 0, 0], [1.35, 0.5, 0.08, 1.4, 0.44, 0.15, 0, 0],
+    [0, 0, 0.06, 1.5, 0.44, -0.1, 0, 0], [0.3, 0.3, 0.06, 1.56, 0.44, -0.05, 0, 0], [0.36, 0.05, 0.055, 1.46, 0.56, -0.02, 0, 0], [0.48, -0.16, 0.05, 1.37, 0.69, 0, 0, 0],
+    [0.62, -0.16, 0.05, 1.33, 0.67, 0, 0, 0], [1.05, 0.42, 0.02, 1.36, 0.44, 0.05, 0, 0], [1.35, 0.5, 0.08, 1.4, 0.44, 0.15, 0, 0],
     [1.55, 0.85, -0.02, 1.42, 0.48, -0.75, -0.9, 0], [1.8, 0.7, -0.04, 1.42, 0.48, -0.85, -1.3, 0], [2.3, 0, 0.06, 1.5, 0.44, -0.1, 0, 0]],
   digRest: [
     [0, 0, 0.06, 1.5, 0.44, -0.1, 0, 0], [0.6, 0, 0.06, 1.52, 0.48, 0, 0, 0], [1.7, 0, 0.06, 1.52, 0.48, 0, 0, 0], [2.4, 0, 0.06, 1.5, 0.44, -0.1, 0, 0]],
@@ -461,7 +461,7 @@ function keloLongPose(obj, dt) {
       if (kind === 'jack') { G.sep = 0.6 * sc; _klT.set(-0.3 * sc, 0, 0).applyQuaternion(G.q); G.L.copy(G.R).sub(_klT); G.R.add(_klT); }
       // something thick (a pair of skis) is held between his palms, not through them
       // (so is a rolled rug or a surfboard; from the ground, where he takes it by its edge, his palms come round it in time)
-      const ease = (was, to) => (!Number.isFinite(was) ? to : dampTo(was, to, 5, dt)), fat = kind === 'bar' && S.thick * sc > 0.1 && st !== 'lie' ? S.thick * sc / 2 - 0.01 : 0;
+      const ease = (was, to) => (!Number.isFinite(was) ? to : dampTo(was, to, 5, dt)), fat = kind === 'bar' && !atSide && S.thick * sc > 0.1 && st !== 'lie' ? S.thick * sc / 2 - 0.01 : 0;
       const board = keloLongFlat(obj) && !atSide, go = (was, to, v) => (!Number.isFinite(was) ? to : was + Math.max(-v * dt, Math.min(v * dt, to - was)));
       // (a surfboard: from its rail his palms part first, then come in over its two faces; and out to the rail before they meet: never through it)
       const face = board ? -1 : 1, rail = board ? S.wideAt(Math.max(0, G.d + sep / 2) / sc) * sc / 2 : 0, flat = board && Math.abs(G.inward) < rail - 0.005 || board && fat ? S.thick * sc / 2 + KELO_PALM_HALF + 0.012 + (G.was === 'lie' && G.fade < 1 ? 0.03 : 0) + keloLongCuff() * keloLongCuffed(arm, G) : fat;

@@ -308,6 +308,7 @@ Audit (get_session usage, 2026-12-15): almost all cost is cache reads, the whole
 ## 5. Current status
 
 - 2026-12-28 UPDATE 4: Jeremiah approved the look of the rock drill and the quarry shift and of the new blast dust ("Yes" to both; not going live).
+- 2026-12-30 20:50 UTC Join #17, long stands (over 40 s without a step) on trial 954b64e5e, one play each: seed 7, 7:00 to 13:00: 28 stands, 51 min, mostly work or a look; standing free 268 s by the lake, 43, 36 and 32 s elsewhere. Farm seed 23 (stopped at 11:13): 18 stands, 36 min, mostly work. No way shut, 0 let through, 0 page errors; not set beside live. Daily life #5 has the list. Now fix/la-days3 931f2b35a, then fix/hands-mind10 fce4b214 (Join #18 takes over after la-days3).
 - 2026-12-30 20:40 UTC LA station #5 handed over fix/la-station 35f753fa (looks and checks done; hall 5 to 7 % slower, waits for fix/smooth-play5 and a new measurement). LA studio #8 STARTED. Next free slots: LA station #6, LA surfaces #6.
 - 2026-12-30 20:35 UTC LA penthouse #3 handed over fix/la-penthouse 5802493e (pool, fire, textures built, not yet shown to him); LA penthouse #4 STARTED.
 - 2026-12-30 20:25 UTC Jeremiah: "Start another machine for helicopter": LA helicopter #1 STARTED (fix/la-helicopter), the ninth machine, only for this; the other eight as before. Next free slot: LA studio #8, then LA surfaces #6.

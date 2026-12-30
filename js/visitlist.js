@@ -165,7 +165,7 @@ function svWorkshopStations() {
       add('small', 'f1', 'Small parts bay', 'Sawhorses and a cart for builds too small for the hangar', S.x + al.x + 0.7, S.z + al.z - 1.4, 1.65, 1.4, 1.0, undefined, { icon: '🧩' });
       add('trolley', 'f1', 'Red tool cabinet', 'Hand tools for the printers and the robot arm', S.x - 1.8, S.z + 2.2, 1.1, 0.75, 1.6, 0, { icon: '🧰' });
       add('movers', 'f1', 'Machine moving kit', 'Pallet truck, tug, skates and jack for rolling heavy machines', S.x - 6.8, S.z - 4.25, 1.9, 4.6, 2, PI / 2, { icon: '🛞', open: true });
-      add('crane10', 'f2', '10 t bridge crane', 'Runs over the high bay, seen from the edge of floor 2', S.x - 5.9, S.z - 6, 3.4, 1.2, 2.8, PI / 2, { icon: '🏗️', y: 4.4, high: true, over: true, measure: named(null, 'crane10t') });
+      add('crane10', 'f1', '10 t bridge crane', 'Runs along the roof of the high bay', S.x - 5.9, S.z - 6, 3.4, 1.2, 2.8, undefined, { icon: '🏗️', y: 9.4, over: true, measure: named(null, 'crane10t') });
       const bay = (key, area, name, about, x, z, w, d) => add(key, area, name, about, x, z, w, d, 0.6, undefined, { icon: '✈️', flat: true });
       WORKSHOP_HANGAR_BAYS.filter(b => b.kind === 'build').forEach((b, i) => bay(b.key, 'hangar', `Build bay ${i + 1}`, i ? 'For smaller builds' : 'For aircraft, up to a 10 m span', H.x + b.x, H.z + b.z, b.w, b.d));
       add('crane20', 'hangar', '20 t hangar crane', 'Runs under the roof over the build bays', H.x, H.z, 1.5, 16.4, 1.8, undefined, { icon: '🏗️', y: 8, over: true, measure: named(null, 'crane20tHangar') });
@@ -197,10 +197,12 @@ function svWorkshopBlocks(f) {
         add(B.x - B.w / 2, B.x + L.x + L.w / 2 + 0.1, B.z + L.z - L.d / 2 - 0.1, B.z + L.z + L.d / 2 + 0.1, 6);
         out[out.length - 1].of = 'nlift';
         add(B.x + G.x0, B.x + G.x1, B.z + G.z0, B.z + G.landZ, 6);
+        if (n === 1 && typeof NORTH_JIB !== 'undefined') { add(B.x + NORTH_JIB.x - 0.6, B.x + NORTH_JIB.x + 0.6, B.z + NORTH_JIB.z - 0.6, B.z + NORTH_JIB.z + 0.6, 6.4); out[out.length - 1].of = 'st-jib'; }
         if (n === 1) add(B.x - B.w / 2, B.x + B.w / 2, B.z + B.bay.z1 - 0.2, B.z + B.bay.z1 + 0.2, 7);   // (the wall to the VS-3's bay, its door is mostly shut)
         return out;
       }
       if (f < 3) for (let z = -WS_IN.z + 1.45; z < WS_IN.z - 0.4; z += 3.5) add(S.x - 3.95, S.x - 3.65, S.z + z - 0.15, S.z + z + 0.15, 5);
+      if (f === 1 && typeof WELD_CRANE !== 'undefined') { const w = WORKSHOP_STATIONS.weld.local, x = S.x + w.x + WELD_CRANE.x, z = S.z + w.z + WELD_CRANE.z; add(x - 0.35, x + 0.35, z - 0.35, z + 0.35, 5); out[out.length - 1].of = 'st-weldcrane'; }
       add(S.x - 7.8, S.x - 6.1, S.z + 2.4, S.z + 6.5, 4);
       // (the lift's masts, and its deck edge)
       [WS_LIFT.z - WS_LIFT.d / 2, 6.3].forEach(z => add(S.x + WS_LIFT.x - WS_LIFT.w / 2 - 0.2, S.x + WS_LIFT.x - WS_LIFT.w / 2 + 0.2, S.z + z - 0.2, S.z + z + 0.2, 6));
@@ -334,10 +336,11 @@ function svFreeView() {
       if (!r || !r.width || !r.height) return { x0: -0.9, x1: 0.9, y0: -0.9, y1: 0.9 };
       let l = r.left + 8, t = r.top + 8, R = r.right - 8, b = r.bottom - 8;
       const at = id => { const el = document.getElementById(id); if (!el || el.classList.contains('hidden')) return null; const q = el.getBoundingClientRect(); return q.width && q.height ? q : null; };
-      const hud = at('svHud'), card = at('svCard'), list = at('svList'), wide = q => q.width > r.width * 0.55;
+      const hud = at('svHud'), card = at('svCard'), list = at('svList'), pad = at('explorePad'), wide = q => q.width > r.width * 0.55;
       if (hud) t = Math.max(t, hud.bottom + 6);
       if (card) { if (wide(card)) b = Math.min(b, card.top - 6); else l = Math.max(l, card.right + 8); }
       if (list && !wide(list)) R = Math.min(R, list.left - 8);
+      if (pad) R = Math.min(R, pad.left - 8);
       if (R - l < 60 || b - t < 60) return { x0: -0.9, x1: 0.9, y0: -0.9, y1: 0.9 };
       return { x0: (l - r.left) / r.width * 2 - 1, x1: (R - r.left) / r.width * 2 - 1, y0: 1 - (b - r.top) / r.height * 2, y1: 1 - (t - r.top) / r.height * 2 };
     }
@@ -386,8 +389,9 @@ function svShift(sx, sy) {
 function svBlocksFor(t, floor) {
       const out = [], B = t.box, inside = (o, i) => (i.min.x + i.max.x) / 2 > o.min.x - 0.05 && (i.min.x + i.max.x) / 2 < o.max.x + 0.05 && (i.min.z + i.max.z) / 2 > o.min.z - 0.05 && (i.min.z + i.max.z) / 2 < o.max.z + 0.05;
       for (const o of svTargets()) {
-        if (o === t || o.box.isEmpty() || o.flat || o.over || o.open || o.thin || (o.floor && o.floor !== floor)) continue;
+        if (o === t || o.box.isEmpty() || o.flat || o.over || (o.open && o.key !== 'st-columns') || o.thin || (o.floor && o.floor !== floor)) continue;
         if (o.type === 'machine' && svAway(o.def)) continue;
+        if (o.key === 'st-columns') { HALL_COLUMNS_OUT.forEach(([dx, dz]) => { const p = hallToWorld(HALL_LIFT_BAY.x + dx + Math.sign(dx) * 0.45, dz); out.push(new THREE.Box3(new THREE.Vector3(p.x - 0.5, o.box.min.y, p.z - 0.55), new THREE.Vector3(p.x + 0.5, o.box.max.y, p.z + 0.55))); }); continue; }
         // (a car lift: its posts, one sees between them)
         if (o.def && o.def.posts) { hallMachineCircles(o.def).forEach(c => { const p = hallToWorld(c.x, c.z); out.push(new THREE.Box3(new THREE.Vector3(p.x - c.r, o.box.min.y, p.z - c.r), new THREE.Vector3(p.x + c.r, o.box.max.y, p.z + c.r))); }); continue; }
         if (inside(o.box, B) || (t.flat && inside(B, o.box))) continue;   // (the bench it stands on; what stands in the bay)
@@ -395,7 +399,7 @@ function svBlocksFor(t, floor) {
         if (o.type === 'elevator') { const g = o.box.clone(); g.max.y += 0.35; g.gate = true; out.push(g); continue; }
         out.push(o.box);
       }
-      if (svPlace().blocks) out.push(...svPlace().blocks(floor).filter(b => b.of !== t.key));
+      if (svPlace().blocks) out.push(...svPlace().blocks(floor).filter(b => b.of !== t.key && !(b.max.x > B.min.x && b.min.x < B.max.x && b.max.z > B.min.z && b.min.z < B.max.z)));   // (not the column a stand is up against)
       if (typeof keloGroup !== 'undefined' && keloGroup && Math.abs(keloGroup.position.y - svFloorY(floor)) < 1.6) { const p = keloGroup.position; out.push(new THREE.Box3(new THREE.Vector3(p.x - 0.4, p.y, p.z - 0.4), new THREE.Vector3(p.x + 0.4, p.y + 1.9, p.z + 0.4))); }
       return out;
     }
@@ -444,6 +448,7 @@ function svStopFor(t) {
       if (t.type === 'machine' && !t.fixed) { const MS = svMachineSite(t.def), st = machineStand(t.def), ry = t.def.at.ry || 0, a = Math.atan2(MS.x + st.x - cx, MS.z + st.z - cz); front = Math.cos(a - ry) > 0.5 ? ry : a; }
       const area = svListArea(t), blocks = svBlocksFor(t, floor), known = Number.isFinite(front), small = SV_ANY.test(t.key), turns = known ? small ? SV_ALL : SV_TURNS : SV_ROUND;
       const sky = svPlace().sky ? svPlace().sky(t) : null;
+      const tall = Boolean(camera) && camera.aspect < 0.8;   // (a phone upright sees half as far across as up: its lens may be wider)
       let best = null, bs = Infinity;
       for (const da of turns) {
         const a = (known ? front : Math.atan2(shopVisit.x - cx, shopVisit.z - cz) || 0) + da, sx = Math.sin(a), sz = Math.cos(a);
@@ -458,14 +463,14 @@ function svStopFor(t) {
           if (off && blocks.some(q => !q.gate && x > q.min.x - 0.25 && x < q.max.x + 0.25 && z > q.min.z - 0.25 && z < q.max.z + 0.25)) continue;
           const here = svAreaAt(x, z, svFloorY(floor) + 0.2);
           if (!here || here.key !== area) continue;
-          for (const up of sky && svIn(sky, x, z) ? [...SV_UPS, 5.8, ...SV_SKY] : SV_UPS) {
-            if (t.over && up && !t.high) break;
-            const soft = turn + far + up * 0.18 + (up >= 7 ? 1 : 0);   // (over the walls one looks through the roof's beams)
+          for (const up of sky && svIn(sky, x, z) ? [...SV_UPS, 5.8, ...SV_SKY] : t.flat ? [...SV_UPS, 5.8] : SV_UPS) {
+            if (t.over && up) break;
+            const soft = turn + far + (up < 7 ? up * 0.18 + Math.max(0, up - 1.8) * 0.25 : 2.3 + up * 0.02);   // (over the walls one looks through the roof's beams)
             if (soft >= bs) break;
-            const m = svAim(b, x, y0 + up, z, W, (sky && up < 7) || t.over || t.flat ? 94 : undefined);
+            const m = svAim(b, x, y0 + up, z, W, (sky && up < 7) || t.over || t.flat ? (tall ? 104 : 94) : tall ? 104 : undefined);
             if (!m) continue;
             const seen = svSeen(b, blocks, x, y0 + up, z);
-            const score = soft + (1 - seen) * 9 + (m.fits ? 0 : 0.6 + (m.over - 1) * 4) + Math.max(0, m.fov - 50) * 0.02 + Math.abs(m.pitch) * 0.7;
+            const score = soft + (1 - seen) * 9 + (m.fits ? 0 : 1.5 + (m.over - 1) * 8) + Math.max(0, m.fov - (tall ? 80 : 50)) * 0.02 + Math.abs(m.pitch) * 0.7;
             if (score < bs) { bs = score; best = { floor, x, z, up, yaw: m.yaw, pitch: m.pitch, zoom: m.zoom, sx: m.sx, sy: m.sy, seen, fits: m.fits, off }; }
           }
         }
@@ -590,7 +595,8 @@ function svTravel(to, ms, glide = false) {
       const p = svFindFree(to.x, to.z, to.floor, 3) || to, from = svFree(v.x, v.z, v.floor) ? null : svFindFree(v.x, v.z, v.floor, 6);
       let pts = glide ? [{ x: v.x, z: v.z }, { x: p.x, z: p.z }] : to.floor === v.floor ? svWalkPath(from ? from.x : v.x, from ? from.z : v.z, p.x, p.z, v.floor) : null;
       const there = to.off ? to : { ...to, x: p.x, z: p.z };
-      if (!pts || v.fade) return svFade(() => svPut(there));
+      // (high over a wall, or down from there, is no walk either)
+      if (!pts || v.fade || (!glide && Math.max(to.up || 0, v.up) >= 5)) return svFade(() => svPut(there));
       if (from && !glide) pts.unshift({ x: v.x, z: v.z });
       if (to.off) pts.push({ x: to.x, z: to.z });
       const fromY = svFloorY(v.floor), toY = svFloorY(to.floor);
@@ -602,7 +608,7 @@ function svTravel(to, ms, glide = false) {
       while (dy < -Math.PI) dy += Math.PI * 2;
       const still = typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
       if (still && !glide) return svFade(() => svPut(there));
-      const turn = Math.abs(dy) * 420;
+      const turn = Math.abs(dy) * 900;
       v.trans = { ran: keloClock(), ms: ms || Math.min(4200, 700 + Math.max((len + Math.abs(toY - fromY)) * 115, turn)), pts, len, y0: fromY, y1: toY, yaw0: v.yaw, yaw1: v.yaw + dy, p0: v.pitch, p1: to.pitch ?? 0.12, up0: v.up, up1: to.up || 0, zm0: v.zoom, zm1: to.zoom || 1, sx0: v.sx, sx1: to.sx || 0, sy0: v.sy, sy1: to.sy || 0 };
       if (to.floor !== v.floor) svSetFloor(to.floor);
     }
@@ -619,7 +625,7 @@ function svAlong(T, u) {
 // --- Light to look by ---------------------------------------------------------------------------------
 // By day the halls had next to no light of their own: a visitor stood before black machines. While one looks round, the light that comes from
 // everywhere is stronger; no lamp more, so nothing costs more to draw. Outside of a visit it is as it was.
-const SV_LIGHT = 1.5;
+const SV_LIGHT = 2;
 (function svHookSky() {
       if (typeof applySkyForHour !== 'function') return;
       const orig = applySkyForHour;

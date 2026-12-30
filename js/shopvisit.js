@@ -62,7 +62,7 @@ const SV_PLACES = {
     targets: () => svWorkshopTargets(),
     boxes: (list, all) => svWorkshopBoxes(list, all),
     blocks: f => svWorkshopBlocks(f),
-    sky: t => t.key === 'haasvs3' ? svGeo().areas.northBay : null,   // (its bay is one storey high and hardly bigger than the mill)
+    sky: t => t.key === 'haasvs3' ? svGeo().areas.northBay : t.flat ? svGeo().areas[t.area] || null : null,   // (the mill's bay is hardly bigger than the mill; a build bay on a phone)
     cutaway: f => svWorkshopCutaway(f),
     uncut: () => svWorkshopUncut(),
     ensureFloor: f => svWorkshopEnsureFloor(f),
@@ -1142,7 +1142,7 @@ function shopVisitFrame(dt) {
       const pos = _svV.set(v.x, v.eyeBase + SV_EYE + v.up + v.bob, v.z);
       _svDir.set(Math.sin(yaw) * Math.cos(pitch), -Math.sin(pitch), Math.cos(yaw) * Math.cos(pitch));
       const target = _svT.copy(pos).addScaledVector(_svDir, 2.5);
-      const fov = Math.max(30, Math.min(95, (camera.aspect < 0.8 ? 84 : SV_FOV) * v.zoom));
+      const fov = Math.max(30, Math.min(105, (camera.aspect < 0.8 ? 84 : SV_FOV) * v.zoom));
       camera.position.copy(pos);
       controls.target.copy(target);
       if (camera.fov !== fov) { camera.fov = fov; camera.updateProjectionMatrix(); }

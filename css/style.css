@@ -783,7 +783,7 @@ body.sv-at-stop #svCross { display: none; }
   .sv-btn.sv-more { display: inline-flex; margin-top: 8px; }
   #svCard.sv-card-pinned:not(.sv-card-full) .sv-rows { display: none; }
   body.sv-at-stop .sv-kelo { display: none; }
-  body.sv-at-stop #exploreJoystick, body.sv-at-stop #exploreTouchColumn { display: none; }
+  body.sv-at-stop #explorePad, body.sv-at-stop #exploreJoystick, body.sv-at-stop #exploreTouchColumn { display: none; }
   .sv-chips { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; flex-shrink: 0; }
   .sv-chip { flex-shrink: 0; min-height: 34px; }
   .sv-item { min-height: 44px; }

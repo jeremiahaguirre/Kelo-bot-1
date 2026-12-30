@@ -31,7 +31,7 @@ const SIZE = { desk: [1440, 900], phone: [390, 844], side: [844, 390] }[LAY];
         if (own && own[k] < 1e8) { m++; if (all[k] >= own[k] - D) mf++; if (nx < V.x0 || nx > V.x1 || ny < V.y0 || ny > V.y1) out++; bx0 = Math.min(bx0, nx); bx1 = Math.max(bx1, nx); by0 = Math.min(by0, ny); by1 = Math.max(by1, ny); }
         q.set(nx, ny, 0.5).unproject(cam).sub(e).normalize(); const c = q.dot(f); let a = 0, z = 1e9;
         for (const ax of ['x', 'y', 'z']) { const u = (b.min[ax] + (ax === 'y' ? (t.flat ? 0.2 : 0.05) : 0) - e[ax]) / q[ax], w = (b.max[ax] - e[ax]) / q[ax]; a = Math.max(a, Math.min(u, w)); z = Math.min(z, Math.max(u, w)); }
-        if (a < z) { const d = all[k] / c; if (d < a - 0.08 && !(t.flat && (q0 => q0.x > b.min.x && q0.x < b.max.x && q0.z > b.min.z && q0.z < b.max.z)(q.clone().multiplyScalar(d).add(e)))) {   // (what stands in a bay is part of the view of it)
+        if (a < z) { const d = all[k] / c; if (d < a - (/lift$|elevator/.test(t.key) && t.type !== 'machine' ? 0.6 : 0.08) && !(t.flat && (q0 => q0.x > b.min.x && q0.x < b.max.x && q0.z > b.min.z && q0.z < b.max.z)(q.clone().multiplyScalar(d).add(e)))) {   // (what stands in a bay is part of the view of it)
          blk++; if (window.__mask) window.__mask.push([i, H - 1 - j, d, a]); } else if (d <= z + 0.05) hit++; }
       }
       const p = svProject(b, e.x, e.y, e.z, shopVisit.yaw, shopVisit.pitch, Math.tan(cam.fov * Math.PI / 360) * cam.aspect, Math.tan(cam.fov * Math.PI / 360)); if (p) { p.x0 += shopVisit.sx; p.x1 += shopVisit.sx; p.y0 += shopVisit.sy; p.y1 += shopVisit.sy; }

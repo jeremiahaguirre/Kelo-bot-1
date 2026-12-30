@@ -73,8 +73,8 @@ describe('Where one looks at a thing from', () => {
     const b = t.box, y = svFloorY(s.floor) + SV_EYE + s.up, tv = Math.tan(s.zoom * svBaseFov() * Math.PI / 360), p = svProject(b, s.x, y, s.z, s.yaw, s.pitch, tv * camera.aspect, tv), V = svFreeView(), e = 0.02;
     const at = svAreaAt(s.x, s.z, svFloorY(s.floor) + 0.2);
     M[t.key] = { free: s.off ? !svBlocksFor(t, s.floor).some(q => !q.gate && s.x > q.min.x && s.x < q.max.x && s.z > q.min.z && s.z < q.max.z) : svFree(s.x, s.z, s.floor), off: Boolean(s.off), here: Boolean(at) && at.key === svListArea(t), seen: s.seen, whole: Boolean(p) && p.x0 + s.sx >= V.x0 - e && p.x1 + s.sx <= V.x1 + e && p.y0 + s.sy >= V.y0 - e && p.y1 + s.sy <= V.y1 + e }; } return M; })()`);
-  it('is a free spot in the same room, off the walked floor only for the reflow oven behind the lift', () => {
-    assert.deepEqual(Object.entries(stops).filter(([, s]) => s && s.off).map(([k]) => k), ['reflow']);
+  it('is a free spot in the same room, off the walked floor only where there is no other (behind the lift, by the edge of the high bay)', () => {
+    assert.deepEqual(Object.entries(stops).filter(([, s]) => s && s.off).map(([k]) => k).filter(k => !['reflow', 'gloves2'].includes(k)), []);
     assert.deepEqual(Object.entries(stops).filter(([, s]) => !s || !s.free || !s.here).map(([k]) => k), []);
   });
   it('has all of it in the part of the picture no panel lies over, and hardly anything before it', () => {

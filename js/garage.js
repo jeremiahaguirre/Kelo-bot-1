@@ -417,19 +417,21 @@ async function garageMigBack(ctx, T) {
       if (carriedObject === T.gun) { await ctx.walk(st.x, st.z); ctx.face(ctx.def.at.x, ctx.def.at.z); ctx.say('Hanging the MIG gun up', 'Back in its holder, its lead round the hook.'); await garageStepTo(ctx, T.at(GARAGE_MIG.holder)); setCarriedObject(null, 0, { to: T.at(GARAGE_MIG.holder), placed: o => { T.done(); if (o) keloHandoffDispose(o); } }); await keloHandoffSettled(); }
       T.done();
     }
+// Where the nozzle of the gun in his hand is now (world); null: no gun
+function garageMigTip(T) { const o = T && T.gun && T.gun.userData.tip; if (!o || typeof carriedObject === 'undefined' || carriedObject !== T.gun) return null; o.updateWorldMatrix(true, false); return o.getWorldPosition(new THREE.Vector3()); }
 // The weld itself at point() (world): his right palm a gun's length short of it
 async function garageMigWeld(ctx, T, point, title, ms, anim, speech) {
       if (!T || carriedObject !== T.gun) return garageStep(ctx, point, title, ms, anim, speech);
       const p = point(); if (!p) return machineStep(ctx, title, ms, anim, speech);
       if (!point.still) await garageStepTo(ctx, p, null, GARAGE_MIG.fwd + 0.42);
-      const G = ctx.site.group.position, l = new THREE.Vector3(), r = new THREE.Vector3(), run = keloClock(); ctx.face(p.x - G.x, p.z - G.z);
+      const G = ctx.site.group.position, l = new THREE.Vector3(), r = new THREE.Vector3(), fix = new THREE.Vector3(), G0 = new THREE.Vector3(), run = keloClock(); ctx.face(p.x - G.x, p.z - G.z);   // (fix: what his palm is moved by so that the nozzle itself meets the crack, by where the last picture had it: worked out anew here his body is half posed)
       // (a crack up at his face, the truck on its lift: the gun turned up from under it, his hands at his chest)
       const F = T.gun.userData.fist, nose = 1.2 * Math.max(0, Math.min(1, (p.y - indoorTrip.pos.y - 0.9) / 0.6)), c = Math.cos(nose), n = Math.sin(nose), up = GARAGE_MIG.up * c - GARAGE_MIG.fwd * n, fwd = GARAGE_MIG.up * n + GARAGE_MIG.fwd * c;
       const pose = () => { const q = point() || p; reachPose(q.y + up - indoorTrip.pos.y, Math.max(0.3, Math.hypot(q.x - indoorTrip.pos.x, q.z - indoorTrip.pos.z) - fwd)); };
       indoorTrip.pose = pose; await ctx.wait(500);
       const free = wshHands(() => {
         const q = point() || p, f = indoorTrip.rotY, fx = Math.sin(f), fz = Math.cos(f), s = 0.05 * Math.sin(run() / 1000 * 0.5); F.tilt[0] = -nose * Math.min(1, run() / 900);   // (slowly along the crack and back)
-        r.set(q.x - fx * fwd + fz * s, q.y + up, q.z - fz * fwd - fx * s); l.set(r.x + fx * 0.05 + fz * -0.15, r.y - 0.06, r.z + fz * 0.05 + fx * 0.15); return { l, r };
+        r.set(q.x - fx * fwd + fz * s, q.y + up, q.z - fz * fwd - fx * s); const m = T.gun.userData.tip, tip = m && G0.setFromMatrixPosition(m.matrixWorld); if (tip && run() > 900) { fix.x += (q.x + fz * s - tip.x) * 0.12; fix.y += (q.y - tip.y) * 0.12; fix.z += (q.z - fx * s - tip.z) * 0.12; fix.clampLength(0, 0.45); } r.add(fix); l.set(r.x + fx * 0.05 + fz * -0.15, r.y - 0.06, r.z + fz * 0.05 + fx * 0.15); return { l, r };
       });
       try { await machineStep({ ...ctx, work: () => { indoorTrip.pose = pose; } }, title, ms, anim, speech); } finally { free(); F.tilt[0] = 0; indoorTrip.pose = null; indoorTrip.crouchTarget = 0; }
     }
@@ -710,7 +712,7 @@ registerWorkshopMachine({
         const T = await garageMigTake(ctx); if (hood || T) { ctx.say('Back to the cracked frame', 'The gun in my hand, its lead behind me.'); await ctx.walk(back.x, back.z); } if (hood) { faceGear.dark = true; await faceGearDown(true); }
         await garageMigWeld(ctx, T, low, 'MIG welding the cracked frame', 4500, (k, t) => {
           if (u.tip) wsGlowSet(u.tip, Math.random());
-          if (typeof wsSpray === 'function') wsSpray(ctx.model, garageLocal(ctx.model, garageCarSide()), { color: 0xffb74d, rate: 3, speed: 1.2, up: 0.9, size: 0.012, floor: 0.02, life: 0.45, max: 36 });
+          if (typeof wsSpray === 'function') wsSpray(ctx.model, garageLocal(ctx.model, garageMigTip(T) || garageCarSide()), { color: 0xffb74d, rate: 3, speed: 1.2, up: 0.9, size: 0.012, floor: 0.02, life: 0.45, max: 36 });
         }, hood ? 'Helmet down. A nice stack of dimes.' : 'A nice stack of dimes.');
         if (hood) await faceGearDown(false); await garageMigBack(ctx, T);
         await gloveDone(ctx); if (hood) await faceGearOff(ctx);

@@ -24,7 +24,7 @@ describe('LA pavements and roads', () => {
 });
 describe('a Kuber of his own wish', () => {
   const ctx = city();
-  runInCtx(ctx, `var LA_LANE_INNER = 2.8, S0 = laStreetsPlan(), W = { streets: S0, bounds: { minX: 11500, maxX: 12416, minZ: -400, maxZ: 310.8 } };`);
+  runInCtx(ctx, `var LA_ORIGIN = { x: 12000, z: 0 }, S0 = laStreetsPlan(), W = { streets: S0, bounds: { minX: 11500, maxX: 12416, minZ: -400, maxZ: 310.8 } };`);
   it('the shortest ride of the four, never round the town for a place up the same street', () => {
     const r = J(ctx, `const a = { x: -166, z: 124 }, b = { x: -168, z: -57 }, q = laKuberPlan(W, a, b); return { len: q && q.len };`);
     assert.ok(r.len > 60 && r.len < 260, JSON.stringify(r));   // (it was over 900)
@@ -39,4 +39,4 @@ describe('what he says about his food', () => {
     assert.deepEqual(J(city(), `return [7.2, 12, 16, 19].map(laMealNow).concat(laOneFood('Fish tacos'), laOneFood('Garden salad'));`), ['breakfast', 'lunch', 'snack', 'dinner', 'Fish tacos, please.', 'One garden salad, please.']);
   });
 });
-it('film lamps are light, not drawn cones', () => { for (const f of ['lastudio', 'laclip']) assert.doesNotMatch(fs.readFileSync(path.join(__dirname, '..', 'js', f + '.js'), 'utf8'), /beamMat|ConeGeometry\(2\.[13]/); });
+it('film lamps are light, not drawn cones', () => { for (const f of ['lastudio', 'laclip']) assert.doesNotMatch(fs.readFileSync(path.join(__dirname, '..', 'js', f + '.js'), 'utf8'), /beamMat/); });

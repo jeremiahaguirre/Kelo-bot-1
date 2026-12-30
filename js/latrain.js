@@ -238,7 +238,8 @@ function laSignBack(m, words = false) {
     }
 
 // One car. cab: +1 a driving cab at the front (+x), -1 at the back, 0 none
-function laBuildCar(cab, label) {
+function laBuildCar(cab, label) { return laRunAll(laBuildCarSteps(cab, label)); }
+function* laBuildCarSteps(cab, label) {   // (piece by piece: both cars in one frame were 50 ms as he set off)
       const M = laTrainMaterials(), C = LA_CAR, L = C.len, W = C.w, F = C.floor, H = C.inside;
       const g = new THREE.Group();
       g.name = 'la-train-car';
@@ -265,6 +266,7 @@ function laBuildCar(cab, label) {
       });
       // Floor slab and its top (yellow line by each door)
       laBox(g, body, 0.16, W - 0.12, M.floor, midX, F - 0.08, 0);
+      yield;
       // Side walls with window and door openings
       const doors = [-C.doorX, C.doorX];
       const isDoor = x => doors.some(d => Math.abs(x - d) < C.doorW / 2);
@@ -293,6 +295,7 @@ function laBuildCar(cab, label) {
         doors.forEach(d => laBox(g, C.doorW, top - (F + C.doorH), 0.12, M.body, d, (F + C.doorH + top) / 2, z));
         doors.forEach(d => laBox(g, C.doorW + 0.3, 0.06, 0.02, M.accent, d, F + C.doorH + 0.08, z + sd * 0.07));
       });
+      yield;
       // Underframe equipment boxes
       [-7.5, -3.2, 0, 3.2, 7.5].forEach(ux => laBox(g, 2.0, 0.45, W - 0.9, M.bogie, ux, 0.72, 0));
       // Roof (a low curve), rooftop HVAC pods, pantograph, and the ceiling with two light strips
@@ -313,6 +316,7 @@ function laBuildCar(cab, label) {
       // Grab rails along the ceiling and poles by the doors
       [-1.0, 1.0].forEach(z => laCyl(g, 0.035, 0.035, L - 1.6, M.rail, 0, top - 0.5, z, 8, { rz: Math.PI / 2, shadow: false }));
       doors.forEach(d => [-1, 1].forEach(ox => laCyl(g, 0.04, 0.04, H, M.pole, d + ox * 1.45, F + H / 2, 0.55 * ox, 10)));
+      yield;
       // Ends: a plain end wall with a gangway door, or the driving cab with its sloped nose
       [-1, 1].forEach(sd => {
         const x = sd * (back - 0.08);
@@ -352,6 +356,7 @@ function laBuildCar(cab, label) {
           laBox(g, 0.05, 2.6, 1.3, M.doorGlass, x - sd * 0.07, F + 1.6, 0, { shadow: false });
         }
       });
+      yield;
       // Seats: bays of four facing four (two each side of the aisle, two rows facing each other)
       const seats = [];
       // (a bay runs to 1.4 either side of its middle: up to the cab wall at the cab end, the gangway at the other)
@@ -375,6 +380,7 @@ function laBuildCar(cab, label) {
       });
       // Yellow lines on the floor at each door
       doors.forEach(d => laBox(g, C.doorW, 0.012, 0.12, M.floorLine, d, F + 0.006, 0, { shadow: false }));
+      yield;
       // Doors: two leaves each side of each doorway, sliding apart along the outside of the body
       const doorList = [];
       doors.forEach(d => [-1, 1].forEach(side => {
@@ -393,6 +399,7 @@ function laBuildCar(cab, label) {
         });
         doorList.push({ x: d, side, leaves, open: 0 });
       }));
+      yield;
       // Car number and a line name on each side
       const tex = laSignTexture(`${label || 'VALLEY – LA LINE'}`, { bg: null, fg: '#1d4ed8', font: 'bold 60px Inter, Arial, sans-serif' });
       [-1, 1].forEach(sd => {
@@ -410,7 +417,7 @@ function laBuildCar(cab, label) {
       g.add(floor);
       // doorway thresholds are floor too
       doors.forEach(d => [-1, 1].forEach(sd => { const t = laBox(g, C.doorW, 0.1, 0.4, M.proxy, d, F - 0.05, sd * (hw - 0.05), { shadow: false }); t.userData.laKeep = true; t.userData.laFloor = true; }));
-      laMergeStatic(g);
+      yield* laMergeStaticSteps(g);
       return { group: g, seats, doors: doorList, cab, floor };
     }
 
@@ -425,10 +432,11 @@ function laTrainLampBy(car) {
       if (him) { const q = car.group.worldToLocal(laTrainLampAt.set(him.x, him.y, him.z)); if (Math.abs(q.x) < L.len / 2 + 1 && Math.abs(q.z) < L.w / 2 + 0.6) x = q.x + (q.x > 0 ? -3.4 : 3.4); }
       if (Math.abs(x - car.light.position.x) > 0.01) car.light.position.x += (x - car.light.position.x) * 0.06;
     }
-function laBuildTrain(label = 'VALLEY – LA LINE') {
+function laBuildTrain(label) { return laRunAll(laBuildTrainSteps(label)); }
+function* laBuildTrainSteps(label = 'VALLEY – LA LINE') {
       const group = new THREE.Group();
       group.name = 'la-train';
-      const cars = [laBuildCar(1, label), laBuildCar(-1, label)];
+      const cars = [yield* laBuildCarSteps(1, label), yield* laBuildCarSteps(-1, label)];
       cars.forEach(c => group.add(c.group));
       // A ring of soft light inside each car so the seats read in the tunnel and at night
       cars.forEach(c => {

@@ -157,7 +157,7 @@ function pictureBatchDrop(c) {
 // draw as before (or in the chunk's older joined shape) until the new one is complete; whatever changed meanwhile is
 // caught by the check on its first draw.
 function pictureBatchWork() {
-      if (typeof frameFull === 'function' && frameFull('pictures')) return;   // (joining can wait for a frame with room, js/scene.js: with the others in the first seconds it made 30 to 45 ms)
+      if (typeof frameJoinWaits === 'function' && frameJoinWaits('pictures')) return;   // (joining can wait for a frame with room, js/scene.js: with the others in the first seconds it made 30 to 45 ms)
       const S = pictureBatch, until = performance.now() + PICTURE_BATCH.SLICE_MS, t0 = performance.now();
       while (S.job) {
         const step = S.job.next();

@@ -950,14 +950,14 @@ function laErrandWhere(id) {
       return LA_INBOUND_PHASES.includes(ph) ? 'arrival' : 'away';
     }
 // Book an errand. Resolves true once he is there, false if it could not be done (or was replaced by another)
-// (foot: asked to run there: on foot, never by chance in a Kuber)
-function laErrand(id, kuber = false, foot = false, word = null) {
+// (foot: asked to run there: on foot, never by chance in a Kuber; act: what he was asked to do there. It goes with the errand: what he broke off to go left its own name in laLifeNow.meant)
+function laErrand(id, kuber = false, foot = false, word = null, act = null) {
       const ph = laTrip.phase;
       if (!LA_CITY_PHASES.includes(ph) && !LA_INBOUND_PHASES.includes(ph)) return Promise.resolve(false);
       if (ph === 'leaving-la' && id !== 'station') return Promise.resolve(false);
       return new Promise(resolve => {
         if (laLifeNow.errand) laLifeNow.errand.resolve(false);
-        laLifeNow.errand = { id, kuber: Boolean(kuber), foot: Boolean(foot), word, resolve };
+        laLifeNow.errand = { id, kuber: Boolean(kuber), foot: Boolean(foot), word, act, resolve };
         // walking somewhere for what he was doing: he stops and goes
         if (laLifeNow.streetWalk) { laLifeNow.redirect = true; laStopWalkNow(); }
         // nothing running his day (he is standing about): he goes now
@@ -986,6 +986,7 @@ async function laErrandRunOne() {
       }
       if (ok) laDiscoverHere(e.id, W);
       e.resolve(Boolean(ok));
+      if (e.act) laLifeNow.meant = e.act;
       if (ok) await laDoHere(e.id, W);
     }
 // There, he does what one does there: what he was walking there for when he was asked to take a car, or something of the place's own. (He got out at

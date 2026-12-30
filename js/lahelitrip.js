@@ -84,7 +84,7 @@ async function laHeliCabinLife(H, Q, clock) {
         await laTween(1200 * LA_TIME_SCALE, k => { H.lean = 0.2 * (1 - laHeliEase(k)); R.back = H.lean * 0.9; });
         await laHeliDrink(H, () => left() > 26);
       }
-      await turn(0.62); state.moodTitle = `Flying over LA, over ${tour.name}`;
+      await turn(0.62); state.moodTitle = 'Flying home over LA';
       await until(Q.T1 - 5); await turn(0); state.moodTitle = 'Coming in to land on his own roof'; state.speechBubble = 'And there is my pad again.';
     }
 async function laHeliDrink(H, more) {
@@ -177,5 +177,5 @@ function laHeliAsk(text) {
       if (!laHeliCan(W)) return no("I can't get up to my helipad right now.");
       const why = laHeliWeather(); if (why) return no(why === 'rain' ? "Not in the rain. I'll fly when it's dry again." : "It's the middle of the night. Ask me again in the morning.");
       const tour = laHeliTourIn(text), over = tour ? ` over ${LA_HELI_TOURS[tour].name}` : '';
-      return { reply: where === 'after' ? `${laDoingNow()} Right after, I'll take my helicopter up${over}.` : `Good idea! I'll take my helicopter up${over}.`, run: () => { laHeliRide.asked = tour || 'any'; const p = laErrand('penthouse'); laLifeNow.meant = 'downtown:helicopter'; return p; } };
+      return { reply: where === 'after' ? `${laDoingNow()} Right after, I'll take my helicopter up${over}.` : `Good idea! I'll take my helicopter up${over}.`, run: () => { laHeliRide.asked = tour || 'any'; return laErrand('penthouse', false, false, null, 'downtown:helicopter'); } };
     }

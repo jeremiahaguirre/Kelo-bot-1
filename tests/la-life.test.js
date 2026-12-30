@@ -521,6 +521,17 @@ describe('LA: a run asked for ends once he is there, however he got there', () =
   });
 });
 
+describe('LA: what he was asked to do somewhere goes with the errand', () => {
+  it('asked on his way to something else, he does what was asked, not something of the place\'s own', async () => {
+    const ctx = setup();
+    runInCtx(ctx, `globalThis.ran = []; LA_ACTIVITIES.length = 0; for (const k of ['cafe:sit', 'cafe:asked', 'cafe:read']) LA_ACTIVITIES.push({ key: k, place: 'cafe', weight: () => 1, run: async () => { ran.push(k); return true; } });
+      laLifeNow.at = 'cafe'; laLifeNow.running = true; laErrand('cafe', false, false, null, 'cafe:asked'); laLifeNow.meant = 'pier:lemonade'; laLifeNow.running = false; Math.random = () => 0; laErrandRunAll();`);
+    for (let i = 0; i < 30 && !runInCtx(ctx, `ran.length`); i++) await tick();
+    assert.equal(runInCtx(ctx, `ran[0]`), 'cafe:asked');
+    runInCtx(ctx, `laLifeNow.stop = true; laTrip.phase = 'home';`);
+  });
+});
+
 describe('LA activity and station arrival accounting', () => {
   it('does not count a blocked day as six visits or start the ride home', async () => {
     const ctx = setup();

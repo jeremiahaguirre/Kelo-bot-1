@@ -106,7 +106,7 @@ describe('its tours over LA', () => {
 
 describe('whose it is, and when he flies', () => {
   const make = o => new Function('o', `const THREE = { Vector3: class {}, Quaternion: class {}, Euler: class {} }, LA_BUILDERS = [], state = o.state, laTrip = {}, laWorld = o.world; let rainShown = o.rain || 0, asked = null; const laLifeNow = {};
-    const laPenthouseOwned = () => o.owned, worldNow = () => ({ hour: o.hour }), laState = () => ({}), laErrandWhere = () => o.where, laErrand = id => (asked = id), laDoingNow = () => "I'm at the pier.", laM = v => v * 1.6;
+    const laPenthouseOwned = () => o.owned, worldNow = () => ({ hour: o.hour }), laState = () => ({}), laErrandWhere = () => o.where, laErrand = (id, kuber, foot, word, act) => { laLifeNow.meant = act; return (asked = id); }, laDoingNow = () => "I'm at the pier.", laM = v => v * 1.6;
     ${js('lahelitour.js')}\n${js('lahelitrip.js')}\nreturn { w: () => laHeliWeight(laWorld), ask: laHeliAsk, ride: laHeliRide, asked: () => asked, meant: () => laLifeNow.meant };`)({ state: { health: 90 }, hour: 14, where: 'now', owned: true, world: { heli: {}, penthouse: { padWay: () => [] } }, ...o });
   it('only with the penthouse his, with a way up, dry, and not in the small hours', () => {
     assert.ok(make({}).w() > 0); for (const o of [{ owned: false }, { hour: 3 }, { rain: 0.5 }, { world: { heli: {}, penthouse: {} } }, { world: { penthouse: { padWay() {} } } }, { state: { health: 20 } }]) assert.equal(make(o).w(), 0, JSON.stringify(o));

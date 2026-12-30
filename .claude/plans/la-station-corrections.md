@@ -23,3 +23,12 @@ The station's look is approved but for the roof. Picture: `.claude/plans/la-stat
 Rain must not fall into the hall (the closed roof's cover over the bent glass stays, but not seen as a lip: glass panes in the grid there). Measured against the drawing's viewpoint as before. He sees drawing and game of the roof alone, large, before anything else is offered.
 Then, same machine: the train's slanted nose as drawn (told him; it changes the train at home too), more rugged mountains, glass and shrubs at the front stair, the footbridge's lifts, frame time before the station level with main.
 Owner: LA station #4, the NEXT free slot, before all others.
+
+### His own words on the roof, right after (2026-12-30). THEY LEAD over the seven points where the two differ
+"The la train station roof should look rectangular from the top, have that solid front part and the rest tinted glass panels"
+- **From above the whole roof is ONE rectangle**: four straight edges, four square corners, no curve, no notch, no tongue, no second outline. The sweep up to the peak stays (seen from the side), the outline from the top is a rectangle. It covers the hall and reaches out over the bent glass to the peak, as wide in the south as in the north.
+- **The solid front part**: a closed band along the street side, the whole length from the low north end to the peak, thick pale edge, plain light grey underside, as drawn.
+- **All the rest is tinted glass panels**: large panes in a frame of strong beams on the same surface as the solid part, over the hall too, not only over the corner. Tinted (grey violet to bronze, as the drawing's panes and hall), one sees sky and light through them; by night the hall's lamps shine through. No open slats: glass, so no rain comes in.
+- The bent glass wall below stays bent (his correction of sheet 1); it ends under the frame, without a lip.
+- To mind: sun through the roof throws the beams' shadows on the hall's floor (that is right, no glare); the lens above the roof or in the hall sees through the panes without flicker; birds, Kelo's solid check, the platform's roof beside it; frame time (one glass material, few meshes).
+- Pictures for him: straight from above first, then the drawing's viewpoint beside the drawing, from the hall looking up, evening and night.

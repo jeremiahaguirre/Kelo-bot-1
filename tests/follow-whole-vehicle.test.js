@@ -49,3 +49,10 @@ it('small steering does not swing the view, a bend is followed softly, and the p
   g.yaw += 1; g.dist *= 1.5; ctx.fcamState.lastUserOrbitAt = ctx.t; const held = go(3).yaw; assert.ok(Math.abs(ctx.fcamWrapAngle(held - y0 - Math.PI / 2 - 1)) < 0.02, 'left where he turned it'); go(6); assert.ok(Math.abs(ctx.fcamWrapAngle(g.yaw - y0 - Math.PI / 2)) < 0.03, 'then back behind'); assert.ok(ctx.fcamRig.zoom > 1.2, 'his zoom stays');
 });
 it('there is one rule and no list of vehicles in it', () => { assert.ok(!/preset|kind ===? '(?!forklift)/i.test(src.replace(/\/\/.*$/gm, ''))); });
+it('the forklift inside the Workshop, driven without state.riding: found by his clip while he drives, whole from behind and never from the ceiling', () => {
+  const { ctx, scene, car, box, go, seen } = world(); ctx.state.riding = null; ctx.state.vehicles[0].kind = 'forklift'; car.clear(); car.add(box(5.3, 3.8, 2.3)); scene.updateMatrixWorld(true);
+  ctx.keloClip = { cur: { A: { name: 'drive' }, phase: 'in' } }; ctx.forkliftBusy = true; assert.equal(ctx.fcamRigStep(1 / 30), false, 'still climbing up');
+  ctx.keloClip.cur.phase = 'loop'; const free = { ...go(6) }; assert.ok(seen(car) <= 1.0, seen(car).toFixed(2)); assert.ok(Math.abs(ctx.fcamWrapAngle(free.yaw + Math.PI / 2)) < 0.02); assert.ok(free.dist < 9, 'nearer than out of doors: ' + free.dist.toFixed(1));
+  ctx.fcamCast = (o, d, near, far) => (Math.asin(d.y) < 1 ? 3 : far); const g = go(8); assert.ok(g.pitch < 0.85, 'with no room behind it: ' + g.pitch.toFixed(2));
+  ctx.forkliftBusy = false; assert.equal(ctx.fcamRigStep(1 / 30), false);
+});

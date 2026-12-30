@@ -1,4 +1,4 @@
-# fix/la-studio2 (LA studio #6; go on as LA studio #7), has fix/la-surfaces3 7bb357b5a in it. No pull request, no AI lines
+# fix/la-studio2 (LA studio #6; go on as LA studio #7), has fix/la-surfaces3 80745d4b2 in it. No pull request, no AI lines
 | point of the order | state |
 |---|---|
 | 1 join with fix/la-surfaces3 | DONE, no conflict |
@@ -7,6 +7,16 @@
 | 4 the coordinator's points on sheet 1 | halls no brighter by night or on Low (laHousesFrame divides by the exposure). NOT done: floors, brick flat; plan below |
 | 5 frame time | NOT measured since the new fronts; nothing saved yet (gate still 8 meshes). perf-houses.cjs |
 | 6 BUG-738, 7 insides behind the five shop fronts, 8 small points | NOT begun |
+
+## Measured by LA studio #6
+| what | result |
+|---|---|
+| affected tests against fcdaad9 (before the second join and the last change to the letters) | 465 files, 1 test fails: graphics-level-names, scripts/cam-cabs.cjs does not call levelOf; neither that script nor the test was changed here since fcdaad9 or between d027969f and fcdaad9: not from this work |
+| after them | the 58 LA, studio, surface, shader and solid test files again: only that same one fails; tests/studio-lot.test.js 10 of 10 |
+| his ways (walklot.js, Low) | stage2, casting, costume, backlot: there, 0.00 off, 0 faults, 0 page errors (last code); all five houses in and out, 0 faults (on a98aaa6) |
+| build:site, smoke | 174 models, 0 page errors |
+NOT done: frame time (casting is 59 000 triangles, 33 000 of them its upper rooms; a stage's front 8 900), a real graphics card, a whole audition through the new front, live's save on this code, build:web, the swap seen on the way from the station, Low by day.
+Seen, not cured: the white specks before the walls in the evening and at night (point 8); a horizontal seam where the casting offices' plain ground floor meets the upper storey's warmer plaster on the east side.
 
 ## How the outsides work (js/lastudiolot.js laFaceMats, laFaceAdd, laFaceTick, laFaceIn, laYardAdd)
 - W.studio.faces: { file, shop, plain }; the model takes the plain groups' place beyond 150 u or out of the picture, as the gate does. Part Front goes to the shop's group, part Roof into the building's roof group (away while one looks in).

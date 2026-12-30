@@ -1830,6 +1830,7 @@ function fireflyPlace(i) {
     // 5. Rain puddles along Main Street (open street, clear of every building; js/weather.js scatters the rest)
     puddleGroup = new THREE.Group();
     const pudMat = new THREE.MeshStandardMaterial({ color: 0x64748b, roughness: 0.06, metalness: 0.35, envMapIntensity: 1.4, transparent: true, opacity: 0, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
+    if (typeof puddleOutline === 'function') puddleOutline(pudMat);
     if (typeof materialReflections === 'function') pudMat.envMap = materialReflections();
     const pudGeo = new THREE.CircleGeometry(1, 14).rotateX(-Math.PI / 2);
     [[0, -10, 1.3], [-10, -6.5, 1.6], [10, -7, 1.2], [-18, -7, 1.4], [-14, -8.5, 1.2]].forEach(([px, pz, r]) => {
@@ -1920,13 +1921,16 @@ function fireflyPlace(i) {
 
     // Rain puddles & wet sheen
     if (puddleGroup) {
-      const wantPud = raining ? 0.48 : 0;
-      puddleGroup.userData.mat.opacity += (wantPud - puddleGroup.userData.mat.opacity) * 0.04;
+      // (they fill and dry with the ground, js/weather.js: they went as soon as the rain stopped)
+      const wetNow = typeof wetShown === 'number' ? wetShown : raining ? 1 : 0;
+      puddleGroup.userData.mat.opacity = Math.min(1, wetNow * 1.4) * 0.6; if (puddleGroup.userData.mat.userData.fill) puddleGroup.userData.mat.userData.fill.value = wetNow;
       puddleGroup.visible = puddleGroup.userData.mat.opacity > 0.01;
     }
     roadMats.forEach(r => {
-      const targetR = raining ? Math.min(r.baseR, 0.22) : r.baseR;
-      const targetEnv = raining ? Math.max(r.baseEnv, 1.35) : r.baseEnv;
+      // (the shaders wet the road by themselves, js/matterstate.js; at 0.22 with that on top it threw the sun back like glass. Low has only this)
+      const wetHere = raining && !(typeof matterWets === 'function' && matterWets());
+      const targetR = wetHere ? Math.min(r.baseR, 0.7) : r.baseR;
+      const targetEnv = wetHere ? Math.max(r.baseEnv, 1.1) : r.baseEnv;
       r.m.roughness += (targetR - r.m.roughness) * 0.05;
       r.m.envMapIntensity += (targetEnv - (r.m.envMapIntensity || 1)) * 0.05;
     });

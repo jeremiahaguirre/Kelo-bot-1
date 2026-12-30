@@ -192,7 +192,7 @@ function laLookGrassY(W, x, z, lawns, blocks) {
     }
 
 const laLookM4 = new THREE.Matrix4(), laLookQ = new THREE.Quaternion(), laLookS = new THREE.Vector3(), laLookP = new THREE.Vector3(), laLookUp = new THREE.Vector3(0, 1, 0), laLookC = new THREE.Color();
-const LA_LOOK_LAWN = new THREE.Color(0x6f9a46), LA_LOOK_HILL = new THREE.Color(0x6e8644);
+const LA_LOOK_LAWN = new THREE.Color(0x6b7e47), LA_LOOK_HILL = new THREE.Color(0x6e8644);
 // (no allocation in the frame: one reused context, reused near-lists and spheres, a numeric key)
 const laLookRingCtx = { W: null, L: null, tx: 0, tz: 0, R: 0, Ri: 0, ox: 0, oz: 0, flowerChance: 0, k: 0, kf: 0, lawns: [], blocks: [] };
 function laLookNear(list, out, tx, tz, R) {
@@ -499,9 +499,9 @@ function laLookFlagFrame(W, t) {
 
 // --- Rain: wet streets and puddles, from the weather's own wetness (weather.js wetShown: it wets with the
 // rain and dries slowly after); the home town's roads do the same (realism.js) ------------------------
-// wet: [roughness factor, env intensity, colour kept]. Wet asphalt darkens and takes a soft sheen; it is not a
-// mirror (at 0.2 the photo's relief showed as long dark streaks down every lane)
-const LA_LOOK_WET = { asphalt: [0.5, 1.15, 0.72], sidewalk: [0.55, 1.05, 0.8], promenade: [0.55, 1.05, 0.8], concrete: [0.6, 1.0, 0.82], concreteDark: [0.6, 1.0, 0.82], curb: [0.6, 1.0, 0.82] };
+// wet: [roughness, env intensity, colour kept], on Low only: on the others the shaders wet every thing by themselves (js/matterstate.js), and
+// with this on top the streets were wetted twice and threw the sun back like glass
+const LA_LOOK_WET = { asphalt: [0.72, 1.05, 0.6], sidewalk: [0.7, 1.0, 0.72], promenade: [0.7, 1.0, 0.72], concrete: [0.72, 1.0, 0.74], concreteDark: [0.72, 1.0, 0.74], curb: [0.72, 1.0, 0.74] };
 const LA_LOOK_WET_KEYS = Object.keys(LA_LOOK_WET);
 function laLookPuddles(W) {
       const S = W.streets;
@@ -518,6 +518,7 @@ function laLookPuddles(W) {
       if (!spots.length) return;
       const mat = new THREE.MeshStandardMaterial({ color: 0x2c333d, roughness: 0.02, metalness: 0.45, envMapIntensity: 2.0, transparent: true, opacity: 0, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 });
       if (typeof materialReflections === 'function') mat.envMap = materialReflections();
+      puddleOutline(mat);
       const geo = new THREE.CircleGeometry(1, 14).rotateX(-Math.PI / 2);
       const m = new THREE.InstancedMesh(geo, mat, spots.length);
       spots.forEach(([x, z, r], i) => {
@@ -552,16 +553,18 @@ function laLookWetRestore(W) {
 function laLookWetFrame(W) {
       const wet = typeof wetShown !== 'undefined' ? wetShown : 0, M = laMaterials(), L = W.laLook;
       if (!L.dry) { L.dry = {}; LA_LOOK_WET_KEYS.forEach(k => { if (M[k]) L.dry[k] = [M[k].roughness, M[k].envMapIntensity, M[k].color.clone()]; }); }
-      if (Math.abs(wet - (L.wetAt === undefined ? -1 : L.wetAt)) < 0.004) return;
-      L.wetAt = wet;
+      const own = typeof matterWets === 'function' && matterWets(), at = wet + (own ? 10 : 0);
+      if (Math.abs(at - (L.wetAt === undefined ? -1 : L.wetAt)) < 0.004) return;
+      L.wetAt = at;
       for (let i = 0; i < LA_LOOK_WET_KEYS.length; i++) {
         const k = LA_LOOK_WET_KEYS[i], m = M[k], d = L.dry[k], w = LA_LOOK_WET[k];
         if (!m || !d) continue;
-        m.roughness = d[0] + (Math.min(w[0], d[0]) - d[0]) * wet;
-        m.envMapIntensity = d[1] + (Math.max(w[1], d[1]) - d[1]) * wet;
-        m.color.copy(d[2]).multiplyScalar(1 - (1 - w[2]) * wet);
+        const q = own ? 0 : wet;
+        m.roughness = d[0] + (Math.min(w[0], d[0]) - d[0]) * q;
+        m.envMapIntensity = d[1] + (Math.max(w[1], d[1]) - d[1]) * q;
+        m.color.copy(d[2]).multiplyScalar(1 - (1 - w[2]) * q);
       }
-      if (L.puddles) { L.puddles.material.opacity = Math.max(0, wet - 0.25) / 0.75 * 0.8; L.puddles.visible = L.puddles.material.opacity > 0.01; }
+      if (L.puddles) { L.puddles.material.opacity = Math.min(1, Math.max(0, wet - 0.2) / 0.5) * 0.8; if (L.puddles.material.userData.fill) L.puddles.material.userData.fill.value = wet; L.puddles.visible = L.puddles.material.opacity > 0.01; }
     }
 
 // --- The graphics level changes while he is in LA: LA follows (the photo sets on or off, the terrain's blend,

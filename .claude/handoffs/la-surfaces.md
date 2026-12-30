@@ -88,5 +88,17 @@ Low and High are one copy per order, so good to some 3 %. Low still has 16 and 4
 - **Trial join with fix/smooth-play4 09cd03ae9** (made before the merge of la-studio, not pushed): two conflicts. js/shaderwarm.js: keep `pictureArrived(texture)` as first line of shaderWarmHandOver and `pictureStandIn(...)` before `came`, everything else theirs. scripts/perf-same.cjs: theirs. 26 tests pass; the real trip with every cc0 picture failing twice: none missing when the black lifts; 16 s late: only the surf's foam still missing.
 - fix/la-days2 fd8b875 also touches the shadow's box in LA rooms (laShadowRoom): at the join check Sunset Threads and Bright Byte at 10:00.
 
-### Next
-Points 7 and 8 of the task. Seen already: the park's grass glows green at night (Medium). Wet: js/matterstate.js multiplies every roughness by 0.45, so rough things mirror.
+## After READY 3 (LA surfaces #5): points 7 and 8, part done
+- **Wet** (point 8): `MATTER.soaked` (js/matterstate.js): what soaks water up keeps 78 % of its roughness and only darkens; paint, metal and smooth floors mirror as before. `matterWets()`: where the shaders wet things, LA's own table (js/lalook.js LA_LOOK_WET), the home roads (js/realism.js) and the ground (js/look.js, js/weather.js) no longer make them smoother on top; Low keeps the table, now 0.7 and up. Puddles, all three kinds: `puddleOutline` (js/weather.js), an uneven soft edge of their own; Main Street's stay after the rain and dry with the ground. Seen wet with the sun out on High: LA street, lot, lane, park at 16:48, home town, path, field, house in rain at 17 h. NOT seen: Low and Medium in the wet, the towers' panes in falling rain. tests/wet-ground.test.js.
+- **Materials** (point 7), High, 13 h and mostly 21 h: looked at Casa Luz, stage walls on three sides, boardwalk, beach, sea edge, pier deck, park, Pacific Surf, studio gate, back walls of cafe and bank. Cured: the park's lawn (neon by day, glowing by night), Casa Luz's tiles and arches (flat orange-red), the stages' names and numbers (glowing white plates, one across a pilaster: `laWallPaint`, js/lastudio.js). Nothing else broken was seen there.
+- NOT looked at close: awnings, painted metal, the offices' front, ice cream, arcade, beach gear and bike shops, evening of all these. Known: plaza's round shrubs are faceted; the backlot's three plain stand-in fronts (blue, red, brown boxes) show from near when the lens gets there before the film set has loaded (js/lastudiolot.js, LA studio's).
+- Fireflies fly over LA at night (js/ambience.js: LA counts as summer): not touched.
+- No frame times were taken after READY 3; the changes are a few numbers in shaders and the puddles' outline.
+- Tools: `scripts/la-live.cjs` for pictures; wet: eval `setInterval(()=>{wetShown=1},20)`; `await laStreetRooms(laWorld)` puts the film sets in.
+- **Palm trunk's seam** (seen by the coordinator on sheet 4): on the last of the model's nine sides the picture ran back from 0.94 to 0.06: `natureRoundUV` (js/naturemodels.js), with a test; the scars are spread round the trunk. Looked at from two sides. The sheet still shows the old trunk.
+
+### For the next machine (coordinator, 2026-12-30)
+1. The studio lot's outsides (stage walls, pipes, lamps, casting offices, gate) are LA studio #6's (fix/la-studio2, merges 7bb357b5a). The stages' painted names (`laWallPaint`, js/lastudio.js) were done here after 7bb357b5a: theirs to take or replace.
+2. Go on with point 7 outside the lot (list above), then the wet on Low and Medium and in falling rain.
+3. Then the join with fix/la-station 75174352 (conflicts js/lacity.js, .gitignore; and `LA_TRACKS` and the plants' keep-out beside its hill), looking at fix/la-days2 fd8b875's shadow lines (Sunset Threads, Bright Byte at 10:00). `laTownJoin` joins `castWall` too: look at the new tunnel with it.
+4. Frame times again at the end (last ones: READY 3).

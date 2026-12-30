@@ -1148,12 +1148,12 @@ function* laBuildPark(W) {
       const M = laMaterials(), L = laLot('park'), g = new THREE.Group();
       g.name = 'la-park';
       const z1 = laSheet(0, 1488).z, d = z1 - L.z0, cz = (L.z0 + z1) / 2;
-      const turf = new THREE.MeshStandardMaterial({ color: 0x79a84e, roughness: 0.96 }), path = laFloor('concrete', { size: null, color: 0xd6cfc2 }), sandP = laFloor('sand');
+      const turf = new THREE.MeshStandardMaterial({ color: 0x74894f, roughness: 0.96 }), path = laFloor('concrete', { size: null, color: 0xd6cfc2 }), sandP = laFloor('sand');
       if (typeof finishMaterial === 'function') {   // (every level: the drawn finish; photo sets only Medium/High)
         finishMaterial(turf, 'leaf');
       }
       turf.userData.laTile = 6;
-      if (!(typeof laLookLawn === 'function' && laLookLawn(W, g, L.w, 0.14, d, L.cx, 0.07, cz, 0x79a84e))) laBox(g, L.w, 0.14, d, turf, L.cx, 0.07, cz, { shadow: false });
+      if (!(typeof laLookLawn === 'function' && laLookLawn(W, g, L.w, 0.14, d, L.cx, 0.07, cz, 0x74894f))) laBox(g, L.w, 0.14, d, turf, L.cx, 0.07, cz, { shadow: false });
       yield;
       // meandering paths (gentle curves as short straight pieces)
       const curve = (pts, w = 3.2) => { const c = new THREE.CatmullRomCurve3(pts.map(([x, z]) => new THREE.Vector3(L.x0 + x, 0.16, L.z0 + z))); const P = c.getSpacedPoints(40); for (let i = 1; i < P.length; i++) { const a = P[i - 1], b = P[i], l = Math.hypot(b.x - a.x, b.z - a.z) + 0.2; laBox(g, l, 0.04, w, path, (a.x + b.x) / 2, 0.16, (a.z + b.z) / 2, { ry: Math.atan2(-(b.z - a.z), b.x - a.x), shadow: false }); } };

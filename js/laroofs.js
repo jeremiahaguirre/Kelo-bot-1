@@ -60,7 +60,7 @@ function laRoofPiece(parent, name, x, y, z, ry = 0, long = 1) {
       P.forEach(({ geo, mat }) => {
         const m = new THREE.Mesh(geo.clone(), M[LA_ROOF_PARTS[mat]] || M.roofCase);
         m.position.set(x, y, z); m.rotation.y = ry; m.scale.set(LA_U * long, LA_U, LA_U);
-        m.castShadow = LA_ROOF_PARTS[mat] === 'roofCase' || mat === 'skin' || mat === 'dome';   // (all of one material alike, or it is two draws) m.receiveShadow = true;
+        m.castShadow = LA_ROOF_PARTS[mat] === 'roofCase' || mat === 'skin' || mat === 'dome'; m.receiveShadow = true;   // (all of one material alike, or it is two draws)
         parent.add(m);
       });
       return true;

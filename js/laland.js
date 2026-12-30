@@ -30,7 +30,8 @@ function laLandRise(x, z) {
 function laLandColour(c, x, y, z) {
       const n = laLandNoise(x / 46, z / 46), s = laLandNoise(x / 120 + 40, z / 120);
       c.setHex(LA_LAND.tan); laLandTmp.setHex(LA_LAND.sage); c.lerp(laLandTmp, laLandStep(0.5, 0.8, s) * 0.7);
-      return c.offsetHSL(0, 0, (n - 0.5) * 0.09);
+      // (lighter or darker by so much: under half lightness that is every part times the same, without the way through HSL and back)
+      return c.multiplyScalar(1 + (n - 0.5) * 0.18 / (Math.max(c.r, c.g, c.b) + Math.min(c.r, c.g, c.b)));
     }
 const laLandTmp = new THREE.Color();
 

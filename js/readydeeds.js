@@ -190,24 +190,30 @@ function easyBook() {
     }
 // One long rest on his sofa of an evening, twice as long as by the water
 function easySitMs(seat) { return seat === 'home' && easyEvening() ? EASY_SOFA_MS : EASY_SIT_MS; }
+function easySat() { return Date.now() - takingEasy.since + takingEasy.spent; }
+const EASY_IDEAS = 3, EASY_BACK_MS = 3 * 60000;
 function easyBed() {
       if (typeof earlyNightDue !== 'function' || !earlyNightDue()) return false;
       goToSleep('An Early Night', 'bed', typeof farmHouseBed === 'function' ? farmHouseBed() : null);
       return true;
     }
 function takeItEasy(all = false) {
-      if ((typeof hasLLMKey === 'function' && hasLLMKey()) || typeof pbSubjects !== 'function' || (!all && pbSubjects().length)) return false;
+      if ((typeof hasLLMKey === 'function' && hasLLMKey()) || typeof pbSubjects !== 'function') return false;
+      // (seated, he sits it out till a few ideas have come together: each one that had rested long enough called him up by itself, a minute's walk there and back to the water
+      // for twenty seconds, five times after eleven at night)
+      const open = all ? 0 : pbSubjects().length;
+      if (open && !(takingEasy.on && open < EASY_IDEAS && easySat() < easySitMs(takingEasy.seat))) return false;
       if (easyRead() || easyWork()) return true;
       if (takingEasy.on) {
         // (not longer than twenty minutes of his day on the one spot: then a chair in the cafe for a while. One evening he sat by the water for three quarters of an hour)
-        if (Date.now() - takingEasy.since + takingEasy.spent < easySitMs(takingEasy.seat)) return true;
+        if (easySat() < easySitMs(takingEasy.seat)) return true;
         takingEasy.on = false; takingEasy.spent = 0; takingEasy.left = takingEasy.seat; state.microPose = 'normal';
       }
       if (typeof interiorVisitNow !== 'undefined' && interiorVisitNow && !interiorVisitNow.leaving) return true;   // (he sits already)
       if (easyBook()) return true;
       // (something small called him up from it: back to the same seat for the rest of his time there, not on to the next. He went to and fro between the lake and the
       // sofa 21 times of an evening)
-      const again = takingEasy.spent > 0 && Date.now() - takingEasy.up < 10 * 60000 && !(takingEasy.seat === 'lake' && (isRaining() || lakeFrozen()));
+      const again = takingEasy.spent > 0 && Date.now() - takingEasy.up < EASY_BACK_MS && !(takingEasy.seat === 'lake' && (isRaining() || lakeFrozen()));
       if (!again) takingEasy.spent = 0;
       // (every seat has had him within three hours: to bed, if it is night and he has not been)
       if (!again && ['lake', 'cafe', 'home'].every(s => pursuitResting('easy:' + s) || (s !== 'home' && easyEvening())) && easyBed()) return true;

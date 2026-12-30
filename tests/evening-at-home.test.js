@@ -41,6 +41,12 @@ test('holes and heaps higher than a step are circles on his way on foot; not the
 });
 test('in the rain: a whole umbrella near its shelf, never the torn one or the one for the beach', async () => {
   const r = await js(`const S = TOWN_LOCATIONS.storehouse, at = (n, d) => { ownedItemNames = () => n; state.botPos = { x: S.x + d, z: S.z }; return rainUmbrella(); };
-    return [at(['A torn umbrella', 'Striped beach umbrella'], 5), at(['A torn umbrella', 'A red umbrella'], 5), at(['A red umbrella'], 120)];`);
+    return [at(['A torn umbrella', 'A broken umbrella', 'Striped beach umbrella'], 5), at(['A torn umbrella', 'A red umbrella'], 5), at(['A red umbrella'], 120)];`);
   assert.deepEqual(r, [null, 'A red umbrella', null]);
+});
+test('seated he sits it out till three ideas have come together, or his time is up; standing he goes for the first', async () => {
+  const r = await js(`let n = 0; hasLLMKey = () => false; pbSubjects = () => Array(n).fill({}); easyRead = () => false; easyWork = () => false; worldNow = () => ({ hour: 15, isNight: false, season: 'Summer' });
+    const at = (on, k, min) => { n = k; Object.assign(takingEasy, { on, since: Date.now() - min * 60000, spent: 0, seat: 'lake' }); return takeItEasy(); };
+    return [at(true, 0, 2), at(true, 1, 2), at(true, 2, 2), at(true, 3, 2), at(true, 1, 11), at(false, 1, 0)];`);
+  assert.deepEqual(r, [true, true, true, false, false, false]);
 });

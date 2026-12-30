@@ -270,12 +270,15 @@ function articRoute(v, A, from, goal, opts = {}) { return articAtOnce(articRoute
 let articRouteSlow = (v, A, from, goal, opts = {}) => articInSlices(articRouteJob(v, A, from, goal, opts));
 const ARTIC_SLICE_MS = 6;
 function articAtOnce(job) { let q; do { q = job.next(); } while (!q.done); return q.value; }
-async function articInSlices(job) {
+// (most: ms he looks at the longest; nothing found by then: none)
+async function articInSlices(job, most = Infinity) {
+      const began = performance.now();
       for (;;) {
         const t0 = performance.now();
         let q;
         do { q = job.next(); } while (!q.done && performance.now() - t0 < ARTIC_SLICE_MS);
         if (q.done) return q.value;
+        if (performance.now() - began > most) return [];
         await new Promise(done => (typeof requestAnimationFrame === 'function' && !(typeof document !== 'undefined' && document.hidden) ? requestAnimationFrame(() => done()) : setTimeout(done, 16)));
       }
     }
@@ -693,8 +696,8 @@ async function articLookAlong(way) {
       }
       return same;
     }
-async function articWayLooked(plan) {
-      for (let n = 0; n < LL_LOOKS_AGAIN; n++) { const way = await articInSlices(plan()); if (!way.length || await articLookAlong(way)) return way; }
+async function articWayLooked(plan, most) {
+      for (let n = 0; n < LL_LOOKS_AGAIN; n++) { const way = await articInSlices(plan(), most); if (!way.length || await articLookAlong(way)) return way; }
       return [];
     }
 // Loaded where this place has it (q: { spot, face }), does it get on toward dest? (Far off it has the road: then only out of there)
@@ -795,7 +798,7 @@ async function articShunt(v, before) {
     }
 // How long he looks for a way back out before he looks for one to turn on, how long from one place, and how long in all for one place to go to while nothing has
 // moved (`none`: then he may look again): he sat in it for a quarter of an hour, and his card said "Parking the low-loader"
-const ARTIC_SEEK = { back: 20000, all: 60000, sum: 120000, none: 300000 };   // ms
+const ARTIC_SEEK = { back: 20000, turn: 100000, all: 60000, sum: 120000, none: 300000 };   // ms
 let articSought = null;
 function articSoughtFor(v, goal) {
       const key = [v.id, ...[goal.x, goal.z, goal.h || 0].map(q => Math.round(q * 4)), typeof obstacleSignature === 'function' ? obstacleSignature() : '', (state.vehicles || []).map(q => (q.id === v.id ? '' : `${Math.round(q.x)},${Math.round(q.z)}`)).join('|')].join(), now = performance.now();
@@ -828,7 +831,13 @@ async function articOver(v, A, from, goal) {
     }
 // (whole: the ways by the roads are not asked, it has just been held on one)
 // on: units it drives straight on past the pose (a run-in's via)
-async function articWholeWay(v, A, to, rotY, whole = false, on = 0) {
+// (a long look: the card says he is at it, not that he drives)
+const ARTIC_THINKS = { after: 4000, card: 'Working out a way for the low-loader' };
+async function articWholeWay(v, ...a) {
+      const title = state.moodTitle, t = setTimeout(() => { if (state.riding === v.id && state.moodTitle === title) state.moodTitle = ARTIC_THINKS.card; }, ARTIC_THINKS.after);
+      try { return await articWholeWayRun(v, ...a); } finally { clearTimeout(t); if (state.moodTitle === ARTIC_THINKS.card) state.moodTitle = title; }
+    }
+async function articWholeWayRun(v, A, to, rotY, whole = false, on = 0) {
       const from = { x: state.botPos.x, z: state.botPos.z, h: state.botRotY }, posed = Number.isFinite(rotY), goal = { x: to.x, z: to.z }, D = Math.hypot(to.x - from.x, to.z - from.z);
       if (D < 6) return null;
       if (posed) { goal.h = rotY + Math.PI / 2; goal.on = on; const r = await articRouteSlow(v, A, from, goal, { extra: drvState.articSolo === v.id && drvState.articMet || [] }); if (r.length && !r.tight) return r; }
@@ -870,7 +879,7 @@ async function articWholeWay(v, A, to, rotY, whole = false, on = 0) {
           const b = performance.now() - t0 < ARTIC_SEEK.all && back.filter(q => q.d - ARTIC_TURN.step < q.free - 1).sort((p, q) => p.d - q.d)[0];
           if (!turned && (!b || performance.now() - t0 > ARTIC_SEEK.back) && !(way.joined && !way.joined(from))) {
             turned = true;
-            const on = await articWayLooked(() => articWayJob(v, A, from, { ...goal, shunt: true }, route, room1));
+            const on = await articWayLooked(() => articWayJob(v, A, from, { ...goal, shunt: true }, route, room1), ARTIC_SEEK.turn);
             if (on.length) sought();
             if (on.before) {
               state.moodTitle = `Turning the ${name} round`; state.speechBubble = 'There is no way on ahead. Back, forward and back again: I\'ll turn the rig round.';
@@ -883,7 +892,7 @@ async function articWholeWay(v, A, to, rotY, whole = false, on = 0) {
           b.d += ARTIC_TURN.step;
           // (what shuts the way shuts it from there too: each such look took four seconds, and with the road shut there were thirty before he waited, BUG-657)
           if (way.joined && !way.joined(p)) continue;
-          const on = await articInSlices(articWayJob(v, A, p, goal, route, room1, B));
+          const on = await articInSlices(articWayJob(v, A, p, goal, route, room1, B), ARTIC_SEEK.back);
           if (!on.length || !(await articLookAlong(on))) continue;
           if (typeof maintNote === 'function') maintNote('artic-back', { by: Math.round(p.d), straight: b.W.from >= 0 });
           const cut = b.W.filter(q => q.d <= p.d); cut.from = b.W.from; sought();

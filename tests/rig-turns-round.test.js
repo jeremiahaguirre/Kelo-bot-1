@@ -33,7 +33,7 @@ describe('in the seat', () => {
   // the same street, as articWholeWay meets it: no tracks, a trailer in line behind it
   const SEAT = `${RIG} ${YARD} articRoom = () => room; drvBadGround = () => false; articLookAlong = async () => true; articRouteSlow = async () => []; requestAnimationFrame = f => setTimeout(f, 0); state.vehicles = [V]; state.riding = 'rig'; state.botPos = { x: 45, z: 0 }; state.botRotY = Math.PI / 2; drvState.articTrail = null;
     U.llAxle = { x: 45 + (LL_KINGPIN - (LL_KINGPIN - LL_AXLE)) * LL_U, z: 0 }; findPath = () => { currentPathPartial = true; return [{ x: 44, z: 0 }]; }; state.moodTitle = 'Parking the low-loader at its bay'; const cards = []; const mn = maintNote; maintNote = (w, x) => { cards.push([w, state.moodTitle]); };`;
-  const seat = body => { const { run } = loadBundle(); return Promise.resolve(run(`(async () => { ${SEAT} ${body} })()`)).then(r => JSON.parse(JSON.stringify(r))); };
+  const seat = (body, real) => { const { run, ctx } = loadBundle(); if (real) Object.assign(ctx, { setTimeout, clearTimeout, performance: { now: () => Date.now() } }); return Promise.resolve(run(`(async () => { ${SEAT} ${body} })()`)).then(r => JSON.parse(JSON.stringify(r))); };
   it('the card says he looks for a way to turn, then that he turns, and after it what it said before', async () => {
     const r = await seat(`let drove = ''; tripReverse = async (v, to, s, own, way) => { drove = state.moodTitle; const q = way.at(1); state.botPos = { x: q.x, z: q.z }; state.botRotY = q.h; return true; };
       const w = await articWholeWay(V, LL_ARTIC, { x: -80, z: 0 }, Math.PI); return [Boolean(w && w.length), drove, cards.some(q => q[1] === 'Looking for a way to turn the low-loader'), state.moodTitle, Math.hypot(state.botPos.x - w.dense[0].x, state.botPos.z - w.dense[0].z)];`);
@@ -48,5 +48,13 @@ describe('in the seat', () => {
     const r = await seat(`const N = articSoughtFor(V, { x: -80, z: 0, h: Math.PI * 3 / 2 }); N.ms = ARTIC_SEEK.sum + 1; const j = articWayJob; let n = 0; articWayJob = function* (v, A, f, g, ...a) { if (g.shunt) n++; return yield* j(v, A, f, g, ...a); };
       state.botPos.x = 40; U.llAxle.x -= 5; return [await articWholeWay(V, LL_ARTIC, { x: -80, z: 0 }, Math.PI), n, ARTIC_SEEK.sum <= 180000];`);
     assert.deepEqual(r, [null, 0, true]);
+  });
+  it('a long look for the way: the card says so, and not after it', async () => {
+    const r = await seat(`ARTIC_THINKS.after = 20; let during = ''; articWayLooked = async () => { await new Promise(f => setTimeout(f, 60)); during = state.moodTitle; return [{ x: 0, z: 0 }]; }; await articWholeWay(V, LL_ARTIC, { x: -80, z: 0 }, Math.PI); return [during, state.moodTitle];`, true);
+    assert.deepEqual(r, ['Working out a way for the low-loader', 'Parking the low-loader at its bay']);
+  });
+  it('a look that takes too long is let go of', async () => {
+    const r = await seat(`let n = 0; const w = await articInSlices((function* () { for (;;) { n++; yield; } })(), 80); return [w.length, n > 0];`, true);
+    assert.deepEqual(r, [0, true]);
   });
 });

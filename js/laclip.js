@@ -25,7 +25,7 @@ function laClipTimeline(role) {
         const m = marks[b.mark] || marks[0];
         if (i > 0) {
           // (round what stands in the set, as he did: js/lastudio.js LA_SETS)
-          const from = marks.indexOf(at), to = marks.indexOf(m), V = typeof LA_SETS !== 'undefined' && LA_SETS[role.set] && LA_SETS[role.set].via, ways = V && from !== to && (from === 1 || to === 1) ? [{ x: V[(from === 1 ? to : from) === 0 ? 0 : 1][0], z: V[(from === 1 ? to : from) === 0 ? 0 : 1][1] }, m] : [m];
+          const from = marks.indexOf(at), to = marks.indexOf(m), V = typeof LA_SETS !== 'undefined' && LA_SETS[role.set] && LA_SETS[role.set].via, v = V && from !== to && (from !== 1 && to !== 1 ? V[2] : V[(from === 1 ? to : from) === 0 ? 0 : 1]), ways = v ? [{ x: v[0], z: v[1] }, m] : [m];
           for (const w of ways) { const dur = Math.hypot(w.x - at.x, w.z - at.z) / 1.6; out.push({ t0: t, t1: t + dur, kind: 'walk', from: at, to: w }); t += dur; at = w; }
         }
         out.push({ t0: t, t1: t + 3.2, kind: 'beat', at: m, act: b.act, line: b.line });

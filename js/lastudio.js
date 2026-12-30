@@ -1215,11 +1215,26 @@ function laDisposeObject(root) {
 const LA_FILM_LIGHT = { spot: 38, room: 26 };
 // The sets that are models (tools/blender/studio/set_*.py: metres, their origin the middle of the back wall's foot), each fetched when its shoot is
 // asked for and let go after the wrap. floor: what lies in it; via: the places he goes round the table by, to and from the middle mark (left, right);
-// hand: what he takes in a line (act -> its part, where its grip is, in the set); label: words on a thing (x, y, z, turn, width, height)
+// (the third: from the right mark back to the left one, where he must go round something); walls: the side flats' x, if not at 5 m;
+// hand: what he does in a line, by the act and its mark ('water0'; without a number it is the middle mark): a part he takes (where its grip is, in the
+// set), or hands: where they go on what stands there ({ l, r, move }); turn: how far he turns from the camera for it; pose: another way to stand;
+// moves: parts that move with a line (part -> its place, axis, how far or hide, with which lines); label: words on a thing (x, y, z, turn, width, height)
 const LA_SETS = {
   kitchen: { file: 'set-kitchen.glb', floor: { w: 10, d: 4.5, look: { size: [0.4, 0.4], color: 0xcfc6b0, check: 0x7d9c98 } }, via: [[-1.5, -14.5], [2.6, -14.5]],
     block: [[-0.44, 1.07, 0.6, 0.73, 2.27, 2.97], [0.75, 0.98, 0.7, 1.03, 2.5, 2.64]],
-    hand: { water: { part: 'Jug', at: [-0.07, 0.82, 2.44], pour: { spout: [0.15, 0.105, 0], to: [0.225, 0.79, 2.48], over: 0.1, tip: -1.1, r: 0.0055, color: 0xf6f3ea, fill: [0.768, 0.779, 0.074, 0.09], rest: [0.58, 0.735, 2.31] } }, paint: { part: 'Spoon', at: [0.44, 0.727, 2.44], pour: { spout: [-0.09, 0, 0], to: [0.225, 0.775, 2.48], tip: 0.9, stir: 0.03, arm: 'r', rest: [0.0, 0.735, 2.31] } }, machine: 'paint' }, label: [{ text: 'SUNNY CRUNCH', at: [0.8555, 0.986, 2.6055], ry: -0.2, w: 0.18, h: 0.038, bg: '#b02f25', fg: '#fff3cf' }] }
+    hand: { water: { part: 'Jug', at: [-0.07, 0.82, 2.44], pour: { spout: [0.15, 0.105, 0], to: [0.225, 0.79, 2.48], over: 0.1, tip: -1.1, r: 0.0055, color: 0xf6f3ea, fill: [0.768, 0.779, 0.074, 0.09], rest: [0.58, 0.735, 2.31] } }, paint: { part: 'Spoon', at: [0.44, 0.727, 2.44], pour: { spout: [-0.09, 0, 0], to: [0.225, 0.775, 2.48], tip: 0.9, stir: 0.03, arm: 'r', rest: [0.0, 0.735, 2.31] } }, machine: 'paint' }, label: [{ text: 'SUNNY CRUNCH', at: [0.8555, 0.986, 2.6055], ry: -0.2, w: 0.18, h: 0.038, bg: '#b02f25', fg: '#fff3cf' }] },
+  diner: { file: 'set-diner.glb', walls: [-4.35, 5], floor: { w: 9.35, x: 0.325, d: 4.5, look: { size: [0.4, 0.4], color: 0xe4ddcb, check: 0x2a2c31 } }, via: [[-2.4, -14.5], [4.0, -14.5], [0.6, -10.4]],
+    block: [[-1.15, 1.95, 0, 0.95, 2.36, 2.92], [-0.86, -0.5, 0.9, 1.43, 2.44, 2.8], [3.4, 5, 0, 1.1, 0.4, 2.4]],
+    hand: { water: { part: 'Pot', at: [-0.08, 1.004, 2.52], pour: { spout: [0.193, 0.068, 0], to: [0.225, 1.0, 2.5], over: 0.07, tip: -1.1, r: 0.004, color: 0x2a150b, fill: [0.937, 0.986, 0.034, 0.0365], rest: [0.6, 0.93, 2.42] } },
+      water0: { part: 'PotTable', at: [-2.76, 0.83, 3.42], ry: -Math.PI / 2, turn: -Math.PI / 2, pour: { spout: [0.193, 0.068, 0], to: [-2.76, 0.826, 3.79], over: 0.07, tip: -1.1, r: 0.004, color: 0x2a150b, fill: [0.763, 0.812, 0.034, 0.0365], rest: [-2.7, 0.755, 4.05] } }, inspect0: { pose: 'think', turn: 1.1 } } },
+  forest: { file: 'set-forest.glb', high: 5.1, via: [[-2.1, -13.8], [2.48, -15.8]], block: [[-3.8, -2.5, 0, 5, 2.5, 3.8], [-2.5, -1.88, 0, 0.8, 3.94, 4.54], [0.65, 1.8, 0, 1.1, 1.75, 2.7], [2.7, 3.7, 0, 5, 0.1, 1.1], [4, 5, 0, 5, 1.4, 2.6]],
+    hand: { inspect0: { turn: -2.13, pose: 'workMid', hands: { r: [-2.67, 1.3, 3.45], move: 'stroke' } },
+      paint0: { part: 'Pencil', at: [-2.2, 0.785, 4.27], ry: Math.PI, pour: { spout: [-0.071, 0, 0], to: [-2.265, 0.782, 4.2], tip: 0.9, write: [0.09, 0.02], rest: [-2.03, 0.785, 4.14] } },
+      water1: { part: 'Dipper', at: [0.825, 0.706, 2.06], ry: -0.34, turn: 0.95, pour: { ry: -0.908, spout: [0.229, 0, 0], to: [0.72, 0.68, 2.4], over: 0.08, tip: -1, r: 0.004, color: 0x9fd2d4, fill: [0.615, 0.668, 0.036, 0.0385] } } } },
+  noir: { file: 'set-noir.glb', via: [[-1.92, -14.14], [3.5, -14.1]], moves: { Rain: { fall: 0.875, speed: 5 } }, block: [[-4.8, -2.3, 0, 3.6, 0, 1.2], [-3.9, -2.8, 0, 1.35, 2.85, 3.85], [-0.12, 0.75, 0, 0.8, 2.27, 2.83], [2.1, 2.9, 0, 0.8, 3.48, 4], [3.5, 4.6, 0, 1.55, 0.95, 2.05], [-1.2, -1, 0, 3.4, 0.9, 1.1]],
+    hand: { inspect1: { part: 'Key', at: [0.16, 0.7862, 2.45], ry: 0.5, pour: { spout: [0.04, 0, 0], to: [0.24, 1.1, 2.3], tip: 0.35, show: 0.8 } },
+      typeStand1: { part: 'Pencil', at: [0.46, 0.7985, 2.47], ry: Math.PI, pour: { spout: [-0.071, 0, 0], to: [0.391, 0.7945, 2.47], tip: 0.9, write: [0.07, 0.018], rest: [0.6, 0.79, 2.42] } },
+      paint2: { part: 'Pen', at: [2.6, 0.809, 3.7], ry: Math.PI, pour: { spout: [-0.071, 0, 0], to: [2.447, 0.8045, 3.68], tip: 0.9, write: [0.15, 0.022], rest: [2.74, 0.8, 3.58] } } } }
 };
 const laSetAsk = kind => (LA_SETS[kind] ? laLoadStudioGlb(LA_SETS[kind].file) : Promise.resolve(null));
 // Its materials, one of each kind. own: a material of the game's instead (by the kind's name)
@@ -1249,11 +1264,14 @@ function laSetMade(stage, kind) {
       g.name = 'film-set-' + kind;
       laSetDress(body, null, !laLowShadows());
       g.add(body);
-      for (const act in D.hand || {}) { const h = D.hand[act]; if (typeof h === 'string') { hand[act] = hand[h]; continue; } const q = body.getObjectByName(h.part); if (!q) continue; q.removeFromParent(); const holder = new THREE.Group(); holder.add(q); q.scale.setScalar(U); holder.position.set(...h.at).multiplyScalar(U); holder.name = 'set-' + h.part; holder.userData.itemName = h.part.toLowerCase(); holder.userData.pour = h.pour || null; g.add(holder); hand[act] = holder; }
-      if (D.floor) { const f = floorMaterial('vinyl', { still: false, own: false, ...D.floor.look }); f.userData.laShared = true; laBox(g, D.floor.w * U, 0.02, D.floor.d * U, f, 0, 0.002, D.floor.d * U / 2, { shadow: false }).userData.laKeep = true; }
+      for (const act in D.hand || {}) { const h = D.hand[act]; if (typeof h === 'string') { hand[act] = hand[h]; continue; } const q = h.part && body.getObjectByName(h.part); if (!q) continue; q.removeFromParent(); const holder = new THREE.Group(); holder.add(q); q.scale.setScalar(U); holder.position.set(...h.at).multiplyScalar(U); holder.rotation.y = h.ry || 0; holder.name = 'set-' + h.part; holder.userData.itemName = h.part.toLowerCase(); holder.userData.pour = h.pour || null; g.add(holder); hand[act] = holder; }
+      if (D.floor) { const f = floorMaterial('vinyl', { still: false, own: false, ...D.floor.look }); f.userData.laShared = true; laBox(g, D.floor.w * U, 0.02, D.floor.d * U, f, (D.floor.x || 0) * U, 0.002, D.floor.d * U / 2, { shadow: false }).userData.laKeep = true; }
       for (const l of D.label || []) { const q = laSignPlane(l.text, l.w * U, l.h * U, { bg: l.bg, fg: l.fg }); q.position.set(...l.at).multiplyScalar(U); q.rotation.y = l.ry || 0; g.add(q); }
       g.position.set(0, stage.F, -17.5);
-      g.userData.hand = hand; g.userData.via = D.via; g.userData.shotBlock = laShotBoxes([[-5.05, 5.05, 0, 3.6, -0.1, 0.05], [-5.06, -4.98, 0, 3.6, 0, 4.4], [4.98, 5.06, 0, 3.6, 0, 4.4], ...(D.block || [])]);
+      const move = g.userData.move = {}, [x0, x1] = D.walls || [-5, 5];
+      for (const n in D.moves || {}) { const q = body.getObjectByName(n), v = D.moves[n]; if (!q) continue; q.removeFromParent(); q.scale.setScalar(U); q.position.set(...(v.at || [0, 0, 0])).multiplyScalar(U); g.add(q); move[n] = { o: q, v, k: 0, goal: 0 }; }
+      g.userData.hand = hand; g.userData.play = D.hand || {}; g.userData.via = D.via; g.userData.shotBlock = laShotBoxes([[x0 - 0.05, x1 + 0.05, 0, 3.6, -0.1, 0.05], [x0 - 0.06, x0 + 0.02, 0, 3.6, 0, 4.4], [x1 - 0.02, x1 + 0.06, 0, 3.6, 0, 4.4], ...(D.block || [])]);
+      g.userData.stage = stage;
       stage.g.add(g);
       laOnLayers(g);
       return g;
@@ -1367,6 +1385,7 @@ function laPersonLooks(P, where) {
 function laStageCrewTick(W, dt) {
       const st = W.studio && W.studio.stage, H = st && st.hall;
       if (!H) return;
+      laSetTick(st.film, dt);
       const e = 1 - Math.exp(-3 * dt), now = performance.now(), on = st.spotLights[0].intensity > 0;
       if (H.roof && laTrip.shot && laTrip.room === st) { const b = st.camBox || (st.camBox = new THREE.Box3().setFromObject(st.g)), c = camera.position, inside = c.x > b.min.x + 0.4 && c.x < b.max.x - 0.4 && c.z > b.min.z + 0.4 && c.z < b.max.z - 0.4 && c.y < LA_CURB + 19; if (H.roof.roof.visible !== inside) laShellShow(H.roof, inside); }
       // (the door shuts behind him, and opens as he comes to it)
@@ -1395,28 +1414,73 @@ function laSetVia(st, set, i) {
       const V = set && set.userData.via, h = laHere();
       if (!V || !h) return [];
       const far = m => { const p = laShopToLocal(st, m.x, m.z); return Math.hypot(p.x - h.x, p.z - h.z); }, from = st.marks.reduce((b, m, k) => (far(m) < far(st.marks[b]) ? k : b), 0);
-      if (from === i || (from !== 1 && i !== 1)) return [];
-      const p = V[(from === 1 ? i : from) === 0 ? 0 : 1], q = laShopToLocal(st, p[0], p[1]);
+      if (from === i || (from !== 1 && i !== 1 && !V[2])) return [];
+      const p = V[from !== 1 && i !== 1 ? 2 : (from === 1 ? i : from) === 0 ? 0 : 1], q = laShopToLocal(st, p[0], p[1]);
       return [{ x: q.x, z: q.z, y: LA_CURB + 0.05 }];
     }
 // What the line needs, off the table into his hand, and back to its place after it. Gives back how it is put down
-async function laSetTake(set, act) {
-      const h = set && set.userData.hand && set.userData.hand[act];
-      if (!h || !h.visible || typeof setCarriedObject !== 'function') return null;
+const laSetKey = (set, act, mark) => { const P = set && set.userData.play, own = act + mark; let k = P && (P[own] ? own : mark === 1 && P[act] ? act : null); while (k && typeof P[k] === 'string') k = P[k]; return k; };
+async function laSetTake(set, act, mark = 1) {
+      laSetMoves(set, act, mark);
+      const key = laSetKey(set, act, mark), Q = key && set.userData.play[key], h = key && set.userData.hand[key];
+      if (!Q) return null;
+      const face = Q.turn ? () => laFace(laShopYaw(set.userData.stage, 0) + Q.turn) : null, done = o => { o.face = face; if (Q.pose && !o.pose) o.pose = () => keloAction(Q.pose); return o; };
+      if (face) { face(); await laWait(350); }
+      if (Q.hands) { const H = laSetHands(set, Q.hands); return done(Object.assign(async () => H.stop(), { pose: () => { H.step(); return keloAction(Q.pose || 'workMid'); } })); }
+      if (!h || !h.visible || typeof setCarriedObject !== 'function') return Q.part ? null : done(async () => {});
       await laMakeupTake(h);
       h.visible = false;
-      const D = h.userData.pour, pour = D && carriedObject ? laSetPour(set, D) : null;
+      const D = h.userData.pour, pour = D && carriedObject ? laSetPour(set, { ry: Q.ry, ...D }) : null;
       const put = async () => { const to = h.getWorldPosition(new THREE.Vector3()); if (pour) await pour.stop(); try { await laMakeupPut(to); } finally { h.visible = true; } };
       if (pour) put.pose = pour.pose;
-      return put;
+      return done(put);
+    }
+// His hands on what stands there. l, r: where (metres, in the set); move: 'type' (each finger's tap in turn, along the keys: w, how far they go), 'stroke' (slowly down and up), 'turn'
+// (both go round at [x, y, z] in the plane of the set's x and y, or by ry another one, to and fro by swing; part: what turns with them)
+function laSetHands(set, D) {
+      const U = LA_U, out = {}, base = {}, t0 = performance.now(), c = D.at && new THREE.Vector3(...D.at).multiplyScalar(U), ax = new THREE.Vector3(...(D.axis || [0, 0, 1])).normalize(), P = D.part && set.userData.move[D.part];
+      for (const s of ['l', 'r']) if (D[s]) { base[s] = new THREE.Vector3(...D[s]).multiplyScalar(U); out[s] = new THREE.Vector3(); }
+      let a = 0;
+      const step = () => {
+        const t = (performance.now() - t0) / 1000;
+        if (D.move === 'turn') a = (D.swing || 0.5) * (1 - Math.cos(Math.max(0, t - 0.9) * (D.speed || 1.6))) / 2;
+        let k = 0;
+        for (const s in base) {
+          const o = out[s].copy(base[s]);
+          if (D.move === 'turn') o.sub(c).applyAxisAngle(ax, a).add(c);
+          else if (D.move === 'stroke') o.y -= 0.09 * U * (1 - Math.cos(t * 1.4)) / 2;
+          else { const b = t * 7.5 + k * Math.PI, w = (D.w === undefined ? 0.05 : D.w) * U; o.y += Math.max(0, Math.sin(b)) * 0.028 * U; o.x += Math.sin(Math.floor(b / (2 * Math.PI)) * 2.4 + k) * w; }
+          o.applyMatrix4(set.matrixWorld); k++;
+        }
+        if (P) P.o.setRotationFromAxisAngle(ax, a);
+      };
+      const reach = () => ({ l: out.l || null, r: out.r || null });
+      set.updateWorldMatrix(true, false); step();
+      if (typeof setKeloReach === 'function') setKeloReach(reach, 60000);
+      return { step, stop: () => { if (typeof clearKeloReach === 'function') clearKeloReach(reach); } };
+    }
+// Parts of the set that move with a line: they start with the lines named in `with`, go back with the first line of the next take
+function laSetMoves(set, act, mark) {
+      const all = set && set.userData.move;
+      for (const n in all) { const m = all[n]; if ((m.v.with || []).includes(act + mark)) m.goal = 1; else if (mark === 0) m.goal = 0; }
+    }
+function laSetTick(set, dt) {
+      const all = set && set.userData.move;
+      for (const n in all) {
+        const m = all[n], v = m.v; if (v.fall) { v.t = ((v.t || 0) + dt * v.speed) % v.fall; m.o.position.y = -v.t * LA_U; continue; } if (!v.to && !v.hide) continue;
+        const k = m.k; m.k += Math.sign(m.goal - m.k) * Math.min(Math.abs(m.goal - m.k), dt / (v.s || 2)); if (m.k === k) continue;
+        if (v.hide) { m.o.visible = m.k < 0.5; continue; }
+        const e = m.k * m.k * (3 - 2 * m.k); m.o.rotation[v.axis || 'y'] = v.to * e;
+      }
     }
 // He pours: the jug (its origin the middle of its grip) goes from where he has it over the bowl and tips till its spout is over the middle, his right hand on
 // its grip, the other on the table; it runs from the spout into the bowl, which fills. pour (metres, in the set): spout in the jug's own frame, to: the middle
-// of what is poured into; stir: no pouring, its tip goes round in there this far from the middle and comes up now and then; arm: 'r', his left; over: how high the spout is above it, tip: how far (radians), r: how thick it runs, fill: its surface (y and radius, before and after)
+// of what is poured into; stir: no pouring, its tip goes round in there this far from the middle and comes up now and then; arm: 'r', his left; ry: which way it lies when he stands turned; twist: it goes to and fro about the upright through its tip by so much (a wrench on a
+// nut); write: [w, d], its tip goes along lines so long, so far under each other; show: held there and turned a little, to be looked at; over: how high the spout is above it, tip: how far (radians), r: how thick it runs, fill: its surface (y and radius, before and after)
 function laSetPour(set, D) {
-      const U = LA_U, M = new THREE.Matrix4(), W2 = new THREE.Matrix4(), q = new THREE.Quaternion(), qz = new THREE.Quaternion(), z = new THREE.Vector3(0, 0, 1), one = new THREE.Vector3(1, 1, 1), p = new THREE.Vector3(), a = new THREE.Vector3(), b = new THREE.Vector3(), s = new THREE.Vector3(), from = new THREE.Vector3(), q0 = new THREE.Quaternion(), up = new THREE.Vector3(0, 1, 0), to = new THREE.Vector3(...D.to).multiplyScalar(U), hand = new THREE.Vector3(), rest = D.rest && new THREE.Vector3(...D.rest).multiplyScalar(U);
+      const U = LA_U, M = new THREE.Matrix4(), W2 = new THREE.Matrix4(), q = new THREE.Quaternion(), qz = new THREE.Quaternion(), z = new THREE.Vector3(0, 0, 1), one = new THREE.Vector3(1, 1, 1), p = new THREE.Vector3(), a = new THREE.Vector3(), b = new THREE.Vector3(), s = new THREE.Vector3(), from = new THREE.Vector3(), q0 = new THREE.Quaternion(), qy = new THREE.Quaternion(), up = new THREE.Vector3(0, 1, 0), to = new THREE.Vector3(...D.to).multiplyScalar(U), hand = new THREE.Vector3(), rest = D.rest && new THREE.Vector3(...D.rest).multiplyScalar(U);
       let t = 0, last = performance.now(), dir = 1, on = false;
-      const paint = set.userData.milk || (set.userData.milk = {}), mat = D.stir ? null : paint.mat || (paint.mat = new THREE.MeshStandardMaterial({ color: D.color, roughness: 0.35 }));
+      const paint = set.userData.milk || (set.userData.milk = {}), mat = !D.fill ? null : paint.mat || (paint.mat = new THREE.MeshStandardMaterial({ color: D.color, roughness: 0.35 }));
       if (mat) mat.userData.laNoShare = true;
       if (mat && !paint.run) {
         paint.run = new THREE.Mesh(new THREE.CylinderGeometry(D.r * U, D.r * 0.6 * U, 1, 8), mat); paint.top = new THREE.Mesh(new THREE.CircleGeometry(1, 28).rotateX(-Math.PI / 2), mat); paint.full = 0;
@@ -1434,11 +1498,11 @@ function laSetPour(set, D) {
         t = Math.max(0, Math.min(1.7, t + dt * dir * (dir < 0 ? 1.6 : 1)));
         const go = ease(t / 0.9), tip = D.tip * ease((t - 0.75) / 0.8);
         // (where the grip is, so that the tipped spout is over the bowl)
-        qz.setFromAxisAngle(z, tip); a.set(...D.spout).multiplyScalar(U).applyQuaternion(qz); p.copy(to); if (D.stir) { const w = t > 1.55 ? now / 1000 : 0, u = Math.max(0, Math.sin(w * 1.1) - 0.55) / 0.45; p.x += Math.cos(w * 4.2) * D.stir * U * (1 - u); p.z += Math.sin(w * 4.2) * D.stir * U * (1 - u); p.y += u * 0.16 * U; } else p.y += D.over * U; p.sub(a); p.lerp(from, 1 - go); p.y += 0.05 * U * Math.sin(Math.PI * go);
+        qz.setFromAxisAngle(z, tip); if (D.ry || D.twist || D.show) { const w = t > 1.55 ? now / 1000 : 0; qz.premultiply(qy.setFromAxisAngle(up, (D.ry || 0) + (D.twist ? D.twist * Math.sin(w * 2.2) : D.show ? D.show * Math.sin(w * 1.3) : 0))); } a.set(...D.spout).multiplyScalar(U).applyQuaternion(qz); p.copy(to); if (D.stir) { const w = t > 1.55 ? now / 1000 : 0, u = Math.max(0, Math.sin(w * 1.1) - 0.55) / 0.45; p.x += Math.cos(w * 4.2) * D.stir * U * (1 - u); p.z += Math.sin(w * 4.2) * D.stir * U * (1 - u); p.y += u * 0.16 * U; } else if (D.write) { const w = t > 1.55 ? now / 1000 : 0, l = w * 0.45, f = l % 1; p.x += (Math.min(1, f / 0.85) - 0.5) * D.write[0] * U + Math.sin(w * 13) * 0.003 * U; p.z += ((Math.floor(l) % 4) - 1.5) * D.write[1] * U; p.y += (f > 0.85 ? 0.02 : 0) * U + Math.abs(Math.sin(w * 13)) * 0.002 * U; } else p.y += (D.over || 0) * U; p.sub(a); p.lerp(from, 1 - go); p.y += 0.05 * U * Math.sin(Math.PI * go);
         q.copy(q0).slerp(qz.clone(), go);
         M.compose(p, q, one).premultiply(set.matrixWorld); hand.copy(p).applyMatrix4(set.matrixWorld);
         W2.copy(keloGroup.matrixWorld).invert().multiply(M); const H = o.userData.armHold || (o.userData.armHold = { p: new THREE.Vector3(), q: new THREE.Quaternion() }); W2.decompose(H.p, H.q, s);
-        const runs = !D.stir && t > 1.35; if (!runs) dry(); else paint.run.visible = true;
+        const runs = D.fill && t > 1.35; if (!runs) dry(); else paint.run.visible = true;
         if (runs) {
           paint.full = Math.min(1, paint.full + dt / 2.4);
           const y = (D.fill[0] + (D.fill[1] - D.fill[0]) * paint.full) * U; a.set(...D.spout).multiplyScalar(U).applyQuaternion(qz).add(p); s.set(a.x + Math.sign(to.x - a.x || 1) * 0.004, y, to.z);
@@ -2178,7 +2242,7 @@ async function laRunLine(R, k, ms) {
       if (Math.hypot(m.x - h.x, m.z - h.z) > 0.3) await laWalkLocal([...(R.via ? R.via(b.mark || 0) : []), m], 1.4);
       laFace(R.yaw + [0, 0.3, -0.3][k % 3]);
       state.speechBubble = `(running the line) ${String(b.line || b).slice(0, 80)}`;
-      const put = R.take && await R.take(b.act);
+      const put = R.take && await R.take(b.act, b.mark || 0);
       if (b.act) indoorTrip.pose = put && put.pose || (() => keloAction(b.act));
       await laWait(Math.max(300, ms * 0.7 - (performance.now() - t0)));
       indoorTrip.pose = null;
@@ -2284,7 +2348,7 @@ async function laShootStage(W, role) {
         await laWalkLocal([S(7.0, 1.8, LA_CURB), S(7.0, -2.0), S(3.0, -6.5)]);
         state.moodTitle = `Shooting "${role.title}"`;
         for (let take = 1; take <= 3; take++) {
-          const lines = { at: markW, yaw: laShopYaw(st, 0), beats: role.beats, floor: LA_CURB + 0.05, via: i => laSetVia(st, set, i), take: act => laSetTake(set, act) };
+          const lines = { at: markW, yaw: laShopYaw(st, 0), beats: role.beats, floor: LA_CURB + 0.05, via: i => laSetVia(st, set, i), take: (act, mark) => laSetTake(set, act, mark) };
           if (!await laPrepareTake(take, lines)) return null;
           takes = take;
           await laCaption('Director: "Places, everyone!"', 2000);
@@ -2304,9 +2368,10 @@ async function laShootStage(W, role) {
           for (let i = 0; i < role.beats.length; i++) {
             const b = role.beats[i];
             if (i > 0) { await laWalkLocal([...laSetVia(st, set, b.mark), markW(b.mark)], 1.6); laFace(laShopYaw(st, 0) + (i === 1 ? (set.userData.via ? 0 : 0.35) : -0.3)); }
-            const put = await laSetTake(set, b.act);
+            const put = await laSetTake(set, b.act, b.mark);
             const closeShot = (take === 3 && i === heroBeat) || (i === role.beats.length - 1 && take > 1);
             shot(b.mark, closeShot);
+            if (put && put.face) put.face();
             indoorTrip.pose = put && put.pose || (() => keloAction(b.act));
             state.speechBubble = b.line;
             // Capture the poster still live during Take 3 while Fresnel lights are ON and Kelo is in costume on mark

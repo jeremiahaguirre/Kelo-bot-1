@@ -874,6 +874,7 @@ async function interiorRunVisit(v) {
           try { await interiorWalk(key, [hub, ...S.walkIn.slice(0, -1).reverse()]); await tripWalk([outside]); } catch (e) { console.warn('interior walk out', e); }
         }
         v.leaving = true;
+        if (v.key === 'cyber' && v.readyAt && typeof pursuitDone === 'function') pursuitDone('netnode');   // (js/loopguard.js: he has been, the next look-ups gather)
         v.setReady(false);
         try { if (v.cleanup) v.cleanup(); } catch (e) { console.warn('interior cleanup', e); }
         if (v.focus && typeof clearKeloFocus === 'function') clearKeloFocus(v.focus);

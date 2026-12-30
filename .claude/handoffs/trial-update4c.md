@@ -1,4 +1,54 @@
-# Update 4 join #12 (2026-12-29), branch trial/update4c. No PR, no AI lines. HANDED OVER to #13
+# Update 4 join #14 (2026-12-30), branch trial/update4c. No PR, no AI lines
+TESTED SHA cd44b5b (before it 989e97b). Live = main d25438f, game code 3d6f65ad1.
+## Joined
+fix/driving-last b05f916fd (989e97b, no conflict; the frozen checker unchanged). 287 of 287 affected files (base e2ec3da), both builds, smoke 0, live's six saves nothing lost, 0 page errors, 11 of 11 machines clear. Dog plays true: truck before the sleeping dog 138 s, mixer before the standing dog 181 s, before his robot friend 184 s; vehicles 0 s, he at most 0.14 s (they need SAVE=.claude/handoffs/fresh-eyes3b/farm.json, the prepared state has no dog).
+fix/camera-out2 ca559f11d (cd44b5b, conflict only in GEMINI.md, both sides stay; js/fadelots.js after js/followcam.js, called at run time only). 118 of 118 affected files (base 989e97b), the same others. The plays of both joins: running on cd44b5b.
+## Played on e2ec3da
+find-a-way's ten as on a7a4090, let out 0, 0 page errors (LA street 63 s for 46, shop 116 for 109: both end as he leaves the place now, before while he was in it). KX308, west grader, wrecker, low-loader true. Lane, farm rounds, pockets: not to the end, played on the join instead.
+Trap: `setsid x &` in a script gives a new pid; stop a chain by the pid ps shows, not by $!.
+
+# Update 4 join #13 (2026-12-30), branch trial/update4c. No PR, no AI lines. HANDED OVER to #14 (context full), nothing of mine is running
+TESTED SHA e2ec3da (after it only notes). Live = main f1bd9b19d, game code 3d6f65ad1.
+## Joined, each a merge of its own
+fix/smooth-play 15164b200 (a7a4090); fix/camera-out 0aa15683a (9398223), fix/hands-mind5 33c9c6a0b (9a5e129), fix/la-days 949307299 (824ed4e), scripts 496a6366b (7c4eeeb), fix/daily-life b82b44572 (5d8a4a8); fix/camera-out 875ef4650 (66e0cba).
+Of smooth-play's scripts: its clock is in scripts/clock-honest.cjs (made out of solid-check.cjs' text, throws when that changes), hitches, set-off, grass-late, same-ways use it: NOT run since. js/postoffice.js pickUpMail holds both hands-mind5 and daily-life.
+Checker still 917c48a7ba, and it HAS c303b810d in it (the combine's spout as it lies), live's counts too: no second count.
+## Tested
+- a7a4090: full npm test 5812 of 5812 (1039 s), both builds, smoke 0, live's six saves nothing lost, 0 page errors, 11 of 11 machines clear.
+- 5d8a4a8: 617 of 617 affected files (base f4a9931), the same others.
+- 3d84f17 (camera 875ef4650, BUG-712, packing shed): 98 of 98 affected files (base 5d8a4a8), the same others.
+- e2ec3da (the letter, below): 66 of 66 affected files (base 3d84f17), both builds, smoke 0, live's six saves nothing lost, 0 page errors, 11 of 11 clear.
+- The full npm test ran on a7a4090 only: due once more when the last branch is in.
+## Played
+- a7a4090 (plays.sh, faw10.sh): lane true 1339 s (live 1832); west.json 4 of 4, low-loader too; KX308 there, and round:KX308 out 83 s, home 77 s; six pockets as designed, q:fuelless for the first time; farm rounds 15 of 21 true (disc, drill, sprayer, tedder, rake stay on the farm on purpose; the baler: BUG-712); find-a-way's ten as designed, let out 0. Vehicles touch 0 s, LET THROUGH 0.
+- 5d8a4a8 (after.sh, mail10.js): three parcels, one not to be opened; ten at once.
+- 66e0cba (rounds.sh): baler true on seeds 7, 11, 23 (home 139, 139, 198 s); bigtractor, plough, spreader, cart, mower, square baler, bale wagon true. The baler belongs to the plays after every join.
+- 3d84f17 (last.sh): bale wagon and baler true, no script error; his seat by the lake looked at: he sits on the sand, his hand reaches it.
+- e2ec3da: ten parcels true, 312 s, nothing left lying, nothing out of the air; three parcels as before.
+## Next, for join #14 (a READY branch the coordinator names goes before all of it: fix/driving-last, hands-mind6, camera-out2, smooth-play2, la-days' second part)
+Set up: as "Set up" under join #12 below (live to SCRATCH/b/live, tools to SCRATCH/t4, the .sh here into SCRATCH itself, SCRATCH put right in all of them), build e2ec3da to SCRATCH/b/<name>.
+1. On e2ec3da once more, NOT begun: plays.sh <build> <out> (lane, west.json, KX308, farm rounds, six pockets; about 2 h, results in <out>/results.json as they come) and faw10.sh (20 min; it has to stand in a tree whose _site is that build). Daily life and the camera came after the first time. Compare with "Played" above.
+2. Where the tractor rounds' extra seconds go: answered, below. Nothing to cure seen.
+3. smooth-play's four timing scripts with scripts/clock-honest.cjs (hitches, set-off, grass-late, same-ways): NOT run; do they start and end, one short run each.
+4. After every join: round.sh <last tested sha> <name>, then the baler round (rounds.sh). npm test in full when the last branch is in.
+## The tractor rounds that take longer than live (traces of rounds.sh, 66e0cba; live's counts)
+| round | out, live / ours | home, live / ours | of ours: putting the tool back |
+|---|---|---|---|
+| plough | 296 / 291 s | 138 / 235 s | 78 s, 166 m, to (443.8,-161.2), and from there back to its bay |
+| spreader | 221 / 241 s | 125 / 149 s | 34 s, 44 m |
+Live leaves the tool on and parks with it. Ours takes it to its own place first (whole-roads2), then parks alone: that is the most of the difference on the way home, meant so, no standing about (he stands 4 to 5 s of the whole way home, at the gate). The spreader's 20 s on the way out were NOT looked into: live's traces were never taken, only its totals. Cart and baler not split up.
+## BUG-712, the round baler not brought home: cured (6fdd949)
+Came with whole-roads2 (baler.sh on 4a44fc980 true, on 642befd6c false): js/farmland.js farmYardLeg took every tool to its own place before the tractor's bay. From the gate the planner (js/farmshunt.js farmToolRouteBy, (341.4,-22) to (364.1,-139.6)) finds none, 32000 looks, held in a dead end at (334,-134); the valley's driving goes on without a plan and now and then wedges at (369,-33). Now a big tractor puts its tool back first only where a way is found (farmToolHomeWay), else into its bay with it on; the small one always (hay wagon). bdbg.js logs every drive of the putting back. The planner's own weakness is OPEN (Driving).
+## The packing shed: cured (2972cd7)
+farmPack.boxes was the lens' rooms and the egg cartons' drawing: with the lens first the shed's update failed in every frame. The rooms are farmPack.rooms now.
+## The last letter of his mail: cured (7e50a62)
+With a letter in his hand after the mail he did not fetch what he had laid by the table: it lay there for good and a second one came into his hands out of the air (ten parcels, mail10.js). js/jobtools.js jobPocketFor, asked in js/storehouse.js putAwayItems: the letter into his pocket first.
+## Not mine any more: Update 4 proof #1 (fix/update4-proof)
+Frame times beside live, the half-done save from live (half.js), the trial of final.sh, the 85 road entries. final.sh and count.cjs (from fix/live-count, with let.py for the new build) were NEVER run here.
+## Traps
+Waiting for another run: tail --pid=<its pid>, never pgrep for a text that stands in the waiting line itself. A worktree (w-sp) with its own _site link lets find-a-way.cjs run on an older build while the tree goes on.
+
+# Update 4 join #12 (2026-12-29), branch trial/update4c. No PR, no AI lines. older
 TESTED SHA 642befd6c: 464 of 464 affected files (base 6db4b9451), both builds, smoke 0, live's six saves nothing lost, 0 page errors, 11 of 11 machines clear. After it only notes. Before it 4a44fc980 (476 of 476, base bb97ae254), e4b942a2f, adfa68c81 (147), aa25147 (366). Full npm test NOT run, frame times last on 4a44fc980.
 Joined by #12, each a merge of its own: fix/fresh-eyes5 ad22ed85c (adfa68c81), the fence BUG-696 (21ac77010), fix/daily-life EXACTLY 5aaa30f (4a44fc980), fix/whole-roads2 7f00e8d2d with the frozen checker (642befd6c).
 ## Next, for join #13, in this order

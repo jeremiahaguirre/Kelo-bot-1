@@ -352,6 +352,7 @@ async function startProject(key, originLabel = 'Found Something to Build') {
       if (plan.mega && !megaStageOpen(plan)) return false;
       const what = plan.mega ? `the ${plan.mega.stageName} of the ${plan.mega.title}` : `a ${plan.name.toLowerCase()}`;
       const toolsText = plan.tools.length ? `, and a ${plan.tools.join(' and a ')}` : '';
+      if (typeof netLater === 'function' && netLater('project', () => startProject(key, originLabel))) return false;
       state.isBusy = true;
       state.isBrowsing = true;
       try {

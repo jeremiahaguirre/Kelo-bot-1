@@ -1774,6 +1774,7 @@ async function makerIdeaFromInternet(topic = null, originLabel = 'An Idea From N
       if (state.isBusy || state.isBrowsing || state.isBuilding || state.isPracticing || state.isSleeping) return false;
       const done = new Set(makerState().makerOrders.map(o => o.noun));
       topic = topic || pick(MAKER_IDEA_TOPICS.filter(t => !done.has(t.toLowerCase().replace(/\s*\(.*\)$/, ''))).concat(MAKER_IDEA_TOPICS).slice(0, 12));
+      if (typeof netLater === 'function' && netLater('idea', () => makerIdeaFromInternet(topic, originLabel))) return false;
       state.isBusy = true;
       state.isBrowsing = true;
       try {

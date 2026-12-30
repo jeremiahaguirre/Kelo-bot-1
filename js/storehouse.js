@@ -213,7 +213,7 @@ function storeCopiesOut() {
 function storeCopiesToPutBack() {
       const keep = typeof megaItemsAtSite === 'function' ? megaItemsAtSite().map(n => n.toLowerCase()) : [];
       if (typeof trolleyToteNames === 'function') keep.push(...trolleyToteNames());   // (in the tote on the trolley: he takes them out of it there, js/loadingbays.js)
-      return storeCopiesOut().filter(c => { const i = keep.indexOf(String(c.name).toLowerCase()); if (i < 0) return true; keep.splice(i, 1); return false; });
+      return storeCopiesOut().filter(c => { if (typeof rwKeepsOut === 'function' && rwKeepsOut(c.name)) return false; const i = keep.indexOf(String(c.name).toLowerCase()); if (i < 0) return true; keep.splice(i, 1); return false; });
     }
 
 // The last slot in use (taken-out copies keep theirs), or -1 when the shelves are empty
@@ -1134,9 +1134,11 @@ function shelfHolderFor(name, slot) {
       return holder;
     }
 
+// New things for the shelves, but what lies out at a job that goes on with it (js/roadworks.js)
+function storeNewToPutAway() { return state.unstoredItems.filter(n => !(typeof rwKeepsOut === 'function' && typeof n === 'string' && rwKeepsOut(n))); }
 // Anything waiting to go on a shelf: new things, or a copy he took down and is done with
 function storehouseHasPutAway() {
-      return state.unstoredItems.length > 0 || storeCopiesToPutBack().length > 0;
+      return storeNewToPutAway().length > 0 || storeCopiesToPutBack().length > 0;
     }
 
 // Put one new copy of `name` on the shelves at `slot` (or the lowest empty one if that was taken meanwhile)
@@ -1161,12 +1163,13 @@ async function putAwayItems() {
         // (an older bug could leave a made thing without a name: drop it, it can't be shelved or used)
         state.unstoredItems = state.unstoredItems.filter(n => typeof n === 'string' && n.trim());
         state.belongings = state.belongings.filter(b => b && typeof b.name === 'string' && b.name.trim());
-        let items = state.unstoredItems.slice(), returns = storeCopiesToPutBack().slice();
+        let items = storeNewToPutAway(), returns = storeCopiesToPutBack().slice();
         // (a tool that lies where he used it he fetches from there, two together when he can carry them so, js/jobtools.js)
         let pair = null;
         // (what he made, straight from the machine: that one, and nothing out of the air for the others, js/realplaces.js)
         const made = items.find(n => typeof placeInHands === 'function' && placeInHands(n));
         if (made) { items = [made]; returns = []; }
+        if (!made && typeof jobPocketFor === 'function') jobPocketFor(items);
         const left = !made && typeof jobLaidFind === 'function' ? items.find(n => jobLaidFind(n)) : null;
         if (left && !jobToolInHand()) { if (await jobToolPick(jobLaidFind(left))) { items = [left]; returns = []; } else items = items.filter(n => n !== left); if (!items.length && !returns.length) { doWhenFree(putAwayItems, { key: 'putaway', delayMs: 60000 }); return false; } }
         const laid = typeof jobLaidFind === 'function' && returns.find(c => jobLaidFind(c.name));

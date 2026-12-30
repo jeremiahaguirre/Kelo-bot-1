@@ -1,0 +1,2 @@
+const r=JSON.parse(require("fs").readFileSync(process.argv[2])),every=+process.argv[4]||0,pick=process.argv[3];
+for(const q of r)for(const w of ["in","out"])if(q[w]&&(pick?(q.name+' '+w).includes(pick):(q[w].bad>=0.5||q[w].jump>1.5))){console.log('##',q.name.slice(0,30),w,'t',q[w].t,JSON.stringify(q[w].by),'at',q[w].log.filter(l=>l[1]||l[2]>31).map(l=>l[0]).join(" "));if(every)q[w].log.filter((_,i)=>i%every==0).forEach(l=>console.log(l.join(" ")))}

@@ -308,6 +308,7 @@ Audit (get_session usage, 2026-12-15): almost all cost is cache reads, the whole
 ## 5. Current status
 
 - 2026-12-28 UPDATE 4: Jeremiah approved the look of the rock drill and the quarry shift and of the new blast dust ("Yes" to both; not going live).
+- 2026-12-30 19:50 UTC fix/hands-mind9 4652dec5 READY 1 (355 of 356 affected files, the last mended and passed; builds, smoke, six saves), after la-days3 in join #17's queue. Hands #14 STARTED (fix/hands-mind10: woodturning BUG-756, sheet 12, rest of the sweep). LA on Low against live: as played 6 to 7 % faster, fixed lens at the beach 2 to 5 % slower (Smooth play #6). NEXT FREE SLOT: LA studio #8, then LA surfaces #6. NEXT FREE NUMBER: BUG-757.
 - 2026-12-30 19:45 UTC fix/la-days3 931f2b35a READY (BUG-754 but for the bank), next in join #17's queue; its whole LA day beside live is being played. New: BUG-755. NEXT FREE NUMBER: BUG-756.
 - 2026-12-30 19:35 UTC Jeremiah on the penthouse pool's direction: "West": as drawn, the turned layout is void (LA penthouse #2 told).
 - 2026-12-30 19:30 UTC Jeremiah: "Chandeliers look good the pool needs to have tiles and ladders or stairs, the fire should look real. Improve textures": chandeliers approved (LA station #5); pool tiles, steps and ladder, real fire, better textures with LA penthouse #2 (`.claude/plans/la-penthouse.md`, last part). Still open with him: the pool's direction.

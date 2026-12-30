@@ -1,3 +1,28 @@
+# fix/la-studio2 (LA studio #8; go on as LA studio #9). No pull request, no AI lines
+| point of the order | state |
+|---|---|
+| 1 gate | DONE: set_lot.py pier(), letters(), gate(): 3 x 2.2 m piers, windows 2.1 m high, letters free on the beam. Each side's letters have only the faces that look to that side, so both sides read right |
+| 2 stages, orange wall | DONE: Stage 2's big door half open, behind it lot-stage2.glb (sound lock, insides only); laLockAdd, laLockCrew, laHousesFrame: with the lens outside, the hall's inner group, crew and gear are not drawn; with it inside, `plug` closes the door. Orange wall = backs of POST OFFICE and BAKERY: lot-backs.glb, also BANK and the picture palace |
+| 3 casting offices | DONE: both ends with tower, corner windows, hedges; frieze; corner rooms with the street window's blind down |
+| 4 sheet | sheet-lot-5.jpg (sheet5.py), the coordinator's four points in it; Jeremiah has not answered |
+| coordinator's points | stages read 1, 2, 3 from the gate: LA_STAGE_SAYS (js/lastudio.js), set_fronts.py STAGE {4 - n}; ids, files and halls keep the numbers of plan C-103 (1 in the west). Four palms moved: LA_STUDIO_PALMS, js/lacity.js |
+| 5 frame time | casting offices: High and Medium level, Low +3.6 %; see below |
+| 6 BUG-738, insides behind five fronts, boom man's forearms, curtain's edge | NOT begun |
+| 7 checks | see below; audition, shoot, live's save, taxis past the moved palms and the solid checker (its mark is 917c48a7ba here too) NOT run on this code |
+
+## Measured by LA studio #8
+Frame time, casting offices, against d027969f (perf-build.cjs, one launch each, 12 rounds, nothing beside it, on dbac586d, so before the coordinator's four points):
+High 22.46 ms, -1.7 % (draws 390 -> 423); Medium 19.46, +0.1 % (405 -> 424); Low 18.50, +3.6 % (322 -> 353). Before the joins at High: casting +9.2, lotNoon +8.9, stage +3.9 %; those two places were not timed again.
+Joins: laLotJoin (yards, trucks, gear, backs: one drawing a paint), laFrontsJoin (the three stages' fronts: 4 drawings, not 12).
+draws-by.cjs gave no result here (it timed out while other browsers ran; its wait is 240 s now): run it alone for Low.
+On 8757784b: affected tests against b884dec2 57 of 57 files (tests/studio-lot.test.js 18 of 18); build:site, build:web ready; smoke 174 models, 0 page errors, 0 local 4xx; his ways (walklot.js, Low): casting, costume, backlot 0.00 off, five houses in and out, 0 faults, 0 page errors. The walk used walklot.js, not the solid checker.
+
+## How to go on
+- Pictures: about 3 min for two browsers. The picture of a view is p-(second of its "SUM view" line + 1), not simply p-0004 on: a change of hour waits 5 s.
+- Median palms are not in W.palmSpots; one stands before the gate if one looks from about [-11, 3.5, 44].
+- affected-tests.mjs finds no merge base with origin/main in this checkout and then picks 0 tests: give it b884dec2.
+- Do not wait with pgrep -f on a script's name: it finds the waiting command itself.
+
 # fix/la-studio2 (LA studio #7; go on as LA studio #8). No pull request, no AI lines
 | point of the order | state |
 |---|---|

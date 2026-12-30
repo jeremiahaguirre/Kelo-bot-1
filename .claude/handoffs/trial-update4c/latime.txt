@@ -1,0 +1,72 @@
+ab 12 fast street: B against A -15.6 % (+/- 1.7); median 12.65 / 10.71 ms, mean 12.75 / 10.89, worst 22 / 20; solid.js mean 0.020 / 0.022, worst 0.4 / 0.3; camera mean 0.000 / 0.000, worst 0.0 / 0.0; draws 332 / 344, triangles 1082k / 1012k; he at most 0.00 u apart
+ab 12 fast beach: B against A -9.5 % (+/- 1.3); median 13.54 / 12.12 ms, mean 13.61 / 12.26, worst 29 / 22; solid.js mean 0.019 / 0.019, worst 0.3 / 0.4; camera mean 0.000 / 0.000, worst 0.0 / 0.0; draws 328 / 341, triangles 937k / 966k; he at most 0.00 u apart
+ab 12 fast station: B against A -20.2 % (+/- 2.0); median 9.84 / 7.84 ms, mean 10.07 / 8.15, worst 17 / 17; solid.js mean 0.016 / 0.016, worst 0.3 / 0.3; camera mean 0.000 / 0.000, worst 0.0 / 0.0; draws 182 / 190, triangles 813k / 754k; he at most 0.00 u apart
+ab 12 fast spot: B against A -13.4 % (+/- 2.5); median 12.26 / 10.48 ms, mean 12.39 / 10.70, worst 20 / 19; solid.js mean 0.017 / 0.021, worst 0.3 / 1.2; camera mean 0.000 / 0.000, worst 0.0 / 0.0; draws 178 / 182, triangles 794k / 753k; he at most 0.00 u apart
+ab 12 page errors 0; 180 s
+# ab 12 fast street,beach,station,spot 180 s
+ab 12 fast lot: B against A -15.4 % (+/- 2.1); median 12.09 / 10.08 ms, mean 12.34 / 10.58, worst 31 / 27; solid.js mean 0.029 / 0.117, worst 2.8 / 3.1; camera mean 0.000 / 0.000, worst 0.0 / 0.0; draws 308 / 303, triangles 1008k / 1023k; he at most 5.70 u apart
+ab 12 page errors 0; 104 s
+# ab 12 fast lot 104 s
+ba 12 fast street: B against A 20.0 % (+/- 3.8); median 12.78 / 15.42 ms, mean 12.91 / 15.48, worst 22 / 27; solid.js mean 0.032 / 0.024, worst 2.1 / 0.4; camera mean 0.000 / 0.000, worst 0.0 / 0.0; draws 344 / 333, triangles 1012k / 1084k; he at most 0.00 u apart
+ba 12 fast beach: B against A 11.9 % (+/- 3.3); median 13.97 / 15.69 ms, mean 14.09 / 15.67, worst 31 / 25; solid.js mean 0.027 / 0.029, worst 2.1 / 2.6; camera mean 0.000 / 0.000, worst 0.0 / 0.0; draws 339 / 328, triangles 962k / 937k; he at most 0.00 u apart
+ba 12 fast station: B against A 25.1 % (+/- 2.3); median 8.35 / 10.56 ms, mean 8.75 / 11.09, worst 24 / 100; solid.js mean 0.016 / 0.016, worst 0.4 / 0.2; camera mean 0.000 / 0.000, worst 0.0 / 0.0; draws 191 / 182, triangles 756k / 813k; he at most 0.00 u apart
+ba 12 fast spot: B against A 18.6 % (+/- 1.5); median 9.20 / 11.16 ms, mean 9.43 / 11.21, worst 16 / 18; solid.js mean 0.016 / 0.016, worst 0.4 / 0.3; camera mean 0.000 / 0.000, worst 0.0 / 0.0; draws 182 / 178, triangles 753k / 794k; he at most 0.00 u apart
+ba 12 page errors 0; 194 s
+# ba 12 fast street,beach,station,spot 195 s
+ba 12 fast lot: B against A 18.4 % (+/- 2.3); median 11.11 / 13.75 ms, mean 11.82 / 13.83, worst 37 / 34; solid.js mean 0.159 / 0.030, worst 8.5 / 2.1; camera mean 0.000 / 0.000, worst 0.0 / 0.0; draws 303 / 308, triangles 1023k / 1008k; he at most 5.70 u apart
+ba 12 page errors 0; 97 s
+# ba 12 fast lot 96 s
+ab 22 fast street: B against A -18.6 % (+/- 1.6); median 14.16 / 11.44 ms, mean 14.52 / 11.83, worst 27 / 22; solid.js mean 0.022 / 0.025, worst 0.4 / 0.6; camera mean 0.000 / 0.000, worst 0.0 / 0.0; draws 351 / 361, triangles 1107k / 1034k; he at most 0.00 u apart
+ab 22 fast beach: B against A -11.3 % (+/- 1.6); median 13.48 / 11.80 ms, mean 13.76 / 12.23, worst 22 / 22; solid.js mean 0.020 / 0.019, worst 0.4 / 0.3; camera mean 0.000 / 0.000, worst 0.0 / 0.0; draws 361 / 373, triangles 960k / 990k; he at most 0.00 u apart
+ab 22 fast station: B against A -19.1 % (+/- 1.8); median 10.92 / 8.58 ms, mean 10.98 / 8.91, worst 21 / 21; solid.js mean 0.018 / 0.022, worst 0.3 / 2.3; camera mean 0.000 / 0.000, worst 0.0 / 0.0; draws 191 / 199, triangles 907k / 847k; he at most 0.00 u apart
+ab 22 fast spot: B against A -12.9 % (+/- 1.2); median 9.85 / 8.55 ms, mean 10.03 / 8.84, worst 16 / 17; solid.js mean 0.015 / 0.021, worst 0.2 / 1.2; camera mean 0.000 / 0.000, worst 0.0 / 0.0; draws 198 / 202, triangles 838k / 797k; he at most 0.00 u apart
+ab 22 page errors 0; 192 s
+# ab 22 fast street,beach,station,spot 193 s
+ab 22 fast lot: B against A -12.9 % (+/- 1.5); median 10.89 / 9.49 ms, mean 11.06 / 9.84, worst 22 / 25; solid.js mean 0.021 / 0.104, worst 0.3 / 0.6; camera mean 0.000 / 0.000, worst 0.0 / 0.0; draws 331 / 325, triangles 1013k / 1029k; he at most 5.70 u apart
+ab 22 page errors 0; 89 s
+# ab 22 fast lot 89 s
+ba 22 fast street: B against A 11.8 % (+/- 0.6); median 10.82 / 12.20 ms, mean 11.06 / 12.43, worst 23 / 31; solid.js mean 0.024 / 0.022, worst 1.4 / 0.6; camera mean 0.000 / 0.000, worst 0.0 / 0.0; draws 362 / 351, triangles 1036k / 1107k; he at most 0.00 u apart
+ba 22 fast beach: B against A 3.7 % (+/- 1.2); median 11.99 / 12.57 ms, mean 12.14 / 12.73, worst 21 / 34; solid.js mean 0.019 / 0.018, worst 0.3 / 0.3; camera mean 0.000 / 0.000, worst 0.0 / 0.0; draws 371 / 360, triangles 988k / 960k; he at most 0.00 u apart
+ba 22 fast station: B against A 17.6 % (+/- 1.2); median 6.80 / 8.09 ms, mean 7.42 / 8.65, worst 20 / 34; solid.js mean 0.014 / 0.015, worst 0.3 / 0.6; camera mean 0.000 / 0.000, worst 0.0 / 0.0; draws 200 / 191, triangles 849k / 907k; he at most 0.00 u apart
+ba 22 fast spot: B against A 14.8 % (+/- 1.5); median 7.35 / 8.50 ms, mean 7.91 / 8.99, worst 20 / 20; solid.js mean 0.015 / 0.014, worst 0.2 / 0.2; camera mean 0.000 / 0.000, worst 0.0 / 0.0; draws 202 / 198, triangles 797k / 838k; he at most 0.00 u apart
+ba 22 page errors 0; 161 s
+# ba 22 fast street,beach,station,spot 161 s
+ba 22 fast lot: B against A 11.4 % (+/- 1.1); median 9.67 / 10.72 ms, mean 10.13 / 11.13, worst 21 / 19; solid.js mean 0.100 / 0.021, worst 2.1 / 0.2; camera mean 0.000 / 0.000, worst 0.0 / 0.0; draws 325 / 331, triangles 1083k / 1013k; he at most 5.70 u apart
+ba 22 page errors 0; 92 s
+# ba 22 fast lot 92 s
+ab 12 high street: B against A -6.9 % (+/- 1.9); median 16.08 / 15.00 ms, mean 16.76 / 15.56, worst 38 / 32; solid.js mean 0.023 / 0.030, worst 0.5 / 0.7; camera mean 0.000 / 0.000, worst 0.0 / 0.0; draws 408 / 429, triangles 1108k / 1106k; he at most 0.00 u apart
+ab 12 high beach: B against A -6.7 % (+/- 1.4); median 18.10 / 17.04 ms, mean 18.75 / 17.46, worst 37 / 36; solid.js mean 0.022 / 0.022, worst 0.4 / 0.6; camera mean 0.000 / 0.000, worst 0.0 / 0.0; draws 432 / 445, triangles 979k / 1005k; he at most 0.00 u apart
+ab 12 high station: B against A -17.6 % (+/- 2.0); median 12.96 / 10.72 ms, mean 13.46 / 11.05, worst 31 / 19; solid.js mean 0.017 / 0.018, worst 0.2 / 0.2; camera mean 0.000 / 0.000, worst 0.0 / 0.0; draws 231 / 238, triangles 835k / 776k; he at most 0.00 u apart
+ab 12 high spot: B against A -15.5 % (+/- 1.7); median 13.43 / 11.35 ms, mean 14.04 / 11.85, worst 24 / 25; solid.js mean 0.020 / 0.017, worst 0.9 / 0.3; camera mean 0.000 / 0.000, worst 0.0 / 0.0; draws 215 / 211, triangles 800k / 762k; he at most 0.00 u apart
+ab 12 page errors 0; 277 s
+# ab 12 high street,beach,station,spot 278 s
+ab 12 high lot: B against A -17.1 % (+/- 1.3); median 14.43 / 11.87 ms, mean 16.80 / 14.28, worst 100 / 79; solid.js mean 0.029 / 0.135, worst 2.0 / 6.1; camera mean 0.000 / 0.000, worst 0.0 / 0.0; draws 386 / 396, triangles 1040k / 1138k; he at most 5.70 u apart
+ab 12 page errors 0; 138 s
+# ab 12 high lot 138 s
+ba 12 high street: B against A 11.5 % (+/- 0.1); median 13.77 / 15.39 ms, mean 14.29 / 15.79, worst 26 / 26; solid.js mean 0.025 / 0.028, worst 0.6 / 1.8; camera mean 0.000 / 0.000, worst 0.0 / 0.0; draws 429 / 410, triangles 1106k / 1105k; he at most 0.00 u apart
+ba 12 high beach: B against A 11.4 % (+/- 1.2); median 14.59 / 16.27 ms, mean 15.25 / 16.79, worst 48 / 27; solid.js mean 0.019 / 0.020, worst 0.3 / 0.3; camera mean 0.000 / 0.000, worst 0.0 / 0.0; draws 444 / 435, triangles 1002k / 981k; he at most 0.00 u apart
+ba 12 high station: B against A 29.4 % (+/- 2.0); median 8.09 / 10.46 ms, mean 8.35 / 10.70, worst 17 / 23; solid.js mean 0.015 / 0.016, worst 0.2 / 0.2; camera mean 0.000 / 0.000, worst 0.0 / 0.0; draws 240 / 231, triangles 780k / 837k; he at most 0.00 u apart
+ba 12 high spot: B against A 24.2 % (+/- 3.2); median 9.52 / 11.84 ms, mean 9.95 / 12.33, worst 17 / 23; solid.js mean 0.022 / 0.027, worst 0.9 / 4.5; camera mean 0.000 / 0.000, worst 0.0 / 0.0; draws 210 / 207, triangles 760k / 799k; he at most 0.00 u apart
+ba 12 page errors 0; 257 s
+# ba 12 high street,beach,station,spot 258 s
+ba 12 high lot: B against A 21.5 % (+/- 1.9); median 10.99 / 13.44 ms, mean 13.52 / 15.83, worst 65 / 72; solid.js mean 0.146 / 0.024, worst 8.1 / 0.3; camera mean 0.000 / 0.000, worst 0.0 / 0.0; draws 396 / 386, triangles 1138k / 1040k; he at most 5.70 u apart
+ba 12 page errors 0; 123 s
+# ba 12 high lot 123 s
+ab 22 high street: B against A -11.5 % (+/- 1.2); median 14.24 / 12.46 ms, mean 14.78 / 13.12, worst 27 / 30; solid.js mean 0.021 / 0.027, worst 0.4 / 0.6; camera mean 0.000 / 0.000, worst 0.0 / 0.0; draws 433 / 450, triangles 1128k / 1178k; he at most 0.00 u apart
+ab 22 high beach: B against A -9.0 % (+/- 0.5); median 15.33 / 14.04 ms, mean 15.89 / 14.55, worst 37 / 55; solid.js mean 0.019 / 0.021, worst 0.6 / 0.5; camera mean 0.000 / 0.000, worst 0.0 / 0.0; draws 498 / 501, triangles 1011k / 1050k; he at most 0.00 u apart
+ab 22 high station: B against A -19.7 % (+/- 0.7); median 10.54 / 8.43 ms, mean 10.63 / 8.60, worst 19 / 19; solid.js mean 0.015 / 0.020, worst 0.2 / 1.9; camera mean 0.000 / 0.000, worst 0.0 / 0.0; draws 243 / 249, triangles 931k / 872k; he at most 0.00 u apart
+ab 22 high spot: B against A -17.2 % (+/- 2.8); median 12.16 / 9.96 ms, mean 12.68 / 10.36, worst 24 / 22; solid.js mean 0.015 / 0.019, worst 0.2 / 0.9; camera mean 0.000 / 0.000, worst 0.0 / 0.0; draws 228 / 233, triangles 843k / 809k; he at most 0.00 u apart
+ab 22 page errors 0; 242 s
+# ab 22 high street,beach,station,spot 243 s
+ab 22 high lot: B against A -13.0 % (+/- 1.9); median 12.80 / 10.94 ms, mean 14.62 / 12.95, worst 97 / 70; solid.js mean 0.030 / 0.111, worst 2.0 / 3.2; camera mean 0.000 / 0.000, worst 0.0 / 0.0; draws 408 / 417, triangles 1049k / 1169k; he at most 5.70 u apart
+ab 22 page errors 0; 123 s
+# ab 22 high lot 123 s
+ba 22 high street: B against A 14.0 % (+/- 1.8); median 13.63 / 15.45 ms, mean 14.25 / 16.12, worst 41 / 31; solid.js mean 0.023 / 0.022, worst 0.3 / 0.3; camera mean 0.000 / 0.000, worst 0.0 / 0.0; draws 451 / 434, triangles 1176k / 1132k; he at most 0.00 u apart
+ba 22 high beach: B against A 8.9 % (+/- 1.4); median 14.65 / 15.85 ms, mean 15.14 / 16.34, worst 43 / 32; solid.js mean 0.020 / 0.020, worst 0.6 / 0.4; camera mean 0.000 / 0.000, worst 0.0 / 0.0; draws 499 / 499, triangles 1048k / 1015k; he at most 0.00 u apart
+ba 22 high station: B against A 22.1 % (+/- 0.6); median 8.32 / 10.18 ms, mean 8.52 / 10.37, worst 24 / 19; solid.js mean 0.015 / 0.016, worst 0.2 / 0.4; camera mean 0.000 / 0.000, worst 0.0 / 0.0; draws 248 / 242, triangles 870k / 929k; he at most 0.00 u apart
+ba 22 high spot: B against A 17.0 % (+/- 0.7); median 9.08 / 10.65 ms, mean 9.30 / 10.89, worst 21 / 19; solid.js mean 0.018 / 0.015, worst 0.9 / 0.2; camera mean 0.000 / 0.000, worst 0.0 / 0.0; draws 233 / 229, triangles 809k / 845k; he at most 0.00 u apart
+ba 22 page errors 0; 241 s
+# ba 22 high street,beach,station,spot 242 s
+ba 22 high lot: B against A 17.1 % (+/- 1.3); median 10.10 / 11.81 ms, mean 11.51 / 13.42, worst 63 / 73; solid.js mean 0.141 / 0.020, worst 7.5 / 0.2; camera mean 0.000 / 0.000, worst 0.0 / 0.0; draws 417 / 408, triangles 1169k / 1049k; he at most 5.70 u apart
+ba 22 page errors 0; 106 s
+# ba 22 high lot 106 s

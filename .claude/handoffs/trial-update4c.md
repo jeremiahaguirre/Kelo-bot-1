@@ -1,3 +1,49 @@
+# Update 4 join #18 (2026-12-30), branch trial/update4c. No PR, no AI lines. HANDED OVER to #19 (context full), nothing of mine is running
+TESTED SHA d5282188a (after it only notes and scripts). Before it 95e7dd8d5, fa9f3d0fb, d75444d57, e5887a161, 2bd6bef39. LIVE = main dd79b23dd.
+## Joined, each with its own round: both builds, smoke 174 models 0 errors, live's six saves nothing lost, 0 page errors, 11 of 11 clear
+| branch | tested | affected files (base the one before) |
+|---|---|---|
+| fix/hands-mind10 fce4b214 | 2bd6bef39 | 271; two sandboxes lacked keloPalmOff, cured, green |
+| fix/daily-life2 ca5edf551 | e5887a161 | 552; hands-cards.json lacked four names of the visit list (red on d54389262 already), cured, green |
+| fix/hands-mind10 2e7a8a009 (js/chunks.js: the trial's side whole) + BUG-761 | d75444d57 | 188 of 188 |
+| fix/driving-last5 2ca2cb4f + fix/smooth-play5 6df33fb6e | fa9f3d0fb | 171 of 171 |
+| fix/la-days4 b5fab0d + fix/hands-mind11 6badbfe5 | 95e7dd8d5 | 231 of 231 |
+| the pretzel's bench (debf220b5) | d5282188a | 39 of 39 |
+Checker mark 917c48a7ba in all six (cat scripts/solid-page.js solid-page-out.js solid-check.cjs | sha1sum).
+## BUG-761, the lens did not know what stood before it: cured (js/explore.js exploreArmParts, test explore-arm-kept)
+Since fix/camera-out6 (6f1653ca4) a machine whose model was still loading was written down empty and never looked at again. Glass studio, whole job, head hidden: live 2.9 s, hm10 27.9, now 5.8.
+Table live / ours in nine places (table.sh, table.py, job-*.x.js, glass.sh; on d75444d57): better or the same but for three, given to a camera machine: the annealer's lid in "Opening the lip with the jacks" 2 s; the studio gate's pillar on the way from Costume & Make-up to the pier 0.9 s and a cut of 3.2 u; the pickup setting off to the garage 0.3 s at 30 u/s. Kitchen on live never measured: the check's own screenshot timed out twice. Fourth on the camera list: the lift's beam over his head in the oil change.
+## The pretzel (from la-days4): cured
+He was to eat where a bench stands: "the way is shut", off with the pretzel in hand, again and again. js/lacoast.js laPierRail, test in lacoast-plan. origin/fix/la-days4 still had the old line: its next READY must sit on this.
+## Played, once each, pictures looked at unless said, 0 page errors, let through 0
+On 2bd6bef39: woodturning true 412 s, shopsaber 922, glass studio 726. Forklift: one hand open beside the levers, live too (BUG-760, Hands #15).
+On e5887a161: LA 7:00 to 9:30; evening of seed 7 from 17:00 beside live's (days/evening-*.txt): free 91 min, live 39; sofa again and again (BUG-762, Daily life #6). In it at 2385 s, (-210.8,-70), a flat dark green thing over his head (a tree's crown?): not looked into.
+On fa9f3d0fb: low-loader with LA to (100,-22) and HOME true, 98 and 182 s (pictures on 95e7dd8d5: right); costume to station by Kuber true, 0.0 u (numbers only).
+On 95e7dd8d5 (play4.sh): LA 7:00 to 9:07, knots at 17:50 (largest 3), Tower B's lift, weld, birdhouse, can, oil change: right. On the pretzel's build (pzrun.sh): pretzel and lemonade eaten up.
+## LA's speed against live (latime.sh, tab5.py), DOY 180, both orders, one run each, minus = ours quicker
+| place, % | Low noon | Low night | High noon | High night |
+|---|---|---|---|---|
+| street | -16.1 | -14.6 | -8.6 | -11.9 |
+| beach | -10.1 | -7.4 | -8.5 | -8.6 |
+| station | -20.1 | -17.0 | -20.2 | -18.9 |
+| lot | -15.5 | -11.6 | -17.4 | -13.8 |
+| spot | -14.5 | -12.9 | -17.5 | -15.9 |
+No place slower; 0 page errors. All runs: latime.txt beside this file's tools.
+(spot: a lens standing in the surf shop, he is not in it. lot: he is up to 5.7 u apart in the two builds.) NOT measured: lotafter, Balanced, home.
+## NEXT, the coordinator names them
+1. In ONE round, base d5282188a (the coordinator, 21:23 UTC; NOT begun): fix/daily-life3 4c3d49fa, fix/driving-last6 76d3305, fix/hands-mind11 121e34ebc, exactly these; it found only GEMINI.md in conflict (ours). Live's six saves were not run on them.
+   Plays: seed 7's evening from 17:00 with pictures (play2.sh, its first line): a full evening, not one book after the other? The pickup home from a trip, q:fetch a, farm day seed 23 (scenes in .claude/handoffs/driving-last6/). The forklift's hands.
+   Frame times at home, Low and High, against d5282188a (build it to b/pz2): workshop inside, yard, one drive.
+2. What the camera machine cures of the four above; then table.sh again, it goes into the final check.
+3. One close look at "Old filters into their drum" (oil change): Hands #15 counts 8 cm at most on 6badbfe5; I did not look closely.
+4. smooth-play5's rest: things coming into the picture looked at only in pictures 10 s apart; window.KELO_LA_REST_OFF not compared.
+5. Only on the coordinator's word: npm test in full (last on a7a4090) and the final check of 553 entries.
+NOT for update 4: fix/la-surfaces*, fix/la-station, fix/la-studio2, fix/la-penthouse, fix/la-helicopter.
+## Traps
+- cp the scripts to a folder of yours, sed SCRATCH to it; mkdir b t4 runs; live's build goes to b/live, its sha into b/live.sha.
+- git fetch --unshallow first, or a merge has the wrong base. affected-tests does not pick a test whose list (a json) misses a new name in js/.
+- xargs lists of plays: two at a time; play-check --watch "<js>" tells what the page thinks at a given second.
+
 # Update 4 join #17 (2026-12-30), branch trial/update4c. No PR, no AI lines. HANDED OVER to #18 (context full), nothing of mine is running
 TESTED SHA d54389262 (after it only notes and scripts). Before it 954b64e5e, ba08cdd27, a37c722ec, 67dd6af09, 555a917b4. LIVE = main dd79b23dd (main's tip has notes after it, not merged).
 ## Joined, each with its own round: both builds, smoke 174 models 0 errors, live's six saves nothing lost, 0 page errors, 11 of 11 clear; checker still 917c48a7ba

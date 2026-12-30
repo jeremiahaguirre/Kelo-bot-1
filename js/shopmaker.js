@@ -1511,6 +1511,26 @@ if (typeof ITEM_MODEL_RULES !== 'undefined') ITEM_MODEL_RULES.unshift(
   [/\b(table|desk|bedside|handmade) (wooden )?lamp\b/, () => madeTableLampModel()]
 );
 
+// How high its seat is: straight down onto it at five places round its middle, the lowest of them (not the top of its back: on a bench with one he sat
+// 40 cm over the seat; nothing met there: its whole height)
+function makerSeatTop(mesh, box, face) {
+      mesh.updateMatrixWorld(true); const c = box.getCenter(new THREE.Vector3()), ray = new THREE.Raycaster(), dn = new THREE.Vector3(0, -1, 0), shown = mesh.visible; let y = null; mesh.visible = true;
+      for (const [f, s] of [[0, 0], [0.12, 0], [0.06, 0.1], [0.06, -0.1], [-0.06, 0]]) {
+        ray.set(new THREE.Vector3(c.x + Math.sin(face) * f + Math.cos(face) * s, box.max.y + 0.5, c.z + Math.cos(face) * f - Math.sin(face) * s), dn);
+        const h = ray.intersectObject(mesh, true)[0]; if (h && h.point.y > box.min.y + 0.2 * (box.max.y - box.min.y)) y = y === null ? h.point.y : Math.min(y, h.point.y);
+      }
+      mesh.visible = shown; return y === null ? box.max.y : y;
+    }
+// The bend of shoulder and elbow that lays his palm on his thigh, just behind the knee (his hands hung in the air before him): looked for once, as he sits
+function makerSeatArm() {
+      const leg = keloLeftLeg.getWorldPosition(new THREE.Vector3()), to = keloLeftKnee.getWorldPosition(new THREE.Vector3()).lerp(leg, 0.25), p = new THREE.Vector3(), A = keloLeftArm.rotation, E = keloLeftElbow.rotation, a0 = A.clone(), e0 = E.clone();
+      to.y += 0.14; const f = keloGroup.rotation.y, sx = Math.sin(f), sz = Math.cos(f); let best = [-0.7, -0.5], d = 1e9;
+      for (let a = -1.2; a <= 0.3; a += 0.05) for (let e = -1.7; e <= -0.1; e += 0.05) {
+        A.set(a, 0, 0.32); E.x = e; keloLeftHand.updateWorldMatrix(true, false); keloLeftHand.localToWorld(p.set(0, -KELO_PALM, 0));
+        const q = Math.hypot((p.x - to.x) * sx + (p.z - to.z) * sz, p.y - to.y); if (q < d) { d = q; best = [a, e]; }
+      }
+      A.copy(a0); E.copy(e0); return best;
+    }
 async function sitOnMadeSeat(name, originLabel = 'Sitting Down') {
       if (!name || state.isBusy || state.isBuilding || state.isPracticing || state.isSleeping) return false;
       state.isPracticing = true;
@@ -1559,7 +1579,7 @@ async function sitOnMadeSeat(name, originLabel = 'Sitting Down') {
         if (Math.hypot(from.p.x - spot.x, from.p.y - gy, from.p.z - spot.z) > 0.02 || Math.abs(spin) > 0.02) await keloTween(700, k => { seatMesh.position.set(from.p.x + (spot.x - from.p.x) * ease(k), from.p.y + (gy - from.p.y) * ease(k), from.p.z + (spot.z - from.p.z) * ease(k)); seatMesh.rotation.y = from.y + spin * ease(k); });
         const stood = { x: state.botPos.x, z: state.botPos.z, r: state.botRotY };
         const turn = Math.atan2(Math.sin(face - stood.r), Math.cos(face - stood.r));
-        makerSeat = { y: /chair/i.test(name) ? gy + (box.max.y - gy) * 0.6 : box.max.y, mesh: seatMesh, k: 0 };
+        makerSeat = { y: makerSeatTop(seatMesh, box, face), mesh: seatMesh, k: 0 };
         // (k: 0 beside it, standing; 1 on it. Round and back to it first, then down; up the same way)
         makerSeat.move = (from, to) => keloTween(2000, t => {
           const k = from + (to - from) * t, e = ease(Math.min(1, k / 0.6));
@@ -1611,10 +1631,13 @@ if (typeof poseKeloForWelding === 'function') {
     const down = (1 - Math.cos(k * 1.45)) / (1 - Math.cos(1.45));
     keloGroup.position.set(state.botPos.x, stand + (makerSeat.y - drop - stand) * down, state.botPos.z);
     keloGroup.rotation.set(0, state.botRotY, 0);
-    arm(keloLeftArm, -0.7, 0.12);
-    arm(keloRightArm, -0.7, -0.12);
-    keloLeftElbow.rotation.x += (-0.5 - keloLeftElbow.rotation.x) * k;
-    keloRightElbow.rotation.x += (-0.5 - keloRightElbow.rotation.x) * k;
+    // (as his seat meets it: where his palms go once he is down)
+    if (!makerSeat.arm) { const y = parts.map(o => o.rotation.x); keloSitPose(0, 1.5); makerSeat.arm = makerSeatArm(); parts.forEach((o, i) => { o.rotation.x = y[i]; }); }
+    const [a, e] = makerSeat.arm;
+    arm(keloLeftArm, a, 0.32);
+    arm(keloRightArm, a, -0.32);
+    keloLeftElbow.rotation.x += (e - keloLeftElbow.rotation.x) * k;
+    keloRightElbow.rotation.x += (e - keloRightElbow.rotation.x) * k;
   };
 }
 

@@ -73,10 +73,15 @@ function laPhGreat(W, G, up, roof, nodes, floorY) {
       const room = W.phGreat = laBakedRoom(W, { id: 'great', dir: K.dir, day: note.day, night: note.night, round: note.round, box: [wp(...b[0]), wp(...b[1])], eye: wp(...note.eye) });
       const U = LA_U, at = new THREE.Matrix4().set(U, 0, 0, LA_PH_AT.x, 0, U, 0, 0, 0, 0, U, LA_PH_AT.z, 0, 0, 0, 1), m = new THREE.Matrix4(), groups = {};
       const group = p => { if (!groups[p]) { const g = groups[p] = new THREE.Group(); g.name = 'la-ph-great-' + p; g.userData.laKeep = true; (p === 'library' ? up : p === 'ceiling' ? roof : G).add(g); if (/^door_/.test(p)) nodes[p] = g; } return groups[p]; };
+      // (what has one even colour, metals too, is one drawing for each part, and so is all that glows: their colours, roughness and metal lie on their points)
+      const even = new Map();
       for (const q of K.great) {
         const geo = q.geo.clone(); geo.applyMatrix4(m.multiplyMatrices(at, q.at)); geo.normalizeNormals();
-        const o = new THREE.Mesh(geo, laPhLook(W, room, q.what)); o.name = `la-ph-great-${q.part}-${q.what}`; o.receiveShadow = !/^(glass|led|bulb|opal|striplight|downlight|ceiling)$/.test(q.what); o.castShadow = LA_PH_GREAT_SHADOW.test(q.what) && q.part !== 'ceiling'; o.userData.laKeep = true; group(q.part).add(o);
+        const set = LA_PH_EVEN.test(q.what) ? 'solid' : LA_PH_GLOWS.test(q.what) ? 'glow' : null;
+        if (set) { const k = q.part + '|' + set; if (!even.has(k)) even.set(k, []); even.get(k).push([q.what, geo]); continue; }
+        const o = new THREE.Mesh(geo, laPhLook(W, room, q.what)); o.name = `la-ph-great-${q.part}-${q.what}`; o.receiveShadow = q.what !== 'glass'; o.castShadow = LA_PH_GREAT_SHADOW.test(q.what) && q.part !== 'ceiling'; o.userData.laKeep = true; group(q.part).add(o);
       }
+      for (const [k, list] of even) { const [part, set] = k.split('|'), o = new THREE.Mesh(laPhEven(list, set), laPhEvenMat(W, room, set)); o.name = `la-ph-great-${part}-${set}`; o.receiveShadow = set === 'solid'; o.userData.laKeep = true; group(part).add(o); }
       // (its boards; beyond the room the same boards in the old light)
       const lay = (part, geo, mat, name, to) => { const o = new THREE.Mesh(geo.applyMatrix4(at), mat); o.name = name + part; o.receiveShadow = true; o.userData.laKeep = true; to.add(o); };
       for (const part of ['floor', 'library']) {
@@ -84,9 +89,30 @@ function laPhGreat(W, G, up, roof, nodes, floorY) {
         lay(part, laPhBoards(mine.map(f => f.rect), mine[0].y, mine.map(f => f.light)), laPhLook(W, room, 'oak'), 'la-ph-great-boards-', to);
         lay(part, laPhBoards(laPhRectsLess(LA_PH_FLOOR_ALL[part], [...mine.map(f => f.rect), LA_PH_SHAFT]), mine[0].y, null), mats.boards || (mats.boards = laPhWarm(W, laScanMat('boards', laPhLookOf(LA_PH_LOOKS.oak)))), 'la-ph-boards-', to);
       }
-      for (const w of ['led', 'shade', 'bulb', 'opal', 'striplight', 'downlight']) if (room.mats.has(w)) W.nightMats.push({ mat: room.mats.get(w), on: LA_PH_LOOKS[w].on, day: LA_PH_LOOKS[w].on * LA_PH_LIGHT.lamps });
+      for (const [w, on] of [['shade', LA_PH_LOOKS.shade.on], ['glow', 1]]) if (room.mats.has(w)) W.nightMats.push({ mat: room.mats.get(w), on, day: on * LA_PH_LIGHT.lamps });
       W.ticks.push(() => laPhBakedHour(W, room)); laPhBakedHour(W, room);
       return room;
+    }
+const LA_PH_EVEN = /^(paint|black|bronze|brass|steel|champagne|castgold|spandrel)$/, LA_PH_GLOWS = /^(led|bulb|opal|striplight|downlight)$/;
+// Several even surfaces as one shape: colour, and roughness and metal, on every point
+function laPhEven(list, set) {
+      const n = list.reduce((t, [, g]) => t + g.attributes.position.count, 0), c = list.reduce((t, [, g]) => t + g.index.count, 0), P = new Float32Array(n * 3), N = new Float32Array(n * 3), L = new Float32Array(n * 2), C = new Float32Array(n * 3), R = new Float32Array(n * 2), I = new Uint32Array(c), v = new THREE.Color(); let at = 0, w = 0;
+      for (const [what, g] of list) {
+        const K = LA_PH_LOOKS[what], A = g.attributes; if (set === 'glow') v.setStyle(K.night).multiplyScalar(K.on); else v.setStyle(K.tint || '#ffffff');
+        for (let i = 0; i < A.position.count; i++) { const k = at + i; for (let a = 0; a < 3; a++) { P[k * 3 + a] = A.position.getComponent(i, a); N[k * 3 + a] = A.normal.getComponent(i, a); C[k * 3 + a] = K.colours && A.color ? A.color.getComponent(i, a) : a === 0 ? v.r : a === 1 ? v.g : v.b; } L[k * 2] = A.uv1.getX(i); L[k * 2 + 1] = A.uv1.getY(i); R[k * 2] = K.rough ?? 0.6; R[k * 2 + 1] = K.metal || 0; }
+        for (let i = 0; i < g.index.count; i++) I[w++] = g.index.getX(i) + at; at += A.position.count; g.dispose();
+      }
+      const o = new THREE.BufferGeometry(); for (const [k, d, s] of [['position', P, 3], ['normal', N, 3], ['uv1', L, 2], ['color', C, 3], ['lbRough', R, 2]]) o.setAttribute(k, new THREE.BufferAttribute(d, s)); o.setIndex(new THREE.BufferAttribute(I, 1)); return o;
+    }
+function laPhEvenMat(W, room, set) {
+      if (room.mats.has(set)) return room.mats.get(set);
+      const glow = set === 'glow', m = laBakedMat(W, room, set, { vertexColors: true, roughness: 0.5, finish: 'painted', ...(glow ? { emissive: new THREE.Color(1, 1, 1), emissiveIntensity: 0, side: THREE.DoubleSide } : {}) }), was = m.onBeforeCompile;
+      m.onBeforeCompile = sh => {
+        was(sh); sh.vertexShader = 'attribute vec2 lbRough; varying vec2 lbRM;\n' + sh.vertexShader.replace('#include <project_vertex>', '#include <project_vertex>\n\tlbRM = lbRough;'); sh.fragmentShader = 'varying vec2 lbRM;\n' + sh.fragmentShader;
+        if (glow) sh.fragmentShader = sh.fragmentShader.replace('#include <emissivemap_fragment>', 'totalEmissiveRadiance *= vColor.rgb;').replace('#include <color_fragment>', 'diffuseColor.rgb = vec3( 0.85 );');
+        else sh.fragmentShader = sh.fragmentShader.replace('#include <roughnessmap_fragment>', 'float roughnessFactor = lbRM.x;').replace('#include <metalnessmap_fragment>', 'float metalnessFactor = lbRM.y;');
+      };
+      m.customProgramCacheKey = () => 'baked-' + set; return m;
     }
 const LA_PH_GREAT_SHADOW = /^(walnut|linen|cognac|piano|tread|plaster|zinc|props|rustpillow)$/;
 // The material for one surface of it

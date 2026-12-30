@@ -245,6 +245,13 @@ describe('Pacific Motors after C-101 and A-102 (BUG-723)', () => {
     const fence = pieces(SITE.Site.filter(t => t.every(p => p[0] > 20 && p[0] < 40 && Math.abs(p[2] - PLAN.lot.z0) < 0.1))).map(b => b.hi[1]); near(Math.max(...fence), 2.49, 0.01, 'fence posts, 2.44 m of fence');
     for (const [k, x, z, way] of PLAN.stalls.map(q => q)) assert.ok(x > 0 && x < PLAN.W && z > 0 && z < PLAN.D, `${k} ${way} lies on the lot`);
   });
+  it('has furniture at real heights: desk 0.74, counters 1.05 and 0.9, workbench 0.9, sofa 0.44, stool 0.68', () => {
+    const top = (T, x, z, lo, hi) => { const y = T.filter(t => t.every(p => Math.abs(p[1] - t[0][1]) < 0.02) && t[0][1] > lo && t[0][1] < hi && lineToTri([x, z], [x + 0.01, z], t) === 0 | inside(t, x, z)).map(t => t[0][1]); return y.length ? Math.max(...y) : NaN; };
+    const inside = (t, x, z) => { const s = [0, 1, 2].map(i => { const a = t[i], b = t[(i + 1) % 3]; return Math.sign((b[0] - a[0]) * (z - a[2]) - (b[2] - a[2]) * (x - a[0])); }); return s[0] === s[1] && s[1] === s[2] && s[0] !== 0; };
+    const W = PLAN.walls, k = 22.86 / 765, X = p => 9 + (p - 150) * k, Z = p => 1.5 + (1862 - p) * k;
+    near(top(B.Rooms, (X(690) + X(820)) / 2 + 0.65, W.mid - 1.15, 0.5, 0.741), 0.74, 0.011, 'a sales desk'); near(top(B.Rooms, X(603), Z(1674) + 0.4, 0.9, 1.2), 1.065, 0.02, 'the greeting desk'); near(top(B.Rooms, X(1200), Z(1703) + 0.1, 0.9, 1.2), 1.07, 0.02, 'the service counter');
+    near(top(B.Rooms, X(1190), Z(1787) + 0.1, 0.7, 0.901), 0.9, 0.011, 'the kitchenette'); near(top(B.Work, X(560), W.mid + 0.7, 0.7, 0.95), 0.91, 0.02, 'the workbench'); near(top(B.Rooms, X(674), 4.0, 0.3, 0.6), 0.44, 0.02, 'a sofa'); near(top(B.Rooms, X(1215), Z(1703) + 0.78, 0.5, 0.8), 0.69, 0.02, 'a stool');
+  });
   it('holds about a hundred vehicles, each in its own bay, aisles 24 ft', () => {
     const rects = PLAN.stalls.map(([, x, z, way]) => (way === 'x' ? [x - 2.743, x + 2.743, z - 1.3715, z + 1.3715] : [x - 1.3715, x + 1.3715, z - 2.743, z + 2.743]));
     rects.forEach((a, i) => rects.slice(i + 1).forEach((b, j) => assert.ok(Math.min(a[1], b[1]) - Math.max(a[0], b[0]) < 0.01 || Math.min(a[3], b[3]) - Math.max(a[2], b[2]) < 0.01, `bays ${i} and ${i + 1 + j}`)));

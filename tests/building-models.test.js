@@ -298,16 +298,13 @@ test('LA interiors are real size: 0.9 m counters and workbench, 0.74 m desks, 0.
   assert.ok(/function laCounter\(parent, x, z, w, d, ry, mat, top, h = 1\.0\)/.test(rd('lashops.js')) && rd('lashops.js').includes('laBox(g, w, h, d, mat, 0, h / 2, 0);'));
   const top = (h, floor) => m(CURB + 0.05 + h + 0.06 - floor);
   const mo = rd('lamotors.js'), dt = rd('ladowntown.js');
-  [...mo.matchAll(/laCounter\(g, [^;]*, blue, white, ([\d.]+)\)/g)].forEach(c => near(top(+c[1], CURB + 0.06), 0.88, 0.92, 'Motors counter'));
   // (the cafe's bar behind its hatch: a standing ledge 1.0 to 1.1 m, the worktop behind it 0.9 m, the opening over 2.2 m)
   { const q = dt.match(/ledge = fl \+ laM\(([\d.]+)\), top = fl \+ laM\(([\d.]+)\)/); near(+q[1] + 0.09 / 1.6, 1.0, 1.1, 'Cafe Solana ledge'); near(+q[2], 2.2, 2.4, 'its hatch'); near(+dt.match(/wt = fl \+ laM\(([\d.]+)\)/)[1], 0.88, 0.96, 'its worktop'); }
   near(top(+dt.match(/laCounter\(inner, 6\.0, -3\.5, 3\.6, 0\.9, 0, deskMat, M\.white, ([\d.]+)\)/)[1], 0), 0.88, 0.92, 'office reception');
   // office desks and table: 0.92 + DK centre, 0.08 / 0.09 thick, in a group at the floor
   const DK = +dt.match(/const DK = ([\d.]+);/)[1];
   near(m(0.92 + DK + 0.04), 0.72, 0.76, 'office desk'); near(m(0.92 + DK + 0.045), 0.72, 0.76, 'conference table');
-  // Motors (F = floor): desks at F + 1.14 centre, workbench top F + 1.40 centre
-  assert.ok(mo.includes('laBox(g, 3.0, 0.08, 1.4, desk, x, F + 1.14, z)')); near(m(1.14 + 0.04), 0.72, 0.76, 'Motors desk');
-  assert.ok(mo.includes('laBox(g, 20.1, 0.08, 1.7, desk, 32, F + 1.40, S.z0 + 1.8)')); near(m(1.40 + 0.04), 0.88, 0.92, 'Motors workbench');
+  // (Pacific Motors' desks, workbench and counters are measured on the model itself: tests/pacific-motors.test.js)
   // chairs: seat top 0.69 over the floor, standing on it inside interior groups
   near(m(0.64 + 0.05), 0.42, 0.46, 'chair seat');
   assert.ok(/function intChairLA\(g, x, z, ry, onFloor = false\)/.test(mo) && (rd('lastudio.js').match(/intChairLA\([^;]*, true\)/g) || []).length === 1 && /c.position.set\(-ow \/ 2 \+ 3.2, 0, z\)/.test(rd('lastudio.js')), 'studio chairs stand on their floor (the casting lobby chairs are the waiting-chair model)');

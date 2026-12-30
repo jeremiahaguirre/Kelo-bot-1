@@ -839,11 +839,12 @@ function vorderTick() {
   }
 }
 
-function vorderAutonomousTick() {
-  vorderTick();
+// The order he can hand over now, if there is one: asked before he picks this at all. The board was looked at as a job of its own every few minutes with
+// nothing on it that could go, 31 times a day, each time noted down as a job that failed (BUG-749)
+let vorderLookedAt = 0;
+function vorderToDo(now = Date.now()) {
+  if (!(now - vorderLookedAt >= 0 && now - vorderLookedAt < 60000)) { vorderLookedAt = now; vorderTick(); }   // (new ones come in, old ones run out: once a minute is enough)
   const V = vorderEnsureState();
-  if (!V.open.length) return false;
-
   // 1. Accept a feasible or workshop-queueable open order
   const openReady = V.open.find(o => o.status === 'open' && (vorderCanFulfil(o) || o.workshopMachine));
   if (openReady) {
@@ -853,7 +854,12 @@ function vorderAutonomousTick() {
   // 2. Fulfil an accepted (or ready) order when Kelo is free
   // (not one whose last trip ended short of the spot, until VORDER_RETRY_MS has passed)
   const tryNow = o => vorderCanFulfil(o) && !(Date.now() - (vorderTripFailedAt.get(o.id) || 0) < VORDER_RETRY_MS);
-  const ready = V.open.find(o => o.status === 'accepted' && tryNow(o)) || V.open.find(tryNow);
+  return V.open.find(o => o.status === 'accepted' && tryNow(o)) || V.open.find(tryNow) || null;
+}
+
+function vorderAutonomousTick() {
+  vorderTick();
+  const ready = vorderToDo();
   if (ready && typeof doWhenFree === 'function') {
     if (ready.status !== 'accepted') ready.status = 'accepted';
     return doWhenFree(() => vorderDeliverAndFulfil(ready.id), { key: 'vorder-fulfil-' + ready.id, delayMs: 3500 });

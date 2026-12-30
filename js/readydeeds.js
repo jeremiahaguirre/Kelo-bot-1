@@ -133,7 +133,7 @@ function idleCardTick(now = Date.now()) {
         && (v || !(q && p && Math.hypot(q.x - p.x, q.z - p.z) > 1)) && (!inside || v) && !(typeof laTrip !== 'undefined' && laTrip.phase && laTrip.phase !== 'home')
         && (v || !(typeof keloClipActive === 'function' && keloClipActive())) && !(typeof carriedObject !== 'undefined' && carriedObject && /^(Carrying|Bringing|Taking)\b/.test(t));
       if (!idle || t !== idleCard.was) { idleCard.was = t; idleCard.since = now; return false; }
-      if (now - idleCard.since < 1500 || !IDLE_CARD_OVER.test(t) || (v && /^Sitting in (NetNode|the cafe)$/.test(t))) return false;
+      if (now - idleCard.since < 1500 || !IDLE_CARD_OVER.test(t) || (v && /^Sitting in (NetNode|the cafe)$/.test(t)) || (takingEasy.on && t === EASY_CARD.home)) return false;
       state.moodTitle = idleCard.was = (v ? `Sitting in ${v.key === 'cyber' ? 'NetNode' : 'the cafe'}` : `At ${currentPlaceLabel()}`).slice(0, 80);
       if (typeof renderAllUI === 'function') renderAllUI();
       return true;
@@ -142,13 +142,22 @@ if (typeof perfEvery === 'function') perfEvery(500, idleCardTick);
 
 // Everything he likes to do is at rest and nothing is to be done: he takes it easy, sitting by the lake (in the rain and the snow at the cafe), free for
 // whatever comes up. Doing the round of the same eight places again every half hour was the other way (BUG-704)
-const takingEasy = { on: false, since: 0, read: 0, visit: null };
+const takingEasy = { on: false, since: 0, read: 0, visit: null, seat: 'lake', spent: 0, up: 0 };
+// Three seats: the water's edge, a chair in the cafe, his own sofa. Each rests for three hours of his day once he has sat there, as any pastime does, however he came to
+// the cafe; with all three at rest he goes to the one of longest ago, but never to the cafe again: he went four times of an evening, from the water in and out again (BUG-749)
+const EASY_CARD = { lake: 'Taking it easy by the lake', home: 'Taking it easy on his sofa' };
+function easySeat() {
+      const wet = isRaining() || lakeFrozen(), seats = ['lake', 'cafe', 'home'].filter(s => !(s === 'lake' && wet) && s !== takingEasy.left);
+      const rests = s => pursuitResting('easy:' + s) || (s === 'cafe' && pursuitResting('deed:cafe'));
+      const until = s => (state.activityCooldowns || {})['did:easy:' + s] || 0;
+      return seats.find(s => !rests(s)) || seats.filter(s => s !== 'cafe').sort((a, b) => until(a) - until(b))[0] || 'home';
+    }
 // Time on his hands: he reads up on machines he does not know yet, six at a sitting, before he only sits
 function easyRead() {
       if (typeof WORKSHOP_MACHINES === 'undefined' || typeof researchMachine !== 'function' || (typeof keloHasDiscovered === 'function' && !(keloHasDiscovered('feature', 'workshop') && keloHasDiscovered('feature', 'netnode')))) return false;
       // (six a sitting, whatever he came for; standing outside he goes there for it only when NetNode does not rest)
       if (!netSitting()) { if (netResting()) return false; takingEasy.read = 0; takingEasy.visit = null; } else if (takingEasy.visit !== interiorVisitNow) { if (takingEasy.visit) takingEasy.read = 0; takingEasy.visit = interiorVisitNow; }
-      if (takingEasy.read >= 6) return false;
+      if (takingEasy.read >= 6 || netSatLong()) return false;
       const list = Object.values(WORKSHOP_MACHINES).filter(d => d.plan && !d.noSolo && !machineKnown(d.key));
       if (!list.length) return false;
       takingEasy.read++;
@@ -175,21 +184,31 @@ function takeItEasy(all = false) {
       if (easyRead() || easyWork()) return true;
       if (takingEasy.on) {
         // (not longer than twenty minutes of his day on the one spot: then a chair in the cafe for a while. One evening he sat by the water for three quarters of an hour)
-        if (Date.now() - takingEasy.since < 10 * 60000) return true;
-        takingEasy.on = false; state.microPose = 'normal'; directKeloToActivity('cafe', 'Enough of the water for now. A chair in the cafe would be nice.', 'Taking It Easy');
-        return true;
+        if (Date.now() - takingEasy.since + takingEasy.spent < 10 * 60000) return true;
+        takingEasy.on = false; takingEasy.spent = 0; takingEasy.left = takingEasy.seat; state.microPose = 'normal';
       }
       if (typeof interiorVisitNow !== 'undefined' && interiorVisitNow && !interiorVisitNow.leaving) return true;   // (he sits already)
-      if (isRaining() || lakeFrozen()) { directKeloToActivity('cafe', 'Nothing has to happen right now. I will sit here a while.', 'Taking It Easy'); return true; }
+      // (something small called him up from it: back to the same seat for the rest of his time there, not on to the next. He went to and fro between the lake and the
+      // sofa 21 times of an evening)
+      const again = takingEasy.spent > 0 && Date.now() - takingEasy.up < 10 * 60000 && !(takingEasy.seat === 'lake' && (isRaining() || lakeFrozen()));
+      if (!again) takingEasy.spent = 0;
+      const seat = again ? takingEasy.seat : easySeat(), home = seat === 'home', was = takingEasy.left; takingEasy.left = null;
+      pursuitDone('easy:' + seat);
+      if (seat === 'cafe') { pursuitDone('deed:cafe'); directKeloToActivity('cafe', was ? 'Enough of that for now. A chair in the cafe would be nice.' : 'Nothing has to happen right now. I will sit here a while.', 'Taking It Easy'); return true; }
       (async () => {
         state.isBusy = true;
         try {
-          const at = TOWN_LOCATIONS.shoreline;
-          state.currentLocKey = 'custom'; state.customPlaceName = 'the lakeshore'; state.microPose = 'normal';
-          state.moodEmoji = '😌'; state.moodTitle = 'Walking to the lakeshore'; state.speechBubble = 'Nothing has to happen right now. I will sit by the water.'; renderAllUI();
-          if (!(await walkThere({ x: at.x, z: at.z }, 'the lakeshore'))) return;
-          state.botRotY = 0; state.microPose = 'procedural_custom'; state.proceduralMotion = { clip: 'sitGround' };
-          state.moodTitle = 'Taking it easy by the lake'; takingEasy.on = true; takingEasy.since = Date.now(); renderAllUI();
+          const at = home ? TOWN_LOCATIONS.couch : TOWN_LOCATIONS.shoreline, place = home ? 'his sofa' : 'the lakeshore';
+          state.currentLocKey = 'custom'; state.customPlaceName = place; state.microPose = 'normal';
+          state.moodEmoji = '😌'; state.moodTitle = `Walking to ${place}`; state.speechBubble = `Nothing has to happen right now. I will sit ${home ? 'at home for a while' : 'by the water'}.`; renderAllUI();
+          if (!(await walkThere({ x: at.x, z: at.z }, place))) return;
+          // (his last step first, and nowhere further to go: he was "there" half a step before he stood, that counted as walking off again, and he was up as soon as he sat)
+          for (let i = 0; i < 20 && state.isWalking; i++) await new Promise(r => setTimeout(r, 100));
+          state.targetPos = { x: state.botPos.x, z: state.botPos.z };
+          for (let i = 0; i < 20 && state.isWalking; i++) await new Promise(r => setTimeout(r, 100));
+          if (home) { state.currentLocKey = 'couch'; state.customPlaceName = null; }   // (he sits down on it by himself there, js/scene.js)
+          else { state.botRotY = 0; state.microPose = 'procedural_custom'; state.proceduralMotion = { clip: 'sitGround' }; }
+          state.moodTitle = EASY_CARD[seat]; takingEasy.seat = seat; takingEasy.on = true; takingEasy.since = Date.now(); renderAllUI();
         } finally { state.isBusy = false; }
       })();
       return true;
@@ -197,15 +216,16 @@ function takeItEasy(all = false) {
 // (up again as soon as anything else begins)
 function takingEasyTick() {
       if (!takingEasy.on) return;
-      const p = state.botPos, q = state.targetPos, mine = state.microPose === 'procedural_custom' && state.proceduralMotion && state.proceduralMotion.clip === 'sitGround';
+      const p = state.botPos, q = state.targetPos, card = EASY_CARD[takingEasy.seat], sofa = takingEasy.seat === 'home';
+      const mine = sofa ? state.currentLocKey === 'couch' && (state.microPose || 'normal') === 'normal' : state.microPose === 'procedural_custom' && state.proceduralMotion && state.proceduralMotion.clip === 'sitGround';
       if (mine && keloIsFree() && !state.isWalking && !(q && Math.hypot(q.x - p.x, q.z - p.z) > 1)) {
         // (a look through his things as he sits there: its card stood over him for a quarter of an hour of the clock after it was over)
-        if (state.moodTitle === 'Taking it easy by the lake') { takingEasy.saw = ''; return; }
+        if (state.moodTitle === card) { takingEasy.saw = ''; return; }
         if (takingEasy.saw !== state.moodTitle) { takingEasy.saw = state.moodTitle; takingEasy.at = Date.now(); return; }
-        if (Date.now() - takingEasy.at > 4000 && IDLE_CARD_OVER.test(state.moodTitle)) { state.moodEmoji = '😌'; state.moodTitle = 'Taking it easy by the lake'; if (typeof renderAllUI === 'function') renderAllUI(); }
+        if (Date.now() - takingEasy.at > 4000 && IDLE_CARD_OVER.test(state.moodTitle)) { state.moodEmoji = '😌'; state.moodTitle = card; if (typeof renderAllUI === 'function') renderAllUI(); }
         return;
       }
-      takingEasy.on = false; if (mine) state.microPose = 'normal';
+      takingEasy.on = false; takingEasy.spent += Math.max(1, Date.now() - takingEasy.since); takingEasy.up = Date.now(); if (mine && !sofa) state.microPose = 'normal';
     }
 if (typeof perfEvery === 'function') perfEvery(200, takingEasyTick);
 // (the next one in the same sitting, as with the list of js/loopguard.js: a free idea never starts indoors)

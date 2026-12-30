@@ -1,3 +1,54 @@
+# NEXT after Driving #75 (messages of the coordinator, read only after READY 7f00e8d2; NOTHING of this is begun)
+1. BUG-700: practising with the mixer (seed 23, farm save, day 200) he drives into the concrete plant at (190.8,-82.9), between wall and bunkers, and stays ("Parking the concrete mixer truck at its bay", second 4660 to 5244).
+   Live the same? What is in his way? The dump truck, tanker and loader out of the plant's yard too. His day: .claude/handoffs/fresh-eyes5b/finds.md on fix/fresh-eyes5.
+2. farmland:lane does not end (from trial adfa68c81 on, and at c8ab47493 of this branch): "reaching the lane" 470 to 590 s, the grader before the shut farm gate at (313,-24); true in 1732 s at join #9. Join #12 (session_014qc4kLFKhs7ARKHfQQpifE) looks for the cause.
+   NOT played by #75, on no code. Cause not known.
+3. fix/cab-skins3 1804c3d69 and the newest trial are NOT merged here (only ad1ac1e1); after the join the closing checks once more.
+4. Tractor with plough from the farm to (100,-22), turned back at (299,-21) on trial aa25147: here it gets there, twice (round:farm tractor with plough 291 s, round:tractor and plough 134 s, both 0.5 u off, last js). tow.cjs itself NOT played.
+5. fix/smooth-play goes in after this branch and touches the searches under pathOffGridLeg; here drvWideLeg, drvWideSame and DRV_AHEAD_ASKS (24) changed too: look at both.
+
+# Driving #75, branch fix/whole-roads2 (from fix/whole-roads d0fa90a0, fix/cab-skins3 merged). No PR, no AI lines
+Plays: LA on, seed 7, graphics High (LEVEL=high: 212 boulders; the test default Low has 43). Tools new in fix-whole-roads/: one.sh, cmp.sh, xj.sh, px.sh, sh.py, mw.js, lane.js, lw.js, west.json, drain.json.
+## 1. Fences and boulders
+- `meadowSolids` (js/meadowlife.js): the pastures' sides as boxes with their gaps, boulders over 0.25 u as rounds. `drvMeadow` (js/driving.js) gives them to every way over open ground, with the FARM's fenced ground
+  (`farmPenGrounds`, js/farmland.js): it was in no list, the way felt along the pasture's wire till its 12 looks were spent and was then taken "tight", straight through it. No way through rails to a place whose gate is too narrow: said so (before: straight through).
+  The width is the vehicle's own half and 0.5 (js/scene.js, both calls of meadowFenceWay: `drvMeadowRoom`). Gates: east 3.2 u, west 6.4 u; nothing in the game drives to a place inside.
+- Asked of the planner: 7 kinds, ways round and past both pastures and on to the quarry, High: none nearer than its half width to a rail, or to a stone that is not at the goal itself (mw.js).
+## 2. Wide machines to West Road: CURED (live: none)
+- 6.0 u between the Workshop and its north building (grader 5.6, wrecker 5.2, bulldozer 5.3, low-loader 6.1, and a hand): the only way on the grid. `drvAroundOutside`: with none on the grid, out by one road and in by another (Bridge Lane, round from the west).
+  Played there and home (west.json): grader 106 / 89 s, wrecker 89 / 72, low-loader 117 / 73, bulldozer 106 / 547 (home on the low-loader): all true, touch 0.
+## 3. Hay wagon: CURED
+- Going home with a tool on, it goes to its own place first (`farmYardLeg`), then the tractor alone. Played: true, both at home, 500 s (live false). Also home now: disc, drill, sprayer, rake (they do not fit through the gate, that is said; before they stayed in the yard).
+## 4. BUG-672 and BUG-693
+- 672: a search stalled at (420,-110), the field road was marked shut, and he was let go of beside the pasture, a blind alley. Now: out of the yard only where the way on does not lead back in; the 4 u strip behind the pasture is no way (`farmPastureBack`).
+- 693: the stones of farms cleared before there were heaps were drawn ON the ditch's line (z -351.6); now outside the north line (`farmOldPile`, z -361.4).
+## 5. Found on the way and cured
+- The combine's unloading spout swung out to its side whenever it drove, over the farm stand, the bins, the plant and the station's roof (live too): js/roadworks.js turned every `userData.auger`, meant for the paver's.
+- `MAN_CORNER_LEN` 8 -> 7.8: the farm tractor is 7.87 u; the town's keep-out did not hold for it and it got stuck at the town's edge.
+- A trip "to the meadow" with a motor ends on West Road (-58,-9) (`TRIP_MEADOW`, js/trips.js); (-34,-6) is the very edge of where no vehicle goes. Mixer 348 s (525), farm tractor 323.
+- `drvAroundOutside` also from one side of the grid to the other (West Road home to the farm).
+- Planning: detours are looked for in slices only; on the move the way it is on is kept (`drvAroundKept`, `drvWideSame` only). At the wheel at most 40 ms of planning in a frame (profiled); it was 1.1 s and 0.6 s on the way there.
+- Since the boulders and the fence are solid the low-loader's first loading places were gone and it took one beside the rail bridge, 61 u from the site: the loaded rig could not turn out, and let the excavator down into the bridge's wall. Now: no haul under 70 u from a place the machine first crawls to (`LL_HAUL_LEAST`), never let down where its body has no room (`llStandsFree`, js/lowloader.js). fix/cab-skins3 alone has this fault.
+## 6. Known, not cured
+- The pickup left standing in Pass Road by a play: he waits a minute and takes the long way round, 223 to 296 s against 187 (before there was none and he drove it off). The rule of BUG-657; to drive his own vehicle off first would be quicker (js/drivekeep.js driveLongWay).
+- The drill, disc, sprayer, tedder and rake do not fit through the farm's gate: "there false" is right, as on live.
+- `farmBoard(excavator)` put beside the gate by a script: false the first time, true the second; on live true at once. Not looked into (boarding, Cab skins #6).
+- The grain truck brushes a tree's leaves at (-42,-12), 0.8 s: leaves give way (js/solid.js).
+- fix/cab-skins3 has gone on (1804c3d69, READY); here is ad1ac1e1 and its tests/climb-check.test.js. Its newer part holds BUG-696's unfinished work: the join takes it.
+## 7. Closing (js as in the last code commit, High graphics, LA on, seed 7)
+- 87 plays of the final set (rounds, drives, hauls, 8 refuellings, all farm rounds, trips to anywhere, hay chain of six, west.json, drain.json): 79 true. The other 8: drill, disc, sprayer (two entries each), tedder and rake, "there
+  false": too wide for the farm's gate, he says so; the five of `round:farm` all home again. The excavator, bulldozer, paver, low-loader and the farm entries from the tiller on were played on the last js; the first ones (cars, bicycles, mixer, grader, nine farm rounds)
+  one commit before it, only js/lowloader.js differs.
+- Vehicles touch 0 but for: farm tools on the lane's ramp (Join #10); the cart 0.37 s in the farm's fence at (329,-88) where round:tractor and cart begins (d0fa90a0 0.67, live 1.2 s; not traced); the grain truck in a tree's leaves 0.8 s.
+- farmland:drain whole: true, 5532 s, vehicles 0.07 s (a field's soil sheet; 8.6 before), no stones.
+- Live beside it, played: big tractor round false there (1230 s; ours 386, true), low-loader round false (ours true, 436 s, its way home 339), combine round 406 (425), trips tractor 353 (323), big tractor 1273 (632), combine 409, 100 u short (577, all the way).
+  NOT every entry was played beside live. Slower than 30 %: only the combine's trip, that now goes to the place.
+- Affected tests (--base d0fa90a0) 640 files: one failed, tests/climb-check.test.js, stale on ad1ac1e1, taken from 1804c3d69, passes; 49 of 49 again after the last js commit. Full npm test NOT run. bundle-load, guard-names good; build:site, build:web good (web before the last js commit);
+  smoke 172 real models, 0 page errors, 0 local 4xx; live's three saves open, nothing lost (dump truck, excavator, grader in update4c's bays, as before).
+## Traps
+- tj.cjs goes on from an old results.json: delete the folder first. A comment set into a line of code swallows its rest: node --check before the build.
+- The checker measured the combine once with its spout out and kept that ("2 m through the farm stand"): now measured with the spout as it lies (scripts/solid-page.js).
+
 # Driving #74, branch fix/whole-roads (Driving #73's and #72's notes below). No PR, no AI lines
 ## 1. Pulling a rig in beside the road: taken out
 Coordinator's decision: driveRigPlaces never found a place in six plays, so it does not go into update 4. A trailer rig or low-loader waits on the road where it stands. Idea for later: it looked only 6 to 24 u ahead of the rig, where the block is; look at places BEHIND it too (reversing in, or where the road has room it has just passed). Code: git show 983a5c9:js/drivekeep.js. Cars and trucks without a trailer still pull in beside the road (driveAsidePlace).
@@ -72,6 +123,25 @@ Tests: tests/home-to-the-bay.test.js. Tool: fix-whole-roads/tj.sh <out> <regex> 
 - FIND, not cured: with nothing on it the grader, wrecker, low-loader and bulldozer have NO way along that lane to West Road (-38,-25) once the world has loaded (they have one in the
   first seconds, before the drawn things are in). What stands there was not looked for.
 - Trap: ask the planner only when the world has settled (90 s of game time), the obstacles went from 1081 to 1288.
+
+### 10. NEXT (coordinator's order): hay wagon home, BUG-672 with the fences, BUG-693. NONE of it begun in code
+
+**Hay wagon home** (round:farm compact with balewagon, false on live too). Read from the trace of the play (build of 4fdb1080's cure): the way there is true. Home: gate, field road, then he
+turns into the lane beside the machine shed for the compact's place at (339.2,-162), WITH the 9 m wagon on. At (339.1,-89.7) no turn is found (`rig-plan-none`, 16000 poses, goal of the
+piece (331.8,-95.2)); he drives on all the same, is held by the big tractor (its bay: farm metres 17.8, 51.4, js/farm.js FARM_BAYS), backs off and turns about 40 times, gives up.
+Idea, NOT tried: as a farmer does it, the wagon first to its own place before the shed (`farmUnhitch`, js/farm.js; place FARM2_IMPL_ROW/DM balewagon 27, 41.2 in js/farm2.js), then the
+tractor home alone; in `returnVehicleHome` (js/vehicles.js) when a farm tool is on and there is no way home with it. It may cure others of the farm's 8 lost rounds (not checked). Real jobs
+already unhitch by themselves (js/farm2year.js 356, 893): the round is the play that goes home with the wagon on. Moving the big tractor's bay was not looked at.
+Trace: `tj.sh <out> '^round:farm compact with balewagon' <build>` with trace.js, about 5 min.
+
+**Does driving know the pastures' fences and rocks?** READ in the code of 26721213b (fix/cab-skins3), NOT played, not merged:
+- js/driving.js has no list of them, on either branch. Until they are solid nothing at the wheel knows them.
+- On 26721213b the ways over open ground beyond the grid (`pathOffGridLeg`, `findPathNow`) go round the FENCES by `meadowFenceWay`, and driving uses `pathOffGridLeg` there. It keeps 2.2 u from
+  the middle for everything driven; the widest rigs are 2.8 u to a side (mixer, grader), the combine 3.25: too little for them. Better: `drvRiding().half` and a hand.
+- The ROCKS are in no planner there, only solid as drawn: the last check (js/vehiclesolid.js) would stop him before one.
+- To do: merge fix/cab-skins3 on a throwaway tree and play the farm rounds near the pastures.
+
+**BUG-693**: excavator through the stones at the drain. Not looked at. The farm cart on the ramp is Join #10's.
 
 ## After READY (coordinator, 2026-12-29), its own small commit: BUG-672, from Join #8
 To the hay field's west edge (445.8,-244.4) the tractor with its implement goes north along x 380 and round the BACK of the pasture, through the gap between its fence (z -347) and the field stones (z -350), not by the field road: caught once at the corner post (383,-347), job failed; once 0.37 s in the stones at (387 to 396,-350). Runs: .claude/handoffs/trial-update4c/hay-runs.json on trial/update4c (3be3bb7ae). Wanted: the field road where there is one, never a gap narrower than machine plus implement plus a hand each side. First see whether this branch cures it: hay chain mow, ted, rake, round bales, square bales, two seeds.

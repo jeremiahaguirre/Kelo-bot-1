@@ -20,7 +20,7 @@ async function checkArrival(id, arrived) {
     shops: { iceCream: { catalog: [{ price: 4 }] }, bikeRental: { rackStock: { ready: true } } },
     places: { [id]: { name: id, door: { z: 1 } } },
     penthouse: { lift: { lamp: {} } }, skyLift: { lamp: {} }, skyLounge: { m: { binos: [], seats: [] } },
-    cafe: { counter: {} }, bank: { atm: {} }, park: { pc: {}, lot: {} }
+    cafe: { counter: {}, order: {} }, bank: { atm: {} }, park: { pc: {}, lot: {} }
   };
   const run = {
     wheel: laRideWheel, arcade: laPlayArcade, foodStalls: laSnack, pierPretzels: laPierPretzels,

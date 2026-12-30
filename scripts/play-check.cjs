@@ -14,6 +14,7 @@
 // and not see-through), and whether what he works at or sits on has faded (hisThingGone); sight.json and a last line: seconds hidden, by what, jumps of the lens, in and out. Counted from --from on.
 // --watch "<js expression>" --watch-at 70-82[,200-210]: what it is worth ten times a second between those seconds, in log.txt (WATCH), to see how a fault came about; --watch-every 1: every frame; null is not written.
 // --diary: his day in lines (cards, what he picked and how it ended, minutes standing and walking: scripts/day-page.js); node scripts/day-table.mjs <dir> makes the table.
+// --answer 1 (with --diary): each letter of his is answered an hour of the game's day after he wrote it, by the game's own Send buttons.
 // --every as long as --game: no pictures but the first and the last, the fastest way to see a day.
 // Always: held.json and a HELD line for everything in his hands over 20 s that no running step wants (scripts/held-page.js, BUG-699).
 // Writes sheet-01.jpg... (each picture with its second, hour, place and what his card says) and log.txt: per picture and every jump of his body (over
@@ -124,6 +125,7 @@ const SIGHT = `(from) => {
   if (!A.ui) await page.addStyleTag({ content: 'body *{visibility:hidden!important} canvas.the-game{visibility:visible!important}' });
   await page.evaluate(() => { renderer.domElement.classList.add('the-game'); });
   await page.evaluate(fs.readFileSync(path.join(__dirname, 'held-page.js'), 'utf8'));
+  if (A.answer) await page.evaluate(h => { window.__answer = h; }, A.answer === true ? 1 : +A.answer);
   if (A.diary) await page.evaluate(fs.readFileSync(path.join(__dirname, 'day-page.js'), 'utf8'));
   if (A.sight) await page.evaluate('(' + SIGHT + ')(' + (+A.from) + ')');
   if (A.watch) await page.evaluate(`{ const at = '${A['watch-at'] || '0-1e9'}'.split(',').map(q => q.split('-').map(Number)); let n = 0; window.__watch = t => { if (n++ % ${+(A['watch-every'] || 3)} || !at.some(([a, b]) => t >= a && t <= b)) return; let r; try { r = (${A.watch}); } catch (e) { r = 'error ' + e.message; } if (r !== null && r !== undefined) window.__notes.push('WATCH ' + (typeof r === 'string' ? r : JSON.stringify(r))); }; 0 }`);

@@ -32,12 +32,13 @@ const _hoMid = new THREE.Vector3(), _hoL = new THREE.Vector3(), _hoR = new THREE
 // Laid down on their back, never on their strings
 const KELO_LIE_BACK = /\b(cello|guitar|violin|viola|double bass|ukulele|banjo|mandolin)s?\b/i;
 
-// Whether he can do it properly now (standing, upright, not riding or asleep)
-function keloHandoffCan() {
+// Whether he can do it properly now (standing, upright, not riding or asleep). onWay: on foot out of doors counts too, for he stops for it
+// (keloClipHolds) and goes on: what he let go of on the way shrank away in his hands (BUG-708)
+function keloHandoffCan(onWay = false) {
       if (!keloGroup || !keloGroup.parent || typeof scene === 'undefined' || !scene) return false;
       // (indoors his way is over a frame before he stops counting as walking: what he took just then was in his hands at once)
       const trip = typeof indoorTrip !== 'undefined' && indoorTrip.active;
-      if (state.isWalking && !(trip && !indoorTrip.path) || state.riding || state.isSleeping || state.currentLocKey === 'bed' || state.microPose === 'collapsed') return false;
+      if (state.isWalking && !(trip ? !indoorTrip.path : onWay) || state.riding || state.isSleeping || state.currentLocKey === 'bed' || state.microPose === 'collapsed') return false;
       if (typeof keloOnMovingPlatform === 'function' && keloOnMovingPlatform()) return false;
       return true;
     }
@@ -111,7 +112,7 @@ function keloHandoffDeep(y, u, obj) { return y + u.hoH * obj.scale.y * 0.45 - ke
 // putting obj in his hands (the caller then doesn't add it to keloGroup).
 function keloHandoffSwap(old, obj, opts) {
       opts = opts || {};
-      const H = keloHand, can = keloHandoffCan();
+      const H = keloHand, can = keloHandoffCan(Boolean(opts.from || opts.lies)), lets = keloHandoffCan(true);
       // (measured as it is, before it bends over his hands, js/softness.js: a bent one was set down in the air)
       if (obj && !obj.userData.realModelPending) keloHandoffMeasure(obj);
       // something still on its way into his hands: it never got there
@@ -120,7 +121,7 @@ function keloHandoffSwap(old, obj, opts) {
       let inHand = false;
       if (H.placeholder && H.placeholder !== obj) { keloHandoffDispose(H.placeholder); H.placeholder = null; inHand = Boolean(obj); }
       if (old) {
-        if (opts.stow || !can || (H.down && H.down.obj !== old)) keloHandoffStow(old);
+        if (opts.stow || !lets) { if (!opts.stow) H.shrunk = (H.shrunk || 0) + 1; keloHandoffStow(old); }   // (riding, asleep, on a lift: nowhere to set it down; counted)
         else keloHandoffDown(old, opts);
       }
       if (!obj) return false;

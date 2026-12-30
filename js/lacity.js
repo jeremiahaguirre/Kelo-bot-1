@@ -98,8 +98,23 @@ function laStreetsPlan() {
       const hs = LA_STREETS.h.map(s => ({ ...s, z: laSheet(0, s.y).z, a: laSheet(s.x0, 0).x, b: laSheet(s.x1, 0).x }));
       const vs = LA_STREETS.v.map(s => ({ ...s, x: laSheet(s.x, 0).x, a: laSheet(0, s.y0).z, b: laSheet(0, s.y1).z }));
       const crossings = [];
-      hs.forEach(h => vs.forEach(v => { if (v.x > h.a - 1 && v.x < h.b + 1 && h.z > v.a - 1 && h.z < v.b + 1) crossings.push({ x: v.x, z: h.z }); }));
+      hs.forEach(h => vs.forEach(v => { if (v.x > h.a - 1 && v.x < h.b + 1 && h.z > v.a - 1 && h.z < v.b + 1) crossings.push({ x: v.x, z: h.z, arms: laCrossingArms(h, v) }); }));
       return { hs, vs, crossings };
+    }
+// On which sides of a crossing a road goes on (at a T only on three)
+function laCrossingArms(h, v) {
+      const H = LA_ROAD_HALF, diag = LA_STREETS.diag.some(d => { const e = laSheet(...d.b); return Math.hypot(e.x - v.x, e.z - h.z) < 1; });   // (Sunset Boulevard comes in from the north)
+      return { w: h.a < v.x - H, e: h.b > v.x + H, n: v.a < h.z - H || diag, s: v.b > h.z + H, diag };
+    }
+// The pavements beside the streets: { h: [{ z, x0, x1 }], v: [{ x, z0, z1 }] }, cut only where a road really goes on, the corner laid to the kerb by
+// the horizontal ones. (Where a street ended at another its pavement ran on over half of that one's road, and every corner was a square of bare soil)
+function laWalkStrips({ hs, vs, crossings }) {
+      const H = LA_ROAD_HALF, SW = LA_WALK_W, out = { h: [], v: [] };
+      const cut = (s, at, arm, gap, put) => { let p = s.a; crossings.filter(c => (at === 'x' ? Math.abs(c.z - s.z) : Math.abs(c.x - s.x)) < 0.8 && c.arms[arm]).map(c => c[at]).sort((a, b) => a - b).forEach(q => { if (q - gap - p > 0.2) put(p, q - gap); p = q + gap; }); if (s.b - p > 0.2) put(p, s.b); };
+      hs.forEach(s => [-1, 1].forEach(sd => { const ends = crossings.filter(c => Math.abs(c.z - s.z) < 0.8), W = ends.find(c => !c.arms.w), E = ends.find(c => !c.arms.e);
+        cut({ ...s, a: W ? W.x - H - (W.arms[sd < 0 ? 'n' : 's'] ? 0 : SW) : s.a, b: E ? E.x + H + (E.arms[sd < 0 ? 'n' : 's'] ? 0 : SW) : s.b }, 'x', sd < 0 ? 'n' : 's', H, (x0, x1) => out.h.push({ z: s.z + sd * (H + SW / 2), x0, x1 })); }));
+      vs.forEach(s => [-1, 1].forEach(sd => cut(s, 'z', sd < 0 ? 'w' : 'e', H + SW, (z0, z1) => out.v.push({ x: s.x + sd * (H + SW / 2), z0, z1 }))));
+      return out;
     }
 function* laBuildStreets(W) {
       const M = laMaterials(), g = new THREE.Group();
@@ -148,30 +163,18 @@ function* laBuildStreets(W) {
       for (const c of crossings) {
         yield;
         [-1, 1].forEach(sd => {
+          const ns = c.arms[sd < 0 ? 'n' : 's'], we = c.arms[sd < 0 ? 'w' : 'e'];   // (none to where no road goes on)
           for (let k = -H + 0.5; k < H - 0.3; k += 1.0) {
-            laBox(g, 0.55, 0.014, 2.0, M.paint, c.x + k + 0.25, 0.068, c.z + sd * (H + 1.3), { shadow: false });
-            laBox(g, 2.0, 0.014, 0.55, M.paint, c.x + sd * (H + 1.3), 0.068, c.z + k + 0.25, { shadow: false });
+            if (ns) laBox(g, 0.55, 0.014, 2.0, M.paint, c.x + k + 0.25, c.arms.diag && sd < 0 ? 0.1 : 0.068, c.z + sd * (H + 1.3), { shadow: false });
+            if (we) laBox(g, 2.0, 0.014, 0.55, M.paint, c.x + sd * (H + 1.3), 0.068, c.z + k + 0.25, { shadow: false });
           }
         });
       }
       yield;
       // sidewalks: a raised strip along both sides of each street, with a curb; cut at crossings
-      const walkH = (x0, x1, z) => { if (x1 - x0 > 0.2) laBox(g, x1 - x0, C, SW, M.sidewalk, (x0 + x1) / 2, C / 2, z); };
-      const walkV = (z0, z1, x) => { if (z1 - z0 > 0.2) laBox(g, SW, C, z1 - z0, M.sidewalk, x, C / 2, (z0 + z1) / 2); };
-      hs.forEach(s => [-1, 1].forEach(sd => {
-        const z = s.z + sd * (H + SW / 2);
-        const cuts = vs.filter(v => v.x > s.a && v.x < s.b && s.z > v.a - H && s.z < v.b + H).map(v => v.x).sort((a, b) => a - b);
-        let x = s.a;
-        cuts.forEach(cx => { walkH(x, cx - H - 2.3, z); x = cx + H + 2.3; });
-        walkH(x, s.b, z);
-      }));
-      vs.forEach(s => [-1, 1].forEach(sd => {
-        const x = s.x + sd * (H + SW / 2);
-        const cuts = hs.filter(h => h.z > s.a && h.z < s.b && s.x > h.a - H && s.x < h.b + H).map(h => h.z).sort((a, b) => a - b);
-        let z = s.a;
-        cuts.forEach(cz => { walkV(z, cz - H - 2.3, x); z = cz + H + 2.3; });
-        walkV(z, s.b, x);
-      }));
+      const strips = laWalkStrips(SP);
+      strips.h.forEach(q => laBox(g, q.x1 - q.x0, C, SW, M.sidewalk, (q.x0 + q.x1) / 2, C / 2, q.z));
+      strips.v.forEach(q => laBox(g, SW, C, q.z1 - q.z0, M.sidewalk, q.x, C / 2, (q.z0 + q.z1) / 2));
       yield;
       // Hollywood Boulevard: the wide pedestrian Walk of Fame in front of the shops (stars in the paving)
       const hb = { a: laSheet(688, 266), b: laSheet(1572, 372) };
@@ -191,7 +194,7 @@ function* laBuildStreets(W) {
       g.add(stars);
       W.walkOfFame = { x0: hb.a.x, x1: hb.b.x, z0: hb.a.z, z1: hb.b.z };
       yield;
-      laPavingDetail(W, g, hs, vs, hb);
+      laPavingDetail(W, g, hs, vs, hb, strips);
       yield;
       laPaveBlocks(W, g);
       yield;
@@ -454,12 +457,14 @@ function laStreetLamps(W, spots) {
 
 // Paving detail at real size (instanced: one draw call each): sidewalk slab joints every 1.5 m with a kerb line,
 // the Walk of Fame's paver grid, and on the asphalt darker tyre-worn bands in each lane and repair patches
-function laPavingDetail(W, g, hs, vs, hb) {
+function laPavingDetail(W, g, hs, vs, hb, strips) {
       const H = LA_ROAD_HALF, SW = LA_WALK_W, C = LA_CURB, J = [], P = [], B = [];
       const jointMat = new THREE.MeshStandardMaterial({ color: 0x6f6a62, roughness: 1 }), wearMat = new THREE.MeshStandardMaterial({ color: 0x101214, roughness: 0.9, transparent: true, opacity: 0.16, depthWrite: false }), patchMat = new THREE.MeshStandardMaterial({ color: 0x55575a, roughness: 0.95 });
       const slab = laM(1.5);
-      hs.forEach(s => [-1, 1].forEach(sd => { const z = s.z + sd * (H + SW / 2); for (let x = s.a; x < s.b; x += slab) J.push({ x, z, sx: laM(0.04), sz: SW }); J.push({ x: (s.a + s.b) / 2, z: s.z + sd * (H + laM(0.3)), sx: s.b - s.a, sz: laM(0.05) }); }));
-      vs.forEach(s => [-1, 1].forEach(sd => { const x = s.x + sd * (H + SW / 2); for (let z = s.a; z < s.b; z += slab) J.push({ x, z, sx: SW, sz: laM(0.04) }); J.push({ x: s.x + sd * (H + laM(0.3)), z: (s.a + s.b) / 2, sx: laM(0.05), sz: s.b - s.a }); }));
+      // (on the pavements only: they were drawn across every road and its stripes)
+      const kerb = laM(0.3) - SW / 2, near = (list, k, v) => list.reduce((a, b) => (Math.abs(b[k] - v) < Math.abs(a[k] - v) ? b : a));
+      strips.h.forEach(q => { for (let x = q.x0 + slab; x < q.x1; x += slab) J.push({ x, z: q.z, sx: laM(0.04), sz: SW }); J.push({ x: (q.x0 + q.x1) / 2, z: q.z + Math.sign(q.z - near(hs, 'z', q.z).z) * kerb, sx: q.x1 - q.x0, sz: laM(0.05) }); });
+      strips.v.forEach(q => { for (let z = q.z0 + slab; z < q.z1; z += slab) J.push({ x: q.x, z, sx: SW, sz: laM(0.04) }); J.push({ x: q.x + Math.sign(q.x - near(vs, 'x', q.x).x) * kerb, z: (q.z0 + q.z1) / 2, sx: laM(0.05), sz: q.z1 - q.z0 }); });
       for (let x = hb.a.x; x < hb.b.x; x += laM(2.0)) J.push({ x, z: (hb.a.z + hb.b.z) / 2, sx: laM(0.04), sz: hb.b.z - hb.a.z });
       for (let z = hb.a.z; z < hb.b.z; z += laM(2.0)) J.push({ x: (hb.a.x + hb.b.x) / 2, z, sx: hb.b.x - hb.a.x, sz: laM(0.04) });
       // tyre wear: two slightly darker bands per lane, the asphalt showing through (lanes centred at +/-H/4 and +/-3H/4)
@@ -887,6 +892,8 @@ function laWalkMapBuild(W) {
       // the roads (where a sidewalk of a crossing street ran over one)
       hs.forEach(s => each(s.a - SW, s.z - inner, s.b + SW, s.z + inner, idx => { g[idx] = 0; }));
       vs.forEach(s => each(s.x - inner, s.a - SW, s.x + inner, s.b + SW, idx => { g[idx] = 0; }));
+      // (Sunset Boulevard's mouth is a road too: he stood waiting out on it)
+      crossings.forEach(c => { if (c.arms && c.arms.diag) each(c.x - inner, c.z - R - SW - 2, c.x + inner, c.z - inner, idx => { g[idx] = 0; }); });
       // the crosswalks: over each street at each crossing, on the line of the sidewalks' middles
       crossings.forEach(c => {
         [-1, 1].forEach(sd => {

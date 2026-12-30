@@ -1566,6 +1566,7 @@ function waitForDriveArrival(maxMs = 600000, stallMs = 40000, onCheck = null) {
             if (driveMuchLonger(left, at, d) && typeof driveLongWay === 'function') {
               const v = (state.vehicles || []).find(o => o.id === state.riding);
               driveLongWay(v, { x: tp.x, z: tp.z }, left, at).catch(e => console.warn('drive: a long way round', e)).then(waited => {
+                if (driveShiftNow()) return resolve(false);
                 if (!waited) { lastAt = driveGameMs(); setTimeout(check, 100); return; }
                 if (state.riding) state.targetPos = { x: tp.x, z: tp.z };
                 if (typeof currentPathKey !== 'undefined') currentPathKey = '';
@@ -2008,6 +2009,7 @@ async function driveVehicle(v, target, label, opts = {}) {
       // (no way there at all, asked a moment ago and nothing has moved: js/drivekeep.js)
       if (v && !state.riding && typeof driveNoneYet === 'function' && driveNoneYet(v, target)) { await driveKeepSleep(1000); return false; }
       vehDriveRunning = v && v.id || true;
+      if (typeof drvState !== 'undefined') drvState.keepShift = null;
       const at = v && { x: v.x, z: v.z }; let began = Date.now();
       try {
         // (through the gap behind the Workshop with a wide truck: lined up before it, js/vehicles.js gapStops)
@@ -2057,7 +2059,7 @@ async function drivePassing(v, wp, last = false) {
         // (suddenly a very long way there: what stands there may drive off again, js/drivekeep.js)
         const left = driveWayLeft(state.botPos, wp);
         if (Number.isFinite(left)) {   // (already as it begins to turn round for it)
-          if (driveMuchLonger(left, was, d) && typeof driveLongWay === 'function' && await driveLongWay(v, { x: wp.x, z: wp.z }, left, was)) { state.targetPos = { x: wp.x, z: wp.z }; if (typeof currentPathKey !== 'undefined') currentPathKey = ''; best = Infinity; bestAt = driveGameMs(); }
+          if (driveMuchLonger(left, was, d) && typeof driveLongWay === 'function' && await driveLongWay(v, { x: wp.x, z: wp.z }, left, was)) { if (driveShiftNow()) return false; state.targetPos = { x: wp.x, z: wp.z }; if (typeof currentPathKey !== 'undefined') currentPathKey = ''; best = Infinity; bestAt = driveGameMs(); }
           was = left;
         }
         if (now - bestAt > DRIVE_PAST_STALL_MS) return false;
@@ -2428,7 +2430,7 @@ async function driveVehicleRun(v, target, label, opts = {}) {
       if (typeof wearVehicle === 'function') wearVehicle(v, Math.hypot(state.botPos.x - v.x, state.botPos.z - v.z));
       // Every real trip is a little practice (js/skills.js)
       if (typeof gainSkill === 'function' && typeof skillCandidates === 'function') {
-        const c = skillCandidates().find(x => x.vehicle === v);
+        const c = skillCandidates(v).find(x => x.vehicle === v);
         if (c && !skillSessionRunning) gainSkill(c.key, c.label, 2);
       }
       // (his own side shut in: on or back a little until it is free, js/ownside.js. Not when he stays in his seat)
@@ -2630,7 +2632,7 @@ function digExcavatorSpot(ex, site, pile) {
 // such, it is not loaded at all
 async function digDropSpot(ll, ex, at) {
       if (typeof llUnloadSpot !== 'function' || typeof llDropsNear !== 'function') return at;
-      for (const p of llDropsNear(ll, ex, at)) if ((await llTracksOn(ex, p, at)) && (await llUnloadSpot(ll, ex, [p]))) return p.r ? { x: p.x, z: p.z } : at;
+      for (const p of typeof llDropsSteps === 'function' ? await articInSlices(llDropsSteps(ll, ex, at)) : llDropsNear(ll, ex, at)) if ((await llTracksOn(ex, p, at)) && (await llUnloadSpot(ll, ex, [p]))) return p.r ? { x: p.x, z: p.z } : at;
       return null;
     }
 // (where no rig got near: he picks no dig there again, js/mining.js chooseDigSpot)

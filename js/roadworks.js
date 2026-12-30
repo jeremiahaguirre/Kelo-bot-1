@@ -361,7 +361,7 @@ if (typeof keloEveryFrame === 'function') keloEveryFrame(now => {
     const vib = moved ? Math.sin(now * 0.08) * 0.01 : 0;
     u.drums.forEach((d, i) => { d.position.y = (d.userData.wheelRadius || 0.62) + (i % 2 ? -vib : vib); });
   }
-  if (u.auger && moved) u.auger.rotation.y += 4.8 * dt;
+  if (u.auger && u.screed && moved) u.auger.rotation.y += 4.8 * dt;   // (the paver's: the combine's unloading spout has the same name, and swung out to its side over the roofs whenever it drove)
   if (u.screed) u.screed.position.y = (u.screed.userData.baseY != null ? u.screed.userData.baseY : 0.22) + (moved ? Math.sin(now * 0.07) * 0.008 : 0);
   if (u.hopperMix) u.hopperMix.visible = Boolean(u.hopperLoaded);
 });
@@ -922,11 +922,18 @@ async function rwPass(t, gearKey, stage, say, { from = rwSecRange(t)[0], to = rw
       if (g && g.skill && typeof gainSkill === 'function') gainSkill(g.skill[0], g.skill[1], 5);
       return true;
     }
+// The survey kit lies by the line from one stretch to the next: every one of eight he took it out of the Storehouse and back again. It comes in when the
+// staking is over, when the work has to wait, or when the day ends (js/storehouse.js asks before it is put away)
+function rwKeepsOut(name, h = worldNow().hour) {
+      if (h >= 21 || h < 5 || typeof jobLaidFind !== 'function' || !RW_GEAR.survey.re.test(name) || !jobLaidFind(name)) return false;
+      return agendaOpenTasks().some(t => t.kind === 'roadwork' && rwStepKey(t) === 'survey' && t.status !== 'waiting' && rwEdit(t));
+    }
 async function rwWalkWith(t, gearKey, stage, say, pose = 'normal') {
       const e = rwEdit(t);
       if (!e) return false;
       // Fetch it from his shelves (never longer than 90 s: a tool not on a shelf yet is taken from where it is)
-      if (typeof fetchFromStorehouse === 'function') await Promise.race([fetchFromStorehouse(rwGearOwned(gearKey)), new Promise(r => setTimeout(r, 90000))]);
+      // (what lies here from the stretch before he picks up, holdJobTool)
+      if (typeof fetchFromStorehouse === 'function' && !(typeof jobLaidFind === 'function' && jobLaidFind(rwGearOwned(gearKey)))) await Promise.race([fetchFromStorehouse(rwGearOwned(gearKey)), new Promise(r => setTimeout(r, 90000))]);
       const inHand = await holdJobTool(RW_GEAR[gearKey].re, pose);
       // (the striper and the sprayer cart are wheeled there and pushed along the road, js/pushtools.js)
       const pushed = typeof pushHeld !== 'undefined' && Boolean(pushHeld);
@@ -936,9 +943,12 @@ async function rwWalkWith(t, gearKey, stage, say, pose = 'normal') {
       const start = rwAlong(e, f0, RW_LANE_UNITS * 0.25), end = rwAlong(e, f1, RW_LANE_UNITS * 0.25);
       let stop, reached = false;
       try {
+        // (the Storehouse's last word, "A survey kit ... arrived at pickup!", stood over him for the twelve minutes of every section: BUG-705)
+        state.moodTitle = `Off to the next stretch: ${rwStepName(t)}`.slice(0, 80); renderAllUI();
         state.targetPos = { ...start };
         if (pushed) await pushWalk(start.x, start.z); else await waitForArrival(60000);
         if (Math.hypot(state.botPos.x - start.x, state.botPos.z - start.z) > 1) return false;
+        state.moodTitle = String(rwStepName(t)).slice(0, 80); renderAllUI();
         stop = rwWatch(e, stage, f0, f1);
         const started = Date.now(), minutes = rwSectionMinutes(e, f0, f1, gearKey === 'survey' ? 6 : 12);
         state.targetPos = { ...end };
@@ -949,10 +959,12 @@ async function rwWalkWith(t, gearKey, stage, say, pose = 'normal') {
         reached = true;
       } finally {
         if (stop) stop(reached);
+        // (beside the end of this stretch: he went to the far end of the runway with it each time, 600 u, and back)
+        const at = rwAlong(e, f1), here = { ...e, toX: at.x, toZ: at.z };
         // (and the sprayer: the truck, the paver and the roller come next)
-        if (reached && pushed && typeof pushAside === 'function') await pushAside(e, (e.width || RW_LANE_UNITS) / 2 + 8);
+        if (reached && pushed && typeof pushAside === 'function') await pushAside(here, (e.width || RW_LANE_UNITS) / 2 + 8);
         // (the survey kit out of the way of the machines that come next)
-        if (reached && !pushed && gearKey === 'survey' && typeof jobToolAside === 'function') await jobToolAside(e, null, (e.width || RW_LANE_UNITS) / 2 + 8);
+        if (reached && !pushed && gearKey === 'survey' && typeof jobToolAside === 'function') await jobToolAside(here, null, (e.width || RW_LANE_UNITS) / 2 + 8);
         if (typeof setCarriedObject === 'function') setCarriedObject(null);
         state.microPose = 'normal';
       }

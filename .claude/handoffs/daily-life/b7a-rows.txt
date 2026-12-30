@@ -1,0 +1,147 @@
+| 7:00-7:00 | begin | Found a Concrete & Asphalt Plant | - | 0 | 0 | 0 | 0 |
+| 7:00-7:01 | project | Going to NetNode > Reading how to build a wind chime > Planning a wind chime > Sitting in NetNode | ok 47s | 7 | 10 | 40 | 0 |
+| 7:01-7:04 | vorder: Looking down into the Disposal Pit | Off to the edge of the Disposal Pit > Walking to the edge of the Disposal Pit > Looking down into the Disposal Pit > At the edge of the Disposal Pit | false 0s | 1 | 66 | 14 | 0 |
+| 7:04-7:04 | codewish | Writing to the person who codes his world > At the edge of the Disposal Pit | ok 0s | 3 | 0 | 0 | 0 |
+| 7:04-7:08 | own idea: Looking out over the valley | Walking to the mountain overlook > Looking out over the valley > At the mountain overlook | - | 10 | 61 | 54 | 0 |
+| 7:08-7:13 | skill | Going to the e-scooter > Unplugging the e-scooter > Walking to the e-scooter > Wheeling the e-scooter off its dock > Practising riding the e-scooter > Bringing the e-scooter home > +2 | ok 117s | 5 | 18 | 67 | 32 |
+| 7:13-7:15 | explore | Going to Alpine Gold Vein Ridge > Alpine Gold Vein Ridge | ok 0s | 5 | 0 | 64 | 0 |
+| 7:15-7:20 | vorder: Looking round the west meadow | Off to the west meadow > Walking to the west meadow > Looking round the west meadow > At the west meadow | false 0s | 19 | 61 | 73 | 0 |
+| 7:20-7:21 | workshop |  | false 0s | 0 | 0 | 0 | 0 |
+| 7:21-7:23 | mail | Going to Post Office > Post Office > Unwrapping 3D printer > Carrying his new 3D printer to the Workshop > Carrying his new 3D printer to a bench > Set up his 3D printer > +3 | ok 34s | 26 | 16 | 40 | 0 |
+| 7:23-7:27 | own idea: A close look at the gold vein | Off to the gold vein in the north-west foothi > Walking to the gold vein in the north-west fo > A close look at the gold vein > At the gold vein in the north-west foothills | - | 15 | 60 | 62 | 0 |
+| 7:27-7:27 | vorder |  | false 0s | 0 | 0 | 0 | 0 |
+| 7:27-7:30 | wade | Off to the lake > Wading into the lake > At the edge of the lake | ok 73s | 5 | 1 | 72 | 0 |
+| 7:30-7:31 | own idea: A visit to Bean & Byte | Going to Bean & Byte Cafe > Bean & Byte Cafe | - | 10 | 0 | 4 | 0 |
+| 7:31-7:35 | own idea: Looking round the east fields | Off to the east fields > Walking to the east fields > Looking round the east fields > At the east fields | - | 2 | 75 | 60 | 0 |
+| 7:35-7:37 | own idea: Thinking about bird migration | Lost in thought > Thinking about bird migration > At the east fields | - | 7 | 60 | 0 | 0 |
+| 7:37-7:37 | vorder |  | false 0s | 0 | 0 | 0 | 0 |
+| 7:37-7:38 | upgrade |  | false 0s | 0 | 0 | 0 | 0 |
+| 7:38-7:38 | workshop |  | false 0s | 0 | 0 | 0 | 0 |
+| 7:38-7:42 | own idea: Sitting by the lake | Off to the lakeshore > Walking to the lakeshore > Sitting by the lake > At the lakeshore | - | 34 | 60 | 39 | 0 |
+| 7:42-7:44 | own idea: Looking round Pass Road behind the Workshop | Off to Pass Road behind the Workshop > Walking to Pass Road behind the Workshop > Looking round Pass Road behind the Workshop > At Pass Road behind the Workshop | - | 4 | 61 | 15 | 0 |
+| 7:44-7:47 | own idea: Looking over the garden | Off to the garden > Walking to the garden > Looking over the garden > At the garden | - | 7 | 61 | 15 | 0 |
+| 7:47-7:48 | vorder | Evolving His Worldview > At the garden | false 0s | 6 | 0 | 0 | 0 |
+| 7:48-7:51 | own idea: Looking round the edge of the west woods | Off to the edge of the west woods > Walking to the edge of the west woods > Looking round the edge of the west woods > At the edge of the west woods | - | 22 | 60 | 29 | 0 |
+| 7:51-7:56 | workshop | Off to the garden for something to eat > Trying Blueberries > Discovery: Food clears the fog > At Raised Cedar Planters | false 0s | 19 | 87 | 32 | 0 |
+| 7:56-7:56 | vorder |  | false 0s | 0 | 0 | 0 | 0 |
+| 7:56-7:56 | upgrade |  | false 0s | 0 | 0 | 0 | 0 |
+| 7:56-7:57 | shopmaker |  | false 0s | 0 | 0 | 0 | 0 |
+| 7:57-7:59 | own idea: Looking closely at the wildflowers | Walking to the wildflowers west of the cafe > Looking closely at the wildflowers > At the wildflowers west of the cafe | - | 34 | 61 | 8 | 0 |
+| 7:59-7:59 | explore | Off to the lakeshore > At the lakeshore | ok 9s | 2 | 2 | 6 | 0 |
+| 7:59-8:00 | workshop |  | false 0s | 0 | 0 | 0 | 0 |
+| 8:00-8:11 | assembly | Researching how to build an ultralight airpla > Planned an ultralight airplane: 135 parts lin > Researching the Prusa FDM printer > Learned how the Prusa FDM printer works > Researching MIG welding steel > Learned how MIG welding steel is done > +2 | ok 12s | 12 | 316 | 6 | 0 |
+| 8:11-8:11 | mail | Going to Post Office > Post Office | ok 35s | 0 | 5 | 7 | 0 |
+| 8:11-8:12 | own idea: Thinking about the hand saw | Lost in thought | - | 0 | 5 | 15 | 0 |
+| 8:12-8:12 | own idea: Thinking about the spool of fishing line |  | - | 0 | 0 | 0 | 0 |
+| 8:12-8:21 | own idea: Thinking about the sturdy shovel | Thinking about the hand saw > Thinking about the spool of fishing line > At Okanagan Post Office > Thinking about the sturdy shovel > At Okanagan Post Office > Putting away A hand saw > +14 | - | 50 | 199 | 30 | 0 |
+| 8:21-8:22 | mail | Going to Post Office > Post Office | ok 25s | 4 | 1 | 8 | 0 |
+| 8:22-8:45 | own idea: Thinking about the Copper pipes | Lost in thought > Thinking about the Copper pipes > At Okanagan Post Office > Putting away Copper pipes > Checking in Copper pipes for storage (BAY A-0 > Placing Copper pipes on intake conveyor -> BA > +37 | - | 11 | 514 | 144 | 20 |
+| 8:45-8:47 | reflect | Going to Post Office > Post Office | ok 0s | 60 | 2 | 5 | 0 |
+| 8:47-8:50 | own idea: Thinking about the spool of PLA filament | Lost in thought > Thinking about the spool of PLA filament > At Okanagan Post Office > Putting away A spool of PLA filament > Checking in spool of PLA filament for storage > Placing spool of PLA filament on intake conve > +2 | - | 2 | 69 | 25 | 0 |
+| 8:50-8:51 | explore | Off to the west meadow > At the west meadow > Tidy-up time: going through his things > At the west meadow | ok 11s | 24 | 3 | 12 | 0 |
+| 8:51-8:54 | vorder: Watching the wind sock | Off to the wind sock > Walking to the wind sock > Watching the wind sock > At the wind sock > Walking to the lakeshore > Taking it easy by the lake | false 0s | 12 | 60 | 11 | 0 |
+| 8:54-8:56 | dig | At the lakeshore > Taking it easy by the lake | learning 0s | 19 | 0 | 0 | 0 |
+| 8:56-9:00 | workshop | Retrieving the spool of PLA filament from the > Ordering A spool of PLA filament on AS/RS (BA > Retrieving A spool of PLA filament from BAY A > A spool of PLA filament arriving on conveyor  > A spool of PLA filament arrived at pickup! > Going to the e-scooter > +13 | running 67s | 51 | 29 | 47 | 20 |
+| 9:00-9:00 | browse | Going to NetNode > NetNode Internet Cafe > Looking up how to use a shovel > Learned how to use a shovel > Sitting in NetNode | ok 17s | 13 | 10 | 12 | 0 |
+| 9:00-9:00 | vorder |  | false 0s | 0 | 0 | 0 | 0 |
+| 9:00-9:01 | browse | Looking up teapot photos > Sitting in NetNode | 0 2s | 0 | 6 | 0 | 0 |
+| 9:01-9:01 | chore |  | false 0s | 0 | 0 | 0 | 0 |
+| 9:01-9:04 | mail | Going to Post Office > Post Office > Unpacked parts kit: tail surfaces (11 lines) > Unpacked parts kit: landing gear (16 lines) > Unpacked parts kit: fuselage frame (14 lines) > Walking to the lakeshore > +3 | ok 39s | 29 | 37 | 29 | 0 |
+| 9:04-9:05 | plant |  | researching 0s | 0 | 0 | 0 | 0 |
+| 9:05-9:07 | mail | Going to Post Office > Post Office > Unpacked tools for the ultralight airplane (1 > Putting away TIG welder (AC/DC, 200 A) > Checking in TIG welder (AC/DC, 200 A) for sto > Placing TIG welder (AC/DC, 200 A) on intake c > +2 | ok 25s | 40 | 13 | 27 | 0 |
+| 9:07-9:55 | assembly | Going to the e-scooter > Unplugging the e-scooter > Walking to the e-scooter > Wheeling the e-scooter off its dock > Heading to the Workshop > Cutting every tube to length from the drawing > +40 | ok 1308s | 11 | 1279 | 129 | 20 |
+| 9:55-10:12 | assembly | Going to the e-scooter > Unplugging the e-scooter > Walking to the e-scooter > Wheeling the e-scooter off its dock > Heading to the Workshop > Bolting the gear legs to the fuselage, torque > +13 | ok 471s | 8 | 428 | 74 | 20 |
+| 10:12-11:17 | assembly | Building the tail surfaces > Unplugging the e-scooter > Walking to the e-scooter > Wheeling the e-scooter off its dock > Heading to the Workshop > Cutting tube for the stabilizer, elevator, fi > +98 | ok 951s | 217 | 1485 | 201 | 20 |
+| 11:17-11:17 | own idea: Thinking about the welding hood with an auto-darkening lens | Lost in thought | - | 0 | 5 | 15 | 0 |
+| 11:17-11:20 | own idea: Thinking about the pair of leather welding gloves | Unpacked parts kit: wings (pair) (16 lines) > Thinking about the welding hood with an auto- > At Okanagan Post Office > Retrieving the TIG welder (AC/DC, 200 A) from > Ordering TIG welder (AC/DC, 200 A) on AS/RS ( > Retrieving TIG welder (AC/DC, 200 A) from BAY > +2 | - | 3 | 64 | 16 | 0 |
+| 11:20-11:27 | own idea: Thinking about the TIG welder (AC/DC, 200 A) | Lost in thought > Walking to a quiet spot > Thinking about the pair of leather welding gl > Putting the TIG welder (AC/DC, 200 A) back > Checking in TIG welder (AC/DC, 200 A) for sto > Placing TIG welder (AC/DC, 200 A) on intake c > +14 | - | 20 | 140 | 42 | 0 |
+| 11:27-11:31 | skill | Going to the e-scooter > Unplugging the e-scooter > Walking to the e-scooter > Wheeling the e-scooter off its dock > Practising riding the e-scooter > Bringing the e-scooter home > +8 | ok 67s | 32 | 26 | 40 | 34 |
+| 11:31-11:35 | own idea: Thinking about the bundle of cedar boards (1 × 6 in., 8 ft) | Lost in thought > Thinking about the bundle of cedar boards (1  > At Okanagan Post Office > Putting away A bundle of cedar boards (1 × 6  > Checking in bundle of cedar boards (1 × 6 in. > Placing bundle of cedar boards (1 × 6 in., 8  > +2 | - | 2 | 66 | 12 | 0 |
+| 11:35-11:43 | dig | Retrieving the sturdy shovel from the Storeho > Ordering A sturdy shovel on AS/RS (BAY A-03) > Retrieving A sturdy shovel from BAY A-03... > A sturdy shovel arriving on conveyor belt (BA > A sturdy shovel arrived at pickup! > Heading out to dig > +12 | dug 169s | 54 | 168 | 30 | 0 |
+| 11:43-11:43 | vorder |  | false 0s | 0 | 0 | 0 | 0 |
+| 11:43-11:43 | workshop |  | false 0s | 0 | 0 | 0 | 0 |
+| 11:43-11:45 | own idea: Looking round the west meadow | Off to the west meadow > Walking to the west meadow > Looking round the west meadow > At the west meadow | - | 26 | 61 | 12 | 0 |
+| 11:45-11:54 | mail | Going to Post Office > Post Office > Unpacked parts kit: engine and propeller (17  > Unpacked parts kit: fuel system (9 lines) > Unpacked parts kit: instruments (12 lines) > Retrieving the sturdy shovel from the Storeho > +12 | ok 42s | 4 | 173 | 64 | 0 |
+| 11:54-11:54 | vorder |  | false 0s | 0 | 0 | 0 | 0 |
+| 11:54-11:55 | workshop |  | false 0s | 0 | 0 | 0 | 0 |
+| 11:55-11:57 | own idea: Looking round Pass Road behind the Workshop | Off to Pass Road behind the Workshop > Walking to Pass Road behind the Workshop > Looking round Pass Road behind the Workshop > At Pass Road behind the Workshop | - | 30 | 60 | 15 | 0 |
+| 11:57-12:01 | own idea: A visit to Bean & Byte | Off to the cafe > Going to Bean & Byte Cafe > Bean & Byte Cafe > Outside Bean & Byte Cafe > Going to the e-scooter > Unplugging the e-scooter > +9 | - | 7 | 26 | 69 | 20 |
+| 12:01-12:01 | shop |  | false 0s | 0 | 0 | 0 | 0 |
+| 12:01-12:08 | own idea: Looking round the east fields | Off to the east fields > Walking to the east fields > Looking round the east fields > At the east fields > Off to the garden for something to eat > Eating Okanagan Peaches > +1 | - | 29 | 110 | 80 | 0 |
+| 12:08-12:08 | vorder |  | false 0s | 0 | 0 | 0 | 0 |
+| 12:08-12:09 | mail | Going to Post Office > Post Office > Unpacked parts kit: electrical system (13 lin | ok 28s | 5 | 5 | 21 | 0 |
+| 12:09-12:14 | own idea: A close look at the gold vein | Off to the gold vein in the north-west foothi > Walking to the gold vein in the north-west fo > A close look at the gold vein | - | 1 | 2 | 67 | 0 |
+| 12:14-12:17 | mail | Going to Post Office > Post Office | ok 95s | 1 | 61 | 69 | 0 |
+| 12:17-12:17 | own idea: Thinking about the concrete screed board and bull float | Lost in thought | - | 0 | 5 | 15 | 0 |
+| 12:17-12:17 | own idea: Thinking about the set of concrete form boards and stakes |  | - | 0 | 0 | 0 | 0 |
+| 12:17-12:26 | own idea: Thinking about the tube of ER4043 aluminium TIG filler rods | Thinking about the concrete screed board and  > Thinking about the set of concrete form board > At Okanagan Post Office > Thinking about the tube of ER4043 aluminium T > At Okanagan Post Office > Putting away A concrete screed board and bull > +14 | - | 48 | 196 | 30 | 0 |
+| 12:26-12:26 | vorder |  | false 0s | 0 | 0 | 0 | 0 |
+| 12:26-12:27 | codewish | Writing to the person who codes his world > At his Storehouse | ok 0s | 11 | 1 | 3 | 0 |
+| 12:27-12:27 | mail | Going to Post Office > Post Office > Unpacked runway kit (24 lines) | ok 32s | 10 | 5 | 20 | 0 |
+| 12:27-12:28 | own idea: Thinking about the pack of 2% lanthanated tungsten electrode | Lost in thought | - | 0 | 1 | 3 | 0 |
+| 12:28-13:22 | own idea: Thinking about the 100% argon shielding gas cylinder | Thinking about the pack of 2% lanthanated tun > Walking to the motor grader with a 14 ft mold > Driving the motor grader to the diesel pump > Taking the hose over to the motor grader > Filling the motor grader with diesel > Hanging the nozzle back on the pump > +38 | - | 39 | 932 | 557 | 105 |
+| 13:22-14:06 | own idea: Looking down into the Disposal Pit | Off to the edge of the Disposal Pit > At the fuel depot > Walking to the single-drum vibratory soil com > Parking the single-drum vibratory soil compac > Waiting: the way to the edge of the Disposal  > Walking to the edge of the Disposal Pit > +21 | - | 26 | 869 | 385 | 35 |
+| 14:06-14:06 | mail | Going to Post Office > Post Office | ok 30s | 6 | 0 | 5 | 0 |
+| 14:06-14:07 | own idea: Thinking about the bundle of mild steel stock (square tube,  | Lost in thought | - | 0 | 4 | 15 | 0 |
+| 14:07-14:07 | own idea: Thinking about the box of exterior deck screws |  | - | 0 | 0 | 0 | 0 |
+| 14:07-19:48 | own idea: Thinking about the electric workshop forklift | Bringing the gas cylinder to the welder > Couldn't weld Geodesic Arch yet > Fetching the 100% argon shielding gas cylinde > Wheeling the 100% argon shielding gas cylinde > Walking to a quiet spot > Thinking about the bundle of mild steel stock > +241 | - | 173 | 5905 | 3390 | 751 |
+| 19:48-19:52 | skill | Walking to the tracked asphalt paver with a h > Practising running the asphalt paver > Bringing the asphalt paver home > At a practice run in the asphalt paver > Parking the tracked asphalt paver with a heat > At a practice run in the asphalt paver | ok 111s | 30 | 3 | 43 | 73 |
+| 19:52-19:54 | mail | Going to Post Office > Post Office | ok 61s | 11 | 2 | 34 | 0 |
+| 19:54-19:54 | own idea: Thinking about the claw hammer | Lost in thought | - | 0 | 5 | 15 | 0 |
+| 19:54-19:54 | own idea: Thinking about the 1,750 concrete blocks |  | - | 0 | 0 | 0 | 0 |
+| 19:54-20:02 | own idea: Thinking about the 1,530 bags of concrete mix (80 lb) | Thinking about the claw hammer > Thinking about the 1,750 concrete blocks > Getting a drink at the lake > Drinking from the lake > Thinking about the 1,530 bags of concrete mix > At the lake shore > +5 | - | 7 | 209 | 18 | 0 |
+| 20:02-20:03 | mail | Going to Post Office > Post Office > Build runway 35/17 (720 m): clearing and grub | false 13s | 2 | 3 | 14 | 0 |
+| 20:03-20:07 | skill | Walking to the crawler bulldozer with a six-w > Practising driving the bulldozer > Bringing the bulldozer home > At a practice run in the bulldozer | ok 89s | 18 | 4 | 46 | 48 |
+| 20:07-20:09 | skill | Going to NetNode > Looking up how to use an excavator > Learned how to use an excavator > Sitting in NetNode | not-ready 0s | 12 | 10 | 34 | 0 |
+| 20:09-20:09 | vorder |  | false 0s | 0 | 0 | 0 | 0 |
+| 20:09-20:18 | workshop | Going to the e-scooter > Unplugging the e-scooter > Walking to the e-scooter > Wheeling the e-scooter off its dock > Heading to the Workshop > Slicing the model and levelling the bed > +12 | running 57s | 7 | 46 | 129 | 58 |
+| 20:18-20:31 | mail | Going to Post Office > Post Office > Outside Post Office > Off to the cafe for something to eat > Ordering a bowl of soup > Eating a bowl of soup > +3 | false 39s | 3 | 167 | 110 | 141 |
+| 20:31-20:33 | mail | Going to Post Office > Post Office > Outside Post Office | false 45s | 8 | 6 | 47 | 0 |
+| 20:33-20:33 | vorder |  | false 0s | 0 | 0 | 0 | 0 |
+| 20:33-20:40 | landscape | Going to NetNode > Researching building a proper paved road > Learned how building a proper paved road is d > Sitting in NetNode > Build a 16 m paved road: parts list sent | ok 0s | 38 | 170 | 11 | 0 |
+| 20:40-20:41 | mail | Going to Post Office > Post Office > Outside Post Office | false 18s | 0 | 23 | 18 | 0 |
+| 20:41-20:41 | vorder |  | false 0s | 0 | 0 | 0 | 0 |
+| 20:41-20:42 | workshop | Build runway 35/17 (720 m): clearing and grub | needs-materials 0s | 25 | 0 | 2 | 0 |
+| 20:42-20:49 | skill | Practising driving the dump truck > Walking to the dump truck > Practising driving the dump truck > Bringing the dump truck home > Bringing the dump truck to the fuel trailer > At the fuel depot > +2 | ok 116s | 13 | 11 | 43 | 148 |
+| 20:49-20:52 | mail | Going to Post Office > Post Office > Outside Post Office > Tidy-up time: going through his things > At Okanagan Post Office > Build runway 35/17 (720 m): clearing and grub | false 39s | 38 | 6 | 43 | 0 |
+| 20:52-20:52 | vorder |  | false 0s | 0 | 0 | 0 | 0 |
+| 20:52-20:53 | landscape |  | getting-ready 0s | 0 | 0 | 0 | 0 |
+| 20:53-20:59 | skill | Walking to the motor grader with a 14 ft mold > Practising driving the motor grader > Bringing the motor grader home > At a practice run in the motor grader > Parking the motor grader with a 14 ft moldboa > At a practice run in the motor grader | ok 168s | 32 | 4 | 48 | 128 |
+| 20:59-21:01 | mail | Going to Post Office > Post Office | false 46s | 4 | 3 | 34 | 0 |
+| 21:01-21:04 | vorder: Sitting by the lake | Off to the lakeshore > Walking to the lakeshore > Sitting by the lake > Build runway 35/17 (720 m): clearing and grub | false 0s | 2 | 64 | 16 | 0 |
+| 21:04-21:04 | upgrade |  | false 0s | 0 | 0 | 0 | 0 |
+| 21:04-21:09 | own idea: Looking out over the valley | Walking to the mountain overlook > Looking out over the valley > At the mountain overlook | - | 41 | 61 | 57 | 0 |
+| 21:09-21:13 | skill | Going to the e-scooter > Unplugging the e-scooter > Walking to the e-scooter > Wheeling the e-scooter off its dock > Practising riding the e-scooter (run 1 of 2) > Practising riding the e-scooter (run 2 of 2) > +2 | ok 115s | 8 | 19 | 66 | 32 |
+| 21:13-21:14 | mail | Going to Post Office > Post Office > Build runway 35/17 (720 m): clearing and grub | false 14s | 13 | 5 | 10 | 0 |
+| 21:14-21:17 | vorder: Thinking about the plan for exploring every corner of the vall | Lost in thought > Thinking about the plan for exploring every c > At the runway | false 0s | 7 | 61 | 7 | 0 |
+| 21:17-21:24 | own idea: Looking down into the Disposal Pit | Walking to the edge of the Disposal Pit > Looking down into the Disposal Pit > Walking to the dump truck > Bringing the dump truck to the fuel trailer > At the fuel depot > Parking the dump truck at its bay > +1 | - | 32 | 68 | 44 | 78 |
+| 21:24-21:26 | mail | Going to Post Office > Post Office > Outside Post Office > Build runway 35/17 (720 m): clearing and grub | false 39s | 12 | 8 | 42 | 0 |
+| 21:26-22:03 | vorder | Off to weld a little gold drill rig > Going to the e-scooter > Unplugging the e-scooter > Walking to the e-scooter > Wheeling the e-scooter off its dock > Heading to the Workshop > +57 | false 0s | 27 | 799 | 190 | 109 |
+| 22:03-22:06 | mail | Going to Post Office > Post Office > Build runway 35/17 (720 m): clearing and grub > Tidy-up time: going through his things > At the runway | false 39s | 32 | 6 | 42 | 0 |
+| 22:06-22:06 | vorder |  | false 0s | 0 | 0 | 0 | 0 |
+| 22:06-22:06 | workshop |  | needs-materials 0s | 0 | 0 | 0 | 0 |
+| 22:06-22:10 | own idea: Looking round the edge of the west woods | Off to the edge of the west woods > Walking to the edge of the west woods > Looking round the edge of the west woods > At the edge of the west woods | - | 22 | 60 | 34 | 0 |
+| 22:10-22:13 | own idea: A close look at the gold vein | Off to the gold vein in the north-west foothi > Walking to the gold vein in the north-west fo > A close look at the gold vein > At the gold vein in the north-west foothills | - | 9 | 59 | 35 | 0 |
+| 22:13-22:16 | mail | Going to Post Office > Post Office > Outside Post Office > Build runway 35/17 (720 m): clearing and grub | false 78s | 4 | 6 | 83 | 0 |
+| 22:16-22:29 | vorder | Going to the e-scooter > Unplugging the e-scooter > Walking to the e-scooter > Wheeling the e-scooter off its dock > Heading to the Workshop > Welding: Mushroom Dome > +24 | false 0s | 12 | 215 | 115 | 20 |
+| 22:29-22:30 | mail | Going to Post Office > Post Office > Outside Post Office > Build runway 35/17 (720 m): clearing and grub | false 15s | 11 | 14 | 20 | 0 |
+| 22:30-22:30 | vorder |  | false 0s | 0 | 0 | 0 | 0 |
+| 22:30-22:38 | campfirestory | Off to the fire ring by the lake > Telling a story out loud > Walking to the dump truck > Bringing the dump truck to the fuel trailer > At the fuel depot > Parking the dump truck at its bay > +1 | ok 70s | 30 | 68 | 56 | 88 |
+| 22:38-22:40 | mail | Going to Post Office > Post Office > Outside Post Office | false 39s | 5 | 6 | 41 | 0 |
+| 22:40-22:42 | vorder: Thinking about the plan for becoming an expert on how to do mi | Lost in thought > Thinking about the plan for becoming an exper > At Okanagan Post Office > Build runway 35/17 (720 m): clearing and grub | false 0s | 7 | 60 | 2 | 0 |
+| 22:42-22:43 | landscape |  | getting-ready 0s | 0 | 0 | 0 | 0 |
+| 22:43-22:47 | dig | Retrieving the sturdy shovel from the Storeho > Ordering A sturdy shovel on AS/RS (BAY A-03) > Retrieving A sturdy shovel from BAY A-03... > A sturdy shovel arriving on conveyor belt (BA > A sturdy shovel arrived at pickup! > Heading out to dig > +7 | dug 89s | 45 | 71 | 36 | 0 |
+| 22:47-22:55 | own idea: Looking closely at the wildflowers | Off to the wildflowers west of the cafe > Walking to the wildflowers west of the cafe > Looking closely at the wildflowers > At the wildflowers west of the cafe > Off to the cafe for something to eat > Ordering a slice of peach pie > +2 | - | 7 | 217 | 26 | 0 |
+| 22:55-22:57 | mail | Going to Post Office > Post Office > Build runway 35/17 (720 m): clearing and grub | false 22s | 0 | 14 | 24 | 0 |
+| 22:57-23:01 | vorder: Looking round the east fields | Off to the east fields > Walking to the east fields > Looking round the east fields > At the east fields | false 0s | 28 | 60 | 41 | 0 |
+| 23:01-23:05 | skill | Walking to the tracked asphalt paver with a h > Practising running the asphalt paver > Bringing the asphalt paver home > Parking the tracked asphalt paver with a heat | ok 106s | 7 | 1 | 58 | 46 |
+| 23:05-23:16 | mail | Going to Post Office > Post Office > Outside Post Office > Walking to the dump truck > Bringing the dump truck to the fuel trailer > At the fuel depot > +18 | false 41s | 12 | 38 | 153 | 120 |
+| 23:16-23:17 | mail | Going to Post Office > Post Office > Outside Post Office > Build runway 35/17 (720 m): clearing and grub | false 13s | 8 | 5 | 22 | 0 |
+| 23:17-23:21 | skill | Walking to the excavator > Practising operating the excavator > Bringing the excavator home > At a practice run in the excavator > Tidy-up time: going through his things > At a practice run in the excavator | ok 93s | 30 | 4 | 36 | 52 |
+| 23:21-23:24 | skill | Walking to the crawler bulldozer with a six-w > Practising driving the bulldozer > Bringing the bulldozer home > Parking the crawler bulldozer with a six-way  > At a practice run in the bulldozer | ok 76s | 17 | 4 | 24 | 65 |
+| 23:24-23:26 | mail | Going to Post Office > Post Office > Outside Post Office | false 37s | 6 | 5 | 40 | 0 |
+| 23:26-23:31 | vorder | Retrieving the FDM-printed PETG cable clip se > Ordering An FDM-printed PETG cable clip set o > Retrieving An FDM-printed PETG cable clip set > An FDM-printed PETG cable clip set arriving o > An FDM-printed PETG cable clip set arrived at > Delivering: Workshop order: An FDM-printed PE > +3 | ok 0s | 15 | 9 | 60 | 0 |
+| 23:31-23:35 | vorder: Looking over the garden | Walking to the garden > Looking over the garden > At the garden | false 0s | 1 | 63 | 39 | 69 |
+| 23:35-23:36 | mail | Going to Post Office > Post Office > Outside Post Office | false 12s | 11 | 6 | 15 | 0 |
+| 23:36-23:39 | own idea: Watching the wind sock | Off to the wind sock > Walking to the wind sock > Watching the wind sock > At the wind sock | - | 21 | 61 | 11 | 0 |
+| 23:39-23:40 | own idea: Looking round the west meadow | Off to the west meadow > Walking to the west meadow > Looking round the west meadow | - | 5 | 0 | 5 | 0 |

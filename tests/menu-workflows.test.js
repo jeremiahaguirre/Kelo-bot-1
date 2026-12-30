@@ -42,8 +42,8 @@ test('timed out mail trip keeps parcels until Kelo reaches the office', async ()
   assert.deepEqual(opened, []);
   run('state.botPos = {...TOWN_LOCATIONS.post_office}');
   assert.equal(await run('pickUpMail()'), true);
-  assert.deepEqual(opened, ['0','1','2']);
-  assert.equal(run('state.mailbox.length'), 1);
+  assert.deepEqual(opened, ['0','1','2','3']);   // (all of it, once: three a trip left the box full)
+  assert.equal(run('state.mailbox.length'), 0);
 });
 
 test('an autonomous tick collects waiting mail only once on arrival', async () => {
@@ -53,8 +53,8 @@ test('an autonomous tick collects waiting mail only once on arrival', async () =
     hasQueuedFreeJob: () => false, tryKey: (key, fn) => { assert.equal(key,'mail'); pending = fn(); }});
   run('state.botPos = {...TOWN_LOCATIONS.post_office}; runAutonomousLifeTick(); runAutonomousLifeTick()');
   assert.equal(await pending,true);
-  assert.deepEqual(opened,['0','1','2']);
-  assert.equal(run('state.mailbox.length'),1);
+  assert.deepEqual(opened,['0','1','2','3']);
+  assert.equal(run('state.mailbox.length'),0);
 });
 
 test('selling surplus credits only the units taken and protects reserves', () => {

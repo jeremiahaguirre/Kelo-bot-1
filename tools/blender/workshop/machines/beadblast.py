@@ -21,7 +21,7 @@ for px, py in P:
         A0, A1 = (2*math.pi*k/28 for k in (i, i+1)); o = lambda A: (px+max(-.121, min(.121, .2*math.cos(A))), py+max(-.128, min(.122, .2*math.sin(A)))); e = lambda A, r: (px+r*math.cos(A), py+r*math.sin(A))
         prism([o(A0), o(A1), e(A1, .096), e(A0, .096)], F-.012, F-.0005, 'wcGrey', 'z', 0, fine=False); prism([e(A0, .118), e(A1, .118), e(A1, .092), e(A0, .092)], F-.004, F+.020, 'black', 'z', 0, fine=False)
     lathe_pts = [(px, py, F+.012), (px, py-.004, .22), (px+(cx-px)*.25, py-.035, .16), (px+(cx-px)*.45, py-.09, .09)]
-    tube(lathe_pts, .090, 'rubber', 16, .03, .035, False); q = lathe_pts[-1]; ball(q[0], q[1]-.012, q[2]-.012, .075, 'rubber', .75, 14, False); [ball(q[0]+(i-1.5)*.034, q[1]-.045, q[2]-.062, .018, 'rubber', .9, 8, False) for i in range(4)]
+    with part('gloves'): tube(lathe_pts, .090, 'rubber', 16, .03, .035, False); q = lathe_pts[-1]; ball(q[0], q[1]-.012, q[2]-.012, .075, 'rubber', .75, 14, False); [ball(q[0]+(i-1.5)*.034, q[1]-.045, q[2]-.062, .018, 'rubber', .9, 8, False) for i in range(4)]
 def lean(y0, y1, x0, x1, o0, o1, mat, bev=0): prism([(fz(y0)+o0, y0), (fz(y1)+o0, y1), (fz(y1)+o1, y1), (fz(y0)+o1, y0)], x0, x1, mat, 'x', bev)
 wx0, wx1, wy0, wy1 = cx-.33, cx+.33, 1.545, 1.765
 lean(1.50, wy0, CX0+.01, CX1-.01, -.012, 0, 'wcGrey'); lean(wy1, 1.802, CX0+.01, CX1-.01, -.012, 0, 'wcGrey'); lean(wy0-.004, wy1+.004, CX0+.01, wx0, -.012, 0, 'wcGrey'); lean(wy0-.004, wy1+.004, wx1, CX1-.01, -.012, 0, 'wcGrey')

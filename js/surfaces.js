@@ -53,6 +53,7 @@ const SURFACES = {
   asphalt:    { set: 'worn_asphalt', nor: '512', tile: 2, relief: 0.8, rough: 0.94, drawn: 'grit', mean: [0.239, 0.23, 0.222], colour: 0x5a5a58 },
   // (floors and ground, js/floors.js; nor: its relief picture's size, or none)
   floorconcrete: { set: 'brushed_concrete', nor: '512', tile: 2.5, relief: 0.6, rough: 0.8, drawn: 'grit', mean: [0.395, 0.388, 0.375], colour: 0xb4b2ab },
+  castconcrete: { set: 'cast_concrete', dir: 'blender', tile: 2.4, relief: 0.8, rough: 0.9, drawn: 'cast', mean: [0.625, 0.619, 0.603], colour: 0xb0aca2 },   // (our own picture, tools/blender/buildings/bridge_concrete_textures.py)
   marble:     { set: 'marble_slab', nor: false, tile: 2.4, relief: 0, rough: 0.18, drawn: 'fine', mean: [0.89, 0.888, 0.897], colour: 0xe9e6df },
   terrazzo:   { set: 'terrazzo_fine', nor: false, tile: 0.6, relief: 0, rough: 0.26, drawn: 'cast', mean: [0.798, 0.793, 0.783], colour: 0xc9c5bc },
   wicker:     { tile: 0.26, relief: 1.6, rough: 0.92, drawn: 'weave', colour: 0xa8763f },                       // a basket's withies round their stakes (32 mm apart)
@@ -188,6 +189,11 @@ function surfaceDrawn(kind) {
 
 // A photo set, loaded once, late: whoever asks before it is there is called when it is
 const surfacePhotos = {};
+function surfacePhotoFiles(S) {
+      const files = [['map', 'diff']]; if (S.nor !== false) files.push(['normal', 'nor_gl']);
+      if (S.roughMap) files.push(['rough', 'rough']);
+      return files.map(([slot, name]) => [slot, S.pic || `assets/textures/${S.dir || 'cc0'}/${S.set}_${name}_${(name === 'nor_gl' && S.nor) || S.px || '1k'}.webp`]);
+    }
 function surfacePhoto(key, then) {
       const S = SURFACES[key];
       if (!S.set || typeof graphics !== 'function' || !graphics().normalDetail) return null;
@@ -195,12 +201,11 @@ function surfacePhoto(key, then) {
       if (P && P.ready) return P;
       if (!P) {
         P = surfacePhotos[S.set] = { ready: false, waits: [] };
-        const L = new THREE.TextureLoader(), files = [['map', 'diff']]; if (S.nor !== false) files.push(['normal', 'nor_gl']);
-        if (S.roughMap) files.push(['rough', 'rough']);
+        const L = new THREE.TextureLoader(), files = surfacePhotoFiles(S);
         let left = files.length;
         const one = ok => { if (!ok) P.failed = true; if (--left) return; if (P.failed) { P.waits = []; return; } P.ready = true; const w = P.waits; P.waits = []; w.forEach(f => f(P)); };
-        try { files.forEach(([slot, name]) => {
-          const t = P[slot] = L.load(S.pic || `assets/textures/cc0/${S.set}_${name}_${(name === 'nor_gl' && S.nor) || S.px || '1k'}.webp`, () => one(true), undefined, () => one(false));
+        try { files.forEach(([slot, url]) => {
+          const t = P[slot] = L.load(url, () => one(true), undefined, () => one(false));
           t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 4;
           if (slot === 'map') keloPictureTexture(t); else t.colorSpace = THREE.NoColorSpace;
         }); } catch (e) { P.failed = true; P.waits = []; } // (no pictures here: the drawn ones stay)
@@ -475,6 +480,9 @@ function surfaceFitFrame() {
       do {
         if (!surfaceFitList.length) { const [r, still] = surfaceFitQueue.shift(); r.traverse(o => { if (o.isMesh) surfaceFitList.push([o, still]); }); surfaceFitList.reverse(); continue; }
         const [o, still] = surfaceFitList.pop();
+        // (where and how big it stands, now: what was hung up since the last picture still says size 1, and the stone of his house, in metres
+        // under a scale of 1.6, came out 1.6 times too coarse from one start to the next, BUG-748)
+        o.updateWorldMatrix(true, false);
         if (still) surfaceFlatMesh(o);
         surfaceFitMesh(o, still);
       } while (surfaceFitWaits() && performance.now() < until);

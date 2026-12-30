@@ -92,6 +92,8 @@ function laGroundLocal(x, z) {
         const d = (LA_PLAN.hillsFoot - py) * LA_K;
         y += Math.min(30, d * 0.75 + Math.max(0, d - 12) * 0.3) * (0.85 + 0.15 * Math.sin(px * 0.012) * Math.cos(py * 0.02));
       }
+      // the land beyond the town rolls up into hills (js/laland.js)
+      if ((x > 440 || z > 330 || z < -560) && typeof laLandRise === 'function') y += laLandRise(x, z);
       // the rail cutting
       const c = laCuttingAt(px, py);
       if (c !== null) y = Math.min(y, c);
@@ -102,9 +104,11 @@ function laGroundWorld(x, z) { return laGroundLocal(x - LA_ORIGIN.x, z - LA_ORIG
 // The cutting the tracks run in: its floor height at a sheet point, or null outside it
 function laCuttingAt(px, py) {
       const P = LA_PLAN.station, half = 18;    // half-width in px (~7.5 u): wider than the ~4.5 u ground grid so sloped edge triangles stay behind the retaining walls and never block the tunnel mouth
-      if (py < P.y0 - 40 || py > LA_PLAN.portal.py + 260) return null;
+      if (py < P.y0 - 40 || py > LA_PLAN.portal.py + 260 || px < P.trackA - 60) return null;
       // one cutting from track A's west side to track D's east side (north of the station, A's alone)
-      const west = laTrackCx(py) - half, east = (py < P.y0 - 12 ? laTrackCx(py) : laTrackCx(py, P.trackD)) + half;
+      // (as wide across the line where it bends: on the slant the slope up to the street stuck through the wall in white teeth)
+      const x0 = py < P.y0 - 12 ? P.trackA : P.trackD, wide = t => { const h = Math.hypot(1, (laTrackCx(py + 1, t) - laTrackCx(py - 1, t)) / 2); return half * h + (h - 1) * 40; };
+      const west = laTrackCx(py) - wide(P.trackA), east = laTrackCx(py, x0) + wide(x0);
       return px >= west && px <= east ? laRailYAt(py) - 0.5 : null;
     }
 // The middle of a track (px x) at a sheet py: straight through the station, then curving south-east to the
@@ -150,13 +154,14 @@ function laMaterials() {
       const std = (color, rough = 0.85, metal = 0.02, extra = {}) => new THREE.MeshStandardMaterial({ color, roughness: rough, metalness: metal, ...extra });
       const seaNor = laWaterNormalTex();
       laMats = {
-        asphalt: std(0x36393f, 0.92), curb: std(0xa9a49a, 0.85), concrete: std(0xbdb8ae, 0.88), concreteDark: std(0x88837b, 0.9), roof: std(0xb4b3ae, 0.92),
+        asphalt: std(0x36393f, 0.92), curb: std(0xa9a49a, 0.85), 
         grass: std(0x638d3e, 0.95), sand: std(0xe4cf9b, 0.95),
         sea: new THREE.MeshPhysicalMaterial({ color: 0x1a6a91, roughness: 0.06, metalness: 0, ior: 1.333, reflectivity: 0.9, envMapIntensity: 1.4, normalMap: seaNor, normalScale: new THREE.Vector2(0.42, 0.42), transparent: true, opacity: 0.88 }),
-        hill: std(0x8e9158, 0.96), hillDry: std(0xa89b66, 0.96), paint: std(0xe6e7e5, 0.88), yellow: std(0xf2c230, 0.88), ballast: std(0x77726a, 0.96), sleeper: std(0x5b5650, 0.9),
+        paint: std(0xe6e7e5, 0.88), yellow: std(0xf2c230, 0.88), ballast: std(0x77726a, 0.96), sleeper: std(0x5b5650, 0.9),
         rail: std(0x8e9196, 0.3, 0.88, { envMapIntensity: 1.2 }), dark: std(0x0b0c0e, 0.92),
-        glass: new THREE.MeshStandardMaterial({ color: 0x7fa6c2, roughness: 0.04, metalness: 0.65, envMapIntensity: 1.5, transparent: true, opacity: 0.46, depthWrite: false }),
+        glass: new THREE.MeshStandardMaterial({ color: 0x92a6ab, roughness: 0.04, metalness: 0.65, envMapIntensity: 1.5, transparent: true, opacity: 0.36, depthWrite: false }),
         promenade: std(0xdcd7cd, 0.86), steel: std(0x68707a, 0.35, 0.78, { envMapIntensity: 1.25 }), boardwalk: std(0x9c7a55, 0.85), white: std(0xf1f2f4, 0.58), canopy: std(0x2f3d4c, 0.52, 0.45), brick: std(0xa65f45, 0.88), stucco: std(0xefe2cc, 0.88),
+        setBrick: std(0xffffff, 0.92, 0, { vertexColors: true }), setStucco: std(0xffffff, 0.92, 0, { vertexColors: true }),   // (js/lasetfronts.js: their colours are on the corners)
         proxy: new THREE.MeshBasicMaterial({ visible: false })
       };
       laPbrMaterials(laMats);
@@ -164,6 +169,10 @@ function laMaterials() {
       laMats.asphalt = laFloor('asphalt', { own: true, color: 0x6a6a67 }); laMats.promenade = laFloor('concrete', { own: true, size: null, color: 0xb4aea3 }); laMats.ballast = laFloor('ballast', { color: 0x86817a });
       // the pavements: pale, sun-bleached concrete (their joints are laid by js/lacity.js laPavingDetail), and the slabs of the squares behind them
       laMats.sidewalk = laFloor('concrete', { own: true, size: null, color: 0xc4beb2 }); laMats.paving = laFloor('paving', { color: 0xc2bcb0 });
+      // cast concrete, roofs and what stands on them (js/laroofs.js)
+      laSurfaceMaterials(laMats);
+      // the lines on the ground, worn (js/lapaving.js)
+      laMats.paint = laRoadPaint(0xd9d7cf); laMats.lineYellow = laRoadPaint(0xd8a52c);
       // the boardwalk's and the pier's deck: real boards (laDeckTexture), across the way people walk
       laMats.deck = laDeckMaterial(false); laMats.deckPier = laDeckMaterial(true);
       return laMats;
@@ -216,21 +225,34 @@ function laDeckMaterial(turned) {
 // material with userData.laTile). Loaded once, only when LA is first built; the plain colours stand in
 // until they arrive and on the low graphics level.
 const LA_PBR = {
-  concrete: ['concrete_wall_003', 6], concreteDark: ['concrete_wall_003', 6], roof: ['gravel_embedded_concrete', 3],
-  stucco: ['beige_wall_001', 5], boardwalk: ['oak_veneer_02', 1.6], brick: ['red_brick', 3],
-  hill: ['rock_face_03', 10], hillDry: ['rock_face_03', 10], canopy: ['corrugated_iron', 3]
+  stucco: ['beige_wall_001', 5], boardwalk: ['oak_veneer_02', 1.6], brick: ['red_brick', 3], setBrick: ['red_brick', 3], setStucco: ['beige_wall_001', 5],
+  canopy: ['corrugated_iron', 3]
 };
 // Paving seen by day in its real colour: the photo's own average (sRGB, measured from the file) is divided out, so the
 // surface comes out as dry, sun-bleached asphalt (it reflects about 13% of the light), weathered deck boards, light
 // concrete. Tinting the dark photos with a dark colour made them nearly black.
 const LA_PBR_COLOUR = {
-  boardwalk: { mean: [0.797, 0.798, 0.797], noRough: true, own: [0.50, 0.41, 0.32] }
+  boardwalk: { mean: [0.797, 0.798, 0.797], noRough: true, own: [0.50, 0.41, 0.32] },
+  setBrick: { mean: [0.558, 0.403, 0.315], own: [1, 1, 1] }, setStucco: { mean: [0.62, 0.552, 0.469], own: [1, 1, 1] }
 };
-const LA_PBR_WEATHER = { stucco: 'plaster', brick: 'brick', concrete: 'concrete', concreteDark: 'concrete' };
+const LA_PBR_WEATHER = { stucco: 'plaster', brick: 'brick', setStucco: 'plaster', setBrick: 'brick' };
 const laPbrCache = {};
+// LA's pictures are fetched as he sets off, while he walks to the station and rides, so they are there when LA is built (BUG-741). Only
+// the files: they are unpacked and sent behind the black as ever, no work while the ride is seen.
+const LA_FLOORS_USED = ['asphalt', 'ballast', 'capsheet', 'cast', 'castforms', 'concrete', 'flags', 'gravel', 'marble', 'membrane', 'paving', 'porcelain', 'sand', 'shopfloor', 'wideoak', 'vinyl', 'soil'];
+let laPicturesHeld = null;
+function laPicturesAhead() {
+      if (laPicturesHeld) return;
+      const want = new Set(typeof TERRAIN_TEXTURE_FILES !== 'undefined' ? Object.values(TERRAIN_TEXTURE_FILES) : []);
+      if (typeof graphics === 'function' && graphics().normalDetail) {
+        Object.entries(LA_PBR).forEach(([k, [set]]) => ['diff', 'nor_gl', 'rough'].forEach(kind => { if (kind !== 'rough' || !(LA_PBR_COLOUR[k] && LA_PBR_COLOUR[k].noRough)) want.add(`assets/textures/cc0/${set}_${kind}_1k.webp`); }));
+        LA_FLOORS_USED.map(k => FLOORS[k] && FLOORS[k].surface).concat('carpet').forEach(k => { const S = k && SURFACES[k]; if (S && S.set && !surfacePhotos[S.set]) surfacePhotoFiles(S).forEach(([, url]) => want.add(url)); });
+      }
+      laPicturesHeld = [...want].map(url => { const i = document.createElement('img'); i.crossOrigin = 'anonymous'; i.src = url; return i; });   // (asked for as three.js does: the same picture is taken then)
+    }
 // Low has no photo sets (as at home, look.js lookCC0Material): the same materials get the drawn finish (texture
 // and bump, js/materials.js) instead, never flat colour. Called again when the level changes in LA.
-const LA_PBR_DRAWN = { concrete: 'stone', concreteDark: 'stone', roof: 'gravel', stucco: 'plaster', boardwalk: 'wood', brick: 'brick', hill: 'stone', hillDry: 'stone', canopy: 'metalroof' };
+const LA_PBR_DRAWN = { stucco: 'plaster', boardwalk: 'wood', brick: 'brick', setStucco: 'plaster', setBrick: 'brick', canopy: 'metalroof' };
 function laPbrMaterials(M) {
       // (the graphics level's own flag, as look.js lookCC0Material reads it: photo sets with normalDetail)
       const low = typeof graphics === 'function' ? !graphics().normalDetail : typeof graphicsLevel === 'string' && graphicsLevel === 'fast';
@@ -395,9 +417,11 @@ function* laGroundGeometrySteps(x0, x1, z0, z1, step, nz, zSpan = [z0, z1]) {
           uvA[v * 2] = x * 0.08; uvA[v * 2 + 1] = z * 0.08;
           const px = x / LA_K + 1000, py = z / LA_K + 746;
           const n = Math.sin(x * 0.13) * Math.cos(z * 0.13) * 0.06 + Math.sin((x + z) * 0.31) * 0.03;
-          if (py < LA_PLAN.hillsFoot && y > 0.4) c.setHex(y > 8 ? 0x8f7f52 : 0x7c8f4b);
+          const land = typeof laLandColour === 'function';
+          if (py < LA_PLAN.hillsFoot && y > 0.4) { c.setHex(y > 8 ? 0x8f7f52 : 0x7c8f4b); if (land && (x > 360 || z < -480)) c.lerp(laLandColour(new THREE.Color(), x, y, z), Math.max(laLandStep(360, 470, x), laLandStep(480, 600, -z))); }
           else if (px < LA_PLAN.sandEnd) c.setHex(y < LA_SEA_Y + 0.12 ? 0xb39c6e : 0xe2cfa4);
-          else if (laCuttingAt(px, py) !== null) c.setHex(0x6d6860);
+          else if (laCuttingAt(px, py) !== null) c.setHex(typeof laLandColour === 'function' ? 0x75664f : 0x6d6860);
+          else if (land) laLandColour(c, x, y, z);
           else c.setHex(0x88847d);
           c.offsetHSL(0, n * 0.25, n);
           col[v * 3] = c.r; col[v * 3 + 1] = c.g; col[v * 3 + 2] = c.b;
@@ -490,7 +514,7 @@ function* laBuildWorldSteps() {
       const floors = new THREE.Group();
       floors.name = 'la-floors';
       floors.position.copy(group.position);
-      const W = { group, floors, parts: {}, ground: laGroundWorld, lights: [], ticks: [] };
+      const W = { group, floors, parts: {}, ground: laGroundWorld, lights: [], ticks: [], plantLater: typeof laPlantAll === 'function' ? { palms: [], brush: [] } : null };
       const ext = { minX: laSheet(0, 0).x, maxX: laSheet(2000, 0).x, minZ: laSheet(0, 0).z, maxZ: laSheet(0, 1493).z };
       W.bounds = { minX: LA_ORIGIN.x + ext.minX, maxX: LA_ORIGIN.x + ext.maxX, minZ: LA_ORIGIN.z + ext.minZ, maxZ: LA_ORIGIN.z + ext.maxZ };
       W.buildTimes = {};
@@ -509,9 +533,12 @@ function* laBuildWorldSteps() {
       // whatever no detailed builder has done yet stands as a plain massing
       if (typeof laBuildMassings === 'function') try { laBuildMassings(W); } catch (e) { console.warn('LA massings', e); }
       yield;
+      if (typeof laPlantAll === 'function') try { laPlantAll(W); } catch (e) { console.warn('LA plants', e); }
+      yield;
       yield* laDressAllSteps(W);
       if (typeof laFrRooms === 'function') try { yield* laFrRooms(W); } catch (e) { console.warn('LA rooms', e); }   // (the shops lit from inside, js/lafronts.js)
       try { yield* laSolidPieces(W); } catch (e) { console.warn('LA solid pieces', e); }
+      try { yield* laTownJoin(W); } catch (e) { console.warn('LA town join', e); }
       // the waves he rides, south of the pier (js/lasurf.js); last, so that nobody settles, joins or measures them: their shape is made on the graphics card
       if (typeof laBuildSurf === 'function') try { laBuildSurf(W, W.parts.sea); } catch (e) { console.warn('LA surf', e); }
       yield;
@@ -767,7 +794,7 @@ function* laBuildStation(W) {
           const top = 0.4, bot = Math.min(laRailYAt(py), laRailYAt(py2)) - 0.6, h = top - bot, mx = (a.x + b.x) / 2, mz = (a.z + b.z) / 2;
           const off = k => [Math.sin(yaw) * sd * k, Math.cos(yaw) * sd * k];
           const [ox, oz] = off(8.6 * LA_K + 0.1), [sx2, sz2] = off(8.6 * LA_K + 0.3 + 4.5), [fx, fz] = off(8.6 * LA_K + 0.15);
-          laBox(g, l, h, 0.4, M.concreteDark, mx + ox, bot + h / 2, mz + oz, { ry: yaw });
+          laBox(g, l, h, 0.4, M.castWall, mx + ox, bot + h / 2, mz + oz, { ry: yaw });
           laBox(g, l, 0.12, 9.0, laFloor('concrete', { size: null, color: 0xaaa69d }), mx + sx2, 0.36, mz + sz2, { ry: yaw, shadow: false });
           laBox(g, l, 0.06, 0.06, M.steel, mx + fx, 1.95, mz + fz, { ry: yaw, shadow: false });
           laBox(g, 0.08, 1.6, 0.08, M.steel, mx + fx, 1.2, mz + fz, { shadow: false });
@@ -776,7 +803,7 @@ function* laBuildStation(W) {
       // the wall across the north end of tracks B to D (track A runs on north)
       {
         const a = S(P.trackA + 8.6, P.y0 - 12), b = S(P.trackD + 8.6, P.y0 - 12), h = 0.4 - (LA_RAIL_Y - 0.6);
-        laBox(g, b.x - a.x, h, 0.4, M.concreteDark, (a.x + b.x) / 2, 0.4 - h / 2, a.z);
+        laBox(g, b.x - a.x, h, 0.4, M.castWall, (a.x + b.x) / 2, 0.4 - h / 2, a.z);
         laBox(g, b.x - a.x, 0.06, 0.06, M.steel, (a.x + b.x) / 2, 1.95, a.z - 0.05, { shadow: false });
       }
       yield;
@@ -792,10 +819,10 @@ function* laBuildStation(W) {
       const pierW = 4.2, pierH = headTopY - pierBotY, pierMidY = (headTopY + pierBotY) / 2;
       const lintelH = headTopY - openTopY, lintelMidY = (headTopY + openTopY) / 2;
       [-1, 1].forEach(sd => {
-        laBox(head, pierW, pierH, 1.6, M.concreteDark, sd * (openHalfW + pierW / 2), pierMidY, 0);
+        laBox(head, pierW, pierH, 1.6, M.castWall, sd * (openHalfW + pierW / 2), pierMidY, 0);
         laBox(head, 0.14, openTopY - pierBotY, 1.66, M.steel, sd * (openHalfW + 0.07), (openTopY + pierBotY) / 2, 0, { shadow: false });
       });
-      laBox(head, (openHalfW + pierW) * 2, lintelH, 1.6, M.concreteDark, 0, lintelMidY, 0);
+      laBox(head, (openHalfW + pierW) * 2, lintelH, 1.6, M.castWall, 0, lintelMidY, 0);
       laBox(head, openHalfW * 2 + 0.28, 0.16, 1.66, M.steel, 0, openTopY + 0.08, 0, { shadow: false });
       laBox(head, 15.2, 0.5, 2.2, M.concrete, 0, headTopY + 0.25, 0);
       yield;

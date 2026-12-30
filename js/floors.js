@@ -27,6 +27,10 @@ const FLOORS = {
   carpet:     { surface: 'carpet', contrast: 1, rough: 1, shine: 0, relief: 1, wear: 0.2, stains: 0.05, air: 0.3 },
   carpettile: { surface: 'carpet', size: [0.5, 0.5], joint: 0.001, jointColour: 0x101010, own: true, tint: 0.06, contrast: 1, rough: 1, shine: 0, relief: 1, wear: 0.2, stains: 0.05, air: 0.3 },
   asphalt:    { color: 0x5a5a58, surface: 'asphalt', contrast: 1, rough: 0.92, shine: 0.1, relief: 0.8, wear: 0.5, stains: 0.45, cracks: 0.7, air: 1 },
+  cast:       { surface: 'castconcrete', contrast: 0.85, rough: 0.9, shine: 0.08, relief: 0.7, wear: 0.45, stains: 0.12, air: 1 },   // concrete cast in a form, no joints of its own: sills, plinths, kerbs, copings
+  castforms:  { color: 0xaaa599, surface: 'castconcrete', size: [2.4, 1.2], joint: 0.007, jointColour: 0x736f66, bevel: 0.006, own: true, tint: 0.06, contrast: 0.9, rough: 0.9, shine: 0.08, relief: 0.8, wear: 0.6, stains: 0.15, air: 1 },   // a wall cast behind form boards of 2.4 x 1.2 m
+  membrane:   { color: 0xbab7ae, surface: 'floorconcrete', size: [6, 1.83], joint: 0.02, jointColour: 0x9c9a92, bond: 0.37, tint: 0.035, contrast: 0.22, rough: 0.74, shine: 0.12, relief: 0.12, wear: 0.75, stains: 0.6, air: 1 },   // a light roofing membrane, sheets of 1.83 m, their laps welded
+  capsheet:   { color: 0x9e998e, surface: 'asphalt', size: [6, 0.92], joint: 0.02, jointColour: 0x5f5b54, bond: 0.37, own: true, tint: 0.07, contrast: 0.6, rough: 0.96, shine: 0.05, relief: 0.7, wear: 0.7, stains: 0.45, air: 1 },   // mineral-surfaced roofing in rolls of a metre
   gravel:     { surface: 'gravel', contrast: 0.9, rough: 0.96, shine: 0, relief: 1.2, wear: 0.4, stains: 0.2, air: 1 },
   soil:       { surface: 'soil', contrast: 1, rough: 0.97, shine: 0, relief: 0.45, wear: 0.5, stains: 0.35, air: 1 },   // dug earth: a road's bed, its ditches
   treadplate: { surface: 'treadplate', contrast: 0.8, rough: 0.5, shine: 0.25, relief: 0.9, wear: 0.5, stains: 0.35, air: 0.6 }, // lifts, ramps
@@ -98,13 +102,15 @@ const FLOOR_FRAG_MAP = `{
 	float fSeal = 0.0;
 	#ifdef KELO_FLOOR_RICH
 	if ( floorWear.w > 0.0 ) { // a crack sealed with tar: a band some 6 cm wide, here and there
-		vec2 fcp = fp * vec2( 0.17, 0.035 ) / 16.0 + 0.006 * ( texture2D( floorSpots, fp * 0.056 ).ra - 0.5 ); float fcn = texture2D( floorSpots, fcp ).a - 0.5, fcw = max( fwidth( fcn ), 1e-5 );
-		fSeal = clamp( ( 0.006 + fcw * 0.5 - abs( fcn ) ) / fcw, 0.0, min( 1.0, 0.012 / fcw ) ) * smoothstep( 0.52, 0.62, texture2D( floorSpots, fp * 0.0044 + 0.4 ).a ) * floorWear.w;
+		vec2 fcp = fp * vec2( 0.17, 0.035 ) / 16.0 + 0.006 * ( texture2D( floorSpots, fp * 0.056 ).ra - 0.5 ); float fcn = texture2D( floorSpots, fcp ).a - 0.5;
+		vec2 fcd = vec2( dFdx( fcn ), dFdy( fcn ) ); float fdt = fdx.x * fdy.y - fdx.y * fdy.x; vec2 fcg = vec2( fcd.x * fdy.y - fcd.y * fdx.y, fcd.y * fdx.x - fcd.x * fdy.x ) / ( abs( fdt ) < 1e-12 ? 1e-12 : fdt );
+		float fcl = max( length( fcg ), 1e-4 ), fcq = max( length( fcd ) / fcl, 1e-5 ), fcm = abs( fcn ) / fcl; // (how far from its middle in metres, and a pixel across it: as wide on the slack of the noise as on its slope)
+		fSeal = clamp( ( 0.03 + fcq * 0.5 - fcm ) / fcq, 0.0, min( 1.0, 0.06 / fcq ) ) * smoothstep( 0.52, 0.62, texture2D( floorSpots, fp * 0.0044 + 0.4 ).a ) * smoothstep( 0.0015, 0.004, fcl ) * floorWear.w;
 		diffuseColor.rgb = mix( diffuseColor.rgb, vec3( 0.012 ), fSeal );
 	}
 	#endif
 	floorR = clamp( roughness + ( fWide - 0.5 ) * floorLook.w + ( 1.0 - min( fLum, 2.0 ) ) * floorLook.w * 0.6 - fStain * 0.12, 0.05, 1.0 );
-	floorR = mix( mix( floorR, 0.92, fJoint ), 0.5, fSeal );
+	floorR = mix( mix( floorR, 0.92, fJoint ), 0.8, fSeal );   // (tar some years old is dull: shining, it was a white line toward the sun)
 	#ifdef KELO_FLOOR_SNOW
 	if ( keloSnow > 0.0 ) { // out of doors in winter: a dusting, and thin drifts some metres wide (BUG-562: roads and the depot's slab lay bare in the white)
 		floorDrift = keloSnow * min( 0.8, 0.16 + 0.66 * smoothstep( 0.5, 0.66, fSpot.b * 0.42 + fSpot.r * 0.28 + texture2D( floorSpots, fp * vec2( 0.075, 0.11 ) ).b * 0.3 + ( min( fLum, 2.0 ) - 1.0 ) * 0.14 ) );

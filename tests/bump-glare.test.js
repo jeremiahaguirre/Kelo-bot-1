@@ -19,7 +19,8 @@ it('the shipped three.js shadow edge takes the same five samples for every pixel
   const chunk = JSON.parse(read('js/vendor/three/three-global.js').match(/var shadowmap_pars_fragment = ("(?:[^"\\]|\\.)*");/)[1]);
   const patch = read('js/look.js').match(/const LOOK_SHADOW_OK = (\(function lookPatchShadowGrain[\s\S]*?\n    \}\)\(\));/)[1];
   const THREE = { ShaderChunk: { shadowmap_pars_fragment: chunk } };
-  assert.equal(new Function('THREE', `return ${patch}`)(THREE), true, 'the line to change is not in three.js any more');
+  assert.equal(new Function('THREE', 'LOOK_SHADOW_FAR', `return ${patch}`)(THREE, '/*far*/ '), true, 'the line to change is not in three.js any more');
   const sun = THREE.ShaderChunk.shadowmap_pars_fragment, f = sun.slice(sun.indexOf('float getShadow('), sun.indexOf('vogelDiskSample( 4, 5, phi )'));
   assert.doesNotMatch(f, /interleavedGradientNoise/); assert.match(f, /const float phi = 0\.45;/);
+  assert.match(sun, /\/\*far\*\/ return mix\( 1\.0, shadow, shadowIntensity \);/);
 });

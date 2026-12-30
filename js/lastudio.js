@@ -574,8 +574,14 @@ function* laBuildStudioNorth(W) {
         const h = 10.5 + (i % 3) * 2.2, mat = new THREE.MeshStandardMaterial({ color: col, roughness: 0.8 });
         if (typeof finishMaterial === 'function') finishMaterial(mat, 'plaster');   // (painted set flats: a red one is no brick wall)
         backlotFronts[name] = { x, z, w, h, dir: side ? -1 : 1 };
-        // (a film set from Blender takes this front's place as he comes near: js/lastudiolot.js)
+        // (three are film sets from Blender, which take this front's place as he comes near: js/lastudiolot.js; the five others the real fronts, built
+        // after real streets: js/lasetfronts.js. The plain one below stands until the set is there, or where the fronts' model did not come)
         if (typeof LA_STREET_SETS !== 'undefined' && LA_STREET_SETS[name]) { f.userData.laKeep = true; backlotFronts[name].plain = f; }
+        else if (typeof laSetFrontsReady === 'function' && laSetFrontsReady()) {
+          laSetSconce(W, f, name); g.add(f);
+          (W.poolSpots = W.poolSpots || []).push({ x, y: 0.1, z: z + (side ? -3.2 : 3.2), size: 11, k: 0.9 });
+          return;
+        }
         // painted face, bare plywood behind (a set flat): from the street a town, from behind the bracing
         laBox(f, w, h, 0.12, mat, 0, h / 2, 0.06);
         laBox(f, w, h, 0.12, plywood, 0, h / 2, -0.06);
@@ -599,6 +605,7 @@ function* laBuildStudioNorth(W) {
         if (f.userData.laKeep) laMergeStatic(f);
         g.add(f);
       });
+      if (typeof laSetFrontsReady === 'function' && laSetFrontsReady()) laSetFronts(W, Object.fromEntries(Object.entries(backlotFronts).filter(([, q]) => !q.plain)));
       // the set street's lamp posts
       const setLamp = laPolNightMat(W, { color: 0xfff8e6, emissive: 0xffd98e, on: 2.0, day: 0.1 });
       for (let k = 0; k < 4; k++) [bl.z0 + 5.5, bl.z1 - 5.5].forEach(z => laGlobeLamp(W, g, setLamp, bl.x0 + (k + 0.98) * (bl.x1 - bl.x0) / 4, z));

@@ -7,58 +7,9 @@
 // comfort station and the food truck plaza with picnic tables.
 
 // The towers' curtain wall at its real size: bays 1.5 m wide between mullions, storeys about 4.0 m (3.7-4.2, whole ones) floor to floor (2.9 m of
-// vision glass over a 1.1 m spandrel that hides the slab), a usual US office tower. One picture of 16 bays x 8 storeys
-// for every tower: colour, how rough and how metallic each part is, and the rooms lit after dark.
+// vision glass over a 1.1 m spandrel that hides the slab), a usual US office tower. A face's uv counts 16 bays x 8 storeys to
+// the unit; the glass and the rooms behind it are js/lafacade.js.
 const LA_FACADE = { bay: 1.5, storey: 4.0, spandrel: 1.1, bays: 16, storeys: 8 };
-let laTowerTex = null;
-function laTowerTextures() {
-      if (laTowerTex) return laTowerTex;
-      const F = LA_FACADE, pw = 64, ph = 128, wd = F.bays * pw, ht = F.storeys * ph, sp = Math.round(ph * F.spandrel / F.storey);
-      const canvas = fill => { const c = document.createElement('canvas'); c.width = wd; c.height = ht; const x = c.getContext('2d'); x.fillStyle = fill; x.fillRect(0, 0, wd, ht); return [c, x]; };
-      // (repeatable: the same towers on every visit)
-      let seed = 7; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
-      const [c, x] = canvas('#8fa3b1'), [r, y] = canvas('rgb(0,30,165)'), [e, z] = canvas('#000');
-      for (let f = 0; f < F.storeys; f++) {
-        const top = f * ph, gh = ph - sp;
-        // the rooms of a storey: runs of two to six bays, lit or dark together
-        for (let k = 0; k < F.bays;) {
-          const run = Math.min(F.bays - k, 2 + Math.floor(rnd() * 5)), lit = rnd() < 0.42, warm = rnd() < 0.55, bright = 0.45 + rnd() * 0.4;
-          for (let q = 0; q < run; q++, k++) {
-            const X = k * pw, v = Math.round((rnd() - 0.5) * 12);
-            x.fillStyle = `rgb(${128 + v},${150 + v},${166 + v})`; x.fillRect(X, top, pw, gh);
-            // a blind part way down here and there
-            const blind = rnd() < 0.22 ? gh * (0.25 + rnd() * 0.5) : 0;
-            if (blind) { x.fillStyle = `rgb(${176 + v},${184 + v},${188 + v})`; x.fillRect(X, top, pw, blind); }
-            if (lit) {
-              const L = m => (warm ? `rgb(${Math.round(255 * m)},${Math.round(214 * m)},${Math.round(158 * m)})` : `rgb(${Math.round(232 * m)},${Math.round(240 * m)},${Math.round(255 * m)})`);
-              const g = z.createLinearGradient(0, top, 0, top + gh); g.addColorStop(0, L(bright)); g.addColorStop(0.75, L(bright * 0.6)); g.addColorStop(1, L(bright * 0.3));
-              z.fillStyle = g; z.fillRect(X, top, pw, gh);
-              if (blind) { z.fillStyle = L(bright * 0.35); z.fillRect(X, top, pw, blind); }
-            }
-          }
-        }
-        // the spandrel: opaque panels, flatter and rougher than the glass
-        x.fillStyle = '#5f7280'; x.fillRect(0, top + gh, wd, sp);
-        y.fillStyle = 'rgb(0,90,90)'; y.fillRect(0, top + gh, wd, sp);
-        // rails at the head and the sill of the glass, 6 cm
-        [top, top + gh].forEach(Y => { [[x, '#a9b4bb'], [y, 'rgb(0,115,150)'], [z, '#000']].forEach(([q, col]) => { q.fillStyle = col; q.fillRect(0, Y, wd, 2); }); });
-      }
-      // mullions, 7 cm
-      for (let k = 0; k < F.bays; k++) [[x, '#a9b4bb'], [y, 'rgb(0,115,150)'], [z, '#000']].forEach(([q, col]) => { q.fillStyle = col; q.fillRect(k * pw - 1, 0, 3, ht); });
-      const map = new THREE.CanvasTexture(c), em = new THREE.CanvasTexture(e), rm = new THREE.CanvasTexture(r);
-      [map, em, rm].forEach(t => { t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 8; });
-      laTowerTex = { map, em, rm };
-      return laTowerTex;
-    }
-// The curtain wall's material (one tint a tower) and its fit on a box w x h x d (units): whole bays and whole storeys on
-// each side, as near the real sizes as they go
-function laFacadeMaterial(W, tint) {
-      const T = laTowerTextures();
-      const mat = new THREE.MeshStandardMaterial({ color: tint, map: T.map, roughnessMap: T.rm, metalnessMap: T.rm, emissive: 0xffffff, emissiveMap: T.em, emissiveIntensity: 0, roughness: 1, metalness: 1 });
-      W.nightMats = W.nightMats || [];
-      W.nightMats.push({ mat, on: 0.95, prop: 'emissiveIntensity' });
-      return mat;
-    }
 const laFacadeCount = (len, m) => Math.max(1, Math.round(len / laM(m)));
 function laFacadeFit(mesh, w, h, d) {
       const F = LA_FACADE, uv = mesh.geometry.attributes.uv, storeys = laFacadeCount(h, F.storey);
@@ -87,17 +38,17 @@ function laShaftCut(mesh, x, z, w, d) {
         const xa = was.position.getX(v[0]), za = was.position.getZ(v[0]), at = (px, pz) => { const s = (px - xa) / (-2 * xa), q = (pz - za) / (-2 * za); return [a[0] + (b[0] - a[0]) * s + (c[0] - a[0]) * q, a[1] + (b[1] - a[1]) * s + (c[1] - a[1]) * q]; };
         for (const [u0, u1, v0, v1] of [[-X, X, -Z, z0], [-X, X, z1, Z], [-X, x0, z0, z1], [x1, X, z0, z1]]) { const p = f === 2 ? [[u0, y, v0], [u1, y, v0], [u0, y, v1], [u1, y, v1]] : [[u0, y, v1], [u1, y, v1], [u0, y, v0], [u1, y, v0]]; quad(p, [0, f === 2 ? 1 : -1, 0], p.map(q => at(q[0], q[2]))); }
       }
-      const o = [was.uv.getX(0), was.uv.getY(0)], wall = (p, q, n) => quad([[p[0], Y, p[1]], [q[0], Y, q[1]], [p[0], -Y, p[1]], [q[0], -Y, q[1]]], n, [o, o, o, o]);
+      const o = [0.5 / 16, 0.1 / 8], wall = (p, q, n) => quad([[p[0], Y, p[1]], [q[0], Y, q[1]], [p[0], -Y, p[1]], [q[0], -Y, q[1]]], n, [o, o, o, o]);
       wall([x0, z1], [x0, z0], [1, 0, 0]); wall([x1, z0], [x1, z1], [-1, 0, 0]); wall([x0, z0], [x1, z0], [0, 0, 1]); wall([x1, z1], [x0, z1], [0, 0, -1]);
       const n = new THREE.BufferGeometry(); n.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); n.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3)); n.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); n.setIndex(idx);
       g.dispose(); mesh.geometry = n; return mesh;
     }
 
 // A glass tower: a box with a window grid on its sides (lit windows after dark), mullions, a crown, HVAC & beacon
-function laTower(g, W, x0, x1, z0, z1, h, tint, opts = {}) {
+function laTower(g, W, x0, x1, z0, z1, h, skin, opts = {}) {
       const M = laMaterials(), w = x1 - x0, d = z1 - z0;
       const cx = (x0 + x1) / 2, cz = (z0 + z1) / 2;
-      const mat = laFacadeMaterial(W, tint);
+      const mat = laFacadeMaterial(W, skin);
       // (a tower with a lobby: the glazed ground floor is open, the body stands on its transfer slab)
       const LB = opts.lobby ? 7.5 : 0;
       const t = laBox(g, w, h - LB, d, mat, cx, LB + (h - LB) / 2, cz);
@@ -115,6 +66,7 @@ function laTower(g, W, x0, x1, z0, z1, h, tint, opts = {}) {
       // stand on the penthouse roof and are built with it, laBuildPenthouse; Tower A's, opts.skyLounge, stands
       // north of its core, built with the lounge, laBuildSkyLounge)
       if (!opts.penthouse && !opts.skyLounge) {
+        laFlatRoof(g, { x0: x0 - 0.3, x1: x1 + 0.3, z0: z0 - 0.3, z1: z1 + 0.3, y: h + 1.2, up: 0.9, wall: M.concreteDark, deck: M.roofGravel });
         laBox(g, w * 0.5, 3.0, d * 0.5, ribMat, cx, h + 2.7, cz);
         laPolRooftopUnits(g, w * 0.85, d * 0.85, h + 1.2, { cx, cz, count: 2, ducts: false });
         laCyl(g, 0.14, 0.24, 6.5, ribMat, cx, h + 7.4, cz, 8);
@@ -123,11 +75,12 @@ function laTower(g, W, x0, x1, z0, z1, h, tint, opts = {}) {
       }
       // a stone base with the lobby and warm night-lit lobby glazing
       const stone = new THREE.MeshStandardMaterial({ color: 0xcfc8bb, roughness: 0.8 });
-      const lobbyGlow = laPolNightMat(W, { color: 0x3a4a58, emissive: 0xffdfa0, on: 1.0, day: 0, roughness: 0.15, metalness: 0.3 });
+      const lobbyGlow = opts.lobby ? laPolNightMat(W, { color: 0x3a4a58, emissive: 0xffdfa0, on: 1.0, day: 0, roughness: 0.15, metalness: 0.3 }) : null;   // (the open lobby's ceiling)
+      const lobbyGlass = opts.lobby ? null : laFacadeMaterial(W, { ...skin, through: 0.7, room: [2.25, 0.1, -0.4, 2.7], lobby: true });
       if (!opts.lobby) {
         laBox(g, w + 0.4, 7.5, d + 0.4, stone, cx, 3.75, cz);
-        laBox(g, w + 0.5, 3.6, d - 3.0, lobbyGlow, cx, 2.5, cz, { shadow: false });
-        laBox(g, w - 3.0, 3.6, d + 0.5, lobbyGlow, cx, 2.5, cz, { shadow: false });
+        laFacadeFit(laBox(g, w + 0.5, 3.6, d - 3.0, lobbyGlass, cx, 2.5, cz, { shadow: false }), w - 3.0, 3.6, d - 3.0);
+        laFacadeFit(laBox(g, w - 3.0, 3.6, d + 0.5, lobbyGlass, cx, 2.5, cz, { shadow: false }), w - 3.0, 3.6, d - 3.0);
         // the ground floor's glazing bars, a pair of doors in the middle of the south side, and the joints of the stone
         const bars = (len, at) => { const n = laFacadeCount(len, 1.5); for (let i = 0; i <= n; i++) [-1, 1].forEach(sd => at((i / n - 0.5) * len, sd)); };
         bars(w - 3.0, (o, sd) => laBox(g, 0.12, 3.6, 0.16, ribMat, cx + o, 2.5, cz + sd * (d / 2 + 0.3), { shadow: false }));
@@ -272,7 +225,7 @@ function* laBuildDowntown(W) {
       const N = laLot('studioNorth') && { x0: S(1250, 0).x, x1: S(1590, 0).x, z0: S(0, 445).z, z1: S(0, 820).z };
       laToKerb(W, N);
       laBox(g, N.x1 - N.x0, 0.12, N.z1 - N.z0, pave, (N.x0 + N.x1) / 2, 0.06, (N.z0 + N.z1) / 2, { shadow: false });
-      [['towerA', 64, 0x8fb0c8], ['towerB', 56, 0x86a3bb], ['towerC', 44, 0x9db8cc], ['towerD', 40, 0x8eaac0]].forEach(([k, h, c]) => { const L = laLot(k); laTower(g, W, L.x0, L.x1, L.z0, L.z1, h, c, { lobby: k === 'towerA' || k === 'towerB', penthouse: k === 'towerB', skyLounge: k === 'towerA' }); W.done[k] = true; });
+      [['towerA', 64, { glass: 0x8f9aa0, panel: 0x4a565e }], ['towerB', 56, { glass: 0x879a90, panel: 0x3f4f4a, through: 0.56 }], ['towerC', 44, { glass: 0xa39a8c, panel: 0x57504a, through: 0.5 }], ['towerD', 40, { glass: 0x949ea6, panel: 0x6c7276 }]].forEach(([k, h, c]) => { const L = laLot(k); laTower(g, W, L.x0, L.x1, L.z0, L.z1, h, c, { lobby: k === 'towerA' || k === 'towerB', penthouse: k === 'towerB', skyLounge: k === 'towerA' }); W.done[k] = true; });
       yield;
       const fc = S(1430, 632);
       laMakeRunningFountain(W, g, fc.x, fc.z, 7.5, { tier: true });
@@ -300,10 +253,8 @@ function* laBuildDowntown(W) {
       [[1340, 604], [1340, 664], [1520, 604], [1520, 664], [1430, 712], [1400, 1012], [1462, 1012], [1400, 1112], [1462, 1112]].forEach(([px, py]) => { const p = S(px, py); laGlobeLamp(W, g, squareLamp, p.x, p.z, 0.12); });
       // sky bridges between the towers (C-102: the long bridge from tower B down to tower D and across)
       const tb = laLot('towerB'), td = laLot('towerD'), tc = laLot('towerC');
-      laBox(g, 4.2, 4.0, td.z0 - tb.z1, M.glass, tb.cx, 26, (tb.z1 + td.z0) / 2, { shadow: false });
-      laBox(g, 4.4, 0.4, td.z0 - tb.z1, M.steel, tb.cx, 23.8, (tb.z1 + td.z0) / 2);
-      laBox(g, td.x0 - tc.x1, 4.0, 4.2, M.glass, (tc.x1 + td.x0) / 2, 22, td.cz + 2, { shadow: false });
-      laBox(g, td.x0 - tc.x1, 0.4, 4.4, M.steel, (tc.x1 + td.x0) / 2, 19.8, td.cz + 2);
+      laSkyBridge(g, M, 'z', tb.z1, td.z0, tb.cx, 23.6);
+      laSkyBridge(g, M, 'x', tc.x1, td.x0, td.cz + 2, 19.6);
       // south block: plaza, office/retail tower, the banks, the cafe with its patio
       const Sb = { x0: S(1250, 0).x, x1: S(1590, 0).x, z0: S(0, 880).z, z1: S(0, 1170).z };
       laToKerb(W, Sb);
@@ -1057,7 +1008,8 @@ function laBuildBank(g, W, L, front) {
       const fx = L.x0 + 3.5;
       for (let k = 0; k < 6; k++) laCyl(g, 0.45, 0.5, h - 2.4, stone, fx - 1.4, (h - 2.4) / 2 + 1.0, L.z0 + 2.5 + k * (L.d - 5) / 5, 14);
       laBox(g, 2.6, 0.5, L.d - 1, stone, fx - 1.3, h - 1.2, z);
-      laBox(g, L.w - 3.6, 0.55, L.d - 0.5, M.concreteDark, x + 1.5, h + 0.28, z);
+      laBox(g, L.w - 3.6, 0.55, L.d - 0.5, stone, x + 1.5, h + 0.275, z);
+      laFlatRoof(g, { x0: x + 1.5 - L.w / 2 + 1.8, x1: x + 1.5 + L.w / 2 - 1.8, z0: z - L.d / 2 + 0.25, z1: z + L.d / 2 - 0.25, y: h + 0.55, wall: stone, up: 0.6 });
       laPolRooftopUnits(g, L.w - 5, L.d - 3, h + 0.55, { cx: x + 1.5, cz: z, count: 1 });
       for (let i = 0; i < 3; i++) laBox(g, 3.2 - i * 0.8, 0.33, L.d - 2, stone, fx - 1.6 + i * 0.4, 0.17 + i * 0.33, z);
       const sg = laPolSignNight(W, 'PACIFIC SAVINGS BANK', 9.6, 1.15, { bg: '#16382f', fg: '#ffe7ab', family: 'Georgia, serif', on: 1.1, day: 0.9 }); sg.position.set(fx - 2.65, h - 1.2, z); sg.rotation.y = -Math.PI / 2; g.add(sg);
@@ -1110,6 +1062,8 @@ function* laBuildCafe(W) {
       laWallDetail(W, g, { x: L.cx + 3 + (L.w - 6) / 2, z: L.cz, ry: Math.PI / 2, len: L.d - 2, h, service: true });
       { const n = (L.d - 4) / 2 - bar.half; [-1, 1].forEach(sd => laBox(g, 0.12, h - 1.6, n, M.glass, L.x0 + 5.9, (h - 1.6) / 2 + 0.3, L.cz + sd * (bar.half + n / 2), { shadow: false })); }
       laBox(g, L.w - 5, 0.4, L.d - 1, wood, L.cx + 3, h + 0.2, L.cz);
+      // (deep timber eaves, mineral roofing on them and a low metal edge: a cafe's roof, no parapet)
+      laFlatRoof(g, { x0: L.cx + 3 - (L.w - 5) / 2, x1: L.cx + 3 + (L.w - 5) / 2, z0: L.cz - (L.d - 1) / 2, z1: L.cz + (L.d - 1) / 2, y: h + 0.4, up: 0.1, wall: wood, deck: M.roofCap });
       laPolRooftopUnits(g, L.w - 7, L.d - 3, h + 0.4, { cx: L.cx + 3, cz: L.cz, count: 1 });
       const awMat = new THREE.MeshStandardMaterial({ color: 0xb5562e, roughness: 0.8, side: THREE.DoubleSide });
       laBox(g, 2.2, 0.1, L.d - 4, awMat, L.x0 + 4.9, 4.3, L.cz, { rz: 0.35 });
@@ -1511,10 +1465,11 @@ function* laBuildOfficeTower(W) {
 
       // Upper skyscraper shaft (y = H..48) inside sh.roof so laShowRoomOf hides it cleanly when inside
       const upperH = 41.6;
-      const towerMat = laFacadeMaterial(W, 0xa9bfd0);
+      const towerMat = laFacadeMaterial(W, { glass: 0x98a0a2, panel: 0x7d7f7c, through: 0.66 });
       laFacadeFit(laBox(sh.roof, Wd - 0.2, upperH, D - 0.2, towerMat, 0, H + upperH / 2, -D / 2), Wd - 0.2, upperH, D - 0.2);
       laBox(sh.roof, Wd + 0.5, 1.1, D + 0.5, M.concreteDark, 0, H + upperH + 0.55, -D / 2);
       laBox(sh.roof, Wd * 0.45, 2.6, D * 0.45, M.steel, 0, H + upperH + 2.4, -D / 2);
+      laFlatRoof(sh.roof, { x0: -Wd / 2 - 0.25, x1: Wd / 2 + 0.25, z0: -D - 0.25, z1: 0.25, y: H + upperH + 1.1, up: 0.9, wall: M.concreteDark, deck: M.roofGravel });
       laPolRooftopUnits(sh.roof, Wd * 0.8, D * 0.8, H + upperH + 1.1, { cx: 0, cz: -D / 2, count: 2, ducts: false });
       laCyl(sh.roof, 0.14, 0.24, 5.5, M.steel, 0, H + upperH + 6.4, -D / 2, 8);
       const beacon = laPolNightMat(W, { color: 0x450a0a, emissive: 0xff2020, on: 2.6, day: 0.25 });

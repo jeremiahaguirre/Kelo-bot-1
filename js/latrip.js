@@ -888,6 +888,7 @@ async function laInFrames(steps) {
 async function laSceneEnterFrames() {
       laViewWorld(null);
       if (laTrip.inLA) return laWorld;
+      if (typeof laKitsReady === 'function') await laKitsReady();   // (the roofs' and the land's models: they are built in, nothing pops in later)
       const t0 = performance.now(), steps = laBuildWorldSteps();
       let W = null;
       laTrip.building = true;
@@ -1043,6 +1044,14 @@ async function laFirstDraw() {
           if (lamps() !== was) continue;
           if (typeof steadyLights !== 'undefined') steadyLights.made = { ...steadyLights.want };   // (all of LA is made for them: not again once he sees it)
           break;
+        }
+        // The files still on their way (a slow line): LA is not shown before they are there, 12 s after it began at the latest; what comes
+        // later, or never, shows its plain colour until then (js/picturestandins.js)
+        if (typeof picturesOnTheirWay === 'function') {
+          const mats = new Set(), pics = new Set(); held.forEach(o => laMaterialsOf(o).forEach(m => mats.add(m)));
+          mats.forEach(m => picturesOnTheirWay(m, pics));
+          while ([...pics].some(pictureOnItsWay) && performance.now() - laTrip.enterAt < 12000) await frame();
+          laPicturesHeld = null;
         }
         // Then their pictures, every one a material uses, a few milliseconds a frame
         held.forEach(o => laMaterialsOf(o).forEach(shaderWarmTexturesOf));
@@ -1251,6 +1260,7 @@ async function laTripStart(reason = 'Off to LA') {
       if (typeof savePersistentBrainState === 'function') savePersistentBrainState();
       let ok = false;
       try {
+        if (typeof laPicturesAhead === 'function') laPicturesAhead();
         laSetPhase('to-station');
         state.moodTitle = 'Going to the station';
         state.moodEmoji = '🚉';

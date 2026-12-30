@@ -70,3 +70,10 @@ Not tied to update 4. Going live only on his own yes.
 - Whole floors only: the facade's rhythm, the lobby, the sky bridge B to D and the lift stay right; the lift's ride gets shorter by itself.
 - 90, 200 and 415 m are void, "LA_TOWER_B.h stays 35 m" too: the number becomes what is left under the penthouse.
 - Told to him: Tower A is taller and stands 8.4 m from the pool to the west. Look which way the pool, salon and terraces see the most sky and sea at this height (the drawing may be turned or mirrored on the lot, nothing of it left out); show both ways in one picture if turning helps, else build west.
+
+## Jeremiah 2026-12-30 on the shell in the game (which-way.jpg)
+"Chandeliers look good the pool needs to have tiles and ladders or stairs, the fire should look real. Improve textures"
+- POOL: real tiles inside (floor, walls, waterline band) seen through moving water; broad steps with a handrail at one end and a steel ladder at the deep end; the spa gets steps; he goes in and out by them.
+- FIRE: real flames, no cones, pit and bowl, with moving warm light.
+- TEXTURES: every material of the penthouse at real size, good from close up: travertine, paving, concrete, plaster, oak (herringbone), marble, metal, glass, sedum, gravel, decking, cushions.
+- The direction (pool west or south) he has NOT answered; it is being built turned to the south. He sees a sheet of the three points.

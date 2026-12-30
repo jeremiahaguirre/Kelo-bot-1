@@ -308,6 +308,7 @@ Audit (get_session usage, 2026-12-15): almost all cost is cache reads, the whole
 ## 5. Current status
 
 - 2026-12-28 UPDATE 4: Jeremiah approved the look of the rock drill and the quarry shift and of the new blast dust ("Yes" to both; not going live).
+- 2026-12-30 19:30 UTC Jeremiah: "Chandeliers look good the pool needs to have tiles and ladders or stairs, the fire should look real. Improve textures": chandeliers approved (LA station #5); pool tiles, steps and ladder, real fire, better textures with LA penthouse #2 (`.claude/plans/la-penthouse.md`, last part). Still open with him: the pool's direction.
 - 2026-12-30 19:25 UTC trial/update4c TESTED SHA 954b64e5e = ba08cdd27 + fix/driving-last4 bf67125d (305 of 305 affected files, builds, smoke, six saves, checker the same). Playing on it: paving, drain, Kuber, low-loader, then two mornings and LA on Low. Still to join: hands-mind9, daily-life2, smooth-play5, la-days3, driving-last5 READY 1.
 - 2026-12-30 19:20 UTC LA penthouse #2: shell in the game (fix/la-penthouse bdc90bea). OPEN WITH JEREMIAH: pool west as drawn or turned south (which-way.jpg, 2 recommended); the station's chandeliers and windows (sheet 6).
 - 2026-12-30 19:05 UTC LA Station: chandeliers and larger panes on fix/la-station 6820cec3, sheet 6 with Jeremiah (his word goes to LA station #5). Not READY: speed and checks.

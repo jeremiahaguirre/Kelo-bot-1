@@ -1,3 +1,26 @@
+# Smooth play #3 (2026-12-30), branch fix/smooth-play2 from trial/update4c f4a9931. For update 4, NOT live, NOT READY yet. No PR, no AI lines
+## Tools (each says at its top how it is used)
+minute-load.cjs (all processes and threads minute by minute, website or Windows app), garbage.cjs (who makes the garbage), key-turns.cjs (which materials three.js looks a shader up for again and again), keys-same.cjs (js/shaderkeys.js on and off, pixel by pixel), update-lag.cjs (how long the app cannot answer while it copies an update), horizon-lines.cjs (BUG-677).
+## 1. BUG-646, ten minutes from a fresh start, Medium, one run each (minutes 3 to 10)
+| | live web | ours web | live app | ours app |
+|---|---|---|---|---|
+| programs linked, minute 1 / after minute 2 | 192 / 22 | 200 / 4 | 192 / 18 | 197 / 18 |
+| frames over 30 / 50 / 100 ms | 287 / 5 / 0 | 121 / 1 / 0 | 910 / 35 / 3 | 1177 / 40 / 6 |
+| garbage, kB a frame | 841 | not measured | 1085 | 1085 |
+He lives differently in every run: no verdict of ours against live. The app's window is drawn in software here: no verdict of app against website.
+- No steady building of shaders after minute 2. The app does nothing the website does not (one window, one page, no fast timer of its own); hidden, nothing is drawn (6 % of a core for everything). Minimised: not testable here (no window manager).
+- No frame limit by default: at 165 Hz 2.75 times the work of 60 Hz.
+- A second start waits 1.8 s for shaders, not 5.4. The browser's shader store (6 MB by its source, as a search told it; the source itself could not be read here) made 1 MB or 256 MB: no clear difference. That guess did not hold.
+- Only the laptop can say which threads of the graphics process take the 34 to 87 %. To look at: bursts at a second start against a first, the size of the app's GPUCache folder, the same minute with the limit at 60.
+## 2. Cured
+a. js/shaderkeys.js: three.js looks a shader up by its whole name at every turn of a material (two-sided see-through things: back, then front, each frame; the shadows' one material). What it wrote down for each way is put back instead. Trap: uniforms and lamps have to be the same ones, else three.js does it itself; what is set without needsUpdate is compared too (shaderKeysLook, shaderKeysSame): a NEW setting in a shader's name belongs there. KELO_SHADER_KEYS_OFF.
+b. js/perf.js mergeStaticSteps: one look through the world at the end, a material a frame; js/interiors.js interiorAheadFrame: cafe, NetNode, post office made ready from 40 m on.
+c. js/shaderwarm.js shaderWarmTurned: one new shader at a time (atOnce for js/basements.js, which sets the renderer up round the call).
+d. desktop/content.js: an update's files copied without holding the app up, 314 -> 29 ms (needs an app release, Jeremiah's own yes).
+Tried and dropped: uniform3f by a reused array (slower: 68 against 40 ns).
+## 5. BUG-677: not reproduced (450 views, home and LA, noon and dusk). Needs the first picture and its seed.
+
+# Below: Smooth play #2, older
 # Smooth play #2 (2026-12-29), branch fix/smooth-play, trial/update4c aa25147 merged in. For update 4, NOT live. No PR, no AI lines
 READY for the join: TESTED SHA 8f4d5f8 (after it only notes).
 

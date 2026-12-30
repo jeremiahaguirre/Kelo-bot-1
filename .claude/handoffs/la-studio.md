@@ -1,3 +1,38 @@
+# fix/la-studio2 (LA studio #5; go on as LA studio #6), from fix/la-studio d027969f. No pull request, no AI lines
+| point of the order | state |
+|---|---|
+| 1 Stage 1 (a stair hall being built), Stage 3 (green cyclorama, cabin on its rocker, camera crane), scenic shop, prop store (now a house of its own before the shop's east end, as on C-103), camera and grip store | DONE: tools/blender/studio/set_lot.py -> lot-*.glb; sheets la-studio/sheet-lot-1.jpg, -2.jpg (sheet 1 sent to the coordinator, no answer yet) |
+| 1 gatehouses, 4 gate | the south gate DONE after his drawing: stepped, fluted piers, the guard's room in the east one, arch with letters, folded iron leaves, railing instead of the wall to the boulevard. C-103 also draws gates on other sides: the game has only this one |
+| 2 BUG-738 office tower inside | NOT begun, plan below |
+| 3 insides behind HOTEL, GENERAL STORE, BANK, POST OFFICE, BAKERY | NOT begun; the fronts: ask LA surfaces #5 for its sha (fix/la-surfaces3 was 9deb0449; its js/lastudio.js differs a lot, it does not have fix/la-studio's work: the join will need care) |
+| 4 the outside against his drawing | list below |
+| 5 small points (boom man's forearms, torn curtain edge, white specks in the air) | NOT begun. The specks are seen in the new halls too, by day |
+
+## Measured by LA studio #5
+| what | result |
+|---|---|
+| affected tests against d027969f | 32 of 32 files on the last code; tests/studio-lot.test.js 7 of 7 (new). tests/acting-career.test.js now loads js/lastudiolot.js too and gives its W a ticks list, as the game does; no assertion changed |
+| his ways (walklot.js) | street to casting, costume, backlot by laGoTo: there, 0.00 off; into and out of all five houses by the big door: 0 faults |
+| live's save (origin/main 851305f3, made in LA) | loads, money right, a whole shoot on Stage 2 pays 260, 0 page errors |
+| build:site, smoke | 174 models, 0 errors |
+| frame, JS, halls + gate + railing against none of them and the plain gate (perf-houses.cjs, one page in turns; draws counted, not drawn) | High: stage +3.5 % (noise 2.5), props +1.5 % (0.4), street, short run, -0.3 %. Low: props +3.4 % = 0.34 ms (0.2), street -0.3 % (2.3). Draws +7 to +18. So "no dearer than now" is NOT quite met before the shops: next, fewer meshes (the gate has 8) |
+NOT done: a real graphics card (triangles: stage1 59 000, stage3 50 000, scenic 35 000, grip 34 000, props 33 000, gate 10 000, a rail bay 960 x 31), build:web, Kelo sent in there by his own will (he has no job in these houses), the swap of the plain gate seen on the way from the station.
+
+## How the houses work (js/lastudiolot.js)
+- laStudioHouse: a laShopShell with its big door open (door: [from, to, height] in units) and an entry in W.studio.rooms; LA_HOUSES[id] = file. The shell's walls inside are dark, the lining is the model's. laHousesFrame draws a hall only when the lens is in it or its door is in the picture; hidden it stays solid (solidKept). LA_ROOM.level: how bright the painted light is.
+- laGateTick / laGateIn: gate and railing take the plain group's place beyond 150 u or out of the picture; railing = one bay, instanced.
+- tools/blender/studio/lot_lib.py class Hall: every surface becomes 'baked'; lamps = S.lamps, shadows by rays from every corner, long faces are cut (GRID); walls(), deck(), bay() (lamp), shutter(), cstand, fresnel, case, scaffold, ladder ... and all of set_rooms.py's furniture. Keep the deck 0.25 m under the shell's ceiling, or its light panels show through.
+- Build: PYTHONPATH=/usr/lib/python3/dist-packages blender -b -P tools/blender/studio/set_lot.py -- stage1 grip ... (seconds each, several at once). Look: lot_shot.py (as the game draws it, back faces left out), in the game look.js (VIEWS; the game's own lens stands there, so what distance hides is hidden).
+
+## Office tower (BUG-738), to come
+Shell: laBuildOfficeTower, js/ladowntown.js about line 1482; Wd = L.w (about 77 u = 48 m), D about 36 u, H 6.4 u; add it to W.studio.rooms-like rooms or make it a laStudioHouse-like entry with glass front. His seats must stay where they are: desks at x = -Wd/2 + 4.8, z -4.8, -8.8, -12.8 (chair at z + 0.95, screens z - 0.38, keyboard z + 0.12 at 0.74 m), the meeting table at x = Wd/2 - 5.4, z -10.5, his chair 1.4 u west of it. His way now runs along x of the desks, so to desk 2 and 3 it passes desk 1: give desks an approachX in the aisle (about x + 2.4). The rest of the 48 m hall is empty: rows of desks with partitions, meeting room of glass, plants, print corner, kitchenette, ceiling lamps; keep the lift doors and the reception.
+
+## The lot against his drawing (la-station-studio-concept.jpg, lower half): what still differs
+- Casting offices: his are two storeys in Art Deco with wide lit windows, piers and a stepped tower at the entrance; ours one storey, blank wall, one window. Now seen through the railing: the worst. (js/lastudio.js, ours)
+- Stages: his have gabled roofs, warm walls, 'STAGE 1' over the door with a lamp over it, thick pipes round the door, outside stairs; ours flat roof, only the number, thin pipes; the north side is in the shade at noon. (ours)
+- Lot: trucks, lamps on stands, scaffold towers and cases before the doors; ours is nearly empty there. (ours)
+- Concrete trim, ramps and door jambs look like rusty wood (materials concreteDark, concrete: js/lamap.js, LA surfaces changes that file). The other three sides of the lot still have the plain wall.
+
 # fix/la-studio (LA studio #4; go on as LA studio #5), from fix/la-days 4548f5ad. No pull request, no AI lines
 | point | state |
 |---|---|

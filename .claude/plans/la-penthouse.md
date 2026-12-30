@@ -77,3 +77,9 @@ Not tied to update 4. Going live only on his own yes.
 - FIRE: real flames, no cones, pit and bowl, with moving warm light.
 - TEXTURES: every material of the penthouse at real size, good from close up: travertine, paving, concrete, plaster, oak (herringbone), marble, metal, glass, sedum, gravel, decking, cushions.
 - DIRECTION, decided by Jeremiah 2026-12-30: "West": layout 1, exactly as drawn (pool west, fire pit south, not mirrored). The turned layout is void. Tower A's wall, 8.4 m from the pool, must look good from there. He sees a sheet of the three points.
+
+## Jeremiah 2026-12-30, after the main floor was in the game
+"Make sure there is a way to get up to the heli pad and that the spaces are filled in properly"
+- WAY UP: he walks it himself: spiral stair, upper floor, the core's stair through a real door to the roof, a path on the sky deck, the steel stair onto the pad, and back; real steps, rails, headroom. The pad has a use before the helicopter comes (view, sunset); the helicopter (BUG-726) uses the same way.
+- FILLED: every room on both floors, terraces, roof and pad furnished after its purpose and the drawing's lists; no bare floor, wall or corner, ways stay free, no people.
+- Second sheet for him: every room, the way up, the view from the pad.

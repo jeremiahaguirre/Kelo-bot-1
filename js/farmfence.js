@@ -2,8 +2,9 @@
 // Loaded after farmpack.js. One post of a farm fence, done by hand from its hole to the wire (BUG-696; js/farm.js farmLandStep, js/farm2.js farm2FencePasture): the driver laid down
 // beside him, the post stood up in its hole, the driver over its top and down it goes, stroke by stroke, then the wires drawn from the post before and made fast to it, one after the
 // other. What he has done stands there at once; the whole fence is drawn by farmBuildFence and farm2BuildFences.
-// All in units. over: how far the post still stands above its height when the driver goes on; stand: he from the post; cap: the driver's foot to the inside of its top; grip: its foot to its handles
-const FARM_POST = { over: 0.34, stand: 0.86, cap: 1.12, grip: 0.45 * FARM_U, half: 0.213 * FARM_U, wire: 0.035 };
+// All in units. over: how far the post still stands above its height when the driver goes on; stand: he from the post. The driver (tools/blender/items/models/post-driver.py), from the ends
+// of its handles up: low, up: the middles of its lower and upper grips; mouth: its tube's lower rim; cap: from that to what strikes the post; half, near: its handles to the sides and to him
+const FARM_POST = { over: 0.34, stand: 0.74, low: 0.09 * FARM_U, up: 0.815 * FARM_U, mouth: 0.35 * FARM_U, cap: 0.3 * FARM_U, half: 0.213 * FARM_U, near: -0.01 * FARM_U, wire: 0.035 };
 const farmPostNow = { group: null };
 function farmPostDrop() { const g = farmPostNow.group; farmPostNow.group = null; if (g) { if (g.parent) g.parent.remove(g); g.traverse(o => { if (o.geometry) o.geometry.dispose(); }); } }
 // Can it be shown: the driver itself in his hands (not its stand-in, not in the tests' fast mode), he on his feet by the post
@@ -23,45 +24,57 @@ async function farmPostWork(q, ms) {
       if (!(await step()) || Math.hypot(spot.x - state.botPos.x, spot.z - state.botPos.z) > 0.2) return false;
       const tool = carriedObject, name = tool.userData.itemName, g = farmPostNow.group = new THREE.Group(); g.name = 'farmPostNow';
       const len = q.h + P.over + 0.2, post = new THREE.Mesh(new THREE.CylinderGeometry(q.r * 0.93, q.r, len, 8), new THREE.MeshStandardMaterial({ color: q.post, roughness: 0.9 })); post.geometry.translate(0, len / 2, 0); post.castShadow = true;
-      const lay = async () => { state.microPose = 'normal'; await farmFaceTo(on); await jobToolDown(); await farmFaceTo(up); return !carriedObject; };
+      const lay = async face => { state.microPose = 'normal'; await farmFaceTo(face); await jobToolDown(); await farmFaceTo(up); return !carriedObject; };
       const take = async () => { const there = jobLaidFind(name); if (!there || !(await jobToolPick(there))) return false; if (!(await step())) return false; await farmFaceTo(up); return Boolean(carriedObject); };
       state.microPose = 'normal';
       try {
         // 1. the driver down, the post up out of the grass into its hole
-        if (!(await lay())) return false;
-        const tilt = V().set(-Math.cos(on), 0, Math.sin(on)), base = y - 0.2 - 0.0, lie = 1.42; post.position.set(q.x, base, q.z); post.quaternion.setFromAxisAngle(tilt, -lie); g.add(post); farmGroup.add(g);
-        const head = V(), at = s => head.set(0, s, 0).applyQuaternion(post.quaternion).add(post.position);
-        keloDoing('workMid');
-        if (!(await farmPackWork(3200, t => { const k = E((t - 500) / 2400); post.quaternion.setFromAxisAngle(tilt, -lie * (1 - k)); const p = at(1.0 + 0.7 * k); return hold(p.x, p.y, p.z, q.r); }))) return false;
-        post.quaternion.identity(); keloDoing(null);
+        if (!(await lay(on + Math.PI))) return false;   // (the other side: here lies the post)
+        // (it lies in the grass along the line he goes and a little towards him: there his hands get down to it; tipped up, its foot goes into the hole)
+        const base = y - 0.2, lie = Math.PI / 2, way = V().set(Math.sin(on) + q.nx * 0.35, 0, Math.cos(on) + q.nz * 0.35).normalize(), dir = V(), Y = V().set(0, 1, 0); post.position.set(q.x, base, q.z);
+        const tip = a => { dir.copy(way).multiplyScalar(Math.sin(a)); dir.y = Math.cos(a); post.quaternion.setFromUnitVectors(Y, dir); }, at = (v, d) => v.copy(dir).multiplyScalar(d).add(post.position); tip(lie); post.position.y += 0.2 + q.r; g.add(post); farmGroup.add(g);
+        keloDoing('workFloor'); let low = true;
+        // (his right hand the higher one: it lies to his right; upright they are at its two sides)
+        if (!(await farmPackWork(3600, t => { const k = E((t - 1100) / 2100), s = 0.66 + 1.04 * k, b = E((k - 0.6) / 0.4); if (low && k > 0.3) { low = false; keloDoing('workMid'); } tip(lie * (1 - k)); post.position.y = base + (0.2 + q.r) * (1 - E((k - 0.35) / 0.45)); const up1 = q.r * (1 - E(k / 0.5)); at(l, s - 0.16 * (1 - b)).addScaledVector(side, q.r * b); at(r, s + 0.16 * (1 - b)).addScaledVector(side, -q.r * b); l.y += up1; r.y += up1; return { l, r }; }))) return false;
+        post.position.y = base; post.quaternion.identity(); keloDoing(null);
         // 2. the driver over its top, and down
         if (!(await take())) return false;
-        const top0 = y + q.h + P.over, near = { x: q.x + q.nx * 0.3, z: q.z + q.nz * 0.3 }, foot = f => f + P.grip;
-        const lift = (t, d, a) => { const k = a ? 1 - t / d : t / d, h = E(k / 0.55), i = E((k - 0.55) / 0.3), b = E((k - 0.85) / 0.15), yy = foot(y + 0.55) + (foot(top0 + 0.02) - foot(y + 0.55)) * h - (P.cap + 0.02) * b; return hold(near.x + (q.x - near.x) * i, yy, near.z + (q.z - near.z) * i, P.half); };
-        if (!(await farmPackWork(2600, t => lift(t, 2600)))) return false;
-        const drive = Math.max(4000, ms * 0.42), n = Math.round(drive / 420);
+        const own = carriedObject, u = own.userData, top0 = y + q.h + P.over, H = u.armHold = { p: own.position.clone(), q: own.quaternion.clone() }, p0 = H.p.clone(), q0 = H.q.clone(), quat = new THREE.Quaternion(), foot = V(), al = V().set(0, 1, 0);
+        // The driver with the ends of its handles at (x, yy, z), upright, its engine away from him; ga, gb: how high on them his left and his right hand are. k: how far it is his step's (0: as he carries it)
+        const put = (x, yy, z, ga, gb, k = 1) => {
+          keloGroup.updateWorldMatrix(true, false); foot.set(x, yy, z); keloGroup.worldToLocal(foot); H.p.lerpVectors(p0, foot, k); H.q.copy(q0).slerp(quat, k); own.position.copy(H.p); own.quaternion.copy(H.q); own.updateMatrixWorld(true);
+          const sc = own.scale.x; own.localToWorld(l.set(P.half / sc, ga / sc, P.near / sc)); own.localToWorld(r.set(-P.half / sc, gb / sc, P.near / sc)); al.set(0, 1, 0).transformDirection(own.matrixWorld); return { l, r, al, ar: al, gl: 0.88, gr: 0.88 };
+        };
+        const near = { x: q.x + q.nx * 0.24, z: q.z + q.nz * 0.24 }, hang = y + 0.45 * FARM_U, over = t => t - P.mouth + 0.04, on1 = t => t - P.mouth - P.cap, slide = k => P.up + (P.low - P.up) * E(k);
+        // (up a little, first his left and then his right hand down to the lower grips, then up over the post with it and down on it; back: the same the other way round)
+        const lift = (k, top) => { const a = E(k / 0.12), h = E((k - 0.42) / 0.24), i = E((k - 0.62) / 0.22), b = E((k - 0.84) / 0.16); return put(near.x + (q.x - near.x) * i, hang + (over(top) - hang) * h + (on1(top) - over(top)) * b, near.z + (q.z - near.z) * i, slide((k - 0.12) / 0.15), slide((k - 0.27) / 0.15), a); };
+        if (!(await farmPackWork(5200, t => lift(t / 5200, top0)))) return false;
+        // (its hammer strikes by itself, he keeps it upright and leans on it: the post goes down blow by blow, more slowly the deeper it stands)
+        const drive = Math.max(4000, ms * 0.42 - 5200);
         keloDoing('workMid');
-        if (!(await farmPackWork(drive, t => { const s = Math.min(n, t / 420), i = Math.floor(s), f = s - i, down = P.over * Math.min(1, (i + (f > 0.55 ? 1 : 0) * E((f - 0.55) / 0.25)) / n), hop = f < 0.55 ? 0.13 * Math.sin(Math.PI * f / 0.55) : 0; post.position.y = base - down; return hold(q.x, foot(top0 - down - P.cap + hop), q.z, P.half); }))) return false;
+        if (!(await farmPackWork(drive, t => { const k = Math.min(1, t / drive), down = P.over * (1 - (1 - k) * (1 - k) * 0.6 - (1 - k) * 0.4), hit = k < 1 ? 0.012 * Math.abs(Math.sin(t * 0.031)) : 0; post.position.y = base - down; return put(q.x, on1(top0 - down) + hit, q.z, P.low, P.low); }))) return false;
         keloDoing(null); post.position.y = base - P.over;
-        { const t1 = top0 - P.over; if (!(await farmPackWork(2200, t => { const k = t / 2200, a = E(k / 0.35), i = E((k - 0.35) / 0.25), b = E((k - 0.6) / 0.4); return hold(q.x + (near.x - q.x) * i, foot(t1 - P.cap) + (P.cap + 0.03) * a + (foot(y + 0.55) - foot(t1 + 0.03)) * b, q.z + (near.z - q.z) * i, P.half); }))) return false; }
-        if (!(await lay())) return false;
+        if (!(await farmPackWork(4800, t => lift(1 - t / 4800, top0 - P.over)))) return false;
+        delete u.armHold;
+        if (!(await lay(on))) return false;
         // 3. the wires, from the post before to this one: each drawn tight and made fast, the lowest first
         if (q.from && q.wires.length) {
           const each = Math.max(1500, (ms - c() - 3600) / q.wires.length), a = V().set(q.from[0], 0, q.from[1]), ya = getAnalyticalGroundHeight(q.from[0], q.from[1]), mat = new THREE.MeshStandardMaterial({ color: q.wire, metalness: 0.6, roughness: 0.4 });
           for (const h of q.wires) {
             const w = new THREE.Mesh(new THREE.BoxGeometry(P.wire, P.wire, 1), mat), A = V().set(a.x, ya + h, a.z), B = V().set(q.x, y + h, q.z), M = V(), L = A.distanceTo(B), pull = Math.min(2200, each * 0.4); g.add(w); w.castShadow = false;
             const draw = k => { M.copy(A).lerp(B, k); w.position.copy(A).add(M).multiplyScalar(0.5); w.lookAt(M); w.scale.z = Math.max(0.01, L * k); }; draw(0.01);
-            keloDoing(h < 0.9 ? 'workLow' : 'workMid');
-            // (his left keeps the post, his right pulls the wire up to it and turns its tie round)
-            if (!(await farmPackWork(each, t => { const k = E(t / pull); draw(Math.max(0.01, k)); const tie = t > pull ? (t - pull) / 260 : 0, p = B, o = 0.35 * (1 - k); l.set(q.x + q.nx * q.r, y + Math.min(h + 0.28, q.h - 0.05), q.z + q.nz * q.r); r.set(p.x + q.nx * q.r + (A.x - p.x) / L * o + Math.cos(tie) * 0.05, p.y + Math.sin(tie) * 0.05, p.z + q.nz * q.r + (A.z - p.z) / L * o); return { l, r }; }))) return false;
+            keloDoing(h < 0.6 ? 'workFloor' : h < 0.9 ? 'workLow' : h < 1.4 ? 'workMid' : null);   // (upright at the upper one: bent, his face was at his hands)
+            // (the hand on the wire's side has its end, pulls it up to the post and turns its tie round; the other lies on the post. The other way about his arms were crossed)
+            const wl = (A.x - B.x) * side.x + (A.z - B.z) * side.z > 0, W = wl ? l : r, N = wl ? r : l, dx = (A.x - B.x) / L, dy = (A.y - B.y) / L, dz = (A.z - B.z) / L, line = V().set(dx, dy, dz), face = V().set(q.nx, 0, q.nz), G = { l, r, [wl ? 'gl' : 'gr']: 0.85, [wl ? 'al' : 'ar']: line, [wl ? 'nr' : 'nl']: face };
+            if (!(await farmPackWork(each, t => { const o = 0.4 * (1 - E((t - 700) / (pull - 700))); draw(Math.max(0.01, E(t / 700) * (1 - o / L))); const tie = t > pull ? (t - pull) / 260 : 0, a1 = o + 0.12, up = tie ? 0.05 * Math.sin(tie) : 0, by = tie ? 0.03 * (1 - Math.cos(tie)) : 0; W.set(B.x + dx * a1 + q.nx * by, B.y + dy * a1 + up, B.z + dz * a1 + q.nz * by); N.set(q.x + q.nx * q.r, y + (h < 1.4 ? h + 0.28 : h - 0.45), q.z + q.nz * q.r); return G; }))) return false;
             draw(1);
           }
           keloDoing(null);
         }
-        const left = q.from ? ms - c() - 3000 : 0; if (left > 300) { keloDoing('workMid'); await farmPackWork(left, () => hold(q.x + q.nx * q.r, y + q.h - 0.1, q.z + q.nz * q.r, q.r)); keloDoing(null); }
+        const left = q.from ? ms - c() - 3000 : 0; if (left > 300) { await farmPackWork(left, () => hold(q.x + q.nx * q.r, y + Math.min(1.5, q.h - 0.1), q.z + q.nz * q.r, q.r)); keloDoing(null); }
         await take(); return true;
       } finally {
-        keloDoing(null); clearKeloReach();
+        keloDoing(null); clearKeloReach(); if (tool.userData.armHold) delete tool.userData.armHold;
         // (broken off with the driver on the ground: in his hands again, or it lay there and he went on without it)
         if (!carriedObject && !state.riding) { const there = jobLaidFind(name); if (there) await jobToolPick(there); }
       }

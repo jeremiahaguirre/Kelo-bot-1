@@ -236,7 +236,7 @@ const KELO_CHEST = 0.3;            // how far his chest comes out in front of hi
 // its leaves' reach (BUG-126). In his frame, turned the way he carries it.
 const _keloBandA = new THREE.Vector3(), _keloBandB = new THREE.Vector3();
 // Held by its own two handles: how high they are and how far apart (metres, middle of the grips; js/realmodels.js)
-const KELO_HANDLES = [{ re: /\bpost ?(driver|pounder)\b/i, y: 0.45, w: 0.426 }];
+const KELO_HANDLES = [{ re: /\bpost ?(driver|pounder)\b/i, y: 0.815, w: 0.426 }];
 function keloHandlesOf(obj) {
       const u = obj.userData;
       if (u.handles === undefined) u.handles = u.realSize && KELO_HANDLES.find(e => e.re.test(u.itemName || '')) || null;

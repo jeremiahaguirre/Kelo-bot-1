@@ -81,7 +81,7 @@ const REAL_DIMENSIONS = {
   'street-lantern.glb': [4.0, 2.42, 0.72],
   'items/claw-hammer.glb': [0.33, 0.14, 0.035],
   'items/shovel.glb': [1.3, 0.23, 0.042],
-  'items/post-driver.glb': [0.461, 0.749, 0.207], 'items/landscape-rake.glb': [0.61, 1.695, 0.112], 'items/asphalt-rake.glb': [0.61, 1.858, 0.135], 'items/garden-rake.glb': [0.4, 1.595, 0.086],
+  'items/post-driver.glb': [0.461, 1.099, 0.218], 'items/landscape-rake.glb': [0.61, 1.695, 0.112], 'items/asphalt-rake.glb': [0.61, 1.858, 0.135], 'items/garden-rake.glb': [0.4, 1.595, 0.086],
   'items/fishing-net.glb': [0.681, 0.271, 0.347], 'items/brass-bell.glb': [0.171, 0.091, 0.091], 'items/plastic-crate.glb': [0.6, 0.3, 0.4],
   'items/hen.glb': [0.49, 0.48, 0.272], 'items/net-wrap.glb': [1.242, 0.281, 0.281], 'items/steel-columns-stair.glb': [4.01, 0.28, 1.744], 'items/steel-girders.glb': [16, 0.51, 0.9],
   'items/garden-hoe.glb': [0.16, 1.492, 0.142], 'items/pitchfork.glb': [0.209, 1.4, 0.052],

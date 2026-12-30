@@ -84,3 +84,11 @@ Not tied to update 4. Going live only on his own yes.
 - FILLED: every room on both floors, terraces, roof and pad furnished after its purpose and the drawing's lists; no bare floor, wall or corner, ways stay free, no people.
 - Second sheet for him: every room, the way up, the view from the pad.
 - Jeremiah then: "Also the spaces under the the heli pad": the drum under the pad (a real room: head of lift and stair, fire suppression, switchboard, lockers), the shaded deck under the disc (ribs, lamps, seats, planting), the sunken roof bay (mechanical plant after the drawing) and the upper floor's rooms below are all made and filled. (Read so by the coordinator and told to him.)
+
+## Jeremiah on sheet 2 (2026-12-30): "No better texture and realism please"
+Not approved. Before anything else, on the great room first, then he sees it, then the rest:
+1. Real materials: photo-scanned CC0 sets (Poly Haven, ambientCG) with colour, normal and roughness, real scale, no visible repeat; no flat vertex colours, no pictures made in code where a scan exists.
+2. Light baked in Blender (Cycles, with bounces) on a second UV set: soft shadows where things meet, daylight falling off from the glass; the game's sun and lamps live on top.
+3. Shapes: rounded edges, cushions that sag, seams, folds, books of different height, small traces of use.
+4. Baked reflections of the room on marble, lacquer, glass, metal and oak.
+No place slower; size in megabytes reported. This is the measure for the studio lot, dealership, station and every LA room.

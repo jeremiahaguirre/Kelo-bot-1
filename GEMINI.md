@@ -308,6 +308,7 @@ Audit (get_session usage, 2026-12-15): almost all cost is cache reads, the whole
 ## 5. Current status
 
 - 2026-12-28 UPDATE 4: Jeremiah approved the look of the rock drill and the quarry shift and of the new blast dust ("Yes" to both; not going live).
+- 2026-12-31 00:55 UTC JEREMIAH on penthouse sheet 2: "No better texture and realism please" (.claude/plans/la-penthouse.md, last part: scanned materials, light baked in Blender, rounded shapes, baked reflections; the great room first, shown to him). Sheets of the studio lot and the dealership WAIT and get the same treatment. Hands sheet 12 may be shown.
 - 2026-12-31 00:45 UTC penthouse sheet 2 (fix/la-penthouse 6b7e3f17) is with Jeremiah: "Does the penthouse look right to you?" (covers sheet 1), open. Next to show, one at a time: hands sheet 12, studio lot, dealership.
 - 2026-12-31 00:30 UTC trial/update4c 95e7dd8d5 pushed: la-days4 b5fab0d + hands-mind11 6badbfe5 joined; 231 of 231 affected files, both builds, smoke 174 models, six saves, 11 of 11 clear; its plays with pictures run. Still to join: daily-life3 (BUG-762), driving-last6 READY 2, la-days4 READY 2 (sellers), hands-mind11 READY 2, camera leftovers.
 - 2026-12-31 00:20 UTC trial/update4c fa9f3d0fb pushed: driving-last5 + smooth-play5 (LA speed cure) joined; 171 of 171 affected files, both builds, smoke 174 models, six saves, 11 of 11 clear; low-loader there and HOME (182 s), Kuber to the station. Running there: la-days4 b5fab0d + hands-mind11 6badbfe5; LA frame times against live last.

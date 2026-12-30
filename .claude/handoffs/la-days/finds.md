@@ -58,3 +58,36 @@ How: scenes day.js, run.sh, sheets.cjs in this folder. "seen" = a single picture
 
 ## E. Looks, after update 4 (LA-LOOKS)
 Nobody behind any shop's till; arcade nearly black; grey plain behind park and Station Street; straight edges in the shallows; mirror images of boats beside them; people's arms with a gap; Kuber's windscreen glare.
+
+
+# The evenings, 15:30 to midnight (played on READY 1's build 9493072, so without fix/daily-life b82b445; seeds as above; 0 page errors, 10 and 17 jumps (rides and the train's change of world), 55 and 61 long stands, 0 let through)
+All 102 sheets looked at by four helpers, "*": opened by LA days #1 too. Live: not looked up yet. Note for what follows: the scene day.js forbids the way home before 22:00 (in play he goes after six to nine things), so energy 0 in the evening is partly the scene's doing.
+## A2. Mine
+| day, second | place | what | state |
+|---|---|---|---|
+| A 27268, 30428; B 27260 * | station end of the footbridge | hall's light a hand over his hat: floor, ceiling and his legs burnt white | cured in code (js/lashops.js laHallLightFrame), play running |
+| A 27292 to 27356, 28340, 30532; B 27356 to 27420 * | the train at night | no light in it, strips dull | being measured |
+| A 18180, 24916, 26676 * | Coast Street (-138,-9) | let out by the Kuber for the pier he walks face-first into the studio wall, then "another way" | being measured |
+| A 20524 to 20548 * | roller coaster | cars are closed blocks, he sticks out of the lid | new model wired in, play running |
+| A 17604, 18692, 21340, 22940; B 20108 | (109,-73), (107,-29), (70,-156) | the Kuber waits with half its width on the pavement | open |
+| A 23468, 26604 | (110,241) to (110,308) | walks past the pick-up place to the end of the pavement and back | open |
+| A 24276, 25148, 29180; B 24148, 24412 * | Sunset walk (-88,-173), (-89,-147), cafe's tables | streets nearly black | open (looks) |
+| A 27852, 27204 | bedroom at home; stairs in the station | sits in the air over the bed; stairs faded to bits (C) | open |
+| A 21100; B 15724 * | Ferris wheel | gondola faded, its bar left hanging | to C, the bar is one drawing for all sixteen |
+| B 20188 to 20332 | beach | swims in jacket and backpack | open |
+| A 20836; B 18560, 21148 | bike path | "Setting the saddle to my height" when he brings it back | open |
+## B2. Daily life
+| day, second | what |
+|---|---|
+| A 27388 * log | energy 0 from 21:28, still films, coaster; collapses on the crossing at the Valley station |
+| A 27452 to 28453 | home 22:13, LA again by train at 22:44 to buy the penthouse, home at midnight |
+| B 22989 to 27452 | water 29 down to 5, never a drink, eats crepe, cake, salad and pretzel meanwhile |
+| A 20:02 to 21:42 | tacos four times, pretzel twice, with food at 94 to 100 |
+| A 15:57 on | Sky Lounge four times in four hours; B Sunset Threads, Bright Byte, Casa Luz three times each, the wheel twice in 16 minutes |
+| A 24732, 25412 | "all afternoon" at 20:44, gulls and whales at 23:44 |
+| B 23:03 | asphalt plant and Gold Vein Ridge in the dark, no work there |
+| B 29212 | his new 3D printer is in his hands no more, five minutes before a shut Workshop door, then "Set up his 3D printer" with empty hands |
+## C2. Camera
+Tower doors: only roofs and sky (A 17356, 28492, 29380; B 16964, 19036, 24884). Kuber's roof over half the picture as he gets out (B 17508, 19684). Wall from inside (B 18676). Pier Tackle: walls gone (A 26820).
+## E2. Looks
+Home's yard lamps as hard yellow wedges (A 27532, 27860; B 27652, 30316). Wheel's lit rim as flat cream bands (B 22252). Rug stiff like a board. Arcade's screens one plain colour. White blank boards that shine at night.

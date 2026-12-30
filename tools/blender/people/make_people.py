@@ -206,9 +206,10 @@ def build_body(P, J, rig):
     # at the hips and narrower at the waist and shoulders)
     T = [(0.470, 0.070, 0.050, 0.000), (0.500, 0.092, 0.060, 0.000), (0.530, 0.097, 0.062, 0.000),
          (0.575, 0.090, 0.058, -0.002), (0.620, 0.078, 0.054, -0.004), (0.670, 0.084, 0.058, -0.006),
-         (0.720, 0.092, 0.064, -0.008), (0.770, 0.097, 0.060, -0.006), (0.805, 0.095, 0.052, -0.002),
-         (0.828, 0.070, 0.042, 0.000), (0.842, 0.030, 0.031, -0.002), (0.875, 0.028, 0.030, -0.004)]
-    fw = {0.500: 1.06, 0.530: 1.08, 0.575: 1.06, 0.620: 0.92, 0.670: 0.94, 0.720: 0.95, 0.770: 0.93, 0.805: 0.92, 0.828: 0.92}
+         (0.720, 0.092, 0.064, -0.008), (0.765, 0.099, 0.060, -0.006), (0.792, 0.113, 0.050, -0.003),
+         (0.812, 0.117, 0.040, -0.001),   # the shoulders, out into the arms (the chest ended at 0.095, the arm began at 0.106: a clear gap)
+         (0.826, 0.088, 0.036, 0.000), (0.842, 0.034, 0.032, -0.002), (0.875, 0.028, 0.030, -0.004)]
+    fw = {0.500: 1.06, 0.530: 1.08, 0.575: 1.06, 0.620: 0.92, 0.670: 0.94, 0.720: 0.95, 0.765: 0.94, 0.792: 0.94, 0.812: 0.94, 0.826: 0.92}
     rings = []
     for z, hw, hd, dy in T:
         k = fw.get(z, 1.0) if f else 1.0
@@ -278,12 +279,20 @@ def build_body(P, J, rig):
     hc = Vector((0, -0.004 * H, 0.935 * H))
     hd = ellipsoid('head', hc, (0.044 * H, 0.055 * H, 0.064 * H), 14, 10)
     paint(hd, lambda v: skin); weigh(hd, rig, ['head'], fixed='head'); parts.append(hd)
-    nose = ellipsoid('nose', hc + Vector((0, -0.054 * H, -0.006 * H)), (0.007 * H, 0.009 * H, 0.012 * H), 6, 4)
+    nose = ellipsoid('nose', hc + Vector((0, -0.054 * H, -0.012 * H)), (0.007 * H, 0.009 * H, 0.012 * H), 6, 4)
     paint(nose, lambda v: skin); weigh(nose, rig, ['head'], fixed='head'); parts.append(nose)
+    # (a face to be read from ten metres on every skin: whites round the eyes, brows, a mouth. A dark dot on a dark face was the back of a head)
+    lips, rose = [0.55 * a + 0.45 * b for a, b in zip(skin, srgb(0xa8504c))], srgb(0xe6e1d6)
+    mouth = ellipsoid('mouth', hc + Vector((0, -0.0460 * H, -0.030 * H)), (0.0135 * H, 0.0050 * H, 0.0042 * H), 8, 4)
+    paint(mouth, lambda v: tuple(lips)); weigh(mouth, rig, ['head'], fixed='head'); parts.append(mouth)
     for s in (1, -1):
-        e = ellipsoid('eye', hc + Vector((s * 0.017 * H, -0.050 * H, 0.008 * H)), (0.0065 * H, 0.004 * H, 0.0045 * H), 6, 4)
+        w = ellipsoid('white', hc + Vector((s * 0.0175 * H, -0.0475 * H, 0.001 * H)), (0.0098 * H, 0.0048 * H, 0.0062 * H), 8, 5)
+        paint(w, lambda v: rose); weigh(w, rig, ['head'], fixed='head'); parts.append(w)
+        e = ellipsoid('eye', hc + Vector((s * 0.0170 * H, -0.0512 * H, 0.001 * H)), (0.0050 * H, 0.0028 * H, 0.0052 * H), 6, 4)
         # (eyes darker than any outfit colour: js/lacrowd.js recolours clothes by their colour)
         paint(e, lambda v: srgb(0x0a0a0a)); weigh(e, rig, ['head'], fixed='head'); parts.append(e)
+        br = ellipsoid('brow', hc + Vector((s * 0.0180 * H, -0.0485 * H, 0.0120 * H)), (0.0110 * H, 0.0050 * H, 0.0022 * H), 6, 4)
+        paint(br, lambda v: hair); weigh(br, rig, ['head'], fixed='head'); parts.append(br)
         ear = ellipsoid('ear', hc + Vector((s * 0.044 * H, 0.002 * H, 0.0)), (0.005 * H, 0.010 * H, 0.016 * H), 6, 4)
         paint(ear, lambda v: skin); weigh(ear, rig, ['head'], fixed='head'); parts.append(ear)
     # hair

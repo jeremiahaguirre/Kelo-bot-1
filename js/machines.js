@@ -1648,12 +1648,12 @@ function pickWorkshopActivity() {
       // (equally good ones: any of them, not always the first listed)
       const best = ready.length ? ready.filter(d => wsMachineInventoryScore(d) === wsMachineInventoryScore(ready[0])) : [];
       if (ready.length && Math.random() < 0.75) return { key: best[Math.floor(Math.random() * best.length)].key, job: {} };
-      if (plan && !plan.ready) return ready.length ? { key: best[Math.floor(Math.random() * best.length)].key, job: {} } : null;
-      // Known but waiting on supplies he hasn't asked for yet
-      const short = machines.filter(d => machineKnown(d.key) && missingSupplies(d).some(k => !supplyAwaited(k)));
-      if (short.length && Math.random() < 0.5) return { key: short[Math.floor(Math.random() * short.length)].key, job: {} };
-      // Something new to learn
       const unknown = machines.filter(d => !machineKnown(d.key));
+      if (plan && !plan.ready && ready.length) return { key: best[Math.floor(Math.random() * best.length)].key, job: {} };
+      // Known but waiting on supplies he hasn't asked for yet
+      const short = plan ? [] : machines.filter(d => machineKnown(d.key) && missingSupplies(d).some(k => !supplyAwaited(k)));
+      if (short.length && Math.random() < 0.5) return { key: short[Math.floor(Math.random() * short.length)].key, job: {} };
+      // Something new to learn (reading asks for nothing: also while a plan waits)
       if (unknown.length) return { key: unknown[Math.floor(Math.random() * unknown.length)].key, job: {}, learn: true };
       return ready.length ? { key: ready[0].key, job: {} } : null;
     }

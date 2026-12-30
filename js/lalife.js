@@ -24,8 +24,14 @@ function laNoteDid(key) {
       if (laLifeNow.did.length > 12) laLifeNow.did.length = 12;
       laLastOf()[key] = Date.now();
     }
+// Thirsty or hungry he goes for a drink or a bite before anything else: his water fell from 29 to 5 of an evening while he ate four times
+function laWants(a) { const need = LA_FILLS[a.key]; return need && state[need] < 40 ? (state[need] < 25 ? 30 : 10) : 1; }
+// Worn out, or late in the evening, he takes the train home; with the penthouse his he sleeps there (js/ladowntown.js laPenthouseWeight)
+function laNightNow() { const h = typeof worldNow === 'function' ? worldNow().hour : 12; return h >= 21.5 || h < 5; }
+function laTimeForHome() { return !(typeof laPenthouseOwned === 'function' && laPenthouseOwned()) && (state.health < 30 || laNightNow()); }
 function laFresh(a, now = Date.now()) {
       if (LA_NO_REST.test(a.key)) return 1;
+      if (laWants(a) > 1) return 1;
       const since = now - (Number(laLastOf()[a.key]) || -Infinity), rest = since < 0 || since >= LA_SAME_DAY_MS ? 1 : since < LA_REST_MS ? 0.02 : 0.2;
       return LA_FILLS[a.key] && state[LA_FILLS[a.key]] > 75 ? Math.min(rest, 0.02) : rest;
     }
@@ -143,7 +149,7 @@ async function laGoToOnce(id, W = laWorld, opts = null) {
       }
       const cached = laLifeNow.at && W.places[laLifeNow.at];
       const nearCached = cached && Math.hypot(cached.door.x - here.x, cached.door.z - here.z) < 6;
-      const from = nearCached ? cached.node : laNavNearest(W, here.x, here.z);
+      const from = nearCached ? cached.node : (typeof laNavFrom === 'function' ? laNavFrom : laNavNearest)(W, here.x, here.z);
       const to = W.places[id].node;
       const path = laNavPath(W, from, to);
       if (!path) return false;
@@ -239,16 +245,18 @@ async function laLife(resume = false) {
       if (!resume) laLifeNow.at = laTrip.overBridge ? 'stationBridge' : 'station';
       laTrip.overBridge = false;
       if (!resume && typeof laWorld !== 'undefined' && laWorld && typeof keloDiscover === 'function' && !(typeof keloHasDiscovered === 'function' && keloHasDiscovered('la', 'station'))) keloDiscover('la', 'station', 'LA Station', false);   // (he came out of it: half an hour later he "found" it)
-      const goHomeAfter = 6 + Math.floor(Math.random() * 4);
+      // (nothing waited for him at home: he makes a full day of it. Seven things and home in an hour, then he sat by the lake till evening)
+      const goHomeAfter = laLifeNow.longDay ? 14 + Math.floor(Math.random() * 6) : 6 + Math.floor(Math.random() * 4);
+      laLifeNow.longDay = false;
       let done = 0;
       try {
         while (!laLifeNow.stop && laTrip.phase === 'la' && laWorld) {
           // somewhere he was asked to go (a Kuber, the Places list): first, before anything else
           if (laLifeNow.errand) { await laErrandRunOne(); await laWait(1500); continue; }
           // a full day out: after a handful of things he takes the train home by himself
-          if (done >= goHomeAfter && laLifeNow.autoHome !== false) {
+          if ((done >= goHomeAfter || laTimeForHome()) && laLifeNow.autoHome !== false) {
             laLifeNow.running = false;
-            state.speechBubble = 'What a day. Time to catch the train home.';
+            state.speechBubble = done >= goHomeAfter ? 'What a day. Time to catch the train home.' : state.health < 30 ? 'I can hardly keep my eyes open. Home, to bed.' : 'It got late. Time to catch the train home.';
             setTimeout(() => { if (typeof laTripReturn === 'function') laTripReturn(); }, 0);
             return;
           }
@@ -336,7 +344,8 @@ function laPickActivity(W) {
         if (forced) return forced;
       }
       const hasLa = id => !id || typeof keloHasDiscovered !== 'function' || keloHasDiscovered('la', id);
-      const list = LA_ACTIVITIES.map(a => ({ a, w: Math.max(0, (a.weight ? a.weight(W) : 1)) * laFresh(a) * (laLifeNow.did.slice(0, 3).includes(a.key) ? 0.1 : 1) }))
+      const short = laShortOfMoney();   // (work first)
+      const list = LA_ACTIVITIES.map(a => ({ a, w: Math.max(0, (a.weight ? a.weight(W) : 1)) * laFresh(a) * laWants(a) * (short && /^(studio:act|city:officeTower)$/.test(a.key) ? 6 : 1) * (laLifeNow.did.slice(0, 3).includes(a.key) ? 0.1 : 1) }))
         .filter(x => x.w > 0 && !laActShut(x.a) && (!x.a.place || (W.places && W.places[x.a.place] && (hasLa(x.a.place) || (x.a.seek && x.a.seek())))));
       // (never the same thing twice running while there is anything else, nor another thing at the same place)
       const last = LA_ACTIVITIES.find(a => a.key === laLifeNow.did[0]), other = last ? list.filter(x => x.a !== last && (!last.place || x.a.place !== last.place)) : list;
@@ -737,10 +746,16 @@ async function laKuberSeatClip(phase) {
     }
 // Walk along the sidewalks (the walking network) from where he is to a spot beside the street, then to it
 async function laKuberWalkTo(W, spot) {
-      const here = laHere(), a = laNavNearest(W, here.x, here.z), b = laNavNearest(W, spot.x, spot.z);
-      const way = a && b ? laNavPath(W, a, b) : null;
-      if (!way) return false;
-      const pts = typeof laWalkWayAsync === 'function' && W.streets ? await laWalkWayAsync(W, here, way) : way.map(n => ({ x: n.x, z: n.z, y: n.y }));
+      const here = laHere(), a = (typeof laNavFrom === 'function' ? laNavFrom : laNavNearest)(W, here.x, here.z), b = laNavNearest(W, spot.x, spot.z);
+      // (both on the sidewalks: straight there. By the network's node nearest the spot he went past it to the pavement's end, and 40 m back)
+      let pts = null;
+      if (typeof laWalkKind === 'function' && W.walkMap && laWalkKind(W, here.x, here.z) === 1) {
+        let q = null; for (let r = 0; r <= 4 && !q; r += 0.5) for (let k = 0; k < 8 && !q; k++) { const x = spot.x + Math.cos(k * Math.PI / 4) * r, z = spot.z + Math.sin(k * Math.PI / 4) * r; if (laWalkKind(W, x, z) === 1) q = { x, z }; }
+        const r = q && await laWalkRunAsync(laWalkRouteGen(W, here.x, here.z, q.x, q.z)); if (r && r.length) pts = r.map(n => ({ x: n.x, z: n.z, y: n.y !== undefined ? n.y : LA_CURB }));
+      }
+      const way = !pts && a && b ? laNavPath(W, a, b) : null;
+      if (!pts && !way) return false;
+      if (!pts) pts = typeof laWalkWayAsync === 'function' && W.streets ? await laWalkWayAsync(W, here, way) : way.map(n => ({ x: n.x, z: n.z, y: n.y }));
       if (!pts.length) return false;
       if (Math.hypot(pts[0].x - here.x, pts[0].z - here.z) < 0.3) pts.shift();
       pts.push({ x: spot.x, z: spot.z, y: spot.y !== undefined ? spot.y : LA_CURB });
@@ -1106,8 +1121,9 @@ async function laCallKuber(destId = null) {
       return ask.run();
     }
 
-// Now and then, with the expansion on, money in the bank and nothing to do, he decides to spend a day in
+// Now and then, with the expansion on and nothing to do, he decides to spend a day in
 // LA by himself (daytime on his clock, not more than once in a while)
+function laShortOfMoney() { return typeof walletBalance === 'function' && walletBalance() < 30; }
 const LA_AUTO_TRIP_GAP_MS = 8 * 60 * 60 * 1000;
 laOnReady(() => setTimeout(() => {
       const laAutoTripTick = () => {
@@ -1117,9 +1133,13 @@ laOnReady(() => setTimeout(() => {
           if (indoorTrip.active || state.riding) return;
           const h = typeof worldNow === 'function' ? worldNow().hour : 12;
           if (h < 8.5 || h > 15.5) return;
-          if (Date.now() - (laState().lastTripAt || 0) < LA_AUTO_TRIP_GAP_MS || walletBalance() < 30) return;
-          if (Math.random() > 0.08) return;
-          laTripStart('Felt like a day in LA');
+          if (Date.now() - (laState().lastTripAt || 0) < LA_AUTO_TRIP_GAP_MS ) return;
+          // (with nothing left to do at home he goes; short of money he goes to earn some, the train is free: under $30 he stayed home and sat by the
+          // lake five hours of a day)
+          const broke = laShortOfMoney(), easy = typeof takingEasy !== 'undefined' && takingEasy.on;
+          if (Math.random() > (easy ? 0.5 : 0.08)) return;
+          laLifeNow.longDay = easy;
+          laTripStart(broke ? 'Off to LA to earn something' : 'Felt like a day in LA');
         } catch (e) {}
       };
       if (typeof perfEvery === 'function') perfEvery(60000, laAutoTripTick); else setInterval(laAutoTripTick, 60000);

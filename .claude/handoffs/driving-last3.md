@@ -1,0 +1,29 @@
+# Find a way #3 / Driving #79, branch fix/driving-last3 (on fc8be88). No PR, no AI lines
+Tools: find-a-way3/ (each about a minute; play.sh NAME BUILD SCRIPT SECONDS "JS prelude", builds in $S/b, set S): shut2/shut3.x.js a spot shut for good; re.x.js one walk with a trace (window.__walks, __trace; hook.js as prelude names every step of the wait); spots.x.js three walks from each spot; dbgB.x.js the ground plan round a walk, by his body and by the planner. A probe before about 15 s of play sees nothing solid at the far plants: the models are not in yet.
+## Cured
+1. BUG-737, js/findaway.js wayFrame, wayClock: once he counts as there beside a covered spot (js/scene.js arrivalRadius) no step is taken any more, so nobody looked at the wait: 270 s with the limit at 60 s, now 2 s. To and fro sets the clock back three times at most. wayBeside: a job that only looks may do it from a step beside (js/readydeeds.js). That the garden evening was this very case is inferred, not replayed.
+2. BUG-736, replayed (a38ed6d, second 3379): between the street lamp and the dock's post, (20.5,4.07), the planner saw a way his stride can't walk, and the way his body found was only taken where the planner had none. Now taken at once (wayBodyTake). From 4 starts there in 4 to 16 s, three of them never before.
+3. The plant's two spots: the plants' circles pushed him back under the machines (js/scene.js walkRoomUnder, js/motion.js onBodyWay). There in 8 and 10 s, before never.
+4. (176.05,-65.05): "no way" said at once though his body has one two steps on: his body is asked first now (wayBodyStop: nearest free spot from which the planner has a way, not through the lake).
+
+# Driving #78, branch fix/driving-last3 (from fix/driving-last2 035d09e + trial/update4c a38ed6d = 8fef32b). No PR, no AI lines
+Tools: driving-last3/ (on top of driving-last/: run.sh, tj.cjs). mkshut.js: closed pockets of the map (6 s a map half). mkview.js: a plan of the ground as letters. mkout.js GAP: he is set down at tight spots and walks 14 u off. mkre.js '[[x,z,toX,toZ]]': one such walk again, 200 s; with INJ=tr2.js what holds him. mkws.js: BUG-734. mkcv.js: a cow and a truck.
+## Cured
+1. BUG-734, replayed at the first try. He did not go through the Workshop's wall: he left by the hangar's big door, which opens for him, and crossed the valley. The wall he went THROUGH is the computer shop's cladding (its shell stands over 0,0): while the follow camera looks through a wall its see-through copy leaves no depth, and js/solid.js took it for mist; if the look round everything came by just then the wall was in no list. Then he was shut in the shell. Cures: js/solid.js solidOwnMat (a thing is judged by its own material, as vehicles are); js/findaway.js wayOnFloor (a walk inside sent off its floor is told so at once, he stays). A probe that calls solidThing hides the fault (the answer is kept).
+2. To and fro for good between two shut gaps (found by mkout.js, (156.55,-13.75) to (169.2,-7.8) by the railway: 972 u in 200 s, not there; now there in 50 s): js/solid.js solidYardFar.
+3. BUG-718: js/farm2view.js cowCarMay, cowRoundCar: cows and hens stop before a vehicle, go round it between the fences, or wait. Played: never in the truck (least room 0.27 m), round it in the pasture. The dealer's lorry is left out (they walk out of it and up into it).
+4. BUG-719: js/mining.js chooseDigSpot: 400 tries, then an unfinished dig, else null (all four callers know null).
+Tests: walk-stays-on-floor, shut-way-remembered, cow-round-vehicle, one more in faded-still-solid and in dig-goods-place.
+## The map gone over
+Closed pockets at home and on the farm: only insides of shells, machine frames, stair wells, the tank's dike and barn stalls; by the plan none has a way in. Tight spots: 386 walks, 371 there in 45 s, none let through anything; of the 15 others most were on a long way round. Replayed with 200 s: (176.05,-65.05) there; the railway one cured; two NOT cured:
+- (213.45,-82.75) to (220.1,-95), under the asphalt plant's cold bins: he pushes against a leg (213.16,-83.23) for good, "path 6, partial false", the squeeze asks a step his body does not make. Checking the squeeze with solidMove in one line changed nothing (not kept): look at what the motion and solidEase do there frame by frame.
+- (247.95,-86.95) to (234,-87.4), between the baghouse and the bridge's wall: "Waiting: the way is shut", for good.
+The other 11 of the 15 were not replayed: p[hf] list: (246.15,-12.25) (221.85,-12.25) (253.65,-13.75) (205.05,-13.75) (194.25,-13.75) (211.05,-13.75) (189.45,-12.25) (179.05,-56.35) (151.75,-12.25) (173.35,-85.75) (162.85,-76.15).
+## Checks
+Affected tests: 0 failures. farm-animals fell once (cowWide asked with no vehicle there), cured, passes. The second half of the 570 files ran before cures 2 and that one; the 25 files that name solid.js or farm2view.js and everything from farm-animals on ran on the final js (428, 775 and 1244 tests, all pass). Both builds; smoke 174 models, 0 page errors, 0 local 4xx. Grain truck to (72,-60) true, 0.00 s, 124 s, as before.
+NOT done: full npm test, old saves loaded, LA gone over (mkshut has a place for it: the ground's height there is indoorTrip's), the dog and a hen before a vehicle played.
+## Next, in this order
+1. The two spots above, then the 11, then LA with the same tools.
+2. A cow in the pen (mkcv.js, 421,-76.7) stood 150 s at 0.33 m before the truck set across it: no room, or no way found? Not looked into.
+3. The 40 ms of manTownGuard: written and tested by the tests only (town-ground-over-frames.patch, git apply). Taken back: mktown.js did not bring the guard into play, so it was never seen at work. Find a trip that notes town-plan first (Driving #77 saw it at 233 s of a longer play).
+4. The farm day beside live, other seeds, mixer, dump truck, pickup, grader, wrecker: not begun. fuel:KX308 "false" once (driving-last2.md, order 4) and order 5 there: not begun.

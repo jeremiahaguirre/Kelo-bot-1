@@ -3732,6 +3732,7 @@ function nextPathDirection(px, pz, target, dt = 0) {
       return pathLoadBear(px, pz, wp, [dx / len, dz / len]);
     }
 
+function walkRoomUnder(o) { return Boolean(o.plant && walkSqueezeTo && walkSqueezeTo.body && !state.riding && solid.pass > 1); }
 // Hard guarantee: never end a step inside something solid
 function pushOutOfObstacles(pos, target, among = obstaclesNear(pos.x, pos.z)) {
       // (edging out of a pocket, sideways: walkSqueezeTo)
@@ -3741,6 +3742,9 @@ function pushOutOfObstacles(pos, target, among = obstaclesNear(pos.x, pos.z)) {
           // (the small circles drawn things leave in the list are for his planner: his body is kept off the things themselves by the
           // last check, js/solid.js. Standing among them, in an old save, they pushed him back from every side and he never got out)
           if (o.drawn) continue;
+          // (a plant's circles are rougher than the plant: between the legs of the filter house and under the cold bins there is room for him. On a way his own
+          // body found, js/findaway.js wayBody, they put every step of his back and he stood there for good. The last check keeps him off the thing itself)
+          if (walkRoomUnder(o)) continue;
           if (obstacleHoldsTarget(o, target)) {
             // Still keep him out of the thing itself
             const minD = o.r * 0.75;

@@ -2569,6 +2569,7 @@ function wsObstacles(floor) {
 
 // routeInsideOrNull over frames: a few ms of one, and a frame between its searches (one for each amount of room to spare: 92 ms when the first three fail)
 async function wsRouteInside(site, a, b) {
+      if (typeof wayOnFloor === 'function' && !wayOnFloor(site, b)) return null;
       const k = siteScale(site) || 1, rooms = site.bodyRoom || INDOOR_BODY_ROOM.map(r => r / k);
       for (let i = 0; i < rooms.length * 2; i++) {   // (the second round: js/basements.js routeInsideOrNull)
         if (i) await tripPause(16);
@@ -2582,6 +2583,7 @@ async function wsRouteInside(site, a, b) {
 async function wsWalkTo(site, from, to) {
       const y = wsFloorY(workshopTrip.floor);
       // (no clear way, something parked in the aisle: planned again until there is one, never through it, js/findaway.js)
+      wayFloorAsk(site, to);
       const route = await wayPlan(() => wsRouteInside(site, from, to), 'no clear route inside the Workshop');
       return tripWalk(wayToPlace(route.map(p => siteToWorld(site, p.x, p.z, y))));
     }

@@ -308,6 +308,7 @@ Audit (get_session usage, 2026-12-15): almost all cost is cache reads, the whole
 ## 5. Current status
 
 - 2026-12-28 UPDATE 4: Jeremiah approved the look of the rock drill and the quarry shift and of the new blast dust ("Yes" to both; not going live).
+- 2026-12-30 22:15 UTC LA studio #8 handed over (fix/la-studio2 96d6f548c; next: LA studio #9). LA dealership #1 STARTED (fix/la-motors, BUG-723). Order of the next free slots: LA station #6, LA studio #9, LA surfaces #6.
 - 2026-12-30 22:10 UTC fix/hands-mind10 2e7a8a009 READY (instead of fce4b214), to Join #18; in js/chunks.js the trial's own cure stays. Hands #15 STARTED (fix/hands-mind11). Studio lot sheet (fix/la-studio2 8757784b1) ready to show after his answer on the penthouse.
 - 2026-12-30 22:00 UTC fix/la-penthouse f5ea2a56: pool, fire, materials done, sheet 1 SENT to Jeremiah (answer open). LA penthouse #5 STARTED: way up to the pad, upper floor, under the pad, uses, room list.
 - 2026-12-30 21:50 UTC the whole LA day watched beside live (LA days #3, archived): BUG-759, LA days #4 STARTED (fix/la-days4). fix/driving-last6 c768cc3 (BUG-757 cured) waits for READY 2. Studio lot sheet 5: four points left.

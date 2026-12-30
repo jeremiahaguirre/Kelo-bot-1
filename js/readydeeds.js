@@ -47,7 +47,7 @@ const READY_DEEDS = [
   { key: 'beds', title: 'Working the soil in the garden beds', emoji: '🌱', place: 'the garden', spot: () => gardenStands()[0], face: gardenFace, stops: () => gardenStands().slice(1), act: 'workMid',
     when: now => now.season !== 'Winter', about: 'the soil in his garden', wonder: 'How many things live in one handful of soil?', say: 'The top of the soil has gone hard. I can loosen that with my hands.',
     diary: 'I went from bed to bed in the garden and loosened the top of the soil with my hands. It smelled of rain.' },
-  { key: 'shore-walk', title: 'Walking along the shore', emoji: '👣', place: 'the shore of the lake', spot: () => shoreStands()[0], face: s => ({ x: s.x, z: s.z + 10 }), stops: () => shoreStands().slice(1), act: 'look',
+  { key: 'lake-walk', title: 'Walking along the shore', emoji: '👣', place: 'the shore of the lake', spot: () => shoreStands()[0], face: s => ({ x: s.x, z: s.z + 10 }), stops: () => shoreStands().slice(1), act: 'look',
     about: 'the shape of the shore', wonder: 'Is it the lake that ends here, or the land?', say: 'I want to see how far the shore goes.',
     diary: 'I walked a good way along the shore and stopped now and then to look out over the water.' },
   { key: 'balloon-field', title: 'Looking up at the sky over the balloon field', emoji: '🎈', place: 'the balloon field', spot: () => ({ x: SITE.balloonField.x + 22, z: SITE.balloonField.z + 22 }), face: () => SITE.balloonField, act: 'look',

@@ -65,24 +65,19 @@ function laPhMaterials(W) {
         if (tile) m.userData.laTile = tile * LA_U;
         return m;
       };
-      const water = new THREE.MeshPhysicalMaterial({ color: 0x2f9fc4, roughness: 0.05, metalness: 0, ior: 1.333, reflectivity: 0.9, envMapIntensity: 1.2, transparent: true, opacity: 0.62, depthWrite: false,
-        normalMap: M.sea && M.sea.normalMap ? M.sea.normalMap.clone() : null, normalScale: new THREE.Vector2(0.22, 0.22) });
-      if (water.normalMap) { water.normalMap.needsUpdate = true; water.normalMap.repeat.set(1, 1); W.ticks.push((t, dt) => { water.normalMap.offset.x = (water.normalMap.offset.x + dt * 0.02) % 1; water.normalMap.offset.y = (water.normalMap.offset.y + dt * 0.013) % 1; }); }
-      Object.assign(water.userData, { laTile: 4 * LA_U, finish: 'water', lookWeather: 'none (water)' });
       const acrylic = new THREE.MeshStandardMaterial({ color: 0xbfe3ee, roughness: 0.04, metalness: 0.05, transparent: true, opacity: 0.26, depthWrite: false });
       Object.assign(acrylic.userData, { finish: 'acrylic', lookWeather: 'none (acrylic)' });
-      const fire = laPolNightMat(W, { color: 0xff9a3c, emissive: 0xff7a1a, on: 2.2, day: 1.4, roughness: 1 });
       const padlight = laPolNightMat(W, { color: 0x9be3ad, emissive: 0x3cff7a, on: 2.0, day: 0.1, roughness: 0.4 });
-      const poollamp = laPolNightMat(W, { color: 0xe8f6ff, emissive: 0xbfe6ff, on: 1.8, day: 0.05, roughness: 0.3 });
-      // (the water and its tiles hold the light of the lamps under water after dark, and none by day)
-      const pooltile = laFloor('ceramic', { color: 0x9ccfdd, own: true }, o.x, o.z); pooltile.emissive.setHex(0x2f8fb8); pooltile.emissiveIntensity = 0; (W.nightMats = W.nightMats || []).push({ mat: pooltile, on: 0.28, day: 0, prop: 'emissiveIntensity' });
+      const poollamp = laPolNightMat(W, { color: 0xe8f6ff, emissive: 0xbfe6ff, on: 0.9, day: 0.05, roughness: 0.3 });
+      const warm = m => laPhWarm(W, m), cloth = (key, color) => { const m = surfaceDress(new THREE.MeshStandardMaterial({ color }), key); m.userData.laTile = SURFACES[key].tile * LA_U; m.userData.keepLook = true; m.userData.finish = key; return warm(m); };   // (what stands by a fire: lit by it, js/lapenthouselook.js)
+      const stone = opts => warm(laFloor('travertine', { own: true, ...opts }, o.x, o.z));
       return (W.phMats = {
-        poollamp, pooltile,
-        plaster: laFrMat(W, 'evenplaster', 0xefe9dc), gravel: laFloor('gravel', { color: 0xa39d92 }, o.x, o.z), glass: K.glass, steel: K.steel, black: K.black, soil: K.soil, downlight: K.downlight, acrylic, water, fire, padlight,
-        concrete: laFrMat(W, 'evenplaster', 0xb9b5aa), oak: laFloor('wideoak', { color: 0x9a6f45 }, o.x, o.z), paving: laFloor('porcelain', { color: 0xe2d7c3, size: [0.9, 0.9], joint: 0.005, rough: 0.72, shine: 0.12, contrast: 0.5 }, o.x, o.z),
-        travertine: laFrMat(W, 'evenplaster', 0xdccdb0), deck: laDeckMaterial(false),
+        poollamp, pooltile: laPhMosaic(W), lava: warm(std(0x1d1b1a, null, 0, { roughness: 0.95 })),
+        plaster: laFrMat(W, 'evenplaster', 0xefe9dc), gravel: laFloor('gravel', { color: 0xa39d92 }, o.x, o.z), glass: K.glass, steel: K.steel, black: K.black, soil: K.soil, downlight: K.downlight, acrylic, water: laPhWater(W), padlight,
+        concrete: laFloor('castforms', { color: 0xbdb9ae }, o.x, o.z), oak: laFloor('herringbone', { turn: 45 }, o.x, o.z), paving: stone({ color: 0xdfd3bd, size: [0.9, 0.9], joint: 0.004, rough: 0.68 }),
+        travertine: stone({ color: 0xd9c9aa, size: [1.2, 0.6] }), deck: laDeckMaterial(false),
         zinc: std(0x59626a, 'painted', 0, { roughness: 0.45, metalness: 0.6 }), bronze: std(0x80603c, 'brass', 0, { roughness: 0.4, metalness: 0.8 }),
-        spandrel: std(0x3f4f4a, 'painted', 0, { roughness: 0.3, metalness: 0.4 }), cushion: laFrMat(W, 'canvas', 0xe4dccd), rustpillow: laFrMat(W, 'canvas', 0xb9682f),
+        spandrel: std(0x3f4f4a, 'painted', 0, { roughness: 0.3, metalness: 0.4 }), cushion: cloth('canvas', 0xe4dccd), rustpillow: cloth('canvas', 0xb9682f),
         paint: std(0xffffff, null, 0, { vertexColors: true, roughness: 0.7 }), walnut: laFrMat(W, 'darkwood', 0x6a4429), tread: laFrMat(W, 'oak', 0xc9a878), oakfront: laFrMat(W, 'oak', 0xb98f5e),
         linen: laFrMat(W, 'canvas', 0xe6dfd2), cognac: laFrMat(W, 'leather', 0xb0602f), curtain: laFrMat(W, 'canvas', 0xd9cdb8), rug: laFrMat(W, 'wool', 0xd5c8b0), rugleaf: laFrMat(W, 'wool', 0xd9c9a8),
         viola: laPhMarble('viola'), arabescato: laPhMarble('arabescato'), art1: laPhArt(1), art2: laPhArt(2), brass: K.brass, bulb: K.bulb, shade: K.shade,
@@ -90,14 +85,14 @@ function laPhMaterials(W) {
         sheer: std(0xf1ece2, null, 0, { roughness: 0.95, transparent: true, opacity: 0.55, depthWrite: false }),
         teak: laFrMat(W, 'oak', 0x9a6b43), wicker: laFrMat(W, 'wicker', 0xa8763f), rust: laFrMat(W, 'leather', 0xb0592c), pot: laFrMat(W, 'terracotta', 0xcfc4b2), potgrey: laFrMat(W, 'terracotta', 0x9a9a98),
         agave: std(0x6b8a5a, 'leaf', 0, { roughness: 0.75 }), palmleaf: std(0x587a3a, 'leaf', 0, { roughness: 0.75 }), bark: std(0x7a6248, 'bark', 0.4, { roughness: 0.95 }),
-        log: std(0x4b3626, 'bark', 0.5, { roughness: 0.95 }), sedum: std(0x77854f, 'leaf', 0.8, { roughness: 1 }), net: std(0xb9c4c8, null, 0, { transparent: true, opacity: 0.4, side: THREE.DoubleSide, depthWrite: false }),
+        log: std(0x4b3626, 'bark', 0.5, { roughness: 0.95 }), sedum: laFloor('sedum', {}, o.x, o.z), net: std(0xb9c4c8, null, 0, { transparent: true, opacity: 0.4, side: THREE.DoubleSide, depthWrite: false }),
         padwhite: laFloor('cast', { color: 0xcfccc3 }, o.x, o.z), padred: std(0xb53a26, 'painted', 0, { roughness: 0.85 }), padyellow: std(0xd2ab34, 'painted', 0, { roughness: 0.85 })
       });
     }
 // Things of one even colour (their colours: tools/blender/penthouse/plib.py)
 const LA_PH_PAINT = { bookred: 0x7a2a22, bookblue: 0x2c3f5e, bookgreen: 0x33513a, booktan: 0x8a5e36, bookgrey: 0x4a4a4c, bookcream: 0xcdbb98, ivory: 0xf1ecdf, sage: 0x8c9176, sagepillow: 0x7d8560, linenpillow: 0xe2c9ae, rugline: 0x8f7d5e, bottle: 0x23402c };
 // One node of the model as a group (LA-local, y from the main floor), its texture laid out at real size
-const LA_PH_NO_SHADOW = /^(glass|acrylic|water|fire|net|downlight|padlight|gravel|sedum|soil|padred|padwhite|padyellow)$/;
+const LA_PH_NO_SHADOW = /^(glass|acrylic|water|lava|net|downlight|padlight|gravel|sedum|soil|padred|padwhite|padyellow)$/;
 function laPhNode(W, parent, name, off = null) {
       const mats = laPhMaterials(W), g = new THREE.Group(), U = LA_U, o0 = off || { x: 0, z: 0 }, painted = []; g.name = 'la-ph-' + name;
       const at = new THREE.Matrix4().set(U, 0, 0, LA_PH_AT.x - o0.x, 0, U, 0, 0, 0, 0, U, LA_PH_AT.z - o0.z, 0, 0, 0, 1), m = new THREE.Matrix4();
@@ -162,13 +157,13 @@ function* laPhShell(W, floorY) {
       yield;
       // (inside: merged and shown when near, like every room in LA; the library hides with the roof when he is looked in on from above)
       const c = laPhXZ(13, 11), room = laInteriorGroup(G, 0); room.position.set(c.x, 0, c.z); room.userData.far = 150; room.name = 'la-ph-room';
-      ['salon', 'stair', 'hearth'].forEach(n => { nodes[n] = laPhNode(W, room, n, c); });
+      ['salon', 'stair'].forEach(n => { nodes[n] = laPhNode(W, room, n, c); });
       yield;
       ['upper', 'library', 'roof', 'pad', 'door_pad'].forEach(n => { nodes[n] = laPhNode(W, roof, n); });
       yield;
       laMergeStatic(fixed); yield; laMergeStatic(roof); G.add(fixed); G.add(roof);
       for (const n of Object.keys(LA_PH_KIT.parts)) if (!nodes[n]) { nodes[n] = laPhNode(W, G, n); nodes[n].userData.laKeep = true; }
-      laPhDoorsRun(W, nodes, floorY); laPhPlants(W, floorY);
+      laPhFlames(W, G); laPhDoorsRun(W, nodes, floorY); laPhPlants(W, floorY);
       return { G, fixed, roof, nodes };
     }
 
@@ -183,7 +178,9 @@ function laPhSpots(S) {
 // --- Out on the terrace ------------------------------------------------------------------------------------
 // By day he swims in his pool (once he can swim, js/pastimes.js) or lies on a lounger, from five on he sits by the fire; not in the rain. In the P-frame, metres
 const LA_PH_OUT = {
-  door: [[1.4, 12.4], [1.4, 8.2], [-1.0, 8.2]], pool: [[-1.2, 8.9], [-4.16, 8.9], [-4.16, 4.2]], lane: -7.5, north: 5.3, south: 14.8, water: -0.07, floor: -1.58,
+  door: [[1.4, 12.4], [1.4, 8.2], [-1.0, 8.2]], pool: [[-1.2, 8.9], [-4.0, 8.9], [-4.0, 3.98]], lane: -7.5, north: 6.4,
+  steps: [[-5.2, 3.98, -0.25], [-5.95, 4.2, -0.25], [-5.95, 4.66, -0.516], [-5.95, 4.98, -0.782], [-5.95, 5.3, -1.048], [-5.95, 5.62, -1.314], [-5.95, 6.1, -1.58]],   // (down the broad steps, the rail on his left)
+   south: 14.8, water: -0.07, floor: -1.58,
   lounger: { by: [-2.5, 8.42], seat: [-2.43, 7.5], y: 0.385 },
   fire: { way: [[1.5, 20.4], [5.55, 21.15], [5.55, 22.6], [0.2, 22.6]], steps: [[0.2, 23.2, -0.15], [0.2, 23.6, -0.3], [0.2, 24.0, -0.45], [1.5, 24.35, -0.45], [1.5, 25.0, -0.45]], seat: [2.2, 25.0], y: 0 }
 };
@@ -218,12 +215,12 @@ async function laPhOutside(W, ph) {
       if (what === 'swim') {
         await go(O.pool.map(q => P(q)));
         state.moodTitle = 'Swimming in his pool'; state.speechBubble = 'The pool stands out over the plaza. Nothing under it but air!';
-        const z = O.pool[2][1], w = [0, 1, 2, 3, 4, 5].map(i => laPhP(ph, -5.07 - i * 0.3, z, -0.08 - i * 0.25)), t0 = Date.now(), at = (x, q) => laPhP(ph, x, q, O.floor);
+        const w = O.steps.map(q => P(q)), t0 = Date.now(), at = (x, q) => laPhP(ph, x, q, O.floor);
         indoorTrip.pool = ph.g.position.y + laM(O.water);
         try {
-          await go([...w, at(O.lane, z + 0.3)], 0.9);
+          await go([...w, at(O.lane, O.north + 0.3)], 0.9);
           for (let i = 0, far = false; i < 40 && laJobLeft('la.penthouse.swim', t0) > 14000 && !laCalledHome(); i++) { far = !far; await go([at(O.lane - (far ? 0 : 0.8), far ? O.south : O.north)], 1.3); state.speechBubble = ''; }
-          await go([at(-7.3, z), ...w.slice().reverse(), P(O.pool[2])], 0.9);
+          await go([at(-6.4, O.north), ...w.slice().reverse(), P(O.pool[2])], 0.9);
         } finally { indoorTrip.pool = null; }
         await go([P(O.pool[1]), P(O.pool[0])]);
       }

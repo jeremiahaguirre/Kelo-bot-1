@@ -22,6 +22,12 @@ describe('the LA penthouse shell: the sizes on sheet A-401', () => {
     const w = box('pool_water'); near(w.size[2], 12, 0.05, 'length'); near(w.size[0], 4.2, 0.05, 'width'); near(w.lo[1], -1.57, 0.02, 'its floor');
     assert.ok(w.hi[0] < -4.6, 'beyond the tower\'s west face (x -4.6)'); near(-4.6 - box('base', 'acrylic').lo[0], 4.8, 0.2, 'the cantilever');
   });
+  it('into the pool: broad tiled steps with a bent steel rail at one end, a steel ladder at the other; steps in the spa; the fires are lava stones, their flames no solid shapes', () => {
+    const t = box('base', 'pooltile'); near(t.lo[1], -1.6, 0.01, 'its floor'); near(t.hi[1], -0.05, 0.02, 'tiles up to the rim');
+    const s = fs.readFileSync(path.join(__dirname, '../js/lapenthouserooms.js'), 'utf8'), steps = eval(/steps: (\[\[-5.*?\]\])/.exec(s)[1]);
+    steps.slice(1).forEach((q, i) => assert.ok(steps[i][2] - q[2] <= 0.27, `a riser of ${steps[i][2] - q[2]}`)); near(steps[0][2], -0.25, 0.01, 'the first step under the rim'); near(steps.at(-1)[2], -1.58, 0.01, 'the last is the floor');
+    assert.ok(box('base', 'lava').lo[1] > -0.2, 'stones in their trays'); for (const m of J.materials) assert.notEqual(m.name, 'ph:fire');
+  });
   it('the salon is 7.2 m clear; the storeys 3.4 m each, the upper floor at +3.8', () => {
     near(box('roof', 'plaster').lo[1], 7.2, 0.01, 'ceiling'); near(box('upper').lo[1], 3.4, 0.01, 'lower ceiling'); near(box('upper').hi[1], 3.8, 0.01, 'upper floor');
   });
@@ -52,7 +58,7 @@ describe('the LA penthouse on Tower B', () => {
     near(p.x, T.core.x, 0.01, 'x'); near(p.z, T.core.z, 0.01, 'z'); near(p.x, (T.was.x0 + T.was.x1) / 2, 0.01, 'as before, x'); near(p.z, (T.was.z0 + T.was.z1) / 2, 0.01, 'as before, z');
   });
   it('as drawn (Jeremiah: "West"): the pool on the west side, clear of Tower A by 7 m at least, the fire pit on the south', () => {
-    const p = box('base', 'acrylic'), f = box('fire'); assert.ok(at(p.lo[0], 0).x - 163.072 > 7 * U, `the pool ends at x ${at(p.lo[0], 0).x}`); assert.ok(f.lo[2] > 22.1, 'the fire'); assert.ok(p.hi[0] < -4.6, 'west of the deck');
+    const p = box('base', 'acrylic'), f = box('base', 'lava'); assert.ok(at(p.lo[0], 0).x - 163.072 > 7 * U, `the pool ends at x ${at(p.lo[0], 0).x}`); assert.ok(f.lo[2] > 22.1, 'the fire'); assert.ok(p.hi[0] < -4.6, 'west of the deck');
   });
 });
 

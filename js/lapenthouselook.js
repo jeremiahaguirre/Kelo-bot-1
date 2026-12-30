@@ -1,0 +1,133 @@
+// Kelo-bot-1 — js/lapenthouselook.js
+// What the LA penthouse's pool, fires and surfaces look like (js/lapenthouserooms.js; Jeremiah, 2026-12-30: "the pool needs to
+// have tiles and ladders or stairs, the fire should look real. Improve textures"). Worked out by the graphics card in the
+// penthouse's own metres (the P-frame), the same at every level: glass mosaic of 2.5 cm under water that bends it, the sun's
+// ripples on the floor, lamps under water, gas flames looked through step by step, and the light those flames throw on
+// what stands round them. No real lamp is added: that would cost every surface in LA.
+
+// The fires: middle of the burner x, y (over the stones), z; half its length and width; how tall. round: a bowl
+const LA_PH_FIRES = [{ at: [-0.3, -0.02, 25.7], half: [0.5, 0.13], tall: 0.36, light: 1 }, { at: [-2.35, 0.03, 27.45], half: [0.24, 0.24], tall: 0.38, round: true, light: 0.7 }, { at: [4.55, 0.53, 0.53], half: [0.5, 0.09], tall: 0.42, light: 0.9 }];
+// The lamps under water, in the deck's wall (tools/blender/penthouse/shell.py)
+const LA_PH_LAMPS = [[-4.95, -0.75, 7.0], [-4.95, -0.75, 9.2], [-4.95, -0.75, 11.4], [-4.95, -0.75, 13.4], [-4.95, -0.3, 18.2]];
+const LA_PH_WATER_Y = -0.07;
+function laPhUniforms(W) {
+      if (W.phU) return W.phU;
+      const o = laPhXZ(0, 0), V = a => new THREE.Vector3(...a), U = W.phU = {
+        phPlace: { value: new THREE.Vector3(LA_ORIGIN.x + o.x, 0, LA_ORIGIN.z + o.z) }, phTime: { value: 0 }, phNight: { value: 0 },
+        phLamps: { value: LA_PH_LAMPS.map(V) }, phFires: { value: LA_PH_FIRES.map(f => new THREE.Vector4(f.at[0], f.at[1] + 0.2, f.at[2], f.light)) }
+      };
+      const base = LA_PH_FIRES.map(f => f.light);
+      W.ticks.push(t => { U.phTime.value = t % 3600; U.phFires.value.forEach((v, i) => { v.w = base[i] * (1 + 0.09 * Math.sin(t * 9.1 + i * 2) + 0.07 * Math.sin(t * 15.7 + i) + 0.05 * Math.sin(t * 23.3 + i * 5)); }); });
+      (W.nightMats = W.nightMats || []).push({ mat: U.phNight, prop: 'value', on: 1, day: 0 });
+      return U;
+    }
+const LA_PH_VERT = `#include <project_vertex>
+	vPh = ( mat3( modelMatrix ) * transformed + ( modelMatrix[ 3 ].xyz - phPlace ) ) / 1.6; vPhN = mat3( modelMatrix ) * objectNormal; vPhEye = ( cameraPosition - phPlace ) / 1.6;`;
+const LA_PH_VARY = 'varying vec3 vPh; varying vec3 vPhN; varying vec3 vPhEye;\nuniform vec3 phPlace;\n';
+// One look put on a material, after what it already does; put: [place in the shader, text]
+function laPhPatch(W, mat, id, head, put) {
+      const U = laPhUniforms(W), was = mat.onBeforeCompile, key = mat.customProgramCacheKey;
+      mat.onBeforeCompile = function (sh, r) {
+        if (was) was.call(this, sh, r);
+        Object.assign(sh.uniforms, U);
+        sh.vertexShader = LA_PH_VARY + sh.vertexShader.replace('#include <project_vertex>', LA_PH_VERT);
+        sh.fragmentShader = LA_PH_VARY + sh.fragmentShader.replace('#include <common>', '#include <common>\n' + head);
+        for (const [at, text] of put) sh.fragmentShader = sh.fragmentShader.replace(at, text);
+      };
+      const old = Object.prototype.hasOwnProperty.call(mat, 'customProgramCacheKey') ? key.call(mat) : ''; mat.customProgramCacheKey = () => old + '|ph-' + id;
+      mat.userData.laNoShare = true;
+      return mat;
+    }
+
+// --- The light of the flames on what stands round them ---
+const LA_PH_WARM_HEAD = 'uniform vec4 phFires[ 3 ];\n';
+const LA_PH_WARM = `#include <lights_fragment_end>
+	{ vec3 phN = normalize( vPhN ); for ( int i = 0; i < 3; i ++ ) { vec3 l = phFires[ i ].xyz - vPh; float d = length( l ); if ( d < 6.0 ) totalEmissiveRadiance += diffuseColor.rgb * vec3( 1.0, 0.42, 0.12 ) * phFires[ i ].w * 0.42 * max( 0.0, dot( phN, l / d ) * 0.8 + 0.2 ) / ( 0.35 + d * d ) * ( 1.0 - d / 6.0 ); } }`;
+function laPhWarm(W, mat) { return laPhPatch(W, mat, 'warm', LA_PH_WARM_HEAD, [['#include <lights_fragment_end>', LA_PH_WARM]]); }
+
+// --- The pool ---
+// phWave: how the surface leans at a place (metres), five ripples of 0.3 to 1.6 m crossing each other
+const LA_PH_WATER_HEAD = `uniform float phTime; uniform float phNight; uniform vec3 phLamps[ 5 ];
+vec2 phWave( vec2 p ) { float t = phTime; vec2 g = vec2( 0.0 );
+	g += vec2( 0.8, 0.6 ) * 0.030 * cos( dot( p, vec2( 0.8, 0.6 ) ) * 4.1 + t * 1.5 ); g += vec2( -0.5, 0.87 ) * 0.032 * cos( dot( p, vec2( -0.5, 0.87 ) ) * 6.3 + t * 1.9 + 1.0 );
+	g += vec2( 0.28, -0.96 ) * 0.030 * cos( dot( p, vec2( 0.28, -0.96 ) ) * 9.7 + t * 2.4 + 2.0 ); g += vec2( -0.93, -0.37 ) * 0.026 * cos( dot( p, vec2( -0.93, -0.37 ) ) * 14.0 + t * 2.9 ); g += vec2( 0.62, 0.78 ) * 0.022 * cos( dot( p, vec2( 0.62, 0.78 ) ) * 20.0 - t * 3.5 );
+	return g; }
+`;
+const LA_PH_TILE_HEAD = LA_PH_WATER_HEAD + `vec3 phQ; float phDeep;
+float phHash( vec2 p ) { p = fract( p * vec2( 0.1031, 0.1130 ) + 0.07 ); p += dot( p, p.yx + 33.33 ); return fract( ( p.x + p.y ) * p.x * 7.31 ); }
+float phNet( vec2 p ) { // the net of light under small waves
+	p = mod( p * 3.7, 6.2831853 ) - 250.0; vec2 i = p; float c = 1.0;
+	for ( int n = 0; n < 4; n ++ ) { float t = phTime * 0.55 * ( 1.0 - 3.5 / float( n + 1 ) ); i = p + vec2( cos( t - i.x ) + sin( t + i.y ), sin( t - i.y ) + cos( t + i.x ) ); c += 1.0 / length( vec2( p.x / ( sin( i.x + t ) / 0.005 ), p.y / ( cos( i.y + t ) / 0.005 ) ) ); }
+	c = 1.17 - pow( c / 4.0, 1.4 ); return min( 1.6, pow( abs( c ), 8.0 ) ); }
+`;
+const LA_PH_TILE_MAP = `{
+	vec3 q = vPh, an = abs( normalize( vPhN ) ), v = normalize( vPhEye - vPh ); phDeep = max( 0.0, ${LA_PH_WATER_Y.toFixed(2)} - vPh.y );
+	if ( v.y > 0.03 && phDeep > 0.0 ) { vec2 g = phWave( vPh.xz + v.xz * min( phDeep / v.y, 6.0 ) ); q += vec3( g.x, ( g.x + g.y ) * 0.5, g.y ) * min( phDeep / max( v.y, 0.35 ), 2.5 ) * 0.33; }
+	phQ = q; bool flat_ = an.y > 0.5;
+	vec2 p = ( flat_ ? q.xz : an.x > an.z ? q.zy : q.xy ) / 0.025, w = max( fwidth( p ), vec2( 1e-4 ) ), c = floor( p ), e = 0.5 - abs( fract( p ) - 0.5 );
+	float far_ = smoothstep( 0.35, 1.1, max( w.x, w.y ) ), h = phHash( c ), h2 = phHash( c.yx + 19.0 );
+	vec3 tile = mix( vec3( 0.075, 0.34, 0.42 ), vec3( 0.20, 0.55, 0.60 ), h ); if ( h2 > 0.86 ) tile = vec3( 0.035, 0.20, 0.33 ); else if ( h2 < 0.08 ) tile = vec3( 0.42, 0.68, 0.70 );
+	tile = mix( tile, vec3( 0.134, 0.424, 0.484 ), far_ ); // (tiles smaller than a pixel: their average)
+	float dark = 0.0; if ( ! flat_ && vPh.y > -0.32 ) dark = 1.0; // the band at the waterline, and the edge of every step
+	if ( flat_ && vPh.x < -4.9 && vPh.z < 5.85 && vPh.y > -1.5 ) { float s = ( q.z - 4.5 ) / 0.32; s = q.z < 4.5 ? ( 4.5 - q.z ) : fract( 1.0 - s ) * 0.32; if ( s < 0.055 ) dark = 1.0; }
+	tile = mix( tile, mix( vec3( 0.012, 0.060, 0.145 ), vec3( 0.03, 0.13, 0.26 ), mix( h, 0.5, far_ ) ), dark );
+	vec2 j = clamp( ( 0.045 + w * 0.5 - e ) / w, vec2( 0.0 ), min( vec2( 1.0 ), 0.09 / w ) ); float grout = mix( max( j.x, j.y ), 0.17, far_ );
+	tile *= 1.0 + 0.05 * ( phHash( floor( p / 12.0 ) ) - 0.5 );
+	diffuseColor.rgb = mix( tile, vec3( 0.46, 0.52, 0.52 ), grout );
+	if ( phDeep > 0.0 ) { float way = phDeep / max( v.y, 0.62 ) + phDeep; diffuseColor.rgb = mix( vec3( 0.03, 0.33, 0.44 ), diffuseColor.rgb, exp( -0.13 * way ) ) * exp( - way * vec3( 0.22, 0.03, 0.015 ) ); }
+}`;
+const LA_PH_TILE_LIGHT = `#include <lights_fragment_end>
+	{ vec3 n = normalize( vPhN ); float deep = smoothstep( 0.0, 0.5, phDeep ), net = phDeep > 0.0 ? phNet( phQ.xz + phQ.y * 0.35 ) : 0.0;
+	reflectedLight.directDiffuse *= mix( 1.0, 0.72 + 2.6 * net, deep );
+	float glow = 0.0; for ( int i = 0; i < 5; i ++ ) { vec3 l = phLamps[ i ] - vPh; float d = length( l ); if ( d < 6.0 && ( i < 4 ) == ( vPh.z < 15.8 ) ) glow += ( 0.35 + 0.65 * max( 0.0, dot( n, l / d ) ) ) * ( 0.35 + 0.65 * max( 0.0, l.x / d ) ) / ( 0.9 + d * d ) * ( 1.0 - d / 6.0 ); }
+	totalEmissiveRadiance += phNight * ( diffuseColor.rgb * vec3( 0.80, 0.97, 1.0 ) * min( glow, 1.1 ) * ( 1.35 + 0.5 * net * deep ) + diffuseColor.rgb * 0.05 ); }`;
+function laPhMosaic(W) {
+      const m = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.16, metalness: 0 });
+      Object.assign(m.userData, { finish: 'mosaic', keepLook: true, lookWear: true, lookWeather: 'none (under water)' });
+      return laPhPatch(W, m, 'mosaic', LA_PH_TILE_HEAD, [['#include <map_fragment>', LA_PH_TILE_MAP], ['#include <lights_fragment_end>', LA_PH_TILE_LIGHT]]);
+    }
+// The water: from above as clear as it is, and only as much of it as it mirrors; from the side, through the clear walls, a pale blue body
+const LA_PH_WATER_NORMAL = `#include <normal_fragment_maps>
+	bool phTop = vPhN.y > 0.5; if ( phTop ) { vec2 g = phWave( vPh.xz ) * ( 1.0 - smoothstep( 0.05, 0.3, max( fwidth( vPh.x ), fwidth( vPh.z ) ) ) * 0.8 ); normal = normalize( ( viewMatrix * vec4( - g.x, 1.0, - g.y, 0.0 ) ).xyz ); }`;
+const LA_PH_WATER_OUT = `{ float body = phTop ? 0.07 : 0.26; vec3 mirror = reflectedLight.directSpecular + reflectedLight.indirectSpecular, own = outgoingLight - mirror + ( phTop ? 0.25 : 1.0 ) * phNight * vec3( 0.02, 0.16, 0.20 );
+	mirror = min( mirror, vec3( 3.0 ) ); float a = clamp( body + max( mirror.r, max( mirror.g, mirror.b ) ), 0.0, 1.0 ); outgoingLight = ( own * body + mirror ) / a; diffuseColor.a = a; }
+	#include <opaque_fragment>`;
+function laPhWater(W) {
+      const m = new THREE.MeshPhysicalMaterial({ color: 0x3f9fb8, roughness: 0.05, metalness: 0, ior: 1.333, envMapIntensity: 1.1, transparent: true, depthWrite: false });
+      Object.assign(m.userData, { finish: 'water', keepLook: true, lookWear: true, lookWeather: 'none (water)' });
+      return laPhPatch(W, m, 'water', LA_PH_WATER_HEAD, [['#include <normal_fragment_maps>', LA_PH_WATER_NORMAL], ['#include <opaque_fragment>', LA_PH_WATER_OUT]]);
+    }
+
+// --- The gas flames: a box of air over each burner, looked through in 20 steps ---
+const LA_PH_FLAME_VERT = 'varying vec3 vAt; varying vec3 vEye; uniform vec3 size;\nvoid main() { vAt = position; vEye = ( inverse( modelMatrix ) * vec4( cameraPosition, 1.0 ) ).xyz; gl_Position = projectionMatrix * modelViewMatrix * vec4( position, 1.0 ); }';
+const LA_PH_FLAME_FRAG = `varying vec3 vAt; varying vec3 vEye; uniform vec3 size; uniform vec4 burner; uniform float phTime; uniform sampler2D air;
+vec4 flame( vec3 p ) { // light and how thick, at a place in the air (metres; y from the stones)
+	float t = phTime, u = p.y / burner.z; if ( u < 0.0 || u > 1.25 ) return vec4( 0.0 );
+	vec4 n1 = texture2D( air, vec2( p.x * 0.62 + p.z * 0.41 + burner.w, p.y * 0.36 - t * 0.21 ) ), n2 = texture2D( air, vec2( p.z * 0.9 - p.x * 1.15 + 0.3, p.y * 0.75 - t * 0.47 + burner.w ) );
+	p.x += ( ( n1.r - 0.5 ) * 0.34 + ( n2.r - 0.5 ) * 0.13 ) * u; p.z += ( ( n1.g - 0.5 ) * 0.24 + ( n2.g - 0.5 ) * 0.10 ) * u;
+	float tongue = texture2D( air, vec2( p.x * 0.75 + burner.w, p.z * 0.75 + t * 0.045 ) ).g * 0.65 + texture2D( air, vec2( p.x * 1.9 - t * 0.03, p.z * 1.9 + burner.w ) ).b * 0.35;
+	float edge = burner.x == burner.y ? 1.0 - length( p.xz ) / burner.x : min( ( burner.x - abs( p.x ) ) / 0.14, 1.0 - abs( p.z ) / burner.y );
+	float tall = smoothstep( 0.30, 0.68, tongue ) * ( 0.45 + 0.55 * clamp( edge * 1.6, 0.0, 1.0 ) ) + 0.12, r = u / tall;
+	float d = smoothstep( 0.0, 0.35, edge + 0.12 - r * 0.22 ) * ( 1.0 - smoothstep( 0.55, 1.0, r ) );
+	vec3 c = mix( vec3( 1.0, 0.62, 0.20 ), vec3( 1.0, 0.28, 0.045 ), smoothstep( 0.35, 0.95, r ) ) * ( 0.35 + 0.65 * smoothstep( 0.04, 0.3, u ) );
+	float foot = 1.0 - smoothstep( 0.02, 0.15, u + ( n2.b - 0.5 ) * 0.12 ); c = mix( c, vec3( 0.05, 0.15, 0.62 ) * 0.4, foot );
+	return vec4( c, d * mix( 1.0, 0.28, foot ) ); }
+void main() {
+	vec3 dir = normalize( vAt - vEye ), inv = 1.0 / ( dir + vec3( 1e-5 ) ), a = ( vec3( - size.x, 0.0, - size.z ) - vEye ) * inv, b = ( size - vEye ) * inv; vec3 lo = min( a, b ), hi = max( a, b );
+	float t0 = max( 0.0, max( lo.x, max( lo.y, lo.z ) ) ), t1 = min( hi.x, min( hi.y, hi.z ) ), s = ( t1 - t0 ) / 20.0; vec3 sum = vec3( 0.0 ); float clear_ = 1.0;
+	for ( int i = 0; i < 20; i ++ ) { vec4 f = flame( vEye + dir * ( t0 + s * ( float( i ) + 0.5 ) ) ); float k = 1.0 - exp( - f.a * s * 11.0 ); sum += clear_ * f.rgb * k * 1.5; clear_ *= 1.0 - k * 0.8; }
+	if ( clear_ > 0.996 ) discard;
+	gl_FragColor = vec4( sum, 1.0 - clear_ );
+	#include <tonemapping_fragment>
+	#include <colorspace_fragment>
+}`;
+function laPhFlames(W, G) {
+      const U = laPhUniforms(W);
+      LA_PH_FIRES.forEach((f, i) => {
+        const S = new THREE.Vector3(f.half[0] + 0.12, f.tall * 1.25, f.half[1] + 0.12), geo = new THREE.BoxGeometry(S.x * 2, S.y, S.z * 2); geo.translate(0, S.y / 2, 0);
+        const mat = new THREE.ShaderMaterial({ vertexShader: LA_PH_FLAME_VERT, fragmentShader: LA_PH_FLAME_FRAG, transparent: true, depthWrite: false, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor,
+          uniforms: { size: { value: S }, burner: { value: new THREE.Vector4(f.half[0], f.half[1], f.tall, i * 0.37) }, phTime: U.phTime, air: { value: floorSpots() } } });
+        const o = new THREE.Mesh(geo, mat), q = laPhXZ(f.at[0], f.at[2]); o.name = 'la-ph-flame'; o.position.set(q.x, laM(f.at[1]), q.z); o.scale.setScalar(LA_U); o.castShadow = o.receiveShadow = false;
+        Object.assign(o.userData, { laKeep: true, noShadow: true, solidPass: 'gas flames' }); G.add(o);
+      });
+    }

@@ -2,7 +2,7 @@
 # under the library, bookcases on both levels, the spiral stair, the kitchen with its island, the wine room.
 #   PYTHONPATH=<numpy> blender -b --python tools/blender/penthouse/salon.py   (LOOK=<dir>: pictures)
 # Original work, CC0. Real sizes (est. from common furniture): sofa 2.6 x 0.95, seat 0.44; dining table 4.9 x 1.2 x 0.75; concert-size
-# grand 2.1 x 1.5; counter 0.92; bar stool 0.68. Metres in the P-frame (plib.py). Nodes: salon (level 1), stair, library (level 2), hearth (its fire)
+# grand 2.1 x 1.5; counter 0.92; bar stool 0.68. Metres in the P-frame (plib.py). Nodes: salon (level 1), stair, library (level 2)
 import os, sys, math
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from plib import *
@@ -64,14 +64,7 @@ for a in (-1, 1): slab(S, *sorted((CX + a * .72, CX + a * .69)), .45, 1.32, F0 +
 slab(S, CX - .72, CX + .72, 1.3, 1.62, .6, .72, 'viola')
 for a, b, c, d, e in ((-1.5, -.8, .3, 1.5, .84), (.8, 1.5, .3, 1.5, .84), (-1.5, 1.5, 1.3, 1.5, .84)): slab(S, CX + a, CX + b, c, d, .72, e, 'viola')
 slab(S, CX - 1.6, CX + 1.6, 1.5, 1.57, .72, .95, 'viola'); slab(S, CX - 1.7, CX + 1.7, 0, .3, .72, 1.4, 'viola')
-for i, a in enumerate((.15, -.25, .4, -.1)): kb.cyl(S, .055, .8, CX - .15 + i * .1, .52 + (i % 2) * .09, .5 + (i - 1.5) * .05, M('log'), verts=9, axis='x', ry=a)
-for i in range(7):
-    x = CX - .42 + i * .14; h = (.3, .42, .5, .6, .46, .4, .28)[i]; prof = ((0, .6), (.2, 1), (.45, .8), (.72, .42), (.9, .15), (1, .01)); V, F = [], []
-    for t, q in prof:
-        for a in range(6): c = math.radians(a * 60); V.append((x + .05 * math.sin(i * 2 + t * 3) * t + math.cos(c) * .075 * q, .54 + h * t, .5 + math.sin(c) * .06 * q))
-    for k in range(5):
-        for a in range(6): F.append((k * 6 + a, k * 6 + (a + 1) % 6, k * 6 + 6 + (a + 1) % 6, k * 6 + 6 + a))
-    mesh('hearth', V, F, 'fire')
+lava(S, CX - .6, CX + .6, .4, .66, .45, 150); tube(S, [(CX - .52, .53, .53), (CX + .52, .53, .53)], .011, 'steel', 8)   # (its gas flames: js/lapenthouselook.js)
 vase(CX - 1.2, 1.57, .85, 'greyglass', .06, .14); vase(CX + 1.1, 1.57, .85, 'bronze', .07, .16)
 # --- curtains: folds, full height, on both sides of the tall windows ---
 def curtain(P, ax, at, a, b, y0, y1, k='curtain'):

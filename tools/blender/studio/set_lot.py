@@ -325,24 +325,39 @@ def pier(S, X, s, room):
         S.push(0.95, 0.02, -D + 0.08, ry=PI * 0.42); S.box(0.42, 0, 0, 0.84, 2.1, 0.045, 0x3a4a40, 'satin', b=0.004); S.box(0.42, 1.15, 0.0, 0.5, 0.7, 0.05, 0x9fb4b8, 'glass'); S.rod((0.76, 1.0, 0.02), (0.76, 1.0, 0.07), 0.02, BRASS); S.pop()
     else: S.box(-0.3, 0.04, J - 0.25, 1.0, 0.9, 0.36, 0x7a8a7c, 'baked'); [S.box(-0.6 + 0.3 * k, 0.94, J - 0.25, 0.2, 0.22, 0.24, (KRAFT, 0xc9b28a, 0x9c3b2e)[k], 'baked') for k in range(3)]
     S.pop()
-def globe9(S, x, y, z, r=0.17): S.turn([(0.07, 0), (0.11, 0.05), (0.06, 0.1)], BRONZE, 'metal', x, y, z, 12); S.turn([(0.06, 0.1), (r * 0.8, 0.1 + r * 0.4), (r, 0.1 + r), (r * 0.8, 0.1 + r * 1.6), (0.001, 0.1 + 2 * r)], 0xfff0cf, 'lit', x, y, z, 14, close=False)
+def globe9(S, x, y, z, r=0.17): S.turn([(0.07, 0), (0.11, 0.05), (0.06, 0.1)], BRONZE, 'metal', x, y, z, 12); S.turn([(0.06, 0.1)] + [(r * math.sin(a), 0.1 + r - r * math.cos(a)) for a in [PI * k / 9 for k in range(2, 9)]] + [(0.001, 0.1 + 2 * r)], 0xffc873, 'lit', x, y, z, 30, close=False)
 def ironwork(S, x0, x1, y0, y1, z, step=0.13, bow=None):
     """round bars with a spear on each, two rails; bow: how the top runs"""
     n = max(2, round((x1 - x0) / step)); top = bow or (lambda x: y1)
     for y in (y0 + 0.08, y1 - 0.32): S.box((x0 + x1) / 2, y, z, x1 - x0, 0.045, 0.03, BRONZE, 'metal')
     for i in range(n + 1): x = x0 + (x1 - x0) * i / n; h = top(x); S.rod((x, y0, z), (x, h - 0.1, z), 0.011, BRONZE, 'metal', 4); S.turn([(0.024, h - 0.1), (0.001, h)], BRONZE, 'metal', x, 0, z, 4, close=False)
+def leaf(S, L, top, k):
+    """one fold of an iron leaf, L long from its hinge: close bars with a spear on each under a top rail that runs in the drawn curve, a band of rings under it, a kick plate"""
+    n = round(L / 0.115); m = 7; C = lambda x: top(x) - 0.12
+    [S.box(x, 0.06, 0, 0.055, C(x) - 0.02, 0.055, BRONZE, 'metal') for x in (0.03, L - 0.03)]; [S.box(L / 2, y, 0, L, 0.05, 0.035, BRONZE, 'metal') for y in (0.1, 0.62, 1.55)]
+    for y9 in (0.0, -0.24): [S.rod((L * i / m, C(L * i / m) + y9, 0), (L * (i + 1) / m, C(L * (i + 1) / m) + y9, 0), 0.024, BRONZE, 'metal', 5) for i in range(m)]
+    for i in range(1, n): x = L * i / n; S.box(x, 0.12, 0, 0.018, C(x) - 0.12, 0.018, BRONZE, 'metal'); S.turn([(0.026, C(x) + 0.0), (0.03, C(x) + 0.05), (0.001, C(x) + 0.15)], BRONZE, 'metal', x, 0, 0, 4, close=False); i % 2 and S.box(x + L / n / 2, 0.12, 0, 0.014, 0.52, 0.014, BRONZE, 'metal')
+    for i in range(n // 2):   # (the rings between the two curved rails, and in the band under the bars' middle)
+        x = L * (2 * i + 1) / n + L / n / 2; y = C(x) - 0.12; P = [(x + 0.085 * math.cos(q * PI / 4), y + 0.085 * math.sin(q * PI / 4), 0) for q in range(9)]; x < L - 0.06 and [S.rod(a, b, 0.008, BRONZE, 'metal', 4) for a, b in zip(P, P[1:])]
+class Gate(Street):
+    """few meshes: what is painted or of stone, what has its own light, glass"""
+    def put(self, vs, fs, c, k='matte', smooth=False): Street.put(self, vs, fs, c, {'satin': 'matte', 'metal': 'matte', 'glow': 'baked', 'lit': 'baked', 'glass': 'pane'}.get(k, k), smooth)
 def gate():
-    S = Street(51); S.rest = 1.0; X = 4.05   # (between the piers 5.7 clear, as it was)
-    pier(S, -X, 1, False); pier(S, X, -1, True); [globe9(S, s * (X + q * 0.0), 5.42, -0.18, 0.2) for s in (-1, 1) for q in (0,)]
-    S.box(0, 4.72, -0.18, 2 * X - 2.36, 0.2, 0.86, STONE2, b=0.03); S.box(0, 4.92, -0.18, 2 * X - 2.3, 0.12, 1.06, STONE, b=0.03); S.box(0, 5.04, -0.18, 5.0, 0.1, 0.8, STONE2, b=0.02)
-    S.box(0, 5.12, -0.17, 5.7, 0.58, 0.05, BRONZE, 'satin', b=0.01)   # (or the letters of both sides are seen through each other)
-    S.text('THE STUDIO LOT', 0, 5.14, 0.02, 0.5, 0xf4d999, 'lit', 0.09, fat=0.004); S.push(0, 0, -0.36, PI); S.text('THE STUDIO LOT', 0, 5.14, 0.02, 0.5, 0xf4d999, 'lit', 0.09, fat=0.004); S.pop()
-    for s in (-1, 1):   # (its two leaves, each folded in the middle, back behind the piers: the guard's door stays free)
-        for k, z in enumerate((-1.06, -1.16)): S.push(s * 2.86, 0, z, ry=0 if s > 0 else PI); ironwork(S, 0.05, 1.3, 0.08, 2.4, 0, 0.14, lambda x: (2.3 + 0.3 * (1 - x / 1.3) ** 2) if k == 0 else 2.3 - 0.0 * x); [S.box(x, 0.08, 0, 0.05, 2.3, 0.05, BRONZE, 'metal') for x in (0.03, 1.32)]; S.pop()
+    S = Gate(51); S.rest = 1.0; X = 4.05   # (between the piers 5.7 clear, as it was)
+    pier(S, -X, 1, False); pier(S, X, -1, True); [globe9(S, s * X, 5.42, -0.18, 0.27) for s in (-1, 1)]
+    S.box(0, 4.72, -0.18, 2 * X - 2.36, 0.2, 0.86, STONE2, b=0.03); S.box(0, 4.92, -0.18, 2 * X - 2.3, 0.12, 1.06, STONE, b=0.03); S.box(0, 5.04, -0.18, 5.7, 0.1, 0.8, STONE2, b=0.02)
+    # the name before a dark board on both sides, so that it is read before the sky and before the stages' own names alike
+    S.box(0, 5.14, -0.17, 5.9, 0.86, 0.07, BRONZE, 'satin', b=0.01); [S.box(0, y, -0.17, 6.0, 0.05, 0.12, 0xb59a5e, 'satin') for y in (5.13, 5.98)]; [S.box(q * 2.97, 5.13, -0.17, 0.06, 0.9, 0.12, 0xb59a5e, 'satin') for q in (-1, 1)]
+    for t in (0, 1): S.push(0, 0, -0.36 * t + 0.01, PI * t); S.text('THE STUDIO LOT', 0, 5.34, 0.02 - 0.155 * (1 - t) - 0.16 * t, 0.47, 0xf4d999, 'lit', 0.09, fat=0.006); S.pop()
+    # its two leaves, each folded in the middle, drawn back behind the piers and standing open to the lot: the drive, the guard's door and his ways stay free
+    for s in (-1, 1):
+        a, b = 0.52, 0.30; L = 1.32; hx, hz = 3.08, -1.2; curve = lambda x: 2.95 - 0.62 * (1 - math.cos(PI * min(1, x / (2 * L)))) / 2 - 0.0
+        S.push(s * hx, 0, hz, PI / 2 - s * a); leaf(S, L, curve, 0); S.pop(); ex, ez = s * (hx + L * math.sin(a)), hz - L * math.cos(a)
+        S.push(ex + s * 0.05, 0, ez, -PI / 2 + s * b * -1); leaf(S, L, lambda x: curve(L + x), 1); S.pop()
     S.export('lot-gate')
 def rail():
-    S = Street(52); L = 4.0   # (one bay: the post at its left end, a low wall, the ironwork)
-    S.box(0, 0, 0, 0.46, 2.35, 0.46, STONE, b=0.02); S.box(0, 0, 0, 0.56, 0.4, 0.56, STONE2, b=0.02); S.box(0, 2.35, 0, 0.6, 0.12, 0.6, STONE2, b=0.02); globe9(S, 0, 2.47, 0); S.box(L / 2, 0, 0, L - 0.46, 0.55, 0.26, STONE, b=0.02); S.box(L / 2, 0.55, 0, L - 0.46, 0.08, 0.34, STONE2, b=0.015); ironwork(S, 0.3, L - 0.3, 0.63, 2.25, 0)
+    S = Gate(52); S.rest = 1.0; L = 4.0   # (one bay: the post at its left end, a low wall, the ironwork)
+    S.box(0, 0, 0, 0.46, 2.35, 0.46, STONE, b=0.02); S.box(0, 0, 0, 0.56, 0.4, 0.56, STONE2, b=0.02); S.box(0, 2.35, 0, 0.6, 0.12, 0.6, STONE2, b=0.02); globe9(S, 0, 2.47, 0, 0.2); S.box(L / 2, 0, 0, L - 0.46, 0.55, 0.26, STONE, b=0.02); S.box(L / 2, 0.55, 0, L - 0.46, 0.08, 0.34, STONE2, b=0.015); ironwork(S, 0.3, L - 0.3, 0.63, 2.25, 0)
     S.export('lot-rail')
 
 

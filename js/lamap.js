@@ -537,6 +537,7 @@ function* laBuildWorldSteps() {
       yield;
       yield* laDressAllSteps(W);
       if (typeof laFrRooms === 'function') try { yield* laFrRooms(W); } catch (e) { console.warn('LA rooms', e); }   // (the shops lit from inside, js/lafronts.js)
+      if (typeof laLotLight === 'function') try { laLotLight(W); } catch (e) { console.warn('LA lot light', e); }   // (the studio's walls in the shade, js/lastudiolot.js)
       try { yield* laSolidPieces(W); } catch (e) { console.warn('LA solid pieces', e); }
       try { yield* laTownJoin(W); } catch (e) { console.warn('LA town join', e); }
       // the waves he rides, south of the pier (js/lasurf.js); last, so that nobody settles, joins or measures them: their shape is made on the graphics card

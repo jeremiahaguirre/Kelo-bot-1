@@ -2,12 +2,12 @@
 with their gables, the yard's trucks, lamps, towers and cases. Metres, y up, the origin on the ground in the middle of a building's front, the building at -z.
 Front: stands always; Roof: goes with the building's roof when one looks in from above. Surfaces: wall = the game's plaster over the painted colour, satin = everything painted or of
 steel, window = glass lit from behind after dark, night = lamps, wash = their light on the wall (black = none), baked = the upper floor's rooms.
-blender -b -P set_fronts.py -- [casting stage1 stage2 stage3 yard truck]"""
+blender -b -P set_fronts.py -- [casting stage1 stage2 stage3 yard truck gear]"""
 import math, os, sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from set_street import Street
 from lot_lib import *
-U = 1.6; WARMW, TRIM, SOOT, BRZ = 0xeadfc6, 0xd9c8a6, 0x8f7c62, 0x33302c
+U = 1.6; WARMW, TRIM, SOOT, BRZ = 0xeadfc6, 0xd9cdb4, 0x8f7c62, 0x33302c
 
 
 def noise(a, b): return 0.5 + 0.25 * math.sin(a * 1.7 + 1.3 * math.sin(b * 0.6)) + 0.25 * math.sin(a * 4.1 + b * 0.9 + 2)
@@ -40,8 +40,8 @@ class Front(Street):
         for q in (0, *m, 1): self.box((x0 + x1) / 2, y0 + (y1 - y0 - 0.06) * q, z, x1 - x0, 0.06, 0.055, BRZ, 'satin')
     def wash(self, x, y, z, w0, w1, h, c=0xffc777):
         """a lamp's light down a wall: bright under it, gone at the edges"""
-        n, m = 10, 8; V = [(x + (w0 + (w1 - w0) * j / m) * (i / n - 0.5), y - h * j / m, z) for j in range(m + 1) for i in range(n + 1)]
-        def col(px, py, pz): t = (y - py) / h; w = w0 + (w1 - w0) * t; s = abs(px - x) / (w / 2 + 1e-6); return mix(0, c, max(0.0, 1 - s * s) * max(0.0, 1 - t) ** 1.3 * min(1.0, 0.35 + t * 5))
+        n, m = 16, 14; V = [(x + (w0 + (w1 - w0) * j / m) * (i / n - 0.5), y - h * j / m, z) for j in range(m + 1) for i in range(n + 1)]
+        def col(px, py, pz): t = (y - py) / h; w = w0 + (w1 - w0) * t; s = abs(px - x) / (w / 2 + 1e-6); return mix(0, c, max(0.0, 1 - s * s) ** 2.2 * max(0.0, 1 - t) ** 1.6 * (lambda q: q * q * (3 - 2 * q))(min(1.0, t * 5)))   # (soft at all four edges)
         self.put(V, [(j * (n + 1) + i, (j + 1) * (n + 1) + i, (j + 1) * (n + 1) + i + 1, j * (n + 1) + i + 1) for j in range(m) for i in range(n)], col, 'wash', True)
     def packlamp(self, x, y, z, s=1.0): self.box(x, y + 0.1 * s, z + 0.12 * s, 0.62 * s, 0.13 * s, 0.34 * s, BRZ, 'satin', rx=0.25); self.box(x, y + 0.03 * s, z + 0.16 * s, 0.5 * s, 0.06 * s, 0.24 * s, 0xffffff, 'night', rx=0.25); self.box(x, y + 0.02, z + 0.02, 0.2 * s, 0.24 * s, 0.05, BRZ, 'satin')
     def pipe(self, pts, r=0.09, c=0x9a8d78):
@@ -62,20 +62,26 @@ def casting():
         # planting under every window: a box of the same plaster, low green in it
         S.box((a + b) / 2, 0, 0.32, b - a - 0.2, 0.5, 0.6, [wall] * 6, 'wall'); S.box((a + b) / 2, 0.44, 0.32, b - a - 0.36, 0.05, 0.44, 0x4a3a2a, 'satin')
         n = int((b - a) / 0.34)
-        for k in range(n): S.leaves(a + 0.3 + (b - a - 0.6) * k / (n - 1), 0.68 + 0.06 * (k % 3), 0.32, 0.27, 0.24 + 0.05 * (k % 2), 0.25, 17, (0x4f7a3a, 0x6a944a, 0x3f6a34), 0.12, **({'flowers': (0xd9674a, 0xf3c63a)} if k % 4 == 1 else {}))
+        for k in range(n): S.leaves(a + 0.3 + (b - a - 0.6) * k / (n - 1), 0.68 + 0.06 * (k % 3), 0.32, 0.27, 0.24 + 0.05 * (k % 2), 0.25, 9, (0x4f7a3a, 0x6a944a, 0x3f6a34), 0.16, **({'flowers': (0xd9674a, 0xf3c63a)} if k % 4 == 1 else {}))
     # the entrance: two piers the whole height, the door under its canopy, a light over it; left of it the stepped tower
     S.box(0, 2.13, -0.16, 1.88, 0.07, 0.08, BRZ, 'satin'); S.quad((dr[0], 2.2, -0.18), (dr[1], 2.2, -0.18), (dr[1], 2.95, -0.18), (dr[0], 2.95, -0.18), 0xffffff, 'window'); [S.box(q, 2.2, -0.16, 0.05, 0.75, 0.06, BRZ, 'satin') for q in (-0.92, -0.31, 0.31, 0.92)]
     for s in (-1, 1): S.box(s * 1.02, 0, -0.05, 0.14, 2.95, 0.32, BRZ, 'satin')
     S.box(0, 3.06, 0.95, 4.6, 0.2, 1.9, TRIM, 'wall'); S.box(0, 3.26, 0.9, 4.2, 0.1, 1.7, 0xf0e6d0, 'wall'); S.box(0, 3.045, 0.95, 1.7, 0.02, 0.5, 0xffffff, 'night'); S.box(0, 3.1, 1.905, 4.62, 0.05, 0.02, BRZ, 'satin')
     S.text('CASTING & PRODUCTION', 0, 3.4, 1.62, 0.3, 0xffffff, 'night', 0.05, fat=0.003)
     for x in (-1.9, 1.9): S.box(x, 1.95, 0.06, 0.16, 0.5, 0.1, BRZ, 'satin'); S.box(x, 2.0, 0.14, 0.11, 0.4, 0.1, 0xffffff, 'night'); S.wash(x, 2.0, 0.06, 0.3, 1.3, 1.7)
-    # the string course between the storeys and a dark foot; the back of the ground floor: windows with their blinds down, the offices lit behind them
+    # the string course between the storeys and a dark foot; the ground floor's sides and back in the same plaster, over the shell's own wall; windows with
+    # their blinds down, the offices lit behind them (each as bright as its room is), the door for deliveries with its lamp
     for a, b in ((-HW, dr[0] - 0.15), (dr[1] + 0.15, HW)): S.box((a + b) / 2, 0, 0.02, b - a, 0.3, 0.08, 0xb3a285, 'wall')
-    def blind(x, w, y0=0.95, y1=2.75):
-        S.box(x, y0, 0.0, w, y1 - y0, 0.05, 0xffffff, 'window'); S.pane(x - w / 2, x + w / 2, y0, y1, 0.05, BRZ, (4, 2), 0.06, 'satin'); [S.box(x, y0 + 0.03 + 0.15 * k, 0.03, w - 0.1, 0.014, 0.01, 0xb09a72, 'satin') for k in range(int((y1 - y0) / 0.15))]
-        S.box(x, y0 - 0.12, 0.06, w + 0.3, 0.12, 0.2, TRIM, 'wall')
-    S.push(0, 0, -D, PI); [blind(x, 3.2) for x in (-20.0, -13.6, -7.2, 0.0, 7.2, 13.6, 20.0) if abs(x + 24.05 * 0.16) > 2.4]; S.pop()
-    for s in (-1, 1): S.push(s * HW, 0, -D / 2, s * PI / 2); [blind(x, 4.4) for x in (-4.2, 4.2)]; S.pop()
+    def blind(x, w, on, y0=0.95, y1=2.75):
+        n = 9; slat = lambda px, py, pz: mix(0, mix(0xffb75e, 0xfff0d0, min(1, on)), 0.10 + 0.62 * on * (0.55 + 0.45 * (py - y0) / (y1 - y0)))
+        for k in range(n): h = (y1 - y0) / n; y = y0 + h * k; S.put([(x - w / 2, y, 0.012), (x + w / 2, y, 0.012), (x + w / 2, y + h, 0.03), (x - w / 2, y + h, 0.03)], [(0, 1, 2, 3)], slat, 'baked')
+        [S.box(x - w / 2 + w * q / 4, y0, 0.05, 0.06, y1 - y0, 0.06, BRZ, 'satin') for q in range(5)] + [S.box(x, y, 0.05, w, 0.05, 0.055, BRZ, 'satin') for y in (y0, (y0 + y1) / 2, y1 - 0.05)]
+        S.box(x, y0 - 0.12, 0.08, w + 0.3, 0.12, 0.2, TRIM, 'wall')
+    DK = -3.85
+    S.push(0, 0, -D - 0.06, PI); S.face(-HW - 0.06, HW + 0.06, 0, F2, 0.0, wall, step=1.2); S.box(0, 0, 0.02, 2 * HW + 0.12, 0.3, 0.08, 0xb3a285, 'wall')
+    [blind(x, 3.2, on) for x, on in ((-20.0, 0.9), (-13.6, 0.12), (-7.6, 0.7), (0.0, 1.0), (7.2, 0.3), (13.6, 0.85), (20.0, 0.1))]
+    S.box(DK, 0, 0.03, 1.12, 2.24, 0.06, BRZ, 'satin'); S.box(DK, 0.02, 0.05, 0.96, 2.14, 0.06, 0x66705f, 'satin'); S.box(DK + 0.36, 1.0, 0.1, 0.13, 0.03, 0.06, 0x9aa0a4, 'satin'); S.packlamp(DK, 2.4, 0.03, 0.7); S.wash(DK, 2.4, 0.05, 0.8, 2.2, 2.3); S.pop()
+    for s in (-1, 1): S.push(s * (HW + 0.06), 0, -D / 2, s * PI / 2); S.face(-D / 2 - 0.06, D / 2, 0, F2, 0.0, wall, step=1.2); S.box(0, 0, 0.02, D, 0.3, 0.08, 0xb3a285, 'wall'); [blind(x, 4.4, on) for x, on in ((-4.2, (0.85, 0.3)[s > 0]), (4.2, (0.15, 1.0)[s > 0]))]; S.pop()
 
     # ------ the upper storey
     S.part('Roof')
@@ -104,20 +110,39 @@ def casting():
             if part == 'Roof': S.box(x, top, z / 2 - 0.1, w + 0.14, 0.16, z + 0.34, TRIM, 'wall')
             else: S.box(x, 0, z / 2 - 0.08, w + 0.12, 0.42, z + 0.24, 0xb3a285, 'wall')
     S.part('Roof'); S.box(-4.3, T2 + 0.5, -1.0, 2.6, 1.3, 1.9, 0xf0e6d0, 'wall'); S.box(-4.3, T2 + 1.8, -1.0, 2.8, 0.14, 2.1, TRIM, 'wall')
-    # ------ its rooms behind the glass: a corridor in the middle, offices to both sides, ceiling lamps, desks, shelves, blinds half down; nobody goes up there
-    I = Hall(62); I.rest = 0.22; y0 = F2 + 0.35; H2 = 3.25
-    def rows(q, y, w, d, h, k): [q.box(-w / 2 + 0.06 + (i + 0.5) * (w - 0.12) / 7, y, 0.0, (w - 0.2) / 7 * (0.96 if (i + k) % 3 else 0.6), h * (0.62 + 0.09 * ((i * 5 + k) % 4)), d * 0.7, (0x7a2f2a, 0x2f4f6a, 0xc9b28a, 0x4a6a4a, 0x8a6a3a)[(i * 2 + k) % 5]) for i in range(7)]   # (books by the block: seen from the street)
-    def room(x0, x1, w, c, seed):
+    # ------ its rooms behind the glass, as much of them as the street sees through a window over its head: walls and ceiling with the lamps' light on them, a high shelf,
+    # a film poster, a plant, the blind part way down. Nobody goes up there. on: how brightly each is lit; some are dark, somebody works late in others
+    I = Hall(62); I.rest = 0.07; I.GRID = 9; y0 = F2 + 0.35; H2 = 3.25
+    def grid(a, b, c0, d, nx, ny, c):   # (a wall from corner a: along b, up d)
+        V = [[a[q] + (b[q] - a[q]) * i / nx + (d[q] - a[q]) * j / ny for q in range(3)] for j in range(ny + 1) for i in range(nx + 1)]
+        I.put(V, [(j * (nx + 1) + i, j * (nx + 1) + i + 1, (j + 1) * (nx + 1) + i + 1, (j + 1) * (nx + 1) + i) for j in range(ny) for i in range(nx)], c, 'baked', True)
+    def room(x0, x1, w, c, seed, on):
         """a room 5.6 m deep behind the front (w = 1) or the back wall (-1)"""
-        I.push(0, y0, 0 if w > 0 else -D, 0 if w > 0 else PI); a, b = (x0, x1) if w > 0 else (-x1, -x0); m = (a + b) / 2; Z = -5.6
-        I.floor(a, b, Z, -0.3, (0x8a6a48, 0x7a5c3e)[seed % 2], 1.3, 0); I.quad((a, 0, Z), (b, 0, Z), (b, H2, Z), (a, H2, Z), c); I.quad((a, 0, -0.3), (a, 0, Z), (a, H2, Z), (a, H2, -0.3), mix(c, WHITE, 0.3)); I.quad((b, 0, Z), (b, 0, -0.3), (b, H2, -0.3), (b, H2, Z), mix(c, WHITE, 0.3)); I.quad((a, H2, Z), (b, H2, Z), (b, H2, -0.3), (a, H2, -0.3), CREAM)
-        for k in range(2): x = a + (b - a) * (0.27 + 0.46 * k); I.turn([(0.2, 0), (0.17, 0.12), (0.03, 0.2)], CREAM, 'satin', x, 2.45, -2.6, 12); I.turn([(0.001, 0), (0.19, 0.005)], 0xfff0cf, 'lit', x, 2.44, -2.6, 12, close=False); I.rod((x, 2.6, -2.6), (x, H2, -2.6), 0.012, DARK, 'satin', 5); p = Vector((x, 2.35 + y0, -2.6 if w > 0 else -D + 2.6)); I.lamps.append((x if w > 0 else -x, p.y, p.z, 0.85, 3.2, True))
-        q = (NAVY, TEAL, RUST, MUST)[seed % 4]; I.shelf(m + 1.0, Z + 0.25, 0, 2.0, 2.2, 0.32, 5, WALNUT, rows); I.desk(m - 0.9, -2.5, 0); I.swivel(m - 0.9, -3.4, 0, q); I.lamp(m - 1.4, 0.74, -2.5, q); I.papers(m - 0.7, 0.74, -2.4, 3); I.cabinet(a + 0.4, Z + 0.4, 0)
-        (I.onesheet(m - 1.2, Z + 0.03, 0, 'STARLIGHT', 'RUN', 0x0b1b33, 0x38bdf8, 0xf1f5f9) if seed % 3 == 0 else I.onesheet(m - 1.2, Z + 0.03, 0, 'DUST AND', 'DAYLIGHT', 0x3b1d0e, 0xfbbf24, 0xffedc0)); I.pop()
+        I.push(0, y0, 0 if w > 0 else -D, 0 if w > 0 else PI); a, b = (x0, x1) if w > 0 else (-x1, -x0); m = (a + b) / 2; Z = -5.6; W2 = mix(c, WHITE, 0.3)
+        grid((a, 0, -0.3), (b, 0, -0.3), 0, (a, 0, Z), 1, 1, (0x8a6a48, 0x7a5c3e)[seed % 2]); grid((a, 0, Z), (b, 0, Z), 0, (a, H2, Z), 7, 4, c); grid((a, 0, -0.3), (a, 0, Z), 0, (a, H2, -0.3), 5, 4, W2); grid((b, 0, Z), (b, 0, -0.3), 0, (b, H2, Z), 5, 4, W2); grid((a, H2, Z), (b, H2, Z), 0, (a, H2, -0.3), 7, 5, CREAM)
+        for k in range(2):
+            x = a + (b - a) * (0.27 + 0.46 * k); lit = on > 0.05
+            I.turn([(0.26, 0), (0.2, 0.14), (0.03, 0.22)], (NAVY, 0x2f5d50, 0x6b3a2a, CREAM)[seed % 4], 'satin', x, 2.45, -2.3, 14); I.turn([(0.001, 0), (0.25, 0.005)], 0xfff0cf if lit else 0x6a6258, 'lit' if lit else 'satin', x, 2.44, -2.3, 14, close=False); I.box(x, 2.6, -2.3, 0.02, H2 - 2.6, 0.02, DARK)
+            if lit: I.lamps.append((x if w > 0 else -x, y0 + 2.35, -2.3 if w > 0 else -D + 2.3, 1.5 * on, 2.6, False))
+        sh = m + (0.9 if seed % 2 else -0.9); I.box(sh, 0, Z + 0.2, 2.0, 2.3, 0.34, WALNUT)   # (a tall shelf, its books by the block)
+        for r in range(4):
+            y = 0.12 + 0.55 * r; I.box(sh, y, Z + 0.375, 1.88, 0.46, 0.004, DARK); [I.box(sh - 0.8 + 0.27 * k, y, Z + 0.4, 0.24, 0.3 + 0.045 * ((k * 5 + r * 3 + seed) % 4), 0.04, (0x7a2f2a, 0x2f4f6a, 0xc9b28a, 0x4a6a4a, 0x8a6a3a)[(k * 2 + r + seed) % 5]) for k in range(7) if (k + r + seed) % 6]
+        px = 2 * m - sh; I.box(px, 1.0, Z + 0.03, 1.02, 1.44, 0.03, DARK); I.box(px, 1.05, Z + 0.05, 0.92, 1.34, 0.01, (0x0b1b33, 0x3b1d0e, 0x4a2370)[seed % 3]); I.push(px + 0.1, 1.95, Z + 0.058, 0, PI / 2); I.turn([(0.24, 0), (0.001, 0.001)], (0x38bdf8, 0xfbbf24, 0xffd1e6)[seed % 3], 'satin', n=16, close=False); I.pop(); I.box(px, 1.12, Z + 0.057, 0.7, 0.16, 0.003, 0xf1f5f9)
+        if seed % 3 == 1: I.turn([(0.17, 0.0), (0.22, 0.42)], RUST, 'satin', b - 0.6, 0, -1.1, 10); [I.put([(b - 0.6, 0.4, -1.1), (b - 0.6 + 0.16 * math.cos(q) - 0.05, 1.1, -1.1 + 0.16 * math.sin(q)), (b - 0.6 + 0.55 * math.cos(q), 1.55 + 0.1 * (k % 3), -1.1 + 0.55 * math.sin(q)), (b - 0.6 + 0.16 * math.cos(q) + 0.05, 1.1, -1.1 + 0.16 * math.sin(q) + 0.05)], [(0, 1, 2, 3), (3, 2, 1, 0)], (0x4f7a3a, 0x3f6a34)[k % 2]) for k in range(9) for q in [k * 0.7]]
+        else: I.box(m + 0.2, 0.72, -2.4, 1.6, 0.05, 0.75, WALNUT); I.box(m, 0.77, -2.4, 0.5, 0.34, 0.05, DARK)
+        I.pop()
     cs = (0xd9c8a6, 0xb9c4b4, 0xd8b592, 0xc7bfae)
-    for i, (a, b) in enumerate(((-HW + 0.3, -17.1), (-17.1, -11.3), (-11.3, -3.4), (-3.4, 3.0), (3.0, 9.8), (9.8, 17.1), (17.1, HW - 0.3))): room(a, b, 1, cs[i % 4], i)
-    for i, (a, b) in enumerate(((-HW + 0.3, -16.6), (-16.6, -10.4), (-10.4, -3.8), (-3.8, 3.8), (3.8, 10.4), (10.4, 16.6), (16.6, HW - 0.3))): room(a, b, -1, cs[(i + 2) % 4], i + 1)
-    P = S.parts['Roof']; [P.__setitem__(k, v) for k, v in I.parts['Set'].items()]; S.shone = I.shone
+    def blinds(a, b, k, on):   # (part way down inside the glass, slats closed: the room's light comes through)
+        h = (0.0, 0.45, 0.8, 1.3)[k % 4]; n = max(1, round(h / 0.09)); h and [S.put([(a, up[1] - 0.09 * (q + 1), -0.36), (b, up[1] - 0.09 * (q + 1), -0.36), (b, up[1] - 0.09 * q, -0.34), (a, up[1] - 0.09 * q, -0.34)], [(0, 1, 2, 3)], mix(0, mix(0xffc98a, CREAM, 0.6), 0.16 + 0.5 * min(1, on)), 'satin') for q in range(n)]
+    litF = (0.95, 0.25, 0.0, 0.8, 1.0, 0.0, 0.6); litB = (0.0, 0.9, 0.5, 1.0, 0.0, 0.85, 0.25)
+    for i, (a, b) in enumerate(((-HW + 0.3, -17.1), (-17.1, -11.3), (-11.3, -3.4), (-3.4, 3.0), (3.0, 9.8), (9.8, 17.1), (17.1, HW - 0.3))): room(a, b, 1, cs[i % 4], i, litF[i])
+    for i, (a, b) in enumerate(((-HW + 0.3, -16.6), (-16.6, -10.4), (-10.4, -3.8), (-3.8, 3.8), (3.8, 10.4), (10.4, 16.6), (16.6, HW - 0.3))): room(a, b, -1, cs[(i + 2) % 4], i + 1, litB[i])
+    P = S.parts['Roof']; S.now = 'Roof'
+    [blinds(a, b, k + 1, litF[(0, 1, 2, 4, 5, 6)[k]]) for k, (a, b) in enumerate(L + R)]
+    for k, v in I.parts['Set'].items():
+        if k in P: n = len(P[k][0]); P[k][0].extend(v[0]); P[k][1].extend([[n + q for q in f] for f in v[1]]); P[k][2].extend(v[2]); P[k][3].extend(v[3])
+        else: P[k] = v
+    S.shone = lambda p, n: I.shone(p, n) if p.y > F2 else 1.0
     # the flat roof's own things are the game's (js/laroofs.js)
     S.export('lot-casting')
 
@@ -131,8 +156,8 @@ def stage(n, wu, door, east):
     S.face(-h, h, 0, H, 0.03, wall, hole, 0.85, deep=0.03)
     # joints of the plaster fields, a thick surround to the door
     for y in (4.1, 8.75): [S.box((a + b) / 2, y, 0.034, b - a, 0.035, 0.05, SOOT, 'satin') for a, b in ((-h, dx0 - 0.8), (dx1 + 0.8, h))] if y < 8 else S.box(0, y, 0.034, W, 0.035, 0.05, SOOT, 'satin')
-    for q, x in ((-1, dx0 - 0.36), (1, dx1 + 0.36)): S.box(x, 0, 0.24, 0.72, DH + 0.72, 0.48, weather(0xd6c5a2, 99, 1.2), 'wall')
-    S.box(door, DH, 0.24, 6.88, 0.72, 0.48, 0xd6c5a2, 'wall'); S.box(door, DH + 0.72, 0.27, 8.6, 0.1, 0.6, TRIM, 'wall')
+    for q, x in ((-1, dx0 - 0.36), (1, dx1 + 0.36)): S.box(x, 0, 0.24, 0.72, DH + 0.72, 0.48, weather(0xd3c8b0, 99, 1.2), 'wall')
+    S.box(door, DH, 0.24, 6.88, 0.72, 0.48, 0xd3c8b0, 'wall'); S.box(door, DH + 0.72, 0.27, 8.6, 0.1, 0.6, TRIM, 'wall')
     # his name over it, a lamp over the name and its light down the wall
     S.text(f'STAGE {n}', door, 9.55, 0.036, 1.45, 0x54402e, 'satin', 0.12, fat=0.012); S.packlamp(door, 12.15, 0.03, 1.5); S.wash(door, 12.1, 0.09, 6.0, 11.0, 4.3)
     # three thick pipes come along the wall, climb round the door and go on; two rise to the eaves
@@ -216,6 +241,29 @@ def truck():
     S.export('lot-truck')
 
 
-ALL = {'casting': casting, 'stage1': lambda: stage(1, 130 * 0.416, 1.25, -1), 'stage2': lambda: stage(2, 127 * 0.416, -1.875, -1), 'stage3': lambda: stage(3, 125 * 0.416, 1.25, 1), 'yard': yard, 'truck': truck}
+def gear():
+    """what stands in the yard behind the gate, off his ways: a camera crane with its counterweights, two lamps on their stands, a cart of cases, folding chairs, cable.
+    8 x 8 m round the origin"""
+    S = Yard(83); S.rest = 1.0; IR, CR = 0x343a40, 0x8f959a
+    # the crane: a low truck on four wheels with its jacks, the post, the arm of box section up to the camera, the weights behind
+    S.push(0.4, 0, -1.2, 0.55); S.box(0, 0.38, 0, 1.3, 0.16, 2.3, IR, b=0.03); [S.push(a * 0.72, 0.3, b * 0.82, 0, 0, PI / 2) or S.turn([(0.16, -0.09), (0.28, -0.09), (0.3, -0.05), (0.3, 0.05), (0.28, 0.09), (0.16, 0.09)], BLACK, 'satin', n=18) or S.turn([(0.15, -0.1), (0.15, 0.1)], CR, 'satin', n=12) or S.pop() for a in (-1, 1) for b in (-1, 1)]
+    [S.box(a * 0.86, 0.36, b * 0.3, 0.5, 0.08, 0.1, CR) or S.rod((a * 1.08, 0.06, b * 0.3), (a * 1.08, 0.5, b * 0.3), 0.03, CR, 'satin', 7) or S.turn([(0.12, 0), (0.12, 0.05)], BLACK, 'satin', a * 1.08, 0, b * 0.3, 12) for a in (-1, 1) for b in (-1, 1)]
+    S.turn([(0.26, 0.54), (0.22, 0.6), (0.16, 0.66), (0.14, 1.75), (0.24, 1.8), (0.24, 1.92)], CR, 'satin', n=18); [S.box(q * 0.2, 1.9, 0, 0.05, 0.42, 0.36, IR, b=0.01) for q in (-1, 1)]
+    S.push(0, 2.16, 0, 0, -0.42)   # (the arm: +z to the camera, up)
+    S.box(0, -0.13, 1.35, 0.24, 0.26, 4.7, 0x55606a, b=0.02); S.box(0, -0.09, 4.9, 0.17, 0.18, 2.6, 0x66717a, b=0.015); [S.box(q * 0.123, -0.02, 0.2 + 0.62 * k, 0.012, 0.04, 0.34, IR) for q in (-1, 1) for k in range(6)]
+    [S.box(0, -0.42 + 0.0 * k, -1.35 - 0.1 * k, 0.62, 0.58, 0.085, (0x3b4046, 0x4a5057)[k % 2], b=0.01) for k in range(6)]; [S.rod((q * 0.12, 0.42, 0.0), (q * 0.06, 0.1, 6.0), 0.012, CR, 'satin', 5) for q in (-1, 1)]; S.rod((0, 0.1, 0.0), (0, 0.44, 0.0), 0.035, CR, 'satin', 6); S.rod((-0.14, 0.42, 0), (0.14, 0.42, 0), 0.02, CR, 'satin', 5)
+    S.push(0, -0.1, 6.2, 0, 0.42); S.rod((0, 0.1, 0), (0, -0.34, 0), 0.05, CR, 'satin', 10); S.box(0, -0.42, 0.0, 0.34, 0.08, 0.34, IR, b=0.01); S.box(0, -0.72, 0.02, 0.2, 0.26, 0.42, 0x23262a, b=0.02); S.push(0, -0.6, 0.23, 0, PI / 2); S.turn([(0.07, 0), (0.075, 0.16), (0.085, 0.18)], BLACK, 'satin', n=14); S.pop(); S.box(0, -0.7, 0.45, 0.26, 0.2, 0.07, BLACK, b=0.006); S.turn([(0.12, 0), (0.12, 0.05)], 0x3a3f45, 'satin', 0.0, -0.44, -0.12, 14); S.pop()
+    S.pop(); S.sandbag(-0.35, 0.55, -0.6, 0.3); S.sandbag(0.3, 0.55, -0.7, 0.1); S.pop()
+    yardlamp(S, -2.6, 1.6, 0.4, 2.7); yardlamp(S, 2.9, 2.4, -0.5, 2.3)
+    for x, z, a, l in ((-2.9, -1.6, 0.25, ((0.8, 0.55, 0.55, 0x26282d), (0.75, 0.4, 0.5, 0x3a4550), (0.6, 0.34, 0.4, 0x4b4f55))), (-1.7, -2.3, -0.1, ((0.9, 0.6, 0.6, 0x32363b), (0.7, 0.4, 0.5, 0x7a4a34)))):
+        y = 0.16; S.box(x, 0.12, z, 1.15, 0.05, 0.75, IRON, ry=a); [S.turn([(0.06, 0), (0.06, 0.05)], BLACK, 'satin', x + q * 0.45, 0.06, z + r * 0.28, 8) for q in (-1, 1) for r in (-1, 1)]
+        for w, h, d, c in l: S.case(x, y, z, a, w, h, d, c); y += h + 0.004
+    for x, z, a in ((2.4, -1.4, -1.2), (2.7, -2.3, -0.9)):   # (folding chairs of canvas and beech)
+        S.push(x, 0, z, a); [S.rod((q * 0.27, 0.02, r * 0.22), (q * 0.27, 0.46, -r * 0.22), 0.016, PINE, 'satin', 6) for q in (-1, 1) for r in (-1, 1)]; [S.box(q * 0.27, 0.62, 0, 0.05, 0.03, 0.46, PINE) or S.box(q * 0.27, 0.45, -0.2, 0.03, 0.46, 0.03, PINE) or S.box(q * 0.27, 0.45, 0.19, 0.03, 0.18, 0.03, PINE) for q in (-1, 1)]; S.box(0, 0.45, 0, 0.54, 0.015, 0.42, 0x23303c); S.box(0, 0.7, -0.2, 0.54, 0.18, 0.012, 0x23303c); S.pop()
+    S.coil(-1.4, 0, 0.6, 0.32, 6); S.coil(1.9, 0, 3.0, 0.3, 5, 0x5a2f1c); S.rope([(-2.6, 0.02, 1.6), (-1.9, 0.02, 1.2), (-1.4, 0.02, 0.9)], 0.018, BLACK, 'satin', 5); S.rope([(2.9, 0.02, 2.4), (2.4, 0.02, 2.9), (1.9, 0.02, 3.0)], 0.018, BLACK, 'satin', 5)
+    S.export('lot-gear')
+
+
+ALL = {'casting': casting, 'stage1': lambda: stage(1, 130 * 0.416, 1.25, -1), 'stage2': lambda: stage(2, 127 * 0.416, -1.875, -1), 'stage3': lambda: stage(3, 125 * 0.416, 1.25, 1), 'yard': yard, 'truck': truck, 'gear': gear}
 if __name__ == '__main__':
     for n in sys.argv[sys.argv.index('--') + 1:] if '--' in sys.argv else ALL: ALL[n]()

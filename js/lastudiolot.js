@@ -22,7 +22,7 @@ function laStreetTick(W) {
       const T = W.streetSets || (W.streetSets = { at: 0, done: false, box: new THREE.Box3(), cut: new THREE.Frustum(), m: new THREE.Matrix4() }), bk = W.studio && W.studio.backlot;
       const now = performance.now();
       if (!bk || now - T.at < 500) return;
-      T.at = now;
+      T.at = now; laBounceTick();
       const c = camera.position, h = indoorTrip.pos; let left = 0;
       for (const R of W.studio.rooms || []) laStudioRoomTick(W, R, c, h);
       if (W.studio.gate) laGateTick(W, W.studio.gate, c, h);
@@ -54,7 +54,8 @@ function laStudioRoomIn(W, R) {
       const rec = laStudioGlbCache.get(R.file);
       if (R.room || !rec || !rec.scene) return R.room || null;
       const g = new THREE.Group(), body = rec.scene.clone(true); g.name = 'la-room-' + R.file.replace(/^room-|\.glb$/g, ''); g.userData.laKeep = true;
-      laSetDress(body, null, !laLowShadows()); body.traverse(o => { if (o.isMesh) o.userData.keloStandIn = true; });   // (one mesh a kind of surface: the follow view must not fade the whole room for one chair)
+      const mats = laSetDress(body, null, !laLowShadows()), U = R.inner.userData.frRoom; if (U) mats.forEach(m => { if (!m.transparent) laFrRoomLit(m, U); });   // (lit by its ceiling's panels, js/lafronts.js: by night one sees the room through its windows)
+      body.traverse(o => { if (o.isMesh) o.userData.keloStandIn = true; });   // (one mesh a kind of surface: the follow view must not fade the whole room for one chair)
       if (R.door) { R.lit = new Set(); body.traverse(o => { if (o.isMesh && o.material.isMeshBasicMaterial) { o.material.color.setScalar(LA_ROOM.level); R.lit.add(o.material); } }); }
       g.add(body); R.inner.add(g); laOnLayers(g);
       if (R.plain) { R.plain.removeFromParent(); laDisposeObject(R.plain); R.plain = null; }
@@ -82,12 +83,56 @@ function laGateTick(W, G, c, h) {
 function laGateIn(W, G) {
       if (G.set) return;
       const [gate, rail] = LA_GATE.files.map(f => laStudioGlbCache.get(f).scene.clone(true)), g = new THREE.Group(), low = laLowShadows(), y = 0.1; g.name = 'la-studio-gate'; g.userData.laKeep = true;
-      laSetDress(gate, null, !low); laSetDress(rail, null, !low); gate.position.set(G.x, y, G.z); g.add(gate);
+      [gate, rail].forEach(b => { const M = [...laSetDress(b, null, !low).values()]; M.forEach(laBounceLit); laPaintedLight(W, M.filter(m => m.isMeshBasicMaterial), 0.85, 0.72, 0.45); }); gate.position.set(G.x, y, G.z); g.add(gate);
       const at = [], m = new THREE.Matrix4(), q = new THREE.Matrix4();
       for (const [a, b, turn] of [[G.x0, G.x - LA_GATE.pier, 0], [G.x1, G.x + LA_GATE.pier, Math.PI]]) { const L = Math.abs(b - a), n = Math.round(L / LA_GATE.bay), s = L / n / LA_GATE.bay; for (let i = 0; i < n; i++) at.push(new THREE.Matrix4().makeRotationY(turn).scale(new THREE.Vector3(LA_U * s, LA_U, LA_U)).setPosition(a + (b - a) * i / n, y, G.z)); }
       rail.scale.setScalar(1); rail.updateMatrixWorld(true);
       rail.traverse(o => { if (!o.isMesh) return; const im = new THREE.InstancedMesh(o.geometry, o.material, at.length); at.forEach((M, i) => im.setMatrixAt(i, m.multiplyMatrices(M, q.copy(o.matrixWorld)))); if (typeof perfInstanceBounds === 'function') perfInstanceBounds(im); im.castShadow = o.castShadow; im.receiveShadow = true; im.userData = { laKeep: true, realModel: true, castLocked: true }; im.name = 'la-studio-rail'; g.add(im); });
       G.parent.add(g); laOnLayers(g); G.plain.removeFromParent(); laDisposeObject(G.plain); G.plain = null; G.set = g;
+    }
+
+// The light the sunlit ground throws back at the walls. By day the game has the sun and the sky's picture; a wall in the shade has the paving before it
+// too, in life the most of its light: without it the stages' fronts, which look north, were nearly black at noon (40 of 255 beside paving of 140). Nothing at
+// night and in rain, nothing on what looks up. For the lot's own outsides alone: a material used elsewhere as well gets a copy (as js/lafronts.js laFrRooms)
+const LA_BOUNCE = { laBounce: { value: new THREE.Color(0, 0, 0) } }, LA_BOUNCE_GROUND = 0.34, laBounced = new WeakSet();   // (how much of the light concrete and pale asphalt give back)
+function laBounceLit(mat) {
+      if (!mat || !mat.isMeshStandardMaterial || laBounced.has(mat)) return mat;
+      const prev = mat.onBeforeCompile, key = mat.customProgramCacheKey, plain = prev === THREE.Material.prototype.onBeforeCompile;
+      mat.onBeforeCompile = function (sh, r) {
+        if (!plain) prev.call(this, sh, r);
+        Object.assign(sh.uniforms, LA_BOUNCE);
+        sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nuniform vec3 laBounce;')
+          .replace('#include <lights_fragment_maps>', '#include <lights_fragment_maps>\n\tirradiance += laBounce * ( 0.5 - 0.5 * dot( normal, viewMatrix[ 1 ].xyz ) );');
+      };
+      mat.customProgramCacheKey = () => (plain ? '' : key.call({ onBeforeCompile: prev })) + '|laBounce';
+      laBounced.add(mat); mat.needsUpdate = true;
+      return mat;
+    }
+function laBounceTick() {
+      const c = LA_BOUNCE.laBounce.value, up = typeof SKY_STATE !== 'undefined' && SKY_STATE.lightDir ? Math.max(0, SKY_STATE.lightDir.y) : 1, night = typeof SKY_STATE !== 'undefined' ? SKY_STATE.night || 0 : 0;
+      c.copy(sunLight.color).multiplyScalar(sunLight.intensity * up * LA_BOUNCE_GROUND * (1 - night));
+    }
+// LA stands and is dressed (js/lamap.js laBuildWorldSteps, after the rooms' light)
+function laLotLight(W) {
+      if (!W.studio) return;
+      const roots = [W.group.getObjectByName('la-studio-north'), W.group.getObjectByName('la-studio-south'), W.studio.stage && W.studio.stage.g, ...(W.studio.rooms || []).map(R => R.shop.g)].filter(Boolean), uses = new Map(), mine = new Map(), list = [], copies = new Map(), seen = new Set();
+      W.group.traverse(o => { if (o.isMesh && o.material && !Array.isArray(o.material)) uses.set(o.material, (uses.get(o.material) || 0) + 1); });
+      const linings = new Set((W.roofs || []).flatMap(r => r.lining || [])), walk = o => {
+        if (seen.has(o) || o.userData && (o.userData.laInterior || o.userData.laRoof)) return; seen.add(o);
+        const m = o.isMesh && o.material; if (m && m.isMeshStandardMaterial && !m.userData.floor && !(m.transparent && m.opacity < 0.85) && !linings.has(m) && m !== laHouseDark) { list.push(o); mine.set(m, (mine.get(m) || 0) + 1); }
+        o.children.forEach(walk);
+      };
+      roots.forEach(walk);
+      for (const o of list) {
+        const src = o.material; if (laBounced.has(src)) continue;
+        if (mine.get(src) === uses.get(src)) { laBounceLit(src); continue; }
+        if (!copies.has(src)) {
+          const c = src.clone(); c.userData = { ...src.userData }; c.onBeforeCompile = src.onBeforeCompile; if (Object.prototype.hasOwnProperty.call(src, 'customProgramCacheKey')) c.customProgramCacheKey = src.customProgramCacheKey;
+          copies.set(src, laBounceLit(c)); if (W.frCopies) W.frCopies.push({ src, c, v: src.version });   // (its picture may load later)
+        }
+        o.material = copies.get(src);
+      }
+      laBounceTick();
     }
 
 // The outsides after his drawing (tools/blender/studio/set_fronts.py): the casting offices' front and upper storey, the stages' gables, names, pipes and stairs, and what stands
@@ -96,24 +141,30 @@ function laGateIn(W, G) {
 function laFaceMats(W) {
       if (W.faceMats) return W.faceMats;
       const own = m => { m.userData.laNoShare = true; return m; }, night = o => { (W.nightMats = W.nightMats || []).push(o); return o.mat; };
-      const wall = own(new THREE.MeshStandardMaterial({ color: 0xffffff, vertexColors: true, roughness: 0.9 })); if (typeof matchRendererEncoding === 'function') matchRendererEncoding(wall); if (typeof finishMaterial === 'function') { finishMaterial(wall, 'plaster'); wall.color.setScalar(1 / laFaceMean(wall.map)); }   // (the paint is the model's: the plaster's own picture must not darken it)
-      const pane = own(laPolNightMat(W, { color: 0x1b2226, emissive: 0xffab45, on: 2.0, day: 0, roughness: 0.12 })); pane.transparent = true; pane.opacity = 0.34; pane.depthWrite = false;
+      const wall = own(new THREE.MeshStandardMaterial({ color: 0xffffff, vertexColors: true, roughness: 0.9 })); if (typeof matchRendererEncoding === 'function') matchRendererEncoding(wall); if (typeof finishMaterial === 'function') { finishMaterial(wall, 'plaster'); laFaceMean(wall.map, wall.color); laBounceLit(wall); }   // (the paint is the model's: the plaster's own picture must not darken it)
+      const pane = own(laPolNightMat(W, { color: 0x1b2226, emissive: 0xffab45, on: 0.12, day: 0, roughness: 0.12 })); pane.transparent = true; pane.opacity = 0.34; pane.depthWrite = false;
       const wash = own(new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false }));
       if (typeof matchRendererEncoding === 'function') matchRendererEncoding(wash);
-      return (W.faceMats = { wall, window: pane, night: own(laPolNightMat(W, { color: 0xf3ead6, emissive: 0xffdc9c, on: 1.8, day: 0.05 })), wash: night({ mat: wash, prop: 'opacity', on: 0.55, day: 0 }) });
+      return (W.faceMats = { wall, window: pane, night: own(laPolNightMat(W, { color: 0xf3ead6, emissive: 0xffc06a, on: 0.95, day: 0.05 })), wash: night({ mat: wash, prop: 'opacity', on: 0.55, day: 0 }) });
     }
-// How bright a drawn picture is on the whole (linear light, 0.4 to 1)
-function laFaceMean(tex) {
-      const im = tex && tex.image; if (!im || !im.width) return 1;
+// What a drawn picture takes off the paint, each colour for itself (linear light): out = one over it
+function laFaceMean(tex, out) {
+      const im = tex && tex.image; if (!im || !im.width) return out;
       const c = document.createElement('canvas'), x = (c.width = c.height = 8, c.getContext('2d')); x.drawImage(im, 0, 0, 8, 8);
-      const d = x.getImageData(0, 0, 8, 8).data; let s = 0; for (let i = 0; i < d.length; i += 4) s += Math.pow((d[i] + d[i + 1] + d[i + 2]) / 765, 2.2);
-      return Math.min(1, Math.max(0.4, s / 64));
+      const d = x.getImageData(0, 0, 8, 8).data, k = [0, 0, 0]; for (let i = 0; i < d.length; i += 4) for (let q = 0; q < 3; q++) k[q] += Math.pow(d[i + q] / 255, 2.2) / 64;
+      return out.setRGB(...k.map(v => 1 / Math.min(1, Math.max(0.25, v))));
     }
 // The plaster's picture laid out on a model's walls: a repeat every 2.5 m, from the way each face looks (the files carry no picture places)
 function laFaceUv(g) {
       if (!g || g.attributes.uv) return; const p = g.attributes.position, n = g.attributes.normal, uv = new Float32Array(p.count * 2), s = g.userData.metres || 1;
       for (let i = 0; i < p.count; i++) { const side = Math.abs(n.getX(i)) > Math.abs(n.getZ(i)), flat = Math.abs(n.getY(i)) > 0.7; uv[i * 2] = (side && !flat ? p.getZ(i) : p.getX(i)) * s / 2.5; uv[i * 2 + 1] = (flat ? p.getZ(i) : p.getY(i)) * s / 2.5; }
       g.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
+    }
+// Rooms and lamps whose light is painted on them: day and night, the level they are drawn at. After dark the picture is taken brighter, so they need less, and lamplight
+// is warmer than the daylight that is in a room by day (warm: 0 to 1)
+function laPaintedLight(W, mats, day, on, warm) {
+      const lit = { set level(n) { const v = day + (on - day) * n, w = warm * n; mats.forEach(m => m.color.setRGB(v, v * (1 - 0.33 * w), v * (1 - 0.66 * w))); } }; lit.level = 0;
+      (W.nightMats = W.nightMats || []).push({ mat: lit, prop: 'level', on: 1, day: 0 });
     }
 function laFaceAdd(W, F) {
       const g = F.shop.g.position; W.studio = W.studio || {};
@@ -138,8 +189,9 @@ function laFaceIn(W, F) {
       const body = laStudioGlbCache.get(F.file).scene.clone(true), mats = laSetDress(body, laFaceMats(W), !laLowShadows()), front = body.getObjectByName('Front'), top = body.getObjectByName('Roof'), roof = (W.roofs || []).find(r => r.group === F.shop.g);
       body.traverse(o => { if (o.isMesh && o.material === W.faceMats.wall) { o.geometry.userData.metres = o.scale.x; laFaceUv(o.geometry); } });   // (the file's corners are parts of the mesh's own box: tools/blender/studio/shrink.mjs)
       for (const o of [front, top]) { o.removeFromParent(); o.scale.setScalar(LA_U); o.userData.laKeep = true; }
+      mats.forEach(m => { if (!m.transparent) laBounceLit(m); });
       const far = [...mats.values()].filter(m => m.isMeshBasicMaterial && m !== W.faceMats.wash);
-      if (far.length) { const lit = { set level(v) { far.forEach(m => m.color.setScalar(v)); } }; lit.level = 0.8; W.nightMats.push({ mat: lit, prop: 'level', on: 1.7, day: 0.8 }); }
+      if (far.length) { laPaintedLight(W, far, 0.8, 1.05, 1); }
       front.name = 'la-front-' + F.file.replace(/^lot-|\.glb$/g, ''); F.shop.g.add(front); (roof ? roof.roof : F.shop.g).add(top); laOnLayers(front); laOnLayers(top);
       for (const p of F.plain) { p.removeFromParent(); laDisposeObject(p); } F.plain = [];
       F.set = front;
@@ -150,11 +202,23 @@ function laYardAdd(W, g, stages) {
       const y = 0.1, put = (x, z, ry) => new THREE.Matrix4().makeRotationY(ry).scale(new THREE.Vector3(LA_U, LA_U, LA_U)).setPosition(x, y, z);
       const cx = st => (st.x0 + st.x1) / 2, at = { 'lot-yard.glb': stages.map(st => put(cx(st) + LA_YARD.beside[st.n], st.z0, Math.PI)), 'lot-truck.glb': LA_YARD.trucks.map(t => put(...t)) };
       stages.forEach(st => { const x = cx(st) + LA_YARD.beside[st.n]; (W.poolSpots = W.poolSpots || []).push({ x: x - 6, y: 0.1, z: st.z0 - 8, size: 9, k: 0.8 }, { x: x - 12, y: 0.1, z: st.z0 - 8, size: 9, k: 0.8 }); });
-      const x0 = stages[0].x0, x1 = stages[2].x1;
-      W.studio.faces.push({ files: Object.keys(at), plain: [], x: (x0 + x1) / 2, z: 80, half: (x1 - x0) / 2, deep: 26, turned: true, h: 9, make: () => {
-        const all = new THREE.Group(); all.name = 'la-studio-yard'; all.userData.laKeep = true;
-        for (const f in at) { const b = laStudioGlbCache.get(f).scene.clone(true), m = new THREE.Matrix4(); laSetDress(b, laFaceMats(W), !laLowShadows()); b.scale.setScalar(1); b.updateMatrixWorld(true);
-          b.traverse(o => { if (!o.isMesh) return; const im = new THREE.InstancedMesh(o.geometry, o.material, at[f].length); at[f].forEach((M, i) => im.setMatrixAt(i, m.multiplyMatrices(M, o.matrixWorld))); if (typeof perfInstanceBounds === 'function') perfInstanceBounds(im); im.castShadow = o.castShadow; im.receiveShadow = true; im.userData = { laKeep: true, realModel: true, castLocked: true }; im.name = 'la-studio-yard'; all.add(im); }); }
+      laYardPut(W, g, 'la-studio-yard', at, { x: (stages[0].x0 + stages[2].x1) / 2, z: 80, half: (stages[2].x1 - stages[0].x0) / 2, deep: 26 });
+    }
+// Behind the gate, as in his drawing: a camera crane, lamps on their stands, cases and chairs in the yard's west half, a truck along the costume house. His ways
+// (js/lastudio.js castingPts, costumePts, backlotPts) and the drive go free past them
+const LA_YARD_IN = { gear: [-31, 5.5, 0.5], truck: [0.6, 4.4, 0] };
+function laYardInAdd(W, g) {
+      const put = ([x, z, ry]) => new THREE.Matrix4().makeRotationY(ry).scale(new THREE.Vector3(LA_U, LA_U, LA_U)).setPosition(x, 0.1, z);
+      W.studio = W.studio || {}; W.studio.faces = W.studio.faces || [];
+      const [x, z] = LA_YARD_IN.gear; (W.poolSpots = W.poolSpots || []).push({ x: x + 5, y: 0.1, z: z + 6, size: 9, k: 0.8 }, { x: x - 2, y: 0.1, z: z + 6, size: 9, k: 0.8 });
+      laYardPut(W, g, 'la-studio-yard-in', { 'lot-gear.glb': [put(LA_YARD_IN.gear)], 'lot-truck.glb': [put(LA_YARD_IN.truck)] }, { x: -15, z: 5, half: 26, deep: 10 });
+    }
+// at: file -> places; they come as one group the way the gate does; each model drawn once for all its places
+function laYardPut(W, g, name, at, box) {
+      W.studio.faces.push({ files: Object.keys(at), plain: [], ...box, turned: true, h: 12, make: () => {
+        const all = new THREE.Group(); all.name = name; all.userData.laKeep = true;
+        for (const f in at) { const b = laStudioGlbCache.get(f).scene.clone(true), m = new THREE.Matrix4(); laSetDress(b, laFaceMats(W), !laLowShadows()).forEach(laBounceLit); b.scale.setScalar(1); b.updateMatrixWorld(true);
+          b.traverse(o => { if (!o.isMesh) return; const im = new THREE.InstancedMesh(o.geometry, o.material, at[f].length); at[f].forEach((M, i) => im.setMatrixAt(i, m.multiplyMatrices(M, o.matrixWorld))); if (typeof perfInstanceBounds === 'function') perfInstanceBounds(im); im.castShadow = o.castShadow; im.receiveShadow = true; im.userData = { laKeep: true, realModel: true, castLocked: true }; im.name = name; all.add(im); }); }
         g.add(all); laOnLayers(all); return all; } });
     }
 

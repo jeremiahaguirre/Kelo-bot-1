@@ -699,6 +699,7 @@ function* laBuildStudioNorth(W) {
       W.studio.offices = offices; W.studio.casters = casters; W.studio.costume = costume;
       W.studio.backlot = { bl, fronts: backlotFronts };
       if (typeof laStreetTick === 'function') W.ticks.push(() => laStreetTick(W), () => laHousesFrame(W));
+      if (typeof laYardInAdd === 'function') laYardInAdd(W, g);
       W.done.studioNorth = true;
       // the gate: the studio is entered from Beachfront Boulevard; inside, one shared hub connects
       // Casting, Costume & Make-up, and the Backlot Street Sets without ever leaving the lot or crossing the fence
@@ -709,7 +710,7 @@ function* laBuildStudioNorth(W) {
       const cdoor = laShopToLocal({ g: costume.g }, 0, 2.2);
       const backlotMidZ = (bl.z0 + bl.z1) / 2;
       const backlotEntry = { x: backlotFronts.DINER ? backlotFronts.DINER.x : (bl.x0 + bl.x1) / 2, z: backlotMidZ, y: 0.1 };
-      const castingPts = [{ x: gx - 11.5, z: walkZ, y: 0.1 }, { x: door.x, z: walkZ, y: 0.1 }, { x: door.x, z: door.z, y: 0.1 }];
+      const castingPts = [{ x: gx - 11.5, z: hubZ, y: 0.1 }, { x: gx - 11.5, z: walkZ, y: 0.1 }, { x: door.x, z: walkZ, y: 0.1 }, { x: door.x, z: door.z, y: 0.1 }];
       const costumePts = [{ x: gx + 12.5, z: hubZ, y: 0.1 }, { x: gx + 12.5, z: walkZ, y: 0.1 }, { x: cdoor.x, z: walkZ, y: 0.1 }, { x: cdoor.x, z: cdoor.z, y: 0.1 }];
       const backlotPts = [
         { x: gx, z: -8.1, y: 0.1 },
@@ -876,7 +877,8 @@ function laScriptBoard(W, g, y) {
 // Hollywood soundstage elephant door with steel frame, corrugated ribs, concrete access ramp & bollards)
 function laStageElephantDoor(parent, x, z, dir, M, open = 0) {   // (open: how high its curtain is drawn up)
       // dir = +1 when front wall faces +z (Stage 2 local), -1 when front wall faces -z (Stages 1 & 3 world)
-      laBox(parent, 11.0, 12.0 - open, 0.3, M.steel, x, open + (12.0 - open) / 2, z + dir * 0.1);
+      const curtain = M.stageDoor || (M.stageDoor = new THREE.MeshStandardMaterial({ color: 0x9b958a, roughness: 0.55, metalness: 0.25 }));   // (painted steel, as his drawing has it; the bare steel showed the sky's blue)
+      laBox(parent, 11.0, 12.0 - open, 0.3, curtain, x, open + (12.0 - open) / 2, z + dir * 0.1);
       // Horizontal corrugated door slats & heavy steel header/jambs
       for (let ry = open + 1.2; ry < 11.6; ry += 1.15) laBox(parent, 10.6, 0.12, 0.12, M.concreteDark, x, ry, z + dir * 0.25, { shadow: false });
       laBox(parent, 11.8, 0.55, 0.75, M.concreteDark, x, 12.2, z + dir * 0.35);

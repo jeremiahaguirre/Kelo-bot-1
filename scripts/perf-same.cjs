@@ -8,7 +8,7 @@ const path = require('path'), { chromium } = require('playwright'), { serve, glC
 const [A, B, LEVEL = 'high', AREAS = 'town,workshop,north', FRAMES = '300', COPIES = '3'] = process.argv.slice(2), TURN = +(process.env.TURN || 2), STEP = 1000 / 60;
 require('./perf-lib.cjs').levelOf(LEVEL);   // (an unknown name is refused, not played as balanced)
 const med = v => { v = v.slice().sort((a, b) => a - b); return v[v.length >> 1]; }, mid = v => { v = v.slice().sort((a, b) => a - b); return mean(v.slice(v.length >> 2, v.length - (v.length >> 2))); }, mean = v => v.reduce((a, q) => a + q, 0) / v.length, pc = q => ((q - 1) * 100).toFixed(1) + ' %';
-const LA_EYES = { street: [[0, 14, 3], [-60, 12, 2]], beach: [[-250, 40, 4], [-200, 0, 3]], station: [[239, 195, 9], [317, 133, 9]] };
+const LA_EYES = { street: [[0, 14, 3], [-60, 12, 2]], beach: [[-250, 40, 4], [-200, 0, 3]], station: [[239, 195, 9], [317, 133, 9]], stationhall: [[302, 128, 2.8], [309, 152, 8]] };
 // HOUR=22: that hour of the day all along
 const DOY = process.env.DOY && `if (typeof ensureCalendar === 'function') ensureCalendar().startDayOfYear = ${+process.env.DOY}`;   // DOY=180: that day of the year (180 summer, 20 winter); without it the day of the clock, 22 December, snow
 const HOUR = process.env.HOUR && `{ window.__hourSet = true; const wn = worldNow; worldNow = function () { const r = wn.apply(this, arguments), h = ${+process.env.HOUR}; return { ...r, hour: h, isNight: h < 6 || h > 20.5 }; }; }`;

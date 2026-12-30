@@ -79,6 +79,19 @@ function laStationParts(root) {
       });
       return out;
     }
+// What is painted, each in its colour, is one mesh for the whole station with the colour on its corners: posts, bars, girders, the roof's edge and its frame
+// (dark grey, as sheet A-105 has it) were a draw each and another each in the shadows
+const LA_STATION_COAT = { frame: 0x4c4a4f, steel: 0x827f94, mullion: 0x5d5969, girder: 0x5d5791, roof: 0xeee9e1, joint: 0xb3aea6 };
+function* laStationCoat(W, g, list) {
+      const total = list.reduce((n, q) => n + q.at.length, 0), P = new Float32Array(total), N = new Float32Array(total), C = new Float32Array(total), uv = new Float32Array(total / 3 * 2), lots = [], c = new THREE.Color(); let k = 0, much = 0;
+      for (const q of list) {
+        P.set(q.at, k); N.set(q.N, k); uv.set(q.uv, k / 3 * 2); c.setHex(LA_STATION_COAT[q.mat]); q.lots.forEach(l => lots.push(k / 3 + l));
+        for (let i = k; i < k + q.at.length; i += 3) { C[i] = c.r; C[i + 1] = c.g; C[i + 2] = c.b; }
+        k += q.at.length; if ((much += q.at.length) > 60000) { much = 0; yield; }
+      }
+      const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.BufferAttribute(P, 3)); geo.setAttribute('normal', new THREE.BufferAttribute(N, 3)); geo.setAttribute('uv', new THREE.BufferAttribute(uv, 2)); geo.setAttribute('color', new THREE.BufferAttribute(C, 3));
+      const mesh = new THREE.Mesh(geo, laStationMaterials(W).coat); mesh.castShadow = mesh.receiveShadow = true; mesh.name = 'la-st-coat'; laNoteLots(mesh, lots, total / 3); g.add(mesh); yield;
+    }
 let laStationMatsAt = null;
 function laStationMaterials(W) {
       if (laStationMatsAt && laStationMatsAt.W === W) return laStationMatsAt.M;
@@ -102,20 +115,19 @@ function laStationMaterials(W) {
       // (golden, as drawn: the panes themselves are tinted, and after dark the hall's lamps stand in them)
       const glass = laPolNightMat(W, { color: 0xf0c078, emissive: 0xffa445, on: 0.34, day: 0.3, roughness: 0.06, metalness: 0.25 });
       Object.assign(glass, { transparent: true, opacity: 0.44, depthWrite: false, side: THREE.DoubleSide, envMapIntensity: 1.2 });
-      calm(glass); calm(bronzeglass);
+      calm(glass); calm(bronzeglass); glass.forceSinglePass = bronzeglass.forceSinglePass = true;   // (a thin pane: once is enough, not its back and then its front)
       // (the chandeliers' milk and amber glass: lit, with its bulbs as soft bright spots; under the bloom's threshold, never a row of suns)
       const shade = laPolNightMat(W, { color: 0xffffff, emissive: 0xffffff, on: 1, day: 0.4, roughness: 0.85, metalness: 0 }), lit = laStationShadePicture();
       Object.assign(shade, { map: lit.map, emissiveMap: lit.glow });
       // (their metal stands in the glow of the glass beside it: the light itself is inside, behind it)
-      const bronze = laPolNightMat(W, { color: 0x8a6644, emissive: 0x7a3d12, on: 0.4, day: 0.08, roughness: 0.45, metalness: 0.3 }), brass = laPolNightMat(W, { color: 0xd9ab5c, emissive: 0xa8601c, on: 0.45, day: 0.08, roughness: 0.55, metalness: 0.4 });
+      const chand = laPolNightMat(W, { color: 0xffffff, emissive: 0x99521a, on: 0.43, day: 0.08, roughness: 0.55, metalness: 0.4 }); chand.vertexColors = true;
       // (the hall's one light goes along in their row: a glass right beside it burnt out white)
-      for (const q of [shade, bronze, brass]) { q.onBeforeCompile = sh => { sh.fragmentShader = sh.fragmentShader.replace('#include <lights_fragment_end>', '#include <lights_fragment_end>\n\treflectedLight.directDiffuse = min( reflectedLight.directDiffuse, vec3( 0.3, 0.2, 0.1 ) );\n\treflectedLight.directSpecular = min( reflectedLight.directSpecular, vec3( 0.25, 0.18, 0.1 ) );'); }; q.customProgramCacheKey = () => 'la-st-lit'; }
+      for (const q of [shade, chand]) { q.onBeforeCompile = sh => { sh.fragmentShader = sh.fragmentShader.replace('#include <lights_fragment_end>', '#include <lights_fragment_end>\n\treflectedLight.directDiffuse = min( reflectedLight.directDiffuse, vec3( 0.3, 0.2, 0.1 ) );\n\treflectedLight.directSpecular = min( reflectedLight.directSpecular, vec3( 0.25, 0.18, 0.1 ) );'); }; q.customProgramCacheKey = () => 'la-st-lit'; }
       const m = {
-        frame: std(0x4c4a4f, 0.5, 0.1),   // (the roof's own steel: dark grey, as sheet A-105 has it)
-        steel: std(0x827f94, 0.5, 0.12), mullion: std(0x5d5969, 0.5, 0.15), girder: std(0x5d5791, 0.5, 0.1), roof: std(0xeee9e1, 0.6, 0), joint: std(0xb3aea6, 0.7, 0),
-        balustrade: std(0xa9d2d6, 0.05, 0.3, { transparent: true, opacity: 0.3, depthWrite: false, side: THREE.DoubleSide }),
-        clear: std(0xcfe0e4, 0.05, 0.1, { transparent: true, opacity: 0.16, depthWrite: false, side: THREE.DoubleSide }),   // (the footbridge's panes: the white wing is seen through them)
-        shade, bronze, brass,
+        coat: std(0xffffff, 0.5, 0.1, { vertexColors: true }), steel: std(0x827f94, 0.5, 0.12),   // (LA_STATION_COAT; the lifts' doors are of the second)
+        balustrade: std(0xa9d2d6, 0.05, 0.3, { transparent: true, opacity: 0.3, depthWrite: false, side: THREE.DoubleSide, forceSinglePass: true }),
+        clear: std(0xcfe0e4, 0.05, 0.1, { transparent: true, opacity: 0.16, depthWrite: false, side: THREE.DoubleSide, forceSinglePass: true }),   // (the footbridge's panes: the white wing is seen through them)
+        shade, chand,
         lamp, letters, soffit, pane, paneunder, bronzeglass, white, glass, stone: M.concrete, concrete: M.concrete, castwall: M.castWall, deck: M.roofDeck, platform: laFloor('concrete', { size: null, color: 0xaaa69d }), yellow: M.yellow, rail: M.steel, wood: M.boardwalk, dark: M.dark,
         asphalt: M.asphalt, paint: M.paint, paving: M.paving, kerb: M.concrete, cloth: std(0xefdcb6, 0.95, 0), soil: std(0x4c3a2a, 1, 0)
       };
@@ -167,8 +179,10 @@ function laStationShadePicture() {
 // The three chandeliers: the model hangs under the middle one's beam, each stands k times its size under its own (one draw a material for all three)
 function laStationChandeliers(W, g, parts, at) {
       const M = laStationMaterials(W), C = LA_STATION_HALL.chandeliers, m = new THREE.Matrix4(), O = [C.x, C.y[1], C.z[1]], mid = new THREE.Vector3(at.x0 + C.x, C.y[1] - 3, at.cz + C.z[1]);
-      for (const q of parts.filter(p => p.part === 'bentlight')) {
-        const geo = new THREE.BufferGeometry(), P = q.P.map((v, i) => v - O[i % 3]), n = P.length / 3;
+      const L = parts.filter(p => p.part === 'bentlight'), metal = { bronze: new THREE.Color(0x8a6644), brass: new THREE.Color(0xd9ab5c) }, both = L.filter(q => metal[q.mat]), len = both.reduce((n, q) => n + q.P.length, 0), one = { mat: 'chand', P: new Float32Array(len), N: new Float32Array(len), C: new Float32Array(len) }; let k = 0;
+      for (const q of both) { one.P.set(q.P, k); one.N.set(q.N, k); for (let i = 0; i < q.P.length; i += 3) metal[q.mat].toArray(one.C, k + i); k += q.P.length; }
+      for (const q of [one, ...L.filter(q => !metal[q.mat])]) {
+        const geo = new THREE.BufferGeometry(), P = q.P.map((v, i) => v - O[i % 3]), n = P.length / 3; if (q.C) geo.setAttribute('color', new THREE.BufferAttribute(q.C, 3));
         geo.setAttribute('position', new THREE.BufferAttribute(P, 3)); geo.setAttribute('normal', new THREE.BufferAttribute(new Float32Array(q.N), 3)); geo.setAttribute('uv', new THREE.BufferAttribute(q.own ? new Float32Array(q.own) : new Float32Array(n * 2), 2));
         const im = new THREE.InstancedMesh(geo, M[q.mat] || M.white, C.z.length); im.name = 'la-st-chandelier-' + q.mat; im.userData.laKeep = true; im.receiveShadow = false; im.castShadow = false;
         C.z.forEach((z, i) => im.setMatrixAt(i, m.makeScale(C.k[i], C.k[i], C.k[i]).setPosition(at.x0 + C.x, C.y[i], at.cz + z)));
@@ -176,15 +190,16 @@ function laStationChandeliers(W, g, parts, at) {
       }
     }
 // (a part a step, the big ones by themselves: the building goes on over many frames. The places and the picture's own are worked out once and kept between visits)
-function* laStationPlace(W, g, parts, at, skip) {
+function* laStationPlace(W, g, parts, at, skip, coat) {
       const M = laStationMaterials(W); let much = 0;
       for (const q of parts) {
         if (skip && skip.test(q.part)) continue;
         if (!q.uv) laStationPartAt(q, at);
+        if (coat && LA_STATION_COAT[q.mat]) { coat.push(q); continue; }
         const geo = new THREE.BufferGeometry(), n = q.P.length / 3;
         geo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(q.at), 3)); geo.setAttribute('normal', new THREE.BufferAttribute(new Float32Array(q.N), 3)); geo.setAttribute('uv', new THREE.BufferAttribute(new Float32Array(q.uv), 2));
         const mesh = new THREE.Mesh(geo, M[q.mat] || M.concrete), clear = /glass|pane|balustrade|lamp|letters|dark|yellow/.test(q.mat);
-        mesh.castShadow = !clear; mesh.receiveShadow = !clear; mesh.name = 'la-st-' + q.part;
+        mesh.castShadow = !clear && !/asphalt|paint|soil/.test(q.mat); mesh.receiveShadow = !clear; mesh.name = 'la-st-' + q.part;
         if (/^pane/.test(q.mat)) { mesh.userData.laKeep = true; if (q.mat === 'pane') { mesh.renderOrder = 1; mesh.castShadow = q.part === 'bentskin'; } else mesh.onBeforeRender = laStationPaneTint; g.add(mesh); continue; }   // (the roof's glass: meshes of its own. Dark glass throws a shade, the clear strips let the sun in)
         laNoteLots(mesh, q.lots, n);
         g.add(mesh);
@@ -252,16 +267,18 @@ function* laBuildStation(W) {
       for (const x0 of [P.trackA, P.trackB, P.trackC, P.trackD]) { const x = S(x0, 0).x, z = Z(H.north) + 2.2; laBox(g, 3.4, 1.0, 0.8, M.yellow, x, LA_RAIL_Y + 0.4, z); [-1.1, 1.1].forEach(d => laBox(g, 0.5, 0.5, 0.3, M.dark, x + d, LA_RAIL_Y + 0.75, z + 0.5, { shadow: false })); }
       yield;
       // the models (or, where they could not be fetched, plain shapes of the same size)
-      const G = laStationGlb;
-      if (G.hall && G.line) { yield* laStationPlace(W, g, G.hall, at, /^bentlight$/); laStationChandeliers(W, g, G.hall, at); yield; yield* laStationPlace(W, g, G.line, at, /^(cab|leaf)$/); } else laStationPlain(W, g, at);
+      const G = laStationGlb, coat = [];
+      if (G.hall && G.line) { yield* laStationPlace(W, g, G.hall, at, /^bentlight$/, coat); laStationChandeliers(W, g, G.hall, at); yield; yield* laStationPlace(W, g, G.line, at, /^(cab|leaf)$/, coat); } else laStationPlain(W, g, at);
       if (G.hall && typeof laRoofUnits === 'function') laRoofUnits(g, H.wing.x1 - H.wing.x0, H.wing.z1 - H.wing.z0, 11.4, { cx: X((H.wing.x0 + H.wing.x1) / 2), cz: Z(-H.len / 2 + (H.wing.z0 + H.wing.z1) / 2) }, 1);
       if (G.line) laStationLifts(W, G.line, at);
       yield;
-      yield* laStationCourt(W, g, at);
+      yield* laStationCourt(W, g, at, coat);
+      if (coat.length) yield* laStationCoat(W, g, coat);
       yield;
       laBuildTunnelHill(W, g, at);
       const railP = laRailYAt(LA_PLAN.portal.py), por = { x: X(H.portalX), z: Z(H.portal) };
-      const sign = (text, w, h, x, y, z, ry, o, back = true) => { const s = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({ map: laSignTexture(text, o) })); if (back) laSignBack(s, true); s.position.set(x, y, z); s.rotation.y = ry; g.add(s); return s; };
+      const signs = new Map(), sign = (text, w, h, x, y, z, ry, o, back = true) => { const k = text + JSON.stringify(o); if (!signs.has(k)) signs.set(k, new THREE.MeshBasicMaterial({ map: laSignTexture(text, o) })); const s = new THREE.Mesh(new THREE.PlaneGeometry(w, h), signs.get(k));   // (a name that hangs six times is one picture and one draw)
+        if (back) laSignBack(s, true); s.position.set(x, y, z); s.rotation.y = ry; g.add(s); return s; };
       sign('VALLEY TUNNEL', 7.2, 0.9, por.x, railP + 7.9, por.z - 0.84, Math.PI, { bg: '#334155', font: 'bold 54px Inter, Arial, sans-serif' }, false);
       const warn = laPolNightMat(W, { color: 0x451a03, emissive: 0xf59e0b, on: 2.2, day: 0.2 });
       [-4.6, 4.6].forEach(d => laCyl(g, 0.2, 0.2, 0.16, warn, por.x + d, railP + 7.9, por.z - 0.88, 10, { rx: Math.PI / 2, shadow: false }));
@@ -343,9 +360,9 @@ function* laBuildStation(W) {
       { const b = { x0: O.x + at.x0, x1: O.x + at.x1, z0: O.z + at.z0, z1: O.z + at.z1, y0: HY, y1: 18 }; (W.glassRooms = W.glassRooms || []).push({ key: 'hall', box: b, walls: [{ axis: 'x', at: b.z0, a: b.x0, b: b.x1, y0: b.y0, y1: b.y1, holes: [] }], lid: () => false }); }
     }
 // The forecourt: the taxi lane with its kerbs, paint, sign and shelter (court.glb), three taxis on the rank, tables under the umbrellas, trees and bushes in the beds
-function* laStationCourt(W, g, at) {
+function* laStationCourt(W, g, at, coat) {
       const C = LA_STATION_HALL.court, X = x => at.x0 + x, Z = z => at.cz + z, B = (x0, x1, z0, z1) => (W.walkBlocks = W.walkBlocks || []).push({ x0: X(x0), x1: X(x1), z0: Z(z0), z1: Z(z1) }), M = laMaterials();
-      if (laStationGlb.court) yield* laStationPlace(W, g, laStationGlb.court, at);
+      if (laStationGlb.court) yield* laStationPlace(W, g, laStationGlb.court, at, null, coat);
       else { laBox(g, C.east - C.west, 0.06, C.out - C.in, M.asphalt, X((C.east + C.west) / 2), 0.04, Z((C.in + C.out) / 2), { shadow: false }); laBox(g, C.back - C.east, C.top, C.z1 - C.z0, M.paving, X((C.back + C.east) / 2), C.top / 2, Z((C.z0 + C.z1) / 2), { shadow: false }); }
       C.taxis.forEach(z => { const t = laCarModel(0xfacc15); t.position.set(X(C.taxiX), C.road, Z(z)); t.rotation.y = -Math.PI / 2; g.add(t); B(C.taxiX - 1.8, C.taxiX + 1.8, z - 4.2, z + 4.2); });
       [-1, 1].forEach(sd => { const sign = laPolSignNight(W, 'TAXI', 1.8, 0.65, { bg: '#facc15', fg: '#111827', on: 1.0, day: 0.1 }); sign.position.set(X(C.sign.x), 4.55, Z(C.sign.z) + sd * 0.13); sign.rotation.y = sd < 0 ? Math.PI : 0; g.add(sign); });

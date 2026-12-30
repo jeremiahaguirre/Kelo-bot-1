@@ -21,5 +21,6 @@ Jeremiah 2026-12-30: "No better texture and realism please". The penthouse's gre
 - Two faces in one plane come out black. Boxes may touch, never overlap in a plane.
 - Pieces the light does not reach but the eye sees: backs under 6 cm from something are cut away (`bury`), keep glass and cloth out of it.
 - One `bpy.ops` call for each of 2000 pieces takes minutes: join by surface first.
-- Poly Haven's thumbnails (cdn) and ambientCG's downloads were blocked on the machine; dl.polyhaven.org works.
+- Poly Haven's thumbnails (cdn) are blocked on the machine, dl.polyhaven.org works; ambientCG's downloads work since 2026-12-30 (allowed by Jeremiah).
+- A bump picture turned to PNG by ImageMagick may become a palette: `-define png:color-type=2`.
 - Never a bake beside a browser, a test or a timing.

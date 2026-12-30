@@ -49,7 +49,7 @@ const LA_LOTS = [
   { key: 'stationGarageN', r: [1655, 1722, 450, 800], h: 12, c: 0xb4b0a8, name: 'Station parking' },
   { key: 'beachShops', r: [500, 590, 900, 1150], h: 0, c: 0xe9d7b5, name: 'Beach shops' },
   { key: 'beachShopsS', r: [548, 595, 1240, 1410], h: 5, c: 0xe9d7b5, name: 'Beach shops' },
-  { key: 'motors', r: [1262, 1590, 1238, 1600.62], h: 0, c: 0xdedede, name: 'Pacific Motors' },
+  { key: 'motors', r: [1262, 1590, 1238, 1600.68], h: 0, c: 0xdedede, name: 'Pacific Motors' },
   { key: 'park', r: [652, 1208, 1238, 1440], h: 0, c: 0x6f9a46, name: 'Oceanfront Park' }
 ];
 

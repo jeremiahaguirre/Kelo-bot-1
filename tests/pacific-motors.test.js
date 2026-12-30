@@ -1,8 +1,7 @@
 'use strict';
 
-// js/lamotors.js Pacific Motors: showroom cutaway & lighting, rotating turntable, E-Mobility display,
-// service bay lift contact & grounded tire rack, car carrier clearances, parked-car frustum bounds,
-// and smooth, abort-safe lounge visit.
+// js/lamotors.js Pacific Motors after sheets C-101 and A-102: plan, sizes, ways, nothing floating (read from the models themselves), roof and lamp, car carrier,
+// parked cars' bounds, and a smooth, abort-safe visit to the lounge.
 const { describe, it } = require('node:test');
 const assert = require('node:assert/strict');
 const { createGameContext, loadScript, runInCtx } = require('./harness');
@@ -105,6 +104,7 @@ function setupMotorsContext() {
         this.boundingSphereComputed = false;
         this.boundingBoxComputed = false;
       }
+      setColorAt() {}
       setMatrixAt(i, m) { this.matrices[i] = m.elements.slice(); }
       computeBoundingSphere() { this.boundingSphereComputed = true; }
       computeBoundingBox() { this.boundingBoxComputed = true; }
@@ -151,7 +151,7 @@ function setupMotorsContext() {
         white: { name: 'white', userData: {} },
         dark: { name: 'dark', userData: {} },
         yellow: { name: 'yellow', userData: {} },
-        concreteDark: { name: 'concreteDark', userData: {} }
+        concreteDark: { name: 'concreteDark', userData: {} }, concrete: { name: 'concrete', userData: {} }, grass: { name: 'grass', userData: {} }
       };
     };
     globalThis.laShopLampMat = function laShopLampMat() { return { name: 'shopLamp', emissive: 0xfff8e6, userData: {} }; };
@@ -175,6 +175,8 @@ function setupMotorsContext() {
       return g;
     };
     globalThis.laProducts = function laProducts() {};
+    globalThis.laLoadStudioGlb = async () => null;
+    globalThis.laDisposeObject = () => {};
     globalThis.laMergeStatic = function laMergeStatic() {};
     globalThis.laRunAll = steps => { let r; do r = steps.next(); while (!r.done); return r.value; };
     globalThis.laPlace = function laPlace(W, id, name, pt) { W.places[id] = { id, name, pt }; };
@@ -198,197 +200,92 @@ function setupMotorsContext() {
   return ctx;
 }
 
-// Segment-vs-AABB intersection helper in 2D (lot-local x, z)
-function segHitsBox(ax, az, bx, bz, x0, x1, z0, z1) {
-  let t0 = 0, t1 = 1;
-  const dx = bx - ax, dz = bz - az;
-  const clip = (p, q) => {
-    if (p === 0) return q >= 0;
-    const r = q / p;
-    if (p < 0) { if (r > t1) return false; if (r > t0) t0 = r; }
-    else { if (r < t0) return false; if (r < t1) t1 = r; }
-    return true;
-  };
-  return clip(-dx, ax - x0) && clip(dx, x1 - ax) && clip(-dz, az - z0) && clip(dz, z1 - az) && t0 <= t1;
+const fs = require('node:fs'), path = require('node:path');
+const PLAN = JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'tools', 'blender', 'la-motors', 'plan.json'), 'utf8'));
+// The files' faces in metres: { part: [[x, y, z] three times] }
+function readGlb(file) {
+  const b = fs.readFileSync(path.join(__dirname, '..', 'assets', 'models', 'la-motors', file)), n = b.readUInt32LE(12), j = JSON.parse(b.toString('utf8', 20, 20 + n)), bin = b.subarray(28 + n), out = {};
+  for (const q of j.nodes) {
+    if (q.mesh === undefined) continue;
+    const pr = j.meshes[q.mesh].primitives[0], A = j.accessors[pr.attributes.POSITION], v = j.bufferViews[A.bufferView], I = j.accessors[pr.indices], w = j.bufferViews[I.bufferView], T = out[q.name.split('_')[0]] = out[q.name.split('_')[0]] || [];
+    const at = i => [0, 1, 2].map(k => bin.readInt16LE((v.byteOffset || 0) + i * v.byteStride + k * 2) / 32767 * q.scale[k] + q.translation[k]), ix = i => (I.componentType === 5125 ? bin.readUInt32LE((w.byteOffset || 0) + i * 4) : bin.readUInt16LE((w.byteOffset || 0) + i * 2));
+    for (let i = 0; i < I.count; i += 3) T.push([at(ix(i)), at(ix(i + 1)), at(ix(i + 2))]);
+  }
+  return out;
+}
+const B = readGlb('building.glb'), SITE = readGlb('site.glb');
+const bounds = T => { const lo = [1e9, 1e9, 1e9], hi = [-1e9, -1e9, -1e9]; for (const t of T) for (const p of t) for (let k = 0; k < 3; k++) { lo[k] = Math.min(lo[k], p[k]); hi[k] = Math.max(hi[k], p[k]); } return { lo, hi }; };
+const near = (a, b, t, what) => assert.ok(Math.abs(a - b) <= t, `${what}: ${a.toFixed(3)}, wanted ${b.toFixed(3)}`);
+// The loose pieces of some faces (faces that share a corner), each a box
+function pieces(T) {
+  const up = [], find = i => { while (up[i] !== i) i = up[i] = up[up[i]]; return i; }, ids = new Map(), id = p => { const k = p.map(v => Math.round(v * 2000)).join(); if (!ids.has(k)) { ids.set(k, up.length); up.push(up.length); } return ids.get(k); };
+  const first = T.map(t => { const q = t.map(id); up[find(q[1])] = find(q[0]); up[find(q[2])] = find(q[0]); return q[0]; }), sets = new Map();
+  T.forEach((t, i) => { const r = find(first[i]); if (!sets.has(r)) sets.set(r, []); sets.get(r).push(t); });
+  return [...sets.values()].map(bounds);
+}
+// The distance from a line on the floor to a triangle seen from above, 0 where it lies under it
+function lineToTri([ax, az], [bx, bz], t) {
+  const P = t.map(p => [p[0], p[2]]), seg = (p, a, b) => { const dx = b[0] - a[0], dz = b[1] - a[1], l = dx * dx + dz * dz, k = l ? Math.max(0, Math.min(1, ((p[0] - a[0]) * dx + (p[1] - a[1]) * dz) / l)) : 0; return Math.hypot(p[0] - a[0] - k * dx, p[1] - a[1] - k * dz); };
+  let d = 1e9; for (let i = 0; i < 3; i++) { const c = P[i], e = P[(i + 1) % 3]; d = Math.min(d, seg(c, [ax, az], [bx, bz]), seg([ax, az], c, e), seg([bx, bz], c, e)); const o = (p, q, r) => (q[0] - p[0]) * (r[1] - p[1]) - (q[1] - p[1]) * (r[0] - p[0]), A = [ax, az], Z = [bx, bz]; if (o(A, Z, c) * o(A, Z, e) < 0 && o(c, e, A) * o(c, e, Z) < 0) return 0; }
+  return d;
 }
 
-describe('Pacific Motors: showroom cutaway, lighting, turntable & E-Mobility stand', () => {
-  it('places the showroom ceiling and light panels on roof (none left on g) and lights inside the showroom', () => {
-    const ctx = setupMotorsContext();
-    const res = runInCtx(ctx, `(() => {
-      const shop = W.shops.motors;
-      const Fr = laMotorsFrame(W);
-      const roofEntry = W.roofs.find(r => r.group === shop.g && !r.tag);
-      const roofBoxes = recordedBoxes.filter(b => b.parent === roofEntry.roof);
-      const ceilingOnRoof = roofBoxes.some(b => Math.abs(b.y - (shop.H - 0.06)) < 0.05 && b.w >= 30 && b.d >= 24);
-      const lampsOnRoof = roofBoxes.filter(b => b.mat && b.mat.name === 'shopLamp').length;
-      const ceilingLeftOnG = recordedBoxes.some(b => b.parent === shop.g && b.y >= shop.H - 0.5 && b.x >= 30 && b.x <= 62 && b.w >= 25 && b.d >= 20);
-
-      laShowRoomOf(shop, true);
-      const ease = () => { for (let i = 0; i < 240; i++) laRoomLightEase(W.roomLight, 1 / 60); };   // (it comes and goes over a second or two)
-      ease();
-      const hiddenWhenInside = roofEntry.roof.visible === false;
-      const lightInside = { x: W.roomLight.position.x, y: W.roomLight.position.y, z: W.roomLight.position.z, intensity: W.roomLight.intensity };
-      laShowRoomOf(shop, false); ease();
-      const restoredWhenOut = roofEntry.roof.visible === true && W.roomLight.intensity === 0;
-      return {
-        Fr, H: shop.H, camOut: shop.camOut, camH: shop.camH,
-        ceilingOnRoof, lampsOnRoof, ceilingLeftOnG,
-        hiddenWhenInside, lightInside, restoredWhenOut
-      };
-    })()`);
-
-    assert.equal(res.ceilingOnRoof, true, 'showroom ceiling must live on roof group');
-    assert.ok(res.lampsOnRoof >= 6, `expected recessed showroom light panels on roof, got ${res.lampsOnRoof}`);
-    assert.equal(res.ceilingLeftOnG, false, 'no opaque showroom ceiling slab may remain on static group g');
-    assert.equal(res.hiddenWhenInside, true, 'laShowRoomOf(shop, true) hides showroom roof & ceiling');
-    assert.equal(res.restoredWhenOut, true, 'laShowRoomOf(shop, false) restores roof and turns off room light');
-    assert.ok(res.camOut < 0, 'camOut must be negative so cutaway camera looks from Ocean Ave glass front');
-    assert.ok(res.lightInside.intensity > 0, 'room light turns on inside Pacific Motors');
-    assert.ok(
-      res.lightInside.x > res.Fr.x0 + 30 && res.lightInside.x < res.Fr.x0 + 62 &&
-      res.lightInside.z > res.Fr.z0 + 3 && res.lightInside.z < res.Fr.z0 + 28,
-      `roomLight (${res.lightInside.x.toFixed(1)}, ${res.lightInside.z.toFixed(1)}) must sit inside showroom bounds`
-    );
+describe('Pacific Motors after C-101 and A-102 (BUG-723)', () => {
+  it('has the same plan in the game and in the models', () => {
+    const P = runInCtx(setupMotorsContext(), 'JSON.stringify({ ...LA_MOTORS, X: 0, Z: 0, w: laMotorsFrame(W).w / LA_U, d: laMotorsFrame(W).d / LA_U })'), J = JSON.parse(P);
+    near(J.w, PLAN.W, 0.01, 'the lot is as wide as the streets leave it'); near(J.d, 91.44, 0.01, 'the 300 ft of C-101');
+    const same = (a, b, what) => { assert.equal(a.length, b.length, what); a.forEach((q, i) => q.forEach((v, k) => (typeof v === 'number' ? near(v, b[i][k], 0.0021, `${what} ${i}`) : assert.equal(v, b[i][k])))); };
+    same(J.stalls, PLAN.stalls, 'bays'); same(J.green, PLAN.green, 'beds'); same(J.shrubs, PLAN.shrubs, 'shrubs'); same(J.lamps, PLAN.lamps, 'lamps'); same(J.angled, PLAN.angled, 'angled');
+    for (const k of ['west', 'shop', 'off', 'serv', 'east', 'front', 'ofront', 'rear', 'mid', 'parts']) near(J[k], PLAN.walls[k], 0.002, k);
   });
-
-  it('seats the showcase red sedan flush on a rotating turntable and provides a grounded E-Mobility stand', () => {
-    const ctx = setupMotorsContext();
-    const res = runInCtx(ctx, `(() => {
-      const shop = W.shops.motors;
-      const tt = shop.g.children.find(c => c.name === 'la-motors-turntable');
-      const heroCar = tt ? tt.children.find(c => c.userData && c.userData.rig) : null;
-      const rotBefore = tt ? tt.rotation.y : 0;
-      W.ticks.forEach(fn => fn(1.0, 0.05));
-      const rotAfter = tt ? tt.rotation.y : 0;
-      const emSign = shop.g.children.find(c => c.userData && /E-MOBILITY/i.test(c.userData.signText || ''));
-      const emBase = recordedBoxes.find(b => b.parent === shop.g && Math.abs(b.x - 33.5) < 0.1 && Math.abs(b.z - 16.8) < 0.1 && Math.abs(b.h - 0.14) < 0.02);
-      const emSignPosts = recordedBoxes.filter(b => b.parent === shop.g && Math.abs(b.x - 35.04) < 0.02 && Math.abs(b.h - 0.74) < 0.02);
-      const emSignBack = recordedBoxes.find(b => b.parent === shop.g && Math.abs(b.x - 35.06) < 0.02 && Math.abs(b.d - 2.66) < 0.05);
-      const seatPost = recordedBoxes.find(b => b.parent === shop.g && Math.abs(b.x - 33.04) < 0.05 && Math.abs(b.z - 16.1) < 0.05 && Math.abs(b.h - 0.86) < 0.05);
-      const dividerOnG = recordedBoxes.filter(b => b.parent === shop.g && Math.abs(b.x - 62) < 0.05 && b.z > 3.2 && b.z < 27.9);
-      const maxDividerTopOnG = dividerOnG.length ? Math.max(...dividerOnG.map(b => b.y + b.h / 2)) : 0;
-      return {
-        F: LA_CURB + 0.06,
-        hasTurntable: Boolean(tt),
-        keep: Boolean(tt && tt.userData.laKeep),
-        ttY: tt ? tt.position.y : null,
-        heroCarY: heroCar ? heroCar.position.y : null,
-        rotDelta: rotAfter - rotBefore,
-        hasEmSign: Boolean(emSign),
-        hasEmBase: Boolean(emBase),
-        emSignPostBottoms: emSignPosts.map(p => p.y - p.h / 2),
-        hasEmSignBack: Boolean(emSignBack),
-        hasSeatPost: Boolean(seatPost),
-        maxDividerTopOnG,
-        browse: shop.browse,
-        counter: shop.counter,
-        entryIn: shop.entryIn
-      };
-    })()`);
-
-    assert.equal(res.hasTurntable, true, 'turntable group exists');
-    assert.equal(res.keep, true, 'turntable must set laKeep so laMergeStatic preserves rotation');
-    assert.ok(Math.abs(res.heroCarY - 0.16) < 1e-6, `hero sedan must rest flush on plinth top 0.16, got ${res.heroCarY}`);
-    assert.ok(res.rotDelta > 0.005 && res.rotDelta < 0.05, `turntable should rotate smoothly on tick, got delta ${res.rotDelta}`);
-    assert.equal(res.hasEmBase, true, 'E-Mobility display pedestal exists in showroom');
-    assert.equal(res.hasEmSign, true, 'E-Mobility display sign exists in showroom');
-    assert.equal(res.emSignPostBottoms.length, 2, 'E-Mobility sign must stand on 2 grounded steel posts');
-    for (const b of res.emSignPostBottoms) assert.ok(Math.abs(b - res.F) < 1e-6, `E-Mobility sign post bottom ${b} must rest on floor ${res.F}`);
-    assert.equal(res.hasEmSignBack, true, 'E-Mobility sign must have a backing board');
-    assert.equal(res.hasSeatPost, true, 'E-Mobility bike saddle must be supported by a seat tube/post');
-    assert.ok(res.maxDividerTopOnG <= 3.9, `x=62 divider on g (max y=${res.maxDividerTopOnG}) must clear cutaway camera ray to sales counter (y=4.60 at x=62)`);
-    assert.deepEqual([...res.browse[0].items], ['pm-ebike', 'pm-scooter']);
-
-    // Verify every showroom navigation transition clears turntable, reception desk, AND both lounge chairs (expanded by Kelo shoulder radius 0.42 u)
-    const transitions = [
-      [res.entryIn, ...res.browse[0].via, res.browse[0]],
-      [res.browse[0], ...res.browse[1].via, res.browse[1]],
-      [res.browse[1], ...res.browse[0].via, res.browse[0]],
-      [res.browse[0], ...res.counter.via, res.counter],
-      [res.browse[1], ...res.counter.via, res.counter]
-    ];
-    for (const pts of transitions) {
-      for (let i = 1; i < pts.length; i++) {
-        const a = pts[i - 1], b = pts[i];
-        assert.equal(segHitsBox(a.x, a.z, b.x, b.z, 33.52, 42.48, 5.52, 14.48), false,
-          `path (${a.x},${a.z})->(${b.x},${b.z}) must clear showroom turntable`);
-        assert.equal(segHitsBox(a.x, a.z, b.x, b.z, 55.3, 56.7, 6.1, 10.9), false,
-          `path (${a.x},${a.z})->(${b.x},${b.z}) must clear reception desk`);
-        assert.equal(segHitsBox(a.x, a.z, b.x, b.z, 58.2, 59.8, 12.2, 13.8), false,
-          `path (${a.x},${a.z})->(${b.x},${b.z}) must clear lounge chair 1`);
-        assert.equal(segHitsBox(a.x, a.z, b.x, b.z, 58.2, 59.8, 15.2, 16.8), false,
-          `path (${a.x},${a.z})->(${b.x},${b.z}) must clear lounge chair 2`);
-      }
+  it('is as big as drawn: the workshop 75 ft, bays, doors, fence 8 ft', () => {
+    near(PLAN.walls.serv - PLAN.walls.shop, 22.86, 0.002, "75'-0\""); const s = bounds(B.Shell);
+    near(s.hi[0] - s.lo[0], 36.9 + 0.35, 0.25, 'the building long'); near(s.hi[1], PLAN.HS, 0.01, 'its height'); assert.ok(s.lo[1] > -0.005, 'nothing of it under its floor');
+    near(bounds(B.RestDoor).hi[1], 2.07, 0.02, 'a door'); near(bounds(SITE.Site).hi[1], 4.23, 0.02, 'the wash bay'); near(bounds(SITE.Lamp).hi[1], 8.02, 0.02, 'a lamp post');
+    const fence = pieces(SITE.Site.filter(t => t.every(p => p[0] > 20 && p[0] < 40 && Math.abs(p[2] - PLAN.lot.z0) < 0.1))).map(b => b.hi[1]); near(Math.max(...fence), 2.49, 0.01, 'fence posts, 2.44 m of fence');
+    for (const [k, x, z, way] of PLAN.stalls.map(q => q)) assert.ok(x > 0 && x < PLAN.W && z > 0 && z < PLAN.D, `${k} ${way} lies on the lot`);
+  });
+  it('holds about a hundred vehicles, each in its own bay, aisles 24 ft', () => {
+    const rects = PLAN.stalls.map(([, x, z, way]) => (way === 'x' ? [x - 2.743, x + 2.743, z - 1.3715, z + 1.3715] : [x - 1.3715, x + 1.3715, z - 2.743, z + 2.743]));
+    rects.forEach((a, i) => rects.slice(i + 1).forEach((b, j) => assert.ok(Math.min(a[1], b[1]) - Math.max(a[0], b[0]) < 0.01 || Math.min(a[3], b[3]) - Math.max(a[2], b[2]) < 0.01, `bays ${i} and ${i + 1 + j}`)));
+    const n = PLAN.stalls.filter(q => q[4]).length + PLAN.angled.length; assert.ok(n + 4 + 4 + 4 + 1 >= 95, `${n} on the lot`);
+    near(PLAN.rows[0] - (PLAN.lot.x0 + 5.486), 7.315, 0.01, 'west aisle'); near(PLAN.rows[1] - PLAN.rows[0] - 2 * 5.486, 7.315, 0.01, 'middle aisle'); near(PLAN.lot.x1 - PLAN.rows[1] - 2 * 5.486, 7.63, 0.4, 'east aisle');
+  });
+  it('lets nothing float: every piece stands on the floor, on a wall, on a roof or on another piece', () => {
+    const bad = [];
+    for (const [name, T, extra] of [['rooms', B.Rooms, B.Shell], ['workshop', B.Work, B.Shell.concat(B.WorkRoof)], ['parts', B.Parts, B.Shell], ['roofs', B.Roof.concat(B.WorkRoof), B.Shell], ['site', SITE.Site, []], ['lamp', SITE.Lamp, []]]) {
+      const P = pieces(T), H = pieces(extra).map(b => ({ ...b, held: true })), all = P.concat(H), e = 0.012, touch = (a, b) => [0, 1, 2].every(k => a.lo[k] <= b.hi[k] + e && b.lo[k] <= a.hi[k] + e);
+      const todo = all.filter(b => b.held || b.lo[1] < 0.036); todo.forEach(b => { b.held = true; });
+      const cell = new Map(), keys = b => { const o = []; for (let x = Math.floor(b.lo[0] - e); x <= Math.floor(b.hi[0] + e); x++) for (let z = Math.floor(b.lo[2] - e); z <= Math.floor(b.hi[2] + e); z++) o.push(x * 1000 + z); return o; };
+      all.forEach(b => keys(b).forEach(k => { if (!cell.has(k)) cell.set(k, []); cell.get(k).push(b); }));
+      while (todo.length) { const b = todo.pop(); for (const k of keys(b)) for (const c of cell.get(k)) if (!c.held && touch(b, c)) { c.held = true; todo.push(c); } }
+      const loose = P.filter(b => !b.held); if (loose.length) bad.push(`${name}: ${loose.length} float, e.g. ${loose.slice(0, +process.env.LOOSE || 4).map(b => b.lo.map(v => v.toFixed(2)) + ' to ' + b.hi.map(v => v.toFixed(2))).join(' | ')}`);
     }
+    assert.deepEqual(bad, []);
+  });
+  it('leaves him ways of 90 cm: in, to the desk, the bike, the pickup, the lounge, the coffee, the basin', () => {
+    const ctx = setupMotorsContext(), info = JSON.parse(runInCtx(ctx, `JSON.stringify({ s: W.shops.motors, show: LA_MOTORS.show, U: LA_U, car: LA_CAR_SPECS }, (k, v) => (k === 'g' || k === 'frame' || k === 'sunAt' ? undefined : v))`)), s = info.s, m = q => [q.x / info.U, q.z / info.U], D = PLAN.door[0] / 2 + PLAN.door[1] / 2;
+    const solid = B.Shell.concat(B.Rooms).filter(t => Math.max(...t.map(p => p[1])) > 0.16 && Math.min(...t.map(p => p[1])) < 1.75);
+    for (const [x, z, r, , pickup] of info.show) { const c = info.car[pickup ? 'pickup' : 'sedan'], l = c.L / 2 / info.U, w = c.W / 2 / info.U, q = [[l, w], [l, -w], [-l, -w], [-l, w]].map(([a, b]) => [x + a * Math.cos(r) + b * Math.sin(r), 0.5, z - a * Math.sin(r) + b * Math.cos(r)]); solid.push([q[0], q[1], q[2]], [q[0], q[2], q[3]]); }
+    const W = { entry: [m(s.door), m(s.entryIn)], counter: [m(s.entryIn), ...s.counter.via.map(m), m(s.counter)], bikes: [m(s.entryIn), ...s.browse[0].via.map(m), m(s.browse[0])], pickup: [m(s.entryIn), ...s.browse[1].via.map(m), m(s.browse[1])], lounge: [[D, 3.2], [D, 5.55], [23.3, 5.55], [23.8, 5.55]], restroom: [[D, 5.55], [D, 8.35], [23.25, 8.45]] };
+    const thin = []; for (const k in W) for (let i = 1; i < W[k].length; i++) { let d = 1e9, at; for (const t of solid) { const q = lineToTri(W[k][i - 1], W[k][i], t); if (q < d) { d = q; at = t[0]; } } if (d < 0.44) thin.push(`${k} ${i}: ${d.toFixed(2)} m to ${at.map(v => v.toFixed(2))}`); }
+    assert.deepEqual(thin, []);
+  });
+  it('takes the roof and ceiling off while he is in, and its lamp stands in the showroom', () => {
+    const res = runInCtx(setupMotorsContext(), `(() => {
+      const shop = W.shops.motors, Fr = laMotorsFrame(W), roof = W.roofs.find(r => r.group === shop.g && !r.tag).roof, ease = () => { for (let i = 0; i < 240; i++) laRoomLightEase(W.roomLight, 1 / 60); };
+      laShowRoomOf(shop, true); ease(); const L = W.roomLight, a = { off: roof.visible === false, on: L.intensity, x: (L.position.x - Fr.x0) / LA_U, z: (L.position.z - Fr.z0) / LA_U };
+      laShowRoomOf(shop, false); ease(); return { ...a, back: roof.visible === true && L.intensity === 0, camOut: shop.camOut };
+    })()`);
+    assert.ok(res.off && res.back && res.on > 0 && res.camOut < 0); assert.ok(res.x > PLAN.walls.west && res.x < PLAN.walls.off && res.z > PLAN.walls.front && res.z < PLAN.walls.mid);
+  });
+  it('stands its cars on their pads and lifts', () => {
+    const res = runInCtx(setupMotorsContext(), `(() => { const g = W.shops.motors.g, F = LA_CURB + 0.06, y = n => g.children.find(c => c.name === n).position.y; return { show: [1, 2, 3, 4].map(i => y('la-motors-show-' + i) - F), lift: [1, 3, 4].map(i => (y('la-motors-bay-' + i) - F + LA_CAR_SPECS.sedan.cl + 0.08) / LA_U), five: (y('la-motors-bay-5') - F) / LA_U }; })()`);
+    res.show.forEach(v => near(v / 1.6, 0.03, 0.002, 'on its pad')); res.lift.forEach((v, i) => near(v, [1.45, 0.1, 1.0][i] + 0.15, 0.002, 'the sill on the lift\'s rubber')); near(res.five, 0.18, 0.002, 'bay 5, on the ramps');
   });
 });
 
-describe('Pacific Motors: service workshop lifts, tire rack & car carrier', () => {
-  it('aligns Service Bay 1 lift pads flush with the raised sedan sill and grounds the tire rack clear of the workbench', () => {
-    const ctx = setupMotorsContext();
-    const res = runInCtx(ctx, `(() => {
-      const F = LA_CURB + 0.06;
-      const bayW = (112 - 8) / 5;
-      const bay1Cx = 8 + 0.5 * bayW;
-      const bay3Cx = 8 + 2.5 * bayW;
-      const pads = recordedBoxes.filter(b => Math.abs(b.w - 0.32) < 0.01 && Math.abs(b.h - 0.06) < 0.01 && Math.abs(b.d - 0.32) < 0.01);
-      const carriages = recordedBoxes.filter(b => Math.abs(b.w - 0.72) < 0.01 && Math.abs(b.h - 0.85) < 0.01 && Math.abs(b.d - 0.72) < 0.01);
-      const bay1Pads = pads.filter(p => Math.abs(p.x - bay1Cx) < 2.0);
-      const bay3Pads = pads.filter(p => Math.abs(p.x - bay3Cx) < 2.0);
-      const wb = recordedBoxes.find(b => Math.abs(b.w - 20) < 0.01 && Math.abs(b.d - 1.6) < 0.01);
-      const shelf = recordedBoxes.find(b => Math.abs(b.w - 10.9) < 0.05 && Math.abs(b.d - 0.58) < 0.02);
-      const uprights = recordedBoxes.filter(b => Math.abs(b.w - 0.1) < 0.01 && Math.abs(b.h - 1.8) < 0.01 && Math.abs(b.d - 0.1) < 0.01);
-      const tires = recordedCyls.filter(c => Math.abs(c.rt - 0.65) < 0.01 && Math.abs(c.h - 0.4) < 0.01);
-      return {
-        F,
-        expectedRaisedSill: F + 1.4 + LA_CAR_SPECS.sedan.cl + 0.08,
-        parkedFloorPan: F + LA_CAR_SPECS.sedan.cl,
-        bay1PadTops: bay1Pads.map(p => p.y + p.h / 2),
-        bay3PadTops: bay3Pads.map(p => p.y + p.h / 2),
-        carriageBottoms: carriages.map(c => c.y - c.h / 2),
-        wbMinX: wb ? wb.x - wb.w / 2 : null,
-        shelfTop: shelf ? shelf.y + shelf.h / 2 : null,
-        shelfMaxX: shelf ? shelf.x + shelf.w / 2 : null,
-        uprightCount: uprights.length,
-        uprightBottoms: uprights.map(u => u.y - u.h / 2),
-        tireCount: tires.length,
-        tireBottoms: tires.map(t => t.y - t.rt)
-      };
-    })()`);
-
-    assert.equal(res.bay1PadTops.length, 4, 'Bay 1 must have 4 rubber lift pads');
-    for (const top of res.bay1PadTops) {
-      assert.ok(Math.abs(top - res.expectedRaisedSill) < 1e-6, `Bay 1 pad top ${top} must meet raised sedan rocker sill ${res.expectedRaisedSill}`);
-    }
-    assert.equal(res.bay3PadTops.length, 4, 'Bay 3 must have 4 lowered lift pads');
-    for (const top of res.bay3PadTops) {
-      assert.ok(top < res.parkedFloorPan, `Lowered Bay 3 pad top ${top} must clear parked sedan underbody ${res.parkedFloorPan}`);
-    }
-    assert.equal(res.carriageBottoms.length, 8, 'all 4 lift bays have 2 carriages each');
-    for (const cb of res.carriageBottoms) {
-      assert.ok(cb >= res.F - 1e-6, `lift carriage bottom ${cb} must never sink below workshop floor ${res.F}`);
-    }
-    assert.equal(res.uprightCount, 6, 'tire rack must have 6 grounded steel uprights');
-    for (const b of res.uprightBottoms) {
-      assert.ok(Math.abs(b - res.F) < 1e-6, `tire rack upright bottom ${b} must rest on floor ${res.F}`);
-    }
-    assert.equal(res.tireCount, 8);
-    for (const tb of res.tireBottoms) {
-      assert.ok(Math.abs(tb - res.shelfTop) < 1e-6, `tire bottom ${tb} must rest flush on tire rack shelf top ${res.shelfTop}`);
-    }
-    assert.ok(res.wbMinX > res.shelfMaxX + 1.0, `workbench minX (${res.wbMinX}) must clear tire rack maxX (${res.shelfMaxX})`);
-    // Every display-lot palm must sit strictly outside showroom B (x 30..112, z 3..28) and workshop S (x 8..112, z 28..54)
-    const palms = runInCtx(ctx, `(() => { const Fr = laMotorsFrame(W); return (W.palmExtra || []).map(p => ({ x: p.x - Fr.x0, z: p.z - Fr.z0 })); })()`);
-    assert.equal(palms.length, 4);
-    for (const p of palms) {
-      const inShowroom = p.x >= 29.2 && p.x <= 112.8 && p.z >= 2.2 && p.z <= 28.8;
-      const inWorkshop = p.x >= 7.2 && p.x <= 112.8 && p.z >= 27.2 && p.z <= 54.8;
-      assert.equal(inShowroom, false, `palm (${p.x},${p.z}) must not overlap showroom`);
-      assert.equal(inWorkshop, false, `palm (${p.x},${p.z}) must not grow inside service workshop`);
-    }
-  });
-
+describe('Pacific Motors: car carrier', () => {
   it('builds the car carrier with symmetric outer posts, separate grounded wheels, flush cars, and clearance from sign and wash bay', () => {
     const ctx = setupMotorsContext();
     const res = runInCtx(ctx, `(() => {
@@ -406,7 +303,7 @@ describe('Pacific Motors: service workshop lifts, tire rack & car carrier', () =
       const maxLocalX = Math.max(...carrierBoxes.map(b => b.x + b.w / 2));
       const lotMinZ = carrier.position.z - maxLocalX;
       const lotMaxZ = carrier.position.z - minLocalX;
-      const washBayMinZ = Fr.d - 8 - 6; // center d - 8, depth 12
+      const yard = [32.3, 63.6].map(z => z * LA_U);
       return {
         leftCount: leftPosts.length,
         rightCount: rightPosts.length,
@@ -416,7 +313,7 @@ describe('Pacific Motors: service workshop lifts, tire rack & car carrier', () =
         tyreWidth: tyres[0] ? tyres[0].h : null,
         tyreBottoms: tyres.map(t => t.y - t.rt),
         carriedYs: carriedCars.map(c => c.position.y),
-        lotMinZ, lotMaxZ, washBayMinZ
+        lotMinZ, lotMaxZ, yard
       };
     })()`);
 
@@ -429,8 +326,7 @@ describe('Pacific Motors: service workshop lifts, tire rack & car carrier', () =
       assert.ok(Math.abs(tb) < 1e-6, `carrier tyres must rest on local y = 0, got ${tb}`);
     }
     assert.deepEqual([...res.carriedYs], [1.6, 1.6, 4.55, 4.55], 'all 4 carried sedans must rest flush on lower (1.6) and upper (4.55) decks');
-    assert.ok(res.lotMinZ > 58 + 1.5, `carrier north front (${res.lotMinZ.toFixed(2)}) must clear delivery sign at z = 58`);
-    assert.ok(res.lotMaxZ < res.washBayMinZ - 1.5, `carrier south rear (${res.lotMaxZ.toFixed(2)}) must clear wash bay at z = ${res.washBayMinZ.toFixed(2)}`);
+    assert.ok(res.lotMinZ > res.yard[0] + 3 && res.lotMaxZ < res.yard[1] - 8, `it stands in the delivery yard: ${res.lotMinZ.toFixed(1)} to ${res.lotMaxZ.toFixed(1)}`);
   });
 });
 
@@ -458,9 +354,10 @@ describe('Pacific Motors: laParkedCars frustum bounds & motors:lounge activity',
     }
   });
 
-  it('routes motors:lounge cleanly around the reception desk and eases smoothly into and out of the chair', async () => {
+  it('eases smoothly on to the sofa and up again', async () => {
     const ctx = setupMotorsContext();
     const res = await runInCtx(ctx, `(async () => {
+      Math.random = () => 0.99;   // (no coffee, no wash)
       const walks = [];
       const tweenSamples = [];
       const roofCalls = [];
@@ -485,13 +382,7 @@ describe('Pacific Motors: laParkedCars frustum bounds & motors:lounge activity',
       return { walks, tweenSamples, roofCalls, finalPose: indoorTrip.pose, finalSpeech: state.speechBubble };
     })()`);
 
-    assert.equal(res.walks.length, 2, 'entry and exit walks executed');
-    for (const w of res.walks) {
-      for (let i = 1; i < w.length; i++) {
-        assert.equal(segHitsBox(w[i - 1].x, w[i - 1].z, w[i].x, w[i].z, 55.3, 56.7, 6.1, 10.9), false,
-          `lounge walk (${w[i - 1].x.toFixed(1)},${w[i - 1].z.toFixed(1)})->(${w[i].x.toFixed(1)},${w[i].z.toFixed(1)}) must clear reception desk`);
-      }
-    }
+    assert.ok(res.walks.length >= 4, 'in, to the sofa, back, out');
     assert.equal(res.tweenSamples.length, 2, 'both sit-down and stand-up must use laTween');
     // His place is the seat's while he sits down, and where he stood while he gets up: the sit clip carries him between the two (tests/get-off-clear.test.js)
     const [sit, up] = res.tweenSamples;

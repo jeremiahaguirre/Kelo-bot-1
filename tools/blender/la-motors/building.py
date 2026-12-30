@@ -12,6 +12,23 @@ SKIRT, GLASS = 0x6d7278, 0x8fb0bf
 
 
 class Motors(Room):
+    def wall(self, x0, x1, h, z, c, holes=(), t=0.1, base=SKIRT, ry=0, at=(0, 0)):
+        """a wall with openings in one skin: every corner shared, so that no seam shows; a skirting on both sides"""
+        self.push(at[0], 0, at[1], ry); xs = sorted({x0, x1, *[q for o in holes for q in o[:2]]}); ys = sorted({0, h, *[q for o in holes for q in o[2:]]}); nx, ny = len(xs), len(ys); full = lambda i, j: 0 <= i < nx - 1 and 0 <= j < ny - 1 and not any(o[0] <= xs[i] + 1e-6 and xs[i + 1] <= o[1] + 1e-6 and o[2] <= ys[j] + 1e-6 and ys[j + 1] <= o[3] + 1e-6 for o in holes)
+        V = [(x, y, z + s * t / 2) for s in (-1, 1) for y in ys for x in xs]; n = nx * ny; v = lambda i, j, s: s * n + j * nx + i; FF = []
+        for i in range(nx - 1):
+            for j in range(ny - 1):
+                if not full(i, j): continue
+                FF += [(v(i, j, 1), v(i + 1, j, 1), v(i + 1, j + 1, 1), v(i, j + 1, 1)), (v(i + 1, j, 0), v(i, j, 0), v(i, j + 1, 0), v(i + 1, j + 1, 0))]
+                if not full(i - 1, j): FF.append((v(i, j, 0), v(i, j, 1), v(i, j + 1, 1), v(i, j + 1, 0)))
+                if not full(i + 1, j): FF.append((v(i + 1, j, 1), v(i + 1, j, 0), v(i + 1, j + 1, 0), v(i + 1, j + 1, 1)))
+                if not full(i, j + 1): FF.append((v(i, j + 1, 1), v(i + 1, j + 1, 1), v(i + 1, j + 1, 0), v(i, j + 1, 0)))
+                if j and not full(i, j - 1): FF.append((v(i, j, 0), v(i + 1, j, 0), v(i + 1, j, 1), v(i, j, 1)))
+        self.put(V, FF, c); run = [(x0, x1)]
+        for o in holes:
+            if o[2] < 0.1: run = [s for a, b in run for s in ((a, min(b, o[0])), (max(a, o[1]), b)) if s[1] - s[0] > 0.05]
+        for a, b in run: [self.box((a + b) / 2, 0, z + q * (t / 2 + 0.008), b - a, 0.11, 0.016, base, 'satin') for q in (-1, 1)]
+        self.pop()
     def east(self, x0, x1, h, z, c, holes=(), t=0.2, base=SKIRT): self.wall(x0, x1, h, z, c, holes, t, base)
     def south(self, x, z0, z1, h, c, holes=(), t=0.2, base=SKIRT): self.wall(z0, z1, h, 0, c, holes, t, base, ry=-PI / 2, at=(x, 0))
     def store(self, a, b, h, step=2.24, rail=2.72, holes=(), foot=0.12, top=0.1):
@@ -85,10 +102,13 @@ class Motors(Room):
             p = x + s * 1.52; self.box(p, 0, z, 0.3, 0.02, 0.5, SLATE); self.box(p + s * 0.05, 0, z, 0.06, 3.65, 0.36, LIFT, 'satin'); [self.box(p - s * 0.05, 0, z + b * 0.16, 0.18, 3.65, 0.045, LIFT, 'satin') for b in (-1, 1)]
             self.box(p - s * 0.07, up + 0.02, z, 0.2, 0.55, 0.26, 0x2b3036, 'satin')
             for b in (-1, 1): q = (x + s * 0.72, up + 0.07, z + b * 0.95); self.rod((p - s * 0.12, up + 0.07, z + b * 0.08), q, 0.05, 0x2b3036, 'satin', 6, 0.038); self.turn([(0.075, 0), (0.075, 0.03), (0.06, 0.06)], 0x17181a, 'matte', q[0], up + 0.09, q[2], 12)
-        self.box(x, 3.6, z, 3.4, 0.14, 0.3, LIFT, 'satin'); self.box(x + 1.52 - 0.02, 1.25, z - 0.29, 0.2, 0.32, 0.12, 0x2b3036, 'satin'); [self.turn([(0.02, 0), (0.02, 0.02)], c, 'satin', x + 1.46 + 0.08 * i, 1.42, z - 0.36, 8) for i, c in enumerate((0x2f9a4a, RED))]
-    def hose(self, x, y, z, low): self.turn([(0.2, 0), (0.22, 0.05), (0.22, 0.22), (0.2, 0.27)], 0xc9862a, 'satin', x, y, z, 16); self.rope([(x + 0.12, y, z), (x + 0.16, y - 0.6, z + 0.03), (x + 0.1, low + 0.4, z + 0.06), (x + 0.02, low + 0.05, z + 0.02), (x - 0.06, low + 0.3, z)], 0.052, 0x25272a, n=8)
+        self.box(x, 3.6, z, 3.4, 0.14, 0.3, LIFT, 'satin'); self.box(x + 1.52 - 0.02, 1.25, z - 0.24, 0.2, 0.32, 0.12, 0x2b3036, 'satin'); [self.turn([(0.02, 0), (0.02, 0.02)], c, 'satin', x + 1.46 + 0.08 * i, 1.42, z - 0.31, 8) for i, c in enumerate((0x2f9a4a, RED))]
+    def hose(self, x, y, z, low):
+        """an exhaust hose on its reel under the duct: down, a loop, its funnel hooked up at hand height"""
+        self.push(x, y, z, rz=PI / 2); self.turn([(0.2, -0.14), (0.23, -0.1), (0.23, 0.1), (0.2, 0.14)], 0xc9862a, 'satin', n=16); self.pop(); P = [(x + 0.2, y, z)] + [(x + 0.24 - 0.16 * (1 - math.cos(PI * k / 10)), y - 0.25 - (y - low - 0.25) * math.sin(PI * k / 10) ** 0.55, z + 0.03 * k / 10) for k in range(1, 9)]
+        self.rope(P, 0.042, 0x2c2f33, 'satin', 8); q = P[-1]; self.turn([(0.075, -0.2), (0.06, -0.1), (0.045, 0.06)], 0xb4bbc1, 'metal', q[0], q[1] + 0.02, q[2], 12, close=False)
     def bench(self, x, z, w): self.box(x, 0.86, z, w, 0.05, 0.75, OAK, 'satin', b=0.008); [self.box(x + a * (w / 2 - 0.05), 0, z + b * 0.3, 0.07, 0.86, 0.07, SLATE, 'satin') for a in (-1, 0, 1) for b in (-1, 1)]; self.box(x, 0.2, z, w - 0.1, 0.03, 0.6, SLATE, 'satin')
-    def chest(self, x, z, ry, c=RED, w=0.75): self.push(x, 0, z, ry); [self.turn([(0.05, 0), (0.05, 0.03)], DARK, 'satin', a * (w / 2 - 0.08), 0, b * 0.16, 8) for a in (-1, 1) for b in (-1, 1)]; self.box(0, 0.05, 0, w, 0.95, 0.46, c, 'satin', b=0.012); [self.box(0, 0.09 + k * 0.148, 0.232, w - 0.05, 0.136, 0.012, mix(c, 0xffffff, 0.06), 'satin', b=0.003) or self.box(0, 0.19 + k * 0.148, 0.245, w - 0.12, 0.014, 0.014, STEEL, 'metal') for k in range(6)]; self.pop()
+    def chest(self, x, z, ry, c=RED, w=0.75): self.push(x, 0, z, ry); [self.turn([(0.05, 0), (0.05, 0.052)], DARK, 'satin', a * (w / 2 - 0.08), 0, b * 0.16, 8) for a in (-1, 1) for b in (-1, 1)]; self.box(0, 0.05, 0, w, 0.95, 0.46, c, 'satin', b=0.012); [self.box(0, 0.09 + k * 0.148, 0.232, w - 0.05, 0.136, 0.012, mix(c, 0xffffff, 0.06), 'satin', b=0.003) or self.box(0, 0.19 + k * 0.148, 0.245, w - 0.12, 0.014, 0.014, STEEL, 'metal') for k in range(6)]; self.pop()
 
 
 def shell(S):
@@ -150,7 +170,7 @@ def roofs(S):
     # the blue band over Ocean Avenue and the park side, the canopy over the doors
     for a, b, z in ((WEST - 0.15, OFF + 0.15, FRONT), (OFF, EAST + 0.15, OFRONT)): S.box((a + b) / 2, H - 0.55, z - 0.16, b - a, 1.3, 0.1, BLUE, 'satin'); S.box((a + b) / 2, H - 0.6, z - 0.17, b - a, 0.05, 0.14, ALU, 'metal')
     S.box(WEST - 0.16, H - 0.55, (FRONT + MID) / 2, 0.1, 1.3, MID - FRONT + 0.3, BLUE, 'satin')
-    for x, z, w in ((sum(DOOR) / 2, FRONT, 3.2), (X(1137), OFRONT, 2.8)): S.box(x, 2.95, z - 0.75, w, 0.14, 1.3, BLUE, 'satin', b=0.01); S.box(x, 2.935, z - 0.75, w - 0.5, 0.016, 0.5, 0xfff6e4, 'lit'); [S.rod((x + s * (w / 2 - 0.2), 3.09, z - 1.2), (x + s * (w / 2 - 0.2), 3.95, z - 0.2), 0.014, ALU) for s in (-1, 1)]
+    for x, z, w in ((sum(DOOR) / 2, FRONT, 3.2), (X(1137), OFRONT, 2.8)): S.box(x, 2.95, z - 0.75, w, 0.14, 1.3, BLUE, 'satin', b=0.01); S.box(x, 2.935, z - 0.75, w - 0.5, 0.016, 0.5, 0xfff6e4, 'lit'); [S.rod((x + s * (w / 2 - 0.2), 3.09, z - 1.2), (x + s * (w / 2 - 0.2), 4.2, z - 0.1), 0.014, ALU) for s in (-1, 1)]
     S.part('WorkRoof'); deck(SHOP, SERV, MID, REAR, HS); deck(SERV, EAST, PARTS, REAR, HS)
     ceil(SHOP, SERV, MID, REAR, HS - 0.02, []); ceil(SERV, EAST, PARTS, REAR, HS - 0.02, [])
     for x in [SHOP + 0.2 + 2.27 * i for i in range(11)]: S.box(x, HS - 0.35, (MID + REAR) / 2, 0.1, 0.33, REAR - MID - 0.2, 0xc7cacc, 'satin')
@@ -167,8 +187,8 @@ def rooms(S):
     # the stand for the electric bike and scooter at the park side
     S.box(10.15, 0, 7.7, 1.25, 0.09, 2.3, SLATE, 'satin', b=0.01); S.push(9.62, 0, 7.7, PI / 2); [S.rod((a, 0.05, 0), (a, 1.05, 0), 0.018, STEEL) for a in (-0.8, 0.8)]; S.box(0, 0.75, 0.0, 1.9, 0.32, 0.03, DARK, 'satin'); S.text('E-MOBILITY', 0, 0.9, 0.016, 0.1, 0x7cc7ee, 'satin', 0.001); S.text('BIKES & SCOOTERS', 0, 0.79, 0.016, 0.06, 0xe8eef2, 'satin', 0.001); S.pop()
     # the greeting desk, in two arms as drawn
-    for (x, z, ry, w) in ((X(603), Z(1674) + 0.25, PI, 1.75), (X(553), Z(1692) + 0.25, PI + 0.62, 1.5)): S.push(x, 0, z, ry); S.box(0, 0.08, -0.22, w, 0.95, 0.1, BLUE, 'satin'); S.box(0, 0, -0.2, w - 0.04, 0.08, 0.08, DARK); S.box(0, 1.03, -0.2, w + 0.06, 0.035, 0.34, SAND, 'satin', b=0.008); S.box(0, 0.7, 0.18, w, 0.035, 0.7, SAND, 'satin', b=0.006); [S.box(s * (w / 2 - 0.02), 0, 0.15, 0.035, 0.7, 0.66, OFFW, 'satin') for s in (-1, 1)]; S.pop()
-    S.screen(X(612), 0.735, Z(1682) + 0.25, PI - 0.1); S.phone(X(580), 0.735, Z(1690) + 0.25, PI); S.papers(X(596), 0.735, Z(1690) + 0.25, 3); S.swivel(X(604), Z(1708) + 0.2, 0.2, DARK); S.push(X(603), 0, Z(1674) + 0.522); S.text('RECEPTION', 0, 0.55, 0.002, 0.14, 0xeef1f4, 'satin', 0.003); S.pop()
+    for (x, z, ry, w) in ((X(603), Z(1674) + 0.25, PI, 1.75), (21.08, 6.955, PI - 0.62, 1.5)): S.push(x, 0, z, ry); S.box(0, 0.08, -0.22, w, 0.95, 0.1, BLUE, 'satin'); S.box(0, 0, -0.2, w - 0.04, 0.08, 0.08, DARK); S.box(0, 1.03, -0.2, w + 0.06, 0.035, 0.34, SAND, 'satin', b=0.008); S.box(0, 0.7, 0.18, w, 0.035, 0.7, SAND, 'satin', b=0.006); [S.box(s * (w / 2 - 0.02), 0, 0.15, 0.035, 0.7, 0.66, OFFW, 'satin') for s in (-1, 1)]; S.pop()
+    S.screen(X(612), 0.735, Z(1682) + 0.25, PI - 0.1); S.phone(X(580), 0.735, Z(1690) + 0.25, PI); S.papers(X(596), 0.735, Z(1690) + 0.25, 3); S.swivel(X(604), Z(1708) + 0.3, 0.2, DARK); S.push(X(603), 0, Z(1674) + 0.522); S.text('RECEPTION', 0, 0.55, 0.002, 0.14, 0xeef1f4, 'satin', 0.003); S.pop()
     # sofas, table and television in the corner behind
     S.rug(X(538), Z(1530), 2.3, 2.6, 0xb9ab95, 0x8d7b62); S.sofa(X(495), Z(1535), PI / 2, 2.5, TAN); S.sofa(X(548), Z(1474), PI, 1.75, TAN); S.table(X(545), Z(1535), 0.65, 1.3)
     S.base(X(602) - 0.3, Z(1532), -PI / 2, 2.0, 0.42, 0.55, OAK, WALNUT); S.push(X(602) - 0.085, 1.15, Z(1532), -PI / 2); S.box(0, 0, 0, 1.45, 0.83, 0.05, DARK, 'satin', b=0.008); S.quad((-0.7, 0.02, 0.0265), (0.7, 0.02, 0.0265), (0.7, 0.81, 0.0265), (-0.7, 0.81, 0.0265), 0x223c58, 'glow'); S.ridge(-0.7, 0.7, 0.02, lambda x: 0.3 + 0.1 * math.sin(x * 4 + 1), 0.0275, 0x3f6d59, 20); S.push(0.05, 0.2, 0.029); S.box(0, 0.05, 0, 0.62, 0.11, 0.001, 0xb23227, 'glow'); S.box(-0.02, 0.15, 0, 0.32, 0.09, 0.001, 0xb23227, 'glow'); [S.push(q, 0.05, 0.001, rx=PI / 2) or S.turn([(0.055, 0), (0.001, 0.001)], 0x101113, 'glow', n=14, close=False) or S.pop() for q in (-0.19, 0.19)]; S.pop(); S.pop(); S.table(X(588), Z(1470), 0.5, 0.5, 0.5); S.papers(X(588), 0.505, Z(1470), 2, 0xd9c7a0)
@@ -185,16 +205,16 @@ def rooms(S):
     a, b = X(602) + 0.05, OFF - 0.06; m = (a + b) / 2; z1 = MID - 0.1; zs = z1 - 1.55
     S.box(m, 0.25, (z1 + zs) / 2, 0.03, 1.8, z1 - zs, 0x77828c, 'satin')
     for s, c in ((-1, (a + m) / 2), (1, (m + b) / 2)):
-        w = (b - a) / 2; S.box(c - w * 0.41, 0.0, zs, w * 0.16, 2.05, 0.03, 0x77828c, 'satin'); S.box(c + w * 0.41, 0.0, zs, w * 0.16, 2.05, 0.03, 0x77828c, 'satin'); S.push(c - w * 0.32, 0.25, zs, 0.0 if s > 0 else -1.0); S.box(w * 0.32, 0, 0, w * 0.63, 1.75, 0.025, 0x8793a0, 'satin'); S.pop()
-        S.push(c, 0, z1 - 0.1, PI); S.box(0, 0.4, 0.0, 0.42, 0.4, 0.17, WHITE, 'satin', b=0.03); S.turn([(0.12, 0), (0.1, 0.18), (0.19, 0.38), (0.2, 0.41)], WHITE, 'satin', 0, 0, 0.34, 20); S.box(0, 0, 0.18, 0.2, 0.38, 0.24, WHITE, 'satin', b=0.03); S.turn([(0.205, 0.41), (0.205, 0.435), (0.19, 0.44)], 0xf4f3ee, 'satin', 0, 0, 0.34, 20); S.pop(); S.push(c + s * (w / 2 - 0.09), 0.65, z1 - 0.7, PI / 2, rx=PI / 2); S.turn([(0.055, -0.05), (0.055, 0.05)], PAPER, 'matte', n=12); S.pop()
-    S.push(b - 0.28, 0, Z(1553), -PI / 2); S.box(0, 0.78, 0, 0.95, 0.07, 0.5, SLATE, 'satin', b=0.01); [S.box(q * 0.42, 0, 0, 0.05, 0.78, 0.4, ALU, 'satin') for q in (-1, 1)]; S.turn([(0.17, 0.851), (0.12, 0.853), (0.02, 0.855)], WHITE, 'satin', 0, 0, 0.02, 20, close=False); S.rope([(0, 0.85, -0.17), (0, 1.02, -0.17), (0, 1.03, -0.08), (0, 0.99, -0.05)], 0.012, STEEL, 'metal'); S.quad((-0.42, 1.15, -0.265), (0.42, 1.15, -0.265), (0.42, 1.95, -0.265), (-0.42, 1.95, -0.265), 0xc3d2d8, 'mirror'); S.box(0.3, 0.85, -0.1, 0.07, 0.16, 0.07, 0x9cc0c9, 'satin', b=0.01); S.box(0.68, 1.2, -0.2, 0.3, 0.36, 0.12, STEEL, 'metal'); S.pop()
+        w = (b - a) / 2; S.box(c - w * 0.41, 0.0, zs, w * 0.16, 2.05, 0.03, 0x77828c, 'satin'); S.box(c + w * 0.41, 0.0, zs, w * 0.16, 2.05, 0.03, 0x77828c, 'satin'); S.push(c - w * 0.332, 0.25, zs, 0.0 if s > 0 else -1.0); S.box(w * 0.32, 0, 0, w * 0.63, 1.75, 0.025, 0x8793a0, 'satin'); S.pop()
+        S.push(c, 0, z1 - 0.085, PI); S.box(0, 0.4, 0.0, 0.42, 0.4, 0.17, WHITE, 'satin', b=0.03); S.turn([(0.12, 0), (0.1, 0.18), (0.19, 0.38), (0.2, 0.41)], WHITE, 'satin', 0, 0, 0.34, 20); S.box(0, 0, 0.18, 0.2, 0.38, 0.24, WHITE, 'satin', b=0.03); S.turn([(0.205, 0.41), (0.205, 0.435), (0.19, 0.44)], 0xf4f3ee, 'satin', 0, 0, 0.34, 20); S.pop(); S.push(c + s * (w / 2 - 0.05), 0.65, z1 - 0.7, PI / 2, rx=PI / 2); S.turn([(0.055, -0.05), (0.055, 0.05)], PAPER, 'matte', n=12); S.pop()
+    S.push(b - 0.28, 0, Z(1553), -PI / 2); S.box(0, 0.78, 0, 0.95, 0.07, 0.5, SLATE, 'satin', b=0.01); [S.box(q * 0.42, 0, 0, 0.05, 0.78, 0.4, ALU, 'satin') for q in (-1, 1)]; S.turn([(0.17, 0.851), (0.12, 0.853), (0.02, 0.855)], WHITE, 'satin', 0, 0, 0.02, 20, close=False); S.rope([(0, 0.85, -0.17), (0, 1.02, -0.17), (0, 1.03, -0.08), (0, 0.99, -0.05)], 0.012, STEEL, 'metal'); S.quad((-0.42, 1.15, -0.265), (0.42, 1.15, -0.265), (0.42, 1.95, -0.265), (-0.42, 1.95, -0.265), 0xc3d2d8, 'mirror'); S.box(0.3, 0.85, -0.1, 0.07, 0.16, 0.07, 0x9cc0c9, 'satin', b=0.01); S.box(0.68, 1.2, -0.22, 0.3, 0.36, 0.12, STEEL, 'metal'); S.box(0, 1.13, -0.275, 0.88, 0.84, 0.018, ALU, 'satin'); S.pop()
     # sales offices: a blue desk at the window or the wall, visitors' chairs, a cabinet
     for (p0, p1, sgn, side) in ((690, 820, 1, 1), (820, 945, 1, -1), (690, 820, -1, 1), (820, 945, -1, -1)):
         x0, x1 = X(p0), X(p1); z = MID - 1.0 if sgn > 0 else OFRONT + 1.0; dx = (x0 + x1) / 2 + side * 0.65; ry = 0 if sgn < 0 else PI
         S.box((x0 + x1) / 2, 0.001, (MID + c1) / 2 if sgn > 0 else (OFRONT + c0) / 2, x1 - x0 - 0.12, 0.008, (MID - c1 if sgn > 0 else c0 - OFRONT) - 0.2, 0x8aa0b4)
         S.desk(dx, z, ry, 1.6, 0.75, 0x7ea6c4); S.swivel(dx, z - sgn * 0 + (sgn) * 0.62, ry, DARK) ; S.screen(dx + 0.35 * sgn, 0.74, z + sgn * 0.02, ry + PI); S.papers(dx - 0.35 * sgn, 0.742, z, 3); S.phone(dx - 0.62 * sgn, 0.742, z, ry + PI)
         for q in (-0.42, 0.42): S.side(dx + q, z - sgn * 0.95, 0 if sgn > 0 else PI, DARK, 0x4f6d88)
-        S.cabinet((x0 + 0.42) if side > 0 else (x1 - 0.42), z + sgn * 0.45, (PI if sgn > 0 else 0), 3); S.push((x0 + 0.075) if side > 0 else (x1 - 0.075), 1.35, z - sgn * 1.1, PI / 2 if side > 0 else -PI / 2); S.box(0, 0, 0.01, 0.9, 0.6, 0.02, DARK, 'satin'); S.quad((-0.42, 0.03, 0.021), (0.42, 0.03, 0.021), (0.42, 0.57, 0.021), (-0.42, 0.57, 0.021), 0x93aebb, 'satin'); S.ridge(-0.42, 0.42, 0.03, lambda x: 0.2 + 0.08 * math.sin(x * 7 + p0 * sgn), 0.0225, 0x4d6b58, 14, 'satin'); S.pop()
+        S.cabinet((x0 + 0.42) if side > 0 else (x1 - 0.42), z + sgn * 0.45, (PI if sgn > 0 else 0), 3); S.push((x0 + 0.056) if side > 0 else (x1 - 0.056), 1.35, z - sgn * 1.1, PI / 2 if side > 0 else -PI / 2); S.box(0, 0, 0.01, 0.9, 0.6, 0.02, DARK, 'satin'); S.quad((-0.42, 0.03, 0.021), (0.42, 0.03, 0.021), (0.42, 0.57, 0.021), (-0.42, 0.57, 0.021), 0x93aebb, 'satin'); S.ridge(-0.42, 0.42, 0.03, lambda x: 0.2 + 0.08 * math.sin(x * 7 + p0 * sgn), 0.0225, 0x4d6b58, 14, 'satin'); S.pop()
     # the manager's desk, chairs, cabinet; the record room
     S.box((X(945) + SERV) / 2, 0.001, (Z(1508) + MID) / 2, SERV - X(945) - 0.12, 0.008, MID - Z(1508) - 0.16, 0x8f7f6b); S.desk(X(1032), Z(1482), -PI / 2, 1.35, 0.7, WALNUT); S.swivel(X(1060), Z(1482), -PI / 2, 0x5a3a24); S.screen(X(1034), 0.74, Z(1474), PI / 2); S.papers(X(1030), 0.742, Z(1492), 2); S.side(X(1002), Z(1484), PI / 2, WALNUT, TAN); S.cabinet(X(960), Z(1464), PI, 3, WALNUT)
     for i in range(3): S.shelf(X(1014) + 0.45 + i * 0.63, Z(1508) - 0.23, PI, 0.62, 2.0, 0.32, 5, 0x9aa0a6, Room.books)
@@ -202,7 +222,7 @@ def rooms(S):
     # the conference room
     m, z = (X(945) + SERV) / 2, (OFRONT + c0) / 2 - 0.1; S.box(m, 0.001, (OFRONT + c0) / 2, SERV - X(945) - 0.12, 0.008, c0 - OFRONT - 0.2, 0x7f8f86); S.box(m, 0.7, z, 2.2, 0.045, 1.05, WALNUT, 'satin', b=0.015); [S.box(m + s * 0.7, 0, z, 0.09, 0.7, 0.6, DARK, 'satin') for s in (-1, 1)]; S.papers(m - 0.5, 0.75, z, 2); S.papers(m + 0.4, 0.75, z + 0.1, 2)
     for q in (-0.7, 0, 0.7): S.swivel(m + q, z - 0.85, 0, SLATE); S.swivel(m + q, z + 0.85, PI, SLATE)
-    S.push(SERV - 0.075, 1.1, z, -PI / 2); S.box(0, 0, 0, 1.2, 0.7, 0.04, DARK, 'satin', b=0.006); S.quad((-0.57, 0.03, 0.022), (0.57, 0.03, 0.022), (0.57, 0.67, 0.022), (-0.57, 0.67, 0.022), 0x24435f, 'glow'); S.pop()
+    S.push(SERV - 0.08, 1.1, z, -PI / 2); S.box(0, 0, 0, 1.2, 0.7, 0.04, DARK, 'satin', b=0.006); S.quad((-0.57, 0.03, 0.022), (0.57, 0.03, 0.022), (0.57, 0.67, 0.022), (-0.57, 0.67, 0.022), 0x24435f, 'glow'); S.pop()
     # service reception: the counter in a U with its stools, the kitchenette in it, the desk behind, chairs
     a, b, zt, zb = X(1172), X(1292), Z(1703), Z(1787); S.push((a + b) / 2, 0, zt); S.box(0, 0.08, 0.08, b - a, 0.95, 0.42, BLUE, 'satin'); S.box(0, 0, 0.06, b - a - 0.06, 0.08, 0.36, DARK); S.box(0, 1.03, 0.1, b - a + 0.1, 0.04, 0.72, SAND, 'satin', b=0.01); S.text('SERVICE', 0, 0.55, 0.292, 0.16, 0xeef1f4, 'satin', 0.003); S.pop()
     for p in (1188, 1215, 1243): S.push(X(p), 0, zt + 0.78); S.turn([(0.2, 0), (0.2, 0.02), (0.03, 0.05), (0.03, 0.6)], STEEL, 'metal', n=18); S.turn([(0.17, 0.6), (0.19, 0.63), (0.18, 0.68), (0.02, 0.69)], TAN, 'matte', n=20); S.turn([(0.15, 0.24), (0.15, 0.26), (0.03, 0.26)], STEEL, 'metal', n=18); S.pop()
@@ -222,9 +242,9 @@ def work(S):
     m = MIDS[4]
     for s in (-1, 1): S.box(m + s * 0.8, 0.02, BAYZ, 0.52, 0.16, 5.0, LIFT, 'satin', b=0.01); S.put([(m + s * 0.8 - 0.26, 0.18, BAYZ + 2.5), (m + s * 0.8 + 0.26, 0.18, BAYZ + 2.5), (m + s * 0.8 + 0.26, 0.005, BAYZ + 3.3), (m + s * 0.8 - 0.26, 0.005, BAYZ + 3.3)], [(3, 2, 1, 0)], LIFT, 'satin'); S.turn([(0.2, 0.181), (0.2, 0.187), (0.02, 0.188)], STEEL, 'metal', m + s * 0.8, 0, BAYZ - 1.36, 20, close=False)
     S.box(m, 0, BAYZ - 3.15, 0.6, 1.25, 0.5, BLUE, 'satin', b=0.02); S.screen(m, 1.25, BAYZ - 3.15, 0, 0.6); [S.rod((m + s * 1.55, 0, BAYZ - 2.9), (m + s * 1.55, 2.5, BAYZ - 2.9), 0.04, DARK, 'satin') or S.box(m + s * 1.55, 2.3, BAYZ - 2.86, 0.3, 0.16, 0.16, DARK, 'satin', b=0.02) for s in (-1, 1)]
-    S.push(SERV - 0.13, 2.1, REAR - 0.95, -PI / 2); S.box(0, 0, 0.1, 0.7, 0.7, 0.2, 0xc7ccd1, 'satin', b=0.02); S.push(0, 0.35, 0.25, rx=PI / 2); S.turn([(0.26, 0), (0.26, 0.03), (0.12, 0.04), (0.12, 0.14), (0.26, 0.15), (0.26, 0.18)], BLUE, 'satin', n=20); S.pop(); S.rope([(0.2, 0.2, 0.32), (0.22, -0.8, 0.33), (0.1, -1.3, 0.35), (-0.05, -0.9, 0.33)], 0.014, DARK); S.pop()
+    S.push(SERV - 0.1, 2.1, REAR - 0.95, -PI / 2); S.box(0, 0, 0.125, 0.7, 0.7, 0.26, 0xc7ccd1, 'satin', b=0.02); S.push(0, 0.35, 0.25, rx=PI / 2); S.turn([(0.26, 0), (0.26, 0.03), (0.12, 0.04), (0.12, 0.14), (0.26, 0.15), (0.26, 0.18)], BLUE, 'satin', n=20); S.pop(); S.rope([(0.2, 0.2, 0.32), (0.22, -0.8, 0.33), (0.1, -1.3, 0.35), (-0.05, -0.9, 0.33)], 0.014, DARK); S.pop()
     # the exhaust system: a duct on the west wall and over the bays, a hose for each, the fan on the back wall
-    y = 4.55; S.rod((SHOP + 0.5, y, BAYZ - 2.2), (SERV - 3.4, y, BAYZ - 2.2), 0.13, 0xb4bbc1, 'metal', 14); [S.rod((MIDS[k] + 0.95, y, BAYZ - 2.2), (MIDS[k] + 0.95, 3.95, BAYZ - 2.2), 0.08, 0xb4bbc1, 'metal', 12) or S.hose(MIDS[k] + 0.95, 3.7, BAYZ - 2.2, 1.7) for k in range(4)]
+    y = 4.55; S.rod((SHOP + 0.5, y, BAYZ - 2.2), (SERV - 3.4, y, BAYZ - 2.2), 0.13, 0xb4bbc1, 'metal', 14); [S.rod((MIDS[k] + 0.95, y, BAYZ - 2.2), (MIDS[k] + 0.95, 3.95, BAYZ - 2.2), 0.08, 0xb4bbc1, 'metal', 12) or S.hose(MIDS[k] + 0.95, 3.73, BAYZ - 2.2, 1.7) for k in range(4)]
     S.rod((X(890), y, BAYZ - 2.2), (X(890), y, MID + 0.5), 0.13, 0xb4bbc1, 'metal', 14); S.rod((X(890), y, MID + 0.5), (X(890), 1.3, MID + 0.5), 0.13, 0xb4bbc1, 'metal', 14); S.box(X(908), 0, MID + 0.55, 1.9, 1.3, 0.8, 0x6f7c88, 'satin', b=0.03); [S.box(X(908) + q * 0.13, 0.2, MID + 0.96, 0.05, 0.9, 0.02, DARK) for q in range(-5, 6)]
     S.plate('EXHAUST SYSTEM', X(908), 1.9, MID + 0.102, 0, h=0.08)
     for i, z in enumerate((19.6, 20.6, 21.6)): S.box(SHOP + 0.35, 0, z, 0.46, 1.9, 0.9, (0x6f7c88, 0x58636e)[i % 2], 'satin', b=0.012); [S.box(SHOP + 0.585, 0.12, z + q * 0.215, 0.012, 1.7, 0.41, 0x7d8a96, 'satin') or S.box(SHOP + 0.6, 0.9, z + q * 0.05, 0.02, 0.16, 0.015, STEEL, 'metal') for q in (-1, 1)]
@@ -232,7 +252,7 @@ def work(S):
     S.tyres(X(420), MID + 0.42, 0, 3.2); S.tyres(X(1015), MID + 0.42, 0, 1.2)
     x = X(595); S.bench(x, MID + 0.5, 4.3); S.chest(X(516), MID + 0.42, 0); S.chest(X(674), MID + 0.42, 0, BLUE); S.box(x, 1.05, MID + 0.115, 4.2, 0.95, 0.03, 0x59646e, 'satin')
     for i in range(22): h = 0.12 + 0.2 * S.R.random(); S.box(x - 2.0 + i * 0.19, 1.85 - h, MID + 0.14, 0.022 + 0.02 * S.R.random(), h, 0.016, (STEEL, RED, 0xd6a02a, DARK)[i % 4], 'metal' if i % 4 == 0 else 'satin')
-    for q in (-1.3, 1.1): S.box(x + q, 0.91, MID + 0.68, 0.16, 0.1, 0.2, 0x2f4f6b, 'satin', b=0.015); S.box(x + q, 0.98, MID + 0.82, 0.18, 0.09, 0.05, 0x2f4f6b, 'satin', b=0.01); S.rod((x + q, 1.0, MID + 0.84), (x + q, 1.0, MID + 0.98), 0.014, STEEL); S.rod((x + q - 0.1, 1.0, MID + 0.98), (x + q + 0.1, 1.0, MID + 0.98), 0.008, STEEL)
+    for q in (-1.3, 1.1): S.box(x + q, 0.91, MID + 0.68, 0.16, 0.1, 0.2, 0x2f4f6b, 'satin', b=0.015); S.box(x + q, 0.98, MID + 0.8, 0.18, 0.09, 0.05, 0x2f4f6b, 'satin', b=0.01); S.rod((x + q, 1.0, MID + 0.82), (x + q, 1.0, MID + 0.98), 0.014, STEEL); S.rod((x + q - 0.1, 1.0, MID + 0.98), (x + q + 0.1, 1.0, MID + 0.98), 0.008, STEEL)
     S.box(x - 0.2, 0.91, MID + 0.5, 0.5, 0.02, 0.32, PAPER); S.box(x + 0.45, 0.91, MID + 0.45, 0.4, 0.2, 0.2, RED, 'satin', b=0.02); S.turn([(0.12, 0), (0.12, 0.05), (0.115, 0.05), (0.11, 0.01)], STEEL, 'metal', x + 0.0, 0.93, MID + 0.5, 18)
     S.base(X(775), MID + 0.42, 0, 2.3, 0.62, 0.9, 0xb9c0c6, STEEL); S.box(X(757), 0.901, MID + 0.45, 0.6, 0.004, 0.42, 0x5a6066, 'metal'); S.rope([(X(757), 0.9, MID + 0.2), (X(757), 1.2, MID + 0.2), (X(757), 1.22, MID + 0.32), (X(757), 1.12, MID + 0.36)], 0.013, STEEL, 'metal'); S.push(X(800), 0.9, MID + 0.42); [S.turn([(0.05, 0), (0.05, 0.18), (0.03, 0.2)], c, 'satin', q, 0, 0, 12) for q, c in ((0, 0xd6702a), (0.13, 0x3f7a45), (0.26, 0x24344f))]; S.pop()
     S.push(X(1052), 0, MID + 0.6); S.rod((-0.55, 0.42, 0), (0.45, 0.42, 0), 0.24, RED, 'satin', 20); [S.box(q, 0, 0, 0.05, 0.24, 0.34, DARK, 'satin') for q in (-0.4, 0.3)]; S.box(-0.1, 0.64, 0, 0.5, 0.28, 0.3, DARK, 'satin', b=0.03); S.pop()

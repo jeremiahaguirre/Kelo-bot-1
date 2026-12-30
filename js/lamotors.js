@@ -646,7 +646,7 @@ const LA_MOTORS = (() => {
       return P;
     })();
 // The paint of the cars on the lot. White is a car's white in the sun (about 0.6 of the light, est.): as white as paper it burnt out from above
-const LA_LOT_PAINT = [0xc2c5c7, 0x15181d, 0x8b9197, 0x1f4a94, 0x9c1f1f, 0x5d646b, 0xaeb3b8, 0x0d4f3a, 0x33383f, 0xb9b3a4];
+const LA_LOT_PAINT = [0xcfd2d4, 0x2a2e34, 0xa3a9af, 0x2b5cab, 0xb32626, 0x7c848c, 0xc3c7cb, 0x17664c, 0x8fa3b8, 0xc9c2b0];
 const LA_MOTORS_FILES = ['../la-motors/building.glb', '../la-motors/site.glb'];
 
 // Rows of parked cars: two draws for each part of the lot, however many stand there (the paint, by the copy's own colour, and all the rest with the wheels), each
@@ -696,8 +696,9 @@ function* laBuildMotors(W) {
       yield;
       // the building's floors, walkable; under its walls a foot of concrete
       slab(P.west - 0.1, P.off + 0.1, P.front - 0.1, P.mid, F - 0.02, M.concrete); slab(P.off, P.east + 0.1, P.ofront - 0.1, P.mid, F - 0.02, M.concrete); slab(P.shop - 0.1, P.east + 0.1, P.mid, P.rear + 0.1, F - 0.02, M.concrete);
-      const tile = laFloor('porcelain', { size: [0.6, 0.6], color: 0xdedfe0 }, ...at(P.west, P.front)), shop = laFloor('shopfloor', { color: 0x98a1a8, contrast: 0.6, rough: 0.34 }, ...at(P.shop, P.mid));
-      slab(P.west + 0.05, P.off, P.front + 0.05, P.mid, F, tile); slab(P.off, P.serv, P.ofront, P.mid, F, tile); slab(P.serv, P.east, P.ofront, P.parts, F, laFloor('porcelain', { size: [0.3, 0.3], color: 0xd9b9ab }, ...at(P.serv, P.ofront)));
+      const tile = laFloor('porcelain', { own: true, size: [0.6, 0.6], color: 0xdedfe0 }, ...at(P.west, P.front)), shop = laFloor('shopfloor', { own: true, color: 0x98a1a8, contrast: 0.6, rough: 0.34 }, ...at(P.shop, P.mid)), pink = laFloor('porcelain', { own: true, size: [0.3, 0.3], color: 0xd9b9ab }, ...at(P.serv, P.ofront));
+      [tile, shop, pink].forEach(m => { m.userData.laNoShare = true; });
+      slab(P.west + 0.05, P.off, P.front + 0.05, P.mid, F, tile); slab(P.off, P.serv, P.ofront, P.mid, F, tile); slab(P.serv, P.east, P.ofront, P.parts, F, pink);
       slab(P.shop, P.serv, P.mid, P.rear, F, shop); slab(P.serv, P.east, P.parts, P.rear, F, shop);
       [[P.west, P.off, P.front, P.mid], [P.off, P.east, P.ofront, P.mid]].forEach(([x0, x1, z0, z1]) => laBox(W.floors, (x1 - x0) * U - 0.4, 0.1, (z1 - z0) * U - 0.4, M.proxy, Fr.x0 + (x0 + x1) / 2 * U, F - 0.05, Fr.z0 + (z0 + z1) / 2 * U, { shadow: false }));
       yield;
@@ -789,7 +790,7 @@ function* laBuildMotors(W) {
       W.group.add(g);
       W.roofs = W.roofs || [];
       W.roofs.push({ roof, group: g }, { roof: wroof, group: g, tag: 'workshop' });
-      W.motors = { g, plain, roof, wroof, roofPlain, F, A, x: Fr.x0 + P.W * U / 2, z: Fr.z0 + P.D * U / 2, rest: 0, slide: 0 };
+      W.motors = { g, plain, roof, wroof, roofPlain, F, A, x: Fr.x0 + P.W * U / 2, z: Fr.z0 + P.D * U / 2, rest: 0, slide: 0, floors: [tile, shop, pink] };
       LA_MOTORS_FILES.forEach(f => laLoadStudioGlb(f)); W.ticks.push((t, dt) => laMotorsTick(W, dt));
       yield;
       // (js/roomsight.js: glass before and at the park side, solid to the workshop and the offices, whose corridor is open)
@@ -803,11 +804,11 @@ function* laBuildMotors(W) {
       const deal = {
         id: 'motors', name: 'Pacific Motors', g, frame: g, H: P.H * U,
         sunAt: new THREE.Box3(new THREE.Vector3(LA_ORIGIN.x + Fr.x0 + P.west * U, 0, LA_ORIGIN.z + Fr.z0 + P.front * U), new THREE.Vector3(LA_ORIGIN.x + Fr.x0 + P.serv * U, P.H * U, LA_ORIGIN.z + Fr.z0 + P.mid * U)),   // (the sun lay on its floor under the closed roof, beyond the shadow box round him, BUG-754)
-        lightAt: { ...p(17, 7.6), y: 5.2 }, lightPower: 65, camH: 18, camOut: -10,
+        lightAt: { ...p(17, 7.6), y: 3.7 }, lightPower: 26, camH: 18, camOut: -10,
         door: p(P.door, -0.25), entryIn: p(P.door, 3.2),
         counter: { ...p(22.6, 8.5), faceY: Math.PI, via: [aisle] },
         browse: [
-          { ...p(11.45, 7.6), faceY: -Math.PI / 2, via: [p(P.door, 7.6)], reach: { x: 10.4 * U, y: 1.5, z: 7.6 * U }, items: ['pm-ebike', 'pm-scooter'] },
+          { ...p(11.45, 7.33), faceY: -Math.PI / 2, via: [p(P.door, 7.33)], reach: { x: 10.4 * U, y: 1.5, z: 7.6 * U }, items: ['pm-ebike', 'pm-scooter'] },
           { ...p(15.1, 7.7), faceY: -0.75, via: [p(P.door, 7.6)], reach: { x: 13.9 * U, y: 1.5, z: 8.95 * U }, items: ['pm-pickup'] }
         ],
         catalog: [
@@ -835,6 +836,22 @@ function laMotorsDress(W, body) {
       laSetDress(body, D.own, !laLowShadows());
       body.traverse(o => { if (!o.isMesh) return; o.userData.keloStandIn = true; if (/pane|paint|lamp/.test(o.name)) o.castShadow = false; });   // (keloStandIn: one mesh a kind of surface: the follow view must not fade the whole room for one chair)
     }
+// Lit from inside: the ceilings' lamps are many and the town has one lamp for all its rooms, so what they give is added to every surface inside the building
+// (a point a hand before it lies in one of its rooms), and to nothing outside. k: how much of its colour a surface shows by them alone
+const LA_MOTORS_LAMPS = { k: 0.34 };
+function laMotorsLamps(W, mat) {
+      const D = W.motors, P = LA_MOTORS, x = LA_ORIGIN.x + D.g.position.x, z = LA_ORIGIN.z + D.g.position.z;
+      const U = D.lampU || (D.lampU = { kMoRoom: { value: [[P.west, P.off, P.front, P.mid], [P.off, P.east, P.ofront, P.parts], [P.off, P.serv, P.parts, P.mid], [P.shop, P.serv, P.mid, P.rear], [P.serv, P.east, P.parts, P.rear]].map(([a, b, c, d]) => new THREE.Vector4(x + a * LA_U, x + b * LA_U, z + c * LA_U, z + d * LA_U)) }, kMoTop: { value: [P.H, P.H, P.H, P.HS, P.HS].map(h => D.F + h * LA_U) }, kMoLit: { value: LA_MOTORS_LAMPS.k } });
+      const prev = mat.onBeforeCompile, key = mat.customProgramCacheKey, plain = prev === THREE.Material.prototype.onBeforeCompile;
+      mat.onBeforeCompile = function (sh, r) {
+        if (!plain) prev.call(this, sh, r);
+        Object.assign(sh.uniforms, U);
+        sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nuniform vec4 kMoRoom[5];\nuniform float kMoTop[5];\nuniform float kMoLit;')
+          .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n{ vec3 kN = inverseTransformDirection(normal, viewMatrix), kP = cameraPosition - inverseTransformDirection(vViewPosition, viewMatrix) * length(vViewPosition) + kN * 0.35; float kIn = 0.0; for (int i = 0; i < 5; i++) { vec4 b = kMoRoom[i]; if (kP.x > b.x && kP.x < b.y && kP.z > b.z && kP.z < b.w && kP.y < kMoTop[i]) kIn = 1.0; } totalEmissiveRadiance += diffuseColor.rgb * kIn * kMoLit * (0.86 + 0.14 * kN.y + 0.08 * kN.x); }');
+      };
+      mat.customProgramCacheKey = () => (plain ? '' : key.call({ onBeforeCompile: prev })) + '|laMotorsLamps';
+      mat.needsUpdate = true;
+    }
 // One part of a file, many times: spots [[x, z, size, turned]] in metres
 function laMotorsMany(part, spots, y, list = null) {
       const m = new THREE.Matrix4(), q = new THREE.Quaternion(), up = new THREE.Vector3(0, 1, 0), out = [];
@@ -849,6 +866,7 @@ function laMotorsMany(part, spots, y, list = null) {
 function laMotorsBuilding(W) {
       const D = W.motors, rec = laStudioGlbCache.get(LA_MOTORS_FILES[0]); if (D.building || !rec || !rec.scene) return;
       const body = rec.scene.clone(true), P = LA_MOTORS, take = n => { const o = body.getObjectByName(n); if (o) o.removeFromParent(); return o; }; laMotorsDress(W, body);
+      const lit = new Set(); body.traverse(o => { if (o.isMesh && o.material.isMeshStandardMaterial && !Object.values(D.own).includes(o.material)) lit.add(o.material); }); D.floors.forEach(m => lit.add(m)); lit.forEach(m => laMotorsLamps(W, m));
       const hang = (o, x, z, into = D.g) => { if (!o) return null; const h = new THREE.Group(); h.name = 'la-motors-' + o.name; h.userData.laKeep = true; o.scale.setScalar(LA_U); h.add(o); h.position.set(x * LA_U, D.F, z * LA_U); into.add(h); return h; };
       [['Roof', D.roof], ['WorkRoof', D.wroof]].forEach(([n, into], i) => { const h = hang(take(n), 0, 0, into); if (h) { D.roofPlain[i].removeFromParent(); laDisposeObject(D.roofPlain[i]); } });
       D.slides = [hang(take('SlideL'), P.door - 0.95, P.front), hang(take('SlideR'), P.door + 0.95, P.front)]; D.restDoor = hang(take('RestDoor'), P.X(610) + 0.045, P.Z(1600));

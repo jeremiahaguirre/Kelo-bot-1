@@ -1,5 +1,6 @@
 // Pacific Motors from fixed places, in the lot's own frame (js/lamotors.js laMotorsFrame: x east, z south from Ocean Avenue, units):
 // node scripts/la-motors-look.cjs _site <fast|balanced|high> <outdir> <hour> <view,view|all> [width] [height] [dpr]
+// (views '-': it stays open and takes lines of views from its input; an empty line ends it)
 // a view is a name of VIEWS or name:x,y,z,lookx,looky,lookz[,fov][,open]   (open: roofs off, his room's lamp on)
 const { chromium } = require('playwright'), http = require('http'), fs = require('fs'), path = require('path');
 const [,, ROOT, GFX, OUT, HOUR, WHICH = 'all', VW = 1200, VH = 675, DPR = 1] = process.argv;
@@ -18,12 +19,13 @@ srv.listen(0, '127.0.0.1', async () => {
   await new Promise(r => setTimeout(r, 6000));
   await p.evaluate(async h => {
     await ensureLaLoaded(); await new Promise(r => setTimeout(r, 1000)); if (!laUnlocked()) laSetUnlocked(true, 'test'); laLife = () => {};
-    const wn = worldNow; worldNow = function () { const r = wn.apply(this, arguments); return { ...r, hour: h, isNight: h < 6 || h > 20 }; };
+    const wn = worldNow; worldNow = function () { const r = wn.apply(this, arguments); const q = window.__h ?? h; return { ...r, hour: q, isNight: q < 6 || q > 20 }; };
     window.__rw = renderWorld; renderWorld = () => {}; laSceneEnter(); laShowLayers(true); renderWorld = () => {};
   }, +HOUR);
   await p.evaluate(async () => { if (typeof laMotorsReady === 'function') await laMotorsReady(laWorld); });
-  await new Promise(r => setTimeout(r, 5000));
+  await new Promise(r => setTimeout(r, 2500));
   const info = await p.evaluate(() => { const F = laMotorsFrame(laWorld); window.__F = { x: F.x0 + LA_ORIGIN.x, z: F.z0 + LA_ORIGIN.z }; return { x0: F.x0, z0: F.z0, w: F.w, d: F.d, bounds: laWorld.bounds, build: laWorld.buildTimes.laMotors }; });
+  const take = async WHICH => {
   const all = WHICH === 'all' ? Object.keys(VIEWS) : WHICH.split(';').flatMap(s => s.includes(':') ? [s] : s.split(','));
   for (const s of all) {
     const [name, nums] = s.split(':'), parts = nums ? nums.split(',') : VIEWS[name].map(String), open = parts.includes('open'), v = parts.filter(x => x !== 'open').map(Number);
@@ -32,11 +34,14 @@ srv.listen(0, '127.0.0.1', async () => {
       R.forEach(r => laShellShow(r, !open)); laInteriorLight(open || v[7] ? s : null);
       const c = [v[0] + __F.x, v[1], v[2] + __F.z], l = [v[3] + __F.x, v[4], v[5] + __F.z];
       if (v[6]) { camera.fov = v[6]; camera.updateProjectionMatrix(); }
-      exploreCameraUpdate = () => { camera.position.set(...c); controls.target.set(...l); camera.lookAt(...l); return true; }; return R.length;
+      exploreCameraUpdate = () => { camera.position.set(...c); controls.target.set(...l); camera.lookAt(...l); return true; }; if (laWorld.motors) laWorld.motors.at = 0; return R.length;
     }, { v, open });
-    await new Promise(r => setTimeout(r, 1200));
+    await new Promise(r => setTimeout(r, 350));
     const d = await p.evaluate(() => { for (let i = 0; i < 3; i++) window.__rw(); const q = { calls: renderer.info.render.calls, tris: renderer.info.render.triangles }; return [renderer.domElement.toDataURL('image/jpeg', 0.92), q]; });
     fs.writeFileSync(`${OUT}/${name}.jpg`, Buffer.from(d[0].split(',')[1], 'base64')); console.log(name, JSON.stringify(d[1]), how);
   }
+  console.log('done');
+  };
+  if (WHICH !== '-') await take(WHICH); else { console.log('ready'); for await (const l of require('readline').createInterface({ input: process.stdin })) { if (!l.trim()) break; if (/^hour /.test(l)) await p.evaluate(h => { window.__h = h; }, +l.slice(5)); else await take(l.trim()).catch(e => console.log('done', e.message)); } }
   console.log('errors', errs.length, errs.slice(0, 4).join(' | '), JSON.stringify(info)); await b.close(); process.exit(0);
 });

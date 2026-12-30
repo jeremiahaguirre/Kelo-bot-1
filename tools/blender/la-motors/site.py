@@ -50,7 +50,7 @@ def lines(S):
         [S.line(*q, 0.1, 0x3f7fc4) for q in ((x0, z0, x1, z0), (x0, z1, x1, z1), (x0, z0, x0, z1), (x1, z0, x1, z1))]
     S.access(5.4, 18.0, PI / 2); S.access(51.77, 6.2, PI)
     for x, z, ry in ((10.35, 44, 0), (10.35, 66, 0), (28.6, 50, PI), (28.6, 70, PI), (46.9, 52, 0), (46.9, 72, 0), (9.6, 28.6, -PI / 2), (30, 28.6, PI / 2), (58, 11.1, PI / 2), (74.6, 15, 0)): S.arrow(x, z, ry)
-    S.words('CUSTOMER PARKING ONLY', 9.6, 22, PI / 2, 0.42); S.words('VISITOR PARKING', 62, 11.6, PI, 0.5); S.words('KEEP CLEAR', 25.5, 28.9, PI, 0.6); S.words('DELIVERY', 63.4, 48, PI, 0.95)
+    S.words('CUSTOMER PARKING ONLY', 9.6, 22, PI / 2, 0.42); S.words('VISITOR PARKING', 62, 11.9, 0, 0.5); S.words('KEEP CLEAR', 25.5, 27.6, 0, 0.6); S.words('DELIVERY', 63.4, 58, 0, 0.95)
     for x0, z0, x1, z1 in ((54.5, 36, 54.5, 60), (72.2, 36, 72.2, 60), (54.5, 60, 72.2, 60)): S.line(x0, z0, x1, z1, 0.12, 0xd9b23a)
     for i in range(12): S.line(16 + i * 4.4, 28.55, 18 + i * 4.4, 28.55, 0.1, 0xd9b23a)
 
@@ -70,11 +70,11 @@ def site(S):
     # the wash and detail bay: block walls, a steel roof on posts, open to the yard; hoses, brush, tank, drain
     x0, x1, a, b = WASH['x0'], WASH['x1'], WASH['z0'], WASH['z1']; m, n = (x0 + x1) / 2, (a + b) / 2
     S.box(m, 0.0, n, x1 - x0, 0.02, b - a, 0x9fb3bf, 'satin'); S.box(x0, 0, n, 0.2, 2.6, b - a, BLOCK); S.box(x1, 0, n, 0.2, 2.6, b - a, BLOCK); S.box(m, 0, b, x1 - x0 + 0.2, 3.9, 0.2, BLOCK); S.box(m, 0.021, n, 0.3, 0.004, b - a - 1.4, 0x33383d, 'satin')
-    for q in (a + 0.15, n, b - 0.25): [S.box(p, 0, q, 0.16, 3.9, 0.16, BLUE, 'satin') for p in (x0 + 0.2, x1 - 0.2)]; S.box(m, 3.9, q, x1 - x0 + 0.5, 0.26, 0.14, BLUE, 'satin')
+    for q in (a + 0.15, n, b - 0.25): [S.box(p, 0, q, 0.16, 3.9, 0.16, BLUE, 'satin') for p in (x0 + 0.2, x1 - 0.2)]; S.box(m, 3.9, q, x1 - x0 + 0.5, 0.29, 0.14, BLUE, 'satin')
     r = round((x1 - x0 + 1) / 0.5)
     for i in range(r): p = x0 - 0.5 + (i + 0.5) * (x1 - x0 + 1) / r; S.box(p, 4.18, n, 0.3, 0.05, b - a + 1.1, CORR, 'satin'); S.box(p + 0.25, 4.18, n, 0.2, 0.02, b - a + 1.1, mix(CORR, 0, 0.1), 'satin')
     S.box(m, 3.55, a - 0.45, x1 - x0 + 0.9, 0.62, 0.06, BLUE, 'satin'); S.push(m, 0, a - 0.482, PI); S.text('WASH & DETAIL', 0, 3.7, 0, 0.34, 0xf4f5f6, 'satin', 0.003); S.pop()
-    for q in (a + 3.5, a + 8.5): S.box(x0 + 0.3, 0, q, 0.4, 1.3, 0.6, BLUE, 'satin', b=0.02); S.rope([(x0 + 0.5, 1.1, q), (x0 + 0.8, 0.4, q + 0.3), (x0 + 0.7, 0.05, q + 0.8), (x0 + 0.55, 0.05, q + 0.2)], 0.018, DARK); S.box(m, 3.86, q, 5.5, 0.04, 0.2, ALU, 'satin'); S.box(m, 3.845, q, 5.4, 0.014, 0.14, 0xfff6e4, 'lamp'); S.box(x1 - 0.35, 0, q, 0.45, 1.8, 1.0, 0x77828c, 'satin', b=0.012)
+    for q in (a + 3.5, a + 8.5): S.box(x0 + 0.3, 0, q, 0.4, 1.3, 0.6, BLUE, 'satin', b=0.02); S.rope([(x0 + 0.5, 1.1, q), (x0 + 0.8, 0.4, q + 0.3), (x0 + 0.7, 0.05, q + 0.8), (x0 + 0.55, 0.05, q + 0.2)], 0.018, DARK); S.box(m, 3.86, q, 5.5, 0.04, 0.2, ALU, 'satin'); S.box(m, 3.845, q, 5.4, 0.014, 0.14, 0xfff6e4, 'lamp'); [S.rod((m + k, 3.89, q), (m + k, 4.19, q), 0.012, ALU) for k in (-2, 2)]; S.box(x1 - 0.35, 0, q, 0.45, 1.8, 1.0, 0x77828c, 'satin', b=0.012)
     S.turn([(0.6, 0), (0.62, 0.05), (0.62, 1.7), (0.4, 1.95), (0.12, 2.0)], 0xe3e6e4, 'satin', x1 - 0.85, 0, b - 0.85, 22)
     # the trash enclosure, by the wall of the equipment yard
     u, v = 57.9, 65.0; [S.box(*q, BLOCK) for q in ((u - 1.35, 0, v, 0.2, 1.9, 2.3), (u + 1.35, 0, v, 0.2, 1.9, 2.3), (u, 0, v - 1.15, 2.9, 1.9, 0.2))]
@@ -82,7 +82,7 @@ def site(S):
     S.put([(u - 0.95, 0.15, v - 0.8), (u + 0.95, 0.15, v - 0.8), (u + 0.95, 0.15, v + 0.4), (u - 0.95, 0.15, v + 0.4), (u - 0.95, 1.35, v - 0.95), (u + 0.95, 1.35, v - 0.95), (u + 0.95, 1.1, v + 0.65), (u - 0.95, 1.1, v + 0.65)], [(0, 1, 2, 3), (7, 6, 5, 4), (4, 5, 1, 0), (6, 7, 3, 2), (7, 4, 0, 3), (5, 6, 2, 1)], 0x2f5c46, 'satin')
     # the transformer of the utility strip; pallets and tyres in the yard
     S.box(53.7, 0, 66, 3.0, 0.12, 2.4, KERB); S.box(53.7, 0.12, 66, 1.9, 1.5, 1.4, 0x5d6f5c, 'satin', b=0.03); [S.box(53.7 + q * 0.47, 0.25, 66.71, 0.9, 1.25, 0.03, 0x667a64, 'satin') for q in (-1, 1)]; [S.turn([(0.08, 0), (0.08, 1.0), (0.04, 1.05)], 0xe0b32a, 'satin', 53.7 + q * 1.35, 0, 67.0, 12) for q in (-1, 1)]
-    for i in range(6): [S.box(61.6 + k * 0.5, 0.0 + i * 0.145, 64.6, 0.1, 0.09, 1.0, 0xa98a60) for k in (-1, 0, 1)]; [S.box(61.6, 0.09 + i * 0.145, 64.15 + k * 0.18, 1.2, 0.022, 0.1, 0xb99a6e) for k in range(6)]
+    for i in range(6): [S.box(61.6 + k * 0.5, 0.0 + i * 0.112, 64.6, 0.1, 0.09, 1.0, 0xa98a60) for k in (-1, 0, 1)]; [S.box(61.6, 0.09 + i * 0.112, 64.15 + k * 0.18, 1.2, 0.022, 0.1, 0xb99a6e) for k in range(6)]
     for k in range(2): [S.tyre(63.4 + k * 0.72, i * 0.21, 64.7, 0, True) for i in range(5)]
     # wheel stops where bays meet a walk or a bed; the walks beside the building
     for kind, x, z, way, _ in stalls():

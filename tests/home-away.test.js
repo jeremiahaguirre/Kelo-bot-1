@@ -24,6 +24,10 @@ it('only what is on the LA layer is drawn there, new things at once, and the sce
   assert.equal(ids(draw()), ids([home[7], la, answers]));
   home[3].position.x = 9; for (let i = 0; i < 12; i++) draw();         // (moved at home meanwhile: brought up to date)
   assert.equal(home[3].children[0].matrixWorld.elements[12], 9);
+  // the sun's aim hangs in the scene by itself, on home's layer: it stays with every picture, or the sun of LA lies on the horizon all day
+  const sun = new THREE.DirectionalLight(); sun.layers.enable(5); scene.add(sun, sun.target); ctx.sunLight = sun; renderer.render(scene, camera);
+  sun.target.position.set(12190, 0, 112); assert.ok(draw().includes(sun) && draw().includes(sun.target));
+  scene.remove(sun, sun.target); ctx.sunLight = null;
   // the effects' own little scenes between two pictures: the home world is not looked through anew for that
   let looks = 0; const look = ctx.homeAwayNeeded; ctx.homeAwayNeeded = o => { looks++; return look(o); };
   const effects = new THREE.Scene(), flat = new THREE.OrthographicCamera(), both = () => { renderer.render(effects, flat); return draw(); };

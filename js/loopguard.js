@@ -108,6 +108,8 @@ function tryActivity(key, fn) {
       Promise.resolve(result).finally(() => { if (currentActivityKey === key) currentActivityKey = null; }).catch(() => {});
       Promise.resolve(result).then(r => {
         if (kept()) return;
+        // (done, or nothing came of it: he thinks on in a few seconds, not only when his timer happens to come round. Not while he takes it easy: he has time)
+        if (typeof setTimeout === 'function' && !(typeof takingEasy !== 'undefined' && takingEasy.on)) setTimeout(() => { if (typeof organicTimeoutId !== 'undefined' && organicTimeoutId) scheduleNextOrganicImpulse(true); }, 0);
         if (typeof r === 'string') {
           coolDownActivity(key, ACTIVITY_COOLDOWN_MS);
           // Something that keeps stopping him can turn into a code request (js/coderequests.js)

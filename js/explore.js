@@ -1019,11 +1019,15 @@ const exploreArmList = { at: -1e9, x: 0, y: 0, z: 0, reach: 0, list: [] };
 const EXPLORE_ARM_JOINED = new Set(['chunkProxies', 'pictureBatches', 'shadowBatches', 'twins']);
 const exploreArmTops = new WeakMap();   // a top-level group -> { at, s: its bounding sphere }
 const exploreArmBox = new THREE.Box3(), exploreArmSphere = new THREE.Sphere();
-function exploreArmSolid(o) {
+// (exploreArmMade: but for whether it is part of him)
+function exploreArmMade(o) {
       if (!o.isMesh || !o.geometry || o.isSkinnedMesh || o.userData.keloStandIn || o === terrainGroundMesh) return false;
       const m = Array.isArray(o.material) ? o.material[0] : o.material;
       // (faded see-through now is checked where a ray hits it: a wall that fades in or out is in the list)
-      if (!m || m.colorWrite === false) return false;
+      return Boolean(m) && m.colorWrite !== false;
+    }
+function exploreArmSolid(o) {
+      if (!exploreArmMade(o)) return false;
       for (let p = o; p; p = p.parent) if (p === keloGroup) return false;
       return true;
     }
@@ -1031,20 +1035,28 @@ function exploreArmSolid(o) {
 // took 15 to 47 ms each time (BUG-165). Its solid meshes are kept in a list instead, looked through where they stand now;
 // what came and what went is found by a walk of a millisecond a frame that goes on all the time. The first walk is
 // done where the world comes in, behind the black (js/latrip.js laShowLayers), or else at the first look
-const EXPLORE_ARM_BIG = 3000, EXPLORE_ARM_STEP_MS = 1, EXPLORE_ARM_AGAIN_MS = 400;
-let exploreArmKept = null;   // { top, items, walk: { stack, out }, next }
+const EXPLORE_ARM_BIG = 3000, EXPLORE_ARM_STEP_MS = 1, EXPLORE_ARM_AGAIN_MS = 800;
+let exploreArmKept = null;   // { top, items, at, walk: { stack, out, at }, next }
+// (at: where each stood as the walk came by, x, y, z and its radius. What was further off than anything there can drive till the walk comes by again is not looked at
+// closer: working out where all ten thousand stand now took 2 to 4 ms, twice a second)
+const EXPLORE_ARM_FAR = 80;
+// The ball round a mesh in the world: its middle into e, its radius by the longest of its axes
+function exploreArmBall(o, e) {
+      const b = perfBallOf(o), w = o.matrixWorld.elements; e.copy(b.center).applyMatrix4(o.matrixWorld);
+      return b.radius * Math.sqrt(Math.max(w[0] * w[0] + w[1] * w[1] + w[2] * w[2], w[4] * w[4] + w[5] * w[5] + w[6] * w[6], w[8] * w[8] + w[9] * w[9] + w[10] * w[10]));
+    }
 function exploreArmWalk(K, ms) {
       const now = performance.now();
-      if (!K.walk) { if (now < K.next) return; K.walk = { stack: [K.top], out: [] }; }
-      const { stack, out } = K.walk;
+      if (!K.walk) { if (now < K.next) return; K.walk = { stack: [K.top], out: [], at: [] }; }
+      const { stack, out, at } = K.walk, e = exploreArmSphere.center;
       for (let n = 1; stack.length; n++) {
         const o = stack.pop(), kids = o.children;
         if (o === keloGroup) continue;
-        if (o.isMesh && exploreArmSolid(o)) out.push(o);
+        if (o.isMesh && exploreArmMade(o)) { const r = exploreArmBall(o, e); out.push(o); at.push(e.x, e.y, e.z, r); }
         for (let i = 0; i < kids.length; i++) stack.push(kids[i]);
         if (n % 32 === 0 && performance.now() - now > ms) return;
       }
-      K.items = out; K.walk = null; K.next = performance.now() + EXPLORE_ARM_AGAIN_MS;
+      K.items = out; K.at = at; K.walk = null; K.next = performance.now() + EXPLORE_ARM_AGAIN_MS;
     }
 // Is this group kept so? (counted once; the kept one is let go of when it leaves the scene)
 const exploreArmCounts = new WeakMap();
@@ -1054,7 +1066,8 @@ function exploreArmKeep(top) {
       let n = exploreArmCounts.get(top);
       if (n === undefined) { n = 0; const st = [top]; while (st.length && n < EXPLORE_ARM_BIG) { const o = st.pop(); n++; for (const k of o.children) st.push(k); } exploreArmCounts.set(top, n); }
       if (n < EXPLORE_ARM_BIG) return null;
-      const K = exploreArmKept = { top, items: [], walk: null, next: 0 };
+      const K = exploreArmKept = { top, items: [], at: [], walk: null, next: 0 };
+      top.updateMatrixWorld();   // (shown only now: where its things stand has to be right before it is written down)
       exploreArmWalk(K, Infinity);
       return K;
     }
@@ -1072,12 +1085,11 @@ function exploreArmMeshes(T, reach) {
         if (!top.visible || top === keloGroup || EXPLORE_ARM_JOINED.has(top.name)) continue;
         const K = exploreArmKeep(top);
         if (K) {
-          const e = exploreArmSphere.center;
-          for (let i = 0; i < K.items.length; i++) {
-            const o = K.items[i], b = perfBallOf(o), w = o.matrixWorld.elements;
-            e.copy(b.center).applyMatrix4(o.matrixWorld);
-            // (its size in the world, by the longest of its axes)
-            const r = b.radius * Math.sqrt(Math.max(w[0] * w[0] + w[1] * w[1] + w[2] * w[2], w[4] * w[4] + w[5] * w[5] + w[6] * w[6], w[8] * w[8] + w[9] * w[9] + w[10] * w[10]));
+          const e = exploreArmSphere.center, at = K.at;
+          for (let i = 0, k = 0; i < K.items.length; i++, k += 4) {
+            const x = at[k] - T.x, y = at[k + 1] - T.y, z = at[k + 2] - T.z, m = at[k + 3] + R + EXPLORE_ARM_FAR;
+            if (x * x + y * y + z * z > m * m) continue;
+            const o = K.items[i], r = exploreArmBall(o, e);
             if (r > 60 || e.distanceToSquared(T) > (r + R) * (r + R)) continue;
             // (still in this world, and not picked up by him since the walk)
             let p = o; while (p && p !== top && p !== keloGroup) p = p.parent;

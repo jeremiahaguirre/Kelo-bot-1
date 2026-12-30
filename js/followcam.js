@@ -336,6 +336,7 @@ function fcamForget(...roots) {
   const gone = o => { for (; o; o = o.parent) if (roots.includes(o)) return true; return false; };
   if (gone(fcamCast.hit)) fcamCast.hit = null;
   if (typeof fcamLotsForget === 'function') fcamLotsForget(gone);
+  for (let i = fcamWarmLine.length - 1; i >= 0; i--) if (gone(fcamWarmLine[i].o)) fcamWarmLine.splice(i, 1);
   fcamOpened.forEach((t, o) => { if (gone(o)) fcamOpened.delete(o); });
   const rows = typeof window !== 'undefined' && window.KELO_ROWS;
   if (rows && rows.some(q => gone(q[0]))) {
@@ -1487,11 +1488,20 @@ function fcamFadeStart(o) {
 }
 // A see-through copy may need its own shader: built before it is shown, for the target the world is drawn into,
 // as js/shaderwarm.js does, and once for each material: its first copy is kept, and the shader with it. done: at once when it has one
+// (one after the other, FCAM_WARM_MS of them a frame: a table with six new materials took 10 ms in one)
+const FCAM_WARM_MS = 2, fcamWarmLine = [];   // { o, run }
+function fcamWarmStep() {
+  if (!fcamWarmLine.length) return; const end = performance.now() + FCAM_WARM_MS;
+  do fcamWarmLine.shift().run(); while (fcamWarmLine.length && performance.now() < end);
+}
 function fcamFadeWarm(o, own, done) {
   const fresh = [].concat(own).filter(m => !fcamFadeFirst.has(m));
   if (!fresh.length || typeof renderer === 'undefined' || !renderer || typeof renderer.compileAsync !== 'function' || typeof scene === 'undefined') { done(); return; }
   const first = fresh.map(fcamFadeCopy);
   fresh.forEach((m, i) => fcamFadeFirst.set(m, first[i]));
+  fcamWarmLine.push({ o, run: () => fcamWarmOne(o, first, done) });
+}
+function fcamWarmOne(o, first, done) {
   const mats = first.length > 1 ? first : first[0], probe = o.isInstancedMesh ? new THREE.InstancedMesh(o.geometry, mats, 1) : o.isSkinnedMesh ? new THREE.SkinnedMesh(o.geometry, mats) : new THREE.Mesh(o.geometry, mats);
   if (o.isInstancedMesh && o.instanceColor) probe.setColorAt(0, new THREE.Color());
   probe.receiveShadow = o.receiveShadow;
@@ -1724,6 +1734,8 @@ const FCAM_VEIL = 1.6;   // units from the lens
 function fcamFadeStep(T, dt) {
   if (typeof shaderWarmFirst !== 'undefined' && shaderWarmFirst.hold) return;   // (no picture yet, js/shaderwarm.js: its shaders were made for lamps that were still changing)
   const now = performance.now();
+  if (T && typeof fcamLotsWork === 'function' && !fcamWarmLine.length) fcamLotsWork();
+  fcamWarmStep();
   for (const [o, until] of fcamOpened) if (now > until || !fcamFades.has(o)) fcamOpened.delete(o);
   if (now - fcamFadeLook > 90) {
     fcamFadeLook = now; fcamHisLook(now);
@@ -1789,7 +1801,7 @@ function fcamFadeStep(T, dt) {
   if (fcamRowOut.size) fcamRowBack();
 }
 // (the view is not over his shoulder now: everything comes back)
-function fcamFadeRest(dt) { if (fcamFades.size || fcamLotsOut.size) { fcamFadeLook = Infinity; fcamFadeStep(null, dt); fcamFadeLook = 0; } }
+function fcamFadeRest(dt) { if (fcamFades.size || fcamLotsOut.size || fcamWarmLine.length) { fcamFadeLook = Infinity; fcamFadeStep(null, dt); fcamFadeLook = 0; } }
 
 function fcamLeaveOverlayModes() {
   if (typeof eyeCam !== 'undefined' && eyeCam.on && typeof eyeCamLeave === 'function') eyeCamLeave();

@@ -115,4 +115,10 @@ describe('whose it is, and when he flies', () => {
     assert.match(make({ owned: false }).ask('fly your helicopter').reply, /isn't mine yet/); assert.equal(make({ where: 'away' }).ask('fly your helicopter'), null); assert.match(make({ rain: 1 }).ask('fly your helicopter').reply, /rain/);
     const m = make({}), a = m.ask('take your helicopter over the hills'); assert.match(a.reply, /the hills/); a.run(); assert.equal(m.ride.asked, 'hills'); assert.equal(m.asked(), 'penthouse'); assert.equal(m.meant(), 'downtown:helicopter'); assert.equal(m.w(), 20);
   });
+  it('through the chat itself: every way of asking reaches him in LA, a remark does not, at home the word means the other one', () => {
+    const vm = require('node:vm'), make = ph => { const c = { console, state: { mailbox: [], unlockedFeatures: {} }, laTripPhase: () => ph, laHeliAsk: t => ({ reply: 'up', run: () => t }) }; vm.createContext(c); vm.runInContext(js('conversation.js'), c); return c; }, la = make('la'), home = make('home');
+    for (const t of ['fly your helicopter over the studio', 'Take your helicopter up over downtown', 'can you fly your helicopter?', 'please ride in your helicopter over the beach', 'Kelo, fly the chopper']) { const a = la.parseChatActionRequest(t); assert.equal(a && a.reply, 'up', t); assert.ok(la.chatLaHeli(t)); assert.equal(home.chatLaHeli(t), false); }
+    for (const t of ["don't fly your helicopter", 'I love your helicopter', 'did you fly your helicopter yesterday?']) { const a = la.parseChatActionRequest(t); assert.ok(!a || a.reply !== 'up', t); }
+    assert.match(js('conversation.js'), /const useAsk = typeof parseUseRequest === 'function' && !chatLaHeli\(/);   // (js/skills.js knows only the one at home and answered first: "I don't have a helicopter yet")
+  });
 });

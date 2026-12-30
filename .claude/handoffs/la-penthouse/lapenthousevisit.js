@@ -4,7 +4,7 @@
 // To add a room: one line in LA_PH_ROOMS. bld: its heading; f: the floor (LA_PH_LEVELS); r: [x0, x1, z0, z1]; from, to: where one stands
 // and what one looks at, metres in the P-frame (y over the main floor); note: what is in it.
 
-const LA_PH_LEVELS = [0, 3.8, 7.92, 11.6];
+const LA_PH_LEVELS = [0, 3.8, 7.92, 11.6, 12.55];   // (the last: the helicopter's cabin on the pad, js/laheli.js)
 const LA_PH_ROOMS = [
   { id: 'great', bld: 'main', f: 1, icon: '🛋️', name: 'Great room', r: [0, 10, 0.3, 13.6], from: [8.7, 12.6], to: [3.4, 1.4, 2.4], note: 'Two storeys high: hearth of Calacatta Viola, grand piano, sofas' },
   { id: 'corner', bld: 'main', f: 1, icon: '🌇', name: 'Glazed corner', r: [0, 10, 13.6, 21.8], from: [9.2, 13.9], to: [2.6, 0.7, 19.6], note: 'Sofas and round chairs before the glass, pool and city beyond' },
@@ -32,15 +32,16 @@ const LA_PH_ROOMS = [
   { id: 'shade', bld: 'roof', f: 3, icon: '⛱️', name: 'Shaded deck', r: [25.9, 29.8, 4.4, 14.4], from: [27.2, 13.6], to: [28.2, 8.7, 7], note: 'Bench, chairs and plants under the disc\'s ribs' },
   { id: 'roof', bld: 'roof', f: 3, icon: '🌿', name: 'Green roof', r: [14.4, 29.8, 14.4, 24.5], from: [20.6, 21.2], to: [26.4, 8.6, 17.4], note: 'Sedum, dry plants, timber deck, the stair to the pad' },
   { id: 'plant', bld: 'roof', f: 3, icon: '⚙️', name: 'Sunken plant bay', r: [9.6, 16.05, 4, 14.4], from: [11.0, 15.2], up: 0.75, to: [13.4, 8.2, 9.6], note: 'Three air units, the pool\'s heat pump, pumps and pipes' },
-  { id: 'pad', bld: 'roof', f: 4, icon: '🚁', name: 'Helipad', r: [13.2, 29.4, 1.3, 18.3], from: [20.9, 16.3], to: [20.4, 11.8, 6], note: '16.2 m across, 206 m²' }
+  { id: 'pad', bld: 'roof', f: 4, icon: '🚁', name: 'Helipad', r: [13.2, 29.4, 1.3, 18.3], from: [20.9, 16.3], to: [20.4, 11.8, 6], note: '16.2 m across, 206 m²' },
+  { id: 'helicabin', bld: 'roof', f: 5, icon: '🚁', name: 'Helicopter cabin', r: [18.9, 22.2, 8.4, 10.4], from: [19.15, 9.4], to: [21.9, 13.45, 9.4], note: 'Four ivory chairs, a marble table, a sky of stars; it flies itself' }
 ];
 function laPhW(x, z) { const q = laPhXZ(x, z); return { x: q.x + LA_ORIGIN.x, z: q.z + LA_ORIGIN.z }; }
 function laPhRect(r) { const a = laPhW(r[0], r[2]), b = laPhW(r[1], r[3]); return { x0: a.x, x1: b.x, z0: a.z, z1: b.z }; }
 function laPhVisitFloorY(f) { return laWorld.penthouse.g.position.y + laM(LA_PH_LEVELS[f - 1]); }
 // What stands in the way on each floor, out of the models' own triangles: a small circle for every 25 cm where something stands between shin and chest
 function laPhVisitCircles() {
-      const cells = [new Map(), new Map(), new Map(), new Map()], v = [0, 1, 2].map(() => new THREE.Vector3()), n = 0.25;
-      const put = (x, y, z) => { for (let f = 0; f < 4; f++) { const h = y - LA_PH_LEVELS[f]; if (h > 0.25 && h < 1.4) { const k = Math.floor(x / n) * 4096 + Math.floor(z / n); if (!cells[f].has(k)) cells[f].set(k, [x, z]); } } };
+      const cells = LA_PH_LEVELS.map(() => new Map()), v = [0, 1, 2].map(() => new THREE.Vector3()), n = 0.25;
+      const put = (x, y, z) => { for (let f = 0; f < LA_PH_LEVELS.length; f++) { const h = y - LA_PH_LEVELS[f]; if (h > 0.25 && h < 1.4) { const k = Math.floor(x / n) * 4096 + Math.floor(z / n); if (!cells[f].has(k)) cells[f].set(k, [x, z]); } } };
       for (const [name, list] of Object.entries(LA_PH_KIT.parts)) {
         if (/^(door_|pool_|spa_)/.test(name)) continue;
         for (const q of list) {
@@ -62,10 +63,11 @@ function laPhVisitGeo() {
       const R = laPhRect, S = r => { const l = Math.hypot(r.to[0] - r.from[0], r.to[2] - r.from[1]); return { floor: r.f, ...laPhW(...r.from), yaw: Math.atan2(r.to[0] - r.from[0], r.to[2] - r.from[1]), l }; }, at = (x, z, yaw = 0) => ({ ...laPhW(x, z), yaw }), sq = (x, z, a = 0.35) => R([x - a, x + a, z - a, z + a]);
       return {
         areas: Object.fromEntries(LA_PH_ROOMS.map(r => [r.id, R(r.r)])),
-        rects: { 1: [R([0.2, 29.8, 0.3, 21.7]), R([24.2, 29.8, 21, 24.5]), R([-4.4, 0.5, 0.2, 22.2]), R([-4.4, 10.8, 21.5, 28.9]), R([10, 23.8, 21.5, 24.2])], 2: [R([10.1, 29.8, 0.3, 21.6]), R([24.2, 29.8, 21, 24.5])], 3: [R([0.4, 29.6, 0.4, 21.7]), R([24, 29.6, 21, 24.3])], 4: [R([15.6, 27, 3.7, 15.1]), R([18.2, 24.4, 2, 16.8]), R([20.4, 21.7, 16, 18.2])] },
+        rects: { 1: [R([0.2, 29.8, 0.3, 21.7]), R([24.2, 29.8, 21, 24.5]), R([-4.4, 0.5, 0.2, 22.2]), R([-4.4, 10.8, 21.5, 28.9]), R([10, 23.8, 21.5, 24.2])], 2: [R([10.1, 29.8, 0.3, 21.6]), R([24.2, 29.8, 21, 24.5])], 3: [R([0.4, 29.6, 0.4, 21.7]), R([24, 29.6, 21, 24.3])], 4: [R([15.6, 27, 3.7, 15.1]), R([18.2, 24.4, 2, 16.8]), R([20.4, 21.7, 16, 18.2])], 5: [R([18.95, 19.65, 9.1, 9.7])] },
         circles: laPhVisitCircles(), lift: {}, liftSpot: () => at(19.48, 15), clickBoxes: [],
         zones: [{ floor: 1, to: 2, r: sq(12.0, 10.95), arrive: at(13.7, 10.2, Math.PI / 2) }, { floor: 2, to: 1, r: sq(13.15, 11.75), arrive: at(13.6, 10.1, 0) }, { floor: 2, to: 3, r: R([22.1, 23.2, 11.9, 12.9]), arrive: at(21.3, 13.2, 0) }, { floor: 3, to: 2, r: R([20.6, 21.7, 11.8, 12.6]), arrive: at(22.6, 14.6, 0) },
-          { floor: 3, to: 4, r: R([27.2, 28.0, 17.2, 18.3]), arrive: at(21.0, 16.4, Math.PI) }, { floor: 4, to: 3, r: R([21.35, 21.9, 17.3, 18.3]), arrive: at(28.6, 16.4, Math.PI) }],
+          { floor: 3, to: 4, r: R([27.2, 28.0, 17.2, 18.3]), arrive: at(21.0, 16.4, Math.PI) }, { floor: 4, to: 3, r: R([21.35, 21.9, 17.3, 18.3]), arrive: at(28.6, 16.4, Math.PI) },
+          { floor: 4, to: 5, r: R([20.1, 20.9, 11.7, 12.4]), arrive: at(19.3, 9.4, Math.PI / 2) }],
         starts: Object.fromEntries(LA_PH_ROOMS.map(r => [r.id, S(r)]))
       };
     }
@@ -82,10 +84,10 @@ const LA_PH_VISIT = {
   sub: 'Tap a room to go and look at it, or walk round a floor yourself. Kelo-1 carries on with his day.',
   blds: { main: { name: 'Main floor', short: 'Main', icon: '1', entry: 'great' }, upper: { name: 'Upper floor', short: 'Upper', icon: '2', entry: 'gallery' }, out: { name: 'Terraces', short: 'Terraces', icon: '🏊', entry: 'pool' }, roof: { name: 'Roof and helipad', short: 'Roof', icon: '🚁', entry: 'roof' } },
   areas: LA_PH_ROOMS.map(r => ({ key: r.id, bld: r.bld, icon: r.icon, name: r.name, short: r.name, floor: r.f, note: r.note })), entry: 'great',
-  ready: laPhVisitReady, geo: laPhVisitGeo, floorY: laPhVisitFloorY, floorKey: f => ['great', 'gallery', 'roof', 'pad'][f - 1], floorsOf: bld => ({ main: [1], upper: [2], out: [1], roof: [3, 4] })[bld] || [], liftName: () => 'Lift',
+  ready: laPhVisitReady, geo: laPhVisitGeo, floorY: laPhVisitFloorY, floorKey: f => ['great', 'gallery', 'roof', 'pad', 'helicabin'][f - 1], floorsOf: bld => ({ main: [1], upper: [2], out: [1], roof: [3, 4, 5] })[bld] || [], liftName: () => 'Lift',
   areaAt: laPhVisitAreaAt, areaNote: a => LA_PH_ROOMS.find(r => r.id === (a && a.key))?.note || '',
   targets: () => LA_PH_ROOMS.map(r => { const q = laPhRect(r.r), y = laPhVisitFloorY(r.f), s = laPhW(...r.from), l = Math.hypot(r.to[0] - r.from[0], r.to[2] - r.from[1]), eye = LA_PH_LEVELS[r.f - 1] + 1.6 + (r.up || 0);
-    return { key: r.id, type: 'room', floor: r.f, area: r.id, name: r.name, about: r.note, icon: r.icon, box: new THREE.Box3(new THREE.Vector3(q.x0, y, q.z0), new THREE.Vector3(q.x1, y + laM(r.id === 'great' || r.id === 'corner' ? 7.2 : 3.2), q.z1)), stop: { x: s.x, z: s.z, up: laM(r.up || 0), yaw: Math.atan2(r.to[0] - r.from[0], r.to[2] - r.from[1]), pitch: Math.atan2(eye - r.to[1], l) } }; }),
+    return { key: r.id, type: 'room', floor: r.f, area: r.id, name: r.name, about: r.note, icon: r.icon, box: new THREE.Box3(new THREE.Vector3(q.x0, y, q.z0), new THREE.Vector3(q.x1, y + laM(r.id === 'great' || r.id === 'corner' ? 7.2 : r.id === 'helicabin' ? 1.85 : 3.2), q.z1)), stop: { x: s.x, z: s.z, up: laM(r.up || 0), yaw: Math.atan2(r.to[0] - r.from[0], r.to[2] - r.from[1]), pitch: Math.atan2(eye - r.to[1], l) } }; }),
   boxes: () => {}, sky: () => null, cutaway: () => {}, uncut: () => {}, leave: () => {}
 };
 // (while Kelo is in LA its button opens the penthouse's list: the Workshop is not there then)

@@ -396,6 +396,8 @@ function chatLifeAsk(s) {
       }
       return null;
     }
+// Out in LA the word means the one on his penthouse (js/lahelitrip.js), never the one at home
+function chatLaHeli(raw) { return /\b(helicopter|heli|chopper)\b/i.test(raw) && typeof laHeliAsk === 'function' && Boolean(chatLaAway()); }
 function parseChatActionRequest(message) {
       const raw = String(message || '').trim();
       if (!raw) return null;
@@ -404,7 +406,7 @@ function parseChatActionRequest(message) {
       // A Kuber (LA's free ride-share; "Uber"): asked in many ways ("call an Uber to the bank", "you should take an Uber",
       // "how about a Kuber to the pier?"); taken at once (js/lalife.js laKuberAsk), never held until he is free
       // his helicopter on the penthouse in LA (js/lahelitrip.js); anywhere else the word means the one at home
-      const heli = /\b(helicopter|heli|chopper)\b/i.test(raw) && typeof laHeliAsk === 'function' && chatLaAway() && chatRequestCommand(raw) ? laHeliAsk(raw) : null;
+      const heli = chatLaHeli(raw) && chatRequestCommand(raw.replace(/\b(fly|ride)\b/i, 'take')) ? laHeliAsk(raw) : null;
       if (heli) return { label: 'Flying over LA in his helicopter', now: true, reply: heli.reply, run: heli.run };
       const kuber = chatKuberAsk(raw);
       if (kuber) return kuber;
@@ -583,7 +585,7 @@ async function respondToVisitor(visitor, message) {
       const paintAsk = typeof parsePaintRequest === 'function' ? parsePaintRequest(message) : null;
       if (paintAsk) return answerPaintRequest(paintAsk, visitor);
       // "Try flying your helicopter!": he goes and actually does it (js/skills.js)
-      const useAsk = typeof parseUseRequest === 'function' ? parseUseRequest(message) : null;
+      const useAsk = typeof parseUseRequest === 'function' && !chatLaHeli(String(message || '')) ? parseUseRequest(message) : null;
       if (useAsk && (useAsk.candidate || useAsk.missing)) return answerUseRequest(useAsk, visitor);
       // Natural chat action requests (explore, mail, storehouse, orders, shop, print, workshop, farm, LA, rest)
       const chatAct = parseChatActionRequest(message);

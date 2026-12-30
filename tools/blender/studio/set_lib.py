@@ -7,6 +7,7 @@ CLASSES = {'matte': (0.86, 0.0), 'satin': (0.42, 0.0), 'metal': (0.3, 0.9), 'gla
 
 
 def lin(c):
+    if not isinstance(c, int): return c   # (already mixed)
     out = []
     for s in (16, 8, 0):
         v = ((c >> s) & 255) / 255
@@ -34,11 +35,15 @@ class Set:
     def push(self, x=0, y=0, z=0, ry=0, rx=0, rz=0): self.stack.append(self.stack[-1] @ Matrix.Translation((x, y, z)) @ Matrix.Rotation(ry, 4, 'Y') @ Matrix.Rotation(rx, 4, 'X') @ Matrix.Rotation(rz, 4, 'Z'))
     def pop(self): self.stack.pop()
 
+    def both(self, vs, fs, c, k='matte', smooth=False):
+        """seen from both sides (corners of its own for each: two faces on the same corners spoil the normals of the whole mesh)"""
+        self.put(vs, fs, c, k, smooth); self.put(vs, [f[::-1] for f in fs], c, k, smooth)
+
     def put(self, vs, fs, c, k='matte', smooth=False):
         V, F, C, S = self.parts.setdefault(self.now, {}).setdefault(k, ([], [], [], []))
         n, M = len(V), self.stack[-1]
         V += [M @ Vector(v) for v in vs]; F += [[n + i for i in f] for f in fs]
-        cs = c if isinstance(c, list) else [c] * len(fs)
+        cs = c if isinstance(c, list) and not isinstance(c[0], float) else [c] * len(fs)   # (a list of three floats is one colour, already mixed)
         C += [q if callable(q) else lin(q) for q in cs]; S += [smooth] * len(fs)
 
     def box(self, x, y, z, w, h, d, c, k='matte', ry=0, rx=0, rz=0, b=0.0):
@@ -112,6 +117,43 @@ class Set:
         self.push(x, y, z, ry)
         for s in (-1, 1): self.box(s * 0.12, 0, 0, 0.21, 0.13, 0.26, c, b=0.05)
         self.box(0, 0.1, 0, 0.14, 0.035, 0.05, 0xc2571a, b=0.01); self.pop()
+
+    def text(self, t, x, y, z, h, c, k='matte', deep=0.004, align='CENTER', fat=0.0, ry=0):
+        """letters in relief, h high, their foot at y, facing +z; fat: how much stouter than the font is"""
+        cu = bpy.data.curves.new('t', 'FONT'); cu.body = t; cu.align_x = align; cu.size = h / 0.7; cu.extrude = deep / 2; cu.offset = fat; cu.resolution_u = 3
+        o = bpy.data.objects.new('t', cu); bpy.context.collection.objects.link(o); me = o.evaluated_get(bpy.context.evaluated_depsgraph_get()).to_mesh()
+        self.push(x, y, z + deep / 2, ry); self.put([v.co[:] for v in me.vertices], [list(f.vertices) for f in me.polygons], c, k); self.pop(); bpy.data.objects.remove(o)
+
+    def sheet(self, x0, x1, y0, y1, z, c, nx=20, ny=12, k='glow'):
+        """a painted board: c(x, y, z) at every corner of a grid"""
+        X = [x0 + (x1 - x0) * i / nx for i in range(nx + 1)]; Y = [y0 + (y1 - y0) * j / ny for j in range(ny + 1)]
+        self.put([(x, y, z) for y in Y for x in X], [(j * (nx + 1) + i, j * (nx + 1) + i + 1, (j + 1) * (nx + 1) + i + 1, (j + 1) * (nx + 1) + i) for j in range(ny) for i in range(nx)], c, k, True)
+
+    def ridge(self, x0, x1, foot, y, z, c, n=60, k='glow'):
+        """a painted outline before a sheet: y(x) its top"""
+        X = [x0 + (x1 - x0) * i / n for i in range(n + 1)]; self.put([(x, foot, z) for x in X] + [(x, max(foot, y(x)), z) for x in X], [(i, i + 1, n + 2 + i, n + 1 + i) for i in range(n)], c, k)
+
+    def rock(self, x, y, z, w, h, d, c, seed=1, k='matte', smooth=False, rough=0.16, sub=3):
+        """a boulder, its foot let into the ground a little"""
+        import random; R = random.Random(seed); bm = bmesh.new(); bmesh.ops.create_icosphere(bm, subdivisions=sub, radius=0.5)
+        ks = [(Vector((R.uniform(-1, 1), R.uniform(-1, 1), R.uniform(-1, 1))).normalized(), R.uniform(0.3, 1)) for _ in range(9)]; f1, f2, f3 = (R.uniform(0, 6) for _ in range(3))
+        vs = []
+        for v in bm.verts: n = v.co.normalized(); q = v.co * (1 - rough + rough * 1.6 * max(a * max(0, n @ m) ** 3 for m, a in ks) + 0.05 * math.sin(n.x * 9 + f1) * math.sin(n.y * 8 + f2) * math.sin(n.z * 9 + f3)); vs.append((q.x * w, max(-0.5, q.y * 1.25) * h * 0.8 + h * 0.4, q.z * d))
+        bm.verts.index_update(); self.push(x, y, z); self.put(vs, [[v.index for v in f.verts] for f in bm.faces], c, k, smooth); self.pop(); bm.free()
+
+    def pane(self, x0, x1, y0, y1, z, c=0xe6e2d8, bars=(1, 1), t=0.06, k='satin'):
+        """a window's frame and bars in the hole of a flat"""
+        nx, ny = bars; w, h = x1 - x0, y1 - y0
+        for i in range(nx + 1): self.box(x0 + w * i / nx, y0, z, t if i in (0, nx) else t * 0.6, h, 0.07, c, k, b=0.006)
+        for j in range(ny + 1): self.box((x0 + x1) / 2, y0 + h * j / ny - t / 2, z, w + t, t if j in (0, ny) else t * 0.6, 0.066, c, k, b=0.006)
+
+    def three(self, H, wall, holes=(), x0=-5, x1=5, deep=4.4, skirt=None, side=None, braces=(-4.2, -1.6, 1.9, 4.2)):
+        """back wall and two side flats with their braces; skirt: colour of a skirting board"""
+        self.flat(x0, x1, H, 0, wall, holes=list(holes)); [self.brace(x, -0.06) for x in braces]
+        for s, x in ((-1, x0), (1, x1)):
+            self.push(x, 0, deep / 2, ry=-s * math.pi / 2); self.flat(-deep / 2, deep / 2, H, 0, side or wall); [self.brace(q, -0.06, back=0.9) for q in (-deep * 0.33, deep * 0.32)]
+            if skirt is not None: self.box(0, 0, 0.008, deep - 0.03, 0.12, 0.016, skirt, 'satin')
+            self.pop()
 
     def export(self, name, out=None):
         bpy.ops.wm.read_factory_settings(use_empty=True)

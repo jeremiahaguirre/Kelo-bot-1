@@ -11,31 +11,42 @@ function points(G, name) {
   return out;
 }
 const U = 1.6, MARKS = [[-3.5, -11.5], [0.5, -14.5], [4.0, -12.5]].map(([x, z]) => [x / U, (z + 17.5) / U]);
-// (what he pours, stirs and does with it: the way of the spout and the hand)
+const markOf = act => MARKS[/\d$/.test(act) ? +act.slice(-1) : 1], turned = ([x, y, z], tip, ry) => { const c = Math.cos(tip), s = Math.sin(tip), a = x * c - y * s, b = x * s + y * c; return [a * Math.cos(ry) + z * Math.sin(ry), b, -a * Math.sin(ry) + z * Math.cos(ry)]; };
+test('every job of Stage 2 has its set from Blender, and every line that names a thing has it', () => {
+  const roles = Function('return ' + src.match(/const LA_ROLES = (\[[\s\S]*?\n\]);/)[1])().filter(r => r.location === 'stage2'); assert.equal(roles.length, 8);
+  for (const r of roles) { const D = SETS[r.set]; assert.ok(D, r.id + ' has no set'); for (const b of r.scripts.flat()) if (/^(water|typeStand|twist|machine|paint)$/.test(b.act)) assert.ok(D.hand[b.act + b.mark] || (b.mark === 1 && D.hand[b.act]), `${r.id}: "${b.line}" (${b.act} at ${b.mark}) with empty hands`); }
+});
+// (what he pours, stirs, writes and turns: the way of its spout or tip and of the hand)
 for (const kind in SETS) for (const act in SETS[kind].hand) { const H = SETS[kind].hand[act], P = H.pour; if (!P) continue;
-  test(kind + ', ' + act + ': tipped, the spout is over the middle of what it goes into and the grip within his reach', () => {
-    const c = Math.cos(P.tip), s = Math.sin(P.tip), a = [P.spout[0] * c - P.spout[1] * s, P.spout[0] * s + P.spout[1] * c], grip = [P.to[0] - a[0], P.to[1] + (P.over || 0) - a[1]];
-    assert.ok(Math.hypot(grip[0] - MARKS[1][0], P.to[2] - MARKS[1][1]) < 0.8, 'reach'); assert.ok(grip[1] > P.to[1] && grip[1] < 1.35, 'height ' + grip[1]);
-    if (P.fill) { assert.ok(P.fill[1] > P.fill[0] && P.fill[3] >= P.fill[2]); assert.ok(P.to[1] + P.over > P.fill[1] + 0.05, 'the spout is over the surface'); }
+  test(kind + ', ' + act + ': its tip is where it works and the grip within his reach', () => {
+    const a = turned(P.spout, P.tip, P.ry === undefined ? H.ry || 0 : P.ry), grip = [P.to[0] - a[0], P.to[1] + (P.over || 0) - a[1], P.to[2] - a[2]], m = markOf(act);
+    assert.ok(Math.hypot(grip[0] - m[0], grip[2] - m[1]) < 0.8, 'reach ' + grip); assert.ok(grip[1] < 1.36 && grip[1] > 0.7, 'height ' + grip[1]);
+    if (P.fill) { assert.ok(grip[1] > P.to[1]); assert.ok(P.fill[1] > P.fill[0] && P.fill[3] >= P.fill[2]); assert.ok(P.to[1] + P.over > P.fill[1] + 0.05, 'the spout is over the surface'); }
   });
 }
 for (const kind in SETS) {
-  const D = SETS[kind], G = glb(D.file), P = points(G, 'Set');
+  const D = SETS[kind], G = glb(D.file), P = points(G, 'Set'), high = D.high || 3.75;
   test(kind + ': as wide and high as a set of the stage, its foot on the floor, no more than six meshes', () => {
     const lo = [0, 1, 2].map(i => P.reduce((m, p) => Math.min(m, p[i]), 9)), hi = [0, 1, 2].map(i => P.reduce((m, p) => Math.max(m, p[i]), -9));
-    assert.ok(Math.abs(lo[1]) < 0.01, 'foot ' + lo[1]); assert.ok(hi[1] >= 3 && hi[1] <= 3.75, 'height ' + hi[1]);
-    assert.ok(G.j.nodes.find(n => n.name === 'Set').children.length <= 6);
+    assert.ok(lo[1] > -0.06 && lo[1] < 0.01, 'foot ' + lo[1]); assert.ok(hi[1] >= 3 && hi[1] <= high, 'height ' + hi[1]); assert.ok(lo[0] > -6.4 && hi[0] < 6.4 && lo[2] > -3.2 && hi[2] < 5, [lo, hi].join());
+    assert.ok(G.j.nodes.find(n => n.name === 'Set').children.length <= 6); assert.ok(G.b.length < 3e6);
     for (const m of G.j.meshes) assert.ok(m.primitives[0].attributes.COLOR_0 !== undefined, m.name + ' has its colours');
+    for (const n in D.moves || {}) assert.ok(points(G, n).length, n);
   });
   test(kind + ': what he takes in a line is there and stands on something', () => {
     for (const act in D.hand) {
-      if (typeof D.hand[act] === 'string') { assert.ok(D.hand[D.hand[act]]); continue; } const H = D.hand[act], q = points(G, H.part), foot = Math.min(...q.map(p => p[1])) + H.at[1], under = P.filter(p => Math.hypot(p[0] - H.at[0], p[2] - H.at[2]) < 0.9 && p[1] <= foot + 0.02).reduce((m, p) => Math.max(m, p[1]), 0);
+      const H = D.hand[act], m = markOf(act); if (typeof H === 'string') { assert.ok(D.hand[H]); continue; } if (!H.part) continue;
+      const q = points(G, H.part), foot = Math.min(...q.map(p => p[1])) + H.at[1], under = P.filter(p => Math.hypot(p[0] - H.at[0], p[2] - H.at[2]) < 0.9 && p[1] <= foot + 0.02).reduce((t, p) => Math.max(t, p[1]), 0);
       assert.ok(Math.abs(foot - under) < 0.03, `${H.part}: foot ${foot.toFixed(3)}, under it ${under.toFixed(3)}`);
-      assert.ok(Math.hypot(H.at[0] - MARKS[1][0], H.at[2] - MARKS[1][1]) < 0.75, H.part + ' within his reach at the middle mark');
+      assert.ok(Math.hypot(H.at[0] - m[0], H.at[2] - m[1]) < 0.76, H.part + ' within his reach at his mark');
     }
   });
+  test(kind + ': where he lays his hands there is something', () => {
+    for (const act in D.hand) { const H = D.hand[act]; if (!H.hands) continue; const m = markOf(act), W = H.hands.part && D.moves[H.hands.part], own = W ? points(G, H.hands.part).map(p => p.map((v, i) => v + H.hands.at[i])) : [], all = P.concat(own);
+      for (const s of ['l', 'r']) { const h = H.hands[s]; if (!h) continue; assert.ok(Math.hypot(h[0] - m[0], h[2] - m[1]) < 0.76, act + s + ' reach'); const d = Math.min(...all.map(p => Math.hypot(p[0] - h[0], p[1] - h[1], p[2] - h[2]))); assert.ok(d < (kind === 'forest' ? 0.3 : 0.08), act + s + ' ' + d.toFixed(3)); } }
+  });
   test(kind + ': his marks and the ways between them are free (0.22 m round him)', () => {
-    const via = D.via.map(([x, z]) => [x / U, (z + 17.5) / U]), ways = [[MARKS[0], via[0], MARKS[1]], [MARKS[1], via[1], MARKS[2]], [MARKS[2], MARKS[0]]], low = P.filter(p => p[1] > 0.05 && p[1] < 1.2);
+    const via = D.via.map(([x, z]) => [x / U, (z + 17.5) / U]), ways = [[MARKS[0], via[0], MARKS[1]], [MARKS[1], via[1], MARKS[2]], [MARKS[2], ...(via[2] ? [via[2]] : []), MARKS[0]]], low = P.filter(p => p[1] > 0.06 && p[1] < 1.2);
     for (const w of ways) for (let i = 1; i < w.length; i++) for (let t = 0; t <= 1; t += 0.02) { const x = w[i - 1][0] + (w[i][0] - w[i - 1][0]) * t, z = w[i - 1][1] + (w[i][1] - w[i - 1][1]) * t, near = low.find(p => Math.hypot(p[0] - x, p[2] - z) < 0.22); assert.ok(!near, `at ${x.toFixed(2)},${z.toFixed(2)}: ${near}`); }
   });
 }

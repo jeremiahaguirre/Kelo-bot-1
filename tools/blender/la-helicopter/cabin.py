@@ -1,0 +1,191 @@
+# The penthouse's helicopter, inside: cockpit, cabin for four, washroom, wardrobe and luggage, after Jeremiah's drawing A-402. CC0, own work.
+#   PYTHONPATH=<numpy> blender -b --python tools/blender/la-helicopter/cabin.py
+# Real sizes: floor 0.95 m over the pad, 1.80 m clear in the aisle, chairs 0.70 m wide with the seat 0.44 m up; the cabin 3.4 m long, 2.3 m wide.
+# Parts: cabin; chair_back (his chair's back, leans), belt (his lap belt, shown when shut), flute (the glass he takes), aftdoor.
+import sys, os
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from helikit import *
+from lines import *
+cab = begin(); cab.name = 'cabin'; Skin.body = 'cabin'
+raw_ = lambda m, F, s=1: raw('cabin', m, F, s)
+X0, X1 = 3.55, 6.95
+K = lambda v: (lambda X: v)
+def x(X): return MAST - X
+# --- the walls: cream panels over a fluted walnut dado, round windows with gold rims ---
+WALL = [(K(FLOOR), K(1.03), 0), (K(1.45), K(1.165), .02), (K(1.94), K(1.15), .02), (K(2.40), K(1.02), .02), (K(2.62), K(.90), 0)]
+IN2, INR, IND = rounded(3.66, 4.33, 2.06, 2.56, .11), rounded(6.27, 6.84, 2.18, 2.57, .10), rounded(4.84, 5.74, 2.14, 2.57, .10)
+def wall_z(X, y): return on_skin(WALL, X, y)
+def by_angle(o, n=44):
+    c = (sum(p[0] for p in o)/len(o), sum(p[1] for p in o)/len(o)); return c
+def star(o, c, n=44):
+    """The outline met by n rays from c."""
+    out = []
+    for i in range(n):
+        a = 2*math.pi*i/n; d = (math.cos(a), math.sin(a)); best = None
+        for p, q in zip(o, list(o[1:])+[o[0]]):
+            e = (q[0]-p[0], q[1]-p[1]); w = (p[0]-c[0], p[1]-c[1]); k = d[0]*e[1]-d[1]*e[0]
+            if abs(k) < 1e-9: continue
+            t = (w[0]*e[1]-w[1]*e[0])/k; s = (w[0]*d[1]-w[1]*d[0])/k
+            if t > 0 and -1e-6 <= s <= 1+1e-6: best = t if best is None else max(best, t)
+        out.append((c[0]+d[0]*best, c[1]+d[1]*best))
+    return out
+def window(inner, outer, side):
+    c = by_angle(inner); I, O = star(inner, c), star(outer, c)
+    A = [Vector((x(X), y, wall_z(X, y))) for X, y in I]; B = [Vector((x(X), y, on_skin(LINES, X, y)-.03)) for X, y in O]; strip('cabin', A, B, 'lining', side, inward=True)
+    G = star(grow(inner, .022), c); g0 = [Vector((x(X), y, wall_z(X, y)-.012)) for X, y in I]; g1 = [Vector((x(X), y, wall_z(X, y)-.012)) for X, y in G]
+    F = []
+    for i in range(len(I)): j = (i+1) % len(I); F.append(([g0[i], g0[j], g1[j], g1[i]], [Vector((0, 0, -1))]*4))
+    raw_('gold', F, side); strip('cabin', g1, [p+Vector((0, 0, .013)) for p in g1], 'gold', side); strip('cabin', g0, [p+Vector((0, 0, .03)) for p in g0], 'gold', side, inward=True)
+for side in (1, -1):
+    w = Skin(WALL, [X0, 3.8, 4.2, 4.6, 5, 5.4, 5.8, 6.2, 6.6, X1], 3)
+    for q in w.F: q[1]['m'] = 'lining'
+    w.cut(grow(IN2, .004), m=None, deep=0); w.cut(grow(INR, .004), m=None, deep=0)
+    if side < 0: w.cut([(X, min(y, 2.7)) for X, y in grow(DOOR, .0)], m=None, deep=0)
+    else: w.cut(grow(IND, .004), m=None, deep=0)
+    w.build(side, inside=True)
+    window(IN2, SECOND, side); window(INR, REARW, side)
+    if side > 0: window(IND, DOORW, side)
+    else:      # the way in: from the body's gold frame to the wall, its sill in gold and walnut
+        P = [(X, y) for X, y in denser(grow(DOOR, .0)) if True]; A = [Vector((x(X), y, max(.62, wall_z(X, min(y, 2.62)) - max(0, y-2.62)*1.05))) for X, y in P]; B = [Vector((x(X), y, on_skin(LINES, X, y)-.105)) for X, y in P]; strip('cabin', A, B, 'walnut', side, inward=True)
+        box(x(5.62), x(4.62), FLOOR-.02, FLOOR+.006, -1.20, -1.0, 'gold', .003)
+# --- soffits, cornices, the starlight ceiling ---
+for side in both():
+    gap = (4.50, 6.08) if side < 0 else None
+    for a, b in ([(X0, X1)] if side > 0 else [(X0, 4.52), (6.08, X1)]):
+        loft([[(x(X), 2.62, .92), (x(X), 2.70, .58), (x(X), 2.73, .58), (x(X), 2.66, .92)] for X in (a, b)], 'soffit')
+        n = 3 if b-a > 2 else 1
+        for i in range(n):
+            X = a+(b-a)*(i+.5)/n
+            with at(x(X), 2.659, .75, rx=-103):
+                for dx, r in ((-.09, .028), (.09, .028), (0, .04)): lathe([(r, -.004), (r+.012, -.004), (r+.012, .006), (r, .006)], 'gold', 'z', dx, .0 if r < .03 else .06, 0, 16, cap=False); lathe([(r, .002), (0, .003)], 'spot', 'z', dx, .0 if r < .03 else .06, 0, 14, cap=False)
+    if side < 0: loft([[(x(X), 2.86, .64), (x(X), 2.70, .58), (x(X), 2.73, .56), (x(X), 2.88, .60)] for X in (4.52, 6.08)], 'soffit')
+    box(x(X1), x(X0), 2.655, 2.735, .50, .58, 'walnut', .012, 2); box(x(X1), x(X0), 2.735, 2.745, .47, .53, 'warm', 0); box(x(X1), x(X0), 2.652, 2.657, .535, .545, 'gold', 0)
+raw_('starlight', [([Vector((x(X0), 2.80, -.60)), Vector((x(X1), 2.80, -.60)), Vector((x(X1), 2.80, .60)), Vector((x(X0), 2.80, .60))], [Vector((0, -1, 0))]*4)])
+# --- the floor: navy carpet with thin gold lines, as on the plan ---
+raw_('carpet', [([Vector((x(X0), FLOOR, -1.04)), Vector((x(X0), FLOOR, 1.04)), Vector((x(X1), FLOOR, 1.04)), Vector((x(X1), FLOOR, -1.04))], [Vector((0, 1, 0))]*4)])
+def line(a, b, w=.012): A, B = Vector(a), Vector(b); d = (B-A).normalized(); n = Vector((-d.y, d.x))*w/2; raw_('starline', [([Vector((x(p.x), FLOOR+.002, p.y)) for p in (A-n, A+n, B+n, B-n)], [Vector((0, 1, 0))]*4)])
+C = 5.27
+for s in (1, -1):
+    for u in (1, -1):
+        for o in (0, .07): line((C+u*(.25+o), s*.28), (C+u*(1.10+o), s*1.02)); line((C+u*(.25+o), s*1.02), (C+u*(1.25+o), s*.14)); line((C+u*(.62+o), 0), (C+u*(1.62), s*(.88-o)))
+    for o in (0, .05): line((C-.24+o, s*(.36+o)), (C-.24+o, s*1.03)); line((C+.24-o, s*(.36+o)), (C+.24-o, s*1.03)); line((C-.24+o, s*(.36+o)), (C+.24-o, s*(.36+o)))
+# --- the walnut: fluted dado under a marble ledge along the walls, fluted bulkheads ---
+def flutes(P, Q, y0, y1, n_in, w=.032):
+    """Half-round staves side by side from P to Q (X, z), standing out along n_in."""
+    A, B = Vector(P), Vector(Q); L = (B-A).length; n = max(1, round(L/w)); d = (B-A)/n; N = Vector(n_in); F = []
+    h = (lambda t: y1) if not callable(y1) else y1
+    for i in range(n):
+        q = [(0, 0), (.22, .72), (.5, 1), (.78, .72), (1, 0)]; pt = [A+d*(i+u)+N*v*.011 for u, v in q]; nn = [(d.normalized()*k + N*math.sqrt(1-k*k)) for k in (-.85, -.55, 0, .55, .85)]; H = h(A+d*(i+.5))
+        for a in range(4): F.append(([Vector((x(pt[a].x), y0, pt[a].y)), Vector((x(pt[a+1].x), y0, pt[a+1].y)), Vector((x(pt[a+1].x), H, pt[a+1].y)), Vector((x(pt[a].x), H, pt[a].y))], [Vector((-nn[a].x, 0, nn[a].y)), Vector((-nn[a+1].x, 0, nn[a+1].y)), Vector((-nn[a+1].x, 0, nn[a+1].y)), Vector((-nn[a].x, 0, nn[a].y))]))
+    raw_('walnut', F)
+for s in (1, -1):
+    for a, b in ([(X0, X1)] if s > 0 else [(X0, 4.42), (6.12, X1)]):
+        flutes((a, s*1.045), (b, s*1.045), FLOOR+.09, 1.555, (0, -s)); z0, z1 = sorted((s*1.03, s*1.05)); box(x(b), x(a), FLOOR, FLOOR+.09, z0, z1, 'walnut', .004)
+        z0, z1 = sorted((s*1.0, s*1.19)); box(x(b), x(a), 1.575, 1.615, z0, z1, 'marble', .008, 2); z0, z1 = sorted((s*1.004, s*1.03)); box(x(b), x(a), 1.562, 1.575, z0, z1, 'gold', .002); z0, z1 = sorted((s*1.03, s*1.05)); box(x(b), x(a), 1.550, 1.560, z0, z1, 'warm', 0)
+        if b-a > .9 or a > 6: box(x(min(b-.12, a+.55)), x(a+.33), 1.615, 1.619, *sorted((s*1.03, s*1.12)), 'gold', .001)
+prof = [(FLOOR, 1.03), (1.45, 1.165), (1.94, 1.15), (2.40, 1.02), (2.62, .90), (2.70, .56), (2.80, .50)]
+def half_at(y):
+    for (a, za), (b, zb) in zip(prof, prof[1:]):
+        if a <= y <= b: return za+(zb-za)*(y-a)/(b-a)
+def top_at(z):
+    z = abs(z)
+    for (a, za), (b, zb) in list(zip(prof, prof[1:]))[1:]:
+        if zb <= z <= za: return a+(b-a)*(za-z)/(za-zb)
+    return 2.80 if z < .5 else 1.94
+for Xb, n, dw in ((X0, 1, .31), (X1, -1, .30)):
+    for s in (1, -1): flutes((Xb+n*.012, s*dw), (Xb+n*.012, s*1.03), FLOOR, lambda p: top_at(p.y), (n, 0)); flutes((Xb+n*.012, s*1.03), (Xb+n*.012, s*1.15), 1.35, lambda p: 1.96, (n, 0))
+    if n < 0: prism([(half_at(y), y) for y, _ in prof]+[(-half_at(y), y) for y, _ in prof[::-1]], x(Xb)-.012, x(Xb)-.004, 'dark', axis='x', b=0)
+    if n > 0:      # (to the cockpit: two walnut-dark halves and a clear door between, so he sees it fly itself)
+        for s in (1, -1): prism([(s*dw, FLOOR), (s*1.03, FLOOR), (s*1.165, 1.45), (s*1.15, 1.94), (s*1.02, 2.40), (s*.90, 2.62), (s*.56, 2.70), (s*.5, 2.80), (s*dw, 2.80)], x(X0)+.004, x(X0)+.03, 'panel', axis='x', b=0)
+        box(x(X0)+.005, x(X0)+.015, FLOOR+.03, 2.62, -dw, dw, 'clear', 0); box(x(X0)-.02, x(X0)+.03, 2.62, 2.80, -dw, dw, 'walnut', .004)
+        for s in both(): box(x(X0)-.016, x(X0)+.03, FLOOR, 2.64, dw-.02, dw+.004, 'gold', .004)
+        box(x(X0)-.016, x(X0)+.03, 2.60, 2.62, -dw, dw, 'gold', .004)
+# (aft: a dark leather door with gold lines crossing, its arch over it)
+box(x(X1)-.0, x(X1)+.02, 2.60, 2.80, -.30, .30, 'soffit', .004)
+with on(empty('aftdoor', (x(X1)+.012, FLOOR, 0))):
+    box(-.012, .012, .01, 1.65, -.285, .285, 'navyleather', .006)
+    def dl(y0, z0, y1, z1): plate([(.0135, y0-.006, z0), (.0135, y0+.006, z0), (.0135, y1+.006, z1), (.0135, y1-.006, z1)], .004, 'gold')
+    for q in (1, -1): dl(.06, -.26*q, 1.60, .26*q); dl(.06, 0, .82, .26*q); dl(1.60, 0, .82, .26*q)
+    ball(.03, .86, .235, .022, 'gold', 10)
+for s in both(): box(x(X1)-.0, x(X1)+.026, FLOOR, 2.62, .285, .305, 'gold', .004)
+# --- the armchairs: quilted ivory leather, navy outside the arms, gold line and button ---
+def chair(Xc, zc, face, back=None, k=1):
+    """face 1: looks forward. Origin on the floor under the hip."""
+    with at(x(Xc), FLOOR, zc, ry=0 if face > 0 else 180):
+        pad(-.24, .30, .035, .245, -.25, .25, 'leather', .03); box(-.22, .26, 0, .04, -.21, .21, 'dark', .005)
+        pad(-.22, .34, .235, .40, -.265, .265, 'leather', .05); pad(-.16, .29, .385, .44, -.20, .20, 'quilt', .025)
+        for s in both():
+            pad(-.26, .27, .10, .60, .275, .335, 'leather', .028); pad(-.27, .28, .585, .645, .262, .352, 'leather', .026); box(-.22, .23, .14, .55, .335, .346, 'navyleather', .005); box(-.225, .235, .553, .561, .334, .348, 'gold', .002); box(.16, .20, .642, .648, .29, .325, 'gold', .002)
+        def b():
+            loft([[(-.0-dx, y, z*w) for z in (-1, -.8, .8, 1) for dx in ()] or [(xb, y, -w), (xf-.03, y, -w), (xf, y, -w*.72), (xf, y, w*.72), (xf-.03, y, w), (xb, y, w)] for y, w, xb, xf in ((.0, .235, -.13, .03), (.10, .262, -.15, .05), (.42, .262, -.15, .04), (.60, .215, -.135, .02), (.66, .15, -.12, .0))], 'leather', b=.018, seg=2)
+            pad(.02, .062, .08, .52, -.17, .17, 'quilt', .02); pad(-.125, .035, .655, .85, -.145, .145, 'leather', .045); box(-.156, -.146, .06, .50, -.21, .21, 'navyleather', .004); cyl((-.05, .60, -.06), (-.05, .70, -.06), .012, 'gold'); cyl((-.05, .60, .06), (-.05, .70, .06), .012, 'gold')
+        if back is None:
+            with at(-.20, .37, 0, rz=13): b()
+    if back:
+        with on(empty(back, (x(Xc)-.20*face, FLOOR+.37, zc), ry=0 if face > 0 else math.pi, rz=math.radians(13))): b()
+HIS = (6.25, -.67)
+chair(4.02, .67, -1); chair(4.02, -.67, -1); chair(6.25, .67, 1); chair(*HIS, 1, 'chair_back')
+# his belt: shut it lies over his lap; open its two halves lie on the seat's sides
+with on(empty('belt', (x(HIS[0]), FLOOR+.44, HIS[1]))): pass
+with on(empty('belt_open', (x(HIS[0]), FLOOR+.44, HIS[1]))):
+    for s in both(): hose([(-.15, -.02, .235), (-.12, .012, .20), (.02, .008, .17), (.12, .008, .15)], .012, 'navyleather', 6, 3); 
+    box(.10, .16, .002, .02, .125, .175, 'gold', .005); box(.10, .15, .002, .014, -.17, -.13, 'gold', .004)
+# --- the marble table, black with gold veins, a gold band under its top and round its foot; two flutes on gold coasters ---
+def slab_(hx, hz, y0, y1, m, r=.09): o = rounded(-hx, hx, -hz, hz, r, 5); loft([[(u, y, v) for u, v in o] for y in (y0, y1)], m, b=.006)
+with at(x(C), FLOOR, 0):
+    slab_(.40, .165, .0, .035, 'gold'); slab_(.385, .15, .035, .52, 'marble'); slab_(.395, .16, .50, .535, 'gold'); slab_(.415, .18, .535, .585, 'marble', .10); slab_(.42, .185, .548, .562, 'gold', .105)
+    for u, v in ((-.33, -.075), (.0, .07)): lathe([(.042, 0), (.045, .004), (.042, .008)], 'gold', 'y', u, .585, v, 18)
+def flute():
+    lathe([(.0, 0), (.032, .002), (.030, .005), (.005, .012), (.004, .085), (.012, .098), (.024, .13), (.027, .17), (.023, .225), (.0215, .225), (.0255, .17), (.0225, .13), (.0, .104)], 'clear', 'y', 0, 0, 0, 16, cap=False); lathe([(.0, .106), (.0218, .131), (.0248, .17), (.0243, .185), (.0, .185)], 'wine', 'y', 0, 0, 0, 14, cap=False)
+with at(x(C), FLOOR+.593, .07): flute()
+with on(empty('flute', (x(C)-.33, FLOOR+.593, -.075))): flute()
+# --- the cockpit: dark, two seats nobody sits in, screens that work by themselves ---
+def hull(d): return [((lambda X, f=l[0], g=l[1]: f(X)), (lambda X, g=l[1]: max(0, g(X)-d)), l[2]) for l in LINES]
+hl = hull(.05); lift_ = lambda f, v: (lambda X: max(f(X)+.03, v))
+hl = [(lift_(l[0], 0), l[1], l[2]) for l in hl[2:-1]] + [(lambda X: crown(X)-.04, zero, 0)]
+hl[-2] = ((lambda X: L_roof[0](X)-.04), hl[-2][1], hl[-2][2])
+COCKG = [(.93, 1.62), (1.20, 1.625), (1.90, 1.84), (2.50, 2.58), (2.84, 2.84), (2.80, 3.1), (.93, 3.1)]
+for side in (1, -1):
+    k = Skin(hl, [1.0, 1.25, 1.5, 1.75, 2, 2.25, 2.5, 2.75, 3, 3.25, X0-.03], 2)
+    for q in k.F: q[1]['m'] = 'panel'
+    k.cut(COCKG, m=None, deep=0, where=lambda P, t: sum(v[1] for v in P)/len(P) > 1.55); k.cut(COCK, m=None, deep=0); k.build(side, inside=True)
+wide = lambda X, y: on_skin(LINES, X, y)-.055
+F = [(1.55, 1.05), (1.95, FLOOR), (X0-.02, FLOOR)]; raw_('carpet', [([Vector((x(a), ya, -wide(a, max(ya, 1.0)))), Vector((x(a), ya, wide(a, max(ya, 1.0)))), Vector((x(b), yb, wide(b, max(yb, 1.0)))), Vector((x(b), yb, -wide(b, max(yb, 1.0))))], [Vector((0, 1, 0))]*4) for (a, ya), (b, yb) in zip(F, F[1:])])
+W0, W1 = wide(1.75, 1.5), wide(2.02, 1.5)
+loft([[(x(1.62), 1.66, z*wide(1.62, 1.62)*.92), (x(1.98), 1.72, z*W1*.92), (x(2.10), 1.70, z*W1*.92), (x(2.10), 1.66, z*W1*.92), (x(1.70), 1.60, z*W0*.90)] for z in (-1, -.5, 0, .5, 1)], 'dark', b=.006)      # the glare shield
+loft([[(x(1.70), 1.60, z*W0*.88), (x(2.02), 1.665, z*W1*.88), (x(2.10), 1.36, z*W1*.86), (x(2.02), 1.22, z*W1*.80), (x(1.72), 1.20, z*W0*.80)] for z in (-1, 0, 1)], 'panel', b=.01)
+with at(x(2.062)-.012, 1.51, 0, rz=0, ry=-90):
+    with at(rx=-14.5):
+        for u, w in ((-.62, .30), (-.27, .30), (.27, .30), (.62, .30)): box(u-w/2, u+w/2, -.115, .115, -.004, .006, 'dark', .003); box(u-w/2+.012, u+w/2-.012, -.10, .10, .006, .009, 'screen', 0)
+        box(-.08, .08, -.10, .10, -.004, .006, 'dark', .003); box(-.066, .066, -.085, .085, .006, .009, 'screen', 0)
+box(x(3.30), x(2.12), FLOOR, 1.30, -.15, .15, 'panel', .02, 2); box(x(3.24), x(2.20), 1.30, 1.312, -.125, .125, 'dark', .004)
+for i in range(3): box(x(2.55+i*.24), x(2.36+i*.24), 1.312, 1.318, -.105, .105, 'screen' if i == 0 else 'dark', .002)
+for i in range(8): cyl((x(2.62+(i % 4)*.10), 1.316, -.05+.1*(i//4)), (x(2.62+(i % 4)*.10), 1.332, -.05+.1*(i//4)), .012, 'gold')
+for s in both():
+    with at(x(2.95), 0, .44):
+        pad(-.22, .24, FLOOR+.10, FLOOR+.26, -.23, .23, 'leather', .03); pad(-.20, .27, FLOOR+.24, FLOOR+.38, -.24, .24, 'leather', .045); pad(-.15, .22, FLOOR+.365, FLOOR+.40, -.17, .17, 'quilt', .02); box(-.2, .2, FLOOR, FLOOR+.11, -.18, .18, 'dark', .01)
+        with at(-.20, FLOOR+.33, 0, rz=10): loft([[(xb, y, -w), (xf-.03, y, -w), (xf, y, -w*.7), (xf, y, w*.7), (xf-.03, y, w), (xb, y, w)] for y, w, xb, xf in ((0, .21, -.10, .04), (.1, .235, -.12, .05), (.45, .235, -.12, .04), (.62, .17, -.11, .02))], 'leather', b=.016, seg=2); pad(.02, .06, .1, .52, -.15, .15, 'quilt', .018); pad(-.10, .04, .61, .80, -.13, .13, 'leather', .04)
+        hose([(.42, FLOOR, 0), (.46, FLOOR+.25, 0), (.40, FLOOR+.42, 0), (.38, FLOOR+.56, 0)], .014, 'steel'); cyl((.385, FLOOR+.54, 0), (.365, FLOOR+.68, 0), .02, 'dark'); hose([(-.05, FLOOR+.12, -.27), (.15, FLOOR+.30, -.27), (.32, FLOOR+.38, -.27)], .016, 'dark')
+        for z in (-.12, .12): box(.80, .83, FLOOR+.06, FLOOR+.20, z-.04, z+.04, 'steel', .006); cyl((.815, FLOOR-.0, z), (.90, FLOOR+.12, z), .010, 'steel')
+# --- aft: washroom to the right, wardrobe to the left, luggage at the back ---
+A0, A1, A2 = X1+.03, 8.02, 9.0
+al = hull(.06)[2:-1]; al = [((lambda X, f=l[0]: max(f(X)+.03, .96)), l[1], l[2]) for l in al] + [(lambda X: crown(X)-.05, zero, 0)]; al[-2] = ((lambda X: L_roof[0](X)-.05), al[-2][1], al[-2][2])
+for side in (1, -1):
+    k = Skin(al, [A0, 7.3, 7.6, A1, 8.4, 8.7, A2], 2)
+    for q in k.F: q[1]['m'] = 'lining'
+    k.build(side, inside=True)
+raw_('ceramic', [([Vector((x(A0), FLOOR, -.98)), Vector((x(A0), FLOOR, .98)), Vector((x(A1), FLOOR+.03, .86)), Vector((x(A1), FLOOR+.03, -.86))], [Vector((0, 1, 0))]*4)])
+half = [(z, y) for y, z in ((1.0, .92), (1.6, 1.02), (1.95, 1.0), (2.55, .80), (2.90, .52), (2.98, 0))]
+prism(half[:-1]+[(0, 2.98)]+[(-z, y) for z, y in half[:-1][::-1]], x(A1)-.01, x(A1)+.01, 'soffit', axis='x', b=0)
+with at(x(7.55), FLOOR+.02, .62): lathe([(.13, 0), (.11, .10), (.17, .30), (.19, .38), (.185, .41), (.0, .41)], 'ceramic', 'y', 0, 0, 0, 22); lathe([(.19, .41), (.195, .43), (.15, .435), (.0, .435)], 'dark', 'y', 0, 0, 0, 22); pad(-.19, .19, .30, .80, .20, .34, 'ceramic', .03)
+pad(x(7.28), x(A0), FLOOR+.72, FLOOR+.80, .50, .98, 'marble', .02); lathe([(.12, .80), (.135, .86), (.125, .86), (.0, .815)], 'ceramic', 'y', x(7.13), FLOOR, .70, 18, cap=False); hose([(x(7.13), FLOOR+.80, .88), (x(7.13), FLOOR+.98, .88), (x(7.13), FLOOR+.98, .78), (x(7.13), FLOOR+.94, .77)], .010, 'gold')
+box(x(7.27), x(7.02), FLOOR+.02, FLOOR+.72, .55, .96, 'walnut', .008)
+box(x(7.98), x(7.02), 2.42, 2.445, -.86, -.45, 'walnut', .004); cyl((x(7.98), 2.34, -.66), (x(7.02), 2.34, -.66), .012, 'gold'); box(x(7.98), x(7.02), FLOOR+.0, FLOOR+.22, -.95, -.45, 'walnut', .008)
+for i in range(9):
+    X = 7.12+i*.095; hose([(x(X), 2.352, -.66), (x(X), 2.30, -.66), (x(X), 2.26, -.80), (x(X), 2.26, -.52), (x(X), 2.30, -.66)], .005, 'gold', 5, 1)
+    if i % 2 == 0: loft([[(x(X)-t, y, -.66-w), (x(X)+t, y, -.66-w), (x(X)+t, y, -.66+w), (x(X)-t, y, -.66+w)] for y, w, t in ((1.42, .17, .022), (2.10, .16, .02), (2.27, .11, .014))], ('navyleather', 'lining', 'walnut')[i//2 % 3], b=.01)
+box(x(A2), x(A1+.02), 1.28, 1.31, -.62, .62, 'panel', .004)
+for z, h, l, m in ((-.36, .34, .44, 'case'), (.05, .42, .38, 'navyleather'), (.42, .30, .46, 'case')):
+    pad(x(8.12+l), x(8.12), 1.312, 1.312+h, z-.15, z+.15, m, .03); box(x(8.12)-.02, x(8.12)+.012, 1.312+h*.45, 1.312+h*.55, z-.06, z+.06, 'gold', .005)
+    for q in (-.09, .09): box(x(8.12+l)-.003, x(8.12)+.004, 1.312+.02, 1.312+h+.004, z+q-.012, z+q+.012, 'gold', .002)
+done('cabin')

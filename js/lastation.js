@@ -259,8 +259,8 @@ function laStationCourt(W, g, at) {
       tables.forEach(t => [-1, 1].forEach(k => intChairLA(g, t.x, t.z + k * LA_TABLE.cafe.at, k < 0 ? 0 : Math.PI)));
       const leaf = new THREE.MeshStandardMaterial({ color: 0x5d8238, roughness: 0.9 }), trunk = new THREE.MeshStandardMaterial({ color: 0x6b4f3a, roughness: 0.92 });
       const tree = (x, z, k, i, y = 0.62) => laMakeOrganicTree(g, trunk, leaf, X(x), y, Z(z), k, i);
-      tree(27.4, 25, 0.62, 3); tree(28.6, 28, 0.5, 5);
-      const bush = (x, z, i) => tree(x, z, 0.24, i, 0.2);
+      tree(27, 24.8, 0.95, 3); tree(28.6, 27.6, 0.8, 5);
+      const bush = (x, z, i) => { tree(x, z, 0.3, i, -0.25); tree(x + 0.7, z + 0.6, 0.24, i + 1, -0.15); };   // (their stems in the earth)
       [[26, 23.6], [29.4, 23.4], [26.2, 27.6], [19.8, 39.6], [21.6, 40.8], [24.4, 39.8], [20, 42.8], [24.6, 43], [19.9, 45.8], [22.2, 45.6], [24.6, 46]].forEach(([x, z], i) => bush(x, z, i));
       C.beds.forEach(([x0, x1, z0, z1]) => B(x0 - 0.3, x1 + 0.3, z0 - 0.3, z1 + 0.3)); C.tables.forEach(([x, z]) => B(x - 1.2, x + 1.2, z - 1.7, z + 1.7));
       B(C.shelter.x - C.shelter.w / 2, C.shelter.x + C.shelter.w / 2, C.shelter.z - C.shelter.len / 2 - 0.3, C.shelter.z + C.shelter.len / 2 + 0.3); B(C.sign.x - 0.4, C.sign.x + 0.4, C.sign.z - 0.4, C.sign.z + 0.4); B(C.board.x - 0.9, C.board.x + 0.9, C.board.z - 0.8, C.board.z + 0.8);

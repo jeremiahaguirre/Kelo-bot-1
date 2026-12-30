@@ -34,6 +34,8 @@ const spots=await p.evaluate(()=>{const W=laWorld,o=LA_ORIGIN;const out=[];
  window.__cut=s=>{exploreCameraUpdate=()=>{camera.position.set(...s.cam);controls.target.set(...s.look);camera.lookAt(...s.look);return true;};};return out;});
 // TRAIN=1: the train stands at its platform, lit as in the game
 if(process.env.TRAIN)await p.evaluate(async()=>{const t=laBuildTrain();t.group.traverse(o=>o.layers.enable(LA_LAYER));scene.add(t.group);laTrainPlace(t,laWorld.line,laWorld.station.stopS);await new Promise(r=>setTimeout(r,2500));});
+// EVAL: a file with an expression run in the page, its answer printed
+if(process.env.EVAL)console.log('EVAL',JSON.stringify(await p.evaluate(fs.readFileSync(process.env.EVAL,'utf8'))));
 const want=JSON.parse(process.env.VIEWS).map(v=>({id:v[0],cam:[v[1]+20000*0,v[2],v[3]],look:[v[4],v[5],v[6]],f:v[7]}));await p.evaluate(()=>{const c=window.__cut;window.__cut=s=>{const o=LA_ORIGIN;camera.fov=s.f||50;camera.updateProjectionMatrix();c({cam:[s.cam[0]+o.x,s.cam[1],s.cam[2]+o.z],look:[s.look[0]+o.x,s.look[1],s.look[2]+o.z]});camera.fov=s.f||50;camera.updateProjectionMatrix();};});
 for(const h of HOURS){await p.evaluate(h=>{window.__h=h;},h);await new Promise(r=>setTimeout(r,h===HOURS[0]?0:3000));for(const s of want){await p.evaluate(s=>window.__cut(s),s);await new Promise(r=>setTimeout(r,1300));
  const d=await p.evaluate(()=>{for(let i=0;i<3;i++)window.__rw();return renderer.domElement.toDataURL('image/jpeg',0.9);});fs.writeFileSync(`${OUT}/${s.id}${HOURS.length>1?'-'+h:''}.jpg`,Buffer.from(d.split(',')[1],'base64'));}}

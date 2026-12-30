@@ -1,4 +1,32 @@
-# fix/la-station: LA Station after the drawing (LA station #1 -> #2)
+# fix/la-station: LA Station after the drawing (LA station #2 -> #3)
+
+Read first: `git show origin/main:.claude/plans/la-station-corrections.md` (Jeremiah's corrections), then this top part, then `js/lastation.js`. The part under "LA station #1" is older: where the two differ, this part holds.
+
+## Done by #2 (30 December)
+- fix/la-sun merged (cbed432b).
+- **The bent glass**: `tools/blender/la-station/hall.py`, numbers `plan.json` "bow" (js LA_HALL.bow): the front is straight to the main post (z 11.4), from there one half oval 30.6 x 14.2 u round to
+  the platform. The glass (part `bentglass`, shaded round: kb.finish leaves parts named bent* smooth), foot, transoms, head beam and the closed roof's edge bend together; seven panes to a bay, strong posts
+  between. Roof 1.4 to 2.8 u higher (peak 15.4 m), overhang shorter, leaning column and back column moved: measured against the drawing's viewpoint (peak 858 px, drawn 848; far corner 1090, drawn 1098).
+  Floor, slab, walk blocks and plants follow by laHallHalf / laHallBow. Under the roof east of the curve the platform's edge stands free (fence from z 11.9).
+- **The taxi lane**: `tools/blender/la-station/court.py`, `plan.json` "court" (js LA_HALL.court): one way south, in at Beachfront Boulevard's lights (sheet y 845), out at Ocean Avenue's (y 1205), 3.5 m, rank 2.5 m
+  with three taxis, arrows, TAXI, sign, shelter, crossing raised to the pavement's height. laCourtY = the road's height there (js/latraffic.js laDrivePose uses it). A Kuber for the station uses it: js/lalife.js
+  laKuberNet (W.kuberLane, one way), laKuberStreetSpot (spot with road, kerbOff, oneWay). It stops at the PAVEMENT's side (his seat is on the right, the lane runs south), he walks over the raised crossing.
+  Parking moved 8 u east, its old taxi rank gone (the taxis stand in the lane), the bus shelter moved to the back of the street's pavement.
+- **Plaza**: no people, no luggage, no cyclist. Tables with umbrellas and chairs, two beds with trees and bushes, sign board (its face is still blank).
+- **Train**: violet-grey and lilac as drawn (js/latrain.js laTrainMaterials; the same train runs at home).
+- `scripts/la-still.cjs`: several hours in one run (9.2,17.4), TRAIN=1, EVAL=<file with an expression>.
+
+## Seen / run
+- tests/la-station-look.test.js 5 of 5. Kuber's plan in the running game to and from the station for cafe, park, casting: all through the lane, height without a step.
+- NOT run: a Kuber ride driven to its end, any trip, affected tests as a whole, build:web, smoke, frame time, time to enter LA (hall.glb 0.93 -> 1.17 MB, court.glb 0.28 MB more), old saves, night.
+
+## Next, in this order
+1. What Jeremiah says to sheet-3. 2. A Kuber ride to and from the station live. 3. The tunnel's hill (part 5 of the order; BUG-732 LA surfaces owns the land round it). 4. The old open list below.
+- To look at: the Kuber waits at Ocean Avenue's lights with its nose at the pavement's edge, so it stands across the pavement; dark blocks on the roof's edge and head beam in the evening
+  (taken for the palms' shadows, not proven); W.station.street (x -12) is at the lane's kerb, on the crossing.
+
+---
+# LA station #1
 
 Read first: `.claude/plans/la-station.md` (the drawing point by point, numbers), then `js/lastation.js` (all of the station; new file).
 Drawing: `git show origin/design/map-plan:docs/design/la/la-station-studio-concept.jpg`. Axes: x from the glass front (LA-local 294.53), z from the hall's

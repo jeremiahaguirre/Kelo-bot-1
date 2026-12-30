@@ -36,7 +36,7 @@ function laTrainMaterials() {
       if (laTrainMats) return laTrainMats;
       const std = (color, rough = 0.6, metal = 0.1, extra = {}) => new THREE.MeshStandardMaterial({ color, roughness: rough, metalness: metal, ...extra });
       laTrainMats = {
-        body: std(0xe9edf1, 0.32, 0.35), stripe: std(0x1d4ed8, 0.4, 0.2), accent: std(0xf59e0b, 0.45, 0.1), roof: std(0xc9cfd6, 0.5, 0.45),
+        body: std(0xb4abc9, 0.34, 0.3), stripe: std(0x4b3a72, 0.4, 0.2), accent: std(0xf59e0b, 0.45, 0.1), roof: std(0x8d86a3, 0.5, 0.4),   // (violet and lilac, as in the owner's drawing of LA Station)
         under: std(0x2b2f36, 0.8, 0.4), bogie: std(0x1b1d22, 0.7, 0.5), wheel: std(0x6b6f76, 0.35, 0.9),
         glass: new THREE.MeshStandardMaterial({ color: 0x1c2a36, roughness: 0.08, metalness: 0.2, transparent: true, opacity: 0.38, depthWrite: false, side: THREE.DoubleSide }),
         doorGlass: new THREE.MeshStandardMaterial({ color: 0x23323f, roughness: 0.08, metalness: 0.2, transparent: true, opacity: 0.42, depthWrite: false, side: THREE.DoubleSide }),

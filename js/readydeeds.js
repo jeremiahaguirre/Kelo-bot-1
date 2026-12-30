@@ -196,6 +196,16 @@ if (typeof perfEvery === 'function') perfEvery(200, takingEasyTick);
 // (the next one in the same sitting, as with the list of js/loopguard.js: a free idea never starts indoors)
 if (typeof perfEvery === 'function') perfEvery(1000, () => { if (netSitting() && !netList.length && !(typeof hasLLMKey === 'function' && hasLLMKey()) && keloIsFree() && readyAllRest()) easyRead(); });
 
+// What he still has with him from the job before is set down first, by hand; what belongs on a shelf lies there until he puts it away (js/jobtools.js jobOwed).
+// He stood 61 s "Thinking about the sturdy shovel" with copper pipes in his arms. (Not what the thought is about: that may be in his hands)
+async function readyHandsFree(deed) {
+      const o = typeof carriedObject !== 'undefined' ? carriedObject : null, name = o && String(o.userData.itemName || '');
+      if (!o || (typeof jobKept === 'function' && jobKept()) || (name && deed.about && String(deed.about).toLowerCase() === name.toLowerCase().replace(/^(an?|the)\s+/, ''))) return;
+      const what = String(name || 'thing').replace(/^(an?|the)\s+/i, '');
+      state.microPose = 'normal'; state.targetPos = { x: state.botPos.x, z: state.botPos.z };
+      state.moodTitle = `Setting the ${what} down for now`.slice(0, 80); state.speechBubble = `I'll put the ${what} down here a moment.`; renderAllUI();
+      if (typeof jobOwed === 'function' && jobOwed(name)) await jobToolDown(); else { setCarriedObject(null); await keloHandoffSettled(); }
+    }
 // Do one: he walks there, turns to it, does it, and it is written down once it is done. what: the diary's words (js/procbrain.js)
 async function doReadyDeed(deed, originLabel = 'Own Whim', what = '') {
       if (!deed || !keloIsFree()) return false;
@@ -203,6 +213,7 @@ async function doReadyDeed(deed, originLabel = 'Own Whim', what = '') {
       if (deed.visit) { directKeloToActivity(deed.visit, deed.say, originLabel); return true; }
       state.isBusy = true;
       try {
+        await readyHandsFree(deed);
         const aside = deed.spot ? null : readyThinkSpot(), at = deed.spot ? deed.spot() : aside, spot = at && { x: at.x, z: at.z };
         if (aside) deed = { ...deed, place: 'a quiet spot' };
         state.autonomyTag = originLabel;

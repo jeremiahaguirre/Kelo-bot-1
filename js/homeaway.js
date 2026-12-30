@@ -14,11 +14,14 @@ const homeAway = { known: new WeakMap(), next: 0, on: false, dirty: true, out: 0
 function homeAwayNeeded(o) {
       if (o.layers.mask & (1 << LA_LAYER)) return true;
       // (what is made after the chunks' own layer goes by its mask too: the weld's shadows, js/weldlook.js, kept a building and the welder in)
-      if (o.layers.constructor !== THREE.Layers && !(typeof KeloChunkLayers !== 'undefined' && o.layers instanceof KeloChunkLayers)) return true;
+      // (so do a vehicle's shadow shape and the one shape a parked vehicle is drawn as: with them every vehicle at home, 1,900 objects, was gone through for each picture of LA)
+      if (o.layers.constructor !== THREE.Layers && !homeAwayByMask(o.layers)) return true;
       const kids = o.children;
       for (let i = 0; i < kids.length; i++) if (homeAwayNeeded(kids[i])) return true;
       return false;
     }
+const homeAwayByMask = l => (typeof KeloChunkLayers !== 'undefined' && l instanceof KeloChunkLayers) || (typeof KeloVehicleShadowLayers !== 'undefined' && l instanceof KeloVehicleShadowLayers)
+      || (typeof KeloParkedLayers !== 'undefined' && l instanceof KeloParkedLayers) || (typeof KeloParkedOneLayers !== 'undefined' && l instanceof KeloParkedOneLayers);
 function homeAwayList(all) {
       const A = homeAway, n = all.length, share = Math.ceil(n / HOME_AWAY_FRAMES), out = [];
       if (A.next >= n) A.next = 0;

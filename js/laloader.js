@@ -29,6 +29,7 @@ const ensureLaLoaded = (() => {
     './js/lastudio.js',
     './js/lastudiolot.js',
     './js/latowerrooms.js',
+    './js/labaked.js',
     './js/lapenthouselook.js',
     './js/lapenthouseway.js',
     './js/lapenthouseuse.js',

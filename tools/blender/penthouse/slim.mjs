@@ -15,6 +15,14 @@ for (const f of process.argv.slice(2)) {
     for (let i = 0; i < c; i++) for (let k = 0; k < 3; k++) out.writeInt8(Math.max(-127, Math.min(127, Math.round(src.readFloatLE((i * 3 + k) * 4) * 127))), i * 4 + k);
     accs.push({ bufferView: add(out, 34962, 4), componentType: 5120, normalized: true, count: c, type: 'VEC3' }); A.NORMAL = accs.length - 1;
     if (/^ph:art\d$/.test(G.materials[p.material].name) && p.attributes.TEXCOORD_0 !== undefined) A.TEXCOORD_0 = keep(p.attributes.TEXCOORD_0, 34962);
+    // (a room with baked light, tools/blender/bake/roombake.py: metres on the piece as 16 bits over 32 m each way, and the place in the light picture)
+    if (p.attributes.TEXCOORD_1 !== undefined) {
+      const uv = bytes(p.attributes.TEXCOORD_0), li = bytes(p.attributes.TEXCOORD_1), a = Buffer.alloc(c * 4), l = Buffer.alloc(c * 4), S16 = 32767 / 32;
+      for (let i = 0; i < c; i++) for (let k = 0; k < 2; k++) { const v = uv.readFloatLE((i * 2 + k) * 4) * S16, w = li.readFloatLE((i * 2 + k) * 4); if (Math.abs(v) > 32767) throw new Error('texture place over 32 m: ' + f); a.writeInt16LE(Math.round(v), (i * 2 + k) * 2); l.writeUInt16LE(Math.max(0, Math.min(65535, Math.round(w * 65535))), (i * 2 + k) * 2); }
+      accs.push({ bufferView: add(a, 34962, 4), componentType: 5122, normalized: true, count: c, type: 'VEC2' }); A.TEXCOORD_0 = accs.length - 1;
+      accs.push({ bufferView: add(l, 34962, 4), componentType: 5123, normalized: true, count: c, type: 'VEC2' }); A.TEXCOORD_1 = accs.length - 1;
+      if (p.attributes.COLOR_0 !== undefined) A.COLOR_0 = keep(p.attributes.COLOR_0, 34962);
+    }
     p.attributes = A; p.indices = keep(p.indices, 34963);
   }
   while (len % 4) { parts.push(Buffer.alloc(1)); len++; }

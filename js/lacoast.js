@@ -1114,7 +1114,7 @@ function laHorseStep(cr, dir) {
         grips: () => [-1, 1].map(s => H.localToWorld(new THREE.Vector3(s * 0.03, 0.78 + s * 0.12, 0.4))), off: () => laTrip.abort || !indoorTrip.active });
     }
 
-// Ride the pier carousel: walk to the edge, mount horse 0, ride ~9 seconds, dismount cleanly
+// Ride the pier carousel: walk to the edge, mount horse 0, ride for as long as js/jobtimes.js gives it (it was 9 seconds, all it was paid for), dismount cleanly
 async function laRideCarousel(W) {
       const cr = W && W.carousel;
       if (!cr || !walletCanAfford(4)) return;
@@ -1123,6 +1123,7 @@ async function laRideCarousel(W) {
         await laWalkPier([{ x: cr.c.x, z: cr.c.z + 9.6, y: cr.Y }]);   // (before its round platform, 7.2 out and 0.4 high)
         laFacePier(Math.PI);
         state.speechBubble = 'One ride on the carousel, please!';
+        const t0 = Date.now();
         if (!walletSpend(4, 'Carousel ride (pier)', 'la-fun')) {
           await laWalkPier([{ x: cr.c.x, z: cr.c.z + 9.8, y: cr.Y }]);
           return;
@@ -1142,6 +1143,7 @@ async function laRideCarousel(W) {
         state.moodTitle = 'Riding the carousel';
         state.speechBubble = 'Up and down! This is so relaxing.';
         await laWait(9000);
+        if (typeof laJobFill === 'function') await laJobFill('la.ride.carousel', t0, async k => { laSayOnce(['Round we go again.', 'There goes the sea… and the wheel… and the sea.', 'Good horse.'], k); await laWait(6000 + Math.random() * 5000); });
         // round to the gate again, stop, and down he gets
         cr.wantStop = true;
         await laCarouselAtGate(cr);   // (within a turn it stops at the gate)

@@ -20,3 +20,9 @@ it('LA: no time filler goes round and round its lines', () => {
   }
   assert.ok(fills >= 5, `${fills} fillers read`);
 });
+it('LA: the ride on the carousel lasts as long as the table of job times gives it, not nine seconds', () => {
+  const ride = src('lacoast.js').match(/async function laRideCarousel[\s\S]*?\n    \}/)[0];
+  assert.match(ride, /const t0 = Date\.now\(\);[\s\S]*moodTitle = 'Riding the carousel';[\s\S]*laJobFill\('la\.ride\.carousel', t0/);
+  assert.ok(ride.indexOf("laJobFill('la.ride.carousel'") < ride.lastIndexOf('cr.wantStop = true'), 'and only then it stops to let him down');
+  const min = Number(src('jobtimes.js').match(/'la\.ride\.carousel': ([\d.]+)/)[1]); assert.ok(min >= 2 && min <= 4, `${min} minutes`);
+});

@@ -876,7 +876,7 @@ const FCAM_WORK_SIDE = 0.95;
 const fcamWeld = { side: 0, x: 0, z: 0 };
 // He eats or drinks, or picks fruit: from behind there is only his back, and whole meals went by without the food in the picture. So it goes round to his front
 // quarter, slowly, to the side from which his face and hands are seen, and stays there till he has done. Nowhere good: it stays behind him, and asks again later
-const FCAM_MEAL = { after: 0.8, sides: [1.9, -1.9, 2.3, -2.3, 1.5, -1.5, 2.7, -2.7], again: 3, most: 1.6 }, fcamMeal = { side: 0, x: 0, z: 0, t: 0, rest: 0 };
+const FCAM_MEAL = { after: 0.8, sides: [1.9, -1.9, 2.3, -2.3, 1.5, -1.5, 2.7, -2.7], pick: [1.3, -1.3, 1.6, -1.6, 1, -1], again: 3, most: 1.6 }, fcamMeal = { side: 0, x: 0, z: 0, t: 0, rest: 0 };
 function fcamEats() {
   if (state.isWalking || state.riding) return false;
   const c = typeof keloClip !== 'undefined' && keloClip ? keloClip.cur : null;
@@ -888,7 +888,8 @@ function fcamMealSide(dt) {
   M.t += dt; M.rest -= dt; if (M.side && Math.hypot(k.x - M.x, k.z - M.z) < 0.8) return M.side;
   if (M.t < FCAM_MEAL.after || M.rest > 0) return M.side = 0;
   const back = keloGroup.rotation.y + Math.PI, need = Math.min(FCAM_NEED, V.base * V.zoom * 0.95) * 0.8, from = exploreCam.cur.yaw; let best = 0, least = FCAM_MEAL.most;
-  FCAM_MEAL.sides.forEach((s, i) => { const P = fcamSightSpot(back + s); if (P.room < need) return; const c = fcamSightCost(P) + 0.06 * i + 0.1 * Math.abs(fcamWrapAngle(back + s - from)) + (fcamFill(P, V.s, FCAM_FILL_MOST) >= FCAM_FILL_MOST ? 0.8 : 0); if (c < least) { least = c; best = s; } });
+  // (picking he faces the row: his front is on the other side of it, and up the ladder the next tree filled half the picture. Beside him, in the aisle)
+  (/^Picking /.test(state.moodTitle || '') ? FCAM_MEAL.pick : FCAM_MEAL.sides).forEach((s, i) => { const P = fcamSightSpot(back + s); if (P.room < need) return; const c = fcamSightCost(P) + 0.06 * i + 0.1 * Math.abs(fcamWrapAngle(back + s - from)) + (fcamFill(P, V.s, FCAM_FILL_MOST) >= FCAM_FILL_MOST ? 0.8 : 0); if (c < least) { least = c; best = s; } });
   M.x = k.x; M.z = k.z; if (!best) M.rest = FCAM_MEAL.again;
   return M.side = best;
 }

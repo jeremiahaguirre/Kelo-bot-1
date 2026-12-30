@@ -96,7 +96,7 @@ function wayStands(now = performance.now()) {
       // at every try it took him, before a wall in the open, for shut in, and he went through that wall)
       if (H.n > 1 && !H.look && now - H.looked > 15000 && typeof solidWayOutSteps === 'function') { H.looked = now; const p = state.botPos; H.look = solidWayOutSteps({ x: p.x, z: p.z }, keloFloorAt(p.x, p.z), []); }
       if (H.look) { const t0 = performance.now(); let r; do r = H.look.next(); while (!r.done && performance.now() - t0 < 1); if (!r.done) return true; H.look = null; if (r.value && r.value.through) { if (!(typeof wayMoveOut === 'function' && wayMoveOut(t))) solidShutIn(state.botPos); } else wayBody(r.value, state.botPos, t); }
-      if (H.body && !H.body.from) { if (!wayBodyTry(H.body)) return true; if (H.body) { H.on = false; currentPathKey = ''; return false; } }
+      if (H.body && !H.body.from) { if (!wayBodyTry(H.body)) return true; if (H.body) { H.on = false; wayBodyTake(H.body, t); return false; } }
       // (what stands near him is looked at anew a moment before the way is planned: is it gone, or somewhere else?)
       if (now > H.until - 800 && H.near !== H.until) { H.near = H.until; wayLook(state.botPos); }
       if (now < H.until) return true;
@@ -120,7 +120,7 @@ function wayStepOut(from, to) {
           if (!currentPathPartial) {
             const steps = []; for (let k = c; k; k = seen.get(k.join())) steps.unshift(at(k));
             const way = []; for (let k = 0; k < steps.length - 1;) { let e = steps.length - 1; while (e > k + 1 && !can(steps[k], steps[e])) e--; way.push(steps[e]); k = e; }
-            walkSqueezeTo = p; wayOut.outs = (wayOut.outs || 0) + 1; return [...way, ...on];
+            p.body = true; walkSqueezeTo = p; wayOut.outs = (wayOut.outs || 0) + 1; return [...way, ...on];
           }
         }
         for (const [i, j] of [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [1, -1], [-1, 1], [-1, -1]]) { const d = [c[0] + i, c[1] + j], k = d.join(); if (seen.has(k) || Math.hypot(d[0], d[1]) * W.CELL > W.REACH || !can(p, at(d))) continue; seen.set(k, c); q.push(d); }
@@ -143,13 +143,22 @@ function wayBody(r, p, to) {
       wayOut.body = { pts, to: { x: to.x, z: to.z }, at: { x: p.x, z: p.z }, from: null };
     }
 function wayBodyTry(B) {   // (one spot a step; true: done, with B.from or with none)
-      const q = B.pts.shift(); if (!q) { wayOut.body = null; return true; }
-      const part = currentPathPartial; findPath(q, B.to); const ok = !currentPathPartial; currentPathPartial = part; if (ok) B.from = q; return ok;
+      // (best a spot that is free itself: from one in among the plant's circles they push him back again. None: the first a way leads on from at all)
+      const q = B.pts.shift(); if (!q) { if (B.soft) B.from = B.soft; else wayOut.body = null; return true; }
+      const free = !pointBlocked(q.x, q.z, { x: 999, z: 999 }); if (!free && B.soft) return false;
+      const part = currentPathPartial; findPath(q, B.to); const ok = !currentPathPartial; currentPathPartial = part; if (ok) { if (free) B.from = q; else B.soft = q; } return Boolean(B.from);
     }
 function wayBodyGo(from, to) {
       const B = wayOut.body; if (!B || !B.from || Math.hypot(B.to.x - to.x, B.to.z - to.z) > 0.3 || Math.hypot(B.at.x - from.x, B.at.z - from.z) > 0.6) return null;
       wayOut.body = null; const on = B.end ? [] : findPath(B.from, to); if (B.end) currentPathPartial = false; if (currentPathPartial) return null;
       const p = { x: B.from.x, z: B.from.z, body: true }; walkSqueezeTo = p; wayOut.outs = (wayOut.outs || 0) + 1; return [...B.from.via.map(q => ({ x: q.x, z: q.z })), p, ...on];
+    }
+// He takes it there and then. Only asked for when the planner found no way at all, it was never taken where the planner did see one that he can't walk, between a street
+// lamp and the scooter's dock: the same one planned again every few seconds, he stood there 222 s, a few steps from the Post Office (BUG-736)
+function wayBodyTake(B, t) {
+      const p = state.botPos, goal = walkGoalFor(t, { x: p.x, z: p.z }), way = wayBodyGo({ x: p.x, z: p.z }, goal);
+      currentPathKey = ''; if (!way) return;
+      currentPath = way; currentPathPartial = false; currentPathKey = `${goal.x.toFixed(2)},${goal.z.toFixed(2)},body`; Object.assign(walkStuck, { key: '', wp: null, fails: 0, secs: 0 });
     }
 // On that way still, to the same place: the drawn squares round him come and go as he walks, and the way planned anew each time took him back to where he had stood, again
 // and again, for the planner sees none here. What really comes in his way stops him (js/scene.js walkWatch), and then it is planned anew

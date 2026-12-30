@@ -22,7 +22,7 @@ Full npm test NOT run.
 - ON FOOT IT IS STILL DEARER THAN LIVE by 0.13 ms, as update4c is: 91 things near him there against live's 28. NOT brought down as asked. The frame on foot is 8 ms over live in update4c too (930 draws against 396): not the camera; for Smooth play.
 - LA in a Kuber: NOT timed. An earlier table of mine was worthless (he was not where he was led); cost.cjs now says WORTHLESS when the lens is not behind him.
 
-## Whole in the picture (drive.cjs, ride.sh; Low). NOT all on the last code: b = an earlier build of this branch
+## Whole in the picture (drive.cjs, ride.sh; Low). NONE on the very last code: grain truck, snowmobile and 55 hp tractor one small change before it, b and the others on earlier builds of this branch
 Whole % in the open: before -> now. Pumps: all (of them not within 4 s of his climbing in or out)
 | vehicle | open % | pumps | | vehicle | open % | pumps |
 |---|---|---|---|---|---|---|

@@ -496,6 +496,11 @@ for n, s in (('left', -1), ('right', 1)):
 
 if FAR: PIVOT.clear(); done('far')
 else:
+    # what throws the belly's and the sills' shadow in place of a thousand small parts: plain, never seen itself (js/laheli.js `shade`)
+    empty('shade'); shade = Skin(LINES[:4], [.1, .5, 1, 1.7, 2.6, 3.6, 5, 6.8, 7.8, 8.8, 10.2, 13.6], 1); shade.F = [[p, {'m': 'shade', 'part': 'shade', 'k': t['k']}] for p, t in shade.F if t['k'] < 2 or max(v[0] for v in p) < 2.7]
+    shade.build(1); shade.build(-1)
+    with on(bpy.data.objects['shade']):
+        for s in both(): loft([[(MAST-X, y, z) for X, z in ((1.16, 1.05), (2.36, 1.48), (2.57, 1.45), (2.95, 1.18), (2.95, .80), (1.50, .80))] for y in (.46, .52)], 'shade', b=0); box(MAST-4.62, MAST-2.70, .47, .76, .90, 1.38, 'shade', 0); box(MAST-6.60, MAST-4.60, .60, .73, .90, 1.28, 'shade', 0)
     for x in (-.40, .40): box(MAST-5.18+x-.024, MAST-5.18+x+.024, .476, .63, -1.13, -1.03, 'steel', .004)      # (the guides its rails run in)
     # the two lower treads: a tray under the fixed step that slides out, and a tread on two arms that swings down from it (rest: both in)
     with on(empty('step', (MAST-5.18, .48, -1.10))):

@@ -107,6 +107,8 @@ function laHeliMat(name, W) {
         // (it is electrochromic: smoked by day, by night it clears and the cabin's light shows)
         smoked: () => { const m = std({ color: 0x0b0f14, metalness: 0.1, roughness: 0.04, transparent: true, opacity: 0.7, depthWrite: false, envMapIntensity: 1.5 }); if (W) (W.nightMats = W.nightMats || []).push({ mat: m, on: 0.34, day: 0.7, prop: 'opacity' }); return m; },
         clear: () => std({ color: 0xe6eff3, roughness: 0.03, transparent: true, opacity: 0.2, depthWrite: false }), wine: () => std({ color: 0xe8bb52, roughness: 0.08, transparent: true, opacity: 0.8 }),
+        // (never seen: it throws the shadow of the belly, the sills and their many small parts)
+        shade: () => { const m = new THREE.MeshBasicMaterial({ colorWrite: false, depthWrite: false }); m.userData = { finish: 'heli', keepLook: true }; return m; },
         case: () => dress('leather', 0x5a3a24, 0.5),
         quilt: () => { const m = lit(std({ color: 0xe8d8ba, roughness: 0.55 }, 0.11), 0xe6d3b2); m.normalMap = laHeliRelief(128, 9, (u, v) => { const a = Math.abs(((u + v) % 1 + 1) % 1 - 0.5) * 2, b = Math.abs(((u - v) % 1 + 1) % 1 - 0.5) * 2, q = Math.min(1 - a, 1 - b); return 1 - Math.pow(1 - Math.min(1, q * 1.6), 3); }); return m; },
         walnut: () => lit(dress('darkwood', 0x6e4c34, 0.4), 0x8a5c3a, 0.6, 0.6), marble: () => std({ color: 0xffffff, map: laHeliMarble(), roughness: 0.22 }, 0.8), carpet: () => lit(dress('carpet', 0x2b395e), 0x2b395e, 0.4, 0.4),
@@ -177,7 +179,7 @@ function laHeliDress(root, W) {
         if (!o.isMesh || o.userData.one) return;
         const name = o.material.name, m = laHeliMat(name, W), t = m.userData.heliTile;
         o.material = m; o.castShadow = !/^(smoked|clear|starlight|carpet|wine|display)$/.test(name); o.receiveShadow = true;
-        if (!o.geometry.userData.laid) { const uv = o.geometry.attributes.uv, k = t || 1; for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) / k, (1 - uv.getY(i)) / k); o.geometry.userData.laid = true; }
+        if (o.geometry.attributes.uv && !o.geometry.userData.laid) { const uv = o.geometry.attributes.uv, k = t || 1; for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) / k, (1 - uv.getY(i)) / k); o.geometry.userData.laid = true; }
       });
       return root;
     }
@@ -204,7 +206,7 @@ function laHeliBuild(W, floorY) {
       g.name = 'la-heli'; body.name = 'la-heli-body'; g.userData.laKeep = true; body.rotation.order = 'YZX';
       const outside = laHeliDress(laHeliJoin(K.outside), W), cabin = laHeliDress(laHeliJoin(K.cabin, true), W), far = laHeliFar(K.far);
       // (the body throws the shadow for what is inside it and for its own small parts)
-      cabin.traverse(o => { o.castShadow = false; }); outside.traverse(o => { if (o.isMesh && !(/^body$/.test(o.parent.name) ? o.userData.one : o.parent.name === 'door' ? o.userData.one === 'skin' : /^(blade|gear|wheel)_|^(rotor|fan)$/.test(o.parent.name))) o.castShadow = false; });
+      cabin.traverse(o => { o.castShadow = false; }); outside.traverse(o => { if (o.isMesh && o.parent.name !== 'shade' && !(/^(body|door)$/.test(o.parent.name) ? o.userData.one === 'skin' : /^(blade|gear|wheel)_|^(rotor|fan)$/.test(o.parent.name))) o.castShadow = false; });
       near.add(outside, cabin); near.scale.setScalar(LA_U); far.scale.setScalar(LA_U); body.add(near, far); g.add(body); W.group.add(g);
       const N = laHeliNodes(outside), C = laHeliNodes(cabin), home = { x: at.x, y: floorY + laM(P.y), z: at.z, yaw: P.yaw };
       const H = { g, body, near, far, outside, cabin, N, C, home, at: { ...home, pitch: 0, roll: 0 }, door: 0, gear: 1, rpm: 0, spin: 0.66, lean: 0, belted: false, tied: 1, flying: false, aboard: false, blades: [], blur: laHeliLit(Object.assign(laHeliOne('one').clone(), { userData: laHeliOne('one').userData }), true) };

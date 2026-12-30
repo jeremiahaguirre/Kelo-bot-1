@@ -67,22 +67,45 @@ function farmLifeFoot(bone) {
       bone.traverse(o => { if (!o.isMesh || o.userData.farmBoot || !o.geometry.attributes.position) return; if (!o.geometry.boundingBox) o.geometry.computeBoundingBox(); box.union(b.copy(o.geometry.boundingBox).applyMatrix4(m.multiplyMatrices(inv, o.matrixWorld))); });
       F = box.isEmpty() ? null : box; if (F) farmLife.fit.set(bone, F); return F;
     }
+// (his own foot is not drawn inside the boot: its toes stood out through the rubber)
+function farmLifeFootIn(bone, inside) { if (Boolean(bone.userData.booted) === inside) return; bone.userData.booted = inside; bone.traverse(o => { if (!o.isMesh || o.userData.farmBoot) return; if (inside && o.visible) { o.visible = false; o.userData.inBoot = true; } else if (!inside && o.userData.inBoot) { o.visible = true; delete o.userData.inBoot; } }); }
 function farmLifeBoots(H, shell) {
       const L = farmLife, on = farmHouseLog().boots;
       if (!L.boots) { const a = farmLifePiece('boot'), b = a && farmLifePiece('boot'); if (!a) return; L.boots = [a, b]; L.boots.forEach(g => g.traverse(o => { o.userData.farmBoot = true; })); }
-      const feet = [keloLeftFoot, keloRightFoot];
+      const feet = [keloLeftFoot, keloRightFoot]; if (L.shift && farmLifeBootsShift(H, feet)) return;
       L.boots.forEach((g, i) => {
         const home = !on, to = home ? H.group : feet[i]; if (!to) return;
-        if (g.parent !== to) { to.add(g); g.rotation.set(0, 0, 0); if (home) { g.position.set((FARM_LIFE.tray.x - 0.08 + i * 0.16) * FARM_U, 0.25 + (FARM_HOUSE.up + 0.02) * FARM_U, (FARM_LIFE.tray.z - 0.03) * FARM_U); g.scale.setScalar(FARM_U); }
+        if (g.parent !== to) { to.add(g); g.rotation.set(0, 0, 0); if (home) { farmLifeTray(i, g.position); g.scale.setScalar(FARM_U); }
           else { const F = farmLifeFoot(to); if (F) { const w = F.max.x - F.min.x, l = F.max.z - F.min.z; g.scale.set(w * 1.1 / 0.088, FARM_U, l * 1.08 / 0.25); g.position.set((F.min.x + F.max.x) / 2, F.min.y - 0.004, (F.min.z + F.max.z) / 2 - 0.05 * g.scale.z); } } }
         if (on) g.visible = farmInSite(state.botPos.x, state.botPos.z, 30) && !(typeof gearWorn === 'function' && gearWorn()); else g.visible = true;   // (off the farm they lie in the car)
+        if (feet[i]) farmLifeFootIn(feet[i], on && g.visible);
       });
+    }
+// Between his feet and the tray, each by itself, as his clip has him (js/kelo-clips.js bootsOff, bootsOn): down his shin off the foot, then over to its place
+const farmLifeBM = { f: new THREE.Matrix4(), t: new THREE.Matrix4(), l: new THREE.Matrix4(), p: new THREE.Vector3(), q: new THREE.Quaternion(), s: new THREE.Vector3(), p2: new THREE.Vector3(), q2: new THREE.Quaternion(), s2: new THREE.Vector3() };
+function farmLifeBootsAt() {   // (seconds into taking them off, whichever way he does it; how far both hands are on which)
+      const L = farmLife.shift, c = keloClip.cur, T = KELO_BOOT_T, name = L.on ? 'bootsOn' : 'bootsOff'; if (c && c.clip && c.clip.name === name) { L.t = c.t; L.began = true; } else if (L.began) L.t = T.end; return L.on ? T.end - L.t : L.t;
+    }
+function farmLifeBootsShift(H, feet) {
+      const L = farmLife, B = farmLifeBM, T = KELO_BOOT_T, U = FARM_U, t = farmLifeBootsAt(); H.group.updateWorldMatrix(true, false);
+      L.boots.forEach((g, i) => {
+        const F = farmLifeFoot(feet[i]), w = F.max.x - F.min.x, l = F.max.z - F.min.z, t0 = t - i * T.next, off = farmLifeSmooth((t0 - T.out) / (T.off - T.out)), lay = farmLifeSmooth((t0 - T.off) / (T.laid - T.off)), sz = l * 1.08 / 0.25; if (g.parent !== scene) scene.add(g); g.visible = true; farmLifeFootIn(feet[i], off < 0.01);
+        B.l.compose(B.p.set((F.min.x + F.max.x) / 2, F.min.y - 0.004 - off * 0.40, (F.min.z + F.max.z) / 2 - 0.05 * sz), B.q.identity(), B.s.set(w * 1.1 / 0.088, U, sz)); feet[i].updateWorldMatrix(true, false); B.f.multiplyMatrices(feet[i].matrixWorld, B.l).decompose(g.position, g.quaternion, g.scale); if (!lay) return;
+        B.t.multiplyMatrices(H.group.matrixWorld, B.l.compose(farmLifeTray(i, B.p), B.q.identity(), B.s.setScalar(U))).decompose(B.p2, B.q2, B.s2); g.position.lerp(B.p2, lay); g.position.y += 0.05 * Math.sin(Math.PI * lay); g.quaternion.slerp(B.q2, lay); g.scale.lerp(B.s2, lay);
+      });
+      return true;
+    }
+const farmLifeTray = (i, out) => out.set((FARM_LIFE.tray.x - 0.08 + i * 0.16) * FARM_U, 0.25 + (FARM_HOUSE.up + 0.02) * FARM_U, (FARM_LIFE.tray.z - 0.03) * FARM_U);
+// His hands on the rim of the one he is at, a side each, however it is turned
+function farmLifeBootsHold() {
+      const L = farmLife, T = KELO_BOOT_T, B = L.shift && L.boots, l = new THREE.Vector3(), r = new THREE.Vector3(), out = { l, r, gl: 0.55, gr: 0.55 };
+      return () => { if (!B) return null; const t = farmLifeBootsAt(), i = t > T.next + T.laid - T.off ? 1 : 0, g = B[i], y = keloGroup.rotation.y; if (t < 0.3 || t > T.next + T.laid + 0.15) return null; for (const [o, s] of [[l, -1], [r, 1]]) { g.updateWorldMatrix(true, false); g.localToWorld(o.set(0, 0.225, 0)); const w = 0.056 * FARM_U * s; o.x += Math.cos(y) * w; o.z -= Math.sin(y) * w; } return out; };
     }
 async function farmLifeBootsTo(on) {
       if (farmHouseLog().boots === on || !(await farmLifeStand(FARM_LIFE.tray.by))) return false;
       farmSay(on ? 'Pulling his rubber boots on' : 'Taking his muddy boots off', '🥾', on ? 'Back into the boots, there is mud out there.' : 'Boots off at the door. The floor stays clean.');
-      state.microPose = 'strap_low';
-      try { if (!(await keloStay(3200))) return false; farmHouseLog().boots = on; return await keloStay(1200); } finally { if (state.microPose === 'strap_low') state.microPose = 'normal'; }
+      const hold = (farmLife.shift = { on, t: 0, began: false }, farmLifeBootsHold()); setKeloReach(hold, 20000, { held: true }); keloDoing(on ? 'bootsOn' : 'bootsOff');
+      try { if (!(await keloStay(KELO_BOOT_T.end * 1000 + 100))) return false; farmHouseLog().boots = on; return true; } finally { farmLife.shift = null; keloDoing(null); clearKeloReach(hold); }
     }
 // In by the front door: his work gloves on their stand, his boots in their tray
 async function farmHouseEnter() {

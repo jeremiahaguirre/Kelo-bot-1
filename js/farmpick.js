@@ -3,8 +3,8 @@
 // and on before his chest, the low fruit off the next tree from the ground, then three steps up for the high fruit, one after the other into the bag, which
 // fills; down, the ladder shut and on to the next row. He stood there with a folded ladder in his hands and no apple went anywhere (Hands and mind #4).
 // All sizes in metres (times FARM_U in the game's units); the ladder's own shape: tools/blender/items/models/orchard-ladder.py.
-const FARM_PICK = { lean: 0.24, step: 0.305, long: 2.44, foot: 0.70, hinge: 2.39, half: y => 0.33 - 0.23 * y / 2.44, one: 1500, low: 4, high: 6, out: 0.29, bagK: 0.74,
-  bag: [0, 0.58, 0.20] };   // (one: ms a fruit; bag: where its back's top edge hangs, on his trunk, game units)
+const FARM_PICK = { lean: 0.24, step: 0.305, long: 2.44, foot: 0.70, hinge: 2.39, half: y => 0.33 - 0.23 * y / 2.44, one: 1500, low: 4, high: 6, out: 0.29, off: 0.42, near: 0.18, bagK: 0.74,
+  bag: [0, 0.58, 0.20] };   // (one: ms a fruit; off, near: how far from its foot he stands as he swings it up, and as it leans to the tree; bag: where its back's top edge hangs, on his trunk, game units)
 const farmPick = { on: false, p: 0, feet: 0, yaw: 0, at: { x: 0, y: 0, z: 0, rotY: 0 }, L: null, up: 4, bag: null, load: null, gone: new Map(), busy: false, fill: 0, hand: null, loose: [], parked: null };
 const farmPickAt = { L: null, R: null };
 function farmPickStand() { return farmPick.on ? farmPick.at : null; }
@@ -49,25 +49,41 @@ function farmPickParts(o) { const n = k => o && o.getObjectByName(k), ladder = n
 function farmPickPlace(G, p, q) { const o = G.o; o.quaternion.copy(q).multiply(farmPickT.q.copy(G.rq).invert()); o.position.copy(G.rp).multiply(o.scale).applyQuaternion(o.quaternion).negate().add(p); o.updateMatrixWorld(true); }
 function farmPickRel(G) { const M = new THREE.Matrix4(), s = new THREE.Vector3(); G.o.updateMatrixWorld(true); M.copy(G.o.matrixWorld).invert().multiply(G.ladder.matrixWorld); G.rp = new THREE.Vector3(); G.rq = new THREE.Quaternion(); M.decompose(G.rp, G.rq, s); }
 const farmPickFoot = (G, p, q) => { G.ladder.getWorldPosition(p); G.ladder.getWorldQuaternion(q); };
-// Both his palms on its rails, wherever it is
-function farmPickHold(G) { const at = (x, o) => G.ladder.localToWorld(o.set(x, 1.12, 0.03).divideScalar(G.k)); return () => { G.o.updateMatrixWorld(true); return { l: at(-0.24, farmPickT.l), r: at(0.24, farmPickT.r) }; }; }
-async function farmPickSwing(G, p1, q1, ms, leg0, leg1) {
-      const p0 = new THREE.Vector3(), q0 = new THREE.Quaternion(), p = new THREE.Vector3(), q = new THREE.Quaternion(), c = keloClock(); farmPickFoot(G, p0, q0); let k = 0;
-      while (k < 1) { k = Math.min(1, c() / ms); const e = farmLifeSmooth(k); farmPickPlace(G, p.lerpVectors(p0, p1, e).setY(p.y + 0.10 * Math.sin(Math.PI * e)), q.slerpQuaternions(q0, q1, e)); G.leg.rotation.x = leg0 + (leg1 - leg0) * farmLifeSmooth((k - 0.45) / 0.55); if (k < 1) await keloNextFrame(); }
+// His fists on its rails, wherever it is: the one he carries it by (G.side: that rail's side of the ladder) all the way, the other as it stands before him.
+// G.at: so high up along it (m)
+function farmPickHold(G) {
+      const at = (x, o) => G.ladder.localToWorld(o.set(x * (FARM_PICK.half(G.at) - 0.013), G.at, 0).divideScalar(G.k)), up = new THREE.Vector3(), out = { l: null, r: null, own: true, gl: 0.88, gr: 0.88, al: up, ar: up };
+      return () => { G.o.updateMatrixWorld(true); up.set(0, 1, 0).transformDirection(G.ladder.matrixWorld); out.r = at(G.side, farmPickT.r); out.l = G.both ? at(-G.side, farmPickT.l) : null; return out; };
+    }
+// Between its place at his side (p, q: its foot) and upright before him, its foot at u, facing him: tipped up beside him about the fist that carries it, then its
+// other rail round out ahead of him. Straight from one to the other its top went through his head
+async function farmPickSwing(G, ps, qs, u, yaw, ms, stand) {
+      const V = () => new THREE.Vector3(), Q = () => new THREE.Quaternion(), up = V().set(0, 1, 0), qu = Q().setFromAxisAngle(up, yaw), qm = Q().setFromUnitVectors(V().copy(up).applyQuaternion(qs), up).multiply(qs), g0 = V().set(G.side * (FARM_PICK.half(1.12) - 0.013), 1.12, 0).multiplyScalar(FARM_U);
+      const grip = (P, q) => g0.clone().applyQuaternion(q).add(P), bs = grip(ps, qs), bu = grip(u, qu), bm = bs.clone().lerp(bu, 0.25).setY(bu.y), p = V(), q = Q(), g = V(), b = V(), c = keloClock(); let k = 0;
+      while (k < 1) {
+        k = Math.min(1, c() / ms); const t = stand ? k : 1 - k, e = farmLifeSmooth(t / 0.62), f = farmLifeSmooth((t - 0.5) / 0.5);
+        q.slerpQuaternions(qs, qm, e).slerp(qu, f); b.lerpVectors(bs, bm, e).lerp(bu, f); p.copy(b).sub(g.copy(g0).applyQuaternion(q)); if (k < 1) p.y = Math.max(p.y, u.y + 0.04 * (1 - f)); G.both = f > 0.6; farmPickPlace(G, p, q); if (k < 1) await keloNextFrame();
+      }
+    }
+// Upright and leaned to the tree or back, its third leg out or in, and he a step nearer or back with it: his arms are 46 cm long
+async function farmPickLean(G, S, leg, on) {
+      const u = new THREE.Vector3(S.x, S.y, S.z), yaw = Math.atan2(S.nx, S.nz), q = new THREE.Quaternion(), E = new THREE.Euler(0, yaw, 0, 'YXZ'), c = keloClock(), at = G.spot(on ? FARM_PICK.near : FARM_PICK.off), off = Math.max(-0.2, Math.min(0.2, (state.botPos.x - S.x) * S.nz - (state.botPos.z - S.z) * S.nx)), step = farmPickStep({ ...at, x: at.x + off * S.nz, z: at.z - off * S.nx }); let k = 0;   // (straight in and out: to its middle he turned on the way)
+      G.both = true; keloReach.walk = true;
+      while (k < 1) { k = Math.min(1, c() / 900); const t = farmLifeSmooth(on ? k : 1 - k); E.x = -FARM_PICK.lean * t; G.at = 1.12 - 0.12 * t; farmPickPlace(G, u, q.setFromEuler(E)); G.leg.rotation.x = leg * t; if (k < 1) await keloNextFrame(); }
+      await step; keloReach.walk = false;
     }
 // Out of his hands and up before the tree S.t: S is where its foot comes to stand
 async function farmPickSetUp(G, S) {
-      const o = G.o, hold = farmPickHold(G); keloGroup.updateMatrixWorld(true); G.held = { p: o.position.clone(), q: o.quaternion.clone(), u: { ...o.userData } };
-      setKeloReach(hold, 60000, { held: true }); carriedObject = null; carriedUntil = 0; scene.attach(o); o.userData.solidPass = 'he works round his own ladder'; o.userData.hoStand = { x: state.botPos.x, z: state.botPos.z }; o.userData.hoYaw = keloGroup.rotation.y; farmPickRel(G);
-      const yaw = Math.atan2(S.nx, S.nz), q = new THREE.Quaternion().setFromEuler(new THREE.Euler(-FARM_PICK.lean, yaw, 0, 'YXZ')), a = FARM_PICK.lean;
-      await farmPickSwing(G, new THREE.Vector3(S.x, S.y, S.z), q, 1900, 0, a + Math.acos(Math.min(1, (FARM_PICK.hinge * Math.cos(a) + (S.y - S.legY) / FARM_U) / (FARM_PICK.hinge - 0.0))));
-      clearKeloReach(hold);
+      const o = G.o, hold = farmPickHold(G), a = FARM_PICK.lean, p = new THREE.Vector3(), q = new THREE.Quaternion(); keloGroup.updateMatrixWorld(true); const y = x => G.ladder.localToWorld(farmPickT.v.set(x, 1.12, 0).divideScalar(G.k)).y; G.side = y(0.2) > y(-0.2) ? 1 : -1; G.both = false; G.at = 1.12; G.held = { p: o.position.clone(), q: o.quaternion.clone(), u: { ...o.userData } };
+      setKeloReach(hold, 60000, { held: true }); carriedObject = null; carriedUntil = 0; scene.attach(o); o.userData.solidPass = 'he works round his own ladder'; o.userData.hoStand = { x: state.botPos.x, z: state.botPos.z }; o.userData.hoYaw = keloGroup.rotation.y; farmPickRel(G); farmPickFoot(G, p, q);
+      G.legOut = a + Math.acos(Math.min(1, (FARM_PICK.hinge * Math.cos(a) + (S.y - S.legY) / FARM_U) / FARM_PICK.hinge));
+      await farmPickSwing(G, p, q, new THREE.Vector3(S.x, S.y, S.z), Math.atan2(S.nx, S.nz), 1400, true); await farmPickLean(G, S, G.legOut, true); clearKeloReach(hold);
     }
-async function farmPickTakeUp(G) {
-      const o = G.o, H = G.held, hold = farmPickHold(G); setKeloReach(hold, 60000, { held: true }); await farmPause(500);
+async function farmPickTakeUp(G, S) {
+      const o = G.o, H = G.held, hold = farmPickHold(G); G.both = true; G.at = 1.0; setKeloReach(hold, 60000, { held: true }); await farmPause(400); await farmPickLean(G, S, G.legOut, false);
       // (back to where he carries it, worked out from where he stands now)
       const M = new THREE.Matrix4().compose(H.p, H.q, o.scale), foot = new THREE.Matrix4().compose(G.rp, G.rq, new THREE.Vector3(1, 1, 1)), p = new THREE.Vector3(), q = new THREE.Quaternion(), s = new THREE.Vector3(); keloGroup.updateMatrixWorld(true);
-      new THREE.Matrix4().multiplyMatrices(keloGroup.matrixWorld, M).multiply(foot).decompose(p, q, s); await farmPickSwing(G, p, q, 1600, G.leg.rotation.x, 0);
+      new THREE.Matrix4().multiplyMatrices(keloGroup.matrixWorld, M).multiply(foot).decompose(p, q, s); await farmPickSwing(G, p, q, new THREE.Vector3(S.x, S.y, S.z), Math.atan2(S.nx, S.nz), 1200, false);
       keloGroup.attach(o); Object.assign(o.userData, H.u); carriedObject = o; carriedUntil = 0; if (typeof keloLong !== 'undefined') Object.assign(keloLong, { lie: null, fresh: false }); clearKeloReach(hold); await farmPause(300);
     }
 // The bag off the ladder's step, opened, and on: straight from where it hung to before his chest, both hands on its rim
@@ -183,8 +199,8 @@ async function farmPickRow(crop, share, last) {
       try {
         if (tall || !K.bag) {
           if (!G) return false;
-          if (!(await farm2StandAt(spot(0.62))) || carriedObject !== G.o) return false;
-          G.k = G.ladder.getWorldScale(farmPickT.v).x / U; K.L = S; await farmPickSetUp(G, S); K.parked = { G, S, spot: spot(0.62) };
+          if (!(await farm2StandAt(spot(P.off))) || carriedObject !== G.o) return false;
+          G.k = G.ladder.getWorldScale(farmPickT.v).x / U; G.spot = spot; K.L = S; await farmPickSetUp(G, S); K.parked = { G, S, spot: spot(P.near) };
           if (!K.bag) { if (!(await farmPickStep(spot(0.30)))) return false; await farmPickBagOn(G); }
         }
         for (let i = 0, left = P.low; i < next.length && left > 0; i++) left -= await from(next[i], left);
@@ -206,7 +222,7 @@ async function farmPickStep(q) {
 // The ladder that stands in the row, back into his hands
 async function farmPickFetch() {
       const K = farmPick, W = K.parked; if (!W) return true; K.parked = null;
-      if (!state.riding && !carriedObject && (await farm2StandAt(W.spot))) { await farmPickTakeUp(W.G); return true; }
+      if (!state.riding && !carriedObject && (await farm2StandAt(W.spot))) { await farmPickTakeUp(W.G, W.S); return true; }
       jobToolSetDown(W.G.o); return false;
     }
 // Whatever is left of it as the job ends or breaks off

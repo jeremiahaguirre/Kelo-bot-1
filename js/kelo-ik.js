@@ -359,7 +359,9 @@ function keloApplyIK(t, dt, ctx) {
       if (!swimActive && !skating && !ctx.riding && !ctx.resting && tilt < 0.08 && state.microPose !== 'collapsed') {
         // (getting up off a high seat, his bed, his feet hang free until they come near the floor: he was pulled down to it)
         const rising = typeof keloClip !== 'undefined' && keloClip.cur && keloClip.cur.phase === 'out' && keloClip.cur.A.hold && keloClip.root && keloClip.root.k > 0.1;
-        if (footMode && !rising) want = 1;
+        const own = typeof keloClip !== 'undefined' && keloClip.cur && keloClip.cur.A.legs;   // (legs: an action with a foot off the ground, its boot coming off it: as drawn)
+        if (own) want = 0;
+        else if (footMode && !rising) want = 1;
         else if (near('L') && near('R')) want = 1;
       }
       // in the air (a jump, js/motion.js) his legs are his own: the feet leave the ground and meet it again as drawn
@@ -905,6 +907,7 @@ function keloApplyReach(t, dt, ctx) {
         }
         let gk = mode === 'world' && worldTg ? (s < 0 ? keloGripNow.l : keloGripNow.r) : mode === 'handoff' && typeof keloHandoffFist === 'function' ? keloHandoffFist() : ctx.inside && mode === 'ride' ? 0.85 : null, ga = gk !== null && mode === 'world' ? (s < 0 ? keloGripNow.al : keloGripNow.ar) : null, gw = W;
         const gn = mode === 'world' && worldTg && !isBoth ? (s < 0 ? keloGripNow.nl : keloGripNow.nr) : null; if (gn) { if (gk === null) gk = 0.08; ga = gn; }
+        const rail = s > 0 && mode === 'handoff' && typeof keloLongFist === 'function' ? keloLongFist() : null; if (rail) { gk = 0.88; ga = rail; }   // (a ladder at his side, js/longtools.js)
         // (no grip from the step: what his hand is at says it, js/kelo-grip.js)
         const own = gk === null && mode === 'world' && worldTg && !isBoth && typeof keloGrabFor === 'function' ? keloGrabFor(s < 0 ? 'L' : 'R', keloReach.fn, p, dt, W) : null;
         if (hand) hand.userData.palmShift = own && own.shift && own.w > 0.02 ? _igSh[s < 0 ? 0 : 1].copy(own.shift).multiplyScalar(own.w) : null;

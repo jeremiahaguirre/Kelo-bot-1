@@ -564,10 +564,11 @@ function* laBuildPier(W) {
         }
       });
       yield;
-      // The tilting-arm ride (A-105's green ride): a tower 6 m tall on the square's north side, an arm 9 m across on
+      // The tilting-arm ride (A-105's green ride): a tower 7.7 m tall (at 6 m its cars came down to 0.6 m over the deck, and his way back from the
+      // pier's end runs under them: 2.3 m clear now) on the square's north side, an arm 9 m across on
       // a pivot at its top swinging up and over, a four-seat car at each end that stays level; turning slowly on its
       // base. It runs for show (he watches it).
-      const tc = { x: (sq.a.x + sq.b.x) / 2, z: wc.z - 22 }, tH = 9.6, green = new THREE.MeshStandardMaterial({ color: 0x16a34a, roughness: 0.45, metalness: 0.3 });
+      const tc = { x: (sq.a.x + sq.b.x) / 2, z: wc.z - 22 }, tH = 12.3, green = new THREE.MeshStandardMaterial({ color: 0x16a34a, roughness: 0.45, metalness: 0.3 });
       laCyl(g, 3.2, 3.6, 0.5, M.steel, tc.x, Y + 0.25, tc.z, 16);
       const tilt = new THREE.Group(); tilt.position.set(tc.x, Y + 0.5, tc.z); tilt.userData.laKeep = true;
       laCyl(tilt, 0.6, 0.85, tH, green, 0, tH / 2, 0, 12);

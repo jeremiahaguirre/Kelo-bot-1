@@ -402,7 +402,7 @@ function laBuildCar(cab, label) {
     }
 
 // The whole train: two cars, cabs at both ends. LA_TRAIN_LAMP: each car's light (at 6 he sat in the dark all the way home)
-const LA_TRAIN_LAMP = 8, laTrainLampAt = new THREE.Vector3();
+const LA_TRAIN_LAMP = 5, laTrainLampAt = new THREE.Vector3();
 // The lamps run the whole car, but one light stands for them, and from the middle of 22 m it did not reach him: while he is aboard it stands for the
 // lamps a little way along from him, never over his head
 function laTrainLampBy(car) {
@@ -419,7 +419,7 @@ function laBuildTrain(label = 'VALLEY – LA LINE') {
       // A ring of soft light inside each car so the seats read in the tunnel and at night
       cars.forEach(c => {
         const l = new THREE.PointLight(0xfff3dd, LA_TRAIN_LAMP, 14, 0.6);   // (even, as a row of lamps is, and hardly farther than the car; lit from the start: the train that waited for him at night stood dark until its doors shut)
-        l.position.set(0, LA_CAR.floor + LA_CAR.inside - 0.7, 0);
+        l.position.set(0, LA_CAR.floor + LA_CAR.inside - 0.7, -0.6);
         c.group.add(l);
         c.light = l;
         c.group.add(c.shade = laTunnelShade());

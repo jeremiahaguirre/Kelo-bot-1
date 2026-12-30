@@ -16,7 +16,7 @@ for s in both():
     rim = SIDE[4:15]; loft([[(x + dx, y + dy, z) for dx, dy, z in ((0, .010, .506), (0, .022, .535), (0, .010, .564), (0, -.004, .564), (0, -.004, .506))] for x, y in rim], 'bit_cream', b=0)
     prism([(-.70, .40), (.70, .40), (.735, .45), (-.72, .45)], .555, .559, 'bit_cream', b=0)
     # the running gear: a frame, two wheels on the rail, a guide wheel under each
-    box(-.64, .64, .175, .235, .30, .40, 'bit_dark', .006)
+    box(-.64, .54, .175, .285, .30, .40, 'bit_dark', .006)
     for x in (.46, -.46):
         cyl((x, .170, .425), (x, .170, .513), .095, 'bit_wheel', seg=18); cyl((x, .170, .513), (x, .170, .520), .050, 'bit_bar', seg=12); cyl((x, .170, .34), (x, .170, .43), .022, 'bit_bar', seg=8)
         box(x-.030, x+.030, -.02, .20, .335, .365, 'bit_dark', .004); cyl((x, -.030, .350), (x, .030, .350), .042, 'bit_wheel', seg=12)
@@ -30,7 +30,7 @@ prism([(-.215, .60), (-.29, 1.0), (-.32, 1.02), (-.62, .98), (-.735, .84), (-.76
 # cushions: the bench in one pad with a rolled front, the back in three ribs, the head cushion
 loft([[(x, y, z*k) for x, y in ((-.20, .565), (.255, .565), (.285, .600), (.270, .640), (.225, .656), (-.17, .656), (-.20, .640))] for z, k in ((-1, .488), (-1, .505), (1, .505), (1, .488))], 'bit_seat', b=.006)
 for i in range(3):
-    z0 = -.48 + i*.327; loft([[(x, y, z) for x, y in ((-.165, .665), (-.232, .985), (-.268, .995), (-.215, .665))] for z in (z0, z0 + .306)], 'bit_seat', b=.022, seg=2)
+    z0 = -.48 + i*.327; loft([[(x, y, z) for x, y in ((-.165, .665), (-.232, .985), (-.296, .995), (-.236, .665))] for z in (z0, z0 + .306)], 'bit_seat', b=.022, seg=2)
 box(-.335, -.255, .985, 1.155, -.20, .20, 'bit_seat', .03, 2); [cyl((-.31, .93, z), (-.31, 1.02, z), .014, 'bit_bar', seg=8) for z in (-.13, .13)]
 # the bar across, its foam; the drawbar
 cyl((.33, .885, -.452), (.33, .885, .452), .017, 'bit_bar', seg=10); cyl((.33, .885, -.33), (.33, .885, .33), .034, 'bit_dark', seg=12)

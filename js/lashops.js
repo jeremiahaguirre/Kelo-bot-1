@@ -1256,7 +1256,7 @@ LA_BUILDERS.push(function laRoomLight(W) { W.roomLight = new THREE.PointLight(0x
 // The station hall's fifteen ceiling lamps (js/lamap.js laHallInside) glow after dark, but nothing in the hall was lit by them
 // (BUG-149). LA's one room light stands for them too whenever no room has it: up at the hall's ceiling, coming up with the
 // dark, over him when he is in there, and down again with the distance, so it is never seen going on or off
-const LA_HALL_LAMP = { power: 50, near: 45, far: 80, under: 1.6 };
+const LA_HALL_LAMP = { power: 50, near: 45, far: 80, under: 1.6, deck: 0.45 };   // (deck: of its strength while he is up on the footbridge's deck, right under it)
 let laHallLit = false;
 // Where the room he goes into wants the light: it comes up there over a second, from the moment he goes for the door, and goes
 // down as slowly when he leaves (BUG-178: it came on at once as he passed the door). Lit somewhere else, it goes down there
@@ -1304,8 +1304,10 @@ function laHallLightFrame(t, dt) {
       const free = !laTrip.room && !laTrip.shot && off < C.far;
       // (a room took it, or it is far off: given back, dark unless the room has already set it)
       if (!free) { if (laHallLit) { laHallLit = false; if (!laTrip.room && !laTrip.shot) L.intensity = 0; } return; }
-      const dark = typeof skyDarkness === 'function' ? skyDarkness() : 0, want = C.power * Math.max(0, Math.min(1, (dark - 0.1) / 0.4)) * Math.min(1, (C.far - off) / (C.far - C.near));
-      const in3 = (v, a, b) => Math.max(a + 4, Math.min(b - 4, v)), x = in3(k.x - O.x, B.x0, B.x1), z = in3(k.z - O.z, B.z0, B.z1), y = B.y;
+      const in3 = (v, a, b) => Math.max(a + 4, Math.min(b - 4, v)), y = B.y;
+      // (up on the deck and the mezzanine it hung a hand over his hat and burnt floor, ceiling and him out: there it stays over the middle of the hall)
+      const high = C === LA_HALL_LAMP ? Math.max(0, Math.min(1, (k.y - y + 8) / 4)) : 0, mix = (a, b) => a + (b - a) * high, x = mix(in3(k.x - O.x, B.x0, B.x1), (B.x0 + B.x1) / 2), z = mix(in3(k.z - O.z, B.z0, B.z1), (B.z0 + B.z1) / 2);
+      const dark = typeof skyDarkness === 'function' ? skyDarkness() : 0, want = C.power * Math.max(0, Math.min(1, (dark - 0.1) / 0.4)) * Math.min(1, (C.far - off) / (C.far - C.near)) * (1 - high * (1 - LA_HALL_LAMP.deck));
       if (!laHallLit) { laHallLit = true; L.intensity = 0; L.position.set(x, y, z); }
       const e = 1 - Math.exp(-2 * (dt || 1 / 60));
       L.position.x += (x - L.position.x) * e; L.position.y += (y - L.position.y) * e; L.position.z += (z - L.position.z) * e;

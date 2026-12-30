@@ -469,6 +469,7 @@ function* laBuildPier(W) {
         return c;
       });
       g.add(coaster);
+      laCoasterCars(cars, carMats);
       // Coaster boarding station at the lowest point on the loop
       let stationU = 0.875, minY = Infinity;
       for (let i = 0; i < 200; i++) {
@@ -853,6 +854,22 @@ async function laRideCoaster(W) {
         C.wantStop = false;
         indoorTrip.pose = null;
       }
+    }
+
+// The coaster's cars (assets/models/la-vehicles/coaster-car.glb, tools/blender/la-vehicles/coaster_car.py): an open tub with a bench, its top where he sits, in
+// place of the closed blocks he stuck out of; the blocks stay only if the file does not come
+function laCoasterCars(cars, mats) {
+      if (typeof laLoadVehicleGlb !== 'function') return;
+      laLoadVehicleGlb('coaster-car.glb').then(root => {
+        if (!root || !laIsLive(cars[0])) return;
+        cars.forEach((c, i) => {
+          const own = new Map(), m = laCloneVehicleGlb(root, 'Body', 1.6, null, own); if (!m) return;
+          own.forEach(q => { if (q.name === 'CoasterPaint') q.color.copy(mats[i].color); });
+          m.traverse(o => { if (o.isMesh) o.castShadow = o.receiveShadow = true; });
+          c.children.slice().forEach(o => { c.remove(o); if (o.geometry) o.geometry.dispose(); });
+          c.add(m); if (typeof laOnLayers === 'function') laOnLayers(m);
+        });
+      });
     }
 
 // Wait for the coaster train to stop in the station. The rides move in the frame loop; with no frames for a

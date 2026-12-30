@@ -1032,7 +1032,7 @@ function* laBuildStageTwo(W, st, H) {
       yield;
       // moving / switching parts (kept apart from the merge): Fresnel lights + beams, dolly/tripod cameras, boom, clapperboard
       const lights = [], spotLights = [], lightMat = new THREE.MeshStandardMaterial({ color: 0xffffff, emissive: 0xfff4d6, emissiveIntensity: 0 });
-      [[-8, -9], [8, -9], [-6, -18], [7, -17]].forEach(([x, z], idx) => {
+      [[-8, -9], [8, -9], [-6, -19], [7, -17]].forEach(([x, z], idx) => {
         const s = new THREE.Group(); s.position.set(x, sh.F, z); s.userData.laKeep = true;
         // C-stand with 3 splayed legs and riser collars
         const standParts = [

@@ -1,4 +1,4 @@
-# Hands and mind #15 (2026-12-30), on fix/hands-mind11 (from #14's 37ec178). READ FIRST; #14's to #1's handoffs follow below. READY 1: 6badbfe5 (with Join #18). READY 2: @@SHA@@
+# Hands and mind #15 (2026-12-30), on fix/hands-mind11 (from #14's 37ec178). READ FIRST; #14's to #1's handoffs follow below. READY 1: 6badbfe5 (with Join #18). READY 2: 121e34eb
 
 STOPPED at the context limit. Points 1 and 2 done but for the shovel in his leg; BUG-760 done; the sweep: 104 jobs of the farm and building part played, LA, cooking, pastimes and #12's 117 again NOT.
 
@@ -23,7 +23,7 @@ STOPPED at the context limit. Points 1 and 2 done but for the shovel in his leg;
 Says NOTHING yet: farm:field spray and plough (page lost), farmbuild:* (all wait for a delivery at once), mega:* ("interrupted" after 6 to 35 s), road:new (survey kit), and what was "still at it" after 240 s.
 
 ## 3. Gates
-@@GATES@@
+READY 1: affected against 37ec178, 168 files, 2111 tests, 1 failed, cured; the 767 tests of the files that name "garage" then passed. READY 2, against 6badbfe5: 435 files, 4010 tests, 1 failed (a plain clock in wsDrivePose), cured; the 426 tests of the files that name workshopbuilding passed, NOT the whole 435 again. build:site, build:web, smoke (174 models, 0 page errors, 0 missing) on both. Forklift and drinker played again after that cure. NOT run: live's six saves, frame time High and Low (Join #18 has them for READY 1; nothing has them for READY 2), full npm test, job times against the build before.
 
 ## 4. OPEN, in this order
 1. The list under 2, fencing first. 2. farmbuild, mega, road with their things delivered. 3. --la 1, then cooking and pastimes. 4. #12's 117 again. 5. Shovel to 6 cm in his leg (js/kelo-clips.js dig, 3 % of looks), "Sawing to the line" chin 4 cm.

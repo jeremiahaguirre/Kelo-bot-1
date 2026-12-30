@@ -549,6 +549,11 @@ const KELO_CLIP_DEFS = {
     [0, keloClipSquat(0.36, { bodyX: 0.44, headX: 0.12, lArmX: -0.8, rArmX: -0.8, lElbowX: -0.4, rElbowX: -0.4 })],
     [1.6, keloClipSquat(0.33, { bodyX: 0.41, bodyZ: 0.03, headX: 0.16, lArmX: -0.8, rArmX: -0.8, lElbowX: -0.4, rElbowX: -0.4 }), 's'],
     [3.4, {}, 's']], base: 'first' },
+  // Bent right down to what lies on the ground before him (a fence post in the grass, js/farmfence.js)
+  workFloor: { k: [
+    [0, keloClipSquat(0.52, { bodyX: 0.86, headX: -0.1, lArmX: -0.9, rArmX: -0.9, lElbowX: -0.3, rElbowX: -0.3 })],
+    [1.8, keloClipSquat(0.5, { bodyX: 0.84, headX: -0.06, lArmX: -0.9, rArmX: -0.9, lElbowX: -0.3, rElbowX: -0.3 }), 's'],
+    [3.6, {}, 's']], base: 'first' },
   workMid: { k: [
     [0, keloClipSquat(0.10, { bodyX: 0.24, headX: 0.16, lArmX: -0.8, rArmX: -0.8, lElbowX: -0.4, rElbowX: -0.4 })],
     [1.8, keloClipSquat(0.08, { bodyX: 0.22, bodyZ: -0.03, headX: 0.12, lArmX: -0.8, rArmX: -0.8, lElbowX: -0.4, rElbowX: -0.4 }), 's'],
@@ -812,7 +817,7 @@ const KELO_ACTS = {
   strapAnkle: { in: 'strapAnkleDown', loop: ['strapAnkle'], out: 'strapAnkleUp', hold: 1, steps: 1 },
   shakeDry: { loop: ['shakeDry'], bi: 0.35 },
   rollPipe: { loop: ['rollPipe'], bi: 0.6, bend: 1 },   // (js/roaddrain.js: bent low, his palms on what he rolls, standing or walking)
-  workLow: { loop: ['workLow'] }, workMid: { loop: ['workMid'] },
+  workFloor: { loop: ['workFloor'] }, workLow: { loop: ['workLow'] }, workMid: { loop: ['workMid'] },
   kneelLow: { in: 'kneelLowDown', loop: ['kneelLow'], out: 'kneelLowUp', hold: 1 },
   inspect: { in: 'crouchDown', loop: ['inspectLook', 'inspectTouch'], out: 'crouchUp', hold: 1 },
   brushDip: { loop: ['brushDip'] }, brushCheeks: { loop: ['brushCheeks'] },

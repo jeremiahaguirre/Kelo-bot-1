@@ -172,7 +172,7 @@ const REAL_MODELS = [
   { re: /^(?!.*(bow\b|strings?|case|rosin|music|suite|concerto|record|stand)).*\bcellos?\b/, file: 'items/cello.glb', metres: 1.241 },
   { re: /^(?!.*(toy|mini)).*\b(crow ?bar|pry ?bar|wrecking bar)\b/, file: 'items/crowbar.glb', metres: 0.761 },
   // long-handled tools (held at full length, js/longtools.js)
-  { re: /^(?!.*(toy|tractor|skid|hydraulic|mounted|parts|manual)).*\bpost ?(driver|pounder)\b/, file: 'items/post-driver.glb', metres: 0.749 },
+  { re: /^(?!.*(toy|tractor|skid|hydraulic|mounted|parts|manual)).*\bpost ?(driver|pounder)\b/, file: 'items/post-driver.glb', metres: 1.099 },
   { re: /^(?!.*(hay|wheel|power|tractor|tow|leaf blower|handle)).*(asphalt|tarmac) rake\b|^(an? |the )?lute rake$/, file: 'items/asphalt-rake.glb', metres: 1.858 },
   { re: /^(?!.*(hay|wheel|power|tractor|tow|handle)).*(landscap(e|ing)|gravel|grading) rake\b/, file: 'items/landscape-rake.glb', metres: 1.695 },
   { re: /^(?!.*(hay|wheel|power|tractor|tow|handle|toy|sand|leaf)).*\brake\b/, file: 'items/garden-rake.glb', metres: 1.595 },

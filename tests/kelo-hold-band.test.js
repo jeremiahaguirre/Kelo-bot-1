@@ -27,7 +27,7 @@ test('a plain box is held at its whole width', () => {
 });
 test('a post driver is held by its two handles, not at its tube', () => {
   const g = new THREE.Group();
-  g.add(box(0.1, 0.749, 0.1, 0, 0.3745, 0)); g.scale.setScalar(1.6);
+  g.add(box(0.1, 1.099, 0.1, 0, 0.5495, 0)); g.scale.setScalar(1.6);
   Object.assign(g.userData, { itemName: 'A gas-powered fence post driver', realSize: true });
   assert.ok(Math.abs(band(g).w - 0.426 * 1.6) < 1e-6);
 });

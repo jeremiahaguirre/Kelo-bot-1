@@ -13,7 +13,7 @@ Tools: driving-last/ (set S in run.sh, res.py and the paths first; tj.cjs is all
 ## Closing on the merged code (2e843da, js the same at READY)
 - Affected tests 287 of 287 files, bundle-load and guard-names 6 of 6, both builds, smoke 174 models, 0 page errors, 0 local 4xx. Full npm test NOT run. The 64 round/drive/fuel entries were NOT played again after the merge.
 - Bridge (mixer to three places, from the wedged place, grader), six dog plays, four cattle jobs: all true, driven vehicles 0.00 s; the livestock hauler 0.24 s (its own cow).
-- 58 trips: 31 true; the 27 others give the same answer on live (24 refused at once, excavator twice and scooter to the mountain turned back, snowmobile to the lake waits for gear: "waiting-for-gear"). Touch 0 but the grain truck 2.1 s in a tree's leaf cards (-43,-11), live 0; leaves give way by the game's rule.
+- 58 trips: 30 true; the 28 others give the same answer on live (24 refused at once, excavator twice and scooter to the mountain turned back, snowmobile to the lake waits for gear: "waiting-for-gear"). Touch 0 but the grain truck 2.1 s in a tree's leaf cards (-43,-11), live 0; leaves give way by the game's rule.
 - That trip is slower than live: 371 s against 246 (live's own way was not compared). Rounds, drives and fuel were not played beside live here; Driving #75 did some.
 - Three saves of live: 0 page errors, nothing lost, opened again the same; dump truck, excavator, grader in update 4's bays.
 - Planning (q:plan, High): route search at most 36 ms in the slow frames profiled; one frame of 55 ms had 43 ms in the driving step, not in the search, not looked into.

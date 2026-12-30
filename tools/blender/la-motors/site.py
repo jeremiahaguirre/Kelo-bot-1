@@ -1,5 +1,5 @@
 """Pacific Motors' lot after sheet C-101 (js/lamotors.js). blender -b -P tools/blender/la-motors/site.py
-Parts: Lines (paint on the ground), Site (kerbs, fence of 2.44 m, gates, wash bay, trash enclosure, signs, stops), Lamp (one post, 8 m), Shrub and ShrubFar (one, its foot at 0, 1 m round)."""
+Parts: Lines (paint on the ground), Site (kerbs, fence of 2.44 m, gates, wash bay, trash enclosure, signs, stops), Lamp (one post, 8 m), Fence (its pickets), Shrub and ShrubFar (one, its foot at 0, 1 m round)."""
 import sys, os, math
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from building import *
@@ -19,7 +19,9 @@ class Lot(Motors):
         L = math.hypot(x1 - x0, z1 - z0); self.push(x0, 0, z0, -math.atan2(z1 - z0, x1 - x0)); n = max(1, round(L / 2.4))
         for i in range(n + 1): self.box(L * i / n, 0, 0, 0.06, h + 0.05, 0.06, BLACK, 'satin')
         for y in (0.18, h - 0.22): self.box(L / 2, y, 0, L, 0.04, 0.035, BLACK, 'satin')
+        was = self.now; self.part('Fence')
         for i in range(1, round(L / step)): x = i * step; a = 0.01; self.put([(x - a, 0.08, -a), (x + a, 0.08, -a), (x + a, 0.08, a), (x - a, 0.08, a), (x - a, h, -a), (x + a, h, -a), (x + a, h, a), (x - a, h, a)], [(4, 5, 1, 0), (5, 6, 2, 1), (6, 7, 3, 2), (7, 4, 0, 3)], BLACK, 'satin')
+        self.part(was)
         self.pop()
     def kerb(self, x0, x1, z0, z1, h=0.14, w=0.15, r=0.0):
         """a kerb round a bed, its corners rounded"""
@@ -103,7 +105,10 @@ def site(S):
     for s in (-1, 1): S.box(s * 0.85, 7.93, 0, 0.62, 0.09, 0.32, SLATE, 'satin', b=0.02); S.box(s * 0.85, 7.915, 0, 0.52, 0.016, 0.24, 0xfff6e4, 'lamp')
     CLASSES['lamp'] = (0.6, 0.0)
     S.part('Shrub'); S.leaves(0, 0.72, 0, 1.0, 0.85, 1.0, 300, (0x4f7a3a, 0x3f6a31, 0x5d8a44, 0x35592b), 0.17)
-    S.part('ShrubFar'); S.leaves(0, 0.72, 0, 1.0, 0.85, 1.0, 118, (0x4f7a3a, 0x3f6a31, 0x5d8a44, 0x35592b), 0.33)
+    S.turn([(0.02, 0.02), (0.72, 0.18), (0.95, 0.62), (0.8, 1.15), (0.36, 1.48), (0.01, 1.52)], 0xff00ff, 'matte', n=9, close=False)
+    S.part('ShrubFar'); S.leaves(0, 0.72, 0, 1.0, 0.85, 1.0, 72, (0x4f7a3a, 0x3f6a31, 0x5d8a44, 0x35592b), 0.42)
+    # (its shadow from further off: one closed shape, told by its colour, js/lamotors.js laMotorsShade)
+    S.turn([(0.02, 0.02), (0.72, 0.18), (0.95, 0.62), (0.8, 1.15), (0.36, 1.48), (0.01, 1.52)], 0xff00ff, 'matte', n=9, close=False)
 
 
 if __name__ == '__main__':

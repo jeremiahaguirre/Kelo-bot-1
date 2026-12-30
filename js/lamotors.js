@@ -317,7 +317,7 @@ function laJoinRest(clone, root, nodeName, keep, brake) {
       return o;
     }
 // (a row's shadows: the list the picture has, one plainer)
-function laRowShadowBefore(r, o, cam, sun, g) { const L = vehicleLists.get(g); if (L) g.index = L.picture[Math.min(3, (this.keloList || 0) + 1)]; }
+function laRowShadowBefore(r, o, cam, sun, g) { const L = vehicleLists.get(g); if (L) g.index = L.picture[Math.min(L.picture.length - 1, (this.keloList || 0) + 1)]; }
 function laRowShadowAfter(r, o, cam, sun, g) { const L = vehicleLists.get(g); if (L) g.index = L.near; }
 // Screen dots a unit of the nearest one of many (an InstancedMesh) for this camera
 const _laRow = new THREE.Vector3(), _laCam = new THREE.Vector3();
@@ -688,23 +688,25 @@ function laShowCar(kind, colour) {
       });
       return g;
     }
-// The lot's cars: each kind one piece of paint and one of all the rest, near the lens with every face, further off by the plainer lists. spots: [{ x, z, r, kind }]
-const LA_LOT_NEAR = 30;
+// The lot's cars: each kind one piece of paint and one of all the rest, in groups by how far off they are, each by the list right for its nearest. spots: [{ x, z, r, kind }]
+const LA_LOT_NEAR = 14, LA_LOT_MID = 34;
 function laCarRows(spots, group, y) {
       const up = new THREE.Vector3(0, 1, 0), q = new THREE.Quaternion(), v = new THREE.Vector3(), one = new THREE.Vector3(1, 1, 1), paint = laCarPaint(0xffffff), dark = new THREE.MeshStandardMaterial({ color: 0x1d2a36, roughness: 0.1, metalness: 0.4 }), kinds = {};
-      spots.forEach((s, n) => (kinds[s.kind] = kinds[s.kind] || []).push({ m: new THREE.Matrix4().compose(v.set(s.x, y, s.z), q.setFromAxisAngle(up, s.r), one), x: s.x, z: s.z, c: new THREE.Color(LA_LOT_PAINT[(n * 7 + (n / 10 | 0) * 3) % LA_LOT_PAINT.length]) }));
+      spots.forEach((s, n) => (kinds[s.kind] = kinds[s.kind] || []).push({ m: new THREE.Matrix4().compose(v.set(s.x, s.y ?? y, s.z), q.setFromAxisAngle(up, s.r), one), x: s.x, z: s.z, c: new THREE.Color(s.colour ?? LA_LOT_PAINT[(n * 7 + (n / 10 | 0) * 3) % LA_LOT_PAINT.length]) }));
       const rows = Object.entries(kinds).map(([kind, list]) => {
-        const geo = laMotorsCarBoxes(LA_MOTORS_CARS[kind]), mesh = (i, near) => {
-          const o = new THREE.InstancedMesh(geo[i], i ? dark : paint, list.length); o.name = 'la-lot-' + kind + (i ? '-rest' : '') + (near ? '-near' : ''); o.castShadow = o.receiveShadow = true; Object.assign(o.userData, { laKeep: true, castLocked: true });
-          list.forEach((s, k) => { o.setMatrixAt(k, s.m); if (!i) o.setColorAt(k, s.c); }); o.instanceMatrix.needsUpdate = true; if (near) { o.count = 0; o.visible = false; } o.computeBoundingSphere(); o.computeBoundingBox(); group.add(o); return o;
+        const geo = laMotorsCarBoxes(LA_MOTORS_CARS[kind]), mesh = (i, near, off = false, name = near ? '-near' : off ? '-off' : '') => {
+          const o = new THREE.InstancedMesh(geo[i], i ? dark : paint, list.length); o.name = 'la-lot-' + kind + (i ? '-rest' : '') + name; o.castShadow = !off; o.receiveShadow = true; Object.assign(o.userData, { laKeep: true, castLocked: true });
+          list.forEach((s, k) => { o.setMatrixAt(k, s.m); if (!i) o.setColorAt(k, s.c); }); o.instanceMatrix.needsUpdate = true; if (near || off) { o.count = 0; o.visible = false; } o.computeBoundingSphere(); o.computeBoundingBox(); group.add(o); return o;
         };
-        return { kind, list, near: [mesh(0, true), mesh(1, true)], far: [mesh(0, false), mesh(1, false)], key: '' };
+        return { kind, list, mid: [mesh(0, true, false, '-mid'), mesh(1, true, false, '-mid')], near: [mesh(0, true), mesh(1, true)], far: [mesh(0, false), mesh(1, false)], off: [mesh(0, false, true), mesh(1, false, true)], key: '' };
       });
+      // (the nearest first and before the ground: what they hide need not be painted)
+      rows.forEach(R => [R.near, R.mid, R.far, R.off].forEach((pair, i) => pair.forEach(o => { o.renderOrder = i - 4; })));
       // which stand near the lens (x, z in the lot's frame, up: how high it is)
-      const sort = (x, z, high) => rows.forEach(R => {
-        const key = R.list.map(s => (Math.hypot(s.x - x, s.z - z, high) < LA_LOT_NEAR ? 1 : 0)).join(''); if (key === R.key) return; R.key = key;
-        [[R.near, '1'], [R.far, '0']].forEach(([pair, want]) => pair.forEach((o, i) => {
-          let n = 0; R.list.forEach((s, k) => { if (key[k] !== want) return; o.setMatrixAt(n, s.m); if (!i) o.setColorAt(n, s.c); n++; });
+      const sort = (x, z, high, shaded = () => true, hidden = () => false) => rows.forEach(R => {
+        const key = R.list.map(s => { if (hidden(s, R.kind)) return 4; const d = Math.hypot(s.x - x, s.z - z, high); return d < LA_LOT_NEAR ? 1 : d < LA_LOT_MID ? 3 : shaded(s.x, s.z) ? 0 : 2; }).join(''); if (key === R.key) return; R.key = key;
+        [[R.near, '1'], [R.mid, '3'], [R.far, '0'], [R.off, '2']].forEach(([pair, want]) => pair.forEach((o, i) => {
+          let n = 0; R.list.map((s, k) => [Math.hypot(s.x - x, s.z - z), s, k]).filter(q => key[q[2]] === want).sort((a, b) => a[0] - b[0]).forEach(([, s]) => { o.setMatrixAt(n, s.m); if (!i) o.setColorAt(n, s.c); n++; });
           o.count = n; o.visible = n > 0; o.instanceMatrix.needsUpdate = true; if (o.instanceColor) o.instanceColor.needsUpdate = true; if (n) { o.computeBoundingSphere(); o.computeBoundingBox(); }
         }));
       });
@@ -714,7 +716,7 @@ function laCarRows(spots, group, y) {
         rest = rest || laRestMaterial(null, false); rest.shadowSide = paint.shadowSide = THREE.DoubleSide;
         rows.filter(R => LA_LOT_KINDS[R.kind] === file).forEach(R => ['Paint_', 'Rest_'].forEach((n, i) => {
           const geo = laGlbNodeToSingleGeo(root, n + R.kind, LA_U); if (!geo) return; had.push(R.far[i].geometry);
-          [R.near[i], R.far[i]].forEach(o => { o.geometry = geo; if (i) o.material = rest; if (o.count) { o.computeBoundingSphere(); o.computeBoundingBox(); } o.userData.blenderModel = file; o.onBeforeRender = vehicleDrawBefore; o.onAfterRender = vehicleDrawAfter; o.onBeforeShadow = laRowShadowBefore; o.onAfterShadow = laRowShadowAfter; });
+          [R.near[i], R.mid[i], R.far[i], R.off[i]].forEach(o => { o.geometry = geo; if (i) o.material = rest; if (o.count) { o.computeBoundingSphere(); o.computeBoundingBox(); } o.userData.blenderModel = file; o.onBeforeRender = vehicleDrawBefore; o.onAfterRender = vehicleDrawAfter; o.onBeforeShadow = laRowShadowBefore; o.onAfterShadow = laRowShadowAfter; });
         }));
         had.splice(0).forEach(o => o.dispose());
       }));
@@ -776,6 +778,7 @@ function* laBuildMotors(W) {
       const lot = [];
       P.stalls.forEach(([k, x, z, way, full], i) => { if (full) lot.push({ kind: LA_LOT_MIX[(lot.length * 5 + (lot.length / 13 | 0)) % LA_LOT_MIX.length], x: x * U, z: z * U, r: (way === 'x' ? 0 : Math.PI / 2) + (k === 'visit' || k === 'staff' ? i % 3 === 0 : (way === 'x' ? x < 8 || (x - P.rows[0]) % 18.29 > P.DEEP : z > 80)) * Math.PI }); });
       P.angled.forEach(([x, z, r], i) => lot.push({ kind: ['coupe', 'suv'][i], x: x * U, z: z * U, r }));
+      [[-6, 1.6, 'sedan', 0xdc2626], [-14, 1.6, 'hatch', 0x2563eb], [-8, 4.55, 'suv', 0xe5e7eb], [-16, 4.55, 'coupe', 0x111827]].forEach(([x, y, kind, colour]) => lot.push({ kind, x: P.carrier[0] * U, y: A + y, z: P.carrier[1] * U - x, r: Math.PI / 2, colour }));   // (on the carrier's two decks)
       const parked = laCarRows(lot, g, A);
       yield;
       const cm = laCarMats(), glass = pane, trackKeep = (arr, o) => { o.userData.laKeep = true; arr.push(o); return o; };
@@ -809,7 +812,7 @@ function* laBuildMotors(W) {
           trackKeep(carrierParts, laCyl(carrier, 0.34, 0.34, 0.42, cm.rim, ax, 0.6, wz, 12, { rx: Math.PI / 2, shadow: false }));
         });
       });
-      [[-6, 1.6], [-14, 1.6], [-8, 4.55], [-16, 4.55]].forEach(([x, y], k) => { const c = laCarModel([0xdc2626, 0x2563eb, 0xe5e7eb, 0x111827][k]); c.position.set(x, y, 0); carrier.add(c); });
+      // (the four it brings are of the lot's kinds, drawn with them: laCarRows)
       yield;
       carrier.position.set(P.carrier[0] * U, A, P.carrier[1] * U); carrier.rotation.y = Math.PI / 2;
       g.add(carrier);
@@ -833,7 +836,7 @@ function* laBuildMotors(W) {
       W.group.add(g);
       W.roofs = W.roofs || [];
       W.roofs.push({ roof, group: g }, { roof: wroof, group: g, tag: 'workshop' });
-      W.motors = { g, plain, roof, wroof, roofPlain, F, A, x: Fr.x0 + P.W * U / 2, z: Fr.z0 + P.D * U / 2, rest: 0, slide: 0, nights, floors: [tile, shop, pink], indoors, parked };
+      W.motors = { g, plain, roof, wroof, roofPlain, F, A, x: Fr.x0 + P.W * U / 2, z: Fr.z0 + P.D * U / 2, rest: 0, slide: 0, nights, floors: [tile, shop, pink], indoors, parked, cars: indoors.filter(o => /show/.test(o.name)), bays: indoors.filter(o => /bay/.test(o.name)) };
       LA_MOTORS_FILES.forEach(f => laLoadStudioGlb(f)); W.ticks.push((t, dt) => laMotorsTick(W, dt));
       yield;
       // (js/roomsight.js: glass before and at the park side, solid to the workshop and the offices, whose corridor is open)
@@ -897,7 +900,7 @@ function laMotorsLamps(W, mat) {
         if (!plain) prev.call(this, sh, r);
         Object.assign(sh.uniforms, U);
         sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nuniform vec4 kMoRoom[5];\nuniform float kMoTop[5];\nuniform vec3 kMoLit;')
-          .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n{ vec3 kN = inverseTransformDirection(normal, viewMatrix), kP = cameraPosition - inverseTransformDirection(vViewPosition, viewMatrix) * length(vViewPosition) + kN * 0.35; float kIn = 0.0; for (int i = 0; i < 5; i++) { vec4 b = kMoRoom[i]; if (kP.x > b.x && kP.x < b.y && kP.z > b.z && kP.z < b.w && kP.y < kMoTop[i]) kIn = 1.0; } totalEmissiveRadiance += diffuseColor.rgb * kIn * kMoLit * (0.86 + 0.14 * kN.y + 0.08 * kN.x); }');
+          .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n{ vec3 kN = inverseTransformDirection(normal, viewMatrix), kP = cameraPosition - inverseTransformDirection(vViewPosition, viewMatrix) * length(vViewPosition) + kN * 0.35; float kIn = 0.0; vec4 kB = vec4(min(kMoRoom[0].x, kMoRoom[1].x), max(kMoRoom[1].y, kMoRoom[4].y), kMoRoom[0].z, kMoRoom[4].w); if (kP.x > kB.x && kP.x < kB.y && kP.z > kB.z && kP.z < kB.w) for (int i = 0; i < 5; i++) { vec4 b = kMoRoom[i]; if (kP.x > b.x && kP.x < b.y && kP.z > b.z && kP.z < b.w && kP.y < kMoTop[i]) kIn = 1.0; } totalEmissiveRadiance += diffuseColor.rgb * kIn * kMoLit * (0.86 + 0.14 * kN.y + 0.08 * kN.x); }');
       };
       mat.customProgramCacheKey = () => (plain ? '' : key.call({ onBeforeCompile: prev })) + '|laMotorsLamps';
       mat.needsUpdate = true;
@@ -920,23 +923,45 @@ function laMotorsBuilding(W) {
       const hang = (o, x, z, into = D.g) => { if (!o) return null; const h = new THREE.Group(); h.name = 'la-motors-' + o.name; h.userData.laKeep = true; o.scale.setScalar(LA_U); h.add(o); h.position.set(x * LA_U, D.F, z * LA_U); into.add(h); return h; };
       [['Roof', D.roof], ['WorkRoof', D.wroof]].forEach(([n, into], i) => { const h = hang(take(n), 0, 0, into); if (h) { D.roofPlain[i].removeFromParent(); laDisposeObject(D.roofPlain[i]); } });
       D.slides = [hang(take('SlideL'), P.door - 0.95, P.front), hang(take('SlideR'), P.door + 0.95, P.front)]; D.restDoor = hang(take('RestDoor'), P.X(610) + 0.045, P.Z(1600));
-      D.parts = {}; ['Rooms', 'Work', 'Parts'].forEach(n => { D.parts[n] = hang(take(n), 0, 0); if (D.parts[n]) D.parts[n].traverse(o => { if (o.isMesh && n !== 'Rooms') o.castShadow = false; }); });
-      body.position.y = D.F; D.g.add(body); D.plain.removeFromParent(); laDisposeObject(D.plain); D.building = body; laOnLayers(D.g);
+      D.parts = {}; ['Show', 'Rooms', 'Work', 'Parts'].forEach(n => { D.parts[n] = hang(take(n), 0, 0); if (D.parts[n]) D.parts[n].traverse(o => { if (o.isMesh && n !== 'Show') o.castShadow = false; if (o.isMesh && !o.material.transparent) o.renderOrder = -1; }); });   // (the sun comes into the showroom only: the offices' windows look north)
+      body.position.y = D.F; body.traverse(o => { if (o.isMesh && !o.material.transparent) o.renderOrder = -5; });   // (its walls first: they hide the lot, or the street)
+      D.g.add(body); D.plain.removeFromParent(); laDisposeObject(D.plain); D.building = body; laOnLayers(D.g);
     }
 function laMotorsSite(W) {
       const D = W.motors, rec = laStudioGlbCache.get(LA_MOTORS_FILES[1]); if (D.site || !rec || !rec.scene) return;
       laMotorsColours(rec); const body = rec.scene.clone(true), P = LA_MOTORS, g = new THREE.Group(), take = n => { const o = body.getObjectByName(n); if (o) o.removeFromParent(); return o; }; laMotorsDress(W, body); g.name = 'la-motors-site'; g.userData.laKeep = true;
-      body.position.y = D.A; g.add(body); laMotorsMany(take('Lamp'), P.lamps, D.A, g);
-      const near = take('Shrub'), far = take('ShrubFar'), S = P.shrubs.map(([x, z, s], i) => [x, z, s, i * 2.1]); D.shrubs = { S, near: laMotorsMany(near, S, D.A + 0.1, g), far: laMotorsMany(far, S, D.A + 0.1, g), at: 0 };
+      body.position.y = D.A; g.add(body); body.traverse(o => { if (o.isMesh && /matte|satin/.test(o.name)) o.renderOrder = -1; }); laMotorsMany(take('Lamp'), P.lamps, D.A, g);
+      laMotorsFence(D, body.getObjectByName('Fence'));
+      const near = take('Shrub'), far = take('ShrubFar'), S = P.shrubs.map(([x, z, s], i) => [x, z, s, i * 2.1]); D.shrubs = { S, near: laMotorsMany(near, S, D.A + 0.1, g), far: laMotorsMany(far, S, D.A + 0.1, g), at: 0 }; [...D.shrubs.near, ...D.shrubs.far].forEach(laMotorsShade);
       D.g.add(g); D.site = g; laOnLayers(g); laMotorsShrubs(W, camera.position);
     }
 // The shrubs near the lens leaf by leaf, those further off as one plain shape
-const LA_MOTORS_SEEN = { swap: 170, rooms: 130, work: 75, parts: 42, shrub: 48 };
+const LA_MOTORS_SEEN = { swap: 170, show: 130, rooms: 90, work: 75, parts: 42, shrub: 40, fence: 24, shade: 95 };
+function laMotorsShade(o) {   // (a shrub's shadow is one closed shape, in the same file in a colour of its own: 90 faces for up to 860)
+      const g = o.geometry, c = g.attributes.color, own = [], shade = [], I = g.index.array; for (let i = 0; i < I.length; i += 3) (c.getX(I[i]) > 0.9 && c.getY(I[i]) < 0.05 && c.getZ(I[i]) > 0.9 ? shade : own).push(I[i], I[i + 1], I[i + 2]);
+      if (!shade.length) return; const A = g.index.array.constructor, pic = new THREE.BufferAttribute(new A(own), 1), sh = new THREE.BufferAttribute(new A(shade), 1); g.setIndex(pic);
+      o.onBeforeShadow = (r, q, cam, sun, geo) => { geo.index = sh; }; o.onAfterShadow = (r, q, cam, sun, geo) => { geo.index = pic; };
+    }
 function laMotorsShrubs(W, c) {
       const D = W.motors, H = D.shrubs; if (!H) return;
       const m = new THREE.Matrix4(), q = new THREE.Quaternion(), v = new THREE.Vector3(), s = new THREE.Vector3(), up = new THREE.Vector3(0, 1, 0), ox = c.x - LA_ORIGIN.x - D.g.position.x, oz = c.z - LA_ORIGIN.z - D.g.position.z, on = H.S.map(([x, z]) => Math.hypot(x * LA_U - ox, z * LA_U - oz, c.y) < LA_MOTORS_SEEN.shrub), key = on.map(Number).join('');
       if (key === H.key) return; H.key = key;
       [[H.near, true], [H.far, false]].forEach(([list, want]) => list.forEach(im => { let n = 0; H.S.forEach(([x, z, k, r], i) => { if (on[i] === want) im.setMatrixAt(n++, m.compose(v.set(x * LA_U, D.A + 0.1, z * LA_U), q.setFromAxisAngle(up, r), s.setScalar(k * LA_U)).multiply(im.userData.base)); }); im.count = n; im.visible = n > 0; im.instanceMatrix.needsUpdate = true; if (n) im.computeBoundingSphere(); }));
+    }
+// What can be seen of the building's inside from a point, by its doors and windows (metres on the plan): the workshop by its bays in the south and the garage door in the west,
+// the showroom by its glass in the north and the west and down the corridor from the east door. With a roof off, everything
+function laMotorsSees(W, c) {
+      const D = W.motors, P = LA_MOTORS, S = LA_MOTORS_SEEN, x = (c.x - LA_ORIGIN.x - D.g.position.x) / LA_U, z = (c.z - LA_ORIGIN.z - D.g.position.z) / LA_U, y = c.y / LA_U, off = Math.hypot(Math.max(P.west - x, 0, x - P.east), Math.max(P.front - z, 0, z - P.rear), Math.max(0, y - 5.6)) * LA_U;
+      if (!D.roof.visible || !D.wroof.visible) return { off, Show: true, Rooms: true, Work: true, Parts: true };
+      const inside = x > P.west && x < P.east && z > P.front && z < P.rear && y < P.HS, north = z < P.ofront + 0.2, west = x < P.west + 0.2, east = x > P.east - 0.2, south = z > P.rear - 0.2, shop = inside && x > P.shop && x < P.serv && z > P.mid, back = inside && x > P.serv && z > P.parts, office = inside && x > P.off && x < P.serv && z < P.mid;
+      const front = inside && x < P.off && z < P.mid, desk = inside && x > P.serv && z < P.parts, garage = x < P.shop + 0.2 && z > P.mid;
+      return {
+        off, Show: off < S.show && (front || office || desk || north || west || (east && z > 2 && z < 15)),
+        Rooms: off < S.rooms && (front || office || desk || shop || back || north || (east && z < P.rear) || (west && z < P.mid)),
+        Work: off < S.work && (shop || back || office || south || garage),
+        // (from outside only through an open bay and the door behind it)
+        Parts: off < S.parts && (shop || back || desk || (east && y > 3) || (south && x < P.serv && [14.8, 15.7, 16.7].some(d => { const at = x + (P.serv - x) * (z - P.rear) / (z - d); return P.mids.some(m => Math.abs(at - m) < 1.65); })))
+      };
     }
 // Each frame: the doors. Twice a second: the files put in where that is not seen (far off or out of the picture), rooms drawn only when one can see in
 function laMotorsTick(W, dt) {
@@ -946,6 +971,7 @@ function laMotorsTick(W, dt) {
         if (Math.abs(k - D.slide) > 1e-4) { D.slide = k; D.slides.forEach((o, i) => { o.position.x = (P.door + (i ? 0.95 : -0.95) * (1 + 0.93 * k)) * LA_U; }); }
         D.slides.forEach(o => { o.position.z = (P.front + (D.slide > 0.002 ? 0.075 : 0.0)) * LA_U; });
       }
+      if (now - (D.sorted || 0) > 120 && D.building && D.site) laMotorsCars(D, camera.position);
       if (now - (D.at || 0) < 500) return; D.at = now;
       const c = camera.position, dx = Math.max(0, Math.abs(c.x - LA_ORIGIN.x - D.x) - P.W * LA_U / 2), dz = Math.max(0, Math.abs(c.z - LA_ORIGIN.z - D.z) - P.D * LA_U / 2), lot = Math.hypot(dx, dz, Math.max(0, c.y - 20));
       if (!D.building || !D.site) {
@@ -954,15 +980,50 @@ function laMotorsTick(W, dt) {
         if (D.now || lot > LA_MOTORS_SEEN.swap || !F.f.setFromProjectionMatrix(F.m.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse)).intersectsBox(F.b)) { if (!D.building) laMotorsBuilding(W); else laMotorsSite(W); }
       }
       // the cars indoors stand in the lamps' light too; after dark, to eyes used to it, those give less than by day
-      if (D.building && D.indoors.length) D.indoors = D.indoors.filter(c => { if (!c.userData.blenderModel) return true; const own = new Set(); c.traverse(o => { if (o.isMesh && o.material.isMeshStandardMaterial && !Object.values(laCarMats()).includes(o.material)) own.add(o.material); }); own.forEach(m => laMotorsLamps(W, m)); return false; });
+      if (D.building && D.indoors.length) D.indoors = D.indoors.filter(c => { if (!c.userData.blenderModel) return true; const own = new Set(); c.traverse(o => { if (o.isMesh && o.material.isMeshStandardMaterial && !Object.values(laCarMats()).includes(o.material)) own.add(o.material); }); own.forEach(m => laMotorsLamps(W, m)); D.by = null; c.traverse(o => { if (o.isMesh && !o.material.transparent) o.renderOrder = -3; }); return false; });
       // (the lot's lamps after dark only, whatever the clouds do)
       if (typeof SKY_STATE !== 'undefined' && Number.isFinite(SKY_STATE.night)) { const dark = Math.min(1, Math.max(SKY_STATE.night, (SKY_STATE.dusk || 0) * (SKY_STATE.hour > 12 ? 0.7 : 0.2))); D.nights.forEach(n => { n.mat[n.prop] = n.on * dark; }); }
       if (D.lampU) { const n = laMotorsNight(), k = LA_MOTORS_LAMPS.k * (1 - 0.45 * n); D.lampU.kMoLit.value.set(k * (1 + 0.08 * n), k, k * (1 - 0.16 * n)); }   // (a little warmer then, against the night's blue)
       if (D.parts) {
-        const bx = c.x - LA_ORIGIN.x - D.g.position.x, bz = c.z - LA_ORIGIN.z - D.g.position.z, off = Math.hypot(Math.max(P.west * LA_U - bx, 0, bx - P.east * LA_U), Math.max(P.front * LA_U - bz, 0, bz - P.rear * LA_U), Math.max(0, c.y - 9));
-        for (const [n, far] of [['Rooms', LA_MOTORS_SEEN.rooms], ['Work', LA_MOTORS_SEEN.work], ['Parts', LA_MOTORS_SEEN.parts]]) { const o = D.parts[n], on = off < far; if (o && o.visible !== on) { o.visible = on; o.userData.solidKept = !on; } }
+        const see = laMotorsSees(W, c), show = (o, on) => { if (o && o.visible !== on) { o.visible = on; o.userData.solidKept = !on; } };
+        for (const n of ['Show', 'Rooms', 'Work', 'Parts']) show(D.parts[n], see[n]);
+        D.bays.forEach(o => show(o, see.Work)); D.cars.forEach(o => show(o, see.Show));
+        // (what stands in the showroom and the bays throws its shadow as long as one is near enough to see it on their floors)
+        const by = see.off < 32; if (D.by !== by) { D.by = by; [D.parts.Show, ...D.cars, ...D.bays].forEach(o => o && o.traverse(q => { if (q.isMesh && q.userData.casts === undefined) q.userData.casts = q.castShadow; if (q.isMesh) q.castShadow = by && q.userData.casts; })); }
+        // (from the street nobody sees the shadows on the roof, nor those of the units there; the decks and walls keep the sun out all the same)
+        const up = c.y > 9; if (D.up !== up) { D.up = up; [D.roof, D.wroof].forEach(o => o.traverse(q => { if (q.isMesh && /Roof_(metal|satin)/.test(q.name)) q.castShadow = up; })); }
       }
-      laMotorsShrubs(W, c); D.parked.sort(c.x - LA_ORIGIN.x - D.g.position.x, c.z - LA_ORIGIN.z - D.g.position.z, c.y);
+      laMotorsShrubs(W, c); laMotorsFar(W, c); if (!D.building || !D.site) laMotorsCars(D, c);
+    }
+function laMotorsCars(D, c) { D.sorted = performance.now(); D.parked.sort(c.x - LA_ORIGIN.x - D.g.position.x, c.z - LA_ORIGIN.z - D.g.position.z, c.y, laMotorsShaded(D), laMotorsBehind(D, c));
+    }
+// A car behind the building from an eye lower than its roofs: every line to it, its length and width and a metre and a half round it for its shadow, goes through the offices or the
+// workshop. Two metres of the building do not count at its edges (asked eight times a second: nobody sees one come), nor a line in by the garage door
+function laMotorsBehind(D, c) {
+      const P = LA_MOTORS, U = LA_U, x = (c.x - LA_ORIGIN.x - D.g.position.x) / U, z = (c.z - LA_ORIGIN.z - D.g.position.z) / U, m = 2, B = [P.off + m, P.east - m, P.ofront, P.rear - m], C = [P.shop + m, P.east - m, P.mid, P.rear - m], door = [P.Z(1410) - 0.3, P.Z(1340) + 0.3];
+      if (c.y > 4 * U || (x > P.west && x < P.east && z > P.front && z < P.rear)) return () => false;
+      const cuts = (Q, a, b) => { let t0 = 0, t1 = 1; for (const [p, d, lo, hi] of [[x, a - x, Q[0], Q[1]], [z, b - z, Q[2], Q[3]]]) { if (Math.abs(d) < 1e-9) { if (p < lo || p > hi) return false; continue; } const u = (lo - p) / d, v = (hi - p) / d; t0 = Math.max(t0, Math.min(u, v)); t1 = Math.min(t1, Math.max(u, v)); } return t1 > t0; };
+      return (s, kind) => {
+        if (s.y !== undefined) return false; const K = LA_MOTORS_CARS[kind], cx = s.x / U, cz = s.z / U, R = Math.hypot(K.l, K.w) + 1.5, d = Math.hypot(cx - x, cz - z) || 1, ax = -(cz - z) / d * R, az = (cx - x) / d * R;
+        return [-1, 0, 1].every(k => { const a = cx + ax * k, b = cz + az * k; if (x < P.shop && a > P.shop) { const at = z + (b - z) * (P.shop - x) / (a - x); if (at > door[0] && at < door[1]) return false; } return cuts(B, a, b) || cuts(C, a, b); });
+      };
+    }
+// Does the sun's shadow box (js/realism.js: a square in the light's own view) reach a place on the lot? Asked twice a second, so ten units wider than it is
+function laMotorsShaded(D) {
+      const cam = typeof sunLight !== 'undefined' && sunLight.shadow && sunLight.shadow.camera, T = cam && sunLight.target.position; if (!cam || !Number.isFinite(cam.right)) return () => true;
+      const L = new THREE.Vector3().subVectors(sunLight.position, T).normalize(), X = new THREE.Vector3(0, 1, 0).cross(L); if (X.lengthSq() < 1e-6) X.set(1, 0, 0); X.normalize(); const Y = new THREE.Vector3().crossVectors(L, X), ox = LA_ORIGIN.x + D.g.position.x - T.x, oz = LA_ORIGIN.z + D.g.position.z - T.z, R = cam.right + 10;
+      return (x, z) => Math.abs((x + ox) * X.x + (z + oz) * X.z) < R && Math.abs((x + ox) * Y.x + (z + oz) * Y.z) < R;
+    }
+// The fence: every face of its 20 mm pickets close by, from further off only the two along the fence (a picket has eight triangles, in the file's order the first two and the
+// fifth and sixth: tools/blender/la-motors/site.py fence)
+function laMotorsFence(D, part) {
+      if (!part) return; part.traverse(o => { if (o.isMesh) D.fence = o; }); const g = D.fence.geometry, I = g.index.array; D.fenceAll = g.index; D.fenceFew = new THREE.BufferAttribute(I.filter((_, i) => (i / 3 | 0) % 4 < 2), 1);
+    }
+// ... and what stands out of the sun's shadow box, wherever that lies, throws no shadow
+function laMotorsFar(W, c) {
+      const D = W.motors, S = LA_MOTORS_SEEN; if (!D.fence) return;
+      const L = LA_MOTORS.lot, x = (c.x - LA_ORIGIN.x - D.g.position.x) / LA_U, z = (c.z - LA_ORIGIN.z - D.g.position.z) / LA_U, out = Math.hypot(Math.max(L.x0 - x, 0, x - L.x2), Math.max(L.z0 - z, 0, z - L.z1), c.y > 6 ? c.y / LA_U - 3 : 0), d = (out > 0 ? out : Math.min(x - L.x0, L.x2 - x, z - L.z0, L.z1 - z, Math.abs(x - L.x1))) * LA_U;
+      const want = d < S.fence ? D.fenceAll : D.fenceFew; if (D.fence.geometry.index !== want) D.fence.geometry.setIndex(want); const t = controls.target, tx = (t.x - LA_ORIGIN.x - D.g.position.x) / LA_U, tz = (t.z - LA_ORIGIN.z - D.g.position.z) / LA_U; D.fence.castShadow = Math.min(out, Math.hypot(Math.max(L.x0 - tx, 0, tx - L.x2), Math.max(L.z0 - tz, 0, tz - L.z1))) * LA_U < S.shade;
     }
 // (for a check: both files in, now)
 async function laMotorsReady(W) { await Promise.all(LA_MOTORS_FILES.map(f => laLoadStudioGlb(f))); W.motors.now = true; laMotorsBuilding(W); laMotorsSite(W); }

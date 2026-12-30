@@ -22,7 +22,7 @@ srv.listen(0, '127.0.0.1', async () => {
     const wn = worldNow; worldNow = function () { const r = wn.apply(this, arguments); const q = window.__h ?? h; return { ...r, hour: q, isNight: q < 6 || q > 20 }; };
     window.__rw = renderWorld; renderWorld = () => {}; laSceneEnter(); laShowLayers(true); renderWorld = () => {};
   }, +HOUR);
-  await p.evaluate(async () => { if (typeof LA_MOTORS_SEEN !== 'undefined') Object.assign(LA_MOTORS_SEEN, { rooms: 1e4, work: 1e4, parts: 1e4 }); if (typeof laMotorsReady === 'function') await laMotorsReady(laWorld); });
+  await p.evaluate(async () => { if (typeof LA_MOTORS_SEEN !== 'undefined') Object.assign(LA_MOTORS_SEEN, { show: 1e4, rooms: 1e4, work: 1e4, parts: 1e4 }); if (typeof laMotorsReady === 'function') await laMotorsReady(laWorld); });
   await new Promise(r => setTimeout(r, 2500));
   const info = await p.evaluate(() => { const F = laMotorsFrame(laWorld); window.__F = { x: F.x0 + LA_ORIGIN.x, z: F.z0 + LA_ORIGIN.z }; return { x0: F.x0, z0: F.z0, w: F.w, d: F.d, bounds: laWorld.bounds, build: laWorld.buildTimes.laMotors }; });
   const take = async WHICH => {

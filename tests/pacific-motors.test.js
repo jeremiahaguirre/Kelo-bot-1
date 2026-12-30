@@ -214,7 +214,7 @@ function readGlb(file) {
   }
   return out;
 }
-const B = readGlb('building.glb'), SITE = readGlb('site.glb');
+const B = readGlb('building.glb'), SITE = readGlb('site.glb'), FENCE = SITE.Fence; B.Rooms = B.Rooms.concat(B.Show); SITE.Site = SITE.Site.concat(FENCE);
 const bounds = T => { const lo = [1e9, 1e9, 1e9], hi = [-1e9, -1e9, -1e9]; for (const t of T) for (const p of t) for (let k = 0; k < 3; k++) { lo[k] = Math.min(lo[k], p[k]); hi[k] = Math.max(hi[k], p[k]); } return { lo, hi }; };
 const near = (a, b, t, what) => assert.ok(Math.abs(a - b) <= t, `${what}: ${a.toFixed(3)}, wanted ${b.toFixed(3)}`);
 // The loose pieces of some faces (faces that share a corner), each a box
@@ -289,7 +289,7 @@ describe('Pacific Motors after C-101 and A-102 (BUG-723)', () => {
     assert.ok(res.off && res.back && res.on > 0 && res.camOut < 0); assert.ok(res.x > PLAN.walls.west && res.x < PLAN.walls.off && res.z > PLAN.walls.front && res.z < PLAN.walls.mid);
   });
   it('keeps the lot\'s lamps off by day, clouds or not, and lights them after dark', () => {
-    const r = runInCtx(setupMotorsContext(), `(() => { const D = W.motors, n = D.nights[0], out = { pooled: W.pooled, town: (W.poolSpots || []).length }; globalThis.camera = { position: { x: 1e6, y: 0, z: 1e6 } }; D.now = false; D.building = D.site = true; D.lampU = null; D.parts = null; D.parked = { sort() {} };
+    const r = runInCtx(setupMotorsContext(), `(() => { const D = W.motors, n = D.nights[0], out = { pooled: W.pooled, town: (W.poolSpots || []).length }; globalThis.controls = { target: { x: 0, y: 0, z: 0 } }; globalThis.camera = { position: { x: 1e6, y: 0, z: 1e6 } }; D.now = false; D.building = D.site = true; D.lampU = null; D.parts = null; D.parked = { sort() {} };
       for (const [k, sky] of Object.entries({ cloudy: { night: 0, dusk: 0, overcast: 1, hour: 13 }, night: { night: 1, dusk: 0, overcast: 0, hour: 22 } })) { globalThis.SKY_STATE = sky; D.at = -1e9; laMotorsTick(W, 0.016); out[k] = n.mat.opacity; } return out; })()`);
     assert.equal(r.pooled, PLAN.lamps.length + 2); assert.equal(r.town, 0, 'none in the town\'s list, which clouds light'); assert.equal(r.cloudy, 0); near(r.night, 0.3, 1e-6, 'after dark');
   });
@@ -298,6 +298,15 @@ describe('Pacific Motors after C-101 and A-102 (BUG-723)', () => {
     near(Q.seat[0], C.seat[0], 0.07, 'the seat, run forward'); near(Q.seat[1], C.seat[1], 0.055, 'its cushion'); near(Q.seat[2], C.seat[2], 0.001, 'its middle'); Q.wheel.forEach((v, i) => near(v, C.wheel[i], 0.001, 'the wheel')); assert.equal(Q.rim, C.rim); assert.equal(Q.tilt, C.tilt);
     // (the door, 0.99 m from its hinge at 0.86, -0.895: where he stands while it moves lies outside its swing)
     for (const k of ['clear', 'shut']) assert.ok(Math.hypot(Q[k][0] - 0.86, Q[k][1] + 0.895) > 0.99 + 0.2, k);
+  });
+  it('leaves out only the fence\'s faces across it from further off, and the rooms no window shows', () => {
+    const few = FENCE.filter((_, i) => i % 4 < 2); assert.equal(FENCE.length % 8, 0); for (const t of few.slice(0, 400)) { const w = Math.max(...t.map(p => Math.hypot(p[0] - t[0][0], p[2] - t[0][2]))); near(w, 0.02, 0.002, 'a picket\'s face'); const dx = Math.max(...t.map(p => p[0])) - Math.min(...t.map(p => p[0])); if (t.every(p => Math.abs(p[2] - PLAN.lot.z0) < 0.05)) near(dx, 0.02, 0.002, 'along the fence'); }
+    const see = (x, z, y = 1.7) => JSON.parse(runInCtx(ctx, `JSON.stringify(laMotorsSees(W, { x: LA_ORIGIN.x + W.motors.g.position.x + ${x} * LA_U, y: ${y} * LA_U, z: LA_ORIGIN.z + W.motors.g.position.z + ${z} * LA_U }))`)), ctx = setupMotorsContext(), all = q => Object.keys(q).filter(k => q[k] === true).join();
+    assert.equal(all(see(20, -6)), 'Show,Rooms', 'from Ocean Avenue'); assert.equal(all(see(30, 40)), 'Work,Parts', 'from the lot'); assert.equal(all(see(3, 20)), 'Show,Work', 'from the customers\' parking'); assert.equal(all(see(20, 8)), 'Show,Rooms', 'in the showroom'); assert.equal(all(see(25, 16)), 'Rooms,Work,Parts', 'in the workshop');
+    // cars behind the building are not drawn; one can be seen past its corner, from above and from the lot
+    const behind = (x, z, y, cx, cz) => runInCtx(ctx, `laMotorsBehind(W.motors, { x: LA_ORIGIN.x + W.motors.g.position.x + ${x} * LA_U, y: ${y} * LA_U, z: LA_ORIGIN.z + W.motors.g.position.z + ${z} * LA_U })({ x: ${cx} * LA_U, z: ${cz} * LA_U }, 'suv')`);
+    assert.equal(behind(30, -9, 1.7, 30, 50), true, 'behind the offices and the workshop'); assert.equal(behind(30, -9, 1.7, 70, 30), false, 'past the corner'); assert.equal(behind(30, -9, 12, 30, 50), false, 'from above'); assert.equal(behind(30, 60, 1.7, 30, 35), false, 'from the lot'); assert.equal(behind(-9, 34, 1.7, 30, 50), false, 'from Studio Way');
+    runInCtx(ctx, 'W.motors.roof.visible = false'); assert.equal(all(see(20, -6)), 'Show,Rooms,Work,Parts', 'its roof off');
   });
   it('drops the kerb where its drive meets Studio Way and Station Street', () => {
     for (const [x0, x1, road] of [[-4.7, 0.5, -4.62], [PLAN.W - 0.5, PLAN.W + 4.7, PLAN.W + 4.62]]) { const T = SITE.Site.filter(t => t.every(p => p[0] > x0 && p[0] < x1 && p[2] > 24 && p[2] < 33 && p[1] < 0.06)), b = bounds(T.filter(t => t.some(p => Math.abs(p[0] - road) < 0.02))); near(b.lo[1], -0.0205, 0.003, 'its lip lies on the road'); near(b.hi[1], 0.041, 0.003, 'and comes up to the pavement'); assert.ok(b.hi[2] - b.lo[2] > 6.6, 'as wide as the drive'); }
@@ -325,7 +334,7 @@ describe('Pacific Motors: car carrier', () => {
       const leftPosts = posts.filter(p => p.z < 0);
       const rightPosts = posts.filter(p => p.z > 0);
       const tyres = recordedCyls.filter(c => c.parent === carrier && Math.abs(c.rt - 0.6) < 0.01);
-      const carriedCars = carrier.children.filter(c => c.userData && c.userData.rig);
+      const carriedYs = W.motors.parked.rows.flatMap(R => R.list.filter(s => Math.abs(s.x - carrier.position.x) < 0.01).map(s => +(s.m.elements[13] - carrier.position.y).toFixed(4))).sort((a, b) => a - b);
       // Carrier is rotated +PI/2 around Y: lot_z = carrier.position.z - local_x
       const carrierBoxes = recordedBoxes.filter(b => b.parent === carrier);
       const minLocalX = Math.min(...carrierBoxes.map(b => b.x - b.w / 2));
@@ -341,7 +350,7 @@ describe('Pacific Motors: car carrier', () => {
         tyreCount: tyres.length,
         tyreWidth: tyres[0] ? tyres[0].h : null,
         tyreBottoms: tyres.map(t => t.y - t.rt),
-        carriedYs: carriedCars.map(c => c.position.y),
+        carriedYs,
         lotMinZ, lotMaxZ, yard
       };
     })()`);
@@ -354,7 +363,7 @@ describe('Pacific Motors: car carrier', () => {
     for (const tb of res.tyreBottoms) {
       assert.ok(Math.abs(tb) < 1e-6, `carrier tyres must rest on local y = 0, got ${tb}`);
     }
-    assert.deepEqual([...res.carriedYs], [1.6, 1.6, 4.55, 4.55], 'all 4 carried sedans must rest flush on lower (1.6) and upper (4.55) decks');
+    assert.deepEqual([...res.carriedYs], [1.6, 1.6, 4.55, 4.55], 'all 4 carried cars must rest flush on lower (1.6) and upper (4.55) decks');
     assert.ok(res.lotMinZ > res.yard[0] + 3 && res.lotMaxZ < res.yard[1] - 8, `it stands in the delivery yard: ${res.lotMinZ.toFixed(1)} to ${res.lotMaxZ.toFixed(1)}`);
   });
 });

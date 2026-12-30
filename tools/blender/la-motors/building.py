@@ -1,5 +1,5 @@
 """Pacific Motors' building after sheet A-102, inside and outside (js/lamotors.js). blender -b -P tools/blender/la-motors/building.py
-Parts: Shell (walls, storefront, doors that stand), Roof (showroom and offices), WorkRoof (workshop and parts), Rooms (showroom, offices, reception), Work (workshop), Parts,
+Parts: Shell (walls, storefront, doors that stand), Roof (showroom and offices), WorkRoof (workshop and parts), Show (showroom, lounge), Rooms (offices, restrooms, reception), Work (workshop), Parts,
 SlideL, SlideR (the automatic doors), RestDoor (on its hinge). Real sizes: door 2.1, desk 0.74, counter 1.05, worktop 0.9, seat 0.45, stool 0.66, two-post lift 2.75 clear
 and 3.65 high, roll-up door 3.25 x 3.6, storage rack 2.1, tyre 0.66."""
 import math, sys, os
@@ -287,7 +287,7 @@ def roofs(S):
 
 
 def rooms(S):
-    S.part('Rooms'); c0, c1 = Z(1660), Z(1600)
+    S.part('Show'); c0, c1 = Z(1660), Z(1600)
     # showroom: pads under the cars, columns, plants
     for x, z, ry, l in CARS: S.push(x, 0, z, ry); S.box(0, 0.001, 0, 2.5, 0.03, l - 0.2, 0x8d9096, 'satin', b=0.01); S.pop()
     for p, q in ((317, 1466), (458, 1466), (172, 1598), (172, 1700), (317, 1842), (530, 1842)): S.column(X(p) + (0.1 if p == 172 else 0), Z(q), 4.6)
@@ -310,6 +310,7 @@ def rooms(S):
     S.box(-0.3, 0.0, -0.05, 0.34, 0.05, 0.42, DARK, 'satin', b=0.01); S.box(-0.3, 0.05, -0.17, 0.34, 0.33, 0.18, DARK, 'satin', b=0.012); S.box(-0.3, 0.3, -0.03, 0.34, 0.12, 0.38, 0xb9bfc4, 'metal', b=0.015); S.rod((-0.3, 0.3, 0.05), (-0.3, 0.25, 0.05), 0.018, DARK, 'satin'); [S.box(-0.4 + k * 0.05, 0.34, 0.162, 0.03, 0.03, 0.006, c, 'satin') for k, c in enumerate((0x3f7a45, PAPER, PAPER))]; S.box(-0.3, 0.05, 0.05, 0.2, 0.008, 0.16, STEEL, 'metal')
     for i in range(3): S.cup(-0.02 + 0.1 * (i % 3), 0, -0.14, drink=None); S.cup(-0.02 + 0.1 * i, 0, -0.03, drink=None) if i else None
     S.turn([(0.05, 0), (0.05, 0.16), (0.03, 0.18)], 0xc9a26a, 'satin', -0.62, 0, -0.1, 14); S.pop(); S.push(OFF - 0.23, 1.5, z, -PI / 2); S.box(0, 0, 0, 1.5, 0.62, 0.32, OFFW, 'satin', b=0.005); [S.box(q, 0.02, 0.166, 0.48, 0.58, 0.016, OFFW, 'satin', b=0.003) for q in (-0.5, 0, 0.5)]; S.pop()
+    S.part('Rooms')
     # restrooms: two stalls with their doors, washbasin and mirror, towels
     a, b = X(602) + 0.05, OFF - 0.06; m = (a + b) / 2; z1 = MID - 0.1; zs = z1 - 1.55
     S.box(m, 0.25, (z1 + zs) / 2, 0.03, 1.8, z1 - zs, 0x77828c, 'satin')
@@ -341,6 +342,7 @@ def rooms(S):
     S.desk((X(1172) + X(1372)) / 2, PARTS - 0.45, PI, 4.6, 0.6, SAND, False); S.swivel(X(1200), PARTS - 1.05, 0, DARK); S.screen(X(1222), 0.74, PARTS - 0.42, PI); S.papers(X(1262), 0.742, PARTS - 0.45, 4); S.screen(X(1300), 0.74, PARTS - 0.42, PI); S.plate('SERVICE RECEPTION', X(1275), 2.3, PARTS - 0.062, PI, h=0.13); S.plate('PARTS', X(1135), 2.25, PARTS - 0.062, PI, h=0.09)
     S.base(SERV + 0.4, Z(1732), PI / 2, 3.4, 0.6, 0.9, OFFW, SAND); S.pot(SERV + 0.42, Z(1790) - 0.05, 1.4); [S.box(SERV + 0.28, 0.9, Z(1732) + q, 0.24, 0.3, 0.03, (BLUE, RED, 0x3f7a45, OAK)[i % 4], 'satin') for i, q in enumerate((-1.2, -0.8, -0.2, 0.3, 0.9))]
 
+    S.part('Show')
     # --- the walls. Behind the greeting desk and the coffee: walnut slats and the house's name
     u = OFF - 0.062; S.push(u, 0, 5.4, -PI / 2); S.box(0, 2.28, 0.015, 4.2, 2.1, 0.03, BLUE, 'satin'); S.push(0, 3.72, 0.03); S.disc(0.36, 0, 0xf4f5f6, t=0.012, n=30); S.disc(0.31, 0.013, 0xf0a23c, n=28); S.ridge(-0.3, 0.3, -0.31, lambda x: max(-0.31, -min(0.31, math.sqrt(max(0, 0.0961 - x * x)))) if False else (-0.02 + 0.045 * math.sin(x * 15)) * (1 if abs(x) < 0.28 else 0.4), 0.0155, 0x1b4f86, 24, 'satin') if False else [S.box(0, -0.06 - 0.075 * i, 0.0145, 2 * math.sqrt(0.0961 - (0.06 + 0.075 * i) ** 2) * 0.97, 0.04, 0.002, 0x1b4f86, 'satin') for i in range(3)]; S.pop(); S.text('PACIFIC MOTORS', 0, 2.86, 0.03, 0.34, 0xf4f5f6, 'satin', 0.03); S.text('DRIVE THE COAST', 0, 2.52, 0.03, 0.13, 0xf0c98a, 'satin', 0.006); S.box(0, 4.38, 0.03, 4.24, 0.04, 0.06, ALU, 'metal'); S.box(0, 2.24, 0.03, 4.24, 0.04, 0.06, ALU, 'metal'); S.pop()
     S.push(u, 0, 4.42, -PI / 2); S.box(0, 0.11, 0.008, 2.2, 2.13, 0.016, mix(WALNUT, 0, 0.35)); [S.box(-1.05 + i * 0.1, 0.11, 0.032, 0.055, 2.13, 0.034, WALNUT, 'satin') for i in range(22)]; S.pop()
@@ -354,6 +356,7 @@ def rooms(S):
     S.push(u, 0, (c0 + c1) / 2, -PI / 2); S.box(0, 2.62, 0.012, 1.7, 0.26, 0.024, SLATE, 'satin'); S.text('OFFICES  SERVICE', 0, 2.69, 0.0245, 0.11, PAPER, 'satin', 0.001); S.pop()
     S.quench(OFF - 0.102, 2.3, -PI / 2)
     for q in ((17.52, 6.35, PI / 4, 'SUV  5 SEATS', '$38,900', 'AUTOMATIC  AWD'), (17.52, 9.05, PI * 0.75, 'SEDAN  5 SEATS', '$27,500', 'HYBRID  AUTOMATIC'), (10.45, 5.45, 0.6, 'COUPE  V8', '$46,200', 'SIX-SPEED MANUAL'), (11.25, 8.8, PI * 0.72, 'PICKUP  CREW CAB', '$24,900', 'V6  4X4')): S.price(*q)
+    S.part('Rooms')
     # the service reception: what a service costs, a clock, a picture
     S.board(43.6, 1.3, PARTS - 0.062, PI, 'SERVICE PRICES', (('OIL CHANGE', '$59'), ('BRAKE PADS', '$189'), ('TIRE ROTATION', '$35'), ('ALIGNMENT', '$95')), 1.1, 0.85); S.clock(40.35, 2.35, PARTS - 0.062, PI); S.view(SERV + 0.062, 1.5, Z(1732), PI / 2, 1.5, 0.9, 1)
 

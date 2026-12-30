@@ -1,4 +1,26 @@
-# Pacific Motors (BUG-723), branch fix/la-motors: handoff of LA dealership #2, 2026-12-30
+# Pacific Motors (BUG-723), branch fix/la-motors: handoff of LA dealership #3, 2026-12-30
+Sheet 1 (`docs/la-motors/sheet-1.jpg`, 18 pictures) sent to the coordinator with a07be8c88; Jeremiah has not answered yet. Points 1 to 8 of the order are done; what ran and what did not stands under "Checked".
+
+## What is there now
+- **Models** (`tools/blender/la-motors`, one table of sizes in plan.py): building.py: helpers for the dressed walls: bloom, pot (kind 0 fig, 1 bird of paradise), clock, quench, cylhose, tools, view (kinds 0 to 5), price, board, warn, rtu, vent, duct, crate; fit(S) is what hangs in the workshop. Parts of building.glb: Shell, Roof, WorkRoof, Show, Rooms, Work, Parts, SlideL, SlideR, RestDoor. site.glb: Lines, Site, Fence, Lamp, Shrub, ShrubFar (each shrub file holds a magenta closed shape: only its shadow, laMotorsShade).
+- **Packing**: Motors.export leaves out faces that lie on the floor and runs `pack.mjs` (colours as 3 bytes sRGB, marked asset.extras.srgb8; laMotorsColours makes them linear). building.glb 4.0 MB, site.glb 1.0 MB, with the cars 7.55 MB in all (the base has none of them).
+- **Kerbs**: site.py apron(): concrete over the pavement with a lip to the gutter, at Studio Way and Station Street, z 25.2 to 31.9. No drive meets Ocean Avenue.
+- **Lamps**: the lot's lamps and pools have a list of their own (D.nights) and follow the dark only; the town's list also comes on a third under cloud.
+- **His visit** (js/lamotors.js laMotorsLounge, laMotorsSit, LA_MOTORS_SUV): six visits in ten he asks at the desk, reads the price stand, opens the SUV's door, gets in, shuts it, hands on the wheel, out, shuts it. New clips carSeat, carPull (js/kelo-clips.js), time la.dealer.car. **setKeloReach: r is the arm at his own LEFT.**
+- **Speed**: laMotorsSees (which rooms a window shows from where the lens is), laMotorsBehind (cars behind the building), laMotorsShaded (inside the sun's shadow box), four tiers of cars (LA_LOT_NEAR 14, MID 34), near things painted first (renderOrder -5 to -1: this was the greatest gain).
+
+## Tools
+- `scripts/la-motors-look.cjs _site <level> <out> <hour> -`: stays open; lines: views, `hour`, `size w h`, `eval <js>`.
+- `scripts/la-motors-visit.cjs --site _site --out <dir> --what sit|rest|buy [--stop s] [--shots 0]`: his visit on a clock of its own, every frame: steps, turns, hand to grip, head under the lining.
+- `scripts/la-motors-perf.cjs <A> <B> <level> [turns]` (VIEWS=...), `scripts/la-motors-parts-perf.cjs <site> <level> <view>`.
+
+## Checked (in progress, not READY)
+- Timed on Medium against d54389262, before the last full run: ocean 0.99, studioWay 0.98, lot 0.87, lotNorth 1.01, showroom 0.89, showroomEast 0.75, stationSt 0.91; oceanWest 1.06 before the last change. Low and High are running.
+- Still to do: pictures after the painting order changed, Low looked at, old saves, affected tests, both builds, smoke, solid checker.
+- Look: Jeremiah wants better textures and realism (said of the penthouse); the coordinator holds sheet 1 back. Polish nothing until LA penthouse #6's method is approved.
+
+---
+# Handoff of LA dealership #2 (its open points 2 to 6 are done), 2026-12-30
 The order (coordinator, after sheet 1; Jeremiah has NOT seen sheet 1): six points first, then sheet 1 anew, then his visit, timing, gates. **Point 1 (the cars) is built and in the game; points 2 to 6 and all after them are NOT begun.** Not READY.
 
 ## Done: point 1, the cars

@@ -233,6 +233,14 @@ async function farmToolRouteBy(me, to, near, face, shut, stall) {   // (stall: s
       }
       farmToolRoute.why = { seen, tight, at: front }; return false;
     }
+// Is there a planned way for the tool he has on to a spot before its own place, from where he stands? (near enough to it already: yes)
+async function farmToolHomeWay(v) {
+      const key = state.farm.hitch && state.farm.hitch.impl, me = typeof drvRiding === 'function' && drvRiding(); if (!key || !me) return false;
+      const p = farmCouplingPoint(key, v), leads = farmAhead(me, p, farmImplFacing(key));
+      if (Math.hypot(state.botPos.x - p.x, state.botPos.z - p.z) < 14) return true;
+      for (const q of leads.slice(0, 1)) if (await farmToolRoute(me, q, 2)) return true;
+      return false;
+    }
 // Is the orchard sprayer's tractor (or a place) in the orchard?
 function farmAmongTrees(id, p = state.botPos) { const h = state.farm.hitch, q = farmLocalOf(p.x, p.z), O = FARM2_LAYOUT.orchard; return Boolean(h && h.vid === id && h.impl === FARM_TRAIL.impl && q.dm > O.d0 - 2 && q.dm < O.d1 + 2 && q.xm > 4 && q.xm < O.x1 + 4); }
 // A tractor with nothing on it goes through the yard by such a way too: the valley's driver found the lane beside the machine shed too narrow, turned round

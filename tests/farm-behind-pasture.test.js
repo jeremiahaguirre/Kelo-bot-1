@@ -34,3 +34,15 @@ it('home with a tool on: the tool first, then the bay alone; without one straigh
     await runInCtx(ctx, `farmYardLeg({ id: 'c', kind: 'farmcompact', fuel: 5 }, { x: 339, z: -162 }, ${rot})`); assert.deepEqual(ask(ctx, 'did'), want);
   }
 });
+it('the big tractors put the tool back first only where a way there with it on is found; else into the bay with it, never without a way (BUG-712)', async () => {
+  for (const [kind, way, want] of [['farmtractor', false, ['asked', 'drive']], ['farmtractor', true, ['asked', 'unhitch', 'drive']], ['farmbigtractor', false, ['asked', 'drive']], ['farmcompact', false, ['unhitch', 'drive']]]) {
+    const ctx = make(); runInCtx(ctx, `var returningVehicleHome = true, did = [], on = true; farmToolOn = () => on; farmUnhitch = async () => { did.push('unhitch'); on = false; }; farmDrive = async () => { did.push('drive'); return true; }; farmToolHomeWay = async () => { did.push('asked'); return ${way}; };
+      state.riding = 'c'; state.botPos = { x: 400, z: -100 }; state.targetPos = { x: 400, z: -100 };`);
+    await runInCtx(ctx, `farmYardLeg({ id: 'c', kind: '${kind}', fuel: 5 }, { x: 339, z: -162 }, null)`); assert.deepEqual(ask(ctx, 'did'), want, kind + ' ' + way);
+  }
+  // the question itself: the planner's own answer, to a spot before the tool's place; close to it no question
+  const ctx = make(); runInCtx(ctx, `var asks = [], drvRiding = () => ({ turnR: 6 }); farmCouplingPoint = () => ({ x: 367, z: -131 }); farmImplFacing = () => 0; farmAhead = () => [{ x: 367, z: -122 }, { x: 371, z: -122 }]; farmToolRoute = async (me, to, near) => { asks.push([to.x, to.z, near]); return false; };
+    state.farm.hitch = { vid: 'c', impl: 'baler' }; state.botPos = { x: 341, z: -22 };`);
+  assert.equal(await runInCtx(ctx, `farmToolHomeWay({ id: 'c' })`), false); assert.deepEqual(ask(ctx, 'asks'), [[367, -122, 2]]);
+  assert.equal(await runInCtx(ctx, `state.botPos = { x: 366, z: -128 }; farmToolHomeWay({ id: 'c' })`), true); assert.equal(ask(ctx, 'asks').length, 1);
+});

@@ -418,7 +418,7 @@ function fcamBehind(V, spot, heading, dt) {
 // itself it stayed in there as he turned off, and watched him through the surf shop's window (BUG-668)
 const FCAM_LEAVE_S = 2.5, FCAM_LEAVE_NEAR = 2.2, FCAM_DOOR_S = 4, FCAM_DOOR_NEAR = 2.8;
 // (from one room into the next, by a door that shuts behind him: the packing shed's cooler)
-function fcamCoolDoor(a, b) { const B = typeof farmPack !== 'undefined' && farmPack.boxes; return Boolean(B) && (a === B.cold && b === B.hall || a === B.hall && b === B.cold); }
+function fcamCoolDoor(a, b) { const B = typeof farmPack !== 'undefined' && farmPack.rooms; return Boolean(B) && (a === B.cold && b === B.hall || a === B.hall && b === B.cold); }
 function fcamLeaveStep(V, S, dt) {
   const room = typeof laTrip !== 'undefined' && laTrip.room && !laTrip.room.camSnap ? laTrip.room : null, t = V.trail, P = V.p;
   if (room) { V.laRoom = room; V.leave = null; return null; }
@@ -1050,7 +1050,8 @@ function fcamCabHome(v, k) {
   C.homeD = C.homeAt ? Math.hypot(C.homeAt[0] - k.x, C.homeAt[1] - k.z) : Infinity;
   return C.home;
 }
-function fcamCabEnd() { const C = fcamCab; C.on = false; C.wait = false; C.shut = []; C.climb = null; C.spot = null; C.todo = null; C.id = null; C.own = []; }
+// (he drives off: the ride's view fetches the lens softly, as at the start of a ride. He had sat there a while by then, and it came at three times its speed, 23 u a second)
+function fcamCabEnd() { const C = fcamCab; if (C.on && state.riding) fcamView.rideT = 0; C.on = false; C.wait = false; C.shut = []; C.climb = null; C.spot = null; C.todo = null; C.id = null; C.own = []; }
 // The lens on its way there, begun and ended softly; then it stands
 function fcamCabLens(V, S, dt) {
   const C = fcamCab, P = V.p; let left = dt;
@@ -1216,7 +1217,8 @@ function fcamWayRound(V, d, dt) {
     V.wayAt = V.wayT ? (V.wayAt || 0) - dt : 0; V.wayT = (V.wayT || 0) + dt; if (V.wayAt > 0) return 0;
     V.wayAt = 0.15;
     const bad = way => { let n = 0; for (const t of [0.15, 0.3, 0.45, 0.6, 0.75, 0.9]) if (fcamBehindIt(V, exploreCam.goal.yaw + way * t) < Infinity || fcamHouseBehind(V, exploreCam.goal.yaw + way * t) || fcamTurnShut(V, exploreCam.goal.yaw + way * t)) n++; return n; }, a = bad(d), b = a && Math.abs(other) < 4.7 ? bad(other) : 9;
-    if (a && b && V.wayT < FCAM_WAY_S && !(fcamBehindIt(V, exploreCam.goal.yaw) < Infinity)) return 0;
+    // (it waits only where it stands well: close up behind him at the storehouse's door it has to get away from there, by the better of the two ways)
+    if (a && b && V.wayT < FCAM_WAY_S && !(Math.min(V.wall || 99, V.reach || 99) < 0.6 * exploreCam.cur.dist) && !(fcamBehindIt(V, exploreCam.goal.yaw) < Infinity)) return 0;
     V.wayTo = Math.sign(b < a ? other : d);
   }
   return Math.sign(d) === V.wayTo ? d : other;

@@ -217,6 +217,9 @@ function laMakeRunningFountain(W, g, x, z, radius = 7.5, opts = {}) {
       });
     }
 
+// Tower B's height, one number (units over the street: 56 = 35 m today; the drawing A-401 says 415 m = 664). The penthouse,
+// its lift's ride and its views all follow it
+const LA_TOWER_B = { h: 56 };
 function* laBuildDowntown(W) {
       const M = laMaterials(), g = new THREE.Group();
       g.name = 'la-downtown';
@@ -225,7 +228,7 @@ function* laBuildDowntown(W) {
       const N = laLot('studioNorth') && { x0: S(1250, 0).x, x1: S(1590, 0).x, z0: S(0, 445).z, z1: S(0, 820).z };
       laToKerb(W, N);
       laBox(g, N.x1 - N.x0, 0.12, N.z1 - N.z0, pave, (N.x0 + N.x1) / 2, 0.06, (N.z0 + N.z1) / 2, { shadow: false });
-      [['towerA', 64, { glass: 0x8f9aa0, panel: 0x4a565e }], ['towerB', 56, { glass: 0x879a90, panel: 0x3f4f4a, through: 0.56 }], ['towerC', 44, { glass: 0xa39a8c, panel: 0x57504a, through: 0.5 }], ['towerD', 40, { glass: 0x949ea6, panel: 0x6c7276 }]].forEach(([k, h, c]) => { const L = laLot(k); laTower(g, W, L.x0, L.x1, L.z0, L.z1, h, c, { lobby: k === 'towerA' || k === 'towerB', penthouse: k === 'towerB', skyLounge: k === 'towerA' }); W.done[k] = true; });
+      [['towerA', 64, { glass: 0x8f9aa0, panel: 0x4a565e }], ['towerB', LA_TOWER_B.h, { glass: 0x879a90, panel: 0x3f4f4a, through: 0.56 }], ['towerC', 44, { glass: 0xa39a8c, panel: 0x57504a, through: 0.5 }], ['towerD', 40, { glass: 0x949ea6, panel: 0x6c7276 }]].forEach(([k, h, c]) => { const L = laLot(k); laTower(g, W, L.x0, L.x1, L.z0, L.z1, h, c, { lobby: k === 'towerA' || k === 'towerB', penthouse: k === 'towerB', skyLounge: k === 'towerA' }); W.done[k] = true; });
       yield;
       const fc = S(1430, 632);
       laMakeRunningFountain(W, g, fc.x, fc.z, 7.5, { tier: true });
@@ -270,7 +273,7 @@ function* laBuildDowntown(W) {
       yield;
       yield* laBuildSkyLounge(g, W, ta, 64);
       yield;
-      yield* laBuildPenthouse(g, W, laLot('towerB'), 56);
+      yield* laBuildPenthouse(g, W, laLot('towerB'), LA_TOWER_B.h);
       yield;
       laMergeStatic(g);   // (by this name: js/naturemodels.js adds its planters to 'la-downtown' as it is merged)
       W.group.add(g);

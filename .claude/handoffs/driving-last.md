@@ -20,5 +20,14 @@ Tools: driving-last/ (set S in run.sh, res.py and the paths first; tj.cjs is all
 ## Traps
 - `pgrep -f` finds its own shell. A cow in the pen is "ahead" of a vehicle that stops before the fence.
 - The farm save (fresh-eyes3b/farm.json) has the pet; the prepared state has none.
-## Next
-Points 4, 6 and the farm cart's bay (7) of the job; BUG-712's planner: js/farmshunt.js farmToolRouteBy (341.4,-22) to (364.1,-139.6) with the baler finds no way.
+## Next (for Driving #77; nothing of it begun in code)
+- a650eed is trial/update4c deda77c merged on top of READY A (b05f916): NOTHING was tested or played on it.
+0. FIRST (coordinator, 2026-12-30, before BUG-712; READY A b05f916 went to join #14):
+   a) trip:farm truck to anywhere: ours 371 s (362 alone), live 246 s. Lay live's way beside ours (where, metres, standing, turning). If ours is the lawful one by road and live's goes over grass or through something it stays, said with numbers. And a way that keeps clear of the tree: 2.1 s in the leaf cards at (-43,-11) (scatTree, one of those near (-41.3,-1.1) or (-46.6,3.0); vsRecsOver finds nothing there, so neither the planner nor the last check sees them); live 0. Not by cutting the tree.
+   b) a cow and a hen before a vehicle he drives: one play each (like mkdog.js).
+   c) q:plan, truck to (72,-60) at 215.1 s: a frame of 55 ms, 43 in keloLocomote and none in nextPathDirection: what it is, if quickly found, else noted.
+   The play with the pickup in Pass Road is good as it is.
+1. BUG-712's planner: js/farmshunt.js farmToolRouteBy from (341.4,-22) to (364.1,-139.6) with the round baler finds no way (32000 places looked at, dead end at (334,-134), told by join #13), though he drives that way out. Only read so far; `farmToolRoute.why` says where it stopped.
+2. Point 4 of the job, from .claude/handoffs/fresh-eyes5b/finds.md: tow truck to and fro and out, in, out (seed 23, 5798 to 5882); 38 s in the excavator that stands in its place (7718); grader "home", down, up, 85 m elsewhere (8870); grain truck turning in the ripe crop (7248); airplane in the air 2 s after it stood (6550).
+3. Point 6: farmBoard(excavator) false the first time beside the gate. Point 7: farm cart in the fence at (329,-88), 0.37 s (0.00 in this branch's 64 plays); the cow aboard against her own trailer.
+4. A play for the own machine that makes the way long (keepShift), and for a cow or hen before a driven vehicle.

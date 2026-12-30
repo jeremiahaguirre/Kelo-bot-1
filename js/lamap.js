@@ -15,7 +15,7 @@ const LA_RAIL_Y = 7.24;                  // rail top in the station: 4.5 m over 
 const LA_PLATFORM_Y = LA_RAIL_Y + 1.76;  // = 9.0, level with the footbridge's deck and the hall's mezzanine (js/labridge.js)
 const LA_HALL_Y = 0.3;                   // the hall's floor, a step up from the plaza
 // South of the platforms the line goes down 6 in 100 along z (5.8 along the curve), eased over 14 units, to the tunnel mouth and on inside it
-const LA_RAIL_FALL = { z: 184.66, k: 0.06, ease: 14 };
+const LA_RAIL_FALL = { z: 195.66, k: 0.06, ease: 14 };
 const LA_SEA_Y = -0.7;
 
 // Sheet pixels -> LA-local / world

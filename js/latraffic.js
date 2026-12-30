@@ -100,9 +100,11 @@ function laDriveLane(W, poly, kerbStart, kerbEnd, K = LA_DRIVE) {
       // round a loop twice meets each crossing twice
       const box = LA_ROAD_HALF + 2.3, cross = [];
       (W.streets.crossings || []).forEach(c => {
+        // (out of the station's taxi lane it waits short of the pavement it crosses, not across it: js/lastation.js laCourtLane)
+        const K = W.kuberLane, east = K && Math.abs(c.x + K.kerb - K.x) < 0.8 && (Math.abs(c.z - K.b) < 1.5 || Math.abs(c.z - K.a) < 1.5) ? K.kerb - K.road : box;
         let inside = true;
         for (let s = 0; s <= path.len; s += 0.5) {
-          const p = laPathAt(path, s, laDriveTmpA), now = Math.abs(p.x - c.x) < box && Math.abs(p.z - c.z) < box;
+          const p = laPathAt(path, s, laDriveTmpA), now = p.x - c.x < east && c.x - p.x < box && Math.abs(p.z - c.z) < box;
           if (now && !inside) {
             const q = laPathAt(path, Math.min(path.len, s + 1), laDriveTmpB);
             cross.push({ c, s, ns: Math.abs(q.z - p.z) > Math.abs(q.x - p.x), passed: false, committed: false, decided: false });

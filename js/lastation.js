@@ -8,15 +8,16 @@ const LA_HALL = {
   len: 51.2, bow: { cx: 15.3, a: 15.3, b: 14.2, z: 11.4 }, eave: 3.4, trellisEast: 41, roofSouth: 5.4,
   upperDoor: { z0: 1.6, z1: 6.6 }, wing: { z0: -23, z1: 0, x0: -3.6, x1: 14, glassX: 0.6 },
   canopy: { px: -6.4, posts: [-11.6, -4.2, 3.2, 9.8, 16.2] }, lean: { x: -2, z0: 26 }, back: { x: 23.5, z: 27.5 },
-  z0: -48.9, z1: 51.8, north: -72, sideNarrow: 37.4, narrowAt: 28, portal: 153.28, portalX: 72.39,
+  z0: -48.9, z1: 62.8, north: -72, sideNarrow: 37.4, narrowAt: 14, portal: 153.28, portalX: 72.39,
   tread: 0.448, risers: 32, ground: 0.15, landing: 2.4,
-  stairA: { x0: 31.2, x1: 34.8, z: 28 }, stairB: { x0: 20.4, x1: 24, z: 48 }, stairC: { x0: 26.6, x1: 30.2, z: -31.5, from: -28 },
-  lift: { x0: 22.8, x1: 26.2, z0: -31.5, z1: -28.1 },
+  stairA: { x0: 31.2, x1: 34.8, z: 14 }, stairB: { x0: 6.2, x1: 9.8, z: 59.2 }, stairC: { x0: 26.6, x1: 30.2, z: -31.5, from: -28 },
+  lift: { x0: 22.8, x1: 26.2, z0: -31.5, z1: -28.1 }, lift2: { x0: 51.9, x1: 55.1, z0: -5, z1: -1.8 },
   // the taxi lane before the plaza (sheet C-104: one way south) and what stands on the plaza
-  court: { west: -18.63, east: -13.03, rankEast: -9.03, back: -8.03, street: -25.03, in: -87.26, out: 56.84, r: 8.8, z0: -93.8, z1: 60, road: 0.06, top: 0.15, ramp: 1.2, cross: [-2.8, 2.8],
+  court: { west: -18.63, east: -13.03, rankEast: -9.03, back: -8.03, street: -25.03, in: -87.26, out: 56.84, r: 8.8, z0: -93.8, z1: 67, road: 0.06, top: 0.15, ramp: 1.2, cross: [-2.8, 2.8],
     taxis: [24, 33, 42], taxiX: -11, sign: { x: -8.4, z: 18.2 }, shelter: { x: -6.6, z: 33, w: 2.2, len: 8 }, board: { x: 18, z: 30.6 },
-    tables: [[3, 31.6], [9, 33], [14.6, 31.6], [-7.4, -29.6], [-7.4, -35.4], [-7.4, -41.2]], beds: [[25.2, 30.2, 22.6, 29], [18.8, 25.6, 38.4, 47]] },
-  stop: 7.5                                      // the train's middle when it stands: its nose shows south of the hall, as drawn
+    tables: [[3, 31.6], [9, 33], [14.6, 31.6], [-7.4, -29.6], [-7.4, -35.4], [-7.4, -41.2]], beds: [[25.2, 30.2, 22.6, 29], [-1.6, 4.4, 50, 58.6], [-5, 30, 63.6, 66.4]] },
+  palms: [[98, 40.6, 16], [90, 45.3, 21.5], [94, 50, 20], [88, 55.7, 23.5], [92, 58.6, 18]],     // x, z, how high (m): behind the line
+  stop: 20.8                                     // the train's middle when it stands: its nose at z 57, where the drawing has it
 };
 // The hall's south end is one great curve of glass (a half oval from the main post round to the platform): half the hall's width
 // at z (from its middle), and points along the curve, both `less` inside the glass
@@ -40,7 +41,7 @@ function laCourtY(x, z) {
 // the kerb he gets in and out at, the pavement's
 function laCourtLane() {
       const C = LA_HALL.court, at = laHallAt(), x = at.x0 + (C.west + C.east) / 2 + LA_LANE_INNER;
-      return { x, a: at.cz + C.in - LA_LANE_INNER, b: at.cz + C.out + LA_LANE_INNER, road: x - at.x0 - C.west, stop: at.cz + C.cross[0] - C.ramp - 6, z: at.cz };
+      return { x, kerb: x - laSheet(1620, 0).x, a: at.cz + C.in - LA_LANE_INNER, b: at.cz + C.out + LA_LANE_INNER, road: x - at.x0 - C.west, stop: at.cz + C.cross[0] - C.ramp - 6, z: at.cz };
     }
 function laStationModels() {
       if (laStationGlb.promise) return laStationGlb.promise;
@@ -81,15 +82,16 @@ function laStationMaterials(W) {
       const lamp = laPolNightMat(W, { color: 0xfff3da, emissive: 0xffd9a0, on: 1.7, day: 0.22 });
       const letters = laPolNightMat(W, { color: 0xfaf6ee, emissive: 0xfff0d6, on: 0.95, day: 0.06 });   // (one-sided: each of the two rows is seen from its own side)
       // (the lamps under the soffit light it after dark, and it the hall)
-      const soffit = laPolNightMat(W, { color: 0xc49a6c, emissive: 0xc98a4a, on: 0.26, day: 0.02, roughness: 0.62, metalness: 0 });
+      const soffit = laPolNightMat(W, { color: 0xc49a6c, emissive: 0xc98a4a, on: 0.26, day: 0.16, roughness: 0.62, metalness: 0 });
       const white = laPolNightMat(W, { color: 0xeeeae2, emissive: 0xffd9a8, on: 0.1, day: 0, roughness: 0.6, metalness: 0 });
       // (golden, as drawn: the panes themselves are tinted, and after dark the hall's lamps stand in them)
-      const glass = laPolNightMat(W, { color: 0xe0ab66, emissive: 0xffa445, on: 0.34, day: 0.05, roughness: 0.06, metalness: 0.25 });
+      const glass = laPolNightMat(W, { color: 0xf0c078, emissive: 0xffa445, on: 0.34, day: 0.3, roughness: 0.06, metalness: 0.25 });
       Object.assign(glass, { transparent: true, opacity: 0.44, depthWrite: false, side: THREE.DoubleSide, envMapIntensity: 1.2 });
       const m = {
-        steel: std(0x6c6a7e, 0.5, 0.12), mullion: std(0x4a4757, 0.5, 0.15), girder: std(0x6b5a86, 0.5, 0.1), roof: std(0xe4dfd6, 0.55, 0.05), joint: std(0xb3aea6, 0.7, 0),
+        steel: std(0x827f94, 0.5, 0.12), mullion: std(0x5d5969, 0.5, 0.15), girder: std(0x5d5791, 0.5, 0.1), roof: std(0xe4dfd6, 0.55, 0.05), joint: std(0xb3aea6, 0.7, 0),
         balustrade: std(0xa9d2d6, 0.05, 0.3, { transparent: true, opacity: 0.3, depthWrite: false, side: THREE.DoubleSide }),
-        lamp, letters, soffit, white, glass, stone: laFloor('concrete', { size: null, color: 0x8f8a82 }), concrete: laFloor('concrete', { size: null, color: 0xb3ada3 }), platform: laFloor('concrete', { size: null, color: 0xaaa69d }), yellow: M.yellow, rail: M.steel, wood: M.boardwalk, dark: M.dark,
+        clear: std(0xcfe0e4, 0.05, 0.1, { transparent: true, opacity: 0.16, depthWrite: false, side: THREE.DoubleSide }),   // (the footbridge's panes: the white wing is seen through them)
+        lamp, letters, soffit, white, glass, stone: laFloor('concrete', { size: null, color: 0x8f8a82 }), concrete: M.concrete, castwall: M.castWall, platform: laFloor('concrete', { size: null, color: 0xaaa69d }), yellow: M.yellow, rail: M.steel, wood: M.boardwalk, dark: M.dark,
         asphalt: M.asphalt, paint: M.paint, paving: M.paving, kerb: laFloor('concrete', { size: null, color: 0xb9b4aa }), cloth: std(0xefdcb6, 0.95, 0), soil: std(0x4c3a2a, 1, 0)
       };
       m.cloth.userData.finish = 'canvas'; m.soil.userData.finish = 'bark';
@@ -115,7 +117,7 @@ function laStationPlace(W, g, parts, at, skip) {
 
 // --- The hill the tunnel comes out of: its own mesh over the bore, up from the head wall and down to the plain ------------------
 function laTunnelHill(dx, d) {
-      const a = Math.abs(dx), side = Math.max(0, 1 - Math.max(0, a - 12) / 66), wall = a < 15 ? 11.3 : a < 33 ? 11.3 - (a - 15) / 18 * 10.2 : Math.max(-0.3, 1.1 - (a - 33) * 0.12);
+      const a = Math.abs(dx), side = Math.max(0, 1 - Math.max(0, a - 12) / 66), wall = a < 15 ? 11.96 : a < 33 ? 11.96 - (a - 15) / 18 * 10.86 : Math.max(-0.3, 1.1 - (a - 33) * 0.12);
       const s = k => { k = Math.max(0, Math.min(1, k)); return k * k * (3 - 2 * k); };
       const top = 19 * s(side) * (1 + 0.1 * Math.sin(dx * 0.09 + d * 0.05) + 0.06 * Math.sin(d * 0.11 - dx * 0.05)), k = s(d / 34);
       return (wall + (top - wall) * k) * s((235 - d) / 120) - 0.3 * s(d / 200);
@@ -166,7 +168,8 @@ function* laBuildStation(W) {
       yield;
       // the models (or, where they could not be fetched, plain shapes of the same size)
       const G = laStationGlb;
-      if (G.hall && G.line) { laStationPlace(W, g, G.hall, at); yield; laStationPlace(W, g, G.line, at); } else laStationPlain(W, g, at);
+      if (G.hall && G.line) { laStationPlace(W, g, G.hall, at); yield; laStationPlace(W, g, G.line, at, /^(cab|leaf)$/); } else laStationPlain(W, g, at);
+      if (G.line) laStationLifts(W, G.line, at);
       yield;
       laStationCourt(W, g, at);
       yield;
@@ -178,16 +181,16 @@ function* laBuildStation(W) {
       [-4.6, 4.6].forEach(d => laCyl(g, 0.2, 0.2, 0.16, warn, por.x + d, railP + 7.9, por.z - 0.88, 10, { rx: Math.PI / 2, shadow: false }));
       // --- paving: the plaza before and beside the hall, and the floor under the line
       const pave = (x0, x1, z0, z1, mat, y) => laBox(g, x1 - x0, y, z1 - z0, mat, (x0 + x1) / 2, y / 2, (z0 + z1) / 2, { shadow: false });
-      pave(X(H.court.back), X(31), Z(-H.len / 2 - 23.4), Z(60), M.paving, H.ground);
-      pave(X(31), X(82), Z(H.north), Z(60), laFloor('concrete', { size: null, color: 0xa29d94, stains: 0.4 }), 0.12);
+      pave(X(H.court.back), X(31), Z(-H.len / 2 - 23.4), Z(H.court.z1), M.paving, H.ground);
+      pave(X(31), X(82), Z(H.north), Z(H.court.z1), laFloor('concrete', { size: null, color: 0xa29d94, stains: 0.4 }), 0.12);
       // --- up on the platforms: benches, bins, the station's name, which track
       const side = { x0: at.x1, x1: ax - LA_CAR.w / 2 - 0.12 }, island = { x0: ax + LA_CAR.w / 2 + 0.12, x1: bx - LA_CAR.w / 2 - 0.12 }, tc = Z(H.stop);
       const n = { x: X(34.2), i: (island.x0 + island.x1) / 2 };
-      [[n.x, -40.6], [n.x, -2.4], [n.x, 16.8], [n.i, -34], [n.i, -10], [n.i, 14], [n.i, 38]].forEach(([x, z]) => {
+      [[n.x, -40.6], [n.x, -2.4], [n.x, -21.6], [n.i, -34], [n.i, -10], [n.i, 14], [n.i, 38], [n.i, 54]].forEach(([x, z]) => {
         laBox(g, 0.6, 0.08, 2.4, M.steel, x, PY + 0.69, Z(z)); laBox(g, 0.5, 0.65, 0.12, M.steel, x, PY + 0.33, Z(z)); laCyl(g, 0.4, 0.36, 1.5, M.steel, x, PY + 0.75, Z(z) + 2.2, 10);
       });
-      [[n.x, -12], [n.x, 7.2], [n.i, -18], [n.i, 8], [n.i, 32]].forEach(([x, z]) => sign('LA STATION', 4.4, 0.7, x, PY + 3.6, Z(z), Math.PI / 2, { bg: '#4b3a72' }));
-      sign('TRACK 1 · VALLEY', 4.2, 0.65, n.x + 0.6, PY + 4.3, tc, Math.PI / 2, { bg: '#0f172a', fg: '#fbbf24' });
+      [[n.x, -12], [n.x, 7.2], [n.i, -18], [n.i, 8], [n.i, 32], [n.i, 47]].forEach(([x, z]) => sign('LA STATION', 4.4, 0.7, x, PY + 3.6, Z(z), Math.PI / 2, { bg: '#4b3a72' }));
+      sign('TRACK 1 · VALLEY', 4.2, 0.65, n.x + 0.6, PY + 4.3, Z(-2.4), Math.PI / 2, { bg: '#0f172a', fg: '#fbbf24' });
       yield;
       // --- the hall inside: its floor, the gallery along the north wall from the mezzanine to the platform, the furniture
       const R = { x0: at.x0, x1: at.x1, z0: at.z0, z1: at.z1, cx: at.cx, cz: at.cz, H: 12.4 };
@@ -217,7 +220,7 @@ function* laBuildStation(W) {
       }
       // (no way for the walk map through what stands on the plaza: js/lacity.js)
       const B = (x0, x1, z0, z1) => (W.walkBlocks = W.walkBlocks || []).push({ x0: X(x0), x1: X(x1), z0: Z(z0), z1: Z(z1) });
-      B(H.wing.x0, H.wing.x1, -H.len / 2 - 23, -H.len / 2); B(H.stairB.x0, H.stairB.x1, 31.5, H.z1); B(H.lean.x - 1.2, H.lean.x + 1.2, H.lean.z0 - 1.2, H.lean.z0 + 2); H.canopy.posts.forEach(z => B(H.canopy.px - 1, H.canopy.px + 1, z - 0.8, z + 0.8));
+      B(H.wing.x0, H.wing.x1, -H.len / 2 - 23, -H.len / 2); B(H.stairB.x0, H.stairB.x1, 43.2, H.z1); B(H.stairA.x0, H.stairA.x1, H.narrowAt, 29.9); B(H.lean.x - 1.2, H.lean.x + 1.2, H.lean.z0 - 1.2, H.lean.z0 + 2); H.canopy.posts.forEach(z => B(H.canopy.px - 1, H.canopy.px + 1, z - 0.8, z + 0.8));
       // (the bent glass and its foot: a block for every bit of the curve, its two ends and the back column too)
       { const c = laHallBow(40); c.slice(1).forEach((p, i) => { const q = c[i]; B(Math.min(p.x, q.x) - 0.3, Math.max(p.x, q.x) + 0.3, Math.min(p.z, q.z) - 0.3, Math.max(p.z, q.z) + 0.3); }); B(H.back.x - 1, H.back.x + 1, H.back.z - 1, H.back.z + 1); }
       yield* laMergeStaticSteps(g);
@@ -243,6 +246,7 @@ function* laBuildStation(W) {
         toPlaza: [...gallery.slice().reverse(), ...climb.slice().reverse(), w(26.2, at.cz - 6, HY), w(8, at.cz, HY), w(0.6, at.cz, HY), w(-1, at.cz, HY), w(-2.4, at.cz, H.ground), street],
         fromPlaza: [w(-2.4, at.cz, H.ground), w(-1, at.cz, HY), w(8, at.cz, HY), ...ticketWay],
         toPlatform: [w(26.2, at.z0 + 5, HY), ...climb, ...gallery],
+        palms: H.palms.map(([x, z, high]) => ({ x: X(x), z: Z(z), high })),
         hall: { x0: at.x0, x1: at.x1, z0: at.z0, z1: at.z1, h: 12.4 }
       };
       // (js/roomsight.js: its north wall and its roof are solid, the other sides glass)
@@ -257,13 +261,54 @@ function laStationCourt(W, g, at) {
       [-1, 1].forEach(sd => { const sign = laPolSignNight(W, 'TAXI', 1.8, 0.65, { bg: '#facc15', fg: '#111827', on: 1.0, day: 0.1 }); sign.position.set(X(C.sign.x), 4.55, Z(C.sign.z) + sd * 0.13); sign.rotation.y = sd < 0 ? Math.PI : 0; g.add(sign); });
       const tables = C.tables.map(([x, z]) => ({ x: X(x), y: C.top, z: Z(z) })); laTables(g, 'cafe', tables);
       tables.forEach(t => [-1, 1].forEach(k => intChairLA(g, t.x, t.z + k * LA_TABLE.cafe.at, k < 0 ? 0 : Math.PI)));
+      // (the board by the tables says where things are, on both its leaves: 14.7 degrees back, as the model's)
+      const face = new THREE.MeshStandardMaterial({ map: laStationBoardPicture(), roughness: 0.9, metalness: 0 });
+      [-1, 1].forEach(s => { const q = new THREE.Mesh(new THREE.PlaneGeometry(0.88, 1.47), face); q.position.set(X(C.board.x + s * 0.368), C.top + 1.025, Z(C.board.z)); q.rotation.set(-0.2563, s * Math.PI / 2, 0, 'YXZ'); q.receiveShadow = true; g.add(q); });
       const leaf = new THREE.MeshStandardMaterial({ color: 0x5d8238, roughness: 0.9 }), trunk = new THREE.MeshStandardMaterial({ color: 0x6b4f3a, roughness: 0.92 });
       const tree = (x, z, k, i, y = 0.62) => laMakeOrganicTree(g, trunk, leaf, X(x), y, Z(z), k, i);
       tree(27, 24.8, 0.95, 3); tree(28.6, 27.6, 0.8, 5);
       const bush = (x, z, i) => { tree(x, z, 0.3, i, -0.25); tree(x + 0.7, z + 0.6, 0.24, i + 1, -0.15); };   // (their stems in the earth)
-      [[26, 23.6], [29.4, 23.4], [26.2, 27.6], [19.8, 39.6], [21.6, 40.8], [24.4, 39.8], [20, 42.8], [24.6, 43], [19.9, 45.8], [22.2, 45.6], [24.6, 46]].forEach(([x, z], i) => bush(x, z, i));
+      [[26, 23.6], [29.4, 23.4], [26.2, 27.6], [-0.4, 51.2], [1.4, 52.4], [3.2, 51.4], [-0.6, 54.4], [2.8, 54.8], [-0.4, 57.4], [1.4, 57], [3.2, 57.6], ...Array.from({ length: 12 }, (_, i) => [-3.6 + i * 2.95, 64.6 + (i % 2) * 0.7])].forEach(([x, z], i) => bush(x, z, i));
       C.beds.forEach(([x0, x1, z0, z1]) => B(x0 - 0.3, x1 + 0.3, z0 - 0.3, z1 + 0.3)); C.tables.forEach(([x, z]) => B(x - 1.2, x + 1.2, z - 1.7, z + 1.7));
       B(C.shelter.x - C.shelter.w / 2, C.shelter.x + C.shelter.w / 2, C.shelter.z - C.shelter.len / 2 - 0.3, C.shelter.z + C.shelter.len / 2 + 0.3); B(C.sign.x - 0.4, C.sign.x + 0.4, C.sign.z - 0.4, C.sign.z + 0.4); B(C.board.x - 0.9, C.board.x + 0.9, C.board.z - 0.8, C.board.z + 0.8);
+    }
+function laStationBoardPicture() {
+      const c = document.createElement('canvas'); c.width = 300; c.height = 500; const x = c.getContext('2d');
+      x.fillStyle = '#20261f'; x.fillRect(0, 0, 300, 500); x.strokeStyle = '#d9c9a0'; x.lineWidth = 5; x.strokeRect(12, 12, 276, 476);
+      x.textAlign = 'center'; x.fillStyle = '#f4ead2'; x.font = 'bold 42px Inter, Arial, sans-serif'; x.fillText('LA STATION', 150, 74); x.fillRect(60, 94, 180, 3);
+      [['Trains', 'up the stairs'], ['Tickets', 'in the hall'], ['Downtown', 'over the bridge'], ['Taxis', 'at the kerb']].forEach(([a, b], i) => { x.fillStyle = '#f2c46d'; x.font = 'bold 34px Inter, Arial, sans-serif'; x.fillText(a, 150, 152 + i * 88); x.fillStyle = '#f4ead2'; x.font = '26px Inter, Arial, sans-serif'; x.fillText(b, 150, 186 + i * 88); });
+      const t = new THREE.CanvasTexture(c); t.anisotropy = 4; if (typeof keloPictureTexture === 'function') keloPictureTexture(t);
+      return t;
+    }
+// --- The two lifts: they go up and down by themselves, wait at each floor with open doors. A round is 68 s: 22 s below, 2 s to
+// shut, 8 s up (5.5 m, 1 m/s at most), 2 s to open, the same again. y: 0 below to 1 above; low, high: how far each floor's doors stand open
+const LA_STATION_LIFT = { rest: 22, door: 2, ride: 8 };
+function laStationLiftAt(t) {
+      const L = LA_STATION_LIFT, half = L.rest + 2 * L.door + L.ride, u = ((t % (2 * half)) + 2 * half) % (2 * half), up = u < half, v = up ? u : u - half, s = k => { k = Math.max(0, Math.min(1, k)); return k * k * (3 - 2 * k); };
+      const k = s((v - L.rest - L.door) / L.ride), from = 1 - s((v - L.rest) / L.door), to = s((v - L.rest - L.door - L.ride) / L.door);
+      return { y: up ? k : 1 - k, low: up ? from : to, high: up ? to : from };
+    }
+function laStationLifts(W, parts, at) {
+      const M = laStationMaterials(W), H = LA_HALL, O = LA_ORIGIN, y0 = H.ground, y1 = LA_PLATFORM_Y, mid = l => ({ x: at.x0 + (l.x0 + l.x1) / 2, z: at.cz + (l.z0 + l.z1) / 2, door: at.cz + l.z1 + 0.06 });
+      const lifts = [H.lift, H.lift2].map(mid), m4 = new THREE.Matrix4(), c = new THREE.Vector3((lifts[0].x + lifts[1].x) / 2, 6, (lifts[0].z + lifts[1].z) / 2);
+      const make = (part, n) => parts.filter(q => q.part === part).map(q => {
+        const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(q.P), 3)); geo.setAttribute('normal', new THREE.BufferAttribute(new Float32Array(q.N), 3)); geo.setAttribute('uv', new THREE.BufferAttribute(new Float32Array(q.P.length / 3 * 2), 2));
+        const im = new THREE.InstancedMesh(geo, M[q.mat] || M.white, n); im.name = 'la-st-lift-' + part; im.receiveShadow = true; im.raycast = () => {}; im.userData.laKeep = true; im.userData.solidPass = 'a lift car and its doors inside the glass shaft, which is solid';
+        im.instanceMatrix.setUsage(THREE.DynamicDrawUsage); im.boundingSphere = new THREE.Sphere(c, 40); W.group.add(im); return im;
+      });
+      const cabs = make('cab', 2), leaves = make('leaf', 8);
+      let was = '';
+      const move = t => {
+        if (was && Math.hypot(camera.position.x - O.x - c.x, camera.position.z - O.z - c.z) > 220) return;
+        const q = lifts.map((l, i) => laStationLiftAt(t + i * 27)), now = q.map(p => p.y.toFixed(4) + p.low.toFixed(3) + p.high.toFixed(3)).join();
+        if (now === was) return; was = now;
+        lifts.forEach((l, i) => {
+          cabs.forEach(im => im.setMatrixAt(i, m4.makeTranslation(l.x, y0 + (y1 - y0) * q[i].y, l.z)));
+          [[y0, q[i].low], [y1, q[i].high]].forEach(([y, open], f) => [-1, 1].forEach((s, k) => leaves.forEach(im => im.setMatrixAt(i * 4 + f * 2 + k, m4.makeTranslation(l.x + s * (0.4 + 0.76 * open), y, l.door)))));
+        });
+        cabs.concat(leaves).forEach(im => { im.instanceMatrix.needsUpdate = true; });
+      };
+      move(0); W.ticks.push(move);
     }
 // A stair's way down, a point for every step (w: how deep its tread is): from its top riser at z, sd +1 going south, -1 north
 function laStationStairPoints(x, z, sd) {

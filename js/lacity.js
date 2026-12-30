@@ -245,6 +245,7 @@ function laBuildStreetTrees(W) {
         const a = laSheet(...d.a), b = laSheet(...d.b), l = Math.hypot(b.x - a.x, b.z - a.z), nx = -(b.z - a.z) / l, nz = (b.x - a.x) / l;
         for (let s = 8; s < l - 6; s += laM(10)) [-1, 1].forEach(sd => spots.push({ x: a.x + (b.x - a.x) * s / l + nx * sd * (H + 1.6), z: a.z + (b.z - a.z) * s / l + nz * sd * (H + 1.6), tall: 1.25 }));
       });
+      if (W.station && W.station.palms) spots.push(...W.station.palms);   // (five behind the raised line, as drawn: js/lastation.js)
       W.palmSpots = spots;
       W.lampSpots = lamps;
       laPalms(W, spots);
@@ -330,7 +331,7 @@ function laPalms(W, spots) {
       const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), s = new THREE.Vector3(), v = new THREE.Vector3(), up = new THREE.Vector3(0, 1, 0), tint = new THREE.Color();
       const crownTransforms = [];
       spots.forEach((sp, i) => {
-        const h = laM(15 + ((i * 37) % 8)) * (sp.tall || 1), y = laGroundLocal(sp.x, sp.z) + LA_CURB, lean = i * 1.7;
+        const h = laM(sp.high || 15 + ((i * 37) % 8)) * (sp.tall || 1), y = laGroundLocal(sp.x, sp.z) + LA_CURB, lean = i * 1.7;
         q.setFromAxisAngle(up, lean);
         m4.compose(v.set(sp.x, y, sp.z), q, s.set(1, h, 1)); trunks.setMatrixAt(i, m4);
         trunks.setColorAt(i, tint.setHSL(0.09 + ((i * 13) % 5) * 0.006, 0.08, 0.85 + ((i * 19) % 7) * 0.025));

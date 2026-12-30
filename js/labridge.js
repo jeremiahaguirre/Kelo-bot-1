@@ -55,7 +55,7 @@ function laBuildStationBridge(W) {
       const M = laMaterials(), g = new THREE.Group(), F = W.floors, hall = W.station.hall, PY = LA_HALL_Y;
       g.name = 'la-station-bridge';
       const B = laBridgePlan(hall, PY), { T, deck: D, S2, Yd, tread, stairW } = B;
-      const steel = M.steel, glass = M.glass, conc = laFloor('concrete', { size: null, color: 0xb4afa4 }), tile = laFloor('porcelain', { color: 0xc6c1b7 }, B.deck.x0, B.deck.z0 + 0.1), mezz = laFloor('marble', {}, B.M.x0, B.M.z0);
+      const steel = M.steel, glass = typeof laStationMaterials === 'function' ? laStationMaterials(W).clear : M.glass, conc = laFloor('concrete', { size: null, color: 0xb4afa4 }), tile = laFloor('porcelain', { color: 0xc6c1b7 }, B.deck.x0, B.deck.z0 + 0.1), mezz = laFloor('marble', {}, B.M.x0, B.M.z0);
       const floor = (w, d, x, y, z) => laBox(F, w, 0.1, d, M.proxy, x, y - 0.05, z, { shadow: false });
       const step = (x, z, y, wx, wz) => { laBox(g, wx, 0.08, wz, conc, x, y - 0.04, z); floor(wx, wz, x, y, z); };
       // --- the tower: columns at its corners to the ground, its flights, landings, handrails, glass sides ---

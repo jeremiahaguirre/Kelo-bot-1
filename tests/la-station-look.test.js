@@ -36,6 +36,15 @@ describe('LA Station', () => {
     const c = { LA_HALL: H }; vm.runInNewContext(src.match(/function laHallBow.*/)[0] + src.match(/function laHallHalf.*/)[0] + ';this.f = laHallBow; this.h = laHallHalf;', c);
     c.f(40).forEach(p => near(Math.abs(p.x - B.cx), c.h(p.z), 1e-6, 'the two say the same curve'));
   });
+  it('the train stands where the drawing has it, on straight and level track beside its platform', () => {
+    const L = plan.line, T = 2 * 35.8 + 0.8, nose = H.stop + T / 2; near(nose, 57, 0.1, 'its nose'); assert.ok(nose < H.z1 && nose < L.fallAt && H.stop - T / 2 > H.z0, 'the platform is longer than the train');
+    const m = rd('js/lamap.js'); near(+m.match(/LA_RAIL_FALL = \{ z: ([\d.]+)/)[1], L.fallAt + 131.26, 0.01, 'the fall begins where the model has it');
+  });
+  it('the lifts: from floor to floor at 1 m/s at most, no door open while the car moves', () => {
+    const c = {}; vm.runInNewContext(src.match(/const LA_STATION_LIFT = .*/)[0] + src.match(/function laStationLiftAt[\s\S]*?\n    \}/)[0] + ';this.f = laStationLiftAt;', c);
+    let was = c.f(0), low = 1, high = 0; for (let t = 0.1; t < 140; t += 0.1) { const q = c.f(t), v = Math.abs(q.y - was.y) * (9 - H.ground) / 1.6 / 0.1; assert.ok(v < 1.05, `${v} m/s`); if (v > 1e-6) assert.ok(q.low < 1e-6 && q.high < 1e-6, 'shut'); if (q.low > 1e-6) assert.equal(q.y, 0); if (q.high > 1e-6) assert.ok(q.y > 1 - 1e-9); low = Math.min(low, q.y); high = Math.max(high, q.y); was = q; }
+    assert.ok(low === 0 && high === 1); const b = glb('line'); near(b.cab__st_white.hi[1] - 0.16, 3.7, 0.01, 'car (inside, 2.3 m)');
+  });
   it('the taxi lane: 3.5 m wide, the rank 2.5 m for three taxis, level with the pavement where he crosses it', () => {
     const C = H.court, b = glb('court'); near((C.east - C.west) / 1.6, 3.5, 0.01, 'lane (m)'); near((C.rankEast - C.east) / 1.6, 2.5, 0.01, 'rank (m)'); assert.equal(C.taxis.length, 3); C.taxis.slice(1).forEach((z, i) => assert.ok(z - C.taxis[i] > 7.68 + 0.8, 'room between two taxis'));
     near(b.lane__st_asphalt.lo[1], C.road, 0.001, 'road'); near(b.paving__st_paving.hi[1], C.top, 0.001, 'plaza');

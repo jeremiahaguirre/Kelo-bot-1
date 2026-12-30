@@ -1032,7 +1032,7 @@ function* laBuildStageTwo(W, st, H) {
       yield;
       // moving / switching parts (kept apart from the merge): Fresnel lights + beams, dolly/tripod cameras, boom, clapperboard
       const lights = [], spotLights = [], lightMat = new THREE.MeshStandardMaterial({ color: 0xffffff, emissive: 0xfff4d6, emissiveIntensity: 0 });
-      [[-8, -9], [8, -9], [-6, -19], [7, -17]].forEach(([x, z], idx) => {
+      [[-8, -9], [8, -9], [-1.2, -20.6], [10.5, -13]].forEach(([x, z], idx) => {
         const s = new THREE.Group(); s.position.set(x, sh.F, z); s.userData.laKeep = true;
         // C-stand with 3 splayed legs and riser collars
         const standParts = [
@@ -1203,7 +1203,61 @@ function laDisposeObject(root) {
 // The set of the day on Stage 2 (and Museum clip playback): built for the shoot, fully disposed after
 // The set's light in a take: the wall behind him keeps its colour (at 90 and 45 it was white over most of its middle)
 const LA_FILM_LIGHT = { spot: 38, room: 26 };
+// The sets that are models (tools/blender/studio/set_*.py: metres, their origin the middle of the back wall's foot), each fetched when its shoot is
+// asked for and let go after the wrap. floor: what lies in it; via: the places he goes round the table by, to and from the middle mark (left, right);
+// hand: what he takes in a line (act -> its part, where its grip is, in the set); label: words on a thing (x, y, z, turn, width, height)
+const LA_SETS = {
+  kitchen: { file: 'set-kitchen.glb', floor: { w: 10, d: 4.5, look: { size: [0.4, 0.4], color: 0xcfc6b0, check: 0x7d9c98 } }, via: [[-1.5, -14.5], [2.6, -14.5]],
+    hand: { water: { part: 'Jug', at: [0.02, 0.82, 2.42] }, paint: { part: 'Spoon', at: [0.42, 0.724, 2.44] } }, label: [{ text: 'SUNNY CRUNCH', at: [0.708, 0.986, 2.636], ry: -0.12, w: 0.18, h: 0.038, bg: '#b02f25', fg: '#fff3cf' }] }
+};
+const laSetAsk = kind => (LA_SETS[kind] ? laLoadStudioGlb(LA_SETS[kind].file) : Promise.resolve(null));
+function laSetMade(stage, kind) {
+      const D = LA_SETS[kind], rec = D && laStudioGlbCache.get(D.file);
+      if (!rec || !rec.scene) return null;
+      const U = LA_U, g = new THREE.Group(), body = rec.scene.clone(true), mats = new Map(), hand = {};
+      g.name = 'film-set-' + kind;
+      const dress = m => {
+        if (mats.has(m.name)) return mats.get(m.name);
+        // (what is painted to be far off has its own light: a board behind a window)
+        const c = /glow/.test(m.name) ? new THREE.MeshBasicMaterial({ vertexColors: true, color: 0xd8d8d8 }) : m.clone();
+        c.userData = { laNoShare: true };
+        if (typeof matchRendererEncoding === 'function') matchRendererEncoding(c);
+        if (c.metalness > 0.3 && typeof materialReflections === 'function') { c.envMap = materialReflections(); c.envMapIntensity = 1; }
+        mats.set(m.name, c);
+        return c;
+      };
+      body.scale.setScalar(U);
+      body.traverse(o => { o.userData = { ...o.userData, laKeep: true, realModel: true }; if (!o.isMesh) return; const n = o.material.name; o.material = dress(o.material); o.castShadow = !laLowShadows() && !/glow|glass/.test(n); o.receiveShadow = true; o.userData.castLocked = true; });
+      g.add(body);
+      for (const act in D.hand || {}) { const h = D.hand[act], q = body.getObjectByName(h.part); if (!q) continue; q.removeFromParent(); const holder = new THREE.Group(); holder.add(q); q.scale.setScalar(U); holder.position.set(...h.at).multiplyScalar(U); holder.name = 'set-' + h.part; holder.userData.itemName = h.part.toLowerCase(); g.add(holder); hand[act] = holder; }
+      if (D.floor) { const f = floorMaterial('vinyl', { still: false, own: false, ...D.floor.look }); f.userData.laShared = true; laBox(g, D.floor.w * U, 0.02, D.floor.d * U, f, 0, 0.002, D.floor.d * U / 2, { shadow: false }).userData.laKeep = true; }
+      for (const l of D.label || []) { const q = laSignPlane(l.text, l.w * U, l.h * U, { bg: l.bg, fg: l.fg }); q.position.set(...l.at).multiplyScalar(U); q.rotation.y = l.ry || 0; g.add(q); }
+      g.position.set(0, stage.F, -17.5);
+      g.userData.hand = hand; g.userData.via = D.via;
+      stage.g.add(g);
+      laOnLayers(g);
+      return g;
+    }
+// Round what stands in the set: the places between where he is and mark i (to and from the middle one)
+function laSetVia(st, set, i) {
+      const V = set && set.userData.via, h = laHere();
+      if (!V || !h) return [];
+      const far = m => { const p = laShopToLocal(st, m.x, m.z); return Math.hypot(p.x - h.x, p.z - h.z); }, from = st.marks.reduce((b, m, k) => (far(m) < far(st.marks[b]) ? k : b), 0);
+      if (from === i || (from !== 1 && i !== 1)) return [];
+      const p = V[(from === 1 ? i : from) === 0 ? 0 : 1], q = laShopToLocal(st, p[0], p[1]);
+      return [{ x: q.x, z: q.z, y: LA_CURB + 0.05 }];
+    }
+// What the line needs, off the table into his hand, and back to its place after it. Gives back how it is put down
+async function laSetTake(set, act) {
+      const h = set && set.userData.hand && set.userData.hand[act];
+      if (!h || !h.visible || typeof setCarriedObject !== 'function') return null;
+      await laMakeupTake(h);
+      h.visible = false;
+      return async () => { const to = h.getWorldPosition(new THREE.Vector3()); try { await laMakeupPut(to); } finally { h.visible = true; } };
+    }
 function laStageSet(stage, kind) {
+      const made = laSetMade(stage, kind);
+      if (made) return made;
       const M = laMaterials(), g = new THREE.Group();
       const matCache = new Map();
       const col = (c, rough = 0.7, metal = 0) => {
@@ -1925,12 +1979,14 @@ async function laPrepareTake(take, R = null) {
 // One of his lines on its mark, said and acted, ms in all (the walk to it counted)
 async function laRunLine(R, k, ms) {
       const b = R.beats[k % R.beats.length], t0 = performance.now(), m = R.at(b.mark || 0), h = laHere();
-      if (Math.hypot(m.x - h.x, m.z - h.z) > 0.3) await laWalkLocal([m], 1.4);
+      if (Math.hypot(m.x - h.x, m.z - h.z) > 0.3) await laWalkLocal([...(R.via ? R.via(b.mark || 0) : []), m], 1.4);
       laFace(R.yaw + [0, 0.3, -0.3][k % 3]);
       state.speechBubble = `(running the line) ${String(b.line || b).slice(0, 80)}`;
+      const put = R.take && await R.take(b.act);
       if (b.act) indoorTrip.pose = () => keloAction(b.act);
       await laWait(Math.max(300, ms * 0.7 - (performance.now() - t0)));
       indoorTrip.pose = null;
+      if (put) await put();
       await laWait(Math.max(200, ms - (performance.now() - t0)));
     }
 function laRehearseView(R) {
@@ -1973,14 +2029,18 @@ async function laShoot(W, role) {
 
 // The shoot on Sound Stage 2
 async function laShootStage(W, role) {
+      const asked = laSetAsk(role.set).catch(() => null);
       const st = W.studio.stage, S = (x, z, y) => { const p = laShopToLocal(st, x, z); return { x: p.x, z: p.z, y: y !== undefined ? y : LA_CURB + 0.05 }; };
       const northLot = typeof laLot === 'function' ? laLot('studioNorth') : null;
       const here = typeof laHere === 'function' ? laHere() : null;
       const inStudioNorth = Boolean(northLot && here && here.x >= northLot.x0 && here.x <= northLot.x1 && here.z >= northLot.z0 && here.z <= northLot.z1);
       if (inStudioNorth && !(await laGoTo('studioGate', W, { walkOnly: true }))) return null;
       if (!(await laGoTo('stage2', W, inStudioNorth ? { walkOnly: true } : null))) return null;
-      laShowRoomOf(st, true);
+      // (the set stands, its shaders and pictures ready, before the door opens)
+      await Promise.race([asked, laWait(6000)]);
       const set = laStageSet(st, role.set);
+      if (set.userData.hand && typeof shaderWarmModel === 'function') { set.visible = false; await Promise.race([Promise.resolve(shaderWarmModel(set)).catch(() => null), laWait(4000)]); set.visible = true; }
+      laShowRoomOf(st, true);
       const camW = new THREE.Vector3(), lookAt = new THREE.Vector3(), backVec = new THREE.Vector3();
       const markW = i => S(st.marks[i].x, st.marks[i].z);
       const shot = (i, close) => {
@@ -2018,11 +2078,11 @@ async function laShootStage(W, role) {
         await laWalkLocal([S(7.0, 1.8, LA_CURB), S(7.0, -2.0), S(3.0, -6.5)]);
         state.moodTitle = `Shooting "${role.title}"`;
         for (let take = 1; take <= 3; take++) {
-          const lines = { at: markW, yaw: laShopYaw(st, 0), beats: role.beats, floor: LA_CURB + 0.05 };
+          const lines = { at: markW, yaw: laShopYaw(st, 0), beats: role.beats, floor: LA_CURB + 0.05, via: i => laSetVia(st, set, i), take: act => laSetTake(set, act) };
           if (!await laPrepareTake(take, lines)) return null;
           takes = take;
           await laCaption('Director: "Places, everyone!"', 2000);
-          await laWalkLocal([markW(0)], 1.5);
+          await laWalkLocal([...laSetVia(st, set, 0), markW(0)], 1.5);
           laFace(laShopYaw(st, 0));
           shot(0, false);
           await laCaption('Director: "Lights!"', 1400);
@@ -2037,7 +2097,8 @@ async function laShootStage(W, role) {
           await laCaption('Director: "…and ACTION!"', 1300);
           for (let i = 0; i < role.beats.length; i++) {
             const b = role.beats[i];
-            if (i > 0) { await laWalkLocal([markW(b.mark)], 1.6); laFace(laShopYaw(st, 0) + (i === 1 ? 0.35 : -0.3)); }
+            if (i > 0) { await laWalkLocal([...laSetVia(st, set, b.mark), markW(b.mark)], 1.6); laFace(laShopYaw(st, 0) + (i === 1 ? (set.userData.via ? 0 : 0.35) : -0.3)); }
+            const put = await laSetTake(set, b.act);
             const closeShot = (take === 3 && i === heroBeat) || (i === role.beats.length - 1 && take > 1);
             shot(b.mark, closeShot);
             indoorTrip.pose = () => keloAction(b.act);
@@ -2051,6 +2112,7 @@ async function laShootStage(W, role) {
               await laCaption(`Kelo-1: "${b.line}"`, 2800 + take * 200);
             }
             indoorTrip.pose = null;
+            if (put) await put();
             await laWait(300);
           }
           state.speechBubble = '';

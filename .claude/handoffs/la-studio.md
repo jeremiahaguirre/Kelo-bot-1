@@ -1,0 +1,15 @@
+# fix/la-studio (LA studio #1; go on as LA studio #2), from fix/la-days 4548f5ad. No pull request, no AI lines
+READY 1 = 6277442: the train's light alone (pair: la-studio/train-before-after.jpg). READY 2 is not reached: the sheet of three pairs for Jeremiah waits for the hall.
+| point | state |
+|---|---|
+| 0 train | done, seen at night, day, tunnel (High), night (Low) |
+| 1 kitchen | built and in the game: set-kitchen.glb, LA_SETS in js/lastudio.js; one shoot played (2 takes seen), 0 page errors |
+| 2 hall | NOT begun: only two lamps moved (one behind the window, one outside the right flat) |
+| 3 seven sets, 4 casting, costume, make-up | not begun, not looked at |
+How a set works: LA_SETS[kind] = file, floor, via (ways round what stands in it), hand (act -> part he takes and lays back), label. Fetched when the shoot is asked for, shaders made while it is hidden, then the room is shown, thrown away after the wrap; without the file the old boxes stand there. Colours sit at the corners, so a set is five meshes; matchRendererEncoding is needed or all is far too dark.
+Make one: PYTHONPATH=/usr/lib/python3/dist-packages blender -b -P tools/blender/studio/set_kitchen.py (Blender's python needs apt python3-numpy); look at it in seconds: set_shot.py. Helpers: tools/blender/studio/set_lib.py (flat with frame, brace, sandbag, cloth, turned things). tests/film-sets.test.js measures every entry of LA_SETS by itself.
+Look: la-studio/run.sh <out> take <name> 68 4 _site high 12 7 --big --from 44, SIZE=950x594; PRE="const ROLE='diner'; const ONLY=['table'];" (views: null = the player's, side, behind, hall, table). trainlook.js and ridehome.js for the train. A run that writes to an old folder leaves the old pictures in it.
+OPEN in the kitchen: the jug stays upright over the bowl, no milk is seen (pose waterPour, js/kelo-clips.js); how far his hand is from the grip NOT measured (Hands #7: new are the jug in 'water', the spoon in 'paint', the spoon not played); 'machine' (one scoop) and 'inspect' have nothing of their own; the cloth under the bowl looks dark; the cereal box half hides the jug from the right.
+NOT measured: frame time of the take, a frame over 30 ms when the set comes, Low, the third take and the still for the poster; live's save. laShotHidden asks rays of the set's 24 000 triangles: look there first if a frame is long. js/laclip.js (Museum clip) builds the set at once: it shows the old boxes unless the file is loaded already.
+Hall (stage units, door side z 0, set z -17.5 to -7, x -8 to 8; hall 52.8 x 60.3, 20 high; the grid at 16): his way is (7,-2), (3,-6.5), mark (-3.5,-11.5); camera A on its track (-2.5,-4.2 to -9.1), B (5.5,-7), slate walks (-4,-7.1) to (-0.9,-8.3), boom (-5.2,-8.6), director (-7.5,-5), monitors (-9.5,-3.6). New crew: laCrewFigure in laBuildStageTwo and swap() in js/lacrowd.js:246 (LA days' file: ask). laPersonHolds holds a slate only; the boom man's hands are empty.
+Mine and outside the repo: an empty file /la-days/run.sh in the old container, of no matter.

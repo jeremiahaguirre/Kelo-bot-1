@@ -130,18 +130,24 @@ function pushStandAt(M, P) {
       M.ax = undefined;
       pushSet(M, ax, az, P.ry, pushRestTilt(M, ax, az, P.ry));
     }
+// Its box as it stands with its grips over P ({ x, z, ry }), what lies on it too; null: its outline is not known
+function pushBoxAt(M, P) {
+      const boxes = typeof BUILDING_FOOTPRINTS !== 'undefined' ? BUILDING_FOOTPRINTS[M.tool.file] : null;
+      if (!boxes || !boxes.length) return null;
+      const b = boxes.reduce((u, q) => [Math.min(u[0], q[0]), Math.min(u[1], q[1]), Math.max(u[2], q[2]), Math.max(u[3], q[3])], [9, 9, -9, -9]);
+      if (M.goods) { const w = M.goods.w / 2; b[0] = Math.min(b[0], -w); b[2] = Math.max(b[2], w); b[3] = Math.max(b[3], heavyFront(M.goods) + M.goods.d); }
+      const cx = (b[0] + b[2]) / 2 * PUSH_U, cz = (b[1] + b[3]) / 2 * PUSH_U, c = Math.cos(P.ry), s = Math.sin(P.ry);
+      return obstacleBox(P.x + cx * c + cz * s, P.z - cx * s + cz * c, (b[2] - b[0]) / 2 * PUSH_U, (b[3] - b[1]) / 2 * PUSH_U, { rot: P.ry, pushTool: M.key });
+    }
 function pushObstacle(M, on) {
       if (M.obstacles.length) {
         worldObstacles = worldObstacles.filter(o => !M.obstacles.includes(o));
         obstacleVersion++;
         M.obstacles = [];
       }
-      const boxes = on && typeof BUILDING_FOOTPRINTS !== 'undefined' ? BUILDING_FOOTPRINTS[M.tool.file] : null;
-      if (!boxes || !boxes.length) return;
-      const b = boxes.reduce((u, q) => [Math.min(u[0], q[0]), Math.min(u[1], q[1]), Math.max(u[2], q[2]), Math.max(u[3], q[3])], [9, 9, -9, -9]);
-      if (M.goods) { const w = M.goods.w / 2; b[0] = Math.min(b[0], -w); b[2] = Math.max(b[2], w); b[3] = Math.max(b[3], heavyFront(M.goods) + M.goods.d); }
-      const P = pushSpotOf(M), cx = (b[0] + b[2]) / 2 * PUSH_U, cz = (b[1] + b[3]) / 2 * PUSH_U, c = Math.cos(M.ry), s = Math.sin(M.ry);
-      M.obstacles = [obstacleBox(P.x + cx * c + cz * s, P.z - cx * s + cz * c, (b[2] - b[0]) / 2 * PUSH_U, (b[3] - b[1]) / 2 * PUSH_U, { rot: M.ry, pushTool: M.key })];
+      const box = on ? pushBoxAt(M, { ...pushSpotOf(M), ry: M.ry }) : null;
+      if (!box) return;
+      M.obstacles = [box];
       addObstacle(M.obstacles);
     }
 function pushSync(key) {
@@ -336,14 +342,87 @@ async function pushWalk(x, z, ms = 240000) {
     }
 // The barrow emptied at the end of a road: left standing 2.6 units beside it, out of the way of the raking and packing
 // (off: how far from its middle. The sprayer left where the priming ended held the dump truck with the hot mix, BUG-572)
+// He chooses the place before he sets off: one the tool stands on with room, that he finds a way to with it, and that shuts nothing the job still needs. With the
+// LA Trade Counter on one side of the road's end and the barrow on the other he set off into the building, let the roller go 1.7 off the end, and it shut the end
+// for the barrow (BUG-742). Stopped on the way, he goes on to the next one with it.
+const PUSH_ASIDE = { ends: 2.9, line: 1.2, tools: 1, plans: 8, tries: 4 };
+function pushAsideSpots(e, off) {
+      const dx = e.toX - e.x, dz = e.toZ - e.z, len = Math.hypot(dx, dz) || 1, ux = dx / len, uz = dz / len;
+      // (t: along the road from its end, out over it when > 0; side: across it)
+      const at = (t, side) => ({ x: e.toX + ux * t - uz * side, z: e.toZ + uz * t + ux * side });
+      const near = [at(0, off), at(0, -off), ...(off > 5 ? [at(0, off * 1.5), at(0, -off * 1.5), at(0, off * 0.7), at(0, -off * 0.7)] : [])];
+      const back = Math.min(len, 6), more = [];
+      for (const k of [1, 1.5, 2, 3]) for (const [t, s] of [[0, k], [0, -k], [-back, k], [-back, -k], [k, 0], [k, k], [k, -k], [-len, k], [-len, -k], [-len - k * off, 0]]) more.push(at(t > 0 ? t * off : t, s * off));
+      return near.concat(more);
+    }
+// Standing there (its box) it leaves both ends of the road free to turn at, the line to walk along, and what else of his stands or lies about in his reach
+function pushAsideFree(e, off, box, M) {
+      const d = p => obstacleProbe(box, p.x, p.z).d, C = PUSH_ASIDE, ends = Math.min(C.ends, off - 0.1);
+      if (d(e) < ends || d({ x: e.toX, z: e.toZ }) < ends) return false;
+      const n = Math.max(1, Math.ceil(Math.hypot(e.toX - e.x, e.toZ - e.z) / 0.5));
+      for (let i = 0; i <= n; i++) if (d({ x: e.x + (e.toX - e.x) * i / n, z: e.z + (e.toZ - e.z) * i / n }) < C.line) return false;
+      for (const k in pushTools) { const q = pushTools[k]; if (q !== M && !q.held && q.group.visible && d(pushHoldSpot(q, 1.5)) < C.tools) return false; }
+      return typeof jobLaid === 'undefined' || !jobLaid.some(l => l.obj.parent && d(l.obj.position) < C.tools);
+    }
+// With it standing there: is there a way on foot from behind it to the road and to what he takes up next?
+function pushAsideOpen(e, box, P, M) {
+      const partial = currentPathPartial, version = obstacleVersion, list = worldObstacles, from = { x: P.x - Math.sin(P.ry) * 1.3, z: P.z - Math.cos(P.ry) * 1.3 };
+      // (of a long road only the piece he works on next: a runway's far end is 600 u off)
+      const L = Math.hypot(e.toX - e.x, e.toZ - e.z) || 1, k = Math.min(1, 12 / L), to = [{ x: e.toX - (e.toX - e.x) * k, z: e.toZ - (e.toZ - e.z) * k }, { x: e.toX, z: e.toZ }];
+      for (const k in pushTools) { const q = pushTools[k]; if (q !== M && !q.held && q.group.visible && Math.hypot(q.ax - e.toX, q.az - e.toZ) < 15) to.push(pushHoldSpot(q, 1.5)); }
+      worldObstacles = list.concat(box); obstacleVersion++;
+      try { return !pointBlocked(from.x, from.z, { x: 999, z: 999 }) && to.every(t => { currentPathPartial = false; findPath(from, t); return !currentPathPartial; }); } finally { worldObstacles = list; obstacleVersion = version; currentPathPartial = partial; }
+    }
+// The way to a place with what he holds, a few milliseconds a frame: where he and it stand at its end ({ x, z, h }), null: none
+async function pushAsideWay(M, spot, own = []) {
+      const p = state.botPos, plan = pushRoutePlan(M.tool, { x: p.x, z: p.z, h: keloMotion.heading }, spot, null, own);
+      for (;;) {
+        const t0 = performance.now(); let q;
+        do q = plan.next(); while (!q.done && performance.now() - t0 < PUSH_ROUTE.slice);
+        if (q.done) return q.value ? q.value.pop() : null;
+        await keloNextFrame();
+        if (pushHeld !== M) return null;
+      }
+    }
+async function pushAsideNext(e, off, tried) {
+      // (what is drawn where it stands is itself: seen before he took hold of it, and in the list till he moves. With that before it no way led anywhere)
+      const M = pushHeld, p = state.botPos, me = pushBoxAt(M, { ...pushSpotOf(M), ry: M.ry }), own = me ? worldObstacles.filter(o => o.drawn && obstacleProbe(me, o.x, o.z).d < 0.25) : [];
+      const room = pushRouteRoom(M.tool, { x: p.x, z: p.z, h: keloMotion.heading }, { x: 1e6, z: 1e6 }, own), dirs = Array.from({ length: 12 }, (_, i) => i * Math.PI / 6);
+      let plans = 0;
+      for (const S of pushAsideSpots(e, off)) {
+        if (tried.some(q => Math.hypot(q.x - S.x, q.z - S.z) < 0.5) || pointBlocked(S.x, S.z, { x: 999, z: 999 }) || !dirs.some(h => room(S.x, S.z, h))) continue;
+        if (++plans > PUSH_ASIDE.plans) break;
+        const end = await pushAsideWay(M, S, own);
+        if (pushHeld !== M) return null;
+        if (!end) { tried.push(S); continue; }
+        const P = { x: end.x + Math.sin(end.h) * M.tool.hold, z: end.z + Math.cos(end.h) * M.tool.hold, ry: end.h }, box = pushBoxAt(M, P);
+        if (!box || (pushAsideFree(e, off, box, M) && pushAsideOpen(e, box, P, M))) return S;
+        tried.push(S);
+      }
+      return null;
+    }
 async function pushAside(e, off = 2.6) {
-      if (!pushHeld) return;
-      const dx = e.toX - e.x, dz = e.toZ - e.z, len = Math.hypot(dx, dz) || 1, at = (side, k = 1) => [e.toX - dz / len * off * k * side, e.toZ + dx / len * off * k * side];
-      const [x, z] = [at(1), at(-1), ...(off > 5 ? [at(1, 1.5), at(-1, 1.5), at(1, 0.7), at(-1, 0.7)] : [])].find(p => !pointBlocked(p[0], p[1], { x: 999, z: 999 })) || at(1);
-      await pushWalk(x, z);
       const M = pushHeld;
+      if (!M) return;
+      state.targetPos = { x: state.botPos.x, z: state.botPos.z };
+      const tried = [];
+      let good = false;
+      for (let i = 0; i < PUSH_ASIDE.tries && !good && pushHeld === M; i++) {
+        const S = await pushAsideNext(e, off, tried);
+        if (!S) break;
+        tried.push(S);
+        await pushWalk(S.x, S.z);
+        if (pushHeld !== M) return;
+        const P = { ...pushSpotOf(M), ry: M.ry }, box = pushBoxAt(M, P);
+        good = !box || pushAsideFree(e, off, box, M);
+      }
+      if (pushHeld !== M) return;
+      // (nowhere about: home with it, where that is not half the valley away)
+      const H = PUSH_HOME[M.key];
+      if (!good && H && Math.hypot(H.x - state.botPos.x, H.z - state.botPos.z) < 120 && (await pushParkAt(H)) && pushHeld === M) { pushToolLetGo('home'); await pushStepBack(M); return; }
+      if (pushHeld !== M) return;
       pushToolLetGo();
-      if (M) await pushStepBack(M);
+      await pushStepBack(M);
     }
 // What he pushes and has left standing on the road's line (the roller, at the end of the building), wheeled off beside it before he works along
 // there: the barrow could not be tipped at that end, and the paving was given up (BUG-659)

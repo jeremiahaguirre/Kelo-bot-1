@@ -1710,8 +1710,16 @@ function drvPassCorner(p, me) {
     }
 // Each movement step: { rev, rateCap, creep, hold } for this vehicle, or null on foot / afloat / aloft
 const DRV_BESIDE = 1.2;
-function drvBeside(p, me) {
-      return typeof currentPath !== 'undefined' && !me.tracked && !me.artic && !manPoseGoal && !drvState.articFollow && !drvState.turnSpot && currentPath.length <= 1 && Math.hypot(state.targetPos.x - p.x, state.targetPos.z - p.z) < DRV_BESIDE;
+function drvBeside(p, me, noSpin = false) {   // (noSpin: a crawler with no room to turn to it)
+      return typeof currentPath !== 'undefined' && (noSpin || !me.tracked) && !me.artic && !manPoseGoal && !drvState.articFollow && !drvState.turnSpot && currentPath.length <= 1 && Math.hypot(state.targetPos.x - p.x, state.targetPos.z - p.z) < DRV_BESIDE;
+    }
+const DRV_SPIN_NEAR = 0.4;
+// Has it turned on this spot to the same place already, and came no nearer? Not again and again then
+function drvSpunHere(p, dist) {
+      const S = drvState, t = state.targetPos, K = S.spun;
+      if (K && K.ride === state.riding && Math.hypot(K.tx - t.x, K.tz - t.z) < 0.05 && dist > K.dist - 0.2 && performance.now() - K.at < 60000) return true;
+      S.spun = { ride: state.riding, tx: t.x, tz: t.z, dist, at: performance.now() };
+      return false;
     }
 function drvStep(m, err, p, dist, dt) {
       const me = drvRiding();
@@ -1758,7 +1766,10 @@ function drvStep(m, err, p, dist, dt) {
       const big = Math.abs(err) > 0.85;
       // (as good as standing, its place an arm's length beside it and no bay that asks for a heading: that is there. A loop was planned round
       // to it again and again, and the pickup crept and turned on the spot for up to 40 s, BUG-292)
-      if (big && !S.turning && m.speed < 0.5 && drvBeside(p, me)) {
+      // (a crawler turns to it on its tracks where its body has the room, and drives on to it. By a ditch, with no room to swing freely, there was no rule for it
+      // nearer than 2 u: the excavator crept beside its place, planned the same way every 1.4 s and gave the job up after 80 s, BUG-743)
+      if (big && !S.turning && me.tracked && m.speed < 0.5 && dist > DRV_SPIN_NEAR && dist <= 2 && !drvSpunHere(p, dist) && typeof manSpinTo === 'function' && manSpinTo(p, m.heading, m.heading + err, me)) return { rev: false, rateCap: 0, creep: 0, hold: true };
+      if (big && !S.turning && m.speed < 0.5 && drvBeside(p, me, Boolean(me.tracked))) {
         drvNote('near-enough', { d: +Math.hypot(state.targetPos.x - p.x, state.targetPos.z - p.z).toFixed(2), by: null });
         S.nearEnough = { id: state.riding, at: Date.now() }; state.targetPos = { x: p.x, z: p.z };
         return { rev: false, rateCap: 0, creep: 0, hold: true };

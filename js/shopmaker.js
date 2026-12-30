@@ -1009,9 +1009,9 @@ async function castYardReady(product, spot) {
       const w = Math.max(0.2, size.x), h = Math.max(0.05, size.y), d = Math.max(0.2, size.z), U = ITEM_LIFE_SCALE, y = getAnalyticalGroundHeight(spot.x, spot.z);
       const F = castFormModel(w, h, d), stand = { x: spot.x + (w / 2 + 0.42) * U, z: spot.z };
       F.group.position.set(spot.x, y, spot.z);
-      const by = new THREE.Group(), stack = [], at = { x: spot.x, z: spot.z - (d / 2 + 0.55) * U };
+      const by = new THREE.Group(), stack = [], at = { x: spot.x, z: spot.z - (d / 2 + 1.15) * U };   // (room to stand between them)
       by.position.set(at.x, getAnalyticalGroundHeight(at.x, at.z), at.z); by.scale.setScalar(U);
-      F.sides.forEach((s, i) => { const p = s.children[0].clone(); p.position.set(0, 0.095 * (3 - i) + 0.002, 0.2); p.rotation.x = -Math.PI / 2; const lie = new THREE.Group(); lie.add(p); by.add(lie); stack.push(lie); });
+      CAST_ORDER.map(k => F.sides[k]).forEach((s, i) => { const p = s.children[0].clone(); p.position.set(0, 0.095 * (3 - i) + 0.002, 0.2); p.rotation.x = -Math.PI / 2; const lie = new THREE.Group(); lie.add(p); by.add(lie); stack.push(lie); });
       const barrow = lifeSize(buildItemModel3D('A wheelbarrow', { label: false }), 3), bx = stand.x, bz = stand.z + 0.95 * U, heap = castPart('heap');
       barrow.position.set(bx, getAnalyticalGroundHeight(bx, bz), bz); barrow.rotation.y = Math.PI / 2;
       if (heap) { heap.scale.setScalar(U); heap.position.set(bx, barrow.position.y + 0.50 * U, bz); heap.rotation.y = Math.PI / 2; heap.visible = false; }
@@ -1028,14 +1028,24 @@ if (typeof perfEvery === 'function') perfEvery(5000, () => {
   if (castYard && castYard.over && [camera, keloGroup].every(o => Math.hypot(o.position.x - castYard.spot.x, o.position.z - castYard.spot.z) > 22)) castYardClear();
 });
 // He sets the form: one side after the other off the stack to its place, on his knees, then checks that it is level
+// (he took them from where he knelt, over a metre off: each slid to him and stood up on the way. He walks to the stack and round the form, the side by the barrow last)
+const CAST_ORDER = [0, 3, 2, 1];
 async function castSetForm(Y, ms) {
+      const U = ITEM_LIFE_SCALE, X = Y.w / 2 + 0.42, Z = Y.d / 2 + 0.45, title = state.moodTitle, says = state.speechBubble;
+      const go = async (way, look) => {
+        for (const [x, z] of way) { const p = { x: Y.spot.x + x * U, z: Y.spot.z + z * U }; if (Math.hypot(p.x - state.botPos.x, p.z - state.botPos.z) > 0.15 && !(await walkThere(p, 'the form'))) break; }
+        state.moodTitle = title; state.speechBubble = says; state.botRotY = Math.atan2(look.x - state.botPos.x, look.z - state.botPos.z); await wait(500);
+      };
+      const round = [[[-X, -Z], [-X, Z], [0, Z]], [[-X, -Z], [-X, 0]], [], [[X, -Z], [X, 0]]], back = [[], [[X, -Z], [0, -Z]], [[-X, Z], [-X, -Z], [0, -Z]], [[-X, -Z], [0, -Z]]];
       const n = Y.stack.length, step = Math.min(14000, ms / (n + 1)), t0 = Date.now(), wait = t => new Promise(r => setTimeout(r, t));
       for (let i = 0; i < n; i++) {
-        const lie = Y.stack[i], side = Y.F.sides[i], copy = new THREE.Group(), p = lie.children[0].clone();
+        const lie = Y.stack[i], side = Y.F.sides[CAST_ORDER[i]], copy = new THREE.Group(), p = lie.children[0].clone();
         p.position.set(0, 0, 0); copy.add(p); copy.scale.setScalar(ITEM_LIFE_SCALE * 0.9999); copy.userData.itemName = 'A form side';
         keloDoing(null);
-        setCarriedObject(copy, 0, { from: lie }); lie.visible = false;
-        await wait(2600);
+        await go(back[i ? i === 3 ? 0 : i + 1 : 1], new THREE.Box3().setFromObject(lie).getCenter(new THREE.Vector3()));
+        setCarriedObject(copy, 0, { from: lie.children[0], turned: true });
+        await keloHandoffSettled(); lie.visible = false; await wait(300);
+        await go(round[i], side.getWorldPosition(new THREE.Vector3()));
         let there = false;
         setCarriedObject(null, 0, { to: side.getWorldPosition(new THREE.Vector3()), placed: o => { there = true; if (o && o.parent) o.parent.remove(o); side.visible = true; } });
         for (let k = 0; k < 40 && !there; k++) await wait(100);

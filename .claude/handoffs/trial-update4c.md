@@ -7,6 +7,8 @@ Checker still 917c48a7ba, and it HAS c303b810d in it (the combine's spout as it 
 ## Tested
 - a7a4090: full npm test 5812 of 5812 (1039 s), both builds, smoke 0, live's six saves nothing lost, 0 page errors, 11 of 11 machines clear.
 - 5d8a4a8: 617 of 617 affected files (base f4a9931), the same others.
+- 3d84f17 (camera 875ef4650, BUG-712, packing shed): 98 of 98 affected files (base 5d8a4a8), both builds, smoke 0; live's saves still running as this was pushed.
+- 7e50a62 (the letter, below) and later: NOT through the gates yet as this was pushed.
 ## Played
 - a7a4090 (plays.sh, faw10.sh): lane true 1339 s (live 1832); west.json 4 of 4, low-loader too; KX308 there, and round:KX308 out 83 s, home 77 s; six pockets as designed, q:fuelless for the first time; farm rounds 15 of 21 true (disc, drill, sprayer, tedder, rake stay on the farm on purpose; the baler: BUG-712); find-a-way's ten as designed, let out 0. Vehicles touch 0 s, LET THROUGH 0.
 - 5d8a4a8 (after.sh, mail10.js): three parcels, one not to be opened; ten at once.
@@ -15,6 +17,8 @@ Checker still 917c48a7ba, and it HAS c303b810d in it (the combine's spout as it 
 Came with whole-roads2 (baler.sh on 4a44fc980 true, on 642befd6c false): js/farmland.js farmYardLeg took every tool to its own place before the tractor's bay. From the gate the planner (js/farmshunt.js farmToolRouteBy, (341.4,-22) to (364.1,-139.6)) finds none, 32000 looks, held in a dead end at (334,-134); the valley's driving goes on without a plan and now and then wedges at (369,-33). Now a big tractor puts its tool back first only where a way is found (farmToolHomeWay), else into its bay with it on; the small one always (hay wagon). bdbg.js logs every drive of the putting back. The planner's own weakness is OPEN (Driving).
 ## The packing shed: cured (2972cd7)
 farmPack.boxes was the lens' rooms and the egg cartons' drawing: with the lens first the shed's update failed in every frame. The rooms are farmPack.rooms now.
+## The last letter of his mail: cured (7e50a62)
+With a letter in his hand after the mail he did not fetch what he had laid by the table: it lay there for good and a second one came into his hands out of the air (ten parcels, mail10.js). js/jobtools.js jobPocketFor, asked in js/storehouse.js putAwayItems: the letter into his pocket first.
 ## Not mine any more: Update 4 proof #1 (fix/update4-proof)
 Frame times beside live, the half-done save from live (half.js), the trial of final.sh, the 85 road entries. final.sh and count.cjs (from fix/live-count, with let.py for the new build) were NEVER run here.
 ## Traps

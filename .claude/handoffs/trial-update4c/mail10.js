@@ -7,7 +7,7 @@ module.exports = { 'm:ten': { run: `(async () => {
   const r = await pickUpMail(); N.push('picked up ' + r + ' at ' + sec() + ' s, left in the post ' + state.mailbox.length + ', lying ' + jobLaid.filter(l => l.obj.parent).map(l => l.name + ' ' + l.obj.position.x.toFixed(1) + ',' + l.obj.position.z.toFixed(1)).join(' / '));
   N.push('in hand then ' + (carriedObject && carriedObject.userData.itemName || 'nothing')); let n = 0; for (let i = 0; i < 420; i++) { await wait(1000); if (keloIsFree() && !state.unstoredItems.length && !jobLaid.some(l => l.obj.parent)) { if (++n > 8) break; } else n = 0; }
   clearInterval(I); N.push('over at ' + sec() + ' s, unstored ' + state.unstoredItems.length + ', still lying ' + jobLaid.filter(l => l.obj.parent).map(l => l.name + ' ' + l.obj.position.x.toFixed(1) + ',' + l.obj.position.z.toFixed(1)).join('/') + ', most at once ' + most + ', shrunk ' + keloHand.shrunk + ', in hand ' + (carriedObject && carriedObject.userData.itemName || 'nothing'));
-  return (r === true && !state.mailbox.length && !state.unstoredItems.length && !keloHand.shrunk) + ' ' + N.join(' ;;; '); })()` },
+  return (r === true && !state.mailbox.length && !state.unstoredItems.length && !keloHand.shrunk && !jobLaid.some(l => l.obj.parent)) + ' ' + N.join(' ;;; '); })()` },
  // m:three: the first of three will not open: it stays in the post, the other two are opened, and nothing vanishes out of his hands
  'm:three': { run: `(async () => {
   const T = window.__clock, t0 = T.now, sec = () => Math.round((T.now - t0) / 1000), N = [];

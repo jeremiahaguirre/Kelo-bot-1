@@ -127,3 +127,11 @@ test('chat: a chip is done when the action ran (digAt found/dug), blocked on a r
   assert.deepEqual(final, ['done', 'done', 'done', 'done', 'blocked', 'blocked', 'blocked', 'blocked', 'blocked']);
   assert.match(statuses.filter(x => x[0] === 'blocked')[0][1], /busy/);
 });
+
+test('chat: something to do in his penthouse is an ask, a question about it or a remark is not', async () => {
+  const c = loadConversation(); let wish = null; c.penthouseOwned = () => true; c.laPhWish = t => (wish = t); c.window = {}; c.laTripStart = why => (c.trip = why, true);
+  for (const m of ['Play the piano in your penthouse!', 'Kelo, can you watch a film in the penthouse?', 'please go up to your helipad', 'You should read a book in the penthouse library']) { const a = c.parseChatActionRequest(m); assert.ok(a && /penthouse/.test(a.reply), m); }
+  for (const m of ['Is there a piano in your penthouse?', 'I like the piano in your penthouse', "Don't play the piano in the penthouse", 'The view from the helipad is great', 'play the piano']) { const a = c.parseChatActionRequest(m); assert.ok(!a || !/up in my penthouse/.test(a.reply), m); }
+  assert.equal(await c.parseChatActionRequest('play the piano in your penthouse').run(), true); assert.match(wish, /piano/); assert.equal(c.window._laWantActivity, 'downtown:penthouse');
+  c.penthouseOwned = () => false; assert.match(c.parseChatActionRequest('play the piano in your penthouse').reply, /isn't mine yet/);
+});

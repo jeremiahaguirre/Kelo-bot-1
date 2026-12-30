@@ -398,6 +398,22 @@ function chatLifeAsk(s) {
     }
 // Out in LA the word means the one on his penthouse (js/lahelitrip.js), never the one at home
 function chatLaHeli(raw) { return /\b(helicopter|heli|chopper)\b/i.test(raw) && typeof laHeliAsk === 'function' && Boolean(chatLaAway()); }
+// "play the piano in your penthouse", "can you watch a film in the penthouse?", "go up to your helipad": the next time he is up there he does that first
+// (js/lapenthouseuse.js laPhWish). A question about it, or a remark, is not an ask.
+const CHAT_PENTHOUSE_DO = /^(go|play|sit|eat|dine|have|wipe|clean|watch|lie|relax|rest|write|work|wash|do|turn|get|read|look|smooth|make|check|use|take|enjoy|visit|try|see)\b/;
+const CHAT_PENTHOUSE_WHAT = /\b(piano|hearth|fireplace|dine|dining|dinner|bar|family lounge|spa|sauna|study|desk|scullery|dishes|wash(ing)? up|wine|library|read|gallery|paintings?|media room|cinema|movie|film|guest|wardrobe|dressing|bath|bathroom|telescope|switchboard|shade|helipad)\b/;
+function chatPenthouseAsk(raw) {
+      const t = String(raw || '').trim().toLowerCase().replace(/^(hey|hi|ok(ay)?|so|now)[,!.]?\s+/, '').replace(/^kelo(-?1)?[,:!]?\s+/, ''), q = t.endsWith('?');
+      if (!/\b(penthouse|helipad)\b/.test(t) || !CHAT_PENTHOUSE_WHAT.test(t) || CHAT_NEGATION.test(t) || CHAT_NOT_NOW.test(t)) return null;
+      const m = t.match(/^(?:please\s+)?(?:(?:can|could|will|would) you\s+(?:please\s+)?|why don'?t you\s+|you should\s+|i want you to\s+|i(?:'d| would) like you to\s+)?(.*?)[?!.]*$/), s = m ? m[1] : t;
+      if (!CHAT_PENTHOUSE_DO.test(s) || (q && s === t.replace(/[?!.]+$/, ''))) return null;
+      if (!(typeof penthouseOwned === 'function' && penthouseOwned())) return { label: 'About the penthouse', now: true, reply: "That penthouse isn't mine yet. I'm saving up for it!", run: () => false };
+      const away = chatLaAway(), wish = async () => { if (typeof ensureLaLoaded === 'function') await ensureLaLoaded(); return typeof laPhWish === 'function' && laPhWish(s); };
+      if (away === 'leaving') return chatLaLeaving();
+      if (away) { const w = chatLaWant('downtown:penthouse', 'Something in his penthouse', "I'll do that up in my penthouse next!"); return { ...w, run: async () => { await wish(); return w.run(); } }; }
+      return { label: 'Taking the train to his penthouse', reply: "I'll take the train to LA and do that up in my penthouse!", run: async () => { await wish(); if (typeof window !== 'undefined') window._laWantActivity = 'downtown:penthouse'; return typeof laTripStart === 'function' ? laTripStart('Asked in Chat') : false; } };
+    }
+
 function parseChatActionRequest(message) {
       const raw = String(message || '').trim();
       if (!raw) return null;
@@ -410,6 +426,8 @@ function parseChatActionRequest(message) {
       if (heli) return { label: 'A flight over LA', now: true, reply: heli.reply, run: heli.run };
       const kuber = chatKuberAsk(raw);
       if (kuber) return kuber;
+      const high = chatPenthouseAsk(raw);
+      if (high) return high;
       const s = chatRequestCommand(raw);
       if (!s) return null;
       // "jump": a real jump (js/motion.js keloJumpAsk), at home or in LA, a hop forward if the ground ahead is clear

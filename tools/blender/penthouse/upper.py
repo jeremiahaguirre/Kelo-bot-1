@@ -2,7 +2,7 @@
 # the core, media room, two guest suites with their baths, master bedroom, dressing room, marble bath, private lounge.
 #   PYTHONPATH=<numpy> blender -b --python tools/blender/penthouse/upper.py   (LOOK=<dir>: pictures)
 # Original work, CC0. Places: .claude/plans/la-penthouse-upstairs.md. Metres in the P-frame, everything here stands on the upper floor (+3.8). Node: wing
-import os, sys, math
+import os, sys, math, random
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from furn import *
 import furn
@@ -43,6 +43,18 @@ console(24.04, 10.9, R(-90), 1.2); art(21.4, 13.83, 0, .7, 1.0, 'art2', 1.65); a
 bench(29.2, 14.65, R(-90), 1.0, 'linen'); plant(28.6, 14.25, 1.3); plant(15.5, 13.6, 1.4)
 club(15.65, 11.3, R(75)); club(15.65, 12.5, R(105)); stoolround(15.55, 11.9, .2, .5)
 spots([(15.6 + i * 1.6, 7.45) for i in range(6)] + [(15.8 + i * 1.7, 14.6) for i in range(8)] + [(16.6, 9.4), (16.6, 11.2), (16.6, 12.9), (23.7, 9.6), (23.7, 11.8)])
+def popcorn(x, z, y=.87):
+    """A small popcorn machine, 0.42 wide and 0.62 high: red base and roof, brass posts, glass all round, the kettle on its bar, popcorn in the tray."""
+    box(x - .21, x + .21, y, y + .1, z - .17, z + .17, 'padred'); box(x - .21, x + .21, y + .5, y + .58, z - .17, z + .17, 'padred'); box(x - .17, x + .17, y + .58, y + .62, z - .13, z + .13, 'padred')
+    box(x - .1, x + .1, y + .03, y + .07, z - .176, z - .17, 'black'); [cyl(W_, .012, F + y + .03, F + y + .055, x + .14 + a, z - .176, 'brass', 8) for a in (0, .035)]
+    for a in (-1, 1):
+        for b in (-1, 1): cyl(W_, .009, F + y + .1, F + y + .5, x + a * .198, z + b * .158, 'brass', 8)
+        slab(W_, x + a * .198 - .002, x + a * .198 + .002, F + y + .1, F + y + .5, z - .15, z + .15, 'greyglass'); slab(W_, x - .19, x + .19, F + y + .1, F + y + .5, z + a * .158 - .002, z + a * .158 + .002, 'greyglass')
+    turned(W_, ((.05, F + y + .33), (.065, F + y + .35), (.07, F + y + .43), (.02, F + y + .45), (.012, F + y + .5)), x + .03, z, 'steel', 18)
+    rn = random.Random(4)
+    for i in range(150):
+        u, v = rn.uniform(-1, 1), rn.uniform(-1, 1); h = (1 - .55 * abs(u)) * (1 - .3 * abs(v)) * .15 * rn.uniform(.35, 1); r = .013
+        mesh(W_, [(x + u * .175 + a * r, F + y + .105 + h + b * r, z + v * .135 + c * r) for a, b, c in ((1, 0, 0), (-1, 0, 0), (0, 1, 0), (0, -1, 0), (0, 0, 1), (0, 0, -1))], [(0, 2, 4), (4, 2, 1), (1, 2, 5), (5, 2, 0), (0, 4, 3), (4, 1, 3), (1, 5, 3), (5, 0, 3)], 'bookcream')
 # --- the media room: the screen on the west wall, two rows of deep seats, felt panels, wall lamps ---
 box(15.05, 15.2, 0, 3.4, .35, 6.42, 'walnut'); box(15.2, 15.24, .75, 2.65, 1.65, 5.03, 'black'); box(15.24, 15.243, .79, 2.61, 1.69, 4.99, 'screen')
 box(15.2, 15.62, .12, .5, 1.3, 5.4, 'walnut'); box(15.62, 15.635, .14, .48, 1.32, 5.38, 'black')
@@ -58,7 +70,7 @@ for a, b in ((.36, 4.86),):
 for x, z, w in ((16.0, 6.4, 180), (18.2, 6.4, 180), (19.4, 6.4, 180)):
     with Put(x, F, z, R(w)): slab(W_, -.05, .05, 1.55, 1.95, 0, .04, 'bronze'); slab(W_, -.035, .035, 1.58, 1.92, .04, .1, 'shade')
 box(17.6, 20.3, 0, .84, 6.08, 6.42, 'walnut'); box(17.58, 20.32, .84, .87, 6.05, 6.43, 'arabescato')   # a low bar along the wall: popcorn, glasses
-[slab(W_, 17.8 + i * .13, 17.86 + i * .13, F + .87, F + .99, 6.2, 6.26, 'greyglass') for i in range(5)]; box(18.9, 19.3, .87, 1.4, 6.12, 6.4, 'padred'); box(18.93, 19.27, .97, 1.3, 6.1, 6.12, 'greyglass')
+[slab(W_, 17.8 + i * .13, 17.86 + i * .13, F + .87, F + .99, 6.2, 6.26, 'greyglass') for i in range(5)]; popcorn(19.1, 6.25)
 spots([(16.4, 1.2), (16.4, 5.4), (18.6, 1.2), (18.6, 5.4)])
 drape('x', .42, 15.3, 18.0); drape('x', .42, 18.9, 20.35); pole('x', .42, 15.2, 20.4)
 # --- guest suite 1 and its bath ---
@@ -68,14 +80,14 @@ drape('x', .42, 20.6, 21.3); drape('x', .42, 23.0, 23.7); plant(25.15, 5.95, 1.2
 def bathroom(x0, x1, z0, z1):
     box(x0, x1, .001, .012, z0, z1, 'castfloor')
 bathroom(25.72, 29.7, .3, 6.44); shower(27.9, 29.6, 4.6, 6.44, ('x0', 'z0'), ('x0', 4.7, 5.5)); showerhead(29.0, 6.44, math.pi)
-box(25.72, 29.7, .012, 2.4, 6.425, 6.44, 'arabescato')
+box(25.72, 29.7, .012, 2.4, 6.425, 6.44, 'viola')
 basin(27.2, 6.42, math.pi, 1.2, 1); toilet(25.72, 2.3, R(90)); tub(28.3, 1.35, 0); towels(25.72, 3.6, R(90)); plant(26.2, .8, 1.0); spots([(27.0, 5.2), (28.8, 5.5), (27.0, 2.4), (28.6, 2.0)]); shade('x', .24, 25.8, 29.6, 1.3)
 # --- guest suite 2: its chairs at the east glass, the bath behind ---
 
 bed(26.0, 6.58, 0, 1.8, throw='navy'); box(24.4, 27.6, 0, 2.6, 6.56, 6.58, 'walnut'); nightstand(24.7, 6.6, 0); nightstand(27.3, 6.6, 0); art(26.0, 6.6, 0, 1.4, .8, 'art3', 1.85); rug(24.6, 27.4, 7.4, 9.9, 'rug')
 wardrobe(25.5, 11.22, math.pi, 1.9, 2.4, False); club(28.6, 8.3, R(-60)); club(28.6, 10.2, R(-115)); stoolround(28.85, 9.25); lampstand(29.3, 7.1); art(24.17, 9.7, R(90), 1.0, 1.3, 'art4'); plant(29.2, 11.0, 1.2)
 drape('z', 29.5, 6.7, 7.4); drape('z', 29.5, 10.5, 11.2); spots([(25.0, 7.6), (28.0, 7.6), (25.4, 9.9), (28.0, 9.9)])
-bathroom(24.16, 29.7, 11.36, 13.8); basin(25.6, 13.79, math.pi, 1.2, 1); toilet(24.8, 11.37, 0); shower(27.9, 29.6, 12.5, 13.8, ('x0', 'z0'), ('z0', 28.1, 28.9)); showerhead(29.0, 13.8, math.pi); box(24.16, 29.7, .012, 2.4, 13.785, 13.8, 'arabescato'); towels(26.5, 11.37, 0, .5); spots([(25.4, 12.6), (27.2, 12.4), (28.8, 13.0)]); shade('z', 29.6, 11.4, 13.8, 1.3)
+bathroom(24.16, 29.7, 11.36, 13.8); basin(25.6, 13.79, math.pi, 1.2, 1); toilet(24.8, 11.37, 0); shower(27.9, 29.6, 12.5, 13.8, ('x0', 'z0'), ('z0', 28.1, 28.9)); showerhead(29.0, 13.8, math.pi); box(24.16, 29.7, .012, 2.4, 13.785, 13.8, 'viola'); towels(26.5, 11.37, 0, .5); spots([(25.4, 12.6), (27.2, 12.4), (28.8, 13.0)]); shade('z', 29.6, 11.4, 13.8, 1.3)
 # --- the master bedroom over the kitchen: walnut wall, the bed looking west over the salon to the sea ---
 for i in range(6): box(16.56, 16.6, .1, 3.3, 17.72 + i * .645, 17.72 + i * .645 + .635, 'walnut')
 box(16.57, 16.6, 0, 3.4, 17.7, 21.6, 'black')

@@ -59,11 +59,11 @@ function laPhHinges(W, up, roof, floorY) {
 function laPhLevels(W, up, roof, floorY) {
       W.ticks.push((t, dt) => {
         const ph = W.penthouse, s = typeof laTrip !== 'undefined' ? laTrip.room : null; if (!ph || s !== ph) return;
-        // (the lamp that goes with him: under the ceiling of the floor he is on; in the smaller rooms, which are lit by their own, only enough to see him by: the plates on the scullery's shelves shone)
+        // (the lamp that goes with him: 2.6 m over the floor he is on; all rooms are lit by their own lamps, so only enough to see him by: at 30 the plates on the scullery's shelves shone, and it burnt a white spot into the library's edge)
         const L = W.roomLight; if (L) {
-          const h = indoorTrip.pos.y - (LA_ORIGIN.y || 0), want = h > floorY + laM(2.3) || indoorTrip.pos.x - LA_ORIGIN.x > laPhXZ(14.5, 0).x ? 8 : 30;
+          const h = indoorTrip.pos.y - (LA_ORIGIN.y || 0), want = 8;
           if (laRoomWant) { if (laRoomWant.power) laRoomWant.power = want; } else if (Math.abs(L.intensity - want) > 0.5) laRoomWant = { x: L.position.x, y: L.position.y, z: L.position.z, power: want, last: L.intensity };
-          L.position.y += (Math.max(floorY, h) + laM(3.1) - L.position.y) * Math.min(1, (dt || 0) * 2);
+          L.position.y += (Math.max(floorY, h) + laM(2.6) - L.position.y) * Math.min(1, (dt || 0) * 2);
         }
         if (s.shellKept) return;
         const y = (indoorTrip.pos.y - floorY) / LA_U, u = y > 2.3, r = y > 6.2;
@@ -105,6 +105,7 @@ function laPhSunset() { return worldNow().hour > 13 && SKY_STATE.sunDir.y > -0.0
 // (for the sunset whenever he is there then, else by day every third visit; not in the rain, not in the dark)
 function laPhPadTime() {
       if ((typeof rainShown !== 'undefined' && rainShown > 0.05) || laState().sit?.key?.startsWith('la.penthouse.') || laCalledHome()) return false;
+      if (laState().phWish === 'pad') { laState().phWish = null; return skyDarkness() < 0.9; }   // (he was asked to)
       return laPhSunset() || (skyDarkness() < 0.35 && (laState().phRound || 0) % 3 === 2);
     }
 // (where he stands)

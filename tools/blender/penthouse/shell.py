@@ -116,7 +116,7 @@ R = 'roof'
 ST = (18.5, 23.4, 8.4, 13.7)                                     # the lift and the fire stair come up here, inside the drum
 deck(R, H + .02, RF - .02, 'concrete', ST, (-.1, IW, -.1, 22.1), (EX, IW, 22.1, SZ))
 deck(R, H, H + .02, 'plaster', ST, (.2, IW - .2, .3, 21.7), (EX + .2, IW - .2, 21.7, SZ - .2)); deck(R, RF - .02, RF, 'gravel', ST, (.2, IW - .2, .2, 21.8))
-for i in range(4):
+for i in ():   # (the great room is lit by lines of light and chandeliers, salon.py)
     for j in range(8): kb.cyl(R, .06, .012, 1.6 + i * 2.4, H - .006, 1.6 + j * 2.6, M('downlight'), verts=12)
 for a in ((-.25, .15, -.25, 22.35), (.15, IW + .1, -.25, .15), (.15, EX + .25, 21.95, 22.35)): slab(R, a[0], a[1], H + .02, 8.6, a[2], a[3], 'plaster')
 slab(R, -.28, .18, 8.6, 8.64, -.28, 22.38, 'zinc'); slab(R, .18, IW + .1, 8.6, 8.64, -.28, .18, 'zinc'); slab(R, .18, EX + .25, 8.6, 8.64, 21.92, 22.38, 'zinc')

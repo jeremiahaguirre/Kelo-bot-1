@@ -537,3 +537,18 @@ Poly Haven (https://polyhaven.com), CC0 1.0: brown_leather, scuba_suede, denim_f
 
 Poly Haven (https://polyhaven.com), CC0 1.0: brushed_concrete (2.5 m), worn_asphalt (2 m), gravel_floor (2.2 m). Slow light and dark taken out, concrete and asphalt made nearly neutral, WebP (colour 1024 px, relief 512 px).
 Original work for this project, CC0 1.0: marble_slab (2.4 m), terrazzo_fine (0.6 m), carpet_loop (0.5 m).
+
+## Scanned surfaces and small things for rooms with baked light (`textures/scans/`, used by js/labaked.js, js/lapenthousebaked.js and the bake in tools/blender/bake/)
+
+Poly Haven (https://polyhaven.com), CC0 1.0, by Jenelle van Heerden, Rob Tuytel, Rico Cilliers, colormass and Amal Kumar. Made ready by tools/blender/bake/scans.py, spines.py and props.py: seams cut out, slow light and dark taken out, moved to the colour wanted, leaning and roughness on one picture, WebP.
+
+| Picture | From | Real size |
+|---|---|---|
+| `oakboards`, `oak` | oak_veneer_01 | 64 boards of 0.6 x 0.1 m; 1.83 m |
+| `walnut` | black_walnut_veneer_02 | 1.0 m |
+| `cognac` | fabric_leather_02 | 0.21 x 0.5 m |
+| `linen`, `boucle`, `velvet` | rough_linen, curly_teddy_natural, velour_velvet | 0.27, 0.33, 0.28 m |
+| `plaster` | clay_plaster | 2.0 m |
+| `books` | book_pattern, fabric_leather_02; titles, bands and layout are original work, CC0 1.0 | 84 spines |
+| `props` | models pachira_aquatica_01, ceramic_vase_01, ceramic_vase_03, ceramic_vase_04, wooden_bowl_01, potted_plant_04 (their shapes, thinned, are in `models/la-penthouse/great.glb`, with brass_vase_02) | as modelled |
+| `viola`, `arabescato` | original work for this project, CC0 1.0 (tools/blender/penthouse/textures.py) | 3.6, 2.6 m |

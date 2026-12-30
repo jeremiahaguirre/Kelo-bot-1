@@ -1,0 +1,102 @@
+// Kelo-bot-1 — js/lapenthousebaked.js
+// The LA penthouse's rooms with baked light (js/labaked.js): what each surface is made of. The great room first: salon, dining, library, stair,
+// kitchen (assets/models/la-penthouse/great.glb, made by tools/blender/penthouse/salon.py and bake.py; how: .claude/plans/la-realism.md).
+
+// One list for Blender and the game (bake.py reads it out of this file: plain JSON between the marks). scan: its pictures in assets/textures/scans,
+// wide: metres they fill; tint: colour over the picture, or the colour itself; whole: the picture is laid out piece by piece; night: it glows after dark
+const LA_PH_LOOKS = /*looks*/ {
+  "oak": { "scan": "oakboards", "blend": "oak", "wide": 1.83, "rough": 0.95, "finish": "floor" },
+  "plaster": { "scan": "plaster", "wide": 2.0, "finish": "plaster" }, "plasterpot": { "scan": "plaster", "wide": 0.9, "tint": "#cfc6b6", "bump": 1.6, "finish": "plaster" },
+  "walnut": { "scan": "walnut", "wide": 0.8, "finish": "darkwood" }, "tread": { "scan": "oak", "wide": 1.83, "tint": "#fff4e2", "finish": "oak" }, "oakfront": { "scan": "oak", "wide": 1.83, "tint": "#e6d2b8", "finish": "oak" },
+  "linen": { "scan": "linen", "wide": 0.27, "finish": "canvas" }, "cushion": { "scan": "linen", "wide": 0.27, "finish": "canvas" }, "curtain": { "scan": "linen", "wide": 0.27, "tint": "#e9dfcd", "finish": "canvas" }, "sheer": { "scan": "linen", "wide": 0.27, "opacity": 0.5, "finish": "canvas" },
+  "rustpillow": { "scan": "velvet", "wide": 0.28, "tint": "#b0602f", "finish": "canvas" }, "sagepillow": { "scan": "velvet", "wide": 0.28, "tint": "#8f9a72", "finish": "canvas" }, "linenpillow": { "scan": "boucle", "wide": 0.30, "tint": "#fff6e8", "finish": "wool" },
+  "cognac": { "scan": "cognac", "wide": [0.21, 0.5], "finish": "leather" }, "blackhide": { "scan": "cognac", "wide": [0.21, 0.5], "tint": "#2f3438", "finish": "leather" },
+  "rug": { "scan": "boucle", "wide": 0.20, "tint": "#e6dccb", "bump": 1.4, "finish": "wool" }, "rugleaf": { "scan": "boucle", "wide": 0.20, "tint": "#ddd0b6", "bump": 1.4, "finish": "wool" }, "rugline": { "scan": "boucle", "wide": 0.16, "tint": "#8d7d64", "finish": "wool" },
+  "boucle": { "scan": "boucle", "wide": 0.33, "finish": "wool" }, "sage": { "scan": "boucle", "wide": 0.30, "tint": "#a3aa86", "finish": "wool" }, "rustwool": { "scan": "boucle", "wide": 0.14, "tint": "#b86a40", "finish": "wool" }, "sagewool": { "scan": "boucle", "wide": 0.14, "tint": "#a0a785", "finish": "wool" },
+  "viola": { "scan": "viola", "wide": 3.6, "finish": "marble", "place": true }, "arabescato": { "scan": "arabescato", "wide": 2.6, "finish": "marble" },
+  "piano": { "tint": "#0b0a0a", "rough": 0.07, "finish": "painted" }, "black": { "tint": "#1d1e20", "rough": 0.42, "metal": 0.7, "finish": "steel" }, "bronze": { "tint": "#71502f", "rough": 0.36, "metal": 1, "finish": "brass" }, "brass": { "tint": "#c9a160", "rough": 0.24, "metal": 1, "finish": "brass" },
+  "champagne": { "tint": "#b39a7a", "rough": 0.3, "metal": 1, "finish": "brass" }, "led": { "tint": "#fff8ee", "rough": 0.4, "night": "#ffe6c6", "on": 5, "finish": "painted" },
+  "steel": { "tint": "#b9bcbe", "rough": 0.32, "metal": 1, "finish": "steel" }, "castgold": { "tint": "#a9813f", "rough": 0.42, "metal": 1, "finish": "brass" }, "zinc": { "tint": "#5f6467", "rough": 0.42, "metal": 0.5, "finish": "painted" }, "spandrel": { "tint": "#3f4f4a", "rough": 0.35, "metal": 0.4, "finish": "painted" },
+  "props": { "scan": "props", "whole": true, "double": true, "finish": "painted" }, "books": { "scan": "books", "whole": true, "finish": "books" },
+  "shade": { "scan": "linen", "wide": 0.27, "tint": "#fff3dd", "night": "#ffc27a", "on": 1.1, "finish": "canvas" }, "bulb": { "tint": "#fff1d8", "rough": 0.4, "night": "#ffd6a0", "on": 6 }, "opal": { "tint": "#fff6ea", "rough": 0.25, "night": "#ffe0b4", "on": 3 }, "striplight": { "tint": "#fff1d8", "rough": 0.5, "night": "#ffcf94", "on": 3 }, "downlight": { "tint": "#fff6ea", "rough": 0.4, "night": "#ffe2ba", "on": 5 },
+  "paint": { "rough": 0.55, "colours": true }
+} /*end*/;
+// What one model's scene tells about its light (bake.py): { day, night: how bright the pictures' white is, round, box, eye, floors }
+function laPhBakedNote(gltf) { const k = gltf.scene.userData && gltf.scene.userData.kelo; if (!k) return null; const m = typeof k === 'string' ? JSON.parse(k) : k; return m.floors ? m : null; }
+
+// How much of the daylight's picture shines at this hour, and its colour: white at noon, warm when the sun is low, blue as it goes. By day some of its lamps burn too
+// (dimmed: the depth of the room is far from the glass)
+const LA_PH_LIGHT = { day: 0.95, night: 0.55, lamps: 0.22 };
+function laPhBakedHour(W, room) {
+      const S = SKY_STATE, L = LA_PH_LIGHT, n = Math.max(L.lamps, W.phU.phNight.value) * L.night, d = L.day * (0.05 + 0.95 * Math.min(1, S.day)) * (1 - 0.92 * S.night), k = S.dusk * (1 - S.night);
+      laBakedLight(room, [d * (1 + 0.10 * k), d * (1 - 0.10 * k), d * (1 - 0.28 * k)], [n, n, n]);
+    }
+
+// --- The floors: oak boards of 0.6 x 0.1 m in herringbone, turned 45 degrees, each block one of 64 boards of the scan (tools/blender/bake/scans.py boards) ---
+const LA_PH_FLOOR_ALL = { floor: [[0.1, 29.9, 0.1, 22], [24.1, 29.9, 22, 24.6]], library: [[14.2, 29.8, 0.3, 21.6], [10, 14.2, 0.3, 10.4], [10, 14.2, 16.4, 21.6], [24.25, 29.8, 21.6, 24.5]] };
+const LA_PH_SHAFT = [18.525, 20.4375, 11.49625, 13.20875];
+// Rectangles [x0, x1, z0, z1] without what lies in holes
+function laPhRectsLess(all, holes) {
+      const X = [...new Set([...all, ...holes].flatMap(r => [r[0], r[1]]))].sort((a, b) => a - b), Z = [...new Set([...all, ...holes].flatMap(r => [r[2], r[3]]))].sort((a, b) => a - b), out = [], inn = (r, x, z) => x > r[0] && x < r[1] && z > r[2] && z < r[3];
+      for (let j = 0; j + 1 < Z.length; j++) for (let i = 0, open = null; i < X.length; i++) {
+        const on = i + 1 < X.length && ((x, z) => all.some(r => inn(r, x, z)) && !holes.some(r => inn(r, x, z)))((X[i] + X[i + 1]) / 2, (Z[j] + Z[j + 1]) / 2);
+        if (on && !open) open = [X[i], 0, Z[j], Z[j + 1]]; if (!on && open) { open[1] = X[i]; out.push(open); open = null; }
+      }
+      return out;
+    }
+// The boards over those rectangles, cut at their edges. lights: for each, where a place lies in the light picture ([a, b, c, d, e, f]: a x + b z + c, d x + e z + f), or null
+function laPhBoards(rects, y, lights) {
+      const L = 0.6, B = 0.1, N = 6, R = Math.SQRT1_2, pos = [], uv = [], li = [], idx = [];
+      const cut = (P, ax, at, s) => { const out = []; for (let i = 0; i < P.length; i++) { const p = P[i], q = P[(i + 1) % P.length], a = (p[ax] - at) * s, b = (q[ax] - at) * s; if (a >= 0) out.push(p); if ((a > 0 && b < 0) || (a < 0 && b > 0)) { const t = a / (a - b); out.push(p.map((v, k) => v + (q[k] - v) * t)); } } return out; };
+      rects.forEach(([x0, x1, z0, z1], at) => {
+        const light = lights && lights[at];
+        const block = (a, b, along, seed) => {   // (a, b: its corner in the pattern; along: it lies along a)
+          const w = along ? L : B, h = along ? B : L, cx = (a + w / 2 - b - h / 2) * R, cz = (a + w / 2 + b + h / 2) * R; if (cx < x0 - 0.35 || cx > x1 + 0.35 || cz < z0 - 0.35 || cz > z1 + 0.35) return;
+          const s = Math.abs(Math.sin(seed * 12.9898) * 43758.5453), k = Math.floor((s % 1) * 64), turn = Math.floor(s * 7) % 2, u0 = (k % 16) / 16, v0 = Math.floor(k / 16) / 4;
+          let P = [[0, 0], [1, 0], [1, 1], [0, 1]].map(([i, j]) => { const pa = a + i * w, pb = b + j * h; let q = along ? j : i, r = along ? i : j; if (turn) { q = 1 - q; r = 1 - r; } return [(pa - pb) * R, (pa + pb) * R, u0 + (0.012 + q * 0.976) / 16, v0 + (0.003 + r * 0.994) / 4]; });
+          P = cut(cut(cut(cut(P, 0, x0, 1), 0, x1, -1), 1, z0, 1), 1, z1, -1); if (P.length < 3) return;
+          const n = pos.length / 3; for (const p of P) { pos.push(p[0], y, p[1]); uv.push(p[2] / 32, p[3] / 32); if (light) li.push(light[0] * p[0] + light[1] * p[1] + light[2], 1 - (light[3] * p[0] + light[4] * p[1] + light[5])); else li.push(0, 0); }
+          for (let i = 1; i + 1 < P.length; i++) idx.push(n, n + i + 1, n + i);
+        };
+        const C = [[x0, z0], [x1, z0], [x1, z1], [x0, z1]].map(([x, z]) => [(x + z) * R, (z - x) * R]), a0 = Math.min(...C.map(c => c[0])), a1 = Math.max(...C.map(c => c[0])), b0 = Math.min(...C.map(c => c[1])), b1 = Math.max(...C.map(c => c[1]));
+        for (let r = Math.floor(b0 / B) - 1; r <= b1 / B; r++) for (let m = Math.floor((a0 / B - r) / (2 * N)) - 1; (r + 2 * N * m) * B <= a1; m++) block((r + 2 * N * m) * B, r * B, true, r * 131 + m * 7 + 0.5);
+        for (let c = Math.floor(a0 / B) - 1; c <= a1 / B; c++) for (let m = Math.floor((b0 / B - c) / (2 * N)) - 1; (c + 1 + 2 * N * m) * B <= b1; m++) block(c * B, (c + 1 + 2 * N * m) * B, false, c * 173 + m * 11 + 0.25);
+      });
+      const g = new THREE.BufferGeometry(), nor = new Float32Array(pos.length); for (let i = 1; i < nor.length; i += 3) nor[i] = 1;
+      g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('normal', new THREE.BufferAttribute(nor, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.setAttribute('uv1', new THREE.Float32BufferAttribute(li, 2)); g.setIndex(idx); return g;
+    }
+
+// The great room in the game: every surface one drawing, each part where it hides with its floor. nodes: the moving parts (door leaves) by name
+function laPhGreat(W, G, up, roof, nodes, floorY) {
+      const K = LA_PH_KIT, note = K.note, mats = laPhMaterials(W); if (!note || !K.great) return null;
+      const wp = (x, y, z) => { const q = laPhXZ(x, z); return [q.x + LA_ORIGIN.x, floorY + laM(y) + (LA_ORIGIN.y || 0), q.z + LA_ORIGIN.z]; }, b = note.box;
+      const room = W.phGreat = laBakedRoom(W, { id: 'great', dir: K.dir, day: note.day, night: note.night, round: note.round, box: [wp(...b[0]), wp(...b[1])], eye: wp(...note.eye) });
+      const U = LA_U, at = new THREE.Matrix4().set(U, 0, 0, LA_PH_AT.x, 0, U, 0, 0, 0, 0, U, LA_PH_AT.z, 0, 0, 0, 1), m = new THREE.Matrix4(), groups = {};
+      const group = p => { if (!groups[p]) { const g = groups[p] = new THREE.Group(); g.name = 'la-ph-great-' + p; g.userData.laKeep = true; (p === 'library' ? up : p === 'ceiling' ? roof : G).add(g); if (/^door_/.test(p)) nodes[p] = g; } return groups[p]; };
+      for (const q of K.great) {
+        const geo = q.geo.clone(); geo.applyMatrix4(m.multiplyMatrices(at, q.at)); geo.normalizeNormals();
+        const o = new THREE.Mesh(geo, laPhLook(W, room, q.what)); o.name = `la-ph-great-${q.part}-${q.what}`; o.receiveShadow = !/^(glass|led|bulb|opal|striplight|downlight|ceiling)$/.test(q.what); o.castShadow = LA_PH_GREAT_SHADOW.test(q.what) && q.part !== 'ceiling'; o.userData.laKeep = true; group(q.part).add(o);
+      }
+      // (its boards; beyond the room the same boards in the old light)
+      const lay = (part, geo, mat, name, to) => { const o = new THREE.Mesh(geo.applyMatrix4(at), mat); o.name = name + part; o.receiveShadow = true; o.userData.laKeep = true; to.add(o); };
+      for (const part of ['floor', 'library']) {
+        const mine = note.floors.filter(f => f.part === part), to = part === 'library' ? up : G; if (!mine.length) continue;
+        lay(part, laPhBoards(mine.map(f => f.rect), mine[0].y, mine.map(f => f.light)), laPhLook(W, room, 'oak'), 'la-ph-great-boards-', to);
+        lay(part, laPhBoards(laPhRectsLess(LA_PH_FLOOR_ALL[part], [...mine.map(f => f.rect), LA_PH_SHAFT]), mine[0].y, null), mats.boards || (mats.boards = laPhWarm(W, laScanMat('boards', laPhLookOf(LA_PH_LOOKS.oak)))), 'la-ph-boards-', to);
+      }
+      for (const w of ['led', 'shade', 'bulb', 'opal', 'striplight', 'downlight']) if (room.mats.has(w)) W.nightMats.push({ mat: room.mats.get(w), on: LA_PH_LOOKS[w].on, day: LA_PH_LOOKS[w].on * LA_PH_LIGHT.lamps });
+      W.ticks.push(() => laPhBakedHour(W, room)); laPhBakedHour(W, room);
+      return room;
+    }
+const LA_PH_GREAT_SHADOW = /^(walnut|linen|cognac|piano|tread|plaster|zinc|props|rustpillow)$/;
+// The material for one surface of it
+function laPhLook(W, room, what) {
+      if (what === 'glass' || what === 'lava') return laPhMaterials(W)[what];
+      if (/^art\d$/.test(what)) { const t = laPhMaterials(W)[what].map.clone(); t.repeat.setScalar(32); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.needsUpdate = true; return laBakedMat(W, room, what, { map: t, roughness: 0.75, finish: 'painting' }); }
+      return laBakedMat(W, room, what, laPhLookOf(LA_PH_LOOKS[what] || LA_PH_LOOKS.paint));
+    }
+function laPhLookOf(L) {
+      const c = h => new THREE.Color().setStyle(h), o = { scan: L.scan, wide: L.whole ? 16 : L.scan === 'oakboards' ? 1 : L.wide, bump: L.bump, finish: L.finish || 'painted', roughness: L.scan ? 1 : L.rough ?? 0.6, metalness: L.metal || 0 };
+      if (L.tint) o.color = c(L.tint); if (L.night) { o.emissive = c(L.night); o.emissiveIntensity = 0; } if (L.colours) o.vertexColors = true; if (L.double) o.side = THREE.DoubleSide; if (L.opacity) { o.transparent = true; o.opacity = L.opacity; o.depthWrite = false; o.side = THREE.DoubleSide; }
+      return o;
+    }

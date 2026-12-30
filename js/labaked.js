@@ -7,7 +7,7 @@
 
 // R: { id, dir, day, night (how bright 1.0 of each picture is), box: [min, max] world corners of the room, eye: world place of the mirror pictures }
 function laBakedRoom(W, R) {
-      const tex = n => { const t = new THREE.TextureLoader().load(R.dir + n); t.colorSpace = THREE.NoColorSpace; t.flipY = false; t.anisotropy = 4; return t; };
+      const tex = n => { const t = new THREE.TextureLoader().load(R.dir + n); t.colorSpace = THREE.NoColorSpace; t.flipY = false; t.generateMipmaps = false; t.minFilter = THREE.LinearFilter; return t; };   // (soft everywhere: no smaller copies, which would run into each other)
       const V = a => ({ value: new THREE.Vector3(...a) });
       const U = { lbDay: { value: tex(R.id + '-day.webp') }, lbNight: { value: tex(R.id + '-night.webp') }, lbDayK: V([0, 0, 0]), lbNightK: V([0, 0, 0]), lbMin: V(R.box[0]), lbMax: V(R.box[1]), lbEye: V(R.eye), lbMirror: { value: 1 } };
       const room = { ...R, U, mats: new Map(), env: [null, null], now: -1 };
@@ -39,23 +39,36 @@ const LA_BAKED_MAPS = `{ vec3 a = texture2D( lbDay, lbAt ).rgb, b = texture2D( l
 	vec3 t = max( ( lbMax - lbPos ) / ( r + vec3( 1e-6 ) ), ( lbMin - lbPos ) / ( r + vec3( 1e-6 ) ) ); r = lbPos + r * max( 0.0, min( t.x, min( t.y, t.z ) ) ) - lbEye;
 	float lit = dot( irradiance, vec3( 0.3, 0.6, 0.1 ) ) * RECIPROCAL_PI; radiance += textureLod( envMap, envMapRotation * normalize( r ), roughnessToMip( material.roughness ) ).rgb * envMapIntensity * smoothstep( 0.0, 0.22, lit / max( envMapIntensity, 0.02 ) ); }
 #endif`;
-// A material of the room. S: { scan: name of its pictures (<scan>_c.webp colour, <scan>_n.webp: leaning in red and green, roughness in blue), wide: metres they fill, ... } and what a MeshStandardMaterial takes
+// A surface out of the scans (tools/blender/bake/scans.py). S: { scan: name of its pictures (<scan>_c.webp colour, <scan>_n.webp: leaning in red and green, roughness in
+// blue), wide: metres they fill (or [across, along]), bump, finish } and what a MeshStandardMaterial takes. The same picture is loaded once and shared
+const LA_SCANS = new Map();
+function laScanMat(name, S) {
+      const { scan, wide = 1, bump = 1, finish = 'painted', shine, blend, rough, tint, ...look } = S, m = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 1, metalness: 0, ...look }); m.name = 'scan:' + name;
+      if (scan) {
+        const w = Array.isArray(wide) ? wide : [wide, wide], one = (k, sRGB) => {
+          const id = `${scan}_${k}`; let img = LA_SCANS.get(id); if (!img) { img = new THREE.TextureLoader().load(`assets/textures/scans/${id}.webp`, () => { for (const t of img.userData.all) t.needsUpdate = true; }); img.userData.all = []; LA_SCANS.set(id, img); }
+          const t = img.clone(); img.userData.all.push(t); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.flipY = false; t.anisotropy = 8; t.repeat.set(32 / w[0], 32 / w[1]); if (sRGB) keloPictureTexture(t); else t.colorSpace = THREE.NoColorSpace; if (img.image) t.needsUpdate = true; return t;   // (places come as 16 bits over 32 m each way: tools/blender/penthouse/slim.mjs)
+        };
+        m.map = one('c', true); m.normalMap = one('n', false); m.normalScale.set(bump, bump);
+        m.onBeforeCompile = laScanShader; m.customProgramCacheKey = () => 'scan';
+      }
+      Object.assign(m.userData, { finish, keepLook: true, laNoShare: true, lookWear: true, lookWeather: 'none (indoors)' });
+      return m;
+    }
+function laScanShader(sh) {
+      sh.fragmentShader = sh.fragmentShader.replace('#include <roughnessmap_fragment>', 'vec4 lbN = texture2D( normalMap, vNormalMapUv ); float roughnessFactor = roughness * lbN.b;')
+        .replace('#include <normal_fragment_maps>', '{ vec3 n = vec3( lbN.xy * 2.0 - 1.0, 0.0 ); n.z = sqrt( saturate( 1.0 - dot( n.xy, n.xy ) ) ); n.xy *= normalScale; normal = normalize( tbn * n ); }');
+    }
+// A material of the room: a scanned or an even surface in the room's own light
 function laBakedMat(W, room, what, S) {
       if (room.mats.has(what)) return room.mats.get(what);
-      const { scan, wide = 1, shine = 1, bump = 1, finish = 'painted', ...look } = S, m = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 1, metalness: 0, ...look }); m.name = 'baked:' + room.id + ':' + what;
-      if (scan) {
-        const one = (k, sRGB) => { const t = new THREE.TextureLoader().load(`assets/textures/scans/${scan}_${k}.webp`); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.flipY = false; t.anisotropy = 8; t.repeat.setScalar(32 / wide); if (sRGB) keloPictureTexture(t); else t.colorSpace = THREE.NoColorSpace; return t; };   // (places come as 16 bits over 32 m each way: tools/blender/penthouse/slim.mjs)
-        m.map = one('c', true); m.normalMap = one('n', false); m.normalScale.set(bump, bump);
-      }
-      Object.assign(m.userData, { finish, keepLook: true, laNoShare: true, lookWear: true, lookWeather: 'none (indoors)', lbShine: shine });
+      const m = laScanMat(room.id + ':' + what, S), scan = S.scan; m.userData.lbShine = S.shine ?? 1;
       m.onBeforeCompile = sh => {
-        Object.assign(sh.uniforms, room.U);
+        Object.assign(sh.uniforms, room.U); if (scan) laScanShader(sh);
         sh.vertexShader = 'varying vec2 lbAt; varying vec3 lbPos;\n#ifndef USE_UV1\nattribute vec2 uv1;\n#endif\n' + sh.vertexShader.replace('#include <project_vertex>', LA_BAKED_VERT);
         // (only the sun shines live on it: the room's lamps are in the pictures)
         const begin = THREE.ShaderChunk.lights_fragment_begin.replace('( NUM_POINT_LIGHTS > 0 ) && defined( RE_Direct )', '0').replace('( NUM_SPOT_LIGHTS > 0 ) && defined( RE_Direct )', '0');
-        let f = LA_BAKED_HEAD + sh.fragmentShader.replace('#include <lights_fragment_begin>', begin).replace('#include <lights_fragment_maps>', LA_BAKED_MAPS);
-        if (scan) f = f.replace('#include <roughnessmap_fragment>', 'vec4 lbN = texture2D( normalMap, vNormalMapUv ); float roughnessFactor = roughness * lbN.b;').replace('#include <normal_fragment_maps>', '{ vec3 n = vec3( lbN.xy * 2.0 - 1.0, 0.0 ); n.z = sqrt( saturate( 1.0 - dot( n.xy, n.xy ) ) ); n.xy *= normalScale; normal = normalize( tbn * n ); }');
-        sh.fragmentShader = f;
+        sh.fragmentShader = LA_BAKED_HEAD + sh.fragmentShader.replace('#include <lights_fragment_begin>', begin).replace('#include <lights_fragment_maps>', LA_BAKED_MAPS);
       };
       m.customProgramCacheKey = () => 'baked' + (scan ? 1 : 0);
       room.mats.set(what, m); room.now = -1; return m;

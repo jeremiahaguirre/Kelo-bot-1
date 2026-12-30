@@ -30,7 +30,7 @@ def shade(ax, at, a, b, y): side_ = furn.side; side_(ax, at, a, b, y, 3.3, -.004
 @stands
 def runner(x0, x1, z0, z1, k='rug'): slab(W_, x0, x1, .001, .01, z0, z1, k); [slab(W_, a, b, .0105, .012, c, d, 'tan') for a, b, c, d in ((x0 + .07, x1 - .07, z0 + .07, z0 + .1), (x0 + .07, x1 - .07, z1 - .1, z1 - .07), (x0 + .07, x0 + .1, z0 + .07, z1 - .07), (x1 - .1, x1 - .07, z0 + .07, z1 - .07))]
 # --- the library's own corner on the mezzanine: two chairs to read in, a low table, a lamp, a ladder at the shelves ---
-rug(10.5, 13.3, 1.7, 5.1, 'rug'); club(11.5, 3.4, R(-90)); club(11.5, 1.95, R(-70)); stoolround(11.75, 2.7, .2, .5); lampstand(12.3, 2.6); plant(10.6, .95, 1.2); table(12.6, 4.5, 0, .7, .7, .45); [slab(W_, 12.45, 12.75, F + .45 + i * .03, F + .478 + i * .03, 4.35, 4.6, k) for i, k in enumerate(('bookgreen', 'booktan', 'bookcream'))]
+# (its chairs, table, lamp and rug are in salon.py: seen from the great room and lit with it)
 for z in (6.05, 6.5): bar(W_, (14.2, F, z), (14.5, F + 2.7, z), .035, 'walnut')
 for i in range(8): u = (i + 1) / 9; slab(W_, 14.18 + .3 * u, 14.24 + .3 * u, F + 2.7 * u - .012, F + 2.7 * u + .012, 6.05, 6.5, 'walnut')
 # --- the gallery, the bridge and the corridor round the core ---

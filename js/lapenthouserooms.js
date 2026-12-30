@@ -4,17 +4,18 @@
 // frame, the P-frame: x 0 to 30 from the salon's great window to the back, z 0 to 22.1 from the chimney's wall to the corner by
 // the fire pit, y up from the main floor. Here it is stood on Tower B, and every surface gets its real material at real size.
 
-const LA_PH_KIT = { dir: 'assets/models/la-penthouse/', files: ['shell', 'terrace', 'salon', 'way', 'upper', 'main', 'roof', 'far'], parts: null, loading: null };
+const LA_PH_KIT = { dir: 'assets/models/la-penthouse/', files: ['shell', 'terrace', 'salon', 'great', 'way', 'upper', 'main', 'roof', 'far'], parts: null, great: null, note: null, loading: null };
 // (fetched with the other kits and waited for before the town is built, js/laland.js laKitsReady; all of them or the old rooms stay)
 function laPhKitLoad() {
       const K = LA_PH_KIT;
       if (K.loading) return K.loading;
       if (typeof window === 'undefined' || typeof THREE.GLTFLoader !== 'function') return (K.loading = Promise.resolve(null));
       const parts = {}, one = f => new Promise((done, fail) => new THREE.GLTFLoader().load(K.dir + f + '.glb', gltf => {
-        gltf.scene.updateMatrixWorld(true);
+        gltf.scene.updateMatrixWorld(true); const note = laPhBakedNote(gltf); if (note) K.note = note;
         gltf.scene.traverse(o => {
           const q = o.isMesh && /^(\w+?)__ph_(\w+)$/.exec(o.name.replace(/:/g, '_'));
-          if (!q) return; const g = o.geometry, n = g.attributes.normal, c = n.count, f = new Float32Array(c * 3); for (let i = 0; i < c; i++) { f[i * 3] = n.getX(i); f[i * 3 + 1] = n.getY(i); f[i * 3 + 2] = n.getZ(i); } g.setAttribute('normal', new THREE.BufferAttribute(f, 3)); if (!g.attributes.uv) g.setAttribute('uv', new THREE.BufferAttribute(new Float32Array(c * 2), 2));   // (kept small in the file: tools/blender/penthouse/slim.mjs)
+          if (!q) return; if (note) { (K.great = K.great || []).push({ part: q[1], what: q[2], geo: o.geometry, at: o.matrixWorld.clone() }); return; }   // (a room with its own light: js/lapenthousebaked.js)
+          const g = o.geometry, n = g.attributes.normal, c = n.count, f = new Float32Array(c * 3); for (let i = 0; i < c; i++) { f[i * 3] = n.getX(i); f[i * 3 + 1] = n.getY(i); f[i * 3 + 2] = n.getZ(i); } g.setAttribute('normal', new THREE.BufferAttribute(f, 3)); if (!g.attributes.uv) g.setAttribute('uv', new THREE.BufferAttribute(new Float32Array(c * 2), 2));   // (kept small in the file: tools/blender/penthouse/slim.mjs)
           (parts[q[1]] = parts[q[1]] || []).push({ what: q[2], geo: o.geometry, at: o.matrixWorld.clone() });
         });
         done();
@@ -125,6 +126,7 @@ function laPhNode(W, parent, name, off = null) {
       const mats = laPhMaterials(W), g = new THREE.Group(), U = LA_U, o0 = off || { x: 0, z: 0 }, painted = { paint: [], books: [] }; g.name = 'la-ph-' + name;
       const at = new THREE.Matrix4().set(U, 0, 0, LA_PH_AT.x - o0.x, 0, U, 0, 0, 0, 0, U, LA_PH_AT.z - o0.z, 0, 0, 0, 1), m = new THREE.Matrix4();
       for (const q of LA_PH_KIT.parts[name] || []) {
+        if (q.what === 'oak' && LA_PH_KIT.great && /^(base|upper)$/.test(name)) continue;   // (its boards: js/lapenthousebaked.js)
         const mat = (name === 'roof' && q.what === 'glass' ? mats.roofglass : mats[q.what]) || (LA_PH_PAINT[q.what] || LA_PH_PAINT2[q.what] ? mats.paint : mats.plaster), geo = q.geo.clone();
         geo.applyMatrix4(m.multiplyMatrices(at, q.at));
         const n = geo.attributes.normal; for (let i = 0; i < n.count; i++) { const l = Math.hypot(n.getX(i), n.getY(i), n.getZ(i)) || 1; n.setXYZ(i, n.getX(i) / l, n.getY(i) / l, n.getZ(i) / l); }
@@ -222,6 +224,7 @@ function* laPhShell(W, floorY) {
       ['upper', 'library', 'core', 'wing'].forEach(n => { nodes[n] = laPhNode(W, up, n); }); ['roof', 'pad', 'drum', 'plant', 'shade'].forEach(n => { nodes[n] = laPhNode(W, roof, n); });
       yield;
       laMergeStatic(fixed); laMergeStatic(deck); yield; laMergeStatic(up); yield; laMergeStatic(roof); G.add(fixed); G.add(deck); G.add(up); G.add(roof);
+      laPhGreat(W, G, up, roof, nodes, floorY); yield;
       const hinges = laPhHinges(W, up, roof, floorY); hinges.forEach(h => { nodes[h.n] = h.g; }); laPhLevels(W, up, roof, floorY); laPhHands(W, hinges, floorY);
       for (const n of Object.keys(LA_PH_KIT.parts)) if (!nodes[n] && n !== 'far') { nodes[n] = laPhNode(W, G, n); nodes[n].userData.laKeep = true; }
       laPhFlames(W, G); laPhDoorsRun(W, nodes, floorY); laPhPlants(W, floorY);

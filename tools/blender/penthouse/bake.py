@@ -1,0 +1,185 @@
+# The great room's light (Cycles) and its one model: RAW=<folder of salon, shell, upper, main> OIDN=<lib> [SIZE=2048 SPP=96 ONLY=look] blender -b --python bake.py
+# Out: assets/models/la-penthouse/great.glb, great-day.webp, great-night.webp, great-round-day.webp, great-round-night.webp. Steps: .claude/plans/la-realism.md
+import os, sys, math, json, re, glob
+HERE = os.path.dirname(os.path.abspath(__file__)); ROOT = os.path.abspath(os.path.join(HERE, '..', '..', '..')); sys.path[:0] = [HERE, os.path.join(HERE, '..', 'bake')]
+import bpy, bmesh
+from mathutils import Matrix, Vector
+from roombake import *
+RAW = os.environ['RAW']; SIZE = int(os.environ.get('SIZE', 2048)); SPP = int(os.environ.get('SPP', 96)); OUT = os.path.join(ROOT, 'assets/models/la-penthouse'); LOOKDIR = os.environ.get('LOOK')
+LOOKS = json.loads(re.search(r'/\*looks\*/(.*?)/\*end\*/', open(os.path.join(ROOT, 'js/lapenthousebaked.js')).read(), re.S).group(1))
+from plib import COL   # (resets the scene)
+lin1 = lambda c: c / 12.92 if c <= .04045 else ((c + .055) / 1.055) ** 2.4
+rgb = lambda h: [lin1((int(h[1:], 16) >> s & 255) / 255) for s in (16, 8, 0)] if isinstance(h, str) else [lin1((h >> s & 255) / 255) for s in (16, 8, 0)]
+sc = bpy.context.scene
+GLOW, NOLIGHT = ('led', 'shade', 'bulb', 'opal', 'striplight', 'downlight'), ('glass', 'lava')
+def paints(k): return k not in LOOKS and k not in NOLIGHT and not k.startswith('art')
+
+# --- gather the pieces ---
+P = []
+for f in ('salon', 'shell', 'upper', 'main'):
+    with bpy.data.libraries.load(os.path.join(RAW, f + '.blend')) as (src, dst): dst.objects = src.objects
+    for o in dst.objects: sc.collection.objects.link(o); P.append(o)
+bpy.context.view_layer.update(); say('pieces', len(P))
+def what(o): return o.data.materials[0].name.split('.')[0][3:]
+PART = {'base': 'floor', 'front': 'walls', 'upper': 'library', 'wing': 'library', 'rooms': 'salon', 'roof': 'ceiling'}
+for o in P: o.data.transform(o.matrix_world); o.matrix_world = Matrix.Identity(4)
+
+# --- materials: one for each part and surface ---
+SCANS = os.path.join(ROOT, 'assets/textures/scans'); mats = {}
+def look_nodes(m, k):
+    """The surface as the light sees it: its picture's colour, its tint, its roughness."""
+    m.use_nodes = True; N = m.node_tree; p = N.nodes['Principled BSDF']; L = LOOKS.get(k)
+    if k == 'glass': N.nodes.remove(p); t = N.nodes.new('ShaderNodeBsdfTransparent'); t.inputs[0].default_value = (.86, .89, .88, 1); N.links.new(t.outputs[0], N.nodes['Material Output'].inputs[0]); return
+    if not L or k == 'paint': p.inputs['Base Color'].default_value = (*rgb(COL.get(k, 0xc8bfae)), 1); p.inputs['Roughness'].default_value = .55; return
+    tint = rgb(L.get('tint', '#ffffff')); p.inputs['Roughness'].default_value = L.get('rough', .6); p.inputs['Metallic'].default_value = L.get('metal', 0); p.inputs['Base Color'].default_value = (*tint, 1)
+    if 'scan' in L:
+        uv, mp, mx = N.nodes.new('ShaderNodeUVMap'), N.nodes.new('ShaderNodeMapping'), N.nodes.new('ShaderNodeMix'); uv.uv_map = 'UVMap'; w = 16 if L.get('whole') else L.get('wide', 1); w = w if isinstance(w, list) else [w, w]; mp.inputs['Scale'].default_value = (1 / w[0], 1 / w[1], 1); N.links.new(uv.outputs[0], mp.inputs[0])
+        def img(s, data):
+            q = N.nodes.new('ShaderNodeTexImage'); q.image = bpy.data.images.load(f"{SCANS}/{L.get('blend', L['scan'])}_{s}.webp", check_existing=True); N.links.new(mp.outputs[0], q.inputs[0])
+            if data: q.image.colorspace_settings.name = 'Non-Color'
+            return q
+        c, n = img('c', False), img('n', True); mx.data_type = 'RGBA'; mx.blend_type = 'MULTIPLY'; mx.inputs[0].default_value = 1; mx.inputs[7].default_value = (*tint, 1); N.links.new(c.outputs[0], mx.inputs[6]); N.links.new(mx.outputs[2], p.inputs['Base Color'])
+        s = N.nodes.new('ShaderNodeSeparateColor'); N.links.new(n.outputs[0], s.inputs[0]); N.links.new(s.outputs[2], p.inputs['Roughness'])
+        if os.environ.get('LOOK'): b, q = N.nodes.new('ShaderNodeCombineColor'), N.nodes.new('ShaderNodeNormalMap'); N.links.new(s.outputs[0], b.inputs[0]); N.links.new(s.outputs[1], b.inputs[1]); b.inputs[2].default_value = 1; q.uv_map = 'UVMap'; q.inputs[0].default_value = L.get('bump', 1); N.links.new(b.outputs[0], q.inputs['Color']); N.links.new(q.outputs[0], p.inputs['Normal'])
+    if k == 'sheer': p.inputs['Alpha'].default_value = L['opacity']
+    if 'night' in L: p.inputs['Emission Color'].default_value = (*rgb(L['night']), 1); p.inputs['Emission Strength'].default_value = 0
+def mat(part, k):
+    n = f'{part}|{k}'
+    if n not in mats: mats[n] = bpy.data.materials.new(n); look_nodes(mats[n], k)
+    return mats[n]
+lamps = []; J = {}
+for o in P:
+    k = what(o); part = o.get('part', 'salon'); part = PART.get(part, part); me = o.data
+    if k == 'downlight': v = [q.co for q in me.vertices]; lamps.append(sum(v, Vector()) / len(v))
+    if k == 'cushion': k = 'linen'
+    if paints(k):   # (things of one even colour: one surface, their colours on their points)
+        c = rgb(COL.get(k, 0xc8bfae)); a = me.color_attributes.new('Col', 'BYTE_COLOR', 'CORNER') if 0 else me.color_attributes.new('Col', 'FLOAT_COLOR', 'CORNER'); a.data.foreach_set('color', [*c, 1] * len(me.loops)); o['own'] = k; part2 = part
+        m = mat(part, 'paint'); N = m.node_tree
+        if 'Col' not in N.nodes: q = N.nodes.new('ShaderNodeVertexColor'); q.name = 'Col'; q.layer_name = 'Col'; N.links.new(q.outputs[0], N.nodes['Principled BSDF'].inputs['Base Color'])
+        k = 'paint'
+    if k == 'viola' and 'UVMap' in me.uv_layers: me.uv_layers.remove(me.uv_layers['UVMap'])
+    if k == 'viola':   # (book-matched: the slabs' veins meet in the chimney's middle, 4.55, and at 4.38 m up; tables take theirs from where they stand)
+        L = me.uv_layers.new(name='UVMap').data
+        for f in me.polygons:
+            a = max(range(3), key=lambda i: abs(f.normal[i]))
+            for i in f.loop_indices: x, y, z = me.vertices[me.loops[i].vertex_index].co; u, v = ((x, z) if a == 1 else (-y + .9, z) if a == 0 else (x, -y)); u = u - 4.55; L[i].uv = ((abs(u) + .35 if -y < 1.5 and abs(u) < 1.75 else u + 7.7), (4.38 - abs(z - 4.38) if -y < 1.5 else v))
+    elif not (k.startswith('art')): uv0(o)
+    me.materials.clear(); me.materials.append(mat(part, k)); o['k'] = k; J.setdefault(part, []).append(o)
+
+# --- the floors: the game lays their boards itself; here one sheet of each takes the light ---
+FLOORS = [o for o in P if o['k'] == 'oak']; P = [o for o in P if o['k'] != 'oak']; floors = []
+RECTS = {'floor': (0.0, [(max(b[0], .1), b[1], max(b[4], .1), min(b[5], 22.0)) for b in __import__('plib').GREAT]), 'library': (3.8, [(14.2, 14.96, .3, 16.47), (10.0, 14.2, .3, 10.4)])}   # (shell.py)
+for part, (top, L) in RECTS.items():
+    for r in L:
+        me = bpy.data.meshes.new('floor'); me.from_pydata([(r[0], -r[3], top), (r[1], -r[3], top), (r[1], -r[2], top), (r[0], -r[2], top)], [], [(0, 1, 2, 3)]); o = bpy.data.objects.new('floor', me); me.materials.append(mat(part, 'oak')); sc.collection.objects.link(o); o['k'] = 'oak'; uv0(o); floors.append((part, top, [round(q, 4) for q in r], o)); P.append(o)
+for o in FLOORS: bpy.data.objects.remove(o)
+# --- the light's picture ---
+def bury(objs):
+    """Faces nobody can see (backs on walls, undersides on floors) are cut away: they would take a third of the picture."""
+    from mathutils.bvhtree import BVHTree
+    V, F, n = [], [], 0
+    for o in objs: V += [v.co.copy() for v in o.data.vertices]; F += [[i + n for i in f.vertices] for f in o.data.polygons]; n = len(V)
+    B = BVHTree.FromPolygons(V, F); cut = 0; rn = random.Random(1); D = [Vector((math.cos(a) * math.sqrt(1 - h * h), math.sin(a) * math.sqrt(1 - h * h), h)) for a, h in [(i * 2.4, (i + .5) / 14) for i in range(14)]]
+    for o in objs:
+        me = o.data; bad = []
+        if o['k'] in ('books', 'props', 'glass', 'curtain', 'sheer', 'oak', 'linen', 'cognac'): continue
+        for f in me.polygons:
+            nn = f.normal; s = nn.orthogonal().normalized(); t = nn.cross(s); pts = [f.center] + ([f.center.lerp(me.vertices[i].co, .8) for i in f.vertices] if f.area > .004 else [])
+            if all((h := B.ray_cast(q + nn * .0006, s * d.x + t * d.y + nn * d.z, .06))[0] is not None for q in pts for d in D): bad.append(f.index)
+        if bad:
+            bm = bmesh.new(); bm.from_mesh(me); bm.faces.ensure_lookup_table(); bmesh.ops.delete(bm, geom=[bm.faces[i] for i in bad], context='FACES'); bm.to_mesh(me); bm.free(); cut += len(bad)
+    say('unseen faces cut', cut, 'of', len(F))
+FINE = {'oak': .0135, 'plaster': .034, 'viola': .03, 'arabescato': .02, 'curtain': .035, 'sheer': .05, 'zinc': .045, 'walnut': .028, 'oakfront': .028, 'linen': .016, 'cognac': .018, 'rug': .016, 'rugleaf': .016, 'piano': .02, 'props': .025}
+NL = [o for o in P if o['k'] in NOLIGHT]; lit = [o for o in P if o['k'] not in NOLIGHT]; bury(lit); lit = [o for o in lit if len(o.data.polygons)]
+fine = float(os.environ.get('FINE', 1)) * 2048 / SIZE
+while True:
+    own, small, A, need = [], [], Atlas(SIZE), {}
+    for o in lit:
+        k = o['k']; me = o.data; P_ = np.array([v.co for v in me.vertices]); d = np.sort(np.ptp(P_, axis=0)); r = FINE.get(k, .022) * fine
+        if k in ('led', 'bulb', 'striplight', 'downlight', 'opal', 'castgold', 'sheet', 'glazed') or (k == 'brass' and d[2] < .6) or d[2] < .09 or d[1] < .022 or (d[1] < .05 and d[2] < .5): small.append(o); continue
+        if me.name.startswith('cord'): small.append(o); continue   # (the piping of a cushion)
+        own.append(o); A.add(o, r, 'front' if k == 'books' else 'leaves' if o.get('leaves') else 'sheet' if o.get('sheet') and k != 'lava' else 'box')
+    for r in A.R: need[r[2]['k']] = need.get(r[2]['k'], 0) + (r[0] + 4) * (r[1] + 4) / SIZE / SIZE
+    q = A.pack(); say('fine %.2f' % fine, 'own light', len(own), 'borrowed', len(small), 'sides', len(A.R), 'needs %.2f' % sum(need.values()), 'used', q, sorted(((round(v, 3), k) for k, v in need.items()), reverse=True)[:9])
+    if q: break
+    fine *= 1.04
+borrow(small, [o for o in own if o['k'] not in ('books', 'props', 'sheer')]); say('borrowed'); P = own + small + NL
+def affine(o):
+    U = o.data.uv_layers['UVLight'].data; A, b = [], []
+    for l in o.data.loops: v = o.data.vertices[l.vertex_index].co; A.append((v.x, -v.y, 1)); b.append(tuple(U[l.index].uv))
+    M_, res, *_ = np.linalg.lstsq(np.array(A), np.array(b), rcond=None); assert np.abs(np.array(A) @ M_ - np.array(b)).max() < 1e-4; return [round(float(q), 7) for q in (M_[0][0], M_[1][0], M_[2][0], M_[0][1], M_[1][1], M_[2][1])]
+FL = [{'part': p, 'y': round(t, 4), 'rect': r, 'light': affine(o)} for p, t, r, o in floors]
+# --- one body for each part and surface; normals from the big faces, sharp where it is (piece by piece this took minutes) ---
+sort = {}
+for o in P: sort.setdefault(o.data.materials[0].name, []).append(o)
+P = []
+for n, L in sort.items():
+    k = L[0]['k']; o = join(L, n); o['k'] = k; P.append(o); me = o.data
+    if k in ('books', 'glass', 'oak'): continue
+    me.use_auto_smooth = True; me.auto_smooth_angle = math.radians(48); me.polygons.foreach_set('use_smooth', [True] * len(me.polygons))
+    if k in ('walnut', 'oakfront', 'tread', 'viola', 'arabescato', 'black', 'brass', 'bronze', 'steel', 'champagne', 'piano', 'paint', 'plaster', 'zinc'): m = o.modifiers.new('w', 'WEIGHTED_NORMAL'); m.keep_sharp = True; m.weight = 90; bpy.context.view_layer.objects.active = o; bpy.ops.object.modifier_apply(modifier='w')
+say('surfaces', len(mats), 'bodies', len(P))
+
+tris = {}
+for o in P: k = o.data.materials[0].name; tris[k] = tris.get(k, 0) + sum(len(f.vertices) - 2 for f in o.data.polygons)
+say('triangles', sum(tris.values()), sorted(((v, k) for k, v in tris.items()), reverse=True)[:14])
+# --- the rest of the house and the terrace: they shade it and throw light back ---
+def plain(c): m = bpy.data.materials.new('around'); m.use_nodes = True; m.node_tree.nodes['Principled BSDF'].inputs['Base Color'].default_value = (*rgb(c), 1); m.node_tree.nodes['Principled BSDF'].inputs['Roughness'].default_value = .8; return m
+around = []; wall_, deck_ = plain(0xe9e3d8), plain(0xcabda8)
+def bx(x0, x1, y0, y1, z0, z1, m): me = bpy.data.meshes.new('a'); bm = bmesh.new(); bmesh.ops.create_cube(bm, size=1); [setattr(v, 'co', Vector(((x0 + x1) / 2 + v.co.x * (x1 - x0), -(z0 + z1) / 2 + v.co.y * (z1 - z0), (y0 + y1) / 2 + v.co.z * (y1 - y0)))) for v in bm.verts]; bm.to_mesh(me); bm.free(); o = bpy.data.objects.new('a', me); me.materials.append(m); sc.collection.objects.link(o); around.append(o)
+bx(-.4, 30, 7.23, 7.9, -.3, 22.3, wall_); bx(-.1, 30, -1, -.03, 0, 22, wall_); bx(-4.6, 0, -1, -.04, 0, 29, deck_); bx(0, 24, -1, -.04, 22.1, 29, deck_); bx(18.42, 30, 0, 7.2, .1, 22, wall_); bx(10.04, 18.42, 3.45, 3.75, 16.5, 22, wall_); bx(15.1, 18.42, 0, 7.2, .1, 8.3, wall_); bx(15.9, 18.42, 0, 3.4, 16.5, 22, wall_)
+for z0, z1 in ((16.52, 22),): bx(10.2, 18.4, 3.8, 7.2, z0, z1, wall_)
+wd = bpy.data.worlds.new('sky'); sc.world = wd; wd.use_nodes = True; N = wd.node_tree; bg = N.nodes['Background']; g, t, r_ = N.nodes.new('ShaderNodeTexCoord'), N.nodes.new('ShaderNodeSeparateXYZ'), N.nodes.new('ShaderNodeValToRGB'); N.links.new(g.outputs['Generated'], t.inputs[0]); mr = N.nodes.new('ShaderNodeMapRange'); mr.inputs[1].default_value = -1; N.links.new(t.outputs[2], mr.inputs[0]); N.links.new(mr.outputs[0], r_.inputs[0]); N.links.new(r_.outputs[0], bg.inputs[0])
+E_ = r_.color_ramp.elements; E_[0].position = .47; E_[0].color = (.20, .18, .145, 1); E_[1].position = .515; E_[1].color = (.92, .95, 1.0, 1); q = E_.new(.7); q.color = (.50, .66, .95, 1); q = E_.new(1); q.color = (.32, .50, .86, 1)   # (hazy at the horizon, blue above, the city and the hills below)
+sun = bpy.data.objects.new('sun', bpy.data.lights.new('sun', 'SUN')); sun.data.color = (1, .93, .82); sun.data.angle = .5; d = Vector((.62, .38, -.70)); sun.rotation_euler = d.to_track_quat('-Z', 'Y').to_euler(); sc.collection.objects.link(sun)
+def lamp(n, at, w, c, r=.03, kind='POINT', cone=70, blend=.7): l = bpy.data.lights.new(n, kind); l.energy = w; l.color = c; l.shadow_soft_size = r; o = bpy.data.objects.new(n, l); o.location = at; o.visible_camera = False; sc.collection.objects.link(o); (setattr(l, 'spot_size', math.radians(cone)), setattr(l, 'spot_blend', blend)) if kind == 'SPOT' else None; LAMPS.append((l, w)); return o
+LAMPS = []; WARM = (1, .88, .72)
+for v in lamps: high = v.z > 5; lamp('down', (v.x, v.y, v.z - .02), 62 if high else 22, WARM, .045, 'SPOT', 78 if high else 95)
+for (x, y, z), w, r, kind, cone in json.load(open(os.path.join(RAW, 'glows.json'))): lamp('glow', (x, -z, y), w, WARM, r, kind, cone, .6)
+lamp('hearth', (4.55, -1.0, .75), 30, (1, .42, .14), .22)
+for i in (11.4, 13.4): lamp('art', (i, -.52, 2.55), 6, WARM, .03, 'SPOT', 90)
+lamp('art', (11.7, -.52, 6.35), 6, WARM, .03, 'SPOT', 90)
+def shine(day=0, sunny=0, night=0):
+    bg.inputs[1].default_value = day; sun.data.energy = sunny
+    for l, w in LAMPS: l.energy = w * night
+    for n, m in mats.items():
+        k = n.split('|')[1]
+        if k in GLOW: e = m.node_tree.nodes['Principled BSDF'].inputs['Emission Strength']; e.default_value = night * {'led': 5 if LOOKDIR else 0, 'striplight': 7, 'shade': .9, 'bulb': 0, 'opal': 2.2, 'downlight': 2}[k]
+SKY, SUN = 5.0, 9.0
+def camera(at, to, lens=24, size=(1100, 640), pano=False):
+    c = bpy.data.objects.get('cam') or bpy.data.objects.new('cam', bpy.data.cameras.new('cam'))
+    if c.name not in sc.collection.objects: sc.collection.objects.link(c)
+    A, B = Vector((at[0], -at[2], at[1])), Vector((to[0], -to[2], to[1])); c.location = A; c.rotation_euler = (B - A).to_track_quat('-Z', 'Y').to_euler(); c.data.type = 'PANO' if pano else 'PERSP'; c.data.lens = lens; c.data.clip_start = .02; sc.camera = c; sc.render.resolution_x, sc.render.resolution_y = size; sc.render.resolution_percentage = 100
+    if pano: setattr(c.data if hasattr(c.data, 'panorama_type') else c.data.cycles, 'panorama_type', 'EQUIRECTANGULAR'); c.rotation_euler = (math.pi / 2, 0, 0)
+def picture(spp):
+    """What the camera sees, as light (w x h x 3), denoised."""
+    cycles(spp, 6); sc.render.image_settings.file_format = 'OPEN_EXR'; sc.render.image_settings.color_depth = '32'; sc.view_settings.view_transform = 'Raw'; f = tempfile.mktemp('.exr'); sc.render.filepath = f; bpy.ops.render.render(write_still=True); im = bpy.data.images.load(f); im.colorspace_settings.name = 'Non-Color'; w, h = im.size; a = np.empty(w * h * 4, 'f'); im.pixels.foreach_get(a); bpy.data.images.remove(im); os.remove(f); return denoise(a.reshape(h, w, 4)[..., :3])
+def jpg(a, path, ex=1.0):
+    v = a[::-1] * ex; v = (v * (2.51 * v + .03)) / (v * (2.43 * v + .59) + .14); v = np.clip(v, 0, 1) ** (1 / 2.2); b = (v * 255).astype('u1'); f = tempfile.mktemp('.raw'); b.tofile(f); subprocess.run(['python3', '-I', '-c', 'import sys;from PIL import Image;f,w,h,p=sys.argv[1:];Image.frombytes("RGB",(int(w),int(h)),open(f,"rb").read()).save(p,quality=90)', f, str(b.shape[1]), str(b.shape[0]), path], check=True, env=_clean_env()); os.remove(f)
+from roombake import _clean_env
+if LOOKDIR:
+    V = {'draw': ((1.0, 2.6, 20.6), (9.6, 2.2, 5.0), 20), 'lib': ((2.6, 1.75, 14.6), (13.6, 2.5, 8.6), 22), 'chim': ((8.9, 1.65, 10.6), (4.0, 2.2, 1.0), 22), 'dine': ((10.6, 1.6, 9.6), (13.0, 1.0, 3.4), 24), 'kit': ((9.2, 1.65, 16.0), (14.4, 1.1, 19.6), 24), 'sofa': ((3.2, 1.5, 9.6), (6.2, .5, 5.0), 28), 'piano': ((4.3, 1.6, 6.2), (1.2, .9, 2.6), 26), 'corner': ((9.4, 1.7, 13.4), (3.6, .7, 18.4), 24)}
+    for n in os.environ.get('VIEWS', 'draw,lib').split(','):
+        a, b, l = V[n.split('@')[0]]; night = n.endswith('@n'); shine(0 if night else SKY * .55, 0 if night else SUN * .55, 1 if night else 0); camera(a, b, l); jpg(picture(int(os.environ.get('SPP', 24))), f"{LOOKDIR}/{n.replace('@', '-')}.jpg", .8)
+    sys.exit(0) if not os.environ.get('BAKE') else None
+
+# --- bake ---
+
+NL = [o for o in P if o['k'] in NOLIGHT]; B = join([o for o in P if o['k'] not in NOLIGHT]); say('one body', len(B.data.polygons), 'faces')
+def rng(a): return float(np.quantile(a, .9985)) * 1.05
+def half(a): q = SIZE // 3; t = a.reshape(q, 3, q, 3, 3); k = np.array([[1, .5, 0], [0, .5, 1]]); return (np.einsum('aibjc,pi,qj->apbqc', t, k, k) / 2.25).reshape(q * 2, q * 2, 3)   # (the lamps' light is softer: two points for three)
+def half2(a): q = SIZE // 4; t = a.reshape(q, 4, q, 4, 3); k = np.array([[1, 1 / 3, 0, 0], [0, 2 / 3, 2 / 3, 0], [0, 0, 1 / 3, 1]]); return (np.einsum('aibjc,pi,qj->apbqc', t, k, k) / (16 / 9)).reshape(q * 3, q * 3, 3)
+NOTE = os.path.join(RAW, 'note.json')   # (SKIP=1: the light pictures stay as they are, only the rest is made again; good as long as no piece was moved or changed)
+if os.environ.get('SKIP'): RD, RN = json.load(open(NOTE))
+else:
+    shine(day=SKY); day = bake(B, SIZE, SPP); shine(sunny=SUN); day = denoise(day + bake(B, SIZE, SPP, ('INDIRECT',))); RD = rng(day); write(day, OUT + '/great-day.webp', RD)
+    shine(night=1); night = denoise(bake(B, SIZE, SPP)); RN = rng(night); write(half(night) if SIZE % 3 == 0 else half2(night), OUT + '/great-night.webp', RN); json.dump([RD, RN], open(NOTE, 'w'))
+EYE = (5.2, 1.7, 10.6); rounds = []
+for n, s in (('day', dict(day=SKY, sunny=0)), ('night', dict(night=1))):
+    shine(**s); camera(EYE, (5, 1.7, 0), size=(1024, 512), pano=True); a = picture(48 if SPP > 40 else 16); R = min(24.0, float(np.quantile(a, .999))); rounds.append(R); write(a, OUT + f'/great-round-{n}.webp', R, 90)
+B.data.uv_layers.active = B.data.uv_layers['UVMap']
+bm = bmesh.new(); bm.from_mesh(B.data); ids = {i for i, s in enumerate(B.material_slots) if s.material.name.endswith('|oak')}; bmesh.ops.delete(bm, geom=[f for f in bm.faces if f.material_index in ids], context='FACES'); bm.to_mesh(B.data); bm.free()
+for o in NL: o.data.uv_layers.new(name='UVLight') if 'UVLight' not in o.data.uv_layers else None
+B = join([B] + NL)
+parts_out(B, OUT + '/great.glb', ROOT, {'prop': 'la_penthouse_great', 'units_per_model': 1.0, 'floors': FL, 'day': round(RD, 4), 'night': round(RN, 4), 'round': [round(q, 4) for q in rounds], 'eye': EYE, 'box': [[0, 0, .3], [14.6, 7.2, 21.9]]})
+say('done')

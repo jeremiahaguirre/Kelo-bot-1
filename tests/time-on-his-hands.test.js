@@ -32,3 +32,8 @@ test('a part played rests like any pastime unless he is short of money; the lake
   const r = JSON.parse(loadBundle().run(`(() => { hasLLMKey = () => false; pbSubjects = () => []; easyRead = () => false; const went = []; directKeloToActivity = k => went.push(k); takingEasy.on = true; takingEasy.since = Date.now() - 9 * 60000; const a = [takeItEasy(), went.length]; takingEasy.since -= 2 * 60000; return JSON.stringify([a, takeItEasy(), went, takingEasy.on]); })()`));
   assert.deepEqual(r, [[true, 0], true, ['cafe'], false]);
 });
+test('before he sits he does what he can: each once, never what rests or cannot be done; then he sits', () => {
+  const r = JSON.parse(loadBundle().run(`(() => { hasLLMKey = () => false; pbSubjects = () => []; easyRead = () => false; const did = [], rests = new Set(['boat']); canTryKey = k => !rests.has(k); tryKey = k => { did.push(k); rests.add(k); }; repairChance = () => 0; choreChance = () => 0.15; tradeCounterChance = () => 0; skillPracticeChance = () => 0.2; hobbyPracticeChance = () => 0; hasEquipment = () => false; isRaining = () => true; let cafe = 0; directKeloToActivity = () => cafe++; takingEasy.on = false;
+    for (let i = 0; i < 3; i++) takeItEasy(); return JSON.stringify([did, cafe]); })()`));
+  assert.deepEqual(r, [['chore', 'skill'], 1]);
+});

@@ -155,9 +155,24 @@ function easyRead() {
       researchMachine(list[Math.floor(Math.random() * list.length)].key, 'Reading Up With Time on My Hands');
       return true;
     }
+// Before he sits he does what he could do anyway and has not done for three hours, without a roll of the dice: a practice run, a repair, a chore, something to sell, the
+// boat. In the rain he ran to the cafe five times in half an hour, for a few seconds each, till one of these came up
+const EASY_WORK = [
+  ['repair', () => typeof repairChance === 'function' && repairChance() > 0, () => repairBalloon()],
+  ['chore', () => typeof choreChance === 'function' && choreChance() > 0, () => choreOnMyOwn()],
+  ['trade', () => typeof tradeCounterChance === 'function' && tradeCounterChance() > 0, () => tradeCounterOnMyOwn()],
+  ['skill', () => typeof skillPracticeChance === 'function' && skillPracticeChance() > 0, () => practiseSkill(pickSkillToPractise())],
+  ['hobby', () => typeof hobbyPracticeChance === 'function' && hobbyPracticeChance() > 0, () => practiceHobby(pickHobbyToPractise(), 'Practising a Hobby')],
+  ['dig', () => typeof hasEquipment === 'function' && hasEquipment('dig') && diggingChance() > 0, () => { const s = chooseDigSpot(); return digAt(s.x, s.z, 'Felt Like Digging'); }],
+  ['boat', () => typeof findVehicle === 'function' && Boolean(findVehicle('boat')) && !lakeFrozen(), () => goBoating()]
+];
+function easyWork() {
+      for (const [key, can, run] of EASY_WORK) if (!pursuitResting('easy:' + key) && canTryKey(key) && can()) { if (key === 'dig') pursuitDone('easy:dig'); tryKey(key, run); return true; }
+      return false;
+    }
 function takeItEasy(all = false) {
       if ((typeof hasLLMKey === 'function' && hasLLMKey()) || typeof pbSubjects !== 'function' || (!all && pbSubjects().length)) return false;
-      if (easyRead()) return true;
+      if (easyRead() || easyWork()) return true;
       if (takingEasy.on) {
         // (not longer than twenty minutes of his day on the one spot: then a chair in the cafe for a while. One evening he sat by the water for three quarters of an hour)
         if (Date.now() - takingEasy.since < 10 * 60000) return true;

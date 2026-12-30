@@ -87,10 +87,10 @@ async function penthouseBuyInLa(W) {
       if (typeof savePersistentBrainState === 'function') savePersistentBrainState();
       return true;
     }
-// The LA activity that does it (only ever picked when he asks for it: weight 0)
+// The LA activity that does it: when he is there with the money for it he buys it then (he came home first and rode back nine minutes later to buy it)
 function penthouseRegisterActivity() {
       if (typeof LA_ACTIVITIES === 'undefined' || LA_ACTIVITIES.some(a => a.key === PENTHOUSE_ACTIVITY)) return;
-      LA_ACTIVITIES.push({ key: PENTHOUSE_ACTIVITY, place: PENTHOUSE_PLACE, weight: () => 0, run: W => penthouseBuyInLa(W) });
+      LA_ACTIVITIES.push({ key: PENTHOUSE_ACTIVITY, place: PENTHOUSE_PLACE, weight: () => (!penthouseOwned() && penthouseAffordable() ? 4 : 0), run: W => penthouseBuyInLa(W) });
     }
 
 // The goal step: to LA for it (the train and its ticket, js/latrip.js), the purchase there, and it ends as
@@ -101,7 +101,7 @@ async function penthouseTrip(why) {
       if (!penthouseLaOn()) return 'la-locked';
       if (!penthouseAffordable()) return 'no-money';
       // (by day: he was home at 22:13 and on the train again at 22:44 to buy it; false: the goal waits and asks again)
-      if (typeof laTrip === 'undefined' || laTrip.phase === 'home') { const h = typeof worldNow === 'function' ? worldNow().hour : 12; if (h < 7 || h > 17) return false; }
+      if (typeof laTrip === 'undefined' || laTrip.phase === 'home') { const h = typeof worldNow === 'function' ? worldNow().hour : 12; if (h < 7 || h > 17 || (typeof laState === 'function' && Date.now() - (Number(laState().lastTripAt) || 0) < 6 * 3600000)) return false; }   // (nor twice in a day)
       if (typeof ensureLaLoaded === 'function') { try { await ensureLaLoaded(); } catch (e) { return false; } }
       penthouseRegisterActivity();
       penthouseOutcome = null;

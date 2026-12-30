@@ -243,6 +243,7 @@ async function laLife(resume = false) {
       if (laLifeNow.running) return;
       laLifeNow.running = true;
       laLifeNow.stop = false;
+      if (typeof penthouseRegisterActivity === 'function') penthouseRegisterActivity();
       // (where he came out: the station's door, or over the footbridge at the foot of its tower across the street)
       if (!resume) laLifeNow.at = laTrip.overBridge ? 'stationBridge' : 'station';
       laTrip.overBridge = false;

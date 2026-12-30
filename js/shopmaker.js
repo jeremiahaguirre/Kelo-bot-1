@@ -1733,7 +1733,7 @@ if (typeof useItemFor === 'function') {
 // Something he made and hasn't used for a while: use it for what it's for
 function makerUseSomething() {
       const u = makerState().makerUses;
-      const stale = n => !u[n.toLowerCase()] || Date.now() - (u[n.toLowerCase()].last || 0) > 30 * 60000;
+      const stale = n => !u[n.toLowerCase()] || Date.now() - (u[n.toLowerCase()].last || 0) > (typeof PURSUIT_REST_MS !== 'undefined' ? PURSUIT_REST_MS : 30 * 60000);   // (three hours of his day, as with any pastime: he carried one bench out four times in an evening)
       const names = [...new Set(ownedItemNames())].filter(n => makerIsHisOwn(n) && stale(n));
       const seat = names.find(n => usableFor(n, 'sit'));
       if (seat) return sitOnMadeSeat(seat, 'Felt Like Sitting Down');

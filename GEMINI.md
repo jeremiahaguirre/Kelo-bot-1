@@ -308,7 +308,7 @@ Audit (get_session usage, 2026-12-15): almost all cost is cache reads, the whole
 ## 5. Current status
 
 - 2026-12-28 UPDATE 4: Jeremiah approved the look of the rock drill and the quarry shift and of the new blast dust ("Yes" to both; not going live).
-- 2026-12-30 20:15 UTC Jeremiah on the penthouse: "Make sure there is a way to get up to the heli pad and that the spaces are filled in properly": with LA penthouse #3 (`.claude/plans/la-penthouse.md`, last part).
+- 2026-12-30 20:15 UTC Jeremiah on the penthouse: "Make sure there is a way to get up to the heli pad and that the spaces are filled in properly", "Also the spaces under the the heli pad": with LA penthouse #3 (`.claude/plans/la-penthouse.md`, last part).
 - 2026-12-30 20:10 UTC LA penthouse #2 handed over fix/la-penthouse 211eb69c (built as drawn, in the game); LA penthouse #3 STARTED with Jeremiah's three points. Next free slot: LA studio #8, then LA surfaces #6.
 - 2026-12-30 20:00 UTC BUG-756 cured: fix/hands-mind10 fce4b214 (woodturning true, 405 s) is the sha to join for the hands, not 4652dec5.
 - 2026-12-30 19:50 UTC fix/hands-mind9 4652dec5 READY 1 (355 of 356 affected files, the last mended and passed; builds, smoke, six saves), after la-days3 in join #17's queue. Hands #14 STARTED (fix/hands-mind10: woodturning BUG-756, sheet 12, rest of the sweep). LA on Low against live: as played 6 to 7 % faster, fixed lens at the beach 2 to 5 % slower (Smooth play #6). NEXT FREE SLOT: LA studio #8, then LA surfaces #6. NEXT FREE NUMBER: BUG-757.

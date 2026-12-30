@@ -621,7 +621,7 @@ describe('real models: names', () => {
 describe('LA street furniture at real size (the street kit, assets/models/la-kit/street.glb, in metres, scaled by LA_U)', () => {
   const b = fs.readFileSync(path.join(ROOT, 'assets/models/la-kit/street.glb')), J = JSON.parse(b.subarray(20, 20 + b.readUInt32LE(12)).toString());
   const top = (part, mat) => Math.max(...J.nodes.find(n => n.name === part).children.flatMap(c => J.meshes[J.nodes[c].mesh].primitives).filter(p => !mat || J.materials[p.material].name === mat).map(p => J.accessors[p.attributes.POSITION].max[1]));
-  it('js/lacity.js sets them out from it', () => { assert.match(fs.readFileSync(path.join(ROOT, 'js/lacity.js'), 'utf8'), /laPatioSet\(null, 'street'\)\.piece\('bench', 0, 0, 0, 0, \{\}, \[1, 1, 1\]\)\.piece\('bin', 1\.6, 0, 0, 0/); });
+  it('js/lacity.js sets them out from it', () => { assert.match(fs.readFileSync(path.join(ROOT, 'js/lacity.js'), 'utf8'), /\.piece\('bench' \+ q, 0, 0, 0, 0, \{\}, \[1, 1, 1\]\)\.piece\('bin' \+ q, 1\.6, 0, 0, 0/); });
   it('park bench: seat top 0.42-0.5 m, back top 0.8-0.95 m', () => {
     const seat = +fs.readFileSync(path.join(ROOT, 'tools/blender/buildings/la_street_kit.py'), 'utf8').match(/kb\.box\(B, L, \.034, \.072, 0, (\.\d+)/)[1] + 0.017, back = top('bench', 'street:wood');
     assert.ok(seat >= 0.42 && seat <= 0.5, `seat top ${seat} m`); assert.ok(back >= 0.8 && back <= 0.95, `back top ${back} m`);

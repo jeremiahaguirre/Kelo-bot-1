@@ -40,7 +40,7 @@ function laPatioPlain() {
         awning: [{ geo: leaf([-0.15, 0, 0], [-0.15, -1, 1], [0.15, -1, 1], [0.15, 0, 0]), mat: 'cloth' }], valance: [{ geo: leaf([-0.15, 0, 0], [-0.15, -0.2, 0], [0.15, -0.2, 0], [0.15, 0, 0]), mat: 'cloth' }], rafter: [],
         atm: [{ geo: box(0.7, 1.84, 0.7, 0, 0.92, -0.39), mat: 'trim' }], atmscreen: [], postbase: [{ geo: box(0.23, 0.02, 0.23, 0, 0.01, 0), mat: 'galv' }], postshaft: [{ geo: new THREE.CylinderGeometry(0.03, 0.03, 1, 10).translate(0, 0.5, 0), mat: 'galv' }], postcap: [],
         bulb: [{ geo: new THREE.SphereGeometry(0.0225, 12, 8).translate(0, -0.058, 0), mat: 'glass' }], socket: [], cable: [{ geo: new THREE.CylinderGeometry(0.03, 0.03, 1, 5, 1, true).translate(0, 0.5, 0), mat: 'socket' }], lamp: [{ geo: new THREE.CylinderGeometry(0.04, 0.057, 3.4, 12).translate(0, 1.7, 0), mat: 'black' }], globe: [{ geo: new THREE.SphereGeometry(0.205, 20, 12).translate(0, 3.575, 0), mat: 'glass' }],
-        bench: [{ geo: box(1.83, 0.04, 0.42, 0, 0.43, 0.02), mat: 'wood' }, { geo: box(1.83, 0.28, 0.03, 0, 0.68, -0.24), mat: 'wood' }, { geo: box(1.44, 0.41, 0.05, 0, 0.205, 0), mat: 'black' }], bin: [{ geo: new THREE.CylinderGeometry(0.28, 0.24, 1.0, 16).translate(0, 0.5, 0), mat: 'black' }],
+        bench: [{ geo: box(1.83, 0.04, 0.42, 0, 0.43, 0.02), mat: 'wood' }, { geo: box(1.83, 0.28, 0.03, 0, 0.68, -0.24), mat: 'wood' }, { geo: box(1.44, 0.41, 0.05, 0, 0.205, 0), mat: 'black' }], bench_far: [], bin_far: [], bin: [{ geo: new THREE.CylinderGeometry(0.28, 0.24, 1.0, 16).translate(0, 0.5, 0), mat: 'black' }],
         hoop: [{ geo: box(0.05, 0.91, 0.05, 0, 0.455, -0.28), mat: 'galv' }, { geo: box(0.05, 0.91, 0.05, 0, 0.455, 0.28), mat: 'galv' }, { geo: box(0.05, 0.05, 0.56, 0, 0.885, 0), mat: 'galv' }], column: [{ geo: new THREE.CylinderGeometry(0.29, 0.35, 6, 20).translate(0, 3, 0), mat: 'stone' }],
         cornice: [{ geo: box(1, 0.62, 0.5, 0, 0.31, 0.25), mat: 'stone' }], bankwin: [], doorcase: [], towel: [{ geo: box(0.86, 0.01, 1.7, 0, 0.01, 0), mat: 'cloth' }]
       };
@@ -83,11 +83,11 @@ function laAtmScreen() {
       return m;
     }
 
-// Pieces for the group g, in its own measure (units): put them, then done(). own: { stone, glow } materials of the place itself
+// Pieces for the group g, in its own measure (units): put them, then done(). own: { stone, glow } materials of the place itself; one: all of it one drawing, painted
 const LA_KIT_KIND = { cloth: 'cloth', stripe: 'cloth', wood: 'wood', stone: 'stone', glass: 'glow', screen: 'screen' };
 function laPatioSet(g, name, own = {}) {
       const kit = LA_PATIO_KIT.parts || laPatioPlain(), kinds = ['cloth', 'metal', 'wood', 'stone', 'glow', 'screen'], list = Object.fromEntries(kinds.map(k => [k, []])), at = Object.fromEntries(kinds.map(k => [k, []])), m4 = new THREE.Matrix4(), U = LA_U;
-      const put = (part, M, colours) => (kit[part] || []).forEach(({ geo, mat, rgb }) => list[LA_KIT_KIND[mat] || 'metal'].push({ geo, m: M.clone(), rgb: colours[mat] !== undefined ? new THREE.Color(colours[mat]).toArray() : rgb || new THREE.Color(0x4a5057).toArray() }));
+      const put = (part, M, colours) => (kit[part] || []).forEach(({ geo, mat, rgb }) => list[!own.one && LA_KIT_KIND[mat] || 'metal'].push({ geo, m: M.clone(), rgb: colours[mat] !== undefined ? new THREE.Color(colours[mat]).toArray() : rgb || new THREE.Color(0x4a5057).toArray() }));
       const thing = f => { const n = kinds.map(k => list[k].length); f(); kinds.forEach((k, i) => { if (list[k].length > n[i]) at[k].push(n[i]); }); };
       const stand = (x, y, z, ry, s) => m4.compose(new THREE.Vector3(x, y, z), new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), ry), new THREE.Vector3(s, s, s));
       const S = {

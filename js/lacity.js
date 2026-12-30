@@ -1174,11 +1174,12 @@ function laBuildStreetFurniture(W) {
       spots.forEach(p => keep(p, -1.6, -0.4, 3.01, 0.4));
       (W.postSpots = W.postSpots || []).push(...hydrants);
       // bench and litter bin of the street's kit (js/lapatio.js): seat 0.45 m, back 0.84 m; the bin 1.6 m beside its middle; two drawings for all
-      const kit = laPatioSet(null, 'street').piece('bench', 0, 0, 0, 0, {}, [1, 1, 1]).piece('bin', 1.6, 0, 0, 0, {}, [1, 1, 1]).shapes(), look = laPatioMaterials();
-      const parts = Object.keys(kit).map(k => { const im = new THREE.InstancedMesh(kit[k].geo, look[k], spots.length); im.name = 'la-street-' + k; im.userData.laKeep = true; return im; });
+      const kit = q => laPatioSet(null, 'street', { one: true }).piece('bench' + q, 0, 0, 0, 0, {}, [1, 1, 1]).piece('bin' + q, 1.6, 0, 0, 0, {}, [1, 1, 1]).shapes().metal, far = kit('_far');
+      const all = new THREE.InstancedMesh(kit('').geo, laPatioMaterials().metal, spots.length), parts = [all]; all.name = 'la-street-metal'; all.userData.laKeep = true; if (far) all.userData.farGeo = far.geo;
       const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), v = new THREE.Vector3(), sc = new THREE.Vector3(LA_U, LA_U, LA_U), up = new THREE.Vector3(0, 1, 0);
       spots.forEach((p, i) => { q.setFromAxisAngle(up, p.r); m4.compose(v.set(p.x, LA_CURB, p.z), q, sc); parts.forEach(m => m.setMatrixAt(i, m4)); });
       parts.forEach(m => { m.castShadow = true; m.receiveShadow = true; W.group.add(m); });
+      if (far) laSpread(W, W.group, all, { near: 46, keep: true });   // (whole only where they are looked at, a few faces from 30 m off: js/laland.js)
       // fire hydrants (instanced: 1 draw call)
       if (hydrants.length) {
         const hydGeo = laMergeGeos([

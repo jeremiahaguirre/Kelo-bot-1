@@ -146,6 +146,12 @@ lathe(C, [[(.21, 0), (.21, .07)], [(.21, .06), (.25, .06)], [(.25, .04), (.25, .
 lathe(C, [[(.288, .775), (.288, .825)], [(.288, .825), (.262, .825)]], black, 18)
 lathe(C, [[(.245, .81), (.245, .865)], [(.288, .865), (.288, .900)], [(.288, .900), (.262, .950), (.19, .995), (.10, 1.015), (0, 1.02)]], black, 18)
 
+# --- bench and bin for the eye that is 30 m and more away: the same outline in few faces
+F = 'bench_far'
+kb.box(F, L, .03, .42, 0, .43, .03, wood); kb.box(F, L, .29, .03, 0, .67, -.235, wood, rx=-.29)
+for x in (-.72, .72): kb.box(F, .045, .42, .05, x, .21, .20, black); kb.box(F, .045, .80, .05, x, .40, -.25, black, rx=-.12); kb.box(F, .045, .025, .42, x, .655, -.03, black)
+lathe('bin_far', [[(.24, 0), (.275, .80)], [(.288, .80), (.288, .90)], [(.288, .90), (.19, .995), (0, 1.02)]], black, 9)
+
 # --- the bicycle stand
 H = 'hoop'; h, w, r = .91, .56, .20
 pts = [(0, 0, -w / 2), (0, h - r - .024, -w / 2)] + [(0, h - r - .024 + r * math.sin(t), -w / 2 + r - r * math.cos(t)) for t in [math.pi / 2 * i / 5 for i in range(1, 6)]] + [(0, h - r - .024 + r * math.cos(t), w / 2 - r + r * math.sin(t)) for t in [math.pi / 2 * i / 5 for i in range(0, 5)]] + [(0, h - r - .024, w / 2), (0, 0, w / 2)]

@@ -700,6 +700,8 @@ body.shopvisit-on #btnShowMinimap, body.shopvisit-on [data-where-kelo], body.sho
 .sv-steps .sv-btn { min-width: 88px; justify-content: center; }
 .sv-steps-n { font-size: 11px; color: #94a3b8; }
 .sv-btn.sv-more { display: none; }
+/* his messages wait while one looks through the list: they came up over it */
+body:has(#svChooser:not(.hidden)) #toastContainer, body:has(#svList:not(.hidden)) #toastContainer { visibility: hidden; }
 /* dark for a moment between floors and buildings */
 #svFade { position: absolute; inset: 0; z-index: 14; background: #020617; opacity: 0; pointer-events: none; transition: opacity 0.35s ease-out; }
 #svFade.sv-dark { opacity: 1; transition: opacity 0.2s ease-in; }

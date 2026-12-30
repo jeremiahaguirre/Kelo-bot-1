@@ -606,7 +606,7 @@ function svTravel(to, ms, glide = false) {
       let dy = (to.yaw ?? v.yaw) - v.yaw;
       while (dy > Math.PI) dy -= Math.PI * 2;
       while (dy < -Math.PI) dy += Math.PI * 2;
-      const still = typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
+      const still = Boolean(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
       if (still && !glide) return svFade(() => svPut(there));
       const turn = Math.abs(dy) * 900;
       v.trans = { ran: keloClock(), ms: ms || Math.min(4200, 700 + Math.max((len + Math.abs(toY - fromY)) * 115, turn)), pts, len, y0: fromY, y1: toY, yaw0: v.yaw, yaw1: v.yaw + dy, p0: v.pitch, p1: to.pitch ?? 0.12, up0: v.up, up1: to.up || 0, zm0: v.zoom, zm1: to.zoom || 1, sx0: v.sx, sx1: to.sx || 0, sy0: v.sy, sy1: to.sy || 0 };

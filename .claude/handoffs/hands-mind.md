@@ -11,7 +11,8 @@ Seed 7 (new game) and seed 23 (farm-day.do.js), both 7:00 to 10:00, day 200, --d
 | 7, 23 | saw, hammer, sanding block of plain boxes at the work bench | sprang into his fist with every card, beside the real saw | js/workbench.js ensureWorkBenchTool | none while his hands are at the work |
 | 23 | chunk of mica, loaf of bread (7: survey kit) | there from one frame to the next as he puts them away | js/storehouse.js putAwayItems made a new one in his hands | out of the pack on his back over his shoulder (js/kelo-handoff.js keloHandoffOutFrame): seen with the mica |
 Vanished out of his hands: 0 in both.
-AFTER the first three cures: seed 7 to 9:00 and seed 23 to 8:30: 0 held over 20 s without a step, 0 vanished, 0 page errors; the second printer came again on seed 23 and was set down in the same minute. NOT played again yet: 9:00 (8:30) to 10:00, and with the pack.
+AFTER, on the last build with trial/update4c e2ec3da joined, both mornings whole, 7:00 to 10:00: 0 held over 20 s without a step, 0 vanished, 0 page errors. One run before it had still found the second printer 47 s in his arms: right after the post he DECIDED to weld something (js/agent.js decideNextAction); now readyHandsFree comes before that too. Two mornings are two mornings: other seeds and hours are not played.
+
 
 ## 2. LA, all of it played with --hands 1 --looks 1 --grips 1 and looked at in contact sheets
 | what | was | now |
@@ -34,6 +35,32 @@ scenes/stations.xj.js plays a job to its end and says which code moved him.
 
 ## Gates for part A
 Affected tests against 0fce8aa: 4 failures, all mended, those files and all that name js/kelo-handoff.js again: passed (the rest was not run again after that). build:site, build:web good; smoke 174 models, 0 page errors, 0 missing files. Saves from live's main: a whole farm (differs: nothing, 14 buildings) and one made in LA: 0 page errors. Frame times against 0fce8aa: town High +0.6 % (+/- 1.8), Low -0.1 (0.9); LA street High -1.5 (1.4), Low +1.8 (0.9) and, longer, -2.1 (2.9). Full npm test NOT run.
+
+## 4. The cards (scripts/hands-cards.json): 40 of 115 still "not seen yet", 3 were lines of parts lists and no cards. NOT finished
+| card | was | now |
+|---|---|---|
+| Digging out a little hollow | the snow shovel in his hands, 129 s | the digging shovel (js/landscape.js hasItem, js/jobtools.js holdJobTool): seen |
+| Walking through the herd | he stood in one spot for 120 s | "Looking the herd over from the fence", from place to place along it; in the barn "... from the alley": played |
+| Treating <cow> | the syringe there from one frame to the next | out of his pack and back into it: in his hand 149 of 152 s |
+| Feeding the hens | the sack in his arms while he still walked | he stops and takes it up |
+Right, seen or measured: sawing to the line, sanding the edges, filling the fuel trailer, drilling the ice, pruning, picking apples, digging the part out of the build unit, measuring, sanding a project, playing fetch.
+Next: play the rest with all-jobs.cjs --hands 1 --looks 1 --at 3 --only: garage:body pickup, fuel:dump truck, farmland:drain, farm2:(harvest potato|sell at the stand), farm2:from the start (planting the orchard), quarry:from the start, do:buildProject, la:studio:star, own:shopMakerOnMyOwn. --cap 420 to 900.
+
+## 5. The dog
+It stood stuck beside a wall: let into the wall's margin for a ball there, it was not let out for the next. js/companions.js companionWayOut. scenes/dog-forty-balls.xj.js: 11 of 26 balls not fetched before, 0 of 26 after.
+
+## Sheet
+sheet-9.jpg: six pictures, not nine: the MJF station and the bead blaster were too far from the follow camera's lens in that run (it stood outside the building: Camera's), the hat was hidden behind him.
+
+## OPEN
+- The crepe, cone and corn dog: the last bites end 13 to 26 cm from his mouth, because they get shorter and his arm goes no further.
+- The train ticket, and the T-shirt with hanging arms, not seen. The survey kit not looked at after the join.
+- NEW FIND, not mine: tests/dig-goods-place.test.js "in 400 picks of his own" failed once in 4 runs: a dig spot at (11.7, -28.3) beside his heavy goods (js/mining.js chooseDigSpot, unchanged here).
+- fuel:KX308 excavator gave "false" once (before the join), not looked into.
+- scripts/all-jobs.cjs --wide 960: large pictures; --blind in play-check tries the proof of the held check.
+
+## Gates for part B (joined)
+Affected tests against e2ec3da: all but the one above. After the last change 486 files (all that js/agent.js and js/companions.js reach): all passed. Builds good, smoke 174 models, 0 page errors, 0 missing files; a farm save from live: differs nothing. Frame times against e2ec3da: town High +2.1 % (+/- 1.9), and with the two swapped the joined one is the faster by 1.6 (1.2): no cost to be seen; Low -1.2 (0.6); LA street High -6.9 (4.6), Low +2.4 (3.9): says neither yes nor no. After these only js/agent.js (one line), and two check scripts changed. Smoke and a save from live made in LA on the last build: 0 page errors. Full npm test NOT run.
 
 ---
 

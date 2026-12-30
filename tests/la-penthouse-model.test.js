@@ -6,9 +6,11 @@ const assert = require('node:assert/strict');
 const fs = require('fs'), path = require('path');
 const d = fs.readFileSync(path.join(__dirname, '../assets/models/la-penthouse/shell.glb'));
 const J = JSON.parse(d.subarray(20, 20 + d.readUInt32LE(12)).toString());
+// (the great room's own model, tools/blender/penthouse/bake.py, has the door leaves)
+const dg = fs.readFileSync(path.join(__dirname, '../assets/models/la-penthouse/great.glb')), JG = JSON.parse(dg.subarray(20, 20 + dg.readUInt32LE(12)).toString()), NOTE = JSON.parse(JG.scenes[0].extras.kelo);
 // a node's bounds, over all it is made of, or only one material
-const box = (name, mat) => {
-  const lo = [1e9, 1e9, 1e9], hi = [-1e9, -1e9, -1e9], n = J.nodes.find(q => q.name === name); assert.ok(n, `node ${name}`);
+const SHELL = J, box = (name, mat) => {
+  const lo = [1e9, 1e9, 1e9], hi = [-1e9, -1e9, -1e9], J = /^door_/.test(name) ? JG : SHELL, n = J.nodes.find(q => q.name === name); assert.ok(n, `node ${name}`);
   n.children.map(i => J.nodes[i]).filter(q => q.mesh !== undefined).forEach(q => J.meshes[q.mesh].primitives.forEach(p => {
     if (mat && J.materials[p.material].name !== 'ph:' + mat) return;
     const a = J.accessors[p.attributes.POSITION], t = q.translation || [0, 0, 0]; for (let k = 0; k < 3; k++) { lo[k] = Math.min(lo[k], a.min[k] + t[k]); hi[k] = Math.max(hi[k], a.max[k] + t[k]); }
@@ -68,10 +70,10 @@ describe('the LA penthouse: he walks clear of the furniture', () => {
   const O = new Function('return ' + /const LA_PH_OUT = (\{[\s\S]*?\n\});/.exec(src)[1])();
   const S = {}; for (const m of src.matchAll(/(out|hall|kitchen|living|sofaFront|glass): P\(([-\d.]+), ([-\d.]+)\)/g)) S[m[1]] = [+m[2], +m[3]];
   const pts = [];   // points on all that stands between his shins and his head, 6 cm apart at most
-  for (const f of ['salon', 'terrace']) {
+  for (const f of ['salon', 'great', 'terrace']) {
     const b = fs.readFileSync(path.join(__dirname, `../assets/models/la-penthouse/${f}.glb`)), n = b.readUInt32LE(12), G = JSON.parse(b.subarray(20, 20 + n).toString()), at = 28 + n;
     for (const q of G.nodes) {
-      if (q.mesh === undefined || /^(library|hearth)/.test(q.name) || /rug/.test(q.name)) continue;
+      if (q.mesh === undefined || /^(library|hearth|door_)/.test(q.name) || /rug/.test(q.name)) continue;
       for (const p of G.meshes[q.mesh].primitives) {
         const A = G.accessors[p.attributes.POSITION], V = G.bufferViews[A.bufferView], I = G.accessors[p.indices], J = G.bufferViews[I.bufferView], t = q.translation || [0, 0, 0];
         const v = i => [0, 1, 2].map(k => b.readFloatLE(at + (V.byteOffset || 0) + (A.byteOffset || 0) + i * (V.byteStride || 12) + k * 4) + t[k]);
@@ -96,4 +98,12 @@ describe('the LA penthouse from the ground', () => {
   it('was worked out from the models as they are now (else: node tools/blender/penthouse/far.mjs)', async () => { const { stamp } = await import('../tools/blender/penthouse/far.mjs'); assert.equal(G.asset.extras.of, stamp()); });
   it('is small, and keeps what shows: concrete, glass, frames, the pool', () => { assert.ok(tris < 24000 && tris > 5000, String(tris)); const what = G.materials.map(m => m.name); for (const k of ['concrete', 'glass', 'zinc', 'acrylic', 'plaster']) assert.ok(what.includes('ph:' + k), k); });
   it('its nodes carry the names the game looks for', () => { for (const n of G.nodes) assert.match(n.name, /^(\w+?)__ph_(\w+)$/); assert.ok(G.nodes.length > 10); });
+});
+
+// The great room's baked light (js/labaked.js): a second set of places in every lit surface, and pictures not too heavy
+describe('the LA penthouse: the great room in its own light', () => {
+  const D = path.join(__dirname, '../assets/models/la-penthouse'), looks = JSON.parse(/\/\*looks\*\/([\s\S]*?)\/\*end\*\//.exec(fs.readFileSync(path.join(__dirname, '../js/lapenthousebaked.js'), 'utf8'))[1]);
+  it('every surface brings its place in the light picture, inside it', () => { for (const m of JG.meshes) for (const p of m.primitives) { const a = JG.accessors[p.attributes.TEXCOORD_1]; assert.ok(a, m.name); assert.equal(a.componentType, 5123, m.name); assert.ok(a.normalized); } });
+  it('every surface has a look, and the scan it names is there', () => { for (const m of JG.materials) { const k = m.name.slice(3); assert.ok(looks[k] || /^(art\d|glass|lava)$/.test(k), k); } for (const [k, L] of Object.entries(looks)) if (L.scan) for (const x of 'cn') assert.ok(fs.existsSync(path.join(__dirname, `../assets/textures/scans/${L.scan}_${x}.webp`)), `${k}: ${L.scan}_${x}`); });
+  it('its note tells how bright the pictures are and where the floors lie; all of it under 14 MB', () => { for (const k of ['day', 'night']) assert.ok(NOTE[k] > 0.1 && NOTE[k] < 20, k); assert.deepEqual([...new Set(NOTE.floors.map(f => f.y))].sort(), [0, 3.8]); let b = 0; for (const f of ['great.glb', 'great-day.webp', 'great-night.webp', 'great-round-day.webp', 'great-round-night.webp']) b += fs.statSync(path.join(D, f)).size; assert.ok(b < 14 * 1048576, String(b)); });
 });

@@ -5,6 +5,7 @@ import fs from 'node:fs';
 for (const f of process.argv.slice(2)) {
   const b = fs.readFileSync(f), n = b.readUInt32LE(12), G = JSON.parse(b.subarray(20, 20 + n).toString()), at = 28 + n;
   if ((G.extensionsUsed || []).includes('KHR_mesh_quantization')) continue;
+  for (const m of G.materials || []) m.name = m.name.replace(/^(ph:\w+)\.\d+$/, '$1');   // (Blender numbers a name it already has)
   const parts = [], views = [], accs = []; let len = 0;
   const add = (buf, target, stride) => { while (len % 4) { parts.push(Buffer.alloc(1)); len++; } views.push({ buffer: 0, byteOffset: len, byteLength: buf.length, ...(stride ? { byteStride: stride } : {}), target }); parts.push(buf); len += buf.length; return views.length - 1; };
   const bytes = i => { const a = G.accessors[i], v = G.bufferViews[a.bufferView], c = { 5123: 2, 5125: 4, 5126: 4, 5121: 1 }[a.componentType] * { SCALAR: 1, VEC2: 2, VEC3: 3, VEC4: 4 }[a.type], o = at + (v.byteOffset || 0) + (a.byteOffset || 0); if (v.byteStride && v.byteStride !== c) throw new Error('interleaved: ' + f); return b.subarray(o, o + a.count * c); };

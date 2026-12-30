@@ -277,6 +277,36 @@ async function farmToolDrive(v, target, near = 0, face = null) {
       const e = T[T.length - 1], ok = await farmFollow(v, { x: e.x, z: e.z }, T);
       return ok && !T.out && state.riding === v.id && d() < Math.max(1.05, near) ? 'there' : false;
     }
+// Past what is parked beside a straight way with a tool on: [out to the side before it, on that side till the tail is clear], or [] when the line is free or
+// no side is. (The drill is 9 m wide: from the south field straight on to the north one its end came 0.1 u into the combine in its bay, he backed 2 u and tried
+// the same line again, for fifty minutes, and began seeding that field anew all evening.) size: { len, half, cx }, parked: [{ boxes }], clear(x, z, h): free there
+const FARM_PAST = { air: 0.3, more: 1.2, before: 8 };
+function farmPastParked(from, to, size, parked, clear = () => true) {
+      const L = Math.hypot(to.x - from.x, to.z - from.z); if (L < 6) return [];
+      const ux = (to.x - from.x) / L, uz = (to.z - from.z) / L, nose = size.len / 2 + (size.cx || 0), tail = size.len / 2 - (size.cx || 0), need = size.half + FARM_PAST.air, B = [];
+      for (const p of parked) for (const b of p.boxes) {
+        const x = b.x - from.x, z = b.z - from.z, s = x * ux + z * uz, l = x * uz - z * ux, c = Math.abs(b.ux * ux + b.uz * uz), d = Math.abs(b.ux * uz - b.uz * ux);
+        B.push({ s0: s - b.hl * c - b.hw * d, s1: s + b.hl * c + b.hw * d, l0: l - b.hl * d - b.hw * c, l1: l + b.hl * d + b.hw * c });
+      }
+      const held = B.filter(b => b.s1 > nose && b.s0 < L + nose && b.l0 < need && b.l1 > -need); if (!held.length) return [];
+      const s0 = Math.min(...held.map(b => b.s0)), s1 = Math.max(...held.map(b => b.s1)), a = Math.max(2, s0 - nose - FARM_PAST.before), e = s1 + tail + 1;
+      if (s0 < 0 || e > L) return [];   // (beside it already, or it stands by the place itself: the farm's other ways see to that)
+      const off = [Math.max(...held.map(b => b.l1)) + need + FARM_PAST.more, Math.min(...held.map(b => b.l0)) - need - FARM_PAST.more].sort((p, q) => Math.abs(p) - Math.abs(q)), h = Math.atan2(ux, uz);
+      const at = (s, l) => ({ x: from.x + ux * s + uz * l, z: from.z + uz * s - ux * l });
+      for (const l of off) {
+        if (B.some(b => b.s1 > a - tail && b.s0 < e + nose && b.l0 < l + need && b.l1 > l - need)) continue;
+        let ok = true; for (let s = a; ok && s <= e; s += 2) { const q = at(s, l); ok = clear(q.x, q.z, h); }
+        if (ok) return [at(a, l), at(e, l)];
+      }
+      return [];
+    }
+async function farmRoundParked(v, target, speedK, ms) {
+      if (!farmToolOn(v.id) || manState.traj || farmImplState.strip || farmImplState.trail || typeof vsPlanBoxes !== 'function' || !farmInSite(state.botPos.x, state.botPos.z) || !farmInSite(target.x, target.z)) return;
+      const B = vsPlanBoxes(v), size = B && B.size; if (!size) return;
+      const p = state.botPos, near = []; vsVehiclesNear((p.x + target.x) / 2, (p.z + target.z) / 2, Math.hypot(target.x - p.x, target.z - p.z) / 2 + size.len, new Set([v.id]), near);
+      if (typeof vsLookAt === 'function' && near.length) vsLookAt(near.flatMap(o => o.boxes.slice(0, 1)), 20);
+      for (const q of farmPastParked(p, target, size, near.filter(o => !o.moving), (x, z, h) => !vsPoseHits(v, x, z, h, size))) if (!(await farmDrive(v, q, speedK, ms, 1.2)) || state.riding !== v.id) return;
+    }
 // Into its bay as it is to stand there, nose first (js/farm.js farmPark): to before it, and in by one curve or a turn to and fro. False: no way
 async function farmBayIn(v, bay) {
       if (!(FARM_BARE.test(v.kind) || v.kind === 'graintruck') || state.riding !== v.id) return false;   // (the grain truck too, BUG-553)

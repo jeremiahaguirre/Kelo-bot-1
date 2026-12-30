@@ -17,3 +17,10 @@ Also to be looked at: wood, brick, stucco, metal, glass of the towers (blue bloc
 
 ## How
 Shared materials: js/materials.js, js/floors.js, js/surfaces.js; roofs with form are Blender models by script (skill kelo-blender-model), one kit of roof parts for all houses. No picture may be seen repeating. Low, Medium and High all right; no slower frame than now (measured in turns). Owner: LA surfaces #1, fix/la-surfaces, from trial/update4c with fix/la-sun; station area together with LA station. A sheet for Jeremiah: before beside now, roofs, land, concrete, street, evening.
+
+## Where it comes from (read in the code of trial/update4c, 2026-12-30)
+Jeremiah asked again 2026-12-30: "Are you looking into the textures too of roofs ground and concrete looks": this machine takes the FIRST slot that is free besides the join.
+- One photo, a stained wall (`concrete_wall_003`), is concrete AND concreteDark (js/lamap.js LA_PBR), with wall grime on top (LA_PBR_WEATHER). concreteDark is used in about 50 places: roofs (js/lashops.js:95: the coping is a box over the WHOLE roof and hides M.roof; js/ladowntown.js:113, 1060, 1516; js/lacity.js:631), the rail cutting's walls (js/lamap.js:770, 779), the tunnel mouth (795 to 820), sills, bins, columns, the studio gate. First step: split it into roof, coping, retaining wall, cast concrete, sill, each with its own right surface.
+- M.roof (gravel in concrete, repeated every 3 u) shows only where no coping box lies on it (js/lamotors.js). hill and hillDry are one rock photo, repeated every 10 u.
+- Low has no photos: LA_PBR_DRAWN ('stone', 'gravel'...): judge it too.
+- Already in the game: cast_concrete (tools/blender's own), concrete_floor_worn_001, brushed_concrete, worn_asphalt, gravel_floor, ground_sand, terrain/dirt, grass, sand. More from Poly Haven or ambientCG (CC0) where none fits, kept in assets/ with CREDITS.md.

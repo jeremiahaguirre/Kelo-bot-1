@@ -11,16 +11,16 @@
  "mid": 14.6,
  "roofNorth": 14.4,
  "roofSouth": 5.4,
- "roofLow": 16.0,
+ "roofLow": 16.4,
  "roofHigh": 24.6,
  "roofUp": 21.0,
  "roofDip": -16.0,
  "roofThick": 1.1,
  "roof": {
   "what": "sheet A-105 (docs/design/la/la-station-roof-A105.jpg): panels, cols across from the street edge, rows from the north end; [col, col, row, row]",
-  "band": 1.2, "east": 41.0, "cols": 21, "rows": 24, "sill": 0.1,
-  "solar": [ [ 2, 5, 3, 21 ], [ 16, 19, 3, 17 ] ], "vaults": [ [ 5, 6, 3, 17 ], [ 10, 11, 3, 11 ], [ 15, 16, 3, 15 ] ],
-  "bay": [ 8, 13, 11, 18 ], "trellis": [ 5, 19, 19, 24 ], "post": { "x": -1.6, "z0": -33.5, "z1": -36.0 }
+  "band": 1.2, "east": 47.4, "cols": 30, "rows": 40, "sill": 0.1,
+  "solar": [ [ 2, 6, 6, 35 ], [ 24, 28, 6, 29 ] ], "vaults": [ [ 6, 8, 6, 28 ], [ 14, 16, 6, 17 ], [ 22, 24, 6, 25 ] ],
+  "bay": [ 11, 18, 17, 29 ], "trellis": [ 6, 28, 31, 40 ], "post": { "x": -1.6, "z0": -33.5, "z1": -36.0 }
  },
  "eave": 3.4,
  "lean": { "x": -2.0, "x1": 1.5, "z0": 26.0, "z1": 27.6 },

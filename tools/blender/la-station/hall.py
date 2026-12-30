@@ -20,6 +20,7 @@ H2 = L / 2
 kb.reset(1 / 1.6)
 
 steel = kb.mat('st:steel', 0x4b4462, 0.42, 0.6)       # violet-grey structure
+frame = kb.mat('st:frame', 0x4c4a4f, 0.5, 0.3)        # the roof's frame and trellis: dark grey
 mull = kb.mat('st:mullion', 0x2c2b38, 0.45, 0.6)      # slim dark mullions
 glass = kb.mat('st:glass', 0x9fb4c4, 0.05, 0.3, alpha=0.3)
 white = kb.mat('st:white', 0xefebe4, 0.6)
@@ -86,18 +87,18 @@ gx = lambda c: RX0 + (RE - RX0) * c / NC
 gzr = lambda k: RN + (RS - RN) * k / NR
 EDGE = 0.45
 def rim(x0, x1, z0, z1):
-    sweep('band', x0, x1, z0, z1, off(0.16), off(TH), roof, 24)
+    sweep('band', x0, x1, z0, z1, off(0.16), off(TH), roof, 40)
 sides = ((RX0, RX0 + EDGE), (RE - EDGE, RE))
 for x0, x1 in sides:
     rim(x0, x1, RN, RS - 0.6)
-    sweep('band', x0 - 0.06, x1 + 0.02, RN - 0.06, RS - 0.6, off(-0.03), off(0.16), steel, 24)
+    sweep('band', x0 - 0.06, x1 + 0.02, RN - 0.06, RS - 0.6, off(-0.03), off(0.16), frame, 40)
 rim(RX0 + EDGE, RE - EDGE, RN, RN + EDGE)
-sweep('band', RX0 + EDGE, RE - EDGE, RN - 0.06, RN + EDGE + 0.02, off(-0.03), off(0.16), steel, 1)
+sweep('band', RX0 + EDGE, RE - EDGE, RN - 0.06, RN + EDGE + 0.02, off(-0.03), off(0.16), frame, 1)
 # (plain light grey beneath: along the street the whole length, and all of the north end's overhang)
-sweep('band', RX0 + 0.05, BAND, RN + 0.05, RS - 0.6, off(TH - 0.03), off(TH + 0.03), soffit, 24)
+sweep('band', RX0 + 0.05, BAND, RN + 0.05, RS - 0.6, off(TH - 0.03), off(TH + 0.03), soffit, 40)
 sweep('band', BAND, RE - 0.05, RN + 0.05, -H2 + 0.3, off(TH - 0.03), off(TH + 0.03), soffit, 6)
 def beamz(x, w, h, z0=RN + EDGE, z1=RS - 0.6, drop=SILL + 0.1):
-    sweep('beams', x - w / 2, x + w / 2, z0, z1, off(drop), off(drop + h), steel, max(2, round((z1 - z0) / 3)))
+    sweep('beams', x - w / 2, x + w / 2, z0, z1, off(drop), off(drop + h), frame, max(2, round((z1 - z0) / 3)))
 def slant(a, b, w, d0, d1, part='beams'):
     """A bar from a to b (x, z) under the sheet, from d0 to d1 deep; its ends stand square to it, its top follows the sway."""
     dx, dz = b[0] - a[0], b[1] - a[1]; l = math.hypot(dx, dz); sx, sz = -dz / l * w / 2, dx / l * w / 2
@@ -105,7 +106,7 @@ def slant(a, b, w, d0, d1, part='beams'):
     for x, z in (a, b):
         for s, d in ((-1, d1), (-1, d0), (1, d0), (1, d1)):
             v.append((x + s * sx, top(z + s * sz) - d, z + s * sz))
-    raw(part, v, [(0, 1, 2, 3), (7, 6, 5, 4), (0, 4, 5, 1), (1, 5, 6, 2), (2, 6, 7, 3), (3, 7, 4, 0)], steel, True)
+    raw(part, v, [(0, 1, 2, 3), (7, 6, 5, 4), (0, 4, 5, 1), (1, 5, 6, 2), (2, 6, 7, 3), (3, 7, 4, 0)], frame, True)
 def beamx(z, w, h, x0, x1, drop=SILL + 0.11):
     slant((x0, z), (x1, z), w, drop, drop + h)
 slant((RX0, RS - 0.3), (RE, RS - 0.3), 0.6, -0.03, TH + 0.25)  # the deep south beam
@@ -124,12 +125,12 @@ for a, b in zip(postz, postz[1:] + [TZ0]):
         for x0, x1 in ((BAND + 0.5, BX0 - 0.5), (BX1 + 0.5, RE - EDGE)) if BZ0 - 0.3 < z < BZ1 + 0.3 else ((BAND + 0.5, RE - EDGE),):
             beamx(z, w, h, x0, x1)
 # the trellis: main beams from the street side to the track side, bars aslant between them, all proud of the glass
-NB, ND = 4, 8
+NB, ND = 4, 10
 tz = [TZ0 + (TZ1 - TZ0) * i / NB for i in range(NB + 1)]
 for i, z in enumerate(tz[:-1]):
     slant((TX0, z), (TX1, z), 0.46, -0.16, 0.9)
 for x in (TX0, TX1):
-    sweep('beams', x - 0.23, x + 0.23, TZ0 - 0.23, TZ1, off(-0.14), off(0.9), steel, 6)
+    sweep('beams', x - 0.23, x + 0.23, TZ0 - 0.23, TZ1, off(-0.14), off(0.9), frame, 6)
 for i in range(NB):
     for j in range(ND):
         x0, x1 = TX0 + (TX1 - TX0) * j / ND, TX0 + (TX1 - TX0) * (j + 1) / ND
@@ -153,19 +154,19 @@ def cells(part, want, d, m, up=True):
     raw(part, v, f, m)
 cells('bentskin', lambda c, k: not within(R['bay'], c, k) and not any(within(q, c, k) for q in R['vaults']), 0.0, pane)
 cells('bentunder', lambda c, k: not within(R['bay'], c, k), SILL, paneu, False)
-UP = 0.42                                                    # how high the clear strips stand
+UP = 0.14                                                    # how high the clear strips stand
 for q in R['vaults']:
     x0, x1, z0, z1 = gx(q[0]), gx(q[1]), gzr(q[2]), gzr(q[3]); n = q[3] - q[2]
     cells('bentvault', lambda c, k: within(q, c, k), -UP, pane)
-    for a, b in ((x0 - 0.16, x0 + 0.06), (x1 - 0.06, x1 + 0.16)):
-        sweep('band', a, b, z0 - 0.1, z1 + 0.1, off(-UP - 0.07), off(SILL - 0.02), roof, n)
-    for a, b in ((z0 - 0.1, z0 + 0.1), (z1 - 0.1, z1 + 0.1)):
-        sweep('band', x0 + 0.06, x1 - 0.06, a, b, off(-UP - 0.07), off(SILL - 0.02), roof, 1)
+    for a, b in ((x0 - 0.06, x0 + 0.06), (x1 - 0.06, x1 + 0.06)):
+        sweep('band', a, b, z0 - 0.1, z1 + 0.1, off(-UP - 0.04), off(SILL - 0.02), roof, n)
+    for a, b in ((z0 - 0.06, z0 + 0.06), (z1 - 0.06, z1 + 0.06)):
+        sweep('band', x0 + 0.06, x1 - 0.06, a, b, off(-UP - 0.04), off(SILL - 0.02), roof, 1)
     for k in range(1, n):
-        z = gzr(q[2] + k); sweep('band', x0, x1, z - 0.05, z + 0.05, off(-UP - 0.05), off(-UP + 0.1), roof, 1)
+        z = gzr(q[2] + k); sweep('band', x0, x1, z - 0.035, z + 0.035, off(-UP - 0.03), off(-UP + 0.06), frame, 1)
 # the service bay: a tray let into the roof, its louvred walls stepping out of it toward the south, plant inside
 tall = lambda z: 0.25 + 1.5 * (z - BZ0) / (BZ1 - BZ0)
-sweep('bay', BX0, BX1, BZ0, BZ1, off(1.12), off(1.42), soffit, 7)
+sweep('bay', BX0, BX1, BZ0, BZ1, off(1.12), off(1.42), frame, 7)
 def louvre(a, b, h0, h1, d):
     """A louvred screen from a to b (x, z): a back sheet, slats, posts; h0/h1 its height over the roof at the ends, d its foot under it."""
     (xa, za), (xb, zb) = a, b; l = math.hypot(xb - xa, zb - za); nx, nz = (zb - za) / l, -(xb - xa) / l
@@ -189,7 +190,7 @@ louvre((BX0, BZ0), (BX0, BZ1), hn, hs, 1.12); louvre((BX1, BZ0), (BX1, BZ1), hn,
 louvre((BX0, BZ1), (BX1, BZ1), hs, hs, 1.12); louvre((BX0, BZ0), (BX1, BZ0), hn, hn, 1.12)
 mz = BZ0 + (BZ1 - BZ0) * 0.62
 louvre((BX0 + 0.2, mz), (BX1 - 0.2, mz), 0.35, 0.35, 1.12)       # (a lower screen across it)
-for x, z, w, h, l in ((BX0 + 2.6, BZ0 + 5.5, 3.0, 1.5, 4.6), (BX1 - 2.8, BZ0 + 5.2, 3.0, 1.3, 3.8), (BX0 + 3.2, BZ1 - 3.6, 3.6, 1.6, 3.4), (BX1 - 2.6, BZ1 - 3.4, 2.4, 1.6, 2.4)):
+for x, z, w, h, l in ((BX0 + 2.8, BZ0 + 6.0, 3.0, 1.5, 4.6), (BX1 - 3.0, BZ0 + 5.8, 3.0, 1.3, 3.8), (BX0 + 3.2, BZ1 - 3.6, 3.6, 1.6, 3.4), (BX1 - 2.6, BZ1 - 3.4, 2.4, 1.6, 2.4)):
     y = top(z) - 1.14
     kb.box('bay', w, h, l, x, y + h / 2, z, joint)
     kb.cyl('bay', min(w, l) * 0.36, 0.14, x, y + h + 0.06, z, mull, verts=14)

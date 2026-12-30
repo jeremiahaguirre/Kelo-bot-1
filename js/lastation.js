@@ -5,9 +5,9 @@
 // (tools/blender/la-station/hall.py, line.py) from the numbers in plan.json; the ones the game needs too stand here
 // (tests/la-station-look.test.js compares them). Units: 1.6 = 1 m; x from the glass front, z from the hall's middle.
 const LA_STATION_HALL = {
-  len: 51.2, bow: { cx: 15.3, a: 15.3, b: 14.2, z: 11.4 }, eave: 3.4, roofNorth: 14.4, roofSouth: 5.4, roofLow: 16, roofHigh: 24.6, roofUp: 21, roofDip: -16, roofThick: 1.1,
+  len: 51.2, bow: { cx: 15.3, a: 15.3, b: 14.2, z: 11.4 }, eave: 3.4, roofNorth: 14.4, roofSouth: 5.4, roofLow: 16.4, roofHigh: 24.6, roofUp: 21, roofDip: -16, roofThick: 1.1,
   // the roof (sheet A-105): panels across from the street edge, rows from the north end, [col, col, row, row]
-  roof: { band: 1.2, east: 41, cols: 21, rows: 24, solar: [[2, 5, 3, 21], [16, 19, 3, 17]], vaults: [[5, 6, 3, 17], [10, 11, 3, 11], [15, 16, 3, 15]], bay: [8, 13, 11, 18], trellis: [5, 19, 19, 24] },
+  roof: { band: 1.2, east: 47.4, cols: 30, rows: 40, solar: [[2, 6, 6, 35], [24, 28, 6, 29]], vaults: [[6, 8, 6, 28], [14, 16, 6, 17], [22, 24, 6, 25]], bay: [11, 18, 17, 29], trellis: [6, 28, 31, 40] },
   upperDoor: { z0: 1.6, z1: 6.6 }, wing: { z0: -23, z1: 0, x0: -3.6, x1: 14, glassX: 0.6 },
   canopy: { px: -6.4, posts: [-11.6, -4.2, 3.2, 9.8, 16.2] }, lean: { x: -2, z0: 26 }, back: { x: 23.5, z: 27.5 },
   z0: -48.9, z1: 62.8, north: -72, sideNarrow: 37.4, narrowAt: 14, portal: 153.28, portalX: 72.39,
@@ -81,7 +81,7 @@ let laStationMatsAt = null;
 function laStationMaterials(W) {
       if (laStationMatsAt && laStationMatsAt.W === W) return laStationMatsAt.M;
       const M = laMaterials(), std = (color, roughness, metalness, o = {}) => new THREE.MeshStandardMaterial({ color, roughness, metalness, ...o });
-      const lamp = laPolNightMat(W, { color: 0xfff3da, emissive: 0xffd9a0, on: 1.7, day: 0.22 });
+      const lamp = laPolNightMat(W, { color: 0xffe2b4, emissive: 0xffa04c, on: 0.95, day: 0.3 });
       const letters = laPolNightMat(W, { color: 0xfaf6ee, emissive: 0xfff0d6, on: 0.95, day: 0.4 });   // (one-sided: each of the two rows is seen from its own side)
       // (plain light grey; after dark the hall's lamps light it a little)
       const soffit = laPolNightMat(W, { color: 0xd6d4d9, emissive: 0xffd9a8, on: 0.12, day: 0, roughness: 0.65, metalness: 0 });
@@ -93,7 +93,7 @@ function laStationMaterials(W) {
       const filter = o => std(0x000000, 0.08, 0, { transparent: true, opacity: 0.46, depthWrite: false, fog: false, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.ConstantColorFactor, blendSrcAlpha: THREE.ZeroFactor, blendDstAlpha: THREE.OneFactor, ...o });
       const paneunder = filter({ envMapIntensity: 0.5, opacity: 1 });
       // (what glows through it after dark is the hall's lamps: over the hall, most in the clear strips, hardly through the solar glass)
-      const pane = laPolNightMat(W, { color: 0xffffff, emissive: 0xff9a48, on: 0.5, day: 0.2, roughness: 0.42, metalness: 0 }), skin = laStationSkinPicture();
+      const pane = laPolNightMat(W, { color: 0xffffff, emissive: 0xff9a48, on: 0.95, day: 0.5, roughness: 0.42, metalness: 0 }), skin = laStationSkinPicture();
       Object.assign(pane, { map: skin.map, emissiveMap: skin.glow, transparent: true, depthWrite: false });
       const smoke = std(0x5e4431, 0.1, 0.1, { transparent: true, opacity: 0.6, depthWrite: false, side: THREE.DoubleSide, envMapIntensity: 0.9 });   // the entrance roof
       const white = laPolNightMat(W, { color: 0xeeeae2, emissive: 0xffd9a8, on: 0.1, day: 0, roughness: 0.6, metalness: 0 });
@@ -102,6 +102,7 @@ function laStationMaterials(W) {
       Object.assign(glass, { transparent: true, opacity: 0.44, depthWrite: false, side: THREE.DoubleSide, envMapIntensity: 1.2 });
       calm(glass); calm(smoke);
       const m = {
+        frame: std(0x4c4a4f, 0.5, 0.1),   // (the roof's own steel: dark grey, as sheet A-105 has it)
         steel: std(0x827f94, 0.5, 0.12), mullion: std(0x5d5969, 0.5, 0.15), girder: std(0x5d5791, 0.5, 0.1), roof: std(0xeee9e1, 0.6, 0), joint: std(0xb3aea6, 0.7, 0),
         balustrade: std(0xa9d2d6, 0.05, 0.3, { transparent: true, opacity: 0.3, depthWrite: false, side: THREE.DoubleSide }),
         clear: std(0xcfe0e4, 0.05, 0.1, { transparent: true, opacity: 0.16, depthWrite: false, side: THREE.DoubleSide }),   // (the footbridge's panes: the white wing is seen through them)
@@ -122,17 +123,17 @@ function laStationSkinPicture() {
       const H = LA_STATION_HALL, R = H.roof, S = 2048, c = document.createElement('canvas'), x = c.getContext('2d'), w = S / R.cols, h = S / R.rows, rnd = seededRandom(105); c.width = c.height = S;
       const on = (q, i, k) => q[0] <= i && i < q[1] && q[2] <= k && k < q[3];
       for (let k = 0; k < R.rows; k++) for (let i = 0; i < R.cols; i++) {
-        const n = rnd(), warm = Math.max(0, 1 - Math.abs(k - 11) / 10), sun = R.solar.some(q => on(q, i, k)), clear = R.vaults.some(q => on(q, i, k)), open = on(R.trellis, i, k), X = i * w, Y = k * h;
-        const mix = (a, b, t) => a.map((v, j) => Math.round(v + (b[j] - v) * t)), col = sun ? mix([134, 139, 160], [154, 159, 178], n) : clear ? mix([186, 206, 192], [208, 224, 208], n) : open ? [150, 122, 84] : mix(mix([160, 142, 124], [184, 164, 142], n), [232, 178, 116], warm * (0.25 + 0.4 * n));
+        const n = rnd() * 0.25 + 0.5 + 0.25 * Math.sin(i * 0.31 + k * 0.17) * Math.cos(k * 0.23 - i * 0.11), warm = Math.max(0, 1 - Math.abs(k - 18) / 16), sun = R.solar.some(q => on(q, i, k)), clear = R.vaults.some(q => on(q, i, k)), open = on(R.trellis, i, k), X = i * w, Y = k * h;
+        const mix = (a, b, t) => a.map((v, j) => Math.round(v + (b[j] - v) * t)), col = sun ? mix([134, 139, 160], [154, 159, 178], n) : clear ? mix([186, 206, 192], [208, 224, 208], n) : open ? [150, 122, 84] : mix(mix([160, 144, 128], [176, 158, 140], n), [204, 168, 128], warm * 0.5);
         x.fillStyle = `rgba(${col},${sun ? 0.94 : clear ? 0.6 : open ? 0.45 : 0.95 - 0.04 * warm})`; x.fillRect(X, Y, w + 1, h + 1);
-        if (sun) { x.fillStyle = 'rgba(170,186,226,0.6)'; for (let a = 1; a < 3; a++) x.fillRect(X + w * a / 3 - 0.6, Y, 1.2, h); for (let a = 1; a < 2; a++) x.fillRect(X, Y + h * a / 2 - 0.6, w, 1.2); }
-        if (!open) { x.fillStyle = clear ? 'rgba(96,90,84,0.9)' : 'rgba(34,26,24,0.95)'; x.fillRect(X - 1.7, Y, 3.4, h); x.fillRect(X, Y - 1.7, w, 3.4); }
+        if (sun) { x.fillStyle = 'rgba(170,186,226,0.6)'; x.fillRect(X + w / 2 - 0.5, Y, 1, h); x.fillRect(X, Y + h / 2 - 0.5, w, 1); }
+        if (!open) { x.fillStyle = clear ? 'rgba(96,90,84,0.9)' : 'rgba(34,26,24,0.95)'; x.fillRect(X - 1.1, Y, 2.2, h); x.fillRect(X, Y - 1.1, w, 2.2); }
       }
       const g = document.createElement('canvas'), y = g.getContext('2d'), N = 8; g.width = R.cols * N; g.height = R.rows * N;
       const deep = H.roofNorth + H.len + H.roofSouth, span = R.east + H.eave;
       for (let b = 0; b < g.height; b++) for (let a = 0; a < g.width; a++) {
         const i = Math.floor(a / N), k = Math.floor(b / N), X = (a + 0.5) / g.width * span - H.eave, Z = (b + 0.5) / g.height * deep - H.len / 2 - H.roofNorth;
-        const wall = Math.min(Z + H.len / 2, Z > H.bow.z ? 9 : Infinity, laHallHalf(Z) - Math.abs(X - H.bow.cx)), v = Math.max(0, Math.min(1, wall / 5)) * (R.solar.some(q => on(q, i, k)) ? 0.1 : R.vaults.some(q => on(q, i, k)) ? 1 : 0.5);
+        const wall = Math.min(Z + H.len / 2, Z > H.bow.z ? 9 : Infinity, laHallHalf(Z) - Math.abs(X - H.bow.cx)), v = Math.max(0, Math.min(1, wall / 5)) * (R.solar.some(q => on(q, i, k)) ? 0.1 : R.vaults.some(q => on(q, i, k)) ? 1 : 0.55) * Math.max(0.25, Math.min(1, 1.15 - Math.abs(Z + 6) / 30));
         y.fillStyle = `rgb(${Array(3).fill(Math.round(v * 255))})`; y.fillRect(a, b, 1, 1);
       }
       const T = (q, big) => { const t = new THREE.CanvasTexture(q); t.colorSpace = THREE.SRGBColorSpace; t.flipY = false; if (big) t.anisotropy = 8; return t; };

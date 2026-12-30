@@ -1261,6 +1261,8 @@ LA_BUILDERS.push(function laRoomLight(W) { W.roomLight = new THREE.PointLight(0x
 // dark, over him when he is in there, and down again with the distance, so it is never seen going on or off
 const LA_HALL_LAMP = { power: 50, near: 45, far: 80, under: 1.6, deck: 0.7 };   // (deck: of its strength while he is up on the footbridge's deck, right under it)
 let laHallLit = false;
+// (the hall's lamps are warm, as drawn; every other room has the light's own colour, and gets it back as it takes the light)
+const LA_LIGHT_HUE = { hall: new THREE.Color(0xffc488), room: new THREE.Color(0xfff1dc) };
 // Where the room he goes into wants the light: it comes up there over a second, from the moment he goes for the door, and goes
 // down as slowly when he leaves (BUG-178: it came on at once as he passed the door). Lit somewhere else, it goes down there
 // first: it is never seen jumping. Whoever sets it by hand meanwhile (a shoot, js/lastudio.js) has it.
@@ -1295,7 +1297,7 @@ function laHallLightFrame(t, dt) {
       if (typeof laTrip !== 'undefined' && laTrip.train && typeof laTrainLampBy === 'function') laTrip.train.cars.forEach(laTrainLampBy);   // (while it stands; on the way js/latrain.js laTrainPlace)
       const W = laWorld, L = W && W.roomLight, H = W && W.station && W.station.hall;
       if (!L || !H) return;
-      if (laRoomLightEase(L, dt || 1 / 60)) { laHallLit = false; return; }
+      if (laRoomLightEase(L, dt || 1 / 60)) { laHallLit = false; L.color.lerp(LA_LIGHT_HUE.room, 1 - Math.exp(-3.5 * (dt || 1 / 60))); return; }
       const O = LA_ORIGIN, k = typeof indoorTrip !== 'undefined' && indoorTrip.active && indoorTrip.pos || camera.position;
       const away = p => Math.hypot(Math.max(H.x0 + O.x - p.x, 0, p.x - H.x1 - O.x), Math.max(H.z0 + O.z - p.z, 0, p.z - H.z1 - O.z)), d = Math.min(away(k), away(camera.position));
       let C = LA_HALL_LAMP, B = { x0: H.x0, x1: H.x1, z0: H.z0, z1: H.z1, y: LA_HALL_Y + H.h - LA_HALL_LAMP.under }, off = d;
@@ -1307,7 +1309,7 @@ function laHallLightFrame(t, dt) {
       }
       const free = !laTrip.room && !laTrip.shot && off < C.far;
       // (a room took it, or it is far off: given back, dark unless the room has already set it)
-      if (!free) { if (laHallLit) { laHallLit = false; if (!laTrip.room && !laTrip.shot) L.intensity = 0; } return; }
+      if (!free) { L.color.copy(LA_LIGHT_HUE.room); if (laHallLit) { laHallLit = false; if (!laTrip.room && !laTrip.shot) L.intensity = 0; } return; }
       const in3 = (v, a, b) => Math.max(a + 4, Math.min(b - 4, v)), y = B.y;
       // (up on the deck and the mezzanine it hung a hand over his hat and burnt floor, ceiling and him out: there it stays over the middle of the hall)
       const high = C === LA_HALL_LAMP ? Math.max(0, Math.min(1, (k.y - y + 8) / 4)) : 0, mix = (a, b) => a + (b - a) * high, x = mix(in3(k.x - O.x, B.x0, B.x1), (B.x0 + B.x1) / 2), z = mix(in3(k.z - O.z, B.z0, B.z1), (B.z0 + B.z1) / 2);
@@ -1315,7 +1317,7 @@ function laHallLightFrame(t, dt) {
       if (!laHallLit) { laHallLit = true; L.intensity = 0; L.position.set(x, y, z); }
       const e = 1 - Math.exp(-2 * (dt || 1 / 60));
       L.position.x += (x - L.position.x) * e; L.position.y += (y - L.position.y) * e; L.position.z += (z - L.position.z) * e;
-      L.intensity += (want - L.intensity) * e;
+      L.intensity += (want - L.intensity) * e; L.color.lerp(C === LA_HALL_LAMP ? LA_LIGHT_HUE.hall : LA_LIGHT_HUE.room, e);
     }
 
 // A building's inside (fixtures, stock): kept out of the building's own merge, merged by itself after

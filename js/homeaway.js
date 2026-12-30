@@ -62,22 +62,30 @@ if (typeof THREE !== 'undefined' && THREE.Layers) {
 // whether anything in it has moved (every tenth time only, as in what is hidden, js/matrixfast.js) until it comes near the picture again: then it is brought up to date in
 // that same frame. Never a part near him, nor one with a lamp or with something drawn wherever one looks. The picture is the same dot for dot.
 // window.KELO_LA_REST_OFF = true turns it off (for comparisons)
-const LA_REST = { parts: /^la-(shop-|motors|downtown|massings|park|station|studio-|street-|cafe|sky-lounge|penthouse$)/, room: 3, body: 4, him: 12, every: 4, moved: 600 };
+const LA_REST = { parts: /^la-(shop-|motors|downtown|massings|park|station|studio-|street-|cafe|sky-lounge|penthouse$)/, room: 3, body: 7, arm: 1.2, him: 12, every: 4, moved: 600 };
 const laRest = { of: new WeakMap(), out: new Set(), next: 0, n: 0, m: null, eye: null, sun: null, ball: null, him: null, left: 0 };
-// How far a part reaches, in the world: { box } or, for somebody who walks, { body }; no: never left out
+// How far a part reaches: { box } in the world or, for a car or somebody walking, { reach } round where it stands; no: never left out
+const _laRestAt = new THREE.Vector3(), _laRestTo = new THREE.Vector3(), _laRestBall = new THREE.Sphere();
 function laRestMeasure(o, K) {
-      K.at = laRest.n; K.no = false;
-      let skin = false;
-      o.traverse(q => { if (q.isLight || (q.isMesh || q.isSprite || q.isPoints || q.isLine) && !q.frustumCulled) K.no = true; if (q.isSkinnedMesh) skin = true; });
-      if (skin && !LA_REST.parts.test(o.name)) { K.body = true; return K; }
-      K.body = false;
-      if (skin || !LA_REST.parts.test(o.name)) { K.no = true; return K; }
+      K.at = laRest.n; K.no = true; K.reach = 0;
+      const named = LA_REST.parts.test(o.name); let no = !named && !(o.isGroup && !o.name), far = 0;
+      if (no) return K;
+      const c = o.getWorldPosition(_laRestAt), v = _laRestTo, B = _laRestBall;
+      o.traverse(q => {
+        if (q.isLight || q.isSkinnedMesh && named || (q.isMesh || q.isSprite || q.isPoints || q.isLine) && !q.frustumCulled) no = true;
+        if (no || named) return;
+        // (somebody's skin has no box of its own to go by, it is where his bones are)
+        if (!q.isMesh || q.isSkinnedMesh) far = Math.max(far, q.getWorldPosition(v).distanceTo(c) + 0.6);
+        else { if (q.isInstancedMesh) { q.computeBoundingSphere(); B.copy(q.boundingSphere); } else { if (!q.geometry.boundingSphere) q.geometry.computeBoundingSphere(); B.copy(q.geometry.boundingSphere); } q.updateWorldMatrix(true, false); B.applyMatrix4(q.matrixWorld); far = Math.max(far, B.center.distanceTo(c) + B.radius); }
+      });
+      if (no) return K;
+      if (!named) { if (far < LA_REST.body) { K.reach = far + LA_REST.arm; K.no = false; } return K; }
       const b = new THREE.Box3().setFromObject(o);
-      if (b.isEmpty()) { K.no = true; return K; }
+      if (b.isEmpty()) return K;
       b.expandByScalar(LA_REST.room);
       // (something in it goes about: it stays in the picture's list for ten seconds)
       if (K.box && (b.min.distanceTo(K.box.min) > 0.5 || b.max.distanceTo(K.box.max) > 0.5)) K.till = laRest.n + LA_REST.moved;
-      K.box = b; return K;
+      K.box = b; K.no = false; return K;
     }
 function laRestWake(o) { if (laRest.out.delete(o)) keloStandsStill(o, false); }
 function laRestWakeAll() { for (const o of laRest.out) keloStandsStill(o, false); laRest.out.clear(); }
@@ -100,10 +108,10 @@ function laRestList(cam) {
       const turn = R.n % LA_REST.every === 0 ? all[R.next = (R.next + 1) % all.length] : null;
       for (let i = 0, n = all.length; i < n; i++) {
         const o = all[i]; let K = R.of.get(o);
-        if (!K) { R.of.set(o, K = { at: -1, no: false, body: false, box: null, till: 0 }); laRestMeasure(o, K); } else if (K.at < 0 || o === turn) laRestMeasure(o, K);
+        if (!K) { R.of.set(o, K = { at: -1, no: false, reach: 0, box: null, till: 0 }); laRestMeasure(o, K); } else if (K.at < 0 || o === turn) laRestMeasure(o, K);
         let off = !K.no && K.till <= R.n;
-        if (off && K.body) {
-          const b = R.ball; b.center.copy(o.position).applyMatrix4(G.matrixWorld); b.radius = LA_REST.body;
+        if (off && K.reach) {
+          const b = R.ball; b.center.copy(o.position).applyMatrix4(G.matrixWorld); b.radius = K.reach;
           off = !R.eye.intersectsSphere(b) && !(shade && R.sun.intersectsSphere(b)) && !(him && b.distanceToPoint(him) < LA_REST.him);
         } else if (off) off = !R.eye.intersectsBox(K.box) && !(shade && R.sun.intersectsBox(K.box)) && !(him && K.box.distanceToPoint(him) < LA_REST.him);
         if (off) { if (!R.out.has(o)) { R.out.add(o); keloStandsStill(o, true); } } else { if (R.out.size) laRestWake(o); out.push(o); }

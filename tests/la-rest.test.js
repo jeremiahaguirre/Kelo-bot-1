@@ -31,7 +31,9 @@ it('LA drawn part by part: the same things at the same places as all of LA gone 
   const people = Array.from({ length: 12 }, () => { const g = put(new THREE.Group(), rnd() * 300 - 150, rnd() * 300 - 150), arm = mesh(bone); const s = mesh(bone); s.isSkinnedMesh = true; g.add(s, arm); return g; });
   const lit = put(new THREE.Group(), 150, 150); lit.name = 'la-shop-stage2'; lit.add(mesh(geo), new THREE.PointLight());
   const other = put(new THREE.Group(), -150, 90); other.name = 'la-traffic'; other.add(mesh(geo));
-  G.add(...shops, ...people, lit, other); hooks.forEach(f => f());
+  // (a film crew and its set in one group: somebody in it, and walls 20 u off)
+  const crew = put(new THREE.Group(), 60, -60), actor = mesh(bone); crew.name = 'la-backlot-shoot'; actor.isSkinnedMesh = true; crew.add(actor, put(mesh(geo), 20, 6), put(mesh(geo), -18, 9));
+  G.add(...shops, ...people, lit, other, crew); hooks.forEach(f => f());
   let some = 0, whole = 0, a = 0;
   for (let f = 0; f < 1500; f++) {
     a += rnd() < 0.02 ? rnd() * 6 : 0.01;

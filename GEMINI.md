@@ -308,6 +308,7 @@ Audit (get_session usage, 2026-12-15): almost all cost is cache reads, the whole
 ## 5. Current status
 
 - 2026-12-28 UPDATE 4: Jeremiah approved the look of the rock drill and the quarry shift and of the new blast dust ("Yes" to both; not going live).
+- 2026-12-30 15:55 UTC LA studio #5 stopped at fix/la-studio2 fcdaad9e; LA studio #6 STARTED on the same branch (merges fix/la-surfaces3 7bb357b5a; casting offices and stages after his drawing first).
 - 2026-12-30 15:45 UTC trial/update4c TESTED SHA e8fefca48: smooth-play4 with main dd79b23dd (458 of 458 files) and la-studio d027969f (397 of 397); builds, smoke, six saves, 11 of 11 clear, no black things with a failed picture. Join #17 STARTED: la-studio frame time, hands-mind8, workshop-view, LA against live, long stands; then driving-last4, camera-out6, hands-mind9, daily-life2, la-days2.
 - 2026-12-30 15:40 UTC fix/la-surfaces3 7bb357b5a READY 3 (tower glass, film street, roofs; time level with the base on all levels; saves, builds, smoke good; full suite at the join), sheet 4 sent to Jeremiah. Not part of update 4.
 - 2026-12-30 15:30 UTC BUG-751 found by Camera #21: the low-loader stands at its home on trial 21ab287a, live drives off; Find a way #4 has it (with BUG-750). Mixer, tractor, grader 100 %, grain truck 98.1, screening plant 98.5 % whole in the open.

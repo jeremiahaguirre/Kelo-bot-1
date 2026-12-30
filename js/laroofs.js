@@ -46,9 +46,9 @@ function laSurfaceMaterials(M) {
       M.roof = M.roofDeck = laFloor('membrane', { own: true });
       M.roofCap = laFloor('capsheet', { own: true });
       M.roofGravel = laFloor('gravel', { own: true, color: 0xaea391, scale: 1.4, wear: 0.7 });
-      // (few materials, for a roof is drawn once for each: metal edge and sheet metal are one, enamel, curb and dome another)
-      M.coping = M.roofGalv = plain(std(0x969a9a, 0.52, 0.42)); M.roofSkin = M.roofCase = M.roofDome = plain(std(0xb2aea2, 0.68, 0.06)); M.roofDark = M.dark;
-      if (typeof finishMaterial === 'function') { finishMaterial(M.roofGalv, 'steel'); finishMaterial(M.roofCase, 'painted'); }
+      // (few materials, for a roof is drawn once for each: painted metal edge, sheet metal, enamel, curb and dome are one light grey)
+      M.coping = M.roofGalv = M.roofSkin = M.roofCase = M.roofDome = plain(std(0xa8a69d, 0.6, 0.12)); M.roofDark = M.dark;
+      if (typeof finishMaterial === 'function') { finishMaterial(M.roofCase, 'painted'); }
       return M;
     }
 

@@ -89,7 +89,9 @@ function laKitsReady() { return Promise.race([Promise.all([laRoofKitLoad(), laSc
 
 // (after the rain's own part, js/matterstate.js: what soaks the water up is dark, never a mirror)
 const LA_SOAKS = '#include <emissivemap_fragment>\n\troughnessFactor = max( roughnessFactor, 0.8 );';
-// Instanced plants in squares of 260 units, so what is behind the viewer costs nothing. list: { kind, x, z, s, a, y }
+// Instanced plants in squares, so what is behind the viewer costs nothing: each square and kind is a draw, so the few and the far ones lie in large squares.
+const LA_SCRUB_SQUARE = { grass: 260, sage: 520, buck: 520 };
+// list: { kind, x, z, s, a, y }
 function laScrubPlant(W, g, list) {
       const K = LA_SCRUB_KIT.geo; if (!K) return;
       const mat = new THREE.MeshStandardMaterial({ vertexColors: true, map: LA_SCRUB_KIT.map, alphaTest: LA_SCRUB_KIT.map ? 0.36 : 0, roughness: 0.96, side: THREE.DoubleSide }), sets = new Map(), near = [];
@@ -99,7 +101,7 @@ function laScrubPlant(W, g, list) {
         .replace('#include <lights_fragment_end>', '#include <lights_fragment_end>\n\treflectedLight.indirectDiffuse *= 1.35;'); };
       mat.customProgramCacheKey = () => 'la-scrub3';
       mat.userData.finish = 'leaf'; mat.userData.lookWeather = 'none (plants)';
-      list.forEach(p => { if (!K[p.kind]) return; const w = LA_SCRUB_SEEN[p.kind] ? 260 : 1040, k = p.kind + Math.floor(p.x / w) + ',' + Math.floor(p.z / w); if (!sets.has(k)) sets.set(k, []); sets.get(k).push(p); });
+      list.forEach(p => { if (!K[p.kind]) return; const w = LA_SCRUB_SQUARE[p.kind] || 1040, k = p.kind + Math.floor(p.x / w + 0.5) + ',' + Math.floor(p.z / w + 0.5);   /* (the town lies in the middle of one, not on the corner of four) */ if (!sets.has(k)) sets.set(k, []); sets.get(k).push(p); });
       const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), v = new THREE.Vector3(), sc = new THREE.Vector3(), up = new THREE.Vector3(0, 1, 0), tint = new THREE.Color();
       for (const ps of sets.values()) {
         const kind = ps[0].kind, im = new THREE.InstancedMesh(K[kind].clone(), mat, ps.length);
@@ -115,7 +117,7 @@ function laScrubPlant(W, g, list) {
       if (near.length) W.ticks.push(look);
     }
 // How far off a plant is still seen, in units: a tuft of 0.5 m there is under two pixels high, a bush under four
-const LA_SCRUB_SEEN = { grass: 260, sage: 460, buck: 460, rock: 460 };
+const LA_SCRUB_SEEN = { grass: 260, sage: 460, buck: 460 };
 // Groups, not dots: a bush stands where the land's own noise says a thicket is, with one to four of its kind close by and dry
 // grass round their feet; grass alone, in twos and threes, where it is open.
 // box: LA-local x0, x1, z0, z1; tries: how many places are asked; free(x, z): may one stand there; scale by distance

@@ -1709,9 +1709,28 @@ function drvPassCorner(p, me) {
       return false;
     }
 // Each movement step: { rev, rateCap, creep, hold } for this vehicle, or null on foot / afloat / aloft
-const DRV_BESIDE = 1.2;
-function drvBeside(p, me) {
-      return typeof currentPath !== 'undefined' && !me.tracked && !me.artic && !manPoseGoal && !drvState.articFollow && !drvState.turnSpot && currentPath.length <= 1 && Math.hypot(state.targetPos.x - p.x, state.targetPos.z - p.z) < DRV_BESIDE;
+const DRV_BESIDE = 1.2, DRV_BESIDE_BARE = 2;   // (nearer than 2 u no turn is planned: a pickup with its place 1.6 u beside it stood there for good. With a farm tool on, its own shunting sees to it)
+function drvBeside(p, me, noSpin = false) {   // (noSpin: a crawler with no room to turn to it)
+      return typeof currentPath !== 'undefined' && (noSpin || !me.tracked) && !me.artic && !manPoseGoal && !drvState.articFollow && !drvState.turnSpot && currentPath.length <= 1 && Math.hypot(state.targetPos.x - p.x, state.targetPos.z - p.z) < (typeof farmToolOn === 'function' && !farmToolOn(state.riding) ? DRV_BESIDE_BARE : DRV_BESIDE);
+    }
+const DRV_BESIDE_MS = 2500;
+function drvBesidePose(p, now) {
+      const S = drvState, t = state.targetPos, g = typeof manPoseGoal !== 'undefined' && manPoseGoal, K = S.besidePose;
+      if (!g || typeof manConsider !== 'function' || manState.traj || S.turnSpot || (typeof currentPath !== 'undefined' && currentPath.length > 1) || Math.hypot(g.x - t.x, g.z - t.z) > 1) return false;
+      if (!K || K.ride !== state.riding || Math.hypot(K.x - p.x, K.z - p.z) > 0.6 || Math.hypot(K.tx - t.x, K.tz - t.z) > 0.1) { S.besidePose = { ride: state.riding, x: p.x, z: p.z, tx: t.x, tz: t.z, at: now, tried: false }; return false; }
+      if (K.tried || now - K.at < DRV_BESIDE_MS) return false;
+      K.tried = true;
+      if (!manConsider({ x: p.x, z: p.z }, [{ x: g.x, z: g.z }], { x: g.x, z: g.z }, true)) return false;
+      drvNote('beside-its-place', { d: +Math.hypot(t.x - p.x, t.z - p.z).toFixed(2) });
+      return true;
+    }
+const DRV_SPIN_NEAR = 0.4;
+// Has it turned on this spot to the same place already, and came no nearer? Not again and again then
+function drvSpunHere(p, dist) {
+      const S = drvState, t = state.targetPos, K = S.spun;
+      if (K && K.ride === state.riding && Math.hypot(K.tx - t.x, K.tz - t.z) < 0.05 && dist > K.dist - 0.2 && performance.now() - K.at < 60000) return true;
+      S.spun = { ride: state.riding, tx: t.x, tz: t.z, dist, at: performance.now() };
+      return false;
     }
 function drvStep(m, err, p, dist, dt) {
       const me = drvRiding();
@@ -1758,11 +1777,17 @@ function drvStep(m, err, p, dist, dt) {
       const big = Math.abs(err) > 0.85;
       // (as good as standing, its place an arm's length beside it and no bay that asks for a heading: that is there. A loop was planned round
       // to it again and again, and the pickup crept and turned on the spot for up to 40 s, BUG-292)
-      if (big && !S.turning && m.speed < 0.5 && drvBeside(p, me)) {
+      // (a crawler turns to it on its tracks where its body has the room, and drives on to it. By a ditch, with no room to swing freely, there was no rule for it
+      // nearer than 2 u: the excavator crept beside its place, planned the same way every 1.4 s and gave the job up after 80 s, BUG-743)
+      if (big && !S.turning && me.tracked && m.speed < 0.5 && dist > DRV_SPIN_NEAR && dist <= 2 && !drvSpunHere(p, dist) && typeof manSpinTo === 'function' && manSpinTo(p, m.heading, m.heading + err, me)) return { rev: false, rateCap: 0, creep: 0, hold: true };
+      if (big && !S.turning && m.speed < 0.5 && drvBeside(p, me, Boolean(me.tracked))) {
         drvNote('near-enough', { d: +Math.hypot(state.targetPos.x - p.x, state.targetPos.z - p.z).toFixed(2), by: null });
         S.nearEnough = { id: state.riding, at: Date.now() }; state.targetPos = { x: p.x, z: p.z };
         return { rev: false, rateCap: 0, creep: 0, hold: true };
       }
+      // (beside a place that asks for a heading there is no such end: it crept and planned the same way every 1.4 s, the pickup 0.7 u beside its bay for 75 s after a
+      // trip, before it turned round. Into the pose from where it stands then, back and on, looked for once)
+      if (big && !S.turning && !me.tracked && m.speed < 0.5 && dist <= DRV_BESIDE_BARE && drvBesidePose(p, now)) return { rev: false, rateCap: 0, creep: 0, hold: true };
       // (a crawler with room to swing its boom round turns where it stands, one track against the other: by legs forward and back, the
       // excavator by the garage hall came at its place from 4 u aside and 25 degrees off, its boom in the hall's corner)
       if (!S.turning && big && dist > 2 && me.tracked && typeof manSpinTo === 'function' && manSpinTo(p, m.heading, m.heading + err, me)) return { rev: false, rateCap: 0, creep: 0, hold: true };

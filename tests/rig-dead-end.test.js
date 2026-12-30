@@ -50,3 +50,15 @@ describe('a road job held by another of his machines', () => {
     assert.deepEqual(await play(`const STUCK = true; ${HELD} return [await rwDrive(a, { x: 50, z: 0 }, 'x'), went];`), [false, ['mix', 'doz']]);
   });
 });
+describe('sent to a place it can\'t stand on (BUG-751)', () => {
+  // a building over the goal, x 90 to 130: no pose of the rig ends there
+  const go = (goal, room) => { const { run } = require('./bundle-sandbox').loadBundle(); return JSON.parse(run(`(() => { const V = { id: 'rig', kind: 'lowloader', name: 'A low-loader' }, from = { x: 0, z: 0, h: Math.PI / 2 }, room = ${room}; drvRoads = () => null; let n = 0, q;
+    const j = articWayJob(V, LL_ARTIC, from, ${JSON.stringify(goal)}, [{ x: 100, z: 0 }], room); do { q = j.next(); n++; } while (!q.done); const w = q.value, e = w[w.length - 1]; return JSON.stringify({ n, len: w.length, beside: w.beside, end: e && [e.x, e.z], last: e && e.last }); })()`)); };
+  const wall = '(x, z) => (x > 90 && x < 130 && Math.abs(z) < 60 ? 0 : 2)';
+  it('it goes as near as it can stand, and finds that at once', () => {
+    const r = go({ x: 92, z: 0, beside: 10, taken: true }, wall);
+    assert.ok(r.len && r.beside <= 10 && r.end[0] <= 90 && r.last === true, JSON.stringify(r)); assert.ok(r.n < 60000, `${r.n} looks`);
+  });
+  it('further in than it may stand beside: none', () => assert.equal(go({ x: 108, z: 0, beside: 10, taken: true }, '(x, z) => (Math.abs(x) < 70 && Math.abs(z) < 40 ? 2 : 0)').len, 0));
+  it('a free place is driven to itself', () => { const r = go({ x: 80, z: 0, beside: 10, taken: false }, wall); assert.ok(r.len && r.beside === undefined && Math.abs(r.end[0] - 80) < 1.5, JSON.stringify(r)); });
+});

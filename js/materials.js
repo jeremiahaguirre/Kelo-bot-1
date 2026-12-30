@@ -277,7 +277,7 @@ function applyMaterialLook(model, itemName) {
     }
 
 // --- Force: what happens when something is pushed too hard -------------------------------------
-const BROKEN_PREFIX = /^(bent|snapped|shattered|torn|squashed|cracked|shards of)\b/i;
+const BROKEN_PREFIX = /^(broken|bent|snapped|shattered|torn|squashed|cracked|shards of)\b/i;
 
 function isBrokenItem(name) {
       return BROKEN_PREFIX.test(String(name || '').replace(/^(an?|the|my)\s+/i, ''));

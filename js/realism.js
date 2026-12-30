@@ -342,14 +342,37 @@ const envPhotoTextures = { day: null, dusk: null, night: null };
 
 // (loading: the photo the hour needs comes first; the other two follow a few seconds after it, so a first
 // visit downloads about 0.3 MB of sky before playing instead of 0.95 MB)
+// (a photo that comes while he plays is unpacked a few rows at a time by three.js's own reader: each piece is given to it as a small photo of its own. The whole
+// was 33 to 38 ms in one frame. A file made otherwise is read whole, as before)
+function* envPhotoSteps(loader, buffer) {
+      const b = new Uint8Array(buffer), text = String.fromCharCode(...b.subarray(0, 512)), size = text.match(/-Y (\d+) \+X (\d+)\n/); if (!size) return loader.parse(buffer);
+      const h = +size[1], w = +size[2], ROWS = 16, bad = () => loader.parse(buffer); let pos = size.index + size[0].length, out = null, first = null;
+      for (let y = 0; y < h; y += ROWS) {
+        const n = Math.min(ROWS, h - y), from = pos;
+        for (let k = 0; k < n; k++) { if (b[pos] !== 2 || b[pos + 1] !== 2 || (b[pos + 2] << 8 | b[pos + 3]) !== w) return bad(); pos += 4; for (let at = 0; at < 4 * w;) { const c = b[pos++]; if (!c || pos > b.length) return bad(); if (c > 128) { at += c - 128; pos++; } else { at += c; pos += c; } } }
+        const head = text.slice(0, size.index) + `-Y ${n} +X ${w}\n`, piece = new Uint8Array(head.length + pos - from); for (let i = 0; i < head.length; i++) piece[i] = head.charCodeAt(i); piece.set(b.subarray(from, pos), head.length);
+        const part = loader.parse(piece.buffer); if (!out) { first = part; out = new part.data.constructor(w * h * 4); } out.set(part.data, y * w * 4);
+        yield;
+      }
+      return { ...first, width: w, height: h, data: out };
+    }
+function envPhotoLoad(url, then, failed) {
+      const loader = new THREE.HDRLoader().setDataType(THREE.HalfFloatType), files = new THREE.FileLoader(); files.setResponseType('arraybuffer');
+      files.load(url, async buffer => {
+        try {
+          const steps = envPhotoSteps(loader, buffer); let r = null, t0 = performance.now();
+          while (!(r = steps.next()).done) if (performance.now() - t0 > 2 && typeof shaderWarmPlaying === 'function' && shaderWarmPlaying()) { await shaderWarmPause(); t0 = performance.now(); }
+          const made = r.value; loader.parse = () => made; then(loader.createDataTexture(buffer));
+        } catch (e) { failed(e); }
+      }, undefined, failed);
+    }
 function loadEnvironmentPhotos() {
       if (!THREE.HDRLoader) return;
-      const loader = new THREE.HDRLoader().setDataType(THREE.HalfFloatType);
-      const load = key => loader.load(ENV_PHOTOS[key], tex => {
+      const load = key => envPhotoLoad(ENV_PHOTOS[key], tex => {
         envPhotoTextures[key] = tex;
         // rebuild the lighting as soon as the photos the hour needs are in
         updateEnvironment();
-      }, undefined, () => { /* the sky alone still lights the world */ });
+      }, () => { /* the sky alone still lights the world */ });
       const s = SKY_STATE, first = s.night > 0.5 ? 'night' : s.dusk > 0.3 ? 'dusk' : 'day';
       load(first);
       setTimeout(() => Object.keys(ENV_PHOTOS).filter(k => k !== first).forEach(load), 5000);
@@ -372,20 +395,20 @@ function buildEnvScene() {
           dayMap: { value: blank }, duskMap: { value: blank }, nightMap: { value: blank },
           weights: { value: new THREE.Vector3(1, 0, 0) },
           gains: { value: new THREE.Vector3(1, 1, 1) },
-          spin: { value: 0 }
+          spin: { value: 0 }, nightTop: { value: 1e4 }
         },
         vertexShader: 'varying vec3 vDir; void main() { vDir = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
         fragmentShader: `
           #include <common>
           uniform sampler2D dayMap; uniform sampler2D duskMap; uniform sampler2D nightMap;
-          uniform vec3 weights; uniform vec3 gains; uniform float spin;
+          uniform vec3 weights; uniform vec3 gains; uniform float spin; uniform float nightTop;
           varying vec3 vDir;
           void main() {
             vec3 d = normalize( vDir );
             vec2 uv = vec2( atan( d.z, d.x ) * RECIPROCAL_PI2 + 0.5 + spin, asin( clamp( d.y, -1.0, 1.0 ) ) * RECIPROCAL_PI + 0.5 );
             vec3 c = texture2D( dayMap, uv ).rgb * weights.x * gains.x
                    + texture2D( duskMap, uv ).rgb * weights.y * gains.y
-                   + texture2D( nightMap, uv ).rgb * weights.z * gains.z;
+                   + min( texture2D( nightMap, uv ).rgb, vec3( nightTop ) ) * weights.z * gains.z;
             gl_FragColor = linearToOutputTexel( vec4( min( c, vec3( 60.0 ) ), 1.0 ) );
           }`
       }));
@@ -438,11 +461,14 @@ function envSettle() {
       try { if (skyMesh && typeof applyTimeOfDay === 'function') applyTimeOfDay(); updateEnvironment(); } finally { envHidden.settling = false; }
     }
 
+// The night photo has street lamps of its own, yellow-green ones: the glass of LA's cafe and arcade showed them as balls of light where no lamp stands (BUG-754).
+// In LA nothing in it is brighter than its lit sky
+function envNightTop(s) { return s.night > 0 && typeof laTrip !== 'undefined' && laTrip && laTrip.inLA ? 1 : 1e4; }
 // Re-render the lighting environment when the light has changed enough to notice
 function updateEnvironment() {
       if (!pmremGenerator || !skyEnvScene || envWaits()) return;
       const s = SKY_STATE, weight = { day: s.day * (1 - s.dusk), dusk: s.dusk, night: s.night };   // (a photo without any weight at this hour changes nothing)
-      const key = [s.day, s.dusk, s.night, s.sinElev].map(v => Math.round(v * 30)).join(',') + ',' + Math.round((s.overcast || 0) * 4) + '|' + Object.keys(envPhotoTextures).filter(k => envPhotoTextures[k] && weight[k] > 0).join('+') + envPhotosReady(s);
+      const key = [s.day, s.dusk, s.night, s.sinElev].map(v => Math.round(v * 30)).join(',') + ',' + Math.round((s.overcast || 0) * 4) + '|' + Object.keys(envPhotoTextures).filter(k => envPhotoTextures[k] && weight[k] > 0).join('+') + envPhotosReady(s) + (envNightTop(s) < 1e4 ? 'LA' : '');
       if (key === s.envKey) return;
       s.envKey = key;
       // The sky alone, for the lake's reflections (only when the light itself has changed)
@@ -464,7 +490,7 @@ function updateEnvironment() {
         u.weights.value.set(s.day * (1 - s.dusk), s.dusk, s.night);
         // Measured: the photos' skies average about 1.16 (day), 0.82 (sunset) and 0.28 (night). These
         // gains make the sky light about a fifth of direct sun by day, and starlight dim at night.
-        u.gains.value.fromArray(KELO_LIGHTING.envGains);
+        u.gains.value.fromArray(KELO_LIGHTING.envGains); if (u.nightTop) u.nightTop.value = envNightTop(s);
       }
       // (the same texture either way: the sky is drawn into it until the photos are in)
       envTarget = envDrawInto(envTarget, havePhotos ? envScene : skyEnvScene);
@@ -712,7 +738,8 @@ function updateRealism(t, dt) {
       // The shadow box fits the view: close up it shrinks (crisp shadows), zoomed out it covers the
       // level's full range. It changes in steps, so the texels don't swim while the camera eases.
       const q = graphics();
-      const range = shadowRangeFor(q, camera.position.distanceTo(controls.target));
+      const room = typeof laShadowRoom === 'function' ? laShadowRoom() : null;   // (a big shop in LA: all of it, or the sun lies on what is beyond the box, under a closed roof)
+      const range = room ? room.r : shadowRangeFor(q, camera.position.distanceTo(controls.target));
       const scam = sunLight.shadow.camera;
       if (scam.right !== range) {
         scam.left = scam.bottom = -range;
@@ -725,7 +752,7 @@ function updateRealism(t, dt) {
       const snap = (range * 2) / q.shadowSize;
       // Centred a little beyond the target, where more of the visible ground is (camForward is the
       // flat view direction worked out above every few frames)
-      const ahead = range < q.shadowRange ? range * 0.3 : 0;
+      const ahead = !room && range < q.shadowRange ? range * 0.3 : 0;
       // The texels are square in the light's own view, not on the ground, so the centre is snapped
       // along the shadow camera's right and up axes (snapping world x/z leaves the shadow edges, the
       // building corners' among them, shimmering by part of a texel as the camera moves)
@@ -733,7 +760,7 @@ function updateRealism(t, dt) {
       shadowSnapX.set(0, 1, 0).cross(L);
       if (shadowSnapX.lengthSq() < 1e-6) shadowSnapX.set(1, 0, 0); else shadowSnapX.normalize();
       shadowSnapY.crossVectors(L, shadowSnapX);
-      shadowSnapC.set(controls.target.x + camForward.x * ahead, 0, controls.target.z + camForward.z * ahead);
+      if (room) shadowSnapC.set(room.x, 0, room.z); else shadowSnapC.set(controls.target.x + camForward.x * ahead, 0, controls.target.z + camForward.z * ahead);
       const su = Math.round(shadowSnapC.dot(shadowSnapX) / snap) * snap, sv = Math.round(shadowSnapC.dot(shadowSnapY) / snap) * snap, sw = shadowSnapC.dot(L);
       shadowSnapC.copy(shadowSnapX).multiplyScalar(su).addScaledVector(shadowSnapY, sv).addScaledVector(L, sw);
       sunLight.target.position.copy(shadowSnapC);

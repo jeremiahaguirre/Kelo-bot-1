@@ -10,6 +10,9 @@
 // The four beds from the outside of each row, and what lies before him there (js/needs.js gardenBedOf stands the same way)
 const gardenStands = () => [0, 1, 3, 2].map(i => ({ x: MAP_LAYOUT.garden.x + (i % 2) * 2.4, z: MAP_LAYOUT.garden.z + (i < 2 ? -1.2 : 3) }));
 const gardenFace = s => ({ x: s.x, z: s.z + (s.z < MAP_LAYOUT.garden.z ? 1.2 : -1.2) });
+// His round of an evening: the doors of the Storehouse and the Museum, from before each
+const roundStands = () => ['storehouse', 'museum'].map(k => TOWN_LOCATIONS[k]).filter(Boolean).map(p => ({ x: p.x, z: p.z }));
+const roundFace = s => { const b = ['storehouse', 'museum'].map(k => [TOWN_LOCATIONS[k], MAP_LAYOUT[k]]).find(([p]) => p && Math.hypot(p.x - s.x, p.z - s.z) < 0.5); return b && b[1] ? { x: b[1].x, z: b[1].z } : { x: s.x, z: s.z - 5 }; };
 // Along the lake from the lakeshore eastward, dry: two units up from the water's edge (and not on the shore gravel between, where vehicles go)
 const shoreStands = () => [6, 16, 70, 80, 90].map(x => ({ x, z: siteShoreZ(x) - 2 }));
 const READY_DEEDS = [
@@ -53,6 +56,9 @@ const READY_DEEDS = [
   { key: 'balloon-field', title: 'Looking up at the sky over the balloon field', emoji: '🎈', place: 'the balloon field', spot: () => ({ x: SITE.balloonField.x + 22, z: SITE.balloonField.z + 22 }), face: () => SITE.balloonField, act: 'look',
     about: 'the sky over the balloon field', wonder: 'Which way would I drift from here today?', say: 'So much sky, and so much grass under it.',
     diary: 'I walked out to the balloon field and looked up for a while to see which way the clouds went.' },
+  { key: 'round', title: 'Seeing that his doors are shut for the night', emoji: '🔦', place: 'the doors of his buildings', spot: () => roundStands()[0], face: roundFace, stops: () => roundStands().slice(1), act: 'look',
+    when: now => now.hour >= 21 || now.hour < 5, about: 'the doors at night', wonder: 'Does a building know when it is alone?', say: 'One last look at the doors.',
+    diary: 'I went by the Storehouse and the Museum in the dark and saw that their doors were shut.' },
   // (a visit: the door, the counter and the seat are the cafe's own, js/interiors.js)
   { key: 'cafe', title: 'A visit to Bean & Byte', emoji: '☕', place: 'the cafe', visit: 'cafe', spot: () => TOWN_LOCATIONS.cafe,
     about: 'the sound of the cafe', wonder: 'Why does an espresso machine sound like rain far out at sea?', say: 'I missed the hiss of the steam wand.' }
@@ -133,7 +139,7 @@ function idleCardTick(now = Date.now()) {
         && (v || !(q && p && Math.hypot(q.x - p.x, q.z - p.z) > 1)) && (!inside || v) && !(typeof laTrip !== 'undefined' && laTrip.phase && laTrip.phase !== 'home')
         && (v || !(typeof keloClipActive === 'function' && keloClipActive())) && !(typeof carriedObject !== 'undefined' && carriedObject && /^(Carrying|Bringing|Taking)\b/.test(t));
       if (!idle || t !== idleCard.was) { idleCard.was = t; idleCard.since = now; return false; }
-      if (now - idleCard.since < 1500 || !IDLE_CARD_OVER.test(t) || (v && /^Sitting in (NetNode|the cafe)$/.test(t))) return false;
+      if (now - idleCard.since < 1500 || !IDLE_CARD_OVER.test(t) || (v && /^Sitting in (NetNode|the cafe)$/.test(t)) || (takingEasy.on && t === EASY_CARD.home)) return false;
       state.moodTitle = idleCard.was = (v ? `Sitting in ${v.key === 'cyber' ? 'NetNode' : 'the cafe'}` : `At ${currentPlaceLabel()}`).slice(0, 80);
       if (typeof renderAllUI === 'function') renderAllUI();
       return true;
@@ -142,13 +148,22 @@ if (typeof perfEvery === 'function') perfEvery(500, idleCardTick);
 
 // Everything he likes to do is at rest and nothing is to be done: he takes it easy, sitting by the lake (in the rain and the snow at the cafe), free for
 // whatever comes up. Doing the round of the same eight places again every half hour was the other way (BUG-704)
-const takingEasy = { on: false, since: 0, read: 0, visit: null };
+const takingEasy = { on: false, since: 0, read: 0, visit: null, seat: 'lake', spent: 0, up: 0 };
+// Three seats: the water's edge, a chair in the cafe, his own sofa. Each rests for three hours of his day once he has sat there, as any pastime does, however he came to
+// the cafe; with all three at rest he goes to the one of longest ago, but never to the cafe again: he went four times of an evening, from the water in and out again (BUG-749)
+const EASY_CARD = { lake: 'Taking it easy by the lake', home: 'Taking it easy on his sofa' };
+function easySeat() {
+      const wet = isRaining() || lakeFrozen(), seats = ['lake', 'cafe', 'home'].filter(s => !(s === 'lake' && wet) && s !== takingEasy.left);
+      const rests = s => pursuitResting('easy:' + s) || (s === 'cafe' && pursuitResting('deed:cafe'));
+      const until = s => (state.activityCooldowns || {})['did:easy:' + s] || 0;
+      return seats.find(s => !rests(s)) || seats.filter(s => s !== 'cafe').sort((a, b) => until(a) - until(b))[0] || 'home';
+    }
 // Time on his hands: he reads up on machines he does not know yet, six at a sitting, before he only sits
 function easyRead() {
       if (typeof WORKSHOP_MACHINES === 'undefined' || typeof researchMachine !== 'function' || (typeof keloHasDiscovered === 'function' && !(keloHasDiscovered('feature', 'workshop') && keloHasDiscovered('feature', 'netnode')))) return false;
       // (six a sitting, whatever he came for; standing outside he goes there for it only when NetNode does not rest)
       if (!netSitting()) { if (netResting()) return false; takingEasy.read = 0; takingEasy.visit = null; } else if (takingEasy.visit !== interiorVisitNow) { if (takingEasy.visit) takingEasy.read = 0; takingEasy.visit = interiorVisitNow; }
-      if (takingEasy.read >= 6) return false;
+      if (takingEasy.read >= 6 || netSatLong()) return false;
       const list = Object.values(WORKSHOP_MACHINES).filter(d => d.plan && !d.noSolo && !machineKnown(d.key));
       if (!list.length) return false;
       takingEasy.read++;
@@ -164,32 +179,85 @@ const EASY_WORK = [
   ['skill', () => typeof skillPracticeChance === 'function' && skillPracticeChance() > 0, () => practiseSkill(pickSkillToPractise())],
   ['hobby', () => typeof hobbyPracticeChance === 'function' && hobbyPracticeChance() > 0, () => practiceHobby(pickHobbyToPractise(), 'Practising a Hobby')],
   ['dig', () => typeof hasEquipment === 'function' && hasEquipment('dig') && diggingChance() > 0, () => { const s = chooseDigSpot(); return digAt(s.x, s.z, 'Felt Like Digging'); }],
-  ['boat', () => typeof findVehicle === 'function' && Boolean(findVehicle('boat')) && !lakeFrozen(), () => goBoating()]
+  ['boat', () => typeof findVehicle === 'function' && Boolean(findVehicle('boat')) && !lakeFrozen() && !readyNow().isNight, () => goBoating()]
 ];
 function easyWork() {
       for (const [key, can, run] of EASY_WORK) if (!pursuitResting('easy:' + key) && canTryKey(key) && can()) { if (key === 'dig') pursuitDone('easy:dig'); tryKey(key, run); return true; }
       return false;
     }
+// An evening at home: the book off his shelf, a good while with it on the sofa (js/reading.js), in place of only sitting there; he goes on where he stopped. Before this he
+// only ever read when asked. again: everything rests and he has been in bed: on with it, an hour of his day after he took it up
+const EASY_EVENING = 19, EASY_BOOK_LEAVES = 48, EASY_BOOK_AGAIN_MS = 30 * 60000, EASY_SIT_MS = 10 * 60000, EASY_SOFA_MS = 20 * 60000;
+function easyEvening() { const h = readyNow().hour; return h >= EASY_EVENING || h < 5.5; }
+function easyBook(again = false) {
+      const left = ((state.activityCooldowns || {})['did:easy:book'] || 0) - Date.now();
+      if (!easyEvening() || typeof readABook !== 'function' || left > (again ? PURSUIT_REST_MS - EASY_BOOK_AGAIN_MS : 0) || !canTryKey('read') || (typeof interiorVisitNow !== 'undefined' && interiorVisitNow)) return false;
+      pursuitDone('easy:book'); pursuitDone('easy:home');
+      tryKey('read', async () => { const r = await readABook('A Quiet Evening', { turns: EASY_BOOK_LEAVES }); return Boolean(r && r.ok); });
+      return true;
+    }
+// And what else an evening has for him, each once in three hours, if it is his: a meal from his own garden or his catch, the dog or the cat, his friend, music, his fire
+const easyHas = k => typeof featureOn === 'function' && featureOn(k);
+const EASY_HOME = [
+  ['cook', () => easyHas('cooking') && typeof pastimeRecipe === 'function' && state.fullness < 80 && Boolean(pastimeRecipe()), () => cookAMeal('A Quiet Evening')],
+  ['pet', () => easyHas('pet') && typeof petCompanion === 'function', () => petCompanion()],
+  ['friend', () => easyHas('friend') && typeof chatWithCompanion === 'function', () => chatWithCompanion('A Quiet Evening')],
+  ['fire', () => easyHas('campfire') && typeof sitByCampfire === 'function' && readyNow().isNight && !isRaining(), () => sitByCampfire('A Quiet Evening')],
+  ['music', () => easyHas('music') && typeof playSomeMusic === 'function', () => playSomeMusic('A Quiet Evening')]
+];
+function easyHome() {
+      if (!easyEvening() || (typeof interiorVisitNow !== 'undefined' && interiorVisitNow)) return false;
+      const e = EASY_HOME.find(([key, can]) => !pursuitResting('easy:' + key) && canTryKey('easy' + key) && can());
+      if (!e) return false;
+      pursuitDone('easy:' + e[0]); tryKey('easy' + e[0], e[2]);
+      return true;
+    }
+// One long rest on his sofa of an evening, twice as long as by the water
+function easySitMs(seat) { return seat === 'home' && easyEvening() ? EASY_SOFA_MS : EASY_SIT_MS; }
+function easySat() { return Date.now() - takingEasy.since + takingEasy.spent; }
+const EASY_IDEAS = 3, EASY_BACK_MS = 3 * 60000;
+function easyBed() {
+      if (typeof earlyNightDue !== 'function' || !earlyNightDue()) return false;
+      goToSleep('An Early Night', 'bed', typeof farmHouseBed === 'function' ? farmHouseBed() : null);
+      return true;
+    }
 function takeItEasy(all = false) {
-      if ((typeof hasLLMKey === 'function' && hasLLMKey()) || typeof pbSubjects !== 'function' || (!all && pbSubjects().length)) return false;
+      if ((typeof hasLLMKey === 'function' && hasLLMKey()) || typeof pbSubjects !== 'function') return false;
+      // (seated, he sits it out till a few ideas have come together: each one that had rested long enough called him up by itself, a minute's walk there and back to the water
+      // for twenty seconds, five times after eleven at night)
+      const open = all ? 0 : pbSubjects().length;
+      if (open && !(takingEasy.on && open < EASY_IDEAS && easySat() < easySitMs(takingEasy.seat))) return false;
       if (easyRead() || easyWork()) return true;
       if (takingEasy.on) {
         // (not longer than twenty minutes of his day on the one spot: then a chair in the cafe for a while. One evening he sat by the water for three quarters of an hour)
-        if (Date.now() - takingEasy.since < 10 * 60000) return true;
-        takingEasy.on = false; state.microPose = 'normal'; directKeloToActivity('cafe', 'Enough of the water for now. A chair in the cafe would be nice.', 'Taking It Easy');
-        return true;
+        if (easySat() < easySitMs(takingEasy.seat)) return true;
+        takingEasy.on = false; takingEasy.spent = 0; takingEasy.left = takingEasy.seat; state.microPose = 'normal';
       }
       if (typeof interiorVisitNow !== 'undefined' && interiorVisitNow && !interiorVisitNow.leaving) return true;   // (he sits already)
-      if (isRaining() || lakeFrozen()) { directKeloToActivity('cafe', 'Nothing has to happen right now. I will sit here a while.', 'Taking It Easy'); return true; }
+      if (easyHome() || easyBook()) return true;
+      // (something small called him up from it: back to the same seat for the rest of his time there, not on to the next. He went to and fro between the lake and the
+      // sofa 21 times of an evening)
+      const again = takingEasy.spent > 0 && Date.now() - takingEasy.up < EASY_BACK_MS && !(takingEasy.seat === 'lake' && (isRaining() || lakeFrozen()));
+      if (!again) takingEasy.spent = 0;
+      // (every seat has had him within three hours: to bed, if it is night and he has not been)
+      if (!again && ['lake', 'cafe', 'home'].every(s => pursuitResting('easy:' + s) || (s !== 'home' && easyEvening())) && (easyBed() || easyBook(true))) return true;
+      const seat = again ? takingEasy.seat : easySeat(), home = seat === 'home', was = takingEasy.left; takingEasy.left = null;
+      pursuitDone('easy:' + seat);
+      if (seat === 'cafe') { pursuitDone('deed:cafe'); directKeloToActivity('cafe', was ? 'Enough of that for now. A chair in the cafe would be nice.' : 'Nothing has to happen right now. I will sit here a while.', 'Taking It Easy'); return true; }
       (async () => {
         state.isBusy = true;
         try {
-          const at = TOWN_LOCATIONS.shoreline;
-          state.currentLocKey = 'custom'; state.customPlaceName = 'the lakeshore'; state.microPose = 'normal';
-          state.moodEmoji = '😌'; state.moodTitle = 'Walking to the lakeshore'; state.speechBubble = 'Nothing has to happen right now. I will sit by the water.'; renderAllUI();
-          if (!(await walkThere({ x: at.x, z: at.z }, 'the lakeshore'))) return;
-          state.botRotY = 0; state.microPose = 'procedural_custom'; state.proceduralMotion = { clip: 'sitGround' };
-          state.moodTitle = 'Taking it easy by the lake'; takingEasy.on = true; takingEasy.since = Date.now(); renderAllUI();
+          const at = home ? TOWN_LOCATIONS.couch : TOWN_LOCATIONS.shoreline, place = home ? 'his sofa' : 'the lakeshore';
+          state.currentLocKey = 'custom'; state.customPlaceName = place; state.microPose = 'normal';
+          state.moodEmoji = '😌'; state.moodTitle = `Walking to ${place}`; state.speechBubble = `Nothing has to happen right now. I will sit ${home ? 'at home for a while' : 'by the water'}.`; renderAllUI();
+          if (!(await walkThere({ x: at.x, z: at.z }, place))) return;
+          // (his last step first, and nowhere further to go: he was "there" half a step before he stood, that counted as walking off again, and he was up as soon as he sat)
+          for (let i = 0; i < 20 && state.isWalking; i++) await new Promise(r => setTimeout(r, 100));
+          state.targetPos = { x: state.botPos.x, z: state.botPos.z };
+          for (let i = 0; i < 20 && state.isWalking; i++) await new Promise(r => setTimeout(r, 100));
+          if (home) { state.currentLocKey = 'couch'; state.customPlaceName = null; }   // (he sits down on it by himself there, js/scene.js)
+          else { state.botRotY = 0; state.microPose = 'procedural_custom'; state.proceduralMotion = { clip: 'sitGround' }; }
+          state.moodTitle = EASY_CARD[seat]; takingEasy.seat = seat; takingEasy.on = true; takingEasy.since = Date.now(); renderAllUI();
         } finally { state.isBusy = false; }
       })();
       return true;
@@ -197,15 +265,16 @@ function takeItEasy(all = false) {
 // (up again as soon as anything else begins)
 function takingEasyTick() {
       if (!takingEasy.on) return;
-      const p = state.botPos, q = state.targetPos, mine = state.microPose === 'procedural_custom' && state.proceduralMotion && state.proceduralMotion.clip === 'sitGround';
+      const p = state.botPos, q = state.targetPos, card = EASY_CARD[takingEasy.seat], sofa = takingEasy.seat === 'home';
+      const mine = sofa ? state.currentLocKey === 'couch' && (state.microPose || 'normal') === 'normal' : state.microPose === 'procedural_custom' && state.proceduralMotion && state.proceduralMotion.clip === 'sitGround';
       if (mine && keloIsFree() && !state.isWalking && !(q && Math.hypot(q.x - p.x, q.z - p.z) > 1)) {
         // (a look through his things as he sits there: its card stood over him for a quarter of an hour of the clock after it was over)
-        if (state.moodTitle === 'Taking it easy by the lake') { takingEasy.saw = ''; return; }
+        if (state.moodTitle === card) { takingEasy.saw = ''; return; }
         if (takingEasy.saw !== state.moodTitle) { takingEasy.saw = state.moodTitle; takingEasy.at = Date.now(); return; }
-        if (Date.now() - takingEasy.at > 4000 && IDLE_CARD_OVER.test(state.moodTitle)) { state.moodEmoji = '😌'; state.moodTitle = 'Taking it easy by the lake'; if (typeof renderAllUI === 'function') renderAllUI(); }
+        if (Date.now() - takingEasy.at > 4000 && IDLE_CARD_OVER.test(state.moodTitle)) { state.moodEmoji = '😌'; state.moodTitle = card; if (typeof renderAllUI === 'function') renderAllUI(); }
         return;
       }
-      takingEasy.on = false; if (mine) state.microPose = 'normal';
+      takingEasy.on = false; takingEasy.spent += Math.max(1, Date.now() - takingEasy.since); takingEasy.up = Date.now(); if (mine && !sofa) state.microPose = 'normal';
     }
 if (typeof perfEvery === 'function') perfEvery(200, takingEasyTick);
 // (the next one in the same sitting, as with the list of js/loopguard.js: a free idea never starts indoors)
@@ -280,5 +349,7 @@ async function doReadyDeed(deed, originLabel = 'Own Whim', what = '') {
       } finally {
         state.isBusy = false;
         state.microPose = 'normal';
+        // (a look at something is over: what next? He stood 12 s after each of them, forty times a day on the farm)
+        if (originLabel !== 'Asked' && typeof organicTimeoutId !== 'undefined' && organicTimeoutId) scheduleNextOrganicImpulse(true);
       }
     }

@@ -31,7 +31,7 @@ function gearPostHang(g) {
     }
 [
   { key: 'gearDed', floor: 1, at: { x: 1.5, z: -1.25, ry: -Math.PI / 2 }, gear: 'hood', name: 'Welding helmet on its hook', short: 'welding helmet', learnAs: 'ded' },   // (across the aisle from the cell: at (0.1, -1.2) it stood in the aisle, past the cell's end in the pallet truck's and the tug's way)
-  { key: 'gearHall', floor: 1, building: 'hall', at: { x: 10.2, z: -12.0, ry: 0 }, gear: 'hood', name: 'Welding helmet on its hook', short: 'welding helmet', learnAs: 'garage' },   // (at the back wall by the MIG welder)
+  { key: 'gearHall', floor: 1, building: 'hall', at: { x: 8.0, z: -9.3, ry: -Math.PI / 2 }, gear: 'hood', name: 'Welding helmet on its hook', short: 'welding helmet', learnAs: 'garage' },   // (between bays 3 and 4 by the MIG welder; at the back wall it stood in the parts shelf)
   { key: 'gearLathe', floor: 3, building: 'north', side: 'east', at: { x: 12.0, z: -1.5, ry: -Math.PI / 2 }, gear: 'shield', name: 'Face shield on its hook', short: 'face shield', learnAs: 'woodlathe', noPD: true }
 ].forEach(d => {
       const def = registerWorkshopMachine({ kind: 'post', size: { w: GEAR_POST.w, h: GEAR_POST.h, d: GEAR_POST.d }, color: 0x6b7280, model: () => gearPostModel(d.gear), ...d }) || WORKSHOP_MACHINES[d.key];

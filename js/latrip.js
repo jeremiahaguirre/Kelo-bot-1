@@ -128,7 +128,7 @@ function laHomeLine(st) {
       const path = laMakePath(pts);
       // the stop: the distance along the line nearest the station's stop point
       let best = 0, bd = Infinity;
-      for (let s = 0; s <= path.len; s += 0.5) { const p = laPathAt(path, s); const d = Math.hypot(p.x - st.stop.x, p.z - st.stop.z); if (d < bd) { bd = d; best = s; } }
+      for (let s = 0; s <= path.len;) { const p = laPathAt(path, s); const d = Math.hypot(p.x - st.stop.x, p.z - st.stop.z); if (d < bd) { bd = d; best = s; } s += Math.max(1, Math.floor((d - bd) / 0.5)) * 0.5; }   // (along the line nobody comes nearer by more than he goes: those between cannot be the nearest)
       // the train's front sits half its length ahead of the stop point (its middle at the stop)
       const T = 2 * LA_CAR.len + LA_CAR.gap;
       return { path, stopS: Math.min(path.len, best + T / 2) };
@@ -266,6 +266,9 @@ function laJobLeft(key, t0) { return laCalledHome() ? 0 : typeof jobFillLeftMs =
 async function laJobFill(key, t0, step, maxSteps = 80) {
       for (let k = 0; k < maxSteps && laJobLeft(key, t0) > 0; k++) await step(k, laJobLeft(key, t0));
     }
+// What he says at step k of such a time: each thing once, and then he is quiet and just does it (the same three went round and round: "Another round!",
+// "High score…", "One more go." six times over at one machine)
+function laSayOnce(lines, k) { state.speechBubble = lines[k] || ''; }
 // "Come home" was pressed while he is doing something here: he ends it early (laWait, laJobLeft, laSitFor and the
 // longer activities ask this), but always properly: off the ride at its gate, the board and the bike handed back
 // (the same when Jeremiah asks him to go somewhere, a Kuber or on foot, while he is at something: he said "right after" and sat on for two
@@ -422,7 +425,7 @@ function laRunPlan(D, profile) {
 // frame after it moves (k: 0..1 of the run's time)
 async function laRun(path, s0, s1, profile = 'both', onFrame = null) {
       if (laTrip.abort) throw new Error('aborted');
-      const D = Math.abs(s1 - s0), dir = Math.sign(s1 - s0), plan = laRunPlan(D, profile);
+      const D = Math.abs(s1 - s0), dir = Math.sign(s1 - s0), plan = laRunPlan(D, profile); laTrip.runDir = dir;
       await tripRide(plan.T * 1000 * LA_TIME_SCALE, (e, t) => {
         const s = s0 + dir * Math.min(D, plan.at(t * plan.T));
         laTrainPlace(laTrip.train, path, s);
@@ -512,7 +515,7 @@ async function laBoard(platformY, side) {
       laKeepStub();
       laTrip.ticket = null;
       laTrip.camAt = { car: pick.car, door: d.x, side, seat };
-      laTrip.cam = 'board';
+      laTrip.cam = 'board'; laTrip.stopAt = null;
       await laWalk([out, sill, aisle, gapAisle, gapSeat], 1.5);
       seat.taken = true;
       laTrip.seat = seat;
@@ -556,7 +559,7 @@ async function laDoorsAfterHim(side) {
     }
 
 // --- The camera ---------------------------------------------------------------------------------------
-// On the train (follow view): in the car with him, behind his seat (laRideCamFrame).
+// On the train (follow view): in by the door with him, then behind the whole train (laRideCamFrame, laTrainCamFrame).
 // Everywhere else the game's own follow and explore views work (the LA ground and bounds are known).
 const laCamTmp = { p: new THREE.Vector3(), t: new THREE.Vector3() };
 const LA_KUBER_VIEW = { side: 0.75, pitch: 0.3, dist: 7.2, ahead: 0.8, soft: 2 };   // (the lens in a Kuber: so far round to the left of behind him, how high, how far)
@@ -577,6 +580,7 @@ function laCamFrame(dt) {
         laTrip.cabCur = null;
       }
       if (laTrip.room && state.cameraMode === 'follow') return laRoomFollows(laTrip.room) ? false : laRoomCamFrame(dt);
+      if (laTrip.kuber && state.cameraMode === 'follow' && typeof fcamRigStep === 'function') return false;   // (all of the car from behind: js/followrig.js)
       if (laTrip.kuber && state.cameraMode === 'follow') {
         const car = laTrip.kuber, yaw = car.rotation.y, fwdX = Math.cos(yaw), fwdZ = -Math.sin(yaw);
         // (from straight behind the roof's edge hid his head for the whole ride. From the left behind he is seen through the rear window, the street ahead of them
@@ -588,8 +592,11 @@ function laCamFrame(dt) {
         // (there softly from the kerb, then close after it)
         laTrip.kuberAt = Math.min(1, (laTrip.kuberAt || 0) + dt / V.soft);
         const k = 1 - Math.exp(-(2.5 * Math.min(1, laTrip.kuberAt * V.soft / 0.4) + 13.5 * laTrip.kuberAt * laTrip.kuberAt) * dt);   // (from standing: it set off at 26 u a second)
-        laTrip.camCur.p.lerp(want, k); laTrip.camCur.t.lerp(look, k);
-        camera.position.copy(laTrip.camCur.p); controls.target.copy(laTrip.camCur.t);
+        // (round behind the car, no nearer to it on the way: straight across it went in from 6.7 to 4.2 u and out to 8.6 as each ride began)
+        const C = laTrip.camCur, off = () => Math.hypot(C.p.x - look.x, C.p.z - look.z), least = Math.min(off(), Math.hypot(want.x - look.x, want.z - look.z));
+        C.p.lerp(want, k); C.t.lerp(look, k);
+        const now = off(); if (now < least && now > 0.5) { C.p.x = look.x + (C.p.x - look.x) * least / now; C.p.z = look.z + (C.p.z - look.z) * least / now; }
+        camera.position.copy(C.p); controls.target.copy(C.t);
         return true;
       }
       if (!laTrip.cam || !laTrip.train || !laTrip.camAt) return false;
@@ -607,8 +614,7 @@ function laAlongPlatform(him) {
       const A = laTrip.camAt, z = him.z * A.side;
       return z > LA_DOOR_FOOT - 0.4 ? Math.hypot(him.x - A.door, z - LA_DOOR_FOOT) : 0;
     }
-// The whole ride the lens is in the car with him, over his shoulder from the doorway behind his seat, and moves with the
-// car. From beside the train it climbed over the hill at every tunnel (nothing but ground in the picture), stood behind the
+// He gets in, and the lens with him, by the open door behind him ('board'). From beside the train it climbed over the hill at every tunnel (nothing but ground in the picture), stood behind the
 // platforms' posts, and flew in through the wall when he got up (BUG-668). It gets in and out as he does, by the open door behind
 // him ('board', 'alight'): the follow view stood outside and turned half the train to glass.
 // All of it in the car's own frame. laTrip.camAt: { car, door (its x), side (the platform's), seat }
@@ -632,11 +638,11 @@ function laRideSpot(seat) {
 // (how far he has walked in, the lens's z on the platform's side, its x from the door along his seat's way, its height)
 const LA_BOARD_WAY = [[0.3, 6.3, 0, 2.4], [3.3, 3.3, 0, 2.25], [4.6, 2.5, 0, 2.25], [5.4, 1.6, -0.2, 2.35], [6.4, 0.3, -0.2, 2.5]];
 function laRideCamWant(him, want, look) {
-      const A = laTrip.camAt, spot = laRideSpot(A.seat), F = LA_CAR.floor, z = him.z * A.side, ease = v => { v = Math.max(0, Math.min(1, v)); return v * v * (3 - 2 * v); };
+      const A = laTrip.camAt, spot = laRideSpot(A.seat), F = LA_CAR.floor, z = him.z * A.side;
       want.copy(spot.p); look.copy(spot.t);
       if (laTrip.cam === 'ride') return;
       look.set(him.x, him.y + 1.35, him.z);
-      if (laTrip.cam === 'board') {
+      {
         // (behind him before the door, at the door as he stands in the aisle, and through it before he is far to one side: else
         // the door post is all there is to see. A step back from him meanwhile, then to its place behind the seat)
         const gone = A.gone = Math.max(A.gone || 0, Math.max(0, LA_DOOR_FOOT - z) + (z < 0.6 ? Math.abs(him.x - A.door) : 0)), K = LA_BOARD_WAY;   // (only ever further in: the step to a seat on the platform's side is no way out)
@@ -645,42 +651,79 @@ function laRideCamWant(him, want, look) {
         want.set(A.door + v(2) * A.seat.dir, F + v(3), A.side * v(1));
         return;
       }
-      // (he comes back to the door: before him, further back past it, on the side away from the platform; then out after him)
-      const out = ease(z / 2.8), dir = A.seat.dir, back = Math.max(-3.2, Math.min(0, (him.x - A.door) * dir - 3.4)) * dir;
-      want.x = A.door + back * (1 - out);
-      want.y = F + 2.2;  // (under the grab rails)
-      // (back there in the middle of the aisle, or with the pole by the door on that side clear of him)
-      const in0 = -dir * A.side < 0 ? 0.25 : -1.1;
-      want.z = A.side * (in0 + (Math.max(-1.4, z - 3.1) - in0) * out + 3.4 * Math.min(1, laAlongPlatform(him) / 3));
     }
 function laRideCamFrame(dt, him) {
-      const A = laTrip.camAt, seat = A.seat, g = laTrip.train.cars[A.car].group, F = LA_CAR.floor, ride = laTrip.cam === 'ride';
+      const A = laTrip.camAt, g = laTrip.train.cars[A.car].group; let c = laTrip.rideCur;
+      if (!c || (c.at !== A && laTrip.cam === 'board')) {
+        // (taken on from where the follow view stood, if that was by him; else at once)
+        c = laTrip.rideCur = { at: A, p: g.worldToLocal(camera.position.clone()), t: g.worldToLocal(controls.target.clone()), yaw: 0, pitch: 0, zoom: 1, seen: null, leg: null, far: 0 };
+        c.far = c.p.distanceTo(him);
+      }
+      if (laTrip.cam !== 'board') return laTrainCamFrame(dt, him, c);
       const want = laCamTmp.p, look = laCamTmp.t;
       laRideCamWant(him, want, look);
-      let c = laTrip.rideCur;
-      if (!c || c.at !== A) {
-        // (taken on from where the follow view stood, if that was by him; else at once)
-        c = laTrip.rideCur = { at: A, p: g.worldToLocal(camera.position.clone()), t: g.worldToLocal(controls.target.clone()), yaw: 0, pitch: 0, seen: null };
-        if (c.p.distanceTo(him) > 9) { c.p.copy(want); c.t.copy(look); }
-      }
-      // (the player turns it round him; let go, it comes back)
-      const goal = typeof exploreCam !== 'undefined' && exploreCam.goal, drag = goal && exploreCam.drag && exploreCam.drag.moved;
-      const held = ride && goal && (drag || (typeof fcamState !== 'undefined' && Date.now() - fcamState.lastUserOrbitAt < 3000));
-      if (held && c.seen) { c.yaw += goal.yaw - c.seen.yaw; c.pitch = Math.max(-0.5, Math.min(0.5, c.pitch + goal.pitch - c.seen.pitch)); }
-      else if (!held) { c.yaw = Math.atan2(Math.sin(c.yaw), Math.cos(c.yaw)) * Math.exp(-2 * dt); c.pitch *= Math.exp(-2 * dt); }
-      if (goal) { c.seen = c.seen || {}; c.seen.yaw = goal.yaw; c.seen.pitch = goal.pitch; }
-      if (Math.abs(c.yaw) > 0.002 || Math.abs(c.pitch) > 0.002) {
-        const turn = Math.min(1, Math.hypot(c.yaw, c.pitch) * 2), dx = want.x - seat.x, dz = want.z - seat.z, r = Math.hypot(dx, dz), a = Math.atan2(dx, dz) + c.yaw;
-        want.set(seat.x + Math.sin(a) * r, want.y + c.pitch * r, seat.z + Math.cos(a) * r);
-        look.x += (seat.x - look.x) * turn; look.z += (seat.z - look.z) * turn;
-        want.z = Math.max(-LA_CAR.w / 2 + 0.4, Math.min(LA_CAR.w / 2 - 0.4, want.z));
-        want.y = Math.max(F + 1.2, Math.min(F + LA_CAR.inside - 0.35, want.y));
-      }
-      const k = 1 - Math.exp(-(drag && ride ? 16 : ride ? 3 : 4) * dt), far = c.p.distanceTo(want) * k;
-      c.p.lerp(want, drag && ride ? k : k * Math.min(1, LA_RIDE_CAM.speed * dt / Math.max(1e-6, far)));
+      if (c.far > 9) { c.p.copy(want); c.t.copy(look); c.far = 0; }
+      const k = 1 - Math.exp(-4 * dt), far = c.p.distanceTo(want) * k;
+      c.p.lerp(want, k * Math.min(1, LA_RIDE_CAM.speed * dt / Math.max(1e-6, far)));
       c.t.lerp(look, k);
       g.localToWorld(camera.position.copy(c.p));
       g.localToWorld(controls.target.copy(c.t));
+      laCamClose();
+      return true;
+    }
+// The ride itself: the whole train from behind, along its rails and a little from above (Jeremiah, 2026-12-30, BUG-729; the size and the place by js/followrig.js
+// fcamRigPlace, like every other vehicle's). As he sits down the lens goes out by the door that still stands open, and behind the train as it sets off; as it runs in it
+// comes forward to the platform beside his door and sees him step out.
+const LA_TRAIN_CAM = { wide: 0.6, side: 6.3, up: 2.5, out: 4.6, near: 2.5, leg: 4.5, along: 3.4, by: 3.5 };   // (what a bend adds to the train's half width; the place on the platform; u a second out of the door; the train's speed as it comes forward; s it takes; so far beside the door; how close it goes along the train)
+// (how far along the rails a place in one of its cars is)
+const laPathS = (T, car, x) => T.s - car * (LA_CAR.len + LA_CAR.gap) - LA_CAR.len / 2 + x;
+function laTrainCamFrame(dt, him, c) {
+      const T = laTrip.train, A = laTrip.camAt, C = LA_TRAIN_CAM, g = T.cars[A.car].group, F = LA_CAR.floor, n = T.cars.length, tmp = laCamTmp.a || (laCamTmp.a = new THREE.Vector3()), goal = typeof exploreCam !== 'undefined' && exploreCam.goal;
+      // (how fast it goes, and which end is its nose)
+      if (dt > 0 && c.s !== undefined && c.path === T.path) c.v = (T.s - c.s) / dt; else c.v = 0;
+      c.s = T.s; c.path = T.path; if (Math.abs(c.v) > 0.02) c.dir = Math.sign(c.v); const dir = c.dir || -(laTrip.runDir || -1);   // (it leaves by the end it came in by)
+      // (the middle of the train; seen from behind along the rails)
+      const long = (n * (LA_CAR.len + LA_CAR.gap)) / 2, a = T.cars[0].group.position, b = T.cars[n - 1].group.position;
+      // (on a slope it reaches higher, in a bend wider: taken in quickly, given back slowly)
+      const wide = LA_CAR.w / 2 + C.wide + LA_CAR.len / 2 * Math.abs(Math.sin(T.cars[0].group.rotation.y - T.cars[n - 1].group.rotation.y)), tall = 3.6 + Math.abs(a.y - b.y);
+      c.wide = c.wide === undefined ? wide : c.wide + (wide - c.wide) * fcamDamp(wide > c.wide ? 3 : 0.5, dt); c.tall = c.tall === undefined ? tall : c.tall + (tall - c.tall) * fcamDamp(tall > c.tall ? 3 : 0.5, dt);
+      const place = fcamRigPlace(long, c.tall, c.wide, 0.12, camera.fov, camera.aspect, laCamTmp.place || (laCamTmp.place = {}));
+      const mid = laCamTmp.t.set((a.x + b.x) / 2, (a.y + b.y) / 2 + 3.4, (a.z + b.z) / 2);
+      // (the player turns, tips and zooms it round the train; let go, it comes back)
+      const drag = goal && exploreCam.drag && exploreCam.drag.moved, held = goal && (drag || Date.now() - fcamState.lastUserOrbitAt < 3000);
+      if (held && c.seen) { c.yaw += goal.yaw - c.seen.yaw; c.pitch = Math.max(-0.4, Math.min(0.9, c.pitch + goal.pitch - c.seen.pitch)); c.zoom = Math.max(FCAM_ZOOM[0], Math.min(FCAM_ZOOM[1], c.zoom * goal.dist / c.seen.dist)); }
+      else if (!held) { c.yaw = Math.atan2(Math.sin(c.yaw), Math.cos(c.yaw)) * Math.exp(-2 * dt); c.pitch *= Math.exp(-2 * dt); }
+      if (goal) c.seen = { yaw: goal.yaw, pitch: goal.pitch, dist: goal.dist };
+      const D = place.dist * c.zoom, flat = D * Math.cos(place.pitch + c.pitch), at = laPathAt(T.path, T.s - long - dir * flat, laCamTmp.at || (laCamTmp.at = {})), x = at.x - mid.x, z = at.z - mid.z, r = Math.hypot(x, z) || 1, y0 = Math.atan2(x, z) + c.yaw;
+      const want = laCamTmp.p.set(mid.x + Math.sin(y0) * r, mid.y + D * Math.sin(place.pitch + c.pitch), mid.z + Math.cos(y0) * r);
+      if (typeof exploreSolidGroundAt === 'function') want.y = Math.max(want.y, exploreSolidGroundAt(want.x, want.z) + 1.4);
+      const high = want.y, alight = laTrip.cam === 'alight';
+      if (!c.out) {
+        // out by the open door
+        const door = c.dirDoor || (c.dirDoor = { x: A.door, side: A.side }), way = c.way || (c.way = [new THREE.Vector3(door.x, F + 2.4, door.side * 1.2), new THREE.Vector3(door.x, F + 2.4, door.side * 3), new THREE.Vector3(door.x, F + C.up, door.side * C.side)]);
+        for (let go = C.out * dt; way.length && go > 0;) { const L = c.p.distanceTo(way[0]); if (L <= go) { c.p.copy(way.shift()); go -= L; } else { c.p.lerp(way[0], go / L); go = 0; } }
+        c.t.lerp(tmp.set(him.x, him.y + 1.35, him.z), 1 - Math.exp(-4 * dt));
+        g.localToWorld(camera.position.copy(c.p)); g.localToWorld(controls.target.copy(c.t));
+        if (!way.length) { c.out = true; c.leg = { to: 'behind', t: 0, p: camera.position.clone(), l: controls.target.clone() }; }
+        laCamClose(); return true;
+      }
+      // (it runs in: forward to the platform, beside the door he will come out by)
+      const stops = laTrip.stopAt && laTrip.stopAt.path === T.path && Math.abs(laTrip.stopAt.s - T.s) < C.near * C.near / (2 * LA_TRAIN_ACCEL);
+      if ((stops || alight) && (!c.leg || c.leg.to !== 'door')) c.leg = { to: 'door', t: 0, p: camera.position.clone(), l: controls.target.clone() };
+      if (c.leg && c.leg.to === 'door') {
+        const side = laPlatformSide(T, laTrip.stopAt ? laTrip.stopAt.spot : camera.position), door = alight ? A.door : c.door !== undefined ? c.door : (c.door = laTrip.boardedAt ? laTrip.boardedAt.door : A.door), to = laTrip.stopAt && laTrip.stopAt.goes ? g.worldToLocal(tmp.set(laTrip.stopAt.goes.x, 0, laTrip.stopAt.goes.z)).x : 0;
+        c.leg.x = c.leg.x === undefined || c.leg.t < 0.5 ? door - Math.sign(to - door || 1) * C.along : c.leg.x; c.leg.side = side; if (alight) mid.set(indoorTrip.pos.x, indoorTrip.pos.y + 1.35, indoorTrip.pos.z); else g.localToWorld(mid.set(door, F + 1.5, side * LA_CAR.w / 2));
+      }
+      // (from the platform to behind the train and back: beside the train under the platform's roof to its tail, and only there up. Straight across it went through that roof)
+      const l = c.leg; if (l) l.high = high;
+      if (l) {
+        l.t = Math.min(1, l.t + dt / C.leg); const e = l.t * l.t * (3 - 2 * l.t), k = l.to === 'behind' ? e : 1 - e, up = v => { v = Math.max(0, Math.min(1, v)); return v * v * (3 - 2 * v); };
+        const doorX = (l.to === 'behind' ? c.dirDoor.x : l.x), u0 = (laPathS(T, A.car, doorX) - (T.s - long)) * -dir, U = u0 + (flat - u0) * k, tail = long + 2, q = up((U - tail) / Math.max(1, flat - tail)), w = (C.side + (C.by - C.side) * up(Math.abs(U - u0) / 14)) * (1 - q) * (l.to === 'behind' ? c.dirDoor.side : l.side);
+        const o = laPathAt(T.path, T.s - long - dir * U, laCamTmp.o || (laCamTmp.o = {})), low = o.y + F + C.up; tmp.set(o.x + Math.sin(o.yaw) * w, low + (l.high - low) * q, o.z + Math.cos(o.yaw) * w);
+        const j = up(l.t * 6);   // (taken up from where it stood)
+        camera.position.lerpVectors(l.p, tmp, j); if (l.to === 'behind') controls.target.lerpVectors(l.l, mid, up(l.t * 1.6)); else controls.target.lerpVectors(l.l, mid, e); if (l.t >= 1) { if (l.to === 'behind') c.leg = null; }
+      } else { camera.position.copy(want); controls.target.copy(mid); }
+      if (alight) { c.p.copy(camera.position); g.worldToLocal(c.p); }
       laCamClose();
       return true;
     }
@@ -703,7 +746,7 @@ function laCamClose() {
 function laRoomFollows(r) { return Boolean(r) && !r.camSnap && typeof fcamFrame === 'function' && typeof fcamLensInRoom === 'function'; }
 // In a lift's cab with him: in the corner beside the door, high, with a wide view. In front of the cab, where it was, its own shut
 // doors and the shaft's wall were all there was to see for the whole way up (BUG-668)
-const LA_CAB_CAM = { x: 1.02, y: 2.95, z: 0.86, door: 1.3, back: -0.9, gone: 3.2, fov: 76, near: 0.07 };
+const LA_CAB_CAM = { x: 1.02, y: 2.95, z: 0.86, door: 1.3, back: -0.9, gone: 4.3, fov: 76, near: 0.07 };
 function laCabCamAfter(dt, r) {
       const him = laCamTmp.him || (laCamTmp.him = new THREE.Vector3()), k = indoorTrip.pos;
       if (!r.g || !k) return false;
@@ -1044,6 +1087,14 @@ async function laFirstDraw() {
           if (typeof steadyLights !== 'undefined') steadyLights.made = { ...steadyLights.want };   // (all of LA is made for them: not again once he sees it)
           break;
         }
+        // The files still on their way (a slow line): LA is not shown before they are there, 12 s after it began at the latest; what comes
+        // later, or never, shows its plain colour until then (js/picturestandins.js)
+        if (typeof picturesOnTheirWay === 'function') {
+          const mats = new Set(), pics = new Set(); held.forEach(o => laMaterialsOf(o).forEach(m => mats.add(m)));
+          mats.forEach(m => picturesOnTheirWay(m, pics));
+          while ([...pics].some(pictureOnItsWay) && performance.now() - laTrip.enterAt < 12000) await frame();
+          laPicturesHeld = null;
+        }
         // Then their pictures, every one a material uses, a few milliseconds a frame
         held.forEach(o => laMaterialsOf(o).forEach(shaderWarmTexturesOf));
         while (shaderWarmPictures.queue.length || shaderWarmArrived.length) { shaderWarmSend(LA_SLICE_MS); await frame(); }
@@ -1251,6 +1302,7 @@ async function laTripStart(reason = 'Off to LA') {
       if (typeof savePersistentBrainState === 'function') savePersistentBrainState();
       let ok = false;
       try {
+        if (typeof laPicturesAhead === 'function') laPicturesAhead();
         laSetPhase('to-station');
         state.moodTitle = 'Going to the station';
         state.moodEmoji = '🚉';
@@ -1262,6 +1314,7 @@ async function laTripStart(reason = 'Off to LA') {
         const walking = laWalkTo(st.entrance);
         walking.catch(() => {});   // (broken off while the train is made: said below, once)
         // (the train is made now, a few ms a frame while he walks, and drawn when it comes; its lights are prepared for on the way)
+        if (!document.hidden) { await keloNextFrame(); await keloNextFrame(); if (laTrip.abort) throw new Error('aborted'); }   // (not in the frame he sets off in: his way is looked for in that one)
         laTrip.train = await laInFrames(laBuildTrainSteps(), LA_SLICE_SEEN_MS);
         const trainReady = laPrepareForTrain(laTrip.train).catch(e => { if (String(e && e.message) !== 'aborted') console.warn('LA train', e); });
         // (the station's own shapes and the train's go to the graphics card on the way too, a few a frame: js/shaderwarm.js)
@@ -1411,6 +1464,7 @@ async function laArriveLA(W) {
       if (laTrip.enterAt) laTrip.buildMs = Math.round(performance.now() - laTrip.enterAt);
       await laWait(Math.max(300, 1500 - (laTrip.buildMs || 0)));
       laFade(false, '');
+      laTrip.stopAt = { path, s: L.stopS, spot: L.waitSpot, goes: L.toPlaza[0] };
       await laRun(path, startS, L.stopS, 'stop');
       const side = laPlatformSide(laTrip.train, L.waitSpot);
       laSetPhase('arriving-la');
@@ -1526,6 +1580,7 @@ async function laArriveHome() {
       await laWait(Math.max(300, 1200 - (performance.now() - t0)));
       laFade(false, '');
       laSetPhase('arriving');
+      laTrip.stopAt = { path, s: line.stopS, spot: st.waitSpot, goes: st.ramp ? st.ramp[st.ramp.length - 1] : st.entrance };
       await laRun(path, from, line.stopS, 'stop');
       const side = laPlatformSide(laTrip.train, st.waitSpot);
       await laWait(400);
@@ -1604,7 +1659,7 @@ function laUnpackBag() {
         try {
           // (too big to carry home, js/lashops.js laLeaveForPost: a parcel at the Post Office; with no room there, another time)
           if (it.parcel && typeof postMail === 'function') {
-            if (!postMail({ kind: 'request', full: true, from: it.shop || 'a shop in LA', name: it.name, category: it.category || (it.kind === 'toy' ? 'toy' : 'other'), emoji: '📦', note: 'Paid for in the shop, sent on.' })) L.bag.push(it);
+            if (!postMail({ kind: 'request', full: true, from: it.shop || 'a shop in LA', name: it.name, category: it.category || (it.kind === 'toy' ? 'toy' : 'other'), emoji: '📦', bought: true, note: 'Bought and paid for in the shop, too big to carry: sent on by the shop.' })) L.bag.push(it);
             return;
           }
           if (typeof laDeliverPurchase === 'function') laDeliverPurchase(it);

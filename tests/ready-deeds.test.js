@@ -37,6 +37,7 @@ describe('his own ready-made activities', () => {
       'the wind sock': d => near(d, S.sock, 4, d.key),
       'the mountain overlook': d => assert.ok(d.z < S.foot && d.h > 5, `${d.key} ${d.h}`),
       'the gold vein in the north-west foothills': d => near(d, S.site.goldVein, 3, d.key),
+      'the doors of his buildings': d => near(d, get('TOWN_LOCATIONS.storehouse'), 0.5, d.key),
       'the cafe': d => assert.equal(d.visit, 'cafe')
     };
     for (const d of deeds) { assert.ok(is[d.place], `${d.key}: "${d.place}" is checked by nothing`); is[d.place](d); }

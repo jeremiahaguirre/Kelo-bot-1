@@ -1,0 +1,3 @@
+decideNextAction = async () => {}; const L = TOWN_LOCATIONS.bed; state.botPos = { x: L.x, z: L.z }; state.targetPos = { ...state.botPos }; keloGroup.position.x = L.x; keloGroup.position.z = L.z; state.isPracticing = true;
+const RW = renderWorld; let on = true; renderWorld = () => { if (!window.__pic || !on) return RW(); const q = keloGroup.position; camera.position.set(q.x + 2.2, q.y + 3, q.z + 3); camera.lookAt(q.x, q.y + 1.0, q.z); camera.updateMatrixWorld(true); RW(); };
+state.moodTitle = 'house'; await wait(9000); on = false; buildWorkshop3D(); shopVisitStart('f1'); state.moodTitle = 'Workshop floor 1'; await wait(9000); shopVisitStart('f3'); state.moodTitle = 'Workshop floor 3'; await wait(9000); window.__over = true; return 'over';

@@ -270,12 +270,15 @@ function articRoute(v, A, from, goal, opts = {}) { return articAtOnce(articRoute
 let articRouteSlow = (v, A, from, goal, opts = {}) => articInSlices(articRouteJob(v, A, from, goal, opts));
 const ARTIC_SLICE_MS = 6;
 function articAtOnce(job) { let q; do { q = job.next(); } while (!q.done); return q.value; }
-async function articInSlices(job) {
+// (most: ms he looks at the longest; nothing found by then: none)
+async function articInSlices(job, most = Infinity) {
+      const began = performance.now();
       for (;;) {
         const t0 = performance.now();
         let q;
         do { q = job.next(); } while (!q.done && performance.now() - t0 < ARTIC_SLICE_MS);
         if (q.done) return q.value;
+        if (performance.now() - began > most) return Object.assign([], { cut: true });
         await new Promise(done => (typeof requestAnimationFrame === 'function' && !(typeof document !== 'undefined' && document.hidden) ? requestAnimationFrame(() => done()) : setTimeout(done, 16)));
       }
     }
@@ -473,7 +476,7 @@ function* articLeadInJob(v, A, from, route, minErr) {
 // (BUG-471). route: the route planner's way, no further than ARTIC_BAND from it; goal { x, z, h }: h left out, any heading will do. goal.on: units it drives straight on
 // from there, the trailer still coming round behind it (a run-in): a way that goes there too is taken first. [] if none
 const LL_EASY = 0.5;   // units
-const ARTIC_GATE = 10, ARTIC_BEND = [1], ARTIC_BAND = 110, ARTIC_CELL = 1.5, ARTIC_PIECE = 4, ARTIC_LOOKS = 120000, ARTIC_EAGER = 1.8, ARTIC_BACK = 60, ARTIC_GRIDS = [[1.5, 32, 1], [1.5, 24, 2], [1, 48, 3]], LL_WAY_LOOKS = 40000, LL_ON_LOOKS = 20000, LL_RAIL = 2.6;   // (LL_RAIL: from the track's middle to a train's side)
+const ARTIC_GATE = 10, ARTIC_BEND = [1], ARTIC_BAND = 110, ARTIC_CELL = 1.5, ARTIC_PIECE = 4, ARTIC_LOOKS = 120000, ARTIC_EAGER = 1.8, ARTIC_BACK = 60, ARTIC_GRIDS = [[1.5, 32, 1], [1.5, 24, 2], [1, 48, 3]], LL_WAY_LOOKS = 40000, LL_ON_LOOKS = 20000, LL_NIGH_LOOKS = 4000, LL_BESIDE = 10, LL_RAIL = 2.6;   // (LL_RAIL: from the track's middle to a train's side)
 function articRoom(v, from, route, round = LL_ROUND, high = 0) {
       if (!high && typeof vsHigh === 'function') high = vsHigh(v);   // (worked out once, not at each look)
       const own = o => o.parkedMachine && (o.parkedMachine === v.id || o.parkedMachine === v.load), B = new Map(), got = new Map(), wide = round + 0.6, S = 8, seen = typeof vsReady === 'function' && vsReady();
@@ -531,16 +534,22 @@ function articBody(v, from) {
       return { kp: LL_KINGPIN * U, Lt, front, back, bx: near ? ax.x : kx - Math.sin(from.h) * Lt, bz: near ? ax.z : kz - Math.cos(from.h) * Lt };
     }
 // One step on to (x, z, h) with the trailer's axles at (bx, bz): where they are then, how far it is folded, and the least room any of it has
-function articOn(B, room, x, z, h, bx, bz, look = true) {
-      const sx = Math.sin(h), sz = Math.cos(h), kx = x + sx * B.kp, kz = z + sz * B.kp, L = Math.hypot(kx - bx, kz - bz) || 1; let ux = (kx - bx) / L, uz = (kz - bz) / L;
+// (from: the pose { x, z, h } it comes from, backwards: the trailer rolls along its own length only, so it is pushed round, not pulled straight)
+function articOn(B, room, x, z, h, bx, bz, look = true, from = null) {
+      const sx = Math.sin(h), sz = Math.cos(h), kx = x + sx * B.kp, kz = z + sz * B.kp;
+      if (from) { const k0x = from.x + Math.sin(from.h) * B.kp, k0z = from.z + Math.cos(from.h) * B.kp, l = Math.hypot(k0x - bx, k0z - bz) || 1, vx = (k0x - bx) / l, vz = (k0z - bz) / l, by = (kx - k0x) * vx + (kz - k0z) * vz; bx += vx * by; bz += vz * by; }
+      const L = Math.hypot(kx - bx, kz - bz) || 1; let ux = (kx - bx) / L, uz = (kz - bz) / L;
       // (B.swing: a load on a wheel-lift is held at that angle to the truck and comes round with it, js/maintenance.js maintLiftFrame)
       if (B.swing) { const off = Math.atan2(sz * ux - sx * uz, sx * ux + sz * uz); if (Math.abs(off) > B.swing) { const g = Math.sign(off) * B.swing, c = Math.cos(g), n = Math.sin(g); ux = sx * c + sz * n; uz = sz * c - sx * n; } }
-      const out = { bx: kx - ux * B.Lt, bz: kz - uz * B.Lt, fold: Math.acos(Math.max(-1, Math.min(1, ux * sx + uz * sz))), room: 2 };
+      const out = { bx: kx - ux * B.Lt, bz: kz - uz * B.Lt, fold: Math.acos(Math.max(-1, Math.min(1, ux * sx + uz * sz))), side: sz * ux < sx * uz ? -1 : 1, room: 2 };
       if (!look) return out;
       for (const a of B.front) { out.room = Math.min(out.room, room(x + sx * a, z + sz * a)); if (!out.room) return out; }
       for (const a of B.back) { out.room = Math.min(out.room, room(kx - ux * a, kz - uz * a)); if (!out.room) return out; }
       return out;
     }
+// goal.shunt: backwards too, turning as a lorry driver does in a yard, back and on and back again. The last leg is forward and is the way given back;
+// what comes before it is way.before, pose for pose, tractor and trailer (articShunt drives it)
+const ARTIC_SHUNT = { times: 2, gear: 14, legs: 7, grids: [[1.5, 32, 2], [1, 48, 3]] };   // times: a unit backwards costs so many; gear: each change of direction; legs: at most
 // (B: another tractor and trailer, js/fueldepot.js, js/maintenance.js, fits: its own closer look at a pose; looks: how long it may look)
 function* articWayJob(v, A, from, goal, route, room = articRoom(v, from, route), B = articBody(v, from), looks = ARTIC_LOOKS) {
       const R = A.turnR * 1.08, steps = Math.max(2, Math.min(ARTIC_PIECE, Math.round(R * 0.3))), cell = steps / 2, C = ARTIC_CELL, posed = Number.isFinite(goal.h), t0 = performance.now();
@@ -562,31 +571,38 @@ function* articWayJob(v, A, from, goal, route, room = articRoom(v, from, route),
           }
         } }
       const roads = typeof drvRoads === 'function' && typeof drvCell === 'function' ? drvRoads() : null, onRoad = (x, z) => { const i = drvCell(x, z); return i < 0 || roads[i]; };
-      const start = { x: from.x, z: from.z, h: from.h, bx: B.bx, bz: B.bz, fold: articOn(B, room, from.x, from.z, from.h, B.bx, B.bz, false).fold, g: 0, d: 0, k: 0, up: null, pts: [] };
+      const start = { x: from.x, z: from.z, h: from.h, bx: B.bx, bz: B.bz, fold: articOn(B, room, from.x, from.z, from.h, B.bx, B.bz, false).fold, g: 0, d: 0, k: 0, up: null, pts: [], legs: 0, side: 1, free: false };
+      if (goal.shunt) { const s = articOn(B, room, from.x, from.z, from.h, B.bx, B.bz); start.free = s.room > 0; start.side = s.side; }
       // (on along a curve [{ x, z, h }] from q: the trailer's axles and the cost at its end, or null where it does not go)
-      const run = (q, pts) => {
-        let { bx, bz } = q, cost = 0, fold = q.fold, d = q.d, p = q, least = 2;   // (folded as it stands: it may straighten out from more than it is ever let fold to)
+      const run = (q, pts, back = false) => {
+        let { bx, bz } = q, side = 1, cost = 0, fold = q.fold, d = q.d, p = q, least = 2;   // (folded as it stands: it may straighten out from more than it is ever let fold to)
         for (const o of pts) {
-          const L = Math.hypot(o.x - p.x, o.z - p.z); d += L; const s = articOn(B, room, o.x, o.z, o.h, bx, bz, d > 6);
+          const L = Math.hypot(o.x - p.x, o.z - p.z); d += L; const s = articOn(B, room, o.x, o.z, o.h, bx, bz, d > 6 || start.free, back ? p : null);
           if (!s.room || (s.fold > LL_MAX_ARTIC * 0.9 && s.fold > fold - 1e-4) || (B.fits && d > 6 && !B.fits(o.x, o.z, o.h, s))) return null;
-          bx = s.bx; bz = s.bz; fold = s.fold; if (d > 6) least = Math.min(least, s.room); cost += L * (s.room < 2 ? 1.6 : 1) * (roads && !onRoad(o.x, o.z) ? 1.25 : 1); p = o;
+          bx = s.bx; bz = s.bz; fold = s.fold; side = s.side; o.ax = bx; o.az = bz; if (d > 6) least = Math.min(least, s.room); cost += L * (back ? ARTIC_SHUNT.times : 1) * (s.room < 2 ? 1.6 : 1) * (roads && !onRoad(o.x, o.z) ? 1.25 : 1); p = o;
         }
-        return { bx, bz, fold, cost, d, least };
+        return { bx, bz, fold, side, cost, d, least };
       };
       const past = []; for (let s = 1; posed && s <= (goal.on || 0); s++) past.push({ x: goal.x + Math.sin(goal.h) * s, z: goal.z + Math.cos(goal.h) * s, h: goal.h });
-      let into = null;   // (a way into the pose, but not on from it, or on only by a hair, which the rig as it steers does not keep: taken where there is no better one)
+      let last = null, into = null;   // (last: beside it. into: a way into the pose, but not on from it, or on only by a hair, which the rig as it steers does not keep: taken where there is no better one)
       const done = (q, tail, looks) => {
-        const dense = tail.slice(); for (let a = q; a; a = a.up) dense.unshift(...a.pts);
+        const dense = tail.slice(), before = []; let a = q;
+        for (; a && !a.back; a = a.up) dense.unshift(...a.pts);
+        for (; a; a = a.up) before.unshift(...a.pts.map(p => ({ ...p, back: Boolean(a.back) })));
         const pts = dense.filter((p, i) => i % 8 === 7 || i === dense.length - 1).map(p => ({ ...p }));
         dense.n = pts.length; pts.dense = dense;
+        if (before.length) pts.before = [{ x: from.x, z: from.z, h: from.h, ax: B.bx, az: B.bz, back: before[0].back }, ...before];
         if (typeof maintNote === 'function') maintNote('artic-way', { to: [+goal.x.toFixed(1), +goal.z.toFixed(1)], len: dense.length, looks, ms: Math.round(performance.now() - t0) });
         return pts;
       };
+      // (`last`: driven right up to, js/vehicles.js articFollowPts; else it turns off 8 u before it)
+      const beside = (N, looks) => { const w = done(N.q, [], looks); w[w.length - 1].last = true; return Object.assign(w, { beside: N.left }); };
       // (as good as the same place, facing and fold: roughly first, which finds most ways in a tenth of the steps, then finely. Finely alone, 0.3 u
       // beside made 3,000 steps into 118,000, and a way home there was not found)
-      for (const [wide, heads, folds] of ARTIC_GRIDS) {
+      for (const [wide, heads, folds] of goal.shunt ? ARTIC_SHUNT.grids : ARTIC_GRIDS) {
         start.old = false;
-        const seen = new Map(), Q = heap(), key = q => `${Math.round(q.x / cell / wide)},${Math.round(q.z / cell / wide)},${Math.round(DUBINS_MOD(q.h) / (2 * Math.PI) * heads) % heads},${Math.round(q.fold * folds)}`;
+        let nigh = null;
+        const seen = new Map(), Q = heap(), key = q => `${Math.round(q.x / cell / wide)},${Math.round(q.z / cell / wide)},${Math.round(DUBINS_MOD(q.h) / (2 * Math.PI) * heads) % heads},${Math.round(q.fold * (goal.shunt ? q.side : 1) * folds)}`;
         Q.put(0, start);
         for (let n = 0; Q.n && n < looks; n++) {
           yield;   // (one look is a millisecond and more: by eights a slice of 6 ms was one of 40)
@@ -594,6 +610,9 @@ function* articWayJob(v, A, from, goal, route, room = articRoom(v, from, route),
           if (q.old) continue;
           const left = Math.hypot(goal.x - q.x, goal.z - q.z);
           if (!posed && left < (goal.near || 0)) return done(q, [], n);
+          // (nearest it can stand to a place that it can't stand on itself: goal.beside, how far off will do; goal.taken: something stands there, known before)
+          if (goal.beside && left < goal.beside && q.up && (!nigh || left < nigh.left - 0.5)) nigh = { q, left, n };
+          if (nigh && goal.taken && n > nigh.n + LL_NIGH_LOOKS) return beside(nigh, n);
           // (any heading will do there: round toward it and straight on)
           if (!posed && left < 90 && (n % 4 === 0 || left < 12)) {
             const pts = []; let { x, z, h } = q, L;
@@ -611,19 +630,23 @@ function* articWayJob(v, A, from, goal, route, room = articRoom(v, from, route),
             if (!into || good > into.good) into = { q, pts, n: into ? into.n : n, good };
           }
           if (into && n > into.n + LL_ON_LOOKS) return Object.assign(done(into.q, into.pts, n), { hair: into.good });
-          for (const k of [0, 1, -1, 0.5, -0.5]) {
-            const pts = []; let { x, z, h } = q;
-            for (let s = 0; s < steps; s++) { const dh = k / R; x += Math.sin(h + dh / 2); z += Math.cos(h + dh / 2); h += dh; pts.push({ x, z, h }); }
+          for (const way of goal.shunt ? [1, -1] : [1]) for (const k of [0, 1, -1, 0.5, -0.5]) {
+            const pts = [], turned = way < 0 !== Boolean(q.back); let { x, z, h } = q;
+            if (turned && q.legs >= ARTIC_SHUNT.legs) continue;
+            for (let s = 0; s < steps; s++) { const dh = way * k / R; x += way * Math.sin(h + dh / 2); z += way * Math.cos(h + dh / 2); h += dh; pts.push({ x, z, h }); }
             const i = at(x, z); if (i < 0 || D[i] === Infinity) continue;
-            const e = run(q, pts); if (!e) continue;
-            const p = { x, z, h, bx: e.bx, bz: e.bz, fold: e.fold, d: e.d, k, up: q, pts, g: q.g + e.cost + Math.abs(k) * 0.15 + Math.abs(k - q.k) * 0.3 }, id = key(p), o = seen.get(id);
+            const e = run(q, pts, way < 0); if (!e) continue;
+            const p = { x, z, h, bx: e.bx, bz: e.bz, fold: e.fold, side: e.side, back: way < 0, legs: q.legs + (turned ? 1 : 0), d: e.d, k, up: q, pts, g: q.g + e.cost + Math.abs(k) * 0.15 + Math.abs(k - q.k) * 0.3 + (turned ? ARTIC_SHUNT.gear : 0) }, id = key(p), o = seen.get(id);
             if (o && o.g <= p.g) continue;
             if (o) o.old = true;
             seen.set(id, p); Q.put(p.g + ARTIC_EAGER * D[i], p);
           }
         }
+        if (nigh && goal.taken) return beside(nigh, 0);
+        last = nigh || last;
       }
       if (into) return Object.assign(done(into.q, into.pts, into.n), { hair: into.good });
+      if (last) return beside(last, last.n);
       if (typeof maintNote === 'function') maintNote('artic-way-none', { to: [+goal.x.toFixed(1), +goal.z.toFixed(1)], ms: Math.round(performance.now() - t0) });
       // (from = the ground round that place is joined to the goal's; past what was looked over: nobody knows, so yes)
       const joined = p => { for (let a = -9; a <= 9; a += C) for (let b = -9; b <= 9; b += C) { const i = at(p.x + a, p.z + b); if (i < 0 || D[i] < Infinity) return true; } return false; };
@@ -673,8 +696,8 @@ async function articLookAlong(way) {
       }
       return same;
     }
-async function articWayLooked(plan) {
-      for (let n = 0; n < LL_LOOKS_AGAIN; n++) { const way = await articInSlices(plan()); if (!way.length || await articLookAlong(way)) return way; }
+async function articWayLooked(plan, most) {
+      for (let n = 0; n < LL_LOOKS_AGAIN; n++) { const way = await articInSlices(plan(), most); if (!way.length || await articLookAlong(way)) return way; }
       return [];
     }
 // Loaded where this place has it (q: { spot, face }), does it get on toward dest? (Far off it has the road: then only out of there)
@@ -685,13 +708,20 @@ async function llWayOn(ll, q, dest, v) {
       const room = articRoom(ll, from, [dest], LL_ROUND, llHighWith(ll, v));
       return (await articInSlices(articWayJob(ll, LL_ARTIC, from, { x: dest.x, z: dest.z, near: 25 }, [dest], room, undefined, LL_WAY_LOOKS))).length > 0;
     }
-async function llWayOut(ll, d, rotY) {
+// The route the rig's own drive from pose from to that place looks along (articWholeWay): the planner's by the roads, or straight there
+async function llRouteTo(ll, from, to) {
+      const way = typeof drvPlanFor === 'function' ? await drvPlanFor({ ...ll, x: from.x, z: from.z, rotY: from.h - Math.PI / 2 }, { x: to.x, z: to.z }, { grid: true }) : null;
+      return way && way.length ? way : [to];
+    }
+async function llWayOut(ll, d, rotY, turns = false) {
       const bay = typeof homeBayFor === 'function' ? homeBayFor(ll) : null;
       if (!bay || typeof drvCell !== 'function') return true;
       const a = bay.rotY || 0, from = { x: d.x, z: d.z, h: rotY + Math.PI / 2, straight: true }, goal = { x: bay.x - Math.cos(a) * LL_RUN_IN, z: bay.z + Math.sin(a) * LL_RUN_IN, h: a + Math.PI / 2 };
       // (however far off: from 420 u the look takes under a second. It was taken for granted from 200, then from 260 u on, for the road there. 269 u off, with
       // LA, the paver was let down before the gravel plant, where the rig can't turn, while its own place had two ways home, BUG-630)
-      return (await articWayLooked(() => articWayJob(ll, LL_ARTIC, from, goal, [goal], articRoom(ll, from, [goal], LL_ROUND, llHighEmpty(ll)), undefined, LL_WAY_LOOKS))).length > 0;
+      const route = turns ? await llRouteTo(ll, from, goal) : [goal];
+      if (turns) goal.shunt = true;
+      return (await articWayLooked(() => articWayJob(ll, LL_ARTIC, from, goal, route, articRoom(ll, from, route, LL_ROUND, llHighEmpty(ll)), undefined, turns ? undefined : LL_WAY_LOOKS), turns ? ARTIC_SEEK.back : undefined)).length > 0;
     }
 // Before a drive of the rig (js/vehicles.js): the whole way planned here where the ways it had do not take all of it there; null: they do, or there is none
 // How far back along these poses [{ x, z, h, ax, az, d }] its trailer has room: what it has driven over was free then, and may not be now. (It backed
@@ -752,6 +782,37 @@ async function articBackOut(v, far, speed = 1.3, way = null) {
       try { return await tripReverse(v, null, speed, [], { ms: len / speed * 1000, at, each: q => { u.llBack = q.axle; } }); }
       finally { delete u.llBack; T.length = Math.max(0, T.length - W.filter(q => q.d <= len).length); }
     }
+// Turning round where there is no loop to drive (BUG-753): the poses before the last leg on (way.before, articWayJob goal.shunt), one leg at a time, back
+// or on, slow at both ends of each, tractor and trailer where the plan has them. False: something stood in the way for good
+const ARTIC_SHUNT_SPEED = 1.3, ARTIC_SHUNT_EASE = 1500;   // units a second; ms
+async function articShunt(v, before) {
+      const u = vehicleMeshes[v.id].userData, wrap = a => Math.atan2(Math.sin(a), Math.cos(a)), T = drvState.articTrail && drvState.articTrail.id === v.id ? drvState.articTrail : [], legs = [];
+      for (let i = 1; i < before.length; i++) { const b = before[i]; let l = legs[legs.length - 1]; if (!l || l.back !== b.back) legs.push(l = Object.assign([{ ...before[i - 1], d: 0 }], { back: b.back })); const a = l[l.length - 1]; l.push({ ...b, d: a.d + Math.hypot(b.x - a.x, b.z - a.z) }); }
+      if (typeof maintNote === 'function') maintNote('artic-shunt', { legs: legs.map(l => Math.round(l[l.length - 1].d) * (l.back ? -1 : 1)) });
+      T.length = 0;
+      try {
+        for (const W of legs) {
+          const len = W[W.length - 1].d, ms = len / ARTIC_SHUNT_SPEED * 1000 + ARTIC_SHUNT_EASE, e = Math.min(0.5, ARTIC_SHUNT_EASE / ms), top = 1 / (1 - e);
+          const at = share => {
+            const d = len * (share < e ? top * share * share / (2 * e) : share > 1 - e ? 1 - top * (1 - share) * (1 - share) / (2 * e) : top * (share - e / 2)); let i = 1; while (i < W.length - 1 && W[i].d < d) i++;
+            const a = W[i - 1], b = W[i], k = Math.max(0, Math.min(1, (d - a.d) / (b.d - a.d || 1)));
+            return { x: a.x + (b.x - a.x) * k, z: a.z + (b.z - a.z) * k, h: a.h + wrap(b.h - a.h) * k, axle: { x: a.ax + (b.ax - a.ax) * k, z: a.az + (b.az - a.az) * k } };
+          };
+          if (state.riding !== v.id || !(await tripReverse(v, null, ARTIC_SHUNT_SPEED, [], { ms, at, each: q => { u.llBack = q.axle; } }))) return false;
+        }
+        return true;
+      } finally { delete u.llBack; }
+    }
+// How long he looks for a way back out before he looks for one to turn on, how long from one place, and how long in all for one place to go to while nothing has
+// moved (`none`: then he may look again): he sat in it for a quarter of an hour, and his card said "Parking the low-loader"
+const ARTIC_NIGH = { from: 70, near: [45, 70], least: 20 };   // units: so far off and more it goes near the place first; how near; and at least so far on the way
+const ARTIC_SEEK = { ahead: 45000, back: 20000, turn: 100000, all: 60000, sum: 120000, none: 300000 };   // ms
+let articSought = null;
+function articSoughtFor(v, goal) {
+      const key = [v.id, ...[goal.x, goal.z, goal.h || 0].map(q => Math.round(q * 4)), typeof obstacleSignature === 'function' ? obstacleSignature() : '', (state.vehicles || []).map(q => (q.id === v.id ? '' : `${Math.round(q.x)},${Math.round(q.z)}`)).join('|')].join(), now = performance.now();
+      if (!articSought || articSought.key !== key || now - articSought.at > ARTIC_SEEK.none) articSought = { key, at: now, ms: 0, from: new Set() };
+      return articSought;
+    }
 // Past the planner's grid, to a place farther than one curve is planned: by a point of a road out there (the Quarry Haul Road), curve upon curve, both
 // looked at. Sent straight over the slopes at it instead, the loaded rig with LA stuck at (-100, -128) and the quarry's shift was given up
 const ARTIC_OVER = { near: 25, tries: 6 };
@@ -778,7 +839,13 @@ async function articOver(v, A, from, goal) {
     }
 // (whole: the ways by the roads are not asked, it has just been held on one)
 // on: units it drives straight on past the pose (a run-in's via)
-async function articWholeWay(v, A, to, rotY, whole = false, on = 0) {
+// (a long look: the card says he is at it, not that he drives)
+const ARTIC_THINKS = { after: 4000, card: 'Working out a way for the low-loader' };
+async function articWholeWay(v, ...a) {
+      const title = state.moodTitle, t = setTimeout(() => { if (state.riding === v.id && state.moodTitle === title) state.moodTitle = ARTIC_THINKS.card; }, ARTIC_THINKS.after);
+      try { return await articWholeWayRun(v, ...a); } finally { clearTimeout(t); if (state.moodTitle === ARTIC_THINKS.card) state.moodTitle = title; }
+    }
+async function articWholeWayRun(v, A, to, rotY, whole = false, on = 0) {
       const from = { x: state.botPos.x, z: state.botPos.z, h: state.botRotY }, posed = Number.isFinite(rotY), goal = { x: to.x, z: to.z }, D = Math.hypot(to.x - from.x, to.z - from.z);
       if (D < 6) return null;
       if (posed) { goal.h = rotY + Math.PI / 2; goal.on = on; const r = await articRouteSlow(v, A, from, goal, { extra: drvState.articSolo === v.id && drvState.articMet || [] }); if (r.length && !r.tight) return r; }
@@ -790,10 +857,38 @@ async function articWholeWay(v, A, to, rotY, whole = false, on = 0) {
       // (the planner gets only part of the way there: the rig's own search has the last word, and the way back out below)
       if (!route || !route.length) return null;
       if (!ok) route = [goal];
-      const room0 = () => articRoom(v, from, route), room = room0(), lead = !ok ? [] : await articLeadInSlow(v, A, from, route, v.llExt > 0 ? 0 : undefined);
+      const room0 = () => articRoom(v, from, route), room = room0();
+      // (sent to a place a wall's breadth from the Workshop no way of its could end there: a minute's search, and again from every few units further back, the rig
+      // standing at home all the while. As near to it as it can stand then: there, as for every other machine, js/vehicles.js vehicleDestination, BUG-751)
+      if (!posed) { goal.beside = LL_BESIDE; goal.taken = !room(goal.x, goal.z); }
+      const lead = !ok ? [] : await articLeadInSlow(v, A, from, route, v.llExt > 0 ? 0 : undefined);
       if (ok && !whole && !(lead.tight) && await articInSlices(articGoesJob(v, A, from, lead.length ? lead.rest : route, lead, room))) return null;
-      const way = await articWayLooked(() => articWayJob(v, A, from, goal, route, room0()));
+      const far = posed && D > ARTIC_NIGH.from;
+      // (what comes before a way's last leg on: back, on and back again. False: it did not get there)
+      const turnRound = async w => {
+        if (!w.before) return true;
+        const said = state.moodTitle; state.moodTitle = 'Turning the low-loader round'; state.speechBubble = 'There is no way on ahead. Back, forward and back again: I\'ll turn the rig round.';
+        try { return state.riding === v.id && (await articShunt(v, w.before)); } finally { if (state.moodTitle === 'Turning the low-loader round') state.moodTitle = said; }
+      };
+      let way = await articWayLooked(() => articWayJob(v, A, from, goal, route, room0()), far ? ARTIC_SEEK.ahead : undefined);
       if (way.length) return way;
+      // (into its pose only back and on, and that far off: first to near it, if it can turn in from there. Searched from here such a turn is not found.
+      // turns: it has to turn round to get near it at all, looked at only where backing out finds nothing)
+      const nigh = async turns => {
+        for (const near of ARTIC_NIGH.near) {
+          if (near > D - ARTIC_NIGH.least) break;
+          const to = await articWayLooked(() => articWayJob(v, A, from, { x: goal.x, z: goal.z, near, shunt: turns }, route, room0()), ARTIC_SEEK.back), e = to.dense && to.dense[to.dense.length - 1];
+          if (!e || !Number.isFinite(e.ax)) continue;
+          const in_ = await articInSlices(articWayJob(v, A, e, { ...goal, shunt: true }, [goal], articRoom(v, e, [goal]), Object.assign(articBody(v, { ...e, straight: true }), { bx: e.ax, bz: e.az })), ARTIC_SEEK.back);
+          if (in_.length) { if (typeof maintNote === 'function') maintNote('artic-nigh', { near, at: [Math.round(e.x), Math.round(e.z)], legs: in_.before ? 'turns' : 'ahead' }); return Object.assign(to, { gate: true }); }
+        }
+        return null;
+      };
+      const cutOff = way.joined && !way.joined(from);
+      if (far && !cutOff) {
+        const on = await nigh(false); if (on) return on;
+        if (way.cut) { way = await articWayLooked(() => articWayJob(v, A, from, goal, route, room0())); if (way.length) return way; }
+      }
       // (a place past the planner's grid that nothing here reaches: then the whole way to where the route leaves the grid, `gate`, and on from there as
       // before. Point by point along the route the loaded rig came south on Pass Road, turned too late into the yard road and stood nose on to
       // the parked grader: the haul to the quarry, BUG-547)
@@ -807,20 +902,30 @@ async function articWholeWay(v, A, to, rotY, whole = false, on = 0) {
       // between the gravel plant and the water, 54 u from where it can turn, BUG-588)
       if (!vehicleMeshes[v.id] || typeof tripReverse !== 'function') return null;
       const back = articWaysBack(v).map(W => ({ W, free: articBackClear(v, W), d: Math.max(ARTIC_TURN.step, (W.from || 0) + (W.from >= 0 ? ARTIC_TURN.step : 0)) })), room1 = room0();
-      // (the least way back first, whichever that is)
-      for (;;) {
-        const b = back.filter(q => q.d - ARTIC_TURN.step < q.free - 1).sort((p, q) => p.d - q.d)[0];
-        if (!b) return null;
-        const p = b.W.find(q => q.d >= Math.min(b.d, b.free)) || b.W[b.W.length - 1], B = Object.assign(articBody(v, { ...p, straight: true }), { bx: p.ax, bz: p.az });
-        b.d += ARTIC_TURN.step;
-        // (what shuts the way shuts it from there too: each such look took four seconds, and with the road shut there were thirty before he waited, BUG-657)
-        if (way.joined && !way.joined(p)) continue;
-        const on = await articInSlices(articWayJob(v, A, p, goal, route, room1, B));
-        if (!on.length || !(await articLookAlong(on))) continue;
-        if (typeof maintNote === 'function') maintNote('artic-back', { by: Math.round(p.d), straight: b.W.from >= 0 });
-        const cut = b.W.filter(q => q.d <= p.d); cut.from = b.W.from;
-        return state.riding === v.id && (await articBackOut(v, p.d, 1.3, cut.length > 1 ? cut : null)) ? on : null;
-      }
+      const N = articSoughtFor(v, goal), here = [from.x, from.z, from.h].map(q => Math.round(q * 4)).join() + (drvState.articMet || []).length, title = state.moodTitle, t0 = performance.now(), sought = () => { N.ms += performance.now() - t0; };
+      if (N.from.has(here) || N.ms > ARTIC_SEEK.sum) return null;
+      state.moodTitle = 'Looking for a way to turn the low-loader';
+      try {
+        // (the least way back first, whichever that is; then turning round, back and on; then further back)
+        for (let turned = false; ;) {
+          const b = performance.now() - t0 < ARTIC_SEEK.all && back.filter(q => q.d - ARTIC_TURN.step < q.free - 1).sort((p, q) => p.d - q.d)[0];
+          if (!turned && (!b || performance.now() - t0 > ARTIC_SEEK.back) && !(way.joined && !way.joined(from))) {
+            turned = true;
+            const on = (far && await nigh(true)) || await articWayLooked(() => articWayJob(v, A, from, { ...goal, shunt: true }, route, room1), ARTIC_SEEK.turn);
+            if (on.length) { sought(); return (await turnRound(on)) ? on : null; }
+          }
+          if (!b) { sought(); N.from.add(here); return null; }
+          const p = b.W.find(q => q.d >= Math.min(b.d, b.free)) || b.W[b.W.length - 1], B = Object.assign(articBody(v, { ...p, straight: true }), { bx: p.ax, bz: p.az });
+          b.d += ARTIC_TURN.step;
+          // (what shuts the way shuts it from there too: each such look took four seconds, and with the road shut there were thirty before he waited, BUG-657)
+          if (way.joined && !way.joined(p)) continue;
+          const on = await articInSlices(articWayJob(v, A, p, goal, route, room1, B), ARTIC_SEEK.back);
+          if (!on.length || !(await articLookAlong(on))) continue;
+          if (typeof maintNote === 'function') maintNote('artic-back', { by: Math.round(p.d), straight: b.W.from >= 0 });
+          const cut = b.W.filter(q => q.d <= p.d); cut.from = b.W.from; sought();
+          return state.riding === v.id && (await articBackOut(v, p.d, 1.3, cut.length > 1 ? cut : null)) ? on : null;
+        }
+      } finally { if (/^(Looking for a way to turn|Turning) the low-loader/.test(state.moodTitle)) state.moodTitle = title; }
     }
 
 if (typeof VEHICLE_TYPES !== 'undefined' && !VEHICLE_TYPES.some(t => t.kind === 'lowloader')) {
@@ -1254,18 +1359,40 @@ async function llTelescope(ll, to, plain) {
     }
 // 4. The machine chained down at four points, the ramps up and pinned: its record's tied (llRec), saved (the haul
 // never starts without it; the chains are drawn from it, lowloaderFrame)
+// Where he can stand to chain down one end from (along the deck, units from the rig's origin; side: +1 or -1), best first: there, a step or two along the deck, and
+// then the other side: the chain goes over the deck. (Between the rig and the end of the track there was no way for him: the excavator stayed on it unchained)
+const LL_CHAIN_STEPS = [0, 2.5, -2.5, 5, -5];
+function llBesideSpots(ll, along, side) {
+      const fx = Math.cos(ll.rotY || 0), fz = -Math.sin(ll.rotY || 0), out = [];
+      for (const s of [side, -side]) for (const d of LL_CHAIN_STEPS) {
+        const a = along + d, w = s * llSideOff(ll), q = llClearSide({ x: ll.x + fx * a + fz * w, z: ll.z + fz * a - fx * w }, fz * s, -fx * s);
+        out.push({ ...q, over: s !== side });
+      }
+      return out;
+    }
+// Has his route planner a way to p on foot? (yes where there is no planner to ask)
+function llOnFootTo(p) {
+      if (typeof findPath !== 'function') return true;
+      const was = currentPathPartial; let r; try { r = findPath({ ...state.botPos }, { x: p.x, z: p.z }); return Boolean(r && r.length) && !currentPathPartial; } finally { currentPathPartial = was; currentPathKey = ''; }
+    }
+// He walks to beside the rig, to the first of those spots he gets to: that spot, or null
+async function llGoBeside(ll, along, side) {
+      const spots = llBesideSpots(ll, along, side);
+      let open = false;
+      for (const q of spots) if (llOnFootTo(q)) { open = true; if (await llGo(q)) return q; }
+      return !open && (await llGo(spots[0])) ? spots[0] : null;   // (none has a way as the planner sees it: he tries, and waits there for one)
+    }
 async function llTieDown(ll, v, plain) {
       const m = vehicleMeshes[ll.id], u = m && m.userData, ffx = Math.cos(ll.rotY || 0), ffz = -Math.sin(ll.rotY || 0);
       const rear = (llDeckRear(ll) - 0.8) * HV_U;
-      const lever = llClearSide({ x: ll.x + ffx * rear + ffz * llSideOff(ll), z: ll.z + ffz * rear - ffx * llSideOff(ll) }, ffz, -ffx);
       for (let i = 0; i < 4; i++) {
-        const along = (LL_DECK_FRONT - 0.6 - (i < 2 ? 0 : 7.8 + llExt(ll))) * HV_U, side = (i % 2 ? 1 : -1) * llSideOff(ll);
-        if (!(await llGo(llClearSide({ x: ll.x + ffx * along + ffz * side, z: ll.z + ffz * along - ffx * side }, ffz * Math.sign(side), -ffx * Math.sign(side))))) { maintNote('lowloader-not-there', { id: v.id, step: 'chain ' + (i + 1) }); return false; }
-        state.speechBubble = `Chain ${i + 1} of 4: hooked to the ${plain(v)}, binder tightened.`;
+        const along = (LL_DECK_FRONT - 0.6 - (i < 2 ? 0 : 7.8 + llExt(ll))) * HV_U, at = await llGoBeside(ll, along, i % 2 ? 1 : -1);
+        if (!at) { maintNote('lowloader-not-there', { id: v.id, step: 'chain ' + (i + 1) }); return false; }
+        state.speechBubble = at.over ? `No room on that side. Chain ${i + 1} of 4 goes over the deck from here, binder tightened.` : `Chain ${i + 1} of 4: hooked to the ${plain(v)}, binder tightened.`;
         await new Promise(r => setTimeout(r, 900));
       }
       if (u && u.chains) u.chains.visible = true;
-      if (!(await llGo(lever))) { maintNote('lowloader-not-there', { id: v.id, step: 'ramps up', off: +llGoOff.toFixed(2), at: [+state.botPos.x.toFixed(1), +state.botPos.z.toFixed(1)] }); return false; }
+      if (!(await llGoBeside(ll, rear, 1))) { maintNote('lowloader-not-there', { id: v.id, step: 'ramps up', off: +llGoOff.toFixed(2), at: [+state.botPos.x.toFixed(1), +state.botPos.z.toFixed(1)] }); return false; }
       llRec(v).tied = true;
       state.speechBubble = 'Ramps up and pinned. Load checked.';
       await lowloaderRampsTo(ll, 'up', 2400);
@@ -1364,6 +1491,100 @@ async function llUnloadSpot(ll, v, spots) {
       }
       return null;
     }
+// Has the rig room on the whole line it loads machine v on, from the ramps' foot to its nose at the run-in's end (q: llCarryRun's plan)?
+function llRunOpen(ll, v, q) {
+      const room = articRoom(Object.assign({}, ll, { load: v.id }), { x: q.spot.x, z: q.spot.z, h: q.face + Math.PI / 2 }, [q.fwd]), to = (q.fwd.x - q.spot.x) * q.ffx + (q.fwd.z - q.spot.z) * q.ffz + LL_NOSE;
+      for (let k = llDeckRear(ll) * HV_U; k <= to; k += 1.2) if (!room(q.spot.x + q.ffx * k, q.spot.z + q.ffz * k)) return false;
+      return true;
+    }
+// Where the rig, standing at `here` with machine v on it, lets it down for K.foot: of K.heads the first it can also get to and drive on from, back to its own
+// place (llWayOut); with a shorter run-in where the long one leaves none. North of the park at (72, -60) it let the excavator down facing a lane that is shut
+// to it: BUG-471. K.drops: none there, then the nearest place it can, no farther than K.reach, the machine goes on from there by itself. K.turns: where it only
+// gets in or out by turning back and on, that too (a broken-down machine, and no other place). null: nowhere
+async function llPlaceFor(ll, v, K, foot, gl, here) {
+      const rampFoot = (llDeckRear(ll) - Math.cos(LL_RAMP.down) * LL_RAMP_LEN) * HV_U, heads = llHeadsAt(foot, K.heads);
+      const poses = (list, run, at = foot) => llUnloadPoses(ll, at, gl, list, run, true, v);
+      // (easy: with LL_EASY to spare on both sides all the way. A place it only gets to by a hair is the last choice: the paver's haul to a road by the
+      // Workshop was held by the street lamp at (59, -41) at every try, BUG-572)
+      const pick = async (list, how) => {
+        for (const q of list) {
+          if (!(await llWayOut(ll, q.d, q.h, how === 'turns'))) continue;
+          const to = { x: q.w.x, z: q.w.z, h: q.h + Math.PI / 2 };
+          const route = how === 'turns' ? await llRouteTo(ll, here, to) : [to]; if (how === 'turns') to.shunt = true;
+          if (Math.hypot(to.x - here.x, to.z - here.z) < 260 && !(await articWayLooked(() => how === 'easy' ? articWayJob(ll, LL_ARTIC.sized(ll), here, to, [to], articRoom(ll, here, [to], LL_ROUND + LL_EASY, llHighWith(ll, v)), undefined, LL_WAY_LOOKS) : articWayJob(ll, LL_ARTIC.sized(ll), here, to, route), how === 'turns' ? ARTIC_SEEK.back : undefined)).length) continue;
+          return q;
+        }
+        return null;
+      };
+      const known = heads !== K.heads ? poses(heads.slice(0, 1), LL_SHORT_RUN) : [], list = [...known, ...poses(heads, LL_RUN_IN - rampFoot), ...poses(heads, LL_SHORT_RUN)];
+      const drop = async (c, how) => {
+        const P = await pick(poses(llHeadsAt(c, heads), LL_SHORT_RUN, c), how);
+        if (P) maintNote('lowloader-drop', { id: v.id, at: [+c.x.toFixed(1), +c.z.toFixed(1)], off: c.r, how });
+        return P;
+      };
+      // (the machine's own way on from there asked for once a place, and only for those it comes to)
+      const goesOn = new Map(), drops = async () => (K.drops ? (await articInSlices(llDropsSteps(ll, v, foot, LL_DROP.STEP))).filter(c => c.r <= (K.reach || Infinity)) : []);
+      const on = async c => { if (!goesOn.has(c)) goesOn.set(c, await llTracksOn(v, c, foot)); return goesOn.get(c); };
+      if (K.turns) {
+        // (place by place, the turning too: every other place first, straight on only, was minutes of looking while the first had a way with one turn. The one
+        // found before he set out first of all)
+        const hows = ['easy', 'just', 'turns'], say = (P, how) => P && Object.assign(P, { how });
+        if (K.place) { const P = await pick([K.place], K.place.how); if (P) return P; }
+        for (const how of hows) { const P = say(await pick(list, how), how); if (P) return P; }
+        for (const c of await drops()) if (await on(c)) for (const how of hows) { const P = say(await drop(c, how), how); if (P) return P; }
+        return null;
+      }
+      let near = null;
+      for (const how of ['easy', 'just']) {
+        let P = await pick(list, how);
+        if (!P) for (const c of near = near || await drops()) if ((await on(c)) && (P = await drop(c, how))) break;
+        if (P) return P;
+      }
+      return null;
+    }
+// Machine v standing at `at` ({ x, z, rotY }), loaded front first or back first: which way the rig faces, where it stands for it (spot), and its run past it to
+// back up from (via, fwd)
+function llLoadSide(v, at, backSide) {
+      const vb = parkBody(v, vehicleMeshes[v.id]), rampFoot = (LL_DECK_REAR - Math.cos(LL_RAMP.down) * LL_RAMP_LEN) * HV_U;   // from the tractor's origin (negative)
+      const face = backSide ? at.rotY + Math.PI : at.rotY, ffx = Math.cos(face), ffz = -Math.sin(face);
+      const end = backSide ? -(vb.cx - vb.len / 2) : vb.cx + vb.len / 2;   // its end that goes up first
+      const ahead = end + 1.5 * HV_U - rampFoot;
+      const spot = { x: at.x + ffx * ahead, z: at.z + ffz * ahead };
+      const via = { x: spot.x + ffx * 6, z: spot.z + ffz * 6 }, fwd = { x: via.x + ffx * LL_RUN_IN, z: via.z + ffz * LL_RUN_IN };
+      return { back: backSide, face, ffx, ffz, spot, via, fwd };
+    }
+// Does the rig, from where it stands, get to pose to ({ x, z, h })? As the drive itself would go (articWholeWay): on, or first near it and turning in from there
+async function llGetsTo(ll, to) {
+      const from = { x: ll.x, z: ll.z, h: (ll.rotY || 0) + Math.PI / 2 }, route = await llRouteTo(ll, from, to);
+      const look = (a, g, B) => { const on = a === from ? route : [g]; return articWayLooked(() => articWayJob(ll, LL_ARTIC, a, g, on, articRoom(ll, a, on), B), ARTIC_SEEK.back); };
+      if ((await look(from, to)).length) return true;
+      for (const near of ARTIC_NIGH.near) for (const shunt of [false, true]) {
+        const w = await look(from, { x: to.x, z: to.z, near, shunt }), e = w.dense && w.dense[w.dense.length - 1];
+        if (e && Number.isFinite(e.ax) && (await look(e, { ...to, shunt: true }, Object.assign(articBody(ll, { ...e, straight: true }), { bx: e.ax, bz: e.az }))).length) return true;
+      }
+      return (await look(from, { ...to, shunt: true })).length > 0;
+    }
+// Of these sides to load machine v from (llCarryRun's plans) the first the rig gets to and gets on from, loaded, to a place to let it down (llPlaceFor)
+async function llFetchSide(ll, v, K, sides) {
+      if (!K.foot || typeof drvCell !== 'function') return sides[0] || null;
+      const card = state.moodTitle, gl = K.atGround ? parkBody(v, vehicleMeshes[v.id]).len / 2 + 0.8 * HV_U : 0;
+      state.moodTitle = `Working out how to fetch the ${K.plain(v)}`;
+      try {
+        // (the ground there and round where the rig stands as it is now: a fence that is gone since LA came still shut its own place, and there was no way at all)
+        for (const p of [ll, K.foot, v]) await llLookOver(p);
+        for (const q of sides) {
+          const h = q.face + Math.PI / 2;
+          if ((await llGetsTo(ll, { x: q.via.x, z: q.via.z, h, on: LL_RUN_IN })) && (K.place = await llPlaceFor(Object.assign({}, ll, { load: v.id }), v, K, K.foot, gl, { x: q.spot.x, z: q.spot.z, h, straight: true }))) return q;
+        }
+        return null;
+      } finally { state.moodTitle = card; }
+    }
+// Where it stands there is none: the open place near it (llLoadPlace) the rig can fetch it from all the way, or null
+async function llFetchOut(ll, v, K, prefer) {
+      const p = typeof llLoadPlace === 'function' && K.to ? await llLoadPlace(v, ll, K.to) : null;
+      if (!p || !p.move || Math.hypot(p.x - v.x, p.z - v.z) > LL_LOAD_REACH) return null;
+      return (await llFetchSide(ll, v, K, [prefer, !prefer].map(b => llLoadSide(v, p, b)).filter(q => llRunOpen(ll, v, q)))) ? p : null;
+    }
 async function llCarryRun(v, ll, K) {
       const R = K.rec, to = K.to, plain = K.plain, m = vehicleMeshes[ll.id], cm = vehicleMeshes[v.id];
       const loaded = ll.load === v.id;
@@ -1373,19 +1594,11 @@ async function llCarryRun(v, ll, K) {
         // (K.heading: the heading its load place was checked for, open ground along the rig's run-in; it stands a little
         // off it after its turn there. Live: the screen 0.15 rad off, its 80 u run-in planned along the way it stood
         // drifted 6 u into the workshop's corner)
-        const a = Number.isFinite(K.heading) ? K.heading : (v.rotY || 0), fx = Math.cos(a), fz = -Math.sin(a), vb = parkBody(v, cm);
-        const rampFoot = (LL_DECK_REAR - Math.cos(LL_RAMP.down) * LL_RAMP_LEN) * HV_U;   // from the tractor's origin (negative)
+        const a = Number.isFinite(K.heading) ? K.heading : (v.rotY || 0), fx = Math.cos(a), fz = -Math.sin(a);
         // As a driver loads a ramp trailer: it pulls up past the machine and drives on straight for LL_RUN_IN units
         // (from just ahead of the loading spot, clear of the machine, so the trailer is straight behind it), then
         // reverses straight back to the loading spot. An articulated rig is never backed and filled into place.
-        const plan = backSide => {
-          const face = backSide ? a + Math.PI : a, ffx = Math.cos(face), ffz = -Math.sin(face);
-          const end = backSide ? -(vb.cx - vb.len / 2) : vb.cx + vb.len / 2;   // its end that goes up first
-          const ahead = end + 1.5 * HV_U - rampFoot;
-          const spot = { x: v.x + ffx * ahead, z: v.z + ffz * ahead };
-          const via = { x: spot.x + ffx * 6, z: spot.z + ffz * 6 }, fwd = { x: via.x + ffx * LL_RUN_IN, z: via.z + ffz * LL_RUN_IN };
-          return { back: backSide, face, ffx, ffz, spot, via, fwd };
-        };
+        const plan = backSide => llLoadSide(v, { x: v.x, z: v.z, rotY: a }, backSide);
         // the machine goes up front first, or back first when the shop is behind it; if the rig has no forward
         // route to that side of it (js/lowloader.js articRoute), the other side
         const prefer = Boolean(to && ((to.x - v.x) * fx + (to.z - v.z) * fz) < 0);
@@ -1393,7 +1606,28 @@ async function llCarryRun(v, ll, K) {
         if (!K.side && typeof articRoute === 'function' && LL_ARTIC) {
           const from = { x: ll.x, z: ll.z, h: (ll.rotY || 0) + Math.PI / 2 };
           const ok = q => articRoute(ll, LL_ARTIC, from, { x: q.via.x, z: q.via.z, h: q.face + Math.PI / 2 }).length > 0;
-          if (!ok(P)) { const Q = plan(!prefer); if (ok(Q)) P = Q; }
+          const Q = plan(!prefer);
+          if (K.turns) {
+            // (only a side its run lies open on: broken down at (100,-22) the excavator was to be loaded with the rig's run through the Workshop, and was never fetched)
+            const open = q => llRunOpen(ll, v, q);
+            // (a broken-down one: before he sets out, a side the rig gets to and from which it gets on to a place to let it down and out of there again.
+            // Neither: he stays at home. It was fetched on to the deck, and rig and machine stood on the road for good, BUG-757)
+            P = await llFetchSide(ll, v, K, [P, Q].filter(open));
+            // (only its battery flat: with the booster pack it goes on its own tracks to where the rig can load it, as a working one does, llTransportRun)
+            const out = P || !K.crawl || K.out ? null : await llFetchOut(ll, v, K, prefer);
+            if (out) {
+              maintNote('lowloader-load-place', { id: v.id, at: [+out.x.toFixed(1), +out.z.toFixed(1)], rotY: +out.rotY.toFixed(2) });
+              v.broken.boost = { x: out.x, z: out.z };
+              let went; try { went = await driveVehicle(v, { x: out.x, z: out.z }, `Bringing the ${plain(v)} out to where the low-loader can load it`, { rotY: out.rotY, ownPower: true }); } finally { delete v.broken.boost; }
+              if (went === false || Math.hypot(v.x - out.x, v.z - out.z) > 4) return K.fail();
+              Object.assign(v.broken, { x: v.x, z: v.z });
+              return llCarryRun(v, ll, Object.assign(K, { out: true }));
+            }
+            if (!P) {
+              state.speechBubble = `I can't fetch the ${plain(v)} yet: there is no way for the low-loader to it and out again with it on. I'll look again later.`;
+              maintNote('lowloader-no-way', { id: v.id, open: [open(plan(prefer)), open(Q)] }); return K.fail();
+            }
+          } else if (!ok(P) && ok(Q)) P = Q;
         }
         const { back, face, ffx, ffz, spot, via, fwd } = P;
         maintNote('lowloader-start', { id: v.id, ll: ll.id, spot: [+spot.x.toFixed(1), +spot.z.toFixed(1)], via: [+via.x.toFixed(1), +via.z.toFixed(1)], fwd: [+fwd.x.toFixed(1), +fwd.z.toFixed(1)], back });
@@ -1436,9 +1670,8 @@ async function llCarryRun(v, ll, K) {
         if (need > llExt(ll) + 0.05 && !(await llTelescope(ll, need, plain))) return K.fail();
         // 2. ramps down (he works the levers at the back of the trailer)
         const rear = (llDeckRear(ll) - 0.8) * HV_U;
-        const lever = llClearSide({ x: ll.x + ffx * rear + ffz * llSideOff(ll), z: ll.z + ffz * rear - ffx * llSideOff(ll) }, ffz, -ffx);
         state.moodTitle = `Loading the ${plain(v)} on the low-loader`;
-        if (!(await llGo(lever))) { maintNote('lowloader-not-there', { id: v.id, step: 'ramps down', off: +llGoOff.toFixed(2), at: [+state.botPos.x.toFixed(1), +state.botPos.z.toFixed(1)] }); return K.fail(); }
+        if (!(await llGoBeside(ll, rear, 1))) { maintNote('lowloader-not-there', { id: v.id, step: 'ramps down', off: +llGoOff.toFixed(2), at: [+state.botPos.x.toFixed(1), +state.botPos.z.toFixed(1)] }); return K.fail(); }
         state.speechBubble = 'Pins out, ramps down onto firm ground.';
         await lowloaderRampsTo(ll, 'down', 2600);
         // 3. up the ramps: under its own power with a booster pack on a flat battery, else on the winch
@@ -1501,37 +1734,20 @@ async function llCarryRun(v, ll, K) {
       await llLookOver(foot);   // (again: the loading took minutes)
       // (clear of what is drawn there too; where no heading is, as before)
       const heads = llHeadsAt(foot, K.heads || [0, Math.PI]);
-      // (K.heads: of those the first it can also get to and drive on from, back to its own place, js/lowloader.js llWayOut; with a shorter run-in
-      // where the long one leaves none. North of the park at (72, -60) it let the excavator down facing a lane that is shut to it: BUG-471)
       const poses = (list, run, look, at = foot) => llUnloadPoses(ll, at, gl, list, run, look, v);
       const long = LL_RUN_IN - rampFoot, first = poses(heads, long, true);
       let P = null;
       if (K.heads && typeof articWayJob === 'function' && typeof drvCell === 'function') {
-        const here = { x: ll.x, z: ll.z, h: (ll.rotY || 0) + Math.PI / 2 };
-        // (easy: with LL_EASY to spare on both sides all the way. A place it only gets to by a hair is the last choice: the paver's haul to a road by the
-        // Workshop was held by the street lamp at (59, -41) at every try, BUG-572)
-        const pick = async (list, easy = false) => {
-          for (const q of list) {
-            if (!(await llWayOut(ll, q.d, q.h))) continue;
-            const to = { x: q.w.x, z: q.w.z, h: q.h + Math.PI / 2 };
-            if (Math.hypot(to.x - here.x, to.z - here.z) < 260 && !(await articWayLooked(() => easy ? articWayJob(ll, LL_ARTIC.sized(ll), here, to, [to], articRoom(ll, here, [to], LL_ROUND + LL_EASY, llHighWith(ll, v)), undefined, LL_WAY_LOOKS) : articWayJob(ll, LL_ARTIC.sized(ll), here, to, [to]))).length) continue;
-            return q;
-          }
-          return null;
-        };
-        const known = heads !== K.heads ? poses(heads.slice(0, 1), LL_SHORT_RUN, true) : [];
-        const list = [...known, ...first, ...poses(heads, LL_SHORT_RUN, true)];
-        for (const easy of [true, false]) {
-          P = await pick(list, easy);
-          // (K.drops: none there. The nearest place it can, the machine goes on from there by itself)
-          if (!P && K.drops) for (const c of await articInSlices(llDropsSteps(ll, v, foot, LL_DROP.STEP))) {
-            if (!(await llTracksOn(v, c, foot))) continue;
-            P = await pick(poses(llHeadsAt(c, heads), LL_SHORT_RUN, true, c), easy);
-            if (P) { maintNote('lowloader-drop', { id: v.id, at: [+c.x.toFixed(1), +c.z.toFixed(1)], off: c.r }); break; }
-          }
-          if (P) break;
-        }
+        P = await llPlaceFor(ll, v, K, foot, gl, { x: ll.x, z: ll.z, h: (ll.rotY || 0) + Math.PI / 2 });
         maintNote('lowloader-unload-place', { id: v.id, way: Boolean(P), rotY: P ? +P.h.toFixed(2) : null, run: P ? Math.round(Math.hypot(P.d.x - P.w.x, P.d.z - P.w.z)) : null });
+      }
+      // (on the deck, and no place to let it down any more: with it to the rig's own place then, off the road, and from there another time)
+      if (!P && K.turns && typeof drvCell === 'function' && typeof homeBayFor === 'function') {
+        const bay = homeBayFor(ll), a = bay.rotY || 0;
+        state.speechBubble = `There is no way to ${to.name} with the ${plain(v)} just now. It waits on the low-loader, at the rig's own place.`;
+        maintNote('lowloader-waits', { id: v.id });
+        if (Math.hypot(ll.x - bay.x, ll.z - bay.z) > 2.2) await driveVehicle(ll, { x: bay.x, z: bay.z }, `Taking the ${plain(v)} off the road on the low-loader`, { rotY: a, via: { x: bay.x - Math.cos(a) * LL_RUN_IN, z: bay.z + Math.sin(a) * LL_RUN_IN } });
+        return K.fail();
       }
       P = P || first[0] || poses(heads, long, false)[0];
       if (P) { dest = P.d; via = P.w; headRot = P.h; }
@@ -1550,7 +1766,7 @@ async function llCarryRun(v, ll, K) {
       // (stopped short with the trailer straight behind it, and the machine can go on from there by itself: down it comes. It stayed on the
       // deck, and every next try stopped at the same place, BUG-572)
       const offX = ll.x + Math.cos(ll.rotY || 0) * (rampFoot - gl), offZ = ll.z - Math.sin(ll.rotY || 0) * (rampFoot - gl);
-      const here = short && K.drops && Math.abs(m.userData.llArtic || 0) <= 0.2 && !llUnderHall(offX, offZ) && llStandsFree(v, offX, offZ, (ll.rotY || 0) + Math.PI / 2) && (await llTracksOn(v, { x: offX, z: offZ, r: 1 }, foot));
+      const here = short && K.drops && Math.hypot(offX - foot.x, offZ - foot.z) < (K.reach || Infinity) - 1 && Math.abs(m.userData.llArtic || 0) <= 0.2 && !llUnderHall(offX, offZ) && llStandsFree(v, offX, offZ, (ll.rotY || 0) + Math.PI / 2) && (await llTracksOn(v, { x: offX, z: offZ, r: 1 }, foot));
       if (here) maintNote('lowloader-drop-here', { id: v.id, at: [+offX.toFixed(1), +offZ.toFixed(1)] });
       if (short && !here) {
         state.speechBubble = `The low-loader stopped short of ${to.name}. The ${plain(v)} stays chained on it; I'll finish the haul later.`;
@@ -1560,9 +1776,8 @@ async function llCarryRun(v, ll, K) {
       // 6. off again, backwards: ramps down, chains off, down the ramps (on the winch's brake, or crawling)
       const f2x = Math.cos(ll.rotY || 0), f2z = -Math.sin(ll.rotY || 0);
       const rear = (llDeckRear(ll) - 0.8) * HV_U;
-      const lever = llClearSide({ x: ll.x + f2x * rear + f2z * llSideOff(ll), z: ll.z + f2z * rear - f2x * llSideOff(ll) }, f2z, -f2x);
       state.moodTitle = `Unloading the ${plain(v)} at ${to.name}`;
-      if (!(await llGo(lever))) { maintNote('lowloader-not-there', { id: v.id, step: 'unload ramps down', off: +llGoOff.toFixed(2), at: [+state.botPos.x.toFixed(1), +state.botPos.z.toFixed(1)] }); return K.fail(); }
+      if (!(await llGoBeside(ll, rear, 1))) { maintNote('lowloader-not-there', { id: v.id, step: 'unload ramps down', off: +llGoOff.toFixed(2), at: [+state.botPos.x.toFixed(1), +state.botPos.z.toFixed(1)] }); return K.fail(); }
       state.speechBubble = 'Ramps down.';
       await lowloaderRampsTo(ll, 'down', 2600);
       state.speechBubble = 'Chains off, one at a time.';
@@ -1599,7 +1814,7 @@ async function llCarryRun(v, ll, K) {
       if (down === false) { ll.load = v.id; R.onLowloader = ll.id; delete R.unloadTo; maintNote('tow-failed', { id: v.id, tow: ll.id, step: 'down the ramps' }); return K.fail(); }
       delete R.onLowloader; delete R.unloadTo;
       // (the ramps go up only once he is at the levers; if he can't get there they stay down until next time)
-      if (await llGo(lever)) {
+      if (await llGoBeside(ll, rear, 1)) {
         await lowloaderRampsTo(ll, 'up', 2400);
         // (and the telescope closed again for the road home)
         if (llExt(ll) > 0) await llTelescope(ll, 0, plain);
@@ -1636,11 +1851,11 @@ async function llRecoverRun(v, service) {
       if (fuelWhy) { maintNote('tow-no-fuel', { id: v.id, tow: ll.id, why: fuelWhy }); maintTowLater(v); return 'no-fuel'; }
       const m = vehicleMeshes[ll.id], cm = vehicleMeshes[v.id];
       if (!m || !cm) { maintTowLater(v); return 'tow-failed'; }
-      const carried = await llCarryRun(v, ll, { rec: v.broken, to, foot: to ? { x: to.x, z: to.z + 6 } : null, crawl: v.broken.part === 'battery', ride: false, plain, fail: () => { maintTowLater(v); return 'tow-failed'; } });
+      const carried = await llCarryRun(v, ll, { rec: v.broken, to, foot: to ? { x: to.x, z: to.z + 6 } : null, heads: LL_TRANSPORT_HEADS, drops: true, turns: true, reach: to && to.lane ? MAINT_CRAWL_LANE : MAINT_CRAWL, crawl: v.broken.part === 'battery', ride: false, plain, fail: () => { maintTowLater(v); return 'tow-failed'; } });
       if (carried !== 'carried') return carried;
       if (typeof renderVehicles3D === 'function') renderVehicles3D();
       state.speechBubble = `The ${plain(v)} is off the low-loader at ${to.name} for its repair.`;
-      Object.assign(v.broken, { towed: true, towedTo: { x: +v.x.toFixed(2), z: +v.z.toFixed(2) } });
+      Object.assign(v.broken, { towed: true, towedTo: { x: +v.x.toFixed(2), z: +v.z.toFixed(2), ...(to.lane ? { lane: true } : {}) } });
       delete v.broken.towRetryAt;
       maintNote('towed-in', { id: v.id, at: [+v.x.toFixed(1), +v.z.toFixed(1)], to: [to.x, to.z], lowloader: true });
       if (typeof savePersistentBrainState === 'function') savePersistentBrainState();

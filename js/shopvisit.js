@@ -1,6 +1,6 @@
 // Kelo-bot-1 — js/shopvisit.js
 // Loaded after explore.js and eyecam.js. Visiting the Workshop yourself: click the Workshop (or its
-// pin, "Visit the Workshop" in Places or the World tab) and pick the hangar, the north wing, a floor,
+// pin, "Workshop: see every machine" in Places or the World tab), pick a machine in the list of them all, or the hangar, the north wing, a floor,
 // a floor of the north building or one of the north yard's halls, then walk round it at Kelo-1's eye height: WASD / arrow keys and a mouse drag on a desktop,
 // the joystick and a finger drag on a phone. The stairs, the freight elevator and the north building's
 // 20 t freight lift take you between floors; the roof and the floors above you are hidden while you are inside so the room is lit.
@@ -8,6 +8,9 @@
 // framework (js/machines.js and the machine files): what it is, what it is doing, what is loaded,
 // what it last made. Kelo-1 carries on with his life meanwhile: nothing here changes his state.
 // The camera mode is state.cameraMode = 'visit' (js/explore.js hands the frame to shopVisitFrame).
+// The list of every machine, the search, and the spot each one is looked at from: js/visitlist.js.
+// What belongs to the Workshop alone (its areas, floors, walls, machines, roofs) is in one place description, SV_PLACES.workshop;
+// a second place to walk through is a second description (docs/VISIT-PLACES.md).
 
 const SV_EYE = 1.55;            // eye height above the floor (Kelo-1's head)
 const SV_R = 0.25;              // the visitor's half-width against walls and machines
@@ -40,9 +43,47 @@ const SV_AREAS = [
   { key: 'hangar2', bld: 'hangar2', icon: '🛩️', name: 'Big hangar (north yard)', short: 'Big hangar', floor: 1, note: '2 build bays, 3 parking bays, bridge crane' }
 ];
 const SV_KIND = { printer: '3D printing', post: 'Post-processing', cnc: 'CNC', electronics: 'Electronics', garage: 'Garage', glass: 'Glass studio', wood: 'Woodshop' };
-const SV_STATE_LABEL = { run: 'Running', injob: 'In a job', needs: 'Needs supplies', worn: 'Worn', idle: 'Idle', off: 'Off' };
+const SV_STATE_LABEL = { run: 'Running', injob: 'In a job', needs: 'Needs supplies', worn: 'Worn', idle: 'Idle', off: 'Off', away: 'Not here yet' };
+
+// A place one can walk through. workshop is the one there is; docs/VISIT-PLACES.md says what each field is for.
+const SV_PLACES = {
+  workshop: {
+    key: 'workshop', name: 'Workshop', title: 'See every machine', icon: '🏭', thing: 'machine', things: 'machines',
+    sub: 'Tap a machine to go and look at it, or walk round a floor yourself. Kelo-1 carries on with his day.',
+    blds: SV_BLDS, areas: SV_AREAS, entry: 'f1',
+    ready: () => { if (typeof wsGroup === 'undefined') return false; if (!wsGroup && typeof buildWorkshop3D === 'function') buildWorkshop3D(); return Boolean(wsGroup); },
+    geo: () => svWorkshopGeo(),
+    floorY: f => WORKSHOP_PAD_Y + (f > SV_NB ? NORTH_BUILDING.floors[f - SV_NB - 1] : wsFloorY(f)),
+    floorsOf: bld => bld === 'north' ? NORTH_BUILDING.floors.map((y, i) => SV_NB + 1 + i) : bld === 'shop' ? [1, 2, 3] : [],
+    floorKey: f => f > SV_NB ? 'n' + (f - SV_NB) : 'f' + f,
+    liftName: f => f > SV_NB ? '20 t freight lift' : 'Freight elevator',
+    areaAt: (x, z, y) => svWorkshopAreaAt(x, z, y),
+    areaNote: a => svWorkshopNote(a),
+    targets: () => svWorkshopTargets(),
+    boxes: (list, all) => svWorkshopBoxes(list, all),
+    blocks: f => svWorkshopBlocks(f),
+    sky: t => t.key === 'haasvs3' ? svGeo().areas.northBay : t.flat ? svGeo().areas[t.area] || null : null,   // (the mill's bay is hardly bigger than the mill; a build bay on a phone)
+    cutaway: f => svWorkshopCutaway(f),
+    uncut: () => svWorkshopUncut(),
+    ensureFloor: f => svWorkshopEnsureFloor(f),
+    ensureArea: key => svWorkshopEnsureArea(key),
+    built: key => svWorkshopBuilt(key),
+    enter: () => { if (typeof wsShowFloor1 === 'function' && typeof wsFloor1Wanted !== 'undefined' && !wsFloor1Wanted) wsShowFloor1(true); if (typeof wsUpdateLighting === 'function') wsUpdateLighting(); },
+    frame: () => { if (typeof wsBuildQueued === 'function' && typeof wsQueue !== 'undefined' && wsQueue.length) wsBuildQueued(3); },
+    leave: () => svWorkshopLeave()
+  }
+};
+function svPlace() { return SV_PLACES[shopVisit.place] || SV_PLACES.workshop; }
+// Another place: its own walls, things and buttons (never while one is in the first)
+function svUsePlace(key) {
+      if (!SV_PLACES[key] || shopVisit.on || key === shopVisit.place) return;
+      shopVisit.place = key;
+      shopVisit.geo = shopVisit.targets = shopVisit.roofs = null;
+      if (typeof svPlaceDom === 'function') svPlaceDom();
+    }
 
 const shopVisit = {
+  place: 'workshop', up: 0, sx: 0, sy: 0, back: false, fade: null, entering: false, stopKey: '', cardFull: false,
   on: false, floor: 1, x: 0, z: 0, yaw: 0, pitch: 0.12, zoom: 1,
   saved: null, prevMode: 'follow', entered: null, trans: null, stairCool: false,
   geo: null, roofs: null, targets: null, dyn: [], dynN: 0,
@@ -58,8 +99,8 @@ function shopVisitActive() { return shopVisit.on; }
 // --- Where you can walk -------------------------------------------------------------------------
 // World rectangles per floor (the union is walkable; the visitor's square must stay inside it),
 // circles round the machines, the stair and elevator zones, and where each area starts.
-function svGeo() {
-      if (shopVisit.geo) return shopVisit.geo;
+function svGeo() { return shopVisit.geo || (shopVisit.geo = svPlace().geo()); }
+function svWorkshopGeo() {
       if (typeof wsGroup === 'undefined' || !wsGroup || typeof wsWingBounds !== 'function') return null;
       const S = WORKSHOP_SITE, H = WORKSHOP_HANGAR, b = wsWingBounds(), sd = WS_WING.doors.shop, hd = WS_WING.doors.hangar;
       const L = (x0, x1, z0, z1) => ({ x0: S.x + x0, x1: S.x + x1, z0: S.z + z0, z1: S.z + z1 });
@@ -107,6 +148,7 @@ function svGeo() {
       const geoN = svGeoNorth();
       if (geoN) {
         areas.north = geoN.area;
+        areas.northBay = geoN.bayRects[0];
         for (let n = 1; n <= geoN.floors; n++) { rects[SV_NB + n] = n === 1 ? [...geoN.rects, ...geoN.bayRects] : geoN.rects; circles[SV_NB + n] = geoN.circles(n); lift[SV_NB + n] = geoN.lift; }
         zones.push(...geoN.zones);
       }
@@ -124,8 +166,7 @@ function svGeo() {
       // Boxes round the buildings, for a click from outside
       const shopBox = new THREE.Box3(new THREE.Vector3(S.x - S.w / 2, WORKSHOP_PAD_Y, S.z + b.z0), new THREE.Vector3(S.x + S.w / 2, WORKSHOP_PAD_Y + WS_EAVE + 1.4, S.z + S.d / 2));
       const hangarBox = new THREE.Box3(new THREE.Vector3(H.x - H.w / 2, WORKSHOP_PAD_Y, H.z - H.d / 2), new THREE.Vector3(H.x + H.w / 2, WORKSHOP_PAD_Y + H.h + 1.2, H.z + H.d / 2));
-      shopVisit.geo = { areas, rects, zones, lift, liftSpot, circles, starts, shopBox, hangarBox };
-      return shopVisit.geo;
+      return { areas, rects, zones, lift, liftSpot, circles, starts, clickBoxes: [shopBox, hangarBox] };
     }
 
 // The north building (NORTH_BUILDING, local x east, z south): the same open floor on every storey, inside
@@ -206,7 +247,7 @@ function svInRects(x, z, floor) {
       return svPtIn(x, z, rs) && svPtIn(x - SV_R, z - SV_R, rs) && svPtIn(x + SV_R, z - SV_R, rs) && svPtIn(x - SV_R, z + SV_R, rs) && svPtIn(x + SV_R, z + SV_R, rs);
     }
 
-function svFloorY(floor) { return WORKSHOP_PAD_Y + (floor > SV_NB ? NORTH_BUILDING.floors[floor - SV_NB - 1] : wsFloorY(floor)); }
+function svFloorY(floor) { return svPlace().floorY(floor); }
 
 // The visit floor at a height (and, given x and z, in the north building when it is there)
 function svFloorOfY(y, x, z) {
@@ -223,11 +264,12 @@ function svFloorOfY(y, x, z) {
 function svInNorth(x, z) {
       if (typeof NORTH_BUILDING === 'undefined') return false;
       const B = NORTH_BUILDING;
-      return Math.abs(x - B.x) < B.w / 2 && Math.abs(z - B.z) < B.d / 2;
+      const lx = x - B.x, lz = z - B.z, Y = B.bay;   // (the VS-3's bay behind it is part of its floor 1)
+      return (Math.abs(lx) < B.w / 2 && Math.abs(lz) < B.d / 2) || Boolean(Y && lx > Y.x0 && lx < Y.x1 && lz > Y.z0 && lz <= Y.z1);
     }
 
 // The area key of a floor when nothing better is known ('f2', 'n4')
-function svFloorKey(floor) { return floor > SV_NB ? 'n' + (floor - SV_NB) : 'f' + floor; }
+function svFloorKey(floor) { return svPlace().floorKey(floor); }
 
 // A machine's building frame: the north building's machines are placed in its own (NORTH_BUILDING)
 function svMachineSite(def) { return def && def.building === 'hall' ? GARAGE_HALL : def && def.building === 'north' ? NORTH_BUILDING : WORKSHOP_SITE; }
@@ -291,7 +333,8 @@ function svMove(dx, dz) {
     }
 
 // Which area a world point is in: { key, floor, label } or null (outside)
-function svAreaAt(x, z, y) {
+function svAreaAt(x, z, y) { return svPlace().areaAt(x, z, y); }
+function svWorkshopAreaAt(x, z, y) {
       const g = svGeo();
       if (!g) return null;
       const floor = svFloorOfY(y, x, z);
@@ -323,17 +366,21 @@ function svAreaAt(x, z, y) {
 // Each has a box (world) to aim at; machines use their built model's box when there is one.
 function svTargets() {
       if (shopVisit.targets) return shopVisit.targets;
-      const S = WORKSHOP_SITE, out = [];
+      shopVisit.targets = svPlace().targets();
+      svUpdateBoxes(true);
+      return shopVisit.targets;
+    }
+function svWorkshopTargets() {
+      const out = [];
       Object.values(WORKSHOP_MACHINES).forEach(def => {
         if (!def.at || (def.building && !/^(north|hall)$/.test(def.building))) return;
         const area = svMachineArea(def), floor = svMachineFloor(def);
         out.push({ key: def.key, type: 'machine', def, floor, area, name: def.name, icon: def.emoji || svKindIcon(def.kind), box: new THREE.Box3(), model: undefined });
       });
-      out.push({ key: 'elevator', type: 'elevator', floor: 0, area: 'shop', name: 'Freight elevator', icon: '🛗', box: new THREE.Box3() });
-      if (typeof NORTH_BUILDING !== 'undefined') out.push({ key: 'nlift', type: 'nlift', floor: 0, area: 'north', name: 'Freight lift (20 t)', icon: '🛗', box: new THREE.Box3() });
+      out.push({ key: 'elevator', type: 'elevator', floor: 0, area: 'shop', listArea: 'f1', name: 'Freight elevator', icon: '🛗', box: new THREE.Box3() });
+      if (typeof NORTH_BUILDING !== 'undefined') out.push({ key: 'nlift', type: 'nlift', floor: 0, area: 'north', listArea: 'n1', front: Math.PI / 2, name: 'Freight lift (20 t)', icon: '🛗', box: new THREE.Box3() });
       out.push({ key: 'forklift', type: 'forklift', floor: 1, area: 'wing', name: 'Forklift', icon: '🏗️', box: new THREE.Box3() });
-      shopVisit.targets = out;
-      svUpdateBoxes(true);
+      if (typeof svWorkshopStations === 'function') out.push(...svWorkshopStations());
       return out;
     }
 
@@ -347,7 +394,8 @@ function svMachineArea(def) {
 
 // What is in an area, for the chooser, read from the registries (WORKSHOP_MACHINES, WORKSHOP_STATIONS,
 // WORKSHOP_HANGAR_BAYS, WS_WING.spots), so new machines, bays and halls show without changes here
-function svAreaNote(a) {
+function svAreaNote(a) { return svPlace().areaNote(a); }
+function svWorkshopNote(a) {
       const S = WORKSHOP_SITE, bits = [];
       const add = b => { if (b && !bits.includes(b)) bits.push(b); };
       const areaOf = (lx, lz, floor) => {
@@ -407,11 +455,11 @@ function svSetBox(box, cx, y0, cz, hx, h, hz) {
     }
 
 // Boxes for the machines (when their models change) and the things that move. A second or so apart.
-function svUpdateBoxes(all = false) {
+function svUpdateBoxes(all = false) { if (shopVisit.targets) svPlace().boxes(shopVisit.targets, all); }
+function svWorkshopBoxes(list, all) {
       const S = WORKSHOP_SITE;
-      const list = shopVisit.targets;
-      if (!list) return;
       for (const t of list) {
+        if (t.fixed) continue;
         if (t.type === 'machine') {
           const live = svMachineModel(t.def);
           if (!all && live === t.model) continue;
@@ -441,7 +489,7 @@ function svUpdateBoxes(all = false) {
           const a = svAreaAt(x, z, y);
           t.area = a ? a.key : 'outside';
           t.name = v ? plainItemSv(v.name) : 'Forklift charger';
-        }
+        } else if (t.type === 'station' && t.measure) t.measure(t, all);
       }
       svUpdateParked();
     }
@@ -566,6 +614,8 @@ function svMachineInfo(def) {
         } else progress = 0.02;
       } else if (run && run.key === job.key && job !== def) {
         st = 'injob'; jobTitle = run.title || ''; text = 'Part of the job running now';
+      } else if (svAway(def)) {
+        st = 'away'; text = 'Not here yet: Kelo-1 still has to bring it in';
       } else if (!known) {
         st = 'off'; text = "Off: Kelo-1 hasn't learned this machine yet";
       } else if (missing.length) {
@@ -591,7 +641,7 @@ function svInfoFor(t) {
       if (t.type === 'forklift') return svForkliftInfo();
       if (t.type === 'vehicle') return svVehicleInfo(t.vehicle);
       if (t.type === 'build') return svBuildInfo(t.project);
-      return { st: 'idle', text: '' };
+      return { st: '', text: '' };   // (a bench, a bay, a room: it has no state of its own)
     }
 
 function svLiftInfo() {
@@ -660,11 +710,11 @@ function svBuildInfo(p) {
 function svCardHtml(t, pinned) {
       const info = svInfoFor(t);
       const e = s => escapeHtml(String(s == null ? '' : s));
-      let title = t.name, model = '';
+      const title = svName(t), purpose = svPurpose(t);
+      let model = '';
       if (t.type === 'machine') {
         const d = t.def;
-        title = d.short ? plainItemSv(d.short) : d.name;
-        model = d.short && d.name.toLowerCase() !== title.toLowerCase() ? d.name : SV_KIND[d.kind] || '';
+        model = d.name.toLowerCase() !== title.toLowerCase() ? d.name : SV_KIND[d.kind] || '';
       } else if (t.type === 'elevator') model = 'Platform lift, floors 1-2-3';
       else if (t.type === 'nlift') model = `Freight lift, floors 1-${NORTH_BUILDING.floors.length}`;
       else if (t.type === 'forklift') model = 'Electric workshop forklift';
@@ -693,20 +743,23 @@ function svCardHtml(t, pinned) {
           <div class="min-w-0"><div class="sv-title">${e(t.icon)} ${e(title)}</div>${model ? `<div class="sv-model">${e(model)}</div>` : ''}</div>
           ${pinned ? '<button type="button" data-sv="card-close" class="explore-x" aria-label="Close the status card">✕</button>' : '<span class="sv-hint">tap for more</span>'}
         </div>
-        <div class="sv-state sv-st-${info.st}"><span class="sv-pill">${e(SV_STATE_LABEL[info.st] || '')}</span><span>${e(info.text)}</span></div>
+        ${purpose ? `<div class="sv-for">${e(purpose)}</div>` : ''}
+        ${info.st ? `<div class="sv-state sv-st-${info.st}"><span class="sv-pill">${e(SV_STATE_LABEL[info.st] || '')}</span><span>${e(info.text)}</span></div>` : ''}
         ${info.jobTitle ? `<div class="sv-job">Job: ${e(info.jobTitle)}</div>` : ''}
         ${pct !== null ? `<div class="sv-bar-out" role="progressbar" aria-label="Progress" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${pct}"><div class="sv-bar-in" style="width:${pct}%"></div></div><div class="sv-pct">${pct}%</div>` : ''}
         ${info.battery !== undefined ? `<div class="sv-bar-out" role="progressbar" aria-label="Battery" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${info.battery}"><div class="sv-bar-in sv-bar-batt" style="width:${info.battery}%"></div></div>` : ''}
-        ${rows.join('')}`;
+        ${rows.length ? `${pinned ? `<button type="button" data-sv="more" class="sv-btn sv-more" aria-expanded="${shopVisit.cardFull}">${shopVisit.cardFull ? 'Less' : 'Details'}</button>` : ''}<div class="sv-rows">${rows.join('')}</div>` : ''}
+        ${pinned ? svStepHtml(t) : ''}`;
     }
 
-function svPhone() { return window.matchMedia('(max-width: 639px)').matches; }
+function svPhone() { return window.matchMedia('(max-width: 639px), (max-height: 499px)').matches; }
 
 // Pin (or unpin) the full card. On a phone the card and the machines list share the screen, so the
 // list steps aside while a card is open and comes back when it closes.
 function svPin(t) {
       const was = shopVisit.pinned;
       shopVisit.pinned = t || null;
+      if (!t) { shopVisit.stopKey = ''; document.body.classList.remove('sv-at-stop'); }
       if (svPhone()) {
         if (t && !was && shopVisit.listOpen) { shopVisit.listBehind = true; svToggleList(false); }
         else if (!t && was && shopVisit.listBehind) { shopVisit.listBehind = false; svToggleList(true); }
@@ -721,9 +774,14 @@ function svRenderCard() {
       const t = shopVisit.pinned || shopVisit.looked;
       if (!t || !shopVisit.on) { el.classList.add('hidden'); shopVisit.cardKey = ''; return; }
       const html = svCardHtml(t, Boolean(shopVisit.pinned));
+      // (written anew under one's finger, the button one was on keeps the focus: Next, Next, Next)
+      const f = document.activeElement, on = f && el.contains(f) ? f.getAttribute('data-sv') || f.getAttribute('data-sv-act') : '', top = shopVisit.cardKey === t.key ? el.scrollTop : 0;
       if (typeof perfSetHtml === 'function') perfSetHtml(el, html); else el.innerHTML = html;
+      if (on && !el.contains(document.activeElement)) el.querySelector(`[data-sv="${on}"], [data-sv-act="${on}"]`)?.focus({ preventScroll: true });
+      if (el.scrollTop !== top) el.scrollTop = top;
       el.classList.remove('hidden');
       el.classList.toggle('sv-card-pinned', Boolean(shopVisit.pinned));
+      el.classList.toggle('sv-card-full', Boolean(shopVisit.pinned) && shopVisit.cardFull);
       shopVisit.cardKey = t.key;
     }
 
@@ -733,33 +791,13 @@ function svAreaKeyHere() {
       return a ? a.key : svFloorKey(shopVisit.floor);
     }
 
-function svListItems() {
-      const area = svAreaKeyHere();
-      return svTargets().filter(t => {
-        if (t.type === 'elevator') return area[0] === 'f';
-        if (t.type === 'nlift') return area[0] === 'n';
-        if (t.type === 'forklift') return t.area === area || area === 'wing' || area === 'hangar';
-        if (t.type === 'machine') return t.area === area && t.def.key !== 'printbench';
-        return t.area === area;
-      });
-    }
-
-function svRenderList(force = false) {
+// The panel in the visit: all of the place's things (js/visitlist.js svCatFill), the floor one is on marked
+function svRenderList() {
       const box = document.getElementById('svListItems');
       if (!box || !shopVisit.listOpen) return;
-      const q = shopVisit.filter.trim().toLowerCase();
-      const items = svListItems().map(t => ({ t, info: svInfoFor(t) }))
-        .filter(({ t, info }) => (!q || `${t.name} ${t.def ? t.def.short || '' : ''}`.toLowerCase().includes(q)) && (shopVisit.chip === 'all' || info.st === shopVisit.chip || (shopVisit.chip === 'run' && info.st === 'injob')));
-      const html = items.length ? items.map(({ t, info }) => `
-        <button type="button" role="listitem" data-sv-go="${escapeHtml(t.key)}" class="sv-item${shopVisit.pinned === t ? ' sv-item-on' : ''}">
-          <span class="sv-item-icon" aria-hidden="true">${escapeHtml(t.icon)}</span>
-          <span class="sv-item-name">${escapeHtml(t.type === 'machine' && t.def.short ? plainItemSv(t.def.short) : t.name)}</span>
-          <span class="sv-pill sv-st-${info.st}">${escapeHtml(SV_STATE_LABEL[info.st] || '')}</span>
-        </button>`).join('') : '<div class="sv-muted p-2">Nothing here matches.</div>';
-      if (typeof perfSetHtml === 'function') perfSetHtml(box, html); else box.innerHTML = html;
-      const title = document.getElementById('svListTitle');
-      const a = SV_AREAS.find(ar => ar.key === svAreaKeyHere());
-      if (title && a) title.textContent = `Here: ${a.short}`;
+      svCatFill(box);
+      const here = svAreaKeyHere();
+      box.querySelectorAll('.sv-cat-area').forEach(a => a.classList.toggle('sv-cat-here', a.getAttribute('data-sv-in') === here));
     }
 
 function svToggleList(open) {
@@ -768,94 +806,17 @@ function svToggleList(open) {
       shopVisit.listOpen = open === undefined ? !shopVisit.listOpen : open;
       el.classList.toggle('hidden', !shopVisit.listOpen);
       document.querySelector('[data-sv="list"]')?.setAttribute('aria-expanded', String(shopVisit.listOpen));
+      // (on a phone the card steps aside for the list, and is there again when that closes with nothing picked)
+      if (!shopVisit.listOpen) { const t = shopVisit.cardBehind; shopVisit.cardBehind = null; if (t && shopVisit.on && !shopVisit.pinned && shopVisit.stopKey === t.key) { shopVisit.pinned = t; svRenderCard(); } }
       if (shopVisit.listOpen) {
-        if (svPhone() && shopVisit.pinned) { shopVisit.pinned = null; shopVisit.listBehind = false; svRenderCard(); }
-        svRenderList(true);
+        if (svPhone() && shopVisit.pinned) { shopVisit.cardBehind = shopVisit.pinned; shopVisit.pinned = null; shopVisit.listBehind = false; svRenderCard(); }
+        svRenderList();
+        const box = document.getElementById('svListItems');
+        if (!shopVisit.filter && box) svCatTo(box, shopVisit.pinned ? `[data-sv-go="${shopVisit.pinned.key}"]` : `[data-sv-in="${svAreaKeyHere()}"]`);
       }
     }
 
-// Can you see it from here: the first thing a ray from the eye at (x, z) to its middle meets is t
-function svSeesFrom(t, x, z, floor) {
-      const c = t.box.getCenter(_svT);
-      _svRay.origin.set(x, svFloorY(floor) + SV_EYE, z);
-      // (aim low on a floor-standing machine, at the middle of something overhead like the fume hood)
-      const eye = _svRay.origin.y, ay = t.box.min.y > eye - 0.3 ? c.y : Math.min(c.y, eye + 0.5);
-      _svRay.direction.set(c.x - x, ay - eye, c.z - z).normalize();
-      const fl = shopVisit.floor;
-      shopVisit.floor = floor;
-      const hit = svPick(_svRay, 12);
-      shopVisit.floor = fl;
-      return hit === t;
-    }
-
-// A clear spot to see a thing from: free to stand on, with nothing else in the way. Machines first try
-// a step back from where he stands to work them, then a ring round them at that distance; anything
-// else a ring round its box. A spot you can stand on but not see from is kept as a last resort.
-// Returns { x, z, clear } (world) or null.
-function svViewSpot(t) {
-      if (!t || !svGeo()) return null;
-      const S = WORKSHOP_SITE;
-      const floor = t.type === 'elevator' || t.type === 'nlift' ? shopVisit.floor : t.floor || 1;
-      const c = t.box.getCenter(new THREE.Vector3());
-      let fallback = null;
-      const ok = (x, z) => {
-        if (!svFree(x, z, floor)) return false;
-        if (svSeesFrom(t, x, z, floor)) return true;
-        if (!fallback) fallback = { x, z, clear: false };
-        return false;
-      };
-      const ring = (cx, cz, r, a0) => {
-        for (let k = 0; k < 16; k++) {
-          const a = a0 + (k % 2 ? 1 : -1) * Math.ceil(k / 2) * Math.PI / 8;
-          const px = cx + Math.sin(a) * r, pz = cz + Math.cos(a) * r;
-          if (ok(px, pz)) return { x: px, z: pz, clear: true };
-        }
-        return null;
-      };
-      const back = camera && camera.aspect < 0.8 ? 1.7 : 0.9;   // (a tall phone screen sees less across)
-      if (t.type === 'machine') {
-        const MS = svMachineSite(t.def), st = machineStand(t.def), ax = MS.x + t.def.at.x, az = MS.z + t.def.at.z;
-        const ex = MS.x + st.x - ax, ez = MS.z + st.z - az, el = Math.hypot(ex, ez) || 1, a0 = Math.atan2(ex, ez);
-        const sz = t.def.size || { w: 1, d: 1 }, rr = Math.max(sz.w, sz.d) / 2;
-        const px = MS.x + st.x + ex / el * back, pz = MS.z + st.z + ez / el * back;
-        if (ok(px, pz)) return { x: px, z: pz, clear: true };
-        for (const r of [rr + back + 0.5, rr + back + 1.2, rr + Math.max(0.7, back), rr + 2.4, rr + 0.7]) { const p = ring(ax, az, r, a0); if (p) return p; }
-        if (ok(MS.x + st.x, MS.z + st.z)) return { x: MS.x + st.x, z: MS.z + st.z, clear: true };
-      }
-      const r0 = Math.max(t.box.max.x - t.box.min.x, t.box.max.z - t.box.min.z) / 2;
-      const a1 = Math.atan2(shopVisit.x - c.x, shopVisit.z - c.z);
-      for (const r of [r0 + 0.7, r0 + 1.5, r0 + 2.5]) { const p = ring(c.x, c.z, r, a1); if (p) return p; }
-      if (fallback) return fallback;
-      const f = svFindFree(c.x, c.z, floor, 5);
-      return f ? { x: f.x, z: f.z, clear: false } : null;
-    }
-
-// Walk (glide) over to a thing from the list, face it and show its card
-function svGoToTarget(t) {
-      const spot = svViewSpot(t);
-      if (!spot) return;
-      const floor = t.type === 'elevator' || t.type === 'nlift' ? shopVisit.floor : t.floor || 1;
-      const c = t.box.getCenter(_svT);
-      const dy = c.y - (svFloorY(floor) + SV_EYE), dist = Math.hypot(c.x - spot.x, c.z - spot.z) || 1;
-      svPin(t);
-      svTravel({ floor, x: spot.x, z: spot.z, yaw: Math.atan2(c.x - spot.x, c.z - spot.z), pitch: Math.max(-0.6, Math.min(0.6, -Math.atan2(dy, dist) + (dy > 0.6 ? 0 : 0.08))) });
-    }
-
-// --- Moving between places --------------------------------------------------------------------------
-// A smooth glide to a spot (any floor). Input waits until it's done.
-function svTravel(to, ms) {
-      const v = shopVisit, g = svGeo();
-      if (!g) return;
-      const p = svFindFree(to.x, to.z, to.floor, 3) || to;
-      const fromY = svFloorY(v.floor), toY = svFloorY(to.floor);
-      const dist = Math.hypot(p.x - v.x, p.z - v.z) + Math.abs(toY - fromY);
-      let dy = (to.yaw ?? v.yaw) - v.yaw;
-      while (dy > Math.PI) dy -= Math.PI * 2;
-      while (dy < -Math.PI) dy += Math.PI * 2;
-      v.trans = { ran: keloClock(), ms: ms || Math.min(2600, 650 + dist * 90), x0: v.x, z0: v.z, y0: fromY, yaw0: v.yaw, p0: v.pitch, x1: p.x, z1: p.z, y1: toY, yaw1: v.yaw + dy, p1: to.pitch ?? 0.12 };
-      if (to.floor !== v.floor) svSetFloor(to.floor);
-    }
-
+// --- Moving between places (svTravel, svFade, svGoToTarget: js/visitlist.js) --------------------------
 function svSetFloor(f) {
       shopVisit.floor = f;
       svEnsureFloorBuilt(f);
@@ -868,14 +829,27 @@ function svGoArea(key) {
       const g = svGeo();
       if (!g || !g.starts[key]) return;
       if (!shopVisit.on) return shopVisitStart(key);
+      svLeaveStop();
+      if (svPhone() && shopVisit.listOpen) svToggleList(false);
       svTravel(g.starts[key]);
+    }
+
+// One walks on from a thing one was taken to: its card closes, the eye comes down and the lens back as one goes
+function svLeaveStop(card = true) {
+      const v = shopVisit;
+      v.stopKey = '';
+      document.body.classList.remove('sv-at-stop');
+      if (card && v.pinned) svPin(null);
     }
 
 // "Go to floor N": to the freight elevator's landing on that floor
 function svGoFloor(f) {
       const g = svGeo();
       if (!g || !shopVisit.on) return;
-      svTravel({ floor: f, ...g.liftSpot(f) }, f === shopVisit.floor ? undefined : 2200);
+      // (standing at the lift one rides it; from elsewhere the picture goes dark, not up through the floors)
+      const at = g.liftSpot(shopVisit.floor), rides = f !== shopVisit.floor && Math.hypot(at.x - shopVisit.x, at.z - shopVisit.z) < 3;
+      svLeaveStop();
+      svTravel({ floor: f, ...g.liftSpot(f) }, rides ? 2200 : undefined, rides);
     }
 
 // Find Kelo-1: next to him if he is in the Workshop, otherwise back outside to follow him
@@ -900,6 +874,7 @@ function svFindKelo() {
         if (spot) break;
       }
       if (!spot) spot = svFindFree(p.x, p.z, a.floor, 5);
+      svLeaveStop();
       if (spot) svTravel({ floor: a.floor, x: spot.x, z: spot.z, yaw: Math.atan2(p.x - spot.x, p.z - spot.z), pitch: 0.18 });
     }
 
@@ -918,8 +893,9 @@ function svRoofs() {
     }
 
 // Every frame while visiting (a few meshes): his trips set the decks too, so this keeps the view right
-function svApplyCutaway() {
-      const f = shopVisit.floor;
+// (not before the picture is dark on the way in: from outside the roof would be seen to go)
+function svApplyCutaway() { if (!shopVisit.entering) svPlace().cutaway(shopVisit.floor); }
+function svWorkshopCutaway(f) {
       const roofs = svRoofs();
       for (let i = 0; i < roofs.length; i++) roofs[i].visible = false;
       // In the north building: its decks above you see-through, the machines up there hidden, its light on
@@ -937,7 +913,7 @@ function svApplyCutaway() {
         || (d3 && d3.visible !== f >= 3) || (wsFloor2 && wsFloor2.visible !== f >= 2) || (wsFloor3 && wsFloor3.visible !== f >= 3)) wsSetDecksFor(f);
     }
 
-function svRestoreCutaway() {
+function svWorkshopUncut() {
       svRoofs().forEach(m => { m.visible = true; });
       if (wsFloor2) wsFloor2.visible = true;
       if (wsFloor3) wsFloor3.visible = true;
@@ -967,7 +943,29 @@ function svNorthCutaway(n) {
 
 // Floors 2 and 3 are only built while someone is up there (js/workshopbuilding.js). His trip may take
 // them down when he leaves, so this builds them again while the visitor is on that floor.
-function svEnsureFloorBuilt(f) {
+function svEnsureFloorBuilt(f) { if (svPlace().ensureFloor) svPlace().ensureFloor(f); }
+// Is what stands in an area there to be seen (the dark on the way waits for it, a second and a half at most)
+function svWorkshopBuilt(key) {
+      const a = SV_AREAS.find(ar => ar.key === key), f = a ? a.floor : 1;
+      if (f > 1 && f <= SV_NB && typeof wsUpperBuilt !== 'undefined' && !wsUpperBuilt[f]) return false;
+      return !svTargets().some(t => t.type === 'machine' && !t.fixed && t.area === key && !svMachineModel(t.def) && !svAway(t.def));
+    }
+// The garage hall's machines were only made for his first job there: a visitor before that saw a bare hall
+function svWorkshopEnsureArea(key) {
+      if (key !== 'hall' || typeof hallMachinesBuild !== 'function' || svWorkshopBuilt('hall')) return;
+      if (typeof hallTrip !== 'undefined' && hallTrip.active) return;
+      hallMachinesBuild();
+      if (shopVisit.targets) svUpdateBoxes(true);
+    }
+// A machine that is still to come (floor 2's board line in a new game: js/electronicsmove.js)
+function svAway(def) { return typeof linePlaced === 'function' && !linePlaced(def.key); }
+// Take down the upper floors this visit built, unless he is in there on a trip (his trip does it)
+function svWorkshopLeave() {
+      const v = shopVisit;
+      if (!(typeof workshopTrip !== 'undefined' && workshopTrip.active)) [2, 3].forEach(f => { if (v.builtUpper[f] && wsUpperBuilt[f]) workshopShowFloor(f, false); });
+      v.builtUpper = {};
+    }
+function svWorkshopEnsureFloor(f) {
       if (f > SV_NB) { if (typeof wnBuilt !== 'undefined' && !wnBuilt.north && typeof buildNorthBuilding3D === 'function') { buildNorthBuilding3D(); shopVisit.targets && svUpdateBoxes(true); } return; }
       if (f < 2 || typeof wsUpperBuilt === 'undefined') return;
       // (on the way up in the glide there is time: one machine a frame; all of floor 2 in one frame took 86 ms)
@@ -988,16 +986,15 @@ function svEnsureFloorBuilt(f) {
     }
 
 // --- Entering and leaving ---------------------------------------------------------------------------
-function shopVisitStart(areaKey = 'f1') {
-      if (typeof wsGroup === 'undefined') return;
-      if (!wsGroup && typeof buildWorkshop3D === 'function') buildWorkshop3D();
+function shopVisitStart(areaKey = svPlace().entry, goKey = '') {
+      if (!svPlace().ready()) return;
       // (read the registries afresh each visit: machines, stations and halls added since show up)
       if (!shopVisit.on) { shopVisit.geo = shopVisit.targets = shopVisit.roofs = null; }
       const g = svGeo();
       if (!g || !camera || !controls) return;
       svCloseChooser();
-      const s = g.starts[areaKey] || g.starts.f1;
-      if (shopVisit.on) { svTravel(s); return; }
+      const s = g.starts[areaKey] || g.starts[svPlace().entry];
+      if (shopVisit.on) { if (goKey) svGoToTarget(svTargets().find(t => t.key === goKey)); else { svLeaveStop(); svTravel(s); } return; }
       if (typeof exploreHideSpotMenu === 'function') exploreHideSpotMenu();
       if (typeof exploreTogglePlaces === 'function') exploreTogglePlaces(false);
       if (typeof exploreCam !== 'undefined') exploreCam.fly = null;
@@ -1010,10 +1007,15 @@ function shopVisitStart(areaKey = 'f1') {
       controls.minDistance = 0.1;
       camera.near = 0.05;
       v.on = true;
-      v.trans = null;
+      v.trans = v.fade = null;
       v.zoom = 1;
+      v.up = v.sx = v.sy = 0;
+      v.back = false;
+      v.stopKey = '';
+      v.cardFull = false;
       v.pinned = v.looked = null;
       v.builtUpper = {};
+      v.entering = true;   // (still the picture from outside, until it is dark)
       v.x = s.x; v.z = s.z; v.yaw = s.yaw; v.pitch = 0.12;
       v.entered = keloClock();
       v.stairCool = true;
@@ -1022,7 +1024,7 @@ function shopVisitStart(areaKey = 'f1') {
       const free = svFindFree(v.x, v.z, v.floor, 3);
       if (free) { v.x = free.x; v.z = free.z; }
       // Full detail for the whole building while you're in it (js/perf.js keeps it on: shopVisitActive)
-      if (typeof wsShowFloor1 === 'function' && typeof wsFloor1Wanted !== 'undefined' && !wsFloor1Wanted) wsShowFloor1(true);
+      if (svPlace().enter) svPlace().enter();
       svTargets();
       svUpdateBoxes(true);
       document.body.classList.add('shopvisit-on');
@@ -1032,8 +1034,10 @@ function shopVisitStart(areaKey = 'f1') {
       svUpdateHud(true);
       if (typeof exploreFitToPanel === 'function') setTimeout(exploreFitToPanel, 30);
       if (typeof exploreUpdateUI === 'function') exploreUpdateUI();
-      if (typeof wsUpdateLighting === 'function') wsUpdateLighting();
       if (document.activeElement && document.activeElement !== document.body && document.activeElement.blur) document.activeElement.blur();
+      const t = goKey ? svTargets().find(o => o.key === goKey) : null;
+      if (t) svGoToTarget(t);
+      else svFade(() => {});
     }
 
 // restore: true puts the camera back where it was (Exit / Esc); false when another mode took over
@@ -1041,12 +1045,16 @@ function svLeave(restore) {
       const v = shopVisit;
       if (!v.on) return;
       v.on = false;
-      v.trans = null;
-      svRestoreCutaway();
-      // take down the upper floors this visit built, unless he is in there on a trip (his trip does it)
-      if (!(typeof workshopTrip !== 'undefined' && workshopTrip.active)) [2, 3].forEach(f => { if (v.builtUpper[f] && wsUpperBuilt[f]) workshopShowFloor(f, false); });
-      v.builtUpper = {};
+      v.trans = v.fade = null;
+      v.stopKey = '';
+      document.body.classList.remove('sv-at-stop');
+      document.getElementById('svFade')?.classList.remove('sv-dark');
+      if (!v.entering) svPlace().uncut();
+      v.entering = false;
+      svPlace().leave();
+      svLightNow();
       const s = v.saved;
+      svShift(0, 0);
       if (s) {
         camera.fov = s.fov; camera.near = s.near; camera.updateProjectionMatrix();
         controls.maxPolarAngle = s.maxPolar; controls.minDistance = s.minDist;
@@ -1059,6 +1067,7 @@ function svLeave(restore) {
       ['svHud', 'svCard', 'svList', 'svCross'].forEach(id => document.getElementById(id)?.classList.add('hidden'));
       v.listOpen = false;
       v.listBehind = false;
+      v.cardBehind = null;
       v.pinned = v.looked = null;
       if (typeof wsSetHover === 'function') wsSetHover(null);
     }
@@ -1082,14 +1091,21 @@ function shopVisitFrame(dt) {
       svFillDynamic(v.floor);
 
       let moving = 0;
+      if (v.fade) svFadeStep();
+      if (v.entering) return true;   // (outside still: the camera stays where it was till it is dark)
       if (v.trans) {
         const T = v.trans, u = Math.min(1, T.ran() / T.ms), e = exploreEase(u);
-        v.x = T.x0 + (T.x1 - T.x0) * e;
-        v.z = T.z0 + (T.z1 - T.z0) * e;
+        svAlong(T, e);
         v.yaw = T.yaw0 + (T.yaw1 - T.yaw0) * e;
         v.pitch = T.p0 + (T.p1 - T.p0) * e;
+        v.up = T.up0 + (T.up1 - T.up0) * e;
+        v.zoom = T.zm0 + (T.zm1 - T.zm0) * e;
+        v.sx = T.sx0 + (T.sx1 - T.sx0) * e;
+        v.sy = T.sy0 + (T.sy1 - T.sy0) * e;
         v.eyeBase = T.y0 + (T.y1 - T.y0) * e;
         if (u >= 1) { v.trans = null; v.stairCool = true; }
+      } else if (v.fade) {
+        v.eyeBase = svFloorY(v.floor);
       } else {
         v.eyeBase = svFloorY(v.floor);
         const k = typeof exploreCam !== 'undefined' ? exploreCam.keys : {}, h = typeof exploreCam !== 'undefined' ? exploreCam.held : {}, s = typeof exploreCam !== 'undefined' ? exploreCam.stick : { x: 0, y: 0 };
@@ -1106,6 +1122,14 @@ function shopVisitFrame(dt) {
         if (len > 0.01) {
           const sp = (v.shift ? SV_RUN : SV_WALK) * dt, sy = Math.sin(v.yaw), cy = Math.cos(v.yaw);
           const ox = v.x, oz = v.z;
+          if (v.stopKey || v.up || v.back || v.sx || v.sy) {
+            if (v.stopKey) v.back = true;
+            svLeaveStop(false);
+            // (from a spot off the floor one may walk on: back onto it first)
+            const on = svFree(ox, oz, v.floor) ? null : svFindFree(ox, oz, v.floor, 6);
+            if (on) { svTravel({ floor: v.floor, x: on.x, z: on.z, yaw: v.yaw, pitch: v.pitch }, 500, true); return true; }
+            svComeDown(dt);
+          }
           // (in steps of at most 0.2 units: on a slow frame one big step would be refused at a wall it overshoots)
           const mx = (sy * fwd - cy * side) * sp, mz = (cy * fwd + sy * side) * sp, ns = Math.min(30, Math.ceil(Math.hypot(mx, mz) / 0.2));
           for (let i = 0; i < ns; i++) svMove(mx / ns, mz / ns);
@@ -1118,26 +1142,17 @@ function shopVisitFrame(dt) {
       v.bob += ((moving > 0.2 ? Math.sin(v.phase) * 0.022 : 0) - v.bob) * Math.min(1, dt * 10);
 
       const yaw = v.yaw, pitch = v.pitch;
-      const pos = _svV.set(v.x, v.eyeBase + SV_EYE + v.bob, v.z);
+      const pos = _svV.set(v.x, v.eyeBase + SV_EYE + v.up + v.bob, v.z);
       _svDir.set(Math.sin(yaw) * Math.cos(pitch), -Math.sin(pitch), Math.cos(yaw) * Math.cos(pitch));
       const target = _svT.copy(pos).addScaledVector(_svDir, 2.5);
-      const fov = Math.max(35, Math.min(95, (camera.aspect < 0.8 ? 84 : SV_FOV) * v.zoom));
-      // glide in from the previous view for the first moment
-      const u = v.entered ? Math.min(1, v.entered() / 800) : 1;
-      if (u < 1 && v.saved) {
-        const e = exploreEase(u);
-        camera.position.lerpVectors(v.saved.pos, pos, e);
-        controls.target.lerpVectors(v.saved.target, target, e);
-        camera.fov = v.saved.fov + (fov - v.saved.fov) * e;
-        camera.updateProjectionMatrix();
-      } else {
-        camera.position.copy(pos);
-        controls.target.copy(target);
-        if (camera.fov !== fov) { camera.fov = fov; camera.updateProjectionMatrix(); }
-      }
+      const fov = Math.max(30, Math.min(105, (camera.aspect < 0.8 ? 84 : SV_FOV) * v.zoom));
+      camera.position.copy(pos);
+      controls.target.copy(target);
+      if (camera.fov !== fov) { camera.fov = fov; camera.updateProjectionMatrix(); }
+      svShift(v.sx, v.sy);
 
       svApplyCutaway();
-      if (typeof wsBuildQueued === 'function' && typeof wsQueue !== 'undefined' && wsQueue.length) wsBuildQueued(3);
+      if (svPlace().frame) svPlace().frame();
       // what you're looking at, a few times a second
       if (now - v.lastScan > 120) {
         v.lastScan = now;
@@ -1149,8 +1164,18 @@ function shopVisitFrame(dt) {
       }
       if (now - v.lastDyn > 1200) { v.lastDyn = now; svEnsureFloorBuilt(v.floor); svUpdateBoxes(false); }
       if (now - v.lastUi > 500) { v.lastUi = now; svUpdateHud(false); if (v.pinned || v.looked) svRenderCard(); }
-      if (v.listOpen && now - v.lastList > 1000) { v.lastList = now; svRenderList(); }
+      if (v.listOpen && now - v.lastList > 2000) { v.lastList = now; svRenderList(); }
       return true;
+    }
+
+// Walking off from a machine one was taken to: the eye down to his height again, the lens back as it was
+function svComeDown(dt) {
+      const v = shopVisit;
+      const k = Math.exp(-dt * 3);
+      v.up = v.up < 0.01 ? 0 : v.up * k;
+      v.sx = Math.abs(v.sx) < 0.004 ? 0 : v.sx * k;
+      v.sy = Math.abs(v.sy) < 0.004 ? 0 : v.sy * k;
+      if (v.back) { v.zoom += (1 - v.zoom) * Math.min(1, dt * 2.5); if (Math.abs(v.zoom - 1) < 0.01) { v.zoom = 1; v.back = false; } }
     }
 
 // Stairs (walk into a flight and you go up or down it) and the freight elevator's landing
@@ -1161,7 +1186,7 @@ function svCheckZones() {
       if (!inStairs) v.stairCool = false;
       else if (!v.stairCool) {
         v.stairCool = true;
-        svTravel({ floor: inStairs.to, x: inStairs.arrive.x, z: inStairs.arrive.z, yaw: inStairs.arrive.yaw, pitch: inStairs.to > v.floor ? -0.05 : 0.25 }, 1500);
+        svTravel({ floor: inStairs.to, x: inStairs.arrive.x, z: inStairs.arrive.z, yaw: inStairs.arrive.yaw, pitch: inStairs.to > v.floor ? -0.05 : 0.25 }, 1500, true);
       }
       const onLift = Boolean(g.lift[v.floor]) && svIn(g.lift[v.floor], v.x, v.z);
       if (onLift !== v.liftShown) {
@@ -1176,23 +1201,22 @@ function svCheckZones() {
 function svRenderLift() {
       const el = document.getElementById('svLift');
       if (!el) return;
-      const north = shopVisit.floor > SV_NB, n = north ? NORTH_BUILDING.floors.length : 3, base = north ? SV_NB : 0;
-      const name = north ? '20 t freight lift' : 'Freight elevator';
+      const name = svPlace().liftName(shopVisit.floor);
       el.setAttribute('aria-label', name);
-      el.innerHTML = `<span>🛗 ${name}: ride to</span>` + Array.from({ length: n }, (_, i) => i + 1)
-        .map(k => `<button type="button" data-sv-floor="${base + k}" class="sv-btn${base + k === shopVisit.floor ? ' sv-on' : ''}" aria-label="Ride to floor ${k}">${k}</button>`).join('');
+      el.innerHTML = `<span>🛗 ${name}: ride to</span>` + svPlace().floorsOf(svBldHere())
+        .map((f, i) => `<button type="button" data-sv-floor="${f}" class="sv-btn${f === shopVisit.floor ? ' sv-on' : ''}" aria-label="Ride to floor ${i + 1}">${i + 1}</button>`).join('');
     }
 
 // Which building you are in (SV_BLDS key)
 function svBldHere() {
-      const a = SV_AREAS.find(ar => ar.key === svAreaKeyHere());
-      return a ? a.bld : shopVisit.floor > SV_NB ? 'north' : 'shop';
+      const a = svPlace().areas.find(ar => ar.key === svAreaKeyHere());
+      return a ? a.bld : Object.keys(svPlace().blds)[0];
     }
 
 // Look round (pixels dragged) and zoom (factor > 1 zooms out)
 function shopVisitLook(dx, dy) {
       const v = shopVisit;
-      if (!v.on || v.trans) return;
+      if (!v.on || v.trans || v.fade) return;
       const k = v.zoom;
       v.yaw -= dx * 0.005 * k;
       v.pitch = Math.max(-1.25, Math.min(1.3, v.pitch + dy * 0.004 * k));
@@ -1214,11 +1238,12 @@ function shopVisitKey(e) {
       if (e.code === 'KeyK' || e.code === 'Home') { svFindKelo(); return true; }
       if (/^Digit[1-4]$/.test(e.code)) {
         // (the floors of the building you are in: the Workshop's 1 to 3, the north building's 1 to 4)
-        const n = +e.code.slice(-1), b = svBldHere();
-        if (b === 'north' ? n <= NORTH_BUILDING.floors.length : b === 'shop' && n <= 3) svGoFloor(b === 'north' ? SV_NB + n : n);
+        const f = svPlace().floorsOf(svBldHere())[+e.code.slice(-1) - 1];
+        if (f) svGoFloor(f);
         return true;
       }
-      if (e.code === 'KeyM') { svToggleList(); return true; }
+      if (e.code === 'KeyM') { svToggleList(); if (shopVisit.listOpen) { e.preventDefault(); document.getElementById('svFilter')?.focus({ preventScroll: true }); } return true; }
+      if (e.code === 'KeyN' || e.code === 'KeyB') { if (!e.repeat) svStep(e.code === 'KeyN' ? 1 : -1); return true; }
       if ((e.code === 'Enter' || e.code === 'KeyI') && shopVisit.looked && e.target === document.body) { svPin(shopVisit.looked); return true; }
       return false;
     }
@@ -1227,32 +1252,36 @@ function shopVisitKey(e) {
 // click, so nobody is sent anywhere). Outside: a click on the Workshop or the hangar offers a visit.
 function shopVisitClick(raycaster, e) {
       if (shopVisit.on) {
-        svPin(svPick(raycaster.ray, 25));
+        if (!shopVisit.fade) svPin(svPick(raycaster.ray, 25));
         return true;
       }
       const g = svGeo();
       if (!g || !raycaster) return false;
       let d = Infinity;
-      if (raycaster.ray.intersectBox(g.shopBox, _svHit)) d = _svHit.distanceTo(raycaster.ray.origin);
-      if (raycaster.ray.intersectBox(g.hangarBox, _svHit)) d = Math.min(d, _svHit.distanceTo(raycaster.ray.origin));
+      for (const b of g.clickBoxes || []) if (raycaster.ray.intersectBox(b, _svHit)) d = Math.min(d, _svHit.distanceTo(raycaster.ray.origin));
       if (!Number.isFinite(d)) return false;
       if (keloGroup) {
         const hk = raycaster.intersectObjects(keloGroup.children, true);
         if (hk.length && hk[0].distance < d + 0.5) return false;
       }
+      // (the Museum stands before it from the town: a poster on its wall opened the Workshop's visit)
+      if (typeof museumGroup !== 'undefined' && museumGroup) { const m = raycaster.intersectObject(museumGroup, true); if (m.length && m[0].distance < d) return false; }
       shopVisitOpenChooser(e ? e.clientX : undefined, e ? e.clientY : undefined);
       return true;
     }
 
 // --- The chooser and the HUD -------------------------------------------------------------------------
-function shopVisitOpenChooser(x, y) {
+function shopVisitOpenChooser(x, y, place = 'workshop') {
       const el = document.getElementById('svChooser');
       if (!el) return;
+      svUsePlace(place);
       if (typeof exploreHideSpotMenu === 'function') exploreHideSpotMenu();
-      el.querySelectorAll('[data-sv-area]').forEach(b => {
-        const a = SV_AREAS.find(ar => ar.key === b.getAttribute('data-sv-area')), n = b.querySelector('.sv-choice-note');
-        if (a && n) { try { n.textContent = svAreaNote(a); } catch (e) { n.textContent = a.note; } }
-      });
+      if (!svPlace().ready()) return;
+      if (!shopVisit.on) shopVisit.targets = null;   // (what stands there now, not at the last visit)
+      const field = el.querySelector('.sv-filter'), box = el.querySelector('.sv-cat');
+      shopVisit.filter = '';
+      if (field) field.value = '';
+      svCatFill(box);
       // (on a phone the stats card is at the top, above this panel: the list starts under it and scrolls)
       const vw0 = window.innerWidth, card = vw0 <= 640 ? document.getElementById('worldClockText')?.closest('.pointer-events-auto') : null;
       const cr = card && card.getBoundingClientRect(), top0 = cr && cr.height ? cr.bottom + 6 : 8;
@@ -1267,7 +1296,9 @@ function shopVisitOpenChooser(x, y) {
         el.style.top = `${Math.max(top0, (vh - r.height) / 2)}px`;
       }
       shopVisit.chooserReturn = document.activeElement;
-      el.querySelector('[data-sv-area]')?.focus({ preventScroll: true });
+      if (box) box.scrollTop = 0;
+      // (a keyboard starts in the search; on a touch screen that would bring its keyboard up over the list)
+      (window.matchMedia('(pointer: coarse)').matches ? el.querySelector('[data-sv="chooser-close"]') : field)?.focus({ preventScroll: true });
     }
 
 function svCloseChooser() {
@@ -1282,17 +1313,18 @@ function svCloseChooser() {
 function svUpdateFloorButtons() {
       const here = shopVisit.on ? svAreaKeyHere() : '';
       // (the areas of the building you are in, and a button to each other building)
-      const bld = shopVisit.on ? svBldHere() : 'shop';
+      const bld = shopVisit.on ? svBldHere() : Object.keys(svPlace().blds)[0];
       document.querySelectorAll('#svHud [data-sv-area]').forEach(b => {
         const of = b.getAttribute('data-sv-bld-of'), other = b.getAttribute('data-sv-bld');
-        const show = of ? of === bld && SV_AREAS.filter(a => a.bld === of).length > 1 : other !== bld;
+        const show = of ? of === bld && svPlace().areas.filter(a => a.bld === of).length > 1 : other !== bld;
         b.classList.toggle('hidden', !show);
         const on = show && Boolean(of) && b.getAttribute('data-sv-area') === here;
         b.classList.toggle('sv-on', on);
         b.setAttribute('aria-current', on ? 'true' : 'false');
       });
       if (shopVisit.liftShown) svRenderLift();
-      const a = SV_AREAS.find(ar => ar.key === here);
+      if (shopVisit.on) document.querySelector('#svHud [data-sv="exit"]')?.setAttribute('title', `Leave the ${svPlace().name} (Esc)`);
+      const a = svPlace().areas.find(ar => ar.key === here);
       const name = document.getElementById('svAreaName');
       if (name && a) name.textContent = a.name;
     }
@@ -1300,7 +1332,7 @@ function svUpdateFloorButtons() {
 // Where he is and what he's doing, and the area name
 function svUpdateHud() {
       const area = svAreaKeyHere();
-      if (area !== shopVisit.area) { shopVisit.area = area; svUpdateFloorButtons(); if (shopVisit.listOpen) svRenderList(true); }
+      if (area !== shopVisit.area) { shopVisit.area = area; if (svPlace().ensureArea) svPlace().ensureArea(area); svUpdateFloorButtons(); if (shopVisit.listOpen) svRenderList(); }
       const el = document.getElementById('svKeloText');
       if (!el || !keloGroup) return;
       const p = keloGroup.position, a = svAreaAt(p.x, p.z, p.y + 0.3);
@@ -1315,6 +1347,21 @@ function svUpdateHud() {
       }
     }
 
+// The words and buttons that belong to the place (svUsePlace)
+function svPlaceDom() {
+      const e = s => escapeHtml(s), P = svPlace(), $ = q => document.querySelector(q), say = (q, t) => { const el = $(q); if (el) el.textContent = t; };
+      if (!$('#svHud')) return;
+      say('#svChooserTitle', `${P.icon} ${P.title}`);
+      say('#svChooser [data-sv-sub]', P.sub);
+      say('#svListTitle', `All ${P.things}`);
+      say('#svHud [data-sv-things]', svCap(P.things));
+      $('#svHud').setAttribute('aria-label', `${P.name} visit`);
+      document.querySelectorAll('#svChooser .sv-filter, #svFilter').forEach(f => { f.placeholder = `Search all ${P.things}`; f.setAttribute('aria-label', `Search all ${P.things} by name or what they are for`); f.value = ''; });
+      $('#svChooser .sv-chips').innerHTML = Object.entries(P.blds).map(([k, b]) => `<button type="button" data-sv-jump="${e(k)}" class="sv-chip">${e(b.icon)} ${e(b.name)}</button>`).join('');
+      $('#svHud .sv-areas').innerHTML = P.areas.map(a => `<button type="button" data-sv-area="${e(a.key)}" data-sv-bld-of="${e(a.bld)}" class="sv-area-btn" title="${e(a.name)}" aria-label="Go to ${e(a.name)}">${/^\d$/.test(a.icon) ? e(a.icon) : `<span aria-hidden="true">${e(a.icon)}</span><span class="sv-area-txt">${e(a.short)}</span>`}</button>`).join('')
+        + Object.entries(P.blds).map(([k, b]) => `<button type="button" data-sv-area="${e(b.entry)}" data-sv-bld="${e(k)}" class="sv-area-btn sv-bld-btn" title="${e(b.name)}" aria-label="Go to the ${e(b.name.toLowerCase())}"><span aria-hidden="true">${e(b.icon)}</span><span class="sv-area-txt">${e(b.short)}</span></button>`).join('');
+    }
+
 function svBuildDom() {
       const host = document.getElementById('dioramaViewport');
       if (!host || document.getElementById('svHud')) return;
@@ -1323,51 +1370,48 @@ function svBuildDom() {
       wrap.innerHTML = `
         <div id="svChooser" class="hidden sv-panel" role="dialog" aria-labelledby="svChooserTitle">
           <div class="sv-head">
-            <div class="sv-title" id="svChooserTitle">🏭 Visit the Workshop</div>
+            <div class="sv-title" id="svChooserTitle"></div>
             <button type="button" data-sv="chooser-close" class="explore-x" aria-label="Close">✕</button>
           </div>
-          <p class="sv-sub">Walk round it yourself and check every machine. Kelo-1 carries on with his day.</p>
-          <div class="sv-choices">
-            ${Object.entries(SV_BLDS).map(([k, b]) => {
-              const list = SV_AREAS.filter(a => a.bld === k);
-              // (a building with one area is its own button; the others get a heading over their areas)
-              return (list.length > 1 ? `<div class="sv-choice-group" role="presentation">${e(b.icon)} ${e(b.name)}</div>` : '')
-                + list.map(a => `<button type="button" data-sv-area="${e(a.key)}" class="sv-choice"><span class="sv-choice-icon" aria-hidden="true">${e(a.icon)}</span><span class="min-w-0"><span class="sv-choice-name">${e(svCap(a.name.replace(b.name + ', ', '')))}</span><span class="sv-choice-note">${e(a.note)}</span></span></button>`).join('');
-            }).join('')}
-          </div>
+          <p class="sv-sub" data-sv-sub></p>
+          <input type="search" class="sv-filter" autocomplete="off" enterkeyhint="go" />
+          <div class="sv-chips" role="group" aria-label="Go to a building in the list"></div>
+          <div class="sr-only" role="status" data-sv-count></div>
+          <div class="sv-cat" tabindex="-1"></div>
         </div>
-        <div id="svHud" class="hidden" role="region" aria-label="Workshop visit">
+        <div id="svHud" class="hidden" role="region">
           <div class="sv-bar">
             <div class="sv-where" id="svAreaName" aria-live="polite">Floor 1</div>
             <div class="sv-areas" role="group" aria-label="Go to">
-              ${SV_AREAS.map(a => `<button type="button" data-sv-area="${e(a.key)}" data-sv-bld-of="${e(a.bld)}" class="sv-area-btn" title="${e(a.name)}" aria-label="Go to ${e(a.name)}">${/^[fn]\d$/.test(a.key) ? e(a.icon) : `<span aria-hidden="true">${e(a.icon)}</span><span class="sv-area-txt">${e(a.short)}</span>`}</button>`).join('')}
-              ${Object.entries(SV_BLDS).map(([k, b]) => `<button type="button" data-sv-area="${e(b.entry)}" data-sv-bld="${e(k)}" class="sv-area-btn sv-bld-btn" title="${e(b.name)}" aria-label="Go to the ${e(b.name.toLowerCase())}"><span aria-hidden="true">${e(b.icon)}</span><span class="sv-area-txt">${e(b.short)}</span></button>`).join('')}
             </div>
             <button type="button" data-sv="stats" class="sv-btn sv-stats-btn" aria-pressed="false" aria-label="Show his stats panel" title="His stats">📊</button>
-            <button type="button" data-sv="list" class="sv-btn" aria-expanded="false" aria-controls="svList" title="Machines here (M)">☰<span class="sv-area-txt"> Machines</span></button>
-            <button type="button" data-sv="exit" class="sv-btn sv-exit" title="Leave the Workshop (Esc)">✕<span class="sv-area-txt"> Exit</span></button>
+            <button type="button" data-sv="list" class="sv-btn" aria-expanded="false" aria-controls="svList" title="The list of everything here (M)">☰ <span data-sv-things></span></button>
+            <button type="button" data-sv="exit" class="sv-btn sv-exit">✕<span class="sv-area-txt"> Exit</span></button>
           </div>
           <div class="sv-kelo" role="status" aria-live="polite">
             <span aria-hidden="true">🤖</span><span id="svKeloText" class="sv-kelo-text"></span>
             <button type="button" data-sv="find" class="sv-btn sv-find">Find Kelo-1</button>
           </div>
           <div id="svLift" class="hidden sv-lift" role="group" aria-label="Freight elevator"></div>
-          <div class="sv-help">WASD / arrows walk · drag to look · Shift runs · click a machine · Esc leaves</div>
+          <div class="sv-help">WASD / arrows walk · drag to look · Shift runs · M list · N next · Esc leaves</div>
         </div>
         <div id="svList" class="hidden sv-panel" role="region" aria-labelledby="svListTitle">
           <div class="sv-head">
-            <div class="sv-title" id="svListTitle">Machines here</div>
-            <button type="button" data-sv="list-close" class="explore-x" aria-label="Close the machines list">✕</button>
+            <div class="sv-title" id="svListTitle"></div>
+            <button type="button" data-sv="list-close" class="explore-x" aria-label="Close the list">✕</button>
           </div>
-          <input id="svFilter" type="search" class="sv-filter" placeholder="Filter by name" aria-label="Filter machines by name" autocomplete="off" />
+          <input id="svFilter" type="search" class="sv-filter" autocomplete="off" enterkeyhint="go" />
           <div class="sv-chips" role="group" aria-label="Show">
             ${[['all', 'All'], ['run', 'Running'], ['needs', 'Needs'], ['idle', 'Idle'], ['off', 'Off']].map(([k, l]) => `<button type="button" data-sv-chip="${k}" class="sv-chip${k === 'all' ? ' sv-on' : ''}" aria-pressed="${k === 'all'}">${l}</button>`).join('')}
           </div>
-          <div id="svListItems" role="list" class="sv-list-items"></div>
+          <div class="sr-only" role="status" data-sv-count></div>
+          <div id="svListItems" class="sv-cat" tabindex="-1"></div>
         </div>
         <div id="svCard" class="hidden sv-panel" role="region" aria-live="polite" aria-label="Status"></div>
-        <div id="svCross" class="hidden" aria-hidden="true"></div>`;
+        <div id="svCross" class="hidden" aria-hidden="true"></div>
+        <div id="svFade" aria-hidden="true"></div>`;
       while (wrap.firstElementChild) host.appendChild(wrap.firstElementChild);
+      svPlaceDom();
       // (the stats card at the top steps aside on a phone while you visit; 📊 brings it back)
       document.getElementById('worldClockText')?.closest('.pointer-events-auto')?.classList.add('sv-stats-card');
 
@@ -1392,16 +1436,17 @@ function svBuildDom() {
           svRenderCard();
           return;
         }
-        const t = ev.target.closest && ev.target.closest('[data-sv], [data-sv-area], [data-sv-floor], [data-sv-chip], [data-sv-go]');
+        const t = ev.target.closest && ev.target.closest('[data-sv], [data-sv-area], [data-sv-floor], [data-sv-chip], [data-sv-jump], [data-sv-go]');
         if (!t || !host.contains(t)) return;
         const act = t.getAttribute('data-sv');
         if (t.hasAttribute('data-sv-area')) return t.closest('#svChooser') ? shopVisitStart(t.getAttribute('data-sv-area')) : svGoArea(t.getAttribute('data-sv-area'));
         if (t.hasAttribute('data-sv-floor')) return svGoFloor(+t.getAttribute('data-sv-floor'));
         if (t.hasAttribute('data-sv-go')) return svGoToTarget(svTargets().find(o => o.key === t.getAttribute('data-sv-go')));
+        if (t.hasAttribute('data-sv-jump')) { const b = svBoxOf(t), f = t.closest('.sv-panel').querySelector('.sv-filter'); if (shopVisit.filter) { f.value = ''; svSearch('', b); } return svCatTo(b, `[data-sv-sec="${t.getAttribute('data-sv-jump')}"]`); }
         if (t.hasAttribute('data-sv-chip')) {
           shopVisit.chip = t.getAttribute('data-sv-chip');
           document.querySelectorAll('#svList [data-sv-chip]').forEach(c => { const on = c === t; c.classList.toggle('sv-on', on); c.setAttribute('aria-pressed', String(on)); });
-          return svRenderList(true);
+          return svRenderList();
         }
         if (act === 'chooser-close') return svCloseChooser();
         if (act === 'exit') return shopVisitExit(true);
@@ -1409,6 +1454,8 @@ function svBuildDom() {
         if (act === 'list') return svToggleList();
         if (act === 'list-close') return svToggleList(false);
         if (act === 'card-close') return svPin(null);
+        if (act === 'next' || act === 'back') return svStep(act === 'next' ? 1 : -1);
+        if (act === 'more') { shopVisit.cardFull = !shopVisit.cardFull; svRenderCard(); return svReaim(); }
         if (act === 'stats') {
           const on = document.body.classList.toggle('sv-stats-on');
           t.setAttribute('aria-pressed', String(on));
@@ -1416,7 +1463,10 @@ function svBuildDom() {
           return;
         }
       });
-      document.getElementById('svFilter')?.addEventListener('input', ev => { shopVisit.filter = ev.target.value || ''; svRenderList(true); });
+      host.addEventListener('input', ev => { if (ev.target.matches && ev.target.matches('.sv-filter')) svSearch(ev.target.value, svBoxOf(ev.target)); });
+      host.addEventListener('keydown', svListKey);
+      let turned = 0;
+      window.addEventListener('resize', () => { clearTimeout(turned); turned = setTimeout(svReaim, 350); });
       // Esc closes the chooser (and the list, when typing in its filter)
       document.addEventListener('keydown', ev => {
         if (ev.code !== 'Escape') return;

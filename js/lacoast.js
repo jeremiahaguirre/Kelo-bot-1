@@ -254,9 +254,13 @@ function laStringLights(W, pts, h = 4.6, sag = 0.7) {
       for (let i = 1; i < pts.length; i++) { const a = pts[i - 1], b = pts[i], n = Math.max(1, Math.round(Math.hypot(b.x - a.x, b.z - a.z) / 6)); for (let k = 0; k < n; k++) { const t = (k + 0.5) / n; pools.push({ x: a.x + (b.x - a.x) * t, y: Math.max(LA_CURB, a.y || 0), z: a.z + (b.z - a.z) * t, size: 12, k: 0.75 }); } }
       const mat = new THREE.MeshStandardMaterial({ color: 0xfff1c2, emissive: 0xffd27a, emissiveIntensity: 1.2 });
       W.nightMats = W.nightMats || [];
-      W.nightMats.push({ mat, on: 3.2, day: 0.6 });
-      const im = new THREE.InstancedMesh(new THREE.SphereGeometry(0.09, 8, 6), mat, bulbs.length);
+      W.nightMats.push({ mat, on: 2.4, day: 0.6 });   // (at 3.2 every bulb was a ball of light as big as his head, BUG-754)
+      const im = new THREE.InstancedMesh(new THREE.SphereGeometry(laM(0.04), 8, 6), mat, bulbs.length);
       const m4 = new THREE.Matrix4();
+      // the cable they hang from (they hung in the air one by one)
+      const cable = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.012, 0.012, 1, 4, 1, true).translate(0, 0.5, 0), laMaterials().steel, bulbs.length - 1), up = new THREE.Vector3(0, 1, 0), at = new THREE.Vector3(), to = new THREE.Vector3(), q = new THREE.Quaternion(), s = new THREE.Vector3();
+      for (let i = 1; i < bulbs.length; i++) { at.set(...bulbs[i - 1]); to.set(...bulbs[i]).sub(at); const l = to.length(); at.y += laM(0.04); q.setFromUnitVectors(up, l > 1e-4 ? to.divideScalar(l) : up); cable.setMatrixAt(i - 1, m4.compose(at, q, s.set(1, Math.max(l, 1e-4), 1))); }
+      cable.castShadow = false; cable.userData.noShadow = true; cable.name = 'la-string-cable'; W.group.add(cable);
       bulbs.forEach(([x, y, z], i) => { m4.makeTranslation(x, y, z); im.setMatrixAt(i, m4); });
       W.group.add(im);
       // the posts
@@ -394,7 +398,7 @@ function* laBuildPier(W) {
         W.pierStalls[st.id] = { id: st.id, title: st.title, label: stallNames[i], x, z: st.z, stallZ: z, y: Y };
       });
       laStands(W, g, stands, stallLamp);
-      for (let i = 0; i < 3; i++) laBox(g, 2.8, 0.72, 0.75, deck, walk.a.x + 6 + i * 10, Y + 0.36, walk.b.z - 1.2);
+      for (const x of LA_PIER_BENCH.at) laBox(g, LA_PIER_BENCH.half * 2, 0.72, 0.75, deck, walk.a.x + x, Y + 0.36, walk.b.z - 1.2);
       yield;
       // The Ferris wheel on the square: two A-frames holding the axle, a lit rim and spokes that turn,
       // sixteen gondolas that hang level; a loading platform at the bottom
@@ -405,7 +409,7 @@ function* laBuildPier(W) {
       const wheel = new THREE.Group();
       wheel.position.set(wc.x, hubY, wc.z);
       wheel.userData.laKeep = true;
-      const rimMat = laPolNightMat(W, { color: 0xf8fafc, emissive: 0xffe49e, on: 1.9, day: 0.25, roughness: 0.4, metalness: 0.5 });
+      const rimMat = laPolNightMat(W, { color: 0xf8fafc, emissive: 0xffc05a, on: 1.6, day: 0.25, roughness: 0.4, metalness: 0.5 });
       [-1.4, 1.4].forEach(dz => { const rim = new THREE.Mesh(new THREE.TorusGeometry(R, 0.16, 6, 64), rimMat); rim.position.z = dz; wheel.add(rim); const inner = new THREE.Mesh(new THREE.TorusGeometry(R * 0.55, 0.11, 6, 48), rimMat); inner.position.z = dz; wheel.add(inner); });
       for (let i = 0; i < 16; i++) { const a = i / 16 * Math.PI * 2; [-1.4, 1.4].forEach(dz => { const sp = new THREE.Mesh(new THREE.BoxGeometry(R, 0.1, 0.1), frame); sp.position.set(Math.cos(a) * R / 2, Math.sin(a) * R / 2, dz); sp.rotation.z = a; wheel.add(sp); }); }
       laMergeStatic(wheel);
@@ -560,10 +564,11 @@ function* laBuildPier(W) {
         }
       });
       yield;
-      // The tilting-arm ride (A-105's green ride): a tower 6 m tall on the square's north side, an arm 9 m across on
+      // The tilting-arm ride (A-105's green ride): a tower 7.7 m tall (at 6 m its cars came down to 0.6 m over the deck, and his way back from the
+      // pier's end runs under them: 2.3 m clear now) on the square's north side, an arm 9 m across on
       // a pivot at its top swinging up and over, a four-seat car at each end that stays level; turning slowly on its
       // base. It runs for show (he watches it).
-      const tc = { x: (sq.a.x + sq.b.x) / 2, z: wc.z - 22 }, tH = 9.6, green = new THREE.MeshStandardMaterial({ color: 0x16a34a, roughness: 0.45, metalness: 0.3 });
+      const tc = { x: (sq.a.x + sq.b.x) / 2, z: wc.z - 22 }, tH = 12.3, green = new THREE.MeshStandardMaterial({ color: 0x16a34a, roughness: 0.45, metalness: 0.3 });
       laCyl(g, 3.2, 3.6, 0.5, M.steel, tc.x, Y + 0.25, tc.z, 16);
       const tilt = new THREE.Group(); tilt.position.set(tc.x, Y + 0.5, tc.z); tilt.userData.laKeep = true;
       laCyl(tilt, 0.6, 0.85, tH, green, 0, tH / 2, 0, 12);
@@ -1109,7 +1114,7 @@ function laHorseStep(cr, dir) {
         grips: () => [-1, 1].map(s => H.localToWorld(new THREE.Vector3(s * 0.03, 0.78 + s * 0.12, 0.4))), off: () => laTrip.abort || !indoorTrip.active });
     }
 
-// Ride the pier carousel: walk to the edge, mount horse 0, ride ~9 seconds, dismount cleanly
+// Ride the pier carousel: walk to the edge, mount horse 0, ride for as long as js/jobtimes.js gives it (it was 9 seconds, all it was paid for), dismount cleanly
 async function laRideCarousel(W) {
       const cr = W && W.carousel;
       if (!cr || !walletCanAfford(4)) return;
@@ -1118,6 +1123,7 @@ async function laRideCarousel(W) {
         await laWalkPier([{ x: cr.c.x, z: cr.c.z + 9.6, y: cr.Y }]);   // (before its round platform, 7.2 out and 0.4 high)
         laFacePier(Math.PI);
         state.speechBubble = 'One ride on the carousel, please!';
+        const t0 = Date.now();
         if (!walletSpend(4, 'Carousel ride (pier)', 'la-fun')) {
           await laWalkPier([{ x: cr.c.x, z: cr.c.z + 9.8, y: cr.Y }]);
           return;
@@ -1137,6 +1143,7 @@ async function laRideCarousel(W) {
         state.moodTitle = 'Riding the carousel';
         state.speechBubble = 'Up and down! This is so relaxing.';
         await laWait(9000);
+        if (typeof laJobFill === 'function') await laJobFill('la.ride.carousel', t0, async k => { laSayOnce(['Round we go again.', 'There goes the sea… and the wheel… and the sea.', 'Good horse.'], k); await laWait(6000 + Math.random() * 5000); });
         // round to the gate again, stop, and down he gets
         cr.wantStop = true;
         await laCarouselAtGate(cr);   // (within a turn it stops at the gate)
@@ -1176,7 +1183,7 @@ async function laVisitPierObs(W) {
       state.moodTitle = 'On the observation deck';
       state.speechBubble = 'You can see the whole beach from here, and the Tilt swinging away!';
       await laWait(5000);
-      if (typeof laJobFill === 'function') await laJobFill('la.viewpoint', t0, async k => { state.speechBubble = ['Whales out there?', 'The whole bay.', 'Gulls riding the wind.'][k % 3]; await laWait(4000 + Math.random() * 4000); });
+      if (typeof laJobFill === 'function') await laJobFill('la.viewpoint', t0, async k => { laSayOnce(['Whales out there?', 'The whole bay.', 'Gulls riding the wind.'], k); await laWait(4000 + Math.random() * 4000); });
       await laWalkPier([{ x: (OB.x0 + OB.x1) / 2, z: OB.z0 + 3.2, y: LA_PIER_Y }]);
     }
 
@@ -1195,7 +1202,7 @@ function laBuildAmusements(W) {
       laFrontWall(front, aw, H, [{ x0: -6, x1: 6, y0: 0, y1: 5.2 }, { x0: -18, x1: -9, y0: 1.1, y1: 4.8, glass: true }, { x0: 9, x1: 18, y0: 1.1, y1: 4.8, glass: true }], wall);
       laPolDoor(W, front, 0, 0, -0.15, 0, { w: 5.6, h: 4.8, double: true, slide: true, frameMat: M.steel });
       const neon = laPolSignNight(W, 'ARCADE', 11, 2.2, { bg: null, fg: '#f472b6', on: 2.6, day: 0.6, family: 'Arial Black, Arial, sans-serif' }); neon.position.set(0, 6.8, 0.12); front.add(neon);
-      const arcTrim = laPolNightMat(W, { color: 0x22d3ee, emissive: 0x22d3ee, on: 2.2, day: 0.4 });
+      const arcTrim = laPolNightMat(W, { color: 0x22d3ee, emissive: 0x22d3ee, on: 1.3, day: 0.4 });
       laBox(front, aw - 2, 0.12, 0.12, arcTrim, 0, 5.45, 0.12, { shadow: false });
       laBox(front, aw - 2, 0.12, 0.12, arcTrim, 0, H - 0.15, 0.12, { shadow: false });
       sh.g.add(front);
@@ -1404,7 +1411,7 @@ async function laPlayArcade(W) {
       state.moodTitle = 'Playing an arcade game';
       state.speechBubble = 'Come on, come on… yes!';
       await laWait(9000);
-      if (typeof laJobFill === 'function') await laJobFill('la.arcade', t0, async k => { state.speechBubble = ['Another round!', 'High score…', 'One more go.'][k % 3]; await laWait(4000 + Math.random() * 4000); });
+      if (typeof laJobFill === 'function') await laJobFill('la.arcade', t0, async k => { laSayOnce(['Another round!', 'High score…', 'One more go.'], k); await laWait(4000 + Math.random() * 4000); });
       if (typeof clearKeloReach === 'function') clearKeloReach(reach);
       if (typeof clearKeloFocus === 'function') clearKeloFocus();
       tilt.x = tilt.z = 0; setStick();   // (let go, the stick springs upright)
@@ -1444,6 +1451,13 @@ async function laSnack(W) {
     }
 
 // Pier Pretzel Stand: warm salted pretzel on the pier walkway (paid or free sample fallback)
+// Where he stands to eat what a stall on the pier sold him: right by the rail opposite it, beside a bench where one stands there (the one before the pretzel stall shut
+// him out: he went off with the pretzel in his hand, came back and bought the next)
+const LA_PIER_BENCH = { at: [6, 16, 26], half: 1.4, by: 0.9 };
+function laPierRail(W, x) {
+      const w = W.pier.walk, off = LA_PIER_BENCH.half + LA_PIER_BENCH.by, b = LA_PIER_BENCH.at.map(d => w.a.x + d).find(q => Math.abs(x - q) < off);
+      return { x: b === undefined ? x : b + (x < b ? -off : off), z: w.b.z - 1.3, y: LA_PIER_Y };
+    }
 async function laPierPretzels(W) {
       const st = W.pierStalls && W.pierStalls.pierPretzels;
       if (!st) return;
@@ -1456,7 +1470,7 @@ async function laPierPretzels(W) {
       const paid = walletCanAfford(4) && walletSpend(4, 'Salted pretzel (pier stand)', 'la-food');
       if (!paid) state.speechBubble = 'A free sample bite of warm pretzel—thank you!';
       await laTake(await laMeal({ name: 'Salted pretzel', model: 'Pretzel', color: 0xd97706 }), laPierV3(st.x, LA_PIER_Y + 1.62, st.stallZ + 2.8), { served: true });
-      await laWalkPier([{ x: st.x, z: W.pier.walk.b.z - 2.6, y: LA_PIER_Y }]);
+      await laWalkPier([laPierRail(W, st.x)]);
       laFacePier(0);
       await laEatIt('Salted pretzel', { key: 'la.snack', t0, lines: ['Salty.', 'Mm.', 'Still warm.'], done: () => laEatTreat({ fill: paid ? 16 : 8 }) });
       state.happiness = Math.min(100, (state.happiness || 0) + 4);
@@ -1545,8 +1559,8 @@ async function laPierLemonade(W) {
       const paid = walletCanAfford(3.5) && walletSpend(3.5, 'Fresh lemonade (pier stand)', 'la-food');
       if (!paid) state.speechBubble = 'Ooh, a tiny tasting cup of lemonade—thanks!';
       await laTake(laLemonadeCup(), laPierV3(st.x, LA_PIER_Y + 1.62, st.stallZ + 2.8), { served: true });
-      // (over to the rail with it: at the stall his hand and the cup went into the counter as he lowered it)
-      await laWalkPier([{ x: st.x, z: W.pier.walk.b.z - 2.6, y: LA_PIER_Y }]);
+      // (over to the rail with it: at the stall his hand and the cup went into the counter as he lowered it. Right by the rail: he stood on the line everybody walks along)
+      await laWalkPier([laPierRail(W, st.x)]);
       laFacePier(0);
       await laEatIt('Fresh lemonade', { drink: true, key: 'la.snack', t0, lines: ['Cold.', 'Refreshing.'], done: () => { state.hydration = Math.min(100, (state.hydration || 0) + (paid ? 28 : 12)); } });
       state.happiness = Math.min(100, (state.happiness || 0) + (paid ? 6 : 3));
@@ -1722,7 +1736,7 @@ function laBeachIceCream(W, fx, z, Wd, D) {
         tp.y = LA_CURB + 0.06; tables.push(tp);
       });
       laBeachTables(W, tables);
-      return { id: 'iceCream', name: 'Boardwalk Ice Cream', lightAt: { x: 0, z: -7, y: 5.4 }, g, custom: true, door: { x: 0, z: 1.0 }, entryIn: { x: 0, z: 1.0 }, tables,
+      return { id: 'iceCream', name: 'Boardwalk Ice Cream', window: { x: -3.6, z: 2.0, faceY: Math.PI }, lightAt: { x: 0, z: -7, y: 5.4 }, g, custom: true, door: { x: 0, z: 1.0 }, entryIn: { x: 0, z: 1.0 }, tables,
         catalog: [
           { id: 'bi-cone', name: 'strawberry waffle cone', price: 6.5, kind: 'food', fill: 14 },
           { id: 'bi-mint', name: 'mint chip cup', price: 5.5, kind: 'food', fill: 12 },

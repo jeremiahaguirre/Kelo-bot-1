@@ -229,20 +229,22 @@ function laBuildStreetTrees(W) {
       const spots = [], lamps = [];
       const H = LA_ROAD_HALF, SW = LA_WALK_W, C = LA_CURB;
       const { hs, vs } = W.streets;
-      // (palms ~12 m apart, every third spot a street light; none in front of a Hollywood shop's centre bay, so its
+      // (palms ~12 m apart, every third spot a street light, its arm out over the road; none in front of a Hollywood shop's centre bay, so its
       // sign is in sight from across the boulevard)
       // (nor before the studio's gate and the office tower's door: BUG-161)
       const ot = laLot('officeTower'), sn = laLot('studioNorth');
       const doors = [sn && { x: laSheet(965, 0).x, z: sn.z1 }, ot && { x: ot.cx, z: ot.z0 }].filter(Boolean);
       const sight = ['sunsetThreads', 'brightByte', 'casaLuz', 'starLane'].map(k => laLot(k)).filter(Boolean);
       const clear = (x, z) => !W.streets.crossings.some(c => Math.abs(c.x - x) < H + SW + 2.5 && Math.abs(c.z - z) < H + SW + 2.5) && !sight.some(l => Math.abs(x - l.cx) < laM(9) && z > l.z1 && z < l.z1 + laM(40)) && !doors.some(d => Math.abs(x - d.x) < (d.ew ? laM(12) : laM(5)) && Math.abs(z - d.z) < (d.ew ? laM(3) : laM(12)));
-      const step = laM(12);
-      hs.forEach(s => [-1, 1].forEach(sd => { for (let x = s.a + 6; x < s.b - 3; x += step) { const z = s.z + sd * (H + 0.9); if (clear(x, z)) (Math.round(x / step) % 3 === 1 ? lamps : spots).push({ x, z, r: sd > 0 ? 0 : Math.PI }); } }));
-      vs.forEach(s => [-1, 1].forEach(sd => { for (let z = s.a + 6; z < s.b - 3; z += step) { const x = s.x + sd * (H + 0.9); if (clear(x, z)) (Math.round(z / step) % 3 === 1 ? lamps : spots).push({ x, z, r: sd > 0 ? -Math.PI / 2 : Math.PI / 2 }); } }));
-      // the tall palms of Sunset Boulevard
+      // (every third by its place, west of the town's middle as well: a remainder below nothing is never 1, so the west half of every boulevard had no light)
+      const step = laM(12), third = v => ((Math.round(v / step) % 3) + 3) % 3 === 1;
+      hs.forEach(s => [-1, 1].forEach(sd => { for (let x = s.a + 6; x < s.b - 3; x += step) { const z = s.z + sd * (H + 0.9); if (clear(x, z)) if (third(x)) lamps.push({ x, z, r: sd * Math.PI / 2 }); else spots.push({ x, z, r: sd > 0 ? 0 : Math.PI }); } }));
+      vs.forEach(s => [-1, 1].forEach(sd => { for (let z = s.a + 6; z < s.b - 3; z += step) { const x = s.x + sd * (H + 0.9); if (clear(x, z)) if (third(z)) lamps.push({ x, z, r: sd > 0 ? Math.PI : 0 }); else spots.push({ x, z, r: sd > 0 ? -Math.PI / 2 : Math.PI / 2 }); } }));
+      // the tall palms of Sunset Boulevard, and its street lights between them, one side and the other in turn (it had none: nearly black at night)
       LA_STREETS.diag.forEach(d => {
         const a = laSheet(...d.a), b = laSheet(...d.b), l = Math.hypot(b.x - a.x, b.z - a.z), nx = -(b.z - a.z) / l, nz = (b.x - a.x) / l;
         for (let s = 8; s < l - 6; s += laM(10)) [-1, 1].forEach(sd => spots.push({ x: a.x + (b.x - a.x) * s / l + nx * sd * (H + 1.6), z: a.z + (b.z - a.z) * s / l + nz * sd * (H + 1.6), tall: 1.25 }));
+        for (let s = 8 + laM(5), k = 0; s < l - 8; s += laM(20), k++) { const sd = k % 2 ? 1 : -1, x = a.x + (b.x - a.x) * s / l + nx * sd * (H + 0.9), z = a.z + (b.z - a.z) * s / l + nz * sd * (H + 0.9); if (clear(x, z)) lamps.push({ x, z, r: Math.atan2(nz * sd, -nx * sd) }); }
       });
       W.palmSpots = spots;
       W.lampSpots = lamps;
@@ -295,6 +297,13 @@ function laPalms(W, spots) {
       trunkGeo.computeVertexNormals();
       const palmTex = laPalmTrunkTexture();
       const trunkMat = new THREE.MeshStandardMaterial({ color: 0xffffff, map: palmTex, bumpMap: palmTex, bumpScale: 0.045, roughness: 0.92 });
+      // (a trunk right before the lens is seen through, as everything else that comes between: from a Kuber the palms of the middle strip went by 2 u off and filled the
+      // picture. They are one mesh, so it is done where they are drawn: thinned out from 4.5 u in, all but gone at 2)
+      trunkMat.onBeforeCompile = sh => {
+        sh.fragmentShader = sh.fragmentShader.replace('#include <clipping_planes_fragment>', `#include <clipping_planes_fragment>
+          { float near = length(vViewPosition); if (near < 4.5 && fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715)))) >= smoothstep(1.8, 4.5, near)) discard; }`);
+      };
+      trunkMat.customProgramCacheKey = () => 'la-palm-near';
       const leafMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.72, side: THREE.DoubleSide });
       // the fronds sway in the wind on the GPU like the home trees (realism.js foliageSwayShader, js/wind.js), on
       // every graphics level: more toward the tips (keloSway), the crown's heart still

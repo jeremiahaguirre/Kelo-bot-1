@@ -1,0 +1,59 @@
+7:13 75 s at -3.2,-34.8 | Thinking about how to build a wind chime (61 busy) > At a quiet spot (13 free)
+7:18 78 s at 2.7,7.6 | Looking round the lakeshore (61 busy) > At the lakeshore (16 free)
+7:23 63 s at -239.9,-344.9 | A close look at the gold vein (62 busy)
+7:26 70 s at -78.1,-40.1 | Looking up at the sky over the balloon field (61 busy) > At the balloon field (9 free)
+7:32 74 s at -3.3,-34.9 | Looking down into the Disposal Pit (61 busy) > At the edge of the Disposal Pit (12 free)
+7:36 120 s at -135.9,-303.9 | Looking out over the valley (61 busy) > At the mountain overlook (23 free) > At the mountain overlook (21 free)
+7:42 61 s at -34.4,4.3 | Watching the wind sock (61 busy)
+7:45 45 s at 89.8,24.7 | At the shore of the lake (32 free) > Walking along the shore (13 busy)
+7:50 63 s at -8.4,5.1 | Looking over the garden (61 busy) > At the garden (2 free)
+7:53 68 s at -210.8,-69.9 | Looking round the edge of the west woods (61 busy) > At the edge of the west woods (6 free)
+7:56 70 s at -47.8,-0.0 | Looking round the west meadow (61 busy) > At the west meadow (8 free)
+8:00 65 s at 299.8,-36.0 | Looking round the east fields (61 busy) > At the east fields (4 free)
+8:04 64 s at 15.8,8.7 | Thinking about the sturdy shovel (63 busy) > Setting the sturdy shovel down for now (1 busy)
+8:08 63 s at 16.9,8.7 | Thinking about the hand saw (62 busy)
+8:11 123 s at 4.2,11.3 | Thinking about the Copper pipes (62 busy) > Thinking about the spool of fishing line (60 busy)
+8:21 72 s at 56.0,-24.8 | Sanding it smooth (24 busy) > Checking every joint (24 busy) > Measuring and squaring it (24 busy)
+8:23 72 s at 55.9,-24.7 | Sanding it smooth (24 busy) > Checking every joint (24 busy) > Measuring and squaring it (24 busy)
+8:25 72 s at 55.9,-24.7 | Sanding it smooth (24 busy) > Checking every joint (24 busy) > Measuring and squaring it (24 busy)
+8:28 123 s at 55.9,-24.7 | Sanding it smooth (24 busy) > Checking every joint (24 busy) > Measuring and squaring it (24 busy)
+8:34 41 s at 20.6,4.3 | At a spot for the wind chime (36 free) > Plugging the e-scooter in (5 busy)
+8:37 63 s at 16.2,8.8 | Thinking about the spool of PLA filament (62 busy)
+8:40 60 s at 4.2,11.3 | Thinking about the lakeside dock (60 busy)
+8:44 768 s at -4.6,2.9 | Researching the Mcor LOM printer (150 busy) > Researching MIG welding steel (150 busy) > Researching the Wood lathe (turned bowls) (150 busy)
+9:11 86 s at 55.9,-46.9 | Looking round Pass Road behind the Workshop (61 busy) > At Pass Road behind the Workshop (13 free) > At Pass Road behind the Workshop (9 free)
+9:15 70 s at 15.8,8.7 | Thinking about the Maple fudge (62 busy) > At Okanagan Post Office (7 free)
+9:17 95 s at -8.2,-0.1 | Eating Heritage Tomatoes (52 busy) > At Raised Cedar Planters (43 free)
+9:21 151 s at -5.9,-32.9 | Digging (151 busy)
+9:28 269 s at 4.2,11.3 | Taking it easy by the lake (233 free) > At the lakeshore (33 free) > Taking it easy by the lake (2 free)
+28 stands, 51 min
+  235 s in 2  free: Taking it easy by the lake
+  151 s in 1  busy: Digging
+  150 s in 1  busy: Researching the Mcor LOM printer
+  150 s in 1  busy: Researching MIG welding steel
+  150 s in 1  busy: Researching the Wood lathe (turned bowls)
+  150 s in 1  busy: Researching the Woodworking shop (furniture and boxes)
+  150 s in 1  busy: Researching the Glass blowing studio
+  120 s in 5  busy: Sanding it smooth
+  120 s in 5  busy: Checking every joint
+  99 s in 5  busy: Measuring and squaring it
+  63 s in 1  busy: Thinking about the sturdy shovel
+  62 s in 1  busy: A close look at the gold vein
+  62 s in 1  busy: Thinking about the hand saw
+  62 s in 1  busy: Thinking about the Copper pipes
+  62 s in 1  busy: Thinking about the spool of PLA filament
+  62 s in 1  busy: Thinking about the Maple fudge
+  61 s in 1  busy: Thinking about how to build a wind chime
+  61 s in 1  busy: Looking round the lakeshore
+  61 s in 1  busy: Looking up at the sky over the balloon field
+  61 s in 1  busy: Looking down into the Disposal Pit
+  61 s in 1  busy: Looking out over the valley
+  61 s in 1  busy: Watching the wind sock
+  61 s in 1  busy: Looking over the garden
+  61 s in 1  busy: Looking round the edge of the west woods
+  61 s in 1  busy: Looking round the west meadow
+  61 s in 1  busy: Looking round the east fields
+  61 s in 1  busy: Looking round Pass Road behind the Workshop
+  60 s in 1  busy: Thinking about the spool of fishing line
+  60 s in 1  busy: Thinking about the lakeside dock
+  56 s in 3  free: At the mountain overlook

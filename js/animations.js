@@ -804,9 +804,10 @@ function keloHoldInHands(mode) {
           obj.position.sub(_keloGrip.set(now[0] * S, now[1] * S, now[2] * S).applyQuaternion(obj.quaternion));
           return;
         }
+        // (and what he has between his palms stays there: on a chair his hands lie wide apart, his notice went into one fist and hung beside the other hand all the way after, BUG-754)
         // (eaten on his feet: in the one hand that goes to his mouth, however wide it is, BUG-689)
         if (typeof keloClip !== 'undefined' && keloClip.cur && keloClip.cur.A.fist) u.inFist = true;
-        else if (u.inFist === undefined || !rising) u.inFist = across < Math.min(handGap * (u.inFist === undefined ? 0.7 : u.inFist ? 0.85 : 0.5), u.inFist ? 0.5 : 0.45);
+        else if (!(u.inFist === false && typeof keloHand !== 'undefined' && keloHand.keep && keloHand.keep.obj === obj && keloHand.keep.fits) && (u.inFist === undefined || !rising)) u.inFist = across < Math.min(handGap * (u.inFist === undefined ? 0.7 : u.inFist ? 0.85 : 0.5), u.inFist ? 0.5 : 0.45);
         if (u.inFist) {
           // too small to span his hands: it sits in his right fist, its side against his palm and its middle
           // level with the palm's (his fingers close round it), not hanging half below his hand

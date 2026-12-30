@@ -9,7 +9,7 @@
 // pier, the plaza and the beach; the studio crew and the casting people are people too (the seated ones on
 // real chairs). The low graphics level has fewer of them.
 
-// Our people, in the order the crowd hands them out (index 4 is the worker: the studio's camera and boom crew).
+// Our people, in the order the crowd hands them out (index 4 is the worker, in hard hat and vest: not for the studio's crew).
 // h = standing height in metres (each file's own height; make_people.py says where each comes from).
 const LA_PEOPLE_MODELS = [
   { file: 'woman-a', h: 1.64 }, { file: 'man-a', h: 1.78 }, { file: 'woman-b', h: 1.70 }, { file: 'man-b', h: 1.86 },
@@ -194,10 +194,11 @@ function laBuildCrowd(W) {
           W.crowd.people.push(p);
         });
         laDressCrew(W);
+        laSellers(W);
         // somebody at every hatch: the pier's stands, the food stalls, the park's trucks ({ x, y, z, yaw, k: who })
         (W.servers || []).forEach(s => {
           const p = laMakePerson(s.k, 0.95); if (!p) return;
-          p.root.position.set(s.x, s.y, s.z); p.root.rotation.y = s.yaw; p.idleOnly = p.fixed = p.server = true; p.root.traverse(o => { if (!o.isMesh) return; o.castShadow = false; if (!s.lamp || !o.isSkinnedMesh) return;
+          p.root.position.set(s.x, s.y, s.z); p.root.rotation.y = s.yaw; p.idleOnly = p.fixed = p.server = true; p.near = s.near || 55; if (s.shell) { p.shell = s.shell; const q = laShopToLocalInv(s.shell.of, s); p.inX = q.x; p.inZ = q.z; } p.root.traverse(o => { if (!o.isMesh) return; o.castShadow = false; if (!s.lamp || !o.isSkinnedMesh) return;
             // (lit by the lamp over the hatch after dark, in a paint of their own: js/lacoast.js laHatchLight)
             if (!o.userData.laOwnMaterial) { const m = o.material.clone(); m.defines = Object.assign({}, o.material.defines); m.onBeforeCompile = o.material.onBeforeCompile; m.customProgramCacheKey = o.material.customProgramCacheKey; o.material = m; o.userData.laOwnMaterial = true; }
             laHatchLight(W, o.material, [s.lamp], s.lampOn, s.lampDay); });   // (under a roof, and small behind a hatch from far off)
@@ -207,6 +208,43 @@ function laBuildCrowd(W) {
         W.crowd.ready = true;
       });
       W.ticks.push((t, dt) => laCrowdTick(W, dt));
+    }
+
+// Somebody behind the counter of every shop he walks into (he paid at empty counters): straight across it from where he pays, where there is room to
+// stand. In the scene only while the lens can see them: from inside, or from the street in a line that comes in by the shop's front (laSellerSeen), so
+// they are there before he is, and cost nothing where a wall hides them
+const LA_SELLERS = { sunsetThreads: 2, brightByte: 7, casaLuz: 9, starLane: 0, motors: 3, pacificSurf: 6, beachGear: 10, bikeRental: 5, iceCream: 1 };   // (who in LA_PEOPLE_MODELS)
+function laSellers(W) {
+      for (const id in LA_SELLERS) {
+        const s = W.shops && W.shops[id], at = s && laSellerAt(s);
+        if (at) (W.servers = W.servers || []).push({ ...at, k: LA_SELLERS[id], shop: id, shell: laSellerShell(W, s), ...(s.window ? { lamp: { g: s.g, a: [s.window.x - 2.5, 4.7, -2.2], b: [s.window.x + 2.5, 4.7, -2.2] }, lampOn: 1.8, lampDay: 1.4 } : {}) });   // (behind a window he is seen from the bright street: the lamps in the ceiling over him)
+      }
+    }
+// (a shop of three walls and a glass front, js/lashops.js laShopShell; none for Pacific Motors, glass on more sides)
+function laSellerShell(W, s) { const r = (W.roofs || []).find(q => q.shellH && q.group === s.g); return r ? { of: s, half: r.Wd / 2, D: r.D, roof: r.roof, gx: s.g.position.x, gz: s.g.position.z, c: Math.cos(s.g.rotation.y), s: Math.sin(s.g.rotation.y) } : null; }
+function laSellerSeen(p, x, z) {
+      const S = p.shell; if (S.roof && !S.roof.visible) return true;   // (his roof is off: seen from above)
+      const dx = x - S.gx, dz = z - S.gz, lx = dx * S.c - dz * S.s, lz = dx * S.s + dz * S.c;   // (the lens in the shop's own frame, js/lashops.js laShopToLocalInv)
+      if (lz <= 0.5) return lz > -S.D - 0.5 && Math.abs(lx) < S.half + 0.5;
+      return Math.abs(lx + (p.inX - lx) * lz / (lz - p.inZ)) < S.half + 1;   // (where the line from the lens to them comes through the front; 1 u more, so that they are there first)
+    }
+// Is there a top over this spot, lower than a head? (A counter is a hollow box: the empty inside of it was taken for floor, and the seller stood in it up to the waist)
+function laUnderTop(list, x, z, y) {
+      let under = false;
+      for (const r of list) solidTriangles(r, x - 0.05, y + 0.3, z - 0.05, x + 0.05, y + 2.4, z + 0.05, t => {
+        const a = (t[3] - t[0]) * (z - t[2]) - (t[5] - t[2]) * (x - t[0]), b = (t[6] - t[3]) * (z - t[5]) - (t[8] - t[5]) * (x - t[3]), c = (t[0] - t[6]) * (z - t[8]) - (t[2] - t[8]) * (x - t[6]);
+        if (Math.abs(a + b + c) > 1e-4 && (a >= 0 && b >= 0 && c >= 0 || a <= 0 && b <= 0 && c <= 0)) under = true;
+      });
+      return under;
+    }
+function laSellerAt(s) {
+      const c = s.counter || s.window; if (!c || typeof solidStill !== 'function' || window.KELO_SOLID_OFF) return null;
+      const u = Math.sin(c.faceY), v = Math.cos(c.faceY), y = LA_CURB, P = (d, a) => laShopToLocal(s, c.x + u * d + v * a, c.z + v * d - u * a);
+      for (const a of [0, 0.6, -0.6, 1.2, -1.2, 1.8, -1.8]) for (let d = 0.4, over = false; d < 4; d += 0.1) {
+        const p = P(d, a), X = LA_ORIGIN.x + p.x, Z = LA_ORIGIN.z + p.z, list = solidStill(X, Z, y, 0.6), under = laUnderTop(list, X, Z, y), room = under ? 0 : solidRoom(list, X, Z, y, 0.45).d;
+        if (room < 0.05) over = true; else if (over && room > 0.4) return { x: p.x, y: y + 0.05, z: p.z, yaw: laShopYaw(s, c.faceY + Math.PI) };
+      }
+      return null;
     }
 
 // The studio's crew and casting people become people too (the plain figures are hidden). The ones who sit
@@ -244,12 +282,21 @@ function laDressCrew(W) {
       };
       const st = W.studio || {};
       (st.casters || []).forEach((c, i) => swap(c, i, true, 0.6));
-      if (st.stage && st.stage.crew) { swap(st.stage.crew.director, 1, true); swap(st.stage.crew.camera, 4); swap(st.stage.crew.boom, 4); swap(st.stage.crew.slate, 1); swap(st.stage.crew.lamp, 6); swap(st.stage.crew.script, 5, true); }
+      if (st.stage && st.stage.crew) { swap(st.stage.crew.director, 1, true); swap(st.stage.crew.camera, 3); swap(st.stage.crew.boom, 10); swap(st.stage.crew.slate, 1); swap(st.stage.crew.lamp, 6); swap(st.stage.crew.script, 5, true); }
     }
 
 // Each frame: walkers follow their path along the sidewalks; anyone near the camera animates every frame,
 // far ones every few frames
 let laCrowdFrame = 0;
+// Somebody who stands (behind a counter, at a camera, on a bench) and is out of the picture, with room round him for his shadow, is moved six times
+// as seldom, and at once when the lens comes to him (the four of a film crew cost 0.4 ms a frame behind the camera, BUG-752)
+const laCrowdView = { cut: new THREE.Frustum(), m: new THREE.Matrix4(), ball: new THREE.Sphere(), wide: 4, frame: -1 };
+function laCrowdOff(p) {
+      const V = laCrowdView; if (!p.fixed && !p.idleOnly || p.w > 0 && p.fixed) return false;   // (one who goes with the slate walks)
+      if (V.frame !== laCrowdFrame) { V.frame = laCrowdFrame; V.cut.setFromProjectionMatrix(V.m.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse)); }
+      p.root.getWorldPosition(V.ball.center); V.ball.center.y += 1; V.ball.radius = V.wide;
+      return !V.cut.intersectsSphere(V.ball);
+    }
 const laCrowdGrid = new Map();
 function laCrowdTick(W, dt) {
       const C = W.crowd;
@@ -281,40 +328,43 @@ function laCrowdTick(W, dt) {
             } else p.wait = 0.5;
           } else {
             const n = p.path[0], dx = n.x - p.pos.x, dz = n.z - p.pos.z, d = Math.hypot(dx, dz);
-            // Kelo-1 just ahead: wait for him
+            // Kelo-1 just ahead: wait for him, and after a moment step aside and go round him (they stood round him for as long as he stood)
             const ax = kx - p.pos.x, az = kz - p.pos.z, ad = Math.hypot(ax, az);
-            let aside = false, blocked = ad < 1.8 && d > 0.01 && (ax * dx + az * dz) / d > 0.2;
+            let aside = false, still = p.passT > 0 ? false : ad < 1.8 && d > 0.01 && (ax * dx + az * dz) / d > 0.2, blocked = still, held = false;
             // at the kerb of a signalled crossing: wait for the green going this way (js/latraffic.js)
-            if (!blocked && !p.crossOk) { if (typeof laWalkSignalOk !== 'function' || laWalkSignalOk(W, p.pos.x, p.pos.z, n.x, n.z)) p.crossOk = true; else blocked = true; }
+            if (!blocked && !p.crossOk) { if (typeof laWalkSignalOk !== 'function' || laWalkSignalOk(W, p.pos.x, p.pos.z, n.x, n.z)) p.crossOk = true; else blocked = held = true; }
             // a car across their way (one that set off, or a Kuber at the kerb): not into its side
             p.car = null;
-            if (p.letT > 0) { p.letT -= dt; blocked = true; p.car = p.letCar; }
+            if (p.letT > 0) { p.letT -= dt; blocked = held = true; p.car = p.letCar; }
             if (!blocked && d > 0.01 && p.root.visible && typeof laCarAtStep === 'function') {
               const px = p.root.position.x, pz = p.root.position.z, car = laCarAtStep(W, px + dx / d * 0.9, pz + dz / d * 0.9);
               if (car && (!laCarAtStep(W, px, pz) || (car.v > 0.05 && Math.hypot(px + dx / d * 0.9 - car.pos.x, pz + dz / d * 0.9 - car.pos.z) < Math.hypot(px - car.pos.x, pz - car.pos.z)))) {
-                blocked = true;
+                blocked = held = true;
                 p.car = car;
               }
             }
             // (it stands there for them, and they for it, for good: on round its bumper, or a step back and it goes first)
             if (p.car && (p.letT > 0 || (p.car.v < 0.05 && (p.car.why === 'person' || p.car.why === 'crossing')))) aside = laStepRoundCar(p.car, p, dt);
-            // someone just ahead on the same side of the sidewalk: slow to their pace (wait); someone standing
-            // still there (they will not move on): after a moment, step out and pass them on the other side
-            let still = false;
+            // someone just ahead on the same side of the sidewalk: slow to their pace (wait), an arm's length behind one who stands; someone
+            // standing there: after a moment, step out and pass them on the other side. Also one who waits for somebody else himself: two who
+            // met at a corner each waited for the other to go, for good, and all who came after stood there too, ten by the evening.
+            // Only behind one who waits at the kerb for the light, or for a car, they queue
             if (p.passT > 0) p.passT -= dt;
             if (!blocked && d > 0.01) {
               const near = laCrowdNear(p.root.position.x, p.root.position.z);
               for (let j = 0; j < near.length; j++) {
                 const o = near[j];
                 if (o === p || !o.root.visible) continue;
-                const standing = o.fixed || o.idleOnly || (!o.walking && o.wait > 0);
+                const standing = !o.walking;
                 if (standing && p.passT > 0) continue;
                 const ox = o.root.position.x - p.root.position.x, oz = o.root.position.z - p.root.position.z, along = (ox * dx + oz * dz) / d, across = Math.abs(ox * dz - oz * dx) / d;
-                if (along > 0.1 && along < LA_PERSON_GAP + 0.6 && across < LA_PERSON_GAP + 0.05) { blocked = true; still = standing; break; }
+                if (along > 0.1 && along < LA_PERSON_GAP + (standing ? 1 : 0.6) && across < LA_PERSON_GAP + 0.05) { blocked = true; still = standing; held = Boolean(o.held); break; }
               }
             }
             p.blockT = blocked && still ? (p.blockT || 0) + dt : 0;
-            if (p.blockT > 1.5) { p.passT = 3; p.blockT = 0; }
+            p.held = held;
+            // (each has a patience of their own, so that of two only one steps out)
+            if (p.blockT > (held ? 45 : 1.2 + (i * 0.37) % 1.6)) { p.blockT = 0; if (Math.abs(p.keep) === 0.6 && laWalkSideFree(p, -p.keep) || !laTurnBackWalker(W, p)) p.passT = 3; }
             if (!blocked) {
               const step = Math.min(d, p.speed * dt);
               if (d > 0.001) { p.pos.x += dx / d * step; p.pos.z += dz / d * step; p.pos.y += (n.y - p.pos.y) * Math.min(1, step / Math.max(d, 0.001)); p.yawT = Math.atan2(dx, dz); }
@@ -325,14 +375,14 @@ function laCrowdTick(W, dt) {
                 if (!p.path.length) {
                   const near = laCrowdNear(p.root.position.x, p.root.position.z);
                   let occupied = false;
-                  for (let j = 0; j < near.length && !occupied; j++) occupied = near[j] !== p && Math.hypot(near[j].root.position.x - p.root.position.x, near[j].root.position.z - p.root.position.z) < LA_PERSON_GAP * 2;
+                  for (let j = 0; j < near.length && !occupied; j++) occupied = near[j] !== p && Math.hypot(near[j].root.position.x - p.root.position.x, near[j].root.position.z - p.root.position.z) < LA_PERSON_GAP * 2.4;
                   p.wait = occupied ? 0 : 2 + Math.random() * 6;
                 }
               }
             }
             p.walking = !blocked; p.aside = aside;
           }
-          if (p.wait > 0 || !p.path.length) p.walking = p.aside = false;
+          if (p.wait > 0 || !p.path.length) p.walking = p.aside = p.held = false;
           // (keep to the right of the sidewalk's middle line, so two passing never meet head on)
           // (and clear of what stands there: laWalkSide)
           const keep = p.path.length ? laWalkSide(p) : p.keep === undefined ? -0.6 : p.keep; p.keep = keep;
@@ -357,12 +407,14 @@ function laCrowdTick(W, dt) {
           p.root.rotation.y = p.yaw;
         }
         const far = Math.hypot(p.root.position.x - cx, p.root.position.z - cz);
-        p.root.visible = far < (p.server ? 55 : 240);
+        p.root.visible = far < (p.server ? p.near : 240) && (!p.shell || laSellerSeen(p, cx, cz));
         // (one behind a hatch too far off to see is out of the scene: hidden, his skeleton was still worked out every frame)
-        if (p.server) { if (!p.root.visible) { if (p.root.parent) p.root.parent.remove(p.root); } else if (!p.root.parent) W.group.add(p.root); }
-        const every = far < 60 ? 1 : far < 140 ? 3 : 6;
+        if (p.server) { if (!p.root.visible) { if (p.root.parent) p.root.parent.remove(p.root); } else if (!p.root.parent) { W.group.add(p.root); p.off = true; } }   // (off: posed in this very frame, not a few later: he stood there in the middle of a step)
+        const off = p.root.visible && laCrowdOff(p), back = p.off && !off; p.off = off;
+        const every = off ? 6 : far < 60 ? 1 : far < 140 ? 3 : 6;
         // (our people: the walk clip runs at the rate that keeps the planted foot still on the ground)
-        if (p.root.visible && (laCrowdFrame + i) % every === 0) p.mixer.update(dt * every * (p.walking ? (p.rate ? p.speed / p.rate : p.speed * 0.8) : 1));
+        p.now = back;
+        if (p.root.visible && (back || (laCrowdFrame + i) % every === 0)) p.mixer.update(dt * every * (p.walking ? (p.rate ? p.speed / p.rate : p.speed * 0.8) : 1));
       }
       // nobody stands inside anybody: a walker closer than LA_PERSON_GAP to another person eases away from them
       // (the other way along their sidewalk only ever a few centimetres)
@@ -386,6 +438,14 @@ function laCrowdTick(W, dt) {
           laPushPerson(p, dx * k, dz * k);
         }
       }
+    }
+// No room to pass here: round, back along this stretch and somewhere else. False when that way too leads on through here
+function laTurnBackWalker(W, p) {
+      const a = p.legFrom, b = p.path[0], N = W.nav.nodes, to = N[Math.floor(Math.random() * N.length)];
+      if (!a || !b || a === b || to === a) return false;
+      const path = laNavPath(W, a, to); if (!path || path.length < 2 || path[1] === b) return false;
+      p.path = path; p.legFrom = b; p.node = to; p.crossOk = true;
+      return true;
     }
 // Out of somebody's way by (dx, dz), but not into what stands there: at the roller coaster he pushed one into its frame, who stood in it for 6 s
 function laPushPerson(p, dx, dz) {

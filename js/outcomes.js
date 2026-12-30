@@ -47,6 +47,9 @@ const OUTCOME_FIX_WORDS = {
   order: 'order what is missing first', mail: 'check the post office first', prepare: 'get everything ready first', learn: 'read up on it first',
   practise: 'practise first', weather: 'wait for better weather', retry: 'try it a different way', wait: 'give it some time first'
 };
+// Words that say it went well: the hole is dug, the machine runs on by itself, the concrete cures (as js/conversation.js CHAT_ACTION_DONE). Every machine he started in the
+// Workshop was written down as a job that did not work out, and he held back from the next one (BUG-749)
+const OUTCOME_DONE_WORDS = new Set(['found', 'dug', 'running', 'curing']);
 const OUTCOME_DECAY = 0.93;          // older results count a little less each time (he adapts when things change)
 
 // Failures some activities keep their own count of (the result alone says "it ran"): a rise in the
@@ -109,6 +112,7 @@ function outcomeSnapshot(key) {
 
 function outcomeLabel(key) {
       const labels = {
+        read: 'reading his book', easycook: 'cooking', easypet: 'time with his pet', easyfriend: 'talking with his friend', easyfire: 'his campfire', easymusic: 'making music',
         skill: 'practising a skill', dig: 'digging', garden: 'tending the garden', project: 'a building project', assembly: 'a big build',
         plant: 'running the plant', shop: 'my shop', print: '3D printing', workshop: 'the Workshop', shopmaker: 'making something I read about',
         gadget: 'a gadget', paint: 'painting', codewish: 'a wish for my world', landscape: 'shaping the valley', stargaze: 'stargazing',
@@ -128,7 +132,7 @@ function outcomeRecord(snap, result, error = null, extra = {}) {
       const key = String(snap.key).slice(0, 40);
       let ok = true, reason = '', why = '', fix = '';
       if (error) { ok = false; reason = 'error'; }
-      else if (typeof result === 'string') { ok = false; reason = result.slice(0, 30); }
+      else if (typeof result === 'string' && !OUTCOME_DONE_WORDS.has(result)) { ok = false; reason = result.slice(0, 30); }
       else if (result === false || result === null) { ok = null; reason = 'did-not-start'; }
       // An activity that ran but counts its own failures (a print that came loose)
       OUTCOME_PROBES.filter(p => p.key === key).forEach((p, i) => {

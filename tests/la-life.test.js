@@ -420,7 +420,7 @@ describe('Kuber headlamps: a real light, not a cone', () => {
     const o = JSON.parse(r);
     assert.equal(o.made, true, 'the light is made dark with the town');
     assert.equal(o.onCar, true, 'it rides on the Kuber');
-    assert.ok(Math.abs(o.front - 3.5) < 1e-9, 'at the front of the car');
+    assert.ok(o.front > 3.6 && o.front < 4, 'just before the nose of the car, not inside it: ' + o.front);
     assert.ok(Math.abs(o.y - 1.2) < 1e-9, 'at headlamp height');
     assert.equal(o.day, 0, 'dark in daylight');
     assert.ok(o.fading > 0 && o.fading < 900, 'fades in, no pop');
@@ -518,6 +518,45 @@ describe('LA: a run asked for ends once he is there, however he got there', () =
     assert.equal(runInCtx(ctx, `JSON.stringify(walks)`), '[]', 'no walk');
     assert.equal(runInCtx(ctx, `laGait.hurry`), false, 'not running on his next walk');
     runInCtx(ctx, `laLifeNow.stop = true; laTrip.phase = 'home';`);
+  });
+});
+
+describe('LA: what he was asked to do somewhere goes with the errand', () => {
+  it('asked on his way to something else, he does what was asked, not something of the place\'s own', async () => {
+    const ctx = setup();
+    runInCtx(ctx, `globalThis.ran = []; LA_ACTIVITIES.length = 0; for (const k of ['cafe:sit', 'cafe:asked', 'cafe:read']) LA_ACTIVITIES.push({ key: k, place: 'cafe', weight: () => 1, run: async () => { ran.push(k); return true; } });
+      laLifeNow.at = 'cafe'; indoorTrip.pos.x = 12060; laLifeNow.running = true; laErrand('cafe', false, false, null, 'cafe:asked'); laLifeNow.meant = 'pier:lemonade'; laLifeNow.running = false; Math.random = () => 0; laErrandRunAll();`);
+    for (let i = 0; i < 30 && !runInCtx(ctx, `ran.length`); i++) await tick();
+    assert.equal(runInCtx(ctx, `ran[0]`), 'cafe:asked');
+    runInCtx(ctx, `laLifeNow.stop = true; laTrip.phase = 'home';`);
+  });
+});
+
+describe('LA: what the way was shut to is kept, but not for ever', () => {
+  it('never got there: kept every time; got there and stopped inside: once more, then let go', () => {
+    const ctx = setup(), of = there => runInCtx(ctx, `laLifeNow.arrivedInAct = ${there}; laLifeNow.keptAt = null; laLifeNow.nothing = null; (() => { const a = { key: 'coast:pierPretzels' }, out = []; for (let i = 0; i < 4; i++) { laLifeNow.kept = null; laKeepAct(a); out.push(laLifeNow.kept === a); } return out.join(); })()`);
+    assert.equal(of(false), 'true,true,true,true'); assert.equal(of(true), 'true,false,true,false');
+    assert.ok(runInCtx(ctx, `laLifeNow.nothing['coast:pierPretzels'] > 0`), 'and left alone for a while');
+  });
+});
+
+describe('LA: asked by chat while he walks to something else', () => {
+  const asked = async (text, id, keys) => {
+    const ctx = setup();
+    runInCtx(ctx, `globalThis.ran = []; LA_ACTIVITIES.length = 0; for (const k of ${JSON.stringify(keys)}) LA_ACTIVITIES.push({ key: k, place: '${id}', weight: () => 1, run: async () => { ran.push(k); return true; } });
+      laLifeNow.at = '${id}'; indoorTrip.pos.x = 12060; laLifeNow.running = true; laErrand('${id}', false, false, null, laAskedAct(${JSON.stringify(text)}, '${id}')); laLifeNow.meant = 'city:cafe'; laLifeNow.running = false; Math.random = () => 0; laErrandRunAll();`);
+    for (let i = 0; i < 30 && !runInCtx(ctx, `ran.length`); i++) await tick();
+    const got = runInCtx(ctx, `ran[0]`); runInCtx(ctx, `laLifeNow.stop = true; laTrip.phase = 'home';`); return got;
+  };
+  it('a food stand, a shop, the surf: each is what he then does', async () => {
+    const id = 'cafe';   // (the test city has the cafe: the keys are what counts)
+    assert.equal(await asked('go to the food stalls', id, ['coast:foodStalls']), 'coast:foodStalls');
+    assert.equal(await asked('go buy something at the cafe', id, ['city:sit', 'shop:cafe']), 'shop:cafe');
+  });
+  it('the words for the surf and the bikes', () => {
+    const ctx = setup(), of = (t, id) => runInCtx(ctx, `LA_ACTIVITIES.push({ key: 'shop:pacificSurf' }); laAskedAct(${JSON.stringify(t)}, ${JSON.stringify(id)})`);
+    assert.equal(of('go surfing in LA', 'pacificSurf'), 'coast:pacificSurf'); assert.equal(of('go to the surf shop', 'pacificSurf'), 'shop:pacificSurf'); assert.equal(of('buy a surfboard', 'pacificSurf'), 'shop:pacificSurf');
+    assert.equal(of('ride a bike in LA', 'bikeRental'), 'coast:bikeRental'); assert.equal(of('go to the bank', 'bank'), null);
   });
 });
 
@@ -628,6 +667,21 @@ it('a short footbridge walk cannot set a hall arrival, and a retry can finish', 
     return [...blocked, await laLifeStop(), laTrip.inHall, laLifeNow.at];
   })()`);
   assert.deepEqual(Array.from(result), [false, false, 'stationBridge', true, true, 'station']);
+});
+
+it('asked for a Kuber to the station he takes one, not the footbridge; the street way shut, he still has the bridge', async () => {
+  const ctx = setup();
+  const result = await runInCtx(ctx, `(async () => {
+    Math.random = () => 0; indoorTrip.pos.x = 12060;
+    laWorld.places.stationBridge = laWorld.places.cafe;
+    const foot = { x: 5, z: 0, y: 1 };
+    laWorld.stationBridge = { plan: { sx: 100, foot }, up: [foot] };
+    laWalk = async pts => Object.assign(indoorTrip.pos, pts.at(-1));
+    const asked = [await laGoTo('station', laWorld, { kuber: true }), rides.join(), Boolean(laTrip.inHall)];
+    indoorTrip.pos.x = 12060; laLifeNow.at = null; laLifeNow.bridge = true;
+    return [...asked, await laGoTo('station', laWorld, { kuber: true }), rides.join(), laTrip.inHall];
+  })()`);
+  assert.deepEqual(Array.from(result), [true, 'station', false, true, 'station', true]);
 });
 
 it('does not count a studio gate arrival when the casting office is unreachable', async () => {

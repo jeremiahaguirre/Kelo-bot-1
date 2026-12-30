@@ -2238,7 +2238,15 @@ async function driveVehicleRun(v, target, label, opts = {}) {
         await articFollowPts(whole); state.targetPos = { ...state.botPos }; currentPathKey = '';
         whole = !heldUp() && opts && Number.isFinite(opts.rotY) ? await articWholeWay(v, artA, opts.via || target, opts.rotY, false, artOn) : null; if (whole && whole.gate) whole = null;
       }
-      if (whole && !(opts && Number.isFinite(opts.rotY))) { await articFollowPts(whole); state.targetPos = { ...state.botPos }; currentPathKey = ''; }
+      // (as near as the whole rig can stand to a place that is taken, js/lowloader.js articWholeWay: there, no more shunting at it)
+      const besideIt = way => {
+        const e = way && way.beside && !heldUp() && state.riding === v.id ? way[way.length - 1] : null;
+        if (!e || Math.hypot(state.botPos.x - e.x, state.botPos.z - e.z) > 3) return false;
+        drvNote('near-enough', { d: +Math.hypot(state.botPos.x - target.x, state.botPos.z - target.z).toFixed(2), by: 'the rig' });
+        drvState.nearEnough = { id: v.id, at: Date.now() }; state.targetPos = { ...state.botPos }; return true;
+      };
+      let stands = false;
+      if (whole && !(opts && Number.isFinite(opts.rotY))) { await articFollowPts(whole); state.targetPos = { ...state.botPos }; currentPathKey = ''; stands = !(opts && opts.via) && besideIt(whole); }
       if (!whole && !heldUp() && type.articulated && typeof articLeadIn === 'function' && typeof findPath === 'function') {
         const g = (opts && opts.via) || target;
         // (or a nearer one with no forward route straight into its pose. Live: loaded in front of the garage hall facing
@@ -2354,7 +2362,7 @@ async function driveVehicleRun(v, target, label, opts = {}) {
         if (posed) manSetPoseGoal(null);
       } };
       if (rigged === null && !own && type.mode === 'land' && typeof farmYardLeg === 'function') await farmYardLeg(v, target, posed ? opts.rotY : null);
-      if (rigged === null && !heldUp()) await lastWay();
+      if (rigged === null && !heldUp() && !stands) await lastWay();
       // Held on the way: back out, further each time, and the whole of the way planned from there, tractor and trailer
       const onAgain = async out => {   // (false: no way on from here)
         drvState.articHeld = null; drvState.articSolo = v.id; state.targetPos = { ...state.botPos }; currentPathKey = '';
@@ -2367,7 +2375,7 @@ async function driveVehicleRun(v, target, label, opts = {}) {
         if (!on) { drvState.articHeld = 'no way'; return false; }
         runIn = false;
         if (intoPoseToo) { await intoPose(on.length ? on : null); posed = !runIn; if (!runIn && !heldUp()) { manSetPoseGoal({ x: target.x, z: target.z, rotY: opts.rotY }); await lastWay(); } }
-        else { await articFollowPts(on); if (!heldUp()) await lastWay(); }
+        else { await articFollowPts(on); if (!heldUp() && ((opts && opts.via) || !besideIt(on))) await lastWay(); }
         return true;
       };
       // (the road itself is shut: no way as things stand, and there was one, or is with nothing parked there. Further back is no nearer to it, he waits for it here,
@@ -2488,7 +2496,8 @@ async function scooterRideHome(v, label) {
       const near = p => Math.hypot(v.x - p.x, v.z - p.z) <= 6;
       if (Math.hypot(v.x - SCOOTER_DOCK.x, v.z - SCOOTER_DOCK.z) > 4) for (const e of [0, 2.5, -2.5]) { await driveVehicle(v, { x: behind.x + e, z: behind.z }, label); if (near(behind) || state.riding || v.broken) break; }
       if (!near(behind) || !(await keloWalkUpTo(v)) || !(await scooterWheelIn(v))) return false;
-      // (and its cable in by hand, js/escooter.js)
+      // (and its cable in by hand, js/escooter.js, when it wants charging: over half full it only stands there)
+      if (scooterCharge(v) >= SCOOTER_PLUG_UNDER) { scooterDockShow(v); renderVehicles3D(); return true; }
       if (typeof scooterCableTo === 'function') { state.moodTitle = 'Plugging the e-scooter in'; if (!(await scooterCableTo(v, true))) return false; }
       v.plugged = true;
       scooterDockShow(v);
@@ -2518,7 +2527,7 @@ async function returnVehicleHome(v) {
         // (an articulated rig drives through its place: in straight from behind it, js/lowloader.js LL_RUN_IN,
         // and it is never turned on the spot into it)
         const A = type.articulated, ax = Math.cos(bay.rotY || 0), az = -Math.sin(bay.rotY || 0);
-        const nose = !A && typeof parkNoseIn === 'function' ? parkNoseIn(v, bay) : null;
+        const nose0 = !A && typeof parkNoseIn === 'function' ? parkNoseIn(v, bay) : null, nose = nose0 === null && typeof farmBayTurn === 'function' ? farmBayTurn(v, bay) : nose0;
         const opts = A ? { rotY: bay.rotY, via: { x: bay.x - ax * A.runIn, z: bay.z - az * A.runIn } } : nose === null ? undefined : { rotY: nose };
         // (the e-scooter: ridden to behind its dock and wheeled in from there by hand, js/escooter.js; it was left beside it, or stood behind the post)
         const dock = type.kind === 'scooter' && typeof scooterWheelIn === 'function' && Math.hypot(bay.x - SCOOTER_DOCK.x, bay.z - SCOOTER_DOCK.z) < 0.1;
@@ -2568,6 +2577,15 @@ function rideDoorSpot(door) {
       const sides = [-1, 1].map(s => ({ x: door.x + s * RIDE_BESIDE_DOOR, z: door.z + 0.3 })).sort((a, b) => Math.hypot(a.x - p.x, a.z - p.z) - Math.hypot(b.x - p.x, b.z - p.z));
       return sides.find(open) || door;
     }
+// Is it worth taking out for that way? When it gets him there sooner than his feet, getting it out and putting it away counted in, or when he has not been out on
+// it for three hours of his day (js/loopguard.js) and it stands nearer than where he is going. He took the e-scooter for every walk of 14 u and more: up to the dock,
+// off the plug, out, home, on the plug, 14 times between 14:41 and 23:26, to the Workshop he walks to in 12 s (BUG-749)
+const RIDE_WALK_UPS = 5, RIDE_FUSS_S = { scooter: 14, bike: 6, snowmobile: 8, air: 30 };   // (his own pace on the level; seconds)
+function rideWorthIt(v, target, dist) {
+      const to = Math.hypot(v.x - state.botPos.x, v.z - state.botPos.z), ride = Math.hypot(v.x - target.x, v.z - target.z), pace = (vehicleTypeFor(v.name) || {}).speed || 1;
+      if (to / RIDE_WALK_UPS + (RIDE_FUSS_S[v.kind] || 10) + ride / (RIDE_WALK_UPS * pace) < dist / RIDE_WALK_UPS) return true;
+      return /^(scooter|bike)$/.test(v.kind) && to < dist * 0.7 && !(typeof pursuitResting === 'function' && pursuitResting('ride:' + v.kind));
+    }
 // Long trips: if he has an e-scooter, bike, land vehicle or aircraft, he rides instead of walking
 async function travelTo(target, label, { door = false } = {}) {
       const dist = Math.hypot(target.x - state.botPos.x, target.z - state.botPos.z);
@@ -2580,8 +2598,9 @@ async function travelTo(target, label, { door = false } = {}) {
       let ride = null;
       // its terrain all the way (js/trips.js)
       // (no aircraft that stands further off than where he is going: he walked 110 u to the helicopter to throw an umbrella away 47 u from him)
-      const near = v => v.kind !== 'air' || Math.hypot(v.x - state.botPos.x, v.z - state.botPos.z) < dist * 0.7;
+      const near = v => rideWorthIt(v, target, dist);
       for (const v of kinds.flatMap(k => state.vehicles.filter(o => o.kind === k))) if (near(v) && usable(v) && (typeof canDriveWay !== 'function' || await canDriveWay(v, target))) { ride = v; break; }
+      if (ride && typeof pursuitDone === 'function' && /^(scooter|bike)$/.test(ride.kind)) pursuitDone('ride:' + ride.kind);
       // (one he could not get to: he walks instead)
       if (ride && (await driveVehicle(ride, door ? rideDoorSpot(target) : target, label)) !== false) {
         state.targetPos = { x: state.botPos.x, z: state.botPos.z };
@@ -2948,6 +2967,7 @@ async function goBoating(originLabel = 'Out on the Lake', which = null) {
       const dockBay = homeBayFor(boat);   // (its own berth, before he leaves it)
       let boatStuck = false;   // (out on the lake with no way ashore: he stays aboard)
       state.isPracticing = true;
+      if (typeof pursuitDone === 'function') pursuitDone('ride:boat');   // (however it ends, as with the balloon)
       try {
         // (once the ferry pier stands, js/longterm-world.js, he rows west of it: the docks are west of it, so
         // every straight row stays clear of its piles)

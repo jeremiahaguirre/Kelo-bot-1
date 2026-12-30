@@ -66,6 +66,9 @@ const NET_LIST_MAX = 12, NET_ASKED_MS = 10 * 60 * 1000;
 const netList = [];                          // { key, fn }: this session only, as the free queue
 let netUrgent = 0, netVisitorAt = -Infinity;
 function netSitting() { const v = typeof interiorVisitNow !== 'undefined' ? interiorVisitNow : null; return Boolean(v && v.key === 'cyber' && v.readyAt && !v.leaving); }
+// A quarter of an hour of the clock at it: the rest of the list, and reading for its own sake, keep for the next time (he sat there for 25 minutes on end)
+const NET_SIT_MS = 15 * 60 * 1000;
+function netSatLong() { const v = typeof interiorVisitNow !== 'undefined' ? interiorVisitNow : null; return Boolean(v) && netSitting() && Date.now() - v.readyAt > NET_SIT_MS - 150000; }   // (less one look-up)
 function netResting() { return !netSitting() && pursuitResting('netnode'); }
 function netVisitorAsked() { netVisitorAt = Date.now(); }
 function netHurry() { return netUrgent > 0 || (typeof agendaWorking !== 'undefined' && Boolean(agendaWorking)) || (Date.now() >= netVisitorAt && Date.now() - netVisitorAt < NET_ASKED_MS); }
@@ -81,7 +84,7 @@ function netLater(key, fn) {
     }
 // The next of the list: in his chair, or when it is time to go there again
 function netListGo() {
-      if (!netList.length || netResting() || !keloIsFree()) return false;
+      if (!netList.length || netResting() || netSatLong() || !keloIsFree()) return false;
       const job = netList.shift();
       try { Promise.resolve(job.fn()).catch(e => console.warn('A look-up failed:', e)); } catch (e) { console.warn('A look-up failed:', e); }
       return !keloIsFree();
@@ -105,10 +108,13 @@ function tryActivity(key, fn) {
       Promise.resolve(result).finally(() => { if (currentActivityKey === key) currentActivityKey = null; }).catch(() => {});
       Promise.resolve(result).then(r => {
         if (kept()) return;
+        // (done, or nothing came of it: he thinks on in a few seconds, not only when his timer happens to come round. Not while he takes it easy: he has time)
+        if (!(typeof takingEasy !== 'undefined' && takingEasy.on)) setTimeout(() => { if (typeof organicTimeoutId !== 'undefined' && organicTimeoutId) scheduleNextOrganicImpulse(true); }, 0);
         if (typeof r === 'string') {
           coolDownActivity(key, ACTIVITY_COOLDOWN_MS);
           // Something that keeps stopping him can turn into a code request (js/coderequests.js)
-          if (typeof noteBlockedActivity === 'function') noteBlockedActivity(key, r);
+          // (not a word that says it went well, js/outcomes.js: the machine runs)
+          if (typeof noteBlockedActivity === 'function' && !(typeof OUTCOME_DONE_WORDS !== 'undefined' && OUTCOME_DONE_WORDS.has(r))) noteBlockedActivity(key, r);
         }
         else if (r === false || r === null) coolDownActivity(key, QUICK_COOLDOWN_MS);
         else pursuitDone(pastimeOf(key));

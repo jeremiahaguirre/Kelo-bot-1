@@ -19,6 +19,28 @@ function fcamLotsNote(root) {
   const m = new THREE.Box3(); for (const q of meshes) { if (!q.geometry.boundingSphere) q.geometry.computeBoundingSphere(); const s = q.geometry.boundingSphere; m.expandByPoint(s.center.clone().addScalar(s.radius)); m.expandByPoint(s.center.clone().addScalar(-s.radius)); }
   fcamLotRoots = fcamLotRoots.filter(r => r.root !== root); fcamLotRoots.push({ root, meshes, lots: null, mid: m.getCenter(new THREE.Vector3()), ball: m.min.distanceTo(m.max) / 2 });
 }
+// A room that comes as one model has one mesh a kind of surface, its shelves, chairs and walls all in one: to the camera it was not there at all, and a shelf board
+// stood right before the lens (BUG-754). Its triangles put in order, one loose piece after the other, in the group's own measure, with where each begins, as the
+// joining does it (js/latrain.js laNoteLots). In steps, while it loads; the marks lie with the geometry, a copy of the room shares them (fcamLotsPieced)
+function* fcamLotsPieces(root) {
+  root.updateWorldMatrix(true, true); const inv = new THREE.Matrix4().copy(root.matrixWorld).invert(), list = [], v = new THREE.Vector3(); root.traverse(o => { if (o.isMesh && !o.isSkinnedMesh && o.geometry && o.geometry.index) list.push(o); });
+  for (const o of list) {
+    const G = o.geometry, X = G.index, P = G.attributes.position, m = new THREE.Matrix4().multiplyMatrices(inv, o.matrixWorld), pts = new Float32Array(P.count * 3), one = new Map(), up = new Uint32Array(P.count), T = X.count / 3;
+    const top = i => { while (up[i] !== i) i = up[i] = up[up[i]]; return i; };
+    for (let i = 0; i < P.count; i++) { v.fromBufferAttribute(P, i).applyMatrix4(m); pts[i * 3] = v.x; pts[i * 3 + 1] = v.y; pts[i * 3 + 2] = v.z; const k = ((Math.round(v.x * 2000) + 1e5) * 2e5 + Math.round(v.y * 2000) + 1e5) * 2e5 + Math.round(v.z * 2000) + 1e5, w = one.get(k); if (w === undefined) { one.set(k, i); up[i] = i; } else up[i] = w; if (i % 4000 === 3999) yield; }
+    for (let t = 0; t < T; t++) { const a = top(X.getX(t * 3)), b = top(X.getX(t * 3 + 1)); if (a !== b) up[b] = a; const c = top(X.getX(t * 3 + 2)), d = top(a); if (c !== d) up[c] = d; if (t % 8000 === 7999) yield; }
+    const n = new Map(), of = new Uint32Array(T); for (let t = 0; t < T; t++) { const k = top(X.getX(t * 3)); if (!n.has(k)) n.set(k, { id: n.size, n: 0, at: 0 }); const q = n.get(k); q.n++; of[t] = q.id; } yield;
+    const parts = [...n.values()], at = new Uint32Array(parts.length + 1); let s = 0; parts.forEach((q, i) => { q.at = s; at[i] = s * 3; s += q.n; }); at[parts.length] = s * 3;
+    const order = new Uint32Array(T * 3); for (let t = 0; t < T; t++) { const q = parts[of[t]], k = q.at++ * 3; for (let j = 0; j < 3; j++) order[k + j] = X.getX(t * 3 + j); }
+    const g = new THREE.BufferGeometry(); for (const name in G.attributes) { const A = G.attributes[name], z = A.itemSize, from = A.isInterleavedBufferAttribute ? A.data.array : A.array, step = A.isInterleavedBufferAttribute ? A.data.stride : z, off = A.offset || 0, out = name === 'position' ? new Float32Array(T * 9) : new from.constructor(T * 3 * z);
+      for (let i = 0; i < order.length; i++) for (let k = 0; k < z; k++) out[i * z + k] = name === 'position' ? pts[order[i] * 3 + k] : from[order[i] * step + off + k]; g.setAttribute(name, new THREE.BufferAttribute(out, z, name !== 'position' && A.normalized)); yield; }
+    g.computeBoundingSphere(); const q = { geometry: g, userData: {} }; laNoteLots(q, at.subarray(0, parts.length), at[parts.length]); g.userData.lotAt = q.userData.lotAt; g.userData.lotBox = q.userData.lotBox; o.geometry = g; G.dispose(); yield;
+  }
+  // (straight in the group, no measure of their own any more)
+  for (const o of list) { root.add(o); o.position.set(0, 0, 0); o.quaternion.identity(); o.scale.set(1, 1, 1); o.updateMatrix(); }
+}
+// The room is put in: its meshes with their marks
+function fcamLotsPieced(root) { for (const o of root.children) { const u = o.isMesh && o.geometry.userData; if (u && u.lotAt) { o.userData.lotAt = u.lotAt; o.userData.lotBox = u.lotBox; } } root.updateWorldMatrix(true, true); fcamLotsNote(root); }
 function fcamLotsForget(gone) {
   fcamLotRoots = fcamLotRoots.filter(r => !gone(r.root)); for (const R of fcamLotJobs.keys()) if (gone(R.root)) fcamLotJobs.delete(R); fcamLotAt.list = []; fcamLotAt.t = -1e9;
   for (const l of fcamLotsOut) if (gone(l.R.root)) { fcamLotEnd(l); fcamLotsOut.delete(l); }
@@ -30,10 +52,11 @@ function fcamLotShell(b, y0, y1) {
   return h < 0.3 && long > 1.6 && thin > 0.8 && (b[1] < y0 + 0.3 || b[4] > y0 + 0.85 * (y1 - y0) && y1 - y0 > 2.5);
 }
 // A bar set aslant (a leg or a spoke of the wheel at the pier, a crane's stay) has a box as big as a wall: told apart by its skin, a small part of its box's side
-function fcamLotBar(p) {
+// (and a long shelf board, slim both ways and well over the floor: taken for a wall it stood right before the lens in Costume & Make-up, BUG-754)
+function fcamLotBar(p, y0 = -Infinity) {
   const T = p.mesh.geometry.attributes.position.array, b = p.b, x = b[3] - b[0], y = b[4] - b[1], z = b[5] - b[2]; let A = 0;
   for (let q = p.a * 3; q < p.e * 3; q += 9) { const ex = T[q + 3] - T[q], ey = T[q + 4] - T[q + 1], ez = T[q + 5] - T[q + 2], fx = T[q + 6] - T[q], fy = T[q + 7] - T[q + 1], fz = T[q + 8] - T[q + 2]; A += Math.hypot(ey * fz - ez * fy, ez * fx - ex * fz, ex * fy - ey * fx) / 2; }
-  const side = Math.max(x * y, y * z, x * z), long = Math.hypot(x, y, z); return A / long < 2.6 && A < side;   // (its skin a unit of length: under 0.65 thick)
+  const side = Math.max(x * y, y * z, x * z), long = Math.hypot(x, y, z), slim = Math.min(x, z), board = Math.min(slim, y) < 0.3 && Math.max(slim, y) < 1.1 && b[1] > y0 + 0.5; return A / long < 2.6 && (A < side || board);   // (its skin a unit of length: under 0.65 thick)
 }
 // The parts of one group put together into lots. The station's 3,061 parts took 144 ms in one frame, the streets' 42: so it is done a few thousandths of a second a
 // frame, beside the picture (fcamLotsWork). It stops where it says yield, once a bundle of its work is done
@@ -47,7 +70,7 @@ function* fcamLotsMaker(R) {
     if (q.isInstancedMesh) { if (!q.boundingBox) q.computeBoundingBox(); box.copy(q.boundingBox); } else { if (!q.geometry.boundingBox) q.geometry.computeBoundingBox(); box.copy(q.geometry.boundingBox); }
     if (!box.isEmpty()) { box.applyMatrix4(m4.multiplyMatrices(inv, q.matrixWorld)); parts.push({ mesh: q, a: -1, e: 0, b: [box.min.x, box.min.y, box.min.z, box.max.x, box.max.y, box.max.z] }); } } whole(q); } }; whole(R.root);
   yield; for (const p of parts) { b0[0] = Math.min(b0[0], p.b[1]); b0[1] = Math.max(b0[1], p.b[4]); }
-  const bars = []; for (const p of parts) { if (++work % 64 === 0) yield; p.wall = fcamLotShell(p.b, b0[0], b0[1]); if (p.a >= 0 && (p.wall || Math.hypot(p.b[3] - p.b[0], p.b[4] - p.b[1], p.b[5] - p.b[2]) > 2.5) && (work += Math.min(63, (p.e - p.a) >> 7), fcamLotBar(p))) { p.wall = true; bars.push(p); } }   // (a bar is a lot of its own: its box touches everything round it)
+  const bars = []; for (const p of parts) { if (++work % 64 === 0) yield; p.wall = fcamLotShell(p.b, b0[0], b0[1]); if (p.a >= 0 && (p.wall || Math.hypot(p.b[3] - p.b[0], p.b[4] - p.b[1], p.b[5] - p.b[2]) > 2.5) && (work += Math.min(63, (p.e - p.a) >> 7), fcamLotBar(p, b0[0]))) { p.wall = true; bars.push(p); } }   // (a bar is a lot of its own: its box touches everything round it)
   const T = parts.filter(p => !p.wall), up = T.map((_, i) => i), all = T.map(p => Array.from(p.b)), g = FCAM_LOT.gap, C = FCAM_LOT.cell, cells = new Map(), pairs = [];
   const top = i => { while (up[i] !== i) i = up[i] = up[up[i]]; return i; }, size = b => Math.max(b[3] - b[0], b[5] - b[2]);
   const met = new Int32Array(T.length).fill(-1);

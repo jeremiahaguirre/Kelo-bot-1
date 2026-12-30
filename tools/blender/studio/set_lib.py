@@ -3,7 +3,7 @@ colours at the corners, so that a whole set is five meshes. Metres, y up, +z to 
 import math, os, bpy, bmesh
 from mathutils import Matrix, Vector
 
-CLASSES = {'matte': (0.86, 0.0), 'satin': (0.42, 0.0), 'metal': (0.3, 0.9), 'glass': (0.08, 0.0), 'glow': (0.6, 0.0), 'baked': (1.0, 0.0), 'red': (0.5, 0.0), 'lit': (0.6, 0.0), 'soft': (0.6, 0.0)}
+CLASSES = {'matte': (0.86, 0.0), 'satin': (0.42, 0.0), 'metal': (0.3, 0.9), 'glass': (0.08, 0.0), 'glow': (0.6, 0.0), 'baked': (1.0, 0.0), 'mirror': (0.06, 0.55), 'red': (0.5, 0.0), 'lit': (0.6, 0.0), 'soft': (0.6, 0.0)}
 
 
 def lin(c):
@@ -102,11 +102,11 @@ class Set:
             run = [(x0, x1)]
             for o in holes:
                 if o[2] < y + 0.07 and y < o[3]: run = [s for a, b in run for s in ((a, min(b, o[0])), (max(a, o[1]), b)) if s[1] - s[0] > 0.05]
-            for a, b in run: self.box((a + b) / 2, y + 0.002, z - 0.0365, b - a, 0.066, 0.049, pine)
+            for a, b in run: self.box((a + b) / 2, y + 0.002, z - 0.0365, b - a, 0.066, 0.049, [pine, c] + [pine] * 4)   # (its face to the ply in the wall's colour: from afar it came through as a thin line)
         n = max(1, round((x1 - x0) / 1.2))
         for i in range(n + 1):
             x = x0 + 0.035 + (x1 - x0 - 0.07) * i / n
-            if not any(o[0] - 0.03 < x < o[1] + 0.03 for o in holes): self.box(x, 0, z - 0.035, 0.07, h, 0.045, pine)
+            if not any(o[0] - 0.03 < x < o[1] + 0.03 for o in holes): self.box(x, 0, z - 0.035, 0.07, h, 0.045, [pine, c] + [pine] * 4)
 
     def brace(self, x, z, h=2.4, back=1.1, pine=0xb08a58):
         """the raking brace behind a flat, with two sandbags on its foot"""
@@ -119,10 +119,11 @@ class Set:
         self.box(0, 0.1, 0, 0.14, 0.035, 0.05, 0xc2571a, b=0.01); self.pop()
 
     def text(self, t, x, y, z, h, c, k='matte', deep=0.004, align='CENTER', fat=0.0, ry=0):
-        """letters in relief, h high, their foot at y, facing +z; fat: how much stouter than the font is"""
-        cu = bpy.data.curves.new('t', 'FONT'); cu.body = t; cu.align_x = align; cu.size = h / 0.7; cu.extrude = deep / 2; cu.offset = fat; cu.resolution_u = 3
+        """letters in relief (thinner than 3 mm: painted, only their face), h high, their foot at y, facing +z; fat: how much stouter than the font is"""
+        cu = bpy.data.curves.new('t', 'FONT'); cu.body = t; cu.align_x = align; cu.size = h / 0.7; cu.extrude = deep / 2; cu.offset = fat; cu.resolution_u = 3 if h > 0.1 else 1
         o = bpy.data.objects.new('t', cu); bpy.context.collection.objects.link(o); me = o.evaluated_get(bpy.context.evaluated_depsgraph_get()).to_mesh()
-        self.push(x, y, z + deep / 2, ry); self.put([v.co[:] for v in me.vertices], [list(f.vertices) for f in me.polygons], c, k); self.pop(); bpy.data.objects.remove(o)
+        self.push(x, y, z + deep / 2, ry); fs = [list(f.vertices) for f in me.polygons if deep >= 0.003 or f.normal.z > 0.5]; self.put([v.co[:] for v in me.vertices], fs, c, k)
+        self.pop(); bpy.data.objects.remove(o)
 
     def sheet(self, x0, x1, y0, y1, z, c, nx=20, ny=12, k='glow'):
         """a painted board: c(x, y, z) at every corner of a grid"""
@@ -173,6 +174,7 @@ class Set:
                     b.inputs['Roughness'].default_value, b.inputs['Metallic'].default_value = r, me9
                     vc = n.new('ShaderNodeVertexColor'); vc.layer_name = 'Col'; m.node_tree.links.new(vc.outputs['Color'], b.inputs['Base Color'])
                     m.use_backface_culling = True; mats[k] = m
+                    if k == 'pane': b.inputs['Alpha'].default_value = 0.16; m.blend_method = 'BLEND'   # (glass one sees through, set_street.py)
                 me.materials.append(mats[k]); o = bpy.data.objects.new(f'{pn}_{k}', me)
                 top = bpy.data.objects.get(pn)
                 if not top: top = bpy.data.objects.new(pn, None); bpy.context.collection.objects.link(top)

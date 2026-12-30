@@ -584,8 +584,25 @@ async function fuelLineUp(v, p, label, pump = null) {
     }
 // To the pump: the plain way, and held up right by it the line-up comes next at once (the mixer pressed on for the plain place for three minutes, with its
 // nose at the fuel trailer, before the line-up had its turn). Shut out further off there is no other place: there he keeps on (js/drivekeep.js)
-async function fuelToPump(v, bay, label, pump) {
+// Does the pump's hose reach a filler of v where it stands, and has he room at the nozzle and a way on foot with it to that filler?
+function fuelInReach(v, fuel, pump) {
+      const rig = typeof fuelRigs !== 'undefined' ? fuelRigs[fuel] : null, m = vehicleMeshes[v.id];
+      if (!rig || !m || !pump || Math.hypot(v.x - pump.x, v.z - pump.z) > 20 || typeof fuelFillers !== 'function' || typeof pathLegSearch !== 'function') return false;
+      const h = rig.home.localToWorld(rig.hook.clone()), by = fuelPumpSpot(h, rig.out.clone().transformDirection(rig.home.matrixWorld)), walk = { x: pump.x + 1.4, z: pump.z - 1.3 }, was = worldObstacles;
+      worldObstacles = was.concat(fuelDrawnBoxes(v.id, m, m.position.x, m.position.z, m.rotation.y));   // (just stopped, it is not on his map yet)
+      try {
+        if (pointBlocked(walk.x, walk.z, walk) || pointBlocked(by.x, by.z, by)) return false;
+        return fuelFillers(v, by).slice(0, 1).some(F => {
+          const L = fuelHoseWay(h, F.at, fuelRoundBox(v)), s = fuelBefore(F.stand, F.face); let len = 0; for (let i = 1; i < L.length; i++) len += Math.hypot(L[i].x - L[i - 1].x, L[i].z - L[i - 1].z);
+          return len <= FUEL_BOWSER.hoseM * 1.6 && s && !pointBlocked(s.x, s.z, s) && (segmentClear(by.x, by.z, s.x, s.z, s) || !pathLegSearch(by, s, 8, PATH_FINE, true).partial);
+        });
+      } finally { worldObstacles = was; }
+    }
+async function fuelToPump(v, bay, label, pump, fuel = null) {
       if (await fuelDriveTo(v, bay, label, { oneOf: true })) return true;
+      // (short of its place, but by the pump all the same: he fills it there, as a driver does. The mixer stopped 7 u short, at the fuel trailer, and he got in
+      // again and drove a loop of 90 u, a minute, to stand 3 u nearer)
+      if (fuel && !v.broken && !state.riding && fuelInReach(v, fuel, pump)) return true;
       if (Math.hypot(v.x - bay.x, v.z - bay.z) > FUEL_BY_PUMP && !v.broken && !state.riding && (await fuelDriveTo(v, bay, label))) return true;
       return fuelLineUp(v, bay, label, pump);
     }
@@ -692,7 +709,7 @@ async function fuelDepotRefuel(v, originLabel = 'Filling Up at the Depot', opts 
           canOut = true; ride = fuelCanRide(v);
         }
         fuelSay(`Driving the ${fuelPlain(v)} to the ${fuel} pump`);
-        if (!(await fuelToPump(v, bay, `Driving the ${fuelPlain(v)} to the ${fuel} pump`, P))) return false;
+        if (!(await fuelToPump(v, bay, `Driving the ${fuelPlain(v)} to the ${fuel} pump`, P, fuel))) return false;
         if (canOut) await fuelCanTake(src, fuel);
         if (!(await fuelWalkTo({ x: P.x + 1.4, z: P.z - 1.3 }, 1.2, 30000, 3))) return false;
         if (canOut) { await fuelCanBack(src); canOut = false; }

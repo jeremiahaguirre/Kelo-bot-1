@@ -330,6 +330,8 @@ at real sizes, with plain PBR colours and no textures. Original work for this pr
 | `items/pier-lure.glb` | 10 KB | `pier-lure.py` | CC0 1.0 (original work) | pier lure souvenir (LA) |
 | `items/fedora.glb` | 9 KB | `fedora.py` | CC0 1.0 (original work) | fedora and brimmed hats (LA) |
 | `items/sun-visor.glb` | 5 KB | `sun-visor.py` | CC0 1.0 (original work) | sun visor (LA) |
+| `items/neck-scarf.glb` | 30 KB | `neck-scarf.py` | CC0 1.0 (original work) | costume scarf and bandana, folded |
+| `items/neck-scarf-worn.glb` | 54 KB | `neck-scarf.py` | CC0 1.0 (original work) | the same round his neck |
 | `items/scarf.glb` | 9 KB | `scarf.py` | CC0 1.0 (original work) | scarves |
 | `items/headphones.glb` | 17 KB | `headphones.py` | CC0 1.0 (original work) | headphones, headset (LA) |
 | `items/smartwatch.glb` | 9 KB | `smartwatch.py` | CC0 1.0 (original work) | smartwatch, watches (LA) |
@@ -505,6 +507,11 @@ Original work made for Kelo-1 in Blender 4.0 by `tools/blender/studio/build_all.
 | `studio/cinema-camera.glb` | 54 KB | CC0 1.0 (original work) | Sound Stage 2 & Backlot cinema camera rig |
 | `studio/hall-stage.glb` | 2403 KB | CC0 1.0 (original work, `tools/blender/studio/set_hall.py`) | Sound Stage 2 itself round every set: lining, trusses, lamps, stands, cases, tables, painted backdrop, video village |
 | `studio/set-kitchen.glb` | 881 KB | CC0 1.0 (original work, `tools/blender/studio/set_kitchen.py`) | Sound Stage 2: the kitchen of the Sunny Crunch advert (made-up brand) |
+| `studio/set-coffee.glb` | 2900 KB | CC0 1.0 (original work, `tools/blender/studio/set_coffee.py`) | The backlot: the Sunrise Coffee House with its terrace, flower shop and book shop (made-up names) |
+| `studio/set-saloon.glb` | 2048 KB | CC0 1.0 (original work, `tools/blender/studio/set_saloon.py`) | The backlot: western street with saloon, livery stable, sheriff and stagecoach |
+| `studio/set-palace.glb` | 1827 KB | CC0 1.0 (original work, `tools/blender/studio/set_palace.py`) | The backlot: picture palace with marquee, box office and foyer |
+| `studio/room-casting.glb` | 2197 KB | CC0 1.0 (original work, `tools/blender/studio/set_rooms.py`) | Casting and production offices, furnished |
+| `studio/room-costume.glb` | 2096 KB | CC0 1.0 (original work, `tools/blender/studio/set_rooms.py`) | Costume and make-up, furnished |
 | `studio/set-diner.glb` | 1472 KB | CC0 1.0 (original work, `tools/blender/studio/set_diner.py`) | Sound Stage 2: the diner of "Diner at Dawn": counter, back bar, booths, rain on the window |
 | `studio/set-forest.glb` | 2749 KB | CC0 1.0 (original work, `tools/blender/studio/set_forest.py`) | Sound Stage 2: the redwood valley of "Valley of the Pines": trunks, spring, signpost, painted river valley |
 | `studio/set-noir.glb` | 1578 KB | CC0 1.0 (original work, `tools/blender/studio/set_noir.py`) | Sound Stage 2: Pier 4 of "Rain on Pier 4": dock house, lamp, crates, the ferry in the fog, rain |

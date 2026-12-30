@@ -349,8 +349,10 @@ function laSkyLoungeWeight() { return laState().sit?.key === 'la.skylounge' ? 20
 // A room's inside for the follow view (js/followcam.js fcamRoomAt), from LA-local walls, in the world: glass all round and a
 // lift shaft in the middle, so what stands in it counts too (solid)
 // The same room for what the lens can see out of it (js/roomsight.js): walls as there, all the rest glass
-function laGlassRoom(W, key, box, group, walls = []) {
-      (W.glassRooms = W.glassRooms || []).push({ key, box, walls: walls.map(w => ({ y0: box.y0, y1: box.y1, holes: [], ...w })), lid: () => { const r = (W.roofs || []).find(q => q.group === group && !q.tag); return Boolean(r && r.roof.visible); } });
+// (wells: where a lift's shaft goes through its floor, laLiftWell. With the lens up in the room and him in the car still below the floor, his body was taken for hidden)
+function laLiftWell(L) { const s = laShaftSize(), x = L.x + LA_ORIGIN.x, z = L.z + LA_ORIGIN.z; return { x0: x - s.w / 2, x1: x + s.w / 2, z0: z - s.d / 2, z1: z + s.d / 2 }; }
+function laGlassRoom(W, key, box, group, walls = [], wells = []) {
+      (W.glassRooms = W.glassRooms || []).push({ key, box, wells, walls: walls.map(w => ({ y0: box.y0, y1: box.y1, holes: [], ...w })), lid: () => { const r = (W.roofs || []).find(q => q.group === group && !q.tag); return Boolean(r && r.roof.visible); } });
     }
 function laViewBox(x0, x1, z0, z1, y0, y1) { return { x0: x0 + LA_ORIGIN.x, x1: x1 + LA_ORIGIN.x, z0: z0 + LA_ORIGIN.z, z1: z1 + LA_ORIGIN.z, y0, y1, solid: true }; }
 function* laBuildSkyLounge(g, W, ta, h) {
@@ -515,6 +517,7 @@ function laBuildCoreLift(g, W, T, h, yTop, glowMat, name, towerName = 'the tower
       cab.name = name;
       const panel = new THREE.MeshStandardMaterial({ color: 0xb9bec6, roughness: 0.35, metalness: 0.6 });
       laBox(cab, cabW + 0.2, 0.3, cabD + 0.2, M.steel, 0, -0.15, 0);
+      laBox(cab, cabW, 0.06, cabD, laFloor('carpettile', { color: 0x4d5258 }, cx, cz), 0, 0.005, 0, { shadow: false });   // (the bare polished steel mirrored the lamp as a white ball before his feet, BUG-754)
       laBox(cab, cabW + 0.2, 0.3, cabD + 0.2, M.steel, 0, cabH + 0.15, 0);
       [-1, 1].forEach(k => laBox(cab, 0.1, cabH, cabD, panel, k * (cabW / 2 + 0.05), cabH / 2, 0));
       laBox(cab, cabW, cabH, 0.1, panel, 0, cabH / 2, -cabD / 2 - 0.05);
@@ -768,7 +771,7 @@ function* laBuildPenthouse(g, W, tb, h) {
       const ph = { id: 'penthouse', name: 'the Tower B Penthouse', g: frame, H: floorY + roomH, camH: 11, camOut: 10, cutIn: true, viewBox: laViewBox(x0, x1, tb.z0 + 1, zS, floorY, floorY + roomH), lightAt: { x: 0, z: laM(zf + 2.5), y: floorY + roomH - 0.8 },
         sofa: { x: laM(sofa.x), z: laM(sofa.z) }, bed: { x: laM(bedX), z: laM(bedZ) }, half, D, coreZ, coreFront: laM(zf + 1.2), lift, signs: { sale, banner, plate }, lampMat, spots };
       W.penthouse = ph;
-      laGlassRoom(W, 'penthouse', ph.viewBox, frame);
+      laGlassRoom(W, 'penthouse', ph.viewBox, frame, [], [laLiftWell(lift)]);
       let owned = null, next = 0;
       const showOwner = () => {
         const now = laPenthouseOwned();
@@ -1127,6 +1130,9 @@ function* laBuildCafe(W) {
       }
       laMergeStatic(g);
       laTables(g, 'cafe', tables);
+      // (string lights over the tables, from a post at either end of the patio: he sat there in the dark)
+      const ends = [L.z0 + 0.7, L.z1 - 0.7].map(z => ({ x: L.x0 + 0.5, y: LA_CURB, z }));
+      if (typeof laStringLights === 'function') { laStringLights(W, ends, 4.7, 0.6); (W.postSpots = W.postSpots || []).push(...ends); }
       W.group.add(g);
       W.done.cafe = true;
       W.cafe = { tables, counter: { x: F + 0.1, y: bar.ledge + 0.12, z: L.cz }, order: { x: F - 1.05, z: L.cz }, door: { x: L.x0 - 1.2, z: L.cz } };
@@ -1432,7 +1438,7 @@ async function laParkVisit(W) {
       state.speechBubble = 'Grass, sea air and nobody in a hurry. I could sit here for hours.';
       await laWait(7000);
       if (typeof laJobFill === 'function') await laJobFill('la.park', t0, async k => {
-        state.speechBubble = ['The palms are moving in the wind.', 'I can hear the city from here.', 'The sun on the terraces.', ''][k % 4];
+        laSayOnce(['The palms are moving in the wind.', 'I can hear the city from here.', 'The sun on the terraces.'], k);
         await laWait(6000 + Math.random() * 5000);
       });
       indoorTrip.pose = null;

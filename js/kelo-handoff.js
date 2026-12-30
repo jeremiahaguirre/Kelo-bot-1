@@ -479,7 +479,8 @@ function keloHandoffKeep(obj, dt) {
         // (where its own faces are at the height it is held: an easel, a bench, a guitar stood 9 to 28 cm from either palm)
         if (!(obj.userData.fist || obj.userData.pushTool)) { const G = keloGrips(obj); if (G) { obj.updateMatrix(); K.l.copy(G.hold.l).applyMatrix4(obj.matrix); K.r.copy(G.hold.r).applyMatrix4(obj.matrix); K.fits = true; } }
       }
-      const on = K.fits && typeof keloAnim !== 'undefined' && !state.riding && keloAnim.mode !== 'dig' && keloAnim.mode !== 'weld' && !(typeof keloClip !== 'undefined' && keloClip.cur) && !(typeof keloReach !== 'undefined' && keloReach.fn && keloReach.asks !== false);   // (a step whose hands have nothing to do just now asks for nothing)
+      // (on a chair too: his hands lay on his knees, and the notice hung in the air between them, BUG-754)
+      const on = K.fits && typeof keloAnim !== 'undefined' && !state.riding && keloAnim.mode !== 'dig' && keloAnim.mode !== 'weld' && !(typeof keloClip !== 'undefined' && keloClip.cur && keloClip.cur.A !== KELO_ACTS.sit) && !(typeof keloReach !== 'undefined' && keloReach.fn && keloReach.asks !== false);   // (a step whose hands have nothing to do just now asks for nothing)
       K.w = Math.max(0, Math.min(1, K.w + (on ? dt / KELO_KEEP.on : -dt / KELO_KEEP.off)));
       const w = smoothstep(K.w); if (w <= 0.001 || w <= _hoReach.w) return;
       if (on) keloKeepSettle(K, obj, dt);

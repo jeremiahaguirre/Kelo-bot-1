@@ -1,0 +1,7 @@
+// Inside Pacific Motors as on a visit, by his own camera and across the room, at three hours: no sun on its floor but through the glass (BUG-754)
+if (!await enter(false)) return 'never in LA'; const W = laWorld, M = W.shops.motors, RW9 = renderWorld, k9 = { p: new THREE.Vector3(), q: new THREE.Quaternion() }; let v9 = null, n9 = 0; const at = (x, y, z) => { const p = laShopToLocal(M, x, z); return new THREE.Vector3(p.x + LA_ORIGIN.x, y, p.z + LA_ORIGIN.z); };
+renderWorld = () => { if (!window.__pic) return RW9(); n9++; if (!v9) return RW9(); k9.p.copy(camera.position); k9.q.copy(camera.quaternion); camera.position.copy(v9[0]); camera.lookAt(v9[1]); camera.updateMatrixWorld(true); renderer.shadowMap.needsUpdate = true; RW9(); camera.position.copy(k9.p); camera.quaternion.copy(k9.q); camera.updateMatrixWorld(true); };
+const q = at(46, LA_CURB + 0.05, 10); Object.assign(indoorTrip.pos, { x: q.x, y: q.y, z: q.z }); laShowRoomOf(M, true); laFace(0);
+for (const H of [8, 12, 16]) { const c = ensureCalendar(); c.epoch -= ((H - worldNow().hour + 24) % 24) / 24 * WORLD_DAY_MS; v9 = null; await wait(3000); N('SUM', H, 'box', sunLight.shadow.camera.right, 'room', JSON.stringify(M.sunBox || null));
+  for (const [n, v] of [['his camera', null], ['across', [at(34, 4.5, 3), at(58, 0, 26)]]]) { state.moodTitle = H + 'h ' + n; v9 = v; const m = n9; for (let i = 0; i < 300 && n9 === m; i++) await wait(100); } }
+window.__over = true; return 'over';

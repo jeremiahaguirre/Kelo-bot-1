@@ -996,7 +996,7 @@ function* laBuildStarLane(W, lot) {
       tube.material = neonPink; front.add(tube);
       laBox(front, laM(11.0), laM(1.6), laM(0.5), white, 0, laM(4.4), hz + laM(0.45));
       const sv = laFrSign(W, 'SOUVENIRS', laM(10.2), laM(1.4), { bg: '#ffffff', fg: '#e11d48', on: 0.85, family: 'Arial Black, Arial, sans-serif' }); sv.position.set(0, laM(4.4), hz + laM(0.71)); front.add(sv);
-      const bulb = laPolNightMat(W, { color: 0xfff7d6, emissive: 0xffe9a8, on: 2.2, day: 0.35 });
+      const bulb = laPolNightMat(W, { color: 0xfff7d6, emissive: 0xffc860, on: 1.6, day: 0.35 });
       for (let x = -laM(5.3); x <= laM(5.3); x += laM(0.4)) [laM(3.65), laM(5.15)].forEach(y => laBox(front, laM(0.09), laM(0.09), laM(0.09), bulb, x, y, hz + laM(0.72), { shadow: false }));
       [-1, 1].forEach(sd => { for (let y = laM(3.75); y <= laM(5.1); y += laM(0.4)) laBox(front, laM(0.09), laM(0.09), laM(0.09), bulb, sd * laM(5.45), y, hz + laM(0.72), { shadow: false }); });
       yield;

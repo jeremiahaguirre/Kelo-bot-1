@@ -1127,6 +1127,9 @@ function* laBuildCafe(W) {
       }
       laMergeStatic(g);
       laTables(g, 'cafe', tables);
+      // (string lights over the tables, from a post at either end of the patio: he sat there in the dark)
+      const ends = [L.z0 + 0.7, L.z1 - 0.7].map(z => ({ x: L.x0 + 0.5, y: LA_CURB, z }));
+      if (typeof laStringLights === 'function') { laStringLights(W, ends, 4.7, 0.6); (W.postSpots = W.postSpots || []).push(...ends); }
       W.group.add(g);
       W.done.cafe = true;
       W.cafe = { tables, counter: { x: F + 0.1, y: bar.ledge + 0.12, z: L.cz }, order: { x: F - 1.05, z: L.cz }, door: { x: L.x0 - 1.2, z: L.cz } };

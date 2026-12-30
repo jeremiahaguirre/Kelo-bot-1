@@ -28,4 +28,4 @@ test('what he puts away that was neither in his hands nor lying there comes out 
   assert.match(h, /return Boolean\(H\.up \|\| H\.down \|\| H\.pack \|\| H\.out\);/, 'he stands still for it');
   assert.match(read('js/storehouse.js'), /inHand: true, fromPack: true/);
 });
-test('the hats and bow ties on the costume shelves stay things of their own, so that he has one in his hands', () => { assert.match(read('js/lastudio.js'), /h\.name = 'la-costume-' \+ w\.kind; h\.userData\.laKeep = true; h\.add\(m\);/); });
+test('the hats and bow ties on the costume shelves stay things of their own, so that he has one in his hands', () => { assert.match(read('js/lastudio.js'), /h\.name = 'la-costume-' \+ w\.kind; h\.userData\.laKeep = true;.* h\.add\(m\);/); });

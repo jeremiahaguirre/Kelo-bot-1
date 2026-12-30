@@ -236,9 +236,10 @@ function laBuildStreetTrees(W) {
       const doors = [sn && { x: laSheet(965, 0).x, z: sn.z1 }, ot && { x: ot.cx, z: ot.z0 }].filter(Boolean);
       const sight = ['sunsetThreads', 'brightByte', 'casaLuz', 'starLane'].map(k => laLot(k)).filter(Boolean);
       const clear = (x, z) => !W.streets.crossings.some(c => Math.abs(c.x - x) < H + SW + 2.5 && Math.abs(c.z - z) < H + SW + 2.5) && !sight.some(l => Math.abs(x - l.cx) < laM(9) && z > l.z1 && z < l.z1 + laM(40)) && !doors.some(d => Math.abs(x - d.x) < (d.ew ? laM(12) : laM(5)) && Math.abs(z - d.z) < (d.ew ? laM(3) : laM(12)));
-      const step = laM(12);
-      hs.forEach(s => [-1, 1].forEach(sd => { for (let x = s.a + 6; x < s.b - 3; x += step) { const z = s.z + sd * (H + 0.9); if (clear(x, z)) if (Math.round(x / step) % 3 === 1) lamps.push({ x, z, r: sd * Math.PI / 2 }); else spots.push({ x, z, r: sd > 0 ? 0 : Math.PI }); } }));
-      vs.forEach(s => [-1, 1].forEach(sd => { for (let z = s.a + 6; z < s.b - 3; z += step) { const x = s.x + sd * (H + 0.9); if (clear(x, z)) if (Math.round(z / step) % 3 === 1) lamps.push({ x, z, r: sd > 0 ? Math.PI : 0 }); else spots.push({ x, z, r: sd > 0 ? -Math.PI / 2 : Math.PI / 2 }); } }));
+      // (every third by its place, west of the town's middle as well: a remainder below nothing is never 1, so the west half of every boulevard had no light)
+      const step = laM(12), third = v => ((Math.round(v / step) % 3) + 3) % 3 === 1;
+      hs.forEach(s => [-1, 1].forEach(sd => { for (let x = s.a + 6; x < s.b - 3; x += step) { const z = s.z + sd * (H + 0.9); if (clear(x, z)) if (third(x)) lamps.push({ x, z, r: sd * Math.PI / 2 }); else spots.push({ x, z, r: sd > 0 ? 0 : Math.PI }); } }));
+      vs.forEach(s => [-1, 1].forEach(sd => { for (let z = s.a + 6; z < s.b - 3; z += step) { const x = s.x + sd * (H + 0.9); if (clear(x, z)) if (third(z)) lamps.push({ x, z, r: sd > 0 ? Math.PI : 0 }); else spots.push({ x, z, r: sd > 0 ? -Math.PI / 2 : Math.PI / 2 }); } }));
       // the tall palms of Sunset Boulevard, and its street lights between them, one side and the other in turn (it had none: nearly black at night)
       LA_STREETS.diag.forEach(d => {
         const a = laSheet(...d.a), b = laSheet(...d.b), l = Math.hypot(b.x - a.x, b.z - a.z), nx = -(b.z - a.z) / l, nz = (b.x - a.x) / l;

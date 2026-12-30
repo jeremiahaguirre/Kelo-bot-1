@@ -907,7 +907,7 @@ function laEatTreat(item) {
 // Off for the lens it still keeps the sun out: a copy that is not seen and only throws its shadow stands in for it (the sun
 // lay in hard patches on the floor of a closed room, BUG-740)
 function laShellShade(o) {
-      if (o.userData.shade !== undefined || !o.parent || typeof o.traverse !== 'function') return o.userData.shade ? o.parent.getObjectByName(o.userData.shade) : null;
+      if (o.userData.shade !== undefined || !o.parent || typeof o.updateWorldMatrix !== 'function') return o.userData.shade ? o.parent.getObjectByName(o.userData.shade) : null;
       const pos = [], P = new THREE.Vector3(), M = new THREE.Matrix4(), back = new THREE.Matrix4();
       o.updateWorldMatrix(true, true); back.copy(o.parent.matrixWorld).invert();
       o.traverse(q => {

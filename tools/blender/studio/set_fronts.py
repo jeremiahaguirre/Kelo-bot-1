@@ -21,6 +21,7 @@ def weather(base, top, foot=1.4, streak=0.3):
 
 
 class Front(Street):
+    def put(self, vs, fs, c, k='matte', smooth=False): Street.put(self, vs, fs, c, 'satin' if k == 'matte' else k, smooth)
     def face(self, x0, x1, y0, y1, z, c, holes=(), step=0.9, k='wall', deep=0.3, reveal=None):
         """a wall to +z with its openings, cut fine enough for its weather to be painted; the openings' sides go deep"""
         def cuts(a, b, own):

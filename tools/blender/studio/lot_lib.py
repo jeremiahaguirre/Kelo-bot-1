@@ -5,7 +5,7 @@ import math, os, sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from mathutils import Vector
 from mathutils.bvhtree import BVHTree
-from set_lib import lin
+from set_lib import lin, Own
 from set_rooms import Room, mix, PI, WHITE, CREAM, DARK, STEEL, BRASS, OAK, WALNUT, NAVY, TEAL, MUST, RUST, GREEN, GREY, PAPER, WARM
 PINE, PLY, BLACK, YEL, RED, IRON, KRAFT = 0xb98f5c, 0xc9a56f, 0x16171a, 0xe0b52c, 0xb3271e, 0x6d747b, 0xb08a5a
 OWN = {'glow', 'lit', 'pane', 'mirror', 'floor'}   # (what keeps its own surface)
@@ -17,7 +17,9 @@ class Hall(Room):
 
     flip = False   # (set while a wall is lined whose fields would look outward)
 
-    def put(self, vs, fs, c, k='matte', smooth=False): Room.put(self, vs, [list(f)[::-1] for f in fs] if self.flip else fs, c, k if k in OWN else 'baked', smooth)
+    def put(self, vs, fs, c, k='matte', smooth=False):
+        if k in ('lit', 'glow'): c = [(lambda x, y, z, q=q: Own(q(x, y, z))) if callable(q) else Own(lin(q)) for q in (c if isinstance(c, list) and not isinstance(c[0], float) else [c] * len(fs))]; k = 'baked'   # (what glows by itself: in the painted mesh too, one drawing fewer)
+        Room.put(self, vs, [list(f)[::-1] for f in fs] if self.flip else fs, c, k if k in OWN else 'baked', smooth)
 
     def turn(self, prof, c, k='satin', x=0, y=0, z=0, n=16, close=True): Room.turn(self, prof, c, k if k in OWN else 'baked', x, y, z, n, close)   # (baked: fewer sides)
 

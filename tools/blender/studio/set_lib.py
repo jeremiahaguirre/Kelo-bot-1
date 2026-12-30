@@ -15,6 +15,10 @@ def lin(c):
     return out
 
 
+class Own(list):
+    """a colour in the painted mesh that shines by itself: no lamp's light is worked out for it"""
+
+
 class Set:
     """parts: name -> class -> (verts, faces, colours, smooth). A part of its own is what he takes in his hand"""
     def __init__(self):
@@ -44,7 +48,7 @@ class Set:
         n, M = len(V), self.stack[-1]
         V += [M @ Vector(v) for v in vs]; F += [[n + i for i in f] for f in fs]
         cs = c if isinstance(c, list) and not isinstance(c[0], float) else [c] * len(fs)   # (a list of three floats is one colour, already mixed)
-        C += [q if callable(q) else lin(q) for q in cs]; S += [smooth] * len(fs)
+        C += [q if callable(q) or isinstance(q, Own) else lin(q) for q in cs]; S += [smooth] * len(fs)
 
     def box(self, x, y, z, w, h, d, c, k='matte', ry=0, rx=0, rz=0, b=0.0):
         """middle x, z; y is its foot"""
@@ -167,7 +171,7 @@ class Set:
                     p.use_smooth = s; c = c0
                     for li in p.loop_indices:
                         if callable(c0): w = me.vertices[me.loops[li].vertex_index].co; c = c0(w.x, w.z, -w.y)   # (a colour of its own at every corner)
-                        if k in ('baked', 'floor'): w = me.vertices[me.loops[li].vertex_index].co; t = self.shone(Vector((w.x, w.z, -w.y)) + Vector(self.at.get(pn, (0, 0, 0))), Vector((p.normal.x, p.normal.z, -p.normal.y))); a.data[li].color = (*[min(1.0, q * t) for q in c], 1)
+                        if k in ('baked', 'floor') and not isinstance(c, Own): w = me.vertices[me.loops[li].vertex_index].co; t = self.shone(Vector((w.x, w.z, -w.y)) + Vector(self.at.get(pn, (0, 0, 0))), Vector((p.normal.x, p.normal.z, -p.normal.y))); a.data[li].color = (*[min(1.0, q * t) for q in c], 1)
                         else: a.data[li].color = (*c, 1)
                 if k not in mats:
                     m = bpy.data.materials.new('set_' + k); m.use_nodes = True; n = m.node_tree.nodes; b = n['Principled BSDF']; r, me9 = CLASSES[k]

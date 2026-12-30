@@ -262,7 +262,7 @@ const LA_FR_ROOMS = {
   casaLuz: { a: 0xffc48a, power: 2.6, hours: [10, 22] }, starLane: { a: 0xff9ad0, b: 0x9ab8ff, power: 2.6, hours: [9, 23] },
   arcade: { a: 0xb48cff, b: 0x7fd8ff, power: 1.6, hours: [10, 24] }, pacificSurf: { a: 0xffdcb4, power: 2.4, hours: [9, 21] },
   iceCream: { a: 0xffe6d8, power: 2.4, hours: [10, 23] }, beachGear: { a: 0xffdcb4, power: 2.4, hours: [9, 21] }, bikeRental: { a: 0xe6eeff, power: 2.4, hours: [8, 20] },
-  casting: { a: 0xffb56e, power: 1.3, hours: [7, 23] }, costume: { a: 0xffd2a6, power: 1.3, hours: [7, 23] }
+  casting: { a: 0xffb56e, power: 1.3, hours: [7, 23] }
 };
 const LA_FR_NIGHT = 0.42;   // the night light's strength beside the room's own
 function laFrHour() { return typeof SKY_STATE !== 'undefined' && Number.isFinite(SKY_STATE.hour) ? SKY_STATE.hour : typeof worldNow === 'function' ? worldNow().hour : 12; }

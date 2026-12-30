@@ -120,7 +120,10 @@ function laBounceLit(mat) {
         sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nuniform vec3 laBounce;')
           .replace('#include <lights_fragment_maps>', '#include <lights_fragment_maps>\n\tirradiance += laBounce * ( 0.5 - 0.5 * dot( normal, viewMatrix[ 1 ].xyz ) );');
       };
-      mat.customProgramCacheKey = () => (plain ? '' : key.call({ onBeforeCompile: prev })) + '|laBounce';
+      // (js/twins.js draws things of one look in one go, and tells the walls' shaders apart by the last letter of their key; without the mark every copy here was a draw of its own)
+      const joins = plain || mat.userData.batchOwn === prev, was = plain ? '' : key.call({ onBeforeCompile: prev }), end = plain ? 'B' : String.fromCharCode(was.charCodeAt(was.length - 1) + 64);
+      mat.customProgramCacheKey = () => was + '|laBounce' + end;
+      if (joins) mat.userData.batchOwn = mat.onBeforeCompile;
       laBounced.add(mat); mat.needsUpdate = true;
       return mat;
     }
@@ -143,7 +146,7 @@ function laLotLight(W) {
         const src = o.material; if (laBounced.has(src)) continue;
         if (mine.get(src) === uses.get(src)) { laBounceLit(src); continue; }
         if (!copies.has(src)) {
-          const c = src.clone(); c.userData = { ...src.userData }; c.onBeforeCompile = src.onBeforeCompile; if (Object.prototype.hasOwnProperty.call(src, 'customProgramCacheKey')) c.customProgramCacheKey = src.customProgramCacheKey;
+          const own = src.userData; src.userData = {}; const c = src.clone(); src.userData = own; c.userData = { ...own }; c.onBeforeCompile = src.onBeforeCompile; if (Object.prototype.hasOwnProperty.call(src, 'customProgramCacheKey')) c.customProgramCacheKey = src.customProgramCacheKey;
           copies.set(src, laBounceLit(c)); if (W.frCopies) W.frCopies.push({ src, c, v: src.version });   // (its picture may load later)
         }
         o.material = copies.get(src);
@@ -208,6 +211,8 @@ function laFaceIn(W, F) {
       mats.forEach(m => { if (!m.transparent) laBounceLit(m); });
       const far = [...mats.values()].filter(m => m.isMeshBasicMaterial && m !== W.faceMats.wash);
       if (far.length) { laPaintedLight(W, far, 0.8, 1.05, 1); }
+      // (no shadow of their own: a stage's pipes and lamps lie on a wall that looks north, its gable fields stand under the roof's edge)
+      if (/front\d/.test(F.file)) for (const q of [front, top]) q.traverse(o => { if (o.isMesh && /^(Front_satin|Roof_wall)$/.test(o.name)) o.castShadow = false; });
       front.name = 'la-front-' + F.file.replace(/^lot-|\.glb$/g, ''); F.shop.g.add(front); (roof ? roof.roof : F.shop.g).add(top); laOnLayers(front); laOnLayers(top);
       for (const p of F.plain) { p.removeFromParent(); laDisposeObject(p); } F.plain = [];
       F.set = front;

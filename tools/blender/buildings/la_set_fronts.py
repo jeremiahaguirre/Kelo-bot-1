@@ -1,5 +1,6 @@
-# The backlot's street sets on the studio lot (js/lasetfronts.js stands them up): eight false fronts, painted and plastered by a set
-# builder after real American street fronts, plywood and braces behind.
+# The backlot's street sets on the studio lot (js/lasetfronts.js stands them up): five false fronts, painted and plastered by a set
+# builder after real American street fronts, plywood and braces behind. (The other three, saloon, coffee house and picture palace, are film
+# sets of their own: tools/blender/studio/, js/lastudiolot.js.)
 #   blender -b --python tools/blender/buildings/la_set_fronts.py        (numpy for Blender's Python on PYTHONPATH)
 # Original work, CC0. In metres: x along the street, y up, z = 0 the front's face, +z toward the street. Every front is 22.0 m wide (the
 # lot's plan, js/lastudio.js) and 6.56, 7.94 or 9.31 m high. Real sizes (est. = from how such fronts are built): doors 0.9 to 1.0 m a
@@ -122,56 +123,6 @@ def canopy(P, x, w, y, d, roof, post, fascia, rafters=9):
         B(P, .06, .09, d, c, y - .08, d / 2, post, rx=.09)
         if i % 2 == 0: B(P, .07, .07, math.hypot(d * .75, .55), c, y - .38, d * .37, post, rx=-math.atan2(.55, d * .75)); B(P, .09, .8, .07, c, y - .42, .04, post)
 
-# ---- SALOON: a false front of weathered boards between a livery stable and an assay office
-P, H = 'SALOON', 6.56
-boards, dk, cream = m('paint', 0x8d6a47), m('paint', 0x4b3121), m('paint', 0xd8c6a0); grey = m('paint', 0x857a6b); ochre = m('paint', 0xa8763c)
-ops = [op(0, 0, 1.9, 2.55, dark=1), op(-3.1, .75, 1.9, 1.7), op(3.1, .75, 1.9, 1.7), op(-2.9, 3.75, 1.0, 1.35), op(0, 3.75, 1.0, 1.35), op(2.9, 3.75, 1.0, 1.35)]
-left = [op(-8.1, 0, 2.9, 2.9, dark=1), op(-8.1, 3.6, .9, .9)]; right = [op(6.9, 0, 1.0, 2.5), op(9.0, .8, 1.7, 1.5)]
-shell(P, -5.2, 5.2, H - .5, ops, boards); shell(P, -W / 2, -5.2, 4.9, left, grey); shell(P, 5.2, W / 2, 4.2, right, ochre)
-B(P, 7.0, .5, T, 0, H - .25, -T / 2, boards); siding(P, -5.2, 5.2, .25, H - .5, ops, boards); siding(P, -3.5, 3.5, H - .5, H - .02, [], boards)
-batten(P, -W / 2 + .03, -5.3, .2, 4.9, left, grey); siding(P, 5.3, W / 2, .25, 4.2, right, ochre, h=.17)
-B(P, 10.4, .24, .06, 0, .12, .03, dk); B(P, 5.6, .22, .05, 8.1, .11, .03, dk)
-for x in (-5.2, 5.2): B(P, .2, H - .5, .08, x, (H - .5) / 2, .04, cream)
-cornice(P, -3.55, 3.55, H - .14, cream, ((.06, .14), (.08, .24))); [cornice(P, a, b, H - .62, cream, ((.06, .12), (.08, .2))) for a, b in ((-5.3, -3.5), (3.5, 5.3))]
-cornice(P, -W / 2, -5.3, 4.86, dk, ((.1, .12),)); cornice(P, 5.3, W / 2, 4.12, cream, ((.06, .1), (.1, .22)), dentil=.3)
-trim(P, ops[0], cream, sill=False, bars=(0, 0))
-for o, c in zip(ops[1:], (0x7a2a24, 0x7a2a24, 0xe5dcc6, 0xe5dcc6, 0xe5dcc6)): trim(P, o, cream, bars=(1, 1), curtain=c)
-for s in (-1, 1):                                                                 # the two swinging doors, louvred
-    for e in (-1, 1): B(P, .08, 1.25, .045, s * .47 + e * .42, 1.15, -.05, dk)
-    for y in (.56, 1.15, 1.74): B(P, .8, .09, .045, s * .47, y, -.05, dk)
-    for k in range(9): B(P, .76, .045, .02, s * .47, .66 + k * .05 + (.09 if k > 8 else 0), -.05, boards, rx=.6); B(P, .76, .045, .02, s * .47, 1.24 + k * .05, -.05, boards, rx=.6)
-canopy(P, 0, 10.0, 3.35, 1.7, boards, dk, cream)
-trim(P, left[0], dk, c=.14, sill=False, bars=(0, 0))
-for s in (-1, 1):                                                                 # the stable's plank doors with their crossed braces
-    B(P, 1.42, 2.85, .05, -8.1 + s * .725, 1.43, -.05, m('paint', 0x6f4a32)); B(P, .1, 3.0, .03, -8.1 + s * .725, 1.43, -.015, dk, rz=s * .45); B(P, 1.42, .12, .03, -8.1 + s * .725, .2, -.015, dk); B(P, 1.42, .12, .03, -8.1 + s * .725, 2.7, -.015, dk)
-trim(P, left[1], dk, bars=(0, 0)); B(P, .14, .14, 1.0, -8.1, 4.72, .45, dk); door(P, 6.9, 1.0, 2.15, dk, cream, leaves=1); trim(P, right[0], cream, sill=False, bars=(0, 0)); trim(P, right[1], cream, bars=(2, 1), curtain=0x3e5a4a)
-back(P, H - .5)
-
-# ---- DINER: a streamlined roadside diner, enamel panels and chrome
-P, H = 'DINER', 7.94
-cream, red, teal, tube = m('paint', 0xe9e0cb), m('paint', 0xa93128), m('paint', 0x2f7a78), m('bulb', 0xff6a5a); block = m('glass', 0x9fb4b4)
-ops = [op(-1.2, 0, 1.9, 2.5), op(-6.6, 1.0, 7.4, 1.55), op(5.3, 1.0, 9.6, 1.55)] + [op(x, 4.3, 2.6, 1.3) for x in (-8.4, -4.9, 2.6, 5.9, 9.0)]
-shell(P, -W / 2, W / 2, H, ops, cream)
-for i in range(1, 12): [B(P, .02, y1 - y0, .012, -W / 2 + i * W / 12, (y0 + y1) / 2, .003, m('paint', 0xbdb39c)) for y0, y1 in ((3.3, H),)]
-for a, b in cut(ops, -W / 2, W / 2, .2, .9): B(P, b - a, .8, .03, (a + b) / 2, .6, .015, red)
-B(P, W, .2, .05, 0, .1, .025, DARK)
-for y in (.98, .3):
-    for a, b in cut([ops[0]], -W / 2, W / 2, y - .02, y + .02): B(P, b - a, .05, .06, (a + b) / 2, y - .03, .04, CHROME)
-for k, y in enumerate((2.66, 2.84, 3.02)): B(P, W, .1, .1 + .04 * k, 0, y, .05, CHROME if k != 1 else red)
-for k in range(3): B(P, W, .07, .05, 0, 6.9 + k * .24, .03, teal)
-trim(P, ops[0], CHROME, c=.08, sill=False, bars=(0, 0)); door(P, -1.2, 1.9, 2.15, CHROME, CHROME, glass=.72, panel=red)
-for o, n in ((ops[1], 5), (ops[2], 7)): trim(P, o, CHROME, c=.05, sill=False, bars=(n, 0)); B(P, o['w'] - .1, .34, .012, o['x'], 2.38, -T + .03, m('paint', 0xe7dcc0))
-for o in ops[3:]:                                                                 # upstairs, glass block with a chrome edge
-    trim(P, o, CHROME, c=.06, d=.03, sill=False, bars=(12, 5))
-for x in (-6.6, 5.3): awning(P, x, 7.8 if x < 0 else 10.0, 3.0, 1.15, .42, red, cream, n=22 if x < 0 else 28)
-for i in range(6):                                                                # glass block either side of the pylon
-    for s in (-1, 1): [B(P, .19, .19, .05, -1.2 + s * (1.75 + .2 * j), 3.6 + i * .2, .02, block) for j in range(3)]
-B(P, 2.6, 4.7, .22, -1.2, 5.55, .11, red); B(P, 1.9, 4.95, .34, -1.2, 5.65, .17, cream)   # the pylon with its fins, standing over the parapet
-for s in (-1, 0, 1): B(P, .07, 4.4, .16, -1.2 + s * .55, 5.95, .42, CHROME)
-for s in (-1, 1): kb.cyl(P, .022, 4.3, -1.2 + s * 1.12, 5.5, .26, tube, verts=6)
-kb.cyl(P, .022, 7.0, 6.4, 6.55, .1, tube, verts=6, axis='x'); kb.cyl(P, .022, 5.6, -7.2, 6.55, .1, tube, verts=6, axis='x')
-cornice(P, -W / 2, W / 2, H - .12, CHROME, ((.12, .12),)); back(P, H)
-
 # ---- HOTEL: three storeys of red brick over a stone ground floor
 P, H = 'HOTEL', 9.31
 brick, stone, green, iron = m('brick', 0xa2604a), m('stucco', 0xc9bda6), m('paint', 0x2f4336), m('paint', 0x1f2225); sash = m('paint', 0xe4dcc8)
@@ -242,31 +193,6 @@ for o in ops[1:]:
 trim(P, ops[0], pale, c=.2, d=.1, sill=False, bars=(0, 0)); door(P, 0, 2.4, 2.5, bronze, bronze, glass=.35)
 for i in range(5): B(P, .04, .8, .04, -.96 + i * .48, 2.98, -.09, bronze)
 back(P, H - .7)
-
-# ---- THEATRE (it looks north, in its own shade all day in winter: a deep plum was black there): a movie palace, stepped plaster, gilt ribs, a marquee with its bulbs
-P, H = 'THEATRE', 9.31
-plum, deep, gilt, black, bulb = m('stucco', 0xb592a6), m('stucco', 0x856a86), m('glass', 0xc29a45), m('paint', 0x1c1a20), m('bulb', 0xffe0a0); cream = m('paint', 0xefe6d0)
-ops = [op(x, 0, 1.9, 2.55) for x in (-3.4, 3.4)] + [op(x, .7, 1.1, 1.65) for x in (-9.4, -7.4, 7.4, 9.4)]
-shell(P, -W / 2, W / 2, H - 1.5, ops, plum)
-for w, h, d in ((13.0, H - 1.0, .1), (9.4, H - .5, .2), (5.6, H, .32)): B(P, w, h - 3.3, d, 0, 3.3 + (h - 3.3) / 2, d / 2, plum if w != 9.4 else deep)
-for i in range(7): B(P, .12, H - 3.6 - abs(i - 3) * .16, .12, -1.8 + i * .6, 3.5 + (H - 3.6 - abs(i - 3) * .16) / 2, .38, gilt)
-for s in (-1, 1):
-    for k in range(4): B(P, .09, 3.9 - k * .28, .1, s * (3.3 + k * .38), 3.4 + (3.9 - k * .28) / 2, .24, gilt)
-    for k in range(3): B(P, 3.2, .1, .06, s * 8.9, 4.6 + k * .9, .03, deep); B(P, 3.2, .04, .07, s * 8.9, 4.68 + k * .9, .035, gilt)
-    cornice(P, *((-W / 2, -6.5) if s < 0 else (6.5, W / 2)), H - 1.55, deep, ((.12, .1), (.1, .18)))
-B(P, W, .55, .05, 0, .28, .02, black)
-B(P, 12.0, .95, 2.1, 0, 3.25, 1.05, black)                                         # the marquee: a black box, white letter boards, rows of bulbs
-B(P, 11.6, .62, .03, 0, 3.27, 2.11, cream); [B(P, .03, .62, 1.8, s * 6.01, 3.27, 1.05, cream) for s in (-1, 1)]
-for y in (2.85, 3.68):
-    for i in range(34): kb.cyl(P, .035, .05, -5.8 + i * 11.6 / 33, y, 2.13, bulb, verts=5, axis='z')
-    B(P, 12.1, .05, .06, 0, y + (.09 if y > 3 else -.09), 2.1, gilt)
-for i in range(9):
-    for j in range(3): kb.cyl(P, .05, .02, -5.2 + i * 1.3, 2.765, .4 + j * .6, bulb, verts=6)
-for o in ops[:2]: trim(P, o, gilt, c=.08, sill=False, bars=(0, 0)); door(P, o['x'], 1.9, 2.15, m('paint', 0x6e2030), gilt, glass=.7)
-for o in ops[2:]: trim(P, o, gilt, c=.07, sill=False, bars=(0, 0)); B(P, .9, 1.4, .012, o['x'], 1.52, -.1, m('paint', (0x2f5d73, 0xa9552f, 0x3b5a3a, 0x7b2f44)[int(o['x'] + 10) % 4])); B(P, .9, .25, .014, o['x'], 1.0, -.098, cream)
-B(P, 1.7, 1.0, .7, 0, .5, .36, m('paint', 0x6e2030)); B(P, 1.6, 1.15, .6, 0, 1.58, .32, GLASS); B(P, 1.8, .24, .8, 0, 2.26, .4, gilt)   # the ticket booth
-for x in (-.85, -.3, .3, .85): B(P, .05, 1.2, .05, x, 1.58, .66, gilt)
-back(P, H - 1.5)
 
 # ---- POST OFFICE: buff brick with stone corners and arched windows
 P, H = 'POST OFFICE', 6.56

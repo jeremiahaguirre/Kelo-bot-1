@@ -1,8 +1,8 @@
 // Kelo-bot-1 — js/lasetfronts.js
-// The backlot's street sets (BUG-732): eight false fronts after real American street fronts, a saloon of weathered boards, a
-// chrome diner, a brick hotel, a general store, a limestone bank, a movie palace, a post office and a bakery (they were flat
+// The backlot's street fronts (BUG-732): five false fronts after real American street fronts, a brick hotel,
+// a general store, a limestone bank, a post office and a bakery; saloon, coffee house and picture palace are film sets, js/lastudiolot.js (they were flat
 // red, blue and green boxes). One Blender model, assets/models/la-kit/setfronts.glb (tools/blender/buildings/la_set_fronts.py),
-// in metres; here they are stood up in their places and joined by what they are made of: six drawings for all eight.
+// in metres; here they are stood up in their places and joined by what they are made of: five drawings for all five.
 
 const LA_SET_KIT = { file: 'assets/models/la-kit/setfronts.glb', parts: null, loading: null };
 // (fetched with the other kits and waited for before the town is built, js/laland.js laKitsReady)
@@ -25,13 +25,12 @@ function laSetFrontsReady() { return Boolean(LA_SET_KIT.parts); }
 
 // The names over the doors, painted on the fronts: [the middle's height, width, height, how far out, all metres; ground, letters, font]. One picture for all
 const LA_SET_SIGNS = {
-  'SALOON': [5.72, 5.4, .74, .07, '#3b2417', '#e9c987', '900 92px Rockwell, Georgia, serif'], 'DINER': [6.35, 1.75, .62, .36, '#a93128', '#fff3d9', 'italic 900 92px Georgia, serif'],
   'HOTEL': [3.42, 4.2, .5, 1.62, '#23342a', '#e8cf8e', '900 92px Georgia, serif'], 'GENERAL STORE': [5.72, 8.6, .8, .07, '#e6dcc2', '#2c4032', '900 84px Rockwell, Georgia, serif'],
-  'BANK': [6.04, 3.2, .5, .57, '#ddd5c3', '#4a4032', '900 88px Georgia, serif'], 'THEATRE': [3.27, 9.4, .58, 2.14, '#f4ecd8', '#1c1a20', '900 96px "Arial Narrow", Arial, sans-serif'],
+  'BANK': [6.04, 3.2, .5, .57, '#ddd5c3', '#4a4032', '900 88px Georgia, serif'],
   'POST OFFICE': [5.25, 6.2, .6, .05, '#d8cfbd', '#27415f', '900 84px Georgia, serif'], 'BAKERY': [3.74, 3.0, .56, .1, '#7a4e2e', '#f6e3b8', 'italic 900 88px Georgia, serif']
 };
 // Beside which door the lamp hangs, metres
-const LA_SET_LAMPS = { 'SALOON': 1.45, 'DINER': .12, 'HOTEL': 1.6, 'GENERAL STORE': 1.4, 'BANK': 1.35, 'THEATRE': 4.75, 'POST OFFICE': 1.45, 'BAKERY': -1.2 };
+const LA_SET_LAMPS = { 'HOTEL': 1.6, 'GENERAL STORE': 1.4, 'BANK': 1.35, 'POST OFFICE': 1.45, 'BAKERY': -1.2 };
 function laSetSconce(W, f, name) { laPolSconce(W, f, laM(LA_SET_LAMPS[name] || 1.5), laM(2.1), name === 'BANK' || name === 'POST OFFICE' ? laM(0.2) : 0.1); }
 
 function laSetSignSheet() {
@@ -49,12 +48,10 @@ function laSetSignSheet() {
 // What they are made of; the colours are on the corners. brick and stucco are LA's own pictures with their mean taken out (js/lamap.js LA_PBR)
 function laSetMaterials(W) {
       const M = laMaterials(), std = (rough, metal, extra) => new THREE.MeshStandardMaterial({ color: 0xffffff, vertexColors: true, roughness: rough, metalness: metal, ...extra });
-      const paint = std(0.72, 0), glass = std(0.12, 0.82, { envMapIntensity: 1.2 }), bulb = std(0.4, 0, { emissive: 0xffffff, emissiveIntensity: 0 });
+      const paint = std(0.72, 0), glass = std(0.12, 0.82, { envMapIntensity: 1.2 });
       if (typeof finishMaterial === 'function') finishMaterial(paint, 'paintedwood');
-      Object.assign(glass.userData, { finish: 'set glass', lookWeather: 'none (glass)' }); Object.assign(paint.userData, { lookWeather: 'none (a set)' }); Object.assign(bulb.userData, { finish: 'lamp', lookWeather: 'none (lamps)' });
-      bulb.onBeforeCompile = sh => { sh.fragmentShader = sh.fragmentShader.replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n\ttotalEmissiveRadiance *= vColor.rgb;'); }; bulb.customProgramCacheKey = () => 'la-set-bulb';
-      (W.nightMats = W.nightMats || []).push({ mat: bulb, on: 1.7, day: 0.12 });
-      return { brick: [M.setBrick, 3], stucco: [M.setStucco, 5], paint: [paint, 1.6], glass: [glass, 3], bulb: [bulb, 1] };
+      Object.assign(glass.userData, { finish: 'set glass', lookWeather: 'none (glass)' }); Object.assign(paint.userData, { lookWeather: 'none (a set)' });
+      return { brick: [M.setBrick, 3], stucco: [M.setStucco, 5], paint: [paint, 1.6], glass: [glass, 3] };
     }
 // Where a front stands out more than a hand from its wall, up to his height: [x from, to, y from, to, how far out], metres, from its own triangles
 function laSetStandsOut(parts) {
@@ -89,7 +86,7 @@ function laSetFronts(W, places) {
           at += p.count;
         }
         const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setAttribute('normal', new THREE.BufferAttribute(nor, 3)); g.setAttribute('color', new THREE.BufferAttribute(col, 3)); g.setAttribute('uv', new THREE.BufferAttribute(uv, 2)); g.setIndex(new THREE.BufferAttribute(ix, 1)); g.userData.worldUVs = tile;
-        const o = new THREE.Mesh(g, mat); o.name = 'la-set-' + what; o.castShadow = what !== 'bulb' && what !== 'glass'; o.receiveShadow = true; o.userData.laKeep = true; o.userData.solidPass = 'its plain wall keeps him out (below)'; G.add(o);
+        const o = new THREE.Mesh(g, mat); o.name = 'la-set-' + what; o.castShadow = what !== 'glass'; o.receiveShadow = true; o.userData.laKeep = true; o.userData.solidPass = 'its plain wall keeps him out (below)'; G.add(o);
       }
       // the names, one picture
       const names = Object.keys(LA_SET_SIGNS), P = [], T = [], N = [], I = [];

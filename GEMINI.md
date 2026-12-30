@@ -308,6 +308,7 @@ Audit (get_session usage, 2026-12-15): almost all cost is cache reads, the whole
 ## 5. Current status
 
 - 2026-12-28 UPDATE 4: Jeremiah approved the look of the rock drill and the quarry shift and of the new blast dust ("Yes" to both; not going live).
+- 2026-12-30 14:00 UTC Camera #19 stopped at fix/camera-out6 295ab83a, NOT READY; Camera #20 STARTED on the same branch (merges 21ab287a and smooth-play4 first).
 - 2026-12-30 13:55 UTC Two mornings (7:00 to 13:00) played on trial 21ab287: 0 let through, 0 page errors, standing free 9 of 179 and 9 of 180 min, one shut way of 6 s (was 222 s), 25 parked vehicles where they stood after a trip to LA. Left: BUG-749 (Daily life #5, next free slot). Round for camera-out4 running.
 - 2026-12-30 13:25 UTC fix/smooth-play4 09cd03ae9 READY 1 (farm median 10 to 13 % quicker than live, not 11 to 17 as first said; LA Low level; frames over 75 ms at the start 1, live 4 to 6; six saves), second in line for join #16 after camera-out4. Left: BUG-677, BUG-747, tables, the Windows app. Visit #1 STARTED on fix/workshop-view (BUG-727).
 - 2026-12-30 13:10 UTC fix/la-surfaces2 f0d6c672 READY 2 (4301 of 4302 affected tests, the one names scripts/cam-cabs.cjs and failed before too; frames level, longest frame on High 37 to 54 ms open). LA surfaces #4 STARTED on fix/la-surfaces3. In a shallow clone affected-tests.mjs finds no base and picks 0: give it the sha.

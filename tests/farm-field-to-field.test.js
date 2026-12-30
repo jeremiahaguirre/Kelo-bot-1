@@ -11,7 +11,7 @@ it('from one field\'s west end to another\'s is along the yard; over a field, or
 });
 it('there he takes the planned way, then the road\'s edge on the fields\' side, 8 m short of where he turns in', async () => {
   const r = JSON.parse(await runInCtx(make(), `(async () => { ${setup} manState = { traj: null }; const v = { id: 't', kind: 'farmtractor' }; state.farm.hitch = { vid: 't', impl: 'drill' }; state.botPos = S; state.riding = 't'; drvRiding = () => ({ v, turnR: 8 });
-    farmToolOn = () => true; const log = []; farmToolRoute = async (me, to) => { log.push('plan'); return Object.assign([P(445, -182)], { out: true }); }; farmFollow = async (v, a) => { state.botPos = { ...a }; log.push('follow'); return true; }; farmDrive = async (v, q) => { log.push(farmLocalOf(q.x, q.z)); return true; };
+    farmToolOn = () => true; farmGuide = async () => ({ G: { cols: 9 }, far: [1, 1], at: () => 0, mid: () => S }); const log = []; farmToolRoute = async (me, to) => { log.push('plan'); return Object.assign([P(445, -182)], { out: true }); }; farmFollow = async (v, a) => { state.botPos = { ...a }; log.push('follow'); return true; }; farmDrive = async (v, q) => { log.push(farmLocalOf(q.x, q.z)); return true; };
     const got = await farmToolDrive(v, N); return JSON.stringify({ log, got, n: farmLocalOf(N.x, N.z).dm }); })()`));
   assert.deepEqual(r.log.slice(0, 2), ['plan', 'follow']); assert.ok(Math.abs(r.log[2].xm - 77.6) < 0.01 && Math.abs(r.log[2].dm - (r.n - 8)) < 0.01, JSON.stringify(r)); assert.equal(r.got, false);
 });

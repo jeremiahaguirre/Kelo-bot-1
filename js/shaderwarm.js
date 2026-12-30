@@ -165,7 +165,7 @@ if (typeof THREE !== 'undefined' && THREE.TextureLoader && THREE.ImageLoader) {
       const it = { texture, image, then: onLoad };
       if (shaderWarmPlaying() && !steadyLightsInTheDark()) shaderWarmArrived.push(it); else shaderWarmHandOver(it, false);
     };
-    shaderWarmUnpack((this.path || '') + url, came, () => files.load(url, came, onProgress, e => { pictureLost.add(texture); if (onError) onError(e); }));
+    shaderWarmUnpack((this.path || '') + url, came, () => pictureAsk(texture, again => files.load(url, came, onProgress, again), onError));
     return texture;
   };
 }

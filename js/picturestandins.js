@@ -110,6 +110,16 @@ function pictureStandIn(texture, url) {
       pictureStandIns.add(texture);
       texture.image = dot; texture.needsUpdate = true;
     }
+// Ask for a file; when it fails, again after a pause, a few times (one lost download left LA's concrete without its picture until the
+// page was loaded anew). After the second failure nobody waits for it any more, but it is still asked for.
+const PICTURE_AGAIN_MS = [1500, 6000, 20000, 60000];
+function pictureAsk(texture, load, onError, tried = 0) {
+      load(e => {
+        if (tried) pictureLost.add(texture);
+        if (tried < PICTURE_AGAIN_MS.length && pictureStandIns.has(texture)) setTimeout(() => pictureAsk(texture, load, onError, tried + 1), PICTURE_AGAIN_MS[tried]);
+        else if (onError) onError(e);
+      });
+    }
 // The real one is here. (its place on the graphics card was made for one point: that goes first)
 function pictureArrived(texture) { if (pictureStandIns.delete(texture)) texture.dispose(); }
 // Those a material still waits for, its own and what its dressing added (known once its shader is made), into `into`

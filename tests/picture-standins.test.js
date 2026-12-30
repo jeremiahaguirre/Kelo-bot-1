@@ -32,10 +32,19 @@ describe('a picture that is not there yet', () => {
     run(`var real = { width: 1024, height: 1024 }, v = t.version; files['${BRICK}'].ok(real);`);
     assert.deepEqual([...run('[t.image === real, t.version > v, gone, then, pictureIsHere(t), pictureOnItsWay(t)]')], [true, true, 1, 1, true, false]);
   });
-  it('keeps the plain colour when it never comes, and nobody waits for it', () => {
+  it('is asked for again when the download fails, and comes then', () => {
     const run = game();
-    run(`var no = 0, t = new THREE.TextureLoader().load('${BRICK}', null, null, () => no++); files['${BRICK}'].no(new Error('404'));`);
-    assert.deepEqual([...run('[Boolean(t.image.colour), pictureIsHere(t), pictureOnItsWay(t), no]')], [true, false, false, 1]);
+    run(`var no = 0, later = []; setTimeout = (f, ms) => { later.push([f, ms]); }; var t = new THREE.TextureLoader().load('${BRICK}', null, null, () => no++), one = files['${BRICK}']; one.no(new Error('reset'));`);
+    assert.deepEqual([...run('[Boolean(t.image.colour), later.length, no, pictureOnItsWay(t)]')], [true, 1, 0, true], 'one failure: still waited for');
+    run(`later.shift()[0](); files['${BRICK}'].ok({ width: 1024 });`);
+    assert.deepEqual([...run('[files[\'' + BRICK + '\'] !== one, pictureIsHere(t), later.length, no]')], [true, true, 0, 0]);
+  });
+  it('keeps the plain colour when it never comes, and nobody waits for it; asked five times, then no more', () => {
+    const run = game();
+    run(`var no = 0, later = []; setTimeout = f => { later.push(f); }; var t = new THREE.TextureLoader().load('${BRICK}', null, null, () => no++); files['${BRICK}'].no(); later.shift()(); files['${BRICK}'].no();`);
+    assert.equal(run('pictureOnItsWay(t)'), false, 'failed twice: nobody waits');
+    run(`var asks = 2; while (later.length) { later.shift()(); asks++; files['${BRICK}'].no(); }`);
+    assert.deepEqual([...run('[asks, no, Boolean(t.image.colour), pictureIsHere(t)]')], [5, 1, true, false]);
   });
 });
 

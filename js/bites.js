@@ -68,5 +68,23 @@ async function eatOutMeal(name) {
       if (F.fist) g.userData.fist = { at: F.fist.slice(), thick: F.thick, tilt: F.tilt };
       return biteShow(g, 0);
     }
-// Where the end he bites is now, in the world
-function eatOutTip(o, out) { const F = o.userData.eatOut, t = F.tips[Math.min(F.tips.length - 1, o.userData.bite || 0)]; return o.localToWorld(F.up[0] ? out.set(t, F.up[1], 0) : out.set(0, t, 0)); }
+// Where the end he bites is, in the world: from his palm as it is at this moment. (Asked for while his arms are being worked out, they are still in the pose
+// before, and what he holds where it was drawn last: taken from there his fist was sent 15 cm too low, and the last bites ended up to 26 cm from his mouth.)
+// drawn: where it is drawn, for the checks
+const _biteQ = new THREE.Quaternion(), _biteP = new THREE.Vector3(), _biteM = new THREE.Vector3(), biteOff = { o: null, v: new THREE.Vector3() };
+// (his head leans to it only after his arm has been sent: what is still between the two as they are drawn, near his mouth, is made up over the next moments. In his own frame)
+if (typeof keloEveryFrame === 'function') keloEveryFrame(() => {
+      const o = typeof carriedObject !== 'undefined' ? carriedObject : null, B = biteOff; if (!o || !o.userData.eatOut || !o.userData.eatOut.tips || typeof keloMouth === 'undefined' || !keloMouth) { B.o = null; return; }
+      const dt = Math.min(0.1, keloAnim.dt || 0); if (B.o !== o) { B.o = o; B.v.set(0, 0, 0); }
+      const a = keloGroup.rotation.y; keloMouth.getWorldPosition(_biteM); _biteM.x += Math.sin(a) * 0.05; _biteM.z += Math.cos(a) * 0.05; _biteM.sub(eatOutTip(o, _biteP, true).clone());
+      if (_biteM.length() < 0.5) B.v.addScaledVector(_biteM.applyQuaternion(keloGroup.getWorldQuaternion(_biteQ).invert()), 1 - Math.exp(-3 * dt)).clampLength(0, 0.4);
+    });
+function eatOutTip(o, out, drawn = false) {
+      const F = o.userData.eatOut, G = o.userData.fist, t = F.tips[Math.min(F.tips.length - 1, o.userData.bite || 0)];
+      if (F.up[0]) out.set(t, F.up[1], 0); else out.set(0, t, 0);
+      if (drawn || !G || o.parent !== keloGroup) return o.localToWorld(out);
+      const at = G.now || G.at; out.x -= at[0]; out.y -= at[1]; out.z -= at[2];
+      out.multiplyScalar(o.scale.x * keloGroup.scale.x).applyQuaternion(o.quaternion).applyQuaternion(keloGroup.getWorldQuaternion(_biteQ));
+      if (biteOff.o === o) out.sub(_biteP.copy(biteOff.v).applyQuaternion(_biteQ));
+      return out.add(keloRightHand.localToWorld(_biteP.set(0, -KELO_PALM, 0)));
+    }

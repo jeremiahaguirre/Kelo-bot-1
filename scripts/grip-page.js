@@ -6,7 +6,7 @@
   const shoot = (q, what) => { if (window.__lookAt) window.__lookAt(`${q.name}: ${what} [${String(state.moodTitle || '-').slice(0, 40)}]`, q.s); };
   // (at a table: how near the end of what he eats, or the piece in his fingers, comes to his mouth, bite by bite, and a picture of it there)
   const eats = window.__eats = []; let low = null; const tick = dt => {
-    if (/^Eating/.test(state.moodTitle || '')) { const f = carriedObject && carriedObject.userData.eatOut && carriedObject.userData.eatOut.tips ? carriedObject : null, pc = scene.getObjectByName('la-bite'), a = f ? eatOutTip(f, V()) : pc && pc.visible ? pc.getWorldPosition(V()) : null;
+    if (/^Eating/.test(state.moodTitle || '')) { const f = carriedObject && carriedObject.userData.eatOut && carriedObject.userData.eatOut.tips ? carriedObject : null, pc = scene.getObjectByName('la-bite'), a = f ? eatOutTip(f, V(), true) : pc && pc.visible ? pc.getWorldPosition(V()) : null;
       if (a) { const d = +(a.distanceTo(keloMouth.getWorldPosition(V())) / 1.6 * 100).toFixed(0); if (low === null || d < low.d) low = { d, shot: false }; else if (d > low.d + 1 && !low.shot && low.d < 40) { low.shot = true; eats.push(low.d); if (window.__lookAt && eats.length % 6 === 2) window.__lookAt('Eating, at his mouth, nearest ' + low.d + ' cm', C.now / 1000); } if (d > low.d + 15) low = null; } }
     const o = (typeof carriedObject !== 'undefined' ? carriedObject : undefined) || null, H = keloHand, st = !o && H.stows.length ? H.stows[H.stows.length - 1].obj : null;
     if (cur && o !== cur.o && !(st === cur.o || H.down && H.down.obj === cur.o || H.pack && H.pack.obj === cur.o)) { S.push(cur.q); cur = null; }

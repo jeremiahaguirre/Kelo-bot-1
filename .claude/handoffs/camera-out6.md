@@ -1,3 +1,29 @@
+# Camera #20 (2026-12-30), on fix/camera-out6. READ FIRST. NOT READY. Game code 4840226f (after it only a test and notes)
+In it: trial/update4c 21ab287a and fix/smooth-play4 09cd03ae9. Affected tests, build:web, smoke, live's six saves, full npm test: NOT run on this code. Run: tests/follow*.test.js 93 of 93, explore-arm-kept 5 of 5, follow-whole-vehicle 9 of 9, build:site.
+
+## Done
+- On foot, farm yard, High (cost.cjs, 5 rounds in turns, before the forklift's changes): camera 0.242 ms, live 0.195 (0.316 before): NOT quite live's. Worst frames 1.9, live 16. Whole frame 12.57, live 12.42; draws about 435, live 400 to 473. The "930 draws" were in part cost.cjs's own fault: its clock ran ahead while the other builds had their turn, so nothing was joined (cured). Camera #19's whole-frame numbers carry that fault.
+  js/explore.js: a big group is walked by its parts (exploreArmParts), near ones every 3 s, far ones every 30 s; list on foot at home once a second. js/followcam.js: things asked for their place every 6th or 12th frame; room checks only near a room; fades ask what is near the line.
+- LA in a Kuber (cost.cjs --only kuber): camera 0.365 ms; live 0.67 and 0.46 in the only two spells it followed him. The rides went to different places: a rough comparison, no more.
+- Forklift inside the Workshop: the whole-vehicle view NEVER worked there (his clip is 'drive', fcamSits asks for 'sit'). Cured (fcamAtWheel); indoors it fills more of the picture and goes no steeper than 0.36 over the usual, else one saw only its roof. The on-foot room rules let go at the wheel (it hung at 2.8 u for 8 s). Looked at: whole and from behind in nearly all pictures; by the strict corners 73 % (76 in the open), 13 pumps, drawn in at the doorways (nearest 3.3 u). Live there: no numbers, boxwatch.js gave none, not looked into.
+- At work, one run each (ride.sh part:<name>): combine harvesting (fieldharvest) 100 %, 0 pumps; 55 hp loader tractor hitching and pulling the hay wagon (jobhaulround) 96.9 % in the open, cut for about 3 s as the wagon is hitched. It had not yet lifted a bale.
+
+## The table: camera-out6/table-4840226f.txt (24 vehicles, live beside new)
+- UNDER 98 % in the open: mixer 94.7, 180 hp tractor 97.4, grain truck 97.5. Live is 0 for mixer and grain truck, but 100 for the TRACTOR: there we are worse.
+- Pumps away from climbing: grain truck 2 against live's 1: more than live. All others the same or fewer. Counting those round climbing in and out we have more on several (mixer 3 to 1, tandem roller 3 to 0, grain truck 3 to 1, combine 3 to 2, tractor 2 to 0).
+- No new numbers: grader, screening plant (the --home 1 run of new did only the low-loader, 100 %, then time was up after 904 s; live did all three in 167 s. WHY is not known: look first whether the low-loader's way home hangs). Crusher: live stood still.
+
+## Left
+1. Why that run took so long; grader and screening plant; the three under 98; the grain truck's pumps.
+2. At work, live beside new: dig.js, pave.js, bulldozer (part joblandclear pushes trees; m11 does not push), loader lifting bales, crane. The cranes I found (js/weldcrane.js, js/planetrip.js) are overhead ones he works by remote ON FOOT; no crane to sit in was found, so "on foot unchanged" applies. Say so to the coordinator.
+3. Airplane's trailer trip, balloon, trailers (v8, v9, v11, v12). Train running in at home, getting off.
+4. working-sheet.jpg: NOT made. Then the checks named at the top. Points 3 and 4 of the old task: nothing done.
+5. Camera on foot 0.05 ms over live: what is left is in fcamOpenSide / fcamFill / fcamWayRound, which live does not have.
+
+## Tools
+cost.cjs new: --settle s, --count 1 (calls a frame, what moved, what was walked), --prof 1 (each function with all under it), --only kuber. boxwatch.js knows the forklift inside. ride.sh needs S exported. Two drive.cjs at once: about 9 min for all vehicles.
+
+# Below: Camera #19, older
 # Camera #19 (2026-12-30), on fix/camera-out6 (from fix/camera-out5 74c7ae16; trial/update4c e2d81eb is in it, the newer 21ab287a is NOT). READ FIRST. NOT READY: see "Left"
 Full npm test NOT run.
 

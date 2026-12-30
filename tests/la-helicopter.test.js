@@ -94,3 +94,16 @@ describe('its tours over LA', () => {
   });
   it('not the same tour each time, and the one he is asked for', () => { const L = { heliSeen: ['beach', 'hills', 'studio'] }; assert.equal(T.laHeliNext(L), 'downtown'); assert.equal(T.laHeliNext(L, 'beach'), 'beach'); assert.ok(T.laHeliNext({}, null, () => 0)); });
 });
+
+describe('whose it is, and when he flies', () => {
+  const make = o => new Function('o', `const THREE = { Vector3: class {}, Quaternion: class {}, Euler: class {} }, LA_BUILDERS = [], state = o.state, laTrip = {}, laWorld = o.world; let rainShown = o.rain || 0, asked = null; const laLifeNow = {};
+    const laPenthouseOwned = () => o.owned, worldNow = () => ({ hour: o.hour }), laState = () => ({}), laErrandWhere = () => o.where, laErrand = id => (asked = id), laDoingNow = () => "I'm at the pier.", laM = v => v * 1.6;
+    ${js('lahelitour.js')}\n${js('lahelitrip.js')}\nreturn { w: () => laHeliWeight(laWorld), ask: laHeliAsk, ride: laHeliRide, asked: () => asked, meant: () => laLifeNow.meant };`)({ state: { health: 90 }, hour: 14, where: 'now', owned: true, world: { heli: {}, penthouse: { padWay: () => [] } }, ...o });
+  it('only with the penthouse his, with a way up, dry, and not in the small hours', () => {
+    assert.ok(make({}).w() > 0); for (const o of [{ owned: false }, { hour: 3 }, { rain: 0.5 }, { world: { heli: {}, penthouse: {} } }, { world: { penthouse: { padWay() {} } } }, { state: { health: 20 } }]) assert.equal(make(o).w(), 0, JSON.stringify(o));
+  });
+  it('the chat: not his yet, at home not this one, and the tour he is asked for', () => {
+    assert.match(make({ owned: false }).ask('fly your helicopter').reply, /isn't mine yet/); assert.equal(make({ where: 'away' }).ask('fly your helicopter'), null); assert.match(make({ rain: 1 }).ask('fly your helicopter').reply, /rain/);
+    const m = make({}), a = m.ask('take your helicopter over the hills'); assert.match(a.reply, /the hills/); a.run(); assert.equal(m.ride.asked, 'hills'); assert.equal(m.asked(), 'penthouse'); assert.equal(m.meant(), 'downtown:helicopter'); assert.equal(m.w(), 20);
+  });
+});

@@ -1,4 +1,14 @@
-# fix/daily-life (Daily life #1, #2): his whole day
+# fix/daily-life (Daily life #1, #2, #3): his whole day
+## READY B (Daily life #3, 2026-12-30): game code c178459 (trial/update4c f4a9931 in); after it only scripts and notes
+Gates on c178459: affected tests 589 of 589 files (base f4a9931), both builds, smoke 0 errors, live's six old saves nothing lost, 0 page errors, 11 of 11 machines clear. Town, script time a frame beside trial, both ways round: High +1.0 % (+/- 1.3) and +1.7 % (+/- 3.4), Low -0.9 % (+/- 1.5) and -1.0 % (+/- 1.1). Full npm test NOT run.
+CORRECTION: every "0 things held that no step names" below, and in the two short plays, proves nothing: held-page.js was blind (Hands #6). The repaired file is in since the commit after c178459.
+- Mail (played: 9 pieces with a crate on the pad: one trip takes 8, no walk for the papers alone, they come once the pad is free). Cause READ in the code and reproduced as its parts, NOT seen in b7a itself (its log is gone): papers of a board line machine were taken first, could not be opened while something stood on the pad, and that ended the trip. Now js/postoffice.js mailCanTake / mailToTake: he goes only for what he can take, takes all of it (three a trip before), what will not open rests an hour of his day. Also: the list of a kit in the post was thrown out after 12 newer letters and the kit could never be opened (js/agent.js); a kit already orphaned so in an old save stays shut.
+- Survey kit (played, two stretches): lies by the line between stretches (js/roadworks.js rwKeepsOut), comes in when staking is over, waits, or from 21:00; laid beside the end of the stretch, not at the far end of the runway (600 u and back each time).
+- One plan (tested, NOT seen in play): state.workshop.plan, js/machines.js wsPlanOpen; js/paintstudio.js paintFromHobby. Printing and shop maker had one plan already (read).
+- LA (tested, NOT played): js/lalife.js laFresh, state.la.last: three hours rest, seldom the same day, no food over 75; no sleep in the penthouse before noon unless tired; tackle shop lines, cruiser words. From section B of fix/la-days finds.md; LA days #1 cures the rest there.
+- Two short plays, answered (cs7-sum.txt 7:00 to 9:56, csf-sum.txt 7:00 to 9:46): mail 5 of 5 ok, 16 answers, 0 not taken, no pastime twice within 3 h, stale cards 3 s and 0 s, 0 page errors. The welding card reads "Planning to weld a geodesic arch (needs to read up on it)".
+Next: whole days unanswered ours (running), live the same, table; the week; an LA day; READY C. Setup: live's build from origin/main, trial-update4c/round.sh for the gates; OUT=<scratch> bash daily-life/day.sh <site> <name> <seed> 30000 (seed 23: DAY=110 FARM=farm-year-110.json).
+
 **READY A = 5aaa30f** (cf926ed + trial/update4c adfa68c81), reported to the coordinator 2026-12-29: two mornings played (7:00 to 10:06, seeds 7 and 23), affected tests 682 files passed, bundle-load and guard-names 6/6, both builds, smoke 0 errors. Not run for A: live's old saves, frame times, a whole day.
 
 ## Daily life #2: written after A, played only as said here

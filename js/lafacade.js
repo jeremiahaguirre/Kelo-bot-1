@@ -86,6 +86,8 @@ function laFacadeMaterial(W, { glass = 0x8c979c, panel = 0x4d5960, through = 0.6
           .replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\n\tnormal = normalize( normal + mat3( viewMatrix ) * facTilt );')
           // (the moon is a pale spot in a pane, no lamp)
           .replace('#include <lights_fragment_end>', '#include <lights_fragment_end>\n\treflectedLight.directSpecular = min( reflectedLight.directSpecular, vec3( mix( 5.0, 0.0, min( 1.0, emissive.r * 1.1 ) ) ) );')
+          // (the sky's picture has its sun where the picture was taken, not where LA's stands: mirrored, it burnt a white spot into Tower A's panes, seen from the penthouse's pool at noon; brighter than the sky now is, it counts for little)
+          .replace('#include <lights_fragment_maps>', '#include <lights_fragment_maps>\n\t{ float facTop = 0.9 * max( facSky.r, max( facSky.g, facSky.b ) ), facIs = max( radiance.r, max( radiance.g, radiance.b ) ); if ( facIs > facTop ) radiance *= ( facTop + ( facIs - facTop ) * 0.03 ) / facIs; }')
           .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n\ttotalEmissiveRadiance = facGlow;');
       };
       mat.customProgramCacheKey = () => 'la-facade';

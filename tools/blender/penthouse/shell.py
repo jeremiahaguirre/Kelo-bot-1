@@ -52,6 +52,7 @@ SX0, SX1, SZ0, SZ1 = -7.5, -4.9, 16.0, 18.6
 slab(B, SX0 - .15, SX1, -1.6, -.95, SZ0 - .2, SZ1 + .3, 'concrete'); slab(B, SX0, SX1, -.95, -.93, SZ0, SZ1, 'pooltile')
 for a in ((SX0 - .15, SX0, SZ0 - .2, SZ1 + .15), (SX0, SX1, SZ1, SZ1 + .15)): slab(B, a[0], a[1], -.95, 0, a[2], a[3], 'acrylic')
 slab(B, SX0, SX1, -.95, 0, SZ0 - .2, SZ0, 'concrete')
+slab(B, SX0 - .15, W1 - .02, -1.58, -.05, Z1 - .02, Z1, 'pooltile')                  # (the pool's end wall where the spa stands behind it: tiled, or its bare concrete is seen through the clear wall)
 for a in ((SX0, SX0 + .4, SZ0, SZ1), (SX1 - .4, SX1, SZ0, SZ1), (SX0 + .4, SX1 - .4, SZ1 - .4, SZ1)): slab(B, a[0], a[1], -.93, -.5, a[2], a[3], 'pooltile')
 for a in ((SX0 - .2, SX0 + .06, SZ0, SZ1 + .2), (SX0 + .06, WX, SZ1 - .06, SZ1 + .2), (SX1 - .06, WX, SZ0, SZ1 - .06)): slab(B, a[0], a[1], 0, .05, a[2], a[3], 'travertine')
 for i in range(3): slab(B, SX1 - .3 * (i + 1), SX1 - .3 * i, -.93, -.25 - .23 * i, 16.75, 17.75, 'pooltile')          # its steps, four risers of about 0.23, and their rail

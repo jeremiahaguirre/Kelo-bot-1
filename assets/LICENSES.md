@@ -79,7 +79,7 @@ the game gives them its own drawn finishes when they load (js/buildingmodels.js)
 | `textures/blender/la_scrub_leaves.webp` | the sprigs on their leaf cards: sage, buckwheat, live oak (`tools/blender/nature/la_scrub_leaves.py`) | CC0 1.0 (original work) |
 | `models/la-kit/setfronts.glb` | The backlot's street sets: saloon, diner, hotel, general store, bank, theatre, post office, bakery (`tools/blender/buildings/la_set_fronts.py`) | CC0 1.0 (original work) |
 | `models/la-kit/scrub.glb` | LA's dry land: sage, buckwheat, wild oats, live oak, granite (`tools/blender/nature/la_scrub.py`) | CC0 1.0 (original work) |
-| `textures/blender/travertine_*`, `sedum_*` | Honed travertine and a planted sedum roof (`tools/blender/penthouse/textures.py`) | CC0 1.0 (original work) |
+| `textures/blender/travertine_*`, `sedum_*`, `viola_*`, `arabescato_*`, `venetian_*` | Honed travertine, a planted sedum roof, two marbles and Venetian plaster (`tools/blender/penthouse/textures.py`) | CC0 1.0 (original work) |
 | `models/la-penthouse/shell.glb`, `terrace.glb`, `salon.glb` | The LA penthouse after sheet A-401: shell, terrace furniture and pots, the great room (`tools/blender/penthouse/shell.py`, `terrace.py`, `salon.py`) | CC0 1.0 (original work) |
 | `models/buildings/mine-portal.glb` | The old mine portal in the quarry | CC0 1.0 (original work) |
 | `models/buildings/gold-vein.glb` | The gold vein in the north-west foothills (`tools/blender/buildings/gold_vein.py`) | CC0 1.0 (original work) |

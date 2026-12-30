@@ -6,6 +6,7 @@
 
 // The pictures' own averages (made by scripts/picture-means.py; the see-through ones are not in it: nothing until they are there)
 const PICTURE_MEANS = {
+  'blender/arabescato_diff_1k.webp': 0xdfdfdf,
   'blender/cast_concrete_diff_1k.webp': 0xa09e9a,
   'blender/cast_concrete_nor_gl_1k.webp': 0x8080fd,
   'blender/cast_concrete_rough_1k.webp': 0xacacac,
@@ -14,8 +15,11 @@ const PICTURE_MEANS = {
   'blender/precast_panel_rough_1k.webp': 0xadadad,
   'blender/sedum_diff_1k.webp': 0x5f6634,
   'blender/sedum_nor_gl_1k.webp': 0x7f7fda,
-  'blender/travertine_diff_1k.webp': 0xd0c3ac,
-  'blender/travertine_nor_gl_1k.webp': 0x807fff,
+  'blender/travertine_diff_1k.webp': 0xd0c2ab,
+  'blender/travertine_nor_gl_1k.webp': 0x807ffe,
+  'blender/venetian_diff_1k.webp': 0xe9e4da,
+  'blender/venetian_nor_gl_1k.webp': 0x7f7ffe,
+  'blender/viola_diff_1k.webp': 0xe6e2df,
   'cc0/beige_wall_001_diff_1k.webp': 0x9e8d78,
   'cc0/beige_wall_001_nor_gl_1k.webp': 0x8080fd,
   'cc0/beige_wall_001_rough_1k.webp': 0x9e9e9e,

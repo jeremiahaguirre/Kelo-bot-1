@@ -30,21 +30,15 @@ function laPhXZ(px, pz) { return { x: LA_PH_AT.x + laM(px), z: LA_PH_AT.z + laM(
 // The inside as the room view and the lens know it (world)
 function laPhViewBox(y) { const a = laPhXZ(0, 0), b = laPhXZ(30, 22.1); return laViewBox(a.x, b.x, a.z, b.z, y, y + laM(7.2)); }
 
-// The marbles: one slab 2.6 x 7.2 m, its veins mirrored in the middle (book-matched) by the picture's mirrored repeat; and two paintings
+// The marbles: slabs 1.3 x 3.6 m, their veins mirrored in the chimney's middle and half way up (book-matched) by the picture's mirrored repeat; and two paintings
 function laPhPicture(w, h, draw) {
       const c = document.createElement('canvas'); c.width = w; c.height = h; draw(c.getContext('2d'));
       const t = new THREE.CanvasTexture(c); t.anisotropy = 8; if (typeof keloPictureTexture === 'function') keloPictureTexture(t); return t;
     }
-function laPhMarble(kind) {
-      const V = kind === 'viola', S = 1024, t = laPhPicture(S, S, x => {
-        let s = V ? 91 : 37; const r = () => (s = (s * 16807) % 2147483647) / 2147483647;
-        x.fillStyle = V ? '#efece7' : '#eeeeec'; x.fillRect(0, 0, S, S);
-        for (let i = 0; i < 60; i++) { const g = x.createRadialGradient(0, 0, 0, 0, 0, 1); g.addColorStop(0, V ? 'rgba(205,196,190,.22)' : 'rgba(190,193,198,.2)'); g.addColorStop(1, 'rgba(255,255,255,0)'); x.save(); x.translate(r() * S, r() * S); x.rotate(-0.8); x.scale(60 + r() * 180, 20 + r() * 70); x.fillStyle = g; x.fillRect(-1, -1, 2, 2); x.restore(); }
-        const vein = (px, py, a, w, col, len) => { x.strokeStyle = col; x.lineJoin = 'round'; for (let i = 0; i < len; i++) { const nx = px + Math.cos(a) * 16, ny = py + Math.sin(a) * 16; x.lineWidth = w * (0.5 + r()); x.beginPath(); x.moveTo(px, py); x.lineTo(nx, ny); x.stroke(); px = nx; py = ny; a += (r() - 0.5) * 0.3; if (w > 1.5 && r() < 0.05) vein(px, py, a + (r() < 0.5 ? 0.7 : -0.7), w * 0.5, col, len >> 1); } };
-        for (let i = 0; i < (V ? 9 : 14); i++) { const px = r() * S, py = r() * S, a = -1.05 + (r() - 0.5) * 0.5; if (V) { vein(px, py, a, 11, 'rgba(178,160,150,.16)', 110); vein(px, py, a, 3.4, 'rgba(122,88,82,.55)', 110); } else vein(px, py, a, 2.2, 'rgba(110,114,120,.5)', 44); }
-      });
-      t.wrapS = t.wrapT = THREE.MirroredRepeatWrapping; t.offset.x = -((((4.55 - 13) / 2.6) % 1) + 1) % 1;   // (the slabs meet in the chimney's middle)
-      const m = new THREE.MeshStandardMaterial({ color: 0xffffff, map: t, roughness: V ? 0.22 : 0.42, metalness: 0 }); Object.assign(m.userData, { finish: 'marble', keepLook: true, lookWeather: 'none (indoors)', laTile: 2.6 * LA_U }); return m;
+function laPhMarble(kind) {   // (tools/blender/penthouse/textures.py marble)
+      const V = kind === 'viola', wide = V ? 3.6 : 2.6, m = laPhPhoto(kind, wide, { roughness: V ? 0.16 : 0.4 }, 'marble');
+      if (V) m.map.offset.x = -(((LA_PH_AT.x / LA_U + 4.55) / wide % 1) + 1) % 1;   // (the slabs meet in the chimney's middle, and again 3.6 m up)
+      return m;
     }
 function laPhArt(k) {
       const t = laPhPicture(256, 400, x => {
@@ -56,6 +50,7 @@ function laPhArt(k) {
       const m = new THREE.MeshStandardMaterial({ map: t, roughness: 0.8 }); Object.assign(m.userData, { finish: 'painting', keepLook: true, lookWeather: 'none (indoors)', laTile: 0 }); return m;
     }
 
+const LA_PH_INDOORS = ['plaster', 'viola', 'arabescato', 'walnut', 'tread', 'oakfront', 'curtain', 'rugleaf', 'art1', 'art2', 'paint', 'books', 'piano', 'zinc', 'spandrel', 'potgrey', 'palmleaf'];
 function laPhMaterials(W) {
       if (W.phMats) return W.phMats;
       const K = ltrKit(W), M = laMaterials(), o = laPhXZ(0, 0);
@@ -71,46 +66,53 @@ function laPhMaterials(W) {
       const poollamp = laPolNightMat(W, { color: 0xe8f6ff, emissive: 0xbfe6ff, on: 0.9, day: 0.05, roughness: 0.3 });
       const warm = m => laPhWarm(W, m), cloth = (key, color) => { const m = surfaceDress(new THREE.MeshStandardMaterial({ color }), key); m.userData.laTile = SURFACES[key].tile * LA_U; m.userData.keepLook = true; m.userData.finish = key; return warm(m); };   // (what stands by a fire: lit by it, js/lapenthouselook.js)
       const stone = opts => warm(laFloor('travertine', { own: true, ...opts }, o.x, o.z));
-      return (W.phMats = {
+      const own = (key, color) => laFrMat(W, key, color, { name: 'la-ph' });   // (its own, not the other rooms': a look of its own is put on it)
+      const mats = W.phMats = {
         poollamp, pooltile: laPhMosaic(W), lava: warm(std(0x1d1b1a, null, 0, { roughness: 0.95 })),
-        plaster: laFrMat(W, 'evenplaster', 0xefe9dc), gravel: laFloor('gravel', { color: 0xa39d92 }, o.x, o.z), glass: K.glass, steel: K.steel, black: K.black, soil: K.soil, downlight: K.downlight, acrylic, water: laPhWater(W), padlight,
-        concrete: laFloor('castforms', { color: 0xbdb9ae }, o.x, o.z), oak: warm(laFloor('herringbone', { turn: 45, own: true }, o.x, o.z)), paving: stone({ color: 0xdfd3bd, size: [0.9, 0.9], joint: 0.004, rough: 0.68 }),
-        travertine: stone({ color: 0xd9c9aa, size: [1.2, 0.6] }), deck: laDeckMaterial(false),
-        zinc: std(0x59626a, 'painted', 0, { roughness: 0.45, metalness: 0.6 }), bronze: std(0x80603c, 'brass', 0, { roughness: 0.4, metalness: 0.8 }),
-        spandrel: std(0x3f4f4a, 'painted', 0, { roughness: 0.3, metalness: 0.4 }), cushion: cloth('canvas', 0xe4dccd), rustpillow: cloth('canvas', 0xb9682f),
-        paint: std(0xffffff, null, 0, { vertexColors: true, roughness: 0.7 }), walnut: laFrMat(W, 'darkwood', 0x6a4429), tread: laFrMat(W, 'oak', 0xc9a878), oakfront: laFrMat(W, 'oak', 0xb98f5e),
-        linen: cloth('canvas', 0xe6dfd2), cognac: cloth('leather', 0xb0602f), curtain: laFrMat(W, 'canvas', 0xd9cdb8), rug: cloth('wool', 0xd5c8b0), rugleaf: laFrMat(W, 'wool', 0xd9c9a8),
-        viola: warm(laPhMarble('viola')), arabescato: laPhMarble('arabescato'), art1: laPhArt(1), art2: laPhArt(2), brass: K.brass, bulb: K.bulb, shade: K.shade,
+        plaster: own('venetian', 0xefe9dc), gravel: laFloor('gravel', { color: 0xa39d92 }, o.x, o.z), glass: K.glass, steel: K.steel, black: K.black, soil: K.soil, downlight: K.downlight, acrylic, water: laPhWater(W), padlight,
+        concrete: laPhTies(W, laFloor('castforms', { color: 0xbdb9ae, own: true }, o.x, o.z)), books: laPhBooks(W), oak: warm(laFloor('herringbone', { turn: 45, own: true, color: 0xb08d63 }, o.x, o.z)), paving: stone({ color: 0xdfd3bd, size: [0.9, 0.9], joint: 0.005, tint: 0.16, contrast: 0.75, rough: 0.68 }),
+        travertine: stone({ color: 0xd9c9aa, size: [1.2, 0.6], tint: 0.12, contrast: 0.85 }), deck: laDeckMaterial(false),
+        zinc: std(0x59626a, 'painted', 0, { roughness: 0.45, metalness: 0.6 }), bronze: warm(std(0x80603c, 'brass', 0, { roughness: 0.4, metalness: 0.8 })),
+        spandrel: std(0x3f4f4a, 'painted', 0, { roughness: 0.3, metalness: 0.4 }), cushion: cloth('canvas', 0xe4dccd), rustpillow: cloth('canvas', 0xa86a42),
+        paint: std(0xffffff, null, 0, { vertexColors: true, roughness: 0.7 }), walnut: own('darkwood', 0x6a4429), tread: own('oak', 0xc9a878), oakfront: own('oak', 0xb98f5e),
+        linen: cloth('canvas', 0xe6dfd2), cognac: cloth('leather', 0x94603c), curtain: own('canvas', 0xd9cdb8), rug: cloth('wool', 0xd5c8b0), rugleaf: own('wool', 0xd9c9a8),
+        viola: laPhMarble('viola'), arabescato: laPhMarble('arabescato'), art1: laPhArt(1), art2: laPhArt(2), brass: K.brass, bulb: K.bulb, shade: K.shade,
         piano: std(0x100e0c, 'painted', 0, { roughness: 0.08, metalness: 0.1 }), greyglass: K.bottleClear, leafglass: std(0x7ea27a, null, 0, { roughness: 0.08, transparent: true, opacity: 0.6 }),
         sheer: std(0xf1ece2, null, 0, { roughness: 0.95, transparent: true, opacity: 0.55, depthWrite: false }),
-        teak: laFrMat(W, 'oak', 0x9a6b43), wicker: laFrMat(W, 'wicker', 0xa8763f), rust: laFrMat(W, 'leather', 0xb0592c), pot: laFrMat(W, 'terracotta', 0xcfc4b2), potgrey: laFrMat(W, 'terracotta', 0x9a9a98),
+        teak: laFrMat(W, 'oak', 0x9a6b43), wicker: laFrMat(W, 'wicker', 0xa8763f), rust: laFrMat(W, 'leather', 0xb0592c), pot: laFrMat(W, 'terracotta', 0xcfc4b2), potgrey: own('terracotta', 0x9a9a98),
         agave: std(0x6b8a5a, 'leaf', 0, { roughness: 0.75 }), palmleaf: std(0x587a3a, 'leaf', 0, { roughness: 0.75 }), bark: std(0x7a6248, 'bark', 0.4, { roughness: 0.95 }),
         log: std(0x4b3626, 'bark', 0.5, { roughness: 0.95 }), sedum: laFloor('sedum', {}, o.x, o.z), net: std(0xb9c4c8, null, 0, { transparent: true, opacity: 0.4, side: THREE.DoubleSide, depthWrite: false }),
         padwhite: laFloor('cast', { color: 0xcfccc3 }, o.x, o.z), padred: std(0xb53a26, 'painted', 0, { roughness: 0.85 }), padyellow: std(0xd2ab34, 'painted', 0, { roughness: 0.85 })
-      });
+      };
+      // (what stands indoors: lit by the day through the glass and by the hearth; not twice)
+      for (const k of LA_PH_INDOORS) if (!/\|ph-warm$/.test(mats[k].customProgramCacheKey())) warm(mats[k]);
+      mats.roofglass = laPhRoofGlass(W, K.glass);
+      return mats;
     }
 // Things of one even colour (their colours: tools/blender/penthouse/plib.py)
-const LA_PH_PAINT = { bookred: 0x7a2a22, bookblue: 0x2c3f5e, bookgreen: 0x33513a, booktan: 0x8a5e36, bookgrey: 0x4a4a4c, bookcream: 0xcdbb98, ivory: 0xf1ecdf, sage: 0x8c9176, sagepillow: 0x7d8560, linenpillow: 0xe2c9ae, rugline: 0x8f7d5e, bottle: 0x23402c };
+const LA_PH_PAINT = { bookred: 0x94382c, bookblue: 0x43608c, bookgreen: 0x4a7150, booktan: 0x8a5e36, bookgrey: 0x706e6e, bookcream: 0xcdbb98, ivory: 0xf1ecdf, sage: 0x8c9176, sagepillow: 0x7d8560, linenpillow: 0xe2c9ae, rugline: 0x8f7d5e, bottle: 0x23402c };
+// (thin floors and rugs throw none: 2 cm thick, their own undersides lay as ripples on them in the sun; the slab under them does)
 // One node of the model as a group (LA-local, y from the main floor), its texture laid out at real size
-const LA_PH_NO_SHADOW = /^(glass|acrylic|water|lava|net|downlight|padlight|gravel|sedum|soil|padred|padwhite|padyellow)$/;
+const LA_PH_NO_SHADOW = /^(oak|paving|rug|rugleaf|glass|acrylic|water|lava|net|downlight|padlight|gravel|sedum|soil|padred|padwhite|padyellow)$/;
 function laPhNode(W, parent, name, off = null) {
-      const mats = laPhMaterials(W), g = new THREE.Group(), U = LA_U, o0 = off || { x: 0, z: 0 }, painted = []; g.name = 'la-ph-' + name;
+      const mats = laPhMaterials(W), g = new THREE.Group(), U = LA_U, o0 = off || { x: 0, z: 0 }, painted = { paint: [], books: [] }; g.name = 'la-ph-' + name;
       const at = new THREE.Matrix4().set(U, 0, 0, LA_PH_AT.x - o0.x, 0, U, 0, 0, 0, 0, U, LA_PH_AT.z - o0.z, 0, 0, 0, 1), m = new THREE.Matrix4();
       for (const q of LA_PH_KIT.parts[name] || []) {
-        const mat = mats[q.what] || (LA_PH_PAINT[q.what] ? mats.paint : mats.plaster), geo = q.geo.clone();
+        const mat = (name === 'roof' && q.what === 'glass' ? mats.roofglass : mats[q.what]) || (LA_PH_PAINT[q.what] ? mats.paint : mats.plaster), geo = q.geo.clone();
         geo.applyMatrix4(m.multiplyMatrices(at, q.at));
         const n = geo.attributes.normal; for (let i = 0; i < n.count; i++) { const l = Math.hypot(n.getX(i), n.getY(i), n.getZ(i)) || 1; n.setXYZ(i, n.getX(i) / l, n.getY(i) / l, n.getZ(i) / l); }
         if (mat.userData.laTile) laTileUVs(geo, geo.attributes.position, geo.attributes.normal, mat.userData.laTile);
-        if (mat === mats.paint) { const c = new THREE.Color(LA_PH_PAINT[q.what]).convertSRGBToLinear(), a = new Float32Array(n.count * 3); for (let i = 0; i < n.count; i++) c.toArray(a, i * 3); geo.setAttribute('color', new THREE.BufferAttribute(a, 3)); painted.push(geo); continue; }
+        if (mat === mats.paint) { const all = painted[/^book/.test(q.what) ? 'books' : 'paint']; const c = new THREE.Color(LA_PH_PAINT[q.what]).convertSRGBToLinear(), a = new Float32Array(n.count * 3); for (let i = 0; i < n.count; i++) c.toArray(a, i * 3); geo.setAttribute('color', new THREE.BufferAttribute(a, 3)); all.push(geo); continue; }
         const o = new THREE.Mesh(geo, mat); o.name = g.name + '-' + q.what; o.castShadow = !LA_PH_NO_SHADOW.test(q.what); o.receiveShadow = true;
         g.add(o);
       }
-      // (books, paintings, keys and the like, each one even colour: one drawing)
-      if (painted.length) {
-        const all = new THREE.BufferGeometry(), cnt = painted.reduce((s, q) => s + q.index.count, 0);
-        ['position', 'normal', 'color'].forEach(k => { const a = new Float32Array(cnt * 3); let i = 0; for (const q of painted) { const from = q.attributes[k], I = q.index; for (let j = 0; j < I.count; j++, i += 3) { const v = I.getX(j); a[i] = from.getX(v); a[i + 1] = from.getY(v); a[i + 2] = from.getZ(v); } } all.setAttribute(k, new THREE.BufferAttribute(a, 3)); });
-        painted.forEach(q => q.dispose());
-        const o = new THREE.Mesh(all, mats.paint); o.name = g.name + '-paint'; o.receiveShadow = true; o.userData.laKeep = true; g.add(o);
+      // (paintings, keys and the like, each one even colour: one drawing; the books another)
+      for (const [kind, list] of Object.entries(painted)) {
+        if (!list.length) continue;
+        const all = new THREE.BufferGeometry(), cnt = list.reduce((s, q) => s + q.index.count, 0);
+        ['position', 'normal', 'color'].forEach(k => { const a = new Float32Array(cnt * 3); let i = 0; for (const q of list) { const from = q.attributes[k], I = q.index; for (let j = 0; j < I.count; j++, i += 3) { const v = I.getX(j); a[i] = from.getX(v); a[i + 1] = from.getY(v); a[i + 2] = from.getZ(v); } } all.setAttribute(k, new THREE.BufferAttribute(a, 3)); });
+        list.forEach(q => q.dispose());
+        const o = new THREE.Mesh(all, mats[kind]); o.name = g.name + '-' + kind; o.receiveShadow = true; o.userData.laKeep = true; g.add(o);
       }
       parent.add(g);
       return g;

@@ -246,8 +246,9 @@ function laPicturesAhead() {
       const want = new Set(typeof TERRAIN_TEXTURE_FILES !== 'undefined' ? Object.values(TERRAIN_TEXTURE_FILES) : []);
       if (typeof graphics === 'function' && graphics().normalDetail) {
         Object.entries(LA_PBR).forEach(([k, [set]]) => ['diff', 'nor_gl', 'rough'].forEach(kind => { if (kind !== 'rough' || !(LA_PBR_COLOUR[k] && LA_PBR_COLOUR[k].noRough)) want.add(`assets/textures/cc0/${set}_${kind}_1k.webp`); }));
-        LA_FLOORS_USED.map(k => FLOORS[k] && FLOORS[k].surface).concat('carpet').forEach(k => { const S = k && SURFACES[k]; if (S && S.set && !surfacePhotos[S.set]) surfacePhotoFiles(S).forEach(([, url]) => want.add(url)); });
+        LA_FLOORS_USED.map(k => FLOORS[k] && FLOORS[k].surface).concat('carpet', 'venetian').forEach(k => { const S = k && SURFACES[k]; if (S && S.set && !surfacePhotos[S.set]) surfacePhotoFiles(S).forEach(([, url]) => want.add(url)); });
       }
+      ['viola', 'arabescato'].forEach(k => want.add(`assets/textures/blender/${k}_diff_1k.webp`));   // (the penthouse's marbles, the same at every level)
       laPicturesHeld = [...want].map(url => { const i = document.createElement('img'); i.crossOrigin = 'anonymous'; i.src = url; return i; });   // (asked for as three.js does: the same picture is taken then)
     }
 // Low has no photo sets (as at home, look.js lookCC0Material): the same materials get the drawn finish (texture

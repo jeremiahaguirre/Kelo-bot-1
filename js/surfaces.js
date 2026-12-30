@@ -55,7 +55,8 @@ const SURFACES = {
   floorconcrete: { set: 'brushed_concrete', nor: '512', tile: 2.5, relief: 0.6, rough: 0.8, drawn: 'grit', mean: [0.395, 0.388, 0.375], colour: 0xb4b2ab },
   castconcrete: { set: 'cast_concrete', dir: 'blender', tile: 2.4, relief: 0.8, rough: 0.9, drawn: 'cast', mean: [0.625, 0.619, 0.603], colour: 0xb0aca2 },   // (our own picture, tools/blender/buildings/bridge_concrete_textures.py)
   evenplaster: { set: 'cast_concrete', dir: 'blender', nor: false, tile: 2.4, relief: 0, rough: 0.85, drawn: 'fine', mean: [0.625, 0.619, 0.603], colour: 0xefe9dc },   // smoothed by hand: Venetian plaster, fine cast concrete, honed travertine
-  travertine: { set: 'travertine', dir: 'blender', tile: 1.5, relief: 0.5, rough: 0.5, drawn: 'fine', mean: [0.817, 0.764, 0.678], colour: 0xdccdb0 },   // honed, cut across its beds (our own pictures, tools/blender/penthouse/textures.py)
+  venetian:   { set: 'venetian', dir: 'blender', tile: 2.4, relief: 0.25, rough: 0.5, drawn: 'fine', mean: [0.915, 0.895, 0.858], colour: 0xefe9dc },   // Venetian plaster, trowel strokes in thin coats (tools/blender/penthouse/textures.py)
+  travertine: { set: 'travertine', dir: 'blender', tile: 1.5, relief: 0.5, rough: 0.5, drawn: 'fine', mean: [0.816, 0.761, 0.673], colour: 0xdccdb0 },   // honed, cut across its beds (our own pictures, tools/blender/penthouse/textures.py)
   sedum:      { set: 'sedum', dir: 'blender', tile: 1.2, relief: 1, rough: 1, drawn: 'straw', mean: [0.373, 0.402, 0.208], colour: 0x68703e },
   marble:     { set: 'marble_slab', nor: false, tile: 2.4, relief: 0, rough: 0.18, drawn: 'fine', mean: [0.89, 0.888, 0.897], colour: 0xe9e6df },
   terrazzo:   { set: 'terrazzo_fine', nor: false, tile: 0.6, relief: 0, rough: 0.26, drawn: 'cast', mean: [0.798, 0.793, 0.783], colour: 0xc9c5bc },

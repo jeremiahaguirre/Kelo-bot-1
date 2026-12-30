@@ -609,7 +609,9 @@ async function farmYardLeg(v, target, rotY = null) {   // (rotY: how it is to st
       const to = inside ? { x: target.x, z: target.z } : farmGateStop('in', true, false), card = [state.moodEmoji, state.moodTitle, state.speechBubble], fuel = v.fuel;
       // (home with a tool on: that first to its own place, then the tractor alone to its bay, as a farmer does it and as after the farm's own jobs. With the
       // nine metres of the hay wagon behind it there is no turn into the small tractor's bay past the big one: it turned to and fro before it till he gave up)
-      if (inside && (rotY !== null || (typeof returningVehicleHome !== 'undefined' && returningVehicleHome)) && farmToolOn(v.id) && typeof farmUnhitch === 'function') { await farmUnhitch(); if (state.riding !== v.id) return; }
+      // (a tractor that has room to turn there with a tool on: only where a way to the tool's place is found from here with it on. None was found for the round baler,
+      // the valley's driver went on without one and stood wedged beside the farmhouse for good, now and then, BUG-712. Then into its bay with the tool on, as ever)
+      if (inside && (rotY !== null || (typeof returningVehicleHome !== 'undefined' && returningVehicleHome)) && farmToolOn(v.id) && typeof farmUnhitch === 'function') { if (v.kind === 'farmcompact' || typeof farmToolHomeWay !== 'function' || (await farmToolHomeWay(v))) await farmUnhitch(); if (state.riding !== v.id) return; }
       if (inside) { if (rotY === null || farmToolOn(v.id) || !(await farmBayIn(v, [to.x, to.z, rotY])) && state.riding === v.id) await farmDrive(v, to); }
       else {
         for (const q of farmRoadWay(state.botPos, to, !FARM_BAYS[v.kind])) if (!(await farmDrive(v, q, 1, 300000, q.near || 3)) || state.riding !== v.id) break;

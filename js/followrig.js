@@ -8,7 +8,8 @@
 // The lens still moves by js/followcam.js fcamLensStep, never through a wall or the ground; what stands between fades. Through his eyes and on foot: nothing of this.
 
 const FCAM_RIG = {
-  room: 0.84,        // the box fills at most this share of the picture's width and height
+  room: 0.84, inRoom: 0.95, inOff: 0.1,   // (in: inside a building, where there is little room behind it: it fills more of the picture, seen from behind and not from the ceiling)
+               // the box fills at most this share of the picture's width and height
   off: 0.3,          // ...and does so still when the lens is this far (radians) off behind, as in a bend
   hold: 9,           // seconds a boom stays counted where it was
   low: 0.26, high: 0.4, // how steeply it looks down
@@ -27,12 +28,14 @@ const fcamRig = {
 const fcamRigHead = new THREE.Vector3();
 
 // What carries him now: the group of the vehicle he drives or flies, the Kuber he rides in, the forklift he is on inside the Workshop; else null
+// (on the forklift inside he drives without state.riding, his clip says so: by 'sits' alone it was never found there, and the lens hung at walking distance behind his head)
+function fcamAtWheel() { const c = typeof keloClip !== 'undefined' && keloClip ? keloClip.cur : null; return Boolean(c && c.A && c.A.name === 'drive' && c.phase === 'loop'); }
 function fcamRigRoot() {
   if (typeof state === 'undefined') return null;
   if (typeof laTrip !== 'undefined' && laTrip.kuber) return laTrip.kuber;
   const M = typeof vehicleMeshes !== 'undefined' ? vehicleMeshes : null; if (!M) return null;
   let m = state.riding ? M[state.riding] : null;
-  if (!m && typeof forkliftBusy !== 'undefined' && forkliftBusy && fcamSits()) {
+  if (!m && typeof forkliftBusy !== 'undefined' && forkliftBusy && (fcamSits() || fcamAtWheel())) {
     const k = keloGroup.position; for (const v of state.vehicles || []) if (v.kind === 'forklift' && M[v.id] && Math.hypot(M[v.id].position.x - k.x, M[v.id].position.z - k.z) < 1.6 && Math.abs(M[v.id].position.y - k.y) < 2.5) { m = M[v.id]; break; }
   }
   return m && m.isObject3D && m.visible !== false && m.parent ? m : null;
@@ -90,6 +93,7 @@ function fcamRigLetGo() { const R = fcamRig; if (R.root) { R.root = null; R.go =
 function fcamRigStep(dt) {
   const R = fcamRig, root = fcamRigRoot(), now = performance.now();
   if (!root) { fcamRigLetGo(); return false; }
+  R.indoors = !state.riding && !(typeof laTrip !== 'undefined' && laTrip.kuber);
   if (R.root !== root) {
     R.root = root; R.raw = null; R.a = R.b = null; R.yawV = 0; R.off = 0; R.zoom = 1; R.go = null; R.begun = false; R.along = new Map(); R.wrote = null; R.base = exploreCam.goal.dist; R.pitch = exploreCam.goal.pitch; R.turnAt = now; R.seen = R.lift = R.liftTo = R.lowT = R.shutT = 0;
     root.updateWorldMatrix(true, true); fcamRigList(); R.listAt = now; R.at = 0; R.run = fcamRigNone();
@@ -123,9 +127,9 @@ function fcamRigDist(l, h, w, pitch, off, th, ta) {
 }
 // Where the lens belongs for such a box: { dist, pitch }. As low as it may be with the way ahead still seen over its roof, from about its own length on before it
 function fcamRigPlace(l, h, w, off, fov, aspect, out = {}) {
-  const th = Math.tan(fov * Math.PI / 360) * FCAM_RIG.room, ta = th * aspect; let p = FCAM_RIG.low, D = 0;
+  const least = fcamRig.indoors ? FCAM_RIG.inOff : FCAM_RIG.off, th = Math.tan(fov * Math.PI / 360) * (fcamRig.indoors ? FCAM_RIG.inRoom : FCAM_RIG.room), ta = th * aspect; let p = FCAM_RIG.low, D = 0;
   for (; ; p += 0.03) {
-    D = Math.max(fcamRigDist(l, h, w, p, FCAM_RIG.off, th, ta), off > FCAM_RIG.off ? fcamRigDist(l, h, w, p, off, th, ta) : 0);   // (seen from the side a car needs less room: it came nearer in every bend)
+    D = Math.max(fcamRigDist(l, h, w, p, least, th, ta), off > least ? fcamRigDist(l, h, w, p, off, th, ta) : 0);   // (seen from the side a car needs less room: it came nearer in every bend)
     const over = D * Math.sin(p) - h; if (p >= FCAM_RIG.high || (over > 0 && (D * Math.cos(p) + l) * 2 * h / over <= 14 + 3 * l)) break;
   }
   out.dist = Math.min(FCAM_RIG.most, D); out.pitch = p; return out;
@@ -136,17 +140,17 @@ function fcamRigMid(out) {
   return out.set(p.x + c * u + s * w, p.y + (R.lo[1] + R.hi[1]) / 2, p.z - s * u + c * w);
 }
 // A house or a wall behind it: over that, as high as it takes to stand back all the way, before the lens is drawn in and cuts the vehicle off; down again once there has been room
-const FCAM_RIG_LIFTS = [0.18, 0.36, 0.54, 0.75, 0.95], FCAM_RIG_DOWN_S = 2.5, FCAM_RIG_AHEAD_S = 1.2;
+const FCAM_RIG_LIFTS = [0.18, 0.36, 0.54, 0.75, 0.95], FCAM_RIG_IN_LIFT = 0.36, FCAM_RIG_DOWN_S = 2.5, FCAM_RIG_AHEAD_S = 1.2;
 function fcamRigLift(yaw, dist, dt) {
   const R = fcamRig; R.liftAt = (R.liftAt || 0) - dt; if (R.liftAt > 0) return; R.liftAt = 0.15;
   // (now, and where it will be in a moment: backing up to a wall the lens is over it by the time it would be drawn in)
   const S = fcamView.s, v = exploreCam.goalSpeed, w = { x: 0, y: S.y, z: 0 }, ahead = v ? FCAM_RIG_AHEAD_S : 0; w.x = S.x + (v ? v.x : 0) * ahead; w.z = S.z + (v ? v.z : 0) * ahead;
   const moves = v && Math.hypot(v.x, v.z) > 0.3;
   const room = l => { const p = R.pitch + l, c = Math.cos(p), d = { x: Math.sin(yaw) * c, y: Math.sin(p), z: Math.cos(yaw) * c }, r = fcamCast(S, d, 0.1, dist + 1); return moves && r > dist + 0.6 ? Math.min(r, fcamCast(w, d, 0.1, dist + 1)) : r; };
-  const free = l => room(l) > dist + 0.6, want = R.liftTo || 0; R.lowT = 0.15 + (R.lowT || 0); if (!free(0)) R.lowT = 0;
+  const lifts = R.indoors ? FCAM_RIG_LIFTS.filter(l => l <= FCAM_RIG_IN_LIFT) : FCAM_RIG_LIFTS, free = l => room(l) > dist + 0.6, want = R.liftTo || 0; R.lowT = 0.15 + (R.lowT || 0); if (!free(0)) R.lowT = 0;
   if (!R.lowT && !(want && free(want))) { R.shutT = (R.shutT || 0) + 0.15; if (R.shutT >= 0.3) {
     // (none free all the way: the one with clearly the most room)
-    let up = FCAM_RIG_LIFTS.find(free); if (!up) { let most = room(want) + 0.15 * dist; up = want; for (const l of FCAM_RIG_LIFTS) { const r = Math.min(room(l), dist); if (r > most) { most = r + 0.05 * dist; up = l; } } } R.liftTo = up; } } else R.shutT = 0;
+    let up = lifts.find(free); if (!up) { let most = room(want) + 0.15 * dist; up = want; for (const l of lifts) { const r = Math.min(room(l), dist); if (r > most) { most = r + 0.05 * dist; up = l; } } } R.liftTo = up; } } else R.shutT = 0;
   if (want && R.lowT > FCAM_RIG_DOWN_S) R.liftTo = 0;
 }
 // (js/followcam.js: it is on its way up over what is behind it; till then it is not drawn in)
@@ -187,12 +191,12 @@ function fcamRigGoal(g, dt) {
     // (a spring with no overshoot: a small correction at the wheel and back is over before the view has moved)
     const w = FCAM_RIG.swing; R.yawV += (d * w * w - 2 * w * R.yawV) * Math.min(dt, 0.05); R.yawV = Math.max(-FCAM_RIG.turn, Math.min(FCAM_RIG.turn, R.yawV)); g.yaw += R.yawV * dt;
   }
-  const off = Math.max(FCAM_RIG.off, Math.abs(d)); R.off = R.off ? R.off + (off - R.off) * fcamDamp(off > R.off ? 4 : 0.8, dt) : off;
+  const off = Math.max(R.indoors ? FCAM_RIG.inOff : FCAM_RIG.off, Math.abs(d)); R.off = R.off ? R.off + (off - R.off) * fcamDamp(off > R.off ? 4 : 0.8, dt) : off;
   // the player's own zoom, as a share of the length it would have; it stays for this ride
   if (R.wrote !== null && since < 400 && Math.abs(g.dist - R.wrote) > 1e-4) R.zoom = Math.max(FCAM_ZOOM[0], Math.min(FCAM_ZOOM[1], g.dist / R.base));
   const q = fcamRigPlace((R.hi[0] - R.lo[0]) / 2, (R.hi[1] - R.lo[1]) / 2, (R.hi[2] - R.lo[2]) / 2, R.off, fcamView.fov || camera.fov, camera.aspect, fcamRigWant);
   // (up over a wall it sees more of its top: as far off as that takes)
-  if (R.lift > 0.02) { const th = Math.tan((fcamView.fov || camera.fov) * Math.PI / 360) * FCAM_RIG.room; q.dist = Math.min(FCAM_RIG.most, Math.max(q.dist, fcamRigDist((R.hi[0] - R.lo[0]) / 2, (R.hi[1] - R.lo[1]) / 2, (R.hi[2] - R.lo[2]) / 2, R.pitch + R.lift, FCAM_RIG.off, th, th * camera.aspect))); }
+  if (R.lift > 0.02) { const th = Math.tan((fcamView.fov || camera.fov) * Math.PI / 360) * (R.indoors ? FCAM_RIG.inRoom : FCAM_RIG.room); q.dist = Math.min(FCAM_RIG.most, Math.max(q.dist, fcamRigDist((R.hi[0] - R.lo[0]) / 2, (R.hi[1] - R.lo[1]) / 2, (R.hi[2] - R.lo[2]) / 2, R.pitch + R.lift, R.indoors ? FCAM_RIG.inOff : FCAM_RIG.off, th, th * camera.aspect))); }
   if (!R.begun) { R.begun = true; if (!mine) fcamRigSetOff(g, behind); }
   if (R.go && mine) { R.go = null; R.base = g.dist; }
   if (R.go) { fcamRigGoing(g, behind, q, dt); return; }

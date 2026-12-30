@@ -5,6 +5,8 @@ window.__box = () => {
   const L = typeof laTrip !== 'undefined' ? laTrip : {}, M = vehicleMeshes, V3 = THREE.Vector3; let root = null, id = null; const roots = [];
   if (L.kuber) { root = L.kuber; id = 'kuber'; } else if (L.train && L.seat && /riding|arriving|return|tunnel/.test(L.phase || '')) { root = L.train.cars[0].group; id = 'train'; roots.push(...L.train.cars.slice(1).map(c => c.group)); }
   else if (state.riding) { root = M[state.riding]; const v = state.vehicles.find(q => q.id === state.riding); id = v ? v.kind + (/tractor/i.test(v.name) ? v.name.match(/\d+/) || '' : '') : state.riding; }
+  // (inside the Workshop he drives the forklift without state.riding)
+  if (!root && typeof forkliftBusy !== 'undefined' && forkliftBusy && keloClip.cur && keloClip.cur.A && keloClip.cur.A.name === 'drive' && keloClip.cur.phase === 'loop') for (const v of state.vehicles || []) if (v.kind === 'forklift' && M[v.id] && Math.hypot(M[v.id].position.x - keloGroup.position.x, M[v.id].position.z - keloGroup.position.z) < 1.6) { root = M[v.id]; id = 'forklift inside'; }
   if (!root) return null; roots.unshift(root);
   const h = state.tripState && state.tripState.hitch; if (h && h.tow === state.riding && M[h.trailer]) roots.push(M[h.trailer]);
   if (typeof farmImplMeshes !== 'undefined') for (const k in farmImplMeshes) if (farmImplMeshes[k].userData.vsVehicle && farmImplMeshes[k].visible) roots.push(farmImplMeshes[k]);

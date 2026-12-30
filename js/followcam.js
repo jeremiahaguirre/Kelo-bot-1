@@ -493,8 +493,10 @@ function fcamLeaveStep(V, S, dt) {
   if (V.laRoom) { V.laRoom = null; V.leave = { x: S.x, z: S.z, t: 0 }; }
   // (home's rooms, in by the door as well as out: turned towards its place behind him it went into the front wall beside the door, close up to his
   // head, or up under the ceiling, BUG-687)
-  const home = V.rideT > 0 ? null : fcamTownRoom(S);
-  if (V.homeRoom !== undefined && home !== V.homeRoom && (!(home && V.homeRoom) || fcamCoolDoor(home, V.homeRoom)) && V.still < 0.4) V.leave = { x: S.x, z: S.z, t: 0, home: true, step: t[t.length - 1], out: home ? null : V.homeRoom };
+  // (at the wheel nothing of this: setting off on the forklift inside counted as having left the room, and the lens hung 2.8 u behind him for eight seconds)
+  if (V.rideT > 0) { V.homeRoom = undefined; if (V.leave && V.leave.home) V.leave = null; if (!V.leave) return null; }
+  const home = V.rideT > 0 ? undefined : fcamTownRoom(S);
+  if (V.homeRoom !== undefined && home !== undefined && home !== V.homeRoom && (!(home && V.homeRoom) || fcamCoolDoor(home, V.homeRoom)) && V.still < 0.4) V.leave = { x: S.x, z: S.z, t: 0, home: true, step: t[t.length - 1], out: home ? null : V.homeRoom };
   V.homeRoom = home;
   const L = V.leave; if (!L) return null;
   // (he has come out and stands, or goes on: seen through the door from FCAM_LEAVE_WAIT off the lens keeps that far behind him, and only once he has stood a while does it come
@@ -896,10 +898,10 @@ function fcamFrame(dt) {
     V.wall = Number.isFinite(V.wall) ? Math.min(cur.dist, V.wall) : cur.dist;
     V.wall = to < V.wall ? Math.max(to, V.wall - FCAM_IN_SPEED * dt) : Math.min(to, V.wall + Math.max(FCAM_OUT_SPEED, (to - V.wall) * 4) * dt);
     V.wallAt = room; V.walled = room < cur.dist; V.wallHold = 0; V.wallOut = false; V.wallT = 0;
-  } else if (V.box) { V.wall = cur.dist; V.wallAt = Infinity; V.walled = false; }
+  } else if (V.box || riding) { V.wall = cur.dist; V.wallAt = Infinity; V.walled = V.wallOut = false; V.wallHold = V.wallT = 0; }   // (at the wheel what is behind it decides, fcamLensStep; the length his room had left him on foot was let out by walking pace: eight seconds close up behind the forklift)
   else {
     V.wallT = (V.wallT || 0) - dt;
-    if (V.wallT <= 0) { V.wallT = 0.15; V.wallAt = V.inside && !riding ? Math.max(FCAM_MIN, fcamWallAt(cast, fcamPivot, cur.yaw, cur.pitch, cur.dist)) : riding ? Infinity : Math.max(FCAM_MIN, fcamHouseAt(fcamPivot, Math.sin(cur.yaw) * Math.cos(cur.pitch), Math.sin(cur.pitch), Math.cos(cur.yaw) * Math.cos(cur.pitch)) - EXPLORE_ARM_KEEP); }
+    if (V.wallT <= 0) { V.wallT = 0.15; V.wallAt = V.inside ? Math.max(FCAM_MIN, fcamWallAt(cast, fcamPivot, cur.yaw, cur.pitch, cur.dist)) : Math.max(FCAM_MIN, fcamHouseAt(fcamPivot, Math.sin(cur.yaw) * Math.cos(cur.pitch), Math.sin(cur.pitch), Math.cos(cur.yaw) * Math.cos(cur.pitch)) - EXPLORE_ARM_KEEP); }
     if (V.wallAt < cur.dist) V.walled = true;
     if (!V.walled || !(V.wall < cur.dist)) { V.wall = cur.dist; V.walled = V.wallAt < cur.dist; }   // (no wall: the asked distance itself)
     // (let out only once there has been clearly more room for a while)

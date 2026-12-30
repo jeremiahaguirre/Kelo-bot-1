@@ -42,12 +42,13 @@ describe('north building: heavy parts stay off the hand-carried Storehouse run',
     assert.equal(r.synced, 2, 'he owns both: the kept count stays');
   });
 
-  it('a collected SLS cycle sets its part on the pallet and sends it down; a PolyJet part is light', async () => {
+  it('a collected cycle whose part is too heavy sets it on the pallet and sends it down; an SLS and a PolyJet part are light', async () => {
     const { ctx, run } = loadBundle();
     ctx.setTimeout = setTimeout;
     await run(`(async () => {
       showToast = () => {};
-      const calls = [], says = [];
+      const calls = [], says = [], slsHeavy = wsHeavyMade(WORKSHOP_MACHINES.sls, {});
+      delete WORKSHOP_MACHINES.sls.heavyMade;   // (as if its part were as heavy as its powder: the way of a heavy one)
       forkliftNorthPartDown = async (pd, what) => { calls.push({ pd, what }); return true; };
       // (the visit itself is not walked here: each stop's act runs with a context that records what he says)
       goIntoWorkshop = async ({ stops }) => { const out = []; for (const st of stops) out.push(await st.act({ say: (t, s) => says.push(s || t) })); return out; };
@@ -59,11 +60,11 @@ describe('north building: heavy parts stay off the hand-carried Storehouse run',
       w.cycles = [rec];
       const ok = await wsCollectCycle(rec);
       globalThis.__sls = JSON.stringify({ ok, calls, pallet: says.filter(s => /pallet at P\\/D/.test(s)), unstored: state.unstoredItems, kept: w.kept['an sls-printed nylon hinge'] || 0,
-        polyHeavy: wsHeavyMade(WORKSHOP_MACHINES.polyjet, {}), slsHeavy: wsHeavyMade(WORKSHOP_MACHINES.sls, {}) });
+        polyHeavy: wsHeavyMade(WORKSHOP_MACHINES.polyjet, {}), slsHeavy });
     })()`);
     const r = JSON.parse(ctx.__sls);
     assert.equal(r.ok, true);
-    assert.equal(r.slsHeavy, true);
+    assert.equal(r.slsHeavy, false, 'the nylon part goes down the stair in his hands');
     assert.equal(r.polyHeavy, false, 'the PolyJet part goes down the stair in his hands');
     assert.equal(r.pallet.length, 1, 'onto the pallet once, at the end of the last stop');
     assert.match(r.pallet[0], /SLS-printed nylon hinge is too heavy for the stair: onto the pallet at P\/D E\d/);

@@ -1,0 +1,3 @@
+// (after cost.js, with --save farm.json) He walks to and fro in the farm's yard, then stands still there: the camera's cost at home, moving and at rest
+decideNextAction = async () => {}; runAutonomousLifeTick = () => {}; const E2 = [farmWorld(40, 50), farmWorld(40, 72)]; put(E2[0].x, E2[0].z); await wait(4000); window.__cost('settling');
+for (let i = 0; i < 4; i++) { state.targetPos = { ...E2[1 - i % 2] }; await wait(4500); } window.__cost('walking'); state.targetPos = { ...state.botPos }; await wait(3000); window.__cost('stopping'); await wait(8000); window.__cost('at rest'); window.__over = true;

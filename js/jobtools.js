@@ -146,6 +146,33 @@ async function jobKeptDown() {
       return true;
     }
 if (typeof perfEvery === 'function') perfEvery(500, () => { if (jobKept() && keloIsFree()) jobKeptGo(); });
+// Anything else still in his arms when he is free: its job is over and no step waits for it. Before he begins something of his own it goes where it belongs,
+// onto its shelf, or, when no shelf waits for it (a second one of a tool he has), down by hand. (A second 3D printer from the post was in his arms for 13
+// minutes, in the balloon and at fetch with the dog: BUG-699's rule knew only the one that goes to the bench)
+function handsLeft() {
+      const o = typeof carriedObject !== 'undefined' ? carriedObject : null;
+      if (!o || jobKept() || o.userData.underWay || state.riding || state.isSleeping || !keloIsFree() || (typeof indoorTrip !== 'undefined' && indoorTrip.active)) return null;
+      if (typeof laTrip !== 'undefined' && laTrip.phase && laTrip.phase !== 'home') return null;
+      return carriedUntil && carriedUntil - Date.now() < 6000 ? null : o;   // (a bite to eat, a letter read: its clock has it)
+    }
+async function handsLeftGo() {
+      const o = handsLeft(), name = o && o.userData.itemName;
+      if (!o) return false;
+      if (jobOwed(name) && typeof putAwayItems === 'function') { o.userData.jobTool = true; carriedUntil = 0; const put = await putAwayItems(); if (!put && handsLeft() === o) await jobToolDown(); return put; }   // (no way there now: it lies where he is until there is one)
+      state.isPracticing = true;
+      try {
+        const what = String(name || 'thing').replace(/^(an?|the)\s+/i, ''), again = Boolean(name) && ownedItemNames().some(n => jobSameName(n, name));
+        state.moodTitle = `Setting the ${what} down`.slice(0, 80);
+        state.speechBubble = again ? `I have a ${what} already. This one can stay here.` : `I'm done with the ${what}.`;
+        if (typeof renderAllUI === 'function') renderAllUI();
+        state.microPose = 'normal'; state.targetPos = { x: state.botPos.x, z: state.botPos.z };
+        for (let i = 0; i < 20 && state.isWalking; i++) await sleep(50);
+        carriedUntil = 0; await keloHandoffSettled();
+        if (carriedObject === o) setCarriedObject(null);
+        await keloHandoffSettled();
+      } finally { state.isPracticing = false; }
+      return true;
+    }
 let jobToolGoing = null;                    // the one he is on his way to pick up (js/solid.js solidOwn)
 // Walk up to one that lies there and take it. True once it is in his hands.
 async function jobToolPick(laid) {
@@ -225,7 +252,7 @@ async function holdJobTool(re, pose = 'digging', opts = {}) {
       }
       if (jobBundleHas(re)) await jobToolDown();
       const held = jobToolInHand();
-      if (held && re.test(held) && !opts.here) { carriedObject.userData.jobTool = true; state.microPose = pose; return held; }
+      if (held && re.test(held) && !jobSnowTool(re, held) && !opts.here) { carriedObject.userData.jobTool = true; state.microPose = pose; return held; }
       const name = jobToolName(re);
       if (!name) { setCarriedObject(null); state.microPose = pose; return null; }
       if (opts.here) setCarriedObject(buildItemModel3D(name, { label: false }), 0, opts.from ? { from: opts.from } : null);

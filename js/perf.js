@@ -499,7 +499,9 @@ function mergeMaterialKey(mat, users) {
         mat.depthWrite, mat.depthTest, mat.colorWrite, mat.polygonOffset, mat.polygonOffsetFactor, mat.polygonOffsetUnits, mat.visible, mat.envMapIntensity, mat.fog, mat.toneMapped].join(':');
     }
 
-function mergeStaticMeshes(root, skip = []) {
+// All at once, or a piece a frame for what is made ahead of being seen (js/interiors.js): the same joining, it stops between two materials
+function mergeStaticMeshes(root, skip = []) { const run = mergeStaticSteps(root, skip); let r; do r = run.next(); while (!r.done); return r.value; }
+function* mergeStaticSteps(root, skip = []) {
       if (!root) return 0;
       // First let the Graphics level decide who casts shadows, so the joined meshes keep that choice
       if (typeof updateShadowCasters === 'function') updateShadowCasters(root);
@@ -531,9 +533,11 @@ function mergeStaticMeshes(root, skip = []) {
         sets.get(key).push(o);
         casts.set(o, cast);
       });
+      yield;
       let joined = 0;
-      sets.forEach(list => {
-        if (list.length < 2) return;
+      const gone = new Set();   // (the old parts' shapes: looked for in the world once, at the end; for each material by itself that was most of the time this took)
+      for (const list of sets.values()) {
+        if (list.length < 2) continue;
         const parts = list.map((o, i) => {
           const geo = (o.geometry.index ? o.geometry.toNonIndexed() : o.geometry.clone()).applyMatrix4(m.multiplyMatrices(inv, o.matrixWorld));
           // (its surface at real size: js/surfaces.js; a printed page keeps its own layout)
@@ -561,15 +565,15 @@ function mergeStaticMeshes(root, skip = []) {
         mesh.userData.still = true;   // (in the root's own frame for good: js/matrixfast.js)
         root.add(mesh);
         mesh.updateMatrix();
-        const gone = new Set(list.map(o => o.geometry));
-        list.forEach(o => o.parent.remove(o));
-        // Free the old parts' buffers unless something still draws them
-        if (typeof scene !== 'undefined' && scene) scene.traverse(o => { if (o.geometry) gone.delete(o.geometry); });
-        gone.forEach(g => g.dispose());
+        list.forEach(o => { gone.add(o.geometry); o.parent.remove(o); });
         // Stand-in materials that only that part used are done with too
         list.forEach(o => { if (o.material !== first.material && users.get(o.material) === 1) o.material.dispose(); });
         joined += list.length - 1;
-      });
+        yield;
+      }
+      // Free the old parts' buffers unless something still draws them
+      if (gone.size && typeof scene !== 'undefined' && scene) scene.traverse(o => { if (o.geometry) gone.delete(o.geometry); });
+      gone.forEach(g => g.dispose());
       return joined;
     }
 

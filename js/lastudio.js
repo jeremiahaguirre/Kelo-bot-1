@@ -1903,7 +1903,7 @@ async function laAudition(W) {
       } finally {
         indoorTrip.pose = null;
         // (called off before he handed his sides in: he pockets them)
-        if (sides && carriedObject === sides) setCarriedObject(null, 0, { stow: true });
+        if (sides && carriedObject === sides) setCarriedObject(null, 0, { pack: true });
         if (focus && typeof clearKeloFocus === 'function') clearKeloFocus(focus);
         if (typeof laWorld !== 'undefined' && laWorld) laShowRoomOf(of, false);
       }
@@ -1928,11 +1928,12 @@ function laCostumePieces(ci) {
         if (z < T.z1 + 0.3) return;
         const m = typeof laWearableMesh === 'function' ? laWearableMesh(w) : null;
         if (m) {
+          // (laKeep: never merged into the room's static mesh. It was: he took an empty holder off the shelf, lifted bare hands to his head, and the hat lay there still)
           // (laid with its bottom on the table, its front to the aisle where he stands)
           const b = new THREE.Box3().setFromObject(m), c = b.getCenter(new THREE.Vector3());
           p.local = { x: c.x, y: b.min.y, z: c.z };
           m.position.set(-c.x, -b.min.y, -c.z);
-          const h = new THREE.Group(); h.name = 'la-costume-' + w.kind; h.add(m); h.position.set(p.x, y, z); h.rotation.y = Math.PI / 2; ci.add(h); p.holder = h;
+          const h = new THREE.Group(); h.name = 'la-costume-' + w.kind; h.userData.laKeep = true; h.add(m); h.position.set(p.x, y, z); h.rotation.y = Math.PI / 2; ci.add(h); p.holder = h;
         }
         out.push(p);
       });

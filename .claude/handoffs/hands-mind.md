@@ -1,3 +1,108 @@
+# Hands and mind #7 (2026-12-30), on fix/hands-mind6 (from #6's 0fce8aa). READ FIRST; #6's to #1's handoffs follow below
+
+## 1. The check proves itself now, and what it found
+scripts/held-page.js `__held.prove()`: before every run of play-check.cjs and all-jobs.cjs --hands 1 a known thing is put into his hands (carried, held by a tool's grip, taken out of the world, shrunk, put away by the clock, at his palm). Not named: the run stops with an error. `--blind` (play-check) tries that: it stops. New list IN HIS HAND (held.json "pops"): whatever is put into or taken out of the world within 20 cm of a palm, and which code did it.
+Seed 7 (new game) and seed 23 (farm-day.do.js), both 7:00 to 10:00, day 200, --diary --answer 1. BEFORE the cures, worst first:
+| seed | what | how long / how | cause | cure |
+|---|---|---|---|---|
+| 23 | a second 3D printer from the post | in his arms 781 s with no step for it: thinking, NetNode, both balloon flights, fetch with the dog. BUG-699 WAS NOT CURED for this case | the rule knew only the printer that goes to the bench (this one has a printer on the bench already) | js/jobtools.js handsLeft / handsLeftGo: free with anything no step waits for: onto its shelf, or down by hand, before he begins anything of his own |
+| 23 | foam pipe insulation; box of 6 solar path lights | 62 s, 61 s, "Thinking about ..." something else | a thought began right after the post | js/readydeeds.js readyHandsFree: set down first |
+| 7 | copper pipes; HP agent cartridge; box of nitrile gloves | 61 s each, the same | the same | the same |
+| 7, 23 | saw, hammer, sanding block of plain boxes at the work bench | sprang into his fist with every card, beside the real saw | js/workbench.js ensureWorkBenchTool | none while his hands are at the work |
+| 23 | chunk of mica, loaf of bread (7: survey kit) | there from one frame to the next as he puts them away | js/storehouse.js putAwayItems made a new one in his hands | out of the pack on his back over his shoulder (js/kelo-handoff.js keloHandoffOutFrame): seen with the mica |
+Vanished out of his hands: 0 in both.
+AFTER, on the last build with trial/update4c e2ec3da joined, both mornings whole, 7:00 to 10:00: 0 held over 20 s without a step, 0 vanished, 0 page errors. One run before it had still found the second printer 47 s in his arms: right after the post he DECIDED to weld something (js/agent.js decideNextAction); now readyHandsFree comes before that too. Two mornings are two mornings: other seeds and hours are not played.
+
+
+## 2. LA, all of it played with --hands 1 --looks 1 --grips 1 and looked at in contact sheets
+| what | was | now |
+|---|---|---|
+| Funnel cake, tacos, crepe, strawberry cone, corn dog, pretzel, lemonade, pier lure | the first four and the pretzel not looked at | right: a dish on the table, a cone in his fist, 3 to 10 cm from his mouth |
+| Whatever he carries between both palms (casting paper, throw, tee, tray) | palms 5 to 7 cm off it | 0 to 5 cm, standing and walking: js/kelo-handoff.js keloHandoffKeep, at home too |
+| Mint cup | shrank away on the table | up from the table, into his pack |
+| Root beer float | as full at the end, the mug went into his pack | it sinks and gets less, the mug stays on the table |
+| China cup at the cafe and in his own kitchen | into his pack | on the table; back under the spout |
+| Costume cap, bow tie, scarf | he lifted EMPTY hands to his head, the hat stayed on the shelf (the room's static merge had emptied the holder) | in his hands 0 to 4 cm, off the shelf |
+| T-shirt | - | tee held 0 to 4 cm, tried on, handed over; 21 cm from one hand for a moment as he lays it on the counter. The hanging arms were NOT seen again |
+| Surf leash off | not looked at | measured: hand at most 5.1 cm from the cuff, 9.6 cm from his ankle; seen |
+The ten places not played: all played, good. The train ticket was NOT looked at. Food for one place: scenes/la-one-food.xj.js with XJ=.
+
+## 3. The stations
+- The SLS part: he takes it out of the blaster and home (js/additive.js: heavyMade false, no more keep). It was a nylon part of a pound "too heavy for the stair".
+- MJF station and waterjet: both arms in through the ports in their own gloves (Blender part "gloves"), the brush or the lance in his right hand: seen.
+- The drift: js/skins.js skinStepBack, the rule that keeps a skin's head out of what he stands at; the moving lance asked for step after step, 9 cm to and fro. Now one step as his arms go in, then his feet stay (skinAway.still).
+scenes/stations.xj.js plays a job to its end and says which code moved him.
+
+## Gates for part A
+Affected tests against 0fce8aa: 4 failures, all mended, those files and all that name js/kelo-handoff.js again: passed (the rest was not run again after that). build:site, build:web good; smoke 174 models, 0 page errors, 0 missing files. Saves from live's main: a whole farm (differs: nothing, 14 buildings) and one made in LA: 0 page errors. Frame times against 0fce8aa: town High +0.6 % (+/- 1.8), Low -0.1 (0.9); LA street High -1.5 (1.4), Low +1.8 (0.9) and, longer, -2.1 (2.9). Full npm test NOT run.
+
+## 4. The cards (scripts/hands-cards.json): 40 of 115 still "not seen yet", 3 were lines of parts lists and no cards. NOT finished
+| card | was | now |
+|---|---|---|
+| Digging out a little hollow | the snow shovel in his hands, 129 s | the digging shovel (js/landscape.js hasItem, js/jobtools.js holdJobTool): seen |
+| Walking through the herd | he stood in one spot for 120 s | "Looking the herd over from the fence", from place to place along it; in the barn "... from the alley": played |
+| Treating <cow> | the syringe there from one frame to the next | out of his pack and back into it: in his hand 149 of 152 s |
+| Feeding the hens | the sack in his arms while he still walked | he stops and takes it up |
+Right, seen or measured: sawing to the line, sanding the edges, filling the fuel trailer, drilling the ice, pruning, picking apples, digging the part out of the build unit, measuring, sanding a project, playing fetch.
+Next: play the rest with all-jobs.cjs --hands 1 --looks 1 --at 3 --only: garage:body pickup, fuel:dump truck, farmland:drain, farm2:(harvest potato|sell at the stand), farm2:from the start (planting the orchard), quarry:from the start, do:buildProject, la:studio:star, own:shopMakerOnMyOwn. --cap 420 to 900.
+
+## 5. The dog
+It stood stuck beside a wall: let into the wall's margin for a ball there, it was not let out for the next. js/companions.js companionWayOut. scenes/dog-forty-balls.xj.js: 11 of 26 balls not fetched before, 0 of 26 after.
+
+## Sheet
+sheet-9.jpg: six pictures, not nine: the MJF station and the bead blaster were too far from the follow camera's lens in that run (it stood outside the building: Camera's), the hat was hidden behind him.
+
+## OPEN
+- The crepe, cone and corn dog: the last bites end 13 to 26 cm from his mouth, because they get shorter and his arm goes no further.
+- The train ticket, and the T-shirt with hanging arms, not seen. The survey kit not looked at after the join.
+- NEW FIND, not mine: tests/dig-goods-place.test.js "in 400 picks of his own" failed once in 4 runs: a dig spot at (11.7, -28.3) beside his heavy goods (js/mining.js chooseDigSpot, unchanged here).
+- fuel:KX308 excavator gave "false" once (before the join), not looked into.
+- scripts/all-jobs.cjs --wide 960: large pictures; --blind in play-check tries the proof of the held check.
+
+## Gates for part B (joined)
+Affected tests against e2ec3da: all but the one above. After the last change 486 files (all that js/agent.js and js/companions.js reach): all passed. Builds good, smoke 174 models, 0 page errors, 0 missing files; a farm save from live: differs nothing. Frame times against e2ec3da: town High +2.1 % (+/- 1.9), and with the two swapped the joined one is the faster by 1.6 (1.2): no cost to be seen; Low -1.2 (0.6); LA street High -6.9 (4.6), Low +2.4 (3.9): says neither yes nor no. After these only js/agent.js (one line), and two check scripts changed. Smoke and a save from live made in LA on the last build: 0 page errors. Full npm test NOT run.
+
+---
+
+# Hands and mind #6 (2026-12-30), on fix/hands-mind6 (from fix/hands-mind5 13a64e91c). READ FIRST; #5's to #1's handoffs follow below
+
+STOPPED at the context limit in the middle of point 1 (LA). NOT READY: old save and frame times were not run. fix/hands-mind5 was not merged in again (077e5cf there is its handoff only: this file will conflict, keep both).
+
+## The held-things check was BLIND: what #4 and #5 say of "held over 20 s" proves nothing
+scripts/held-page.js and hands-page.js read what he holds through (0, eval), which the page's rules (CSP) refuse after the first wait. Proven: a telescope kept in his hands 47 s with no step wanting it: old script "0 things held", repaired one names it.
+Blind were: HELD (over 20 s), "taken out of the world" in VANISHED, "off" and part of "held" in hands-table. Not blind: VANISHED "shrunk away" and "put away by the clock" (they hook the game's function). Cured here; seed 7's whole day must be played AGAIN with it (point 4).
+
+## New tool
+all-jobs.cjs --hands 1 --looks 1 --grips 1 (scripts/grip-page.js): for each thing he holds, how far EACH palm is from it standing and walking, how it leaves his hands, pictures of those moments, and at a table how near the food comes to his mouth. 2 to 5 minutes for two LA jobs:
+`node scripts/all-jobs.cjs --out <dir> --known <file> --la 1 --hands 1 --looks 1 --grips 1 --jobs 2 --group 2 --only '^la:(coast:foodStalls|city:parkTrucks)'`
+"one": held in one hand, only the nearer palm counts. 62500000000 cm means its model has no mesh at that moment (the costume cap and bow tie, see below).
+
+## Seen in pictures and cured
+| what | was | now |
+|---|---|---|
+| Bought in a shop, at its door | shrank away in his hands | over his shoulder and in at the top of the pack on his back (js/kelo-handoff.js keloHandoffPack, setCarriedObject(null, 0, { pack: true })); seen from the Follow camera with the clapperboard |
+| Tacos, salad (funnel cake: same code) | the tray hung between his hands and shrank with every bite | it stands on the table and gets emptier piece by piece; a piece in his fingers goes to his mouth (tacos: 3 to 4 cm at 14 of 14 bites measured); the empty tray into his pack once he is up |
+| Corn dog | loose between his hands | in his fist by its stick, bitten off from the top, 6 to 18 cm from his mouth; the stick into his pack |
+Models: tools/blender/items/models/la-food-bites.py makes seven *-bites.glb out of the finished ones (needs numpy for Python 3.12 on PYTHONPATH; ONLY='corn-dog' for one). Table: EAT_OUT in js/bites.js.
+
+Same code, NOT looked at: funnel cake with its final code, crepe, strawberry cone (it was still the plain model when I saw it, its name is matched now), pretzel being bitten, the train ticket, the pier lure and the audition paper into the pack, a T-shirt or a wide thing into the pack.
+
+## OPEN in point 1
+- Surf shop: T-shirt before his chest with both arms hanging: NOT reproduced (that run bought a surfboard, which goes back to its stand). While he pays, the surfboard is 18 to 23 cm from the hand that does not hold it.
+- Casting paper: still between his hands, 5 to 7 cm from both palms. Idea: keep keloHandoffSides on while keloHandoffWide(obj) holds, not only 0.6 s after he took it. That reaches everything he carries, at home too.
+- Costume cap and bow tie: the thing in his hands had no mesh for 1.8 s in the measuring; not looked into (real, or loaded late).
+- Leash at his ankle (js/lacoast.js laStrapLeash): not begun.
+- Mint cup, float, lemonade, coffee: the empty cup after drinking on his feet goes into his pack (code); at the ice cream table the mint cup still shrinks away (laCupAndSpoon clear). The root beer float does not sink in its mug.
+- Not played with the tool: brightByte, casaLuz, beachGear, bikeRental, sunsetThreads, pierLemonade, cafe, skyLounge, penthouse, bank.
+- Other stow: true that are not food (js/farm2year.js syringe, js/needs.js whole loaf, js/postoffice.js letter and keys, updateCarriedObject): still shrink; { pack: true } is there for them.
+
+## Points 2 to 5: NOT begun. No sheet-9.jpg.
+
+## Gates
+Affected tests against 13a64e91c: 116 files, one failure (tests/la-check: a guard missing), mended; then la-check, la-pack-and-bites (new), guard-names, bundle-load, realmodels again: 337 of 337. The other affected files were NOT run again after that one-line guard. build:site, build:web good; smoke: 174 models, 0 page errors, 0 missing files. NOT run: old save, frame times, full npm test.
+
+---
+
 # Hands and mind #5 (2026-12-29), on fix/hands-mind5 (from trial/update4c 4a44fc9). READ FIRST; #4's to #1's handoffs follow below
 
 ## 1. BUG-708: what left his hands as "shrunk away"

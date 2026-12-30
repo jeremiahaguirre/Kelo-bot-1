@@ -689,7 +689,7 @@ async function laShopLeave(shop, S, back, bought) {
       await laWalkLocal([S(shop.door.x, shop.door.z + 1.2, LA_CURB)]);
       laDoorAfterLens(shop).catch(() => {});   // (closes behind him; a trip aborted meanwhile just leaves it)
       laShowRoomOf(shop, false);
-      if (bought && bought.kind !== 'food' && typeof setCarriedObject === 'function' && carriedObject) setCarriedObject(null, 0, { stow: true });
+      if (bought && bought.kind !== 'food' && typeof setCarriedObject === 'function' && carriedObject) { await laWait(300); setCarriedObject(null, 0, { pack: true }); await keloHandoffSettled(); }   // (into the pack on his back, out on the pavement)
       if (typeof renderAllUI === 'function') renderAllUI();
       return Boolean(bought);
     }

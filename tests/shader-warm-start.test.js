@@ -205,6 +205,14 @@ describe('shaders are ready before the first picture', () => {
       shaderWarmSeeThrough([{ material: wall }, { material: [wall, glass] }, { material: glass }, null]);`);
     assert.deepEqual([...g.run('made')], ['walltrue']); assert.equal(g.run('wall.transparent'), false); assert.equal(g.run('glass.needsUpdate'), undefined);
   });
+  it('a vehicle far off: its ten plain shaders are asked for one at a time, and between two frames it looks as it did', async () => {
+    const g = make();
+    g.run(`keloShaderWarmup.frame = 4; programs.length = 0; var per = [], made = 0, plain = []; renderer.compile = grp => grp.children.forEach(o => { made++; plain.push(o.material.plain); programs.push({ isReady: () => true, getUniforms() {} }); });
+      var car = Array.from({ length: 10 }, () => ({ material: { plain: false } })), over = false; setTimeout = f => { per.push(made); made = 0; per.shown = per.shown || car.some(o => o.material.plain); Promise.resolve().then(f); };
+      shaderWarmTurned(car, m => !m.plain, m => { m.plain = true; }, m => { m.plain = false; }).then(() => { over = true; });`);
+    for (let i = 0; i < 60 && !g.run('over'); i++) await settle();
+    assert.ok(g.run('over')); assert.equal(g.run('plain.length'), 10); assert.ok(g.run('plain.every(Boolean)')); assert.ok(Math.max(...g.run('per')) <= 1, 'a frame: ' + g.run('per')); assert.ok(!g.run('per.shown'));
+  });
   it('a loaded model has its shaders and pictures before it is swapped in: one new shader a frame, and they are kept', async () => {
     const g = make();
     g.run(`keloShaderWarmup.frame = 4; var P = new Map(), of = o => { if (!P.has(o)) P.set(o, {}); return P.get(o); }, per = [], now = 0, target = [];

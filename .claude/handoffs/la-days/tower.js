@@ -1,0 +1,2 @@
+// Tower A by its doors and lift to the sky lounge and down again, seen by the player's camera (no cut to the street any more, js/ladowntown.js)
+if (!await enter(false)) return 'never in LA'; await wait(1500); await near('plaza'); walletEarn(3000, 'test', 'test'); const r = await laVisitSkyLounge(laWorld); N('SUM lounge', String(r), rnd()); await wait(5000); window.__over = true; return String(r);

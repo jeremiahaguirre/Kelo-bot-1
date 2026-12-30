@@ -24,6 +24,10 @@ it('only what is on the LA layer is drawn there, new things at once, and the sce
   assert.equal(ids(draw()), ids([home[7], la, answers]));
   home[3].position.x = 9; for (let i = 0; i < 12; i++) draw();         // (moved at home meanwhile: brought up to date)
   assert.equal(home[3].children[0].matrixWorld.elements[12], 9);
+  // the sun's aim hangs in the scene by itself, on home's layer: it stays with every picture, or the sun of LA lies on the horizon all day
+  const sun = new THREE.DirectionalLight(); sun.layers.enable(5); scene.add(sun, sun.target); ctx.sunLight = sun; renderer.render(scene, camera);
+  sun.target.position.set(12190, 0, 112); assert.ok(draw().includes(sun) && draw().includes(sun.target));
+  scene.remove(sun, sun.target); ctx.sunLight = null;
   // the effects' own little scenes between two pictures: the home world is not looked through anew for that
   let looks = 0; const look = ctx.homeAwayNeeded; ctx.homeAwayNeeded = o => { looks++; return look(o); };
   const effects = new THREE.Scene(), flat = new THREE.OrthographicCamera(), both = () => { renderer.render(effects, flat); return draw(); };
@@ -37,6 +41,11 @@ it('only what is on the LA layer is drawn there, new things at once, and the sce
   // a layer made after the chunks' own goes by its mask
   ctx.KeloChunkLayers = class extends THREE.Layers {}; home[15].children[0].layers = new (class extends ctx.KeloChunkLayers {})(); home[15].add(new THREE.Group()); assert.ok(!both().includes(home[15]));
   home[15].children[0].layers.enable(5); assert.ok(both().includes(home[15]));
+  // so do a vehicle's shadow shape and what a parked vehicle is drawn as
+  for (const [i, n] of [[16, 'KeloVehicleShadowLayers'], [17, 'KeloParkedLayers'], [18, 'KeloParkedOneLayers']]) {
+    ctx[n] = class extends THREE.Layers {}; home[i].children[0].layers = new ctx[n](); home[i].add(new THREE.Group()); assert.ok(!both().includes(home[i]), n);
+    home[i].children[0].layers.enable(5); assert.ok(both().includes(home[i]), n + ' on the layer of LA');
+  }
   // hung into a part of home, on LA's layer since long before: in the next picture; and taken by attach
   const ready = new THREE.Mesh(), ready2 = new THREE.Mesh(), lamp = new THREE.PointLight(); ready.layers.enable(5); ready2.layers.enable(5); both(); both();
   home[11].children[0].add(ready); assert.ok(both().includes(home[11]));

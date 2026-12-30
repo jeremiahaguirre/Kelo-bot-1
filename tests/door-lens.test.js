@@ -5,8 +5,9 @@ const test = require('node:test'), assert = require('node:assert/strict'), fs = 
 const read = f => fs.readFileSync(path.join(__dirname, '../js', f), 'utf8');
 const cut = (s, a, b) => { const i = s.indexOf(a), j = s.indexOf(b, i); assert.ok(i >= 0 && j > i, a); return s.slice(i, j); };
 const F = read('followcam.js'), room = { x0: -6, x1: 3, z0: 0, z1: 5, y0: 0.4, y1: 6 };
+let clock = 0;
 const doors = (clear = () => true) => {
-  const c = vm.createContext({ Math, FCAM_UP: 0.3, FCAM_MIN: 1.2, fcamCast: null, fcamClear: (q, a, b) => clear(a, b), fcamFarmRoom: () => null, laTrip: {}, FCAM_ROOMS: ['cyber'], fcamRoomKnown: () => room });
+  const c = vm.createContext({ Math, performance: { now: () => (clock += 60) }, FCAM_UP: 0.3, FCAM_MIN: 1.2, fcamCast: null, fcamClear: (q, a, b) => clear(a, b), fcamFarmRoom: () => null, laTrip: {}, FCAM_ROOMS: ['cyber'], fcamRoomKnown: () => room });
   vm.runInContext(cut(F, 'const FCAM_LEAVE_S', '// The lens is still on its way') + cut(F, 'function fcamInBox', 'function fcamRoomAt') + cut(F, 'const FCAM_PORCH', '// How far from S that way') + '\nglobalThis.step = fcamLeaveStep; globalThis.porch = fcamPorch;', c);
   return c;
 };

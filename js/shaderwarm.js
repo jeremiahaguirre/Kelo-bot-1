@@ -320,19 +320,22 @@ function shaderWarmCompile(objects) {
         shaderWarmDepth(objects, camera);
       } catch (e) { /* made on the first draw, as before */ } finally { renderer.setRenderTarget(was); }
     }
-async function shaderWarmTurned(meshes, wants, turn, back) {
+// One new shader at a time, the next when the driver has that one: a vehicle's ten asked for together were 120 ms in one go where the
+// page waits for its shaders. atOnce: all in the first go (whoever has set something up round the call)
+async function shaderWarmTurned(meshes, wants, turn, back, atOnce = false) {
       if (!shaderWarmPlaying()) return;
-      const proxies = [], turned = [];
-      meshes.forEach(o => {
-        const list = (o ? [].concat(o.material) : []).filter(m => m && wants(m) && !turned.includes(m));
-        if (!list.length) return;
-        turned.push(...list);
-        proxies.push(shaderWarmProxy(o));
-      });
-      if (!turned.length) return;
-      turned.forEach(m => { turn(m); m.needsUpdate = true; });
-      try { shaderWarmCompile(proxies); } finally { turned.forEach(m => { back(m); m.needsUpdate = true; }); }
-      for (let i = 0; i < 40 && !shaderWarmLink(SHADER_WARM.LINK_MS); i++) await shaderWarmPause();
+      const todo = meshes.filter(Boolean), had = new Set();
+      while (todo.length) {
+        const n = renderer.info.programs.length, t0 = performance.now();
+        while (todo.length && (atOnce || (renderer.info.programs.length === n && performance.now() - t0 < SHADER_WARM.MODEL_MS))) {
+          const o = todo.shift(), list = [...new Set([].concat(o.material))].filter(m => m && !had.has(m) && wants(m));
+          if (!list.length) continue;
+          list.forEach(m => { had.add(m); turn(m); m.needsUpdate = true; });
+          try { shaderWarmCompile([shaderWarmProxy(o)]); } finally { list.forEach(m => { back(m); m.needsUpdate = true; }); }
+        }
+        for (let i = 0; i < 40 && !shaderWarmLink(SHADER_WARM.LINK_MS); i++) await shaderWarmPause();
+        if (todo.length) { await shaderWarmPause(); if (!shaderWarmPlaying()) return; }
+      }
     }
 function shaderWarmSeeThrough(meshes) {
       return shaderWarmTurned(meshes, m => !m.transparent, m => { m.transparent = true; }, m => { m.transparent = false; });

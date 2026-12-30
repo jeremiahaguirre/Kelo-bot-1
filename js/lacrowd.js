@@ -212,11 +212,11 @@ function laBuildCrowd(W) {
 
 // Somebody behind the counter of every shop he walks into (he paid at empty counters): straight across it from where he pays, where there is room to
 // stand. In the scene only while the lens is by that shop
-const LA_SELLERS = { sunsetThreads: 2, brightByte: 7, casaLuz: 9, starLane: 0, motors: 3, pacificSurf: 6, beachGear: 10, bikeRental: 5, iceCream: 11 }, LA_SELLER_NEAR = 34;   // (who in LA_PEOPLE_MODELS)
+const LA_SELLERS = { sunsetThreads: 2, brightByte: 7, casaLuz: 9, starLane: 0, motors: 3, pacificSurf: 6, beachGear: 10, bikeRental: 5, iceCream: 1 }, LA_SELLER_NEAR = 34;   // (who in LA_PEOPLE_MODELS)
 function laSellers(W) {
       for (const id in LA_SELLERS) {
         const s = W.shops && W.shops[id], at = s && laSellerAt(s);
-        if (at) (W.servers = W.servers || []).push({ ...at, k: LA_SELLERS[id], near: LA_SELLER_NEAR, shop: id });
+        if (at) (W.servers = W.servers || []).push({ ...at, k: LA_SELLERS[id], near: LA_SELLER_NEAR, shop: id, ...(s.window ? { lamp: { g: s.g, a: [s.window.x - 2.5, 4.7, -2.2], b: [s.window.x + 2.5, 4.7, -2.2] }, lampOn: 1.8, lampDay: 1.4 } : {}) });   // (behind a window he is seen from the bright street: the lamps in the ceiling over him)
       }
     }
 function laSellerAt(s) {

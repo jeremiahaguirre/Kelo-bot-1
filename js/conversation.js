@@ -403,6 +403,9 @@ function parseChatActionRequest(message) {
       if (runAsk) return runAsk;
       // A Kuber (LA's free ride-share; "Uber"): asked in many ways ("call an Uber to the bank", "you should take an Uber",
       // "how about a Kuber to the pier?"); taken at once (js/lalife.js laKuberAsk), never held until he is free
+      // his helicopter on the penthouse in LA (js/lahelitrip.js); anywhere else the word means the one at home
+      const heli = /\b(helicopter|heli|chopper)\b/i.test(raw) && typeof laHeliAsk === 'function' && chatLaAway() && chatRequestCommand(raw) ? laHeliAsk(raw) : null;
+      if (heli) return { label: 'Flying over LA in his helicopter', now: true, reply: heli.reply, run: heli.run };
       const kuber = chatKuberAsk(raw);
       if (kuber) return kuber;
       const s = chatRequestCommand(raw);

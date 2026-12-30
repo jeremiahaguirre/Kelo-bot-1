@@ -221,7 +221,7 @@ if not FAR:
     # letters on the boom, gold, as on the drawing (its scribble says nothing)
     for s in (1, -1):
         X, y = 10.55, 2.16; z = on_skin(LINES, X, y); up = math.degrees(math.atan2(on_skin(LINES, X, y+.1)-on_skin(LINES, X, y-.1), .2)); yaw = math.degrees(math.atan2(on_skin(LINES, X-.4, y)-on_skin(LINES, X+.4, y), .8))
-        with at(MAST-X, y, s*(z+.006), ry=(-yaw if s > 0 else 180+yaw), rx=up): text('KELO 1', .19, 'gold')
+        with at(MAST-X, y, s*(z+.022), ry=(-yaw if s > 0 else 180+yaw), rx=up): text('KELO 1', .19, 'gold')
 
 # --- the wheels: legs that swing up into the body and the stubs, each with the lid that closes its bay ---
 def twin(r, w, gap, m='tyre'):

@@ -1677,6 +1677,8 @@ function exploreLaPlaces(add) {
         if (/bank|office|tower|penthouse|lounge|plaza|cafe|café|park|station/.test(s)) return 'LA: downtown';
         return 'LA: shops & more';
       };
+      // (the penthouse's helicopter on its pad, js/laheli.js: a thing to look at, no door of its own)
+      if (laWorld.heli) { const h = laWorld.heli.home; add(inLA ? 'LA: downtown' : 'Los Angeles', 'la-helicopter', '🚁', 'Helicopter on the penthouse', LA_ORIGIN.x + h.x, LA_ORIGIN.z + h.z, { world: 'la', y: h.y + 3, dist: 27, pitch: 0.22, yaw: -0.9 }); }
       Object.values(laWorld.places).filter(pl => pl && pl.door && pl.id !== 'stationBridge')
         .sort((a, b) => String(a.name || a.id).replace(/^the /i, '').localeCompare(String(b.name || b.id).replace(/^the /i, '')))
         .forEach(pl => {

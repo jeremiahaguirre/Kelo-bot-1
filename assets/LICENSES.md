@@ -501,6 +501,7 @@ Original work made for Kelo-1 in Blender 4.0 by the scripts in `tools/blender/la
 | `la-vehicles/carousel-horse-far.glb` | 850 KB | CC0 1.0 (original work) | the same horses from further off: one skin with its carving on pictures baked from the carved one (`js/lacoast.js`) |
 | `la-vehicles/carousel.glb` | 1.9 MB | CC0 1.0 (original work) | the pier carousel's platform, drum with painted panels, ceiling, rounding boards, posts, canopy and dome (`js/lacoast.js`) |
 | `la-vehicles/coaster-car.glb` | 67 KB | CC0 1.0 (original work) | the pier's roller coaster cars, `tools/blender/la-vehicles/coaster_car.py` (`js/lacoast.js`) |
+| `la-helicopter/outside.glb`, `cabin.glb`, `far.glb` | 2.3 MB, 1.3 MB, 0.9 MB | CC0 1.0 (original work) | the penthouse's helicopter after drawing A-402, `tools/blender/la-helicopter/` (`js/laheli.js`) |
 
 ## LA Studio Lot and film-set equipment (`assets/models/studio/`)
 Original work made for Kelo-1 in Blender 4.0 by `tools/blender/studio/build_all.py` (CC0 1.0: no rights reserved). Wired into `js/lastudio.js`.

@@ -4,7 +4,7 @@
 // out, leans back and has a drink from the marble table. He stays belted until the rotor stands. Nobody sits in the cockpit.
 
 const LA_HELI_TIMES = { straps: 2600, door: 3400, start: 11000, stop: 12000, belt: 1300 };
-const laHeliRide = { on: false, look: 0, back: 0, sip: null, glass: 0, hands: null, tour: null, turned: false };
+const laHeliRide = { on: false, look: 0, back: 0, sip: null, glass: 0, hands: null, tour: null, asked: null, turned: false };
 const _lhV = new THREE.Vector3(), _lhW = new THREE.Vector3(), _lhQ = new THREE.Quaternion(), _lhE = new THREE.Euler(0, 0, 0, 'YZX'), _lhM = new THREE.Vector3(), _lhL = new THREE.Vector3(), _lhR = new THREE.Vector3();
 
 // A place of the machine (its own metres) in the world, as it stands now
@@ -139,4 +139,43 @@ async function laHeliFlight(W, wish = null) {
       } finally {
         laHeliHandsOff(); H.busy = false; indoorTrip.pose = null; indoorTrip.into = null; laTrip.heli = null; laHeliParked(H);
       }
+    }
+
+// --- His own wish, and asked for in the chat ------------------------------------------------------------------------------------------------------------
+// laPhPadWay(ph): the way from before the penthouse's lift up to the pad's edge, points with their heights (js/lapenthouserooms.js); without it he
+// cannot get up there, and does not want to
+function laHeliCan(W) { return Boolean(W && W.heli && W.penthouse && !W.heli.busy && laPenthouseOwned() && typeof laPhPadWay === 'function'); }
+// (no flying in the rain, nor in the small hours)
+function laHeliWeather() { const h = typeof worldNow === 'function' ? worldNow().hour : 12; return h >= 1 && h < 6 ? 'night' : typeof rainShown !== 'undefined' && rainShown > 0.12 ? 'rain' : null; }
+function laHeliWeight(W) { if (!laHeliCan(W) || laHeliWeather()) return 0; if (laHeliRide.asked) return 20; return state.health < 35 ? 0 : (laState().heliFlights || 0) < 1 ? 2.2 : 0.7; }
+async function laVisitHelicopter(W) {
+      const ph = W && W.penthouse, wish = laHeliRide.asked; laHeliRide.asked = null;
+      if (!laHeliCan(W) || !(await laGoTo('penthouse', W))) return false;
+      const L = ph.lift;
+      try {
+        state.moodEmoji = '🚁'; state.moodTitle = 'Going up to his helicopter'; state.speechBubble = 'Up to the roof, my helicopter is waiting.';
+        await laPenthouseUp(ph);
+        const way = laPhPadWay(ph), end = way[way.length - 1]; state.moodTitle = 'Climbing up to his helipad'; laShowRoomOf(ph, true);
+        await laWalkLocal(way, 1.3); if (laTrip.room) laShowRoomOf(ph, false);
+        const why = laHeliWeather(), flown = why ? false : await laHeliFlight(W, wish && LA_HELI_TOURS[wish] ? wish : null);
+        if (why) { state.speechBubble = why === 'rain' ? 'It started to rain. Another time.' : 'Too late to fly now.'; await laWait(2500); }
+        state.moodTitle = 'Going down from his helipad'; await laWalkLocal([end, ...way.slice(0, -1).reverse()], 1.3);
+        await laPenthouseDown(ph);
+        return flown;
+      } finally { indoorTrip.pose = null; L.lamp.intensity = 0; if (laTrip.room) laShowRoomOf(laTrip.room, false); }
+    }
+LA_BUILDERS.push(function laHeliWish() { laAddActivity('downtown:helicopter', 'penthouse', laHeliWeight, laVisitHelicopter); });
+// "Fly over the beach in your helicopter": in LA only (at home it is the other helicopter: null, js/conversation.js goes on)
+function laHeliTourIn(text) { const s = String(text || '').toLowerCase(); return /\b(beach|pier|ocean|sea|coast)\b/.test(s) ? 'beach' : /\b(hills?|sign|hollywood)\b/.test(s) ? 'hills' : /\b(studios?|stages?|film)\b/.test(s) ? 'studio' : /\b(downtown|towers?|city|plaza)\b/.test(s) ? 'downtown' : null; }
+function laHeliAsk(text) {
+      const W = laWorld, where = laErrandWhere('penthouse'), no = reply => ({ reply, run: () => false });
+      if (where === 'away') return null;
+      if (!laPenthouseOwned()) return no("The helicopter comes with the penthouse, and that isn't mine yet.");
+      if (laTrip.heli) return no(`I'm in it right now, over ${LA_HELI_TOURS[laHeliRide.tour || 'downtown'].name}!`);
+      if (where === 'leaving') return no("I'm on my way back to the station for the train home. Next time I'm in LA!");
+      if (where === 'arrival') return no("I'm still coming in on the train. Ask me again when I'm out in LA.");
+      if (!laHeliCan(W)) return no("I can't get up to my helipad right now.");
+      const why = laHeliWeather(); if (why) return no(why === 'rain' ? "Not in the rain. I'll fly when it's dry again." : "It's the middle of the night. Ask me again in the morning.");
+      const tour = laHeliTourIn(text), over = tour ? ` over ${LA_HELI_TOURS[tour].name}` : '';
+      return { reply: where === 'after' ? `${laDoingNow()} Right after, I'll take my helicopter up${over}.` : `Good idea! I'll take my helicopter up${over}.`, run: () => { laHeliRide.asked = tour || 'any'; const p = laErrand('penthouse'); laLifeNow.meant = 'downtown:helicopter'; return p; } };
     }

@@ -34,3 +34,12 @@ P-frame metres (x east, z south, y up; `.claude/plans/la-penthouse-sizes.md`). R
 | Sunken roof bay | inside the raised block x 9.95 to 15.7, z 4.35 to 14.05: take the lid at +9.0 away, floor at +7.9 | three air units, heat pump, ducts, pipes on supports, grating walk; nothing over +9.45 (the rooflight stays, lower) |
 - Every new surface indoors takes `laPhWarm` (daylight from the glass, ceiling light after dark, the fires): js/lapenthouserooms.js `LA_PH_INDOORS`. Partitions do not dim that daylight: judge each inner room by eye.
 - Put the upper floor in a file of its own (`upper.glb`) and hide it with the library when he is looked at from above; indoors only big things throw shadows (`LA_PH_ROOM_SHADOW`).
+
+## What the helicopter needs from the way up (LA helicopter #1, session_014qc4kJce3tKkeaVezu6tKr, fix/la-helicopter 36586e9a7c; its two messages of 2026-12-30)
+P-frame metres, the pad's middle (21.3, 9.4), deck +11.6.
+- **`W.penthouse.padWay = () => [points]`**: LA-local x, z, y, from before the lift (`spots.out`) up all the stairs to the deck at (20.48, 14.8). They walk it up, and reversed down again, and show or hide the room only at its ends (`laShowRoomOf(ph, true)` at the start, false at the top). Doors and roof on the way open or hide by themselves in a tick, by where he is, as the sliding doors do. Without `padWay` he wishes for no flight. They put the flight into `laVisitPenthouse` themselves.
+- **Hands on the rails** must therefore also come by where he is (a tick with `laPhRail`), not from the walk itself: they only walk the points (my conclusion, not their word).
+- **Keep free:** x 19.5 to 21.6 from z 11.0 to the stair's landing (its steps fold out at z 11 to 11.7); nothing over 1.2 m high within 8.6 m of the middle; nothing tall in a strip 10 m wide west and east of the pad.
+- They bring four tie-down winches themselves: (18.6, 12.2), (18.6, 6.6), (24.6, 12.4), (24.6, 6.4). No rings from us.
+- **Room list (BUG-728):** leave a place for "Helicopter cabin" and tell them the list's format.
+- They delete `laShadowHeight` from js/laheli.js when they join this branch.

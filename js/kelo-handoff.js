@@ -462,7 +462,7 @@ function keloHandoffKeep(obj, dt) {
 // Where his palms find something to hold on its two sides. By the height it is carried by; with no face there for both (an easel's thin legs, the open side of a
 // bench, a printer's frame: 9 to 28 cm from either palm), by the height nearest to it that has them. Looked for once, on its own upright: { y: that height over its
 // foot, l, r: the points in its own frame (his -x side, his +x side) }, or null: held as its size says. heights: over its foot, the first is the one he would like
-const KELO_GRIPS = { far: 0.5, step: 0.09, most: 1.15, tris: 30000 };
+const KELO_GRIPS = { far: 0.5, step: 0.09, most: 1.15, tris: 10000 };
 function keloGripSearch(obj, heights) {
       const size = keloCarrySize(obj), c = keloCarryCentre(obj), turn = obj.userData.carryTurn || 0, parent = obj.parent, p0 = obj.position.clone(), q0 = obj.quaternion.clone();
       if (parent) parent.remove(obj); obj.position.set(0, 0, 0); obj.rotation.set(0, turn, 0); obj.updateMatrixWorld(true);
@@ -472,10 +472,13 @@ function keloGripSearch(obj, heights) {
       const step = Math.max(1, Math.ceil(n / KELO_GRIPS.tris));
       obj.traverseVisible(o => {
         if (!o.isMesh || o.isInstancedMesh || !o.geometry.attributes.position || o.userData.isLabel) return;
-        const P = o.geometry.attributes.position, I = o.geometry.index, N = (I ? I.count : P.count) / 3;
+        const P = o.geometry.attributes.position, I = o.geometry.index, N = (I ? I.count : P.count) / 3, e = o.matrixWorld.elements;
         for (let i = 0; i < N; i += step) {
-          for (let k = 0; k < 3; k++) A[k].fromBufferAttribute(P, I ? I.getX(i * 3 + k) : i * 3 + k).applyMatrix4(o.matrixWorld);
-          const y0 = Math.min(A[0].y, A[1].y, A[2].y), y1 = Math.max(A[0].y, A[1].y, A[2].y); if (y0 > hi || y1 < lo) continue;
+          // (its height alone tells for most of them: worked out first)
+          for (let k = 0; k < 3; k++) { const n = I ? I.getX(i * 3 + k) : i * 3 + k; A[k].set(P.getX(n), P.getY(n), P.getZ(n)); _hoY[k] = e[1] * A[k].x + e[5] * A[k].y + e[9] * A[k].z + e[13]; }
+          const y0 = Math.min(_hoY[0], _hoY[1], _hoY[2]), y1 = Math.max(_hoY[0], _hoY[1], _hoY[2]); if (y0 > hi || y1 < lo) continue;
+          let cut = false; for (let j = 0; j < H.length && !cut; j++) cut = y0 <= H[j] && y1 >= H[j]; if (!cut) continue;
+          for (let k = 0; k < 3; k++) A[k].applyMatrix4(o.matrixWorld);
           for (let j = 0; j < H.length; j++) {
             const y = H[j]; if (y0 > y || y1 < y || y1 - y0 < 1e-6) continue;
             // (the cut through the triangle at that height, and its nearest point to where that palm would like to be)
@@ -493,7 +496,7 @@ function keloGripSearch(obj, heights) {
       obj.position.copy(p0); obj.quaternion.copy(q0); if (parent) parent.add(obj); obj.updateMatrixWorld(true);
       return own;
     }
-const _hoTo1 = new THREE.Vector3(), _hoTo2 = new THREE.Vector3();
+const _hoY = [0, 0, 0], _hoTo1 = new THREE.Vector3(), _hoTo2 = new THREE.Vector3();
 // { hold: as he carries it, take: as something tall stands before him (KELO_HANDOFF.tall): there he takes it higher up }, or null
 function keloGrips(obj) {
       const u = obj.userData; if (u.handGrips !== undefined) return u.handGrips;

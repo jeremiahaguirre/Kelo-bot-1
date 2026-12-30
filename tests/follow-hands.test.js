@@ -58,7 +58,7 @@ test('chopping, digging, sweeping and work both his hands are put on are seen fr
 test('a thing fades as a whole or not at all: every mesh of a parked scooter with its stem, and what never fades is left alone', () => {
   const THREE = require('../node_modules/three'), mesh = n => { const m = new THREE.Mesh(new THREE.BoxGeometry(1, 1, 1), new THREE.MeshBasicMaterial()); m.name = n; return m; };
   const scooter = new THREE.Group(), stem = mesh('stem'), bar = mesh('bar'), off = mesh('hidden'), table = mesh('table'), post = mesh('post'); off.visible = false; scooter.add(stem, bar, off);
-  const begun = [], ctx = vm.createContext({ THREE, Object, Map, vehicleMeshes: { v1: scooter }, fcamCarTops: () => new Set([scooter]), weldFadeThing: o => (o === table ? [] : null), fcamFades: new Map(), fcamMeshes: new Map(), fcamFadeable: () => true, FCAM_FADE_HOLD_S: 0.4 });
+  const begun = [], ctx = vm.createContext({ THREE, Object, Map, vehicleMeshes: { v1: scooter }, fcamCarTops: () => new Set([scooter]), performance, weldFadeThing: o => (o === table ? [] : null), fcamFades: new Map(), fcamMeshes: new Map(), fcamFadeable: () => true, FCAM_FADE_HOLD_S: 0.4 });
   vm.runInContext(src.slice(src.indexOf('// A machine\'s look (js/machinelooks.js)'), src.indexOf('function fcamFadeEnd(')) + 'var fcamFadeStart = o => { fcamFades.set(o, { ready: true, k: 0, hold: 0.4 }); }; globalThis.keep = fcamFadeKeep;', ctx);
   ctx.keep(stem, 1); begun.push(...[...ctx.fcamFades.keys()].map(o => o.name)); assert.deepEqual(begun, ['stem', 'bar']);
   ctx.fcamFades.get(bar).hold = 0; ctx.keep(stem, 2); assert.equal(ctx.fcamFades.get(bar).hold, 0.4, 'held together');

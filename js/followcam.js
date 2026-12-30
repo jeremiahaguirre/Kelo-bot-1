@@ -1539,7 +1539,8 @@ function fcamFadeable(o) {
   return o.boundingSphere.radius < 12;
 }
 function fcamFadeCopy(m) {
-  const c = m.clone();
+  // (three copies the notes on a material by writing them out as text, whatever hangs there with them: up to 8 ms. They are handed on below as they are)
+  const notes = m.userData; let c; m.userData = {}; try { c = m.clone(); } finally { m.userData = notes; }
   // (three's clone leaves the defines behind: without them a loaded model's colours turned darker as it faded, and the table under his welding arc
   // lost what keeps that light soft and flared up white, js/weldlook.js KELO_ARC)
   if (m.defines) c.defines = { ...m.defines };
@@ -1572,14 +1573,15 @@ function fcamFadeWarm(o, own, done) {
   if (!fresh.length || typeof renderer === 'undefined' || !renderer || typeof renderer.compileAsync !== 'function' || typeof scene === 'undefined') { done(); return; }
   const first = fresh.map(fcamFadeCopy);
   fresh.forEach((m, i) => fcamFadeFirst.set(m, first[i]));
-  fcamWarmLine.push({ o, run: () => fcamWarmOne(o, first, done) });
+  let left = first.length; for (const m of first) fcamWarmLine.push({ o, run: () => fcamWarmOne(o, m, () => { if (!--left) done(); }) });   // (a thing in five colours: one colour after the other)
 }
-function fcamWarmOne(o, first, done) {
-  const mats = first.length > 1 ? first : first[0], probe = o.isInstancedMesh ? new THREE.InstancedMesh(o.geometry, mats, 1) : o.isSkinnedMesh ? new THREE.SkinnedMesh(o.geometry, mats) : new THREE.Mesh(o.geometry, mats);
+function fcamWarmOne(o, mats, done) {
+  const probe = o.isInstancedMesh ? new THREE.InstancedMesh(o.geometry, mats, 1) : o.isSkinnedMesh ? new THREE.SkinnedMesh(o.geometry, mats) : new THREE.Mesh(o.geometry, mats);
   if (o.isInstancedMesh && o.instanceColor) probe.setColorAt(0, new THREE.Color());
   probe.receiveShadow = o.receiveShadow;
   const was = renderer.getRenderTarget(), target = typeof postComposer !== 'undefined' && postComposer ? postComposer.readBuffer : null;
-  try { if (target !== was) renderer.setRenderTarget(target); renderer.compileAsync(probe, camera, scene).then(done, done); } catch (e) { done(); }
+  try { if (target !== was) renderer.setRenderTarget(target); renderer.compileAsync(probe, camera, typeof shaderWarmScene === 'function' ? shaderWarmScene() : scene).then(done, done);   // (its lamps only: every thing there is was walked for them)
+  } catch (e) { done(); }
   finally { if (renderer.getRenderTarget() !== was) renderer.setRenderTarget(was); }
 }
 // A machine's look (js/machinelooks.js) is one mesh for every material: all of the part goes together, or its top was left standing in the air over a
@@ -1650,8 +1652,8 @@ function fcamFadeKin(o) {
   return kin;
 }
 function fcamFadeKinStep(kin) {
-  let n = 0;
-  for (const q of kin) { const f = fcamFades.get(q); if (f) { f.hold = FCAM_FADE_HOLD_S; f.kin = kin; } else if (n < FCAM_KIN_A_LOOK) { n++; fcamFadeStart(q); fcamFades.get(q).kin = kin; } }
+  let n = 0; const t0 = performance.now();   // (nor longer than 2 ms at it, but one at least)
+  for (const q of kin) { const f = fcamFades.get(q); if (f) { f.hold = FCAM_FADE_HOLD_S; f.kin = kin; } else if (n < FCAM_KIN_A_LOOK && (!n || performance.now() - t0 < 2)) { n++; fcamFadeStart(q); fcamFades.get(q).kin = kin; } }
 }
 const fcamKinReady = kin => kin.every(q => { const f = fcamFades.get(q); return f && f.ready; });
 // It stays faded, or begins to, with all that goes with it: 1 when that is a new one

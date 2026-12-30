@@ -33,3 +33,8 @@ test('one night, one bed: after a sleep in the evening not again, after a nap by
   const r = run(`const now = Date.now(), H = 1800000, at = (hour, ago) => { state.sleptAt = now - ago * H; const w = { isNight: true, hour }; return [sleptTonight(now, w), nightBedDue(now, w)]; }; return JSON.stringify([at(23.6, 2.5), at(21.6, 8.5), at(21.6, 2.5), at(2, 4.5), at(21.6, 24)]);`);
   assert.deepEqual(r, [[true, false], [false, true], [true, false], [true, false], [false, true]]);
 });
+test('a machine that runs on by itself, a hole that is dug: done, not failed', async () => {
+  const r = JSON.parse(await B.run(`(async () => { state.outcomes = null; state.blockedLog = []; state.activityCooldowns = {}; for (const [k, r] of [['workshop', 'running'], ['dig', 'dug'], ['plant', 'needs-materials']]) { await tryActivity(k, async () => r); for (let i = 0; i < 20; i++) await null; }
+    const o = outcomeState(); return JSON.stringify([['workshop', 'dig', 'plant'].map(k => [o.stats[k].ok, o.stats[k].fail]), state.blockedLog.map(b => b.key), activityCoolingDown('workshop')]); })()`));
+  assert.deepEqual(r, [[[1, 0], [1, 0], [0, 1]], ['plant'], true]);
+});

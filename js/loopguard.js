@@ -108,7 +108,8 @@ function tryActivity(key, fn) {
         if (typeof r === 'string') {
           coolDownActivity(key, ACTIVITY_COOLDOWN_MS);
           // Something that keeps stopping him can turn into a code request (js/coderequests.js)
-          if (typeof noteBlockedActivity === 'function') noteBlockedActivity(key, r);
+          // (not a word that says it went well, js/outcomes.js: the machine runs)
+          if (typeof noteBlockedActivity === 'function' && !(typeof OUTCOME_DONE_WORDS !== 'undefined' && OUTCOME_DONE_WORDS.has(r))) noteBlockedActivity(key, r);
         }
         else if (r === false || r === null) coolDownActivity(key, QUICK_COOLDOWN_MS);
         else pursuitDone(pastimeOf(key));

@@ -1,0 +1,20 @@
+'use strict';
+// A day nobody answered his letters: he sat by the lake five hours of it. Now he reads up on machines first, three at a sitting, and goes to LA to earn when he is short of money
+const { test } = require('node:test'), assert = require('node:assert/strict'), { loadBundle } = require('./bundle-sandbox'), { createGameContext, loadScript, runInCtx } = require('./harness');
+test('nothing to do: he reads up on what he does not know, three at a sitting, then sits; a stale card goes', () => {
+  const r = JSON.parse(loadBundle().run(`(() => { renderAllUI = savePersistentBrainState = () => {}; keloHasDiscovered = () => true; hasLLMKey = () => false; pbSubjects = () => []; let sits = false, rests = false; netSitting = () => sits; netResting = () => rests; const read = []; machineKnown = k => read.includes(k) || k === 'fdm'; researchMachine = k => { read.push(k); return true; };
+    const out = {}; walkThere = async () => false; isRaining = lakeFrozen = () => false; takeItEasy(); out.first = read.length; sits = true; for (let i = 0; i < 9; i++) easyRead(); out.sitting = read.length; out.each = new Set(read).size; sits = false; rests = true; out.rests = easyRead(); rests = false; out.next = [easyRead(), read.length];
+    takingEasy.on = true; keloIsFree = () => true; state.isWalking = false; state.targetPos = { ...state.botPos }; state.microPose = 'procedural_custom'; state.proceduralMotion = { clip: 'sitGround' }; const D = Date.now; let t = D(); Date.now = () => t; state.moodTitle = 'Tidy-up time: going through his things'; takingEasyTick(); t += 3000; takingEasyTick(); out.card = [state.moodTitle]; t += 2000; takingEasyTick(); out.card.push(state.moodTitle); Date.now = D; return JSON.stringify(out); })()`));
+  assert.deepEqual(r, { first: 1, sitting: 3, each: 3, rests: false, next: [true, 4], card: ['Tidy-up time: going through his things', 'Taking it easy by the lake'] });
+});
+test('LA: short of money, his work comes first', () => {
+  const ctx = createGameContext([]); runInCtx(ctx, 'function laOnReady() {} var indoorTrip = {}, LA_BUILDERS = [];'); for (const f of ['latrain', 'latrip', 'lalife']) loadScript(ctx, `js/${f}.js`);
+  const r = JSON.parse(runInCtx(ctx, `(() => { let money = 5; walletBalance = () => money; laState = () => ({}); keloHasDiscovered = () => true; state = {}; laActShut = () => false; LA_ACTIVITIES.length = 0; ['studio:act', 'a', 'b', 'c', 'd', 'e'].forEach(k => laAddActivity(k, k, 1, () => {}));
+    const W = { places: Object.fromEntries(LA_ACTIVITIES.map(a => [a.key, {}])) }, n = () => { let c = 0; for (let i = 0; i < 2000; i++) if (laPickActivity(W).key === 'studio:act') c++; return c / 2000; }; const poor = n(); money = 100; return JSON.stringify([poor, n()]); })()`));
+  assert.ok(r[0] > 0.48 && r[0] < 0.61 && r[1] > 0.1 && r[1] < 0.24, String(r));
+});
+test('everything rests: no whim takes up what he did longest ago, he takes it easy; a gift is still thought about', () => {
+  const r = JSON.parse(loadBundle().run(`(() => { renderAllUI = savePersistentBrainState = () => {}; hasLLMKey = () => false; Math.random = () => 0.9; let easy = 0, did = 0; weldPlanOpen = () => true; takeItEasy = all => { easy += all ? 1 : 0; return true; }; doReadyDeed = () => { did++; }; state.activityCooldowns = {}; const out = {};
+    runFamiliarRoutineTick(); out.open = [easy, did]; readyDeedsNow().forEach(readyDone); out.all = readyAllRest(); runFamiliarRoutineTick(); out.rest = [easy, did]; pbSubjects = () => [{ text: 'bird migration' }]; out.own = generateProceduralDecision({ raw: true }).deed?.about || JSON.stringify(generateProceduralDecision({ raw: true })).includes('bird migration'); return JSON.stringify(out); })()`));
+  assert.deepEqual([r.open, r.all, r.rest], [[0, 1], true, [1, 1]]); assert.ok(r.own === 'bird migration' || r.own === true, String(r.own));
+});

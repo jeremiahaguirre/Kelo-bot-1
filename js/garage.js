@@ -246,6 +246,8 @@ async function garageStepTo(ctx, at, size = null, step0 = 0) {
       let c = null, hx = 0, hz = 0;
       const halves = o => { const b = new THREE.Box3().setFromObject(o); return b.isEmpty() ? null : b; };
       if (at.isObject3D) {
+        // (what it stands on first: on a bench built a moment ago and not drawn yet it lay at 0,0 of the map, and he walked there out of the Workshop with his 3D printer and stood shut in all morning)
+        if (at.parent) at.parent.updateWorldMatrix(true, false);
         at.updateMatrixWorld(true);
         const b = halves(at);
         if (!b) return;

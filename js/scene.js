@@ -4048,6 +4048,10 @@ function frameFull(who) {
       const full = had > w.usual + FRAME_OVER_MS && w.n < FRAME_WAITS; w.usual += (Math.min(had, 60) - w.usual) * 0.05; w.n = full ? w.n + 1 : 0;
       return full;
     }
+// Joining still things into one shape waits for a frame with room only at the start, when everything is made at once. Later it has to get on: what is not joined is drawn
+// thing by thing, and that is dearer in every frame (the town seen from the farm, for a second at a time, was never joined: 2700 draws for 1700)
+const FRAME_JOIN_MS = 45000; let frameJoinFrom = 0;
+function frameJoinWaits(who) { const now = performance.now(); if (!frameJoinFrom) frameJoinFrom = now; return now - frameJoinFrom < FRAME_JOIN_MS && frameFull(who); }
 function animateDiorama() {
       requestAnimationFrame(animateDiorama);
       frameShare.at = performance.now();

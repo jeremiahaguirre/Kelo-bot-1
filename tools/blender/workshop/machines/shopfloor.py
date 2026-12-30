@@ -54,7 +54,7 @@ def waterjet():
         handle(0, .893, D+.010, .16, 'x', .03, .007, 'black')
         for s in (-1, 1):                                                            # the ports in the front pane, the long gloves hanging in
             ring(s*.18, 1.025, D+.001, .052, .078, .034, 'steel'); ring(s*.18, 1.025, D+.024, .050, .060, .014, 'black')
-            with at(s*.18, 1.025, D+.004): cyl((0, 0, .01), (0, -.03, -.10), .056, 'rubber', .048, 18); cyl((0, -.03, -.10), (s*-.02, -.13, -.17), .048, 'rubber', .038, 16); ball(s*-.02, -.145, -.18, .042, 'rubber', 1.1, 12)
+            with part('gloves'), at(s*.18, 1.025, D+.004): cyl((0, 0, .01), (0, -.03, -.10), .056, 'rubber', .048, 18); cyl((0, -.03, -.10), (s*-.02, -.13, -.17), .048, 'rubber', .038, 16); ball(s*-.02, -.145, -.18, .042, 'rubber', 1.1, 12)
             for q in range(6): cyl((s*.18+.069*math.cos(q*math.pi/3), 1.025+.069*math.sin(q*math.pi/3), D+.033), (s*.18+.069*math.cos(q*math.pi/3), 1.025+.069*math.sin(q*math.pi/3), D+.038), .0045, 'black', seg=6)
     # the foot switch on its cable
     prism([(.33, 0), (.47, 0), (.47, .014), (.35, .030), (.33, .030)], .10, .24, 'black', 'x', .003); cyl((.105, .026, .36), (.235, .026, .36), .008, 'steel', seg=10, fine=False)

@@ -311,16 +311,26 @@ async function laLeaveSeat(to) {
 const LA_BITE = { every: 5.2, up: 1.4, there: 2.3, down: 3.2 };   // s: a bite, his hand on its way up from, at his mouth from and till, down again by
 async function laTableSeat(q) {
       const stood = { ...indoorTrip.pos }, yaw = q.yaw, clock = keloClock(), M = new THREE.Vector3(), L = new THREE.Vector3(), R = new THREE.Vector3(), ease = k => { k = Math.max(0, Math.min(1, k)); return k * k * (3 - 2 * k); };
-      let from = null;
+      let from = null, dish = null, food = null; const P = new THREE.Vector3(), T = new THREE.Vector3(), Y = new THREE.Vector3(0, 1, 0);
       const reach = () => {
         const k = keloGroup.position, a = keloGroup.rotation.y, fx = Math.sin(a), fz = Math.cos(a), at = (v, ahead, side, h) => v.set(k.x + fx * ahead + fz * side, h, k.z + fz * ahead - fx * side);
         at(L, q.edge + 0.12, -0.2, q.top + 0.07); at(R, q.edge + 0.14, 0.15, q.top + 0.19);
+        // (his food on the table before him: one hand by it, the other over it)
+        if (dish) { at(L, q.edge + 0.2, -0.17, q.top + 0.05); at(T, q.edge + 0.24, 0.02, q.top + dish.high * 1.6); at(R, q.edge + 0.13, 0.09, q.top + (dish.high + dish.len * 0.8) * 1.6 + 0.05); }
         if (from !== null) {
           const t = ((clock() - from) / 1000) % LA_BITE.every, up = ease((t - 0.5) / (LA_BITE.up - 0.5)) * (1 - ease((t - LA_BITE.there) / (LA_BITE.down - LA_BITE.there)));
           keloMouth.getWorldPosition(M); M.x += fx * 0.13 + fz * 0.05; M.z += fz * 0.13 - fx * 0.05; M.y -= 0.1;
+          // (what goes to his mouth is the end of it, not his fist)
+          if (food) { keloMouth.getWorldPosition(P); P.x += fx * 0.05; P.z += fz * 0.05; eatOutTip(food, M); keloRightHand.localToWorld(T.set(0, -KELO_PALM, 0)); M.sub(T); M.x = P.x - M.x; M.y = P.y - M.y; M.z = P.z - M.z; }
+          else if (dish) { const l = dish.len * 1.6; keloMouth.getWorldPosition(P); M.set(P.x + fx * (0.05 + l * 0.8) + fz * l * 0.5, P.y - l * 0.35, P.z + fz * (0.05 + l * 0.8) - fx * l * 0.5); T.lerp(P, up); }
           R.lerp(M, up); R.x += fx * 0.05 * Math.sin(Math.PI * up); R.z += fz * 0.05 * Math.sin(Math.PI * up);
         }
         return { l: L, r: R };
+      };
+      // (the piece in his fingers, pointing at what it goes to: laid there after his arm is where it goes)
+      const lay = () => {
+        if (!dish || from === null) return; const t = ((clock() - from) / 1000) % LA_BITE.every, on = t > 0.45 && t < LA_BITE.there || dish.fork; dish.piece.visible = on; if (!on) return;
+        keloRightHand.localToWorld(M.set(0, -KELO_PALM, 0.02)); P.copy(T).sub(M); if (P.lengthSq() < 1e-6) return; P.normalize(); dish.piece.position.copy(M).addScaledVector(P, dish.len * 1.6); dish.piece.quaternion.setFromUnitVectors(Y, P);
       };
       const from0 = yaw - (q.turn || 0), out = q.perch || 0;
       const place = k => { const p = indoorTrip.pos; p.x = q.x + Math.sin(from0) * out * (1 - k); p.z = q.z + Math.cos(from0) * out * (1 - k); };   // (down on the chair's front edge first, then back on it as he turns: his shins went 5 cm into its seat)
@@ -332,8 +342,21 @@ async function laTableSeat(q) {
       try { await laTakeSeat({ ...q, x: q.x + Math.sin(from0) * out, z: q.z + Math.cos(from0) * out }); await turnTo(from0, yaw, true); } catch (e) { letGo(); throw e; }
       return {
         reach,
+        // What he has with him down on the table before him (a tray, a plate, a bowl), or in his fist. Gives what takes the empty dish up again into his hands
+        serve: async () => {
+          const o = typeof carriedObject !== 'undefined' ? carriedObject : null, F = o && o.userData.eatOut; if (!F) return null;
+          if (!F.dish) { food = F.tips ? o : null; return async () => { food = null; }; }
+          const a = keloGroup.rotation.y, d = q.edge + 0.26, at = new THREE.Vector3(q.x + Math.sin(a) * d, q.top, q.z + Math.cos(a) * d);
+          clearKeloReach(reach); await new Promise(done => { setCarriedObject(null, 0, { to: at, placed: done }); setTimeout(done, 4000); }); await keloHandoffSettled();
+          const src = o.userData.piece, piece = new THREE.Group(); piece.add(src); src.visible = true; src.position.set(0, 0, 0); piece.scale.copy(o.scale); piece.traverse(laSeen); piece.visible = false; piece.name = 'la-bite'; scene.add(piece);
+          dish = { ...F, piece, fork: F.len > 0.06 }; laWorld.ticks.push(lay); setKeloReach(reach, 20 * 60000, { held: true });
+          return async () => {
+            dish = null; const i = laWorld ? laWorld.ticks.indexOf(lay) : -1; if (i >= 0) laWorld.ticks.splice(i, 1); if (piece.parent) piece.parent.remove(piece);
+            if (!o.parent || carriedObject) return; clearKeloReach(reach); setCarriedObject(o, 0, { lies: true }); await keloHandoffSettled(); setKeloReach(reach, 20 * 60000, { held: true });
+          };
+        },
         eat: on => { from = on ? clock() : null; },
-        up: async () => { try { await turnTo(yaw, from0, false); await laLeaveSeat(stood); } finally { letGo(); } }
+        up: async () => { try { await turnTo(yaw, from0, false); await laLeaveSeat(stood); } finally { letGo(); } await laPackRest(); }
       };
     }
 // (where he sits at a round table p of laTables, on the chair that looks along yaw: on and off it from its side, LA_TABLE.cafe.by from it, round under the table on it)
@@ -341,14 +364,19 @@ function laChairAt(p, yaw) {
       const T = LA_TABLE.cafe;
       return { x: p.x - Math.sin(yaw) * T.at + LA_ORIGIN.x, y: p.y + T.bench - (KELO_LEG_Y - KELO_THIGH_R), z: p.z - Math.cos(yaw) * T.at + LA_ORIGIN.z, yaw, turn: Math.PI / 2, perch: 0.16, top: p.y + T.top, edge: T.at - T.half, table: p };
     }
+// The empty tray, plate or cup he got up with into his pack
+async function laPackRest() { if (typeof carriedObject === 'undefined' || !carriedObject) return; setCarriedObject(null, 0, { pack: true }); await keloHandoffSettled(); }
+// The food itself in his hands, the model with its bites in it where there is one (js/bites.js)
+async function laMeal(item) { return (await eatOutMeal(item.name)) || laItemModel(item); }
 // What he bought to eat or drink, eaten: bite after bite (sip after sip) at his mouth, less of it each time, until the job's time is up. (It went
 // into his bag, and he said "Mmm".) On his feet, or seated at a table; the card says what he has
 const LA_BITES = 8;
-async function laEatIt(name, { seated = false, drink = false, key = null, t0 = Date.now(), lines = [], title = '', cup = null, table = null, done = () => {} } = {}) {
+async function laEatIt(name, { seated = false, drink = false, key = null, t0 = Date.now(), lines = [], title = '', cup = null, table = null, keep = false, done = () => {} } = {}) {
       const o = typeof carriedObject !== 'undefined' ? carriedObject : null, was = state.moodTitle, n = String(name).replace(/^./, c => c.toLowerCase());
       state.moodTitle = title || `${drink ? 'Drinking' : 'Eating'} ${/s$/.test(n) || /^(fresh|seafood|lemonade)/.test(n) ? '' : /^[aeiou]/.test(n) ? 'an ' : 'a '}${n}`;
       const pose = () => keloAction(cup || table ? 'sit' : seated ? 'eat' : 'eatStand'), full = o ? o.scale.x : 1;
       indoorTrip.pose = pose;
+      const meal = o && o.userData.eatOut, cleared = table && !cup && meal && table.serve ? await table.serve() : null;
       if (table && !cup) table.eat(true);
       try {
         const ms = Math.max(14000, (key ? laJobLeft(key, t0) : 0) / (LA_TIME_SCALE || 1)) / LA_BITES;
@@ -356,14 +384,17 @@ async function laEatIt(name, { seated = false, drink = false, key = null, t0 = D
           await laWait(ms);
           if (cup) cup.sip(b / LA_BITES);   // (out of a cup on the table, with a spoon: js/lacoast.js laCupAndSpoon)
           else if (o && o.userData.sip) o.userData.sip(b / LA_BITES);   // (its own way of getting less: the drink sinks in the cup)
+          else if (meal) biteShow(o, Math.min(6, Math.round(b * 6 / LA_BITES)));   // (js/bites.js)
           else if (o && !drink && carriedObject === o) o.scale.setScalar(full * (1 - 0.6 * b / LA_BITES));
           if (lines.length && b % 2 === 0) state.speechBubble = lines[(b / 2 - 1) % lines.length];
         }
         done();
       } finally {
         if (table) table.eat(false);
+        if (cleared) { try { await cleared(); } catch (e) { /* (called off) */ } }
         if (indoorTrip.pose === pose) indoorTrip.pose = seated ? () => keloAction('sit') : null;
-        if (o && carriedObject === o) setCarriedObject(null, 0, { stow: true });
+        // (eaten up: gone. A tray, a plate, a cup, a stick goes into his pack: at a table once he is up from it, laPackRest)
+        if (o && carriedObject === o) { const rest = drink || meal && (meal.dish || /corn/.test(meal.file)); if (!rest) setCarriedObject(null, 0, { stow: true }); else if (!table && !keep) { setCarriedObject(null, 0, { pack: true }); if (typeof keloHandoffSettled === 'function') await keloHandoffSettled(); } }
         if (!title && /^(Eating|Drinking) /.test(state.moodTitle || '')) state.moodTitle = was;
       }
     }
@@ -432,7 +463,7 @@ function laTrainLights(train, dir) {
           o.material = leading ? M.head : M.tail;
         }
       });
-      train.cars.forEach(c => { if (c.light) c.light.intensity = 6; });
+      train.cars.forEach(c => { if (c.light) c.light.intensity = LA_TRAIN_LAMP; });
     }
 
 // --- Boarding and getting off --------------------------------------------------------------------------
@@ -477,7 +508,7 @@ async function laBoard(platformY, side) {
       await laCaption('Validator: ✓ Free pass accepted', 1300);
       if (typeof clearKeloReach === 'function') clearKeloReach(tap);
       // the used ticket goes in his pocket: one keepsake stack of stubs
-      if (typeof setCarriedObject === 'function' && carriedObject && carriedObject.userData.laTicket) setCarriedObject(null, 0, { stow: true });
+      if (typeof setCarriedObject === 'function' && carriedObject && carriedObject.userData.laTicket) { setCarriedObject(null, 0, { pack: true }); await keloHandoffSettled(); }
       laKeepStub();
       laTrip.ticket = null;
       laTrip.camAt = { car: pick.car, door: d.x, side, seat };
@@ -845,11 +876,11 @@ const LA_SLICE_SEEN_MS = 6;     // work a frame while the world is seen (the tra
 const LA_SHAPES_A_FRAME = 48;   // shapes sent to the graphics card a frame behind the black
 const LA_HOLD_LAYER = 6;        // nothing is on it: the camera draws nothing while home's shaders are prepared
 // (a step that yields true wants the next one to start in a fresh frame)
-async function laInFrames(steps) {
+async function laInFrames(steps, slice = LA_SLICE_MS) {
       let r;
       do {
         const t0 = performance.now();
-        do r = steps.next(); while (!r.done && r.value !== true && performance.now() - t0 < LA_SLICE_MS);
+        do r = steps.next(); while (!r.done && r.value !== true && performance.now() - t0 < slice);
         laTrip.sliceMs = Math.max(laTrip.sliceMs || 0, performance.now() - t0);   // (the longest: scripts/la-entry-probe.cjs)
         // (a hidden tab draws no frames: nothing to keep smooth, so it goes straight on)
         if (!r.done && !document.hidden) { await keloNextFrame(); if (laTrip.abort) throw new Error('aborted'); }
@@ -1232,8 +1263,9 @@ async function laTripStart(reason = 'Off to LA') {
         const line = laHomeLine(st);
         laTrip.homePath = line.path; laTrip.homeStopS = line.stopS;
         const walking = laWalkTo(st.entrance);
-        // (the train is made now, and drawn when it comes; its lights are prepared for on the way)
-        laTrip.train = laBuildTrain();
+        walking.catch(() => {});   // (broken off while the train is made: said below, once)
+        // (the train is made now, a few ms a frame while he walks, and drawn when it comes; its lights are prepared for on the way)
+        laTrip.train = await laInFrames(laBuildTrainSteps(), LA_SLICE_SEEN_MS);
         const trainReady = laPrepareForTrain(laTrip.train).catch(e => { if (String(e && e.message) !== 'aborted') console.warn('LA train', e); });
         // (the station's own shapes and the train's go to the graphics card on the way too, a few a frame: js/shaderwarm.js)
         if (typeof shaderWarmShapesAt === 'function') {

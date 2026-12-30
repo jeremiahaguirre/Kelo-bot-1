@@ -364,8 +364,9 @@ function skinStands() {
       const A = skinAway, t = typeof indoorTrip !== 'undefined' && indoorTrip.active && indoorTrip.pos && !indoorTrip.into && !(indoorTrip.path && indoorTrip.path.length) && !(typeof solidFree === 'function' && solidFree()) ? indoorTrip : null, F = A.from;
       if (!t) { A.from = null; A.x = A.z = 0; return null; } if (!F || Math.hypot(t.pos.x - F.x - F.dx, t.pos.z - F.z - F.dz) > 0.05) { A.from = { x: t.pos.x, z: t.pos.z, dx: 0, dz: 0 }; A.x = A.z = 0; } return t;
     }
+// (still: his arms are in a closed station's ports, js/additive.js amPortArms. He has had his step back; every move of the lance asked for another, 9 cm to and fro)
 function skinStepBack(dt) {
-      const t = skinStands(), A = skinAway, F = A.from; if (!t || !(A.x || A.z)) return; const x = A.x - F.dx, z = A.z - F.dz, l = Math.hypot(x, z); if (l < 1e-4) return;
+      const t = skinStands(), A = skinAway, F = A.from; if (!t || A.still || !(A.x || A.z)) return; const x = A.x - F.dx, z = A.z - F.dz, l = Math.hypot(x, z); if (l < 1e-4) return;
       // (no further than his hands can stay by what they hold)
       const K = typeof keloIK !== 'undefined' ? keloIK : {}, short = (arm, on, w, at) => on && w > 0.5 ? arm.getWorldPosition(_skW.c || (_skW.c = new THREE.Vector3())).distanceTo(at) - (KELO_UPPER_ARM + KELO_FOREARM + KELO_PALM) : 0; if (Math.max(short(keloLeftArm, K.hasReachL, K.reachWL, K.reachPosL), short(keloRightArm, K.hasReachR, K.reachWR, K.reachPosR)) > 0.19) return;
       const k = Math.min(1, 0.8 * dt / l); F.dx += x * k; F.dz += z * k; t.pos.x += x * k; t.pos.z += z * k;

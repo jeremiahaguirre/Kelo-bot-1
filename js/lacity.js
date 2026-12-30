@@ -177,7 +177,7 @@ function* laBuildStreets(W) {
       strips.v.forEach(q => laBox(g, SW, C, q.z1 - q.z0, M.sidewalk, q.x, C / 2, (q.z0 + q.z1) / 2));
       yield;
       // Hollywood Boulevard: the wide pedestrian Walk of Fame in front of the shops (stars in the paving)
-      const hb = { a: laSheet(688, 266), b: laSheet(1572, 372) };
+      const hb = { a: laSheet(688, 266), b: laSheet(1572, 372) }; hs.forEach(h => { if (h.z > hb.a.z && h.z - H < hb.b.z) hb.b.z = h.z - H; });   // (to the kerb: it lay half a metre over the road)
       laBox(g, hb.b.x - hb.a.x, C, hb.b.z - hb.a.z, M.sidewalk, (hb.a.x + hb.b.x) / 2, C / 2, (hb.a.z + hb.b.z) / 2);
       const starTex = laStarTexture(), starMat = new THREE.MeshStandardMaterial({ map: starTex, roughness: 0.35, metalness: 0.2 });
       // (two rows of 0.9 m stars about 2 m apart, the whole length of the boulevard, as on the real Walk of Fame)
@@ -735,6 +735,14 @@ function laMassingRoof(g, M, L, bw, bd, top) {
       }
     }
 
+// A paved ground drawn back to the kerb of every street it would lie over (the downtown plaza lay two metres over Studio Way, zebra ends and all, and the
+// Kuber that waited there stood on paving)
+function laToKerb(W, q) {
+      const S = W.streets, H = LA_ROAD_HALF, over = (a, b, c, d) => a < d && b > c; if (!S) return q;
+      (S.vs || []).forEach(s => { if (!over(q.z0, q.z1, s.a, s.b)) return; if (s.x < (q.x0 + q.x1) / 2 && s.x + H > q.x0) q.x0 = s.x + H; else if (s.x > (q.x0 + q.x1) / 2 && s.x - H < q.x1) q.x1 = s.x - H; });
+      (S.hs || []).forEach(s => { if (!over(q.x0, q.x1, s.a, s.b)) return; if (s.z < (q.z0 + q.z1) / 2 && s.z + H > q.z0) q.z0 = s.z + H; else if (s.z > (q.z0 + q.z1) / 2 && s.z - H < q.z1) q.z1 = s.z - H; });
+      return q;
+    }
 // --- The walking network ---------------------------------------------------------------------------------
 // Nodes { id, x, z, y } in LA-local units; edges both ways. Sidewalk corners at every crossing, points
 // along each sidewalk, crosswalks over the streets, and places (doors) joined to the nearest sidewalk.
@@ -858,6 +866,16 @@ function laNavNearest(W, x, z) {
       let best = null, bd = Infinity;
       W.nav.nodes.forEach(n => { const d = Math.hypot(n.x - x, n.z - z); if (d < bd) { bd = d; best = n; } });
       return best;
+    }
+
+// The same for him where he stands: on the sidewalk only a node of the street will do (the Kuber let him out before the pier, the nearest node was on the
+// studio lot behind its wall, and he walked face-first into it)
+function laNavFrom(W, x, z) {
+      if (!W.walkMap && W.streets && typeof laWalkMapBuild === 'function') laWalkMapBuild(W);
+      if (!W.walkMap || laWalkKind(W, x, z) !== 1) return laNavNearest(W, x, z);
+      let best = null, bd = Infinity;
+      W.nav.nodes.forEach(n => { const d = Math.hypot(n.x - x, n.z - z); if (d < bd && Math.abs((n.y !== undefined ? n.y : LA_CURB) - LA_CURB) < 0.06 && laWalkKind(W, n.x, n.z) === 1) { bd = d; best = n; } });
+      return best || laNavNearest(W, x, z);
     }
 
 // --- The walkable map: where he may set foot, and finding his own way over it -----------------------------
@@ -997,7 +1015,7 @@ function* laWalkRouteGen(W, ax, az, bx, bz, opts = {}) {
           if (ni < 0 || nk < 0 || ni >= nx || nk >= M.nz) continue;
           const n = nk * nx + ni;
           if (!g[n] || (n !== t && !laWalkFree(M, n))) continue;
-          if (M.asked > 40) { M.asked = 0; yield; }
+          if (M.asked > 8) { M.asked = 0; yield; }   // (each a look at all that stands round it: forty were 10 ms and more)
           // no cutting a corner past a blocked cell, and on to a crosswalk or off it only straight (never diagonally)
           if (q >= 4 && (!g[ck * nx + ni] || !g[nk * nx + ci] || g[n] !== g[c])) continue;
           const ng = gc + N8[q][2] * cost(n) + dear(n);

@@ -1049,14 +1049,18 @@ function storehouseInUse() {
       return typeof indoorTrip !== 'undefined' && indoorTrip.active && indoorTrip.site && indoorTrip.site.key === 'storehouse';
     }
 
-// Build waiting shelf models: up to `count`, and for no more than about 8 ms per frame,
-// so coming close never stalls the game
+// Build waiting shelf models: up to `count`, and for no more than about 5 ms per frame,
+// so coming close never stalls the game (one that takes longer goes on in the next frame: its box stands there till it is whole)
 function buildQueuedShelfModels(count) {
       let built = 0;
-      const until = performance.now() + 8;
+      const until = performance.now() + 5;
       while (shelfBuildQueue.length && built < count && (count === Infinity || !built || performance.now() < until)) {
-        const job = shelfBuildQueue.shift();
-        const holder = shelfHolderFor(job.name, shelfSlots[job.index]);
+        const job = shelfBuildQueue[0], steps = job.steps || (job.steps = buildItemModel3DSteps(job.name, { label: false }));
+        let r;
+        try { do r = steps.next(); while (!r.done && (count === Infinity || performance.now() < until)); } catch (e) { shelfBuildQueue.shift(); throw e; }   // (one that fails is not tried again and again)
+        if (!r.done) return;
+        shelfBuildQueue.shift();
+        const holder = shelfHolderOf(r.value, job.name, shelfSlots[job.index]);
         holder.userData.slotIndex = job.index;
         holder.userData.storeLevel = 0;
         // Under the barn roof their own shadows hardly show, and real models would double their cost
@@ -1124,9 +1128,10 @@ function storehouseSlotFor(index) {
     }
 
 // The model as it sits on a shelf, in its slot
-function shelfHolderFor(name, slot) {
+function shelfHolderFor(name, slot) { return shelfHolderOf(buildItemModel3D(name, { label: false }), name, slot); }
+function shelfHolderOf(model, name, slot) {
       const holder = new THREE.Group();
-      holder.add(fitOnShelf(buildItemModel3D(name, { label: false })));
+      holder.add(fitOnShelf(model));
       holder.position.set(slot.x, slot.y, slot.z);
       holder.scale.setScalar(1 / STOREHOUSE_SCALE); // (the building is scaled up; the thing keeps its own size)
       holder.rotation.y = slot.rotY;
@@ -1215,7 +1220,7 @@ async function putAwayItems() {
           ...returns.map(c => ({ name: c.name, slot: c.slot, copy: c })),
           ...items.map(name => { const slot = storeLowestFreeSlot(used); used.add(slot); return { name, slot, copy: null }; })
         ].sort((p, q) => pair ? (jobSameName(q.name, pair[0]) ? 1 : 0) - (jobSameName(p.name, pair[0]) ? 1 : 0) : p.slot - q.slot).map(p => ({ ...p, at: storehouseSlotFor(p.slot), done: false }));
-        if (typeof setCarriedObject === 'function' && placed.length && !(typeof jobToolInHand === 'function' && jobToolInHand() === placed[0].name)) setCarriedObject(buildItemModel3D(placed[0].name, { label: false }), 0, { inHand: true }); // (already his, in his arms: no reach to the ground)
+        if (typeof setCarriedObject === 'function' && placed.length && !(typeof jobToolInHand === 'function' && jobToolInHand() === placed[0].name)) setCarriedObject(buildItemModel3D(placed[0].name, { label: false }), 0, { inHand: true, fromPack: true }); // (already his, out of the pack on his back: no reach to the ground)
         state.currentLocKey = 'custom';
         state.customPlaceName = 'his Storehouse';
         state.microPose = 'normal';

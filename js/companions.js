@@ -265,6 +265,20 @@ function companionEscapesBlock(cx, cz, tx, tz, goal) {
       return false;
     }
 
+// The way out of a margin it may no longer be in. For a ball beside a wall the wall's margin is open to it; with the next goal it is shut again and it stood there
+// for as long as that lasted, a planned way before it whose first step was not allowed (11 of 26 balls round the yard, 20 s and more behind the house). The nearest
+// free spot it gets to without coming nearer to anything on the way; null when there is none
+function companionWayOut(c, goal) {
+      const x = c.pos.x, z = c.pos.z, near = companionMinObstacleDist(x, z, goal), maxZ = companionLakeMaxZ(x);
+      for (let r = 0.2; r <= 3.01; r += 0.2) for (let i = 0; i < 16; i++) {
+        const a = i * Math.PI / 8, sx = Math.cos(a), sz = Math.sin(a), tx = x + sx * r, tz = z + sz * r;
+        if (tz > maxZ || companionPosBlocked(tx, tz, goal)) continue;
+        let ok = true; for (let q = 0.1; q < r && ok; q += 0.1) ok = companionMinObstacleDist(x + sx * q, z + sz * q, goal) >= near - 0.03;
+        if (ok) return { x: tx, z: tz };
+      }
+      return null;
+    }
+
 // --- Paths: the game's A* (js/scene.js findPath), only when the goal changes or they are stuck ---
 function companionNavState(c) {
       return c.nav || (c.nav = { path: [], idx: 0, gx: NaN, gz: NaN, goal: { x: 0, z: 0 }, nextPlanAt: -1, direct: true, plans: 0 });
@@ -398,7 +412,10 @@ function companionStep(c, goal, speed, dt, opts) {
       const keep = (opts && opts.keep) || 0;
       const arrive = (opts && opts.arrive) || 0.25;
       const dg = Math.hypot(goal.x - c.pos.x, goal.z - c.pos.z);
-      const wp = dg > arrive ? companionWaypoint(c, goal.x, goal.z, t, _companionWp) : null;
+      let wp = dg > arrive ? companionWaypoint(c, goal.x, goal.z, t, _companionWp) : null;
+      if (c.wayOut && (Math.hypot(c.wayOut.x - c.pos.x, c.wayOut.z - c.pos.z) < 0.08 || t > c.wayOut.until)) { c.wayOut = null; c.stuckTime = 0; const N = companionNavState(c); N.gx = NaN; N.nextPlanAt = t; }   // (free: the way anew from here)
+      else if (!c.wayOut && wp && c.stuckTime > 0.7 && !(t < (c.wayOutNext || 0)) && companionPosBlocked(c.pos.x, c.pos.z, goal)) { c.wayOutNext = t + 1; c.wayOut = companionWayOut(c, goal); if (c.wayOut) c.wayOut.until = t + 4; else c.wayOutNext = t + 5; }
+      if (c.wayOut && wp) { wp = _companionWp; wp.x = c.wayOut.x; wp.z = c.wayOut.z; }
       const sep = keep ? companionSeparation(c, keep, _companionSep) : null;
       let dirX = 0, dirZ = 0;
       if (wp) {
@@ -430,7 +447,9 @@ function companionStep(c, goal, speed, dt, opts) {
       let fx = nx, fz = nz;
       if (companionPosBlocked(nx, nz, goal)) {
         const wasBlocked = companionPosBlocked(c.pos.x, c.pos.z, goal);
-        if (wasBlocked && companionEscapesBlock(c.pos.x, c.pos.z, nx, nz, goal)) {
+        if (wasBlocked && c.wayOut && wp && Math.hypot(nx - wp.x, nz - wp.z) < Math.hypot(c.pos.x - wp.x, c.pos.z - wp.z)) {
+          fx = nx; fz = nz;
+        } else if (wasBlocked && companionEscapesBlock(c.pos.x, c.pos.z, nx, nz, goal)) {
           fx = nx; fz = nz;
         } else if (!companionPosBlocked(nx, c.pos.z, goal)) {
           fz = c.pos.z;

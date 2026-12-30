@@ -469,6 +469,7 @@ function* laBuildPier(W) {
         return c;
       });
       g.add(coaster);
+      laCoasterCars(cars, carMats);
       // Coaster boarding station at the lowest point on the loop
       let stationU = 0.875, minY = Infinity;
       for (let i = 0; i < 200; i++) {
@@ -853,6 +854,22 @@ async function laRideCoaster(W) {
         C.wantStop = false;
         indoorTrip.pose = null;
       }
+    }
+
+// The coaster's cars (assets/models/la-vehicles/coaster-car.glb, tools/blender/la-vehicles/coaster_car.py): an open tub with a bench, its top where he sits, in
+// place of the closed blocks he stuck out of; the blocks stay only if the file does not come
+function laCoasterCars(cars, mats) {
+      if (typeof laLoadVehicleGlb !== 'function') return;
+      laLoadVehicleGlb('coaster-car.glb').then(root => {
+        if (!root || !laIsLive(cars[0])) return;
+        cars.forEach((c, i) => {
+          const own = new Map(), m = laCloneVehicleGlb(root, 'Body', 1.6, null, own); if (!m) return;
+          own.forEach(q => { if (q.name === 'CoasterPaint') q.color.copy(mats[i].color); });
+          m.traverse(o => { if (o.isMesh) o.castShadow = o.receiveShadow = true; });
+          c.children.slice().forEach(o => { c.remove(o); if (o.geometry) o.geometry.dispose(); });
+          c.add(m); if (typeof laOnLayers === 'function') laOnLayers(m);
+        });
+      });
     }
 
 // Wait for the coaster train to stop in the station. The rides move in the frame loop; with no frames for a
@@ -1412,7 +1429,7 @@ async function laSnack(W) {
         await laWalkLocal([{ x: st.x, z: st.z + 2.8 }]);
         return;
       }
-      await laTake(laItemModel({ name: st.food, model: st.food, color: 0xd97706 }), new THREE.Vector3(st.x + LA_ORIGIN.x, 1.7, st.z - 1.0 + LA_ORIGIN.z), { served: true });
+      await laTake(await laMeal({ name: st.food, model: st.food, color: 0xd97706 }), new THREE.Vector3(st.x + LA_ORIGIN.x, 1.7, st.z - 1.0 + LA_ORIGIN.z), { served: true });
       const tb = W.tables[Math.floor(Math.random() * W.tables.length)];
       // (along the stalls' row, then straight down beside the table column: clear of the chairs)
       await laWalkLocal([{ x: tb.x - 2.3, z: st.z }, { x: tb.x - 2.3, z: tb.z + LA_TABLE.cafe.by }, { x: tb.x - LA_TABLE.cafe.at, z: tb.z + LA_TABLE.cafe.by }]);
@@ -1438,7 +1455,7 @@ async function laPierPretzels(W) {
       await laWait(1200);
       const paid = walletCanAfford(4) && walletSpend(4, 'Salted pretzel (pier stand)', 'la-food');
       if (!paid) state.speechBubble = 'A free sample bite of warm pretzel—thank you!';
-      await laTake(laItemModel({ name: 'Salted pretzel', model: 'Pretzel', color: 0xd97706 }), laPierV3(st.x, LA_PIER_Y + 1.62, st.stallZ + 2.8), { served: true });
+      await laTake(await laMeal({ name: 'Salted pretzel', model: 'Pretzel', color: 0xd97706 }), laPierV3(st.x, LA_PIER_Y + 1.62, st.stallZ + 2.8), { served: true });
       await laWalkPier([{ x: st.x, z: W.pier.walk.b.z - 2.6, y: LA_PIER_Y }]);
       laFacePier(0);
       await laEatIt('Salted pretzel', { key: 'la.snack', t0, lines: ['Salty.', 'Mm.', 'Still warm.'], done: () => laEatTreat({ fill: paid ? 16 : 8 }) });
@@ -1461,6 +1478,25 @@ function laLemonadeCup() {
       g.userData.itemName = 'Fresh lemonade'; g.userData.ownSize = true;
       g.userData.sip = k => { const y = Math.max(0.06, 1 - k); drink.scale.set(0.62 + 0.38 * y, y, 0.62 + 0.38 * y); top.position.y = foot + full * y; }; g.userData.sip(0);
       return g;
+    }
+// The root beer float in its glass mug (tools/blender/items/models/root-beer-float.py): the drink sinks in it, the foam and the ice cream go down with it and get
+// less, k from 0 to 1 drunk. (It was as full after the last sip, and went into his pack like that)
+const LA_FLOAT = { foot: 0.016, full: 0.124 };
+function laFloatSip(o, k) {
+      const left = Math.max(0.03, 1 - k), down = (LA_FLOAT.full - LA_FLOAT.foot) * (1 - left);
+      o.traverse(m => {
+        const n = (m.isMesh && m.material && m.material.name) || '', b = /^(foam|vanilla)$/.test(n); if (!b && n !== 'root-beer') return;
+        if (!b) { m.scale.y = left; m.position.y = LA_FLOAT.foot * (1 - left); return; }
+        const s = n === 'foam' ? Math.max(0.05, 1 - k * 0.9) : Math.max(0.02, 1 - k); m.visible = k < 0.99;
+        m.scale.set(n === 'foam' ? 1 : s, s, n === 'foam' ? 1 : s); m.position.y = LA_FLOAT.full * (1 - s) - down;
+      });
+    }
+// The empty mug is the shop's: down on the table, and it stays there as he goes
+async function laMugDown(tb, reach) {
+      if (typeof carriedObject === 'undefined' || !carriedObject || laTrip.abort) return;
+      const at = new THREE.Vector3(tb.x + LA_ORIGIN.x, tb.y + LA_TABLE.cafe.top, tb.z - 0.42 + LA_ORIGIN.z);
+      clearKeloReach(reach); await new Promise(done => { setCarriedObject(null, 0, { to: at, placed: done }); setTimeout(done, 4000); }); await keloHandoffSettled();
+      setKeloReach(reach, 20 * 60000, { held: true });
     }
 // The ice cream in its paper cup: the cup stands on the table before him and he eats out of it with its wooden spoon (he lifted the whole cup to his
 // mouth). Gives what clears the cup away again
@@ -1492,7 +1528,8 @@ async function laCupAndSpoon(tb) {
       };
       wood.forEach(o => { o.visible = false; }); setKeloReach(reach, 10 * 60000, { held: true }); laWorld.ticks.push(lay);
       const sip = k => { left = 1 - k; ice.forEach(([o, s]) => { o.scale.y = s * (1 - 0.6 * k); }); };
-      const clear = next => { clearKeloReach(reach); if (next) setKeloReach(next, 20 * 60000, { held: true }); const i = laWorld ? laWorld.ticks.indexOf(lay) : -1; if (i >= 0) laWorld.ticks.splice(i, 1); if (spoon.parent) spoon.parent.remove(spoon); [stick, blade, dab].forEach(o => o.geometry.dispose()); mat.dispose(); dab.material.dispose(); wood.forEach(o => { o.visible = true; }); if (cup.parent && cup !== carriedObject) keloHandoffStow(cup); };
+      // (eaten: the empty cup up from the table into his hands again, and into his pack once he is up, js/latrip.js laPackRest. It shrank away on the table)
+      const clear = async next => { clearKeloReach(reach); const i = laWorld ? laWorld.ticks.indexOf(lay) : -1; if (i >= 0) laWorld.ticks.splice(i, 1); if (spoon.parent) spoon.parent.remove(spoon); [stick, blade, dab].forEach(o => o.geometry.dispose()); mat.dispose(); dab.material.dispose(); wood.forEach(o => { o.visible = true; }); if (cup.parent && !carriedObject && !laTrip.abort) { setCarriedObject(cup, 0, { lies: true }); await keloHandoffSettled(); } else if (cup.parent && cup !== carriedObject) keloHandoffStow(cup); if (next) setKeloReach(next, 20 * 60000, { held: true }); };
       return { sip, clear };
     }
 // Pier Lemonade Stand: fresh-squeezed lemonade for hydration + happiness
@@ -1534,7 +1571,7 @@ async function laPierTackle(W) {
         await laTake(laItemModel({ name: 'Pier lure souvenir', model: 'Souvenir', color: 0x38bdf8 }), laPierV3(st.x, LA_PIER_Y + 1.62, st.stallZ + 2.8), { served: true });
         state.speechBubble = 'Got a shiny brass pier lure for my collection!';
         await laWait(2000);
-        if (typeof setCarriedObject === 'function') setCarriedObject(null, 0, { stow: true });
+        if (typeof setCarriedObject === 'function') { setCarriedObject(null, 0, { pack: true }); await keloHandoffSettled(); }
         if (typeof laDeliverPurchase === 'function') laDeliverPurchase({ id: 'pier-lure', name: 'Brass pier lure souvenir', kind: 'thing', category: 'souvenir', price: 6, shop: 'Pier Tackle & Bait' });
         state.happiness = Math.min(100, (state.happiness || 0) + 7);
       } else {
@@ -1709,7 +1746,8 @@ async function laEatIceCream(W) {
         return;
       }
       // (the thing itself at its real size: a strawberry cone, a paper cup of mint chip, a root beer float in its mug)
-      const treat = laItemModel(it);
+      const treat = await laMeal(it);
+      if (it.id === 'bi-float') treat.userData.sip = k => laFloatSip(treat, k);
       const win = P(-3.6, 0.3, 1.1);
       await laTake(treat, new THREE.Vector3(win.x + LA_ORIGIN.x, 1.1, win.z + LA_ORIGIN.z), { served: true });
       const tb = s.tables[Math.floor(Math.random() * s.tables.length)];
@@ -1719,7 +1757,8 @@ async function laEatIceCream(W) {
       const seat = await laTableSeat(laChairAt(tb, 0));
       const cup = it.id === 'bi-mint' ? await laCupAndSpoon(tb) : null;
       state.speechBubble = 'Cold! Sweet! Perfect.';
-      try { await laEatIt(it.name, { seated: true, table: seat, drink: it.id === 'bi-float', key: 'la.snack', t0, cup, lines: ['Before it melts…', it.id === 'bi-mint' ? 'Mm, mint.' : it.id === 'bi-float' ? 'Fizzy!' : 'Mm, strawberry.'], done: () => laEatTreat(it) }); } finally { if (cup) cup.clear(seat.reach); }
+      try { await laEatIt(it.name, { seated: true, table: seat, drink: it.id === 'bi-float', key: 'la.snack', t0, cup, lines: ['Before it melts…', it.id === 'bi-mint' ? 'Mm, mint.' : it.id === 'bi-float' ? 'Fizzy!' : 'Mm, strawberry.'], done: () => laEatTreat(it) }); } finally { if (cup) await cup.clear(seat.reach); }
+      if (it.id === 'bi-float') await laMugDown(tb, seat.reach);
       await seat.up();
       // back the way he came (round the chair), to the shop's door on the walk
       await laWalkLocal([P(-3.6, 2.0), P(0, 3.6)]);
@@ -1939,7 +1978,7 @@ async function laCruiseAdjust(bike, top, ms = 1400) {
       const hand = () => ({ r: laCruiseSaddle(bike, new THREE.Vector3()) });
       if (typeof setKeloReach === 'function') setKeloReach(hand, ms + 2000);
       const title = state.moodTitle, S0 = laCruiseSaddle(bike, new THREE.Vector3());
-      state.moodTitle = 'Setting the saddle to my height';
+      state.moodTitle = Math.abs(top - LA_CRUISE.postAt) < 0.002 ? 'Putting the saddle back where it was' : 'Setting the saddle to my height';
       // (up to it and leaning over it: from where he had parked it his hand stayed 33 cm short of the saddle)
       if (S0 && !state.riding) { await laStepNear(S0, 0.45); const out = Math.hypot(S0.x - indoorTrip.pos.x, S0.z - indoorTrip.pos.z), h = S0.y - indoorTrip.pos.y; indoorTrip.pose = () => reachPose(h, out); }
       const posed = indoorTrip.pose;
@@ -2231,6 +2270,7 @@ async function laRentBike(W) {
       indoorTrip.into = null;
       await laWait(500);
       // (the saddle back up where the shop keeps it, so it goes back on the rack as it came off)
+      state.moodTitle = 'Bringing the beach cruiser back';
       await laCruiseAdjust(bike, LA_CRUISE.postAt);
       const bb = new THREE.Box3().setFromObject(bike), from = new THREE.Vector3((bb.min.x + bb.max.x) / 2, bb.min.y, (bb.min.z + bb.max.z) / 2);
       setCarriedObject(bike, 0, { from });

@@ -1,0 +1,4 @@
+(async()=>{clearInterval(window.__iv);const P=[[-5.6,2.3,8.3,.35,-.9],[-11.9,2.3,7.4,.93,-.27],[-13,2.4,7.9,.42,-.88],[-14.3,2.6,7.7,.37,-.9],[-5.2,2.1,6.1,-.98,.04],[2.6,3.4,8,.97,.11]],o=[];
+const h=p=>{camera.position.set(p[0],p[1],p[2]);camera.up.set(0,1,0);camera.lookAt(p[0]+p[3]*5,p[1]-.8,p[2]+p[4]*5);camera.updateMatrixWorld()};let cur=P[0];
+state.targetPos={...state.botPos};const f=exploreCameraUpdate;exploreCameraUpdate=function(...q){const r=f.apply(this,q);h(cur);return r};
+for(let t=0;t<2;t++)for(const p of P){cur=p;await __frames(60,1000/60);const r=await __frames(40,1000/60),m=r.map(q=>q[0]).sort((a,b)=>a-b)[20];if(t)o.push([p.slice(0,3).join(','),'draws',r[39][2],Math.round(r[39][3]/1000)+'k',m.toFixed(1)+' ms','lens',camera.position.toArray().map(v=>v.toFixed(1)).join(',')].join(' '))}return o})()

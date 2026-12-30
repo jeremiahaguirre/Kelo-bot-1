@@ -434,7 +434,8 @@ function farm2EggTrayFrame() {
 // In his hands, in a group that tips forward
 function farm2InHands(name, from = null) {
       const item = lifeSize(buildItemModel3D(name, { label: false }), Infinity), tilt = new THREE.Group(), obj = new THREE.Group(); tilt.add(item); obj.add(tilt);
-      Object.assign(obj.userData, { itemName: name, ownSize: true, jobTool: true }); setCarriedObject(obj, 0, from ? { from } : null);
+      Object.assign(obj.userData, { itemName: name, ownSize: true, jobTool: true }); if (!from && typeof keloHandoffFront === 'function' && !(typeof indoorTrip !== 'undefined' && indoorTrip.active)) from = keloHandoffFront(new THREE.Vector3());   // (still on his last step there it was in his arms at once: he stops and takes it up)
+      setCarriedObject(obj, 0, from ? { from } : null);
       return { obj, tilt, item };
     }
 // To the spot, and turned to what he works at
@@ -647,11 +648,11 @@ async function farm2TreatHands(ms, own) {
       o.children[0].rotation.y = -Math.PI / 2;   // (its needle before him)
       o.userData.fist.tilt = [0, 0];
       try {
-        setCarriedObject(o, 0);
+        setCarriedObject(o, 0, { inHand: true, fromPack: true });   // (out of his pack, and back into it)
         await farmPause(1800);
         keloDoing('machine');
         await farmPause(Math.max(60, left() - 1500));
-      } finally { keloDoing(null); if (carriedObject === o) setCarriedObject(null, 0, { stow: true }); }
+      } finally { keloDoing(null); if (carriedObject === o) { setCarriedObject(null, 0, { pack: true }); if (typeof keloHandoffSettled === 'function') await keloHandoffSettled(); } }
     }
 async function farm2Treat(a) {
       const X = farm2State();
@@ -704,11 +705,18 @@ async function farm2HealthCheck() {
       const R = farm2Rects(), r = X.herdOut ? R.pasture : R.pen;
       const thin = C.filter(a => a.bcs < 2.6), low = farm2FeedBudget();
       farmSay('Going to look the herd over', '🔎');
-      const say = () => farmSay('Walking through the herd', '🔎', `${C.length} head. Condition ${Math.round(C.reduce((s, a) => s + a.bcs, 0) / Math.max(1, C.length) * 10) / 10} on average${thin.length ? `, ${thin.map(a => a.name).join(' and ')} on the thin side` : ''}. Feet, eyes, manure all looked at. Bunk: ${low.bunkDays} days; ${X.flock.n} hens laying about ${X.flock.layToday} a day.`);
+      const say = (card = 'Looking the herd over from the alley') => farmSay(card, '🔎', `${C.length} head. Condition ${Math.round(C.reduce((s, a) => s + a.bcs, 0) / Math.max(1, C.length) * 10) / 10} on average${thin.length ? `, ${thin.map(a => a.name).join(' and ')} on the thin side` : ''}. Feet, eyes, manure all looked at. Bunk: ${low.bunkDays} days; ${X.flock.n} hens laying about ${X.flock.layToday} a day.`);
       const ms = jobMinutesMs(1 + C.length / 2);
       if (!(farm2InBarn() && (await farmBarnReady()) && (await farmBarnLook(say, ms)))) {
         if (!(await farmGo({ x: (r.x0 + r.x1) / 2, z: r.z1 + 1 }, 240000))) return farmRouteWait('reaching the work site');
-        say(); await farmPause(ms);
+        // (from one end of the fence to the other, a while at each place, his eyes on them: he stood with his arms hanging in one spot for two minutes, and the
+        // card had him walking through them)
+        const n = 4, w = (r.x1 - r.x0) / n, t0 = Date.now(), yaw = Math.PI;
+        for (let i = 0; i < n; i++) {
+          const at = { x: r.x0 + w * (i + 0.5), z: r.z1 + 1 };
+          say(i ? 'Walking along the fence to the next ones' : 'Looking the herd over from the fence'); if (i || Math.abs(state.botPos.x - at.x) > 1) await farmGo(at, 30000);
+          state.botRotY = yaw; say('Looking the herd over from the fence'); await farmPause(Math.max(1500, (ms - (Date.now() - t0)) / (n - i)));
+        }
       }
       X.lastCheck = Math.floor(farmDayNow());
       return true;

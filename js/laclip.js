@@ -23,8 +23,12 @@ function laClipTimeline(role) {
       out.push({ t0: 0, t1: t, kind: 'slate' });
       beats.forEach((b, i) => {
         const m = marks[b.mark] || marks[0];
-        if (i > 0) { const d = Math.hypot(m.x - at.x, m.z - at.z), dur = d / 1.6; out.push({ t0: t, t1: t + dur, kind: 'walk', from: at, to: m }); t += dur; at = m; }
-        out.push({ t0: t, t1: t + 3.2, kind: 'beat', at: m, act: b.act, line: b.line });
+        if (i > 0) {
+          // (round what stands in the set, as he did: js/lastudio.js LA_SETS)
+          const from = marks.indexOf(at), to = marks.indexOf(m), V = typeof LA_SETS !== 'undefined' && LA_SETS[role.set] && LA_SETS[role.set].via, v = V && from !== to && (from !== 1 && to !== 1 ? V[2] : V[(from === 1 ? to : from) === 0 ? 0 : 1]), ways = v ? [{ x: v[0], z: v[1] }, m] : [m];
+          for (const w of ways) { const dur = Math.hypot(w.x - at.x, w.z - at.z) / 1.6; out.push({ t0: t, t1: t + dur, kind: 'walk', from: at, to: w }); t += dur; at = w; }
+        }
+        out.push({ t0: t, t1: t + 3.2, kind: 'beat', at: m, mark: marks.includes(marks[b.mark]) ? b.mark : 0, act: b.act, line: b.line });
         t += 3.2;
       });
       out.push({ t0: t, t1: t + 1.2, kind: 'end', at });
@@ -179,6 +183,12 @@ function laClipBuild(role, skin, costume) {
       laBox(stage.g, 30, 0.1, 30, floorMat, 0, -0.05, -12);
       const set = laStageSet(stage, role.set);
       set.traverse(o => o.layers.set(0));
+      // (the set as he played in it comes from its file: till it is there the plain one stands)
+      if (typeof LA_SETS !== 'undefined' && LA_SETS[role.set] && !set.userData.shotBlock) laSetAsk(role.set).then(() => {
+        const C = laClip.open, real = C && C.scene === scene2 && laSetMade(stage, role.set);
+        if (!real) return;
+        real.traverse(o => o.layers.set(0)); stage.g.remove(set); laDisposeObject(set); C.set = real; C.dirty = true;
+      }).catch(() => {});
       // Studio Fresnel light stands flanking the set
       const M = typeof laMaterials === 'function' ? laMaterials() : null;
       const standMat = M ? M.steel : new THREE.MeshStandardMaterial({ color: 0x9ca3af, metalness: 0.7, roughness: 0.35 });
@@ -221,7 +231,42 @@ function laClipBuild(role, skin, costume) {
       const rt = new THREE.WebGLRenderTarget(LA_CLIP_W, LA_CLIP_H);
       const canvas = document.getElementById('laClipCanvas');
       const ctx = canvas.getContext('2d');
-      return { scene: scene2, fig, slate, cam, rt, canvas, ctx, img: ctx.createImageData(LA_CLIP_W, LA_CLIP_H), px: new Uint8Array(LA_CLIP_W * LA_CLIP_H * 4) };
+      return { scene: scene2, set, fig, slate, cam, rt, canvas, ctx, img: ctx.createImageData(LA_CLIP_W, LA_CLIP_H), px: new Uint8Array(LA_CLIP_W * LA_CLIP_H * 4) };
+    }
+
+// What he does with the set in a line, as in the shoot (js/lastudio.js LA_SETS): the thing he takes goes its way with his hand on it, what he pours runs, his
+// hands are on the keys, the wheel; the parts that move, move
+const _laClipV = { a: null };
+function laClipAim(F, arm, elbow, hand, to) {
+      const T = _laClipV.a ? _laClipV : Object.assign(_laClipV, { a: new THREE.Vector3(), b: new THREE.Vector3(), q: new THREE.Quaternion(), x: new THREE.Vector3(1, 0, 0) });
+      const l1 = elbow.position.length(), l2 = hand.position.length() + (typeof KELO_PALM === 'number' ? KELO_PALM : 0.05), v = T.a.copy(to); arm.parent.updateWorldMatrix(true, false); arm.parent.worldToLocal(v).sub(arm.position);
+      const d = Math.min(l1 + l2 - 0.002, Math.max(0.12, v.length())), bend = Math.PI - Math.acos(Math.max(-1, Math.min(1, (l1 * l1 + l2 * l2 - d * d) / (2 * l1 * l2))));
+      elbow.rotation.set(-bend, 0, 0); T.b.set(0, -l2, 0).applyAxisAngle(T.x, -bend).add(elbow.position).normalize(); arm.quaternion.setFromUnitVectors(T.b, v.normalize());
+    }
+function laClipWork(C, part, t, dt) {
+      const set = C.set, F = C.fig; if (!set || !set.userData.play || typeof laSetKey !== 'function') return null;
+      const key = part.kind === 'beat' ? laSetKey(set, part.act, part.mark) : null, Q = key && set.userData.play[key];
+      if (C.part !== part) {
+        C.part = part; const w = C.work; if (w && w.h) { w.h.position.copy(w.from); w.h.quaternion.copy(w.q0); w.flow.dry(); } if (w && w.H) w.H.at(0); C.work = null;
+        if (part.kind === 'slate') { for (const n in set.userData.move) set.userData.move[n].goal = 0; for (const f of C.flows || []) f.empty(); }
+        if (part.kind === 'beat') laSetMoves(set, part.act, part.mark);
+        const h = key && set.userData.hand[key];
+        if (Q && Q.hands) C.work = { H: laSetHands(set, Q.hands) };
+        else if (h && Q.pour) { const D = { ry: Q.ry, ...Q.pour }; C.work = { h, D, from: h.position.clone(), q0: h.quaternion.clone(), way: laSetWay(D), flow: laSetStream(set, D) }; (C.flows = C.flows || []).push(C.work.flow); set.traverse(o => o.layers.set(0)); }
+      }
+      laSetTick(set, dt);
+      const w = C.work, e = t - part.t0; if (!w || !F) return Q;
+      const G = F.group, P = F.parts, L = [F.lArm, F.lElbow, P.keloLeftHand], R = [F.rArm, F.rElbow, P.keloRightHand], pts = [];
+      if (w.H) { const o = w.H.at(e); for (const s in o) pts.push([o[s], null]); } else {
+        const W = w.way.at(Math.max(0, Math.min(1.7, e * 1.5, (part.t1 - part.t0 - e) * 2.2)), t, w.from, w.q0); w.h.position.copy(W.p); w.h.quaternion.copy(W.q);
+        if (e * 1.5 > 1.4 && part.t1 - t > 0.6) w.flow.run(W, dt); else w.flow.dry();
+        pts.push([W.p.clone().applyMatrix4(set.matrixWorld), w.D.arm === 'r' ? R : L]); if (w.D.rest) pts.push([new THREE.Vector3(...w.D.rest).multiplyScalar(LA_U).applyMatrix4(set.matrixWorld), w.D.arm === 'r' ? L : R]);
+      }
+      // (he bends to what is far)
+      G.rotation.order = 'YXZ'; G.rotation.y = Q.turn || 0; G.updateWorldMatrix(true, false); const far = Math.max(...pts.map(p => Math.hypot(p[0].x - G.position.x, p[0].z - G.position.z))); G.rotation.x = Math.max(0, Math.min(0.3, (far - 0.62) * 0.5)); G.updateWorldMatrix(true, true);
+      const own = p => G.worldToLocal(p.clone()).x; if (!pts[0][1]) { pts.sort((a, b) => own(a[0]) - own(b[0])); if (pts.length > 1) { pts[0][1] = L; pts[1][1] = R; } else pts[0][1] = own(pts[0][0]) < 0.05 ? L : R; }
+      if (L[2] && R[2]) for (const [p, A] of pts) laClipAim(F, ...A, p);
+      return Q;
     }
 
 // One frame: where he is and what he does at time t, the camera, the subtitle
@@ -277,6 +322,7 @@ function laClipFrame(C, dt = 0) {
             if (F.rElbow) F.rElbow.rotation.x = -0.4;
           }
         }
+        F.group.rotation.x = 0; const Q = laClipWork(C, part, t, dt); if (Q && Q.turn) F.group.rotation.y = Q.turn; if (C.work) F.head.rotation.x = 0.3;
         // buildKeloFigure() binds keloSkinRig into fig.update so callers pass delta seconds (see js/kelo-body.js)
         if (typeof F.update === 'function') try { F.update(dt || 0); } catch (e) {}
       }

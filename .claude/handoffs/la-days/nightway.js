@@ -1,0 +1,6 @@
+// The way home at night (HOUR 22 of run.sh): from downtown over the footbridge, the hall, the train, with what its lamps do
+if (!await enter(false)) return 'never in LA'; await wait(1500); await near('plaza'); laLifeNow.bridge = true; const W = laWorld;
+let last = ''; setInterval(() => { const T = laTrip.train, L = W.roomLight, k = indoorTrip.pos, wp = new THREE.Vector3(); let s = `room ${L.intensity.toFixed(1)} off ${Math.hypot(L.position.x + LA_ORIGIN.x - k.x, L.position.y - k.y - 2, L.position.z + LA_ORIGIN.z - k.z).toFixed(1)}`;
+  if (T && T.cars[0].light) { const l = T.cars[0].light; l.getWorldPosition(wp); s += ` | train ${l.intensity} mask ${l.layers.mask} vis ${l.visible} counted ${steadyLightsCounted(l, camera)} scene ${(() => { let o = l; while (o.parent) o = o.parent; return o === scene; })()} at ${wp.x.toFixed(0)},${wp.y.toFixed(1)},${wp.z.toFixed(0)} strip ${(() => { let e = ''; T.cars[0].group.traverse(o => { if (o.isMesh && [].concat(o.material).some(m => m === laTrainMaterials().lamp)) e += o.material.emissiveIntensity + (o.visible ? 'v' : 'h'); }); return e || 'none'; })()}`; }
+  if (s !== last) { last = s; N('LIGHT', s); } }, 3000);
+laTripReturn(); await until(() => laTrip.phase === 'home' && !laTrip.busy, 900); window.__over = true; return 'home';

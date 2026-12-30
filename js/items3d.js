@@ -792,7 +792,9 @@ function splitItemList(name) {
     }
 
 // A model for any named item, with its name on a small label above it
-function buildItemModel3D(name, { kind = 'gift', thumb = null, label = true } = {}) {
+function buildItemModel3D(name, opts) { const S = buildItemModel3DSteps(name, opts); let r; do r = S.next(); while (!r.done); return r.value; }
+// (bit by bit, for the shelves, js/storehouse.js: a whole one was up to 30 ms in one frame. Nobody has it before it is done)
+function* buildItemModel3DSteps(name, { kind = 'gift', thumb = null, label = true } = {}) {
       let model;
       if (kind === 'message') model = envelopeModel();
       else if (kind === 'photo') model = photoFrameModel(thumb);
@@ -802,7 +804,8 @@ function buildItemModel3D(name, { kind = 'gift', thumb = null, label = true } = 
         if (list) {
           model = group();
           // Side by side at their own sizes (realSize pieces in metres, the others at display size)
-          const subs = list.map(piece => singleItemModel(piece));
+          const subs = [];
+          for (const piece of list) { subs.push(singleItemModel(piece)); yield; }
           const anyReal = subs.some(sub => sub.userData.realSize);
           const widths = subs.map(sub => {
             if (anyReal && !sub.userData.realSize) sub.scale.multiplyScalar(1 / ITEM_LIFE_SCALE);
@@ -823,13 +826,18 @@ function buildItemModel3D(name, { kind = 'gift', thumb = null, label = true } = 
         }
         // Wood grain, brushed metal, see-through glass... (js/materials.js). A parts kit is a crate,
         // whatever its lines are made of.
+        yield;
         const kit = /^(parts kit|tools for|roadwork kit|runway kit)/.test(lower);
         if (!kit && typeof applyMaterialLook === 'function') applyMaterialLook(model, name);
+        yield;
         if (!kit && typeof polishItemSurfaces === 'function') polishItemSurfaces(model, name);
+        yield;
         // Its real surfaces at real size: leather, wool, brushed steel... (js/surfaces.js)
-        if (!kit && typeof surfaceItem === 'function') surfaceItem(model, name);
+        if (!kit && typeof surfaceItemSteps === 'function') yield* surfaceItemSteps(model, name);
+        yield;
         // A bent, snapped, torn or squashed one looks it (js/breakage.js)
         if (!kit && typeof brokenLook === 'function') brokenLook(model, name);
+        yield;
         // Standing on y = 0, so it sits on a shelf, the pick-up table or the ground (js/itemmodels.js)
         if (typeof imGround === 'function' && !model.userData.fullSize) imGround(model);
       }

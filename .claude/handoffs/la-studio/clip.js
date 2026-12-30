@@ -1,0 +1,3 @@
+// The film played back from its poster in the Museum (ROLE): opened twice, the picture taken from its own canvas
+if (!await enter(false)) return 'never in LA'; await wait(1500); const role = LA_ROLES.find(r => r.id === (typeof ROLE !== 'undefined' ? ROLE : 'cereal')), out = t => { const u = document.getElementById('laClipCanvas').toDataURL('image/jpeg', 0.8); for (let i = 0; i < u.length; i += 150) N(t + ' ' + u.slice(i, i + 150)); };
+laClipOpen({ id: role.id, clip: { v: 1, role: role.id, skin: 'classic' } }); await wait(9000); out('STILL'); N('SUM film set', laClip.open.scene.children.some(o => o.children.some(q => /^film-set/.test(q.name)))); laClipClose(); window.__over = true; return 'over';

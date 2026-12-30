@@ -1665,6 +1665,13 @@ function brainPartExactSignature(fields) {
       return JSON.stringify(data, (k, v) => (typeof v === 'string' && v.length > 1024 ? `\u0001${v.length}:${v.slice(0, 48)}${v.slice(-48)}` : v));
     }
 
+// A text's sum from its letter `from` on: its length and 64 bits of it
+function brainTextSum(text, from = 0) {
+      let a = 0x9E3779B1, b = 0x5F356495;
+      for (let i = Math.max(0, from), n = text.length; i < n; i++) { const c = text.charCodeAt(i); a = Math.imul(a ^ c, 0x01000193); b = Math.imul((b << 5 | b >>> 27) ^ c, 0x85EBCA6B); }
+      return `${text.length - from}:${a >>> 0}:${b >>> 0}`;
+    }
+
 function writeBrainKey(key, text) {
       if (brainWritten[key] === text) return;
       keloStore.setItem(key, text);
@@ -1792,10 +1799,12 @@ function savePersistentBrainStateNow() {
         // The main brain last, so the parts it relies on are already there (stamped with when it was saved,
         // but only written at all when something in it changed)
         tryKey(BRAIN_KEY, () => {
-          const body = JSON.stringify(snapshot);
-          if (brainWritten[BRAIN_KEY] !== body) {
-            keloStore.setItem(BRAIN_KEY, `{"savedAt":${Date.now()}${body.length > 2 ? ',' : ''}${body.slice(1)}`);
-            brainWritten[BRAIN_KEY] = body;
+          // (one text with its stamp in front, let go of at once: only its sum is kept to know it by. The text itself kept from save to save, 140 kB and
+          // more every 3 seconds, was the most that outlived the small garbage collections, and those bring the big ones that stop the game)
+          const text = JSON.stringify({ savedAt: Date.now(), ...snapshot }), sum = brainTextSum(text, text.indexOf(','));
+          if (brainWritten[BRAIN_KEY] !== sum) {
+            keloStore.setItem(BRAIN_KEY, text);
+            brainWritten[BRAIN_KEY] = sum;
           }
         });
       } catch (e) {
@@ -2309,7 +2318,7 @@ function generateProceduralDecision(context = {}) {
       // Something in front of him (a gift, a photo), one of his own concepts he returns to, or a deed off the list (js/readydeeds.js)
       const revisit = context.revisit || (!context.focus && !context.deed && state.concepts.length > 0 && Math.random() < 0.3 ? pick(state.concepts) : null);
       let deed = context.deed || (context.focus ? readyThought(`the ${String(context.focus).replace(/^(an?|the|some|my)\s+/i, '').slice(0, 50)}`)
-        : revisit ? readyThought(`the idea of "${revisit.name}"`) : pick(readyDeedsOpen()));
+        : revisit ? readyThought(`the idea of "${revisit.name}"`) : !context.focus && readyAllRest() && typeof pbSubjects === 'function' && pbSubjects().length ? readyThought(pick(pbSubjects()).text) : pick(readyDeedsOpen()));
       const subject = deed.about;
       const reason = pick(FREE_REASONS);
       const feeling = pick(FREE_FEELINGS);
@@ -3058,6 +3067,8 @@ async function decideNextAction(trigger = null, originLabel = 'Free Will', conte
           for (let i = 0; i < 4 && isRepeatDecision(decision); i++) decision = generateProceduralDecision({ ...context, noReplay: true });
         }
         if (typeof noteDecision === 'function') noteDecision(decision.actionTitle);
+        // (nothing goes along that has nothing to do with it: right after the post he went off to weld with a new 3D printer in his arms, 47 s, seed 23. A deed sees to that itself)
+        if (!decision.deed && typeof readyHandsFree === 'function' && !(typeof indoorTrip !== 'undefined' && indoorTrip.active)) await readyHandsFree({});
         applyDecision(decision, originLabel);
       } finally {
         state.isBusy = false;
@@ -3089,6 +3100,7 @@ function runAutonomousLifeTick() {
       // Finish the current thought, build, mail run, or queued follow-up before starting something new
       if (!keloIsFree()) return;
       if (typeof jobKept === 'function' && jobKept()) { jobKeptGo(); return; }
+      if (typeof handsLeft === 'function' && handsLeft()) { handsLeftGo(); return; }   // (whatever else he still has with him)
       if (freeJobSoon()) return;
       // What he had to leave because every way to it was shut comes first of all (js/findaway.js)
       if (typeof wayKeptGo === 'function' && wayKeptGo()) return;
@@ -3277,6 +3289,7 @@ function runFamiliarRoutineTick() {
       }
       // A piece he feels like welding (rarely right after the last one), or something off his own list (js/readydeeds.js)
       if (!(typeof weldPlanOpen === 'function' && weldPlanOpen()) && Math.random() < (recentlyWelded() ? 0.05 : 0.4)) { synthesizeUnboundedExperience(null, 'Unscripted Invention'); return; }
+      if (readyAllRest() && takeItEasy(true)) return;   // (he began the round again after an hour, one after another: seed 7, 11:08 to 11:24)
       const deeds = readyDeedsOpen().filter(d => !isRepeatDecision({ actionTitle: d.title }));
       const deed = pick(deeds.length ? deeds : readyDeedsOpen());
       noteDecision(deed.title);

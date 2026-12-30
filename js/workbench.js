@@ -157,6 +157,9 @@ function poseKeloAtWorkBench(t) {
       keloAnim.mode = 'other';
       state.botRotY = WORK_BENCH.face;
       keloGroup.rotation.set(0, WORK_BENCH.face, 0);
+      // (his hands are at the job itself, js/projects.js: on the part he sets in, or round the saw out of his pack. A second saw, a hammer and a block of plain
+      // boxes sprang into his fist beside them with every new card)
+      if ((typeof keloReach !== 'undefined' && keloReach.fn) || (typeof keloHeldTool !== 'undefined' && keloHeldTool.obj)) { if (workBenchTool) workBenchTool.visible = false; return; }
       const step = String(state.moodTitle || '');
       const kind = /saw/i.test(step) ? 'saw' : /drill/i.test(step) ? 'drill' : /bolt|screw|wrench|tighten/i.test(step) ? 'twist' : /together|assembl|fix/i.test(step) ? 'hammer' : 'sand';
       ensureWorkBenchTool(kind);

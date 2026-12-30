@@ -1,11 +1,61 @@
-# Update 4 join #14 (2026-12-30), branch trial/update4c. No PR, no AI lines
-TESTED SHA cd44b5b (before it 989e97b). Live = main d25438f, game code 3d6f65ad1.
-## Joined
-fix/driving-last b05f916fd (989e97b, no conflict; the frozen checker unchanged). 287 of 287 affected files (base e2ec3da), both builds, smoke 0, live's six saves nothing lost, 0 page errors, 11 of 11 machines clear. Dog plays true: truck before the sleeping dog 138 s, mixer before the standing dog 181 s, before his robot friend 184 s; vehicles 0 s, he at most 0.14 s (they need SAVE=.claude/handoffs/fresh-eyes3b/farm.json, the prepared state has no dog).
-fix/camera-out2 ca559f11d (cd44b5b, conflict only in GEMINI.md, both sides stay; js/fadelots.js after js/followcam.js, called at run time only). 118 of 118 affected files (base 989e97b), the same others. The plays of both joins: running on cd44b5b.
-## Played on e2ec3da
-find-a-way's ten as on a7a4090, let out 0, 0 page errors (LA street 63 s for 46, shop 116 for 109: both end as he leaves the place now, before while he was in it). KX308, west grader, wrecker, low-loader true. Lane, farm rounds, pockets: not to the end, played on the join instead.
-Trap: `setsid x &` in a script gives a new pid; stop a chain by the pid ps shows, not by $!.
+# Update 4 join #15 (2026-12-30), branch trial/update4c. No PR, no AI lines. HANDED OVER to #16 (context full)
+TESTED SHA a38ed6d (after it only notes): 90 of 90 affected files (base b40fe04), both builds, smoke 0, live's six saves nothing lost, 0 page errors, 11 of 11 clear. "The bad morning" is cured in it; one short wait is left, see there. Live = main 1dad8db, game code 3d6f65ad1.
+## Joined, each a merge of its own; checker still 917c48a7ba
+| branch | merge | affected files (base the one before) |
+|---|---|---|
+| fix/la-studio 6277442e1 (train light) | 0380d70 | 51 of 51 |
+| fix/hands-mind6 a024d973e and fix/update4-proof 223f6bcf | 65293f7, b47de0a | 565 of 565, one round |
+| fix/camera-out3 135733e2a (READY 2, holds READY 1) | in 3413172 | 108 of 108 |
+| fix/la-studio 62485d055 (sound stage, crew, kitchen) | in b40fe04 | round-st: 34 of 34, all else good too |
+Each of the first three rounds: both builds, smoke 174 models 0 errors, live's six saves nothing lost, 0 page errors, 11 of 11 clear.
+## THE BAD MORNING: found, cured in d1f1576
+Seed 7, 7:00 to 10:00 on Low, answered, on 3413172: from 7:18 he stood at (2.7,-1.2) and every way was "shut" till 10:00 (bad-morning.jpg, the right picture). bis: live and 0380d70 good; 65293f7 (hands-mind6 on it), b47de0a, 3413172 bad.
+Cause: js/garage.js garageStepTo took the place of the printer on its bench from the bench's matrix; the bench had just been built (js/printer.js buildPrinterStation3D) and not been drawn, so it lay at 0,0 of the map. He walked there out of the Workshop, 79 u. Cure: the parents' matrices first. tests/step-to-new-bench.test.js, red without.
+PROOF on d1f1576: both mornings whole, 7:00 to 10:00: printer set up at (56,-1); seed 23 no shut way; seed 7 one (before: 72 cards); 0 held, 0 vanished, let through 0, 0 page errors.
+OPEN, the one left, FIRST THING FOR #16: seed 7, second 3541 (8:58): e-scooter parked and plugged in at its dock, he stands at (21,4) with "the way to the Post Office is shut" for 222 s, then goes on with something else. The Post Office is a few steps off. Cause not looked into; live not played that far (only to second 1200), so whether live has it is not known. Again: morning.sh 5400 7 live <build>.
+Also seed 7 now has 29 long stands (over 40 s) in 90 minutes, many are looking and reading; not gone through one by one, not set beside live.
+OPEN (Find a way): a walk inside a building let him out through its wall; once boxed in at that spot he never got out in 2.7 h of the day. What encloses it is not identified.
+## Played on 3413172 (chain6.sh), once each, let through 0, vehicles 0 s
+KX308 fuelled true 312.6 s (he 0.67 s in things); fetch true; 26 balls, 0 slow; both mornings 0 held over 20 s, 0 vanished, 0 page errors; way home 22:00 0 page errors (BUG-717 not seen); Kuber came to the end of its way; tower and forklift to floor 3: some of the sheets looked at, he is in view, no cut to the street.
+NOT proven: the parked vehicles after a trip to LA (yardafter.js: only the e-scooter stood in that state; play it with --save .claude/handoffs/fresh-eyes3b/farm.json). Its "laWorld is not defined" is the scene's own (lib.js before LA is loaded), on both builds.
+## Next
+1. The 222 s by the scooter's dock (above): cause, and does live do it.
+2. chain7.sh st p2: la-studio's plays (shoot of the cereal ad on live's save, hall, door, crew, Low beside b47de0a). Look at the pictures, the seats of js/lacrowd.js.
+2b. fix/smooth-play3, EXACTLY c6e1d1d: conflict in js/latrain.js, take both changes; live's six saves and the farm's frame time (smooth-play2, in the trial, keeps far chunks from being joined).
+3. fix/la-sun, EXACTLY 92f3a6297 (named by the coordinator 06:00 UTC, NOT begun): the sun's aim point stayed at home in LA (js/homeaway.js), live too. Merge, round.sh b40fe04 <name>, home-away and matrix-fast tests in it; LA frame time Low and High beside 3413172 in turns; pictures in LA at 9, 13, 18, 22 o'clock for glare (white signs, train, cafe, boardwalk): report what is too bright, do not tune.
+4. smooth-play's four timing scripts (hitches, set-off, grass-late, same-ways): NOT run, nothing may run beside them.
+5. npm test in full after the last branch: NOT run (last on a7a4090).
+The 85 road entries are Update 4 proof #1's (session_014qc4kGgKWdxaKMzusFjvpM), on 4c919a6; chain4.sh was not started.
+Tools new: live15.py (our results.json beside live's count), good.sh, then.sh, chain6.sh, chain7.sh, morning.sh. Set up: scripts of older joins also hold old scratchpad paths: sed them all, not only SCRATCH. A merge can be made in a worktree while a round runs, then --ff-only.
+
+# Update 4 join #14 (2026-12-30), branch trial/update4c. No PR, no AI lines. HANDED OVER to #15 (context full)
+TESTED SHA 4c919a6 (after it only notes and scripts). Before it 5dd6485, 7d6bc55, cd44b5b, 989e97b. Live = main d25438f, game code 3d6f65ad1.
+## Joined, each a merge of its own; every one: affected tests, both builds, smoke 174 models 0 errors, live's six saves nothing lost, 0 page errors, 11 of 11 machines clear, checker still 917c48a7ba
+| branch | merge | affected files (base the one before) |
+|---|---|---|
+| fix/driving-last b05f916fd | 989e97b | 287 of 287 |
+| fix/camera-out2 ca559f11d (js/fadelots.js) | cd44b5b | 118 of 118 |
+| fix/smooth-play2 36db7ff46 (js/shaderkeys.js) | 7d6bc55 | 159 of 159 |
+| fix/driving-last2 69b5f662a | 5dd6485 | 87 of 87 |
+| fix/la-days 4548f5ad2 with fix/daily-life ce3144f | 4c919a6 | 528 of 528 |
+Conflicts only in GEMINI.md (both.py theirs GEMINI.md; it can bring back an old "join #12" line, take it out).
+## Played
+- e2ec3da: find-a-way's ten as on a7a4090, let out 0; KX308, west grader, wrecker, low-loader true.
+- 989e97b: truck before the sleeping dog 138 s, mixer before the standing dog 181 s, before his robot friend 184 s: true, vehicles 0 s (SAVE=.claude/handoffs/fresh-eyes3b/farm.json; the prepared state has no dog).
+- cd44b5b: mixer's practice 3 of 3; lane true 1249 s; big tractor, plough, round baler out and home 394, 542, 410 s; sell a calf, ship, receive cattle, move herd in true (hauler 0.16 s against its own cow, Driving knows); six pockets as designed; LET THROUGH 0. 25 vehicles, bad seconds in / out 5.2 / 7.5 (Camera #15 4.8 / 7.4, live 16.1 / 7.0). Kuber ride there, head hidden 3.3 of 300 s.
+- 7d6bc55, pictures: shader keys on against off 0 pixels in town and farm (day, night, High, Low) and in 13 of 16 LA views, the other three move as much with it off (5 steps of 255 at most). LA street, coaster, cafe beside cd44b5b looked at: the same. Tables of LA fade as one and come back whole (lots.cjs; in 4 of 12 the fading did not show).
+- 4c919a6: (chain5.sh, one play each, seed 7, High; the morning Low; let through 0 in all). Coaster ridden, pictures looked at: he sits in the car, gets off, walks on. Coffee at the hatch, drunk at a table, looked at. By his own wish on foot to the wheel (317 m), the arcade, the beach; by Kuber to the end of the pier: came each time. Way home 22:00 over the footbridge and by train: home at 22:10, one page error, BUG-717 (twinBatchHolds, Camera #16's), nowhere else; the train's lamps not judged. Home morning 7:00 to 8:59 unanswered: 0 page errors, no pastime twice within 3 h, standing free 13 min of 60 played, longest 407 s by the lake; $0, so from 8:50 to LA. The jumps the script counts are the scenes' own setting down, the change between valley and LA, and three small ones of 0.6 to 1.7 u, the coaster's and just after that change.
+## Next, for join #15
+0. Set up as "Set up" under join #12 below. New here: run77.sh with driving-last/ (its scenes in SCRATCH/t), res14.py (table of results.json), chain4.sh, chain5.sh, stopchain.sh, lots.cjs.
+1. fix/hands-mind6 when named READY: merge, round.sh 4c919a6 <name>.
+2. chain4.sh <that build>: west and all round/drive/fuel entries. NONE played on any join of today. A failure at once to the coordinator and to Driving #77 (session_014qc4kKN1kmrgNQ1FY1H65z). Each once, again only when a join touches driving.
+3. smooth-play's four timing scripts (hitches, set-off, grass-late, same-ways): NOT run, nothing may run beside them.
+4. npm test in full when the last branch is in (last on a7a4090). Frame times are Update 4 proof #1's.
+Open, others have it: BUG-717 (twinBatchHolds, the way home from LA at night, Camera #16); LA's worst camera frame 33.6 ms (Camera #16).
+## Traps
+- `nohup setsid x &`: $! is not its pid. stopchain.sh <script name> stops a chain by its process group. A ps | grep for a script's name in a command that names that script stops the command itself.
+- lots.cjs with HOUR=12: the light may still be coming up at the first picture, a false difference then.
+- The stop hook asks for another author: GEMINI.md 294 forbids it.
 
 # Update 4 join #13 (2026-12-30), branch trial/update4c. No PR, no AI lines. HANDED OVER to #14 (context full), nothing of mine is running
 TESTED SHA e2ec3da (after it only notes). Live = main f1bd9b19d, game code 3d6f65ad1.

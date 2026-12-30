@@ -5,7 +5,21 @@
 // tool too; `clear`: another look, outside the farm), and from every few places the one curve (drvLineUpPath) that may finish it. A slice a frame; the machine stands still meanwhile.
 const FARM_SHUNT = { step: 1.4, cell: 0.7, bins: 24, turn: 4, back: 1.15, most: 14000, mostTrail: 50000, reach: 30, ms: 8, tryEvery: 5, ends: [2.6, 1.4, 0], off: 6 };
 // He stands before a way is looked for: found from where he was as the search began, the first step set him back there, 1.1 u, as he had rolled on
+// (he brakes to that stand, straight on where there is room: stopped where he was at once, the tractor with the baler stood dead from 4.5 u/s in one frame)
+function farmBrake() {
+      const me = typeof drvRiding === 'function' && drvRiding(), m = typeof keloMotion !== 'undefined' ? keloMotion : null, L = m && m.lastStep;
+      if (!me || !me.v || !L || manState.traj || drvState.rev || !(m.speed > 0.5) || L[0] * Math.sin(state.botRotY || 0) + L[1] * Math.cos(state.botRotY || 0) < 0.005 || typeof manRollPose !== 'function') return null;   // (his speed keeps its last number once he stands: his last step tells)
+      const s = { x: state.botPos.x, z: state.botPos.z, h: state.botRotY || 0 }, d = m.speed * m.speed / (2 * MAN_ROLL_STOP), n = Math.max(1, Math.ceil(d / 0.35));
+      const at = k => ({ x: s.x + Math.sin(s.h) * k, z: s.z + Math.cos(s.h) * k, h: s.h, rev: false }); if (!farmPathClear(me, Array.from({ length: n + 1 }, (_, i) => at(d * i / n)))) return null;
+      const hold = [{ ...s, rev: false }], roll = { from: s, to: at(d), d, gone: 0, v: m.speed };
+      hold.roll = roll; hold.pending = { step: () => ({ done: roll.gone >= roll.d, traj: null }) };
+      Object.assign(manState, { traj: hold, i: 0, s: 0, v: 0, pause: 0, goal: roll.to, rider: state.riding }); state.targetPos = { x: roll.to.x, z: roll.to.z };
+      return hold;
+    }
 async function farmStandStill() {
+      const hold = farmBrake();
+      for (let i = 0; hold && i < 120 && manState.traj === hold; i++) await (typeof keloNextFrame === 'function' ? keloNextFrame() : new Promise(r => setTimeout(r, 16)));
+      if (hold && manState.traj === hold) manState.traj = null;
       const id = state.riding, on = () => typeof keloMotion !== 'undefined' && keloMotion && keloMotion.speed > 0.05;
       let still = 0, was = { ...state.botPos };   // (his speed keeps its last number once he stands)
       for (let i = 0; i < 300 && on() && still < 3 && state.riding === id && !manState.traj; i++) { still = Math.hypot(state.botPos.x - was.x, state.botPos.z - was.z) < 0.003 ? still + 1 : 0; was = { ...state.botPos }; state.targetPos = { x: state.botPos.x, z: state.botPos.z }; await (typeof keloNextFrame === 'function' ? keloNextFrame() : new Promise(r => setTimeout(r, 16))); }

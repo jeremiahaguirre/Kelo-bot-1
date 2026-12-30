@@ -40,3 +40,20 @@ describe('what he says about his food', () => {
   });
 });
 it('film lamps are light, not drawn cones', () => { for (const f of ['lastudio', 'laclip']) assert.doesNotMatch(fs.readFileSync(path.join(__dirname, '..', 'js', f + '.js'), 'utf8'), /beamMat/); });
+describe('the evenings: paving, ways, lamps, coaster', () => {
+  it('a plaza ends at the kerb of the streets round it', () => {
+    const r = J(city(), `const S = laStreetsPlan(), W = { streets: S }, H = LA_ROAD_HALF, at = (a, b, c, d) => laToKerb(W, { x0: laSheet(a, 0).x, x1: laSheet(b, 0).x, z0: laSheet(0, c).z, z1: laSheet(0, d).z });
+      const roads = [...S.hs.map(s => [s.a, s.b, s.z - H, s.z + H]), ...S.vs.map(s => [s.x - H, s.x + H, s.a, s.b])], lap = q => roads.filter(([a, b, c, d]) => Math.min(b, q.x1) - Math.max(a, q.x0) > 0.01 && Math.min(d, q.z1) - Math.max(c, q.z0) > 0.01).length;
+      const raw = { x0: laSheet(1250, 0).x, x1: laSheet(1590, 0).x, z0: laSheet(0, 445).z, z1: laSheet(0, 820).z }; return { raw: lap(raw), n: lap(at(1250, 1590, 445, 820)), s: lap(at(1250, 1590, 880, 1170)), w: at(1250, 1590, 445, 820) };`);
+    assert.ok(r.raw > 0, 'the paving as the plan has it lies over a road'); assert.equal(r.n, 0); assert.equal(r.s, 0); assert.ok(r.w.x1 - r.w.x0 > 130, JSON.stringify(r.w));
+  });
+  it('from the sidewalk he starts at a point of the street, not at a nearer one behind a wall', () => {
+    const r = J(city(), `laWalkKind = (W, x) => (x < -138 ? 1 : 0); const nodes = [{ x: -108, z: -8, y: LA_CURB }, { x: -141, z: 26, y: LA_CURB }], W = { walkMap: {}, nav: { nodes } }; return [laNavNearest(W, -143, -19).x, laNavFrom(W, -143, -19).x, laNavFrom(W, -120, -19).x];`);
+    assert.deepEqual(r, [-108, -141, -108]);
+  });
+  it('a coaster car is open where he sits: its bench under him, as long as the cars stand apart', () => {
+    const f = fs.readFileSync(path.join(__dirname, '..', 'assets/models/la-vehicles/coaster-car.glb')), j = JSON.parse(f.toString('utf8', 20, 20 + f.readUInt32LE(12)));
+    const P = j.nodes.filter(n => n.mesh !== undefined && !/Far|Dist|Shade|LOD/i.test(n.name)).flatMap(n => j.meshes[n.mesh].primitives.map(p => j.accessors[p.attributes.POSITION])), lo = [0, 1, 2].map(k => Math.min(...P.map(a => a.min[k]))), hi = [0, 1, 2].map(k => Math.max(...P.map(a => a.max[k])));
+    assert.ok(hi[0] - lo[0] < 1.70 && hi[0] - lo[0] > 1.5, 'length ' + (hi[0] - lo[0])); assert.ok(hi[2] - lo[2] < 1.2 && hi[1] > 1.1 && hi[1] < 1.2, JSON.stringify([lo, hi]));
+  });
+});

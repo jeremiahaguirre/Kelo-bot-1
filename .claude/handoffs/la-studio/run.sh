@@ -1,0 +1,6 @@
+#!/bin/bash
+# run.sh <out dir> <scene> <name> <game s> <every s> <site> <level> <hour> <seed> [more for play-check]; PRE='const RICH = 1;' is put before the scene
+D=$(cd "$(dirname "$0")" && pwd); O="$1"; mkdir -p "$O"; F=$D/$2.js; [ -f "$F" ] || F=$D/../la-days/$2.js
+{ echo "$PRE"; cat "$D/../la-check/lib.js" "$F"; } > "$O/$3.x.js"
+node "$D/../../../scripts/play-check.cjs" --out "$O/$3" --do "$O/$3.x.js" --game "$4" --every "$5" --site "$6" --level "$7" --hour "$8" --seed "$9" --day 200 --mode follow --size ${SIZE:-640x400} "${@:10}" > "$O/$3.out" 2>&1
+tail -3 "$O/$3.out" | cut -c1-300

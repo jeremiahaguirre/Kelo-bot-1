@@ -362,6 +362,13 @@ at real sizes, with plain PBR colours and no textures. Original work for this pr
 | `items/print-scraper.glb` | 9 KB | `print-scraper.py` | CC0 1.0 (original work) | the scraper on the 3D printer's bench |
 | `items/corn-dog.glb` | 30 KB | `corn-dog.py` | CC0 1.0 (original work) | corn dog on a stick |
 | `items/peach-bites.glb` | 182 KB | `peach-bites.py` | CC0 1.0 (original work) | a peach, whole and after each bite |
+| `items/fish-tacos-bites.glb` | 260 KB | `la-food-bites.py` | CC0 1.0 (original work) | the fish tacos, whole and after each bite |
+| `items/funnel-cake-bites.glb` | 862 KB | `la-food-bites.py` | CC0 1.0 (original work) | the funnel cake, whole and after each bite |
+| `items/salad-bowl-bites.glb` | 388 KB | `la-food-bites.py` | CC0 1.0 (original work) | the salad, whole and after each bite, a wooden fork |
+| `items/corn-dog-bites.glb` | 112 KB | `la-food-bites.py` | CC0 1.0 (original work) | the corn dog, whole and after each bite |
+| `items/soft-pretzel-bites.glb` | 157 KB | `la-food-bites.py` | CC0 1.0 (original work) | the pretzel, whole and after each bite |
+| `items/crepe-cone-bites.glb` | 486 KB | `la-food-bites.py` | CC0 1.0 (original work) | the crepe, whole and after each bite |
+| `items/ice-cream-cone-strawberry-bites.glb` | 187 KB | `la-food-bites.py` | CC0 1.0 (original work) | the strawberry cone, whole and after each bite |
 | `items/tomato-bites.glb` | 212 KB | `tomato-bites.py` | CC0 1.0 (original work) | a heritage tomato, whole and after each bite |
 | `items/carrot-bites.glb` | 127 KB | `carrot-bites.py` | CC0 1.0 (original work) | a carrot with its greens, whole and after each bite |
 | `items/blueberries-bites.glb` | 167 KB | `blueberries-bites.py` | CC0 1.0 (original work) | a handful of blueberries, whole and after each bite |
@@ -488,6 +495,7 @@ Original work made for Kelo-1 in Blender 4.0 by the scripts in `tools/blender/la
 | `la-vehicles/carousel-horse.glb` | 453 KB | CC0 1.0 (original work) | the pier carousel's ten horses, their poles and mounting blocks (`js/lacoast.js`) |
 | `la-vehicles/carousel-horse-far.glb` | 850 KB | CC0 1.0 (original work) | the same horses from further off: one skin with its carving on pictures baked from the carved one (`js/lacoast.js`) |
 | `la-vehicles/carousel.glb` | 1.9 MB | CC0 1.0 (original work) | the pier carousel's platform, drum with painted panels, ceiling, rounding boards, posts, canopy and dome (`js/lacoast.js`) |
+| `la-vehicles/coaster-car.glb` | 67 KB | CC0 1.0 (original work) | the pier's roller coaster cars, `tools/blender/la-vehicles/coaster_car.py` (`js/lacoast.js`) |
 
 ## LA Studio Lot and film-set equipment (`assets/models/studio/`)
 Original work made for Kelo-1 in Blender 4.0 by `tools/blender/studio/build_all.py` (CC0 1.0: no rights reserved). Wired into `js/lastudio.js`.
@@ -495,6 +503,15 @@ Original work made for Kelo-1 in Blender 4.0 by `tools/blender/studio/build_all.
 | File | Size | Licence | Used for |
 |---|---|---|---|
 | `studio/cinema-camera.glb` | 54 KB | CC0 1.0 (original work) | Sound Stage 2 & Backlot cinema camera rig |
+| `studio/hall-stage.glb` | 2403 KB | CC0 1.0 (original work, `tools/blender/studio/set_hall.py`) | Sound Stage 2 itself round every set: lining, trusses, lamps, stands, cases, tables, painted backdrop, video village |
+| `studio/set-kitchen.glb` | 881 KB | CC0 1.0 (original work, `tools/blender/studio/set_kitchen.py`) | Sound Stage 2: the kitchen of the Sunny Crunch advert (made-up brand) |
+| `studio/set-diner.glb` | 1472 KB | CC0 1.0 (original work, `tools/blender/studio/set_diner.py`) | Sound Stage 2: the diner of "Diner at Dawn": counter, back bar, booths, rain on the window |
+| `studio/set-forest.glb` | 2749 KB | CC0 1.0 (original work, `tools/blender/studio/set_forest.py`) | Sound Stage 2: the redwood valley of "Valley of the Pines": trunks, spring, signpost, painted river valley |
+| `studio/set-noir.glb` | 1578 KB | CC0 1.0 (original work, `tools/blender/studio/set_noir.py`) | Sound Stage 2: Pier 4 of "Rain on Pier 4": dock house, lamp, crates, the ferry in the fog, rain |
+| `studio/set-roxy.glb` | 1376 KB | CC0 1.0 (original work, `tools/blender/studio/set_roxy.py`) | Sound Stage 2: the theatre stage of "Encore at the Roxy": arch, curtains, band desks, microphone |
+| `studio/set-starship.glb` | 1353 KB | CC0 1.0 (original work, `tools/blender/studio/set_starship.py`) | Sound Stage 2: the bridge of "Starlight Run": window on the stars, helm, warp coil |
+| `studio/set-vault.glb` | 1825 KB | CC0 1.0 (original work, `tools/blender/studio/set_vault.py`) | Sound Stage 2: the strong room of "The Clockwork Vault": round door, wheel, gears, safe |
+| `studio/set-indie.glb` | 2693 KB | CC0 1.0 (original work, `tools/blender/studio/set_indie_star.py`) | Sound Stage 2: the lakeside workshop of "Okanagan Horizon": rowing boat, dock, painted lake |
 | `studio/fresnel-light.glb` | 41 KB | CC0 1.0 (original work) | Sound Stage 2 & Backlot Fresnel lamp & C-stand |
 | `studio/directors-chair.glb` | 36 KB | CC0 1.0 (original work) | Sound Stage 2 & Backlot folding director's chair |
 | `studio/boom-mic.glb` | 16 KB | CC0 1.0 (original work) | Sound Stage 2 carbon boom pole & blimp mic |

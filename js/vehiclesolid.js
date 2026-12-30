@@ -904,6 +904,12 @@ async function vsLandAgain(x0, z0, x1, z1) {
         if (J) { let r; do { r = J.steps.next(); await late(); } while (!r.done); vsTilePut(J, r.value); } else await late();
       }
     }
+// Is there a square round these points that was never made?
+function vsUnseen(points, r) {
+      if (!vsReady()) return false;
+      for (const p of points) for (let i = Math.floor((p.x - r) / VS_TILE); i <= (p.x + r) / VS_TILE; i++) for (let j = Math.floor((p.z - r) / VS_TILE); j <= (p.z + r) / VS_TILE; j++) if (!vsMap.tiles.has(vsKey(i, j))) return true;
+      return false;
+    }
 // The squares round these points that were never made, now (a drive is planned: he has only just climbed in)
 function vsLookAt(points, r) { for (const _ of vsLookAtSteps(points, r)); }
 // (one tile a step)

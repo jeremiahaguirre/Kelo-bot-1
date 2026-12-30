@@ -11,3 +11,10 @@ test('what he has had rests three hours of his day and comes seldom till the nex
   assert.ok((r.now['city:cafe'] || 0) < 60 && (r.now['shop:gear'] || 0) < 60 && r.now['studio:act'] > 400, JSON.stringify(r.now));
   assert.ok(r.later['city:cafe'] > 60 && r.later['city:cafe'] < 250, JSON.stringify(r.later)); assert.ok(r.next['city:cafe'] > 300); assert.ok((r.full['city:parkTrucks'] || 0) < 40 && r.full['city:cafe'] > 300);
 });
+test('thirsty he goes for a drink, however lately he had one; worn out or late he goes home, or to bed in his penthouse', () => {
+  const ctx = createGameContext([]); runInCtx(ctx, 'function laOnReady() {} var indoorTrip = {}, LA_BUILDERS = [];'); for (const f of ['latrain', 'latrip', 'lalife']) loadScript(ctx, `js/${f}.js`);
+  const r = JSON.parse(runInCtx(ctx, `(() => { let hour = 14, own = false; var st = { last: { 'city:cafe': Date.now() } }; laState = () => st; worldNow = () => ({ hour }); laPenthouseOwned = () => own; walletBalance = () => 500; keloHasDiscovered = () => true; laActShut = () => false; LA_ACTIVITIES.length = 0;
+    ['city:cafe', 'city:parkTrucks', 'a', 'b', 'c', 'd'].forEach(k => laAddActivity(k, k, 1, () => {})); const W = { places: Object.fromEntries(LA_ACTIVITIES.map(a => [a.key, {}])) }, n = k => { let c = 0; for (let i = 0; i < 1000; i++) if (laPickActivity(W).key === k) c++; return c; };
+    const out = {}; state = { health: 90, fullness: 90, hydration: 60 }; out.not = n('city:cafe'); state.hydration = 20; out.thirst = n('city:cafe'); state.hydration = 60; state.fullness = 20; out.hunger = n('city:parkTrucks'); out.day = laTimeForHome(); state.health = 20; out.worn = laTimeForHome(); own = true; out.his = laTimeForHome(); own = false; state.health = 90; hour = 22; out.late = laTimeForHome(); return JSON.stringify(out); })()`));
+  assert.ok(r.not < 60 && r.thirst > 800 && r.hunger > 800, JSON.stringify(r)); assert.deepEqual([r.day, r.worn, r.his, r.late], [false, true, false, true]);
+});

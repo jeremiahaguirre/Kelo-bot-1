@@ -236,7 +236,30 @@ function manDistCells(S, n) {
 // What it needs first (the ground widened, the distances to the goal) is made inside the slices too: it was 30 to 60 ms
 // on top of the route search in the frame that asked. `share` is what manLoop has just worked out for the same turn.
 const MAN_BIKE_LEGS = 3;
+// The ground a turn may take, looked at before it is planned: a square of the map never looked at counted as clear, and how many there were hung on how
+// fast the computer was. The grain truck at the meadow planned seven legs among trees it did not know, stood in their boughs and turned back.
+// (js/rigplan.js does the same for its own search.) Null: all of it is known; else a generator, one square a step
+const MAN_LOOK = 16;
+function manLook(s, goal) {
+      if (typeof vsLookAtSteps !== 'function' || !vsUnseen([s, goal], MAN_LOOK)) return null;
+      return vsLookAtSteps([s, goal], MAN_LOOK);
+    }
+// (true once it has all been looked at)
+function manLooked(look, until) {
+      while (!look.next().done) if (performance.now() >= until) return false;
+      return true;
+    }
 function manPlanJob(s, goal, me, opts = {}, share = null) {
+      const look = manLook(s, goal);
+      if (!look) return manPlanSeen(s, goal, me, opts, share);
+      let job = null;
+      return { step: ms => {
+        const t0 = performance.now();
+        if (!job) { if (!manLooked(look, t0 + ms)) return { done: false }; job = manPlanSeen(s, goal, me, opts); }   // (without `share`: that was worked out before)
+        return job.step(Math.max(0, ms - (performance.now() - t0)));
+      } };
+    }
+function manPlanSeen(s, goal, me, opts = {}, share = null) {
       const t0 = performance.now();
       let spent = 0;
       manStats.plans++;
@@ -802,18 +825,20 @@ function manStart(s, goal, me, opts, to, next = null) {
       const close = opts.tolH < 0.1;   // (into a bay)
       const share = {}, search = () => (opts.aims ? rigCornerJob(s, opts.aims, me, opts) : manPlanJob(s, goal, me, opts, share));
       // (still rolling: the loop in the next frame, what the search needs in the one after, then the search. All of it in the frame that
-      // had looked for the way as well was one frame of 97 to 111 ms in the middle of the mixer's drive)
-      if (roll) {
-        let looked = false, job = null;
+      // had looked for the way as well was one frame of 97 to 111 ms in the middle of the mixer's drive. The same where the ground has to be looked at first)
+      const look = manLook(s, goal);
+      if (roll || look) {
+        let seen = !look, looked = false, job = null;
         const hold = [{ x: s.x, z: s.z, h: s.h, rev: false }];
         hold.pending = { step: ms => {
+          if (!seen) { seen = manLooked(look, performance.now() + ms); return { done: false }; }
           // (found at once, from where it will stand: it rolls out to there first. Begun at once it jumped there, 2.3 u, BUG-212)
           if (!looked) { looked = true; const loop = manLoop(s, goal, me, share); return loop ? { done: true, traj: loop } : { done: false }; }
           if (!job) { job = search(); return { done: false }; }
           return job.step(ms);
         } };
         if (typeof keloSim !== 'undefined') hold.pending.frame = keloSim.lastT;
-        Object.assign(hold, { from: s, goal, next: null, roll, close });   // (next plans from where it was when it began to roll: set back there it jumped 2.4 u)
+        Object.assign(hold, { from: s, goal, next: roll ? null : next, roll, close });   // (next plans from where it was when it began to roll: set back there it jumped 2.4 u)
         drvNote('manoeuvre-planning');
         return begin(hold);
       }

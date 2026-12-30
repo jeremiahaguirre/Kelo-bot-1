@@ -97,7 +97,8 @@ let keloParkedAt = 0, keloParkedLooked = 0, keloParkedTurn = false;
 // Whether anything of a parked one moved. Asked when all of the frame's movers are done, just before the places are worked out and the picture drawn (js/matrixfast.js calls it):
 // asked among the other every-frame functions, a door turned by one after it was drawn where it had been for one picture
 function keloParkedWatch() {
-      if (!keloParked.size) return; const now = performance.now(), turn = keloParkedTurn; keloParkedTurn = false; let nth = 0;
+      // (in LA none of them is drawn, js/homeaway.js: asked again before the first picture of home)
+      if (!keloParked.size || (typeof homeAwayNow === 'function' && typeof camera !== 'undefined' && camera && homeAwayNow(scene, camera))) return; const now = performance.now(), turn = keloParkedTurn; keloParkedTurn = false; let nth = 0;
       // (something on it that never rests, a lamp that blinks: each time twice as long till the next try)
       for (const [id, E] of keloParked) if (E.on && (vehicleMeshes[id] !== E.m || keloParkedLeave(E, id) || !keloParkedSame(E.nodes, E.pose) || keloParkedShown(E.hid) || (turn && nth++ % 6 === keloParkedLooked % 6 && (!keloParkedSame(E.rest, E.restPose) || !keloParkedLooks(E.looks, E.lookPose))))) { E.wait = keloParkedLeave(E, id) ? 0 : Math.min(60000, 2 * (E.wait || KELO_PARKED.still)); keloParkedOff(E); E.nodes = null; E.since = now; }
     }

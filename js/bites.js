@@ -43,3 +43,30 @@ function biteFood(food) {
     }
 // How long he takes over one of them: a bite and its chewing, times the bites
 function biteFoodMs(food) { const F = BITE_FOODS[food]; return F ? (F.states - 1) * F.s * 1000 : 0; }
+// --- What he buys to eat at a stall (tools/blender/items/models/la-food-bites.py): the same models, whole and after every bite -------------------------------
+// dish: it stands on the table before him and "piece" goes from it to his mouth (len: how far that sticks out of his fingers, metres). The others are in his
+// right fist: fist, thick, tilt as above, tips: how far along `up` its end is after each bite (metres), which is what goes to his mouth
+const EAT_OUT = [
+  { re: /\btacos?\b/i, file: 'items/fish-tacos-bites.glb', metres: 0.2, dish: true, len: 0.03, high: 0.05 },
+  { re: /\bfunnel cakes?\b/i, file: 'items/funnel-cake-bites.glb', metres: 0.229, dish: true, len: 0.03, high: 0.035 },
+  { re: /\bsalad\b/i, file: 'items/salad-bowl-bites.glb', metres: 0.185, dish: true, len: 0.105, high: 0.075 },
+  { re: /\bcorn ?dogs?\b/i, file: 'items/corn-dog-bites.glb', metres: 0.216, fist: [-0.078, 0.022, 0], thick: 0.01, tilt: [-0.95, Math.PI / 2], up: [1, 0.022], tips: [0.108, 0.085, 0.06, 0.035, 0.01, -0.012] },
+  { re: /\bpretzels?\b/i, file: 'items/soft-pretzel-bites.glb', metres: 0.155, fist: [0, 0.012, 0.048], thick: 0.012, tilt: [Math.PI / 2, 0] },
+  { re: /\bcrepes?\b/i, file: 'items/crepe-cone-bites.glb', metres: 0.197, fist: [0, 0.06, 0], thick: 0.016, tilt: [-0.75, 0], up: [0, 0], tips: [0.197, 0.178, 0.158, 0.135, 0.11, 0.085] },
+  { re: /\bcones?\b/i, file: 'items/ice-cream-cone-strawberry-bites.glb', metres: 0.166, fist: [0, 0.045, 0], thick: 0.016, tilt: [-0.75, 0], up: [0, 0], tips: [0.166, 0.125, 0.108, 0.09, 0.07, 0.05] }
+];
+const eatOutOf = name => EAT_OUT.find(q => q.re.test(name || '')) || null;
+// One of them, whole, for his hands (null when it is none of these or its file does not come in time: the plain model then)
+async function eatOutMeal(name) {
+      const F = eatOutOf(name); if (!F || typeof loadRealModelFile !== 'function') return null;
+      let m = null; try { m = await Promise.race([loadRealModelFile({ file: F.file, metres: F.metres }), new Promise(q => setTimeout(q, 5000))]); } catch (e) { m = null; }
+      if (!m || !m.isObject3D) return null;
+      const g = realSize(new THREE.Group()); g.add(copyRealModel(m));
+      let piece = null; g.traverse(o => { if (o.name === 'piece') piece = o; });
+      if (piece) piece.visible = false;
+      Object.assign(g.userData, { itemName: name, realModelFile: F.file, biteStates: 7, eatOut: F, piece });
+      if (F.fist) g.userData.fist = { at: F.fist.slice(), thick: F.thick, tilt: F.tilt };
+      return biteShow(g, 0);
+    }
+// Where the end he bites is now, in the world
+function eatOutTip(o, out) { const F = o.userData.eatOut, t = F.tips[Math.min(F.tips.length - 1, o.userData.bite || 0)]; return o.localToWorld(F.up[0] ? out.set(t, F.up[1], 0) : out.set(0, t, 0)); }

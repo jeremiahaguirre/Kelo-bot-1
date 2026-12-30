@@ -990,7 +990,7 @@ function* laWalkRouteGen(W, ax, az, bx, bz, opts = {}) {
           if (ni < 0 || nk < 0 || ni >= nx || nk >= M.nz) continue;
           const n = nk * nx + ni;
           if (!g[n] || (n !== t && !laWalkFree(M, n))) continue;
-          if (M.asked > 40) { M.asked = 0; yield; }
+          if (M.asked > 8) { M.asked = 0; yield; }   // (each a look at all that stands round it: forty were 10 ms and more)
           // no cutting a corner past a blocked cell, and on to a crosswalk or off it only straight (never diagonally)
           if (q >= 4 && (!g[ck * nx + ni] || !g[nk * nx + ci] || g[n] !== g[c])) continue;
           const ng = gc + N8[q][2] * cost(n) + dear(n);

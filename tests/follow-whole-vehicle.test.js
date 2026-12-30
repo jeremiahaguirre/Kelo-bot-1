@@ -48,6 +48,13 @@ it('small steering does not swing the view, a bend is followed softly, and the p
   let most = 0, was = g.yaw; go(6, t => { car.rotation.y = Math.min(Math.PI / 2, t); most = Math.max(most, Math.abs(g.yaw - was) * 30); was = g.yaw; }); assert.ok(most <= 1.41); assert.ok(Math.abs(ctx.fcamWrapAngle(g.yaw - y0 - Math.PI / 2)) < 0.02, 'behind it after the bend');
   g.yaw += 1; g.dist *= 1.5; ctx.fcamState.lastUserOrbitAt = ctx.t; const held = go(3).yaw; assert.ok(Math.abs(ctx.fcamWrapAngle(held - y0 - Math.PI / 2 - 1)) < 0.02, 'left where he turned it'); go(6); assert.ok(Math.abs(ctx.fcamWrapAngle(g.yaw - y0 - Math.PI / 2)) < 0.03, 'then back behind'); assert.ok(ctx.fcamRig.zoom > 1.2, 'his zoom stays');
 });
+it('turning beside a building it is on its way up before the view behind it would swing into the corner', () => {
+  const { ctx, car, go } = world(), g = go(6), y0 = g.yaw; let shut = false, before = null, at = null;
+  ctx.exploreCam.goalSpeed = { x: 0, z: 0 }; ctx.fcamCast = (o, d, near, far) => { const off = ctx.fcamWrapAngle(Math.atan2(d.x, d.z) - y0); return off > 0.7 && Math.asin(d.y) < 0.6 ? 6 : far; };
+  go(5, t => { car.rotation.y = Math.min(Math.PI / 2, t * 0.8); shut = ctx.fcamWrapAngle(g.yaw - y0) > 0.7; if (before === null && ctx.fcamRig.liftTo > 0) before = !shut; if (shut && at === null) at = ctx.fcamRig.lift; });
+  assert.equal(before, true, 'it began while there was room behind it still'); assert.ok(at > 0.1, 'up as it came to the corner: ' + at);
+  const w = world(); w.ctx.fcamCast = (o, d, near, far) => far; w.go(4, t => { w.car.rotation.y = t * 0.5; }); assert.ok(!(w.ctx.fcamRig.lift > 0), 'with nothing there it stays down');
+});
 it('there is one rule and no list of vehicles in it', () => { assert.ok(!/preset|kind ===? '(?!forklift)/i.test(src.replace(/\/\/.*$/gm, ''))); });
 it('the forklift inside the Workshop, driven without state.riding: found by his clip while he drives, whole from behind and never from the ceiling', () => {
   const { ctx, scene, car, box, go, seen } = world(); ctx.state.riding = null; ctx.state.vehicles[0].kind = 'forklift'; car.clear(); car.add(box(5.3, 3.8, 2.3)); scene.updateMatrixWorld(true);

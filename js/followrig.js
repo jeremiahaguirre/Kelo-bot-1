@@ -140,13 +140,14 @@ function fcamRigMid(out) {
   return out.set(p.x + c * u + s * w, p.y + (R.lo[1] + R.hi[1]) / 2, p.z - s * u + c * w);
 }
 // A house or a wall behind it: over that, as high as it takes to stand back all the way, before the lens is drawn in and cuts the vehicle off; down again once there has been room
-const FCAM_RIG_LIFTS = [0.18, 0.36, 0.54, 0.75, 0.95], FCAM_RIG_IN_LIFT = 0.36, FCAM_RIG_DOWN_S = 2.5, FCAM_RIG_AHEAD_S = 1.2;
+const FCAM_RIG_LIFTS = [0.18, 0.36, 0.54, 0.75, 0.95], FCAM_RIG_IN_LIFT = 0.36, FCAM_RIG_DOWN_S = 2.5, FCAM_RIG_AHEAD_S = 1.2, FCAM_RIG_TURN_MOST = 0.6;
 function fcamRigLift(yaw, dist, dt) {
   const R = fcamRig; R.liftAt = (R.liftAt || 0) - dt; if (R.liftAt > 0) return; R.liftAt = 0.15;
   // (now, and where it will be in a moment: backing up to a wall the lens is over it by the time it would be drawn in)
   const S = fcamView.s, v = exploreCam.goalSpeed, w = { x: 0, y: S.y, z: 0 }, ahead = v ? FCAM_RIG_AHEAD_S : 0; w.x = S.x + (v ? v.x : 0) * ahead; w.z = S.z + (v ? v.z : 0) * ahead;
-  const moves = v && Math.hypot(v.x, v.z) > 0.3;
-  const room = l => { const p = R.pitch + l, c = Math.cos(p), d = { x: Math.sin(yaw) * c, y: Math.sin(p), z: Math.cos(yaw) * c }, r = fcamCast(S, d, 0.1, dist + 1); return moves && r > dist + 0.6 ? Math.min(r, fcamCast(w, d, 0.1, dist + 1)) : r; };
+  // (and round behind it by then: turning beside a building it swung into the corner, and was over it only after it had been drawn in: a grain truck cut off twice in one bend)
+  const turn = Math.max(-FCAM_RIG_TURN_MOST, Math.min(FCAM_RIG_TURN_MOST, R.yawV * FCAM_RIG_AHEAD_S)), yaw1 = yaw + turn, moves = v && Math.hypot(v.x, v.z) > 0.3 || Math.abs(turn) > 0.05;
+  const room = l => { const p = R.pitch + l, c = Math.cos(p), d = { x: Math.sin(yaw) * c, y: Math.sin(p), z: Math.cos(yaw) * c }, r = fcamCast(S, d, 0.1, dist + 1); if (!moves || r <= dist + 0.6) return r; d.x = Math.sin(yaw1) * c; d.z = Math.cos(yaw1) * c; return Math.min(r, fcamCast(w, d, 0.1, dist + 1)); };
   const lifts = R.indoors ? FCAM_RIG_LIFTS.filter(l => l <= FCAM_RIG_IN_LIFT) : FCAM_RIG_LIFTS, free = l => room(l) > dist + 0.6, want = R.liftTo || 0; R.lowT = 0.15 + (R.lowT || 0); if (!free(0)) R.lowT = 0;
   if (!R.lowT && !(want && free(want))) { R.shutT = (R.shutT || 0) + 0.15; if (R.shutT >= 0.3) {
     // (none free all the way: the one with clearly the most room)

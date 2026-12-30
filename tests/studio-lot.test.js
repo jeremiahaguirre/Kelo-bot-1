@@ -27,7 +27,10 @@ test('every house of the lot has its shell with an open door, and its room is ke
 });
 test('the gate: 5.5 m clear for cars, 4.7 m high, the guard can get in; a bay of the railing is as long as it is set', () => {
   const G = faces('lot-gate.glb').P, box = t => [0, 1, 2].flatMap(i => [Math.min(...t.map(p => p[i])), Math.max(...t.map(p => p[i]))]), free = (x0, x1, y0, y1, z0, z1) => { for (const t of G) { const b = box(t); assert.ok(!(b[1] > x0 && b[0] < x1 && b[3] > y0 && b[2] < y1 && b[5] > z0 && b[4] < z1), 'in the way ' + b.map(v => v.toFixed(2))); } };
-  free(-2.7, 2.7, 0.05, 4.7, -3, 2); free(4.25, 4.9, 0.1, 2.1, -1.6, -0.5);
+  free(-2.7, 2.7, 0.05, 4.7, -3, 2); free(5.5, 6.2, 0.5, 2.1, -0.95, -0.55);   // (the guard's door: on the side away from the drive, behind the railing)
+  // the name: free on the beam, over both piers' crowns, nothing behind it but the other side's letters
+  const L = G.filter(t => t.some(p => p[1] > 5.95)), y = L.flat().map(p => p[1]), x = L.flat().map(p => p[0]); assert.ok(L.length > 500 && Math.max(...y) > 6.7 && Math.max(...y) < 7, 'letters ' + [L.length, Math.max(...y)]); assert.ok(Math.max(...x) < 4.6 && Math.min(...x) > -4.6);
+  const area = t => { const u = t[1].map((v, i) => v - t[0][i]), w = t[2].map((v, i) => v - t[0][i]); return Math.abs(u[0] * w[1] - u[1] * w[0]) / 2; }; assert.ok(L.filter(t => boxOf(t)[2].every((v, i, q) => Math.abs(v - q[0]) < 0.004)).reduce((s, t) => s + area(t), 0) < 0.62 * 2 * 8.6 * 0.92, 'no board behind the letters');
   const r = faces('lot-rail.glb').P.flat(), hi = Math.max(...r.map(p => p[0])); assert.ok(Math.abs(hi * U - 6.4) < 0.5, 'bay ' + hi); assert.ok(Math.min(...r.map(p => p[1])) > -0.01);
 });
 // The outsides after his drawing (tools/blender/studio/set_fronts.py)
@@ -35,7 +38,8 @@ const nodesOf = file => { const b = fs.readFileSync(path.join(ROOT, 'assets/mode
 const boxOf = t => [0, 1, 2].map(i => [Math.min(...t.map(p => p[i])), Math.max(...t.map(p => p[i]))]), inWay = (T, w) => T.find(t => boxOf(t).every(([a, b], i) => b > w[i][0] && a < w[i][1]));
 test('the casting offices: as wide and deep as their shell, two storeys, the door 1.7 m wide and 2.1 m high is free, one can walk along the front', () => {
   const G = faces('lot-casting.glb').P, all = G.flat(), lim = i => all.reduce(([a, b], p) => [Math.min(a, p[i]), Math.max(b, p[i])], [99, -99]), x = lim(0), y = lim(1), z = lim(2);
-  assert.ok(Math.abs((x[1] - x[0]) * U - 185 * K) < 2.3, 'width ' + x); assert.ok(z[0] * U > -24 - 1.6 && z[0] * U < -24, 'depth ' + z); assert.ok(y[0] > -0.02 && y[0] < 0.02 && y[1] > 9.5 && y[1] < 12.5, 'height ' + y);
+  assert.ok(Math.abs((x[1] - x[0]) * U - 185 * K) < 3.8, 'width ' + x)   // (with the shrubs' boxes at both ends)
+ ; assert.ok(z[0] * U > -24 - 1.6 && z[0] * U < -24, 'depth ' + z); assert.ok(y[0] > -0.02 && y[0] < 0.02 && y[1] > 9.5 && y[1] < 12.5, 'height ' + y);
   for (const n of ['Front', 'Roof']) assert.ok(nodesOf('lot-casting.glb').includes(n));
   let t = inWay(G, [[-0.85, 0.85], [0.35, 2.1], [-3, 2]]); assert.ok(!t, 'door ' + (t && boxOf(t)));   // (the fence stands 2.8 m before the front, his way 1.4 m before it)
   t = inWay(G, [[-24, 24], [0.05, 2.1], [0.85, 2.7]]); assert.ok(!t, 'along the front ' + (t && boxOf(t)));
@@ -70,4 +74,14 @@ test('the paving throws light back at a wall in the shade, by day only; no motes
   const run = (night, y) => Function('LA_BOUNCE', 'SKY_STATE', 'sunLight', 'LA_BOUNCE_GROUND', fn + 'laBounceTick(); return LA_BOUNCE.laBounce.value.v;')({ laBounce: { value: { copy(c) { this.v = c.v; return this; }, multiplyScalar(k) { this.v *= k; return this; } } } }, { night, lightDir: { y } }, { color: { v: 1 }, intensity: 4.6 }, 0.34);
   assert.ok(run(0, 0.95) > 1.2 && run(0, 0.95) < 1.7); assert.equal(run(1, 0.95), 0); assert.ok(run(0, 0.05) < 0.1);
   const amb = read('js/ambience.js'); assert.match(amb.slice(amb.indexOf('function ambAirLook()')), /^function ambAirLook\(\) \{[^]{0,200}if \(inLA\) return null;/);
+});
+test('Stage 2: its big door is half open to who comes by; the lock behind it is 5 m deep, clear of the door, and the door is whole while the lens is inside', () => {
+  const G = faces('lot-stage2.glb').P, all = G.flat(), lim = i => [Math.min(...all.map(p => p[i])), Math.max(...all.map(p => p[i]))], [x, y, z] = [0, 1, 2].map(lim), lot = read('js/lastudiolot.js');
+  const K9 = Function('return ' + lot.match(/const LA_LOCK = (\{[^\n]*\});/)[1])(); assert.ok(x[0] * U <= K9.x0 + 0.1 && x[0] * U > K9.x0 - 0.2 && x[1] * U >= K9.x1 - 0.1 && x[1] * U < K9.x1 + 0.2, 'as wide as the door ' + x); assert.ok(y[0] > -0.02 && y[1] * U + F > K9.h, 'its ceiling over the door'); assert.ok(z[0] > -5.05 && z[1] < 0.01);
+  assert.ok(faces('lot-stage2.glb').meshes === 1 && G.length < 9000); assert.match(studio, /laLockAdd\(W\)/);
+  const at = lot.indexOf('if (R.lock) {'), run = (z, shut) => { const R = { lock: { visible: true, userData: {} }, inner: {}, shut }; Function('R', 'z', 'W', 'laLockCrew', lot.slice(at, lot.indexOf('\n', at)))(R, z, {}, () => {}); return [R.lock.visible, !!R.lock.userData.solidKept]; };
+  assert.deepEqual(run(20, true), [false, true]); assert.deepEqual(run(-3, true), [true, false]); assert.deepEqual(run(20, false), [true, false]);   // (away from sight it stays solid: he does not walk in there)
+});
+test('the street fronts from behind: ply on a timber frame with shores and blocks, on the ground, clear of the walk behind the backlot', () => {
+  const G = faces('lot-backs.glb').P, all = G.flat(), z = Math.max(...all.map(p => p[2])), y = Math.min(...all.map(p => p[1])); assert.ok(y > -0.03 && y < 0.02, 'foot ' + y); assert.ok(-18.92 + z * U < -8.1 - 3, 'his way ' + z); assert.ok(G.length < 7000 && faces('lot-backs.glb').meshes <= 2);
 });

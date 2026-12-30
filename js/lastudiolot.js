@@ -72,7 +72,7 @@ function laStudioRoomIn(W, R) {
       const g = new THREE.Group(), body = rec.scene.clone(true); g.name = 'la-room-' + R.file.replace(/^room-|\.glb$/g, ''); g.userData.laKeep = true;
       const mats = laSetDress(body, R.door ? { floor: laHallFloor(R) } : null, !laLowShadows()), U = R.inner.userData.frRoom; if (U) mats.forEach(m => { if (!m.transparent) laFrRoomLit(m, U); });   // (lit by its ceiling's panels, js/lafronts.js: by night one sees the room through its windows)
       body.traverse(o => { if (o.isMesh) o.userData.keloStandIn = true; });   // (one mesh a kind of surface: the follow view must not fade the whole room for one chair)
-      if (R.door) { R.lit = new Set(); body.traverse(o => { if (o.isMesh && (o.material.isMeshBasicMaterial || o.material.userData.floor)) { laHallLevel(o.material, LA_ROOM.level); R.lit.add(o.material); } }); }
+      if (R.door || R.painted) { R.lit = new Set(); body.traverse(o => { if (o.isMesh && (o.material.isMeshBasicMaterial || o.material.userData.floor)) { laHallLevel(o.material, LA_ROOM.level); R.lit.add(o.material); } }); }
       g.add(body); R.inner.add(g); laOnLayers(g);
       if (R.plain) { R.plain.removeFromParent(); laDisposeObject(R.plain); R.plain = null; }
       return (R.room = g);
@@ -166,7 +166,7 @@ function laFaceMats(W) {
       const wash = own(new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false }));
       if (typeof matchRendererEncoding === 'function') matchRendererEncoding(wash);
       const satin = laBounceLit(own(new THREE.MeshStandardMaterial({ color: 0xffffff, vertexColors: true, roughness: 0.42 }))); if (typeof matchRendererEncoding === 'function') matchRendererEncoding(satin);   // (one paint for every front, truck, lamp and case)
-      return (W.faceMats = { wall, satin, window: pane, night: own(laPolNightMat(W, { color: 0xf3ead6, emissive: 0xffc06a, on: 0.95, day: 0.05 })), wash: night({ mat: wash, prop: 'opacity', on: 0.55, day: 0 }) });
+      return (W.faceMats = { wall, satin, window: pane, night: own(laPolNightMat(W, { color: 0xf3ead6, emissive: 0xffc06a, on: 0.95, day: 0.05 })), wash: night({ mat: wash, prop: 'opacity', on: 0.8, day: 0 }) });
     }
 // What a drawn picture takes off the paint, each colour for itself (linear light): out = one over it
 function laFaceMean(tex, out) {
@@ -228,7 +228,7 @@ function laYardAdd(W, g, stages) {
     }
 // Behind the gate, as in his drawing: a camera crane, lamps on their stands, cases and chairs in the yard's west half, a truck along the costume house. His ways
 // (js/lastudio.js castingPts, costumePts, backlotPts) and the drive go free past them
-const LA_YARD_IN = { gear: [-31, 5.5, 0.5], truck: [0.6, 4.4, 0] };
+const LA_YARD_IN = { gear: [-26, 9, 0.5], truck: [0.6, 4.4, 0] };
 function laYardInAdd(W, g) {
       W.studio = W.studio || {}; W.studio.faces = W.studio.faces || [];
       const [x, z] = LA_YARD_IN.gear; (W.poolSpots = W.poolSpots || []).push({ x: x + 5, y: 0.1, z: z + 6, size: 9, k: 0.8 }, { x: x - 2, y: 0.1, z: z + 6, size: 9, k: 0.8 });
@@ -241,6 +241,29 @@ function laYardPut(W, g, name, at, box) {
         for (const f in at) { const b = laStudioGlbCache.get(f).scene.clone(true), m = new THREE.Matrix4(); laSetDress(b, laFaceMats(W), !laLowShadows()).forEach(laBounceLit); b.scale.setScalar(1); b.updateMatrixWorld(true);
           b.traverse(o => { if (!o.isMesh) return; const im = new THREE.InstancedMesh(o.geometry, o.material, at[f].length); at[f].forEach(([x, z, ry], i) => im.setMatrixAt(i, m.makeRotationY(ry).scale(new THREE.Vector3(LA_U, LA_U, LA_U)).setPosition(x, 0.1, z).multiply(o.matrixWorld))); if (typeof perfInstanceBounds === 'function') perfInstanceBounds(im); im.castShadow = o.castShadow; im.receiveShadow = true; im.userData = { laKeep: true, realModel: true, castLocked: true }; im.name = name; all.add(im); }); }
         g.add(all); laOnLayers(all); return all; } });
+    }
+
+// The street's fronts from behind (set_fronts.py backs): the yard saw POST OFFICE and BAKERY as one flat orange wall. 0.32: half as thick as the front's own wall
+function laBacksAdd(W, g, fronts) {
+      const F = fronts['POST OFFICE'], B = fronts.BAKERY; if (!F || !B) return;
+      laYardPut(W, g, 'la-studio-backs', { 'lot-backs.glb': [[F.x, F.z + LA_BACKS, 0]] }, { x: (F.x + B.x) / 2, z: F.z, half: 40, deep: 6 });
+    }
+const LA_BACKS = 0.2;
+
+// Stage 2's big door stands half open too: what one sees behind it is the sound lock (tools/blender/studio/set_lot.py stage2: only its insides, seen from before the door). While
+// the lens is in the hall the door is whole and lined, as before (plug); it stays shut for him at all times: his way in is the small door
+const LA_LOCK = { file: 'lot-stage2.glb', x0: -8.5, x1: 2.5, h: 7.4 };
+function laLockAdd(W) {
+      const t = W.studio.stage, inner = new THREE.Group(); if (!t || !t.plug) return; inner.position.y = t.F; inner.userData.laKeep = true; t.g.add(inner); inner.visible = false;
+      (W.studio.rooms = W.studio.rooms || []).push({ file: LA_LOCK.file, shop: { g: t.g, F: t.F, Wd: t.w, D: t.d }, inner, lock: t.plug, wide: [LA_LOCK.x0, LA_LOCK.x1, LA_LOCK.h], painted: true });
+      for (const st of [-101.9, -39, 23.9]) (W.poolSpots = W.poolSpots || []).push({ x: st - (st === -39 ? -3 : 2), y: 0.1, z: 105.7 - 5, size: 13, k: 1 });   // (the halls' light on the ground before their doors)
+    }
+
+// The crew in the hall stand where the lock is: nobody of them is drawn while one looks at it from outside
+function laLockCrew(W, R, open) {
+      const st = W.studio.stage, C = st && st.crew; if (!C || (!open && !R.hid)) return;
+      if (!open) { R.hid.forEach(o => { o.visible = true; }); R.hid = null; return; }
+      for (const k in C) { const f = C[k], o = f && (f.userData.person ? f.userData.person.root : f); if (!o || !o.visible) continue; const deep = o.position.z - st.g.position.z; if (deep > 0 && deep < 9.5) { o.visible = false; (R.hid = R.hid || new Set()).add(o); } }
     }
 
 // A working building of the lot (tools/blender/studio/set_lot.py: lot-<id>.glb): the shell with its big door drawn up, the furnished hall behind it, its lamps' light painted on.
@@ -264,12 +287,13 @@ function laHousesFrame(W) {
       for (const R of T.list) {
         if (!R.room) continue;
         const g = R.shop.g, cs = Math.cos(g.rotation.y), sn = Math.sin(g.rotation.y), dx = c.x - g.position.x - LA_ORIGIN.x, dz = c.z - g.position.z - LA_ORIGIN.z, x = dx * cs - dz * sn, z = dx * sn + dz * cs;
-        let on = R.shut === false || (z <= 0.5 && z > -R.shop.D && Math.abs(x) < R.shop.Wd / 2);
-        if (!on && z > 0) {
+        let on = !R.lock && (R.shut === false || (z <= 0.5 && z > -R.shop.D && Math.abs(x) < R.shop.Wd / 2));
+        if (!on && z > 0 && !(R.lock && R.shut === false)) {
           if (!asked) { asked = true; T.cut.setFromProjectionMatrix(T.m.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse)); }
           if (!R.box) { const D = R.door || R.wide, m = (D[0] + D[1]) / 2, p = laShopToLocal(R.shop, m, 0), r = (D[1] - D[0]) / 2 + 4; R.box = new THREE.Box3(new THREE.Vector3(p.x + LA_ORIGIN.x - r, -2, p.z + LA_ORIGIN.z - 4), new THREE.Vector3(p.x + LA_ORIGIN.x + r, D[2] + 4, p.z + LA_ORIGIN.z + 4)); }
           on = T.cut.intersectsBox(R.box);
         }
+        if (R.lock) { const open = z > 0 && R.shut !== false; if (R.lock.visible === open) { R.lock.visible = !open; R.lock.userData.solidKept = open; R.inner.visible = open; } laLockCrew(W, R, open); }
         if (R.room.visible !== on) { R.room.visible = on; R.room.userData.solidKept = !on; }
         // (the picture is taken brighter after dark, and on Low: a hall whose light is painted on would be brighter by night than by day)
         if (on && R.lit) { const k = Math.min(1, LA_ROOM.exposure / Math.max(0.05, renderer.toneMappingExposure)); if (R.k === undefined || Math.abs(k - R.k) > 0.01) { R.k = k; R.lit.forEach(m => laHallLevel(m, LA_ROOM.level * k)); } }

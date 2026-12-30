@@ -699,7 +699,7 @@ function* laBuildStudioNorth(W) {
       W.studio.offices = offices; W.studio.casters = casters; W.studio.costume = costume;
       W.studio.backlot = { bl, fronts: backlotFronts };
       if (typeof laStreetTick === 'function') W.ticks.push(() => laStreetTick(W), () => laHousesFrame(W));
-      if (typeof laYardInAdd === 'function') laYardInAdd(W, g);
+      if (typeof laYardInAdd === 'function') { laYardInAdd(W, g); laBacksAdd(W, g, backlotFronts); }
       W.done.studioNorth = true;
       // the gate: the studio is entered from Beachfront Boulevard; inside, one shared hub connects
       // Casting, Costume & Make-up, and the Backlot Street Sets without ever leaving the lot or crossing the fence
@@ -969,7 +969,7 @@ function* laBuildStudioSouth(W) {
         laPolSconce(W, g, cx + 6.4, 3.4, st.z0 - 0.12, Math.PI);
       }
       for (let i = 0; i < stages.length; i++) { yield; const st = stages[i]; if (st.n === '2') { const t = W.studio.stage; st.shop = { g: t.g, Wd: t.w, D: t.d }; st.plain = t.plain; } laStageDress(W, g, M, st, i); laMergeStatic(st.plain); laFaceAdd(W, { file: 'lot-front' + st.n + '.glb', shop: st.shop, plain: [st.plain], h: 32 }); }
-      laYardAdd(W, g, stages);
+      laYardAdd(W, g, stages); laLockAdd(W);
       yield;
       // Classic Hollywood studio water tower west of Stage 1
       const wt = S(672, 1080);
@@ -1021,15 +1021,17 @@ function* laBuildStageTwo(W, st, H) {
       // its frame: front (the door side) facing north onto Beachfront Boulevard, so ry = PI
       const sh = laShopShell(W, { id: 'stage2', name: 'Sound Stage 2', Wd: w, D: d, H, top: H, x: (st.x0 + st.x1) / 2, z: st.z0, ry: Math.PI, wall: new THREE.MeshStandardMaterial({ color: 0xe6dabf, roughness: 0.85 }), inner: new THREE.MeshStandardMaterial({ color: 0x111111, roughness: 0.95 }), ceiling: new THREE.MeshStandardMaterial({ color: 0x18181b, roughness: 0.9 }) });
       const g = sh.g, f = new THREE.Group();
-      laFrontWall(f, w, H, [{ x0: 6.0, x1: 8.0, y0: 0, y1: 3.8 }], new THREE.MeshStandardMaterial({ color: 0xe6dabf, roughness: 0.85 }));
+      const plug = new THREE.Group(), LK = LA_LOCK, wallMat = new THREE.MeshStandardMaterial({ color: 0xe6dabf, roughness: 0.85 }); plug.userData.laKeep = true; g.add(plug);   // (the big door's lower half: there while he looks from inside, half open to who comes by: js/lastudiolot.js laLockTick)
+      laFrontWall(f, w, H, [{ x0: 6.0, x1: 8.0, y0: 0, y1: 3.8 }, { x0: LK.x0, x1: LK.x1, y0: 0, y1: LK.h }], wallMat);
+      laBox(plug, LK.x1 - LK.x0, LK.h, 0.3, wallMat, (LK.x0 + LK.x1) / 2, LK.h / 2, -0.15, { shadow: false });
       const fp = new THREE.Group(); fp.userData.laKeep = true; g.add(fp);
       const nm = laWallPaint('2', 4, 5); nm.position.set(0, H - 4, 0.08); fp.add(nm);
-      laStageElephantDoor(f, -3, 0, 1, M);
+      laStageElephantDoor(f, -3, 0, 1, M, LK.h); laBox(plug, 11.0, LK.h, 0.3, M.stageDoor, -3, LK.h / 2, 0.1);
       yield;
       // (the front wall's inside: the same black acoustic lining as the other walls, on battens, round the door)
       const lining = new THREE.MeshStandardMaterial({ color: 0x1b1b1d, roughness: 0.95 }), batten = new THREE.MeshStandardMaterial({ color: 0x4a4038, roughness: 0.9 });
-      [[-w / 2 + 0.4, 6.0, 0.1, H - 0.3], [8.0, w / 2 - 0.4, 0.1, H - 0.3], [6.0, 8.0, 3.8, H - 0.3]].forEach(([a, b, c, d2]) => laBox(f, b - a, d2 - c, 0.06, lining, (a + b) / 2, (c + d2) / 2, -0.36, { shadow: false }));
-      for (let y = 4.4; y < H - 1; y += laM(2.4)) laBox(f, w - 0.8, 0.12, 0.08, batten, 0, y, -0.4, { shadow: false });
+      [[-w / 2 + 0.4, LK.x0, 0.1, H - 0.3], [LK.x0, LK.x1, LK.h, H - 0.3], [LK.x0, LK.x1, 0.1, LK.h, plug], [LK.x1, 6.0, 0.1, H - 0.3], [8.0, w / 2 - 0.4, 0.1, H - 0.3], [6.0, 8.0, 3.8, H - 0.3]].forEach(([a, b, c, d2, to = f]) => laBox(to, b - a, d2 - c, 0.06, lining, (a + b) / 2, (c + d2) / 2, -0.36, { shadow: false }));
+      for (let y = 4.4; y < H - 1; y += laM(2.4)) (y > LK.h ? [[-w / 2 + 0.4, w / 2 - 0.4, f]] : [[-w / 2 + 0.4, LK.x0, f], [LK.x0, LK.x1, plug], [LK.x1, w / 2 - 0.4, f]]).forEach(([a, b, to]) => laBox(to, b - a, 0.12, 0.08, batten, (a + b) / 2, y, -0.4, { shadow: false }));
       yield;
       // (its number painted large on the sides too, as on real lots; the street side has its name, js/lastudio.js laStageDress)
       [[-w / 2, -d / 2, -Math.PI / 2], [w / 2, -d / 2, Math.PI / 2]].forEach(([nx, nz, r]) => { const q = nm.clone(); q.position.set(nx + Math.sin(r) * 0.03, H - 4.5, nz + Math.cos(r) * 0.03); q.rotation.y = r; g.add(q); });
@@ -1186,7 +1188,7 @@ function* laBuildStageTwo(W, st, H) {
       laSlateHold(slate.userData.bearer, -4.0, -7.1, Math.PI);
       yield;
       // lightAt sits at lighting-grid level (y = 10) instead of near the 20-unit ceiling; Fresnel spots supply theatrical key light
-      return { id: 'stage2', name: 'Sound Stage 2', plain: fp, g, F: sh.F, H, w, d, lightAt: { x: 0, z: -12, y: 10 }, lightPower: 130, workMat, door: { x: 7.0, z: 0.8 }, entryIn: { x: 7.0, z: -2.0 }, marks, lights, spotLights, lightMat, cams, oldChair: dc, script: laScriptBoard(W, g, sh.F), boom, slate, crew, redLamp: red, camH: 17, camOut: 4 };
+      laMergeStatic(plug); return { id: 'stage2', name: 'Sound Stage 2', plain: fp, plug, g, F: sh.F, H, w, d, lightAt: { x: 0, z: -12, y: 10 }, lightPower: 130, workMat, door: { x: 7.0, z: 0.8 }, entryIn: { x: 7.0, z: -2.0 }, marks, lights, spotLights, lightMat, cams, oldChair: dc, script: laScriptBoard(W, g, sh.F), boom, slate, crew, redLamp: red, camH: 17, camOut: 4 };
     }
 
 // Cleanly dispose a temporary object tree (geometries, non-shared materials, and all non-shared textures)

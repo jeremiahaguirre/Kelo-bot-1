@@ -5,6 +5,7 @@ import bpy, math, os, sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from lot_lib import *
 from set_street import Street
+from mathutils import Matrix
 
 
 # --- how the walls are lined --------------------------------------------------------------------------------
@@ -306,6 +307,27 @@ def grip():
     S.shutter(-DX, DX, 3.25, 3.35); S.export('lot-grip')
 
 
+# --- what one sees behind Stage 2's big door while it stands half open and nothing is shot: the sound lock, 5 m deep. Only its insides are there (js/lastudiolot.js laLockTick) ---
+def stage2():
+    S = Hall(57); S.rest = 0.16; S.GRID = 0.8; CX, W, D, H = -1.875, 3.42, 5.0, 5.4; X0, X1 = CX - W, CX + W; QU, WD = 0x8a7a62, 0x9c7b50
+    def wall(a, b, c):   # (from a to b, seen from its left)
+        L = math.hypot(b[0] - a[0], b[1] - a[1]); n, m = math.ceil(L / 0.7), 8; V = [(a[0] + (b[0] - a[0]) * i / n, H * j / m, a[1] + (b[1] - a[1]) * i / n) for j in range(m + 1) for i in range(n + 1)]
+        S.put(V, [(j * (n + 1) + i, j * (n + 1) + i + 1, (j + 1) * (n + 1) + i + 1, (j + 1) * (n + 1) + i) for j in range(m) for i in range(n)], [mix(c, 0, 0.09 * ((i + j) % 2)) for j in range(m) for i in range(n)], 'baked')
+    wall((X0, 0.0), (X0, -D), QU); wall((X1, -D), (X1, 0.0), QU); wall((X0, -D), (X1, -D), 0xa58a66); [S.quad((X0 + (X1 - X0) * i / 7, 0.01, -D * (j + 1) / 5), (X0 + (X1 - X0) * i / 7, 0.01, -D * j / 5), (X0 + (X1 - X0) * (i + 1) / 7, 0.01, -D * j / 5), (X0 + (X1 - X0) * (i + 1) / 7, 0.01, -D * (j + 1) / 5), mix(0x8c7759, 0, 0.06 * ((i + j) % 2)), 'baked') for i in range(7) for j in range(5)]
+    [S.quad((X0, H, -D * j / 4), (X0, H, -D * (j + 1) / 4), (X1, H, -D * (j + 1) / 4), (X1, H, -D * j / 4), 0x4a4038, 'baked') for j in range(4)]; [S.box(CX, H - 0.3, -0.6 - 1.2 * j, 2 * W, 0.22, 0.12, 0x5a4a38) for j in range(4)]
+    S.bay(CX - 1.4, 4.0, -1.9, H, 1.9, 4.2); S.bay(CX + 1.5, 4.0, -2.3, H, 1.9, 4.2)
+    # the way on to the stage: double doors of the lock with their bars and the red lamp over them; a rack of flats, a ladder, cases on their cart, stands, a lamp, chairs, cable
+    for q in (-1, 1): S.box(CX - 0.7 + q * 0.62, 0.02, -D + 0.06, 1.2, 2.7, 0.08, 0x5f6f62); S.box(CX - 0.7 + q * 0.62, 1.0, -D + 0.13, 0.95, 0.06, 0.05, STEEL); S.box(CX - 0.7 + q * 0.62, 1.6, -D + 0.11, 0.3, 0.6, 0.02, 0xffdf9e, 'lit')
+    S.box(CX - 0.7, 2.74, -D + 0.07, 2.7, 0.14, 0.14, DARK); S.box(CX - 0.7, 3.05, -D + 0.1, 0.9, 0.26, 0.1, DARK); S.text('STAGE 2', CX - 0.7, 3.1, -D + 0.152, 0.16, 0xffe0a0, 'lit', 0.002)
+    for k in range(4): S.push(X1 - 0.35 - 0.12 * k, 0, -3.1, -PI / 2, -0.09 - 0.012 * k); S.box(0.0, 0, 0, 2.3 - 0.2 * k, 3.4 - 0.32 * k, 0.04, (0xc9b28a, 0x9fb0a8, 0xb98f5c, 0xc78f70)[k]); [S.box((e - 1) * (1.05 - 0.09 * k), 0, 0.045, 0.07, 3.4 - 0.32 * k, 0.05, PINE) for e in range(3)]; [S.box(0, y, 0.045, 2.2 - 0.2 * k, 0.07, 0.05, PINE) for y in (0.02, 1.6, 3.2 - 0.32 * k)]; S.pop()
+    S.ladder(CX + 1.35, -D + 0.75, 0.15, 2.4); S.fresnel(CX - 2.3, 2.0, -2.2, 0.9, 0.25, 0.2, on=True); S.cstand(CX - 2.3, -2.2, 1.9, 0.4); S.cstand(CX - 2.75, -3.2, 2.2, 0.9); S.cstand(CX - 1.9, -3.5, 1.8, 0.2, False)
+    for x, z, a, l in ((CX + 0.9, -3.3, 0.12, ((1.1, 0.62, 0.62, 0x32363b), (0.9, 0.45, 0.55, 0x7a4a34), (0.6, 0.34, 0.4, 0x4b4f55))), (CX - 2.7, -1.0, 1.4, ((0.8, 0.55, 0.55, 0x3a4550), (0.75, 0.4, 0.5, 0x9c3b2e)))):
+        y = 0.03
+        for w, h, d, c in l: S.case(x, y, z, a, w, h, d, c); y += h + 0.004
+    S.coil(CX - 2.0, 0.02, -0.75, 0.28, 5); S.coil(X1 - 0.2, 2.2, -1.1, 0.24, 5, up=True); S.box(X0 + 0.04, 1.2, -2.6, 0.05, 0.9, 1.3, WALNUT); [S.box(X0 + 0.075, 1.3 + 0.27 * (k // 4), -3.05 + 0.3 * (k % 4), 0.01, 0.2, 0.2, (PAPER, 0xf3e6b0, 0xd7e3ea)[k % 3]) for k in range(12)]
+    S.export('lot-stage2')
+
+
 # --- the gate to the boulevard and one bay of the railing (his drawing la-station-studio-concept.jpg, lower half) ------------
 STONE, STONE2, BRONZE = 0xd9c9ab, 0xc6b492, 0x2a2b2e
 def pier(S, X, s, room):
@@ -323,11 +345,11 @@ def pier(S, X, s, room):
         S.push(0, 0, 0, ry); S.push(0, 0, off); q = w + 0.24; z = 0.06
         for e in (-1, 1): S.box(e * (w + 0.12), 0.42, z, 0.24, 4.56, 0.12, STONE, b=0.02)
         S.box(0, 0.42, z, 2 * w, y0 - 0.42, 0.12, STONE); S.box(0, y1, z - 0.02, 2 * w, 4.94 - y1, 0.08, STONE2); S.box(0, y0 - 0.1, 0.12, 2 * w + 0.2, 0.1, 0.18, STONE2, b=0.02)
-        S.push(0, y1 + 0.02, 0.02); S.turn([(0.001, -0.0), (w + 0.05, 0.0), (w * 0.86, 0.13), (w * 0.5, 0.24), (0.001, 0.28)], STONE, 'matte', n=20, close=False); S.pop()
+        S.push(0, y1 + 0.02, 0.02); S.stack[-1] = S.stack[-1] @ Matrix.Diagonal((1, 1, 0.45, 1)); S.turn([(0.001, -0.0), (w + 0.05, 0.0), (w * 0.86, 0.13), (w * 0.5, 0.24), (0.001, 0.28)], STONE, 'matte', n=20, close=False); S.pop()
         n = 5 if w > 0.3 else 4; [S.box((k - (n - 1) / 2) * 2 * w / n, y1 + 0.16, 0.08, w / n * 1.05, 4.98 - y1 - 0.16, 0.12, STONE, b=0.02) for k in range(n)]
         S.pane(-w, w, y0, y1, -0.04, BRONZE, (3 if w > 0.3 else 2, 5), 0.05, 'metal'); S.quad((-w, y0, -0.06), (w, y0, -0.06), (w, y1, -0.06), (-w, y1, -0.06), 0xffe6b0, 'pane'); S.pop(); S.pop()
     for ry, half, off, w in ((0, B, D, 0.38), (PI, B, D, 0.38), (-s * PI / 2, D, B, 0.28)): side(half if half == B else D - T, ry, off, (-w, w, y0, y1)); face(half, w, ry, off)
-    dz = (0.02, 0.76) if s < 0 else (-0.76, -0.02); side(D - T, s * PI / 2, B, (*dz, 0, 2.15) if room else None)   # (the door's opening, at the back of that side)
+    dz = (0.02, 0.76) if s > 0 else (-0.76, -0.02); side(D - T, s * PI / 2, B, (*dz, 0, 2.15) if room else None)   # (the door's opening, at the back of that side)
     # the foot; the shoulders round the corners, each with a fluted band under its coping
     for a in (-1, 1): S.box(0, 0, a * (D + 0.07), 2 * B + 0.36, 0.42, 0.32, STONE2, b=0.03); (a != s or not room) and S.box(a * (B + 0.02), 0, 0, 0.3, 0.42, 2 * D + 0.1, STONE2, b=0.03)
     if room: S.box(s * (B + 0.02), 0, 0.5, 0.3, 0.42, 0.9, STONE2, b=0.03)
@@ -352,7 +374,7 @@ def pier(S, X, s, room):
         S.box(0, 0.72, J - 0.26, 1.7, 0.04, 0.46, WALNUT, 'baked'); [S.box(q * 0.8, 0.04, J - 0.26, 0.04, 0.68, 0.42, WALNUT, 'baked') for q in (-1, 1)]
         for k in range(2): S.push(0.3 + 0.42 * k, 0.76, J - 0.2, PI + 0.15); S.box(0, 0.05, 0, 0.36, 0.24, 0.03, BLACK, 'baked'); S.box(0, 0.06, 0.017, 0.33, 0.21, 0.002, (0x3c6f8a, 0x4d7f5a)[k], 'glow'); S.box(0, 0, 0, 0.14, 0.05, 0.1, BLACK, 'baked'); S.pop()
         S.box(-0.4, 0.76, J - 0.26, 0.24, 0.05, 0.18, DARK, 'baked'); S.box(-0.8, 1.4, -J + 0.04, 0.5, 0.4, 0.03, WALNUT, 'baked'); [S.box(-0.98 + 0.09 * (k % 5), 1.48 + 0.14 * (k // 5), -J + 0.06, 0.02, 0.07, 0.01, BRASS, 'baked') for k in range(10)]; S.turn([(0.16, 0.5), (0.16, 0.54)], 0x2f6d70, 'baked', 0.1, 0, -0.05, 12); S.rod((0.1, 0.04, -0.05), (0.1, 0.5, -0.05), 0.025, STEEL, 'baked', 6); S.turn([(0.15, 0.04), (0.15, 0.06)], DARK, 'baked', 0.1, 0, -0.05, 12)
-        S.push(s * (B - 0.04), 0.02, -0.76, ry=PI / 2 - s * PI * 0.40 - PI / 2 + (PI if s < 0 else 0)); S.box(0.37, 0, 0, 0.72, 2.1, 0.045, 0x3a4a40, 'satin', b=0.004); [S.box(0.37, 1.15, 0.025 * q, 0.42, 0.7, 0.004, 0x9fb4b8, 'satin') for q in (-1, 1)]; [S.rod((0.66, 1.0, 0.02 * q), (0.66, 1.0, 0.07 * q), 0.02, BRASS) for q in (-1, 1)]; S.pop()
+        S.push(s * (B - 0.04), 0.02, -0.76, ry=-PI * 0.08); S.box(0.37, 0, 0, 0.72, 2.1, 0.045, 0x3a4a40, 'satin', b=0.004); [S.box(0.37, 1.15, 0.025 * q, 0.42, 0.7, 0.004, 0x9fb4b8, 'satin') for q in (-1, 1)]; [S.rod((0.66, 1.0, 0.02 * q), (0.66, 1.0, 0.07 * q), 0.02, BRASS) for q in (-1, 1)]; S.pop()
     else: S.box(-0.3, 0.04, J - 0.25, 1.0, 0.8, 0.36, 0x7a8a7c, 'baked'); [S.box(-0.6 + 0.3 * k, 0.84, J - 0.25, 0.2, 0.22, 0.24, (KRAFT, 0xc9b28a, 0x9c3b2e)[k], 'baked') for k in range(3)]
     S.pop()
 def letters(S, t, y, z, h, deep=0.075, face=0xfff2d2, edge=0x3a332c):
@@ -399,6 +421,6 @@ def rail():
     S.export('lot-rail')
 
 
-ALL = {f.__name__: f for f in (stage1, scenic, props, stage3, grip, gate, rail)}
+ALL = {f.__name__: f for f in (stage1, stage2, scenic, props, stage3, grip, gate, rail)}
 if __name__ == '__main__':
     for n in sys.argv[sys.argv.index('--') + 1:] if '--' in sys.argv else ALL: ALL[n]()

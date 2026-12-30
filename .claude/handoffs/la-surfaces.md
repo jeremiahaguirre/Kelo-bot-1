@@ -25,6 +25,8 @@ That branch takes the rail cutting away and builds a tunnel hill, so here the cu
 - The plants keep off the tunnel hill (x 285 to 449, z 280 to 523) once LA_RAIL_Y > 0, as on fix/la-station; not run together with that branch.
 
 ## Still to do
+0. FIRST, before streets and lot: BUG-741 (coordinator and join #16, 2026-12-30; not begun, not checked here). On a slow computer walls, awning, palm crowns and shrubs are flat blue. By #16's reading: js/lamap.js laPbrMaterials sets map, normalMap and roughnessMap when a file is ASKED for, so until it is there the wall is black and only mirrors the sky; no error handler, and the failed texture stays in laPbrCache; laFirstDraw (js/latrip.js) waits for the picture queue, but js/shaderwarm.js leaves out one that is still downloading. js/surfaces.js surfacePhoto does it right (own look until the photo is there, and when it fails). Wanted: LA not shown before its pictures are there, a late or failed one shows the material's own plain colour, no longer entry, no freeze. On THIS branch LA_PBR holds only stucco, boardwalk, brick and canopy; concrete and roofs go through js/floors.js and surfacePhoto. The plants' picture is waited for with their kit (at most 12 s). #16 (session_014qc4kKR838V88YfoVuva4o) measures with the real train on slow lines and sends the numbers.
+0b. With BUG-735: at 22:00 the moon throws big sharp shadows on the boardwalk (wheel, boards): soft and weak by night.
 1. Streets, pavements, squares, studio lot, planter soil (js/lacity.js laPavingDetail has joints, tyre wear and patches; the median hedges are too green). js/lastudio*.js are not ours.
 2. BUG-735. 3. Wood, brick, stucco, metal, tower glass, sand, sea edge, pier, park; by day, dusk, night, wet.
 

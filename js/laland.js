@@ -186,8 +186,8 @@ function* laBuildLand(W) {
       yield;
       laTrackMeshes(g);
       const out = [], low = typeof graphicsLevel === 'string' && graphicsLevel === 'fast', k = low ? 0.55 : 1, top = laSheet(LA_PLAN.sandEnd, 0).x + 20;
-      // (the hill over the tunnel has its own ground and plants: js/lastation.js)
-      const hill = typeof laBuildTunnelHill === 'function', off = (x, z) => !laTrackNear(x, z, 6) && !(hill && x > 285 && x < 449 && z > 280 && z < 523);
+      // (where the line stands on girders, fix/la-station, the hill over its tunnel has its own ground and plants)
+      const hill = LA_RAIL_Y > 0, off = (x, z) => !laTrackNear(x, z, 6) && !(hill && x > 285 && x < 449 && z > 280 && z < 523);
       laScrubSpread([398, 700, -240, 330], 3400 * k, 77, off, out); yield;                                         // behind the station
       laScrubSpread([top, 700, 318, 640], 4600 * k, 1234, (x, z) => off(x, z) && !(!hill && x > 330 && x < 404 && z < 392), out); yield;   // south of the town (not on the tunnel's roof)
       laScrubSpread([700, 1200, -500, 900], 1500 * k, 4321, () => true, out, 1); yield;

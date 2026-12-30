@@ -104,9 +104,11 @@ function laGroundWorld(x, z) { return laGroundLocal(x - LA_ORIGIN.x, z - LA_ORIG
 // The cutting the tracks run in: its floor height at a sheet point, or null outside it
 function laCuttingAt(px, py) {
       const P = LA_PLAN.station, half = 18;    // half-width in px (~7.5 u): wider than the ~4.5 u ground grid so sloped edge triangles stay behind the retaining walls and never block the tunnel mouth
-      if (py < P.y0 - 40 || py > LA_PLAN.portal.py + 260) return null;
+      if (py < P.y0 - 40 || py > LA_PLAN.portal.py + 260 || px < P.trackA - 60) return null;
       // one cutting from track A's west side to track D's east side (north of the station, A's alone)
-      const west = laTrackCx(py) - half, east = (py < P.y0 - 12 ? laTrackCx(py) : laTrackCx(py, P.trackD)) + half;
+      // (as wide across the line where it bends: on the slant the slope up to the street stuck through the wall in white teeth)
+      const x0 = py < P.y0 - 12 ? P.trackA : P.trackD, wide = t => half * Math.hypot(1, (laTrackCx(py + 1, t) - laTrackCx(py - 1, t)) / 2);
+      const west = laTrackCx(py) - wide(P.trackA), east = laTrackCx(py, x0) + wide(x0);
       return px >= west && px <= east ? laRailYAt(py) - 0.5 : null;
     }
 // The middle of a track (px x) at a sheet py: straight through the station, then curving south-east to the
@@ -393,8 +395,7 @@ function* laGroundGeometrySteps(x0, x1, z0, z1, step, nz, zSpan = [z0, z1]) {
         let i = 0;
         for (let k = 0; k < counts.length; k++) for (let m = (k === 0 ? 0 : 1); m <= counts[k]; m++, i++) {
           const x = A[k] + (A[k + 1] - A[k]) * m / counts[k], v = j * cols + i;
-          // (a cell past the cutting's edge lies as deep, under the walk on top of its wall: the slope up to the street stuck through the wall in white teeth)
-          let y = laGroundLocal(x, z); if (y > -0.4 && x > 250) for (const e of [-13, 13]) { const c = laCuttingAt(x / LA_K + 1000 + e, z / LA_K + 746); if (c !== null) y = Math.min(y, c); }
+          const y = laGroundLocal(x, z);
           posA[v * 3] = x; posA[v * 3 + 1] = y; posA[v * 3 + 2] = z;
           uvA[v * 2] = x * 0.08; uvA[v * 2 + 1] = z * 0.08;
           const px = x / LA_K + 1000, py = z / LA_K + 746;

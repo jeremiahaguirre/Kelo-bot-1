@@ -67,7 +67,7 @@ function laLookTerrainMaterial(W) {
           .replace('float kShore = ( 1.0 - smoothstep(', 'float kShore = 0.0 * ( 1.0 - smoothstep(')
           // the dry land (js/laland.js): bare earth breaks into patches of straw-coloured grass, wide and ragged, with greyer stretches
           // rain: earth and dry grass go darker, wet earth takes a dull sheen, no more (laLookWetFrame; dry they never shine)
-          .replace('roughnessFactor = kRough;', 'roughnessFactor = max( kRough, 0.94 * ( 1.0 - wSand / max( kSum, 0.001 ) ) ) - 0.24 * laWet;')
+          .replace('roughnessFactor = kRough;', 'roughnessFactor = kRough; roughnessFactor = max( kRough, 0.94 * ( 1.0 - wSand / max( kSum, 0.001 ) ) ) - 0.24 * laWet;')
           .replace('float kRough = (', 'diffuseColor.rgb *= 1.0 - 0.34 * laWet;\n\tfloat kRough = (')
           .replace('float kSum = wSnow + wGrass + wSand + wDirt + wRock;', `
 	if ( wDirt > 0.0 ) {

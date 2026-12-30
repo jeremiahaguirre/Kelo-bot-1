@@ -57,7 +57,9 @@ function laTrainMaterials() {
 let laBoxOne = null;
 function laBoxShape(w, h, d) {
       if (!laBoxOne) {
-        const T = new THREE.BoxGeometry(1, 1, 1), A = T.attributes, all = new Float32Array(210);
+        const T = new THREE.BoxGeometry(1, 1, 1), A = T.attributes;
+        if (!A || !A.position || typeof A.position.array === 'undefined') return new THREE.BoxGeometry(w, h, d);   // (a stand-in three.js, in a test)
+        const all = new Float32Array(210);
         all.set(A.position.array, 0); all.set(A.normal.array, 72); all.set(A.uv.array, 144); new Uint16Array(all.buffer, 768, 36).set(T.index.array);
         laBoxOne = { all, groups: T.groups };
       }

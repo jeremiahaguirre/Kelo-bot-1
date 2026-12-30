@@ -173,25 +173,44 @@ const EASY_WORK = [
   ['skill', () => typeof skillPracticeChance === 'function' && skillPracticeChance() > 0, () => practiseSkill(pickSkillToPractise())],
   ['hobby', () => typeof hobbyPracticeChance === 'function' && hobbyPracticeChance() > 0, () => practiceHobby(pickHobbyToPractise(), 'Practising a Hobby')],
   ['dig', () => typeof hasEquipment === 'function' && hasEquipment('dig') && diggingChance() > 0, () => { const s = chooseDigSpot(); return digAt(s.x, s.z, 'Felt Like Digging'); }],
-  ['boat', () => typeof findVehicle === 'function' && Boolean(findVehicle('boat')) && !lakeFrozen(), () => goBoating()]
+  ['boat', () => typeof findVehicle === 'function' && Boolean(findVehicle('boat')) && !lakeFrozen() && !readyNow().isNight, () => goBoating()]
 ];
 function easyWork() {
       for (const [key, can, run] of EASY_WORK) if (!pursuitResting('easy:' + key) && canTryKey(key) && can()) { if (key === 'dig') pursuitDone('easy:dig'); tryKey(key, run); return true; }
       return false;
+    }
+// An evening at home: the book off his shelf, a good while with it on the sofa (js/reading.js); he goes on where he stopped. Before this he only ever read when asked
+const EASY_EVENING = 19, EASY_BOOK_LEAVES = 24, EASY_SIT_MS = 10 * 60000, EASY_SOFA_MS = 20 * 60000;
+function easyEvening() { const h = readyNow().hour; return h >= EASY_EVENING || h < 5.5; }
+function easyBook() {
+      if (!easyEvening() || typeof readABook !== 'function' || pursuitResting('easy:book') || !canTryKey('read') || (typeof interiorVisitNow !== 'undefined' && interiorVisitNow)) return false;
+      pursuitDone('easy:book');
+      tryKey('read', async () => { const r = await readABook('A Quiet Evening', { turns: EASY_BOOK_LEAVES }); return Boolean(r && r.ok); });
+      return true;
+    }
+// One long rest on his sofa of an evening, twice as long as by the water
+function easySitMs(seat) { return seat === 'home' && easyEvening() ? EASY_SOFA_MS : EASY_SIT_MS; }
+function easyBed() {
+      if (typeof earlyNightDue !== 'function' || !earlyNightDue()) return false;
+      goToSleep('An Early Night', 'bed', typeof farmHouseBed === 'function' ? farmHouseBed() : null);
+      return true;
     }
 function takeItEasy(all = false) {
       if ((typeof hasLLMKey === 'function' && hasLLMKey()) || typeof pbSubjects !== 'function' || (!all && pbSubjects().length)) return false;
       if (easyRead() || easyWork()) return true;
       if (takingEasy.on) {
         // (not longer than twenty minutes of his day on the one spot: then a chair in the cafe for a while. One evening he sat by the water for three quarters of an hour)
-        if (Date.now() - takingEasy.since + takingEasy.spent < 10 * 60000) return true;
+        if (Date.now() - takingEasy.since + takingEasy.spent < easySitMs(takingEasy.seat)) return true;
         takingEasy.on = false; takingEasy.spent = 0; takingEasy.left = takingEasy.seat; state.microPose = 'normal';
       }
       if (typeof interiorVisitNow !== 'undefined' && interiorVisitNow && !interiorVisitNow.leaving) return true;   // (he sits already)
+      if (easyBook()) return true;
       // (something small called him up from it: back to the same seat for the rest of his time there, not on to the next. He went to and fro between the lake and the
       // sofa 21 times of an evening)
       const again = takingEasy.spent > 0 && Date.now() - takingEasy.up < 10 * 60000 && !(takingEasy.seat === 'lake' && (isRaining() || lakeFrozen()));
       if (!again) takingEasy.spent = 0;
+      // (every seat has had him within three hours: to bed, if it is night and he has not been)
+      if (!again && ['lake', 'cafe', 'home'].every(s => pursuitResting('easy:' + s) || (s !== 'home' && easyEvening())) && easyBed()) return true;
       const seat = again ? takingEasy.seat : easySeat(), home = seat === 'home', was = takingEasy.left; takingEasy.left = null;
       pursuitDone('easy:' + seat);
       if (seat === 'cafe') { pursuitDone('deed:cafe'); directKeloToActivity('cafe', was ? 'Enough of that for now. A chair in the cafe would be nice.' : 'Nothing has to happen right now. I will sit here a while.', 'Taking It Easy'); return true; }
@@ -300,5 +319,7 @@ async function doReadyDeed(deed, originLabel = 'Own Whim', what = '') {
       } finally {
         state.isBusy = false;
         state.microPose = 'normal';
+        // (a look at something is over: what next? He stood 12 s after each of them, forty times a day on the farm)
+        if (originLabel !== 'Asked' && typeof organicTimeoutId !== 'undefined' && organicTimeoutId) scheduleNextOrganicImpulse(true);
       }
     }

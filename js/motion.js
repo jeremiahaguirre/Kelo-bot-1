@@ -102,7 +102,7 @@ function keloPathAim(px, pz, target, ahead) {
         left -= seg; ax = pts[i].x; az = pts[i].z;
       }
       if (!aim) { const last = pts[pts.length - 1]; aim = { x: last.x, z: last.z }; }
-      if (typeof segmentClear === 'function' && !segmentClear(px, pz, aim.x, aim.z, target)) return null;
+      if (typeof segmentClear === 'function' && (!segmentClear(px, pz, aim.x, aim.z, target) || (typeof digsCross === 'function' && digsCross(px, pz, aim.x, aim.z, target)))) return null;
       return aim;
     }
 

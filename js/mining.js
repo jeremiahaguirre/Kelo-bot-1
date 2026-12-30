@@ -13,7 +13,7 @@ const MAX_DEPTH = 6;
 const PILE_LIMIT = 6;          // dirt pile size at which he needs a truck and excavator
 
 const TOOL_NEEDS = {
-  dig: { re: /^(?!.*\bsnow\b).*(shovel|spade|pick ?axe|mattock)/i, ask: 'A sturdy shovel', why: 'I want to dig, but I have nothing to dig with.' },
+  dig: { re: /^(?!.*(\b(snow|toy|sand|beach)\b|\b(bucket|pail) and\b)).*(shovel|spade|pick ?axe|mattock)/i, ask: 'A sturdy shovel', why: 'I want to dig, but I have nothing to dig with.' },
   rock: { re: /jack ?hammer|rock breaker|demolition hammer/i, ask: 'A jackhammer', why: 'I hit solid rock. My shovel just bounces off it.' },
   truck: { re: /dump ?truck/i, ask: 'A dump truck', why: 'The dirt pile is taller than me. I need something to haul it away.' },
   excavator: { re: /excavator|digger|backhoe/i, ask: 'An excavator', why: 'The pile is too big to move by hand; an excavator could load it.' }
@@ -191,6 +191,24 @@ function dirtPileRaiseAt(x, z) {
 function pileRaise({ h, r }, d) {
       const t = r > 0 ? d / r : 1;
       return t < 1 ? h * (1 - t) * (1 + 0.35 * t) * (t > 0.85 ? (1 - t) / 0.15 * 0.5 + 0.5 : 1) : 0;
+    }
+
+// The circles he walks round on foot (js/scene.js digsOnFoot): holes and heaps deeper or higher than a step, each to a little inside its edge.
+// The same circle as long as nothing changes, so its cells of the path grid are worked out once
+const DIG_STEP = 0.4, DIG_WAY_IN = 0.4, digWayKept = new Map();
+function digWayRounds() {
+      const out = [], add = (id, x, z, r) => {
+        const o = digWayKept.get(id);
+        if (o && o.x === x && o.z === z && o.r === r) { out.push(o); return; }
+        const n = { x, z, r, dig: true };
+        digWayKept.set(id, n); out.push(n);
+      };
+      for (const s of state.digSites || []) {
+        if (s.depth >= DIG_STEP) add('hole ' + s.id, s.x, s.z, 1.1 + s.depth * 0.35 - DIG_WAY_IN);
+        if (s.dirt > 0) { const p = pileOffset(s), q = pileShape(s); if (q.h >= DIG_STEP) add('heap ' + s.id, p.x, p.z, q.r - DIG_WAY_IN); }
+      }
+      if (digWayKept.size > 4 * MAX_DIG_SITES) digWayKept.clear();
+      return out;
     }
 
 function updateDirtPile3D(site) {
@@ -551,6 +569,8 @@ function chooseDigSpot() {
 function diggingChance() {
       // He has to discover that digging is a thing first
       if (!state.knowsDigging) return 0;
+      // (nor in the dark for want of anything better: he dug three times between nine and half past ten, BUG-749)
+      if (typeof worldNow === 'function' && worldNow().isNight) return 0;
       if (!hasEquipment('dig') && equipmentAsked('dig')) return 0;   // (he waits for the shovel he wrote for)
       // More likely once he owns digging tools; occasionally he wants to dig (and will ask) anyway
       return hasEquipment('dig') ? 0.16 : 0.05;

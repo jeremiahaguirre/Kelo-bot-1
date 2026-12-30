@@ -1947,12 +1947,12 @@ async function jobPhase(work, phase, ms, wait, station = null) {
 
 let _busyStuckSince = 0;
 
-function scheduleNextOrganicImpulse() {
+function scheduleNextOrganicImpulse(soon = false) {
       if (organicTimeoutId) clearTimeout(organicTimeoutId);
 
       // If someone left him a note in his mailbox, he'll organically notice and read it after a natural pause (4.5-8.5s)
       const hasWaitingNote = state.unopenedNotesQueue.length > 0;
-      const organicDelayMs = hasWaitingNote
+      const organicDelayMs = soon ? 2000 + Math.random() * 3000 : hasWaitingNote
         ? (4500 + Math.random() * 4000)
         : (6000 + Math.random() * 8000 + (state.calmLevel * 30));
 
@@ -3023,7 +3023,7 @@ async function receiveItem(name, category, from, note = '', extra = {}) {
       entry.reaction = state.speechBubble;
       state.chatLog.push({ sender: 'Kelo-1', text: state.speechBubble, time: 'Just now', isBot: true });
       // Digging equipment arrived? He may head back to the dig he had to pause
-      if (typeof digAt === 'function' && /shovel|spade|pick ?axe|mattock|jack ?hammer|dump ?truck|excavator|digger|backhoe/i.test(item)) {
+      if (typeof digAt === 'function' && /shovel|spade|pick ?axe|mattock|jack ?hammer|dump ?truck|excavator|digger|backhoe/i.test(item) && !(typeof jobSnowTool === 'function' && jobSnowTool(/shovel/i, item))) {
         if (!state.knowsDigging && typeof discoverDigging === 'function') discoverDigging(`${giver} gave me ${item}. It's made for digging!`);
         const site = state.digSites[0];
         const spot = site || chooseDigSpot();

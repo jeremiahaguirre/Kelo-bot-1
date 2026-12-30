@@ -1,0 +1,46 @@
+'use strict';
+// BUG-749, what was left of it: the toy spade from the beach dug holes at home, no digging in the dark for want of anything better, a book and one long rest of an evening,
+// early to bed instead of the same seats again; round his own holes on foot; the umbrella off its shelf
+const { test } = require('node:test');
+const assert = require('node:assert/strict');
+const { loadBundle } = require('./bundle-sandbox');
+const { run } = loadBundle();
+const js = async s => JSON.parse(await run(`(async () => JSON.stringify(await (async () => { ${s} })()))()`));
+
+test('a toy bucket and spade is no shovel, whatever job asks for one; a real shovel is', async () => {
+  const r = await js(`const out = {}; for (const n of ['Sand bucket and spade', 'A toy shovel', 'A snow shovel', 'A sturdy shovel', 'Garden spade', 'A pickaxe']) { ownedItemNames = () => [n];
+    out[n] = [hasEquipment('dig'), Boolean(jobToolName(/shovel|spade/i)), Boolean(hasItem(/shovel|spade/i))]; } return out;`);
+  assert.deepEqual(r['Sand bucket and spade'], [false, false, false]);
+  assert.deepEqual(r['A toy shovel'], [false, false, false]);
+  assert.deepEqual(r['A snow shovel'], [false, false, false]);
+  assert.deepEqual(r['A sturdy shovel'], [true, true, true]);
+  assert.deepEqual(r['Garden spade'], [true, true, true]);
+  assert.equal(r['A pickaxe'][0], true);
+});
+test('he does not feel like digging in the dark', async () => {
+  const r = await js(`ownedItemNames = () => ['A sturdy shovel']; state.knowsDigging = true; const at = night => { worldNow = () => ({ hour: night ? 22 : 14, isNight: night, season: 'Summer' }); return diggingChance(); }; return [at(false), at(true)];`);
+  assert.ok(r[0] > 0); assert.equal(r[1], 0);
+});
+test('early to bed when everything rests: not by day, not twice a night, not two hours after a nap', async () => {
+  const r = await js(`const now = Date.now(), h = 1800000, w = hour => ({ hour, isNight: hour >= 21 || hour < 5.5 }); needsRetryAt.sleep = 0; const due = (hour, hoursAgo) => { state.sleptAt = now - hoursAgo * h; return earlyNightDue(now, w(hour)); };
+    return { day: due(20, 12), evening: due(21.5, 12), nap: due(21.5, 2.3), justUp: due(21.2, 1), twice: due(23.7, 2.5), small: due(1, 3) };`);
+  assert.deepEqual(r, { day: false, evening: true, nap: true, justUp: false, twice: false, small: false });
+});
+test('of an evening he reads his book once, then sits on his sofa for one long rest; by day neither', async () => {
+  const r = await js(`let read = 0; readABook = async (l, o) => { read++; return { ok: true }; }; canTryKey = () => true; tryKey = (k, f) => f(); const at = hour => { worldNow = () => ({ hour, isNight: hour >= 21, season: 'Summer' }); };
+    state.activityCooldowns = {}; const o = []; at(15); o.push(easyBook(), easySitMs('home')); at(20); o.push(easyBook(), easyBook(), easySitMs('home'), easySitMs('lake')); return [o, read];`);
+  assert.deepEqual(r, [[false, 600000, true, false, 1200000, 600000], 1]);
+});
+test('holes and heaps higher than a step are circles on his way on foot; not the one he stands in, not while he rides, and nothing else hears of them', async () => {
+  const r = await js(`state.riding = null; state.digSites = [{ id: 'a', x: 80, z: -35, depth: 1.6, dirt: 2.56, pile: { dx: 4.2, dz: 0.8 } }, { id: 'b', x: 60, z: -35, depth: 0.2, dirt: 0.1, pile: { dx: 4.2, dz: 0.8 } }];
+    const n = worldObstacles.length, all = digWayRounds().length, same = digWayRounds()[0] === digWayRounds()[0], far = digsOnFoot({ x: 70, z: -35 }).length, inIt = digsOnFoot({ x: 79.1, z: -35 }).length;
+    let seen = 0; roundDigs(digsOnFoot({ x: 70, z: -35 }), () => { seen = worldObstacles.length - n; });
+    const goal = { x: 95, z: -35 }, cross = [digsCross(70, -35, 95, -35, goal), digsCross(70, -45, 95, -45, goal), digsCross(70, -35, 79.1, -35, { x: 79.1, z: -35 })];
+    state.riding = 'x'; const rides = digsOnFoot({ x: 70, z: -35 }); state.riding = null; return { all, same, far, inIt, seen, after: worldObstacles.length - n, cross, rides };`);
+  assert.deepEqual(r, { all: 2, same: true, far: 2, inIt: 1, seen: 2, after: 0, cross: [true, false, false], rides: null });
+});
+test('in the rain: a whole umbrella near its shelf, never the torn one or the one for the beach', async () => {
+  const r = await js(`const S = TOWN_LOCATIONS.storehouse, at = (n, d) => { ownedItemNames = () => n; state.botPos = { x: S.x + d, z: S.z }; return rainUmbrella(); };
+    return [at(['A torn umbrella', 'Striped beach umbrella'], 5), at(['A torn umbrella', 'A red umbrella'], 5), at(['A red umbrella'], 120)];`);
+  assert.deepEqual(r, [null, 'A red umbrella', null]);
+});

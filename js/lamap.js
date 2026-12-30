@@ -512,7 +512,7 @@ function* laBuildWorldSteps() {
       const floors = new THREE.Group();
       floors.name = 'la-floors';
       floors.position.copy(group.position);
-      const W = { group, floors, parts: {}, ground: laGroundWorld, lights: [], ticks: [] };
+      const W = { group, floors, parts: {}, ground: laGroundWorld, lights: [], ticks: [], plantLater: typeof laPlantAll === 'function' ? { palms: [], brush: [] } : null };
       const ext = { minX: laSheet(0, 0).x, maxX: laSheet(2000, 0).x, minZ: laSheet(0, 0).z, maxZ: laSheet(0, 1493).z };
       W.bounds = { minX: LA_ORIGIN.x + ext.minX, maxX: LA_ORIGIN.x + ext.maxX, minZ: LA_ORIGIN.z + ext.minZ, maxZ: LA_ORIGIN.z + ext.maxZ };
       W.buildTimes = {};
@@ -530,6 +530,8 @@ function* laBuildWorldSteps() {
       if (typeof laFinishInteriors === 'function') try { yield* laFinishInteriors(W); } catch (e) { console.warn('LA interiors', e); }
       // whatever no detailed builder has done yet stands as a plain massing
       if (typeof laBuildMassings === 'function') try { laBuildMassings(W); } catch (e) { console.warn('LA massings', e); }
+      yield;
+      if (typeof laPlantAll === 'function') try { laPlantAll(W); } catch (e) { console.warn('LA plants', e); }
       yield;
       yield* laDressAllSteps(W);
       if (typeof laFrRooms === 'function') try { yield* laFrRooms(W); } catch (e) { console.warn('LA rooms', e); }   // (the shops lit from inside, js/lafronts.js)

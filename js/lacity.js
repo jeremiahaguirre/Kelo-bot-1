@@ -305,6 +305,7 @@ function laPalmCrownGeometry() {
       return g;
     }
 function laPalms(W, spots) {
+      if (W.plantLater) { spots.forEach((s, i) => W.plantLater.palms.push({ ...s, i })); return; }   // (all in one, js/laland.js laPlantAll; each as tall and as leaning as its own number makes it)
       // (a Mexican fan palm's trunk: 0.3 m thick under the crown, about 0.5 m at the ground)
       const trunkGeo = new THREE.CylinderGeometry(laM(0.15), laM(0.25), 1, 10, 12).translate(0, 0.5, 0);
       const p = trunkGeo.attributes.position;
@@ -328,17 +329,18 @@ function laPalms(W, spots) {
       const trunks = new THREE.InstancedMesh(trunkGeo, trunkMat, spots.length), crowns = new THREE.InstancedMesh(crownGeo, leafMat, spots.length);
       const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), s = new THREE.Vector3(), v = new THREE.Vector3(), up = new THREE.Vector3(0, 1, 0), tint = new THREE.Color();
       const crownTransforms = [];
-      spots.forEach((sp, i) => {
+      spots.forEach((sp, at) => {
+        const i = sp.i === undefined ? at : sp.i;
         const h = laM(15 + ((i * 37) % 8)) * (sp.tall || 1), y = laGroundLocal(sp.x, sp.z) + LA_CURB, lean = i * 1.7;
         q.setFromAxisAngle(up, lean);
-        m4.compose(v.set(sp.x, y, sp.z), q, s.set(1, h, 1)); trunks.setMatrixAt(i, m4);
-        trunks.setColorAt(i, tint.setHSL(0.09 + ((i * 13) % 5) * 0.006, 0.08, 0.85 + ((i * 19) % 7) * 0.025));
+        m4.compose(v.set(sp.x, y, sp.z), q, s.set(1, h, 1)); trunks.setMatrixAt(at, m4);
+        trunks.setColorAt(at, tint.setHSL(0.09 + ((i * 13) % 5) * 0.006, 0.08, 0.85 + ((i * 19) % 7) * 0.025));
         // (the crown sits on the trunk's bent top)
         const bend = laM(0.9), tx = Math.cos(lean) * bend, tz = -Math.sin(lean) * bend;
         const cx = sp.x + tx, cy = y + h, cz = sp.z + tz, yaw = i * 0.9;
         q.setFromAxisAngle(up, yaw);
-        m4.compose(v.set(cx, cy, cz), q, s.set(1, 1, 1)); crowns.setMatrixAt(i, m4);
-        crowns.setColorAt(i, tint.setHSL(0.24 + ((i * 11) % 5) * 0.012, 0.12, 0.9 + ((i * 17) % 6) * 0.025));
+        m4.compose(v.set(cx, cy, cz), q, s.set(1, 1, 1)); crowns.setMatrixAt(at, m4);
+        crowns.setColorAt(at, tint.setHSL(0.24 + ((i * 11) % 5) * 0.012, 0.12, 0.9 + ((i * 17) % 6) * 0.025));
         crownTransforms.push({ x: cx, y: cy, z: cz, yaw, phase: i * 0.7 });
       });
       trunks.castShadow = crowns.castShadow = true;

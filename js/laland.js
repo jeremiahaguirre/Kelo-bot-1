@@ -95,6 +95,7 @@ const LA_SCRUB_SQUARE = { grass: 260 };
 // (tools/blender/nature, *_far), those out of sight not at all; and in the sun's shadow picture only those whose shadow can fall in
 // it (its box is 46 units each way, js/realism.js). `im` holds them all: with keep it stays in the scene for whoever walks into
 // them or looks for them (js/solid.js), drawn with nobody in it; its geometry and userData.farGeo are what is drawn.
+class LaUndrawn extends THREE.Layers { test(l) { return l !== camera.layers && super.test(l); } }   // (there for rays and for js/solid.js, passed over by the picture: a drawing of nobody still cost its share)
 const LA_SPREAD = { STEP: 5, SPARE: 14 };
 function laSpread(W, g, im, { near, seen = Infinity, keep = false }) {
       const n = im.count, at = im.instanceMatrix.array, tone = im.instanceColor && im.instanceColor.array, cast = im.castShadow;
@@ -105,6 +106,7 @@ function laSpread(W, g, im, { near, seen = Infinity, keep = false }) {
         m.onBeforeShadow = () => { all = m.count; m.count = m.userData.lane; }; m.onAfterShadow = () => { m.count = all; }; m.userData.lane = lane;
         m.count = 0; g.add(m); return m;
       });
+      if (keep && typeof camera !== 'undefined') { const L = new LaUndrawn(); L.mask = im.layers.mask; im.layers = L; }
       if (keep) { let c = 0; im.castShadow = false; im.onBeforeRender = () => { c = im.count; im.count = 0; }; im.onAfterRender = () => { im.count = c; }; }
       const kind = new Uint8Array(n), was = { x: 1e9, z: 1e9, sx: 1e9, sz: 1e9, r: 0, l: new THREE.Vector3() }, L = new THREE.Vector3(), X = new THREE.Vector3(), Y = new THREE.Vector3();
       const sort = () => {
@@ -145,6 +147,7 @@ const LA_SPREAD_NEAR = { sage: 100, buck: 90, oak: 140, palm: 130 };
 // list: { kind, x, z, s, a, y }
 function laScrubPlant(W, g, list) {
       const K = LA_SCRUB_KIT.geo; if (!K) return;
+      if (W.plantLater) { list.forEach(p => W.plantLater.brush.push(p)); return; }
       const mat = new THREE.MeshStandardMaterial({ vertexColors: true, map: LA_SCRUB_KIT.map, alphaTest: LA_SCRUB_KIT.map ? 0.36 : 0, roughness: 0.96, side: THREE.DoubleSide }), sets = new Map(), near = [];
       mat.onBeforeCompile = sh => { sh.fragmentShader = sh.fragmentShader.replace('#include <normal_fragment_begin>', '#include <normal_fragment_begin>\n\tnormal = normalize( vNormal ); nonPerturbedNormal = normal; // (both sides of a leaf alike)')
         .replace('#include <emissivemap_fragment>', LA_SOAKS)
@@ -168,6 +171,12 @@ function laScrubPlant(W, g, list) {
       let next = 0;
       const look = t => { if (t < next && next - t < 1) return; next = t + 0.25; const c = camera.position, o = W.group.position; for (const q of near) q.im.visible = Math.hypot(c.x - o.x - q.c.x, c.z - o.z - q.c.z) < q.r; };
       if (near.length) W.ticks.push(look);
+    }
+// Hills, land and medians, three plantings of palms: all of a kind is one drawing, made when the last of them has said where
+function laPlantAll(W) {
+      const L = W.plantLater; W.plantLater = null; if (!L) return;
+      if (L.palms.length) laPalms(W, L.palms);
+      if (L.brush.length) laScrubPlant(W, W.group, L.brush);
     }
 // How far off a plant is still seen, in units: a tuft of 0.5 m there is under two pixels high, a bush under four
 const LA_SCRUB_SEEN = { grass: 260, sage: 460, buck: 460 };

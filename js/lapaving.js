@@ -136,8 +136,9 @@ function laPaveStudio(W, g, M, put) {
         const zs = Object.values(B.fronts).map(f => f.z), z0 = Math.min(...zs) + 1.0, z1 = Math.max(...zs) - 1.0, x0 = B.bl.x0 - 2, x1 = B.bl.x1 + 2, w = laM(2.6), cz = (z0 + z1) / 2, half = laM(4.2), road = laFloor('asphalt', { color: 0x6f6e6b });
         [[z0, z0 + w], [z1 - w, z1]].forEach(([a, b], i) => { slab(x0, x1, a, b); const k = i ? a : b; slab(x0, x1, k - (i ? laM(0.15) : 0), k + (i ? 0 : laM(0.15)), edge, 0.016); });
         slab(x0 - 14, x1 + 6, cz - half, cz + half, road, 0.006);
-        for (let x = x0 - 10; x < x1 + 4; x += laM(4)) laBox(g, laM(1.6), 0.012, laM(0.1), M.lineYellow, x, y + 0.01, cz, flat);
-        [x0 + 30, x1 - 30].forEach(cx => { for (let k = -half + 0.7; k < half - 0.4; k += laM(0.9)) laBox(g, laM(2.4), 0.012, laM(0.45), M.paint, cx, y + 0.01, cz + k, flat); });
+        const over = [x0 + 30, x1 - 30];
+        for (let x = x0 - 10; x < x1 + 4; x += laM(4)) if (!over.some(c => Math.abs(c - x) < laM(2.6))) laBox(g, laM(1.6), 0.012, laM(0.1), M.lineYellow, x, y + 0.01, cz, flat);
+        over.forEach(cx => { for (let k = -half + 0.7; k < half - 0.4; k += laM(0.9)) laBox(g, laM(2.4), 0.012, laM(0.45), M.paint, cx, y + 0.01, cz + k, flat); });
         for (let i = 0; i < 9; i++) { const x = x0 + 8 + i * (x1 - x0 - 16) / 8, s = i % 2 ? 1 : -1; put(['patch', 'drips', 'cover', 'skid', 'stain'][i % 5], x, Y + 0.004, cz + s * half * 0.45, Math.PI / 2, 1, 0.8 + h(i, 1) * 0.5); }
       }
       // the yards: shallow concrete drains, repairs, the ways the trucks turn

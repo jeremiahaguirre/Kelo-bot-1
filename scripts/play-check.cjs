@@ -12,6 +12,7 @@
 // --ui: with the cards and buttons over the picture (else only the world is shown: on a small picture they hide him).
 // --sight: ten times a second it is looked at whether his head and his working hands can be seen from where the lens is (rays against everything drawn
 // and not see-through), and whether what he works at or sits on has faded (hisThingGone); sight.json and a last line: seconds hidden, by what, jumps of the lens, in and out. Counted from --from on.
+// --watch "<js expression>" --watch-at 70-82[,200-210]: what it is worth ten times a second between those seconds, in log.txt (WATCH), to see how a fault came about; --watch-every 1: every frame; null is not written.
 // --diary: his day in lines (cards, what he picked and how it ended, minutes standing and walking: scripts/day-page.js); node scripts/day-table.mjs <dir> makes the table.
 // --every as long as --game: no pictures but the first and the last, the fastest way to see a day.
 // Always: held.json and a HELD line for everything in his hands over 20 s that no running step wants (scripts/held-page.js, BUG-699).
@@ -123,6 +124,7 @@ const SIGHT = `(from) => {
   await page.evaluate(fs.readFileSync(path.join(__dirname, 'held-page.js'), 'utf8'));
   if (A.diary) await page.evaluate(fs.readFileSync(path.join(__dirname, 'day-page.js'), 'utf8'));
   if (A.sight) await page.evaluate('(' + SIGHT + ')(' + (+A.from) + ')');
+  if (A.watch) await page.evaluate(`{ const at = '${A['watch-at'] || '0-1e9'}'.split(',').map(q => q.split('-').map(Number)); let n = 0; window.__watch = t => { if (n++ % ${+(A['watch-every'] || 3)} || !at.some(([a, b]) => t >= a && t <= b)) return; let r; try { r = (${A.watch}); } catch (e) { r = 'error ' + e.message; } if (r !== null && r !== undefined) window.__notes.push('WATCH ' + (typeof r === 'string' ? r : JSON.stringify(r))); }; 0 }`);
   const booted = Date.now(), end = Math.min(+A.game, A.to ? +A.to : 1e9), pics = []; let next = +A.from, sheet = 0;
   const flush = () => {
     if (!pics.length) return; const cols = W > H ? 4 : 7, w = Math.floor(1600 / cols) - 4, f = path.join(A.out, `sheet-${String(++sheet).padStart(2, '0')}.jpg`);
@@ -133,12 +135,12 @@ const SIGHT = `(from) => {
     const r = await page.evaluate(async ({ to, stop }) => {
       const C = window.__clock, notes = [], sec = () => ((C.now - window.__from) / 1000), r0 = C.real(), look = window.__sight && sec() >= window.__sight.from;
       window.__caught = stop ? window.__caught : null; while (sec() < to && !window.__caught && C.real() - r0 < 20000) {
-        await C.go(1000 / 30); const q = keloGroup.position, l = window.__last; if (look) window.__sight.step(sec());
+        await C.go(1000 / 30); const q = keloGroup.position, l = window.__last; if (look) window.__sight.step(sec()); if (window.__watch) window.__watch(sec());
         if (l) { const d = Math.hypot(q.x - l.x, q.z - l.z), dy = Math.abs(q.y - l.y); if ((d > 0.3 && d > 2 * (l.d || 0) + 0.15) || dy > 0.4) notes.push(`${sec().toFixed(1)} JUMP ${d.toFixed(2)} flat ${dy.toFixed(2)} high, from ${l.x.toFixed(1)},${l.z.toFixed(1)} to ${q.x.toFixed(1)},${q.z.toFixed(1)} riding ${state.riding ? state.riding.name || 1 : '-'} | ${state.moodTitle}`);
           if (d > 0.003) { if (window.__still > 40) notes.push(`${sec().toFixed(1)} STOOD ${window.__still.toFixed(0)} s at ${q.x.toFixed(1)},${q.z.toFixed(1)} | ${state.moodTitle}`); window.__still = 0; } else window.__still += 1 / 30; }
         window.__last = { x: q.x, y: q.y, z: q.z, d: l ? Math.hypot(q.x - l.x, q.z - l.z) : 0 };
         if (typeof solidShut !== 'undefined' && solidShut.through > (window.__thru || 0)) { window.__thru = solidShut.through; window.__notes.push('LET THROUGH ' + JSON.stringify(solidShut.log[solidShut.log.length - 1])); }
-        while (window.__notes.length) notes.push(sec().toFixed(1) + ' ' + window.__notes.shift().slice(0, 700));
+        while (window.__notes.length) notes.push(sec().toFixed(1) + ' ' + window.__notes.shift().slice(0, 6000));
         if (window.__did) { notes.push(`${sec().toFixed(1)} DONE ${window.__did}`); window.__did = ''; }
       }
       window.__ms[0] += C.real() - r0; const caught = window.__caught; window.__caught = null; if (sec() < to && !caught) return { notes, more: true }; const r1 = C.real();

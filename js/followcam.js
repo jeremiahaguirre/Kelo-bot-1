@@ -483,7 +483,8 @@ function fcamLensStep(V, S, yaw, pitch, dist, dt, cast, floorAt) {
     }
     const room = Math.min(dist, V.room);
     // (too near him indoors, in a doorway he went through: out again as soon as there is room, while he walks)
-    const near = V.inside && V.reach < FCAM_NEED && (V.still < 0.9 || Boolean(V.boxed));
+    // (out of doors too: round the Workshop's corner it had room for 4 u and hung 1.6 u behind his head for as long as the wait below had grown, five seconds)
+    const near = V.reach < FCAM_NEED && !(V.rideT > 0) && (V.still < 0.9 || Boolean(V.boxed) || Math.abs(V.yawV) > 0.3);
     // (drawn in again soon after it was let out: while he stands there it waits twice as long each time before it
     // tries again; forgotten as he walks on)
     V.pumps = Math.max(0, (V.pumps || 0) - (V.still > 0.4 ? 0 : dt));
@@ -776,7 +777,8 @@ function fcamFrame(dt) {
     // (let out only once there has been clearly more room for a while)
     const wall = Math.min(cur.dist, V.wallAt);
     if (wall > V.wall + (V.wallOut ? 0 : 0.4) || V.wallAt === Infinity && wall > V.wall) V.wallHold = (V.wallHold || 0) + dt; else { V.wallHold = 0; V.wallOut = false; }
-    const near = V.wall < FCAM_NEED && V.still < 0.9;   // (too near him in a doorway he went through: sooner, and quicker)
+    // (and while it swings round him: he stood before the Workshop's door, and it went round 1.2 u from his head though it was in the open by then)
+    const near = V.wall < FCAM_NEED && (V.still < 0.9 || Math.abs(V.yawV) > 0.3);   // (too near him in a doorway he went through: sooner, and quicker)
     if (V.wallHold > (near ? 0.25 : FCAM_CLEAR_S)) V.wallOut = true;
     if (wall < V.wall) V.wall = Math.max(wall, V.wall - FCAM_IN_SPEED * dt); else if (V.wallOut) V.wall = Math.min(wall, V.wall + Math.max(FCAM_OUT_SPEED, near ? (FCAM_NEED - V.wall) * 5 : 0) * dt);
   }
@@ -1210,6 +1212,8 @@ const fcamHouseBehind = (V, y) => { const c = Math.cos(FCAM_OUT.pitch); return f
 const fcamTurnShut = (V, y) => { const c = Math.cos(FCAM_OUT.pitch), L = FCAM_OUT.dist * V.zoom; return fcamCast(V.s, { x: Math.sin(y) * c, y: Math.sin(FCAM_OUT.pitch), z: Math.cos(y) * c }, 0.1, L) < L * 0.6; };
 const FCAM_WAY_S = 4;
 function fcamWayRound(V, d, dt) {
+  // (it is asked to somewhere else half way: the way is chosen anew. Kept, it went right round him, past his face, when another side was wanted for a second only)
+  if (V.turnTo !== null) { if (V.wayTo && Math.abs(fcamWrapAngle(V.turnTo - V.wayFor)) > 0.9) V.wayTo = 0; if (!V.wayTo) V.wayFor = V.turnTo; }
   if (Math.abs(d) < 0.9) { V.wayTo = 0; V.wayT = 0; return d; }
   if (V.inside) return d;
   const other = d - Math.sign(d) * Math.PI * 2;
@@ -1273,7 +1277,8 @@ function fcamOpenSide(V, dt) {
   V.fillAt = (V.fillAt || 0) - dt;
   if (V.on && !V.inside && V.fillAt <= 0) { V.fillAt = 0.12; V.fillT = fcamFill(V.p, V.s, FCAM_FILL_MOST) >= FCAM_FILL_MOST ? (V.fillT || 0) + 0.12 : 0; }
   if ((V.behindIt || V.fillT > FCAM_FILL_S) && V.on && !V.inside) V.tight = Math.max(V.tight || 0, 0.35); else
-  V.tight = V.on && (V.short && V.reach < 0.6 * exploreCam.cur.dist || V.wall < 0.6 * exploreCam.cur.dist) ? (V.tight || 0) + dt : 0;
+  // (there is room and it is only not let out yet: that is no reason to look for another side)
+  V.tight = V.on && (V.short && Math.max(V.reach, V.room || 0) < 0.6 * exploreCam.cur.dist || V.wall < 0.6 * exploreCam.cur.dist) ? (V.tight || 0) + dt : 0;
   if (!V.bias && V.tight < 0.35) return 0;
   const now = performance.now();
   if (now - V.biasAt < (V.bias ? 900 : 250)) return V.bias;

@@ -16,7 +16,7 @@ def uv0(o, seed=None):
     me = o.data
     if 'UVMap' in me.uv_layers or not me.polygons: return
     n = len(me.vertices); co = np.empty(n * 3, 'f'); me.vertices.foreach_get('co', co); co = co.reshape(-1, 3) * np.array(o.scale)
-    d = co.max(0) - co.min(0); g = int(np.argmax(d)); rn = random.Random(hash((o.name, seed, round(float(co.sum()), 3))))
+    d = co.max(0) - co.min(0); g = int(np.argmax(d)); rn = random.Random(f'{seed} {float(co.sum()):.3f}')
     off = np.array([rn.uniform(0, 7), rn.uniform(0, 7)])
     m = len(me.polygons); no = np.empty(m * 3, 'f'); me.polygons.foreach_get('normal', no); ax = np.abs(no.reshape(-1, 3)).argmax(1)
     tot = np.empty(m, 'i'); me.polygons.foreach_get('loop_total', tot); la = np.repeat(ax, tot); vi = np.empty(len(me.loops), 'i'); me.loops.foreach_get('vertex_index', vi)
@@ -33,29 +33,87 @@ def join(objs, name='BAKE'):
     if len(objs) > 1: bpy.ops.object.join()
     o = bpy.context.view_layer.objects.active; o.name = name; return o
 
-def atlas(objs, size, weight=lambda o: 1.0, margin=3, angle=60):
-    """UVLight for all of them in one picture; weight: how fine a piece's light is kept beside the others'. Give pieces with their own layout (a flat floor) a 'UVLight' in metres first."""
-    todo = []
-    for o in objs:
-        if 'UVLight' not in o.data.uv_layers: o.data.uv_layers.new(name='UVLight', do_init=False); todo.append(o)
-        o.data.uv_layers.active = o.data.uv_layers['UVLight']
-    bpy.ops.object.select_all(action='DESELECT')
-    for o in todo: o.select_set(True)
-    if todo:
-        bpy.context.view_layer.objects.active = todo[0]; bpy.ops.object.mode_set(mode='EDIT'); bpy.ops.mesh.select_all(action='SELECT')
-        bpy.ops.uv.smart_project(angle_limit=math.radians(angle), island_margin=0, scale_to_bounds=False, correct_aspect=False); bpy.ops.object.mode_set(mode='OBJECT')
-    say('unwrapped', len(todo))
-    for o in objs:   # (every island to its real size in metres, times its weight)
-        me = o.data; n = len(me.loops); uv = np.empty(n * 2, 'f'); L = me.uv_layers['UVLight'].data; L.foreach_get('uv', uv); uv = uv.reshape(-1, 2)
-        vi = np.empty(n, 'i'); me.loops.foreach_get('vertex_index', vi); co = np.empty(len(me.vertices) * 3, 'f'); me.vertices.foreach_get('co', co); P = co.reshape(-1, 3)[vi]
-        st = np.empty(len(me.polygons), 'i'); me.polygons.foreach_get('loop_start', st); tot = np.empty(len(me.polygons), 'i'); me.polygons.foreach_get('loop_total', tot)
-        nx = np.arange(n) + 1; nx[st + tot - 1] = st; e3 = np.linalg.norm(P[nx] - P, axis=1).sum(); e2 = np.linalg.norm(uv[nx] - uv, axis=1).sum()
-        L.foreach_set('uv', (uv * (e3 / max(e2, 1e-9) * weight(o))).ravel())
-    bpy.ops.object.select_all(action='DESELECT')
-    for o in objs: o.select_set(True)
-    bpy.context.view_layer.objects.active = objs[0]; bpy.ops.object.mode_set(mode='EDIT'); bpy.ops.mesh.select_all(action='SELECT'); bpy.ops.uv.select_all(action='SELECT')
-    bpy.ops.uv.pack_islands(rotate=True, rotate_method='CARDINAL', scale=True, margin_method='FRACTION', margin=margin / size, shape_method='AABB'); bpy.ops.object.mode_set(mode='OBJECT'); say('packed')
+class Atlas:
+    """The room's light picture, laid out by us: every piece has up to six flat sides, each a rectangle of its own at the fineness asked for (metres a point);
+    what is a sheet (a curtain, a shell, a turned body: o['sheet']) lies flat as its own texture does. (Blender's unwrapping broke it into 60000 scraps.)"""
+    def __init__(s, size, pad=2): s.size, s.pad, s.R = size, pad, []
+    def _loops(s, me): vi = np.empty(len(me.loops), 'i'); me.loops.foreach_get('vertex_index', vi); co = np.empty(len(me.vertices) * 3, 'f'); me.vertices.foreach_get('co', co); return vi, co.reshape(-1, 3)
+    def rect(s, o, loops, uv, fine, least=2):
+        lo, hi = uv.min(0), uv.max(0); w, h = np.maximum(np.ceil((hi - lo) / fine), least).astype(int); s.R.append([int(w), int(h), o, loops, (uv - lo) / np.maximum(hi - lo, 1e-6)])
+    def add(s, o, fine, how='box'):
+        me = o.data; vi, co = s._loops(me); n = len(vi); tot = np.empty(len(me.polygons), 'i'); me.polygons.foreach_get('loop_total', tot); face = np.repeat(np.arange(len(tot)), tot)
+        if 'UVLight' not in me.uv_layers: me.uv_layers.new(name='UVLight', do_init=False)
+        if how == 'front': s.rect(o, np.arange(n), np.stack([-co[vi, 1], co[vi, 2]], 1), fine); return
+        if how == 'sheet': uv = np.empty(n * 2, 'f'); me.uv_layers['UVMap'].data.foreach_get('uv', uv); s.rect(o, np.arange(n), uv.reshape(-1, 2), fine, 3); return
+        if how == 'leaves':
+            lab, lo, hi = pieces(me); ax = np.argsort(hi - lo, 1); l = lab[face]; uv = np.stack([co[vi, ax[l, 2]], co[vi, ax[l, 1]]], 1); order = np.argsort(l, kind='stable'); cut = np.flatnonzero(np.diff(l[order])) + 1
+            for g in np.split(order, cut): s.rect(o, g, uv[g], fine, 2)
+            return
+        no = np.empty(len(tot) * 3, 'f'); me.polygons.foreach_get('normal', no); no = no.reshape(-1, 3); side = np.abs(no).argmax(1); sg = (no[np.arange(len(no)), side] > 0).astype(int); lab = pieces(me)[0] if how == 'parts' else np.zeros(len(tot), 'i'); key = (lab * 6 + side * 2 + sg)[face]
+        order = np.argsort(key, kind='stable'); cut = np.flatnonzero(np.diff(key[order])) + 1
+        for g in np.split(order, cut): a = [i for i in range(3) if i != side[face[g[0]]]]; s.rect(o, g, co[vi[g]][:, a], fine)
+    def pack(s):
+        """Tallest first, each row filled from the left; gives back how much of the picture is used."""
+        S, p, R = s.size, s.pad, s.R
+        for r in R:
+            if r[1] > r[0]: r[0], r[1] = r[1], r[0]; r[4] = r[4][:, ::-1]
+        R.sort(key=lambda r: (-r[1], -r[0])); free = [(0, 0, S, S)]; area = 0; best = None   # (guillotine cuts, best short side)
+        import bisect
+        for r in R:
+            w, h = r[0] + 2 * p, r[1] + 2 * p; pick = None
+            for i, (x, y, fw, fh) in enumerate(free):
+                for turn in (0, 1):
+                    a, b = (h, w) if turn else (w, h)
+                    if a <= fw and b <= fh:
+                        q = min(fw - a, fh - b)
+                        if pick is None or q < pick[0]: pick = (q, i, turn)
+                if pick and pick[0] == 0: break
+            if pick is None: return None
+            _, i, turn = pick; x, y, fw, fh = free.pop(i)
+            if turn: r[0], r[1] = r[1], r[0]; r[4] = r[4][:, ::-1]; w, h = h, w
+            r.append((x + p, y + p)); area += w * h
+            if fw - w < fh - h: q = ((x + w, y, fw - w, h), (x, y + h, fw, fh - h))
+            else: q = ((x + w, y, fw - w, fh), (x, y + h, w, fh - h))
+            free += [f for f in q if f[2] > 2 * p and f[3] > 2 * p]
+        done = {}
+        for w, h, o, loops, uv, (x, y) in R:
+            if o.name not in done: done[o.name] = (o, np.zeros((len(o.data.loops), 2), 'f'))
+            done[o.name][1][loops] = (np.array([x, y]) + .5 + uv * (np.array([w, h]) - 1)) / S
+        for o, uv in done.values(): o.data.uv_layers['UVLight'].data.foreach_set('uv', uv.ravel())
+        return area / S / S
 
+def pieces(me):
+    """Which piece that hangs together each face belongs to, and each piece's size: (label of every face, {label: (low, high)})."""
+    n = len(me.vertices); e = np.empty(len(me.edges) * 2, 'i'); me.edges.foreach_get('vertices', e); e = e.reshape(-1, 2); L = np.arange(n)
+    while True:
+        m = np.minimum(L[e[:, 0]], L[e[:, 1]]); K = L.copy(); np.minimum.at(K, L[e[:, 0]], m); np.minimum.at(K, L[e[:, 1]], m); K = K[K]
+        if (K == L).all(): break
+        L = K
+    co = np.empty(n * 3, 'f'); me.vertices.foreach_get('co', co); co = co.reshape(-1, 3); u, inv = np.unique(L, return_inverse=True); lo = np.full((len(u), 3), 1e9); hi = -lo; np.minimum.at(lo, inv, co); np.maximum.at(hi, inv, co)
+    first = np.empty(len(me.polygons), 'i'); st = np.empty(len(me.polygons), 'i'); me.polygons.foreach_get('loop_start', st); vi = np.empty(len(me.loops), 'i'); me.loops.foreach_get('vertex_index', vi); return inv[vi[st]], lo, hi
+def split(o, mask, name):
+    """Those faces of o as a thing of their own."""
+    out = []
+    for keep, nm in ((~mask, o.name), (mask, name)):
+        bm = bmesh.new(); bm.from_mesh(o.data); bm.faces.ensure_lookup_table(); bmesh.ops.delete(bm, geom=[f for f in bm.faces if not keep[f.index]], context='FACES'); me = o.data.copy(); bm.to_mesh(me); bm.free(); q = bpy.data.objects.new(nm, me); bpy.context.scene.collection.objects.link(q)
+        for k in o.keys(): q[k] = o[k]
+        out.append(q)
+    bpy.data.objects.remove(o); return out
+def borrow(small, big):
+    """Little things (cords, handles, keys) take the light of the surface nearest to them: no place of their own in the picture."""
+    from mathutils.bvhtree import BVHTree
+    V, F, U, n = [], [], [], 0
+    for o in big:
+        me = o.data; me.calc_loop_triangles(); uv = me.uv_layers['UVLight'].data; V += [v.co.copy() for v in me.vertices]
+        for t in me.loop_triangles: F.append([i + n for i in t.vertices]); U.append([uv[i].uv.copy() for i in t.loops])
+        n = len(V)
+    B = BVHTree.FromPolygons(V, F)
+    for o in small:
+        me = o.data; L = (me.uv_layers.get('UVLight') or me.uv_layers.new(name='UVLight', do_init=False)).data; got = []
+        for v in me.vertices:
+            p, _, i, _ = B.find_nearest(v.co); a, b, c = (V[j] for j in F[i]); e0, e1, e2 = b - a, c - a, p - a; d00, d01, d11, d20, d21 = e0.dot(e0), e0.dot(e1), e1.dot(e1), e2.dot(e0), e2.dot(e1); q = d00 * d11 - d01 * d01
+            y, z = ((d11 * d20 - d01 * d21) / q, (d00 * d21 - d01 * d20) / q) if q > 1e-14 else (0, 0); y, z = min(.96, max(.02, y)), min(.96, max(.02, z)); got.append(U[i][0] * (1 - y - z) + U[i][1] * y + U[i][2] * z)
+        for l in me.loops: L[l.index].uv = got[l.vertex_index]
 def used(objs):
     a = 0
     for o in objs:

@@ -14,11 +14,11 @@ function load(name) {
     const q = J.nodes[i], t = q.translation || [0, 0, 0], [x, y, z, w] = q.rotation || [0, 0, 0, 1], s = q.scale || [1, 1, 1];
     const L = [(1 - 2 * (y * y + z * z)) * s[0], 2 * (x * y + z * w) * s[0], 2 * (x * z - y * w) * s[0], 0, 2 * (x * y - z * w) * s[1], (1 - 2 * (x * x + z * z)) * s[1], 2 * (y * z + x * w) * s[1], 0, 2 * (x * z + y * w) * s[2], 2 * (y * z - x * w) * s[2], (1 - 2 * (x * x + y * y)) * s[2], 0, ...t, 1], W = mul(M, L), name = q.mesh === undefined ? q.name : up;
     if (q.mesh === undefined) at[q.name] = W.slice(12, 15);
-    else J.meshes[q.mesh].primitives.forEach(p => { const P = get(p.attributes.POSITION), Q = new Float64Array(P.length); for (let j = 0; j < P.length; j += 3) for (let k = 0; k < 3; k++) Q[j + k] = W[k] * P[j] + W[4 + k] * P[j + 1] + W[8 + k] * P[j + 2] + W[12 + k]; parts.push({ part: name, mat: J.materials[p.material].name, P: Q, I: get(p.indices) }); });
+    else J.meshes[q.mesh].primitives.forEach(p => { const P = get(p.attributes.POSITION), Q = new Float64Array(P.length); for (let j = 0; j < P.length; j += 3) for (let k = 0; k < 3; k++) Q[j + k] = W[k] * P[j] + W[4 + k] * P[j + 1] + W[8 + k] * P[j + 2] + W[12 + k]; parts.push({ part: name, mat: J.materials[p.material].name, P: Q, I: get(p.indices), near: J.meshes[q.mesh].extras?.near }); if (!parts[parts.length - 1].near) throw new Error(name + ': its two sets of triangles are missing (tools/blender/la-helicopter/lod.mjs)'); });
     (q.children || []).forEach(c => walk(c, W, name));
   };
   J.scenes[0].nodes.forEach(i => walk(i, [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1], ''));
-  return { parts, at, tris: parts.reduce((s, p) => s + p.I.length / 3, 0) };
+  return { parts, at, tris: parts.reduce((s, p) => s + p.near / 3, 0), off: parts.reduce((s, p) => s + (p.I.length - p.near) / 3, 0) };
 }
 const M = { outside: load('outside'), cabin: load('cabin'), far: load('far') };
 const box = (m, ok) => { const lo = [1e9, 1e9, 1e9], hi = [-1e9, -1e9, -1e9]; m.parts.filter(ok).forEach(p => { for (let i = 0; i < p.P.length; i++) { lo[i % 3] = Math.min(lo[i % 3], p.P[i]); hi[i % 3] = Math.max(hi[i % 3], p.P[i]); } }); return { lo, hi }; };
@@ -44,7 +44,20 @@ describe('the penthouse\'s helicopter: the sizes on sheet A-402', () => {
     for (const s of ['left', 'right']) { const W = box(M.outside, p => p.part === 'wheel_' + s && p.mat === 'tyre'); const up = S.gear.main + S.gear.leg; assert.ok(W.lo[1] + up > 0.65 && W.hi[1] + up < 1.02, `${s} bogie ${W.lo[1] + up} to ${W.hi[1] + up}`); const o = Math.max(Math.abs(W.lo[2]), Math.abs(W.hi[2])), i = Math.min(Math.abs(W.lo[2]), Math.abs(W.hi[2])); assert.ok(o < 1.55 && i > 1.06, `${s}: ${i} to ${o}`); assert.ok(W.lo[0] > 6 - 8.36 && W.hi[0] < 6 - 7.36); }
     for (const l of ['lid_nose_left', 'lid_nose_right', 'lid_left_in', 'lid_left_out', 'lid_right_in', 'lid_right_out']) assert.ok(M.outside.at[l], l);
   });
-  it('the models stay light: 56,000 triangles outside, 30,000 in the cabin, 20,000 from afar', () => { assert.ok(M.outside.tris < 56000 && M.cabin.tris < 30000 && M.far.tris < 20000, `${M.outside.tris} ${M.cabin.tris} ${M.far.tris}`); });
+  it('the models stay light: 56,000 triangles outside, 30,000 in the cabin close by; from a few steps off 34,000 and 14,000; 11,000 from afar', () => { assert.ok(M.outside.tris < 56000 && M.cabin.tris < 30000 && M.outside.off < 34000 && M.cabin.off < 14000 && M.far.off < 11000, `${M.outside.tris} ${M.cabin.tris} ${M.outside.off} ${M.cabin.off} ${M.far.off}`); });
+  // (the coarser set: each corner of the finer within 8 mm and a little of a coarser triangle, asked of what stands out most: every 40th corner of the skin)
+  it('the coarser triangles lie on the finer ones', () => {
+    let worst = 0; for (const p of M.outside.parts.filter(p => p.part === 'body' && /lacquer|gold|sapphire/.test(p.mat))) {
+      const T = []; for (let i = p.near; i < p.I.length; i += 3) T.push([0, 1, 2].map(k => [0, 1, 2].map(a => p.P[p.I[i + k] * 3 + a])));
+      const sub = (a, b) => a.map((v, i) => v - b[i]), dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+      const off = q => { let best = 1; for (const [a, b, c] of T) { // (the nearest point of a triangle, Ericson)
+        const ab = sub(b, a), ac = sub(c, a), ap = sub(q, a), d1 = dot(ab, ap), d2 = dot(ac, ap), bp = sub(q, b), d3 = dot(ab, bp), d4 = dot(ac, bp), cp = sub(q, c), d5 = dot(ab, cp), d6 = dot(ac, cp), vc = d1 * d4 - d3 * d2, vb = d5 * d2 - d1 * d6, va = d3 * d6 - d5 * d4; let v, w;
+        if (d1 <= 0 && d2 <= 0) v = w = 0; else if (d3 >= 0 && d4 <= d3) { v = 1; w = 0; } else if (vc <= 0 && d1 >= 0 && d3 <= 0) { v = d1 / (d1 - d3); w = 0; } else if (d6 >= 0 && d5 <= d6) { v = 0; w = 1; } else if (vb <= 0 && d2 >= 0 && d6 <= 0) { v = 0; w = d2 / (d2 - d6); } else if (va <= 0 && d4 - d3 >= 0 && d5 - d6 >= 0) { w = (d4 - d3) / (d4 - d3 + d5 - d6); v = 1 - w; } else { const k = 1 / (va + vb + vc); v = vb * k; w = vc * k; }
+        best = Math.min(best, Math.hypot(...ap.map((x, i) => x - ab[i] * v - ac[i] * w))); } return best; };
+      for (let i = 0; i < p.near; i += 40) worst = Math.max(worst, off([0, 1, 2].map(a => p.P[p.I[i] * 3 + a])));
+    }
+    assert.ok(worst < 0.008, `${(worst * 1000).toFixed(1)} mm`);
+  });
 });
 
 describe('Kelo fits (1.62 m tall, 0.64 m across his arms)', () => {

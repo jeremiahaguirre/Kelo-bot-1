@@ -1173,20 +1173,9 @@ function laBuildStreetFurniture(W) {
         (W.walkBlocks = W.walkBlocks || []).push({ x0: p.x + Math.min(...xs) - m, x1: p.x + Math.max(...xs) + m, z0: p.z + Math.min(...zs) - m, z1: p.z + Math.max(...zs) + m }); };
       spots.forEach(p => keep(p, -1.6, -0.4, 3.01, 0.4));
       (W.postSpots = W.postSpots || []).push(...hydrants);
-      // real park-bench sizes: seat top 0.47 m, back to 0.9 m, armrests 0.64 m (benches were 0.66 m to the seat)
-      const seat = new THREE.BoxGeometry(2.0, 0.08, 0.5).translate(0, 0.43, 0), back = new THREE.BoxGeometry(2.0, 0.4, 0.06).translate(0, 0.7, -0.22);
-      const legs = laMergeGeos([
-        new THREE.BoxGeometry(0.12, 0.39, 0.44).translate(-0.82, 0.195, 0),
-        new THREE.BoxGeometry(0.12, 0.39, 0.44).translate(0.82, 0.195, 0),
-        new THREE.BoxGeometry(0.08, 0.08, 0.46).translate(-0.82, 0.6, 0),
-        new THREE.BoxGeometry(0.08, 0.08, 0.46).translate(0.82, 0.6, 0)
-      ]);
-      const bin = laMergeGeos([
-        new THREE.CylinderGeometry(0.28, 0.24, 0.75, 10).translate(1.6, 0.375, 0),   // a litter bin about 1 m tall
-        new THREE.SphereGeometry(0.28, 10, 6, 0, Math.PI * 2, 0, Math.PI / 2).translate(1.6, 0.75, 0)
-      ]);
-      const wood = M.boardwalk, metal = new THREE.MeshStandardMaterial({ color: 0x2f3b36, roughness: 0.6, metalness: 0.4 });
-      const parts = [[seat, wood], [back, wood], [legs, metal], [bin, metal]].map(([geo, mat]) => new THREE.InstancedMesh(geo, mat, spots.length));
+      // bench and litter bin of the street's kit (js/lapatio.js): seat 0.45 m, back 0.84 m; the bin 1.6 m beside its middle; two drawings for all
+      const kit = laPatioSet(null, 'street').piece('bench', 0, 0, 0, 0, {}, [1, 1, 1]).piece('bin', 1.6, 0, 0, 0, {}, [1, 1, 1]).shapes(), look = laPatioMaterials();
+      const parts = Object.keys(kit).map(k => { const im = new THREE.InstancedMesh(kit[k].geo, look[k], spots.length); im.name = 'la-street-' + k; im.userData.laKeep = true; return im; });
       const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), v = new THREE.Vector3(), sc = new THREE.Vector3(LA_U, LA_U, LA_U), up = new THREE.Vector3(0, 1, 0);
       spots.forEach((p, i) => { q.setFromAxisAngle(up, p.r); m4.compose(v.set(p.x, LA_CURB, p.z), q, sc); parts.forEach(m => m.setMatrixAt(i, m4)); });
       parts.forEach(m => { m.castShadow = true; m.receiveShadow = true; W.group.add(m); });

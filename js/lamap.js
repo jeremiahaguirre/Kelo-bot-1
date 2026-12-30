@@ -260,7 +260,7 @@ function laPbrPicture(set, kind, color, mat) {
       if (!laPbrCache[key]) {
         const t = new THREE.TextureLoader().load(`assets/textures/cc0/${set}_${kind}_1k.webp`, () => { mat.needsUpdate = true; });
         t.wrapS = t.wrapT = THREE.RepeatWrapping;
-        if (set === LA_PBR.stucco[0]) t.repeat.set(1, 4);   // (a strip, 4 to 1: 3 m along the wall and 0.75 m up)
+        if (set === LA_PBR.stucco[0]) t.repeat.set(1, 6);   // (a strip, 4 to 1: 3 m along the wall; its grain is half as long again upwards as across, so it is laid 0.5 m high)
         t.anisotropy = 4;
         if (color && typeof keloPictureTexture === 'function') keloPictureTexture(t);
         else t.colorSpace = THREE.NoColorSpace;

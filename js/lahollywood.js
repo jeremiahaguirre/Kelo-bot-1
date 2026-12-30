@@ -1062,19 +1062,24 @@ function* laBuildStarLane(W, lot) {
 function laHollywoodPromenade(W) {
       const M = laMaterials(), g = new THREE.Group(); g.name = 'la-promenade';
       const conc = M.concrete, soil = laFloor('soil', { color: 0x6b5744 }), wood = new THREE.MeshStandardMaterial({ color: 0x8a5a36, roughness: 0.8 });
-      const plants = [], kit = typeof laScrubPlant === 'function' && LA_SCRUB_KIT.geo;
+      const plants = [], kit = typeof laGardenPlants === 'function' && LA_GARDEN_KIT.geo; let beds = 0;
       const metal = new THREE.MeshStandardMaterial({ color: 0x2f3b36, roughness: 0.55, metalness: 0.5 }), leaf = new THREE.MeshStandardMaterial({ color: 0x55703a, roughness: 0.9, flatShading: true });
       const y0 = LA_CURB;
-      const planter = (x, z) => { laBox(g, laM(2.4), laM(0.7), laM(1.0), conc, x, y0 + laM(0.35), z); laBox(g, laM(2.2), laM(0.05), laM(0.8), soil, x, y0 + laM(0.68), z, { shadow: false });
-        // (sage, buckwheat and grasses of the kit, js/laland.js; the plain bushes only where it did not come)
-        if (kit) { [['sage', -0.78, 0.6], ['grass', -0.4, 0.85], ['buck', -0.02, 0.56], ['grass', 0.34, 0.95], ['sage', 0.74, 0.52]].forEach(([kind, dx, s], k) => { const t = laLandHash(x * 3 + k, z); plants.push({ kind, x: x + laM(dx + t * 0.08), z: z + laM((t - 0.5) * 0.24), y: y0 + laM(0.7), a: t * 40, s: s * (0.9 + t * 0.25) }); }); return; }
+      // (agaves with lavender, dusty miller and pittosporum round them, js/laland.js; the plain bushes only where the kit did not come. Three plantings, by turns)
+      const planter = (x, z) => { laBox(g, laM(2.36), laM(0.62), laM(0.96), conc, x, y0 + laM(0.31), z); laBox(g, laM(2.44), laM(0.10), laM(1.04), conc, x, y0 + laM(0.65), z); laBox(g, laM(2.24), laM(0.02), laM(0.84), soil, x, y0 + laM(0.70), z, { shadow: false });
+        if (kit) {
+          const n = beds++ % 3, put = (kind, dx, dz, s) => { const t = laLandHash(x * 3 + dx * 7, z + dz * 5); plants.push({ kind, x: x + laM(dx + (t - 0.5) * 0.05), z: z + laM(dz), y: y0 + laM(0.7), a: t * 40, s: s * (0.92 + t * 0.16) }); };
+          if (n === 0) { put('agave', 0, 0, 0.92); [-0.74, 0.74].forEach(d => put('lavender', d, -0.04, 0.8)); [[-0.36, 0.27], [0.38, 0.28], [-1.0, 0.24], [1.0, 0.22]].forEach(([a, b]) => put('miller', a, b, 0.62)); [[-0.4, -0.26], [0.42, -0.26]].forEach(([a, b]) => put('green', a, b, 0.6)); }
+          else if (n === 1) { [-0.6, 0.62].forEach(d => put('agave', d, 0.02, 0.78)); [[0, -0.12, 0.85], [-1.0, -0.2, 0.6], [1.02, -0.18, 0.6]].forEach(([a, b, s]) => put('green', a, b, s)); [[-0.18, 0.27], [0.2, 0.28], [-1.0, 0.22], [1.0, 0.24]].forEach(([a, b]) => put('miller', a, b, 0.62)); }
+          else { [-0.82, -0.28, 0.28, 0.84].forEach((d, k) => put(k % 3 ? 'lavender' : 'green', d, -0.14, k % 3 ? 0.82 : 0.86)); [-0.95, -0.55, -0.12, 0.3, 0.68, 1.0].forEach((d, k) => put(k % 2 ? 'miller' : 'green', d, 0.25, k % 2 ? 0.62 : 0.46)); }
+          return;
+        }
         [-0.7, 0, 0.7].forEach((dx, k) => { const b = new THREE.Mesh(new THREE.IcosahedronGeometry(laM(0.42 + (k % 2) * 0.1), 1), leaf); b.position.set(x + laM(dx), y0 + laM(0.95), z); b.scale.y = 0.8; b.castShadow = true; g.add(b); }); };
-      const bench = (x, z, ry) => { const b = new THREE.Group(); b.position.set(x, y0, z); b.rotation.y = ry; for (let k = 0; k < 4; k++) laBox(b, laM(1.8), laM(0.04), laM(0.1), wood, 0, laM(0.45), -laM(0.18) + k * laM(0.12)); for (let k = 0; k < 3; k++) laBox(b, laM(1.8), laM(0.1), laM(0.03), wood, 0, laM(0.62 + k * 0.13), -laM(0.25), { rx: -0.15 }); [-0.75, 0.75].forEach(dx => { laBox(b, laM(0.06), laM(0.45), laM(0.45), metal, laM(dx), laM(0.22), 0); laBox(b, laM(0.06), laM(0.5), laM(0.05), metal, laM(dx), laM(0.7), -laM(0.25)); }); g.add(b); };
-      const bin = (x, z) => { laCyl(g, laM(0.28), laM(0.25), laM(0.95), metal, x, y0 + laM(0.48), z, 12); laCyl(g, laM(0.3), laM(0.3), laM(0.06), metal, x, y0 + laM(0.98), z, 12); };
-      const rack = (x, z) => { for (let k = 0; k < 5; k++) { const h = new THREE.Mesh(new THREE.TorusGeometry(laM(0.38), laM(0.025), 6, 12, Math.PI), metal); h.position.set(x + k * laM(0.8), y0 + laM(0.42), z); g.add(h); [-1, 1].forEach(sd => laCyl(g, laM(0.025), laM(0.025), laM(0.42), metal, x + k * laM(0.8) + sd * laM(0.38), y0 + laM(0.21), z, 6)); } };
+      // (benches, bins, bicycle stands and lamps from the street's kit, js/lapatio.js)
+      const globeMat = laPolNightMat(W, { color: 0xfff8e6, emissive: 0xffe2a3, on: 2.2, day: 0.1 }), kit2 = laPatioSet(g, 'promenade', { glow: globeMat });
+      const bench = (x, z, ry) => kit2.piece('bench', x, y0, z, ry), bin = (x, z) => kit2.piece('bin', x, y0, z), rack = (x, z) => { for (let k = 0; k < 5; k++) kit2.piece('hoop', x + k * laM(0.8), y0, z); };
       const sign = (x, z) => { laCyl(g, laM(0.05), laM(0.05), laM(2.6), metal, x, y0 + laM(1.3), z, 8); const pl = laSignPlane('WALK OF FAME  ·  HOLLYWOOD BLVD', laM(1.6), laM(0.45), { bg: '#1e293b', fg: '#fde68a' }); pl.position.set(x, y0 + laM(2.35), z + laM(0.06)); g.add(pl); laBox(g, laM(1.7), laM(0.55), laM(0.05), metal, x, y0 + laM(2.35), z); };
-      const globeMat = laPolNightMat(W, { color: 0xfff8e6, emissive: 0xffe2a3, on: 2.2, day: 0.1 });
-      const globeLamp = (x, z) => { laCyl(g, laM(0.06), laM(0.1), laM(3.4), metal, x, y0 + laM(1.7), z, 8); const gl = new THREE.Mesh(new THREE.SphereGeometry(laM(0.22), 10, 8), globeMat); gl.position.set(x, y0 + laM(3.55), z); g.add(gl); };
+      const globeLamp = (x, z) => kit2.piece(['lamp', 'globe'], x, y0, z);
       ['sunsetThreads', 'brightByte', 'casaLuz', 'starLane'].forEach((key, li) => {
         const lot = laLot(key); if (!lot) return;
         const z = lot.z1 + laM(6.5), xs = [];
@@ -1083,8 +1088,8 @@ function laHollywoodPromenade(W) {
         rack(lot.x1 - laM(9), lot.z1 + laM(2.2));
         if (li % 2 === 0) sign(lot.cx + laM(8.5), z + laM(1.6));
       });
-      if (plants.length) laScrubPlant(W, W.group, plants);
       laMergeStatic(g);
+      kit2.done(); if (plants.length) laGardenPlants(g, plants);
       W.group.add(g);
     }
 

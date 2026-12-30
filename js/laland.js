@@ -73,19 +73,21 @@ function laVertexColoursAsHere(g) { const a = g.attributes.color; if (!a) return
 // (a bush takes the light as one round thing, not leaf by leaf: half its leaves were black)
 function laLeafNormals(g) { g.computeBoundingBox(); const h = g.boundingBox.max.y, p = g.attributes.position, n = g.attributes.normal, v = new THREE.Vector3(); for (let i = 0; i < p.count; i++) { v.set(p.getX(i), Math.max(0.1 * h, p.getY(i) - h * 0.25) + h * 0.55, p.getZ(i)).normalize(); n.setXYZ(i, v.x, v.y, v.z); } }
 const LA_SCRUB_KIT = { file: 'assets/models/la-kit/scrub.glb', leaves: 'assets/textures/blender/la_scrub_leaves.webp', geo: null, map: null, loading: null };
-function laScrubLoad() {
-      const K = LA_SCRUB_KIT;
+// The boulevard's planters: agave, lavender, dusty miller and pittosporum, as LA plants its streets to live on little water
+// (assets/models/la-kit/garden.glb, tools/blender/nature/la_garden.py; the sprigs la_garden_leaves.py)
+const LA_GARDEN_KIT = { file: 'assets/models/la-kit/garden.glb', leaves: 'assets/textures/blender/la_garden_leaves.webp', geo: null, map: null, loading: null, own: /^agave/ };
+function laScrubLoad(K = LA_SCRUB_KIT) {
       if (K.loading) return K.loading;
       if (typeof window === 'undefined' || typeof THREE.GLTFLoader !== 'function') return (K.loading = Promise.resolve(null));
       // (the sprigs' picture: kept between visits, js/latrip.js throws away only what is LA's own)
       const pic = new Promise(done => { const t = K.map = new THREE.TextureLoader().load(K.leaves, () => done(), undefined, () => done()); t.anisotropy = 4; if (typeof keloPictureTexture === 'function') keloPictureTexture(t); });   // (in the material from the start: late, the brush is not there until it comes; taken only once it was there, a slow line left white cards for good)
       return (K.loading = new Promise(ok => { const done = r => pic.then(() => ok(r));
-        try { new THREE.GLTFLoader().load(K.file, g => { const geo = {}; g.scene.updateMatrixWorld(true); g.scene.traverse(o => { if (o.isMesh) { o.geometry.applyMatrix4(o.matrixWorld); laVertexColoursAsHere(o.geometry); const uv = o.geometry.attributes.uv; if (uv) for (let i = 0; i < uv.count; i++) uv.setY(i, 1 - uv.getY(i)); /* (a picture runs up here, a glTF's down) */ const name = o.name.replace(/[._]\d+$/, ''); if (name !== 'rock') laLeafNormals(o.geometry); geo[name] = o.geometry; } }); K.geo = geo; done(geo); }, undefined, () => { K.loading = null; done(null); }); } catch (e) { K.loading = null; done(null); }
+        try { new THREE.GLTFLoader().load(K.file, g => { const geo = {}; g.scene.updateMatrixWorld(true); g.scene.traverse(o => { if (o.isMesh) { o.geometry.applyMatrix4(o.matrixWorld); laVertexColoursAsHere(o.geometry); const uv = o.geometry.attributes.uv; if (uv) for (let i = 0; i < uv.count; i++) uv.setY(i, 1 - uv.getY(i)); /* (a picture runs up here, a glTF's down) */ const name = o.name.replace(/[._]\d+$/, ''); if (!(K.own || /^rock$/).test(name)) laLeafNormals(o.geometry); geo[name] = o.geometry; } }); K.geo = geo; done(geo); }, undefined, () => { K.loading = null; done(null); }); } catch (e) { K.loading = null; done(null); }
       }));
     }
-if (typeof laOnReady === 'function') laOnReady(() => { laScrubLoad(); });
+if (typeof laOnReady === 'function') laOnReady(() => { laScrubLoad(); laScrubLoad(LA_GARDEN_KIT); });
 // The kits in, or 12 s gone by (a slow line: the town is then built without them)
-function laKitsReady() { return Promise.race([Promise.all([laRoofKitLoad(), laPatioKitLoad(), laScrubLoad(), typeof laSetFrontsLoad === 'function' ? laSetFrontsLoad() : null]), new Promise(r => setTimeout(r, 12000))]); }
+function laKitsReady() { return Promise.race([Promise.all([laRoofKitLoad(), laPatioKitLoad(), laScrubLoad(), laScrubLoad(LA_GARDEN_KIT), typeof laSetFrontsLoad === 'function' ? laSetFrontsLoad() : null]), new Promise(r => setTimeout(r, 12000))]); }
 
 // (after the rain's own part, js/matterstate.js: what soaks the water up is dark, never a mirror)
 const LA_SOAKS = '#include <emissivemap_fragment>\n\troughnessFactor = max( roughnessFactor, 0.8 );';
@@ -145,17 +147,36 @@ function laSpread(W, g, im, { near, seen = Infinity, keep = false }) {
     }
 // How far off the whole plant is still drawn, in units
 const LA_SPREAD_NEAR = { sage: 100, buck: 90, oak: 140, palm: 130 };
-// list: { kind, x, z, s, a, y }
-function laScrubPlant(W, g, list) {
-      const K = LA_SCRUB_KIT.geo; if (!K) return;
-      if (W.plantLater) { list.forEach(p => W.plantLater.brush.push(p)); return; }
-      const mat = new THREE.MeshStandardMaterial({ vertexColors: true, map: LA_SCRUB_KIT.map, alphaTest: LA_SCRUB_KIT.map ? 0.36 : 0, roughness: 0.96, side: THREE.DoubleSide }), sets = new Map(), near = [];
+// Leaves on cards, their light and their rain
+function laLeafMaterial(map) {
+      const mat = new THREE.MeshStandardMaterial({ vertexColors: true, map, alphaTest: map ? 0.36 : 0, roughness: 0.96, side: THREE.DoubleSide });
       mat.onBeforeCompile = sh => { sh.fragmentShader = sh.fragmentShader.replace('#include <normal_fragment_begin>', '#include <normal_fragment_begin>\n\tnormal = normalize( vNormal ); nonPerturbedNormal = normal; // (both sides of a leaf alike)')
         .replace('#include <emissivemap_fragment>', LA_SOAKS)
         // (thin leaves let light through and pass it on among themselves: the side away from the sun is dimmer, never black)
         .replace('#include <lights_fragment_end>', '#include <lights_fragment_end>\n\treflectedLight.indirectDiffuse *= 1.35;'); };
       mat.customProgramCacheKey = () => 'la-scrub3';
       mat.userData.finish = 'leaf'; mat.userData.lookWeather = 'none (plants)';
+      return mat;
+    }
+// The planters' plants, all of a street in one drawing. list: { kind, x, y, z, s, a }; false where the kit did not come
+function laGardenPlants(g, list) {
+      const K = LA_GARDEN_KIT.geo; if (!K || !list.length || list.some(p => !K[p.kind])) return false;
+      const shapes = list.map(p => laPlainShape(K[p.kind])), count = q => (q.index ? q.index.count : q.attributes.position.count), total = shapes.reduce((t, q) => t + count(q), 0), size = { position: 3, normal: 3, uv: 2 };
+      const into = Object.fromEntries(Object.entries(size).map(([k, n]) => [k, new Float32Array(total * n)])), col = new Float32Array(total * 3), m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), v = new THREE.Vector3(), up = new THREE.Vector3(0, 1, 0), geo = new THREE.BufferGeometry(); let from = 0;
+      list.forEach((p, i) => {
+        const S = shapes[i], n = count(S), s = p.s * LA_U, C = S.attributes.color, ix = S.index, l = 0.9 + (p.a * 7 % 1) * 0.2; m4.compose(v.set(p.x, p.y, p.z), q.setFromAxisAngle(up, p.a), new THREE.Vector3(s, s, s)); laWriteShape(into, from, S, n, m4);
+        for (let k = 0; k < n; k++) { const c = ix ? ix.getX(k) : k; col[(from + k) * 3] = C.getX(c) * l; col[(from + k) * 3 + 1] = C.getY(c) * l; col[(from + k) * 3 + 2] = C.getZ(c) * l; }
+        from += n;
+      });
+      for (const k in into) geo.setAttribute(k, new THREE.BufferAttribute(into[k], size[k])); geo.setAttribute('color', new THREE.BufferAttribute(col, 3)); geo.computeBoundingSphere();
+      const mesh = new THREE.Mesh(geo, laLeafMaterial(LA_GARDEN_KIT.map)); mesh.name = 'la-garden'; mesh.castShadow = true; mesh.receiveShadow = false; mesh.layers.enable(LA_LAYER); mesh.raycast = () => {};
+      Object.assign(mesh.userData, { laKeep: true, solidPass: 'leaves over a planter\'s edge: they give way' }); g.add(mesh); return true;
+    }
+// list: { kind, x, z, s, a, y }
+function laScrubPlant(W, g, list) {
+      const K = LA_SCRUB_KIT.geo; if (!K) return;
+      if (W.plantLater) { list.forEach(p => W.plantLater.brush.push(p)); return; }
+      const mat = laLeafMaterial(LA_SCRUB_KIT.map), sets = new Map(), near = [];
       list.forEach(p => { if (!K[p.kind]) return; const w = LA_SCRUB_SQUARE[p.kind] || 1040, k = LA_SPREAD_NEAR[p.kind] ? p.kind : p.kind + Math.floor(p.x / w + 0.5) + ',' + Math.floor(p.z / w + 0.5);   /* (the town lies in the middle of one, not on the corner of four) */ if (!sets.has(k)) sets.set(k, []); sets.get(k).push(p); });
       const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), v = new THREE.Vector3(), sc = new THREE.Vector3(), up = new THREE.Vector3(0, 1, 0), tint = new THREE.Color();
       for (const ps of sets.values()) {

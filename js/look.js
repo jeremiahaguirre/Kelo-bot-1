@@ -871,19 +871,24 @@ const LOOK_KELO_U = { lookRimCol: { value: new THREE.Color(0, 0, 0) } };
 // Building finishes (js/materials.js finishMaterial: siding, brick, plaster, cladding, painted wood,
 // stone, concrete...) get the wear real walls have: darker and rougher splash and grime near the ground,
 // faint rain streaks running down, a little colour variation board to board. Shader only, all levels.
+// What is laid in boards or sheets varies by the board, with an edge between two; render, stone, brick and concrete have none:
+// there the shade drifts softly and the rain's marks have no straight sides (square patches stood on every shaded wall of LA).
+const LOOK_WEATHER_BOARDS = new Set(['siding', 'cladding', 'paintedwood', 'shingles', 'metalroof']);
+const LOOK_WEATHER_NOISE = 'float lookWHash( vec2 p ) { vec3 q = fract( p.xyx * 0.1031 ); q += dot( q, q.yzx + 33.33 ); return fract( ( q.x + q.y ) * q.z ); }\nfloat lookWNoise( vec2 p ) { vec2 i = floor( p ), f = fract( p ); f = f * f * ( 3.0 - 2.0 * f ); return mix( mix( lookWHash( i ), lookWHash( i + vec2( 1.0, 0.0 ) ), f.x ), mix( lookWHash( i + vec2( 0.0, 1.0 ) ), lookWHash( i + vec2( 1.0, 1.0 ) ), f.x ), f.y ); }\n';
 const LOOK_WEATHER_KEYS = new Set(['siding', 'brick', 'plaster', 'cladding', 'paintedwood', 'stone', 'riverstone', 'concrete', 'shingles', 'metalroof']);
 function lookWeatherMaterial(m, key) {
       if (!m || !m.isMeshStandardMaterial || m.userData.lookWeather || !LOOK_WEATHER_KEYS.has(key)) return;
       m.userData.lookWeather = true;
-      const prev = m.onBeforeCompile, W = LOOK.weather, roof = key === 'metalroof' || key === 'shingles';
+      const prev = m.onBeforeCompile, W = LOOK.weather, roof = key === 'metalroof' || key === 'shingles', soft = !LOOK_WEATHER_BOARDS.has(key);
       m.onBeforeCompile = function (shader, r) {
         if (prev && prev !== THREE.Material.prototype.onBeforeCompile) prev.call(this, shader, r);
         shader.vertexShader = 'varying vec3 vLookObj;\nvarying vec3 vLookW;\nvarying float vLookUp;\n' + shader.vertexShader.replace('#include <project_vertex>', '#include <project_vertex>\n\tvLookObj = transformed;\n\t\n#ifdef USE_BATCHING\n\tvLookW = ( modelMatrix * batchingMatrix * vec4( transformed, 1.0 ) ).xyz;\n#else\n\tvLookW = ( modelMatrix * vec4( transformed, 1.0 ) ).xyz;\n#endif\n\tvLookUp = abs( normalize( objectNormal ).y );');
-        shader.fragmentShader = 'varying vec3 vLookObj;\nvarying vec3 vLookW;\nvarying float vLookUp;\n' + shader.fragmentShader
+        shader.fragmentShader = 'varying vec3 vLookObj;\nvarying vec3 vLookW;\nvarying float vLookUp;\n' + (soft ? LOOK_WEATHER_NOISE : '') + shader.fragmentShader
           .replace('#include <color_fragment>', `#include <color_fragment>
 	{
-		float lh = fract( sin( dot( floor( vLookW.xz * 3.1 ) + floor( vLookW.y * 0.7 ), vec2( 12.9898, 78.233 ) ) ) * 43758.5453 );
-		float streak = fract( sin( floor( ( vLookW.x + vLookW.z ) * 9.0 ) * 91.7 ) * 4375.85 );
+		${soft ? `vec2 lw = vec2( mod( vLookW.x + vLookW.z, 4096.0 ), vLookW.y );
+		float lh = lookWNoise( lw * vec2( 0.55, 0.4 ) ), streak = lookWNoise( vec2( lw.x * 2.6, lw.y * 0.16 ) );` : `float lh = fract( sin( dot( floor( vLookW.xz * 3.1 ) + floor( vLookW.y * 0.7 ), vec2( 12.9898, 78.233 ) ) ) * 43758.5453 );
+		float streak = fract( sin( floor( ( vLookW.x + vLookW.z ) * 9.0 ) * 91.7 ) * 4375.85 );`}
 		${roof ? `diffuseColor.rgb *= 0.94 + 0.08 * lh;` : `
 		float grime = ( 1.0 - smoothstep( 0.0, ${W.grimeH.toFixed(2)}, vLookObj.y ) ) * ( 1.0 - smoothstep( 0.5, 0.8, vLookUp ) ); // walls, not floors
 		diffuseColor.rgb *= 1.0 - ${W.grime.toFixed(2)} * grime * ( 0.75 + 0.25 * lh );
@@ -896,7 +901,7 @@ function lookWeatherMaterial(m, key) {
       // (measured on the thing itself, or it knows a batch: js/twins.js)
       if (prev === THREE.Material.prototype.onBeforeCompile) m.userData.batchOwn = m.onBeforeCompile;
       const key0 = m.customProgramCacheKey;
-      m.customProgramCacheKey = function () { return (key0 ? key0.call(this) : '') + '|lookWeather' + (roof ? 'R' : 'W'); };
+      m.customProgramCacheKey = function () { return (key0 ? key0.call(this) : '') + '|lookWeather' + (roof ? 'R' : soft ? 'S' : 'W'); };
       m.needsUpdate = true;
     }
 // --- 6f2. Real photo-scanned surfaces (Poly Haven, CC0) for the building finishes (Medium, High) ----

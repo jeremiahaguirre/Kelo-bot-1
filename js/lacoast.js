@@ -161,27 +161,28 @@ function laBuildBeach(W) {
         g.add(t);
       };
       PP.towers.forEach(T => tower(T.f, T.py, T.num));
-      // surfboard racks near the beach access (off its links)
+      // surfboard racks near the beach access (off its links): real longboards (js/lahollywood.js laGarmentStock)
+      const boards = [];
       PP.racks.forEach(c => {
         const y = laGroundLocal(c.x, c.z);
-        [-1.1, 1.1].forEach(dz => laBox(g, 0.12, 1.8, 0.12, M.boardwalk, c.x, y + 0.9, c.z + dz));
-        laBox(g, 0.12, 0.12, 2.4, M.boardwalk, c.x, y + 1.5, c.z);
-        [0xf59e0b, 0x38bdf8, 0xef4444].forEach((col, k) => {
-          const b = new THREE.Mesh(new THREE.CapsuleGeometry(0.24, 2.2, 4, 8), new THREE.MeshStandardMaterial({ color: col, roughness: 0.4 }));
-          b.scale.z = 0.25; b.position.set(c.x + 0.15, y + 1.25, c.z - 0.65 + k * 0.65); b.rotation.z = -0.15; g.add(b);
-        });
+        // (a rail of timber at the height of his chest and one at his shins; the boards lean on it, noses up, a hand's breadth between)
+        [-1.6, 1.6].forEach(dz => laBox(g, 0.15, 2.0, 0.15, M.boardwalk, c.x, y + 0.9, c.z + dz));
+        [0.55, 1.75].forEach(h => laBox(g, 0.08, 0.15, 3.5, M.boardwalk, c.x + 0.1, y + h, c.z));
+        [0xf2b23e, 0x8fd0ea, 0xe8715f].forEach((color, k) => boards.push(laBoardUp(c.x + 0.42, y + 0.02, c.z - 1.05 + k * 1.05, Math.PI / 2, 0.12, color)));
       });
+      if (boards.length) laGarmentStock(g, boards);
       // shade cabanas and umbrellas dotted over the sand
       const cols = [0xef4444, 0x3b82f6, 0xfacc15, 0x22c55e, 0xf472b6];
       // (over the sand either side of the beach promenade, clear of the pier, the courts, the beach walk and its links
       // and the lines he walks down to the water: laBeachPropPlan)
+      const sand = laPatioSet(g, 'sand');
       PP.umbrellas.forEach(({ i, x, z }) => {
         const c = { x, z }, y = laGroundLocal(c.x, c.z);
-        laCyl(g, 0.06, 0.06, 3.8, M.white, c.x, y + 1.9, c.z, 6);
-        const cone = new THREE.Mesh(new THREE.ConeGeometry(2.2, 0.8, 10), new THREE.MeshStandardMaterial({ color: cols[i % cols.length], roughness: 0.7, side: THREE.DoubleSide }));
-        cone.position.set(c.x, y + 3.9, c.z); cone.castShadow = true; g.add(cone);
-        laBox(g, 1.4, 0.04, 2.8, new THREE.MeshStandardMaterial({ color: cols[(i + 2) % cols.length], roughness: 0.9 }), c.x + 1.5, y + 0.03, c.z, { shadow: false });
+        // (the parasol of the kit, its foot 25 cm in the sand, and a towel beside it)
+        sand.parasol(c.x, y - 0.4, c.z, cols[i % cols.length], i * 0.7);
+        sand.piece('towel', c.x + 1.5, y + 0.01, c.z, ((i * 37) % 9 - 4) * 0.03, { cloth: cols[(i + 2) % cols.length], stripe: 0xf3efe6 });
       });
+      sand.done();
       // the beach promenade along the sand (L-102) and its angled paths up to the promenade at the top: 3 m concrete
       // on the sand, following its fall
       const walkMat = laFloor('concrete', { size: null, color: 0xbdb5a5 });
@@ -255,18 +256,16 @@ function laStringLights(W, pts, h = 4.6, sag = 0.7) {
       const mat = new THREE.MeshStandardMaterial({ color: 0xfff1c2, emissive: 0xffd27a, emissiveIntensity: 1.2 });
       W.nightMats = W.nightMats || [];
       W.nightMats.push({ mat, on: 2.4, day: 0.6 });   // (at 3.2 every bulb was a ball of light as big as his head, BUG-754)
-      const im = new THREE.InstancedMesh(new THREE.SphereGeometry(laM(0.04), 8, 6), mat, bulbs.length);
-      const m4 = new THREE.Matrix4();
-      // the cable they hang from (they hung in the air one by one)
-      const cable = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.012, 0.012, 1, 4, 1, true).translate(0, 0.5, 0), laMaterials().steel, bulbs.length - 1), up = new THREE.Vector3(0, 1, 0), at = new THREE.Vector3(), to = new THREE.Vector3(), q = new THREE.Quaternion(), s = new THREE.Vector3();
-      for (let i = 1; i < bulbs.length; i++) { at.set(...bulbs[i - 1]); to.set(...bulbs[i]).sub(at); const l = to.length(); at.y += laM(0.04); q.setFromUnitVectors(up, l > 1e-4 ? to.divideScalar(l) : up); cable.setMatrixAt(i - 1, m4.compose(at, q, s.set(1, Math.max(l, 1e-4), 1))); }
-      cable.castShadow = false; cable.userData.noShadow = true; cable.name = 'la-string-cable'; W.group.add(cable);
-      bulbs.forEach(([x, y, z], i) => { m4.makeTranslation(x, y, z); im.setMatrixAt(i, m4); });
+      const bulb = laPatioSet(null, '').piece('bulb', 0, 0, 0).shapes().glow.geo, im = new THREE.InstancedMesh(bulb, mat, bulbs.length), m4 = new THREE.Matrix4();
+      im.name = 'la-string-bulbs'; im.castShadow = false; im.userData.noShadow = true;
+      bulbs.forEach(([x, y, z], i) => { m4.makeRotationY(i * 1.7).setPosition(x, y, z); im.setMatrixAt(i, m4); });
       W.group.add(im);
-      // the posts
-      const posts = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.06, 0.08, h + 0.4, 6).translate(0, (h + 0.4) / 2, 0), laMaterials().steel, pts.length);
-      pts.forEach((p, i) => { m4.makeTranslation(p.x, p.y || 0, p.z); posts.setMatrixAt(i, m4); });
-      W.group.add(posts);
+      // the cable they hang from by their sockets, and the posts: 60 mm steel tube on a base plate, all one drawing (js/lapatio.js)
+      const up = new THREE.Vector3(0, 1, 0), at = new THREE.Vector3(), to = new THREE.Vector3(), q = new THREE.Quaternion(), s = new THREE.Vector3(), S = laPatioSet(W.group, `string-${(W.stringSets = (W.stringSets || 0) + 1)}`);
+      const wire = 0.12;   // (the kit's 60 mm tube as a cable of 7 mm)
+      for (let i = 1; i < bulbs.length; i++) { at.set(...bulbs[i - 1]); to.set(...bulbs[i]).sub(at); const l = to.length(); if (l < 1e-3) continue; q.setFromUnitVectors(up, to.divideScalar(l)); S.pieces([['cable', new THREE.Matrix4().compose(at, q, s.set(LA_U * wire, l, LA_U * wire))], ['socket', new THREE.Matrix4().makeScale(LA_U, LA_U, LA_U).setPosition(at)]]); }
+      pts.forEach(p => { const H = (h + 0.1) / LA_U, T = (dy, k) => new THREE.Matrix4().makeScale(LA_U, LA_U * k, LA_U).setPosition(p.x, (p.y || 0) + dy * LA_U, p.z); S.pieces([['postbase', T(0, 1)], ['postshaft', T(0, H)], ['postcap', T(H, 1)]]); });
+      S.done();
     }
 
 // --- The pier ----------------------------------------------------------------------------------------------
@@ -1622,10 +1621,23 @@ function* laBuildBeachShops(W) {
 // Pacific Surf Co.: weathered wood siding, a sign board, fabric awnings, surfboards on the front
 const LA_SURF_HOLES = [{ x0: -9.5, x1: -4.0, y0: 1.2, y1: 5.0 }, { x0: -1.8, x1: 1.8, y0: 0, y1: 4.8 }, { x0: 4.0, x1: 9.5, y0: 1.2, y1: 5.0 }];   // (the front of Pacific Surf Co.: window, door, window)
 const laSurfBattens = (x, H) => { const h = LA_SURF_HOLES.find(o => x > o.x0 - 0.04 && x < o.x1 + 0.04); return h ? [[0, h.y0], [h.y1, H]].filter(([a, b]) => b > a) : [[0, H]]; };
+// A longboard standing up at (x, y, z), nose up, its deck looking along +z turned by ry, leaning back by `lean`
+function laBoardUp(x, y, z, ry, lean, color, leash = false) {
+      const M = new THREE.Matrix4().makeRotationY(ry).multiply(new THREE.Matrix4().makeRotationX(-lean)).multiply(new THREE.Matrix4().makeRotationFromEuler(new THREE.Euler(0, Math.PI / 2, Math.PI / 2, 'YXZ')));
+      return { kind: 'surfboard', id: 'show', color, rack: 'front', leash, m: M.setPosition(new THREE.Vector3(x, y + 1.37 * LA_U * Math.cos(lean), z).add(new THREE.Vector3(Math.sin(ry), 0, Math.cos(ry)).multiplyScalar(-1.37 * LA_U * Math.sin(lean)))).toArray() };
+    }
+// Its cladding: cedar boards the sea air has greyed, with their grain (they had the painted walls' stucco, nearly black in the shade)
+function laWeatheredWood() {
+      const m = new THREE.MeshStandardMaterial({ color: 0xa3937f, roughness: 0.88 });
+      if (graphics().normalDetail) { const up = (kind, colour) => { const t = new THREE.TextureLoader().load(`assets/textures/cc0/${LA_PBR.boardwalk[0]}_${kind}_1k.webp`); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.rotation = Math.PI / 2; t.anisotropy = 4; if (colour) keloPictureTexture(t); else t.colorSpace = THREE.NoColorSpace; return t; };   // (the deck's own picture, stood up: these boards run up the wall)
+        m.map = up('diff', true); m.normalMap = up('nor_gl', false); m.color.multiplyScalar(1 / 0.797); m.userData.laTile = LA_PBR.boardwalk[1]; m.userData.finish = 'paintedwood'; if (typeof lookWeatherMaterial === 'function') lookWeatherMaterial(m, 'paintedwood'); }
+      else finishMaterial(m, 'paintedwood');
+      return m;
+    }
 const LA_RENTAL_RY = Math.PI;   // (how the rental boards stand: their rail to the aisle)
 function laBeachSurf(W, fx, z, Wd, D) {
       const M = laMaterials(), H = 9.0;
-      const wood = new THREE.MeshStandardMaterial({ color: 0x8a7a68, roughness: 0.95 });
+      const wood = laWeatheredWood();
       const sh = laShopShell(W, { id: 'pacificSurf', name: 'Pacific Surf Co.', Wd, D, H, x: fx, z, ry: -Math.PI / 2, wall: wood, inner: new THREE.MeshStandardMaterial({ color: 0xf3ead8, roughness: 0.9 }) });
       const g = sh.g, f = new THREE.Group();
       laFrontWall(f, Wd, H, LA_SURF_HOLES.map((o, i) => ({ ...o, glass: i !== 1 })), wood);
@@ -1636,16 +1648,19 @@ function laBeachSurf(W, fx, z, Wd, D) {
       const sign = laPolSignNight(W, 'PACIFIC SURF CO.', 9.6, 1.4, { bg: '#b8683a', fg: '#fff7ed', on: 1.3, day: 0.1, family: 'Arial Black, Arial, sans-serif' }); sign.position.set(0, 7.0, 0.08); f.add(sign);
       [-2.6, 2.6].forEach(sx => laPolSconce(W, f, sx, 3.8, 0.05));
       const shades = laPatioSet(g, 'surf'); [-6.8, 0, 6.8].forEach(x => shades.awning(x, 6.05, 0.05, 0, 5.2, 1.5, 1.2, [0xe9dfc6])); shades.done();
-      [[0xf59e0b, -0.65], [0x38bdf8, 0.65]].forEach(([c, o], k) => { const b = new THREE.Mesh(new THREE.CapsuleGeometry(0.42, 3.6, 4, 10), new THREE.MeshStandardMaterial({ color: c, roughness: 0.4 })); b.scale.z = 0.25; b.position.set(-10.2, 2.7 + o, 0.4); b.rotation.z = 0.08; f.add(b); });
-      // (A-106) the surfboard display: three longboards (2.7 m) lying on brackets in front of the left window
-      [[0xf59e0b, 1.5], [0xfbbf24, 2.6], [0x7dd3fc, 3.7]].forEach(([c, y]) => {
-        const b = new THREE.Mesh(new THREE.CapsuleGeometry(0.4, 4.32 - 0.8, 4, 12), new THREE.MeshStandardMaterial({ color: c, roughness: 0.35 }));
-        b.rotation.z = Math.PI / 2; b.scale.z = 0.22; b.position.set(-6.75, y, 0.45); f.add(b);
-        [-8.4, -5.1].forEach(x => laBox(f, 0.12, 0.1, 0.5, M.steel, x, y - 0.12, 0.3, { shadow: false }));
+      // real goods out front too (laGarmentStock): two longboards leaning on the wall, their leashes on their tails
+      const out = [[-10.9, 0xf2b23e], [-10.05, 0x8fd0ea]].map(([x, c]) => laBoardUp(x, LA_CURB + 0.01, 0.62, 0, 0.09, c, true));
+      // (A-106) the surfboard display: three longboards (2.7 m) lying on the arms of a rack before the left window, decks out
+      [-8.3, -5.2].forEach(x => { laBox(f, 0.1, 4.5, 0.1, M.roofGalv, x, 2.25, 0.22); laBox(f, 0.36, 0.04, 0.7, M.roofGalv, x, LA_CURB + 0.02, 0.36, { shadow: false }); });
+      [[0xf2b23e, 1.5], [0xf4ead2, 2.6], [0x8fd0ea, 3.7]].forEach(([color, y]) => {
+        out.push({ kind: 'surfboard', id: 'ps-show', color, rack: 'front', m: new THREE.Matrix4().makeRotationX(Math.PI / 2 - 0.12).setPosition(-6.75, y, 0.3).toArray() });
+        [-8.3, -5.2].forEach(x => { laBox(f, 0.06, 0.06, 0.56, M.roofGalv, x, y - 0.5, 0.5, { shadow: false }); laBox(f, 0.06, 0.16, 0.06, M.roofGalv, x, y - 0.42, 0.76, { shadow: false }); });
       });
-      // outdoor apparel: a rail of tees on two posts right of the door
-      [4.4, 9.4].forEach(x => laBox(f, 0.08, 2.6, 0.08, M.steel, x, 1.3, 1.6, { shadow: false }));
-      laClothesRun(f, 4.4, 1.6, 9.4, 1.6, 2.6, [0x38bdf8, 0xf97316, 0xffffff, 0x22c55e, 0xfacc15].map(c => new THREE.MeshStandardMaterial({ color: c, roughness: 0.9 })));
+      // outdoor apparel: tees on hangers on a rail right of the door, each a little turned as hands left them
+      [4.4, 9.4].forEach(x => { laCyl(f, 0.03, 0.03, 2.5, M.roofGalv, x, 1.25 + LA_CURB / 2, 1.6, 10); laBox(f, 0.08, 0.05, 0.9, M.roofGalv, x, LA_CURB + 0.03, 1.6, { shadow: false }); });
+      laBox(f, 5.06, 0.045, 0.045, M.roofGalv, 6.9, 2.52, 1.6, { shadow: false });
+      for (let i = 0; i < 26; i++) out.push({ kind: 'tee', id: 'ps-show', color: [0x4a90b8, 0xe07b43, 0xf1eee6, 0x4f8f6a, 0xe3bd4f, 0x2f3d52][Math.floor(i / 3) % 6], x: 4.68 + i * 0.178 + ((i * 7) % 5) * 0.012, y: 2.535, z: 1.6, ry: Math.PI / 2 + (((i * 13) % 11) - 5) * 0.045, rack: 'rail' });
+      laGarmentStock(f, out);
       // the shaka emblems either side of the sign
       const shaka = laShakaTexture(), shakaMat = new THREE.MeshStandardMaterial({ map: shaka, transparent: true, roughness: 0.7 });
       [-7.6, 7.6].forEach(x => { const e = new THREE.Mesh(new THREE.CircleGeometry(1.1, 32), shakaMat); e.position.set(x, 7.0, 0.1); f.add(e); });

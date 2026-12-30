@@ -1480,7 +1480,8 @@ async function laCupAndSpoon(tb) {
       };
       wood.forEach(o => { o.visible = false; }); setKeloReach(reach, 10 * 60000, { held: true }); laWorld.ticks.push(lay);
       const sip = k => { left = 1 - k; ice.forEach(([o, s]) => { o.scale.y = s * (1 - 0.6 * k); }); };
-      const clear = next => { clearKeloReach(reach); if (next) setKeloReach(next, 20 * 60000, { held: true }); const i = laWorld ? laWorld.ticks.indexOf(lay) : -1; if (i >= 0) laWorld.ticks.splice(i, 1); if (spoon.parent) spoon.parent.remove(spoon); [stick, blade, dab].forEach(o => o.geometry.dispose()); mat.dispose(); dab.material.dispose(); wood.forEach(o => { o.visible = true; }); if (cup.parent && cup !== carriedObject) keloHandoffStow(cup); };
+      // (eaten: the empty cup up from the table into his hands again, and into his pack once he is up, js/latrip.js laPackRest. It shrank away on the table)
+      const clear = async next => { clearKeloReach(reach); const i = laWorld ? laWorld.ticks.indexOf(lay) : -1; if (i >= 0) laWorld.ticks.splice(i, 1); if (spoon.parent) spoon.parent.remove(spoon); [stick, blade, dab].forEach(o => o.geometry.dispose()); mat.dispose(); dab.material.dispose(); wood.forEach(o => { o.visible = true; }); if (cup.parent && !carriedObject && !laTrip.abort) { setCarriedObject(cup, 0, { lies: true }); await keloHandoffSettled(); } else if (cup.parent && cup !== carriedObject) keloHandoffStow(cup); if (next) setKeloReach(next, 20 * 60000, { held: true }); };
       return { sip, clear };
     }
 // Pier Lemonade Stand: fresh-squeezed lemonade for hydration + happiness
@@ -1706,7 +1707,7 @@ async function laEatIceCream(W) {
       const seat = await laTableSeat(laChairAt(tb, 0));
       const cup = it.id === 'bi-mint' ? await laCupAndSpoon(tb) : null;
       state.speechBubble = 'Cold! Sweet! Perfect.';
-      try { await laEatIt(it.name, { seated: true, table: seat, drink: it.id === 'bi-float', key: 'la.snack', t0, cup, lines: ['Before it melts…', it.id === 'bi-mint' ? 'Mm, mint.' : it.id === 'bi-float' ? 'Fizzy!' : 'Mm, strawberry.'], done: () => laEatTreat(it) }); } finally { if (cup) cup.clear(seat.reach); }
+      try { await laEatIt(it.name, { seated: true, table: seat, drink: it.id === 'bi-float', key: 'la.snack', t0, cup, lines: ['Before it melts…', it.id === 'bi-mint' ? 'Mm, mint.' : it.id === 'bi-float' ? 'Fizzy!' : 'Mm, strawberry.'], done: () => laEatTreat(it) }); } finally { if (cup) await cup.clear(seat.reach); }
       await seat.up();
       // back the way he came (round the chair), to the shop's door on the walk
       await laWalkLocal([P(-3.6, 2.0), P(0, 3.6)]);

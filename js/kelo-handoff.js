@@ -328,6 +328,7 @@ function keloHandoffFrame(dt) {
       const seat = !H.up && !H.down && !H.release && Y && keloGroup && Y.parent === keloGroup && cur && cur.A.grp === 'seat' && cur.phase !== 'loop' && keloHandoffWide(Y);
       H.seatW = Math.max(0, Math.min(1, (H.seatW || 0) + (seat ? dt / 0.12 : -dt / 0.3)));
       if (H.seatW > 0 && !H.up && !H.down && !H.release && Y && Y.parent === keloGroup && keloHandoffWide(Y)) { const w = _hoReach.w; keloHandoffSides(Y, 0.1, 1); _hoReach.w = Math.max(w, smoothstep(H.seatW)); }
+      keloHandoffKeep(Y, dt);
       if (H.pack && !H.up && !H.down) keloHandoffPackFrame(H.pack, dt); else if (H.pack) { if (!H.pack.gone) keloHandoffDispose(H.pack.obj); H.pack = null; }
       if (H.down) keloHandoffDownFrame(H.down, dt);
       if (H.release && !H.up && (!H.down || H.down.rest)) {
@@ -412,6 +413,23 @@ function keloHandoffUpFrame(U, dt) {
       if (U.k >= 1) { H.up = null; H.after = wide ? { obj, t: 0 } : null; }
     }
 
+// Carried between both palms and narrower than his hands hang apart (a sheet of paper, a box of cake): they stay on its sides as long as he stands or walks with
+// it. They let go of it 0.6 s after he had it, and it hung in the air 5 to 7 cm from either. Where they are is kept in his own frame from the moment he
+// has it, not read off the thing (it hangs between his palms: the two would drift off together). Whatever else asks for a hand goes first
+const KELO_KEEP = { wide: 0.62, on: 0.25, off: 0.3 };
+function keloHandoffKeep(obj, dt) {
+      const H = keloHand, K = H.keep || (H.keep = { obj: null, w: 0, l: new THREE.Vector3(), r: new THREE.Vector3() });
+      const has = obj && keloGroup && obj.parent === keloGroup && !H.up && !H.down && !H.release && !H.pack && keloHandoffWide(obj);
+      if (!has) { K.obj = null; K.w = 0; return; }
+      if (K.obj !== obj) {
+        const u = keloHandoffMeasure(obj); K.obj = obj; K.w = 0; K.fits = u.hoW < KELO_KEEP.wide && !(obj.userData.fist || obj.userData.pushTool);
+        if (K.fits) { const w = _hoReach.w; keloHandoffSides(obj, 0.1, 1); _hoReach.w = w; keloGroup.updateMatrixWorld(true); keloGroup.worldToLocal(K.l.copy(_hoL)); keloGroup.worldToLocal(K.r.copy(_hoR)); }
+      }
+      const on = K.fits && !state.riding && keloAnim.mode !== 'dig' && keloAnim.mode !== 'weld' && !(keloClip && keloClip.cur) && !(keloReach && keloReach.fn);
+      K.w = Math.max(0, Math.min(1, K.w + (on ? dt / KELO_KEEP.on : -dt / KELO_KEEP.off)));
+      const w = smoothstep(K.w); if (w <= 0.001 || w <= _hoReach.w) return;
+      keloGroup.localToWorld(_hoL.copy(K.l)); keloGroup.localToWorld(_hoR.copy(K.r)); _hoReach.l = _hoL; _hoReach.r = _hoR; _hoReach.w = w;
+    }
 // Something held between both palms (not in one fist, by a loop or by handles of its own)
 function keloHandoffWide(obj) {
       const u = obj.userData;

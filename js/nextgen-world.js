@@ -271,8 +271,8 @@ function butterflyPicture() {
       [-0.6, 0.6].forEach(z => { box(1.0, 0.25, 1.0, seat, -0.6, 1.45, z); box(0.25, 0.9, 1.0, seat, -1.15, 1.8, z); });
       box(7.3, 0.12, 2.9, trim, 0, 0.6, 0);             // bumpers and sill trim
       [[2.4, 1.3], [2.4, -1.3], [-2.4, 1.3], [-2.4, -1.3]].forEach(([x, z]) => { const w = new THREE.Mesh(new THREE.CylinderGeometry(0.55, 0.55, 0.4, 14).rotateX(Math.PI / 2), tyre); w.position.set(x, 0.55, z); laConvertible.add(w); });
-      laConvertible.position.set(Fr.x0 + 25, curb + 0.07, Fr.z0 + 6);
-      laConvertible.rotation.y = 0.5;
+      laConvertible.position.set(Fr.x0 + 8.0, curb + 0.0, Fr.z0 + 7.6);
+      laConvertible.rotation.y = 0.35;
       laConvertible.visible = false;
       W.group.add(laConvertible);
       if (typeof laOnLayers === 'function') laOnLayers(laConvertible);

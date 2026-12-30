@@ -1,17 +1,14 @@
 // Kelo-bot-1 — js/lamotors.js
-// Pacific Motors, the vehicle dealer (sheets C-101 site plan and A-102 floor plan). On the whole-map
-// sheet C-102 it is south of Ocean Avenue, with the park to the west and the LA Station corridor to the
-// east, so C-101 is laid out mirrored north-south: the showroom, offices and service reception face
-// Ocean Avenue; the five-bay service workshop (four lifts, bay 5 wash/alignment) is behind them with its
-// roll-up doors to the south; the main inventory lot fills the back; the car-carrier delivery area is in
-// the south-east corner with the wash bay; customer parking on the west side.
-// He can look round, sit in a showroom car, and buy a vehicle (only kinds his home has: a pickup truck,
-// an e-bike, an electric scooter). It comes home with him.
+// Pacific Motors, the vehicle dealer, after sheets C-101 (the site) and A-102 (the rooms). On the whole-map sheet C-102 it is south of Ocean Avenue, with the
+// park to the west and the LA Station corridor to the east, so C-101 is laid out mirrored north to south: showroom, offices and service reception face Ocean
+// Avenue, the five-bay workshop and the parts department are behind them, then the drive, the fenced car lot, the delivery yard, the equipment yard, the wash bay
+// and the staff's parking. The building and what stands on the lot are models (tools/blender/la-motors); sizes and choices: .claude/plans/la-motors.md.
+// He can look round, have a coffee in the lounge, and buy a vehicle (only kinds his home has: a pickup truck, an e-bike, an electric scooter). It comes home with him.
 
 // Lot-local frame: x from the lot's west edge (0) east, z from the Ocean Avenue edge (0) south
 function laMotorsFrame(W) {
       const L = laLot('motors');
-      return { L, x0: L.x0, z0: L.z0, w: L.w, d: laSheet(0, 1490).z - L.z0 };
+      return { L, x0: L.x0, z0: L.z0, w: L.w, d: L.d };   // (d: the 300 ft of C-101, js/lacity.js LA_LOTS)
     }
 
 // Real car sizes at LA_U 1.6 units a metre (x ahead, y up, z to the right; the middle of the car at 0).
@@ -624,236 +621,125 @@ function laParkedCars(W, spots, group) {
       });
     }
 
+// The plan, metres in the lot's frame (the same numbers as tools/blender/la-motors/plan.py, which writes plan.json for the test). K: a pixel of sheet A-102, whose
+// 75'-0" workshop is 765 of them; the building's walls by their pixels. C-101 is laid out mirrored north to south.
+const LA_MOTORS = (() => {
+      const K = 22.86 / 765, X = p => 9 + (p - 150) * K, Z = p => 1.5 + (1862 - p) * K, STALL = 2.743, DEEP = 5.486, h = DEEP / 2, D = 91.44, W = 78.525;
+      const P = {
+        K, X, Z, STALL, DEEP, W, D, H: 4.7, HS: 5.5, west: X(150), shop: X(320), off: X(690), serv: X(1085), east: X(1385), front: Z(1862), ofront: Z(1805), rear: Z(1080), mid: Z(1450), parts: Z(1577),
+        door: X(474), mids: [418, 555, 692, 829, 970].map(X), bayZ: 20.6, raised: [1.45, 0.1, 0.1, 1.0],
+        lot: { x0: 1.2, x1: 50.9, x2: 56.4, z0: 32.2, z1: 90 }, rows: [14.005, 32.295], rz: 46.9, rn: 10, cap: 1.4, angled: [[4.6, 85.3, 0.55], [9.6, 86.9, 1.15]],
+        // the showroom's four: middle x, z, turned, colour, pickup; the red one is his favourite
+        show: [[X(387), 4.45, Math.PI / 2, 0x3f6f9f], [X(387), 10.95, Math.PI / 2, 0xc4c8cb], [12, 4.35, -0.89, 0xb91c1c], [11.9, 10.75, 0.89, 0x1d3f7a, true]],
+        stand: [10.15, 7.7], display: [[5.0, 9.4, 0.5, 0xd9a514]], open: [4.7, 5.0, 2.7], carrier: [63.4, 39.5],
+        lamps: [[19.491, 46.2], [37.781, 46.2], [19.491, 75.03], [37.781, 75.03], [0.6, 62], [76.4, 48], [60, 22.6], [76.4, 70]]
+      };
+      const row = (n, f) => Array.from({ length: n }, (_, i) => f(i)), S = P.stalls = [];
+      S.push(...row(15, i => ['new', 1.2 + h, 40 + (i + 0.5) * STALL, 'x', +![1, 9].includes(i)]), ...row(14, i => ['new', 14.5 + (i + 0.5) * STALL, 89.9 - h, 'z', +![1, 2, 3, 4].includes(i)]), ...row(12, i => ['new', 15.5 + (i + 0.5) * STALL, 32.4 + h, 'z', 1]));
+      P.rows.forEach(x => [0, 1].forEach(j => S.push(...row(P.rn, i => ['new', x + (j + 0.5) * DEEP, P.rz + (i + 0.5) * STALL, 'x', 1]))));
+      S.push(['access', 1.2 + h, 18.0115, 'x', 0], ...row(2, i => ['visit', 1.2 + h, 19.383 + (i + 0.5) * STALL, 'x', i]), ['access', 51.7715, 2 + h, 'z', 0], ...row(7, i => ['visit', 53.143 + (i + 0.5) * STALL, 2 + h, 'z', +[1, 2, 5, 6].includes(i)]), ...row(8, i => ['visit', 50.4 + (i + 0.5) * STALL, 14.8 + h, 'z', +[0, 2, 3, 6].includes(i)]));
+      S.push(...row(3, i => ['yard', 75.5 - h, 66 + (i + 0.5) * STALL, 'x', 1]), ...row(3, i => ['staff', 66 + (i + 0.5) * STALL, 90 - h, 'z', +(i !== 1)]));
+      const zc = P.rz + P.rn * STALL;
+      P.green = [[0, 1, 13.9, 24.6], [0, 1, 32.6, D], [1, 56.4, 90.2, D], [75.7, W, 32.6, D], [65, 75.7, 90.2, D], [47.9, W, 0, 1.6], [47.9, 71.6, 20.7, 24.6], [51.3, 56.2, 73.4, 84], [1.3, 6.9, 32.5, 38.4], [13.4, 15.3, 32.5, 37.9], [48.6, 50.7, 32.5, 37.9], ...P.rows.flatMap(x => [[x, x + 2 * DEEP, P.rz - P.cap, P.rz], [x, x + 2 * DEEP, zc, zc + P.cap]])];
+      P.shrubs = [...row(19, i => [77.1, 33.8 + i * 3.05, 1 + 0.45 * (i * 7 % 3) / 2]), ...row(4, i => [0.5, 15 + i * 3.1, 0.55]), ...row(12, i => [0.5, 34 + i * 4.7, 0.5]), ...row(5, i => [66.4 + i * 2.2, 90.8, 0.6]), ...row(3, i => [2.6 + i * 1.7, 34.6 + i % 2 * 1.6, 0.8]), ...row(5, i => [53 + i % 2 * 1.7, 74.8 + i * 1.7, 0.95]), ...row(9, i => [49.5 + i * 2.6, 22.6, 0.75]),
+        ...row(12, i => [49.6 + i * 2.35, 0.8, 0.5]), ...row(10, i => [6 + i * 5, 90.8, 0.5]), [14.3, 34.6, 0.6], [49.6, 34.6, 0.6], ...P.rows.flatMap(x => row(4, i => i).flatMap(i => [[x + 1.3 + i * 2.8, P.rz - P.cap / 2, 0.5], [x + 1.3 + i * 2.8, zc + P.cap / 2, 0.5]]))];
+      return P;
+    })();
+// The paint of the cars on the lot. White is a car's white in the sun (about 0.6 of the light, est.): as white as paper it burnt out from above
+const LA_LOT_PAINT = [0xc2c5c7, 0x15181d, 0x8b9197, 0x1f4a94, 0x9c1f1f, 0x5d646b, 0xaeb3b8, 0x0d4f3a, 0x33383f, 0xb9b3a4];
+const LA_MOTORS_FILES = ['../la-motors/building.glb', '../la-motors/site.glb'];
+
+// Rows of parked cars: two draws for each part of the lot, however many stand there (the paint, by the copy's own colour, and all the rest with the wheels), each
+// by the plainest shape its nearest car allows (laRowDots). zones: [[{ x, z, r }]] in the group's units
+function laCarRows(zones, group, y) {
+      const S = LA_CAR_SPECS.sedan, up = new THREE.Vector3(0, 1, 0), m = new THREE.Matrix4(), q = new THREE.Quaternion(), v = new THREE.Vector3(), one = new THREE.Vector3(1, 1, 1), c = new THREE.Color();
+      const box = new THREE.BoxGeometry(S.L, S.belt - S.cl - 0.08, S.W).translate(0, (S.belt + S.cl + 0.08) / 2, 0), top = new THREE.BoxGeometry(S.bonnetX - S.bootX - 0.2, S.roof - S.belt, S.W - 0.2).translate((S.bonnetX + S.bootX) / 2, (S.belt + S.roof) / 2, 0);
+      const paint = laCarPaint(0xffffff), dark = new THREE.MeshStandardMaterial({ color: 0x1d2a36, roughness: 0.1, metalness: 0.4 }), bodies = [], rests = []; let n = 0;
+      zones.forEach(list => {
+        if (!list.length) return;
+        const pair = [new THREE.InstancedMesh(box, paint, list.length), new THREE.InstancedMesh(top, dark, list.length)];
+        list.forEach((s, i) => { m.compose(v.set(s.x, y, s.z), q.setFromAxisAngle(up, s.r), one); pair.forEach(o => o.setMatrixAt(i, m)); pair[0].setColorAt(i, c.set(LA_LOT_PAINT[(n * 7 + (n / 10 | 0) * 3) % LA_LOT_PAINT.length])); n++; });
+        pair.forEach(o => { o.instanceMatrix.needsUpdate = true; o.computeBoundingSphere(); o.computeBoundingBox(); o.castShadow = o.receiveShadow = true; o.userData.laKeep = true; group.add(o); });
+        bodies.push(pair[0]); rests.push(pair[1]);
+      });
+      laLoadVehicleGlb('parked-sedan.glb').then(root => {
+        if (!root || !bodies.length || !laIsLive(bodies[0])) return;
+        const body = laGlbNodeToSingleGeo(root, 'Body', LA_U), rest = laParkedRest(root); if (!body || !rest) return;
+        const mat = laRestMaterial(null); mat.shadowSide = paint.shadowSide = THREE.DoubleSide;
+        const put = (list, geo) => list.forEach(o => { o.geometry = geo; o.computeBoundingSphere(); o.computeBoundingBox(); o.userData.blenderModel = 'parked-sedan.glb'; o.onBeforeRender = vehicleDrawBefore; o.onAfterRender = vehicleDrawAfter; o.onBeforeShadow = laRowShadowBefore; o.onAfterShadow = laRowShadowAfter; });
+        put(bodies, body); put(rests, rest); rests.forEach(o => { o.material = mat; }); box.dispose(); top.dispose(); dark.dispose();
+      });
+      return bodies.concat(rests);
+    }
+// The parked sedan's glass, trim and its four wheels as one shape, with its plainer lists of faces
+function laParkedRest(root) {
+      const S = LA_CAR_SPECS.sedan, cab = laGlbNodeToSingleGeo(root, 'Cabin', LA_U), wheel = laGlbNodeToSingleGeo(root, 'Wheel', LA_U); if (!cab || !wheel) return null;
+      const w = S.W / 2 - 0.26, P = [{ g: cab, L: vehicleLists.get(cab) }, ...[[1, -1], [1, 1], [-1, -1], [-1, 1]].map(([a, b]) => { const g = wheel.clone(); if (b < 0) g.rotateY(Math.PI); g.translate(a * S.ax, S.R, b * w); return { g, L: vehicleLists.get(wheel) }; })];
+      const out = new THREE.BufferGeometry(), at = []; let n = 0; P.forEach(p => { at.push(n); n += p.g.attributes.position.count; });
+      for (const [k, size] of [['position', 3], ['normal', 3], ['color', 3], ['laMade', 4]]) { const a = new Float32Array(n * size); P.forEach((p, i) => a.set(p.g.attributes[k].array, at[i] * size)); out.setAttribute(k, new THREE.BufferAttribute(a, size)); }
+      const lists = [0, 1, 2, 3, 4].map(k => { const all = P.flatMap((p, i) => Array.from(p.L.picture[k].array, v => v + at[i])); return new THREE.BufferAttribute(n < 65535 ? new Uint16Array(all) : new Uint32Array(all), 1); });
+      out.setIndex(lists[0]); out.computeBoundingSphere(); out.computeBoundingBox(); vehicleLists.set(out, { ...P[0].L, near: lists[0], far: lists.slice(2), picture: lists });
+      P.forEach(p => p.g.dispose()); wheel.dispose(); return out;
+    }
+
 function* laBuildMotors(W) {
-      const M = laMaterials(), Fr = laMotorsFrame(W), g = new THREE.Group();
-      g.name = 'la-motors';
-      g.position.set(Fr.x0, 0, Fr.z0);
-      const w = Fr.w, d = Fr.d;
-      const glass = new THREE.MeshStandardMaterial({ color: 0x9cc3dc, roughness: 0.05, metalness: 0.3, transparent: true, opacity: 0.32, depthWrite: false, side: THREE.DoubleSide });
-      const white = new THREE.MeshStandardMaterial({ color: 0xf4f5f7, roughness: 0.5 }), blue = new THREE.MeshStandardMaterial({ color: 0x1e4f8a, roughness: 0.45, metalness: 0.2 });
-      const pink = new THREE.MeshStandardMaterial({ color: 0xe9c7b8, roughness: 0.8 }), epoxy = new THREE.MeshStandardMaterial({ color: 0x9aa4ad, roughness: 0.35 });
-      const F = LA_CURB + 0.06;
+      const M = laMaterials(), Fr = laMotorsFrame(W), P = LA_MOTORS, U = LA_U, g = new THREE.Group(), F = LA_CURB + 0.06, A = 0.1;
+      g.name = 'la-motors'; g.position.set(Fr.x0, 0, Fr.z0);
+      // (a flat piece x0..x1, z0..z1 in metres, its top at y)
+      const slab = (x0, x1, z0, z1, y, mat, into = g) => laBox(into, (x1 - x0) * U, y, (z1 - z0) * U, mat, (x0 + x1) / 2 * U, y / 2, (z0 + z1) / 2 * U, { shadow: false });
+      const at = (x, z) => [Fr.x0 + x * U, Fr.z0 + z * U];
       yield;
-      // site paving and the fence round the inventory lot
-      laBox(g, w, 0.1, d, M.asphalt, w / 2, 0.05, d / 2, { shadow: false });
-      laBox(g, 32, 0.12, 28, laFloor('paving', { color: 0xc8aa9c }, Fr.x0, Fr.z0 + 1), 16, 0.07, 15, { shadow: false });
-      const fence = new THREE.MeshStandardMaterial({ color: 0x4b5563, roughness: 0.6, metalness: 0.5 });
-      [[2, 58, 102, 58], [2, 58, 2, d - 0.5], [2, d - 0.5, 102, d - 0.5], [102, 58, 102, d - 0.5]].forEach(([ax, az, bx, bz]) => { const l = Math.hypot(bx - ax, bz - az); laBox(g, ax === bx ? 0.08 : l, 3.2, ax === bx ? l : 0.08, fence, (ax + bx) / 2, 1.6, (az + bz) / 2, { shadow: false }); });
+      // the ground: asphalt, the pink forecourt with its palms, the delivery yard's pale concrete, walks beside the building, green beds and islands
+      slab(0, P.W, 0, P.D, A, M.asphalt); slab(0.02, P.west + 0.3, 0.02, P.mid, A + 0.03, laFloor('paving', { color: 0xc8aa9c }, ...at(0, 0)));
+      slab(51.2, 75.5, 32.3, 63.6, A + 0.02, laFloor('concrete', { size: [4, 4], color: 0xb9b2a2 }, ...at(51.2, 32.3))); slab(P.east - 0.1, 47.8, 0.02, 24.6, A + 0.06, laFloor('paving', {}, ...at(P.east, 0))); slab(P.west, P.east, 0.02, P.ofront + 0.1, A + 0.05, laFloor('paving', {}, ...at(P.west, 0)));
+      P.green.forEach(([x0, x1, z0, z1]) => slab(x0 + 0.14, x1 - 0.14, z0 + 0.14, z1 - 0.14, A + 0.09 * U, M.grass));
       yield;
-      // The building: showroom (glass, west), sales and admin offices, service reception (east); the
-      // service workshop behind
-      const B = { x0: 30, x1: 112, z0: 3, z1: 28 }, S = { x0: 8, x1: 112, z0: 28, z1: 54 }, H = 7.5, HS = 8.8;
+      // the building's floors, walkable; under its walls a foot of concrete
+      slab(P.west - 0.1, P.off + 0.1, P.front - 0.1, P.mid, F - 0.02, M.concrete); slab(P.off, P.east + 0.1, P.ofront - 0.1, P.mid, F - 0.02, M.concrete); slab(P.shop - 0.1, P.east + 0.1, P.mid, P.rear + 0.1, F - 0.02, M.concrete);
+      const tile = laFloor('porcelain', { size: [0.6, 0.6], color: 0xdedfe0 }, ...at(P.west, P.front)), shop = laFloor('shopfloor', { color: 0x98a1a8, contrast: 0.6, rough: 0.34 }, ...at(P.shop, P.mid));
+      slab(P.west + 0.05, P.off, P.front + 0.05, P.mid, F, tile); slab(P.off, P.serv, P.ofront, P.mid, F, tile); slab(P.serv, P.east, P.ofront, P.parts, F, laFloor('porcelain', { size: [0.3, 0.3], color: 0xd9b9ab }, ...at(P.serv, P.ofront)));
+      slab(P.shop, P.serv, P.mid, P.rear, F, shop); slab(P.serv, P.east, P.parts, P.rear, F, shop);
+      [[P.west, P.off, P.front, P.mid], [P.off, P.east, P.ofront, P.mid]].forEach(([x0, x1, z0, z1]) => laBox(W.floors, (x1 - x0) * U - 0.4, 0.1, (z1 - z0) * U - 0.4, M.proxy, Fr.x0 + (x0 + x1) / 2 * U, F - 0.05, Fr.z0 + (z0 + z1) / 2 * U, { shadow: false }));
       yield;
-      // floors (walkable)
-      laBox(g, B.x1 - B.x0, F, B.z1 - B.z0, laFloor('porcelain', { size: [0.8, 0.8], color: 0xdedfe0 }, Fr.x0 + B.x0, Fr.z0 + B.z0), (B.x0 + B.x1) / 2, F / 2, (B.z0 + B.z1) / 2, { shadow: false });
-      laBox(g, S.x1 - S.x0, F, S.z1 - S.z0, laFloor('shopfloor', { color: 0x98a1a8, contrast: 0.6, rough: 0.34 }, Fr.x0 + S.x0, Fr.z0 + S.z0), (S.x0 + S.x1) / 2, F / 2, (S.z0 + S.z1) / 2, { shadow: false });
-      laBox(W.floors, B.x1 - B.x0 - 0.6, 0.1, B.z1 - B.z0 - 0.6, M.proxy, Fr.x0 + (B.x0 + B.x1) / 2, F - 0.05, Fr.z0 + (B.z0 + B.z1) / 2, { shadow: false });
+      // plain walls and roofs until the building has come (laMotorsTick), and for good where it cannot be fetched
+      const plain = new THREE.Group(), white = new THREE.MeshStandardMaterial({ color: 0xe9e8e3, roughness: 0.8 }), pane = new THREE.MeshStandardMaterial({ color: 0x9cc3dc, roughness: 0.05, metalness: 0.3, transparent: true, opacity: 0.32, depthWrite: false, side: THREE.DoubleSide }), blue = new THREE.MeshStandardMaterial({ color: 0x1e4f8a, roughness: 0.45, metalness: 0.2 });
+      const wall = (x0, x1, z0, z1, h, mat = white, y = 0) => laBox(plain, Math.max(0.2, x1 - x0) * U, (h - y) * U, Math.max(0.2, z1 - z0) * U, mat, (x0 + x1) / 2 * U, F + (h + y) / 2 * U, (z0 + z1) / 2 * U, { shadow: mat === white });
+      plain.name = 'la-motors-plain'; plain.userData.laKeep = true;
+      wall(P.west, P.door - 0.95, P.front, P.front, 4.15, pane); wall(P.door + 0.95, P.off, P.front, P.front, 4.15, pane); wall(P.west, P.west, P.front, P.mid, 4.15, pane); wall(P.off, P.east, P.ofront, P.ofront, P.H); wall(P.east, P.east, P.ofront, P.rear, P.HS); wall(P.shop, P.shop, P.mid, P.rear, P.HS); wall(P.west, P.serv, P.mid, P.mid, P.H); wall(P.serv, P.east, P.rear, P.rear, P.HS); wall(P.shop, P.serv, P.rear, P.rear, P.HS, white, 3.6);
+      laMergeStatic(plain); g.add(plain);
+      const roof = new THREE.Group(), wroof = new THREE.Group(), roofPlain = [new THREE.Group(), new THREE.Group()]; roof.userData.laKeep = wroof.userData.laKeep = true;
+      const lid = (into, x0, x1, z0, z1, h) => laBox(into, (x1 - x0) * U, 0.4, (z1 - z0) * U, M.roof, (x0 + x1) / 2 * U, F + h * U + 0.2, (z0 + z1) / 2 * U);
+      lid(roofPlain[0], P.west, P.off, P.front, P.mid, P.H); lid(roofPlain[0], P.off, P.east, P.ofront, P.mid, P.H); lid(roofPlain[1], P.shop, P.serv, P.mid, P.rear, P.HS); lid(roofPlain[1], P.serv, P.east, P.parts, P.rear, P.HS);
+      roofPlain.forEach((o, i) => { o.userData.laKeep = true; laMergeStatic(o); (i ? wroof : roof).add(o); }); g.add(roof, wroof);
       yield;
-      // showroom: glass on the north and west, a blue fascia band with the name
-      const sx1 = 62;
-      laBox(g, 0.12, H, B.z1 - B.z0, glass, B.x0, H / 2, (B.z0 + B.z1) / 2, { shadow: false });
+      // on the roofs: the plant, the names on the blue band
+      const top = (h, up) => F + (h + up) * U;
+      laPolRooftopUnits(roof, (P.serv - P.west) * U, 7 * U, top(P.H, 0.22), { cx: (P.west + P.serv) / 2 * U, cz: 8.6 * U, count: 3, hatch: true }); laPolRooftopUnits(wroof, (P.serv - P.shop) * U, 8 * U, top(P.HS, 0.22), { cx: (P.shop + P.serv) / 2 * U, cz: 19.2 * U, count: 4 });
+      const sign = (into, t, w, h, x, y, z, ry, on = 1.6) => { const s = laPolSignNight(W, t, w * U, h * U, { bg: '#1e4f8a', fg: '#ffffff', on, day: 0.3 }); s.position.set(x * U, y, z * U); s.rotation.y = ry; into.add(s); };
+      sign(roof, 'PACIFIC MOTORS', 11.5, 1.0, (P.west + P.off) / 2, top(P.H, 0.1), P.front - 0.225, Math.PI); sign(roof, 'SERVICE & PARTS', 7.4, 0.8, (P.serv + P.east) / 2 - 0.4, top(P.H, 0.1), P.ofront - 0.225, Math.PI, 1.4); sign(roof, 'PACIFIC MOTORS', 9, 0.9, P.west - 0.225, top(P.H, 0.1), (P.front + P.mid) / 2, -Math.PI / 2);
+      // the pylon at the corner of Ocean Avenue and Studio Way, on the forecourt
+      laCyl(g, 0.18, 0.22, 9.5, M.steel, 3.2, 4.75, 3.2, 8); laBox(g, 6.2, 2.2, 0.5, blue, 4.7, 8.8, 3.2); [[-1, Math.PI], [1, 0]].forEach(([s, ry]) => sign(g, 'PACIFIC MOTORS', 5.8 / U, 1.8 / U, 4.7 / U, 8.8, (3.2 + s * 0.28) / U, ry, 1.8));
       yield;
-      // (the entrance: automatic sliding doors between x 44.0 and 48.0, standing open)
-      [[B.x0, 44.0], [48.0, sx1]].forEach(([a, b]) => laBox(g, b - a, H - 0.6, 0.1, glass, (a + b) / 2, (H - 0.6) / 2, B.z0, { shadow: false }));
-      for (let x = B.x0; x <= sx1 + 0.01; x += 4.0) if (x < 43.9 || x > 48.1) laBox(g, 0.18, H, 0.2, M.steel, Math.min(x, sx1), H / 2, B.z0);
-      [44.0, 48.0].forEach(x => laBox(g, 0.22, H, 0.24, M.steel, x, H / 2, B.z0));
-      laBox(g, 4.2, 0.5, 0.3, M.steel, 46, H - 0.6, B.z0);
-      [43.2, 48.8].forEach(x => laBox(g, 1.6, 4.6, 0.06, glass, x, 2.4, B.z0 + 0.25, { shadow: false }));
-      for (let z = B.z0; z <= B.z1 + 0.01; z += 4.0) laBox(g, 0.2, H, 0.18, M.steel, B.x0, H / 2, Math.min(z, B.z1));
+      // the vehicles: four in the showroom, one on the forecourt, those in the workshop, the bike and the scooter on their stand
+      const car = ([x, z, r, colour, pickup], y, name) => { const c = laCarModel(colour, { pickup }); c.position.set(x * U, y, z * U); c.rotation.y = r; if (name) c.name = name; g.add(c); return c; };
+      P.show.forEach((s, i) => car(s, F + 0.03 * U, 'la-motors-show-' + (i + 1))); P.display.forEach(s => car(s, A + 0.03));
       yield;
-      // offices and reception: white walls with windows, doors on Ocean Avenue
-      laBox(g, B.x1 - sx1, H, 0.3, white, (sx1 + B.x1) / 2, H / 2, B.z0 + 0.15);
-      [70, 80, 90].forEach(x => { laBox(g, 4, 2.2, 0.05, glass, x, 3.4, B.z0 - 0.02, { shadow: false }); laBox(g, 4.3, 0.14, 0.14, M.steel, x, 2.25, B.z0 - 0.02); laBox(g, 4.3, 0.14, 0.14, M.steel, x, 4.55, B.z0 - 0.02); });
+      [[0, 0x6b7280], [2, 0x7f1d1d], [3, 0xb3b8bc], [4, 0x27496d]].forEach(([k, colour]) => car([P.mids[k], P.bayZ, Math.PI / 2, colour], k < 4 ? F + (P.raised[k] + 0.15) * U - (LA_CAR_SPECS.sedan.cl + 0.08) : F + 0.18 * U, 'la-motors-bay-' + (k + 1)));
       yield;
-      // entrance canopy over the automatic sliding doors
-      laBox(g, 6.4, 0.18, 2.2, blue, 46, 4.9, B.z0 - 1.0);
-      laBox(g, 0.3, H, B.z1 - B.z0, white, B.x1, H / 2, (B.z0 + B.z1) / 2);
-      const roof = new THREE.Group(); roof.userData.laKeep = true;
-      laBox(roof, B.x1 - B.x0 + 0.6, 0.4, B.z1 - B.z0 + 0.6, M.roof, (B.x0 + B.x1) / 2, H + 0.2, (B.z0 + B.z1) / 2);
+      const stand = new THREE.Group(); stand.name = 'la-motors-stand'; stand.position.set(P.stand[0] * U, F + 0.09 * U, P.stand[1] * U); stand.rotation.y = -Math.PI / 2; stand.userData.laKeep = true; g.add(stand);
+      [['ebike.glb', { BikePaint: laCarPaint(0x0ea5e9) }, -0.5], ['escooter.glb', { ScooterPaint: laCarPaint(0xf59e0b), ScooterHead: laCarMats().head }, 0.52]].forEach(([file, mats, z]) => laLoadVehicleGlb(file).then(root => {
+        const o = root && laIsLive(g) ? laCloneVehicleGlb(root, 'Body', U, mats) : null; if (!o) return;
+        o.position.set(0, 0, z); o.userData.blenderModel = file; stand.add(o);
+      }));
       yield;
-      // Showroom ceiling & recessed light panels live on `roof` so laShowRoomOf(shop, true) reveals the interior cleanly
-      laBox(roof, sx1 - B.x0, 0.12, B.z1 - B.z0, white, (sx1 + B.x0) / 2, H - 0.06, (B.z0 + B.z1) / 2, { shadow: false });
-      const litPanel = typeof laShopLampMat === 'function' ? laShopLampMat() : M.white;
-      for (let lx = B.x0 + 5; lx < sx1 - 3; lx += 7.5) {
-        for (let lz = B.z0 + 5; lz < B.z1 - 3; lz += 7.5) {
-          laBox(roof, 2.2, 0.06, 1.4, litPanel, lx, H - 0.14, lz, { shadow: false });
-        }
-      }
-      laBox(roof, B.x1 - B.x0, 2.0, 0.4, blue, (B.x0 + B.x1) / 2, H + 1.0, B.z0 - 0.15);
-      const ledStrip = laPolNightMat(W, { color: 0x38bdf8, emissive: 0x38bdf8, on: 1.8, day: 0.25 });
-      laBox(roof, B.x1 - B.x0, 0.12, 0.1, ledStrip, (B.x0 + B.x1) / 2, H + 0.05, B.z0 - 0.36, { shadow: false });
-      laPolRooftopUnits(roof, B.x1 - B.x0, B.z1 - B.z0, H + 0.4, { cx: (B.x0 + B.x1) / 2, cz: (B.z0 + B.z1) / 2, count: 3, hatch: true });
-      g.add(roof);
-      const name = laPolSignNight(W, 'PACIFIC MOTORS', 24, 2.0, { bg: '#1e4f8a', fg: '#ffffff', on: 1.6, day: 0.3 }); name.position.set((B.x0 + B.x1) / 2 - 10, H + 1.0, B.z0 - 0.37); name.rotation.y = Math.PI; roof.add(name);
-      const svc = laPolSignNight(W, 'SERVICE', 7, 1.2, { bg: '#1e4f8a', fg: '#ffffff', on: 1.4, day: 0.2 }); svc.position.set(B.x1 - 10, H + 1.0, B.z0 - 0.37); svc.rotation.y = Math.PI; roof.add(svc);
+      // the lot: about eighty more, in rows
+      const zones = [[], [], [], [], [], []], zone = (k, x, z) => (k === 'new' ? (z < 38 ? 0 : x < 8 || z > 84 ? 1 : x < 28 ? 2 : 3) : k === 'yard' || k === 'staff' ? 4 : 5);
+      P.stalls.forEach(([k, x, z, way, full], i) => { if (full) zones[zone(k, x, z)].push({ x: x * U, z: z * U, r: (way === 'x' ? 0 : Math.PI / 2) + (k === 'visit' || k === 'staff' ? i % 3 === 0 : (way === 'x' ? x < 8 || (x - P.rows[0]) % 18.29 > P.DEEP : z > 80)) * Math.PI }); });
+      P.angled.forEach(([x, z, r]) => zones[1].push({ x: x * U, z: z * U, r }));
+      laCarRows(zones, g, A);
       yield;
-      // interior: showroom-to-sales-office glass storefront at x = 62 (upper transom on roof so cutaway camera sees the sales counter cleanly),
-      // solid partition at x = 88, and office corridor between rows
-      [[B.z0 + 0.3, 13.5], [17.5, B.z1]].forEach(([az, bz]) => {
-        laBox(g, 0.2, 1.0, bz - az, white, 62, 0.5, (az + bz) / 2);
-        laBox(g, 0.1, 2.8, bz - az, glass, 62, 2.4, (az + bz) / 2, { shadow: false });
-        laBox(g, 0.18, 0.12, bz - az, M.steel, 62, 3.8, (az + bz) / 2);
-        laBox(roof, 0.1, H - 4.2, bz - az, glass, 62, 3.8 + (H - 4.2) / 2, (az + bz) / 2, { shadow: false });
-        laBox(g, 0.2, H - 0.4, bz - az, white, 88, (H - 0.4) / 2, (az + bz) / 2);
-      });
-      [71, 80].forEach(x => laBox(g, 0.15, 3.8, 9.0, white, x, 1.9, B.z0 + 4.8));
-      [71, 80].forEach(x => laBox(g, 0.15, 3.8, 9.0, white, x, 1.9, B.z1 - 4.8));
-      yield;
-      // office fronts on the corridor, a door into each office
-      [B.z0 + 9.5, B.z1 - 9.5].forEach(z => [[62, 67.8], [69.8, 74.5], [76.5, 83.0], [85.0, 88]].forEach(([a, b]) => laBox(g, b - a, 3.8, 0.15, white, (a + b) / 2, 1.9, z)));
-      yield;
-      // desks and chairs in the sales offices
-      const desk = new THREE.MeshStandardMaterial({ color: 0x8a6a4a, roughness: 0.6 });
-      [[66.5, B.z0 + 4.5], [75.5, B.z0 + 4.5], [66.5, B.z1 - 4.5], [75.5, B.z1 - 4.5]].forEach(([x, z]) => { laBox(g, 3.0, 0.08, 1.4, desk, x, F + 1.14, z); laBox(g, 2.6, 1.09, 1.2, desk, x, F + 0.545, z);   /* desk top 1.18 units = 0.74 m */ intChairLA(g, x, z + (z < 15 ? 1.4 : -1.4), z < 15 ? Math.PI : 0); });
-      yield;
-      // conference table, manager's office
-      laBox(g, 5.0, 0.08, 2.2, desk, 84, F + 1.14, B.z1 - 5);   // (its top at 0.74 m)
-      yield;
-      // showroom: three cars on the floor (red sedan rotating on a raised turntable), E-Mobility stand, reception desk, waiting lounge
-      const turntable = new THREE.Group();
-      turntable.name = 'la-motors-turntable';
-      turntable.position.set(38, F, 10);
-      turntable.rotation.y = 0.45;
-      turntable.userData.laKeep = true;
-      const plinthH = 0.16;
-      laCyl(turntable, 4.35, 4.45, plinthH, white, 0, plinthH / 2, 0, 32);
-      laCyl(turntable, 4.48, 4.48, 0.04, M.steel, 0, 0.02, 0, 32);
-      const heroCar = laCarModel(0xb91c1c);
-      heroCar.position.set(0, plinthH, 0);
-      turntable.add(heroCar);
-      g.add(turntable);
-      if (W && Array.isArray(W.ticks)) {
-        W.ticks.push((_t, dt) => { turntable.rotation.y = (turntable.rotation.y + Math.min(0.1, dt || 0.016) * 0.22) % (Math.PI * 2); });
-      }
-      const cars = [laCarModel(0x1d4ed8, { pickup: true }), laCarModel(0xf8fafc)];
-      [[52, 23, 0], [38, 22, -0.25]].forEach(([x, z, r], i) => { cars[i].position.set(x, F, z); cars[i].rotation.y = r; g.add(cars[i]); });
-      yield;
-      // Showroom E-Mobility display pedestal (real-size electric bike ~1.8 m & electric scooter ~1.15 m)
-      const emBaseY = F + 0.14;
-      laBox(g, 3.2, 0.14, 2.8, M.concreteDark, 33.5, F + 0.07, 16.8);
-      yield;
-      // Electric bike on north side of pedestal (z = 16.1, wheel R = 0.54 u = 0.34 m, wheelbase 1.79 u = 1.12 m)
-      const bikeMat = laCarPaint(0x0ea5e9), scootMat = laCarPaint(0xf59e0b), cm = laCarMats();
-      const trackKeep = (arr, o) => { o.userData.laKeep = true; arr.push(o); return o; };
-      const ebikeParts = [];
-      [-0.89, 0.89].forEach(bx => trackKeep(ebikeParts, laCyl(g, 0.54, 0.54, 0.12, cm.tyre, 33.5 + bx, emBaseY + 0.54, 16.1, 14, { rx: Math.PI / 2 })));
-      trackKeep(ebikeParts, laBox(g, 1.35, 0.12, 0.1, bikeMat, 33.45, emBaseY + 0.92, 16.1, { rz: 0.25 }));
-      trackKeep(ebikeParts, laBox(g, 0.72, 0.2, 0.14, cm.trim, 33.55, emBaseY + 0.74, 16.1, { rz: 0.45 })); // battery pack
-      trackKeep(ebikeParts, laBox(g, 0.07, 0.86, 0.07, M.steel, 33.04, emBaseY + 0.97, 16.1, { rz: 0.27 })); // seat tube & post
-      trackKeep(ebikeParts, laBox(g, 0.56, 0.07, 0.07, bikeMat, 32.88, emBaseY + 0.54, 16.1));               // chainstay
-      trackKeep(ebikeParts, laBox(g, 0.07, 0.58, 0.07, bikeMat, 32.81, emBaseY + 0.75, 16.1, { rz: -0.76 })); // seatstay
-      trackKeep(ebikeParts, laBox(g, 0.1, 1.05, 0.1, M.steel, 34.22, emBaseY + 1.06, 16.1, { rz: 0.18 }));   // fork/stem
-      trackKeep(ebikeParts, laBox(g, 0.08, 0.08, 0.82, cm.trim, 34.12, emBaseY + 1.56, 16.1));               // handlebars
-      trackKeep(ebikeParts, laBox(g, 0.34, 0.08, 0.18, cm.trim, 32.92, emBaseY + 1.38, 16.1));               // saddle
-      laLoadVehicleGlb('ebike.glb').then(root => {
-        if (!root || !laIsLive(g) || !ebikeParts[0].parent) return;
-        const U = typeof LA_U === 'number' ? LA_U : 1.6;
-        const mesh = laCloneVehicleGlb(root, 'Body', U, { BikePaint: bikeMat });
-        if (!mesh) return;
-        mesh.position.set(33.5, emBaseY, 16.1);
-        mesh.userData.blenderModel = 'ebike.glb';
-        ebikeParts.forEach(p => laDisposeTempShell(p, [bikeMat]));
-        g.add(mesh);
-      });
-      yield;
-      // Electric scooter on south side of pedestal (z = 17.45, deck 1.04 u, wheels R = 0.21 u)
-      const escootParts = [];
-      [-0.58, 0.58].forEach(sx => trackKeep(escootParts, laCyl(g, 0.21, 0.21, 0.09, cm.tyre, 33.5 + sx, emBaseY + 0.21, 17.45, 12, { rx: Math.PI / 2 })));
-      trackKeep(escootParts, laBox(g, 1.16, 0.08, 0.26, scootMat, 33.5, emBaseY + 0.28, 17.45));
-      trackKeep(escootParts, laBox(g, 0.08, 1.48, 0.08, M.steel, 34.04, emBaseY + 1.0, 17.45, { rz: 0.12 }));
-      trackKeep(escootParts, laBox(g, 0.07, 0.07, 0.68, cm.trim, 33.95, emBaseY + 1.72, 17.45));
-      laLoadVehicleGlb('escooter.glb').then(root => {
-        if (!root || !laIsLive(g) || !escootParts[0].parent) return;
-        const U = typeof LA_U === 'number' ? LA_U : 1.6;
-        const mesh = laCloneVehicleGlb(root, 'Body', U, { ScooterPaint: scootMat, ScooterHead: cm.head });
-        if (!mesh) return;
-        mesh.position.set(33.5, emBaseY, 17.45);
-        mesh.userData.blenderModel = 'escooter.glb';
-        escootParts.forEach(p => laDisposeTempShell(p, [scootMat]));
-        g.add(mesh);
-      });
-      yield;
-      // Grounded signboard posts & backing board bolted to the pedestal's east edge
-      [-0.95, 0.95].forEach(sz => laBox(g, 0.06, 0.74, 0.06, M.steel, 35.04, F + 0.37, 16.8 + sz));
-      laBox(g, 0.08, 0.46, 2.66, M.dark, 35.06, F + 0.56, 16.8);
-      const emSign = laSignPlane('E-MOBILITY · BIKES & SCOOTERS', 2.6, 0.42, { bg: '#0f172a', fg: '#38bdf8' });
-      emSign.position.set(35.11, F + 0.56, 16.8); emSign.rotation.y = Math.PI / 2; g.add(emSign);
-      laCounter(g, 56, 8.5, 4.8, 1.4, Math.PI / 2, blue, white, 1.39);   // worktop 0.9 m over the floor (F = LA_CURB + 0.06)
-      yield;
-      // the waiting lounge: chairs looking at the cars
-      [13, 16].forEach(z => intChairLA(g, 59, z, -Math.PI / 2));
-      yield;
-      // service reception counter (east)
-      laCounter(g, 100, 19, 6.4, 1.4, 0, blue, white, 1.39);
-      yield;
-      // Service workshop: five bays, four with two-post lifts, bay 5 wash/alignment; workbench and tire
-      // racks along the north wall; roll-up doors on the south
-      laBox(g, S.x1 - S.x0, HS, 0.3, white, (S.x0 + S.x1) / 2, HS / 2, S.z0);
-      [S.x0, S.x1].forEach(x => laBox(g, 0.3, HS, S.z1 - S.z0, white, x, HS / 2, (S.z0 + S.z1) / 2));
-      const bayW = (S.x1 - S.x0) / 5;
-      for (let i = 0; i <= 5; i++) laBox(g, 0.5, HS, 0.4, white, S.x0 + i * bayW, HS / 2, S.z1);
-      const door = new THREE.MeshStandardMaterial({ color: 0xc7ccd3, roughness: 0.5, metalness: 0.5 });
-      for (let i = 0; i < 5; i++) {
-        const cx = S.x0 + (i + 0.5) * bayW;
-        laBox(g, bayW - 0.5, 1.8, 0.25, door, cx, HS - 0.9, S.z1);
-        for (let k = 0; k < 6; k++) laBox(g, bayW - 0.5, 0.04, 0.27, M.steel, cx, HS - 0.2 - k * 0.28, S.z1, { shadow: false });
-        const bn = laSignPlane(String(i + 1), 1.1, 0.9, { bg: '#1e4f8a', fg: '#ffffff' }); bn.position.set(cx, HS - 0.6, S.z1 + 0.16); g.add(bn);
-        laBox(g, bayW - 2.0, 0.02, 0.15, M.yellow, cx, F + 0.01, S.z1 - 0.8, { shadow: false });
-        if (i < 4) {
-          const lift = new THREE.MeshStandardMaterial({ color: 0x2563eb, roughness: 0.4, metalness: 0.5 });
-          const raised = i === 0;
-          const bayCarY = raised ? F + 1.4 : F;
-          // Raised bay 1 lift rubber pads contact the sedan's rocker sill (bayCarY + cl + 0.08) cleanly;
-          // carriage stays clamped at or above workshop floor F on lowered bays
-          const sill = LA_CAR_SPECS.sedan.cl + 0.08;
-          const armY = raised ? bayCarY + sill - 0.12 : F + 0.10;
-          const carriageY = Math.max(F + 0.425, armY + 0.08);
-          [-1, 1].forEach(sd => {
-            laBox(g, 0.55, 5.6, 0.55, lift, cx + sd * 3.2, F + 2.8, (S.z0 + S.z1) / 2);
-            laBox(g, 0.72, 0.85, 0.72, M.steel, cx + sd * 3.2, carriageY, (S.z0 + S.z1) / 2); // lift carriage
-            [-1.4, 1.4].forEach(dz => {
-              laBox(g, 2.0, 0.14, 0.24, M.steel, cx + sd * 2.3, armY, (S.z0 + S.z1) / 2 + dz);
-              laBox(g, 0.32, 0.06, 0.32, M.dark, cx + sd * 1.38, armY + 0.09, (S.z0 + S.z1) / 2 + dz); // rubber lift pad
-            });
-          });
-          if (i % 2 === 0) {
-            const c = laCarModel([0x6b7280, 0xe5e7eb][i / 2]);
-            c.position.set(cx, bayCarY, (S.z0 + S.z1) / 2);
-            c.rotation.y = Math.PI / 2;
-            g.add(c);
-          }
-        } else {
-          laBox(g, bayW - 2.5, 0.05, 10, new THREE.MeshStandardMaterial({ color: 0x3b82f6, roughness: 0.2 }), cx, F + 0.02, (S.z0 + S.z1) / 2, { shadow: false });
-          laBox(g, 0.35, 3.8, 0.35, M.steel, cx - 4, F + 1.9, S.z0 + 3); laBox(g, 4.2, 0.35, 0.35, M.steel, cx - 2, F + 3.8, S.z0 + 3);
-        }
-      }
-      laBox(g, 20, 1.36, 1.6, M.steel, 32, F + 0.68, S.z0 + 1.8); laBox(g, 20.1, 0.08, 1.7, desk, 32, F + 1.40, S.z0 + 1.8);   /* workbench top 1.44 units = 0.9 m */
-      // Grounded steel tire rack (uprights, bottom support shelf flush with tire treads at F + 0.35, retaining rails)
-      [9.15, 14.55, 19.95].forEach(rx => [-0.28, 0.28].forEach(rz => laBox(g, 0.1, 1.8, 0.1, M.steel, rx, F + 0.9, S.z0 + 1.2 + rz)));
-      laBox(g, 10.9, 0.08, 0.58, M.steel, 14.55, F + 0.31, S.z0 + 1.2);
-      [-0.26, 0.26].forEach(rz => laBox(g, 10.9, 0.08, 0.08, M.steel, 14.55, F + 0.72, S.z0 + 1.2 + rz));
-      for (let k = 0; k < 8; k++) laCyl(g, 0.65, 0.65, 0.4, new THREE.MeshStandardMaterial({ color: 0x111111, roughness: 0.9 }), 10 + k * 1.3, F + 1.0, S.z0 + 1.2, 14, { rx: Math.PI / 2 });
-      const wroof = new THREE.Group(); wroof.userData.laKeep = true;
-      laBox(wroof, S.x1 - S.x0 + 0.6, 0.35, S.z1 - S.z0 + 0.6, M.roof, (S.x0 + S.x1) / 2, HS + 0.18, (S.z0 + S.z1) / 2);
-      laPolRooftopUnits(wroof, S.x1 - S.x0, S.z1 - S.z0, HS + 0.35, { cx: (S.x0 + S.x1) / 2, cz: (S.z0 + S.z1) / 2, count: 4 });
-      g.add(wroof);
-      yield;
-      // Service staging lane (drive-through, east) with parts racks
-      laBox(g, 12, 0.08, 50, laFloor('shopfloor', { color: 0x8a939c, size: null }), 119, 0.12, 26, { shadow: false });
-      laBox(g, 1.2, 3.4, 14, M.steel, 124.5, 1.7, 16); laProducts(g, 123.7, 10, 123.7, 22, 0.4, 3, [0x6b7280, 0x1f2937, 0xb45309], [0.5, 0.5, 0.5], 0.8);
-      const lane = laSignPlane('SERVICE INTAKE / DROP-OFF', 9, 1.0, { bg: '#1e4f8a' }); laSignBack(lane); lane.position.set(119, 5.2, 1.5); lane.rotation.y = Math.PI; g.add(lane);
-      laBox(g, 0.5, 5.6, 0.5, M.steel, 113.5, 2.8, 1.8); laBox(g, 0.5, 5.6, 0.5, M.steel, 124.5, 2.8, 1.8); laBox(g, 11.6, 0.6, 0.6, M.steel, 119, 5.7, 1.8);
-      yield;
-      // Front display lot (north-west, pink paving): new vehicles on show, palms
-      const disp = [laCarModel(0xfacc15), laCarModel(0x111827, { pickup: true }), laCarModel(0x10b981)];
-      [[9, 8, 0.6], [21, 16, -0.3], [10, 23, 0.2]].forEach(([x, z, r], i) => { disp[i].position.set(x, 0.12, z); disp[i].rotation.y = r; g.add(disp[i]); });
-      yield;
-      // Main inventory lot: rows of cars nose to tail
-      const spots = [];
-      for (let row = 0; row < 3; row++) for (let i = 0; i < 16; i++) spots.push({ x: 8 + i * 5.6 + (row % 2) * 0.5, z: 64 + row * 10.5, r: Math.PI / 2 });
-      laParkedCars(W, spots, g);
-      yield;
-      // Delivery: grounded car-carrier truck (2.2 m wide trailer, symmetric outer posts clearing 1.84 m sedans, separate wheels) in SE unloading area
+      const cm = laCarMats(), glass = pane, trackKeep = (arr, o) => { o.userData.laKeep = true; arr.push(o); return o; };
+      // Delivery: grounded car-carrier truck (2.2 m wide trailer, symmetric outer posts clearing 1.84 m sedans, separate wheels), in the middle of the delivery yard, its nose to the way out
       const carrier = new THREE.Group();
       carrier.name = 'la-motors-carrier';
       carrier.userData.laKeep = true;
@@ -885,12 +771,10 @@ function* laBuildMotors(W) {
       });
       [[-6, 1.6], [-14, 1.6], [-8, 4.55], [-16, 4.55]].forEach(([x, y], k) => { const c = laCarModel([0xdc2626, 0x2563eb, 0xe5e7eb, 0x111827][k]); c.position.set(x, y, 0); carrier.add(c); });
       yield;
-      // Positioned in SE unloading bay (lot z 60.4..83.5): clears delivery sign (z = 58) and wash bay (z = 86.26)
-      carrier.position.set(116, 0.1, 63.5); carrier.rotation.y = Math.PI / 2;
+      carrier.position.set(P.carrier[0] * U, A, P.carrier[1] * U); carrier.rotation.y = Math.PI / 2;
       g.add(carrier);
       laLoadVehicleGlb('car-carrier.glb').then(root => {
         if (!root || !laIsLive(carrier) || !carrierParts[0].parent) return;
-        const U = typeof LA_U === 'number' ? LA_U : 1.6;
         const mesh = laCloneVehicleGlb(root, 'Body', U, { CarrierHead: cm.head });
         if (!mesh) return;
         carrierParts.forEach(p => laDisposeTempShell(p));
@@ -898,44 +782,33 @@ function* laBuildMotors(W) {
         carrier.add(mesh);
         carrier.userData.blenderModel = 'car-carrier.glb';
       });
-      const dl = laSignPlane('DELIVERY · CAR CARRIER UNLOADING', 10, 1.0, { bg: '#334155' }); laSignBack(dl); dl.position.set(114, 3.0, 58); dl.rotation.y = Math.PI; g.add(dl);
-      laBox(g, 14, 5.0, 12, new THREE.MeshStandardMaterial({ color: 0xcbd5e1, roughness: 0.6 }), 116, 2.5, d - 8);
-      const wb = laSignPlane('WASH BAY / DETAIL', 6, 0.9, { bg: '#1e4f8a' }); wb.position.set(116, 4.2, d - 14.05); wb.rotation.y = Math.PI; g.add(wb);
       yield;
-      // dealership pylon sign (north-west corner) and inventory lot light poles
-      laCyl(g, 0.18, 0.22, 9.5, M.steel, 4.0, 4.75, 4.0, 8);
-      laBox(g, 6.2, 2.2, 0.5, blue, 5.5, 8.8, 4.0);
-      const pylon = laPolSignNight(W, 'PACIFIC MOTORS', 5.8, 1.8, { bg: '#1e4f8a', fg: '#ffffff', on: 1.8, day: 0.25 });
-      pylon.position.set(5.5, 8.8, 3.72); pylon.rotation.y = Math.PI; g.add(pylon);
-      const lotLamp = laPolNightMat(W, { color: 0xfff8e6, emissive: 0xffe2a3, on: 2.2, day: 0.05 });
-      [25, 55, 85].forEach(lx => {
-        laCyl(g, 0.1, 0.14, 7.2, M.steel, lx, 3.6, 58.6, 8);
-        laBox(g, 1.2, 0.18, 0.5, lotLamp, lx, 7.25, 59.0, { shadow: false });
-      });
-      yield;
-      // palms round the four corners of the front display lot (all clear of showroom B and workshop S)
-      W.palmExtra = (W.palmExtra || []).concat([[2, 2], [2, 26], [28, 2], [28, 26]].map(([x, z]) => ({ x: Fr.x0 + x, z: Fr.z0 + z })));
+      // palms: the forecourt's own and before the showroom's glass, as C-101 has them
+      W.palmExtra = (W.palmExtra || []).concat([[1.4, 6.4], [1.4, 12.4], [7.6, 1.0], [15.4, 0.75], [23.4, 0.75]].map(([x, z]) => ({ x: Fr.x0 + x * U, z: Fr.z0 + z * U })));
       laMergeStatic(g);
       W.group.add(g);
       W.roofs = W.roofs || [];
       W.roofs.push({ roof, group: g }, { roof: wroof, group: g, tag: 'workshop' });
+      W.motors = { g, plain, roof, wroof, roofPlain, F, A, x: Fr.x0 + P.W * U / 2, z: Fr.z0 + P.D * U / 2, rest: 0, slide: 0 };
+      LA_MOTORS_FILES.forEach(f => laLoadStudioGlb(f)); W.ticks.push((t, dt) => laMotorsTick(W, dt));
       yield;
-      // (js/roomsight.js: glass west and at the showroom's front; the offices' front and the east wall are solid, the wall to the workshop has doors)
-      if (typeof laViewBox === 'function') {   // (from the inside of the offices' front wall, 0.3 thick)
-        const vb = laViewBox(Fr.x0 + B.x0, Fr.x0 + B.x1, Fr.z0 + B.z0 + 0.3, Fr.z0 + B.z1, F, H), ox = LA_ORIGIN.x + Fr.x0;
-        laGlassRoom(W, 'motors', vb, g, [{ axis: 'x', at: vb.z0, a: vb.x0, b: vb.x1, holes: [[ox + B.x0, ox + sx1, vb.y0, vb.y1]] }, { axis: 'z', at: vb.x1, a: vb.z0, b: vb.z1 }]);
+      // (js/roomsight.js: glass before and at the park side, solid to the workshop and the offices, whose corridor is open)
+      if (typeof laViewBox === 'function') {
+        const vb = laViewBox(Fr.x0 + P.west * U, Fr.x0 + P.off * U, Fr.z0 + P.front * U, Fr.z0 + P.mid * U, F, F + (P.H - 0.1) * U);
+        laGlassRoom(W, 'motors', vb, g, [{ axis: 'x', at: vb.z1, a: vb.x0, b: vb.x1 }, { axis: 'z', at: vb.x1, a: vb.z0, b: vb.z1, holes: [[vb.z0 + (P.Z(1660) - P.front) * U, vb.z0 + (P.Z(1600) - P.front) * U, F, F + 2.4 * U]] }]);
       }
       yield;
-      // the shop: lot-local points (lightAt centers W.roomLight inside the showroom; camOut < 0 views from Ocean Ave front)
-      const shop = {
-        id: 'motors', name: 'Pacific Motors', g, frame: g, H,
-        sunAt: new THREE.Box3(new THREE.Vector3(LA_ORIGIN.x + Fr.x0 + B.x0, 0, LA_ORIGIN.z + Fr.z0 + B.z0), new THREE.Vector3(LA_ORIGIN.x + Fr.x0 + B.x1, H, LA_ORIGIN.z + Fr.z0 + B.z1)),   // (the sun lay on its floor under the closed roof, beyond the shadow box round him, BUG-754)
-        lightAt: { x: 46, z: 15.5, y: 6.2 }, lightPower: 65, camH: 18, camOut: -10,
-        door: { x: 46, z: -0.4 }, entryIn: { x: 46, z: 4.5 },
-        counter: { x: 68.8, z: B.z0 + 6.5, faceY: Math.PI, via: [{ x: 46, z: 14.5 }, { x: 68.8, z: 14.5 }] },
+      // the shop: lot-local points in units (lightAt centers W.roomLight inside the showroom; camOut < 0 views from Ocean Avenue)
+      const p = (x, z) => ({ x: x * U, z: z * U }), aisle = p(P.door, 8.35);
+      const deal = {
+        id: 'motors', name: 'Pacific Motors', g, frame: g, H: P.H * U,
+        sunAt: new THREE.Box3(new THREE.Vector3(LA_ORIGIN.x + Fr.x0 + P.west * U, 0, LA_ORIGIN.z + Fr.z0 + P.front * U), new THREE.Vector3(LA_ORIGIN.x + Fr.x0 + P.serv * U, P.H * U, LA_ORIGIN.z + Fr.z0 + P.mid * U)),   // (the sun lay on its floor under the closed roof, beyond the shadow box round him, BUG-754)
+        lightAt: { ...p(17, 7.6), y: 5.2 }, lightPower: 65, camH: 18, camOut: -10,
+        door: p(P.door, -0.25), entryIn: p(P.door, 3.2),
+        counter: { ...p(22.6, 8.5), faceY: Math.PI, via: [aisle] },
         browse: [
-          { x: 36.2, z: 16.8, faceY: -Math.PI / 2, via: [{ x: 46, z: 16.8 }], reach: { x: 34.4, y: 1.5, z: 16.8 }, items: ['pm-ebike', 'pm-scooter'] },
-          { x: 47.0, z: 19.5, faceY: Math.PI / 2 - 0.6, via: [{ x: 46, z: 16.8 }], reach: { x: 49.5, y: 1.6, z: 21.5 }, items: ['pm-pickup'] }
+          { ...p(11.45, 7.6), faceY: -Math.PI / 2, via: [p(P.door, 7.6)], reach: { x: 10.4 * U, y: 1.5, z: 7.6 * U }, items: ['pm-ebike', 'pm-scooter'] },
+          { ...p(15.1, 7.7), faceY: -0.75, via: [p(P.door, 7.6)], reach: { x: 13.9 * U, y: 1.5, z: 8.95 * U }, items: ['pm-pickup'] }
         ],
         catalog: [
           { id: 'pm-pickup', name: 'Pacific Motors pickup truck', price: 24900, kind: 'vehicle', model: 'Pickup truck' },
@@ -944,50 +817,160 @@ function* laBuildMotors(W) {
         ]
       };
       W.shops = W.shops || {};
-      W.shops.motors = shop;
+      W.shops.motors = deal;
       W.done.motors = true;
-      laPlace(W, 'motors', 'Pacific Motors', { x: Fr.x0 + 46, z: Fr.z0 - 1.6, y: LA_CURB });
+      laPlace(W, 'motors', 'Pacific Motors', { x: Fr.x0 + P.door * U, z: Fr.z0 - 1.6, y: LA_CURB });
       laShopActivity('motors', 0.6);
       yield;
-      // sitting in the showroom waiting lounge, admiring the cars
       laAddActivity('motors:lounge', 'motors', 0.5, laMotorsLounge);
     }
-// Sitting in the showroom's waiting lounge
+
+// The two files' materials: one of each kind, the lamps by the town's night, paint drawn over the ground it lies on
+function laMotorsDress(W, body) {
+      const D = W.motors; if (!D.own) {
+        D.own = { lit: laShopLampMat(), lamp: laPolNightMat(W, { color: 0xfff8e6, emissive: 0xffe2a3, on: 2.2, day: 0.05 }), glow: new THREE.MeshBasicMaterial({ vertexColors: true }),
+          pane: new THREE.MeshStandardMaterial({ color: 0x9cc3dc, roughness: 0.05, metalness: 0.3, transparent: true, opacity: 0.22, depthWrite: false }), paint: new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.8, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }) };
+        [D.own.glow, D.own.pane, D.own.paint].forEach(m => { m.userData.laNoShare = true; if (typeof matchRendererEncoding === 'function') matchRendererEncoding(m); });
+      }
+      laSetDress(body, D.own, !laLowShadows());
+      body.traverse(o => { if (!o.isMesh) return; o.userData.keloStandIn = true; if (/pane|paint|lamp/.test(o.name)) o.castShadow = false; });   // (keloStandIn: one mesh a kind of surface: the follow view must not fade the whole room for one chair)
+    }
+// One part of a file, many times: spots [[x, z, size, turned]] in metres
+function laMotorsMany(part, spots, y, list = null) {
+      const m = new THREE.Matrix4(), q = new THREE.Quaternion(), up = new THREE.Vector3(0, 1, 0), out = [];
+      part.children.forEach(o => {
+        o.updateMatrix(); const im = new THREE.InstancedMesh(o.geometry, o.material, spots.length);
+        im.name = 'la-motors-' + o.name; im.userData.laKeep = true; im.castShadow = o.castShadow; im.receiveShadow = true; im.userData.castLocked = true; im.userData.base = o.matrix.clone();
+        spots.forEach(([x, z, s = 1, r = 0], i) => im.setMatrixAt(i, m.compose(new THREE.Vector3(x * LA_U, y, z * LA_U), q.setFromAxisAngle(up, r), new THREE.Vector3(s, s, s).multiplyScalar(LA_U)).multiply(o.matrix)));
+        im.computeBoundingSphere(); im.computeBoundingBox(); out.push(im); (list || part.parent.parent).add(im);
+      });
+      return out;
+    }
+function laMotorsBuilding(W) {
+      const D = W.motors, rec = laStudioGlbCache.get(LA_MOTORS_FILES[0]); if (D.building || !rec || !rec.scene) return;
+      const body = rec.scene.clone(true), P = LA_MOTORS, take = n => { const o = body.getObjectByName(n); if (o) o.removeFromParent(); return o; }; laMotorsDress(W, body);
+      const hang = (o, x, z, into = D.g) => { if (!o) return null; const h = new THREE.Group(); h.name = 'la-motors-' + o.name; h.userData.laKeep = true; o.scale.setScalar(LA_U); h.add(o); h.position.set(x * LA_U, D.F, z * LA_U); into.add(h); return h; };
+      [['Roof', D.roof], ['WorkRoof', D.wroof]].forEach(([n, into], i) => { const h = hang(take(n), 0, 0, into); if (h) { D.roofPlain[i].removeFromParent(); laDisposeObject(D.roofPlain[i]); } });
+      D.slides = [hang(take('SlideL'), P.door - 0.95, P.front), hang(take('SlideR'), P.door + 0.95, P.front)]; D.restDoor = hang(take('RestDoor'), P.X(610) + 0.045, P.Z(1600));
+      D.parts = {}; ['Rooms', 'Work', 'Parts'].forEach(n => { D.parts[n] = hang(take(n), 0, 0); if (D.parts[n]) D.parts[n].traverse(o => { if (o.isMesh && n !== 'Rooms') o.castShadow = false; }); });
+      body.position.y = D.F; D.g.add(body); D.plain.removeFromParent(); laDisposeObject(D.plain); D.building = body; laOnLayers(D.g);
+    }
+function laMotorsSite(W) {
+      const D = W.motors, rec = laStudioGlbCache.get(LA_MOTORS_FILES[1]); if (D.site || !rec || !rec.scene) return;
+      const body = rec.scene.clone(true), P = LA_MOTORS, g = new THREE.Group(), take = n => { const o = body.getObjectByName(n); if (o) o.removeFromParent(); return o; }; laMotorsDress(W, body); g.name = 'la-motors-site'; g.userData.laKeep = true;
+      body.position.y = D.A; g.add(body); laMotorsMany(take('Lamp'), P.lamps, D.A, g);
+      const near = take('Shrub'), far = take('ShrubFar'), S = P.shrubs.map(([x, z, s], i) => [x, z, s, i * 2.1]); D.shrubs = { S, near: laMotorsMany(near, S, D.A + 0.1, g), far: laMotorsMany(far, S, D.A + 0.1, g), at: 0 };
+      D.g.add(g); D.site = g; laOnLayers(g); laMotorsShrubs(W, camera.position);
+    }
+// The shrubs near the lens leaf by leaf, those further off as one plain shape
+const LA_MOTORS_SEEN = { swap: 170, rooms: 130, work: 75, parts: 42, shrub: 48 };
+function laMotorsShrubs(W, c) {
+      const D = W.motors, H = D.shrubs; if (!H) return;
+      const m = new THREE.Matrix4(), q = new THREE.Quaternion(), v = new THREE.Vector3(), s = new THREE.Vector3(), up = new THREE.Vector3(0, 1, 0), ox = c.x - LA_ORIGIN.x - D.g.position.x, oz = c.z - LA_ORIGIN.z - D.g.position.z, on = H.S.map(([x, z]) => Math.hypot(x * LA_U - ox, z * LA_U - oz, c.y) < LA_MOTORS_SEEN.shrub), key = on.map(Number).join('');
+      if (key === H.key) return; H.key = key;
+      [[H.near, true], [H.far, false]].forEach(([list, want]) => list.forEach(im => { let n = 0; H.S.forEach(([x, z, k, r], i) => { if (on[i] === want) im.setMatrixAt(n++, m.compose(v.set(x * LA_U, D.A + 0.1, z * LA_U), q.setFromAxisAngle(up, r), s.setScalar(k * LA_U)).multiply(im.userData.base)); }); im.count = n; im.visible = n > 0; im.instanceMatrix.needsUpdate = true; if (n) im.computeBoundingSphere(); }));
+    }
+// Each frame: the doors. Twice a second: the files put in where that is not seen (far off or out of the picture), rooms drawn only when one can see in
+function laMotorsTick(W, dt) {
+      const D = W.motors, h = typeof indoorTrip !== 'undefined' && indoorTrip.pos, P = LA_MOTORS, now = performance.now();
+      if (D.slides && D.slides[0]) {
+        const near = h && Math.hypot(h.x - LA_ORIGIN.x - D.g.position.x - P.door * LA_U, h.z - LA_ORIGIN.z - D.g.position.z - P.front * LA_U) < 4.6 ? 1 : 0, k = D.slide + Math.max(-1, Math.min(1, near - D.slide)) * (1 - Math.exp(-5 * Math.min(0.1, dt || 0.016)));
+        if (Math.abs(k - D.slide) > 1e-4) { D.slide = k; D.slides.forEach((o, i) => { o.position.x = (P.door + (i ? 0.95 : -0.95) * (1 + 0.93 * k)) * LA_U; }); }
+        D.slides.forEach(o => { o.position.z = (P.front + (D.slide > 0.002 ? 0.075 : 0.0)) * LA_U; });
+      }
+      if (now - (D.at || 0) < 500) return; D.at = now;
+      const c = camera.position, dx = Math.max(0, Math.abs(c.x - LA_ORIGIN.x - D.x) - P.W * LA_U / 2), dz = Math.max(0, Math.abs(c.z - LA_ORIGIN.z - D.z) - P.D * LA_U / 2), lot = Math.hypot(dx, dz, Math.max(0, c.y - 20));
+      if (!D.building || !D.site) {
+        const F = D.cut || (D.cut = { f: new THREE.Frustum(), m: new THREE.Matrix4(), b: new THREE.Box3() });
+        F.b.min.set(LA_ORIGIN.x + D.g.position.x, 0, LA_ORIGIN.z + D.g.position.z); F.b.max.set(F.b.min.x + P.W * LA_U, 14, F.b.min.z + P.D * LA_U);
+        if (D.now || lot > LA_MOTORS_SEEN.swap || !F.f.setFromProjectionMatrix(F.m.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse)).intersectsBox(F.b)) { if (!D.building) laMotorsBuilding(W); else laMotorsSite(W); }
+      }
+      if (D.parts) {
+        const bx = c.x - LA_ORIGIN.x - D.g.position.x, bz = c.z - LA_ORIGIN.z - D.g.position.z, off = Math.hypot(Math.max(P.west * LA_U - bx, 0, bx - P.east * LA_U), Math.max(P.front * LA_U - bz, 0, bz - P.rear * LA_U), Math.max(0, c.y - 9));
+        for (const [n, far] of [['Rooms', LA_MOTORS_SEEN.rooms], ['Work', LA_MOTORS_SEEN.work], ['Parts', LA_MOTORS_SEEN.parts]]) { const o = D.parts[n], on = off < far; if (o && o.visible !== on) { o.visible = on; o.userData.solidKept = !on; } }
+      }
+      laMotorsShrubs(W, c);
+    }
+// (for a check: both files in, now)
+async function laMotorsReady(W) { await Promise.all(LA_MOTORS_FILES.map(f => laLoadStudioGlb(f))); W.motors.now = true; laMotorsBuilding(W); laMotorsSite(W); }
+// A while in the showroom: now and then a coffee from the machine first, then a sofa in the waiting lounge with the cars before him, and before he goes
+// perhaps his hands washed in the restroom, whose door he opens and shuts behind him
 async function laMotorsLounge(W2) {
       if (!(await laGoTo('motors', W2))) return;
       const s = W2 && W2.shops && W2.shops.motors;
       if (!s) return;
-      const P = (x, z, y) => { const p = laShopToLocal(s, x, z); return { x: p.x, z: p.z, y: y !== undefined ? y : LA_CURB + 0.06 }; };
-      const line = 'One day, maybe. That red one\'s my favourite.';
-      let inside = false;
+      const M = LA_MOTORS, F = LA_CURB + 0.06, P = (x, z, y) => { const p = laShopToLocal(s, x * LA_U, z * LA_U); return { x: p.x, z: p.z, y: y !== undefined ? y : F }; };
+      const V = (x, y, z) => { const p = P(x, z); return new THREE.Vector3(p.x + LA_ORIGIN.x, F + y * LA_U, p.z + LA_ORIGIN.z); };
+      const line = 'One day, maybe. That red one\'s my favourite.', wantsCup = typeof laCafeCup === 'function' && Math.random() < 0.6, washes = Math.random() < 0.4, isle = 5.55;
+      let inside = false, cup = null;
       try {
         laShowRoomOf(s, true);
         inside = true;
-        // Route down the centre aisle (x = 46) to z = 13 before turning east so Kelo clears the reception desk (x 55.3..56.7, z 6.1..10.9)
-        await laWalkLocal([P(46, -0.4, LA_CURB), P(46, 4.5), P(46, 13), P(57.5, 13)]);
+        // (in by the doors, down the aisle between the cars and the lounge, round the greeting desk's end)
+        await laWalkLocal([P(M.door, -0.25, LA_CURB), P(M.door, 3.2), P(M.door, isle), P(23.3, isle)]);
+        if (wantsCup) cup = await laMotorsCoffee(P, V);
+        const standW = P(23.8, 4.2), seatW = P(24.58, 4.2);
+        await laWalkLocal([P(23.8, isle), standW]);
         laFace(laShopYaw(s, -Math.PI / 2));
         await laWait(300);
-        // down into the lounge chair, looking at the cars
-        const standW = P(57.5, 13), seatW = P(59, 13);
+        // down on to the sofa, looking at the cars
         const sx = standW.x + LA_ORIGIN.x, sy = standW.y, sz = standW.z + LA_ORIGIN.z;
-        const tx = seatW.x + LA_ORIGIN.x, ty = LA_CURB + 0.06 + 0.69 - (KELO_LEG_Y - KELO_THIGH_R), tz = seatW.z + LA_ORIGIN.z;
+        const tx = seatW.x + LA_ORIGIN.x, ty = F + 0.44 * LA_U - (KELO_LEG_Y - KELO_THIGH_R), tz = seatW.z + LA_ORIGIN.z;
         await laTakeSeat({ x: tx, y: ty, z: tz });
         state.moodTitle = 'Sitting in the lounge at Pacific Motors';
         state.speechBubble = line;
-        // a good sit in the car (js/jobtimes.js la.dealer.lounge): the seat, the dash, the view out
+        // a good sit (js/jobtimes.js la.dealer.lounge)
         const tSeat = Date.now();
-        await laWait(6000);
-        if (typeof laJobFill === 'function') await laJobFill('la.dealer.lounge', tSeat, async k => { state.speechBubble = ['What a shine on that one.', 'Comfy chair.', 'I could look at these all day.'][k % 3]; await laWait(5000 + Math.random() * 3000); });
+        if (cup && carriedObject === cup) await laEatIt('coffee', { seated: true, drink: true, keep: true, title: 'Having a coffee at Pacific Motors', key: 'la.dealer.lounge', t0: tSeat, lines: [line, 'What a shine on that one.', 'Good coffee, for a car dealer.', 'I could look at these all day.'] });
+        else {
+          await laWait(6000);
+          if (typeof laJobFill === 'function') await laJobFill('la.dealer.lounge', tSeat, async k => { state.speechBubble = ['What a shine on that one.', 'Comfy sofa.', 'I could look at these all day.'][k % 3]; await laWait(5000 + Math.random() * 3000); });
+        }
         await laLeaveSeat({ x: sx, y: sy, z: sz });
         if (state.speechBubble === line) state.speechBubble = '';
+        await laWalkLocal([P(23.8, isle)]);
+        if (cup && carriedObject === cup) await laMotorsCupBack(cup, P, V);
+        if (washes) await laMotorsWash(W2, s, P, V, isle);
         laLeaving(laWorld, 'motors');
         await laWait(800);
-        await laWalkLocal([P(46, 13), P(46, 4.5), P(46, -0.4, LA_CURB)]);
+        await laWalkLocal([P(M.door, isle), P(M.door, 3.2), P(M.door, -0.25, LA_CURB)]);
       } finally {
         if (typeof indoorTrip !== 'undefined' && indoorTrip) indoorTrip.pose = null;
         if (typeof state !== 'undefined' && state && state.speechBubble === line) state.speechBubble = '';
+        if (cup && typeof carriedObject !== 'undefined' && carriedObject === cup) setCarriedObject(null);
+        if (cup && cup.parent) cup.parent.remove(cup);
+        if (W2 && W2.motors) W2.motors.rest = 0;
         if (inside && typeof laWorld !== 'undefined' && laWorld && typeof laShowRoomOf === 'function') laShowRoomOf(s, false);
       }
+    }
+// The coffee machine on the lounge's worktop: a cup under its spout, the button, the coffee runs in, he takes it
+const LA_MOTORS_SPOUT = [24.68, 0.96, 6.28];
+async function laMotorsCoffee(P, V) {
+      const cup = await laCafeCup(); if (!cup) return null;
+      const at = V(...LA_MOTORS_SPOUT); cup.userData.sip(1); cup.position.copy(at); scene.add(cup);
+      await laWalkLocal([P(23.95, 6.0)]); await laStepNear(at);
+      state.moodTitle = 'Getting a coffee at Pacific Motors'; state.speechBubble = 'A coffee while I look.';
+      indoorTrip.pose = () => keloAction('machine');
+      try { await laWait(1400); await laTween(4200, k => { cup.userData.sip(1 - k); }); } finally { indoorTrip.pose = null; }
+      await laWait(400); await laTake(cup, at); return cup;
+    }
+async function laMotorsCupBack(cup, P, V) {
+      const at = V(24.62, 0.92, 6.72); await laWalkLocal([P(23.95, 6.3)]); await laStepNear(at);
+      await new Promise(done => { setCarriedObject(null, 0, { to: at.clone(), placed: done }); setTimeout(done, 4000); });
+      if (typeof keloHandoffSettled === 'function') await keloHandoffSettled(); await laWait(300);
+    }
+// The restroom's door: 0 shut, 1 open (it swings in, on its hinge)
+async function laMotorsRestDoor(W, to) { const D = W.motors; if (!D || !D.restDoor) return; const from = D.rest; await laTween(900, k => { D.rest = from + (to - from) * k; D.restDoor.rotation.y = -1.45 * D.rest; }); }
+async function laMotorsWash(W, s, P, V, isle) {
+      const x = 23.25, face = (a, b) => laFace(Math.atan2(b.x - a.x, b.z - a.z));
+      await laWalkLocal([P(LA_MOTORS.door, isle), P(LA_MOTORS.door, 8.35), P(x, 8.45)]); face(P(x, 8.45), P(x, 9.5));
+      await laMotorsRestDoor(W, 1); await laWalkLocal([P(x, 9.6), P(23.5, 10.4)]); await laMotorsRestDoor(W, 0);
+      const tap = V(24.77, 0.95, 10.73); await laWalkLocal([P(24.0, 10.73)]); await laStepNear(tap);
+      state.moodTitle = 'Washing his hands at Pacific Motors'; state.speechBubble = 'Clean hands for clean cars.'; indoorTrip.pose = () => keloAction('machine');
+      try { await laWait(5200); } finally { indoorTrip.pose = null; }
+      state.speechBubble = '';
+      await laWalkLocal([P(23.5, 10.4)]); face(P(23.5, 10.4), P(x, 9.3)); await laMotorsRestDoor(W, 1); await laWalkLocal([P(x, 9.6), P(x, 8.45)]); await laMotorsRestDoor(W, 0);
+      await laWalkLocal([P(LA_MOTORS.door, 8.35)]);
     }
 
 // A plain office chair facing +z (rotY turns it), human height like the town's

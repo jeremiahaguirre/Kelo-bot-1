@@ -1450,6 +1450,25 @@ function laLemonadeCup() {
       g.userData.sip = k => { const y = Math.max(0.06, 1 - k); drink.scale.set(0.62 + 0.38 * y, y, 0.62 + 0.38 * y); top.position.y = foot + full * y; }; g.userData.sip(0);
       return g;
     }
+// The root beer float in its glass mug (tools/blender/items/models/root-beer-float.py): the drink sinks in it, the foam and the ice cream go down with it and get
+// less, k from 0 to 1 drunk. (It was as full after the last sip, and went into his pack like that)
+const LA_FLOAT = { foot: 0.016, full: 0.124 };
+function laFloatSip(o, k) {
+      const left = Math.max(0.03, 1 - k), down = (LA_FLOAT.full - LA_FLOAT.foot) * (1 - left);
+      o.traverse(m => {
+        const n = (m.isMesh && m.material && m.material.name) || '', b = /^(foam|vanilla)$/.test(n); if (!b && n !== 'root-beer') return;
+        if (!b) { m.scale.y = left; m.position.y = LA_FLOAT.foot * (1 - left); return; }
+        const s = n === 'foam' ? Math.max(0.05, 1 - k * 0.9) : Math.max(0.02, 1 - k); m.visible = k < 0.99;
+        m.scale.set(n === 'foam' ? 1 : s, s, n === 'foam' ? 1 : s); m.position.y = LA_FLOAT.full * (1 - s) - down;
+      });
+    }
+// The empty mug is the shop's: down on the table, and it stays there as he goes
+async function laMugDown(tb, reach) {
+      if (typeof carriedObject === 'undefined' || !carriedObject || laTrip.abort) return;
+      const at = new THREE.Vector3(tb.x + LA_ORIGIN.x, tb.y + LA_TABLE.cafe.top, tb.z - 0.42 + LA_ORIGIN.z);
+      clearKeloReach(reach); await new Promise(done => { setCarriedObject(null, 0, { to: at, placed: done }); setTimeout(done, 4000); }); await keloHandoffSettled();
+      setKeloReach(reach, 20 * 60000, { held: true });
+    }
 // The ice cream in its paper cup: the cup stands on the table before him and he eats out of it with its wooden spoon (he lifted the whole cup to his
 // mouth). Gives what clears the cup away again
 const LA_SPOON = { long: 0.11, every: 4.6 };   // m; s a spoonful
@@ -1698,6 +1717,7 @@ async function laEatIceCream(W) {
       }
       // (the thing itself at its real size: a strawberry cone, a paper cup of mint chip, a root beer float in its mug)
       const treat = await laMeal(it);
+      if (it.id === 'bi-float') treat.userData.sip = k => laFloatSip(treat, k);
       const win = P(-3.6, 0.3, 1.1);
       await laTake(treat, new THREE.Vector3(win.x + LA_ORIGIN.x, 1.1, win.z + LA_ORIGIN.z), { served: true });
       const tb = s.tables[Math.floor(Math.random() * s.tables.length)];
@@ -1708,6 +1728,7 @@ async function laEatIceCream(W) {
       const cup = it.id === 'bi-mint' ? await laCupAndSpoon(tb) : null;
       state.speechBubble = 'Cold! Sweet! Perfect.';
       try { await laEatIt(it.name, { seated: true, table: seat, drink: it.id === 'bi-float', key: 'la.snack', t0, cup, lines: ['Before it melts…', it.id === 'bi-mint' ? 'Mm, mint.' : it.id === 'bi-float' ? 'Fizzy!' : 'Mm, strawberry.'], done: () => laEatTreat(it) }); } finally { if (cup) await cup.clear(seat.reach); }
+      if (it.id === 'bi-float') await laMugDown(tb, seat.reach);
       await seat.up();
       // back the way he came (round the chair), to the shop's door on the walk
       await laWalkLocal([P(-3.6, 2.0), P(0, 3.6)]);

@@ -22,3 +22,19 @@ test('no tool of its own in his fist at the bench while his hands are at the wor
   const s = read('js/workbench.js'), f = s.slice(s.indexOf('function poseKeloAtWorkBench('), s.indexOf('function ensureWorkBenchTool('));
   assert.ok(f.indexOf('keloReach.fn') > 0 && f.indexOf('keloReach.fn') < f.indexOf('ensureWorkBenchTool(kind)'));
 });
+test('free with something in his arms that no step wants: onto its shelf, or down by hand, before he begins anything of his own', async () => {
+  const { ctx, run } = loadBundle(); ctx.setTimeout = setTimeout;
+  const r = JSON.parse(await run(`(async () => {
+    const out = [], obj = (n, u = {}) => { const g = new THREE.Group(); Object.assign(g.userData, { itemName: n }, u); return g; };
+    renderAllUI = () => {}; keloIsFree = () => true; keloHandoffSettled = async () => {}; setCarriedObject = o => { out.push('down'); carriedObject = o; }; putAwayItems = async () => { out.push('shelf'); carriedObject = null; return true; };
+    state.toolInventory = ['A 3D printer']; state.unstoredItems = ['Copper pipes']; carriedUntil = 0;
+    carriedObject = obj('Copper pipes'); await handsLeftGo();
+    carriedObject = obj('A 3D printer'); await handsLeftGo(); out.push(state.moodTitle, /already/.test(state.speechBubble), state.isPracticing);
+    carriedObject = obj('A 3D printer', { onFoot: true, go: () => {} }); out.push(handsLeft() === null);
+    carriedObject = obj('A tray', { underWay: true }); out.push(handsLeft() === null);
+    carriedObject = obj('A tomato'); carriedUntil = Date.now() + 4000; out.push(handsLeft() === null);
+    return JSON.stringify(out); })()`));
+  assert.deepEqual(r, ['shelf', 'down', 'Setting the 3D printer down', true, false, true, true, true]);
+  const s = read('js/agent.js'), f = s.slice(s.indexOf('function runAutonomousLifeTick('));
+  assert.ok(f.indexOf('handsLeftGo()') > 0 && f.indexOf('handsLeftGo()') < f.indexOf('freeJobSoon()'));
+});

@@ -3077,6 +3077,7 @@ function runAutonomousLifeTick() {
       // Finish the current thought, build, mail run, or queued follow-up before starting something new
       if (!keloIsFree()) return;
       if (typeof jobKept === 'function' && jobKept()) { jobKeptGo(); return; }
+      if (typeof handsLeft === 'function' && handsLeft()) { handsLeftGo(); return; }   // (whatever else he still has with him)
       if (freeJobSoon()) return;
       // What he had to leave because every way to it was shut comes first of all (js/findaway.js)
       if (typeof wayKeptGo === 'function' && wayKeptGo()) return;

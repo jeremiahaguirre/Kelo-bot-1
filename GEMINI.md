@@ -308,6 +308,7 @@ Audit (get_session usage, 2026-12-15): almost all cost is cache reads, the whole
 ## 5. Current status
 
 - 2026-12-28 UPDATE 4: Jeremiah approved the look of the rock drill and the quarry shift and of the new blast dust ("Yes" to both; not going live).
+- 2026-12-30 16:20 UTC LA station #4 STARTED on fix/la-station for the roof (his words in `.claude/plans/la-station-corrections.md`, last part). LA surfaces #5 stopped at fix/la-surfaces3 80745d4b2; its successor waits for a free slot.
 - 2026-12-30 16:10 UTC Jeremiah: "Yes, the machine list looks right" (fix/workshop-view 89441b4eb, the look; joins with update 4). Looks still open with him: LA roofs, streets, towers (sheets 2 to 4), vehicles in Follow (eight pairs), the two studio rooms, the five camera views.
 - 2026-12-30 16:05 UTC Jeremiah on LA Station: "Yes except for the roof". What differs from the drawing: `.claude/plans/la-station-corrections.md`, last part. NEXT FREE SLOT: LA station #4 (all eight are busy).
 - 2026-12-30 15:55 UTC LA studio #5 stopped at fix/la-studio2 fcdaad9e; LA studio #6 STARTED on the same branch (merges fix/la-surfaces3 7bb357b5a; casting offices and stages after his drawing first).

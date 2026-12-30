@@ -1,3 +1,11 @@
+# Find a way #3 / Driving #79, branch fix/driving-last3 (on fc8be88). No PR, no AI lines
+Tools: find-a-way3/ (each about a minute; play.sh NAME BUILD SCRIPT SECONDS "JS prelude", builds in $S/b, set S): shut2/shut3.x.js a spot shut for good; re.x.js one walk with a trace (window.__walks, __trace; hook.js as prelude names every step of the wait); spots.x.js three walks from each spot; dbgB.x.js the ground plan round a walk, by his body and by the planner. A probe before about 15 s of play sees nothing solid at the far plants: the models are not in yet.
+## Cured
+1. BUG-737, js/findaway.js wayFrame, wayClock: once he counts as there beside a covered spot (js/scene.js arrivalRadius) no step is taken any more, so nobody looked at the wait: 270 s with the limit at 60 s, now 2 s. To and fro sets the clock back three times at most. wayBeside: a job that only looks may do it from a step beside (js/readydeeds.js). That the garden evening was this very case is inferred, not replayed.
+2. BUG-736, replayed (a38ed6d, second 3379): between the street lamp and the dock's post, (20.5,4.07), the planner saw a way his stride can't walk, and the way his body found was only taken where the planner had none. Now taken at once (wayBodyTake). From 4 starts there in 4 to 16 s, three of them never before.
+3. The plant's two spots: the plants' circles pushed him back under the machines (js/scene.js walkRoomUnder, js/motion.js onBodyWay). There in 8 and 10 s, before never.
+4. (176.05,-65.05): "no way" said at once though his body has one two steps on: his body is asked first now (wayBodyStop: nearest free spot from which the planner has a way, not through the lake).
+
 # Driving #78, branch fix/driving-last3 (from fix/driving-last2 035d09e + trial/update4c a38ed6d = 8fef32b). No PR, no AI lines
 Tools: driving-last3/ (on top of driving-last/: run.sh, tj.cjs). mkshut.js: closed pockets of the map (6 s a map half). mkview.js: a plan of the ground as letters. mkout.js GAP: he is set down at tight spots and walks 14 u off. mkre.js '[[x,z,toX,toZ]]': one such walk again, 200 s; with INJ=tr2.js what holds him. mkws.js: BUG-734. mkcv.js: a cow and a truck.
 ## Cured

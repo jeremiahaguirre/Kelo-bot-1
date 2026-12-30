@@ -9,7 +9,7 @@ srv.listen(0,'127.0.0.1',async()=>{const b=await chromium.launch(),p=await b.new
 const errs=[];p.on('pageerror',e=>errs.push(e.message));p.on('console',m=>{if(/^LA /.test(m.text()))errs.push(m.text());});
 await p.addInitScript(g=>{localStorage.setItem('kelo-graphics',g);const iv=()=>{try{state.isBusy=true;}catch(e){}requestAnimationFrame(iv);};requestAnimationFrame(iv);},GFX);
 await p.goto(`http://127.0.0.1:${srv.address().port}/`);await new Promise(r=>setTimeout(r,11000));
-await p.evaluate(async h=>{await ensureLaLoaded();await new Promise(r=>setTimeout(r,1200));if(!laUnlocked())laSetUnlocked(true,'test');laLife=()=>{};
+await p.evaluate(async h=>{await ensureLaLoaded();if(typeof laStationModels==='function'){const t=performance.now();await laStationModels();console.log('LA models ms',Math.round(performance.now()-t),!!laStationGlb.hall,!!laStationGlb.line);}await new Promise(r=>setTimeout(r,1200));if(!laUnlocked())laSetUnlocked(true,'test');laLife=()=>{};
  const wn=worldNow;worldNow=function(){const r=wn.apply(this,arguments);return {...r,hour:h,isNight:h<6||h>20};};
  const rw=renderWorld;window.__rw=rw;renderWorld=()=>{};laSceneEnter();laShowLayers(true);renderWorld=()=>{};},Number(HOUR));
 await new Promise(r=>setTimeout(r,7000));

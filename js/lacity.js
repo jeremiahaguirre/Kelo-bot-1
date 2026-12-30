@@ -85,7 +85,7 @@ function laCamBuildingBoxes() {
       });
       if (typeof laWorld !== 'undefined' && laWorld && laWorld.station && laWorld.station.hall) {
         const h = laWorld.station.hall, hw = (h.x1 - h.x0) / 2, hd = (h.z1 - h.z0) / 2;
-        out.push({ x: LA_ORIGIN.x + (h.x0 + h.x1) / 2, z: LA_ORIGIN.z + (h.z0 + h.z1) / 2, hw, hd, r: Math.hypot(hw, hd), roof: LA_PLATFORM_Y + 7.5, ground: 0 });
+        out.push({ x: LA_ORIGIN.x + (h.x0 + h.x1) / 2, z: LA_ORIGIN.z + (h.z0 + h.z1) / 2, hw, hd, r: Math.hypot(hw, hd), roof: LA_HALL_Y + 12, ground: 0 });
       }
       laCamBoxesCache = out;
       return out;
@@ -236,9 +236,10 @@ function laBuildStreetTrees(W) {
       const doors = [sn && { x: laSheet(965, 0).x, z: sn.z1 }, ot && { x: ot.cx, z: ot.z0 }].filter(Boolean);
       const sight = ['sunsetThreads', 'brightByte', 'casaLuz', 'starLane'].map(k => laLot(k)).filter(Boolean);
       const clear = (x, z) => !W.streets.crossings.some(c => Math.abs(c.x - x) < H + SW + 2.5 && Math.abs(c.z - z) < H + SW + 2.5) && !sight.some(l => Math.abs(x - l.cx) < laM(9) && z > l.z1 && z < l.z1 + laM(40)) && !doors.some(d => Math.abs(x - d.x) < (d.ew ? laM(12) : laM(5)) && Math.abs(z - d.z) < (d.ew ? laM(3) : laM(12)));
+      const st = W.station && W.station.hall, name = (x, z) => st && Math.abs(x - st.x0) < 32 && x > laSheet(1620, 0).x && z > (st.z0 + st.z1) / 2 - 16 && z < (st.z0 + st.z1) / 2 + 58;   // (none before the station and its letters, as drawn)
       const step = laM(12);
       hs.forEach(s => [-1, 1].forEach(sd => { for (let x = s.a + 6; x < s.b - 3; x += step) { const z = s.z + sd * (H + 0.9); if (clear(x, z)) (Math.round(x / step) % 3 === 1 ? lamps : spots).push({ x, z, r: sd > 0 ? 0 : Math.PI }); } }));
-      vs.forEach(s => [-1, 1].forEach(sd => { for (let z = s.a + 6; z < s.b - 3; z += step) { const x = s.x + sd * (H + 0.9); if (clear(x, z)) (Math.round(z / step) % 3 === 1 ? lamps : spots).push({ x, z, r: sd > 0 ? -Math.PI / 2 : Math.PI / 2 }); } }));
+      vs.forEach(s => [-1, 1].forEach(sd => { for (let z = s.a + 6; z < s.b - 3; z += step) { const x = s.x + sd * (H + 0.9); if (clear(x, z) && !(name(x, z) && Math.round(z / step) % 3 !== 1)) (Math.round(z / step) % 3 === 1 ? lamps : spots).push({ x, z, r: sd > 0 ? -Math.PI / 2 : Math.PI / 2 }); } }));
       // the tall palms of Sunset Boulevard
       LA_STREETS.diag.forEach(d => {
         const a = laSheet(...d.a), b = laSheet(...d.b), l = Math.hypot(b.x - a.x, b.z - a.z), nx = -(b.z - a.z) / l, nz = (b.x - a.x) / l;
@@ -384,12 +385,12 @@ function laGlobeLamp(W, g, mat, x, z, y = 0.1) {
     }
 
 // The bare ground of the blocks behind the pavements (round the arcade and its stalls, behind the beach shops and the bike
-// rental, before the station): paved, level with the pavement (BUG-161: it was dug soil)
+// rental; before the station: js/lastation.js): paved, level with the pavement (BUG-161: it was dug soil)
 function laPaveBlocks(W, g) {
       const M = laMaterials(), C = LA_CURB, pr = laPromenadePlan(), shops = laLot('beachShops'), sn = laLot('studioNorth'), ss = laLot('studioSouth');
       const x0 = pr.x1 - 0.1, x1 = shops.x1 + 0.4, bx = laSheet(425, 0).x, bz0 = laSheet(0, 905).z - 2, bz1 = bz0 + 4 * 22.6 + 4;
-      [[x0, x1, sn.z0 - 0.4, sn.z1 + 0.4], [x0, x1, ss.z0 - 0.4, bz0], [x0, x1, bz1, ss.z1 + 0.4], [bx + 28, x1, bz0, bz1], [275.9, 279.1, ss.z0 - 0.4, ss.z1 + 0.4]].forEach(([a, b, c, d], i) => {
-        const h = i === 4 ? 0.11 : C;
+      [[x0, x1, sn.z0 - 0.4, sn.z1 + 0.4], [x0, x1, ss.z0 - 0.4, bz0], [x0, x1, bz1, ss.z1 + 0.4], [bx + 28, x1, bz0, bz1]].forEach(([a, b, c, d], i) => {
+        const h = C;
         laBox(g, b - a, h, d - c, M.paving, (a + b) / 2, h / 2, (c + d) / 2, { shadow: false });
       });
     }

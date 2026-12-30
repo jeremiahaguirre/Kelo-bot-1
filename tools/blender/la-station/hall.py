@@ -56,8 +56,8 @@ def sweep(part, x0, x1, z0, z1, yt, yb, m, n):
     f += [(0, 1, 2, 3), (n * 4 + 3, n * 4 + 2, n * 4 + 1, n * 4)]
     return raw(part, v, f, m, True)
 
-sweep('roof', RX0, RX1, RN, SOLID_END, top, lambda z: top(z) - 0.22, roof, 36)
-sweep('roof', RX0 + 0.12, RX1, RN + 0.12, SOLID_END, lambda z: top(z) - 0.22, lambda z: under(z) + 0.12, steel, 36)
+sweep('roof', RX0, RX1, RN, SOLID_END, top, lambda z: top(z) - 0.42, roof, 36)
+sweep('roof', RX0 + 0.12, RX1, RN + 0.12, SOLID_END, lambda z: top(z) - 0.42, lambda z: under(z) + 0.12, steel, 36)
 sweep('roof', RX0 + 0.5, RX1 - 0.1, RN + 0.5, SOLID_END - 0.02, lambda z: under(z) + 0.12, under, soffit, 36)
 # standing seams on the roof, 1.2 m apart
 for i in range(1, 18):
@@ -187,7 +187,7 @@ for x, z in line:
         segs = [(FOOT, under(z))]
     for y0, y1 in segs:
         if y1 - y0 > 0.05:
-            kb.box('frame', 0.24, y1 - y0, 0.09, x, (y0 + y1) / 2, z, mull, ry=0 if x < 1e-6 else math.pi / 2 if z > H2 - 1e-6 else math.atan2(z - (H2 - R), R - x) )
+            kb.box('frame', 0.18, y1 - y0, 0.065, x, (y0 + y1) / 2, z, mull, ry=0 if x < 1e-6 else math.pi / 2 if z > H2 - 1e-6 else math.atan2(z - (H2 - R), R - x) )
 # the main posts
 for z in postz:
     if z > H2 - R + 0.1 or doorz[0] - 0.4 < z < doorz[1] + 0.4 or BR['z0'] - 0.3 < z < BR['z1'] + 0.3:
@@ -227,7 +227,7 @@ def east(z0, z1, y0):
         raw('glass', [(D - 0.2, y0, a), (D - 0.2, y0, b), (D - 0.2, under(b), b), (D - 0.2, under(a), a)], [(0, 1, 2, 3)], glass)
     for i in range(n + 1):
         z = z0 + (z1 - z0) * i / n
-        kb.box('frame', 0.24, under(z) - y0, 0.09, D - 0.2, (under(z) + y0) / 2, z, mull)
+        kb.box('frame', 0.18, under(z) - y0, 0.065, D - 0.2, (under(z) + y0) / 2, z, mull)
 east(-H2 + 0.35, ez0, PL); east(ez0, ez1, PL + UD['h']); east(ez1, H2 - 0.1, PL)
 kb.box('frame', 0.4, 0.35, ez1 - ez0 + 0.5, D - 0.2, PL + UD['h'] + 0.1, (ez0 + ez1) / 2, steel)
 for z in (ez0 - 0.12, ez1 + 0.12):
@@ -288,8 +288,9 @@ def word(part, text, h, x, y, z0, z1, face):
         vs += [at((p - a) / (b - a), (q - lo) * k, d) for p, q in front]
     for f in bm.faces:
         fs.append([v.index for v in f.verts])
+    # (sides only on the street's row: those of the other showed between its letters, everything double)
     for e in bm.edges:
-        if len(e.link_faces) == 1:
+        if face < 0 and len(e.link_faces) == 1:
             l = e.link_loops[0]
             i, j = l.vert.index, l.link_loop_next.vert.index
             fs.append([j, i, i + n, j + n])

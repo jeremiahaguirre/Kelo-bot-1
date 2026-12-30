@@ -424,8 +424,8 @@ function* laLookFlags(W) {
       if (!graphics().flags || typeof FOLIAGE_WIND === 'undefined') return;
       const spots = [];
       ['towerA', 'towerB', 'towerC', 'towerD'].forEach(k => { const L = laLot(k); if (L) spots.push({ x: L.x0 + (L.x1 - L.x0) * 0.25, z: L.z0 + (L.z1 - L.z0) * 0.25, roof: true }); });
-      const st = W.station && W.station.street;
-      if (st) spots.push({ x: st.x - LA_ORIGIN.x, z: st.z - LA_ORIGIN.z - 6, roof: true });
+      const st = W.station && W.station.hall;
+      if (st) spots.push({ x: st.x0 + 4, z: st.z0 + 1, roof: true });
       // along the promenade by the beach, on tall poles (laPromenadeFlagSpots)
       if (W.promenade) laPromenadeFlagSpots(W.promenade).forEach(q => spots.push({ x: q.x, z: q.z, pole: laM(9) }));
       W.group.updateMatrixWorld(true);

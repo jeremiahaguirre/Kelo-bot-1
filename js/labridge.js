@@ -7,7 +7,7 @@
 // the 24 m between. He walks it: on his way to the station from the downtown side, and on some arrivals.
 
 // Everything about it in numbers (LA-local units): where its parts are and the way over it, step by step.
-// hall: the station hall's bounds { x0, x1, z0, z1 }; floorY: the hall's floor (LA_PLATFORM_Y)
+// hall: the station hall's bounds { x0, x1, z0, z1 }; floorY: the hall's floor (LA_HALL_Y)
 function laBridgePlan(hall, floorY) {
       const U = LA_U, sx = laSheet(1620, 0).x, zb = laSheet(0, 1015).z;
       const walkW = sx - LA_ROAD_HALF - LA_WALK_W;            // the west sidewalk's outer edge
@@ -52,7 +52,7 @@ function laBridgePlan(hall, floorY) {
 
 function laBuildStationBridge(W) {
       if (!W.station || !W.station.hall) return;
-      const M = laMaterials(), g = new THREE.Group(), F = W.floors, hall = W.station.hall, PY = LA_PLATFORM_Y;
+      const M = laMaterials(), g = new THREE.Group(), F = W.floors, hall = W.station.hall, PY = LA_HALL_Y;
       g.name = 'la-station-bridge';
       const B = laBridgePlan(hall, PY), { T, deck: D, S2, Yd, tread, stairW } = B;
       const steel = M.steel, glass = M.glass, conc = laFloor('concrete', { size: null, color: 0xb4afa4 }), tile = laFloor('porcelain', { color: 0xc6c1b7 }, B.deck.x0, B.deck.z0 + 0.1), mezz = laFloor('marble', {}, B.M.x0, B.M.z0);
@@ -121,7 +121,8 @@ function laBuildStationBridge(W) {
       [[Mz.x0 + 0.4, Mz.z0 + 0.4], [Mz.x1 - 0.4, Mz.z0 + 0.4], [Mz.x0 + 0.4, Mz.z1 - 0.4], [Mz.x1 - 0.4, Mz.z1 - 0.4]].forEach(([x, z]) => laBox(g, 0.4, Yd - PY, 0.4, steel, x, (Yd + PY) / 2, z));
       // railing round its open edges (east, but the stair's top, and south), 1.07 m
       const rail = (x0, z0, x1, z1) => { const l = Math.hypot(x1 - x0, z1 - z0); if (l < 0.1) return; laBox(g, Math.abs(x1 - x0) || 0.06, 1.71, Math.abs(z1 - z0) || 0.06, glass, (x0 + x1) / 2, Yd + 0.855, (z0 + z1) / 2, { shadow: false }); laBox(g, Math.abs(x1 - x0) || 0.08, 0.08, Math.abs(z1 - z0) || 0.08, steel, (x0 + x1) / 2, Yd + 1.71, (z0 + z1) / 2, { shadow: false }); };
-      rail(Mz.x1, Mz.z0, Mz.x1, S2.z - stairW / 2); rail(Mz.x1, S2.z + stairW / 2, Mz.x1, Mz.z1); rail(Mz.x0 + 2.9, Mz.z1, Mz.x1, Mz.z1);
+      // (its north part is open to the gallery that goes on to the platform: js/lastation.js)
+      rail(Mz.x1, hall.z0 + 8.3, Mz.x1, S2.z - stairW / 2); rail(Mz.x1, S2.z + stairW / 2, Mz.x1, Mz.z1); rail(Mz.x0 + 2.9, Mz.z1, Mz.x1, Mz.z1);
       for (let i = 1; i <= S2.n1 + S2.n2; i++) {
         const top = i <= S2.n1, x = top ? S2.xTop + (i - 0.5) * tread : S2.xLand1 + (i - S2.n1 - 0.5) * tread, y = top ? Yd - i * S2.rise : S2.yLand - (i - S2.n1) * S2.rise;
         step(x, S2.z, y, tread, stairW);
@@ -143,7 +144,8 @@ function laBuildStationBridge(W) {
       const sgn = laSignPlane('STATION ↔ DOWNTOWN', 3.6, 0.5, { bg: '#1e3a5f' }); laSignBack(sgn, true); sgn.position.set(T.x1 + 0.1, 3.2, B.zb); sgn.rotation.y = Math.PI / 2; g.add(sgn);
       laMergeStatic(g);
       W.group.add(g);
-      W.stationBridge = { plan: B, up: B.up, down: B.up.slice().reverse() };
+      const down = B.up.slice().reverse();
+      W.stationBridge = { plan: B, up: B.up, down, across: down.slice(down.findIndex(p => p.y === Yd)) };   // (across: from the mezzanine, for him who comes off the train up there)
       laPlace(W, 'stationBridge', 'the station footbridge', { x: B.base.x, z: B.base.z, y: B.y0 });
     }
 LA_BUILDERS.push(function laStationBridge(W) { laBuildStationBridge(W); });

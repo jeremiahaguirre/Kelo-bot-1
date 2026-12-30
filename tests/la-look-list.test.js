@@ -23,7 +23,7 @@ describe('LA look list', () => {
   });
   it('the hall: chairs, bins, plants and the pillar stand inside it, clear of the ways through', () => {
     const c = { LA_U: 1.6 }; vm.runInNewContext(fn(rd('lamap.js'), 'laHallPlan') + ';this.f = laHallPlan;', c);
-    const R = { x0: 277.888, x1: 308.672, z0: 105.664, z1: 151.424 }; R.cx = (R.x0 + R.x1) / 2; R.cz = (R.z0 + R.z1) / 2;
+    const R = { x0: 294.528, x1: 325.312, z0: 105.664, z1: 156.864, corner: 7 }; R.cx = (R.x0 + R.x1) / 2; R.cz = (R.z0 + R.z1) / 2;
     const P = c.f(R), all = [...P.seats, ...P.bins, ...P.plants, P.pillar];
     assert.equal(P.seats.length, 48);
     // (door to door along cz, and to cz + 2 from the plaza: a metre clear of the furthest line)

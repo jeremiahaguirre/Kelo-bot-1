@@ -888,6 +888,9 @@ async function laInFrames(steps) {
 async function laSceneEnterFrames() {
       laViewWorld(null);
       if (laTrip.inLA) return laWorld;
+      // (the station's models are fetched when LA's scripts come in; on a slow line they are waited for a while: js/lastation.js)
+      if (typeof laStationModels === 'function') await Promise.race([laStationModels(), new Promise(r => setTimeout(r, 12000))]);
+      if (laTrip.abort) throw new Error('aborted');
       const t0 = performance.now(), steps = laBuildWorldSteps();
       let W = null;
       laTrip.building = true;
@@ -1424,8 +1427,8 @@ async function laArriveLA(W) {
       const SB = laWorld.stationBridge;
       laTrip.overBridge = Boolean(SB && Math.random() < 0.5);
       if (laTrip.overBridge) {
-        await laWalk(L.toPlaza.slice(0, 3).map(p => ({ x: p.x, z: p.z, y: p.y })));
-        await laWalk(SB.down.map(p => ({ x: p.x + LA_ORIGIN.x, z: p.z + LA_ORIGIN.z, y: p.y })), 1.4);
+        await laWalk(L.toMezz.map(p => ({ x: p.x, z: p.z, y: p.y })));
+        await laWalk(SB.across.map(p => ({ x: p.x + LA_ORIGIN.x, z: p.z + LA_ORIGIN.z, y: p.y })), 1.4);
       } else await laWalk(L.toPlaza.map(p => ({ x: p.x, z: p.z, y: p.y })));
       indoorTrip.door = null;
       laSetPhase('la');
@@ -1467,7 +1470,7 @@ async function laTripReturn() {
         // (over the footbridge he is already in the hall)
         if (laTrip.inHall) laTrip.inHall = false;
         else await laWalk(L.fromPlaza.map(p => ({ x: p.x, z: p.z, y: p.y })));
-        await laBuyTicket(L.ticketMachine, L.platformY, 'the Valley');
+        await laBuyTicket(L.ticketMachine, L.hallY, 'the Valley');
         laTrip.ticketMachine = { tm: L.ticketMachine, to: 'the Valley' };
         await laWalk([...L.toPlatform, { x: L.waitSpot.x, z: L.waitSpot.z, y: L.platformY }]);
         // the train is waiting; it leaves the way it came (back into the tunnel), its other cab leading

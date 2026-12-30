@@ -45,6 +45,8 @@ function setupStationCtx() {
   loadScript(ctx, 'js/latrain.js');
   loadScript(ctx, 'js/latrip.js');
   loadScript(ctx, 'js/lamap.js');
+  loadScript(ctx, 'js/lastation.js');
+  loadScript(ctx, 'js/labridge.js');
   loadScript(ctx, 'js/lacity.js');
 
   runInCtx(ctx, `
@@ -68,6 +70,7 @@ function setupStationCtx() {
     globalThis.laPolSconce = () => {};
     globalThis.laPolRooftopUnits = () => {};
     globalThis.laBuildTicketMachine = () => {};
+    globalThis.laBuildTunnelHill = () => {};   // (its mesh; its shape, laTunnelHill, is asked below)
     globalThis.laHallInside = function* () {};   // (its furniture: js/latowerrooms.js and js/lahollywood.js are not loaded here; tests/la-look-list.test.js)
     globalThis.laMergeStatic = () => {}; globalThis.laMergeStaticSteps = function* () {};
 
@@ -78,66 +81,25 @@ function setupStationCtx() {
 }
 
 describe('LA Valley Tunnel exit: hollow portal, sign orientation, and portalS timing', () => {
-  it('keeps the entire train envelope clear through the portal opening and hollow dark bore', () => {
+  it('the train clears the mouth and the bore of the Blender model, and the hill covers the bore', () => {
     const ctx = setupStationCtx();
-    const res = runInCtx(ctx, `(() => {
-      const stGroup = W.group.children.find(c => c.name === 'la-station');
-      const head = stGroup.children.find(c => c.name === 'la-tunnel-portal');
-      const headBoxes = recordedBoxes.filter(b => b.parent === head);
-      // Train clearance envelope in head-local frame: |x| <= 2.32 (LA_CAR.w/2), y in [porY, porY + 5.61], z in [-78, +0.8]
-      const trainHalfW = LA_CAR.w / 2, trainBotY = LA_PORTAL_RAIL_Y, trainTopY = LA_PORTAL_RAIL_Y + LA_CAR.floor + LA_CAR.inside + 0.35;
-      const blockers = headBoxes.filter(b => {
-        const x0 = b.x - b.w / 2, x1 = b.x + b.w / 2;
-        const y0 = b.y - b.h / 2, y1 = b.y + b.h / 2;
-        const z0 = b.z - b.d / 2, z1 = b.z + b.d / 2;
-        return x1 > -trainHalfW && x0 < trainHalfW && y1 > trainBotY && y0 < trainTopY && z1 > -78 && z0 < 0.8;
-      });
-      const bulkhead = headBoxes.find(b => b.z < -80 && b.w >= 6 && b.h >= 6);
-      const deck = headBoxes.find(b => b.w >= 16 && b.z < -10 && Math.abs((b.y + b.h / 2) - 0.42) < 0.05);
-      const sign = head.children.find(c => c.material && c.material.map && c.material.map.signText === 'VALLEY TUNNEL');
-      const beacons = recordedCyls.filter(c => c.parent === head && Math.abs(c.r0 - 0.2) < 0.01);
-      const portalPt = laPathAt(W.line, W.station.portalS);
-      const expectedPor = laSheet(LA_PLAN.portal.px, LA_PLAN.portal.py);
-      return {
-        hasHead: Boolean(head),
-        headRotY: head ? head.rotation.y : null,
-        blockerCount: blockers.length,
-        hasBulkhead: Boolean(bulkhead),
-        hasEmbankmentDeck: Boolean(deck),
-        signZ: sign ? sign.position.z : null,
-        signRotY: sign ? sign.rotation.y : null,
-        beaconZs: beacons.map(b => b.z),
-        portalS: W.station.portalS,
-        stopS: W.station.stopS,
-        portalZErr: Math.abs(portalPt.z - (LA_ORIGIN.z + expectedPor.z))
-      };
-    })()`);
+    const j = runInCtx(ctx, `JSON.stringify({ H: LA_HALL, at: laHallAt(), por: laSheet(LA_PLAN.portal.px, LA_PLAN.portal.py), w: LA_CAR.w, top: LA_CAR.floor + LA_CAR.inside + LA_CAR.short,
+      rail: [0, 10, 30, 60, 90].map(d => laRailYAt(LA_PLAN.portal.py + d / LA_K)), hill: [12, 30, 60, 90].map(d => Math.min(...[-3.2, 0, 3.2].map(dx => laTunnelHill(dx, d)))),
+      ground: [2, 12, 30, 60, 90].map(d => { const z = laSheet(0, LA_PLAN.portal.py).z + d; return [-6.5, 0, 6.5].map(dx => laGroundLocal(laSheet(LA_PLAN.portal.px, 0).x + dx, z)); }),
+      portalS: W.station.portalS, stopS: W.station.stopS, pz: laPathAt(W.line, W.station.portalS).z - LA_ORIGIN.z })`);
+    const r = JSON.parse(j);
+    assert.ok(Math.abs(r.at.x0 + r.H.portalX - r.por.x) < 0.15 && Math.abs(r.at.cz + r.H.portal - r.por.z) < 0.15, 'the model mouth stands where the line runs');
+    assert.ok(Math.abs(r.pz - r.por.z) < 1, 'portalS is at the mouth');
+    assert.ok(r.portalS > 60 && r.portalS < r.stopS);
+    assert.ok(r.w / 2 < 3.2 - 0.07 && r.top < 6.4, 'the car fits the opening');
+    r.hill.forEach((y, i) => assert.ok(y > r.rail[i + 1] + 6.6, `the hill over the bore: ${y}`));
+    r.ground.slice(1).forEach((row, i) => row.forEach(y => assert.ok(y < r.rail[i + 1] - 0.4, `the ground under the rails in the tunnel: ${y}`)));
+  });
 
-    assert.equal(res.hasHead, true, 'la-tunnel-portal group exists');
-    assert.equal(res.blockerCount, 0, 'no solid wall or dark block may obstruct the train envelope through the tunnel portal or bore');
-    assert.equal(res.hasBulkhead, true, 'far end of hollow tunnel bore is sealed past z = -80');
-    assert.equal(res.hasEmbankmentDeck, true, 'embankment deck caps the buried tunnel flush with cutting top');
-    // For head.rotation.y === PI (northbound), local +z is north (facing LA Station)
-    assert.ok(Math.abs(res.headRotY - Math.PI) < 0.05, `expected northbound head.rotation.y ≈ PI, got ${res.headRotY}`);
-    assert.ok(res.signZ > 0.8, `VALLEY TUNNEL sign must be on north (+z) face of headwall, got z=${res.signZ}`);
-    assert.equal(res.signRotY, 0, 'VALLEY TUNNEL sign must face north (+z local -> -Z world toward LA Station)');
-    assert.equal(res.beaconZs.length, 2);
-    for (const bz of res.beaconZs) assert.ok(bz > 0.8, `warning beacon must sit on north (+z) face, got z=${bz}`);
-    assert.ok(res.portalS > 60 && res.portalS < res.stopS, `portalS (${res.portalS}) must sit between tunnel start (0) and stopS (${res.stopS})`);
-    assert.ok(res.portalZErr < 1.0, `portalS must match portal mouth Z within 1 u, got err ${res.portalZErr}`);
-
-    // Terrain height across the full cutting & ground-grid margin (+-6.5 u around track centerline) must stay below rail top
-    const groundOk = runInCtx(ctx, `(() => {
-      for (const py of [LA_PLAN.portal.py - 40, LA_PLAN.portal.py - 12, LA_PLAN.portal.py, LA_PLAN.portal.py + 20]) {
-        const cx = laSheet(laTrackCx(py), py).x, z = laSheet(0, py).z, railY = laRailYAt(py);
-        for (const dx of [-6.5, -3.5, 0, 3.5, 6.5]) {
-          const gy = laGroundLocal(cx + dx, z);
-          if (gy > railY - 0.4) return { ok: false, py, dx, gy, railY };
-        }
-      }
-      return { ok: true };
-    })()`);
-    assert.equal(groundOk.ok, true, `terrain must stay below rail top across tunnel mouth & cutting: ${JSON.stringify(groundOk)}`);
+  it('the line climbs no steeper than 6 in 100 and is level along the platforms', () => {
+    const ctx = setupStationCtx();
+    const r = JSON.parse(runInCtx(ctx, `JSON.stringify((() => { let worst = 0, level = true; const w = W.line; for (let s = 1; s < w.len; s++) { const a = laPathAt(w, s - 1), b = laPathAt(w, s); worst = Math.max(worst, Math.abs(b.y - a.y) / (Math.hypot(b.x - a.x, b.z - a.z) || 1)); } for (let s = W.station.stopS - 72.4; s <= W.station.stopS; s++) if (Math.abs(laPathAt(w, s).y - LA_RAIL_Y) > 1e-6) level = false; return { worst, level }; })())`));
+    assert.ok(r.worst <= 0.0605, `steepest ${r.worst}`); assert.ok(r.level, 'the train stands level');
   });
 
   it('starts LA arrival at the tunnel mouth and fades/stops LA departure inside the hollow bore', async () => {

@@ -25,7 +25,7 @@
  "trellisEast": 41.0,
  "line": {
   "tracks": [ 44.52, 62.41, 70.73, 78.22 ], "rail": 7.24, "fall": 0.06, "ease": 14.0,
-  "z0": -48.9, "z1": 51.8, "north": -72.0, "fallAt": 53.4, "bankAt": 116.0, "portal": 153.28, "portalX": 72.39,
+  "z0": -48.9, "z1": 51.8, "north": -72.0, "fallAt": 53.4, "bankAt": 96.0, "portal": 153.28, "portalX": 72.39,
   "side": [ 30.8, 42.08 ], "sideNarrow": 37.4, "narrowAt": 28.0, "island": [ 46.96, 59.97 ],
   "roof": 14.4, "roofTo": 24.6,
   "tread": 0.448, "risers": 32, "ground": 0.15, "landing": 2.4,

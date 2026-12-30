@@ -1295,7 +1295,7 @@ function laHallLightFrame(t, dt) {
       if (laRoomLightEase(L, dt || 1 / 60)) { laHallLit = false; return; }
       const O = LA_ORIGIN, k = typeof indoorTrip !== 'undefined' && indoorTrip.active && indoorTrip.pos || camera.position;
       const away = p => Math.hypot(Math.max(H.x0 + O.x - p.x, 0, p.x - H.x1 - O.x), Math.max(H.z0 + O.z - p.z, 0, p.z - H.z1 - O.z)), d = Math.min(away(k), away(camera.position));
-      let C = LA_HALL_LAMP, B = { x0: H.x0, x1: H.x1, z0: H.z0, z1: H.z1, y: LA_PLATFORM_Y + H.h - LA_HALL_LAMP.under }, off = d;
+      let C = LA_HALL_LAMP, B = { x0: H.x0, x1: H.x1, z0: H.z0, z1: H.z1, y: LA_HALL_Y + H.h - LA_HALL_LAMP.under }, off = d;
       if (off > 0 && typeof laSheet === 'function') {   // (not in the hall: the brighter of the hall and the nearest place out of doors)
         const px = k.x - O.x, pz = k.z - O.z; let best = null, bd = LA_NIGHT_LAMP.far;
         for (const p of laNightPlaces(W)) { const q = Math.hypot(Math.max(p.x0 - px, 0, px - p.x1), Math.max(p.z0 - pz, 0, pz - p.z1)); if (q < bd) { bd = q; best = p; } }

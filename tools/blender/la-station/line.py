@@ -2,7 +2,7 @@
 # their roofs, stairs with glass sides, the way down to the tunnel mouth. Original work, CC0.
 # Run: blender -b --python tools/blender/la-station/line.py      (axes and origin as hall.py; numbers: plan.json "line")
 # Real sizes: platform 5.6 m over the street, 1.10 m over the rail; risers 173 mm, treads 280 mm, stairs 2.25 m wide; glass
-# sides 1.1 m; roofs 3.4 m over the platforms; girders 2.3 m deep, 3 m clear under them; the way down 6 in 100 along z.
+# sides 1.1 m; roofs 3.4 m over the platforms; girders 2.3 m deep, 2.7 m clear under them; the way down 6 in 100 along z.
 import bpy, json, math, os, sys
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
@@ -123,7 +123,7 @@ sideRail(lambda z: A - 2.9, [NZ, Z0], rtop, -1)
 def pier(x, z, head, w=3.4):
     y1, prof = head, []
     v, f = [], []
-    rings = [(0.0, 1.5, 1.5), (0.3, 1.5, 1.5), (0.3, 1.0, 1.0), (y1 - 2.0, 1.0, 1.0), (y1 - 0.5, w / 2 + 0.2, 1.25), (y1, w / 2 + 0.2, 1.25)]
+    rings = [(0.0, 1.5, 1.5), (0.3, 1.5, 1.5), (0.3, 1.0, 1.0), (max(0.4, y1 - 2.0), 1.0, 1.0), (y1 - 0.5, w / 2 + 0.2, 1.25), (y1, w / 2 + 0.2, 1.25)]
     for y, a, b in rings:
         c = 0.3
         v += [(x + i, y, z + j) for i, j in ((-a + c, -b), (a - c, -b), (a, -b + c), (a, b - c), (a - c, b), (-a + c, b), (-a, b - c), (-a, -b + c))]
@@ -140,7 +140,7 @@ for z in (-68, -55, -41, -27, -13, 1, 15, 31, 46):
     for x in (west, 53.4, 74.4):
         pier(x, z, GD, 3.6 if x == west else 5.0)
     B('piers', west - 0.6, 78.2, GD - 0.02, GD + 0.7, z - 0.7, z + 0.7, girder)
-for z in (60, 74, 88, 102):
+for z in (60, 74, 86):
     a, d = cx(A, z), cx(D, z); h = GDz(z)
     for x in ((a - 0.6, d + 0.6) if d - a > 14 else ((a + d) / 2,)):
         pier(x, z, h, 4.2)

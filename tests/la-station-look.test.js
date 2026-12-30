@@ -8,7 +8,34 @@ const H = vm.runInNewContext('(' + src.match(/const LA_HALL = (\{[\s\S]*?\n\});/
 const glb = n => { const b = fs.readFileSync(path.join(ROOT, `assets/models/la-station/${n}.glb`)), j = JSON.parse(b.subarray(20, 20 + b.readUInt32LE(12)).toString()); const box = {};
   j.meshes.forEach(m => m.primitives.forEach(p => { const a = j.accessors[p.attributes.POSITION], k = m.name; const q = box[k] = box[k] || { lo: [1e9, 1e9, 1e9], hi: [-1e9, -1e9, -1e9] }; for (let i = 0; i < 3; i++) { q.lo[i] = Math.min(q.lo[i], a.min[i] * 1.6); q.hi[i] = Math.max(q.hi[i], a.max[i] * 1.6); } })); return box; };
 const near = (a, b, d, m) => assert.ok(Math.abs(a - b) <= d, `${m}: ${a} and not ${b}`);
+const P0 = (b, k) => Object.entries(b).filter(([n]) => n.startsWith(k + '__')).reduce((a, [, q]) => ({ lo: a.lo.map((v, i) => Math.min(v, q.lo[i])), hi: a.hi.map((v, i) => Math.max(v, q.hi[i])) }), { lo: [1e9, 1e9, 1e9], hi: [-1e9, -1e9, -1e9] });
+// Every triangle of a model in game units: [{ part, t: [[x, y, z] x 3] }]
+const tris = n => { const raw = fs.readFileSync(path.join(ROOT, `assets/models/la-station/${n}.glb`)), jl = raw.readUInt32LE(12), j = JSON.parse(raw.subarray(20, 20 + jl).toString()), bin = raw.subarray(28 + jl), out = [];
+  for (const m of j.meshes) for (const p of m.primitives) { const a = j.accessors[p.attributes.POSITION], v = j.bufferViews[a.bufferView], o = (v.byteOffset || 0) + (a.byteOffset || 0), i = j.accessors[p.indices], w = j.bufferViews[i.bufferView], q = (w.byteOffset || 0) + (i.byteOffset || 0), big = i.componentType === 5125;
+    const at = k => { const e = big ? bin.readUInt32LE(q + k * 4) : bin.readUInt16LE(q + k * 2); return [0, 1, 2].map(c => bin.readFloatLE(o + e * (v.byteStride || 12) + c * 4) * 1.6); };
+    for (let k = 0; k < i.count; k += 3) out.push({ part: m.name.split('__')[0], t: [at(k), at(k + 1), at(k + 2)] }); } return out; };
 describe('LA Station', () => {
+  it('the roof (sheet A-105) from above: one rectangle, four corners, straight edges; it rises to both ends and hangs lowest over the hall', () => {
+    const T = tris('hall').filter(q => /^(band|beams|bentskin|bentvault|bay)$/.test(q.part)), x0 = -H.eave, x1 = H.roof.east, z0 = -H.len / 2 - H.roofNorth, z1 = H.len / 2 + H.roofSouth, V = T.flatMap(q => q.t);
+    V.forEach(p => assert.ok(p[0] > x0 - 0.1 && p[0] < x1 + 0.1 && p[2] > z0 - 0.1 && p[2] < z1 + 0.1, `nothing out of the rectangle: ${p}`));
+    [[x0, z0], [x1, z0], [x0, z1], [x1, z1]].forEach(c => assert.ok(V.some(p => Math.hypot(p[0] - c[0], p[2] - c[1]) < 0.12), `a corner at ${c}`));
+    const skin = T.filter(q => q.part === 'bentskin').flatMap(q => q.t), y = z => { const l = skin.filter(p => Math.abs(p[2] - z) < 1.6); return l.reduce((a, p) => a + p[1], 0) / l.length; };
+    near(y(H.roofDip), H.roofLow, 0.3, 'lowest'); assert.ok(y(z0) > H.roofLow + 4 && y(z1) > H.roofLow + 8, 'up at both ends');
+  });
+  it('no rain falls into the hall: panes, clear strips and the bay cover the whole rectangle, and the bent glass goes up to them', () => {
+    const T = tris('hall'), roof = T.filter(q => /^(bentskin|bentvault)$/.test(q.part) || (q.part === 'bay')), side = (a, b, x, z) => (b[0] - a[0]) * (z - a[2]) - (b[2] - a[2]) * (x - a[0]);
+    const over = (x, z) => roof.some(({ t: [a, b, c] }) => { const p = side(a, b, x, z), q = side(b, c, x, z), r = side(c, a, x, z); return (p >= -1e-6 && q >= -1e-6 && r >= -1e-6) || (p <= 1e-6 && q <= 1e-6 && r <= 1e-6); });
+    for (let x = -H.eave + 0.3; x < H.roof.east - 0.2; x += 0.93) for (let z = -H.len / 2 - H.roofNorth + 0.3; z < H.len / 2 + H.roofSouth - 0.2; z += 1.07) assert.ok(over(x, z), `open over ${x.toFixed(1)}, ${z.toFixed(1)}`);
+    const under = T.filter(q => q.part === 'bentunder').flatMap(q => q.t), glass = T.filter(q => q.part === 'bentglass').flatMap(q => q.t).filter(p => p[1] > 5 && p[0] > H.roof.band + 0.4);
+    glass.forEach(p => { const l = under.map(q => [Math.abs(q[2] - p[2]), q[1]]).sort((a, b) => a[0] - b[0]).slice(0, 2); assert.ok(p[1] < Math.max(...l.map(q => q[1])) + 0.4 && p[1] > Math.min(...l.map(q => q[1])) - 0.8, `up to the panes: ${p}`); });
+  });
+  it('nothing of the hall floats: every piece touches another, down to the ground', () => {
+    const T = tris('hall'), key = p => p.map(v => Math.round(v * 500)).join(), up = T.map((_, i) => i), top = i => { while (up[i] !== i) i = up[i] = up[up[i]]; return i; }, at = new Map();
+    T.forEach((q, i) => q.t.forEach(p => { const k = q.part + key(p); if (at.has(k)) up[top(i)] = top(at.get(k)); else at.set(k, i); }));
+    const B = new Map(); T.forEach((q, i) => { const k = top(i), b = B.get(k) || B.set(k, { part: q.part, lo: [1e9, 1e9, 1e9], hi: [-1e9, -1e9, -1e9] }).get(k); q.t.forEach(p => p.forEach((v, c) => { b.lo[c] = Math.min(b.lo[c], v); b.hi[c] = Math.max(b.hi[c], v); })); });
+    const L = [...B.values()], on = L.filter(b => b.lo[1] < 0.2), left = new Set(L.filter(b => b.lo[1] >= 0.2)); while (on.length) { const a = on.pop(); for (const b of left) if ([0, 1, 2].every(c => a.lo[c] < b.hi[c] + 0.03 && a.hi[c] > b.lo[c] - 0.03)) { left.delete(b); on.push(b); } }
+    assert.deepEqual([...left].map(b => `${b.part} at ${b.lo.map(v => v.toFixed(1))}`), []);
+  });
   it('the game and the models share their numbers', () => {
     const L = plan.line, same = (a, b, at) => { for (const k of Object.keys(a)) { const p = b[k]; if (p === undefined) continue; if (typeof a[k] === 'object') same(a[k], p, at + k + '.'); else assert.equal(a[k], p, at + k); } };
     same(H, plan, ''); same(H, L, 'line.');
@@ -16,8 +43,9 @@ describe('LA Station', () => {
   });
   it('the hall: low in the north, 15.4 m at its peak, the letters 1.4 m high, in their natural width and one behind the other', () => {
     const b = glb('hall'), top = Math.max(...Object.values(b).map(q => q.hi[1])); near(top / 1.6, 15.4, 0.2, 'peak (m)');
+    near(P0(b, 'band').lo[1] > 12.75 ? 1 : 0, 1, 0, 'clear over the footbridge');
     const l = b.letters__st_letters; near((l.hi[1] - l.lo[1]) / 1.6, 1.44, 0.06, 'letters (m)'); assert.ok(l.lo[2] < -13 && l.hi[2] > 7); assert.ok(l.hi[0] - l.lo[0] < 0.35, 'slim');
-    assert.ok(b.trellis__st_steel.hi[0] > 40 && b.trellis__st_steel.hi[2] > 30.5, 'the overhang'); near(b.columns__st_steel.lo[1], 0, 0.05, 'the columns stand on the ground');
+    near(b.columns__st_steel.lo[1], 0, 0.05, 'the columns stand on the ground');
   });
   it('the line: platforms level with the train floor, 2.7 m clear under the girders, the stairs 32 even risers', () => {
     const b = glb('line'); near(b.platform__st_platform.hi[1], 9, 0.01, 'platform'); assert.ok(b.girders__st_girder.lo[1] <= 0.01, 'the front stair post stands on the ground'); near(b.piers__st_concrete.lo[1], 0, 0.01, 'piers');

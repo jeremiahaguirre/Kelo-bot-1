@@ -26,21 +26,27 @@ white = kb.mat('st:white', 0xefebe4, 0.6)
 joint = kb.mat('st:joint', 0xb9b4ac, 0.7)
 roof = kb.mat('st:roof', 0xd9d4cc, 0.5, 0.3)
 deck = kb.mat('st:deck', 0xb9b6ae, 0.9)              # a welded membrane, as on LA's other flat roofs
-soffit = kb.mat('st:soffit', 0xc79f72, 0.6)
+soffit = kb.mat('st:soffit', 0xc9c7cc, 0.6)               # plain light grey
+pane = kb.mat('st:pane', 0x6b5f66, 0.05, 0.3, alpha=0.75)
+paneu = kb.mat('st:paneunder', 0x6b5f66, 0.05, 0.3, alpha=0.45)
 lampm = kb.mat('st:lamp', 0xfff3da, 0.4)
 letter = kb.mat('st:letters', 0xfaf6ee, 0.5)
 stone = kb.mat('st:stone', 0x9b958b, 0.85)
+smoke = kb.mat('st:smoke', 0x5a4434, 0.1, 0.1, alpha=0.6)      # the entrance roof's tinted glass
 wood = kb.mat('st:wood', 0x8a6242, 0.7)
 
 # --- the roof's line -----------------------------------------------------------------------------------------
 RN, RS = -H2 - P['roofNorth'], H2 + P['roofSouth']      # its ends
 TH = P['roofThick']
 def top(z):
-    t = max(0.0, min(1.0, (z - RN) / (RS - RN)))
-    return P['roofLow'] + (P['roofHigh'] - P['roofLow']) * (0.35 * t + 0.65 * t ** 1.8)
+    """The sheet's sway (A-105): up a little at the north end, lowest over the north of the hall, up to the peak in the south."""
+    d, lo = P['roofDip'], P['roofLow']
+    if z < d:
+        return lo + (P['roofUp'] - lo) * min(1.0, (d - z) / (d - RN)) ** 1.9
+    return lo + (P['roofHigh'] - lo) * min(1.0, (z - d) / (RS - d)) ** 1.7
 def under(z):
     return top(z) - TH
-RX0, RX1 = -P['eave'], D + 0.2
+RX0 = -P['eave']
 # The south end is one great curve: a half oval over the whole depth of the hall, met by the front and the east side without
 # a corner (plan.json "bow": its middle cx, half its width a, how far it bows b, from z on)
 BW = P['bow']; BC, BA, BB, BZ = BW['cx'], BW['a'], BW['b'], BW['z']
@@ -50,9 +56,6 @@ def bow(x, out=0.0):
 def half(z, out=0.0):
     """Half the hall's width at z."""
     return BA if z <= BZ else (BA + out) * math.sqrt(max(0.0, 1 - ((z - BZ) / (BB + out)) ** 2))
-ROUND = 1.3                                              # the closed roof goes this far past the glass and bends with it
-BAND = 1.2                                               # west of here it runs on to the peak over the leaning column, as drawn
-
 def slab(part, xs, z0, zend, yt, yb, m, n):
     """The roof's sweep over the strips xs, each ending at its own zend(x)."""
     v, f, k = [], [], len(xs)
@@ -73,75 +76,152 @@ def slab(part, xs, z0, zend, yt, yb, m, n):
     return raw(part, v, f, m, True)
 def sweep(part, x0, x1, z0, z1, yt, yb, m, n):
     return slab(part, [x0, x1], z0, lambda x: z1, yt, yb, m, n)
-def rounded(x0, x1, z0, yt, yb, m, n, less=0.0):
-    """The closed roof between x0 and x1: straight to the peak in the west, bent with the glass east of it."""
-    slab('roof', [x0, BAND], z0, lambda x: RS - 0.5, yt, yb, m, n + 6)
-    e = [BC - (BA + ROUND) * math.cos(math.pi * i / 22) for i in range(23)]
-    slab('roof', [BAND] + [x for x in e if BAND + 0.05 < x < x1 - 0.05] + [x1], z0, lambda x: bow(x, ROUND - less), yt, yb, m, n)
-rounded(RX0, RX1, RN, top, lambda z: top(z) - 0.42, roof, 14)
-rounded(RX0 + 0.12, RX1, RN + 0.12, lambda z: top(z) - 0.42, lambda z: under(z) + 0.12, steel, 14)
-rounded(RX0 + 0.5, RX1 - 0.1, RN + 0.5, lambda z: under(z) + 0.12, under, soffit, 14, 0.02)
-# standing seams on the roof, 1.2 m apart
-for i in range(1, 18):
-    x = RX0 + (RX1 - RX0) * i / 18
-    sweep('roof', x - 0.03, x + 0.03, RN + 0.05, (RS - 0.55 if x < BAND else bow(x, ROUND) - 0.05), lambda z: top(z) + 0.07, lambda z: top(z) - 0.02, roof, 12)
-# ribs under the soffit on the posts' lines, and the long lamps between them (inside the glass)
+off = lambda d: (lambda z: top(z) - d)
+# The roof is one sheet, a rectangle from above, bent the long way (A-105). Its skin is dark tinted glass in a fine grid of panels
+# (the game paints them, js/lastation.js laStationSkinPicture: bronze to amber, two broad strips of blue solar glass); three
+# narrow strips of clear glass stand on kerbs over it; a service bay is let into it; toward the tracks a steel trellis of triangles
+# with the glass flush in it. Edge all round: thick and pale, a thin dark line on top; the south edge one deep steel beam.
+R = P['roof']; BAND, RE, NC, NR, SILL = R['band'], R['east'], R['cols'], R['rows'], R['sill']
+gx = lambda c: RX0 + (RE - RX0) * c / NC
+gzr = lambda k: RN + (RS - RN) * k / NR
+EDGE = 0.45
+def rim(x0, x1, z0, z1):
+    sweep('band', x0, x1, z0, z1, off(0.16), off(TH), roof, 24)
+sides = ((RX0, RX0 + EDGE), (RE - EDGE, RE))
+for x0, x1 in sides:
+    rim(x0, x1, RN, RS - 0.6)
+    sweep('band', x0 - 0.06, x1 + 0.02, RN - 0.06, RS - 0.6, off(-0.03), off(0.16), steel, 24)
+rim(RX0 + EDGE, RE - EDGE, RN, RN + EDGE)
+sweep('band', RX0 + EDGE, RE - EDGE, RN - 0.06, RN + EDGE + 0.02, off(-0.03), off(0.16), steel, 1)
+# (plain light grey beneath: along the street the whole length, and all of the north end's overhang)
+sweep('band', RX0 + 0.05, BAND, RN + 0.05, RS - 0.6, off(TH - 0.03), off(TH + 0.03), soffit, 24)
+sweep('band', BAND, RE - 0.05, RN + 0.05, -H2 + 0.3, off(TH - 0.03), off(TH + 0.03), soffit, 6)
+def beamz(x, w, h, z0=RN + EDGE, z1=RS - 0.6, drop=SILL + 0.1):
+    sweep('beams', x - w / 2, x + w / 2, z0, z1, off(drop), off(drop + h), steel, max(2, round((z1 - z0) / 3)))
+def slant(a, b, w, d0, d1, part='beams'):
+    """A bar from a to b (x, z) under the sheet, from d0 to d1 deep; its ends stand square to it, its top follows the sway."""
+    dx, dz = b[0] - a[0], b[1] - a[1]; l = math.hypot(dx, dz); sx, sz = -dz / l * w / 2, dx / l * w / 2
+    v = []
+    for x, z in (a, b):
+        for s, d in ((-1, d1), (-1, d0), (1, d0), (1, d1)):
+            v.append((x + s * sx, top(z + s * sz) - d, z + s * sz))
+    raw(part, v, [(0, 1, 2, 3), (7, 6, 5, 4), (0, 4, 5, 1), (1, 5, 6, 2), (2, 6, 7, 3), (3, 7, 4, 0)], steel, True)
+def beamx(z, w, h, x0, x1, drop=SILL + 0.11):
+    slant((x0, z), (x1, z), w, drop, drop + h)
+slant((RX0, RS - 0.3), (RE, RS - 0.3), 0.6, -0.03, TH + 0.25)  # the deep south beam
 postz = P['posts']                                       # the front's strong posts, the last where the curve begins
-for z in postz[1:] + [17.6, 22.4]:
-    w = 2 * half(z) - 1.0
-    kb.box('roof', w, 0.5, 0.35, BC, under(z) - 0.2, z, steel)
-for z in [(a + b) / 2 for a, b in zip(postz, postz[1:])] + [14.5, 20.0]:
+bc0, bc1, br0, br1 = R['bay']; tc0, tc1, tr0, tr1 = R['trellis']
+BX0, BX1, BZ0, BZ1 = gx(bc0), gx(bc1), gzr(br0), gzr(br1)     # the bay
+TX0, TX1, TZ0, TZ1 = gx(tc0), gx(tc1), gzr(tr0), RS - 0.6     # the trellis
+beamz(BAND + 0.25, 0.5, TH - SILL - 0.05, -H2)                  # between the closed strip and the glass: the leaning column carries it
+beamz(BX0 - 0.25, 0.5, 0.95, -H2, TZ0); beamz(BX1 + 0.25, 0.5, 0.95, -H2, TZ0); beamz(30.6, 0.5, 0.95, -H2, TZ0)
+for a, b in zip(postz, postz[1:] + [TZ0]):
+    for k in range(3):
+        z = a + (b - a) * k / 3
+        if b == TZ0 and k == 2:
+            continue
+        w, h = (0.5, 0.95) if k == 0 else (0.28, 0.5)
+        for x0, x1 in ((BAND + 0.5, BX0 - 0.5), (BX1 + 0.5, RE - EDGE)) if BZ0 - 0.3 < z < BZ1 + 0.3 else ((BAND + 0.5, RE - EDGE),):
+            beamx(z, w, h, x0, x1)
+# the trellis: main beams from the street side to the track side, bars aslant between them, all proud of the glass
+NB, ND = 4, 8
+tz = [TZ0 + (TZ1 - TZ0) * i / NB for i in range(NB + 1)]
+for i, z in enumerate(tz[:-1]):
+    slant((TX0, z), (TX1, z), 0.46, -0.16, 0.9)
+for x in (TX0, TX1):
+    sweep('beams', x - 0.23, x + 0.23, TZ0 - 0.23, TZ1, off(-0.14), off(0.9), steel, 6)
+for i in range(NB):
+    for j in range(ND):
+        x0, x1 = TX0 + (TX1 - TX0) * j / ND, TX0 + (TX1 - TX0) * (j + 1) / ND
+        up = (i + j) % 2
+        slant((x0, tz[i + 1] if up else tz[i]), (x1, tz[i] if up else tz[i + 1]), 0.24, -0.1, 0.34)
+for z in tz[1:-1]:                                           # the strips beside it: bars on the same lines
+    beamx(z, 0.28, 0.5, BAND + 0.5, TX0); beamx(z, 0.28, 0.5, TX1, RE - EDGE)
+# the skin, panel by panel (the panels' own places are the picture's); from beneath one tinted sheet
+within = lambda q, c, k: q[0] <= c < q[1] and q[2] <= k < q[3]
+def cells(part, want, d, m, up=True):
+    v, f, at = [], [], {}
+    def p(c, k):
+        if (c, k) not in at:
+            x = min(max(gx(c), RX0 + 0.02), RE - 0.02); z = min(max(gzr(k), RN + 0.02), RS - 0.02)
+            at[(c, k)] = len(v); v.append((x, top(z) - d, z))
+        return at[(c, k)]
+    for k in range(NR):
+        for c in range(NC):
+            if want(c, k):
+                q = (p(c, k), p(c, k + 1), p(c + 1, k + 1), p(c + 1, k)); f.append(q if up else q[::-1])
+    raw(part, v, f, m)
+cells('bentskin', lambda c, k: not within(R['bay'], c, k) and not any(within(q, c, k) for q in R['vaults']), 0.0, pane)
+cells('bentunder', lambda c, k: not within(R['bay'], c, k), SILL, paneu, False)
+UP = 0.42                                                    # how high the clear strips stand
+for q in R['vaults']:
+    x0, x1, z0, z1 = gx(q[0]), gx(q[1]), gzr(q[2]), gzr(q[3]); n = q[3] - q[2]
+    cells('bentvault', lambda c, k: within(q, c, k), -UP, pane)
+    for a, b in ((x0 - 0.16, x0 + 0.06), (x1 - 0.06, x1 + 0.16)):
+        sweep('band', a, b, z0 - 0.1, z1 + 0.1, off(-UP - 0.07), off(SILL - 0.02), roof, n)
+    for a, b in ((z0 - 0.1, z0 + 0.1), (z1 - 0.1, z1 + 0.1)):
+        sweep('band', x0 + 0.06, x1 - 0.06, a, b, off(-UP - 0.07), off(SILL - 0.02), roof, 1)
+    for k in range(1, n):
+        z = gzr(q[2] + k); sweep('band', x0, x1, z - 0.05, z + 0.05, off(-UP - 0.05), off(-UP + 0.1), roof, 1)
+# the service bay: a tray let into the roof, its louvred walls stepping out of it toward the south, plant inside
+tall = lambda z: 0.25 + 1.5 * (z - BZ0) / (BZ1 - BZ0)
+sweep('bay', BX0, BX1, BZ0, BZ1, off(1.12), off(1.42), soffit, 7)
+def louvre(a, b, h0, h1, d):
+    """A louvred screen from a to b (x, z): a back sheet, slats, posts; h0/h1 its height over the roof at the ends, d its foot under it."""
+    (xa, za), (xb, zb) = a, b; l = math.hypot(xb - xa, zb - za); nx, nz = (zb - za) / l, -(xb - xa) / l
+    def bar_(y0, y1, w, m, u0=0.0, u1=1.0, out=0.0):
+        v = []
+        for u in (u0, u1):
+            x, z = xa + (xb - xa) * u, za + (zb - za) * u; base = top(z) - d; full = d + h0 + (h1 - h0) * u
+            for s, y in ((-1, y0), (-1, y1), (1, y1), (1, y0)):
+                v.append((x + nx * (s * w / 2 + out), base + (y if y0 >= 0 and m is not joint else y) * full, z + nz * (s * w / 2 + out)))
+        raw('bay', v, [(0, 1, 2, 3), (7, 6, 5, 4), (0, 4, 5, 1), (1, 5, 6, 2), (2, 6, 7, 3), (3, 7, 4, 0)], m, True)
+    bar_(0, 1, 0.1, mull)
+    n = 9
+    for i in range(n):
+        bar_((i + 0.25) / n, (i + 0.8) / n, 0.26, joint)
+    bar_(0.96, 1.03, 0.34, roof)
+    m = max(1, round(l / 2.9))
+    for i in range(m + 1):
+        u = i / m; bar_(0, 1.02, 0.32, roof, max(0, u - 0.09 / l), min(1, u + 0.09 / l))
+hs, hn = tall(BZ1), tall(BZ0)
+louvre((BX0, BZ0), (BX0, BZ1), hn, hs, 1.12); louvre((BX1, BZ0), (BX1, BZ1), hn, hs, 1.12)
+louvre((BX0, BZ1), (BX1, BZ1), hs, hs, 1.12); louvre((BX0, BZ0), (BX1, BZ0), hn, hn, 1.12)
+mz = BZ0 + (BZ1 - BZ0) * 0.62
+louvre((BX0 + 0.2, mz), (BX1 - 0.2, mz), 0.35, 0.35, 1.12)       # (a lower screen across it)
+for x, z, w, h, l in ((BX0 + 2.6, BZ0 + 5.5, 3.0, 1.5, 4.6), (BX1 - 2.8, BZ0 + 5.2, 3.0, 1.3, 3.8), (BX0 + 3.2, BZ1 - 3.6, 3.6, 1.6, 3.4), (BX1 - 2.6, BZ1 - 3.4, 2.4, 1.6, 2.4)):
+    y = top(z) - 1.14
+    kb.box('bay', w, h, l, x, y + h / 2, z, joint)
+    kb.cyl('bay', min(w, l) * 0.36, 0.14, x, y + h + 0.06, z, mull, verts=14)
+
+# the long lamps in the hall, on rods from the beams across
+for z in postz[1:] + [21.0]:
     for x in (6.2, 15.3, 24.4):
         if abs(x - BC) + 3.0 > half(z) - 0.6:
             continue
-        kb.box('lamps', 5.6, 0.10, 0.34, x, under(z) - 0.42, z, lampm)
+        y = top(z) - 1.85
+        kb.box('lamps', 5.6, 0.10, 0.34, x, y, z, lampm)
         for dx in (-2.4, 2.4):
-            kb.box('lamps', 0.05, 0.5, 0.05, x + dx, under(z) - 0.15, z, mull)
-# small round lamps under the eave, along the front
-for z in (-21.0, -11.7, -2.5, 6.8, 14.5, 21.0):
-    kb.cyl('lamps', 0.22, 0.06, -1.9, under(z) - 0.03, z, lampm, verts=14)
-
-# --- the trellis: an open steel grid that carries the roof's line on to the south ------------------------------
-TZ0, TZ1 = P['trellisNorth'], RS
-def edge(x, w, h=0.8, z0=None, z1=TZ1, drop=0.0, n=8):
-    z0 = z0 if z0 is not None else TZ0 if x > RX1 else bow(x, ROUND) - 0.2
-    sweep('trellis', x - w / 2, x + w / 2, z0, z1, lambda z: top(z) - drop, lambda z: top(z) - drop - h, steel, n)
-TX1 = P['trellisEast']                                    # (it reaches on east over the end of the platform)
-edge(RX0 + 0.3, 0.6, 1.0, RS - 0.6)
-edge(TX1 - 0.3, 0.6, 1.0)
-GX = [BAND + 0.15 + (TX1 - BAND) * i / 5 for i in range(5)]
-for x in GX:
-    edge(x, 0.42, 0.75, drop=0.1)
-def cross(z, w, h, drop, x0, x1):
-    if x1 - x0 > 0.3:
-        kb.box('trellis', x1 - x0, h, w, (x0 + x1) / 2, top(z) - h / 2 - drop, z, steel)
-for i in range(5):
-    z = TZ1 - 0.3 - (TZ1 - TZ0 - 0.6) * i / 4
-    w, h, drop = (0.6, 1.0, 0) if i in (0, 4) else (0.34, 0.6, 0.12)
-    if z > BZ + BB + ROUND:
-        cross(z, w, h, drop, RX0 + 0.05 if i == 0 else BAND, TX1 - 0.05)
-    else:                                                # (either side of the closed roof's curve)
-        e = half(z, ROUND) - 0.2
-        cross(z, w, h, drop, BAND, BC - e); cross(z, w, h, drop, min(BC + e, RX1 - 0.1), TX1 - 0.05)
-# light bars laid over the grid, two in each panel: the sky stands between them
-for i in range(5):
-    for k in (1, 2):
-        edge(GX[0] + (TX1 - BAND) * (i + k / 3) / 5, 0.12, 0.2, drop=0.02)
+            kb.box('lamps', 0.05, 0.72, 0.05, x + dx, y + 0.36, z, mull)
 
 # --- the columns that carry the overhang: the tall leaning one at the corner, a straight one behind ----------------
-bz, tz = P['lean']['z0'], P['lean']['z1']
-cx = P['lean']['x']
+bz, tpz = P['lean']['z0'], P['lean']['z1']
+cx, tx = P['lean']['x'], P['lean']['x1']
 def taper(part, a, b, wa, wb, m):
     v = []
     for p, w in ((a, wa), (b, wb)):
         for i, j in ((-1, -1), (1, -1), (1, 1), (-1, 1)):
             v.append((p[0] + i * w / 2, p[1], p[2] + j * w / 2))
     return raw(part, v, [(3, 2, 1, 0), (4, 5, 6, 7), (0, 1, 5, 4), (1, 2, 6, 5), (2, 3, 7, 6), (3, 0, 4, 7)], m, True)
-taper('columns', (cx, 0.0, bz), (cx, top(tz) - 0.7, tz), 0.75, 1.05, steel)
+taper('columns', (cx, 0.0, bz), (tx, top(tpz) - 0.95, tpz), 0.75, 0.9, steel)
 kb.box('columns', 1.9, 0.5, 1.9, cx, 0.2, bz, stone)
 sx, sz = P['back']['x'], P['back']['z']
-kb.box('columns', 0.8, top(sz) - 0.6, 0.8, sx, (top(sz) - 0.6) / 2, sz, steel)
+sy = top(sz) - 0.45
+kb.box('columns', 0.8, sy, 0.8, sx, sy / 2, sz, steel)
 kb.box('columns', 1.7, 0.5, 1.7, sx, 0.2, sz, stone)
+
+q = R['post']                                                # the thin one in the north, off the white wing's roof
+taper('columns', (q['x'], P['wing']['y1'] - 1.0, q['z0']), (q['x'], top(q['z1']) - TH + 0.02, q['z1']), 0.42, 0.42, steel)
 
 # --- the glass front (x = 0) and the south end, one great curve from the main post round to the platform ------------------------------------
 TR = [P['door']['h'] + FY, P['upper']]                     # transoms: over the doors, at the upper floor
@@ -223,24 +303,29 @@ def along(u):
     i = min(range(len(arc)), key=lambda k: abs(arc[k] - u * arc[-1])); t = fine[i]
     nx, nz = -math.cos(t) / BA, math.sin(t) / BB; l = math.hypot(nx, nz)
     return (BC - BA * math.cos(t), BZ + BB * math.sin(t), nx / l, nz / l)
+def lid(x, z):
+    """How high the bent glass goes: to the closed band, and past it right up to the panes over it (no rain comes in)."""
+    return under(z) + 0.02 if x < BAND + 0.3 else top(z) - SILL - 0.08
 ring = [along(i / (CB * PANES * SEG)) for i in range(CB * PANES * SEG + 1)]
 v = []
 for x, z, _, _ in ring:
-    v += [(x, FOOT, z), (x, under(z), z)]
+    v += [(x, FOOT, z), (x, lid(x, z), z)]
 raw('bentglass', v, [(i * 2, i * 2 + 2, i * 2 + 3, i * 2 + 1) for i in range(len(ring) - 1)], glass)
 hoop('foot', ring, 0.5, level(0), level(FOOT), stone)
 for t, w, h in ((TR[0], 0.26, 0.26), (TR[1], 0.4, 0.42), (MID, 0.26, 0.24)):
     hoop('frame', ring, w, level(t - h / 2), level(t + h / 2), mull if h < 0.4 else steel)
-hoop('frame', ring, 0.55, lambda z: under(z) - HEAD - 0.2, lambda z: under(z) + 0.05, steel)
+# (the head beam, bent with it: from the front's height it comes up close under the panes, as drawn)
+lift = lambda z: min(1.0, max(0.0, (z - BZ) / 4.5)) ** 2
+hoop('frame', ring, 0.55, lambda z: under(z) - HEAD - 0.1 + 0.45 * lift(z), lambda z: under(z) + 0.05 + 0.75 * lift(z), steel)
 for i in range(CB * PANES + 1):
     x, z, nx, nz = ring[i * SEG]
     if i % PANES:
-        upright('frame', x, z, nx, nz, 0.24, 0.09, FOOT, under(z), mull)
+        upright('frame', x, z, nx, nz, 0.24, 0.09, FOOT, lid(x, z), mull)
     elif i < CB * PANES:
         k = 1.25 if i == 0 else 1.0                          # (the main post, where the front ends and the curve begins)
-        upright('frame', x, z, nx, nz, 0.8 * k, 0.6 * k, 0, under(z) + 0.1, steel, 0.22)
+        upright('frame', x, z, nx, nz, 0.8 * k, 0.6 * k, 0, max(under(z) + 0.1, lid(x, z) - 0.25), steel, 0.22)
     else:
-        upright('frame', x, z, nx, nz, 0.6, 0.6, 0, under(z) + 0.1, steel, 0.2)
+        upright('frame', x, z, nx, nz, 0.6, 0.6, 0, top(z) - 0.5, steel, 0.2)
 for z in doorz:                                              # the door's jambs and head
     kb.box('frame', 0.5, FY + DR['h'] + 0.3, 0.3, 0, (FY + DR['h'] + 0.3) / 2, z + (0.15 if z > DR['z'] else -0.15), steel)
 kb.box('frame', 0.5, 0.45, DR['w'] + 0.6, 0, FY + DR['h'] + 0.2, DR['z'], steel)
@@ -259,9 +344,11 @@ for dz in (-12.4, -9.1, 6.5, 9.75):
         kb.box('frame', 0.34, FY + DR['h'], 0.16, 0, (FY + DR['h']) / 2, zc + e, steel)
     for e in (-0.25, 0.25):
         kb.box('frame', 0.06, 0.9, 0.06, -0.24, 1.9, zc + e, mull)
+        for y in (1.55, 2.25):                                # (its two brackets, from the middle post)
+            kb.box('frame', 0.12, 0.05, 0.22, -0.2, y, zc + e * 0.7, mull)
 
 # --- the solid north wall and the east side: white below the platform, glass above it with the way out to the platform
-kb.box('walls', D, under(-H2) + 0.05, 0.35, D / 2, (under(-H2) + 0.05) / 2, -H2 + 0.175, white)
+kb.box('walls', D, top(-H2) - TH + 0.05, 0.35, D / 2, (top(-H2) - TH + 0.05) / 2, -H2 + 0.175, white)
 UD = P['upperDoor']                                         # (z0, z1 from the north wall, h)
 PL = P['platform']
 kb.box('walls', 0.35, PL - 0.05, BZ + H2 - 0.1, D - 0.175, (PL - 0.05) / 2, (BZ - H2) / 2, white)
@@ -270,34 +357,82 @@ def east(z0, z1, y0):
     n = max(1, round((z1 - z0) / 1.32))
     for i in range(n):
         a, b = z0 + (z1 - z0) * i / n, z0 + (z1 - z0) * (i + 1) / n
-        raw('glass', [(D - 0.2, y0, a), (D - 0.2, y0, b), (D - 0.2, under(b), b), (D - 0.2, under(a), a)], [(0, 1, 2, 3)], glass)
+        raw('glass', [(D - 0.2, y0, a), (D - 0.2, y0, b), (D - 0.2, top(b) - 1.1, b), (D - 0.2, top(a) - 1.1, a)], [(0, 1, 2, 3)], glass)
     for i in range(n + 1):
         z = z0 + (z1 - z0) * i / n
-        kb.box('frame', 0.18, under(z) - y0, 0.065, D - 0.2, (under(z) + y0) / 2, z, mull)
+        kb.box('frame', 0.18, top(z) - 1.1 - y0, 0.065, D - 0.2, (top(z) - 1.1 + y0) / 2, z, mull)
 east(-H2 + 0.35, ez0, PL); east(ez0, ez1, PL + UD['h']); east(ez1, BZ, PL)
 kb.box('frame', 0.4, 0.35, ez1 - ez0 + 0.5, D - 0.2, PL + UD['h'] + 0.1, (ez0 + ez1) / 2, steel)
 for z in (ez0 - 0.12, ez1 + 0.12):
     kb.box('frame', 0.4, UD['h'], 0.25, D - 0.2, PL + UD['h'] / 2, z, steel)
 
-# --- the entrance canopy: flat, on five wedges, with the standing letters -------------------------------------------
+# --- the entrance's roof: thin, in folds as drawn (up from the north, down to the last wedge, and up again as a wing), ribs beneath,
+# on five wedges, with the standing letters -------------------------------------------
 C = P['canopy']
-kb.box('canopy', C['x1'] - C['x0'], 0.32, C['z1'] - C['z0'], (C['x0'] + C['x1']) / 2, C['y'] - 0.16, (C['z0'] + C['z1']) / 2, steel)
-kb.box('canopy', C['x1'] - C['x0'] - 0.5, 0.06, C['z1'] - C['z0'] - 0.5, (C['x0'] + C['x1']) / 2, C['y'] - 0.35, (C['z0'] + C['z1']) / 2, soffit)
-kb.box('canopy', C['x1'] - C['x0'] - 0.2, 0.05, C['z1'] - C['z0'] - 0.2, (C['x0'] + C['x1']) / 2, C['y'] + 0.02, (C['z0'] + C['z1']) / 2, roof)
+CX0, CX1, CZ0 = C['x0'], C['x1'], C['z0']
+VX, VZ = C['point']; TPX, TPY, TPZ = C['tip']
+CB_, FX = C['cut'], C['foldX']                            # where the street edge ends; the fold's place in the north
+fx = lambda z: FX + (VX - FX) * (z - CZ0) / (VZ - CZ0)      # the fold runs from there to the last wedge
+wy = lambda z: C['wall'] + (TPY - C['wall']) * max(0.0, (z - CB_) / (TPZ - CB_))
+def cy(x, z):
+    """How high the glass is at (x, z): level along the street, down to the fold, up again to the front of the hall."""
+    f = fx(min(z, VZ))
+    return C['y'] + (C['valley'] - C['y']) * (x - CX0) / (f - CX0) if x < f else C['valley'] + (wy(z) - C['valley']) * (x - f) / (TPX - f)
+def west(z):
+    return CX0 if z <= CB_ else CX0 + (VX - CX0) * (z - CB_) / (VZ - CB_) if z <= VZ else VX + (TPX - VX) * (z - VZ) / (TPZ - VZ)
+def cbar(a, b, w, d0, d1, m=steel, part='canopy'):
+    """A bar under the glass from a to b (x, z), straight, square ends."""
+    dx, dz = b[0] - a[0], b[1] - a[1]; l = math.hypot(dx, dz); sx, sz = -dz / l * w / 2, dx / l * w / 2
+    v = []
+    for x, z in (a, b):
+        y = cy(x, z)
+        for s, d in ((-1, d1), (-1, d0), (1, d0), (1, d1)):
+            v.append((x + s * sx, y - d, z + s * sz))
+    return raw(part, v, [(0, 1, 2, 3), (7, 6, 5, 4), (0, 4, 5, 1), (1, 5, 6, 2), (2, 6, 7, 3), (3, 7, 4, 0)], m, True)
+zs = sorted(set([CZ0 + (CB_ - CZ0) * i / 11 for i in range(12)] + [CB_ + (VZ - CB_) * i / 3 for i in range(1, 4)] + [VZ + (TPZ - VZ) / 2, TPZ]))
+v, f = [], []
+for z in zs:
+    w, m = west(z), max(west(z), fx(min(z, VZ)))
+    for x in (w, m, TPX):
+        v.append((x, cy(x, z), z))
+for i in range(len(zs) - 1):
+    for j in (0, 1):
+        q = [i * 3 + j, i * 3 + 3 + j, i * 3 + 4 + j, i * 3 + 1 + j]
+        q = [k for n_, k in enumerate(q) if all(math.dist(v[k], v[o]) > 1e-4 for o in q[:n_])]
+        if len(q) > 2:
+            f.append(q)
+raw('canopyglass', v, f, smoke)
+def rib(z, w, d1):
+    e, m = west(z), fx(min(z, VZ))
+    if e < m - 0.05:
+        cbar((e, z), (m, z), w, 0.02, d1); cbar((m, z), (TPX, z), w, 0.02, d1)
+    else:
+        cbar((e, z), (TPX, z), w, 0.02, d1)
+for z in zs[1:-1]:
+    if abs(z - CB_) > 0.1 and abs(z - VZ) > 0.1:
+        rib(z, 0.09, 0.24)
+cbar((fx(CZ0), CZ0), (VX, VZ), 0.12, -0.02, 0.3)                # the fold
+FR = (-0.05, 0.42)                                            # the frame
+cbar((CX0, CZ0 - 0.1), (CX0, CB_ + 0.05), 0.24, *FR, roof); cbar((CX0, CZ0 - 0.1), (CX0, CB_ + 0.05), 0.3, -0.11, -0.04)      # (pale along the street, a dark line on top)
+cbar((CX0, CB_), (VX, VZ), 0.24, *FR); cbar((VX, VZ), (TPX, TPZ), 0.24, *FR)
+cbar((CX0, CZ0), (fx(CZ0), CZ0), 0.24, *FR); cbar((fx(CZ0), CZ0), (TPX, CZ0), 0.24, *FR)
+cbar((TPX, CZ0), (TPX, CB_), 0.2, *FR); cbar((TPX, CB_), (TPX, TPZ), 0.2, *FR)
 for i, z in enumerate(C['posts']):
     # a beam that deepens toward the wedge, and the wedge: 2.6 u wide at the top, 0.8 at the foot (in the plane across the front)
-    v, f = [], []
-    prof = [(C['x0'] + 0.35, C['y'] - 0.34), (0.1, C['y'] - 0.34), (0.1, C['y'] - 0.62), (C['px'] + 1.5, C['y'] - 1.15), (C['px'] + 0.42, 0.1), (C['px'] - 0.38, 0.1), (C['px'] - 1.1, C['y'] - 1.15), (C['x0'] + 0.35, C['y'] - 0.55)]
+    v, f, e, m = [], [], west(z) + 0.12, fx(z)
+    prof = [(e, cy(e, z) - 0.04), (m, cy(m, z) - 0.04), (0.1, cy(TPX, z) - 0.04), (0.1, cy(TPX, z) - 0.42), (C['px'] + 1.5, C['valley'] - 0.85), (C['px'] + 0.42, 0.1), (C['px'] - 0.38, 0.1), (max(e, C['px'] - 1.1), C['valley'] - 0.85), (e, cy(e, z) - 0.42)]
+    if prof[-2][0] <= e + 1e-6:
+        prof.pop()
     n = len(prof)
-    for s in (-0.27, 0.27):
+    for s in (-0.24, 0.24):
         v += [(x, y, z + s) for x, y in prof]
     f = [tuple(range(n))[::-1], tuple(range(n, 2 * n))] + [(k, (k + 1) % n, (k + 1) % n + n, k + n) for k in range(n)]
     raw('canopy', v, f, steel, True)
     kb.box('canopy', 1.3, 0.12, 0.95, C['px'], 0.17, z, stone)
 for i in range(len(C['posts']) - 1):
     z = (C['posts'][i] + C['posts'][i + 1]) / 2
-    for x in (C['x0'] + 2.2, C['x1'] - 2.6):
-        kb.box('lamps', 0.36, 0.06, 2.6, x, C['y'] - 0.41, z, lampm)
+    for x in (-4.3, -2.0):                                       # (clear of the letters: a lamp behind them read like a dash)
+        cbar((x, z - 1.3), (x, z + 1.3), 0.36, 0.3, 0.36, lampm, 'lamps')
 
 # the letters: LA STATION, read from the street (looking east, north at the left: they run with +z). Two rows back to back,
 # each one drawn from its own side only (the game's material is one-sided): from the street and from the gallery behind the
@@ -329,7 +464,7 @@ def word(part, text, h, x, y, z0, z1, face):
     def at(u, w, d):
         # u along the word 0..1, w its height; face -1: seen from the street (west), +1: from the hall (east)
         zz = z0 + (z1 - z0) * u if face < 0 else z1 - (z1 - z0) * u
-        return (x + face * d, y + w, zz)
+        return (x + face * d, y(zz) + w, zz)
     for d in (deep, 0.0):
         vs += [at((p - a) / (b - a), (q - lo) * k, d) for p, q in front]
     for f in bm.faces:
@@ -346,12 +481,12 @@ def word(part, text, h, x, y, z0, z1, face):
     o = raw(part, vs, fs, letter)
     return (b - a) * k
 W = P['letters']
-wide = word('letters', 'LA STATION', W['h'], W['x'], C['y'] + 0.32, W['z0'], W['z1'], -1)
-word('letters', 'LA STATION', W['h'], W['x'] + 0.02, C['y'] + 0.32, W['z0'], W['z1'], 1)
+wide = word('letters', 'LA STATION', W['h'], W['x'], lambda z: C['y'] + 0.32, W['z0'], W['z1'], -1)
+word('letters', 'LA STATION', W['h'], W['x'] + 0.02, lambda z: C['y'] + 0.32, W['z0'], W['z1'], 1)
 print('LETTERS natural width %.2f, laid %.2f' % (wide, W['z1'] - W['z0']))
 kb.box('canopy', 0.3, 0.14, W['z1'] - W['z0'] + 0.6, W['x'] + 0.06, C['y'] + 0.25, (W['z0'] + W['z1']) / 2, steel)
 for i in range(7):
-    kb.box('canopy', 0.16, 0.16, 0.16, W['x'] + 0.06, C['y'] + 0.1, W['z0'] + (W['z1'] - W['z0']) * i / 6, steel)
+    kb.box('canopy', 0.16, 0.36, 0.16, W['x'] + 0.06, C['y'] + 0.06, W['z0'] + (W['z1'] - W['z0']) * i / 6, steel)
 
 # --- the white wing on the north: an upper storey that stands out over a glazed cafe front -------------------------------
 G = P['wing']

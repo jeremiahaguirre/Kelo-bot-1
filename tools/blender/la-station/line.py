@@ -162,7 +162,7 @@ raw('bank', v, f, cast, True)
 
 # --- the platforms' roofs: violet, on a row of posts with arms, long lamps under them ---------------------------------
 RY = T['roof']
-def canopy(x0, x1, z0, z1, px):
+def canopy(x0, x1, z0, z1, px, RY=RY):
     B('roofs', x0, x1, RY, RY + 0.28, z0, z1, steel)
     B('roofs', x0 + 0.1, x1 - 0.1, RY + 0.28, RY + 0.34, z0 + 0.1, z1 - 0.1, roofm)
     for x in (x0 + 0.2, x1 - 0.2):
@@ -177,7 +177,7 @@ def canopy(x0, x1, z0, z1, px):
             zl = z + (z1 - z0 - 6) / n / 2
             for dx in ((-0.25, 0.25) if x1 - x0 < 13 else (-0.27, 0.27)):
                 kb.box('lamps', 0.3, 0.08, 4.6, px + (x1 - x0) * dx, RY - 0.05, zl, lampm)
-canopy(31.3, SX1 + 0.5, Z0 + 0.5, T['roofTo'], 34.2)
+canopy(31.3, SX1 + 0.5, Z0 + 0.5, T['roofTo'], 34.2, T['roofSide'])         # (it passes under the hall's roof)
 canopy(IX0 - 0.5, IX1 + 0.5, Z0 + 0.5, Z1 - 1.0, (IX0 + IX1) / 2)
 
 # --- glass sides 1.1 m high with a steel hand rail -------------------------------------------------------------------

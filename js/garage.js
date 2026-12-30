@@ -275,8 +275,8 @@ async function garageStepTo(ctx, at, size = null, step0 = 0) {
       for (const { turn, gap } of spots) {
         const w = w0 + turn, out = edge(w) + gap, p = { x: c.x + Math.sin(w) * out - G.x, z: c.z + Math.cos(w) * out - G.z };
         let ok = false;
-        try { ok = typeof routeInsideOrNull !== 'function' || Boolean(routeInsideOrNull(ctx.site, cur, p)); } catch (e) { ok = false; }
-        if (!ok) { await new Promise(res => setTimeout(res, 0)); continue; }   // (a search a frame: one that finds no way is long)
+        try { ok = typeof wsRouteInside === 'function' ? Boolean(await wsRouteInside(ctx.site, cur, p)) : typeof routeInsideOrNull !== 'function' || Boolean(routeInsideOrNull(ctx.site, cur, p)); } catch (e) { ok = false; }
+        if (!ok) { await new Promise(res => setTimeout(res, 0)); continue; }   // (each search over frames, js/workshopbuilding.js: two that found no way beside the welding table held the picture for a second each)
         try { await ctx.walk(p.x, p.z); } catch (e) { return; }
         if (typeof ctx.face === 'function') ctx.face(c.x - G.x, c.z - G.z);
         return;

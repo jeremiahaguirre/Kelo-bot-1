@@ -1,0 +1,33 @@
+// node scripts/climb-table.cjs <site> <out.json> [cab,cab...] [times]: he gets into each machine and out again (Classic), at several places and ways round, level and sloping;
+// EACH climb by itself (scripts/solid-page.js climbLog): the longest touch of one climb, how deep, what in what, and how long he stood still in it. Two sites, one after the other, then:
+// node scripts/climb-table.cjs --beside <ours.json> <live.json>: the table, ours beside live.
+const fs = require('fs'), path = require('path');
+if (process.argv[2] === '--beside') {
+  const [A, B] = [3, 4].map(i => JSON.parse(fs.readFileSync(process.argv[i]))), f = r => r ? `${r.s.toFixed(2)} s, ${r.cm} cm, ${r.what} (climb ${r.climb} s, still ${r.still})` : 'none';
+  console.log('| machine | way | ours, longest of one climb | live | deepest ours | live |\n|---|---|---|---|---|---|');
+  for (const c in A) for (const d of ['in', 'out']) { const g = (J, k) => J[c] && J[c][d] && J[c][d][k], a = g(A, 'long'), b = g(B, 'long'); console.log(`| ${c} | ${d} | ${f(a)} | ${f(b)} | ${g(A, 'deep') || 0} | ${g(B, 'deep') || 0} |${a && a.s > (b ? b.s : 0) + 0.1 ? ' LONGER' : ''}${(g(A, 'deep') || 0) > (g(B, 'deep') || 0) + 1 ? ' DEEPER' : ''}`); }
+  process.exit(0);
+}
+const { chromium } = require('playwright'), { serve } = require('./perf-lib.cjs'), { CLOCK } = require('./solid-check.cjs');
+const NAMES = { dozer: 'A bulldozer', grader: 'A motor grader with a 14 ft moldboard', combine: 'A combine harvester, class 7 (rotary)', dumptruck: 'A dump truck', mixer: 'A concrete mixer truck', tractor: 'A row-crop tractor, 180 hp (MFWD)', roller: 'A single-drum vibratory soil compactor', paver: 'A tracked asphalt paver with a heated screed', tandemroller: 'A tandem vibratory asphalt roller', excavator: 'A KX308 excavator', pickup: 'A pickup truck', lowloader: 'A low-loader: a heavy-haul tractor unit with a detachable-gooseneck lowboy trailer', wrecker: 'A heavy wrecker tow truck', graintruck: 'A grain truck', tractor4wd: 'A 450 hp four-wheel-drive articulated tractor', compact: 'A 55 hp compact utility tractor with front loader and 3-point hitch', forklift: 'A forklift', crusher: 'A tracked jaw crusher', screenplant: 'A tracked screening plant' };
+const PLACES = [[63.5, -44, 1.776], [637.2, -203.4, 0], [637.2, -203.4, 1.57], [637.1, -72.1, 3.14], [637.1, -247.1, 0.8], [600, -150, 2.4]];
+const page = async ({ name, places, times }) => {
+  const C = __clock, S = __solid; S.real = C.real; renderWorld = () => { renderer.info.render.frame++; scene.updateMatrixWorld(); }; shaderWarmFrame = () => {}; decideNextAction = async () => {}; runAutonomousLifeTick = () => {}; window.KELO_PARKED_OFF = true; getStuckInSnow = async () => {}; checkSnowStuck = () => {}; readyToOperate = () => true; scheduleReturnHome = () => {}; noticeNewPlaces = async () => {};
+  let meas = false; const step = async () => { state.isPracticing = true; _busyStuckSince = 0; await C.go(1000 / 30); if (meas) S.frame(1000 / 30); }, go = async ms => { const e = C.now + ms; while (C.now < e) await step(); };
+  await go(4000); ensureCalendar().startDayOfYear = 195; currentSeason = () => 'Summer'; applySeasonLook('Summer'); for (let i = 0; i < 12; i++) seasonSnowStep(2); isRaining = () => false;
+  if (!state.vehicles.some(q => q.name === name)) { state.toolInventory.push(name); registerVehicle(name); } const v = state.vehicles.find(q => q.name === name); if (!v) return { err: 'no such' };
+  const k = knowHowRule(name); if (k) (state.knowHow = state.knowHow || {})[k.key] = { at: 1 }; v.fuel = 100; const errs = [];
+  for (const [x, z, r] of places) for (let i = 0; i < times; i++) { Object.assign(v, { x, z, rotY: r, trailerYaw: 0 }); state.riding = null; renderVehicles3D(); for (let j = 0; j < 40 && !(vehicleMeshes[v.id] && keloCabOf(vehicleMeshes[v.id])); j++) await go(300); await go(600);
+    const s = boardingSpot(v); state.botPos = { ...s }; state.targetPos = { ...s }; keloGroup.position.x = s.x; keloGroup.position.z = s.z; await go(1200 + i * 370); meas = true; const T = C.now; let done = null;
+    (async () => { const q = await wnBoard(v); if (!state.riding) throw new Error('not on: ' + q); while (typeof keloCabBoarding === 'function' && keloCabBoarding()) await new Promise(r => setTimeout(r, 50)); await new Promise(r => setTimeout(r, 1200)); await wnPark(v); })().then(() => { done = 1; }, e => { done = String(e).slice(0, 120); });
+    while (!done && C.now - T < 60000) await step(); if (done !== 1) errs.push([x, z, r, done].join()); await go(1000); meas = false; }
+  return { log: S.climbLog, errs };
+};
+(async () => { const [, , site, out, cabs, times] = process.argv, srv = await serve(path.resolve(site)), base = 'http://127.0.0.1:' + srv.address().port, b = await chromium.launch(), R = {}, L = (cabs && cabs !== 'all' ? cabs.split(',') : Object.keys(NAMES)), t0 = Date.now();
+  const run = async cab => { const pg = await (await b.newContext({ viewport: { width: 320, height: 200 }, serviceWorkers: 'block' })).newPage(), errs = []; pg.on('pageerror', e => errs.push(String(e).slice(0, 200)));
+    await pg.route('**/*', r => (r.request().url().startsWith(base) ? r.continue() : r.fulfill({ status: 404, body: '' }))); await pg.addInitScript(() => { const pr = WebGL2RenderingContext.prototype; for (const m of ['drawArrays', 'drawElements', 'drawArraysInstanced', 'drawElementsInstanced', 'drawRangeElements']) pr[m] = () => {}; }); await pg.addInitScript(CLOCK, 7); await pg.goto(base + '/index.html', { waitUntil: 'load', timeout: 120000 });
+    for (const f of ['solid-page.js', 'solid-page-out.js']) await pg.evaluate(fs.readFileSync(path.join(__dirname, f), 'utf8'));
+    const q = await pg.evaluate(page, { name: NAMES[cab], places: PLACES, times: +(times || 1) }); await pg.context().close(); const o = R[cab] = { n: (q.log || []).length, errs: (q.errs || []).concat(errs, q.err || []), log: q.log };
+    for (const d of ['in', 'out']) { let long = null, deep = 0; for (const c of q.log || []) if (c.dir === d) for (const w in c.in) { const e = c.in[w]; deep = Math.max(deep, e.cm); if (!long || e.s > long.s) long = { s: e.s, cm: e.cm, what: w, u: e.u, climb: +c.s.toFixed(1), still: +c.still.toFixed(1), at: c.at }; } o[d] = { long, deep }; }
+    console.log(cab, o.n, 'climbs', JSON.stringify(o.in), JSON.stringify(o.out), o.errs.slice(0, 2).join(' ')); fs.writeFileSync(out, JSON.stringify(R)); };
+  await Promise.all([0, 1, 2].map(async () => { while (L.length) { const c = L.shift(); try { await run(c); } catch (e) { console.log(c, 'FAILED', String(e).slice(0, 300)); } } })); console.log('real s', Math.round((Date.now() - t0) / 1000)); await b.close(); srv.close(); })();

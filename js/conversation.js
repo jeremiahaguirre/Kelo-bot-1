@@ -553,7 +553,7 @@ function parseChatActionRequest(message) {
         };
       }
       if (/\b(self[- ]?cod|code (an? )?(upgrade|something)|upgrade (your|the) world)\b/.test(s) && typeof codeAnUpgrade === 'function') {
-        return { label: 'Coding a world upgrade', reply: 'Heading to NetNode to code a new upgrade for my world!', run: () => codeAnUpgrade('Asked in Chat') };
+        return { label: 'Coding a world upgrade', reply: 'Heading to NetNode to code a new upgrade for my world!', run: () => netAtOnce(() => codeAnUpgrade('Asked in Chat')) };
       }
       if (/\b(go to (bed|sleep)|take a nap|get some rest)\b/.test(s) && typeof goToSleep === 'function') {
         // his bed is at home: in LA (or on the train) he says so, and does not lie down there

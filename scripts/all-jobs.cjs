@@ -16,8 +16,8 @@
 // Exit 1 when there is a blocker.
 const fs = require('fs'), path = require('path'), { chromium } = require('playwright'), { serve } = require('./perf-lib.cjs'), { CLOCK } = require('./solid-check.cjs'), L = require('./all-jobs-list.cjs');
 const A = { site: '_site', jobs: '3', cap: '900', cap2: '3600', group: '5' }; for (let i = 2; i < process.argv.length; i += 2) A[process.argv[i].slice(2)] = process.argv[i + 1];
-if (!A.out) { console.error('--out <dir> is missing'); process.exit(2); }
-fs.mkdirSync(A.out, { recursive: true }); const file = path.join(A.out, 'results.json'), R = fs.existsSync(file) ? JSON.parse(fs.readFileSync(file)) : {};
+if (require.main === module && !A.out) { console.error('--out <dir> is missing'); process.exit(2); }
+if (A.out) fs.mkdirSync(A.out, { recursive: true }); const file = path.join(A.out || '', 'results.json'), R = fs.existsSync(file) ? JSON.parse(fs.readFileSync(file)) : {};
 const PAGE = () => {
   const wait = window.__wait = ms => new Promise(r => setTimeout(r, ms)), G = window;
   window.__put = (x, z) => { state.botPos = { x, z }; state.targetPos = { x, z }; keloGroup.position.x = x; keloGroup.position.z = z; };
@@ -82,7 +82,7 @@ async function open(base, b, o) {
 }
 const one = (page, key, job, cap, stay = false) => page.evaluate(async ({ key, run, cap, prep, stay }) => {
   const C = window.__clock, act = (0, eval)('(async () => (' + run + '))'); let r0 = C.real(), out;   // (compiled first: after a wait the page's own rules refuse it)
-  const wall0 = Date.now(), S = window.__solid; if (S) { S.step = key; S.walked = 0; S.done.length = 0; S.events.clear(); S.hits.clear(); }
+  const wall0 = Date.now(), S = window.__solid; if (S) { S.step = key; S.walked = 0; S.done.length = 0; S.events.clear(); S.hits.clear(); S.climbLog.length = 0; S.climbOf = null; }
   const W = window.__watch; if (W) Object.assign(W, { hops: [], off: 0, frames: 0, worst: 0, at: '' });
   // (never begun while something of his own is still under way: he was on his way to look at the Workshop, and the job said false without having begun)
   // (between two jobs of a chain too: an errand of his own, the lighthouse's planning, may begin in the very moment the job before is done; in the game the next job is asked for again)
@@ -99,8 +99,9 @@ const one = (page, key, job, cap, stay = false) => page.evaluate(async ({ key, r
   if (W) out.watch = { ...W };
   if (window.__hands) { out.hands = window.__hands.by; if (window.__grips) out.grips = window.__grips.sum(); const h = window.__held.sum(); if (h.length) out.held = h; if (window.__held.vanished.length) out.vanished = window.__held.vanished.slice(); if (window.__held.pops.length) out.pops = window.__held.pops.slice(); }
   if (typeof solidShut !== 'undefined' && solidShut.log) { const T = solidShut.log.filter(l => l.did === 'let through' && l.at >= wall0); if (T.length) out.let = T.map(l => l.x + ',' + l.z); }   // (let through something as the last way out: has to be 0)
-  if (TR) { clearInterval(trI); for (const k in TR.by) for (const f in TR.by[k]) TR.by[k][f] = +TR.by[k][f].toFixed(1); out.trace = TR; }
-  if (S) { const q = S.report(), sum = f => +q.events.filter(f).reduce((n, e) => n + e.s, 0).toFixed(2), veh = e => /^vehicle/.test(e.who); out.touch = { he: sum(e => e.who === 'he'), veh: sum(veh), other: sum(e => e.who !== 'he' && !veh(e)), walked: q.walked, ev: q.events.sort((a, b) => b.s - a.s).slice(0, 6).map(e => [e.who, e.at.join(), e.s, e.cm].join(' ')), cab: q.hits.filter(h => /^(seated|lying|boarding|climbing)/.test(h.how)).sort((a, b) => b.s - a.s).slice(0, 4).map(h => [h.how, h.vehicle || '', h.part || '', String(h.what).slice(0, 60), h.s, h.cm].join(' ')), on: q.hits.filter(h => !/^(seated|lying|boarding|climbing)/.test(h.how)).sort((a, b) => b.s - a.s).filter((h, i, l) => l.slice(0, i).filter(q => !q.vehicle === !h.vehicle).length < 4).map(h => [h.vehicle || 'he', h.what.slice(0, 60), h.at.join(), h.cm, h.s].join(' | ')) }; }
+  if (TR) { clearInterval(trI); delete TR.at0; if (TR.still) TR.still = TR.still.sort((a, b) => b.s - a.s).slice(0, 8); for (const k in TR.by) for (const f in TR.by[k]) TR.by[k][f] = +TR.by[k][f].toFixed(1); out.trace = TR; }
+  if (S) { out.climbs = S.climbLog.map(c => ({ ...c, s: +c.s.toFixed(2), still: +c.still.toFixed(2) })); const q = S.report(), sum = f => +q.events.filter(f).reduce((n, e) => n + e.s, 0).toFixed(2), veh = e => /^vehicle/.test(e.who); const town = {}, one = new Map(); for (const h of q.hits) { const c = /^what he has/.test(h.how) ? 'carried' : /^LA/.test(h.how) ? (h.vehicle || h.what).replace(/ \d+$/, '') : ''; if (c) { const k = [c, h.vehicle, ...h.at.map(v => Math.round(v / 4))].join('|'); one.set(k, [c, Math.max(h.s, (one.get(k) || [0, 0])[1])]); } } for (const [c, v] of one.values()) town[c] = +((town[c] || 0) + v).toFixed(2);   // (LA's cars, the Kuber, LA's people and what he carries make no events: one mover at one place is its longest touch)
+    out.touch = { town, he: sum(e => e.who === 'he'), veh: sum(veh), other: sum(e => e.who !== 'he' && !veh(e)), walked: q.walked, ev: q.events.sort((a, b) => b.s - a.s).slice(0, 6).map(e => [e.who, e.at.join(), e.s, e.cm].join(' ')), cab: q.hits.filter(h => /^(seated|lying|boarding|climbing)/.test(h.how)).sort((a, b) => b.s - a.s).slice(0, 4).map(h => [h.how, h.vehicle || '', h.part || '', String(h.what).slice(0, 60), h.s, h.cm].join(' ')), on: q.hits.filter(h => !/^(seated|lying|boarding|climbing)/.test(h.how)).sort((a, b) => b.s - a.s).filter((h, i, l) => l.slice(0, i).filter(q => !q.vehicle === !h.vehicle).length < (window.__trace ? 14 : 4)).map(h => [h.vehicle || 'he', h.what.slice(0, 60), h.at.join(), h.cm, h.s, ...(window.__trace ? ['thing at ' + h.thing.join(), h.size.join('x'), String(h.chain).slice(0, 160), h.part, h.how, h.doing] : [])].join(' | ')) }; }
   return out;
 }, { key, run: job.run, cap, prep: job.prep, stay });
 let looked = fs.readdirSync(A.out).filter(f => /^look-/.test(f)).length;
@@ -108,7 +109,7 @@ const good = q => q && !q.no && !/^(false|still at it|turned-back|machine out of
 // (a right "no": the entry in the list says which answer is right in that game and why, no: ['regex', 'why']. It is no loss and no proof of the job either: a table of its own)
 const mark = (j, r) => { if (j.no && new RegExp(j.no[0]).test(r.r)) r.no = j.no[1]; return r; }, kind = q => (q && q.no ? 'no' : good(q) ? 'good' : 'bad');
 const same = (a, b) => kind(a) === kind(b);
-(async () => {
+if (require.main !== module) module.exports = { PAGE, one }; else (async () => {
   const sites = { build: A.site, ...(A.main ? { main: A.main } : {}) }, base = {}, srvs = []; for (const s in sites) { const v = await serve(path.resolve(sites[s])); srvs.push(v); base[s] = `http://127.0.0.1:${v.address().port}`; }
   const b = await chromium.launch(), save = () => fs.writeFileSync(file, JSON.stringify(R, null, 1)), J = {}, t00 = Date.now();
   if (A.known && fs.existsSync(A.known)) Object.assign(J, JSON.parse(fs.readFileSync(A.known, 'utf8'))); else

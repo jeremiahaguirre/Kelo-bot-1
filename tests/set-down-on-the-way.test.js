@@ -30,3 +30,12 @@ test('indoors on his way through a room it is as before', () => {
   assert.equal(letGo('A hand saw').down, false);
   run('indoorTrip.active = false; indoorTrip.path = null; state.isWalking = false;');
 });
+test('a letter in his hand goes into his pocket before he fetches what lies there; his own thing stays in his hands', () => {
+  run(`state.unstoredItems = ['A hand saw', 'A desk lamp']; jobLaid.length = 0; { const o = thing('A hand saw'); scene.attach(o); jobLaid.push({ name: 'A hand saw', obj: o }); } var said = []; setCarriedObject = (o, ms, opts) => { said.push([o, opts && opts.stow]); carriedObject = o; };`);
+  const go = held => JSON.parse(run(`said.length = 0; carriedObject = ${held ? `thing(${JSON.stringify(held)})` : 'null'}; JSON.stringify([jobPocketFor(state.unstoredItems), carriedObject ? carriedObject.userData.itemName : null, said])`));
+  assert.deepEqual(go('Letter'), [true, null, [[null, true]]]);
+  assert.deepEqual(go('A desk lamp'), [false, 'A desk lamp', []]); assert.deepEqual(go(null), [false, null, []]);
+  run('jobLaid.length = 0;'); assert.deepEqual(go('Letter'), [false, 'Letter', []]);
+  // (asked where he goes for the things, before what lies there is looked at)
+  const src = require('node:fs').readFileSync(require('node:path').join(__dirname, '../js/storehouse.js'), 'utf8'), at = src.indexOf('jobPocketFor(items)'); assert.ok(at > 0 && at < src.indexOf('const left = !made'));
+});

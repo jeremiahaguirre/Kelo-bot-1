@@ -336,7 +336,8 @@ function exploreCameraUpdate() {
         exploreApplyHeldInput(dt);
         if (state.cameraMode === 'follow') {
           exploreKeloSpot(goal.target);
-          if (typeof fcamRide === 'function' ? fcamRide() : state.riding) { if (typeof fcamChaseUpdate === 'function') fcamChaseUpdate(dt); fcamView.base = goal.dist; fcamView.basePitch = goal.pitch; fcamView.wrote = null; }
+          if (typeof fcamCabStep === 'function' && !fcamIsYielded() && fcamCabStep(dt)) fcamCabGoal(goal);
+          else if (typeof fcamRide === 'function' ? fcamRide() : state.riding) { if (typeof fcamChaseUpdate === 'function') fcamChaseUpdate(dt); fcamView.base = goal.dist; fcamView.basePitch = goal.pitch; fcamView.wrote = null; }
           else { fcamChaseUpdate(dt); fcamWalkGoal(dt); }
         }
         else goal.target.y = exploreHighAt(goal.target.x, goal.target.z, exploreGroundAt(goal.target.x, goal.target.z) + 0.4);
@@ -517,6 +518,7 @@ const exploreRoofPoint = new THREE.Vector3();
 function exploreRoofFrame(force) {
       const now = performance.now();
       if (!force && now - exploreRoofFrameAt < 12) return;
+      if (!force && typeof frameFull === 'function' && frameFull('roofs')) { exploreRoofUntil = now; return; }   // (js/scene.js)
       exploreRoofFrameAt = now;
       exploreRoofUntil = now + EXPLORE_ROOF_MS;
       exploreRoofScan(now + EXPLORE_ROOF_SCAN_MS);
@@ -559,10 +561,14 @@ function exploreRoofDiff(old, rec) {
 // The boxes those meshes stand over are to be measured again (their old heights stay meanwhile)
 function exploreRoofChanged(meshes) {
       if (!meshes.length) return;
+      // (the box round all of them first: every wall in the valley asked every one of a thousand meshes, 20 ms)
+      let x0 = Infinity, x1 = -Infinity, z0 = Infinity, z1 = -Infinity;
+      for (const m of meshes) { if (m.x - m.r < x0) x0 = m.x - m.r; if (m.x + m.r > x1) x1 = m.x + m.r; if (m.z - m.r < z0) z0 = m.z - m.r; if (m.z + m.r > z1) z1 = m.z + m.r; }
       for (const b of exploreWallBoxes()) {
         if (b.hw === undefined || (!exploreRoofs.has(b) && !exploreRoofWork.has(b))) continue;
         const R = Math.hypot(b.hw, b.hd) * 0.6 + 0.01;
-        if (!meshes.some(m => Math.hypot(m.x - b.x, m.z - b.z) <= m.r + R)) continue;
+        if (b.x + R < x0 || b.x - R > x1 || b.z + R < z0 || b.z - R > z1) continue;
+        if (!meshes.some(m => { const dx = m.x - b.x, dz = m.z - b.z, r = m.r + R; return dx * dx + dz * dz <= r * r; })) continue;
         exploreRoofWork.delete(b);
         exploreRoofDirty.add(b);
       }
@@ -1100,7 +1106,8 @@ function exploreArmMeshes(T, reach) {
     }
 
 // The arm against the drawn meshes: T and want are Vector3s; the lens is written into out (a Vector3)
-const exploreArmRay = new THREE.Raycaster(), exploreArmHits = [];
+const exploreArmRay = new THREE.Raycaster(), exploreArmHits = [], exploreArmNear = [];
+let exploreArmBalls = new Float64Array(1024);   // (x, y, z and radius squared of each)
 // (drawn and solid as it is this frame: not hidden, not faded see-through)
 function exploreArmShownSolid(o) {
       const m = Array.isArray(o.material) ? o.material[0] : o.material;
@@ -1126,12 +1133,24 @@ function exploreArmRested(arm, T, want, P) {
 function exploreArm(arm, T, want, dt, out) {
       if (exploreArmAtRest(arm, T, want)) return out.set(arm.rest.x, arm.rest.y, arm.rest.z);
       const list = exploreArmMeshes(T, Math.hypot(want.x - T.x, want.y - T.y, want.z - T.z));
+      // (the ball round each thing worked out once for all of this step's rays, some thirty of them: only what a ray comes near is asked by its triangles)
+      const n = list.length, B = exploreArmBalls.length < n * 4 ? (exploreArmBalls = new Float64Array(n * 4 + 256)) : exploreArmBalls, c = exploreArmSphere.center;
+      for (let i = 0; i < n; i++) {
+        const q = list[i], b = q.isBatchedMesh ? null : q.isInstancedMesh ? q.boundingSphere : perfBallOf(q);
+        if (!b) { B[i * 4 + 3] = Infinity; continue; }
+        c.copy(b.center).applyMatrix4(q.matrixWorld); B[i * 4] = c.x; B[i * 4 + 1] = c.y; B[i * 4 + 2] = c.z; const r = b.radius * q.matrixWorld.getMaxScaleOnAxis() + 1e-3; B[i * 4 + 3] = r * r;
+      }
       const cast = (o, d, near, far) => {
-        if (!list.length) return Infinity;
+        exploreArmNear.length = 0;
+        for (let i = 0, k = 0; i < n; i++, k += 4) {
+          const x = B[k] - o.x, y = B[k + 1] - o.y, z = B[k + 2] - o.z, t = Math.max(0, Math.min(far, x * d.x + y * d.y + z * d.z)), ex = x - d.x * t, ey = y - d.y * t, ez = z - d.z * t;
+          if (!(ex * ex + ey * ey + ez * ez > B[k + 3])) exploreArmNear.push(list[i]);
+        }
+        if (!exploreArmNear.length) return Infinity;
         exploreArmRay.set(exploreArmO.set(o.x, o.y, o.z), exploreArmD.set(d.x, d.y, d.z));
         exploreArmRay.near = near; exploreArmRay.far = far; exploreArmRay.camera = camera;
         exploreArmHits.length = 0;
-        exploreArmRay.intersectObjects(list, false, exploreArmHits);
+        exploreArmRay.intersectObjects(exploreArmNear, false, exploreArmHits);
         for (const h of exploreArmHits) if (exploreArmShownSolid(h.object)) return h.distance;
         return Infinity;
       };

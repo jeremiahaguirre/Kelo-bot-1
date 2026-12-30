@@ -232,7 +232,7 @@ function agendaItemsOwned(sources) {
     }
 
 function agendaItemsAtPostOffice(sources) {
-      const mail = state.mailbox || [];
+      const mail = typeof mailToTake === 'function' ? mailToTake() : state.mailbox || [];   // (what he can take now)
       return (sources || []).some(src => { try { const re = new RegExp(src, 'i'); return mail.some(m => re.test(m.name || '') || re.test(m.note || '')); } catch (e) { return false; } });
     }
 
@@ -268,7 +268,7 @@ function agendaWaitSatisfied(t) {
 
 // The things he is waiting for are at the Post Office: that makes going for the mail more urgent
 function agendaMailWaiting() {
-      const mail = state.mailbox || [];
+      const mail = typeof mailToTake === 'function' ? mailToTake() : state.mailbox || [];   // (what he can take now)
       if (mail.some(m => m.kind === 'linecrate')) return true;   // (a machine of the board line has come: its papers lay there over an hour until he felt like fetching mail, BUG-533)
       return agendaOpenTasks().some(t => t.status === 'waiting' && t.waitingFor && (agendaItemsAtPostOffice(t.waitingFor.items)
         // a kit sent from one of this task's own parts lists

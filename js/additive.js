@@ -592,7 +592,7 @@ async function amDoor(ctx, u, open) {
         for (const [side, out] of open ? [[0.42, 0.62], [0.3, 0.75], [0.2, 0.9]] : [[0.4, 0.42], [0.55, 0.2], [0.7, 0]]) {
           const q = { x: h.x + k.x * side + n.x * out, z: h.z + k.z * side + n.z * out };
           let ok = true;
-          try { ok = typeof routeInsideOrNull !== 'function' || !ctx.site || Boolean(routeInsideOrNull(ctx.site, { x: me.x, z: me.z }, q)); } catch (e) { ok = false; }
+          try { ok = typeof routeInsideOrNull !== 'function' || !ctx.site || Boolean(await (typeof wsRouteInside === 'function' ? wsRouteInside : routeInsideOrNull)(ctx.site, { x: me.x, z: me.z }, q)); } catch (e) { ok = false; }
           if (!ok) continue;
           await ctx.walk(q.x, q.z);
           break;

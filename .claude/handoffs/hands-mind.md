@@ -85,20 +85,25 @@ The rule now:
 - js/jobtools.js jobOwed: what a shelf waits for (unstoredItems, storeCopiesToPutBack) lies where he set it down until putAwayItems fetches it. It was tidied away and came into his hands again out of the air.
 - js/postoffice.js mailPutBy: before the next parcel a letter, keys or a slip go into his pocket, food is eaten, anything else is set down in a row beside the pick-up table. His own new things no longer go by the 30 s clock; putting away comes first after the mail.
 scripts/held-page.js: VANISHED lines name the calling code (by), and count his own things put away by the 30 s clock too.
-Proof: @@PROOF@@
+Proof: that morning before: 6 vanished; after: 0. A whole day (seed 7, 7:00 to 23:40, letters answered, build of 728bba9): 0 vanished, 0 held over 20 s without a step, 0 page errors, 0 jumps. NOT proven: a farm day (seed 23; its run before the cure was stopped, too slow), LA beyond what that day held, and no picture of the row beside the pick-up table was looked at.
 Test: tests/set-down-on-the-way.test.js. The runner: play-check.cjs, day-page.js, day-table.mjs from origin/fix/daily-life (--diary --answer 1) copied beside this branch's scripts; not committed here (Daily life's).
 
 ## 2. Bead blaster and depowdering box
 js/additive.js amPortArms: he steps up to the ports, the long rubber gloves that hung there are on his hands (workGloves.port, js/workgloves.js), a sleeve from each ring to the cuff, left hand to the part, the gun in his right. The hanging gloves are a part of their own, "gloves", in both files (beadblast.py, depowder.py; blender needs numpy for Python 3.12 on PYTHONPATH). Test: tests/port-gloves.test.js.
-@@BLAST@@
+Seen in pictures at both. Measured: palms 2 to 8 cm from their targets at the depowdering box, 2 to 11 cm at the blaster; middle of his body about 41 cm from the rings (29 to 32 as he steps up, then he drifts back about 10 cm in 15 s; cause not found). The part is in his hands from the box to the blaster, the nitrile gloves come off once. The end played on the final build (work skipped): arms out, gloves off his hands, the card right on the way back from the glove bin, the job goes on, 0 jumps, 0 page errors; read in the log, its pictures not opened.
+For #6: right after it, "Onto the pallet at P/D E3" with nothing in his hands (the find of fresh-eyes5b, 27086 s): opts.keep leaves the part in the blaster.
+Quick scene (digging skipped): the job is started, its cycle set to ended, wsCollectCycle(rec) called; machineStep wrapped so that /Digging/ returns after 1.5 s.
 The gloves and the gun need userData.solidPass while in use: without it js/solid.js pushed him from 32 to 50 cm off.
 NOT done: the MJF station and the water jet use the old way (fingertips at the rings, AM_PORTS).
 
 ## OPEN, in the order of the brief
-3 the cards not seen yet (scripts/hands-cards.json, 52), 4 point 5 of #4 (concrete, rule and block, balloon card, dryer's propane, steam, chimney, espresso, stove, Workshop puffs, plants on LA's paving), 5 the small ones from the days (soup without a bowl, green ball on the cafe's counter, yellow-green bar at the cafe's door, bench at the campfire, bent steel bar beside the pit, hole and mound that jump in finished, the dog and the ball, out of the rowboat waist deep), 6 LA the same. None of these begun. No sheet made for Jeremiah yet.
+3 the cards not seen yet (scripts/hands-cards.json, 52), 4 point 5 of #4 (concrete, rule and block, balloon card, dryer's propane, steam, chimney, espresso, stove, Workshop puffs, plants on LA's paving), 5 the small ones from the days (soup without a bowl, green ball on the cafe's counter, yellow-green bar at the cafe's door, bench at the campfire, bent steel bar beside the pit, hole and mound that jump in finished, the dog and the ball, out of the rowboat waist deep), 6 LA the same. None of these begun by #5: Hands and mind #6 has them, on fix/hands-mind6 from 13a64e91c, with section D of .claude/handoffs/la-days/finds.md (origin/fix/la-days). No sheet made for Jeremiah yet.
 
 ## Gates
-@@GATES@@
+- Affected tests: give the base in a shallow clone (`node scripts/affected-tests.mjs 4a44fc9`; without it "no merge base found" picks 0 tests and passes nothing). 171 of 171 files passed on 13a64e9, after one failure mended (am-big-printers). bundle-load, guard-names passed. Full npm test NOT run.
+- build:site, build:web good.
+- smoke: 174 models, 0 page errors, 0 missing files. A save from live (origin/main 6e2c485) with a whole farm: 0 page errors, 14 buildings, differs: nothing.
+- Frame times, town, against trial 4a44fc9 (2 copies): High +1.2 % (+/- 1.2), Low -1.1 (0.8): no clear slowdown; the High run cannot rule out up to about 2 %. The north building, where the gloves are drawn, NOT measured.
 
 ---
 

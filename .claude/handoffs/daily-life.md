@@ -1,4 +1,39 @@
-# fix/daily-life (Daily life #1): his whole day
+# fix/daily-life (Daily life #1, #2, #3): his whole day
+## READY B (Daily life #3, 2026-12-30): game code c178459 (trial/update4c f4a9931 in); after it only scripts and notes
+Gates on c178459: affected tests 589 of 589 files (base f4a9931), both builds, smoke 0 errors, live's six old saves nothing lost, 0 page errors, 11 of 11 machines clear. Town, script time a frame beside trial, both ways round: High +1.0 % (+/- 1.3) and +1.7 % (+/- 3.4), Low -0.9 % (+/- 1.5) and -1.0 % (+/- 1.1). Full npm test NOT run.
+CORRECTION: every "0 things held that no step names" below, and in the two short plays, proves nothing: held-page.js was blind (Hands #6). The repaired file is in since the commit after c178459.
+- Mail (played: 9 pieces with a crate on the pad: one trip takes 8, no walk for the papers alone, they come once the pad is free). Cause READ in the code and reproduced as its parts, NOT seen in b7a itself (its log is gone): papers of a board line machine were taken first, could not be opened while something stood on the pad, and that ended the trip. Now js/postoffice.js mailCanTake / mailToTake: he goes only for what he can take, takes all of it (three a trip before), what will not open rests an hour of his day. Also: the list of a kit in the post was thrown out after 12 newer letters and the kit could never be opened (js/agent.js); a kit already orphaned so in an old save stays shut.
+- Survey kit (played, two stretches): lies by the line between stretches (js/roadworks.js rwKeepsOut), comes in when staking is over, waits, or from 21:00; laid beside the end of the stretch, not at the far end of the runway (600 u and back each time).
+- One plan (tested, NOT seen in play): state.workshop.plan, js/machines.js wsPlanOpen; js/paintstudio.js paintFromHobby. Printing and shop maker had one plan already (read).
+- LA (tested, NOT played): js/lalife.js laFresh, state.la.last: three hours rest, seldom the same day, no food over 75; no sleep in the penthouse before noon unless tired; tackle shop lines, cruiser words. From section B of fix/la-days finds.md; LA days #1 cures the rest there.
+- Two short plays, answered (cs7-sum.txt 7:00 to 9:56, csf-sum.txt 7:00 to 9:46): mail 5 of 5 ok, 16 answers, 0 not taken, no pastime twice within 3 h, stale cards 3 s and 0 s, 0 page errors. The welding card reads "Planning to weld a geodesic arch (needs to read up on it)".
+Next: whole days unanswered ours (running), live the same, table; the week; an LA day; READY C. Setup: live's build from origin/main, trial-update4c/round.sh for the gates; OUT=<scratch> bash daily-life/day.sh <site> <name> <seed> 30000 (seed 23: DAY=110 FARM=farm-year-110.json).
+
+**READY A = 5aaa30f** (cf926ed + trial/update4c adfa68c81), reported to the coordinator 2026-12-29: two mornings played (7:00 to 10:06, seeds 7 and 23), affected tests 682 files passed, bundle-load and guard-names 6/6, both builds, smoke 0 errors. Not run for A: live's old saves, frame times, a whole day.
+
+## Daily life #2: written after A, played only as said here
+- Rest rule (js/loopguard.js): PURSUIT_REST_MS 90 min of the clock = 3 h of his day; PASTIMES (story, boat, balloon, stars, wade, ice, snowman, fire); practice and trip of one vehicle share `ride:<kind>`. Deeds and "Looking round ..." rest by place (js/readydeeds.js READY_REST), a thought an hour. With everything at rest and nothing to do: takeItEasy (sits by the lake, free; in rain or frost the cafe).
+- One sitting at NetNode (js/loopguard.js netLater, netListGo): a look-up thought of while NetNode rests goes on netList (this session only), done one after another in the chair or when three hours are over. At once: agendaWorking (task in hand), netAtOnce (buttons, visitors, trips, farm), ten minutes after a visitor's message (netVisitorAsked). Every look-up asks netLater first and returns false (photoBrowse 0) when listed. NOT behind it: researchBuild, learnToFly, researchTransport, refpGatherAtNetNode (parts of a job in hand).
+- Welding: weldPlanOpen (js/workshop.js): while an unwelded piece is in state.pendingBuilds he thinks up no new one; the card says "Planning to weld X (needs ...)".
+- Bed: nightBedDue (js/needs.js): from 21:30, once a night (state.sleptAt), however full the battery. Cause before: only under 65 %, and small pleasures kept it over that. NOT yet seen in play.
+- Cards: idleCardTick after 1.5 s, also in the chair and with something in his hands; the campfire story names no fire where none burns; no "Going to NetNode" in the chair there.
+- Tool: `--answer 1` (hours of his day) presses the real Send button, sendRoadworkList, sendBomList; table lines: NetNode visits, same pastime within 3 h, answered, slept, stale cards. daily-life/day.sh; daily-life/farm-year-110.json = the farm save with its year running, day 110 (made by farm-year.x.js).
+- Tests: tests/rest-rule.test.js (new), tests/pastime-rest.test.js (now three hours). Affected tests run on 8e76e05: see the gate line under Next.
+
+Played (answered after half an hour of his day): seed 7, 7:00 to 9:59: NetNode 3, no pastime twice within 3 h, 22 letters answered, 0 stale cards, 0 page errors, the gas cylinder brought to the welder. READY A the same hours, unanswered: NetNode 19, 14 pastimes again within 3 h. Farm year, 7:00 to 8:25: cows fed, milk bottled, eggs packed, the south field ploughed: he farms by himself.
+
+### Whole day, seed 7, letters answered after an hour of his day (site of the commit "He takes it easy ...", 7:00 to 23:40); full: daily-life/b7a-*.txt
+NetNode 7 (Daily life #1's unanswered day before: 86, live 113); no pastime twice within 3 h; welded two pieces to the end (one 21:30 to 21:53, the Mushroom Dome 22:18 to 22:40); slept once, 21:53; built on the ultralight airplane, staked the runway; 46 letters answered; standing free 34 min, on foot 143 min; stale cards 2 (13 s); 0 page errors, 0 things held that no step names. The earlier days were unanswered, so only the NetNode number and the repeats may be set beside it, with care.
+Found there: "A survey kit ... arrived at pickup!" stood 117 min over real staking (cured in js/roadworks.js rwWalkWith after the run, NOT played); mail tried 17 times for nothing (2586 u walked; 20 answers were not taken, cause not looked for: perhaps the post office was full); the survey kit goes back to the Storehouse after every one of 8 sections.
+
+### Whole day, the farm with its year running, day 110, answered (same site); full: daily-life/bfa-*.txt
+He farms by himself: all three fields ploughed, disced, fertilized and seeded in the one day; cows fed, milk, eggs, a parcel run to the lighthouse site, one LA trip with the penthouse. NetNode 3; slept 15:07, 18:10 (LA) and 22:03; welding under way only as a plan (wire, gas, gloves asked for in the evening); 15 of 15 letters answered; standing free 13 min; 0 stale cards; 0 page errors; 0 things held that no step names; 255 min of riding. Rowed twice in the day (7:01, 19:22); the balloon once, it crashed. Not compared with live yet.
+
+## Next, in this order
+Gates on 8e76e05 (all but the last fixes were played in the two days above): affected tests: all passed but one (takeItEasy was not in the every-job list; added since, its tests pass; the whole set not run again after that list-only change), both builds, smoke 0 errors. Played days used the build before the staking card and the five small fixes. GEMINI.md and tasks.md are not touched by this branch: the coordinator keeps the state there.
+1. Mail tried 17 times for nothing and 20 answers not taken on seed 7 (post office full?). 2. The same two days unanswered. 3. Live (origin/main) the same four. 4. Every other make-something plan as one plan (paint, print, project). 5. held-page.js over the days, the week (7, 23, 42), an LA day. 6. The closing gates, then READY B.
+
+# Daily life #1 (before)
 From fix/hands-mind4 f9b24344a + trial/update4c 5e82dd92d (8118d6c93). Brief: the table, BUG-706, 704, 705, practice hops, proof, closing gates.
 
 ## The tool

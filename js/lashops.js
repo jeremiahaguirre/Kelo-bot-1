@@ -633,7 +633,7 @@ async function laShopVisit(shopId, wantId = null) {
         if (item && b.items.includes(item.id)) {
           // the thing comes off the display into his hands: the very one on show where the shop has real stock
           const sl = shop.stock && shop.stock.ready && typeof laGarmentSlotFor === 'function' ? laGarmentSlotFor(shop.stock, item.id, b.reach) : null;
-          if (item.kind === 'vehicle') await laWait(900);   // (it stays on its stand, he gets its keys at the desk: a toy of it, 44 cm long, was in his hands)
+          if (item.kind === 'vehicle' && !sl) await laWait(900);   // (it stays on its stand, he gets its keys at the desk: a toy of it, 44 cm long, was in his hands)
           else if (sl) { await laStockTake(shop.stock, sl); if (laTooBig(sl.kind)) big = { sl, b }; }
           else await laTake(laItemModel(item), reach, { back: true });
           state.speechBubble = `${item.name}. ${walletMoney(item.price)}… I can afford that.`;
@@ -667,7 +667,7 @@ async function laShopVisit(shopId, wantId = null) {
           state.speechBubble = item.kind === 'food' ? `Thank you! ${item.name}.` : `Thank you! ${item.name} — it's coming home with me.`;
           if (Array.isArray(state.diaryEntries)) state.diaryEntries.unshift({ time: 'In LA', location: shop.name + ', Los Angeles', mood: '🛍️ Bought something',
             vitals: typeof needsVitalsText === 'function' ? needsVitalsText() : '', text: `Dear Diary, at ${shop.name} in LA I bought ${item.name} for ${walletMoney(item.price)} with money I earned myself. ${item.kind === 'food' ? 'I enjoyed it right there.' : 'It\'s in my bag for the train home.'}` });
-          if (item.kind === 'vehicle') await laTake(laItemModel({ name: 'A set of car keys', model: 'Car keys' }), posTarget, { served: true });
+          if (item.kind === 'vehicle' && !carriedObject) await laTake(laItemModel({ name: 'A set of car keys', model: 'Car keys' }), posTarget, { served: true });   // (a skateboard comes off its wall into his hands: it was sold with car keys)
           await laWait(900);
           if (item.kind === 'food' && typeof setCarriedObject === 'function') setCarriedObject(null, 0, { stow: true });
           if (item.kind === 'wear') await laPutOn(bought);

@@ -122,7 +122,7 @@ function laPhLook(W, room, what) {
       return laBakedMat(W, room, what, laPhLookOf(LA_PH_LOOKS[what] || LA_PH_LOOKS.paint));
     }
 function laPhLookOf(L) {
-      const c = h => new THREE.Color().setStyle(h), o = { scan: L.scan, wide: L.whole ? 16 : L.scan === 'oakboards' ? 1 : L.wide, bump: L.bump, shine: L.shine, finish: L.finish || 'painted', roughness: L.scan ? 1 : L.rough ?? 0.6, metalness: L.metal || 0 };
+      const c = h => new THREE.Color().setStyle(h), o = { scan: L.scan, wide: L.whole ? 16 : L.scan === 'oakboards' ? 1 : L.wide, bump: L.bump, shine: L.shine, matt: /^(canvas|wool|plaster)$/.test(L.finish), finish: L.finish || 'painted', roughness: L.scan ? 1 : L.rough ?? 0.6, metalness: L.metal || 0 };
       if (L.tint) o.color = c(L.tint); if (L.night) { o.emissive = c(L.night); o.emissiveIntensity = 0; } if (L.colours) o.vertexColors = true; if (L.double) o.side = THREE.DoubleSide; if (L.opacity) { o.transparent = true; o.opacity = L.opacity; o.depthWrite = false; o.side = THREE.DoubleSide; }
       return o;
     }

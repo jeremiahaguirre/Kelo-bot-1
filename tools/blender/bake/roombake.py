@@ -181,7 +181,9 @@ def parts_out(o, path, root, meta=None):
     for p in [q for q in bpy.context.selected_objects if q.type == 'MESH' and q.data.polygons]:
         part, what = p.data.materials[0].name.split('|'); p.name = p.data.name = part + '__ph_' + what
         if part not in E: E[part] = bpy.data.objects.new(part, None); bpy.context.scene.collection.objects.link(E[part])
-        p.parent = E[part]; m = new.get(what) or bpy.data.materials.new('ph:' + what); new[what] = m; p.data.materials[0] = m
+        p.parent = E[part]; C = p.data.color_attributes; i = C.find('Col')
+        if i >= 0 and what == 'paint': C.active_color_index = C.render_color_index = i   # (only the one in use is written)
+        m = new.get(what) or bpy.data.materials.new('ph:' + what); new[what] = m; p.data.materials[0] = m
     bpy.ops.object.select_all(action='DESELECT')
     for e in E.values():
         e.select_set(True)

@@ -9,7 +9,7 @@
 function laBakedRoom(W, R) {
       const tex = n => { const t = new THREE.TextureLoader().load(R.dir + n); t.colorSpace = THREE.NoColorSpace; t.flipY = false; t.generateMipmaps = false; t.minFilter = THREE.LinearFilter; return t; };   // (soft everywhere: no smaller copies, which would run into each other)
       const V = a => ({ value: new THREE.Vector3(...a) });
-      const U = { lbDay: { value: tex(R.id + '-day.webp') }, lbNight: { value: tex(R.id + '-night.webp') }, lbDayK: V([0, 0, 0]), lbNightK: V([0, 0, 0]), lbMin: V(R.box[0]), lbMax: V(R.box[1]), lbEye: V(R.eye), lbMirror: { value: 1 } };
+      const U = { lbDay: { value: tex(R.id + '-day.webp') }, lbNight: { value: tex(R.id + '-night.webp') }, lbDayK: V([0, 0, 0]), lbNightK: V([0, 0, 0]), lbNow: { value: null }, lbNowK: { value: 1 }, lbMin: V(R.box[0]), lbMax: V(R.box[1]), lbEye: V(R.eye), lbMirror: { value: 1 } };
       const room = { ...R, U, mats: new Map(), env: [null, null], now: -1 };
       [R.id + '-round-day.webp', R.id + '-round-night.webp'].forEach((n, i) => laBakedRound(R.dir + n, R.round[i]).then(t => { room.env[i] = t; room.now = -1; }));
       return room;
@@ -23,18 +23,32 @@ function laBakedRound(url, range) {
         const t = new THREE.DataTexture(d, w, h, THREE.RGBAFormat, THREE.HalfFloatType); t.mapping = THREE.EquirectangularReflectionMapping; t.magFilter = t.minFilter = THREE.LinearFilter; t.colorSpace = THREE.LinearSRGBColorSpace; t.needsUpdate = true; done(t);
       }, undefined, () => done(null)));
     }
+// Day and night mixed into one picture, made anew only when the hour has moved them (each surface then looks up one instead of two at every point)
+function laBakedMix(room) {
+      const U = room.U, a = U.lbDay.value.image, b = U.lbNight.value.image, d = U.lbDayK.value, n = U.lbNightK.value; if (!a || !b || !a.width || !b.width || typeof renderer === 'undefined' || !renderer) return;
+      const key = [d.x, d.y, d.z, n.x, n.y, n.z].map(v => Math.round(v * 40)).join(); if (key === room.mixed) return; room.mixed = key;
+      if (!room.mix) {
+        const t = room.mix = new THREE.WebGLRenderTarget(a.width, a.height, { depthBuffer: false, generateMipmaps: false }); t.texture.colorSpace = THREE.NoColorSpace; U.lbNow.value = t.texture;
+        const m = new THREE.ShaderMaterial({ uniforms: U, depthTest: false, depthWrite: false, toneMapped: false, vertexShader: 'varying vec2 at; void main() { at = uv; gl_Position = vec4( position.xy, 0.0, 1.0 ); }', fragmentShader: 'varying vec2 at; uniform sampler2D lbDay; uniform sampler2D lbNight; uniform vec3 lbDayK; uniform vec3 lbNightK; uniform float lbNowK;\nvoid main() { vec3 a = texture2D( lbDay, at ).rgb, b = texture2D( lbNight, at ).rgb; gl_FragColor = vec4( sqrt( ( a * a * lbDayK + b * b * lbNightK ) / lbNowK ), 1.0 ); }' });
+        room.quad = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), m); room.quad.frustumCulled = false; room.scene = new THREE.Scene(); room.scene.add(room.quad); room.lens = new THREE.Camera();
+      }
+      U.lbNowK.value = Math.max(d.x + n.x, d.y + n.y, d.z + n.z, 0.01);
+      const was = renderer.getRenderTarget(), auto = renderer.shadowMap.autoUpdate; renderer.shadowMap.autoUpdate = false; renderer.setRenderTarget(room.mix); renderer.render(room.scene, room.lens); renderer.setRenderTarget(was); renderer.shadowMap.autoUpdate = auto;
+    }
 // How much of each picture shines now: day and night 0 to 1 and more, each [r, g, b]
 function laBakedLight(room, day, night) {
       const U = room.U; U.lbDayK.value.set(...day).multiplyScalar(room.day * Math.PI); U.lbNightK.value.set(...night).multiplyScalar(room.night * Math.PI);
-      const a = Math.max(...day), b = Math.max(...night), i = b > a ? 1 : 0; if (i === room.now && room.k === (i ? b : a)) return; room.now = i; room.k = i ? b : a;
+      laBakedMix(room); const a = Math.max(...day), b = Math.max(...night), i = b > a ? 1 : 0; if (i === room.now && room.k === (i ? b : a)) return; room.now = i; room.k = i ? b : a;
       if (room.env[i]) for (const m of room.mats.values()) { if (m.envMap !== room.env[i]) { m.envMap = room.env[i]; m.needsUpdate = m.userData.lbHad !== true; m.userData.lbHad = true; } m.envMapIntensity = room.k * (m.userData.lbShine ?? 1); }
     }
 const LA_BAKED_VERT = '#include <project_vertex>\n\tlbAt = uv1; lbPos = ( modelMatrix * vec4( transformed, 1.0 ) ).xyz;';
-const LA_BAKED_HEAD = `varying vec2 lbAt; varying vec3 lbPos; uniform sampler2D lbDay; uniform sampler2D lbNight; uniform vec3 lbDayK; uniform vec3 lbNightK; uniform vec3 lbMin; uniform vec3 lbMax; uniform vec3 lbEye;
+const LA_BAKED_HEAD = `varying vec2 lbAt; varying vec3 lbPos; uniform sampler2D lbNow; uniform float lbNowK; uniform vec3 lbMin; uniform vec3 lbMax; uniform vec3 lbEye;
 `;
 // (what is mirrored: the ray goes on to the room's wall, and there it is looked up from the picture's middle; dark corners mirror less)
-const LA_BAKED_MAPS = `{ vec3 a = texture2D( lbDay, lbAt ).rgb, b = texture2D( lbNight, lbAt ).rgb; irradiance = a * a * lbDayK + b * b * lbNightK; iblIrradiance = vec3( 0.0 ); }
-#if defined( USE_ENVMAP ) && defined( RE_IndirectSpecular )
+const LA_BAKED_MAPS = `{ vec3 a = texture2D( lbNow, lbAt ).rgb; irradiance = a * a * lbNowK; iblIrradiance = vec3( 0.0 ); }
+#ifdef LB_MATT
+	radiance += irradiance * RECIPROCAL_PI;
+#elif defined( USE_ENVMAP ) && defined( RE_IndirectSpecular )
 	{ vec3 r = reflect( - geometryViewDir, geometryNormal ); r = normalize( mix( r, geometryNormal, pow4( material.roughness ) ) ); r = transformDirectionByInverseViewMatrix( r, viewMatrix );
 	vec3 t = max( ( lbMax - lbPos ) / ( r + vec3( 1e-6 ) ), ( lbMin - lbPos ) / ( r + vec3( 1e-6 ) ) ); r = lbPos + r * max( 0.0, min( t.x, min( t.y, t.z ) ) ) - lbEye;
 	float lit = dot( irradiance, vec3( 0.3, 0.6, 0.1 ) ) * RECIPROCAL_PI; radiance += textureLod( envMap, envMapRotation * normalize( r ), roughnessToMip( material.roughness ) ).rgb * envMapIntensity * smoothstep( 0.0, 0.22, lit / max( envMapIntensity, 0.02 ) ); }
@@ -43,7 +57,7 @@ const LA_BAKED_MAPS = `{ vec3 a = texture2D( lbDay, lbAt ).rgb, b = texture2D( l
 // blue), wide: metres they fill (or [across, along]), bump, finish } and what a MeshStandardMaterial takes. The same picture is loaded once and shared
 const LA_SCANS = new Map();
 function laScanMat(name, S) {
-      const { scan, wide = 1, bump = 1, finish = 'painted', shine, blend, rough, tint, ...look } = S, m = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 1, metalness: 0, ...look }); m.name = 'scan:' + name;
+      const { scan, matt, wide = 1, bump = 1, finish = 'painted', shine, blend, rough, tint, ...look } = S, m = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 1, metalness: 0, ...look }); m.name = 'scan:' + name;
       if (scan) {
         const w = Array.isArray(wide) ? wide : [wide, wide], one = (k, sRGB) => {
           const id = `${scan}_${k}`; let img = LA_SCANS.get(id); if (!img) { img = new THREE.TextureLoader().load(`assets/textures/scans/${id}.webp`, () => { for (const t of img.userData.all) t.needsUpdate = true; }); img.userData.all = []; LA_SCANS.set(id, img); }
@@ -62,7 +76,7 @@ function laScanShader(sh) {
 // A material of the room: a scanned or an even surface in the room's own light
 function laBakedMat(W, room, what, S) {
       if (room.mats.has(what)) return room.mats.get(what);
-      const m = laScanMat(room.id + ':' + what, S), scan = S.scan; m.userData.lbShine = S.shine ?? 1;
+      const m = laScanMat(room.id + ':' + what, S), scan = S.scan; m.userData.lbShine = S.shine ?? 1; if (S.matt) m.defines = { ...m.defines, LB_MATT: '' };   // (cloth and plaster: what they mirror is only the light round them)
       m.onBeforeCompile = sh => {
         Object.assign(sh.uniforms, room.U); if (scan) laScanShader(sh);
         sh.vertexShader = 'varying vec2 lbAt; varying vec3 lbPos;\n#ifndef USE_UV1\nattribute vec2 uv1;\n#endif\n' + sh.vertexShader.replace('#include <project_vertex>', LA_BAKED_VERT);
@@ -70,6 +84,6 @@ function laBakedMat(W, room, what, S) {
         const begin = THREE.ShaderChunk.lights_fragment_begin.replace('( NUM_POINT_LIGHTS > 0 ) && defined( RE_Direct )', '0').replace('( NUM_SPOT_LIGHTS > 0 ) && defined( RE_Direct )', '0');
         sh.fragmentShader = LA_BAKED_HEAD + sh.fragmentShader.replace('#include <lights_fragment_begin>', begin).replace('#include <lights_fragment_maps>', LA_BAKED_MAPS);
       };
-      m.customProgramCacheKey = () => 'baked' + (scan ? 1 : 0);
+      m.customProgramCacheKey = () => 'baked' + (scan ? 1 : 0) + (S.matt ? 'm' : '');
       room.mats.set(what, m); room.now = -1; return m;
     }

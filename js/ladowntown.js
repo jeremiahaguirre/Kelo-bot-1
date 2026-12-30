@@ -1052,8 +1052,6 @@ async function laVisitSkyLounge(W) {
 // A bank: pale stone, columns and steps across the front, a pediment, an ATM beside the doors
 function laBuildBank(g, W, L, front) {
       const M = laMaterials(), stone = new THREE.MeshStandardMaterial({ color: 0xe7dfd1, roughness: 0.75 });
-      // (its front looks west: in the morning's shade it was nearly black, the plaza in the sun before it, BUG-754; js/lastudiolot.js)
-      stone.userData.laNoShare = true; if (typeof laBounceLit === 'function') laBounceLit(stone);
       const h = 12, x = L.cx, z = L.cz;
       // the front faces west (onto the plaza); the portico and steps stay inside the lot, off the sidewalk
       laBox(g, L.w - 4, h, L.d - 1, stone, x + 1.5, h / 2, z);

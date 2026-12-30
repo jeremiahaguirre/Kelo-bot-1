@@ -308,6 +308,7 @@ Audit (get_session usage, 2026-12-15): almost all cost is cache reads, the whole
 ## 5. Current status
 
 - 2026-12-28 UPDATE 4: Jeremiah approved the look of the rock drill and the quarry shift and of the new blast dust ("Yes" to both; not going live).
+- 2026-12-30 20:35 UTC LA penthouse #3 handed over fix/la-penthouse 5802493e (pool, fire, textures built, not yet shown to him); LA penthouse #4 STARTED.
 - 2026-12-30 20:25 UTC Jeremiah: "Start another machine for helicopter": LA helicopter #1 STARTED (fix/la-helicopter), the ninth machine, only for this; the other eight as before. Next free slot: LA studio #8, then LA surfaces #6.
 - 2026-12-30 20:20 UTC Jeremiah asked for the penthouse's helicopter: not begun, now NEXT FREE SLOT (LA helicopter #1, `.claude/plans/la-helicopter.md`, from fix/la-penthouse), then LA studio #8, LA surfaces #6.
 - 2026-12-30 20:15 UTC Jeremiah on the penthouse: "Make sure there is a way to get up to the heli pad and that the spaces are filled in properly", "Also the spaces under the the heli pad": with LA penthouse #3 (`.claude/plans/la-penthouse.md`, last part).

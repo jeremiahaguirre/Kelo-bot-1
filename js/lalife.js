@@ -30,6 +30,8 @@ function laWants(a) { const need = LA_FILLS[a.key]; return need && state[need] <
 function laNightNow() { const h = typeof worldNow === 'function' ? worldNow().hour : 12; return h >= 21.5 || h < 5; }
 function laTimeForHome() { return !(typeof laPenthouseOwned === 'function' && laPenthouseOwned()) && (state.health < 30 || laNightNow()); }
 function laFresh(a, now = Date.now()) {
+      // (a part played: the next one three hours of his day later, sooner only when he is short of money. In a full day he was back at casting every 45 minutes, ten times)
+      if (a.key === 'studio:act' && !laShortOfMoney() && now - (Number(laLastOf()[a.key]) || -Infinity) < LA_REST_MS) return 0.02;
       if (LA_NO_REST.test(a.key)) return 1;
       if (laWants(a) > 1) return 1;
       const since = now - (Number(laLastOf()[a.key]) || -Infinity), rest = since < 0 || since >= LA_SAME_DAY_MS ? 1 : since < LA_REST_MS ? 0.02 : 0.2;

@@ -142,7 +142,7 @@ if (typeof perfEvery === 'function') perfEvery(500, idleCardTick);
 
 // Everything he likes to do is at rest and nothing is to be done: he takes it easy, sitting by the lake (in the rain and the snow at the cafe), free for
 // whatever comes up. Doing the round of the same eight places again every half hour was the other way (BUG-704)
-const takingEasy = { on: false, read: 0, visit: null };
+const takingEasy = { on: false, since: 0, read: 0, visit: null };
 // Time on his hands: he reads up on machines he does not know yet, six at a sitting, before he only sits
 function easyRead() {
       if (typeof WORKSHOP_MACHINES === 'undefined' || typeof researchMachine !== 'function' || (typeof keloHasDiscovered === 'function' && !(keloHasDiscovered('feature', 'workshop') && keloHasDiscovered('feature', 'netnode')))) return false;
@@ -158,7 +158,12 @@ function easyRead() {
 function takeItEasy(all = false) {
       if ((typeof hasLLMKey === 'function' && hasLLMKey()) || typeof pbSubjects !== 'function' || (!all && pbSubjects().length)) return false;
       if (easyRead()) return true;
-      if (takingEasy.on) return true;
+      if (takingEasy.on) {
+        // (not longer than twenty minutes of his day on the one spot: then a chair in the cafe for a while. One evening he sat by the water for three quarters of an hour)
+        if (Date.now() - takingEasy.since < 10 * 60000) return true;
+        takingEasy.on = false; state.microPose = 'normal'; directKeloToActivity('cafe', 'Enough of the water for now. A chair in the cafe would be nice.', 'Taking It Easy');
+        return true;
+      }
       if (typeof interiorVisitNow !== 'undefined' && interiorVisitNow && !interiorVisitNow.leaving) return true;   // (he sits already)
       if (isRaining() || lakeFrozen()) { directKeloToActivity('cafe', 'Nothing has to happen right now. I will sit here a while.', 'Taking It Easy'); return true; }
       (async () => {
@@ -169,7 +174,7 @@ function takeItEasy(all = false) {
           state.moodEmoji = '😌'; state.moodTitle = 'Walking to the lakeshore'; state.speechBubble = 'Nothing has to happen right now. I will sit by the water.'; renderAllUI();
           if (!(await walkThere({ x: at.x, z: at.z }, 'the lakeshore'))) return;
           state.botRotY = 0; state.microPose = 'procedural_custom'; state.proceduralMotion = { clip: 'sitGround' };
-          state.moodTitle = 'Taking it easy by the lake'; takingEasy.on = true; renderAllUI();
+          state.moodTitle = 'Taking it easy by the lake'; takingEasy.on = true; takingEasy.since = Date.now(); renderAllUI();
         } finally { state.isBusy = false; }
       })();
       return true;

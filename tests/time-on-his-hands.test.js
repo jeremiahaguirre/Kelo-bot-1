@@ -26,3 +26,9 @@ test('a full day in LA: home in the evening, sooner when the post has come or no
   const short = await day(false), long = await day(true), post = await day(true, 'if (n === 12) mail = true;'), empty = await day(true, 'if (n === 15) fresh = 0.02;');
   assert.ok(short[0] >= 6 && short[0] <= 9, String(short)); assert.ok(long[1] >= 18 && long[1] <= 21.3, String(long)); assert.equal(post[0], 12); assert.equal(empty[0], 15); assert.equal(long[2], false);
 });
+test('a part played rests like any pastime unless he is short of money; the lake for twenty minutes of his day, then a chair in the cafe', () => {
+  const ctx = createGameContext([]); runInCtx(ctx, 'function laOnReady() {} var indoorTrip = {}, LA_BUILDERS = [];'); for (const f of ['latrain', 'latrip', 'lalife']) loadScript(ctx, `js/${f}.js`);
+  assert.deepEqual(JSON.parse(runInCtx(ctx, `(() => { let money = 500; walletBalance = () => money; const S = { last: { 'studio:act': Date.now() - 60 * 60000 } }; laState = () => S; state = {}; const a = { key: 'studio:act' }, out = [laFresh(a)]; money = 5; out.push(laFresh(a)); money = 500; S.last['studio:act'] -= 40 * 60000; out.push(laFresh(a)); return JSON.stringify(out); })()`)), [0.02, 1, 1]);
+  const r = JSON.parse(loadBundle().run(`(() => { hasLLMKey = () => false; pbSubjects = () => []; easyRead = () => false; const went = []; directKeloToActivity = k => went.push(k); takingEasy.on = true; takingEasy.since = Date.now() - 9 * 60000; const a = [takeItEasy(), went.length]; takingEasy.since -= 2 * 60000; return JSON.stringify([a, takeItEasy(), went, takingEasy.on]); })()`));
+  assert.deepEqual(r, [[true, 0], true, ['cafe'], false]);
+});

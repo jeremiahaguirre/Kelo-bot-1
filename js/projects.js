@@ -1105,6 +1105,7 @@ async function buildProject(id, originLabel = 'Building Something Real') {
               const stackAt = { x: top.x + 0.75, y: top.y, z: top.z + 0.2 };
               setCarriedObject(null, 0, { to: stackAt, placed: o => { stack = o; } });
               await keloHandoffSettled();
+              if (!stack) return true;   // (cut to size in the woodshop: nothing here to saw, and he sawed the air)
               const sawn = await projectBenchWork(p, plan, new THREE.Group(), stack, stackAt, fromLogs, null, { sawOnly: true });
               if (!sawn) { projectStackGone(stack); stack = null; return false; }
               // (the cut stack back into his arms, to carry over to the bay; nothing set down: nothing to carry)

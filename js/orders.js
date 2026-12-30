@@ -765,6 +765,21 @@ function vorderGoods(order) {
   Object.assign(g.userData, { itemName: `The ${vorderLabel(order)}`, ownSize: true, jobTool: true, onFoot: true });
   return g;
 }
+async function vorderPackAtTable(order, title, say, q) {
+  const T = FARM_PACK.table, S = FARM_PACK.stack, at = farmPackSpot(...S.at, 0, -1), top = farmPackV(T.x, T.y, T.z);
+  if (typeof keloStepAt === 'function') keloStepAt('Fetching a crate from the stack', 'the farm', at); else say('Fetching a crate from the stack');
+  if (!(await farm2StandAt(at))) return false;
+  setCarriedObject(vorderInHand = vorderGoods(order), 0, { from: farmPackV(S.at[0], S.y, S.z) }); await keloHandoffSettled();
+  if (typeof keloStepAt === 'function') keloStepAt(title, 'the farm', q); else say(title);
+  if (!(await farm2StandAt(q))) return false;
+  let c = null; setCarriedObject(null, 0, { to: top, placed: o => { c = o; } }); await keloHandoffSettled(); if (!c) return false;
+  // (his hands go through what is in it, turn about)
+  const l = new THREE.Vector3(), r = new THREE.Vector3(), U = FARM_U, h = keloGroup.rotation.y, sx = Math.cos(h), sz = -Math.sin(h);
+  const in3 = (o, side, t) => { const k = Math.sin(t / 420 + (side > 0 ? 0 : Math.PI)), x = side * (0.09 + 0.03 * Math.sin(t / 900)) * U; return o.set(c.position.x + sx * x, c.position.y + (0.27 + 0.05 * Math.max(0, k)) * U, c.position.z + sz * x); };
+  const done = await farmPackWork(Math.min(8000, jobMinutesMs(1)), t => ({ l: in3(l, 1, t), r: in3(r, -1, t) }));
+  setCarriedObject(vorderInHand = c, 0, { from: c }); await keloHandoffSettled();
+  return done;
+}
 // Up into his arms where it lies: farm goods at the packing shed (the stand or the machine shed while there is none), what he made from the Storehouse
 async function vorderTakeUp(order, short) {
   const say = t => { state.moodTitle = t.slice(0, 80); if (typeof renderAllUI === 'function') renderAllUI(); };
@@ -774,6 +789,8 @@ async function vorderTakeUp(order, short) {
     const q = open ? farmPackSpot(...FARM_PACK.table.at, 0, -1) : r ? { x: r.x, z: r.z + r.hd + 1.2 * FARM_U, face: Math.PI } : null;
     if (!q) return true;
     const title = `Packing: ${short}`;
+    // (a crate off the stack onto the table, both hands in it, and up again: he stood 8 s with hanging arms at an empty table, then the crate was in them)
+    if (open && vorderDraws() && !order.reqs.some(r => r.type === 'farm_flour')) return vorderPackAtTable(order, title, say, q);
     if (typeof keloStepAt === 'function') keloStepAt(title, 'the farm', q); else say(title);
     if (!(await farm2StandAt(q))) return false;
     await farmPause(Math.min(8000, jobMinutesMs(1)));   // (into the crate, and the crate up)

@@ -1,0 +1,3 @@
+// The six pairs of sheet 11, on the build before and on this one: XJ=<this file> node scripts/all-jobs.cjs --site <_site> --hands 1 --looks 1 --wide 640 --at 1,2,4,7 --group 1 --jobs 1 --cap 330 --cap2 330 --out <dir>
+const c2 = require('./cards2.xj.js'), c3 = require('./cards3.xj.js'), c4 = require('./cards4.xj.js'), p2 = require('./point2.xj.js');
+module.exports = { 'sh:1 bench': c3['x3:bench boards'], 'sh:2 frame': c4['x4:dump truck frame'], 'sh:3 beans': { ...p2['p2:squash'], run: p2['p2:squash'].run.replace(/squash/g, 'bean') }, 'sh:4 order': c2['x2:farm order'], 'sh:5 crate': c3['x3:crate'], 'sh:6 lemonade': c3['x3:lemonade'] };

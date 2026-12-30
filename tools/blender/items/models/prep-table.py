@@ -20,8 +20,8 @@ join(P, 'table')
 J = [lathe([(0.0, 0.0), (0.047, 0.0), (0.0525, 0.008), (0.052, 0.09), (0.047, 0.165), (0.0475, 0.205), (0.052, 0.23), (0.049, 0.23), (0.0445, 0.205), (0.044, 0.165), (0.049, 0.09), (0.049, 0.012), (0.0, 0.01)], glass, steps=36)]
 Q = [(-x, z) for x, z in [(0.046, 0.195), (0.075, 0.198), (0.092, 0.18), (0.094, 0.14), (0.085, 0.095), (0.052, 0.07)]]
 for (x, z), (x2, z2) in zip(Q, Q[1:]): J.append(strut((x, 0, z), (x2, 0, z2), 0.0065, glass, verts=10)); J.append(sphere(0.0065, loc=(x2, 0, z2), m=glass, seg=10, rings=6))
-j = join(J, 'jug'); j.location = (-0.15, -0.02, H)
-q = lathe([(0.0, 0.0), (0.0484, 0.0), (0.0486, 0.05), (0.0480, 0.08), (0.0455, 0.15), (0.0, 0.15)], juice, steps=30); q.name = 'juice'; q.location = (-0.15, -0.02, H + 0.0125)
+j = join(J, 'jug'); j.location = (-0.15, -0.11, H)
+q = lathe([(0.0, 0.0), (0.0484, 0.0), (0.0486, 0.05), (0.0480, 0.08), (0.0455, 0.15), (0.0, 0.15)], juice, steps=30); q.name = 'juice'; q.location = (-0.15, -0.11, H + 0.0125)
 s = join([cyl(0.0055, 0.30, loc=(0, 0, 0.165), m=wood, verts=10, r2=0.0045), sphere(0.022, loc=(0, 0, 0.022), m=wood, seg=14, rings=8, scale=(1, 0.4, 1.15))], 'spoon'); s.location = (-0.04, -0.12, H + 0.012); s.rotation_euler = (0, math.pi / 2, 0)
 path = os.path.join(out_dir(), 'prep-table.glb')
 bpy.ops.export_scene.gltf(filepath=path, export_format='GLB', use_selection=False, export_apply=True, export_yup=True, export_texcoords=False, export_normals=True, export_materials='EXPORT', export_cameras=False, export_lights=False, export_animations=False)

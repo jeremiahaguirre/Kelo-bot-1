@@ -495,7 +495,7 @@ function buildStove3D() {
     }
 // The little table beside the stove (Blender, tools/blender/items/models/prep-table.py: 0.60 x 0.42 m, 0.80 m high) with the glass jug and its long
 // spoon: what he drinks cold is mixed there, not in the frying pan (Hands #10). It comes with the stove and stays. jug, spoon: metres from its middle
-const PREP_TABLE = { dx: 0.1, dz: 1.62, file: { file: 'items/prep-table.glb', metres: 1.03 }, jug: [-0.15, 0.8, 0.02], inside: 0.8125, rim: 1.03, handle: [-0.243, 0.945, 0.02], full: 0.8 };
+const PREP_TABLE = { dx: 0.1, dz: 1.62, file: { file: 'items/prep-table.glb', metres: 1.03 }, jug: [-0.15, 0.8, 0.11], inside: 0.8125, rim: 1.03, handle: [-0.243, 0.945, 0.11], full: 0.8 };
 let stovePrep = null;
 function stovePrepBuild() {
       if (stovePrep || typeof loadRealModelFile !== 'function' || typeof copyRealModel !== 'function') return;
@@ -559,7 +559,7 @@ async function stovePrepStir(ms) {
       const clock = keloClock(), S = P.spoon, l = new THREE.Vector3(), r = new THREE.Vector3(), up = new THREE.Vector3(0, 1, 0), J = PREP_TABLE.jug, a = new THREE.Vector3(), d = new THREE.Vector3(), Q = new THREE.Quaternion(), go = 1100;
       const pose = () => {   // (in his right hand off the board, round in the jug, and back)
         const t = clock(), k = stoveSmooth(t / go) * stoveSmooth((ms - t) / go), w = t / 1000 * 4.2, x = S.parent; a.set(J[0] + Math.cos(w) * 0.02, PREP_TABLE.inside + 0.012, J[2] + Math.sin(w) * 0.02);
-        d.set(-0.18 - Math.cos(w) * 0.05, 1, 0.16 - Math.sin(w) * 0.05).normalize(); x.updateWorldMatrix(true, false); P.g.localToWorld(a); x.worldToLocal(a); Q.setFromUnitVectors(up, d);
+        d.set(0.2 - Math.cos(w) * 0.05, 1, 0.1 - Math.sin(w) * 0.05).normalize(); x.updateWorldMatrix(true, false); P.g.localToWorld(a); x.worldToLocal(a); Q.setFromUnitVectors(up, d);
         S.position.lerpVectors(P.home.p, a, k); S.position.y += Math.sin(Math.PI * k) * 0.28; S.quaternion.copy(P.home.q).slerp(Q, k); S.updateWorldMatrix(true, false);
         return { l: stovePrepPt(PREP_TABLE.handle, l), r: S.localToWorld(r.set(0, 0.29, 0)) };
       };

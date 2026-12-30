@@ -2226,7 +2226,7 @@ async function cookFoodOrder(id) {
         // (nothing cooked and no ingredient used; the order stays ready and he tries again in a while)
         // (a cold drink is mixed in the glass jug on the table beside the stove, js/pastimes.js stovePrepBuild: lemonade was stirred in the frying pan)
         if (o.drink && typeof stovePrep !== 'undefined' && stovePrep && !stovePrep.jug && stovePrep.ready) await Promise.race([stovePrep.ready, new Promise(r => setTimeout(r, 6000))]);
-        const jug = o.drink && !/hot|\btea\b|coffee|latte|cocoa/.test(o.dish) && typeof stovePrep !== 'undefined' && stovePrep && stovePrep.jug ? stovePrep : null, at = jug ? { x: jug.at.x + 1.02, z: jug.at.z } : { x: st.x + 1.3, z: st.z };
+        const jug = o.drink && !/hot|\btea\b|coffee|latte|cocoa/.test(o.dish) && typeof stovePrep !== 'undefined' && stovePrep && stovePrep.jug ? stovePrep : null, at = jug ? { x: jug.at.x + 0.78, z: jug.at.z } : { x: st.x + 1.3, z: st.z };
         if (!(await walkThere(at, 'my stove'))) { o.retryAt = Date.now() + 10 * 60000; return 'blocked'; }
         if (typeof pastimeFace === 'function') { if (jug) pastimeFace(jug.at.x, jug.at.z); else pastimeFace(st.x, st.z); }
         if (u && !jug) { u.cooking = true; if (u.food) { u.food.visible = true; u.food.scale.y = 0.2; u.food.material.color.setHex(o.drink ? (/coffee|cocoa/.test(o.dish) ? 0x6b4226 : 0xb7793e) : /soup|sauce|chili/.test(o.dish) && /tomato/.test(o.dish) ? 0xc8371f : 0xd97706); } }

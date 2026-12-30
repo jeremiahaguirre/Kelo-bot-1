@@ -616,7 +616,8 @@ function* laBuildStudioNorth(W) {
       laPolRooftopUnits(offices.roof, ow, 24, 8.75, { count: 2, hatch: true });
       const oi = laInteriorGroup(offices.g, offices.F);
       // the audition room (east half): a partition with a doorway, the floor mark
-      laBox(oi, 0.2, 4.8, 6.0, M.white, 2.0, 2.4, -3.4); laBox(oi, 0.2, 4.8, 15.0, M.white, 2.0, 2.4, -16.2);
+      const op = new THREE.Group(); op.userData.laKeep = true; oi.add(op);   // (plain, till the furnished room comes: js/lastudiolot.js LA_ROOMS)
+      laBox(op, 0.2, 4.8, 6.0, M.white, 2.0, 2.4, -3.4); laBox(op, 0.2, 4.8, 15.0, M.white, 2.0, 2.4, -16.2);
       laBox(oi, 0.6, 0.02, 0.06, M.yellow, 9.0, 0.02, -7.5, { shadow: false }); laBox(oi, 0.06, 0.02, 0.6, M.yellow, 9.0, 0.02, -7.5, { shadow: false });
       laMergeStatic(offices.g);
       // the casting board with a notice for every role, the waiting chairs, the casting table and the casting camera:
@@ -636,18 +637,20 @@ function* laBuildStudioNorth(W) {
       costume.g.add(cf);
       laPolRooftopUnits(costume.roof, cw, 20, 8.35, { count: 1 });
       const ci = laInteriorGroup(costume.g, costume.F);
-      // the make-up mirror with its bulbs and the chair in front of it; costume rails
-      laBox(ci, 3.0, 1.6, 0.1, M.glass, -4.0, 2.1, -18.9, { shadow: false });
-      for (let k = 0; k < 7; k++) laCyl(ci, 0.07, 0.07, 0.05, laShopLampMat(), -5.4 + k * 0.47, 3.0, -18.8, 8, { rx: Math.PI / 2 });
-      laBox(ci, 3.4, 1.2, 0.6, M.white, -4.0, 0.6, -18.4);
-      intChairLA(ci, -4.0, -17.2, Math.PI, true);
-      laClothesRun(ci, 2.0, -3.0, 2.0, -18.0, 2.48, [0x7c3aed, 0x0ea5e9, 0xf59e0b, 0x1f2937, 0xdc2626].map(c => new THREE.MeshStandardMaterial({ color: c, roughness: 0.9 })));
+      // the make-up mirror with its bulbs and the chair in front of it; costume rails (plain, till the furnished room comes: js/lastudiolot.js LA_ROOMS)
+      const cp = new THREE.Group(); cp.userData.laKeep = true; ci.add(cp);
+      laBox(cp, 3.0, 1.6, 0.1, M.glass, -4.0, 2.1, -18.9, { shadow: false });
+      for (let k = 0; k < 7; k++) laCyl(cp, 0.07, 0.07, 0.05, laShopLampMat(), -5.4 + k * 0.47, 3.0, -18.8, 8, { rx: Math.PI / 2 });
+      laBox(cp, 3.4, 1.2, 0.6, M.white, -4.0, 0.6, -18.4);
+      intChairLA(cp, -4.0, -17.2, Math.PI, true);
+      laClothesRun(cp, 2.0, -3.0, 2.0, -18.0, 2.48, [0x7c3aed, 0x0ea5e9, 0xf59e0b, 0x1f2937, 0xdc2626].map(c => new THREE.MeshStandardMaterial({ color: c, roughness: 0.9 })));
       // the costume shelves: every costume piece the roles use laid out on them, for him to take and put on himself
       const ct = LA_COSTUME_TABLE, shelfWood = new THREE.MeshStandardMaterial({ color: 0x5b4636, roughness: 0.6 });
-      ct.levels.forEach(y => laBox(ci, ct.d, 0.05, ct.z0 - ct.z1, shelfWood, ct.x, y - 0.025, (ct.z0 + ct.z1) / 2));
-      laBox(ci, 0.05, ct.levels[ct.levels.length - 1] + 0.6, ct.z0 - ct.z1, shelfWood, ct.x - ct.d / 2, (ct.levels[ct.levels.length - 1] + 0.6) / 2, (ct.z0 + ct.z1) / 2);
-      [ct.z0, ct.z1].forEach(z => laBox(ci, ct.d, ct.levels[ct.levels.length - 1] + 0.6, 0.05, shelfWood, ct.x, (ct.levels[ct.levels.length - 1] + 0.6) / 2, z));
-      laMergeStatic(costume.g);
+      ct.levels.forEach(y => laBox(cp, ct.d, 0.05, ct.z0 - ct.z1, shelfWood, ct.x, y - 0.025, (ct.z0 + ct.z1) / 2));
+      laBox(cp, 0.05, ct.levels[ct.levels.length - 1] + 0.6, ct.z0 - ct.z1, shelfWood, ct.x - ct.d / 2, (ct.levels[ct.levels.length - 1] + 0.6) / 2, (ct.z0 + ct.z1) / 2);
+      [ct.z0, ct.z1].forEach(z => laBox(cp, ct.d, ct.levels[ct.levels.length - 1] + 0.6, 0.05, shelfWood, ct.x, (ct.levels[ct.levels.length - 1] + 0.6) / 2, z));
+      laMergeStatic(cp); laMergeStatic(costume.g);
+      W.studio.rooms = [{ file: 'room-casting.glb', shop: offices, inner: oi, plain: op }, { file: 'room-costume.glb', shop: costume, inner: ci, plain: cp }];
       costume.pieces = laCostumePieces(ci);
       costume.kit = laMakeupKit(ci);
       // (the store's east end stops at the lot's edge, behind the sidewalk of the street beside it)

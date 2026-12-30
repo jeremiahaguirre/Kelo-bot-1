@@ -21,9 +21,11 @@ function laStreetFront(W, name) {
 function laStreetTick(W) {
       const T = W.streetSets || (W.streetSets = { at: 0, done: false, box: new THREE.Box3(), cut: new THREE.Frustum(), m: new THREE.Matrix4() }), bk = W.studio && W.studio.backlot;
       const now = performance.now();
-      if (T.done || !bk || now - T.at < 500) return;
+      if (!bk || now - T.at < 500) return;
       T.at = now;
       const c = camera.position, h = indoorTrip.pos; let left = 0;
+      for (const R of W.studio.rooms || []) laStudioRoomTick(W, R, c, h);
+      if (T.done) return;
       for (const name in LA_STREET_SETS) {
         const F = bk.fronts[name]; if (!F || F.set || F.none) continue;
         left++;
@@ -39,3 +41,24 @@ function laStreetTick(W) {
       }
       if (!left) T.done = true;
     }
+
+// The rooms he uses for each job, furnished (tools/blender/studio/set_rooms.py: metres, the origin on the floor in the middle of the front, the room at -z):
+// the casting and production offices, costume and make-up. W.studio.rooms: { file, shop, inner, plain }. Fetched as he comes near the lot, put in while the roof is on
+// or he is far; drawn only when one can see in: the roof off, or the lens before its window
+const LA_ROOM = { ask: 200, seen: 42 };
+function laStudioRoomIn(W, R) {
+      const rec = laStudioGlbCache.get(R.file);
+      if (R.room || !rec || !rec.scene) return R.room || null;
+      const g = new THREE.Group(), body = rec.scene.clone(true); g.name = 'la-room-' + R.file.replace(/^room-|\.glb$/g, ''); g.userData.laKeep = true;
+      laSetDress(body, null, !laLowShadows()); body.traverse(o => { if (o.isMesh) o.userData.keloStandIn = true; });   // (one mesh a kind of surface: the follow view must not fade the whole room for one chair)
+      g.add(body); R.inner.add(g); laOnLayers(g);
+      if (R.plain) { R.plain.removeFromParent(); laDisposeObject(R.plain); R.plain = null; }
+      return (R.room = g);
+    }
+function laStudioRoomTick(W, R, c, h) {
+      const g = R.shop.g.position, x = g.x + LA_ORIGIN.x, z = g.z + LA_ORIGIN.z, off = Math.hypot(c.x - x, c.z - z), roof = R.roof || (R.roof = (W.roofs || []).find(r => r.group === R.shop.g)), shut = !roof || roof.roof.visible;
+      if (!R.room) { if (Math.min(off, h ? Math.hypot(h.x - x, h.z - z) : Infinity) < LA_ROOM.ask) { if (!laStudioGlbCache.get(R.file)) laLoadStudioGlb(R.file); else if (shut) laStudioRoomIn(W, R); } return; }
+      const on = !shut || off < LA_ROOM.seen; if (R.room.visible !== on) { R.room.visible = on; R.room.userData.solidKept = !on; }
+    }
+// (for a check: both rooms and the three fronts, now)
+async function laStreetRooms(W) { for (const R of W.studio.rooms) { await laLoadStudioGlb(R.file); laStudioRoomIn(W, R); } for (const n in LA_STREET_SETS) { await laSetAsk(LA_STREET_SETS[n]); laStreetFront(W, n); } }

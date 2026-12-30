@@ -102,8 +102,8 @@ def ribbon(r, w, y0, y1, k, a0=0, a1=1, n=60):
     mesh(R, V, F + [(0, 2, 3, 1), (n * 4, n * 4 + 1, n * 4 + 3, n * 4 + 2)], k)
 for r, w in ((RO, .05), (RI - .05, .05)): ribbon(r, w, -.3, .16, 'plaster'); ribbon(r + .018, .012, .16, 1.02, 'glass'); ribbon(r, .05, 1.02, 1.06, 'steel')
 # (the landing between the stair's head and the library's floor)
-a = A1; P0, P1 = at(a, RI - .05, 3.8), at(a, RO + .05, 3.8); V = [(P0[0], 3.5, P0[2]), (P1[0], 3.5, P1[2]), (14.25, 3.5, 11.0), (14.25, 3.5, 10.36), (12.05, 3.5, 10.36)]; V += [(x, 3.8, z) for x, _, z in V]
-mesh(L, V, [(0, 1, 2, 3, 4), (5, 6, 7, 8, 9)] + [(i, (i + 1) % 5, 5 + (i + 1) % 5, 5 + i) for i in range(5)], 'plaster')
+a = A1; P0, P1 = at(a, RI - .05, 3.8), at(a, RO + .05, 3.8); V = [(P0[0], 3.5, P0[2]), (P1[0], 3.5, P1[2]), (14.25, 3.5, 11.0), (14.25, 3.5, 10.36), (12.05, 3.5, 10.36)]; # (oak like the floor it joins, its top 1 mm under it: at one height the two tore into each other)
+for y0, y1, k in ((3.5, 3.775, 'plaster'), (3.775, 3.799, 'oak')): mesh(L, [(x, y, z) for y in (y0, y1) for x, _, z in V], [(0, 1, 2, 3, 4), (5, 6, 7, 8, 9)] + [(i, (i + 1) % 5, 5 + (i + 1) % 5, 5 + i) for i in range(5)], k)
 glassx(14.2, 11.05, 13.4)
 # --- the kitchen: the island with four stools, the run behind it, tall units, the wall to the scullery ---
 slab(S, 10.6, 10.76, 0, 3.4, 16.4, 16.6, 'plaster')

@@ -11,12 +11,11 @@ WX, SZ = -4.6, 24.7            # the tower's west and south faces
 CX, CZ, SHW, SHD = 19.48125, 12.3525, 1.9125, 1.7125   # the lift's shaft (js/ladowntown.js laShaftSize), left open in every floor
 EX = 24.0                      # east of here the front runs out flush with the tower
 B = 'base'
-def holed(P, x0, x1, y0, y1, z0, z1, k, h=(CX - SHW / 2, CX + SHW / 2, CZ - SHD / 2, CZ + SHD / 2)):
-    a, b, c, d = h
-    slab(P, x0, x1, y0, y1, z0, c, k); slab(P, x0, x1, y0, y1, d, z1, k); slab(P, x0, a, y0 + .0004, y1 - .0004, c - .01, d + .01, k); slab(P, b, x1, y0 + .0004, y1 - .0004, c - .01, d + .01, k)
+SHAFT = (CX - SHW / 2, CX + SHW / 2, CZ - SHD / 2, CZ + SHD / 2)
+def deck(P, y0, y1, k, h, *rects): solid(P, [(a, b, y0, y1, c, d) for a, b, c, d in rects], k, [(h[0], h[1], y0 - 1, y1 + 1, h[2], h[3])])
 # --- the floor and the terraces' slab ---
-holed(B, 0, 30.25, -1.1, -.02, -.25, 22.1, 'concrete'); slab(B, EX, 30.25, -1.1, -.02, 22.1, 24.95, 'concrete')
-holed(B, .1, IW - .1, -.02, 0, .1, ID - .1, 'oak'); slab(B, EX + .1, IW - .1, -.02, 0, ID - .1, SZ - .1, 'oak')
+deck(B, -1.1, -.02, 'concrete', SHAFT, (0, 30.25, -.25, 22.1), (EX, 30.25, 22.1, 24.95))
+deck(B, -.02, 0, 'oak', SHAFT, (.1, IW - .1, .1, ID - .1), (EX + .1, IW - .1, ID - .1, SZ - .1))
 slab(B, WX, 0, -1.1, -.04, -.25, 22.1, 'concrete'); slab(B, WX + .1, -.1, -.04, 0, 0, 22.1, 'paving')
 PX0, PX1, PZ0, PZ1, PD = -3.4, 2.8, 23.0, 28.2, .45        # the fire pit
 for a, b, c, d in ((WX, 11, 22.1, PZ0), (WX, 11, PZ1, 29.1), (WX, PX0, PZ0, PZ1), (PX1, 11, PZ0, PZ1)):
@@ -110,13 +109,13 @@ for x in (1.75, 7.35): wall_glass(G, 'x', .15, x - .85, x + .85, .1, 7.0, (3.2, 
 wall_glass(G, 'x', .1, 10.6, IW - .1, 0, RF + .4, (3.4, 3.8, 7.2))
 # --- the upper floor: its slab, the mezzanine's edge (the rooms' own files bring the rest) ---
 U = 'upper'
-holed(U, 14.2, IW - .2, H1, L2 - .02, .3, 21.6, 'plaster'); slab(U, 10.0, 14.2, H1, L2 - .02, .3, 10.4, 'plaster'); slab(U, 10.0, 14.2, H1, L2 - .02, 16.4, 21.6, 'plaster'); slab(U, EX + .25, IW - .2, H1, L2 - .02, 21.6, SZ - .2, 'plaster')
-holed(U, 14.2, IW - .2, L2 - .02, L2, .3, 21.6, 'oak'); slab(U, 10.0, 14.2, L2 - .02, L2, .3, 10.4, 'oak'); slab(U, 10.0, 14.2, L2 - .02, L2, 16.4, 21.6, 'oak'); slab(U, EX + .25, IW - .2, L2 - .02, L2, 21.6, SZ - .2, 'oak')
+FLOOR2 = ((14.2, IW - .2, .3, 21.6), (10.0, 14.2, .3, 10.4), (10.0, 14.2, 16.4, 21.6), (EX + .25, IW - .2, 21.6, SZ - .2))
+deck(U, H1, L2 - .02, 'plaster', SHAFT, *FLOOR2); deck(U, L2 - .02, L2, 'oak', SHAFT, *FLOOR2)
 # --- the roof ---
 R = 'roof'
 ST = (18.5, 23.4, 8.4, 13.7)                                     # the lift and the fire stair come up here, inside the drum
-holed(R, -.1, IW, H + .02, RF - .02, -.1, 22.1, 'concrete', ST); slab(R, EX, IW, H + .02, RF - .02, 22.1, SZ, 'concrete')
-holed(R, .2, IW - .2, H, H + .02, .3, 21.7, 'plaster', ST); slab(R, EX + .2, IW - .2, H, H + .02, 21.69, SZ - .2, 'plaster'); holed(R, .2, IW - .2, RF - .02, RF, .2, 21.8, 'gravel', ST)
+deck(R, H + .02, RF - .02, 'concrete', ST, (-.1, IW, -.1, 22.1), (EX, IW, 22.1, SZ))
+deck(R, H, H + .02, 'plaster', ST, (.2, IW - .2, .3, 21.7), (EX + .2, IW - .2, 21.7, SZ - .2)); deck(R, RF - .02, RF, 'gravel', ST, (.2, IW - .2, .2, 21.8))
 for i in range(4):
     for j in range(8): kb.cyl(R, .06, .012, 1.6 + i * 2.4, H - .006, 1.6 + j * 2.6, M('downlight'), verts=12)
 for a in ((-.25, .15, -.25, 22.35), (.15, IW + .1, -.25, .15), (.15, EX + .25, 21.95, 22.35)): slab(R, a[0], a[1], H + .02, 8.6, a[2], a[3], 'plaster')

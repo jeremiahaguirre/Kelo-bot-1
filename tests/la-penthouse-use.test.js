@@ -11,7 +11,7 @@ const { N, L, U } = ctx, cell = 0.5, grid = new Map(), at3 = (i, j, k) => (i * 2
 const lines = L.flatMap(l => { const s = l.split(' '); return s.slice(1).map((n, i) => { const a = N[s[i]], b = N[n]; return [Math.min(a[0], b[0]) - 0.9, Math.max(a[0], b[0]) + 0.9, a[2] - 0.1, a[2] + 2, Math.min(a[1], b[1]) - 0.9, Math.max(a[1], b[1]) + 0.9]; }); }).concat(U.map(u => { const n = N[u.then || u.at], p = u.seat || n; return [p[0] - 1, p[0] + 1, n[2] - 0.1, n[2] + 2, p[1] - 1, p[1] + 1]; }));
 // points on all that stands there, 5 cm apart at most
 let count = 0; const put = (x, y, z, w) => { const k = key(x, y, z); if (!grid.has(k)) grid.set(k, []); grid.get(k).push([x, y, z, w]); count++; };
-for (const f of fs.readdirSync(path.join(__dirname, '../assets/models/la-penthouse')).filter(f => f.endsWith('.glb'))) {
+for (const f of fs.readdirSync(path.join(__dirname, '../assets/models/la-penthouse')).filter(f => f.endsWith('.glb') && f !== 'far.glb')) {
   const b = fs.readFileSync(path.join(__dirname, '../assets/models/la-penthouse', f)), n = b.readUInt32LE(12), G = JSON.parse(b.subarray(20, 20 + n).toString()), at = 28 + n;
   for (const q of G.nodes) {
     if (q.mesh === undefined || /^(door_|pool_|spa_|pad__)/.test(q.name) || /sheer/.test(q.name)) continue;

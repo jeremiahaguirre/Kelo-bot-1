@@ -10,16 +10,13 @@ F2, F3, CE = 3.8, 7.9, 7.2                                       # upper floor, 
 # --- the lift's shaft and the stair's room on the upper floor ---
 LX0, LX1, LZ0, LZ1 = 18.4, 20.55, 11.35, 13.35                   # outside of the shaft
 X0, X1, Z0, Z1 = 20.55, 23.25, 8.55, 13.65                       # inside of the stair's room
-for a in ((LX0, LX0 + .12, LZ0, LZ1), (LX0, LX1, LZ0, LZ0 + .12), (LX0, 19.0, LZ1 - .12, LZ1), (19.96, LX1, LZ1 - .12, LZ1)): slab(C, a[0], a[1], F2, CE, a[2], a[3], 'plaster')
-slab(C, 19.0, 19.96, F2 + 2.2, CE, LZ1 - .12, LZ1, 'plaster')
+W, DX0, DX1 = .12, 22.1, 23.1                                    # its walls, its door
+solid(C, [(LX0, LX1, F2, CE, LZ0, LZ1), (X0 - W, X1 + W, F2, CE, Z0 - W, Z1 + W)], 'plaster',
+      [(LX0 + .12, LX1, F2 - 1, CE + 1, LZ0 + .12, LZ1 - .12), (X0, X1, F2 - 1, CE + 1, Z0, Z1), (19.0, 19.96, F2 - 1, F2 + 2.2, LZ1 - 1, LZ1 + 1), (DX0, DX1, F2 - 1, F2 + 2.17, Z1 - 1, Z1 + 1)])   # (one body)
 for x in (19.0, 19.92): slab(C, x, x + .04, F2, F2 + 2.2, LZ1 - .14, LZ1 + .03, 'bronze')
 slab(C, 19.0, 19.96, F2 + 2.16, F2 + 2.2, LZ1 - .14, LZ1 + .03, 'bronze')
 for i in (0, 1): slab(C, 19.045 + i * .436, 19.475 + i * .436, F2, F2 + 2.16, LZ1 - .08, LZ1 - .05, 'steel')
 slab(C, 20.12, 20.2, F2 + 1.0, F2 + 1.18, LZ1, LZ1 + .012, 'steel'); cyl(C, .014, F2 + 1.06, F2 + 1.075, 20.16, LZ1 + .012, 'black', 10)
-W = .12
-slab(C, X0 - W, X1 + W, F2, CE, Z0 - W, Z0, 'plaster'); slab(C, X1, X1 + W, F2, CE, Z0, Z1, 'plaster'); slab(C, X0 - W, X0, F2, CE, Z0, LZ0, 'plaster'); slab(C, X0 - .12, X0, F2, CE, LZ1, Z1, 'plaster')
-DX0, DX1 = 22.1, 23.1                                            # its door
-slab(C, X0 - W, DX0, F2, CE, Z1, Z1 + W, 'plaster'); slab(C, DX1, X1 + W, F2, CE, Z1, Z1 + W, 'plaster'); slab(C, DX0, DX1, F2 + 2.17, CE, Z1, Z1 + W, 'plaster')
 for x in (DX0, DX1 - .04): slab(C, x, x + .04, F2, F2 + 2.17, Z1 - .02, Z1 + W + .02, 'walnut')
 slab(C, DX0, DX1, F2 + 2.13, F2 + 2.17, Z1 - .02, Z1 + W + .02, 'walnut')
 slab(C, 22.45, 22.75, F2 + 2.26, F2 + 2.38, Z1 + W, Z1 + W + .03, 'padlight')
@@ -73,7 +70,8 @@ for z in (8.75, 12.9):                                           # lamps on its 
     slab(C, X1 - .05, X1, F2 + 2.35, F2 + 2.6, z - .13, z + .13, 'black'); slab(C, X1 - .07, X1 - .05, F2 + 2.37, F2 + 2.58, z - .11, z + .11, 'lampon')
 # --- the drum: its floor over the roof's opening (x 18.5 to 23.4, z 8.4 to 13.7), the stair's hole left free ---
 MX, MZ, R = 21.3, 9.4, 4.6
-for a in ((18.5, 20.55, 8.4, LZ0), (X0, 23.4, FZ, 13.7), (X1, 23.4, 8.4, FZ), (18.5, X1, 8.4, Z0), (18.5, X0, LZ1, 13.7)): slab(D, a[0], a[1], CE, F3, a[2], a[3], 'plaster')
+# (3 cm over the opening's edges and 1 mm lower than the ceiling round it: edge to edge, the day came through)
+solid(D, [(a, b, CE - .001, F3, c, d) for a, b, c, d in ((18.47, 20.55, 8.37, LZ0), (X0, 23.43, FZ, 13.73), (X1, 23.43, 8.37, FZ), (18.47, X1, 8.37, Z0), (18.47, X0, LZ1, 13.73))], 'plaster')
 def cut(o, x0, x1, z0, z1, y0, y1):
     q = slab(D, x0, x1, y0, y1, z0, z1, 'concrete'); m = o.modifiers.new('c', 'BOOLEAN'); m.operation = 'DIFFERENCE'; m.solver = 'EXACT'; m.object = q
     bpy.context.view_layer.objects.active = o; bpy.ops.object.modifier_apply(modifier='c'); kb._parts[D].remove(q); bpy.data.objects.remove(q)

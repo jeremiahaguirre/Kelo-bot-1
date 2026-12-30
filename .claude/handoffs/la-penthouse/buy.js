@@ -1,0 +1,5 @@
+// he buys it himself: $1,600 in his wallet, the LA day picks it up; the price, the ledger, the save and the diary after it (behind the lines of outside.js that bring him in)
+await ensureLaLoaded(); await laKitsReady(); laSetUnlocked(true, 'test'); { const w = keloWalletAmount(); if (w < 1600) (typeof walletEarn === 'function' ? walletEarn(1600 - w, 'test', 'test') : (state.keloWallet = 1600)); }
+N('NOTE before', 'wallet', keloWalletAmount(), 'price', penthousePrice(), 'his', penthouseOwned(), 'could', penthouseChoosable()); penthouseRegisterActivity(); window._laWantActivity = PENTHOUSE_ACTIVITY; await enter(false); await near('penthouse'); laLifeNow.at = 'penthouse';
+{ let was = null; setInterval(() => { const p = indoorTrip.pos; if (was && Math.hypot(p.x - was.x, p.z - was.z) > 1.2) N('JUMP', rnd(), state.moodTitle); was = { x: p.x, z: p.z }; }, 100); }
+await penthouseBuyInLa(laWorld); N('NOTE after', 'wallet', keloWalletAmount(), 'his', penthouseOwned(), penthouseOutcome, 'diary', JSON.stringify((state.diaryEntries[0] || {}).text || '').slice(0, 200)); window.__over = true; return 'done';

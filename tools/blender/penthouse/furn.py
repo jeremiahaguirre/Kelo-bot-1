@@ -164,7 +164,7 @@ def bed(x, z, yaw, w=1.93, l=2.05, head='walnut', throw='moss'):
         for i in range(4): u = -w / 2 - .1 + i * (w + .2) / 4; pad(S, u + .005, u + (w + .2) / 4 - .005, .5, 1.1, .05, .12, 'linen', .03, seam=False)
         soft(-w / 2, w / 2, .32, .55, .1, l + .06, 'linen', .05)
         soft(-w / 2 - .035, w / 2 + .035, .34, .655, .72, l + .095, 'cushion', .07, 13, 0, .008)
-        soft(-w / 2 - .045, w / 2 + .045, .36, .672, l - .52, l - .02, throw, .05, 9, 0, .004)
+        soft(-w / 2 - .05, w / 2 + .05, .36, .688, l - .52, l - .02, throw, .014, 13, 0, .003)   # (its edges lie on the duvet, not in it)
         for a in (-1, 1): lean(pad(S, a * w / 4 - .34, a * w / 4 + .34, .53, .99, .3, .44, 'linen', .068, seam=False), 34, .54, .36); lean(pad(S, a * w / 4 - .31, a * w / 4 + .31, .54, .94, .45, .57, 'cushion', .058, seam=False), 40, .55, .5)
         lean(pad(S, -.27, .27, .62, .92, .72, .83, 'rustpillow', .05), 30, .62, .78)
 @stands
@@ -229,7 +229,7 @@ def wardrobe(x, z, yaw, w, h=2.5, open_=True, deep=.58):
                     for c in range(2 if r else 3):
                         g = (b - a) / (2 if r else 3); m = a + (c + .5) * g
                         if r == 0: [turned(S, ((.045, y + .02), (.05, y + .05), (.04, y + .1), (.001, y + .11)), m + s * .055, .36, 'cognac' if c % 2 else 'black', 12) for s in (-1, 1)]
-                        else: [slab(S, m - .16, m + .16, y + .02 + e * .055, y + .07 + e * .055, .1, .46, ('linen', 'moss', 'white', 'navy', 'sand')[(r + c * 2 + e) % 5]) for e in range(2 + (r + c) % 2)]
+                        else: [slab(S, m - .15 + .006 * ((e * 3 + c) % 4), m + .14 + .006 * ((e * 5 + r) % 4), y + .02 + e * .026, y + .043 + e * .026, .12, .43 + .008 * ((e * 7 + r) % 4), ('linen', 'moss', 'white', 'navy', 'sand')[(r + c * 2 + e // 2) % 5]) for e in range(3 + (r + c) % 4)]
             else:
                 clothes(a + .03, b - .03, h - .3, deep / 2 + .02, 9, 1.15)
                 for e in range(2): slab(S, a + .005, b - .005, .1 + e * .22, .31 + e * .22, .02, deep - .02, 'oakfront'); slab(S, (a + b) / 2 - .07, (a + b) / 2 + .07, .23 + e * .22, .245 + e * .22, deep - .02, deep, 'bronze')

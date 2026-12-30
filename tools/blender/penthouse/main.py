@@ -25,6 +25,20 @@ def stool(x, z, yaw, k='cognac'):
         turned(N_, ((.16, .63), (.19, .65), (.195, .69), (.17, .71), (.001, .705)), 0, 0, k, 20)
 def bottles(x0, x1, y, z, n):
     for i in range(n): x = x0 + (i + .5) * (x1 - x0) / n; h = .2 + .03 * (i % 3); cyl(N_, .034, y, y + h, x, z, ('bottle', 'greyglass', 'cognac', 'leafglass')[i % 4], 10); cyl(N_, .013, y + h, y + h + .09, x, z, 'black', 6)
+LAND = (   # the continents, 15 degrees north-south (from +75), 10 east-west (from -180)
+    '..#########..#######....#######..#..', '.###########..####..#################', '....########..#......################', '.....#######.......################.', '......#####........###.###########..', '.......####........#############....',
+    '........###.......########.##.##....', '.........##.......########..#..##...', '..........####......#####......####.', '..........#####.....#####.......###.', '...........####.....####.......####.', '...........###.......##........#####', '...........##..................#..#.', '...........##.......................')
+def globe(x, y, z, r=.24, n=48, m=24):
+    """A globe with its lands in another colour, 7.5 degrees a field."""
+    P_ = lambda i, j: (x + r * math.sin(math.pi * j / m) * math.cos(math.tau * i / n), y + r * math.cos(math.pi * j / m), z - r * math.sin(math.pi * j / m) * math.sin(math.tau * i / n)); F_ = {'globe': [], 'moss': []}
+    for j in range(m):
+        for i in range(n):
+            row = int(((j + .5) * 180 / m - 15) / (150 / len(LAND))) if (j + .5) * 180 / m > 15 else -1; land = (j + .5) * 180 / m > 163 or 0 <= row < len(LAND) and LAND[row].ljust(36, '.')[int((i + .5) * 36 / n)] == '#'
+            q = [P_(i, j), P_(i + 1, j), P_(i + 1, j + 1), P_(i, j + 1)]; F_['moss' if land else 'globe'].append(q[:1] + q[2:] if j == 0 else q[:3] if j == m - 1 else q)
+    for k, fs in F_.items():
+        V, I = {}, []
+        for f in fs: I.append(tuple(V.setdefault(tuple(round(c, 5) for c in p), len(V)) for p in f))
+        mesh(N_, list(V), I, k)
 # --- walls ---
 wall('z', 14.99, .3, 6.5); box(14.93, 15.05, 0, 3.4, 6.5, 8.55, 'plaster')
 wall('x', 6.5, 14.93, 20.4, [(16.6, 18.6, 'open')]); wall('z', 20.46, .3, 7.06); wall('x', 7.0, 20.52, 29.7, [(21.2, 22.2)])
@@ -36,7 +50,8 @@ box(17.7, 21.3, .001, .008, 13.75, 16.2, 'arabescato'); [box(a, b, .008, .0095, 
 console(22.45, 13.45, 0, 1.5, .82); art(22.45, 13.43, 0, 1.1, 1.2, 'art3', 1.75); bench(18.9, 16.2, math.pi, 1.4) ; art(22.5, 16.39, math.pi, 1.2, 1.0, 'art6', 1.7)
 plant(15.4, 16.05, 1.3); spots([(17.9, 14.4), (19.5, 14.4), (21.1, 14.4), (22.7, 14.6), (18.7, 15.7), (20.3, 15.7)])
 # the hall west of the core, and the corridor north of it
-art(18.33, 9.9, R(-90), 1.6, 1.1, 'art4', 1.65) ; box(18.33, 18.42, 0, 3.4, 8.4, 11.32, 'plaster'); box(18.33, 20.62, 0, 3.4, 8.36, 8.44, 'plaster'); console(18.33, 9.9, R(-90), 1.5)
+art(18.33, 9.9, R(-90), 1.6, 1.1, 'art4', 1.65) ; solid(N_, [(18.325, 18.42, 0, 3.4, 8.36, 11.32), (18.325, 20.62, 0, 3.4, 8.36, 8.44), (18.325, 18.345, 0, 3.4, 11.32, 13.405), (18.325, 23.42, 0, 3.4, 13.385, 13.405)], 'plaster', [(19.031, 19.931, -1, 2.2, 13, 14), (21.54, 22.51, -1, 2.14, 13, 14)]);   # (one skin over the core's walls, which the game sets box by box)
+console(18.33, 9.9, R(-90), 1.5)
 runner(16.0, 17.3, 8.9, 13.3); club(15.55, 9.9, R(90)); club(15.55, 11.2, R(90)) ; stoolround(15.5, 10.55, .2, .5); art(15.06, 7.5, R(90), 1.1, 1.3, 'art5', 1.65); runner(19.2, 28.6, 7.25, 8.15)
 bench(29.25, 7.7, R(-90), .9, 'linen'); art(27.0, 7.07, 0, 1.2, .9, 'art2'); art(24.5, 7.07, 0, 1.2, .9, 'art1'); art(21.7, 8.35, math.pi, 1.6, .9, 'art6'); spots([(16.6, 8.0), (16.6, 9.8), (16.6, 11.6), *[(19.0 + i * 1.8, 7.7) for i in range(6)]])
 # --- the second bar: its counter with four stools, the run at the window, bottles on lit shelves, two chairs ---
@@ -75,9 +90,10 @@ for y, d in ((.45, 1.25), (.9, .65)): [box(AX0 + .06 + i * .1, AX0 + .15 + i * .
 box(23.75, 24.35, .12, .72, 12.2, 12.78, 'black'); lava(N_, 23.8, 24.3, 12.25, 12.73, .72, 120); [box(23.72, 24.38, y, y + .04, 12.1, 12.13, 'teakin') for y in (.2, .45, .7)]; turned(N_, ((.11, .45), (.13, .62), (.12, .62), (.1, .47), (.001, .47)), 24.6, 10.62, 'teakin', 16); box(23.62, 23.66, 1.5, 1.7, 11.0, 11.2, 'bulb')
 box(23.56, 23.575, .012, 2.4, 12.95, 14.1, 'arabescato'); showerhead(23.575, 13.45, R(90)); box(23.56, 24.7, .012, .02, 12.95, 14.05, 'arabescato')
 basin(27.0, 15.38, math.pi, 1.3, 1); towels(25.6, 15.38, math.pi, .7); bench(25.3, 15.12, 0, .9, 'linen')
+def crisp(o): bm = bmesh.new(); bm.from_mesh(o.data); bmesh.ops.split_edges(bm, edges=bm.edges[:]); bm.to_mesh(o.data); bm.free()
 for z in (9.7, 11.7):                                                                       # the warm couches: stone, shaped to lie on, a rolled towel
     prof = [(29.2, .37), (28.8, .385), (27.95, .385), (27.8, .41), (27.42, .84), (27.34, .9)]; n = len(prof); V = [(x, y, q) for q in (z - .36, z + .36) for x, y in prof] + [(x, y - .12, q) for q in (z - .36, z + .36) for x, y in prof]
-    mesh(N_, V, [(i, i + 1, n + i + 1, n + i) for i in range(n - 1)] + [(2 * n + i, 3 * n + i, 3 * n + i + 1, 2 * n + i + 1) for i in range(n - 1)] + [(i, 2 * n + i, 2 * n + i + 1, i + 1) for i in range(n - 1)] + [(n + i, n + i + 1, 3 * n + i + 1, 3 * n + i) for i in range(n - 1)] + [(0, n, 3 * n, 2 * n), (n - 1, 3 * n - 1, 4 * n - 1, 2 * n - 1)], 'arabescato')
+    crisp(mesh(N_, V, [(i, i + 1, n + i + 1, n + i) for i in range(n - 1)] + [(2 * n + i, 3 * n + i, 3 * n + i + 1, 2 * n + i + 1) for i in range(n - 1)] + [(i, 2 * n + i, 2 * n + i + 1, i + 1) for i in range(n - 1)] + [(n + i, n + i + 1, 3 * n + i + 1, 3 * n + i) for i in range(n - 1)] + [(0, n, 3 * n, 2 * n), (n - 1, 3 * n - 1, 4 * n - 1, 2 * n - 1)], 'arabescato'))   # (each face with corners of its own, or the marble is drawn out in streaks on the back)
     box(27.9, 28.8, .012, .28, z - .28, z + .28, 'travertine'); kb.cyl(N_, .07, .5, 27.42, .93, z, M('linen'), verts=14, axis='z')
 stoolround(27.3, 12.55, .2, .45, 'teakin'); [cyl(N_, .035, .45, .56, 27.3 + a * .08, 12.55, 'greyglass', 12) for a in (-1, 1)]; plant(29.2, 8.95, 1.4); plant(29.2, 13.2, 1.5); plant(26.3, 9.0, 1.1); shade('z', 29.6, 8.5, 15.3, 1.9); art(28.8, 15.39, math.pi, .8, 1.1, 'art4')
 turned(N_, ((.45, .012), (.52, .1), (.55, .7), (.53, .85), (.49, .85), (.47, .2), (.001, .18)), 28.9, 14.2, 'teakin', 28); cyl(N_, .485, .7, .72, 28.9, 14.2, 'water', 28); [box(28.1, 28.35, .012, .2 + i * .2, 14.0 + 0 * i, 14.4, 'teakin') if i == 0 else None for i in range(1)]
@@ -98,7 +114,7 @@ box(20.32, 23.42, .001, .012, 16.52, 18.28, 'castfloor'); box(20.32, 23.42, .012
 with Put(23.54, 0, 20.6, math.pi): bookcase(N_, 0, 3.3, -2.9, 2.2, x=-.36)
 rug(24.9, 28.9, 17.0, 21.4, 'rug'); desk(26.95, 19.2, R(-90), 2.1); chair(N_, 26.3, 19.2, R(90))
 for z, a in ((18.4, -75), (20.1, -105)): club(28.5, z, R(a))
-turned(N_, ((.2, 0), (.22, .03), (.04, .08), (.04, .42)), 25.2, 23.2, 'walnut', 18); turned(N_, tuple((max(.001, .24 * math.sin(math.pi * i / 14)), .72 - .24 * math.cos(math.pi * i / 14)) for i in range(15)), 25.2, 23.2, 'globe', 28); ring(N_, .26, .285, .71, .725, 25.2, 23.2, 'brass', n=32)
+turned(N_, ((.2, 0), (.22, .03), (.04, .08), (.04, .42)), 25.2, 23.2, 'walnut', 18); globe(25.2, .72, 23.2); ring(N_, .26, .285, .71, .725, 25.2, 23.2, 'brass', n=32)
 sofa(27.3, 23.65, math.pi, 2.6, ((-.8, 'rustpillow'), (.8, 'moss'))); lampstand(29.1, 23.9); plant(29.2, 16.1, 1.45); shelves(25.6, 15.52, 0, .8, 2.1); art(27.4, 15.52, 0, 1.5, 1.0, 'art6', 1.7)
 drape('z', 29.5, 21.9, 22.5); drape('z', 29.5, 15.6, 16.0); drape('x', 24.35, 24.4, 24.9); drape('x', 24.35, 28.9, 29.4); spots([(25.4, 16.6), (28.0, 16.8), (25.4, 19.2), (28.2, 21.4), (25.6, 22.2)])
 # --- the great room: a bronze on the low table, the sun's shades let down a little at the top of the glass ---

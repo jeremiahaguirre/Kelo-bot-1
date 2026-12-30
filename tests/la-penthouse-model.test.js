@@ -89,3 +89,11 @@ describe('the LA penthouse: he walks clear of the furniture', () => {
   it('(a line through a sofa is seen to run into it)', () => assert.ok(clear([5, 6], [5, 9]) < 0.05));
   for (const [name, w] of Object.entries(ways)) it(name + ': at least 0.3 m from the line he walks to anything', () => { assert.ok(pts.length > 1e4); for (let i = 1; i < w.length; i++) { const d = clear(w[i - 1], w[i]); assert.ok(d >= 0.3, `${JSON.stringify(w[i - 1])} to ${JSON.stringify(w[i])}: ${d.toFixed(2)} m`); } });
 });
+
+// What the ground sees of it (far.glb): made again whenever one of the models is, or the street shows an old penthouse
+describe('the LA penthouse from the ground', () => {
+  const b = fs.readFileSync(path.join(__dirname, '../assets/models/la-penthouse/far.glb')), G = JSON.parse(b.subarray(20, 20 + b.readUInt32LE(12)).toString()), tris = G.meshes.reduce((s, m) => s + G.accessors[m.primitives[0].indices].count / 3, 0);
+  it('was worked out from the models as they are now (else: node tools/blender/penthouse/far.mjs)', async () => { const { stamp } = await import('../tools/blender/penthouse/far.mjs'); assert.equal(G.asset.extras.of, stamp()); });
+  it('is small, and keeps what shows: concrete, glass, frames, the pool', () => { assert.ok(tris < 24000 && tris > 5000, String(tris)); const what = G.materials.map(m => m.name); for (const k of ['concrete', 'glass', 'zinc', 'acrylic', 'plaster']) assert.ok(what.includes('ph:' + k), k); });
+  it('its nodes carry the names the game looks for', () => { for (const n of G.nodes) assert.match(n.name, /^(\w+?)__ph_(\w+)$/); assert.ok(G.nodes.length > 10); });
+});

@@ -719,8 +719,8 @@ function* laBuildPenthouse(g, W, tb, h) {
       yield;
       // the room's own light after dark (and the lamps' glow), visible from the street
       // (the new one's own surfaces are lit by its ceiling lamps in their shader, js/lapenthouselook.js; this one is for what else stands there, low enough to end under the roof: from the ceiling it lit the helipad's drum and the windbreak through the slab)
-      if (kit) { const p = laPhOld(9.8, 11.2); ltrRoomLight(W, frame, p.x * U, 3.0 * U, p.z * U, 60, 4.7 * U); }
-      else ltrRoomLight(W, frame, -2.5 * U, 2.9 * U, -6 * U, 34, 18 * U);
+      // (the new one is lit by its own lamps, js/lapenthouselook.js laPhWarm: a light of its own hung there without a lamp and burnt a white spot into the library's edge)
+      if (!kit) ltrRoomLight(W, frame, -2.5 * U, 2.9 * U, -6 * U, 34, 18 * U);
       yield;
       // the lamps and ceiling light lines once it is his (they show from the street at night)
       const lampMat = new THREE.MeshStandardMaterial({ color: 0xfff3d6, emissive: 0xffd9a0, emissiveIntensity: 0, roughness: 0.6 });
@@ -746,7 +746,7 @@ function* laBuildPenthouse(g, W, tb, h) {
       };
       yield;
       // (the room's light in front of the lift door, not in the middle of the floor plate, which is the core)
-      const ph = { id: 'penthouse', name: 'the Tower B Penthouse', g: frame, H: floorY + roomH, camH: 11, camOut: 10, cutIn: true, viewBox: kit ? laPhViewBox(floorY) : laViewBox(x0, x1, tb.z0 + 1, zS, floorY, floorY + roomH), lightAt: { x: 0, z: laM(zf + 2.5), y: floorY + roomH - 0.8 },
+      const ph = { id: 'penthouse', name: 'the Tower B Penthouse', g: frame, H: floorY + roomH, camH: 11, camOut: 10, cutIn: true, viewBox: kit ? laPhViewBox(floorY) : laViewBox(x0, x1, tb.z0 + 1, zS, floorY, floorY + roomH), lightAt: { x: 0, z: laM(zf + 2.5), y: kit ? floorY + laM(2.6) : floorY + roomH - 0.8 }, lightPower: kit ? 8 : 30,
         sofa: { x: laM(sofa.x), z: laM(sofa.z) }, bed: { x: laM(bedX), z: laM(bedZ) }, half, D, coreZ, coreFront: laM(zf + 1.2), lift, terrace: kit, signs: { sale, banner, plate }, lampMat, spots };
       if (kit) { ph.spots = laPhSpots(spots); ph.padWay = () => laPhPadWay(ph); const a = laPhXZ(0, 0), b = laPhXZ(30, 24.6); ph.camBox = new THREE.Box3(new THREE.Vector3(a.x + LA_ORIGIN.x, floorY, a.z + LA_ORIGIN.z), new THREE.Vector3(b.x + LA_ORIGIN.x, floorY + laM(7.2), b.z + LA_ORIGIN.z)); }   // (both floors: the lens is in the room with him upstairs too)
       W.penthouse = ph;
@@ -892,7 +892,7 @@ async function laVisitPenthouse(W) {
         state.speechBubble = 'The ocean on one side, the hills on the other.';
         await laWait(3000);
         if (ph.terrace && !tired && !laCalledHome()) {   // (two of its rooms, others each time, or the one he was asked for: js/lapenthouseuse.js)
-          await laWalkLocal([A(S.living), A(S.hall)], 1.2); const wish = laState().phWish; laState().phWish = null; await laPhRoomsRound(W, ph, laPhPick(laState().phRound || 0, wish)); await laWalkLocal([A(S.living), A(S.glass)], 1.2);
+          await laWalkLocal([A(S.living), A(S.hall)], 1.2); const wish = laState().phWish; if (wish !== 'pad') laState().phWish = null; await laPhRoomsRound(W, ph, laPhPick(laState().phRound || 0, wish)); await laWalkLocal([A(S.living), A(S.glass)], 1.2);
         }
         const pad = ph.terrace && laPhPadTime(); laState().phRound = (laState().phRound || 0) + 1;   // (up to the helipad: js/lapenthouseway.js)
         if (pad) { await laWalkLocal([A(S.living), A(S.hall)], 1.2); await laPhPadVisit(W, ph); }

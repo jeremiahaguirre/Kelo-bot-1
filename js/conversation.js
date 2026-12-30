@@ -521,6 +521,15 @@ function parseChatActionRequest(message) {
           }
         };
       }
+      // "play the piano in your penthouse", "watch a film in the penthouse", "look at the view from your helipad": the next time he is up there he does that first
+      if (/\b(penthouse|helipad)\b/.test(s) && /\b(pianos?|hearth|fireplace|din(e|ing|ner)|bar|family lounge|spa|sauna|study|desk|scullery|dishes|wash(ing)? up|wine|library|read|gallery|paintings?|media room|cinema|movie|film|guest|wardrobe|dressing|bath|bathroom|telescope|switchboard|shade|shaded|helipad)\b/.test(s)) {
+        const away = chatLaAway(), lt = typeof penthouseOwned === 'function' && penthouseOwned();
+        if (!lt) return { label: 'About the penthouse', now: true, reply: "That penthouse isn't mine yet. I'm saving up for it!", run: () => false };
+        if (away === 'leaving') return chatLaLeaving();
+        const wish = async () => { if (typeof ensureLaLoaded === 'function') await ensureLaLoaded(); return typeof laPhWish === 'function' && laPhWish(s); };
+        if (away) { const w = chatLaWant('downtown:penthouse', 'Something in his penthouse', "I'll do that up in my penthouse next!"); return { ...w, run: async () => { await wish(); return w.run(); } }; }
+        return { label: 'Taking the train to his penthouse', reply: "I'll take the train to LA and do that up in my penthouse!", run: async () => { await wish(); if (typeof window !== 'undefined') window._laWantActivity = 'downtown:penthouse'; return typeof laTripStart === 'function' ? laTripStart('Asked in Chat') : false; } };
+      }
       const laNamed = /\b(la|los angeles|hollywood|santa monica)\b/.test(s);
       const laAway = chatLaAway();
       const laPier = /\bpier\b/.test(s) && (laNamed || laAway === 'out');

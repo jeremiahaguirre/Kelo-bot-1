@@ -9,7 +9,7 @@ const ctx = vm.createContext({}); vm.runInContext(src + ';globalThis.S = LA_PH_S
 const way = JSON.parse(JSON.stringify(ctx.laPhWayUp())), rails = JSON.parse(JSON.stringify(ctx.laPhWayRails()));
 // every triangle of the building near the way, but the doors' leaves (they open before him) and water, flames and nets
 const tris = [], kept = [];
-for (const f of fs.readdirSync(path.join(__dirname, '../assets/models/la-penthouse')).filter(f => f.endsWith('.glb'))) {
+for (const f of fs.readdirSync(path.join(__dirname, '../assets/models/la-penthouse')).filter(f => f.endsWith('.glb') && f !== 'far.glb')) {
   const b = fs.readFileSync(path.join(__dirname, '../assets/models/la-penthouse', f)), n = b.readUInt32LE(12), G = JSON.parse(b.subarray(20, 20 + n).toString()), at = 28 + n;
   for (const q of G.nodes) {
     if (q.mesh === undefined || /^(door_|pool_|spa_)/.test(q.name)) continue;

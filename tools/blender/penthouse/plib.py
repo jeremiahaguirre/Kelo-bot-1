@@ -18,6 +18,20 @@ def M(k): return kb.mat('ph:' + k, COL[k], .5, 0, alpha=CLEAR.get(k))
 def slab(P, x0, x1, y0, y1, z0, z1, k, **o):
     """A box by its sides (metres)."""
     return kb.box(P, x1 - x0, y1 - y0, z1 - z0, (x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2, M(k), **o)
+def solid(P, boxes, k, holes=()):
+    """Boxes (x0, x1, y0, y1, z0, z1) that touch, less the holes, as one closed body on a common grid: where separate boxes meet, light came through in hairlines."""
+    G = [sorted({round(v, 5) for b in (*boxes, *holes) for v in b[2 * a:2 * a + 2]}) for a in range(3)]; N = [len(g) - 1 for g in G]
+    def inside(c): return all(0 <= c[a] < N[a] for a in range(3)) and (lambda m: any(all(b[2 * a] < m[a] < b[2 * a + 1] for a in range(3)) for b in boxes) and not any(all(b[2 * a] < m[a] < b[2 * a + 1] for a in range(3)) for b in holes))([(G[a][c[a]] + G[a][c[a] + 1]) / 2 for a in range(3)])
+    full = {(i, j, l) for i in range(N[0]) for j in range(N[1]) for l in range(N[2]) if inside((i, j, l))}; V, F = {}, []
+    for c in full:
+        for a in range(3):
+            for s in (0, 1):
+                d = list(c); d[a] += 2 * s - 1
+                if tuple(d) in full: continue
+                u, v = [q for q in range(3) if q != a]; f = []
+                for du, dv in ((0, 0), (1, 0), (1, 1), (0, 1)): p = list(c); p[a] += s; p[u] += du; p[v] += dv; f.append(V.setdefault(tuple(p), len(V)))
+                F.append(tuple(f))
+    return mesh(P, [tuple(G[a][p[a]] for a in range(3)) for p in V], F, k)
 def cyl(P, r, y0, y1, x, z, k, n=20, r2=None): return kb.cyl(P, r, y1 - y0, x, (y0 + y1) / 2, z, M(k), verts=n, r2=r2)
 def mesh(P, verts, faces, k):
     me = bpy.data.meshes.new('m'); me.from_pydata([kb._g2b(*v) for v in verts], [], faces); bm = bmesh.new(); bm.from_mesh(me)

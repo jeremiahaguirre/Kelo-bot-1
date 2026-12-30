@@ -1,3 +1,32 @@
+# Smooth play #5 (2026-12-30), branch fix/smooth-play4 = trial/update4c e2d81eb + this. For update 4, NOT live. No PR, no AI lines
+READY 1: TESTED SHA fbe5776 (after it only notes). Affected tests against e2d81eb: 87 of 725 files picked, all passed but one (tests/graphics-level-names, scripts/cam-cabs.cjs of the trial took any level's name); cured, that file and tests/chunk-trim run again: pass. Syntax, build:site, build:web, smoke 174 models, 0 page errors, 0 local 4xx. Live's six saves (plain, farm whole, farm half, quarry, made in LA, without LA): nothing lost, 0 page errors. NOT run: full npm test, the Windows app itself.
+
+## 1. The farm against live, settled (SETTLE=2000, 800 frames = one whole round), both orders, one copy each. live / ours, ms
+| level | median | mean |
+|---|---|---|
+| Low | 12.99 / 11.48 and 12.70 / 11.00 | 14.98 / 13.00 and 14.61 / 12.51 |
+| Balanced | 15.26 / 13.77 and 16.40 / 14.74 | 17.81 / 15.43 and 19.19 / 16.73 |
+| High | 14.34 / 12.92 and 16.29 / 14.47 | 16.60 / 14.57 and 18.92 / 16.35 |
+Before the cure our mean was the worse one in two of three runs at Low (21.6 against 14.7 in one). The cause, in live too: a thing that never stops turning in the town's chunk 1,-1 called the joining of that chunk off every time (10 of 10), and being the nearest it kept those behind it waiting: 1000 to 3000 draws a frame each time he turned that way. js/chunks.js: only a thing that is itself being joined calls it off; what he looked away from is joined before he looks back; what moved or hid meanwhile goes out again at the end (tests/chunk-trim.test.js, two new ones, both fail on the old code). In that second now about 2150 draws, live 3100. Of these some 400 could still go: single things alike in all but colour (js/picturebatch.js joins those, js/chunks.js does not); the rest was not looked into.
+
+## 2. LA on Low against live, both orders, two copies each
+Street -0.7 and (the other way round) ours +0.1 %, beach +2.2 and +0.1 %, the check's own error about 1 %. Some 0.22 of the 0.4 ms was the check: he was in LA for the camera only, laTrip.phase said home, so his yard's plan (js/solid.js) and the vehicle map ran, which rest in LA. scripts/perf-same.cjs sets the phase now. EARLIER LA NUMBERS OF perf-same (street, beach) CARRY THAT FAULT. Left, each 0.1 ms or less: wheels (js/lamotors.js), the waves' cut (js/lasurf.js, it saves triangles), people. play_la: he does not walk there, and the two lenses may look different ways: no good for a comparison as it is.
+
+## 3. The start, website, High, from the click (scripts/start-probe.cjs NAMES=1: every frame over 50 ms by name)
+Game's own work (LIGHT=1), three cold starts each, 20 s after the showing: worst frame live 101, 94, 101, before 106, 106, 108, now 79, 87, 85 ms; over 75 ms live 5, 4, 6, now 1, 1, 1; over 50 ms live 19, 17, 15, now 15, 18, 16. With real shaders before these cures, one start each, 60 s: first picture cold live 8.2 / ours 6.7 s, warm 6.0 / 5.5; over 50 ms cold 141 / 74, warm 153 / 63. With real shaders the totals jump about too much here (software driver) to show the cures: only what they are for: frames with over 12 ms of picture sending 25 -> 3, sky photo 2 -> 0 (three starts each).
+Cured: a picture file that comes while he plays is unpacked beside the game (js/shaderwarm.js; was up to 55 ms in the frame that sent it, all through play, not only at the start), copies made before the showing are kept 10 s; the sky photo a few rows at a time (js/realism.js envPhotoSteps, number for number three.js's, tests/env-photo-steps.test.js); the machines' label sheet a sign at a time (js/machinelooks.js).
+Left: one drawn sheet of 28 to 36 ms at 3.7 s (which: not looked up), surfaceDrawn 21 to 28 ms (js/surfaces.js, a surface's sheet drawn in one go), getUniforms of shaders ready late 26 to 44 ms (driver here), before the showing initDiorama3D 1.6 to 1.9 s in one piece behind the loading screen, live the same. The house mirror and exploreArm were not among the worst in these starts. The Windows app was not measured.
+
+## 4. Pictures
+Joined against single, and before against after 12 to 40 things leave their chunks: town from the farm, farm yard, farm road, by day, Low, Balanced, High: at most 0.008 % of the dots by more than 12; control (15 to 40 things hidden) 0.02 to 0.12 % (joined-pictures.js as SEE of perf-same, HOUR=12). Before against after the unpacking (scripts/start-pictures.cjs): Workshop High 0.01 %, town Low 0.60 % (a build against itself 0.66: footprints, snow, wind); Workshop on Low 4.9 %, by eye the same, the lens stood a hair higher in that start. Run start-pictures ALONE: two at once upset its lens.
+FOUND, not cured, OLDER THAN THIS (in the build before the cures of 3 too): the grain of his house's stone (body__house_stone) comes out in two or three sizes from start to start (0.31 or 0.50 of the sheet a unit): surfaceUVs keeps the size it was first measured at (file's own size, or the house's 1 / 1.6), js/surfaces.js surfaceRealModel. For whoever has the surfaces.
+Balanced in town (townrail): ours 4.5 and 4.0 % quicker than live, both orders.
+
+## Next
+BUG-677 on the ride home and the Ferris wheel; the 21-minute tables (tab.sh), neither begun. LA after LA surfaces #3's triangles come in. The stone.
+Tools: perf-same DUMP=<file> (every frame), .claude/handoffs/smooth-play/town-looks.js (what is drawn singly in dear frames, which chunks are joined and which not), start-probe NAMES=1.
+
+# Below: Smooth play #4, older
 # Smooth play #4 (2026-12-30), branch fix/smooth-play3 = fix/smooth-play2 36db7ff + trial/update4c c97b97c (tested cd44b5b). For update 4, NOT live. No PR, no AI lines
 TESTED SHA c6e1d1d (after it only notes): affected tests 636 of 636 files (base cd44b5b), syntax, build:site, build:web, smoke 174 models, 0 page errors, 0 local 4xx; two of live's saves (plain, farm whole) nothing lost, 0 page errors. NOT run: live's other four saves, full npm test.
 **NOT READY by the brief: its point 2 (the 21-minute tables) is not made.**

@@ -646,7 +646,7 @@ vec3 keloTex( sampler2D m, vec2 uv )`)
 	#endif`)
             .replace('roughnessFactor = kRough;', `roughnessFactor = kRough;
 	#if KELO_BLEND > 0
-	roughnessFactor = mix( roughnessFactor, 0.35, kWet * 0.8 );
+	roughnessFactor = mix( roughnessFactor, 0.78, kWet * 0.8 );   // (earth and grass soak it up; the puddles mirror)
 	#endif`);
         };
         return mat;

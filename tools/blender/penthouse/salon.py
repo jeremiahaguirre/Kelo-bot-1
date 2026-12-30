@@ -22,7 +22,7 @@ for a, b, c, d in ((-.72, .72, 1.268, 1.30), (-.72, -.69, .42, 1.268), (.69, .72
 for a, b, c, d, e in ((-1.5, -.8, .3, 1.4988, .84), (.8, 1.5, .3, 1.4988, .84), (-.7992, .7992, 1.3, 1.4988, .84)): stone(CX + a, CX + b, c, d, .72, e)
 stone(CX - 1.6, CX + 1.6, 1.5, 1.56, .72, .95, .005); stone(CX - 1.7, CX + 1.7, 0, .3, .72, 1.4, .006)
 lava(S, CX - .6, CX + .6, .4, .66, .45, 150); tube(S, [(CX - .52, .53, .53), (CX + .52, .53, .53)], .011, 'steel', 8)   # (its gas flames: js/lapenthouselook.js)
-prop('ceramic_vase_01', CX - 1.28, 1.56, .84, .4, .8, 700); prop('ceramic_vase_04', CX - 1.02, 1.56, .86, 1.2, .62, 700); prop('brass_vase_02', CX + 1.2, 1.56, .84, 2.2, .62, 900, k='brass'); y = pile(CX + .85, 1.56, .84, 1.62, (29, 11, 7), .17, .24); ball(CX + .85, y + .045, .84, .045, 'arabescato')
+prop('ceramic_vase_01', CX - 1.28, 1.56, .84, .4, .8, 380); prop('ceramic_vase_04', CX - 1.02, 1.56, .86, 1.2, .62, 380); prop('brass_vase_02', CX + 1.2, 1.56, .84, 2.2, .62, 900, k='brass'); y = pile(CX + .85, 1.56, .84, 1.62, (29, 11, 7), .17, .24); ball(CX + .85, y + .045, .84, .045, 'arabescato')
 # --- curtains at the tall windows and by the piers, on bronze rails under the ceiling ---
 for i, (a, b) in enumerate(((.34, .87), (2.62, 3.16), (5.96, 6.5), (8.2, 8.95))): drapes('x', .47, a, b, .012, 7.06, seed=i)
 for i, (a, b) in enumerate(((.62, 1.25), (12.32, 12.98), (14.0, 14.62), (20.62, 21.3))): drapes('z', .30, a, b, .012, 7.06, 'sheer', seed=9 + i)
@@ -31,13 +31,13 @@ rail_curtain('x', .47, .3, 3.2, 7.1); rail_curtain('x', .47, 5.92, 9.05, 7.1); r
 grand(1.75, 3.5, math.radians(12))
 # --- the hearth's seating: two sofas, two cognac chairs, the low table ---
 carpet(2.7, 7.6, 3.1, 8.3, 'rug', 'rugline', 1); sofa(6.95, 4.9, math.radians(-90), 2.6, ((-.85, 'rustpillow'), (.8, 'sagepillow')), throw='rustwool', seed=0, sat=(1, 2)); sofa(5.0, 7.75, math.pi, 2.6, ((.8, 'linenpillow'), (-.82, 'rustpillow', -7)), seed=3, sat=(0,)); club(3.0, 4.7, math.radians(80), seed=1); club(3.05, 6.1, math.radians(97), seed=2)
-lowtable(5.0, 5.4, 0, 1.5, 1.0, .4); y = pile(4.62, .4, 5.52, .35, (18, 33, 2)); prop('potted_plant_04', 4.62, y, 5.5, .5, .55, 600); prop('wooden_bowl_01', 5.3, .4, 5.25, .7, 1.0, 700); prop('ceramic_vase_03', 5.42, .4, 5.72, 1.0, .62, 700)
-turnedr(((.001, 0), (.15, 0), (.165, .01), (.13, .2), (.17, .43), (.2, .45), (.2, .468), (.001, .47)), 3.35, 7.55, 'bronze', 40); prop('ceramic_vase_04', 3.33, .47, 7.55, .3, .55, 700)
+lowtable(5.0, 5.4, 0, 1.5, 1.0, .4); y = pile(4.62, .4, 5.52, .35, (18, 33, 2)); prop('potted_plant_04', 4.62, y, 5.5, .5, .55, 340); prop('wooden_bowl_01', 5.3, .4, 5.25, .7, 1.0, 380); prop('ceramic_vase_03', 5.42, .4, 5.72, 1.0, .62, 380)
+turnedr(((.001, 0), (.15, 0), (.165, .01), (.13, .2), (.17, .43), (.2, .45), (.2, .468), (.001, .47)), 3.35, 7.55, 'bronze', 40); prop('ceramic_vase_04', 3.33, .47, 7.55, .3, .55, 380)
 turnedr(((.001, 0), (.17, .0), (.2, .04), (.215, .22), (.21, .40), (.19, .46), (.12, .485), (.001, .49)), 7.3, 7.0, 'boucle', 40)
-tree(2.55, 1.12, 1.75, .6, .21, 4200, 'd'); tree(6.68, 1.12, 1.35, 2.2, .19, 3000, 'c'); ringlamp(9.4, 0, 1.15, 1.7, .26, .6)
+tree(2.55, 1.12, 1.75, .6, .21, 2600, 'd'); tree(6.68, 1.12, 1.35, 2.2, .19, 1900, 'c'); ringlamp(9.4, 0, 1.15, 1.7, .26, .6)
 # --- the glazed corner: two sofas side by side to the north, the long one to the east, two round chairs, the square table, a rug ---
 carpet(2.0, 8.6, 14.6, 20.4, 'rugleaf', 'rugline', 2); sofa(3.7, 14.9, 0, 2.6, ((-.8, 'rustpillow'), (0.05, 'linenpillow'), (.85, 'rustpillow')), seed=1, sat=(2,)); sofa(7.0, 14.9, 0, 2.6, ((-.6, 'rustpillow'), (.85, 'sagepillow')), seed=4, sat=(0, 1)); sofa(8.35, 18.0, math.radians(-90), 3.0, ((-1.05, 'linenpillow'), (1.0, 'rustpillow')), throw='sagewool', seed=2, sat=(1, 2))
-lowtable(5.0, 17.3, 0, 1.35, 1.35, .42); y = pile(4.7, .42, 17.55, 1.2, (12, 40, 61, 5)); prop('wooden_bowl_01', 5.32, .42, 17.5, 2.0, 1.05, 700); prop('ceramic_vase_03', 5.2, .42, 17.0, .2, .8, 600); prop('ceramic_vase_04', 5.33, .42, 16.93, .2, .6, 700)
+lowtable(5.0, 17.3, 0, 1.35, 1.35, .42); y = pile(4.7, .42, 17.55, 1.2, (12, 40, 61, 5)); prop('wooden_bowl_01', 5.32, .42, 17.5, 2.0, 1.05, 380); prop('ceramic_vase_03', 5.2, .42, 17.0, .2, .8, 340); prop('ceramic_vase_04', 5.33, .42, 16.93, .2, .6, 380)
 rbox(5.12, 5.58, .46, .5, 14.57, 15.03, 'walnut', .005); rbox(5.33, 5.37, .03, .46, 14.78, 14.82, 'black', .002); rbox(5.18, 5.52, 0, .03, 14.63, 14.97, 'black', .003)
 ringlamp(5.35, .5, 14.8, .56, .15, .15, 12)
 def tubchair(x, z, w, k='sage'):
@@ -58,7 +58,7 @@ DX, DZ = 12.3, 4.75
 dining(DX, DZ)
 for i in range(6): z = DZ - 2.0 + i * .8; q = math.sin(i * 5.1) * 2.2; diner(DX - .78 - .02 * (i % 3), z, math.radians(90 + q), seed=i); diner(DX + .78 + .015 * (i % 2), z, math.radians(-90 - q), seed=i + 1)
 diner(DX, DZ - 2.68, 0, seed=2); diner(DX, DZ + 2.68, math.pi, seed=4)
-prop('ceramic_vase_01', DX + .02, .75, DZ + .1, .6, .9, 800); prop('ceramic_vase_03', DX - .12, .75, DZ + .42, .3, .8, 600); prop('wooden_bowl_01', DX + .05, .75, DZ - .75, 1.5, 1.25, 800)
+prop('ceramic_vase_01', DX + .02, .75, DZ + .1, .6, .9, 420); prop('ceramic_vase_03', DX - .12, .75, DZ + .42, .3, .8, 340); prop('wooden_bowl_01', DX + .05, .75, DZ - .75, 1.5, 1.25, 420)
 ribbon_light(DX, DZ, 1.92, 3.4)
 # --- bookcases on both levels, facing the salon ---
 library(S, 0, 3.36, .75, 8.55, seed=3); library(L, 3.8, 3.36, .75, 6.6, seed=8); library(L, 3.8, 3.36, 8.4, 9.3, seed=12)
@@ -76,7 +76,7 @@ floor(L, 3.8)
 @stands
 def corner():
     furn.S = L; carpet(10.5, 13.3, 1.7, 5.1, 'rug', 'rugline', 5); club(11.5, 3.4, math.radians(-90), seed=3); club(11.5, 1.95, math.radians(-72), seed=4); ringlamp(12.35, 0, 2.62, 1.6, .22, 1.2)
-    turnedr(((.001, 0), (.14, 0), (.15, .01), (.02, .03), (.016, .44), (.03, .46), (.2, .47), (.205, .48), (.2, .49), (.001, .49)), 11.75, 2.7, 'bronze', 36); lowtable(12.6, 4.5, 0, .7, .7, .45); pile(12.6, .45, 4.5, .4, (1, 24, 9)); tree(10.62, .95, 1.5, 1.1, .2, 3000, 'c')
+    turnedr(((.001, 0), (.14, 0), (.15, .01), (.02, .03), (.016, .44), (.03, .46), (.2, .47), (.205, .48), (.2, .49), (.001, .49)), 11.75, 2.7, 'bronze', 36); lowtable(12.6, 4.5, 0, .7, .7, .45); pile(12.6, .45, 4.5, .4, (1, 24, 9)); tree(10.62, .95, 1.5, 1.1, .2, 1900, 'c')
 corner(); floor(S)
 # --- the library's floor edge and its glass; the stair ---
 def edge(z0, z1): slab(L, 9.86, 10.02, 3.36, 3.86, z0, z1, 'plaster')
@@ -142,7 +142,7 @@ for z in (17.17, 17.28): slab(S, KX - .07, KX - .03, .9, 1.9, z - .012, z + .012
 slab(S, 15.2, 15.5, .92, 1.3, 17.98, 18.3, 'steel'); slab(S, 15.19, 15.2, 1.08, 1.26, 18.0, 18.28, 'black'); cyl(S, .02, 1.02, 1.08, 15.12, 18.14, 'steel', 8); slab(S, 15.1, 15.22, 1.07, 1.1, 18.11, 18.17, 'steel')   # espresso: its cup goes under the spout
 for i, (k, q) in enumerate((('arabescato', .07), ('ivory', .06), ('booktan', .065))): cyl(S, q, .92, 1.1 + i * .03, 15.5, 19.35 + i * .17, k, 14)
 for z in (17.9, 19.0, 20.1): halo(12.6, z, 1.9 + .06 * math.sin(z * 3), 3.4)
-prop('wooden_bowl_01', 12.4, .93, 20.1, .4, 1.15, 800); [ball(12.4 + a, .965 + b, 20.1 + c, .036, k, 14) for a, b, c, k in ((-.04, 0, .03, 'lemon'), (.04, .002, .02, 'lemon'), (0, .004, -.05, 'lime'), (.0, .04, .005, 'lemon'))]; rbox(12.0, 12.34, .93, .95, 17.6, 18.1, 'walnut', .005); pile(12.15, .95, 17.85, .1, (31,), .16, .22)
+prop('wooden_bowl_01', 12.4, .93, 20.1, .4, 1.15, 420); [ball(12.4 + a, .965 + b, 20.1 + c, .036, k, 14) for a, b, c, k in ((-.04, 0, .03, 'lemon'), (.04, .002, .02, 'lemon'), (0, .004, -.05, 'lime'), (.0, .04, .005, 'lemon'))]; rbox(12.0, 12.34, .93, .95, 17.6, 18.1, 'walnut', .005); pile(12.15, .95, 17.85, .1, (31,), .16, .22)
 # --- the wine room: glass on two sides, racks to the ceiling, bottles lying ---
 WX0, WX1, WZ0, WZ1 = 19.6, 23.2, 18.4, 21.65
 for a, b in ((WZ0, 19.4), (20.3, WZ1)): slab(S, WX0 - .01, WX0 + .01, .05, 3.35, a, b, 'glass')

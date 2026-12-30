@@ -80,7 +80,7 @@ def _thin(me, seams, ratio):
     """Fewer triangles where it is even; its seams' points are found again by place."""
     P = [[me.vertices[i].co.copy() for i in l] for l in seams]; o = bpy.data.objects.new('t', me); bpy.context.scene.collection.objects.link(o); g = o.vertex_groups.new(name='k'); g.add([i for l in seams for i in l], 1, 'REPLACE'); m = o.modifiers.new('d', 'DECIMATE'); m.ratio = ratio; m.vertex_group = 'k'; m.invert_vertex_group = True; m.vertex_group_factor = .5
     r = bpy.data.meshes.new_from_object(o.evaluated_get(bpy.context.evaluated_depsgraph_get())); bpy.data.objects.remove(o); seams[:] = P; return r
-def cushion(at, w, h, d, k, tilt=0, yaw=0, roll=0, seed=0, fill=3.0, sag=0, side=None, res=.03, piping=None, dent=None, soft=1.0, keep=.3):
+def cushion(at, w, h, d, k, tilt=0, yaw=0, roll=0, seed=0, fill=3.0, sag=0, side=None, res=.03, piping=None, dent=None, soft=1.0, keep=.22):
     """A sewn cushion, its middle at `at`; broad face to +z, tilted back by tilt degrees (90: it lies flat). dent: (u, v, radius, depth) where somebody sat."""
     me, seams = sewn(w, h, d, seed, fill, sag, res, side, soft, keep); me = me.copy(); flip = -1 if seed // 3 % 2 else 1; n = len(me.vertices); co = np.empty(n * 3, 'f'); me.vertices.foreach_get('co', co); co = co.reshape(-1, 3)
     if dent: u, v, rr, dp = dent; q = np.exp(-((co[:, 0] - u * w) ** 2 + (co[:, 1] - v * h) ** 2) / rr ** 2); co[:, 2] -= np.where(co[:, 2] > 0, q * dp, 0)
@@ -95,7 +95,7 @@ def cushion(at, w, h, d, k, tilt=0, yaw=0, roll=0, seed=0, fill=3.0, sag=0, side
     if piping:   # (the cord in its seams)
         for loop in seams:
             c = np.array([p[:] for p in loop], 'f'); c = bent(c); q = np.roll(c, 1, 0) * .25 + c * .5 + np.roll(c, -1, 0) * .25; f = c.mean(0); g = c - f; g[:, 2] = 0; g /= np.linalg.norm(g, axis=1)[:, None]; q = q + g * .0035
-            out.append(_cord(smoothpts([tuple(float(e) for e in v) for v in q], min(44, len(q) * 2), True), .0042, piping, 3))
+            out.append(_cord(smoothpts([tuple(float(e) for e in v) for v in q], min(32, len(q) * 2), True), .0042, piping, 3))
     for q in out: q.data.transform(T)
     return o
 def _cord(ring, r, k, n=5):
@@ -106,7 +106,7 @@ def _cord(ring, r, k, n=5):
     for i in range(m):
         for a in range(n): F.append((i * n + a, i * n + (a + 1) % n, ((i + 1) % m) * n + (a + 1) % n, ((i + 1) % m) * n + a))
     me = bpy.data.meshes.new('cord'); me.from_pydata(V, [], F); me.update(); o = _new(me, k); uv0(o); return o
-def padded(x0, x1, y0, y1, z0, z1, k, r=.05, puff=.012, res=.13, seed=0, crease=.004):
+def padded(x0, x1, y0, y1, z0, z1, k, r=.05, puff=.012, res=.17, seed=0, crease=.004):
     """A fixed upholstered part (arm, back, frame): round edges, stuffed a little, the cover not quite even."""
     bm = bmesh.new(); bmesh.ops.create_cube(bm, size=1); d = (x1 - x0, z1 - z0, y1 - y0); c = Vector(kb._g2b((x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2))
     for v in bm.verts: v.co = Vector((v.co.x * d[0], v.co.y * d[1], v.co.z * d[2]))
@@ -131,9 +131,9 @@ def sofa(x, z, yaw, l=2.6, pillows=(), throw=None, k='linen', seed=0, sat=(1,)):
         padded(-l / 2 + .03, l / 2 - .03, .14, .76, -.475, -.27, k, .06, .012, seed=seed + 5); padded(-l / 2 + .17, l / 2 - .17, .14, .31, -.3, .455, k, .025, .006, seed=seed + 6)
         n = 3 if l < 2.9 else 4; w = (l - .385) / n
         for i in range(n):
-            u = -l / 2 + .1925 + (i + .5) * w; cushion((u, .375, .115), w - .004, .75, .165, k, 90, seed=seed + i, side=.12, fill=5, res=.045, keep=.42, piping=k, dent=(.04, -.02, .2, .022 if i in sat else .008), soft=1.6)
-            cushion((u + .004 * (i % 2), .665, -.19), w - .012, .47, .19, k, 13, seed=seed + i + 1, fill=5.5, side=.07, res=.045, keep=.42, piping=k, roll=(-1) ** i * .8, dent=(0, -.1, .17, .02 if i in sat else .01), soft=1.2)
-        for j, (px, c, *r) in enumerate(pillows): cushion((px, .645, -.02 + .012 * j), .47, .45, .17, c, 22 + 5 * (j % 2), roll=(r[0] if r else 6 - 11 * (j % 2)), yaw=8 - 13 * (j % 2), seed=seed + j, fill=4.6, keep=.3)
+            u = -l / 2 + .1925 + (i + .5) * w; cushion((u, .375, .115), w - .004, .75, .165, k, 90, seed=seed + i, side=.12, fill=5, res=.05, keep=.26, piping=k, dent=(.04, -.02, .2, .022 if i in sat else .008), soft=1.6)
+            cushion((u + .004 * (i % 2), .665, -.19), w - .012, .47, .19, k, 13, seed=seed + i + 1, fill=5.5, side=.07, res=.05, keep=.26, piping=k, roll=(-1) ** i * .8, dent=(0, -.1, .17, .02 if i in sat else .01), soft=1.2)
+        for j, (px, c, *r) in enumerate(pillows): cushion((px, .645, -.02 + .012 * j), .47, .45, .17, c, 22 + 5 * (j % 2), roll=(r[0] if r else 6 - 11 * (j % 2)), yaw=8 - 13 * (j % 2), seed=seed + j, fill=4.6, keep=.2)
         if throw: drape(throw, -l / 2 + .095 if throw != 'x' else 0)
 def drape(k, x, w=.46):
     """A folded wool throw over the arm of the seat it is made on: hangs down on both sides, its folds a little open."""
@@ -144,7 +144,7 @@ def drape(k, x, w=.46):
 def club(x, z, yaw, k='cognac', seed=0):
     """A low leather armchair 0.82 wide: arms and back one bent piece, loose seat and back cushion, walnut feet. Seat 0.45."""
     with Put(x, 0, z, yaw):
-        n = 30; W, D, T = .41, .42, .12; path = []
+        n = 24; W, D, T = .41, .42, .12; path = []
         for i in range(n + 1):   # (from the right arm's front round the back to the left one's)
             t = i / n; L1 = .52; arc = math.pi * .27 * 2; tot = 2 * L1 + arc; s = t * tot
             if s < L1: path.append((W - T / 2, D - s, (-1, 0)))
@@ -153,8 +153,8 @@ def club(x, z, yaw, k='cognac', seed=0):
         rows = []
         for i, (px, pz, (nx, nz)) in enumerate(path):
             t = i / n; up = .60 + .17 * math.sin(math.pi * min(1, max(0, (t - .22) / .56))) ** 1.3; e = min(t, 1 - t) * n; tuck = 1; sec = []
-            for j in range(13):
-                a = j / 12; q = [(-.5, .13), (-.52, .30), (-.53, .50), (-.50, .86), (-.33, .975), (0, 1.0), (.33, .975), (.5, .86), (.52, .50), (.5, .13)]; r = a * 9; b = min(8, int(r)); f = r - b; u = q[b][0] * (1 - f) + q[b + 1][0] * f; v = q[b][1] * (1 - f) + q[b + 1][1] * f; wob = .0025 * math.sin(i * 1.7 + j * 2.3 + seed)
+            for j in range(11):
+                a = j / 10; q = [(-.5, .13), (-.52, .30), (-.53, .50), (-.50, .86), (-.33, .975), (0, 1.0), (.33, .975), (.5, .86), (.52, .50), (.5, .13)]; r = a * 9; b = min(8, int(r)); f = r - b; u = q[b][0] * (1 - f) + q[b + 1][0] * f; v = q[b][1] * (1 - f) + q[b + 1][1] * f; wob = .0025 * math.sin(i * 1.7 + j * 2.3 + seed)
                 sec.append((px + nx * (u * T * tuck + wob), (v if v < .2 else v * (1 - (1 - tuck) * .05)) * up + (0 if v > .2 else 0), pz + nz * u * T * tuck))
             rows.append(sec + [sec[0]])
         def shut(row):   # (the arm's front, round as an apple's side)
@@ -208,7 +208,7 @@ def pot(x, z, r=.24, h=.44, k='plasterpot'):
 def tree(x, z, h=1.9, yaw=0, r=.24, tris=9000, kind='d'):
     """A pachira in a plaster pot."""
     H = {'d': 1.35, 'c': 1.0, 'a': 1.9, 'b': .6}[kind]; pot(x, z, r); pre = len(kb._parts[S()]); q = (h - .38) / H
-    for p in ('leaves', 'bark'): prop('pachira_aquatica_01', x, .38, z, yaw, q, tris if p == 'leaves' else 1200, f'{p}_{kind}')
+    for p in ('leaves', 'bark'): prop('pachira_aquatica_01', x, .38, z, yaw, q, tris if p == 'leaves' else 600, f'{p}_{kind}')
 def turnedr(prof, x, z, k, n=36):
     """A turned body with a soft outline: prof as in turned()."""
     P = [[(x + math.cos(a) * r, y, z + math.sin(a) * r) for r, y in prof] for a in [math.tau * i / n for i in range(n)]]; return grid(P, k, True)
@@ -224,7 +224,7 @@ def _book(V, F, UV, x, y, z, w, h, d, cell, lean=0.0, lie=False):
     for a in range(4): F.append((n0 + a, n0 + a + 1, n0 + m + a + 1, n0 + m + a)); t0, t1 = arc[a][1], arc[a + 1][1]; U0, U1 = u0 + (u1 - u0) * t0, u0 + (u1 - u0) * t1; UV.append([(U0, v0), (U1, v0), (U1, v1), (U0, v1)])
     for a, b, U in ((4, 5, u1), (6, 0, u0)): U = U - .0035 if U == u1 else U + .0035; F.append((n0 + a, n0 + b, n0 + m + b, n0 + m + a)); UV.append([(U, v0), (U + .001, v0), (U + .001, v1), (U, v1)])
     pu = (cell * 37 % 1900) / 2048; top = [n0 + m + a for a in range(m)]; F.append(tuple(top)); UV.append([(pu + b * .9, .008 + a * .16) for a, b in loc]); 
-    F.append((n0 + 5, n0 + 6, n0 + m + 6, n0 + m + 5)); UV.append([(pu, .01), (pu + w * .9, .01), (pu + w * .9, .05), (pu, .05)])
+    # (its back, against the case, is not made)
 def bookmesh(V, F, UV):
     me = bpy.data.meshes.new('books'); me.from_pydata([kb._g2b(*v) for v in V], [], F); L = me.uv_layers.new(name='UVMap').data; i = 0
     for p, q in zip(me.polygons, UV):
@@ -276,14 +276,14 @@ def library(P, y, h, z0, z1, x=14.55, deep=.36, low=.78, seed=1, lamps=True):
     o = bookmesh(*B); N = 0
     for tx, ty, tz, room in THINGS:
         N += 1; q = N % 5; s = min(.2, room * .8)
-        if q == 0: prop('ceramic_vase_01', tx, ty, tz, N, s / .4, 260)
-        elif q == 1: prop('brass_vase_02', tx, ty, tz, N, s / .53, 300, k='brass')
-        elif q == 2: prop('ceramic_vase_04', tx, ty, tz, N, s / .34, 260)
+        if q == 0: prop('ceramic_vase_01', tx, ty, tz, N, s / .4, 150)
+        elif q == 1: prop('brass_vase_02', tx, ty, tz, N, s / .53, 170, k='brass')
+        elif q == 2: prop('ceramic_vase_04', tx, ty, tz, N, s / .34, 150)
         elif q == 3: r = min(.05, s * .3); turnedr(((.001, ty), (r * .7, ty), (r * .7, ty + .012), (.006, ty + .016), (.006, ty + .03)), tx, tz, 'black', 20); ball(tx, ty + .03 + r, tz, r, 'viola' if N % 2 else 'brass')
         else: rbox(tx - .015, tx - .006, ty + .002, ty + s * .95, tz - s * .36, tz + s * .36, 'brass', .002); rbox(tx - .017, tx - .0145, ty + .012, ty + s * .95 - .01, tz - s * .36 + .01, tz + s * .36 - .01, 'photo', .0005); taper((tx + .05, ty, tz), (tx - .006, ty + s * .5, tz), .012, .01, 'brass')
     furn.S = was; return len(B[1])
-def ball(x, y, z, r, k, n=20):
-    return turnedr([(max(.0005, r * math.sin(math.pi * i / 12)), y - r * math.cos(math.pi * i / 12)) for i in range(13)], x, z, k, n)
+def ball(x, y, z, r, k, n=16):
+    return turnedr([(max(.0005, r * math.sin(math.pi * i / 8)), y - r * math.cos(math.pi * i / 8)) for i in range(9)], x, z, k, n)
 def pile(x, y, z, yaw, cells, w=.24, d=.30):
     """Big flat books on a table."""
     with Put(x, y, z, yaw):

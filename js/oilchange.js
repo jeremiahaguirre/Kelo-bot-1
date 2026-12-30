@@ -794,6 +794,7 @@ async function oilPanOut(ctx) {
       return oilRoll(ctx, R, oilEasePoses(R, S.out), 'The drain pan out again');
     }
 // To the waste drums: the oil pumped over, the old filters into their drum
+const OIL_FILTER_STEP = { can: 0.83, air: 0.95 };   // (his feet clear of the pan, his arms long enough)
 async function oilEmpty(ctx) {
       const K = oilKit, R = K.pan, H = OIL_HOME.pan, pump = K.pump, lv = R.level || 0;
       const near = { x: H.x + 3.1, z: 10.9 }, way = oilWay(ctx, R, near);
@@ -813,10 +814,12 @@ async function oilEmpty(ctx) {
       const F = OIL_HOME.drums[0], top = oilWorld({ x: F.x + 0.12, y: 0.876 * OIL_U + 0.02, z: F.z });
       for (const n of [K.filterOld, K.airOld]) {
         if (!n.visible) continue;
-        // (from the pan's far corner: the pump's pipe hangs over its near end, and his head was 19 cm in it for 2 to 3 s, BUG-475)
-        await ctx.walk(H.x + (n === K.airOld ? 0.95 : 0.75), H.z + (n === K.airOld ? 0.35 : 0.54)); ctx.say('Old filters into their drum');
-        if (n === K.filterOld) await garageTurnTo(n.getWorldPosition(b));
-        if (!(await garageTake(n, n, n === K.airOld ? ctx : null))) break;
+        // (from the pan's far corner: the pump's pipe hangs over its near end, and his head was 19 cm in it for 2 to 3 s, BUG-475. An arm's length from the filter: from
+        // a corner fixed on the floor the one was 20 cm out of his reach and jumped into his hands, and to the other he knelt with his feet in the pan)
+        const G = ctx.site.group.position, q = n.getWorldPosition(b), nx = q.x - G.x, nz = q.z - G.z, ax = H.x + (n === K.airOld ? 0.95 : 0.75) - nx, az = H.z + (n === K.airOld ? 0.35 : 0.54) - nz, l = (n === K.airOld ? OIL_FILTER_STEP.air : OIL_FILTER_STEP.can) / Math.hypot(ax, az);
+        await ctx.walk(nx + ax * l, nz + az * l); ctx.say('Old filters into their drum');
+        await garageTurnTo(n.getWorldPosition(b));
+        if (!(await garageTake(n, n, null))) break;
         K.ringOld.visible = false;
         await ctx.walk(F.x + 0.95, F.z);
         const o = carriedObject; await garageDropIn(top, o, ctx);

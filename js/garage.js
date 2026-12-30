@@ -300,6 +300,14 @@ async function garageTurnTo(p) {
 // A part low down (the wheel stood against the bead-breaker pad, on the floor): he squats and leans in to it before
 // his hands take it or let it go (reachPose: a squat below half his shoulder height, a lean when it is out in front),
 // and stands up after. Live, standing, his hands stopped 25.6 cm off the wheel at the pad. Returns the stand-up.
+// How far he may lean, as deep as he squats just then, before his head is in what he bends to (b: its box): over a small table standing on another his face went into its top
+function garageLeanMost(b) {
+      if (!b || b.isEmpty() || typeof keloHead === 'undefined' || !keloHead || typeof KELO_HIP_Y === 'undefined') return null;
+      const h = new THREE.Box3().setFromObject(keloHead), k = keloGroup.position, R = (h.max.x - h.min.x + h.max.z - h.min.z) / 4, L = h.min.y + R - k.y - KELO_HIP_Y;
+      if (!(R > 0) || !(L > 0)) return null;
+      const off = Math.hypot(k.x - Math.max(b.min.x, Math.min(b.max.x, k.x)), k.z - Math.max(b.min.z, Math.min(b.max.z, k.z)));
+      return () => { let a = 0; for (; a < 1.2; a += 0.04) if (Math.hypot(Math.max(0, off - L * Math.sin(a)), Math.max(0, keloGroup.position.y + KELO_HIP_Y + L * Math.cos(a) - b.max.y)) < R + 0.04) break; return Math.max(0, a - 0.04); };
+    }
 async function garageBendTo(at, size = null, ms = 600) {
       if (typeof indoorTrip === 'undefined' || !indoorTrip.active || !indoorTrip.pos || typeof reachPose !== 'function' || typeof KELO_SHOULDER === 'undefined' || !at) return null;
       let top = null, c = null;
@@ -316,12 +324,15 @@ async function garageBendTo(at, size = null, ms = 600) {
       // (his hands go to its sides, a little under its middle: js/kelo-handoff.js keloHandoffSides)
       const h = top - indoorTrip.pos.y, out = Math.min(0.95, Math.hypot(c.x - indoorTrip.pos.x, c.z - indoorTrip.pos.z));   // (a long thing by its near part)
       if (!(h < KELO_SHOULDER.y * 0.5) && out < 0.7) return null;
-      indoorTrip.pose = () => reachPose(h, out);
+      const box = new THREE.Box3(); if (at.isObject3D) box.setFromObject(at); else if (size && size.isObject3D) { box.setFromObject(size); const m = box.getCenter(new THREE.Vector3()); box.translate(m.set(at.x - m.x, at.y - box.min.y, at.z - m.z)); }
+      const most = garageLeanMost(box);
+      indoorTrip.pose = () => { reachPose(h, out); if (most) keloBody.rotation.x = Math.min(keloBody.rotation.x, most()); };
       if (typeof tripPause === 'function') await tripPause(ms);
-      return async () => {
+      const up = async () => {
         indoorTrip.pose = null; indoorTrip.crouchTarget = 0;
         if (typeof tripPause === 'function') await tripPause(400);
       };
+      up.most = most; return up;
     }   // his hands reach a thing whose near side is this far in front of him (units)
 async function garageTake(model, from, ctx = null, opts = null) {
       if (!garageCanCarry() || !model || !from) return false;

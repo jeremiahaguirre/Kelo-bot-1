@@ -532,6 +532,14 @@ describe('LA: what he was asked to do somewhere goes with the errand', () => {
   });
 });
 
+describe('LA: what the way was shut to is kept, but not for ever', () => {
+  it('never got there: kept every time; got there and stopped inside: once more, then let go', () => {
+    const ctx = setup(), of = there => runInCtx(ctx, `laLifeNow.arrivedInAct = ${there}; laLifeNow.keptAt = null; laLifeNow.nothing = null; (() => { const a = { key: 'coast:pierPretzels' }, out = []; for (let i = 0; i < 4; i++) { laLifeNow.kept = null; laKeepAct(a); out.push(laLifeNow.kept === a); } return out.join(); })()`);
+    assert.equal(of(false), 'true,true,true,true'); assert.equal(of(true), 'true,false,true,false');
+    assert.ok(runInCtx(ctx, `laLifeNow.nothing['coast:pierPretzels'] > 0`), 'and left alone for a while');
+  });
+});
+
 describe('LA: asked by chat while he walks to something else', () => {
   const asked = async (text, id, keys) => {
     const ctx = setup();

@@ -241,6 +241,14 @@ async function laBackToStreet() {
       return Boolean(O);
     }
 
+// What the way was shut to comes first again as soon as there is one. But when he had got there, and something inside stopped him, a second time is
+// enough: with a bench in his way at the pretzel stand he came back 45 times in a day and bought a new one each time
+function laKeepAct(act) {
+      const T = laLifeNow.keptAt = laLifeNow.keptAt || {};
+      if (laLifeNow.arrivedInAct && (T[act.key] = (T[act.key] || 0) + 1) > 1) { delete T[act.key]; if (laLifeNow.kept === act) laLifeNow.kept = null; (laLifeNow.nothing = laLifeNow.nothing || {})[act.key] = Date.now(); return; }
+      laLifeNow.kept = act;
+    }
+
 // --- The day in LA ----------------------------------------------------------------------------------
 async function laLife(resume = false) {
       // A cancelled departure may still have a visit finishing. Keep that loop.
@@ -290,10 +298,11 @@ async function laLife(resume = false) {
             if (laLifeNow.arrivedInAct && outcome !== false) {
               done++;
               if (outcome !== 'noted') laNoteDid(act.key);
+              if (laLifeNow.keptAt) delete laLifeNow.keptAt[act.key];
             } else if (!laLifeNow.arrivedInAct && !laLifeNow.errand && !laLifeNow.stop && act.key !== 'stroll') (laLifeNow.nothing = laLifeNow.nothing || {})[act.key] = Date.now();
           } catch (e) {
             if (e && e.laRedirect) { laLifeNow.redirect = false; laLifeNow.meant = act.key; }
-            else { console.warn('LA activity', act.key, e); if (e && e.solid) laLifeNow.kept = act; await laTurnBack(e, act.key, act.place || (laLifeNow.at !== 'station' && laLifeNow.at)); }
+            else { console.warn('LA activity', act.key, e); if (e && e.solid) laKeepAct(act); await laTurnBack(e, act.key, act.place || (laLifeNow.at !== 'station' && laLifeNow.at)); }
           } finally { laLifeNow.inAct = false; }
           if (laLifeNow.stop) break;
           // (what he said there is not said on, all the way to the next place)
@@ -1025,7 +1034,7 @@ async function laDoHere(id, W, say = true) {
         if (r !== false && laLifeNow.arrivedInAct) laNoteDid(act.key);
       } catch (e) {
         if (e && e.laRedirect) laLifeNow.redirect = false;
-        else { if (laTrip.abort) throw e; console.warn('LA activity', act.key, e); if (e && e.solid && !say) laLifeNow.kept = act; await laTurnBack(e, act.key, act.place); }
+        else { if (laTrip.abort) throw e; console.warn('LA activity', act.key, e); if (e && e.solid && !say) laKeepAct(act); await laTurnBack(e, act.key, act.place); }
       } finally { laLifeNow.inAct = false; }
       return true;
     }

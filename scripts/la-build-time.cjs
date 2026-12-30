@@ -19,9 +19,9 @@ const mid = a => { const b = [...a].sort((x, y) => x - y), n = b.length; return 
       window.requestAnimationFrame = () => 0;
       // (the stages that are no builder of LA_BUILDERS, and the joining of meshes wherever it is called: their own steps added up)
       const S = window.__stages = {}, wrap = n => { const f = window[n]; if (typeof f !== 'function') return; window[n] = function* (...a) { const it = f.apply(this, a); for (;;) { const t = performance.now(), r = it.next(); S[n] = (S[n] || 0) + performance.now() - t; if (r.done) return r.value; yield r.value; } }; };
-      ['laBuildGround', 'laBuildStation', 'laFinishInteriors', 'laDressAllSteps', 'laFrRooms', 'laSolidPieces', 'laMergeStaticSteps'].forEach(wrap);
+      ['laBuildGround', 'laBuildStation', 'laFinishInteriors', 'laDressAllSteps', 'laFrRooms', 'laSolidPieces', 'laMergeStaticSteps', 'laGroundGeometrySteps', 'laGroundUnderStreets', 'laLookFlags'].forEach(wrap);
       const plain = n => { const f = window[n]; if (typeof f !== 'function') return; window[n] = function (...a) { const t = performance.now(); try { return f.apply(this, a); } finally { S[n] = (S[n] || 0) + performance.now() - t; } }; };
-      ['laBuildMassings', 'laBuildSurf', 'laFlatRoof', 'laPolRooftopUnits', 'laLandGeometry', 'laTrackMeshes', 'laScrubPlant', 'laSurfaceMaterials', 'laMaterials'].forEach(plain);
+      ['laBuildMassings', 'laBuildSurf', 'laFlatRoof', 'laPolRooftopUnits', 'laLandGeometry', 'laTrackMeshes', 'laScrubPlant', 'laSurfaceMaterials', 'laMaterials', 'laLookInit', 'laLookBakeHeights', 'laLookJoinTrees', 'laLookExtraPalms', 'laLookContact', 'laLookPuddles', 'laPalms', 'laGroundGeometry', 'laGroundSunk', 'laLookTerrain', 'laLookSeaMaterial', 'laSeaGeometry'].forEach(plain);
       LA_BUILDERS.forEach((f, i) => { if (!f.name) Object.defineProperty(f, 'name', { value: (f.toString().match(/la[A-Z]\w+/) || ['?'])[0] + ' b' + i }); });
       window.__build = () => {
         for (const k in S) delete S[k];
@@ -41,7 +41,7 @@ const mid = a => { const b = [...a].sort((x, y) => x - y), n = b.length; return 
     if (PROFILE) { const { profile } = await q.cdp.send('Profiler.stop'), nodes = new Map(profile.nodes.map(n => [n.id, n])), up = new Map(); profile.nodes.forEach(n => (n.children || []).forEach(c => up.set(c, n.id))); profile.samples.forEach((id, j) => { const n = nodes.get(id).callFrame, f = n.functionName || 'anon:' + n.lineNumber; q.own[f] = (q.own[f] || 0) + profile.timeDeltas[j] / 1000 / N; for (let i = id, seen = new Set(); i; i = up.get(i)) { const w = nodes.get(i).callFrame.functionName; if (w && !seen.has(w)) { seen.add(w); q.all[w] = (q.all[w] || 0) + profile.timeDeltas[j] / 1000 / N; } } }); }
   }
   const f = v => v.toFixed(0);
-  pages.forEach((q, k) => console.log(SITES[k], 'total median', f(mid(q.runs.map(r => r.total))), 'ms', q.runs.map(r => f(r.total)).join(' '), '| longest step median', f(mid(q.runs.map(r => r.longest[0][0]))), '| longest', JSON.stringify(q.runs[q.runs.length - 1].longest.map(l => [f(l[0]), l[1]]))));
+  pages.forEach((q, k) => console.log(SITES[k], 'total median', f(mid(q.runs.map(r => r.total))), 'ms', q.runs.map(r => f(r.total)).join(' '), '| longest step median', f(mid(q.runs.map(r => r.longest[0][0]))), '| longest of each', q.runs.map(r => f(r.longest[0][0]) + ' ' + r.longest[0][1]).join(', ')));
   if (pages[1]) {
     const names = new Set(pages.flatMap(q => Object.keys(q.runs[0].times))), at = (q, n) => mid(q.runs.map(r => r.times[n] || 0));
     console.log([...names].map(n => [n, at(pages[0], n), at(pages[1], n)]).sort((x, y) => (y[2] - y[1]) - (x[2] - x[1])).filter(r => Math.abs(r[2] - r[1]) > 3).map(r => r.join(' ')).join('\n'));

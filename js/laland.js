@@ -71,14 +71,16 @@ function* laLandGeometry(ext) {
 // (the game's shaders take a colour as it is on the screen, js/lighting.js; a glTF's are linear)
 function laVertexColoursAsHere(g) { const a = g.attributes.color; if (!a) return; const c = new THREE.Color(); for (let i = 0; i < a.count; i++) { c.setRGB(a.getX(i), a.getY(i), a.getZ(i)).convertLinearToSRGB(); a.setXYZ(i, c.r, c.g, c.b); } }
 // (a bush takes the light as one round thing, not leaf by leaf: half its leaves were black)
-function laLeafNormals(g) { g.computeBoundingBox(); const h = g.boundingBox.max.y, p = g.attributes.position, n = g.attributes.normal, v = new THREE.Vector3(); for (let i = 0; i < p.count; i++) { v.set(p.getX(i), Math.max(0.1 * h, p.getY(i) - h * 0.25) + h * 0.2, p.getZ(i)).normalize(); n.setXYZ(i, v.x, v.y, v.z); } }
-const LA_SCRUB_KIT = { file: 'assets/models/la-kit/scrub.glb', geo: null, loading: null };
+function laLeafNormals(g) { g.computeBoundingBox(); const h = g.boundingBox.max.y, p = g.attributes.position, n = g.attributes.normal, v = new THREE.Vector3(); for (let i = 0; i < p.count; i++) { v.set(p.getX(i), Math.max(0.1 * h, p.getY(i) - h * 0.25) + h * 0.55, p.getZ(i)).normalize(); n.setXYZ(i, v.x, v.y, v.z); } }
+const LA_SCRUB_KIT = { file: 'assets/models/la-kit/scrub.glb', leaves: 'assets/textures/blender/la_scrub_leaves.webp', geo: null, map: null, loading: null };
 function laScrubLoad() {
       const K = LA_SCRUB_KIT;
       if (K.loading) return K.loading;
       if (typeof window === 'undefined' || typeof THREE.GLTFLoader !== 'function') return (K.loading = Promise.resolve(null));
-      return (K.loading = new Promise(done => {
-        try { new THREE.GLTFLoader().load(K.file, g => { const geo = {}; g.scene.updateMatrixWorld(true); g.scene.traverse(o => { if (o.isMesh) { o.geometry.applyMatrix4(o.matrixWorld); laVertexColoursAsHere(o.geometry); const name = o.name.replace(/[._]\d+$/, ''); if (name !== 'rock') laLeafNormals(o.geometry); geo[name] = o.geometry; } }); K.geo = geo; done(geo); }, undefined, () => { K.loading = null; done(null); }); } catch (e) { K.loading = null; done(null); }
+      // (the sprigs' picture: kept between visits, js/latrip.js throws away only what is LA's own)
+      const pic = new Promise(done => new THREE.TextureLoader().load(K.leaves, t => { t.anisotropy = 4; if (typeof keloPictureTexture === 'function') keloPictureTexture(t); K.map = t; done(); }, undefined, () => done()));
+      return (K.loading = new Promise(ok => { const done = r => pic.then(() => ok(r));
+        try { new THREE.GLTFLoader().load(K.file, g => { const geo = {}; g.scene.updateMatrixWorld(true); g.scene.traverse(o => { if (o.isMesh) { o.geometry.applyMatrix4(o.matrixWorld); laVertexColoursAsHere(o.geometry); const uv = o.geometry.attributes.uv; if (uv) for (let i = 0; i < uv.count; i++) uv.setY(i, 1 - uv.getY(i)); /* (a picture runs up here, a glTF's down) */ const name = o.name.replace(/[._]\d+$/, ''); if (name !== 'rock') laLeafNormals(o.geometry); geo[name] = o.geometry; } }); K.geo = geo; done(geo); }, undefined, () => { K.loading = null; done(null); }); } catch (e) { K.loading = null; done(null); }
       }));
     }
 if (typeof laOnReady === 'function') laOnReady(() => { laScrubLoad(); });
@@ -88,16 +90,20 @@ function laKitsReady() { return Promise.race([Promise.all([laRoofKitLoad(), laSc
 // Instanced plants in squares of 260 units, so what is behind the viewer costs nothing. list: { kind, x, z, s, a, y }
 function laScrubPlant(W, g, list) {
       const K = LA_SCRUB_KIT.geo; if (!K) return;
-      const mat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.96, side: THREE.DoubleSide }), sets = new Map(), near = [];
-      mat.onBeforeCompile = sh => { sh.fragmentShader = sh.fragmentShader.replace('#include <normal_fragment_begin>', '#include <normal_fragment_begin>\n\tnormal = normalize( vNormal ); nonPerturbedNormal = normal; // (both sides of a leaf alike)'); };
-      mat.customProgramCacheKey = () => 'la-scrub';
+      const mat = new THREE.MeshStandardMaterial({ vertexColors: true, map: LA_SCRUB_KIT.map, alphaTest: LA_SCRUB_KIT.map ? 0.36 : 0, roughness: 0.96, side: THREE.DoubleSide }), sets = new Map(), near = [];
+      mat.onBeforeCompile = sh => { sh.fragmentShader = sh.fragmentShader.replace('#include <normal_fragment_begin>', '#include <normal_fragment_begin>\n\tnormal = normalize( vNormal ); nonPerturbedNormal = normal; // (both sides of a leaf alike)')
+        // (thin leaves let light through and pass it on among themselves: the side away from the sun is dimmer, never black)
+        .replace('#include <lights_fragment_end>', '#include <lights_fragment_end>\n\treflectedLight.indirectDiffuse *= 1.35;'); };
+      mat.customProgramCacheKey = () => 'la-scrub3';
       mat.userData.finish = 'leaf'; mat.userData.lookWeather = 'none (plants)';
       list.forEach(p => { if (!K[p.kind]) return; const w = LA_SCRUB_SEEN[p.kind] ? 260 : 1040, k = p.kind + Math.floor(p.x / w) + ',' + Math.floor(p.z / w); if (!sets.has(k)) sets.set(k, []); sets.get(k).push(p); });
       const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), v = new THREE.Vector3(), sc = new THREE.Vector3(), up = new THREE.Vector3(0, 1, 0), tint = new THREE.Color();
       for (const ps of sets.values()) {
         const kind = ps[0].kind, im = new THREE.InstancedMesh(K[kind].clone(), mat, ps.length);
         ps.forEach((p, i) => { const s = p.s * LA_U; m4.compose(v.set(p.x, p.y - 0.04 * s, p.z), q.setFromAxisAngle(up, p.a), sc.set(s, s * (0.85 + (p.a % 1) * 0.3), s)); im.setMatrixAt(i, m4); const l = 0.82 + (p.a * 7 % 1) * 0.32; im.setColorAt(i, tint.setRGB(l * (0.96 + (p.a * 3 % 1) * 0.12), l, l * 0.96)); });
-        im.name = 'la-scrub-' + kind; im.castShadow = kind === 'oak' || kind === 'sage'; im.receiveShadow = kind === 'oak'; if (kind !== 'oak' && kind !== 'rock') im.userData.solidPass = 'dry brush out on the land: it gives way';
+        im.name = 'la-scrub-' + kind; im.castShadow = kind === 'oak' || kind === 'sage'; im.receiveShadow = false;   // (a crown in its own shadow was a black lump)
+        if (kind !== 'oak' && kind !== 'rock') im.userData.solidPass = 'dry brush out on the land: it gives way';
+        if (kind !== 'oak') im.raycast = () => {};   // (no ray asks for brush: one through thousands of leaves took as long as through the town)
         im.computeBoundingSphere(); g.add(im); if (LA_SCRUB_SEEN[kind]) near.push({ im, c: im.boundingSphere.center, r: LA_SCRUB_SEEN[kind] + im.boundingSphere.radius });
       }
       // (looked at four times a second: out of sight it is not drawn at all)
@@ -107,19 +113,28 @@ function laScrubPlant(W, g, list) {
     }
 // How far off a plant is still seen, in units: a tuft of 0.5 m there is under two pixels high, a bush under four
 const LA_SCRUB_SEEN = { grass: 260, sage: 460, buck: 460, rock: 460 };
-// Groups, not dots: a plant stands where the land's own noise says a thicket is, grass where it is open.
+// Groups, not dots: a bush stands where the land's own noise says a thicket is, with one to four of its kind close by and dry
+// grass round their feet; grass alone, in twos and threes, where it is open.
 // box: LA-local x0, x1, z0, z1; tries: how many places are asked; free(x, z): may one stand there; scale by distance
 function laScrubSpread(box, tries, seed, free, out, far = 0) {
       let s = seed; const r = () => (s = (s * 16807) % 2147483647) / 2147483647;
-      for (let i = 0; i < tries; i++) {
-        const x = box[0] + r() * (box[1] - box[0]), z = box[2] + r() * (box[3] - box[2]), a = r() * 6.283, k = r(), t = r();
-        const thick = laLandNoise(x / 34 + 3, z / 34) * 0.65 + laLandNoise(x / 11, z / 11 + 9) * 0.35;
-        let kind = thick > 0.55 ? (t < 0.03 ? 'oak' : t < 0.62 ? 'sage' : 'buck') : thick > 0.43 ? (t < 0.3 ? 'buck' : t < 0.34 ? 'rock' : t < 0.5 ? 'sage' : 'grass') : t < 0.5 ? 'grass' : null;
-        if (!kind || (far && kind === 'grass') || !free(x, z)) continue;
-        const y = laGroundLocal(x, z); if (y < -0.1) continue;
+      const put = (kind, x, z, size) => {
+        if (!free(x, z)) return;
+        const y = laGroundLocal(x, z); if (y < -0.1) return;
         // (where nobody comes near: a plain lump of the same colour and size)
-        if ((kind === 'sage' || kind === 'buck') && (x > 520 || z > 420 || z < -270)) kind = 'lump';
-        out.push({ kind, x, z, y, a, s: kind === 'oak' ? 0.7 + k * 0.6 : (0.85 + k * 1.05) * (1 + far * 0.6) });
+        out.push({ kind: (kind === 'sage' || kind === 'buck') && (x > 520 || z > 420 || z < -270) ? 'lump' : kind, x, z, y, a: r() * 6.283, s: size });
+      };
+      const round = (kind, n, x, z, from, to, size) => { for (let i = 0; i < n; i++) { const a = r() * 6.283, d = from + r() * (to - from); put(kind, x + Math.cos(a) * d, z + Math.sin(a) * d, size * (0.75 + r() * 0.5)); } };
+      for (let i = 0; i < tries; i++) {
+        const x = box[0] + r() * (box[1] - box[0]), z = box[2] + r() * (box[3] - box[2]), k = r(), t = r();
+        const thick = laLandNoise(x / 34 + 3, z / 34) * 0.65 + laLandNoise(x / 11, z / 11 + 9) * 0.35, near = !far && x < 520 && z < 420 && z > -270;
+        const kind = thick > 0.55 ? (t < 0.03 ? 'oak' : t < 0.62 ? 'sage' : 'buck') : thick > 0.43 ? (t < 0.3 ? 'buck' : t < 0.34 ? 'rock' : t < 0.5 ? 'sage' : 'grass') : t < 0.5 ? 'grass' : null;
+        if (!kind || (far && kind === 'grass')) continue;
+        const size = kind === 'oak' ? 0.7 + k * 0.6 : kind === 'grass' ? 0.8 + k * 0.6 : (0.85 + k * 0.95) * (1 + far * 0.6);
+        put(kind, x, z, size);
+        if (!near) continue;
+        if (kind === 'sage' || kind === 'buck') { round(kind, 1 + Math.floor(t * 97 % 3), x, z, size * 0.9, size * 2.3, size * 0.8); round('grass', 2 + Math.floor(k * 3), x, z, size * 1.0, size * 3.4, 0.95); }
+        else if (kind === 'grass') round('grass', 1 + Math.floor(k * 3), x, z, 0.6, 2.6, size);
       }
     }
 
@@ -171,9 +186,10 @@ function* laBuildLand(W) {
       yield;
       laTrackMeshes(g);
       const out = [], low = typeof graphicsLevel === 'string' && graphicsLevel === 'fast', k = low ? 0.55 : 1, top = laSheet(LA_PLAN.sandEnd, 0).x + 20;
-      const off = (x, z) => !laTrackNear(x, z, 6);
+      // (the hill over the tunnel has its own ground and plants: js/lastation.js)
+      const hill = typeof laBuildTunnelHill === 'function', off = (x, z) => !laTrackNear(x, z, 6) && !(hill && x > 285 && x < 449 && z > 280 && z < 523);
       laScrubSpread([398, 700, -240, 330], 3400 * k, 77, off, out); yield;                                         // behind the station
-      laScrubSpread([top, 700, 318, 640], 4600 * k, 1234, (x, z) => off(x, z) && !(x > 330 && x < 404 && z < 392), out); yield;   // south of the town (not on the tunnel's roof)
+      laScrubSpread([top, 700, 318, 640], 4600 * k, 1234, (x, z) => off(x, z) && !(!hill && x > 330 && x < 404 && z < 392), out); yield;   // south of the town (not on the tunnel's roof)
       laScrubSpread([700, 1200, -500, 900], 1500 * k, 4321, () => true, out, 1); yield;
       laScrubSpread([top, 700, 640, 1000], 1000 * k, 999, () => true, out, 1); yield;
       laScrubPlant(W, g, out);

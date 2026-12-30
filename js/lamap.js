@@ -393,7 +393,8 @@ function* laGroundGeometrySteps(x0, x1, z0, z1, step, nz, zSpan = [z0, z1]) {
         let i = 0;
         for (let k = 0; k < counts.length; k++) for (let m = (k === 0 ? 0 : 1); m <= counts[k]; m++, i++) {
           const x = A[k] + (A[k + 1] - A[k]) * m / counts[k], v = j * cols + i;
-          const y = laGroundLocal(x, z);
+          // (a cell past the cutting's edge lies as deep, under the walk on top of its wall: the slope up to the street stuck through the wall in white teeth)
+          let y = laGroundLocal(x, z); if (y > -0.4 && x > 250) for (const e of [-13, 13]) { const c = laCuttingAt(x / LA_K + 1000 + e, z / LA_K + 746); if (c !== null) y = Math.min(y, c); }
           posA[v * 3] = x; posA[v * 3 + 1] = y; posA[v * 3 + 2] = z;
           uvA[v * 2] = x * 0.08; uvA[v * 2 + 1] = z * 0.08;
           const px = x / LA_K + 1000, py = z / LA_K + 746;

@@ -34,8 +34,8 @@ function laHeliGlass() {
       const R = laHeliRide, H = laWorld && laWorld.heli;
       if (!H || !R.glass) return;
       const f = H.C.flute, home = H.fluteHome, k = laHeliEase(R.glass);
-      keloRightHand.updateWorldMatrix(true, false); keloRightHand.localToWorld(_lhV.set(0, -KELO_PALM, 0)); f.parent.worldToLocal(_lhV); _lhV.y -= 0.075;
-      f.position.lerpVectors(home, _lhV, k); f.rotation.z = -0.75 * (R.tip || 0);
+      keloLeftHand.updateWorldMatrix(true, false); keloLeftHand.localToWorld(_lhV.set(0, -KELO_PALM, 0)); f.parent.worldToLocal(_lhV); _lhV.y -= 0.075;
+      f.position.lerpVectors(home, _lhV, k); f.rotation.z = 0.75 * (R.tip || 0);
     }
 
 // --- The view: from beside the door while he gets in, then the whole machine from behind; the player may turn it, it comes back ------------------
@@ -65,8 +65,8 @@ function laHeliParked(H) {
       laHeliPose(H);
     }
 // Both hands to a point of the cabin (metres), or one of them; and down again
-function laHeliHands(H, l, r) { const w = (q, o) => (q ? laHeliWorld(H, q[0], q[1], q[2], o) : null); const fn = () => ({ l: w(typeof l === 'function' ? l() : l, _lhL), r: w(typeof r === 'function' ? r() : r, _lhR) }); laHeliRide.hands = fn; setKeloReach(fn); }
-function laHeliHandsOff() { if (laHeliRide.hands) { clearKeloReach(laHeliRide.hands); laHeliRide.hands = null; } }
+function laHeliHands(H, l, r) { const w = (q, o) => (q ? laHeliWorld(H, q[0], q[1], q[2], o) : null); const fn = () => ({ l: w(typeof l === 'function' ? l() : l, _lhL), r: w(typeof r === 'function' ? r() : r, _lhR) }); laHeliRide.hands = fn; setKeloReach(fn); keloReach.walk = true; }   // (walk: eased in his own frame, js/kelo-ik.js; in the world's his hands were left behind the machine)
+function laHeliHandsOff() { if (laHeliRide.hands) { clearKeloReach(laHeliRide.hands); laHeliRide.hands = null; keloReach.walk = false; } }
 async function laHeliBelt(H, on) {
       const S = LA_HELI.seat, y = LA_HELI.floor + S.y; state.moodTitle = on ? 'Putting his belt on' : 'Undoing his belt';
       let k = on ? 0 : 1; laHeliHands(H, () => [S.x + 0.10 + 0.07 * k, y + 0.03 + 0.17 * k, S.z - 0.2 + 0.16 * k], () => [S.x + 0.10 + 0.07 * k, y + 0.03 + 0.17 * k, S.z + 0.2 - 0.16 * k]);
@@ -88,9 +88,9 @@ async function laHeliCabinLife(H, Q, clock) {
       await until(Q.T1 - 5); await turn(0); state.moodTitle = 'Coming in to land on his own roof'; state.speechBubble = 'And there is my pad again.';
     }
 async function laHeliDrink(H, more) {
-      const R = laHeliRide, h = H.fluteHome, at = [h.x, h.y + 0.08, h.z], mouth = () => { const M = keloMouth.getWorldPosition(new THREE.Vector3()); H.cabin.worldToLocal(M); return [M.x + 0.075, M.y - 0.055, M.z + 0.02]; }, lap = [LA_HELI.seat.x + 0.30, LA_HELI.floor + 0.80, LA_HELI.seat.z + 0.20], wine = H.C.flute.children.filter(o => o.material === laHeliMat('wine'));
+      const R = laHeliRide, h = H.fluteHome, at = [h.x, h.y + 0.08, h.z], mouth = () => { const M = keloMouth.getWorldPosition(new THREE.Vector3()); H.cabin.worldToLocal(M); return [M.x + 0.10, M.y - 0.10, M.z + 0.015]; }, lap = [LA_HELI.seat.x + 0.30, LA_HELI.floor + 0.80, LA_HELI.seat.z + 0.20], wine = H.C.flute.children.filter(o => o.material === laHeliMat('wine'));
       let q = [LA_HELI.seat.x + 0.2, LA_HELI.floor + 0.62, LA_HELI.seat.z + 0.24], to = null; const move = (goal, ms) => { const a = q.slice(); return laTween(ms * LA_TIME_SCALE, k => { const e = laHeliEase(k), g = typeof goal === 'function' ? goal() : goal; q = a.map((v, i) => v + (g[i] - v) * e); if (to) to(e); }); };
-      state.moodTitle = 'Taking his glass from the table'; laHeliHands(H, null, () => q);
+      state.moodTitle = 'Taking his glass from the table'; laHeliHands(H, () => q, null);   // (keloLeftHand is the one on his own right: js/kelo-ik.js)
       try {
         await move(at, 1100); await laTween(250 * LA_TIME_SCALE, k => { R.glass = k; });
         await move(lap, 1100); state.moodTitle = 'Having a sparkling apple juice in his helicopter'; state.speechBubble = 'Cheers, LA.';

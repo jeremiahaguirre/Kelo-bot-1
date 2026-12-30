@@ -126,7 +126,12 @@ def chair(Xc, zc, face, back=None, k=1):
 HIS = (6.25, -.67)
 chair(4.02, .67, -1); chair(4.02, -.67, -1); chair(6.25, .67, 1); chair(*HIS, 1, 'chair_back')
 # his belt: shut it lies over his lap; open its two halves lie on the seat's sides
-with on(empty('belt', (x(HIS[0]), FLOOR+.44, HIS[1]))): pass
+with on(empty('belt', (x(HIS[0]), FLOOR+.44, HIS[1]))):
+    P = [(-.13, -.03, -.245), (-.02, .06, -.225), (.055, .125, -.175), (.085, .160, -.10), (.095, .172, 0), (.085, .160, .10), (.055, .125, .175), (-.02, .06, .225), (-.13, -.03, .245)]; R = []
+    for i, p in enumerate(P):
+        a, b = Vector(P[max(i-1, 0)]), Vector(P[min(i+1, 8)]); t = (b-a).normalized(); w = Vector((.62, -.78, 0)); w = (w - t*w.dot(t)).normalized()*.023; n = t.cross(w).normalized()*.0025; c = Vector(p); R.append([tuple(c+w+n), tuple(c+w-n), tuple(c-w-n), tuple(c-w+n)])
+    loft(R, 'navyleather')
+    with at(.099, .176, 0, rz=-52): box(-.034, .034, -.007, .009, -.036, .036, 'gold', .005); box(-.018, .018, .008, .011, -.018, .018, 'steel', .002)
 with on(empty('belt_open', (x(HIS[0]), FLOOR+.44, HIS[1]))):
     for s in both(): hose([(-.15, -.02, .235), (-.12, .012, .20), (.02, .008, .17), (.12, .008, .15)], .012, 'navyleather', 6, 3); 
     box(.10, .16, .002, .02, .125, .175, 'gold', .005); box(.10, .15, .002, .014, -.17, -.13, 'gold', .004)

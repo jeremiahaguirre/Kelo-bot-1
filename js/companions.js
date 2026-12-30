@@ -414,7 +414,7 @@ function companionStep(c, goal, speed, dt, opts) {
       const dg = Math.hypot(goal.x - c.pos.x, goal.z - c.pos.z);
       let wp = dg > arrive ? companionWaypoint(c, goal.x, goal.z, t, _companionWp) : null;
       if (c.wayOut && (Math.hypot(c.wayOut.x - c.pos.x, c.wayOut.z - c.pos.z) < 0.08 || t > c.wayOut.until)) { c.wayOut = null; c.stuckTime = 0; const N = companionNavState(c); N.gx = NaN; N.nextPlanAt = t; }   // (free: the way anew from here)
-      else if (!c.wayOut && wp && c.stuckTime > 0.7 && !(t < (c.wayOutNext || 0)) && companionPosBlocked(c.pos.x, c.pos.z, goal)) { c.wayOutNext = t + 1; c.wayOut = companionWayOut(c, goal); if (c.wayOut) c.wayOut.until = t + 4; }
+      else if (!c.wayOut && wp && c.stuckTime > 0.7 && !(t < (c.wayOutNext || 0)) && companionPosBlocked(c.pos.x, c.pos.z, goal)) { c.wayOutNext = t + 1; c.wayOut = companionWayOut(c, goal); if (c.wayOut) c.wayOut.until = t + 4; else c.wayOutNext = t + 5; }
       if (c.wayOut && wp) { wp = _companionWp; wp.x = c.wayOut.x; wp.z = c.wayOut.z; }
       const sep = keep ? companionSeparation(c, keep, _companionSep) : null;
       let dirX = 0, dirZ = 0;

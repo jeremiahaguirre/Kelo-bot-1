@@ -800,20 +800,22 @@ function laPersonHolds(P, thing) {
       const pose = () => {
         if (!thing.visible || !thing.parent) return;
         P.root.updateWorldMatrix(true, true); thing.updateWorldMatrix(true, true);
-        if (!edge) {   // (the board without its arm, in its own frame)
+        const G = thing.userData.grips;   // (where each hand holds it, in its own frame; none: that arm is left to the clip)
+        if (!edge && !G) {   // (the board without its arm, in its own frame)
           const inv = thing.matrixWorld.clone().invert(); box.makeEmpty();
           thing.traverseVisible(o => { if (o.isMesh && o.geometry.attributes.position) { if (!o.geometry.boundingBox) o.geometry.computeBoundingBox(); box.union(o.geometry.boundingBox.clone().applyMatrix4(o.matrixWorld).applyMatrix4(inv)); } });
           if (box.isEmpty()) return;
           edge = { w: Math.min(0.3, (box.max.x - box.min.x) / 2), y: box.min.y + (box.max.y - box.min.y) * 0.3, z: (box.min.z + box.max.z) / 2 };
         }
-        for (const A of arms) {
+        for (const [i, A] of arms.entries()) {
+          if (G && !(i ? G.R : G.L)) continue;
           A.up.getWorldPosition(s); A.low.getWorldPosition(e); A.hand.getWorldPosition(h);
-          thing.worldToLocal(t.copy(s)); const side = Math.sign(t.x) || 1;
-          thing.localToWorld(t.set(side * edge.w, edge.y, edge.z));
+          let side = i ? -1 : 1;
+          if (G) thing.localToWorld(t.fromArray(i ? G.R : G.L)); else { thing.worldToLocal(t.copy(s)); side = Math.sign(t.x) || 1; thing.localToWorld(t.set(side * edge.w, edge.y, edge.z)); }
           const l1 = s.distanceTo(e), l2 = e.distanceTo(h) + LA_PALM, D = Math.min((l1 + l2) * 0.995, Math.max(0.05, s.distanceTo(t)));
           d.copy(t).sub(s).normalize();
           // (the elbow down and a little out and back)
-          thing.getWorldQuaternion(rq); pole.set(side * 0.5, -1, -0.3).applyQuaternion(rq); pole.addScaledVector(d, -pole.dot(d)).normalize();
+          (G ? P.root : thing).getWorldQuaternion(rq); pole.set(side * 0.5, -1, -0.3).applyQuaternion(rq); pole.addScaledVector(d, -pole.dot(d)).normalize();
           const c = Math.max(-1, Math.min(1, (l1 * l1 + D * D - l2 * l2) / (2 * l1 * D)));
           a.copy(e).sub(s); b.copy(d).multiplyScalar(c).addScaledVector(pole, Math.sqrt(1 - c * c)); aim(A.up, a, b);
           A.low.getWorldPosition(e); A.hand.getWorldPosition(h);
@@ -839,6 +841,14 @@ function laSlateGo(B, where) {
         if (P && P.mixer && !B.crowd) P.mixer.update(Math.max(0, k - last) * ms / 1000);
         last = k;
       });
+    }
+
+// The script's board on her knees: ply with a sheet under its clip
+function laScriptBoard(W, g, y) {
+      const b = new THREE.Group(), U = LA_U; b.userData.laKeep = true; b.name = 'script-board';
+      laBox(b, 0.23 * U, 0.32 * U, 0.005 * U, new THREE.MeshStandardMaterial({ color: 0x7a5430, roughness: 0.6 }), 0, 0, 0); laBox(b, 0.21 * U, 0.29 * U, 0.003 * U, new THREE.MeshStandardMaterial({ color: 0xf3efe4, roughness: 0.9 }), 0, -0.01 * U, 0.004 * U, { shadow: false }); laBox(b, 0.1 * U, 0.03 * U, 0.012 * U, laMaterials().steel, 0, 0.145 * U, 0.004 * U, { shadow: false });
+      b.position.set(-9.36 + 0.711 * 0.62, y + 0.72 * U, -4.88 - 0.703 * 0.62); b.rotation.set(-0.75, 2.35 + Math.PI, 0, 'YXZ'); g.add(b);
+      return b;
     }
 
 // Shared architectural detail for a sound stage's elephant door (reference: 6.9 m x 7.5 m
@@ -943,6 +953,7 @@ function* laBuildStudioSouth(W) {
       laMergeStatic(g);
       W.group.add(g);
       W.done.studioSouth = true;
+      W.ticks.push((t, dt) => laStageCrewTick(W, dt));
       const st2 = W.studio.stage;
       const door = laShopToLocal(st2, st2.door.x, st2.door.z + 2.0);
       laPlace(W, 'stage2', 'Sound Stage 2', { x: door.x, z: door.z, y: LA_CURB });
@@ -991,7 +1002,7 @@ function* laBuildStageTwo(W, st, H) {
       // (its number painted large on the sides and the street side too, as on real lots)
       [[-w / 2, -d / 2, -Math.PI / 2], [w / 2, -d / 2, Math.PI / 2], [w * 0.3, -d, Math.PI]].forEach(([nx, nz, r]) => { const q = nm.clone(); q.position.set(nx + Math.sin(r) * 0.03, H - 4.5, nz + Math.cos(r) * 0.03); q.rotation.y = r; g.add(q); });
       const sound = laSignPlane('SOUND STAGE · QUIET PLEASE', 5, 0.5, { bg: '#0f172a', fg: '#f8fafc' }); sound.position.set(7.0, 4.4, 0.08); f.add(sound);
-      const red = new THREE.MeshStandardMaterial({ color: 0x400000, emissive: 0xff2020, emissiveIntensity: 0.2 });
+      const red = new THREE.MeshStandardMaterial({ color: 0x400000, emissive: 0xff0a06, emissiveIntensity: 0.2 });
       const lamp = laCyl(f, 0.22, 0.22, 0.12, red, 7.0, 5.1, 0.12, 12, { rx: Math.PI / 2 });
       lamp.userData.laKeep = true;
       laPolSconce(W, f, 5.4, 3.4, 0.08);
@@ -1024,15 +1035,12 @@ function* laBuildStageTwo(W, st, H) {
       const dn = laSignPlane('DIRECTOR', 0.74, 0.22, { bg: '#1f2937', fg: '#f8fafc' }); dn.position.set(0, 1.62, -0.352); dc.add(dn);
       inner.add(dc);
       laSwapStudioProp(dc, dcParts, 'directors-chair.glb', 'Body', null);
-      laBox(inner, 2.4, 0.9, 0.8, M.dark, -9.5, 0.45, -3.6);
-      const videoMat = new THREE.MeshStandardMaterial({ color: 0x0b1220, emissive: 0x60a5fa, emissiveIntensity: 0.7 });
-      [-10.1, -8.9].forEach(x => laBox(inner, 1.0, 0.7, 0.06, videoMat, x, 1.3, -3.6, { shadow: false }));
       const workMat = laStageGridLamps(inner, H - 4.0);
       laMergeStatic(g);
       yield;
       // moving / switching parts (kept apart from the merge): Fresnel lights + beams, dolly/tripod cameras, boom, clapperboard
       const lights = [], spotLights = [], lightMat = new THREE.MeshStandardMaterial({ color: 0xffffff, emissive: 0xfff4d6, emissiveIntensity: 0 });
-      [[-8, -9], [8, -9], [-6, -19], [7, -17]].forEach(([x, z], idx) => {
+      [[-8, -9], [8, -9], [-1.2, -20.6], [10.5, -13]].forEach(([x, z], idx) => {
         const s = new THREE.Group(); s.position.set(x, sh.F, z); s.userData.laKeep = true;
         // C-stand with 3 splayed legs and riser collars
         const standParts = [
@@ -1101,7 +1109,7 @@ function* laBuildStageTwo(W, st, H) {
           laCyl(body, 0.11, 0.11, 0.06, M.steel, -0.28, -0.02, -0.56, 10, { rz: Math.PI / 2 }),
           laBox(body, 0.34, 0.24, 0.04, sdiMat, 0.34, 0.12, 0.25, { ry: Math.PI / 2, shadow: false })
         ];
-        const tally = laCyl(body, 0.055, 0.055, 0.06, new THREE.MeshStandardMaterial({ color: 0x400000, emissive: 0xff2020, emissiveIntensity: 0 }), 0, 0.38, -0.25, 8);
+        const tally = laCyl(body, 0.055, 0.055, 0.06, new THREE.MeshStandardMaterial({ color: 0x400000, emissive: 0xff0a06, emissiveIntensity: 0 }), 0, 0.38, -0.25, 8);
         c.add(body); c.userData.body = body; c.userData.tally = tally;
         g.add(c);
         laSwapStudioProp(body, camParts, 'cinema-camera.glb', 'Body', null);
@@ -1109,8 +1117,8 @@ function* laBuildStageTwo(W, st, H) {
       });
       yield;
       // Boom pole with shockmount + fuzzy blimp windscreen (west side, clear of Camera B close-up sightline)
-      const boom = new THREE.Group(); boom.userData.laKeep = true; boom.position.set(-5.2, sh.F, -9.5);
-      const boomArm = new THREE.Group(); boomArm.position.set(0, 2.2, 0);
+      const boom = new THREE.Group(); boom.userData.laKeep = true; boom.position.set(-5.2, sh.F, -8.6);
+      const boomArm = new THREE.Group(); boomArm.position.set(0, 2.45, 0); boomArm.rotation.set(-0.2, 0, 0, 'YXZ');   // (beside the man's head, its mic just over the picture)
       const blimpMat = new THREE.MeshStandardMaterial({ color: 0x374151, roughness: 0.95 });
       blimpMat.userData.laNoShare = true;
       const boomParts = [
@@ -1137,15 +1145,17 @@ function* laBuildStageTwo(W, st, H) {
       laSwapStudioProp(clapArm, clapParts, 'clapperboard.glb', 'ClapArm', null);
       yield;
       // the crew: director, camera operator, boom operator
-      const crew = { director: laCrewFigure(0x111827), camera: laCrewFigure(0x2563eb), boom: laCrewFigure(0x16a34a), slate: laCrewFigure(0x7c3aed) };
+      const crew = { director: laCrewFigure(0x111827), camera: laCrewFigure(0x2563eb), boom: laCrewFigure(0x16a34a), slate: laCrewFigure(0x7c3aed), lamp: laCrewFigure(0x0f766e), script: laCrewFigure(0x9f1239) };
       const place = (c, x, z, ry) => { const p = laShopToLocal({ g }, x, z); c.position.set(p.x, sh.F, p.z); c.rotation.y = g.rotation.y + ry; W.group.add(c); };
-      place(crew.director, -7.5, -5.0, Math.PI - 0.6); crew.director.userData.seated = true;
+      place(crew.director, -7.52, -4.4, Math.PI - 0.22); crew.director.userData.seated = true;
+      place(crew.script, -9.36, -4.88, 2.35); crew.script.userData.seated = true; place(crew.lamp, 8.75, -8.5, -2.5);
+      [crew.director, crew.script].forEach(c => { c.userData.ownSeat = true; });   // (their chairs come with the hall)
       place(crew.camera, -2.5, -4.5, Math.PI); place(crew.boom, -5.2, -8.6, Math.PI); place(crew.slate, -4.0, -7.1, 0);
-      slate.userData.bearer = { slate, crowd: true, turn: g.rotation.y, home: { x: -4.0, z: -7.1, yaw: 0 }, clap: { x: -0.9, z: -8.3, yaw: 0 }, at: (x, z) => laShopToLocal({ g }, x, z), who: () => ({ root: crew.slate.userData.person ? crew.slate.userData.person.root : crew.slate, person: crew.slate.userData.person }) };
-      laSlateHold(slate.userData.bearer, -4.0, -7.1, 0);
+      slate.userData.bearer = { slate, crowd: true, turn: g.rotation.y, home: { x: -4.0, z: -7.1, yaw: Math.PI }, clap: { x: -0.9, z: -8.3, yaw: 0 }, at: (x, z) => laShopToLocal({ g }, x, z), who: () => ({ root: crew.slate.userData.person ? crew.slate.userData.person.root : crew.slate, person: crew.slate.userData.person }) };
+      laSlateHold(slate.userData.bearer, -4.0, -7.1, Math.PI);
       yield;
       // lightAt sits at lighting-grid level (y = 10) instead of near the 20-unit ceiling; Fresnel spots supply theatrical key light
-      return { id: 'stage2', name: 'Sound Stage 2', g, F: sh.F, H, w, d, lightAt: { x: 0, z: -12, y: 10 }, lightPower: 130, workMat, door: { x: 7.0, z: 0.8 }, entryIn: { x: 7.0, z: -2.0 }, marks, lights, spotLights, lightMat, videoMat, cams, boom, slate, crew, redLamp: red, camH: 17, camOut: 4 };
+      return { id: 'stage2', name: 'Sound Stage 2', g, F: sh.F, H, w, d, lightAt: { x: 0, z: -12, y: 10 }, lightPower: 130, workMat, door: { x: 7.0, z: 0.8 }, entryIn: { x: 7.0, z: -2.0 }, marks, lights, spotLights, lightMat, cams, oldChair: dc, script: laScriptBoard(W, g, sh.F), boom, slate, crew, redLamp: red, camH: 17, camOut: 4 };
     }
 
 // Cleanly dispose a temporary object tree (geometries, non-shared materials, and all non-shared textures)
@@ -1203,7 +1213,247 @@ function laDisposeObject(root) {
 // The set of the day on Stage 2 (and Museum clip playback): built for the shoot, fully disposed after
 // The set's light in a take: the wall behind him keeps its colour (at 90 and 45 it was white over most of its middle)
 const LA_FILM_LIGHT = { spot: 38, room: 26 };
+// The sets that are models (tools/blender/studio/set_*.py: metres, their origin the middle of the back wall's foot), each fetched when its shoot is
+// asked for and let go after the wrap. floor: what lies in it; via: the places he goes round the table by, to and from the middle mark (left, right);
+// hand: what he takes in a line (act -> its part, where its grip is, in the set); label: words on a thing (x, y, z, turn, width, height)
+const LA_SETS = {
+  kitchen: { file: 'set-kitchen.glb', floor: { w: 10, d: 4.5, look: { size: [0.4, 0.4], color: 0xcfc6b0, check: 0x7d9c98 } }, via: [[-1.5, -14.5], [2.6, -14.5]],
+    block: [[-0.44, 1.07, 0.6, 0.73, 2.27, 2.97], [0.75, 0.98, 0.7, 1.03, 2.5, 2.64]],
+    hand: { water: { part: 'Jug', at: [-0.07, 0.82, 2.44], pour: { spout: [0.15, 0.105, 0], to: [0.225, 0.79, 2.48], over: 0.1, tip: -1.1, r: 0.0055, color: 0xf6f3ea, fill: [0.768, 0.779, 0.074, 0.09], rest: [0.58, 0.735, 2.31] } }, paint: { part: 'Spoon', at: [0.44, 0.727, 2.44], pour: { spout: [-0.09, 0, 0], to: [0.225, 0.775, 2.48], tip: 0.9, stir: 0.03, arm: 'r', rest: [0.0, 0.735, 2.31] } }, machine: 'paint' }, label: [{ text: 'SUNNY CRUNCH', at: [0.8555, 0.986, 2.6055], ry: -0.2, w: 0.18, h: 0.038, bg: '#b02f25', fg: '#fff3cf' }] }
+};
+const laSetAsk = kind => (LA_SETS[kind] ? laLoadStudioGlb(LA_SETS[kind].file) : Promise.resolve(null));
+// Its materials, one of each kind. own: a material of the game's instead (by the kind's name)
+function laSetDress(body, own, shadows) {
+      const mats = new Map();
+      const dress = m => {
+        if (mats.has(m.name)) return mats.get(m.name);
+        const kind = m.name.replace(/^set_|\.\d+$/g, '');
+        // (what is painted to be far off has its own light: a board behind a window, the hall's walls with their lamps' light painted on)
+        const c = own && own[kind] || (/glow|baked|lit|soft/.test(kind) ? new THREE.MeshBasicMaterial({ vertexColors: true, color: 0xd8d8d8 }) : m.clone());
+        if (!own || !own[kind]) {
+          c.userData = { laNoShare: true };
+          if (typeof matchRendererEncoding === 'function') matchRendererEncoding(c);
+          if (c.metalness > 0.3 && typeof materialReflections === 'function') { c.envMap = materialReflections(); c.envMapIntensity = 1; }
+        }
+        mats.set(m.name, c);
+        return c;
+      };
+      body.scale.setScalar(LA_U);
+      body.traverse(o => { o.userData = { ...o.userData, laKeep: true, realModel: true }; if (!o.isMesh) return; const n = o.material.name; o.material = dress(o.material); o.castShadow = shadows && !/glow|glass|baked|lit|soft/.test(n); o.receiveShadow = true; o.userData.castLocked = true; });
+      return mats;
+    }
+function laSetMade(stage, kind) {
+      const D = LA_SETS[kind], rec = D && laStudioGlbCache.get(D.file);
+      if (!rec || !rec.scene) return null;
+      const U = LA_U, g = new THREE.Group(), body = rec.scene.clone(true), hand = {};
+      g.name = 'film-set-' + kind;
+      laSetDress(body, null, !laLowShadows());
+      g.add(body);
+      for (const act in D.hand || {}) { const h = D.hand[act]; if (typeof h === 'string') { hand[act] = hand[h]; continue; } const q = body.getObjectByName(h.part); if (!q) continue; q.removeFromParent(); const holder = new THREE.Group(); holder.add(q); q.scale.setScalar(U); holder.position.set(...h.at).multiplyScalar(U); holder.name = 'set-' + h.part; holder.userData.itemName = h.part.toLowerCase(); holder.userData.pour = h.pour || null; g.add(holder); hand[act] = holder; }
+      if (D.floor) { const f = floorMaterial('vinyl', { still: false, own: false, ...D.floor.look }); f.userData.laShared = true; laBox(g, D.floor.w * U, 0.02, D.floor.d * U, f, 0, 0.002, D.floor.d * U / 2, { shadow: false }).userData.laKeep = true; }
+      for (const l of D.label || []) { const q = laSignPlane(l.text, l.w * U, l.h * U, { bg: l.bg, fg: l.fg }); q.position.set(...l.at).multiplyScalar(U); q.rotation.y = l.ry || 0; g.add(q); }
+      g.position.set(0, stage.F, -17.5);
+      g.userData.hand = hand; g.userData.via = D.via; g.userData.shotBlock = laShotBoxes([[-5.05, 5.05, 0, 3.6, -0.1, 0.05], [-5.06, -4.98, 0, 3.6, 0, 4.4], [4.98, 5.06, 0, 3.6, 0, 4.4], ...(D.block || [])]);
+      stage.g.add(g);
+      laOnLayers(g);
+      return g;
+    }
+// The hall round the set (tools/blender/studio/set_hall.py, metres, the origin on the floor in the middle of the door wall): lining, trusses, lamps, stands, cases,
+// tables, the painted backdrop, video village. It comes with the set and goes with it. screens: the two monitors (middle, turn, width, height);
+// block: what may stand between the lens and him (x0, x1, y0, y1, z0, z1), asked instead of the model's triangles
+const LA_HALL = { file: 'hall-stage.glb', take: 1.6, work: 2.4, door: [3.76, 0, -0.34], screens: [[-4.6, 0.96, -4.214, 0.1], [-4.08, 0.96, -4.214, -0.1]], size: [0.46, 0.2588],
+  block: [[-4.9, -3.8, 0.6, 1.14, -4.5, -4.15], [5.7, 6.9, 1.8, 2.9, -5, -3.9], [-7.2, -6, 2, 3.1, -5.6, -4.5], [5.1, 6, 1.8, 2.8, -7.6, -6.2], [-5.9, -5.0, 2, 2.7, -7.7, -7.2]] };
+function laHallMade(W, st) {
+      const rec = laStudioGlbCache.get(LA_HALL.file);
+      if (!rec || !rec.scene) return null;
+      const g = new THREE.Group(), body = rec.scene.clone(true), red = st.redLamp, soft = new THREE.MeshBasicMaterial({ color: 0x46453f });
+      g.name = 'film-hall'; soft.userData.laNoShare = true;
+      const mats = laSetDress(body, { red, soft }, false), far = [...mats.values()].filter(m => m.isMeshBasicMaterial && m !== soft);
+      far.forEach(m => { m.color.setScalar(LA_HALL.work); });
+      const roof = (W.roofs || []).find(r => r.group === st.g), top = body.getObjectByName('Roof'), hall = { g, far, soft, level: LA_HALL.work, on: 0, roof, extra: [] };
+      if (top && roof) { top.removeFromParent(); top.scale.setScalar(LA_U); roof.roof.add(top); hall.extra.push(top); laOnLayers(top); }
+      const leaf = body.getObjectByName('Door');
+      if (leaf) { leaf.removeFromParent(); hall.door = new THREE.Group(); hall.door.add(leaf); leaf.scale.setScalar(LA_U); hall.door.position.set(...LA_HALL.door).multiplyScalar(LA_U); hall.door.rotation.y = 1.6; hall.door.userData.laKeep = true; g.add(hall.door); }
+      g.add(body);
+      hall.view = laHallView(st, g); g.position.y = st.F; g.userData.shotBlock = laShotBoxes(LA_HALL.block);
+      st.g.add(g);
+      laOnLayers(g);
+      if (st.oldChair) st.oldChair.visible = false;
+      return (st.hall = hall);
+    }
+// What the camera on its track sees, on both monitors: the set and Kelo alone, small, a few times a second
+function laHallView(st, g) {
+      const V = { rt: new THREE.WebGLRenderTarget(320, 180), cam: new THREE.PerspectiveCamera(34, 16 / 9, 0.3, 60), at: 0, scene: null };
+      V.cam.layers.set(LA_LAYER);
+      const m = new THREE.MeshBasicMaterial({ map: V.rt.texture }); m.userData.laNoShare = true; m.toneMapped = false;
+      if (typeof matchRendererEncoding === 'function') matchRendererEncoding(m);
+      for (const [x, y, z, t] of LA_HALL.screens) { const q = new THREE.Mesh(new THREE.PlaneGeometry(LA_HALL.size[0] * LA_U, LA_HALL.size[1] * LA_U), m); q.position.set(x, y, z).multiplyScalar(LA_U); q.rotation.y = t; q.userData.laKeep = true; g.add(q); }
+      return V;
+    }
+function laHallViewDraw(W, st, now) {
+      const V = st.hall.view, every = typeof graphicsLevel === 'string' && graphicsLevel === 'fast' ? 1000 : 200;
+      if (now - V.at < every || typeof renderer === 'undefined' || !renderer || !renderer.render || !st.film) return;
+      V.at = now;
+      if (!V.scene) {
+        // (a scene of its own that borrows the set, him and every lamp, so that all of LA is not gone through for it; with other lamps the shaders would be others)
+        const lamps = []; (function find(o) { if (o.isLight && o.visible) lamps.push(o); for (const c of o.children) if (c.visible || c.isLight) find(c); })(scene);
+        V.scene = new THREE.Scene(); V.scene.matrixWorldAutoUpdate = false; V.scene.background = new THREE.Color(0x0c0d10); V.scene.children = [st.film, keloGroup, ...lamps.filter(l => { for (let o = l; o; o = o.parent) if (o === keloGroup || o === st.film) return false; return true; })];
+      }
+      V.scene.environment = scene.environment; V.scene.fog = scene.fog;
+      const b = st.cams[0].userData.body; b.getWorldPosition(V.cam.position); V.cam.position.y += 0.1;
+      const p = indoorTrip.pos; V.cam.lookAt(p.x, p.y + 1.5, p.z); V.cam.position.addScaledVector(laShotTmp.d.set(p.x - V.cam.position.x, 0, p.z - V.cam.position.z).normalize(), 1.5); V.cam.updateMatrixWorld(true);
+      const was = renderer.getRenderTarget(), sh = renderer.shadowMap.autoUpdate;
+      renderer.shadowMap.autoUpdate = false;
+      try { renderer.setRenderTarget(V.rt); renderer.render(V.scene, V.cam); } finally { renderer.setRenderTarget(was); renderer.shadowMap.autoUpdate = sh; }
+    }
+// With the door shut and the lens in the hall nothing of the streets is to be seen: it is not drawn (and is still there for whoever walks: solidKept).
+// What has a lamp in it stays, or every shader would be made anew
+function laHallShut(W, st, shut) {
+      const H = st.hall;
+      if (!H || Boolean(H.out) === shut) return;
+      if (!shut) { for (const [o, kept] of H.out) { o.visible = true; o.userData.solidKept = kept; } H.out = null; return; }
+      H.out = [];
+      for (const o of W.group.children) {
+        if (!/^la-/.test(o.name) || o === st.g || !o.visible || o.name === 'la-solid') continue;
+        let lamp = false; o.traverse(q => { if (q.isLight) lamp = true; });
+        if (lamp) continue;
+        H.out.push([o, o.userData.solidKept]); o.userData.solidKept = true; o.visible = false;
+      }
+    }
+function laHallGone(st) {
+      const H = st.hall; if (!H) return;
+      laHallShut(laWorld || { group: { children: [] } }, st, false);
+      st.hall = null; if (H.sun !== undefined && !sunLight.intensity) sunLight.intensity = H.sun;
+      H.view.rt.dispose(); if (H.view.scene) H.view.scene.children = [];
+      for (const o of [H.g, ...H.extra]) { o.removeFromParent(); o.traverse(q => { if (q.isMesh && q.material !== st.redLamp) q.material.dispose(); if (q.isMesh) q.geometry.dispose(); }); }
+      if (st.oldChair) st.oldChair.visible = true;
+    }
+// The crew at its work while a shoot is on: the operator behind the camera with both hands on it, the boom man's hands on his pole, the lamp hand at a stand,
+// the script on a lap; everyone looks where the work is. where(who): what they look at now
+const LA_CREW_SPOT = { boom: 0.33, camera: 1.12 };
+function laCrewJobs(W, st) {
+      const P = k => st.crew[k] && st.crew[k].userData.person, him = v => { const k = keloGroup.position; return v.set(k.x, k.y + 1.9, k.z); }, at = (x, y, z) => v => { const p = laShopToLocal(st, x, z); return v.set(p.x + LA_ORIGIN.x, LA_CURB + y, p.z + LA_ORIGIN.z); };
+      const screen = at(-7, 1.55, -6.7), rolling = () => st.film && st.film.userData.rolling;
+      const looks = { camera: him, boom: him, slate: him, lamp: (v, t) => (rolling() || t % 9 < 6 ? him(v) : at(8, 3.7, -9)(v)), director: (v, t) => (rolling() ? (t % 11 < 7 ? screen(v) : him(v)) : t % 13 < 9 ? him(v) : at(-9.4, 2, -4.9)(v)), script: (v, t) => (t % 8 < 3.5 ? at(-8.7, 1.2, -5.5)(v) : t % 8 < 6 ? him(v) : screen(v)) };
+      for (const k in looks) { const p = P(k); if (p && p.mixer && !p.looks) laPersonLooks(p, looks[k]); }
+      const c = P('camera'), b = P('boom'), l = P('lamp'), s = P('script'), grip = (o, L, R) => { o.userData.grips = { L, R }; return o; };
+      if (c && !c.holds) laPersonHolds(c, grip(st.cams[0].userData.body, [-0.2, -0.12, 0.42], [0.2, -0.12, 0.42]));
+      if (b && !b.holds) laPersonHolds(b, grip(st.boom.userData.arm, [0, 0.5, -0.34], [0, 0.285, 0.1]));
+      if (l && !l.holds) laPersonHolds(l, grip(st.lights[1], [0, 2.1, 0], null));
+      if (s && !s.holds && st.script) laPersonHolds(s, st.script);
+      const sl = P('slate'), B = st.slate.userData.bearer; if (sl && !sl.holds && B.now) laSlateHold(B, B.now.x, B.now.z, B.now.yaw);
+    }
+function laPersonLooks(P, where) {
+      const head = P.root.getObjectByName('head'), v = new THREE.Vector3(), a = new THREE.Vector3(), q = new THREE.Quaternion(), pq = new THREE.Quaternion(), e = new THREE.Euler(0, 0, 0, 'YXZ'), rq = new THREE.Quaternion(), rot = { y: 0, x: 0 };
+      P.looks = where;
+      if (!head) return;
+      const step = P.mixer.update.bind(P.mixer), off = P.root.position.x * 7 % 5; let t = off;
+      let owed = 0, turn = Math.round(Math.abs(P.root.position.x * 13)) % 3;
+      P.mixer.update = d => {
+        const dt = owed += d; if (P.w <= 0 && ++turn % 3) return P.mixer;   // (at their work, not walking: every third frame is enough)
+        owed = 0; const r = step(dt); if (!laWorld || !laWorld.studio || !laWorld.studio.stage || !laWorld.studio.stage.hall) return r;
+        t += dt; P.root.updateWorldMatrix(true, true); where(v, t); head.getWorldPosition(a); a.y += 0.15; v.sub(a);
+        P.root.getWorldQuaternion(rq); v.applyQuaternion(q.copy(rq).invert());
+        const y = Math.max(-1.05, Math.min(1.05, Math.atan2(v.x, v.z))), x = Math.max(-0.45, Math.min(0.6, -Math.atan2(v.y, Math.hypot(v.x, v.z)))), k = 1 - Math.exp(-5 * Math.min(dt, 0.2));
+        rot.y += (y - rot.y) * k; rot.x += (x - rot.x) * k;
+        // (turned in the person's own frame, over what the clip gives)
+        q.setFromEuler(e.set(rot.x, rot.y, 0)).premultiply(rq).multiply(rq.invert()); head.parent.getWorldQuaternion(pq);
+        head.quaternion.premultiply(pq).premultiply(q).premultiply(pq.invert()); head.updateMatrixWorld(true);
+        return r;
+      };
+    }
+// Every frame of a shoot: roof and trusses are there whenever the lens is in the hall, the lamps go down for a take and up again, camera and boom glide to
+// their next mark with the people at them
+function laStageCrewTick(W, dt) {
+      const st = W.studio && W.studio.stage, H = st && st.hall;
+      if (!H) return;
+      const e = 1 - Math.exp(-3 * dt), now = performance.now(), on = st.spotLights[0].intensity > 0;
+      if (H.roof && laTrip.shot && laTrip.room === st) { const b = st.camBox || (st.camBox = new THREE.Box3().setFromObject(st.g)), c = camera.position, inside = c.x > b.min.x + 0.4 && c.x < b.max.x - 0.4 && c.z > b.min.z + 0.4 && c.z < b.max.z - 0.4 && c.y < LA_CURB + 19; if (H.roof.roof.visible !== inside) laShellShow(H.roof, inside); }
+      // (the door shuts behind him, and opens as he comes to it)
+      if (H.door) {
+        const h = indoorTrip.pos, d = laShopToLocal(st, 7, 0), near = !h || Math.hypot(h.x - LA_ORIGIN.x - d.x, h.z - LA_ORIGIN.z - d.z) < 5.5, a = H.door.rotation, to = near && !laTrip.shot ? 1.6 : 0;
+        a.y += Math.sign(to - a.y) * Math.min(Math.abs(to - a.y), dt * 1.9);
+        laHallShut(W, st, a.y === 0 && Boolean(laTrip.shot) && Boolean(H.roof) && H.roof.roof.visible);
+      }
+      // (under this roof no sun: far behind the set, past the reach of its shadows, it lay on the floor)
+      if (typeof sunLight !== 'undefined' && sunLight) { if (H.roof && H.roof.roof.visible) { if (sunLight.intensity > 0) { H.sun = sunLight.intensity; sunLight.intensity = 0; } } else if (H.sun !== undefined && !sunLight.intensity) sunLight.intensity = H.sun; }
+      H.level += ((on ? LA_HALL.take : LA_HALL.work) - H.level) * e; H.on += ((on ? 1 : 0) - H.on) * (1 - Math.exp(-9 * dt));
+      for (const m of H.far) m.color.setScalar(H.level);
+      H.soft.color.setRGB(0.27 + 0.73 * H.on, 0.265 + 0.7 * H.on, 0.24 + 0.63 * H.on);
+      if (now - (H.jobsAt || 0) > 400) { H.jobsAt = now; laCrewJobs(W, st); }
+      const A = st.cams[0], arm = st.boom.userData.arm;
+      if (st.camGoal !== undefined) A.position.z += (st.camGoal - A.position.z) * e;
+      if (st.boomGoal !== undefined) arm.rotation.y += (st.boomGoal - arm.rotation.y) * e;
+      const put = (k, x, z, yaw) => { const f = st.crew[k], o = f && (f.userData.person ? f.userData.person.root : f); if (!o) return; const p = laShopToLocal(st, x, z); o.position.x = p.x; o.position.z = p.z; o.rotation.y = st.g.rotation.y + yaw; };
+      // (the camera's back is its +z: he stands there and looks along it)
+      const w = A.userData.body.getWorldDirection(laShotTmp.a), g = st.g.rotation.y, yaw = Math.atan2(w.x, w.z) - g; put('camera', A.position.x + Math.sin(yaw) * LA_CREW_SPOT.camera, A.position.z + Math.cos(yaw) * LA_CREW_SPOT.camera, yaw + Math.PI);
+      const t = arm.rotation.y, B = st.boom.position; put('boom', B.x - Math.cos(t) * LA_CREW_SPOT.boom, B.z + Math.sin(t) * LA_CREW_SPOT.boom, t + Math.PI);
+      laHallViewDraw(W, st, now);
+    }
+// Round what stands in the set: the places between where he is and mark i (to and from the middle one)
+function laSetVia(st, set, i) {
+      const V = set && set.userData.via, h = laHere();
+      if (!V || !h) return [];
+      const far = m => { const p = laShopToLocal(st, m.x, m.z); return Math.hypot(p.x - h.x, p.z - h.z); }, from = st.marks.reduce((b, m, k) => (far(m) < far(st.marks[b]) ? k : b), 0);
+      if (from === i || (from !== 1 && i !== 1)) return [];
+      const p = V[(from === 1 ? i : from) === 0 ? 0 : 1], q = laShopToLocal(st, p[0], p[1]);
+      return [{ x: q.x, z: q.z, y: LA_CURB + 0.05 }];
+    }
+// What the line needs, off the table into his hand, and back to its place after it. Gives back how it is put down
+async function laSetTake(set, act) {
+      const h = set && set.userData.hand && set.userData.hand[act];
+      if (!h || !h.visible || typeof setCarriedObject !== 'function') return null;
+      await laMakeupTake(h);
+      h.visible = false;
+      const D = h.userData.pour, pour = D && carriedObject ? laSetPour(set, D) : null;
+      const put = async () => { const to = h.getWorldPosition(new THREE.Vector3()); if (pour) await pour.stop(); try { await laMakeupPut(to); } finally { h.visible = true; } };
+      if (pour) put.pose = pour.pose;
+      return put;
+    }
+// He pours: the jug (its origin the middle of its grip) goes from where he has it over the bowl and tips till its spout is over the middle, his right hand on
+// its grip, the other on the table; it runs from the spout into the bowl, which fills. pour (metres, in the set): spout in the jug's own frame, to: the middle
+// of what is poured into; stir: no pouring, its tip goes round in there this far from the middle and comes up now and then; arm: 'r', his left; over: how high the spout is above it, tip: how far (radians), r: how thick it runs, fill: its surface (y and radius, before and after)
+function laSetPour(set, D) {
+      const U = LA_U, M = new THREE.Matrix4(), W2 = new THREE.Matrix4(), q = new THREE.Quaternion(), qz = new THREE.Quaternion(), z = new THREE.Vector3(0, 0, 1), one = new THREE.Vector3(1, 1, 1), p = new THREE.Vector3(), a = new THREE.Vector3(), b = new THREE.Vector3(), s = new THREE.Vector3(), from = new THREE.Vector3(), q0 = new THREE.Quaternion(), up = new THREE.Vector3(0, 1, 0), to = new THREE.Vector3(...D.to).multiplyScalar(U), hand = new THREE.Vector3(), rest = D.rest && new THREE.Vector3(...D.rest).multiplyScalar(U);
+      let t = 0, last = performance.now(), dir = 1, on = false;
+      const paint = set.userData.milk || (set.userData.milk = {}), mat = D.stir ? null : paint.mat || (paint.mat = new THREE.MeshStandardMaterial({ color: D.color, roughness: 0.35 }));
+      if (mat) mat.userData.laNoShare = true;
+      if (mat && !paint.run) {
+        paint.run = new THREE.Mesh(new THREE.CylinderGeometry(D.r * U, D.r * 0.6 * U, 1, 8), mat); paint.top = new THREE.Mesh(new THREE.CircleGeometry(1, 28).rotateX(-Math.PI / 2), mat); paint.full = 0;
+        for (const m of [paint.run, paint.top]) { m.userData.laKeep = true; m.castShadow = false; m.visible = false; m.layers.mask = set.layers.mask; set.add(m); }
+        laOnLayers(paint.run); laOnLayers(paint.top);
+      }
+      if (mat) { paint.full = 0; paint.top.visible = false; }
+      const dry = () => { if (paint.run) paint.run.visible = false; };
+      const ease = k => { k = Math.max(0, Math.min(1, k)); return k * k * (3 - 2 * k); };
+      const reach = () => { const other = rest ? b.copy(rest).applyMatrix4(set.matrixWorld) : null; return D.arm === 'r' ? { l: other, r: hand, own: true } : { l: hand, r: other, own: true }; };
+      const step = () => {
+        const now = performance.now(), dt = Math.min(0.1, (now - last) / 1000), o = carriedObject; last = now;
+        if (!o || !keloGroup || o.parent !== keloGroup) { dry(); return; }
+        if (!on) { on = true; o.updateWorldMatrix(true, false); set.updateWorldMatrix(true, false); W2.copy(set.matrixWorld).invert().multiply(o.matrixWorld).decompose(from, q0, s); if (typeof setKeloReach === 'function') setKeloReach(reach, 60000, { held: true }); }
+        t = Math.max(0, Math.min(1.7, t + dt * dir * (dir < 0 ? 1.6 : 1)));
+        const go = ease(t / 0.9), tip = D.tip * ease((t - 0.75) / 0.8);
+        // (where the grip is, so that the tipped spout is over the bowl)
+        qz.setFromAxisAngle(z, tip); a.set(...D.spout).multiplyScalar(U).applyQuaternion(qz); p.copy(to); if (D.stir) { const w = t > 1.55 ? now / 1000 : 0, u = Math.max(0, Math.sin(w * 1.1) - 0.55) / 0.45; p.x += Math.cos(w * 4.2) * D.stir * U * (1 - u); p.z += Math.sin(w * 4.2) * D.stir * U * (1 - u); p.y += u * 0.16 * U; } else p.y += D.over * U; p.sub(a); p.lerp(from, 1 - go); p.y += 0.05 * U * Math.sin(Math.PI * go);
+        q.copy(q0).slerp(qz.clone(), go);
+        M.compose(p, q, one).premultiply(set.matrixWorld); hand.copy(p).applyMatrix4(set.matrixWorld);
+        W2.copy(keloGroup.matrixWorld).invert().multiply(M); const H = o.userData.armHold || (o.userData.armHold = { p: new THREE.Vector3(), q: new THREE.Quaternion() }); W2.decompose(H.p, H.q, s);
+        const runs = !D.stir && t > 1.35; if (!runs) dry(); else paint.run.visible = true;
+        if (runs) {
+          paint.full = Math.min(1, paint.full + dt / 2.4);
+          const y = (D.fill[0] + (D.fill[1] - D.fill[0]) * paint.full) * U; a.set(...D.spout).multiplyScalar(U).applyQuaternion(qz).add(p); s.set(a.x + Math.sign(to.x - a.x || 1) * 0.004, y, to.z);
+          paint.run.scale.set(1, a.distanceTo(s), 1); paint.run.position.copy(a).lerp(s, 0.5); paint.run.quaternion.setFromUnitVectors(up, a.clone().sub(s).normalize());
+          paint.top.visible = true; paint.top.position.set(to.x, y, to.z); paint.top.scale.setScalar((D.fill[2] + (D.fill[3] - D.fill[2]) * paint.full) * U);
+        }
+      };
+      return {
+        pose: () => { step(); return keloAction('workMid'); },
+        stop: async () => { if (on) { dir = -1; const old = indoorTrip.pose; indoorTrip.pose = () => { step(); return keloAction('workMid'); }; const t0 = performance.now(); while (t > 0.02 && performance.now() - t0 < 2500) await laWait(50); indoorTrip.pose = old; } dry(); if (typeof clearKeloReach === 'function') clearKeloReach(reach); if (carriedObject && carriedObject.userData.armHold) delete carriedObject.userData.armHold; }
+      };
+    }
 function laStageSet(stage, kind) {
+      const made = laSetMade(stage, kind);
+      if (made) return made;
       const M = laMaterials(), g = new THREE.Group();
       const matCache = new Map();
       const col = (c, rough = 0.7, metal = 0) => {
@@ -1926,12 +2176,14 @@ async function laPrepareTake(take, R = null) {
 // One of his lines on its mark, said and acted, ms in all (the walk to it counted)
 async function laRunLine(R, k, ms) {
       const b = R.beats[k % R.beats.length], t0 = performance.now(), m = R.at(b.mark || 0), h = laHere();
-      if (Math.hypot(m.x - h.x, m.z - h.z) > 0.3) await laWalkLocal([m], 1.4);
+      if (Math.hypot(m.x - h.x, m.z - h.z) > 0.3) await laWalkLocal([...(R.via ? R.via(b.mark || 0) : []), m], 1.4);
       laFace(R.yaw + [0, 0.3, -0.3][k % 3]);
       state.speechBubble = `(running the line) ${String(b.line || b).slice(0, 80)}`;
-      if (b.act) indoorTrip.pose = () => keloAction(b.act);
+      const put = R.take && await R.take(b.act);
+      if (b.act) indoorTrip.pose = put && put.pose || (() => keloAction(b.act));
       await laWait(Math.max(300, ms * 0.7 - (performance.now() - t0)));
       indoorTrip.pose = null;
+      if (put) await put();
       await laWait(Math.max(200, ms - (performance.now() - t0)));
     }
 function laRehearseView(R) {
@@ -1941,7 +2193,14 @@ function laRehearseView(R) {
 // The view of a shoot is from behind the film camera, over its top. Straight behind it the camera itself hid him, 14 seconds in one take (BUG-687): as far round
 // him to one side as it takes to see his head, chest and hips past the camera, the boom, the lamps and the crew. root: what may stand between
 const LA_SHOT_ROUND = [0, 0.16, -0.16, 0.28, -0.28, 0.42, -0.42, 0.58, -0.58];
-const laShotTmp = { ray: new THREE.Raycaster(), a: new THREE.Vector3(), d: new THREE.Vector3() };
+const laShotTmp = { ray: new THREE.Raycaster(), a: new THREE.Vector3(), b: new THREE.Vector3(), d: new THREE.Vector3(), box: new THREE.Box3() };
+// (a film set and its hall have ten thousands of triangles: they are asked by the boxes named for them, LA_SETS and LA_HALL)
+const laShotHits = (root, ray) => (root.children.some(o => o.userData.shotBlock) ? root.children.flatMap(o => (o.userData.shotBlock ? [] : ray.intersectObject(o, true))) : ray.intersectObject(root, true));
+function laShotBlocked(root, ray, far) {
+      for (const o of root.children) for (const b of o.userData.shotBlock || []) { const p = ray.intersectBox(laShotTmp.box.copy(b).applyMatrix4(o.matrixWorld), laShotTmp.b); if (p && p.distanceTo(ray.origin) < far) return true; }
+      return false;
+    }
+const laShotBoxes = (list, y = 0) => list.map(([x0, x1, y0, y1, z0, z1]) => new THREE.Box3(new THREE.Vector3(x0, y0 + y, z0), new THREE.Vector3(x1, y1 + y, z1)).applyMatrix4(new THREE.Matrix4().makeScale(LA_U, LA_U, LA_U)));
 function laShotHidden(root, from, look) {
       const T = laShotTmp; let n = 0;
       root.updateWorldMatrix(true, true); if (typeof camera !== 'undefined') { T.ray.camera = camera; T.ray.layers.enableAll(); }
@@ -1949,7 +2208,7 @@ function laShotHidden(root, from, look) {
         T.a.set(look.x, look.y + up, look.z); const L = T.d.copy(T.a).sub(from).length();
         T.ray.set(from, T.d.multiplyScalar(1 / L)); T.ray.near = 0; T.ray.far = L - 0.7;
         // (thick enough that he does not peep out at its edge)
-        if (T.ray.intersectObject(root, true).some(h => { const m = [].concat(h.object.material)[0]; if (!m || m.visible === false || (m.transparent && m.opacity < 0.5)) return false; for (let o = h.object; o; o = o.parent) if (!o.visible) return false; return true; })) n += w;
+        if (laShotBlocked(root, T.ray.ray, T.ray.far) || laShotHits(root, T.ray).some(h => { const m = [].concat(h.object.material)[0]; if (!m || m.visible === false || (m.transparent && m.opacity < 0.5)) return false; for (let o = h.object; o; o = o.parent) if (!o.visible) return false; return true; })) n += w;
       }
       return n;
     }
@@ -1974,31 +2233,38 @@ async function laShoot(W, role) {
 
 // The shoot on Sound Stage 2
 async function laShootStage(W, role) {
+      const asked = Promise.all([laSetAsk(role.set), laLoadStudioGlb(LA_HALL.file)]).catch(() => null);
       const st = W.studio.stage, S = (x, z, y) => { const p = laShopToLocal(st, x, z); return { x: p.x, z: p.z, y: y !== undefined ? y : LA_CURB + 0.05 }; };
       const northLot = typeof laLot === 'function' ? laLot('studioNorth') : null;
       const here = typeof laHere === 'function' ? laHere() : null;
       const inStudioNorth = Boolean(northLot && here && here.x >= northLot.x0 && here.x <= northLot.x1 && here.z >= northLot.z0 && here.z <= northLot.z1);
       if (inStudioNorth && !(await laGoTo('studioGate', W, { walkOnly: true }))) return null;
       if (!(await laGoTo('stage2', W, inStudioNorth ? { walkOnly: true } : null))) return null;
+      // (the set stands, its shaders and pictures ready, before the door opens)
+      await Promise.race([asked, laWait(6000)]);
+      const set = st.film = laStageSet(st, role.set), hall = laHallMade(W, st);
+      if (set.userData.hand && typeof shaderWarmModel === 'function') { const all = hall ? [set, hall.g, ...hall.extra] : [set]; all.forEach(o => { o.visible = false; }); await Promise.race([(async () => { for (const o of all) await shaderWarmModel(o); })().catch(() => null), laWait(5000)]); all.forEach(o => { o.visible = true; }); }
       laShowRoomOf(st, true);
-      const set = laStageSet(st, role.set);
       const camW = new THREE.Vector3(), lookAt = new THREE.Vector3(), backVec = new THREE.Vector3();
       const markW = i => S(st.marks[i].x, st.marks[i].z);
       const shot = (i, close) => {
         const c = st.cams[close ? 1 : 0];
-        if (!close && st.cams[0].userData.baseZ !== undefined) st.cams[0].position.z = st.cams[0].userData.baseZ - i * 0.9;
-        if (st.boom && st.boom.userData.arm) st.boom.userData.arm.rotation.y = (st.marks[i].x + 5.2) * -0.07;
+        // (counted from where camera and boom are going; they glide there)
+        const A0 = st.cams[0], arm0 = st.boom && st.boom.userData.arm, wasZ = A0.position.z, wasY = arm0 ? arm0.rotation.y : 0, glide = Boolean(st.hall && laTrip.shot && laTrip.stillShot);
+        if (!close && A0.userData.baseZ !== undefined) A0.position.z = st.camGoal = A0.userData.baseZ - i * 0.9; else if (st.camGoal !== undefined) A0.position.z = st.camGoal;
+        if (arm0) arm0.rotation.y = st.boomGoal = (st.marks[i].x + 5.2) * -0.07;
         c.getWorldPosition(camW);
         const m = markW(i);
         lookAt.set(m.x + LA_ORIGIN.x, LA_CURB + 1.6, m.z + LA_ORIGIN.z);
         backVec.copy(camW).sub(lookAt).setY(0).normalize();
         laTrip.shot = { pos: camW.clone().addScaledVector(backVec, close ? 2.4 : 5.0).setY(LA_CURB + (close ? 3.0 : 4.6)), look: lookAt.clone() };
         // Unobstructed lens POV just ahead of the camera's matte box for Museum poster stills
-        laTrip.stillShot = { pos: camW.clone().addScaledVector(backVec, -1.55).setY(LA_CURB + 2.22), look: new THREE.Vector3(lookAt.x, LA_CURB + 1.65, lookAt.z) };
+        laTrip.stillShot = { pos: camW.clone().addScaledVector(backVec, -1.55).setY(LA_CURB + 2.22), look: new THREE.Vector3(lookAt.x, LA_CURB + 1.65, lookAt.z), fov: st.hall ? 27 : 42 };
         if (close) laFace(Math.atan2(camW.x - (m.x + LA_ORIGIN.x), camW.z - (m.z + LA_ORIGIN.z)));
         c.userData.body.lookAt(lookAt);
         c.userData.body.rotateY(Math.PI);
         laShotPast(st.cams[0].parent || c, laTrip.shot);
+        if (glide) { A0.position.z = wasZ; if (arm0) arm0.rotation.y = wasY; }
       };
       const setLights = on => {
         st.lightMat.emissiveIntensity = on ? 2.6 : 0;
@@ -2008,9 +2274,9 @@ async function laShootStage(W, role) {
         if (W && W.roomLight) W.roomLight.intensity = on ? LA_FILM_LIGHT.room : (st.lightPower !== undefined ? st.lightPower : 55);
       };
       const setRolling = on => {
-        st.redLamp.emissiveIntensity = on ? 2.5 : 0.2;
-        if (st.videoMat) st.videoMat.emissiveIntensity = on ? 1.4 : 0.7;
-        st.cams.forEach(c => { c.userData.tally.material.emissiveIntensity = on ? 2.5 : 0; });
+        st.redLamp.emissiveIntensity = on ? 1.1 : 0.2;   // (brighter it was orange)
+        if (st.film) st.film.userData.rolling = on;
+        st.cams.forEach(c => { c.userData.tally.material.emissiveIntensity = on ? 1.1 : 0; });
       };
       let takes = 0, still = null, result = null;
       const notes = ['"Cut! Good. Let\'s go again, a little bigger this time."', '"Cut! Lovely. One more for safety."', '"Cut! That\'s a wrap on Kelo-1!"'];
@@ -2019,11 +2285,11 @@ async function laShootStage(W, role) {
         await laWalkLocal([S(7.0, 1.8, LA_CURB), S(7.0, -2.0), S(3.0, -6.5)]);
         state.moodTitle = `Shooting "${role.title}"`;
         for (let take = 1; take <= 3; take++) {
-          const lines = { at: markW, yaw: laShopYaw(st, 0), beats: role.beats, floor: LA_CURB + 0.05 };
+          const lines = { at: markW, yaw: laShopYaw(st, 0), beats: role.beats, floor: LA_CURB + 0.05, via: i => laSetVia(st, set, i), take: act => laSetTake(set, act) };
           if (!await laPrepareTake(take, lines)) return null;
           takes = take;
           await laCaption('Director: "Places, everyone!"', 2000);
-          await laWalkLocal([markW(0)], 1.5);
+          await laWalkLocal([...laSetVia(st, set, 0), markW(0)], 1.5);
           laFace(laShopYaw(st, 0));
           shot(0, false);
           await laCaption('Director: "Lights!"', 1400);
@@ -2038,20 +2304,23 @@ async function laShootStage(W, role) {
           await laCaption('Director: "…and ACTION!"', 1300);
           for (let i = 0; i < role.beats.length; i++) {
             const b = role.beats[i];
-            if (i > 0) { await laWalkLocal([markW(b.mark)], 1.6); laFace(laShopYaw(st, 0) + (i === 1 ? 0.35 : -0.3)); }
+            if (i > 0) { await laWalkLocal([...laSetVia(st, set, b.mark), markW(b.mark)], 1.6); laFace(laShopYaw(st, 0) + (i === 1 ? (set.userData.via ? 0 : 0.35) : -0.3)); }
+            const put = await laSetTake(set, b.act);
             const closeShot = (take === 3 && i === heroBeat) || (i === role.beats.length - 1 && take > 1);
             shot(b.mark, closeShot);
-            indoorTrip.pose = () => keloAction(b.act);
+            indoorTrip.pose = put && put.pose || (() => keloAction(b.act));
             state.speechBubble = b.line;
             // Capture the poster still live during Take 3 while Fresnel lights are ON and Kelo is in costume on mark
             if (take === 3 && i === heroBeat && !still) {
-              await laWait(260);
+              const till = put && put.pose ? 1900 : 260;   // (while it runs, not as he takes the jug up)
+              await laWait(till);
               try { still = laFilmStill(st, laTrip.stillShot); } catch (e) { still = null; }
-              await laCaption(`Kelo-1: "${b.line}"`, Math.max(800, 2800 + take * 200 - 260));
+              await laCaption(`Kelo-1: "${b.line}"`, Math.max(800, 2800 + take * 200 - till));
             } else {
               await laCaption(`Kelo-1: "${b.line}"`, 2800 + take * 200);
             }
             indoorTrip.pose = null;
+            if (put) await put();
             await laWait(300);
           }
           state.speechBubble = '';
@@ -2076,12 +2345,13 @@ async function laShootStage(W, role) {
         // (worn back to Costume & Make-up and taken off there; called off, it comes off with the trip)
         if (typeof laSetStageCostume === 'function' && laTrip.abort) laSetStageCostume(null);
         if (st.slate) laSlateGo(st.slate.userData.bearer, 'home');
-        if (st.cams[0] && st.cams[0].userData.baseZ !== undefined) st.cams[0].position.z = st.cams[0].userData.baseZ;
-        if (st.boom && st.boom.userData.arm) st.boom.userData.arm.rotation.y = 0;
+        if (st.hall) { st.camGoal = st.cams[0].userData.baseZ; st.boomGoal = 0; }
+        else { if (st.cams[0] && st.cams[0].userData.baseZ !== undefined) st.cams[0].position.z = st.cams[0].userData.baseZ; if (st.boom && st.boom.userData.arm) st.boom.userData.arm.rotation.y = 0; }
         indoorTrip.pose = null;
         if (!laTrip.abort) {
           try { await laWalkLocal([S(3.0, -6.5), S(7.0, -2.0), S(7.0, 1.8, LA_CURB)]); } catch (e) {}
         }
+        laHallGone(st); st.film = null; st.camGoal = st.boomGoal = undefined;
         if (set.parent) set.parent.remove(set);
         laDisposeObject(set);
         if (typeof laWorld !== 'undefined' && laWorld) laShowRoomOf(st, false);
@@ -2356,7 +2626,7 @@ function laFilmStill(st, overrideShot) {
         }
       }
       if (typeof scene !== 'undefined' && scene && typeof scene.updateMatrixWorld === 'function') scene.updateMatrixWorld(true);
-      const W2 = 256, H2 = 144, cam = new THREE.PerspectiveCamera(42, W2 / H2, 0.1, 400);
+      const W2 = 256, H2 = 144, cam = new THREE.PerspectiveCamera(s.fov || 42, W2 / H2, 0.1, 400);
       cam.layers.set(LA_LAYER);
       cam.position.copy(s.pos);
       cam.lookAt(s.look);

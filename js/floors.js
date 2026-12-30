@@ -23,6 +23,9 @@ const FLOORS = {
   vinyl:      { surface: 'terrazzo', size: [0.305, 0.305], joint: 0.0006, jointColour: 0x55524c, own: true, tint: 0.04, contrast: 0.3, rough: 0.4, shine: 0.2, relief: 0, wear: 0.4, stains: 0.15, air: 0.5 }, // 12 inch vinyl tile
   oakfloor:   { color: 0xa8774a, surface: 'oak', size: [2.0, 0.14], joint: 0.0012, jointColour: 0x2a1a0e, bevel: 0.0015, bond: 'random', own: true, tint: 0.2, contrast: 3.4, rough: 0.4, shine: 0.25, relief: 0.6, wear: 0.25, stains: 0, air: 0.5 },
   wideoak:    { color: 0x9c7350, surface: 'oak', size: [2.4, 0.2], joint: 0.0015, jointColour: 0x2a1a0e, bevel: 0.002, bond: 'random', own: true, tint: 0.15, contrast: 3.4, rough: 0.42, shine: 0.2, relief: 0.6, wear: 0.2, stains: 0, air: 0.5 },
+  herringbone: { color: 0x957859, surface: 'oak', size: [0.72, 0.12], herring: true, joint: 0.0012, jointColour: 0x20160d, bevel: 0.0015, own: true, tint: 0.24, contrast: 3.0, rough: 0.45, shine: 0.2, relief: 0.6, wear: 0.15, stains: 0, air: 0.5 },   // blocks of 72 x 12 cm, each laid against the side of the next
+  travertine: { surface: 'travertine', size: [0.9, 0.6], joint: 0.003, jointColour: 0x9a8b73, bevel: 0.0015, own: true, tint: 0.07, contrast: 1.15, rough: 0.55, shine: 0.12, relief: 0.35, wear: 0.15, stains: 0.05, air: 0.9 },
+  sedum:      { surface: 'sedum', contrast: 1, rough: 1, shine: 0, relief: 1.3, wear: 0.3, stains: 0, air: 1 },   // a planted roof
   deckboards: { color: 0x8f7a63, surface: 'oak', size: [2.4, 0.14], joint: 0.006, jointColour: 0x14100c, bevel: 0.004, bond: 'random', own: true, tint: 0.24, contrast: 4, rough: 0.86, shine: 0.1, relief: 1.6, wear: 0.4, stains: 0.2, air: 1 },
   carpet:     { surface: 'carpet', contrast: 1, rough: 1, shine: 0, relief: 1, wear: 0.2, stains: 0.05, air: 0.3 },
   carpettile: { surface: 'carpet', size: [0.5, 0.5], joint: 0.001, jointColour: 0x101010, own: true, tint: 0.06, contrast: 1, rough: 1, shine: 0, relief: 1, wear: 0.2, stains: 0.05, air: 0.3 },
@@ -69,7 +72,16 @@ const FLOOR_FRAG_MAP = `{
 	vec2 fgx = fdx * floorLook.x, fgy = fdy * floorLook.x; float fTint = 0.0, fJoint = 0.0, fSecond = 0.0; floorT = vec2( 0.0 );
 	#ifdef KELO_FLOOR_PIECES
 	{
-		vec2 fs = floorPiece.xy, fq = fp / fs; float fRow = floor( fq.y );
+		vec2 fs = floorPiece.xy, fpp = fp; bool fTurned = false;
+		#ifdef KELO_FLOOR_HERRING
+		{ // which block it lies in: the blocks along x and those along z, by turns; one along z is turned to lie as the others do
+			float fhn = floor( fs.x / fs.y + 0.5 ); vec2 fhp = fp / fs.y, fhi = floor( fhp ); float fhk = mod( fhi.x - fhi.y, 2.0 * fhn );
+			vec2 fhs = fhk < fhn ? vec2( fhi.x - fhk, fhi.y ) : vec2( fhi.x, fhi.y - ( 2.0 * fhn - 1.0 - fhk ) ), fhl = ( fhp - fhs ) * fs.y;
+			if ( fhk >= fhn ) { fhl = fhl.yx; fgx = fgx.yx; fgy = fgy.yx; fw = fw.yx; }
+			fuv = fhl * floorLook.x; fTurned = fhk >= fhn; fpp = fhl + floor( vec2( floorHash( fhs + 5.0 ), floorHash( fhs.yx + 9.0 ) ) * 512.0 ) * fs;
+		}
+		#endif
+		vec2 fq = fpp / fs; float fRow = floor( fq.y );
 		fq.x += floorPiece.w < 0.0 ? floorHash( vec2( fRow, 17.0 ) ) : fRow * floorPiece.w;
 		vec2 fc = floor( fq ), fd = ( fract( fq ) - 0.5 ) * fs, fe = fs * 0.5 - abs( fd );
 		float fh = floorHash( fc + 3.0 ), fh2 = floorHash( fc.yx + 41.0 );
@@ -79,6 +91,7 @@ const FLOOR_FRAG_MAP = `{
 		fj = mix( fj, floorPiece.zz / fs, smoothstep( 0.25, 0.9, fw / fs ) ); // (pieces smaller than a pixel: their average)
 		fJoint = max( fj.x, fj.y );
 		if ( floorMore.z > 0.0 ) { vec2 fb = clamp( 1.0 - ( fe - floorPiece.z * 0.5 ) / max( vec2( floorMore.z ), fw ), 0.0, 1.0 ); floorT = sign( fd ) * fb * min( vec2( 1.0 ), floorMore.z / fw ) * 0.55; }
+		if ( fTurned ) floorT = floorT.yx;
 	}
 	#endif
 	vec4 fSpot = texture2D( floorSpots, fp * 0.0144 ); float fWide = fSpot.r; // (metres wide, comes round after 69 m: r wear and the pour, g stains, b patches)
@@ -183,7 +196,7 @@ function floorMaterial(key, opts = {}) {
       mat.defines = { ...mat.defines };
       const photo = P => { if (!('KELO_FLOOR_RICH' in mat.defines)) return; U.floorMap.value = P.map; if (P.normal) U.floorNor.value = P.normal; const m = S.mean ? S.mean.map(surfaceLin) : null, k = SURFACE_MEAN * (S.gain || 1); U.floorMean.value.set(...(m || [k, k, k])); /* (sent to the graphics card already: js/shaderwarm.js) */ };
       if (F.snow && typeof SEASON_SNOW !== 'undefined') { mat.defines.KELO_FLOOR_SNOW = ''; U.keloSnow = SEASON_SNOW; if (F.drifted) mat.defines.KELO_FLOOR_DRIFTED = ''; }   // (snow: true for a floor out of doors at home; drifted: it lies there as in the meadow)
-      if (F.size) mat.defines.KELO_FLOOR_PIECES = ''; if (F.own && F.size) mat.defines.KELO_FLOOR_OWN = '';  if (F.still === false) mat.defines.KELO_FLOOR_LOCAL = '';
+      if (F.size) mat.defines.KELO_FLOOR_PIECES = ''; if (F.own && F.size) mat.defines.KELO_FLOOR_OWN = ''; if (F.herring) mat.defines.KELO_FLOOR_HERRING = '';  if (F.still === false) mat.defines.KELO_FLOOR_LOCAL = '';
       // (no other look on top: wall finishes, grime and scuffs keep off what is marked here)
       Object.assign(mat.userData, { floor: key, finish: 'floor', lookWear: true, lookWeather: 'none (a floor)', keepLook: true, laTile: 3 });
       const level = now => { // the graphics level now: relief and photo, or the drawn picture

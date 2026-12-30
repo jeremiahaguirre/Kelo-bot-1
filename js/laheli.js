@@ -149,10 +149,6 @@ function laHeliWash(quads, color, soft) {
       const o = new THREE.Mesh(g, m); o.castShadow = o.receiveShadow = false; o.renderOrder = 2; return o;
     }
 
-// Up on LA's towers and in the air the sun's shadows are kept round what is looked at, not round the street under it: at noon nothing on the
-// pad, 70 units up, threw a shadow (js/realism.js)
-function laShadowHeight(y) { return typeof laTrip !== 'undefined' && laTrip.inLA && y > 20 ? y * Math.min(1, (y - 20) / 20) : 0; }
-
 // --- On the penthouse's pad ---------------------------------------------------------------------------------------------------------------
 const LA_HELI_PAD = { x: 21.3, y: 11.6, z: 9.4, yaw: Math.PI };   // (the pad's middle in the penthouse's frame, metres; its nose to the west, its door to the south, where the stair comes up)
 const LA_HELI_NEAR = { on: 84, off: 92, cabin: 46 };              // (units from the lens: the whole model inside this, the cabin's things inside that)

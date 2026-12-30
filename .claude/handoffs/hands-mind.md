@@ -1,4 +1,42 @@
-# Hands and mind #11 (2026-12-30), on fix/hands-mind9 (from #10's b35a25831). READ FIRST; #10's to #1's handoffs follow below. NOT READY
+# Hands and mind #12 (2026-12-30), on fix/hands-mind9 (from #11's bc6c706). READ FIRST; #11's to #1's handoffs follow below. NOT READY
+
+STOPPED at the context limit. Point 1 done. Point 2 (BUG-746) done but for the lines under OPEN. Point 3: 117 of the 166 home jobs of the first part played, their misses NOT cured, LA not begun. Points 4 and 5 not begun, no sheet 12. The code is 46c2a62.
+
+## 1. His fist shuts by itself (js/kelo-grip.js, called in keloApplyReach, js/kelo-ik.js)
+Every hand a step sends somewhere without a grip of its own looks at the faces within 7.5 cm of its point (what he holds first, else the world; 2500 triangles a frame, once, and again when the point leaves). A bar: shut by its thickness, wrist turned to it, palm drawn onto it up to 5 cm. A knob: shut. A sheet, wall, big box: left as it is. So a flat hand on a sheet needs nothing said; a step that must stay open on a bar gives gl, gr or opts.grip about 0.12. A step's own gl, gr always wins; "both hands on one point" (one point for both) is left out.
+Frame time NOT measured in the game (unit test only: a 48,000 triangle ring, under 6 ms in any frame).
+
+## 2. BUG-746, long and wide things
+| what | was | now |
+|---|---|---|
+| A 3 m pipe, lumber, carried | aslant through his hips, 7 cm (3.2 cm in the pose test) | along his right side (js/longtools.js, "past") |
+| Something tall that stands before him, taken | bent down, his head up to 19 cm in it | taken upright at his hands' height, standing further off (js/kelo-handoff.js, KELO_HANDOFF.tall, tallAhead) |
+| Skis | 4 to 5 cm in his head | top leans away |
+| Boxes, logs, cello while walking | about 5 cm in his knees | 6 cm further off as he walks (KELO_STRIDE_Y, js/animations.js) |
+| Wide open things | palms 9 to 28 cm from any face | keloHandoffFaces finds the faces at carrying height: guitar and folding chair cured, easel and oak bench NOT |
+The check: scripts/tool-page.js "through", printed by tool-table.cjs as IN HIS BODY. Scene: scenes/carry.xj.js, 35 things taken, held, walked with and laid down (about 3 min in two browsers). Cards over 3 cm: 22 before the cures of taking, 5 now, to 5.1 cm. That scene was NOT played on the old build; on it "sh:1 bench" shows the planks 13.4 cm in him.
+
+## 3. The sweep: .claude/handoffs/hands-mind/tools-home-12.txt (table, then the 49 jobs not played yet)
+It ran on a build BEFORE "low things further off his knees". Worst first, none cured:
+- Sheets in the machine jobs: "Taking an acrylic offcut" 37 cm, "a sheet of plate off the stack" 32, "Lifting the skeleton" 28, "Taking it to the next station" 24, "Lifting an acrylic sign" 23. Probably one cause (js/machines.js), not looked into.
+- "Taking a copper-clad blank" 248 cm; laser-cut sign on the stairs 25 cm.
+- "MIG welding the cracked frame" on the KX308 excavator: gun 13 cm in his body. Impact wrench 5 cm in his head (excavator shoes, truck lug nuts).
+- Open hand: push stick, boards at the mitre saw, glass vase.
+- Not misses as far as I can tell, not looked at in pictures: "Digging" and planing END (the end is measured in the air), juggling, typing.
+
+## OPEN, in this order
+1. Those misses, then the 49 jobs, then the other home jobs (farm, farmbuild, deed, mega, haul, shape, quarry, road), then --la 1.
+2. Planks taken at the pickup point: still 13.4 cm in his head ("Pine planks arrived at pickup!"): opts.from says where they stand, so they are not moved off. Easel 28 cm, oak bench 13 cm from his palms.
+3. Gates for READY 1: frame times (town, garage hall, kitchen) and live's six saves, both NOT run.
+4. Points 4 and 5 of the brief.
+How to run a part: `node scripts/all-jobs.cjs --site <copy of _site> --out <dir> --only '<regex>' --tools 1 --group 4 --jobs 2 --cap 240 --cap2 240 --known <file>` (about 40 min for 166 jobs; it goes on where it stopped). An XJ scene is added to the whole job list: give --only its exact name.
+
+## Gates on 46c2a62
+Affected tests against bc6c706: 135 of 135 files. build:site, build:web good. Smoke 174 models, 0 page errors, 0 missing files. Saw, truck weld and lemonade played again: 0 misses. NOT run: frame times, live's six saves, full npm test. New tests: grab-itself, long-beside-him (each of its 3 fails on bc6c706).
+
+---
+
+# Hands and mind #11 (2026-12-30), on fix/hands-mind9 (from #10's b35a25831). #10's to #1's handoffs follow below. NOT READY
 
 STOPPED at the context limit: point 1 (BUG-744 a, b, c) done but for the open lines below; point 2: the check is built, the sweep over ALL jobs is NOT run; points 3 (only what goes into pot and jug) and 4 NOT done. No sheet 12.
 

@@ -1,21 +1,24 @@
 # Update 4 join #15 (2026-12-30), branch trial/update4c. No PR, no AI lines. HANDED OVER to #16 (context full)
-TESTED SHA 3413172, but NOT GOOD ENOUGH: see "The bad morning". Live = main 1dad8db, game code 3d6f65ad1.
+TESTED SHA b40fe04 (gates), but NOT GOOD ENOUGH: see "The bad morning", cured in d1f1576. Live = main 1dad8db, game code 3d6f65ad1.
 ## Joined, each a merge of its own; checker still 917c48a7ba
 | branch | merge | affected files (base the one before) |
 |---|---|---|
 | fix/la-studio 6277442e1 (train light) | 0380d70 | 51 of 51 |
 | fix/hands-mind6 a024d973e and fix/update4-proof 223f6bcf | 65293f7, b47de0a | 565 of 565, one round |
 | fix/camera-out3 135733e2a (READY 2, holds READY 1) | in 3413172 | 108 of 108 |
-| fix/la-studio 62485d055 (sound stage, crew, kitchen) | in b40fe04 | round-st: result at the end of this part |
+| fix/la-studio 62485d055 (sound stage, crew, kitchen) | in b40fe04 | round-st: 34 of 34, all else good too |
 Each of the first three rounds: both builds, smoke 174 models 0 errors, live's six saves nothing lost, 0 page errors, 11 of 11 clear.
-## THE BAD MORNING (first thing to do)
-Seed 7, 7:00 to 10:00, on Low (level fast), day 200, answered (day.sh ... --answer 1) on 3413172: from 7:18 at the printer bench in the Workshop (3,-1), just after "Set up his 3D printer", the card "Waiting: the way inside the Workshop is shut", and from then on nearly every way is "shut" (js/findaway.js): Post Office 26 min, gold vein 28, wind sock, Disposal Pit, meadow; mail 7 times false. Seed 23 has none of it. morning.sh 1200 7 live studio p2 c4 plays it on live, 0380d70, b47de0a, 3413172.
+## THE BAD MORNING: found, cured in d1f1576 (its proof: see the end of this part)
+Seed 7, 7:00 to 10:00 on Low, answered, on 3413172: from 7:18 he stood at (2.7,-1.2) and every way was "shut" till 10:00 (bad-morning.jpg, the right picture). bis: live and 0380d70 good; 65293f7 (hands-mind6 on it), b47de0a, 3413172 bad.
+Cause: js/garage.js garageStepTo took the place of the printer on its bench from the bench's matrix; the bench had just been built (js/printer.js buildPrinterStation3D) and not been drawn, so it lay at 0,0 of the map. He walked there out of the Workshop, 79 u. Cure: the parents' matrices first. tests/step-to-new-bench.test.js, red without.
+OPEN (Find a way): a walk inside a building let him out through its wall; once boxed in at that spot he never got out in 2.7 h of the day. What encloses it is not identified.
 ## Played on 3413172 (chain6.sh), once each, let through 0, vehicles 0 s
 KX308 fuelled true 312.6 s (he 0.67 s in things); fetch true; 26 balls, 0 slow; both mornings 0 held over 20 s, 0 vanished, 0 page errors; way home 22:00 0 page errors (BUG-717 not seen); Kuber came to the end of its way; tower and forklift to floor 3: some of the sheets looked at, he is in view, no cut to the street.
 NOT proven: the parked vehicles after a trip to LA (yardafter.js: only the e-scooter stood in that state; play it with --save .claude/handoffs/fresh-eyes3b/farm.json). Its "laWorld is not defined" is the scene's own (lib.js before LA is loaded), on both builds.
 ## Next
-1. The bad morning: which join, or live's too; to the coordinator.
+1. The two mornings and the gates on d1f1576, when not written at the end of this part.
 2. chain7.sh st p2: la-studio's plays (shoot of the cereal ad on live's save, hall, door, crew, Low beside b47de0a). Look at the pictures, the seats of js/lacrowd.js.
+2b. fix/smooth-play3, EXACTLY c6e1d1d: conflict in js/latrain.js, take both changes; live's six saves and the farm's frame time (smooth-play2, in the trial, keeps far chunks from being joined).
 3. fix/la-sun, EXACTLY 92f3a6297 (named by the coordinator 06:00 UTC, NOT begun): the sun's aim point stayed at home in LA (js/homeaway.js), live too. Merge, round.sh b40fe04 <name>, home-away and matrix-fast tests in it; LA frame time Low and High beside 3413172 in turns; pictures in LA at 9, 13, 18, 22 o'clock for glare (white signs, train, cafe, boardwalk): report what is too bright, do not tune.
 4. smooth-play's four timing scripts (hitches, set-off, grass-late, same-ways): NOT run, nothing may run beside them.
 5. npm test in full after the last branch: NOT run (last on a7a4090).

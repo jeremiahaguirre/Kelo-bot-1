@@ -32,3 +32,8 @@ Owner: LA station #4, the NEXT free slot, before all others.
 - The bent glass wall below stays bent (his correction of sheet 1); it ends under the frame, without a lip.
 - To mind: sun through the roof throws the beams' shadows on the hall's floor (that is right, no glare); the lens above the roof or in the hall sees through the panes without flicker; birds, Kelo's solid check, the platform's roof beside it; frame time (one glass material, few meshes).
 - Pictures for him: straight from above first, then the drawing's viewpoint beside the drawing, from the hall looking up, evening and night.
+
+### Two more words from him right after (2026-12-30), they lead over the part above
+"The rectangular shape will bend into the contour of the building" and "And the tongue stays".
+- The tongue (the closed strip along the street up to the peak) STAYS. "No tongue" above is void.
+- How the rectangle bends into the contour can be read in three ways; asked with a sketch from above: A) outside edge a rectangle, the solid roof covers the hall and bends with the building, the rest tinted glass; B) outside edge a rectangle, only the strip along the street solid; C) the outside edge itself bends with the building, the tongue reaches out to the peak. His answer goes here; LA station #4 waits with the outline, not with the rest.

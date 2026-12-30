@@ -688,21 +688,21 @@ function pcCanModel(had = null) {
       // (long from front to back, and held so: not turned across in front of him, js/animations.js keloCarrySize)
       if (typeof keloCarrySize === 'function') { const z = keloCarrySize(outer); if (outer.userData.carryTurn) { outer.userData.carryTurn = 0; z.set(z.z, z.y, z.x); } }
       const held = { obj: outer, tilt, rose, body, can, want: 0, tip: 0 };
-      // (by the back of the handle that arches over it, his other hand under its foot as he pours: it was hugged by its drum, his palms 8 to 9 cm off it)
+      // (by the back of the handle that arches over it, his other hand on the drum as he pours: it was hugged by its drum, his palms 8 to 9 cm off it)
       { outer.updateMatrixWorld(true); const b = new THREE.Box3().setFromObject(outer); if (!b.isEmpty() && b.max.z - b.min.z > 1.4 * (b.max.x - b.min.x)) { const m = (b.max.z - b.min.z) / PC_CAN.long, o = outer.position;
-        held.foot = new THREE.Vector3((b.min.x + b.max.x) / 2 - o.x, b.min.y - o.y, b.min.z - o.z + PC_CAN.foot * m); outer.userData.fist = { at: [held.foot.x, b.min.y - o.y + PC_CAN.grip[1] * m, b.min.z - o.z + PC_CAN.grip[0] * m], thick: PC_CAN.thick * m, tilt: [0, 0] }; } }
+        held.side = new THREE.Vector3((b.min.x + b.max.x) / 2 - o.x + PC_CAN.side[0] * m, b.min.y - o.y + PC_CAN.side[1] * m, b.min.z - o.z + PC_CAN.side[2] * m); outer.userData.fist = { at: [(b.min.x + b.max.x) / 2 - o.x, b.min.y - o.y + PC_CAN.grip[1] * m, b.min.z - o.z + PC_CAN.grip[0] * m], thick: PC_CAN.thick * m, tilt: [0, 0] }; } }
       pcCans.set(outer, held);
       return held;
     }
-// (metres on assets/models/items/watering-can.glb, from its back and its foot: its length, its handle where that rises aslant over the drum's back, the middle of its foot; how thick the bar is)
-const PC_CAN = { long: 0.54, grip: [0.04, 0.33], foot: 0.14, thick: 0.012 };
+// (metres on assets/models/items/watering-can.glb, from its back and its foot: its length, its handle where that rises aslant over the drum's back, where his other palm goes, on the drum low at its back on his left; how thick the bar is)
+const PC_CAN = { long: 0.54, grip: [0.04, 0.33], side: [-0.1, 0.06, 0.04], thick: 0.012 };
 // How far it is tipped (0 level): the whole can round his fist, or in his palms as before
 function pcTip(k) { if (!pcHeld) return; pcHeld.tip = k; const F = pcHeld.obj.userData.fist; if (F) F.tilt[0] = k; else pcHeld.tilt.rotation.x = k; }
-// While he pours: his fist before the middle of him, sweeping a little, further out the more the can is tipped (its foot swings in under his fist: 6 cm into his belly), his other palm under the can's foot
+// While he pours: his fist before the middle of him, sweeping a little, further out the more the can is tipped (its foot swings in under his fist: 6 cm into his belly), his other palm on the drum (told from his fist: the can comes into it after this is asked, and told from where it still was his palm was 24 cm over it)
 function pcPourHands() {
       const H = pcHeld; if (!H || !H.obj.userData.fist || typeof setKeloReach !== 'function') return () => {};
       const l = new THREE.Vector3(), r = new THREE.Vector3(), ar = new THREE.Vector3(), run = keloClock();
-      const fn = () => { keloGroup.localToWorld(r.set(0.14 + 0.09 * Math.sin(run() / 900), 1.45, 0.62 + 0.3 * Math.min(1, H.tip / 0.8))); H.obj.updateWorldMatrix(true, false); H.obj.localToWorld(l.copy(H.foot)); ar.set(0, 1, 1).transformDirection(H.obj.matrixWorld); return { l, r, ar, own: true, gl: 0.15, gr: 0.9 }; };
+      const fn = () => { keloGroup.localToWorld(r.set(0.14 + 0.09 * Math.sin(run() / 900), 1.45, 0.62 + 0.3 * Math.min(1, H.tip / 0.8))); H.obj.updateWorldMatrix(true, false); H.obj.localToWorld(l.copy(H.side)).sub(H.obj.localToWorld(ar.fromArray(H.obj.userData.fist.at))).add(r); ar.set(0, 1, 1).transformDirection(H.obj.matrixWorld); return { l, r, ar, own: true, gl: 0.15, gr: 0.9 }; };
       setKeloReach(fn, 10 * 60000, { held: true }); return () => clearKeloReach(fn);
     }
 // A watering can as it comes out of the Storehouse (its spout along its own x): in his right fist by its handle from the first, its spout ahead of him

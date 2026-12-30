@@ -197,17 +197,21 @@ const _hoWay = new THREE.Vector3();
 function keloHandoffWay(w) { return _hoWay.copy(w).applyQuaternion(_hoQ.copy(keloGroup.quaternion).invert()).divideScalar(keloGroup.scale.x || 1); }
 
 // Whether it is laid down on its side: a long upright thing on the ground (a pickaxe too: it doesn't stand on its point)
+// (what has feet far apart stands on them: an easel was laid flat, through his own legs)
+function keloHandoffStands(u, h) { return h > KELO_HANDOFF.tall && u.hoW > 0.75 && h < 3.2 * u.hoW; }
 function keloHandoffDownPlan(obj, opts) {
       const u = keloHandoffMeasure(obj);
       const h = u.hoH * obj.scale.y;
       if (opts.flat) return h > 1.3 * u.hoW;
+      if (keloHandoffStands(u, h)) return false;
       return !opts.to && (h > 2.2 * u.hoW || Boolean(typeof keloLongKind === 'function' && keloLongKind(obj) && h > u.hoW));
     }
 
 function keloHandoffDown(obj, opts) {
       const H = keloHand, u = keloHandoffMeasure(obj);
       if (H.down) keloHandoffFinishDown(H.down, true);
-      const to = keloHandoffPt(opts.to) || keloHandoffFront(new THREE.Vector3());
+      const tall = !opts.to && keloHandoffStands(u, u.hoH * obj.scale.y);
+      const to = keloHandoffPt(opts.to) || keloHandoffFront(new THREE.Vector3(), tall ? KELO_HANDOFF.tallAhead : undefined);
       const high = to.y - keloHandoffFloorY() > KELO_HANDOFF.high;
       keloGroup.updateMatrixWorld(true);
       keloHandoffHandsLocal(_hoV);
@@ -227,7 +231,7 @@ function keloHandoffDown(obj, opts) {
       if (lie) keloLong.lie = lie;
       const deep = Boolean(lie) || lay || !high && keloHandoffDeep(to.y, u, obj);
       H.down = { obj, t: 0, long: lie, stood, contact: deep ? KELO_HANDOFF.contactDownLow : KELO_HANDOFF.contactDown, to, high, off: obj.position.clone().sub(_hoV), q: obj.quaternion.clone(), qEnd, lay,
-        placed: opts.placed || null, real: Boolean(opts.real), parent: opts.parent || null, clip: keloHandoffTripPose() ? null : deep ? 'putLow' : high ? 'putHigh' : 'putDown', started: false, way: opts.way || null };
+        placed: opts.placed || null, real: Boolean(opts.real), parent: opts.parent || null, clip: keloHandoffTripPose() ? null : deep ? 'putLow' : high || tall ? 'putHigh' : 'putDown', started: false, way: opts.way || null };
       u.hoYaw = keloGroup.rotation.y; u.hoStand = { x: keloGroup.position.x, z: keloGroup.position.z };
     }
 

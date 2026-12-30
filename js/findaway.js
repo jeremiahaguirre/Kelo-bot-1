@@ -49,6 +49,14 @@ function wayMayGo(r) {
       return false;
     }
 
+// How long a way has been shut (H.since). It begins again only where he got on: nearer to the place than ever before, or a minute's walk from one shut
+// spot to the next, and that three times at the most. Going to and fro between two of them set it back each time, and he would never have let go (BUG-737)
+const WAY_ON = { NEARER: 2, WALK_MS: 60000, TURNS: 3 };
+function wayClock(H, d, now) {
+      if (d < H.best - WAY_ON.NEARER) { H.best = d; H.since = now; } else if (now - H.last > WAY_ON.WALK_MS && H.turns < WAY_ON.TURNS) { H.turns++; H.since = now; }
+      H.last = now;
+    }
+
 // --- Outside -----------------------------------------------------------------------------------------
 function wayAtWork() { return Boolean(state.isBusy || state.isPracticing || state.isBuilding || state.isCollectingMail || wayJob); }
 function wayWaiting() { return wayOut.on && !state.riding; }   // (whoever waits for him to arrive waits for this too: js/holds.js keloSeeingTo)
@@ -59,12 +67,17 @@ function wayHold(why, now = performance.now()) {
       const d = Math.hypot(t.x - p.x, t.z - p.z);
       if (d <= WAY.NEAR || typeof keloArrivedAt === 'function' && keloArrivedAt(t, 0.3)) { wayLetGo(); return false; }
       if (H.skip && now - H.skip.at < 60000 && Math.hypot(H.skip.x - t.x, H.skip.z - t.z) < 0.3) return false;
-      if (!H.since || Math.hypot(H.x - t.x, H.z - t.z) > 0.3) Object.assign(H, { x: t.x, z: t.z, since: now, last: now, n: 0, bare: null });
-      if (now - H.last > 60000) H.since = now;   // (he got on since: this is another place that is shut)
-      H.last = now;
-      if (now - H.since > WAY.LONG_MS) { wayKeep(t); wayLetGo(); return false; }
+      if (!H.since || Math.hypot(H.x - t.x, H.z - t.z) > 0.3) Object.assign(H, { x: t.x, z: t.z, since: now, last: now, n: 0, bare: null, best: d, turns: 0 });
+      wayClock(H, d, now);
+      // (let go: the same walk begun again at once is told at once, not after another five minutes)
+      if (now - H.since > WAY.LONG_MS) { wayKeep(t); H.skip = { x: t.x, z: t.z, at: now }; wayLetGo(); return false; }
       H.on = true; H.n++; if (H.bare) wayCard(H, 'wait', t); H.until = now + (why === 'stuck' && H.n < 3 ? 500 : H.n < 6 ? WAY.AGAIN_MS : WAY.SLOW_MS);
       return true;
+    }
+// Something solid shuts the very spot he was sent to, and he stands a step from it: for a job that only looks at it that is there (js/readydeeds.js)
+function wayBeside(to) {
+      const B = state.walkBlocked, p = state.botPos;
+      return Boolean(B && B.why === 'no-path' && Date.now() - B.at < 5000 && Math.hypot(B.x - to.x, B.z - to.z) < 0.15 && Math.hypot(to.x - p.x, to.z - p.z) <= WAY.NEAR);
     }
 function wayLetGo() { wayCardOff(wayOut); wayOut.on = false; wayOut.since = 0; wayOut.look = null; wayOut.body = null; }
 // Each step of his: does he stand and wait? When the time is up the way is planned anew by js/scene.js nextPathDirection itself
@@ -162,11 +175,12 @@ function wayTripAnew(trip, W, now = performance.now()) {
       if (wayOther) return false;
       const g = trip.path[trip.path.length - 1];
       let A = trip.anew;
-      if (!A || A.goal !== g) A = trip.anew = { goal: g, since: now, n: 0, until: 0, shut: null, look: null, title: '', card: '' };
+      if (!A || A.goal !== g) A = trip.anew = { goal: g, since: now, last: now, best: Infinity, turns: 0, n: 0, until: 0, shut: null, look: null, title: '', card: '' };
       // (the spot itself lies in something that stays: no waiting helps, its caller is told as ever, js/solid.js solidCovered)
       if (A.n > 1 && typeof solidCovered === 'function' && solidCovered(g, g.y)) { wayTripDone(trip); return false; }
+      wayClock(A, Math.hypot(g.x - trip.pos.x, g.z - trip.pos.z), Math.max(now, A.last));
       if (now - A.since > WAY.LONG_MS || A.shut) { if (!A.shut) wayKeep(null); wayTripDone(trip); return false; }
-      A.n++; A.until = now + (A.n < 5 ? WAY.AGAIN_MS : WAY.SLOW_MS); trip.walkS = 0;
+      A.n++; A.last = A.until = now + (A.n < 5 ? WAY.AGAIN_MS : WAY.SLOW_MS); trip.walkS = 0;
       Object.assign(W, { tries: 0, aside: null, look: null, best: Infinity, since: now, wayAt: 0 });
       if (!trip.site && A.n > 1 && now - A.since > 12000 && typeof solidWayOutSteps === 'function') A.look = solidWayOutSteps({ x: trip.pos.x, z: trip.pos.z }, trip.pos.y, []);
       wayCard(A, 'wait', g, trip.site);
@@ -192,7 +206,14 @@ function wayFrame() {
       const H = wayOut, t = state.targetPos, p = state.botPos;
       // (standing still the look round everything goes at a thirtieth of its pace, js/solid.js solidFrame: a wall long gone was one to him for 40 s and more)
       if ((H.on || typeof indoorTrip !== 'undefined' && indoorTrip.anew) && typeof solidScanFrame === 'function') solidScanFrame(0.4);
-      if (H.since && !H.on && t && p && (Math.hypot(H.x - t.x, H.z - t.z) > 0.3 || Math.hypot(t.x - p.x, t.z - p.z) <= WAY.NEAR || typeof keloArrivedAt === 'function' && keloArrivedAt(t))) wayLetGo();
+      // (the wait itself is looked at here, not only in his steps: once he counts as there, beside a spot that something covers, js/solid.js solidArrival, no step
+      // is taken any more, js/scene.js keloWalkStep. He stood 1.3 u from the garden for hours, and whoever waited for him to arrive waited too, BUG-737)
+      if (H.on) {
+        const now = performance.now(); H.last = now;
+        if (typeof indoorTrip !== 'undefined' && indoorTrip.active && indoorTrip.pos) { H.on = false; wayCardOff(H); }   // (a walk of another kind has him)
+        else if (now - H.since > WAY.LONG_MS + WAY.SLOW_MS * 2) walkGiveUp('no-path');
+      }
+      if (H.since && t && p && (Math.hypot(H.x - t.x, H.z - t.z) > 0.3 || Math.hypot(t.x - p.x, t.z - p.z) <= WAY.NEAR || typeof keloArrivedAt === 'function' && keloArrivedAt(t))) wayLetGo();
       if (typeof walkSqueezeTo !== 'undefined' && walkSqueezeTo && walkSqueezeTo.body && !currentPath.includes(walkSqueezeTo)) walkSqueezeTo = null;   // (planned anew on the way: all his room again)
       wayCardFrame(H); if (typeof indoorTrip !== 'undefined' && indoorTrip.anew) wayCardFrame(indoorTrip.anew);
       if (typeof indoorTrip !== 'undefined' && indoorTrip.anew && !indoorTrip.path) wayTripDone(indoorTrip);

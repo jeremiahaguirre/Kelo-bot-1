@@ -206,7 +206,7 @@ async function doReadyDeed(deed, originLabel = 'Own Whim', what = '') {
           state.moodTitle = `Walking to ${deed.place}`.slice(0, 80);
           state.speechBubble = `I'm off to ${deed.place}.`;
           renderAllUI();
-          if (!(await walkThere(spot, deed.place))) return false;
+          if (!(await walkThere(spot, deed.place)) && !wayBeside(spot)) return false;
           state.customPlaceName = deed.place;
           const to = deed.face && deed.face(spot);
           if (to) state.botRotY = Math.atan2(to.x - state.botPos.x, to.z - state.botPos.z);
@@ -224,7 +224,7 @@ async function doReadyDeed(deed, originLabel = 'Own Whim', what = '') {
         for (const s of stops) {
           const doing = { micro: state.microPose, motion: state.proceduralMotion };
           state.microPose = 'normal';
-          if (!(await walkThere(s, deed.place))) return false;
+          if (!(await walkThere(s, deed.place))) { if (!wayBeside(s)) return false; state.moodEmoji = deed.emoji; state.moodTitle = deed.title.slice(0, 80); state.speechBubble = deed.say; renderAllUI(); }
           const to = deed.face && deed.face(s);
           if (to) state.botRotY = Math.atan2(to.x - state.botPos.x, to.z - state.botPos.z);
           state.microPose = doing.micro; state.proceduralMotion = doing.motion;

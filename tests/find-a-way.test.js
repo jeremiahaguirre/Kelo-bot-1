@@ -162,3 +162,23 @@ test('on the way his body found he stays on it while the drawn squares round him
   assert.deepEqual(r, [true, false, false, false, false]);
   const src = require('fs').readFileSync(require('path').join(__dirname, '../js/scene.js'), 'utf8'); assert.match(src, /!moved && key !== currentPathKey[^\n]*wayBodyKeeps\(key\)\) \{ currentPathKey = key; pathWait\.on = false; \}\n\s*if \(key !== currentPathKey \|\| moved \|\| pathWait\.on\)/, 'asked before the way is planned anew');
 });
+
+test('BUG-737: counted as there while he waits, no step is taken any more: the wait ends all the same, and so does the one of whoever waits for him', () => {
+  const run = outside(); run('solidScanFrame = () => {}; stepOn(40)'); assert.equal(run('wayOut.on && keloSeeingTo()'), true);
+  run('arrivalRadius = () => 99; wayFrame()');   // (a thing covers the spot, he stands beside it: js/scene.js keloWalkStep asks nothing any more)
+  assert.deepEqual(JSON.parse(run('JSON.stringify([wayOut.on, keloSeeingTo(), state.moodTitle])')), [false, false, 'Watering the beans']);
+});
+test('BUG-737: a wait that no step looks at is let go too, a little after WAY.LONG_MS; the same walk begun again at once is told at once', () => {
+  const run = outside(); run('solidScanFrame = () => {}; stepOn(40); var go = s => { for (let i = 0; i < s; i++) { T += 1000; wayFrame(); } }; go(200)'); assert.equal(run('wayOut.on'), true, 'four minutes: still his');
+  run('go(130)'); assert.equal(run('wayOut.on || keloSeeingTo()'), false); assert.equal(run('state.walkBlocked.why'), 'no-path');
+  assert.equal(run('state.targetPos = { x: -30, z: 20 }; state.walkBlocked = null; wayHold("no-path", T)'), false);
+});
+test('BUG-737: to and fro between two shut spots sets the five minutes back three times at the most; really nearer to the place it begins again', () => {
+  const run = outside(), mins = run(`(() => { const t0 = T; state.targetPos = { x: -30, z: 20 }; for (let i = 0; i < 200; i++) { state.botPos = { x: -30, z: i % 2 ? 32 : 33 }; if (!wayHold('no-path', T)) return (T - t0) / 60000; T += 70000; } return Infinity; })()`);
+  assert.ok(mins > 5 && mins < 12, String(mins));
+  const near = outside(); assert.equal(near(`(() => { state.targetPos = { x: -30, z: 20 }; for (let i = 0; i < 8; i++) { state.botPos = { x: -30, z: 50 - 3 * i }; if (!wayHold('no-path', T)) return i; T += 240000; wayOut.last = T; } return 'his'; })()`), 'his');
+});
+test('BUG-737: a spot shut by something solid, he stands a step from it: there, for a job that only looks; not from farther off, nor for another spot', () => {
+  const run = outside(); run(`state.walkBlocked = { x: 5, z: 5, at: Date.now(), why: 'no-path' }; state.botPos = { x: 5, z: 6 };`);
+  assert.deepEqual(JSON.parse(run(`JSON.stringify([wayBeside({ x: 5.03, z: 5 }), wayBeside({ x: 5, z: 6.5 }), (state.botPos = { x: 5, z: 6.4 }, wayBeside({ x: 5, z: 5 }))])`)), [true, false, false]);
+});

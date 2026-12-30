@@ -635,10 +635,10 @@ describe('LA street furniture at real size (js/lacity.js, geometry in metres, sc
   });
 });
 
-describe('LA station platform waste bin at real size (js/lamap.js, world units, 1.6 per metre)', () => {
+describe('LA station platform waste bin at real size (js/lastation.js, world units, 1.6 per metre)', () => {
   it('0.9-1.0 m tall, standing on the platform', () => {
-    const src = fs.readFileSync(path.join(ROOT, 'js/lamap.js'), 'utf8');
-    const m = src.match(/laCyl\(g, ([\d.]+), ([\d.]+), ([\d.]+), M\.concreteDark, bx, PY \+ ([\d.]+), z \+ 2\.2, 10\)/);
+    const src = fs.readFileSync(path.join(ROOT, 'js/lastation.js'), 'utf8');
+    const m = src.match(/laCyl\(g, ([\d.]+), ([\d.]+), ([\d.]+), M\.steel, x, PY \+ ([\d.]+), Z\(z\) \+ 2\.2, 10\)/);
     assert.ok(m, 'bin geometry found');
     const h = +m[3] / 1.6, bottom = (+m[4] - m[3] / 2) / 1.6;
     assert.ok(h >= 0.9 && h <= 1.0, `bin ${h} m tall`);

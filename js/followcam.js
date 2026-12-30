@@ -574,7 +574,7 @@ function fcamLensStep(V, S, yaw, pitch, dist, dt, cast, floorAt) {
     V.outFor = V.letOut ? 0 : Math.min(9, (V.outFor === undefined ? 9 : V.outFor) + dt);   // (s since it was last let out)
     if (room < V.reach - 0.05) { if (!V.drawing && V.outFor < 5) V.pumps = Math.min(5, V.pumps + 1); V.drawing = true; V.letOut = false; } else V.drawing = false;
     if (room < V.reach - 0.05) { V.reach = Math.max(room, V.reach - FCAM_IN_SPEED * dt); V.hold = (near ? 0.15 : V.rideT > 0 ? FCAM_RIDE_CLEAR_S : V.reach < dist * 0.5 ? FCAM_CLEAR_S * 0.4 : FCAM_CLEAR_S) * 2 ** (V.rideT > 0 ? 0 : Math.ceil(V.pumps)); }
-    else { V.hold = Math.max(0, Math.min(V.hold || 0, near ? 0.15 : 99) - dt); const to = near ? Math.max(more, Math.min(room, FCAM_NEED)) : more; if (!V.hold && to > V.reach + (near ? 0.05 : 0.4)) V.letOut = true; if (V.letOut) { V.reach = Math.min(Math.max(V.reach, to), V.reach + Math.max(V.rideT > 0 ? Math.max(FCAM_RIDE_OUT, (dist - V.reach) * 1.5) : FCAM_OUT_SPEED, (dist * 0.7 - V.reach) * 2, near ? (FCAM_NEED - V.reach) * 5 : 0) * dt); if (V.reach >= to - 0.01) V.letOut = false; } }
+    else { V.hold = Math.max(0, Math.min(V.hold || 0, near ? 0.15 : V.rideT > 0 ? FCAM_RIDE_CLEAR_S : 99) - dt); const to = near ? Math.max(more, Math.min(room, FCAM_NEED)) : more; if (!V.hold && to > V.reach + (near ? 0.05 : 0.4)) V.letOut = true; if (V.letOut) { V.reach = Math.min(Math.max(V.reach, to), V.reach + Math.max(V.rideT > 0 ? Math.max(FCAM_RIDE_OUT, (dist - V.reach) * 1.5) : FCAM_OUT_SPEED, (dist * 0.7 - V.reach) * 2, near ? (FCAM_NEED - V.reach) * 5 : 0) * dt); if (V.reach >= to - 0.01) V.letOut = false; } }
     if (V.reach >= dist - 0.02 && V.clearT > FCAM_CLEAR_S) V.short = false;
   } else V.reach = dist;
   let G = at(Math.min(dist, V.reach));

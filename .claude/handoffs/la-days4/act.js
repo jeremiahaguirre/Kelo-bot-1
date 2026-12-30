@@ -1,0 +1,2 @@
+// One thing in LA, begun at its door: AT the place, ACT (W) => promise; pictures by play-check
+if (!await enter(false)) return 'never in LA'; await until(() => laWorld.crowd && laWorld.crowd.ready, 90); walletEarn(500, 'test', 'test'); if (typeof BEFORE !== 'undefined') await BEFORE(laWorld); await near(AT); await wait(1500); N('SUM begins'); await ACT(laWorld); N('SUM ends', rnd()); await wait(3000); window.__over = true; return 'done';

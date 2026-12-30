@@ -290,40 +290,43 @@ function laCrowdTick(W, dt) {
             } else p.wait = 0.5;
           } else {
             const n = p.path[0], dx = n.x - p.pos.x, dz = n.z - p.pos.z, d = Math.hypot(dx, dz);
-            // Kelo-1 just ahead: wait for him
+            // Kelo-1 just ahead: wait for him, and after a moment step aside and go round him (they stood round him for as long as he stood)
             const ax = kx - p.pos.x, az = kz - p.pos.z, ad = Math.hypot(ax, az);
-            let aside = false, blocked = ad < 1.8 && d > 0.01 && (ax * dx + az * dz) / d > 0.2;
+            let aside = false, still = p.passT > 0 ? false : ad < 1.8 && d > 0.01 && (ax * dx + az * dz) / d > 0.2, blocked = still, held = false;
             // at the kerb of a signalled crossing: wait for the green going this way (js/latraffic.js)
-            if (!blocked && !p.crossOk) { if (typeof laWalkSignalOk !== 'function' || laWalkSignalOk(W, p.pos.x, p.pos.z, n.x, n.z)) p.crossOk = true; else blocked = true; }
+            if (!blocked && !p.crossOk) { if (typeof laWalkSignalOk !== 'function' || laWalkSignalOk(W, p.pos.x, p.pos.z, n.x, n.z)) p.crossOk = true; else blocked = held = true; }
             // a car across their way (one that set off, or a Kuber at the kerb): not into its side
             p.car = null;
-            if (p.letT > 0) { p.letT -= dt; blocked = true; p.car = p.letCar; }
+            if (p.letT > 0) { p.letT -= dt; blocked = held = true; p.car = p.letCar; }
             if (!blocked && d > 0.01 && p.root.visible && typeof laCarAtStep === 'function') {
               const px = p.root.position.x, pz = p.root.position.z, car = laCarAtStep(W, px + dx / d * 0.9, pz + dz / d * 0.9);
               if (car && (!laCarAtStep(W, px, pz) || (car.v > 0.05 && Math.hypot(px + dx / d * 0.9 - car.pos.x, pz + dz / d * 0.9 - car.pos.z) < Math.hypot(px - car.pos.x, pz - car.pos.z)))) {
-                blocked = true;
+                blocked = held = true;
                 p.car = car;
               }
             }
             // (it stands there for them, and they for it, for good: on round its bumper, or a step back and it goes first)
             if (p.car && (p.letT > 0 || (p.car.v < 0.05 && (p.car.why === 'person' || p.car.why === 'crossing')))) aside = laStepRoundCar(p.car, p, dt);
-            // someone just ahead on the same side of the sidewalk: slow to their pace (wait); someone standing
-            // still there (they will not move on): after a moment, step out and pass them on the other side
-            let still = false;
+            // someone just ahead on the same side of the sidewalk: slow to their pace (wait), an arm's length behind one who stands; someone
+            // standing there: after a moment, step out and pass them on the other side. Also one who waits for somebody else himself: two who
+            // met at a corner each waited for the other to go, for good, and all who came after stood there too, ten by the evening.
+            // Only behind one who waits at the kerb for the light, or for a car, they queue
             if (p.passT > 0) p.passT -= dt;
             if (!blocked && d > 0.01) {
               const near = laCrowdNear(p.root.position.x, p.root.position.z);
               for (let j = 0; j < near.length; j++) {
                 const o = near[j];
                 if (o === p || !o.root.visible) continue;
-                const standing = o.fixed || o.idleOnly || (!o.walking && o.wait > 0);
+                const standing = !o.walking;
                 if (standing && p.passT > 0) continue;
                 const ox = o.root.position.x - p.root.position.x, oz = o.root.position.z - p.root.position.z, along = (ox * dx + oz * dz) / d, across = Math.abs(ox * dz - oz * dx) / d;
-                if (along > 0.1 && along < LA_PERSON_GAP + 0.6 && across < LA_PERSON_GAP + 0.05) { blocked = true; still = standing; break; }
+                if (along > 0.1 && along < LA_PERSON_GAP + (standing ? 1 : 0.6) && across < LA_PERSON_GAP + 0.05) { blocked = true; still = standing; held = Boolean(o.held); break; }
               }
             }
             p.blockT = blocked && still ? (p.blockT || 0) + dt : 0;
-            if (p.blockT > 1.5) { p.passT = 3; p.blockT = 0; }
+            p.held = held;
+            // (each has a patience of their own, so that of two only one steps out)
+            if (p.blockT > (held ? 45 : 1.2 + (i * 0.37) % 1.6)) { p.blockT = 0; if (Math.abs(p.keep) === 0.6 && laWalkSideFree(p, -p.keep) || !laTurnBackWalker(W, p)) p.passT = 3; }
             if (!blocked) {
               const step = Math.min(d, p.speed * dt);
               if (d > 0.001) { p.pos.x += dx / d * step; p.pos.z += dz / d * step; p.pos.y += (n.y - p.pos.y) * Math.min(1, step / Math.max(d, 0.001)); p.yawT = Math.atan2(dx, dz); }
@@ -334,14 +337,14 @@ function laCrowdTick(W, dt) {
                 if (!p.path.length) {
                   const near = laCrowdNear(p.root.position.x, p.root.position.z);
                   let occupied = false;
-                  for (let j = 0; j < near.length && !occupied; j++) occupied = near[j] !== p && Math.hypot(near[j].root.position.x - p.root.position.x, near[j].root.position.z - p.root.position.z) < LA_PERSON_GAP * 2;
+                  for (let j = 0; j < near.length && !occupied; j++) occupied = near[j] !== p && Math.hypot(near[j].root.position.x - p.root.position.x, near[j].root.position.z - p.root.position.z) < LA_PERSON_GAP * 2.4;
                   p.wait = occupied ? 0 : 2 + Math.random() * 6;
                 }
               }
             }
             p.walking = !blocked; p.aside = aside;
           }
-          if (p.wait > 0 || !p.path.length) p.walking = p.aside = false;
+          if (p.wait > 0 || !p.path.length) p.walking = p.aside = p.held = false;
           // (keep to the right of the sidewalk's middle line, so two passing never meet head on)
           // (and clear of what stands there: laWalkSide)
           const keep = p.path.length ? laWalkSide(p) : p.keep === undefined ? -0.6 : p.keep; p.keep = keep;
@@ -397,6 +400,14 @@ function laCrowdTick(W, dt) {
           laPushPerson(p, dx * k, dz * k);
         }
       }
+    }
+// No room to pass here: round, back along this stretch and somewhere else. False when that way too leads on through here
+function laTurnBackWalker(W, p) {
+      const a = p.legFrom, b = p.path[0], N = W.nav.nodes, to = N[Math.floor(Math.random() * N.length)];
+      if (!a || !b || a === b || to === a) return false;
+      const path = laNavPath(W, a, to); if (!path || path.length < 2 || path[1] === b) return false;
+      p.path = path; p.legFrom = b; p.node = to; p.crossOk = true;
+      return true;
     }
 // Out of somebody's way by (dx, dz), but not into what stands there: at the roller coaster he pushed one into its frame, who stood in it for 6 s
 function laPushPerson(p, dx, dz) {

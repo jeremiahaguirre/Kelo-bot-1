@@ -1,0 +1,5 @@
+// The last 8 u of the ride up in Tower B, a picture each frame from 53 to 57.5: whose meshes are not drawn as they were a frame before
+if (!await enter(false)) return 'never in LA'; await wait(1000); const ph = laWorld.penthouse, L = ph.lift; Object.assign(indoorTrip.pos, { x: L.x + LA_ORIGIN.x, z: L.z + LA_ORIGIN.z, y: LA_CURB }); laLiftRoom(L, 'cab'); await wait(1500);
+const all = () => { const a = []; const go = o => { a.push(o); o.children.forEach(go); }; go(keloGroup); go(L.cab); return a; }, sig = o => [o.visible, o.layers.mask, o.isMesh && [].concat(o.material).map(m => m.uuid.slice(0, 4) + m.opacity.toFixed(2) + m.transparent + m.visible + m.colorWrite + m.depthWrite + (m.alphaHash || '')).join()].join('|');
+const was = new Map(); setInterval(() => { if (L.cab.position.y < 45) return; for (const o of all()) { const s = sig(o); if (was.has(o) && was.get(o) !== s) N('CHG', L.cab.position.y.toFixed(2), o.name || o.type, was.get(o), '->', s); was.set(o, s); } }, 30);
+state.moodTitle = 'Riding the lift up Tower B'; await laSkyLiftRide(L, true); await wait(3000); window.__over = true; return 'done';

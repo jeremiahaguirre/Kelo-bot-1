@@ -1,0 +1,2 @@
+// The ice cream on the boardwalk: he eats it under the umbrella; what stands between the sun and the seat
+if (!await enter(false)) return 'never in LA'; walletEarn(500, 'test', 'test'); await near('iceCream'); await wait(1500); N('SUM begins', Object.keys(laWorld.places).join(' ')); laEatIceCream(laWorld); await until(() => /^Eating/.test(state.moodTitle), 90); N('SUM sits', rnd()); await wait(16000); window.__over = true; return 'done';

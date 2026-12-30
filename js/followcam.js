@@ -946,6 +946,14 @@ function fcamEats() {
   const c = typeof keloClip !== 'undefined' && keloClip ? keloClip.cur : null;
   return Boolean(c && c.A && /^eat/.test(c.A.name || '')) || /^(Eating|Drinking|Having (a|an|his) |Picking )/.test(state.moodTitle || '');
 }
+// (a post or the like right before the lens hides nothing of him and still is a sixth of the picture, for the whole drink: the string lights' post on the pier. 0 from FCAM_POST off on, 1.2 at the lens)
+const FCAM_POST = 3;
+function fcamPostBefore(P, S) {
+  if (typeof solidStill !== 'function') return 0;
+  const list = solidStill(P.x, P.z, P.y - 1, FCAM_POST); if (!list.length) return 0;
+  const H = solidRoom(list, P.x, P.z, P.y - 1, FCAM_POST);
+  return H.r && (H.x - P.x) * (S.x - P.x) + (H.z - P.z) * (S.z - P.z) > 0 ? 1.2 * (1 - H.d / FCAM_POST) : 0;
+}
 function fcamMealSide(dt) {
   const M = fcamMeal; if (!fcamEats() || typeof keloHead === 'undefined' || !keloHead || !keloRightHand || !fcamView.s) { M.t = M.rest = 0; return M.side = 0; }
   const k = keloGroup.position, V = fcamView;
@@ -953,7 +961,7 @@ function fcamMealSide(dt) {
   if (M.t < FCAM_MEAL.after || M.rest > 0) return M.side = 0;
   const back = keloGroup.rotation.y + Math.PI, need = Math.min(FCAM_NEED, V.base * V.zoom * 0.95) * 0.8, from = exploreCam.cur.yaw; let best = 0, least = FCAM_MEAL.most;
   // (picking he faces the row: his front is on the other side of it, and up the ladder the next tree filled half the picture. Beside him, in the aisle)
-  (/^Picking /.test(state.moodTitle || '') ? FCAM_MEAL.pick : FCAM_MEAL.sides).forEach((s, i) => { const P = fcamSightSpot(back + s); if (P.room < need) return; const c = fcamSightCost(P) + 0.06 * i + 0.1 * Math.abs(fcamWrapAngle(back + s - from)) + (fcamFill(P, V.s, FCAM_FILL_MOST) >= FCAM_FILL_MOST ? 0.8 : 0); if (c < least) { least = c; best = s; } });
+  (/^Picking /.test(state.moodTitle || '') ? FCAM_MEAL.pick : FCAM_MEAL.sides).forEach((s, i) => { const P = fcamSightSpot(back + s); if (P.room < need) return; const c = fcamSightCost(P) + 0.06 * i + 0.1 * Math.abs(fcamWrapAngle(back + s - from)) + (fcamFill(P, V.s, FCAM_FILL_MOST) >= FCAM_FILL_MOST ? 0.8 : 0) + fcamPostBefore(P, V.s); if (c < least) { least = c; best = s; } });
   M.x = k.x; M.z = k.z; if (!best) M.rest = FCAM_MEAL.again;
   return M.side = best;
 }

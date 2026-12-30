@@ -170,7 +170,7 @@ function laBuildBeach(W) {
         [0.55, 1.75].forEach(h => laBox(g, 0.08, 0.15, 3.5, M.boardwalk, c.x + 0.1, y + h, c.z));
         [0xf2b23e, 0x8fd0ea, 0xe8715f].forEach((color, k) => boards.push(laBoardUp(c.x + 0.42, y + 0.02, c.z - 1.05 + k * 1.05, Math.PI / 2, 0.12, color)));
       });
-      if (boards.length) laGarmentStock(g, boards);
+      if (boards.length) boards.forEach((b, i) => { if (i % 3 === 0) laSeenNear(W, [laGarmentStock(g, boards.slice(i, i + 3)).group], () => ({ x: b.m[12], z: b.m[14] }), 120); });
       // shade cabanas and umbrellas dotted over the sand
       const cols = [0xef4444, 0x3b82f6, 0xfacc15, 0x22c55e, 0xf472b6];
       // (over the sand either side of the beach promenade, clear of the pier, the courts, the beach walk and its links
@@ -1232,8 +1232,7 @@ function laArcadeRest(W, inner, sh, aw, machines, trim) {
       [1.5, 2.5, 3.5].forEach((y, r) => { laBox(inner, 9.6, 0.06, 0.7, board, 0, y, -D + 0.62, { shadow: false }); for (let i = 0; i < 12; i++) goods.push({ kind: (i + r) % 3 ? 'ball' : 'bucket', id: 'arcade-prize', color: 0xffffff, x: -4.4 + i * 0.8, y: y + 0.035, z: -D + 0.66, ry: i * 1.1, rack: 'prizes' }); });
       const prizes = laGarmentStock(inner, goods);
       // (from afar nobody looks in through its windows: only the games he plays are drawn then)
-      const c = laShopToLocal(sh, 0, -D / 2), far = [stock.group, prizes.group, inner.children.find(o => o.name === 'la-patio-metal-arcade')].filter(Boolean); let next = 0;
-      W.ticks.push(t => { if (t < next && next - t < 1) return; next = t + 0.3; const on = Math.max(Math.abs(camera.position.x - LA_ORIGIN.x - c.x) - aw / 2, Math.abs(camera.position.z - LA_ORIGIN.z - c.z) - D / 2) < 45; far.forEach(o => { o.visible = on; }); });
+      laSeenNear(W, [stock.group, prizes.group, inner.children.find(o => o.name === 'la-patio-metal-arcade')].filter(Boolean), () => laShopToLocal(sh, 0, -D / 2), 45, aw / 2, D / 2);
     }
 
 // --- The arcade hall and the food stalls on the land end of the pier -----------------------------------------
@@ -1673,6 +1672,12 @@ function* laBuildBeachShops(W) {
 // Pacific Surf Co.: weathered wood siding, a sign board, fabric awnings, surfboards on the front
 const LA_SURF_HOLES = [{ x0: -9.5, x1: -4.0, y0: 1.2, y1: 5.0 }, { x0: -1.8, x1: 1.8, y0: 0, y1: 4.8 }, { x0: 4.0, x1: 9.5, y0: 1.2, y1: 5.0 }];   // (the front of Pacific Surf Co.: window, door, window)
 const laSurfBattens = (x, H) => { const h = LA_SURF_HOLES.find(o => x > o.x0 - 0.04 && x < o.x1 + 0.04); return h ? [[0, h.y0], [h.y1, H]].filter(([a, b]) => b > a) : [[0, H]]; };
+// Small things that nobody makes out from afar are drawn only with the lens within r of them (of the hall round them, hx and hz to its walls):
+// looked at three times a second. where: their middle, asked when it is first needed
+function laSeenNear(W, things, where, r, hx = 0, hz = 0) {
+      let next = 0, c = null; if (!things.length || !W.ticks) return;
+      W.ticks.push(t => { if (t < next && next - t < 1) return; next = t + 0.3; c = c || where(); const dx = Math.max(0, Math.abs(camera.position.x - W.group.position.x - c.x) - hx), dz = Math.max(0, Math.abs(camera.position.z - W.group.position.z - c.z) - hz), on = dx * dx + dz * dz < r * r; things.forEach(o => { o.visible = on; }); });
+    }
 // A longboard standing up at (x, y, z), nose up, its deck looking along +z turned by ry, leaning back by `lean`
 function laBoardUp(x, y, z, ry, lean, color, leash = false) {
       const M = new THREE.Matrix4().makeRotationY(ry).multiply(new THREE.Matrix4().makeRotationX(-lean)).multiply(new THREE.Matrix4().makeRotationFromEuler(new THREE.Euler(0, Math.PI / 2, Math.PI / 2, 'YXZ')));
@@ -1711,7 +1716,7 @@ function laBeachSurf(W, fx, z, Wd, D) {
       [4.4, 9.4].forEach(x => { laCyl(f, 0.03, 0.03, 2.5, M.roofGalv, x, 1.25 + LA_CURB / 2, 1.6, 10); laBox(f, 0.08, 0.05, 0.9, M.roofGalv, x, LA_CURB + 0.03, 1.6, { shadow: false }); });
       laBox(f, 5.06, 0.045, 0.045, M.roofGalv, 6.9, 2.52, 1.6, { shadow: false });
       for (let i = 0; i < 26; i++) out.push({ kind: 'tee', id: 'ps-show', color: [0x4a90b8, 0xe07b43, 0xf1eee6, 0x4f8f6a, 0xe3bd4f, 0x2f3d52][Math.floor(i / 3) % 6], x: 4.68 + i * 0.178 + ((i * 7) % 5) * 0.012, y: 2.535, z: 1.6, ry: Math.PI / 2 + (((i * 13) % 11) - 5) * 0.045, rack: 'rail' });
-      laGarmentStock(f, out);
+      laSeenNear(W, [laGarmentStock(f, out).group], () => ({ x: fx, z }), 95);
       // the shaka emblems either side of the sign
       const shaka = laShakaTexture(), shakaMat = new THREE.MeshStandardMaterial({ map: shaka, transparent: true, roughness: 0.7 });
       [-7.6, 7.6].forEach(x => { const e = new THREE.Mesh(new THREE.CircleGeometry(1.1, 32), shakaMat); e.position.set(x, 7.0, 0.1); f.add(e); });

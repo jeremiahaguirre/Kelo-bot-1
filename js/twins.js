@@ -212,9 +212,9 @@ function twinBatchRoom(B, things, verts, index) {
     }
 // The new ones of a material: their shapes go in once, then each is a copy of one
 function* twinBatchAdd(list, key, names) {
-      const T = twins, m0 = list[0][0].material, receive = list[0][0].receiveShadow;
+      const T = twins, m0 = list[0][2], receive = list[0][0].receiveShadow;
       let B = T.batches.get(key);
-      const fresh = list.filter(([o]) => !(B && o.layers.twin && o.layers.twin.batch === B && o.layers.twin.geo === o.geometry && o.layers.twin.mat === o.material)).map(([o, L]) => ({ o, L, geo: o.geometry, mat: o.material, s: null }));   // (as they are now: either may be swapped before its turn comes, and is then found again)
+      const fresh = list.filter(([o, , mat]) => !(B && o.layers.twin && o.layers.twin.batch === B && o.layers.twin.geo === o.geometry && o.layers.twin.mat === mat)).map(([o, L, mat]) => ({ o, L, geo: o.geometry, mat, s: null }));   // (as they are now: either may be swapped before its turn comes, and is then found again)
       if (!fresh.length) return;
       T.found += fresh.length;
       if (!B) {
@@ -280,8 +280,8 @@ function* twinScan(W) {
         const look = !up && twinLookOf(o.material);
         if (!look || !look.key) continue;
         const p = o.geometry.attributes.position, quick = p.count + ',' + (o.geometry.index ? o.geometry.index.count : 0) + '|' + look.key + '|' + o.receiveShadow;
-        (found.get(quick) || found.set(quick, []).get(quick)).push([o, look]);
-        if (p.count <= TWINS.BATCH_VERTS) alone.set(o, look);
+        (found.get(quick) || found.set(quick, []).get(quick)).push([o, look, o.material]);   // (with the material that was looked at: by its turn, some frames on, what stands before the lens has faded and wears another, js/fadelots.js, js/followcam.js)
+        if (p.count <= TWINS.BATCH_VERTS) alone.set(o, [look, o.material]);
       }
       T.shadowSets.forEach(D => { D.need = 0; });
       for (const list of found.values()) {
@@ -290,7 +290,7 @@ function* twinScan(W) {
         for (const it of list) { const s = twinShape(it[0].geometry); (kinds.get(s) || kinds.set(s, []).get(s)).push(it); yield; }
         for (const [shape, group] of kinds) {
           if (group.length < TWINS.MIN || group[0][1].key.startsWith('wall')) continue;
-          const o0 = group[0][0], m0 = o0.material, key = shape.id + '|' + group[0][1].key + '|' + o0.receiveShadow;
+          const o0 = group[0][0], m0 = group[0][2], key = shape.id + '|' + group[0][1].key + '|' + o0.receiveShadow;
           let S = T.sets.get(key);
           if (!S) {
             const m = twinWhite(m0);
@@ -300,11 +300,11 @@ function* twinScan(W) {
           const side = shadowBatchSide(m0);
           let D = null;
           if (side >= 0 && group.some(([o]) => o.castShadow)) { D = twinSet(T.shadowSets, shape.id + '|' + side, shape, S.material, true, false); D.need += group.length; twinRoom(D, D.need, T.at); }
-          for (const [o, look] of group) {
+          for (const [o, look, mat] of group) {
             if (o.layers.constructor === THREE.Layers) o.layers = new KeloChunkLayers(null, o.layers.mask);
             const pos = o.geometry.attributes.position;
             if (!o.layers.twin || o.layers.twin.set !== S) T.found++;
-            o.layers.twin = { mesh: o, mat: o.material, geo: o.geometry, pos, version: pos.version, look, set: S, shadow: D, batch: null, id: 0 };
+            o.layers.twin = { mesh: o, mat, geo: o.geometry, pos, version: pos.version, look, set: S, shadow: D, batch: null, id: 0 };
             alone.delete(o);
           }
           yield;
@@ -313,12 +313,12 @@ function* twinScan(W) {
       // What is left, by material
       if (!renderer.extensions.has('WEBGL_multi_draw')) return;
       const by = new Map();
-      for (const [o, look] of alone) {
-        const names = twinNeeds(o.geometry, o.material);
+      for (const [o, [look, mat]] of alone) {
+        const names = twinNeeds(o.geometry, mat);
         if (!names) continue;
         if (!o.geometry.boundingSphere) o.geometry.computeBoundingSphere();
         const k = look.key + '|' + o.receiveShadow, b = by.get(k) || by.set(k, { names, look, list: [] }).get(k);
-        b.list.push([o, look]);
+        b.list.push([o, look, mat]);
       }
       yield;
       for (const b of by.values()) if (b.list.length >= TWINS.BATCH_MIN) yield* twinBatchAdd(b.list, b.look.key + '|' + b.list[0][0].receiveShadow, b.names);

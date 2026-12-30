@@ -32,13 +32,16 @@ const LEATHER_GLOVE = Object.assign({}, WELD_GLOVE, {
 const workGloves = {
   heat: { kind: 'heat', W: HEAT_GLOVE, file: '../items/heat-gloves', left: null, right: null, st: null, busy: false },
   cut: { kind: 'cut', W: CUT_GLOVE, file: '../items/cut-gloves', left: null, right: null, st: null, busy: false },
-  leather: { kind: 'leather', W: LEATHER_GLOVE, file: '../items/leather-gloves', left: null, right: null, st: null, busy: false }
+  leather: { kind: 'leather', W: LEATHER_GLOVE, file: '../items/leather-gloves', left: null, right: null, st: null, busy: false },
+  // (the garage hall's own welding gloves, the same as at the Welding Studio's bay: he welded frames there with bare hands)
+  weld: { kind: 'weld', W: Object.assign({}, WELD_GLOVE, { look: { hide: ['leather', 0x802b1a], cuff: ['leather', 0x2b2421], welt: ['leather', 0xd9ad52] } }), file: '../items/welding-gloves', left: null, right: null, st: null, busy: false }
 };
 // (the long rubber ones that hang in a closed station's ports, js/additive.js amPortArms: on his hands only while his arms are in there)
 workGloves.port = { kind: 'port', W: Object.assign({}, HEAT_GLOVE, { look: { hide: ['rubber', 0x1d1f22], cuff: ['rubber', 0x1d1f22], welt: ['rubber', 0x141517] } }), file: '../items/heat-gloves', left: null, right: null, st: null, busy: false };
-wgMore.push(workGloves.heat, workGloves.cut, workGloves.leather, workGloves.port);
+wgMore.push(workGloves.heat, workGloves.cut, workGloves.leather, workGloves.weld, workGloves.port);
 Object.assign(WORKSHOP_SUPPLIES, {
   heatGloves: { ask: 'Two pairs of long heat-resistant gloves', re: /heat.?resistant gloves/i, kind: 'safety', label: 'long heat-resistant gloves (furnace and DED cell)', uses: ['wear'] },
+  hallWeldGloves: { ask: 'A pair of leather welding gloves', re: /welding (gloves|gauntlets)|welder'?s gloves/i, kind: 'safety', label: 'welding gloves (garage hall)', uses: ['wear'] },
   cutGloves: { ask: 'Two pairs of cut-resistant gloves', re: /cut.?resistant gloves/i, kind: 'safety', label: 'cut-resistant gloves (plasma table and Haas)', uses: ['wear'] }
 });
 if (typeof ITEM_KINDS !== 'undefined') ITEM_KINDS.unshift(
@@ -120,12 +123,13 @@ if (typeof perfEvery === 'function' && typeof document !== 'undefined') perfEver
   { key: 'glovesHotN', floor: 2, building: 'north', side: 'east', at: { x: 10.25, z: -9.25, ry: -Math.PI / 2 }, tray: 'hot', gloves: 'heat', supply: 'heatGloves', learnAs: 'furnace', noPD: true },
   { key: 'glovesHot3', floor: 3, at: { x: -5.6, z: 1.5, ry: Math.PI }, gloves: 'heat', supply: 'kevlarGloves', learnAs: 'glass' },
   { key: 'glovesCut1', floor: 1, at: { x: 2.3, z: -14.95, ry: -Math.PI / 2 }, tray: 'sharp', gloves: 'cut', supply: 'cutGloves', learnAs: 'plasma' },
-  { key: 'glovesCutN', floor: 1, building: 'north', side: 'west', at: { x: -0.9, z: -2.74, ry: Math.PI / 2 }, tray: 'sharp', gloves: 'cut', supply: 'cutGloves', learnAs: 'haasvs1', noPD: true }
-].forEach(d => registerWorkshopMachine({ name: d.gloves === 'heat' ? 'Heat gloves on their stand' : 'Cut-resistant gloves on their stand', short: d.gloves === 'heat' ? 'heat gloves' : 'cut gloves', kind: 'post',
+  { key: 'glovesCutN', floor: 1, building: 'north', side: 'west', at: { x: -0.9, z: -2.74, ry: Math.PI / 2 }, tray: 'sharp', gloves: 'cut', supply: 'cutGloves', learnAs: 'haasvs1', noPD: true },
+  { key: 'glovesWeldG', floor: 1, building: 'hall', at: { x: 11.3, z: -11.7, ry: 0 }, gloves: 'weld', supply: 'hallWeldGloves', learnAs: 'garage' }   // (before the shelving, between the welding helmet on its hook and the parts washer)
+].forEach(d => registerWorkshopMachine({ name: d.gloves === 'heat' ? 'Heat gloves on their stand' : d.gloves === 'weld' ? 'Welding gloves on their stand' : 'Cut-resistant gloves on their stand', short: d.gloves === 'heat' ? 'heat gloves' : d.gloves === 'weld' ? 'welding gloves' : 'cut gloves', kind: 'post',
   size: { w: d.tray ? 1.056 : 0.576, h: 1.2, d: 0.53 }, color: 0x4b5563, model: () => gloveStandModel(d.gloves, d.tray, d.supply),
   stand: { x: d.at.x + Math.sin(d.at.ry) * WORK_GLOVE_STAND, z: d.at.z + Math.cos(d.at.ry) * WORK_GLOVE_STAND }, ...d }));
 
-const WORK_GLOVE_SAY = { heat: ['heat gloves', 'Long ones, past the wrist: it is hot.'], cut: ['cut-resistant gloves', 'Fresh-cut edges are like knives.'], leather: ['leather work gloves', 'Leather on: no blisters, no splinters.'] };
+const WORK_GLOVE_SAY = { heat: ['heat gloves', 'Long ones, past the wrist: it is hot.'], cut: ['cut-resistant gloves', 'Fresh-cut edges are like knives.'], weld: ['welding gloves', 'Thick leather: sparks and hot steel.'], leather: ['leather work gloves', 'Leather on: no blisters, no splinters.'] };
 // The nearest station with this kind of gloves on the floor he is on (its walk from here and on to the job)
 function gloveStation(ctx, kind) {
       if (ctx && ctx.place) return ctx.place.gloves === kind ? ctx.place : null;   // (outdoors and in the Storehouse, js/leathergloves.js)

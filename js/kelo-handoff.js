@@ -15,6 +15,7 @@
 //   from: a world point (or Object3D: it is hidden and the carried model takes its place) to pick up from
 //   lies: true to take obj itself up from where and how it lies in the world (a tool he laid down, js/jobtools.js)
 //   to: a world point (the bottom of the thing goes there) to put down at
+//   flat: true with to: a long thing is laid down across in front of him there (its middle on the point), not stood on its end (planks on the bench)
 //   floor: how high a long thing is laid down, when that is not his own floor (a surfboard on the water he wades in)
 //   way: a world vector: the way it comes off first (a wheel off its hub, straight out from under the fender), or goes on last
 //   placed(obj): called at the contact frame with the thing set down; the caller owns it from then on
@@ -192,6 +193,7 @@ function keloHandoffWay(w) { return _hoWay.copy(w).applyQuaternion(_hoQ.copy(kel
 function keloHandoffDownPlan(obj, opts) {
       const u = keloHandoffMeasure(obj);
       const h = u.hoH * obj.scale.y;
+      if (opts.flat) return h > 1.3 * u.hoW;
       return !opts.to && (h > 2.2 * u.hoW || Boolean(typeof keloLongKind === 'function' && keloLongKind(obj) && h > u.hoW));
     }
 
@@ -206,7 +208,7 @@ function keloHandoffDown(obj, opts) {
       const lay = keloHandoffDownPlan(obj, opts);
       // (a long tool is held slanted, js/longtools.js: it is set down straight)
       const long = typeof keloLongKind === 'function' && keloLongKind(obj);
-      const stood = long && opts.to && typeof keloLongUpright === 'function' ? keloLongUpright(obj) : null;   // (set down the way he carries it)
+      const stood = long && opts.to && !opts.flat && typeof keloLongUpright === 'function' ? keloLongUpright(obj) : null;   // (set down the way he carries it)
       const qEnd = stood ? stood.q : long ? new THREE.Quaternion() : obj.quaternion.clone();
       if (lay) qEnd.setFromEuler(new THREE.Euler(u.hoLieBack ? -Math.PI / 2 : Math.PI / 2, 0, Math.PI / 2, 'YXZ'));
       // (a long tool goes down in his two fists, which stay on its handle all the way: js/longtools.js)
@@ -320,7 +322,7 @@ function keloHandoffFinishDown(D, early) {
       }
       H.down = null;
       if (D.real) keloHandoffDispose(obj);
-      else if (D.placed) { try { D.placed(obj); } catch (e) { console.warn('placed', e); } }
+      else if (typeof D.placed === 'function') { try { D.placed(obj); } catch (e) { console.warn('placed', e); } }
       else if (typeof trolleyToteStays === 'function' && trolleyToteStays(obj)) { /* the supply tote: it stands there until he comes for it, js/loadingbays.js */ }
       else if (typeof jobToolSetDown === 'function' && jobToolSetDown(obj)) { /* a job's tool: it lies there until he takes it again */ }
       else {
@@ -438,7 +440,7 @@ function keloHandoffUpFrame(U, dt) {
 const KELO_KEEP = { wide: 0.62, on: 0.25, off: 0.3 };
 function keloHandoffKeep(obj, dt) {
       const H = keloHand, K = H.keep || (H.keep = { obj: null, w: 0, l: new THREE.Vector3(), r: new THREE.Vector3() });
-      const has = obj && keloGroup && obj.parent === keloGroup && !H.up && !H.down && !H.release && !H.pack && !H.out && keloHandoffWide(obj);
+      K.on = false; const has = obj && keloGroup && obj.parent === keloGroup && !H.up && !H.down && !H.release && !H.pack && !H.out && keloHandoffWide(obj);
       if (!has) { K.obj = null; K.w = 0; return; }
       if (K.obj !== obj) {
         const u = keloHandoffMeasure(obj); K.obj = obj; K.w = 0; K.fits = u.hoW < KELO_KEEP.wide && !(obj.userData.fist || obj.userData.pushTool);
@@ -447,7 +449,7 @@ function keloHandoffKeep(obj, dt) {
       const on = K.fits && typeof keloAnim !== 'undefined' && !state.riding && keloAnim.mode !== 'dig' && keloAnim.mode !== 'weld' && !(typeof keloClip !== 'undefined' && keloClip.cur) && !(typeof keloReach !== 'undefined' && keloReach.fn);
       K.w = Math.max(0, Math.min(1, K.w + (on ? dt / KELO_KEEP.on : -dt / KELO_KEEP.off)));
       const w = smoothstep(K.w); if (w <= 0.001 || w <= _hoReach.w) return;
-      keloGroup.localToWorld(_hoL.copy(K.l)); keloGroup.localToWorld(_hoR.copy(K.r)); _hoReach.l = _hoL; _hoReach.r = _hoR; _hoReach.w = w;
+      keloGroup.localToWorld(_hoL.copy(K.l)); keloGroup.localToWorld(_hoR.copy(K.r)); _hoReach.l = _hoL; _hoReach.r = _hoR; _hoReach.w = w; K.on = true;
     }
 // Something held between both palms (not in one fist, by a loop or by handles of its own)
 function keloHandoffWide(obj) {
@@ -550,6 +552,8 @@ function keloHandoffReach() {
         const long = keloLongReach();
         if (long) return long;
       }
+      // (what he carries between his palms: where he is in this frame, not in the one before. A step at a quick walk is 10 cm)
+      const K = keloHand.keep; if (K && K.on && _hoReach.w > 0.001) { keloGroup.updateWorldMatrix(true, false); keloGroup.localToWorld(_hoL.copy(K.l)); keloGroup.localToWorld(_hoR.copy(K.r)); }
       return _hoReach.w > 0.001 ? _hoReach : !keloHand.up && !keloHand.down && !keloHand.release ? keloHandlesReach() : null;
     }
 // A thing with two handles of its own (the post driver, js/animations.js KELO_HANDLES): while he walks both hands stay on them.

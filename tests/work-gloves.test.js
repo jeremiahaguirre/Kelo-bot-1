@@ -76,7 +76,7 @@ describe('their stands and their jobs', () => {
       assert.ok(g.y > 0.65 && g.y < 0.8); assert.equal(Boolean(at('tray')), Boolean(d.tray));
       assert.ok(Math.hypot(d.stand.x - d.at.x, d.stand.z - d.at.z) < 0.7);
     }
-    assert.deepEqual([...new Set(run('REG').map(d => d.supply))].sort(), ['cutGloves', 'heatGloves', 'kevlarGloves']);
+    assert.deepEqual([...new Set(run('REG').map(d => d.supply))].sort(), ['cutGloves', 'hallWeldGloves', 'heatGloves', 'kevlarGloves']);
   });
   it('hot, sharp and dirty jobs put the right pair on and take it off', () => {
     const add = src('js/additive.js'), gar = src('js/garage.js'), glass = src('js/glassstudio.js'), maker = src('js/shopmaker.js'), part = (s, a, b) => s.slice(s.indexOf(a), s.indexOf(b, s.indexOf(a) + 10));

@@ -1,5 +1,6 @@
 // In the page, for scripts/all-jobs.cjs --hands 1 --looks 1: pictures of him under every card he stands still under, after 2, 6 and 15 s of it. Each is two
 // side by side: as the Follow camera has him, and his hands from close by (the first of ten places round him from which they can be seen).
+// (window.__lookFrom = () => [from, at], set by a scene: the second picture from there instead)
 {
   const V = () => new THREE.Vector3(), W = window.__lookW || 400, H = W * 0.75, near = new THREE.PerspectiveCamera(42, W / H, 0.05, 300), ray = new THREE.Raycaster(), AT = window.__lookTimes || [2, 6, 15];
   const both = document.createElement('canvas'); both.width = 2 * W; both.height = H; const g = both.getContext('2d'), taken = {}; window.__looks = []; let begun = false, by = [];
@@ -12,7 +13,7 @@
     if (!begun) { begun = true; renderer.setPixelRatio(1); renderer.setSize(W, H, false); }
     if (typeof SKY_STATE !== 'undefined') SKY_STATE.envKey = ''; try { updateEnvironment(); } catch (e) {}
     const shot = (c, x) => { const as = c.aspect; c.aspect = W / H; c.updateProjectionMatrix(); c.updateMatrixWorld(true); if (renderer.shadowMap) renderer.shadowMap.needsUpdate = true; renderer.setRenderTarget(null); renderer.render(scene, c); g.drawImage(renderer.domElement, x, 0, W, H); c.aspect = as; c.updateProjectionMatrix(); };
-    shot(camera, 0); const [c, t] = place(); near.position.copy(c); near.lookAt(t); shot(near, W);
+    shot(camera, 0); const [c, t] = (window.__lookFrom && window.__lookFrom()) || place(); near.position.copy(c); near.lookAt(t); shot(near, W);
     window.__looks.push([`${card} ${s.toFixed(0)} s`, both.toDataURL('image/jpeg', 0.85)]);
   };
   window.__lookFor = (card, s) => { const k = card.replace(/[\d.,]+/g, '#'), n = taken[k] || 0; if (n < AT.length && s >= AT[n]) { taken[k] = n + 1; window.__lookAt(card, s); } };

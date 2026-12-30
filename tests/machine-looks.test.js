@@ -115,7 +115,7 @@ describe('the Workshop floors\' looks', () => {
   for (const [k, w, h, d] of [['partswasher', 1.118, 1.676, 0.914], ['hallmig', 0.457, 0.947, 1.026]]) it(k + ': as big as the machine it is laid over, held together at rest and at work, its working parts where that one has them', () => {
     const R = read(file(k)), S = shapes(R), box = i => [Math.min(...S.map(s => s.lo[i])), Math.max(...S.map(s => s.hi[i]))]; assert.deepEqual(loose(S), []);
     [w, h, d].forEach((v, i) => { const [a, b] = box(i); assert.ok(Math.abs(b - a - v) < 0.035, `${'xyz'[i]} ${b - a} for ${v}`); }); assert.ok(Math.abs(box(1)[0]) < 0.002, 'on the floor');
-    const old = read(path.join(DIR, `garage-${k}.glb`)), nodes = new Set(); old.traverse(o => nodes.add(o.name)); R.traverse(o => { if (o.prims && o.prims.length) { const p = o.name.split('__')[0]; assert.ok(p === 'body' || nodes.has(p), p); } });
+    const old = read(path.join(DIR, `garage-${k}.glb`)), nodes = new Set(); old.traverse(o => nodes.add(o.name)); R.traverse(o => { if (o.prims && o.prims.length) { const p = o.name.split('__')[0]; assert.ok(p === 'body' || nodes.has(p) || k === 'hallmig' && p === 'gun', p);   /* (js/garage.js garageModel puts the gun's in) */ } });
     if (k !== 'partswasher') return;
     const hx = -0.539, hz = 0.417, c = Math.cos(-1.9), q = Math.sin(-1.9), open = shapes(R, (n, v) => { if (!/^door__/.test(n)) return; const x = v.x - hx, z = v.z - hz; v.x = hx + x * c + z * q; v.z = hz - x * q + z * c; });
     assert.deepEqual(loose(open), [], 'open'); assert.ok(Math.max(...open.filter(s => /^door__/.test(s.name)).map(s => s.hi[2])) > 1.2, 'it swings out to his side');

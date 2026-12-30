@@ -112,8 +112,8 @@ for s in both(): box(x(X1)-.0, x(X1)+.026, FLOOR, 2.62, .285, .305, 'gold', .004
 def chair(Xc, zc, face, back=None, k=1):
     """face 1: looks forward. Origin on the floor under the hip."""
     with at(x(Xc), FLOOR, zc, ry=0 if face > 0 else 180):
-        pad(-.24, .30, .035, .245, -.25, .25, 'leather', .03); box(-.22, .26, 0, .04, -.21, .21, 'dark', .005)
-        pad(-.22, .34, .235, .40, -.265, .265, 'leather', .05); pad(-.16, .29, .385, .44, -.20, .20, 'quilt', .025)
+        pad(-.24, .24, .035, .245, -.25, .25, 'leather', .03); box(-.22, .20, 0, .04, -.21, .21, 'dark', .005)
+        pad(-.22, .28, .235, .40, -.265, .265, 'leather', .05); pad(-.16, .23, .385, .44, -.20, .20, 'quilt', .025)
         for s in both():
             pad(-.26, .27, .10, .60, .275, .335, 'leather', .028); pad(-.27, .28, .585, .645, .262, .352, 'leather', .026); box(-.22, .23, .14, .55, .335, .346, 'navyleather', .005); box(-.225, .235, .553, .561, .334, .348, 'gold', .002); box(.16, .20, .642, .648, .29, .325, 'gold', .002)
         def b():
@@ -127,11 +127,11 @@ HIS = (6.25, -.67)
 chair(4.02, .67, -1); chair(4.02, -.67, -1); chair(6.25, .67, 1); chair(*HIS, 1, 'chair_back')
 # his belt: shut it lies over his lap; open its two halves lie on the seat's sides
 with on(empty('belt', (x(HIS[0]), FLOOR+.44, HIS[1]))):
-    P = [(-.13, -.03, -.245), (-.02, .06, -.225), (.055, .125, -.175), (.085, .160, -.10), (.095, .172, 0), (.085, .160, .10), (.055, .125, .175), (-.02, .06, .225), (-.13, -.03, .245)]; R = []
+    P = [(-.10, -.03, -.245), (.06, .06, -.225), (.155, .135, -.175), (.205, .180, -.10), (.22, .192, 0), (.205, .180, .10), (.155, .135, .175), (.06, .06, .225), (-.10, -.03, .245)]; R = []
     for i, p in enumerate(P):
         a, b = Vector(P[max(i-1, 0)]), Vector(P[min(i+1, 8)]); t = (b-a).normalized(); w = Vector((.62, -.78, 0)); w = (w - t*w.dot(t)).normalized()*.023; n = t.cross(w).normalized()*.0025; c = Vector(p); R.append([tuple(c+w+n), tuple(c+w-n), tuple(c-w-n), tuple(c-w+n)])
     loft(R, 'navyleather')
-    with at(.099, .176, 0, rz=-52): box(-.034, .034, -.007, .009, -.036, .036, 'gold', .005); box(-.018, .018, .008, .011, -.018, .018, 'steel', .002)
+    with at(.224, .196, 0, rz=-52): box(-.034, .034, -.007, .009, -.036, .036, 'gold', .005); box(-.018, .018, .008, .011, -.018, .018, 'steel', .002)
 with on(empty('belt_open', (x(HIS[0]), FLOOR+.44, HIS[1]))):
     for s in both(): hose([(-.15, -.02, .235), (-.12, .012, .20), (.02, .008, .17), (.12, .008, .15)], .012, 'navyleather', 6, 3); 
     box(.10, .16, .002, .02, .125, .175, 'gold', .005); box(.10, .15, .002, .014, -.17, -.13, 'gold', .004)

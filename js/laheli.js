@@ -19,7 +19,7 @@ const LA_HELI = {
   rotor: 7.65, disc: 4.42, tail: 9.9, nose: 6.0, floor: 0.95,
   hinge: 1.72, gear: { nose: -1.66, main: -1.43 },          // (rad: the door swung up; the legs swung in, the nose's forward, the main ones back)
   step: { out: 0.44, arm: 0.315, down: 2.52 },               // (the tray slides out, the lower tread's arms swing over so far)
-  seat: { x: -0.25, z: -0.67, y: 0.44 },                    // (his chair, facing forward: under his hips, the cushion's top over the floor)
+  seat: { x: -0.17, z: -0.67, y: 0.44 },                    // (his chair, facing forward: under his hips, the cushion's top over the floor)
   way: [[0.82, 0, -2.9], [0.82, 0, -2.3], [0.82, 0.24, -1.88], [0.82, 0.48, -1.6], [0.82, 0.725, -1.2], [0.80, 0.95, -0.86], [0.32, 0.95, -0.66]],   // (from the pad up its three steps into the cabin)
   drink: { x: 1.06, y: 1.543, z: -0.075 }
 };

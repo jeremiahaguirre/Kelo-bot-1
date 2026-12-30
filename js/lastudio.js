@@ -885,6 +885,12 @@ function laStageElephantDoor(parent, x, z, dir, M) {
 // rainwater pipes, a caged roof ladder, a fire door with its lamp, and on the street side the stage's name and a painted
 // poster with its own lamps. The posters are the game's own films.
 const LA_STAGE_POSTERS = [['THE LAST\nORCHARD', '#8a3b1c', '#ffe9c4'], ['MIDNIGHT\nEXPRESS WEST', '#16324f', '#f7d774'], ['KELO AND\nTHE STARS', '#4a2370', '#ffe9f4']];
+// Letters painted on a stage's wall: paint, so no plate behind them and no light of their own by night (they were white panels that glowed)
+function laWallPaint(text, w, h) {
+      const m = laSignPlane(text, w, h, { bg: null, fg: '#2b3440', family: 'Arial Black, Arial, sans-serif' });
+      m.material.roughness = 0.9; Object.assign(m.material, { depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }); m.receiveShadow = true;
+      return m;
+    }
 function laStageDress(W, g, M, st, i) {
       const w = st.x1 - st.x0, d = st.z1 - st.z0, cx = (st.x0 + st.x1) / 2, cz = (st.z0 + st.z1) / 2, H = 20, U = LA_U;
       const base = W.stageBaseMat || (W.stageBaseMat = new THREE.MeshStandardMaterial({ color: 0x96705a, roughness: 0.85 })), butt = W.stageButtMat || (W.stageButtMat = new THREE.MeshStandardMaterial({ color: 0xbdb5a6, roughness: 0.9 }));
@@ -914,7 +920,7 @@ function laStageDress(W, g, M, st, i) {
       for (let y = 0.5 * U; y < H; y += 0.3 * U) laBox(g, 0.45 * U, 0.03 * U, 0.03 * U, M.steel, lx, y, lz, sh);
       for (let y = 2.4 * U; y < H; y += 1.2 * U) { [-1, 1].forEach(e => laBox(g, 0.03 * U, 0.05 * U, 0.7 * U, M.steel, lx + e * 0.35 * U, y, lz + 0.35 * U, sh)); laBox(g, 0.73 * U, 0.05 * U, 0.03 * U, M.steel, lx, y, lz + 0.7 * U, sh); }
       // the stage's name, high up, and the poster between two buttresses with a row of lamps over it
-      const bay = (w - 0.8) / n, nm = laPolSignNight(W, 'STAGE ' + st.n, Math.min(bay - 1.4, 9), 1.7, { bg: '#d6d3cd', fg: '#2b3440', family: 'Arial Black, Arial, sans-serif', on: 0.35, day: 0 });
+      const bay = (w - 0.8) / n, nm = laWallPaint('STAGE ' + st.n, Math.min(bay - 1.4, 9), 1.7);
       nm.position.set(st.x0 + 0.4 + bay * 0.5, 16.2, st.z1 + 0.12); g.add(nm);
       const [title, bg, fg] = LA_STAGE_POSTERS[i % 3], pb = 1 + (n > 4 ? 1 : 0), px = st.x0 + 0.4 + bay * (pb + 0.5), pw = bay - 1.6, ph = pw * 0.62, py = 7.2;
       laBox(g, pw + 0.4, ph + 0.4, 0.14, M.steel, px, py, st.z1 + 0.1, sh);
@@ -946,7 +952,7 @@ function* laBuildStudioSouth(W) {
           laBox(g, 0.7, 0.9, 0.45, M.steel, cx + dx, 2.2, st.z0 - 0.25);
         });
         laPolRooftopUnits(g, w, d, H + 0.45, { cx, cz, count: 3 });
-        const nm = laPolSignNight(W, st.n, 4, 5, { bg: '#d6d3cd', fg: '#1f2937', family: 'Arial Black, Arial, sans-serif', on: 0.8, day: 0.05 }); nm.position.set(cx, H - 4, st.z0 - 0.08); nm.rotation.y = Math.PI; g.add(nm);
+        const nm = laWallPaint(st.n, 4, 5); nm.position.set(cx, H - 4, st.z0 - 0.08); nm.rotation.y = Math.PI; g.add(nm);
         laStageElephantDoor(g, cx - 2.0, st.z0, -1, M);
         laBox(g, 2.2, 3.8, 0.2, M.canopy, cx + 8.0, 1.9, st.z0 - 0.1);
         laCyl(g, 0.18, 0.18, 0.1, new THREE.MeshStandardMaterial({ color: 0x400000, emissive: 0xff2020, emissiveIntensity: 0.3 }), cx + 8.0, 4.4, st.z0 - 0.2, 10, { rx: Math.PI / 2 });
@@ -1005,7 +1011,7 @@ function* laBuildStageTwo(W, st, H) {
       const sh = laShopShell(W, { id: 'stage2', name: 'Sound Stage 2', Wd: w, D: d, H, x: (st.x0 + st.x1) / 2, z: st.z0, ry: Math.PI, wall: new THREE.MeshStandardMaterial({ color: 0xd6d3cd, roughness: 0.85 }), inner: new THREE.MeshStandardMaterial({ color: 0x111111, roughness: 0.95 }), ceiling: new THREE.MeshStandardMaterial({ color: 0x18181b, roughness: 0.9 }) });
       const g = sh.g, f = new THREE.Group();
       laFrontWall(f, w, H, [{ x0: 6.0, x1: 8.0, y0: 0, y1: 3.8 }], new THREE.MeshStandardMaterial({ color: 0xd6d3cd, roughness: 0.85 }));
-      const nm = laPolSignNight(W, '2', 4, 5, { bg: '#d6d3cd', fg: '#1f2937', family: 'Arial Black, Arial, sans-serif', on: 0.8, day: 0.05 }); nm.position.set(0, H - 4, 0.08); f.add(nm);
+      const nm = laWallPaint('2', 4, 5); nm.position.set(0, H - 4, 0.08); f.add(nm);
       laStageElephantDoor(f, -3, 0, 1, M);
       yield;
       // (the front wall's inside: the same black acoustic lining as the other walls, on battens, round the door)
@@ -1013,8 +1019,8 @@ function* laBuildStageTwo(W, st, H) {
       [[-w / 2 + 0.4, 6.0, 0.1, H - 0.3], [8.0, w / 2 - 0.4, 0.1, H - 0.3], [6.0, 8.0, 3.8, H - 0.3]].forEach(([a, b, c, d2]) => laBox(f, b - a, d2 - c, 0.06, lining, (a + b) / 2, (c + d2) / 2, -0.36, { shadow: false }));
       for (let y = 4.4; y < H - 1; y += laM(2.4)) laBox(f, w - 0.8, 0.12, 0.08, batten, 0, y, -0.4, { shadow: false });
       yield;
-      // (its number painted large on the sides and the street side too, as on real lots)
-      [[-w / 2, -d / 2, -Math.PI / 2], [w / 2, -d / 2, Math.PI / 2], [w * 0.3, -d, Math.PI]].forEach(([nx, nz, r]) => { const q = nm.clone(); q.position.set(nx + Math.sin(r) * 0.03, H - 4.5, nz + Math.cos(r) * 0.03); q.rotation.y = r; g.add(q); });
+      // (its number painted large on the sides too, as on real lots; the street side has its name, js/lastudio.js laStageDress)
+      [[-w / 2, -d / 2, -Math.PI / 2], [w / 2, -d / 2, Math.PI / 2]].forEach(([nx, nz, r]) => { const q = nm.clone(); q.position.set(nx + Math.sin(r) * 0.03, H - 4.5, nz + Math.cos(r) * 0.03); q.rotation.y = r; g.add(q); });
       const sound = laSignPlane('SOUND STAGE · QUIET PLEASE', 5, 0.5, { bg: '#0f172a', fg: '#f8fafc' }); sound.position.set(7.0, 4.4, 0.08); f.add(sound);
       const red = new THREE.MeshStandardMaterial({ color: 0x400000, emissive: 0xff0a06, emissiveIntensity: 0.2 });
       const lamp = laCyl(f, 0.22, 0.22, 0.12, red, 7.0, 5.1, 0.12, 12, { rx: Math.PI / 2 });

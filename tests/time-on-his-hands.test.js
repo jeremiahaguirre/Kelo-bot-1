@@ -13,3 +13,8 @@ test('LA: short of money, his work comes first', () => {
     const W = { places: Object.fromEntries(LA_ACTIVITIES.map(a => [a.key, {}])) }, n = () => { let c = 0; for (let i = 0; i < 2000; i++) if (laPickActivity(W).key === 'studio:act') c++; return c / 2000; }; const poor = n(); money = 100; return JSON.stringify([poor, n()]); })()`));
   assert.ok(r[0] > 0.48 && r[0] < 0.61 && r[1] > 0.1 && r[1] < 0.24, String(r));
 });
+test('everything rests: no whim takes up what he did longest ago, he takes it easy; a gift is still thought about', () => {
+  const r = JSON.parse(loadBundle().run(`(() => { renderAllUI = savePersistentBrainState = () => {}; hasLLMKey = () => false; Math.random = () => 0.9; let easy = 0, did = 0; weldPlanOpen = () => true; takeItEasy = all => { easy += all ? 1 : 0; return true; }; doReadyDeed = () => { did++; }; state.activityCooldowns = {}; const out = {};
+    runFamiliarRoutineTick(); out.open = [easy, did]; readyDeedsNow().forEach(readyDone); out.all = readyAllRest(); runFamiliarRoutineTick(); out.rest = [easy, did]; pbSubjects = () => [{ text: 'bird migration' }]; out.own = generateProceduralDecision({ raw: true }).deed?.about || JSON.stringify(generateProceduralDecision({ raw: true })).includes('bird migration'); return JSON.stringify(out); })()`));
+  assert.deepEqual([r.open, r.all, r.rest], [[0, 1], true, [1, 1]]); assert.ok(r.own === 'bird migration' || r.own === true, String(r.own));
+});

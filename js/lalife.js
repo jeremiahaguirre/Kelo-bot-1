@@ -234,7 +234,9 @@ async function laLife(resume = false) {
       // (where he came out: the station's door, or over the footbridge at the foot of its tower across the street)
       if (!resume) laLifeNow.at = laTrip.overBridge ? 'stationBridge' : 'station';
       laTrip.overBridge = false;
-      const goHomeAfter = 6 + Math.floor(Math.random() * 4);
+      // (nothing waited for him at home: he makes a full day of it. Seven things and home in an hour, then he sat by the lake till evening)
+      const goHomeAfter = laLifeNow.longDay ? 14 + Math.floor(Math.random() * 6) : 6 + Math.floor(Math.random() * 4);
+      laLifeNow.longDay = false;
       let done = 0;
       try {
         while (!laLifeNow.stop && laTrip.phase === 'la' && laWorld) {
@@ -1103,8 +1105,9 @@ laOnReady(() => setTimeout(() => {
           if (Date.now() - (laState().lastTripAt || 0) < LA_AUTO_TRIP_GAP_MS ) return;
           // (with nothing left to do at home he goes; short of money he goes to earn some, the train is free: under $30 he stayed home and sat by the
           // lake five hours of a day)
-          const broke = laShortOfMoney();
-          if (Math.random() > (typeof takingEasy !== 'undefined' && takingEasy.on ? 0.5 : 0.08)) return;
+          const broke = laShortOfMoney(), easy = typeof takingEasy !== 'undefined' && takingEasy.on;
+          if (Math.random() > (easy ? 0.5 : 0.08)) return;
+          laLifeNow.longDay = easy;
           laTripStart(broke ? 'Off to LA to earn something' : 'Felt like a day in LA');
         } catch (e) {}
       };

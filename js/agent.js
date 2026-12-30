@@ -2309,7 +2309,7 @@ function generateProceduralDecision(context = {}) {
       // Something in front of him (a gift, a photo), one of his own concepts he returns to, or a deed off the list (js/readydeeds.js)
       const revisit = context.revisit || (!context.focus && !context.deed && state.concepts.length > 0 && Math.random() < 0.3 ? pick(state.concepts) : null);
       let deed = context.deed || (context.focus ? readyThought(`the ${String(context.focus).replace(/^(an?|the|some|my)\s+/i, '').slice(0, 50)}`)
-        : revisit ? readyThought(`the idea of "${revisit.name}"`) : pick(readyDeedsOpen()));
+        : revisit ? readyThought(`the idea of "${revisit.name}"`) : !context.focus && readyAllRest() && typeof pbSubjects === 'function' && pbSubjects().length ? readyThought(pick(pbSubjects()).text) : pick(readyDeedsOpen()));
       const subject = deed.about;
       const reason = pick(FREE_REASONS);
       const feeling = pick(FREE_FEELINGS);
@@ -3277,6 +3277,7 @@ function runFamiliarRoutineTick() {
       }
       // A piece he feels like welding (rarely right after the last one), or something off his own list (js/readydeeds.js)
       if (!(typeof weldPlanOpen === 'function' && weldPlanOpen()) && Math.random() < (recentlyWelded() ? 0.05 : 0.4)) { synthesizeUnboundedExperience(null, 'Unscripted Invention'); return; }
+      if (readyAllRest() && takeItEasy(true)) return;   // (he began the round again after an hour, one after another: seed 7, 11:08 to 11:24)
       const deeds = readyDeedsOpen().filter(d => !isRepeatDecision({ actionTitle: d.title }));
       const deed = pick(deeds.length ? deeds : readyDeedsOpen());
       noteDecision(deed.title);

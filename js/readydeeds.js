@@ -72,6 +72,8 @@ function readyDeedsOpen() {
       const until = d => (state.activityCooldowns || {})['did:' + readyRestName(d)] || 0;
       return [all.slice().sort((a, b) => until(a) - until(b))[0]];
     }
+// All he likes to do rests (what comes up then is the thing of longest ago: good for a gift or an answer, not for a whim of his own)
+function readyAllRest() { const all = readyDeedsNow(); return all.length > 0 && !all.some(readyOpen); }
 function readyDone(deed) {
       if (typeof pursuitDone !== 'function') return;
       pursuitDone(readyRestName(deed));
@@ -125,11 +127,12 @@ if (typeof perfEvery === 'function') perfEvery(500, idleCardTick);
 
 // Everything he likes to do is at rest and nothing is to be done: he takes it easy, sitting by the lake (in the rain and the snow at the cafe), free for
 // whatever comes up. Doing the round of the same eight places again every half hour was the other way (BUG-704)
-const takingEasy = { on: false, read: 0 };
+const takingEasy = { on: false, read: 0, visit: null };
 // Time on his hands: he reads up on machines he does not know yet, three at a sitting, before he only sits
 function easyRead() {
       if (typeof WORKSHOP_MACHINES === 'undefined' || typeof researchMachine !== 'function' || (typeof keloHasDiscovered === 'function' && !(keloHasDiscovered('feature', 'workshop') && keloHasDiscovered('feature', 'netnode')))) return false;
-      if (!netSitting()) { if (netResting()) return false; takingEasy.read = 0; }
+      // (three a sitting, whatever he came for; standing outside he goes there for it only when NetNode does not rest)
+      if (!netSitting()) { if (netResting()) return false; takingEasy.read = 0; takingEasy.visit = null; } else if (takingEasy.visit !== interiorVisitNow) { if (takingEasy.visit) takingEasy.read = 0; takingEasy.visit = interiorVisitNow; }
       if (takingEasy.read >= 3) return false;
       const list = Object.values(WORKSHOP_MACHINES).filter(d => d.plan && !d.noSolo && !machineKnown(d.key));
       if (!list.length) return false;
@@ -137,8 +140,8 @@ function easyRead() {
       researchMachine(list[Math.floor(Math.random() * list.length)].key, 'Reading Up With Time on My Hands');
       return true;
     }
-function takeItEasy() {
-      if ((typeof hasLLMKey === 'function' && hasLLMKey()) || typeof pbSubjects !== 'function' || pbSubjects().length) return false;
+function takeItEasy(all = false) {
+      if ((typeof hasLLMKey === 'function' && hasLLMKey()) || typeof pbSubjects !== 'function' || (!all && pbSubjects().length)) return false;
       if (easyRead()) return true;
       if (takingEasy.on) return true;
       if (typeof interiorVisitNow !== 'undefined' && interiorVisitNow && !interiorVisitNow.leaving) return true;   // (he sits already)
@@ -171,7 +174,7 @@ function takingEasyTick() {
     }
 if (typeof perfEvery === 'function') perfEvery(200, takingEasyTick);
 // (the next one in the same sitting, as with the list of js/loopguard.js: a free idea never starts indoors)
-if (typeof perfEvery === 'function') perfEvery(1000, () => { if (takingEasy.read > 0 && takingEasy.read < 3 && netSitting() && !netList.length && keloIsFree()) easyRead(); });
+if (typeof perfEvery === 'function') perfEvery(1000, () => { if (netSitting() && !netList.length && !(typeof hasLLMKey === 'function' && hasLLMKey()) && keloIsFree() && readyAllRest()) easyRead(); });
 
 // Do one: he walks there, turns to it, does it, and it is written down once it is done. what: the diary's words (js/procbrain.js)
 async function doReadyDeed(deed, originLabel = 'Own Whim', what = '') {

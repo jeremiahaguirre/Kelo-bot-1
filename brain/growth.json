@@ -1,10 +1,10 @@
 {
   "format": "kelo1-growth",
   "version": 1,
-  "updatedAt": "2026-12-29T20:09:53.004Z",
-  "runs": 108,
+  "updatedAt": "2026-12-30T06:50:19.208Z",
+  "runs": 109,
   "curiosities": [
-    "Amazilis"
+    "Animal"
   ],
   "entries": [
     {
@@ -3788,6 +3788,38 @@
         "text": "I remember a quiet night dreaming about Apodinae. The Apodinae are a subfamily of swifts and contain the following species: It still makes me curious.",
         "emoji": "🌙"
       }
+    },
+    {
+      "id": "dream-1798613419207",
+      "at": 1798613419207,
+      "brain": "procedural",
+      "topic": "Amazilis",
+      "title": "Dreaming of Blossomcrown",
+      "text": "Dear Diary, while nobody was around I looked up \"Amazilis\" and drifted from Amazilia hummingbird to Blossomcrown. The two blossomcrowns comprise the genus Anthocephala. I keep turning it over in my head.",
+      "read": [
+        {
+          "title": "Amazilia hummingbird",
+          "url": "https://en.wikipedia.org/wiki/Amazilia_hummingbird",
+          "extract": "The amazilia hummingbird is a hummingbird in the \"emeralds\", tribe Trochilini of subfamily Trochilinae. It is the only species placed in the genus Amazilis. It is found in Ecuador and Peru. Its six subspecies differ primarily in their throat and belly colors."
+        },
+        {
+          "title": "Blossomcrown",
+          "url": "https://en.wikipedia.org/wiki/Blossomcrown",
+          "extract": "The two blossomcrowns comprise the genus Anthocephala. They were formerly considered conspecific. The SACC accepted both as distinct species in 2015."
+        }
+      ],
+      "concept": {
+        "name": "Hummingbird Blossomcrown Craft",
+        "emoji": "🧩",
+        "definition": "The idea that amazilia hummingbird and blossomcrown share a hidden pattern.",
+        "builtFrom": [
+          "Amazilia hummingbird",
+          "Blossomcrown"
+        ]
+      },
+      "shapeFrom": "Blossomcrown",
+      "nextCuriosity": "Animal",
+      "coreMemory": null
     }
   ]
 }

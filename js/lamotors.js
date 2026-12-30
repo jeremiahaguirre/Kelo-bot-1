@@ -1101,7 +1101,7 @@ async function laMotorsSit(W, P) {
         // (he asks at the greeting desk, reads the price stand, then goes round the car's tail)
         const D = LA_MOTORS.door, eye = (x, y, z) => { const q = P(x, z), v = new THREE.Vector3(q.x + LA_ORIGIN.x, LA_CURB + 0.06 + y * U, q.z + LA_ORIGIN.z), f = () => v; laFace(Math.atan2(v.x - indoorTrip.pos.x, v.z - indoorTrip.pos.z)); setKeloFocus(f); return () => clearKeloFocus(f); };
         await laWalkLocal([P(D, 8.35), P(22.6, 8.4)]); let off = eye(22.6, 1.1, 7.2); state.moodTitle = 'At the reception of Pacific Motors'; state.speechBubble = 'Hello! May I sit in the blue SUV?'; await laWait(3200); state.speechBubble = 'Thank you, I\'ll be careful!'; await laWait(1800); off();
-        await laWalkLocal([P(D, 8.35), P(18.1, 7.05)]); off = eye(...K.price); state.moodTitle = 'Reading the price of the blue SUV'; state.speechBubble = '$38,900. That is a lot of gardening.'; await laWait(4200); off();
+        await laWalkLocal([P(D, 8.35), P(18.1, 7.05)]); off = eye(...K.price); state.moodTitle = 'Looking at the price of the blue SUV'; state.speechBubble = '$38,900. That is a lot of gardening.'; await laWait(4200); off();
         await laWalkLocal([P(17.6, 7.33), on(K.tail), on(K.clear)]);
         state.moodTitle = 'Trying the blue SUV at Pacific Motors'; state.speechBubble = 'What a door. Nice and solid.';
         const h = grip(K.outer), p = indoorTrip.pos; await turn(Math.atan2(h.x - p.x, h.z - p.z)); await swing(-K.open, K.outer);
@@ -1124,14 +1124,14 @@ const LA_MOTORS_SPOUT = [24.68, 0.96, 6.28];
 async function laMotorsCoffee(P, V) {
       const cup = await laCafeCup(); if (!cup) return null;
       const at = V(...LA_MOTORS_SPOUT); cup.userData.sip(1); cup.position.copy(at); scene.add(cup);
-      await laWalkLocal([P(23.95, 6.0)]); await laStepNear(at);
+      await laWalkLocal([P(23.95, 6.0)]); await laStepNear(at, 0.88);   // (nearer his chest was 5 cm in the worktop)
       state.moodTitle = 'Getting a coffee at Pacific Motors'; state.speechBubble = 'A coffee while I look.';
       indoorTrip.pose = () => keloAction('machine');
       try { await laWait(1400); await laTween(4200, k => { cup.userData.sip(1 - k); }); } finally { indoorTrip.pose = null; }
-      await laWait(400); await laTake(cup, at); return cup;
+      await laWait(400); await laTake(cup, at, { want: 0.88 }); return cup;
     }
 async function laMotorsCupBack(cup, P, V) {
-      const at = V(24.62, 0.92, 6.72); await laWalkLocal([P(23.95, 6.3)]); await laStepNear(at);
+      const at = V(24.62, 0.92, 6.72); await laWalkLocal([P(23.95, 6.3)]); await laStepNear(at, 0.88);
       await new Promise(done => { setCarriedObject(null, 0, { to: at.clone(), placed: done }); setTimeout(done, 4000); });
       if (typeof keloHandoffSettled === 'function') await keloHandoffSettled(); await laWait(300);
     }

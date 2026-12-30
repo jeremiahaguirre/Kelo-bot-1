@@ -56,6 +56,8 @@
  "lacoast.js: Waxing the surfboard": "seen: Garment (10 s, empty 1 s)",
  "ladowntown.js: Making a coffee in his kitchen": "seen: by his palm: coffee_2, cup (7 s, empty 3 s)",
  "ladowntown.js: Having a coffee in his kitchen": "seen: cup, coffee_1 (15 s, empty 0 s)",
+ "lamotors.js: Having a coffee at Pacific Motors": "seen: the cup in his hand on the sofa (picture)",
+ "lamotors.js: Washing his hands at Pacific Motors": "nothing: his bare hands over the basin at the tap",
  "ladowntown.js: Having a coffee at Café Solana": "seen: a prop (102 s, empty 1 s)",
  "landscape.js: Bucking and splitting the wood": "an axe (js/jobtools.js holdJobTool: no axe in his hands, no felling, no splitting); not played again since",
  "landscape.js: Chopping down a tree": "an axe (js/jobtools.js holdJobTool: no axe in his hands, no felling, no splitting); not played again since",

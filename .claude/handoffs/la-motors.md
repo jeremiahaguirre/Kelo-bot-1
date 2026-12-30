@@ -14,10 +14,13 @@ Sheet 1 (`docs/la-motors/sheet-1.jpg`, 18 pictures) sent to the coordinator with
 - `scripts/la-motors-visit.cjs --site _site --out <dir> --what sit|rest|buy [--stop s] [--shots 0]`: his visit on a clock of its own, every frame: steps, turns, hand to grip, head under the lining.
 - `scripts/la-motors-perf.cjs <A> <B> <level> [turns]` (VIEWS=...), `scripts/la-motors-parts-perf.cjs <site> <level> <view>`.
 
-## Checked (in progress, not READY)
-- Timed on Medium against d54389262, before the last full run: ocean 0.99, studioWay 0.98, lot 0.87, lotNorth 1.01, showroom 0.89, showroomEast 0.75, stationSt 0.91; oceanWest 1.06 before the last change. Low and High are running.
-- Still to do: pictures after the painting order changed, Low looked at, old saves, affected tests, both builds, smoke, solid checker.
-- Look: Jeremiah wants better textures and realism (said of the penthouse); the coordinator holds sheet 1 back. Polish nothing until LA penthouse #6's method is approved.
+## Checked (READY for the join, not live: only on Jeremiah's yes)
+- Speed against d54389262 (software GL, 480 x 270, eight views in turns, nothing beside; last numbers of each): Low 0.81 to 1.03 (oceanWest 1.03, lotNorth 1.01), Medium 0.75 to 1.03 (oceanWest 1.03, lotNorth 1.02), High 0.80 to 1.01. Most views were timed before the last shadow changes, which only draw less, and before the showroom cars' finer lists; after both: Medium ocean 0.92, showroom 0.90, stationSt 0.92; High lotNorth 1.00 (before the finer lists).
+- Visit, every frame: no step over 10 cm, no page error; hands on the wheel 8 cm (palm to rim's line), outer door 4 to 6 cm, inner pull 1 to 5 cm while the door is near, **about 22 to 35 cm short while it stands wide open**; antenna at most 1.4 cm over the lining for a moment while he closes or opens the door, below it at rest.
+- Solid checker (same scripts as fix/live-count): lado-shop-motors and lado-motors-lounge 0 touches of his body (a forearm at the coffee worktop 0.6 s, 4.7 cm; at the SUV's door 0.33 s).
+- Live's saves (main b55ce9f9), at home and in LA: load, 0 page errors. Smoke 0 errors. Both builds. Affected tests against d54389262: 106 files, all pass but hands-cards.test.js, which fails at the base too (four visitlist.js cards, not ours).
+- Seen: Low, Medium by day; Medium at 20:00. Not seen: High pictures, mobile, the pickup's arrival at home after buying (it is bought and in his bag).
+- Look: Jeremiah wants better textures and realism (said of the penthouse); the coordinator holds sheet 1 back. Polish nothing until LA penthouse #6's method is approved, then the same here.
 
 ---
 # Handoff of LA dealership #2 (its open points 2 to 6 are done), 2026-12-30

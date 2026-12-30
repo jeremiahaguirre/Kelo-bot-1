@@ -13,7 +13,8 @@ const editMeshes = {};
 let landscapeGroup = null;
 
 function hasItem(re) {
-      return ownedItemNames().find(n => re.test(n)) || null;
+      // (the snow shovel is no shovel to dig with: he dug a hollow in the grass with it)
+      return ownedItemNames().find(n => re.test(n) && !(typeof jobSnowTool === 'function' && jobSnowTool(re, n))) || null;
     }
 
 // Hills he has raised lift the ground here (used by getAnalyticalGroundHeight)

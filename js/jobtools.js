@@ -252,7 +252,7 @@ async function holdJobTool(re, pose = 'digging', opts = {}) {
       }
       if (jobBundleHas(re)) await jobToolDown();
       const held = jobToolInHand();
-      if (held && re.test(held) && !opts.here) { carriedObject.userData.jobTool = true; state.microPose = pose; return held; }
+      if (held && re.test(held) && !jobSnowTool(re, held) && !opts.here) { carriedObject.userData.jobTool = true; state.microPose = pose; return held; }
       const name = jobToolName(re);
       if (!name) { setCarriedObject(null); state.microPose = pose; return null; }
       if (opts.here) setCarriedObject(buildItemModel3D(name, { label: false }), 0, opts.from ? { from: opts.from } : null);

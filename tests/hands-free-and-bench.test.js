@@ -38,3 +38,7 @@ test('free with something in his arms that no step wants: onto its shelf, or dow
   const s = read('js/agent.js'), f = s.slice(s.indexOf('function runAutonomousLifeTick('));
   assert.ok(f.indexOf('handsLeftGo()') > 0 && f.indexOf('handsLeftGo()') < f.indexOf('freeJobSoon()'));
 });
+test('digging in the ground is never done with the snow shovel that is still in his hands; the herd is looked over where he stands', () => {
+  assert.match(read('js/jobtools.js'), /if \(held && re\.test\(held\) && !jobSnowTool\(re, held\) && !opts\.here\)/);
+  assert.doesNotMatch(read('js/farm2year.js'), /'Walking through the herd'/);
+});

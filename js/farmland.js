@@ -677,9 +677,10 @@ function farmGridPath(from, to, tight = false) {
       if (inIt || atIt) for (const o of worldObstacles) {
         const nearA = inIt && Math.hypot(o.x - from.x, o.z - from.z) < 40, nearB = atIt && Math.hypot(o.x - to.x, o.z - to.z) < 40; if (!nearA && !nearB) continue;
         const da = nearA ? obstacleProbe(o, from.x, from.z).d : 9, db = nearB ? obstacleProbe(o, to.x, to.z).d : 9;
-        if (da >= own(o)) about.push({ o, least: Math.min(o.drawn ? 0.43 : 0.32, da - 0.02), at: db < own(o) || (under && o.drawn && db < 2.05), end: Math.min(o.drawn ? 0.43 : 0.32, db - 0.02) });
+        if (da >= own(o)) about.push({ o, x: o.x, z: o.z, r: o.r, hw: o.hw, hd: o.hd, rot: o.rot, least: Math.min(o.drawn ? 0.43 : 0.32, da - 0.02), at: db < own(o) || (under && o.drawn && db < 2.05), end: Math.min(o.drawn ? 0.43 : 0.32, db - 0.02) });
       }
-      const fits = (x, z) => { const last = atIt && Math.hypot(x - to.x, z - to.z) < 1.8; for (const q of about) { if (last && q.at) continue; if (obstacleProbe(q.o, x, z).d < (last ? Math.min(q.least, q.end) : q.least)) return false; } return true; };
+      const by = typeof obstacleSquares === 'function' ? obstacleSquares(about, 0.45) : () => about;
+      const fits = (x, z) => { const last = atIt && Math.hypot(x - to.x, z - to.z) < 1.8; for (const q of by(x, z)) { if (last && q.at) continue; if (obstacleProbe(q.o, x, z).d < (last ? Math.min(q.least, q.end) : q.least)) return false; } return true; };
       const shut = (j, i) => {
         // (a step off a narrow square, and the one on to the spot he goes to, is looked at whatever the next square is)
         const edge = (i !== undefined && G.blocked[i] === 1) || (atIt && j === goal);
@@ -693,13 +694,20 @@ function farmGridPath(from, to, tight = false) {
         return false;
       };
       blocked[start] = 0; blocked[goal] = 0;
-      const cells = farmGridSearch(C, R, start, goal, G.cell, i => Math.hypot(cx(i % C) - to.x, cz((i / C) | 0) - to.z), (j, i) => (shut(j, i) ? 0 : blocked[j] ? 6 : 1));
+      const cells = farmGridSearch(C, R, start, goal, G.cell, i => Math.hypot(cx(i % C) - to.x, cz((i / C) | 0) - to.z), (j, i) => (shut(j, i) ? 0 : blocked[j] ? 6 : 1), `${from.x},${from.z},${to.x},${to.z},${tight}`);
       // (his own square free and all those round it narrow, between the front wheels of a tractor: once more, those squares too)
       if (!cells) return tight ? [{ x: to.x, z: to.z }] : farmGridPath(from, to, true);
-      return farmGridPull(from, to, cells.map(i => ({ x: cx(i % C), z: cz((i / C) | 0) })), (a, b) => segmentClear(a.x, a.z, b.x, b.z, to) && !farmOverFields(a, b) && !farmOverPorch(a, b));
+      const pull = () => farmGridPullSteps(from, to, cells.map(i => ({ x: cx(i % C), z: cz((i / C) | 0) })), (a, b) => segmentClear(a.x, a.z, b.x, b.z, to) && !farmOverFields(a, b) && !farmOverPorch(a, b));
+      if (typeof pathLater === 'function') return pathLater(() => `pull ${from.x},${from.z},${to.x},${to.z},${tight}`, pull);
+      const g = pull(); let s = g.next(); while (!s.done) s = g.next(); return s.value;
     }
 // The shortest way over a grid of C by R squares: cost(to, from) is what a step onto a square counts, 0 for a shut one. null when there is none
-function farmGridSearch(C, R, start, goal, cell, h, cost) {
+// (what: which question it is, for one he can wait for, js/scene.js pathLater; without it, at once)
+function farmGridSearch(C, R, start, goal, cell, h, cost, what = '') {
+      if (what && typeof pathLater === 'function') return pathLater(() => `farm ${C},${R},${start},${goal},${what}`, () => farmGridSteps(C, R, start, goal, cell, h, cost));
+      const g = farmGridSteps(C, R, start, goal, cell, h, cost); let s = g.next(); while (!s.done) s = g.next(); return s.value;
+    }
+function* farmGridSteps(C, R, start, goal, cell, h, cost) {
       const N = C * R, g = new Float32Array(N).fill(Infinity), came = new Int32Array(N).fill(-1), closed = new Uint8Array(N);
       const hF = [], hI = [];
       const push = (f, i) => { let k = hF.length; hF.push(f); hI.push(i); while (k > 0) { const p = (k - 1) >> 1; if (hF[p] <= f) break; hF[k] = hF[p]; hI[k] = hI[p]; k = p; } hF[k] = f; hI[k] = i; };
@@ -707,6 +715,7 @@ function farmGridSearch(C, R, start, goal, cell, h, cost) {
       g[start] = 0; push(h(start), start);
       let found = false, it = 0;
       while (hF.length && it++ < 160000) {
+        if (it % 24 === 0) yield;
         const i = pop();
         if (closed[i]) continue;
         closed[i] = 1;
@@ -730,11 +739,12 @@ function farmGridSearch(C, R, start, goal, cell, h, cost) {
       return cells.reverse();
     }
 // String-pull: only the corners he cannot go straight past, and the spot itself
-function farmGridPull(from, to, cells, clear) {
+function farmGridPull(from, to, cells, clear) { const g = farmGridPullSteps(from, to, cells, clear); let s = g.next(); while (!s.done) s = g.next(); return s.value; }
+function* farmGridPullSteps(from, to, cells, clear) {
       if (cells.length) Object.assign(cells[cells.length - 1], { x: to.x, z: to.z });
       const way = [];
       let a = from;
-      for (let k = 0; k < cells.length; k++) if (!clear(a, cells[k + 1] || to)) { way.push(cells[k]); a = cells[k]; }
+      for (let k = 0; k < cells.length; k++) { if (k % 8 === 7) yield; if (!clear(a, cells[k + 1] || to)) { way.push(cells[k]); a = cells[k]; } }
       way.push({ x: to.x, z: to.z });
       return way;
     }

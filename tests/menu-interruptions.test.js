@@ -17,7 +17,7 @@ function atOffice() {
   return {ctx,run};
 }
 
-test('an opening failure retains the parcel and the rest of the trip for retry', async () => {
+test('an opening failure retains the parcel for retry, an hour of his day later', async () => {
   const {ctx,run} = atOffice();
   run("postMail({kind:'message',note:'first'}); postMail({kind:'message',note:'second'})");
   ctx.openParcel = async () => { throw Error('interrupted'); };
@@ -25,6 +25,8 @@ test('an opening failure retains the parcel and the rest of the trip for retry',
   assert.equal(run('state.mailbox.length'),2);
   assert.equal(run('state.lettersReceived'),0);
   assert.equal(run('state.isCollectingMail'),false);
+  assert.equal(await run('pickUpMail()'),false);   // (they rest: no walk for what would not open just now)
+  run('mailRests.clear()');
   const notes = [];
   ctx.openParcel = async parcel => { notes.push(parcel.note); };
   assert.equal(await run('pickUpMail()'),true);
@@ -37,7 +39,7 @@ test('a failed photo opening preserves the full image until retry', async () => 
   run("postMail({kind:'photo',image:'original',thumbs:['small']}); state.mailbox[0].thumbs=null");
   assert.equal(await run('pickUpMail()'),false);
   assert.equal(run('parcelImages.get(state.mailbox[0].id)'),'original');
-  run("state.mailbox[0].thumbs=['small']");
+  run("state.mailbox[0].thumbs=['small']; mailRests.clear()");
   ctx.decideNextAction = async () => { throw Error('reaction failed'); };
   await run('pickUpMail()');
   assert.equal(run('parcelImages.size'),0);

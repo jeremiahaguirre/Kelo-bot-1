@@ -14,7 +14,7 @@ const ring = (gap) => `(() => {
   const C = { x: 20, z: -20 };
   for (let k = 0; k < 40; k++) { if (${gap} && k < 5) continue; const a = k / 40 * Math.PI * 2; worldObstacles.push({ x: C.x + Math.cos(a) * 8, z: C.z + Math.sin(a) * 8, r: 0.9 }); }
   obstacleVersion++;
-  const from = { x: 0, z: -20 }, path = findPath(from, C), closed = (pathBuf.closed || []).reduce((a, b) => a + b, 0), partial = currentPathPartial;
+  const from = { x: 0, z: -20 }, path = findPath(from, C), closed = ((pathBufs[pathBufs.length - 1] || {}).closed || []).reduce((a, b) => a + b, 0), partial = currentPathPartial;
   let clear = true, p = from; for (const w of path) { if (!segmentClear(p.x, p.z, w.x, w.z, C)) clear = false; p = w; }
   const e = path[path.length - 1];
   return JSON.stringify({ partial, closed, clear, off: Math.hypot(e.x - C.x, e.z - C.z), n: path.length });

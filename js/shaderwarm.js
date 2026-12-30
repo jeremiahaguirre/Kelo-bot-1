@@ -955,6 +955,7 @@ function shaderWarmFrame(now) {
       // (what the first picture did without: a few at a time, the next when the driver has those. What he turns to waits for no others)
       if (shaderWarmFirst.rest && shaderWarm.calm) shaderWarmFirst.rest = false;
       if (shaderWarmFirst.rest) shaderWarm.perFrame = SHADER_WARM.PER_FRAME;
+      if (typeof frameFull === 'function' && frameFull('shaders')) return;   // (js/scene.js)
       const t0 = performance.now(), spent = () => performance.now() - t0 > SHADER_WARM.ONE_MS;
       if (!(shaderWarmFirst.rest && shaderWarm.asking)) shaderWarmBuild();
       // (one of the three a frame: a shader asked for, one taken up and a picture sent, 10 to 30 ms each, made one frame in the first half minute too long)

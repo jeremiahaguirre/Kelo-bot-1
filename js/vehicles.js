@@ -2430,7 +2430,7 @@ async function driveVehicleRun(v, target, label, opts = {}) {
       if (typeof wearVehicle === 'function') wearVehicle(v, Math.hypot(state.botPos.x - v.x, state.botPos.z - v.z));
       // Every real trip is a little practice (js/skills.js)
       if (typeof gainSkill === 'function' && typeof skillCandidates === 'function') {
-        const c = skillCandidates().find(x => x.vehicle === v);
+        const c = skillCandidates(v).find(x => x.vehicle === v);
         if (c && !skillSessionRunning) gainSkill(c.key, c.label, 2);
       }
       // (his own side shut in: on or back a little until it is free, js/ownside.js. Not when he stays in his seat)
@@ -2632,7 +2632,7 @@ function digExcavatorSpot(ex, site, pile) {
 // such, it is not loaded at all
 async function digDropSpot(ll, ex, at) {
       if (typeof llUnloadSpot !== 'function' || typeof llDropsNear !== 'function') return at;
-      for (const p of llDropsNear(ll, ex, at)) if ((await llTracksOn(ex, p, at)) && (await llUnloadSpot(ll, ex, [p]))) return p.r ? { x: p.x, z: p.z } : at;
+      for (const p of typeof llDropsSteps === 'function' ? await articInSlices(llDropsSteps(ll, ex, at)) : llDropsNear(ll, ex, at)) if ((await llTracksOn(ex, p, at)) && (await llUnloadSpot(ll, ex, [p]))) return p.r ? { x: p.x, z: p.z } : at;
       return null;
     }
 // (where no rig got near: he picks no dig there again, js/mining.js chooseDigSpot)

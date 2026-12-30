@@ -836,7 +836,7 @@ function machineReady(key, job = {}, { quiet = false, context = 'Workshop' } = {
         if (!quiet) {
           state.speechBubble = `I've never used the ${def.name}. I'll read up on how it's really done at NetNode before I touch it.`;
           renderAllUI();
-          doWhenFree(() => researchMachine(key), { key: 'research-machine:' + key });
+          doWhenFree(typeof netKeep === 'function' ? netKeep(() => researchMachine(key)) : () => researchMachine(key), { key: 'research-machine:' + key });
         }
         return false;
       }
@@ -909,6 +909,7 @@ async function researchMachine(key, originLabel = 'Reading Up on a Machine') {
       const def = WORKSHOP_MACHINES[key];
       if (!def || machineKnown(key)) return false;
       if (state.isBusy || state.isBrowsing || state.isBuilding || state.isPracticing || state.isSleeping) return false;
+      if (typeof netLater === 'function' && netLater('machine:' + key, () => researchMachine(key, originLabel))) return false;
       state.isBusy = true;
       state.isBrowsing = true;
       try {
@@ -1591,6 +1592,17 @@ function wsMachineInventoryScore(def) {
       return score;
     }
 
+// One plan of his own at a time: what he asked supplies for is made first once they are here, and until then (a day of his at most: nobody may answer) he
+// thinks up nothing on another machine that needs asking for. What he can make right away, orders and services go on (state.workshop.plan { key, at, tries })
+function wsPlanOpen(now = Date.now()) {
+      const w = workshopState(), p = w.plan, def = p && WORKSHOP_MACHINES[p.key];
+      if (!p) return null;
+      const missing = def && machineKnown(p.key) ? missingSupplies(def) : null;
+      if (missing && !missing.length && !(p.tries >= 3)) return { key: p.key, ready: true };
+      if (missing && missing.length && missing.some(supplyAwaited) && now >= p.at && now - p.at < 24 * wsWorldHourMs()) return { key: p.key, ready: false };
+      delete w.plan;
+      return null;
+    }
 function pickWorkshopActivity() {
       const w = workshopState();
       const queued = w.queue.filter(q => q.status === 'queued');
@@ -1627,6 +1639,8 @@ function pickWorkshopActivity() {
         if (readyQ) return { key: readyQ.machine, job: readyQ.job || {}, queueId: readyQ.id };
       }
       const machines = Object.values(WORKSHOP_MACHINES).filter(d => d.plan && !d.noSolo && !wsMachineTaken(d.key));
+      const plan = wsPlanOpen();
+      if (plan && plan.ready && machines.some(d => d.key === plan.key)) return { key: plan.key, job: {} };
       const recent = new Set(w.log.slice(0, 4).map(l => l.key));
       // Ready to go (known and stocked), scored by inventory & least practised
       const ready = machines.filter(d => machineKnown(d.key) && !missingSupplies(d).length && !recent.has(d.key))
@@ -1634,6 +1648,7 @@ function pickWorkshopActivity() {
       // (equally good ones: any of them, not always the first listed)
       const best = ready.length ? ready.filter(d => wsMachineInventoryScore(d) === wsMachineInventoryScore(ready[0])) : [];
       if (ready.length && Math.random() < 0.75) return { key: best[Math.floor(Math.random() * best.length)].key, job: {} };
+      if (plan && !plan.ready) return ready.length ? { key: best[Math.floor(Math.random() * best.length)].key, job: {} } : null;
       // Known but waiting on supplies he hasn't asked for yet
       const short = machines.filter(d => machineKnown(d.key) && missingSupplies(d).some(k => !supplyAwaited(k)));
       if (short.length && Math.random() < 0.5) return { key: short[Math.floor(Math.random() * short.length)].key, job: {} };
@@ -1693,7 +1708,10 @@ function workshopOnMyOwn(given = null) {   // (given: this very job of the queue
       const def = WORKSHOP_MACHINES[pick.key];
       if (!def) return false;
       if (!machineKnown(pick.key)) return researchMachine(pick.key, 'Curious About a Machine');
-      if (!machineReady(pick.key, pick.job, { context: 'Planning a Workshop job' })) return 'needs-materials';
+      if (!machineReady(pick.key, pick.job, { context: 'Planning a Workshop job' })) {
+        if (!given && !qItem && !pick.why && !wsPlanOpen()) { w.plan = { key: pick.key, at: Date.now() }; savePersistentBrainState(); }
+        return 'needs-materials';
+      }
       if (pick.why) state.speechBubble = pick.why;
       if (qItem) { qItem.status = 'running'; w.lastBatchMachine = qItem.machine; savePersistentBrainState(); renderWorkshopBrain(); }
       const board = qItem && typeof vorderForJob === 'function' ? vorderForJob(qItem) : null;
@@ -1713,6 +1731,10 @@ function workshopOnMyOwn(given = null) {   // (given: this very job of the queue
         }, () => { qItem.status = 'queued'; savePersistentBrainState(); renderWorkshopBrain(); return false; });
       }
       if (qItem && p === false) { qItem.status = 'queued'; savePersistentBrainState(); renderWorkshopBrain(); }
+      if (!qItem && w.plan && w.plan.key === pick.key) {
+        const plan = w.plan, over = ok => { if (w.plan === plan) { if (ok === false) plan.tries = (plan.tries || 0) + 1; else delete w.plan; savePersistentBrainState(); } return ok; };
+        return p && typeof p.then === 'function' ? p.then(over, () => over(false)) : over(p);
+      }
       return p;
     }
 
@@ -1767,7 +1789,7 @@ function takeWorkshopAsk() {
       if (!workshopAsks.length || workshopJobRunning) return false;
       if (state.isBusy || state.isBuilding || state.isPracticing || state.isSleeping || state.isCollectingMail) { setTimeout(takeWorkshopAsk, 8000); return false; }
       const ask = workshopAsks.shift();
-      if (!machineKnown(ask.key)) { researchMachine(ask.key, 'A Visitor Asked'); workshopAsks.unshift(ask); setTimeout(takeWorkshopAsk, 20000); return true; }
+      if (!machineKnown(ask.key)) { netAtOnce(() => researchMachine(ask.key, 'A Visitor Asked')); workshopAsks.unshift(ask); setTimeout(takeWorkshopAsk, 20000); return true; }
       // Not ready yet (its supplies were just asked for): keep the ask and try again later, for about a day
       if (!machineReady(ask.key, ask.job, { context: 'A visitor asked', quiet: ask.tries > 0 })) {
         ask.tries = (ask.tries || 0) + 1;
@@ -1835,7 +1857,7 @@ function renderWorkshopBrain() {
               if (wsIsOutsideShop(key) && typeof makerShopLearn === 'function') {
                 makerShopLearn(key, {}, 'Learning a Shop');
               } else if (WORKSHOP_MACHINES[key]) {
-                doWhenFree(() => researchMachine(key, 'Requested by Human'), { key: 'research-machine:' + key });
+                doWhenFree(() => netAtOnce(() => researchMachine(key, 'Requested by Human')), { key: 'research-machine:' + key });
               }
               if (typeof showToast === 'function') showToast(`📘 Kelo-1 will learn ${wsIsOutsideShop(key) ? makerShopName(key) : (WORKSHOP_MACHINES[key] ? WORKSHOP_MACHINES[key].name : key)} when free`);
             } else if (act === 'run') {
@@ -1935,19 +1957,22 @@ function renderWorkshopBrain() {
         }).join('') : '');
 
       const groups = [['🖨️ 3D printers', 'printer'], ['🧽 Post-processing', 'post'], ['🛠️ CNC', 'cnc'], ['🔌 Electronics (floor 2)', 'electronics'], ['🚗 Garage (north yard hall)', 'garage'], ['🔥 Glass studio (floor 3)', 'glass'], ['🪵 Woodshop (floor 3)', 'wood']];
+      // (what he has of each supply is looked up once, not again for every machine that needs it: half of this panel's 20 ms, every 5 s)
+      const has = new Map(), owned = k => { if (!has.has(k)) has.set(k, supplyOwned(k)); return has.get(k); }, notes = new Map();
       const html = groups.map(([title, kind]) => {
         const defs = Object.values(WORKSHOP_MACHINES).filter(d => d.kind === kind && d.key !== 'printbench');
         if (!defs.length) return '';
         return `<div class="text-2xs uppercase tracking-wide text-slate-500 mt-1">${title}</div>` + defs.map(d => {
           const known = machineKnown(d.key);
-          const missing = known ? missingSupplies(d) : [];
+          const missing = known ? jobNeeds(d).filter(k => !owned(k)) : [];   // (missingSupplies)
           const lvl = machineLevel(d.key);
           const running = workshopJobRunning && workshopJobRunning.key === d.key;
           const qCount = queuedByMachine.get(d.key) || 0;
           const supplies = jobNeeds(d).map(k => {
             const s = WORKSHOP_SUPPLIES[k];
-            const have = supplyOwned(k);
-            const note = have && have !== 'filament' && typeof supplyNote === 'function' ? supplyNote(have) : have === 'filament' && typeof totalFilament === 'function' ? `${Math.round(totalFilament())} g` : '';
+            const have = owned(k);
+            if (have && have !== 'filament' && !notes.has(have)) notes.set(have, typeof supplyNote === 'function' ? supplyNote(have) : '');
+            const note = have && have !== 'filament' ? notes.get(have) : have === 'filament' && typeof totalFilament === 'function' ? `${Math.round(totalFilament())} g` : '';
             return `<span class="${have ? 'text-emerald-300' : supplyAwaited(k) ? 'text-amber-300' : 'text-slate-500'}">${escapeHtml(plainItem(s ? s.ask : k).replace(/^(a|an)\s+/i, ''))}${note ? ` (${escapeHtml(note)})` : ''}</span>`;
           }).join(' · ');
           const status = running ? '<span class="text-sky-300 font-bold">running</span>' : !known ? '<span class="text-slate-400">not learned yet</span>' : !d.plan ? '<span class="text-sky-300">learned</span>' : missing.length ? `<span class="text-amber-300">needs ${missing.length} thing${missing.length > 1 ? 's' : ''}</span>` : '<span class="text-emerald-300 font-bold">ready</span>';

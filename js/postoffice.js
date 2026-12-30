@@ -4,7 +4,6 @@
 // requests and questions go out from here as letters to the people watching.
 
 const MAX_MAILBOX = 20;
-const MAX_PARCELS_PER_TRIP = 3;
 // Full-size photo data for the AI brain is kept in memory only (localStorage keeps thumbnails)
 const parcelImages = new Map();
 
@@ -161,6 +160,18 @@ function mailKitReady(parcel) {
       });
     }
 
+// What of his mail he can take now. Papers of a machine while something else stands on the pad, a kit that does not fit its list, a letter while he has
+// twenty unread: they wait, and he does not go for them. (Such papers were taken up first, could not be opened and ended the trip: on seed 7 he went 17
+// times from 20:02 on, 2586 u, for a full box out of which he took nothing.) What would not open though it looked right rests for an hour of his day.
+const mailRests = new Map(), MAIL_REST_MS = 1800000;
+function mailCanTake(m, now = Date.now()) {
+      if (now - (mailRests.get(m.id) || -Infinity) < MAIL_REST_MS) return false;
+      if (m.kind === 'message') return state.unopenedNotesQueue.length < NOTES_QUEUE_MAX;
+      if (m.kind === 'linecrate') return !(typeof linePapersWait === 'function' && linePapersWait(m));
+      return mailKitReady(m);
+    }
+function mailToTake() { const now = Date.now(); return (state.mailbox || []).filter(m => mailCanTake(m, now)); }
+
 async function openParcel(parcel) {
       if (parcel.kind === 'message') {
         // Leave new mail at the office rather than evicting an unread note.
@@ -186,7 +197,7 @@ async function openParcel(parcel) {
       }
     }
 
-// Kelo-1 walks to the post office and opens a few parcels. He only does this when he chooses to.
+// Kelo-1 walks to the post office and opens all there is for him. He only does this when he chooses to.
 // What he takes in his hands for a piece of mail: { model, thing (as it stands on the pick-up table: a gift in its box), box, table }. One and
 // the same from the table (js/items3d.js renderPostOfficeParcels3D) to his hands: the little parcel out of his box was a big one at once.
 const mailThings = new Map();
@@ -233,12 +244,29 @@ async function mailTakeAtTable(T) {
       return carriedObject === thing;
     }
 
+// The next parcel wants both his hands: a letter, the keys or a slip into his pocket, food is eaten, anything else he sets down in a row beside the
+// table and takes it to the Storehouse from there (js/storehouse.js putAwayItems). It shrank away as he took the next one (BUG-708)
+async function mailPutBy() {
+      const o = typeof carriedObject !== 'undefined' ? carriedObject : null;
+      if (!o) return;
+      const name = o.userData.itemName;
+      if (typeof jobOwed !== 'function' || !jobOwed(name)) { setCarriedObject(null, 0, { stow: true }); return; }
+      carriedUntil = 0;
+      const z = PICKUP_TABLE.z + 1.5, near = x => jobLaid.some(l => l.obj.parent && Math.hypot(l.obj.position.x - x, l.obj.position.z - z) < 1.1);
+      const x = [2.6, 3.7, -2.6, -3.7, 4.8, -4.8].map(d => PICKUP_TABLE.x + d).find(q => !near(q) && !(typeof pointBlocked === 'function' && (pointBlocked(q, z, { x: 999, z: 999 }) || pointBlocked(q, z + 0.8, { x: 999, z: 999 }))));
+      if (x !== undefined) await walkThere({ x, z: z + 0.8 }, 'the pick-up table');
+      if (carriedObject !== o) return;
+      state.botRotY = Math.PI;
+      for (let i = 0; i < 30 && Math.cos(keloGroup.rotation.y - Math.PI) < 0.99; i++) await sleep(60);
+      await jobToolDown();
+    }
+
 async function pickUpMail(originLabel = 'Checking the Mail') {
-      if (state.mailbox.length === 0 || state.isCollectingMail || state.isBusy || state.isBuilding || state.isPracticing) return false;
+      if (state.isCollectingMail || state.isBusy || state.isBuilding || state.isPracticing || !mailToTake().length) return false;
       state.isCollectingMail = true;
-      if (typeof preloadRealModel === 'function') state.mailbox.slice(0, MAX_PARCELS_PER_TRIP).forEach(m => { if (m.kind !== 'message' && m.name) Promise.resolve(preloadRealModel(m.name)).catch(() => {}); });
+      if (typeof preloadRealModel === 'function') mailToTake().forEach(m => { if (m.kind !== 'message' && m.name) Promise.resolve(preloadRealModel(m.name)).catch(() => {}); });
       try {
-        { const n = state.mailbox.length, first = state.mailbox[0], what = first ? (first.kind === 'message' ? `a letter from ${first.from}` : first.name ? String(first.name).slice(0, 40).toLowerCase() : `a parcel from ${first.from}`) : 'my mail';
+        { const list = mailToTake(), n = list.length, first = list[0], what = first ? (first.kind === 'message' ? `a letter from ${first.from}` : first.name ? String(first.name).slice(0, 40).toLowerCase() : `a parcel from ${first.from}`) : 'my mail';
         directKeloToActivity('post_office', pick([`Walked to the post office to see what people sent (${n} waiting).`, `Off to the post office: ${what}${n > 1 ? ` and ${n - 1} more` : ''} waiting for me.`, `The post office had ${n === 1 ? 'something' : `${n} things`} for me, starting with ${what}.`, `I went down for the mail. ${n === 1 ? 'Just one' : `${n} things`} waiting, ${what} first.`]), originLabel); }
         const office = TOWN_LOCATIONS.post_office;
         const distanceToOffice = () => Math.hypot(state.botPos.x - office.x, state.botPos.z - office.z);
@@ -256,21 +284,20 @@ async function pickUpMail(originLabel = 'Checking the Mail') {
           if (!visit.readyAt || visit.leaving || state.targetPos?.x !== office.x || state.targetPos.z !== office.z) return false;
         } else if (!(distanceToOffice() < Math.max(0.6, radius))) return false;
         // Each parcel leaves the mailbox only as he opens it: a reload or an error mid-trip keeps the rest waiting
-        // (what a machine of the board line waits for first: he takes only so many a trip)
+        // (what a machine of the board line waits for first)
         const parcels = state.mailbox.slice().sort((p, q) => (q.kind === 'linecrate') - (p.kind === 'linecrate'));
         // (a new printer last: it goes straight from his arms to its bench, BUG-699)
-        if (typeof isPrinterName === 'function') { const trip = parcels.splice(0, MAX_PARCELS_PER_TRIP), big = m => m.kind !== 'message' && isPrinterName(m.name); parcels.unshift(...trip.filter(m => !big(m)), ...trip.filter(big)); }
+        if (typeof isPrinterName === 'function') { const trip = parcels.splice(0), big = m => m.kind !== 'message' && isPrinterName(m.name); parcels.unshift(...trip.filter(m => !big(m)), ...trip.filter(big)); }
         let skipped = false;
         renderAllUI();
         let delivered = 0;
         for (const parcel of parcels) {
-          if (delivered >= MAX_PARCELS_PER_TRIP) break;
           try {
-            const readingFull = parcel.kind === 'message' && state.unopenedNotesQueue.length >= NOTES_QUEUE_MAX;
-            if (readingFull || !mailKitReady(parcel)) { skipped = true; continue; }
+            if (!mailCanTake(parcel)) { skipped = true; continue; }
             // He picks up the actual item and carries it; food gets eaten, so he only holds it briefly
             if (typeof setCarriedObject === 'function') {
               const isFood = categorizeItem(parcel.name, parcel.category) === 'food';
+              await mailPutBy();
               const T = mailThing(parcel), taken = await mailTakeAtTable(T);
               mailThings.delete(parcel.id);
               if (T.box) {
@@ -288,18 +315,21 @@ async function pickUpMail(originLabel = 'Checking the Mail') {
             }
             if (!state.mailbox.includes(parcel)) continue;
             const result = await openParcel(parcel);
-            if (result === false || result === null) break;
+            // (his own now, with a shelf to go to: in his hands until he sets it down, not until the clock runs out)
+            if (typeof jobOwed === 'function' && typeof carriedObject !== 'undefined' && carriedObject && jobOwed(carriedObject.userData.itemName)) carriedUntil = 0;
+            if (result === false || result === null) { mailRests.set(parcel.id, Date.now()); skipped = true; continue; }   // (the others behind it all the same)
             finishMailDelivery(parcel);
           } catch (error) {
             if (state.mailbox.includes(parcel)) {
               console.warn('Parcel still waiting at the Post Office', error);
-              break;
+              mailRests.set(parcel.id, Date.now()); skipped = true;
+              continue;
             }
             console.warn('Parcel received but follow-up failed', error);
           }
           delivered++;
         }
-        if (skipped || delivered < Math.min(parcels.length, MAX_PARCELS_PER_TRIP)) {
+        if (skipped) {
           showToast('Mail is still waiting. Kelo-1 will try again on his next visit.');
         } else if (delivered) {
           showToast(`📬 Kelo-1 picked up ${delivered} item${delivered === 1 ? '' : 's'} from the post office`);
@@ -307,7 +337,7 @@ async function pickUpMail(originLabel = 'Checking the Mail') {
         savePersistentBrainState();
         renderAllUI();
         // New things go to the Storehouse once he is free
-        if (state.unstoredItems.length && typeof putAwayItems === 'function') doWhenFree(putAwayItems, { key: 'putaway' });
+        if (state.unstoredItems.length && typeof putAwayItems === 'function') doWhenFree(putAwayItems, { key: 'putaway', first: true, delayMs: 500 });   // (what is in his hands before anything else)
         return delivered > 0;
       } finally {
         state.isCollectingMail = false;
@@ -321,6 +351,10 @@ function ringPostOfficeBell() {
         showToast('📭 No mail waiting for Kelo-1 right now.');
         return;
       }
+      if (!mailToTake().length) {
+        showToast('📮 What lies there for Kelo-1 has to wait: he cannot take it yet.');
+        return;
+      }
       if (state.isBusy || state.isBuilding || state.isPracticing || state.isCollectingMail || Math.random() < 0.3) {
         state.speechBubble = `I heard the post office bell! I'll pick up the mail after I finish "${state.moodTitle}".`;
         renderAllUI();
@@ -332,6 +366,6 @@ function ringPostOfficeBell() {
 
 // How likely he is to go check the mail on an autonomous tick
 function mailPickupChance() {
-      if (state.mailbox.length === 0) return 0;
-      return Math.min(0.8, 0.3 + state.mailbox.length * 0.1);
+      const n = mailToTake().length;
+      return n ? Math.min(0.8, 0.3 + n * 0.1) : 0;
     }

@@ -631,7 +631,7 @@ function mmGloveBox(g, w, h, d, body, glassH, opts = {}) {
         const x = s * (opts.portX || w * 0.22);
         mmCyl(g, 0.075, 0.04, 'plasticDark', x, py, d / 2 + 0.005, { axis: 'z' });
         mmCyl(g, 0.055, 0.05, 'rubber', x, py, d / 2 + 0.01, { axis: 'z' });
-        mmCyl(g, 0.05, 0.22, 'rubber', x, py - 0.06, d / 2 - 0.12, { rx: 1.1 });
+        mmCyl(opts.gloves || g, 0.05, 0.22, 'rubber', x, py - 0.06, d / 2 - 0.12, { rx: 1.1 });
       });
       mmBox(g, w - 0.1, 0.02, d - 0.1, 'steel', 0, h + 0.005, 0);
       mmRBox(g, 0.12, 0.03, 0.16, 'plasticDark', w * 0.3, 0, d / 2 + 0.12, { r: 0.01, rx: -0.15 });
@@ -1200,14 +1200,15 @@ function lomPrinterModel() {
 // Depowdering station (glove box with an air nozzle) and a bead-blast cabinet
 function depowderStationModel() {
       const g = new THREE.Group();
-      mmGloveBox(g, 0.9, 0.8, 0.6, 'blue', 0.5, { portX: 0.2 });
+      const gloves = mmGroup(g, 0, 0, 0);   // (hanging in from the ports while nobody's arms are in them, js/additive.js amPortArms)
+      mmGloveBox(g, 0.9, 0.8, 0.6, 'blue', 0.5, { portX: 0.2, gloves });
       const nozzle = mmGroup(g, 0, 1.1, 0);
       mmCyl(nozzle, 0.01, 0.16, 'steel', 0, 0, 0, { rz: 0.6 });
       mmCable(g, [[0.05, 1.12, 0], [0.2, 1.2, -0.1], [0.38, 1.0, -0.2]], 0.008, 'yellow');
       // Extraction unit on the side and its duct
       mmRBox(g, 0.2, 0.5, 0.3, 'anthracite', 0.56, 0, -0.1, { r: 0.015 });
       mmCable(g, [[0.56, 0.5, -0.1], [0.56, 0.9, -0.15], [0.44, 1.2, -0.15]], 0.04, 'plasticGrey');
-      return mmFinish(g, 'depowder', { nozzle, plate: { y: 0.86, z: 0.12 }, w: 0.9, d: 0.6 });
+      return mmFinish(g, 'depowder', { nozzle, gloves, plate: { y: 0.86, z: 0.12 }, w: 0.9, d: 0.6 });
     }
 
 function beadBlastModel() {
@@ -1221,7 +1222,8 @@ function beadBlastModel() {
       mmBox(g, 0.55, 0.2, 0.01, 'glass', 0, 1.3, 0.2, { rx: -0.6 });
       mmRBox(g, 0.9, 0.1, 0.6, 'grey', 0, 1.3, -0.05, { rx: -0.6, r: 0.015 });
       mmRBox(g, 0.6, 0.25, 0.02, 'dark', 0, 1.29, 0.19, { rx: -0.6, r: 0.01 });
-      [-0.18, 0.18].forEach(x => { mmCyl(g, 0.07, 0.03, 'plasticDark', x, 1.0, 0.3, { axis: 'z' }); mmCyl(g, 0.06, 0.06, 'rubber', x, 1.0, 0.31, { axis: 'z' }); });
+      const gloves = mmGroup(g, 0, 0, 0);
+      [-0.18, 0.18].forEach(x => { mmCyl(g, 0.07, 0.03, 'plasticDark', x, 1.0, 0.3, { axis: 'z' }); mmCyl(g, 0.06, 0.06, 'rubber', x, 1.0, 0.31, { axis: 'z' }); mmCyl(gloves, 0.045, 0.2, 'rubber', x, 0.95, 0.19, { rx: 1.1 }); });
       mmHandle(g, 0.3, 0.46, 1.0, 0, { ry: Math.PI / 2 });
       mmRBox(g, 0.12, 0.03, 0.16, 'plasticDark', 0.25, 0, 0.42, { r: 0.01, rx: -0.15 });
       // The dust collector beside it and its hose
@@ -1230,7 +1232,7 @@ function beadBlastModel() {
       mmCable(g, [[0.3, 1.0, 0.2], [0.32, 0.6, 0.35], [0.25, 0.02, 0.45]], 0.01, 'yellow');
       const nozzle = mmGroup(g, 0, 1.05, 0);
       mmCyl(nozzle, 0.012, 0.15, 'steel', 0, 0, 0, { rz: 0.5 });
-      return mmFinish(g, 'beadblast', { nozzle, plate: { y: 0.82, z: 0.12 }, w: 0.9, d: 0.6 });
+      return mmFinish(g, 'beadblast', { nozzle, gloves, plate: { y: 0.82, z: 0.12 }, w: 0.9, d: 0.6 });
     }
 
 // Wire EDM (cuts the part off the build plate) and a horizontal bandsaw

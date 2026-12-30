@@ -160,5 +160,5 @@ test('on the way his body found he stays on it while the drawn squares round him
   const run = outside(), r = JSON.parse(run(`(() => { const S = { x: 6, z: 1, body: true }, on = { x: 30, z: 0 }; walkSqueezeTo = S; currentPath = [{ x: 4, z: 1 }, S, on]; currentPathKey = '30.00,0.00,17,a'; const out = [wayBodyKeeps('30.00,0.00,18,b'), wayBodyKeeps('31.00,0.00,18,b')];
     currentPathKey = ''; out.push(wayBodyKeeps('30.00,0.00,18,b')); currentPathKey = '30.00,0.00,17,a'; currentPath = [on]; out.push(wayBodyKeeps('30.00,0.00,18,b')); currentPath = [S, on]; walkSqueezeTo = null; out.push(Boolean(wayBodyKeeps('30.00,0.00,18,b'))); return JSON.stringify(out); })()`));
   assert.deepEqual(r, [true, false, false, false, false]);
-  const src = require('fs').readFileSync(require('path').join(__dirname, '../js/scene.js'), 'utf8'); assert.match(src, /!moved && key !== currentPathKey[^\n]*wayBodyKeeps\(key\)\) currentPathKey = key;\n\s*if \(key !== currentPathKey \|\| moved\)/, 'asked before the way is planned anew');
+  const src = require('fs').readFileSync(require('path').join(__dirname, '../js/scene.js'), 'utf8'); assert.match(src, /!moved && key !== currentPathKey[^\n]*wayBodyKeeps\(key\)\) \{ currentPathKey = key; pathWait\.on = false; \}\n\s*if \(key !== currentPathKey \|\| moved \|\| pathWait\.on\)/, 'asked before the way is planned anew');
 });

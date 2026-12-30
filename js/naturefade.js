@@ -17,7 +17,9 @@ function natureFadeCopy(src) {
         c.opacity = NATURE_FADE_OPACITY;
         c.onBeforeCompile = src.onBeforeCompile;
         c.customProgramCacheKey = () => 'natureFade|' + (src.customProgramCacheKey ? src.customProgramCacheKey() : src.uuid);
-        c.userData = { natureFade: true };
+        // (leaves give way seen through as well: without the word the crown was as hard as its trunk while the camera looked through it, js/solid.js, and the
+        // grain truck stood in the twigs at the meadow for good. Not `seasonal` itself: js/seasons.js would colour the copy a second time)
+        c.userData = { natureFade: true }; if (src.userData.seasonal || src.userData.solidPass) c.userData.solidPass = src.userData.solidPass || "a tree's crown: twigs and needles give way";
         natureFadeCopies.set(src, c);
       }
       c.color.copy(src.color); c.visible = src.visible;

@@ -268,6 +268,14 @@ async function eatSomething(originLabel = 'Hungry') {
     }
 
 // Sleep in his bed until rested. home: another bed that is his, should he ever have one: { go, place, asleep, woke, says }
+// The night is for sleeping: from half past nine he goes to bed once, however full his battery is. He went only with it under 65 %, and small pleasures kept
+// it over that all day, so in a new game he was up from seven to midnight and never lay down
+const NIGHT_BED_FROM = 21.5, NIGHT_BED_TO = 5, NIGHT_BED_APART_MS = 6 * 3600000;   // (twelve hours of his day between two nights)
+function nightBedDue(now = Date.now(), w = worldNow()) {
+      const slept = Number(state.sleptAt) || 0;
+      return Boolean(w.isNight && (w.hour >= NIGHT_BED_FROM || w.hour < NIGHT_BED_TO) && !(slept <= now && now - slept < NIGHT_BED_APART_MS));
+    }
+
 async function goToSleep(originLabel = 'Sleepy', where = 'bed', home = null) {
       if (state.isBusy || state.isBuilding || state.isPracticing || state.isSleeping) return false;
       state.isSleeping = true;
@@ -284,7 +292,7 @@ async function goToSleep(originLabel = 'Sleepy', where = 'bed', home = null) {
           state.targetPos = { x: bed.x, z: bed.z };
           state.microPose = 'normal';
           state.moodEmoji = '🛏️';
-          state.moodTitle = knows('sleep') ? 'Heading to bed' : 'So heavy... I need to lie down';
+          state.moodTitle = knows('sleep') || state.health >= 45 ? 'Heading to bed' : 'So heavy... I need to lie down';
           renderAllUI();
           if (!(await walkThere(bed, 'my bed'))) { needsRetryAt.sleep = Date.now() + NEEDS_RETRY_MS; return false; }
           state.currentLocKey = 'bed';
@@ -319,6 +327,7 @@ async function goToSleep(originLabel = 'Sleepy', where = 'bed', home = null) {
           if (jobWorkFrac(rec) >= 1) break;
         }
         if (jobWorkFrac(rec) >= 1) state.health = Math.max(state.health, goal === 100 ? 98 : 30);
+        if (where === 'bed') state.sleptAt = Date.now();
         state.currentLocKey = 'custom';
         state.microPose = 'normal';
         state.moodEmoji = '🌅';
@@ -370,7 +379,7 @@ function needsTick() {
       const stopped = typeof megaStoppedFor === 'function' ? megaStoppedFor() : '';
       if ((state.hydration < 35 || stopped === 'water') && now >= needsRetryAt.water && (knows('water') || Math.random() < 0.08)) { drinkFromLake(); return; }
       if ((state.fullness < 35 || stopped === 'food') && now >= needsRetryAt.food && (knows('food') || Math.random() < 0.08)) { if (typeof farmHouseMealHere === 'function' && farmHouseMealHere()) farm2Locked(farmHouseMeal); else eatSomething(); return; }
-      if ((state.health < 30 || (w.isNight && state.health < 65)) && now >= needsRetryAt.sleep && (knows('sleep') || Math.random() < 0.06)) { goToSleep(undefined, 'bed', typeof farmHouseBed === 'function' ? farmHouseBed() : null); return; }
+      if (now >= needsRetryAt.sleep && (nightBedDue(now, w) || ((state.health < 30 || (w.isNight && state.health < 65)) && (knows('sleep') || Math.random() < 0.06)))) { goToSleep(undefined, 'bed', typeof farmHouseBed === 'function' ? farmHouseBed() : null); return; }
     }
 
 // Called from the animation loop while he walks: tired legs give way now and then

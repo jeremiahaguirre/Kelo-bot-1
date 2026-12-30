@@ -1254,7 +1254,7 @@ window.addEventListener('DOMContentLoaded', () => {
       return;
     }
     const btn = document.getElementById('btnBrowseWebNow');
-    browseInternet(null, 'Visitor Sent Him Online');
+    netAtOnce(() => browseInternet(null, 'Visitor Sent Him Online'));
     // While he walks over and reads, the button says so (and can't be pressed twice)
     if (btn && state.isBrowsing) {
       const label = btn.textContent;

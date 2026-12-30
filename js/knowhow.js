@@ -81,7 +81,7 @@ function readyToOperate(name, v = null, { quiet = false } = {}) {
         if (!quiet) {
           state.speechBubble = `I don't actually know how to use the ${plain} yet. I'll read up on it at NetNode first.`;
           renderAllUI();
-          doWhenFree(() => learnToUse(name, 'Learning How Things Work'), { key: 'learn:' + name });
+          doWhenFree(typeof netKeep === 'function' ? netKeep(() => learnToUse(name, 'Learning How Things Work')) : () => learnToUse(name, 'Learning How Things Work'), { key: 'learn:' + name });
         }
         return false;
       }
@@ -160,6 +160,7 @@ async function learnToUse(name, originLabel = 'Learning How Things Work') {
       const rule = knowHowRule(name);
       if (!rule || state.knowHow[rule.key]) return false;
       if (state.isBusy || state.isBrowsing || state.isBuilding || state.isPracticing || state.isSleeping) return false;
+      if (typeof netLater === 'function' && netLater('use:' + rule.key, () => learnToUse(name, originLabel))) return false;
       state.isBusy = true;
       state.isBrowsing = true;
       const plain = String(name).replace(/^(an?|the)\s+/i, '');

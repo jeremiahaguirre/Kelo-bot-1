@@ -114,6 +114,7 @@ function phobReaction(item, query) {
 async function photoBrowse(topic = null, originLabel = 'Browsing Photos') {
       if (state.isBusy || state.isBrowsing || state.isBuilding || state.isPracticing || state.isSleeping) return 0;
       if (!refpOnline()) return 0;
+      if (typeof netLater === 'function' && netLater('photos', () => photoBrowse(topic, originLabel))) return 0;
       let query = refpCleanQuery(topic) || phobPickTopic();
       const cafe = TOWN_LOCATIONS.cyber;
       state.isBusy = true;
@@ -228,8 +229,8 @@ window.addEventListener('DOMContentLoaded', () => {
     phobRenderBoard();
     document.getElementById('btnBrowsePhotosNow')?.addEventListener('click', e => {
       e.preventDefault();
-      if (typeof doWhenFree === 'function') doWhenFree(() => photoBrowse(null, 'A Visitor Suggested It'), { key: 'photo-browse' });
-      else photoBrowse(null, 'A Visitor Suggested It');
+      if (typeof doWhenFree === 'function') doWhenFree(() => netAtOnce(() => photoBrowse(null, 'A Visitor Suggested It')), { key: 'photo-browse' });
+      else netAtOnce(() => photoBrowse(null, 'A Visitor Suggested It'));
     });
   }, 0);
 });

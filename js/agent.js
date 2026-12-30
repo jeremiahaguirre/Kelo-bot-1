@@ -407,6 +407,7 @@ const state = {
   "tastes": { "palate": null, "profile": {}, "eaten": [] },
   "lightingMode": "auto",
   "pendingBuilds": [],
+  "sleptAt": 0,
   "codeWishes": [],
   "lastCodeWishAt": 0,
   "blockedLog": [],
@@ -675,6 +676,8 @@ function trimBrainState() {
         // Drop the oldest answered requests first, then the oldest open ones
         // Open requests one of his open tasks is waiting on are never dropped (js/agenda.js)
         const awaited = new Set(typeof agendaAwaitedRequestIds === 'function' ? agendaAwaitedRequestIds() : []);
+        // (nor the list of a kit that lies at the Post Office: without it the kit could never be opened)
+        (state.mailbox || []).forEach(m => { if (m && m.jobKit) awaited.add(m.jobKit.reqId); });
         const open = state.requestsToUser.filter(r => !r.fulfilled && !openCode(r) && !awaited.has(r.id));
         const done = state.requestsToUser.filter(r => r.fulfilled);
         const keep = new Set([...open, ...done].slice(0, MAX_REQUESTS));
@@ -2306,13 +2309,13 @@ function generateProceduralDecision(context = {}) {
       // Something in front of him (a gift, a photo), one of his own concepts he returns to, or a deed off the list (js/readydeeds.js)
       const revisit = context.revisit || (!context.focus && !context.deed && state.concepts.length > 0 && Math.random() < 0.3 ? pick(state.concepts) : null);
       let deed = context.deed || (context.focus ? readyThought(`the ${String(context.focus).replace(/^(an?|the|some|my)\s+/i, '').slice(0, 50)}`)
-        : revisit ? readyThought(`the idea of "${revisit.name}"`) : pick(readyDeedsNow()));
+        : revisit ? readyThought(`the idea of "${revisit.name}"`) : pick(readyDeedsOpen()));
       const subject = deed.about;
       const reason = pick(FREE_REASONS);
       const feeling = pick(FREE_FEELINGS);
       // A photo often inspires a build in its colors
       // Welding is one thing he loves, not the only thing: less often, and rarely right after the last piece
-      const builds = context.image ? Math.random() < 0.75 : Math.random() < (recentlyWelded() ? 0.04 : 0.12);
+      const builds = context.image ? Math.random() < 0.75 : !(typeof weldPlanOpen === 'function' && weldPlanOpen()) && Math.random() < (recentlyWelded() ? 0.04 : 0.12);
       const wantsSomething = Math.random() < 0.18;
       const d = () => Math.round(randRange(-8, 10));
       let build = null;
@@ -2527,12 +2530,21 @@ CODE UPGRADES (the "codeUpgrade" field): ${UPGRADE_DSL_SUMMARY}` : ''}`;
 
 // The card while he is only on his way: runWeldJob (js/workshop.js) says "Welding" once he is at the table (BUG-566)
 // (while wire, gas or gear is still to come the piece waits, js/workshop.js runWeldJob: he only plans it and goes nowhere)
-function weldOnTheWay(title) { return String(title || '').replace(/^Welding\b/, weldMustWait(title) ? 'Planning to weld' : 'Off to weld').slice(0, 80); }
-function weldMustWait(title) {
-  if (typeof weldPlanFor !== 'function' || typeof missingForJob !== 'function') return false;
-  const kept = Object.keys(GROUND_JOBS).filter(k => k.startsWith('weld_')).map(k => [k, { ...GROUND_JOBS[k] }]);   // (asking changes nothing: he may be reading up on one of them)
-  try { const key = weldPlanFor({ title: String(title || '') }).key; return !jobKnown(key) || missingForJob(key).length > 0; } catch (e) { return false; } finally { for (const [k, j] of kept) Object.assign(GROUND_JOBS[k], j); }
+function weldOnTheWay(title) {
+  const t = String(title || ''), need = /^Welding\b/.test(t) ? weldStillNeeds(t) : [];
+  if (!need.length) return t.replace(/^Welding\b/, 'Off to weld').slice(0, 80);
+  // (cut at a whole word, never inside the bracket)
+  const said = need.filter(Boolean).map(n => n.slice(0, 22).trim()), names = said.slice(0, 1).join('') + (said.length > 1 ? ` and ${said.length - 1} more` : ''), tail = names ? ` (needs ${names})` : '';
+  return (t.replace(/^Welding\b/, 'Planning to weld').slice(0, 80 - tail.length) + tail).slice(0, 80);
 }
+// What is still missing for a piece, in short plain words: to read up on it first, or the wire, gas and gear that have to come
+function weldStillNeeds(title) {
+  if (typeof weldPlanFor !== 'function' || typeof missingForJob !== 'function') return [];
+  const kept = Object.keys(GROUND_JOBS).filter(k => k.startsWith('weld_')).map(k => [k, { ...GROUND_JOBS[k] }]);   // (asking changes nothing: he may be reading up on one of them)
+  try { const key = weldPlanFor({ title: String(title || '') }).key; return !jobKnown(key) ? ['to read up on it'] : missingForJob(key).map(m => plainItem(m.ask).toLowerCase().replace(/\s*\(.*$/, '').split(/,| with | for /)[0].trim()); }
+  catch (e) { return []; } finally { for (const [k, j] of kept) Object.assign(GROUND_JOBS[k], j); }
+}
+function weldMustWait(title) { return weldStillNeeds(title).length > 0; }
 
 // Apply any decision object, validating everything that comes from the LLM or generator
 function applyDecision(decision, originLabel) {
@@ -2598,7 +2610,7 @@ function applyDecision(decision, originLabel) {
       // Optional creation of any shape
       const b = decision.build;
       // A photo or a visitor's idea may always spark a piece; on his own he spaces his welding out
-      if (b && typeof b === 'object' && !(!b.sure && originLabel === 'Free Will' && recentlyWelded() && Math.random() < 0.75)) {
+      if (b && typeof b === 'object' && !(originLabel === 'Free Will' && typeof weldPlanOpen === 'function' && weldPlanOpen()) && !(!b.sure && originLabel === 'Free Will' && recentlyWelded() && Math.random() < 0.75)) {
         const creation = {
           title: str(b.title, 60, title),
           actionVerb: title,
@@ -2766,7 +2778,7 @@ function applyDecision(decision, originLabel) {
 
       if (typeof decision.emote === 'string' && typeof playEmote === 'function') playEmote(decision.emote);
 
-      if (decision.checkMail === true && state.mailbox.length > 0 && typeof pickUpMail === 'function') {
+      if (decision.checkMail === true && mailPickupChance() > 0 && typeof pickUpMail === 'function') {
         setTimeout(() => pickUpMail('Decided to Check the Mail'), 3000);
       }
 
@@ -2861,7 +2873,7 @@ function freeJobInChair(j) {
       const v = typeof interiorVisitNow !== 'undefined' ? interiorVisitNow : null;
       return Boolean(v && v.readyAt && !v.leaving && (/^deed:think:/.test(j.key) || (v.key === 'cyber' && /^(learn:|research-|photo-browse)/.test(j.key))));
     }
-function freeJobElsewhere(now = Date.now()) { return freeQueue.some(j => j.notBefore <= now && j.expires >= now && !freeJobInChair(j)) && !freeQueue.some(j => j.notBefore <= now && freeJobInChair(j)); }
+function freeJobElsewhere(now = Date.now()) { if (typeof netList !== 'undefined' && netList.length && netSitting()) return false; return freeQueue.some(j => j.notBefore <= now && j.expires >= now && !freeJobInChair(j)) && !freeQueue.some(j => j.notBefore <= now && freeJobInChair(j)); }
 
 function runFreeQueue() {
       const now = Date.now();
@@ -3093,6 +3105,8 @@ function runAutonomousLifeTick() {
       if (typeof lineBoardStep === 'function' && canTryKey('firstboard')) { const step = lineBoardStep(); if (step) { tryKey('firstboard', step); return; } }
       // Focus: the next step of the task he committed to comes before any whim (js/agenda.js)
       if (typeof agendaLifeTick === 'function' && agendaLifeTick()) return;
+      // Things to look up have gathered, and it is a while since he was at NetNode (js/loopguard.js)
+      if (typeof netListGo === 'function' && netListGo()) return;
       // A painting a visitor asked for (or he planned) whose supplies have now arrived (js/paintstudio.js)
       if (typeof paintPlanTick === 'function' && paintPlanTick()) return;
       // Plants that are dry, hungry or wilting get looked after (js/plantcare.js)
@@ -3183,6 +3197,7 @@ function runAutonomousLifeTick() {
         tryKey('browse', () => browseInternet(null, 'Own Curiosity'));
         return;
       }
+      if (typeof takeItEasy === 'function' && takeItEasy()) return;
       const openEndedChance = hasLLMKey() ? 0.85 : 0.6;
       if (Math.random() < openEndedChance) {
         decideNextAction(null, 'Free Will');
@@ -3261,9 +3276,9 @@ function runFamiliarRoutineTick() {
         if (state.health < 35 && state.knownNeeds.sleep && typeof goToSleep === 'function') { goToSleep(); return; }
       }
       // A piece he feels like welding (rarely right after the last one), or something off his own list (js/readydeeds.js)
-      if (Math.random() < (recentlyWelded() ? 0.05 : 0.4)) { synthesizeUnboundedExperience(null, 'Unscripted Invention'); return; }
-      const deeds = readyDeedsNow().filter(d => !isRepeatDecision({ actionTitle: d.title }));
-      const deed = pick(deeds.length ? deeds : readyDeedsNow());
+      if (!(typeof weldPlanOpen === 'function' && weldPlanOpen()) && Math.random() < (recentlyWelded() ? 0.05 : 0.4)) { synthesizeUnboundedExperience(null, 'Unscripted Invention'); return; }
+      const deeds = readyDeedsOpen().filter(d => !isRepeatDecision({ actionTitle: d.title }));
+      const deed = pick(deeds.length ? deeds : readyDeedsOpen());
       noteDecision(deed.title);
       doReadyDeed(deed, 'Spontaneous Whim');
     }
@@ -3286,6 +3301,7 @@ function splashOgopogo() {
     }
 
 async function handleVisitorChatMessage(userMessage) {
+      if (typeof netVisitorAsked === 'function') netVisitorAsked();
       const visitor = (document.getElementById('visitorNameInput').value || 'curiousWanderer').trim();
 
       // He listens to what was actually said and answers it (js/conversation.js); photos go through talk.js

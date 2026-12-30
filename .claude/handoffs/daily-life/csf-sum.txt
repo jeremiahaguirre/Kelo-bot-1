@@ -1,0 +1,11 @@
+/tmp/claude-0/s/305893243839/scratchpad/runs/sf: 7:00 to 9:46, 76 min of play: standing free 2, at work or busy 29, on foot 10 (2813 u), riding 35
+picked: skill 1 ok 2m; vorder 0 ok/1 no (false 1) 0m; landscape 1 ok 6m; mail 1 ok 2m
+own ideas: Thinking about the claw hammer x1; Thinking about the 1,750 concrete blocks x1; Thinking about the 1,530 bags of concrete mix (80 lb) x1; Thinking about the 3D printer x1
+places come to: his Storehouse x4; his farm x4; Okanagan Post Office x3; the wall of my house x2; a tree in the valley x1; NetNode Internet & GitHub Hub x1
+cards by minutes: Carrying 56 of the 1,530 bags to the Okanagan Island Lighthouse site on the fork x9 12m; Driving the forklift to the pallet by the lane x9 10m; Writing up the farm papers x1 4m; Packing eggs x1 3m; Cooking fried eggs x1 3m; Eating fried eggs x1 3m; Fetching the 450 hp four-wheel-drive articulated tractor x3 3m; Chopping down a tree x1 3m; Bucking and splitting the wood x1 3m; Collecting eggs x1 2m; Getting feed for the cows x4 2m; Driving the mixer to the mill x1 1m; Forks low, straight in under the pallet x9 1m; Rowing the rowboat out onto the lake x1 1m; Pushing the feed up to the cows x1 1m; Putting the 180 hp row-crop tractor away x1 1m; Thinking about the claw hammer x1 1m; Thinking about the 1,750 concrete blocks x1 1m; Thinking about the 1,530 bags of concrete mix (80 lb) x1 1m; Thinking about the 3D printer x1 1m; Going to see to the hens x1 1m; Hitching the tmr mixer x1 1m
+stood free 40 s or more: 0 times, 0 min; longest: 
+asked for 4: A claw hammer; 1,750 concrete blocks; 1,530 bags of concrete mix (80 lb); Do You Do Things Without Knowing Why?
+came to NetNode 1 times; the same pastime again within 3 hours 0: 
+answered 5 letters (0 not taken: ); slept 0: 
+cards over things that were over (2.5 s and more): 0, 0 s: 
+first: money 200000 needs 79/69/79/76 things 141 made 0 projects 0; last: money 200000 needs 82/76/38/100 things 145 made 0 projects 1; open: Build an okanagan island lighthouse: roc, Get claw hammer, Get 1,750 concrete blocks, Get 1,530 bags of concrete mix (80 lb), Run the mixed farm (year 1), Grow this year's grain (year 1)

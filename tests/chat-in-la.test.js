@@ -5,6 +5,7 @@ const { test } = require('node:test'), assert = require('node:assert/strict'), f
 const { createGameContext, loadScript, runInCtx } = require('./harness');
 const src = f => fs.readFileSync(path.join(__dirname, '..', 'js', f), 'utf8');
 const ASKS = [
+  ['go swimming', 'beach', 'coast:beach'], ['go for a swim', 'beach', 'coast:beach'], ['swim in the ocean', 'beach', 'coast:beach'], ['take a dip in the sea', 'beach', 'coast:beach'],
   ['go surfing', 'pacificSurf', 'coast:pacificSurf'], ['catch some waves', 'pacificSurf', 'coast:pacificSurf'], ['rent a surfboard', 'pacificSurf', 'coast:pacificSurf'],
   ['go to the surf shop', 'pacificSurf', 'shop:pacificSurf'], ['buy a surfboard', 'pacificSurf', 'shop:pacificSurf'],
   ['get a pretzel', 'pierPretzels', 'coast:pierPretzels'], ['eat a pretzel on the pier', 'pierPretzels', 'coast:pierPretzels'], ['get a lemonade', 'pierLemonade', 'coast:pierLemonade'],
@@ -51,7 +52,7 @@ test('nothing LA has is missing from the list: every activity its builders add, 
   for (const m of coast.matchAll(/\['(\w+)', /g)) all.push('coast:' + m[1]); for (const m of town.matchAll(/\['(\w+)', /g)) all.push('city:' + m[1]);
   for (const f of fs.readdirSync(path.join(__dirname, '..', 'js')).filter(q => /^la/.test(q))) for (const m of src(f).matchAll(/(?:laAddActivity\(|key: )'((?:pier|downtown|motors|studio):\w+)'/g)) all.push(m[1]);
   assert.ok(all.length >= 22, String(all.length));
-  for (const k of all) assert.ok(acts.has(k) || k === 'coast:beach', k);   // (the beach is asked for as a place: he does what one does there)
+  for (const k of all) assert.ok(acts.has(k), k);
   for (const f of ['lacoast.js', 'ladowntown.js', 'lastudio.js', 'lamotors.js', 'lahollywood.js']) for (const m of src(f).matchAll(/laPlace\(W, '(\w+)'/g)) assert.ok(PLACES.includes(m[1]), m[1]);
 });
 test('go home: the train home, at once in LA, after the train there has come in', async () => {
@@ -73,6 +74,12 @@ test('at home, and on the way to the train, everything stays as it was', () => {
     for (const [m] of ASKS) for (const way of WAYS) assert.equal(runInCtx(ctx, `chatLaAsk(${JSON.stringify(way(m))})`), null, `${phase}: ${way(m)}`);
     assert.equal(runInCtx(ctx, `chatLaAsk('go home')`), null);
   }
+});
+test('dark, a storm or a flat sea: he says so and does not go; a swim in the lake is the one at home', () => {
+  const ctx = game('la'); runInCtx(ctx, `var why = ''; laSurferNo = () => why; goSwimming = () => true;`); assert.deepEqual([...ask(ctx, 'go swimming').went], ['beach', 'coast:beach']);
+  runInCtx(ctx, `why = 'It’s too dark to surf.'`); let r = ask(ctx, 'go for a swim'); assert.equal(r.went, null); assert.match(r.reply, /too dark to swim/); assert.match(ask(ctx, 'go surfing').reply, /too dark to surf/);
+  runInCtx(ctx, `why = 'The sea is flat today. No surfing.'`); r = ask(ctx, 'go for a swim'); assert.equal(r.went, null); assert.doesNotMatch(r.reply, /surfing/);
+  assert.equal(runInCtx(ctx, `chatLaAsk('go for a swim in the lake')`), null);
 });
 test('a place he cannot get to yet is said so', () => {
   const ctx = game('la'); runInCtx(ctx, 'delete laWorld.places.keloStar'); const r = ask(ctx, 'see your star'); assert.equal(r.went, null); assert.match(r.reply, /no star/);

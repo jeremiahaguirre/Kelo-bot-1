@@ -1094,6 +1094,7 @@ function laAskedAct(text, id) {
 // Asked in LA, or on the train there: the sentence means LA, whether it says so or not ("go surfing", "get a pretzel", "go to the beach"). Everything he
 // can go to or do there, the most particular words first: what is said, the place, what he does there (null: whatever one does there), what he calls it
 const LA_ASK_THINGS = [
+  [/\b(swim|swimming|dip|body ?surf(ing)?)\b/, 'beach', 'coast:beach', 'the beach'],
   [/\bsurf ?(shop|store)\b|\b(buy|shop for|look at|browse)\b.*\bsurf ?boards?\b|\bpacific surf\b/, 'pacificSurf', 'shop:pacificSurf', 'the surf shop'],
   [/\b(surf|surfing|surfboards?)\b|\b(catch|ride) (a |some |the )?(big )?waves?\b/, 'pacificSurf', 'coast:pacificSurf', 'the surf'],
   [/\bpretzels?\b/, 'pierPretzels', 'coast:pierPretzels', 'the pretzel stand'], [/\blemonades?\b/, 'pierLemonade', 'coast:pierLemonade', 'the lemonade stand'],
@@ -1146,6 +1147,9 @@ function laAskHere(s, raw) {
       const say = laSay(raw, T.id) || T.say, where = laErrandWhere(T.id), label = `Going to ${say}`.slice(0, 60), go = () => laErrand(T.id, false, false, say, T.act), W = laWorld;
       if (where === 'leaving') return { label, reply: "I'm already on my way back to the station to catch the train home.", run: () => 'leaving' };
       if (W && W.places && Object.keys(W.places).length && !W.places[T.id]) return { label, reply: T.id === 'keloStar' ? "I have no star on the Walk of Fame yet." : `I can't get to ${say} yet.`, run: () => "can't go there yet" };
+      // (dark, a storm, a flat sea: he says so, and does not walk there for nothing)
+      const wet = T.act === 'coast:pacificSurf' || T.act === 'coast:beach', no = wet && ph === 'la' && typeof laSurferNo === 'function' ? laSurferNo() : '';
+      if (no) return { label, reply: T.id === 'beach' ? no.replace('to surf', 'to swim').replace('No surfing.', 'There are no waves to swim out to.') : no, run: () => 'not now' };
       return { label, reply: where === 'arrival' ? `I'm still coming in on the train. I'll go to ${say} as soon as I'm out of the station.` : where === 'riding' ? `I'm in a Kuber right now. I'll go to ${say} when I get out.`
         : where === 'after' ? `${laDoingNow()} I'll go to ${say} right after.` : `On my way to ${say}!`, run: go };
     }

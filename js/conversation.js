@@ -275,7 +275,7 @@ function chatLaLeaving() {
     }
 // In LA, or on the train there, a request means LA without naming it: "go surfing", "go to Sunset Threads", "get a pretzel", "go home" (js/lalife.js laAskHere).
 // Asked before everything else, or "ride a bike" was the one at home. null: he is at home, it is no request, or it is about a thing only home has
-const CHAT_LA_VERBS = /^(?:go|head|visit|walk|run|hurry|get|grab|buy|have|eat|drink|ride|rent|surf|play|see|watch|look|check|try|take|come|shop|browse|sit|relax|chill|do|work|act|audition|catch|explore|find|cycle|bike|order|stop|pop|hop|enjoy|withdraw|use|star|be|make a (?:movie|film)|shoot a (?:movie|film)|swing by|drop by|stroll|return)\b/;
+const CHAT_LA_VERBS = /^(?:go|head|visit|walk|run|hurry|get|grab|buy|have|eat|drink|ride|rent|surf|swim|play|see|watch|look|check|try|take|come|shop|browse|sit|relax|chill|do|work|act|audition|catch|explore|find|cycle|bike|order|stop|pop|hop|enjoy|withdraw|use|star|be|make a (?:movie|film)|shoot a (?:movie|film)|swing by|drop by|stroll|return)\b/;
 const CHAT_HOME_THINGS = /\b(?:mail|post office|letters?|parcels?|storehouse|workshop|netnode|bean (?:&|and) byte|farm|garden|crops?|harvest|dig|excavate|quarry|solar|snow|lawns?|fish|fishing|dog|cat|pets?|3d|print|printer|orders? board|digital orders?|museum|tractor|excavator|pickup|helicopter|airplane|balloon|sofa|couch|bed|sleep|nap|valley station|upgrade|code|lake)\b/;
 function chatLaAsk(message) {
       if (typeof laAskHere !== 'function' || !chatLaAway()) return null;
@@ -284,7 +284,7 @@ function chatLaAsk(message) {
       if (!t || CHAT_NEGATION.test(t) || CHAT_NOT_NOW.test(t)) return null;
       const m = question ? t.match(CHAT_POLITE_ASK) || t.match(/^(?:how about|what about|shall we|want to|wanna|do you want to|would you like to|fancy)\s+(?:going (?:to|for)\s+)?(.+)$/) : CHAT_LA_VERBS.test(t) ? [t, t] : t.match(CHAT_ASK_PHRASE);
       if (!m) return null;
-      t = m[1].replace(/^(?:please|go and|go)\s+(?=(?:get|grab|buy|have|eat|drink|ride|rent|see|watch|play|try|take|visit|sit|shop|find|do|catch|audition)\b)/, '').trim();
+      t = m[1].replace(/^(?:please|go and|go)\s+(?=(?:get|grab|buy|have|eat|drink|ride|rent|swim|surf|see|watch|play|try|take|visit|sit|shop|find|do|catch|audition)\b)/, '').trim();
       const home = /^(?:go|come|head|get)\b.*\bhome\b/.test(t);
       if ((CHAT_KIND_WORDS.test(t) && !home) || /^(?:have|do|see|get) you\b|\b(?:is|was|were|are|been|looks|looked|seems?|smells?)\b/.test(t)) return null;
       if (!CHAT_LA_VERBS.test(t) && !question) return null;

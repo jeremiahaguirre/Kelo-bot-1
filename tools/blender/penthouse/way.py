@@ -70,7 +70,7 @@ for x, s, a, b, y0, y1 in ((X1 - .07, -1, FZ, FZ - GO * N, F2 + RISE, HY2), (X0 
     handrail(C, x, a, b, y0, y1, posts=False)
     for i in range(4): t = (i + .5) / 4; z, y = a + (b - a) * t, y0 + (y1 - y0) * t + .87; slab(C, *sorted((x, X1 if s < 0 else X0)), y - .02, y, z - .01, z + .01, 'steel')
 for z in (8.75, 12.9):                                           # lamps on its walls
-    slab(C, X1 - .05, X1, F2 + 2.35, F2 + 2.6, z - .13, z + .13, 'black'); slab(C, X1 - .07, X1 - .05, F2 + 2.37, F2 + 2.58, z - .11, z + .11, 'downlight')
+    slab(C, X1 - .05, X1, F2 + 2.35, F2 + 2.6, z - .13, z + .13, 'black'); slab(C, X1 - .07, X1 - .05, F2 + 2.37, F2 + 2.58, z - .11, z + .11, 'lampon')
 # --- the drum: its floor over the roof's opening (x 18.5 to 23.4, z 8.4 to 13.7), the stair's hole left free ---
 MX, MZ, R = 21.3, 9.4, 4.6
 for a in ((18.5, 20.55, 8.4, LZ0), (X0, 23.4, FZ, 13.7), (X1, 23.4, 8.4, FZ), (18.5, X1, 8.4, Z0), (18.5, X0, LZ1, 13.7)): slab(D, a[0], a[1], CE, F3, a[2], a[3], 'plaster')
@@ -122,7 +122,7 @@ with on(228, .2):                                                # a hose reel
 with on(120, .16): turned(D, ((.08, .35), (.085, .37), (.085, .82), (.05, .9), (.02, .95)), 0, 0, 'padred', 16); slab(D, -.03, .03, .95, 1.0, -.03, .08, 'black'); slab(D, -.1, .1, .5, .56, -.13, -.05, 'steel')
 with on(262, .3): slab(D, -.6, .6, .74, .78, -.28, .28, 'teak'); slab(D, -.56, .56, .1, .14, -.24, .24, 'steel'); [slab(D, a * .56 - .02, a * .56 + .02, 0, .74, b * .24 - .02, b * .24 + .02, 'steel') for a in (-1, 1) for b in (-1, 1)]; slab(D, -.4, -.05, .78, 1.02, -.2, .05, 'padyellow'); slab(D, .1, .45, .78, .83, -.15, .1, 'booktan'); slab(D, -.45, .45, 1.35, 1.95, -.29, -.27, 'ivory')   # a table with the pad's log, chocks in their box, the plan of the pad over it
 for a in (45, 135, 225, 315):                                    # lamps under the pad
-    c, s = math.cos(math.radians(a)), math.sin(math.radians(a)); cyl(D, .16, 10.79, 10.85, MX + c * 2.9, MZ + s * 2.9, 'black', 20); cyl(D, .135, 10.775, 10.79, MX + c * 2.9, MZ + s * 2.9, 'downlight', 20)
+    c, s = math.cos(math.radians(a)), math.sin(math.radians(a)); cyl(D, .16, 10.79, 10.85, MX + c * 2.9, MZ + s * 2.9, 'black', 20); cyl(D, .135, 10.775, 10.79, MX + c * 2.9, MZ + s * 2.9, 'lampon', 20)
 out('way', smooth=38, source='sheet A-401')
 if os.environ.get('LOOK'):
     d = os.environ['LOOK']; z = (900, 640)

@@ -53,7 +53,9 @@ const LA_PH_WARM = `#include <lights_fragment_end>
 	// (daylight indoors: from the open sides' glass, west and south at the salon, north, east and south behind it, less with every metre from it; the sun itself comes with its own shadows)
 	if ( phNight < 1.0 && vPh.x > 0.02 && vPh.x < 29.88 && vPh.z > 0.2 && vPh.z < 24.6 && vPh.y > -0.01 && vPh.y < 7.21 ) { float back_ = smoothstep( 9.0, 11.0, vPh.x );
 		vec4 far_ = vec4( vPh.x, 21.9 - vPh.z, vPh.z, 29.9 - vPh.x ) / 5.5, side = max( vec4( - phN.x, phN.z, - phN.z, phN.x ), 0.0 ) * 0.7 + 0.3, day = side / ( 1.0 + far_ * far_ ) * vec4( 1.0, mix( 1.0, 0.8, back_ ), mix( 0.25, 0.8, back_ ), 0.8 );
-		totalEmissiveRadiance += diffuseColor.rgb * ( 1.0 - phNight ) * ( vec3( 0.50, 0.53, 0.56 ) * ( day.x + day.y + day.z + day.w ) + vec3( 0.075, 0.068, 0.058 ) ); }
+		totalEmissiveRadiance += diffuseColor.rgb * ( 1.0 - phNight ) * ( vec3( 0.50, 0.53, 0.56 ) * ( day.x + day.y + day.z + day.w ) + vec3( 0.075, 0.068, 0.058 ) * ( 1.0 + 0.9 * smoothstep( 14.0, 16.0, vPh.x ) ) ); }
+	// (the core's stair and the drum under the helipad have no window: their lamps are always on)
+	if ( ( vPh.y > 7.23 && vPh.y < 10.87 && length( vPh.xz - vec2( 21.3, 9.4 ) ) < 4.66 ) || ( vPh.y > 3.81 && vPh.y < 7.24 && vPh.x > 20.54 && vPh.x < 23.26 && vPh.z > 8.54 && vPh.z < 13.66 ) ) totalEmissiveRadiance += diffuseColor.rgb * vec3( 1.0, 0.90, 0.74 ) * ( 0.20 + 0.12 * max( 0.0, phN.y ) - 0.05 * max( 0.0, - phN.y ) );
 	// (after dark the ceiling's downlights, evenly: most of it on what lies flat, a little back up to the ceiling from the floor)
 	if ( phNight > 0.0 && vPh.x > 0.02 && vPh.x < 29.88 && vPh.z > 0.2 && vPh.z < 24.6 && vPh.y > -0.01 && vPh.y < 7.21 ) totalEmissiveRadiance += diffuseColor.rgb * phNight * vec3( 1.0, 0.80, 0.57 ) * ( 0.13 + 0.10 * max( 0.0, phN.y ) - 0.035 * max( 0.0, - phN.y ) ); }`;
 function laPhWarm(W, mat) { return laPhPatch(W, mat, 'warm', LA_PH_WARM_HEAD, [['#include <lights_fragment_end>', LA_PH_WARM]]); }

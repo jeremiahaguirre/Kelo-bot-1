@@ -24,6 +24,8 @@ function laPhWayUp() {
       w.push([21.1, T.z, T.y1], [21.0, 16.9, T.y1], [20.48, 14.8, T.y1]);
       return w;
     }
+// ... and only to the upper floor, before the core's south side
+function laPhUpstairs() { const w = laPhWayUp(); return w.slice(1, w.findIndex(q => q[0] === 22.6)); }
 // The rails his hand goes along: [x, y, z]
 function laPhWayRails() {
       const { spiral: S, core: C, steel: T } = LA_PH_STAIR, half = (C.y0 + C.y1) / 2, rise = (C.y1 - C.y0) / (2 * C.n), end = C.z - C.go * (C.n - 1), round = [];

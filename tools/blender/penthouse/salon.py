@@ -7,54 +7,9 @@ import os, sys, math
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from plib import *
 from mathutils import Matrix, Vector
+from furn import *
 S, R, L = 'salon', 'stair', 'library'
-def lean(o, deg, y=0, z=0):
-    """Turn a piece back about the x-axis through (y, z)."""
-    A = Vector(kb._g2b(0, y, z)); M4 = Matrix.Translation(A) @ Matrix.Rotation(math.radians(deg), 4, 'X') @ Matrix.Translation(-A)
-    bpy.context.view_layer.update(); o.data.transform(M4 @ o.matrix_world); o.matrix_world = Matrix.Identity(4); return o
 # --- furniture: each faces +z before it is turned ---
-def sofa(x, z, yaw, l=2.6, pillows=()):
-    with Put(x, 0, z, yaw):
-        slab(S, -l / 2 + .06, l / 2 - .06, .1, .17, -.4, .42, 'walnut')
-        for a in (-1, 1):
-            for b in (-.36, .38): slab(S, a * (l / 2 - .12) - .03, a * (l / 2 - .12) + .03, 0, .1, b - .03, b + .03, 'black')
-            pad(S, *sorted((a * l / 2, a * (l / 2 - .17))), .15, .64, -.46, .47, 'linen', .05)
-        pad(S, -l / 2 + .02, l / 2 - .02, .15, .82, -.47, -.28, 'linen', .06); pad(S, -l / 2 + .16, l / 2 - .16, .15, .3, -.3, .46, 'linen', .03)
-        n = 3 if l < 2.9 else 4; w = (l - .36) / n
-        for i in range(n): u = -l / 2 + .18 + i * w; pad(S, u + .005, u + w - .005, .29, .45, -.24, .48, 'linen', .05); lean(pad(S, u + .01, u + w - .01, .44, .86, -.3, -.14, 'linen', .07), 9, .44, -.22)
-        for px, k in pillows: lean(pad(S, px - .22, px + .22, .46, .88, -.12, .02, k, .065), 20, .46, -.05)
-def club(x, z, yaw):
-    with Put(x, 0, z, yaw):
-        for a in (-1, 1):
-            for b in (-.3, .3): slab(S, a * .32 - .02, a * .32 + .02, 0, .12, b - .02, b + .02, 'black')
-            pad(S, *sorted((a * .41, a * .28)), .12, .6, -.4, .4, 'cognac', .055)
-        pad(S, -.4, .4, .12, .84, -.42, -.24, 'cognac', .07); pad(S, -.29, .29, .12, .3, -.26, .4, 'cognac', .03); pad(S, -.285, .285, .29, .45, -.24, .42, 'cognac', .06)
-def table(x, z, yaw, w, d, h, top='viola', leg='walnut'):
-    with Put(x, 0, z, yaw):
-        slab(S, -w / 2, w / 2, h - .045, h, -d / 2, d / 2, top); slab(S, -w / 2 + .05, w / 2 - .05, .1, .125, -d / 2 + .05, d / 2 - .05, leg)
-        for a in (-1, 1):
-            for b in (-1, 1): slab(S, a * (w / 2 - .06) - .03, a * (w / 2 - .06) + .03, 0, h - .045, b * (d / 2 - .06) - .03, b * (d / 2 - .06) + .03, leg)
-def vase(x, y, z, k='greyglass', r=.07, h=.2):
-    turned(S, ((r * .5, y), (r, y + h * .3), (r * .9, y + h * .7), (r * .6, y + h), (r * .5, y + h), (r * .7, y + h * .6), (.001, y + h * .2)), x, z, k, 16)
-def stoolround(x, z, r=.22, h=.46, k='bronze'):
-    turned(S, ((r * .75, 0), (r * .8, .02), (r * .55, h * .5), (r * .95, h - .03), (r, h), (.001, h)), x, z, k, 24)
-def rug(x0, x1, z0, z1, k): slab(S, x0, x1, .001, .014, z0, z1, k); slab(S, x0 + .12, x1 - .12, .0145, .0155, z0 + .12, z1 - .12, 'rugline'); slab(S, x0 + .16, x1 - .16, .016, .0165, z0 + .16, z1 - .16, k)
-def chair(P, x, z, yaw, k='cognac'):
-    with Put(x, 0, z, yaw):
-        for a in (-1, 1):
-            slab(P, a * .19 - .018, a * .19 + .018, 0, .45, .16, .196, 'walnut'); bar(P, (a * .19, 0, -.22), (a * .19, .47, -.19), .036, 'walnut')
-        slab(P, -.21, .21, .4, .45, -.2, .2, 'walnut'); pad(P, -.23, .23, .44, .5, -.21, .24, k, .025); lean(pad(P, -.225, .225, .47, .95, -.235, -.18, k, .025), 8, .47, -.2)
-def plant(x, z, h=1.3):
-    turned(S, ((.15, 0), (.19, .1), (.21, .34), (.215, .42), (.19, .42), (.001, .38)), x, z, 'potgrey', 20)
-    for i in range(26):
-        a = math.radians(i * 137.5); u = math.radians(28 + (i * 37) % 58); l = (h - .42) * (.65 + .35 * ((i * 13) % 10) / 10); V, F = [], []; n = 5; px = py = 0; e = u
-        for j in range(n + 1):
-            t = j / n; q = .06 * math.sin(math.pi * min(1, t * .9 + .1)) + .004; X, Y, Z = x + math.cos(a) * px, .38 + py, z + math.sin(a) * px
-            V += [(X - math.sin(a) * q, Y + q * .2, Z + math.cos(a) * q), (X + math.sin(a) * q, Y + q * .2, Z - math.cos(a) * q), (X, Y - q * .2, Z)]; px += l / n * math.cos(e); py += l / n * math.sin(e); e -= .19
-        for j in range(n):
-            for k in range(3): F.append((j * 3 + k, j * 3 + (k + 1) % 3, j * 3 + 3 + (k + 1) % 3, j * 3 + 3 + k))
-        mesh(S, V, F + [(0, 1, 2), (n * 3, n * 3 + 1, n * 3 + 2)], 'palmleaf')
-def lampstand(x, z): cyl(S, .15, 0, .02, x, z, 'bronze', 20); cyl(S, .012, .02, 1.35, x, z, 'bronze', 8); cyl(S, .2, 1.3, 1.6, x, z, 'shade', 24, r2=.15)
 # --- the chimney's wall: book-matched marble 2.6 m wide, 7.2 m high, the fire in it, the hearth before it ---
 CX, F0 = 4.55, .3
 for a, b, c, d in ((CX - 1.3, CX + 1.3, 1.62, 7.18), (CX - 1.3, CX - .72, .0, 1.62), (CX + .72, CX + 1.3, 0, 1.62)):
@@ -67,15 +22,6 @@ slab(S, CX - 1.6, CX + 1.6, 1.5, 1.57, .72, .95, 'viola'); slab(S, CX - 1.7, CX 
 lava(S, CX - .6, CX + .6, .4, .66, .45, 150); tube(S, [(CX - .52, .53, .53), (CX + .52, .53, .53)], .011, 'steel', 8)   # (its gas flames: js/lapenthouselook.js)
 vase(CX - 1.2, 1.57, .85, 'greyglass', .06, .14); vase(CX + 1.1, 1.57, .85, 'bronze', .07, .16)
 # --- curtains: folds, full height, on both sides of the tall windows ---
-def curtain(P, ax, at, a, b, y0, y1, k='curtain'):
-    n = max(6, round((b - a) / .045)); V, F = [], []
-    for i in range(n + 1):
-        u = a + (b - a) * i / n; w = .055 * math.sin(i * 1.25) + .012 * math.sin(i * .7)
-        for y, q in ((y0, 1.15), (y1, .8)):
-            for s in (-.004, .004): V.append((u, y, at + w * q + s) if ax == 'x' else (at + w * q + s, y, u))
-    for i in range(n):
-        p, q = i * 4, i * 4 + 4; F += [(p, q, q + 2, p + 2), (p + 1, p + 3, q + 3, q + 1), (p, p + 1, q + 1, q), (p + 2, q + 2, q + 3, p + 3)]
-    mesh(P, V, F + [(0, 2, 3, 1), (n * 4, n * 4 + 1, n * 4 + 3, n * 4 + 2)], k)
 for a, b in ((.3, .85), (2.65, 3.2), (5.95, 6.5), (8.25, 9.0)): curtain(S, 'x', .52, a, b, .02, 7.1)
 for a, b in ((.75, 1.3), (12.4, 12.95), (14.0, 14.5), (20.7, 21.3)): curtain(S, 'z', .3, a, b, .02, 7.1, 'sheer')
 kb.cyl(S, .018, 9.6, 4.9, 7.13, .52, M('bronze'), verts=8, axis='x')
@@ -123,24 +69,9 @@ chair(S, DX, DZ - 2.68, 0); chair(S, DX, DZ + 2.68, math.pi)
 for z in (-1.3, 0, 1.2): vase(DX, .75, DZ + z, 'greyglass' if z else 'ivory', .07, .16)
 for z in (-1.4, 0, 1.4): cyl(S, .006, 2.05, 3.4, DX, DZ + z, 'bronze', 6); turned(S, ((.02, 2.08), (.16, 1.95), (.19, 1.82), (.18, 1.82), (.15, 1.94), (.001, 2.04)), DX, DZ + z, 'bronze', 20); cyl(S, .05, 1.86, 1.94, DX, DZ + z, 'bulb', 10)
 # --- bookcases on both levels, facing the salon; the books in fours to a row ---
-BOOK = ('bookred', 'bookblue', 'bookgreen', 'booktan', 'bookgrey', 'bookcream', 'booktan', 'bookcream')
-def bookcase(P, y, h, z0, z1, x=14.55, deep=.36, low=.78):
-    n = max(1, round((z1 - z0) / .98)); w = (z1 - z0) / n
-    slab(P, x + deep - .02, x + deep, y, y + h, z0, z1, 'walnut'); slab(P, x - .03, x + deep, y, y + .09, z0, z1, 'walnut'); slab(P, x - .04, x + deep, y + h - .12, y + h, z0, z1, 'walnut'); slab(P, x - .05, x + deep, y + low, y + low + .04, z0, z1, 'walnut')
-    for i in range(n + 1): slab(P, x - .02, x + deep - .02, y + .09, y + h - .12, z0 + i * w - .025, z0 + i * w + .025, 'walnut')
-    for i in range(n):
-        for a in (0, .5): slab(P, x - .015, x + .01, y + .11, y + low - .02, z0 + (i + a) * w + .03, z0 + (i + a + .5) * w - .03, 'walnut'); slab(P, x - .035, x - .015, y + low - .2, y + low - .08, z0 + (i + .5) * w + (.05 if a else -.06), z0 + (i + .5) * w + (.06 if a else -.05), 'brass')
-        rows = int((h - low - .2) / .36); g = (h - low - .16) / rows
-        for r in range(rows):
-            yy = y + low + .04 + r * g; r and slab(P, x + .01, x + deep - .02, yy - .025, yy, z0 + i * w + .025, z0 + (i + 1) * w - .025, 'walnut'); u = z0 + i * w + .035; k = i * 11 + r * 5
-            while u < z0 + (i + 1) * w - .1:
-                if k % 9 == 7: u += .09; k += 1; continue
-                bw = .07 + (k * 7 % 5) * .022; bh = g - .06 - (k * 5 % 4) * .025; slab(P, x + .05 + (k * 3 % 3) * .012, x + deep - .06, yy, yy + bh, u, min(u + bw, z0 + (i + 1) * w - .04), BOOK[k % 8]); u += bw + .003; k += 1
 bookcase(S, 0, 3.36, .75, 8.55); bookcase(L, 3.8, 3.36, .75, 6.6); bookcase(L, 3.8, 3.36, 8.4, 9.3)
 # --- the north wall inside: plaster behind the paintings, both levels, three paintings ---
 slab(S, 10.55, 14.95, 0, 3.4, .2, .3, 'plaster'); slab(L, 10.55, 14.95, 3.8, 7.18, .2, .3, 'plaster')
-def painting(P, x, y, w, h, k):
-    slab(P, x - w / 2, x + w / 2, y - h / 2, y + h / 2, .3, .335, 'walnut'); slab(P, x - w / 2 + .04, x + w / 2 - .04, y - h / 2 + .04, y + h / 2 - .04, .335, .34, 'ivory'); slab(P, x - w / 2 + .12, x + w / 2 - .12, y - h / 2 + .12, y + h / 2 - .12, .34, .343, k)
 painting(S, 11.4, 1.75, .95, 1.5, 'art1'); painting(S, 13.5, 1.75, .95, 1.5, 'art2'); painting(L, 11.6, 5.55, .95, 1.5, 'art2')
 # --- the library's floor edge and its glass; the stair ---
 def edge(z0, z1): slab(L, 9.86, 10.02, 3.36, 3.86, z0, z1, 'plaster')

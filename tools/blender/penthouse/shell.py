@@ -13,7 +13,7 @@ EX = 24.0                      # east of here the front runs out flush with the 
 B = 'base'
 def holed(P, x0, x1, y0, y1, z0, z1, k, h=(CX - SHW / 2, CX + SHW / 2, CZ - SHD / 2, CZ + SHD / 2)):
     a, b, c, d = h
-    slab(P, x0, x1, y0, y1, z0, c, k); slab(P, x0, x1, y0, y1, d, z1, k); slab(P, x0, a, y0, y1, c, d, k); slab(P, b, x1, y0, y1, c, d, k)
+    slab(P, x0, x1, y0, y1, z0, c, k); slab(P, x0, x1, y0, y1, d, z1, k); slab(P, x0, a, y0 + .0004, y1 - .0004, c - .01, d + .01, k); slab(P, b, x1, y0 + .0004, y1 - .0004, c - .01, d + .01, k)
 # --- the floor and the terraces' slab ---
 holed(B, 0, 30.25, -1.1, -.02, -.25, 22.1, 'concrete'); slab(B, EX, 30.25, -1.1, -.02, 22.1, 24.95, 'concrete')
 holed(B, .1, IW - .1, -.02, 0, .1, ID - .1, 'oak'); slab(B, EX + .1, IW - .1, -.02, 0, ID - .1, SZ - .1, 'oak')
@@ -116,7 +116,7 @@ holed(U, 14.2, IW - .2, L2 - .02, L2, .3, 21.6, 'oak'); slab(U, 10.0, 14.2, L2 -
 R = 'roof'
 ST = (18.5, 23.4, 8.4, 13.7)                                     # the lift and the fire stair come up here, inside the drum
 holed(R, -.1, IW, H + .02, RF - .02, -.1, 22.1, 'concrete', ST); slab(R, EX, IW, H + .02, RF - .02, 22.1, SZ, 'concrete')
-holed(R, .2, IW - .2, H, H + .02, .3, 21.7, 'plaster', ST); holed(R, .2, IW - .2, RF - .02, RF, .2, 21.8, 'gravel', ST)
+holed(R, .2, IW - .2, H, H + .02, .3, 21.7, 'plaster', ST); slab(R, EX + .2, IW - .2, H, H + .02, 21.69, SZ - .2, 'plaster'); holed(R, .2, IW - .2, RF - .02, RF, .2, 21.8, 'gravel', ST)
 for i in range(4):
     for j in range(8): kb.cyl(R, .06, .012, 1.6 + i * 2.4, H - .006, 1.6 + j * 2.6, M('downlight'), verts=12)
 for a in ((-.25, .15, -.25, 22.35), (.15, IW + .1, -.25, .15), (.15, EX + .25, 21.95, 22.35)): slab(R, a[0], a[1], H + .02, 8.6, a[2], a[3], 'plaster')
@@ -124,7 +124,7 @@ slab(R, -.28, .18, 8.6, 8.64, -.28, 22.38, 'zinc'); slab(R, .18, IW + .1, 8.6, 8
 for a in ((IW - .15, IW + .1, .15, SZ + .1), (EX - .15, IW - .15, SZ - .15, SZ + .1)): slab(R, a[0], a[1], RF + .3, 8.6, a[2], a[3], 'plaster')
 # (the raised block over the library and the stair, with its rooflight)
 for a in ((9.6, 9.95, 4.0, 14.4), (15.7, 16.05, 4.0, 14.4), (9.95, 15.7, 4.0, 4.35), (9.95, 15.7, 14.05, 14.4)): slab(R, a[0], a[1], RF, 9.45, a[2], a[3], 'plaster')
-slab(R, 9.95, 15.7, 9.0, 9.1, 4.35, 14.05, 'gravel'); slab(R, 10.6, 15.0, 9.1, 9.3, 5.0, 7.4, 'zinc'); slab(R, 10.7, 14.9, 9.3, 9.33, 5.1, 7.3, 'glass')
+slab(R, 10.6, 15.0, RF, RF + .3, 5.0, 7.0, 'zinc'); slab(R, 10.7, 14.9, RF + .3, RF + .33, 5.1, 6.9, 'glass')   # (open above: the plant stands sunk in it, roof.py)
 # (the green roof, a timber deck, windbreaks)
 slab(R, 14.6, 20.0, RF, RF + .16, 15.0, 21.8, 'sedum'); slab(R, 23.4, IW - .3, RF, RF + .16, 19.0, SZ - .3, 'sedum'); slab(R, 20.0, 23.4, RF, RF + .1, 15.7, 21.8, 'deck'); slab(R, 20.0, IW - .3, RF, RF + .03, 14.4, 15.7, 'deck'); slab(R, 27.5, IW - .3, RF, RF + .03, 15.7, 18.6, 'deck')   # (the path from the drum's door to the steel stair)
 rail(R, 'x', 22.1, 14.4, EX - .2, 8.64, .55); rail(R, 'z', 14.4, 15.0, 21.9, RF, 1.3)
@@ -165,6 +165,6 @@ for x, z in ((SX - .1, 18.27), (SX + .58, 18.27), (SX + 1.27, 18.27), (SX - .1, 
 slab(P, SX - .1, SX - .07, HY + .97, HY + 1.0, 17.6, 18.27, 'steel'); slab(P, SX - .1, SX - .07, HY + .48, HY + .5, 17.6, 18.27, 'steel'); slab(P, SX - .1, SX + 1.3, HY + .48, HY + .5, 18.28, 18.295, 'steel')
 slab(P, SX - .1, SX + 1.3, HY + .97, HY + 1.0, 18.27, 18.3, 'steel')
 slab(P, SX + .1, SX + .18, RF, HY - .12, 18.1, 18.18, 'steel'); slab(P, SX + 1.1, SX + 1.18, RF, HY - .12, 18.1, 18.18, 'steel')
-out('shell', source='sheet A-401')
+out('shell', smooth=30, source='sheet A-401')
 if os.environ.get('LOOK'):
     d = os.environ['LOOK']; look(d + '/shell-a.png', (-31, 28, 50), (10, 1.5, 13.5), 31); look(d + '/shell-b.png', (-31, 28, 50), (10, 1.5, 13.5), 31, hide=('roof', 'pad'))

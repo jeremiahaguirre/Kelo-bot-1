@@ -8,7 +8,7 @@ HERE = os.path.dirname(os.path.abspath(__file__)); ROOT = os.path.abspath(os.pat
 sys.path.insert(0, os.path.join(HERE, '..', 'buildings'))
 import kb
 kb.reset(1.0)
-COL = {'screed': 0x8d8c88, 'plaster': 0xefebe3, 'concrete': 0xb9b5ac, 'travertine': 0xd9cbb2, 'paving': 0xd8d0c2, 'oak': 0xa87b4d, 'walnut': 0x5b3a24, 'viola': 0xe9e4df,
+COL = {'plantgrey': 0xc9ccca, 'grate': 0x7f858a, 'lampon': 0xfff4de, 'moss': 0x8c9176, 'navy': 0x3b4f6b, 'sand': 0xd9c7a2, 'tan': 0xa07a52, 'felt': 0x5a5d62, 'white': 0xf3f1ec, 'teakin': 0xc4a070, 'globe': 0x4a6f86, 'screed': 0x8d8c88, 'castfloor': 0xcfc9bf, 'mirror': 0xc8d4da, 'screen': 0x0c1016, 'art3': 0xc9a45a, 'art4': 0x6f8f9f, 'art5': 0xa8583a, 'art6': 0x8f9a6a, 'plaster': 0xefebe3, 'concrete': 0xb9b5ac, 'travertine': 0xd9cbb2, 'paving': 0xd8d0c2, 'oak': 0xa87b4d, 'walnut': 0x5b3a24, 'viola': 0xe9e4df,
        'arabescato': 0xe8e8e6, 'zinc': 0x5d666e, 'bronze': 0x7a5a38, 'steel': 0xb8bec4, 'black': 0x1d2024, 'glass': 0x9fc0cc, 'acrylic': 0xa9dcea, 'water': 0x3aa6cf,
        'pooltile': 0x7cc4dc, 'deck': 0x9b7a55, 'sedum': 0x7d8f4e, 'soil': 0x4a3526, 'gravel': 0x9a958c, 'padwhite': 0xe6e3dc, 'padred': 0xc2412d, 'padyellow': 0xd9b23a,
        'net': 0xb9c4c8, 'padlight': 0x8fe0a0, 'downlight': 0xfff4de, 'cushion': 0xe9e3d7, 'cushionrust': 0xc27a3a, 'leather': 0xb5602f, 'lava': 0x2a2826, 'fire': 0xffa640, 'log': 0x4b3626,

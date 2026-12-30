@@ -1,0 +1,116 @@
+# The penthouse's upper floor after sheet A-401 ("primary master suite wing", "mezzanine gallery", level 2's plan): gallery and bridge round
+# the core, media room, two guest suites with their baths, master bedroom, dressing room, marble bath, private lounge.
+#   PYTHONPATH=<numpy> blender -b --python tools/blender/penthouse/upper.py   (LOOK=<dir>: pictures)
+# Original work, CC0. Places: .claude/plans/la-penthouse-upstairs.md. Metres in the P-frame, everything here stands on the upper floor (+3.8). Node: wing
+import os, sys, math
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from furn import *
+import furn
+R = math.radians; W_ = 'wing'; F = 3.8
+floor(W_, F)
+def box(x0, x1, y0, y1, z0, z1, k): slab(W_, x0, x1, F + y0, F + y1, z0, z1, k)
+# --- the walls ---
+wall('z', 14.99, .3, 6.5); box(14.93, 15.05, 0, 3.4, 8.36, 9.32, 'plaster')               # behind the library's bookcases
+wall('x', 6.5, 14.93, 29.7, [(16.4, 17.4), (22.0, 23.0)])                                  # the gallery's north side: media room, guest suite 1
+wall('z', 20.46, .3, 6.44); wall('z', 25.66, .3, 6.44, [(4.9, 5.8)])
+wall('z', 24.1, 6.56, 13.86, [(7.0, 8.0)]); wall('x', 13.86, 24.04, 29.7); wall('x', 11.3, 24.16, 29.7, [(26.9, 27.8)])   # guest suite 2
+wall('x', 15.45, 14.93, 29.7, [(15.3, 16.3, 'open'), (17.4, 18.4), (25.6, 26.6)])                                # the south corridor's south side: dressing, private lounge
+wall('x', 16.46, 10.0, 16.6, [(15.3, 16.3)]); wall('z', 16.66, 15.51, 21.6, [(16.75, 17.65)]); wall('z', 14.99, 15.51, 16.4)
+wall('z', 20.46, 15.51, 21.6, [(20.2, 21.1)]); wall('z', 25.06, 15.51, 24.5)
+box(24.0, 25.0, 0, 3.4, 21.6, 21.72, 'plaster')
+# the bedroom's west side over the salon: privacy glass between bronze posts, a rail before it
+for i in range(5): u = 16.56 + i * 1.24; box(10.02, 10.08, 0, 3.4, u, u + .05, 'bronze')
+box(10.045, 10.055, .06, 3.34, 16.6, 21.55, 'glass'); [box(10.02, 10.08, y, y + .06, 16.56, 21.57, 'bronze') for y in (0, 3.34, 2.3)]
+@stands
+def drape(ax, at, a, b, k='curtain'): curtain(W_, ax, at, a, b, .03, 3.34, k)
+@stands
+def pole(ax, at, a, b): (kb.cyl(W_, .014, b - a, (a + b) / 2, 3.35, at, M('bronze'), verts=8, axis='x') if ax == 'x' else kb.cyl(W_, .014, b - a, at, 3.35, (a + b) / 2, M('bronze'), verts=8, axis='z'))
+@stands
+def shade(ax, at, a, b, y): side_ = furn.side; side_(ax, at, a, b, y, 3.3, -.004, .004, 'sheer'); side_(ax, at, a, b, 3.28, 3.38, -.05, .05, 'white'); side_(ax, at, a, b, y - .02, y, -.012, .012, 'bronze')   # a solar shade let down to y
+@stands
+def runner(x0, x1, z0, z1, k='rug'): slab(W_, x0, x1, .001, .01, z0, z1, k); [slab(W_, a, b, .0105, .012, c, d, 'tan') for a, b, c, d in ((x0 + .07, x1 - .07, z0 + .07, z0 + .1), (x0 + .07, x1 - .07, z1 - .1, z1 - .07), (x0 + .07, x0 + .1, z0 + .07, z1 - .07), (x1 - .1, x1 - .07, z0 + .07, z1 - .07))]
+# --- the gallery, the bridge and the corridor round the core ---
+runner(15.6, 23.6, 6.95, 7.95); runner(15.6, 24.6, 14.15, 15.05); runner(16.0, 17.2, 9.0, 13.4)
+for x, w, h, k in ((15.72, .8, 1.1, 'art4'), (18.7, 1.5, 1.0, 'art3'), (20.95, 1.0, 1.3, 'art5')): art(x, 6.57, 0, w, h, k, 1.7)
+box(15.05, 15.09, .2, 3.2, 8.42, 9.26, 'viola')                                            # the marble slab seen from the salon
+art(18.33, 9.9, R(-90), 1.6, 1.1, 'art6', 1.7)
+bench(18.05, 12.35, R(-90), 1.5); art(18.39, 12.35, R(-90), 1.2, 1.5, 'art1', 1.75); console(22.0, 8.35, math.pi, 1.6)
+console(24.04, 10.9, R(-90), 1.2); art(21.4, 13.83, 0, .7, 1.0, 'art2', 1.65); art(19.2, 15.39, math.pi, 1.3, .9, 'art4', 1.65); art(22.6, 15.39, math.pi, 1.5, 1.0, 'art3', 1.65)
+bench(29.2, 14.65, R(-90), 1.0, 'linen'); plant(28.6, 14.25, 1.3); plant(15.5, 13.6, 1.4)
+club(15.65, 11.3, R(75)); club(15.65, 12.5, R(105)); stoolround(15.55, 11.9, .2, .5)
+spots([(15.6 + i * 1.6, 7.45) for i in range(6)] + [(15.8 + i * 1.7, 14.6) for i in range(8)] + [(16.6, 9.4), (16.6, 11.2), (16.6, 12.9), (23.7, 9.6), (23.7, 11.8)])
+# --- the media room: the screen on the west wall, two rows of deep seats, felt panels, wall lamps ---
+box(15.05, 15.2, 0, 3.4, .35, 6.42, 'walnut'); box(15.2, 15.24, .75, 2.65, 1.65, 5.03, 'black'); box(15.24, 15.243, .79, 2.61, 1.69, 4.99, 'screen')
+box(15.2, 15.62, .12, .5, 1.3, 5.4, 'walnut'); box(15.62, 15.635, .14, .48, 1.32, 5.38, 'black')
+for z in (.95, 5.72): box(15.2, 15.5, .1, 1.3, z - .16, z + .16, 'black'); [kb.cyl(W_, r, .02, 15.5, F + y, z, M('felt'), verts=18, axis='x') for r, y in ((.11, .5), (.11, .8), (.06, 1.08))]
+box(19.1, 20.4, 0, .25, .32, 5.0, 'rug'); box(18.8, 19.1, 0, .125, .32, 5.0, 'rug')
+runner(15.9, 18.75, 1.0, 5.6, 'rugleaf')
+for z in (2.05, 3.0, 3.95): recliner(17.9, z, R(-90))
+furn.Y = F + .25
+for z in (.95, 1.9, 2.85, 3.8): recliner(19.85, z, R(-90))
+furn.Y = F
+for a, b in ((.36, 4.86),):
+    for i in range(5): box(20.34, 20.4, .5, 2.9, a + i * .92 + .02, a + i * .92 + .88, 'felt')
+for x, z, w in ((16.0, 6.4, 180), (18.2, 6.4, 180), (19.4, 6.4, 180)):
+    with Put(x, F, z, R(w)): slab(W_, -.05, .05, 1.55, 1.95, 0, .04, 'bronze'); slab(W_, -.035, .035, 1.58, 1.92, .04, .1, 'shade')
+box(17.6, 20.3, 0, .84, 6.08, 6.42, 'walnut'); box(17.58, 20.32, .84, .87, 6.05, 6.43, 'arabescato')   # a low bar along the wall: popcorn, glasses
+[slab(W_, 17.8 + i * .13, 17.86 + i * .13, F + .87, F + .99, 6.2, 6.26, 'greyglass') for i in range(5)]; box(18.9, 19.3, .87, 1.4, 6.12, 6.4, 'padred'); box(18.93, 19.27, .97, 1.3, 6.1, 6.12, 'greyglass')
+spots([(16.4, 1.2), (16.4, 5.4), (18.6, 1.2), (18.6, 5.4)])
+drape('x', .42, 15.3, 18.0); drape('x', .42, 18.9, 20.35); pole('x', .42, 15.2, 20.4)
+# --- guest suite 1 and its bath ---
+box(20.52, 20.56, 0, 3.3, .9, 5.2, 'walnut'); bed(20.58, 3.0, R(90), 1.8); nightstand(20.58, 1.65, R(90)); nightstand(20.58, 4.35, R(90)); rug(21.2, 24.0, 1.5, 4.6, 'rug'); art(20.57, 3.0, R(90), 1.5, .8, 'art5', 1.85)
+desk(24.55, .85, 0); chair(W_, 24.5, 1.55, math.pi, 'linen'); wardrobe(25.6, 3.2, R(-90), 2.4, 2.4, False); bench(23.05, 3.0, R(-90), 1.4)
+drape('x', .42, 20.6, 21.3); drape('x', .42, 23.0, 23.7); plant(25.15, 5.95, 1.2); art(24.1, 6.44, math.pi, .8, 1.1, 'art2'); spots([(22.0, 1.2), (22.0, 5.2), (24.4, 2.2), (24.4, 5.2)])
+def bathroom(x0, x1, z0, z1):
+    box(x0, x1, .001, .012, z0, z1, 'castfloor')
+bathroom(25.72, 29.7, .3, 6.44); shower(27.9, 29.6, 4.6, 6.44, ('x0', 'z0'), ('x0', 4.7, 5.5)); showerhead(29.0, 6.44, math.pi)
+box(25.72, 29.7, .012, 2.4, 6.425, 6.44, 'arabescato')
+basin(27.2, 6.42, math.pi, 1.2, 1); toilet(25.72, 2.3, R(90)); tub(28.3, 1.35, 0); towels(25.72, 3.6, R(90)); plant(26.2, .8, 1.0); spots([(27.0, 5.2), (28.8, 5.5), (27.0, 2.4), (28.6, 2.0)]); shade('x', .24, 25.8, 29.6, 1.3)
+# --- guest suite 2: its chairs at the east glass, the bath behind ---
+
+bed(26.0, 6.58, 0, 1.8, throw='navy'); box(24.4, 27.6, 0, 2.6, 6.56, 6.58, 'walnut'); nightstand(24.7, 6.6, 0); nightstand(27.3, 6.6, 0); art(26.0, 6.6, 0, 1.4, .8, 'art3', 1.85); rug(24.6, 27.4, 7.4, 9.9, 'rug')
+wardrobe(25.5, 11.22, math.pi, 1.9, 2.4, False); club(28.6, 8.3, R(-60)); club(28.6, 10.2, R(-115)); stoolround(28.85, 9.25); lampstand(29.3, 7.1); art(24.17, 9.7, R(90), 1.0, 1.3, 'art4'); plant(29.2, 11.0, 1.2)
+drape('z', 29.5, 6.7, 7.4); drape('z', 29.5, 10.5, 11.2); spots([(25.0, 7.6), (28.0, 7.6), (25.4, 9.9), (28.0, 9.9)])
+bathroom(24.16, 29.7, 11.36, 13.8); basin(25.6, 13.79, math.pi, 1.2, 1); toilet(24.8, 11.37, 0); shower(27.9, 29.6, 12.5, 13.8, ('x0', 'z0'), ('z0', 28.1, 28.9)); showerhead(29.0, 13.8, math.pi); box(24.16, 29.7, .012, 2.4, 13.785, 13.8, 'arabescato'); towels(26.5, 11.37, 0, .5); spots([(25.4, 12.6), (27.2, 12.4), (28.8, 13.0)]); shade('z', 29.6, 11.4, 13.8, 1.3)
+# --- the master bedroom over the kitchen: walnut wall, the bed looking west over the salon to the sea ---
+for i in range(6): box(16.56, 16.6, .1, 3.3, 17.72 + i * .645, 17.72 + i * .645 + .635, 'walnut')
+box(16.57, 16.6, 0, 3.4, 17.7, 21.6, 'black')
+bed(16.54, 19.5, R(-90)); nightstand(16.54, 18.12, R(-90)); nightstand(16.54, 20.88, R(-90)); art(16.55, 19.5, R(-90), 1.6, .95, 'art3', 1.95, False)
+for z in (18.12, 20.88): cyl(W_, .005, F + 2.3, F + 3.4, 16.3, z, 'bronze', 6); [kb.cyl(W_, .022, .62, 16.3 + a * .025, F + 1.98 + a * .06, z + b * .02, M('bulb' if a else 'bronze'), verts=8) for a, b in ((-1, 0), (0, 1), (1, 0))]
+rug(12.6, 15.9, 17.9, 21.1, 'rug'); bench(13.95, 19.5, R(90), 1.5, 'linen')
+shelves(12.0, 16.53, 0, .62, 2.05); art(13.3, 16.52, 0, .95, 1.35, 'art1'); art(10.95, 16.52, 0, .7, 1.1, 'art2')
+club(10.95, 18.1, R(70)); club(10.95, 20.4, R(110)); stoolround(10.75, 19.25, .24, .5); lampstand(10.5, 17.15); plant(10.6, 21.2, 1.3)
+for a, b in ((10.15, 10.7), (16.0, 16.5)): drape('x', 21.6, a, b)
+pole('x', 21.6, 10.1, 16.55); spots([(11.4, 17.6), (13.2, 17.4), (15.2, 17.2), (11.4, 20.8), (13.6, 21.0)])
+# --- the dressing room: open wardrobes on both sides, an island, a tall mirror ---
+wardrobe(16.72, 19.75, R(90), 3.6); wardrobe(20.4, 17.85, R(-90), 4.3); box(18.0, 18.95, .08, .92, 17.7, 19.9, 'walnut'); box(18.05, 18.9, 0, .08, 17.75, 19.85, 'black'); box(17.97, 18.98, .92, .95, 17.67, 19.93, 'viola')
+for s, x in ((-1, 18.0), (1, 18.95)):
+    for i in range(3):
+        for r in range(4): furn.slab(W_, *sorted((x, x + s * .015)), F + .11 + r * .2, F + .3 + r * .2, 17.72 + i * .727, 18.43 + i * .727, 'oakfront'); furn.slab(W_, *sorted((x + s * .015, x + s * .03)), F + .27 + r * .2, F + .282 + r * .2, 18.0 + i * .727, 18.15 + i * .727, 'bronze')
+box(18.15, 18.5, .95, .955, 18.0, 18.5, 'cognac'); [cyl(W_, .028, F + .95, F + .99, 18.7, 18.1 + i * .16, k, 14) for i, k in enumerate(('bronze', 'brass', 'steel'))]; turned(W_, ((.05, F + .95), (.08, F + 1.0), (.075, F + 1.12), (.05, F + 1.18), (.001, F + 1.17)), 18.45, 19.5, 'greyglass', 18)
+box(16.74, 17.36, .1, 2.2, 15.53, 15.55, 'bronze'); box(16.77, 17.33, .13, 2.17, 15.55, 15.553, 'mirror')
+bench(18.5, 21.15, 0, 1.2, 'cognac'); drape('x', 21.6, 16.8, 17.3); spots([(17.65, 16.4), (19.0, 16.4), (17.65, 18.8), (19.3, 18.8), (18.5, 20.8)])
+# --- the master bath: Calacatta, the tub at the south glass, two basins, a shower for two ---
+bathroom(20.52, 25.0, 15.51, 21.6); box(20.52, 25.0, .012, 3.38, 15.51, 15.525, 'viola'); box(24.985, 25.0, .012, 3.38, 15.51, 18.0, 'viola')
+basin(21.75, 15.525, 0, 2.0, 2); shower(23.35, 24.98, 15.525, 17.5, ('x0', 'z1'), ('z1', 23.45, 24.25)); showerhead(24.98, 16.3, R(-90)); [box(24.985, 24.99, 0, .01, 15.6, 15.61, 'steel')]
+toilet(20.52, 18.3, R(90)); towels(25.0, 18.5, R(-90), .7); tub(22.9, 20.55, math.pi, 1.85, .85); box(21.0, 22.5, .012, .03, 16.35, 17.05, 'linen'); plant(24.5, 21.1, 1.25); stoolround(24.3, 20.0, .19, .46, 'teakin')
+[slab(W_, 24.18, 24.42, F + .46 + i * .05, F + .505 + i * .05, 19.88, 20.12, 'linen') for i in range(3)]; shade('x', 21.72, 20.55, 24.0, 1.4)
+cyl(W_, .006, F + 2.5, F + 3.4, 22.9, 20.55, 'bronze', 6)
+for i in range(9): a = i * math.tau / 9; cyl(W_, .018, F + 2.2, F + 2.45, 22.9 + math.cos(a) * .2, 20.55 + math.sin(a) * .2, 'bulb', 8)
+ring(W_, .19, .215, F + 2.45, F + 2.5, 22.9, 20.55, 'bronze', n=24); tube(W_, [(22.7, F + 2.49, 20.55), (23.1, F + 2.49, 20.55)], .008, 'bronze', 6)
+spots([(21.4, 16.6), (22.6, 16.6), (24.2, 16.5), (21.4, 18.8), (23.4, 18.8)])
+# --- the private lounge: east and south glass, a sofa, a reading chair, a small bar, a telescope ---
+sofa(25.75, 19.6, R(90), 2.6, ((-.85, 'moss'), (.8, 'rustpillow'))); rug(25.7, 29.1, 17.7, 21.6, 'rug'); table(27.25, 19.6, 0, .9, 1.3, .4); vase(27.1, .4, 19.4, 'leafglass', .08, .24)
+club(28.7, 18.4, R(-70)); club(28.7, 20.8, R(-110)); lampstand(25.5, 21.5); art(25.13, 19.6, R(90), 1.7, 1.1, 'art6', 1.85); art(25.13, 22.9, R(90), .9, 1.2, 'art5', 1.7)
+box(27.3, 29.5, .1, .88, 15.52, 16.05, 'walnut'); box(27.35, 29.45, 0, .1, 15.54, 15.98, 'black'); box(27.27, 29.53, .88, .92, 15.52, 16.1, 'viola'); box(27.3, 29.5, 1.4, 1.43, 15.52, 15.78, 'walnut'); box(27.3, 29.5, 1.8, 1.83, 15.52, 15.78, 'walnut'); box(27.4, 29.4, 1.385, 1.4, 15.6, 15.63, 'bulb')
+for i in range(4): box(27.32 + i * .545, 27.84 + i * .545, .12, .86, 16.05, 16.065, 'oakfront'); box(27.52 + i * .545, 27.64 + i * .545, .76, .775, 16.065, 16.08, 'bronze')
+for i in range(11): cyl(W_, .034, F + 1.43, F + 1.62 + .03 * (i % 3), 27.42 + i * .19, 15.66, ('bottle', 'greyglass', 'cognac')[i % 3], 10); cyl(W_, .013, F + 1.62, F + 1.72 + .03 * (i % 3), 27.42 + i * .19, 15.66, 'black', 6)
+for i in range(8): cyl(W_, .03, F + 1.83, F + 1.95, 27.45 + i * .26, 15.66, 'greyglass', 12)
+box(28.6, 29.1, .92, .93, 15.65, 15.95, 'steel'); tube(W_, [(28.85, F + .92, 15.6), (28.85, F + 1.2, 15.6), (28.85, F + 1.24, 15.66), (28.85, F + 1.2, 15.74)], .01, 'bronze', 8)
+with Put(28.9, F, 23.6, R(50)):                                                             # the telescope, at the corner of the glass
+    for i in range(3): a = i * math.tau / 3; tube(W_, [(math.sin(a) * .06, 1.05, math.cos(a) * .06), (math.sin(a) * .42, 0, math.cos(a) * .42)], .016, 'walnut', 8)
+    cyl(W_, .05, 1.03, 1.12, 0, 0, 'bronze', 14); tube(W_, [(0, 1.06, -.38), (0, 1.36, .5)], .045, 'white', 16); tube(W_, [(0, 1.02, -.5), (0, 1.07, -.36)], .026, 'bronze', 12); tube(W_, [(0, 1.34, .44), (0, 1.4, .62)], .054, 'bronze', 16)
+club(26.3, 23.6, R(45)); stoolround(27.1, 24.0); plant(25.6, 24.1, 1.3); drape('x', 24.35, 25.2, 25.5); drape('z', 29.5, 23.9, 24.4); spots([(26.4, 16.6), (28.4, 17.2), (26.4, 18.6), (28.4, 21.8), (26.6, 22.6)])
+out('upper', smooth=38, source='sheet A-401')
+if os.environ.get('LOOK'):
+    d = os.environ['LOOK']; z = (1200, 900); look(d + '/up-a.png', (20, 34, 32), (20, 3.8, 12.2), 38, size=z)

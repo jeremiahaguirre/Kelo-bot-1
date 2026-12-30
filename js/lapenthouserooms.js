@@ -4,7 +4,7 @@
 // frame, the P-frame: x 0 to 30 from the salon's great window to the back, z 0 to 22.1 from the chimney's wall to the corner by
 // the fire pit, y up from the main floor. Here it is stood on Tower B, and every surface gets its real material at real size.
 
-const LA_PH_KIT = { dir: 'assets/models/la-penthouse/', files: ['shell', 'terrace', 'salon', 'way'], parts: null, loading: null };
+const LA_PH_KIT = { dir: 'assets/models/la-penthouse/', files: ['shell', 'terrace', 'salon', 'way', 'upper', 'main', 'roof'], parts: null, loading: null };
 // (fetched with the other kits and waited for before the town is built, js/laland.js laKitsReady; all of them or the old rooms stay)
 function laPhKitLoad() {
       const K = LA_PH_KIT;
@@ -45,17 +45,32 @@ function laPhMarble(kind) {   // (tools/blender/penthouse/textures.py marble)
       if (V) m.map.offset.x = -(((LA_PH_AT.x / LA_U + 4.55) / wide % 1) + 1) % 1;   // (the slabs meet in the chimney's middle, and again 3.6 m up)
       return m;
     }
+// The pictures on its walls, each its own: 1, 2 upright with hills and a sun; 3 a golden range; 4 the sea; 5 fields of colour; 6 brush strokes
 function laPhArt(k) {
-      const t = laPhPicture(256, 400, x => {
-        let s = k * 57 + 5; const r = () => (s = (s * 16807) % 2147483647) / 2147483647, C = k === 1 ? ['#e9c79a', '#c98a4b', '#8b5a34', '#d9a86a'] : ['#e6cdb8', '#b7795a', '#7d4c3d', '#d2a083'];
-        x.fillStyle = C[0]; x.fillRect(0, 0, 256, 400);
-        for (let i = 0; i < 5; i++) { x.fillStyle = C[1 + i % 3]; x.globalAlpha = 0.75; x.beginPath(); x.moveTo(0, 400); let y = 120 + i * 55; for (let q = 0; q <= 256; q += 16) { y += (r() - 0.5) * 34; x.lineTo(q, y); } x.lineTo(256, 400); x.fill(); }
-        x.globalAlpha = 0.9; x.fillStyle = '#f5e6cc'; x.beginPath(); x.arc(k === 1 ? 175 : 80, 90, 26, 0, 7); x.fill();
+      const wide = k > 2, w = wide ? 512 : 256, h = wide ? (k === 5 ? 512 : 360) : 400;
+      const t = laPhPicture(w, h, x => {
+        let s = k * 57 + 5; const r = () => (s = (s * 16807) % 2147483647) / 2147483647;
+        const hills = (C, n, top, gap, jag) => { for (let i = 0; i < n; i++) { x.fillStyle = C[1 + i % (C.length - 1)]; x.globalAlpha = 0.75; x.beginPath(); x.moveTo(0, h); let y = top + i * gap; for (let q = 0; q <= w; q += 16) { y += (r() - 0.5) * jag; x.lineTo(q, y); } x.lineTo(w, h); x.fill(); } x.globalAlpha = 1; };
+        const strokes = (C, n, y0, y1, long, thick) => { for (let i = 0; i < n; i++) { x.strokeStyle = C[Math.floor(r() * C.length)]; x.globalAlpha = 0.18 + r() * 0.4; x.lineWidth = 1 + r() * thick; const a = r() * w, y = y0 + (y1 - y0) * r(), l = long * (0.3 + r()); x.beginPath(); x.moveTo(a, y); x.quadraticCurveTo(a + l / 2, y + (r() - 0.5) * 14, a + l, y + (r() - 0.5) * 8); x.stroke(); } x.globalAlpha = 1; };
+        if (k < 3) {
+          const C = k === 1 ? ['#e9c79a', '#c98a4b', '#8b5a34', '#d9a86a'] : ['#e6cdb8', '#b7795a', '#7d4c3d', '#d2a083'];
+          x.fillStyle = C[0]; x.fillRect(0, 0, w, h); hills(C, 5, 120, 55, 34); x.globalAlpha = 0.9; x.fillStyle = '#f5e6cc'; x.beginPath(); x.arc(k === 1 ? 175 : 80, 90, 26, 0, 7); x.fill();
+        } else if (k === 3) {
+          const g = x.createLinearGradient(0, 0, 0, h); g.addColorStop(0, '#9fb4bb'); g.addColorStop(0.5, '#ead9ae'); x.fillStyle = g; x.fillRect(0, 0, w, h); strokes(['#f3ead0', '#c9d0c8', '#dfc98f'], 260, 0, h * 0.5, 130, 9); hills(['', '#8aa0a2', '#c09a4a', '#7c7a4a', '#d9b75a', '#5e6a48'], 5, 150, 42, 46); strokes(['#e8c766', '#8a7a3a', '#f0dfa0', '#4d5a3c'], 420, h * 0.5, h, 60, 6);
+        } else if (k === 4) {
+          const g = x.createLinearGradient(0, 0, 0, h); g.addColorStop(0, '#cfd9d8'); g.addColorStop(0.42, '#e9ddc6'); g.addColorStop(0.44, '#5d8590'); g.addColorStop(1, '#24485a'); x.fillStyle = g; x.fillRect(0, 0, w, h); strokes(['#a9c8cc', '#3d6b7c', '#e4eee9', '#2c5566'], 700, h * 0.45, h, 110, 5); strokes(['#ffffff', '#d8dcd6'], 90, 0, h * 0.4, 160, 12);
+        } else if (k === 5) {
+          x.fillStyle = '#e8dcc6'; x.fillRect(0, 0, w, h); [['#a8492f', 36, 40, 440, 190], ['#d9a03f', 36, 244, 250, 228], ['#2f4a58', 300, 244, 176, 110], ['#efe6d2', 300, 366, 176, 106]].forEach(([c, a, b, l, d]) => { x.fillStyle = c; x.fillRect(a, b, l, d); for (let i = 0; i < 260; i++) { x.globalAlpha = 0.05 + r() * 0.08; x.fillStyle = r() < 0.5 ? '#ffffff' : '#000000'; x.fillRect(a + r() * (l - 30), b + r() * (d - 3), 20 + r() * 60 > l ? 10 : Math.min(l - 30, 20 + r() * 50) * 0.5, 1 + r() * 2); } x.globalAlpha = 1; });
+        } else {
+          x.fillStyle = '#ece5d6'; x.fillRect(0, 0, w, h); for (let i = 0; i < 7; i++) { const c = ['#26282a', '#6d7a4c', '#26282a', '#b98a4a', '#8a9a6a', '#26282a', '#a75a38'][i], a = 40 + r() * 260, b = 50 + r() * 240, l = 120 + r() * 160, d = (r() - 0.5) * 200; for (let q = 0; q < 34; q++) { x.strokeStyle = c; x.globalAlpha = 0.25 + r() * 0.3; x.lineWidth = 1 + r() * 2.5; const o = (q - 17) * 0.9; x.beginPath(); x.moveTo(a + r() * 8, b + o); x.bezierCurveTo(a + l * 0.3, b + o + d * 0.7, a + l * 0.6, b + o - d * 0.5, a + l + r() * 26, b + o + d * 0.3); x.stroke(); } } x.globalAlpha = 1;
+        }
       });
       const m = new THREE.MeshStandardMaterial({ map: t, roughness: 0.8 }); Object.assign(m.userData, { finish: 'painting', keepLook: true, lookWeather: 'none (indoors)', laTile: 0 }); return m;
     }
+// The globe in his study
+function laPhGlobe() { const m = new THREE.MeshStandardMaterial({ color: 0x4f7488, roughness: 0.45 }); Object.assign(m.userData, { finish: 'painted', keepLook: true, lookWeather: 'none (indoors)', laTile: 0 }); return m; }
 
-const LA_PH_INDOORS = ['screed', 'plaster', 'viola', 'arabescato', 'walnut', 'tread', 'oakfront', 'curtain', 'rugleaf', 'art1', 'art2', 'paint', 'books', 'piano', 'zinc', 'spandrel', 'potgrey', 'palmleaf'];
+const LA_PH_INDOORS = ['screed', 'castfloor', 'art3', 'art4', 'art5', 'art6', 'globe', 'teakin', 'padred', 'padyellow', 'plaster', 'viola', 'arabescato', 'walnut', 'tread', 'oakfront', 'curtain', 'rugleaf', 'art1', 'art2', 'paint', 'books', 'piano', 'zinc', 'spandrel', 'potgrey', 'palmleaf'];
 function laPhMaterials(W) {
       if (W.phMats) return W.phMats;
       const K = ltrKit(W), M = laMaterials(), o = laPhXZ(0, 0);
@@ -73,6 +88,7 @@ function laPhMaterials(W) {
       const stone = opts => warm(laFloor('travertine', { own: true, ...opts }, o.x, o.z));
       const own = (key, color) => laFrMat(W, key, color, { name: 'la-ph' });   // (its own, not the other rooms': a look of its own is put on it)
       const mats = W.phMats = {
+        castfloor: laFloor('travertine', { own: true, color: 0xcfc9bf, size: [0.6, 0.6], tint: 0.06, contrast: 0.5 }, o.x, o.z), teakin: own('oak', 0xc4a070),
         poollamp, pooltile: laPhMosaic(W), lava: warm(std(0x1d1b1a, null, 0, { roughness: 0.95 })),
         screed: laFloor('cast', { color: 0x8d8c88, own: true }, o.x, o.z), plaster: own('venetian', 0xefe9dc), gravel: laFloor('gravel', { color: 0xa39d92 }, o.x, o.z), glass: K.glass, steel: K.steel, black: K.black, soil: K.soil, downlight: K.downlight, acrylic, water: laPhWater(W), padlight,
         concrete: warm(laPhTies(W, laFloor('castforms', { color: 0xbdb9ae, own: true }, o.x, o.z))), books: laPhBooks(W), oak: warm(laFloor('herringbone', { turn: 45, own: true, color: 0xb08d63 }, o.x, o.z)), paving: stone({ color: 0xdfd3bd, size: [0.9, 0.9], joint: 0.005, tint: 0.16, contrast: 0.75, rough: 0.68 }),
@@ -81,13 +97,13 @@ function laPhMaterials(W) {
         spandrel: std(0x3f4f4a, 'painted', 0, { roughness: 0.3, metalness: 0.4 }), cushion: cloth('canvas', 0xe4dccd), rustpillow: cloth('canvas', 0xa86a42),
         paint: std(0xffffff, null, 0, { vertexColors: true, roughness: 0.7 }), walnut: own('darkwood', 0x6a4429), tread: own('oak', 0xc9a878), oakfront: own('oak', 0xb98f5e),
         linen: cloth('canvas', 0xe6dfd2), cognac: cloth('leather', 0x94603c), curtain: own('canvas', 0xd9cdb8), rug: cloth('wool', 0xd5c8b0), rugleaf: own('wool', 0xd9c9a8),
-        viola: laPhMarble('viola'), arabescato: laPhMarble('arabescato'), art1: laPhArt(1), art2: laPhArt(2), brass: K.brass, bulb: K.bulb, shade: K.shade,
+        viola: laPhMarble('viola'), arabescato: laPhMarble('arabescato'), art1: laPhArt(1), art2: laPhArt(2), art3: laPhArt(3), art4: laPhArt(4), art5: laPhArt(5), art6: laPhArt(6), globe: laPhGlobe(), mirror: K.mirror, screen: std(0x07090c, null, 0, { roughness: 0.12, metalness: 0.2 }), brass: K.brass, bulb: K.bulb, shade: K.shade,
         piano: std(0x100e0c, 'painted', 0, { roughness: 0.08, metalness: 0.1 }), greyglass: K.bottleClear, leafglass: std(0x7ea27a, null, 0, { roughness: 0.08, transparent: true, opacity: 0.6 }),
         sheer: std(0xf1ece2, null, 0, { roughness: 0.95, transparent: true, opacity: 0.55, depthWrite: false }),
         teak: laFrMat(W, 'oak', 0x9a6b43), wicker: laFrMat(W, 'wicker', 0xa8763f), rust: laFrMat(W, 'leather', 0xb0592c), pot: laFrMat(W, 'terracotta', 0xcfc4b2), potgrey: own('terracotta', 0x9a9a98),
         agave: std(0x6b8a5a, 'leaf', 0, { roughness: 0.75 }), palmleaf: std(0x587a3a, 'leaf', 0, { roughness: 0.75 }), bark: std(0x7a6248, 'bark', 0.4, { roughness: 0.95 }),
         log: std(0x4b3626, 'bark', 0.5, { roughness: 0.95 }), sedum: laFloor('sedum', {}, o.x, o.z), net: std(0xb9c4c8, null, 0, { transparent: true, opacity: 0.4, side: THREE.DoubleSide, depthWrite: false }),
-        padwhite: laFloor('cast', { color: 0xcfccc3 }, o.x, o.z), padred: std(0xb53a26, 'painted', 0, { roughness: 0.85 }), padyellow: std(0xd2ab34, 'painted', 0, { roughness: 0.85 })
+        padwhite: laFloor('cast', { color: 0xcfccc3 }, o.x, o.z), padred: std(0xb53a26, 'painted', 0, { roughness: 0.85 }), padyellow: std(0xd2ab34, 'painted', 0, { roughness: 0.85 }), plantgrey: std(0xc9ccca, 'painted', 0, { roughness: 0.5, metalness: 0.2 }), grate: std(0x7f858a, 'painted', 0, { roughness: 0.5, metalness: 0.7 }), lampon: laPolNightMat(W, { color: 0xfff4de, emissive: 0xffe6bd, on: 1.4, day: 1.1, roughness: 0.4 })
       };
       // (what stands indoors: lit by the day through the glass and by the hearth; not twice)
       for (const k of LA_PH_INDOORS) if (!/\|ph-warm$/.test(mats[k].customProgramCacheKey())) warm(mats[k]);
@@ -96,20 +112,22 @@ function laPhMaterials(W) {
     }
 // Things of one even colour (their colours: tools/blender/penthouse/plib.py)
 const LA_PH_PAINT = { bookred: 0x94382c, bookblue: 0x43608c, bookgreen: 0x4a7150, booktan: 0x8a5e36, bookgrey: 0x706e6e, bookcream: 0xcdbb98, ivory: 0xf1ecdf, sage: 0x8c9176, sagepillow: 0x7d8560, linenpillow: 0xe2c9ae, rugline: 0x8f7d5e, bottle: 0x23402c };
+// (the later rooms' colours, as they are: those above come out darker, and their look is settled)
+const LA_PH_PAINT2 = { moss: 0x8c9176, navy: 0x3b4f6b, sand: 0xd9c7a2, tan: 0xa07a52, felt: 0x5a5d62, white: 0xf3f1ec };
 // (thin floors and rugs throw none: 2 cm thick, their own undersides lay as ripples on them in the sun; the slab under them does)
 // One node of the model as a group (LA-local, y from the main floor), its texture laid out at real size
 const LA_PH_NO_SHADOW = /^(oak|paving|rug|rugleaf|glass|acrylic|water|lava|net|downlight|padlight|gravel|sedum|soil|padred|padwhite|padyellow)$/;
 // (indoors only what is big enough to be seen in the sun's patches throws one, and no door leaf: each is a drawing of its own in the shadows, 48 of them made the pool's frame a sixth longer at night)
-const LA_PH_ROOM_SHADOW = /^(plaster|walnut|linen|cognac|piano|tread)$/, LA_PH_IN = new Set(['salon', 'stair', 'library', 'core', 'drum']);
+const LA_PH_ROOM_SHADOW = /^(plaster|walnut|linen|cognac|piano|tread)$/, LA_PH_IN = new Set(['salon', 'stair', 'library', 'core', 'drum', 'wing', 'rooms']);
 function laPhNode(W, parent, name, off = null) {
       const mats = laPhMaterials(W), g = new THREE.Group(), U = LA_U, o0 = off || { x: 0, z: 0 }, painted = { paint: [], books: [] }; g.name = 'la-ph-' + name;
       const at = new THREE.Matrix4().set(U, 0, 0, LA_PH_AT.x - o0.x, 0, U, 0, 0, 0, 0, U, LA_PH_AT.z - o0.z, 0, 0, 0, 1), m = new THREE.Matrix4();
       for (const q of LA_PH_KIT.parts[name] || []) {
-        const mat = (name === 'roof' && q.what === 'glass' ? mats.roofglass : mats[q.what]) || (LA_PH_PAINT[q.what] ? mats.paint : mats.plaster), geo = q.geo.clone();
+        const mat = (name === 'roof' && q.what === 'glass' ? mats.roofglass : mats[q.what]) || (LA_PH_PAINT[q.what] || LA_PH_PAINT2[q.what] ? mats.paint : mats.plaster), geo = q.geo.clone();
         geo.applyMatrix4(m.multiplyMatrices(at, q.at));
         const n = geo.attributes.normal; for (let i = 0; i < n.count; i++) { const l = Math.hypot(n.getX(i), n.getY(i), n.getZ(i)) || 1; n.setXYZ(i, n.getX(i) / l, n.getY(i) / l, n.getZ(i) / l); }
         if (mat.userData.laTile) laTileUVs(geo, geo.attributes.position, geo.attributes.normal, mat.userData.laTile);
-        if (mat === mats.paint) { const all = painted[/^book/.test(q.what) ? 'books' : 'paint']; const c = new THREE.Color(LA_PH_PAINT[q.what]).convertSRGBToLinear(), a = new Float32Array(n.count * 3); for (let i = 0; i < n.count; i++) c.toArray(a, i * 3); geo.setAttribute('color', new THREE.BufferAttribute(a, 3)); all.push(geo); continue; }
+        if (mat === mats.paint) { const all = painted[/^book/.test(q.what) ? 'books' : 'paint']; const c = LA_PH_PAINT2[q.what] ? new THREE.Color(LA_PH_PAINT2[q.what]) : new THREE.Color(LA_PH_PAINT[q.what]).convertSRGBToLinear(), a = new Float32Array(n.count * 3); for (let i = 0; i < n.count; i++) c.toArray(a, i * 3); geo.setAttribute('color', new THREE.BufferAttribute(a, 3)); all.push(geo); continue; }
         const o = new THREE.Mesh(geo, mat); o.name = g.name + '-' + q.what; o.castShadow = LA_PH_IN.has(name) ? LA_PH_ROOM_SHADOW.test(q.what) : !LA_PH_NO_SHADOW.test(q.what) && !/^door_/.test(name); o.receiveShadow = true;
         g.add(o);
       }
@@ -142,7 +160,7 @@ function laPhDoorsRun(W, nodes, floorY) {
     }
 
 // What grows in the beds and on the roof, LA's own dry plants (js/laland.js), and three trees with their own leaves: [x from, to, z from, to, height, how many]
-const LA_PH_BEDS = [[-4.25, -3.0, 0.35, 1.45, 0.38, 14], [-4.25, -3.3, 19.6, 22.2, 0.38, 24], [3.6, 10.6, 25.6, 28.7, 0.38, 110], [14.8, 19.8, 15.2, 21.6, 8.06, 34], [23.6, 29.4, 19.2, 24.2, 8.06, 34]];
+const LA_PH_BEDS = [[-4.25, -3.0, 0.35, 1.45, 0.38, 14], [-4.25, -3.3, 19.6, 22.2, 0.38, 24], [3.6, 10.6, 25.6, 28.7, 0.38, 110], [14.8, 19.8, 15.2, 21.6, 8.06, 34], [23.6, 29.4, 19.2, 24.2, 8.06, 34], [26.75, 29.25, 4.95, 5.55, 8.42, 12], [28.85, 29.4, 12.7, 13.9, 8.42, 8], [16.5, 16.95, 12.1, 14.3, 8.42, 9]];
 const LA_PH_TREES = [[-3.75, 0.85, 0.52, 3], [-3.8, 20.8, 0.56, 1], [7.9, 27.3, 0.62, 5]];
 function laPhPlants(W, floorY) {
       let s = 77; const rnd = () => (s = (s * 16807) % 2147483647) / 2147483647, list = [];
@@ -166,9 +184,9 @@ function* laPhShell(W, floorY) {
       yield;
       // (inside: merged and shown when near, like every room in LA; the library hides with the roof when he is looked in on from above)
       const c = laPhXZ(13, 11), room = laInteriorGroup(G, 0); room.position.set(c.x, 0, c.z); room.userData.far = 150; room.name = 'la-ph-room';
-      ['salon', 'stair'].forEach(n => { nodes[n] = laPhNode(W, room, n, c); });
+      ['salon', 'stair', 'rooms'].forEach(n => { nodes[n] = laPhNode(W, room, n, c); });
       yield;
-      ['upper', 'library', 'core'].forEach(n => { nodes[n] = laPhNode(W, up, n); }); ['roof', 'pad', 'drum'].forEach(n => { nodes[n] = laPhNode(W, roof, n); });
+      ['upper', 'library', 'core', 'wing'].forEach(n => { nodes[n] = laPhNode(W, up, n); }); ['roof', 'pad', 'drum', 'plant', 'shade'].forEach(n => { nodes[n] = laPhNode(W, roof, n); });
       yield;
       laMergeStatic(fixed); laMergeStatic(deck); yield; laMergeStatic(up); yield; laMergeStatic(roof); G.add(fixed); G.add(deck); G.add(up); G.add(roof);
       const hinges = laPhHinges(W, up, roof, floorY); hinges.forEach(h => { nodes[h.n] = h.g; }); laPhLevels(W, up, roof, floorY); laPhHands(W, hinges, floorY);
@@ -185,6 +203,7 @@ function laPhOld(px, pz) { return { x: px - 19.48125, z: pz - 24.0775 }; }
 function laPhSpots(S) {
       const P = laPhOld;
       return { ...S, out: P(19.48, 15.0), hall: P(14.0, 14.8), kitchen: P(14.42, 18.14), spout: 0.7, lift: 0.02, kitchenYaw: laPhYaw(1, 0), sofaYaw: laPhYaw(-1, 0),
+        toBed: laPhUpstairs().map(q => ({ ...P(q[0], q[1]), y: q[2] })).concat([[15.8, 15.0], [15.8, 17.2]].map(q => ({ ...P(...q), y: 3.8 }))), byBed: { ...P(15.3, 18.03), y: 3.8 }, inBed: { ...P(16.04, 19.08), y: 3.8 }, bedView: { ...P(12.9, 17.1), y: 3.8 }, bedYaw: laPhYaw(-1, 0),
         living: P(7.35, 15.95), sofaFront: P(7.35, 18.0), seat: P(8.22, 18.0), glass: P(1.4, 16.0) };
     }
 

@@ -597,25 +597,28 @@ function* laBuildPenthouse(g, W, tb, h) {
       }
       yield;
       // the lift's shaft (stone, its door in the front) and the fire stair beside it, rising to the roof
+      const SK = kit ? { ...K, wallStone: laPhMaterials(W).plaster } : K;   // (in the new one plastered like its other walls)
       const st = sh.w / U, sdp = sh.d / U, t = 0.19;
-      ltrB(s, t, RH, sdp, K.wallStone, -st / 2 + t / 2, RH / 2, zc);
-      ltrB(s, t, RH, sdp, K.wallStone, st / 2 - t / 2, RH / 2, zc);
-      ltrB(s, st, RH, t, K.wallStone, 0, RH / 2, zc - sdp / 2 + t / 2);
+      ltrB(s, t, RH, sdp, SK.wallStone, -st / 2 + t / 2, RH / 2, zc);
+      ltrB(s, t, RH, sdp, SK.wallStone, st / 2 - t / 2, RH / 2, zc);
+      ltrB(s, st, RH, t, SK.wallStone, 0, RH / 2, zc - sdp / 2 + t / 2);
       const dW = sh.doorW / U, dH = sh.doorH / U, sideW = (st - dW) / 2;
-      [-1, 1].forEach(k => ltrB(s, sideW, RH, t, K.wallStone, k * (dW / 2 + sideW / 2), RH / 2, zf - t / 2));
-      ltrB(s, dW, RH - dH, t, K.wallStone, 0, dH + (RH - dH) / 2, zf - t / 2);
+      [-1, 1].forEach(k => ltrB(s, sideW, RH, t, SK.wallStone, k * (dW / 2 + sideW / 2), RH / 2, zf - t / 2));
+      ltrB(s, dW, RH - dH, t, SK.wallStone, 0, dH + (RH - dH) / 2, zf - t / 2);
       [-1, 1].forEach(k => ltrB(s, 0.06, dH, t + 0.04, K.steel, k * dW / 2, dH / 2, zf - t / 2));
       ltrB(s, 0.3, 0.12, 0.04, K.black, 0, dH + 0.18, zf + 0.02); ltrB(s, 0.26, 0.08, 0.01, K.screen, 0, dH + 0.18, zf + 0.045, { shadow: false });
-      ltrStairCore(W, ltrInM(s, lh + stW / 2, zf), K, RH, stW, stD, { noSide: -1 });
+      ltrStairCore(W, ltrInM(s, lh + stW / 2, zf), SK, RH, stW, stD, { noSide: -1 });
       yield;
       // the plaster walls of the private rooms (doors 0.9 m, standing open): along the bedroom and bathroom
       // fronts, between them, and between the bathroom and the study; the kitchen wall west of the core
       const zW = zf - stD - 0.32, bathX0 = -3.5, bedX0 = 1.5;
+      if (!kit) {
       ltrWall(ltrInM(s, (bathX0 + Hm) / 2, zW), K, Hm - bathX0, RH, [{ x: -1.2 - (bathX0 + Hm) / 2, w: 0.9 }, { x: 5.1 - (bathX0 + Hm) / 2, w: 0.9 }]);
       [bathX0, bedX0].forEach(x => ltrWall(ltrInM(s, x, (zW - 0.06 - Dm) / 2, Math.PI / 2), K, Dm + zW - 0.06 - 0.06, RH));
+      }
       const kz0 = zf + 1.4, kz1 = zW + 1.1;                      // the kitchen wall's ends (metres, local z)
       if (!kit) ltrWall(ltrInM(s, -lh - 0.07, (kz0 + kz1) / 2, Math.PI / 2), K, kz0 - kz1, RH);
-      ltrB(s, 5.0 - 0.12, 0.015, Dm + zW - 0.12, K.tile, (bathX0 + bedX0) / 2, 0.025, (zW - 0.06 - Dm) / 2, { shadow: false });  // the bathroom's floor
+      if (!kit) ltrB(s, 5.0 - 0.12, 0.015, Dm + zW - 0.12, K.tile, (bathX0 + bedX0) / 2, 0.025, (zW - 0.06 - Dm) / 2, { shadow: false });  // the bathroom's floor
       if (!kit) ltrB(s, 5.0 - 0.12, 2.0, 0.02, K.frosted, (bathX0 + bedX0) / 2, 1.0, -Dm + 0.06, { shadow: false });                         // frosted film on its glass
       laMergeStatic(shell);
       frame.add(shell);
@@ -688,6 +691,7 @@ function* laBuildPenthouse(g, W, tb, h) {
       // the bedroom (north-east): a king bed, its head on the bathroom wall facing east, nightstands, a bench,
       // a wardrobe on the front wall, an armchair by the glass, a rug
       const bedZ = (zW - Dm) / 2, bedX = bedX0 + 0.06 + 0.14 + 2.03 / 2;
+      if (!kit) {   // (in the new one he sleeps and washes on the upper floor, js/lapenthouserooms.js laPhSpots)
       ltrRug(ltrInM(m, bedX + 0.8, bedZ, Math.PI / 2), K, 3.4, 3.0);
       ltrBed(ltrInM(m, bedX, bedZ, Math.PI / 2), K);
       [-1, 1].forEach(sd => ltrNightstand(ltrInM(m, bedX0 + 0.33, bedZ + sd * 1.3, Math.PI / 2), K));
@@ -702,6 +706,7 @@ function* laBuildPenthouse(g, W, tb, h) {
       ltrShower(ltrInM(m, bathX0 + 0.06 + 0.72, -Dm + 0.7), K, 1.4, 1.2);
       ltrTub(ltrInM(m, -0.4, -Dm + 1.0), K);
       ltrTowelRail(m, K, bathX0 + 0.08, zW - 3.6, Math.PI / 2);
+      }
       yield;
       // the study (north-west, open to the living room): a desk facing the glass, a bookcase on the bathroom
       // wall, a leather reading chair and its lamp
@@ -743,7 +748,7 @@ function* laBuildPenthouse(g, W, tb, h) {
       // (the room's light in front of the lift door, not in the middle of the floor plate, which is the core)
       const ph = { id: 'penthouse', name: 'the Tower B Penthouse', g: frame, H: floorY + roomH, camH: 11, camOut: 10, cutIn: true, viewBox: kit ? laPhViewBox(floorY) : laViewBox(x0, x1, tb.z0 + 1, zS, floorY, floorY + roomH), lightAt: { x: 0, z: laM(zf + 2.5), y: floorY + roomH - 0.8 },
         sofa: { x: laM(sofa.x), z: laM(sofa.z) }, bed: { x: laM(bedX), z: laM(bedZ) }, half, D, coreZ, coreFront: laM(zf + 1.2), lift, terrace: kit, signs: { sale, banner, plate }, lampMat, spots };
-      if (kit) { ph.spots = laPhSpots(spots); ph.padWay = () => laPhPadWay(ph); }
+      if (kit) { ph.spots = laPhSpots(spots); ph.padWay = () => laPhPadWay(ph); const a = laPhXZ(0, 0), b = laPhXZ(30, 24.6); ph.camBox = new THREE.Box3(new THREE.Vector3(a.x + LA_ORIGIN.x, floorY, a.z + LA_ORIGIN.z), new THREE.Vector3(b.x + LA_ORIGIN.x, floorY + laM(7.2), b.z + LA_ORIGIN.z)); }   // (both floors: the lens is in the room with him upstairs too)
       W.penthouse = ph;
       laGlassRoom(W, 'penthouse', ph.viewBox, frame);
       let owned = null, next = 0;
@@ -767,7 +772,7 @@ function* laBuildPenthouse(g, W, tb, h) {
 // The penthouse's spots (metres in its frame) as LA-local points at its floor
 function laPhAt(ph, p) {
       const q = laShopToLocal(ph, laM(p.x), laM(p.z));
-      return { x: q.x, z: q.z, y: ph.g.position.y };
+      return { x: q.x, z: q.z, y: ph.g.position.y + laM(p.y || 0) };   // (y: over the main floor)
     }
 // Up through the lobby and the lift into the penthouse, and back down and out (each part framed by the room
 // view: the lobby, the lift, the penthouse)
@@ -824,14 +829,14 @@ function laPenthouseTired() { const h = typeof worldNow === 'function' ? worldNo
 async function laPenthouseSleep(W, ph) {
       const S = ph.spots, A = p => laPhAt(ph, p), L = laState(), key = 'la.penthouse.rest', head = A(S.inBed), before = state.health;
       await laWalkLocal([...S.toBed.map(A), A(S.byBed)], 1.2);
-      const stood = { ...indoorTrip.pos }, yaw = laShopYaw(ph, Math.PI / 2), at = { x: head.x + LA_ORIGIN.x + Math.sin(yaw) * LA_BED.head, y: ph.g.position.y + laM(LA_BED.top) + LA_BED.back, z: head.z + LA_ORIGIN.z + Math.cos(yaw) * LA_BED.head };
+      const stood = { ...indoorTrip.pos }, yaw = S.bedYaw ?? laShopYaw(ph, Math.PI / 2), at = { x: head.x + LA_ORIGIN.x + Math.sin(yaw) * LA_BED.head, y: head.y + laM(LA_BED.top) + LA_BED.back, z: head.z + LA_ORIGIN.z + Math.cos(yaw) * LA_BED.head };
       laFace(yaw);
       await laWait(500);
       state.moodEmoji = '😴'; state.moodTitle = 'Asleep in his penthouse'; state.speechBubble = 'Zzz...';
       const pose = () => keloAction('sleep');
-      keloBedAt(at, yaw, ph.g.position.y, laM(0.545), -1);   // (0.965 to the bed's edge, he lies 0.42 to that side)
+      keloBedAt(at, yaw, head.y, laM(0.545), -1);   // (0.965 to the bed's edge, he lies 0.42 to that side)
       Object.assign(indoorTrip.pos, at); indoorTrip.lean = -Math.PI / 2; indoorTrip.pose = pose; indoorTrip.inBed = true; state.isSleeping = true;
-      const eye = A(S.bedView), v = (p, y) => new THREE.Vector3(p.x + LA_ORIGIN.x, ph.g.position.y + laM(y), p.z + LA_ORIGIN.z);   // (the lens stood over his feet, he out of the picture)
+      const eye = A(S.bedView), v = (p, y) => new THREE.Vector3(p.x + LA_ORIGIN.x, head.y + laM(y), p.z + LA_ORIGIN.z);   // (the lens stood over his feet, he out of the picture)
       setTimeout(() => { if (indoorTrip.pose === pose && !laTrip.abort) laTrip.shot = { pos: v(eye, 2.1), look: v(head, 0.9).lerp(new THREE.Vector3(at.x, at.y, at.z), 0.4) }; }, 2600 * LA_TIME_SCALE);
       try {
         const prev = L.sit && L.sit.key === key ? Math.max(0, Number(L.sit.doneMs) || 0) : 0, all = jobMs(key);

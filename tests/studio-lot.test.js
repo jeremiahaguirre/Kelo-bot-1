@@ -83,7 +83,9 @@ test('Stage 2: its big door is half open to who comes by; the lock behind it is 
   assert.deepEqual(run(20, true), [false, true]); assert.deepEqual(run(-3, true), [true, false]); assert.deepEqual(run(20, false), [true, false]);   // (away from sight it stays solid: he does not walk in there)
 });
 test('the street fronts from behind: ply on a timber frame with shores and blocks, on the ground, clear of the walk behind the backlot', () => {
-  const G = faces('lot-backs.glb').P, all = G.flat(), z = Math.max(...all.map(p => p[2])), y = Math.min(...all.map(p => p[1])); assert.ok(y > -0.03 && y < 0.02, 'foot ' + y); assert.ok(-18.92 + z * U < -8.1 - 3, 'his way ' + z); assert.ok(G.length < 7000 && faces('lot-backs.glb').meshes <= 2);
+  const G = faces('lot-backs.glb').P, all = G.flat(), z = Math.max(...all.map(p => p[2])), y = Math.min(...all.map(p => p[1])); assert.ok(y > -0.03 && y < 0.02, 'foot ' + y); assert.ok(-18.92 + z * U < -8.1 - 2.5, 'his way ' + z); assert.ok(G.length < 14000 && faces('lot-backs.glb').meshes <= 2);
+  // POST OFFICE, BAKERY, the picture palace and BANK all have it: ply in the middle of each, up to its top
+  for (const [x, h] of [[0.6, 6.5], [23, 7.9], [-22.2, 8.9], [-45, 7.9]]) assert.ok(G.some(t => { const b = boxOf(t); return b[0][0] <= x && b[0][1] >= x && b[1][1] > h - 0.2; }), 'no back at ' + x);
 });
 test("Stage 2 seen from outside: the hall's crew and gear are not drawn in the lock, and are there again once the lens is inside", () => {
   const src = read('js/lastudiolot.js'), at = src.indexOf('function laLockCrew('), fn = Function('return ' + src.slice(at, src.indexOf('\n    }\n', at) + 6))();
@@ -96,4 +98,12 @@ test('what stands still on the lot is one drawing a paint: the join keeps every 
   const mk = (m, c) => { const g = new THREE.BoxGeometry(1, 1, 1), n = g.attributes.position.count; g.setAttribute('color', new THREE.BufferAttribute(new Float32Array(n * 3).fill(c), 3)); return new THREE.Mesh(g, m); }, a = mk(m1, 1), b = mk(m1, 0.2), c = mk(m2, 0.5), T = x => new THREE.Matrix4().makeTranslation(x, 0, 0);
   const out = join([[a, T(0)], [b, T(10).multiply(new THREE.Matrix4().makeRotationY(Math.PI / 2))], [c, T(5)]], 'x'); assert.equal(out.length, 2); const g = out[0].geometry; assert.equal(g.attributes.position.count, 48); assert.equal(g.index.count, 72); g.computeBoundingBox(); assert.ok(Math.abs(g.boundingBox.max.x - 10.5) < 1e-6 && Math.abs(g.boundingBox.min.x + 0.5) < 1e-6);
   assert.ok(Math.abs(g.attributes.color.getX(0) - 1) < 0.01 && Math.abs(g.attributes.color.getX(30) - 0.2) < 0.01); assert.ok(Math.abs(g.attributes.normal.getZ(24) + 1) < 0.02 && Math.abs(g.attributes.normal.getX(0) - 1) < 0.02);
+});
+test("seen from the gate the stages read 1, 2, 3 from the left; no palm of the boulevard stands before a stage's name or door, none is lost", () => {
+  const says = Function('return ' + studio.match(/const LA_STAGE_SAYS = (\{[^}]*\})/)[1])(); assert.deepEqual([says[3], says[2], says[1]], ['1', '2', '3']);   // (looking south the easternmost, the plan's 3, is on the left)
+  assert.match(read('tools/blender/studio/set_fronts.py'), /STAGE \{4 - n\}/); assert.match(studio, /'Sound Stage ' \+ LA_STAGE_SAYS\[st\.n\]/);
+  const src = read('js/lacity.js'), at = src.indexOf('const LA_STUDIO_PALMS'), move = Function('laLot', src.slice(at, src.indexOf('\n    }\n', at) + 6) + 'return laStudioPalms;')(() => ({ z1: 22.9 }));
+  const row = (z, l) => l.map(x => ({ x, z })), P = [...row(28.7, [-112.9, -93.7, -74.5, -55.3, -36.1, 2.3, 40.7, 59.9]), ...row(53.7, [-112.9, -93.7, -74.5, -55.3, -36.1, -16.9, 2.3, 40.7, 59.9])], n = P.length; move(P); assert.equal(P.length, n);
+  for (const p of P) { assert.ok(!('to' in p)); for (const door of [-103.9, -36, 21.9]) assert.ok(Math.abs(p.x - door) > 8.5, `palm at ${p.x} before the door at ${door}`); assert.ok(!(p.x > -24 && p.x < -9.5), 'in the gate: ' + p.x); }
+  for (const z of [28.7, 53.7]) { const l = P.filter(p => p.z === z).map(p => p.x).sort((a, b) => a - b); l.slice(1).forEach((x, i) => assert.ok(x - l[i] > 4, 'two in one place ' + x)); }
 });

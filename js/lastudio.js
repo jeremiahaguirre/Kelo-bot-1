@@ -893,6 +893,8 @@ function laStageElephantDoor(parent, x, z, dir, M, open = 0) {   // (open: how h
 // What a big plain stage wall has on it (BUG-161: bare walls 40 m long): buttresses, a painted base, a belt course,
 // rainwater pipes, a caged roof ladder, a fire door with its lamp, and on the street side the stage's name and a painted
 // poster with its own lamps. The posters are the game's own films.
+// What stands painted on each stage: seen from the gate they are 1, 2, 3 from left to right, as in his drawing. The ids, files and halls keep the plan's numbers (from the west)
+const LA_STAGE_SAYS = { 1: '3', 2: '2', 3: '1' };
 const LA_STAGE_POSTERS = [['THE LAST\nORCHARD', '#8a3b1c', '#ffe9c4'], ['MIDNIGHT\nEXPRESS WEST', '#16324f', '#f7d774'], ['KELO AND\nTHE STARS', '#4a2370', '#ffe9f4']];
 // Letters painted on a stage's wall: paint, so no plate behind them and no light of their own by night (they were white panels that glowed)
 function laWallPaint(text, w, h) {
@@ -930,7 +932,7 @@ function laStageDress(W, g, M, st, i) {
       for (let y = 0.5 * U; y < H; y += 0.3 * U) laBox(g, 0.45 * U, 0.03 * U, 0.03 * U, M.steel, lx, y, lz, sh);
       for (let y = 2.4 * U; y < H; y += 1.2 * U) { [-1, 1].forEach(e => laBox(g, 0.03 * U, 0.05 * U, 0.7 * U, M.steel, lx + e * 0.35 * U, y, lz + 0.35 * U, sh)); laBox(g, 0.73 * U, 0.05 * U, 0.03 * U, M.steel, lx, y, lz + 0.7 * U, sh); }
       // the stage's name, high up, and the poster between two buttresses with a row of lamps over it
-      const bay = (w - 0.8) / n, nm = laWallPaint('STAGE ' + st.n, Math.min(bay - 1.4, 9), 1.7);
+      const bay = (w - 0.8) / n, nm = laWallPaint('STAGE ' + LA_STAGE_SAYS[st.n], Math.min(bay - 1.4, 9), 1.7);
       nm.position.set(st.x0 + 0.4 + bay * 0.5, 16.2, st.z1 + 0.12); g.add(nm);
       const [title, bg, fg] = LA_STAGE_POSTERS[i % 3], pb = 1 + (n > 4 ? 1 : 0), px = st.x0 + 0.4 + bay * (pb + 0.5), pw = bay - 1.6, ph = pw * 0.62, py = 7.2;
       laBox(g, pw + 0.4, ph + 0.4, 0.14, M.steel, px, py, st.z1 + 0.1, sh);
@@ -953,7 +955,7 @@ function* laBuildStudioSouth(W) {
         yield;
         const w = st.x1 - st.x0, d = st.z1 - st.z0, cx = (st.x0 + st.x1) / 2, cz = (st.z0 + st.z1) / 2, H = 20;
         if (st.n === '2') { W.studio.stage = yield* laBuildStageTwo(W, st, H); continue; }
-        const open = 7.4, sh = laStudioHouse(W, { id: 'stage' + st.n, name: 'Sound Stage ' + st.n, Wd: w, D: d, H, top: H, x: cx, z: st.z0, ry: Math.PI, wall: shell, door: [2.0 - 5.5, 2.0 + 5.5, open] });   // (its big door drawn up to 4.5 m: one looks into the hall)
+        const open = 7.4, sh = laStudioHouse(W, { id: 'stage' + st.n, name: 'Sound Stage ' + LA_STAGE_SAYS[st.n], Wd: w, D: d, H, top: H, x: cx, z: st.z0, ry: Math.PI, wall: shell, door: [2.0 - 5.5, 2.0 + 5.5, open] });   // (its big door drawn up to 4.5 m: one looks into the hall)
         const fp = st.plain = new THREE.Group(); fp.userData.laKeep = true; g.add(fp);   // (what the front has till its model is here: js/lastudiolot.js laFaceTick)
         for (let k = -2; k <= 2; k++) if (k) laBox(fp, 0.5, H, 0.45, M.concreteDark, cx + k * (w * 0.2), H / 2, cz - d / 2 - 0.15);   // (the front's; the street side has its buttresses from laStageDress: these stood before its film posters)
         // Exterior HVAC/electrical conduit runs on front facade
@@ -962,7 +964,7 @@ function* laBuildStudioSouth(W) {
           laBox(fp, 0.7, 0.9, 0.45, M.steel, cx + dx, 2.2, st.z0 - 0.25);
         });
         laMergeStatic(sh.g); st.shop = sh;
-        const nm = laWallPaint(st.n, 4, 5); nm.position.set(cx, H - 4, st.z0 - 0.08); nm.rotation.y = Math.PI; fp.add(nm);
+        const nm = laWallPaint(LA_STAGE_SAYS[st.n], 4, 5); nm.position.set(cx, H - 4, st.z0 - 0.08); nm.rotation.y = Math.PI; fp.add(nm);
         laStageElephantDoor(g, cx - 2.0, st.z0, -1, M, open);
         laBox(g, 2.2, 3.8, 0.2, M.canopy, cx + 8.0, 1.9, st.z0 - 0.1);
         laCyl(g, 0.18, 0.18, 0.1, new THREE.MeshStandardMaterial({ color: 0x400000, emissive: 0xff2020, emissiveIntensity: 0.3 }), cx + 8.0, 4.4, st.z0 - 0.2, 10, { rx: Math.PI / 2 });

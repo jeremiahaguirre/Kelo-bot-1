@@ -165,11 +165,14 @@ def casting():
     cs = (0xd9c8a6, 0xb9c4b4, 0xd8b592, 0xc7bfae)
     def blinds(a, b, k, on):   # (part way down inside the glass, slats closed: the room's light comes through)
         h = (0.0, 0.45, 0.8, 1.3)[k % 4]; n = max(1, round(h / 0.09)); h and [S.put([(a, up[1] - 0.09 * (q + 1), -0.36), (b, up[1] - 0.09 * (q + 1), -0.36), (b, up[1] - 0.09 * q, -0.34), (a, up[1] - 0.09 * q, -0.34)], [(0, 1, 2, 3)], mix(0, mix(0xffc98a, CREAM, 0.6), 0.16 + 0.5 * min(1, on)), 'satin') for q in range(n)]
-    litF = (0.95, 0.25, 0.0, 0.8, 1.0, 0.0, 0.6); litB = (0.0, 0.9, 0.5, 1.0, 0.0, 0.85, 0.25)
+    litF = (0.95, 0.25, 0.0, 0.8, 1.0, 0.0, 1.0); litB = (0.0, 0.9, 0.5, 1.0, 0.0, 0.85, 0.25)
     for i, (a, b) in enumerate(((-HW + 0.3, -17.1), (-17.1, -11.3), (-11.3, -3.4), (-3.4, 3.0), (3.0, 9.8), (9.8, 17.1), (17.1, HW - 0.3))): room(a, b, 1, cs[i % 4], i, litF[i])
     for i, (a, b) in enumerate(((-HW + 0.3, -16.6), (-16.6, -10.4), (-10.4, -3.8), (-3.8, 3.8), (3.8, 10.4), (10.4, 16.6), (16.6, HW - 0.3))): room(a, b, -1, cs[(i + 2) % 4], i + 1, litB[i])
     P = S.parts['Roof']; S.now = 'Roof'
     [blinds(a, b, k + 1, litF[(0, 1, 2, 4, 5, 6)[k]]) for k, (a, b) in enumerate(L + R)]
+    for a, b in (L[0], R[-1]):   # (the corner rooms have a window round the corner too: the street's one has its blind right down, or one looked through the room at the sky)
+        for q in range(round((up[1] - up[0]) / 0.09)): y = up[1] - 0.09 * q; S.put([(a, y - 0.09, -0.36), (b, y - 0.09, -0.36), (b, y, -0.34), (a, y, -0.34)], [(0, 1, 2, 3)], mix(0, mix(0xffc98a, CREAM, 0.6), 0.6), 'satin')
+        S.put([(b + 0.05, up[0] - 0.02, -0.39), (a - 0.05, up[0] - 0.02, -0.39), (a - 0.05, up[1] + 0.05, -0.39), (b + 0.05, up[1] + 0.05, -0.39)], [(0, 1, 2, 3)], lambda px, py, pz: Own(mix(0, 0xf3dfb4, 0.62 + 0.14 * (py - up[0]) / 2.3)), 'baked')   # (its inside, lit by the room's lamps)
     for k, v in I.parts['Set'].items():
         if k in P: n = len(P[k][0]); P[k][0].extend(v[0]); P[k][1].extend([[n + q for q in f] for f in v[1]]); P[k][2].extend(v[2]); P[k][3].extend(v[3])
         else: P[k] = v
@@ -189,8 +192,8 @@ def stage(n, wu, door, east):
     for y in (4.1, 8.75): [S.box((a + b) / 2, y, 0.034, b - a, 0.035, 0.05, SOOT, 'satin') for a, b in ((-h, dx0 - 0.8), (dx1 + 0.8, h))] if y < 8 else S.box(0, y, 0.034, W, 0.035, 0.05, SOOT, 'satin')
     for q, x in ((-1, dx0 - 0.36), (1, dx1 + 0.36)): S.box(x, 0, 0.24, 0.72, DH + 0.72, 0.48, weather(0xd3c8b0, 99, 1.2), 'wall')
     S.box(door, DH, 0.24, 6.88, 0.72, 0.48, 0xd3c8b0, 'wall'); S.box(door, DH + 0.72, 0.27, 8.6, 0.1, 0.6, TRIM, 'wall')
-    # his name over it, a lamp over the name and its light down the wall
-    S.text(f'STAGE {n}', door, 9.55, 0.036, 1.45, 0x54402e, 'satin', 0.12, fat=0.012); S.packlamp(door, 12.2, 0.03, 2.2); S.wash(door, 12.1, 0.09, 6.0, 11.0, 4.3)
+    # his name over it (from the gate they read 1, 2, 3 from the left: js/lastudio.js LA_STAGE_SAYS), a lamp over the name and its light down the wall
+    S.text(f'STAGE {4 - n}', door, 9.55, 0.036, 1.45, 0x54402e, 'satin', 0.12, fat=0.012); S.packlamp(door, 12.2, 0.03, 2.2); S.wash(door, 12.1, 0.09, 6.0, 11.0, 4.3)
     # three thick pipes come along the wall, climb round the door and go on; two rise to the eaves
     for k in range(3):
         o = 0.27 * k; y = 5.3 + o; a, b, t = dx0 - 1.05 - o, dx1 + 1.05 + o, DH + 1.1 + o; z = 0.2; L = [(-h + 0.05, y, z), (a, y, z), (a, t, z), (b, t, z)]
@@ -255,8 +258,8 @@ def yard():
 def backs():
     """POST OFFICE and BAKERY from behind, as the yard sees them: false fronts are ply on a timber frame, held up by raking shores on concrete blocks, a gallery for the lamps between them.
     The origin on the ground at the first one's middle, its back at z = 0, the yard at +z"""
-    S = Yard(84); S.rest = 1.0; P1, P2, TB = 0x9c8f7a, 0x897b66, 0xb0a084; R = random.Random(5)
-    for cx, w, h, name in ((0.0, 21.9, 6.6, 'POST OFFICE'), (22.75, 21.9, 7.98, 'BAKERY')):
+    S = Yard(84); S.rest = 1.0; P1, P2, TB = 0x9c8f7a, 0x897b66, 0xb0a084; WT, MT = 7.54, 8.96; R = random.Random(5)
+    for cx, w, h, name in ((0.0, 21.9, 6.6, 'POST OFFICE'), (22.75, 21.9, 7.98, 'BAKERY'), (-45.5, 21.9, 7.98, 'BANK')):
         n = 18; bw = w / n; m = math.ceil(h / 2.44)   # (sheets of 1.22 x 2.44, no two of one colour, some patched or painted over)
         for j in range(m):
             y0, y1 = 0.03 + 2.44 * j, min(h, 2.44 * (j + 1)); 
@@ -273,6 +276,18 @@ def backs():
         [S.box(cx + (k - 5) * w * 0.078, y + 0.05, 1.04, 0.06, 1.05, 0.06, TB) for k in range(11)]; [S.box(cx, y + q, 1.04, w * 0.78, 0.08, 0.05, TB) for q in (0.55, 1.05)]
         for e in (-1, 1): x = cx + e * w * 0.39; [S.rod((x + e * 0.03 + o9, 0, 1.0), (x + e * 0.03 + o9, y + 1.0, 0.95), 0.03, 0xc9a032, 'satin', 6) for o9 in (-0.2, 0.2)]; [S.rod((x + e * 0.03 - 0.2, 0.3 * q, 1.0), (x + e * 0.03 + 0.2, 0.3 * q, 1.0), 0.016, 0xc9a032, 'satin', 5) for q in range(1, int(y / 0.3) + 1)]
         S.text(name, cx + bw * 1.5, 1.75, 0.032, 0.13, 0x2f3b46, 'satin', 0.002); S.packlamp(cx, h * 0.8, 0.17, 0.9)
+    # the picture palace: its wings, its high middle and the foyer's box, which stands out at the back; the set's own scaffold towers hold it (set_palace.py)
+    def skin(x0, x1, y0, y1, w=1.22, hs=2.44):
+        """ply on studs over a wall to +z at z = 0"""
+        n, m = max(1, round((x1 - x0) / w)), max(1, math.ceil((y1 - y0) / hs - 0.05)); S.quad((x0, y0, 0.004), (x1, y0, 0.004), (x1, y1, 0.004), (x0, y1, 0.004), 0x3a2f22, 'satin'); b = (x1 - x0) / n; h = (y1 - y0) / m
+        for i in range(n):
+            for j in range(m): q = R.random(); c = mix(P1, P2, R.random()) if q > 0.1 else 0x7d745f; X, Y = x0 + b * i, y0 + h * j; S.quad((X + 0.006, Y + 0.004, 0.012), (X + b - 0.006, Y + 0.004, 0.012), (X + b - 0.006, Y + h - 0.004, 0.012), (X + 0.006, Y + h - 0.004, 0.012), lambda px, py, pz, c=c: mix(c, SOOT, min(0.55, 0.5 * max(0.0, 1 - py / 1.1) + 0.2 * noise(px * 1.3, py * 0.4))), 'satin')
+        for i in range(n + 1): S.box(min(max(x0 + b * i, x0 + 0.045), x1 - 0.045), y0, 0.05, 0.09, y1 - y0, 0.09, mix(TB, 0, 0.06 * (i % 3)))
+        for y in [y0 + 0.02] + [y0 + h * j - 0.045 for j in range(1, m)] + [y1 - 0.1]: S.box((x0 + x1) / 2, y, 0.045, x1 - x0, 0.09, 0.08, mix(TB, 0, 0.08))
+    CX, B0, B1 = -22.75, 0.52, 4.82   # (B0: the windows' boards reach 0.62 m back)
+    S.push(CX, 0, B0); skin(-10.95, -5.32, 0, WT); skin(5.32, 10.95, 0, WT); skin(-5.32, 5.32, 3.42, MT); [S.box(e * x, y0, -0.12, 0.05, y1 - y0, 0.26, TB) for e in (-1, 1) for x, y0, y1 in ((10.95, 0, WT), (5.32, WT, MT))]; [S.box(x, y, -0.12, w9, 0.05, 0.3, TB) for x, y, w9 in ((-8.13, WT, 5.68), (8.13, WT, 5.68), (0, MT, 10.7))]; S.pop()
+    S.push(CX, 0, B1); skin(-5.24, 5.24, 0, 3.38); S.pop(); S.box(CX, 3.36, (B0 + B1) / 2 + 0.03, 10.62, 0.05, B1 - B0 + 0.16, 0x7d745f)
+    for e in (-1, 1): S.push(CX + e * 5.24, 0, (B0 + B1) / 2, e * PI / 2); skin(-(B1 - B0) / 2, (B1 - B0) / 2, 0, 3.38); S.pop()
     for x, c in ((-7.9, 0x9a978f), (6.2, 0x7a8a7c), (17.3, 0xb08a5a), (28.6, 0x9c7a5a)):   # (spare flats and sheets leaning between the shores)
         for q in range(3): S.push(x + 0.12 * q, 0, 0.72 + 0.1 * q, 0, -0.16); S.box(0, 0, 0, 1.9 - 0.2 * q, 2.4 - 0.3 * q, 0.04, mix(c, WHITE, 0.12 * q)); S.pop()
     S.case(2.6, 0, 1.7, 0.2, 0.9, 0.6, 0.6, 0x32363b); S.case(2.6, 0.6, 1.7, 0.1, 0.7, 0.4, 0.5, 0x7a4a34); S.coil(13.2, 0, 1.8, 0.32, 6, 0x5a2f1c); S.trestle(9.6, 1.9, 0.05, 1.8, 0.75); S.can(9.2, 0.75, 1.9, 0x9c3b2e); S.can(9.5, 0.75, 1.8, 0x2f6d70)

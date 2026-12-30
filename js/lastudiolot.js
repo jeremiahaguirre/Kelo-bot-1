@@ -233,7 +233,7 @@ function laYardInAdd(W, g, fronts) {
       W.studio = W.studio || {}; W.studio.faces = W.studio.faces || [];
       const [x, z] = LA_YARD_IN.gear; (W.poolSpots = W.poolSpots || []).push({ x: x + 5, y: 0.1, z: z + 6, size: 9, k: 0.8 }, { x: x - 2, y: 0.1, z: z + 6, size: 9, k: 0.8 });
       const F = fronts && fronts['POST OFFICE'], at = { 'lot-gear.glb': [LA_YARD_IN.gear], 'lot-truck.glb': [LA_YARD_IN.truck] }; if (F) at['lot-backs.glb'] = [[F.x, F.z + LA_BACKS, 0]];
-      laYardPut(W, g, 'la-studio-yard-in', at, { x: 5, z: -2, half: 48, deep: 18 });
+      laYardPut(W, g, 'la-studio-yard-in', at, { x: -25, z: -2, half: 78, deep: 18 });
     }
 // Things of the lot that stand still and share their paint, as one drawing a paint: put = [mesh, its place]
 function laLotJoin(put, name) {

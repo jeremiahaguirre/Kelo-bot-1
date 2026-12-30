@@ -244,6 +244,7 @@ function laBuildStreetTrees(W) {
         const a = laSheet(...d.a), b = laSheet(...d.b), l = Math.hypot(b.x - a.x, b.z - a.z), nx = -(b.z - a.z) / l, nz = (b.x - a.x) / l;
         for (let s = 8; s < l - 6; s += laM(10)) [-1, 1].forEach(sd => spots.push({ x: a.x + (b.x - a.x) * s / l + nx * sd * (H + 1.6), z: a.z + (b.z - a.z) * s / l + nz * sd * (H + 1.6), tall: 1.25 }));
       });
+      if (sn) laStudioPalms(spots);
       W.palmSpots = spots;
       W.lampSpots = lamps;
       laPalms(W, spots);
@@ -513,6 +514,15 @@ function laSlabJoints(g, x0, x1, z0, z1, y, step) {
       list.forEach(([x, z, sx, sz], i) => m.setMatrixAt(i, m4.makeScale(sx, 1, sz).setPosition(x, y + 0.004, z)));
       m.receiveShadow = true; m.userData.laKeep = true; m.name = 'la-slab-joints'; g.add(m);
       return m;
+    }
+
+// The boulevard's palms before the studio: those whose trunks stood before a stage's name or door, or in the gate's view from the lot, stand in the gaps between the stages (gap: from
+// where, to where along the kerb). None is taken out, all keep the kerb's line
+const LA_STUDIO_PALMS = [[-36.1, -1, -68.5], [-36.1, 1, -67], [-16.9, 1, -9], [2.3, -1, -4]];
+function laStudioPalms(spots) {
+      const z = laLot('studioNorth').z1, near = spots.filter(p => Math.abs(p.z - z) < 40);
+      for (const [x, side, to] of LA_STUDIO_PALMS) { const rows = near.filter(p => Math.abs(p.x - x) < 0.6).sort((a, b) => a.z - b.z), p = side < 0 ? rows[0] : rows[rows.length - 1]; if (p && (side < 0 || rows.length > 1 || x === -16.9)) p.to = to; }
+      for (const p of near) if (p.to !== undefined) { p.x = p.to; delete p.to; }
     }
 
 // Several geometries into one (position, normal, colour; indices expanded)

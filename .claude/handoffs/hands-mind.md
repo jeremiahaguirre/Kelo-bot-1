@@ -1,4 +1,4 @@
-# Hands and mind #12 (2026-12-30), on fix/hands-mind9 (from #11's bc6c706). READ FIRST; #11's to #1's handoffs follow below. NOT READY
+# Hands and mind #12 (2026-12-30), on fix/hands-mind9 (from #11's bc6c706). #11's to #1's handoffs follow below. NOT READY
 
 STOPPED at the context limit. Point 1 done. Point 2 (BUG-746) done but for the lines under OPEN. Point 3: 117 of the 166 home jobs of the first part played, their misses NOT cured, LA not begun. Points 4 and 5 not begun, no sheet 12. The code is 46c2a62.
 

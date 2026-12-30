@@ -1106,7 +1106,7 @@ async function buildProject(id, originLabel = 'Building Something Real') {
           // platform, in sections that fit on the bench)
           const piece = finishBuildModel(lifeSize(realSize(plan.build()), 2.8), plan, { fromLogs });
           piece.position.set(benchTop.x - 0.3, benchTop.y, benchTop.z + 0.1);
-          const lies = projectLayOnBench(piece); if (lies) piece.position.z += 0.2;   // (a long one before the boards, which lie behind it)
+          const lies = projectLayOnBench(piece);   // (a long one before the boards, which lie behind it, and an arm's length off his chest)
           const stackAt = { x: projectStackX(benchTop), y: benchTop.y, z: benchTop.z + (fromLogs || lies ? -0.2 : 0.2) };
           let stack = null;
           if (typeof setCarriedObject === 'function') {

@@ -153,7 +153,8 @@ function keloHandoffUp(obj, opts) {
       }
       const lies = Boolean(opts.lies && obj.parent);
       // (something tall that stands before him is taken where his hands come to it, upright: he bent down for it with his head through it, BUG-746)
-      const shape = !lies && typeof keloLongKind === 'function' && keloLongKind(obj) ? keloLongShape(obj) : null, tall = !lies && at.y - keloHandoffFloorY() < KELO_HANDOFF.high && Math.max(u.hoH * obj.scale.y, shape ? shape.len * obj.scale.y : 0) > KELO_HANDOFF.tall;
+      const long1 = !lies && typeof keloLongKind === 'function' && keloLongKind(obj), shape = long1 && !/^(skis|jack)$/.test(long1) ? keloLongShape(obj) : null, tall = !lies && at.y - keloHandoffFloorY() < KELO_HANDOFF.high && Math.max(u.hoH * obj.scale.y, shape ? shape.len * obj.scale.y : 0) > KELO_HANDOFF.tall;
+      // (skis and a jackhammer lie there as they are, js/longtools.js keloLongUpright: taken as if they stood, his hands were 62 cm over them)
       // (and what comes up to his thighs stands as far off, he bends over it: a sack of fertilizer was 15 cm in his face)
       if (!lies && !opts.from && (tall || u.hoH * obj.scale.y > 0.7)) keloHandoffFront(at, KELO_HANDOFF.tallAhead);
       let stood = null;
@@ -443,13 +444,22 @@ function keloHandoffUpFrame(U, dt) {
 // Carried between both palms and narrower than his hands hang apart (a sheet of paper, a box of cake): they stay on its sides as long as he stands or walks with
 // it. They let go of it 0.6 s after he had it, and it hung in the air 5 to 7 cm from either. Where they are is kept in his own frame from the moment he
 // has it, not read off the thing (it hangs between his palms: the two would drift off together). Whatever else asks for a hand goes first
-const KELO_KEEP = { wide: 0.62, on: 0.25, off: 0.3 };
+const KELO_KEEP = { wide: 0.62, on: 0.25, off: 0.3, slack: 0.12 };
+// Taken from high up or low down, it comes to where he carries things, his forearms out level before him: his palms stayed where
+// they had taken it, and he walked about with the casting notice held up over his eyes (BUG-740)
+function keloKeepSettle(K, obj, dt) {
+      const up = 0.38, out = up + 1.05, L = KELO_FOREARM + KELO_PALM * 0.5, y = KELO_SHOULDER.y - KELO_UPPER_ARM * Math.cos(up) - L * Math.cos(out), z = KELO_UPPER_ARM * Math.sin(up) + L * Math.sin(out);
+      if (K.to !== obj) { K.to = obj; K.off = Math.abs((K.l.y + K.r.y) / 2 - y) > KELO_KEEP.slack; }
+      if (!K.off) return;
+      const goal = Math.max(z, KELO_CHEST + keloCarrySize(obj).z / 2), G = keloGrips(obj);   // (by the faces he found, keloGrips: they are where they are, only its height comes)
+      for (const p of [K.l, K.r]) { p.y = dampTo(p.y, y, 4, dt); if (!G) p.z = dampTo(p.z, goal, 4, dt); }
+    }
 function keloHandoffKeep(obj, dt) {
       const H = keloHand, K = H.keep || (H.keep = { obj: null, w: 0, l: new THREE.Vector3(), r: new THREE.Vector3() });
       K.on = false; const has = obj && keloGroup && obj.parent === keloGroup && !H.up && !H.down && !H.release && !H.pack && !H.out && keloHandoffWide(obj);
       if (!has) { K.obj = null; K.w = 0; return; }
       if (K.obj !== obj) {
-        const u = keloHandoffMeasure(obj); K.obj = obj; K.w = 0; K.fits = u.hoW < KELO_KEEP.wide && !(obj.userData.fist || obj.userData.pushTool);
+        const u = keloHandoffMeasure(obj); K.obj = obj; K.to = null; K.w = 0; K.fits = u.hoW < KELO_KEEP.wide && !(obj.userData.fist || obj.userData.pushTool);
         if (K.fits) { const w = _hoReach.w; keloHandoffSides(obj, 0.1, 1); _hoReach.w = w; keloGroup.updateMatrixWorld(true); keloGroup.worldToLocal(K.l.copy(_hoL)); keloGroup.worldToLocal(K.r.copy(_hoR)); }
         // (where its own faces are at the height it is held: an easel, a bench, a guitar stood 9 to 28 cm from either palm)
         if (!(obj.userData.fist || obj.userData.pushTool)) { const G = keloGrips(obj); if (G) { obj.updateMatrix(); K.l.copy(G.hold.l).applyMatrix4(obj.matrix); K.r.copy(G.hold.r).applyMatrix4(obj.matrix); K.fits = true; } }
@@ -457,6 +467,7 @@ function keloHandoffKeep(obj, dt) {
       const on = K.fits && typeof keloAnim !== 'undefined' && !state.riding && keloAnim.mode !== 'dig' && keloAnim.mode !== 'weld' && !(typeof keloClip !== 'undefined' && keloClip.cur) && !(typeof keloReach !== 'undefined' && keloReach.fn && keloReach.asks !== false);   // (a step whose hands have nothing to do just now asks for nothing)
       K.w = Math.max(0, Math.min(1, K.w + (on ? dt / KELO_KEEP.on : -dt / KELO_KEEP.off)));
       const w = smoothstep(K.w); if (w <= 0.001 || w <= _hoReach.w) return;
+      if (on) keloKeepSettle(K, obj, dt);
       keloGroup.localToWorld(_hoL.copy(K.l)); keloGroup.localToWorld(_hoR.copy(K.r)); _hoReach.l = _hoL; _hoReach.r = _hoR; _hoReach.w = w; K.on = true;
     }
 // Where his palms find something to hold on its two sides. By the height it is carried by; with no face there for both (an easel's thin legs, the open side of a
@@ -502,7 +513,7 @@ function keloGrips(obj) {
       const u = obj.userData; if (u.handGrips !== undefined) return u.handGrips;
       if (u.realModelPending || typeof KELO_SHOULDER === 'undefined' || typeof keloCarrySize !== 'function') return null;
       u.handGrips = null; if (keloCarrySoft(obj) || u.fist || u.pushTool || u.hangAt || u.armHold || (typeof keloLongKind === 'function' && keloLongKind(obj)) || keloHandlesOf(obj)) return null;
-      const h = keloCarrySize(obj).y, w = Math.max(keloCarrySize(obj).x, keloCarrySize(obj).z); if (w < 0.45) return null;   // (in one fist, or small enough between his palms)
+      const h = keloCarrySize(obj).y, w = Math.max(keloCarrySize(obj).x, keloCarrySize(obj).z); if (w < 0.3) return null;   // (small: in one fist)
       const want = keloCarryGripLow(h), row = (y, lo, hi) => { const L = [y]; for (let k = 1; k < 8; k++) for (const s of [-1, 1]) { const q = y + s * k * KELO_GRIPS.step; if (q > lo && q < hi) L.push(q); } return L; };
       const rows = row(want, 0.02, Math.min(h - 0.02, KELO_GRIPS.most)); let hold = keloGripSearch(obj, rows);
       // (nothing for both hands on this side of it: its other side before him, unless he has it in his hands already. An easel's one back leg was towards him)

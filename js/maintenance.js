@@ -493,8 +493,8 @@ async function maintChainPart(name) {
 // Both hands at a point of the machine before him (world), down on one knee when it is low, for as long as that takes
 async function maintHandsAt(p, ms) {
       if (typeof setKeloReach !== 'function' || typeof keloGroup === 'undefined' || !keloGroup) { await new Promise(r => setTimeout(r, ms)); return; }
-      state.botRotY = Math.atan2(p.x - state.botPos.x, p.z - state.botPos.z); const l = new THREE.Vector3(), r = new THREE.Vector3(), t0 = Date.now();
-      const fn = () => { const h = keloGroup.rotation.y, a = 0.09 + 0.03 * Math.sin((Date.now() - t0) / 260), c = Math.cos(h) * a, s = Math.sin(h) * a; l.set(p.x + c, p.y, p.z - s); r.set(p.x - c, p.y + 0.02, p.z + s); return { l, r }; };
+      state.botRotY = Math.atan2(p.x - state.botPos.x, p.z - state.botPos.z); const l = new THREE.Vector3(), r = new THREE.Vector3(), clock = keloClock();
+      const fn = () => { const h = keloGroup.rotation.y, a = 0.09 + 0.03 * Math.sin(clock() / 260), c = Math.cos(h) * a, s = Math.sin(h) * a; l.set(p.x + c, p.y, p.z - s); r.set(p.x - c, p.y + 0.02, p.z + s); return { l, r }; };
       setKeloReach(fn, ms + 1000, { held: true }); try { await new Promise(q => setTimeout(q, ms)); } finally { clearKeloReach(fn); }
     }
 // He carries the parcel (a box in his arms) to the shop; there the parts count as his

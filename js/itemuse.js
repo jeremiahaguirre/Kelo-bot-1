@@ -70,7 +70,7 @@ const ITEM_KINDS = [
     uses: ['music', 'play'] },
   { kind: 'building material', label: 'material for building', re: /copper|pipes?\b|tubing|soil|compost|fishing line|twine|\bcord\b|cement|concrete|bricks?|mortar|\bclay\b|stained glass|sheet metal|wire\b/i, uses: ['build'], per: 1, unit: 'build' },
   { kind: 'kite', label: 'a kite for flying', re: /kite/i, uses: ['fly kite', 'play'] },
-  { kind: 'toy', label: 'a toy for playing and tricks', re: /yo-?yos?|juggl|\bballs?\b|frisbee|puzzle|kaleidoscope|wind-?up|spinning tops?|marbles|lego|\bblocks\b|dolls?|teddy|plush|\btoys?\b|board game|\bgames?\b|playing cards|rubik|slinky|bubbles/i, uses: ['play', 'tricks', 'display'] },
+  { kind: 'toy', label: 'a toy for playing and tricks', re: /yo-?yos?|juggl|\bballs?\b|frisbee|puzzle|kaleidoscope|wind-?up|spinning tops?|marbles|lego|\bblocks\b|dolls?|teddy|plush|\btoys?\b|board game|\bgames?\b|playing cards|rubik|slinky|bubbles|\bsand (bucket|pail)\b|\b(bucket|pail) and (an? )?(spade|shovel)\b/i, uses: ['play', 'tricks', 'display'] },
   { kind: 'book', label: 'something to read', re: /\bbooks?\b|novel|comic|atlas|field guide|encyclopedia|magazine|star chart|\bmaps?\b/i, uses: ['read'] },
   { kind: 'telescope', label: 'a telescope for the night sky', re: /telescope/i, uses: ['stargaze'] },
   { kind: 'binoculars', label: 'binoculars for looking far away', re: /binoculars|spyglass/i, uses: ['watch birds', 'stargaze'] },

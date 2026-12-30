@@ -730,6 +730,7 @@ function keloIkHandTo(pos, target, rate, dt) {
 const _ikArmT = new THREE.Vector3(), _ikArmQ = new THREE.Quaternion(),
   _ikReachL = new THREE.Vector3(), _ikReachR = new THREE.Vector3();
 function keloApplyReach(t, dt, ctx) {
+      if (!ctx.riding && typeof wsDrivesNow === 'function' && wsDrivesNow()) ctx = { ...ctx, riding: true, inside: true };   // (at the wheel indoors, js/workshopbuilding.js wsDrivePose)
       const K = keloIK;
       // (riding: hands on the steering wheel or rowboat oar grips while drive/row plays, js/kelo-clips.js)
       const rideTg = ctx.riding && typeof keloClipRideReach === 'function' ? keloClipRideReach() : null;
@@ -902,7 +903,7 @@ function keloApplyReach(t, dt, ctx) {
           sh.quaternion.copy(_ikArmQ).slerp(_ikQt, W);
           el.rotation.set(el.rotation.x + (Math.min(-0.08, elX) - el.rotation.x) * W, el.rotation.y * (1 - W), el.rotation.z * (1 - W));
         }
-        let gk = mode === 'world' && worldTg ? (s < 0 ? keloGripNow.l : keloGripNow.r) : mode === 'handoff' && typeof keloHandoffFist === 'function' ? keloHandoffFist() : null, ga = gk !== null && mode === 'world' ? (s < 0 ? keloGripNow.al : keloGripNow.ar) : null, gw = W;
+        let gk = mode === 'world' && worldTg ? (s < 0 ? keloGripNow.l : keloGripNow.r) : mode === 'handoff' && typeof keloHandoffFist === 'function' ? keloHandoffFist() : ctx.inside && mode === 'ride' ? 0.85 : null, ga = gk !== null && mode === 'world' ? (s < 0 ? keloGripNow.al : keloGripNow.ar) : null, gw = W;
         const gn = mode === 'world' && worldTg && !isBoth ? (s < 0 ? keloGripNow.nl : keloGripNow.nr) : null; if (gn) { if (gk === null) gk = 0.08; ga = gn; }
         // (no grip from the step: what his hand is at says it, js/kelo-grip.js)
         const own = gk === null && mode === 'world' && worldTg && !isBoth && typeof keloGrabFor === 'function' ? keloGrabFor(s < 0 ? 'L' : 'R', keloReach.fn, p, dt, W) : null;

@@ -535,7 +535,7 @@ function parseChatActionRequest(message) {
         const id = typeof laPlaceInText === 'function' && typeof laWorld !== 'undefined' ? laPlaceInText(raw, laWorld) : null;
         const place = id && laWorld && laWorld.places && laWorld.places[id];
         const word = place && typeof laSay === 'function' ? laSay(raw, id) : null, said = word || (place && place.name);
-        if (place && typeof laErrand === 'function') return { label: `Going to ${said}`.slice(0, 60), now: true, reply: `On my way to ${said}!`, run: () => laErrand(id, false, false, word) };
+        if (place && typeof laErrand === 'function') return { label: `Going to ${said}`.slice(0, 60), now: true, reply: `On my way to ${said}!`, run: () => laErrand(id, false, false, word, typeof laAskedAct === 'function' ? laAskedAct(raw, id) : null) };
         return { label: 'In Los Angeles', now: true, reply: "I'm on my LA trip already!", run: () => true };
       }
       if (/\b(go to la|los angeles|trip to la|office (job|shift)|hollywood)\b/.test(s) || laPier) {

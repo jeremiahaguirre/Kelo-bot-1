@@ -1078,13 +1078,15 @@ function vehicleRideFrame(now) {
         const moving = Math.abs(rs.speed) > 0.05;
         // Wheels roll; front ones steer into turns and smoothly center when stopped
         if (rs.wheels.length && along) rs.wheels.forEach(w => { if (w.userData.wheelAxis === 'y') w.rotation.y -= along / w.userData.wheelRadius; else w.rotation.z -= along / w.userData.wheelRadius; });
-        const yawRate = riding && typeof keloMotion !== 'undefined' && moving ? keloMotion.yawRate : 0;
-        const steerWant = moving ? Math.max(-0.5, Math.min(0.5, Math.atan(yawRate / Math.max(0.4, Math.abs(rs.speed)) * rs.halfBase * 2) * (rs.speed >= 0 ? 1 : -1))) : 0;
+        const inside = !riding && rs.insideAt > 0 && now - rs.insideAt < 300;   // (he drives it indoors, js/workshopbuilding.js wsDrivePose: how fast it turns is asked of the vehicle)
+        if (inside) { const da = a - (rs.insideYaw === undefined ? a : rs.insideYaw); rs.insideYaw = a; rs.insideV = dampTo(rs.insideV || 0, jump ? 0 : Math.atan2(Math.sin(da), Math.cos(da)) / dt, 10, dt); } else rs.insideYaw = undefined;
+        const yawRate = inside ? rs.insideV : riding && typeof keloMotion !== 'undefined' && moving ? keloMotion.yawRate : 0;
+        const steerWant = inside && !moving ? Math.max(-0.5, Math.min(0.5, 2 * rs.insideV)) : moving ? Math.max(-0.5, Math.min(0.5, Math.atan(yawRate / Math.max(0.4, Math.abs(rs.speed)) * rs.halfBase * 2) * (rs.speed >= 0 ? 1 : -1))) : 0;
         vehSteerSlew(rs, steerWant, dt);
         rs.front.forEach(w => { w.rotation.y = rs.steer; });
         // (the wheel he holds is turned before his pose, boatOarsBeforePose: turned here, after it, his hands trailed its grips a frame)
         if (riding && typeof vehicleKeloPoseBase === 'function') { rs.steerNext = v; rs.ctlRest = false; }
-        else { rs.steerNext = null; if (rs.ctlRest === false) cabControlsFrame(v, m, rs, dt, false); }   // (left turned as he got out: back to the middle)
+        else { rs.steerNext = null; if (rs.ctlRest === false && !inside) cabControlsFrame(v, m, rs, dt, false); }   // (left turned as he got out: back to the middle)
         // Its lamps, from its Blender file: lit while he drives it in the dark (set when that changes, or when the file has just come)
         if (typeof vglbLampsSet === 'function' && !m.userData.standRide) {
           const lit = riding && isDark, file = vehGlbOf(m);
@@ -2525,7 +2527,7 @@ async function returnVehicleHome(v) {
         // (an articulated rig drives through its place: in straight from behind it, js/lowloader.js LL_RUN_IN,
         // and it is never turned on the spot into it)
         const A = type.articulated, ax = Math.cos(bay.rotY || 0), az = -Math.sin(bay.rotY || 0);
-        const nose = !A && typeof parkNoseIn === 'function' ? parkNoseIn(v, bay) : null;
+        const nose0 = !A && typeof parkNoseIn === 'function' ? parkNoseIn(v, bay) : null, nose = nose0 === null && typeof farmBayTurn === 'function' ? farmBayTurn(v, bay) : nose0;
         const opts = A ? { rotY: bay.rotY, via: { x: bay.x - ax * A.runIn, z: bay.z - az * A.runIn } } : nose === null ? undefined : { rotY: nose };
         // (the e-scooter: ridden to behind its dock and wheeled in from there by hand, js/escooter.js; it was left beside it, or stood behind the post)
         const dock = type.kind === 'scooter' && typeof scooterWheelIn === 'function' && Math.hypot(bay.x - SCOOTER_DOCK.x, bay.z - SCOOTER_DOCK.z) < 0.1;

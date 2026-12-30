@@ -434,7 +434,8 @@ function farm2EggTrayFrame() {
 // In his hands, in a group that tips forward
 function farm2InHands(name, from = null) {
       const item = lifeSize(buildItemModel3D(name, { label: false }), Infinity), tilt = new THREE.Group(), obj = new THREE.Group(); tilt.add(item); obj.add(tilt);
-      Object.assign(obj.userData, { itemName: name, ownSize: true, jobTool: true }); if (!from && typeof keloHandoffFront === 'function' && !(typeof indoorTrip !== 'undefined' && indoorTrip.active)) from = keloHandoffFront(new THREE.Vector3());   // (still on his last step there it was in his arms at once: he stops and takes it up)
+      Object.assign(obj.userData, { itemName: name, ownSize: true, jobTool: true, ownHands: true });   // (ownHands: its step tips it and puts his hands on it. Turned round into one fist as a watering can is elsewhere, it poured on the floor a metre beside the hens' drinker)
+      if (!from && typeof keloHandoffFront === 'function' && !(typeof indoorTrip !== 'undefined' && indoorTrip.active)) from = keloHandoffFront(new THREE.Vector3());   // (still on his last step there it was in his arms at once: he stops and takes it up)
       setCarriedObject(obj, 0, from ? { from } : null);
       return { obj, tilt, item };
     }

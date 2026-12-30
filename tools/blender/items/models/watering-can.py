@@ -16,6 +16,8 @@ cyl(0.018, L, loc=(cx, 0, cz), m=zinc, rot=(0, math.pi / 2 - a, 0), verts=12, r2
 tip = (cx + math.cos(a) * L / 2, cz + math.sin(a) * L / 2)
 cyl(0.014, 0.05, loc=(tip[0] + 0.015, 0, tip[1] + 0.01), m=zinc, rot=(0, math.pi / 2 - a, 0), verts=12, r2=0.035)
 # handle arching over the top, from the back
-torus(0.1, 0.009, loc=(-0.03, 0, 0.26), m=zinc, rot=(math.pi / 2, 0, 0), maj=24, mn=6)
+o = torus(0.1, 0.009, loc=(-0.03, 0, 0.26), m=zinc, rot=(math.pi / 2, 0, 0), maj=24, mn=6)
+apply(o)
+bm = bmesh.new(); bm.from_mesh(o.data); bmesh.ops.delete(bm, geom=[v for v in bm.verts if v.co.z < 0.244], context='VERTS'); bm.to_mesh(o.data); bm.free()   # (an arch: the ring's lower half stood in the open can)
 box((0.02, 0.02, 0.12), loc=(-0.13, 0, 0.18), m=zinc)
 export('watering-can')

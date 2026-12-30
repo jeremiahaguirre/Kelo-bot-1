@@ -319,7 +319,7 @@ function meadowLaSync(on) {
         if (c.mesh.count === n) return;
         c.mesh.count = n;
         c.mesh.computeBoundingSphere();
-        if (n) { if (!c.mesh.parent) scene.add(c.mesh); } else if (c.mesh.parent) c.mesh.parent.remove(c.mesh);
+        if (n) { if (!c.mesh.parent) scene.add(c.mesh); } else if (c.mesh.parent) { c.mesh.parent.remove(c.mesh); if (typeof solidGone === 'function') solidGone(c.mesh); }
       });
       const P = meadowLife.paths;
       if (P) {

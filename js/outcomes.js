@@ -112,6 +112,7 @@ function outcomeSnapshot(key) {
 
 function outcomeLabel(key) {
       const labels = {
+        read: 'reading his book', easycook: 'cooking', easypet: 'time with his pet', easyfriend: 'talking with his friend', easyfire: 'his campfire', easymusic: 'making music',
         skill: 'practising a skill', dig: 'digging', garden: 'tending the garden', project: 'a building project', assembly: 'a big build',
         plant: 'running the plant', shop: 'my shop', print: '3D printing', workshop: 'the Workshop', shopmaker: 'making something I read about',
         gadget: 'a gadget', paint: 'painting', codewish: 'a wish for my world', landscape: 'shaping the valley', stargaze: 'stargazing',

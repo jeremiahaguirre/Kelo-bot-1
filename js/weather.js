@@ -451,13 +451,22 @@ function rainReactionTick() {
       if (typeof laIsAway === 'function' && laIsAway()) return;
       if (!isRaining() || state.isSleeping) return;
       if (state.isBusy || state.isBuilding || state.isPracticing || state.isCollectingMail) return;
-      if (state.knowsRain && Date.now() - lastRainReaction < 240000) return;
+      if (state.knowsRain && (Date.now() - lastRainReaction < 240000 || (typeof pursuitResting === 'function' && pursuitResting('rain')))) return;   // (enjoyed: a pastime like any other, not every eight minutes of his day)
       // Already indoors and dry
       if (state.knowsRain && RAIN_SHELTERS.includes(state.currentLocKey)) return;
       lastRainReaction = Date.now();
       reactToRain();
     }
 
+// The umbrella for a shower: a whole one, not the one for the beach or the patio, and near enough to be fetched off its shelf (or still out). It was in his hand out of
+// the air wherever he stood, torn or not, and shrank away in it again when the shower had been enjoyed
+const RAIN_FETCH_NEAR = 45;
+function rainUmbrellaOwned() { return ownedItemNames().find(n => /umbrella/i.test(n) && !/beach|patio|market|cocktail|toy/i.test(n) && !(typeof isBrokenItem === 'function' && isBrokenItem(n))) || null; }
+function rainUmbrella() {
+      const name = rainUmbrellaOwned();
+      const S = TOWN_LOCATIONS.storehouse;
+      return name && S && Math.hypot(S.x - state.botPos.x, S.z - state.botPos.z) < RAIN_FETCH_NEAR ? name : null;
+    }
 async function reactToRain(originLabel = 'Rain!') {
       if (state.isBusy || state.isBuilding || state.isPracticing || state.isSleeping) return false;
       state.isPracticing = true;
@@ -487,7 +496,7 @@ async function reactToRain(originLabel = 'Rain!') {
         }
         // Enjoy it, or get out of it: calm and well he likes it; tired, jumpy or fed up he heads in
         const likes = state.rainLikes || 0;
-        const umbrella = ownedItemNames().find(n => /umbrella/i.test(n)) || null;
+        const umbrella = rainUmbrella();
         const shelter = !umbrella && (state.calmLevel < 35 || state.health < 30 || Math.random() < 0.45 - likes * 0.08);
         if (shelter) await seekShelterFromRain(firstTime, originLabel);
         else await enjoyTheRain(firstTime, umbrella, originLabel);
@@ -495,7 +504,8 @@ async function reactToRain(originLabel = 'Rain!') {
         renderAllUI();
         return true;
       } finally {
-        if (typeof setCarriedObject === 'function') setCarriedObject(null);
+        // (his umbrella stays in his hand: he takes it back to its shelf, js/storehouse.js putAwayItems)
+        if (typeof setCarriedObject === 'function' && !(typeof jobOwed === 'function' && typeof carriedObject !== 'undefined' && carriedObject && jobOwed(carriedObject.userData.itemName))) setCarriedObject(null);
         state.isPracticing = false;
       }
     }
@@ -517,17 +527,18 @@ async function seekShelterFromRain(firstTime, originLabel) {
       state.rainLikes = Math.max(-3, (state.rainLikes || 0) - 1);
       state.rainShelters = (state.rainShelters || 0) + 1;
       // Twice indoors waiting for it to stop: an umbrella would let him stay out
-      if (state.rainShelters >= 2) addItemRequest('An umbrella', 'tool', 'Spring keeps raining on me. With an umbrella I could stay outside and listen to it.', 'Rain');
+      if (state.rainShelters >= 2 && !rainUmbrellaOwned()) addItemRequest('An umbrella', 'tool', 'Spring keeps raining on me. With an umbrella I could stay outside and listen to it.', 'Rain');
       if (firstTime) state.diaryEntries[0].text += ' I went indoors to wait it out and listened to it on the roof.';
       renderAllUI();
       await new Promise(r => setTimeout(r, 4000));
     }
 
 async function enjoyTheRain(firstTime, umbrella, originLabel) {
+      if (typeof pursuitDone === 'function') pursuitDone('rain');
+      if (umbrella && !(typeof fetchFromStorehouse === 'function' && await fetchFromStorehouse(umbrella))) umbrella = null;   // (off its shelf, by hand)
       state.moodEmoji = umbrella ? '☂️' : '🌦️';
       state.moodTitle = umbrella ? 'Walking in the rain under his umbrella' : 'Standing in the rain';
       state.speechBubble = umbrella ? 'Pitter-patter on my umbrella. I can stay out as long as I like.' : 'Pitter-patter on my shell. I like it! Everything smells new.';
-      if (umbrella && typeof setCarriedObject === 'function' && typeof buildItemModel3D === 'function') setCarriedObject(lifeSize(buildItemModel3D(umbrella, { label: false }), 1.6));
       if (typeof playEmote === 'function') playEmote(umbrella ? 'wave' : 'dance', 3500);
       renderAllUI();
       await new Promise(r => setTimeout(r, 4000));

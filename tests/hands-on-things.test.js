@@ -85,5 +85,5 @@ test('what is over a metre goes home as a parcel, and waits in LA while the Post
   const L = { bag: [{ name: 'Longboard', kind: 'thing', shop: 'Surf', parcel: true }, { name: 'Cap', kind: 'wear' }] }, mail = [], home = []; let room = false;
   const un = new Function('laState', 'postMail', 'laDeliverPurchase', 'state', `${grab(read('latrip.js'), 'laUnpackBag')}return laUnpackBag;`)(() => L, m => room && mail.push(m), it => home.push(it.name), {});
   un(); assert.deepEqual([L.bag.map(b => b.name), home, mail.length], [['Longboard'], ['Cap'], 0]);
-  room = true; un(); assert.deepEqual([L.bag.length, home, mail[0].name, mail[0].full, mail[0].kind], [0, ['Cap'], 'Longboard', true, 'request']);
+  room = true; un(); assert.deepEqual([L.bag.length, home, mail[0].name, mail[0].full, mail[0].kind, mail[0].bought, mail[0].from], [0, ['Cap'], 'Longboard', true, 'request', true, 'Surf']);
 });

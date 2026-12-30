@@ -721,7 +721,7 @@ function pcPourHands() {
     }
 // A watering can as it comes out of the Storehouse (its spout along its own x): in his right fist by its handle from the first, its spout ahead of him
 function pcCanByHandle(obj) {
-      const u = obj.userData; if (u.fist || u.realModelPending || !/watering can/i.test(u.itemName || '')) return;
+      const u = obj.userData; if (u.fist || u.ownHands || u.realModelPending || !/watering can/i.test(u.itemName || '')) return;
       const p = obj.position.clone(), q = obj.quaternion.clone(), parent = obj.parent; if (parent) parent.remove(obj); obj.position.set(0, 0, 0); obj.quaternion.identity(); obj.updateMatrixWorld(true);
       const b = new THREE.Box3().setFromObject(obj), k = obj.scale.x || 1, m = (b.max.x - b.min.x) / PC_CAN.long / k; obj.position.copy(p); obj.quaternion.copy(q); if (parent) parent.add(obj); obj.updateMatrixWorld(true);
       if (b.isEmpty() || b.max.x - b.min.x < 1.4 * (b.max.z - b.min.z)) return;

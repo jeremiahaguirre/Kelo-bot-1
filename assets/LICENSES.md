@@ -330,6 +330,8 @@ at real sizes, with plain PBR colours and no textures. Original work for this pr
 | `items/pier-lure.glb` | 10 KB | `pier-lure.py` | CC0 1.0 (original work) | pier lure souvenir (LA) |
 | `items/fedora.glb` | 9 KB | `fedora.py` | CC0 1.0 (original work) | fedora and brimmed hats (LA) |
 | `items/sun-visor.glb` | 5 KB | `sun-visor.py` | CC0 1.0 (original work) | sun visor (LA) |
+| `items/neck-scarf.glb` | 30 KB | `neck-scarf.py` | CC0 1.0 (original work) | costume scarf and bandana, folded |
+| `items/neck-scarf-worn.glb` | 54 KB | `neck-scarf.py` | CC0 1.0 (original work) | the same round his neck |
 | `items/scarf.glb` | 9 KB | `scarf.py` | CC0 1.0 (original work) | scarves |
 | `items/headphones.glb` | 17 KB | `headphones.py` | CC0 1.0 (original work) | headphones, headset (LA) |
 | `items/smartwatch.glb` | 9 KB | `smartwatch.py` | CC0 1.0 (original work) | smartwatch, watches (LA) |

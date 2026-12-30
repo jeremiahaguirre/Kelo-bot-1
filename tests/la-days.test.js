@@ -65,3 +65,27 @@ it('every street light reaches out over its road, and Sunset Boulevard has its o
     return { n: W.lampSpots.length, bad, sun: sun.length, len: Math.hypot(b.x - a.x, b.z - a.z), gap: Math.min(...sun.map(p => Math.min(...W.palmSpots.map(q => Math.hypot(p.x - q.x, p.z - q.z))))) };`);
   assert.ok(r.n > 20, JSON.stringify(r)); assert.equal(r.bad, 0, JSON.stringify(r)); assert.ok(r.sun >= r.len / 45, JSON.stringify(r)); assert.ok(r.gap > 3, JSON.stringify(r));
 });
+describe('the studio rooms: notice, scarf, roof (BUG-740)', () => {
+  const read = f => fs.readFileSync(path.join(__dirname, '..', 'js', f + '.js'), 'utf8'), cut = (s, a) => { const i = s.indexOf(a); assert.ok(i >= 0, a); return s.slice(i, s.indexOf('\n    }\n', i) + 6); };
+  it('a roof taken off for the lens still throws its shadow, and is no wall or thing of its own', async () => {
+    const THREE = await import('three'), src = read('lashops'), show = src.match(/^function laShellShow.*$/m)[0];
+    const { laShellShow } = new Function('THREE', 'LA_LAYER', `${cut(src, 'function laShellShade(o)')}\n${show}\nreturn { laShellShow };`)(THREE, 3);
+    const g = new THREE.Group(), roof = new THREE.Group(), lid = new THREE.Mesh(new THREE.BoxGeometry(10, 0.4, 8), new THREE.MeshStandardMaterial()), glass = new THREE.Mesh(new THREE.BoxGeometry(2, 2, 2), new THREE.MeshStandardMaterial({ transparent: true, opacity: 0.3 }));
+    g.position.set(50, 0, 20); g.rotation.y = 1; lid.position.y = 6; glass.position.y = 20; roof.add(lid, glass); g.add(roof);
+    const r = { roof }, casts = () => { const out = []; g.traverseVisible(o => { if (o.isMesh && o.castShadow) out.push(o); }); return out; };
+    laShellShow(r, true); assert.equal(g.children.length, 1, 'nothing made while it is on');
+    laShellShow(r, false); assert.equal(roof.visible, false); assert.equal(roof.userData.solidKept, true);
+    const [s] = casts(); assert.ok(s && !s.material.colorWrite && !s.material.depthWrite && s.layers.isEnabled(3), 'an unseen one throws the shadow');
+    s.geometry.computeBoundingBox(); assert.deepEqual(s.geometry.boundingBox.max.toArray().map(v => +v.toFixed(3)), [5, 6.2, 4]);
+    const hits = []; s.raycast(null, hits); assert.equal(hits.length, 0); assert.equal(s.userData.keloStandIn, true);
+    laShellShow(r, true); assert.equal(casts().length, 0); laShellShow(r, false); assert.equal(casts().length, 1); assert.equal(g.children.length, 2, 'one, made once');
+  });
+  it('the scarf is soft cotton: a band that hangs over both hands, and a ring round his neck', () => {
+    const size = n => { const f = fs.readFileSync(path.join(__dirname, '..', 'assets/models/items', n)), j = JSON.parse(f.toString('utf8', 20, 20 + f.readUInt32LE(12))), A = j.meshes.flatMap(m => m.primitives.map(p => j.accessors[p.attributes.POSITION])); return [0, 1, 2].map(k => [Math.min(...A.map(a => a.min[k])), Math.max(...A.map(a => a.max[k]))]); };
+    const b = size('neck-scarf.glb'), w = size('neck-scarf-worn.glb'), len = b[0][1] - b[0][0];
+    assert.ok(len * 1.6 > 0.72 && len * 1.6 < 1, 'long enough for both hands, no longer than its place on the shelf: ' + len); assert.ok(b[1][0] >= -1e-6 && b[1][1] < 0.02, 'flat on the shelf');
+    assert.ok(w[0][1] * 1.6 > 0.22 && w[0][1] * 1.6 < 0.27, 'round his neck'); assert.ok(w[2][1] > -w[2][0], 'the knot in front');
+    const s = read('lashops'); assert.match(cut(s, 'function laNeckScarf'), /surfaceMaterial\('cotton'/); assert.match(read('lastudio'), /laNeckScarf\(w, true\)/);
+  });
+  it('a casting notice has a back', () => assert.match(cut(read('lastudio'), 'function laOfficeProps(oi, ow)'), /new THREE\.Mesh\(n\.geometry, paper\)/));
+});

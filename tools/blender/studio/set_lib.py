@@ -3,7 +3,7 @@ colours at the corners, so that a whole set is five meshes. Metres, y up, +z to 
 import math, os, bpy, bmesh
 from mathutils import Matrix, Vector
 
-CLASSES = {'matte': (0.86, 0.0), 'satin': (0.42, 0.0), 'metal': (0.3, 0.9), 'glass': (0.08, 0.0), 'glow': (0.6, 0.0)}
+CLASSES = {'matte': (0.86, 0.0), 'satin': (0.42, 0.0), 'metal': (0.3, 0.9), 'glass': (0.08, 0.0), 'glow': (0.6, 0.0), 'baked': (1.0, 0.0), 'red': (0.5, 0.0), 'lit': (0.6, 0.0), 'soft': (0.6, 0.0)}
 
 
 def lin(c):
@@ -18,6 +18,17 @@ class Set:
     """parts: name -> class -> (verts, faces, colours, smooth). A part of its own is what he takes in his hand"""
     def __init__(self):
         self.parts, self.now, self.stack = {}, 'Set', [Matrix.Identity(4)]
+        # the light painted on what is far off (class 'baked'): lamps [(x, y, z, strength, reach, looks down)], what is left without them
+        self.lamps, self.rest = [], 0.2
+
+    def shone(self, p, n):
+        """how much of its colour a point shows under the lamps"""
+        t = self.rest * (1 + 0.25 * n.y)
+        for x, y, z, k, far, down in self.lamps:
+            d = Vector((x - p.x, y - p.y, z - p.z)); L = max(d.length, 0.3); c = max(0.0, (d @ n) / L * 0.8 + 0.2)
+            if down: c *= max(0.0, d.y / L) ** 0.6
+            t += k * c / (1 + (L / far) ** 2)
+        return min(t, 1.15)
 
     def part(self, name): self.now = name
     def push(self, x=0, y=0, z=0, ry=0, rx=0, rz=0): self.stack.append(self.stack[-1] @ Matrix.Translation((x, y, z)) @ Matrix.Rotation(ry, 4, 'Y') @ Matrix.Rotation(rx, 4, 'X') @ Matrix.Rotation(rz, 4, 'Z'))
@@ -28,7 +39,7 @@ class Set:
         n, M = len(V), self.stack[-1]
         V += [M @ Vector(v) for v in vs]; F += [[n + i for i in f] for f in fs]
         cs = c if isinstance(c, list) else [c] * len(fs)
-        C += [lin(q) for q in cs]; S += [smooth] * len(fs)
+        C += [q if callable(q) else lin(q) for q in cs]; S += [smooth] * len(fs)
 
     def box(self, x, y, z, w, h, d, c, k='matte', ry=0, rx=0, rz=0, b=0.0):
         """middle x, z; y is its foot"""
@@ -109,9 +120,12 @@ class Set:
             for k, (V, F, C, S) in cl.items():
                 me = bpy.data.meshes.new(f'{pn}_{k}'); me.from_pydata([(v[0], -v[2], v[1]) for v in V], [], F); me.update()
                 a = me.color_attributes.new('Col', 'BYTE_COLOR', 'CORNER')
-                for p, c, s in zip(me.polygons, C, S):
-                    p.use_smooth = s
-                    for li in p.loop_indices: a.data[li].color = (*c, 1)
+                for p, c0, s in zip(me.polygons, C, S):
+                    p.use_smooth = s; c = c0
+                    for li in p.loop_indices:
+                        if callable(c0): w = me.vertices[me.loops[li].vertex_index].co; c = c0(w.x, w.z, -w.y)   # (a colour of its own at every corner)
+                        if k == 'baked': w = me.vertices[me.loops[li].vertex_index].co; t = self.shone(Vector((w.x, w.z, -w.y)), Vector((p.normal.x, p.normal.z, -p.normal.y))); a.data[li].color = (*[min(1.0, q * t) for q in c], 1)
+                        else: a.data[li].color = (*c, 1)
                 if k not in mats:
                     m = bpy.data.materials.new('set_' + k); m.use_nodes = True; n = m.node_tree.nodes; b = n['Principled BSDF']; r, me9 = CLASSES[k]
                     b.inputs['Roughness'].default_value, b.inputs['Metallic'].default_value = r, me9

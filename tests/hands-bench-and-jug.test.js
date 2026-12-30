@@ -35,7 +35,7 @@ test('the tow chain is a chain, in his hands and hooked on', () => {
 test('a full crate set down where the emptied one still stood is full again', () => assert.match(read('js/cratepad.js'), /else if \(want\) \{\s*poCrateGroup\.userData\.emptied = false;/));
 test('a bag of lemons is not a basket of apples', () => { assert.match(read('js/itemmodels.js'), /\/lemon\|lime\/\.test\(lower\) \? 'citrus'/); assert.match(read('js/everydaymodels.js'), /kind === 'citrus' \|\| kind === 'pear' \|\| kind === 'root'/); });
 test('walking with something between his palms: the targets are taken from where he is in this very frame, in his own frame', () => {
-  const src = cut(read('js/kelo-handoff.js'), 'function keloHandoffReach()'), mk = (on, w) => { const g = new THREE.Group(), l = new THREE.Vector3(9, 9, 9), r = new THREE.Vector3(9, 9, 9), R = { l, r, w }; g.position.set(5, 0, 0);
+  const src = read('js/kelo-handoff.js').match(/const keloKeepPoint = .*\n/)[0] + cut(read('js/kelo-handoff.js'), 'function keloHandoffReach()'), mk = (on, w) => { const g = new THREE.Group(), l = new THREE.Vector3(9, 9, 9), r = new THREE.Vector3(9, 9, 9), R = { l, r, w }; g.position.set(5, 0, 0);
     const H = { keep: { on, l: new THREE.Vector3(-0.2, 1, 0.4), r: new THREE.Vector3(0.2, 1, 0.4) } }; new Function('keloHand', '_hoReach', '_hoL', '_hoR', 'keloGroup', src + 'return keloHandoffReach();')(H, R, l, r, g); return l; };
   assert.ok(mk(true, 1).distanceTo(new THREE.Vector3(4.8, 1, 0.4)) < 1e-9); assert.equal(mk(false, 1).x, 9); assert.match(read('js/kelo-ik.js'), /mode === 'handoff' && state\.isWalking/);
 });

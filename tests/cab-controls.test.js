@@ -49,6 +49,16 @@ describe('the steering wheel and his hands (js/cabcontrols.js)', () => {
     run(40, () => { rs.speed = 2; }); assert.ok(tip(C.travel_L).x > 0.15 && tip(C.travel_R).x > 0.15, 'both travel levers forward as it goes forward');
     delete ctx.keloCabOf;
   });
+  it('on the forklift one hand is on the lever that works the mast, the other goes round with the wheel (BUG-760)', () => {
+    const holder = (x, y, z) => { const o = new THREE.Object3D(); o.position.set(x, y, z); o.userData.restQuaternion = o.quaternion.clone(); return o; }, on = (o, x, y, z) => { const g = new THREE.Object3D(); g.position.set(x, y, z); o.add(g); return g; }, m = new THREE.Object3D(), at = o => o.getWorldPosition(new THREE.Vector3());
+    const C = { steering: holder(0.07, 1.46, 0), lift: holder(0.31, 1.15, 0.17), tilt: holder(0.31, 1.15, 0.22) }; Object.values(C).forEach(o => m.add(o)); m.userData.carriage = new THREE.Object3D(); m.userData.mast = new THREE.Object3D();
+    const cab = { model: { userData: { controls: C } }, mast: { lift: on(C.lift, -0.14, 0.15, 0.02), tilt: on(C.tilt, -0.14, 0.15, 0.02) }, hand: { l: on(C.lift, -0.14, 0.15, 0.02), r: on(C.steering, 0, 0.08, -0.14) } }; ctx.keloCabOf = () => cab;
+    const rs = { steering: [], steer: 0, speed: 0 }, run = (n, f) => { for (let i = 0; i < n; i++) { f(i); X.cabControlsFrame({}, m, rs, 1 / 60, true); m.updateMatrixWorld(true); } };
+    run(40, () => { m.userData.carriage.position.y += 0.28 / 60; }); assert.ok(at(cab.hand.l).distanceTo(at(cab.mast.lift)) < 1e-6, 'on the lift lever'); assert.ok(C.lift.quaternion.angleTo(C.lift.userData.restQuaternion) > 0.15, 'and pulls it');
+    let was = at(cab.hand.l), most = 0; run(40, () => { m.userData.mast.rotation.z += 0.11 / 60; const p = at(cab.hand.l); most = Math.max(most, p.distanceTo(was)); was = p; }); assert.ok(at(cab.hand.l).distanceTo(at(cab.mast.tilt)) < 1e-6, 'over to the tilt lever'); assert.ok(most < 0.02, 'no jump: ' + most);
+    const r0 = at(cab.hand.r); run(60, () => { rs.steer = 0.4; }); assert.ok(at(cab.hand.r).distanceTo(r0) > 0.1 && Math.abs(at(cab.hand.r).distanceTo(at(C.steering)) - r0.distanceTo(at(C.steering))) < 1e-6, 'round with the rim');
+    delete ctx.keloCabOf;
+  });
   it('his hands\' own places are at 9 and 3, and none goes up to the rim\'s top (he leaned into the wheel for it)', () => {
     const W = X.CAB_WHEEL, top = 60 * Math.PI / 180 + W.down;   // (the files' marks are 60 degrees from the top)
     for (const s of ['l', 'r']) drive(1 / 60, S => { const up = s === 'l' ? S.l.a : -S.r.a; assert.ok(top - up > 0.85, `${s} ${(top - up).toFixed(2)} rad from the top`); });

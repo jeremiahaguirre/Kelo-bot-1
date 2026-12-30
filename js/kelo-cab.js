@@ -363,6 +363,8 @@ function keloCabOf(m) {
         // at the same spot; hung on the body, his hand stayed put while the joystick moved)
         const own = n => { for (const k in ctl) if (A[k + '_grip'] && A[k + '_grip'].distanceTo(A[n]) < 0.02) return ctl[k]; return null; };
         C.hand.l = hang('grip_R', wh || own('grip_R')); C.hand.r = hang('grip_L', wh || own('grip_L'));
+        // (a forklift: his right hand on the lever of the mast, his left one on the wheel, driving and lifting, as its drivers sit: js/cabcontrols.js cabMastHand)
+        if (ctl.lift && ctl.tilt && A.lift_grip && A.tilt_grip) { C.mast = { lift: hang('lift_grip', ctl.lift), tilt: hang('tilt_grip', ctl.tilt) }; C.hand.l = new THREE.Object3D(); C.hand.l.name = 'keloCab:mastHand'; C.hand.l.position.copy(C.mast.lift.position); ctl.lift.add(C.hand.l); }
       }
       else if (A.joy_L_grip && A.joy_R_grip) { C.hand.l = hang('joy_R_grip', ctl.joy_R); C.hand.r = hang('joy_L_grip', ctl.joy_L); }
       else if (A.cyclic_grip || A.collective_grip) { C.hand.l = hang('cyclic_grip', ctl.cyclic); C.hand.r = hang('collective_grip', ctl.collective); }

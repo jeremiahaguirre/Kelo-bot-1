@@ -939,8 +939,8 @@ function laShowRoomOf(shop, inside) {
 // wide, the box round him 48 to 92: beyond it nothing throws a shadow, and the sun lay in slanted patches on the walls under a closed roof
 function laShadowRoom() {
       const s = typeof laTrip !== 'undefined' && laTrip.phase === 'la' ? laTrip.room : null, g = s && (s.g || s.frame);
-      if (!g || !(laWorld && laWorld.roofs || []).some(r => r.group === g && r.D)) return null;
-      const R = s.sunBox || (s.sunBox = (() => { const b = s.camBox || (s.camBox = new THREE.Box3().setFromObject(g)), c = b.getCenter(new THREE.Vector3()), v = b.getSize(new THREE.Vector3()); return { x: c.x, z: c.z, r: Math.min(90, Math.ceil((Math.hypot(v.x, v.z) / 2 + 4) / 6) * 6) }; })());
+      if (!g || !(s.sunAt || (laWorld && laWorld.roofs || []).some(r => r.group === g && r.D))) return null;   // (sunAt: the room's own box, where its group is a whole lot: Pacific Motors)
+      const R = s.sunBox || (s.sunBox = (() => { const b = s.sunAt || s.camBox || (s.camBox = new THREE.Box3().setFromObject(g)), c = b.getCenter(new THREE.Vector3()), v = b.getSize(new THREE.Vector3()); return { x: c.x, z: c.z, r: Math.min(90, Math.ceil((Math.hypot(v.x, v.z) / 2 + 4) / 6) * 6) }; })());
       return R;
     }
 

@@ -1,3 +1,20 @@
+# fix/la-days3 (LA days #3), from fix/la-days2 b57c6b23 with trial/update4c ba08cdd27. No pull request, no AI lines
+Sheet: la-days3/sheet-3.jpg. Scenes in la-days3 (run.sh finds the older ones too): round.js (every place looked round at given hours), office.js, sunspot.js and spot.js (what draws a spot of light: one thing off at a time), makeup.js (SHOOT: the cereal advert), motors.js, motorsin.js.
+| point | cause and cure |
+|---|---|
+| 1 strings of lamps (cafe, stalls, beach shops, pier) | bulbs 9 cm across at 3.2, and LA's glow spread wide: 4 cm, 2.4, on a cable they had not; LA_GLOW closer for every lamp (js/lalook.js). Arcade's neon, Star Lane's bulbs, the wheel's rims down |
+| 1 light without a lamp | the night photo that everything mirrors has street lamps of its own: green-yellow balls in the cafe's and arcade's glass. envNightTop (js/realism.js), in LA only. No fireflies in LA |
+| 1 lift's floor | the lamp mirrored in bare polished steel: a carpet (js/ladowntown.js) |
+| 1 office tower | not a lamp and not the sun: the sun in the sky's picture, mirrored in the marble under a closed ceiling. Every room's floor (air < 1) mirrors no more than its even light (js/floors.js), at home too |
+| 2 shelf board in Costume & Make-up | a furnished room is one mesh a surface and was not there for the camera: told apart into its pieces while it loads (js/fadelots.js fcamLotsPieces); a long shelf board is a thing of its own (fcamLotBar) |
+| 2 dark wall at "Sunny Crunch" | the stage's front wall as he went out by its door: he turned on the sill. In line with the door 3 u before it now; the jump of 7.8 u there is gone too (js/lastudio.js) |
+| 3 bank's front | LA studio #7's laBounceLit (fix/la-studio2) is the cure: 48 -> 103 of 255 in a scratch build. NOT in this branch. To add when fix/la-studio2 is in, js/ladowntown.js laBuildBank after stone = ...: `stone.userData.laNoShare = true; laBounceLit(stone);` |
+| 4 Pacific Motors | the sun lay on its floor under the closed roof: the shadow box now covers the showroom (sunAt, js/lamotors.js, laShadowRoom) |
+| 4 bandana, notice | the bandana is right; the notice is printed on his side, right way up. After the chair it hung in one fist beside his other hand, and between his hands on it: stays between his palms now (js/animations.js inFist, js/kelo-handoff.js keep on the seat) |
+GATES: affected tests from ba08cdd27 179 of 179 files; both builds; smoke 174 models, 0 page errors, 0 local 4xx. Live's save (1a6cc938, made in Pacific Surf) loads as on the build without these changes: $297 (the $24 he paid there is in the book), by train, on to the office tower, 0 page errors.
+FRAMES 22:00 High against the build without these changes, both orders, 4 runs: beach +0.40 % (standard error 0.90), street +0.85 % (0.56): no difference shown. Medium and Low, rooms and day not timed.
+For the join with fix/la-studio2: js/lastudiolot.js laStudioRoomIn: keep keloStandIn only where !o.geometry.userData.lotAt, and fcamLotsPieced(body) after laOnLayers(g); LA_FLOORS_USED: 'soil' and 'carpettile'.
+
 # fix/la-days2 (LA days #2, stopped at READY 1; go on as LA days #3), from trial/update4c e2d81eb + fix/la-studio d027969f. No pull request, no AI lines
 Pictures: la-days2/bug740.jpg, sheet-2.jpg. Scenes in la-days2 (run.sh finds la-days too, and ../la-check/<scene>): dayown.js (whole day, no ban), jobclose.js, shade.js, wall.js, nightspots.js, carry.js, ball.js (what lies under a spot of the picture), rooms.js.
 | point | state |

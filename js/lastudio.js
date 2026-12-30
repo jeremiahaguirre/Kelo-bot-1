@@ -341,8 +341,10 @@ function laFetchStudioGlb(file) {
       }
       rec.promise = new Promise(resolve => {
         laStudioGlbLoader.load('assets/models/studio/' + file, gltf => {
-          rec.scene = gltf.scene;
-          resolve(rec.scene);
+          // (a furnished room: its things told apart for the Follow camera first, a few thousandths of a second at a time, js/fadelots.js)
+          const steps = /^room-/.test(file) && typeof fcamLotsPieces === 'function' ? fcamLotsPieces(gltf.scene) : null;
+          const go = () => { const end = performance.now() + 4; let r = { done: !steps }; try { while (!r.done && performance.now() < end) r = steps.next(); } catch (e) { console.warn('LA room in pieces', e); r = { done: true }; } if (!r.done) { setTimeout(go, 0); return; } rec.scene = gltf.scene; resolve(rec.scene); };
+          go();
         }, undefined, () => {
           rec.failed = true;
           resolve(null);
@@ -2481,8 +2483,9 @@ async function laShootStage(W, role) {
         if (st.hall) { st.camGoal = st.cams[0].userData.baseZ; st.boomGoal = 0; }
         else { if (st.cams[0] && st.cams[0].userData.baseZ !== undefined) st.cams[0].position.z = st.cams[0].userData.baseZ; if (st.boom && st.boom.userData.arm) st.boom.userData.arm.rotation.y = 0; }
         indoorTrip.pose = null;
+        // (in line with the door well before it: he turned on its sill, and the lens, still beside him, looked at the wall next to it, BUG-754)
         if (!laTrip.abort) {
-          try { await laWalkLocal([S(3.0, -6.5), S(7.0, -2.0), S(7.0, 1.8, LA_CURB)]); } catch (e) {}
+          try { await laWalkLocal([S(3.0, -6.5), S(6.6, -6.2), S(7.0, -5.0), S(7.0, -2.0), S(7.0, 1.8, LA_CURB)]); } catch (e) {}
         }
         laHallGone(st); st.film = null; st.camGoal = st.boomGoal = undefined;
         if (set.parent) set.parent.remove(set);

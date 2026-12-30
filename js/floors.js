@@ -133,7 +133,7 @@ function floorShader(sh) {
       sh.fragmentShader = sh.fragmentShader.replace('#include <map_fragment>', FLOOR_FRAG_MAP)
         .replace('#include <color_fragment>', '#include <color_fragment>\n\t#ifdef KELO_FLOOR_SNOW\n\tdiffuseColor.rgb = mix( diffuseColor.rgb, vec3( 0.8, 0.85, 0.91 ), floorDrift );\n\t#endif') // (over the road's own colours)
         .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\n\troughnessFactor = floorR;')
-        .replace('#include <normal_fragment_maps>', FLOOR_FRAG_NORMAL).replace('#include <lights_fragment_maps>', '#include <lights_fragment_maps>\n\tradiance *= floorWear.z;\n\tiblIrradiance = mix( vec3( dot( iblIrradiance, vec3( 0.3, 0.59, 0.11 ) ) ), iblIrradiance, floorWear.z );')
+        .replace('#include <normal_fragment_maps>', FLOOR_FRAG_NORMAL).replace('#include <lights_fragment_maps>', '#include <lights_fragment_maps>\n\tradiance *= floorWear.z;\n\tif ( floorWear.z < 1.0 ) radiance *= min( 1.0, 1.2 * floorWear.z * dot( iblIrradiance, vec3( 0.3, 0.59, 0.11 ) ) * RECIPROCAL_PI / max( dot( radiance, vec3( 0.3, 0.59, 0.11 ) ), 1e-4 ) );   // (under a ceiling: never the sun in the picture of the sky, BUG-754)\n\tiblIrradiance = mix( vec3( dot( iblIrradiance, vec3( 0.3, 0.59, 0.11 ) ) ), iblIrradiance, floorWear.z );')
         .replace('#include <lights_fragment_end>', '#include <lights_fragment_end>\n\treflectedLight.directSpecular *= floorWear.z < 1.0 ? 0.3 * floorWear.z * floorWear.z : 1.0;') // (a room's one lamp stands for a whole ceiling of panels: no burnt spot under it)
         .replace('#include <common>', '#include <common>\n' + FLOOR_FRAG_HEAD);
     }

@@ -308,6 +308,7 @@ Audit (get_session usage, 2026-12-15): almost all cost is cache reads, the whole
 ## 5. Current status
 
 - 2026-12-28 UPDATE 4: Jeremiah approved the look of the rock drill and the quarry shift and of the new blast dust ("Yes" to both; not going live).
+- 2026-12-30 09:20 UTC fix/hands-mind8 27a47bb7f NOT READY (seat of the bench, MIG nozzle 0.2 to 3.1 cm from the crack, gloves in the garage hall, crate and farm order by hand; 124 affected files, builds, smoke; 20 cards, squash, parcel, tow chain, corn dog, T-shirt, saves, frame times left): Hands #10 STARTED on the same branch, READY 1 before the cards.
 - 2026-12-30 09:00 UTC fix/la-studio 37cc4d56: coffee house, western street, picture palace built, sheet .claude/handoffs/la-studio/sheet-backlot.jpg with Jeremiah (question: do all ten film sets look right; answer: "Yes, all ten film sets look right", the look only). NOT READY; next the checks, then costume, casting, BUG-730.
 - 2026-12-30 08:55 UTC LIVE: a tree's crown the camera looks through gives way (8d06b9e6e, Jeremiah: "Put the tree branch cure live"; full test 4925 pass, 0 fail, 6 skipped). LIVE GAME CODE is now 8d06b9e6e. No truck was driven through a tree on that exact build.
 - 2026-12-30 08:50 UTC fix/camera-out4 26af35afa READY 1 (BUG-724, the pumping: seen swings at home 60 to 28 and 54 to 34, LA about as live; 430 of 430 files, builds, smoke, six saves; the 25 vehicles 5.6 s bad in, 7.5 out, before 5.2 and 7.5), goes to join #16. Next there: the sheet, BUG-729.

@@ -1133,6 +1133,14 @@ function asrsTransitModel(site, builder) {
       return holder;
     }
 
+// How he stands at the belt's end: bent to what lies on it; upright before what stands on it as high as his chest (null). Bent over it, his head was up to
+// 15 cm in a sack of fertilizer, planks and a shovel
+const ASRS_TALL = 1.5;   // (units over his floor)
+function asrsBeltPose(at, obj) {
+      const b = obj && new THREE.Box3().setFromObject(obj), h = at.y - indoorTrip.pos.y;
+      return b && !b.isEmpty() && h + b.max.y - b.min.y > ASRS_TALL ? null : () => reachPose(h, Math.max(0.45, Math.min(0.95, Math.hypot(at.x - indoorTrip.pos.x, at.z - indoorTrip.pos.z))));   // (out to where it lies: a ball came to his hand over the last 13 cm)
+    }
+
 // Animate a value from a to b over ms using smoothstep easing
 async function asrsAnimate(ms, fn) {
       const ran = keloClock();
@@ -1260,7 +1268,7 @@ async function asrsTakeJob(site, job, cur) {
       setAsrsActiveOrder('take', itemLabel, bay, 'arrived', pickupW);
       tripMood(`${itemLabel} arrived at pickup!`, `${itemLabel} arrived on the conveyor!`);
       tripFace(pickupW);
-      indoorTrip.pose = () => reachPose(pickupW.y - indoorTrip.pos.y, 0.45);
+      indoorTrip.pose = asrsBeltPose(pickupW, itemObj);
       const pickupReach = () => pickupW;
       if (typeof setKeloReach === 'function') setKeloReach(pickupReach);
       await tripPause(300);
@@ -1351,7 +1359,7 @@ async function asrsPlaceJob(site, job, cur, checkedIn) {
       tripFace(intakeW);
       let transitObj = onBelt;
       if (!onBelt) {
-      indoorTrip.pose = () => reachPose(intakeW.y - indoorTrip.pos.y, 0.45);
+      indoorTrip.pose = asrsBeltPose(intakeW, carriedObject);
       const intakeReach = () => intakeW;
       // (what he holds between his hands goes down with them, js/kelo-handoff.js: they do not leave it for the belt ahead of it)
       if (typeof setKeloReach === 'function' && !carriedObject) setKeloReach(intakeReach);

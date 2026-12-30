@@ -308,6 +308,7 @@ Audit (get_session usage, 2026-12-15): almost all cost is cache reads, the whole
 ## 5. Current status
 
 - 2026-12-28 UPDATE 4: Jeremiah approved the look of the rock drill and the quarry shift and of the new blast dust ("Yes" to both; not going live).
+- 2026-12-30 21:00 UTC fix/daily-life2 ca5edf551 READY (Daily life #5, BUG-749). Join order on trial/update4c: la-days3 931f2b35a, hands-mind10 fce4b214, daily-life2 ca5edf551, driving-last5 2ca2cb4f. Daily life #6 STARTED (fix/daily-life3).
 - 2026-12-30 20:55 UTC fix/driving-last5 2ca2cb4f READY 1 (BUG-753 cured, Kuber to the station), named to Join #17 after hands-mind10. Find a way #6 STARTED (fix/driving-last6): BUG-757 (new, broken tracked machine), farm day beside live, five vehicles, BUG-745. Next free number BUG-758.
 - 2026-12-30 20:50 UTC Join #17, long stands (over 40 s without a step) on trial 954b64e5e, one play each: seed 7, 7:00 to 13:00: 28 stands, 51 min, mostly work or a look; standing free 268 s by the lake, 43, 36 and 32 s elsewhere. Farm seed 23 (stopped at 11:13): 18 stands, 36 min, mostly work. No way shut, 0 let through, 0 page errors; not set beside live. Daily life #5 has the list. Now fix/la-days3 931f2b35a, then fix/hands-mind10 fce4b214 (Join #18 takes over after la-days3).
 - 2026-12-30 20:40 UTC LA station #5 handed over fix/la-station 35f753fa (looks and checks done; hall 5 to 7 % slower, waits for fix/smooth-play5 and a new measurement). LA studio #8 STARTED. Next free slots: LA station #6, LA surfaces #6.

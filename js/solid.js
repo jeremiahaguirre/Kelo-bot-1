@@ -34,16 +34,23 @@ const solid = { recs: new Map(), grid: new Map(), scan: null, pass: 0, at: null,
 // --- The index -----------------------------------------------------------------------------------
 // (asked of every thing in every round: the answer is kept while its material, name and shape stay the same)
 const solidSaid = new WeakMap();
+// What a thing is made of, not how it looks at the moment: the see-through copy the follow camera puts on a wall it looks past (js/followcam.js)
+// and the Workshop's faded front leave no depth, as mist does. As long as the copy was on it the wall was in no
+// list, and he went through the computer shop's cladding, waiting beside it, and stood shut in there all morning (BUG-734)
+function solidOwnMat(o) {
+      const f = typeof fcamFades !== 'undefined' && fcamFades.get(o), own = f && o.material === f.copy ? f.own : o.material, m = Array.isArray(own) ? own[0] : own;   // (a faded lot: its own material is the first)
+      return m && m.userData && m.userData.wsBase ? Object.assign(Object.create(m), m.userData.wsBase) : m;
+    }
 function solidThing(o) {
       const S = solidSaid.get(o), u = o.userData, p = o.parent;
-      if (S && S.mat === o.material && S.name === o.name && S.geo === o.geometry && S.up === p && S.see === (o.material && o.material.visible) && S.model === u.natureModel && S.pass === u.solidPass) return S.yes;
+      if (S && S.worn === o.material && S.name === o.name && S.geo === o.geometry && S.up === p && S.see === (o.material && o.material.visible) && S.model === u.natureModel && S.pass === u.solidPass) return S.yes;
       const yes = solidThingLook(o);
-      solidSaid.set(o, { mat: o.material, name: o.name, geo: o.geometry, up: p, see: o.material && o.material.visible, model: u.natureModel, pass: u.solidPass, yes });
+      solidSaid.set(o, { worn: o.material, name: o.name, geo: o.geometry, up: p, see: o.material && o.material.visible, model: u.natureModel, pass: u.solidPass, yes });
       return yes;
     }
 function solidThingLook(o) {
       if (!o.isMesh || o.isSkinnedMesh || o.isBatchedMesh || !o.geometry || !o.geometry.attributes || !o.geometry.attributes.position) return false;
-      const m = Array.isArray(o.material) ? o.material[0] : o.material;
+      const m = solidOwnMat(o);
       if (!m || m.visible === false || m.blending === THREE.AdditiveBlending || solidPaint(m) || solidMist(m, o.geometry) || m.side === THREE.BackSide || SOLID_AIR.test(solidWords(o.name || ''))) return false;
       if (m.userData && (m.userData.seasonal || m.userData.solidPass)) return false;   // (a tree's crown: twigs and needles give way, its trunk does not)
       if (o.userData.gravity !== undefined && o.userData.life !== undefined) return false;   // (drops and splinters in the air)

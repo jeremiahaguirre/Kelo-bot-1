@@ -211,6 +211,17 @@ async function wayPlan(plan, what) {
         await tripPause(WAY.AGAIN_MS);
       }
     }
+// Is this place on the floor he is on at all? Within the box round the spots of its room (the shop, the wing, the hangar, the bay), which end just before
+// the walls. A walk inside that is sent anywhere else is told at once, and he stays where he is: sent to 0,0 of the map he set off from the Workshop's
+// floor through the hangar's door and across the valley (BUG-734)
+const WAY_FLOOR = 1;
+function wayOnFloor(site, to) {
+      if (!site || !site.nodes || !site.nodes.length || !site.group) return true;
+      const rooms = {}, m = WAY_FLOOR / (siteScale(site) || 1);
+      for (const n of site.nodes) { const k = n.hangar ? 'hangar' : n.bay ? 'bay' : n.wing ? 'wing' : 'room', b = rooms[k] || (rooms[k] = [n.x, n.x, n.z, n.z]); if (n.x < b[0]) b[0] = n.x; if (n.x > b[1]) b[1] = n.x; if (n.z < b[2]) b[2] = n.z; if (n.z > b[3]) b[3] = n.z; }
+      return Object.values(rooms).some(b => to.x >= b[0] - m && to.x <= b[1] + m && to.z >= b[2] - m && to.z <= b[3] + m);
+    }
+function wayFloorAsk(site, to) { if (wayOnFloor(site, to)) return; console.warn(`${site.name || site.key}: ${(+to.x).toFixed(1)}, ${(+to.z).toFixed(1)} is not on this floor, he does not walk there`); throw waySolidError('not a place on this floor'); }
 // The ways there are, best first: fn(way) walks one, and is told at once when it is shut. All shut: from the first again, a little later
 async function wayTry(ways, fn) {
       const H = { title: '', card: '' };

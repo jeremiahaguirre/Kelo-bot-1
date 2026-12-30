@@ -435,6 +435,14 @@ function fcamBoxCast(o, d, near, far) {
   }
   return best;
 }
+// The boxes and what never fades of LA's joined meshes (js/fadelots.js: all but the lots in them)
+const fcamWallsOf = { of: null, list: [] };
+function fcamWallMeshes() { const W = fcamWallsOf; if (W.of !== fcamNear) { W.of = fcamNear; W.list = fcamNear.filter(c => c.o && c.o.userData && (c.o.userData.lotAt || c.o.userData.lotWall)); } return W.list; }
+function fcamWallsCast(o, d, near, far) {
+  let best = fcamBoxes.length ? fcamBoxCast(o, d, near, far) : Infinity; const was = fcamLotSkip.all; fcamLotSkip.all = true;
+  for (const c of fcamWallMeshes()) if (c.solid && fcamMeets(c.box, 0, o.x, o.y, o.z, d.x, d.y, d.z, near, Math.min(far, best))) best = Math.min(best, fcamMeshHit(c, o, d, near, Math.min(far, best)));
+  fcamLotSkip.all = was; return best;
+}
 const fcamGathered = { all: null, own: null, ver: 0 };   // (what the list was made of)
 function fcamGather(T, reach) {
   fcamOwn = fcamRide() && typeof vehicleMeshes !== 'undefined' ? vehicleMeshes[fcamRide()] || null : typeof fcamRig !== 'undefined' ? fcamRig.root : null;
@@ -562,9 +570,10 @@ function fcamLensStep(V, S, yaw, pitch, dist, dt, cast, floorAt) {
   // (a whole house of LA never fades: he goes round its corner, and for a second the view was nothing but its wall. Along his
   // steps as soon as it will be between them in a moment, and at his own pace, BUG-312)
   let hid = false;
-  if (fcamBoxes.length && dt > 0 && V.still < 0.4) {
+  const cut = V.rideT > 0 || V.inside ? fcamBoxCast : fcamWallsCast;   // (on foot the walls and gate pillars in LA's joined meshes too, BUG-761)
+  if ((fcamBoxes.length || (cut === fcamWallsCast && fcamWallMeshes().length)) && dt > 0 && V.still < 0.4) {
     const A = { x: S.x + (S.x - V.s.x) / dt * FCAM_CORNER_S, y: S.y, z: S.z + (S.z - V.s.z) / dt * FCAM_CORNER_S };
-    hid = !fcamClear(fcamBoxCast, P, S) || (!fcamClear(fcamBoxCast, P, A) && fcamClear(fcamBoxCast, S, A));
+    hid = !fcamClear(cut, P, S) || (!fcamClear(cut, P, A) && fcamClear(cut, S, A));
   }
   V.s.x = S.x; V.s.y = S.y; V.s.z = S.z;
   // Can it get to where it belongs, at the full distance?
@@ -994,7 +1003,7 @@ function fcamSightLine(P, w, stop) {
     if (!fcamMeets(q.box, 0, P.x, P.y, P.z, D.x, D.y, D.z, 0, L - stop) || !q.solid) continue;
     if (q.o.userData && q.o.userData.lotAt) { fcamLotSkip.all = true; const h = fcamMeshHit(q, P, D, 0, L - stop); fcamLotSkip.all = false; if (h < Infinity) return 1; continue; }   // (the walls in it; its furniture by itself, below)
     if (!(fcamMeshHit(q, P, D, 0, L - stop) < Infinity)) continue;
-    if (typeof fcamIsHis === 'function' && (fcamIsHis(q.o) || fcamWallNow(q.o))) { fcamSight.wall = true; return 1; }
+    if (typeof fcamIsHis === 'function' && (fcamHisTop(q.o) || fcamWallNow(q.o))) { fcamSight.wall = true; return 1; }
     // (the back of the chair he sits on or stands at never fades for his hands, fcamLowBeside: taken for one that does, it hid them in the Sky Lounge as long as he sat)
     if (stop < 0.5 && !fcamFades.has(q.o) && typeof fcamLowBeside === 'function' && q.box && fcamLowBeside(q)) { fcamSight.wall = true; return 1; }
     if (fcamFades.has(q.o) || (!fcamWorksWith(q) && !fcamHisMachine(q.o) && fcamFadeable(q.o))) { c = Math.max(c, 0.1); continue; }
@@ -1555,7 +1564,10 @@ function fcamTowed(o) {
 // THE VEHICLE RULE (BUG-662: he welded the pickup's frame and the pickup was gone, he welded in the air). What he works at, sits on or rides in never fades, not as
 // a whole and not in parts: the lens takes it for a wall and looks for a side of him (fcamSightYaw). Found anew a few times a second and kept until he walks
 // on: whole things (a vehicle, a machine, what carries him), or one mesh of what belongs to nothing.
-const fcamHis = { tops: new Set(), at: -1e9, x: 0, z: 0 }, FCAM_SEAT = 0.45, fcamHisD = { x: 0, y: 0, z: 0 }, fcamHisO = { x: 0, y: 0, z: 0 };
+// (but where it covers his head, or both his hands, it goes until the lens has come round: the tool wall and the annealer's lid of the glass studio filled the picture
+// for seconds while the view swung, BUG-761. fcamHisHides)
+const FCAM_HIS_HID_S = 0.2, FCAM_HIS_HANDS_S = 0.45, FCAM_HIS_OPEN_MS = 700;
+const fcamHis = { open: new Map(), hid: new Map(), tops: new Set(), at: -1e9, x: 0, z: 0 }, FCAM_SEAT = 0.45, fcamHisD = { x: 0, y: 0, z: 0 }, fcamHisO = { x: 0, y: 0, z: 0 };
 // (his vehicles as a set, made once a frame: written out anew for every parent of every mesh near him it was a fifth of the camera's time in the farm's yard)
 const fcamCarSet = { of: null, in: null, set: new Set() };
 function fcamCarTops() {
@@ -1568,7 +1580,9 @@ function fcamVehicleOf(o) {
   for (let p = o; p; p = p.parent) if (p.userData && (p.userData.vsVehicle || tops.has(p))) top = p;
   return top;
 }
-function fcamIsHis(o) { if (fcamHis.tops.size) for (let p = o; p; p = p.parent) if (fcamHis.tops.has(p)) return true; return false; }
+function fcamHisTop(o) { if (fcamHis.tops.size) for (let p = o; p; p = p.parent) if (fcamHis.tops.has(p)) return p; return null; }
+function fcamHisOpen(o) { if (!fcamHis.open.size) return false; const t = fcamHisTop(o); return Boolean(t) && fcamHis.open.get(t) > fcamHis.at; }
+function fcamIsHis(o) { const t = fcamHisTop(o); return Boolean(t) && !(fcamHis.open.size && fcamHis.open.get(t) > fcamHis.at); }
 function fcamCarrier() { return typeof indoorTrip !== 'undefined' && indoorTrip.active && indoorTrip.into && indoorTrip.into.isObject3D ? indoorTrip.into : null; }   // (the gondola, the carousel's platform, the coaster's car)
 function fcamSits() {
   const c = !state.isWalking && !state.riding && typeof keloClip !== 'undefined' && keloClip ? keloClip.cur : null;
@@ -1594,11 +1608,35 @@ function fcamUnderHim(c, k, a) {
 // (a lamp or sign post he happens to stand at is not his work: at the scooter's dock it stood black before him, and stayed for being "his". While he swings a tool
 // what is before him is: the tree he fells, the fence post he drives)
 function fcamPost(b) { const x = b[3] - b[0], z = b[5] - b[2], c = typeof keloClip !== 'undefined' && keloClip ? keloClip.cur : null; return b[4] - b[1] > 2.4 && Math.max(x, z) < 1 && !(c && c.A && c.A.mode === 'dig'); }
+// What of it hides him from the lens as it stands: his head for FCAM_HIS_HID_S (one that had faded as he walked up to it: at once, it stays so), or, a machine or
+// a vehicle, both his hands for FCAM_HIS_HANDS_S. It fades, whole; the swing round him goes on meanwhile (to fcamSightLine it is a wall still), and then it comes back.
+// Never what he sits on or is carried by
+function fcamHisHides(now, gone) {
+  const H = fcamHis; for (const [t, until] of H.open) if (until <= H.at || !H.tops.has(t)) H.open.delete(t);
+  if (!H.tops.size || !fcamAtWork() || fcamSits() || fcamCarrier() || typeof keloHead === 'undefined' || !keloHead || !keloRightHand || !keloLeftHand) { H.hid.clear(); return; }
+  const P = fcamView.p, D = fcamSightD, by = new Map();
+  [[keloHead, 0.5, 4], [keloRightHand, 0.35, 1], [keloLeftHand, 0.35, 2]].forEach(([h, stop, bit]) => {
+    const w = h.getWorldPosition(fcamSightW), x = w.x - P.x, y = w.y - P.y, z = w.z - P.z, L = Math.hypot(x, y, z); if (L < stop + 0.1) return;
+    D.x = x / L; D.y = y / L; D.z = z / L;
+    for (const c of fcamNear) {
+      if (!fcamMeets(c.box, 0, P.x, P.y, P.z, D.x, D.y, D.z, 0, L - stop) || (!c.solid && !fcamFades.has(c.o))) continue;
+      const t = fcamHisTop(c.o), q = t && by.get(t); if (!t || (q && q.bits & bit)) continue;
+      if (fcamMeshHit(c, P, D, 0, L - stop) < Infinity) { if (q) q.bits |= bit; else by.set(t, { bits: bit, o: c.o }); }
+    }
+  });
+  for (const t of H.hid.keys()) if (!by.has(t)) H.hid.delete(t);
+  for (const [t, q] of by) {
+    const head = q.bits & 4; if (!head && !(q.bits === 3 && (fcamVehicleOf(q.o) || fcamMachineOf(q.o)))) { H.hid.delete(t); continue; }
+    const s = (H.hid.get(t) || 0) + gone, f = fcamFades.get(q.o); H.hid.set(t, s);
+    if (!H.open.has(t) && !(head && f && f.k > 0.3) && s < (head ? FCAM_HIS_HID_S : FCAM_HIS_HANDS_S)) continue;
+    H.open.set(t, H.at + FCAM_HIS_OPEN_MS); fcamFadeKeep(q.o, now);
+  }
+}
 function fcamHisLook(now) {
   const H = fcamHis, k = keloGroup.position, into = fcamCarrier(), work = fcamAtWork(), sits = fcamSits();
   if (now - H.at < 85) return;
   H.at = now;
-  if ((!work && !sits && !into) || Math.hypot(k.x - H.x, k.z - H.z) > 0.9) { H.tops.clear(); H.x = k.x; H.z = k.z; }
+  if ((!work && !sits && !into) || Math.hypot(k.x - H.x, k.z - H.z) > 0.9) { H.tops.clear(); H.open.clear(); H.hid.clear(); H.x = k.x; H.z = k.z; }
   if (into) {
     H.tops.add(into);
     // (the coaster's cars are coupled: all of his train, or he rode in one car behind ghosts of the others)
@@ -1629,7 +1667,7 @@ function fcamBeside(o) {
 function fcamLowBeside(c) { const k = keloGroup.position; return !c.parts && c.box[4] < k.y + 1.9 && fcamGap(c.box, k.x, null, k.z) < 1.2; }
 // Another vehicle between the lens and him at his work (a trailer beside the diesel pump: he stood there behind its orange ghost) is a wall too, unless the lens
 // has looked round and found no side without it, or the player turns the view himself
-function fcamWallNow(o) { return typeof fcamSight !== 'undefined' && !fcamSight.none && fcamAtWork() && Date.now() - fcamState.lastUserOrbitAt > FCAM_ORBIT_MS && Boolean(fcamVehicleOf(o)); }
+function fcamWallNow(o) { return typeof fcamSight !== 'undefined' && !fcamSight.none && fcamAtWork() && Date.now() - fcamState.lastUserOrbitAt > FCAM_ORBIT_MS && Boolean(fcamVehicleOf(o)) && !fcamHisOpen(o); }
 function fcamFadeable(o) {
   if (typeof fcamIsHis === 'function' && fcamIsHis(o)) return false;
   if (o.isLot) return true; if (o.userData.lotAt || o.userData.lotWall) return false;   // (a joined mesh of LA: its lots fade, its walls do not, js/fadelots.js)
@@ -1924,7 +1962,7 @@ function fcamFadeStep(T, dt) {
     let ax = 0, az = 0;
     if (W && gone < 0.5) { ax = (T.x - W.t.x) / gone * 0.3; az = (T.z - W.t.z) / gone * 0.3; const l = Math.hypot(ax, az); if (l > 0.05) { const k = Math.max(0, Math.min(l, fcamCast(T, { x: ax / l, y: 0, z: az / l }, 0, l + FCAM_AHEAD_KEEP) - FCAM_AHEAD_KEEP)) / l; ax *= k; az *= k; } }
     const lead = p => (W && gone < 0.5 ? { x: V.p.x + (V.p.x - W.p.x) / gone * 0.3 * p, y: V.p.y, z: V.p.z + (V.p.z - W.p.z) / gone * 0.3 * p, tx: T.x + ax * p, tz: T.z + az * p } : { x: V.p.x, y: V.p.y, z: V.p.z, tx: T.x, tz: T.z });
-    let begun = 0, beside = false;
+    let begun = 0, beside = false; if (T) fcamHisHides(now, Math.min(gone, 0.2));
     const close = fcamCloseSet, soon = lead(1), rows = state.riding || V.inside ? [] : fcamRowLook(T, now), lots = typeof fcamLotLook === 'function' ? fcamLotLook(T, now) : []; close.clear(); fcamCarried(); fcamHeld.push(...rows, ...lots);
     fcamCloseBy(V.p, fcamPivot, close); fcamCloseBy(soon, { x: soon.tx, y: fcamPivot.y, z: soon.tz }, close);
     for (const P of [V.p, soon]) for (const c of rows) if (fcamRowIn(c, P)) close.add(c);

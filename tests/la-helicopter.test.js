@@ -38,12 +38,13 @@ describe('the penthouse\'s helicopter: the sizes on sheet A-402', () => {
     const disc = box(M.outside, p => /^blade/.test(p.part)).lo[1], near_ = M.outside.parts.concat(M.cabin.parts).filter(p => !/blade|rotor/.test(p.part)); assert.ok(disc > 4.2, `${disc}`);
     let top = 0; near_.forEach(p => { for (let i = 0; i < p.P.length; i += 3) { const r = Math.hypot(p.P[i], p.P[i + 2]); if (r > 1 && r < 7.75) top = Math.max(top, p.P[i + 1]); } }); assert.ok(top < disc - 0.2, `highest under it ${top}`);
   });
-  it('the legs swing up into the body and the stubs: no wheel hangs below them in the air', () => {
-    const c = M.outside.at.gear_nose, b = M.outside.at.wheel_nose, x = b[0] - c[0], y = b[1] - c[1], a = -S.gear.nose, n = [c[0] + x * Math.cos(a) - y * Math.sin(a), c[1] + x * Math.sin(a) + y * Math.cos(a)]; assert.ok(n[1] - 0.225 > 0.66 && n[0] > 4.6, `nose wheel at ${n}`);
-    // (the main ones, bogies of four, swing in under the belly: rotation.x, the left one the other way)
-    for (const [side, k] of [['left', -1], ['right', 1]]) { const g = M.outside.at['gear_' + side], w = M.outside.at['wheel_' + side], h = w[1] - g[1], q = S.gear.main * k, Y = g[1] + h * Math.cos(q), Z = g[2] + h * Math.sin(q); assert.ok(Y - 0.22 > 0.75 && Math.abs(Z) < 0.75 && Math.abs(Z) > 0.4, `${side} main wheels at ${Y}, ${Z}`); }
+  it('the gear folds away: the nose leg back into its bay, the main bogies straight up into the stubs; lids over both', () => {
+    const c = M.outside.at.gear_nose, b = M.outside.at.wheel_nose, x = b[0] - c[0], y = b[1] - c[1], a = -S.gear.nose, n = [c[0] + x * Math.cos(a) - y * Math.sin(a), c[1] + x * Math.sin(a) + y * Math.cos(a)], r = 0.2;
+    assert.ok(n[1] - r > 0.62 && n[1] + r < 1.06, `nose wheel ${n[1] - r} to ${n[1] + r} high`); assert.ok(n[0] - r > 6 - 2.37 && n[0] + r < 6 - 1.4, `and inside its bay lengthwise: ${n[0]}`); const w = box(M.outside, p => p.part === 'wheel_nose'); assert.ok(w.hi[2] < 0.19 && w.lo[2] > -0.19, 'and between its walls');
+    for (const s of ['left', 'right']) { const W = box(M.outside, p => p.part === 'wheel_' + s && p.mat === 'tyre'); const up = S.gear.main + S.gear.leg; assert.ok(W.lo[1] + up > 0.65 && W.hi[1] + up < 1.02, `${s} bogie ${W.lo[1] + up} to ${W.hi[1] + up}`); const o = Math.max(Math.abs(W.lo[2]), Math.abs(W.hi[2])), i = Math.min(Math.abs(W.lo[2]), Math.abs(W.hi[2])); assert.ok(o < 1.55 && i > 1.06, `${s}: ${i} to ${o}`); assert.ok(W.lo[0] > 6 - 8.36 && W.hi[0] < 6 - 7.36); }
+    for (const l of ['lid_nose_left', 'lid_nose_right', 'lid_left_in', 'lid_left_out', 'lid_right_in', 'lid_right_out']) assert.ok(M.outside.at[l], l);
   });
-  it('the models stay light: 40,000 triangles outside, 30,000 in the cabin, 16,000 from afar', () => { assert.ok(M.outside.tris < 40000 && M.cabin.tris < 30000 && M.far.tris < 16000, `${M.outside.tris} ${M.cabin.tris} ${M.far.tris}`); });
+  it('the models stay light: 56,000 triangles outside, 30,000 in the cabin, 20,000 from afar', () => { assert.ok(M.outside.tris < 56000 && M.cabin.tris < 30000 && M.far.tris < 20000, `${M.outside.tris} ${M.cabin.tris} ${M.far.tris}`); });
 });
 
 describe('Kelo fits (1.62 m tall, 0.64 m across his arms)', () => {

@@ -2494,7 +2494,8 @@ async function scooterRideHome(v, label) {
       const near = p => Math.hypot(v.x - p.x, v.z - p.z) <= 6;
       if (Math.hypot(v.x - SCOOTER_DOCK.x, v.z - SCOOTER_DOCK.z) > 4) for (const e of [0, 2.5, -2.5]) { await driveVehicle(v, { x: behind.x + e, z: behind.z }, label); if (near(behind) || state.riding || v.broken) break; }
       if (!near(behind) || !(await keloWalkUpTo(v)) || !(await scooterWheelIn(v))) return false;
-      // (and its cable in by hand, js/escooter.js)
+      // (and its cable in by hand, js/escooter.js, when it wants charging: over half full it only stands there)
+      if (scooterCharge(v) >= SCOOTER_PLUG_UNDER) { scooterDockShow(v); renderVehicles3D(); return true; }
       if (typeof scooterCableTo === 'function') { state.moodTitle = 'Plugging the e-scooter in'; if (!(await scooterCableTo(v, true))) return false; }
       v.plugged = true;
       scooterDockShow(v);
@@ -2574,6 +2575,15 @@ function rideDoorSpot(door) {
       const sides = [-1, 1].map(s => ({ x: door.x + s * RIDE_BESIDE_DOOR, z: door.z + 0.3 })).sort((a, b) => Math.hypot(a.x - p.x, a.z - p.z) - Math.hypot(b.x - p.x, b.z - p.z));
       return sides.find(open) || door;
     }
+// Is it worth taking out for that way? When it gets him there sooner than his feet, getting it out and putting it away counted in, or when he has not been out on
+// it for three hours of his day (js/loopguard.js) and it stands nearer than where he is going. He took the e-scooter for every walk of 14 u and more: up to the dock,
+// off the plug, out, home, on the plug, 14 times between 14:41 and 23:26, to the Workshop he walks to in 12 s (BUG-749)
+const RIDE_WALK_UPS = 5, RIDE_FUSS_S = { scooter: 14, bike: 6, snowmobile: 8, air: 30 };   // (his own pace on the level; seconds)
+function rideWorthIt(v, target, dist) {
+      const to = Math.hypot(v.x - state.botPos.x, v.z - state.botPos.z), ride = Math.hypot(v.x - target.x, v.z - target.z), pace = (vehicleTypeFor(v.name) || {}).speed || 1;
+      if (to / RIDE_WALK_UPS + (RIDE_FUSS_S[v.kind] || 10) + ride / (RIDE_WALK_UPS * pace) < dist / RIDE_WALK_UPS) return true;
+      return /^(scooter|bike)$/.test(v.kind) && to < dist * 0.7 && !(typeof pursuitResting === 'function' && pursuitResting('ride:' + v.kind));
+    }
 // Long trips: if he has an e-scooter, bike, land vehicle or aircraft, he rides instead of walking
 async function travelTo(target, label, { door = false } = {}) {
       const dist = Math.hypot(target.x - state.botPos.x, target.z - state.botPos.z);
@@ -2586,8 +2596,9 @@ async function travelTo(target, label, { door = false } = {}) {
       let ride = null;
       // its terrain all the way (js/trips.js)
       // (no aircraft that stands further off than where he is going: he walked 110 u to the helicopter to throw an umbrella away 47 u from him)
-      const near = v => v.kind !== 'air' || Math.hypot(v.x - state.botPos.x, v.z - state.botPos.z) < dist * 0.7;
+      const near = v => rideWorthIt(v, target, dist);
       for (const v of kinds.flatMap(k => state.vehicles.filter(o => o.kind === k))) if (near(v) && usable(v) && (typeof canDriveWay !== 'function' || await canDriveWay(v, target))) { ride = v; break; }
+      if (ride && typeof pursuitDone === 'function' && /^(scooter|bike)$/.test(ride.kind)) pursuitDone('ride:' + ride.kind);
       // (one he could not get to: he walks instead)
       if (ride && (await driveVehicle(ride, door ? rideDoorSpot(target) : target, label)) !== false) {
         state.targetPos = { x: state.botPos.x, z: state.botPos.z };
@@ -2954,6 +2965,7 @@ async function goBoating(originLabel = 'Out on the Lake', which = null) {
       const dockBay = homeBayFor(boat);   // (its own berth, before he leaves it)
       let boatStuck = false;   // (out on the lake with no way ashore: he stays aboard)
       state.isPracticing = true;
+      if (typeof pursuitDone === 'function') pursuitDone('ride:boat');   // (however it ends, as with the balloon)
       try {
         // (once the ferry pier stands, js/longterm-world.js, he rows west of it: the docks are west of it, so
         // every straight row stays clear of its piles)

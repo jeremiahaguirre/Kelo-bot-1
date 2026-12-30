@@ -1009,9 +1009,9 @@ async function castYardReady(product, spot) {
       const w = Math.max(0.2, size.x), h = Math.max(0.05, size.y), d = Math.max(0.2, size.z), U = ITEM_LIFE_SCALE, y = getAnalyticalGroundHeight(spot.x, spot.z);
       const F = castFormModel(w, h, d), stand = { x: spot.x + (w / 2 + 0.42) * U, z: spot.z };
       F.group.position.set(spot.x, y, spot.z);
-      const by = new THREE.Group(), stack = [], at = { x: spot.x, z: spot.z - (d / 2 + 0.55) * U };
+      const by = new THREE.Group(), stack = [], at = { x: spot.x, z: spot.z - (d / 2 + 1.15) * U };   // (room to stand between them)
       by.position.set(at.x, getAnalyticalGroundHeight(at.x, at.z), at.z); by.scale.setScalar(U);
-      F.sides.forEach((s, i) => { const p = s.children[0].clone(); p.position.set(0, 0.095 * (3 - i) + 0.002, 0.2); p.rotation.x = -Math.PI / 2; const lie = new THREE.Group(); lie.add(p); by.add(lie); stack.push(lie); });
+      CAST_ORDER.map(k => F.sides[k]).forEach((s, i) => { const p = s.children[0].clone(); p.position.set(0, 0.095 * (3 - i) + 0.002, 0.2); p.rotation.x = -Math.PI / 2; const lie = new THREE.Group(); lie.add(p); by.add(lie); stack.push(lie); });
       const barrow = lifeSize(buildItemModel3D('A wheelbarrow', { label: false }), 3), bx = stand.x, bz = stand.z + 0.95 * U, heap = castPart('heap');
       barrow.position.set(bx, getAnalyticalGroundHeight(bx, bz), bz); barrow.rotation.y = Math.PI / 2;
       if (heap) { heap.scale.setScalar(U); heap.position.set(bx, barrow.position.y + 0.50 * U, bz); heap.rotation.y = Math.PI / 2; heap.visible = false; }
@@ -1028,14 +1028,24 @@ if (typeof perfEvery === 'function') perfEvery(5000, () => {
   if (castYard && castYard.over && [camera, keloGroup].every(o => Math.hypot(o.position.x - castYard.spot.x, o.position.z - castYard.spot.z) > 22)) castYardClear();
 });
 // He sets the form: one side after the other off the stack to its place, on his knees, then checks that it is level
+// (he took them from where he knelt, over a metre off: each slid to him and stood up on the way. He walks to the stack and round the form, the side by the barrow last)
+const CAST_ORDER = [0, 3, 2, 1];
 async function castSetForm(Y, ms) {
+      const U = ITEM_LIFE_SCALE, X = Y.w / 2 + 0.42, Z = Y.d / 2 + 0.45, title = state.moodTitle, says = state.speechBubble;
+      const go = async (way, look) => {
+        for (const [x, z] of way) { const p = { x: Y.spot.x + x * U, z: Y.spot.z + z * U }; if (Math.hypot(p.x - state.botPos.x, p.z - state.botPos.z) > 0.15 && !(await walkThere(p, 'the form'))) break; }
+        state.moodTitle = title; state.speechBubble = says; state.botRotY = Math.atan2(look.x - state.botPos.x, look.z - state.botPos.z); await wait(500);
+      };
+      const round = [[[-X, -Z], [-X, Z], [0, Z]], [[-X, -Z], [-X, 0]], [], [[X, -Z], [X, 0]]], back = [[], [[X, -Z], [0, -Z]], [[-X, Z], [-X, -Z], [0, -Z]], [[-X, -Z], [0, -Z]]];
       const n = Y.stack.length, step = Math.min(14000, ms / (n + 1)), t0 = Date.now(), wait = t => new Promise(r => setTimeout(r, t));
       for (let i = 0; i < n; i++) {
-        const lie = Y.stack[i], side = Y.F.sides[i], copy = new THREE.Group(), p = lie.children[0].clone();
+        const lie = Y.stack[i], side = Y.F.sides[CAST_ORDER[i]], copy = new THREE.Group(), p = lie.children[0].clone();
         p.position.set(0, 0, 0); copy.add(p); copy.scale.setScalar(ITEM_LIFE_SCALE * 0.9999); copy.userData.itemName = 'A form side';
         keloDoing(null);
-        setCarriedObject(copy, 0, { from: lie }); lie.visible = false;
-        await wait(2600);
+        await go(back[i ? i === 3 ? 0 : i + 1 : 1], new THREE.Box3().setFromObject(lie).getCenter(new THREE.Vector3()));
+        setCarriedObject(copy, 0, { from: lie.children[0], turned: true });
+        await keloHandoffSettled(); lie.visible = false; await wait(300);
+        await go(round[i], side.getWorldPosition(new THREE.Vector3()));
         let there = false;
         setCarriedObject(null, 0, { to: side.getWorldPosition(new THREE.Vector3()), placed: o => { there = true; if (o && o.parent) o.parent.remove(o); side.visible = true; } });
         for (let k = 0; k < 40 && !there; k++) await wait(100);
@@ -1672,6 +1682,39 @@ async function storeThingsInMade(name, originLabel = 'Putting Things Away') {
       }
     }
 
+// He sets the vase down, crouches and picks them: five stems one by one, his fist round each, out of the ground and into the vase, his other hand on it; then he takes
+// the vase up with them in it. (He crouched before the flowers with the vase in his arms for four seconds, and it stayed empty.) centre: the middle of the flowers
+const PICK_FLOWERS = { file: 'items/wildflower.glb', metres: 0.342, spots: [[-0.12, 0.92], [0.3, 0.86], [0.1, 1.06], [0.42, 1.02], [-0.02, 0.78]], vase: [-0.5, 0.62], grip: 0.2, ms: 3000 };
+async function pickFlowersInto(centre) {
+      const wait = ms => new Promise(q => setTimeout(q, ms)), S = PICK_FLOWERS, plain = async () => { state.microPose = 'crouch_inspect'; await wait(4000); state.microPose = 'normal'; };
+      const vase = typeof carriedObject !== 'undefined' ? carriedObject : null, model = typeof loadRealModelFile === 'function' ? await loadRealModelFile(S).catch(() => null) : null;
+      if (!vase || !model || typeof keloHandoffSettled !== 'function' || typeof setKeloReach !== 'function' || typeof keloGroup === 'undefined' || !keloGroup) return plain();
+      state.botRotY = Math.atan2(centre.x - state.botPos.x, centre.z - state.botPos.z); await wait(500); await keloHandoffSettled();
+      const yaw = state.botRotY, c = Math.cos(yaw), n = Math.sin(yaw), ground = (x, z) => (typeof keloFloorAt === 'function' ? keloFloorAt(x, z) : keloGroup.position.y), at = ([x, z]) => { const p = new THREE.Vector3(keloGroup.position.x + x * c + z * n, 0, keloGroup.position.z - x * n + z * c); p.y = ground(p.x, p.z); return p; };
+      const src = copyRealModel(model), kinds = [0, 1, 2].map(i => { let q = null; src.traverse(o => { if (!q && o.name === 'flower' + i) q = o; }); return q; }); if (kinds.some(q => !q)) return plain();
+      const stems = S.spots.map((p, i) => { const g = new THREE.Group(), o = kinds[i % 3].clone(true); o.position.set(0, 0, 0); g.add(o); g.scale.setScalar(1.6); g.position.copy(at(p)); g.rotation.y = i * 1.9; g.userData.itemName = 'a wildflower'; g.userData.solidPass = 'in his hands'; scene.add(g); return g; });
+      let stands = null; setCarriedObject(null, 0, { to: at(S.vase), placed: o => { stands = o; } }); for (let i = 0; i < 60 && !stands; i++) await wait(50);
+      if (!stands) { stems.forEach(g => scene.remove(g)); return plain(); }
+      if (!stands.parent) scene.add(stands);
+      const b = new THREE.Box3().setFromObject(stands), mouth = b.getCenter(new THREE.Vector3()).setY(b.max.y), foot = mouth.clone().setY(b.min.y + 0.03), side = mouth.clone().setY(b.min.y + (b.max.y - b.min.y) * 0.6), up = S.grip * 1.6;
+      const l = side.clone().add(new THREE.Vector3(-c, 0, n).multiplyScalar(Math.min(0.2, (b.max.x - b.min.x) / 2))), rr = new THREE.Vector3(), rest = at([0.3, 0.6]).setY(keloGroup.position.y + 0.7), Y = new THREE.Vector3(0, 1, 0), ar = new THREE.Vector3(0, 1, 0), clock = keloClock(), ease = v => { v = Math.max(0, Math.min(1, v)); return v * v * (3 - 2 * v); };
+      let i = 0, t0 = clock(), from = rest.clone(); const own = new THREE.Quaternion(), lean = new THREE.Quaternion(), top = new THREE.Vector3(), down = new THREE.Vector3();
+      const pose = () => {
+        const g = stems[i]; if (!g) return { l, r: rest, gl: 0.6, gr: 0.3, own: true };
+        const t = clock() - t0, p = at(S.spots[i]), a = i * 2.4 + 0.5; p.y += up; down.copy(foot); top.copy(mouth).setY(mouth.y + 0.06);
+        lean.setFromAxisAngle(rr.set(Math.cos(a), 0, Math.sin(a)), 0.16); own.setFromAxisAngle(Y, i * 1.9);
+        const go = ease(t / 800), pull = ease((t - 1150) / 1100), fall = Math.max(0, Math.min(1, (t - 2350) / 160)), back = ease((t - 2450) / 550);
+        rr.lerpVectors(from, p, go).lerp(top, pull); rr.y += Math.sin(Math.PI * pull) * 0.35;
+        if (t > 1000) { const w = g.position.copy(rr); w.y -= up; g.quaternion.copy(own); if (fall > 0) { w.copy(top).setY(top.y - up).lerp(down, fall * fall); g.quaternion.copy(own).slerp(lean.multiply(own), fall); } }
+        rr.lerp(rest, back); return { l, r: rr, gl: 0.6, gr: t > 850 && t < 2350 ? 0.92 : 0.35, ar, own: true };
+      };
+      state.microPose = 'crouch_inspect'; setKeloReach(pose, 60000, { held: true });
+      try { for (i = 0; i < stems.length; i++) { t0 = clock(); if (i) from = rest.clone(); await wait(S.ms); } }
+      finally { clearKeloReach(pose); state.microPose = 'normal'; stems.forEach(g => stands.attach(g)); }
+      if (typeof keloHandoffForget === 'function') keloHandoffForget(stands);
+      await wait(400); setCarriedObject(stands, 0, { lies: true }); await keloHandoffSettled(); await wait(1200);
+    }
+
 // A vase: flowers from his own plantings, or wildflowers in spring and summer
 async function arrangeFlowersIn(name, originLabel = 'Picking Flowers') {
       if (!name || state.isBusy || state.isBuilding || state.isPracticing || state.isSleeping) return false;
@@ -1682,16 +1725,14 @@ async function arrangeFlowersIn(name, originLabel = 'Picking Flowers') {
       const plain = plainItem(name).toLowerCase();
       try {
         if (typeof fetchFromStorehouse === 'function') await fetchFromStorehouse(name);
-        const at = bed ? { x: bed.x + 0.8, z: bed.z + 0.8 } : (openGroundNear({ x: -22, z: 2 }, 1) || { x: -22, z: 2 });
+        const patch = !bed && typeof FLOWER_PATCH !== 'undefined' ? FLOWER_PATCH : null, at = bed ? { x: bed.x + 0.8, z: bed.z + 0.8 } : patch ? patch.stands[0] : (openGroundNear({ x: -22, z: 2 }, 1) || { x: -22, z: 2 });
         state.currentLocKey = 'custom';
         state.customPlaceName = bed ? 'his flower patch' : 'the West Meadow';
         state.moodEmoji = '💐';
         state.moodTitle = `Picking flowers for the ${plain}`.slice(0, 80);
         renderAllUI();
         if (!(await walkThere(at, bed ? 'my flower patch' : 'the meadow'))) return 'blocked';
-        state.microPose = 'crouch_inspect';
-        await new Promise(r => setTimeout(r, 4000));
-        state.microPose = 'normal';
+        await pickFlowersInto(bed || patch || { x: at.x + 1, z: at.z });
         const what = bed ? `flowers from the ${bed.seed ? plainItem(bed.seed).toLowerCase().replace(/^(packet|bag|pack) of /, '') : 'patch'} I planted` : 'wildflowers from the meadow';
         makerNoteUse(name, `holds ${what}`);
         makerState().makerUses[name.toLowerCase()].flowers = { what, at: Date.now() };

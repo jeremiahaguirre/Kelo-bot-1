@@ -37,3 +37,10 @@ test('before he sits he does what he can: each once, never what rests or cannot 
     for (let i = 0; i < 3; i++) takeItEasy(); return JSON.stringify([did, cafe]); })()`));
   assert.deepEqual(r, [['chore', 'skill'], 1]);
 });
+test('LA, no money, the food stalls the only place he knows: a snack he cannot pay for is not picked for ever, he strolls on (BUG-749)', async () => {
+  const ctx = createGameContext([]); runInCtx(ctx, 'function laOnReady() {} var indoorTrip = {}, LA_BUILDERS = [];'); for (const f of ['latrain', 'latrip', 'lalife']) loadScript(ctx, `js/${f}.js`);
+  const r = JSON.parse(await runInCtx(ctx, `(async () => { let hour = 9, tries = 0, strolls = 0; worldNow = () => ({ hour }); laWait = async () => { hour += 0.01; }; laWorld = { places: { foodStalls: { name: 'the food stalls' }, pier: { name: 'the pier' } } }; laTrip.phase = 'la'; laState = () => S; const S = {}; state = { health: 90, hydration: 80, fullness: 50 }; walletBalance = () => 0; keloHasDiscovered = (k, id) => id === 'foodStalls'; laTripReturn = () => {};
+    Object.assign(laLifeNow, { running: false, stop: false, did: ['stroll'], longDay: true }); LA_ACTIVITIES.length = 0; laAddActivity('coast:foodStalls', 'foodStalls', 0.6, async () => { tries++; if (tries > 400) laLifeNow.stop = true; });
+    laAddActivity('stroll', null, 2.2, async () => { strolls++; laLifeNow.arrivedInAct = true; laLifeNow.did.unshift('stroll'); if (strolls > 5) laLifeNow.stop = true; return 'noted'; }); await laLife(true); return JSON.stringify([tries, strolls]); })()`));
+  assert.ok(r[1] > 5 && r[0] < 5, String(r));
+});

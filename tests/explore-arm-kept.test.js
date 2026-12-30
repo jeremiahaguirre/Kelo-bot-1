@@ -51,4 +51,13 @@ describe('What is solid near him in a big world', () => {
     const box = new THREE.Mesh(c.geo, c.mat); box.position.copy(P); farm.add(box); c.scene.updateMatrixWorld(true); c.clock.t += 1100; assert.ok(Array.from(c.ctx.look(P, 6)).includes(box));
     farm.remove(box); c.clock.t += 1100; assert.ok(!Array.from(c.ctx.look(P, 6)).includes(box));
   });
+  it('a machine whose model comes after the first look is found, however slow each look is, and so is what grew out of his reach', () => {
+    const c = make(200), hall = new THREE.Group(), K = []; c.town.children.forEach(m => { m.position.y = 900; }); c.scene.add(hall);
+    for (let i = 0; i < 160; i++) { const m = new THREE.Group(); m.position.set(T.x + 100 + i, 0, T.z); hall.add(m); K.push(m); const s = new THREE.Mesh(c.geo, c.mat); if (i % 2) m.add(s); }
+    K[158].position.copy(T); K[159].position.set(T.x + 40, 0, T.z); c.scene.updateMatrixWorld(true); c.clock.step = 0.05; c.ctx.look(T, 6);
+    const board = new THREE.Mesh(c.geo, c.mat); K[158].add(board); c.scene.updateMatrixWorld(true);   // (it stood empty where he works)
+    let seen = 0; for (let i = 1; i < 8 && !seen; i++) { c.clock.t += 1100; if (Array.from(c.ctx.look(T, 6)).includes(board)) seen = i; } assert.ok(seen && seen <= 4, 'board ' + seen);
+    const arm = new THREE.Mesh(c.geo, c.mat); arm.position.x = -40; K[159].add(arm); c.scene.updateMatrixWorld(true);   // (out of his reach at first, and it grew to him: each part has its turn)
+    seen = 0; for (let i = 1; i < 160 && !seen; i++) { c.clock.t += 1100; if (Array.from(c.ctx.look(T, 6)).includes(arm)) seen = i; } assert.ok(seen && seen <= 110, 'arm ' + seen);
+  });
 });

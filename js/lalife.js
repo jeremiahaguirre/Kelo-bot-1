@@ -138,7 +138,8 @@ async function laGoToOnce(id, W = laWorld, opts = null) {
       // (js/labridge.js), not across the street
       const SB = W.stationBridge;
       // (held up on one of the two ways, he takes the other: laLifeStop)
-      const bridge = id === 'station' && SB && here.x < SB.plan.sx - LA_ROAD_HALF && W.places.stationBridge && (laLifeNow.bridge !== undefined ? laLifeNow.bridge : Math.random() < 0.7);
+      // (asked for a Kuber, he takes one, to the street door: 7 times in 10 he walked over the bridge instead)
+      const bridge = id === 'station' && SB && here.x < SB.plan.sx - LA_ROAD_HALF && W.places.stationBridge && (laLifeNow.bridge !== undefined ? laLifeNow.bridge : !(opts && opts.kuber) && Math.random() < 0.7);
       if (id === 'station') laLifeNow.bridgeTried = Boolean(bridge);
       if (bridge) {
         if (!await laGoTo('stationBridge', W, { walkOnly: true })) return false;
@@ -205,6 +206,10 @@ function laOneFood(food) { const f = String(food).toLowerCase(); return /s$/.tes
 // (laLifeNow.kept) and comes first again. Never through the thing: only shut in on every side, twice looked at, is he let out (BUG-650)
 const LA_SHUT_MS = 2 * 60000;
 function laShutNow(id) { const t = id && laLifeNow.shut && laLifeNow.shut[id]; return Boolean(t && Date.now() - t < LA_SHUT_MS); }
+// What came to nothing before he had set out (no money for it): left alone for ten minutes of the clock while there is anything else, a stroll too. With no money and the food stalls the only place he knew
+// he picked a snack there again every second and a half and stood beside them for ten hours of his day, for a stroll was what he had done last (BUG-749)
+const LA_NOTHING_MS = 10 * 60000;
+function laCameToNothing(a, now = Date.now()) { const t = laLifeNow.nothing && laLifeNow.nothing[a.key]; return Boolean(t && now >= t && now - t < LA_NOTHING_MS); }
 function laActShut(a) { return laShutNow(a.key) || laShutNow(a.place) || laShutNow(String(a.key).split(':')[1]); }
 async function laTurnBack(e, ...ids) {
       if (!e || !e.solid) return false;
@@ -248,9 +253,9 @@ async function laLife(resume = false) {
       if (!resume) laLifeNow.at = laTrip.overBridge ? 'stationBridge' : 'station';
       laTrip.overBridge = false;
       if (!resume && typeof laWorld !== 'undefined' && laWorld && typeof keloDiscover === 'function' && !(typeof keloHasDiscovered === 'function' && keloHasDiscovered('la', 'station'))) keloDiscover('la', 'station', 'LA Station', false);   // (he came out of it: half an hour later he "found" it)
-      // (nothing waited for him at home: he makes a full day of it, home at six in the evening or later. Seven things and home in an hour, and with
+      // (nothing waited for him at home: he makes a full day of it, home between half past seven and nine in the evening. Seven things and home in an hour, and with
       // fourteen in two and a half, he sat by the lake till night. What comes in the post meanwhile, or nothing new left to do here, ends it earlier)
-      const goHomeAfter = 6 + Math.floor(Math.random() * 4), homeAt = laLifeNow.longDay ? 18 + Math.random() * 3 : 0;
+      const goHomeAfter = 6 + Math.floor(Math.random() * 4), homeAt = laLifeNow.longDay ? 19.5 + Math.random() * 1.5 : 0;
       laLifeNow.longDay = false;
       let done = 0;
       const dayOver = () => done >= goHomeAfter && !(homeAt && worldNow().hour < homeAt && worldNow().hour > 5 && !(typeof agendaMailWaiting === 'function' && agendaMailWaiting())
@@ -285,7 +290,7 @@ async function laLife(resume = false) {
             if (laLifeNow.arrivedInAct && outcome !== false) {
               done++;
               if (outcome !== 'noted') laNoteDid(act.key);
-            }
+            } else if (!laLifeNow.arrivedInAct && !laLifeNow.errand && !laLifeNow.stop && act.key !== 'stroll') (laLifeNow.nothing = laLifeNow.nothing || {})[act.key] = Date.now();
           } catch (e) {
             if (e && e.laRedirect) { laLifeNow.redirect = false; laLifeNow.meant = act.key; }
             else { console.warn('LA activity', act.key, e); if (e && e.solid) laLifeNow.kept = act; await laTurnBack(e, act.key, act.place || (laLifeNow.at !== 'station' && laLifeNow.at)); }
@@ -353,6 +358,7 @@ function laPickActivity(W) {
       const short = laShortOfMoney();   // (work first)
       const list = LA_ACTIVITIES.map(a => ({ a, w: Math.max(0, (a.weight ? a.weight(W) : 1)) * laFresh(a) * laWants(a) * (short && /^(studio:act|city:officeTower)$/.test(a.key) ? 6 : 1) * (laLifeNow.did.slice(0, 3).includes(a.key) ? 0.1 : 1) }))
         .filter(x => x.w > 0 && !laActShut(x.a) && (!x.a.place || (W.places && W.places[x.a.place] && (hasLa(x.a.place) || (x.a.seek && x.a.seek())))));
+      const goes = list.filter(x => !laCameToNothing(x.a)); if (goes.length) list.splice(0, list.length, ...goes);
       // (never the same thing twice running while there is anything else, nor another thing at the same place)
       const last = LA_ACTIVITIES.find(a => a.key === laLifeNow.did[0]), other = last ? list.filter(x => x.a !== last && (!last.place || x.a.place !== last.place)) : list;
       if (other.length) list.splice(0, list.length, ...other);

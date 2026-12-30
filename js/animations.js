@@ -229,6 +229,7 @@ function playEmote(name, durationMs) {
 const _keloHandL = new THREE.Vector3(), _keloHandR = new THREE.Vector3(), _keloGrip = new THREE.Vector3(),
   _keloCarryBox = new THREE.Box3(), _keloCarryRot = new THREE.Euler();
 
+const KELO_STRIDE_Y = 1.35;           // the height his knee comes up to in front of him, walking
 const KELO_CHEST = 0.3;            // how far his chest comes out in front of his middle
 // How big a carried thing is, measured once in its own upright position (keloGroup's turn aside)
 // How wide a held thing is, and where its middle is, at the height of his palms: a plant is held by its pot, not by
@@ -243,17 +244,19 @@ function keloHandlesOf(obj) {
     }
 function keloCarryGripY(h, obj = null) {
       const H = obj && keloHandlesOf(obj);
-      return H ? H.y * obj.scale.x : keloCarryGripLow(h);
+      const G = !H && obj && typeof keloGrips === 'function' ? keloGrips(obj) : null;   // (where his palms find a face of it, js/kelo-handoff.js)
+      return H ? H.y * obj.scale.x : G ? G.hold.y : keloCarryGripLow(h);
     }
 function keloCarryGripLow(h) { return Math.min(h * 0.45, h > 0.9 ? h * 0.33 : 0.3); }
+const keloCarrySoft = obj => (typeof softBends === 'function' ? softBends(obj) : Boolean(obj.userData.soft));   // (js/softness.js)
 function keloCarryBand(obj) {
       const u = obj.userData, size = keloCarrySize(obj);
       if (u.carryBand) return u.carryBand;
-      const c = keloCarryCentre(obj), turn = u.carryTurn || 0, whole = { w: size.x, x: turn ? c.z : c.x, z: turn ? -c.x : c.z };
+      const c = keloCarryCentre(obj), turn = u.carryTurn || 0, whole = { w: size.x, x: c.x * Math.cos(turn) + c.z * Math.sin(turn), z: c.z * Math.cos(turn) - c.x * Math.sin(turn) };
       if (u.realModelPending) return whole;
       const H = keloHandlesOf(obj);
       if (H) return (u.carryBand = { w: H.w * obj.scale.x, x: whole.x, z: 0 });
-      if (size.y < 0.5 || u.soft) return (u.carryBand = whole);
+      if (size.y < 0.5 || keloCarrySoft(obj)) return (u.carryBand = whole);
       const at = c.y - size.y / 2 + keloCarryGripY(size.y, obj), parent = obj.parent, p = obj.position.clone(), q = obj.quaternion.clone();
       let lo = 1e9, hi = -1e9, zl = 1e9, zh = -1e9;
       if (parent) parent.remove(obj);
@@ -341,7 +344,7 @@ function finishKeloPose(t) {
       // Carrying something: forearms out in front, palms angled inward and hands gripping it from the sides
       if (holding && !riding && (a.mode === 'walk' || a.mode === 'idle')) {
         const size = keloCarrySize(carriedObject);
-        const reach = Math.max(-0.35, Math.min(0.12, (Math.min(keloCarryBand(carriedObject).w, 0.9) / 2 + (carriedObject.userData.soft ? -0.05 : 0.03) - KELO_SHOULDER.x) / ((KELO_UPPER_ARM + KELO_FOREARM) * 0.75)));
+        const reach = Math.max(-0.35, Math.min(0.12, (Math.min(keloCarryBand(carriedObject).w, 0.9) / 2 + (keloCarrySoft(carriedObject) ? -0.05 : 0.03) - KELO_SHOULDER.x) / ((KELO_UPPER_ARM + KELO_FOREARM) * 0.75)));
         keloLeftArm.rotation.set(-0.38, 0, -Math.asin(reach));
         keloRightArm.rotation.set(-0.38, 0, Math.asin(reach));
         keloLeftElbow.rotation.x = keloRightElbow.rotation.x = -1.05;
@@ -711,6 +714,8 @@ function keloCarryCentre(obj) {
       return u.carryCentre;
     }
 
+// How far his palms are out with what he carries as he walks (js/kelo-handoff.js keloHandoffKeep): it hangs between them, and is not to run off before them
+const keloHeldShift = () => (typeof keloHand !== 'undefined' && keloHand.keep && keloHand.keep.on ? keloHand.keep.shift || 0 : 0);
 function keloHoldInHands(mode) {
       const obj = carriedObject;
       // A long tool at its real length: both hands on its handle, its head on the work (js/longtools.js)
@@ -817,7 +822,9 @@ function keloHoldInHands(mode) {
         // (its own middle between his palms, wherever the model's origin is, and its back clear of his chest)
         const c = keloCarryCentre(obj), turn = obj.userData.carryTurn || 0, band = keloCarryBand(obj), cx = band.x, cz = band.z;
         obj.rotation.y = turn;
-        obj.position.set(_keloHandL.x - cx, _keloHandL.y - keloCarryGripY(h, obj) - (c.y - h / 2), Math.max(_keloHandL.z, KELO_CHEST + size.z / 2) - cz);
+        obj.position.set(_keloHandL.x - cx, _keloHandL.y - keloCarryGripY(h, obj) - (c.y - h / 2), Math.max(_keloHandL.z - keloHeldShift(), KELO_CHEST + size.z / 2) - cz);
+        // (what hangs down before his thighs is held a little further off as he walks, eased: his knees went 5 cm into a printer, a cello, a bundle of logs)
+        const low = state.isWalking && obj.position.y + c.y - h / 2 < KELO_STRIDE_Y ? 1 : 0; u.stride = u.stride === undefined ? low : dampTo(u.stride, low, 5, keloAnim.dt || 0); obj.position.z += 0.1 * u.stride;
       }
     }
 

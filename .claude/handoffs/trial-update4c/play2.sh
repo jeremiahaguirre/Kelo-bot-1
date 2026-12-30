@@ -1,0 +1,4 @@
+# play2.sh <build>: daily-life2's: seed 7 from 17:00 till he sleeps (diary, a picture each 30 s), and the first two hours of an LA day (seed 7)
+S=SCRATCH; cd /home/user/Kelo-bot-1; export NODE_PATH=$(npm root -g) OUT=$S; O=$S/p2; mkdir -p $O; B=$S/b/$1
+printf '%s\n' "node scripts/play-check.cjs --site $B --out $O/eve --size 480x300 --level fast --mode follow --day 200 --hour 17 --seed 7 --do .claude/handoffs/fresh-eyes3b/la-on.x.js --game 14400 --every 45 --diary > $O/eve.out 2>&1; node scripts/day-table.mjs $O/eve > $O/eve-sum.txt; node scripts/day-table.mjs $O/eve --rows > $O/eve-rows.txt"  "bash .claude/handoffs/la-days2/run.sh $O dayown la2h 4500 20 $B fast 7 7 > $O/la2h.sum 2>&1" | xargs -P2 -d '\n' -I{} bash -c '{}'
+tail -3 $O/eve.out | cut -c1-300; cat $O/eve-sum.txt | cut -c1-250; grep -h "DAY SLEEP\|page error\|PAGE ERROR" $O/eve/log.txt | head; cat $O/la2h.sum

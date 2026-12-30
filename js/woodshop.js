@@ -468,12 +468,10 @@ async function woodTurnedRound(ctx, ms = 5000) {
     }
 // Both his hands on their targets (within 4 cm), or ms gone by: then the thing moves with them
 async function woodHandsOn(ctx, reach, ms = 3000) {
-      const L = new THREE.Vector3(), R = new THREE.Vector3();
       for (let i = 0; i * 80 < ms; i++) {
         const p = reach();
         if (p && typeof keloLeftHand !== 'undefined' && keloLeftHand && keloRightHand) {
-          keloLeftHand.getWorldPosition(L); keloRightHand.getWorldPosition(R);
-          if ((!p.l || L.distanceTo(p.l) < 0.04 * WOOD_U) && (!p.r || R.distanceTo(p.r) < 0.04 * WOOD_U)) return true;
+          if (keloPalmOff(keloLeftHand, p.l) < 0.04 * WOOD_U && keloPalmOff(keloRightHand, p.r) < 0.04 * WOOD_U) return true;
         }
         await ctx.wait(80);
       }
@@ -524,7 +522,8 @@ async function woodGougeTake(ctx, u, gouge, grips, stepTo, toStand, place) {
         const mx = (g.l.x + g.r.x) / 2, mz = (g.l.z + g.r.z) / 2, dx = mx - keloGroup.position.x, dz = mz - keloGroup.position.z, d = Math.hypot(dx, dz);
         if (d < 0.25 * WOOD_U) break;
         const k = Math.min(0.15 * WOOD_U, d - 0.25 * WOOD_U) / d;
-        await ctx.walk(keloGroup.position.x + dx * k, keloGroup.position.z + dz * k);
+        // (the floor ends at the lathe: no further then, he takes it from where he stands)
+        try { await ctx.walk(keloGroup.position.x + dx * k, keloGroup.position.z + dz * k); } catch (e) { if (!e || !e.solid) throw e; break; }
         ctx.face(mx, mz); await woodTurnedRound(ctx);
       }
       keloHeldTool.obj = gouge;
@@ -903,7 +902,7 @@ function woodHandsNear(fn) {
         if (!p) return null;
         // (each point goes to the arm on its own side, js/kelo-ik.js keloReachSides: near enough to either shoulder)
         const near = q => q && Math.min(q.distanceTo(woodShoulder(-1, a)), q.distanceTo(woodShoulder(1, b))) <= far;
-        const o = { l: near(p.l) ? p.l : null, r: near(p.r) ? p.r : null };
+        const o = { ...p, l: near(p.l) ? p.l : null, r: near(p.r) ? p.r : null };
         return o.l || o.r ? o : null;
       };
     }
@@ -925,6 +924,8 @@ function woodRipHands(B, m, stage, rip) {
         const o = Math.max(l.distanceTo(sl), r.distanceTo(sr)) <= Math.max(r.distanceTo(sl), l.distanceTo(sr)) ? { l, r } : { l: r, r: l };
         if (o.l === l && l.distanceTo(sl) > far) o.l = null;
         if (o.r === l && l.distanceTo(sr) > far) o.r = null;
+        // (a fist round the push stick's grip, the other hand flat on the board)
+        if (rip.push && rip.push.parent) { o[o.l === r ? 'gl' : 'gr'] = 0.8; if (o.l === l || o.r === l) o[o.l === l ? 'gl' : 'gr'] = 0.1; }
         return o;
       };
     }
@@ -1130,7 +1131,8 @@ function woodGougePoseNow(gouge, late) {
       try { d.poseFn(); } catch (e) { console.warn(e); }
     }
 // Ease the tool from where it is to where fn puts it, over ms (his hands are on it the whole time)
-async function woodGougeMove(ctx, gouge, ms, place) {
+// (out: on the way that much further off him and up, for a long thing that turns over as it comes)
+async function woodGougeMove(ctx, gouge, ms, place, out = 0) {
       const p0 = gouge.position.clone(), q0 = gouge.quaternion.clone(), ran = keloClock();
       woodGougeFollow(gouge, () => {
         const k = Math.min(1, ran() / ms), e = k * k * (3 - 2 * k);
@@ -1138,6 +1140,7 @@ async function woodGougeMove(ctx, gouge, ms, place) {
         _wgT.copy(gouge.position); _wgQ2.copy(gouge.quaternion);
         gouge.position.lerpVectors(p0, _wgT, e);
         gouge.quaternion.slerpQuaternions(q0, _wgQ2, e);
+        if (out) { const a = keloGroup.rotation.y, w = out * Math.sin(Math.PI * e); gouge.position.x += Math.sin(a) * w; gouge.position.z += Math.cos(a) * w; gouge.position.y += w * 0.6; }
       });
       await ctx.animate(ms, () => woodGougePoseNow(gouge, true));
       woodGougeFollow(gouge, () => place(gouge));
@@ -1499,7 +1502,7 @@ async function woodBend(at, size, fn) {
       if (pose && o && o.isObject3D) {
         const b = new THREE.Box3().setFromObject(o), w = Math.max(b.max.x - b.min.x, b.max.z - b.min.z) / 2, k = indoorTrip.pos, c = at.isObject3D ? b.getCenter(new THREE.Vector3()) : at;
         const far = Math.hypot(Math.hypot(c.x - k.x, c.z - k.z), Math.min(w, 0.6)), more = Math.max(0, Math.min(0.32, (far - 0.8) * 1.2));
-        if (more > 0.02) { indoorTrip.pose = t => { pose(t); keloBody.rotation.x += more; }; await tripPause(300); }
+        if (more > 0.02) { indoorTrip.pose = t => { pose(t); keloBody.rotation.x += more; if (up.most) keloBody.rotation.x = Math.min(keloBody.rotation.x, up.most()); }; await tripPause(300); }
       }
       try { await fn(); await keloHandoffSettled(); } finally { if (up) await up(); }
     }
@@ -1682,7 +1685,10 @@ registerWorkshopMachine({
             await woodHandsWork(ctx, 'Wiping on the finish', 'Three thin coats, a light sand between them.', 'sand', 6000, shared.piece || ctx.model);
             machineSkill('spraybooth', 1);
             await woodPieceToPallet(ctx, shared, shared.piece);
-          } else await woodPieceUp(shared.piece, ctx);
+          } else {
+            // (from the table's front: at its end the clamps stand between him and it)
+            await ctx.walk(ctx.def.stand.x, ctx.def.stand.z); ctx.face(ctx.def.at.x, ctx.def.at.z); await woodTurnedRound(ctx); ctx.say('Taking the piece off the table'); await woodPieceUp(shared.piece, ctx);
+          }
           return true;
         } },
         ...(heavy ? [] : [

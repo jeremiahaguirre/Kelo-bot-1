@@ -29,6 +29,23 @@ describe('no loop to turn on', () => {
     assert.equal(r[0], true); assert.ok(r[1] >= 1); assert.ok(r[2] < 0.01 && r[3] < 0.01); assert.ok(r[4] < 0.2, `sets off at ${r[4]}`); assert.ok(r[5] < 1.5, `top ${r[5]}`); assert.equal(r[6], false);
   });
 });
+describe('far off, to a pose it only gets into back and on', () => {
+  // a long street to a yard 60 u deep; it is to stand in the yard's far corner, facing back the way it came
+  it('it drives to near it first, where it can turn in from, and plans again there', async () => {
+    const { run } = loadBundle(), r = JSON.parse(JSON.stringify(await run(`(async () => { ${RIG} const room = (x, z) => ((Math.abs(z) < 9 && x > -40 && x < 170) || (x >= 170 && x < 235 && z > -9 && z < 40) ? 2 : 0), notes = []; articRoom = () => room; drvBadGround = () => false; articLookAlong = async () => true; articRouteSlow = async () => [];
+      state.vehicles = [V]; state.riding = 'rig'; state.botPos = { x: 0, z: 0 }; state.botRotY = Math.PI / 2; drvState.articTrail = null; U.llAxle = { x: LL_AXLE * LL_U, z: 0 }; findPath = () => { currentPathPartial = true; return [{ x: 1, z: 0 }]; }; maintNote = (w, x) => { notes.push([w, x]); };
+      const to = { x: 195, z: 28 }, w = await articWholeWay(V, LL_ARTIC, to, Math.PI), e = w && w[w.length - 1]; if (!w) return [false, notes.map(n => n[0])];
+      return [w.gate, Boolean(w.before), Math.hypot(e.x - to.x, e.z - to.z), (notes.find(n => n[0] === 'artic-nigh') || [0, {}])[1].legs]; })()`)));
+    assert.equal(r[0], true, JSON.stringify(r)); assert.equal(r[1], false); assert.ok(r[2] <= 70, `${r[2]} u off`); assert.equal(r[3], 'turns');
+  });
+});
+describe('which side of a broken-down machine the rig is brought to', () => {
+  it('the one its run lies open on: not through a wall beyond the machine', async () => {
+    const { run } = loadBundle(), r = JSON.parse(JSON.stringify(await run(`(() => { ${RIG} drvBadGround = () => false; drvOffGridGrade = () => false; drvInTown = () => false; llDrawnNear = () => false; const q = s => ({ ffx: s, ffz: 0, face: s > 0 ? 0 : Math.PI, spot: { x: s * 27, z: 0 }, fwd: { x: s * 69, z: 0 } });
+      const none = [llRunOpen(V, { id: 'm' }, q(1)), llRunOpen(V, { id: 'm' }, q(-1))]; worldObstacles.push({ x: -50, z: 0, hw: 6, hd: 20, rot: 0, building: true }); return [none, llRunOpen(V, { id: 'm' }, q(1)), llRunOpen(V, { id: 'm' }, q(-1))]; })()`)));
+    assert.deepEqual(r, [[true, true], true, false]);
+  });
+});
 describe('in the seat', () => {
   // the same street, as articWholeWay meets it: no tracks, a trailer in line behind it
   const SEAT = `${RIG} ${YARD} articRoom = () => room; drvBadGround = () => false; articLookAlong = async () => true; articRouteSlow = async () => []; requestAnimationFrame = f => setTimeout(f, 0); state.vehicles = [V]; state.riding = 'rig'; state.botPos = { x: 45, z: 0 }; state.botRotY = Math.PI / 2; drvState.articTrail = null;

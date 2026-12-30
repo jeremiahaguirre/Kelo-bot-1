@@ -1514,6 +1514,7 @@ if (typeof ITEM_MODEL_RULES !== 'undefined') ITEM_MODEL_RULES.unshift(
 // How high its seat is: straight down onto it at five places round its middle, the lowest of them (not the top of its back: on a bench with one he sat
 // 40 cm over the seat; nothing met there: its whole height)
 function makerSeatTop(mesh, box, face) {
+      if (!mesh.isObject3D) return box.max.y;
       mesh.updateMatrixWorld(true); const c = box.getCenter(new THREE.Vector3()), ray = new THREE.Raycaster(), dn = new THREE.Vector3(0, -1, 0), shown = mesh.visible; let y = null; mesh.visible = true;
       for (const [f, s] of [[0, 0], [0.12, 0], [0.06, 0.1], [0.06, -0.1], [-0.06, 0]]) {
         ray.set(new THREE.Vector3(c.x + Math.sin(face) * f + Math.cos(face) * s, box.max.y + 0.5, c.z + Math.cos(face) * f - Math.sin(face) * s), dn);

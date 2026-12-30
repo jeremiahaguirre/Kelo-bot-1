@@ -56,6 +56,7 @@ const KELO_ACTIVITIES = {
   'roadworks.js': 'rwRunTask',
   'seasons.js': 'researchSnowTravel',
   'shopkeeping.js': 'listForSale',
+  'coderequests.js': 'wishWriteAt',
   'shopmaker.js': 'arrangeFlowersIn cookFoodOrder makerCastRun makerIdeaFromInternet makerWeldRun sitOnMadeSeat storeThingsInMade',
   'skills.js': 'practiseSkill',
   'snowgear.js': 'gearBringHome',

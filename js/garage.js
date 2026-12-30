@@ -44,6 +44,7 @@ function garageModel(key, drawn) {
       const g = new THREE.Group(), m = woodGlbClone(rec.scene), u = { glb: m, unit: WOOD_U };
       m.scale.setScalar(WOOD_U);
       g.add(m);
+      if (key === 'hallmig') { const gun = new THREE.Group(); gun.name = 'gun'; m.add(gun); }   // (the gun in its holder and its coiled lead, js/machinelooks.js draws them into it: gone from there while he has it in his hand)
       GARAGE_MODEL_PARTS.forEach(n => { const o = m.getObjectByName(n); if (o) u[n] = o; });
       [['carriages', 'carriage_'], ['runways', 'runway_'], ['jaws', 'jaw_']].forEach(([n, pre]) => {
         const list = [];

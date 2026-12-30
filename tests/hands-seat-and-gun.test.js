@@ -5,10 +5,10 @@ test('seat height: a bench with a back is sat on at its seat, a stool at its top
   const src = read('js/shopmaker.js'), i = src.indexOf('function makerSeatTop('), body = src.slice(i, src.indexOf('\n    }\n', i) + 6);
   const top = new Function('THREE', body + '; return makerSeatTop;')(THREE), at = (g, w, h, d, y, z) => { const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), new THREE.MeshBasicMaterial()); m.position.set(0, y, z); g.add(m); };
   for (const face of [0, 1.1, -2.4]) {
-    const bench = new THREE.Group(); at(bench, 2, 0.06, 0.6, 0.72, 0); at(bench, 2, 0.3, 0.05, 1.25, -0.28); bench.rotation.y = face; bench.visible = false; bench.updateMatrixWorld(true);
+    const bench = new THREE.Group(); at(bench, 2, 0.06, 0.6, 0.72, 0); at(bench, 2, 0.3, 0.05, 1.25, -0.28); at(bench, 1.9, 0.7, 0.05, 0.35, 0.2); bench.rotation.y = face; bench.visible = false; bench.updateMatrixWorld(true);
     assert.ok(Math.abs(top(bench, new THREE.Box3().setFromObject(bench), face) - 0.75) < 0.01); assert.equal(bench.visible, false);
   }
-  const stool = new THREE.Group(); at(stool, 0.5, 0.06, 0.5, 0.7, 0); stool.updateMatrixWorld(true); assert.ok(Math.abs(top(stool, new THREE.Box3().setFromObject(stool), 0) - 0.73) < 0.01);
+  const stool = new THREE.Group(); at(stool, 0.5, 0.06, 0.5, 0.7, 0); at(stool, 0.1, 0.7, 0.1, 0.35, 0); stool.updateMatrixWorld(true); assert.ok(Math.abs(top(stool, new THREE.Box3().setFromObject(stool), 0) - 0.73) < 0.01);
 });
 test('the welder on its cart has its gun as a part of its own', () => {
   const b = fs.readFileSync(path.join(root, 'assets/models/workshop/machines/hallmig.glb')), j = JSON.parse(b.subarray(20, 20 + b.readUInt32LE(12)).toString());

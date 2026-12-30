@@ -1550,7 +1550,7 @@ async function laAudition(W) {
       } finally {
         indoorTrip.pose = null;
         // (called off before he handed his sides in: he pockets them)
-        if (sides && carriedObject === sides) setCarriedObject(null, 0, { stow: true });
+        if (sides && carriedObject === sides) setCarriedObject(null, 0, { pack: true });
         if (focus && typeof clearKeloFocus === 'function') clearKeloFocus(focus);
         if (typeof laWorld !== 'undefined' && laWorld) laShowRoomOf(of, false);
       }

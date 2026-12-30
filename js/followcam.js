@@ -923,7 +923,7 @@ function fcamToolSide(dt = 0) {
 // his way down, the door and where he will stand are all seen, with a free way there for the lens; it goes there softly, stands still while he climbs, and takes up
 // its walk behind him once he has gone off a few steps. It is looked for while the vehicle still rolls out, so it is known before the door opens. The place it has
 // already is as good as any if he is seen from there; and the player's own hand on the view ends it.
-const FCAM_CAB = { pitch: [0.3, 0.62, 0.88, 0.95], dist: [6.4, 8.6, 5, 11], turns: 16, look: 10, off: 2.6, stay: 5, top: 20, pull: 80, good: 0.5, steep: 0.93, round: 5, lost: 14, roll: 3 };
+const FCAM_CAB = { pitch: [0.3, 0.62, 0.88, 0.95], dist: [6.4, 8.6, 5, 11], turns: 16, look: 10, off: 2.6, stay: 5, top: 18, pull: 80, good: 0.5, steep: 0.93, round: 5, lost: 14, roll: 3 };
 const fcamCab = { on: false, id: null, dir: '', todo: null, at: 0, low: -Infinity, outX: 0, outZ: 0, best: null, cost: Infinity, spot: null, way: [], v: 0, seen: [], own: [], box: null, x: 0, z: 0, t: 0, since: 0, stillT: 0, wasX: 0, wasZ: 0, done: '' };
 const fcamCabD = { x: 0, y: 0, z: 0 }, fcamCabP = { x: 0, y: 0, z: 0 };
 // The first solid thing that way, the vehicle he climbs out of too
@@ -1050,7 +1050,8 @@ function fcamCabHome(v, k) {
   C.homeD = C.homeAt ? Math.hypot(C.homeAt[0] - k.x, C.homeAt[1] - k.z) : Infinity;
   return C.home;
 }
-function fcamCabEnd() { const C = fcamCab; C.on = false; C.wait = false; C.shut = []; C.climb = null; C.spot = null; C.todo = null; C.id = null; C.own = []; }
+// (he drives off: the ride's view fetches the lens softly, as at the start of a ride. He had sat there a while by then, and it came at three times its speed, 23 u a second)
+function fcamCabEnd() { const C = fcamCab; if (C.on && state.riding) fcamView.rideT = 0; C.on = false; C.wait = false; C.shut = []; C.climb = null; C.spot = null; C.todo = null; C.id = null; C.own = []; }
 // The lens on its way there, begun and ended softly; then it stands
 function fcamCabLens(V, S, dt) {
   const C = fcamCab, P = V.p; let left = dt;
@@ -1216,7 +1217,8 @@ function fcamWayRound(V, d, dt) {
     V.wayAt = V.wayT ? (V.wayAt || 0) - dt : 0; V.wayT = (V.wayT || 0) + dt; if (V.wayAt > 0) return 0;
     V.wayAt = 0.15;
     const bad = way => { let n = 0; for (const t of [0.15, 0.3, 0.45, 0.6, 0.75, 0.9]) if (fcamBehindIt(V, exploreCam.goal.yaw + way * t) < Infinity || fcamHouseBehind(V, exploreCam.goal.yaw + way * t) || fcamTurnShut(V, exploreCam.goal.yaw + way * t)) n++; return n; }, a = bad(d), b = a && Math.abs(other) < 4.7 ? bad(other) : 9;
-    if (a && b && V.wayT < FCAM_WAY_S && !(fcamBehindIt(V, exploreCam.goal.yaw) < Infinity)) return 0;
+    // (it waits only where it stands well: close up behind him at the storehouse's door it has to get away from there, by the better of the two ways)
+    if (a && b && V.wayT < FCAM_WAY_S && !(V.tight > 0) && !(fcamBehindIt(V, exploreCam.goal.yaw) < Infinity)) return 0;
     V.wayTo = Math.sign(b < a ? other : d);
   }
   return Math.sign(d) === V.wayTo ? d : other;

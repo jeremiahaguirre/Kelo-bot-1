@@ -346,6 +346,12 @@ function hallWheelNear() {
       if (mesh) mesh.traverse(o => { if (!/^vglb:wheel_/.test(o.name)) return; const d = new THREE.Box3().setFromObject(o).getCenter(p).setY(keloGroup.position.y).distanceTo(keloGroup.position); if (d < bd) { bd = d; best = o; } });
       return best;
     }
+// A lug nut of the wheel before him: a little over its middle, on the rim's own metal as he sees it (world); null: no wheel near (the wrench hammered at the tire's tread)
+function hallLugPoint() {
+      const w = hallWheelNear(); if (!w) return null;
+      const b = new THREE.Box3().setFromObject(w), c = b.getCenter(new THREE.Vector3()), k = keloGroup.position, thin = b.max.x - b.min.x < b.max.z - b.min.z ? 'x' : 'z', s = Math.sign(k[thin] - c[thin]) || 1, from = c.clone(); from.y += 0.1; from[thin] = c[thin] + s * ((b.max[thin] - b.min[thin]) / 2 + 0.4);
+      const d = new THREE.Vector3(); d[thin] = -s; const h = new THREE.Raycaster(from, d, 0, 2).intersectObject(w, true).find(q => q.object.visible); return h ? h.point.clone() : null;
+    }
 // The hood of a truck, opened: the body is one piece, so its flat hood gets a panel in the body's own paint, hinged at the
 // windshield, and the dark engine bay it uncovers. Measured on the model (in the mesh's own space, its nose toward -x or +x)
 function hallHoodSpec(mesh) {
@@ -432,18 +438,15 @@ async function garageWithTool(ctx, node, stand, face, title, ms, speech) {
       const st = machineStand(ctx.def), k = hallHere(ctx.site);
       if (Math.hypot(k.x - st.x, k.z - st.z) > 0.6) await ctx.walk(st.x, st.z);
       ctx.face(ctx.def.at.x, ctx.def.at.z);
-      const got = node && await garageTake(node, node, ctx);
+      const got = node && await garageTake(node, node, ctx, { fist: GARAGE_WRENCH }), hl = new THREE.Vector3(), hr = new THREE.Vector3();
       // (it is in his fist and goes where his hand goes: his hands are held on the work only, never on the tool itself, which
       // then chased them and floated 40 cm off)
       await ctx.walk(stand.x, stand.z);
-      const p = garageCarSide();
-      if (p) await garageStepTo(ctx, p);
+      const p = hallLugPoint() || garageCarSide();
+      if (p) await garageStepTo(ctx, p, null, 0.55);
       ctx.face(face.x, face.z);
       // (the tool's nose on the wheel: his right hand a tool's length short of it, the left behind it)
-      const free = got && p ? wshHands(() => {
-        const f = keloGroup.rotation.y, fx = Math.sin(f), fz = Math.cos(f), t = performance.now() / 1000, j = 0.01 * Math.sin(t * 40);
-        return { r: new THREE.Vector3(p.x - fx * (0.26 + j), p.y, p.z - fz * (0.26 + j)), l: new THREE.Vector3(p.x - fx * 0.34 + Math.cos(f) * 0.12, p.y - 0.06, p.z - fz * 0.34 - Math.sin(f) * 0.12) };
-      }) : null;
+      const free = got && p ? wshHands(() => garageWrenchHands(p, hl, hr, performance.now() / 1000)) : null;
       await machineStep({ ...ctx, work: () => { indoorTrip.pose = null; } }, title, ms, null, speech);
       if (free) free();
       if (got) { await ctx.walk(st.x, st.z); ctx.face(ctx.def.at.x, ctx.def.at.z); await garageSetDown(node, ctx); }

@@ -447,13 +447,12 @@ function oilWay(ctx, R, to) {
     }
 
 // --- His hands ---------------------------------------------------------------------------------------------
-const oilPalm = h => h.localToWorld(new THREE.Vector3(0, -KELO_PALM, 0));
 async function oilHandsThere(l, r, ms = 1800) {
       const t0 = performance.now();
       while (performance.now() - t0 < ms && indoorTrip.active) {
         await keloNextFrame();
-        const L = l && l(), Q = r && r(), a = oilPalm(keloLeftHand), b = oilPalm(keloRightHand);
-        if (L && Q) { if (Math.min(Math.max(a.distanceTo(L), b.distanceTo(Q)), Math.max(a.distanceTo(Q), b.distanceTo(L))) < 0.06) return; } else if (Math.min(a.distanceTo(L || Q), b.distanceTo(L || Q)) < 0.06) return;
+        const L = l && l(), Q = r && r(), a = p => keloPalmOff(keloLeftHand, p), b = p => keloPalmOff(keloRightHand, p);
+        if (L && Q) { if (Math.min(Math.max(a(L), b(Q)), Math.max(a(Q), b(L))) < 0.06) return; } else if (Math.min(a(L || Q), b(L || Q)) < 0.06) return;
       }
     }
 // His right hand on get() (a point in the world, read every frame), his left on other(); his body goes down or leans to it

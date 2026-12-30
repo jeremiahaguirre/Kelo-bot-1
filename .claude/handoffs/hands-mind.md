@@ -1,4 +1,108 @@
-# Hands and mind #10 (2026-12-30), on fix/hands-mind8 (from #9's 27a47bb). READ FIRST; #9's to #1's handoffs follow below. READY
+# Hands and mind #13 (2026-12-30), on fix/hands-mind9 (from #12's 3328356; trial/update4c 21ab287a joined). READ FIRST; #12's to #1's handoffs follow below. READY 1
+
+## 1. Frame time of the fist that shuts by itself (js/kelo-grip.js)
+It cost: 0.7 ms a frame while it looked (up to 7 in one frame, when it went through the whole tree). Now the tree in pieces of 700, boxes before triangles, triangles told by their bare numbers: 0.16 to 0.26 ms while it looks (scripts/grip-cost.js, the worst case: both hands swept round), worst frame 1.1 to 1.7 (one of 7 on Low in town). At rest nothing: his whole pose 0.425 ms on the trial, 0.415 here (hall, High).
+Whole frame against 21ab287a, two copies, both orders, mean of the two: High town +0.9 %, hall +0.9, kitchen +1.0; Low town -0.9, hall +1.0, kitchen -1.9; each about +/- 1 to 2: no cost to be seen, 1 % cannot be ruled out. (That was before point 2; what that adds is once as he takes a thing: keloGripSearch 0.2 to 8 ms, a house plant of 58,000 triangles 20.)
+
+## 2. The misses, by cause
+| what | cause | now |
+|---|---|---|
+| Acrylic, steel plate, skeleton 19 to 37 cm off, copper blank 248 | THE CHECK, not the game: it counted what he only reached for as held, and measured a stretched box (a sheet 3 mm thick) in its own squashed frame | both mended, it proves itself on such a box before every run; the sheets: 0 to 4 cm |
+| 3D printer 8 cm, also toolbox, boots, camera, tent, backpack | js/surfaces.js called a thing soft for ONE rubber or leather part: it hung over his right hand like a rag | js/softness.js softBends: only what really bends |
+| Easel 28, oak bench 13, folding chair | faces looked for at one height only; the easel's one back leg was towards him | js/kelo-handoff.js keloGrips: the height that has faces for both palms, the other side towards him if need be; the same points for taking, carrying and setting down |
+| Planks, fertilizer, shovel in his head at the pickup | he bent to the belt whatever stood on it | js/basements.js asrsBeltPose: to where his hands go |
+| Watering can 9 cm | hugged by its drum | by its handle from the belt on, his other palm under its foot as he pours, his hand on the tap's lever |
+| Impact wrench 5 cm in his head | held by its middle | by its pistol grip, on the lug nuts (js/garage.js GARAGE_WRENCH, hallLugPoint) |
+| MIG gun 13 cm in his chest at the KX308 | he stood hard by the track; the helper only steps nearer | steps back to a gun's length |
+| Picking flowers for the vase | there were none: he crouched 4 s with the vase in his arms | five stems one by one into the vase (wildflower.glb) |
+| Sanding and measuring a birdhouse, hands 1.2 m off | it stood on its 1.75 m post on the bench, he sanded the air under its roof | made lying on the bench (projectLayOnBench) |
+| Skis 62 cm off as he took them | their length counted as height | from where they lie |
+| Rotor 9 to 12, chuck blank 8 | a step whose hands ask for nothing just then took his palms off what he carried | keloReach.asks |
+| Push stick | open hand | gl, gr in woodRipHands |
+| Digging END | the check left out triangles of the ground | the blade is in the ground (picture) |
+New in the check: JUMPED INTO HIS HAND, his palm's distance in the frame a thing becomes his.
+LA days #2's lines in keloHandoffKeep (keloKeepSettle) are in; for things held by keloGrips only the height eases, not the depth.
+Held further off his knees as he walks (#12), his palms were left 6 cm behind: they go with it now (keloKeepPoint, keloHeldShift). All he carries, walking: 0 to 3 cm, a surfboard 5.
+
+## 3. Gates, code 00b154ce
+Affected tests against 21ab287a: 356 files, one failed (a test that cut out one function without its new helper), mended and that file passed; the other 355 passed one test-only commit earlier. build:site, build:web good. Smoke 174 models, 0 page errors, 0 missing files. Live's six saves (main 048816e): 0 page errors, farms differ: nothing, quarry record kept. Played on this very code: laser, plasma, woodshop, printer, plants, flowers, the 44 carried things (0 jumped into his hand); the garage jobs, blank, birdhouse, casting, snowman, hens and eggs on builds a few commits earlier. NOT run: full npm test; whole-frame times after point 2.
+
+## 4. OPEN, in this order
+1. Point 4 of the brief: .claude/handoffs/hands-sheet-12.jpg, NOT begun. Good "now" scenes with --shots: pickup's lug nuts, flowers, watering can (at the tap and pouring), birdhouse on the bench, easel; and saw, truck weld, lemonade of #11. "Before" build: the trial 21ab287a.
+2. Point 5: the 49 jobs (list at the end of tools-home-12.txt), farm, farmbuild, deed, mega, haul, shape, quarry, road, then --la 1; then cooking and pastimes (soup in the pan). NOT begun.
+3. Small ones seen: form side at the casting yard 13 cm as he takes it kneeling (js/shopmaker.js castSetForm), shovel at the pickup 9 cm and half open as he reaches, wheel off the balancer and at the tire changer 9; saw 3.8 cm in his head "Sawing to the line"; block and rule cross his chest for a moment as they come out of his pack; can 8.7 cm in him for one look as he lifts it at the tap; basket of eggs 4.8, printer 3.9 in his leg.
+4. machine:woodturning gives back "false" in this check; whether it did before is not looked into.
+How to run: the skill, and `XJ=.claude/handoffs/hands-mind/scenes/carry2.xj.js` (and carry.xj.js) for what he carries; hold-probe.xj.js prints palms, targets and faces (needs KNOWN=<the --known file>); --shots 'words of the card@every ms@how many@x,y,z off him'. Pictures with --looks take 3 to 5 times as long. A run that ends "still at it" now also gives back what window.__pr holds.
+
+---
+
+# Hands and mind #12 (2026-12-30), on fix/hands-mind9 (from #11's bc6c706). #11's to #1's handoffs follow below. NOT READY
+
+STOPPED at the context limit. Point 1 done. Point 2 (BUG-746) done but for the lines under OPEN. Point 3: 117 of the 166 home jobs of the first part played, their misses NOT cured, LA not begun. Points 4 and 5 not begun, no sheet 12. The code is 46c2a62.
+
+## 1. His fist shuts by itself (js/kelo-grip.js, called in keloApplyReach, js/kelo-ik.js)
+Every hand a step sends somewhere without a grip of its own looks at the faces within 7.5 cm of its point (what he holds first, else the world; 2500 triangles a frame, once, and again when the point leaves). A bar: shut by its thickness, wrist turned to it, palm drawn onto it up to 5 cm. A knob: shut. A sheet, wall, big box: left as it is. So a flat hand on a sheet needs nothing said; a step that must stay open on a bar gives gl, gr or opts.grip about 0.12. A step's own gl, gr always wins; "both hands on one point" (one point for both) is left out.
+Frame time NOT measured in the game (unit test only: a 48,000 triangle ring, under 6 ms in any frame).
+
+## 2. BUG-746, long and wide things
+| what | was | now |
+|---|---|---|
+| A 3 m pipe, lumber, carried | aslant through his hips, 7 cm (3.2 cm in the pose test) | along his right side (js/longtools.js, "past") |
+| Something tall that stands before him, taken | bent down, his head up to 19 cm in it | taken upright at his hands' height, standing further off (js/kelo-handoff.js, KELO_HANDOFF.tall, tallAhead) |
+| Skis | 4 to 5 cm in his head | top leans away |
+| Boxes, logs, cello while walking | about 5 cm in his knees | 6 cm further off as he walks (KELO_STRIDE_Y, js/animations.js) |
+| Wide open things | palms 9 to 28 cm from any face | keloHandoffFaces finds the faces at carrying height: guitar and folding chair cured, easel and oak bench NOT |
+The check: scripts/tool-page.js "through", printed by tool-table.cjs as IN HIS BODY. Scene: scenes/carry.xj.js, 35 things taken, held, walked with and laid down (about 3 min in two browsers). Cards over 3 cm: 22 before the cures of taking, 5 now, to 5.1 cm. That scene was NOT played on the old build; on it "sh:1 bench" shows the planks 13.4 cm in him.
+
+## 3. The sweep: .claude/handoffs/hands-mind/tools-home-12.txt (table, then the 49 jobs not played yet)
+It ran on a build BEFORE "low things further off his knees". Worst first, none cured:
+- Sheets in the machine jobs: "Taking an acrylic offcut" 37 cm, "a sheet of plate off the stack" 32, "Lifting the skeleton" 28, "Taking it to the next station" 24, "Lifting an acrylic sign" 23. Probably one cause (js/machines.js), not looked into.
+- "Taking a copper-clad blank" 248 cm; laser-cut sign on the stairs 25 cm.
+- "MIG welding the cracked frame" on the KX308 excavator: gun 13 cm in his body. Impact wrench 5 cm in his head (excavator shoes, truck lug nuts).
+- Open hand: push stick, boards at the mitre saw, glass vase.
+- Not misses as far as I can tell, not looked at in pictures: "Digging" and planing END (the end is measured in the air), juggling, typing.
+
+## OPEN, in this order
+1. Those misses, then the 49 jobs, then the other home jobs (farm, farmbuild, deed, mega, haul, shape, quarry, road), then --la 1.
+2. Planks taken at the pickup point: still 13.4 cm in his head ("Pine planks arrived at pickup!"): opts.from says where they stand, so they are not moved off. Easel 28 cm, oak bench 13 cm from his palms.
+3. Gates for READY 1: frame times (town, garage hall, kitchen) and live's six saves, both NOT run.
+4. Points 4 and 5 of the brief.
+How to run a part: `node scripts/all-jobs.cjs --site <copy of _site> --out <dir> --only '<regex>' --tools 1 --group 4 --jobs 2 --cap 240 --cap2 240 --known <file>` (about 40 min for 166 jobs; it goes on where it stopped). An XJ scene is added to the whole job list: give --only its exact name.
+
+## Gates on 46c2a62
+Affected tests against bc6c706: 135 of 135 files. build:site, build:web good. Smoke 174 models, 0 page errors, 0 missing files. Saw, truck weld and lemonade played again: 0 misses. NOT run: frame times, live's six saves, full npm test. New tests: grab-itself, long-beside-him (each of its 3 fails on bc6c706).
+
+---
+
+# Hands and mind #11 (2026-12-30), on fix/hands-mind9 (from #10's b35a25831). #10's to #1's handoffs follow below. NOT READY
+
+STOPPED at the context limit: point 1 (BUG-744 a, b, c) done but for the open lines below; point 2: the check is built, the sweep over ALL jobs is NOT run; points 3 (only what goes into pot and jug) and 4 NOT done. No sheet 12.
+
+## Why (seen in pictures from two sides, scripts/all-jobs.cjs --sides 1)
+| what | cause | cure |
+|---|---|---|
+| Every tool lay beside a half open hand | NOTHING shut his fingers when a step sent his hand somewhere (setKeloReach): grip stayed at rest, 0.3 | js/kelo-ik.js: a step's fn() may give gl, gr (how far each hand shuts) and al, ar (the way the handle runs, world): keloFistRound turns the wrist so the handle runs through the fist and solves the arm again. opts.grip as well. A carried thing in one fist (userData.fist): 0.88 by itself |
+| a) Sawing at the bench | the saw was there, his hand open beside its handle | js/woodtools.js WOOD_GRIPS, woodToolGrips (bench and woodshop); the step a little longer. The card said "Sawing" while he carried the cut planks to the bay: now "Carrying the cut pieces to the bay" |
+| b) Welding a truck frame | a big truck was lifted 1.2 u, over his reach: nothing at his height, the nozzle stopped at a point of its box, in the air | lifted 0.3 for this job; js/garage.js garageFramePoint: a point of the body's own metal at 0.95 to 1.55 u, never through a wheel. His other hand under the gun's neck. Both gloves were on |
+| c) Lemonade | the thing was tipped INSIDE what he carried, his hands stayed where the carried thing was: bottle, basket, sugar box all hung in the air | js/pastimes.js stoveTipIn anew: the thing goes where the step says and his hands are on it in the same frame. Counted things one by one; lemons laid on the board, cut with a knife, each half pressed over the jug (lemon-press.glb, tools/blender/items/models/lemon-press.py) |
+
+## The check
+all-jobs.cjs --tools 1 (scripts/tool-page.js): under each card, standing: tool drawn, palm to its faces, how far that hand is shut, its far end to the nearest face of the world. `node scripts/tool-table.cjs <out>` prints the misses, worst first.
+On b35a25831 it finds all three: sawing (open hand 71 % of the step), the truck weld (open 100 %, nozzle 23 cm from anything), lemons (no palm within 7 cm, 10), sugar (9), bottle and spoon (open hand). Here, the same scenes: 0 misses; hand 1 to 6 cm from the thing, shut 0.5 to 0.92, the nozzle on the steel. It does not see a thing that goes THROUGH him (OPEN 1), nor whether a gun points at the right place, only that it is near something. "Sawing" was measured with its first version only.
+
+## OPEN, in this order
+1. Carrying the cut planks to the bay: they stand aslant THROUGH his body and his fingers come out of the board (look-pictures of "sh:1 bench"), before and after. Cause not looked into.
+2. Run --tools 1 over the whole job list (home, then --la 1), the table, cures. Reaches that give no gl/gr still have open hands: 60 and more callers of setKeloReach({ held: true }); the table names them. Give each gl, gr, al, ar.
+3. A soup and another dish in the pan with the new stoveTipIn: NOT played.
+4. Point 4 of the brief (the two dead cards), the three missing pictures, sheet 12, frame times, live's six saves.
+Blender: PYTHONPATH with numpy for Python 3.12 (pip install --target X --python-version 3.12 --only-binary=:all: numpy).
+
+## Gates
+Affected tests against b35a25831: 152 of 152 files. build:site, build:web good. Smoke 174 models, 0 page errors, 0 missing files. NOT run: live's six saves, frame times, full npm test. Test: tests/shut-fist.test.js.
+
+---
+
+# Hands and mind #10 (2026-12-30), on fix/hands-mind8 (from #9's 27a47bb); #9's to #1's handoffs follow below. READY
 
 READY: the code is 6296aef (what comes after it is this file, GEMINI.md). Not merged with trial/update4c e2d81eb here; a trial join of the two had no conflict and builds.
 

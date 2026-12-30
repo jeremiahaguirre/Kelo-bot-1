@@ -1,4 +1,4 @@
-# Smooth play #3 (2026-12-30), branch fix/smooth-play2 from trial/update4c f4a9931. For update 4, NOT live, NOT READY yet. No PR, no AI lines
+# Smooth play #3 (2026-12-30), branch fix/smooth-play2 from trial/update4c f4a9931. For update 4, NOT live. READY 2026-12-30: code c281931 (after it only tools and notes). No PR, no AI lines
 ## Tools (each says at its top how it is used)
 minute-load.cjs (all processes and threads minute by minute, website or Windows app), garbage.cjs (who makes the garbage), key-turns.cjs (which materials three.js looks a shader up for again and again), keys-same.cjs (js/shaderkeys.js on and off, pixel by pixel), update-lag.cjs (how long the app cannot answer while it copies an update), horizon-lines.cjs (BUG-677).
 ## 1. BUG-646, ten minutes from a fresh start, Medium, one run each (minutes 3 to 10)
@@ -18,7 +18,24 @@ b. js/perf.js mergeStaticSteps: one look through the world at the end, a materia
 c. js/shaderwarm.js shaderWarmTurned: one new shader at a time (atOnce for js/basements.js, which sets the renderer up round the call).
 d. desktop/content.js: an update's files copied without holding the app up, 314 -> 29 ms (needs an app release, Jeremiah's own yes).
 Tried and dropped: uniform3f by a reused array (slower: 68 against 40 ns).
-## 5. BUG-677: not reproduced (450 views, home and LA, noon and dusk). Needs the first picture and its seed.
+e. js/chunks.js, js/picturebatch.js, js/shadowbatch.js: joining waits for a frame with room (frameFull).
+## 3. Frames over 30 ms (in brackets over 100), two runs each, hitches.cjs, both orders, nothing beside. trial = f4a9931
+| | live | trial | ours |
+|---|---|---|---|
+| town 1275 s | 79 (6), 68 (4) | 55 (1), 48 (0) | 38 (0), 63 (0) |
+| LA with the train 1275 s | 66 (4), 62 (4) | 59 (1), 67 (2) | 69 (0), 56 (0) |
+| first 75 s in town, with e | 31, 35 | 27, 30 | 19, 8 |
+The two long tables are from BEFORE e. Town and LA have no fewer small ones than trial. interiorShow: 5 such frames in trial, none in ours; shaderWarmTurned 49 (live 121) -> 20 ms at most.
+Seen after 7.4 / 7.1 / 7.2 s (live, trial, ours; four loads each): the same.
+In the slow frames now: garbage 40 to 76, many small workers in the first 5 s, item models 9 to 16 ms, surfaceFitMesh 15 to 27 and laPierStructures 28 on the LA train, pictures sent 40 to 60 (software driver).
+## 4. Same picture
+js/shaderkeys.js on and off: home 12 views each on High and Low, LA 8 on High: 0 pixels, but for the lake (1 step, as off against off) and LA's street right after arriving (99,000 pixels, off against off too: the world still changes then; what changes was not looked for). First picture after a change of lamps, shadows, haze, cuts: 0. The sky light's switch hardly changes a picture there: a weak check.
+Grass (grass-late.cjs, High and Low, against live): the same patches, at most 9 / 4 frames later, no bare ground in the worst pictures of driving and turning. One model a frame: NOT photographed.
+Script time against trial, %: High town -6.0, house -3.5, farm -1.1, street -0.8, beach -2.2. Low town -3.8, house -0.2, street -2.8, beach -3.9, FARM about +1.2 (+2.7, +2.4, +1.1, +0.2; the check of each draw costs a little where nothing is saved).
+## 5. BUG-677: not reproduced
+450 views across the horizon and 153 with the lens 1 cm above, at and below large level surfaces (home, LA); Medium and High. NOT done: the ride home and the Ferris wheel frame by frame.
+## Checks
+Affected (base f4a9931) 156 of 156 files, before the last tool changes; syntax all; build:site, build:web; smoke 174 models, 0 errors; live's six saves nothing lost, 0 page errors. NOT run: full npm test, farm and haul scenes, update-lag on Windows, balanced frame times.
 
 # Below: Smooth play #2, older
 # Smooth play #2 (2026-12-29), branch fix/smooth-play, trial/update4c aa25147 merged in. For update 4, NOT live. No PR, no AI lines

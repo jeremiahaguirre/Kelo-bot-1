@@ -1,3 +1,42 @@
+# fix/la-people (LA days #5), from fix/la-days4 04ea7ebb. Part A = the LA day of seed 23 and its cures, for update 4 (READY sha: see the coordinator's message). Part B (BUG-755, the people from near) comes after it on the same branch, NOT for update 4. No pull request, no AI lines
+The day (ours, build of 04ea7ebb, `PRE='const RICH = 1;' run.sh <out> dayown ours 31000 30 <site> balanced 7 23`, 66 minutes): in LA 7:09 to 19:41, home 19:49; every sheet looked at (one picture each 30 s of the game's clock, 47 sheets) and every change of card; two film parts and a commercial, office, 19 things bought, 13 visits to the penthouse. 2400 + 1000 earned - 1330 spent = 2070, to the cent. Live, same seed (origin/main 333b18624): in LA 7:11 to 9:32, home 9:43, log and four sheets looked at.
+Scenes: la-days5 (run.sh finds the older ones too): tilt.js (the carousel's time, how near the Tilt's cars come), cross.js (the way to a Kuber on either kerb, metres on the road off a crossing).
+| found, cured | on live too |
+|---|---|
+| 7:03 the sign over the rear windscreen of the LA train read back to front (the nose is mirrored): js/latrain.js | same code |
+| 10:45 a car of the Tilt swung past before him: its cars came down to 0.92 u over the open deck, his way back from the pier's end runs under them. Tower 12.3 for 9.6: 3.62 u clear, measured while he walks there: js/lacoast.js | same code |
+| arcade, dealer's lounge, observation deck, pier's end, park: the same three sentences round and round for as long as he is there; each once now: laSayOnce, js/latrip.js | same code |
+| 11:31, 18:43 a ride on the carousel lasted 9 s on the horse's round (the table gave it 4 minutes and nothing read it): 98 s on the horse now, the table says 3 minutes with getting on and off | same code |
+| 13:00, 16:42 to a Kuber on the far kerb he went straight over the avenue (from a forecourt or the pier's deck, off the walk map): over the crossing now, laKuberWalkTo in js/lalife.js; 22 and 33 u on the road before, 0 now | same code |
+Not mine, handed on: lamp post before the lens for a minute (11:33, 17:24) and a wall over the whole picture (16:35 at 235,26) -> camera; office tower bare, its screens flat blue (live too); concrete walls streaked like wood, dark shade -> LA surfaces; "Having a coffee in his kitchen" stays on the card for the 15 s he walks to the sofa, cap on in bed and in the sea -> penthouse, daily life; the penthouse every half hour (cured by fix/daily-life3 on trial/update4c).
+Nothing found: people standing in each other, hands full after eating, a seller missing.
+
+# fix/la-days4 (LA days #4), READY 2 = c63275b0a (named to Join #19), READY 1 = b5fab0d (joined). No pull request, no AI lines. Go on as LA days #5
+Scenes: la-days4/run.sh (finds la-days3, 2 and la-days too). Picture: la-days4/sellers.jpg.
+| point | cause and cure |
+|---|---|
+| 1 lift of Tower B | js/roomsight.js took the lens in the car for "in the penthouse" and left out what was still below its floor: laGlassRoom(..., wells), laLiftWell (js/ladowntown.js). Whoever rebuilds the tower keeps it |
+| 2 knots of people | two who met head on each waited for the other for good; all who came after stood there too (live: 16 of 40 in knots after 4000 s of their tick). js/lacrowd.js laCrowdTick: pass anybody who does not walk, queue only behind one who waits for light or car (p.held), turn back where there is no room (laTurnBackWalker) |
+| 3 pier lemonade | by the rail, off the line people walk on; a post before the lens counts when the side is picked (js/followcam.js fcamPostBefore). My same change at the pretzel stand put him where a bench stands: cured by Join (laPierRail) |
+| 4 ice cream seat | not cured: all shade tried in LA is alike (grey card 17 27 36 of 255 at 9:03, sun 101 104 105), live looks the same. With LA surfaces #6 (BUG-732) |
+| 5 footbridge at night | as on live (means within 2 of 255). Station's branch |
+| 6 sellers | none by plan; now LA_SELLERS, laSellerAt (straight across the counter; laUnderTop: a counter is hollow, four stood in it at first), laSellerSeen (in the scene only where the lens can see them) |
+| 7 penthouse coffee | not reproduced in one play, nothing changed: look at every coffee of the day |
+| 8 his own purchases | mail `bought: true`: "My X is here: I bought it at ..." (js/latrip.js, postoffice.js, agent.js) |
+| chat requests while he walks | laErrand's act (the helicopter branch's lines); laAskedAct: to surf, to ride a bike, to buy. Three played, right |
+| stopped inside a place | once more, then let go (laKeepAct) |
+GATES of READY 2: affected 533 of 533 files, both builds, smoke 174 models 0 page errors 0 local 4xx, live's six saves 0 page errors. Three shops from inside not slower than live (four runs each, drawing left out). Street and beach not timed since READY 1 (six seeds against the base: no difference shown; never against live or on Balanced).
+
+## NEXT 1: the LA day of seed 23, NOT DONE
+The first try (before the pretzel was cured) is worthless after 7:53; the second was stopped at its first minute for want of room in the context. Of the first, only the pictures up to 7:42 were looked at (train, casting, coffee house film, surfing): nothing new found. Live's day, same seed: in LA 7:11 to about 8:45, then home; its pictures were not looked at.
+`npm run build:site; PRE='const RICH = 1;' .claude/handoffs/la-days4/run.sh <out> dayown ours 31000 20 _site balanced 7 23` (about 100 minutes beside a second browser; the same call plays the same day again; run it on a copy of _site). For live the same with a build of origin/main. All pictures looked at (about 95 sheets: that is most of a context, take it first), a new list at the top of this file, small ones cured. Wanted in it: evening after 20:40, rain if the seed has it, every coffee, every purchase, people round him.
+
+## NEXT 2: BUG-755, LA's people seen close (coordinator, 2026-12-30), after the day, NOT for update 4
+New branch fix/la-people from fix/la-days4. Today they are dolls: pointed shoulders, flat hair caps, no fingers, painted faces. Jeremiah on 30 Dec: "better texture and realism please". First ONE woman and ONE man in Blender by script (today's: tools/blender/people, table LA_PEOPLE_MODELS in js/lacrowd.js, tests/la-people.test.js): real proportions, clothes with folds, hair with shape, hands with fingers, a calm face; same skeleton and walk; far away the light shape of today, no frame time. Both close beside today's shown to the coordinator before the rest (ages, skins, hair, clothes, shop dress).
+
+## Traps
+A scene that ends in the first picture loses its notes (wait before window.__over). perf-same.cjs always plays seed 7: one seed says where people happen to stand, not what a change costs; EYE=x,y,z,tx,ty,tz with area spot puts the lens anywhere in LA. A stand's new place: play it to the end of the food (stands.js) before saying it is right.
+
 # fix/la-days3 (LA days #3), from fix/la-days2 b57c6b23 with trial/update4c ba08cdd27. No pull request, no AI lines
 Sheet: la-days3/sheet-3.jpg. Scenes in la-days3 (run.sh finds the older ones too): round.js (every place looked round at given hours), office.js, sunspot.js and spot.js (what draws a spot of light: one thing off at a time), makeup.js (SHOOT: the cereal advert), motors.js, motorsin.js.
 | point | cause and cure |

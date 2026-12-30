@@ -1,0 +1,7 @@
+// The carousel ridden (how long), then out to the pier's end and back: how near a car of the Tilt comes to his head, and how low it is then
+if (!await enter(false)) return 'never in LA'; const W = laWorld; state.wallet.balance = 100; const T = W.tiltRide, b = new THREE.Box3(), h = new THREE.Vector3(); let low = 99, close = 99, at = '', under = 0;
+setInterval(() => { if (!T) return; keloHead.getWorldPosition(h); for (const s of T.seats) { b.setFromObject(s); low = Math.min(low, b.min.y); const d = b.distanceToPoint(h); if (d < close) { close = d; at = `${rnd()} bottom ${b.min.y.toFixed(2)}`; } if (h.x > b.min.x - 0.6 && h.x < b.max.x + 0.6 && h.z > b.min.z - 0.6 && h.z < b.max.z + 0.6 && b.min.y < h.y + 0.6) under++; } }, 50);
+let t0 = 0, t1 = 0; const w = setInterval(() => { const on = W.carousel.rider !== null; if (on && !t0) t0 = Date.now(); if (!on && t0 && !t1) t1 = Date.now(); }, 100);
+if (ONLY !== 'pier') { await near('carousel'); await laRideCarousel(W); clearInterval(w); N('SUM carousel', ((t1 - t0) / 1000).toFixed(0), 's on the horse, wallet', state.wallet.balance); }
+if (ONLY !== 'carousel') { Object.assign(indoorTrip.pos, { x: W.wheel.c.x + 10 + LA_ORIGIN.x, z: W.wheel.c.z + 6 + LA_ORIGIN.z, y: W.pier.Y }); await PIER(W); N('SUM the Tilt: lowest car', low.toFixed(2), 'deck', W.pier.Y, 'nearest to the middle of his head', close.toFixed(2), 'at', at, 'touching distance', under, 'times'); }
+window.__over = true; return 'done';

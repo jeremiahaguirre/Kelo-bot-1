@@ -180,7 +180,7 @@ const JOB_TIMES = Object.freeze({
   'la.viewpoint': 3,                  // pier end, observation deck
   'la.ride.wheel': 8,
   'la.ride.coaster': 5,
-  'la.ride.carousel': 4,
+  'la.ride.carousel': 3,              // paid, up on the horse, round and round, and down again
   'la.arcade': 4,
   'la.shop.tackle': 3,
   'la.bike.rental': 8,

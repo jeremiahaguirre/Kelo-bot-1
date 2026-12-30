@@ -1,0 +1,35 @@
+'use strict';
+// BUG-749: what two watched mornings and a farm day showed: a look at an empty order board counted as a job, the e-scooter on and off its plug, the cafe four times of an evening, two bedtimes in a night
+const { test } = require('node:test'), assert = require('node:assert/strict'), { loadBundle } = require('./bundle-sandbox');
+const B = loadBundle(), run = s => JSON.parse(B.run(`(() => { renderAllUI = savePersistentBrainState = () => {}; hasLLMKey = () => false; ${s} })()`));
+
+test('the order board: nothing to hand over, nothing is picked; an order that can go is taken on', () => {
+  const r = run(`vorderTick = () => {}; const V = vorderEnsureState(), o = { id: 'a', status: 'open', title: 'x', kind: 'made', reqs: [{ type: 'belonging', name: 'A thing he has not', need: 1 }], expiresAtHour: 1e9, payout: 5 };
+    const out = []; V.open = []; out.push(vorderToDo()); V.open = [o]; out.push(vorderToDo()); vorderCanFulfil = () => true; out.push(vorderToDo().id, o.status); vorderTripFailedAt.set('a', Date.now()); out.push(vorderToDo()); return JSON.stringify(out);`);
+  assert.deepEqual(r, [null, null, 'a', 'accepted', null]);
+});
+test('the penthouse: after a day in LA, or at night, the goal waits for the next morning', () => {
+  const r = run(`let hour = 14, last = 0; worldNow = () => ({ hour }); laState = () => ({ lastTripAt: last }); const now = Date.now(), h = at => at ? +((hour + (at - now) / 1800000) % 24).toFixed(2) : 0, out = [];
+    out.push(penthouseTripFrom(now)); last = now - 3600000; out.push(h(penthouseTripFrom(now))); last = 0; hour = 22; out.push(h(penthouseTripFrom(now))); hour = 3; out.push(h(penthouseTripFrom(now))); return JSON.stringify(out);`);
+  assert.deepEqual(r, [0, 7, 7, 7]);
+});
+test('a ride is taken when it is quicker, or once in three hours; an aircraft only when it is quicker', () => {
+  const r = run(`state.activityCooldowns = {}; state.botPos = { x: 0, z: 0 }; const sc = { kind: 'scooter', name: 'Stand-up electric scooter', x: 20, z: 0 }, air = { kind: 'air', name: 'Helicopter', x: 20, z: 0 }, near = { x: 55, z: 0 }, far = { x: 400, z: 0 }, out = [];
+    out.push(rideWorthIt(sc, near, 55), rideWorthIt(air, near, 55)); pursuitDone('ride:scooter'); out.push(rideWorthIt(sc, near, 55), rideWorthIt(sc, far, 400), rideWorthIt(air, far, 400)); return JSON.stringify(out);`);
+  assert.deepEqual(r, [true, false, false, true, true]);
+});
+test('the e-scooter goes on the cable under half full only', async () => {
+  const r = JSON.parse(await B.run(`(async () => { const out = []; let cable = 0; keloWalkUpTo = scooterWheelIn = async () => true; scooterCableTo = async () => { cable++; return true; }; scooterDockShow = renderVehicles3D = () => {}; const b = scooterDockLine(3);
+    for (const charge of [80, 49]) { const v = { kind: 'scooter', x: b.x, z: b.z, charge, plugged: false }; out.push(await scooterRideHome(v, 'x'), v.plugged, cable); } return JSON.stringify(out); })()`));
+  assert.deepEqual(r, [true, false, 0, true, true, 1]);
+});
+test('taking it easy: the lake, the cafe once, his sofa, and then never the cafe again within three hours', () => {
+  const r = run(`isRaining = lakeFrozen = () => false; state.activityCooldowns = {}; const out = [], D = Date.now; let t = D(); Date.now = () => t;
+    for (let i = 0; i < 6; i++) { const s = easySeat(); out.push(s); pursuitDone('easy:' + s); takingEasy.left = s === 'cafe' ? null : s; t += 11 * 60000; } isRaining = () => true; takingEasy.left = null; out.push(easySeat());
+    state.activityCooldowns = {}; out.push(easySeat()); pursuitDone('deed:cafe'); out.push(easySeat()); Date.now = D; return JSON.stringify(out);`);
+  assert.deepEqual(r, ['lake', 'cafe', 'home', 'lake', 'home', 'lake', 'home', 'cafe', 'home']);
+});
+test('one night, one bed: after a sleep in the evening not again, after a nap by day at bedtime all the same', () => {
+  const r = run(`const now = Date.now(), H = 1800000, at = (hour, ago) => { state.sleptAt = now - ago * H; const w = { isNight: true, hour }; return [sleptTonight(now, w), nightBedDue(now, w)]; }; return JSON.stringify([at(23.6, 2.5), at(21.6, 8.5), at(21.6, 2.5), at(2, 4.5), at(21.6, 24)]);`);
+  assert.deepEqual(r, [[true, false], [false, true], [true, false], [true, false], [false, true]]);
+});

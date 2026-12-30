@@ -93,6 +93,15 @@ function penthouseRegisterActivity() {
       LA_ACTIVITIES.push({ key: PENTHOUSE_ACTIVITY, place: PENTHOUSE_PLACE, weight: () => (!penthouseOwned() && penthouseAffordable() ? 4 : 0), run: W => penthouseBuyInLa(W) });
     }
 
+// When he can set out for it: by day, and not twice in a day. Until then the goal waits, instead of trying every four minutes and ending at once (35 times in a day, BUG-749)
+function penthouseTripFrom(now = Date.now()) {
+      if (typeof laTrip !== 'undefined' && laTrip.phase !== 'home') return 0;
+      const h = typeof worldNow === 'function' ? worldNow().hour : 12, last = typeof laState === 'function' ? Number(laState().lastTripAt) || 0 : 0;
+      const rested = last && last <= now ? last + 6 * 3600000 : 0, at = Math.max(now, rested), hAt = (h + (at - now) / 1800000) % 24;
+      const from = at + (hAt < 7 ? 7 - hAt : hAt > 17 ? 31 - hAt : 0) * 1800000;
+      return from > now + 1000 ? from : 0;
+    }
+
 // The goal step: to LA for it (the train and its ticket, js/latrip.js), the purchase there, and it ends as
 // soon as the outcome is known. A trip that will not start right now (he is riding, indoors, busy) is not a
 // failure: false, so the goal waits a little and tries again. He says he is going only once he is on his way.
@@ -100,8 +109,8 @@ async function penthouseTrip(why) {
       if (penthouseOwned()) return true;
       if (!penthouseLaOn()) return 'la-locked';
       if (!penthouseAffordable()) return 'no-money';
-      // (by day: he was home at 22:13 and on the train again at 22:44 to buy it; false: the goal waits and asks again)
-      if (typeof laTrip === 'undefined' || laTrip.phase === 'home') { const h = typeof worldNow === 'function' ? worldNow().hour : 12; if (h < 7 || h > 17 || (typeof laState === 'function' && Date.now() - (Number(laState().lastTripAt) || 0) < 6 * 3600000)) return false; }   // (nor twice in a day)
+      // (by day: he was home at 22:13 and on the train again at 22:44 to buy it; nor twice in a day; false: the goal waits and asks again)
+      if (penthouseTripFrom()) return false;
       if (typeof ensureLaLoaded === 'function') { try { await ensureLaLoaded(); } catch (e) { return false; } }
       penthouseRegisterActivity();
       penthouseOutcome = null;
@@ -137,6 +146,7 @@ if (typeof registerGoalAction === 'function') {
     key: () => 'penthouse',
     label: () => 'going to LA to buy the penthouse',
     done: () => penthouseOwned(),
+    blocker: () => { const from = !penthouseOwned() && penthouseLaOn() && penthouseAffordable() ? penthouseTripFrom() : 0; return from ? { type: 'time', label: 'the next morning train to LA', until: from } : null; },
     run: (t, g) => penthouseTrip(g && g.title)
   });
 }

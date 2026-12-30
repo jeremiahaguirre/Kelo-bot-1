@@ -3157,7 +3157,7 @@ function runAutonomousLifeTick() {
       if (typeof assemblyActivity === 'function' && canTryKey('assembly') && assemblyActivity()) return;
       if (disc('plant') && typeof plantActivity === 'function' && canTryKey('plant') && Math.random() < plantRunChance()) { tryKey('plant', () => plantActivity()); return; }
       // Now and then he puts something in his shop, checks digital orders, or wishes his world could do something new
-      if (disc('vorders') && typeof vorderAutonomousTick === 'function' && canTryKey('vorder')) { if (tryKey('vorder', () => vorderAutonomousTick())) return; }
+      if (disc('vorders') && typeof vorderAutonomousTick === 'function' && canTryKey('vorder') && vorderToDo()) { if (tryKey('vorder', () => vorderAutonomousTick())) return; }
       if (disc('shop') && typeof tendShop === 'function' && canTryKey('shop') && Math.random() < shopChance()) { tryKey('shop', () => tendShop()); return; }
       if (disc('printer') && typeof printOnMyOwn === 'function' && canTryKey('print') && Math.random() < printChance()) { tryKey('print', () => printOnMyOwn()); return; }
       // His Workshop: learn a machine, ask for what it needs, make something, service a vehicle (js/machines.js)

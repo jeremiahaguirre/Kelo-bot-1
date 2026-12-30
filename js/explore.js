@@ -1076,6 +1076,7 @@ function exploreArmKeep(top) {
       return K;
     }
 const EXPLORE_ARM_TOP_MS = 3000, EXPLORE_ARM_OFF_MS = 30000, EXPLORE_ARM_PARTS = 150;
+const exploreArmLate = { n: 0, ms: 0, i: 0, from: 0, stop: 0 };   // (walks of parts out of his reach in this look: 20 or half a millisecond of their own; the next look goes on where this one stopped, so each has its turn)
 function exploreArmPick(list, top, items, at, T, R, far) {
       const e = exploreArmSphere.center;
       for (let i = 0, k = 0; i < items.length; i++, k += 4) {
@@ -1100,13 +1101,19 @@ function exploreArmParts(list, o, T, R, now, c = exploreArmTops.get(o)) {
       if (c.split) { const L = o.children, K = c.kids; for (let i = 0; i < L.length; i++) if (L[i] !== keloGroup) { const k = K[i], d = exploreArmParts(list, L[i], T, R, now, k && k.o === L[i] ? k : undefined); if (d !== k) K[i] = d; } return c; }
       // (the ball goes along with a part that moves: a vehicle, a cow)
       const w = o.matrixWorld.elements, off = () => { const x = c.x + w[12] - c.ox - T.x, y = c.y + w[13] - c.oy - T.y, z = c.z + w[14] - c.oz - T.z; return c.r < 0 ? Infinity : Math.sqrt(x * x + y * y + z * z) - c.r - R; };
-      let far = off(); const old = now - c.at;
-      if (far > EXPLORE_ARM_SOON && old <= EXPLORE_ARM_OFF_MS) return c;
-      if (!c.items || old > EXPLORE_ARM_TOP_MS && far <= EXPLORE_ARM_SOON || old > EXPLORE_ARM_OFF_MS && performance.now() - now < 0.5) {
+      let far = off(); const old = now - c.at, Q = exploreArmLate; Q.i++;
+      // (nothing in it yet: its model is still on its way. Walked again like one near him, which costs next to nothing: the glass studio's tool board was
+      // written down empty and stood solid before the lens for the rest of the day)
+      const near = c.r < 0 || far <= EXPLORE_ARM_SOON, late = c.items && !near;
+      if (c.items && old <= (near ? EXPLORE_ARM_TOP_MS : EXPLORE_ARM_OFF_MS)) { if (far > 0) return c; }
+      else if (late && Q.i > Q.from && (Q.n >= 20 || Q.ms >= 0.5)) Q.stop = Q.stop || Q.i - 1;
+      else if (!late || Q.i > Q.from) {
+        const t0 = late ? performance.now() : 0;
+        if (c.r < 0 && c.items) o.updateWorldMatrix(false, true);
         const K = { top: o, items: null, at: null, walk: null, next: 0 }; exploreArmWalk(K, Infinity); c.items = K.items; c.where = K.at; c.at = now;
         const A = K.at, B = exploreArmBox.makeEmpty(); for (let k = 0; k < A.length; k += 4) { const r = A[k + 3]; if (r > 60) continue; if (A[k] - r < B.min.x) B.min.x = A[k] - r; if (A[k] + r > B.max.x) B.max.x = A[k] + r; if (A[k + 1] - r < B.min.y) B.min.y = A[k + 1] - r; if (A[k + 1] + r > B.max.y) B.max.y = A[k + 1] + r; if (A[k + 2] - r < B.min.z) B.min.z = A[k + 2] - r; if (A[k + 2] + r > B.max.z) B.max.z = A[k + 2] + r; }
         c.r = -1; if (!B.isEmpty()) { const S = B.getBoundingSphere(exploreArmSphere); c.r = S.radius; c.x = S.center.x; c.y = S.center.y; c.z = S.center.z; c.ox = w[12]; c.oy = w[13]; c.oz = w[14]; }
-        far = off();
+        far = off(); if (late) { Q.n++; Q.ms += performance.now() - t0; }
       }
       // (hidden ones too: a deck that comes on as he passes a floor counts from that frame, see exploreArmShownSolid)
       if (far > 0) return c;
@@ -1125,7 +1132,7 @@ function exploreArmMeshes(T, reach) {
       L.looked = !same;
       if (same) return L.list;
       L.at = now; L.x = T.x; L.y = T.y; L.z = T.z; L.reach = reach + 2; L.more = more; L.list = [];
-      const R = reach + more;
+      const R = reach + more, Q = exploreArmLate; Q.from = Q.stop; Q.n = Q.ms = Q.i = Q.stop = 0;
       for (const top of scene.children) {
         if (!top.visible || top === keloGroup || EXPLORE_ARM_JOINED.has(top.name)) continue;
         const K = exploreArmKeep(top);

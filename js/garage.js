@@ -286,6 +286,11 @@ async function garageStepTo(ctx, at, size = null, step0 = 0) {
       }
     }
 const GARAGE_REACH_STEP = 0.4, GARAGE_SIDE_STEP = 0.7, GARAGE_SIDE_LEAST = 0.62;   // (LEAST: the first step tried was three quarters of 0.7: his trunk 5 cm in the heavy wrecker's frame)
+// And back from p when he stands nearer to it than room (a long tool goes between them)
+async function garageStepBack(ctx, p, room) {
+      const g = ctx.site.group.position, k = keloGroup.position, dx = k.x - p.x, dz = k.z - p.z, d = Math.hypot(dx, dz); if (!(d > 0.05 && d < room - 0.05) || typeof ctx.walk !== 'function') return;
+      try { await ctx.walk(p.x + dx / d * room - g.x, p.z + dz / d * room - g.z); } catch (e) { /* (no room behind him either) */ }
+    }
 // He turns to a point in the world where he stands, over a moment
 async function garageTurnTo(p) {
       if (typeof indoorTrip === 'undefined' || !indoorTrip.active || !indoorTrip.pos || typeof wsAnimate !== 'function') return;
@@ -295,7 +300,7 @@ async function garageTurnTo(p) {
 // A part low down (the wheel stood against the bead-breaker pad, on the floor): he squats and leans in to it before
 // his hands take it or let it go (reachPose: a squat below half his shoulder height, a lean when it is out in front),
 // and stands up after. Live, standing, his hands stopped 25.6 cm off the wheel at the pad. Returns the stand-up.
-async function garageBendTo(at, size = null) {
+async function garageBendTo(at, size = null, ms = 600) {
       if (typeof indoorTrip === 'undefined' || !indoorTrip.active || !indoorTrip.pos || typeof reachPose !== 'function' || typeof KELO_SHOULDER === 'undefined' || !at) return null;
       let top = null, c = null;
       if (at.isObject3D) {
@@ -312,7 +317,7 @@ async function garageBendTo(at, size = null) {
       const h = top - indoorTrip.pos.y, out = Math.min(0.95, Math.hypot(c.x - indoorTrip.pos.x, c.z - indoorTrip.pos.z));   // (a long thing by its near part)
       if (!(h < KELO_SHOULDER.y * 0.5) && out < 0.7) return null;
       indoorTrip.pose = () => reachPose(h, out);
-      if (typeof tripPause === 'function') await tripPause(600);
+      if (typeof tripPause === 'function') await tripPause(ms);
       return async () => {
         indoorTrip.pose = null; indoorTrip.crouchTarget = 0;
         if (typeof tripPause === 'function') await tripPause(400);
@@ -338,11 +343,15 @@ async function garageTake(model, from, ctx = null, opts = null) {
       if (Number.isFinite(pb.min.y)) { const pc = pb.getCenter(new THREE.Vector3()); part.position.set(-pc.x, -pb.min.y, -pc.z); }
       c.add(part);
       c.userData = { ...part.userData, garagePart: true, ownSize: true };   // (ownSize: never shrunk to an armful, js/items3d.js; a routed 1.75 m sign was half its size in his hands)
+      if (opts && opts.fist) c.userData.fist = { ...opts.fist, at: opts.fist.at.slice() };
       c.traverse(o => { o.visible = true; });
-      const up = opts && opts.bent ? null : await garageBendTo(from, model);   // (bent: he is bent to it already)
+      let up = opts && opts.bent ? null : await garageBendTo(from, model);   // (bent: he is bent to it already)
       try {
         // (the very thing he takes: from how it lies, turned into his hands as he lifts it, not at once as he touches it)
         setCarriedObject(c, 0, { from, turned: model === from && from.isObject3D, ...(opts || {}) });
+        // (up again as soon as it is in his hands: bent over still, a wheel came into them through his head)
+        for (let i = 0; up && i < 90 && typeof keloHand !== 'undefined' && keloHand.up && keloHand.up.obj === c && !keloHand.up.attached; i++) await keloNextFrame();
+        if (up) await Promise.all([up(), keloHandoffSettled()]); up = null;
         await keloHandoffSettled();
         if (from.isObject3D) from.visible = false;
       } finally { if (up) await up(); }
@@ -358,7 +367,7 @@ async function garageSetDown(part, ctx = null, opts = null) {
         const b = new THREE.Box3().setFromObject(part), c = b.getCenter(new THREE.Vector3());
         to = { x: c.x, y: b.min.y, z: c.z };
       }
-      const up = await garageBendTo(part && part.isObject3D ? part : to, carriedObject);
+      const up = await garageBendTo(part && part.isObject3D ? part : to, carriedObject, 150);   // (down with it: bent before it goes down, a wheel stood in his head)
       try {
         setCarriedObject(null, 0, { to, way: (opts && opts.way) || null, placed: obj => { if (obj) keloHandoffDispose(obj); if (part && part.isObject3D) part.visible = true; shown = true; } });
         await keloHandoffSettled();
@@ -382,6 +391,13 @@ async function garageLetGo() {
       return true;
     }
 
+// The impact wrench by its pistol grip (units over its foot, its nose ahead of him), and at a nut: his right fist a wrench's length short of p, its nose level with it,
+// his left palm at its side. (Held by its middle it stood on his fist, its back 5 cm in his head)
+const GARAGE_WRENCH = { at: [0, 0.08, -0.098], thick: 0.028, tilt: [0, 0] };
+function garageWrenchHands(p, l, r, t) {
+      const f = keloGroup.rotation.y, fx = Math.sin(f), fz = Math.cos(f), j = 0.008 * Math.sin(t * 40);
+      r.set(p.x - fx * (0.26 + j), p.y - 0.13, p.z - fz * (0.26 + j)); l.set(p.x - fx * (0.13 + j) - fz * 0.075, p.y - 0.02, p.z - fz * (0.13 + j) + fx * 0.075); return { l, r, own: true, gl: 0.45, gr: 0.9 };
+    }
 // The tire changer's jaws, 0 open to 1 clamped (in toward the middle, wherever each stands)
 function garageJaws(u, c) {
       (u.jaws || []).forEach(j => {
@@ -422,11 +438,26 @@ async function garageMigBack(ctx, T) {
     }
 // Where the nozzle of the gun in his hand is now (world); null: no gun
 function garageMigTip(T) { const o = T && T.gun && T.gun.userData.tip; if (!o || typeof carriedObject === 'undefined' || carriedObject !== T.gun) return null; o.updateWorldMatrix(true, false); return o.getWorldPosition(new THREE.Vector3()); }
+// The crack: a point of the vehicle's own metal, seen from where he stands beside it, at the height he welds at (over the floor), as far out as it comes
+// and no more than a step to either side. Asked once: the seam stays where it is. Null: nothing there
+function garageFramePoint(ctx) {
+      const v = garageTripVehicle(), mesh = v && vehicleMeshes[v.id]; if (!mesh) return null; const k = keloGroup.position, floor = indoorTrip.pos.y, b = new THREE.Box3().setFromObject(mesh), sx = Math.sign(mesh.position.x - k.x) || 1; let best = null, score = 1e9;
+      const inWheel = o => { for (; o && o !== mesh; o = o.parent) if (/wheel|tire|tyre/i.test(o.name)) return true; return false; };
+      const ray = new THREE.Raycaster(), o = new THREE.Vector3(), d = new THREE.Vector3(sx, 0, 0), n = new THREE.Vector3(), x0 = sx > 0 ? b.min.x - 0.1 : b.max.x + 0.1;
+      for (let z = -1.5; z <= 1.51; z += 0.25) for (let y = 0.95; y <= 1.56; y += 0.1) {
+        ray.set(o.set(x0, floor + y, THREE.MathUtils.clamp(k.z + z, b.min.z + 0.2, b.max.z - 0.2)), d); ray.far = 1.2; const h = ray.intersectObject(mesh, true).find(q => q.object.visible && q.face && !(q.object.material && q.object.material.transparent)); if (!h || inWheel(h.object)) continue;
+        n.copy(h.face.normal).transformDirection(h.object.matrixWorld); if (Math.abs(n.x) < 0.6) continue;
+        const s = h.distance * 2 + Math.abs(z) * 0.35 + Math.abs(y - 1.25) * 0.5 + (/tire|tyre|rubber/i.test(h.object.material.name || '') ? 9 : 0); if (s < Math.min(score, 8)) { score = s; best = h.point.clone(); }
+      }
+      return best ? () => best : null;
+    }
 // The weld itself at point() (world): his right palm a gun's length short of it
 async function garageMigWeld(ctx, T, point, title, ms, anim, speech) {
       if (!T || carriedObject !== T.gun) return garageStep(ctx, point, title, ms, anim, speech);
       const p = point(); if (!p) return machineStep(ctx, title, ms, anim, speech);
       if (!point.still) await garageStepTo(ctx, p, null, GARAGE_MIG.fwd + 0.42);
+      // (hard by it already: back until the gun and his arms have room. At the excavator's track the gun was 13 cm in his chest)
+      await garageStepBack(ctx, p, GARAGE_MIG.fwd + 0.42);
       const G = ctx.site.group.position, l = new THREE.Vector3(), r = new THREE.Vector3(), fix = new THREE.Vector3(), G0 = new THREE.Vector3(), run = keloClock(); ctx.face(p.x - G.x, p.z - G.z);   // (fix: what his palm is moved by so that the nozzle itself meets the crack, by where the last picture had it: worked out anew here his body is half posed)
       // (a crack up at his face, the truck on its lift: the gun turned up from under it, his hands at his chest)
       const F = T.gun.userData.fist, nose = 1.2 * Math.max(0, Math.min(1, (p.y - indoorTrip.pos.y - 0.9) / 0.6)), c = Math.cos(nose), n = Math.sin(nose), up = GARAGE_MIG.up * c - GARAGE_MIG.fwd * n, fwd = GARAGE_MIG.up * n + GARAGE_MIG.fwd * c;
@@ -434,7 +465,7 @@ async function garageMigWeld(ctx, T, point, title, ms, anim, speech) {
       indoorTrip.pose = pose; await ctx.wait(500);
       const free = wshHands(() => {
         const q = point() || p, f = indoorTrip.rotY, fx = Math.sin(f), fz = Math.cos(f), s = 0.05 * Math.sin(run() / 1000 * 0.5); F.tilt[0] = -nose * Math.min(1, run() / 900);   // (slowly along the crack and back)
-        r.set(q.x - fx * fwd + fz * s, q.y + up, q.z - fz * fwd - fx * s); const m = T.gun.userData.tip, tip = m && G0.setFromMatrixPosition(m.matrixWorld); if (tip && run() > 900) { fix.x += (q.x + fz * s - tip.x) * 0.12; fix.y += (q.y - tip.y) * 0.12; fix.z += (q.z - fx * s - tip.z) * 0.12; fix.clampLength(0, 0.45); } r.add(fix); l.set(r.x + fx * 0.05 + fz * -0.15, r.y - 0.06, r.z + fz * 0.05 + fx * 0.15); return { l, r };
+        r.set(q.x - fx * fwd + fz * s, q.y + up, q.z - fz * fwd - fx * s); const m = T.gun.userData.tip, tip = m && G0.setFromMatrixPosition(m.matrixWorld); if (tip && run() > 900) { fix.x += (q.x + fz * s - tip.x) * 0.12; fix.y += (q.y - tip.y) * 0.12; fix.z += (q.z - fx * s - tip.z) * 0.12; fix.clampLength(0, 0.45); } r.add(fix); l.set(r.x + fx * 0.05 + fz * -0.15, r.y - 0.06, r.z + fz * 0.05 + fx * 0.15); T.gun.updateWorldMatrix(true, false); return { l: T.gun.localToWorld(l.set(0, -0.01, 0.2)), r, own: true, gl: 0.7, gr: 0.92 };
       });
       try { await machineStep({ ...ctx, work: () => { indoorTrip.pose = pose; } }, title, ms, anim, speech); } finally { free(); F.tilt[0] = 0; indoorTrip.pose = null; indoorTrip.crouchTarget = 0; }
     }
@@ -492,7 +523,7 @@ registerWorkshopMachine({
       // (gone on with, the new filter on already: the rest is done on the floor)
       if ((service === 'oil' || hyd) && oilUnderDone(oilJob)) { machineSkill(liftKey, 2); await nitrile(ctx); return true; }
       await machineStep(ctx, `Raising the ${vname}`, 100);
-      await liftTo(ctx, service === 'oil' || hyd ? oilJob.S.up : service === 'engine' ? up : 1.2, 2800);
+      await liftTo(ctx, service === 'oil' || hyd ? oilJob.S.up : service === 'engine' ? up : service === 'body' && big ? 0.3 : 1.2, 2800);   // (the frame of a big one is at his chest as it stands: lifted 1.2 he welded the air under it, BUG-744)
       machineSkill(liftKey, 2);
       if (oily) await nitrile(ctx);
       return true;
@@ -512,7 +543,7 @@ registerWorkshopMachine({
         // (a wheel off the hub into his hands, to the tire changer; a rotor for the brake lathe)
         const tc = hallMachineModel(service === 'tires' ? 'tirechanger' : 'brakelathe'), tu = tc && tc.userData;
         const part = tu && (service === 'tires' ? tu.sideWheel || tu.wheel : tu.rotor);
-        if (part) { ctx.say(service === 'tires' ? 'Lifting the wheel off the hub' : 'Taking the rotor off the hub'); const w = service === 'tires' ? hallWheelNear() : null; await garageTake(part, w || garageCarSide(), ctx, w ? { step: 0.85, way: new THREE.Vector3(-0.75, 0, 0) } : null); if (w && carriedObject) { wnTrip.wheelOff = w.name; hallVehicleParts(vehicleMeshes[v.id]); } }
+        if (part) { ctx.say(service === 'tires' ? 'Lifting the wheel off the hub' : 'Taking the rotor off the hub'); const w = service === 'tires' ? hallWheelNear() : null, hub = w ? null : hallLugPoint(); if (hub) hub.y -= 0.3; /* (the rotor's foot: it comes off the hub itself, not off the fender) */ await garageTake(part, w || hub || garageCarSide(), ctx, w ? { step: 0.85, way: new THREE.Vector3(-0.75, 0, 0) } : null); if (w && carriedObject) { wnTrip.wheelOff = w.name; hallVehicleParts(vehicleMeshes[v.id]); } }
         return true;
       });
     }
@@ -713,7 +744,7 @@ registerWorkshopMachine({
         useWorkshopSupply('shieldGas', 1, 'Frame repair');
         const back = { x: keloGroup.position.x - ctx.site.group.position.x, z: keloGroup.position.z - ctx.site.group.position.z }, hood = await faceGearOn(ctx, 'hood', null, 'My helmet first, then the torch.'); await gloveFor(ctx, 'weld');
         const T = await garageMigTake(ctx); if (hood || T) { ctx.say('Back to the cracked frame', 'The gun in my hand, its lead behind me.'); await ctx.walk(back.x, back.z); } if (hood) { faceGear.dark = true; await faceGearDown(true); }
-        await garageMigWeld(ctx, T, low, 'MIG welding the cracked frame', 4500, (k, t) => {
+        const crack = garageFramePoint(ctx) || low; await garageMigWeld(ctx, T, crack, 'MIG welding the cracked frame', 4500, (k, t) => {
           if (u.tip) wsGlowSet(u.tip, Math.random());
           if (typeof wsSpray === 'function') wsSpray(ctx.model, garageLocal(ctx.model, garageMigTip(T) || garageCarSide()), { color: 0xffb74d, rate: 3, speed: 1.2, up: 0.9, size: 0.012, floor: 0.02, life: 0.45, max: 36 });
         }, hood ? 'Helmet down. A nice stack of dimes.' : 'A nice stack of dimes.');

@@ -47,6 +47,7 @@ async function studio() {
   ctx.__tools = tools;
   runInCtx(ctx, `
     var WORKSHOP_MACHINES = {}, WORKSHOP_SUPPLIES = {}, used = [], said = [], carried = [], clock = 0;
+    function keloPalmOff(h, p) { return h && p ? h.getWorldPosition(new THREE.Vector3()).distanceTo(p) : 0; }   // (js/kelo-ik.js; these hands have no palm of their own)
     var performance = { now: () => clock };
     function registerWorkshopMachine(def) { WORKSHOP_MACHINES[def.key] = { floor: 1, ...def }; return WORKSHOP_MACHINES[def.key]; }
     function useWorkshopSupply(k) { used.push(k); } function machineSkill() {} function addMadeThing(n) { said.push('made ' + n); }

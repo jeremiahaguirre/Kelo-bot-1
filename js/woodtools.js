@@ -79,6 +79,15 @@ function woodToolCarry(t) {
       else if (kind === 'clamp') woodToolAt(t, woodOwnPoint(0.02, 0.80, 0.30, _wtP), f + Math.PI);
       else woodToolAt(t, woodOwnPoint(0, 0.84, 0.32, _wtP), f);
     }
+// How far each hand shuts on a tool's grip, and the tool's own axis that runs through the fist there (null: the hand lies over it, as on a sanding block)
+const WOOD_GRIPS = { saw: { r: [0.88, 'y', 1] }, plane: { r: [0.85, 'y'], l: [0.6, null] }, chisel: { r: [0.88, 'x'], l: [0.6, 'x'] }, block: { r: [0.42, null] }, rule: { r: [0.6, null], l: [0.6, null] }, clamp: { r: [0.88, 'x'], l: [0.75, 'x'] } };
+const _wtGa = new THREE.Vector3(), _wtGb = new THREE.Vector3();
+// (out: what a reach gives, js/kelo-ik.js keloGripsOf: l the hand on grip r, r the other one, on grip l or flat on the work)
+function woodToolGrips(t, out) {
+      const G = WOOD_GRIPS[t.userData.handTool]; if (!G) return out;
+      const ax = (a, v) => (a ? v.set(a === 'x' ? 1 : 0, a === 'y' ? 1 : 0, 0).transformDirection(t.matrixWorld) : null);
+      out.gl = G.r[0]; out.al = ax(G.r[1], _wtGa); _wtGa.way = G.r[2] || 0; const two = t.userData.grips.l && G.l; out.gr = two ? G.l[0] : 0.12; out.ar = two ? ax(G.l[1], _wtGb) : null; return out;
+    }
 // His hands: on the tool's grips, and (while he works) the free one on the board at hold()
 function woodToolHands(t, hold = null) {
       const g = t.userData.grips, l = new THREE.Vector3(), r = new THREE.Vector3();
@@ -88,7 +97,7 @@ function woodToolHands(t, hold = null) {
         t.updateWorldMatrix(true, true);
         g.r.getWorldPosition(l);
         const h = t.userData.oneHand ? null : g.l ? g.l.getWorldPosition(r) : hold ? hold(r) : null;
-        return { l, r: h };
+        return woodToolGrips(t, { l, r: h });
       };
     }
 // Taken from where it lies: he stands before it, his hands go to its grips, it comes up with them
@@ -150,7 +159,7 @@ function woodToolStroke(t, kind, O, f, L, T, tt, k) {
       if (kind === 'saw') {
         // (across the board, the teeth level and sinking through it as the step goes on, never into the bench)
         const w = Math.sin(tt * Math.PI * 2 * 0.85);
-        woodToolAt(t, at(-0.21, -T * 0.92 * Math.min(1, k * 1.05), 0.02 + 0.11 * w), f - Math.PI / 2);
+        woodToolAt(t, at(-0.21, -T * 0.92 * Math.min(1, k * 1.05), 0.07 + 0.11 * w), f - Math.PI / 2);
         return { shift: 0, chips: Math.cos(tt * Math.PI * 2 * 0.85) > 0.3, x: -0.21 };
       }
       if (kind === 'chisel') {
@@ -185,7 +194,8 @@ async function woodToolWork(ctx, title, speech, kind, ms, target) {
       try {
         await woodToolTake(ctx, t, hands);
         await woodToolWalk(ctx, t, work, look);
-        if (typeof routerLean === 'function') routerLean(t.userData.mid);
+        // (upright at the saw: bent over the board his chin was 3.8 cm in its handle)
+        if (name !== 'saw' && typeof routerLean === 'function') routerLean(t.userData.mid);
         working = true;
         const p0 = { x: indoorTrip.pos.x, z: indoorTrip.pos.z };
         let shift = 0, tt = 0, k = 0;

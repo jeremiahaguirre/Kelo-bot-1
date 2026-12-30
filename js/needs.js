@@ -270,10 +270,13 @@ async function eatSomething(originLabel = 'Hungry') {
 // Sleep in his bed until rested. home: another bed that is his, should he ever have one: { go, place, asleep, woke, says }
 // The night is for sleeping: from half past nine he goes to bed once, however full his battery is. He went only with it under 65 %, and small pleasures kept
 // it over that all day, so in a new game he was up from seven to midnight and never lay down
-const NIGHT_BED_FROM = 21.5, NIGHT_BED_TO = 5, NIGHT_BED_APART_MS = 6 * 3600000;   // (twelve hours of his day between two nights)
+const NIGHT_BED_FROM = 21.5, NIGHT_BED_TO = 5, NIGHT_BED_APART_MS = 2.5 * 3600000;   // (five hours of his day after a nap)
+// Has he slept this night already? (from seven in the evening on, half an hour of the clock for an hour of his.) Worn from practising he went to bed at 21:01 and
+// again at 23:38, for the battery's sake (BUG-749): one night, one bed, unless he is really worn out
+function sleptTonight(now = Date.now(), w = worldNow()) { const slept = Number(state.sleptAt) || 0; return slept > 0 && slept <= now && now - slept < ((w.hour - 19 + 24) % 24) * 1800000; }
 function nightBedDue(now = Date.now(), w = worldNow()) {
       const slept = Number(state.sleptAt) || 0;
-      return Boolean(w.isNight && (w.hour >= NIGHT_BED_FROM || w.hour < NIGHT_BED_TO) && !(slept <= now && now - slept < NIGHT_BED_APART_MS));
+      return Boolean(w.isNight && (w.hour >= NIGHT_BED_FROM || w.hour < NIGHT_BED_TO) && !(slept <= now && now - slept < NIGHT_BED_APART_MS) && !sleptTonight(now, w));
     }
 
 // Thirsty, hungry, worn out or due in bed: has that the word over what he waits for at a shut way? (js/postoffice.js waitForArrival. He stood before the garden to look
@@ -387,7 +390,7 @@ function needsTick() {
       const stopped = typeof megaStoppedFor === 'function' ? megaStoppedFor() : '';
       if ((state.hydration < 35 || stopped === 'water') && now >= needsRetryAt.water && (knows('water') || Math.random() < 0.08)) { drinkFromLake(); return; }
       if ((state.fullness < 35 || stopped === 'food') && now >= needsRetryAt.food && (knows('food') || Math.random() < 0.08)) { if (typeof farmHouseMealHere === 'function' && farmHouseMealHere()) farm2Locked(farmHouseMeal); else eatSomething(); return; }
-      if (now >= needsRetryAt.sleep && (nightBedDue(now, w) || ((state.health < 30 || (w.isNight && state.health < 65)) && (knows('sleep') || Math.random() < 0.06)))) { goToSleep(undefined, 'bed', typeof farmHouseBed === 'function' ? farmHouseBed() : null); return; }
+      if (now >= needsRetryAt.sleep && (nightBedDue(now, w) || ((state.health < 30 || (w.isNight && state.health < 65 && !sleptTonight(now, w))) && (knows('sleep') || Math.random() < 0.06)))) { goToSleep(undefined, 'bed', typeof farmHouseBed === 'function' ? farmHouseBed() : null); return; }
     }
 
 // Called from the animation loop while he walks: tired legs give way now and then

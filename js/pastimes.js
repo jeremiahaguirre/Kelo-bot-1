@@ -517,37 +517,81 @@ function stovePrepLevel(k, color = null) {
 // A point of the table (metres from its middle, its foot on y = 0) in the world
 function stovePrepPt(p, out) { stovePrep.g.updateWorldMatrix(true, false); return stovePrep.g.localToWorld(out.set(p[0], p[1], p[2])); }
 function stoveSmooth(k) { k = Math.max(0, Math.min(1, k)); return k * k * (3 - 2 * k); }
-// What the card names, in his hands: out of the pack on his back, over the pot (at: a world point, its rim) and tipped, bits of it falling in, and what is
-// left of it back into the pack. grow(k), 0 to 1: as it goes in. False: nothing could be held (then he waits the time out as before)
+// What the card names, in his hands: out of the pack on his back, over the pot (at: a world point, its rim) and in, and what is left of it back into the
+// pack. One by one what is counted (tomatoes, onions), lemons cut on the board and pressed, what comes in a bottle, box or bag tipped. The thing goes where
+// the step says and his hands are on it, frame by frame: it was tipped within what he carried and his hands stayed where that was, so bottle, basket and
+// sugar hung in the air (BUG-744). grow(k), 0 to 1: as it goes in. False: nothing could be held (then he waits the time out as before)
+const STOVE_PIECES = /tomato|onion|potato|lemon|lime|orange|apple|pear|plum|peach|carrot|\beggs?\b|garlic|beet|radish|bell pepper|mushroom/, STOVE_NOT_PIECES = /sauce|juice|paste|soup|powder|\bcan\b|\bjar\b|bottle|canned|pie|jam|starter|seed/;
+const STOVE_PACK = [-0.13, 1.0, -0.2], STOVE_LEMON = { file: 'items/lemon-press.glb', metres: 0.15 };
+async function stoveModel(name) {
+      const o = buildItemModel3D(name, { label: false }); if (!o) return null;
+      if (o.userData.realModelPending) await Promise.race([o.userData.realModelPending, new Promise(q => setTimeout(q, 4000))]);
+      const g = new THREE.Group(), b = new THREE.Box3(), c = new THREE.Vector3(); o.updateMatrixWorld(true); b.setFromObject(o); b.getCenter(c); o.position.sub(c); g.add(o); g.userData.size = b.getSize(new THREE.Vector3()); g.userData.itemName = name; return g;   // (its middle on its own origin)
+    }
+// His free hand (his own right) from the pack to p and back. A thing in it: g, its middle in his fist or, wide, between both palms
+function stoveOwn(x, y, z, out) { const f = keloGroup.rotation.y, c = Math.cos(f), n = Math.sin(f), k = keloGroup.position; return out.set(k.x + (x * c + z * n) * 1.6, k.y + y * 1.6, k.z + (-x * n + z * c) * 1.6); }
+async function stoveHeldWork(ms, frame) {
+      const clock = keloClock(), fn = () => frame(Math.min(ms, clock()));
+      setKeloReach(fn, ms + 20000, { held: true }); try { while (clock() < ms) await keloNextFrame(); } finally { clearKeloReach(fn); }
+    }
 async function stoveTipIn(name, at, grow = null, ms = 4200) {
       const put = k => { if (grow) grow(k); }, dull = async () => { await new Promise(q => setTimeout(q, 2200)); put(1); return false; };
-      if (typeof buildItemModel3D !== 'function' || typeof setCarriedObject !== 'function' || typeof keloHandoffSettled !== 'function' || typeof setKeloReach !== 'function' || typeof keloGroup === 'undefined' || !keloGroup || (typeof carriedObject !== 'undefined' && carriedObject)) return dull();
-      const o = buildItemModel3D(name, { label: false }); if (!o) return dull();
-      if (o.userData.realModelPending) await Promise.race([o.userData.realModelPending, new Promise(q => setTimeout(q, 4000))]);
-      const T = new THREE.Group(); o.children.slice().forEach(c => T.add(c)); o.add(T);   // (it tips within what he carries: that itself is held by his arms)
-      setCarriedObject(o, 0, { inHand: true, fromPack: true }); await new Promise(q => setTimeout(q, 1700)); if (carriedObject !== o) { put(1); return false; }
-      const inv = new THREE.Matrix4(), w = new THREE.Vector3(), q = new THREE.Vector3(), l = new THREE.Vector3(), r = new THREE.Vector3(), b = new THREE.Box3(), m = new THREE.Matrix4(), clock = keloClock();
-      T.updateWorldMatrix(true, true); inv.copy(T.matrixWorld).invert(); T.traverse(c => { if (c.isMesh && c.geometry) { if (!c.geometry.boundingBox) c.geometry.computeBoundingBox(); b.union(new THREE.Box3().copy(c.geometry.boundingBox).applyMatrix4(m.multiplyMatrices(inv, c.matrixWorld))); } });
-      const scale = o.getWorldScale(new THREE.Vector3()).y, h = b.max.y - b.min.y, cx = (b.min.x + b.max.x) / 2, cz = (b.min.z + b.max.z) / 2, half = (b.max.x - b.min.x) / 2;
-      const low = String(name).toLowerCase(), col = (STOVE_BITS.find(e => e[0].test(low)) || [null, 0xe7d8b0])[1], fine = /sugar|flour|salt|milk|water|cream|juice|coffee|tea|cocoa/.test(low), mat = new THREE.MeshStandardMaterial({ color: col, roughness: 0.6 }), geo = new THREE.SphereGeometry(fine ? 0.012 : 0.034, 8, 6), bits = [];
-      for (let i = 0; i < (fine ? 14 : 5); i++) { const e = new THREE.Mesh(geo, mat); e.visible = false; scene.add(e); bits.push(e); }
-      const hold = () => { T.updateWorldMatrix(true, false); return { l: l.set(cx + half, b.min.y + h * 0.42, cz).applyMatrix4(T.matrixWorld), r: r.set(cx - half, b.min.y + h * 0.42, cz).applyMatrix4(T.matrixWorld) }; };
-      setKeloReach(hold, ms + 60000, { held: true });
+      if (typeof buildItemModel3D !== 'function' || typeof setKeloReach !== 'function' || typeof keloGroup === 'undefined' || !keloGroup || (typeof carriedObject !== 'undefined' && carriedObject)) return dull();
+      const low = String(name).toLowerCase(), many = STOVE_PIECES.test(low) && !STOVE_NOT_PIECES.test(low), jug = typeof stovePrep !== 'undefined' && stovePrep && stovePrep.jug && Math.hypot(at.x - stovePrep.at.x, at.z - stovePrep.at.z) < 1 ? stovePrep : null;
+      if (many && jug && /lemon|lime|orange/.test(low)) { const done = await stoveLemonsIn(low, at, put); if (done) return true; }
+      const word = many ? (low.match(STOVE_PIECES) || ['tomato'])[0] : '', g = await stoveModel(many ? `${/^[aeo]/.test(word) ? 'An' : 'A'} ${word.replace(/s$/, '')}` : name); if (!g) return dull();
+      const col = (STOVE_BITS.find(e => e[0].test(low)) || [null, 0xe7d8b0])[1], mat = new THREE.MeshStandardMaterial({ color: col, roughness: 0.6 }), geo = new THREE.SphereGeometry(0.012, 8, 6), bits = [], S = g.userData.size;
+      const l = new THREE.Vector3(), r = new THREE.Vector3(), pack = new THREE.Vector3(), over = new THREE.Vector3(), mid = new THREE.Vector3(), up = new THREE.Vector3(), side = new THREE.Vector3(), q = new THREE.Quaternion(), e = new THREE.Euler(0, 0, 0, 'YXZ');
+      const wide = !many && Math.min(S.x, S.z) > 0.24, half = Math.min(S.x, 0.7) / 2, handle = jug ? stovePrepPt(PREP_TABLE.handle, new THREE.Vector3()) : null;
+      if (!many) for (let i = 0; i < 14; i++) { const m = new THREE.Mesh(geo, mat); m.visible = false; scene.add(m); bits.push(m); }
+      g.userData.solidPass = 'in his hands'; scene.add(g); if (typeof keloHeldTool !== 'undefined') keloHeldTool.obj = g;
+      // one trip of the thing: t out of T; lean: how far it is tipped; drop: when his hand lets go of a piece (0: never)
+      const trip = (t, T, lean, drop) => {
+        const k = stoveSmooth(t / 1000) * (drop ? 1 : stoveSmooth((T - t) / 900)), yaw = keloGroup.rotation.y, tilt = lean * stoveSmooth((t - 700) / 700) * (drop ? 1 : stoveSmooth((T - 700 - t) / 700));
+        stoveOwn(...STOVE_PACK, pack); up.set(Math.sin(yaw) * Math.sin(tilt), Math.cos(tilt), Math.cos(yaw) * Math.sin(tilt)); over.set(at.x, at.y + (drop ? 0.16 : 0.05 + S.x * 0.2), at.z).addScaledVector(up, drop ? 0 : -S.y / 2);
+        g.position.lerpVectors(pack, over, k); g.position.y += Math.sin(Math.PI * k) * 0.14; stoveOwn(-0.3, 1.0, 0.3, mid); g.position.addScaledVector(mid.sub(g.position), 0.45 * Math.sin(Math.PI * k) * (1 - k));
+        e.set(tilt, yaw, 0); g.quaternion.setFromEuler(e); g.scale.setScalar(Math.max(0.02, Math.min(1, k / 0.25)));
+        side.set(Math.cos(yaw), 0, -Math.sin(yaw)); let gl = many ? 0.62 : Math.max(0.35, 0.9 - 2 * Math.min(S.x, S.z)), free = 0;
+        l.copy(g.position).addScaledVector(side, wide ? -half : -Math.max(0, half - 0.03)); if (wide) r.copy(g.position).addScaledVector(side, half);
+        if (drop && t > drop) { free = (t - drop) / 1000; g.position.y -= 5 * free * free; if (g.position.y < at.y - 0.12) g.visible = false; gl = 0.1; } else g.visible = true;
+        return { own: true, l, r: wide ? r : handle, gl: wide ? 0.25 : gl, gr: wide ? 0.25 : handle ? 0.85 : 0.3, al: wide || many ? null : up };
+      };
       try {
-        while (clock() < ms && carriedObject === o) {
-          const t = clock(), a = stoveSmooth(t / 1100) * stoveSmooth((ms - t) / 900), lean = 1.9 * a, yaw = keloGroup.rotation.y;
-          // (its mouth over the pot, 5 cm up: its foot lies back from there by its own height, leaning)
-          o.updateWorldMatrix(true, false); o.getWorldPosition(w); const H = h * scale;
-          const dx = at.x - Math.sin(yaw) * H * Math.sin(lean) - w.x, dy = at.y + 0.08 - H * Math.cos(lean) - w.y, dz = at.z - Math.cos(yaw) * H * Math.sin(lean) - w.z;
-          q.set(w.x + dx * a, w.y + dy * a, w.z + dz * a); o.worldToLocal(q); T.position.copy(q); T.rotation.x = lean;
-          const n = bits.length, from = 1300, span = ms - from - 1300;
-          bits.forEach((e, i) => { const f = (t - from - i / n * span) / 260; e.visible = f > 0 && f < 1; if (e.visible) e.position.set(at.x + ((i * 7) % 5 - 2) * 0.008, at.y + 0.07 - 0.2 * f * f, at.z + ((i * 3) % 5 - 2) * 0.008); });
-          put(stoveSmooth((t - from) / span)); await keloNextFrame();
+        if (many) for (let i = 0; i < 3; i++) await stoveHeldWork(2100, t => { put(stoveSmooth((i + (t > 1500 ? 1 : 0)) / 3)); return trip(t, 2100, 0, 1400); });
+        else await stoveHeldWork(ms + 800, t => {
+          const from = 1500, span = ms + 800 - from - 1500; bits.forEach((m, i) => { const f = ((t - from) / 260 - i / bits.length) % 1; m.visible = t > from && t < from + span && f > 0; if (m.visible) m.position.set(at.x + ((i * 7) % 5 - 2) * 0.008, at.y + 0.04 - 0.2 * f * f, at.z + ((i * 3) % 5 - 2) * 0.008); });
+          put(stoveSmooth((t - from) / span)); return trip(t, ms + 800, 1.9, 0); });
+      } finally { bits.forEach(m => scene.remove(m)); geo.dispose(); mat.dispose(); put(1); if (typeof keloHeldTool !== 'undefined' && keloHeldTool.obj === g) keloHeldTool.obj = null; if (g.parent) g.parent.remove(g); keloHandoffDispose(g); }
+      return true;
+    }
+// Lemons into the jug (lemon-press.glb, tools/blender/items/models/lemon-press.py): one laid on the board, cut through with the small knife, and each half
+// pressed out over the jug in his fist. Two of them. False: the model is not there
+async function stoveLemonsIn(low, at, put) {
+      if (typeof loadRealModelFile !== 'function') return false; const m = await loadRealModelFile(STOVE_LEMON.file ? STOVE_LEMON : null).catch(() => null), P = stovePrep; if (!m || !P) return false;
+      const src = copyRealModel(m), part = n => { let q = null; src.traverse(c => { if (!q && c.name === n) q = c; }); return q; }, L = part('lemon'), H = part('half'), K = part('knife'); if (!L || !H || !K) return false;
+      const G = new THREE.Group(), make = o => { const g = new THREE.Group(), c = o.clone(true); c.position.set(0, 0, 0); g.add(c); g.scale.setScalar(1.6); g.visible = false; G.add(g); return g; }, whole = make(L), A = make(H), B = make(H), knife = make(K); G.name = 'lemons'; G.userData.itemName = 'a lemon'; G.userData.solidPass = 'in his hands'; knife.userData.itemName = 'a kitchen knife'; scene.add(G);
+      if (/lime|orange/.test(low)) { const c = /lime/.test(low) ? 0x6aa52b : 0xf28c1a; G.traverse(o => { if (o.isMesh && /rind/.test(o.material.name)) { o.material = o.material.clone(); o.material.color.setHex(c); } }); }
+      const l = new THREE.Vector3(), r = new THREE.Vector3(), pack = new THREE.Vector3(), a = new THREE.Vector3(), X = new THREE.Vector3(), board = [0.11, 0.8, -0.06], y0 = 0.816 + 0.029, tb = (x, y, z, out) => stovePrepPt([x, y, z], out), handle = tb(...PREP_TABLE.handle, new THREE.Vector3());
+      const yaw = P.g.rotation.y, q0 = new THREE.Quaternion().setFromEuler(new THREE.Euler(0, yaw, 0)), lie = q0.clone().multiply(new THREE.Quaternion().setFromEuler(new THREE.Euler(0, 0, Math.PI / 2))), faceA = lie.clone(), faceB = q0.clone().multiply(new THREE.Quaternion().setFromEuler(new THREE.Euler(0, 0, -Math.PI / 2))), down = q0.clone().multiply(new THREE.Quaternion().setFromEuler(new THREE.Euler(Math.PI, 0, 0))), cut = q0.clone().multiply(new THREE.Quaternion().setFromEuler(new THREE.Euler(0, Math.PI / 2, 0)));
+      const mat = new THREE.MeshStandardMaterial({ color: 0xf6e27a, roughness: 0.25 }), geo = new THREE.SphereGeometry(0.009, 8, 6), drops = Array.from({ length: 6 }, () => { const d = new THREE.Mesh(geo, mat); d.visible = false; G.add(d); return d; }), tool = o => { if (typeof keloHeldTool !== 'undefined') keloHeldTool.obj = o; };
+      try {
+        for (let n = 0; n < 2; n++) {
+          whole.visible = true; whole.quaternion.copy(lie); tool(whole);   // out of the pack onto the board
+          await stoveHeldWork(1500, t => { const k = stoveSmooth(t / 1300); whole.position.lerpVectors(stoveOwn(...STOVE_PACK, pack), tb(board[0], y0, board[2], a), k); whole.position.y += Math.sin(Math.PI * k) * 0.3; whole.scale.setScalar(1.6 * Math.max(0.02, Math.min(1, k / 0.25))); return { own: true, l: l.copy(whole.position).setY(whole.position.y + 0.03), r: r.copy(handle), gl: 0.6, gr: 0.85 }; });
+          knife.visible = true; knife.quaternion.copy(cut); tool(knife);   // the knife down through it, the other hand holding its end
+          await stoveHeldWork(2200, t => { const k = stoveSmooth(t / 700), d = stoveSmooth((t - 800) / 900), s = Math.sin(t / 90) * 0.012 * (d > 0 && d < 1 ? 1 : 0), out = stoveSmooth((t - 1850) / 350); tb(board[0], y0 + 0.055 - 0.066 * d + 0.09 * out, board[2] + 0.098 + s, a); knife.position.lerpVectors(stoveOwn(...STOVE_PACK, pack), a, k); knife.position.y += Math.sin(Math.PI * k) * 0.2; knife.scale.setScalar(1.6 * Math.max(0.02, Math.min(1, k / 0.3)));
+            if (d > 0.9 && whole.visible) { whole.visible = false; A.visible = B.visible = true; } if (A.visible) { const g = 0.004 + 0.02 * out; tb(board[0] + g, y0, board[2], A.position); tb(board[0] - g, y0, board[2], B.position); A.quaternion.copy(faceA); B.quaternion.copy(faceB); A.scale.setScalar(1.6); B.scale.setScalar(1.6); }
+            X.set(1, 0, 0).applyQuaternion(knife.quaternion); return { own: true, l: l.copy(knife.position), r: tb(board[0] - 0.045, y0 + 0.024, board[2], r), gl: 0.9, gr: 0.45, al: X }; });
+          knife.visible = false;
+          for (const [i, h] of [[0, A], [1, B]]) {   // each half over the jug, its cut face down, and pressed
+            tool(h); const p0 = h.position.clone(), qh = h.quaternion.clone();
+            await stoveHeldWork(2600, t => { const k = stoveSmooth(t / 800) * stoveSmooth((2600 - t) / 600), press = stoveSmooth((t - 900) / 300) * stoveSmooth((2100 - t) / 200), back = t > 1900; h.position.lerpVectors(back ? stoveOwn(...STOVE_PACK, pack) : p0, a.set(at.x, at.y + 0.075, at.z), k); h.position.y += Math.sin(Math.PI * k) * 0.12; h.quaternion.copy(qh).slerp(down, back ? 1 : k); h.scale.set(1.6, 1.6 * (1 - 0.25 * press), 1.6); if (back) h.scale.multiplyScalar(Math.max(0.02, Math.min(1, k / 0.25)));
+              drops.forEach((d, j) => { const f = (t / 330 + j / drops.length) % 1; d.visible = press > 0.5; d.position.set(at.x + ((j * 7) % 5 - 2) * 0.006, at.y + 0.06 - 0.22 * f * f, at.z + ((j * 3) % 5 - 2) * 0.006); });
+              put((n * 2 + i + stoveSmooth((t - 900) / 1100)) / 4); return { own: true, l: l.copy(h.position).setY(h.position.y + 0.03), r: r.copy(handle), gl: 0.5 + 0.3 * press, gr: 0.85 }; });
+            h.visible = false; drops.forEach(d => { d.visible = false; });
+          }
         }
-      } finally {
-        clearKeloReach(hold); T.position.set(0, 0, 0); T.rotation.x = 0; bits.forEach(e => scene.remove(e)); geo.dispose(); mat.dispose(); put(1);
-        if (carriedObject === o) { setCarriedObject(null, 0, { pack: true }); await keloHandoffSettled(); }
-      }
+      } finally { tool(null); scene.remove(G); geo.dispose(); mat.dispose(); put(1); }
       return true;
     }
 const STOVE_BITS = [[/tomato/, 0xd62f1f], [/onion/, 0xeadfc4], [/lemon|corn/, 0xf2d52a], [/carrot|orange|pumpkin|squash/, 0xea7d1c], [/water/, 0xbfe3ee], [/sugar|salt|flour|milk|cream/, 0xf8f6ef], [/coffee|cocoa|chocolate/, 0x4a2c17], [/lettuce|basil|herb|spinach|pea|broccoli|\btea\b/, 0x5c8a35], [/berr/, 0x51408f], [/bread|pasta|rice|noodle/, 0xe2c080], [/meat|beef|sausage|bacon/, 0x9c4a3c]];
@@ -556,12 +600,12 @@ const STOVE_JUICE = [[/orange|mango/, 0xf6a21c], [/smoothie|berr|punch|kombucha/
 function stoveJuice(dish) { const e = STOVE_JUICE.find(q => q[0].test(String(dish || '').toLowerCase())); return e ? e[1] : 0xf8ea9e; }
 async function stovePrepStir(ms) {
       const P = stovePrep; if (!P || !P.spoon || typeof setKeloReach !== 'function') { await new Promise(q => setTimeout(q, ms)); return; }
-      const clock = keloClock(), S = P.spoon, l = new THREE.Vector3(), r = new THREE.Vector3(), up = new THREE.Vector3(0, 1, 0), J = PREP_TABLE.jug, a = new THREE.Vector3(), d = new THREE.Vector3(), Q = new THREE.Quaternion(), go = 1100;
+      const clock = keloClock(), S = P.spoon, l = new THREE.Vector3(), r = new THREE.Vector3(), up = new THREE.Vector3(0, 1, 0), J = PREP_TABLE.jug, a = new THREE.Vector3(), d = new THREE.Vector3(), ax = new THREE.Vector3(), Q = new THREE.Quaternion(), go = 1100;
       const pose = () => {   // (in his right hand off the board, round in the jug, and back)
         const t = clock(), k = stoveSmooth(t / go) * stoveSmooth((ms - t) / go), w = t / 1000 * 4.2, x = S.parent; a.set(J[0] + Math.cos(w) * 0.02, PREP_TABLE.inside + 0.012, J[2] + Math.sin(w) * 0.02);
         d.set(0.2 - Math.cos(w) * 0.05, 1, 0.1 - Math.sin(w) * 0.05).normalize(); x.updateWorldMatrix(true, false); P.g.localToWorld(a); x.worldToLocal(a); Q.setFromUnitVectors(up, d);
         S.position.lerpVectors(P.home.p, a, k); S.position.y += Math.sin(Math.PI * k) * 0.28; S.quaternion.copy(P.home.q).slerp(Q, k); S.updateWorldMatrix(true, false);
-        return { l: stovePrepPt(PREP_TABLE.handle, l), r: S.localToWorld(r.set(0, 0.29, 0)) };
+        return { l: stovePrepPt(PREP_TABLE.handle, l), r: S.localToWorld(r.set(0, 0.29, 0)), gl: 0.85, gr: 0.88, ar: ax.set(0, 1, 0).transformDirection(S.matrixWorld) };
       };
       setKeloReach(pose, ms + 2000, { held: true }); try { await new Promise(q => setTimeout(q, ms)); } finally { clearKeloReach(pose); S.position.copy(P.home.p); S.quaternion.copy(P.home.q); }
     }
@@ -590,12 +634,12 @@ function pastimeRecipe() {
 // At the hob: one hand on the pan's handle, the other stirs with the wooden spoon (its tip goes round in the food, its handle in his hand). stoveStirEnd: hands off, the spoon put away
 function stoveStir() {
       const u = pastimeStoveGroup && pastimeStoveGroup.userData; if (!u || !u.spoon || typeof setKeloReach !== 'function') return;
-      const g = pastimeStoveGroup, up = new THREE.Vector3(0, 1, 0), tip = new THREE.Vector3(), top = new THREE.Vector3(), l = new THREE.Vector3(), r = new THREE.Vector3(), c = keloClock();
+      const g = pastimeStoveGroup, up = new THREE.Vector3(0, 1, 0), tip = new THREE.Vector3(), top = new THREE.Vector3(), l = new THREE.Vector3(), r = new THREE.Vector3(), up2 = new THREE.Vector3(), ax = new THREE.Vector3(), c = keloClock();
       u.spoon.visible = true;
       setKeloReach(() => {
         const a = c() / 1000 * 1.7, P = u.pan.position; tip.set(P.x + Math.cos(a) * 0.08, P.y + 0.045, P.z + Math.sin(a) * 0.08); top.set(P.x - 0.06 + Math.cos(a) * 0.05, P.y + 0.42, P.z + 0.26 + Math.sin(a) * 0.04);
         u.spoon.position.copy(tip); u.spoon.quaternion.setFromUnitVectors(up, r.copy(top).sub(tip).normalize()); g.updateMatrixWorld();
-        return { l: u.pan.localToWorld(l.set(0.45, 0.03, 0)), r: g.localToWorld(r.copy(top)) };
+        return { l: u.pan.localToWorld(l.set(0.45, 0.03, 0)), r: g.localToWorld(r.copy(top)), gl: 0.85, gr: 0.88, al: up2.set(1, 0, 0).transformDirection(u.pan.matrixWorld), ar: ax.set(0, 1, 0).applyQuaternion(u.spoon.quaternion).transformDirection(g.matrixWorld) };
       }, 30 * 60000, { held: true });
     }
 function stoveStirEnd() { if (typeof clearKeloReach === 'function') clearKeloReach(); const u = pastimeStoveGroup && pastimeStoveGroup.userData; if (u && u.spoon) u.spoon.visible = false; }

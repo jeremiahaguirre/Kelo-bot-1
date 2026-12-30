@@ -2444,6 +2444,9 @@ async function flSlideSheet(v, plan, pallet, say) {
       const goods = pallet && pallet.children ? pallet.children.slice(8) : [];
       const tU = plan.sheet ? flSheetSpec(plan.sheet).tU : 0.2 * FORKLIFT_SCALE;
       say('Forklift: sliding the sheet onto the bed', 'Mast level, handbrake on. Down off the truck, round to the side of the forks, and walk the sheet across onto the bed.');
+      const truck = vehicleMeshes[v.id], off = { x: w.off.x, y, z: w.off.z };
+      // (down off the seat and up onto it again over a second, js/liftpallets.js: he stood beside it and was in the seat in one frame, 0.65 up, BUG-749)
+      if (truck) await liftSeatMove(truck, off, false);
       indoorTrip.pose = null;
       const startPos = goods.map(g => g.position.x);
       // (his hands on its top face: its middle plus half its thickness)
@@ -2488,6 +2491,7 @@ async function flSlideSheet(v, plan, pallet, say) {
       else workshopTrip.sheetOnBed = sheet;
       say('Sheet on the bed', `The sheet is on the bed of ${B.machine}, its back edge at the loading end. Back to the forklift.`);
       await tripWalk([{ x: w.off.x, y, z: w.off.z }]);
+      if (truck) await liftSeatMove(truck, null, true);
     }
 // He takes a pallet to a P/D point in the north building (the visit and its clean-up as for build parts).
 // opts as for forkliftCarryBuildParts.

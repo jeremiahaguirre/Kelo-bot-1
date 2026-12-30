@@ -34,3 +34,10 @@ it('at random, a hundred changes in each of 12 worlds', () => {
     for (let k = 0; k < 100; k++) { const o = w.things[Math.floor(R() * w.things.length)], q = R(); if (q < 0.3) o.visible = !o.visible; else if (q < 0.5) o.position.z += 0.2; else if (q < 0.6) o.material = w.mats[Math.floor(R() * 3)]; else if (q < 0.7) o.scale.y *= 1.1; else if (q < 0.75) w.shed.visible = !w.shed.visible; else if (q < 0.85) { if (o.parent) o.parent.remove(o); else w.scene.add(o); } else if (q < 0.95) o.castShadow = !o.castShadow; w.go(R() < 0.1 ? 150 : 12); w.same('seed ' + seed + ' change ' + k); }
   } finally { w.done(); } }
 });
+{
+  const { test } = require('node:test'), assert = require('node:assert/strict'), src = require('fs').readFileSync(require('path').join(__dirname, '../js/chunks.js'), 'utf8');
+  test('a join is called off by a part of it that moves, not by one that never stood still and is in no join', () => {
+    const f = new Function('L', 'other', `let n = 0; const CHUNK_BUSY_MS = 4000, c = {}; let chunkJob = { c, now: 10000 }; const chunkJobDrop = () => { n++; }; ${src.match(/function chunkJobStop\(.*\n/)[0]}; chunkJobStop(other ? {} : c, L); return n;`);
+    assert.equal(f({ busyAt: -Infinity }), 1); assert.equal(f({ busyAt: 5000 }), 1); assert.equal(f({ busyAt: 9000 }), 0); assert.equal(f({ busyAt: 10050 }), 0); assert.equal(f({ busyAt: 5000 }, true), 0);
+  });
+}

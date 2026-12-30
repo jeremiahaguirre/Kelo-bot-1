@@ -276,12 +276,12 @@ function chunkCheck(now) {
           if (s !== L.sig) {
             // (a leafy top swaying in the wind, wind.js: kept out of merges, but its few tenths of a unit
             // don't need the box measured again; CHUNK_MARGIN covers them)
-            if (L.sig === L.sig) { L.busyAt = L.changedAt = L.changedAt === -Infinity ? now - CHUNK_BUSY_MS + CHUNK_ONCE_MS : now; if (chunkJob && chunkJob.c === c) chunkJobDrop(); if (!m.userData.windBase) moved = true; if (inProxy) stale = true; }
+            if (L.sig === L.sig) { chunkJobStop(c, L); L.busyAt = L.changedAt = L.changedAt === -Infinity ? now - CHUNK_BUSY_MS + CHUNK_ONCE_MS : now; if (!m.userData.windBase) moved = true; if (inProxy) stale = true; }
             L.sig = s;
           }
           // (its shadow switched on or off, as the small things' is by how near the lens is (js/realism.js): nothing to the picture)
           if (m.castShadow !== L.sigCast) {
-            if (L.sigCast !== null) { L.busyAt = now; if (inProxy) stale = true; if (chunkJob && chunkJob.c === c) chunkJobDrop(); }
+            if (L.sigCast !== null) { chunkJobStop(c, L); L.busyAt = now; if (inProxy) stale = true; }
             L.sigCast = m.castShadow;
           }
           // (put on another layer: only hidden, or shown again, as it was. A merge it is in would still show it)
@@ -358,6 +358,9 @@ function chunkJobDrop() {
       chunkJob.group.children.forEach(m => m.geometry.dispose());
       chunkJob = null;
     }
+// A part of the chunk being joined moved: called off, but not for one that moved before it began and so is in no join (one that never stands still, in the block
+// by his house, called every join of that block off: begun again for ever, 2 ms of every frame in the kitchen)
+function chunkJobStop(c, L) { if (chunkJob && chunkJob.c === c && !(chunkJob.now - L.busyAt < CHUNK_BUSY_MS)) chunkJobDrop(); }
 function chunkJobWork() {
       if (typeof frameJoinWaits === 'function' && frameJoinWaits('chunks')) return;   // (joining can wait for a frame with room, js/scene.js: with the others in the first seconds it made 30 to 45 ms)
       const J = chunkJob, until = performance.now() + CHUNK_BUILD_MS;
@@ -481,7 +484,7 @@ function chunkFrame(now) {
       });
       // One merge every few frames, nearest first
       if (chunkJob) chunkJobWork();
-      else if (build && --chunkBuildWait <= 0) { chunkBuildWait = 3; const group = new THREE.Group(); chunkJob = { c: build, gen: build.gen, group, steps: chunkProxySteps(build, now, group) }; }
+      else if (build && --chunkBuildWait <= 0) { chunkBuildWait = 3; const group = new THREE.Group(); chunkJob = { c: build, gen: build.gen, now, group, steps: chunkProxySteps(build, now, group) }; }
       // The merged trees follow their materials (seasons recolour, leaves fall)
       chunkSwayClones.forEach((m, src) => { m.color.copy(src.color); m.visible = src.visible; m.opacity = src.opacity; });
       chunkFrameMs = performance.now() - t0;

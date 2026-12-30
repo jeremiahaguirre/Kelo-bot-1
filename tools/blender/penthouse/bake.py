@@ -98,7 +98,7 @@ while True:
         k = o['k']; me = o.data; P_ = np.array([v.co for v in me.vertices]); d = np.sort(np.ptp(P_, axis=0)); r = FINE.get(k, .022) * fine
         if k in ('led', 'bulb', 'striplight', 'downlight', 'opal', 'castgold', 'sheet', 'glazed') or (k == 'brass' and d[2] < .6) or d[2] < .09 or d[1] < .022 or (d[1] < .05 and d[2] < .5): small.append(o); continue
         if me.name.startswith('cord'): small.append(o); continue   # (the piping of a cushion)
-        own.append(o); A.add(o, r, 'front' if k == 'books' else 'leaves' if o.get('leaves') else 'sheet' if o.get('sheet') and k != 'lava' else 'box')
+        own.append(o); A.add(o, r, 'front' if k == 'books' else 'leaves' if o.get('leaves') else 'sheet' if o.get('sheet') and k not in ('lava', 'viola') else 'box')
     for r in A.R: need[r[2]['k']] = need.get(r[2]['k'], 0) + (r[0] + 4) * (r[1] + 4) / SIZE / SIZE
     q = A.pack(); say('fine %.2f' % fine, 'own light', len(own), 'borrowed', len(small), 'sides', len(A.R), 'needs %.2f' % sum(need.values()), 'used', q, sorted(((round(v, 3), k) for k, v in need.items()), reverse=True)[:9])
     if q: break

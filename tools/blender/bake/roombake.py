@@ -117,8 +117,8 @@ def borrow(small, big):
 def sound(o, size, fine):
     """Stops the bake if a face takes more of the light picture than it can (it would paint over others)."""
     me = o.data; n = len(me.loops); uv = np.empty(n * 2, 'f'); me.uv_layers['UVLight'].data.foreach_get('uv', uv); uv = uv.reshape(-1, 2); vi = np.empty(n, 'i'); me.loops.foreach_get('vertex_index', vi); co = np.empty(len(me.vertices) * 3, 'f'); me.vertices.foreach_get('co', co); co = co.reshape(-1, 3)[vi]
-    st = np.empty(len(me.polygons), 'i'); me.polygons.foreach_get('loop_start', st); d = lambda a: np.linalg.norm(np.maximum.reduceat(a, st) - np.minimum.reduceat(a, st), axis=1); bad = d(uv) * size > d(co) / fine * 1.6 + 40
-    if bad.any(): i = int(np.argmax(bad)); raise SystemExit(f'{bad.sum()} faces too large in the light picture, first {o.material_slots[me.polygons[i].material_index].name}')
+    st = np.empty(len(me.polygons), 'i'); me.polygons.foreach_get('loop_start', st); d = lambda a: np.linalg.norm(np.maximum.reduceat(a, st) - np.minimum.reduceat(a, st), axis=1); bad = d(uv) * size > d(co) / fine * 1.6 + 24
+    if bad.any(): i = int(np.argmax(bad)); print('BAD', [(o.material_slots[me.polygons[j].material_index].name, [round(v, 2) for v in me.polygons[j].center], round(float(d(uv)[j] * size)), round(float(d(co)[j]), 3)) for j in np.flatnonzero(bad)[:14]]); raise SystemExit(f'{bad.sum()} faces too large in the light picture, first {o.material_slots[me.polygons[i].material_index].name}')
 def used(objs):
     a = 0
     for o in objs:

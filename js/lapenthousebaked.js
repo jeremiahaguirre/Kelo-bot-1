@@ -26,7 +26,7 @@ function laPhBakedNote(gltf) { const k = gltf.scene.userData && gltf.scene.userD
 
 // How much of the daylight's picture shines at this hour, and its colour: white at noon, warm when the sun is low, blue as it goes. By day some of its lamps burn too
 // (dimmed: the depth of the room is far from the glass)
-const LA_PH_LIGHT = { day: 0.95, night: 0.55, lamps: 0.22 };
+const LA_PH_LIGHT = { day: 0.95, night: 0.55, lamps: 0.34 };
 function laPhBakedHour(W, room) {
       const S = SKY_STATE, L = LA_PH_LIGHT, n = Math.max(L.lamps, W.phU.phNight.value) * L.night, d = L.day * (0.05 + 0.95 * Math.min(1, S.day)) * (1 - 0.92 * S.night), k = S.dusk * (1 - S.night);
       laBakedLight(room, [d * (1 + 0.10 * k), d * (1 - 0.10 * k), d * (1 - 0.28 * k)], [n, n, n]);

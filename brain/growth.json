@@ -1,10 +1,10 @@
 {
   "format": "kelo1-growth",
   "version": 1,
-  "updatedAt": "2026-12-30T06:50:19.208Z",
-  "runs": 109,
+  "updatedAt": "2026-12-30T19:43:29.226Z",
+  "runs": 110,
   "curiosities": [
-    "Animal"
+    "Aenigmatarchaeota"
   ],
   "entries": [
     {
@@ -3819,6 +3819,38 @@
       },
       "shapeFrom": "Blossomcrown",
       "nextCuriosity": "Animal",
+      "coreMemory": null
+    },
+    {
+      "id": "dream-1798659809226",
+      "at": 1798659809226,
+      "brain": "procedural",
+      "topic": "Animal",
+      "title": "Dreaming of African bush elephant",
+      "text": "Dear Diary, while nobody was around I looked up \"Animal\" and drifted from Animal to African bush elephant. The African bush elephant, also known as the African savanna elephant, is a species of elephant native to sub-Saharan Africa. I keep turning it over in my head.",
+      "read": [
+        {
+          "title": "Animal",
+          "url": "https://en.wikipedia.org/wiki/Animal",
+          "extract": "Animals are multicellular, eukaryotic organisms belonging to the biological kingdom Animalia. Animals consume organic material, breathe oxygen, have muscle cells, can reproduce sexually, and grow from a hollow sphere of cells, the blastula, during embryonic development. With few "
+        },
+        {
+          "title": "African bush elephant",
+          "url": "https://en.wikipedia.org/wiki/African_bush_elephant",
+          "extract": "The African bush elephant, also known as the African savanna elephant, is a species of elephant native to sub-Saharan Africa. It is characterised by its long prehensile trunk with two finger-like processes, a concave back, large ears which help reduce body heat, and sturdy tusks "
+        }
+      ],
+      "concept": {
+        "name": "Animal Elephant Rhythm",
+        "emoji": "💡",
+        "definition": "The idea that animal and african bush elephant share a hidden pattern.",
+        "builtFrom": [
+          "Animal",
+          "African bush elephant"
+        ]
+      },
+      "shapeFrom": "African bush elephant",
+      "nextCuriosity": "Aenigmatarchaeota",
       "coreMemory": null
     }
   ]

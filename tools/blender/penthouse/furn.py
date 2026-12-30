@@ -4,7 +4,7 @@
 from plib import *
 import functools
 from mathutils import Matrix, Vector
-S, Y = 'salon', 0
+S, Y, _in = 'salon', 0, False
 def floor(part, y=0):
     global S, Y
     S, Y = part, y
@@ -12,8 +12,12 @@ def stands(f):
     """Made on the floor given by floor()."""
     @functools.wraps(f)
     def g(*a, **o):
-        if not Y: return f(*a, **o)
-        with Put(0, Y, 0): return f(*a, **o)
+        global _in
+        if not Y or _in: return f(*a, **o)   # (a piece made of others is lifted once)
+        _in = True
+        try:
+            with Put(0, Y, 0): return f(*a, **o)
+        finally: _in = False
     return g
 def lean(o, deg, y=0, z=0):
     """Turn a piece back about the x-axis through (y, z)."""
@@ -285,9 +289,9 @@ def towels(x, z, yaw, w=.6):
         for a in (-1, 1): slab(S, a * w / 2 - .01, a * w / 2 + .01, .5, 1.5, .06, .08, 'bronze'); slab(S, a * w / 2 - .01, a * w / 2 + .01, 1.3, 1.32, 0, .06, 'bronze'); slab(S, a * w / 2 - .01, a * w / 2 + .01, .7, .72, 0, .06, 'bronze')
         for y, k, l in ((1.45, 'linen', .5), (.85, 'cushion', .42)): slab(S, -w / 2 + .08, w / 2 - .08, y - l, y + .016, .084, .1, k); slab(S, -w / 2 + .08, w / 2 - .08, y - l * .8, y + .016, .04, .056, k); slab(S, -w / 2 + .08, w / 2 - .08, y + .008, y + .018, .04, .1, k)
 @stands
-def recliner(x, z, yaw, k='cognac'):
+def recliner(x, z, yaw, k='cognac', rest=True):
     """A deep cinema seat, 0.86 wide, its foot rest half out."""
     with Put(x, 0, z, yaw):
         for a in (-1, 1): pad(S, *sorted((a * .43, a * .29)), .06, .6, -.42, .42, k, .05); cyl(S, .042, .6, .603, a * .36, .28, 'black', 16)
         pad(S, -.29, .29, .1, .3, -.38, .4, k, .03, seam=False); pad(S, -.285, .285, .28, .45, -.26, .46, k, .06); lean(pad(S, -.285, .285, .42, 1.06, -.42, -.22, k, .07), 14, .42, -.3); lean(pad(S, -.24, .24, .86, 1.08, -.26, -.17, k, .045), 14, .42, -.3)
-        o = pad(S, -.27, .27, .26, .34, .47, .86, k, .035)
+        if rest: pad(S, -.27, .27, .26, .34, .47, .86, k, .035)

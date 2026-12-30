@@ -891,6 +891,9 @@ async function laVisitPenthouse(W) {
         laFace(laShopYaw(ph, 0));
         state.speechBubble = 'The ocean on one side, the hills on the other.';
         await laWait(3000);
+        if (ph.terrace && !tired && !laCalledHome()) {   // (two of its rooms, others each time, or the one he was asked for: js/lapenthouseuse.js)
+          await laWalkLocal([A(S.living), A(S.hall)], 1.2); const wish = laState().phWish; laState().phWish = null; await laPhRoomsRound(W, ph, laPhPick(laState().phRound || 0, wish)); await laWalkLocal([A(S.living), A(S.glass)], 1.2);
+        }
         const pad = ph.terrace && laPhPadTime(); laState().phRound = (laState().phRound || 0) + 1;   // (up to the helipad: js/lapenthouseway.js)
         if (pad) { await laWalkLocal([A(S.living), A(S.hall)], 1.2); await laPhPadVisit(W, ph); }
         else if (ph.terrace) { await laPhOutside(W, ph); await laWalkLocal([A(S.glass)], 1.2); }   // (the pool, a lounger or the fire: js/lapenthouserooms.js)

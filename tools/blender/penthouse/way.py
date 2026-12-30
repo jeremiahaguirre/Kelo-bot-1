@@ -105,7 +105,7 @@ for i, a in enumerate((19, 25.2, 31.4, 37.6)):                   # four lockers,
         slab(D, -.235, .235, .08, 1.9, -.22, .23, 'zinc'); slab(D, -.22, .22, 0, .08, -.2, .2, 'black'); slab(D, -.222, .222, .1, 1.88, .23, .246, 'spandrel'); slab(D, .15, .17, .95, 1.1, .246, .268, 'steel')
         for k in range(4): slab(D, -.12, .12, 1.6 + k * .05, 1.615 + k * .05, .246, .25, 'black')
         slab(D, -.06, .06, 1.44, 1.52, .246, .249, 'ivory')
-with on(28.3, 1.3):
+with on(28.3, .95):
     for k in range(3): slab(D, -.75, .75, .42, .46, -.18 + k * .125, -.07 + k * .125, 'teak')
     for x in (-.55, .55): slab(D, x - .02, x + .02, 0, .42, -.16, .16, 'steel')
 for i in range(5):                                               # fire suppression: five foam bottles in their rack, a manifold over them, the pump and its motor

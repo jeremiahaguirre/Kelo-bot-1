@@ -31,6 +31,8 @@ const ensureLaLoaded = (() => {
     './js/latowerrooms.js',
     './js/lapenthouselook.js',
     './js/lapenthouseway.js',
+    './js/lapenthouseuse.js',
+    './js/lapenthousevisit.js',
     './js/lapenthouserooms.js',
     './js/ladowntown.js',
     './js/lacrowd.js',

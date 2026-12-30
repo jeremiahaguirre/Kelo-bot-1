@@ -194,6 +194,7 @@ const JOB_TIMES = Object.freeze({
   'la.penthouse.swim': 4,             // lengths of his pool
   'la.penthouse.lounger': 3,
   'la.penthouse.fire': 4,
+  'la.penthouse.room': 2,             // one thing he does in one of its rooms
   'la.penthouse.pad': 3,              // the view from his helipad
   'la.beach.swim': 8,
   'la.pier.stroll': 8,

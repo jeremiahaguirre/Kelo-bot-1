@@ -97,7 +97,7 @@ function laPhMaterials(W) {
         spandrel: std(0x3f4f4a, 'painted', 0, { roughness: 0.3, metalness: 0.4 }), cushion: cloth('canvas', 0xe4dccd), rustpillow: cloth('canvas', 0xa86a42),
         paint: std(0xffffff, null, 0, { vertexColors: true, roughness: 0.7 }), walnut: own('darkwood', 0x6a4429), tread: own('oak', 0xc9a878), oakfront: own('oak', 0xb98f5e),
         linen: cloth('canvas', 0xe6dfd2), cognac: cloth('leather', 0x94603c), curtain: own('canvas', 0xd9cdb8), rug: cloth('wool', 0xd5c8b0), rugleaf: own('wool', 0xd9c9a8),
-        viola: laPhMarble('viola'), arabescato: laPhMarble('arabescato'), art1: laPhArt(1), art2: laPhArt(2), art3: laPhArt(3), art4: laPhArt(4), art5: laPhArt(5), art6: laPhArt(6), globe: laPhGlobe(), mirror: K.mirror, screen: std(0x07090c, null, 0, { roughness: 0.12, metalness: 0.2 }), brass: K.brass, bulb: K.bulb, shade: K.shade,
+        viola: laPhMarble('viola'), arabescato: laPhMarble('arabescato'), art1: laPhArt(1), art2: laPhArt(2), art3: laPhArt(3), art4: laPhArt(4), art5: laPhArt(5), art6: laPhArt(6), globe: laPhGlobe(), mirror: K.mirror, screen: std(0x07090c, null, 0, { roughness: 0.12, metalness: 0.2 }), screentwo: std(0x07090c, null, 0, { roughness: 0.12, metalness: 0.2 }), brass: K.brass, bulb: K.bulb, shade: K.shade,
         piano: std(0x100e0c, 'painted', 0, { roughness: 0.08, metalness: 0.1 }), greyglass: K.bottleClear, leafglass: std(0x7ea27a, null, 0, { roughness: 0.08, transparent: true, opacity: 0.6 }),
         sheer: std(0xf1ece2, null, 0, { roughness: 0.95, transparent: true, opacity: 0.55, depthWrite: false }),
         teak: laFrMat(W, 'oak', 0x9a6b43), wicker: laFrMat(W, 'wicker', 0xa8763f), rust: laFrMat(W, 'leather', 0xb0592c), pot: laFrMat(W, 'terracotta', 0xcfc4b2), potgrey: own('terracotta', 0x9a9a98),
@@ -176,6 +176,38 @@ function laPhPlants(W, floorY) {
       LA_PH_TREES.forEach(([px, pz, k, seed]) => { const q = laPhXZ(px, pz); laMakeOrganicTree(W.group, ltrKit(W).trunk, ltrKit(W).leaf, q.x, floorY + laM(0.36), q.z, k, seed); });
     }
 
+// --- Seen from the ground: one plain shape ---
+// From under its floor (the street, the plaza, the beach) nothing that stands inside or lies on the terraces and the roof can be seen, and
+// what is seen is 50 m off or more: there all of it that shows is drawn as four things instead of some hundred (js/lapenthouserooms.js laPhFar):
+// everything solid in one with each surface's middle colour (its lamps' and daylight are worked out as close by), the glass, the water, the lamps.
+const LA_PH_FAR = { nodes: ['base', 'front', 'upper', 'roof', 'pad', 'shade', 'terrace', 'door_w1', 'door_w2', 'door_w3', 'door_w4', 'door_s1', 'door_s2', 'door_k1', 'door_k2', 'door_pad'], drapes: ['salon', 'library', 'rooms', 'wing'], not: /^(lava|soil|sedum|gravel|poollamp|net|cushion|oak)$/ };
+const LA_PH_FAR_COLOR = { concrete: 0x9c988e, plaster: 0xddd6c8, paving: 0xc4b8a2, travertine: 0xb8a888, deck: 0x7d6248, oak: 0x7d5f3e, pooltile: 0x4d94a8, padwhite: 0xaaa79f, teak: 0x7a5233, sheer: 0xd8d2c6, curtain: 0xc4b8a4 };
+function laPhFar(W, G, floorY, room) {
+      const mats = laPhMaterials(W), sets = { solid: [], glass: [], water: [], lamp: [] }, at = new THREE.Matrix4().set(LA_U, 0, 0, LA_PH_AT.x, 0, LA_U, 0, 0, 0, 0, LA_U, LA_PH_AT.z, 0, 0, 0, 1), m = new THREE.Matrix4(), v = new THREE.Vector3(), nm = new THREE.Matrix3();
+      const take = (n, only) => { for (const q of LA_PH_KIT.parts[n] || []) {
+        if (only ? !only.test(q.what) : LA_PH_FAR.not.test(q.what)) continue;
+        const set = /^(glass|acrylic)$/.test(q.what) ? 'glass' : q.what === 'water' ? 'water' : /^(downlight|bulb|padlight)$/.test(q.what) ? 'lamp' : 'solid', P = q.geo.attributes.position, N = q.geo.attributes.normal, I = q.geo.index; m.multiplyMatrices(at, q.at); nm.getNormalMatrix(m);
+        const c = new THREE.Color(LA_PH_FAR_COLOR[q.what] ?? LA_PH_PAINT2[q.what] ?? LA_PH_PAINT[q.what] ?? 0xffffff); if (LA_PH_FAR_COLOR[q.what] === undefined && LA_PH_PAINT2[q.what] === undefined && LA_PH_PAINT[q.what] === undefined && mats[q.what] && mats[q.what].color) c.copy(mats[q.what].color);
+        sets[set].push({ P, N, I, m: m.clone(), nm: nm.clone(), c });
+      } };
+      LA_PH_FAR.nodes.forEach(n => take(n)); LA_PH_FAR.drapes.forEach(n => take(n, /^(curtain|sheer|downlight|bulb)$/));
+      const far = new THREE.Group(); far.name = 'la-ph-far'; far.userData.laKeep = true; far.visible = false;
+      const plain = laPhWarm(W, new THREE.MeshStandardMaterial({ color: 0xffffff, vertexColors: true, roughness: 0.75, metalness: 0 })); Object.assign(plain.userData, { finish: 'painted', keepLook: true, lookWear: true, lookWeather: 'none (seen from afar)' });
+      for (const [k, list] of Object.entries(sets)) {
+        const n = list.reduce((s, q) => s + q.P.count, 0), t = list.reduce((s, q) => s + q.I.count, 0); if (!n) continue;
+        const pos = new Float32Array(n * 3), nor = new Float32Array(n * 3), col = k === 'solid' ? new Float32Array(n * 3) : null, uv = new Float32Array(n * 2), idx = new Uint32Array(t); let o = 0, w = 0;
+        for (const q of list) { for (let i = 0; i < q.P.count; i++) { v.fromBufferAttribute(q.P, i).applyMatrix4(q.m).toArray(pos, (o + i) * 3); v.fromBufferAttribute(q.N, i).applyMatrix3(q.nm).normalize().toArray(nor, (o + i) * 3); if (col) q.c.toArray(col, (o + i) * 3); } for (let i = 0; i < q.I.count; i++) idx[w++] = q.I.getX(i) + o; o += q.P.count; }
+        const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.BufferAttribute(pos, 3)); geo.setAttribute('normal', new THREE.BufferAttribute(nor, 3)); geo.setAttribute('uv', new THREE.BufferAttribute(uv, 2)); if (col) geo.setAttribute('color', new THREE.BufferAttribute(col, 3)); geo.setIndex(new THREE.BufferAttribute(idx, 1));
+        const o3 = new THREE.Mesh(geo, k === 'solid' ? plain : k === 'glass' ? mats.glass : k === 'water' ? mats.water : mats.downlight); o3.name = 'la-ph-far-' + k; o3.castShadow = k === 'solid'; o3.receiveShadow = k === 'solid'; o3.userData.laKeep = true; far.add(o3);
+      }
+      G.add(far);
+      const near = G.children.filter(o => o !== far); let was = null, next = 0;
+      // (a visible of its own on each part would fight with the floors' (laPhLevels) and the room's: near and far hang in the layers nobody else touches)
+      const close = new THREE.Group(); close.name = 'la-ph-near'; close.userData.laKeep = true; near.forEach(o => close.add(o)); G.add(close);
+      W.ticks.push(t => { if (t < next && was !== null) return; next = t + 0.2; const y = camera.position.y - (LA_ORIGIN.y || 0), below = y < floorY - (was ? 4 : 5) && !(typeof laTrip !== 'undefined' && laTrip.room && laTrip.room === W.penthouse); if (below !== was) { was = below; far.visible = below; close.visible = !below; } });
+      return far;
+    }
+
 // The shell on the tower. It gives back what the rest needs: the parts that move, and what hides while he is in it
 function* laPhShell(W, floorY) {
       const G = new THREE.Group(), fixed = new THREE.Group(), deck = new THREE.Group(), roof = new THREE.Group(), up = new THREE.Group(), nodes = {};
@@ -192,9 +224,7 @@ function* laPhShell(W, floorY) {
       const hinges = laPhHinges(W, up, roof, floorY); hinges.forEach(h => { nodes[h.n] = h.g; }); laPhLevels(W, up, roof, floorY); laPhHands(W, hinges, floorY);
       for (const n of Object.keys(LA_PH_KIT.parts)) if (!nodes[n]) { nodes[n] = laPhNode(W, G, n); nodes[n].userData.laKeep = true; }
       laPhFlames(W, G); laPhDoorsRun(W, nodes, floorY); laPhPlants(W, floorY);
-      // (from the street nothing that lies or stands on the terraces can be seen, their slab hides it: not drawn from there)
-      const M = laPhMaterials(W), seen = [deck, ...G.children.filter(o => o.name === 'la-ph-flame')].filter(Boolean); fixed.traverse(o => { if (o.isMesh && [M.lava, M.black, M.soil, M.paving, M.travertine, M.poollamp, M.oak].includes(o.material)) seen.push(o); });
-      let next = 0, was = true; W.ticks.push(t => { if (t < next) return; next = t + 0.25; const on = camera.position.y - (LA_ORIGIN.y || 0) > floorY - 5; if (on !== was) { was = on; seen.forEach(o => { o.visible = on; }); } });
+      laPhFar(W, G, floorY, room);
       return { G, fixed, up, roof, nodes };
     }
 

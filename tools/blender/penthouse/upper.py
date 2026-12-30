@@ -29,6 +29,10 @@ def pole(ax, at, a, b): (kb.cyl(W_, .014, b - a, (a + b) / 2, 3.35, at, M('bronz
 def shade(ax, at, a, b, y): side_ = furn.side; side_(ax, at, a, b, y, 3.3, -.004, .004, 'sheer'); side_(ax, at, a, b, 3.28, 3.38, -.05, .05, 'white'); side_(ax, at, a, b, y - .02, y, -.012, .012, 'bronze')   # a solar shade let down to y
 @stands
 def runner(x0, x1, z0, z1, k='rug'): slab(W_, x0, x1, .001, .01, z0, z1, k); [slab(W_, a, b, .0105, .012, c, d, 'tan') for a, b, c, d in ((x0 + .07, x1 - .07, z0 + .07, z0 + .1), (x0 + .07, x1 - .07, z1 - .1, z1 - .07), (x0 + .07, x0 + .1, z0 + .07, z1 - .07), (x1 - .1, x1 - .07, z0 + .07, z1 - .07))]
+# --- the library's own corner on the mezzanine: two chairs to read in, a low table, a lamp, a ladder at the shelves ---
+rug(10.5, 13.3, 1.7, 5.1, 'rug'); club(11.5, 3.4, R(-90)); club(11.5, 1.95, R(-70)); stoolround(11.75, 2.7, .2, .5); lampstand(12.3, 2.6); plant(10.6, .95, 1.2); table(12.6, 4.5, 0, .7, .7, .45); [slab(W_, 12.45, 12.75, F + .45 + i * .03, F + .478 + i * .03, 4.35, 4.6, k) for i, k in enumerate(('bookgreen', 'booktan', 'bookcream'))]
+for z in (6.05, 6.5): bar(W_, (14.2, F, z), (14.5, F + 2.7, z), .035, 'walnut')
+for i in range(8): u = (i + 1) / 9; slab(W_, 14.18 + .3 * u, 14.24 + .3 * u, F + 2.7 * u - .012, F + 2.7 * u + .012, 6.05, 6.5, 'walnut')
 # --- the gallery, the bridge and the corridor round the core ---
 runner(15.6, 23.6, 6.95, 7.95); runner(15.6, 24.6, 14.15, 15.05); runner(16.0, 17.2, 9.0, 13.4)
 for x, w, h, k in ((15.72, .8, 1.1, 'art4'), (18.7, 1.5, 1.0, 'art3'), (20.95, 1.0, 1.3, 'art5')): art(x, 6.57, 0, w, h, k, 1.7)
@@ -45,7 +49,7 @@ box(15.2, 15.62, .12, .5, 1.3, 5.4, 'walnut'); box(15.62, 15.635, .14, .48, 1.32
 for z in (.95, 5.72): box(15.2, 15.5, .1, 1.3, z - .16, z + .16, 'black'); [kb.cyl(W_, r, .02, 15.5, F + y, z, M('felt'), verts=18, axis='x') for r, y in ((.11, .5), (.11, .8), (.06, 1.08))]
 box(19.1, 20.4, 0, .25, .32, 5.0, 'rug'); box(18.8, 19.1, 0, .125, .32, 5.0, 'rug')
 runner(15.9, 18.75, 1.0, 5.6, 'rugleaf')
-for z in (2.05, 3.0, 3.95): recliner(17.9, z, R(-90))
+for z in (2.05, 3.0, 3.95): recliner(17.9, z, R(-90), rest=False)
 furn.Y = F + .25
 for z in (.95, 1.9, 2.85, 3.8): recliner(19.85, z, R(-90))
 furn.Y = F
@@ -100,8 +104,8 @@ for i in range(9): a = i * math.tau / 9; cyl(W_, .018, F + 2.2, F + 2.45, 22.9 +
 ring(W_, .19, .215, F + 2.45, F + 2.5, 22.9, 20.55, 'bronze', n=24); tube(W_, [(22.7, F + 2.49, 20.55), (23.1, F + 2.49, 20.55)], .008, 'bronze', 6)
 spots([(21.4, 16.6), (22.6, 16.6), (24.2, 16.5), (21.4, 18.8), (23.4, 18.8)])
 # --- the private lounge: east and south glass, a sofa, a reading chair, a small bar, a telescope ---
-sofa(25.75, 19.6, R(90), 2.6, ((-.85, 'moss'), (.8, 'rustpillow'))); rug(25.7, 29.1, 17.7, 21.6, 'rug'); table(27.25, 19.6, 0, .9, 1.3, .4); vase(27.1, .4, 19.4, 'leafglass', .08, .24)
-club(28.7, 18.4, R(-70)); club(28.7, 20.8, R(-110)); lampstand(25.5, 21.5); art(25.13, 19.6, R(90), 1.7, 1.1, 'art6', 1.85); art(25.13, 22.9, R(90), .9, 1.2, 'art5', 1.7)
+sofa(25.75, 19.6, R(90), 2.6, ((-.85, 'moss'), (.8, 'rustpillow'))); rug(25.7, 29.1, 17.7, 21.6, 'rug'); table(27.0, 19.6, 0, .8, 1.3, .4); vase(26.95, .4, 19.4, 'leafglass', .08, .24)
+club(28.95, 18.4, R(-75)); club(28.95, 20.8, R(-105)); lampstand(25.5, 21.5); art(25.13, 19.6, R(90), 1.7, 1.1, 'art6', 1.85); art(25.13, 22.9, R(90), .9, 1.2, 'art5', 1.7)
 box(27.3, 29.5, .1, .88, 15.52, 16.05, 'walnut'); box(27.35, 29.45, 0, .1, 15.54, 15.98, 'black'); box(27.27, 29.53, .88, .92, 15.52, 16.1, 'viola'); box(27.3, 29.5, 1.4, 1.43, 15.52, 15.78, 'walnut'); box(27.3, 29.5, 1.8, 1.83, 15.52, 15.78, 'walnut'); box(27.4, 29.4, 1.385, 1.4, 15.6, 15.63, 'bulb')
 for i in range(4): box(27.32 + i * .545, 27.84 + i * .545, .12, .86, 16.05, 16.065, 'oakfront'); box(27.52 + i * .545, 27.64 + i * .545, .76, .775, 16.065, 16.08, 'bronze')
 for i in range(11): cyl(W_, .034, F + 1.43, F + 1.62 + .03 * (i % 3), 27.42 + i * .19, 15.66, ('bottle', 'greyglass', 'cognac')[i % 3], 10); cyl(W_, .013, F + 1.62, F + 1.72 + .03 * (i % 3), 27.42 + i * .19, 15.66, 'black', 6)

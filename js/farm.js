@@ -224,7 +224,6 @@ async function farmDrive(v, target, speedK = 1, ms = 300000, straight = 0) {   /
       if (!straight && typeof farmGateBack === 'function') await farmGateBack(v, target);
       if (!straight) for (const q of farmRoadWay(state.botPos, target, !FARM_BAYS[v.kind])) if (!(await farmDrive(v, q, speedK, ms, q.near || 3)) || state.riding !== v.id) return false;
       if (typeof farmToolDrive === 'function' && (await farmToolDrive(v, target, straight)) === 'there') return true;   // (among the buildings with a tool on: js/farmshunt.js)
-      if (!straight && typeof farmRoundParked === 'function') { await farmRoundParked(v, target, speedK, ms); if (state.riding !== v.id) return false; }
       if (!straight && !farmToolOn(v.id) && !(typeof manState !== 'undefined' && manState.traj)) await farmShedLane(v, target);   // (not in the middle of a planned way: it was thrown away there)
       const type = vehicleTypeFor(v.name);
       state.ridingSpeed = type.speed * speedK;   // (not faster in the tests' fast mode: at three times the speed the tractor overshot its bends and went through the fence, which no player can see)

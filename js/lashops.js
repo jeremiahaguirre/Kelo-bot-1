@@ -92,7 +92,7 @@ function laShopShell(W, opts) {
       roof.userData.laKeep = true;
       roof.userData.laRoof = true;
       // (the slab, and on it a real flat roof: js/laroofs.js. What stands on it is put at H + 0.35 by its shop)
-      laBox(roof, Wd + 0.4, 0.33, D + 0.4, opts.roof || M.concrete, 0, H + 0.165, -D / 2);
+      laBox(roof, Wd + 0.4, 0.33, D + 0.4, opts.roof || plain, 0, H + 0.165, -D / 2);
       laFlatRoof(roof, { x0: -Wd / 2 - 0.2, x1: Wd / 2 + 0.2, z0: -D - 0.2, z1: 0.2, y: H + 0.33, wall: opts.roof || plain, up: opts.parapet, deck: Wd * D < laM(14) * laM(12) ? M.roofCap : M.roofDeck });
       laBox(roof, Wd - 0.6, 0.05, D - 0.6, opts.ceiling || M.white, 0, H - 0.05, -D / 2, { shadow: false });
       g.add(roof);

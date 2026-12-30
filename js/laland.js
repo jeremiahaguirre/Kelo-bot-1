@@ -87,19 +87,25 @@ function laKitsReady() { return Promise.race([Promise.all([laRoofKitLoad(), laSc
 // Instanced plants in squares of 260 units, so what is behind the viewer costs nothing. list: { kind, x, z, s, a, y }
 function laScrubPlant(W, g, list) {
       const K = LA_SCRUB_KIT.geo; if (!K) return;
-      const mat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.96, side: THREE.DoubleSide }), sets = new Map();
+      const mat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.96, side: THREE.DoubleSide }), sets = new Map(), near = [];
       mat.onBeforeCompile = sh => { sh.fragmentShader = sh.fragmentShader.replace('#include <normal_fragment_begin>', '#include <normal_fragment_begin>\n\tnormal = normalize( vNormal ); nonPerturbedNormal = normal; // (both sides of a leaf alike)'); };
       mat.customProgramCacheKey = () => 'la-scrub';
       mat.userData.finish = 'leaf'; mat.userData.lookWeather = 'none (plants)';
-      list.forEach(p => { if (!K[p.kind]) return; const k = p.kind + Math.floor(p.x / 260) + ',' + Math.floor(p.z / 260); if (!sets.has(k)) sets.set(k, []); sets.get(k).push(p); });
+      list.forEach(p => { if (!K[p.kind]) return; const w = LA_SCRUB_SEEN[p.kind] ? 260 : 1040, k = p.kind + Math.floor(p.x / w) + ',' + Math.floor(p.z / w); if (!sets.has(k)) sets.set(k, []); sets.get(k).push(p); });
       const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), v = new THREE.Vector3(), sc = new THREE.Vector3(), up = new THREE.Vector3(0, 1, 0), tint = new THREE.Color();
       for (const ps of sets.values()) {
         const kind = ps[0].kind, im = new THREE.InstancedMesh(K[kind].clone(), mat, ps.length);
         ps.forEach((p, i) => { const s = p.s * LA_U; m4.compose(v.set(p.x, p.y - 0.04 * s, p.z), q.setFromAxisAngle(up, p.a), sc.set(s, s * (0.85 + (p.a % 1) * 0.3), s)); im.setMatrixAt(i, m4); const l = 0.82 + (p.a * 7 % 1) * 0.32; im.setColorAt(i, tint.setRGB(l * (0.96 + (p.a * 3 % 1) * 0.12), l, l * 0.96)); });
         im.name = 'la-scrub-' + kind; im.castShadow = kind === 'oak' || kind === 'sage'; im.receiveShadow = kind === 'oak'; if (kind !== 'oak' && kind !== 'rock') im.userData.solidPass = 'dry brush out on the land: it gives way';
-        im.computeBoundingSphere(); g.add(im);
+        im.computeBoundingSphere(); g.add(im); if (LA_SCRUB_SEEN[kind]) near.push({ im, c: im.boundingSphere.center, r: LA_SCRUB_SEEN[kind] + im.boundingSphere.radius });
       }
+      // (looked at four times a second: out of sight it is not drawn at all)
+      let next = 0;
+      const look = t => { if (t < next && next - t < 1) return; next = t + 0.25; const c = camera.position, o = W.group.position; for (const q of near) q.im.visible = Math.hypot(c.x - o.x - q.c.x, c.z - o.z - q.c.z) < q.r; };
+      if (near.length) W.ticks.push(look);
     }
+// How far off a plant is still seen, in units: a tuft of 0.5 m there is under two pixels high, a bush under four
+const LA_SCRUB_SEEN = { grass: 260, sage: 460, buck: 460, rock: 460 };
 // Groups, not dots: a plant stands where the land's own noise says a thicket is, grass where it is open.
 // box: LA-local x0, x1, z0, z1; tries: how many places are asked; free(x, z): may one stand there; scale by distance
 function laScrubSpread(box, tries, seed, free, out, far = 0) {

@@ -46,10 +46,9 @@ function laSurfaceMaterials(M) {
       M.roof = M.roofDeck = laFloor('membrane', { own: true });
       M.roofCap = laFloor('capsheet', { own: true });
       M.roofGravel = laFloor('gravel', { own: true, color: 0xaea391, scale: 1.4, wear: 0.7 });
-      M.roofSkin = plain(std(0xb4b0a6, 0.82, 0)); M.coping = plain(std(0x8d8f8c, 0.5, 0.35)); M.roofGalv = plain(std(0x9a9fa1, 0.52, 0.55));
-      M.roofCase = plain(std(0xb0ad9f, 0.6, 0.12)); M.roofDark = plain(std(0x26292b, 0.85, 0.1)); M.roofDome = plain(std(0xcfd8da, 0.3, 0));
-      ['roofSkin', 'roofCase', 'coping'].forEach(k => { if (typeof finishMaterial === 'function') finishMaterial(M[k], 'painted'); });
-      if (typeof finishMaterial === 'function') finishMaterial(M.roofGalv, 'steel');
+      // (few materials, for a roof is drawn once for each: metal edge and sheet metal are one, enamel, curb and dome another)
+      M.coping = M.roofGalv = plain(std(0x969a9a, 0.52, 0.42)); M.roofSkin = M.roofCase = M.roofDome = plain(std(0xb2aea2, 0.68, 0.06)); M.roofDark = M.dark;
+      if (typeof finishMaterial === 'function') { finishMaterial(M.roofGalv, 'steel'); finishMaterial(M.roofCase, 'painted'); }
       return M;
     }
 
@@ -61,7 +60,7 @@ function laRoofPiece(parent, name, x, y, z, ry = 0, long = 1) {
       P.forEach(({ geo, mat }) => {
         const m = new THREE.Mesh(geo.clone(), M[LA_ROOF_PARTS[mat]] || M.roofCase);
         m.position.set(x, y, z); m.rotation.y = ry; m.scale.set(LA_U * long, LA_U, LA_U);
-        m.castShadow = (name === 'rtu' || name === 'duct' || name === 'dish') && mat !== 'dark' && mat !== 'dome'; m.receiveShadow = true;
+        m.castShadow = LA_ROOF_PARTS[mat] === 'roofCase' || mat === 'skin' || mat === 'dome';   // (all of one material alike, or it is two draws) m.receiveShadow = true;
         parent.add(m);
       });
       return true;
@@ -80,7 +79,7 @@ function laFlatRoof(parent, o) {
         if (bare.includes(k)) return;
         const z = e - sd * t / 2;
         laBox(parent, w, up, t, wall, cx, y + up / 2, z);
-        laBox(parent, w - t * 2, up - 0.02, 0.02, M.roofSkin, cx, y + up / 2, z - sd * (t / 2 + 0.01), { shadow: false });
+        laBox(parent, w - t * 2, up - 0.02, 0.02, M.roofSkin, cx, y + up / 2, z - sd * (t / 2 + 0.01));
         laBox(parent, w + ov * 2, ct, t + ov * 2, M.coping, cx, top + ct / 2, z, { shadow: false });
         joint(Math.max(1, Math.round(w / laM(3))), f => laBox(parent, laM(0.1), ct + 0.025, t + ov * 2 + 0.025, M.coping, cx + f * w, top + ct / 2, z, { shadow: false }));
       });
@@ -88,7 +87,7 @@ function laFlatRoof(parent, o) {
         if (bare.includes(k)) return;
         const x = e - sd * t / 2;
         laBox(parent, t, up, d - t * 2, wall, x, y + up / 2, cz);
-        laBox(parent, 0.02, up - 0.02, d - t * 2, M.roofSkin, x - sd * (t / 2 + 0.01), y + up / 2, cz, { shadow: false });
+        laBox(parent, 0.02, up - 0.02, d - t * 2, M.roofSkin, x - sd * (t / 2 + 0.01), y + up / 2, cz);
         laBox(parent, t + ov * 2, ct, d - t * 2, M.coping, x, top + ct / 2, cz, { shadow: false });
         joint(Math.max(1, Math.round(d / laM(3))), f => laBox(parent, t + ov * 2 + 0.025, ct + 0.025, laM(0.1), M.coping, x, top + ct / 2, cz + f * d, { shadow: false }));
       });
@@ -123,6 +122,6 @@ function laRoofUnits(parent, Wd, D, y, opts, count) {
       if (opts.hatch) {
         const hx = cx - Wd * 0.36, hz = cz + D * 0.26;
         laRoofPiece(parent, 'hatch', hx, y, hz);
-        for (let x = hx + laM(1); x < cx + (count - 1) / 2 * gap; x += laM(0.95)) laBox(parent, laM(0.9), 0.03, laM(0.75), M.roofSkin, x, y + 0.012, hz, { shadow: false });
+        for (let x = hx + laM(1); x < cx + (count - 1) / 2 * gap; x += laM(0.95)) laBox(parent, laM(0.9), 0.03, laM(0.75), M.roofSkin, x, y + 0.012, hz);
       }
     }

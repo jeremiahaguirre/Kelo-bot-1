@@ -806,8 +806,10 @@ function svToggleList(open) {
       shopVisit.listOpen = open === undefined ? !shopVisit.listOpen : open;
       el.classList.toggle('hidden', !shopVisit.listOpen);
       document.querySelector('[data-sv="list"]')?.setAttribute('aria-expanded', String(shopVisit.listOpen));
+      // (on a phone the card steps aside for the list, and is there again when that closes with nothing picked)
+      if (!shopVisit.listOpen) { const t = shopVisit.cardBehind; shopVisit.cardBehind = null; if (t && shopVisit.on && !shopVisit.pinned && shopVisit.stopKey === t.key) { shopVisit.pinned = t; svRenderCard(); } }
       if (shopVisit.listOpen) {
-        if (svPhone() && shopVisit.pinned) { shopVisit.pinned = null; shopVisit.listBehind = false; svRenderCard(); }
+        if (svPhone() && shopVisit.pinned) { shopVisit.cardBehind = shopVisit.pinned; shopVisit.pinned = null; shopVisit.listBehind = false; svRenderCard(); }
         svRenderList();
         const box = document.getElementById('svListItems');
         if (!shopVisit.filter && box) svCatTo(box, shopVisit.pinned ? `[data-sv-go="${shopVisit.pinned.key}"]` : `[data-sv-in="${svAreaKeyHere()}"]`);
@@ -1065,6 +1067,7 @@ function svLeave(restore) {
       ['svHud', 'svCard', 'svList', 'svCross'].forEach(id => document.getElementById(id)?.classList.add('hidden'));
       v.listOpen = false;
       v.listBehind = false;
+      v.cardBehind = null;
       v.pinned = v.looked = null;
       if (typeof wsSetHover === 'function') wsSetHover(null);
     }

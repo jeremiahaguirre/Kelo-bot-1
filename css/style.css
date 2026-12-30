@@ -676,6 +676,7 @@ body.shopvisit-on #btnShowMinimap, body.shopvisit-on [data-where-kelo], body.sho
 .sv-panel { background: rgba(2, 6, 23, 0.93); backdrop-filter: blur(12px); border: 1px solid rgba(71, 85, 105, 0.7); border-radius: 16px; padding: 12px; color: #e2e8f0; box-shadow: 0 16px 40px rgba(0, 0, 0, 0.45); font-size: 12px; }
 .sv-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 8px; }
 .sv-title { font-size: 13px; font-weight: 800; color: #fde68a; line-height: 1.25; }
+@media (pointer: coarse) { .sv-panel .explore-x { min-width: 44px; min-height: 44px; } }
 .sv-sub { margin: 4px 0 8px; font-size: 11px; color: #94a3b8; line-height: 1.35; }
 .sv-model { font-size: 11px; color: #94a3b8; margin-top: 1px; }
 .sv-hint { font-size: 10px; color: #64748b; white-space: nowrap; }
@@ -792,7 +793,7 @@ body.sv-at-stop #svCross { display: none; }
   .sv-help { display: none; }
   #svHud { top: 8px; }
   body.shopvisit-on .sv-stats-card { display: none !important; }
-  #svList { top: 8px; bottom: 8px; max-height: none; width: min(380px, 50%); z-index: 33; }
+  #svList { top: 8px; bottom: 8px; right: 116px; max-height: none; width: min(380px, 50%); z-index: 33; }   /* (left of the menu's buttons) */
   #svCard { bottom: 8px; width: min(300px, 40%); max-height: calc(100% - 76px); }
   body.sv-at-stop .sv-areas { display: none; }
   body.sv-at-stop #svHud { left: 8px; transform: none; width: min(300px, 40%); }

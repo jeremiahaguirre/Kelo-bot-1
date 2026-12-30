@@ -2,6 +2,22 @@
 
 Brief: `git show origin/main:.claude/plans/la-penthouse.md` (its last part: the height). Sizes: `.claude/plans/la-penthouse-sizes.md`. Drawing: `docs/design/la/la-penthouse-A401.jpg` on design/map-plan.
 
+## State after LA penthouse #4 (2026-12-30): points 1 to 3 and 5 of the brief done, point 4 all but the ladder; NOT live
+Sheet 1 for Jeremiah: `la-penthouse/sheet-1.jpg` (not shown to him by me; `sheet1.py`). The way up and the rooms are only PLANNED: `.claude/plans/la-penthouse-upstairs.md`, sizes and places worked out. **Build from there next.**
+- **Seen in pictures:** tiles clear from the deck; travertine cloudy with pores; Calacatta Viola book-matched (own pictures: tools/blender/penthouse/textures.py viola, arabescato, venetian, travertine); Venetian plaster; book spines; tie holes; the pit's sides lit; the pale slab was the spa's bare concrete behind the pool's clear end wall (tiled now); the sun spot in Tower A's glass gone (js/lafacade.js: the sky picture's own sun counts little); the ceiling lamp no longer lights the drum and windbreak through the roof.
+- **Daylight and ceiling light indoors** are worked out in `laPhWarm` (js/lapenthouselook.js) for all in `LA_PH_INDOORS`; the great room was near black by day.
+- **Shadows up there:** the sun's shadow box was centred on the street, so the penthouse lay outside it. `laShadowHeight` (js/lapenthouserooms.js; same line in js/realism.js as fix/la-helicopter, whose own copy in js/laheli.js must go when the two are joined, they were told). By night the box is kept away: those lookups cost a sixth of a frame.
+- **Hand on the rail:** `laPhRail`; played at 11:00, Low: 0.8 to 1.2 cm from the pool's rail down and up, the spa's 2.4 cm (its upper end is 10 cm out of his reach for a moment). After his swim he sits in the spa. The one jump counted is the check's own setting down at the lobby door. 0 page errors.
+- **Frame time** (`la-penthouse/cost.cjs`, software GL, compare only; alone on the machine), against 211eb69c: High -20.0 % over seven places, Medium -6.4 %, Low -0.4 % (worst single: Low flames +4.9 %, noise 7.1). Against aca1c9bf, without the penthouse, from the street by day: High street -3.6 %, plaza +18.5 %; Low +13.2 % and +16.8 % after the deck's things are no longer drawn from below. That is the building itself (about 85 more drawings), NOT cured further.
+- **Run:** affected tests against 211eb69c: one fails, `graphics-level-names` on scripts/cam-cabs.cjs, and it fails the same on 211eb69c; both builds; smoke 174 models, 0 page errors, 0 local 4xx.
+
+### Open, in this order
+1. The ladder: he does not climb it yet (rails at z 14.3 and 14.8, x -4.42 to -5.06; model: `farmClimbPose`, `farmClimbHands` in js/farmbarnwork.js).
+2. Points 6 and 7 after the plan; 8 (uses, room list BUG-728, sheet 2); 9 (old saves, ways to the lobby, buying, loading size: salon.glb 4.0 MB, shell.glb 1.7 MB, plus about 0.2 MB of new pictures).
+3. Street cost by day, above. 4. He swims rather upright (seen in the play; the game's own swim, not looked into). Travertine at Low is the drawn stone, without clouds. Leather, bronze and zinc were only looked at in the room, not from close by.
+### Tools, new
+- `views.py`: names books, wall, tie; rooms are shown with the light he has in them. After a change of hour take one picture to throw away. DPR=2 for `up.sh`. `cost.cjs <siteA> <siteB> <level> [rounds]`, VARS=<json> switches one thing of the second build on and off. Two servers at once halve the pictures' time.
+
 ## State after LA penthouse #3 (2026-12-30), points 1 to 3 of Jeremiah's words built, his sheet NOT made yet
 Pictures so far: `la-penthouse/pool-fire.jpg` (steps, tiles, ladder by day; pit, steps, hearth at 21:00).
 - **New file js/lapenthouselook.js** (in LA_FILES and scripts/build-lib.mjs): everything worked out in P-frame metres on the graphics card. `laPhMosaic` (2.5 cm glass mosaic, grout, dark band at the waterline and step edges, bent by the waves, sun's ripples, lamps' light after dark), `laPhWater`, `laPhFlames` (LA_PH_FIRES: pit, bowl, hearth; looked through in 20 steps), `laPhWarm` (the fires' light on travertine, cushions, oak, rug, linen, viola, lava). No real lamp added. `laPhUniforms(W, floorY)` must know the floor's height: without it pool and fires counted from the street and showed nothing.

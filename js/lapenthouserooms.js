@@ -160,9 +160,9 @@ function laPhPlants(W, floorY) {
 
 // The shell on the tower. It gives back what the rest needs: the parts that move, and what hides while he is in it
 function* laPhShell(W, floorY) {
-      const G = new THREE.Group(), fixed = new THREE.Group(), roof = new THREE.Group(), nodes = {};
+      const G = new THREE.Group(), fixed = new THREE.Group(), deck = new THREE.Group(), roof = new THREE.Group(), nodes = {};
       laPhUniforms(W, floorY); G.name = 'la-penthouse-shell'; G.position.y = floorY; W.group.add(G);
-      ['base', 'front', 'terrace'].forEach(n => { nodes[n] = laPhNode(W, fixed, n); });
+      ['base', 'front'].forEach(n => { nodes[n] = laPhNode(W, fixed, n); }); nodes.terrace = laPhNode(W, deck, 'terrace');
       yield;
       // (inside: merged and shown when near, like every room in LA; the library hides with the roof when he is looked in on from above)
       const c = laPhXZ(13, 11), room = laInteriorGroup(G, 0); room.position.set(c.x, 0, c.z); room.userData.far = 150; room.name = 'la-ph-room';
@@ -170,9 +170,12 @@ function* laPhShell(W, floorY) {
       yield;
       ['upper', 'library', 'roof', 'pad', 'door_pad'].forEach(n => { nodes[n] = laPhNode(W, roof, n); });
       yield;
-      laMergeStatic(fixed); yield; laMergeStatic(roof); G.add(fixed); G.add(roof);
+      laMergeStatic(fixed); laMergeStatic(deck); yield; laMergeStatic(roof); G.add(fixed); G.add(deck); G.add(roof);
       for (const n of Object.keys(LA_PH_KIT.parts)) if (!nodes[n]) { nodes[n] = laPhNode(W, G, n); nodes[n].userData.laKeep = true; }
       laPhFlames(W, G); laPhDoorsRun(W, nodes, floorY); laPhPlants(W, floorY);
+      // (from the street nothing that lies or stands on the terraces can be seen, their slab hides it: not drawn from there)
+      const M = laPhMaterials(W), up = [deck, ...G.children.filter(o => o.name === 'la-ph-flame')].filter(Boolean); fixed.traverse(o => { if (o.isMesh && [M.lava, M.black, M.soil, M.paving, M.travertine, M.poollamp, M.oak].includes(o.material)) up.push(o); });
+      let next = 0, was = true; W.ticks.push(t => { if (t < next) return; next = t + 0.25; const on = camera.position.y - (LA_ORIGIN.y || 0) > floorY - 5; if (on !== was) { was = on; up.forEach(o => { o.visible = on; }); } });
       return { G, fixed, roof, nodes };
     }
 

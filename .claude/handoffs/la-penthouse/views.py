@@ -16,7 +16,7 @@ for n in names.split(','):
     d=math.dist(a,b); k=30/d; vs.append([n,*a,*[p+(q-p)*k for p,q in zip(a,b)],f])
 q=lambda d:u.urlopen(u.Request(f'http://localhost:{port}',json.dumps(d).encode()),timeout=300).read().decode().strip()
 q({"eval":"laWorld.penthouse.signs.banner.visible=false;controls.maxPolarAngle=Math.PI;controls.minDistance=0;controls.maxDistance=1e6;1"})
-CUT='''(()=>{const on=%s,G=laWorld.group.getObjectByName('la-penthouse-shell'),m=laWorld.phMats;G.children[2].visible=on;G.traverse(o=>{if(o.isMesh&&(o.material===m.glass||o.material===m.zinc||o.material===m.spandrel)&&!/room/.test(o.parent.name))o.visible=on;});laWorld.group.traverse(o=>{if(/^la-scrub/.test(o.name))o.visible=true});return G.children.map(c=>c.name+c.children.length)})()'''%('false' if 'cut' in sys.argv[6:] else 'true')
+CUT='''(()=>{const on=%s,G=laWorld.group.getObjectByName('la-penthouse-shell'),m=laWorld.phMats;G.children[3].visible=on;G.traverse(o=>{if(o.isMesh&&(o.material===m.glass||o.material===m.zinc||o.material===m.spandrel)&&!/room/.test(o.parent.name))o.visible=on;});laWorld.group.traverse(o=>{if(/^la-scrub/.test(o.name))o.visible=true});return G.children.map(c=>c.name+c.children.length)})()'''%('false' if 'cut' in sys.argv[6:] else 'true')
 c=q({"eval":CUT}); 'cut' in sys.argv[6:] and print(c)
 q({'eval':'laInteriorLight(%s);laNightPlaces(laWorld);1'%('laWorld.penthouse' if set(names.split(','))&IN else 'null')})
 print(way,q({"views":vs,"hours":[float(h) if '.' in h else int(h) for h in hrs.split(',')],"out":__import__("os").path.abspath(out)}))

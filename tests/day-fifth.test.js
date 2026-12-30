@@ -31,7 +31,8 @@ test('taking it easy: the lake, the cafe once, his sofa, and then never the cafe
 });
 test('one night, one bed: after a sleep in the evening not again, after a nap by day at bedtime all the same', () => {
   const r = run(`const now = Date.now(), H = 1800000, at = (hour, ago) => { state.sleptAt = now - ago * H; const w = { isNight: true, hour }; return [sleptTonight(now, w), nightBedDue(now, w)]; }; return JSON.stringify([at(23.6, 2.5), at(21.6, 8.5), at(21.6, 2.5), at(2, 4.5), at(21.6, 24)]);`);
-  assert.deepEqual(r, [[true, false], [false, true], [true, false], [true, false], [false, true]]);
+  // (the third: worn out he lay down just after seven. That is no night's bed any more, his night begins at eight, js/needs.js; but he is not due again so soon)
+  assert.deepEqual(r, [[true, false], [false, true], [false, false], [true, false], [false, true]]);
 });
 test('a machine that runs on by itself, a hole that is dug: done, not failed', async () => {
   const r = JSON.parse(await loadBundle().run(`(async () => { renderAllUI = savePersistentBrainState = () => {}; state.outcomes = null; state.blockedLog = []; state.activityCooldowns = {}; for (const [k, r] of [['workshop', 'running'], ['dig', 'dug'], ['plant', 'needs-materials']]) { await tryActivity(k, async () => r); for (let i = 0; i < 20; i++) await null; }

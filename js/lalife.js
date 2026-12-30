@@ -15,8 +15,9 @@ function laAddActivity(key, place, weight, run, seek = null) {
       if (!LA_ACTIVITIES.some(a => a.key === key)) LA_ACTIVITIES.push({ key, place, weight: typeof weight === 'function' ? weight : () => weight, run, seek });
     }
 // What he had today counts, not only his last three deeds: six coffees at one cafe in a morning, the beach shop five times (LA days #1). Three hours of
-// his day it rests, the rest of the day it comes seldom; food and drink not on a full stomach. Work, a stroll and his home are not rested. Kept: state.la.last
-const LA_REST_MS = 90 * 60000, LA_SAME_DAY_MS = 7 * 3600000, LA_NO_REST = /^(stroll$|studio:|city:officeTower$|downtown:penthouse)/;
+// his day it rests, the rest of the day it comes seldom; food and drink not on a full stomach. Work and a stroll are not rested; his penthouse only when
+// he is worn out, it is time for his bed or he was cut off sitting there (weight 20): never rested, he went up 16 times in a day for a coffee and the couch. Kept: state.la.last
+const LA_REST_MS = 90 * 60000, LA_SAME_DAY_MS = 7 * 3600000, LA_NO_REST = /^(stroll$|studio:|city:officeTower$)/;
 const LA_FILLS = { 'city:cafe': 'hydration', 'coast:pierLemonade': 'hydration', 'city:parkTrucks': 'fullness', 'coast:foodStalls': 'fullness', 'coast:pierPretzels': 'fullness', 'coast:iceCream': 'fullness' };
 function laLastOf() { const s = typeof laState === 'function' ? laState() : null; return s ? s.last && typeof s.last === 'object' ? s.last : (s.last = {}) : {}; }
 function laNoteDid(key) {
@@ -33,6 +34,7 @@ function laFresh(a, now = Date.now()) {
       // (a part played: the next one three hours of his day later, sooner only when he is short of money. In a full day he was back at casting every 45 minutes, ten times)
       if (a.key === 'studio:act' && !laShortOfMoney() && now - (Number(laLastOf()[a.key]) || -Infinity) < LA_REST_MS) return 0.02;
       if (LA_NO_REST.test(a.key)) return 1;
+      if (a.key === 'downtown:penthouse' && laPenthouseWeight() >= 20) return 1;
       if (laWants(a) > 1) return 1;
       const since = now - (Number(laLastOf()[a.key]) || -Infinity), rest = since < 0 || since >= LA_SAME_DAY_MS ? 1 : since < LA_REST_MS ? 0.02 : 0.2;
       return LA_FILLS[a.key] && state[LA_FILLS[a.key]] > 75 ? Math.min(rest, 0.02) : rest;
@@ -355,9 +357,9 @@ function laPickActivity(W) {
         if (forced) return forced;
       }
       const hasLa = id => !id || typeof keloHasDiscovered !== 'function' || keloHasDiscovered('la', id);
-      const short = laShortOfMoney();   // (work first)
-      const list = LA_ACTIVITIES.map(a => ({ a, w: Math.max(0, (a.weight ? a.weight(W) : 1)) * laFresh(a) * laWants(a) * (short && /^(studio:act|city:officeTower)$/.test(a.key) ? 6 : 1) * (laLifeNow.did.slice(0, 3).includes(a.key) ? 0.1 : 1) }))
-        .filter(x => x.w > 0 && !laActShut(x.a) && (!x.a.place || (W.places && W.places[x.a.place] && (hasLa(x.a.place) || (x.a.seek && x.a.seek())))));
+      const short = laShortOfMoney(), work = a => /^(studio:act|city:officeTower)$/.test(a.key);   // (work first, and he goes and looks for it where he has not been yet)
+      const list = LA_ACTIVITIES.map(a => ({ a, w: Math.max(0, (a.weight ? a.weight(W) : 1)) * laFresh(a) * laWants(a) * (short && work(a) ? 6 : 1) * (laLifeNow.did.slice(0, 3).includes(a.key) ? 0.1 : 1) }))
+        .filter(x => x.w > 0 && !laActShut(x.a) && (!x.a.place || (W.places && W.places[x.a.place] && (hasLa(x.a.place) || (short && work(x.a)) || (x.a.seek && x.a.seek())))));
       const goes = list.filter(x => !laCameToNothing(x.a)); if (goes.length) list.splice(0, list.length, ...goes);
       // (never the same thing twice running while there is anything else, nor another thing at the same place)
       const last = LA_ACTIVITIES.find(a => a.key === laLifeNow.did[0]), other = last ? list.filter(x => x.a !== last && (!last.place || x.a.place !== last.place)) : list;
@@ -1159,7 +1161,7 @@ laOnReady(() => setTimeout(() => {
           // lake five hours of a day)
           const broke = laShortOfMoney(), easy = typeof takingEasy !== 'undefined' && takingEasy.on;
           if (Math.random() > (easy ? 0.5 : 0.08)) return;
-          laLifeNow.longDay = easy;
+          laLifeNow.longDay = easy || broke;   // (with $0 he was home again after three quarters of an hour of small things, as poor as he went, and sat about till one)
           laTripStart(broke ? 'Off to LA to earn something' : 'Felt like a day in LA');
         } catch (e) {}
       };

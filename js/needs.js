@@ -271,9 +271,15 @@ async function eatSomething(originLabel = 'Hungry') {
 // The night is for sleeping: from half past nine he goes to bed once, however full his battery is. He went only with it under 65 %, and small pleasures kept
 // it over that all day, so in a new game he was up from seven to midnight and never lay down
 const NIGHT_BED_FROM = 21.5, NIGHT_BED_TO = 5, NIGHT_BED_APART_MS = 2.5 * 3600000;   // (five hours of his day after a nap)
-// Has he slept this night already? (from seven in the evening on, half an hour of the clock for an hour of his.) Worn from practising he went to bed at 21:01 and
+// Has he slept this night already? (from eight in the evening on: worn out from LA he lay down at 19:14, and that was his night; half an hour of the clock for an hour of his.) Worn from practising he went to bed at 21:01 and
 // again at 23:38, for the battery's sake (BUG-749): one night, one bed, unless he is really worn out
-function sleptTonight(now = Date.now(), w = worldNow()) { const slept = Number(state.sleptAt) || 0; return slept > 0 && slept <= now && now - slept < ((w.hour - 19 + 24) % 24) * 1800000; }
+function sleptTonight(now = Date.now(), w = worldNow()) { const slept = Number(state.sleptAt) || 0; return slept > 0 && slept <= now && now - slept < ((w.hour - 20 + 24) % 24) * 1800000; }
+// Everything he likes to do rests, and it is night: early to bed rather than the same two seats again. Not when he has been in bed this night, or was up for less than two
+// hours of his day
+function earlyNightDue(now = Date.now(), w = worldNow()) {
+      const slept = Number(state.sleptAt) || 0;
+      return Boolean(w.isNight && (w.hour >= 21 || w.hour < NIGHT_BED_TO) && now >= needsRetryAt.sleep && !(slept <= now && now - slept < 3600000) && !sleptTonight(now, w));
+    }
 function nightBedDue(now = Date.now(), w = worldNow()) {
       const slept = Number(state.sleptAt) || 0;
       return Boolean(w.isNight && (w.hour >= NIGHT_BED_FROM || w.hour < NIGHT_BED_TO) && !(slept <= now && now - slept < NIGHT_BED_APART_MS) && !sleptTonight(now, w));

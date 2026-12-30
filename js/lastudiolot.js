@@ -85,7 +85,7 @@ function laStudioRoomTick(W, R, c, h) {
     }
 // The gate to the boulevard with the guard's room in its east pier, and the railing along the front, one bay of it drawn over and over (tools/blender/studio/set_lot.py gate, rail).
 // They take the plain ones' place as the backlot's fronts do: far off or out of the picture
-const LA_GATE = { files: ['lot-gate.glb', 'lot-rail.glb'], bay: 6.4, pier: 8.4 };
+const LA_GATE = { files: ['lot-gate.glb', 'lot-rail.glb'], bay: 6.4, pier: 9.4 };
 function laGateTick(W, G, c, h) {
       if (G.set) return;
       const x = G.x + LA_ORIGIN.x, z = G.z + LA_ORIGIN.z, off = Math.hypot(c.x - x, c.z - z);
@@ -99,7 +99,7 @@ function laGateTick(W, G, c, h) {
 function laGateIn(W, G) {
       if (G.set) return;
       const [gate, rail] = LA_GATE.files.map(f => laStudioGlbCache.get(f).scene.clone(true)), g = new THREE.Group(), low = laLowShadows(), y = 0.1; g.name = 'la-studio-gate'; g.userData.laKeep = true;
-      [gate, rail].forEach(b => { const M = [...laSetDress(b, null, !low).values()]; M.forEach(laBounceLit); laPaintedLight(W, M.filter(m => m.isMeshBasicMaterial), 0.85, 0.72, 0.45); }); gate.position.set(G.x, y, G.z); g.add(gate);
+      [gate, rail].forEach(b => { const M = [...laSetDress(b, null, !low).values()]; M.forEach(laBounceLit); laPaintedLight(W, M.filter(m => m.isMeshBasicMaterial), 0.85, 0.78, 0.9); }); gate.position.set(G.x, y, G.z); g.add(gate);
       const at = [], m = new THREE.Matrix4(), q = new THREE.Matrix4();
       for (const [a, b, turn] of [[G.x0, G.x - LA_GATE.pier, 0], [G.x1, G.x + LA_GATE.pier, Math.PI]]) { const L = Math.abs(b - a), n = Math.round(L / LA_GATE.bay), s = L / n / LA_GATE.bay; for (let i = 0; i < n; i++) at.push(new THREE.Matrix4().makeRotationY(turn).scale(new THREE.Vector3(LA_U * s, LA_U, LA_U)).setPosition(a + (b - a) * i / n, y, G.z)); }
       rail.scale.setScalar(1); rail.updateMatrixWorld(true);

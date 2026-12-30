@@ -1,7 +1,7 @@
 """The studio lot's working buildings, furnished for what they are (js/lastudiolot.js LA_HOUSES). PYTHONPATH=/usr/lib/python3/dist-packages blender -b -P tools/blender/studio/set_lot.py -- stage1|scenic|props ...
 Metres, y up, the origin on the floor in the middle of the front, the room at -z, x to the right as one looks out. The shell is the building's (laShopShell).
 Real sizes: flat 1.2 wide, stair 180 / 270, scaffold 2.5 x 1.3 with lifts of 2.0, table saw 860 high, panel saw 3.4 x 2.2, pallet rack 2.7 x 1.0 with its first beam at 1.4 (est.), workbench 900."""
-import math, os, sys
+import bpy, math, os, sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from lot_lib import *
 from set_street import Street
@@ -309,33 +309,59 @@ def grip():
 # --- the gate to the boulevard and one bay of the railing (his drawing la-station-studio-concept.jpg, lower half) ------------
 STONE, STONE2, BRONZE = 0xd9c9ab, 0xc6b492, 0x2a2b2e
 def pier(S, X, s, room):
-    """a gatehouse in the shape of a pier, 2.4 x 1.5 and 5.4 high, stepped and fluted; room: the guard's, with its door at the back"""
-    S.push(X, 0, -0.18); W, D, T = 1.2, 0.75, 0.16; w0, w1, y0, y1 = -0.42, 0.42, 1.05, 2.45
-    for x, z, w, d in ((0, D - 0.06, 2 * W + 0.24, 0.36), (0, -D + 0.06, 2 * W + 0.24, 0.36) if not room else (-0.62, -D + 0.06, 1.24, 0.36), (-W + 0.06, 0, 0.36, 2 * D + 0.12), (W - 0.06, 0, 0.36, 2 * D + 0.12)): S.box(x, 0, z, w, 0.42, d, STONE2, b=0.03)
-    def side(half, z, ry, holes, off):   # (a wall T thick with its openings)
-        S.push(0, 0, 0, ry); xs = sorted({-half, half, *[q for o in holes for q in o[:2]]}); ys = sorted({0, 4.6, *[q for o in holes for q in o[2:]]})
+    """a gatehouse in the shape of a pier, 3 x 2.2 m and 5.4 high: a body with lower shoulders at its corners, a slab with a tall window and flutes over it on every face to be
+    seen, a band and a crown in three steps; s: the side of the drive; room: the guard's, with its door on the side away from the drive, behind the railing"""
+    B, D, T, HB, P = 1.4, 0.95, 0.16, 4.75, 0.14; I, J = B - T, D - T; S.push(X, 0, -0.49); y0, y1 = 0.95, 3.05
+    def side(half, ry, off, hole):   # (a wall T thick with its opening)
+        S.push(0, 0, 0, ry); xs = sorted({-half, half, *(hole or ())[:2]}); ys = sorted({0, HB, *(hole or ())[2:]})
         for a, b in zip(xs, xs[1:]):
             for e, f in zip(ys, ys[1:]):
-                if not any(o[0] <= a and b <= o[1] and o[2] <= e and f <= o[3] for o in holes): S.box((a + b) / 2, e, off - T / 2, b - a, f - e, T, STONE)
+                if not (hole and hole[0] <= a and b <= hole[1] and hole[2] <= e and f <= hole[3]): S.box((a + b) / 2, e, off - T / 2, b - a, f - e, T, STONE)
         S.pop()
-    win = (w0, w1, y0, y1); side(W, 0, 0, [win], D); side(W, 0, PI, [(-0.95, -0.1, 0, 2.15)] if room else [], D); side(D - T, 0, -s * PI / 2, [(-0.32, 0.32, y0, y1)], W); side(D - T, 0, s * PI / 2, [], W)
-    for ry, off, half in ((0, D, 0.42), (-s * PI / 2, W, 0.32)): S.push(0, 0, off - 0.08, ry) if ry == 0 else (S.push(0, 0, 0, ry), S.push(0, 0, off - 0.08)); S.pane(-half, half, y0, y1, 0, BRONZE, (2, 4), 0.05, 'metal'); S.quad((-half, y0, -0.02), (half, y0, -0.02), (half, y1, -0.02), (-half, y1, -0.02), 0xffe6b0, 'pane'); S.box(0, y0 - 0.1, 0.12, 2 * half + 0.24, 0.1, 0.16, STONE2, b=0.02); S.pop(); ry and S.pop()
-    # flutes over the window, corner fillets, a crown in three steps with a fluted band
-    for sg, z in ((1, D), (-1, -D)): [S.box(-0.36 + 0.18 * k, 2.75, z + sg * 0.03, 0.1, 1.55, 0.07, STONE2, b=0.02) for k in range(5)]
-    for a in (-1, 1): [S.box(a * (W - 0.12), 0.42, b * (D + 0.02), 0.26, 4.18, 0.07, STONE2, b=0.02) for b in (-1, 1)]
-    S.box(0, 4.6, 0, 2 * W + 0.12, 0.34, 2 * D + 0.12, STONE2, b=0.03); [S.box(-W + 0.1 + (2 * W - 0.2) * k / 14, 4.64, b * (D + 0.06), 0.07, 0.26, 0.05, STONE, b=0.012) for k in range(15) for b in (-1, 1)]; S.box(0, 4.94, 0, 2 * W + 0.28, 0.14, 2 * D + 0.28, STONE, b=0.03); S.box(0, 5.08, 0, 2 * W - 0.3, 0.2, 2 * D - 0.3, STONE2, b=0.03); S.box(0, 5.28, 0, 2 * W - 0.8, 0.14, 2 * D - 0.8, STONE, b=0.03)
-    # inside: floor, a warm ceiling lamp, wood to the height of the sill; the guard's desk, his screens, keys and stool
-    I, J = W - T, D - T; S.box(0, 0.0, 0, 2 * I, 0.04, 2 * J, 0x5b4a3a, 'baked'); S.box(0, 2.7, 0, 2 * I, 0.04, 2 * J, CREAM, 'baked'); S.box(0, 2.66, 0, 0.5, 0.04, 0.3, 0xfff0cf, 'lit')
-    for z, q in ((-J, 1), ): 
-        for a, b, e, f in (((-I, 0.1, 0.04, 2.7), (0.95, I, 0.04, 2.7), (0.1, 0.95, 2.15, 2.7)) if room else ((-I, I, 0.04, 2.7),)): S.box((a + b) / 2, e, z + 0.01, b - a, f - e, 0.02, 0xd8c39a, 'baked')
-    S.box(-s * (I - 0.01), 0.04, 0, 0.02, 2.66, 2 * J, 0xcdb78c, 'baked')
+    def face(half, w, ry, off):
+        """the slab before a wall, the window in it, a rounded head over that, flutes to the crown"""
+        S.push(0, 0, 0, ry); S.push(0, 0, off); q = w + 0.24; z = 0.06
+        for e in (-1, 1): S.box(e * (w + 0.12), 0.42, z, 0.24, 4.56, 0.12, STONE, b=0.02)
+        S.box(0, 0.42, z, 2 * w, y0 - 0.42, 0.12, STONE); S.box(0, y1, z - 0.02, 2 * w, 4.94 - y1, 0.08, STONE2); S.box(0, y0 - 0.1, 0.12, 2 * w + 0.2, 0.1, 0.18, STONE2, b=0.02)
+        S.push(0, y1 + 0.02, 0.02); S.turn([(0.001, -0.0), (w + 0.05, 0.0), (w * 0.86, 0.13), (w * 0.5, 0.24), (0.001, 0.28)], STONE, 'matte', n=20, close=False); S.pop()
+        n = 5 if w > 0.3 else 4; [S.box((k - (n - 1) / 2) * 2 * w / n, y1 + 0.16, 0.08, w / n * 1.05, 4.98 - y1 - 0.16, 0.12, STONE, b=0.02) for k in range(n)]
+        S.pane(-w, w, y0, y1, -0.04, BRONZE, (3 if w > 0.3 else 2, 5), 0.05, 'metal'); S.quad((-w, y0, -0.06), (w, y0, -0.06), (w, y1, -0.06), (-w, y1, -0.06), 0xffe6b0, 'pane'); S.pop(); S.pop()
+    for ry, half, off, w in ((0, B, D, 0.38), (PI, B, D, 0.38), (-s * PI / 2, D, B, 0.28)): side(half if half == B else D - T, ry, off, (-w, w, y0, y1)); face(half, w, ry, off)
+    dz = (0.02, 0.76) if s < 0 else (-0.76, -0.02); side(D - T, s * PI / 2, B, (*dz, 0, 2.15) if room else None)   # (the door's opening, at the back of that side)
+    # the foot; the shoulders round the corners, each with a fluted band under its coping
+    for a in (-1, 1): S.box(0, 0, a * (D + 0.07), 2 * B + 0.36, 0.42, 0.32, STONE2, b=0.03); (a != s or not room) and S.box(a * (B + 0.02), 0, 0, 0.3, 0.42, 2 * D + 0.1, STONE2, b=0.03)
+    if room: S.box(s * (B + 0.02), 0, 0.5, 0.3, 0.42, 0.9, STONE2, b=0.03)
+    for a in (-1, 1):
+        for b in (-1, 1):
+            S.box(a * (B - 0.125), 0.42, b * (D + P / 2), 0.45, 3.13, P, STONE, b=0.02); S.box(a * (B + 0.045), 0.42, b * (D - 0.12), 0.09, 3.13, 0.32, STONE)
+            S.box(a * (B - 0.125), 3.55, b * (D + P / 2 - 0.01), 0.41, 0.07, P + 0.04, STONE2, b=0.02); S.box(a * (B + 0.04), 3.55, b * (D - 0.07), 0.12, 0.07, 0.4, STONE2, b=0.02)
+            [S.box(a * (B - 0.29 + 0.082 * k), 3.27, b * (D + P + 0.012), 0.045, 0.24, 0.03, STONE2) for k in range(5)]; [S.box(a * (B + 0.108), 3.27, b * (D - 0.2 + 0.082 * k), 0.03, 0.24, 0.045, STONE2) for k in range(4)]
+    # the band of small blocks under the crown, the crown's three steps: the beam lies on the last
+    for sg in (-1, 1):
+        [S.box(x, 4.42 + 0.13 * (k % 2), sg * (D + 0.03), 0.1, 0.12, 0.06, STONE2) for k in range(27) for x in [-B + 0.1 + (2 * B - 0.2) * k / 26] if abs(x) > 0.66]; [S.box(sg * (B + 0.03), 4.42 + 0.13 * (k % 2), z, 0.06, 0.12, 0.1, STONE2) for k in range(18) for z in [-D + 0.08 + (2 * D - 0.16) * k / 17] if abs(z) > 0.56 or (sg == s and room)]
+        [S.box(0, y, sg * (D + 0.02), 2 * B + 0.06, 0.05, 0.05, STONE2) or S.box(sg * (B + 0.02), y, 0, 0.05, 0.05, 2 * D + 0.06, STONE2) for y in (4.34, 4.7)]
+    S.box(0, HB, 0, 2 * B + 0.1, 0.25, 2 * D + 0.1, STONE, b=0.04); S.box(0, 5.0, 0, 2 * B - 0.3, 0.22, 2 * D - 0.3, STONE, b=0.04); S.box(0, 5.22, 0, 2 * B - 0.62, 0.16, 2 * D - 0.62, STONE2, b=0.03)
+    # inside: floor, a warm ceiling lamp; the guard's desk, his screens, keys and stool
+    HC = 3.16; S.box(0, 0.0, 0, 2 * I, 0.04, 2 * J, 0x5b4a3a, 'baked'); S.box(0, HC, 0, 2 * I, 0.04, 2 * J, CREAM, 'baked'); S.box(0, HC - 0.04, 0, 0.5, 0.04, 0.3, 0xfff0cf, 'lit'); WL = 0xe0c48f
+    for sg in (-1, 1):   # (the walls' lining beside and over the windows)
+        for a, b, e, f in ((-I, -0.38, 0.04, HC), (0.38, I, 0.04, HC), (-0.38, 0.38, 0.04, y0), (-0.38, 0.38, y1, HC)): S.box((a + b) / 2, e, sg * (J - 0.01), b - a, f - e, 0.02, WL, 'baked')
+    if room: zd = (-0.76, -0.02); [S.box(s * (I - 0.01), e, (a + b) / 2, 0.02, f - e, b - a, WL, 'baked') for a, b, e, f in ((-J, zd[0], 0.04, HC), (zd[1], J, 0.04, HC), (*zd, 2.15, HC))]
+    else: S.box(s * (I - 0.01), 0.04, 0, 0.02, HC - 0.04, 2 * J, WL, 'baked')
+    [S.box(-s * (I - 0.01), e, (a + b) / 2, 0.02, f - e, b - a, WL, 'baked') for a, b, e, f in ((-J, -0.28, 0.04, HC), (0.28, J, 0.04, HC), (-0.28, 0.28, 0.04, y0), (-0.28, 0.28, y1, HC))]
     if room:
-        S.box(0.25, 0.72, J - 0.24, 1.4, 0.04, 0.44, WALNUT, 'baked'); [S.box(0.25 + q * 0.66, 0.04, J - 0.24, 0.04, 0.68, 0.4, WALNUT, 'baked') for q in (-1, 1)]
-        for k in range(2): S.push(0.55 + 0.4 * k, 0.76, J - 0.2, PI + 0.15); S.box(0, 0.05, 0, 0.36, 0.24, 0.03, BLACK, 'baked'); S.box(0, 0.06, 0.017, 0.33, 0.21, 0.002, (0x3c6f8a, 0x4d7f5a)[k], 'glow'); S.box(0, 0, 0, 0.14, 0.05, 0.1, BLACK, 'baked'); S.pop()
-        S.box(-0.1, 0.76, J - 0.26, 0.24, 0.05, 0.18, DARK, 'baked'); S.box(-0.45, 1.4, -J + 0.03, 0.5, 0.4, 0.03, WALNUT, 'baked'); [S.box(-0.63 + 0.09 * (k % 5), 1.48 + 0.14 * (k // 5), -J + 0.05, 0.02, 0.07, 0.01, BRASS, 'baked') for k in range(10)]; S.turn([(0.16, 0.5), (0.16, 0.54)], 0x2f6d70, 'baked', 0.35, 0, -0.12, 12); S.rod((0.35, 0.04, -0.12), (0.35, 0.5, -0.12), 0.025, STEEL, 'baked', 6); S.turn([(0.15, 0.04), (0.15, 0.06)], DARK, 'baked', 0.35, 0, -0.12, 12)
-        S.push(0.95, 0.02, -D + 0.08, ry=PI * 0.42); S.box(0.42, 0, 0, 0.84, 2.1, 0.045, 0x3a4a40, 'satin', b=0.004); S.box(0.42, 1.15, 0.0, 0.5, 0.7, 0.05, 0x9fb4b8, 'glass'); S.rod((0.76, 1.0, 0.02), (0.76, 1.0, 0.07), 0.02, BRASS); S.pop()
-    else: S.box(-0.3, 0.04, J - 0.25, 1.0, 0.9, 0.36, 0x7a8a7c, 'baked'); [S.box(-0.6 + 0.3 * k, 0.94, J - 0.25, 0.2, 0.22, 0.24, (KRAFT, 0xc9b28a, 0x9c3b2e)[k], 'baked') for k in range(3)]
+        S.box(0, 0.72, J - 0.26, 1.7, 0.04, 0.46, WALNUT, 'baked'); [S.box(q * 0.8, 0.04, J - 0.26, 0.04, 0.68, 0.42, WALNUT, 'baked') for q in (-1, 1)]
+        for k in range(2): S.push(0.3 + 0.42 * k, 0.76, J - 0.2, PI + 0.15); S.box(0, 0.05, 0, 0.36, 0.24, 0.03, BLACK, 'baked'); S.box(0, 0.06, 0.017, 0.33, 0.21, 0.002, (0x3c6f8a, 0x4d7f5a)[k], 'glow'); S.box(0, 0, 0, 0.14, 0.05, 0.1, BLACK, 'baked'); S.pop()
+        S.box(-0.4, 0.76, J - 0.26, 0.24, 0.05, 0.18, DARK, 'baked'); S.box(-0.8, 1.4, -J + 0.04, 0.5, 0.4, 0.03, WALNUT, 'baked'); [S.box(-0.98 + 0.09 * (k % 5), 1.48 + 0.14 * (k // 5), -J + 0.06, 0.02, 0.07, 0.01, BRASS, 'baked') for k in range(10)]; S.turn([(0.16, 0.5), (0.16, 0.54)], 0x2f6d70, 'baked', 0.1, 0, -0.05, 12); S.rod((0.1, 0.04, -0.05), (0.1, 0.5, -0.05), 0.025, STEEL, 'baked', 6); S.turn([(0.15, 0.04), (0.15, 0.06)], DARK, 'baked', 0.1, 0, -0.05, 12)
+        S.push(s * (B - 0.04), 0.02, -0.76, ry=PI / 2 - s * PI * 0.40 - PI / 2 + (PI if s < 0 else 0)); S.box(0.37, 0, 0, 0.72, 2.1, 0.045, 0x3a4a40, 'satin', b=0.004); [S.box(0.37, 1.15, 0.025 * q, 0.42, 0.7, 0.004, 0x9fb4b8, 'satin') for q in (-1, 1)]; [S.rod((0.66, 1.0, 0.02 * q), (0.66, 1.0, 0.07 * q), 0.02, BRASS) for q in (-1, 1)]; S.pop()
+    else: S.box(-0.3, 0.04, J - 0.25, 1.0, 0.8, 0.36, 0x7a8a7c, 'baked'); [S.box(-0.6 + 0.3 * k, 0.84, J - 0.25, 0.2, 0.22, 0.24, (KRAFT, 0xc9b28a, 0x9c3b2e)[k], 'baked') for k in range(3)]
     S.pop()
+def letters(S, t, y, z, h, deep=0.075, face=0xfff2d2, edge=0x3a332c):
+    """letters of sheet steel standing free, h high, their foot at y: a pale face, its edges folded back and dark. Only what looks to the front is there: the row on the beam's other side
+    stands with its back to this one's, and neither is seen through the other's gaps"""
+    cu = bpy.data.curves.new('t', 'FONT'); cu.body = t; cu.align_x = 'CENTER'; cu.size = h / 0.7; cu.resolution_u = 4; cu.space_character = 1.12; cu.offset = 0.034; cu.bevel_depth = 0.03; cu.bevel_resolution = 0
+    o = bpy.data.objects.new('t', cu); bpy.context.collection.objects.link(o); me = o.evaluated_get(bpy.context.evaluated_depsgraph_get()).to_mesh(); lo = min(v.co.y for v in me.vertices); S.push(0, y - lo, z)
+    V = [(v.co.x * 0.74, v.co.y, max(0.0, v.co.z) / 0.03 * deep) for v in me.vertices]; F = [f for f in me.polygons if f.normal.z > 0.02]
+    S.put(V, [list(f.vertices) for f in F if f.normal.z > 0.9], face, 'lit'); S.put(V, [list(f.vertices) for f in F if f.normal.z <= 0.9], edge, 'satin'); print('LETTERS', min(v[0] for v in V), max(v[0] for v in V), len(F)); S.pop(); bpy.data.objects.remove(o)
 def globe9(S, x, y, z, r=0.17): S.turn([(0.07, 0), (0.11, 0.05), (0.06, 0.1)], BRONZE, 'metal', x, y, z, 12); S.turn([(0.06, 0.1)] + [(r * math.sin(a), 0.1 + r - r * math.cos(a)) for a in [PI * k / 9 for k in range(2, 9)]] + [(0.001, 0.1 + 2 * r)], 0xffc873, 'lit', x, y, z, 30, close=False)
 def ironwork(S, x0, x1, y0, y1, z, step=0.13, bow=None):
     """round bars with a spear on each, two rails; bow: how the top runs"""
@@ -354,15 +380,16 @@ class Gate(Street):
     """few meshes: what is painted or of stone, what has its own light, glass"""
     def put(self, vs, fs, c, k='matte', smooth=False): Street.put(self, vs, fs, c, {'satin': 'matte', 'metal': 'matte', 'glow': 'baked', 'lit': 'baked', 'glass': 'pane'}.get(k, k), smooth)
 def gate():
-    S = Gate(51); S.rest = 1.0; X = 4.05   # (between the piers 5.7 clear, as it was)
-    pier(S, -X, 1, False); pier(S, X, -1, True); [globe9(S, s * X, 5.42, -0.18, 0.27) for s in (-1, 1)]
-    S.box(0, 4.72, -0.18, 2 * X - 2.36, 0.2, 0.86, STONE2, b=0.03); S.box(0, 4.92, -0.18, 2 * X - 2.3, 0.12, 1.06, STONE, b=0.03); S.box(0, 5.04, -0.18, 5.7, 0.1, 0.8, STONE2, b=0.02)
-    # the name before a dark board on both sides, so that it is read before the sky and before the stages' own names alike
-    S.box(0, 5.14, -0.17, 5.9, 0.86, 0.07, BRONZE, 'satin', b=0.01); [S.box(0, y, -0.17, 6.0, 0.05, 0.12, 0xb59a5e, 'satin') for y in (5.13, 5.98)]; [S.box(q * 2.97, 5.13, -0.17, 0.06, 0.9, 0.12, 0xb59a5e, 'satin') for q in (-1, 1)]
-    for t in (0, 1): S.push(0, 0, -0.36 * t + 0.01, PI * t); S.text('THE STUDIO LOT', 0, 5.34, 0.02 - 0.155 * (1 - t) - 0.16 * t, 0.47, 0xf4d999, 'lit', 0.09, fat=0.006); S.pop()
+    S = Gate(51); S.rest = 1.0; X = 4.35   # (between the piers 5.7 clear, as it was)
+    pier(S, -X, -1, False); pier(S, X, 1, True)
+    # the beam: rolled steel lying on both crowns, its flanges and a rib along the web, a stiffener over each bearing; the name stands free on it, to the street and to the lot alike
+    L, y, z, ST, SD = 2 * X + 1.9, 5.38, -0.49, 0x8d8375, 0x6c6358
+    for e, h, d, c in ((0, 0.07, 0.72, ST), (0.07, 0.36, 0.34, SD), (0.19, 0.1, 0.44, ST), (0.43, 0.07, 0.78, ST)): S.box(0, y + e, z, L - (0.0 if h < 0.2 else 0.04), h, d, c, b=0.008)
+    [S.box(x, y + 0.07, z, 0.05, 0.36, 0.62, ST) for x in (-L / 2 + 0.03, -X - 0.6, -X + 0.6, X - 0.6, X + 0.6, L / 2 - 0.03)]
+    for r in (0, PI): S.push(0, 0, z, r); letters(S, 'THE STUDIO LOT', y + 0.5, 0.1, 0.92); S.pop()
     # its two leaves, each folded in the middle, drawn back behind the piers and standing open to the lot: the drive, the guard's door and his ways stay free
     for s in (-1, 1):
-        a, b = 0.52, 0.30; L = 1.32; hx, hz = 3.08, -1.2; curve = lambda x: 2.95 - 0.62 * (1 - math.cos(PI * min(1, x / (2 * L)))) / 2 - 0.0
+        a, b = 0.52, 0.30; L = 1.32; hx, hz = 3.08, -1.8; curve = lambda x: 2.95 - 0.62 * (1 - math.cos(PI * min(1, x / (2 * L)))) / 2 - 0.0
         S.push(s * hx, 0, hz, PI / 2 - s * a); leaf(S, L, curve, 0); S.pop(); ex, ez = s * (hx + L * math.sin(a)), hz - L * math.cos(a)
         S.push(ex + s * 0.05, 0, ez, -PI / 2 + s * b * -1); leaf(S, L, lambda x: curve(L + x), 1); S.pop()
     S.export('lot-gate')

@@ -89,7 +89,7 @@ function fcamRigHim(B) {
   if (!(Math.hypot(x, z) < 12)) return;
   fcamRigInto(B, [u - 0.4, Math.min(h.y - r[13] - 0.4, 0.5), w - 0.4, u + 0.4, h.y - r[13] + 0.45, w + 0.4]);
 }
-function fcamRigLetGo() { const R = fcamRig; if (R.root) { R.root = null; R.go = null; R.raw = null; R.meshes = []; R.roots.length = 0; R.ver++; } }
+function fcamRigLetGo() { const R = fcamRig; R.indoors = false; if (R.root) { R.root = null; R.go = null; R.raw = null; R.meshes = []; R.roots.length = 0; R.ver++; } }
 // Measured each frame, a piece of it. False: nothing carries him
 function fcamRigStep(dt) {
   const R = fcamRig, root = fcamRigRoot(), now = performance.now();

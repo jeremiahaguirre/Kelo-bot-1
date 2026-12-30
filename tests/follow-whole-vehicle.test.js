@@ -67,4 +67,5 @@ it('the forklift inside the Workshop, driven without state.riding: found by his 
   ctx.keloClip.cur.phase = 'loop'; const free = { ...go(6) }; assert.ok(seen(car) <= 1.0, seen(car).toFixed(2)); assert.ok(Math.abs(ctx.fcamWrapAngle(free.yaw + Math.PI / 2)) < 0.02); assert.ok(free.dist < 9, 'nearer than out of doors: ' + free.dist.toFixed(1));
   ctx.fcamCast = (o, d, near, far) => (Math.asin(d.y) < 1 ? 3 : far); const g = go(8); assert.ok(g.pitch < 0.85, 'with no room behind it: ' + g.pitch.toFixed(2));
   ctx.forkliftBusy = false; assert.equal(ctx.fcamRigStep(1 / 30), false);
+  assert.equal(ctx.fcamRig.indoors, false, 'off it, the next ride (the train) is not framed as if in a room');
 });

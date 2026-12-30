@@ -13,6 +13,28 @@ Seed 7 (new game) and seed 23 (farm-day.do.js), both 7:00 to 10:00, day 200, --d
 Vanished out of his hands: 0 in both.
 AFTER the first three cures: seed 7 to 9:00 and seed 23 to 8:30: 0 held over 20 s without a step, 0 vanished, 0 page errors; the second printer came again on seed 23 and was set down in the same minute. NOT played again yet: 9:00 (8:30) to 10:00, and with the pack.
 
+## 2. LA, all of it played with --hands 1 --looks 1 --grips 1 and looked at in contact sheets
+| what | was | now |
+|---|---|---|
+| Funnel cake, tacos, crepe, strawberry cone, corn dog, pretzel, lemonade, pier lure | the first four and the pretzel not looked at | right: a dish on the table, a cone in his fist, 3 to 10 cm from his mouth |
+| Whatever he carries between both palms (casting paper, throw, tee, tray) | palms 5 to 7 cm off it | 0 to 5 cm, standing and walking: js/kelo-handoff.js keloHandoffKeep, at home too |
+| Mint cup | shrank away on the table | up from the table, into his pack |
+| Root beer float | as full at the end, the mug went into his pack | it sinks and gets less, the mug stays on the table |
+| China cup at the cafe and in his own kitchen | into his pack | on the table; back under the spout |
+| Costume cap, bow tie, scarf | he lifted EMPTY hands to his head, the hat stayed on the shelf (the room's static merge had emptied the holder) | in his hands 0 to 4 cm, off the shelf |
+| T-shirt | - | tee held 0 to 4 cm, tried on, handed over; 21 cm from one hand for a moment as he lays it on the counter. The hanging arms were NOT seen again |
+| Surf leash off | not looked at | measured: hand at most 5.1 cm from the cuff, 9.6 cm from his ankle; seen |
+The ten places not played: all played, good. The train ticket was NOT looked at. Food for one place: scenes/la-one-food.xj.js with XJ=.
+
+## 3. The stations
+- The SLS part: he takes it out of the blaster and home (js/additive.js: heavyMade false, no more keep). It was a nylon part of a pound "too heavy for the stair".
+- MJF station and waterjet: both arms in through the ports in their own gloves (Blender part "gloves"), the brush or the lance in his right hand: seen.
+- The drift: js/skins.js skinStepBack, the rule that keeps a skin's head out of what he stands at; the moving lance asked for step after step, 9 cm to and fro. Now one step as his arms go in, then his feet stay (skinAway.still).
+scenes/stations.xj.js plays a job to its end and says which code moved him.
+
+## Gates for part A
+Affected tests against 0fce8aa: 4 failures, all mended, those files and all that name js/kelo-handoff.js again: passed (the rest was not run again after that). build:site, build:web good; smoke 174 models, 0 page errors, 0 missing files. Saves from live's main: a whole farm (differs: nothing, 14 buildings) and one made in LA: 0 page errors. Frame times against 0fce8aa: town High +0.6 % (+/- 1.8), Low -0.1 (0.9); LA street High -1.5 (1.4), Low +1.8 (0.9) and, longer, -2.1 (2.9). Full npm test NOT run.
+
 ---
 
 # Hands and mind #6 (2026-12-30), on fix/hands-mind6 (from fix/hands-mind5 13a64e91c). READ FIRST; #5's to #1's handoffs follow below

@@ -85,7 +85,7 @@ function laFacadeMaterial(W, { glass = 0x8c979c, panel = 0x4d5960, through = 0.6
           .replace('#include <metalnessmap_fragment>', '#include <metalnessmap_fragment>\n' + LA_FACADE_MAIN)
           .replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\n\tnormal = normalize( normal + mat3( viewMatrix ) * facTilt );')
           // (the moon is a pale spot in a pane, no lamp)
-          .replace('#include <lights_fragment_end>', '#include <lights_fragment_end>\n\treflectedLight.directSpecular = min( reflectedLight.directSpecular, vec3( mix( 5.0, 0.22, emissive.r ) ) );')
+          .replace('#include <lights_fragment_end>', '#include <lights_fragment_end>\n\treflectedLight.directSpecular = min( reflectedLight.directSpecular, vec3( mix( 5.0, 0.0, min( 1.0, emissive.r * 1.1 ) ) ) );')
           .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n\ttotalEmissiveRadiance = facGlow;');
       };
       mat.customProgramCacheKey = () => 'la-facade';

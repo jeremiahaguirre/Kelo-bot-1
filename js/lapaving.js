@@ -133,14 +133,13 @@ function laPaveStudio(W, g, M, put) {
       put('grate', gx, Y + 0.001, zb - 3.2, 0, 3.2, 0.5);
       const B = st.backlot;
       if (B) {
-        const zs = Object.values(B.fronts).map(f => f.z), z0 = Math.min(...zs) + 1.0, z1 = Math.max(...zs) - 1.0, x0 = B.bl.x0 - 2, x1 = B.bl.x1 + 2, w = laM(2.6), cz = (z0 + z1) / 2, half = laM(4.2), road = laFloor('asphalt', { own: true, color: 0x6f6e6b }); Object.assign(road, { polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 });   // (a finger's breadth over the lot: from afar its edge was torn)
-        
+        const zs = Object.values(B.fronts).map(f => f.z), z0 = Math.min(...zs) + 1.0, z1 = Math.max(...zs) - 1.0, x0 = B.bl.x0 - 2, x1 = B.bl.x1 + 2, w = laM(2.6), cz = (z0 + z1) / 2, half = laM(4.2), road = laFloor('asphalt', { color: 0x6f6e6b });
         [[z0, z0 + w], [z1 - w, z1]].forEach(([a, b], i) => { slab(x0, x1, a, b); const k = i ? a : b; slab(x0, x1, k - (i ? laM(0.15) : 0), k + (i ? 0 : laM(0.15)), edge, 0.016); });
-        slab(x0 - 14, x1 + 6, cz - half, cz + half, road, 0.006);
+        slab(x0 - 14, x1 + 6, cz - half, cz + half, road, 0.022);   // (1.4 cm over the lot, the paint and the marks over it: from afar thinner layers tore each other)
         const over = [x0 + 30, x1 - 30];
-        for (let x = x0 - 10; x < x1 + 4; x += laM(4)) if (!over.some(c => Math.abs(c - x) < laM(2.6))) laBox(g, laM(1.6), 0.012, laM(0.1), M.lineYellow, x, y + 0.01, cz, flat);
-        over.forEach(cx => { for (let k = -half + 0.7; k < half - 0.4; k += laM(0.9)) laBox(g, laM(2.4), 0.012, laM(0.45), M.paint, cx, y + 0.01, cz + k, flat); });
-        for (let i = 0; i < 9; i++) { const x = x0 + 8 + i * (x1 - x0 - 16) / 8, s = i % 2 ? 1 : -1; put(['patch', 'drips', 'cover', 'skid', 'stain'][i % 5], x, Y + 0.004, cz + s * half * 0.45, Math.PI / 2, 1, 0.8 + h(i, 1) * 0.5); }
+        for (let x = x0 - 10; x < x1 + 4; x += laM(4)) if (!over.some(c => Math.abs(c - x) < laM(2.6))) laBox(g, laM(1.6), 0.012, laM(0.1), M.lineYellow, x, y + 0.028, cz, flat);
+        over.forEach(cx => { for (let k = -half + 0.7; k < half - 0.4; k += laM(0.9)) laBox(g, laM(2.4), 0.012, laM(0.45), M.paint, cx, y + 0.028, cz + k, flat); });
+        for (let i = 0; i < 9; i++) { const x = x0 + 8 + i * (x1 - x0 - 16) / 8, s = i % 2 ? 1 : -1; put(['patch', 'drips', 'cover', 'skid', 'stain'][i % 5], x, y + 0.027, cz + s * half * 0.45, Math.PI / 2, 1, 0.8 + h(i, 1) * 0.5); }
       }
       // the yards: shallow concrete drains, repairs, the ways the trucks turn
       [[N.x0 + 16, N.x1 - 3, N.z0 + 5.5], [L.x0 + 3, L.x1 - 3, L.z0 + 21]].forEach(([a, b, z], k) => { slab(a, b, z - laM(0.45), z + laM(0.45), swale, 0.006); for (let x = a + 12; x < b; x += 46) put('grate', x, Y + 0.004, z, 0); for (let i = 0; i < 12; i++) { const x = a + 6 + h(i, k) * (b - a - 12), q = i % 4; put(['patch', 'stain', 'turn', 'trench'][q], x, Y + 0.0005 * q, z + (k ? -1 : 1) * (4 + h(i, k + 3) * 8), h(i, k + 5) * (q === 0 || q === 3 ? 0 : 6), 1, 0.7 + h(i, 8) * 0.6); } });

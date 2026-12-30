@@ -1676,7 +1676,7 @@ const laSurfBattens = (x, H) => { const h = LA_SURF_HOLES.find(o => x > o.x0 - 0
 // A longboard standing up at (x, y, z), nose up, its deck looking along +z turned by ry, leaning back by `lean`
 function laBoardUp(x, y, z, ry, lean, color, leash = false) {
       const M = new THREE.Matrix4().makeRotationY(ry).multiply(new THREE.Matrix4().makeRotationX(-lean)).multiply(new THREE.Matrix4().makeRotationFromEuler(new THREE.Euler(0, Math.PI / 2, Math.PI / 2, 'YXZ')));
-      return { kind: 'surfboard', id: 'show', color, rack: 'front', leash, m: M.setPosition(new THREE.Vector3(x, y + 1.37 * LA_U * Math.cos(lean), z).add(new THREE.Vector3(Math.sin(ry), 0, Math.cos(ry)).multiplyScalar(-1.37 * LA_U * Math.sin(lean)))).toArray() };
+      return { kind: 'surfboard', id: 'show', color, rack: 'front', leash, m: M.setPosition(new THREE.Vector3(x, y + 1.37 * LA_U * Math.cos(lean), z).add(new THREE.Vector3(Math.sin(ry), 0, Math.cos(ry)).multiplyScalar(-1.37 * LA_U * Math.sin(lean)))).elements.slice() };
     }
 // Its cladding: cedar boards the sea air has greyed, with their grain (they had the painted walls' stucco, nearly black in the shade)
 function laWeatheredWood() {
@@ -1704,7 +1704,7 @@ function laBeachSurf(W, fx, z, Wd, D) {
       // (A-106) the surfboard display: three longboards (2.7 m) lying on the arms of a rack before the left window, decks out
       [-8.3, -5.2].forEach(x => { laBox(f, 0.1, 4.5, 0.1, M.roofGalv, x, 2.25, 0.22); laBox(f, 0.36, 0.04, 0.7, M.roofGalv, x, LA_CURB + 0.02, 0.36, { shadow: false }); });
       [[0xf2b23e, 1.5], [0xf4ead2, 2.6], [0x8fd0ea, 3.7]].forEach(([color, y]) => {
-        out.push({ kind: 'surfboard', id: 'ps-show', color, rack: 'front', m: new THREE.Matrix4().makeRotationX(Math.PI / 2 - 0.12).setPosition(-6.75, y, 0.3).toArray() });
+        out.push({ kind: 'surfboard', id: 'ps-show', color, rack: 'front', m: new THREE.Matrix4().makeRotationX(Math.PI / 2 - 0.12).setPosition(-6.75, y, 0.3).elements.slice() });   // (never toArray() into a new list: three.js's own use of it, for every bone of every frame, was ten times slower from then on)
         [-8.3, -5.2].forEach(x => { laBox(f, 0.06, 0.06, 0.56, M.roofGalv, x, y - 0.5, 0.5, { shadow: false }); laBox(f, 0.06, 0.16, 0.06, M.roofGalv, x, y - 0.42, 0.76, { shadow: false }); });
       });
       // outdoor apparel: tees on hangers on a rail right of the door, each a little turned as hands left them

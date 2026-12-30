@@ -15,6 +15,7 @@
 //   from: a world point (or Object3D: it is hidden and the carried model takes its place) to pick up from
 //   lies: true to take obj itself up from where and how it lies in the world (a tool he laid down, js/jobtools.js)
 //   to: a world point (the bottom of the thing goes there) to put down at
+//   flat: true with to: a long thing is laid down across in front of him there (its middle on the point), not stood on its end (planks on the bench)
 //   floor: how high a long thing is laid down, when that is not his own floor (a surfboard on the water he wades in)
 //   way: a world vector: the way it comes off first (a wheel off its hub, straight out from under the fender), or goes on last
 //   placed(obj): called at the contact frame with the thing set down; the caller owns it from then on
@@ -192,6 +193,7 @@ function keloHandoffWay(w) { return _hoWay.copy(w).applyQuaternion(_hoQ.copy(kel
 function keloHandoffDownPlan(obj, opts) {
       const u = keloHandoffMeasure(obj);
       const h = u.hoH * obj.scale.y;
+      if (opts.flat) return h > 1.3 * u.hoW;
       return !opts.to && (h > 2.2 * u.hoW || Boolean(typeof keloLongKind === 'function' && keloLongKind(obj) && h > u.hoW));
     }
 
@@ -206,7 +208,7 @@ function keloHandoffDown(obj, opts) {
       const lay = keloHandoffDownPlan(obj, opts);
       // (a long tool is held slanted, js/longtools.js: it is set down straight)
       const long = typeof keloLongKind === 'function' && keloLongKind(obj);
-      const stood = long && opts.to && typeof keloLongUpright === 'function' ? keloLongUpright(obj) : null;   // (set down the way he carries it)
+      const stood = long && opts.to && !opts.flat && typeof keloLongUpright === 'function' ? keloLongUpright(obj) : null;   // (set down the way he carries it)
       const qEnd = stood ? stood.q : long ? new THREE.Quaternion() : obj.quaternion.clone();
       if (lay) qEnd.setFromEuler(new THREE.Euler(u.hoLieBack ? -Math.PI / 2 : Math.PI / 2, 0, Math.PI / 2, 'YXZ'));
       // (a long tool goes down in his two fists, which stay on its handle all the way: js/longtools.js)

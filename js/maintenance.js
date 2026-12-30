@@ -481,11 +481,27 @@ function maintAtShop(v, service) {
       if (to && Math.hypot(v.x - to.x, v.z - to.z) <= MAINT_CRAWL) { Object.assign(v.broken, { towed: true, towedTo: { x: +to.x.toFixed(2), z: +to.z.toFixed(2) } }); return true; }
       return false;
     }
+// The tow chain and its straight run between two machines (Blender, tools/blender/items/models/tow-chain.py): part 'coil' in his hands, 'chain' hooked on.
+// A plain ring and a bar while the file is not there
+const MAINT_CHAIN_FILE = { file: 'items/tow-chain.glb', metres: 1.895 };
+async function maintChainPart(name) {
+      let m = null; try { m = typeof loadRealModelFile === 'function' && typeof copyRealModel === 'function' && typeof realSize === 'function' ? await Promise.race([loadRealModelFile(MAINT_CHAIN_FILE), new Promise(q => setTimeout(q, 5000))]) : null; } catch (e) { m = null; }
+      let part = null; if (m) m.traverse(o => { if (!part && o.name === name) part = o; });
+      if (!part) return null;
+      const g = new THREE.Group(), c = part.clone(true); c.position.set(0, 0, 0); g.add(copyRealModel(c)); g.name = 'tow chain'; g.userData.itemName = 'A tow chain'; return g;
+    }
+// Both hands at a point of the machine before him (world), down on one knee when it is low, for as long as that takes
+async function maintHandsAt(p, ms) {
+      if (typeof setKeloReach !== 'function' || typeof keloGroup === 'undefined' || !keloGroup) { await new Promise(r => setTimeout(r, ms)); return; }
+      state.botRotY = Math.atan2(p.x - state.botPos.x, p.z - state.botPos.z); const l = new THREE.Vector3(), r = new THREE.Vector3(), t0 = Date.now();
+      const fn = () => { const h = keloGroup.rotation.y, a = 0.09 + 0.03 * Math.sin((Date.now() - t0) / 260), c = Math.cos(h) * a, s = Math.sin(h) * a; l.set(p.x + c, p.y, p.z - s); r.set(p.x - c, p.y + 0.02, p.z + s); return { l, r }; };
+      setKeloReach(fn, ms + 1000, { held: true }); try { await new Promise(q => setTimeout(q, ms)); } finally { clearKeloReach(fn); }
+    }
 // He carries the parcel (a box in his arms) to the shop; there the parts count as his
 async function maintCarryToShop(v, names) {
       const to = maintShopSpot(v);
-      const box = typeof THREE !== 'undefined' ? new THREE.Mesh(new THREE.BoxGeometry(0.55, 0.4, 0.45), new THREE.MeshStandardMaterial({ color: 0xb08350, roughness: 0.9 })) : null;
-      if (box) { box.name = 'parts parcel'; box.scale.set(1.001, 1.001, 1.001); if (typeof setCarriedObject === 'function') setCarriedObject(box); }
+      const box = typeof buildItemModel3D === 'function' ? buildItemModel3D('A carton of spare parts', { label: false }) : null;   // (it was a plain brown block)
+      if (box) { box.name = 'parts parcel'; if (typeof setCarriedObject === 'function') setCarriedObject(box); }
       try {
         if (to) {
           state.moodEmoji = '📦'; state.moodTitle = `Carrying the parts to ${to.name}`;
@@ -973,8 +989,10 @@ async function maintTowIn(v, service) {
       const eye = { x: v.x + fx * endOff, z: v.z + fz * endOff };
       const hitchOff = tb.cx - tb.len / 2;
       if (lift) return maintLiftTow(v, tow, to, hitch, eye, hitchOff, rear);
-      const chainProp = new THREE.Mesh(new THREE.TorusGeometry(0.18, 0.05, 6, 12), new THREE.MeshStandardMaterial({ color: 0x6b7280, roughness: 0.5, metalness: 0.8 }));
-      chainProp.name = 'tow chain'; chainProp.scale.set(1.001, 1.001, 1.001);
+      let chainProp = await maintChainPart('coil'); if (chainProp) realSize(chainProp); else {
+        chainProp = new THREE.Mesh(new THREE.TorusGeometry(0.18, 0.05, 6, 12), new THREE.MeshStandardMaterial({ color: 0x6b7280, roughness: 0.5, metalness: 0.8 }));
+        chainProp.name = 'tow chain'; chainProp.scale.set(1.001, 1.001, 1.001);
+      }
       if (typeof setCarriedObject === 'function') setCarriedObject(chainProp);
       state.moodTitle = 'Hooking up the tow chain';
       // (he could not get round to the hitch or the tow eye: nothing is hooked up, and it is tried again later)
@@ -985,13 +1003,16 @@ async function maintTowIn(v, service) {
       };
       if (!(await walkThere(hitch, `the back of the ${plain(tow)}`))) return notHooked('hitch');
       state.speechBubble = `Chain shackle on the ${plain(tow)}'s hitch, pin in, clip on.`;
-      await new Promise(r => setTimeout(r, 1500));
+      const tail = { x: tow.x - Math.cos(tow.rotY || 0) * (tb.len / 2 - tb.cx), z: tow.z + Math.sin(tow.rotY || 0) * (tb.len / 2 - tb.cx) }, nose = { x: v.x + fx * (endOff - Math.sign(endOff) * 0.6), z: v.z + fz * (endOff - Math.sign(endOff) * 0.6) };
+      const low = (m, p) => ({ ...p, y: (vehicleMeshes[m.id] ? vehicleMeshes[m.id].position.y : getAnalyticalGroundHeight(p.x, p.z)) + MAINT_CHAIN_Y });
+      const straight = await maintChainPart('chain'); await maintHandsAt(low(tow, tail), 2600);   // (his hands at the hitch itself: he stood there with the chain before him)
       if (!(await walkThere(eye, `the ${plain(v)}'s tow eye`))) return notHooked('eye');
       state.speechBubble = `Other end on the ${plain(v)}'s tow eye. Safety chain crossed under. Brakes off, it's in neutral.`;
-      await new Promise(r => setTimeout(r, 1800));
+      await maintHandsAt(low(v, nose), 2800);
       if (typeof setCarriedObject === 'function') { setCarriedObject(null, 0, { real: true }); if (typeof keloHandoffSettled === 'function') await keloHandoffSettled(); }   // (the one hooked on is drawn from here: the one out of his hands lay on the ground for good)
-      const chain = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.04, 1, 6), new THREE.MeshStandardMaterial({ color: 0x4b5563, roughness: 0.5, metalness: 0.8 }));
-      chain.name = 'tow chain'; scene.add(chain);
+      const chain = new THREE.Group(), bar = straight || new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.04, 1, 6), new THREE.MeshStandardMaterial({ color: 0x4b5563, roughness: 0.5, metalness: 0.8 }));
+      if (straight) { bar.scale.set(1.6, 1 / 1.895, 1.6); bar.position.y = -0.5; }   // (one unit long about its middle, as the bar: maintChainDraw makes it as long as the way between the two)
+      chain.add(bar); chain.name = 'tow chain'; scene.add(chain);
       maintTow = { tow, v, trail: [], chain, following: true, hitchOff };
       let there = false;
       maintNote('hooked', { id: v.id, tow: tow.id });
@@ -1005,8 +1026,7 @@ async function maintTowIn(v, service) {
       } finally {
         maintTow.following = false;
         if (chain.parent) chain.parent.remove(chain);
-        chain.geometry.dispose();
-        if (chain.material) chain.material.dispose();
+        if (!straight) { bar.geometry.dispose(); bar.material.dispose(); }
         maintTow = null;
         if (typeof renderVehicles3D === 'function') renderVehicles3D();
       }

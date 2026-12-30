@@ -2224,11 +2224,21 @@ async function cookFoodOrder(id) {
         state.speechBubble = `Everything for the ${o.dish} came. Off to my stove.`;
         renderAllUI();
         // (nothing cooked and no ingredient used; the order stays ready and he tries again in a while)
-        if (!(await walkThere({ x: st.x + 1.3, z: st.z }, 'my stove'))) { o.retryAt = Date.now() + 10 * 60000; return 'blocked'; }
-        if (typeof pastimeFace === 'function') pastimeFace(st.x, st.z);
-        if (u) { u.cooking = !o.drink || /hot|tea|coffee|cocoa/.test(o.dish); u.pan.visible = true; if (u.food) u.food.material.color.setHex(o.drink ? 0xfef3c7 : 0xd97706); }
+        // (a cold drink is mixed in the glass jug on the table beside the stove, js/pastimes.js stovePrepBuild: lemonade was stirred in the frying pan)
+        if (o.drink && typeof stovePrep !== 'undefined' && stovePrep && !stovePrep.jug && stovePrep.ready) await Promise.race([stovePrep.ready, new Promise(r => setTimeout(r, 6000))]);
+        const jug = o.drink && !/hot|\btea\b|coffee|latte|cocoa/.test(o.dish) && typeof stovePrep !== 'undefined' && stovePrep && stovePrep.jug ? stovePrep : null, at = jug ? { x: jug.at.x + 1.02, z: jug.at.z } : { x: st.x + 1.3, z: st.z };
+        if (!(await walkThere(at, 'my stove'))) { o.retryAt = Date.now() + 10 * 60000; return 'blocked'; }
+        if (typeof pastimeFace === 'function') { if (jug) pastimeFace(jug.at.x, jug.at.z); else pastimeFace(st.x, st.z); }
+        if (u && !jug) { u.cooking = true; if (u.food) { u.food.visible = true; u.food.scale.y = 0.2; u.food.material.color.setHex(o.drink ? (/coffee|cocoa/.test(o.dish) ? 0x6b4226 : 0xb7793e) : /soup|sauce|chili/.test(o.dish) && /tomato/.test(o.dish) ? 0xc8371f : 0xd97706); } }
         state.microPose = 'procedural_custom';
-        state.proceduralMotion = { headPitch: 0.3, headYawSpeed: 0.8, headTiltAmp: 0.1, armWaveAmp: 0.25, armRaiseOffset: -0.9, bodyBounceAmp: 0.02, spinSpeed: 0, crouchOffset: 0, sparkBurst: false }; if (u && typeof stoveStir === 'function') stoveStir();
+        state.proceduralMotion = { headPitch: 0.3, headYawSpeed: 0.8, headTiltAmp: 0.1, armWaveAmp: 0, armRaiseOffset: 0, bodyBounceAmp: 0, spinSpeed: 0, crouchOffset: 0, sparkBurst: false };
+        // (what the card names is in his hands and goes in from there; in between he stirs, in the pan or the jug)
+        const pot = new THREE.Vector3(), rim = () => { if (jug) return stovePrepPt([PREP_TABLE.jug[0], PREP_TABLE.rim, PREP_TABLE.jug[2]], pot); if (!u) return null; u.pan.updateWorldMatrix(true, false); return u.pan.getWorldPosition(pot).setY(pot.y + 0.05); };
+        const stir = async ms => { if (jug) return stovePrepStir(ms); if (u && typeof stoveStir === 'function') { stoveStir(); try { await new Promise(r => setTimeout(r, ms)); } finally { stoveStirEnd(); } } else await new Promise(r => setTimeout(r, ms)); };
+        const all = o.ingredients.length + (jug ? 1 : 0); let inPot = 0;
+        const goesIn = async name => { const from = inPot, P = rim(); if (!P || typeof stoveTipIn !== 'function') { await new Promise(r => setTimeout(r, 2200)); return; }
+          await stoveTipIn(name, P, k => { const v = (from + k) / all; if (jug) stovePrepLevel(v * PREP_TABLE.full, from ? stoveJuice(o.dish) : 0xd4ecf2); else if (u.food) u.food.scale.y = 0.2 + 0.8 * v; }); inPot++; };
+        if (jug) { state.moodTitle = `Mixing ${o.dish}: water into the jug`.slice(0, 80); state.speechBubble = 'Cold water first.'; renderAllUI(); await goesIn('A water bottle'); }
         const used = [];
         for (const i of o.ingredients) {
           const n = foodIngredientOwned(i);
@@ -2236,15 +2246,17 @@ async function cookFoodOrder(id) {
           state.moodTitle = `${o.drink ? 'Mixing' : 'Cooking'} ${o.dish}: ${plainItem(n).toLowerCase().replace(/^(a |an )?(bag|carton|pack|jar|loaf|block|head|tin|bottle|box|can|ball|pound|pint|bunch|tub|packet|wedge|bulb|fillet|bar) of /, '')}`.slice(0, 80);
           state.speechBubble = `In goes the ${plainItem(n).toLowerCase().replace(/^(a |an )?(bag|carton|pack|jar|loaf|block|head|tin|bottle|box|can|ball|pound|pint|bunch|tub|packet|wedge|bulb|fillet|bar) of /, '')}.`;
           renderAllUI();
-          await new Promise(r => setTimeout(r, 2200));
+          await goesIn(n);
           if (typeof isConsumableItem === 'function' && isConsumableItem(n)) useUpItem(n, 1, { quiet: true, why: `making ${o.dish}` });
           else if (typeof forgetItem === 'function') forgetItem(n);   // a jar or a head of lettuce he has no serving count for: it all goes in
           used.push(plainItem(n).toLowerCase());
           // (screenshots: window.__keloShotHold = 'cook' keeps him at the stove until cleared)
           if (window.__keloShotHold === 'cook') { window.__keloShotHeld = 'cook'; for (let k = 0; k < 600 && window.__keloShotHold === 'cook'; k++) await new Promise(r => setTimeout(r, 500)); window.__keloShotHeld = null; }
         }
+        state.moodTitle = `Stirring the ${o.dish}`.slice(0, 80); state.speechBubble = jug ? 'Round and round, until the sugar is gone.' : 'Round and round, so nothing sticks.'; renderAllUI(); await stir(9000);
         const made = `A freshly made ${o.dish}${o.for && o.for !== 'Kelo-1' ? ` for ${o.for}` : ''}`.slice(0, 70);
         state.belongings.unshift({ name: made, category: o.drink ? 'drink' : 'food', emoji: o.drink ? '🥤' : '🥪', from: 'his own stove' });
+        if (typeof stoveTakeMade === 'function' && rim()) await stoveTakeMade(made, rim(), () => { if (jug) stovePrepLevel(0); else if (u && u.food) { u.food.visible = false; u.food.scale.y = 1; u.cooking = false; } });
         state.unstoredItems.push(made);
         o.status = 'done';
         o.madeName = made;
@@ -2261,7 +2273,7 @@ async function cookFoodOrder(id) {
         savePersistentBrainState();
         return true;
       } finally {
-        if (u) { if (u.pan.visible && typeof stoveStirEnd === 'function') stoveStirEnd(); u.cooking = false; u.pan.visible = false; }
+        if (u) { u.cooking = false; if (u.food) { u.food.visible = false; u.food.scale.y = 1; } } if (typeof stovePrepLevel === 'function') stovePrepLevel(0);
         if (o.status === 'cooking') o.status = 'ready';
         if (state.microPose === 'procedural_custom') state.microPose = 'normal';
         state.isPracticing = false;

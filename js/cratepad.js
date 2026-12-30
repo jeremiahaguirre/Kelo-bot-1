@@ -150,7 +150,9 @@ function poCrateShow() {
         poCrateUseModel(g, PO_CRATE_FILE, 'crate');
         poCrateObstacles = poCrateFootprintObstacles(PO_CRATE_FILE, S.x, S.z, 0, { poCrate: true });
         if (poCrateObstacles.length && typeof addObstacle === 'function') addObstacle(poCrateObstacles);
-      } else if (!want && poCrateGroup) {
+      } else if (want) {
+        poCrateGroup.userData.emptied = false;   // (the next delivery set down while the emptied one still stood there: a full crate again, gone from the pad when the forks take it)
+      } else if (poCrateGroup) {
         // (he has just emptied it by hand: it stands there until he is well away, and is not gone from under his hands)
         if (poCrateGroup.userData.emptied && !line && Math.hypot(state.botPos.x - poCrateGroup.position.x, state.botPos.z - poCrateGroup.position.z) < 24) { setTimeout(poCrateShow, 1500); return poCrateGroup; }
         scene.remove(poCrateGroup);

@@ -2667,7 +2667,7 @@ function imProduceModel(lower) {
         if (/pear/.test(lower)) { fruit.scale.set(1, 1.25, 1); const top = K.ball(r * 0.6, col, 0, r * 2.2, 0, { roughness: 0.45 }); return K.done(fruit, top, K.cyl(0.002, 0.002, 0.02, 0x3f2a14, 0, r * 2.8, 0)); }
         return K.done(fruit, K.cyl(0.002, 0.002, 0.012, 0x3f6212, 0, r * 2, 0));
       }
-      return fruitBasket(col, r, Math.round(9 * (0.04 / r) ** 2), 'apple');
+      return fruitBasket(col, r, Math.round(9 * (0.04 / r) ** 2), /lemon|lime/.test(lower) ? 'citrus' : /pear/.test(lower) ? 'pear' : /onion|potato/.test(lower) ? 'root' : 'berry');   // (all of them were red apples: the apple's skin has a colour of its own)
     }
 
 // One of items3d's general models by a word, at the true size given (a solder bar is an ingot)

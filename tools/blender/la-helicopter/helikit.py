@@ -11,7 +11,7 @@ from mathutils.geometry import tessellate_polygon
 MAST = 6.0
 FOLDER = 'la-helicopter'
 for n, c, m, r in (('lacquer', 0x14233f, .3, .25), ('sapphire', 0x24406f, .3, .25), ('field', 0x16267a, 0, .5), ('steelblue', 0x4d6f9f, .3, .25), ('carbon', 0x141a26, .2, .4), ('gold', 0xc79a4a, 1, .28), ('bronze', 0xa8783a, 1, .38), ('smoked', 0x1a2026, 0, .05), ('dark', 0x0d0f13, 0, .8), ('blade', 0x1b1e23, .1, .5),
-                   ('glow', 0x3f6dff, 0, .4), ('headlamp', 0xf6f8ff, 0, .2), ('landing', 0xf6f8ff, 0, .15), ('flood', 0xfff4e0, 0, .2), ('shade', 0x000000, 0, 1), ('navred', 0xff2a1c, 0, .3), ('navgreen', 0x1cff5a, 0, .3), ('navwhite', 0xffffff, 0, .3), ('steel', 0x9aa1a9, .9, .35), ('tyre', 0x17181a, 0, .9), ('rim', 0x6f757d, .8, .35),
+                   ('glow', 0x3f6dff, 0, .4), ('headlamp', 0xf6f8ff, 0, .2), ('landing', 0xf6f8ff, 0, .15), ('flood', 0xfff4e0, 0, .2), ('shade', 0x000000, 0, 1), ('navred', 0xff2a1c, 0, .3), ('navgreen', 0x1cff5a, 0, .3), ('navwhite', 0xffffff, 0, .3), ('steel', 0x9aa1a9, .9, .35), ('heat1', 0xb08a55, .9, .35), ('heat2', 0x7a5058, .9, .35), ('heat3', 0x46507c, .9, .35), ('tyre', 0x17181a, 0, .9), ('rim', 0x6f757d, .8, .35),
                    ('leather', 0xece3d2, 0, .55), ('navyleather', 0x1c2a4c, 0, .55), ('walnut', 0x5a3822, 0, .4), ('marble', 0x14130f, 0, .12), ('carpet', 0x1f2f57, 0, .95), ('starlight', 0x0c1430, 0, .8), ('lining', 0xefe8db, 0, .7),
                    ('soffit', 0x1b2747, 0, .7), ('warm', 0xffe2ae, 0, .5), ('display', 0x0b1626, 0, .15), ('panel', 0x22262d, 0, .7), ('quilt', 0xece3d2, 0, .55), ('starline', 0xc79a4a, .8, .4), ('spot', 0xfff0d0, 0, .3), ('strap', 0xd7a02c, 0, .8), ('farglass', 0x0b0f14, .2, .08), ('clear', 0xdfeaf0, 0, .03), ('wine', 0xe9b949, 0, .1), ('ceramic', 0xf1f0ec, 0, .15), ('case', 0x3a2a1f, 0, .5)):
     colour(n, c, m, r)
@@ -27,31 +27,52 @@ def curve(*pts):
         return (1+2*t)*(1-t)**2*v[i] + t*(1-t)**2*h*m[i] + t*t*(3-2*t)*v[i+1] + t*t*(t-1)*h*m[i+1]
     return f
 
+def section(L, X):
+    """The strips at X as they lie between their rounded edges: [(from, to)]."""
+    P = [Vector((X, l[0](X), l[1](X))) for l in L]; w = [(l[3] if len(l) > 3 else 0) for l in L]; out = []
+    for k in range(len(P)-1):
+        d = P[k+1]-P[k]; l = d.length; e = d/l if l > 1e-9 else d; a, b = [min(v, .3*l) for v in (w[k], w[k+1])]; out.append((P[k]+e*a, P[k+1]-e*b))
+    return out
+def _edge(L, X, k):
+    """The middle of the rounded edge along line k: a quarter of its corner's height is taken off."""
+    S = section(L, X); m = (S[k-1][1]+S[k][0])/2; return m + (Vector((X, L[k][0](X), L[k][1](X)))-m)*.75
+def _bow(p, d, b, t, own):
+    l = d.length
+    if l < 1e-9: return own
+    e = d/l; u = Vector((0, -e.z, e.y)); u = u if u.dot(own) > 0 else -u; g = 4*b*(1-2*t)*(1 if Vector((0, -e.z, e.y)).dot(own) > 0 else -1); return (own - e*g).normalized()
+
 class Skin:
     body = 'body'
     """Half a body. lines: [(y(X), z(X), bulge of the strip above it)] from the keel to the crown; stations: the X where it has a section."""
     def __init__(s, lines, stations, segs=3):
-        s.L, s.F = lines, []; st = sorted(set(stations)); G = []
-        for X in st:
-            row = []
-            for k in range(len(lines)-1):
-                (ya, za, b), (yb, zb, _) = lines[k], lines[k+1]; a, c = Vector((X, ya(X), za(X))), Vector((X, yb(X), zb(X))); d = c - a; nn = Vector((0, -d.z, d.y)); q = []
-                for j in range(segs+1): t = j/segs; q.append(a + d*t + nn*(4*b*t*(1-t)))
-                row.append(q)
-            G.append(row)
-        # (normals from the strip's own surface, so the lines between strips stay sharp)
-        for k in range(len(lines)-1):
-            P = [g[k] for g in G]; N = []
-            for i in range(len(P)):
-                r = []
+        s.L, s.F = lines, []; st = sorted(set(stations)); n = len(lines)-1
+        # one row of points for each station: every strip with its own normal, and between two strips a rounded edge as wide as the line says (its 4th number)
+        S = [section(lines, X) for X in st]; way = []
+        for i in range(len(st)):
+            r = []
+            for k in range(n):
+                a, b = S[i][k]; u = S[min(i+1, len(st)-1)][k]; d = S[max(i-1, 0)][k]; al = ((u[0]+u[1])-(d[0]+d[1])); ac = b-a
+                if ac.length < 1e-6: ac = u[1]-u[0]
+                v = al.cross(ac); r.append(v.normalized() if v.length > 1e-9 else Vector((0, 1, 0)))
+            way.append(r)
+        flat = lambda v: Vector((v.x, v.y, 0)).normalized() if abs(v.y) > .05 else v
+        def lean(i, k, up):       # (towards its neighbour the surface already bends a little, as lacquer over a real edge does)
+            v = way[i][k]; j = k+1 if up else k-1
+            if j < 0 or j >= n: return flat(v) if v.y*(1 if up else -1) > .5 else v
+            w = lines[max(k, j)][3:]; q = way[i][j]; return (v + q*.45).normalized() if w and w[0] and v.dot(q) > .25 else v
+        for k in range(n):
+            b = lines[k][2]; rows = []
+            for i in range(len(st)):
+                p, q = S[i][k]; d = q-p; nn = Vector((0, -d.z, d.y)); lo, hi = lean(i, k, False), lean(i, k, True); own = way[i][k]; r = []
+                if k and lines[k][3:]: m = S[i][k-1][1]; r.append((_edge(lines, st[i], k), (lean(i, k-1, True)+lo).normalized()))
                 for j in range(segs+1):
-                    a = P[min(i+1, len(P)-1)][j] - P[max(i-1, 0)][j]; b = P[i][min(j+1, segs)] - P[i][max(j-1, 0)]
-                    if b.length < 1e-6: b = P[min(i+1, len(P)-1)][min(j+1, segs)] - P[min(i+1, len(P)-1)][max(j-1, 0)]
-                    n = a.cross(b); r.append(n.normalized() if n.length > 1e-9 else Vector((0, 1, 0)))
-                N.append(r)
-            for i in range(len(P)-1):
-                for j in range(segs):
-                    v = [tuple(P[a][b]) + tuple(N[a][b]) for a, b in ((i, j), (i, j+1), (i+1, j+1), (i+1, j))]
+                    t = j/segs; v = own if segs == 1 else (own + (nn.normalized()*0 if nn.length < 1e-9 else -d.normalized()*(4*b*(1-2*t)))).normalized() if b else own
+                    r.append((p + d*t + nn*(4*b*t*(1-t)), (lo if t == 0 else hi if t == 1 else own) if not b or segs == 1 else _bow(p, d, b, t, own)))
+                if k < n-1 and lines[k+1][3:]: r.append((_edge(lines, st[i], k+1), (hi+lean(i, k+1, False)).normalized()))
+                rows.append(r)
+            for A, B in zip(rows, rows[1:]):
+                for j in range(len(A)-1):
+                    v = [tuple(p)+tuple(q) for p, q in (A[j], A[j+1], B[j+1], B[j])]
                     for t in ((v[0], v[1], v[2]), (v[0], v[2], v[3])):
                         if (Vector(t[1][:3])-Vector(t[0][:3])).cross(Vector(t[2][:3])-Vector(t[0][:3])).length > 1e-8: s.F.append([list(t), {'m': 'lacquer', 'k': k}])
     def cut(s, outline, top=False, where=None, **tag):
@@ -154,20 +175,76 @@ def _stitch(F):
         if len(ded) > 2: out.append((ded, t))
     return out
 
-def plates(V, F, side=1, part='body', deep=.10, wall='carbon', up=0, cap=None):
-    """Flat facets with sharp edges: V name -> (X, y, z) on the right side, F [(names, material)]; along its rim a wall runs `deep` into the body. up: all of it stands out so far more (z)."""
-    P = {k: Vector((MAST-v[0], v[1], v[2]+up)) for k, v in V.items()}; E, made = {}, {}
+SOFT = .011      # (how wide a plate's edges are rounded, metres; 0: sharp)
+def plates(V, F, side=1, part='body', deep=.10, wall='carbon', up=0, soft=None):
+    """Flat facets whose edges are rounded a little: V name -> (X, y, z) on the right side, F [(names, material)]; along its rim a wall runs `deep` into the body. up: all of it stands out so far more (z)."""
+    P = {k: Vector((MAST-v[0], v[1], v[2]+up)) for k, v in V.items()}; E, made, w = {}, {}, soft; T = []
+    if w is None: size = max((P[a]-P[b]).length for f, _ in F for a in f for b in f); w = SOFT if size > .55 else 0      # (small ones stay sharp: nobody sees it)
     for names, m in F:
         p = [P[k] for k in names]; n = sum(((p[i]-p[0]).cross(p[i+1]-p[0]) for i in range(1, len(p)-1)), Vector()).normalized()
         if n.dot(Vector((.15 if n.x > 0 else -.15, .25 if n.y > 0 else -.25, 1))) < 0: n = -n
-        if m: made.setdefault(m, []).append((p, [n]*len(p)))
-        for a, b in zip(names, list(names[1:])+[names[0]]): E.setdefault(frozenset((a, b)), []).append((a, b, sum(p, Vector())/len(p)))
+        T.append((names, m, p, n))
+    for f, (names, m, p, n) in enumerate(T):
+        for i, a in enumerate(names): b = names[(i+1) % len(names)]; E.setdefault(frozenset((a, b)), []).append((f, a, b))
+    deep_ = Vector((0, 0, -1)); inn = {}; wn = {}
+    for e, L in E.items():      # (the wall's own way out, along the rim)
+        if len(L) == 1:
+            f, a, b = L[0]; n = (P[b]-P[a]).cross(deep_); c = sum(T[f][2], Vector())/len(T[f][2])
+            if n.length > 1e-9: n.normalize(); wn[e] = -n if n.dot((P[a]+P[b])/2-c) < 0 else n
+    def width(e, f):
+        L = E[e]
+        if len(L) == 1: return min(w, deep*.4) if e in wn else 0
+        g = [q[0] for q in L if q[0] != f]; return w if g and T[f][3].dot(T[g[0]][3]) < .9986 else 0
+    for f, (names, m, p, n) in enumerate(T):
+        q = len(names)
+        for i, a in enumerate(names):
+            u, v = p[i-1]-p[i], p[(i+1) % q]-p[i]; lu, lv = u.length, v.length; u = u/lu; v = v/lv; sn = v.cross(u).dot(n); w0, w1 = width(frozenset((names[i-1], a)), f), width(frozenset((a, names[(i+1) % q])), f)
+            ccw = 1 if sum(((p[j]-p[0]).cross(p[(j+1)]-p[0]) for j in range(1, q-1)), Vector()).dot(n) > 0 else -1; sn *= ccw
+            d = (v*w0 + u*w1)/sn if abs(sn) > .2 else (n.cross(v)*ccw*max(w0, w1)); mx = .33*min(lu, lv); d = d*(mx/d.length) if d.length > mx else d
+            t = Vector(n)      # (its shine leans to the neighbours' at the corner)
+            for e in (frozenset((names[i-1], a)), frozenset((a, names[(i+1) % q]))):
+                for g, *_ in E[e]:
+                    if g != f and T[g][3].dot(n) > .3: t += T[g][3]*.32
+                if e in wn: t += wn[e]*.12
+            inn[f, a] = (p[i]+d, t.normalized())
+        if m: made.setdefault(m, []).append(([inn[f, a][0] for a in names], [inn[f, a][1] for a in names]))
+    low = {}
     for e, L in E.items():
-        if len(L) > 1: continue
-        a, b, c = L[0]; A, B = P[a], P[b]; d = Vector((0, 0, -deep)); n = (B-A).cross(d)
-        if n.length < 1e-9: continue
-        n.normalize(); n = -n if n.dot((A+B)/2-c) < 0 else n; made.setdefault(wall, []).append(([A, A+d, B+d, B], [n]*4))
+        m = T[L[0][0]][1]
+        if len(L) > 1:
+            (f, a, b), (g, *_) = L[:2]; m = m or T[g][1]
+            if m and width(e, f): A, B, C, D = inn[f, a], inn[f, b], inn[g, b], inn[g, a]; made.setdefault(m, []).append(([A[0], B[0], C[0], D[0]], [A[1], B[1], C[1], D[1]]))
+            continue
+        if e not in wn: continue
+        f, a, b = L[0]; k = min(w, deep*.4); A, B = P[a]+deep_*k, P[b]+deep_*k; n = wn[e]
+        for q in (a, b): low.setdefault(q, []).append((f, n))
+        if m and w: made.setdefault(m, []).append(([inn[f, a][0], inn[f, b][0], B, A], [inn[f, a][1], inn[f, b][1], (n+T[f][3]*.35).normalized(), (n+T[f][3]*.35).normalized()]))
+        made.setdefault(wall, []).append(([A, P[a]+deep_*deep, P[b]+deep_*deep, B], [n]*4))
+    if w:
+        for k in P:      # (where edges meet: the little face between their corners)
+            fs = [f for f in range(len(T)) if k in T[f][0]]
+            if not fs or not T[fs[0]][1] or len(fs)+(k in low) < 2 or (len(fs) == 2 and k not in low): continue
+            c = [inn[f, k] for f in fs]; n = sum((q[1] for q in c), Vector()).normalized()
+            if k in low: c.append((P[k]+deep_*min(w, deep*.4), (n+sum((q for _, q in low[k]), Vector()).normalized()*1.2).normalized()))
+            o = sum((q[0] for q in c), Vector())/len(c); x = (c[0][0]-o); x = x-n*x.dot(n)
+            if x.length < 1e-7: continue
+            x.normalize(); y = n.cross(x); c.sort(key=lambda q: math.atan2((q[0]-o).dot(y), (q[0]-o).dot(x))); made.setdefault(T[fs[0]][1], []).append(([q[0] for q in c], [q[1] for q in c]))
     for m, L in made.items(): raw(part, m, L, side)
+
+def smooth(F, deg):
+    """Faces with flat normals [([points], [normals])]: rounded over where the bend is small, the larger face leading."""
+    at_ = {}; k = lambda p: tuple(round(c, 4) for c in p)
+    size = lambda P: sum(((P[i]-P[0]).cross(P[i+1]-P[0]) for i in range(1, len(P)-1)), Vector()).length
+    for P, Nn in F:
+        for p in P: at_.setdefault(k(p), []).append((Nn[0], size(P)**.5))
+    c = math.cos(math.radians(deg)); return [(P, [sum((n*a for n, a in at_[k(p)] if n.dot(Nn[0]) > c), Vector()).normalized() for p in P]) for P, Nn in F]
+def soften(o, r, n=3):
+    """An outline [(y, z)] with its corners rounded: n points each, never more than a third of a side."""
+    out = []
+    for i, p in enumerate(o):
+        p = Vector(p); a, b = Vector(o[i-1])-p, Vector(o[(i+1) % len(o)])-p; ra, rb = min(r, a.length*.33), min(r, b.length*.33); A, B = p+a.normalized()*ra, p+b.normalized()*rb
+        for j in range(n): t = j/(n-1); out.append(tuple(A*(1-t)**2 + p*2*t*(1-t) + B*t*t))
+    return out
 
 def rounded(x0, x1, y0, y1, r, n=5):
     """A rectangle with round corners, [(X, y)]."""
@@ -224,9 +301,13 @@ def done(name, angle=38):
 
 def on_skin(L, X, y):
     """How far out (z) the body lies at X, y (upper side)."""
-    P = [(l[0](X), l[1](X)) for l in L]
-    for (a, za), (b, zb), l in list(zip(P, P[1:], L))[::-1]:
-        if min(a, b) - 1e-6 <= y <= max(a, b) + 1e-6 and abs(b-a) > 1e-6: t = (y-a)/(b-a); n = Vector((-(zb-za), b-a)); return za + (zb-za)*t + abs(b-a)*4*l[2]*t*(1-t)
+    Q = []
+    for k, (p, q) in enumerate(section(L, X)):
+        if k and L[k][3:]: Q.append((_edge(L, X, k), 0))
+        Q += [(p, L[k][2]), (q, 0)]
+    for (p, b), (q, _) in list(zip(Q, Q[1:]))[::-1]:
+        a, za, c, zc = p.y, p.z, q.y, q.z
+        if min(a, c)-1e-6 <= y <= max(a, c)+1e-6 and abs(c-a) > 1e-6: t = (y-a)/(c-a); return za + (zc-za)*t + abs(c-a)*4*b*t*(1-t)
     return 0
 def strip(part, A, B, m, side=1, inward=None):
     """A band of faces between two rings of points (closed), seen from the ring's middle (inward) or from outside."""

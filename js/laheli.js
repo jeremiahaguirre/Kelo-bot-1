@@ -88,20 +88,34 @@ const LA_HELI_OWN = [[-6.9, 2.52, 0.95], [-6.9, 2.52, -0.95], [-1.95, 1.2, 1.6],
 const LA_HELI_FLOOD = { at: { value: [...LA_HELI_FLOODS, ...LA_HELI_OWN].map((q, i) => new THREE.Vector4(0, -999, 0, i < 4 ? 1 : 1.8)) }, k: { value: 0 } };   // (w: how strong each is)
 // (night: how far the lamps are up, as W.nightMats has it; landing: the landing lights; gold: what is taken back of a low sun's orange)
 const LA_HELI_NOW = { night: { value: 0 }, landing: { value: 0 }, gold: { value: new THREE.Color(1, 1, 1) } };
+// Metal is brushed: fine lines along the machine, a hair's breadth apart, gone where they would be thinner than a pixel
+const LA_HELI_BRUSH = `
+ if (vHeliMR.y > .6) { vec2 bp = vec2((vHeliP.y * .83 + vHeliP.z * .56) * 1500., vHeliP.x * 16.); float bk = 1. - smoothstep(.35, 1.1, fwidth(bp.x)); if (bk > 0.) { vec2 bi = floor(bp), bf = fract(bp); vec4 bh = fract(sin(vec4(bi.x, bi.x + 1., bi.x, bi.x + 1.) * 12.9898 + vec4(bi.y, bi.y, bi.y + 1., bi.y + 1.) * 78.233) * 43758.5453); float bn = mix(mix(bh.x, bh.y, bf.x), mix(bh.z, bh.w, bf.x), bf.y) - .5; roughnessFactor += bn * .16 * bk; diffuseColor.rgb *= 1. + bn * .09 * bk; } }`;
+// What mirrors shows sky above and the dark ground below, with a clear line between them (the scene's own picture of its surroundings is only sky, soft all round)
+const LA_HELI_ROUND = `
+ #if defined( USE_ENVMAP ) && defined( RE_IndirectSpecular )
+ { vec3 hr = (vec4(reflect(-geometryViewDir, geometryNormal), 0.) * viewMatrix).xyz; float hh = smoothstep(-.10, .06, hr.y); radiance *= mix(vec3(.34, .31, .27), vec3(1.) + .55 * exp(-pow((hr.y - .10) * 7., 2.)), hh); }
+ #endif`;
+// The clear coat over the lacquer: what the surroundings throw back without the blue, more the flatter one looks along it (the same picture once more, nothing asked twice)
+const LA_HELI_COAT = `
+ #if defined( USE_ENVMAP ) && defined( RE_IndirectSpecular )
+ reflectedLight.indirectSpecular += radiance * (.04 + .42 * pow(1. - saturate(dot(geometryNormal, geometryViewDir)), 3.5));
+ #endif`;
 // own: each corner brings its roughness and metal (heliMR), its glow's colour (heliGlow) and how strong that is by night and by day (heliOn; by day under 0: a landing light; by night under 0: inside the cabin, where no floodlight comes)
-function laHeliLit(m, own = false, shine = own) {
+function laHeliLit(m, own = false, shine = own, coat = false) {
       m.onBeforeCompile = sh => {
         Object.assign(sh.uniforms, { heliFlood: LA_HELI_FLOOD.at, heliFloodK: LA_HELI_FLOOD.k, heliNight: LA_HELI_NOW.night, heliLanding: LA_HELI_NOW.landing, heliGold: LA_HELI_NOW.gold });
-        const vary = 'varying float vHeliFlood;' + (own ? ' varying vec3 vHeliGlow; varying vec2 vHeliOn;' : '') + (shine ? ' varying vec2 vHeliMR;' : '');
+        const vary = 'varying float vHeliFlood;' + (own ? ' varying vec3 vHeliGlow; varying vec2 vHeliOn;' : '') + (shine ? ' varying vec2 vHeliMR; varying vec3 vHeliP;' : '');
         sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nuniform vec4 heliFlood[8]; uniform float heliFloodK; ' + vary + (own ? ' attribute vec3 heliGlow; attribute vec2 heliOn;' : '') + (shine ? ' attribute vec2 heliMR;' : '')).replace('#include <project_vertex>', `#include <project_vertex>
-          ${own ? 'vHeliGlow = heliGlow; vHeliOn = heliOn;' : ''} ${shine ? 'vHeliMR = heliMR;' : ''}
+          ${own ? 'vHeliGlow = heliGlow; vHeliOn = heliOn;' : ''} ${shine ? 'vHeliMR = heliMR; vHeliP = position;' : ''}
           vHeliFlood = 0.; if (heliFloodK > 0.${own ? ' && heliOn.x >= 0. && heliOn.y == 0.' : ''}) { vec3 hp = (modelMatrix * vec4(transformed, 1.)).xyz, hn = normalize(mat3(modelMatrix) * objectNormal);
             for (int i = 0; i < 8; i++) { vec3 l = heliFlood[i].xyz - hp; float d = dot(l, l); vHeliFlood += heliFlood[i].w * max(dot(hn, l), 0.) / sqrt(d) * 34. / (d + 14.); } vHeliFlood = heliFloodK * min(vHeliFlood, 1.)${own ? '' : ' * (abs(position.z) > .3 ? smoothstep(-.4, 0., sign(position.z) * normal.z) : 1.)'}; }`);
         let f = sh.fragmentShader.replace('#include <common>', '#include <common>\nuniform float heliNight, heliLanding; uniform vec3 heliGold; ' + vary);
-        if (shine) f = f.replace('#include <color_fragment>', '#include <color_fragment>\n diffuseColor.rgb *= mix(vec3(1.), keloToLinear(heliGold), step(.6, vHeliMR.y));').replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\n roughnessFactor = vHeliMR.x;').replace('#include <metalnessmap_fragment>', '#include <metalnessmap_fragment>\n metalnessFactor = vHeliMR.y;');
+        if (shine) f = f.replace('#include <color_fragment>', '#include <color_fragment>\n diffuseColor.rgb *= mix(vec3(1.), keloToLinear(heliGold), step(.6, vHeliMR.y));').replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\n roughnessFactor = vHeliMR.x;' + LA_HELI_BRUSH).replace('#include <metalnessmap_fragment>', '#include <metalnessmap_fragment>\n metalnessFactor = vHeliMR.y;');
+        f = f.replace('#include <lights_fragment_maps>', '#include <lights_fragment_maps>' + LA_HELI_ROUND + (coat ? LA_HELI_COAT : ''));
         sh.fragmentShader = f.replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n totalEmissiveRadiance += diffuseColor.rgb * vec3(1., .93, .8) * vHeliFlood;' + (own ? '\n totalEmissiveRadiance += keloToLinear(vHeliGlow * (vHeliOn.y < 0. ? vHeliOn.x * heliLanding : mix(vHeliOn.y, vHeliOn.x, heliNight)));' : ''));
       };
-      m.customProgramCacheKey = () => 'heliFlood10' + own + shine; return m;
+      m.customProgramCacheKey = () => 'heliFlood12' + own + shine + coat; return m;
     }
 // name (as the scripts name it) -> material. W: LA's world, for the lamps that light by night
 function laHeliMat(name, W) {
@@ -132,7 +146,7 @@ function laHeliMat(name, W) {
 const laHeliLamplit = c => new THREE.Color(c).multiply(new THREE.Color(0xffd9a4)).getHex();   // (what the cabin's own lamps light shines a little of itself)
 const LA_HELI_ONE = {
   lacquer: ['skin', 0x1c2a49], sapphire: ['skin', 0x3a5479], steelblue: ['skin', 0x5876a0],
-  gold: ['one', 0xe6d2ab, 0.36, 0.72], bronze: ['one', 0xd3bb92, 0.36, 0.72], steel: ['one', 0xa6adb5, 0.36, 0.72], rim: ['one', 0x7c838c, 0.36, 0.72],
+  gold: ['one', 0xeadabd, 0.30, 0.9], bronze: ['one', 0xd6c3a4, 0.34, 0.9], steel: ['one', 0xb6bcc3, 0.30, 0.9], rim: ['one', 0x7c838c, 0.36, 0.72], heat1: ['one', 0xdccbaa, 0.32, 0.9], heat2: ['one', 0xc2aab0, 0.32, 0.9], heat3: ['one', 0xa4aeca, 0.32, 0.9],
   dark: ['one', 0x0c0e12, 0.62, 0.1], tyre: ['one', 0x18191b, 0.62, 0.1], rubber: ['one', 0x141518, 0.62, 0.1], blade: ['one', 0x343a43, 0.62, 0.1], carbon: ['one', 0x141922, 0.62, 0.1], panel: ['one', 0x20242b, 0.62, 0.1], strap: ['one', 0xd7a02c, 0.62, 0.1],
   landing: ['one', 0xdfe6ee, 0.18, 0, 0xf4f7ff, 1, -1], field: ['one', 0x101c58, 0.35, 0, 0x1b35c8, 0.9, 0.2], headlamp: ['one', 0xd5dde6, 0.35, 0, 0xeaf2ff, 1.5, 0.12], glow: ['one', 0xc4d3ff, 0.35, 0, 0x7f9dff, 2.0, 0.7], flood: ['one', 0xe9e6dc, 0.35, 0, 0xffeccb, 2.2, 0.06],
   navred: ['one', 0xb3261c, 0.35, 0, 0xff2413, 2.0, 0.25], navgreen: ['one', 0x1fae4a, 0.35, 0, 0x19ff5e, 1.6, 0.25], navwhite: ['one', 0xf4f4f4, 0.35, 0, 0xffffff, 1.6, 0.15], warm: ['one', 0xffe0ac, 0.35, 0, 0xffbf6a, 1.7, 1.35], spot: ['one', 0xfff4df, 0.35, 0, 0xffe2b4, 1.5, 0.6],
@@ -140,16 +154,16 @@ const LA_HELI_ONE = {
   leather: ['hide', 0xecdcc0, 0.5, 0, 0xe6b472, 0.6, 0.5], navyleather: ['hide', 0x26345a, 0.45, 0, 0x262c3a, 0.4, 0.6]
 };
 // (these were joined first, and their tone, which everybody has seen, is the one that comes out when the shader makes it linear once more)
-const LA_HELI_DEEP = /^(gold|bronze|steel|rim|dark|tyre|rubber|blade|carbon|panel|strap)$/;
+const LA_HELI_DEEP = /^(gold|bronze|steel|rim|heat\d|dark|tyre|rubber|blade|carbon|panel|strap)$/;
 // The model for afar, everything of it in one (it is only seen standing on its pad: he is never far from it when it moves)
-const LA_HELI_AFAR = { lacquer: 0x1c2a49, sapphire: 0x3a5479, steelblue: 0x5876a0, landing: 0xdfe6ee, headlamp: 0xe8eef6, glow: 0x9db4ff, field: 0x1a2d8c, farglass: 0x10151b, gold: 0xc2a677, bronze: 0xa38a66, steel: 0x8b9198, rim: 0x6c737b, dark: 0x0c0e12, tyre: 0x18191b, rubber: 0x141518, blade: 0x343a43, carbon: 0x141922 };
+const LA_HELI_AFAR = { lacquer: 0x1c2a49, sapphire: 0x3a5479, steelblue: 0x5876a0, landing: 0xdfe6ee, headlamp: 0xe8eef6, glow: 0x9db4ff, field: 0x1a2d8c, farglass: 0x10151b, gold: 0xc2a677, bronze: 0xa38a66, steel: 0x8b9198, rim: 0x6c737b, heat1: 0xa08656, heat2: 0x7a5a64, heat3: 0x566088, dark: 0x0c0e12, tyre: 0x18191b, rubber: 0x141518, blade: 0x343a43, carbon: 0x141922 };
 function laHeliOne(kind) {
       const A = laHeliMat.all || (laHeliMat.all = {}), k = 'one:' + kind; if (A[k]) return A[k];
-      const m = kind === 'skin' ? new THREE.MeshStandardMaterial({ vertexColors: true, metalness: 0.42, roughness: 0.42, envMapIntensity: 1.36 }) : new THREE.MeshStandardMaterial({ vertexColors: true, ...(kind === 'afar' ? { roughness: 0.42, metalness: 0.35 } : kind === 'hide' ? { roughness: 0.48 } : {}) });
-      if (kind === 'skin') m.map = laHeliCanvas(64, 64, x => { for (let j = 0; j < 8; j++) for (let i = 0; i < 8; i++) { x.fillStyle = (i + j) % 4 < 2 ? '#ffffff' : '#d0d7e2'; x.fillRect(i * 8, j * 8, 8, 8); } });
+      const m = kind === 'skin' ? new THREE.MeshStandardMaterial({ vertexColors: true, metalness: 0.45, roughness: 0.22, envMapIntensity: 1.5 }) : new THREE.MeshStandardMaterial({ vertexColors: true, ...(kind === 'afar' ? { roughness: 0.42, metalness: 0.35 } : kind === 'hide' ? { roughness: 0.48 } : {}) });
+      if (kind === 'skin') m.map = laHeliCanvas(64, 64, x => { for (let j = 0; j < 8; j++) for (let i = 0; i < 8; i++) { x.fillStyle = (i + j) % 4 < 2 ? '#ffffff' : '#bcc6d6'; x.fillRect(i * 8, j * 8, 8, 8); } });
       if (kind === 'hide') { m.normalMap = laHeliRelief(128, 1.2, laHeliGrain); m.normalScale.set(0.22, 0.22); }
       if (kind === 'one' && typeof materialReflections === 'function') { m.envMap = materialReflections(); m.envMapIntensity = 1; }
-      const tile = kind === 'skin' ? 0.05 : kind === 'hide' ? 0.06 : 0; m.userData = { finish: 'heli', keepLook: true, lookWeather: 'none (kept clean)', heliTile: tile }; return (A[k] = laHeliLit(m, kind === 'one' || kind === 'hide', kind === 'one'));
+      const tile = kind === 'skin' ? 0.016 : kind === 'hide' ? 0.06 : 0; m.userData = { finish: 'heli', keepLook: true, lookWeather: 'none (kept clean)', heliTile: tile }; return (A[k] = laHeliLit(m, kind === 'one' || kind === 'hide', kind === 'one', kind === 'skin'));
     }
 // L: [mesh, its place in what they are joined to]; at: name -> what LA_HELI_ONE has
 // inside: in the cabin, where the metals too shine from its own lamps

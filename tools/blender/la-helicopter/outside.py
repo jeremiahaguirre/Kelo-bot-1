@@ -129,75 +129,66 @@ for s in (1, -1): armour(s)
 rim_y = curve((3.05, 2.95), (3.6, 3.12), (4.05, 3.36), (4.38, 3.62), (4.62, 3.735), (5.3, 3.80), (6.2, 3.86), (7.1, 3.90), (7.42, 3.84), (7.8, 3.40), (9, 3.12), (10.3, 2.87)); rim_z = curve((3.05, .02), (3.6, .15), (4.1, .23), (4.6, .33), (5.3, .40), (6.2, .42), (7.0, .40), (7.42, .33), (7.8, .22), (8.4, .18), (10.3, .02))
 neck = curve((3.05, .005), (4.2, .03), (5.0, .07), (6.5, .09), (7.3, .12), (7.8, .02), (10.3, .005))
 cw = [(lambda X: crown(X)-.12, curve((3.05, .05), (3.35, .42), (3.9, .72), (4.6, .84), (7, .84), (8.6, .62), (9.6, .36), (10.3, .12)), -.115),      # (one hollow sweep from the roof up to the neck, as drawn)
-      (lambda X: rim_y(X)-neck(X), lambda X: max(.01, rim_z(X)-.045), -.012), (rim_y, rim_z, .0), (lambda X: rim_y(X)+.045, zero, 0)]
+      (lambda X: rim_y(X)-neck(X), lambda X: max(.01, rim_z(X)-.045), -.012, .03), (rim_y, rim_z, .0, .03), (lambda X: rim_y(X)+.045, zero, 0)]
 C1 = Skin(cw, [3.05, 3.2, 3.4, 3.6, 3.8, 3.95, 4.1, 4.25, 4.4, 4.6, 4.9, 5.3, 5.8, 6.3, 6.8, 7.1, 7.3, 7.42, 7.6, 7.8, 8.3, 9, 9.6, 10.3], 2 if FAR else 5)
 AFT = [(3.28, 2.90), (3.45, 3.06), (4.70, 3.55), (5.35, 3.76), (7.3, 3.83), (7.5, 3.6), (7.5, 2.9)]
 C1.cut(AFT, m='sapphire', up=.016, g='aft', wall='sapphire', where=lambda P, t: t['k'] == 0)
 C1.cut([(3.84, 3.20), (3.98, 3.30), (4.32, 3.60), (4.17, 3.40)], m='dark', up=-.07, g='in', wall='carbon')
 C1.cut([(4.86, 3.12), (5.80, 3.60), (6.40, 3.69), (7.02, 3.64), (6.45, 3.575), (5.95, 3.515), (5.06, 3.12)], **{**GOLD, 'up': .034, 'g': 'swoosh'})
 C1.build(1); C1.build(-1)
-SEG = 14 if FAR else 28
-def shell(R_, m, side, hollow=False, closed=True):
-    """Flat facets over sections [(X, [(y, z)])], each quad in two."""
-    P = [[Vector((MAST-X, y, z)) for y, z in q] for X, q in R_]
-    for A, B in zip(P, P[1:]):
+SEG = 14 if FAR else 26
+def hull_(secs, m, side, inside=False, deg=50):
+    """A smooth hull over closed sections of one and the same count [[Vector]]; m: material, or by side (the sections' corners come three points each from soften)."""
+    F, M_ = [], []
+    for A, B in zip(secs, secs[1:]):
         c = (sum(A, Vector())+sum(B, Vector()))/(2*len(A)); n_ = len(A)
-        for i in range(n_ if closed else n_-1):
+        for i in range(n_):
             j = (i+1) % n_
             for t in ((A[i], A[j], B[j]), (A[i], B[j], B[i])):
                 n = (t[1]-t[0]).cross(t[2]-t[0])
                 if n.length < 1e-8: continue
-                n.normalize(); w = sum(t, Vector())/3-c; w.x *= .1; n = -n if n.dot(w) < 0 else n; raw('body', m(i) if callable(m) else m, [(list(t), [(-n if hollow else n)]*3)], side)
+                n.normalize(); w = sum(t, Vector())/3-c; w.x *= .1; n = -n if (n.dot(w) < 0) != inside else n; F.append((list(t), [n]*3)); M_.append(m(i//CORN) if callable(m) else m)
+    for f, k in zip(smooth(F, deg), M_): raw('body', k, [f], side)
+CORN = 2 if FAR else 4
 for s in (1, -1):
     # the shoulder that runs into the engine: slim beside the door, then the nacelle with its open mouth
-    tone = lambda i: 'sapphire' if i in (1, 2) else 'lacquer'
-    shell([(4.90, [(3.10, .60), (3.12, .66), (3.09, .70), (3.05, .70), (3.02, .60)]), (5.70, [(3.46, .42), (3.47, .56), (3.24, .69), (3.04, .69), (2.98, .40)]), (6.40, [(3.58, .42), (3.58, .62), (3.32, .74), (3.04, .74), (2.98, .40)])], tone, s)
-    OUTR = [(3.555, .46), (3.60, .66), (3.38, .955), (3.12, 1.00), (2.985, .87), (2.985, .46)]; cy, cz = 3.265, .735; INR = [(cy+(y-cy)*.84, cz+(z-cz)*.84) for y, z in OUTR]; DEEP = [(cy+(y-cy)*.70, cz+(z-cz)*.70) for y, z in OUTR]
-    lean = lambda y: (3.60-y)*.30      # (the mouth leans: its upper lip in front)
-    ring = lambda X, q, l=1: [Vector((MAST-X-lean(y)*l, y, z)) for y, z in q]
-    def quads(A, B, m, inward=False):
-        c = (sum(A, Vector())+sum(B, Vector()))/(2*len(A))
-        for i in range(len(A)):
-            j = (i+1) % len(A); n = (A[j]-A[i]).cross(B[i]-A[i]).normalized(); w = (A[i]+B[j])/2-c; w.x = 0
-            if (n.dot(w) < 0) != inward: n = -n
-            raw('body', m, [([A[i], A[j], B[j], B[i]], [n]*4)], s)
-    F0, F1 = ring(6.36, OUTR), ring(6.36, INR); G0 = ring(6.44, [(cy+(y-cy)*1.03, cz+(z-cz)*1.03) for y, z in OUTR])
-    for i in range(6): j = (i+1) % 6; raw('body', 'steelblue', [([F0[i], F0[j], F1[j], F1[i]], [Vector((1, 0, 0))]*4)], s)
-    quads(F0, G0, 'sapphire'); quads(F1, ring(6.74, DEEP, .3), 'dark', True)
+    tone = lambda i: 'sapphire' if i in (0, 1, 2) else 'lacquer'
+    sec = lambda X, o, r=.07, l=0: [Vector((MAST-X-(3.60-y)*.30*l, y, z)) for y, z in soften(o, r, CORN)]      # (the mouth leans: its upper lip in front)
+    hull_([sec(4.90, [(3.10, .60), (3.12, .66), (3.09, .70), (3.05, .70), (3.02, .60)], .02), sec(5.30, [(3.30, .51), (3.31, .62), (3.17, .695), (3.045, .695), (3.0, .50)], .05), sec(5.70, [(3.46, .42), (3.47, .56), (3.24, .69), (3.04, .69), (2.98, .40)]), sec(6.40, [(3.58, .42), (3.58, .62), (3.32, .74), (3.04, .74), (2.98, .40)])], tone, s)
+    OUTR = [(3.555, .46), (3.60, .66), (3.38, .955), (3.12, 1.00), (2.985, .87), (2.985, .46)]; cy, cz = 3.265, .735; big = lambda k: [(cy+(y-cy)*k, cz+(z-cz)*k) for y, z in OUTR]
+    # (the lip: a thick rolled edge, then the throat that narrows to the compressor)
+    hull_([sec(6.52, big(.86), .09, .9), sec(6.40, big(.875), .09, 1), sec(6.350, big(.915), .09, 1), sec(6.345, big(.955), .09, 1), sec(6.375, big(1.0), .09, 1), sec(6.46, big(1.03), .09, .9)], 'steelblue', s, deg=70)
+    hull_([sec(6.80, big(.70), .16, .1), sec(6.52, big(.86), .09, .9)], 'dark', s, True)
     N1 = [(3.63, .44), (3.655, .69), (3.38, .955), (3.10, 1.00), (2.985, .86), (2.985, .44)]; N2 = [(3.66, .36), (3.735, .73), (3.36, .93), (3.10, .96), (2.98, .80), (2.98, .40)]; N3 = [(3.36, .34), (3.40, .62), (3.24, .84), (3.08, .88), (2.96, .74), (2.96, .36)]
-    st = [[(MAST-v.x, 0) for v in ring(6.44, OUTR)]]
-    A = G0; B, C_, D = [[Vector((MAST-X, y, z)) for y, z in q] for X, q in ((7.0, N1), (7.78, N2), (7.98, N3))]
-    for U, V_ in ((A, B), (B, C_), (C_, D)):
-        c = (sum(U, Vector())+sum(V_, Vector()))/12
-        for i in range(6):
-            j = (i+1) % 6
-            for t in ((U[i], U[j], V_[j]), (U[i], V_[j], V_[i])):
-                n = (t[1]-t[0]).cross(t[2]-t[0]).normalized(); w = sum(t, Vector())/3-c; n = -n if n.dot(w) < 0 else n; raw('body', tone(i), [(list(t), [n]*3)], s)
-    raw('body', 'carbon', [(D, [Vector((-1, 0, 0))]*6)], s)
+    mix = lambda A, B, t, y=0: [(a[0]+(b[0]-a[0])*t+y, a[1]+(b[1]-a[1])*t) for a, b in zip(A, B)]
+    hull_([sec(6.46, big(1.03), .09, .9), sec(6.72, mix(big(1.03), N1, .55), .09, .4), sec(7.0, N1, .08), sec(7.4, mix(N1, N2, .5, -.008), .07), sec(7.74, N2, .055)], tone, s)
+    E_ = sec(7.98, N3, .055); hull_([sec(7.74, N2, .055), sec(7.775, mix(N2, N3, .06), .055), E_], tone, s, deg=40)
+    raw('body', 'carbon', [(E_, [Vector((-1, 0, 0))]*len(E_))], s)
 for s in both():
-    # the compressor's face in the mouth: a dark ring, blades, a gold spinner
+    # the compressor's face deep in the mouth: its casing, twisted blades one behind the other, a polished spinner
     with at(MAST-6.735, 3.265, .735):
-        lathe([(.225, -.02), (.225, .02), (.165, .03), (.165, -.02)], 'dark', 'x', 0, 0, 0, SEG, ring=True); lathe([(.17, -.012), (0, -.012)], 'dark', 'x', 0, 0, 0, SEG, cap=False)
+        lathe([(.235, -.06), (.235, .03), (.200, .045), (.194, -.06)], 'steel', 'x', 0, 0, 0, SEG, ring=True); lathe([(.20, -.055), (0, -.055)], 'dark', 'x', 0, 0, 0, SEG, cap=False)
         if not FAR:
+            for i in range(18):
+                with at(rx=i*20): loft([[(u*k+d, r, u*w) for u, d in ((-1, 0), (1, 0), (1, .005), (-1, .005))] for r, k, w in ((.045, .030, .007), (.12, .022, .018), (.194, .012, .031))], 'steel')
+        lathe([(0, .13), (.018, .118), (.040, .075), (.052, .02), (.054, -.03)], 'gold', 'x', 0, 0, 0, 16, cap=False)
+    # the turbine's round vent in the nacelle's flank: an arched hood that stands out, a rolled lip, blades deep in it
+    with at(MAST-7.38, 3.505, .835, ry=-5, rx=-42):
+        lathe([(.250, -.16), (.236, -.03), (.230, .070), (.222, .096), (.206, .106), (.190, .098), (.182, .078), (.176, .010)], 'sapphire', 'z', 0, 0, 0, SEG, cap=False); lathe([(.181, .084), (.186, .100), (.176, .088), (.174, .070)], 'gold', 'z', 0, 0, 0, SEG, cap=False); lathe([(.177, .012), (0, .008)], 'dark', 'z', 0, 0, 0, SEG, cap=False)
+        if not FAR:
+            lathe([(.118, .030), (.118, .046), (.108, .046), (.108, .030)], 'bronze', 'z', 0, 0, 0, 20, ring=True)
             for i in range(14):
-                with at(rx=i*360/14): loft([[(.0+u*.030*k, r, u*.030/k) for u in (-1, 1)]+[(.004+u*.030*k, r, u*.030/k) for u in (1, -1)] for r, k in ((.045, .7), (.168, 1.15))], 'steel')
-        lathe([(0, .10), (.022, .085), (.044, .045), (.052, .0)], 'gold', 'x', 0, 0, 0, 16, cap=False)
-    # the turbine's round vent in the nacelle's flank, under its arched hood
-    with at(MAST-7.38, 3.505, .835, ry=-5, rx=-45):
-        lathe([(.205, -.10), (.215, .035), (.195, .055), (.170, .040), (.165, -.03)], 'lacquer', 'z', 0, 0, 0, SEG, cap=False); lathe([(.198, .052), (.190, .062), (.170, .046)], 'gold', 'z', 0, 0, 0, SEG, cap=False); lathe([(.168, .0), (0, .0)], 'dark', 'z', 0, 0, 0, SEG, cap=False)
-        if not FAR:
-            lathe([(.120, .004), (.120, .016), (.108, .016), (.108, .004)], 'bronze', 'z', 0, 0, 0, 20, ring=True)
-            for i in range(12):
-                with at(rz=i*30): loft([[(r, u*w, .006+(u+1)*.010) for u in (-1, 1)]+[(r, u*w, .003+(u+1)*.010) for u in (1, -1)] for r, w in ((.045, .010), (.160, .026))], 'bronze')
-            lathe([(.052, .0), (.046, .030), (.020, .044), (0, .046)], 'gold', 'z', 0, 0, 0, 14, cap=False)
-    # the exhaust: a thick pipe that turns out and back, its rim, the hot inside, the cone in it
+                with at(rz=i*360/14): loft([[(r, u*w, .026+u*t+d) for u, d in ((-1, 0), (1, 0), (1, .004), (-1, .004))] for r, w, t in ((.045, .009, .010), (.174, .026, .014))], 'bronze')
+        lathe([(.054, .008), (.050, .044), (.026, .062), (0, .066)], 'gold', 'z', 0, 0, 0, 14, cap=False)
+    # the exhaust: a thick pipe that turns out and back, a gold collar, the nozzle that the heat has coloured (straw, violet, blue), petals and a cone in its throat
     a, b = Vector((MAST-7.86, 3.18, .57)), Vector((MAST-8.72, 3.165, .74)); d = (b-a).normalized()
     with at(*a, ry=math.degrees(math.atan2(-d.z, d.x)), rz=math.degrees(math.asin(d.y))):
-        L = (b-a).length; prof = [(.17, -.05), (.205, .12), (.215, .40), (.205, L-.16)]; lathe(prof, 'sapphire', 'x', 0, 0, 0, SEG, cap=False); lathe([(.205, L-.16), (.222, L-.155), (.222, L-.10), (.212, L-.09)], 'gold', 'x', 0, 0, 0, SEG, cap=False)
-        lathe([(.212, L-.09), (.200, L), (.186, L+.004), (.178, L-.02), (.165, L-.34)], 'bronze', 'x', 0, 0, 0, SEG, cap=False); lathe([(.166, L-.30), (0, L-.30)], 'dark', 'x', 0, 0, 0, SEG, cap=False); lathe([(.095, L-.30), (.085, L-.16), (.045, L-.04), (0, L-.0)], 'steel', 'x', 0, 0, 0, 16, cap=False)
+        L = (b-a).length; lathe([(.17, -.05), (.205, .12), (.217, .34), (.212, L-.27)], 'sapphire', 'x', 0, 0, 0, SEG, cap=False); lathe([(.210, L-.275), (.226, L-.268), (.228, L-.250), (.226, L-.232), (.212, L-.225)], 'gold', 'x', 0, 0, 0, SEG, cap=False)
+        for m, P in (('steel', [(.212, L-.226), (.2105, L-.185)]), ('heat1', [(.2105, L-.185), (.208, L-.130)]), ('heat2', [(.208, L-.130), (.205, L-.080)]), ('heat3', [(.205, L-.080), (.201, L-.020), (.196, L), (.188, L+.004), (.181, L-.008)])): lathe(P, m, 'x', 0, 0, 0, SEG, cap=False)
+        lathe([(.181, L-.010), (.176, L-.11), (.186, L-.11), (.190, L-.010)], 'heat2', 'x', 0, 0, 0, SEG, ring=True); lathe([(.177, L-.10), (.160, L-.42), (.170, L-.42), (.187, L-.10)], 'dark', 'x', 0, 0, 0, SEG, ring=True); lathe([(.162, L-.40), (0, L-.40)], 'dark', 'x', 0, 0, 0, SEG, cap=False); lathe([(.098, L-.40), (.092, L-.24), (.055, L-.10), (.012, L-.035), (0, L-.03)], 'heat1', 'x', 0, 0, 0, 16, cap=False)
         if not FAR:
-            for i in range(10):
-                with at(rx=i*36): box(L-.20, L-.17, .08, .170, -.006, .006, 'steel', 0)
+            for i in range(12):
+                with at(rx=i*30): loft([[(x, r, w) for r, w in ((.09, -.005), (.172, -.007), (.172, .007), (.09, .005))] for x in (L-.30, L-.21)], 'steel', b=0)
     # a small scoop on the roof before the fairing
     loft([[(MAST-X, y, z) for y, z in q] for X, q in ((3.42, ((3.045, .40), (3.02, .60), (2.93, .62), (2.93, .40))), (4.05, ((3.05, .50), (3.03, .60), (2.95, .62), (2.95, .50))))], 'carbon', b=0); box(MAST-3.425, MAST-3.412, 2.955, 3.02, .42, .585, 'dark', 0)
 # the shoulders behind the cabin: a faceted scoop each side

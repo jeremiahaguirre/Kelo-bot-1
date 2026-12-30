@@ -1,0 +1,11 @@
+(async()=>{const now0=performance.now(),pn=performance.now,rnd=Math.random;const out={};
+const cmpr=(p,q)=>{let n=0,sum=0,mx=0;for(let i=0;i<p.length;i+=4){const m=Math.max(Math.abs(p[i]-q[i]),Math.abs(p[i+1]-q[i+1]),Math.abs(p[i+2]-q[i+2]));sum+=m;if(m>12)n++;if(m>mx)mx=m;}return (n/p.length*400).toFixed(3)+' % over 12, mean '+(sum/p.length*4).toFixed(3)+', most '+mx;};
+const pix=()=>{if(typeof lookAOPass!=='undefined'&&lookAOPass)lookAOPass.lastViewMatrix.elements[0]=NaN;let u;for(let i=0;i<3;i++){__draw0=0;renderWorld();}const c=document.createElement('canvas');c.width=renderer.domElement.width;c.height=renderer.domElement.height;const x=c.getContext('2d');x.drawImage(renderer.domElement,0,0);return {d:x.getImageData(0,0,c.width,c.height).data,u:c.toDataURL('image/jpeg',0.85)};};
+__pictures(true);window.__nodraw=false;performance.now=()=>now0;Math.random=()=>0.5;keloGroup.visible=false;
+const views={town:[[384,40,-116],[17,0,-5],9],yard:[[384,14,-70],[392,1,-125],45],road:[[330,9,-60],[384,2,-110],45]};
+try{for(const k in views){const [e,t]=views[k];camera.position.set(...e);camera.fov=views[k][2];camera.updateProjectionMatrix();camera.lookAt(...t);camera.updateMatrixWorld();
+const set=()=>{for(let i=0;i<3;i++)chunkFrame(now0);};window.KELO_CHUNKS_OFF=false;set();const a=pix(),a2=pix();let on=0,parts=0;chunkMap.forEach(c=>{if(c.proxyOn&&c.inView&&c.inRange){on++;parts+=c.proxyParts;}});
+window.KELO_CHUNKS_OFF=true;set();const b=pix();const H=[];chunkMap.forEach(c=>{if(c.proxySources&&c.inView&&c.inRange)c.proxySources.filter((o,i)=>i%7===0).slice(0,8).forEach(o=>{if(H.length<40&&o.visible){o.visible=false;H.push(o);}});});const ctl=pix();H.forEach(o=>{o.visible=true;});window.KELO_CHUNKS_OFF=false;set();
+let left=0;if(typeof chunkTrim==='function'){chunkMap.forEach(c=>{if(!(c.proxyOn&&c.inView&&c.inRange)||left>=40)return;const L=c.proxySources.filter((o,i)=>i%7===0).slice(0,8);L.forEach(o=>{o.visible=false;});chunkTrim(c);L.forEach(o=>{o.visible=true;});left+=L.length;});set();}
+const d=pix();out[k]={joinedChunks:on,parts,again:cmpr(a.d,a2.d),joinedVsSingle:cmpr(a.d,b.d),controlHidden:H.length+' things: '+cmpr(b.d,ctl.d),left,afterLeaving:cmpr(a.d,d.d),pic:a.u};}}finally{performance.now=pn;Math.random=rnd;window.__nodraw=true;keloGroup.visible=true;}
+return out;})()

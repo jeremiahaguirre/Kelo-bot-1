@@ -27,6 +27,10 @@ const FLOORS = {
   carpet:     { surface: 'carpet', contrast: 1, rough: 1, shine: 0, relief: 1, wear: 0.2, stains: 0.05, air: 0.3 },
   carpettile: { surface: 'carpet', size: [0.5, 0.5], joint: 0.001, jointColour: 0x101010, own: true, tint: 0.06, contrast: 1, rough: 1, shine: 0, relief: 1, wear: 0.2, stains: 0.05, air: 0.3 },
   asphalt:    { color: 0x5a5a58, surface: 'asphalt', contrast: 1, rough: 0.92, shine: 0.1, relief: 0.8, wear: 0.5, stains: 0.45, cracks: 0.7, air: 1 },
+  cast:       { surface: 'castconcrete', contrast: 0.85, rough: 0.9, shine: 0.08, relief: 0.7, wear: 0.45, stains: 0.12, air: 1 },   // concrete cast in a form, no joints of its own: sills, plinths, kerbs, copings
+  castforms:  { color: 0xaaa599, surface: 'castconcrete', size: [2.4, 1.2], joint: 0.007, jointColour: 0x736f66, bevel: 0.006, own: true, tint: 0.06, contrast: 0.9, rough: 0.9, shine: 0.08, relief: 0.8, wear: 0.6, stains: 0.15, air: 1 },   // a wall cast behind form boards of 2.4 x 1.2 m
+  membrane:   { color: 0xbab7ae, surface: 'floorconcrete', size: [6, 1.83], joint: 0.02, jointColour: 0x9c9a92, bond: 0.37, tint: 0.035, contrast: 0.22, rough: 0.74, shine: 0.12, relief: 0.12, wear: 0.75, stains: 0.6, air: 1 },   // a light roofing membrane, sheets of 1.83 m, their laps welded
+  capsheet:   { color: 0x9e998e, surface: 'asphalt', size: [10, 0.92], joint: 0.02, jointColour: 0x5f5b54, bond: 0.37, own: true, tint: 0.07, contrast: 0.6, rough: 0.96, shine: 0.05, relief: 0.7, wear: 0.7, stains: 0.45, air: 1 },   // mineral-surfaced roofing in rolls of a metre
   gravel:     { surface: 'gravel', contrast: 0.9, rough: 0.96, shine: 0, relief: 1.2, wear: 0.4, stains: 0.2, air: 1 },
   soil:       { surface: 'soil', contrast: 1, rough: 0.97, shine: 0, relief: 0.45, wear: 0.5, stains: 0.35, air: 1 },   // dug earth: a road's bed, its ditches
   treadplate: { surface: 'treadplate', contrast: 0.8, rough: 0.5, shine: 0.25, relief: 0.9, wear: 0.5, stains: 0.35, air: 0.6 }, // lifts, ramps

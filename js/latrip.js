@@ -888,6 +888,7 @@ async function laInFrames(steps) {
 async function laSceneEnterFrames() {
       laViewWorld(null);
       if (laTrip.inLA) return laWorld;
+      if (typeof laKitsReady === 'function') await laKitsReady();   // (the roofs' and the land's models: they are built in, nothing pops in later)
       const t0 = performance.now(), steps = laBuildWorldSteps();
       let W = null;
       laTrip.building = true;

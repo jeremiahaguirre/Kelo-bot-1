@@ -1,4 +1,18 @@
-## START HERE: LA surfaces #6 (2026-12-30), branch fix/la-surfaces4 (fix/la-surfaces3 aca1c9bf6 + trial/update4c 238318227)
+## START HERE: LA surfaces #7 (2026-12-30), branch fix/la-surfaces5 (from fix/la-surfaces4 e5b6b31f4)
+**Done** (sheet 5's list)
+- **Walls** (js/look.js lookWeatherMaterial): render, stone, brick and concrete weather by a soft noise, no square patches and no straight streaks; boards keep theirs by the board. Home compared at 13 h (town, farm, house, north 1): brightness 91.6/92.5, 207.8/207.6, the other two the same. Stucco picture laid 1 x 6.
+- **Street kit**: `tools/blender/buildings/la_street_kit.py` -> la-kit/street.glb (294 KB), put out by `laPatioSet` in js/lapatio.js (`piece`, `pieces`, `shapes`, `done`): cash machine (keys where laAtm puts his hand), string lights' posts and bulbs, boulevard lamps, benches, bins, bicycle stands, bank columns, cornice, windows, towels, the arcade's crane machines, air hockey, rolling lanes. kb.finish has `smooth` and `uvs` now.
+- **Bank**: portico, dentils, tall bronze windows, panels of cast stone, steps he can stand on whole.
+- **Surf shop and beach**: real boards (laBoardUp) and tees on hangers from laGarmentStock, front in weathered cedar; parasols of the kit on the sand; sand less yellow-green.
+- **Planters**: `la_garden.py`, `la_garden_leaves.py` -> garden.glb (42 KB), la_garden_leaves.webp (154 KB): agave, lavender, dusty miller, pittosporum, one drawing (laGardenPlants, js/laland.js).
+- **Arcade** (`laArcadeRest`, js/lacoast.js): 90 cabinets with game pictures, carpet, light tubes, prizes. His aisles are kept clear (test).
+- **Rain**: palms throw only a dim shadow in it (shadowSoftness, js/realism.js); at home too.
+- `laSeenNear` (js/lacoast.js): small goods are drawn only from near.
+- **Trap found**: `matrix.toArray()` without a list, once, makes three.js's own toArray (every bone, every frame) some 0.4 ms a frame slower. Use `matrix.elements.slice()`.
+- `scripts/la-sheet.py` makes the sheet from two open la-live.cjs.
+**Still wrong / not mine**: the grey clouds with a dark core are the home's sky (js/realism.js buildRealisticClouds, updateCloudLight: undersides at 0.78 and shade colour over a bright sky): not touched.
+
+## LA surfaces #6 (2026-12-30), branch fix/la-surfaces4 (fix/la-surfaces3 aca1c9bf6 + trial/update4c 238318227)
 **Done**
 - **Join** 178b36848. The night photo's lamps: `nightSky` (js/realism.js) stays, the trial's envNightTop is gone. A palm that fades before the lens leaves the row drawn by distance too (`laSpread` watches the row's version). Not seen in play: that fading palm.
 - **Shade** (`LA_SHADE`, js/realism.js): added to the one hemisphere light by day in LA, so it costs nothing; none by night, none while he or the lens is in a room (fades over 1.7 s). Grey card, level, part of the full sun (`scripts/la-shade.cjs`, needs la-live): 13:00 winter 9/16/23 % -> 20/25/30 %; summer 9:03 7/14/21 -> 19/23/28 %, 13:00 0/9/13 -> 16/20/23 %. At 9:00 and 17:00 in winter the shade already had 60 to 90 % of the low sun. fix/la-studio2's `laBounceLit` adds the ground's light a second time on the lot's walls: at that join take it out or set its LA_BOUNCE_GROUND to 0, then look.

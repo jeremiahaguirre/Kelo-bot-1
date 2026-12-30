@@ -1851,6 +1851,7 @@ async function walkThere(spot, what, still = () => true) {
         state.targetPos = { ...goal };
         if ((await waitForArrival(Math.max(60000, 30000 + far * 1000))) !== false) return true;
         if (!still()) return false;
+        if (waitForArrival.need) break;   // (thirst, hunger or his bed comes first)
       }
       state.targetPos = { x: state.botPos.x, z: state.botPos.z };
       state.microPose = 'normal';

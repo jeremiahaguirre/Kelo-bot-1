@@ -194,7 +194,8 @@ async function woodToolWork(ctx, title, speech, kind, ms, target) {
       try {
         await woodToolTake(ctx, t, hands);
         await woodToolWalk(ctx, t, work, look);
-        if (typeof routerLean === 'function') routerLean(t.userData.mid);
+        // (upright at the saw: bent over the board his chin was 3.8 cm in its handle)
+        if (name !== 'saw' && typeof routerLean === 'function') routerLean(t.userData.mid);
         working = true;
         const p0 = { x: indoorTrip.pos.x, z: indoorTrip.pos.z };
         let shift = 0, tt = 0, k = 0;

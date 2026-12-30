@@ -63,3 +63,10 @@ Height: the sheet says 415 m, the tower is 35 m. Make the height one number, try
 The helipad carries the helicopter of drawing A-402 (BUG-726, `.claude/plans/la-helicopter.md`): 15.3 m rotor, 15.9 m long; the pad and the roof's stair are built for it.
 
 Not tied to update 4. Going live only on his own yes.
+
+## The height, decided by Jeremiah 2026-12-30 on the heights sheet
+"The tower should be the same height but just remove floors below the penthouse to remain the same height with the penthouse"
+- Tower B's TOTAL height, penthouse included, stays what it is today (today's roof edge of the old penthouse, measured in the game). The new penthouse is two storeys high, so whole floors under it go away until the new roof edge lies where the old one did. The helipad on its drum stands over the roof, as drawn.
+- Whole floors only: the facade's rhythm, the lobby, the sky bridge B to D and the lift stay right; the lift's ride gets shorter by itself.
+- 90, 200 and 415 m are void, "LA_TOWER_B.h stays 35 m" too: the number becomes what is left under the penthouse.
+- Told to him: Tower A is taller and stands 8.4 m from the pool to the west. Look which way the pool, salon and terraces see the most sky and sea at this height (the drawing may be turned or mirrored on the lot, nothing of it left out); show both ways in one picture if turning helps, else build west.

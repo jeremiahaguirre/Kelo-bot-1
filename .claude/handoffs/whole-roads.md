@@ -1,3 +1,12 @@
+# NEXT after Driving #75 (messages of the coordinator, read only after READY 7f00e8d2; NOTHING of this is begun)
+1. BUG-700: practising with the mixer (seed 23, farm save, day 200) he drives into the concrete plant at (190.8,-82.9), between wall and bunkers, and stays ("Parking the concrete mixer truck at its bay", second 4660 to 5244).
+   Live the same? What is in his way? The dump truck, tanker and loader out of the plant's yard too. His day: .claude/handoffs/fresh-eyes5b/finds.md on fix/fresh-eyes5.
+2. farmland:lane does not end (from trial adfa68c81 on, and at c8ab47493 of this branch): "reaching the lane" 470 to 590 s, the grader before the shut farm gate at (313,-24); true in 1732 s at join #9. Join #12 (session_014qc4kLFKhs7ARKHfQQpifE) looks for the cause.
+   NOT played by #75, on no code. Cause not known.
+3. fix/cab-skins3 1804c3d69 and the newest trial are NOT merged here (only ad1ac1e1); after the join the closing checks once more.
+4. Tractor with plough from the farm to (100,-22), turned back at (299,-21) on trial aa25147: here it gets there, twice (round:farm tractor with plough 291 s, round:tractor and plough 134 s, both 0.5 u off, last js). tow.cjs itself NOT played.
+5. fix/smooth-play goes in after this branch and touches the searches under pathOffGridLeg; here drvWideLeg, drvWideSame and DRV_AHEAD_ASKS (24) changed too: look at both.
+
 # Driving #75, branch fix/whole-roads2 (from fix/whole-roads d0fa90a0, fix/cab-skins3 merged). No PR, no AI lines
 Plays: LA on, seed 7, graphics High (LEVEL=high: 212 boulders; the test default Low has 43). Tools new in fix-whole-roads/: one.sh, cmp.sh, xj.sh, px.sh, sh.py, mw.js, lane.js, lw.js, west.json, drain.json.
 ## 1. Fences and boulders
@@ -25,7 +34,7 @@ Plays: LA on, seed 7, graphics High (LEVEL=high: 212 boulders; the test default 
 - The drill, disc, sprayer, tedder and rake do not fit through the farm's gate: "there false" is right, as on live.
 - `farmBoard(excavator)` put beside the gate by a script: false the first time, true the second; on live true at once. Not looked into (boarding, Cab skins #6).
 - The grain truck brushes a tree's leaves at (-42,-12), 0.8 s: leaves give way (js/solid.js).
-- fix/cab-skins3 has gone on (1804c3d2, READY); here is ad1ac1e1 and its tests/climb-check.test.js. Its newer part holds BUG-696's unfinished work: the join takes it.
+- fix/cab-skins3 has gone on (1804c3d69, READY); here is ad1ac1e1 and its tests/climb-check.test.js. Its newer part holds BUG-696's unfinished work: the join takes it.
 ## 7. Closing (js as in the last code commit, High graphics, LA on, seed 7)
 - 87 plays of the final set (rounds, drives, hauls, 8 refuellings, all farm rounds, trips to anywhere, hay chain of six, west.json, drain.json): 79 true. The other 8: drill, disc, sprayer (two entries each), tedder and rake, "there
   false": too wide for the farm's gate, he says so; the five of `round:farm` all home again. The excavator, bulldozer, paver, low-loader and the farm entries from the tiller on were played on the last js; the first ones (cars, bicycles, mixer, grader, nine farm rounds)
@@ -34,7 +43,7 @@ Plays: LA on, seed 7, graphics High (LEVEL=high: 212 boulders; the test default 
 - farmland:drain whole: true, 5532 s, vehicles 0.07 s (a field's soil sheet; 8.6 before), no stones.
 - Live beside it, played: big tractor round false there (1230 s; ours 386, true), low-loader round false (ours true, 436 s, its way home 339), combine round 406 (425), trips tractor 353 (323), big tractor 1273 (632), combine 409, 100 u short (577, all the way).
   NOT every entry was played beside live. Slower than 30 %: only the combine's trip, that now goes to the place.
-- Affected tests (--base d0fa90a0) 640 files: one failed, tests/climb-check.test.js, stale on ad1ac1e1, taken from 1804c3d2, passes; 49 of 49 again after the last js commit. Full npm test NOT run. bundle-load, guard-names good; build:site, build:web good (web before the last js commit);
+- Affected tests (--base d0fa90a0) 640 files: one failed, tests/climb-check.test.js, stale on ad1ac1e1, taken from 1804c3d69, passes; 49 of 49 again after the last js commit. Full npm test NOT run. bundle-load, guard-names good; build:site, build:web good (web before the last js commit);
   smoke 172 real models, 0 page errors, 0 local 4xx; live's three saves open, nothing lost (dump truck, excavator, grader in update4c's bays, as before).
 ## Traps
 - tj.cjs goes on from an old results.json: delete the folder first. A comment set into a line of code swallows its rest: node --check before the build.

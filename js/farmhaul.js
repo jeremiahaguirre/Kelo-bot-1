@@ -97,7 +97,8 @@ function farmHaulFree(P, s, rev, look = FARM_HAUL_LOOK) {
       vsVehiclesNear(cx, cz, r, new Set(FARM_HAUL_IDS), near); vsPeopleNear(cx, cz, r, near);
       if (!near.length) return { free: look, by: null };
       const was = vsTouches(farmHaulBody(P, s, rev), near, 0.15);
-      for (let d = 1; d <= look; d++) for (const [w, q] of vsTouches(farmHaulBody(P, s + d, rev), near, 0.15)) if (q > (was.get(w) || 0) + 1e-5) return { free: d - 1, by: w };   // (out of what it stands in it may go)
+      const end = farmHaulLen(P) + 0.5;
+      for (let d = 1; d <= look; d++) for (const [w, q] of vsTouches(farmHaulBody(P, s + d, rev), near, 0.15)) if (!(w.living && s + d > end) && q > (was.get(w) || 0) + 1e-5) return { free: d - 1, by: w };   // (out of what it stands in it may go; nor does it wait for a cow behind the pen's fence, past where it stops)
       return { free: look, by: null };
     }
 // The rigs that are there now (the one on its way, one left out on the road), for the last check and the planners of the others
@@ -301,7 +302,7 @@ function farmHaulCarry(T) {
       farmHaulV.aboard.forEach((s, i) => {
         farmHaulSlot(T, i, farmHaulSlotP); const o = (i & 1 ? 0.42 : -0.42) * FARM_U, k = s.in == null ? 1 : s.in, x = farmHaulSlotP.x + n * o, z = farmHaulSlotP.z + c * o;
         if (k < 1) { s.berth = { x, z, h, y: fl }; return; }
-        s.x = x; s.z = z; s.h = h; s.deck = fl;
+        s.x = x; s.z = z; s.h = h; s.deck = fl - Math.hypot(x - T.h.x, z - T.h.z) * Math.sin(farmHaulV.trailer ? farmHaulV.trailer.rotation.z : 0);   // (on the floor as it lies: up the farm's ramp she stood through it, BUG-697)
       });
     }
 // The rear gate swings in 2.5 s (on the game's frames, or its slow timer in a hidden tab: keloTween)

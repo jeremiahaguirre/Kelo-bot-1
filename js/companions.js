@@ -1438,10 +1438,14 @@ function onCompanionVisitorEvent(kind, visitor, text) {
 // Lying on its rug or parked by his bed it stays where it is while he sleeps or stands about; as he comes walking by it gets up and makes
 // way, and goes back when he is past. (Its rug lies in the only way out from beside his bed: it slept there at night and in the rain, and
 // he was shut in for good, BUG-512)
-function companionMakesWay(c) { return Boolean(state.isWalking) && !state.riding && Math.hypot(state.botPos.x - c.pos.x, state.botPos.z - c.pos.z) < 3; }
+function companionMakesWay(c) { return companionInWay(c) || Boolean(state.isWalking) && !state.riding && Math.hypot(state.botPos.x - c.pos.x, state.botPos.z - c.pos.z) < 3; }
+// Lying or sitting where something on wheels is coming: it gets up and goes to the side as well (BUG-710: asleep in the road the mixer went over it)
+const _companionWay = { x: 0, z: 0 };
+function companionInWay(c) { if (!state.riding) return false; _companionWay.x = _companionWay.z = 0; companionFromVehicles(c, _companionWay); return Math.hypot(_companionWay.x, _companionWay.z) > 0.05; }
 
 // Where to meanwhile: straight off from him, not back to its place while he is still going by (it ran a ring and came back under his feet)
 function companionStandClear(c, goal) {
+      if (companionInWay(c)) { const w = _companionWay, l = Math.hypot(w.x, w.z); goal.x = c.pos.x + w.x / l * 2; goal.z = c.pos.z + w.z / l * 2; return; }
       const dx = c.pos.x - state.botPos.x, dz = c.pos.z - state.botPos.z, d = Math.hypot(dx, dz) || 1, go = d < 1.9 ? 1.2 : 0;
       goal.x = c.pos.x + dx / d * go; goal.z = c.pos.z + dz / d * go;
     }

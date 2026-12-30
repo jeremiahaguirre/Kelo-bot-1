@@ -12,14 +12,16 @@ Small points still open: boom man's forearms, torn curtain edge, lighter squares
 ## Measured by LA studio #4
 | what | result |
 |---|---|
-| palms to what he holds, backlot | cup, glass, watch, keys, can, pencil 1.5 to 1.6 cm; coffee pot 2.2, milk jug 2.5; wrench at the coach's wheel 7.0 with the shorter wrench (made 6 cm longer since, NOT measured again); vault wheel 1.5 and 6.4 (was 8 and 13) |
-| whole shoots | Midnight on Sunset to the wrap: 3 takes, 620 of 620, film, nothing left; Dust and Daylight seen to the payment line (450), the check's last line missing; Coffee House Crowd seen into take 3 only |
-| Museum, real mouse and finger (museum.cjs) | posters 1 to 6 by mouse and finger, 7 and 8 (right wall) by finger after the cure; films of the floor below from the viewer on phone size: vault, palace. NOT seen by a click: Okanagan Horizon; 7 and 8 by mouse. Three films without replay data (older save) play |
+| palms to what he holds, backlot | cup, glass, watch, keys, can, pencil 1.5 to 1.6 cm; coffee pot 2.2, milk jug 2.5; wrench at the coach's wheel 6.8; vault wheel 1.5 and 6.4 (was 8 and 13) |
+| whole shoots | all three to the wrap: 3 takes, still, film in the Museum, full pay (220, 450, 620), nothing left |
+| Museum, real mouse and finger (museum.cjs) | the 8 posters on the walls and the 3 films of the floor below, all eleven to their end, by mouse and by finger; three of them without replay data (older save); 0 page errors (exceptions: vault and palace by finger only) |
+| frame, fronts and rooms against the plain ones, one page in turns (perf-lot.cjs, JS) | High 0.0 % (noise 0.4), Low +2.1 % = 0.18 ms (noise 0.3); draws 520 -> 520, 216 -> 208. Triangles on a graphics card not measured |
 | his day in the rooms (jobday.js) | audition walked from the notice to the audition room, the run was cut before the reading; costume and blush on, wiped off begun; 0 page errors |
 | live's save (origin/main) | loads, money right, a shoot on Stage 2 pays 260, 0 page errors |
-| night and Low in pictures | night: all three fronts; Low: the coffee house only |
+| night and Low in pictures | night on High: all three fronts, costume; Low by day: all three; casting on Low by night: the far end of the lobby is dim (one room light for 48 m, as before) |
 | both builds, smoke | 174 models, 0 errors |
-NOT done: frame time with the fronts and rooms (perf-in.cjs), the rooms by night and on Low, a real graphics card, the walk from the station with the fronts changing (rule: fetched within 420 u, put in beyond 150 u or outside the picture).
+Affected tests against 86f4ac189: 639 of 639 files (on 637e9703; after it only the small things' rule, the wrench and its numbers changed: 113 tests of 7 files again).
+NOT done: a real graphics card, the walk from the station with the fronts changing (rule: fetched within 420 u, put in beyond 150 u or outside the picture).
 
 ## The street and the rooms (js/lastudiolot.js)
 - LA_SETS entries with out: true stand in laStreetStage's frame, 17.5 u before the wall, with the same three marks as Stage 2: hand, via, block, the Museum clip and the test need nothing else. fill: the film lamp beside the sun. New: pour.crank (a wrench on a wheel), moves.blink (the marquee).

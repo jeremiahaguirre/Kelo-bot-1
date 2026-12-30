@@ -2,6 +2,38 @@
 
 Brief: `git show origin/main:.claude/plans/la-penthouse.md` (its last part: the height). Sizes: `.claude/plans/la-penthouse-sizes.md`. Drawing: `docs/design/la/la-penthouse-A401.jpg` on design/map-plan.
 
+## State after LA penthouse #6 (2026-12-30): sheet 2 shown; NOT live. NEXT: REAL TEXTURES AND REALISM
+**Jeremiah on sheet 2 (told by the coordinator): "No better texture and realism please".** This goes before everything else. ONE ROOM FIRST: the great room (salon, chimney, piano, dining table, library wall, spiral stair), until it looks like a photograph; he sees it before the next room is done.
+1. **Real materials:** photo-scanned CC0 sets (Poly Haven: api.polyhaven.com, dl.polyhaven.org; ambientCG: ambientcg.com): colour, normal AND roughness, real scale, grain the right way, no visible repeat: oak herringbone, walnut, creased leather, linen or boucle, wool rug with pile, honed and polished marble, plaster, brass, blackened steel, books. Source and licence into assets/LICENSES.md.
+2. **Light baked in Blender** (Cycles, bounces): one soft-shadow and bounce map per room on a second UV set; the game's sun and lamps stay live on top; right by day and in the evening.
+3. **Shapes in Blender:** no knife edges, cushions that sag, seams, folds, a real armchair, chair, piano, lamp; books of different height and lean; traces of use.
+4. **Reflections:** a baked surroundings picture of the room for marble, lacquer, glass, metal, a slight sheen on the oak.
+Speed: nowhere slower; pictures compressed, loaded only near or when owned; report the megabytes. Then two large pictures of the great room by day and one at 20:00, each before and after, beside the drawing; sha to the coordinator. Write the METHOD down here in a short section: station, studio, dealership and the other LA rooms will follow it. None of this is begun.
+
+### What to know for it (read in the code)
+- `slim.mjs` (run by `out()` in plib.py) THROWS AWAY all texture coordinates but the pictures'; the game lays surfaces out itself by `laTileUVs` along the biggest axis of the normal (js/lapenthouserooms.js laPhNode), and laPhNode merges the painted parts. A second UV set for baked light has to be let through both, and through the static merge of LA (roof concrete and plaster ended up in unnamed merged groups).
+- `laTileUVs` draws streaks on slopes near 45 degrees when corners are shared: give each face its own corners (`crisp` in main.py).
+- The light indoors is added in the shader, `laPhWarm` (js/lapenthouselook.js): daylight from the glass, what floor and walls give back (new, constant 0.36, 0.30 more on ceilings), ceiling light after dark, fires. The baked map should take the place of these even terms, not come on top.
+- Mirrors and glass show the game's sky picture only.
+
+### Done by #6
+- **Sheet 2:** `la-penthouse/sheet-2.jpg` (`sheet2.py`, pictures by rooms.py and views.py in $TMPDIR/s3, the drawing as $TMPDIR/A401.jpg).
+- **Seen in the pictures and cured:** light through the seams of ceilings and core walls (`solid` in plib.py: boxes that touch become one body on a common grid; use it instead of slabs side by side); a leftover light of the old loft without a lamp (white spot at the library's edge); his own lamp down from 30 to 8; throws torn into the duvets; folded clothes, popcorn machine, globe, stair landing (oak); guest baths' marble; helipad broom-finished with worn paint (`laPhBroom`); window bars blue-grey (dark still on the side in the shade).
+- **From the street** (`far.glb`, made by `node tools/blender/penthouse/far.mjs`, 20 s, AFTER EVERY REBUILD of another model, a test holds it): only the faces that show from the ground, 43,020 -> 15,743, small things throw no shadow, used when the lens is 12 m or more under the floor (4 u before). Plaza, street, beach, day and night looked the same before and after (the pictures before zinc and pad changed). FRAME TIME NOT MEASURED.
+- **Chat:** `chatPenthouseAsk` (js/conversation.js), `laPhWish`, also for the pad. Tested (tests/chat-intent.test.js), NOT played.
+- **Lift:** his body vanished as the lens passed the floor; cured by cfd56f2f of fix/la-days4, cherry-picked. NOT seen in a picture since.
+- **Played:** buying (`buy.js`): wallet 1600 -> 100, diary, no button, 0 jumps but the check's own setting down. Up to the pad at 11:00 (`way.js`): hand 1.7 to 3.5 cm from the rails at its nearest, no jump on the way up.
+- **Points moved:** guest bed, telescope and switchboard nodes nearer (js/lapenthouseuse.js); hands there NOT measured again.
+- **Run:** affected tests against 7ef0a4d5: 42 files passed on 6b7e3f17 (before the lift's cherry-pick; after it la-rooms 10 of 10). build:site yes; build:web, smoke NOT run by #6.
+
+### Open after the realism, in this order
+1. **Lens walled in** about a second at the drum's door (P 21.3, 13.9) and the core's door upstairs (P 21.6, 14.7), both on the way down, the second also once going up (seen by LA helicopter #3): Follow must show him through both, no jump. Played by #6 (`play-check --sight --from 60 --game 330 --do` way.js, before any cure): head hidden 5.7 of 268 s in all; the two long spells: 0.9 s going up (105.6 s, core door), 1.1 s going down (277.8 s); by the penthouse's own merged walls (la-ph-near); no jump of the lens. Not cured.
+2. Whole visit (`whole.js`: put the first 13 lines of outside.js before it, then `window.__round=2; window.__ask='Play the piano in your penthouse!';`; round 2 = pad by day, otherwise sunset by the hour), night in the new bed (`visit.js`), films, pool's light at night, ladder, he swims upright.
+3. Frame times: `cost.cjs` against a build of 7ef0a4d5 and of aca1c9bf (that page never got into the city: not looked into), street, plaza, rooms, pad, Low, Medium, High.
+4. Old saves, ways to the lobby, loading size (about 10.5 MB of models, loaded for everybody).
+5. Room list BUG-728: waits for the sha from the coordinator (LA surfaces #6 joins the visit code).
+- The lime patch on the hill behind the shops is `la-ground` (LA-local x 240 to 277, z -262 to -267), not ours; handed to LA surfaces.
+
 ## State after LA penthouse #5 (2026-12-30): way up, both floors, under the pad and the uses are BUILT; NOT live; no sheet 2 yet
 - **Way up** (js/lapenthouseway.js, way.py): `laPhWayUp`, `laPhWayRails`, doors on hinges, floors shown by where he is, hands on rails and levers by where he is. Played up and down at 15:00: 0 jumps, hand 1 to 4 cm from the rails at its nearest. `ph.padWay()` for the helicopter (LA helicopter #2, session_014qc4kGzHzAvP5Npmv3bcYy, waits for word if points change: none did since 30ab711d, only the half landing's two points moved 8 cm north).
 - **Rooms:** upper.py (gallery, library corner, media room, 2 guest suites with baths, master, dressing, bath, lounge), main.py (lobby, bar, family lounge, spa room, study, scullery, wine hall, washroom; shades and bronzes in the great room), roof.py (plant bay, ribs, shaded deck). Shared furniture: furn.py (`floor(part, y)`, `@stands`). `laPhPaint2` colours are as written; the older ones come out darker (left so: sheet 1).

@@ -1,3 +1,32 @@
+# Hands and mind #16 (2026-12-30), on fix/hands-mind12 (from #15's 121e34eb). READ FIRST; #15's to #1's handoffs follow below. READY 1: 9f2b0456
+
+STOPPED at the context limit. Point 1 (fencing) done, of point 2 the squash and the beans. Points 3 and 4 NOT begun.
+
+## 1. Fencing, cured (js/farmfence.js farmPostWork)
+| what | cause | now |
+|---|---|---|
+| driver beside the post, fists 12 cm off | its grips had to be 1.7 m up, he reaches 1.49; its tube was thinner than the post | the same gas driver with the long handles sold for tall posts (tools/blender/items/models/post-driver.py: 1.10 m, grips 35 cm below the tube's mouth, tube for a 12.5 cm post). Its name is the same: old saves need nothing. Over the STANDING post, held at the lower grips: 2 to 3 cm, 6 to 9 for a moment as his hands slide |
+| tube in his face as he lifts it (found by --tools, not by eye) | he stood as near as he works | half a step back while he lifts, by farmStepIn; at a low post his hands are higher on the grips (0 % of looks, 2.5 cm at the most; was 10.5 in 16 %) |
+| lying post not held | it lay in the ground, and he did not get down to it | it lies on the grass, js/kelo-clips.js workFloor (a deeper bend, for anything on the ground) |
+| arms crossed at the wire | the wrong hand had it | the hand on the wire's side holds its end, the other lies flat on the post |
+The engine of the model was towards his face when he carried it: turned round. A post: 58.1 s (before 58.0), pasture 44.4.
+Left: driver to 4.9 cm in his leg for 4 % of the looks at the pasture.
+
+## 2. Squash and beans, cured (js/farm2year.js farmPickBed)
+Crate 19, 20 cm into his hand: now 1, 2 (he turns to it first). Open hand 35 %: now 1 to 2 %. 903.6 s (before 896.8), 806.3 (800.0).
+
+## 3. Gates on 9f2b0456
+Affected against d6c475dd: 138 of 138 files. build:site, build:web, smoke (174 models, 0 page errors, 0 missing). Live's six saves (origin/main d2d2177b; "dd79b23dd" could not be fetched by its short name): 0 page errors, farms differ: nothing. Both fences played, three posts each. Pushed.
+On EARLIER code of this branch, not again on the last: the whole farm fence to its end (from a fifth on; true, 8346 s of game, 0 misses of his hands, but the face, cured since); frame time against d6c475dd, High town -2.6 % (+/- 1.7), farm -2.4 (1.7); Low town +1.9 (1.4), farm +3.4 (2.4), and with the two builds the other way round old against new town -0.3 (0.8), farm -1.5 (2.2): no cost that can be told from the order, 2 % on Low at the farm not ruled out. NOT run: full npm test.
+
+## 4. OPEN, in this order
+1. Orchard ladder in his leg (5.8 cm, 51 to 69 % of looks as he walks): seen why. It is carried upright on edge straight before him (js/longtools.js keloLongPose, bar, "board"), his knee swings past its near rail: further out cannot help, it has to go to his side, or level under his arm as a surfboard (userData.underArm); js/farmpick.js farmPickSetUp swings it up from wherever he has it.
+2. Boots (js/farmhouselife.js farmLifeBootsTo): only the pose strap_low, no reach at all: his hands need the boot's rim, and the boot has to go from tray to foot with them. Loppers (farm2Lop): hands 34 cm ahead, the end 23 cm from a limb: asks no limb. Shovel (dig).
+3. Points 3 and 4 of the brief: the sweep, #12's 117 again, sheet 13. For the sheet, before beside now: fencing is the plainest.
+Probe: scenes/fence-post.xj.js (f:1 farm, f:2 pasture; QUIET=1: only the posts' times). Blender needs python3-numpy (apt). A copy of the repository built elsewhere lets a long play run on while you go on: check that it really holds the new code (grep), once it did not and two runs said the same. --tools' IN HIS BODY before you believe pictures.
+
+---
+
 # Hands and mind #15 (2026-12-30), on fix/hands-mind11 (from #14's 37ec178). READ FIRST; #14's to #1's handoffs follow below. READY 1: 6badbfe5 (with Join #18). READY 2: 121e34eb
 
 STOPPED at the context limit. Points 1 and 2 done but for the shovel in his leg; BUG-760 done; the sweep: 104 jobs of the farm and building part played, LA, cooking, pastimes and #12's 117 again NOT.

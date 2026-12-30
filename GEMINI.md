@@ -308,6 +308,7 @@ Audit (get_session usage, 2026-12-15): almost all cost is cache reads, the whole
 ## 5. Current status
 
 - 2026-12-28 UPDATE 4: Jeremiah approved the look of the rock drill and the quarry shift and of the new blast dust ("Yes" to both; not going live).
+- 2026-12-31 02:35 UTC fix/la-days4 c63275b0a READY 2 (sellers, food stands, chat requests), joins trial/update4c with the other three. BUG-755 (LA's crude people) brought forward on fix/la-people, not for update 4.
 - 2026-12-31 02:25 UTC trial/update4c tested d5282188a (Join #18 handed over, six branches): LA 7.4 to 20.2 % quicker than live in all 20 measurements. Join #19 STARTED: daily-life3 4c3d49fa + driving-last6 76d3305 + hands-mind11 121e34ebc in one round, then home frame times.
 - 2026-12-31 02:15 UTC JEREMIAH on hands sheet 12 (nine pictures): "Yes, they all look right" (the look; update 4 still needs his own yes).
 - 2026-12-31 02:05 UTC fix/hands-mind11 121e34ebc READY 2, joins trial/update4c with daily-life3 4c3d49fa and driving-last6 76d3305 in one round. Hands #16 STARTED (fix/hands-mind12): fencing (BUG-764) holds up update 4.

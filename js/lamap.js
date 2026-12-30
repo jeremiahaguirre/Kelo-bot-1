@@ -276,7 +276,7 @@ function laPaintWall(mat, low) {
       mat.color.copy(own); u.laTile = LA_PBR.stucco[1];
       if (low) { mat.map = mat.normalMap = mat.roughnessMap = mat.bumpMap = null; delete u.finish; finishMaterial(mat, 'plaster'); return; }
       mat.map = laPbrPicture(LA_PBR.stucco[0], 'diff', true, mat); mat.normalMap = laPbrPicture(LA_PBR.stucco[0], 'nor_gl', false, mat); mat.bumpMap = mat.roughnessMap = null;
-      mat.color.setRGB(own.r / LA_STUCCO_MEAN[0], own.g / LA_STUCCO_MEAN[1], own.b / LA_STUCCO_MEAN[2]); mat.normalScale.setScalar(LA_PBR_COLOUR.stucco.relief); mat.roughness = Math.max(0.9, mat.roughness); u.finish = 'plaster'; u.lookCC0 = LA_PBR.stucco[0];
+      mat.color.setRGB(own.r / LA_STUCCO_MEAN[0], own.g / LA_STUCCO_MEAN[1], own.b / LA_STUCCO_MEAN[2]); mat.normalScale.setScalar(LA_PBR_COLOUR.stucco.relief); mat.roughness = 0.92; mat.metalness = 0; u.finish = 'plaster'; u.lookCC0 = LA_PBR.stucco[0];
       if (typeof lookWeatherMaterial === 'function') lookWeatherMaterial(mat, 'plaster');
       mat.needsUpdate = true;
     }
@@ -372,7 +372,7 @@ function* laDressAllSteps(W) {
             // (small things keep the drawn finish but not the walls' grime: look.js skips a material already marked)
             if (!building && m.metalness < 0.5) m.userData.lookWeather = 'none (not a wall)';
             // (small things are painted and smooth: signs, bulbs, chairs and awnings had a wall's plaster)
-            if (!building && key === 'plaster') { m.userData.finish = 'paint'; return; }
+            if (!building && key === 'plaster') { m.userData.finish = 'paint'; m.roughness = m.roughness < 0.7 ? 0.55 : 0.85; m.metalness = 0; return; }   // (gloss or matt and no more: what is of one look is drawn in one go, js/twins.js)
             if (key === 'plaster') laPaintWall(m, !graphics().normalDetail); else finishMaterial(m, key, { seed: seed++ });
           }
           if (m.userData.laPaint && o.geometry) { laWallUVs(o); return; }

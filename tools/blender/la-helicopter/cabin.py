@@ -124,7 +124,7 @@ def chair(Xc, zc, face, back=None, k=1):
     if back:
         with on(empty(back, (x(Xc)-.20*face, FLOOR+.37, zc), ry=0 if face > 0 else math.pi, rz=math.radians(13))): b()
 HIS = (6.25, -.67)
-chair(4.02, .67, -1); chair(4.02, -.67, -1); chair(6.25, .67, 1); chair(*HIS, 1, 'chair_back')
+chair(4.15, .67, -1); chair(4.15, -.67, -1); chair(6.25, .67, 1); chair(*HIS, 1, 'chair_back')
 # his belt: shut it lies over his lap; open its two halves lie on the seat's sides
 with on(empty('belt', (x(HIS[0]), FLOOR+.44, HIS[1]))):
     P = [(-.10, -.03, -.245), (.06, .06, -.225), (.155, .135, -.175), (.205, .180, -.10), (.22, .192, 0), (.205, .180, .10), (.155, .135, .175), (.06, .06, .225), (-.10, -.03, .245)]; R = []

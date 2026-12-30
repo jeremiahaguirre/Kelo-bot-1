@@ -55,6 +55,7 @@ describe('Kelo fits (1.62 m tall, 0.64 m across his arms)', () => {
     assert.ok(worst > 0.2, `${worst.toFixed(2)} m from his middle`);
   });
   it('the treads: four steps of at most 0.26 m', () => { const y = S.way.map(q => q[1]); for (let i = 1; i < y.length; i++) assert.ok(y[i] - y[i - 1] <= 0.26, `${y}`); near(y[y.length - 1], S.floor, 1e-6, 'floor'); });
+  it('the front chairs stand clear of the wall behind them, headrests too', () => { const b = box(M.cabin, p => p.part === 'cabin' && p.mat === 'quilt' ), w = 6 - 3.55; let x = -9; M.cabin.parts.filter(p => p.part === 'cabin' && p.mat === 'leather').forEach(p => { for (let i = 0; i < p.P.length; i += 3) if (p.P[i] < 2.6) x = Math.max(x, p.P[i]); }); assert.ok(b && x < w, `${x} against ${w}`); });
   it('his chair is where he sits down: the cushion under him, 0.70 m wide', () => { const c = box(M.cabin, p => p.mat === 'quilt' && p.part === 'cabin'); assert.ok(c.lo[1] < S.floor + S.seat.y + 0.01); const b = M.cabin.at.chair_back; near(b[0], S.seat.x - 0.28, 0.01, 'its back'); near(b[2], S.seat.z, 0.001, 'side'); });
 });
 

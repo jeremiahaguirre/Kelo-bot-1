@@ -1,24 +1,28 @@
 # LA helicopter handoff (fix/la-helicopter, from fix/la-penthouse 211eb69c)
 
-Brief: `git show origin/main:.claude/plans/la-helicopter.md`. Drawing A-402 on design/map-plan. Sheet for Jeremiah: `la-helicopter/sheet-1.jpg` (looked at by the coordinator on 2026-12-30: Jeremiah does NOT get it yet, sheet 2 first).
+Brief: `git show origin/main:.claude/plans/la-helicopter.md`. Drawing A-402 on design/map-plan. 
 
-## NEXT, first: sheet 2 (the coordinator's list, word for word in short; the BIG VIEW of the drawing leads for the outside)
-"From the big view it still reads as an ordinary helicopter in toy blue."
-1. **Body:** hard facets with sharp edges, not one smooth tube. The large raised shield panel from behind the canopy down to the sill, over the body, dark gap and gold edge, the second sharp window in it; the wedge-shaped gold-edged stub standing out over the main wheels; the stepped sill in layers with gold edges, open vents, blue light rows, also under the nose; the roof fairing with cut intakes.
-2. **Canopy:** one large smoked glass from the nose over the roof, slim gold frames (now a black arch stands in it, seen through like a hole). Long narrow lamp clusters framed in gold.
-3. **Colour:** deep sapphire near navy, carbon weave under clear lacquer, light and dark by facet, the sky mirrored; not cobalt. Satin 24k gold, not yellow.
-4. **Rotor and tail:** gold tips and the fork-like hub seen in the big view; gold hub and blades in the fan; three-wheel bogie or at least twin wheels; tailplane with end plates.
-5. **Cabin:** all four chairs in the picture (lens at the front bulkhead), warm light lines on the ceiling, lit spots, ivory not grey, navy side shells, the table's veins and gold foot seen, fluted walnut all round. By night warm light in cabin and cockpit through the windows, pad lamps; at 22:00 it is a black shape now.
-6. The K of "KELO 1": raised by 22 mm (built, NOT looked at since).
-Sheet 2: same views, the big one with the city behind it (lens from the other side of the pad if LA lies there), door open, warm light inside; one in flight from Follow, one from his chair. Look at each beside the drawing, name what still differs, send the sha.
+Sheet 2: `la-helicopter/sheet-2.jpg` (2026-12-30). Jeremiah wrote straight to this machine that day and marked pictures; everything he asked is built and in the sheet:
+- nose shape as drawn; nose gear with detail, a bay it folds into, lids, landing lights on the legs; the shield's foot, sill, blue lamps and vents "to design perfectly"; the light cluster (the long lens AND the two round ones are lamps, the gold and black round them is the housing); turbine intake and exhaust, the fairing's contour; the wedge over the main wheels, its angles. He also circled the canopy in blue without a word about it: taken as "like the drawing", ask him. His answer to sheet 2 is not there yet.
 
-Where to take hold (from the code, not tried):
-- Facets: `Skin(..., segs=3)` and the bulge numbers in lines.py round each strip; bulge 0 and more lines give flat planes. Normals are per strip, so along the body it stays smooth: flat facets need normals per station group.
-- Shield: `POD` and `shape()` in outside.py lift it 2 to 19 cm; higher, its gap a `cut` tagged m='dark', up<0, its edge a gold `frame`; SECOND lies in it already.
-- The black arch in the canopy: the cockpit's inside lining (cabin.py, `COCKG` cut out of `hl`, material `panel`) does not follow the glass (`WIND` in lines.py). Cut both by one outline.
-- Colour: `laHeliMat` lacquer and `LA_HELI_ONE` (gold is there too, twice: metal and afar).
-- The wheels: `twin()`; the test wants every wheel at 0 and the legs in the stubs (`LA_HELI.gear`).
-- After any change: `node --test tests/la-helicopter.test.js` (sizes, nothing loose, Kelo's way), FAR=1 too.
+## NEXT
+1. His answer to sheet 2. What still differs, as far as seen: the opened door is a flat slab, drawn curved and arched; the round vent in the turbine's flank is half behind the open door; the hood's lamp slot is slimmer; the front chairs face the rear ones (as on his plan; the cabin picture shows all four facing one way); two windows more on the left side than the big view (as on the side view); gold reads more orange in the evening light.
+2. Join fix/la-penthouse 30ab711d or later: one conflict, js/ladowntown.js; laShadowHeight stays in js/lapenthouserooms.js only, out of js/laheli.js. Then his WHOLE wish played (living room, up, in, flight, back down, by day and at sunset; chat; the other tours, studio not played yet).
+3. A save without the loft; the cabin on the list of places to view (BUG-728).
+4. Frame time shown against hidden and in flight, Low, Medium, High (cost.sh), nothing beside it. NOT measured since the new model: outside 55,600 triangles (was under 40,000), far 19,700 (was under 16,000), two more lacquer tones (`sapphire`, `steelblue`), so more draws. The limits in the test were raised for it. If it costs too much: the two tones into one mesh by corner colour, fewer screws and pipes.
+5. Both builds, smoke, affected tests, READY with the sha.
+
+## How the outside is made now
+- The big view's camera, worked out from nose, wheels, hub, fan, fin (2 % off at most): `pic.py` view `draw`, eye (15.7303, 2.6016, -12.2960) in the model's metres, 2714.6 px focal length, middle of the picture at (1152, 650) of the 2304 x 1728 drawing. Any point of the drawing with a guessed z gives its X and y: how every facet was read. `sheet2.py` cuts the same pixels out of both.
+- `plates(V, F, ...)` in helikit.py: named corners, flat facets, a wall round the rim. The shield, the wedge, the vents, the lamp fields are plates; the hull is `Skin` with flat strips (lines.py).
+- The nose starts at X = .1, the tail ends at 16.0 (LA_HELI nose 5.9, tail 10.0): 15.9 m still.
+- Gear (`laHeliPose`): the nose leg turns back 90 degrees into the bay (`BAY` in lines.py; a hump over it in the cockpit floor, cabin.py), its lids lie flat against the belly while it is down. The main bogies go straight up (`gear.main` on the wheels, `gear.leg` on the legs); their lids open only while they move. `landing` is lit in the air with the gear down, on the pad by night.
+- Light without lights: `laHeliWash` (ceiling lines, pools on the pad by night). LA's one room lamp hangs in the cabin by night when seen from near, if nobody else uses it.
+- `AT=x,y,z,yaw` for pic.py hangs it in the air; `NEAR=3.94` with view `cabinall` takes the front wall away. la-live.cjs ends only with kill -9.
+
+## Run on this state
+- tests/la-helicopter.test.js 20 of 20. A whole flight downtown at 11:00 played from the pad's stair and back with the new gear (before the front chairs moved 13 cm and the lacquer got softer): 0 page errors, gear in at 56 s, out at 101 s; Follow showed the whole machine from behind.
+- `npm run test:affected`: 22 files passed. Builds: `build:site` ran for the pictures; `build:web`, smoke and frame times not run.
 
 ## Built
 - **Models** (`tools/blender/la-helicopter/`: helikit.py, lines.py = the body's lines, windows, door; outside.py, `FAR=1` outside.py = far.glb, cabin.py). Metres, nose +x, up y, its right +z, origin on the ground under the mast. A skin runs over lines from nose to tail; windows, stripes and door are outlines on the side view cut out of it.

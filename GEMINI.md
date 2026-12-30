@@ -308,6 +308,7 @@ Audit (get_session usage, 2026-12-15): almost all cost is cache reads, the whole
 ## 5. Current status
 
 - 2026-12-28 UPDATE 4: Jeremiah approved the look of the rock drill and the quarry shift and of the new blast dust ("Yes" to both; not going live).
+- 2026-12-31 05:05 UTC JEREMIAH on LA's first two realistic people: "Yes" (the look, not yet going live); the ten others follow (BUG-755, fix/la-people2).
 - 2026-12-31 05:00 UTC LA penthouse #8 STARTED (fix/la-penthouse2 from b48448de): the great room's last look faults and speed, then its pictures for Jeremiah.
 - 2026-12-31 04:50 UTC trial/update4c = 50a6c5b76: la-people part A, chat in LA, camera-out7, fencing joined and tested; Join #19 now plays it, then frame times at home. Still to come for update 4: daily-life3 (seed 42 running), Smooth play #8, Camera out #8, Hands #17 READY 1, LA days #6 part A.
 - 2026-12-31 04:40 UTC fencing cured: fix/hands-mind12 9f2b04566 READY, joins trial/update4c with fix/camera-out7 8099b4948. Hands #17 STARTED (fix/hands-mind13).

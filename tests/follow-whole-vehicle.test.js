@@ -26,7 +26,8 @@ it('the trailer on its hitch and what stands on it belong to it; one parked besi
 });
 it('a neighbour on higher ground that does not come along is no part of it, a load on the trailer stays one in a bend', () => {
   const { ctx, car, scene, box, go } = world(), M = ctx.vehicleMeshes, near = new THREE.Group(); near.add(box(9, 6, 3)); near.position.set(1, 0.6, 0.5); scene.add(near); M.n = near; scene.updateMatrixWorld(true);
-  go(3); assert.ok(ctx.fcamRigOwns(near.children[0]), 'the check sees it: it was taken in as he set off'); const far = ctx.exploreCam.goal.dist; go(8, t => { car.position.x = t * 4; }); assert.ok(!ctx.fcamRigOwns(near.children[0])); assert.ok(ctx.exploreCam.goal.dist < far * 0.8);
+  go(3); assert.ok(ctx.fcamRigOwns(near.children[0]), 'the check sees it: it was taken in as he set off'); const far = ctx.exploreCam.goal.dist; ctx.keloHead.getWorldPosition = v => v.set(car.position.x, 2.4, 0); go(8, t => { car.position.x = t * 4; });   // (he sits in it)
+  assert.ok(!ctx.fcamRigOwns(near.children[0])); assert.ok(ctx.exploreCam.goal.dist < far * 0.8);
   const w = world(), put = (id, m, x, y) => { const g = new THREE.Group(); g.add(m); g.position.set(x, y, 0); w.scene.add(g); return w.ctx.vehicleMeshes[id] = g; }, t = put('t', w.box(8, 1, 3), -8, 0), d = put('d', w.box(5, 4, 3), -8, 1); w.ctx.state.tripState.hitch = { tow: 'v', trailer: 't' }; w.scene.updateMatrixWorld(true);
   w.go(6); w.go(6, s => { const a = Math.min(0.9, s * 0.3); for (const o of [t, d]) { o.position.x = -4 - 4 * Math.cos(a); o.position.z = 4 * Math.sin(a); } }); assert.ok(w.ctx.fcamRigOwns(d.children[0]));
 });

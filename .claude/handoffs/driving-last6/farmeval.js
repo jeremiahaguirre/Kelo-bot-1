@@ -1,3 +1,4 @@
+if (typeof farmInAt === 'undefined') window.farmInAt = () => ({ x: 350, z: -34 });
 (() => { const T0 = Date.now(), say = (...a) => console.log('SAY ' + Math.round((Date.now() - T0) / 1000) + ' ' + a.join(' ')); let p = null, since = Date.now(), told = 0, card = '', rode = null; const S = { ride: 0, foot: 0, still: 0, stillRide: 0 };
  const act = tryActivity; tryActivity = function (key, fn) { const t = Date.now(); let r; r = act.apply(this, arguments); Promise.resolve(r).then(v => say('END', key, v === true || v === undefined ? 'ok' : String(v).slice(0, 60), Math.round((Date.now() - t) / 1000) + ' s'), e => say('END', key, 'ERROR', e && e.message)); return r; };
  const mn = maintNote; maintNote = (w, x) => { if (/fail|refus|no-way|stuck|gave|short|interrupted/.test(w) && !/route-none|way-none/.test(w)) say('NOTE', w, JSON.stringify(x || '').slice(0, 160)); return mn(w, x); };

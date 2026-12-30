@@ -2,9 +2,9 @@
 // Loaded after farmpack.js. One post of a farm fence, done by hand from its hole to the wire (BUG-696; js/farm.js farmLandStep, js/farm2.js farm2FencePasture): the driver laid down
 // beside him, the post stood up in its hole, the driver over its top and down it goes, stroke by stroke, then the wires drawn from the post before and made fast to it, one after the
 // other. What he has done stands there at once; the whole fence is drawn by farmBuildFence and farm2BuildFences.
-// All in units. over: how far the post still stands above its height when the driver goes on; stand: he from the post. The driver (tools/blender/items/models/post-driver.py), from the ends
+// All in units. over: how far the post still stands above its height when the driver goes on; stand: he from the post; back: how much further as he lifts the driver over it. The driver (tools/blender/items/models/post-driver.py), from the ends
 // of its handles up: low, up: the middles of its lower and upper grips; mouth: its tube's lower rim; cap: from that to what strikes the post; half, near: its handles to the sides and to him
-const FARM_POST = { over: 0.34, stand: 0.74, low: 0.09 * FARM_U, up: 0.815 * FARM_U, mouth: 0.35 * FARM_U, cap: 0.3 * FARM_U, half: 0.213 * FARM_U, near: -0.01 * FARM_U, wire: 0.035 };
+const FARM_POST = { over: 0.34, stand: 0.8, back: 0.16, low: 0.09 * FARM_U, up: 0.815 * FARM_U, mouth: 0.35 * FARM_U, cap: 0.3 * FARM_U, half: 0.213 * FARM_U, near: -0.01 * FARM_U, wire: 0.035 };
 const farmPostNow = { group: null };
 function farmPostDrop() { const g = farmPostNow.group; farmPostNow.group = null; if (g) { if (g.parent) g.parent.remove(g); g.traverse(o => { if (o.geometry) o.geometry.dispose(); }); } }
 // Can it be shown: the driver itself in his hands (not its stand-in, not in the tests' fast mode), he on his feet by the post
@@ -33,9 +33,9 @@ async function farmPostWork(q, ms) {
         // (it lies in the grass along the line he goes and a little towards him: there his hands get down to it; tipped up, its foot goes into the hole)
         const base = y - 0.2, lie = Math.PI / 2, way = V().set(Math.sin(on) + q.nx * 0.35, 0, Math.cos(on) + q.nz * 0.35).normalize(), dir = V(), Y = V().set(0, 1, 0); post.position.set(q.x, base, q.z);
         const tip = a => { dir.copy(way).multiplyScalar(Math.sin(a)); dir.y = Math.cos(a); post.quaternion.setFromUnitVectors(Y, dir); }, at = (v, d) => v.copy(dir).multiplyScalar(d).add(post.position); tip(lie); post.position.y += 0.2 + q.r; g.add(post); farmGroup.add(g);
-        keloDoing('workFloor'); let low = true; const wide = way.dot(side) > 0 ? 0.16 : -0.16;
+        keloDoing('workFloor'); let down = true; const wide = way.dot(side) > 0 ? 0.16 : -0.16;
         // (the hand on the side it lies to is the higher one; upright they are at its two sides)
-        if (!(await farmPackWork(3600, t => { const k = E((t - 1100) / 2100), s = 0.66 + 1.04 * k, b = E((k - 0.6) / 0.4); if (low && k > 0.3) { low = false; keloDoing('workMid'); } tip(lie * (1 - k)); post.position.y = base + (0.2 + q.r) * (1 - E((k - 0.35) / 0.45)); const up1 = q.r * (1 - E(k / 0.5)); at(l, s + wide * (1 - b)).addScaledVector(side, q.r * b); at(r, s - wide * (1 - b)).addScaledVector(side, -q.r * b); l.y += up1; r.y += up1; return { l, r }; }))) return false;
+        if (!(await farmPackWork(3600, t => { const k = E((t - 1100) / 2100), s = 0.66 + 1.04 * k, b = E((k - 0.6) / 0.4); if (down && k > 0.3) { down = false; keloDoing('workMid'); } tip(lie * (1 - k)); post.position.y = base + (0.2 + q.r) * (1 - E((k - 0.35) / 0.45)); const up1 = q.r * (1 - E(k / 0.5)); at(l, s + wide * (1 - b)).addScaledVector(side, q.r * b); at(r, s - wide * (1 - b)).addScaledVector(side, -q.r * b); l.y += up1; r.y += up1; return { l, r }; }))) return false;
         post.position.y = base; post.quaternion.identity(); keloDoing(null);
         // 2. the driver over its top, and down
         if (!(await take())) return false;
@@ -45,14 +45,13 @@ async function farmPostWork(q, ms) {
           keloGroup.updateWorldMatrix(true, false); foot.set(x, yy, z); keloGroup.worldToLocal(foot); H.p.lerpVectors(p0, foot, k); H.q.copy(q0).slerp(quat, k); own.position.copy(H.p); own.quaternion.copy(H.q); own.updateMatrixWorld(true);
           const sc = own.scale.x; own.localToWorld(l.set(P.half / sc, ga / sc, P.near / sc)); own.localToWorld(r.set(-P.half / sc, gb / sc, P.near / sc)); al.set(0, 1, 0).transformDirection(own.matrixWorld); return { l, r, al, ar: al, gl: 0.88, gr: 0.88 };
         };
-        const near = { x: q.x + q.nx * 0.24, z: q.z + q.nz * 0.24 }, hang = y + 0.45 * FARM_U, over = t => t - P.mouth + 0.04, on1 = t => t - P.mouth - P.cap, slide = k => P.up + (P.low - P.up) * E(k);
-        // (up a little, first his left and then his right hand down to the lower grips, then up over the post with it and down on it; back: the same the other way round)
-        const lift = (k, top) => { const a = E(k / 0.12), h = E((k - 0.42) / 0.24), i = E((k - 0.62) / 0.22), b = E((k - 0.84) / 0.16); return put(near.x + (q.x - near.x) * i, hang + (over(top) - hang) * h + (on1(top) - over(top)) * b, near.z + (q.z - near.z) * i, slide((k - 0.12) / 0.15), slide((k - 0.27) / 0.15), a); };
+        const near = { x: q.x + q.nx * 0.24, z: q.z + q.nz * 0.24 }, hang = y + 0.55 * FARM_U, over = t => t - P.mouth + 0.04, on1 = t => t - P.mouth - P.cap, low = P.low + Math.max(0, 2.1 - q.h), slide = k => P.up + (low - P.up) * E(k);   // (a lower post: his hands higher on the grips, so he does not bend down with his face to the tube)
+        // (half a step back with it: as close as he works its tube went through his face on the way up. Up a little, first his left and then his right hand down to the lower grips, then up over the post with it and down on it; back: the same the other way round)
+        const lift = (k, top) => { const a = E(k / 0.12), h = E((k - 0.42) / 0.24), i = E((k - 0.62) / 0.22), b = E((k - 0.84) / 0.16), far = P.stand + P.back * (a - i); state.botPos = { x: q.x + q.nx * far, z: q.z + q.nz * far }; state.targetPos = { ...state.botPos }; return put(near.x + (q.x - near.x) * i, hang + (over(top) - hang) * h + (on1(top) - over(top)) * b, near.z + (q.z - near.z) * i, slide((k - 0.12) / 0.15), slide((k - 0.27) / 0.15), a); };
         if (!(await farmPackWork(5200, t => lift(t / 5200, top0)))) return false;
         // (its hammer strikes by itself, he keeps it upright and leans on it: the post goes down blow by blow, more slowly the deeper it stands)
         const drive = Math.max(4000, ms * 0.42 - 5200);
-        keloDoing('workMid');
-        if (!(await farmPackWork(drive, t => { const k = Math.min(1, t / drive), down = P.over * (1 - (1 - k) * (1 - k) * 0.6 - (1 - k) * 0.4), hit = k < 1 ? 0.012 * Math.abs(Math.sin(t * 0.031)) : 0; post.position.y = base - down; return put(q.x, on1(top0 - down) + hit, q.z, P.low, P.low); }))) return false;
+        if (!(await farmPackWork(drive, t => { const k = Math.min(1, t / drive), down = P.over * (1 - (1 - k) * (1 - k) * 0.6 - (1 - k) * 0.4), hit = k < 1 ? 0.012 * Math.abs(Math.sin(t * 0.031)) : 0; post.position.y = base - down; return put(q.x, on1(top0 - down) + hit, q.z, low, low); }))) return false;
         keloDoing(null); post.position.y = base - P.over;
         if (!(await farmPackWork(4800, t => lift(1 - t / 4800, top0 - P.over)))) return false;
         delete u.armHold;

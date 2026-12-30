@@ -15,10 +15,10 @@ test('the driver over a farm post and a pasture post: on its handles, not throug
     ctx.__seen = [];
     const done = await run(`(async () => {
       keloGroup = new THREE.Group(); keloGroup.rotation.y = Math.PI; keloGroup.position.set(0, 0, FARM_POST.stand); state.riding = null; state.botPos = { x: 0, z: FARM_POST.stand }; farmGroup = new THREE.Group();
-      const tool = new THREE.Group(); tool.scale.setScalar(1.6); tool.userData = { itemName: 'A post driver', realSize: true }; keloGroup.add(tool); tool.position.set(0, 0.7, 0.5); carriedObject = tool;
+      const tool = new THREE.Group(); tool.scale.setScalar(1.6); tool.userData = { itemName: 'A post driver', realSize: true }; keloGroup.add(tool); tool.position.set(0, 0.25, 0.5); carriedObject = tool;
       farmPostSeen = () => true; getAnalyticalGroundHeight = () => 0; farmStepIn = async () => true; farmFaceTo = async () => {}; jobToolDown = async () => { carriedObject = null; }; jobLaidFind = () => tool; jobToolPick = async () => { carriedObject = tool; return true; }; keloDoing = () => {}; clearKeloReach = () => {};
-      farmPackWork = async (ms, hands) => { for (let i = 0; i <= 200; i++) { const t = ms * i / 200, p = hands(t); keloGroup.updateMatrixWorld(true); farmGroup.updateMatrixWorld(true); const post = farmPostNow.group.children[0], top = post.localToWorld(new THREE.Vector3(0, post.geometry.parameters.height, 0)), l = p.l.clone(), r = p.r.clone();
-        __seen.push({ has: Boolean(carriedObject), l: l.toArray(), r: r.toArray(), g: carriedObject ? [l, r].map(v => tool.worldToLocal(v.clone()).toArray()) : null, foot: tool.getWorldPosition(new THREE.Vector3()).toArray(), top: top.toArray(), lies: post.quaternion.w < 0.999 }); } return true; };
+      farmPackWork = async (ms, hands) => { for (let i = 0; i <= 200; i++) { const t = ms * i / 200; hands(t); keloGroup.position.set(state.botPos.x, 0, state.botPos.z); const p = hands(t); keloGroup.updateMatrixWorld(true); farmGroup.updateMatrixWorld(true); const post = farmPostNow.group.children[0], top = post.localToWorld(new THREE.Vector3(0, post.geometry.parameters.height, 0)), l = p.l.clone(), r = p.r.clone();
+        __seen.push({ has: Boolean(carriedObject), l: l.toArray(), r: r.toArray(), me: keloGroup.position.toArray(), g: carriedObject ? [l, r].map(v => tool.worldToLocal(v.clone()).toArray()) : null, foot: tool.getWorldPosition(new THREE.Vector3()).toArray(), top: top.toArray(), lies: post.quaternion.w < 0.999 }); } return true; };
       const ok = await farmPostWork(__q, 48000); return [ok, 'armHold' in tool.userData]; })()`);
     assert.deepEqual([...done], [true, false], 'done, and the driver is his to carry again');
     const with_ = ctx.__seen.filter(s => s.has); assert.ok(with_.length > 500);
@@ -28,7 +28,9 @@ test('the driver over a farm post and a pasture post: on its handles, not throug
       if (mouth < top - 0.005) assert.ok(off < 0.004 || off > 0.071 + r / U, `its tube through the post: ${off} m beside it, its mouth ${top - mouth} m under the top`);
       if (off < 0.02) assert.ok(top <= mouth + 0.302, 'the post stops at the hammer: ' + (top - mouth));
     }
-    for (const s of ctx.__seen) for (const p of [s.l, s.r]) { assert.ok(p[1] / U < 1.36, 'no higher than he reaches: ' + p[1] / U); assert.ok(p[1] > 0, 'nor in the ground'); }
+    // (his head is 20 cm round and 5 to 10 ahead of his feet as he reaches: the hammer case, 9 cm, comes no nearer. Played: 10 cm in his head, 16 % of the time)
+    for (const s of with_) if (s.foot[1] > 0.5 * U) assert.ok(Math.hypot(s.foot[0] - s.me[0], s.foot[2] - s.me[2]) > 0.42 * U, 'clear of his face: ' + Math.hypot(s.foot[0] - s.me[0], s.foot[2] - s.me[2]) / U);
+    for (const s of ctx.__seen) for (const p of [s.l, s.r]) { assert.ok(p[1] / U < 1.38, 'no higher than he reaches: ' + p[1] / U); assert.ok(p[1] > 0, 'nor in the ground'); }
     assert.ok(ctx.__seen.some(s => s.has && Math.hypot(s.foot[0], s.foot[2]) < 0.01 && s.top[1] - s.foot[1] > 0.6 * U), 'the driver was on the post');
   }
 });

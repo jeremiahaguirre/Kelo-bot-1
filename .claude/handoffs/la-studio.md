@@ -1,13 +1,12 @@
 # fix/la-studio (LA studio #2; go on as LA studio #3), from fix/la-days 4548f5ad. No pull request, no AI lines
 | point | state |
 |---|---|
-| 0 train | done (6277442, the look approved, passed on as Jeremiah's "Yes the train looks good to me"; leave it) |
-| 1 hall | done: hall-stage.glb, LA_HALL in js/lastudio.js |
-| 2 kitchen | done: pour, spoon, poster still, Museum clip |
-| 3 measured | done, below |
-| 4 sheet | la-studio/sheet-stage.jpg, sent to the coordinator; Jeremiah's answer is not in yet |
-| 5 seven sets, 6 casting, costume, make-up, then the lot outside | NOT begun, not looked at |
-READY 2 = the branch as pushed with this handoff: train, kitchen and hall together. Merging and going live are his own yes.
+| train, hall, kitchen, crew | done before; look approved |
+| seven Stage 2 sets | done by LA studio #3: set_diner, set_forest, set_noir, set_roxy, set_starship, set_vault, set_indie_star; sheets la-studio/sheet-sets-1.jpg and -2.jpg |
+| Museum films | all eleven open and play to the end (clips.js); the eight of Stage 2 show the new set and what he does with it. No voices, only subtitles |
+| next: backlot jobs (coffee house, saloon, picture palace) | not begun; their films still stand in bare rooms (laStageSet cafe_extra, saloon, boulevard_heist) |
+| then costume and make-up, casting; then BUG-730 in js/lastudiolot.js | not begun |
+Small points still open: hard hats and orange vests on the crew, boom man's forearms, torn curtain edge, lighter squares on the lining, white specks in the air; thin gold lines (joints of the flats) on the vault's green wall. The tray, the pad and the wheel: measured at 1.5 to 4 cm (starship), the vault's pad and wheel not measured again after the change.
 
 ## What was measured
 | what | result |
@@ -28,14 +27,9 @@ NOT done: a real graphics card; Low looked at in pictures; the hall by night (th
 - Make a set: PYTHONPATH=/usr/lib/python3/dist-packages blender -b -P tools/blender/studio/set_<kind>.py (apt python3-numpy). A colour may be a function of (x, y, z): smooth painted skies. tests/film-sets.test.js measures every entry of LA_SETS and the hall by itself.
 - Look: from the repository's root: PRE="const ROLE='diner'; const SCRIPT=1; const ONLY=[null,'side','behind','hall','table','crew','lap','door'];" SIZE=950x594 .claude/handoffs/la-studio/run.sh <out> take <name> 68 4 _site high 12 7 --big --from 44. still.js = whole shoot with the poster's still, clip.js = the Museum clip, savela.js/loadla.js = live's save. Notes are only written with a picture: let --every fall after the end.
 
-## Next: the seven sets (diner, noir pier, Roxy, starship, vault, forest, lakeside). What he does at marks 0, 1, 2 over all scripts
-| set | must be there |
-|---|---|
-| diner | 1 and 0 'water': coffee pot and mug; 0 inspect: rain on the window with neon, pie case; stools, booths, coffee machine |
-| forest | 0 inspect redwoods, tracks by the signpost at 1; 1 'water': spring water; 0 'paint': field journal; the river and a ridge behind |
-| noir | 1 inspect brass key; 0 inspect footprints by the crate; 2 'paint' the ledger; 1 'typeStand' notebook; fog, lamp, ferry |
-| roxy | microphone, folded curtains, footlights, balcony; 1 and 0 'paint' are gestures: nothing to hold |
-| starship | consoles at 0 and 1 ('typeStand', 'machine'), 1 'twist': plasma wrench on a coil; window with stars |
-| vault | dial at 0 and wheel at 1 ('twist'), keypad at 1 ('typeStand', 'machine'), laser grid, the golden blueprint |
-| indie_star | painted lake and pine ridges, dock, workbench, 1 'paint' |
-Then a sheet of all eight; casting office, costume room, make-up table (look, list what is bare); the lot outside against the lower half of la-station-studio-concept.jpg and la-studio-lot-site-C103.jpg (docs/design/la on origin/design/map-plan): first the list with pictures to the coordinator.
+## A set and what he does in it (LA_SETS)
+- hand: key = act + mark ('water0'), without a number the middle mark; a string = the same as another. part + at + pour: he takes it and it goes its way (laSetWay: over / stir / write / twist / beat / show; ry = turned). hands { l, r, move: type | turn | stroke }: on what stands there (laSetHands). turn: from the camera; pose: another way to stand.
+- moves: parts that move (with = the lines that start it, hide, spin, fall, of = hangs on another). laSetTick in the shoot and in the film. via[2]: the way from the right mark back to the left.
+- js/laclip.js laClipWork does the same with the stand-in figure.
+- Two faces on the same corners spoil a whole mesh's normals: S.both. tests/film-sets.test.js measures reach, foot, ways, size of every set, and that no line with a thing has empty hands.
+- Looking: acts.js (each line's work, close), sheet.js (before, now, close), shoot.js (whole shoot, what is left, the wage), clips.js (all films); all by run.sh.

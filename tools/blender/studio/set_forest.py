@@ -56,7 +56,7 @@ def trunk(x, z, r, h, seed, n=44, moss=0.5, root=0.55):
     S.put(vs[-n:], [list(range(n))[::-1]], 0xb58a5c)
     for k in range(9): a, y = q.uniform(-0.2, 3.3), 2.7 + (h - 3.1) * k / 8; bough(S, R, x + r * 0.9 * math.cos(a), y, z + r * 0.9 * math.sin(a), a, q.uniform(0.7, 1.35))
 trunk(-3.15, 3.15, 0.62, 5.0, 1, 52, 0.6, 0.25); trunk(-1.75, 0.55, 0.42, 5.0, 2); trunk(-4.35, 0.75, 0.5, 5.0, 3); trunk(3.2, 0.62, 0.5, 5.0, 4); trunk(4.55, 2.0, 0.56, 5.0, 5, 48); trunk(-2.85, 0.35, 0.28, 5.0, 6, 32); trunk(4.35, 0.25, 0.3, 5.0, 7, 32)
-for x, z, h, seed in ((2.05, 0.45, 1.5, 1), (-0.95, 0.35, 1.25, 2), (3.95, 1.15, 1.1, 3)): pine(S, R, x, rise(x, z), z, h, seed)
+for x, z, h, seed in ((2.42, 0.35, 1.4, 1), (-0.95, 0.35, 1.25, 2), (3.95, 1.15, 1.1, 3)): pine(S, R, x, rise(x, z), z, h, seed)
 def fern(x, z, r, seed):   # (sword fern: a crown of bowed fronds)
     q = random.Random(seed); y0 = rise(x, z)
     for i in range(11):
@@ -76,7 +76,7 @@ def stump(x, z, r, h, seed):
     q = random.Random(seed); n = 28; rr = lambda i, y: r * (1 + 0.1 * math.exp(-y * 7) * (0.8 + 0.4 * math.sin(i * 1.1))) * (1 + (0.035 if i % 2 else -0.035)); hs = (0, 0.1, 0.3, h)
     S.put([(x + rr(i, y) * math.cos(2 * PI * i / n), y, z + rr(i, y) * math.sin(2 * PI * i / n)) for y in hs for i in range(n)], [(j * n + i, (j + 1) * n + i, (j + 1) * n + (i + 1) % n, j * n + (i + 1) % n) for j in range(3) for i in range(n)], [mix(lin((0x7d4a30, 0x5c3322)[i % 2]), lin(0x5f7434), 0.3 * q.random()) for j in range(3) for i in range(n)])
     for k, c in enumerate((0xc99a66, 0xb9875a, 0xcfa471, 0xb9875a, 0xc99a66)): a, b = r * 0.98 * (1 - k * 0.2), r * 0.98 * (0.8 - k * 0.2); S.turn([(a, h + 0.0004), (max(b, 0.001), h + 0.0004)], c, 'matte', x, 0, z, n, close=False)
-stump(SX, SZ, 0.275, SH, 3)
+stump(SX, SZ, 0.245, SH, 3)
 S.push(SX, SH, SZ - 0.04, ry=PI)
 S.box(0, 0.001, 0, 0.31, 0.008, 0.215, 0x6b3f22, 'satin', b=0.003)
 for s in (-1, 1): S.box(s * 0.075, 0.009, 0, 0.143, 0.011, 0.2, 0xf1e6cb, rz=-s * 0.02)

@@ -1,14 +1,31 @@
-# Update 4 join #14 (2026-12-30), branch trial/update4c. No PR, no AI lines
-TESTED SHA 5dd6485 (before it 7d6bc55, cd44b5b, 989e97b). Live = main d25438f, game code 3d6f65ad1.
-## Joined
-fix/driving-last b05f916fd (989e97b, no conflict; the frozen checker unchanged). 287 of 287 affected files (base e2ec3da), both builds, smoke 0, live's six saves nothing lost, 0 page errors, 11 of 11 machines clear. Dog plays true: truck before the sleeping dog 138 s, mixer before the standing dog 181 s, before his robot friend 184 s; vehicles 0 s, he at most 0.14 s (they need SAVE=.claude/handoffs/fresh-eyes3b/farm.json, the prepared state has no dog).
-fix/camera-out2 ca559f11d (cd44b5b, conflict only in GEMINI.md, both sides stay; js/fadelots.js after js/followcam.js, called at run time only). 118 of 118 affected files (base 989e97b), the same others. Played on cd44b5b: mixer's practice 3 of 3, lane true 1249 s, farm rounds bigtractor, plough, baler true, four cattle jobs true (hauler 0.16 s against its own cow, Driving knows), six pockets as designed; LET THROUGH 0. 25 vehicles, bad seconds in / out 5.2 / 7.5 (Camera #15 4.8 / 7.4, live 16.1 / 7.0; forklift out 3.0, the hall's floor); Kuber ride there, head hidden 3.3 of 300 s; 0 page errors.
-fix/smooth-play2 36db7ff46 (7d6bc55, conflict only in GEMINI.md). 159 of 159 affected files (base cd44b5b), both builds, smoke 0, live's six saves nothing lost, 0 page errors, 11 of 11 clear. Pictures: shader keys on against off 0 pixels in town and farm (perf-shots.cjs, day, night, High, Low) and in 13 of 16 LA views (keys-same.cjs; the other three move as much with it off, 5 steps of 255 at most); LA street, coaster, cafe beside cd44b5b looked at, same; tables of LA fade as one and come back whole (lots.cjs, 12, looked at three at noon; HOUR=12: the light may still be coming up at the first picture, then it shows a false difference).
-fix/driving-last2 69b5f662a (5dd6485, no conflict). 87 of 87 affected files (base 7d6bc55), both builds, smoke 0, live's six saves nothing lost, 0 page errors, 11 of 11 clear.
-West and all round/drive/fuel entries: running on 5dd6485 (chain4.sh, results pl-n14e).
-## Played on e2ec3da
-find-a-way's ten as on a7a4090, let out 0, 0 page errors (LA street 63 s for 46, shop 116 for 109: both end as he leaves the place now, before while he was in it). KX308, west grader, wrecker, low-loader true. Lane, farm rounds, pockets: not to the end, played on the join instead.
-Trap: `setsid x &` in a script gives a new pid; stop a chain by the pid ps shows, not by $!.
+# Update 4 join #14 (2026-12-30), branch trial/update4c. No PR, no AI lines. HANDED OVER to #15 (context full)
+TESTED SHA 4c919a6 (after it only notes and scripts). Before it 5dd6485, 7d6bc55, cd44b5b, 989e97b. Live = main d25438f, game code 3d6f65ad1.
+## Joined, each a merge of its own; every one: affected tests, both builds, smoke 174 models 0 errors, live's six saves nothing lost, 0 page errors, 11 of 11 machines clear, checker still 917c48a7ba
+| branch | merge | affected files (base the one before) |
+|---|---|---|
+| fix/driving-last b05f916fd | 989e97b | 287 of 287 |
+| fix/camera-out2 ca559f11d (js/fadelots.js) | cd44b5b | 118 of 118 |
+| fix/smooth-play2 36db7ff46 (js/shaderkeys.js) | 7d6bc55 | 159 of 159 |
+| fix/driving-last2 69b5f662a | 5dd6485 | 87 of 87 |
+| fix/la-days 4548f5ad2 with fix/daily-life ce3144f | 4c919a6 | 528 of 528 |
+Conflicts only in GEMINI.md (both.py theirs GEMINI.md; it can bring back an old "join #12" line, take it out).
+## Played
+- e2ec3da: find-a-way's ten as on a7a4090, let out 0; KX308, west grader, wrecker, low-loader true.
+- 989e97b: truck before the sleeping dog 138 s, mixer before the standing dog 181 s, before his robot friend 184 s: true, vehicles 0 s (SAVE=.claude/handoffs/fresh-eyes3b/farm.json; the prepared state has no dog).
+- cd44b5b: mixer's practice 3 of 3; lane true 1249 s; big tractor, plough, round baler out and home 394, 542, 410 s; sell a calf, ship, receive cattle, move herd in true (hauler 0.16 s against its own cow, Driving knows); six pockets as designed; LET THROUGH 0. 25 vehicles, bad seconds in / out 5.2 / 7.5 (Camera #15 4.8 / 7.4, live 16.1 / 7.0). Kuber ride there, head hidden 3.3 of 300 s.
+- 7d6bc55, pictures: shader keys on against off 0 pixels in town and farm (day, night, High, Low) and in 13 of 16 LA views, the other three move as much with it off (5 steps of 255 at most). LA street, coaster, cafe beside cd44b5b looked at: the same. Tables of LA fade as one and come back whole (lots.cjs; in 4 of 12 the fading did not show).
+- 4c919a6: coaster, coffee, Kuber, evening way home, home morning (chain5.sh): RUNNING, no result yet.
+## Next, for join #15
+0. Set up as "Set up" under join #12 below. New here: run77.sh with driving-last/ (its scenes in SCRATCH/t), res14.py (table of results.json), chain4.sh, chain5.sh, stopchain.sh, lots.cjs.
+1. fix/hands-mind6 when named READY: merge, round.sh 4c919a6 <name>.
+2. chain4.sh <that build>: west and all round/drive/fuel entries. NONE played on any join of today. A failure at once to the coordinator and to Driving #77 (session_014qc4kKN1kmrgNQ1FY1H65z). Each once, again only when a join touches driving.
+3. smooth-play's four timing scripts (hitches, set-off, grass-late, same-ways): NOT run, nothing may run beside them.
+4. npm test in full when the last branch is in (last on a7a4090). Frame times are Update 4 proof #1's.
+Open, others have it: BUG-717 (twinBatchHolds, the way home from LA at night, Camera #16); LA's worst camera frame 33.6 ms (Camera #16).
+## Traps
+- `nohup setsid x &`: $! is not its pid. stopchain.sh <script name> stops a chain by its process group. A ps | grep for a script's name in a command that names that script stops the command itself.
+- lots.cjs with HOUR=12: the light may still be coming up at the first picture, a false difference then.
+- The stop hook asks for another author: GEMINI.md 294 forbids it.
 
 # Update 4 join #13 (2026-12-30), branch trial/update4c. No PR, no AI lines. HANDED OVER to #14 (context full), nothing of mine is running
 TESTED SHA e2ec3da (after it only notes). Live = main f1bd9b19d, game code 3d6f65ad1.

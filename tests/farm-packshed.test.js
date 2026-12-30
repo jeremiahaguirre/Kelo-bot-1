@@ -27,3 +27,14 @@ test('what he sets down stands upright, whichever way he carried it in', async (
   const THREE = await import('three'), a = src.indexOf('const farmPackQ ='), b = src.indexOf('async function farmPackMove('), lie = new Function('THREE', src.slice(a, b) + 'return farmPackLie;')(THREE);
   for (let i = 0; i < 16; i++) { const c = { quaternion: new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), i * Math.PI / 8 + 0.1) }, up = new THREE.Vector3(0, 1, 0).applyQuaternion(lie(c, 0)); assert.ok(up.y > 0.999, i + ' ' + up.y); }
 });
+test('the lens in the shed first, the cartons after: the cartons are drawn all the same (one name stood for both, and the shed\'s every frame failed from then on)', async () => {
+  const THREE = await import('three'), cut = (a, b) => src.slice(src.indexOf(a), src.indexOf(b));
+  const out = new Function('THREE', `const FARM_U = 1.6, state = { riding: null, botPos: { x: 0, z: 0 } }, scene = new THREE.Scene(), farmPack = { p: {}, taken: 0 }; let shown = [];
+    const farmInLocal = (k, p, o) => Object.assign(o || {}, { x: p.x, z: p.z }), farmPackMade = () => ({ position: { y: 0 } }), farmPackCold = () => false, farmPackAt = (x, z) => ({ x, z }), farmInShow = (o, on) => { o.userData.solidKept = !on; o.visible = on; shown.push([o.name, on]); }, farm2StoreHas = () => 4, farmStock = () => 2, farmInFlip = () => 1;
+    ${cut('const FARM_PACK =', 'const FARM_PACK_LOOK')} ${cut('function farmPackViewBox', '// For js/roomsight.js')}
+    const farmPackQ = { up: new THREE.Vector3(0, 1, 0) }, farmPackV = (x, y, z, v) => (v || new THREE.Vector3()).set(x, y, z), farmPackGeo = () => [{ geo: new THREE.BoxGeometry(), mat: new THREE.MeshBasicMaterial() }];
+    ${cut('function farmPackBoxes', 'function farmPackDraw')}
+    const room = farmPackViewBox({ x: 0, y: 1, z: 0 }); farmPackBoxes(true, true); farmPackBoxes(true, true);
+    return { room: Boolean(room), kept: farmPackViewBox({ x: 0, y: 1, z: 0 }) === room, count: farmPack.boxes.count, shown };`)(THREE);
+  assert.equal(out.room, true); assert.equal(out.kept, true); assert.ok(out.count > 0, String(out.count)); assert.deepEqual(out.shown.at(-1), ['farmPack:boxes', true]);
+});

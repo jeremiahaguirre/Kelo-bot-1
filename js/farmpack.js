@@ -37,7 +37,7 @@ function farmPackWay(from, to) {
 // The follow camera's room: the hall, or the cooler with its panels round him
 function farmPackViewBox(p) {
       const g = p && !state.riding && farmPackMade(); if (!g) return null; const S = FARM_PACK, q = farmInLocal('packshed', p, farmPack.p), y0 = g.position.y + S.floor; if (Math.abs(q.x) > S.hw - 0.15 || Math.abs(q.z) > S.hd - 0.15 || p.y < y0 - 1 || p.y > y0 + 3 * FARM_U) return null;
-      const cold = farmPackCold(q), C = S.cool, a = cold ? farmPackAt(C[0], C[2]) : farmPackAt(-4.8, -3.8), b = cold ? farmPackAt(C[1], C[3]) : farmPackAt(4.8, 3.8), key = cold ? 'cold' : 'hall', x0 = Math.min(a.x, b.x), z0 = Math.min(a.z, b.z), L = farmPack.boxes || (farmPack.boxes = {}), o = L[key]; if (o && o.x0 === x0 && o.z0 === z0 && o.y0 === y0) return o;
+      const cold = farmPackCold(q), C = S.cool, a = cold ? farmPackAt(C[0], C[2]) : farmPackAt(-4.8, -3.8), b = cold ? farmPackAt(C[1], C[3]) : farmPackAt(4.8, 3.8), key = cold ? 'cold' : 'hall', x0 = Math.min(a.x, b.x), z0 = Math.min(a.z, b.z), L = farmPack.rooms || (farmPack.rooms = {}), o = L[key]; if (o && o.x0 === x0 && o.z0 === z0 && o.y0 === y0) return o;
       return L[key] = { x0, x1: Math.max(a.x, b.x), z0, z1: Math.max(a.z, b.z), y0, y1: y0 + ((cold ? 2.55 : S.ceil) - 0.05) * FARM_U };
     }
 // For js/roomsight.js: from in there the outside is drawn only where a pane or the open door shows it

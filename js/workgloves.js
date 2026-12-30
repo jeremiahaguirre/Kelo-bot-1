@@ -34,7 +34,9 @@ const workGloves = {
   cut: { kind: 'cut', W: CUT_GLOVE, file: '../items/cut-gloves', left: null, right: null, st: null, busy: false },
   leather: { kind: 'leather', W: LEATHER_GLOVE, file: '../items/leather-gloves', left: null, right: null, st: null, busy: false }
 };
-wgMore.push(workGloves.heat, workGloves.cut, workGloves.leather);
+// (the long rubber ones that hang in a closed station's ports, js/additive.js amPortArms: on his hands only while his arms are in there)
+workGloves.port = { kind: 'port', W: Object.assign({}, HEAT_GLOVE, { look: { hide: ['rubber', 0x1d1f22], cuff: ['rubber', 0x1d1f22], welt: ['rubber', 0x141517] } }), file: '../items/heat-gloves', left: null, right: null, st: null, busy: false };
+wgMore.push(workGloves.heat, workGloves.cut, workGloves.leather, workGloves.port);
 Object.assign(WORKSHOP_SUPPLIES, {
   heatGloves: { ask: 'Two pairs of long heat-resistant gloves', re: /heat.?resistant gloves/i, kind: 'safety', label: 'long heat-resistant gloves (furnace and DED cell)', uses: ['wear'] },
   cutGloves: { ask: 'Two pairs of cut-resistant gloves', re: /cut.?resistant gloves/i, kind: 'safety', label: 'cut-resistant gloves (plasma table and Haas)', uses: ['wear'] }

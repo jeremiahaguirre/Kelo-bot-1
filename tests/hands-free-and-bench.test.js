@@ -42,3 +42,7 @@ test('digging in the ground is never done with the snow shovel that is still in 
   assert.match(read('js/jobtools.js'), /if \(held && re\.test\(held\) && !jobSnowTool\(re, held\) && !opts\.here\)/);
   assert.doesNotMatch(read('js/farm2year.js'), /'Walking through the herd'/);
 });
+test('a decision of his own is not begun with something from before in his arms', () => {
+  const s = read('js/agent.js'), f = s.slice(s.indexOf('async function decideNextAction('));
+  assert.ok(f.indexOf('await readyHandsFree({})') > 0 && f.indexOf('await readyHandsFree({})') < f.indexOf('applyDecision(decision, originLabel)'));
+});

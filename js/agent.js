@@ -3058,6 +3058,8 @@ async function decideNextAction(trigger = null, originLabel = 'Free Will', conte
           for (let i = 0; i < 4 && isRepeatDecision(decision); i++) decision = generateProceduralDecision({ ...context, noReplay: true });
         }
         if (typeof noteDecision === 'function') noteDecision(decision.actionTitle);
+        // (nothing goes along that has nothing to do with it: right after the post he went off to weld with a new 3D printer in his arms, 47 s, seed 23. A deed sees to that itself)
+        if (!decision.deed && typeof readyHandsFree === 'function' && !(typeof indoorTrip !== 'undefined' && indoorTrip.active)) await readyHandsFree({});
         applyDecision(decision, originLabel);
       } finally {
         state.isBusy = false;

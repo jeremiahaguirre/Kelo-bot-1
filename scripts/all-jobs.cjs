@@ -76,7 +76,8 @@ async function open(base, b, o) {
       const p = keloGroup.getWorldPosition(new THREE.Vector3()); cam.position.set(p.x + q.o[0], p.y + q.o[1], p.z + q.o[2]); cam.lookAt(p.x + (q.o[3] || 0), p.y + 1.3, p.z + (q.o[4] || 0)); cam.updateMatrixWorld(); renderer.setRenderTarget(null); renderer.render(scene, cam); window.__pics.push([t.slice(0, 60) + ' ' + (now / 1000).toFixed(1), renderer.domElement.toDataURL('image/jpeg', 0.85)]); }; }, A.shots);
   if (A.touch === '1') { for (const f of ['solid-page.js', 'solid-page-out.js']) await page.evaluate(fs.readFileSync(path.join(__dirname, f), 'utf8')); await page.evaluate(() => { const C = window.__clock, S = window.__solid, go = C.go; S.real = C.real; C.go = async ms => { await go(ms); S.frame(ms); }; }); }
   if (A.hands === '1') { await page.evaluate(fs.readFileSync(path.join(__dirname, 'hands-page.js'), 'utf8')); await page.evaluate(fs.readFileSync(path.join(__dirname, 'held-page.js'), 'utf8')); await page.evaluate(() => window.__held.prove()); }
-  if (A.looks === '1') { await page.evaluate(() => { state.cameraMode = 'follow'; state.followCam = true; }); if (A.at) await page.evaluate(q => { window.__lookTimes = q; }, A.at.split(',').map(Number)); await page.evaluate(fs.readFileSync(path.join(__dirname, 'hands-look.js'), 'utf8')); }
+  if (A.looks === '1') { if (A.wide) await page.evaluate(w => { window.__lookW = w; }, +A.wide);   // (--wide 960: pictures that large)
+    await page.evaluate(() => { state.cameraMode = 'follow'; state.followCam = true; }); if (A.at) await page.evaluate(q => { window.__lookTimes = q; }, A.at.split(',').map(Number)); await page.evaluate(fs.readFileSync(path.join(__dirname, 'hands-look.js'), 'utf8')); }
   if (A.grips === '1') { if (A.looks === '1') await page.evaluate(() => { window.__lookFor = null; }); await page.evaluate(fs.readFileSync(path.join(__dirname, 'grip-page.js'), 'utf8')); }
   return page;
 }

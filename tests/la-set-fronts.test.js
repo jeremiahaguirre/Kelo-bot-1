@@ -28,3 +28,10 @@ it('the street lamps and the moon make no glare in the towers\' panes; the lift\
   const f = read('js/lafacade.js').toString(); assert.match(f, /paneNoLamps\( ?sh ?\)/); assert.match(f, /min\( reflectedLight\.directSpecular/);
   const y = +read('js/ladowntown.js').toString().match(/const o = \[0\.5 \/ 16, ([\d.]+) \/ 8\]/)[1]; assert.ok(y * 4 < 1.1, 'below the sill');
 });
+it('what stands out from a front lower than his head is in his way; a marquee over him and a doorstep are not', () => {
+  const { createGameContext, runInCtx } = require('./harness'), ctx = createGameContext([]); ctx.T3 = require('three');
+  runInCtx(ctx, 'THREE = T3;' + src.match(/function laSetStandsOut[\s\S]*?\n {4}\}\n/)[0]);
+  const r = JSON.parse(runInCtx(ctx, `JSON.stringify(laSetStandsOut([[22, 9, 0.1, 0, 4.5, 0], [1.8, 2.4, 0.7, 0, 1.2, 0.35], [12, 1, 2.1, 0, 3.2, 1], [2, 0.12, 0.4, 6, 0.06, 0.2], [0.3, 4, 0.3, -5, 2, 0.4]].map(([w, h, d, x, y, z]) => ({ geo: new THREE.BoxGeometry(w, h, d), at: new THREE.Matrix4().makeTranslation(x, y, z) }))))`));
+  assert.deepEqual(r.map(q => q.map(v => +v.toFixed(2) + 0)), [[-5.15, -4.85, 0, 2.1, 0.55], [-0.9, 0.9, 0, 2.1, 0.7]]);
+  assert.match(src, /of laSetStandsOut\(LA_SET_KIT\.parts\[name\]/);
+});

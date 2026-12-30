@@ -56,6 +56,20 @@ function laSetMaterials(W) {
       (W.nightMats = W.nightMats || []).push({ mat: bulb, on: 1.7, day: 0.12 });
       return { brick: [M.setBrick, 3], stucco: [M.setStucco, 5], paint: [paint, 1.6], glass: [glass, 3], bulb: [bulb, 1] };
     }
+// Where a front stands out more than a hand from its wall, up to his height: [x from, to, y from, to, how far out], metres, from its own triangles
+function laSetStandsOut(parts) {
+      const list = [], v = new THREE.Vector3();
+      for (const q of parts) {
+        const p = q.geo.attributes.position, I = q.geo.index, P = new Float32Array(p.count * 3); for (let i = 0; i < p.count; i++) v.fromBufferAttribute(p, i).applyMatrix4(q.at).toArray(P, i * 3);
+        for (let t = 0; t < I.count; t += 3) {
+          const a = I.getX(t) * 3, b = I.getX(t + 1) * 3, c = I.getX(t + 2) * 3, y = Math.min(P[a + 1], P[b + 1], P[c + 1]), z = Math.max(P[a + 2], P[b + 2], P[c + 2]);
+          if (y < 1.9 && z > 0.2 && Math.min(P[a + 2], P[b + 2], P[c + 2]) > -0.3) list.push([Math.min(P[a], P[b], P[c]), Math.max(P[a], P[b], P[c]), y, Math.min(2.1, Math.max(P[a + 1], P[b + 1], P[c + 1])), z]);
+        }
+      }
+      list.sort((a, b) => a[0] - b[0]); const out = [];
+      for (const q of list) { const l = out[out.length - 1]; if (l && q[0] <= l[1] + 0.02) { l[1] = Math.max(l[1], q[1]); l[2] = Math.min(l[2], q[2]); l[3] = Math.max(l[3], q[3]); l[4] = Math.max(l[4], q[4]); } else out.push(q); }
+      return out.filter(q => q[3] - q[2] > 0.15);   // (not a doorstep: he steps on that)
+    }
 // places: name -> { x, z, dir } (dir -1: it looks north), LA-local
 function laSetFronts(W, places) {
       const mats = laSetMaterials(W), sets = {}, v = new THREE.Vector3(), m = new THREE.Matrix4(), nm = new THREE.Matrix3(), G = new THREE.Group(), box = new THREE.BoxGeometry(1, 1, 1); G.name = 'la-set-fronts';
@@ -83,7 +97,12 @@ function laSetFronts(W, places) {
       const s = new THREE.BufferGeometry(); s.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); s.setAttribute('normal', new THREE.Float32BufferAttribute(N, 3)); s.setAttribute('uv', new THREE.Float32BufferAttribute(T, 2)); s.setIndex(I);
       const sm = new THREE.Mesh(s, new THREE.MeshStandardMaterial({ map: laSetSignSheet(), roughness: 0.75 })); Object.assign(sm.material.userData, { finish: 'sign', lookWeather: 'none (a sign)' }); sm.name = 'la-set-signs'; sm.userData.laKeep = true; sm.receiveShadow = true; sm.userData.solidPass = 'paint on the wall'; G.add(sm);
       // what he bumps into: the flat itself and its braces, a plain box each, never drawn (js/solid.js: solidKept)
-      for (const q of Object.values(places)) { const w = new THREE.Mesh(box, laMaterials().dark); w.name = 'la-set-wall'; w.scale.set(q.w, q.h, 0.5); w.position.set(q.x, q.h / 2, q.z - q.dir * 0.2); w.visible = false; w.userData = { solidKept: true, laKeep: true, noShadow: true, keloStandIn: true }; G.add(w); }
+      const wall = (w, h, d, x, y, z) => { const o = new THREE.Mesh(box, laMaterials().dark); o.name = 'la-set-wall'; o.scale.set(w, h, d); o.position.set(x, y, z); o.visible = false; o.userData = { solidKept: true, laKeep: true, noShadow: true, keloStandIn: true }; G.add(o); };
+      for (const [name, q] of Object.entries(places)) {
+        wall(q.w, q.h, 0.5, q.x, q.h / 2, q.z - q.dir * 0.2);
+        // (and what stands out from it lower than his head: the ticket booth, columns, posts, benches)
+        for (const [x0, x1, y0, y1, z1] of laSetStandsOut(LA_SET_KIT.parts[name] || [])) wall(laM(x1 - x0), laM(y1 - y0), laM(z1), q.x + q.dir * laM((x0 + x1) / 2), 0.1 + laM((y0 + y1) / 2), q.z + q.dir * laM(z1 / 2));
+      }
       W.group.add(G);
       return G;
     }

@@ -1,3 +1,42 @@
+# Hands and mind #14 (2026-12-30), on fix/hands-mind10 (from #13's 4652dec5). READ FIRST; #13's to #1's handoffs follow below. READY 1: 2e7a8a00
+
+STOPPED at the context limit. Points 1 to 4 of the brief done, point 5 (the sweep) NOT begun.
+
+## 1. machine:woodturning gave "false": the game's fault, cured (fce4b214)
+"Are his hands on it yet" was asked by the wrist or the flat palm: a closed fist never came within 4 cm. At the lathe he stepped nearer until he was off the floor and gave up. js/kelo-ik.js keloPalmOff(hand, p): palm, hollow of the fist, or the handle's middle the fist closed on (js/kelo-grip.js). Used at the lathe, bench, router, glass, oil, fuel: ANY new wait for his hands asks it. True, 405 s (trial 421.6).
+
+## 2. Sheet 12: .claude/handoffs/hands-sheet-12.jpg, nine pairs, each looked at enlarged. Cured on the way
+| what was seen | cause | now |
+|---|---|---|
+| fist swung right over on the saw in mid stroke, 5 cm off | wrist limit too small for a forearm's roll; at what is straight ahead at shoulder height the elbow's side is undefined | KELO_ROLL_MORE, elbow hangs down there, hand set last (js/kelo-ik.js keloFistRound); axis.way: the tool says which way round (WOOD_GRIPS third value); saw further out |
+| chin in the saw's handle (woodshop, 3.8 cm) | he bent over the bench for it | upright at the saw (js/woodtools.js) |
+| free hand 24 cm over the watering can | its point was read before the can came into his fist | told from the fist (js/plantcare.js pcPourHands) |
+| easel laid down through his own legs (trial too) | everything tall was laid flat | keloHandoffStands: what has feet far apart stands; long tools (a pickaxe) lie |
+
+## 3. The small ones
+| what | was | now |
+|---|---|---|
+| form side | came to him over a metre, 13 cm | he walks to the stack and round the form, 2 cm (js/shopmaker.js castSetForm) |
+| impact wrench in his head | 5.7 to 8.5 cm | 0: a length off the nut and the stand (js/garagehall.js GARAGE_NUT_STEP, GARAGE_FACE_STEP) |
+| wheel in his head, 9 to 18 cm | he stayed bent with it in his hands | up as soon as he has it (js/garage.js garageTake) |
+| wheels off changer and balancer | 8, 9 cm | 2, 1; off the turntable 6 |
+| shovel at the pickup | 10 cm, half open | 7 cm, fists shut (keloHandoffFist) |
+A thing now waits for hands still on their way, 0.4 s at most (keloHandoffComing).
+
+## 4. A cost that was not the hands (js/chunks.js chunkJobStop)
+Kitchen +26 %: a thing in the block of town by his house never stands still and called every joining of that block off, begun again for ever, 2 ms a frame. Whether a build shows it is a race while loading (the trial won it by luck), so ANY build may. Cured; probe: hands-mind/chunk-movers.see.js (SEE= of scripts/perf-same.cjs). What the mover is was not looked into (Mesh<Group<Group, chunk 1,-1).
+
+## 5. Gates
+Affected tests against 21ab287a: 360 files, 3805 tests, 10 failed: one real (pickaxe), cured, the others set-ups without the new helper; the 490 tests of the files touched by that pass, NOT the whole 360 again. After the chunks cure 116 of 116 of its files. build:site, build:web, smoke (174 models, 0 page errors, 0 missing) on 2e7a8a00. Live's six saves (main 9c7f9b53): 0 page errors, farms differ: nothing, quarry kept, on e1ab7030 (before the chunks cure). Whole frame against the trial, High, both orders: town +0.9 %, kitchen +1.0, hall +0.4, each +/- 1 to 2. Low NOT measured. NOT run: full npm test.
+Times: tire change 645 s (live 1653), casting 1176 (1188), woodshop 1977 (2040), altmill 833 (829), glass 722 (735), digging 185 (190). Slower than live but the same on the trial: oil change pickup 825 (live 770), fuelling the mixer 276 (217, all of it driving to the pump).
+
+## 6. OPEN, in this order
+1. The sweep: the 49 jobs at the end of tools-home-12.txt, farm, farmbuild, deed, mega, haul, shape, quarry, road, then --la 1, then cooking and pastimes. The arm and fist code changed (2.), so play the 117 of #12 again too when there is time.
+2. Seen, not cured: "Old filters into their drum" (oil change) jumps 21 cm into his hand; shovel to 6 cm in his leg while shovelling (3 % of looks); "Clamp 1 off" (woodshop) 12.7 cm in him for 2 looks of 12; mitre saw and push of a board half open for under 1 s; the wrench's back close to his eyes as he hangs it up.
+Pictures quickly: --card '<words>' (only under those cards) and --enough <n> (then stop), scene sheet12.xj.js with its own viewpoints; about a minute with --known.
+
+---
+
 # Hands and mind #13 (2026-12-30), on fix/hands-mind9 (from #12's 3328356; trial/update4c 21ab287a joined). READ FIRST; #12's to #1's handoffs follow below. READY 1
 
 ## 1. Frame time of the fist that shuts by itself (js/kelo-grip.js)

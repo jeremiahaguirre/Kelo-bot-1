@@ -565,7 +565,7 @@ async function projectTools(reach) {
         work(pose) { hands(pose()); },
         async away(pose) { if (!on) return; await swing(pose, true, 800); this.gone(); },
         now: () => on,
-        gone() { if (!on) return; if (typeof keloHeldTool !== 'undefined' && keloHeldTool.obj === on) keloHeldTool.obj = null; if (on.parent) on.parent.remove(on); on = null; delete reach.gl; delete reach.gr; delete reach.al; delete reach.ar; }
+        gone() { if (!on) return; if (typeof keloHeldTool !== 'undefined' && keloHeldTool.obj === on) keloHeldTool.obj = null; if (on.parent) on.parent.remove(on); on = null; delete reach.gl; delete reach.gr; delete reach.al; delete reach.ar; delete reach.nr; delete reach.nl; }
       };
     }
 // One log of the heap on the bench before him, rolled out of it to the edge in the first moment (js/projects.js projectSawStack)
@@ -788,7 +788,7 @@ async function projectBenchWork(p, plan, wip, stack, stackAt, fromLogs, stepTo =
           // (the rule laid along the piece and moved on, both hands on it; the block to and fro with the grain, his other hand on the piece)
           const toolAt = (x, k) => () => {
             const f = keloGroup.rotation.y, c = Math.cos(f), u = kind === 'rule' ? 0.16 * (0.5 - 0.5 * Math.cos(k * Math.PI * 2)) : 0.15 * Math.sin(k * Math.PI * 2 * Math.max(3, Math.round(each / 1500))), tx = Math.max(b.min.x, Math.min(b.max.x, x + u)); woodToolAt(tools.now(), _prSaw.set(tx, surf(tx, zc) + 0.004, zc), Math.abs(c) > 0.7 ? f : 0);
-            if (kind === 'rule') return null; const hx = Math.max(b.min.x, Math.min(b.max.x, x + (c < 0 ? -0.36 : 0.36))); return _prHold.set(hx, surf(hx, zc) + 0.02, zc);
+            if (kind === 'rule') return null; const hx = Math.max(b.min.x, Math.min(b.max.x, x + (c < 0 ? -0.36 : 0.36))); return _prHold.set(hx, surf(hx, zc) + 0.004, zc);
           };
           for (const x of order) {
             if (stopped()) return false;
@@ -828,7 +828,17 @@ function projectLayOnBench(wip) {
       const y = wip.position.y, b = new THREE.Box3().setFromObject(wip), h = b.max.y - b.min.y, w = Math.max(b.max.x - b.min.x, b.max.z - b.min.z);
       if (!(h >= PROJECT_LIES) || h < 2 * w) return false;
       wip.rotation.z = Math.PI / 2; wip.updateMatrixWorld(true);
-      const l = new THREE.Box3().setFromObject(wip), to = k => (b.min[k] + b.max[k] - l.min[k] - l.max[k]) / 2; wip.position.x += to('x'); wip.position.z += to('z'); wip.position.y += y - l.min.y; wip.updateMatrixWorld(true); return true;
+      const l = new THREE.Box3().setFromObject(wip), to = k => (b.min[k] + b.max[k] - l.min[k] - l.max[k]) / 2; wip.position.x += to('x'); wip.position.z += to('z'); wip.position.y += y - l.min.y; projectRestOn(wip, y); return true;
+    }
+// Lying on its widest end alone, a birdhouse on its post hung level over the bench, 30 cm in the air: it leans until its thin end lies on the bench too
+function projectRestOn(wip, y) {
+      wip.updateMatrixWorld(true); const P = [], v = new THREE.Vector3(), o = wip.position;
+      wip.traverse(m => { const a = m.isMesh && !(m.userData && m.userData.isLabel) && m.geometry.attributes.position; if (a) for (let i = 0; i < a.count; i++) { v.fromBufferAttribute(a, i).applyMatrix4(m.matrixWorld); P.push([v.x - o.x, v.y - o.y]); } });
+      if (!P.length) return; const x0 = Math.min(...P.map(p => p[0])), x1 = Math.max(...P.map(p => p[0])), third = (x1 - x0) / 3;
+      const low = (a, f) => { const c = Math.cos(a), s = Math.sin(a); let m = Infinity; for (const p of P) if (!f || f(p)) m = Math.min(m, p[0] * s + p[1] * c); return m; }, L = p => p[0] < x0 + third, R = p => p[0] > x1 - third, d = low(0, R) - low(0, L);
+      if (Math.abs(d) < 0.03) return; const dir = d > 0 ? -1 : 1, up = d > 0 ? R : L; let a = 0, b = 0.45;   // (the end that is up comes down)
+      if (low(dir * b, up) > low(dir * b) + 1e-4) return; for (let i = 0; i < 24; i++) { const m = (a + b) / 2; if (low(dir * m, up) > low(dir * m) + 1e-4) a = m; else b = m; }
+      wip.rotation.z += dir * b; wip.position.y = y - low(dir * b); wip.updateMatrixWorld(true);
     }
 // Where the forks go in under a piece standing on its floor, the forks heading along f ({ x, z }, unit; the
 // truck square to the world's axes): the height (world y of the forks' underside) at which both tines slide

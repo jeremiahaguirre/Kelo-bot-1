@@ -133,7 +133,8 @@ function laPaveStudio(W, g, M, put) {
       put('grate', gx, Y + 0.001, zb - 3.2, 0, 3.2, 0.5);
       const B = st.backlot;
       if (B) {
-        const zs = Object.values(B.fronts).map(f => f.z), z0 = Math.min(...zs) + 1.0, z1 = Math.max(...zs) - 1.0, x0 = B.bl.x0 - 2, x1 = B.bl.x1 + 2, w = laM(2.6), cz = (z0 + z1) / 2, half = laM(4.2), road = laFloor('asphalt', { color: 0x6f6e6b });
+        const zs = Object.values(B.fronts).map(f => f.z), z0 = Math.min(...zs) + 1.0, z1 = Math.max(...zs) - 1.0, x0 = B.bl.x0 - 2, x1 = B.bl.x1 + 2, w = laM(2.6), cz = (z0 + z1) / 2, half = laM(4.2), road = laFloor('asphalt', { own: true, color: 0x6f6e6b }); Object.assign(road, { polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 });   // (a finger's breadth over the lot: from afar its edge was torn)
+        
         [[z0, z0 + w], [z1 - w, z1]].forEach(([a, b], i) => { slab(x0, x1, a, b); const k = i ? a : b; slab(x0, x1, k - (i ? laM(0.15) : 0), k + (i ? 0 : laM(0.15)), edge, 0.016); });
         slab(x0 - 14, x1 + 6, cz - half, cz + half, road, 0.006);
         const over = [x0 + 30, x1 - 30];

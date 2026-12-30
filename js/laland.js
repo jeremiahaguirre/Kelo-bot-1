@@ -84,8 +84,8 @@ function laScrubLoad() {
       }));
     }
 if (typeof laOnReady === 'function') laOnReady(() => { laScrubLoad(); });
-// Both kits in, or 12 s gone by (a slow line: the town is then built without them)
-function laKitsReady() { return Promise.race([Promise.all([laRoofKitLoad(), laScrubLoad()]), new Promise(r => setTimeout(r, 12000))]); }
+// The kits in, or 12 s gone by (a slow line: the town is then built without them)
+function laKitsReady() { return Promise.race([Promise.all([laRoofKitLoad(), laScrubLoad(), typeof laSetFrontsLoad === 'function' ? laSetFrontsLoad() : null]), new Promise(r => setTimeout(r, 12000))]); }
 
 // (after the rain's own part, js/matterstate.js: what soaks the water up is dark, never a mirror)
 const LA_SOAKS = '#include <emissivemap_fragment>\n\troughnessFactor = max( roughnessFactor, 0.8 );';

@@ -159,8 +159,9 @@ function laMaterials() {
         sea: new THREE.MeshPhysicalMaterial({ color: 0x1a6a91, roughness: 0.06, metalness: 0, ior: 1.333, reflectivity: 0.9, envMapIntensity: 1.4, normalMap: seaNor, normalScale: new THREE.Vector2(0.42, 0.42), transparent: true, opacity: 0.88 }),
         paint: std(0xe6e7e5, 0.88), yellow: std(0xf2c230, 0.88), ballast: std(0x77726a, 0.96), sleeper: std(0x5b5650, 0.9),
         rail: std(0x8e9196, 0.3, 0.88, { envMapIntensity: 1.2 }), dark: std(0x0b0c0e, 0.92),
-        glass: new THREE.MeshStandardMaterial({ color: 0x7fa6c2, roughness: 0.04, metalness: 0.65, envMapIntensity: 1.5, transparent: true, opacity: 0.46, depthWrite: false }),
+        glass: new THREE.MeshStandardMaterial({ color: 0x92a6ab, roughness: 0.04, metalness: 0.65, envMapIntensity: 1.5, transparent: true, opacity: 0.36, depthWrite: false }),
         promenade: std(0xdcd7cd, 0.86), steel: std(0x68707a, 0.35, 0.78, { envMapIntensity: 1.25 }), boardwalk: std(0x9c7a55, 0.85), white: std(0xf1f2f4, 0.58), canopy: std(0x2f3d4c, 0.52, 0.45), brick: std(0xa65f45, 0.88), stucco: std(0xefe2cc, 0.88),
+        setBrick: std(0xffffff, 0.92, 0, { vertexColors: true }), setStucco: std(0xffffff, 0.92, 0, { vertexColors: true }),   // (js/lasetfronts.js: their colours are on the corners)
         proxy: new THREE.MeshBasicMaterial({ visible: false })
       };
       laPbrMaterials(laMats);
@@ -224,16 +225,17 @@ function laDeckMaterial(turned) {
 // material with userData.laTile). Loaded once, only when LA is first built; the plain colours stand in
 // until they arrive and on the low graphics level.
 const LA_PBR = {
-  stucco: ['beige_wall_001', 5], boardwalk: ['oak_veneer_02', 1.6], brick: ['red_brick', 3],
+  stucco: ['beige_wall_001', 5], boardwalk: ['oak_veneer_02', 1.6], brick: ['red_brick', 3], setBrick: ['red_brick', 3], setStucco: ['beige_wall_001', 5],
   canopy: ['corrugated_iron', 3]
 };
 // Paving seen by day in its real colour: the photo's own average (sRGB, measured from the file) is divided out, so the
 // surface comes out as dry, sun-bleached asphalt (it reflects about 13% of the light), weathered deck boards, light
 // concrete. Tinting the dark photos with a dark colour made them nearly black.
 const LA_PBR_COLOUR = {
-  boardwalk: { mean: [0.797, 0.798, 0.797], noRough: true, own: [0.50, 0.41, 0.32] }
+  boardwalk: { mean: [0.797, 0.798, 0.797], noRough: true, own: [0.50, 0.41, 0.32] },
+  setBrick: { mean: [0.558, 0.403, 0.315], own: [1, 1, 1] }, setStucco: { mean: [0.62, 0.552, 0.469], own: [1, 1, 1] }
 };
-const LA_PBR_WEATHER = { stucco: 'plaster', brick: 'brick' };
+const LA_PBR_WEATHER = { stucco: 'plaster', brick: 'brick', setStucco: 'plaster', setBrick: 'brick' };
 const laPbrCache = {};
 // LA's pictures are fetched as he sets off, while he walks to the station and rides, so they are there when LA is built (BUG-741). Only
 // the files: they are unpacked and sent behind the black as ever, no work while the ride is seen.
@@ -250,7 +252,7 @@ function laPicturesAhead() {
     }
 // Low has no photo sets (as at home, look.js lookCC0Material): the same materials get the drawn finish (texture
 // and bump, js/materials.js) instead, never flat colour. Called again when the level changes in LA.
-const LA_PBR_DRAWN = { stucco: 'plaster', boardwalk: 'wood', brick: 'brick', canopy: 'metalroof' };
+const LA_PBR_DRAWN = { stucco: 'plaster', boardwalk: 'wood', brick: 'brick', setStucco: 'plaster', setBrick: 'brick', canopy: 'metalroof' };
 function laPbrMaterials(M) {
       // (the graphics level's own flag, as look.js lookCC0Material reads it: photo sets with normalDetail)
       const low = typeof graphics === 'function' ? !graphics().normalDetail : typeof graphicsLevel === 'string' && graphicsLevel === 'fast';

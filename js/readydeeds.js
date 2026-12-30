@@ -10,9 +10,9 @@
 // The four beds from the outside of each row, and what lies before him there (js/needs.js gardenBedOf stands the same way)
 const gardenStands = () => [0, 1, 3, 2].map(i => ({ x: MAP_LAYOUT.garden.x + (i % 2) * 2.4, z: MAP_LAYOUT.garden.z + (i < 2 ? -1.2 : 3) }));
 const gardenFace = s => ({ x: s.x, z: s.z + (s.z < MAP_LAYOUT.garden.z ? 1.2 : -1.2) });
-// His round of an evening: the doors of the Storehouse, the Workshop and the Museum, from before each
-const roundStands = () => ['storehouse', 'workshop', 'museum'].map(k => TOWN_LOCATIONS[k]).filter(Boolean).map(p => ({ x: p.x, z: p.z }));
-const roundFace = s => { const b = ['storehouse', 'workshop', 'museum'].map(k => [TOWN_LOCATIONS[k], MAP_LAYOUT[k]]).find(([p]) => p && Math.hypot(p.x - s.x, p.z - s.z) < 0.5); return b && b[1] ? { x: b[1].x, z: b[1].z } : { x: s.x, z: s.z - 5 }; };
+// His round of an evening: the doors of the Storehouse and the Museum, from before each
+const roundStands = () => ['storehouse', 'museum'].map(k => TOWN_LOCATIONS[k]).filter(Boolean).map(p => ({ x: p.x, z: p.z }));
+const roundFace = s => { const b = ['storehouse', 'museum'].map(k => [TOWN_LOCATIONS[k], MAP_LAYOUT[k]]).find(([p]) => p && Math.hypot(p.x - s.x, p.z - s.z) < 0.5); return b && b[1] ? { x: b[1].x, z: b[1].z } : { x: s.x, z: s.z - 5 }; };
 // Along the lake from the lakeshore eastward, dry: two units up from the water's edge (and not on the shore gravel between, where vehicles go)
 const shoreStands = () => [6, 16, 70, 80, 90].map(x => ({ x, z: siteShoreZ(x) - 2 }));
 const READY_DEEDS = [
@@ -56,9 +56,9 @@ const READY_DEEDS = [
   { key: 'balloon-field', title: 'Looking up at the sky over the balloon field', emoji: '🎈', place: 'the balloon field', spot: () => ({ x: SITE.balloonField.x + 22, z: SITE.balloonField.z + 22 }), face: () => SITE.balloonField, act: 'look',
     about: 'the sky over the balloon field', wonder: 'Which way would I drift from here today?', say: 'So much sky, and so much grass under it.',
     diary: 'I walked out to the balloon field and looked up for a while to see which way the clouds went.' },
-  { key: 'round', title: 'Seeing that everything is shut for the night', emoji: '🔦', place: 'the doors of his buildings', spot: () => roundStands()[0], face: roundFace, stops: () => roundStands().slice(1), act: 'look',
+  { key: 'round', title: 'Seeing that his doors are shut for the night', emoji: '🔦', place: 'the doors of his buildings', spot: () => roundStands()[0], face: roundFace, stops: () => roundStands().slice(1), act: 'look',
     when: now => now.hour >= 21 || now.hour < 5, about: 'the doors at night', wonder: 'Does a building know when it is alone?', say: 'One last look at the doors.',
-    diary: 'I went round the Storehouse, the Workshop and the Museum in the dark and saw that every door was shut.' },
+    diary: 'I went by the Storehouse and the Museum in the dark and saw that their doors were shut.' },
   // (a visit: the door, the counter and the seat are the cafe's own, js/interiors.js)
   { key: 'cafe', title: 'A visit to Bean & Byte', emoji: '☕', place: 'the cafe', visit: 'cafe', spot: () => TOWN_LOCATIONS.cafe,
     about: 'the sound of the cafe', wonder: 'Why does an espresso machine sound like rain far out at sea?', say: 'I missed the hiss of the steam wand.' }

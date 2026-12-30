@@ -796,7 +796,7 @@ const LA_CL_ID = { vase: 'cl-vase', lantern: 'cl-lantern', planter: 'cl-planter'
 function laCLTableGoods(c, r) { return ['vase', 'lantern', 'planter'][(c + r + 3) % 3]; }
 function* laBuildCasaLuz(W, lot) {
       const M = laMaterials();
-      const stucco = new THREE.MeshStandardMaterial({ color: 0xf1e7d6, roughness: 0.95 }), terra = laFrMat(W, 'terracotta', 0xb5562e), glazed = laFrTiles(W);
+      const stucco = new THREE.MeshStandardMaterial({ color: 0xf1e7d6, roughness: 0.95 }), terra = laFrMat(W, 'terracotta', 0xa5664a), glazed = laFrTiles(W);
       const wood = new THREE.MeshStandardMaterial({ color: 0x7a4a26, roughness: 0.7 }), iron = laFrMat(W, 'castiron', 0x26262a);
       const H = laM(5.4), HH = laM(7.6), HW = laM(11), GH = laM(3.3);
       const S = laFlagshipShell(W, 'casaLuz', 'Casa Luz', lot, H, stucco, new THREE.MeshStandardMaterial({ color: 0xf6efe2, roughness: 0.9 }), new THREE.MeshStandardMaterial({ color: 0xb5734a, roughness: 0.7 }));

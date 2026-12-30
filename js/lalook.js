@@ -192,7 +192,7 @@ function laLookGrassY(W, x, z, lawns, blocks) {
     }
 
 const laLookM4 = new THREE.Matrix4(), laLookQ = new THREE.Quaternion(), laLookS = new THREE.Vector3(), laLookP = new THREE.Vector3(), laLookUp = new THREE.Vector3(0, 1, 0), laLookC = new THREE.Color();
-const LA_LOOK_LAWN = new THREE.Color(0x6f9a46), LA_LOOK_HILL = new THREE.Color(0x6e8644);
+const LA_LOOK_LAWN = new THREE.Color(0x6b7e47), LA_LOOK_HILL = new THREE.Color(0x6e8644);
 // (no allocation in the frame: one reused context, reused near-lists and spheres, a numeric key)
 const laLookRingCtx = { W: null, L: null, tx: 0, tz: 0, R: 0, Ri: 0, ox: 0, oz: 0, flowerChance: 0, k: 0, kf: 0, lawns: [], blocks: [] };
 function laLookNear(list, out, tx, tz, R) {

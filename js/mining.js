@@ -273,6 +273,8 @@ async function fillDigSite(site) {
       if (typeof holdJobTool === 'function') await holdJobTool(/shovel|spade|pick ?axe/i, 'normal');
       if (!(await walkThere({ x: site.x - 0.9, z: site.z }, 'my old dig site'))) return false;
       state.botRotY = Math.atan2(p.x - state.botPos.x, p.z - state.botPos.z);
+      // (the shovel in his hands as he begins, whatever came between: without it the auger built into his fist turned in the hole)
+      if (typeof holdJobTool === 'function') await holdJobTool(/shovel|spade|pick ?axe/i, 'digging');
       state.moodTitle = 'Filling in an old hole';
       state.microPose = 'digging';
       renderAllUI();

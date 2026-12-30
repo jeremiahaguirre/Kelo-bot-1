@@ -945,6 +945,25 @@ async function farm2Irrigate(p, on) {
       X.irrigating[p.id] = on;
       return true;
     }
+// Beans and squash by hand: a green crate from the packing shed down beside him at the plants, he on his knee, one hand holding the plant, the other from it to
+// the crate and back, the crate fuller each time; up with it and on to the next place. (He stood at the end of the bed for minutes, both arms hanging)
+function farmPickCrate(crop, k = 0) { try { return typeof farmPackCrate === 'function' && farmGlbScene('packshed') ? farmPackCrate(crop, k) : null; } catch (e) { return null; } }
+async function farmPickBed(p, crop, crate, k0, k1, ms, right) {
+      state.botRotY = right ? -Math.PI / 2 : Math.PI / 2; state.targetPos = { ...state.botPos }; await farmPause(700);
+      const at = (ahead, side, h) => { const g = keloGroup.position, a = keloGroup.rotation.y, x = g.x + Math.sin(a) * ahead + Math.cos(a) * side, z = g.z + Math.cos(a) * ahead - Math.sin(a) * side; return new THREE.Vector3(x, keloFloorAt(x, z) + h, z); };
+      const C0 = at(0.5, 0.62, 0); if (carriedObject === crate) { let there = false; setCarriedObject(null, 0, { to: C0, placed: () => { there = true; } }); await farmUntil(() => there, 4000); await keloHandoffSettled(); }
+      const one = farmPackPiece('potato', crop), L = new THREE.Vector3(), R = new THREE.Vector3(), CYC = 2600, clock = keloClock(), soft = v => { v = Math.max(0, Math.min(1, v)); return v * v * (3 - 2 * v); };
+      keloDoing('kneelOver'); await farmPause(1100);
+      if (one) { one.scale.setScalar((crop === 'bean' ? 0.35 : 1.6) / (keloRightHand.getWorldScale(new THREE.Vector3()).x || 1)); one.position.set(0, -KELO_PALM - 0.03, 0.03); one.visible = false; one.name = 'picked'; keloRightHand.add(one); }
+      const t0 = clock(), hands = () => {
+        const t = clock() - t0, n = Math.floor(t / CYC), u = (t % CYC) / CYC, go = soft((u - 0.3) / 0.25) * (1 - soft((u - 0.7) / 0.25)), w = 0.08 * Math.sin(n * 2.4);   // (a little further along each time)
+        L.copy(at(0.62 + w, -0.2, 0.34)); R.copy(at(0.66 + w, 0.08, 0.3)).lerp(at(0.5, 0.55, 0.62), go); if (one) one.visible = u > 0.27 && u < 0.64; return { own: true, l: L, r: R };
+      };
+      setKeloReach(hands, ms + 60000, { held: true });
+      try { const e = clock() + ms / farmFastK(); while (clock() < e) { if (crate.userData.fill) crate.userData.fill(k0 + (k1 - k0) * (1 - (e - clock()) * farmFastK() / ms)); await farmPause(400); } }
+      finally { clearKeloReach(hands); keloDoing(null); if (one && one.parent) one.parent.remove(one); }
+      await farmPause(1100); if (crate.parent && !carriedObject) { setCarriedObject(crate, 0, { lies: true }); await keloHandoffSettled(); }
+    }
 async function farm2HarvestPlot(p) {
       if (p.toPack) return farm2PackPlot(p);
       const crop = p.crop, C = FARM_CROPS[crop];
@@ -953,13 +972,17 @@ async function farm2HarvestPlot(p) {
       else {
         // squash and beans are picked by hand, walking the beds with crates
         const k = farmFastK(), n = Math.max(2, Math.round((p.z1 - p.z0) / (1.8 * FARM_U)));
-        farmSay(`Picking the ${C.label.toLowerCase()}`, C.emoji, crop === 'squash' ? 'Cutting each butternut with a bit of stem, into crates, to cure in the sun a few days.' : 'Down every bed picking beans into a bucket: the long straight pods, the small ones left for next week.');
+        // (a crate from the packing shed first)
+        let crate = null; if ((farmState().buildings.packshed || {}).stage === 'done') { farmSay('Fetching a crate for the picking', '📦'); if (await farmGo(farm2Spot('packshed'), 240000)) { await farmUntil(() => farmGlbScene('packshed'), 4000); if ((crate = farmPickCrate(crop))) { setCarriedObject(crate); await keloHandoffSettled(); } } }
+        const crateOff = () => { if (crate && carriedObject === crate) setCarriedObject(null); else if (crate && crate.parent) crate.parent.remove(crate); };
+        farmSay(`Picking the ${C.label.toLowerCase()}`, C.emoji, crop === 'squash' ? 'Cutting each butternut with a bit of stem, into crates, to cure in the sun a few days.' : 'Down every bed picking beans into a crate: the long straight pods, the small ones left for next week.');
         for (let i = 0; i < n; i++) {
           if (k > 1 && i % k !== 0 && i !== n - 1) continue;
           const z = p.z1 - (i + 0.5) * (p.z1 - p.z0) / n;
-          if (!(await farmGo({ x: i % 2 ? p.x1 - 1 : p.x0 + 1, z }, 120000))) return farmRouteWait('reaching the vegetable bed');
-          await farmPause(jobMinutesMs(crop === 'bean' ? 3 : 2));
+          if (!(await farmGo({ x: i % 2 ? p.x1 - 1 : p.x0 + 1, z }, 120000))) { crateOff(); return farmRouteWait('reaching the vegetable bed'); }
+          const ms = jobMinutesMs(crop === 'bean' ? 3 : 2); if (crate) await farmPickBed(p, crop, crate, i / n, (i + 1) / n, Math.max(4000, ms - 6000), Boolean(i % 2)); else await farmPause(ms);
         }
+        if (crate) { farmSay(`Taking the ${C.label.toLowerCase()} to the packing shed`, '📦'); await farmGo(farm2Spot('packshed'), 240000); crateOff(); await keloHandoffSettled(); }
         farm2OpDone(p, 'dig');
       }
       if (r !== true) return r;

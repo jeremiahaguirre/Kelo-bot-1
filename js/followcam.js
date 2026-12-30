@@ -1492,7 +1492,7 @@ function fcamFadeWarm(o, own, done) {
   if (!fresh.length || typeof renderer === 'undefined' || !renderer || typeof renderer.compileAsync !== 'function' || typeof scene === 'undefined') { done(); return; }
   const first = fresh.map(fcamFadeCopy);
   fresh.forEach((m, i) => fcamFadeFirst.set(m, first[i]));
-  const mats = first.length > 1 ? first : first[0], probe = o.isInstancedMesh ? new THREE.InstancedMesh(o.geometry, mats, 1) : new THREE.Mesh(o.geometry, mats);
+  const mats = first.length > 1 ? first : first[0], probe = o.isInstancedMesh ? new THREE.InstancedMesh(o.geometry, mats, 1) : o.isSkinnedMesh ? new THREE.SkinnedMesh(o.geometry, mats) : new THREE.Mesh(o.geometry, mats);
   if (o.isInstancedMesh && o.instanceColor) probe.setColorAt(0, new THREE.Color());
   probe.receiveShadow = o.receiveShadow;
   const was = renderer.getRenderTarget(), target = typeof postComposer !== 'undefined' && postComposer ? postComposer.readBuffer : null;
@@ -1759,6 +1759,7 @@ function fcamFadeStep(T, dt) {
         begun += fcamFadeKeep(c.o, now);
       }
     }
+    if (typeof fcamFolkLook === 'function') fcamFolkLook(T);
     V.besideT = beside ? (V.besideT || 0) + Math.min(gone, 0.2) : 0;
   }
   // (what had faded as he walked up to it is whole again as he takes his seat, however near the lens is to it)

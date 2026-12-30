@@ -41,3 +41,7 @@ test('a screen a hand clear of the desk goes with the desk', () => {
   const { R, scene } = world(), a = new THREE.MeshStandardMaterial({ color: 0x777777 }), b = new THREE.MeshStandardMaterial({ color: 0x3399ff }), g = new THREE.Group(); scene.add(g); const put = (m, w, h, d, x, y) => { const o = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), m); o.position.set(x, y, 0); g.add(o); };
   for (const x of [0, 6]) { put(a, 2.6, 0.1, 1.1, x, 1.05); put(a, 0.1, 1, 1, x - 1.2, 0.5); put(a, 0.1, 1, 1, x + 1.2, 0.5); put(b, 0.9, 0.6, 0.03, x, 1.55); } scene.updateMatrixWorld(true); R.merge(g); const L = R.look({ x: 3, y: 2, z: 3 }, 1000).filter(c => c.lot.R.root === g); assert.equal(L.map(c => c.lot.parts.length).join(), '4,4');
 });
+test('a passer-by before the lens or between it and him is in the way; one beside, behind him or far below the look is not', () => {
+  const { ctx } = world(), way = vm.runInContext('camera.fov = 50; camera.aspect = 1.6; fcamFolkInWay', ctx), P = { x: 0, y: 2.6, z: 6 }, T = { x: 0, y: 1.6, z: 0 };
+  assert.ok(way(0.2, 0, 3, P, T), 'between'); assert.ok(way(0.7, 0, 4.6, P, T), 'right before the lens, a little aside'); assert.ok(!way(1.5, 0, 2, P, T), 'aside'); assert.ok(!way(0, 0, -1, P, T), 'behind him'); assert.ok(!way(0, 0, 7, P, T), 'behind the lens'); assert.ok(!way(0, 0, 4, { x: 0, y: 9, z: 6 }, T), 'far below');
+});

@@ -176,3 +176,17 @@ function fcamLotOpen(a, d, L) {
   let best = L, l = null; for (const c of fcamLotAt.list) { const h = fcamLotHit(c, a, d, 0, best); if (h < best) { best = h; l = c.lot; } }
   if (!l) return; const now = performance.now(); fcamLotKeep(l, now); if (!fcamLotsOut.has(l)) return; l.hold = Math.max(l.hold, 1.5); if (l.k > 0.8) l.open = now + 1500;
 }
+// LA's people move and bend, no ray of the camera asks for them: a passer-by's back stood right before the lens, or between it and him. Such a one is see-through as
+// long as he is in the way. (c: where he stands; a post 0.35 thick and as tall as he is will do)
+const FCAM_FOLK = { thick: 0.5, tall: 2.1, close: 2 };
+function fcamFolkInWay(x, y, z, P, T) {
+  const dx = T.x - P.x, dz = T.z - P.z, L = Math.hypot(dx, dz); if (L < 0.5) return false;
+  const fx = dx / L, fz = dz / L, t = (x - P.x) * fx + (z - P.z) * fz, off = Math.abs((x - P.x) * fz - (z - P.z) * fx); if (t < 0.1 || t > L - 0.6) return false;
+  const sees = P.y + (T.y - P.y) * t / L; if (sees > y + FCAM_FOLK.tall + 0.3 || sees < y - 0.6) return false;   // (over his head)
+  return off < FCAM_FOLK.thick || (t < FCAM_FOLK.close && off < t * Math.tan(camera.fov * Math.PI / 360) * camera.aspect + 0.2);
+}
+function fcamFolkLook(T) {
+  const C = typeof laWorld !== 'undefined' && laWorld && laWorld.crowd, g = C && C.ready && laWorld.group; if (!g) return;
+  for (const p of C.people) { const r = p.root, q = r && r.position; if (!q || !r.visible || r.parent !== g) continue; const x = q.x + g.position.x, z = q.z + g.position.z; if (Math.abs(x - T.x) > 9 || Math.abs(z - T.z) > 9) continue;
+    if (fcamFolkInWay(x, q.y + g.position.y, z, fcamView.p, T)) r.traverse(o => { if (!o.isMesh || !o.material) return; const f = fcamFades.get(o); if (f) f.hold = FCAM_FADE_HOLD_S * 0.4; else fcamFadeStart(o); }); }
+}

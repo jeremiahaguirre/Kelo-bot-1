@@ -31,7 +31,15 @@ That branch takes the rail cutting away and builds a tunnel hill, so here the cu
 - **BUG-735**: `shadowSoftness` (js/realism.js): paler and wider-edged at a low sun, faint by the moon, full in rooms (skinIndoors). It works at home too: looked at in LA only. With the lens in a room and Kelo elsewhere the pale shadow still lets light through the walls: not looked at.
 - scripts/affected-tests.mjs finds no merge base in this shallow clone and then picks 0 tests: give it the sha, `node scripts/affected-tests.mjs 29c0e9b629`.
 
+## READY 2, measured against 92f3a6297
+- Frames (perf-same, 200 frames, 2 copies, drawing left out): High street +1.2 % (+/- 1.3), beach +0.4 % (+/- 0.9); Medium street -0.5 % (+/- 1.1), beach -1.1 % (+/- 0.7). Draws up 16 to 26. Longest frame on High 37 -> 54 ms in the street, 44 -> 54 at the beach (one run each, cause not looked for). Low: not timed.
+- Building LA (5 each, in turns): 1608 -> 1445 ms, longest step 48 -> 42.
+- Saves made on main b055e1b's line (origin/main bf6a6da9), at home and in LA, load: 0 page errors, the compared state the same. Smoke 174 models, 0 page errors; both builds made.
+- Affected tests against 29c0e9b62: 4301 of 4302. The one, "every script that sets the level itself asks too", names scripts/cam-cabs.cjs and fails at 29c0e9b62 too. Full suite: at the join.
+- Sheet: `.claude/handoffs/la-surfaces-sheet-3.jpg`, before (92f3a6297) beside now; not yet shown to Jeremiah. Seen flaw: on the backlot the yellow line runs through the first crossing.
+
 ## Still to do
+0. The longest frame on High (above); the yellow line through the backlot's crossing.
 1. Wet: js/matterstate.js makes soaked surfaces mirror toward the sun; look at the home ground after rain (meadow, tracks, fields, streets). LA's new marks and lines in the wet: not looked at.
 2. Wood, brick, stucco, metal, tower glass (blue blocks), sand, sea edge, pier, park; by day, dusk, night, wet.
 3. Home at dusk and by night with the softer shadows, and home roads with the thinner cracks: pictures before and after.

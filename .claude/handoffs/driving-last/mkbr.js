@@ -1,0 +1,6 @@
+const fs=require('fs');
+// a vehicle set beside the plant or at a place, driven to a place and home by returnVehicleHome
+const go=(kind,from,goal)=>`(async()=>{ const T=__clock,v=state.vehicles.find(q=>vehicleTypeFor(q.name).kind==='${kind}'); if(!v) return 'no such'; v.fuel=100; ${from?`Object.assign(v,${JSON.stringify(from)}); renderVehicles3D(); await wait(1500);`:''} let t0=T.now, a='-', d=0; ${goal?`a=await driveVehicle(v,${JSON.stringify(goal)},'A drive'); d=Math.hypot(v.x-(${goal.x}),v.z-(${goal.z}));`:''} const s1=((T.now-t0)/1000).toFixed(0); await free(60); t0=T.now; const bay=homeBayFor(v); const h=await returnVehicleHome(v); const off=Math.hypot(v.x-bay.x,v.z-bay.z); return (a!==false&&h!==false&&d<20&&off<6)+' there '+a+' '+d.toFixed(1)+' off '+s1+' s, home '+h+' '+off.toFixed(1)+' off '+((T.now-t0)/1000).toFixed(0)+' s at '+[v.x,v.z,v.rotY||0].map(q=>q.toFixed(1)).join(); })()`;
+const P={x:190.6,z:-82.8,rotY:0.91},B={x:201.6,z:-96.2},Y={x:200,z:-57,rotY:0};
+const E={'br:mixer wedged home':go('mixer',P),'br:truck bridge':go('truck',Y,B),'br:grader bridge':go('grader',Y,B),'br:pickup bridge':go('pickup',Y,B),'br:mixer junction home':go('mixer',{x:131,z:-22,rotY:0}),'br:mixer east home':go('mixer',{x:292,z:-40,rotY:1.57})};
+const O={};for(const k in E)O[k]={run:E[k],day:200,hour:9}; fs.writeFileSync(__dirname+'/br.json',JSON.stringify(O));

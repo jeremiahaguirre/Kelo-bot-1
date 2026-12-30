@@ -567,6 +567,7 @@ async function farmAtCoupling(v, key) {
         const from = [9, 14].map(x => [at.xm + x, FARM_GATE_DM + 1]);
         for (const [x, d] of from) {
           if (!(await farmDrive(v, farmWorld(x, d))) || state.riding !== v.id) continue;
+          if (typeof farmStandStill === 'function' && !(await farmStandStill())) return false;
           const pull = farmRoundPath(drvRiding(), p, farmImplFacing(key), 'nose');
           if (pull && (await farmFollow(v, p, pull)) !== false && here()) return true;
         }
@@ -585,7 +586,7 @@ async function farmAtCoupling(v, key) {
       const h = farmImplFacing(key), way = () => { const me = typeof drvRiding === 'function' && drvRiding(); return me && farmRoundPath(me, p, h, nose ? 'nose' : 'back'); };
       // (the tool he comes for is a thing like any other but on the last straight bit up to it: his curve went 70 cm through the orchard sprayer. Only where
       // there is no other way, as before)
-      const look = async (rounds = [true, false]) => { for (const round of rounds) { farmImplState.round = round; try { const q = way(); if (q !== false) return q; const t = drvRiding() && (await farmShuntPath(drvRiding(), p, h, nose ? 'nose' : 'back')); if (t || state.riding !== v.id) return t; } finally { farmImplState.round = false; } } return false; };
+      const look = async (rounds = [true, false]) => { if (typeof farmStandStill === 'function' && !(await farmStandStill())) return false; for (const round of rounds) { farmImplState.round = round; try { const q = way(); if (q !== false) return q; const t = drvRiding() && (await farmShuntPath(drvRiding(), p, h, nose ? 'nose' : 'back')); if (t || state.riding !== v.id) return t; } finally { farmImplState.round = false; } } return false; };
       const paced = T => (typeof farmPaced === 'function' ? farmPaced(T) : T); let path = await look([true]);
       // (no way to line up from there: from a spot ahead and to one side, whence it backs round in one curve)
       // (a three-point turn where one curve does not fit, js/farmshunt.js)
@@ -597,7 +598,7 @@ async function farmAtCoupling(v, key) {
         if (path || n === 3 || state.riding !== v.id) break; if (Math.hypot(state.botPos.x - q.x, state.botPos.z - q.z) < 1.5 || !roomAt(q)) continue; n++; if (await farmDrive(v, q, 1, 60000, FARM_LAND_NEAR)) path = await look([true]);
       } }
       if (path === false && state.riding === v.id) path = await look([false]);
-      for (const q of land) { if (path || state.riding !== v.id) break; if (farmPathClear(drvRiding(), [{ ...q, h: h + Math.PI / 2 }, { ...q, h: h + Math.PI / 2 }]) && (await farmDrive(v, q, 1, 60000, FARM_LAND_NEAR))) path = way(); }
+      for (const q of land) { if (path || state.riding !== v.id) break; if (farmPathClear(drvRiding(), [{ ...q, h: h + Math.PI / 2 }, { ...q, h: h + Math.PI / 2 }]) && (await farmDrive(v, q, 1, 60000, FARM_LAND_NEAR)) && (typeof farmStandStill !== 'function' || (await farmStandStill()))) path = way(); }
       // (come to its place with the tool on, but crosswise, and no way to turn there: out to a spot before it and in again from there. The hay wagon stayed on
       // the tractor and went into its bay with it, live too, 2026-12-25)
       if (!path && !nose && farmToolOn(v.id)) for (const q of leads.concat(land)) {
@@ -607,7 +608,7 @@ async function farmAtCoupling(v, key) {
       if (path) {
         // (from here on it is his own, and he waits till the map of what is drawn there says so: on his way to it he went through the drill)
         farmImplState.coupling.near = true;
-        const me = drvRiding(); for (let i = 0; i < 25 && typeof vsPoseHits === 'function' && vsPoseHits(v, p.x, p.z, h, me) > 0; i++) await new Promise(r => setTimeout(r, 200));
+        const me = drvRiding(); for (let i = 0; i < 25 && typeof vsPoseHits === 'function' && vsPoseHits(v, p.x, p.z, h, me) > 0; i++) { await new Promise(r => setTimeout(r, 200)); if (typeof vsLandAgain === 'function') await vsLandAgain(p.x - 10, p.z - 10, p.x + 10, p.z + 10); }   // (looked over at once: he sat 5 s before the plough till its squares had their turn)
         await farmFollow(v, p, paced(path));
         // (there is there only when it stands square: held up on its curve it drove to the spot as it came, a quarter turn off, and the tool jumped round to
         // it, 6 u. From where it stands now the way is looked for again)
@@ -1363,6 +1364,7 @@ async function farmApproachOnce(v, a, dir) {
       const leads = !me ? [] : [16, 11].map(d => ({ x: a.x - dir * d, z: a.z })).filter(q => farmInSite(q.x - dir * me.len, q.z) && !farmFenced(q) && segmentClear(q.x, q.z, a.x, a.z, a));   // (nor in the pasture: the north field's strips begin 5 m from its fence)
       const lead = leads.find(q => farmTurnRoom(q, me.turnR)) || null, tight = leads.length > 0 && !lead;
       const lineUp = async () => {
+        if (typeof farmStandStill === 'function' && !(await farmStandStill())) return false;   // (planned while he still rolled, he was set back 0.37 u as he drove off)
         const now = riding(); let line = now && farmLineUpPath(now, a, dir);
         // (it stood across the end of the strip, 4 m from the fence, and set off on it like that: 'a clear run across the field', over and
         // over, on main too, 2026-12-23)

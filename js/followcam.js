@@ -574,11 +574,14 @@ function fcamLensStep(V, S, yaw, pitch, dist, dt, cast, floorAt) {
   // (a whole house of LA never fades: he goes round its corner, and for a second the view was nothing but its wall. Along his
   // steps as soon as it will be between them in a moment, and at his own pace, BUG-312)
   let hid = false;
-  const cut = V.rideT > 0 || V.inside ? fcamBoxCast : fcamWallsCast;   // (on foot the walls and gate pillars in LA's joined meshes too, BUG-761)
+  const cut = V.rideT > 0 || (V.inside && !fcamFarmRoom(S)) ? fcamBoxCast : fcamWallsCast;   // (on foot the walls and gate pillars in LA's joined meshes too, BUG-761)
   if ((fcamBoxes.length || (cut === fcamWallsCast && fcamWallMeshes().length)) && dt > 0 && V.still < 0.4) {
     const A = { x: S.x + (S.x - V.s.x) / dt * FCAM_CORNER_S, y: S.y, z: S.z + (S.z - V.s.z) / dt * FCAM_CORNER_S };
     hid = !fcamClear(cut, P, S) || (!fcamClear(cut, P, A) && fcamClear(cut, S, A));
   }
+  // (he is in the next room and the wall between hides him: after him along his steps at once. Its place behind him was free to it, so it went there, and from the
+  // farmhouse's kitchen into the mudroom the picture was a second of wall each time)
+  if (V.box && !V.boxed && V.lostT > 0.05 && !(V.rideT > 0) && V.still < 0.4) hid = true;
   V.s.x = S.x; V.s.y = S.y; V.s.z = S.z;
   // Can it get to where it belongs, at the full distance?
   const full = at(dist), free = fcamClear(cast, P, full) && exploreArmLensClear(cast, full.x, full.y, full.z);

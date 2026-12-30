@@ -1,0 +1,30 @@
+// A hand sent to a tool shuts round its handle, the weld is on the vehicle's own metal and not on a tire, lemons are pressed one by one (BUG-744)
+const { test } = require('node:test'), assert = require('node:assert/strict'), fs = require('fs'), path = require('path'), THREE = require('three');
+const root = path.join(__dirname, '..'), read = f => fs.readFileSync(path.join(root, f), 'utf8');
+const cut = (src, head) => { const i = src.indexOf(head); assert.ok(i >= 0, head); return src.slice(i, src.indexOf('\n    }', i) + 6); };
+test('each hand gets its own grip, also when the two change sides', () => {
+  const make = (keloReach, carriedObject) => new Function('keloReach', 'carriedObject', 'keloGripNow', cut(read('js/kelo-ik.js'), 'function keloGripsOf(') + 'return p => { keloGripsOf(p); return keloGripNow; };')(keloReach, carriedObject, {});
+  const fn = () => {}, p = { l: {}, r: {}, gl: 0.9, gr: 0.1, al: 'x' };
+  assert.deepEqual(make({ fn, swapFn: fn, swap: false, held: true, grip: null }, null)(p), { l: 0.9, r: 0.1, al: 'x', ar: null });
+  assert.deepEqual(make({ fn, swapFn: fn, swap: true, held: true, grip: null }, null)(p), { l: 0.1, r: 0.9, al: null, ar: 'x' });
+  assert.deepEqual(make({ fn, swapFn: fn, swap: true, held: true, grip: null }, null)({ ...p, own: true }), { l: 0.9, r: 0.1, al: 'x', ar: null });
+  assert.equal(make({ fn, held: true, grip: null }, { userData: { fist: {} } })({ l: {}, r: {} }).r, 0.88);
+  assert.equal(make({ fn, held: true, grip: null }, null)({ l: {}, r: {} }).r, null);
+});
+test('the saw: a fist round its handle, the other hand flat on the board', () => {
+  const src = read('js/woodtools.js'), i = src.indexOf('const WOOD_GRIPS'), f = new Function('THREE', src.slice(i, src.indexOf('\n    }', i) + 6) + 'return woodToolGrips;')(THREE), t = new THREE.Group(); t.rotation.z = Math.PI / 2; t.updateMatrixWorld(true); t.userData = { handTool: 'saw', grips: { r: {} } };
+  const o = f(t, {}); assert.ok(o.gl > 0.8 && o.gr < 0.2 && o.ar === null); assert.ok(Math.abs(o.al.x + 1) < 1e-6);
+});
+test('the crack is on the body of the vehicle, never on its wheel', () => {
+  const veh = new THREE.Group(), box = (n, x, y, z, w, h, d) => { const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), new THREE.MeshBasicMaterial()); m.position.set(x, y, z); const g = new THREE.Group(); g.name = n; g.add(m); veh.add(g); };
+  box('vglb:wheel_FL', -1.3, 1.1, 0, 0.4, 1.3, 1.3); box('vglb:body', 0, 1.4, 0.8, 2.2, 0.8, 5); veh.updateMatrixWorld(true);
+  const f = new Function('THREE', 'garageTripVehicle', 'vehicleMeshes', 'keloGroup', 'indoorTrip', cut(read('js/garage.js'), 'function garageFramePoint(') + 'return garageFramePoint;')(THREE, () => ({ id: 1 }), { 1: veh }, { position: new THREE.Vector3(-3, 0, 0) }, { pos: { y: 0 } })();
+  assert.ok(f, 'a place found'); const p = f(); assert.equal(f(), p); assert.ok(Math.abs(p.x + 1.1) < 1e-6 && p.y >= 0.95 && p.y <= 1.56 && Math.abs(p.z) > 0.6);
+});
+test('the lemon and the knife are of real size, and what is counted goes in one by one', () => {
+  const b = fs.readFileSync(path.join(root, 'assets/models/items/lemon-press.glb')), j = JSON.parse(b.subarray(20, 20 + b.readUInt32LE(12)).toString());
+  const size = n => { const lo = [9, 9, 9], hi = [-9, -9, -9]; j.meshes[j.nodes.find(q => q.name === n).mesh].primitives.forEach(p => { const a = j.accessors[p.attributes.POSITION]; for (let i = 0; i < 3; i++) { lo[i] = Math.min(lo[i], a.min[i]); hi[i] = Math.max(hi[i], a.max[i]); } }); return hi.map((v, i) => v - lo[i]); };
+  assert.ok(Math.abs(size('lemon')[0] - 0.058) < 0.002 && Math.abs(size('knife')[0] - 0.2) < 0.005 && Math.abs(size('half')[0] - 0.058) < 0.002);
+  const src = read('js/pastimes.js'), re = n => new Function('return ' + new RegExp(n + ' = (/.*?/)[,;]').exec(src)[1])(), one = q => re('STOVE_PIECES').test(q) && !re('STOVE_NOT_PIECES').test(q);
+  for (const q of ['a bag of lemons', 'an onion', 'a bag of tomatoes']) assert.ok(one(q), q); for (const q of ['a can of tomatoes', 'orange juice', 'a bag of sugar', 'a loaf of bread']) assert.ok(!one(q), q);
+});

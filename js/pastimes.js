@@ -531,7 +531,7 @@ async function stoveModel(name) {
 // His free hand (his own right) from the pack to p and back. A thing in it: g, its middle in his fist or, wide, between both palms
 function stoveOwn(x, y, z, out) { const f = keloGroup.rotation.y, c = Math.cos(f), n = Math.sin(f), k = keloGroup.position; return out.set(k.x + (x * c + z * n) * 1.6, k.y + y * 1.6, k.z + (-x * n + z * c) * 1.6); }
 async function stoveHeldWork(ms, frame) {
-      const clock = keloClock(), fn = () => frame(Math.min(ms, clock())); if (typeof keloHeldTool !== 'undefined') keloHeldTool.obj = null;
+      const clock = keloClock(), fn = () => frame(Math.min(ms, clock()));
       setKeloReach(fn, ms + 20000, { held: true }); try { while (clock() < ms) await keloNextFrame(); } finally { clearKeloReach(fn); }
     }
 async function stoveTipIn(name, at, grow = null, ms = 4200) {

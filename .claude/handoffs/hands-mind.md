@@ -1,4 +1,32 @@
-# Hands and mind #10 (2026-12-30), on fix/hands-mind8 (from #9's 27a47bb). READ FIRST; #9's to #1's handoffs follow below. READY
+# Hands and mind #11 (2026-12-30), on fix/hands-mind9 (from #10's b35a25831). READ FIRST; #10's to #1's handoffs follow below. NOT READY
+
+STOPPED at the context limit: point 1 (BUG-744 a, b, c) done but for the open lines below; point 2: the check is built, the sweep over ALL jobs is NOT run; points 3 (only what goes into pot and jug) and 4 NOT done. No sheet 12.
+
+## Why (seen in pictures from two sides, scripts/all-jobs.cjs --sides 1)
+| what | cause | cure |
+|---|---|---|
+| Every tool lay beside a half open hand | NOTHING shut his fingers when a step sent his hand somewhere (setKeloReach): grip stayed at rest, 0.3 | js/kelo-ik.js: a step's fn() may give gl, gr (how far each hand shuts) and al, ar (the way the handle runs, world): keloFistRound turns the wrist so the handle runs through the fist and solves the arm again. opts.grip as well. A carried thing in one fist (userData.fist): 0.88 by itself |
+| a) Sawing at the bench | the saw was there, his hand open beside its handle | js/woodtools.js WOOD_GRIPS, woodToolGrips (bench and woodshop); the step a little longer. The card said "Sawing" while he carried the cut planks to the bay: now "Carrying the cut pieces to the bay" |
+| b) Welding a truck frame | a big truck was lifted 1.2 u, over his reach: nothing at his height, the nozzle stopped at a point of its box, in the air | lifted 0.3 for this job; js/garage.js garageFramePoint: a point of the body's own metal at 0.95 to 1.55 u, never through a wheel. His other hand under the gun's neck. Both gloves were on |
+| c) Lemonade | the thing was tipped INSIDE what he carried, his hands stayed where the carried thing was: bottle, basket, sugar box all hung in the air | js/pastimes.js stoveTipIn anew: the thing goes where the step says and his hands are on it in the same frame. Counted things one by one; lemons laid on the board, cut with a knife, each half pressed over the jug (lemon-press.glb, tools/blender/items/models/lemon-press.py) |
+
+## The check
+all-jobs.cjs --tools 1 (scripts/tool-page.js): under each card, standing: tool drawn, palm to its faces, how far that hand is shut, its far end to the nearest face of the world. `node scripts/tool-table.cjs <out>` prints the misses, worst first.
+@@RESULT@@
+
+## OPEN, in this order
+1. Carrying the cut planks to the bay: they stand aslant THROUGH his body and his fingers come out of the board (look-pictures of "sh:1 bench"). Not looked into.
+2. Run --tools 1 over the whole job list (home, then --la 1), the table, cures. Reaches that give no gl/gr still have open hands: 60 and more callers of setKeloReach({ held: true }); the table names them. Give each gl, gr, al, ar.
+3. A soup and another dish in the pan with the new stoveTipIn: NOT played.
+4. The pans of point 4 (dead cards), the three missing pictures, sheet 12, frame times, live's six saves.
+Blender: PYTHONPATH with numpy for Python 3.12 (pip install --target X --python-version 3.12 --only-binary=:all: numpy).
+
+## Gates
+@@GATES@@
+
+---
+
+# Hands and mind #10 (2026-12-30), on fix/hands-mind8 (from #9's 27a47bb); #9's to #1's handoffs follow below. READY
 
 READY: the code is 6296aef (what comes after it is this file, GEMINI.md). Not merged with trial/update4c e2d81eb here; a trial join of the two had no conflict and builds.
 

@@ -424,11 +424,12 @@ function garageMigTip(T) { const o = T && T.gun && T.gun.userData.tip; if (!o ||
 // and no more than a step to either side. Asked once: the seam stays where it is. Null: nothing there
 function garageFramePoint(ctx) {
       const v = garageTripVehicle(), mesh = v && vehicleMeshes[v.id]; if (!mesh) return null; const k = keloGroup.position, floor = indoorTrip.pos.y, b = new THREE.Box3().setFromObject(mesh), sx = Math.sign(mesh.position.x - k.x) || 1; let best = null, score = 1e9;
+      const inWheel = o => { for (; o && o !== mesh; o = o.parent) if (/wheel|tire|tyre/i.test(o.name)) return true; return false; };
       const ray = new THREE.Raycaster(), o = new THREE.Vector3(), d = new THREE.Vector3(sx, 0, 0), n = new THREE.Vector3(), x0 = sx > 0 ? b.min.x - 0.1 : b.max.x + 0.1;
       for (let z = -1.5; z <= 1.51; z += 0.25) for (let y = 0.95; y <= 1.56; y += 0.1) {
-        ray.set(o.set(x0, floor + y, THREE.MathUtils.clamp(k.z + z, b.min.z + 0.2, b.max.z - 0.2)), d); ray.far = 1.2; const h = ray.intersectObject(mesh, true).find(q => q.object.visible && q.face && !(q.object.material && q.object.material.transparent)); if (!h) continue;
+        ray.set(o.set(x0, floor + y, THREE.MathUtils.clamp(k.z + z, b.min.z + 0.2, b.max.z - 0.2)), d); ray.far = 1.2; const h = ray.intersectObject(mesh, true).find(q => q.object.visible && q.face && !(q.object.material && q.object.material.transparent)); if (!h || inWheel(h.object)) continue;
         n.copy(h.face.normal).transformDirection(h.object.matrixWorld); if (Math.abs(n.x) < 0.6) continue;
-        const s = h.distance * 2 + Math.abs(z) * 0.35 + Math.abs(y - 1.25) * 0.5 + (/tire|tyre|rubber|wheel/i.test((h.object.material.name || '') + h.object.name) ? 3 : 0); if (s < score) { score = s; best = h.point.clone(); }
+        const s = h.distance * 2 + Math.abs(z) * 0.35 + Math.abs(y - 1.25) * 0.5 + (/tire|tyre|rubber/i.test(h.object.material.name || '') ? 9 : 0); if (s < Math.min(score, 8)) { score = s; best = h.point.clone(); }
       }
       return best ? () => best : null;
     }

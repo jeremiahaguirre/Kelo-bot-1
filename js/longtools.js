@@ -416,8 +416,8 @@ function keloLongPose(obj, dt) {
         if (board) keloLongRibs();   // (looked at in good time, before it goes under his arm)
         if (board) G.inside = dampTo(G.obj === obj && !first ? G.inside : keloLongUnderRoof(obj) ? 1 : 0, keloLongUnderRoof(obj) ? 1 : 0, 3, dt);
         const c = board ? 0.985 - 0.59 * G.inside : Math.max(0.3, Math.min(0.96, (KELO_LONG_TOP - Math.max(0, G.ground)) / len)), s = Math.sqrt(Math.max(0, 1 - c * c - side * side));
-        // (longer than he is tall it slopes back past him: beside him then, along his right side, never through his hips, BUG-746)
-        const past = board ? 0 : smoothstep((0.46 - (0.51 * B - s / c * 0.62 * B)) / 0.16), beside = past ? keloLongRibs() + 0.07 + S.thick * sc / 2 : 0;
+        // (longer than he is tall it slopes back past him: beside him then, along his right side, never through his hips, BUG-746; a rolled rug stays between his palms before him)
+        const past = board || S.thick * sc > 0.2 ? 0 : smoothstep((0.46 - (0.51 * B - s / c * 0.62 * B)) / 0.16), beside = past ? keloLongRibs() + 0.07 + S.thick * sc / 2 : 0;
         _klA.set(-side * (1 - 0.9 * past), -c, -s * (board ? G.inside : 1)).normalize();
         sep = 0.3;
         G.R.set(-0.09 * B - Math.max(0, beside - 0.09 * B) * past, 1.55 * B, 0.51 * B);

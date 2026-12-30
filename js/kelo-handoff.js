@@ -153,7 +153,8 @@ function keloHandoffUp(obj, opts) {
       const lies = Boolean(opts.lies && obj.parent);
       // (something tall that stands before him is taken where his hands come to it, upright: he bent down for it with his head through it, BUG-746)
       const shape = !lies && typeof keloLongKind === 'function' && keloLongKind(obj) ? keloLongShape(obj) : null, tall = !lies && at.y - keloHandoffFloorY() < KELO_HANDOFF.high && Math.max(u.hoH * obj.scale.y, shape ? shape.len * obj.scale.y : 0) > KELO_HANDOFF.tall;
-      if (tall && !opts.from) keloHandoffFront(at, KELO_HANDOFF.tallAhead);
+      // (and what comes up to his thighs stands as far off, he bends over it: a sack of fertilizer was 15 cm in his face)
+      if (!lies && !opts.from && (tall || u.hoH * obj.scale.y > 0.7)) keloHandoffFront(at, KELO_HANDOFF.tallAhead);
       let stood = null;
       if (lies) {
         scene.attach(obj);

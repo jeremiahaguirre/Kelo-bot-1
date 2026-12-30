@@ -522,6 +522,9 @@ function fcamLeaveStep(V, S, dt) {
   if (hold && a < 0.6) { L.waits = true; return { x: p0.x, y: p0.y + FCAM_UP, z: p0.z }; }
   let i = at;
   for (let far = 0; i < t.length - 1 && far < 1.2 && (Math.hypot(t[i + 1].x - S.x, t[i + 1].z - S.z) > (L.home ? FCAM_DOOR_NEAR : FCAM_LEAVE_NEAR) || (L.home && Math.hypot(t[i + 1].x - S.x, t[i + 1].z - S.z) > FCAM_MIN && !sees(t[i]))); i++) far += Math.hypot(t[i + 1].x - t[i].x, t[i + 1].z - t[i].z);
+  // (it must be able to get there: straight for a step beyond the farmhouse's door it hung on the front wall beside the frame, and for three seconds the picture was
+  // nothing but that wall while he walked off. The nearest step before it in line of the door comes first)
+  if (L.home) for (let j = i, n = 0; j >= 0 && n < 12; j--, n++) if (fcamClear(fcamCast, P, { x: t[j].x, y: t[j].y + FCAM_UP, z: t[j].z })) { i = j; break; }
   return { x: t[i].x, y: t[i].y + FCAM_UP, z: t[i].z };
 }
 // The lens is still on its way through the door at that place, after him: the door stays open for it as for him (it shut in its face, and the lens watched him go

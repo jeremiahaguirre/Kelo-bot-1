@@ -33,9 +33,9 @@ test('of an evening he reads his book once, then sits on his sofa for one long r
     state.activityCooldowns = {}; const o = []; at(15); o.push(easyBook(), easySitMs('home')); at(20); o.push(easyBook(), easyBook(), easySitMs('home'), easySitMs('lake')); return [o, read];`);
   assert.deepEqual(r, [[false, 600000, true, false, 1200000, 600000], 1]);
 });
-test('the book rests three hours; when everything rests he goes on with it after two; and it was the sofa too', async () => {
+test('the book rests three hours; when everything rests he goes on with it after one; and it was the sofa too', async () => {
   const r = await js(`const D = Date.now; let t = D(); Date.now = () => t; readABook = async () => ({ ok: true }); canTryKey = () => true; tryKey = (k, f) => f(); worldNow = () => ({ hour: 22, isNight: true, season: 'Summer' }); state.activityCooldowns = {};
-    const o = [easyBook(), pursuitResting('easy:home')]; t += 50 * 60000; o.push(easyBook(true)); t += 11 * 60000; o.push(easyBook(), easyBook(true)); t += 91 * 60000; o.push(easyBook()); Date.now = D; return o;`);
+    const o = [easyBook(), pursuitResting('easy:home')]; t += 20 * 60000; o.push(easyBook(true)); t += 11 * 60000; o.push(easyBook(), easyBook(true)); t += 91 * 60000; o.push(easyBook()); Date.now = D; return o;`);
   assert.deepEqual(r, [true, true, false, false, true, true]);
 });
 test('of an evening what is his to do comes before sitting, once each in three hours; nothing he does not have, nothing by day', async () => {

@@ -1,18 +1,19 @@
 // BUG-741: which pictures LA still waits for when the black lifts, on the real trip there, and for how long.
-//   node scripts/la-late.cjs [--site dir] [--graphics high] [--cpu 3] [--delay ms] [--kbps n] [--fail regex] [--files] [--ride]
+//   node scripts/la-late.cjs [--site dir] [--graphics high] [--cpu 3] [--delay ms] [--kbps n] [--fail regex [--fails 2]] [--files] [--ride]
 //   --delay: every picture of assets/textures/ comes so much later; --kbps: the whole line, from when the train leaves (a real browser's
-//   own brake); --fail: these never come. The drawing itself is left out, the shaders are not. --files: what was asked for when. --ride: the train at its own speed (else ten times as fast).
+//   own brake); --fail: these never come, or only after so many --fails for each. The drawing itself is left out, the shaders are not. --files: what was asked for when. --ride: the train at its own speed (else ten times as fast).
 const { chromium } = require('playwright');
 const http = require('http'), fs = require('fs'), path = require('path');
 const args = process.argv.slice(2), opt = (n, d) => { const i = args.indexOf('--' + n); return i < 0 ? d : (args[i + 1] && !args[i + 1].startsWith('--') ? args[i + 1] : true); };
 const ROOT = path.resolve(opt('site', path.join(__dirname, '..', '_site'))), GFX = opt('graphics', 'high'), CPU = +opt('cpu', 1), DELAY = +opt('delay', 0), KBPS = +opt('kbps', 0), FAIL = opt('fail', null) && new RegExp(opt('fail', ''));
 require('./perf-lib.cjs').levelOf(GFX);
 const T = { '.html': 'text/html', '.js': 'text/javascript', '.json': 'application/json', '.css': 'text/css', '.webp': 'image/webp', '.png': 'image/png', '.jpg': 'image/jpeg', '.glb': 'model/gltf-binary', '.svg': 'image/svg+xml', '.wasm': 'application/wasm' };
+const FAILS = +opt('fails', 1e9), failed = {};
 let slow = false; const asked = [], sleep = ms => new Promise(r => setTimeout(r, ms));
 const srv = http.createServer((q, r) => {
   let u = decodeURIComponent(q.url.split('?')[0]); if (u.endsWith('/')) u += 'index.html';
   const f = path.join(ROOT, u); asked.push([Date.now(), u]);
-  if (!f.startsWith(ROOT) || (slow && FAIL && FAIL.test(u)) || !fs.existsSync(f) || fs.statSync(f).isDirectory()) { r.writeHead(404); return r.end(); }
+  if (!f.startsWith(ROOT) || (slow && FAIL && FAIL.test(u) && (failed[u] = (failed[u] || 0) + 1) <= FAILS) || !fs.existsSync(f) || fs.statSync(f).isDirectory()) { r.writeHead(404); return r.end(); }
   setTimeout(() => { r.writeHead(200, { 'Content-Type': T[path.extname(f)] || 'application/octet-stream', 'Cache-Control': 'no-store' }); fs.createReadStream(f).pipe(r); }, slow && /assets\/textures\//.test(u) ? DELAY : 0);
 });
 /* global THREE, laSetPhase:writable, laTrip, laWorld, laUnlocked, laSetUnlocked, ensureLaLoaded, laTripStart, keloIsFree, laHomeStation, indoorTrip, tripWalk:writable, laRun:writable, laWalkTo:writable, laLife:writable, state, renderer, scene, LA_TIME_SCALE:writable */

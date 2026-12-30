@@ -180,6 +180,21 @@ def grow(o, d):
     return out
 def pad(x0, x1, y0, y1, z0, z1, m, r=.03): box(x0, x1, y0, y1, z0, z1, m, r, 3)
 
+def gather():
+    """All that was drawn as things in the scene, one for each part and material, in the model's own frame: [(part, material, object)]."""
+    out = []
+    for (p, m), bm in look._bm.items(): out.append((p, m, bm))
+    for (p, m), L in _raw.items():
+        bm = bmesh.new(); o = Vector(PIVOT.get(p, (0, 0, 0)))
+        for P, N in L:
+            f = bm.faces.new([bm.verts.new(vkit.g2b(*(q-o))) for q in P]); f.normal_update()
+            if f.normal.dot(vkit.g2b(*sum(N, Vector()))) < 0: f.normal_flip()
+        out.append((p, m, bm))
+    res = []
+    for p, m, bm in out:
+        me = bpy.data.meshes.new(p+'__'+m); bm.to_mesh(me); bm.free(); o = bpy.data.objects.new(p+'__'+m, me); bpy.context.scene.collection.objects.link(o); res.append((p, m, o))
+    look._bm.clear(); _raw.clear(); return res
+
 def done(name, angle=38):
     """One mesh for each part and material, its texture laid out in metres, and the file."""
     objs = {}
@@ -205,7 +220,7 @@ def done(name, angle=38):
             f.use_smooth = True; a = max(range(3), key=lambda i: abs(f.normal[i]))
             for l in f.loop_indices: c = me.vertices[me.loops[l].vertex_index].co; uv.data[l].uv = (c[0], c[2]) if a == 1 else (c[0], -c[1]) if a == 2 else (-c[1], c[2])      # (metres: along the body and up; along and across; across and up)
         me.use_auto_smooth = True; me.auto_smooth_angle = math.pi; me.normals_split_custom_set(N); o = bpy.data.objects.new(p+'__'+m, me); bpy.context.scene.collection.objects.link(o); o.parent = bpy.data.objects[p]
-    bpy.context.view_layer.update(); path = os.path.abspath(os.path.join(os.path.dirname(os.path.abspath(__file__)), '../../../assets/models', FOLDER, name+'.glb')); export(path); import subprocess; subprocess.run(['node', os.path.join(os.path.dirname(os.path.abspath(__file__)), 'slim.mjs'), path], check=True); subprocess.run(['node', os.path.join(os.path.dirname(os.path.abspath(__file__)), 'lod.mjs'), *(('.002', '.012') if name == 'far' else ('.0004', '.005')), path], check=True)
+    bpy.context.view_layer.update(); path = os.path.abspath(os.path.join(os.path.dirname(os.path.abspath(__file__)), '../../../assets/models', FOLDER, name+'.glb')); export(path); import subprocess; subprocess.run(['node', os.path.join(os.path.dirname(os.path.abspath(__file__)), 'slim.mjs'), path], check=True); subprocess.run(['node', os.path.join(os.path.dirname(os.path.abspath(__file__)), 'lod.mjs'), *(('.012', '.012') if name == 'far' else ('.0004', '.005')), path], check=True)
 
 def on_skin(L, X, y):
     """How far out (z) the body lies at X, y (upper side)."""

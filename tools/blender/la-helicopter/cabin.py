@@ -1,11 +1,12 @@
 # The penthouse's helicopter, inside: cockpit, cabin for four, washroom, wardrobe and luggage, after Jeremiah's drawing A-402. CC0, own work.
-#   PYTHONPATH=<numpy> blender -b --python tools/blender/la-helicopter/cabin.py
+#   PYTHONPATH=<numpy> OIDN=<pyoidn's lib> blender -b --python tools/blender/la-helicopter/cabin.py      (LOOK=<dir>: pictures out of Blender first; cabinbake.py has the rest)
 # Real sizes: floor 0.95 m over the pad, 1.80 m clear in the aisle, chairs 0.70 m wide with the seat 0.44 m up; the cabin 3.4 m long, 2.3 m wide.
 # Parts: cabin; chair_back (his chair's back, leans), belt (his lap belt, shown when shut), flute (the glass he takes), aftdoor.
 import sys, os
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from helikit import *
 from lines import *
+from stuffed import puff
 cab = begin(); cab.name = 'cabin'; Skin.body = 'cabin'
 raw_ = lambda m, F, s=1: raw('cabin', m, F, s)
 X0, X1 = 3.55, 6.95
@@ -48,6 +49,11 @@ for side in (1, -1):
     else:      # the way in: from the body's gold frame to the wall, its sill in gold and walnut
         P = [(X, y) for X, y in denser(grow(DOOR, .0)) if True]; A = [Vector((x(X), y, max(.62, wall_z(X, min(y, 2.62)) - max(0, y-2.62)*1.05))) for X, y in P]; B = [Vector((x(X), y, on_skin(LINES, X, y)-.105)) for X, y in P]; strip('cabin', A, B, 'walnut', side, inward=True)
         box(x(5.62), x(4.62), FLOOR-.02, FLOOR+.006, -1.20, -1.0, 'gold', .003)
+# (the joints of its panels: a shadow line with a sewn edge on either side)
+for side in (1, -1):
+    for X in ((4.63, 6.02) if side > 0 else (6.20,)):
+        for a, b, m in ((-.0025, .0025, 'dark'), (-.0085, -.0065, 'gold'), (.0065, .0085, 'gold')):
+            Y = [1.63, 1.80, 1.94, 2.1, 2.25, 2.40, 2.52, 2.61]; raw_(m, [([Vector((x(X+q), y, wall_z(X+q, y)-.0016)) for q, y in ((a, y0), (b, y0), (b, y1), (a, y1))], [Vector((0, 0, -1))]*4) for y0, y1 in zip(Y, Y[1:])], side)
 # --- soffits, cornices, the starlight ceiling ---
 for side in both():
     gap = (4.50, 6.08) if side < 0 else None
@@ -111,16 +117,27 @@ with on(empty('aftdoor', (x(X1)+.012, FLOOR, 0))):
     ball(.03, .86, .235, .022, 'gold', 10)
 for s in both(): box(x(X1)-.0, x(X1)+.026, FLOOR, 2.62, .285, .305, 'gold', .004)
 # --- the armchairs: quilted ivory leather, navy outside the arms, gold line and button ---
-def chair(Xc, zc, face, back=None, k=1):
-    """face 1: looks forward. Origin on the floor under the hip."""
+def chair(Xc, zc, face, back=None, k=0):
+    """face 1: looks forward. Origin on the floor under the hip. The covers are padded and piped (stuffed.py), the frame under them wrapped in the same leather."""
     with at(x(Xc), FLOOR, zc, ry=0 if face > 0 else 180):
-        pad(-.24, .24, .035, .245, -.25, .25, 'leather', .03); box(-.22, .20, 0, .04, -.21, .21, 'dark', .005)
-        pad(-.22, .28, .235, .40, -.265, .265, 'leather', .05); pad(-.16, .23, .385, .44, -.20, .20, 'quilt', .025)
+        box(-.21, .19, 0, .045, -.20, .20, 'dark', .005); box(-.255, .265, .04, .275, -.262, .262, 'leather', .045, 3)
+        puff((.035, .345, 0), .545, .165, .505, 'leather', .045, (.016, .014, 0), cord=(.0032, 'leather', 1, 1, .035), skip=(1, -1), dent=(.05, 0, .17, .012))
+        puff((.055, .420, 0), .425, .062, .375, 'quilt', .022, (0, .012, 0), cord=(.003, 'leather', 1, 1, .012), skip=(1, -1), dent=(.055, 0, .17, .012))
         for s in both():
-            pad(-.26, .27, .10, .60, .275, .335, 'leather', .028); pad(-.27, .28, .585, .645, .262, .352, 'leather', .026); box(-.22, .23, .14, .55, .335, .346, 'navyleather', .005); box(-.225, .235, .553, .561, .334, .348, 'gold', .002); box(.16, .20, .642, .648, .29, .325, 'gold', .002)
+            box(-.265, .275, .055, .565, .268, .332, 'leather', .026, 3); puff((.005, .598, .304), .575, .082, .100, 'leather', .032, (.006, .007, .004), cord=(.0028, 'leather', 1, 1, .030))
+            box(-.215, .225, .13, .52, .326, .340, 'navyleather', .006, 2); box(-.222, .232, .526, .533, .327, .342, 'gold', .002); box(-.222, .232, .117, .124, .327, .342, 'gold', .002)
+            box(.13, .215, .640, .646, .285, .323, 'gold', .003); box(.140, .205, .645, .648, .291, .317, 'dark', .001)
         def b():
-            loft([[(-.0-dx, y, z*w) for z in (-1, -.8, .8, 1) for dx in ()] or [(xb, y, -w), (xf-.03, y, -w), (xf, y, -w*.72), (xf, y, w*.72), (xf-.03, y, w), (xb, y, w)] for y, w, xb, xf in ((.0, .235, -.13, .03), (.10, .262, -.15, .05), (.42, .262, -.15, .04), (.60, .215, -.135, .02), (.66, .15, -.12, .0))], 'leather', b=.018, seg=2)
-            pad(.02, .062, .08, .52, -.17, .17, 'quilt', .02); pad(-.125, .035, .655, .85, -.145, .145, 'leather', .045); box(-.156, -.146, .06, .50, -.21, .21, 'navyleather', .004); cyl((-.05, .60, -.06), (-.05, .70, -.06), .012, 'gold'); cyl((-.05, .60, .06), (-.05, .70, .06), .012, 'gold')
+            # (narrower towards the shoulders, and there a little forward, round the one who sits)
+            def way(c): t = max(0, min(1, (c.y-.36)/.32)); t = t*t*(3-2*t); return (c.x-.012*t+.10*max(0, abs(c.z)-.12)*(1-t), c.y-1.1*max(0, c.y-.5)*max(0, abs(c.z)-.06), c.z*(1-.20*t))
+            # (the shell behind; two bolsters, the quilted middle, the headrest on its two posts)
+            R = []
+            for y, w, xb, xf in ((-.02, .235, -.11, -.02), (.10, .262, -.135, -.02), (.36, .264, -.135, -.03), (.50, .246, -.122, -.035), (.58, .215, -.105, -.04), (.625, .17, -.085, -.045), (.645, .11, -.070, -.050)): R.append([(xb, y, -w*.80), (xb+.012, y, -w*.94), (xb+.05, y, -w), (xf, y, -w*.98), (xf, y, w*.98), (xb+.05, y, w), (xb+.012, y, w*.94), (xb, y, w*.80)])
+            loft(R, 'leather', b=0)
+            for s in both(): puff((.004, .305, .212), .125, .64, .112, 'leather', .045, (.016, 0, .004), warp=way, cord=(.0028, 'leather', 0, 1, .042), skip=(0, -1))
+            puff((.012, .302, 0), .095, .61, .318, 'quilt', .024, (.014, 0, 0), warp=way, cord=(.003, 'leather', 0, 1, .014), skip=(0, -1))
+            puff((-.026, .765, 0), .115, .185, .30, 'leather', .048, (.014, .008, .004), cord=(.0028, 'leather', 0, 1, .040)); box(-.143, -.133, .08, .46, -.20, .20, 'navyleather', .004)
+            for z in (-.06, .06): cyl((-.045, .60, z), (-.045, .72, z), .008, 'gold')
         if back is None:
             with at(-.20, .37, 0, rz=13): b()
     if back:
@@ -195,4 +212,4 @@ box(x(A2), x(A1+.02), 1.28, 1.31, -.62, .62, 'panel', .004)
 for z, h, l, m in ((-.36, .34, .44, 'case'), (.05, .42, .38, 'navyleather'), (.42, .30, .46, 'case')):
     pad(x(8.12+l), x(8.12), 1.312, 1.312+h, z-.15, z+.15, m, .03); box(x(8.12)-.02, x(8.12)+.012, 1.312+h*.45, 1.312+h*.55, z-.06, z+.06, 'gold', .005)
     for q in (-.09, .09): box(x(8.12+l)-.003, x(8.12)+.004, 1.312+.02, 1.312+h+.004, z+q-.012, z+q+.012, 'gold', .002)
-done('cabin')
+import cabinbake; cabinbake.run(cab)      # (its surfaces, its light worked out beforehand, the file)

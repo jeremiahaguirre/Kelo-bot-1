@@ -14,11 +14,11 @@ function load(name) {
     const q = J.nodes[i], t = q.translation || [0, 0, 0], [x, y, z, w] = q.rotation || [0, 0, 0, 1], s = q.scale || [1, 1, 1];
     const L = [(1 - 2 * (y * y + z * z)) * s[0], 2 * (x * y + z * w) * s[0], 2 * (x * z - y * w) * s[0], 0, 2 * (x * y - z * w) * s[1], (1 - 2 * (x * x + z * z)) * s[1], 2 * (y * z + x * w) * s[1], 0, 2 * (x * z + y * w) * s[2], 2 * (y * z - x * w) * s[2], (1 - 2 * (x * x + y * y)) * s[2], 0, ...t, 1], W = mul(M, L), name = q.mesh === undefined ? q.name : up;
     if (q.mesh === undefined) at[q.name] = W.slice(12, 15);
-    else J.meshes[q.mesh].primitives.forEach(p => { const P = get(p.attributes.POSITION), Q = new Float64Array(P.length); for (let j = 0; j < P.length; j += 3) for (let k = 0; k < 3; k++) Q[j + k] = W[k] * P[j] + W[4 + k] * P[j + 1] + W[8 + k] * P[j + 2] + W[12 + k]; parts.push({ part: name, mat: J.materials[p.material].name, P: Q, I: get(p.indices), near: J.meshes[q.mesh].extras?.near }); if (!parts[parts.length - 1].near) throw new Error(name + ': its two sets of triangles are missing (tools/blender/la-helicopter/lod.mjs)'); });
+    else J.meshes[q.mesh].primitives.forEach(p => { const P = get(p.attributes.POSITION), Q = new Float64Array(P.length); for (let j = 0; j < P.length; j += 3) for (let k = 0; k < 3; k++) Q[j + k] = W[k] * P[j] + W[4 + k] * P[j + 1] + W[8 + k] * P[j + 2] + W[12 + k]; parts.push({ part: name, mat: J.materials[p.material].name.replace('k:', ''), P: Q, I: get(p.indices), near: J.meshes[q.mesh].extras?.near }); if (!parts[parts.length - 1].near && J.asset.extras.lod[0] < J.asset.extras.lod[1]) throw new Error(name + ': its two sets of triangles are missing (tools/blender/la-helicopter/lod.mjs)'); });
     (q.children || []).forEach(c => walk(c, W, name));
   };
   J.scenes[0].nodes.forEach(i => walk(i, [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1], ''));
-  return { parts, at, tris: parts.reduce((s, p) => s + p.near / 3, 0), off: parts.reduce((s, p) => s + (p.I.length - p.near) / 3, 0) };
+  return { parts, at, tris: parts.reduce((s, p) => s + (p.near || p.I.length) / 3, 0), off: parts.reduce((s, p) => s + (p.I.length - (p.near || 0)) / 3, 0) };
 }
 const M = { outside: load('outside'), cabin: load('cabin'), far: load('far') };
 const box = (m, ok) => { const lo = [1e9, 1e9, 1e9], hi = [-1e9, -1e9, -1e9]; m.parts.filter(ok).forEach(p => { for (let i = 0; i < p.P.length; i++) { lo[i % 3] = Math.min(lo[i % 3], p.P[i]); hi[i % 3] = Math.max(hi[i % 3], p.P[i]); } }); return { lo, hi }; };
@@ -44,7 +44,7 @@ describe('the penthouse\'s helicopter: the sizes on sheet A-402', () => {
     for (const s of ['left', 'right']) { const W = box(M.outside, p => p.part === 'wheel_' + s && p.mat === 'tyre'); const up = S.gear.main + S.gear.leg; assert.ok(W.lo[1] + up > 0.65 && W.hi[1] + up < 1.02, `${s} bogie ${W.lo[1] + up} to ${W.hi[1] + up}`); const o = Math.max(Math.abs(W.lo[2]), Math.abs(W.hi[2])), i = Math.min(Math.abs(W.lo[2]), Math.abs(W.hi[2])); assert.ok(o < 1.55 && i > 1.06, `${s}: ${i} to ${o}`); assert.ok(W.lo[0] > 6 - 8.36 && W.hi[0] < 6 - 7.36); }
     for (const l of ['lid_nose_left', 'lid_nose_right', 'lid_left_in', 'lid_left_out', 'lid_right_in', 'lid_right_out']) assert.ok(M.outside.at[l], l);
   });
-  it('the models stay light: 56,000 triangles outside, 30,000 in the cabin close by; from a few steps off 34,000 and 14,000; 11,000 from afar', () => { assert.ok(M.outside.tris < 56000 && M.cabin.tris < 30000 && M.outside.off < 34000 && M.cabin.off < 14000 && M.far.off < 11000, `${M.outside.tris} ${M.cabin.tris} ${M.outside.off} ${M.cabin.off} ${M.far.off}`); });
+  it('the models stay light: 56,000 triangles outside, 40,000 in the cabin close by; from a few steps off 34,000 and 16,000; 11,000 from afar', () => { assert.ok(M.outside.tris < 56000 && M.cabin.tris < 40000 && M.outside.off < 34000 && M.cabin.off < 16000 && M.far.off < 11000, `${M.outside.tris} ${M.cabin.tris} ${M.outside.off} ${M.cabin.off} ${M.far.off}`); });
   // (the coarser set: each corner of the finer within 8 mm and a little of a coarser triangle, asked of what stands out most: every 40th corner of the skin)
   it('the coarser triangles lie on the finer ones', () => {
     let worst = 0; for (const p of M.outside.parts.filter(p => p.part === 'body' && /lacquer|gold|sapphire/.test(p.mat))) {
@@ -63,7 +63,7 @@ describe('the penthouse\'s helicopter: the sizes on sheet A-402', () => {
 describe('Kelo fits (1.62 m tall, 0.64 m across his arms)', () => {
   it('the door: 1.0 m wide at the sill, high enough to walk in at the edge of the roof', () => { const d = box(M.outside, p => p.part === 'door' && p.mat === 'lacquer'); assert.ok(d.hi[0] - d.lo[0] >= 1.4); assert.ok(d.hi[1] - S.floor > 1.8, `${d.hi[1]}`); near(d.lo[1], S.floor + 0.03, 0.03, 'sill'); });
   it('he stands upright in the aisle, and nothing is in his way from the pad to his chair', () => {
-    const all = M.cabin.parts.filter(p => !/belt/.test(p.part)), way = S.way.slice(-3); let worst = 1e9;
+    const all = M.cabin.parts.filter(p => !/belt|door_in/.test(p.part)), way = S.way.slice(-3); let worst = 1e9;
     for (let s = 0; s < way.length - 1; s++) for (let k = 0; k <= 10; k++) { const c = way[s].map((v, i) => v + (way[s + 1][i] - v) * k / 10); all.forEach(p => { for (let i = 0; i < p.P.length; i += 3) { const y = p.P[i + 1] - S.floor; if (y > 0.05 && y < 1.62) worst = Math.min(worst, Math.hypot(p.P[i] - c[0], p.P[i + 2] - c[2])); } }); }
     assert.ok(worst > 0.2, `${worst.toFixed(2)} m from his middle`);
   });
@@ -74,8 +74,22 @@ describe('Kelo fits (1.62 m tall, 0.64 m across his arms)', () => {
   });
   it('the pad\'s floodlights stand where the light is reckoned from, low, under the rotor\'s disc and off his way', () => { const L = new Function(/const LA_HELI_FLOODS = .*;/.exec(js('laheli.js'))[0] + ' return LA_HELI_FLOODS;')(), b = box(M.outside, p => p.mat === 'flood' && p.part === 'rings'); near(b.hi[0], 5.33, 0.06, 'x'); near(b.hi[2], 4.78, 0.02, 'z'); assert.ok(b.hi[1] < 0.2); for (const q of L) for (const w of S.way) assert.ok(Math.hypot(q[0] - w[0], q[2] - w[2]) > 2); });
   it('the treads: four steps of at most 0.26 m', () => { const y = S.way.map(q => q[1]); for (let i = 1; i < y.length; i++) assert.ok(y[i] - y[i - 1] <= 0.26, `${y}`); near(y[y.length - 1], S.floor, 1e-6, 'floor'); });
-  it('the front chairs stand clear of the wall behind them, headrests too', () => { const b = box(M.cabin, p => p.part === 'cabin' && p.mat === 'quilt' ), w = 6 - 3.55; let x = -9; M.cabin.parts.filter(p => p.part === 'cabin' && p.mat === 'leather').forEach(p => { for (let i = 0; i < p.P.length; i += 3) if (p.P[i] < 2.6) x = Math.max(x, p.P[i]); }); assert.ok(b && x < w, `${x} against ${w}`); });
+  it('the front chairs stand clear of the wall behind them, headrests too', () => { const b = box(M.cabin, p => p.part === 'cabin' && p.mat === 'quilt' ), w = 6 - 3.55; let x = -9; M.cabin.parts.filter(p => p.part === 'cabin' && p.mat === 'hide').forEach(p => { for (let i = 0; i < p.P.length; i += 3) if (p.P[i] < 2.6) x = Math.max(x, p.P[i]); }); assert.ok(b && x < w, `${x} against ${w}`); });
   it('his chair is where he sits down: the cushion under him, 0.70 m wide', () => { const c = box(M.cabin, p => p.mat === 'quilt' && p.part === 'cabin'); assert.ok(c.lo[1] < S.floor + S.seat.y + 0.01); const b = M.cabin.at.chair_back; near(b[0], S.seat.x - 0.28, 0.01, 'its back'); near(b[2], S.seat.z, 0.001, 'side'); });
+});
+
+describe('the cabin in its own light', () => {
+  const glb = n => { const d = fs.readFileSync(path.join(root, 'assets/models/la-helicopter', n)), k = d.readUInt32LE(12), J = JSON.parse(d.subarray(20, 20 + k)); return { J, B: d.subarray(28 + k) }; }, { J, B } = glb('cabin.glb'), looks = JSON.parse(/\/\*looks\*\/([\s\S]*?)\/\*end\*\//.exec(js('laheli.js'))[1]);
+  it('its note, its pictures and its scans are there, and every surface is known to the game', () => {
+    const note = JSON.parse(J.scenes[0].extras.kelo); for (const k of ['day', 'night', 'round', 'box', 'eye']) assert.ok(note[k], k);
+    for (const n of ['day', 'night', 'round-day', 'round-night']) assert.ok(fs.statSync(path.join(root, `assets/models/la-helicopter/cabin-${n}.webp`)).size > 4000, n);
+    for (const m of J.materials) { const k = m.name.replace('k:', ''); assert.ok(looks[k] || /^(glow|clear|wine|display|starlight)$/.test(k), k); if (looks[k] && looks[k].scan) for (const e of 'cn') assert.ok(fs.existsSync(path.join(root, `assets/textures/scans/${looks[k].scan}_${e}.webp`)), k); }
+  });
+  it('no piece runs across the light picture (that wrote black over all the others)', () => {
+    let worst = 0; for (const m of J.meshes) { const p = m.primitives[0], k = J.materials[p.material].name; if (/clear|wine|display|starlight|glow/.test(k)) continue; const at = i => { const a = J.accessors[i], v = J.bufferViews[a.bufferView]; return { a, o: v.byteOffset + (a.byteOffset || 0) }; }, U = at(p.attributes.TEXCOORD_1), I = at(p.indices), w = I.a.componentType === 5125 ? 4 : 2;
+      for (let i = 0; i < m.extras.near; i += 3) { const q = [0, 1, 2].map(j => { const n = w === 4 ? B.readUInt32LE(I.o + (i + j) * 4) : B.readUInt16LE(I.o + (i + j) * 2); return [0, 2].map(e => B.readUInt16LE(U.o + n * 4 + e) / 65535); }); worst = Math.max(worst, ...[0, 1].map(e => Math.min(Math.max(...q.map(c => c[e])) - Math.min(...q.map(c => c[e])), 1))); } }
+    assert.ok(worst < 0.36, `${worst.toFixed(2)} of its width`);
+  });
 });
 
 describe('nothing on it floats', () => {

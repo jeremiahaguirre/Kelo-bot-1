@@ -502,7 +502,7 @@ Original work made for Kelo-1 in Blender 4.0 by the scripts in `tools/blender/la
 | `la-vehicles/carousel-horse-far.glb` | 850 KB | CC0 1.0 (original work) | the same horses from further off: one skin with its carving on pictures baked from the carved one (`js/lacoast.js`) |
 | `la-vehicles/carousel.glb` | 1.9 MB | CC0 1.0 (original work) | the pier carousel's platform, drum with painted panels, ceiling, rounding boards, posts, canopy and dome (`js/lacoast.js`) |
 | `la-vehicles/coaster-car.glb` | 67 KB | CC0 1.0 (original work) | the pier's roller coaster cars, `tools/blender/la-vehicles/coaster_car.py` (`js/lacoast.js`) |
-| `la-helicopter/outside.glb`, `cabin.glb`, `far.glb` | 2.3 MB, 1.3 MB, 0.9 MB | CC0 1.0 (original work) | the penthouse's helicopter after drawing A-402, `tools/blender/la-helicopter/` (`js/laheli.js`) |
+| `la-helicopter/outside.glb`, `cabin.glb`, `far.glb`, `cabin-*.webp` | 1.6 MB, 1.6 MB, 0.3 MB, 0.2 MB | CC0 1.0 (original work) | the penthouse's helicopter after drawing A-402 and its cabin's light, `tools/blender/la-helicopter/` (`js/laheli.js`) |
 
 ## LA Studio Lot and film-set equipment (`assets/models/studio/`)
 Original work made for Kelo-1 in Blender 4.0 by `tools/blender/studio/build_all.py` (CC0 1.0: no rights reserved). Wired into `js/lastudio.js`.
@@ -538,3 +538,15 @@ Poly Haven (https://polyhaven.com), CC0 1.0: brown_leather, scuba_suede, denim_f
 
 Poly Haven (https://polyhaven.com), CC0 1.0: brushed_concrete (2.5 m), worn_asphalt (2 m), gravel_floor (2.2 m). Slow light and dark taken out, concrete and asphalt made nearly neutral, WebP (colour 1024 px, relief 512 px).
 Original work for this project, CC0 1.0: marble_slab (2.4 m), terrazzo_fine (0.6 m), carpet_loop (0.5 m).
+
+## Scanned surfaces of the penthouse helicopter's cabin (`textures/scans/`, js/laheli.js; made ready by tools/blender/la-helicopter/cabinscans.py)
+
+All CC0 1.0: Poly Haven (https://polyhaven.com), ambientCG (https://ambientcg.com).
+
+| Picture | From | Laid at |
+|---|---|---|
+| `hide`, `quilt` | Poly Haven leather_red_02; the quilting is original work, CC0 1.0 | 0.3 m; 0.3 x 0.32 m |
+| `suede` | Poly Haven scuba_suede | 0.285 m |
+| `pile` | ambientCG Carpet012 | 0.5 m (est.) |
+| `portoro` | ambientCG Marble002, its veins turned gold | 0.9 m (est.) |
+| `walnut` | Poly Haven black_walnut_veneer_02 (tools/blender/bake/scans.py) | 0.8 m |

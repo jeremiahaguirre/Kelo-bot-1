@@ -530,18 +530,26 @@ function cowCarMay(s, x, z, h) {
       const was = cowCar(s, s.x, s.z, s.h); if (was < COW_CAR.IN || d >= was - 1e-5) return true;
       s.car = v; s.carAt = performance.now(); return false;
     }
+function cowBackFree(s, q, side) { const y = getIslandGroundHeight(s.x, s.z); return typeof solidStill !== 'function' || solidRoom(solidStill(q.x, q.z, y, side + 0.3), q.x, q.z, y, side).d >= side - 0.02; }   // (no fence at her back)
 // Held up by a vehicle on her way: round it, by the shorter side with room for her between the fences; none: she waits, and looks again after a while
 function cowRoundCar(s, dt) {
       const now = performance.now(); if (!s.car || !(now - s.carAt < 400)) { s.carS = 0; return false; }
       s.carS = (s.carS || 0) + dt; if (s.carS < COW_CAR.WAIT || s.carAsk > now) return false; s.carAsk = now + COW_CAR.AGAIN * 1000;
       const v = s.car, U = FARM_U, far = (1.25 * s.sc + COW_CAR.ROOM) * U, side = (cowWide(s) + COW_CAR.ROOM + 0.1) * U; let j = s.pi; while (j < s.path.length - 1 && cowCar(s, s.path[j].x, s.path[j].z, s.h) < COW_CAR.ROOM + 0.2) j++;
-      const at = (a, c) => ({ x: a * v.ux - c * v.uz, z: a * v.uz + c * v.ux }), O = v.O, K = [at(O.a0 - far, O.c0 - far), at(O.a1 + far, O.c0 - far), at(O.a1 + far, O.c1 + far), at(O.a0 - far, O.c1 + far)], to = s.path[j];
+      const at = (a, c) => ({ x: a * v.ux - c * v.uz, z: a * v.uz + c * v.ux }), O = v.O, corners = far => [at(O.a0 - far, O.c0 - far), at(O.a1 + far, O.c0 - far), at(O.a1 + far, O.c1 + far), at(O.a0 - far, O.c1 + far)], to = s.path[j];
       const ok = (p, q) => { const L = Math.hypot(q.x - p.x, q.z - p.z), n = Math.max(1, Math.ceil(L / 0.6)), h = Math.atan2(-(q.z - p.z), q.x - p.x), y = getIslandGroundHeight(p.x, p.z); for (let i = 1; i <= n; i++) { const x = p.x + (q.x - p.x) * i / n, z = p.z + (q.z - p.z) * i / n; if (cowCar(s, x, z, h) < COW_CAR.ROOM) return false; if (typeof solidStill === 'function' && solidRoom(solidStill(x, z, y, side + 0.3), x, z, y, side).d < side - 0.02) return false; } return true; };
-      let best = null; const me = { x: s.x, z: s.z };
+      // (with her nose at it every first leg swung her side into it, and she stood there for as long as it did: then a step or two backwards first)
+      let best = null, back = 0, me = { x: s.x, z: s.z };
+      for (; back <= 3 && !best; back++) {
+      if (back) { const q = { x: s.x - Math.cos(s.h) * back * 0.8 * U, z: s.z + Math.sin(s.h) * back * 0.8 * U }; if (!cowMay(s, q.x, q.z, s.h) || !cowBackFree(s, q, side)) break; me = q; }
+      // (corners well off it first; in a pen those lie in the fence, and nearer ones do)
+      for (const k of [1, 0.75, 0.5]) { if (best) break; const K = corners(far * k);
       for (let i = 0; i < 4; i++) for (const way of [1, -1]) for (let n = 1; n <= 3; n++) {
         const pts = []; for (let k = 0; k < n; k++) pts.push(K[(i + way * k + 8) % 4]);
         let len = 0, p = me; for (const q of [...pts, to]) { len += Math.hypot(q.x - p.x, q.z - p.z); p = q; } if (best && len >= best.len) continue;
-        p = me; if ([...pts, to].every(q => { const y = ok(p, q); p = q; return y; })) best = { len, pts };
+        p = me; if ([...pts, to].every(q => { const y = ok(p, q); p = q; return y; })) best = { len, pts: back ? [{ ...me, back: true }, ...pts] : pts };
+      }
+      }
       }
       s.car = null; if (!best) return false;
       s.path.splice(s.pi, j - s.pi, ...best.pts); s.carS = 0; return true;

@@ -18,6 +18,8 @@ const path = require('node:path');
 const { createGameContext, runInCtx } = require('./harness');
 
 const ROOT = path.join(__dirname, '..');
+// (js/kelo-ik.js' own measure of how far a palm is from what he holds: these sandboxes stand his body in without that file)
+const palmOff = palm => { const s = fs.readFileSync(path.join(ROOT, 'js/kelo-ik.js'), 'utf8'), i = s.indexOf('const _poP'); return `var KELO_PALM = ${palm};\n` + s.slice(i, s.indexOf('\n    }', i) + 6).replace('const _poP', 'var _poP'); };
 
 async function glb(name) {
   const THREE = await import('three');
@@ -278,7 +280,7 @@ describe('glass studio: a hand going from one thing to another', () => {
   it('travels there from where it is at a hand\'s pace, walking too, and the thing waits for it', async () => {
     const { ctx } = await studio();
     const r = JSON.parse(await runInCtx(ctx, `(async () => {
-      var KELO_PALM = 0; globalThis.KELO_PALM = 0;
+      ${palmOff(0)} globalThis.KELO_PALM = 0; globalThis.keloPalmOff = keloPalmOff;
       globalThis.keloLeftHand = new THREE.Group(); globalThis.keloRightHand = new THREE.Group();
       keloGroup.add(keloLeftHand, keloRightHand); keloLeftHand.position.set(-0.33, 0.95, 0); keloRightHand.position.set(0.33, 0.95, 0);
       const R = glassRig(), pt = new THREE.Vector3(), out = { step: 0, on: [], arrive: 0 };

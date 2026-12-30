@@ -10,7 +10,10 @@
 (() => {
   // (a part as it is made, not as the camera has faded it: js/vehiclesolid.js vsOwnMat. Faded to 4 % it counted as air here)
   const ownMat = o => { const f = typeof fcamFades !== 'undefined' && fcamFades.get(o), m = f && o.material === f.copy ? f.own : o.material; return Array.isArray(m) ? m[0] : m; };
-  const S = window.__solid = { hits: new Map(), frames: 0, walked: 0, tol: (window.__solidTol || 3) * 0.016, veh: new Map(), step: '', skipNames: {}, cost: 0 };
+  const S = window.__solid = { hits: new Map(), climbLog: [], frames: 0, walked: 0, tol: (window.__solidTol || 3) * 0.016, veh: new Map(), step: '', skipNames: {}, cost: 0 };
+  // There: drawn, or not drawn only because the camera is far off (userData.solidKept, set by who hides it for that; js/solid.js solidThere asks the same). The two
+  // northern halls' equipment, the farm past 420 u, a shop's roof in LA: nobody counted a touch in them while the lens was elsewhere. (keloStandIn: a second copy, never drawn)
+  const there = o => o.visible || (o.userData.solidKept === true && o.userData.keloStandIn !== true);
   const U = 1.6, FOOT = 0.35, R_TRUNK = 0.18, R_THIGH = 0.09, R_SHIN = 0.06, R_ARM = 0.055;
   // --- a tree of boxes over a shape's triangles
   const trees = new WeakMap();
@@ -96,11 +99,13 @@
   // --- the things drawn. Left out: what only copies others (merged pictures), the sky, light and water, him and what he holds
   const homeKids = new Set();   // (LA: place())
   const COPIES = new Set(['chunkProxies', 'pictureBatches', 'shadowBatches', 'twins']);
-  const AIR = /sky|cloud|water|sea|surf|snowfall|rain|gull|fog|stars|moon|smoke|steam|spark|glow|beam|halo|shadow|flame|dust|debris/i;
+  // (whole words of a name only, as js/solid.js reads them: "rain" passed every grain and drain, "sea" every seat, "reed" the paver's screed, BUG-682: never counted, on no build)
+  const words = n => String(n || '').replace(/([a-z])([A-Z])/g, '$1 $2').replace(/[^A-Za-z<]+/g, ' ').trim();
+  const AIR = /\b(sky|clouds?|water(?! (tank|pump|bottle|can|heater|trough|bowl|barrel))|sea|surf|surfboard|snow ?fall|rain|gulls?|fog|stars|moon|(?<!(lid|drawer) )smoke|steam|sparks?|glow|halo|shadow|flame|dust(?! (box|hood|neck|port|bin|collector))|debris|train bellows)\b/i;
   // Drawn, and meant to be walked through, each with its reason
   const PASS = [
-    [/grass|tuft|meadow|flower|fern|reed|wheat|barley|canola|hay ?field|crop(?! tractor)|farm2?plants?|underbrush|clover/i, 'soft plants bend aside'],
-    [/^(outerLands|farLands|farmGround|choreGround|terrain|siteGround|northPatch|footprints|tracks?|road|streets?|paths?)\b/i, 'the ground itself: he walks on it, and wades where snow lies on it'],
+    [/\b(grass(es)?|tufts?|meadow(?! (fences|rocks))|flowers?|ferns?|reeds?|wheat|barley|canola|hay ?field|farm ?2? ?plants?|crop[sex]?(?! tractor)|underbrush|clover)\b(?<!cotton wheat)/i, 'soft plants bend aside'],
+    [/^(outer Lands|far Lands|farm Ground|chore Ground|terrain|site Ground|north Patch|footprints|tracks?|roads?|streets?|paths?)\b/i, 'the ground itself: he walks on it, and wades where snow lies on it'],
     [/curtain|strip ?door|welding ?screen/i, 'a curtain gives way'],
   ];
   const path = o => { const p = []; let q = o; while (q && q !== scene && p.length < 5) { const n = q.name || (q.userData && (q.userData.itemName || q.userData.key || q.userData.heldTool)); if (n) p.push(String(n).slice(0, 40)); q = q.parent; } return p.join(' < '); };
@@ -116,15 +121,17 @@
     const sets = [typeof weldGloves !== 'undefined' ? weldGloves : null, ...(typeof workGloves !== 'undefined' ? Object.values(workGloves) : [])];
     return sets.some(q => q && ['left', 'right'].some(k => q[k] && q[k].group === o && q[k].at === 'on' && !q[k].by));
   }
-  function gather(x, z, reach) {
+  // Why a mesh is no body ('' when it is one). In words, so that scripts/unlisted.cjs CHECKER=1 can list what is left out and somebody can look at it
+  const airOf = o => { const mt = ownMat(o); return !mt ? 'no material' : mt.visible === false ? 'its material is not drawn' : mt.blending === THREE.AdditiveBlending || mt.blending === THREE.MultiplyBlending ? 'light or shade laid over' : mt.transparent && mt.depthWrite === false && mt.polygonOffset ? 'a mark on a face' : mt.transparent && mt.depthWrite === false && (mt.isMeshBasicMaterial || /^Sphere/.test(o.geometry.type)) ? 'see-through and hides nothing' : mt.side === THREE.BackSide ? 'back side' : mt.opacity < 0.05 ? 'under 5 % to be seen' : AIR.test(words(o.name)) ? 'named as air: ' + o.name : ''; };
+  // (left: a Map that gets every mesh left out here, with the reason)
+  function gather(x, z, reach, left) {
     const out = [], own = new Set([keloGroup]);
     if (typeof carriedObject !== 'undefined' && carriedObject) own.add(carriedObject);
     if (typeof keloHeldTool !== 'undefined' && keloHeldTool.obj) own.add(keloHeldTool.obj);
     (function go(o) {
-      if (!o.visible || COPIES.has(o.name) || own.has(o) || homeKids.has(o)) return;
+      if (!there(o) || COPIES.has(o.name) || own.has(o) || homeKids.has(o)) return;
       if (o.isMesh && o.geometry && o.geometry.attributes.position && !o.isSkinnedMesh && !o.isBatchedMesh) {
-        const mt = ownMat(o);
-        const air = !mt || mt.visible === false || mt.blending === THREE.AdditiveBlending || mt.blending === THREE.MultiplyBlending || (mt.transparent && mt.depthWrite === false && mt.polygonOffset) || (mt.transparent && mt.depthWrite === false && (mt.isMeshBasicMaterial || /^Sphere/.test(o.geometry.type))) || mt.side === THREE.BackSide || (mt.opacity < 0.05) || AIR.test(o.name || '');
+        const air = airOf(o); if (air && left) left.set(o, air);
         if (!air) {
           let k = same2(o); if (!k) { k = { m: o.matrixWorld.clone(), box: o.isInstancedMesh ? null : boxOf(o.geometry, o.matrixWorld), geo: o.geometry }; keep.set(o, k); }
           // (all its copies far off: one look at the box round them. A moved copy has a new version)
@@ -139,10 +146,10 @@
       }
       for (const c of o.children) go(c);
     })(scene);
-    for (const it of out) { it.name = path(it.o); const p = PASS.find(q => q[0].test(it.name)), mt = Array.isArray(it.o.material) ? it.o.material[0] : it.o.material; let up = it.o, said = null; while (up && !said) { said = up.userData && (up.userData.solidPass || (up.userData.natureModel === 'reeds' && 'reeds bend aside') || (/^(grass|flowers)$/.test(up.userData.fx) && 'soft plants bend aside')); up = up.parent; } if (p) it.pass = p[1]; else if (it.o.userData.gravity !== undefined && it.o.userData.life !== undefined) it.pass = 'drops and splinters in the air'; else if (/^(grass|flowers)$/.test(it.o.userData.fx || '')) it.pass = 'soft plants bend aside'; else if (said || mt.userData.solidPass) it.pass = said || mt.userData.solidPass; else if (mt.userData.seasonal) it.pass = "a tree's crown: twigs and needles give way"; else if (it.i < 0 && isGround(it.o)) it.pass = 'the ground itself: he walks on it, and wades where snow lies on it'; }
+    for (const it of out) { it.name = path(it.o); const p = PASS.find(q => q[0].test(words(it.name))), mt = Array.isArray(it.o.material) ? it.o.material[0] : it.o.material; let up = it.o, said = null; while (up && !said) { said = up.userData && (up.userData.solidPass || (up.userData.natureModel === 'reeds' && 'reeds bend aside') || (/^(grass|flowers)$/.test(up.userData.fx) && 'soft plants bend aside')); up = up.parent; } if (p) it.pass = p[1]; else if (it.o.userData.gravity !== undefined && it.o.userData.life !== undefined) it.pass = 'drops and splinters in the air'; else if (/^(grass|flowers)$/.test(it.o.userData.fx || '')) it.pass = 'soft plants bend aside'; else if (said || mt.userData.solidPass) it.pass = said || mt.userData.solidPass; else if (mt.userData.seasonal) it.pass = "a tree's crown: twigs and needles give way"; else if (it.i < 0 && isGround(it.o)) it.pass = 'the ground itself: he walks on it, and wades where snow lies on it'; }
     // (rings that spread on the lake round him as he swims: flat, see-through, lying on the water)
     for (const it of out) if (!it.pass && it.geo.type === 'RingGeometry') { const mt = Array.isArray(it.o.material) ? it.o.material[0] : it.o.material, y = it.m ? it.m.elements[13] : it.o.matrixWorld.elements[13]; if (mt.transparent && !(it.geo.boundingBox || (it.geo.computeBoundingBox(), it.geo.boundingBox)).max.z && Math.abs(y - WATER_LEVEL) < 0.15) it.pass = 'a ripple on the water'; }
-    return out.filter(it => { if (it.pass) S.skipNames[it.name] = it.pass; return !it.pass; });
+    return out.filter(it => { if (it.pass) { S.skipNames[it.name] = it.pass; if (left) left.set(it.o, 'passes: ' + it.pass); } return !it.pass; });
   }
   // (the big sheets with no name: wide, and laid flat)
   function isGround(o) { const k = keep.get(o), g = o.geometry; return /Plane|Circle|Shape/.test(g.type) && k && k.box.max.x - k.box.min.x > 12 && k.box.max.z - k.box.min.z > 6 && (o.isMesh && Math.abs(o.matrixWorld.elements[9]) + Math.abs(o.matrixWorld.elements[5]) > 0); }
@@ -174,7 +181,7 @@
     if (inside(T, mid)) return r + (d < r - 1e-6 ? d : r);
     return d < r - 1e-6 ? r - d : 0;
   }
-  Object.assign(S, { build, triangles, treeOf, nearest, inside, gather, shapeOf, treeFor, depth, path, visit, into, segHitsTri, seatRoom: r => seatRoom(r), shown: o => { while (o) { if (!o.visible) return false; o = o.parent; } return true; } });
+  Object.assign(S, { build, triangles, treeOf, nearest, inside, gather, shapeOf, treeFor, depth, path, visit, into, segHitsTri, seatRoom: r => seatRoom(r), shown: o => { while (o) { if (!there(o)) return false; o = o.parent; } return true; } });
   // --- who moved him: the last writers of state.botPos (their stack is only read when he touches something)
   let writer = null; Error.stackTraceLimit = 12;
   { let bp = state.botPos; Object.defineProperty(state, 'botPos', { configurable: true, enumerable: true, get: () => bp, set: v => { bp = v; writer = new Error(); } }); }
@@ -239,8 +246,10 @@
     const body = S.body(), ride = state.riding && typeof vehicleMeshes !== 'undefined' ? vehicleMeshes[state.riding] : null;
     const bent = Math.max(J.lh.y, J.rh.y) - Math.min(J.lf.y, J.rf.y) < KELO_LEG_Y * 0.72, lying = J.up.y < 0.6;
     const under = (o, r) => { while (o) { if (o === r) return true; o = o.parent; } return false; };
-    const shown = o => { while (o) { if (!o.visible) return false; o = o.parent; } return true; };
+    const shown = S.shown;
     const climb = typeof vehClimb !== 'undefined' && vehClimb ? vehicleMeshes[vehClimb.id] : null, seat = climb && seatRoom(climb); if (climb) S.climbs = (S.climbs || 0) + ms;
+    // (each climb by itself: one place where he gets in four times is not one long touch. s: how long the climb took, still: how long he did not move in it)
+    if (climb) { if (S.climbOf !== vehClimb) { S.climbOf = vehClimb; const v = state.vehicles.find(q => q.id === vehClimb.id); S.climbLog.push(S.climbNow = { v: v ? v.name : '?', dir: vehClimb.dir, at: [+px.toFixed(1), +pz.toFixed(1)], s: 0, still: 0, in: {} }); } S.climbNow.s += ms / 1000; const b = keloBody.getWorldPosition(new THREE.Vector3()); if (S.climbAt && b.distanceTo(S.climbAt) < 0.002) S.climbNow.still += ms / 1000; S.climbAt = b; } else S.climbOf = null;
     for (const it of items) {
       let deep = 0, part = '';
       for (const [n, a, b, r] of body) { const d = depth(it, a, b, r); if (d > deep) { deep = d; part = n; } }
@@ -254,6 +263,7 @@
       const site = trip && indoorTrip.site ? indoorTrip.site.key || indoorTrip.site.name : '', nm = it.name || 'unnamed ' + it.geo.type + ' in ' + (path(it.o.parent) || 'the scene');
       const c = it.box.getCenter(new THREE.Vector3()), key = [nm, it.geo.uuid, it.i, how, Math.round(px / 2), Math.round(pz / 2)].join('|');
       let h = S.hits.get(key); if (!h) S.hits.set(key, h = { what: nm + (it.name ? '' : nearBy(c)), kind: it.geo.type, mat: ((Array.isArray(it.o.material) ? it.o.material[0] : it.o.material).name || ''), size: it.box.getSize(new THREE.Vector3()).toArray().map(v => +v.toFixed(2)), copy: it.i, chain: (() => { const c = []; let q = it.o; while (q && q !== scene && c.length < 6) { c.push((q.name || q.type) + Object.keys(q.userData).slice(0, 6).join('+')); q = q.parent; } const m = Array.isArray(it.o.material) ? it.o.material[0] : it.o.material; return c.join('<') + ' #' + (m.color ? m.color.getHexString() : '') + ' op' + m.opacity + ' ' + m.type; })(), how, part, at: [px, keloGroup.position.y, pz].map(v => +v.toFixed(2)), thing: [c.x, c.y, c.z].map(v => +v.toFixed(2)), deep: 0, ms: 0, doing: '', step: S.step, floor: site });
+      if (through) { const L = S.climbNow.in, k = part + ' in ' + nm.split(' < ')[0], u = +(vehClimb.u || 0).toFixed(2), e = L[k] = L[k] || { s: 0, cm: 0, u: [u, u] }; e.s = +(e.s + ms / 1000).toFixed(3); e.cm = Math.max(e.cm, +(deep / U * 100).toFixed(1)); e.u[1] = u; }
       if (!/^(seated|lying|boarding)/.test(how)) event('he', px, pz, deep, ms, S.step);
       h.ms += ms; if (deep > h.deep) { h.deep = deep; h.part = part; if (through && through.at) h.own = through.at; h.at = [px, keloGroup.position.y, pz].map(v => +v.toFixed(2)); h.doing = String(state.moodTitle || '').slice(0, 60); }
     }
@@ -346,7 +356,7 @@
     S.arms.walking += ms; let any = false; const held = typeof carriedObject !== 'undefined' && carriedObject;
     for (const [E, H] of [[keloLeftElbow, keloLeftHand], [keloRightElbow, keloRightHand]]) { E.getWorldPosition(A1); H.localToWorld(A2.set(0, -KELO_PALM, 0));
       for (const it of items) { const d = depth(it, A1, A2, R_ARM); if (d <= S.tol || under2(it.o, keloGroup) || (held && under2(it.o, held)) || onHisHand(it.o)) continue;
-        let q = it.o, own = false; while (q && !own) { own = !q.visible || Boolean(q.userData && (q.userData.heldTool || q.userData.grips || q.userData.grip)) || /^(heatGlove|nitrileGlove|glass_tool_|glove)/.test(q.name || ''); q = q.parent; } if (own) continue;
+        let q = it.o, own = false; while (q && !own) { own = !there(q) || Boolean(q.userData && (q.userData.heldTool || q.userData.grips || q.userData.grip)) || /^(heatGlove|nitrileGlove|glass_tool_|glove)/.test(q.name || ''); q = q.parent; } if (own) continue;
         any = true; const c = it.box.getCenter(new THREE.Vector3()), k = (it.name || 'unnamed ' + it.geo.type) + ' @' + c.x.toFixed(1) + ',' + c.z.toFixed(1), l = S.arms.things.get(k) || { ms: 0, d: 0 }; l.ms += ms; if (d > l.d) { l.d = d; l.at = [keloGroup.position.x, keloGroup.position.z].map(v => +v.toFixed(2)); l.step = S.step; } S.arms.things.set(k, l); } }
     if (any) S.arms.ms += ms;
   }
@@ -360,7 +370,7 @@
   const vlast = new Map(), rc = { p: null };
   function chordsOf(g, foot = 0.4) {
     const inv = new THREE.Matrix4().copy(g.matrixWorld).invert(), tris = [];
-    (function go(o) { if (!o.visible) return; if (o.isMesh && !o.isInstancedMesh && o.geometry && o.geometry.attributes.position) { const mt = ownMat(o); if (mt && mt.blending !== THREE.AdditiveBlending && !(mt.transparent && mt.opacity < 0.2) && !AIR.test(o.name || '')) tris.push(triangles(o.geometry, new THREE.Matrix4().multiplyMatrices(inv, o.matrixWorld))); } o.children.forEach(go); })(g);
+    (function go(o) { if (!there(o)) return; if (o.isMesh && !o.isInstancedMesh && o.geometry && o.geometry.attributes.position) { const mt = ownMat(o); if (mt && mt.blending !== THREE.AdditiveBlending && !(mt.transparent && mt.opacity < 0.2) && !AIR.test(words(o.name))) tris.push(triangles(o.geometry, new THREE.Matrix4().multiplyMatrices(inv, o.matrixWorld))); } o.children.forEach(go); })(g);
     const all = new Float32Array(tris.reduce((a, t) => a + t.length, 0)); let at = 0; for (const t of tris) { all.set(t, at); at += t.length; }
     if (!all.length) return null; const T = build(all), B = T.box, k = Math.hypot(g.matrixWorld.elements[0], g.matrixWorld.elements[1], g.matrixWorld.elements[2]) || 1, out = [], gap = 0.25 / k, low = B[1] + foot / k;
     for (const ax of [0, 2]) { const o = 2 - ax; for (let y = low; y < B[4]; y += 0.35 / k) for (let w = B[o] + gap / 2; w < B[o + 3]; w += gap) {
@@ -403,10 +413,10 @@
   function vehicles(ms) {
     if (typeof vehicleMeshes === 'undefined') return;
     const LL = lifters(), has = new Set(LL.map(l => l.id));
-    for (const l of (state.vehicles || []).concat(bowser, rig).filter(v => !has.has(v.id)).flatMap(v => { const g = meshOf(v.id), t = g && g.userData && g.userData.trailer, a = { v, id: v.id, name: v.name, g, sig: /airplane/i.test(v.name || '') && state.planeTrip && state.planeTrip.wings ? Object.values(state.planeTrip.wings).join() : '' };
+    for (const l of (state.vehicles || []).concat(bowser, rig).filter(v => !has.has(v.id)).flatMap(v => { const g = meshOf(v.id), t = g && g.userData && g.userData.trailer, a = { v, id: v.id, name: v.name, g, sig: /airplane/i.test(v.name || '') && state.planeTrip && state.planeTrip.wings ? Object.values(state.planeTrip.wings).join() : v.kind === 'combine' && g && g.userData.auger ? 'spout' + rd(g.userData.auger.rotation.y, 0.1) : '' };   // (the combine's spout as it lies now: taken while it was swung out over the grain truck it "went through" the farm stand 9 u beside it all the way, 2026-12-29)
       // (the low-loader's trailer turns on its kingpin: a shape of its own, where it is drawn. Kept straight behind the tractor it "stood" in the Workshop in every bend it passed clear)
       return t && t.isObject3D ? [{ ...a, less: t }, { ...a, id: v.id + ':trailer', g: t }] : [a]; }).concat(LL)) {
-      const v = l.v || l, g = l.g; if (!g || !g.visible || !g.parent) continue;
+      const v = l.v || l, g = l.g; if (!g || !there(g) || !g.parent) continue;
       const e = g.matrixWorld.elements; let L = vlast.get(g); if (!L) vlast.set(g, L = { m: Array.from(e), n: 0, items: [], at: -99, C: null });
       let far = 0; for (const i of [0, 2, 12, 13, 14]) far = Math.max(far, Math.abs(e[i] - L.m[i])); const gone = Math.hypot(e[12] - L.m[12], e[14] - L.m[14]); if (gone > 0.002 && gone < 3) S.rolled[l.id] = (S.rolled[l.id] || 0) + gone; L.m = Array.from(e); if (L.sig !== undefined && L.sig !== l.sig) { far = 1; L.C = null; L.at = -99; } L.sig = l.sig;
       // (and its cab door as it stands now: measured while he climbed in, the open door went with it all the way and "touched" what the shut one passes by 0.7 u, 2026-12-24)

@@ -1380,7 +1380,7 @@ function svBuildDom() {
           const def = typeof WORKSHOP_MACHINES !== 'undefined' ? WORKSHOP_MACHINES[key] : null;
           const nm = def ? (def.short || def.name) : key;
           if (act === 'learn' && typeof doWhenFree === 'function' && typeof researchMachine === 'function') {
-            doWhenFree(() => researchMachine(key, 'Shop Visit'), { key: 'research-machine:' + key });
+            doWhenFree(() => netAtOnce(() => researchMachine(key, 'Shop Visit')), { key: 'research-machine:' + key });
             if (typeof showToast === 'function') showToast(`📘 Kelo-1 will learn ${nm} when free`);
           } else if (act === 'run' && typeof doWhenFree === 'function' && typeof runMachineJob === 'function') {
             doWhenFree(() => runMachineJob(key, {}, 'Shop Visit'), { key: 'ws-run:' + key });

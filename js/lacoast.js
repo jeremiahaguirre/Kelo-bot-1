@@ -1527,7 +1527,8 @@ async function laPierTackle(W) {
       state.moodTitle = 'Browsing Pier Tackle & Bait';
       state.speechBubble = 'Shiny lures, bobbers, and pier fishing gear…';
       await laWait(1600);
-      if (typeof laJobFill === 'function') await laJobFill('la.shop.tackle', t0, async k => { state.speechBubble = ['Look at this reel.', 'Squid jigs…', 'Pier rods.'][k % 3]; await laWait(4000 + Math.random() * 4000); });
+      if (typeof laJobFill === 'function') await laJobFill('la.shop.tackle', t0, async k => { state.speechBubble = ['Look at this reel.', 'Squid jigs…', 'Pier rods, long ones.', 'What do you catch here? Mackerel, he says.', 'Bobbers in every colour.', 'Sinkers. Heavier than they look.', 'And that brass lure…'][k]; laFacePier(Math.PI + [0.5, -0.5, 0.25, 0, -0.35, 0.4, 0][k]); await laWait(6000 + Math.random() * 7000); }, 7);
+      laFacePier(Math.PI);
       if (walletCanAfford(6) && walletSpend(6, 'Brass pier lure souvenir (Tackle & Bait)', 'la-shop')) {
         laTillSound();
         await laTake(laItemModel({ name: 'Pier lure souvenir', model: 'Souvenir', color: 0x38bdf8 }), laPierV3(st.x, LA_PIER_Y + 1.62, st.stallZ + 2.8), { served: true });
@@ -2161,7 +2162,7 @@ async function laRentBike(W) {
       const P = (x, zz, y = LA_CURB) => { const p = laShopToLocal(s, x, zz); return { x: p.x, z: p.z, y }; };
       await laWalkLocal([P(4.5, 2.2), P(4.5, -3.2, LA_CURB + 0.05), P(4.5, -13.5, LA_CURB + 0.05)]);
       laFace(laShopYaw(s, Math.PI));
-      state.speechBubble = 'One cruiser for an hour, please.';
+      state.speechBubble = 'One beach cruiser, please.';
       await laWait(1500);
       if (!walletSpend(12, 'Beach cruiser rental (Surfside)', 'la-fun')) {
         await laWalkLocal([P(4.5, -3.2, LA_CURB + 0.05), P(4.5, 2.2)]);

@@ -862,10 +862,10 @@ async function laSitFor(seat, ms, key = null) {
       await laLeaveSeat({ x: x0, y: y0, z: z0 });
     }
 
-// His own bed up there (js/jobtimes.js la.penthouse.rest): the first time he is in it, and when he is tired or it is night. The time slept is kept
+// His own bed up there (js/jobtimes.js la.penthouse.rest): the first time he is in it (not in the morning: he lay down at 7:33, up since 7:00), and when he is tired or it is night. The time slept is kept
 // like a sit's (state.la.sit), and he gets up rested. inBed is where his head lies
 const LA_BED = { top: 0.655, back: 0.2, head: 2.02 };   // (m: what he lies on, over the floor; units: his back from his middle, his head's middle from his soles)
-function laPenthouseTired() { const h = typeof worldNow === 'function' ? worldNow().hour : 12; return laState().sit?.key === 'la.penthouse.rest' || !laState().sleptAt || state.health < 65 || h >= 20.5 || h < 6; }
+function laPenthouseTired() { const h = typeof worldNow === 'function' ? worldNow().hour : 12; return laState().sit?.key === 'la.penthouse.rest' || (!laState().sleptAt && h >= 12) || state.health < 65 || h >= 20.5 || h < 6; }
 async function laPenthouseSleep(W, ph) {
       const S = ph.spots, A = p => laPhAt(ph, p), L = laState(), key = 'la.penthouse.rest', head = A(S.inBed), before = state.health;
       await laWalkLocal([...S.toBed.map(A), A(S.byBed)], 1.2);

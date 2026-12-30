@@ -159,3 +159,15 @@ async function wayMoveGo(v, to) {
         vehClimbStart(v, 'out', state.botPos, boardingSpot(v)); await vehWaitClimb(); if (typeof solidYard !== 'undefined') { solidYard.from = null; solidYard.job = null; } return ok;
       } finally { wayLetGo(); state.targetPos = { ...to }; currentPathKey = ''; state.moodTitle = title; if (typeof renderAllUI === 'function') renderAllUI(); }
     }
+
+// The vehicle yard's corner posts (js/vehicles.js draws them) in the list of obstacles as well: only what is drawn knew of them, and whoever asks the list alone,
+// a place to get out, to roll on or to stop, had them as free ground (BUG-682). Found by what is drawn, once, so that a post that is moved is in the list where it stands
+const yardPosts = { put: null, pass: 1 };
+function yardPostsPut() {
+      if (yardPosts.put || typeof solid === 'undefined' || solid.pass <= yardPosts.pass || solid.pass > 40 || typeof VEHICLE_YARD === 'undefined') return;
+      yardPosts.pass = solid.pass; const Y = VEHICLE_YARD, out = [];   // (once a round over what is drawn, until they stand there)
+      for (const [o, K] of solid.recs) { const g = o.geometry, p = g && g.type === 'CylinderGeometry' && g.parameters; if (!p || p.radiusTop !== 0.115 || p.height !== 0.14) continue;
+        for (const r of K.list) { const x = (r.b[0] + r.b[3]) / 2, z = (r.b[2] + r.b[5]) / 2; if (x > Y.minX - 8 && x < Y.south.maxX + 8 && z > Y.minZ - 8 && z < Y.maxZ + 8) out.push({ x, z, r: 0.13, yardPost: true }); } }
+      if (out.length) { yardPosts.put = out; worldObstacles.push(...out); }
+    }
+if (typeof keloEveryFrame === 'function') keloEveryFrame(yardPostsPut);

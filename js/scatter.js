@@ -396,6 +396,7 @@ function scatEnsureGrassMeshes(cap) {
       };
       grassTufts = make(grassTuftGeometry(), cap, true);
       scatFlowers = make(scatFlowerGeometry(), Math.ceil(cap * 0.15), true);
+      Object.assign(scatGrassJob, { steps: null, x: 1e9, z: 1e9 });
       grassTufts.userData.fx = 'grass'; scatFlowers.userData.fx = 'flowers';
       grassState.x = 1e9;
     }
@@ -415,28 +416,54 @@ updateGrassTufts = function scatUpdateGrass() {
       const col = terrainGroundMesh.geometry.attributes.color;
       const key = `${R}|${q.flowers ? 1 : 0}|${col.version}|${typeof seasonApplied !== 'undefined' ? seasonApplied : ''}|${typeof obstacleVersion !== 'undefined' ? obstacleVersion : 0}|${(state.worldEdits || []).length}|${(state.concretePours || []).length}|${typeof bareSoilSignature === 'function' ? bareSoilSignature() : 0}|${typeof SEASON_SNOW !== 'undefined' && SEASON_SNOW.value > 0.5 ? 1 : 0}`;   // (the last: laid anew once the snow is over the meadow; green tufts stood on it, BUG-296)
       const moved = Math.hypot(tg.x - grassState.x, tg.z - grassState.z) >= R * 0.12;
-      const now = performance.now();
-      if (far || (!moved && (key === grassState.key || now - grassState.at < 1500))) return;
+      const now = performance.now(), J = scatGrassJob;
+      if (far) { if (J.steps) { J.steps = null; grassState.x = 1e9; } return; }
+      if (J.steps) {
+        // (how far the view has gone from the middle of the grass that lies there: slowly on foot, quicker at speed, and for a cut to another place, where none of it is seen, at once)
+        const off = Math.hypot(tg.x - J.x, tg.z - J.z), toNew = Math.hypot(tg.x - grassState.x, tg.z - grassState.z);
+        if (toNew < R * 0.5) { scatGrassRun(off < R * 0.25 ? SCAT_GRASS_MS : off < R * 0.6 ? SCAT_GRASS_MS * 2.5 : scatGrassCut(now)); return; }
+        J.steps = null;
+      } else if (!moved && (key === grassState.key || now - grassState.at < 1500)) return;
+      const was = J.x < 1e8 ? { x: J.x, z: J.z } : null;
       grassState.x = tg.x; grassState.z = tg.z; grassState.key = key; grassState.at = now;
       grassState.near = [];
       grassState.floors = grassFloorRects().filter(r => r.maxX > tg.x - R - 1 && r.minX < tg.x + R + 1 && r.maxZ > tg.z - R - 1 && r.minZ < tg.z + R + 1);
       (typeof worldObstacles !== 'undefined' ? worldObstacles : []).forEach(o => { if (Math.hypot(o.x - tg.x, o.z - tg.z) < R + (o.r || 1) + 1) grassState.near.push(o); });
       (state.worldEdits || []).forEach(e => { if (e.type === 'road' && Number.isFinite(e.toX)) grassState.near.push({ road: true, x: e.x, z: e.z, toX: e.toX, toZ: e.toZ, ...(e.pro ? { rw: (e.width || 5.6) / 2 + (e.ditches ? 1.5 : 0.3) } : {}) }); });   // (a road of his own as wide as it is, its ditches too: grass stood in it, BUG-572)
       (state.concretePours || []).forEach(p => { if (Number.isFinite(p.toX)) grassState.near.push({ road: true, x: p.x, z: p.z, toX: p.toX, toZ: p.toZ, rw: (p.w || 1.2) / 2 + 0.3 }); });
+      J.steps = scatGrassLay(tg.x, tg.z, R, q);
+      scatGrassRun(!was || Math.hypot(tg.x - was.x, tg.z - was.z) > R * 0.6 ? scatGrassCut(now) : SCAT_GRASS_MS);
+    };
+// The patch is laid a little a frame, out of sight, and shown when it is whole (all of it in one frame was 40 to 60 ms and up to 0.25 s by the
+// farm, every few steps he took: the most frequent hitch there was). The one that lies there stays till then
+const SCAT_GRASS_MS = 2;
+const scatGrassJob = { steps: null, x: 1e9, z: 1e9, cutAt: -1e9, cutFrom: -1e9, mat: null, col: null, fmat: null, fcol: null };
+// A cut to another place: all of it at once. Not where the lens flies there, 10 u and more a frame for a second (a patch in every one of those frames, up to 29 ms)
+function scatGrassCut(now) { const J = scatGrassJob, fly = now - J.cutAt < 250; if (!fly || now - J.cutFrom > 1500) J.cutFrom = now; J.cutAt = now; return fly && now - J.cutFrom < 1500 ? SCAT_GRASS_MS * 2.5 : Infinity; }
+function scatGrassRun(ms) {
+      const J = scatGrassJob, t0 = performance.now(); let s;
+      do s = J.steps.next(); while (!s.done && performance.now() - t0 < ms);
+      if (s.done) J.steps = null;
+    }
+function* scatGrassLay(tx, tz, R, q) {
+      const G = LOOK.grass, ci = G.innerCell, co = G.outerCell, Ri = Math.min(R, G.innerR), J = scatGrassJob, cap = grassTufts.userData.cap, fcap = scatFlowers.userData.cap, mesh = grassTufts;
+      if (!J.mat || J.mat.length !== cap * 16) { J.mat = new Float32Array(cap * 16); J.col = new Float32Array(cap * 3); J.fmat = new Float32Array(fcap * 16); J.fcol = new Float32Array(fcap * 3); }
+      const { mat, col, fmat, fcol } = J; let work = 0;
       const m = new THREE.Matrix4(), qq = new THREE.Quaternion(), sc = new THREE.Vector3(), p = new THREE.Vector3(), up = new THREE.Vector3(0, 1, 0), c = new THREE.Color();
       const winter = typeof seasonApplied !== 'undefined' && seasonApplied === 'Winter';
       const flowerChance = q.flowers && !winter ? G.flowerChance * (typeof seasonApplied !== 'undefined' && seasonApplied === 'Spring' ? 1.8 : seasonApplied === 'Autumn' ? 0.4 : 1) : 0;
       let k = 0, kf = 0;
-      const ring = (cell, rMin, rMax, sizeK, layer) => {
-        const n = Math.ceil(rMax / cell), cx = Math.round(tg.x / cell), cz = Math.round(tg.z / cell);
+      const ring = function* (cell, rMin, rMax, sizeK, layer) {
+        const n = Math.ceil(rMax / cell), cx = Math.round(tx / cell), cz = Math.round(tz / cell);
         for (let j = -n; j <= n; j++) {
           for (let i = -n; i <= n; i++) {
             const gi = cx + i, gj = cz + j;
             const h0 = grassHash(gi, gj, 1 + layer * 10);
             if (h0 > 0.92) continue;
             const x = gi * cell + (grassHash(gi, gj, 2 + layer * 10) - 0.5) * cell * 0.95, z = gj * cell + (grassHash(gi, gj, 3 + layer * 10) - 0.5) * cell * 0.95;
-            const d = Math.hypot(x - tg.x, z - tg.z);
+            const d = Math.hypot(x - tx, z - tz);
             if (d > rMax || d < rMin) continue;
+            if (++work % 16 === 0) yield;
             // thins out with distance: fewer tufts toward the edge
             const thin = (d - Ri * 0.5) / (R - Ri * 0.5);
             if (thin > 0 && grassHash(gi, gj, 7 + layer * 10) < thin * 0.55) continue;
@@ -449,39 +476,44 @@ updateGrassTufts = function scatUpdateGrass() {
             const fade = Math.min(1, (R - d) / (R * 0.25));
             const hs = grassHash(gi, gj, 4 + layer * 10);
             qq.setFromAxisAngle(up, grassHash(gi, gj, 5 + layer * 10) * Math.PI * 2);
-            if (flowerChance && kf < scatFlowers.userData.cap && !(typeof choreTuftHeight === 'function' && choreTuftHeight(x, z, 1) < 0.6) && grassHash(gi, gj, 8 + layer * 10) < flowerChance * (0.6 + 0.8 * Math.sin(x * 0.21 + z * 0.17) ** 2)) {
+            if (flowerChance && kf < fcap && !(typeof choreTuftHeight === 'function' && choreTuftHeight(x, z, 1) < 0.6) && grassHash(gi, gj, 8 + layer * 10) < flowerChance * (0.6 + 0.8 * Math.sin(x * 0.21 + z * 0.17) ** 2)) {
               const fs = (0.5 + hs * 0.3) * (0.4 + 0.6 * fade) * sizeK;
               m.compose(p.set(x, y - 0.01, z), qq, sc.set(fs, fs * (0.8 + hs * 0.5), fs));
-              scatFlowers.setMatrixAt(kf, m);
+              m.toArray(fmat, kf * 16);
               const pc = SCAT_PETALS[Math.floor(grassHash(Math.floor(x / 3), Math.floor(z / 3), 9) * SCAT_PETALS.length)];
               c.setRGB(pc[0], pc[1], pc[2]);
-              scatFlowers.setColorAt(kf, c);
+              c.toArray(fcol, kf * 3);
               kf++;
               continue;
             }
-            if (k >= grassTufts.userData.cap) continue;
+            if (k >= cap) continue;
             const s = (0.28 + hs * 0.28) * (0.35 + 0.65 * fade) * sizeK;
             let sh = s * (0.85 + 0.3 * grassHash(gi, gj, 6 + layer * 10));
             // (mown grass is shorter, js/chores.js)
             if (typeof choreTuftHeight === 'function' && !(sh = choreTuftHeight(x, z, sh))) continue;
             m.compose(p.set(x, y - 0.01, z), qq, sc.set(s * 1.4, sh, s * 1.4));
-            grassTufts.setMatrixAt(k, m);
+            m.toArray(mat, k * 16);
             c.multiplyScalar(0.82 + grassHash(gi, gj, 6) * 0.4);
             // drier, yellower tips here and there
             if (grassHash(gi >> 2, gj >> 2, 11) > 0.7) c.setRGB(c.r * 1.15, c.g * 1.07, c.b * 0.88);
-            grassTufts.setColorAt(k, c);
+            c.toArray(col, k * 3);
             k++;
           }
         }
       };
-      ring(ci, 0, Ri, 1, 0);
-      if (R > Ri) ring(co, Ri, R, 1.35, 1);
+      yield* ring(ci, 0, Ri, 1, 0);
+      if (R > Ri) yield* ring(co, Ri, R, 1.35, 1);
+      yield;
+      if (mesh !== grassTufts) return;   // (another level of the graphics meanwhile: new meshes)
+      grassTufts.instanceMatrix.array.set(k < cap ? mat.subarray(0, k * 16) : mat); grassTufts.instanceColor.array.set(k < cap ? col.subarray(0, k * 3) : col);
+      scatFlowers.instanceMatrix.array.set(fmat.subarray(0, kf * 16)); scatFlowers.instanceColor.array.set(fcol.subarray(0, kf * 3));
+      J.x = tx; J.z = tz;
       grassTufts.count = k;
       scatFlowers.count = kf;
       // culled as one patch around where they were laid
-      [grassTufts, scatFlowers].forEach(mm => { mm.frustumCulled = true; mm.geometry.boundingSphere = new THREE.Sphere(new THREE.Vector3(tg.x, getAnalyticalGroundHeight(tg.x, tg.z), tg.z), R + 2); mm.boundingSphere = mm.geometry.boundingSphere.clone(); }); // (three r187 culls an InstancedMesh by its own sphere)
+      [grassTufts, scatFlowers].forEach(mm => { mm.frustumCulled = true; mm.geometry.boundingSphere = new THREE.Sphere(new THREE.Vector3(tx, getAnalyticalGroundHeight(tx, tz), tz), R + 2); mm.boundingSphere = mm.geometry.boundingSphere.clone(); }); // (three r187 culls an InstancedMesh by its own sphere)
       [grassTufts, scatFlowers].forEach(mm => { mm.instanceMatrix.needsUpdate = true; if (mm.instanceColor) mm.instanceColor.needsUpdate = true; });
-    };
+    }
 
 // --- 4. The valley's decorative flower patches, instanced ----------------------------------------
 // scene.js hands its spots here instead of building 70 two-mesh flowers

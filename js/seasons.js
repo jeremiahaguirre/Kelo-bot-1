@@ -268,6 +268,7 @@ function askForSnowGear() {
 
 async function researchSnowTravel(originLabel = 'Reading About Snow') {
       if (state.isBusy || state.isBrowsing || state.isBuilding || state.isPracticing || state.isSleeping) return false;
+      if (typeof netLater === 'function' && netLater('snow', () => researchSnowTravel(originLabel))) return false;
       state.isBusy = true;
       state.isBrowsing = true;
       try {

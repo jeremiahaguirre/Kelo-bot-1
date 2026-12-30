@@ -97,6 +97,11 @@ if (typeof openParcel === 'function') {
       if (key) { state.speechBubble = `The papers of my ${lineWhat(key)}! It stands on the pad outside, in its crate.`; renderAllUI(); }
     };
 }
+// Its papers cannot be taken yet: something else stands on the pad, or another heavy one is on its way in
+function linePapersWait(m) {
+      const key = lineRecord() && LINE_ORDER.find(k => lineStep(k) === 'asked' && lineRecord()[k].mail === m.id);
+      return Boolean(key && (HVY[key] ? typeof hvyKey === 'function' && hvyKey() : state.poCrate));
+    }
 function lineCratePut(key) {
       if (state.poCrate) return false;
       state.poCrate = { what: lineWhat(key).slice(0, 80), at: Date.now(), name: null, line: key, open: 0 };
@@ -136,7 +141,7 @@ function lineFirstBoard(next) {
 function lineBoardStep() {
       const w = state.workshop, q = lineRecord() && w.line.first && !lineNext() && (w.queue || []).find(e => e.machine === 'pcbline' && e.status === 'queued' && e.priority === 'high');
       if (!q || (typeof workshopJobRunning !== 'undefined' && workshopJobRunning) || wsMachineTaken('pcbline')) return false;
-      if (!machineKnown('pcbline')) return () => researchMachine('pcbline', 'The first circuit board');
+      if (!machineKnown('pcbline')) return () => netAtOnce(() => researchMachine('pcbline', 'The first circuit board'));
       const miss = missingSupplies(WORKSHOP_MACHINES.pcbline, q.job || {});
       if (miss.length) return miss.every(supplyAwaited) ? false : () => { requestSupplies(WORKSHOP_MACHINES.pcbline, miss, 'The first circuit board'); return 'needs-materials'; };
       return () => workshopOnMyOwn({ key: 'pcbline', job: q.job || {}, queueId: q.id });

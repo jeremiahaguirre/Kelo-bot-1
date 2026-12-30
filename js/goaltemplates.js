@@ -62,7 +62,7 @@ registerGoalAction('ask', {
 registerGoalAction('mail', {
   key: () => 'mail',
   label: () => 'check the post office',
-  run: () => (typeof pickUpMail === 'function' && goalFreeNow() && (state.mailbox || []).length ? pickUpMail('For My Goal') : true)
+  run: () => (typeof pickUpMail === 'function' && goalFreeNow() && mailPickupChance() > 0 ? pickUpMail('For My Goal') : true)
 });
 
 function goalSkillCandidate(match) {

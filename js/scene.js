@@ -2475,6 +2475,21 @@ function obstaclesNear(x, z, K = obstacleNearHim) {
       K.list = worldObstacles.filter(o => { const r = far + (o.hw !== undefined ? Math.hypot(o.hw, o.hd) : o.r || 0), a = o.x - x, b = o.z - z; return !(a * a + b * b > r * r); });
       return K.list;
     }
+// Which of these obstacles can be within `pad` of a spot, by squares of 6 u: for a search that asks the same list at thousands of spots (the
+// low-loader's place to load: 7.7 s in one frame at worst). near(x, z): those of the spot's square, in the list's order; the probe itself stays the caller's
+const OBSTACLE_SQUARE = 6;
+function obstacleSquares(list, pad) {
+      const cells = new Map(), none = [], f = v => Math.floor(v / OBSTACLE_SQUARE), wide = [];
+      for (const o of list) {
+        let ex = o.r || 0, ez = ex;
+        if (o.hw !== undefined) { const c = o.rot ? Math.abs(Math.cos(o.rot)) : 1, s = o.rot ? Math.abs(Math.sin(o.rot)) : 0; ex = c * o.hw + s * (o.hd || 0); ez = s * o.hw + c * (o.hd || 0); }
+        ex = Math.max(0, ex + pad + 1e-6); ez = Math.max(0, ez + pad + 1e-6);
+        const i0 = f(o.x - ex), i1 = f(o.x + ex), j0 = f(o.z - ez), j1 = f(o.z + ez);
+        if (!((i1 - i0 + 1) * (j1 - j0 + 1) < 4000)) { wide.push(o); cells.forEach(l => l.push(o)); continue; }
+        for (let i = i0; i <= i1; i++) for (let j = j0; j <= j1; j++) { const k = i * 65536 + j, l = cells.get(k); if (l) l.push(o); else cells.set(k, [...wide, o]); }
+      }
+      return (x, z) => cells.get(f(x) * 65536 + f(z)) || (wide.length ? wide : none);
+    }
 function obstacleSignature() {
       return `${obstacleVersion}|${worldObstacles.length}|${obstacleSignatureSum().toFixed(3)}`;
     }
@@ -2694,17 +2709,26 @@ function footLakeDepth(x, z) {
       if (z <= FOOT_LAKE_Z || x < PATH_MIN_X || x > PATH_MAX_X) return -1;   // (past the grid's sides: no rule)
       if (footOnDock({ x, z })) return -1;
       const L = footLake, fills = (typeof state !== 'undefined' && state.landFills) || [];
-      let key = fills.length;
-      for (const f of fills) key += (f.volume || 0) * 1.37 + (f.done ? 0.5 : 0);
-      if (L.key !== key) {
-        L.cols = PATH_COLS + 1; L.rows = Math.ceil((PATH_MAX_Z - FOOT_LAKE_Z) / FOOT_LAKE_DZ) + 1;
-        L.depth = new Float32Array(L.cols * L.rows);
-        for (let r = 0; r < L.rows; r++) for (let c = 0; c < L.cols; c++) L.depth[r * L.cols + c] = WATER_LEVEL - getAnalyticalGroundHeight(PATH_MIN_X + c * PATH_CELL, FOOT_LAKE_Z + r * FOOT_LAKE_DZ);
-        L.key = key;
-      }
+      const key = footLakeKey(fills);
+      if (L.key !== key) { const g = footLakeSteps(key); while (!g.next().done); }
       const u = Math.max(0, Math.min(L.cols - 1.001, (x - PATH_MIN_X) / PATH_CELL)), v = Math.max(0, Math.min(L.rows - 1.001, (z - FOOT_LAKE_Z) / FOOT_LAKE_DZ));
       const c = u | 0, r = v | 0, fu = u - c, fv = v - r, i = r * L.cols + c, D = L.depth;
       return (D[i] * (1 - fu) + D[i + 1] * fu) * (1 - fv) + (D[i + L.cols] * (1 - fu) + D[i + L.cols + 1] * fu) * fv;
+    }
+function footLakeKey(fills) { let key = fills.length; for (const f of fills) key += (f.volume || 0) * 1.37 + (f.done ? 0.5 : 0); return key; }
+function* footLakeSteps(key) {
+      const L = footLake, cols = PATH_COLS + 1, rows = Math.ceil((PATH_MAX_Z - FOOT_LAKE_Z) / FOOT_LAKE_DZ) + 1, depth = new Float32Array(cols * rows);
+      for (let r = 0; r < rows; r++) { if (r % 2) yield; for (let c = 0; c < cols; c++) depth[r * cols + c] = WATER_LEVEL - getAnalyticalGroundHeight(PATH_MIN_X + c * PATH_CELL, FOOT_LAKE_Z + r * FOOT_LAKE_DZ); }
+      Object.assign(L, { cols, rows, depth, key });
+    }
+// (looked at a little a frame before anybody asks: in the frame of his first walk it was 20 ms)
+const footLakeAhead = { key: null, steps: null };
+function footLakeFrame() {
+      if (typeof state === 'undefined' || !state) return;
+      const A = footLakeAhead, key = footLakeKey(state.landFills || []); if (footLake.key === key) { A.steps = null; A.key = null; return; }
+      if (A.key !== key) { A.key = key; A.steps = footLakeSteps(key); }
+      const t0 = performance.now(); let s; do s = A.steps.next(); while (!s.done && performance.now() - t0 < 1.5);
+      if (s.done) A.steps = null;
     }
 function footOnDock(p) { return typeof dockDeckTopAt === 'function' && dockDeckTopAt(p.x, p.z) !== null; }
 // How deep he may go on this walk (Infinity: no rule)
@@ -2943,7 +2967,7 @@ function pathTripTrack(px, pz, target) {
       if (Math.hypot(px - tl[0], pz - tl[1]) >= 15) T.trail.push([Math.round(px), Math.round(pz)]);
     }
 // Reused between searches (the grid is about 50k cells)
-const pathBuf = { g: null, came: null, closed: null };
+const pathBufs = [];
 // His roads and paths cost a little less to walk or drive (js/roads.js), so routes follow them where it makes sense
 const PATH_ROAD_COST = 0.75;
 let pathRoadMask = null;
@@ -2974,6 +2998,8 @@ function pathRoadCells() {
 // Sets currentPathPartial when the end can't be reached (the path then stops at the nearest point).
 const PATH_LEG_MAX_CELLS = 160000;
 function pathOffGridLeg(from, to) {
+      const round = typeof meadowFenceWay === 'function' ? meadowFenceWay(from, to, state.riding ? drvMeadowRoom() : 0.6) : null;   // (from the squares' edge on, js/meadowlife.js)
+      if (round) { const out = []; let a = from; for (const q of [...round, to]) { const leg = pathOffGridLeg(a, q); out.push(...leg); if (currentPathPartial) break; a = q; } return out; }
       if (segmentClear(from.x, from.z, to.x, to.z, to)) return [{ x: to.x, z: to.z }];
       const kept = pathLegsKept.find(k => k.key === pathLegKey(from, to));
       if (kept) { if (kept.out.partial) currentPathPartial = true; return kept.out.path.map(p => ({ ...p })); }
@@ -3035,10 +3061,8 @@ function pathNearestReached(blocked, cols, rows, start, goal, outOf, h, shut = n
     }
 // (yes: only whether there is a way is wanted, the way to the nearest point is not)
 function pathLegSearch(from, to, pad, fine = PATH_CELL, yes = false) {
-      const steps = pathLegSteps(from, to, pad, fine, yes);
-      let s = steps.next();
-      while (!s.done) s = steps.next();
-      return s.value;
+      if (typeof pathLater !== 'function') { const g = pathLegSteps(from, to, pad, fine, yes); let s = g.next(); while (!s.done) s = g.next(); return s.value; }   // (a check that has only this piece)
+      return pathLater(() => `leg ${from.x},${from.z},${to.x},${to.z},${pad},${fine},${yes}`, () => pathLegSteps(from, to, pad, fine, yes));
     }
 function* pathLegSteps(from, to, pad, fine = PATH_CELL, yes = false) {
       // The window: both ends plus every obstacle the straight line meets, with room to go round them
@@ -3056,22 +3080,25 @@ function* pathLegSteps(from, to, pad, fine = PATH_CELL, yes = false) {
       const cx = c => x0 + (c + 0.5) * cell, cz = r => z0 + (r + 0.5) * cell;
       const R = KELO_RADIUS + PATH_MARGIN;
       const blocked = new Uint8Array(N);
-      let work = 0;
+      let work = 0, looks = 0;
       for (const o of worldObstacles.slice()) {
-        if (++work % 25 === 0) yield;
+        if (++work % 25 === 0 || looks > 1500) { looks = 0; yield; }
         if (obstacleHoldsTarget(o, to)) continue;
         // Something he is already brushing against blocks only what is deeper in, so he can step away
         const d0 = obstacleProbe(o, from.x, from.z).d, lim = d0 < R ? Math.min(R, d0 - 0.05) : R;
-        const reach = (o.hw !== undefined ? Math.hypot(o.hw, o.hd) : o.r) + R + cell;
-        const c0 = Math.max(0, Math.floor((o.x - reach - x0) / cell)), c1 = Math.min(cols - 1, Math.floor((o.x + reach - x0) / cell));
-        const r0 = Math.max(0, Math.floor((o.z - reach - z0) / cell)), r1 = Math.min(rows - 1, Math.floor((o.z + reach - z0) / cell));
-        for (let r = r0; r <= r1; r++) for (let c = c0; c <= c1; c++) {
+        // (as far as it reaches each way, not a square as wide as it is long: a fence or a wall of 80 u was asked at every cell of 80 by 80)
+        const turned = o.hw !== undefined, tc = turned && o.rot ? Math.abs(Math.cos(o.rot)) : 1, ts = turned && o.rot ? Math.abs(Math.sin(o.rot)) : 0;
+        const ex = (turned ? tc * o.hw + ts * (o.hd || 0) : o.r) + R + cell, ez = (turned ? ts * o.hw + tc * (o.hd || 0) : o.r) + R + cell;
+        const c0 = Math.max(0, Math.floor((o.x - ex - x0) / cell)), c1 = Math.min(cols - 1, Math.floor((o.x + ex - x0) / cell));
+        const r0 = Math.max(0, Math.floor((o.z - ez - z0) / cell)), r1 = Math.min(rows - 1, Math.floor((o.z + ez - z0) / cell));
+        if (r1 >= r0 && c1 >= c0) looks += (r1 - r0 + 1) * (c1 - c0 + 1);
+        for (let r = r0; r <= r1; r++) { if (c1 - c0 > 200 && r % 8 === 7) yield; for (let c = c0; c <= c1; c++) {
           const i = r * cols + c;
           if (!blocked[i] && obstacleProbe(o, cx(c), cz(r)).d < lim) blocked[i] = 1;
-        }
+        } }
       }
       const wet = footWetLimit(from, to);
-      if (wet < Infinity) for (let r = Math.max(0, Math.floor((FOOT_LAKE_Z - z0) / cell)); r < rows; r++) for (let c = 0; c < cols; c++) if (footLakeDepth(cx(c), cz(r)) >= wet && !footNearGoal(cx(c), cz(r), to)) blocked[r * cols + c] = 1;
+      if (wet < Infinity) for (let r = Math.max(0, Math.floor((FOOT_LAKE_Z - z0) / cell)); r < rows; r++) for (let c = r % 4 ? 0 : (yield, 0); c < cols; c++) if (footLakeDepth(cx(c), cz(r)) >= wet && !footNearGoal(cx(c), cz(r), to)) blocked[r * cols + c] = 1;
       const idx = p => Math.max(0, Math.min(rows - 1, Math.floor((p.z - z0) / cell))) * cols + Math.max(0, Math.min(cols - 1, Math.floor((p.x - x0) / cell)));
       const start = idx(from), goal = idx(to);
       blocked[start] = 0;
@@ -3137,6 +3164,7 @@ function* pathLegSteps(from, to, pad, fine = PATH_CELL, yes = false) {
       const smooth = [];
       let anchor = { x: from.x, z: from.z };
       for (let k = 0; k < cells.length; k++) {
+        if (k % 4 === 3) yield;
         const next = cells[k + 1];
         if (next && segmentClear(anchor.x, anchor.z, next.x, next.z, to)) continue;
         smooth.push(cells[k]);
@@ -3206,7 +3234,8 @@ function pathLength(from, path) {
       for (const q of path) { len += Math.hypot(q.x - last.x, q.z - last.z); last = q; }
       return len;
     }
-function pathFiner(from, to, path) {
+function pathFiner(from, to, path) { return pathLater(() => `finer ${from.x},${from.z},${to.x},${to.z}`, () => pathFinerSteps(from, to, path)); }
+function* pathFinerSteps(from, to, path) {
       const shut = currentPathPartial, straight = Math.hypot(to.x - from.x, to.z - from.z);
       if ((typeof state !== 'undefined' && state.riding) || straight > PATH_FINE_REACH) return path;
       const costs = shut ? null : pathSnowCosts(), measure = way => (costs ? pathSnowLength(from, way, costs) : pathLength(from, way));
@@ -3214,7 +3243,7 @@ function pathFiner(from, to, path) {
       // (a long way because the short one lies deep in snow is the right one)
       if (costs && pathSnowLine(from.x, from.z, to.x, to.z, costs) * PATH_FINE_RATIO > len) return path;
       if (!shut && (len < straight + PATH_FINE_LONGER || len < straight * PATH_FINE_RATIO)) return path;
-      const out = pathLegSearch(from, to, 8, PATH_FINE, true);
+      const out = yield* pathLegSteps(from, to, 8, PATH_FINE, true);
       if (out.partial || (!shut && measure(out.path) > len - 2)) return path;
       currentPathPartial = false;
       return out.path;
@@ -3296,6 +3325,14 @@ function findPathNow(from, to) {
         const last = findPath(pass[pass.length - 1], to);
         return [...first, ...pass.slice(1), ...last];
       }
+      // (round the pastures' fences or through their gates, out beyond the squares: js/meadowlife.js)
+      const round = (pathOffGrid(from) || pathOffGrid(to)) && typeof meadowFenceWay === 'function' ? meadowFenceWay(from, to, state.riding ? drvMeadowRoom() : 0.6) : null;
+      if (round) {
+        const first = findPath(from, round[0]);
+        if (currentPathPartial) return first;
+        const last = findPath(round[round.length - 1], to);
+        return [...first, ...round.slice(1), ...last];
+      }
       const snow = pathOffGrid(from) || pathOffGrid(to) ? null : pathSnowCosts(), straight = Math.hypot(to.x - from.x, to.z - from.z);
       // (straight there, unless a good deal of it is snow: then the search weighs it against the roads)
       if (segmentClear(from.x, from.z, to.x, to.z, to) && !(snow && pathSnowLine(from.x, from.z, to.x, to.z, snow) > straight + 6)) return [{ x: to.x, z: to.z }];
@@ -3325,6 +3362,57 @@ function findPathNow(from, to) {
         if (currentPathPartial) return lead;
         return [...lead, ...findPath(edge, to)];
       }
+      const got = pathLater(() => `grid ${from.x},${from.z},${to.x},${to.z}`, () => pathGridSteps(from, to, snow));
+      if (got !== PATH_THROUGH_WATER) return got;
+      // (round the water there is no way: through it as he used to go)
+      footLakeOff = true;
+      try { return findPath(from, to); } finally { footLakeOff = false; }
+    }
+// A search he can wait for. findPath is one question that may need several searches (the grid, a leg off it, a finer look, the farm's squares), each
+// 10 to 100 ms and more: all in one frame, that was what he stood out with as he set off (up to 0.27 s). Asked by his own steps (js/motion.js,
+// pathSoon) they go on for PATH_SLICE_MS a frame. A search that is not done yet leaves the question altogether (throw PATH_LATER, as
+// js/driving.js drvAskAhead does); the question is asked again from its beginning in the next frame, with the searches that are done at hand:
+// the very same way comes out. Everybody else gets it at once, as ever.
+const PATH_THROUGH_WATER = Object.freeze([]), PATH_LATER = { later: true }, PATH_SLICE_MS = 6, PATH_STAND_MS = 8, PATH_WAIT_MS = 2500;   // (standing for it he looks a little longer in each frame)
+const pathSlow = { on: false, may: false, key: '', got: new Map(), job: null, until: 0, end: -1e9, t0: 0 };
+function pathLater(name, steps) {
+      const S = pathSlow;
+      if (!S.on) { const g = steps(); let s = g.next(); while (!s.done) s = g.next(); return s.value; }
+      const key = `${name()} ${footLakeOff} ${typeof railBridgePlan !== 'undefined' && railBridgePlan}`, had = S.got.get(key);
+      if (had) { currentPathPartial = had.partial; return had.value; }
+      S.job = { key, steps: steps(), partial: currentPathPartial, lake: footLakeOff, over: typeof railBridgePlan !== 'undefined' && railBridgePlan };
+      if (!pathJobOn()) throw PATH_LATER;
+      const now = S.got.get(key); currentPathPartial = now.partial; return now.value;
+    }
+// The search under way goes on till its time is up; true: it is done
+function pathJobOn() {
+      const S = pathSlow, J = S.job, lake = footLakeOff, over = typeof railBridgePlan !== 'undefined' && railBridgePlan, partial = currentPathPartial;
+      footLakeOff = J.lake; currentPathPartial = J.partial; if (over !== J.over) railBridgePlan = J.over;
+      let s; S.on = false;   // (what it asks in passing it gets at once)
+      try { do s = J.steps.next(); while (!s.done && performance.now() < S.until); }
+      catch (e) { S.job = null; throw e; }
+      finally { S.on = true; J.partial = currentPathPartial; footLakeOff = lake; currentPathPartial = partial; if (over !== J.over) railBridgePlan = over; }
+      if (!s.done) return false;
+      S.got.set(J.key, { value: s.value, partial: J.partial }); S.job = null;
+      return true;
+    }
+// A question asked over frames: what plan() gives as { r, partial }, or null: not yet, ask again in the next frame with the same key. Longer than
+// PATH_WAIT_MS nobody waits: then the rest at once
+function pathSoon(key, plan, ms = PATH_SLICE_MS) {
+      const S = pathSlow, t = performance.now(), partial = currentPathPartial;
+      if (S.key !== key) { S.key = key; S.got.clear(); S.job = null; S.t0 = t; S.end = -1e9; }
+      if (t - S.end < 4) return null;   // (two of his steps in one frame)
+      if (t - S.end > 500) S.t0 = t;   // (left for a while)
+      S.until = t - S.t0 > PATH_WAIT_MS ? Infinity : t + ms; S.on = true;
+      try {
+        for (;;) {
+          if (S.job && !pathJobOn()) return null;
+          try { currentPathPartial = false; const r = plan(); S.key = ''; S.got.clear(); return { r, partial: currentPathPartial }; } catch (e) { if (e !== PATH_LATER) { S.key = ''; throw e; } }
+          if (performance.now() >= S.until) return null;
+        }
+      } finally { S.on = false; S.end = performance.now(); currentPathPartial = partial; }
+    }
+function* pathGridSteps(from, to, snow) {
       const N = PATH_COLS * PATH_ROWS;
       const col = x => Math.max(0, Math.min(PATH_COLS - 1, Math.floor((x - PATH_MIN_X) / PATH_CELL)));
       const row = z => Math.max(0, Math.min(PATH_ROWS - 1, Math.floor((z - PATH_MIN_Z) / PATH_CELL)));
@@ -3332,10 +3420,14 @@ function findPathNow(from, to) {
       const cz = r => PATH_MIN_Z + (r + 0.5) * PATH_CELL;
       const start = row(from.z) * PATH_COLS + col(from.x);
       const goal = row(to.z) * PATH_COLS + col(to.x);
+      // (the cells of what was put down or moved since the last search, worked out a few at a time)
+      for (let n = 0, L = worldObstacles; n < L.length; n++) { const o = L[n]; if (n % 12 === 11) yield; if (o && !pathByTheBridge(o, (o.r || 0) + KELO_RADIUS + PATH_MARGIN + PATH_CELL)) pathCellsOf(o, KELO_RADIUS + PATH_MARGIN); }
+      yield;
       const blocked = pathBlockedGrid(to, from), roadMask = pathRoadCells(), wet = footWetLimit(from, to);
       if (wet < Infinity) {
-        for (let r = Math.max(0, row(FOOT_LAKE_Z)); r < PATH_ROWS; r++) for (let c = 0; c < PATH_COLS; c++) if (footLakeDepth(cx(c), cz(r)) >= wet && !footNearGoal(cx(c), cz(r), to)) blocked[r * PATH_COLS + c] = 1;
+        for (let r = Math.max(0, row(FOOT_LAKE_Z)); r < PATH_ROWS; r++) for (let c = r % 8 ? 0 : (yield, 0); c < PATH_COLS; c++) if (footLakeDepth(cx(c), cz(r)) >= wet && !footNearGoal(cx(c), cz(r), to)) blocked[r * PATH_COLS + c] = 1;
       }
+      yield;
       blocked[start] = 0;
       if (!pointBlocked(to.x, to.z, to)) blocked[goal] = 0;
       // Out of his own cell, any neighbour he can step straight to by his own radius, even one only the
@@ -3353,24 +3445,20 @@ function findPathNow(from, to) {
         else if (!blocked[n] && !corner && !state.riding) { if (segmentClear(from.x, from.z, cx(c), cz(r), to)) steps++; else shut.push(n); }
       }
       const reached = pathNearestReached(blocked, PATH_COLS, PATH_ROWS, start, goal, outOf, i => Math.hypot(cx(i % PATH_COLS) - to.x, cz((i / PATH_COLS) | 0) - to.z), steps + outOf.length && shut.length ? shut : (shut.length = 0, null));
+      yield;
       const found = reached === null, end = found ? goal : reached;
       if (!found) {
         // (no way on this grid: a finer look first, and only then the way to the nearest cell he can get to)
         currentPathPartial = true;
-        const near = pathFiner(from, to, []);
+        const near = yield* pathFinerSteps(from, to, []);
         if (!currentPathPartial) return near;
-        // (round the water there is no way: through it as he used to go)
-        if (wet < Infinity) {
-          footLakeOff = true;
-          try { return findPath(from, to); } finally { footLakeOff = false; }
-        }
+        if (wet < Infinity) return PATH_THROUGH_WATER;
         if (end === start) return [{ x: from.x, z: from.z }];
       }
       const ax = found ? to.x : cx(end % PATH_COLS), az = found ? to.z : cz((end / PATH_COLS) | 0);
-      if (!pathBuf.g) { pathBuf.g = new Float32Array(N); pathBuf.came = new Int32Array(N); pathBuf.closed = new Uint8Array(N); }
-      const g = pathBuf.g.fill(Infinity), came = pathBuf.came.fill(-1), closed = pathBuf.closed.fill(0);
-      if (!pathBuf.h) pathBuf.h = new Float64Array(N);
-      const hs = pathBuf.h.fill(-1);   // (each cell's distance to the goal, worked out once)
+      const B = pathBufs.pop() || { g: new Float32Array(N), came: new Int32Array(N), closed: new Uint8Array(N), h: new Float64Array(N) };   // (its own while it is under way)
+      const g = B.g.fill(Infinity), came = B.came.fill(-1), closed = B.closed.fill(0);
+      const hs = B.h.fill(-1);   // (each cell's distance to the goal, worked out once)
       const h = i => (hs[i] >= 0 ? hs[i] : (hs[i] = Math.hypot(cx(i % PATH_COLS) - ax, cz((i / PATH_COLS) | 0) - az)));
       // Binary heap of [f, cell]
       const heapF = [], heapI = [];
@@ -3400,6 +3488,7 @@ function findPathNow(from, to) {
       g[start] = 0;
       push(h(start), start);
       for (let iter = 0; heapF.length && iter < N * 4; iter++) {
+        if (iter % 400 === 399) yield;
         const cur = pop();
         if (closed[cur]) continue;
         closed[cur] = 1;
@@ -3426,15 +3515,16 @@ function findPathNow(from, to) {
           }
         }
       }
-      if (end === start) return pathFiner(from, to, [{ x: to.x, z: to.z }]);
+      if (end === start) { pathBufs.push(B); return yield* pathFinerSteps(from, to, [{ x: to.x, z: to.z }]); }
       const cells = [];
       for (let c = end; c !== -1 && c !== start; c = came[c]) cells.push({ x: cx(c % PATH_COLS), z: cz((c / PATH_COLS) | 0) });
-      cells.reverse();
+      cells.reverse(); pathBufs.push(B);
       if (found) cells[cells.length - 1] = { x: to.x, z: to.z };
       // Smooth the path: skip waypoints he can walk straight past
       const smooth = [];
       let anchor = { x: from.x, z: from.z }, along = 0;   // (along: the cells' own way since the anchor, its snow counted)
       for (let k = 0; k < cells.length; k++) {
+        if (k % 4 === 3) yield;
         const next = cells[k + 1], leg = snow && next ? pathSnowLine(cells[k].x, cells[k].z, next.x, next.z, snow) : 0;
         if (snow && !k) along = pathSnowLine(anchor.x, anchor.z, cells[0].x, cells[0].z, snow);
         // (never a short cut through deep snow that the search went round)
@@ -3442,7 +3532,7 @@ function findPathNow(from, to) {
         smooth.push(cells[k]);
         anchor = cells[k]; along = leg;
       }
-      return found ? pathFiner(from, to, smooth) : smooth;
+      return found ? yield* pathFinerSteps(from, to, smooth) : smooth;
     }
 
 // Stuck watch: little progress toward the waypoint for a while means the path is planned again;
@@ -3484,16 +3574,23 @@ function walkWatch(px, pz, dt, goalKey) {
       if (!S.wp || S.wp.x !== wp.x || S.wp.z !== wp.z) { S.wp = { x: wp.x, z: wp.z }; S.bestD = Infinity; S.secs = 0; }
       const d = Math.hypot(wp.x - px, wp.z - pz);
       if (!Number.isFinite(S.bestD)) S.bestD = d;
-      if (d < S.bestD - WALK_STUCK_PROGRESS) { S.bestD = d; S.secs = 0; return; }
+      if (d < S.bestD - WALK_STUCK_PROGRESS) { S.bestD = d; S.secs = 0; S.from = null; return; }
       S.secs += Math.min(0.25, Math.max(0, dt || 0));
       if (S.secs < WALK_STUCK_SECS) return;
       S.fails += 1;
       S.secs = 0;
       S.bestD = d;
       if (S.fails === 1) {
-        const partial = currentPathPartial;
-        currentPath = findPath({ x: px, z: pz }, currentPath[currentPath.length - 1] || wp);
-        currentPathPartial = partial || currentPathPartial;
+        const partial = currentPathPartial, end = currentPath[currentPath.length - 1] || wp;
+        if (pathSlow.may && !state.riding) {
+          // (over frames too: he stands against something meanwhile)
+          const from = S.from = S.from || { x: px, z: pz }, got = pathSoon(`stuck ${from.x},${from.z},${end.x},${end.z}`, () => findPath(from, end), PATH_STAND_MS);
+          if (!got) { S.fails = 0; S.secs = WALK_STUCK_SECS; return; }
+          S.from = null; currentPath = got.r; currentPathPartial = partial || got.partial;
+        } else {
+          currentPath = findPath({ x: px, z: pz }, end);
+          currentPathPartial = partial || currentPathPartial;
+        }
       } else if (S.fails === 2) {
         // A sidestep to whichever side is free, then on along the path
         const dx = wp.x - px, dz = wp.z - pz, l = Math.hypot(dx, dz) || 1;
@@ -3556,6 +3653,8 @@ function pathSqueezeOut(from, to) {
       return null;
     }
 
+// His way being looked for (nextPathDirection): from where, to where, and whether he walks on by the old one meanwhile
+const pathWait = { on: false, there: '', from: null, key: '', walk: false, n: 0, last: '', shut: null }, PATH_WAIT_FAR = 3, PATH_STAND = Object.freeze([0, 0]);
 // Direction toward the next waypoint, recomputing the path when the target or the world changes
 function nextPathDirection(px, pz, target, dt = 0) {
       // Aircraft go straight, and boats but for what floats in their way
@@ -3571,12 +3670,38 @@ function nextPathDirection(px, pz, target, dt = 0) {
       // ...and when he was put somewhere else since the last step (a scripted move, a vehicle ride)
       const moved = !pathLastPos || Math.hypot(px - pathLastPos.x, pz - pathLastPos.z) > 1.5;
       pathLastPos = { x: px, z: pz };
-      if (!moved && key !== currentPathKey && typeof wayBodyKeeps === 'function' && wayBodyKeeps(key)) currentPathKey = key;
-      if (key !== currentPathKey || moved) {
-        currentPath = findPath({ x: px, z: pz }, goal);
-        currentPathKey = key;
-        pathDetourNote({ x: px, z: pz }, goal, currentPath);
-        Object.assign(walkStuck, { key: '', wp: null, fails: 0, secs: 0 });
+      // (the way his body found is not looked for again: nothing to wait for either)
+      if (!moved && key !== currentPathKey && typeof wayBodyKeeps === 'function' && wayBodyKeeps(key)) { currentPathKey = key; pathWait.on = false; }
+      if (key !== currentPathKey || moved || pathWait.on) {
+        const at = { x: px, z: pz };
+        if (pathSlow.may && !state.riding) {
+          // (looked for over frames. Things moved, the same place to go to: he walks on by the way he has meanwhile. Another place: he comes to a stand)
+          const W = pathWait, there = `${goal.x.toFixed(2)},${goal.z.toFixed(2)}`;
+          if (!W.on || W.there !== there || moved || Math.hypot(px - W.from.x, pz - W.from.z) > PATH_WAIT_FAR) {
+            const same = currentPathKey && !moved && !currentPathPartial && !walkSqueezeTo && currentPath.length > 0 && W.last === there;
+            Object.assign(W, { on: true, there, from: at, key, walk: same && !(W.on && W.walk), n: W.n + 1 });
+          }
+          const got = pathSoon('way ' + W.n, () => findPath(W.from, goal), W.walk ? PATH_SLICE_MS : PATH_STAND_MS);
+          if (!got) { if (!W.walk) { currentPath = []; currentPathPartial = false; return PATH_STAND; } }
+          else {
+            W.on = false;
+            const way = got.r, off = Math.hypot(px - W.from.x, pz - W.from.z), on = q => segmentClear(px, pz, q.x, q.z, goal);
+            // (he has gone on a little since: into the way where he is now, else once more from here, standing)
+            if (off > 0.05 && !got.partial) while (way.length > 1 && !way[0].door && on(way[1])) way.shift();
+            // (or by the place it was looked for from, a step or two back)
+            if (off > 0.05 && way.length && !on(way[0]) && off < PATH_WAIT_FAR && on(W.from)) way.unshift({ x: W.from.x, z: W.from.z });
+            if (off > 0.05 && way.length && !on(way[0])) { Object.assign(W, { on: true, from: at, key, walk: false, n: W.n + 1 }); currentPath = []; currentPathPartial = false; return PATH_STAND; }
+            currentPath = way; currentPathPartial = got.partial; currentPathKey = W.key; W.last = there;
+            pathDetourNote(at, goal, currentPath);
+            Object.assign(walkStuck, { key: '', wp: null, fails: 0, secs: 0 });
+          }
+        } else {
+          pathWait.on = false;
+          currentPath = findPath(at, goal);
+          currentPathKey = key;
+          pathDetourNote(at, goal, currentPath);
+          Object.assign(walkStuck, { key: '', wp: null, fails: 0, secs: 0 });
+        }
       }
       if (walkSqueezeTo && (moved || Math.hypot(walkSqueezeTo.x - px, walkSqueezeTo.z - pz) < 0.2)) walkSqueezeTo = null;
       while (currentPath.length > 1 && Math.hypot(currentPath[0].x - px, currentPath[0].z - pz) < (walkSqueezeTo ? 0.12 : 0.45)) currentPath.shift();
@@ -3588,7 +3713,12 @@ function nextPathDirection(px, pz, target, dt = 0) {
         const end = currentPath[0];
         if (!end || Math.hypot(end.x - px, end.z - pz) < 0.35) {
           // (shut in a pocket something new made round him: he edges out of it sideways, and walks on from there)
-          const out = pathSqueezeOut({ x: px, z: pz }, goal);
+          let out;
+          if (pathSlow.may && !state.riding) {
+            const W = pathWait, from = W.shut && Math.hypot(W.shut.x - px, W.shut.z - pz) < 0.3 ? W.shut : (W.shut = { x: px, z: pz }), got = pathSoon(`out ${from.x},${from.z},${key}`, () => pathSqueezeOut(from, goal), PATH_STAND_MS);
+            if (!got) return PATH_STAND;
+            W.shut = null; out = got.r;
+          } else out = pathSqueezeOut({ x: px, z: pz }, goal);
           if (!out) { walkGiveUp('no-path'); return [0, 0]; }
           currentPath = out;
           currentPathPartial = false;
@@ -3644,7 +3774,8 @@ function keloEveryFrame(fn) {
 const keloStep = { way: '', title: '', speech: '', x: 0, z: 0, near: 0, off: 0, free: null }, KELO_STEP_OFF_MS = 180000;
 function keloStepAt(title, place, at, speech = '', near = 5, said = '') {
       const S = keloStep, b = state.botPos;
-      if (!at || !b || Math.hypot(b.x - at.x, b.z - at.z) <= near) { S.way = ''; state.moodTitle = title; if (speech) state.speechBubble = speech; renderAllUI(); return; }
+      if (!at || !b || Math.hypot(b.x - at.x, b.z - at.z) <= near || (typeof TOWN_LOCATIONS !== 'undefined' && at === TOWN_LOCATIONS.cyber && typeof netSitting === 'function' && netSitting())) {   // (in his chair there already: "Going to NetNode" stood over him at the computer)
+        S.way = ''; state.moodTitle = title; if (speech) state.speechBubble = speech; renderAllUI(); return; }
       Object.assign(S, { way: `Going to ${place}`.slice(0, 80), title, speech, x: at.x, z: at.z, near, off: 0, free: null });
       state.moodTitle = S.way; if (said) state.speechBubble = said; renderAllUI();
     }
@@ -3662,6 +3793,7 @@ function keloStepFrame() {
       S.way = ''; state.moodTitle = S.title; if (S.speech) state.speechBubble = S.speech; renderAllUI();
     }
 keloEveryFrame(keloStepFrame);
+keloEveryFrame(footLakeFrame);
 // What he looks up at NetNode is said there: called on his way with the look-up's own title already on the card
 function keloToNetNode() { const S = keloStep; if (!(S.way && state.moodTitle === S.way)) keloStepAt(state.moodTitle, 'NetNode', TOWN_LOCATIONS.cyber, '', 2.5); }
 
@@ -3906,8 +4038,19 @@ function keloMakeClock() {
       };
     }
 
+// Has this frame had its share already? For work that can as well be done in the next one (a model or a shader made ahead, the list of roofs): each
+// kept to its own few ms, and three or four of them in the same frame were 60 to 100. Measured by what the frames usually have had when it is
+// asked (so on a slow computer nothing waits longer than on a quick one), and never more than FRAME_WAITS frames in a row
+const FRAME_WAITS = 4, FRAME_OVER_MS = 6, frameShare = { at: 0, who: new Map() };
+function frameFull(who) {
+      let w = frameShare.who.get(who); if (!w) frameShare.who.set(who, w = { usual: 6, n: 0 });
+      const had = performance.now() - frameShare.at; if (!(had < 1000)) return false;   // (asked outside a frame)
+      const full = had > w.usual + FRAME_OVER_MS && w.n < FRAME_WAITS; w.usual += (Math.min(had, 60) - w.usual) * 0.05; w.n = full ? w.n + 1 : 0;
+      return full;
+    }
 function animateDiorama() {
       requestAnimationFrame(animateDiorama);
+      frameShare.at = performance.now();
       obstacleSum.frame++;
       const t = clock.getElapsedTime();
       // Joints start each frame at rest; the code below writes the pose it wants, and

@@ -57,9 +57,11 @@ function skillNounFor(v, word, kind) {
     }
 
 // What he could practise right now: vehicles he has, the telescope at night, his hobbies
-function skillCandidates() {
+// (only: this vehicle's alone; whether the snowmobile gets to snow is a trip planned, 70 ms, and nobody asked for it)
+function skillCandidates(only = null) {
       const out = [];
       (state.vehicles || []).forEach(v => {
+        if (only && v !== only) return;
         const w = SKILL_WORDS.find(s => s.re.test(v.name)) || null;
         const kind = /balloon/i.test(v.name) ? 'balloon' : v.kind;
         const word = SKILL_WORDS.find(s => s.kind === kind) || w;

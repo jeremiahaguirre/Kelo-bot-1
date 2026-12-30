@@ -25,6 +25,7 @@ glass = kb.mat('st:glass', 0x9fb4c4, 0.05, 0.3, alpha=0.3)
 white = kb.mat('st:white', 0xefebe4, 0.6)
 joint = kb.mat('st:joint', 0xb9b4ac, 0.7)
 roof = kb.mat('st:roof', 0xd9d4cc, 0.5, 0.3)
+deck = kb.mat('st:deck', 0xb9b6ae, 0.9)              # a welded membrane, as on LA's other flat roofs
 soffit = kb.mat('st:soffit', 0xc79f72, 0.6)
 lampm = kb.mat('st:lamp', 0xfff3da, 0.4)
 letter = kb.mat('st:letters', 0xfaf6ee, 0.5)
@@ -367,9 +368,10 @@ wbox(xf, xf + t, gy0, by0, gz0, gz1, white); wbox(xf, xf + t, by1, gy1, gz0, gz1
 wbox(xf, xf + t, by0, by1, gz0, bz0, white); wbox(xf, xf + t, by0, by1, bz1, gz1, white)
 wbox(xf + t, xb, gy0, gy1, gz0, gz0 + t, white); wbox(xf + t, xb, gy0, gy1, gz1 - t, gz1, white)
 wbox(xb - t, xb, 0, gy1, gz0, gz1, white)
-wbox(xf + t, xb - t, gy1 - 0.5, gy1 - 0.25, gz0 + t, gz1 - t, roof)
+wbox(xf + t, xb - t, gy1 - 1.05, gy1 - 0.8, gz0 + t, gz1 - t, deck)     # its flat roof behind a parapet of 0.5 m
 wbox(xf + 0.02, xb - 0.02, gy0 - 0.02, gy0 + 0.35, gz0 + 0.02, gz1 - 0.02, white)
-wbox(xf - 0.06, xb + 0.06, gy1 - 0.02, gy1 + 0.16, gz0 - 0.06, gz1 + (0 if G['z1'] >= 0 else 0.06), steel)
+for a in ((xf - 0.06, xf + t + 0.06, gz0 - 0.06, gz1), (xb - t - 0.06, xb + 0.06, gz0 - 0.06, gz1), (xf + t + 0.06, xb - t - 0.06, gz0 - 0.06, gz0 + t + 0.06), (xf + t + 0.06, xb - t - 0.06, gz1 - t - 0.06, gz1)):
+    wbox(a[0], a[1], gy1 - 0.02, gy1 + 0.16, a[2], a[3], steel)      # (a metal edge on the wall's top all round)
 # panel joints
 for y in (gy0 + (gy1 - gy0) / 3, gy0 + (gy1 - gy0) * 2 / 3):
     for a, b in ((gz0, bz0), (bz1, gz1)) if by0 < y < by1 else ((gz0, gz1),):

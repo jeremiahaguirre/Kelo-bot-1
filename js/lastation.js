@@ -15,7 +15,7 @@ const LA_HALL = {
   // the taxi lane before the plaza (sheet C-104: one way south) and what stands on the plaza
   court: { west: -18.63, east: -13.03, rankEast: -9.03, back: -8.03, street: -25.03, in: -87.26, out: 56.84, r: 8.8, z0: -93.8, z1: 67, road: 0.06, top: 0.15, ramp: 1.2, cross: [-2.8, 2.8],
     taxis: [24, 33, 42], taxiX: -11, sign: { x: -8.4, z: 18.2 }, shelter: { x: -6.6, z: 33, w: 2.2, len: 8 }, board: { x: 18, z: 30.6 },
-    tables: [[3, 31.6], [9, 33], [14.6, 31.6], [-7.4, -29.6], [-7.4, -35.4], [-7.4, -41.2]], beds: [[25.2, 30.2, 22.6, 29], [-1.6, 4.4, 50, 58.6], [-5, 30, 63.6, 66.4]] },
+    tables: [[5.2, 31.9], [10, 33.4], [14.8, 31.6], [-7.4, -29.6], [-7.4, -35.4], [-7.4, -41.2]], beds: [[25.2, 30.2, 22.6, 29], [-1.6, 4.4, 50, 58.6], [-5, 30, 63.6, 66.4]] },
   palms: [[98, 40.6, 16], [90, 45.3, 21.5], [94, 50, 20], [88, 55.7, 23.5], [92, 58.6, 18]],     // x, z, how high (m): behind the line
   stop: 20.8                                     // the train's middle when it stands: its nose at z 57, where the drawing has it
 };
@@ -91,7 +91,7 @@ function laStationMaterials(W) {
         steel: std(0x827f94, 0.5, 0.12), mullion: std(0x5d5969, 0.5, 0.15), girder: std(0x5d5791, 0.5, 0.1), roof: std(0xe4dfd6, 0.55, 0.05), joint: std(0xb3aea6, 0.7, 0),
         balustrade: std(0xa9d2d6, 0.05, 0.3, { transparent: true, opacity: 0.3, depthWrite: false, side: THREE.DoubleSide }),
         clear: std(0xcfe0e4, 0.05, 0.1, { transparent: true, opacity: 0.16, depthWrite: false, side: THREE.DoubleSide }),   // (the footbridge's panes: the white wing is seen through them)
-        lamp, letters, soffit, white, glass, stone: laFloor('concrete', { size: null, color: 0x8f8a82 }), concrete: M.concrete, castwall: M.castWall, platform: laFloor('concrete', { size: null, color: 0xaaa69d }), yellow: M.yellow, rail: M.steel, wood: M.boardwalk, dark: M.dark,
+        lamp, letters, soffit, white, glass, stone: laFloor('concrete', { size: null, color: 0x8f8a82 }), concrete: M.concrete, castwall: M.castWall, deck: M.roofDeck, platform: laFloor('concrete', { size: null, color: 0xaaa69d }), yellow: M.yellow, rail: M.steel, wood: M.boardwalk, dark: M.dark,
         asphalt: M.asphalt, paint: M.paint, paving: M.paving, kerb: laFloor('concrete', { size: null, color: 0xb9b4aa }), cloth: std(0xefdcb6, 0.95, 0), soil: std(0x4c3a2a, 1, 0)
       };
       m.cloth.userData.finish = 'canvas'; m.soil.userData.finish = 'bark';
@@ -169,6 +169,7 @@ function* laBuildStation(W) {
       // the models (or, where they could not be fetched, plain shapes of the same size)
       const G = laStationGlb;
       if (G.hall && G.line) { laStationPlace(W, g, G.hall, at); yield; laStationPlace(W, g, G.line, at, /^(cab|leaf)$/); } else laStationPlain(W, g, at);
+      if (G.hall && typeof laRoofUnits === 'function') laRoofUnits(g, H.wing.x1 - H.wing.x0, H.wing.z1 - H.wing.z0, 11.4, { cx: X((H.wing.x0 + H.wing.x1) / 2), cz: Z(-H.len / 2 + (H.wing.z0 + H.wing.z1) / 2) }, 1);
       if (G.line) laStationLifts(W, G.line, at);
       yield;
       laStationCourt(W, g, at);
@@ -238,7 +239,7 @@ function* laBuildStation(W) {
       const plan = laBridgePlan({ x0: at.x0, x1: at.x1, z0: at.z0, z1: at.z1 }, HY), i0 = plan.up.findIndex(p => p.z === plan.S2.z), climb = plan.up.slice(i0).reverse().map(p => laW(p.x, p.z, p.y));
       const gallery = [w(5.4, ud, PY), w(29, ud, PY), w(32.4, ud, PY), w(38.4, ud + 4, PY)], ticketWay = [w(26.2, at.cz - 6, HY), w(26.2, at.z0 + 5, HY)];
       // down an outside stair and over the plaza to the street, clear of the tables, the shelter, the leaning column and the canopy's posts
-      const over = [w(0.5, Z(37), H.ground), w(0.5, Z(30.5), H.ground), w(0.2, Z(22), H.ground), w(-3.4, Z(15.5), H.ground), w(-3.4, Z(0), H.ground), street];
+      const over = [w(-0.1, Z(37), H.ground), w(-0.1, Z(30.5), H.ground), w(0.2, Z(22), H.ground), w(-3.4, Z(15.5), H.ground), w(-3.4, Z(0), H.ground), street];
       const outside = { stairA: [w(39.6, Z(11.2), PY), w(33, Z(11.2), PY), ...stairs.stairA.map(p => laW(p.x, p.z, p.y)), w(31, Z(33), H.ground), w(22, Z(35.6), H.ground), w(12.5, Z(36.6), H.ground), ...over],
         stairB: [w(38.7, Z(57), PY), w(38.2, Z(61), PY), w(8, Z(61), PY), ...stairs.stairB.map(p => laW(p.x, p.z, p.y)), ...over] };
       W.station = {

@@ -1016,7 +1016,10 @@ function laBuildBank(g, W, L, front) {
       laPolRooftopUnits(g, L.w - 5, L.d - 3, h + 0.55, { cx: x + 1.5, cz: z, count: 1 });
       for (let i = 0; i < 3; i++) laBox(g, 3.2 - i * 0.8, 0.33, L.d - 2, stone, fx - 1.6 + i * 0.4, 0.17 + i * 0.33, z);
       const sg = laPolSignNight(W, 'PACIFIC SAVINGS BANK', 9.6, 1.15, { bg: '#16382f', fg: '#ffe7ab', family: 'Georgia, serif', on: 1.1, day: 0.9 }); sg.position.set(fx - 2.65, h - 1.2, z); sg.rotation.y = -Math.PI / 2; g.add(sg);
-      laBox(g, 0.2, 4.2, 3.4, M.dark, fx - 0.1, 3.1, z, { shadow: false });
+      // its doors: two leaves of tinted glass in bronze under a transom, with long pulls (it was a black board)
+      const bronze = new THREE.MeshStandardMaterial({ color: 0x5b4c3c, roughness: 0.42, metalness: 0.55 }), tint = new THREE.MeshStandardMaterial({ color: 0x46545a, roughness: 0.07, metalness: 0.6 }); bronze.userData.finish = 'paint'; tint.userData.finish = 'windowglass';
+      const dx = fx - 0.06, one = (w, h0, h1, dz, m, out = 0) => laBox(g, 0.1, h1 - h0, w, m, dx - out, (h0 + h1) / 2, z + dz, { shadow: false });
+      one(3.2, 1.0, 5.1, 0, tint, -0.03); [-1.62, 1.62].forEach(o => one(0.16, 1.0, 5.2, o, bronze)); one(0.14, 1.0, 4.36, 0, bronze); [[5.04, 5.2], [4.3, 4.42], [1.0, 1.34]].forEach(([p, q]) => one(3.4, p, q, 0, bronze)); [-0.17, 0.17].forEach(o => one(0.05, 2.0, 3.6, o, M.steel, 0.09));
       [-2.4, 2.4].forEach(dz => laPolSconce(W, g, fx - 0.15, 3.4, z + dz, -Math.PI / 2));
       const bankWin = laPolNightMat(W, { color: 0x455a6e, emissive: 0xffe4a8, on: 0.85, day: 0, roughness: 0.15 });
       [-1, 1].forEach(sd => { for (let k = -1; k <= 1; k++) laBox(g, 3.2, 4.2, 0.12, bankWin, x + 2 + k * 5.2, 6.2, z + sd * (L.d / 2 - 0.45), { shadow: false }); });
@@ -1068,20 +1071,18 @@ function* laBuildCafe(W) {
       // (deep timber eaves, mineral roofing on them and a low metal edge: a cafe's roof, no parapet)
       laFlatRoof(g, { x0: L.cx + 3 - (L.w - 5) / 2, x1: L.cx + 3 + (L.w - 5) / 2, z0: L.cz - (L.d - 1) / 2, z1: L.cz + (L.d - 1) / 2, y: h + 0.4, up: 0.1, wall: wood, deck: M.roofCap });
       laPolRooftopUnits(g, L.w - 7, L.d - 3, h + 0.4, { cx: L.cx + 3, cz: L.cz, count: 1 });
-      const awMat = new THREE.MeshStandardMaterial({ color: 0xb5562e, roughness: 0.8, side: THREE.DoubleSide });
-      laBox(g, 2.2, 0.1, L.d - 4, awMat, L.x0 + 4.9, 4.3, L.cz, { rz: 0.35 });
+      const patio = laPatioSet(g, 'cafe'); patio.awning(F - 0.02, 4.75, L.cz, -Math.PI / 2, L.d - 4, 2.0, 0.85, [0xa8492a]);
       const sg = laPolSignNight(W, 'CAFÉ SOLANA', 6.6, 1.05, { bg: '#4a2412', fg: '#ffedb0', family: 'Georgia, serif', on: 1.3, day: 0.9 }); sg.position.set(L.x0 + 5.8, h - 0.9, L.cz); sg.rotation.y = -Math.PI / 2; g.add(sg);
       [-L.d / 2 + 2.5, L.d / 2 - 2.5].forEach(dz => laPolSconce(W, g, L.x0 + 5.85, 3.2, L.cz + dz, -Math.PI / 2));
       yield;
       // the patio on its west side
-      const tables = [], shade = new THREE.MeshStandardMaterial({ color: 0xf5f5f4, roughness: 0.9, side: THREE.DoubleSide }); shade.userData.finish = 'canvas';   // (cloth: without a finish of its own it was given stone, spotted like a cow)
+      const tables = [];
       for (let i = 0; i < 4; i++) {
         const x = L.x0 + 1.8 + (i % 2) * 0.0, z = L.z0 + 3 + i * ((L.d - 6) / 3);
-        laCyl(g, 0.04, 0.04, 3.0, M.steel, x, 1.75, z, 6);
-        const um = new THREE.Mesh(new THREE.ConeGeometry(1.6, 0.5, 10), shade); um.position.set(x, 3.3, z); um.castShadow = true; g.add(um);
-        intChairLA(g, x, z - LA_TABLE.cafe.at, 0);
+        patio.parasol(x, LA_CURB + 0.06, z, 0xf0ece2, i * 0.9); patio.chair(x, LA_CURB + 0.06, z - LA_TABLE.cafe.at, 0);
         tables.push({ x, y: LA_CURB + 0.06, z });
       }
+      patio.done();
       laMergeStatic(g);
       laTables(g, 'cafe', tables);
       // (string lights over the tables, from a post at either end of the patio: he sat there in the dark)

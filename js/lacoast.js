@@ -1237,15 +1237,14 @@ function laBuildAmusements(W) {
         W.stalls.push({ x, z: sz + 4.1, label, food, price });
       });
       laStands(W, g, stands, laPolNightMat(W, { color: 0xfff3d6, emissive: 0xffe2b0, on: 1.8, day: 0.4 }));
-      W.tables = [];
+      W.tables = []; const patio = laPatioSet(g, 'stalls');
       for (let i = 0; i < 6; i++) {
         const x = lot.x0 + 7 + (i % 3) * 13, z = sz + 10 + Math.floor(i / 3) * 7.5;
-        laCyl(g, 0.04, 0.04, 3.5, M.steel, x, 2.0, z, 6);
-        const um = new THREE.Mesh(new THREE.ConeGeometry(2.0, 0.65, 10), new THREE.MeshStandardMaterial({ color: [0x0ea5e9, 0xf97316, 0x10b981][i % 3], roughness: 0.6, side: THREE.DoubleSide }));
-        um.position.set(x, 3.8, z); um.castShadow = true; g.add(um);
-        [-1, 1].forEach(sd => intChairLA(g, x + sd * LA_TABLE.cafe.at, z, sd > 0 ? -Math.PI / 2 : Math.PI / 2));
+        patio.parasol(x, LA_CURB + 0.06, z, [0x2f7fa8, 0xd9682f, 0x2f8f6b][i % 3], i * 0.7);
+        [-1, 1].forEach(sd => patio.chair(x + sd * LA_TABLE.cafe.at, LA_CURB + 0.06, z, sd > 0 ? -Math.PI / 2 : Math.PI / 2));
         W.tables.push({ x, y: LA_CURB + 0.06, z });
       }
+      patio.done();
       laMergeStatic(g);
       laBeachTables(W, W.tables);
       W.group.add(g);
@@ -1626,7 +1625,7 @@ const laSurfBattens = (x, H) => { const h = LA_SURF_HOLES.find(o => x > o.x0 - 0
 const LA_RENTAL_RY = Math.PI;   // (how the rental boards stand: their rail to the aisle)
 function laBeachSurf(W, fx, z, Wd, D) {
       const M = laMaterials(), H = 9.0;
-      const wood = new THREE.MeshStandardMaterial({ color: 0x8a7a68, roughness: 0.95 }), canvas = new THREE.MeshStandardMaterial({ color: 0xf1e6cc, roughness: 0.9, side: THREE.DoubleSide });
+      const wood = new THREE.MeshStandardMaterial({ color: 0x8a7a68, roughness: 0.95 });
       const sh = laShopShell(W, { id: 'pacificSurf', name: 'Pacific Surf Co.', Wd, D, H, x: fx, z, ry: -Math.PI / 2, wall: wood, inner: new THREE.MeshStandardMaterial({ color: 0xf3ead8, roughness: 0.9 }) });
       const g = sh.g, f = new THREE.Group();
       laFrontWall(f, Wd, H, LA_SURF_HOLES.map((o, i) => ({ ...o, glass: i !== 1 })), wood);
@@ -1636,7 +1635,7 @@ function laBeachSurf(W, fx, z, Wd, D) {
       for (let x = -Wd / 2 + 0.4; x < Wd / 2; x += 0.85) for (const [y0, y1] of laSurfBattens(x, H)) laBox(f, 0.06, y1 - y0, 0.06, batten, x, (y0 + y1) / 2, 0.03, { shadow: false });
       const sign = laPolSignNight(W, 'PACIFIC SURF CO.', 9.6, 1.4, { bg: '#b8683a', fg: '#fff7ed', on: 1.3, day: 0.1, family: 'Arial Black, Arial, sans-serif' }); sign.position.set(0, 7.0, 0.08); f.add(sign);
       [-2.6, 2.6].forEach(sx => laPolSconce(W, f, sx, 3.8, 0.05));
-      [-6.8, 0, 6.8].forEach(x => { const aw = new THREE.Mesh(new THREE.PlaneGeometry(5.2, 1.8), canvas); aw.position.set(x, 5.5, 0.75); aw.rotation.x = -0.9; f.add(aw); });
+      const shades = laPatioSet(g, 'surf'); [-6.8, 0, 6.8].forEach(x => shades.awning(x, 6.05, 0.05, 0, 5.2, 1.5, 1.2, [0xe9dfc6])); shades.done();
       [[0xf59e0b, -0.65], [0x38bdf8, 0.65]].forEach(([c, o], k) => { const b = new THREE.Mesh(new THREE.CapsuleGeometry(0.42, 3.6, 4, 10), new THREE.MeshStandardMaterial({ color: c, roughness: 0.4 })); b.scale.z = 0.25; b.position.set(-10.2, 2.7 + o, 0.4); b.rotation.z = 0.08; f.add(b); });
       // (A-106) the surfboard display: three longboards (2.7 m) lying on brackets in front of the left window
       [[0xf59e0b, 1.5], [0xfbbf24, 2.6], [0x7dd3fc, 3.7]].forEach(([c, y]) => {
@@ -1709,7 +1708,7 @@ function laBeachIceCream(W, fx, z, Wd, D) {
       const pm = new THREE.Mesh(new THREE.ExtrudeGeometry(ped, { depth: 0.45, bevelEnabled: false }), white); pm.position.set(0, H, -0.2); f.add(pm);
       const sign = laPolSignNight(W, 'BOARDWALK ICE CREAM', 9.5, 1.3, { bg: '#fbcfe8', fg: '#9d174d', on: 1.4, day: 0.15, family: 'Arial Black, Arial, sans-serif' }); sign.position.set(0, H + 1.1, 0.28); f.add(sign);
       [-9.5, 9.5].forEach(sx => laPolSconce(W, f, sx, 3.6, 0.05, 0, { emissive: 0xfbcfe8 }));
-      for (let k = 0; k < 14; k++) { const s = new THREE.Mesh(new THREE.PlaneGeometry(Wd / 14 - 0.03, 1.8), k % 2 ? white : new THREE.MeshStandardMaterial({ color: 0xf472b6, roughness: 0.8, side: THREE.DoubleSide })); s.position.set(-Wd / 2 + (k + 0.5) * Wd / 14, 5.4, 0.75); s.rotation.x = -0.85; f.add(s); }
+      const shades = laPatioSet(g, 'ice-awning'); shades.awning(0, 6.05, 0.05, 0, Wd - 2.2, 1.7, 1.15, [0xf4f1ea, 0xe57ba4]); shades.done();
       laBox(f, Wd - 2.0, 0.12, 0.7, white, 0, 1.1, 0.35);
       const menu = laSignPlane('CONES · CUPS · FLOATS', 3.6, 1.2, { bg: '#1f2937', fg: '#fde68a' }); laSignBack(menu); menu.position.set(-6.8, 3.2, 0.08); f.add(menu);
       g.add(f);
@@ -1722,16 +1721,13 @@ function laBeachIceCream(W, fx, z, Wd, D) {
       laBox(inner, Wd - 1.6, 4.5, 0.2, pink, 0, 2.25, -15);
       laMergeStatic(g);
       // outdoor tables with umbrellas on the plaza in front
-      const tables = [];
+      const tables = [], pg = new THREE.Group(), patio = laPatioSet(pg, 'ice'); pg.name = 'la-ice-patio';
       [-6, 6].forEach((dz, k) => {
-        const tp = laShopToLocal({ g }, dz, 5.4), tg = new THREE.Group();
-        laCyl(tg, 0.04, 0.04, 3.0, M.steel, tp.x, 1.75, tp.z, 6);
-        const um = new THREE.Mesh(new THREE.ConeGeometry(1.7, 0.5, 10), new THREE.MeshStandardMaterial({ color: k ? 0x7dd3fc : 0xf9a8d4, roughness: 0.6, side: THREE.DoubleSide }));
-        um.position.set(tp.x, 3.3, tp.z); tg.add(um);
-        intChairLA(tg, tp.x, tp.z - LA_TABLE.cafe.at, 0); intChairLA(tg, tp.x, tp.z + LA_TABLE.cafe.at, Math.PI);
-        W.group.add(tg);
-        tp.y = LA_CURB + 0.06; tables.push(tp);
+        const tp = laShopToLocal({ g }, dz, 5.4); tp.y = LA_CURB + 0.06; tables.push(tp);
+        patio.parasol(tp.x, tp.y, tp.z, k ? 0x86bfd6 : 0xe79ab8, k);
+        [-1, 1].forEach(s => patio.chair(tp.x, tp.y, tp.z + s * LA_TABLE.cafe.at, s > 0 ? Math.PI : 0));
       });
+      patio.done(); W.group.add(pg);
       laBeachTables(W, tables);
       return { id: 'iceCream', name: 'Boardwalk Ice Cream', lightAt: { x: 0, z: -7, y: 5.4 }, g, custom: true, door: { x: 0, z: 1.0 }, entryIn: { x: 0, z: 1.0 }, tables,
         catalog: [

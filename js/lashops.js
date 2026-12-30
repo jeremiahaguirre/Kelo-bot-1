@@ -69,7 +69,7 @@ function laShopShell(W, opts) {
       g.rotation.y = ry;
       g.name = 'la-shop-' + (opts.id || name);
       const F = LA_CURB + 0.05;
-      laBox(g, Wd, F, D, floor, 0, F / 2, -D / 2, { shadow: false });
+      laBox(g, Wd - 0.04, F, D - 0.04, floor, 0, F / 2, -D / 2, { shadow: false });   // (2 cm inside the walls: in one plane with them it shone through at their foot)
       const inMat = opts.inner || M.white, plain = opts.plain || wall;   // plain: the side and back walls outside
       if (opts.inner) inMat.userData.lookWeather = 'none (indoors)';   // (no rain streaks and splashed dirt on a room's own walls)
       // side and back walls (outside colour outside, a lighter lining in) + architectural base plinth & corner pilasters

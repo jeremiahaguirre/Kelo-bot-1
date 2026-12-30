@@ -418,7 +418,7 @@ function fcamBehind(V, spot, heading, dt) {
 // itself it stayed in there as he turned off, and watched him through the surf shop's window (BUG-668)
 const FCAM_LEAVE_S = 2.5, FCAM_LEAVE_NEAR = 2.2, FCAM_DOOR_S = 4, FCAM_DOOR_NEAR = 2.8;
 // (from one room into the next, by a door that shuts behind him: the packing shed's cooler)
-function fcamCoolDoor(a, b) { const B = typeof farmPack !== 'undefined' && farmPack.boxes; return Boolean(B) && (a === B.cold && b === B.hall || a === B.hall && b === B.cold); }
+function fcamCoolDoor(a, b) { const B = typeof farmPack !== 'undefined' && farmPack.rooms; return Boolean(B) && (a === B.cold && b === B.hall || a === B.hall && b === B.cold); }
 function fcamLeaveStep(V, S, dt) {
   const room = typeof laTrip !== 'undefined' && laTrip.room && !laTrip.room.camSnap ? laTrip.room : null, t = V.trail, P = V.p;
   if (room) { V.laRoom = room; V.leave = null; return null; }

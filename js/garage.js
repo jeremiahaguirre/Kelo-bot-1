@@ -302,7 +302,7 @@ async function garageTurnTo(p) {
 // and stands up after. Live, standing, his hands stopped 25.6 cm off the wheel at the pad. Returns the stand-up.
 // How far he may lean, as deep as he squats just then, before his head is in what he bends to (b: its box): over a small table standing on another his face went into its top
 function garageLeanMost(b) {
-      if (!b || b.isEmpty() || typeof keloHead === 'undefined' || !keloHead || typeof KELO_HIP_Y === 'undefined') return null;
+      if (typeof keloHead === 'undefined' || !keloHead || typeof KELO_HIP_Y === 'undefined' || !b || b.isEmpty()) return null;
       const h = new THREE.Box3().setFromObject(keloHead), k = keloGroup.position, R = (h.max.x - h.min.x + h.max.z - h.min.z) / 4, L = h.min.y + R - k.y - KELO_HIP_Y;
       if (!(R > 0) || !(L > 0)) return null;
       const off = Math.hypot(k.x - Math.max(b.min.x, Math.min(b.max.x, k.x)), k.z - Math.max(b.min.z, Math.min(b.max.z, k.z)));

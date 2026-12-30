@@ -91,6 +91,13 @@ def pieces(me):
         L = K
     co = np.empty(n * 3, 'f'); me.vertices.foreach_get('co', co); co = co.reshape(-1, 3); u, inv = np.unique(L, return_inverse=True); lo = np.full((len(u), 3), 1e9); hi = -lo; np.minimum.at(lo, inv, co); np.maximum.at(hi, inv, co)
     first = np.empty(len(me.polygons), 'i'); st = np.empty(len(me.polygons), 'i'); me.polygons.foreach_get('loop_start', st); vi = np.empty(len(me.loops), 'i'); me.loops.foreach_get('vertex_index', vi); return inv[vi[st]], lo, hi
+def outward(o):
+    """Bodies that came out inside out are turned: they would be black in the light picture. Flat sheets stay as they are."""
+    me = o.data; lab, lo, hi = pieces(me); mid = (lo + hi) / 2; vol = np.zeros(len(lo))
+    for f in me.polygons: vol[lab[f.index]] += f.area * float(np.dot(np.array(f.normal), np.array(f.center) - mid[lab[f.index]]))
+    d = np.sort(hi - lo, 1); bad = (vol < 0) & (d[:, 0] > .001); idx = [f.index for f in me.polygons if bad[lab[f.index]]]
+    if idx: bm = bmesh.new(); bm.from_mesh(me); bm.faces.ensure_lookup_table(); bmesh.ops.reverse_faces(bm, faces=[bm.faces[i] for i in idx]); bm.to_mesh(me); bm.free()
+    return len(idx)
 def split(o, mask, name):
     """Those faces of o as a thing of their own."""
     out = []

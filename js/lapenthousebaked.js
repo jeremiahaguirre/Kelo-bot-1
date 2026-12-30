@@ -5,9 +5,9 @@
 // One list for Blender and the game (bake.py reads it out of this file: plain JSON between the marks). scan: its pictures in assets/textures/scans,
 // wide: metres they fill; tint: colour over the picture, or the colour itself; whole: the picture is laid out piece by piece; night: it glows after dark
 const LA_PH_LOOKS = /*looks*/ {
-  "oak": { "scan": "oakboards", "blend": "oak", "wide": 1.83, "rough": 0.95, "finish": "floor" },
+  "oak": { "scan": "oakboards", "blend": "oak", "wide": 1.83, "rough": 0.95, "shine": 0.4, "finish": "floor" },
   "plaster": { "scan": "plaster", "wide": 2.0, "finish": "plaster" }, "plasterpot": { "scan": "plaster", "wide": 0.9, "tint": "#cfc6b6", "bump": 1.6, "finish": "plaster" },
-  "walnut": { "scan": "walnut", "wide": 0.8, "finish": "darkwood" }, "tread": { "scan": "oak", "wide": 1.83, "tint": "#fff4e2", "finish": "oak" }, "oakfront": { "scan": "oak", "wide": 1.83, "tint": "#e6d2b8", "finish": "oak" },
+  "walnut": { "scan": "walnut", "wide": 0.8, "shine": 0.4, "finish": "darkwood" }, "tread": { "scan": "oak", "wide": 1.83, "tint": "#fff4e2", "finish": "oak" }, "oakfront": { "scan": "oak", "wide": 1.83, "tint": "#e6d2b8", "finish": "oak" },
   "linen": { "scan": "linen", "wide": 0.27, "finish": "canvas" }, "cushion": { "scan": "linen", "wide": 0.27, "finish": "canvas" }, "curtain": { "scan": "linen", "wide": 0.27, "tint": "#e9dfcd", "finish": "canvas" }, "sheer": { "scan": "linen", "wide": 0.27, "opacity": 0.5, "finish": "canvas" },
   "rustpillow": { "scan": "velvet", "wide": 0.28, "tint": "#b0602f", "finish": "canvas" }, "sagepillow": { "scan": "velvet", "wide": 0.28, "tint": "#8f9a72", "finish": "canvas" }, "linenpillow": { "scan": "boucle", "wide": 0.30, "tint": "#fff6e8", "finish": "wool" },
   "cognac": { "scan": "cognac", "wide": [0.21, 0.5], "finish": "leather" }, "blackhide": { "scan": "cognac", "wide": [0.21, 0.5], "tint": "#2f3438", "finish": "leather" },
@@ -96,7 +96,7 @@ function laPhLook(W, room, what) {
       return laBakedMat(W, room, what, laPhLookOf(LA_PH_LOOKS[what] || LA_PH_LOOKS.paint));
     }
 function laPhLookOf(L) {
-      const c = h => new THREE.Color().setStyle(h), o = { scan: L.scan, wide: L.whole ? 16 : L.scan === 'oakboards' ? 1 : L.wide, bump: L.bump, finish: L.finish || 'painted', roughness: L.scan ? 1 : L.rough ?? 0.6, metalness: L.metal || 0 };
+      const c = h => new THREE.Color().setStyle(h), o = { scan: L.scan, wide: L.whole ? 16 : L.scan === 'oakboards' ? 1 : L.wide, bump: L.bump, shine: L.shine, finish: L.finish || 'painted', roughness: L.scan ? 1 : L.rough ?? 0.6, metalness: L.metal || 0 };
       if (L.tint) o.color = c(L.tint); if (L.night) { o.emissive = c(L.night); o.emissiveIntensity = 0; } if (L.colours) o.vertexColors = true; if (L.double) o.side = THREE.DoubleSide; if (L.opacity) { o.transparent = true; o.opacity = L.opacity; o.depthWrite = false; o.side = THREE.DoubleSide; }
       return o;
     }

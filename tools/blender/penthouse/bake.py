@@ -66,6 +66,7 @@ for o in P:
     elif not (k.startswith('art')): uv0(o)
     me.materials.clear(); me.materials.append(mat(part, k)); o['k'] = k; J.setdefault(part, []).append(o)
 
+say('turned the right way out', sum(outward(o) for o in P if o['k'] == 'books' or (o.get('sheet') and not o.get('open') and o['k'] not in ('curtain', 'sheer'))), 'faces')
 # --- the floors: the game lays their boards itself; here one sheet of each takes the light ---
 FLOORS = [o for o in P if o['k'] == 'oak']; P = [o for o in P if o['k'] != 'oak']; floors = []
 RECTS = {'floor': (0.0, [(max(b[0], .1), b[1], max(b[4], .1), min(b[5], 22.0)) for b in __import__('plib').GREAT]), 'library': (3.8, [(14.2, 14.96, .3, 16.47), (10.0, 14.2, .3, 10.4)])}   # (shell.py)

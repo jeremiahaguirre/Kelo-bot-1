@@ -412,7 +412,9 @@ def band(pts, ups, w, h, closed=True, body='champagne'):
     for i, p in enumerate(Q):
         t = (Q[(i + 1) % n] - Q[i - 1]) if closed else (Q[min(n - 1, i + 1)] - Q[max(0, i - 1)]); t = t.normalized(); u = Vector(ups[i] if isinstance(ups, list) else ups); s = t.cross(u).normalized(); u = s.cross(t).normalized(); a, b = s * (w / 2), u * (h / 2)
         A.append([tuple(q) for q in (p - a * .86 - b, p - a - b, p - a + b, p + a + b, p + a - b, p + a * .86 - b)]); B.append([tuple(q) for q in (p + a * .86 - b * .97, p - a * .86 - b * .97)])
-    grid(A, body, closed); grid(B, 'led', closed)
+    for R_, k in ((A, body), (B, 'led')):
+        o = grid(R_, k, closed); o['open'] = 1; f = o.data.polygons[2 if k == body else 0]; c = f.center; q = min((Vector(kb._g2b(*v)) for v in Q), key=lambda v: (v - c).length)
+        if f.normal.dot(c - q) < 0: o.data.flip_normals()
 def ringlight(x, y, z, r, tilt, turn, top, watts, w=.034, h=.05, n=84):
     """A floating ring r round, tilted, on three wires as thin as hairs."""
     T = Matrix.Rotation(turn, 3, 'Y') @ Matrix.Rotation(tilt, 3, 'X'); C = Vector((x, y, z)); up = tuple(T @ Vector((0, 1, 0))); P = [tuple(C + T @ Vector((math.cos(a) * r, 0, math.sin(a) * r))) for a in [math.tau * i / n for i in range(n)]]; band(P, up, w, h)
@@ -443,14 +445,14 @@ def halo(x, z, y, top, r=.27, watts=34):
     rose(x, z, top, .05); P = [(x + math.cos(a) * r, y, z + math.sin(a) * r) for a in [math.tau * i / 56 for i in range(56)]]; band(P, (0, 1, 0), .026, .03)
     for i in range(3): a = math.tau * i / 3; taper((x + math.cos(a) * r, y + .014, z + math.sin(a) * r), (x, top - .02, z), .002, .002, 'black', .0002)
     glow(x, y - .05, z, watts, .2, 'SPOT', 140)
-def lightline(P, x0, x1, z0, z1, y, r=.6, w=.036, watts=60):
+def lightline(P, x0, x1, z0, z1, y, r=.6, w=.05, watts=60):
     """A line of light let into the ceiling, a long loop with round corners."""
     was = furn.S; furn.S = P; L = []
     for cx, cz, a0 in ((x1 - r, z1 - r, 0), (x0 + r, z1 - r, 90), (x0 + r, z0 + r, 180), (x1 - r, z0 + r, 270)): L += [(cx + math.cos(math.radians(a0 + a)) * r, y, cz + math.sin(math.radians(a0 + a)) * r) for a in range(0, 91, 10)]
     n = len(L); A, B = [], []
     for i in range(n):
-        p = Vector(L[i]); t = (Vector(L[(i + 1) % n]) - Vector(L[i - 1])).normalized(); s = t.cross(Vector((0, 1, 0))); A.append([tuple(p + s * q + Vector((0, d, 0))) for q, d in ((-w / 2, -.0005), (w / 2, -.0005))]); B.append([tuple(p + s * q + Vector((0, d, 0))) for q, d in ((-w / 2 - .006, 0), (-w / 2 - .006, -.004), (-w / 2, -.004), (-w / 2, -.0005))]); B[-1] += []
-    o = grid(A, 'led', True); grid(B, 'champagne', True); grid([[tuple(Vector(q) + (Vector(L[i]) - (Vector(b[1]) + Vector(b[0])) / 2) * 0) for q in b] for i, b in enumerate(A)], 'led', True) if 0 else None
+        p = Vector(L[i]); t = (Vector(L[(i + 1) % n]) - Vector(L[i - 1])).normalized(); s = t.cross(Vector((0, 1, 0))); A.append([tuple(p + s * q + Vector((0, d, 0))) for q, d in ((-w / 2, -.003), (w / 2, -.003))]); B.append([tuple(p + s * q + Vector((0, d, 0))) for q, d in ((-w / 2 - .006, 0), (-w / 2 - .006, -.004), (-w / 2, -.004), (-w / 2, -.003))]); B[-1] += []
+    o = grid(A, 'led', True); o['open'] = 1; o.data.flip_normals() if o.data.polygons[0].normal.z > 0 else None; grid(B, 'champagne', True)['open'] = 1; grid([[tuple(Vector(q) + (Vector(L[i]) - (Vector(b[1]) + Vector(b[0])) / 2) * 0) for q in b] for i, b in enumerate(A)], 'led', True) if 0 else None
     long_ = 2 * (x1 - x0 + z1 - z0); m = int(long_ / 1.3); step = [sum((Vector(L[(j + 1) % n]) - Vector(L[j])).length for j in range(i)) for i in range(n)]
     for i in range(m):
         d = (i + .5) / m * step[-1]; j = max(j for j in range(n) if step[j] <= d); e = (Vector(L[(j + 1) % n]) - Vector(L[j])); q = Vector(L[j]) + e.normalized() * (d - step[j]); glow(q.x, q.y - .03, q.z, watts * long_ / m / 50, .06, 'SPOT', 165)

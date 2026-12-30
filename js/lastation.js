@@ -81,16 +81,18 @@ function laStationParts(root) {
     }
 // What is painted, each in its colour, is one mesh for the whole station with the colour on its corners: posts, bars, girders, the roof's edge and its frame
 // (dark grey, as sheet A-105 has it) were a draw each and another each in the shadows
-const LA_STATION_COAT = { frame: 0x4c4a4f, steel: 0x827f94, mullion: 0x5d5969, girder: 0x5d5791, roof: 0xeee9e1, joint: 0xb3aea6 };
-function* laStationCoat(W, g, list) {
+// (pale: the white wing and the plain light grey beneath the roof, which the lamps light a little after dark; soft: the umbrellas' cloth, the beds' earth)
+const LA_STATION_COAT = { frame: ['coat', 0x4c4a4f], steel: ['coat', 0x827f94], mullion: ['coat', 0x5d5969], girder: ['coat', 0x5d5791], roof: ['coat', 0xeee9e1], joint: ['coat', 0xb3aea6], white: ['pale', 0xeeeae2], soffit: ['pale', 0xd6d4d9], cloth: ['soft', 0xefdcb6], soil: ['soft', 0x4c3a2a] };
+function* laStationCoats(W, g, all) { for (const k of ['coat', 'pale', 'soft']) { const l = all.filter(q => LA_STATION_COAT[q.mat][0] === k); if (l.length) yield* laStationCoat(W, g, l, k); } }
+function* laStationCoat(W, g, list, kind) {
       const total = list.reduce((n, q) => n + q.at.length, 0), P = new Float32Array(total), N = new Float32Array(total), C = new Float32Array(total), uv = new Float32Array(total / 3 * 2), lots = [], c = new THREE.Color(); let k = 0, much = 0;
       for (const q of list) {
-        P.set(q.at, k); N.set(q.N, k); uv.set(q.uv, k / 3 * 2); c.setHex(LA_STATION_COAT[q.mat]); q.lots.forEach(l => lots.push(k / 3 + l));
+        P.set(q.at, k); N.set(q.N, k); uv.set(q.uv, k / 3 * 2); c.setHex(LA_STATION_COAT[q.mat][1]); q.lots.forEach(l => lots.push(k / 3 + l));
         for (let i = k; i < k + q.at.length; i += 3) { C[i] = c.r; C[i + 1] = c.g; C[i + 2] = c.b; }
         k += q.at.length; if ((much += q.at.length) > 60000) { much = 0; yield; }
       }
       const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.BufferAttribute(P, 3)); geo.setAttribute('normal', new THREE.BufferAttribute(N, 3)); geo.setAttribute('uv', new THREE.BufferAttribute(uv, 2)); geo.setAttribute('color', new THREE.BufferAttribute(C, 3));
-      const mesh = new THREE.Mesh(geo, laStationMaterials(W).coat); mesh.castShadow = mesh.receiveShadow = true; mesh.name = 'la-st-coat'; laNoteLots(mesh, lots, total / 3); g.add(mesh); yield;
+      const mesh = new THREE.Mesh(geo, laStationMaterials(W)[kind]); mesh.castShadow = mesh.receiveShadow = true; mesh.name = 'la-st-' + kind; laNoteLots(mesh, lots, total / 3); g.add(mesh); yield;
     }
 let laStationMatsAt = null;
 function laStationMaterials(W) {
@@ -98,8 +100,7 @@ function laStationMaterials(W) {
       const M = laMaterials(), std = (color, roughness, metalness, o = {}) => new THREE.MeshStandardMaterial({ color, roughness, metalness, ...o });
       const lamp = laPolNightMat(W, { color: 0xffe2b4, emissive: 0xffa04c, on: 0.95, day: 0.3 });
       const letters = laPolNightMat(W, { color: 0xfaf6ee, emissive: 0xfff0d6, on: 0.95, day: 0.4 });   // (one-sided: each of the two rows is seen from its own side)
-      // (plain light grey; after dark the hall's lamps light it a little)
-      const soffit = laPolNightMat(W, { color: 0xd6d4d9, emissive: 0xffd9a8, on: 0.12, day: 0, roughness: 0.65, metalness: 0 });
+      const pale = laPolNightMat(W, { color: 0xffffff, emissive: 0xffd9a8, on: 0.11, day: 0, roughness: 0.6, metalness: 0 }); pale.vertexColors = true;
       // (the bright spot of the night sky stood in a flat pane as a glaring patch of yellow green: what a pane mirrors of sun and moon is never more than a part of their own light)
       const calm = q => { q.onBeforeCompile = sh => { sh.fragmentShader = sh.fragmentShader.replace('#include <lights_fragment_end>', '#include <lights_fragment_end>\n#if NUM_DIR_LIGHTS > 0\n\treflectedLight.directSpecular = min( reflectedLight.directSpecular, directionalLights[ 0 ].color * 0.4 );\n\treflectedLight.indirectSpecular = min( reflectedLight.indirectSpecular, directionalLights[ 0 ].color * 0.3 );\n#endif'); }; q.customProgramCacheKey = () => 'la-st-glass'; };
       // the roof's panes: tinted glass as it is, a filter. What is behind it (the sky, by night the hall's lamps) comes through in the glass's
@@ -128,10 +129,10 @@ function laStationMaterials(W) {
         balustrade: std(0xa9d2d6, 0.05, 0.3, { transparent: true, opacity: 0.3, depthWrite: false, side: THREE.DoubleSide, forceSinglePass: true }),
         clear: std(0xcfe0e4, 0.05, 0.1, { transparent: true, opacity: 0.16, depthWrite: false, side: THREE.DoubleSide, forceSinglePass: true }),   // (the footbridge's panes: the white wing is seen through them)
         shade, chand,
-        lamp, letters, soffit, pane, paneunder, bronzeglass, white, glass, stone: M.concrete, concrete: M.concrete, castwall: M.castWall, deck: M.roofDeck, platform: laFloor('concrete', { size: null, color: 0xaaa69d }), yellow: M.yellow, rail: M.steel, wood: M.boardwalk, dark: M.dark,
-        asphalt: M.asphalt, paint: M.paint, paving: M.paving, kerb: M.concrete, cloth: std(0xefdcb6, 0.95, 0), soil: std(0x4c3a2a, 1, 0)
+        lamp, letters, pale, pane, paneunder, bronzeglass, white, glass, stone: M.concrete, concrete: M.concrete, castwall: M.castWall, deck: M.roofDeck, platform: laFloor('concrete', { size: null, color: 0xaaa69d }), yellow: M.yellow, rail: M.steel, wood: M.boardwalk, dark: M.dark,
+        asphalt: M.asphalt, paint: M.paint, paving: M.paving, kerb: M.concrete, soft: std(0xffffff, 0.96, 0, { vertexColors: true })
       };
-      m.cloth.userData.finish = 'canvas'; m.soil.userData.finish = 'bark';
+      m.soft.userData.finish = 'canvas';
       laStationMatsAt = { W, M: m };
       return m;
     }
@@ -176,6 +177,45 @@ function laStationShadePicture() {
       const T = q => { const t = new THREE.CanvasTexture(q); t.colorSpace = THREE.SRGBColorSpace; t.wrapS = THREE.RepeatWrapping; t.flipY = false; t.anisotropy = 4; return t; };
       return { map: T(c), glow: T(g) };
     }
+// All the station's signs on one picture, each at its own size with its edge drawn on a little round it: one draw for the lot
+function laStationSignSheet(signs) {
+      const E = 8, W = Math.max(...signs.map(q => q.mat.map.image.width)) + 2 * E, H = signs.reduce((n, q) => n + q.mat.map.image.height + 2 * E, 0), c = document.createElement('canvas'), x = c.getContext('2d'); c.width = W; c.height = H; let y = 0;
+      const t = new THREE.CanvasTexture(c), mat = new THREE.MeshBasicMaterial({ map: t }); t.anisotropy = 4; t.colorSpace = signs[0].mat.map.colorSpace;
+      for (const q of signs) {
+        const I = q.mat.map.image, w = I.width, h = I.height, top = y + E;
+        x.drawImage(I, 0, y, w + 2 * E, h + 2 * E); x.drawImage(I, E, top);
+        for (const m of q.on) { const U = m.geometry.attributes.uv; for (let i = 0; i < U.count; i++) U.setXY(i, (E + U.getX(i) * w) / W, 1 - (top + (1 - U.getY(i)) * h) / H); m.material = mat; }
+        q.mat.map.dispose(); q.mat.dispose(); y += h + 2 * E;
+      }
+    }
+// The three taxis on the rank are one car three times: as soon as their model is there they are drawn as a row, a draw a material. The cars themselves stay
+// in the scene for all who ask what stands there (js/solid.js, rays), only the picture leaves them out (js/latrain.js laDrawnTogether)
+function laStationTaxiRow(W, g, cars) {
+      const meshes = c => { const l = []; c.traverse(o => { let q = o; while (q !== c && q.visible) q = q.parent; if (o.isMesh && q === c && c.visible) l.push(o); }); return l; };
+      let next = 0, done = false;
+      W.ticks.push(t => {
+        if (done || t < next) return; next = t + 1;
+        if (typeof vehicleLists === 'undefined') { done = true; return; }
+        const L = cars.map(meshes), n = L[0].length; if (!cars.every(c => c.userData.blenderModel) || !n || L.some(l => l.length !== n || l.some((o, i) => o.geometry !== L[0][i].geometry)) || !L[0].some(o => o.isInstancedMesh)) return;
+        done = true; g.updateMatrixWorld(true);
+        const inv = new THREE.Matrix4().copy(g.matrixWorld).invert(), a = new THREE.Matrix4(), b = new THREE.Matrix4();
+        L[0].forEach((o, i) => {
+          const m = o.isInstancedMesh ? o.count : 1, r = new THREE.InstancedMesh(o.geometry, o.material, m * cars.length);
+          L.forEach((l, c) => { a.multiplyMatrices(inv, l[i].matrixWorld); for (let k = 0; k < m; k++) { if (o.isInstancedMesh) { l[i].getMatrixAt(k, b); b.premultiply(a); } else b.copy(a); r.setMatrixAt(c * m + k, b); } });
+          r.name = o.name; r.castShadow = o.castShadow; r.receiveShadow = o.receiveShadow; r.raycast = () => {}; Object.assign(r.userData, o.userData, { laKeep: true, solidPass: 'the taxis drawn as one row, each solid by itself' }); r.computeBoundingSphere();
+          if (o.name === 'shadow') {
+            r.layers = new KeloVehicleShadowLayers(r); const S = o.keloShadow, low = () => (typeof graphicsLevel !== 'undefined' && graphicsLevel === 'fast' ? 1 : 0);
+            if (S) { r.onBeforeShadow = (R, q, cam, sun, G) => { r.keloPlain = vehicleListAt(Math.min(laRowDots(R, r, cam) / (low() ? 1 : 2), sun && sun.isOrthographicCamera ? vehicleDots(R, r, sun) / 2 : 1e9), r.keloPlain || 0, 2); G.index = S.lists[Math.min(2, r.keloPlain + low())]; }; r.onAfterShadow = (R, q, cam, sun, G) => { G.index = S.lists[0]; }; }
+            else { r.onBeforeShadow = o.onBeforeShadow; r.onAfterShadow = o.onAfterShadow; }
+          } else if (vehicleLists.has(o.geometry)) {
+            r.onBeforeRender = function (R, q, cam, G) { const V = vehicleLists.get(G), P = V.picture || [V.near, ...V.far]; r.keloList = vehicleListAt(laRowDots(R, r, cam) * (V.unit || 1), r.keloList || 0, P.length - 1, V.picture ? VEHICLE_PICTURE : VEHICLE_FAR); G.index = P[r.keloList]; }; r.onAfterRender = vehicleDrawAfter;
+          }
+          g.add(r); if (typeof laOnLayers === 'function') laOnLayers(r);
+        });
+        const kept = new LaDrawnTogether(); kept.mask = laDrawnTogether.mask; kept.shadowOnly = true;   // (shadowOnly: js/chunks.js leaves it alone, it hangs layers of its own on what is drawn)
+        L.flat().forEach(o => { o.layers = kept; });
+      });
+    }
 // The three chandeliers: the model hangs under the middle one's beam, each stands k times its size under its own (one draw a material for all three)
 function laStationChandeliers(W, g, parts, at) {
       const M = laStationMaterials(W), C = LA_STATION_HALL.chandeliers, m = new THREE.Matrix4(), O = [C.x, C.y[1], C.z[1]], mid = new THREE.Vector3(at.x0 + C.x, C.y[1] - 3, at.cz + C.z[1]);
@@ -199,7 +239,7 @@ function* laStationPlace(W, g, parts, at, skip, coat) {
         const geo = new THREE.BufferGeometry(), n = q.P.length / 3;
         geo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(q.at), 3)); geo.setAttribute('normal', new THREE.BufferAttribute(new Float32Array(q.N), 3)); geo.setAttribute('uv', new THREE.BufferAttribute(new Float32Array(q.uv), 2));
         const mesh = new THREE.Mesh(geo, M[q.mat] || M.concrete), clear = /glass|pane|balustrade|lamp|letters|dark|yellow/.test(q.mat);
-        mesh.castShadow = !clear && !/asphalt|paint|soil/.test(q.mat); mesh.receiveShadow = !clear; mesh.name = 'la-st-' + q.part;
+        mesh.castShadow = !clear && !/asphalt|paint/.test(q.mat); mesh.receiveShadow = !clear; mesh.name = 'la-st-' + q.part;
         if (/^pane/.test(q.mat)) { mesh.userData.laKeep = true; if (q.mat === 'pane') { mesh.renderOrder = 1; mesh.castShadow = q.part === 'bentskin'; } else mesh.onBeforeRender = laStationPaneTint; g.add(mesh); continue; }   // (the roof's glass: meshes of its own. Dark glass throws a shade, the clear strips let the sun in)
         laNoteLots(mesh, q.lots, n);
         g.add(mesh);
@@ -273,11 +313,11 @@ function* laBuildStation(W) {
       if (G.line) laStationLifts(W, G.line, at);
       yield;
       yield* laStationCourt(W, g, at, coat);
-      if (coat.length) yield* laStationCoat(W, g, coat);
+      if (coat.length) yield* laStationCoats(W, g, coat);
       yield;
       laBuildTunnelHill(W, g, at);
       const railP = laRailYAt(LA_PLAN.portal.py), por = { x: X(H.portalX), z: Z(H.portal) };
-      const signs = new Map(), sign = (text, w, h, x, y, z, ry, o, back = true) => { const k = text + JSON.stringify(o); if (!signs.has(k)) signs.set(k, new THREE.MeshBasicMaterial({ map: laSignTexture(text, o) })); const s = new THREE.Mesh(new THREE.PlaneGeometry(w, h), signs.get(k));   // (a name that hangs six times is one picture and one draw)
+      const signs = new Map(), sign = (text, w, h, x, y, z, ry, o, back = true) => { const k = text + JSON.stringify(o); if (!signs.has(k)) signs.set(k, { mat: new THREE.MeshBasicMaterial({ map: laSignTexture(text, o) }), on: [] }); const s = new THREE.Mesh(new THREE.PlaneGeometry(w, h), signs.get(k).mat); signs.get(k).on.push(s);
         if (back) laSignBack(s, true); s.position.set(x, y, z); s.rotation.y = ry; g.add(s); return s; };
       sign('VALLEY TUNNEL', 7.2, 0.9, por.x, railP + 7.9, por.z - 0.84, Math.PI, { bg: '#334155', font: 'bold 54px Inter, Arial, sans-serif' }, false);
       const warn = laPolNightMat(W, { color: 0x451a03, emissive: 0xf59e0b, on: 2.2, day: 0.2 });
@@ -326,6 +366,7 @@ function* laBuildStation(W) {
       B(H.wing.x0, H.wing.x1, -H.len / 2 - 23, -H.len / 2); B(H.stairB.x0, H.stairB.x1, 43.2, H.z1); B(H.stairA.x0, H.stairA.x1, H.narrowAt, 29.9); B(H.lean.x - 1.2, H.lean.x + 1.2, H.lean.z0 - 1.2, H.lean.z0 + 2); H.canopy.posts.forEach(z => B(H.canopy.px - 1, H.canopy.px + 1, z - 0.8, z + 0.8));
       // (the bent glass and its foot: a block for every bit of the curve, its two ends and the back column too)
       { const c = laHallBow(40); c.slice(1).forEach((p, i) => { const q = c[i]; B(Math.min(p.x, q.x) - 0.3, Math.max(p.x, q.x) + 0.3, Math.min(p.z, q.z) - 0.3, Math.max(p.z, q.z) + 0.3); }); B(H.back.x - 1, H.back.x + 1, H.back.z - 1, H.back.z + 1); }
+      laStationSignSheet([...signs.values()]);
       yield* laMergeStaticSteps(g);
       W.group.add(g);
       // --- what the trip needs (world points)
@@ -364,7 +405,8 @@ function* laStationCourt(W, g, at, coat) {
       const C = LA_STATION_HALL.court, X = x => at.x0 + x, Z = z => at.cz + z, B = (x0, x1, z0, z1) => (W.walkBlocks = W.walkBlocks || []).push({ x0: X(x0), x1: X(x1), z0: Z(z0), z1: Z(z1) }), M = laMaterials();
       if (laStationGlb.court) yield* laStationPlace(W, g, laStationGlb.court, at, null, coat);
       else { laBox(g, C.east - C.west, 0.06, C.out - C.in, M.asphalt, X((C.east + C.west) / 2), 0.04, Z((C.in + C.out) / 2), { shadow: false }); laBox(g, C.back - C.east, C.top, C.z1 - C.z0, M.paving, X((C.back + C.east) / 2), C.top / 2, Z((C.z0 + C.z1) / 2), { shadow: false }); }
-      C.taxis.forEach(z => { const t = laCarModel(0xfacc15); t.position.set(X(C.taxiX), C.road, Z(z)); t.rotation.y = -Math.PI / 2; g.add(t); B(C.taxiX - 1.8, C.taxiX + 1.8, z - 4.2, z + 4.2); });
+      const taxis = []; C.taxis.forEach(z => { const t = laCarModel(0xfacc15); taxis.push(t); t.position.set(X(C.taxiX), C.road, Z(z)); t.rotation.y = -Math.PI / 2; g.add(t); B(C.taxiX - 1.8, C.taxiX + 1.8, z - 4.2, z + 4.2); });
+      laStationTaxiRow(W, g, taxis);
       [-1, 1].forEach(sd => { const sign = laPolSignNight(W, 'TAXI', 1.8, 0.65, { bg: '#facc15', fg: '#111827', on: 1.0, day: 0.1 }); sign.position.set(X(C.sign.x), 4.55, Z(C.sign.z) + sd * 0.13); sign.rotation.y = sd < 0 ? Math.PI : 0; g.add(sign); });
       const tables = C.tables.map(([x, z]) => ({ x: X(x), y: C.top, z: Z(z) })); laTables(g, 'cafe', tables);
       tables.forEach(t => [-1, 1].forEach(k => intChairLA(g, t.x, t.z + k * LA_TABLE.cafe.at, k < 0 ? 0 : Math.PI)));

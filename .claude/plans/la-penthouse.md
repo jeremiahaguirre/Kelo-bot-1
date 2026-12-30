@@ -92,3 +92,6 @@ Not approved. Before anything else, on the great room first, then he sees it, th
 3. Shapes: rounded edges, cushions that sag, seams, folds, books of different height, small traces of use.
 4. Baked reflections of the room on marble, lacquer, glass, metal and oak.
 No place slower; size in megabytes reported. This is the measure for the studio lot, dealership, station and every LA room.
+
+## Lighting (Jeremiah to LA penthouse #7, 2026-12-30, as reported)
+"Use futuristic chandeliers and lighting for the penthouse". All rooms, both floors: light rings in the void, a light ribbon over the dining table, rods of light down the stair, lines of light in the ceiling; great room first, he sees it, then the others in the same style. Every light has a visible lamp, no glare.

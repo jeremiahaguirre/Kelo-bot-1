@@ -1,0 +1,7 @@
+// The lot looked at with the game's own lens standing there (what is hidden by distance is hidden as he would see it): VIEWS = [[x, y, z, tx, ty, tz, fov]] in LA's own units,
+// one after the other, each a picture; AT = [x, z]: where he stands (else out of the way); READY: called before the first (await)
+if (!await enter(false)) return 'never in LA'; await wait(300); await near('backlot'); const W = laWorld, RW9 = renderWorld, V3 = (x, y, z) => new THREE.Vector3(x + LA_ORIGIN.x, y, z + LA_ORIGIN.z); let n9 = -1, tris = [];
+const go9 = i => { const v = VIEWS[i % VIEWS.length]; laTrip.shot = { pos: V3(v[0], v[1], v[2]), look: V3(v[3], v[4], v[5]), fov: v[6] || 50 }; if (typeof AT !== 'undefined' && AT) Object.assign(indoorTrip.pos, { x: AT[0] + LA_ORIGIN.x, z: AT[1] + LA_ORIGIN.z }); };
+if (typeof READY !== 'undefined') await READY(W); go9(0); await wait(5000);
+renderWorld = () => { const v = VIEWS[Math.max(0, n9) % VIEWS.length], f = camera.fov; camera.fov = v[6] || 50; camera.position.copy(V3(v[0], v[1], v[2])); camera.lookAt(V3(v[3], v[4], v[5])); camera.updateProjectionMatrix(); camera.updateMatrixWorld(true); RW9(); if (window.__pic) { N('SUM view', Math.max(0, n9), 'draws', renderer.info.render.calls, 'tris', renderer.info.render.triangles); n9 = Math.max(0, n9) + 1; } camera.fov = f; camera.updateProjectionMatrix(); };
+for (let i = 0; i < 900 && n9 < VIEWS.length; i++) { go9(Math.max(0, n9)); await wait(60); } await wait(200); window.__over = true; return 'over';

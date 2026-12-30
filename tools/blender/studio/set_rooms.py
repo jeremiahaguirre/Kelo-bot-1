@@ -191,5 +191,5 @@ def costume():
     S.export('room-costume')
 
 
-want = sys.argv[sys.argv.index('--') + 1:] if '--' in sys.argv else ['casting', 'costume']
-for n in want: {'casting': casting, 'costume': costume}[n]()
+if __name__ == '__main__':   # (its furniture is used by set_lot.py too)
+    for n in sys.argv[sys.argv.index('--') + 1:] if '--' in sys.argv else ['casting', 'costume']: {'casting': casting, 'costume': costume}[n]()

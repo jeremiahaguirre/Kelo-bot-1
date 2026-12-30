@@ -650,7 +650,7 @@ function* laBuildStudioNorth(W) {
       laBox(cp, 0.05, ct.levels[ct.levels.length - 1] + 0.6, ct.z0 - ct.z1, shelfWood, ct.x - ct.d / 2, (ct.levels[ct.levels.length - 1] + 0.6) / 2, (ct.z0 + ct.z1) / 2);
       [ct.z0, ct.z1].forEach(z => laBox(cp, ct.d, ct.levels[ct.levels.length - 1] + 0.6, 0.05, shelfWood, ct.x, (ct.levels[ct.levels.length - 1] + 0.6) / 2, z));
       laMergeStatic(cp); laMergeStatic(costume.g);
-      W.studio.rooms = [{ file: 'room-casting.glb', shop: offices, inner: oi, plain: op }, { file: 'room-costume.glb', shop: costume, inner: ci, plain: cp }];
+      (W.studio.rooms = W.studio.rooms || []).push({ file: 'room-casting.glb', shop: offices, inner: oi, plain: op }, { file: 'room-costume.glb', shop: costume, inner: ci, plain: cp });
       costume.pieces = laCostumePieces(ci);
       costume.kit = laMakeupKit(ci);
       // (the store's east end stops at the lot's edge, behind the sidewalk of the street beside it)
@@ -670,9 +670,16 @@ function* laBuildStudioNorth(W) {
       laBuildGripTruck(g, ey.x - 10, 0.1, ey.z + 8.5, 0, 'KELO GRIP & ELECTRIC', 0x1e3a5f);
       laBuildGripTruck(g, ey.x + 12, 0.1, ey.z + 8.5, 0, 'STUDIO GENERATOR', 0x334155);
       const sc = S(1122, 485);
-      laBox(g, 32, 13, 20, new THREE.MeshStandardMaterial({ color: 0x9ca3af, roughness: 0.6, metalness: 0.3 }), sc.x, 6.5, sc.z);
-      laPolRooftopUnits(g, 32, 20, 13.0, { cx: sc.x, cz: sc.z, count: 2 });
-      const sct = laSignPlane('SCENIC SHOP · PROP STORAGE', 12, 1.2, { bg: '#1f2937', fg: '#e5e7eb' }); sct.position.set(sc.x, 11.0, sc.z + 10.05); g.add(sct);
+      const shopWall = new THREE.MeshStandardMaterial({ color: 0x9ca3af, roughness: 0.6, metalness: 0.3 });
+      // (the prop store is a house of its own before the shop's east end, as on sheet C-103; both with their big door drawn up)
+      for (const [id, name, x, Wd, D, H, door, sy] of [['scenic', 'SCENIC SHOP', sc.x, 32, 20, 13, [-7.0, 1.0, 7.4], 9.6], ['props', 'PROP STORAGE', sc.x + 7.9, 16, 16, 9, [-2.6, 2.6, 5.3], 7.2]]) {
+        const sh = laStudioHouse(W, { id, name, Wd, D, H, x, z: sc.z + (id === 'props' ? 26.1 : 10), wall: shopWall, door }), mid = (door[0] + door[1]) / 2, dw = door[1] - door[0];
+        laBox(sh.g, dw + 0.7, 0.8, 0.6, M.steel, mid, door[2] + 0.35, 0.3); [door[0] - 0.12, door[1] + 0.12].forEach(q => { laBox(sh.g, 0.24, door[2], 0.2, M.concreteDark, q, door[2] / 2, 0.08); laCyl(sh.g, 0.16, 0.18, 1.45, M.yellow, q + Math.sign(q - mid) * 0.5, 0.82, 0.9, 10); });
+        laBox(sh.g, dw + 0.4, 0.16, 1.4, M.concrete, mid, 0.13, 0.6, { rx: 0.06, shadow: false });
+        laPolRooftopUnits(sh.roof, Wd, D, H + 0.35, { count: id === 'scenic' ? 2 : 1 });
+        const sign = laSignPlane(name, id === 'scenic' ? 10 : 7, 1.2, { bg: '#1f2937', fg: '#e5e7eb' }); sign.position.set(mid, sy, 0.05); sh.g.add(sign);
+        laPolSconce(W, sh.g, door[1] + 1.4, 4.2, 0.05); laMergeStatic(sh.g);
+      }
       // staff and cast parking along the lot's west side: painted bays and cars (C-103)
       const pk = { x0: L.x0 + 1.5, x1: L.x0 + 14, z0: L.z0 + 3, z1: S(0, 700).z };
       laBox(g, pk.x1 - pk.x0, 0.04, pk.z1 - pk.z0, M.asphalt, (pk.x0 + pk.x1) / 2, 0.12, (pk.z0 + pk.z1) / 2, { shadow: false });
@@ -860,11 +867,11 @@ function laScriptBoard(W, g, y) {
 
 // Shared architectural detail for a sound stage's elephant door (reference: 6.9 m x 7.5 m
 // Hollywood soundstage elephant door with steel frame, corrugated ribs, concrete access ramp & bollards)
-function laStageElephantDoor(parent, x, z, dir, M) {
+function laStageElephantDoor(parent, x, z, dir, M, open = 0) {   // (open: how high its curtain is drawn up)
       // dir = +1 when front wall faces +z (Stage 2 local), -1 when front wall faces -z (Stages 1 & 3 world)
-      laBox(parent, 11.0, 12.0, 0.3, M.steel, x, 6.0, z + dir * 0.1);
+      laBox(parent, 11.0, 12.0 - open, 0.3, M.steel, x, open + (12.0 - open) / 2, z + dir * 0.1);
       // Horizontal corrugated door slats & heavy steel header/jambs
-      for (let ry = 1.2; ry < 11.6; ry += 1.15) laBox(parent, 10.6, 0.12, 0.12, M.concreteDark, x, ry, z + dir * 0.25, { shadow: false });
+      for (let ry = open + 1.2; ry < 11.6; ry += 1.15) laBox(parent, 10.6, 0.12, 0.12, M.concreteDark, x, ry, z + dir * 0.25, { shadow: false });
       laBox(parent, 11.8, 0.55, 0.75, M.concreteDark, x, 12.2, z + dir * 0.35);
       [-5.65, 5.65].forEach(dx => laBox(parent, 0.45, 12.2, 0.55, M.concreteDark, x + dx, 6.1, z + dir * 0.2));
       // Concrete loading access ramp (C-103) sloping from door threshold to lot asphalt
@@ -930,17 +937,17 @@ function* laBuildStudioSouth(W) {
         yield;
         const w = st.x1 - st.x0, d = st.z1 - st.z0, cx = (st.x0 + st.x1) / 2, cz = (st.z0 + st.z1) / 2, H = 20;
         if (st.n === '2') { W.studio.stage = yield* laBuildStageTwo(W, st, H); continue; }
-        laBox(g, w, H, d, shell, cx, H / 2, cz);
-        laBox(g, w + 0.6, 0.45, d + 0.6, M.concreteDark, cx, H + 0.22, cz);
+        const open = 7.4, sh = laStudioHouse(W, { id: 'stage' + st.n, name: 'Sound Stage ' + st.n, Wd: w, D: d, H, x: cx, z: st.z0, ry: Math.PI, wall: shell, door: [2.0 - 5.5, 2.0 + 5.5, open] });   // (its big door drawn up to 4.5 m: one looks into the hall)
         for (let k = -2; k <= 2; k++) if (k) laBox(g, 0.5, H, 0.45, M.concreteDark, cx + k * (w * 0.2), H / 2, cz - d / 2 - 0.15);   // (the front's; the street side has its buttresses from laStageDress: these stood before its film posters)
         // Exterior HVAC/electrical conduit runs on front facade
         [-w * 0.36, w * 0.36].forEach(dx => {
           laCyl(g, 0.16, 0.16, H - 1.5, M.steel, cx + dx, H / 2, st.z0 - 0.22, 8);
           laBox(g, 0.7, 0.9, 0.45, M.steel, cx + dx, 2.2, st.z0 - 0.25);
         });
-        laPolRooftopUnits(g, w, d, H + 0.45, { cx, cz, count: 3 });
+        laPolRooftopUnits(sh.roof, w, d, H + 0.35, { count: 3, hatch: true });
+        laMergeStatic(sh.g);
         const nm = laPolSignNight(W, st.n, 4, 5, { bg: '#d6d3cd', fg: '#1f2937', family: 'Arial Black, Arial, sans-serif', on: 0.8, day: 0.05 }); nm.position.set(cx, H - 4, st.z0 - 0.08); nm.rotation.y = Math.PI; g.add(nm);
-        laStageElephantDoor(g, cx - 2.0, st.z0, -1, M);
+        laStageElephantDoor(g, cx - 2.0, st.z0, -1, M, open);
         laBox(g, 2.2, 3.8, 0.2, M.canopy, cx + 8.0, 1.9, st.z0 - 0.1);
         laCyl(g, 0.18, 0.18, 0.1, new THREE.MeshStandardMaterial({ color: 0x400000, emissive: 0xff2020, emissiveIntensity: 0.3 }), cx + 8.0, 4.4, st.z0 - 0.2, 10, { rx: Math.PI / 2 });
         laPolSconce(W, g, cx + 6.4, 3.4, st.z0 - 0.12, Math.PI);

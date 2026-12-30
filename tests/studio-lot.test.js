@@ -1,0 +1,27 @@
+// The studio lot's working buildings (js/lastudiolot.js LA_HOUSES, tools/blender/studio/set_lot.py): each hall fits the shell it stands in, its foot on the floor, the way in
+// through its big door free, few meshes, and both sides name the same door
+const { test } = require('node:test'), assert = require('node:assert'), fs = require('fs'), path = require('path');
+const ROOT = path.join(__dirname, '..'), read = f => fs.readFileSync(path.join(ROOT, f), 'utf8'), U = 1.6, F = 0.2;
+const HOUSES = Function('return ' + read('js/lastudiolot.js').match(/const LA_HOUSES = (\{[^}]*\})/)[1])(), K = 0.416, studio = read('js/lastudio.js');
+// the shells, in units: width, depth, height, door [from, to, clear height] (stages: sheet C-103's pixels; the others as js/lastudio.js builds them)
+const stage = (a, b) => [(b - a) * K, 145 * K, 20, [-3.5, 7.5, 7.4]], SHELL = { stage1: stage(690, 820), stage3: stage(995, 1120) };
+for (const m of studio.matchAll(/\['(\w+)', '[A-Z &]+', [^,]+, ([\d.]+), ([\d.]+), ([\d.]+), (\[[^\]]+\])/g)) SHELL[m[1]] = [+m[2], +m[3], +m[4], JSON.parse(m[5])];
+if (HOUSES.grip) { const m = studio.match(/id: 'grip'[^\n]*D: (\d+), H: ([\d.]+)[^\n]*door: (\[[^\]]+\])/); SHELL.grip = [21, +m[1], +m[2], JSON.parse(m[3])]; }
+function faces(file) {
+  const b = fs.readFileSync(path.join(ROOT, 'assets/models/studio', file)), n = b.readUInt32LE(12), j = JSON.parse(b.toString('utf8', 20, 20 + n)), bin = 28 + n, P = [];
+  for (const d of j.nodes) { if (d.mesh === undefined) continue; const p = j.meshes[d.mesh].primitives[0], a = j.accessors[p.attributes.POSITION], v = j.bufferViews[a.bufferView], o = bin + (v.byteOffset || 0) + (a.byteOffset || 0), s = v.byteStride || 6, T = d.translation || [0, 0, 0], S = d.scale || [1, 1, 1];
+    assert.equal(a.componentType, 5122); const q = []; for (let k = 0; k < a.count; k++) q.push([0, 1, 2].map(i => Math.max(-1, b.readInt16LE(o + k * s + i * 2) / (a.normalized ? 32767 : 1)) * S[i] + T[i]));
+    const ia = j.accessors[p.indices], iv = j.bufferViews[ia.bufferView], io = bin + (iv.byteOffset || 0) + (ia.byteOffset || 0), w = ia.componentType === 5125 ? 4 : 2; for (let k = 0; k + 2 < ia.count; k += 3) P.push([0, 1, 2].map(i => q[w === 4 ? b.readUInt32LE(io + (k + i) * 4) : b.readUInt16LE(io + (k + i) * 2)])); }
+  return { P, meshes: j.meshes.length, bytes: b.length };
+}
+for (const id in HOUSES) test(id + ': fits its shell, stands on the floor, and one can walk in', () => {
+  const G = faces(HOUSES[id]), [W, D, H, door] = SHELL[id], lo = [9, 9, 9], hi = [-99, -99, -99]; for (const t of G.P) for (const p of t) for (let i = 0; i < 3; i++) { lo[i] = Math.min(lo[i], p[i]); hi[i] = Math.max(hi[i], p[i]); }
+  assert.ok(lo[0] * U > -W / 2 + 0.3 && hi[0] * U < W / 2 - 0.3, 'width ' + [lo[0], hi[0]]); assert.ok(lo[2] * U > -D + 0.3 && hi[2] < 0.01, 'depth ' + [lo[2], hi[2]]);
+  assert.ok(lo[1] > -0.02 && lo[1] < 0.02, 'foot ' + lo[1]); assert.ok(hi[1] * U + F < H - 0.1, 'height ' + hi[1]);
+  assert.ok(G.meshes <= 4 && G.P.length < 65000 && G.bytes < 3e6, [G.meshes, G.P.length, G.bytes].join());
+  // the way in: 1.4 m wide, 2.2 m high, 3 m deep in the middle of the door
+  const m = (door[0] + door[1]) / 2 / U; for (const t of G.P) { const a = [0, 1, 2].map(i => Math.min(...t.map(p => p[i]))), b = [0, 1, 2].map(i => Math.max(...t.map(p => p[i]))); assert.ok(!(b[0] > m - 0.7 && a[0] < m + 0.7 && b[1] > 0.1 && a[1] < 2.2 && b[2] > -3), 'in the way ' + a + ' ' + b); }
+});
+test('every house of the lot has its shell with an open door, and its room is kept when the lens is away', () => {
+  for (const id in HOUSES) assert.ok(SHELL[id], id); assert.match(studio, /laStudioHouse\(W, \{ id: 'stage' \+ st\.n/); assert.match(read('js/lastudiolot.js'), /solidKept = !on/);
+});

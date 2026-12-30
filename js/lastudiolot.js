@@ -47,12 +47,13 @@ function laStreetTick(W) {
 // The rooms he uses for each job, furnished (tools/blender/studio/set_rooms.py: metres, the origin on the floor in the middle of the front, the room at -z):
 // the casting and production offices, costume and make-up. W.studio.rooms: { file, shop, inner, plain }. Fetched as he comes near the lot, put in while the roof is on
 // or he is far; drawn only when one can see in: the roof off, or the lens before its window
-const LA_ROOM = { ask: 420, seen: 42 };
+const LA_ROOM = { ask: 420, seen: 42, level: 1.9 };   // (level: how bright the painted lamplight of the halls and shops is drawn)
 function laStudioRoomIn(W, R) {
       const rec = laStudioGlbCache.get(R.file);
       if (R.room || !rec || !rec.scene) return R.room || null;
       const g = new THREE.Group(), body = rec.scene.clone(true); g.name = 'la-room-' + R.file.replace(/^room-|\.glb$/g, ''); g.userData.laKeep = true;
       laSetDress(body, null, !laLowShadows()); body.traverse(o => { if (o.isMesh) o.userData.keloStandIn = true; });   // (one mesh a kind of surface: the follow view must not fade the whole room for one chair)
+      if (R.door) body.traverse(o => { if (o.isMesh && o.material.isMeshBasicMaterial) o.material.color.setScalar(LA_ROOM.level); });
       g.add(body); R.inner.add(g); laOnLayers(g);
       if (R.plain) { R.plain.removeFromParent(); laDisposeObject(R.plain); R.plain = null; }
       return (R.room = g);
@@ -60,7 +61,23 @@ function laStudioRoomIn(W, R) {
 function laStudioRoomTick(W, R, c, h) {
       const g = R.shop.g.position, x = g.x + LA_ORIGIN.x, z = g.z + LA_ORIGIN.z, off = Math.hypot(c.x - x, c.z - z), roof = R.roof || (R.roof = (W.roofs || []).find(r => r.group === R.shop.g)), shut = !roof || roof.roof.visible;
       if (!R.room) { if (Math.min(off, h ? Math.hypot(h.x - x, h.z - z) : Infinity) < LA_ROOM.ask) { if (!laStudioGlbCache.get(R.file)) laLoadStudioGlb(R.file); else if (shut) laStudioRoomIn(W, R); } return; }
-      const on = !shut || off < LA_ROOM.seen; if (R.room.visible !== on) { R.room.visible = on; R.room.userData.solidKept = !on; }
+      const on = !shut || (R.door ? laHouseSeen(R, c) : off < LA_ROOM.seen); if (R.room.visible !== on) { R.room.visible = on; R.room.userData.solidKept = !on; }
+    }
+// A working building of the lot (tools/blender/studio/set_lot.py: lot-<id>.glb): the shell with its big door drawn up, the furnished hall behind it, its lamps' light painted on.
+// door: [from, to, height] in the shell's own units. It is drawn whenever the lens is before the door or in the hall: nothing of it comes and goes to be seen
+const LA_HOUSES = { stage1: 'lot-stage1.glb', scenic: 'lot-scenic.glb', props: 'lot-props.glb' };
+let laHouseDark = null;
+function laStudioHouse(W, o) {
+      const dark = laHouseDark || (laHouseDark = new THREE.MeshStandardMaterial({ color: 0x1b1a19, roughness: 0.95 })), file = LA_HOUSES[o.id];
+      const sh = laShopShell(W, { ...o, inner: dark, ceiling: dark }), f = new THREE.Group(), inner = new THREE.Group();
+      laFrontWall(f, o.Wd, o.H, [{ x0: o.door[0], x1: o.door[1], y0: 0, y1: o.door[2] }], o.wall); sh.g.add(f);
+      inner.position.y = sh.F; inner.userData.laKeep = true; sh.g.add(inner);
+      W.studio = W.studio || {}; if (file) (W.studio.rooms = W.studio.rooms || []).push({ file, shop: sh, inner, door: o.door });
+      return sh;
+    }
+function laHouseSeen(R, c) {
+      const p = laShopToLocalInv(R.shop, { x: c.x - LA_ORIGIN.x, z: c.z - LA_ORIGIN.z });
+      return p.z > -0.6 || (p.z > -R.shop.D && Math.abs(p.x) < R.shop.Wd / 2);
     }
 // (for a check: both rooms and the three fronts, now)
 async function laStreetRooms(W) { for (const R of W.studio.rooms) { await laLoadStudioGlb(R.file); laStudioRoomIn(W, R); } for (const n in LA_STREET_SETS) { await laSetAsk(LA_STREET_SETS[n]); laStreetFront(W, n); } }

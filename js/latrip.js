@@ -432,7 +432,7 @@ function laTrainLights(train, dir) {
           o.material = leading ? M.head : M.tail;
         }
       });
-      train.cars.forEach(c => { if (c.light) c.light.intensity = 6; });
+      train.cars.forEach(c => { if (c.light) c.light.intensity = LA_TRAIN_LAMP; });
     }
 
 // --- Boarding and getting off --------------------------------------------------------------------------

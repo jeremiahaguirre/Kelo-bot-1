@@ -1,0 +1,7 @@
+// What the train's lamps do to him at night: where the light is and he, and the picture with it at ten times and at nought
+if (!await enter(false)) return 'never in LA'; await wait(1500); await near('station'); const W = laWorld; laTripReturn(); let k = 0;
+await until(() => laTrip.cam === 'ride', 600); await wait(3000); const T = laTrip.train, wp = new THREE.Vector3(), h = indoorTrip.pos, c = T.cars.find(q => { const p = q.group.worldToLocal(wp.set(h.x, h.y, h.z)); return Math.abs(p.x) < 18.5 && Math.abs(p.z) < 3; });
+N('SUM car', T.cars.indexOf(c), 'he', c ? c.group.worldToLocal(wp.set(h.x, h.y, h.z)).toArray().map(v => v.toFixed(1)).join() : '-', 'lamp', T.cars.map(q => q.light.position.toArray().map(v => v.toFixed(1)).join() + ' int ' + q.light.intensity + ' dist ' + q.light.distance + ' dec ' + q.light.decay).join(' | '), 'floor hook', T.cars.map(q => typeof q.floor.onBeforeRender + (q.floor.visible ? 'v' : 'h')).join());
+let seat; c.group.traverse(o => { if (o.isMesh && !seat && /seat/i.test(o.material.name + o.name)) seat = o; }); const P = renderer.info.programs.map(p => (p.cacheKey.match(/numPointLights|NUM_POINT/) || [''])[0]).length; N('SUM programs', P, 'exposure', renderer.toneMappingExposure, 'known', steadyLights.known.size || steadyLights.known.length, JSON.stringify(steadyLights.want));
+for (const v of [8, 14, 0, 8]) { T.cars.forEach(q => { q.light.intensity = v; }); state.moodTitle = 'lamp ' + v; await wait(2000); }
+window.__over = true; return 'done';

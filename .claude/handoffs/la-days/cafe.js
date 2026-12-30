@@ -1,0 +1,2 @@
+// He has his coffee at Cafe Solana, from the order to getting up again
+if (!await enter(false)) return 'never in LA'; await wait(1500); state.wallet.balance = 100; state.hydration = 30; await near('cafe'); const c0 = state.hydration; await LA_ACTIVITIES.find(a => a.key === 'city:cafe').run(laWorld); N('SUM coffee', c0, state.hydration.toFixed(0), state.wallet.balance); window.__over = true; return 'done';

@@ -1346,18 +1346,40 @@ async function llTelescope(ll, to, plain) {
     }
 // 4. The machine chained down at four points, the ramps up and pinned: its record's tied (llRec), saved (the haul
 // never starts without it; the chains are drawn from it, lowloaderFrame)
+// Where he can stand to chain down one end from (along the deck, units from the rig's origin; side: +1 or -1), best first: there, a step or two along the deck, and
+// then the other side: the chain goes over the deck. (Between the rig and the end of the track there was no way for him: the excavator stayed on it unchained)
+const LL_CHAIN_STEPS = [0, 2.5, -2.5, 5, -5];
+function llBesideSpots(ll, along, side) {
+      const fx = Math.cos(ll.rotY || 0), fz = -Math.sin(ll.rotY || 0), out = [];
+      for (const s of [side, -side]) for (const d of LL_CHAIN_STEPS) {
+        const a = along + d, w = s * llSideOff(ll), q = llClearSide({ x: ll.x + fx * a + fz * w, z: ll.z + fz * a - fx * w }, fz * s, -fx * s);
+        out.push({ ...q, over: s !== side });
+      }
+      return out;
+    }
+// Has his route planner a way to p on foot? (yes where there is no planner to ask)
+function llOnFootTo(p) {
+      if (typeof findPath !== 'function') return true;
+      const was = currentPathPartial; let r; try { r = findPath({ ...state.botPos }, { x: p.x, z: p.z }); return Boolean(r && r.length) && !currentPathPartial; } finally { currentPathPartial = was; currentPathKey = ''; }
+    }
+// He walks to beside the rig, to the first of those spots he gets to: that spot, or null
+async function llGoBeside(ll, along, side) {
+      const spots = llBesideSpots(ll, along, side);
+      let open = false;
+      for (const q of spots) if (llOnFootTo(q)) { open = true; if (await llGo(q)) return q; }
+      return !open && (await llGo(spots[0])) ? spots[0] : null;   // (none has a way as the planner sees it: he tries, and waits there for one)
+    }
 async function llTieDown(ll, v, plain) {
       const m = vehicleMeshes[ll.id], u = m && m.userData, ffx = Math.cos(ll.rotY || 0), ffz = -Math.sin(ll.rotY || 0);
       const rear = (llDeckRear(ll) - 0.8) * HV_U;
-      const lever = llClearSide({ x: ll.x + ffx * rear + ffz * llSideOff(ll), z: ll.z + ffz * rear - ffx * llSideOff(ll) }, ffz, -ffx);
       for (let i = 0; i < 4; i++) {
-        const along = (LL_DECK_FRONT - 0.6 - (i < 2 ? 0 : 7.8 + llExt(ll))) * HV_U, side = (i % 2 ? 1 : -1) * llSideOff(ll);
-        if (!(await llGo(llClearSide({ x: ll.x + ffx * along + ffz * side, z: ll.z + ffz * along - ffx * side }, ffz * Math.sign(side), -ffx * Math.sign(side))))) { maintNote('lowloader-not-there', { id: v.id, step: 'chain ' + (i + 1) }); return false; }
-        state.speechBubble = `Chain ${i + 1} of 4: hooked to the ${plain(v)}, binder tightened.`;
+        const along = (LL_DECK_FRONT - 0.6 - (i < 2 ? 0 : 7.8 + llExt(ll))) * HV_U, at = await llGoBeside(ll, along, i % 2 ? 1 : -1);
+        if (!at) { maintNote('lowloader-not-there', { id: v.id, step: 'chain ' + (i + 1) }); return false; }
+        state.speechBubble = at.over ? `No room on that side. Chain ${i + 1} of 4 goes over the deck from here, binder tightened.` : `Chain ${i + 1} of 4: hooked to the ${plain(v)}, binder tightened.`;
         await new Promise(r => setTimeout(r, 900));
       }
       if (u && u.chains) u.chains.visible = true;
-      if (!(await llGo(lever))) { maintNote('lowloader-not-there', { id: v.id, step: 'ramps up', off: +llGoOff.toFixed(2), at: [+state.botPos.x.toFixed(1), +state.botPos.z.toFixed(1)] }); return false; }
+      if (!(await llGoBeside(ll, rear, 1))) { maintNote('lowloader-not-there', { id: v.id, step: 'ramps up', off: +llGoOff.toFixed(2), at: [+state.botPos.x.toFixed(1), +state.botPos.z.toFixed(1)] }); return false; }
       llRec(v).tied = true;
       state.speechBubble = 'Ramps up and pinned. Load checked.';
       await lowloaderRampsTo(ll, 'up', 2400);
@@ -1537,9 +1559,8 @@ async function llCarryRun(v, ll, K) {
         if (need > llExt(ll) + 0.05 && !(await llTelescope(ll, need, plain))) return K.fail();
         // 2. ramps down (he works the levers at the back of the trailer)
         const rear = (llDeckRear(ll) - 0.8) * HV_U;
-        const lever = llClearSide({ x: ll.x + ffx * rear + ffz * llSideOff(ll), z: ll.z + ffz * rear - ffx * llSideOff(ll) }, ffz, -ffx);
         state.moodTitle = `Loading the ${plain(v)} on the low-loader`;
-        if (!(await llGo(lever))) { maintNote('lowloader-not-there', { id: v.id, step: 'ramps down', off: +llGoOff.toFixed(2), at: [+state.botPos.x.toFixed(1), +state.botPos.z.toFixed(1)] }); return K.fail(); }
+        if (!(await llGoBeside(ll, rear, 1))) { maintNote('lowloader-not-there', { id: v.id, step: 'ramps down', off: +llGoOff.toFixed(2), at: [+state.botPos.x.toFixed(1), +state.botPos.z.toFixed(1)] }); return K.fail(); }
         state.speechBubble = 'Pins out, ramps down onto firm ground.';
         await lowloaderRampsTo(ll, 'down', 2600);
         // 3. up the ramps: under its own power with a booster pack on a flat battery, else on the winch
@@ -1661,9 +1682,8 @@ async function llCarryRun(v, ll, K) {
       // 6. off again, backwards: ramps down, chains off, down the ramps (on the winch's brake, or crawling)
       const f2x = Math.cos(ll.rotY || 0), f2z = -Math.sin(ll.rotY || 0);
       const rear = (llDeckRear(ll) - 0.8) * HV_U;
-      const lever = llClearSide({ x: ll.x + f2x * rear + f2z * llSideOff(ll), z: ll.z + f2z * rear - f2x * llSideOff(ll) }, f2z, -f2x);
       state.moodTitle = `Unloading the ${plain(v)} at ${to.name}`;
-      if (!(await llGo(lever))) { maintNote('lowloader-not-there', { id: v.id, step: 'unload ramps down', off: +llGoOff.toFixed(2), at: [+state.botPos.x.toFixed(1), +state.botPos.z.toFixed(1)] }); return K.fail(); }
+      if (!(await llGoBeside(ll, rear, 1))) { maintNote('lowloader-not-there', { id: v.id, step: 'unload ramps down', off: +llGoOff.toFixed(2), at: [+state.botPos.x.toFixed(1), +state.botPos.z.toFixed(1)] }); return K.fail(); }
       state.speechBubble = 'Ramps down.';
       await lowloaderRampsTo(ll, 'down', 2600);
       state.speechBubble = 'Chains off, one at a time.';
@@ -1700,7 +1720,7 @@ async function llCarryRun(v, ll, K) {
       if (down === false) { ll.load = v.id; R.onLowloader = ll.id; delete R.unloadTo; maintNote('tow-failed', { id: v.id, tow: ll.id, step: 'down the ramps' }); return K.fail(); }
       delete R.onLowloader; delete R.unloadTo;
       // (the ramps go up only once he is at the levers; if he can't get there they stay down until next time)
-      if (await llGo(lever)) {
+      if (await llGoBeside(ll, rear, 1)) {
         await lowloaderRampsTo(ll, 'up', 2400);
         // (and the telescope closed again for the road home)
         if (llExt(ll) > 0) await llTelescope(ll, 0, plain);

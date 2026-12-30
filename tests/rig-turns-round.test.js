@@ -46,6 +46,21 @@ describe('which side of a broken-down machine the rig is brought to', () => {
     assert.deepEqual(r, [[true, true], true, false]);
   });
 });
+describe('chaining a machine down where one side of the rig has no room', () => {
+  const work = body => { const { run } = loadBundle(); return Promise.resolve(run(`(async () => { ${RIG} const tried = []; llSideOff = () => 5; pointBlocked = () => false; ${body} })()`)).then(r => JSON.parse(JSON.stringify(r))); };
+  it('he does it from a step along the deck, or from the other side; never from where he has no way to', async () => {
+    const r = await work(`llOnFootTo = q => q.z < 0; llGo = async q => { tried.push(q.z < 0); return true; }; const a = await llGoBeside(V, -5, -1), b = await llGoBeside(V, -5, 1); return [a.over, a.z < 0, b.over, b.z < 0, tried];`);
+    assert.deepEqual(r, [true, true, false, true, [true, true]]);
+  });
+  it('a way for the planner that his body does not get along: the next spot', async () => {
+    const r = await work(`llOnFootTo = () => true; let n = 0; llGo = async q => ++n > 1; const a = await llGoBeside(V, -5, 1); return [n, a.over, Math.round((a.x + 5) * 10) / 10];`);
+    assert.deepEqual(r, [2, false, 2.5]);
+  });
+  it('no way to any of them: he tries the first, once', async () => {
+    const r = await work(`llOnFootTo = () => false; let n = 0; llGo = async () => { n++; return false; }; return [await llGoBeside(V, -5, 1), n];`);
+    assert.deepEqual(r, [null, 1]);
+  });
+});
 describe('in the seat', () => {
   // the same street, as articWholeWay meets it: no tracks, a trailer in line behind it
   const SEAT = `${RIG} ${YARD} articRoom = () => room; drvBadGround = () => false; articLookAlong = async () => true; articRouteSlow = async () => []; requestAnimationFrame = f => setTimeout(f, 0); state.vehicles = [V]; state.riding = 'rig'; state.botPos = { x: 45, z: 0 }; state.botRotY = Math.PI / 2; drvState.articTrail = null;

@@ -9,15 +9,16 @@ TESTED SHA 3413172, but NOT GOOD ENOUGH: see "The bad morning". Live = main 1dad
 | fix/la-studio 62485d055 (sound stage, crew, kitchen) | in b40fe04 | round-st: result at the end of this part |
 Each of the first three rounds: both builds, smoke 174 models 0 errors, live's six saves nothing lost, 0 page errors, 11 of 11 clear.
 ## THE BAD MORNING (first thing to do)
-Seed 7, 7:00 to 10:00, High day 200, answered (day.sh ... --answer 1) on 3413172: from 7:18 at the printer bench in the Workshop (3,-1), just after "Set up his 3D printer", the card "Waiting: the way inside the Workshop is shut", and from then on nearly every way is "shut" (js/findaway.js): Post Office 26 min, gold vein 28, wind sock, Disposal Pit, meadow; mail 7 times false. Seed 23 has none of it. morning.sh 1200 7 live studio p2 c4 plays it on live, 0380d70, b47de0a, 3413172.
+Seed 7, 7:00 to 10:00, on Low (level fast), day 200, answered (day.sh ... --answer 1) on 3413172: from 7:18 at the printer bench in the Workshop (3,-1), just after "Set up his 3D printer", the card "Waiting: the way inside the Workshop is shut", and from then on nearly every way is "shut" (js/findaway.js): Post Office 26 min, gold vein 28, wind sock, Disposal Pit, meadow; mail 7 times false. Seed 23 has none of it. morning.sh 1200 7 live studio p2 c4 plays it on live, 0380d70, b47de0a, 3413172.
 ## Played on 3413172 (chain6.sh), once each, let through 0, vehicles 0 s
 KX308 fuelled true 312.6 s (he 0.67 s in things); fetch true; 26 balls, 0 slow; both mornings 0 held over 20 s, 0 vanished, 0 page errors; way home 22:00 0 page errors (BUG-717 not seen); Kuber came to the end of its way; tower and forklift to floor 3: some of the sheets looked at, he is in view, no cut to the street.
 NOT proven: the parked vehicles after a trip to LA (yardafter.js: only the e-scooter stood in that state; play it with --save .claude/handoffs/fresh-eyes3b/farm.json). Its "laWorld is not defined" is the scene's own (lib.js before LA is loaded), on both builds.
 ## Next
 1. The bad morning: which join, or live's too; to the coordinator.
 2. chain7.sh st p2: la-studio's plays (shoot of the cereal ad on live's save, hall, door, crew, Low beside b47de0a). Look at the pictures, the seats of js/lacrowd.js.
-3. smooth-play's four timing scripts (hitches, set-off, grass-late, same-ways): NOT run, nothing may run beside them.
-4. npm test in full after the last branch: NOT run (last on a7a4090).
+3. fix/la-sun, EXACTLY 92f3a6297 (named by the coordinator 06:00 UTC, NOT begun): the sun's aim point stayed at home in LA (js/homeaway.js), live too. Merge, round.sh b40fe04 <name>, home-away and matrix-fast tests in it; LA frame time Low and High beside 3413172 in turns; pictures in LA at 9, 13, 18, 22 o'clock for glare (white signs, train, cafe, boardwalk): report what is too bright, do not tune.
+4. smooth-play's four timing scripts (hitches, set-off, grass-late, same-ways): NOT run, nothing may run beside them.
+5. npm test in full after the last branch: NOT run (last on a7a4090).
 The 85 road entries are Update 4 proof #1's (session_014qc4kGgKWdxaKMzusFjvpM), on 4c919a6; chain4.sh was not started.
 Tools new: live15.py (our results.json beside live's count), good.sh, then.sh, chain6.sh, chain7.sh, morning.sh. Set up: scripts of older joins also hold old scratchpad paths: sed them all, not only SCRATCH. A merge can be made in a worktree while a round runs, then --ff-only.
 

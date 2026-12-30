@@ -115,6 +115,7 @@ function laTower(g, W, x0, x1, z0, z1, h, tint, opts = {}) {
       // stand on the penthouse roof and are built with it, laBuildPenthouse; Tower A's, opts.skyLounge, stands
       // north of its core, built with the lounge, laBuildSkyLounge)
       if (!opts.penthouse && !opts.skyLounge) {
+        laFlatRoof(g, { x0: x0 - 0.3, x1: x1 + 0.3, z0: z0 - 0.3, z1: z1 + 0.3, y: h + 1.2, up: 0.9, wall: M.concreteDark, deck: M.roofGravel });
         laBox(g, w * 0.5, 3.0, d * 0.5, ribMat, cx, h + 2.7, cz);
         laPolRooftopUnits(g, w * 0.85, d * 0.85, h + 1.2, { cx, cz, count: 2, ducts: false });
         laCyl(g, 0.14, 0.24, 6.5, ribMat, cx, h + 7.4, cz, 8);
@@ -1057,7 +1058,8 @@ function laBuildBank(g, W, L, front) {
       const fx = L.x0 + 3.5;
       for (let k = 0; k < 6; k++) laCyl(g, 0.45, 0.5, h - 2.4, stone, fx - 1.4, (h - 2.4) / 2 + 1.0, L.z0 + 2.5 + k * (L.d - 5) / 5, 14);
       laBox(g, 2.6, 0.5, L.d - 1, stone, fx - 1.3, h - 1.2, z);
-      laBox(g, L.w - 3.6, 0.55, L.d - 0.5, M.concreteDark, x + 1.5, h + 0.28, z);
+      laBox(g, L.w - 3.6, 0.55, L.d - 0.5, stone, x + 1.5, h + 0.275, z);
+      laFlatRoof(g, { x0: x + 1.5 - L.w / 2 + 1.8, x1: x + 1.5 + L.w / 2 - 1.8, z0: z - L.d / 2 + 0.25, z1: z + L.d / 2 - 0.25, y: h + 0.55, wall: stone, up: 0.6 });
       laPolRooftopUnits(g, L.w - 5, L.d - 3, h + 0.55, { cx: x + 1.5, cz: z, count: 1 });
       for (let i = 0; i < 3; i++) laBox(g, 3.2 - i * 0.8, 0.33, L.d - 2, stone, fx - 1.6 + i * 0.4, 0.17 + i * 0.33, z);
       const sg = laPolSignNight(W, 'PACIFIC SAVINGS BANK', 9.6, 1.15, { bg: '#16382f', fg: '#ffe7ab', family: 'Georgia, serif', on: 1.1, day: 0.9 }); sg.position.set(fx - 2.65, h - 1.2, z); sg.rotation.y = -Math.PI / 2; g.add(sg);
@@ -1110,6 +1112,8 @@ function* laBuildCafe(W) {
       laWallDetail(W, g, { x: L.cx + 3 + (L.w - 6) / 2, z: L.cz, ry: Math.PI / 2, len: L.d - 2, h, service: true });
       { const n = (L.d - 4) / 2 - bar.half; [-1, 1].forEach(sd => laBox(g, 0.12, h - 1.6, n, M.glass, L.x0 + 5.9, (h - 1.6) / 2 + 0.3, L.cz + sd * (bar.half + n / 2), { shadow: false })); }
       laBox(g, L.w - 5, 0.4, L.d - 1, wood, L.cx + 3, h + 0.2, L.cz);
+      // (deep timber eaves, mineral roofing on them and a low metal edge: a cafe's roof, no parapet)
+      laFlatRoof(g, { x0: L.cx + 3 - (L.w - 5) / 2, x1: L.cx + 3 + (L.w - 5) / 2, z0: L.cz - (L.d - 1) / 2, z1: L.cz + (L.d - 1) / 2, y: h + 0.4, up: 0.1, wall: wood, deck: M.roofCap });
       laPolRooftopUnits(g, L.w - 7, L.d - 3, h + 0.4, { cx: L.cx + 3, cz: L.cz, count: 1 });
       const awMat = new THREE.MeshStandardMaterial({ color: 0xb5562e, roughness: 0.8, side: THREE.DoubleSide });
       laBox(g, 2.2, 0.1, L.d - 4, awMat, L.x0 + 4.9, 4.3, L.cz, { rz: 0.35 });
@@ -1503,6 +1507,7 @@ function* laBuildOfficeTower(W) {
       laFacadeFit(laBox(sh.roof, Wd - 0.2, upperH, D - 0.2, towerMat, 0, H + upperH / 2, -D / 2), Wd - 0.2, upperH, D - 0.2);
       laBox(sh.roof, Wd + 0.5, 1.1, D + 0.5, M.concreteDark, 0, H + upperH + 0.55, -D / 2);
       laBox(sh.roof, Wd * 0.45, 2.6, D * 0.45, M.steel, 0, H + upperH + 2.4, -D / 2);
+      laFlatRoof(sh.roof, { x0: -Wd / 2 - 0.25, x1: Wd / 2 + 0.25, z0: -D - 0.25, z1: 0.25, y: H + upperH + 1.1, up: 0.9, wall: M.concreteDark, deck: M.roofGravel });
       laPolRooftopUnits(sh.roof, Wd * 0.8, D * 0.8, H + upperH + 1.1, { cx: 0, cz: -D / 2, count: 2, ducts: false });
       laCyl(sh.roof, 0.14, 0.24, 5.5, M.steel, 0, H + upperH + 6.4, -D / 2, 8);
       const beacon = laPolNightMat(W, { color: 0x450a0a, emissive: 0xff2020, on: 2.6, day: 0.25 });

@@ -62,11 +62,27 @@ function laLookTerrainMaterial(W) {
         shader.fragmentShader = shader.fragmentShader
           .replace('smoothstep( -0.2, 0.06, vKeloW.y )', 'smoothstep( -0.72, -0.46, vKeloW.y )')
           .replace(/smoothstep\( [\d.]+, [\d.]+, vKeloW\.y \+ \( kN - 0\.5 \) \* 1\.6 \)/, 'smoothstep( 14.0, 26.0, vKeloW.y + ( kN - 0.5 ) * 1.6 )')
-          .replace(/float kLake = [^;]+;/, 'float kLake = 1.0;')
-          .replace('float kShore = ( 1.0 - smoothstep(', 'float kShore = 0.0 * ( 1.0 - smoothstep(');
+          .replace(/float kLake = [^;]+;/, `float kLake = 1.0 - smoothstep( 0.0, 6.0, vKeloW.x - ${(LA_ORIGIN.x + laSheet(LA_PLAN.sandEnd, 0).x).toFixed(1)} );`)   // (the beach only: the rail cutting, just as low, shone like wet sand at noon)
+          // (Low lays one picture once: its rows showed all the way to the hills. There the grain is gone sooner, the wide patches stay)
+          .replace('smoothstep( 22.0, 120.0, length( vViewPosition ) ) * 0.75', '( KELO_DETAIL > 0 ? smoothstep( 22.0, 120.0, length( vViewPosition ) ) * 0.75 : smoothstep( 5.0, 34.0, length( vViewPosition ) ) * 0.96 )')
+          .replace('float kShore = ( 1.0 - smoothstep(', 'float kShore = 0.0 * ( 1.0 - smoothstep(')
+          // the dry land (js/laland.js): bare earth breaks into patches of straw-coloured grass, wide and ragged, with greyer stretches
+          // (dry, earth and dry grass never shine; the rain, js/matterstate.js, darkens them, and they soak it up: no mirror toward the sun)
+          .replace('roughnessFactor = kRough;', 'roughnessFactor = kRough; float kEarth = 1.0 - wSand / max( kSum, 0.001 ); roughnessFactor = max( kRough, 0.94 * kEarth );')
+          .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n\troughnessFactor = max( roughnessFactor, 0.78 * kEarth );')
+          .replace('float kSum = wSnow + wGrass + wSand + wDirt + wRock;', `
+	if ( wDirt > 0.0 ) {
+		diffuseColor.rgb *= 1.0 + 0.4 * wDirt;
+		float kDry = keloFbm( vKeloW.xz * 0.034 ) * 0.72 + keloNoise( vKeloW.xz * 0.41 ) * 0.28;
+		kDry = smoothstep( 0.4, 0.58, kDry ) * wDirt;
+		vec3 kStraw = mix( vec3( 0.49, 0.38, 0.18 ), vec3( 0.33, 0.29, 0.155 ), smoothstep( 0.42, 0.7, keloNoise( vKeloW.xz * 0.011 + 5.0 ) ) );
+		diffuseColor.rgb = mix( diffuseColor.rgb, kStraw, kDry * 0.8 );
+		wGrass += kDry * 0.9; wDirt -= kDry * 0.9;
+	}
+	float kSum = wSnow + wGrass + wSand + wDirt + wRock;`);
       };
       // (its own compiled program: the home ground's shader text is different)
-      mat.customProgramCacheKey = () => 'la-terrain|' + (mat.defines.KELO_BLEND || 0) + '|' + (mat.defines.KELO_DETAIL || 0);
+      mat.customProgramCacheKey = () => 'la-terrain3|' + (mat.defines.KELO_BLEND || 0) + '|' + (mat.defines.KELO_DETAIL || 0);
       mat.userData.laLook = 'terrain';
       return mat;
     }
@@ -610,7 +626,7 @@ LA_BUILDERS.push(function* laLookBuild(W) {
       laLookInit(W);
       laLookBakeHeights(W);
       yield;
-      laLookJoinTrees(W);
+      yield* laLookJoinTrees(W);
       yield;
       W.laLook.extraPalms = laLookExtraPalms(W);
       yield;
@@ -660,7 +676,7 @@ function laLookTree(g, x, yBase, z, scale = 1, seed = 0) {
       return true;
     }
 // After the builders: every LA tree joined by material into a few meshes (the sway stays in the geometry)
-function laLookJoinTrees(W) {
+function* laLookJoinTrees(W) {
       const trees = [];
       W.group.traverse(o => { if (o.userData && o.userData.laLookTree) trees.push(o); });
       if (!trees.length || typeof scatJoinByMaterial !== 'function') return 0;
@@ -669,7 +685,8 @@ function laLookJoinTrees(W) {
       W.group.updateMatrixWorld(true);
       const inv = new THREE.Matrix4().copy(W.group.matrixWorld).invert(), m4 = new THREE.Matrix4();
       W.laLook.treeSpots = trees.map(t => t.userData.laLookTree);
-      trees.forEach(t => {
+      for (const [k, t] of trees.entries()) {
+        if (k % 12 === 11) yield;   // (all of them in one go, then the joining: a step of 25 to 35 ms)
         t.updateMatrixWorld(true);
         // (the home builder can nest its parts a level down: every mesh, at any depth)
         const parts = [];
@@ -681,7 +698,8 @@ function laLookJoinTrees(W) {
           all.add(c);
         });
         if (t.parent) t.parent.remove(t);
-      });
+      }
+      yield;
       W.group.add(all);
       const joined = scatJoinByMaterial(all, null);
       all.userData.fx = 'LA trees (leaf cards)';

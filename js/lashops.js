@@ -91,8 +91,9 @@ function laShopShell(W, opts) {
       const roof = new THREE.Group();
       roof.userData.laKeep = true;
       roof.userData.laRoof = true;
-      laBox(roof, Wd + 0.4, 0.35, D + 0.4, opts.roof || M.roof, 0, H + 0.18, -D / 2);
-      laBox(roof, Wd + 0.56, 0.14, D + 0.56, opts.coping || M.concreteDark, 0, H + 0.38, -D / 2, { shadow: false });
+      // (the slab, and on it a real flat roof: js/laroofs.js. What stands on it is put at H + 0.35 by its shop)
+      laBox(roof, Wd + 0.4, 0.33, D + 0.4, opts.roof || plain, 0, H + 0.165, -D / 2);
+      laFlatRoof(roof, { x0: -Wd / 2 - 0.2, x1: Wd / 2 + 0.2, z0: -D - 0.2, z1: 0.2, y: H + 0.33, wall: opts.roof || plain, up: opts.parapet, deck: Wd * D < laM(14) * laM(12) ? M.roofCap : M.roofDeck });
       laBox(roof, Wd - 0.6, 0.05, D - 0.6, opts.ceiling || M.white, 0, H - 0.05, -D / 2, { shadow: false });
       g.add(roof);
       // light panels in the ceiling (glow all the time: shops are lit)
@@ -250,7 +251,9 @@ function laPolRooftopUnits(parent, Wd, D, yTop, opts = {}) {
       const cz = opts.cz !== undefined ? opts.cz : -D / 2;
       const cx = opts.cx || 0;
       const count = opts.count || (Wd > 16 ? 2 : 1);
-      for (let i = 0; i < count; i++) {
+      const real = Boolean(LA_ROOF_KIT.parts);
+      if (real) laRoofUnits(parent, Wd, D, yTop, opts, count);
+      for (let i = 0; i < count && !real; i++) {
         const ux = cx + (count === 1 ? 0 : (i - (count - 1) / 2) * Math.min(8, Wd * 0.35));
         const uz = cz + (i % 2 ? -1.4 : 1.4);
         const uw = opts.uw || 2.4, uh = opts.uh || 1.1, ud = opts.ud || 1.8;
@@ -261,7 +264,7 @@ function laPolRooftopUnits(parent, Wd, D, yTop, opts = {}) {
           laBox(parent, 0.45, 0.4, 2.2, M.steel, ux + uw * 0.25, yTop + 0.22, uz - ud / 2 - 1.0);
         }
       }
-      if (opts.hatch) {
+      if (opts.hatch && !real) {
         laBox(parent, 1.3, 0.32, 1.3, M.concreteDark, cx - Wd * 0.28, yTop + 0.16, cz + D * 0.22);
         laBox(parent, 1.4, 0.08, 1.4, M.steel, cx - Wd * 0.28, yTop + 0.34, cz + D * 0.22);
       }

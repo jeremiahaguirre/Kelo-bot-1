@@ -75,6 +75,9 @@ the game gives them its own drawn finishes when they load (js/buildingmodels.js)
 | `models/buildings/chore-hosereel.glb` | Hose hanger with its hose, and the outdoor tap | CC0 1.0 (original work) |
 | `models/buildings/town-lamppost.glb` | Town lamppost (post-top acorn lamp, Main Street and the promenade) | CC0 1.0 (original work) |
 | `models/buildings/buffer-stop.glb` | Buffer stop at the end of the LA line | CC0 1.0 (original work) |
+| `models/la-kit/roof.glb` | What stands on LA's flat roofs: packaged unit, fan, hatch, drain, vents, skylight, dish, duct (`tools/blender/buildings/la_roof_kit.py`) | CC0 1.0 (original work) |
+| `textures/blender/la_scrub_leaves.webp` | the sprigs on their leaf cards: sage, buckwheat, live oak (`tools/blender/nature/la_scrub_leaves.py`) | CC0 1.0 (original work) |
+| `models/la-kit/scrub.glb` | LA's dry land: sage, buckwheat, wild oats, live oak, granite (`tools/blender/nature/la_scrub.py`) | CC0 1.0 (original work) |
 | `models/buildings/mine-portal.glb` | The old mine portal in the quarry | CC0 1.0 (original work) |
 | `models/buildings/gold-vein.glb` | The gold vein in the north-west foothills (`tools/blender/buildings/gold_vein.py`) | CC0 1.0 (original work) |
 | `models/buildings/wall-mirror.glb` | Full-length mirror by Kelo's front door | CC0 1.0 (original work) |

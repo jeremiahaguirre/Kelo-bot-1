@@ -1,16 +1,17 @@
 // LA stills from any place, either build: VIEWS='[["name",x,y,z,lookx,looky,lookz,fov]]' (LA-local) VW=1100 VH=387 DPR=2 node scripts/la-still.cjs <site> <fast|balanced|high> <outdir> <hour[,hour]> all
+// FAIL='cc0/|terrain/': these files never come (404)
 // (made from la-look.cjs; no Kelo in the picture; TRAIN=1 puts the train at the platform)
 const { chromium } = require('playwright'); const http=require('http'),fs=require('fs'),path=require('path');
 const [,, ROOT, GFX, OUT, HOUR, WHICH]=process.argv; fs.mkdirSync(OUT,{recursive:true});
 require('./perf-lib.cjs').levelOf(GFX);   // (an unknown name is refused, not played as balanced)
 const T={'.html':'text/html','.js':'text/javascript','.json':'application/json','.css':'text/css','.png':'image/png','.jpg':'image/jpeg','.webp':'image/webp','.glb':'model/gltf-binary','.svg':'image/svg+xml','.wasm':'application/wasm'};
-const srv=http.createServer((q,r)=>{let p=decodeURIComponent(q.url.split('?')[0]);if(p.endsWith('/'))p+='index.html';const f=path.join(ROOT,p);if(!fs.existsSync(f)||fs.statSync(f).isDirectory()){r.writeHead(404);return r.end();}r.writeHead(200,{'Content-Type':T[path.extname(f)]||'application/octet-stream'});fs.createReadStream(f).pipe(r);});
+const srv=http.createServer((q,r)=>{let p=decodeURIComponent(q.url.split('?')[0]);if(p.endsWith('/'))p+='index.html';const f=path.join(ROOT,p);if((process.env.FAIL&&new RegExp(process.env.FAIL).test(p))||!fs.existsSync(f)||fs.statSync(f).isDirectory()){r.writeHead(404);return r.end();}r.writeHead(200,{'Content-Type':T[path.extname(f)]||'application/octet-stream'});fs.createReadStream(f).pipe(r);});
 srv.listen(0,'127.0.0.1',async()=>{const b=await chromium.launch(),p=await b.newPage({viewport:{width:+(process.env.VW||960),height:+(process.env.VH||540)},deviceScaleFactor:+(process.env.DPR||1)});
-const errs=[];p.on('pageerror',e=>errs.push(e.message));p.on('console',m=>{if(/^LA /.test(m.text()))errs.push(m.text());});
+const errs=[];p.on('pageerror',e=>errs.push(e.message));p.on('console',m=>{if(/^LA /.test(m.text())&&!/^LA kits true true/.test(m.text()))errs.push(m.text());});
 await p.addInitScript(g=>{localStorage.setItem('kelo-graphics',g);const iv=()=>{try{state.isBusy=true;}catch(e){}requestAnimationFrame(iv);};requestAnimationFrame(iv);},GFX);
 await p.goto(`http://127.0.0.1:${srv.address().port}/`);await new Promise(r=>setTimeout(r,11000));
 const HOURS=HOUR.split(',').map(Number);   // (several hours in one run: 9.2,17.4: each picture gets its hour in its name)
-await p.evaluate(async h=>{window.__h=h;await ensureLaLoaded();if(typeof laStationModels==='function'){const t=performance.now();await laStationModels();console.log('LA models ms',Math.round(performance.now()-t),!!laStationGlb.hall,!!laStationGlb.line);}await new Promise(r=>setTimeout(r,1200));if(!laUnlocked())laSetUnlocked(true,'test');laLife=()=>{};
+await p.evaluate(async h=>{window.__h=h;await ensureLaLoaded();if(typeof laStationModels==='function'){const t=performance.now();await laStationModels();console.log('LA models ms',Math.round(performance.now()-t),!!laStationGlb.hall,!!laStationGlb.line);}await new Promise(r=>setTimeout(r,1200));if(typeof laKitsReady==='function'){await laKitsReady();console.log('LA kits',!!LA_ROOF_KIT.parts,!!LA_SCRUB_KIT.geo);}if(!laUnlocked())laSetUnlocked(true,'test');laLife=()=>{};
  const wn=worldNow;worldNow=function(){const r=wn.apply(this,arguments);return {...r,hour:window.__h,isNight:window.__h<6||window.__h>20};};
  const rw=renderWorld;window.__rw=rw;renderWorld=()=>{};laSceneEnter();laShowLayers(true);renderWorld=()=>{};},HOURS[0]);
 await new Promise(r=>setTimeout(r,7000));

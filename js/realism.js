@@ -738,12 +738,28 @@ function updateRealism(t, dt) {
       shadowSnapC.copy(shadowSnapX).multiplyScalar(su).addScaledVector(shadowSnapY, sv).addScaledVector(L, sw);
       sunLight.target.position.copy(shadowSnapC);
       sunLight.position.copy(shadowSnapC).addScaledVector(L, 150);
+      // (in a room the walls keep all of it out, as ever: a paler shadow would let the evening in through them)
+      shadowRoom += Math.max(-dt * 2, Math.min(dt * 2, (typeof skinIndoors === 'function' && skinIndoors() ? 1 : 0) - shadowRoom));
+      const soft = shadowSoftness(L.y, SKY_STATE.night, shadowRoom);
+      if (sunLight.shadow.kindness === undefined || sunLight.shadow.radius !== sunLight.shadow.kindness) sunLight.shadow.sharp = sunLight.shadow.radius;   // (the graphics level's own number, js/look.js, set anew with every change of level)
+      sunLight.shadow.intensity = soft.k; sunLight.shadow.radius = sunLight.shadow.kindness = sunLight.shadow.sharp * soft.wide;
       updateGrassTufts();
       if (typeof updateRealisticWater === 'function') updateRealisticWater(t);
       if (typeof updateWeldingStudio === 'function') updateWeldingStudio(t);
       trackFrameRate(dt);
     }
 
+// How dark and how sharp the world's one great shadow is. With the sun low its light comes through far more air and most of what
+// throws a shadow is far away: paler and wider at the edge (palm crowns 100 units off lay as hard blue patches on the station's
+// steel, BUG-735). The moon's shadows are faint. Two numbers the shaders read anyway: no cost. up: the light's height, 0 to 1
+const _shadowSoft = { k: 1, wide: 1 };
+let shadowRoom = 0;
+function shadowSoftness(up, night, room = 0) {
+      const t = Math.min(1, Math.max(0, (up - 0.06) / 0.26)), s = t * t * (3 - 2 * t), n = Math.min(1, Math.max(0, night || 0));
+      _shadowSoft.k = (0.6 + 0.4 * s) * (1 - n) + 0.38 * n; _shadowSoft.k += (1 - _shadowSoft.k) * room;
+      _shadowSoft.wide = (2.4 - 1.4 * s) * (1 - n) + 2.6 * n;
+      return _shadowSoft;
+    }
 // Half-width of the sun's shadow box for a camera this far from what it looks at (steps of 6 units)
 function shadowRangeFor(q, dist) {
       const want = Math.max(24, Math.min(q.shadowRange, dist * 0.95 + 10));

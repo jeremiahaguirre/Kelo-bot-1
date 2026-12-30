@@ -52,9 +52,28 @@ function laTrainMaterials() {
       return laTrainMats;
     }
 
+// A box's shape: LA has ten thousand of them, so one of 1 x 1 x 1 is worked out and every other is one copy of all its numbers
+// (corners 72, normals 72, uv 48, then the index), stretched
+let laBoxOne = null;
+function laBoxShape(w, h, d) {
+      if (!laBoxOne) {
+        const T = new THREE.BoxGeometry(1, 1, 1), A = T.attributes;
+        if (!A || !A.position || typeof A.position.array === 'undefined') return new THREE.BoxGeometry(w, h, d);   // (a stand-in three.js, in a test)
+        const all = new Float32Array(210);
+        all.set(A.position.array, 0); all.set(A.normal.array, 72); all.set(A.uv.array, 144); new Uint16Array(all.buffer, 768, 36).set(T.index.array);
+        laBoxOne = { all, groups: T.groups };
+      }
+      const f = new Float32Array(laBoxOne.all), B = f.buffer, g = new THREE.BufferGeometry();
+      for (let i = 0; i < 72; i += 3) { f[i] *= w; f[i + 1] *= h; f[i + 2] *= d; }
+      g.type = 'BoxGeometry'; g.parameters = { width: w, height: h, depth: d, widthSegments: 1, heightSegments: 1, depthSegments: 1 };
+      g.index = new THREE.BufferAttribute(new Uint16Array(B, 768, 36), 1);
+      g.attributes.position = new THREE.BufferAttribute(new Float32Array(B, 0, 72), 3); g.attributes.normal = new THREE.BufferAttribute(new Float32Array(B, 288, 72), 3); g.attributes.uv = new THREE.BufferAttribute(new Float32Array(B, 576, 48), 2);
+      for (const q of laBoxOne.groups) g.groups.push({ start: q.start, count: q.count, materialIndex: q.materialIndex });
+      return g;
+    }
 // A box in a group (centre x, y, z)
 function laBox(g, w, h, d, mat, x, y, z, opts = {}) {
-      const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat);
+      const m = new THREE.Mesh(laBoxShape(w, h, d), mat);
       m.position.set(x, y, z);
       if (opts.rx) m.rotation.x = opts.rx;
       if (opts.ry) m.rotation.y = opts.ry;
@@ -93,10 +112,36 @@ function laCanonMaterial(m) {
       laMatCanon.set(key, m);
       return m;
     }
+// A shape whose numbers can be read as they lie (packed or interleaved ones, from a model, are unpacked first)
+function laPlainShape(g) {
+      for (const n in g.attributes) { const a = g.attributes[n]; if (a.isInterleavedBufferAttribute || !(a.array instanceof Float32Array)) return g.index ? g.toNonIndexed() : g.clone(); }
+      return g;
+    }
+// Shape g's n corners, moved by m, into the arrays `into` from corner `from` on (triangle by triangle, no index)
+function laWriteShape(into, from, g, n, m) {
+      const I = g.index && g.index.array, flip = m.determinant() < 0, whole = n - n % 3;
+      // (a mirrored thing, one negative scale: its triangles turn over with it, or it is seen inside out)
+      const at = i => { const k = flip && i < whole ? (i % 3 === 1 ? i + 1 : i % 3 === 2 ? i - 1 : i) : i; return I ? I[k] : k; };
+      for (const name in into) {
+        const A = g.attributes[name].array, S = g.attributes[name].itemSize, O = into[name]; let q = from * S;
+        if (name === 'position') {
+          const [a, b, c, , d, e, f, , h, i2, j, , x, y, z] = m.elements;
+          for (let i = 0; i < n; i++, q += 3) { const k = at(i) * 3, u = A[k], v = A[k + 1], w = A[k + 2]; O[q] = a * u + d * v + h * w + x; O[q + 1] = b * u + e * v + i2 * w + y; O[q + 2] = c * u + f * v + j * w + z; }
+        } else if (name === 'normal') {
+          // (its inverse turned over, but for the length, which is made 1 below)
+          const [m0, m1, m2, , m4, m5, m6, , m8, m9, m10] = m.elements, w = flip ? -1 : 1, a = (m5 * m10 - m6 * m9) * w, b = (m6 * m8 - m4 * m10) * w, c = (m4 * m9 - m5 * m8) * w;
+          const d = (m2 * m9 - m1 * m10) * w, e = (m0 * m10 - m2 * m8) * w, f = (m1 * m8 - m0 * m9) * w, h = (m1 * m6 - m2 * m5) * w, i2 = (m2 * m4 - m0 * m6) * w, j = (m0 * m5 - m1 * m4) * w;
+          for (let i = 0; i < n; i++, q += 3) { const k = at(i) * 3, u = A[k], v = A[k + 1], t = A[k + 2], X = a * u + d * v + h * t, Y = b * u + e * v + i2 * t, Z = c * u + f * v + j * t, l = Math.sqrt(X * X + Y * Y + Z * Z) || 1; O[q] = X / l; O[q + 1] = Y / l; O[q + 2] = Z / l; }
+        } else for (let i = 0; i < n; i++, q += S) { const k = at(i) * S; for (let s = 0; s < S; s++) O[q + s] = A[k + s]; }
+      }
+    }
 // World-scale texture coordinates by box projection, from positions P and normals N, onto geometry g
 function laTileUVs(g, P, N, tile) {
-      const uv = new Float32Array(P.count * 2);
-      for (let i = 0; i < P.count; i++) {
+      const uv = new Float32Array(P.count * 2), p = P.array, q = N.array;
+      if (p instanceof Float32Array && q instanceof Float32Array && !P.isInterleavedBufferAttribute && !N.isInterleavedBufferAttribute) for (let i = 0, k = 0; i < P.count; i++, k += 3) {
+        const nx = Math.abs(q[k]), ny = Math.abs(q[k + 1]), nz = Math.abs(q[k + 2]), up = ny >= nx && ny >= nz;
+        uv[i * 2] = (up || nx < nz ? p[k] : p[k + 2]) / tile; uv[i * 2 + 1] = (up ? p[k + 2] : p[k + 1]) / tile;
+      } else for (let i = 0; i < P.count; i++) {
         const nx = Math.abs(N.getX(i)), ny = Math.abs(N.getY(i)), nz = Math.abs(N.getZ(i));
         const a = ny >= nx && ny >= nz ? P.getX(i) : nx >= nz ? P.getZ(i) : P.getX(i), b = ny >= nx && ny >= nz ? P.getZ(i) : P.getY(i);
         uv[i * 2] = a / tile; uv[i * 2 + 1] = b / tile;
@@ -160,33 +205,34 @@ function* laMergeStaticSteps(root) {
         o.children.forEach(walk);
       };
       walk(root);
+      // (of one material some that throw a shadow and some that do not were two draws; the shadow is drawn once either way, so they go together.
+      // Not what glows or is seen through: that never throws one)
+      for (const [key, set] of [...sets]) {
+        const other = !set.cast && !Array.isArray(set.mat) && !set.mat.transparent && !(set.mat.emissive && set.mat.emissive.getHex()) && sets.get(key.replace('|false|', '|true|'));
+        if (other && other.recv === set.recv) { for (const o of set.list) other.list.push(o); sets.delete(key); }
+      }
       yield;
       for (const set of sets.values()) {
         if (set.list.length < 2) { laTileOne(set.list[0], inv); continue; }
-        const parts = [], lots = [];   // (lots: where each part's points begin, for the Follow camera, js/fadelots.js)
-        let work = 0, from = 0;
-        for (const o of set.list) {
-          const g = o.geometry.index ? o.geometry.toNonIndexed() : o.geometry.clone();
-          ['color', 'uv1', 'uv2', 'tangent'].forEach(n => g.deleteAttribute && g.attributes[n] && g.deleteAttribute(n));
-          m4.multiplyMatrices(inv, o.matrixWorld);
-          g.applyMatrix4(m4);
-          // (a mirrored thing, one negative scale: its triangles turn over with it, or it is seen inside out)
-          if (m4.determinant() < 0) Object.values(g.attributes).forEach(({ array: a, itemSize: n }) => { for (let i = 0; i + 3 * n <= a.length; i += 3 * n) for (let k = 0; k < n; k++) { const t = a[i + n + k]; a[i + n + k] = a[i + 2 * n + k]; a[i + 2 * n + k] = t; } });
-          parts.push(g);
-          const was = o.userData.lotAt, n = g.attributes.position.count; if (was) for (let i = 0; i + 1 < was.length; i++) lots.push(from + was[i]); else lots.push(from); from += n;
-          // (a hundred shapes in one go were 50 to 100 ms: a rest between them)
-          if ((work += g.attributes.position.count) > 6000) { work = 0; yield; }
-        }
-        const out = new THREE.BufferGeometry();
-        Object.keys(parts[0].attributes).forEach(n => {
-          if (!parts.every(p => p.attributes[n])) return;
-          const size = parts[0].attributes[n].itemSize;
-          const arr = new Float32Array(parts.reduce((t, p) => t + p.attributes[n].array.length, 0));
-          let off = 0;
-          parts.forEach(p => { arr.set(p.attributes[n].array, off); off += p.attributes[n].array.length; });
-          out.setAttribute(n, new THREE.BufferAttribute(arr, size));
+        // (every shape is written straight into the joined mesh: a copy of each, that copy turned, and all of them copied once more
+        // were a quarter of the time LA takes to build)
+        const lots = [];   // (lots: where each part's points begin, for the Follow camera, js/fadelots.js)
+        const shapes = set.list.map(o => laPlainShape(o.geometry)), out = new THREE.BufferGeometry(), into = {};
+        const total = shapes.reduce((t, g) => t + (g.index ? g.index.count : g.attributes.position.count), 0);
+        Object.keys(shapes[0].attributes).forEach(n => {
+          if (/^(color|uv1|uv2|tangent)$/.test(n) || !shapes.every(g => g.attributes[n])) return;
+          const size = shapes[0].attributes[n].itemSize;
+          into[n] = new Float32Array(total * size); out.setAttribute(n, new THREE.BufferAttribute(into[n], size));
         });
-        parts.forEach(p => p.dispose());
+        let work = 0, from = 0;
+        for (let k = 0; k < shapes.length; k++) {
+          const o = set.list[k], g = shapes[k], n = g.index ? g.index.count : g.attributes.position.count;
+          laWriteShape(into, from, g, n, m4.multiplyMatrices(inv, o.matrixWorld));
+          const was = o.userData.lotAt; if (was) for (let i = 0; i + 1 < was.length; i++) lots.push(from + was[i]); else lots.push(from); from += n;
+          if (g !== o.geometry) g.dispose();
+          // (a hundred shapes in one go were 50 to 100 ms: a rest between them)
+          if ((work += n) > 12000) { work = 0; yield; }
+        }
         // world-scale texture coordinates (box projection) for tiled materials
         const tile = set.mat.userData && set.mat.userData.laTile;
         if (tile && out.attributes.position && out.attributes.normal) laTileUVs(out, out.attributes.position, out.attributes.normal, tile);
@@ -198,7 +244,11 @@ function* laMergeStaticSteps(root) {
         root.add(mesh);
         yield;
       }
-      drop.forEach(o => { if (o.parent) o.parent.remove(o); o.geometry.dispose(); });
+      // (out of their groups all at once: one by one each looked for its place among hundreds)
+      const gone = new Set(drop), from = new Set(drop.map(o => o.parent));
+      // (the list itself stays the same one: js/matrixfast.js holds on to it, and with a new one it went on through all the old parts in every frame)
+      from.forEach(q => { if (!q) return; const c = q.children; let k = 0; for (const o of c) if (!gone.has(o)) c[k++] = o; c.length = k; });
+      drop.forEach(o => { o.parent = null; o.geometry.dispose(); });
       if (typeof fcamLotsNote === 'function') fcamLotsNote(root);
       // empty groups left behind
       const empties = [];

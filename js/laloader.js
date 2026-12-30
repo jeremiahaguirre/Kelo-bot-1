@@ -1,5 +1,5 @@
 // Kelo-bot-1 — js/laloader.js
-// Lazy-loads the 25 LA expansion scripts (or the single bundled kelo-la.<hash>.js in _site/ / www/)
+// Lazy-loads the LA expansion scripts (or the single bundled kelo-la.<hash>.js in _site/ / www/)
 // on demand: either in the background on startup when the save already uses LA, or when the player
 // clicks Buy / Unlock for testing in #laStoreSection.
 
@@ -18,6 +18,8 @@ const ensureLaLoaded = (() => {
     './js/lastation.js',
     './js/lacity.js',
     './js/lalife.js',
+    './js/laroofs.js',
+    './js/laland.js',
     './js/lashops.js',
     './js/lahollywood.js',
     './js/lafronts.js',
@@ -31,6 +33,7 @@ const ensureLaLoaded = (() => {
     './js/labridge.js',
     './js/lapier.js',
     './js/laboulevard.js',
+    './js/lapaving.js',
     './js/laclip.js',
     './js/lasurf.js',
     './js/lasurfmark.js',

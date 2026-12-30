@@ -8,7 +8,7 @@ from mathutils import Vector
 from mathutils.bvhtree import BVHTree
 from mathutils.kdtree import KDTree
 HERE = os.path.dirname(os.path.abspath(__file__)); DIR = os.path.join(HERE, '..', '..', '..', 'assets', 'models', 'studio'); OUT = os.environ.get('KELO_OUT', DIR)
-SMALL, FINE, WIDE, THIN, FLAT = 0.07, 0.03, 0.8, 0.04, 0.004   # (a shape wider than WIDE or thinner than THIN keeps to FLAT: a letter of a sign (metal, satin or lamps) loses its strokes else, a carpet lies 1 cm over its paving, a board as near before its wall)
+SMALL, FINE, WIDE, THIN, FLAT = 0.07, 0.03, 0.8, 0.04, 0.004   # (a shape wider than WIDE or thinner than THIN keeps to FLAT: a letter of a sign (leaves are smaller, and may) loses its strokes else, a carpet lies 1 cm over its paving, a board as near before its wall)
 LIT, THROUGH, HELD = {'glow', 'baked'}, {'glass', 'pane'}, ('Pot', 'Cup', 'Cheers', 'Jug', 'Toast', 'Watch', 'Wrench', 'Pencil', 'Keys', 'Can')   # (held: what he takes in his hand)
 # the sky of places it is seen from: round it and up to steeply above (Blender's z is up, the street in front of it at -y)
 SKY = [Vector((math.sin(a) * math.cos(e), -math.cos(a) * math.cos(e), math.sin(e))) for e in (0.01, 0.06, 0.15, 0.3, 0.55, 0.9, 1.3) for a in [math.radians(k * 10 + (5 if e == 0.06 else 0)) for k in range(36)]]
@@ -101,7 +101,7 @@ def make(name):
         for one in shapes(b, lay):
             P = [v.co for f in one for v in f.verts]; D = sorted(max(p[i] for p in P) - min(p[i] for p in P) for i in range(3)); size = D[2]
             if size < SMALL: continue
-            new = simple(one, b, lay, scene, FLAT if size > WIDE or D[0] < THIN and kind in ('metal', 'glow', 'satin') else FINE)
+            new = simple(one, b, lay, scene, FLAT if size > WIDE or D[0] < THIN and (kind in ('metal', 'glow') or D[1] > 0.12) else FINE)
             if byte: new = [(v, [tuple(linear(x) for x in c[:3]) + (1,) for c in cs], n) for v, cs, n in new]
             got['lit' if kind in LIT else 'matte'] += new
             if os.environ.get('TELL'): k = (kind, min(5, int(size / 0.1)), len(new)); tell[k] = tell.get(k, 0) + 1

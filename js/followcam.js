@@ -1567,7 +1567,7 @@ function fcamTowed(o) {
 // on: whole things (a vehicle, a machine, what carries him), or one mesh of what belongs to nothing.
 // (but where it covers his head, or both his hands, it goes until the lens has come round: the tool wall and the annealer's lid of the glass studio filled the picture
 // for seconds while the view swung, BUG-761. fcamHisHides)
-const FCAM_HIS_HID_S = 0.2, FCAM_HIS_HANDS_S = 0.45, FCAM_HIS_OPEN_MS = 700;
+const FCAM_HIS_HID_S = 0.2, FCAM_HIS_HANDS_S = 0.3, FCAM_HIS_OPEN_MS = 700;
 const fcamHis = { open: new Map(), hid: new Map(), tops: new Set(), at: -1e9, x: 0, z: 0 }, FCAM_SEAT = 0.45, fcamHisD = { x: 0, y: 0, z: 0 }, fcamHisO = { x: 0, y: 0, z: 0 };
 // (his vehicles as a set, made once a frame: written out anew for every parent of every mesh near him it was a fifth of the camera's time in the farm's yard)
 const fcamCarSet = { of: null, in: null, set: new Set() };
@@ -1794,9 +1794,12 @@ function fcamFadeKin(o) {
   o.parent.traverse(q => { if (q.isMesh && q.visible && q.geometry && q.geometry.attributes.position && q.geometry.attributes.position.count && fcamFadeable(q)) kin.push(q); });
   return kin;
 }
-function fcamFadeKinStep(kin) {
-  let n = 0; const t0 = performance.now();   // (nor longer than 2 ms at it, but one at least)
-  for (const q of kin) { const f = fcamFades.get(q); if (f) { f.hold = FCAM_FADE_HOLD_S; f.kin = kin; } else if (n < FCAM_KIN_A_LOOK && (!n || performance.now() - t0 < 2)) { n++; fcamFadeStart(q); fcamFades.get(q).kin = kin; } }
+// (what is left of it goes on in the frames between two looks: a pickup of 66 parts took six looks, half a second, before the first of it faded, BUG-761)
+let fcamKinLeft = null;
+function fcamFadeKinStep(kin, most = FCAM_KIN_A_LOOK, ms = 2) {
+  let n = 0, left = false; const t0 = performance.now();   // (nor longer than 2 ms at it, but one at least)
+  for (const q of kin) { const f = fcamFades.get(q); if (f) { f.hold = FCAM_FADE_HOLD_S; f.kin = kin; } else if (n < most && (!n || performance.now() - t0 < ms)) { n++; fcamFadeStart(q); fcamFades.get(q).kin = kin; } else left = true; }
+  fcamKinLeft = left ? kin : null;
 }
 const fcamKinReady = kin => kin.every(q => { const f = fcamFades.get(q); return f && f.ready; });
 // It stays faded, or begins to, with all that goes with it: 1 when that is a new one
@@ -1986,14 +1989,16 @@ function fcamFadeStep(T, dt) {
         if ((hand || c.box[4] < keloGroup.position.y + FCAM_LOW) && fcamWorksWith(c)) continue;   // (one that is higher than his chest may hide all of him: that still fades for the line to himself)
         if (!(fcamMeshHit(c, P, d, 0, L - near) < Infinity)) continue;
         if ((hand || ahead || dy < 0) && fcamHisMachine(c.o)) continue;
-        if ((hand || ahead || dy < 0) && fcamLowBeside(c)) continue;
-        if (fcamBeside(c.o)) { if (hand || ahead || dy < 0) continue; beside = true; if (!(V.besideT > FCAM_BESIDE_S)) continue; }
+        // (his hands behind the truck he stands next to, or a stand beside him, and the lens has looked round and found no side that shows them: that goes for them too, BUG-761)
+        const free = hand && typeof fcamSight !== 'undefined' && fcamSight.none && fcamAtWork();
+        if (!free && (hand || ahead || dy < 0) && fcamLowBeside(c)) continue;
+        if (!free && fcamBeside(c.o)) { if (hand || ahead || dy < 0) continue; beside = true; if (!(V.besideT > FCAM_BESIDE_S)) continue; }
         begun += fcamFadeKeep(c.o, now);
       }
     }
     if (typeof fcamFolkLook === 'function') fcamFolkLook(T);
     V.besideT = beside ? (V.besideT || 0) + Math.min(gone, 0.2) : 0;
-  }
+  } else if (T && fcamKinLeft) fcamFadeKinStep(fcamKinLeft, 6, 1);
   // (what had faded as he walked up to it is whole again as he takes his seat, however near the lens is to it)
   const own = T ? fcamOwn : null;
   for (const [o, f] of fcamFades) {

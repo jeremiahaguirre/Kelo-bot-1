@@ -51,14 +51,16 @@ for side in (1, -1):
 # --- soffits, cornices, the starlight ceiling ---
 for side in both():
     gap = (4.50, 6.08) if side < 0 else None
-    for a, b in ([(X0, X1)] if side > 0 else [(X0, 4.52), (6.08, X1)]):
+    for a, b in ([(X0, X1)] if side > 0 else [(X0, 4.69), (6.09, X1)]):
         loft([[(x(X), 2.62, .92), (x(X), 2.70, .58), (x(X), 2.73, .58), (x(X), 2.66, .92)] for X in (a, b)], 'soffit')
         n = 3 if b-a > 2 else 1
         for i in range(n):
             X = a+(b-a)*(i+.5)/n
             with at(x(X), 2.659, .75, rx=103):
                 for dx, r in ((-.09, .028), (.09, .028), (0, .04)): lathe([(r, -.004), (r+.012, -.004), (r+.012, .006), (r, .006)], 'gold', 'z', dx, .0 if r < .03 else .06, 0, 16, cap=False); lathe([(r, .002), (0, .003)], 'spot', 'z', dx, .0 if r < .03 else .06, 0, 14, cap=False)
-    if side < 0: loft([[(x(X), 2.86, .64), (x(X), 2.70, .58), (x(X), 2.73, .56), (x(X), 2.88, .60)] for X in (4.52, 6.08)], 'soffit')
+    if side < 0: loft([[(x(X), 2.86, .64), (x(X), 2.70, .58), (x(X), 2.73, .56), (x(X), 2.88, .60)] for X in (4.69, 6.09)], 'soffit')
+    if side < 0:      # (the corners beside the way in, from the low soffit up to the roof: they follow the frame's slope; daylight stood in them)
+        for P in ([(4.66, 2.60), (4.69, 2.60), (4.69, 2.70), (4.77, 2.93), (4.66, 2.93)], [(6.12, 2.60), (6.12, 2.93), (5.92, 2.93), (6.09, 2.73), (6.09, 2.60)]): loft([[(x(X), y, .55) for X, y in P], [(x(X), y, on_skin(LINES, X, y)-.03) for X, y in P]], 'soffit', b=0)
     box(x(X1), x(X0), 2.655, 2.735, .50, .58, 'walnut', .012, 2); box(x(X1), x(X0), 2.735, 2.745, .47, .53, 'warm', 0); box(x(X1), x(X0), 2.652, 2.657, .535, .545, 'gold', 0)
 raw_('starlight', [([Vector((x(X0), 2.80, -.60)), Vector((x(X1), 2.80, -.60)), Vector((x(X1), 2.80, .60)), Vector((x(X0), 2.80, .60))], [Vector((0, -1, 0))]*4)])
 # --- the floor: navy carpet with thin gold lines, as on the plan ---

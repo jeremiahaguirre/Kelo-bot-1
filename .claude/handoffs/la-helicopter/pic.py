@@ -1,0 +1,19 @@
+import sys,json,urllib.request as u,math,os
+# pic.py port outdir hours name[,name] : pictures from the kept-open game (la-penthouse/up.sh). A view: camera, aim in the helicopter's own metres (nose +x, up y, its right +z), width
+port,out,hrs,names=sys.argv[1:5]
+HX,HY,HZ=225.68,69.724,-103.94
+L=lambda p:(HX-1.6*p[0],HY+1.6*p[1],HZ-1.6*p[2])
+V={'big':((12.5,4.3,-9.0),(.8,2.15,0),35),'side':((-1.9,2.5,-36),(-1.9,2.45,0),26),'cabin':((2.2,2.05,0),(-1,1.62,0),64),'fwd':((-.55,2.15,0),(3,1.65,0),66),'cock':((1.9,2.2,0),(4.2,1.6,0),66),
+ 'step':((3.6,1.9,-5.2),(.7,1.1,-.6),42),'nose':((10,2.6,-5),(4,1.5,0),34),'rear':((-14,4.2,-9),(-3,2.2,0),38),'top':((8,14,-9),(-1,1,0),46),'under':((5,.25,-5),(0,1.0,0),50),'eyes':((-.2,2.15,-.67),(.2,2.1,-3),80),'seat':((1.6,2.3,.75),(-.3,1.6,-.7),50),'fan':((-9.6,3.4,-5.5),(-8.6,2.6,0),40)}
+X={'street':((184,3,2),(224,60,-100),50),'plaza':((150,3,-10),(222,62,-100),40),'terrace':((188.5,53.8,-82.5),(224,71,-103),58),'deck':((228,66.8,-75),(225,71.5,-104),52),'far':((90,75,10),(225,68,-104),24),'beach':((-262,3,75),(222,60,-100),14)}
+# (from the air, looking along a tour: where, which way)
+for n,(x,y,z,ax,az) in {'a1':(150,115,-160,-1,.1),'a2':(-60,115,-150,-1,.2),'a3':(-250,95,-90,-.6,1),'a4':(-330,90,60,0,1),'a5':(-250,95,220,1,.1),'a6':(0,95,230,1,-.3),'a7':(180,100,140,.5,-1),'a8':(280,110,20,-.3,-1),'a9':(100,125,-250,-1,-.3),'a10':(-150,125,-230,-.3,1)}.items(): X[n]=((x,y,z),(x+ax*100,y-22,z+az*100),60)
+q=lambda d:u.urlopen(u.Request(f'http://localhost:{port}',json.dumps(d).encode()),timeout=300).read().decode().strip()
+q({"eval":"controls.maxPolarAngle=Math.PI;controls.minDistance=0;controls.maxDistance=1e6;camera.near=.1;1"})
+for a in sys.argv[5:]: print(q({"eval":a}))
+vs=[]
+for n in names.split(','):
+    if n in X: a,b,f=X[n]
+    else: a,b,f=V[n]; a,b=L(a),L(b)
+    d=math.dist(a,b); k=30/d; vs.append([n,*a,*[p+(r-p)*k for p,r in zip(a,b)],f])
+print(q({"views":vs,"hours":[float(h) if '.' in h else int(h) for h in hrs.split(',')],"out":os.path.abspath(out)})[:300])

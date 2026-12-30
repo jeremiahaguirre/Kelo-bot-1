@@ -13,7 +13,7 @@ FOLDER = 'la-helicopter'
 for n, c, m, r in (('lacquer', 0x1d3566, .3, .25), ('carbon', 0x141a26, .2, .4), ('gold', 0xc79a4a, 1, .28), ('bronze', 0xa8783a, 1, .38), ('smoked', 0x1a2026, 0, .05), ('dark', 0x0d0f13, 0, .8), ('blade', 0x1b1e23, .1, .5),
                    ('glow', 0x3f6dff, 0, .4), ('headlamp', 0xf6f8ff, 0, .2), ('navred', 0xff2a1c, 0, .3), ('navgreen', 0x1cff5a, 0, .3), ('navwhite', 0xffffff, 0, .3), ('steel', 0x9aa1a9, .9, .35), ('tyre', 0x17181a, 0, .9), ('rim', 0x6f757d, .8, .35),
                    ('leather', 0xece3d2, 0, .55), ('navyleather', 0x1c2a4c, 0, .55), ('walnut', 0x5a3822, 0, .4), ('marble', 0x14130f, 0, .12), ('carpet', 0x1f2f57, 0, .95), ('starlight', 0x0c1430, 0, .8), ('lining', 0xefe8db, 0, .7),
-                   ('soffit', 0x1b2747, 0, .7), ('warm', 0xffe2ae, 0, .5), ('screen', 0x0b1626, 0, .15), ('panel', 0x22262d, 0, .7), ('quilt', 0xece3d2, 0, .55), ('starline', 0xc79a4a, .8, .4), ('spot', 0xfff0d0, 0, .3), ('strap', 0xd7a02c, 0, .8), ('farglass', 0x0b0f14, .2, .08), ('clear', 0xdfeaf0, 0, .03), ('wine', 0xe9b949, 0, .1), ('ceramic', 0xf1f0ec, 0, .15), ('case', 0x3a2a1f, 0, .5)):
+                   ('soffit', 0x1b2747, 0, .7), ('warm', 0xffe2ae, 0, .5), ('display', 0x0b1626, 0, .15), ('panel', 0x22262d, 0, .7), ('quilt', 0xece3d2, 0, .55), ('starline', 0xc79a4a, .8, .4), ('spot', 0xfff0d0, 0, .3), ('strap', 0xd7a02c, 0, .8), ('farglass', 0x0b0f14, .2, .08), ('clear', 0xdfeaf0, 0, .03), ('wine', 0xe9b949, 0, .1), ('ceramic', 0xf1f0ec, 0, .15), ('case', 0x3a2a1f, 0, .5)):
     colour(n, c, m, r)
 
 def curve(*pts):

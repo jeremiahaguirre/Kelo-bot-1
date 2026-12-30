@@ -744,6 +744,7 @@ function* laBuildPenthouse(g, W, tb, h) {
       const ph = { id: 'penthouse', name: 'the Tower B Penthouse', g: frame, H: floorY + roomH, camH: 11, camOut: 10, cutIn: true, viewBox: kit ? laPhViewBox(floorY) : laViewBox(x0, x1, tb.z0 + 1, zS, floorY, floorY + roomH), lightAt: { x: 0, z: laM(zf + 2.5), y: floorY + roomH - 0.8 },
         sofa: { x: laM(sofa.x), z: laM(sofa.z) }, bed: { x: laM(bedX), z: laM(bedZ) }, half, D, coreZ, coreFront: laM(zf + 1.2), lift, terrace: kit, signs: { sale, banner, plate }, lampMat, spots };
       if (kit) ph.spots = laPhSpots(spots);
+      if (kit && typeof laHeliBuild === 'function') laHeliBuild(W, floorY);   // (his helicopter on the pad: js/laheli.js)
       W.penthouse = ph;
       laGlassRoom(W, 'penthouse', ph.viewBox, frame);
       let owned = null, next = 0;

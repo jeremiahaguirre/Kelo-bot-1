@@ -398,7 +398,7 @@ function* laBuildPier(W) {
         W.pierStalls[st.id] = { id: st.id, title: st.title, label: stallNames[i], x, z: st.z, stallZ: z, y: Y };
       });
       laStands(W, g, stands, stallLamp);
-      for (let i = 0; i < 3; i++) laBox(g, 2.8, 0.72, 0.75, deck, walk.a.x + 6 + i * 10, Y + 0.36, walk.b.z - 1.2);
+      for (const x of LA_PIER_BENCH.at) laBox(g, LA_PIER_BENCH.half * 2, 0.72, 0.75, deck, walk.a.x + x, Y + 0.36, walk.b.z - 1.2);
       yield;
       // The Ferris wheel on the square: two A-frames holding the axle, a lit rim and spokes that turn,
       // sixteen gondolas that hang level; a loading platform at the bottom
@@ -1448,6 +1448,13 @@ async function laSnack(W) {
     }
 
 // Pier Pretzel Stand: warm salted pretzel on the pier walkway (paid or free sample fallback)
+// Where he stands to eat what a stall on the pier sold him: right by the rail opposite it, beside a bench where one stands there (the one before the pretzel stall shut
+// him out: he went off with the pretzel in his hand, came back and bought the next)
+const LA_PIER_BENCH = { at: [6, 16, 26], half: 1.4, by: 0.9 };
+function laPierRail(W, x) {
+      const w = W.pier.walk, off = LA_PIER_BENCH.half + LA_PIER_BENCH.by, b = LA_PIER_BENCH.at.map(d => w.a.x + d).find(q => Math.abs(x - q) < off);
+      return { x: b === undefined ? x : b + (x < b ? -off : off), z: w.b.z - 1.3, y: LA_PIER_Y };
+    }
 async function laPierPretzels(W) {
       const st = W.pierStalls && W.pierStalls.pierPretzels;
       if (!st) return;
@@ -1460,7 +1467,7 @@ async function laPierPretzels(W) {
       const paid = walletCanAfford(4) && walletSpend(4, 'Salted pretzel (pier stand)', 'la-food');
       if (!paid) state.speechBubble = 'A free sample bite of warm pretzel—thank you!';
       await laTake(await laMeal({ name: 'Salted pretzel', model: 'Pretzel', color: 0xd97706 }), laPierV3(st.x, LA_PIER_Y + 1.62, st.stallZ + 2.8), { served: true });
-      await laWalkPier([{ x: st.x, z: W.pier.walk.b.z - 1.3, y: LA_PIER_Y }]);
+      await laWalkPier([laPierRail(W, st.x)]);
       laFacePier(0);
       await laEatIt('Salted pretzel', { key: 'la.snack', t0, lines: ['Salty.', 'Mm.', 'Still warm.'], done: () => laEatTreat({ fill: paid ? 16 : 8 }) });
       state.happiness = Math.min(100, (state.happiness || 0) + 4);
@@ -1550,7 +1557,7 @@ async function laPierLemonade(W) {
       if (!paid) state.speechBubble = 'Ooh, a tiny tasting cup of lemonade—thanks!';
       await laTake(laLemonadeCup(), laPierV3(st.x, LA_PIER_Y + 1.62, st.stallZ + 2.8), { served: true });
       // (over to the rail with it: at the stall his hand and the cup went into the counter as he lowered it. Right by the rail: he stood on the line everybody walks along)
-      await laWalkPier([{ x: st.x, z: W.pier.walk.b.z - 1.3, y: LA_PIER_Y }]);
+      await laWalkPier([laPierRail(W, st.x)]);
       laFacePier(0);
       await laEatIt('Fresh lemonade', { drink: true, key: 'la.snack', t0, lines: ['Cold.', 'Refreshing.'], done: () => { state.hydration = Math.min(100, (state.hydration || 0) + (paid ? 28 : 12)); } });
       state.happiness = Math.min(100, (state.happiness || 0) + (paid ? 6 : 3));

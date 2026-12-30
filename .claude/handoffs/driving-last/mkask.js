@@ -1,0 +1,10 @@
+const fs=require('fs');
+// ask.json: every goal practicePlace could pick for the mixer in the plant: the way, its length, and whether its body fits (vsPoseHits along it)
+const run=`(async()=>{ const v=state.vehicles.find(q=>vehicleTypeFor(q.name).kind==='mixer'); const L=[]; const dn=drvNote; let notes=[]; drvNote=function(w,e){ notes.push(w+JSON.stringify(e||{}).replace(/"/g,'').slice(0,90)); return dn.apply(this,arguments); };
+ const me=drvSize(v,vehicleMeshes[v.id]), size={len:me.len,half:me.half,cx:me.cx||0};
+ const hits=(way)=>{ const bad=[]; const known=vsKnown(v); way.reduce((a,b)=>{ const l=Math.hypot(b.x-a.x,b.z-a.z), h=Math.atan2(b.x-a.x,b.z-a.z); for(let s=2;s<l;s+=1){ const x=a.x+(b.x-a.x)*s/l,z=a.z+(b.z-a.z)*s/l; if(vsPoseHits(v,x,z,h,size,0,known)>0) bad.push(x.toFixed(0)+','+z.toFixed(0)); } return b; },{x:v.x,z:v.z}); return bad; };
+ const add=[]; for(const r of KELO_ROADS){ if(r.area||r.walkOnly||r.kind==='path'||!r.pts) continue; for(let i=1;i<r.pts.length;i++){ const [ax,az]=r.pts[i-1],[bx,bz]=r.pts[i],n=Math.max(1,Math.round(Math.hypot(bx-ax,bz-az)/12)); for(let k=1;k<=n;k++){ const x=ax+(bx-ax)*k/n,z=az+(bz-az)*k/n,d=Math.hypot(x-v.x,z-v.z); if(d>=30&&d<=90) add.push({x,z,d,id:r.id}); } } }
+ const by={}; add.forEach(q=>(by[q.id]=by[q.id]||[]).push(q)); L.push('ROADS '+Object.entries(by).map(([k,l])=>k+' '+l.length).join(', '));
+ for(const k in by) for(const q of by[k].filter((_,i)=>i%STEP===0)){ notes=[]; const t=performance.now(); const w=await drvPlanFor(v,q); let len=0; if(w) w.reduce((a,b)=>{len+=Math.hypot(b.x-a.x,b.z-a.z);return b;},{x:v.x,z:v.z}); const h=w?hits(w):[]; L.push([k,q.x.toFixed(0)+','+q.z.toFixed(0),'d',q.d.toFixed(0),'len',w?len.toFixed(0):w,'HITS',h.length,h.slice(0,4).join(' '),'|',w?w.slice(0,6).map(p=>p.x.toFixed(0)+','+p.z.toFixed(0)).join(' '):'','|',[...new Set(notes)].slice(-5).join(' ')].join(' ')); console.log('PROG '+L[L.length-1]); }
+ console.log('PROG '+L[0]); drvNote=dn; return 'done'; })()`;
+fs.writeFileSync(__dirname+'/ask.json',JSON.stringify({'p:ask':{run:run.replace('STEP',process.argv[2]||'2'),day:200,hour:9}}));

@@ -113,6 +113,18 @@ describe('a very long way round', () => {
   it('as long with nothing standing there: no waiting', async () => { const r = await long(480, [500]); assert.equal(r.w, false); });
 });
 
+describe('his own machine makes the way very long', () => {
+  const go = async move => { const { run } = loadBundle(); return JSON.parse(await run(`(async () => { let t = 0; driveGameMs = () => (t += 10); vehFramesRunning = () => true; driveKeepSleep = async ms => { t += ms; }; driveStandStill = () => {};
+      const o = { id: 'o', name: 'A pickup truck', kind: 'car', x: 50, z: 0 }, v = { id: 'v', name: 'A dump truck', kind: 'truck', x: 0, z: 0 };
+      state.vehicles = [v, o]; vehicleMeshes.v = {}; drvSize = () => ({ half: 1.6 }); state.riding = 'v'; state.botPos = { x: 0, z: 0 }; driveShutBy = async () => o; drvState.keepShift = null; driveKeepMove = null;
+      driveWayNow = async (a, b, bare) => ({ len: bare ? 150 : 500, way: [{ x: 90, z: 0 }] });
+      const w = await driveLongWay(v, { x: 90, z: 0 }, 500, 150), t1 = t, now = driveShiftNow(); let went = 0;
+      await driveKeepOn(v, { x: 90, z: 0 }, { there: () => went > 0, began: Date.now(), move: ${move}, had: true, go: async () => { went++; } });
+      return JSON.stringify({ w, t1, now, went, moves: driveKeepMove && driveKeepMove.v.id }); })()`)); };
+  it('he drives it off at once instead of waiting', async () => { const r = await go(true); assert.equal(r.w, true); assert.equal(r.now, true); assert.ok(r.t1 < 5000); assert.equal(r.moves, 'o'); assert.equal(r.went, 0); });
+  it('a drive that may not leave the seat goes on the long way', async () => { const r = await go(false); assert.equal(r.moves, null); assert.equal(r.went, 1); });
+});
+
 describe('a leg of a trip off the road (js/trips.js tripDrive)', () => {
   const leg = async ways => { const { run } = loadBundle(); return JSON.parse(await run(`(async () => { let t = 0, asked = 0, legs = 0; const ways = ${JSON.stringify(ways)}; driveGameMs = () => (t += 10); vehFramesRunning = () => true; driveKeepSleep = async ms => { t += ms; }; renderAllUI = () => {};
       state.vehicles = [{ id: 'sm', name: 'A snowmobile', kind: 'snowmobile', x: 0, z: 0 }]; state.riding = 'sm'; state.botPos = { x: 0, z: 0 }; driveAsidePlace = () => null; driveNeed = () => null; tripBoard = async () => true;

@@ -272,6 +272,20 @@ describe('follow camera: no pumping while he stands', () => {
     assert.ok(r.late <= 8, JSON.stringify(r) + ' direction changes in a minute, the second half of it');
   });
 
+  it('squeezed in close behind him out of doors: off again at once as he walks on or the view swings round him, however long the wait had grown', () => {
+    const r = JSON.parse(run(`(() => { ${SETUP}
+      const go = more => { const S = { x: 0, y: 2, z: 0 }, V = { p: { x: 0, y: 2, z: 1.2 }, s: { ...S }, trail: [], still: 0, yawV: 0, rideT: 0, blockT: 1, clearT: 0, stuckT: 0, short: true, reach: 1.2, room: 1.2, hold: 5.6, pumps: 3, outFor: 1, cuts: 0, quick: 1, inside: false, ...more };
+        let t = 0; for (; t < 9 && V.p.z < FCAM_NEED - 0.2; t += 1 / 30) fcamLensStep(V, S, 0, 0, 6.2, 1 / 30, () => Infinity, null); return +t.toFixed(2); };
+      return JSON.stringify({ walks: go({}), turns: go({ still: 5, yawV: 1 }), stands: go({ still: 5 }) }); })()`));
+    assert.ok(r.walks < 1.2, 'he walks: ' + r.walks + ' s'); assert.ok(r.turns < 1.2, 'the view turns: ' + r.turns + ' s'); assert.ok(r.stands > 3, 'he stands: it still waits, ' + r.stands + ' s');
+  });
+
+  it('asked to another place half way round him, the lens takes the shorter way there and not the whole circle', () => {
+    const r = JSON.parse(run(`(() => { const V = fcamView; V.inside = false; V.wayTo = 1; V.wayFor = -2.28; V.wayT = 0.5; V.turnTo = -0.23; const c = fcamCast, b = fcamHouseBehind; const k = { ...V.s }; V.s.x = 5000; V.s.z = 5000; V.zoom = 1;
+      const kept = fcamWayRound(Object.assign(V, { turnTo: -2.2 }), -1.56, 1 / 30); V.wayTo = 1; V.wayFor = -2.28; V.wayAt = 0; V.turnTo = -0.23; const anew = fcamWayRound(V, -1.56, 1 / 30); Object.assign(V.s, k); fcamLetGo(); return JSON.stringify({ kept, anew }); })()`));
+    assert.ok(r.kept > 4, 'the same place: it keeps to its way, ' + r.kept); assert.equal(r.anew, -1.56);
+  });
+
   it('swung round by the player outdoors, the lens keeps off a lamp post it passes, wherever the post stands', { skip: !has }, () => {
     const r = JSON.parse(run(`(() => { ${SETUP}
       const out = [];

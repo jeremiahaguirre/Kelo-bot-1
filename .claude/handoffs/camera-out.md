@@ -2,6 +2,11 @@
 
 trial/update4c 4a44fc980 is merged in. Tables: camera-out/tables.txt (the last part is #14's). For Jeremiah: camera-out/sheet-1.jpg (six vehicles, live beside new, all twelve the same moment: 2 s after he starts to leave the seat).
 
+## From the coordinator (messages of 2026-12-29, read after #14 had stopped)
+- Jeremiah on sheet-1.jpg, as passed on by the coordinator: "Yes, the new camera looks right" (the look, not yet going live). It is the measure for the rest: he and what he works at both in the picture, nothing see-through in front.
+- For item 5, LA: camera finds of two LA days with day, second and place: .claude/handoffs/la-days/finds.md, section C, on origin/fix/la-days. Worst: shelves, tables and counters fade and leave their goods hanging in the air; walls and ceilings away. What stands on a thing fades with it, or the lens finds another side first.
+- Join #13 was given 0aa15683a; the commits after it on this branch are newer than what it has.
+
 ## Done
 Seconds hidden or over half the picture filled, all 25 vehicles, in / out:
 | | live | trial before | this |

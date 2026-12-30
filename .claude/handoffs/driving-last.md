@@ -10,6 +10,13 @@ Tools: driving-last/ (set S in run.sh, res.py and the paths first; tj.cjs is all
 - Tractor with plough (345,-22) to (100,-22): true 104 s (live 107). drive:tracked asphalt paver: there, 115 s.
 - BUG-697: the touches in ship and sell a calf are the cow aboard against her own trailer on the ramp, 0.07 to 0.2 s, still there.
 ## Closing before the last merge (e6f56c6): all 64 round/drive/fuel, seed 7, High: 56 true, vehicles 0.00 s; the 8 others: drill, disc, sprayer, tedder, rake, too wide for the farm's gate. Played four to a page nine more fail, alone all true.
+## Closing on the merged code (2e843da, js the same at READY)
+- Affected tests 287 of 287 files, bundle-load and guard-names 6 of 6, both builds, smoke 174 models, 0 page errors, 0 local 4xx. Full npm test NOT run. The 64 round/drive/fuel entries were NOT played again after the merge.
+- Bridge (mixer to three places, from the wedged place, grader), six dog plays, four cattle jobs: all true, driven vehicles 0.00 s; the livestock hauler 0.24 s (its own cow).
+- 58 trips: 31 true; the 27 others give the same answer on live (24 refused at once, excavator twice and scooter to the mountain turned back, snowmobile to the lake waits for gear: "waiting-for-gear"). Touch 0 but the grain truck 2.1 s in a tree's leaf cards (-43,-11), live 0; leaves give way by the game's rule.
+- That trip is slower than live: 371 s against 246 (live's own way was not compared). Rounds, drives and fuel were not played beside live here; Driving #75 did some.
+- Three saves of live: 0 page errors, nothing lost, opened again the same; dump truck, excavator, grader in update 4's bays.
+- Planning (q:plan, High): route search at most 36 ms in the slow frames profiled; one frame of 55 ms had 43 ms in the driving step, not in the search, not looked into.
 ## Traps
 - `pgrep -f` finds its own shell. A cow in the pen is "ahead" of a vehicle that stops before the fence.
 - The farm save (fresh-eyes3b/farm.json) has the pet; the prepared state has none.

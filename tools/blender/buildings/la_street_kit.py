@@ -13,6 +13,8 @@
 #   cornice   1 m of it: bed mould, dentils, corona, cyma; 0.62 m high, 0.55 m out; wall at z = 0, its foot at y = 0
 #   bankwin   bronze window 2.10 x 4.20 m in a stone surround, its sill at y = 0, the wall's face at z = 0; the glass is the game's
 #   doorcase  the stone surround of an opening 2.12 x 2.63 m, with a small cornice
+#   claw      crane machine, 0.86 x 0.92 m, 2.00 m high; hockey: air hockey table 2.44 x 1.22 m, 0.80 m high, its score arch 1.75 m; skee: a rolling lane 0.76 m wide, 3.05 m long,
+#             2.10 m high at its back (all three est. from the usual coin-operated ones); they look along +z, hockey's long side along x
 #   towel     a beach towel 0.86 x 1.70 m, lying a little uneven, three stripes at each end
 import os, sys, math, bpy, bmesh, mathutils
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
@@ -176,6 +178,45 @@ G = 'doorcase'; w, h = 2.12, 2.63
 for s in (-1, 1): kb.box(G, .22, h, .10, s * (w / 2 + .11), h / 2, .05, stone); kb.box(G, .06, h, .14, s * (w / 2 + .19), h / 2, .07, stone); kb.box(G, .30, .30, .16, s * (w / 2 + .11), .15, .08, stone)
 kb.box(G, w + .44, .26, .12, 0, h + .13, .06, stone); kb.box(G, w + .60, .10, .26, 0, h + .31, .13, stone); kb.box(G, w + .74, .06, .32, 0, h + .39, .16, stone)
 
+# --- the arcade's bigger games
+red, blue, yellow, white, pink, felt = S('red', 0xc8302f), S('blue', 0x2456b8), S('yellow', 0xf0b429), S('white', 0xf2f2ee, .3), S('pink', 0xe2559b), S('lane', 0xc99a5e, .4)
+C = 'claw'; w, d = .86, .92
+kb.box(C, w, .10, d, 0, .05, 0, dark); kb.box(C, w, .70, d, 0, .45, 0, red); kb.box(C, w + .03, .05, d + .03, 0, .815, 0, white)
+for x in (-1, 1):
+    for z in (-1, 1): kb.box(C, .045, .90, .045, x * (w / 2 - .022), 1.28, z * (d / 2 - .022), galv)
+kb.box(C, w - .05, .90, .02, 0, 1.28, -d / 2 + .02, blue); kb.box(C, w, .27, d, 0, 1.865, 0, red)
+kb.box(C, .40, .10, .20, -.10, .80, d / 2 + .08, dark, rx=.2); kb.cyl(C, .008, .10, -.20, .88, d / 2 + .08, galv, verts=6); kb.cyl(C, .022, .03, -.20, .935, d / 2 + .08, dark, verts=8); kb.cyl(C, .024, .02, -.02, .86, d / 2 + .08, yellow, verts=10)
+kb.box(C, .30, .26, .012, .22, .36, d / 2, dark); kb.box(C, .22, .10, .012, -.18, .50, d / 2, galv)
+R = __import__('random').Random(4)
+for i in range(26):                                                                              # what lies in it: soft balls and bears, one on another
+    r = R.uniform(.065, .095); x, z = R.uniform(-.30, .30), R.uniform(-.33, .33); m = (pink, yellow, blue, green, white, keyR)[i % 6]; y = .84 + r + (i > 14) * .11
+    lathe(C, [[(r * math.sin(a), -r * math.cos(a)) for a in [math.pi * k / 5 for k in range(6)]]], m, 7, x, y, z)
+kb.box(C, .03, .03, d - .1, .05, 1.70, 0, galv); kb.cyl(C, .006, .22, .05, 1.58, .05, galv, verts=5); kb.cyl(C, .045, .07, .05, 1.45, .05, galv, verts=8)
+for k in range(3): a = k * 2.094; tube(C, [(.05 + .04 * math.cos(a), 1.43, .05 + .04 * math.sin(a)), (.05 + .10 * math.cos(a), 1.36, .05 + .10 * math.sin(a)), (.05 + .045 * math.cos(a), 1.28, .05 + .045 * math.sin(a))], .007, galv, 5)
+mesh('clawglow', [(-w / 2 + .05, 1.76, d / 2 + .004), (w / 2 - .05, 1.76, d / 2 + .004), (w / 2 - .05, 1.97, d / 2 + .004), (-w / 2 + .05, 1.97, d / 2 + .004)], [(0, 1, 2, 3)], glass)
+H = 'hockey'; L, B = 2.44, 1.22
+for x in (-1, 1): kb.box(H, .34, .62, .80, x * .78, .31, 0, dark)
+kb.box(H, L, .17, B, 0, .70, 0, blue); kb.box(H, L - .16, .004, B - .16, 0, .787, 0, white)
+for z in (-1, 1): kb.box(H, L, .055, .08, 0, .812, z * (B / 2 - .04), dark)
+for x in (-1, 1):
+    for z in (-1, 1): kb.box(H, .08, .055, .36, x * (L / 2 - .04), .812, z * .39, dark)
+    kb.cyl(H, .05, .025, x * .80, .80, x * .12, red, verts=14); kb.cyl(H, .018, .05, x * .80, .835, x * .12, red, verts=10)
+kb.box(H, .012, .002, B - .16, 0, .790, 0, red); kb.cyl(H, .038, .008, .22, .793, -.16, yellow, verts=14)
+for z in (-1, 1): kb.box(H, .05, .98, .05, 0, 1.27, z * (B / 2 + .02), galv)
+kb.box(H, .16, .20, B + .10, 0, 1.70, 0, dark)
+for x in (-1, 1): mesh('hockeyglow', [(x * .083, 1.63, x * .45), (x * .083, 1.63, -x * .45), (x * .083, 1.77, -x * .45), (x * .083, 1.77, x * .45)], [(0, 1, 2, 3)], glass)
+K = 'skee'; w = .76
+kb.box(K, w, .50, 2.05, 0, .25, .50, dark); kb.box(K, w - .10, .012, 1.95, 0, .52, .46, felt, rx=-.02)
+for x in (-1, 1): kb.box(K, .05, .20, 2.05, x * (w / 2 - .025), .56, .50, red); kb.box(K, .035, 1.50, 1.02, x * (w / 2 - .018), 1.25, -1.01, blue)
+kb.box(K, w - .10, .012, .34, 0, .60, -.62, felt, rx=.52); kb.box(K, w, 1.30, .04, 0, 1.42, -1.50, dark)
+kb.box(K, w - .08, .95, .03, 0, 1.02, -1.10, white, rx=-.72)
+for r, t in ((.27, -.02), (.16, .06), (.085, .13), (.055, .32)):                   # the rings on the sloping board
+    c = (0, 1.02 + t * math.cos(.72), -1.10 - t * math.sin(.72))
+    tube(K, [(r * math.cos(a), c[1] + r * math.sin(a) * math.cos(.72) + .035 * math.sin(.72), c[2] - r * math.sin(a) * math.sin(.72) + .035 * math.cos(.72)) for a in [k / 14 * 2 * math.pi for k in range(15)]], .013, red, 5)
+kb.box(K, w, .30, .30, 0, 1.95, -1.38, red); kb.box(K, .30, .50, .10, 0, .30, 1.56, blue)
+for i in range(4): lathe(K, [[(.038 * math.sin(a), -.038 * math.cos(a)) for a in [math.pi * k / 5 for k in range(6)]]], keyR, 7, -w / 2 + .09, .70, 1.38 - i * .085)
+mesh('skeeglow', [(-w / 2 + .06, 1.84, -1.226), (w / 2 - .06, 1.84, -1.226), (w / 2 - .06, 2.06, -1.226), (-w / 2 + .06, 2.06, -1.226)], [(0, 1, 2, 3)], glass)
+
 # --- the towel
 T, nx, nz, w, l = 'towel', 4, 12, .86, 1.70
 hz = lambda i, j: .012 + .010 * (1 + math.sin(i * 1.9 + j * .8)) * (.4 + .6 * (j % 3 == 1)) if 0 < i < nx and 0 < j < nz else .004 + .006 * ((i * 5 + j * 3) % 4 == 0)
@@ -187,6 +228,6 @@ for m, pick in ((cloth, lambda j: not st(j)), (cloth2, st)):
     mesh(T, [V[v] for v in use], [tuple(at[v] for v in f) for f in fs], m, True)
 
 out = os.path.abspath(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..', '..', 'assets', 'models', 'la-kit', 'street.glb'))
-kb.finish(out, meta={'prop': 'la_street_kit', 'units_per_model': 1.0, 'atm_w_m': .70, 'column_m': hC}, render=os.environ.get('KELO_RENDER'), smooth=True)
+kb.finish(out, meta={'prop': 'la_street_kit', 'units_per_model': 1.0, 'atm_w_m': .70, 'column_m': hC}, render=os.environ.get('KELO_RENDER'), smooth=True, uvs=('street:screen',))
 fp = out.replace('.glb', '.footprint.json')
 if os.path.exists(fp): os.remove(fp)

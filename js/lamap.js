@@ -155,7 +155,7 @@ function laMaterials() {
       const seaNor = laWaterNormalTex();
       laMats = {
         asphalt: std(0x36393f, 0.92), curb: std(0xa9a49a, 0.85), 
-        grass: std(0x638d3e, 0.95), sand: std(0xe4cf9b, 0.95),
+        grass: std(0x638d3e, 0.95), sand: std(0xe4cdb0, 0.95),
         sea: new THREE.MeshPhysicalMaterial({ color: 0x1a6a91, roughness: 0.06, metalness: 0, ior: 1.333, reflectivity: 0.9, envMapIntensity: 1.4, normalMap: seaNor, normalScale: new THREE.Vector2(0.42, 0.42), transparent: true, opacity: 0.88 }),
         paint: std(0xe6e7e5, 0.88), yellow: std(0xf2c230, 0.88), ballast: std(0x77726a, 0.96), sleeper: std(0x5b5650, 0.9),
         rail: std(0x8e9196, 0.3, 0.88, { envMapIntensity: 1.2 }), dark: std(0x0b0c0e, 0.92),
@@ -446,7 +446,7 @@ function* laGroundGeometrySteps(x0, x1, z0, z1, step, nz, zSpan = [z0, z1]) {
           if (py < LA_PLAN.hillsFoot && y > 0.4) { c.setHex(0x8f7f52);
             // (the foot is the same dry land as below it, and goes over into the slope raggedly: it was a lawn-green band 8 u high with a straight edge above and below)
             if (land) c.lerp(laLandColour(new THREE.Color(), x, y, z), Math.max(1 - laLandStep(1, 13, y + (laLandNoise(x / 9, z / 9) - 0.5) * 9), laLandStep(360, 470, x), laLandStep(480, 600, -z))); }
-          else if (px < LA_PLAN.sandEnd) c.setHex(y < LA_SEA_Y + 0.12 ? 0xb39c6e : 0xe2cfa4);
+          else if (px < LA_PLAN.sandEnd) c.setHex(y < LA_SEA_Y + 0.12 ? 0xb0987a : 0xe3ccb0);
           else if (laCuttingAt(px, py) !== null) c.setHex(typeof laLandColour === 'function' ? 0x75664f : 0x6d6860);
           else if (land) laLandColour(c, x, y, z);
           else c.setHex(0x88847d);

@@ -49,7 +49,7 @@ function* laLandGeometry(ext) {
         for (let i = 0; i < nx; i++, k++) {
           const x = xs[i], z = zs[j], y = laGroundLocal(x, z) - (under(x, z) || (x < X1 && z > Z0 && z < Z1) ? 0.6 : 0);
           P[k * 3] = x; P[k * 3 + 1] = y; P[k * 3 + 2] = z;
-          if (x < laSheet(LA_PLAN.sandEnd, 0).x && y < 1.5) c.setHex(0xe2cfa4); else laLandColour(c, x, y, z);
+          if (x < laSheet(LA_PLAN.sandEnd, 0).x && y < 1.5) c.setHex(0xe3ccb0); else laLandColour(c, x, y, z);
           C[k * 3] = c.r; C[k * 3 + 1] = c.g; C[k * 3 + 2] = c.b;
         }
       }

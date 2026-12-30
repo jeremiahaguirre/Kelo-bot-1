@@ -1183,6 +1183,59 @@ async function laVisitPierObs(W) {
       await laWalkPier([{ x: (OB.x0 + OB.x1) / 2, z: OB.z0 + 3.2, y: LA_PIER_Y }]);
     }
 
+// What fills the arcade hall (59 by 20 m: eighteen cabinets stood in it one by one on black): each game he may play has its neighbours either
+// side, shoulder to shoulder as they are set out, and there are crane machines by the front, air hockey in the aisles' middle, rolling lanes
+// along the back, a carpet with its pattern, tubes of light round the walls and prizes behind the counter. Clear: the way in (x 0) and the
+// three aisles before the rows (z -5, -12.5, -20), where he walks (laPlayArcade)
+const LA_ARCADE_SCREENS = 6;
+function laArcadeScreens() {   // six games, one picture: a maze, a shooter, a road race, falling blocks, a fight in space, a title
+      const c = document.createElement('canvas'), n = 192; c.width = n * 3; c.height = n * 2; const x = c.getContext('2d'); let seed = 7; const R = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+      const cell = (i, f) => { x.save(); x.beginPath(); x.rect(i % 3 * n, Math.floor(i / 3) * n, n, n); x.clip(); x.translate(i % 3 * n, Math.floor(i / 3) * n); f(); x.fillStyle = '#ffffff'; x.font = 'bold 13px monospace'; x.textAlign = 'left'; x.fillText('1UP ' + String(Math.floor(R() * 90) * 10).padStart(5, '0'), 8, 16); x.restore(); }, bg = q => { x.fillStyle = q; x.fillRect(0, 0, n, n); };
+      cell(0, () => { bg('#02030f'); x.strokeStyle = '#2f55ff'; x.lineWidth = 4; for (let i = 0; i < 5; i++) for (let k = 0; k < 4; k++) x.strokeRect(14 + i * 35, 30 + k * 40, 22, 24); x.fillStyle = '#ffe9b0'; for (let i = 0; i < 60; i++) x.fillRect(8 + (i % 12) * 15, 24 + Math.floor(i / 12) * 40, 3, 3); x.fillStyle = '#ffd400'; x.beginPath(); x.moveTo(98, 104); x.arc(98, 104, 10, 0.5, 5.7); x.fill(); ['#ff4a4a', '#59e0ff', '#ff9be0'].forEach((q, i) => { x.fillStyle = q; x.fillRect(40 + i * 46, 58 + i * 40, 15, 17); }); });
+      cell(1, () => { bg('#04020c'); for (let r = 0; r < 4; r++) for (let i = 0; i < 8; i++) { x.fillStyle = ['#7dff6a', '#ff6ad5', '#6ad8ff', '#ffd35a'][r]; x.fillRect(16 + i * 20, 32 + r * 20, 12, 9); x.fillRect(13 + i * 20, 36 + r * 20, 18, 3); } x.fillStyle = '#ffffff'; x.fillRect(92, 130, 2, 14); x.fillStyle = '#4aff8a'; x.fillRect(82, 170, 24, 8); x.fillRect(91, 163, 6, 8); });
+      cell(2, () => { const g = x.createLinearGradient(0, 0, 0, 96); g.addColorStop(0, '#2a1a7a'); g.addColorStop(1, '#ff8a4a'); x.fillStyle = g; x.fillRect(0, 0, n, 96); x.fillStyle = '#ffe27a'; x.beginPath(); x.arc(96, 88, 26, 0, 7); x.fill(); x.fillStyle = '#1f7a3a'; x.fillRect(0, 96, n, 96); x.fillStyle = '#4c4c58'; x.beginPath(); x.moveTo(88, 96); x.lineTo(104, 96); x.lineTo(190, 192); x.lineTo(2, 192); x.fill(); x.fillStyle = '#f4f4f4'; [[95, 102, 2, 6], [94, 118, 4, 12], [92, 146, 8, 24]].forEach(q => x.fillRect(...q)); x.fillStyle = '#e0302a'; x.fillRect(104, 150, 42, 18); x.fillStyle = '#101018'; x.fillRect(108, 166, 9, 9); x.fillRect(133, 166, 9, 9); });
+      cell(3, () => { bg('#0a0a16'); x.fillStyle = '#23233a'; x.fillRect(46, 22, 100, 166); for (let k = 0; k < 6; k++) for (let i = 0; i < 10; i++) if (R() > 0.24) { x.fillStyle = ['#ff5252', '#ffb52e', '#38c6ff', '#66dd55', '#b266ff'][Math.floor(R() * 5)]; x.fillRect(47 + i * 10, 178 - k * 10, 9, 9); } x.fillStyle = '#ffe23a'; [[8, 60], [9, 60], [8, 70], [9, 70]].forEach(([i, y]) => x.fillRect(-4 + i * 10, y, 9, 9)); });
+      cell(4, () => { bg('#000208'); x.fillStyle = '#ffffff'; for (let i = 0; i < 60; i++) x.fillRect(R() * n, R() * n, 1.6, 1.6); x.fillStyle = '#6a4aff'; x.beginPath(); x.arc(150, 56, 32, 0, 7); x.fill(); x.fillStyle = '#ff7a2a'; for (let i = 0; i < 24; i++) { const a = i / 24 * 6.28; x.fillRect(66 + Math.cos(a) * 20 * R(), 118 + Math.sin(a) * 20 * R(), 8, 8); } x.fillStyle = '#d5e6ff'; x.beginPath(); x.moveTo(96, 144); x.lineTo(110, 176); x.lineTo(82, 176); x.fill(); });
+      cell(5, () => { const g = x.createLinearGradient(0, 0, 0, n); g.addColorStop(0, '#7a1fd0'); g.addColorStop(1, '#ff3f8e'); x.fillStyle = g; x.fillRect(0, 0, n, n); x.textAlign = 'center'; x.fillStyle = '#ffe94a'; x.font = 'bold 34px Arial Black, Arial'; x.fillText('STAR', 96, 74); x.fillText('RUNNER', 96, 110); x.fillStyle = '#ffffff'; x.font = 'bold 15px monospace'; x.fillText('INSERT COIN', 96, 156); });
+      const t = new THREE.CanvasTexture(c); keloPictureTexture(t); return t;
+    }
+function laArcadeCarpet() {   // the carpet of such halls: shapes in loud colours thrown over near black, 2.4 m a repeat
+      const c = document.createElement('canvas'), n = 512; c.width = c.height = n; const x = c.getContext('2d'); let seed = 23; const R = () => (seed = (seed * 16807) % 2147483647) / 2147483647, cols = ['#d94a93', '#3fb6d6', '#e0b53e', '#7f56d9', '#4fbf82', '#dd6b3c'];
+      x.fillStyle = '#2a2648'; x.fillRect(0, 0, n, n);
+      const at = (px, py, f) => { for (const a of [-n, 0, n]) for (const b of [-n, 0, n]) { x.save(); x.translate(px + a, py + b); f(); x.restore(); } };
+      for (let i = 0; i < 46; i++) { const px = R() * n, py = R() * n, a = R() * 6.28, k = i % 4, s = 15 + R() * 17, q = cols[i % 6]; at(px, py, () => { x.rotate(a); x.strokeStyle = x.fillStyle = q; x.lineWidth = 6; x.lineCap = 'round'; x.beginPath(); if (k === 0) { x.arc(0, 0, s, 0, 6.3); x.stroke(); } else if (k === 1) { for (let u = -2; u <= 2; u++) x.lineTo(u * s * 0.55, (u & 1 ? 1 : -1) * s * 0.36); x.stroke(); } else if (k === 2) { for (let u = 0; u < 10; u++) { const r = u % 2 ? s * 0.42 : s, w = u / 10 * 6.283; x.lineTo(Math.cos(w) * r, Math.sin(w) * r); } x.fill(); } else { x.moveTo(-s, 0); x.bezierCurveTo(-s / 2, -s, s / 2, s, s, 0); x.stroke(); } }); }
+      for (let i = 0; i < 9000; i++) { x.fillStyle = R() > 0.5 ? 'rgba(255,255,255,0.05)' : 'rgba(0,0,0,0.09)'; x.fillRect(R() * n, R() * n, 2, 2); }
+      const t = new THREE.CanvasTexture(c); keloPictureTexture(t); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 4; return t;
+    }
+function laArcadeRest(W, inner, sh, aw, machines, trim) {
+      const U = LA_U, more = [], D = sh.D, plain = (m, finish = 'paint') => { m.userData.finish = finish; m.userData.lookWeather = 'none (indoors)'; return m; };
+      machines.forEach((m, i) => [-2, -1, 1, 2].forEach(k => { const x = m.x + k * 0.78 * U; if (Math.abs(x) < aw / 2 - 0.7) more.push({ kind: 'cabinet', color: [0x2563eb, 0xdc2626, 0x7c3aed, 0x0d9488, 0xd97706, 0x334155][(i * 3 + k + 2) % 6], x, y: 0, z: m.z, ry: 0 }); }));
+      const stock = laGarmentStock(inner, more);
+      // their screens, one drawing: a picture of a game each
+      const all = machines.concat(more), P = [], T = [], N = [], ix = [], a = -0.15, cy = Math.cos(a), sy = Math.sin(a);
+      all.forEach((m, i) => { const g = (i * 5 + Math.round(m.z)) % LA_ARCADE_SCREENS, k = g < 0 ? g + LA_ARCADE_SCREENS : g, u = k % 3 / 3, v = 1 - Math.floor(k / 3) / 2, n = i * 4; [[-1, -1], [1, -1], [1, 1], [-1, 1]].forEach(([p, q]) => { P.push(m.x + p * 0.5, 2.1 + q * 0.45 * cy, m.z + 0.335 + q * 0.45 * sy); T.push(u + (p + 1) / 6, v - 0.5 + (q + 1) / 4); N.push(0, -sy, cy); }); ix.push(n, n + 1, n + 2, n, n + 2, n + 3); });
+      const geo = new THREE.BufferGeometry(), pic = laArcadeScreens(); geo.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); geo.setAttribute('normal', new THREE.Float32BufferAttribute(N, 3)); geo.setAttribute('uv', new THREE.Float32BufferAttribute(T, 2)); geo.setIndex(ix);
+      const lit = new THREE.Mesh(geo, plain(new THREE.MeshStandardMaterial({ color: 0x0b1220, emissive: 0xffffff, emissiveMap: pic, emissiveIntensity: 1.0, roughness: 0.25 }))); lit.name = 'la-arcade-screens'; lit.userData.laKeep = true; inner.add(lit);
+      // the carpet, laid on the floor
+      const rug = new THREE.PlaneGeometry(aw - 0.5, D - 0.5).rotateX(-Math.PI / 2), ruv = rug.attributes.uv, tile = 2.4 * U; for (let i = 0; i < ruv.count; i++) ruv.setXY(i, rug.attributes.position.getX(i) / tile, rug.attributes.position.getZ(i) / tile);
+      const floor = new THREE.Mesh(rug, plain(new THREE.MeshStandardMaterial({ map: laArcadeCarpet(), roughness: 1 }), 'carpet')); floor.position.set(0, 0.015, -D / 2); floor.receiveShadow = true; floor.name = 'la-arcade-carpet'; floor.userData.laKeep = true; inner.add(floor);
+      // the bigger games
+      const signs = plain(new THREE.MeshStandardMaterial({ color: 0x2a2010, emissive: 0xffc44a, emissiveIntensity: 1.1, roughness: 0.4 })), S = laPatioSet(inner, 'arcade', { glow: signs });
+      [-31, -27.6, -24.2, 24.2, 27.6, 31].forEach(x => S.piece(['claw', 'clawglow'], x, 0, -1.55, Math.PI));
+      [-7.2, 7.2].forEach(x => [-9.3, -16.7].forEach(z => S.piece(['hockey', 'hockeyglow'], x, 0, z)));
+      for (let i = 0; i < 8; i++) [-1, 1].forEach(sd => S.piece(['skee', 'skeeglow'], sd * (12.5 + i * 0.82 * U), 0, -D + 2.7));
+      S.done();
+      // tubes of light round the walls, pink over blue, and shelves of prizes behind the counter
+      const pink = plain(new THREE.MeshStandardMaterial({ color: 0xff5fb0, emissive: 0xff3d9e, emissiveIntensity: 1.3 }));
+      [[pink, 4.7], [trim, 4.35]].forEach(([m, y]) => { laBox(inner, aw - 0.6, 0.07, 0.07, m, 0, y, -D + 0.42, { shadow: false }); [-1, 1].forEach(sd => laBox(inner, 0.07, 0.07, D - 0.8, m, sd * (aw / 2 - 0.42), y, -D / 2, { shadow: false })); });
+      const goods = [], board = new THREE.MeshStandardMaterial({ color: 0xe8e2f2, roughness: 0.6 });
+      [1.5, 2.5, 3.5].forEach((y, r) => { laBox(inner, 9.6, 0.06, 0.7, board, 0, y, -D + 0.62, { shadow: false }); for (let i = 0; i < 12; i++) goods.push({ kind: (i + r) % 3 ? 'ball' : 'bucket', id: 'arcade-prize', color: 0xffffff, x: -4.4 + i * 0.8, y: y + 0.035, z: -D + 0.66, ry: i * 1.1, rack: 'prizes' }); });
+      const prizes = laGarmentStock(inner, goods);
+      // (from afar nobody looks in through its windows: only the games he plays are drawn then)
+      const c = laShopToLocal(sh, 0, -D / 2), far = [stock.group, prizes.group, inner.children.find(o => o.name === 'la-patio-metal-arcade')].filter(Boolean); let next = 0;
+      W.ticks.push(t => { if (t < next && next - t < 1) return; next = t + 0.3; const on = Math.max(Math.abs(camera.position.x - LA_ORIGIN.x - c.x) - aw / 2, Math.abs(camera.position.z - LA_ORIGIN.z - c.z) - D / 2) < 45; far.forEach(o => { o.visible = on; }); });
+    }
+
 // --- The arcade hall and the food stalls on the land end of the pier -----------------------------------------
 function laBuildAmusements(W) {
       const M = laMaterials(), g = new THREE.Group();
@@ -1192,7 +1245,7 @@ function laBuildAmusements(W) {
       // the arcade hall: a big shed with a neon sign, open front facing south onto the seating plaza
       const A = { x0: lot.x0 + 2, x1: lot.x1 - 2, z0: lot.z0 + 2, z1: lot.z0 + 34 }, H = 8.5;
       const wall = new THREE.MeshStandardMaterial({ color: 0x3b2a5a, roughness: 0.6 });
-      const sh = laShopShell(W, { id: 'arcade', name: 'Arcade Hall', Wd: A.x1 - A.x0, D: A.z1 - A.z0, H, x: (A.x0 + A.x1) / 2, z: A.z1, wall, inner: new THREE.MeshStandardMaterial({ color: 0x1e1b3a, roughness: 0.8 }) });
+      const sh = laShopShell(W, { id: 'arcade', name: 'Arcade Hall', Wd: A.x1 - A.x0, D: A.z1 - A.z0, H, x: (A.x0 + A.x1) / 2, z: A.z1, wall, inner: new THREE.MeshStandardMaterial({ color: 0x54468c, roughness: 0.8 }) });
       const aw = sh.Wd;
       const front = new THREE.Group();
       laFrontWall(front, aw, H, [{ x0: -6, x1: 6, y0: 0, y1: 5.2 }, { x0: -18, x1: -9, y0: 1.1, y1: 4.8, glass: true }, { x0: 9, x1: 18, y0: 1.1, y1: 4.8, glass: true }], wall);
@@ -1205,16 +1258,15 @@ function laBuildAmusements(W) {
       laPolRooftopUnits(sh.roof, aw, sh.D, H + 0.35, { count: 2, hatch: true });
       // game cabinets in rows, screens glowing
       const inner = laInteriorGroup(sh.g, sh.F);
-      const scr = [0x22d3ee, 0xf472b6, 0xa3e635, 0xfacc15].map(c => new THREE.MeshStandardMaterial({ color: 0x0b1220, emissive: c, emissiveIntensity: 1.1 }));
       const machines = [];
       for (let r = 0; r < 3; r++) for (let i = 0; i < 7; i++) {
         const x = -aw / 2 + 4 + i * ((aw - 8) / 6), z = -7 - r * 7.5;
         if (Math.abs(x) < 2.2) continue;
         // (the cabinet: a Blender one at real size, tools/blender/items/models/arcade-cabinet.py; its screen glows here)
-        laBox(inner, 1.0, 0.9, 0.06, scr[(i + r) % 4], x, 2.1, z + 0.3, { rx: -0.15, shadow: false });
         machines.push({ x, z, slot: { kind: 'cabinet', color: [0x2563eb, 0xdc2626, 0x7c3aed, 0x0d9488, 0xd97706][(i * 2 + r) % 5], x, y: 0, z, ry: 0 } });
       }
       const cabStock = laGarmentStock(inner, machines.map(m => m.slot));
+      laArcadeRest(W, inner, sh, aw, machines, arcTrim);
       // prize counter at the back
       laCounter(inner, 0, -sh.D + 2.6, 10, 1.06, 0, new THREE.MeshStandardMaterial({ color: 0xdb2777, roughness: 0.5 }), M.white);
       laMergeStatic(sh.g);
@@ -1628,7 +1680,7 @@ function laBoardUp(x, y, z, ry, lean, color, leash = false) {
     }
 // Its cladding: cedar boards the sea air has greyed, with their grain (they had the painted walls' stucco, nearly black in the shade)
 function laWeatheredWood() {
-      const m = new THREE.MeshStandardMaterial({ color: 0xa3937f, roughness: 0.88 });
+      const m = new THREE.MeshStandardMaterial({ color: 0xcfc1ab, roughness: 0.88 });
       if (graphics().normalDetail) { const up = (kind, colour) => { const t = new THREE.TextureLoader().load(`assets/textures/cc0/${LA_PBR.boardwalk[0]}_${kind}_1k.webp`); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.rotation = Math.PI / 2; t.anisotropy = 4; if (colour) keloPictureTexture(t); else t.colorSpace = THREE.NoColorSpace; return t; };   // (the deck's own picture, stood up: these boards run up the wall)
         m.map = up('diff', true); m.normalMap = up('nor_gl', false); m.color.multiplyScalar(1 / 0.797); m.userData.laTile = LA_PBR.boardwalk[1]; m.userData.finish = 'paintedwood'; if (typeof lookWeatherMaterial === 'function') lookWeatherMaterial(m, 'paintedwood'); }
       else finishMaterial(m, 'paintedwood');
@@ -1643,8 +1695,7 @@ function laBeachSurf(W, fx, z, Wd, D) {
       laFrontWall(f, Wd, H, LA_SURF_HOLES.map((o, i) => ({ ...o, glass: i !== 1 })), wood);
       const doorCtrl = laPolDoor(W, f, 0, 0, -0.15, 0, { w: 3.5, h: 4.5, double: true, wood: true, woodMat: wood, frameMat: M.steel });
       // the battens on its boards: over and under what is open in the front, never across it (they stood in the doorway, and he walked through them)
-      const batten = new THREE.MeshStandardMaterial({ color: 0x6b5d4f });
-      for (let x = -Wd / 2 + 0.4; x < Wd / 2; x += 0.85) for (const [y0, y1] of laSurfBattens(x, H)) laBox(f, 0.06, y1 - y0, 0.06, batten, x, (y0 + y1) / 2, 0.03, { shadow: false });
+      for (let x = -Wd / 2 + 0.4; x < Wd / 2; x += 0.85) for (const [y0, y1] of laSurfBattens(x, H)) laBox(f, 0.08, y1 - y0, 0.06, wood, x, (y0 + y1) / 2, 0.03, { shadow: false });
       const sign = laPolSignNight(W, 'PACIFIC SURF CO.', 9.6, 1.4, { bg: '#b8683a', fg: '#fff7ed', on: 1.3, day: 0.1, family: 'Arial Black, Arial, sans-serif' }); sign.position.set(0, 7.0, 0.08); f.add(sign);
       [-2.6, 2.6].forEach(sx => laPolSconce(W, f, sx, 3.8, 0.05));
       const shades = laPatioSet(g, 'surf'); [-6.8, 0, 6.8].forEach(x => shades.awning(x, 6.05, 0.05, 0, 5.2, 1.5, 1.2, [0xe9dfc6])); shades.done();

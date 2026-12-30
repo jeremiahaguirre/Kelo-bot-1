@@ -1726,7 +1726,7 @@ function laBeachIceCream(W, fx, z, Wd, D) {
         tp.y = LA_CURB + 0.06; tables.push(tp);
       });
       laBeachTables(W, tables);
-      return { id: 'iceCream', name: 'Boardwalk Ice Cream', lightAt: { x: 0, z: -7, y: 5.4 }, g, custom: true, door: { x: 0, z: 1.0 }, entryIn: { x: 0, z: 1.0 }, tables,
+      return { id: 'iceCream', name: 'Boardwalk Ice Cream', window: { x: -3.6, z: 2.0, faceY: Math.PI }, lightAt: { x: 0, z: -7, y: 5.4 }, g, custom: true, door: { x: 0, z: 1.0 }, entryIn: { x: 0, z: 1.0 }, tables,
         catalog: [
           { id: 'bi-cone', name: 'strawberry waffle cone', price: 6.5, kind: 'food', fill: 14 },
           { id: 'bi-mint', name: 'mint chip cup', price: 5.5, kind: 'food', fill: 12 },

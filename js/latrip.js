@@ -1655,7 +1655,7 @@ function laUnpackBag() {
         try {
           // (too big to carry home, js/lashops.js laLeaveForPost: a parcel at the Post Office; with no room there, another time)
           if (it.parcel && typeof postMail === 'function') {
-            if (!postMail({ kind: 'request', full: true, from: it.shop || 'a shop in LA', name: it.name, category: it.category || (it.kind === 'toy' ? 'toy' : 'other'), emoji: '📦', note: 'Paid for in the shop, sent on.' })) L.bag.push(it);
+            if (!postMail({ kind: 'request', full: true, from: it.shop || 'a shop in LA', name: it.name, category: it.category || (it.kind === 'toy' ? 'toy' : 'other'), emoji: '📦', bought: true, note: 'Bought and paid for in the shop, too big to carry: sent on by the shop.' })) L.bag.push(it);
             return;
           }
           if (typeof laDeliverPurchase === 'function') laDeliverPurchase(it);

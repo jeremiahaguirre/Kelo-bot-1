@@ -713,8 +713,8 @@ function* laBuildPenthouse(g, W, tb, h) {
       }
       yield;
       // the room's own light after dark (and the lamps' glow), visible from the street
-      // (the new one's: under the great room's ceiling lamps, 6.7 m up, and just inside the roof's raised block: from further out it lit that block's outside through the roof)
-      if (kit) { const p = laPhOld(9.8, 11.2); ltrRoomLight(W, frame, p.x * U, 6.7 * U, p.z * U, 130, 13 * U); }
+      // (the new one's own surfaces are lit by its ceiling lamps in their shader, js/lapenthouselook.js; this one is for what else stands there, low enough to end under the roof: from the ceiling it lit the helipad's drum and the windbreak through the slab)
+      if (kit) { const p = laPhOld(9.8, 11.2); ltrRoomLight(W, frame, p.x * U, 3.0 * U, p.z * U, 60, 4.7 * U); }
       else ltrRoomLight(W, frame, -2.5 * U, 2.9 * U, -6 * U, 34, 18 * U);
       yield;
       // the lamps and ceiling light lines once it is his (they show from the street at night)

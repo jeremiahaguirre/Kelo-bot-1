@@ -741,7 +741,7 @@ function updateRealism(t, dt) {
       shadowSnapX.set(0, 1, 0).cross(L);
       if (shadowSnapX.lengthSq() < 1e-6) shadowSnapX.set(1, 0, 0); else shadowSnapX.normalize();
       shadowSnapY.crossVectors(L, shadowSnapX);
-      shadowSnapC.set(controls.target.x + camForward.x * ahead, controls.target.y > 24 ? Math.round(controls.target.y / 8) * 8 : 0, controls.target.z + camForward.z * ahead);   // (high up, on LA's towers, the box goes up with him: centred on the street the rooms up there lay outside it, sun came through their roofs)
+      shadowSnapC.set(controls.target.x + camForward.x * ahead, typeof laShadowHeight === 'function' ? laShadowHeight(controls.target.y) : 0, controls.target.z + camForward.z * ahead);
       const su = Math.round(shadowSnapC.dot(shadowSnapX) / snap) * snap, sv = Math.round(shadowSnapC.dot(shadowSnapY) / snap) * snap, sw = shadowSnapC.dot(L);
       shadowSnapC.copy(shadowSnapX).multiplyScalar(su).addScaledVector(shadowSnapY, sv).addScaledVector(L, sw);
       sunLight.target.position.copy(shadowSnapC);

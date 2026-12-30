@@ -85,7 +85,7 @@ describe('the LA penthouse: he walks clear of the furniture', () => {
     }
   }
   const clear = (a, b) => { let best = 9, dx = b[0] - a[0], dz = b[1] - a[1], L = dx * dx + dz * dz || 1; for (let i = 0; i < pts.length; i += 2) { const t = Math.max(0, Math.min(1, ((pts[i] - a[0]) * dx + (pts[i + 1] - a[1]) * dz) / L)), d = Math.hypot(a[0] + dx * t - pts[i], a[1] + dz * t - pts[i + 1]); if (d < best) best = d; } return best; };
-  const ways = { 'lift to the hall': [S.out, S.hall], 'to the kitchen': [S.hall, S.kitchen], 'to the seats': [S.hall, S.living, S.sofaFront], 'to the glass': [S.sofaFront, S.living, S.glass], 'to the pool door': [S.glass, ...O.door], 'to the pool': [O.door[2], ...O.pool], 'to the lounger': [O.door[2], O.lounger.by], 'to the fire': [S.glass, ...O.fire.way] };
+    const ways = { 'along the deck to the spa': [O.pool[1], ...O.spa.way], 'lift to the hall': [S.out, S.hall], 'to the kitchen': [S.hall, S.kitchen], 'to the seats': [S.hall, S.living, S.sofaFront], 'to the glass': [S.sofaFront, S.living, S.glass], 'to the pool door': [S.glass, ...O.door], 'to the pool': [O.door[2], ...O.pool], 'to the lounger': [O.door[2], O.lounger.by], 'to the fire': [S.glass, ...O.fire.way] };
   it('(a line through a sofa is seen to run into it)', () => assert.ok(clear([5, 6], [5, 9]) < 0.05));
   for (const [name, w] of Object.entries(ways)) it(name + ': at least 0.3 m from the line he walks to anything', () => { assert.ok(pts.length > 1e4); for (let i = 1; i < w.length; i++) { const d = clear(w[i - 1], w[i]); assert.ok(d >= 0.3, `${JSON.stringify(w[i - 1])} to ${JSON.stringify(w[i])}: ${d.toFixed(2)} m`); } });
 });

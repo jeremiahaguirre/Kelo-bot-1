@@ -30,6 +30,11 @@ function laPhXZ(px, pz) { return { x: LA_PH_AT.x + laM(px), z: LA_PH_AT.z + laM(
 // The inside as the room view and the lens know it (world)
 function laPhViewBox(y) { const a = laPhXZ(0, 0), b = laPhXZ(30, 22.1); return laViewBox(a.x, b.x, a.z, b.z, y, y + laM(7.2)); }
 
+// Up on LA's towers and in the air the sun's shadows are kept round what is looked at, not round the street under it: up here the sun came
+// through the roof, and nothing on the pad threw a shadow (js/realism.js; written with the helicopter, js/laheli.js)
+// (by night the moon's faint ones cost a sixth of the frame up there and are not seen: the box is kept well under him, so that not its edge either lies across a room)
+function laShadowHeight(y) { if (typeof laTrip === 'undefined' || !laTrip.inLA || y <= 20) return 0; const k = Math.min(1, (y - 20) / 20); return typeof SKY_STATE !== 'undefined' && SKY_STATE.night > 0.98 ? -120 * k : y * k; }
+
 // The marbles: slabs 1.3 x 3.6 m, their veins mirrored in the chimney's middle and half way up (book-matched) by the picture's mirrored repeat; and two paintings
 function laPhPicture(w, h, draw) {
       const c = document.createElement('canvas'); c.width = w; c.height = h; draw(c.getContext('2d'));
@@ -70,7 +75,7 @@ function laPhMaterials(W) {
       const mats = W.phMats = {
         poollamp, pooltile: laPhMosaic(W), lava: warm(std(0x1d1b1a, null, 0, { roughness: 0.95 })),
         plaster: own('venetian', 0xefe9dc), gravel: laFloor('gravel', { color: 0xa39d92 }, o.x, o.z), glass: K.glass, steel: K.steel, black: K.black, soil: K.soil, downlight: K.downlight, acrylic, water: laPhWater(W), padlight,
-        concrete: laPhTies(W, laFloor('castforms', { color: 0xbdb9ae, own: true }, o.x, o.z)), books: laPhBooks(W), oak: warm(laFloor('herringbone', { turn: 45, own: true, color: 0xb08d63 }, o.x, o.z)), paving: stone({ color: 0xdfd3bd, size: [0.9, 0.9], joint: 0.005, tint: 0.16, contrast: 0.75, rough: 0.68 }),
+        concrete: warm(laPhTies(W, laFloor('castforms', { color: 0xbdb9ae, own: true }, o.x, o.z))), books: laPhBooks(W), oak: warm(laFloor('herringbone', { turn: 45, own: true, color: 0xb08d63 }, o.x, o.z)), paving: stone({ color: 0xdfd3bd, size: [0.9, 0.9], joint: 0.005, tint: 0.16, contrast: 0.75, rough: 0.68 }),
         travertine: stone({ color: 0xd9c9aa, size: [1.2, 0.6], tint: 0.12, contrast: 0.85 }), deck: laDeckMaterial(false),
         zinc: std(0x59626a, 'painted', 0, { roughness: 0.45, metalness: 0.6 }), bronze: warm(std(0x80603c, 'brass', 0, { roughness: 0.4, metalness: 0.8 })),
         spandrel: std(0x3f4f4a, 'painted', 0, { roughness: 0.3, metalness: 0.4 }), cushion: cloth('canvas', 0xe4dccd), rustpillow: cloth('canvas', 0xa86a42),
@@ -94,6 +99,8 @@ const LA_PH_PAINT = { bookred: 0x94382c, bookblue: 0x43608c, bookgreen: 0x4a7150
 // (thin floors and rugs throw none: 2 cm thick, their own undersides lay as ripples on them in the sun; the slab under them does)
 // One node of the model as a group (LA-local, y from the main floor), its texture laid out at real size
 const LA_PH_NO_SHADOW = /^(oak|paving|rug|rugleaf|glass|acrylic|water|lava|net|downlight|padlight|gravel|sedum|soil|padred|padwhite|padyellow)$/;
+// (indoors only what is big enough to be seen in the sun's patches throws one, and no door leaf: each is a drawing of its own in the shadows, 48 of them made the pool's frame a sixth longer at night)
+const LA_PH_ROOM_SHADOW = /^(plaster|walnut|linen|cognac|piano|tread)$/, LA_PH_IN = new Set(['salon', 'stair', 'library']);
 function laPhNode(W, parent, name, off = null) {
       const mats = laPhMaterials(W), g = new THREE.Group(), U = LA_U, o0 = off || { x: 0, z: 0 }, painted = { paint: [], books: [] }; g.name = 'la-ph-' + name;
       const at = new THREE.Matrix4().set(U, 0, 0, LA_PH_AT.x - o0.x, 0, U, 0, 0, 0, 0, U, LA_PH_AT.z - o0.z, 0, 0, 0, 1), m = new THREE.Matrix4();
@@ -103,7 +110,7 @@ function laPhNode(W, parent, name, off = null) {
         const n = geo.attributes.normal; for (let i = 0; i < n.count; i++) { const l = Math.hypot(n.getX(i), n.getY(i), n.getZ(i)) || 1; n.setXYZ(i, n.getX(i) / l, n.getY(i) / l, n.getZ(i) / l); }
         if (mat.userData.laTile) laTileUVs(geo, geo.attributes.position, geo.attributes.normal, mat.userData.laTile);
         if (mat === mats.paint) { const all = painted[/^book/.test(q.what) ? 'books' : 'paint']; const c = new THREE.Color(LA_PH_PAINT[q.what]).convertSRGBToLinear(), a = new Float32Array(n.count * 3); for (let i = 0; i < n.count; i++) c.toArray(a, i * 3); geo.setAttribute('color', new THREE.BufferAttribute(a, 3)); all.push(geo); continue; }
-        const o = new THREE.Mesh(geo, mat); o.name = g.name + '-' + q.what; o.castShadow = !LA_PH_NO_SHADOW.test(q.what); o.receiveShadow = true;
+        const o = new THREE.Mesh(geo, mat); o.name = g.name + '-' + q.what; o.castShadow = LA_PH_IN.has(name) ? LA_PH_ROOM_SHADOW.test(q.what) : !LA_PH_NO_SHADOW.test(q.what) && !/^door_/.test(name); o.receiveShadow = true;
         g.add(o);
       }
       // (paintings, keys and the like, each one even colour: one drawing; the books another)
@@ -183,6 +190,9 @@ const LA_PH_OUT = {
   door: [[1.4, 12.4], [1.4, 8.2], [-1.0, 8.2]], pool: [[-1.2, 8.9], [-4.0, 8.9], [-4.0, 3.98]], lane: -7.5, north: 6.4,
   steps: [[-5.2, 3.98, -0.25], [-5.95, 4.2, -0.25], [-5.95, 4.66, -0.516], [-5.95, 4.98, -0.782], [-5.95, 5.3, -1.048], [-5.95, 5.62, -1.314], [-5.95, 6.1, -1.58]],   // (down the broad steps, the rail on his left)
    south: 14.8, water: -0.07, floor: -1.58,
+  // the rail he holds on the steps (tools/blender/penthouse/shell.py rod); the spa: along the deck, over its rim, down its three steps, onto its bench
+  rail: [[-4.49, 0.92, 4.42], [-5.45, 0.70, 4.42], [-5.6, 0.62, 4.6], [-5.6, -0.44, 5.88]],
+  spa: { way: [[-4.05, 8.9], [-4.05, 17.25]], steps: [[-4.75, 17.25, 0.05], [-5.05, 17.25, -0.25], [-5.35, 17.25, -0.48], [-5.65, 17.25, -0.71], [-6.15, 17.4, -0.93], [-6.2, 17.75, -0.93]], seat: [-6.2, 18.38], y: -0.5, rail: [[-4.49, 0.92, 16.6], [-5.75, 0.24, 16.6]] },
   lounger: { by: [-2.5, 8.42], seat: [-2.43, 7.5], y: 0.385 },
   fire: { way: [[1.5, 20.4], [5.55, 21.15], [5.55, 22.6], [0.2, 22.6]], steps: [[0.2, 23.2, -0.15], [0.2, 23.6, -0.3], [0.2, 24.0, -0.45], [1.5, 24.35, -0.45], [1.5, 25.0, -0.45]], seat: [2.2, 25.0], y: 0 }
 };
@@ -194,6 +204,18 @@ function laPhOutdoorsPlan() {
       if (typeof rainShown !== 'undefined' && rainShown > 0.05) return null;
       if (h >= 17 || h < 7 || (typeof skyDarkness === 'function' && skyDarkness() > 0.35)) return 'fire';   // (dark: he lay by the pool under the stars at a quarter past seven)
       return typeof canSwim === 'function' && canSwim() ? 'swim' : 'lounger';
+    }
+// His hand on a rail (points in the P-frame, metres) as he goes along it, on whichever side of him it is: it slides with him, and lets go where the rail is out of his reach
+function laPhRail(ph, rail) {
+      const Q = rail.map(q => { const p = laPhP(ph, q[0], q[2], q[1]); return new THREE.Vector3(p.x + LA_ORIGIN.x, p.y, p.z + LA_ORIGIN.z); }), at = new THREE.Vector3(), best = new THREE.Vector3(), c = new THREE.Vector3(), L = new THREE.Line3(), out = { l: null, r: null };
+      const hand = () => {
+        const g = keloGroup.position, y = keloGroup.rotation.y, s = Math.sin(y), k = Math.cos(y); at.set(g.x + s * 0.3, g.y + 1.35, g.z + k * 0.3); let d = 9;
+        for (let i = 1; i < Q.length; i++) { L.set(Q[i - 1], Q[i]).closestPointToPoint(at, true, c); const e = c.distanceTo(at); if (e < d) { d = e; best.copy(c); } }
+        const across = (best.x - g.x) * k - (best.z - g.z) * s; out.l = out.r = null; if (d < 1.05) out[across > 0 ? 'r' : 'l'] = best;   // (js/kelo-ik.js keloReachSides)
+        return out;
+      };
+      setKeloReach(hand, 10 * 60000, { held: true }); keloReach.walk = true;
+      return () => { clearKeloReach(hand); keloReach.walk = false; };
     }
 async function laPhOutside(W, ph) {
       const what = laPhOutdoorsPlan(), O = LA_PH_OUT, P = (q, y) => laPhP(ph, q[0], q[1], q[2] || y || 0), go = (list, v = 1.2) => laWalkLocal(list, v); if (!what) return;
@@ -219,12 +241,22 @@ async function laPhOutside(W, ph) {
         state.moodTitle = 'Swimming in his pool'; state.speechBubble = 'The pool stands out over the plaza. Nothing under it but air!';
         const w = O.steps.map(q => P(q)), t0 = Date.now(), at = (x, q) => laPhP(ph, x, q, O.floor);
         indoorTrip.pool = ph.g.position.y + laM(O.water);
+        let off = laPhRail(ph, O.rail);
         try {
-          await go([...w, at(O.lane, O.north + 0.3)], 0.9);
+          await go(w, 0.9); off(); await go([at(O.lane, O.north + 0.3)], 0.9);
           for (let i = 0, far = false; i < 40 && laJobLeft('la.penthouse.swim', t0) > 14000 && !laCalledHome(); i++) { far = !far; await go([at(O.lane - (far ? 0 : 0.8), far ? O.south : O.north)], 1.3); state.speechBubble = ''; }
-          await go([at(-6.4, O.north), ...w.slice().reverse(), P(O.pool[2])], 0.9);
-        } finally { indoorTrip.pool = null; }
-        await go([P(O.pool[1]), P(O.pool[0])]);
+          await go([at(-6.4, O.north), w[w.length - 1]], 0.9); off = laPhRail(ph, O.rail); await go([...w.slice().reverse(), P(O.pool[2])], 0.9);
+        } finally { off(); indoorTrip.pool = null; }
+        // from the pool into the warm spa beside it for a little while
+        const B = O.spa, bw = B.way.map(q => P(q)), bs = B.steps.map(q => P(q));
+        await go([P(O.pool[1]), ...bw]);
+        off = laPhRail(ph, B.rail); state.moodTitle = 'Warming up in his spa';
+        try {
+          await go(bs, 0.8); off(); laFace(laPhYaw(0, -1));
+          await laSitFor(laPhP(ph, B.seat[0], B.seat[1], B.y), 20000);
+          off = laPhRail(ph, B.rail); await go(bs.slice().reverse(), 0.8);
+        } finally { off(); }
+        await go([...bw.slice().reverse(), P(O.pool[0])]);
       }
       const L = O.lounger;
       await go([P(L.by)]); laFace(laPhYaw(-1, 0));

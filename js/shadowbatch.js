@@ -157,7 +157,7 @@ const shadowBatchMaterials = {};
 // caught by the check on its first draw.
 function shadowBatchBuild(c, now) { for (const step of shadowBatchSteps(c, now)) if (step === true) break; }   // (all at once)
 function shadowBatchWork() {
-      if (typeof frameFull === 'function' && frameFull('shadows')) return;   // (joining can wait for a frame with room, js/scene.js: with the others in the first seconds it made 30 to 45 ms)
+      if (typeof frameJoinWaits === 'function' && frameJoinWaits('shadows')) return;   // (joining can wait for a frame with room, js/scene.js: with the others in the first seconds it made 30 to 45 ms)
       const S = shadowBatch, until = performance.now() + SHADOW_BATCH.SLICE_MS, t0 = performance.now();
       while (S.job) {
         const step = S.job.next();

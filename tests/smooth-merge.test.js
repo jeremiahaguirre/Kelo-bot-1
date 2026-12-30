@@ -96,3 +96,9 @@ for (const way of ['at once', 'a piece at a time']) it('joined ' + way + ': the 
     assert.deepEqual([...new Set(y.log)].sort(), [...new Set(x.log)].sort(), 'the same shapes let go of'); assert.ok(!y.log.includes(2), 'one still drawn outside stays');
   }
 });
+it('joining waits for room only in the first seconds; after them it gets on in every frame', () => {
+  const s = fs.readFileSync(path.join(__dirname, '../js/scene.js'), 'utf8'), i = s.indexOf('const FRAME_JOIN_MS'), c = vm.createContext({ performance: { now: () => c.now }, frameFull: () => true, now: 5000 });
+  vm.runInContext(s.slice(i, s.indexOf('function animateDiorama()', i)), c); const ask = t => { c.now = t; return vm.runInContext("frameJoinWaits('chunks')", c); };
+  assert.equal(ask(5000), true); assert.equal(ask(30000), true); assert.equal(ask(51000), false);
+  for (const f of ['chunks', 'picturebatch', 'shadowbatch']) assert.doesNotMatch(fs.readFileSync(path.join(__dirname, '../js/' + f + '.js'), 'utf8'), /frameFull\(/);
+});

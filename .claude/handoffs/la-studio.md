@@ -1,15 +1,34 @@
-# fix/la-studio (LA studio #2; go on as LA studio #3), from fix/la-days 4548f5ad. No pull request, no AI lines
+# fix/la-studio (LA studio #4; go on as LA studio #5), from fix/la-days 4548f5ad. No pull request, no AI lines
 | point | state |
 |---|---|
-| train, hall, kitchen, crew | done before; look approved |
-| seven Stage 2 sets | done by LA studio #3: set_diner, set_forest, set_noir, set_roxy, set_starship, set_vault, set_indie_star; sheets la-studio/sheet-sets-1.jpg and -2.jpg |
-| Museum films | all eleven open and play to the end (clips.js); the eight of Stage 2 show the new set and what he does with it. No voices, only subtitles |
-| next: backlot jobs (coffee house, saloon, picture palace) | not begun; their films still stand in bare rooms (laStageSet cafe_extra, saloon, boulevard_heist) |
-| then costume and make-up, casting; then BUG-730 in js/lastudiolot.js | not begun |
-Small points still open: hard hats and orange vests on the crew, boom man's forearms, torn curtain edge, lighter squares on the lining, white specks in the air; thin gold lines (joints of the flats) on the vault's green wall. OPEN: at the vault's wheel (twist1) his palms stop 8 and 13 cm short.
-Measured by LA studio #3: palms to their places 1.5 to 5 cm at helm, ship's pad and vault pad, things he takes 1.5 to 3.3 cm while he works; all seven shoots to the wrap (3 takes, wage right, film in the Museum, nothing left, 0 errors); a frame in the take on High, everything on against nothing: forest or vault 7.4 against 8.7 and 7.2 against 8.2 ms; affected tests 31 of 31 files, both builds, smoke 174 models 0 errors. NOT measured: Low in pictures, night, a real graphics card, an old save on this build, a click on the poster itself (the films were opened by laClipOpen). The unit tests do not catch a wrong clock in laSetHands (NaN): acts.js does.
+| train, hall, kitchen, crew, seven Stage 2 sets | done by LA studio #2, #3 |
+| three backlot sets (coffee house, western street, picture palace) | done by #4: set_coffee, set_saloon, set_palace.py; sheet la-studio/sheet-backlot.jpg |
+| Museum | a click on a poster plays its film (js/viewer.js museumFilmAt, museumPlayFilm); closed from the viewer, the viewer is there again |
+| casting offices, costume and make-up | furnished: set_rooms.py -> room-casting, room-costume.glb |
+| vault's wheel, gold lines, hard hats, vests | done |
+| next: BUG-730 in js/lastudiolot.js | not begun: Stage 1 and 3, scenic shop, prop storage, camera and grip, gatehouses, the five other fronts (HOTEL, GENERAL STORE, BANK, POST OFFICE, BAKERY), the lot |
+Small points still open: boom man's forearms, torn curtain edge, lighter squares on the lining, white specks in the air (they also fly outside at night); the slate's board in the crew's hands on the backlot is as on Stage 2, not looked at close.
 
-## What was measured
+## Measured by LA studio #4
+| what | result |
+|---|---|
+| palms to what he holds, backlot | cup, glass, watch, keys, can, pencil 1.5 to 1.6 cm; coffee pot 2.2, milk jug 2.5; wrench at the coach's wheel 7.0 with the shorter wrench (made 6 cm longer since, NOT measured again); vault wheel 1.5 and 6.4 (was 8 and 13) |
+| whole shoots | Midnight on Sunset to the wrap: 3 takes, 620 of 620, film, nothing left; Dust and Daylight seen to the payment line (450), the check's last line missing; Coffee House Crowd seen into take 3 only |
+| Museum, real mouse and finger (museum.cjs) | posters 1 to 6 by mouse and finger, 7 and 8 (right wall) by finger after the cure; films of the floor below from the viewer on phone size: vault, palace. NOT seen by a click: Okanagan Horizon; 7 and 8 by mouse. Three films without replay data (older save) play |
+| his day in the rooms (jobday.js) | audition walked from the notice to the audition room, the run was cut before the reading; costume and blush on, wiped off begun; 0 page errors |
+| live's save (origin/main) | loads, money right, a shoot on Stage 2 pays 260, 0 page errors |
+| night and Low in pictures | night: all three fronts; Low: the coffee house only |
+| both builds, smoke | 174 models, 0 errors |
+NOT done: frame time with the fronts and rooms (perf-in.cjs), the rooms by night and on Low, a real graphics card, the walk from the station with the fronts changing (rule: fetched within 420 u, put in beyond 150 u or outside the picture).
+
+## The street and the rooms (js/lastudiolot.js)
+- LA_SETS entries with out: true stand in laStreetStage's frame, 17.5 u before the wall, with the same three marks as Stage 2: hand, via, block, the Museum clip and the test need nothing else. fill: the film lamp beside the sun. New: pour.crank (a wrench on a wheel), moves.blink (the marquee).
+- laShootBacklot: crew are people of the crowd while they are there (P.out), operator, boom man and slate with their hands on it.
+- Rooms: W.studio.rooms; plain pieces stay till the model comes. Their meshes are keloStandIn: the follow view would fade a whole room for one chair.
+- What he raises must be before his chest (y about 1.0 to 1.1, 0.45 in front of him): higher it goes behind his head.
+- Scripts: actsout.js (each line, close), shootout.js (whole shoot), sheetout.js (sheet, OLD = true on an older site), lot.js (views, ALL = 1), rooms.js, jobday.js, museum.cjs. A new LA file goes into js/laloader.js AND scripts/build-lib.mjs.
+
+## What was measured by #2
 | what | result |
 |---|---|
 | JS of a frame in the take, everything on against nothing on, one page in turns (perf-in.cjs) | High 10.04 against 11.84 ms (-15.8 %), Low 9.01 against 11.00 (-15.6 %); draws 286 against 334, 223 against 266 |

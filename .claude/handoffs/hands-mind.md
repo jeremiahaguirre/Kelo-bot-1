@@ -1,3 +1,62 @@
+# Hands and mind #8 (2026-12-30), on fix/hands-mind7 (from #7's a024d97, trial/update4c 3413172 joined). READ FIRST; NOT READY: 26 cards still not seen
+
+## Cured
+| what | was | now |
+|---|---|---|
+| Picking the green beans, the squash (js/farm2year.js farmPickBed) | stood at the bed's end, arms hanging, 531 s | a crate from the packing shed beside him, on his knee, one hand at the plant, the other to the crate, which fills: seen with beans, squash NOT played |
+| Sitting on a seat he made (js/shopmaker.js) | the bench out of his hands stayed for good beside the one he sat on, his feet in it | one bench, set down, taken up again: seen |
+| The same fault, `placed: true` (no function) (js/maintenance.js) | parts parcel and tow chain left lying for good | parcel tidied when he is away, chain gone as the hooked one is drawn: NOT played |
+| Frame weld in the garage, truck and bicycle (js/garage.js garageMig*, js/bikestand.js) | sparks off his bare fist | the studio's MIG gun off the cart, 1 cm from his palm, its lead, back on the cart: played; in the pictures the gun itself is mostly behind his hand |
+| Last bites of crepe, cone, corn dog (js/bites.js eatOutTip, biteOff) | 10 to 27 cm from his mouth | nearest in each bite 1.5 to 6 cm. His fist was sent by where the food was drawn a frame before |
+| Filling in an old hole (js/mining.js) | without a shovel the auger of his fist turned | takes the shovel as he begins: seen (the missing shovel came from my scene, not from a game) |
+| Concrete: "Setting the forms" while he digs (js/plants.js) | card said forms | "Digging out for the forms" |
+
+## Looked at, right
+Train ticket (0 to 3 cm from both palms, then into his pack), trying on the tee (both hands on it), survey kit on its tripod, watering, hay fork, layer mash, gate hinge, jackhammer, playing with the cat, post driver in the orchard, spreading concrete. The can of diesel: measured only.
+
+## Cards still not seen (26)
+- agent.js: Welding a stand-in for the ${thing}
+- assembly.js: Writing the bill of materials
+- assembly.js: Welding: 
+- coderequests.js: Writing to the person who codes his world
+- cratepad.js: Unpacking the crate of ${c.what}
+- earthworks.js: Digging the side ditch
+- electronics.js: Writing the firmware
+- electronics.js: Scraping the enclosure off the bed
+- electronics.js: Screwing the lid shut
+- emptypallets.js: Making room in parking bay 1
+- farm.js: Digging the drainage ditches
+- farm2year.js: Feeding the cows
+- farm2year.js: Washing and packing
+- farmpack.js: Washing the harvest
+- heavygoods.js: Making room at the Post Office
+- lastudio.js: Sticking on a star
+- orders.js: Packing: ${short}
+- projects.js: Sawing logs into rough boards
+- projects.js: Sawing the pieces to length
+- quarry.js: Drilling and blasting
+- shopmaker.js: Wiping it dry
+- shopmaker.js: Making ${o.dish} for ${o.for}
+- trips.js: Digging with the excavator
+- woodshop.js: Making ${wsWhat(pr.name)} in the woodshop
+- workshop.js: Welding: ${title}
+- workshopnorth.js: Grinding out the frame crack
+Played but the card never came up: do:buildProject and project:bench (saws in the woodshop instead), do:cookFoodOrder ("no order"), trip:excavator ("cannot"), la:studio:star ("not there": give him the star's shop first), road:new (waits for the survey kit), farm2:harvest potato (PAGE error in prepare: "reading 'position'", not looked into), machine to the end:pcbmill. Their results were read by title only: 'Feeding the cows' was played (xk:cows from the mixer) and farmland:drain too (he walked, empty hands; no picture), look at those first.
+Scenes: scenes/cards.xj.js (XJ=), scenes/bites.xj.js. Pages need state.isPracticing = true, or he tidies his tool away.
+
+## OPEN
+- Corn dog, late bites: 7 cm in one picture, his fist before his eye.
+- The gun drawn on the hall welder's cart is one mesh with the cart: it stays there while he holds one. Needs a node of its own (tools/blender/workshop/machines/hall.py hallmig).
+- He welds in the garage without gloves: no welding gloves in that hall.
+- xk:can of diesel gave false after 58 s and the can stayed 34 s in his hands with no step (called alone, may be the scene).
+- The T-shirt with hanging arms was not seen. Orchard: the trees themselves (only the trellis was played).
+
+## Gates
+Affected tests against 3413172: see the report. build:site, build:web good, smoke 174 models, 0 page errors, 0 missing files (before the last two-line change in js/shopmaker.js). NOT run: a save from live, frame times, full npm test.
+Sheet: sheet-10.jpg (four changes, before beside now).
+
+---
+
 # Hands and mind #7 (2026-12-30), on fix/hands-mind6 (from #6's 0fce8aa). READ FIRST; #6's to #1's handoffs follow below
 
 ## 1. The check proves itself now, and what it found

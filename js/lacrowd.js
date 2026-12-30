@@ -198,7 +198,7 @@ function laBuildCrowd(W) {
         // somebody at every hatch: the pier's stands, the food stalls, the park's trucks ({ x, y, z, yaw, k: who })
         (W.servers || []).forEach(s => {
           const p = laMakePerson(s.k, 0.95); if (!p) return;
-          p.root.position.set(s.x, s.y, s.z); p.root.rotation.y = s.yaw; p.idleOnly = p.fixed = p.server = true; p.near = s.near || 55; p.root.traverse(o => { if (!o.isMesh) return; o.castShadow = false; if (!s.lamp || !o.isSkinnedMesh) return;
+          p.root.position.set(s.x, s.y, s.z); p.root.rotation.y = s.yaw; p.idleOnly = p.fixed = p.server = true; p.near = s.near || 55; if (s.shell) { p.shell = s.shell; const q = laShopToLocalInv(s.shell.of, s); p.inX = q.x; p.inZ = q.z; } p.root.traverse(o => { if (!o.isMesh) return; o.castShadow = false; if (!s.lamp || !o.isSkinnedMesh) return;
             // (lit by the lamp over the hatch after dark, in a paint of their own: js/lacoast.js laHatchLight)
             if (!o.userData.laOwnMaterial) { const m = o.material.clone(); m.defines = Object.assign({}, o.material.defines); m.onBeforeCompile = o.material.onBeforeCompile; m.customProgramCacheKey = o.material.customProgramCacheKey; o.material = m; o.userData.laOwnMaterial = true; }
             laHatchLight(W, o.material, [s.lamp], s.lampOn, s.lampDay); });   // (under a roof, and small behind a hatch from far off)
@@ -211,13 +211,22 @@ function laBuildCrowd(W) {
     }
 
 // Somebody behind the counter of every shop he walks into (he paid at empty counters): straight across it from where he pays, where there is room to
-// stand. In the scene only while the lens is by that shop
-const LA_SELLERS = { sunsetThreads: 2, brightByte: 7, casaLuz: 9, starLane: 0, motors: 3, pacificSurf: 6, beachGear: 10, bikeRental: 5, iceCream: 1 }, LA_SELLER_NEAR = 34;   // (who in LA_PEOPLE_MODELS)
+// stand. In the scene only while the lens can see them: from inside, or from the street in a line that comes in by the shop's front (laSellerSeen), so
+// they are there before he is, and cost nothing where a wall hides them
+const LA_SELLERS = { sunsetThreads: 2, brightByte: 7, casaLuz: 9, starLane: 0, motors: 3, pacificSurf: 6, beachGear: 10, bikeRental: 5, iceCream: 1 };   // (who in LA_PEOPLE_MODELS)
 function laSellers(W) {
       for (const id in LA_SELLERS) {
         const s = W.shops && W.shops[id], at = s && laSellerAt(s);
-        if (at) (W.servers = W.servers || []).push({ ...at, k: LA_SELLERS[id], near: LA_SELLER_NEAR, shop: id, ...(s.window ? { lamp: { g: s.g, a: [s.window.x - 2.5, 4.7, -2.2], b: [s.window.x + 2.5, 4.7, -2.2] }, lampOn: 1.8, lampDay: 1.4 } : {}) });   // (behind a window he is seen from the bright street: the lamps in the ceiling over him)
+        if (at) (W.servers = W.servers || []).push({ ...at, k: LA_SELLERS[id], shop: id, shell: laSellerShell(W, s), ...(s.window ? { lamp: { g: s.g, a: [s.window.x - 2.5, 4.7, -2.2], b: [s.window.x + 2.5, 4.7, -2.2] }, lampOn: 1.8, lampDay: 1.4 } : {}) });   // (behind a window he is seen from the bright street: the lamps in the ceiling over him)
       }
+    }
+// (a shop of three walls and a glass front, js/lashops.js laShopShell; none for Pacific Motors, glass on more sides)
+function laSellerShell(W, s) { const r = (W.roofs || []).find(q => q.shellH && q.group === s.g); return r ? { of: s, half: r.Wd / 2, D: r.D, roof: r.roof, gx: s.g.position.x, gz: s.g.position.z, c: Math.cos(s.g.rotation.y), s: Math.sin(s.g.rotation.y) } : null; }
+function laSellerSeen(p, x, z) {
+      const S = p.shell; if (S.roof && !S.roof.visible) return true;   // (his roof is off: seen from above)
+      const dx = x - S.gx, dz = z - S.gz, lx = dx * S.c - dz * S.s, lz = dx * S.s + dz * S.c;   // (the lens in the shop's own frame, js/lashops.js laShopToLocalInv)
+      if (lz <= 0.5) return lz > -S.D - 0.5 && Math.abs(lx) < S.half + 0.5;
+      return Math.abs(lx + (p.inX - lx) * lz / (lz - p.inZ)) < S.half + 1;   // (where the line from the lens to them comes through the front; 1 u more, so that they are there first)
     }
 function laSellerAt(s) {
       const c = s.counter || s.window; if (!c || typeof solidStill !== 'function' || window.KELO_SOLID_OFF) return null;
@@ -389,7 +398,7 @@ function laCrowdTick(W, dt) {
           p.root.rotation.y = p.yaw;
         }
         const far = Math.hypot(p.root.position.x - cx, p.root.position.z - cz);
-        p.root.visible = far < (p.server ? p.near : 240);
+        p.root.visible = far < (p.server ? p.near : 240) && (!p.shell || laSellerSeen(p, cx, cz));
         // (one behind a hatch too far off to see is out of the scene: hidden, his skeleton was still worked out every frame)
         if (p.server) { if (!p.root.visible) { if (p.root.parent) p.root.parent.remove(p.root); } else if (!p.root.parent) W.group.add(p.root); }
         const off = p.root.visible && laCrowdOff(p), back = p.off && !off; p.off = off;

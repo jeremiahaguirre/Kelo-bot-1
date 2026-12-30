@@ -581,7 +581,6 @@ const MAN_TOWN_LOOK = 12;        // units ahead: a turn is planned
 const MAN_TOWN_STOP = 1.2;       // and this far from it, over what it takes to stop, it stops
 const MAN_TOWN_BACK = 5;         // units backed up before the next plan
 const MAN_TOWN_TRIES = 4;
-const MAN_TOWN_MS = 2.5;   // (of a frame, for the ground of a turn at the town's edge)
 const manTown = { ride: null, tries: 0, at: null, plan: null, back: null, frame: null, near: Infinity };
 // How far the body reaches into the town at a pose (0: not at all)
 function manTownDepth(x, z, h, me, fp) {
@@ -650,21 +649,14 @@ function manTownGuard(p, heading, speed, me) {
       if (typeof TOWN_NO_VEHICLES === 'undefined') return null;
       const K = manTown, T = TOWN_NO_VEHICLES, r = me.len + MAN_TOWN_LOOK;
       if (me.tracked || me.artic || me.len < MAN_CORNER_LEN || manState.traj || !currentPath.length || typeof rigGround !== 'function') return null;
-      if (p.x < T.minX - r || p.x > T.maxX + r || p.z < T.minZ - r || p.z > T.maxZ + r) { K.back = null; K.tries = 0; K.job = null; K.stand = false; return null; }
+      if (p.x < T.minX - r || p.x > T.maxX + r || p.z < T.minZ - r || p.z > T.maxZ + r) { K.back = null; K.tries = 0; return null; }
       if (typeof maintTow !== 'undefined' && maintTow && maintTow.following && maintTow.tow && maintTow.tow.id === state.riding) return null;
-      if (K.ride !== state.riding || (K.at && Math.hypot(p.x - K.at.x, p.z - K.at.z) > 25)) Object.assign(K, { ride: state.riding, tries: 0, at: null, plan: null, back: null, frame: null, near: Infinity, job: null, stand: false });
+      if (K.ride !== state.riding || (K.at && Math.hypot(p.x - K.at.x, p.z - K.at.z) > 25)) Object.assign(K, { ride: state.riding, tries: 0, at: null, plan: null, back: null, frame: null, near: Infinity });
       const pose = { x: p.x, z: p.z, h: heading }, still = { rev: false, rateCap: 0, creep: 0, hold: true };
-      // (the ground for it is laid out MAN_TOWN_MS a frame: 40 ms of one frame in one go. Null: not all of it yet. Meanwhile it drives on, or stands where it has to)
-      const now = performance.now(), step = typeof keloSim !== 'undefined' ? keloSim.lastT : null, far = () => manAlong(p, currentPath, 34) || Object.assign({ h: heading }, currentPath[currentPath.length - 1]);
-      const ground = (why, goal) => {
-        let J = K.job; if (!J || J.why !== why || now - J.last > 1000 || Math.hypot(p.x - J.x, p.z - J.z) > 4) { const slice = { until: 0 }; J = K.job = { why, x: p.x, z: p.z, slice, step: null, last: now, steps: rigGroundSteps(me, pose, goal(), [], RIG_FINE, slice) }; }
-        if (step !== null && J.step === step) return null;
-        J.step = step; J.last = now; J.slice.until = step === null ? Infinity : now + MAN_TOWN_MS;
-        const r = J.steps.next(); if (!r.done) return null; K.job = null; return r.value;
-      };
-      const plan = solid => {
+      const plan = () => {
         K.at = K.at || { x: p.x, z: p.z }; K.plan = { x: p.x, z: p.z };
-        const aims = [], others = drvOtherVehicles(me), wide = rigClear(me, solid, others, RIG_PAD), bare = rigClear(me, solid, others);
+        const aims = [], others = drvOtherVehicles(me), far = manAlong(p, currentPath, 34) || Object.assign({ h: heading }, currentPath[currentPath.length - 1]);
+        const solid = rigGround(me, pose, far, [], RIG_FINE), wide = rigClear(me, solid, others, RIG_PAD), bare = rigClear(me, solid, others);
         for (const clear of [wide, bare]) for (const side of [0, 0.8, -0.8]) for (let d = 10; d <= 34; d += 4) {
           const q = manAlong(p, currentPath, d);
           if (!q || aims.length >= 6) continue;
@@ -684,24 +676,20 @@ function manTownGuard(p, heading, speed, me) {
         const gone = Math.hypot(p.x - K.back.x, p.z - K.back.z);
         if (gone < K.back.room && rigClear(me, () => false, drvOtherVehicles(me))({ x: p.x - Math.sin(heading), z: p.z - Math.cos(heading), h: heading })) return { rev: true, rateCap: 0.01, creep: 0.8, hold: false };
         if (speed > 0.05) return Object.assign(still, { rev: true });
-        K.back = null; K.near = Infinity; K.stand = true;
-      }
-      if (K.stand) {
-        const solid = ground('stand', far); if (!solid) return still;
-        K.stand = false; if (!plan(solid)) shunt();
+        K.back = null; K.near = Infinity;
+        if (!plan()) shunt();
         return still;
       }
       // (looked at once a frame, however many steps the frame owes)
       const frame = typeof keloSim !== 'undefined' ? keloSim.lastT : null;
       if (frame === null || frame !== K.frame) { K.frame = frame; K.near = manTownAhead(p, heading, me, currentPath, MAN_TOWN_LOOK); }
       if (K.near === Infinity) return null;
-      let laying = false;
-      if (!K.plan || Math.hypot(p.x - K.plan.x, p.z - K.plan.z) > 3) { const solid = ground('on', far); if (!solid) laying = true; else if (plan(solid)) return still; }
+      if (!K.plan || Math.hypot(p.x - K.plan.x, p.z - K.plan.z) > 3) { if (plan()) return still; }
       if (K.near > MAN_TOWN_STOP + speed * speed / 10 + speed / 5) return null;   // (js/motion.js: 5 u/s2, easing out)
-      if (speed > 0.05 || laying) return still;
+      if (speed > 0.05) return still;
       // (stopped at the edge: never on into the town. With every plan tried it stands there, and the walk's own watch gives up)
       if (K.tries >= MAN_TOWN_TRIES) return Object.assign(still, { over: true });
-      const solid = ground('back', () => pose); if (!solid) return still;
+      const solid = rigGround(me, pose, pose, [], RIG_FINE);
       K.tries++;
       const room = manBackRoom(p, heading, me, MAN_TOWN_BACK, solid);
       if (room < 1) { drvNote('town-no-way-back', { tries: K.tries }); shunt(); return still; }

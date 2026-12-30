@@ -142,8 +142,9 @@ function laLotLight(W) {
         o.children.forEach(walk);
       };
       roots.forEach(walk);
+      const M = laMaterials(), big = new Set([M.stucco, M.concrete, M.concreteDark, M.steel]);   // (of what the whole town uses, only what is wall here: every copy is a drawing more)
       for (const o of list) {
-        const src = o.material; if (laBounced.has(src)) continue;
+        const src = o.material; if (laBounced.has(src) || (mine.get(src) !== uses.get(src) && !big.has(src))) continue;
         if (mine.get(src) === uses.get(src)) { laBounceLit(src); continue; }
         if (!copies.has(src)) {
           const own = src.userData; src.userData = {}; const c = src.clone(); src.userData = own; c.userData = { ...own }; c.onBeforeCompile = src.onBeforeCompile; if (Object.prototype.hasOwnProperty.call(src, 'customProgramCacheKey')) c.customProgramCacheKey = src.customProgramCacheKey;
@@ -164,7 +165,8 @@ function laFaceMats(W) {
       const pane = own(laPolNightMat(W, { color: 0x1b2226, emissive: 0xffab45, on: 0.12, day: 0, roughness: 0.12 })); pane.transparent = true; pane.opacity = 0.34; pane.depthWrite = false;
       const wash = own(new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false }));
       if (typeof matchRendererEncoding === 'function') matchRendererEncoding(wash);
-      return (W.faceMats = { wall, window: pane, night: own(laPolNightMat(W, { color: 0xf3ead6, emissive: 0xffc06a, on: 0.95, day: 0.05 })), wash: night({ mat: wash, prop: 'opacity', on: 0.55, day: 0 }) });
+      const satin = laBounceLit(own(new THREE.MeshStandardMaterial({ color: 0xffffff, vertexColors: true, roughness: 0.42 }))); if (typeof matchRendererEncoding === 'function') matchRendererEncoding(satin);   // (one paint for every front, truck, lamp and case)
+      return (W.faceMats = { wall, satin, window: pane, night: own(laPolNightMat(W, { color: 0xf3ead6, emissive: 0xffc06a, on: 0.95, day: 0.05 })), wash: night({ mat: wash, prop: 'opacity', on: 0.55, day: 0 }) });
     }
 // What a drawn picture takes off the paint, each colour for itself (linear light): out = one over it
 function laFaceMean(tex, out) {
@@ -211,8 +213,8 @@ function laFaceIn(W, F) {
       mats.forEach(m => { if (!m.transparent) laBounceLit(m); });
       const far = [...mats.values()].filter(m => m.isMeshBasicMaterial && m !== W.faceMats.wash);
       if (far.length) { laPaintedLight(W, far, 0.8, 1.05, 1); }
-      // (no shadow of their own: a stage's pipes and lamps lie on a wall that looks north, its gable fields stand under the roof's edge)
-      if (/front\d/.test(F.file)) for (const q of [front, top]) q.traverse(o => { if (o.isMesh && /^(Front_satin|Roof_wall)$/.test(o.name)) o.castShadow = false; });
+      // (no shadow of their own: fronts, pipes and bars lie on a wall that throws one, a stage's gable fields stand under the roof's edge)
+      const flat = /front\d/.test(F.file) ? /^(Front_|Roof_wall$)/ : /_satin$/; for (const q of [front, top]) q.traverse(o => { if (o.isMesh && flat.test(o.name)) o.castShadow = false; });
       front.name = 'la-front-' + F.file.replace(/^lot-|\.glb$/g, ''); F.shop.g.add(front); (roof ? roof.roof : F.shop.g).add(top); laOnLayers(front); laOnLayers(top);
       for (const p of F.plain) { p.removeFromParent(); laDisposeObject(p); } F.plain = [];
       F.set = front;

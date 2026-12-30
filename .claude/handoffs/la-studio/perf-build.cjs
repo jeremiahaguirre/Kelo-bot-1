@@ -1,6 +1,6 @@
-// Two builds against each other at the studio, all models in: node perf-build.cjs <site A> <site B> <level> <rounds>. Both pages are open, only one runs at a time (the other's
+// Two builds against each other at the studio, all models in: node perf-build.cjs <site A> <site B> <level> <rounds> <places>. Both pages are open, only one runs at a time (the other's
 // frames are held), blocks of 28 frames in turns, one place after the other, the order turned round every round. JS ms of a frame, draw calls and triangles handed over; GL counted, not drawn
-const path = require('path'), { serve, boot } = require('../../../scripts/perf-lib.cjs'), [A, B, LEVEL = 'high', ROUNDS = '16'] = process.argv.slice(2);
+const path = require('path'), { serve, boot } = require('../../../scripts/perf-lib.cjs'), [A, B, LEVEL = 'high', ROUNDS = '16', ONLY = ''] = process.argv.slice(2);   // (ONLY: places, joined by a comma)
 const P = { lotNoon: [[-9, 6.5, -11], [-40, 7.5, 60], [-14, 0]], street: [[-30, 6, 48], [-8, 4, 18], [-14.5, 34]], stage: [[-20, 3, 62], [-46, 7, 90], [-20, 64]], casting: [[-60, 3.5, 42], [-80, 7, 18], [-60, 34]] };
 const open = async site => {
   const srv = await serve(path.resolve(site)), p = await boot(srv, { level: LEVEL, nodraw: true, seed: 7, settle: 500, width: 960, height: 540 });
@@ -23,7 +23,7 @@ const open = async site => {
 };
 (async () => {
   const t0 = Date.now(), say = q => console.error(((Date.now() - t0) / 1000).toFixed(0) + ' s', q); const [a, b] = await Promise.all([open(A), open(B)]), R = {}; for (const k in P) R[k] = []; say('open');
-  for (const k in P) { for (let w = 0; w < 6; w++) await Promise.all([a, b].map(p => p.page.evaluate(k => __block(k), k)));   // (what comes and goes with a new place is over)
+  for (const k in P) { if (ONLY && !ONLY.split(',').includes(k)) { delete R[k]; continue; } for (let w = 0; w < 6; w++) await Promise.all([a, b].map(p => p.page.evaluate(k => __block(k), k)));   // (what comes and goes with a new place is over)
     for (let i = 0; i < +ROUNDS; i++) { const q = {}; for (const s of i % 2 ? ['b', 'a'] : ['a', 'b']) q[s] = await (s === 'a' ? a : b).page.evaluate(k => __block(k), k); R[k].push(q); } } say('measured');
   const med = l => l.slice().sort((x, y) => x - y)[l.length >> 1];
   for (const k in R) { const L = R[k], d = i => med(L.filter((_, n) => i === undefined || n % 2 === i).map(q => q.b.m - q.a.m)), m = med(L.map(q => q.a.m)), pc = v => (v >= 0 ? '+' : '') + (v / m * 100).toFixed(1) + ' %'; console.log(LEVEL, k.padEnd(8), 'A', m.toFixed(2), 'ms, B', pc(d()), '(A first', pc(d(0)) + ', B first', pc(d(1)) + ') draws', med(L.map(q => q.a.calls)), '->', med(L.map(q => q.b.calls)), 'tris k', (med(L.map(q => q.a.tris)) / 1000).toFixed(0), '->', (med(L.map(q => q.b.tris)) / 1000).toFixed(0)); }

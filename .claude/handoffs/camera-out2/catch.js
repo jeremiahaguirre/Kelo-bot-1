@@ -1,0 +1,3 @@
+(() => { const F=window.__fd||(window.__fd={at:-99,n:0}); F.n++; if(F.n%5) return null; const t=F.n/30; let what=null; const inside=o=>{for(let p=o;p;p=p.parent)if(p.userData&&p.userData.laInterior)return true;return false;};
+if(typeof fcamLotsOut!=='undefined') for(const l of fcamLotsOut) if(l.k>0.95&&inside(l.R.root)) what='lot '+l.parts.length+'+'+l.whole.length+' '+l.b.map(v=>v.toFixed(1)).join(','); if(!what) for(const [o,f] of fcamFades) if(f.k>0.95&&inside(o)) what='mesh '+(o.name||o.type)+' r'+(o.geometry.boundingSphere?o.geometry.boundingSphere.radius.toFixed(1):'?');
+if(!what||t-F.at<6||window.__caught) return null; F.at=t; window.__caught='faded '+what; return what; })()

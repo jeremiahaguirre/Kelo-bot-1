@@ -1,0 +1,1 @@
+await enter(false); await near('cafe'); (async()=>{ const ok = await laKuberRide('bank'); N('SUM rode', ok); await wait(4000); window.__over = true; })(); await until(()=>window.__over, 300); return 'x';

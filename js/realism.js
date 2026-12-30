@@ -794,7 +794,7 @@ function updateRealism(t, dt) {
       // (in a room the walls keep all of it out, as ever: a paler shadow would let the evening in through them)
       shadowRoom += Math.max(-dt * 2, Math.min(dt * 2, (shadowIndoors() ? 1 : 0) - shadowRoom));
       laShadeMix(dt);
-      const soft = shadowSoftness(L.y, SKY_STATE.night, shadowRoom);
+      const soft = shadowSoftness(L.y, SKY_STATE.night, shadowRoom, typeof rainShown === 'number' ? rainShown : 0);
       if (sunLight.shadow.kindness === undefined || sunLight.shadow.radius !== sunLight.shadow.kindness) sunLight.shadow.sharp = sunLight.shadow.radius;   // (the graphics level's own number, js/look.js, set anew with every change of level)
       sunLight.shadow.intensity = soft.k; sunLight.shadow.radius = sunLight.shadow.kindness = sunLight.shadow.sharp * soft.wide;
       updateGrassTufts();
@@ -808,10 +808,11 @@ function updateRealism(t, dt) {
 // steel, BUG-735). The moon's shadows are faint. Two numbers the shaders read anyway: no cost. up: the light's height, 0 to 1
 const _shadowSoft = { k: 1, wide: 1 };
 let shadowRoom = 0;
-function shadowSoftness(up, night, room = 0) {
+// (in the rain the light comes from the whole cloud: a palm throws no black palm on the ground, only a dim one with no edge)
+function shadowSoftness(up, night, room = 0, rain = 0) {
       const t = Math.min(1, Math.max(0, (up - 0.06) / 0.26)), s = t * t * (3 - 2 * t), n = Math.min(1, Math.max(0, night || 0));
-      _shadowSoft.k = (0.6 + 0.4 * s) * (1 - n) + 0.38 * n; _shadowSoft.k += (1 - _shadowSoft.k) * room;
-      _shadowSoft.wide = (2.4 - 1.4 * s) * (1 - n) + 2.6 * n;
+      _shadowSoft.k = (0.6 + 0.4 * s) * (1 - n) + 0.38 * n; _shadowSoft.k *= 1 - 0.78 * rain; _shadowSoft.k += (1 - _shadowSoft.k) * room;
+      _shadowSoft.wide = (2.4 - 1.4 * s) * (1 - n) + 2.6 * n; _shadowSoft.wide += (3 - _shadowSoft.wide) * rain;
       return _shadowSoft;
     }
 const shadowLens = { at: 0, in: false };

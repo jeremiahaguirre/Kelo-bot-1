@@ -1252,6 +1252,7 @@ function resizePostProcessing() {
     }
 
 function renderWorld() {
+      if (typeof laTownJoinFrame === 'function') laTownJoinFrame();   // (LA's houses drawn together, js/latrain.js)
       if (postComposer) postComposer.render();
       else renderer.render(scene, camera);
     }

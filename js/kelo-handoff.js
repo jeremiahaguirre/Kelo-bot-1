@@ -200,19 +200,19 @@ function keloHandoffWay(w) { return _hoWay.copy(w).applyQuaternion(_hoQ.copy(kel
 
 // Whether it is laid down on its side: a long upright thing on the ground (a pickaxe too: it doesn't stand on its point)
 // (what has feet far apart stands on them: an easel was laid flat, through his own legs)
-function keloHandoffStands(u, h) { return h > KELO_HANDOFF.tall && u.hoW > 0.75 && h < 3.2 * u.hoW; }
+function keloHandoffStands(u, h, obj) { return h > KELO_HANDOFF.tall && u.hoW > 0.75 && h < 3.2 * u.hoW && !(typeof keloLongKind === 'function' && keloLongKind(obj)); }   // (a pickaxe is as wide, and lies)
 function keloHandoffDownPlan(obj, opts) {
       const u = keloHandoffMeasure(obj);
       const h = u.hoH * obj.scale.y;
       if (opts.flat) return h > 1.3 * u.hoW;
-      if (keloHandoffStands(u, h)) return false;
+      if (keloHandoffStands(u, h, obj)) return false;
       return !opts.to && (h > 2.2 * u.hoW || Boolean(typeof keloLongKind === 'function' && keloLongKind(obj) && h > u.hoW));
     }
 
 function keloHandoffDown(obj, opts) {
       const H = keloHand, u = keloHandoffMeasure(obj);
       if (H.down) keloHandoffFinishDown(H.down, true);
-      const tall = !opts.to && keloHandoffStands(u, u.hoH * obj.scale.y);
+      const tall = !opts.to && keloHandoffStands(u, u.hoH * obj.scale.y, obj);
       const to = keloHandoffPt(opts.to) || keloHandoffFront(new THREE.Vector3(), tall ? KELO_HANDOFF.tallAhead : undefined);
       const high = to.y - keloHandoffFloorY() > KELO_HANDOFF.high;
       keloGroup.updateMatrixWorld(true);
@@ -422,7 +422,7 @@ function keloHandoffUpFrame(U, dt) {
           _hoReach.w = smoothstep((U.t - 0.1) / (U.contact - 0.25));
         } else if (U.flat) keloHandoffAlong(_hoBox.setFromObject(obj).getCenter(_hoW), U.flat, U.contact, U.t);
         else keloHandoffSides(obj, U.contact, U.t);
-        if (U.t >= U.contact && (U.t >= U.contact + 0.4 || !keloHandoffComing(U))) {
+        if (U.t >= U.contact && (U.t >= U.contact + 0.4 || U.long && U.lies || !keloHandoffComing(U))) {
           if (U.hide && U.hide.parent) U.hide.visible = false;
           keloGroup.attach(obj);
           U.attached = true;

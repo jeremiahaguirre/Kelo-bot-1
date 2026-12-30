@@ -350,7 +350,7 @@ async function garageTake(model, from, ctx = null, opts = null) {
         // (the very thing he takes: from how it lies, turned into his hands as he lifts it, not at once as he touches it)
         setCarriedObject(c, 0, { from, turned: model === from && from.isObject3D, ...(opts || {}) });
         // (up again as soon as it is in his hands: bent over still, a wheel came into them through his head)
-        for (let i = 0; up && i < 90 && keloHand.up && keloHand.up.obj === c && !keloHand.up.attached; i++) await keloNextFrame();
+        for (let i = 0; up && i < 90 && typeof keloHand !== 'undefined' && keloHand.up && keloHand.up.obj === c && !keloHand.up.attached; i++) await keloNextFrame();
         if (up) await Promise.all([up(), keloHandoffSettled()]); up = null;
         await keloHandoffSettled();
         if (from.isObject3D) from.visible = false;

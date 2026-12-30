@@ -500,10 +500,12 @@ else:
     with on(empty('step_low', (0, -.05, .165), bpy.data.objects['step'])):       # (its middle on the arms' ends)
         box(-.40, .40, -.024, -.002, -.13, .13, 'carbon', .006); box(-.38, .38, -.003, .001, -.11, .11, 'dark', .001); box(-.40, .40, -.026, .003, -.142, -.128, 'gold', .003)
     # on the pad: four straps from its lugs to rings in the deck, their ratchets on them; the rings stay when it flies
-    RINGS = ((2.7, 2.8), (2.7, -2.8), (-3.3, 3.0), (-3.3, -3.0)); LUGS = ((2.45, .41, 1.10), (2.45, .41, -1.10), (-2.55, .635, 1.66), (-2.55, .635, -1.66))
+    FLOODS = [(x, z) for x in (5.3, -5.3) for z in (4.7, -4.7)]; RINGS = ((2.7, 2.8), (2.7, -2.8), (-3.3, 3.0), (-3.3, -3.0)); LUGS = ((2.45, .41, 1.10), (2.45, .41, -1.10), (-2.55, .635, 1.66), (-2.55, .635, -1.66))
     for (X, y, z) in LUGS: cyl((X, y+.03, z), (X, y-.03, z), .022, 'steel'); lathe([(.030, -.008), (.046, -.008), (.046, .008), (.030, .008)], 'steel', 'z', X, y-.055, z, 14, ring=True)
     with on(empty('rings')):
         for x, z in RINGS: lathe([(0, .012), (.085, .010), (.10, 0)], 'steel', 'y', x, 0, z, 18, cap=False); box(x-.085, x+.085, .008, .115, z-.06, z+.06, 'steel', .02, 2); cyl((x, .075, z-.075), (x, .075, z+.075), .032, 'dark')
+        for x, z in FLOODS:      # (the pad's floodlights: low boxes near its edge, their glass turned to the machine; js/laheli.js reckons what they light)
+            with at(x, 0, z, ry=math.degrees(math.atan2(z, -x))): box(-.10, .06, 0, .03, -.15, .15, 'steel', .004); loft([[(a, b, w) for a, b in ((-.08, .03), (.05, .03), (.02, .15), (-.08, .15))] for w in (-.14, .14)], 'dark', b=.006); loft([[(a+.004, b, w) for a, b in ((.044, .045), (.048, .047), (.022, .137), (.018, .135))] for w in (-.12, .12)], 'flood', b=0)
     for i, ((x, z), (X, y, Z)) in enumerate(zip(RINGS, LUGS)):      # (each strap runs from its winch in the deck; it lets go above and is wound in by itself)
         A, B = Vector((x, .075, z)), Vector((X, y-.09, Z)); d = B-A
         with on(empty('tie_%d' % (i+1), tuple(A), ry=math.atan2(-d.z, d.x), rz=math.atan2(d.y, math.hypot(d.x, d.z)))):

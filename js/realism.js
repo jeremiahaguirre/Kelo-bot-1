@@ -342,14 +342,37 @@ const envPhotoTextures = { day: null, dusk: null, night: null };
 
 // (loading: the photo the hour needs comes first; the other two follow a few seconds after it, so a first
 // visit downloads about 0.3 MB of sky before playing instead of 0.95 MB)
+// (a photo that comes while he plays is unpacked a few rows at a time by three.js's own reader: each piece is given to it as a small photo of its own. The whole
+// was 33 to 38 ms in one frame. A file made otherwise is read whole, as before)
+function* envPhotoSteps(loader, buffer) {
+      const b = new Uint8Array(buffer), text = String.fromCharCode(...b.subarray(0, 512)), size = text.match(/-Y (\d+) \+X (\d+)\n/); if (!size) return loader.parse(buffer);
+      const h = +size[1], w = +size[2], ROWS = 16, bad = () => loader.parse(buffer); let pos = size.index + size[0].length, out = null, first = null;
+      for (let y = 0; y < h; y += ROWS) {
+        const n = Math.min(ROWS, h - y), from = pos;
+        for (let k = 0; k < n; k++) { if (b[pos] !== 2 || b[pos + 1] !== 2 || (b[pos + 2] << 8 | b[pos + 3]) !== w) return bad(); pos += 4; for (let at = 0; at < 4 * w;) { const c = b[pos++]; if (!c || pos > b.length) return bad(); if (c > 128) { at += c - 128; pos++; } else { at += c; pos += c; } } }
+        const head = text.slice(0, size.index) + `-Y ${n} +X ${w}\n`, piece = new Uint8Array(head.length + pos - from); for (let i = 0; i < head.length; i++) piece[i] = head.charCodeAt(i); piece.set(b.subarray(from, pos), head.length);
+        const part = loader.parse(piece.buffer); if (!out) { first = part; out = new part.data.constructor(w * h * 4); } out.set(part.data, y * w * 4);
+        yield;
+      }
+      return { ...first, width: w, height: h, data: out };
+    }
+function envPhotoLoad(url, then, failed) {
+      const loader = new THREE.HDRLoader().setDataType(THREE.HalfFloatType), files = new THREE.FileLoader(); files.setResponseType('arraybuffer');
+      files.load(url, async buffer => {
+        try {
+          const steps = envPhotoSteps(loader, buffer); let r = null, t0 = performance.now();
+          while (!(r = steps.next()).done) if (performance.now() - t0 > 2 && typeof shaderWarmPlaying === 'function' && shaderWarmPlaying()) { await shaderWarmPause(); t0 = performance.now(); }
+          const made = r.value; loader.parse = () => made; then(loader.createDataTexture(buffer));
+        } catch (e) { failed(e); }
+      }, undefined, failed);
+    }
 function loadEnvironmentPhotos() {
       if (!THREE.HDRLoader) return;
-      const loader = new THREE.HDRLoader().setDataType(THREE.HalfFloatType);
-      const load = key => loader.load(ENV_PHOTOS[key], tex => {
+      const load = key => envPhotoLoad(ENV_PHOTOS[key], tex => {
         envPhotoTextures[key] = tex;
         // rebuild the lighting as soon as the photos the hour needs are in
         updateEnvironment();
-      }, undefined, () => { /* the sky alone still lights the world */ });
+      }, () => { /* the sky alone still lights the world */ });
       const s = SKY_STATE, first = s.night > 0.5 ? 'night' : s.dusk > 0.3 ? 'dusk' : 'day';
       load(first);
       setTimeout(() => Object.keys(ENV_PHOTOS).filter(k => k !== first).forEach(load), 5000);

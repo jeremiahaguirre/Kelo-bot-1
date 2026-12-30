@@ -121,31 +121,39 @@ function shaderWarmTexturesOf(m, early) {
 // the next frame sent them all at once (the bridge: 8 in one, 147 ms). Each is sent on its own first, a few ms a frame, and
 // only then handed to whoever asked for it. Before the first picture and in the tunnel's dark they are handed over at once.
 const shaderWarmArrived = [];
-function shaderWarmHandOver({ texture, image, then }, send) {
-      texture.image = image;
+function shaderWarmHandOver({ texture, image, then, copy }, send) {
+      const made = copy && copy.flipY === texture.flipY && !texture.premultiplyAlpha;
+      texture.image = made && send ? copy.bitmap : image;
       texture.needsUpdate = true;
-      if (send) try { renderer.initTexture(texture); shaderWarmPictures.sent++; } catch (e) { /* sent when it is first drawn, as before */ }
+      if (send) try { renderer.initTexture(texture); shaderWarmPictures.sent++; } catch (e) { /* sent when it is first drawn, as before */ } finally { if (made) texture.image = image; }
+      if (copy) copy.bitmap.close();
       if (then) then(texture);
     }
 // Before the first picture a file is also unpacked beside the game: sending it as it is unpacks it on the game's own thread, 20 to 40 ms
 // each, about half a second of every start. Only what goes to the graphics card is that copy (the same dots, turned over as
 // three.js asks for it); the picture itself stays the file, for whoever draws from it. Where it cannot be read again: as before.
+// While he plays too (a file that comes then was unpacked in the frame that sent it, up to 55 ms, 2026-12-30): it is handed over once its copy is made,
+// and the copy is gone as soon as it is sent.
 const shaderWarmDecoded = new WeakMap(), shaderWarmCopies = [];
 // (read once: the file's picture and its unpacked copy are both made from it)
 function shaderWarmUnpack(url, onImage, otherwise) {
-      if (typeof createImageBitmap !== 'function' || typeof URL.createObjectURL !== 'function' || !shaderWarmMayUnpack() || /^data:/.test(url)) return otherwise();   // (a picture kept in his save: the page's rules let nothing fetch those)
+      if (typeof createImageBitmap !== 'function' || typeof URL.createObjectURL !== 'function' || /^data:/.test(url)) return otherwise();   // (a picture kept in his save: the page's rules let nothing fetch those)
       fetch(url).then(r => (r.ok ? r.blob() : Promise.reject(new Error(String(r.status))))).then(blob => {
-        const image = document.createElement('img'), at = URL.createObjectURL(blob);
-        shaderWarmDecoded.set(image, 'soon');
-        createImageBitmap(blob, { imageOrientation: 'flipY', premultiplyAlpha: 'none', colorSpaceConversion: 'none' }).catch(() => null).then(bitmap => {
+        const image = document.createElement('img'), at = URL.createObjectURL(blob), early = shaderWarmMayUnpack(); let late = null;
+        if (early) shaderWarmDecoded.set(image, 'soon');
+        const copied = createImageBitmap(blob, { imageOrientation: 'flipY', premultiplyAlpha: 'none', colorSpaceConversion: 'none' }).catch(() => null).then(bitmap => {
           shaderWarmDecoded.delete(image);
-          if (bitmap && shaderWarmMayUnpack()) { shaderWarmDecoded.set(image, { bitmap, flipY: true }); shaderWarmCopies.push([image, bitmap]); } else if (bitmap) bitmap.close();
+          if (!early) late = bitmap && { bitmap, flipY: true };
+          else if (bitmap && !shaderWarmCopiesOver) { shaderWarmDecoded.set(image, { bitmap, flipY: true }); shaderWarmCopies.push([image, bitmap]); } else if (bitmap) bitmap.close();
         });
-        return new Promise((done, failed) => { image.onload = () => done(image); image.onerror = failed; image.src = at; }).finally(() => { image.onload = image.onerror = null; URL.revokeObjectURL(at); });
-      }).then(onImage, otherwise);
+        return new Promise((done, failed) => { image.onload = () => done(image); image.onerror = failed; image.src = at; }).finally(() => { image.onload = image.onerror = null; URL.revokeObjectURL(at); })
+          .then(() => (early ? [image] : copied.then(() => [image, late])), e => { if (!early) copied.then(() => late && late.bitmap.close()); throw e; });
+      }).then(([image, copy]) => onImage(image, copy), otherwise);
     }
 const shaderWarmMayUnpack = () => !(typeof keloShaderWarmup !== 'undefined' && keloShaderWarmup.frame !== null);
-function shaderWarmCopiesGone() { shaderWarmCopies.splice(0).forEach(([image, bitmap]) => { shaderWarmDecoded.delete(image); bitmap.close(); }); }
+// (kept a while after the first picture: a good part of the files is only sent then, and was unpacked again, 20 to 38 ms each)
+const SHADER_WARM_COPIES_MS = 10000; let shaderWarmCopiesOver = false;
+function shaderWarmCopiesGone() { shaderWarmCopiesOver = true; shaderWarmCopies.splice(0).forEach(([image, bitmap]) => { shaderWarmDecoded.delete(image); bitmap.close(); }); }
 function shaderWarmArrive(ms) {
       const t0 = performance.now();
       while (shaderWarmArrived.length && performance.now() - t0 < ms) shaderWarmHandOver(shaderWarmArrived.shift(), true);
@@ -159,8 +167,8 @@ if (typeof THREE !== 'undefined' && THREE.TextureLoader && THREE.ImageLoader) {
     if (files.setCache) files.setCache(this.cache);
     files.setCrossOrigin(this.crossOrigin);
     files.setPath(this.path);
-    const came = image => {
-      const it = { texture, image, then: onLoad };
+    const came = (image, copy) => {
+      const it = { texture, image, then: onLoad, copy };
       if (shaderWarmPlaying() && !steadyLightsInTheDark()) shaderWarmArrived.push(it); else shaderWarmHandOver(it, false);
     };
     shaderWarmUnpack((this.path || '') + url, came, () => files.load(url, came, onProgress, onError));
@@ -172,7 +180,7 @@ function shaderWarmSend(ms, last = false) {
       if (shaderWarmArrive(ms) >= ms) return;
       let later = 0;
       while (P.queue.length > later) {
-        const t = P.queue.shift(), made = shaderWarmFirst.hold && shaderWarmDecoded.get(t.image);
+        const t = P.queue.shift(), made = shaderWarmDecoded.get(t.image);
         if (made === 'soon' && !last) {   // (its copy is still being made: the others first; at the very end nobody waits for it)
           P.queue.push(t); later++; continue; }
         P.queued.delete(t);
@@ -558,7 +566,7 @@ function shaderWarmRelease() {
       shaderWarmFirst.hold = false;
       Object.assign(shaderWarm, { walkDoneAt: -1e9, found: 1 }); shaderWarm.stack.length = 0;
       shaderWarmLampsKeep();
-      shaderWarmCopiesGone();
+      setTimeout(shaderWarmCopiesGone, SHADER_WARM_COPIES_MS);
       keloShaderWarmup.ms = Math.round(performance.now() - keloShaderWarmup.t0);
       keloShaderWarmup.frame = renderer.info.render.frame;
     }

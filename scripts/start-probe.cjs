@@ -2,6 +2,7 @@
 //   node scripts/start-probe.cjs <name=siteDir>[,<name=siteDir>...] [rounds] [high|balanced|fast]
 //   AFTER=3 seconds watched after the showing (30 for the longest frame)   WARM=1 a second start in the same browser (files and code cached)
 //   FILES=1 every script's own top level (marks put between the bundle's files)   SIZE=390x844 a phone's window   SAVE=file.json localStorage of an old save
+//   NAMES=1 (with AFTER=60): every frame over 50 ms from the click on, before and after the showing, by what ran in it (the browser's profiler)
 //   NET=20 a line of so many Mbit a second, PING=40 ms   GL=1 the GL calls the page stands still in   STEPS=1 the slowest DOMContentLoaded handlers and timers   NODRAW=1 GL draws skipped   LIGHT=1 empty shaders as well: the game's own work, little scatter   PROF=file.cpuprofile up to the showing   OUT=file.json
 const fs = require('fs'), path = require('path'), http = require('http'), zlib = require('zlib'), { chromium } = require('playwright');
 const SITES = process.argv[2].split(',').map(s => { const [name, dir] = s.split('='); return { name, dir: path.resolve(dir) }; });
@@ -62,24 +63,34 @@ function inPage(o) {
   };
   requestAnimationFrame(tick);
 }
+// what ran between two moments of the page: the most of each function with all it called, outermost names left out, then by themselves
+function whole(P, mark) {
+  const node = new Map(P.nodes.map(n => [n.id, { name: n.callFrame.functionName || '', up: null }])); P.nodes.forEach(n => (n.children || []).forEach(c => { node.get(c).up = node.get(n.id); }));
+  const at = []; let t = P.startTime; P.timeDeltas.forEach(d => { t += d; at.push(t / 1000); }); const k = P.samples.findIndex(id => { for (let n = node.get(id); n; n = n.up) if (n.name.endsWith('__startMark')) return true; return false; }), off = at[k] - mark;
+  return (a, b) => { const all = new Map(), own = new Map(); let busy = 0; for (let i = 0; i < at.length; i++) { if (at[i] < a + off || at[i] >= b + off) continue; const d = Math.min(50, (at[i + 1] || at[i]) - at[i]), n = node.get(P.samples[i]); if (n.name === '(idle)') continue; busy += d; own.set(n.name, (own.get(n.name) || 0) + d); const seen = new Set(); for (let q = n; q; q = q.up) if (q.name.length > 2 && q.name[0] !== '(' && !seen.has(q.name)) { seen.add(q.name); all.set(q.name, (all.get(q.name) || 0) + d); } }
+    const top = (m, n) => [...m].sort((x, y) => y[1] - x[1]).filter(x => x[1] > 4).slice(0, n).map(([x, v]) => `${x} ${v.toFixed(0)}`).join(', '); return `busy ${busy.toFixed(0)}: ${top(all, 16)} || by themselves: ${top(own, 6)}`; };
+}
 async function start(ctx, base, site, kind) {
   const page = await ctx.newPage(); let errors = 0; page.on('pageerror', e => { errors++; if (E.SAY) console.log(String(e)); });
   let cdp = null;
   if (E.NET) { const c = await ctx.newCDPSession(page), b = Number(E.NET) * 125000; await c.send('Network.enable'); await c.send('Network.emulateNetworkConditions', { offline: false, latency: Number(E.PING || 40), downloadThroughput: b, uploadThroughput: b / 4 }); }
-  if (E.PROF) { cdp = await ctx.newCDPSession(page); await cdp.send('Profiler.enable'); await cdp.send('Profiler.setSamplingInterval', { interval: 500 }); await cdp.send('Profiler.start'); }
+  if (E.PROF || E.NAMES) { cdp = await ctx.newCDPSession(page); await cdp.send('Profiler.enable'); await cdp.send('Profiler.setSamplingInterval', { interval: 500 }); await cdp.send('Profiler.start'); }
   await page.goto(base + '/index.html', { waitUntil: 'commit' });
   await page.waitForFunction(() => window.__s && window.__s.shown, null, { timeout: 40000, polling: 200 }).catch(async e => {
     console.log(`${site.name} ${kind}: not shown in 40 s, ${errors} page errors`, await Promise.race([page.evaluate(() => { const S = window.__s, g = f => { try { return f(); } catch (x) { return String(x); } }; return JSON.stringify({ state: document.readyState, files: S.files.length, at: performance.now() | 0, warm: g(() => keloShaderWarmup), frame: g(() => renderer.info.render.frame), opacity: g(() => renderer.domElement.style.opacity), frames: S.frames.slice(-5) }); }), new Promise(r => setTimeout(r, 5000, 'the page does not answer'))]));
     throw e;
   });
-  if (cdp) fs.writeFileSync(`${E.PROF}.${site.name}`, JSON.stringify((await cdp.send('Profiler.stop')).profile));
-  await page.waitForTimeout(AFTER * 1000);
+  if (E.PROF) fs.writeFileSync(`${E.PROF}.${site.name}`, JSON.stringify((await cdp.send('Profiler.stop')).profile));
+  await page.waitForTimeout((kind === 'second' ? 3 : AFTER) * 1000);
+  // (the profile's clock against the page's: a function of a known name runs at a known moment)
+  const mark = E.NAMES && await page.evaluate(() => { const t = performance.now(); window.__startMark = function __startMark() { while (performance.now() - t < 30); }; __startMark(); return t; }), names = E.NAMES && whole((await cdp.send('Profiler.stop')).profile, mark);
   const r = await page.evaluate(() => {
     const S = window.__s, n = performance.getEntriesByType('navigation')[0], res = performance.getEntriesByType('resource');
     const js = res.find(x => /\/js\/kelo\.\w+\.js/.test(x.name)) || {}, by = res.filter(x => x.responseEnd < S.shown);
     return { ...S, js: js.responseEnd, interactive: n.domInteractive, dclEnd: n.domContentLoadedEventEnd, requests: by.length, bytes: by.reduce((a, x) => a + x.decodedBodySize, 0), glb: by.filter(x => /\.glb/.test(x.name)).length, pictures: by.filter(x => /\.(webp|jpg|png|hdr|ktx2)/.test(x.name)).length };
   });
   await page.close();
+  if (names) r.names = r.frames.map(([t, d]) => [t - r.shown, d, names(t, t + d)]);
   console.error(`${site.name} ${kind}: shown ${Math.round(r.shown)}`);
   return { site: site.name, kind, errors, ...r };
 }
@@ -107,6 +118,7 @@ const med = a => { const s = a.filter(Number.isFinite).sort((x, y) => x - y); re
   const table = (key, title, min) => { const names = new Map(); all.forEach(r => { const sum = {}; r[key].forEach(([n, d]) => { sum[n] = (sum[n] || 0) + d; }); for (const n in sum) { if (!names.has(n)) names.set(n, {}); (names.get(n)[r.site + ' ' + r.kind] ||= []).push(sum[n]); } });
     const cols = [...new Set(all.map(r => r.site + ' ' + r.kind))], rows = [...names].map(([n, v]) => [n, ...cols.map(c => Math.round(med(v[c] || [0])))]).filter(r => Math.max(...r.slice(1)) >= min).sort((a, b) => Math.max(...b.slice(1)) - Math.max(...a.slice(1)));
     console.log(title + ': ' + cols.join(' | ')); rows.slice(0, 32).forEach(r => console.log('  ' + r.slice(1).join(' | ') + '  ' + r[0])); };
+  if (E.NAMES) for (const r of all) { console.log(`${r.site} ${r.kind}: every frame over 50 ms (s from the showing, ms, what)`); r.names.forEach(([t, d, n]) => console.log(`  ${(t / 1000).toFixed(1)} ${Math.round(d)} ${n}`)); }
   if (E.FILES) table('files', 'top level by file', 5);
   if (E.STEPS) table('steps', 'steps', 15);
   if (E.GL) all.forEach(r => console.log(`${r.site}: waits over 100 ms: ` + r.gl.filter(g => g[2] < r.shown).map(g => `\n   ${Math.round(g[1])} ms at ${Math.round(g[2])} ${g[0]} ${g[3]}`).join('')));

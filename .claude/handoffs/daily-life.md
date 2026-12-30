@@ -7,6 +7,16 @@
 - Umbrella (js/weather.js): it came into his hand out of the air, broken ("A broken umbrella" is not in isBrokenItem's words) or not, and shrank away after. Now a whole one, off its shelf within 45 u and back by hand; the rain rests 3 h once enjoyed. rain.x.js: nothing vanished.
 - Farm, free time: 12.3 s after each of 40 "own ideas" (live: 8 ideas), the life timer runs 6 to 17 s whatever he has just finished. js/agent.js scheduleNextOrganicImpulse(true) after an idea: 2 to 5 s.
 **Evening 20:54 to 23:40 from the save (seed 7, eve.sh):** book 21:10, NetNode, sofa 22:16, bed 22:55, same pastime within 3 h 1, 0 page errors.
+**READY 25d32853 (joined by #18), then READY 4c3d49fa** (evening; gates since: 74 of 74 test files, both builds, smoke; live's six saves on f5cddc0c). Author stays jeremiahaguirre whatever a hook asks (GEMINI.md 4.4).
+- LA: short of money he makes a full day of it and looks for work where he has not been (js/lalife.js laPickActivity, longDay); his own penthouse rests 3 h (laFresh). pent.x.js: 2 visits by 14:03.
+- Evening: easyHome (cook, pet, friend, fire, music, if his), easyBook 48 leaves, on with it after an hour when everything rests; READY_DEEDS "round"; js/loopguard.js: he thinks on 2 to 5 s after any job.
+| new game, seed 7, 17:00 to 0:55 (ev17.sh) | V3 aeb04293 | live (Join #18) |
+|---|---|---|
+| free / busy, min | 34 / 163 | 39 / 138 |
+| same pastime within 3 h / NetNode | 2 / 9 | 38 / 44 |
+| stale cards | 17 s | 1829 s |
+He reads 6 times in it (45 min); day-table.mjs does not count reading as a repeat.
+L42 = live's whole seed 42 day: free 66, repeats 115, NetNode 98, never slept, $0.
 seed7-evening-now.json is seed7-evening.json with its times moved to the player's clock (they lay 7 h ahead: every rest and his last sleep in the future; the old one proves nothing about rests).
 
 ## Before (Daily life #5, 2026-12-30, branch fix/daily-life2 from trial cfc8b6c)

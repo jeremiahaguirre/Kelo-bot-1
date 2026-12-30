@@ -514,9 +514,9 @@ function cowCarsNow() {
     }
 // How far she is from the nearest of them, were she there, in metres (below nought: in it); s.car: which one
 function cowCar(s, x, z, h) {
-      const U = FARM_U, L = s.kind === 'hen' ? 0.2 : 1.8 * s.sc * U, c = Math.cos(h) * s.sc * U, n = -Math.sin(h) * s.sc * U, w = s.kind === 'hen' ? 0.12 : cowWide(s); let m = 9;
+      const U = FARM_U, L = s.kind === 'hen' ? 0.2 : 1.8 * s.sc * U, c = Math.cos(h) * s.sc * U, n = -Math.sin(h) * s.sc * U; let m = 9;
       for (const v of cowCarsNow()) {
-        if (Math.hypot(v.x - x, v.z - z) > v.r + L + U) continue;
+        if (Math.hypot(v.x - x, v.z - z) > v.r + L + U) continue; const w = s.kind === 'hen' ? 0.12 : cowWide(s);
         for (const b of v.boxes) for (const [u, p] of s.kind === 'hen' ? COW_HEN : COW_ROUNDS) {
           const dx = x + c * u - b.x, dz = z + n * u - b.z, a = Math.abs(dx * b.ux + dz * b.uz) - b.hl, e = Math.abs(dz * b.ux - dx * b.uz) - b.hw, d = (a > 0 || e > 0 ? Math.hypot(Math.max(a, 0), Math.max(e, 0)) : Math.max(a, e)) / U - w * p; if (d < m) { m = d; s.car = v; }
         }

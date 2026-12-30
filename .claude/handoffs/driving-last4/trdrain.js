@@ -1,0 +1,3 @@
+(() => { let last = 0, seen = 0; const T = window.__clock, n = q => q && Number.isFinite(q.x) ? q.x.toFixed(2) + ',' + q.z.toFixed(2) : '-', t0 = T.now;
+  const go = T.go; T.go = async ms => { await go(ms); if (T.now - last < (window.__every || 4000)) return; last = T.now;
+    const D = drvLog.filter(e => (e.at || e.t || 0) > seen); console.log('PROG ' + JSON.stringify({ t: Math.round((T.now - t0) / 1000), at: n(state.botPos), ry: +(state.botRotY || 0).toFixed(2), to: n(state.targetPos), dr: +(farmState().land.drained || 0).toFixed(4), ride: state.riding ? 1 : 0, log: drvLog.slice(-6) }).slice(0, 1100)); }; })();

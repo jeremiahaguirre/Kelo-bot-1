@@ -276,6 +276,14 @@ function nightBedDue(now = Date.now(), w = worldNow()) {
       return Boolean(w.isNight && (w.hour >= NIGHT_BED_FROM || w.hour < NIGHT_BED_TO) && !(slept <= now && now - slept < NIGHT_BED_APART_MS));
     }
 
+// Thirsty, hungry, worn out or due in bed: has that the word over what he waits for at a shut way? (js/postoffice.js waitForArrival. He stood before the garden to look
+// it over for three hours of an evening, water 26, food 31, and never went to bed, BUG-737)
+const NEED_WAIT_MS = 60000;
+function needOverWaiting(now = Date.now()) {
+      if (state.isSleeping || mealWanted) return false;
+      return (state.hydration < 35 && knows('water') && now >= needsRetryAt.water) || (state.fullness < 35 && knows('food') && now >= needsRetryAt.food) || (now >= needsRetryAt.sleep && ((state.health < 30 && knows('sleep')) || nightBedDue(now)));
+    }
+
 async function goToSleep(originLabel = 'Sleepy', where = 'bed', home = null) {
       if (state.isBusy || state.isBuilding || state.isPracticing || state.isSleeping) return false;
       state.isSleeping = true;

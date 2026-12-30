@@ -117,7 +117,7 @@ const TOWN_LOCATIONS = {
     "name": "Okanagan Bio-Garden",
     "building": "Raised Cedar Planters",
     "icon": "🍑",
-    "x": MAP_LAYOUT.garden.x + 1.2,
+    "x": MAP_LAYOUT.garden.x + 2.2,
     "z": 5.0,
     "showPin": true,
     "pinColor": "from-lime-500/90 to-emerald-600/90",
@@ -1860,6 +1860,7 @@ async function walkThere(spot, what, still = () => true) {
         state.targetPos = { ...goal };
         if ((await waitForArrival(Math.max(60000, 30000 + far * 1000))) !== false) return true;
         if (!still()) return false;
+        if (waitForArrival.need) break;   // (thirst, hunger or his bed comes first)
       }
       state.targetPos = { x: state.botPos.x, z: state.botPos.z };
       state.microPose = 'normal';

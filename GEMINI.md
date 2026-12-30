@@ -308,6 +308,7 @@ Audit (get_session usage, 2026-12-15): almost all cost is cache reads, the whole
 ## 5. Current status
 
 - 2026-12-28 UPDATE 4: Jeremiah approved the look of the rock drill and the quarry shift and of the new blast dust ("Yes" to both; not going live).
+- 2026-12-30 23:30 UTC the penthouse: both floors, under the pad and 18 uses built (fix/la-penthouse 7ef0a4d5c); LA penthouse #6 STARTED (sheet 2 first). NEXT FREE SLOT goes to LA surfaces #6: it joins fix/la-surfaces3 with trial/update4c (7 conflicts, js/lacity.js, lamap.js, picturestandins.js, realism.js, shaderwarm.js...), because penthouse, station and room list need that; then LA station #6, LA studio #9.
 - 2026-12-30 23:25 UTC the penthouse's helicopter: sheet 2 (fix/la-helicopter 4ebfa6404) is with Jeremiah, answer open. LA helicopter #3 STARTED on fix/la-helicopter2 (door, joining the penthouse, his whole flight, speed).
 - 2026-12-30 23:15 UTC trial/update4c d75444d57 (hands-mind10 2e7a8a009, daily-life2, camera cure BUG-761). Queue of Join #18: driving-last5 2ca2cb4f, smooth-play5 6df33fb6e, la-days4 b5fab0d, daily-life3 (25d32853 or newer, BUG-762), hands-mind11 when READY. Jeremiah writes to LA helicopter #2 himself; his words go into .claude/plans/la-helicopter.md. LA dealership #3 STARTED.
 - 2026-12-30 23:00 UTC BUG-752 cured: fix/smooth-play5 6df33fb6e READY, LA 6 to 21 % quicker than live at 24 of 24 places (processor time). Smooth play #7 STARTED (fix/smooth-play6: a whole LA day played with it, long frames, tables).

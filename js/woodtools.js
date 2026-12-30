@@ -80,13 +80,13 @@ function woodToolCarry(t) {
       else woodToolAt(t, woodOwnPoint(0, 0.84, 0.32, _wtP), f);
     }
 // How far each hand shuts on a tool's grip, and the tool's own axis that runs through the fist there (null: the hand lies over it, as on a sanding block)
-const WOOD_GRIPS = { saw: { r: [0.88, 'y', 1] }, plane: { r: [0.85, 'y'], l: [0.6, null] }, chisel: { r: [0.88, 'x'], l: [0.6, 'x'] }, block: { r: [0.42, null] }, rule: { r: [0.6, null], l: [0.6, null] }, clamp: { r: [0.88, 'x'], l: [0.75, 'x'] } };
-const _wtGa = new THREE.Vector3(), _wtGb = new THREE.Vector3();
+const WOOD_GRIPS = { saw: { r: [0.88, 'y', 1] }, plane: { r: [0.85, 'y'], l: [0.6, null] }, chisel: { r: [0.88, 'x'], l: [0.6, 'x'] }, block: { r: [0.42, null], flat: 1 }, rule: { r: [0.6, null], l: [0.6, null] }, clamp: { r: [0.88, 'x'], l: [0.75, 'x'] } };
+const _wtUp = new THREE.Vector3(0, 1, 0), _wtGa = new THREE.Vector3(), _wtGb = new THREE.Vector3();
 // (out: what a reach gives, js/kelo-ik.js keloGripsOf: l the hand on grip r, r the other one, on grip l or flat on the work)
 function woodToolGrips(t, out) {
       const G = WOOD_GRIPS[t.userData.handTool]; if (!G) return out;
       const ax = (a, v) => (a ? v.set(a === 'x' ? 1 : 0, a === 'y' ? 1 : 0, 0).transformDirection(t.matrixWorld) : null);
-      out.gl = G.r[0]; out.al = ax(G.r[1], _wtGa); _wtGa.way = G.r[2] || 0; const two = t.userData.grips.l && G.l; out.gr = two ? G.l[0] : 0.12; out.ar = two ? ax(G.l[1], _wtGb) : null; return out;
+      out.gl = G.r[0]; out.al = ax(G.r[1], _wtGa); _wtGa.way = G.r[2] || 0; const two = t.userData.grips.l && G.l; out.gr = two ? G.l[0] : 0.12; out.ar = two ? ax(G.l[1], _wtGb) : null; out.nr = two ? null : _wtUp; out.nl = G.flat ? _wtUp : null; return out;
     }
 // His hands: on the tool's grips, and (while he works) the free one on the board at hold()
 function woodToolHands(t, hold = null) {

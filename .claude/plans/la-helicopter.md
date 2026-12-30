@@ -40,3 +40,10 @@ Drawing: `docs/design/la/la-penthouse-helicopter-A402.jpg` on `design/map-plan`.
 5. His own wish for a flight (goals, daily habits), short job time, card says what he does. Chat and Places. 6. Old saves, a reload in the air, frame times Low to High beside the build before.
 
 Not tied to update 4. Going live only on his own yes.
+
+## Jeremiah's own words to LA helicopter #2 (2026-12-30, word for word; his marked pictures: marked-1 to 3.jpg on fix/la-helicopter 8c32344ac)
+1. marked-1.jpg: "White circle, I want the nose to look the same" (nose tip and chin); "Red circle, need the landing gear detail and gear up space mechanism with landing lights on the gear"; "Fix yellow circle to design perfectly" (shield foot, blade with blue lamps, vents, the shield's lower edge); "Green circle I want this light cluster majorly improved". A blue circle round the canopy, no words to it.
+2. marked-2.jpg: "Green circle, I need better contour and turbine intake and exhaust" (rear of the roof fairing); "Red circle improve to mache design, check angles" (blue lamp panels behind the door, wedge over the main wheels).
+3. marked-3.jpg (lamp cluster enlarged): "Orange is lights, red is the light housing" (orange: the long lens and both round ones; red: the gold and black round them).
+4. No picture: "Match the shape of the nose".
+All built and shown on sheet 2 (4ebfa6404); his answer to it is open.

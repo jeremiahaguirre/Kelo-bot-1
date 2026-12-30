@@ -17,7 +17,8 @@ if (typeof laOnReady === 'function') laOnReady(() => { laHeliKitLoad(); });
 // Its sizes (metres), as the scripts have them: tests/la-helicopter.test.js measures the models against these
 const LA_HELI = {
   rotor: 7.65, disc: 4.42, tail: 10.0, nose: 5.9, floor: 0.95,
-  hinge: 1.42, gear: { nose: 1.571, main: 0.475, leg: 0.18, lid: 1.65, flat: 2.8 },   // (the door swung up, rad; the nose leg folds back into its bay, rad; the main bogies ride straight up on their sliding tubes, and those into the stubs, m; how far the main bays' lids open, and the nose's, which lie flat against the belly, rad)
+  hinge: 1.15, strut: { on: [2.42, -0.93], door: [-1.225, -0.46], at: [2.975, -0.69] },   // (its gas struts: on the frame, on the door from its hinge, the hinge: y, z)
+  gear: { nose: 1.571, main: 0.475, leg: 0.18, lid: 1.65, flat: 2.8 },   // (hinge: the door swung up, rad: its outer edge hangs below its crest, as drawn; the nose leg folds back into its bay, rad; the main bogies ride straight up on their sliding tubes, and those into the stubs, m; how far the main bays' lids open, and the nose's, which lie flat against the belly, rad)
   step: { out: 0.44, arm: 0.315, down: 2.52 },               // (the tray slides out, the lower tread's arms swing over so far)
   seat: { x: -0.17, z: -0.67, y: 0.44 },                    // (his chair, facing forward: under his hips, the cushion's top over the floor)
   way: [[0.82, 0, -2.9], [0.82, 0, -2.3], [0.82, 0.24, -1.88], [0.82, 0.48, -1.6], [0.82, 0.725, -1.2], [0.80, 0.95, -0.86], [0.32, 0.95, -0.66]],   // (from the pad up its three steps into the cabin)
@@ -198,7 +199,9 @@ function laHeliPose(H) {
       H.g.position.set(A.x, A.y, A.z); H.body.rotation.set(A.roll, A.yaw, A.pitch);
       // the door swings up in the first half, then the treads slide out and swing down (and the other way round)
       const d = laHeliEase(H.door / 0.6), out = laHeliEase((H.door - 0.45) / 0.3), arm = laHeliEase((H.door - 0.7) / 0.3) * S.step.down;
-      N.door.rotation.x = S.hinge * d; N.step.position.z = -1.10 - S.step.out * out; N.step_arm.rotation.x = arm;
+      N.door.rotation.x = S.hinge * d; const cs = Math.cos(S.hinge * d), sn = Math.sin(S.hinge * d), T = S.strut, ty = T.at[0] + T.door[0] * cs - T.door[1] * sn - T.on[0], tz = T.at[1] + T.door[0] * sn + T.door[1] * cs - T.on[1];
+      for (const i of [1, 2]) { N['strut_' + i].rotation.x = Math.atan2(-tz, -ty); N['rod_' + i].position.y = -Math.hypot(ty, tz); }
+      N.step.position.z = -1.10 - S.step.out * out; N.step_arm.rotation.x = arm;
       N.step_low.position.set(0, -0.016 - 0.034 * Math.cos(arm) - S.step.arm * Math.sin(arm), -0.15 + S.step.arm * Math.cos(arm));
       for (const M of [N, H.F]) {
         // (the lids open in the first fifth, then the legs move; the main bays close again round their legs, the nose's stays open while its leg is down)

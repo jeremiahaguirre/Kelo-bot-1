@@ -1,7 +1,7 @@
 # The penthouse's helicopter, outside: Jeremiah's drawing A-402 ("Aero-X190 Apex"). CC0, own work.
 #   PYTHONPATH=<numpy> blender -b --python tools/blender/la-helicopter/outside.py
 # Written on the sheet: rotor 15.3 m, length 15.9 m, five blades, twin nose wheels. The rest is measured off its side view (73.5 px a metre) and its big view.
-# Parts: body, door (gull-wing, left), step (slides out under it), rotor > blade_1..5, fan, gear_nose, gear_left, gear_right (swing up), ties (straps on the pad),
+# Parts: body, door (gull-wing, left), strut_1/2 > rod_1/2 (its gas struts), step (slides out under it), rotor > blade_1..5, fan, gear_nose, gear_left, gear_right (swing up), ties (straps on the pad),
 #        clearglass is the material `smoked`. FAR=1: the far model (no inside, few faces).
 import sys, os
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
@@ -62,25 +62,42 @@ for k, side in ((skin, 1), (left, -1)):
     p = 'door' if side < 0 and not FAR else None
     k.frame(grow(DOOR, .004), .012, m='dark', up=-.02, g='gap', wall='dark')
     k.cut(DOOR, part=p, g='door', up=0)
+    for q in k.F:      # (its face is the lighter sapphire down to the belt, as drawn)
+        if q[1].get('g') == 'door' and q[1]['k'] in (4, 5): q[1]['m'] = 'sapphire'
     k.band([(4.68, 2.02), (5.2, 2.09), (6.12, 2.05)], .062, part=p, **{**GOLD, 'g': 'doorgold'}, where=lambda P, t: t.get('g') == 'door')
+    k.band([(4.55, 1.13), (6.12, 1.70)], .085, part=p, **{**GOLD, 'g': 'doorgold'}, where=lambda P, t: t.get('g') == 'door')      # (the gold band across its lower face: on the open door it runs over the end that hangs down, as drawn)
     k.frame(DOORW, .05, part=p, **{**GOLD, 'g': 'doorgold'}); k.cut(DOORW, part=p, m='smoked', up=-.012, g='doorglass', wall='gold')
 
 HINGE = (MAST - 5.3, 2.975, -.69)
 if not FAR:
     door = empty('door', HINGE); PIVOT['door'] = HINGE
-    # the door's own thickness: a leather lining 70 mm inside its skin, its edge, the window's reveal
+    # a broad shell: a dark rim 13 cm wide and 11 cm deep all round, the lining set back in it with its ribs, the window's reveal, two gas struts
     from helikit import _stitch
-    T = .07; into = lambda v, d: Vector((MAST-v[0], v[1], v[2])) - Vector((-v[3], v[4], v[5]))*d
-    raw('door', 'navyleather', [([into(v, T) for v in p], [-Vector((-v[3], v[4], v[5])) for v in p]) for p, t in left.F if t.get('part') == 'door' and t.get('g') != 'doorglass'], -1)
-    def edge(o, y_in, d0, d1):
-        P = denser(o); A, B = [], []
-        for X, y in P: z = on_skin(LINES, X, y); A.append(Vector((MAST-X, y, z-d0))); B.append(Vector((MAST-X, y, z-d1)))
-        return A, B
-    A, B = edge(grow(DOOR, -.004), 0, .0, T+.01); strip('door', A, B, 'carbon', -1); A, B = edge(DOORW, 0, .0, T+.005); strip('door', A, B, 'gold', -1, inward=True)
-    A, B = edge(grow(DOOR, .010), 0, .02, .115); strip('body', A, B, 'gold', -1, inward=True)      # (the frame he steps through)
+    T, TL = .11, .055; into = lambda v, d: Vector((MAST-v[0], v[1], v[2])) - Vector((-v[3], v[4], v[5]))*d
+    raw('door', 'navyleather', [([into(v, TL) for v in p], [-Vector((-v[3], v[4], v[5])) for v in p]) for p, t in left.F if t.get('part') == 'door' and t.get('g') != 'doorglass'], -1)
+    lay = lambda P, d: [Vector((MAST-X, y, on_skin(LINES, X, y)-d)) for X, y in P]
+    def edge(o, d0, d1): P = denser(o); return lay(P, d0), lay(P, d1)
+    A, B = edge(grow(DOOR, -.004), .0, T); strip('door', A, B, 'lacquer', -1); A, B = edge(DOORW, .0, TL+.02); strip('door', A, B, 'gold', -1, inward=True)
+    R0 = denser(grow(DOOR, -.004)); R1 = grow(R0, -.13); A, B, C_ = lay(R0, T), lay(R1, T), lay(R1, TL-.01); F_ = []
+    for i in range(len(A)):
+        j = (i+1) % len(A); n = (A[j]-A[i]).cross(B[i]-A[i]).normalized(); n = -n if n.z > 0 else n; F_.append(([A[i], A[j], B[j], B[i]], [n]*4))
+    raw('door', 'lacquer', F_, -1); strip('door', B, C_, 'carbon', -1, inward=True)
+    A, B = edge(grow(DOOR, .010), .02, .125); strip('body', A, B, 'carbon', -1, inward=True)      # (the frame he steps through: dark, a slim gold line on its inner edge)
+    R0 = denser(grow(DOOR, .010)); R1, R2 = grow(R0, -.045), grow(R0, -.057); A, B, C_, D_ = lay(R0, .125), lay(R1, .125), lay(R2, .125), lay(R2, .150)
+    for U, V_, m in ((A, B, 'carbon'), (B, C_, 'gold')): raw('body', m, [([U[i], U[(i+1) % len(U)], V_[(i+1) % len(U)], V_[i]], [Vector((0, .1, 1)).normalized()]*4) for i in range(len(U))], -1)
+    strip('body', C_, D_, 'gold', -1, inward=True)
+    dl = lambda X, y, d, w=0: (MAST-X-HINGE[0]+w, y-HINGE[1], -(on_skin(LINES, X, y)-d)-HINGE[2])
     with on(door):
         for x in (-.45, .45): cyl((x-.10, .0, .03), (x+.10, .0, .03), .022, 'gold'); box(x-.05, x+.05, -.10, .0, -.10, .02, 'carbon', .01)
-        rail([(.30, -1.62, -.55), (.30, -1.62, -.47), (-.10, -1.62, -.47), (-.10, -1.62, -.55)], .014, 'gold')      # (the handle inside)
+        for X, w, ys in ((5.12, .028, (1.10, 1.3, 1.5, 1.7, 1.94, 2.08)), (5.60, .028, (1.10, 1.3, 1.5, 1.7, 1.94, 2.08))): loft([[dl(X, y, TL-.01, -w), dl(X, y, TL+.035, -w*.7), dl(X, y, TL+.035, w*.7), dl(X, y, TL-.01, w)] for y in ys], 'carbon', b=0)      # its ribs
+        loft([[dl(X, 2.05, TL-.01), dl(X, 2.055, TL+.04), dl(X, 2.095, TL+.04), dl(X, 2.10, TL-.01)] for X in (4.78, 5.4, 6.0)], 'carbon', b=0)
+        rail([dl(5.0, 1.36, TL-.01), dl(5.0, 1.36, TL+.09), dl(5.42, 1.36, TL+.09), dl(5.42, 1.36, TL-.01)], .014, 'gold')      # (the handle inside)
+        for X in (4.79, 5.96): box(MAST-X-HINGE[0]-.02, MAST-X-HINGE[0]+.02, -1.255, -1.195, -.49, -.40, 'steel', .006)
+    # (LA_HELI.strut has the same two points: on the frame, on the door)
+    for i, X in ((1, 4.79), (2, 5.96)):
+        box(MAST-X-.02, MAST-X+.02, 2.39, 2.45, -1.03, -.905, 'steel', .006); e = -1 if i == 1 else 1; box(*sorted((MAST-X, MAST-X-e*.12)), 2.395, 2.445, -1.03, -1.00, 'steel', .004)
+        with on(empty('strut_%d' % i, (MAST-X, 2.42, -.93))): cyl((-.026, 0, 0), (.026, 0, 0), .024, 'rim', None, 12); cyl((0, 0, 0), (0, -.62, 0), .021, 'dark', None, 14); cyl((0, -.60, 0), (0, -.625, 0), .024, 'gold', None, 14)
+        with on(empty('rod_%d' % i, (0, -.705, 0), bpy.data.objects['strut_%d' % i])): cyl((0, .60, 0), (0, 0, 0), .010, 'steel', None, 10); cyl((-.026, 0, 0), (.026, 0, 0), .022, 'rim', None, 12)
     for x in (.25, 1.15): box(x-.05, x+.05, 2.86, 2.955, -.70, -.56, 'carbon', .01)
 GL = 'farglass' if FAR else 'smoked'
 for k in (skin, left):
@@ -145,8 +162,8 @@ for s in (1, -1):
             if (n.dot(w) < 0) != inward: n = -n
             raw('body', m, [([A[i], A[j], B[j], B[i]], [n]*4)], s)
     F0, F1 = ring(6.36, OUTR), ring(6.36, INR); G0 = ring(6.44, [(cy+(y-cy)*1.03, cz+(z-cz)*1.03) for y, z in OUTR])
-    for i in range(6): j = (i+1) % 6; raw('body', 'gold', [([F0[i], F0[j], F1[j], F1[i]], [Vector((1, 0, 0))]*4)], s)
-    quads(F0, G0, 'gold'); quads(F1, ring(6.74, DEEP, .3), 'dark', True)
+    for i in range(6): j = (i+1) % 6; raw('body', 'steelblue', [([F0[i], F0[j], F1[j], F1[i]], [Vector((1, 0, 0))]*4)], s)
+    quads(F0, G0, 'sapphire'); quads(F1, ring(6.74, DEEP, .3), 'dark', True)
     N1 = [(3.63, .44), (3.655, .69), (3.38, .955), (3.10, 1.00), (2.985, .86), (2.985, .44)]; N2 = [(3.66, .36), (3.735, .73), (3.36, .93), (3.10, .96), (2.98, .80), (2.98, .40)]; N3 = [(3.36, .34), (3.40, .62), (3.24, .84), (3.08, .88), (2.96, .74), (2.96, .36)]
     st = [[(MAST-v.x, 0) for v in ring(6.44, OUTR)]]
     A = G0; B, C_, D = [[Vector((MAST-X, y, z)) for y, z in q] for X, q in ((7.0, N1), (7.78, N2), (7.98, N3))]
@@ -157,8 +174,6 @@ for s in (1, -1):
             for t in ((U[i], U[j], V_[j]), (U[i], V_[j], V_[i])):
                 n = (t[1]-t[0]).cross(t[2]-t[0]).normalized(); w = sum(t, Vector())/3-c; n = -n if n.dot(w) < 0 else n; raw('body', tone(i), [(list(t), [n]*3)], s)
     raw('body', 'carbon', [(D, [Vector((-1, 0, 0))]*6)], s)
-    # (its crest in gold)
-    loft([[(MAST-X, y+dy, s*(z+dz)) for dy, dz in ((.012, -.02), (.012, .012), (-.022, .020), (-.022, -.02))] for X, y, z in ((6.42, 3.603, .665), (7.0, 3.66, .692), (7.79, 3.742, .732))], 'gold')
 for s in both():
     # the compressor's face in the mouth: a dark ring, blades, a gold spinner
     with at(MAST-6.735, 3.265, .735):
@@ -410,7 +425,8 @@ def twin(r, w, gap, m='tyre'):
     n = 20 if not FAR else 8
     for s in (1, -1):
         z = s*gap/2; T = [(r*.60, -w/2+.014), (r*.80, -w/2), (r*.93, -w*.44), (r, -w*.26)]; G = [(r*.965, -w*.24), (r*.965, -w*.19), (r, -w*.17), (r, -w*.03), (r*.965, -w*.02)] if not FAR and r < .23 else []; H = T+G; lathe(H+[(a, -b) for a, b in H[::-1]], m, 'z', 0, 0, z, n, cap=False)
-        for k in (1, -1) if not FAR else (s,):
+        if not FAR: lathe([(r*.61, -s*(w/2-.016)), (0, -s*(w/2-.03))], 'dark', 'z', 0, 0, z, 12, cap=False)      # (the sides that face each other: a plain dark disc)
+        for k in (s,):
             lathe([(r*.61, k*(w/2-.014)), (r*.585, k*(w/2+.002)), (r*.52, k*(w/2-.004)), (r*.50, k*w*.26)], 'steel', 'z', 0, 0, z, n, cap=False); lathe([(r*.51, k*w*.27), (r*.24, k*w*.20), (r*.22, k*w*.42), (r*.10, k*w*.46), (0, k*w*.46)], 'rim', 'z', 0, 0, z, n-6 if not FAR else 6, cap=False)
         if not FAR:
             for i in range(5): a = math.pi*i/2.5; cyl((math.cos(a)*r*.37, math.sin(a)*r*.37, z-w*.30), (math.cos(a)*r*.37, math.sin(a)*r*.37, z+w*.30), r*.05, 'steel', None, 6)

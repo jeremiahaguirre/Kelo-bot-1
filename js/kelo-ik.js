@@ -741,7 +741,8 @@ function keloApplyReach(t, dt, ctx) {
       // (climbing out of a cab his hand's way starts on the hand and is timed by the climb already, js/kelo-cab.js: held to
       // KELO_HAND_MAX beside a body going down steps it fell behind, then caught up 12.3 cm in a frame, the dozer)
       const timed = typeof keloCabGrabOut === 'function' && keloReach.fn === keloCabGrabOut;
-      const ride = mode === 'ride' || (mode === 'world' && keloReach.walk), gmi = ride ? _ikMgi.copy(gm).invert() : null;
+      // (what he carries as he walks too: eased in the world his hands hung 25 to 45 cm behind a carton at a quick walk)
+      const ride = mode === 'ride' || (mode === 'world' && keloReach.walk) || (mode === 'handoff' && state.isWalking), gmi = ride ? _ikMgi.copy(gm).invert() : null;
       if (rawL && Number.isFinite(rawL.x)) {
         _ikReachL.copy(rawL); K.holdL = false;
         if (!K.hasReachL) { K.reachPosL.copy(_ikReachL); K.hasReachL = true; }

@@ -1,3 +1,136 @@
+# Hands and mind #10 (2026-12-30), on fix/hands-mind8 (from #9's 27a47bb). READ FIRST; #9's to #1's handoffs follow below. READY
+
+READY: the code is 6296aef (what comes after it is this file, GEMINI.md). Not merged with trial/update4c e2d81eb here; a trial join of the two had no conflict and builds.
+
+## Cured (each seen in pictures or measured)
+| what | was | now |
+|---|---|---|
+| ANYTHING he carries between his palms at a quick walk (js/kelo-ik.js, js/kelo-handoff.js keloHandoffReach) | his hands hung 25 to 30 cm behind it (hand targets eased in the world, and one frame old) | 0 cm (measured with a carton, 26 s) |
+| Planks on the work bench, and in the bay (js/projects.js projectStackDown, handoff option flat) | stood on their END, he sawed over his head | lie along the bench, the saw on them; his own logs: one log before him under the saw |
+| Lemonade and other cold drinks (js/pastimes.js stovePrepBuild, js/shopmaker.js) | stirred in the frying pan, empty hands | a table with a glass jug beside the stove (prep-table.glb), water first, the jug fills, long spoon. Hot drinks and food stay on the hob |
+| What the card names while he cooks (stoveTipIn) | not in his hands | out of his pack, tipped over the pot, back into it. The pan stays on the hob, the finished thing goes through his hands |
+| Bag of lemons, onions, pears, potatoes | a basket of red apples | their own colour and shape |
+| Tow chain (js/maintenance.js, tow-chain.glb) | a grey ring, then a bar | a coil of chain in his hands, a chain between the two machines, his hands at the hitch and the eye |
+| Parts parcel | a plain brown block | a carton |
+| The crate pad | a new delivery while the emptied crate still stood would have stayed on the pad after the forks took it (read in the code) | cured, tested in the code only |
+| "Digging the side ditches" (js/roadworks.js) | 100 s beside the excavator, arms hanging | the card says he looks them over |
+
+## Played, right
+Gun off the garage cart while he holds one, and back (visible: yes, no, yes); bicycle frame weld (nozzle 0.1 to 5.1 cm from the crack); dump truck frame; bench after the woodshop has cut; the crate (stands till he is about 27 u away, gone at 33); squash; T-shirt (0 to 4 cm); corn dog to 27 s. Picnic table in the bay: the empty hands are his walks back for the next part (18 of 230 s).
+The star card is stage make-up on an acting job (a costume with kind 'star'), not the Walk of Fame: right.
+
+## Cards: 1 still not seen, farm.js "Digging the drainage ditches" (#9 played it: at the wheel, 63 s on foot with empty hands, no picture)
+Cannot come up any more, still in the code: trips.js "Digging with the excavator" (excavator 11.2 u, lowboy 8.6: always the low-loader), workshopnorth.js "Grinding out the frame crack" (needs job.trailer, nothing sets it). Never came up: earthworks.js "Digging the side ditch" (1 play), shopmaker.js "Wiping it dry" (2 plays). All in scripts/hands-cards.json.
+
+## OPEN
+- A tow by the bulldozer ended "stopped short of the shop" and a picnic table on the forklift "interrupted" in 2 of 6 plays (Driving's; my scenes placed the machines).
+- The corn dog's last bites after 27 s not looked at again.
+
+## Gates on 6296aef
+Affected tests against 14e725c2b: 230 of 230 files. build:site, build:web. Smoke 174 models, 0 page errors, 0 missing files. Live's six saves (main a7423ff64): 0 page errors, farms differ: nothing, quarry record kept. Full npm test NOT run.
+Frame time, joined with e2d81eb against e2d81eb: garage hall High 10.0 / 10.2 ms, Low 8.9 / 9.0; kitchen High +1.6 % (+/- 4.8), Low -0.6 (1.7); woodshop Low -2.3 (1.7), High +1.6 (0.7) in the first minute (swapped the same), after a minute's rest -2.6 (2.2): no lasting cost.
+Sheet: .claude/handoffs/hands-sheet-11.jpg. Scenes: scenes/cards3, cards4, point2, sheet11 (.xj.js). hands-look.js: window.__lookFrom puts the near camera where a scene wants it. Blender: PYTHONPATH with numpy for Python 3.12.
+
+---
+
+# Hands and mind #9 (2026-12-30), on fix/hands-mind8 (from #8's 14e725c2b)
+
+STOPPED at the context limit. Point 3 (the seat) is done, point 4 mostly, point 1 partly (20 cards left), points 2 and 5 not done, no sheet.
+
+## Cured
+| what | was | now |
+|---|---|---|
+| Sitting on a bench with a back (js/shopmaker.js makerSeatTop, makerSeatArm) | on top of its BACK, some 40 cm over the seat, hands in the air | on its seat, back against the back, a hand on each thigh. Seen from the side: oak bench. Garden bench, stool, two kinds of chair: seen on their seats BEFORE the last change to the hands. Feet on the ground: seen on the stool; at the bench a log of the fire hides them |
+| Frame weld in the garage (js/garage.js garageMigWeld) | nozzle 20 to 29 cm off the crack, sparks from another place | nozzle 0.2 to 3.1 cm from the crack (measured, pickup), sparks from the nozzle, he stands between the wheels |
+| Gloves there | bare hands | a stand with welding gloves in the hall (glovesWeldG, js/workgloves.js), on before, off after: seen. The bicycle's frame: same code, NOT played |
+| The gun on the welder's cart | one mesh with the cart | part "gun" (hall.py hallmig), out of sight while he holds one: code and test, NOT seen in a picture (my camera stood wrong) |
+| Writing to the person who codes his world (js/coderequests.js wishWriteAt) | waved at his porch | at a computer at NetNode |
+| Unpacking a crate by hand (js/cratepad.js) | stood a step off, the crate was gone | both hands on its lid; it stands until he is 24 u away (that end NOT seen) |
+| Packing a farm order (js/orders.js vorderPackAtTable) | arms hanging at an empty table, then a crate in them | crate off the stack, on the table, hands in it, up again |
+| Building at the bench what the woodshop has cut (js/projects.js) | sawed the air: nothing on the bench | goes on to the building: NOT played after the change |
+
+## Cards still not seen (20)
+- agent.js Welding a stand-in: played, but the card itself never came up (he goes straight to the welding, "MIG welding part 2 of 2", which looks right); workshop.js "Welding: <title>": the same.
+- assembly.js Writing the bill of materials: played, up for under a second; he sits at the computer. Not in a picture.
+- assembly.js "Welding: ...": my scene gave false (parts list set by hand); look at buildNextSubAssembly's conditions.
+- earthworks.js side ditch: startRoadworks(null, null) gives a road without a line (J null): set data by hand or give from and to.
+- electronics.js scraping, screwing the lid; shopmaker.js Wiping it dry: the job must be collected; ending the cycle by hand did not do it (c.until is not the right field).
+- emptypallets.js parking bay 1, heavygoods.js Post Office: my scenes set no pallet / no waiting thing.
+- farm.js drainage ditches: 900 s played, on foot 63 s with empty hands, the rest at the wheel; no picture.
+- farm2year.js Feeding the cows (from the mixer), Washing and packing; farmpack.js Washing the harvest: X.plots is empty in a new farm: use the job list's own p (scripts/all-jobs-list.cjs, 'harvest ').
+- lastudio.js star. projects.js both saw cards WITH wood on the bench. trips.js excavator: planned as "lowloader", never the trailer: it may be that the card cannot come up any more. woodshop.js Making .... workshopnorth.js Grinding out the frame crack (a dump truck, garage:body dump truck).
+Scenes: scenes/cards2.xj.js, --cap2 must be set as well as --cap with --group 1.
+
+## OPEN
+- Lemonade is mixed in the frying pan on the stove, and what the card names (tomatoes, onion) is not in his hand.
+- Putting it together (picnic table in the bay): he stands with empty hands beside the pieces for part of it: not looked into.
+- Points 2 and 5 of the brief: squash, parts parcel, tow chain, the corn dog, the T-shirt.
+- Rule found: inside a reach function his body is half posed. Where a held thing IS, take from its matrixWorld (the last picture), not worked out anew.
+
+## Gates
+Affected tests against 14e725c2b: 124 files passed. build:site, build:web good; smoke 174 models, 0 page errors, 0 missing files. NOT run: a save from live, frame times, full npm test.
+
+---
+
+# Hands and mind #8 (2026-12-30), on fix/hands-mind7 (from #7's a024d97, trial/update4c 3413172 joined). NOT READY: 26 cards still not seen
+
+## Cured
+| what | was | now |
+|---|---|---|
+| Picking the green beans, the squash (js/farm2year.js farmPickBed) | stood at the bed's end, arms hanging, 531 s | a crate from the packing shed beside him, on his knee, one hand at the plant, the other to the crate, which fills: seen with beans, squash NOT played |
+| Sitting on a seat he made (js/shopmaker.js) | the bench out of his hands stayed for good beside the one he sat on, his feet in it | one bench, set down, taken up again: seen |
+| The same fault, `placed: true` (no function) (js/maintenance.js) | parts parcel and tow chain left lying for good | parcel tidied when he is away, chain gone as the hooked one is drawn: NOT played |
+| Frame weld in the garage, truck and bicycle (js/garage.js garageMig*, js/bikestand.js) | sparks off his bare fist | the studio's MIG gun off the cart, 1 cm from his palm, its lead, back on the cart: played; in the pictures the gun itself is mostly behind his hand |
+| Last bites of crepe, cone, corn dog (js/bites.js eatOutTip, biteOff) | 10 to 27 cm from his mouth | nearest in each bite 1.5 to 6 cm. His fist was sent by where the food was drawn a frame before |
+| Filling in an old hole (js/mining.js) | without a shovel the auger of his fist turned | takes the shovel as he begins: seen (the missing shovel came from my scene, not from a game) |
+| Concrete: "Setting the forms" while he digs (js/plants.js) | card said forms | "Digging out for the forms" |
+
+## Looked at, right
+Train ticket (0 to 3 cm from both palms, then into his pack), trying on the tee (both hands on it), survey kit on its tripod, watering, hay fork, layer mash, gate hinge, jackhammer, playing with the cat, post driver in the orchard, spreading concrete. The can of diesel: measured only.
+
+## Cards still not seen (26)
+- agent.js: Welding a stand-in for the ${thing}
+- assembly.js: Writing the bill of materials
+- assembly.js: Welding: 
+- coderequests.js: Writing to the person who codes his world
+- cratepad.js: Unpacking the crate of ${c.what}
+- earthworks.js: Digging the side ditch
+- electronics.js: Writing the firmware
+- electronics.js: Scraping the enclosure off the bed
+- electronics.js: Screwing the lid shut
+- emptypallets.js: Making room in parking bay 1
+- farm.js: Digging the drainage ditches
+- farm2year.js: Feeding the cows
+- farm2year.js: Washing and packing
+- farmpack.js: Washing the harvest
+- heavygoods.js: Making room at the Post Office
+- lastudio.js: Sticking on a star
+- orders.js: Packing: ${short}
+- projects.js: Sawing logs into rough boards
+- projects.js: Sawing the pieces to length
+- quarry.js: Drilling and blasting
+- shopmaker.js: Wiping it dry
+- shopmaker.js: Making ${o.dish} for ${o.for}
+- trips.js: Digging with the excavator
+- woodshop.js: Making ${wsWhat(pr.name)} in the woodshop
+- workshop.js: Welding: ${title}
+- workshopnorth.js: Grinding out the frame crack
+Played but the card never came up: do:buildProject and project:bench (saws in the woodshop instead), do:cookFoodOrder ("no order"), trip:excavator ("cannot"), la:studio:star ("not there": give him the star's shop first), road:new (waits for the survey kit), farm2:harvest potato (PAGE error in prepare: "reading 'position'", not looked into), machine to the end:pcbmill. Their results were read by title only: 'Feeding the cows' was played (xk:cows from the mixer) and farmland:drain too (he walked, empty hands; no picture), look at those first.
+Scenes: scenes/cards.xj.js (XJ=), scenes/bites.xj.js. Pages need state.isPracticing = true, or he tidies his tool away.
+
+## OPEN
+- Corn dog, late bites: 7 cm in one picture, his fist before his eye.
+- The gun drawn on the hall welder's cart is one mesh with the cart: it stays there while he holds one. Needs a node of its own (tools/blender/workshop/machines/hall.py hallmig).
+- He welds in the garage without gloves: no welding gloves in that hall.
+- xk:can of diesel gave false after 58 s and the can stayed 34 s in his hands with no step (called alone, may be the scene).
+- The T-shirt with hanging arms was not seen. Orchard: the trees themselves (only the trellis was played).
+
+## Gates
+Affected tests against 3413172: see the report. build:site, build:web good, smoke 174 models, 0 page errors, 0 missing files (before the last two-line change in js/shopmaker.js). NOT run: a save from live, frame times, full npm test.
+Sheet: sheet-10.jpg (four changes, before beside now).
+
+---
+
 # Hands and mind #7 (2026-12-30), on fix/hands-mind6 (from #6's 0fce8aa). READ FIRST; #6's to #1's handoffs follow below
 
 ## 1. The check proves itself now, and what it found

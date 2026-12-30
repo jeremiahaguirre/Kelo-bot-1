@@ -297,6 +297,13 @@ function laPalms(W, spots) {
       trunkGeo.computeVertexNormals();
       const palmTex = laPalmTrunkTexture();
       const trunkMat = new THREE.MeshStandardMaterial({ color: 0xffffff, map: palmTex, bumpMap: palmTex, bumpScale: 0.045, roughness: 0.92 });
+      // (a trunk right before the lens is seen through, as everything else that comes between: from a Kuber the palms of the middle strip went by 2 u off and filled the
+      // picture. They are one mesh, so it is done where they are drawn: thinned out from 4.5 u in, all but gone at 2)
+      trunkMat.onBeforeCompile = sh => {
+        sh.fragmentShader = sh.fragmentShader.replace('#include <clipping_planes_fragment>', `#include <clipping_planes_fragment>
+          { float near = length(vViewPosition); if (near < 4.5 && fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715)))) >= smoothstep(1.8, 4.5, near)) discard; }`);
+      };
+      trunkMat.customProgramCacheKey = () => 'la-palm-near';
       const leafMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.72, side: THREE.DoubleSide });
       // the fronds sway in the wind on the GPU like the home trees (realism.js foliageSwayShader, js/wind.js), on
       // every graphics level: more toward the tips (keloSway), the crown's heart still
@@ -1084,11 +1091,27 @@ async function laWalkRunAsync(gen) {
     }
 function laWalkWay(W, here, path, opts = {}) { return laWalkRun(laWalkWayGen(W, here, path, opts)); }
 function laWalkWayAsync(W, here, path, opts = {}) { return laWalkRunAsync(laWalkWayGen(W, here, path, opts)); }
+// He stands off the pavements (a yard, a car park, behind a shop) and the first point of his way is not in plain view: to the nearest pavement his own body can come to
+// first, or to the nearest point of the walking network (inside the studio's wall there is no pavement), and on from there. The way began with a straight line to that point, through whatever stood there: behind the car showroom he went to and fro along its back wall for good, its
+// front door his goal (BUG-737, the rule in js/findaway.js). null: in plain view, on another level, or no pavement he can come to; as ever then
+const LA_OFF_STREET = { FAR: 170, MOST: 600000 };   // (from the middle of the studio lot it is 93 u to the first point of the network)
+function* laWalkOffStreet(W, here, path) {
+      const to = path[0], y = here.y !== undefined ? here.y : LA_CURB, O = LA_ORIGIN, a = { x: here.x + O.x, z: here.z + O.z }, b = { x: to.x + O.x, z: to.z + O.z }, M = W.walkMap;
+      if (!M || typeof wayBodyKnows !== 'function' || !wayBodyKnows() || !W.solidFrom || solid.pass < W.solidFrom + 2 || Math.abs(y - LA_CURB) > 0.4 || Math.abs((to.y !== undefined ? to.y : LA_CURB) - y) > 0.4) return null;
+      const far = Math.hypot(b.x - a.x, b.z - a.z); if (far < 2 || solidClear(solidStill((a.x + b.x) / 2, (a.z + b.z) / 2, y, far / 2 + 1).filter(r => !solidDoor(r.o)), a, b, y)) return null;
+      const paved = p => { const x = p.x - O.x, z = p.z - O.z; return laWalkKind(W, x, z) === 1 && laWalkFree(M, laWalkCellAt(M, x, z)); }, goal = path[path.length - 1];
+      const near = W.nav && W.nav.nodes ? W.nav.nodes.filter(n => Math.abs((n.y !== undefined ? n.y : LA_CURB) - y) < 0.3 && Math.hypot(n.x - here.x, n.z - here.z) < LA_OFF_STREET.FAR) : []; let on = null;
+      const stop = p => { if (paved(p)) return 1; const n = near.find(q => Math.hypot(q.x + O.x - p.x, q.z + O.z - p.z) < 0.5); if (!n) return 0; near.splice(near.indexOf(n), 1); on = laNavPath(W, n, goal); return on ? 1 : 0; };
+      stop.far = LA_OFF_STREET.FAR; stop.most = LA_OFF_STREET.MOST;
+      const r = yield* solidWayOutSteps(a, y, [], stop), way = r && !r.through && r.way;
+      return way && way.length && (on || paved(way[way.length - 1])) ? { way: way.map(q => ({ x: q.x - O.x, z: q.z - O.z, y: LA_CURB })), path: on } : null;
+    }
 function* laWalkWayGen(W, here, path, opts = {}) {
       if (!W.walkMap && W.streets) laWalkMapBuild(W);
       const onGround = n => Math.abs((n.y !== undefined ? n.y : LA_CURB) - LA_CURB) < 0.06 && laWalkKind(W, n.x, n.z) === 1;
       const pts = [];
       let runStart = laWalkKind(W, here.x, here.z) === 1 ? { x: here.x, z: here.z } : null;
+      if (!runStart && path.length) { const off = yield* laWalkOffStreet(W, here, path); if (off) { pts.push(...off.way); const e = off.way[off.way.length - 1]; if (off.path) path = off.path; else runStart = { x: e.x, z: e.z }; } }
       function* flush(endNode) {
         if (!runStart) return true;
         const r = yield* laWalkRouteGen(W, runStart.x, runStart.z, endNode.x, endNode.z, opts);

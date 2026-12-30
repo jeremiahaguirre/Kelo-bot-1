@@ -473,7 +473,7 @@ function buildStove3D() {
       const spoon = new THREE.Group(), wood = new THREE.MeshStandardMaterial({ color: 0xb9884f, roughness: 0.8 });
       const stick = new THREE.Mesh(new THREE.CylinderGeometry(0.014, 0.018, 0.5, 8), wood), bowl = new THREE.Mesh(new THREE.SphereGeometry(0.05, 10, 8), wood);
       stick.position.y = 0.27; bowl.scale.set(1, 0.9, 0.35); bowl.position.y = 0.03; spoon.add(stick, bowl); spoon.visible = false; g.add(spoon);
-      pan.visible = false;
+      food.visible = false;   // (the pan stands on the hob for good, empty: it was there and gone again in one frame, before his eyes)
       g.add(pan);
       const steam = [];
       for (let i = 0; i < 5; i++) {
@@ -491,6 +491,85 @@ function buildStove3D() {
       scene.add(g);
       worldObstacles.push({ x: s.x, z: s.z, r: 0.8 });
       pastimeStoveGroup = g;
+      stovePrepBuild();
+    }
+// The little table beside the stove (Blender, tools/blender/items/models/prep-table.py: 0.60 x 0.42 m, 0.80 m high) with the glass jug and its long
+// spoon: what he drinks cold is mixed there, not in the frying pan (Hands #10). It comes with the stove and stays. jug, spoon: metres from its middle
+const PREP_TABLE = { dx: 0.1, dz: 1.62, file: { file: 'items/prep-table.glb', metres: 1.03 }, jug: [-0.15, 0.8, 0.11], inside: 0.8125, rim: 1.03, handle: [-0.243, 0.945, 0.11], full: 0.8 };
+let stovePrep = null;
+function stovePrepBuild() {
+      if (stovePrep || typeof loadRealModelFile !== 'function' || typeof copyRealModel !== 'function') return;
+      const s = PASTIME_SPOTS.stove, g = new THREE.Group(), at = { x: s.x + PREP_TABLE.dx, z: s.z + PREP_TABLE.dz };
+      g.name = 'Prep table'; g.scale.setScalar(1.6); g.position.set(at.x, getAnalyticalGroundHeight(at.x, at.z), at.z); g.rotation.y = Math.PI / 2;   // (its long side to him, who stands east of it, as at the stove)
+      stovePrep = { g, at, jug: null, juice: null, spoon: null, level: 0 }; scene.add(g);
+      // (its corners lie 0.59 from its middle; a circle at either end, so he comes up close to its long side)
+      const o = [-0.3, 0.3].map(d => ({ x: at.x, z: at.z + d, r: 0.3 })); if (typeof addObstacle === 'function') addObstacle(o); else worldObstacles.push(...o);
+      stovePrep.ready = loadRealModelFile(PREP_TABLE.file).then(m => {
+        if (!m) return; g.add(copyRealModel(m)); const P = stovePrep, part = n => { let q = null; g.traverse(c => { if (!q && c.name === n) q = c; }); return q; };
+        P.jug = part('jug'); P.juice = part('juice'); P.spoon = part('spoon'); if (P.spoon) P.home = { p: P.spoon.position.clone(), q: P.spoon.quaternion.clone() };
+        if (P.juice) P.juice.traverse(c => { if (c.isMesh) c.material = c.material.clone(); }); stovePrepLevel(0);
+      });
+    }
+function stovePrepLevel(k, color = null) {
+      const P = stovePrep; if (!P || !P.juice) return; P.level = k; P.juice.visible = k > 0.01; P.juice.scale.y = Math.max(0.01, k);
+      if (color !== null) P.juice.traverse(c => { if (c.isMesh) c.material.color.setHex(color); });
+    }
+// A point of the table (metres from its middle, its foot on y = 0) in the world
+function stovePrepPt(p, out) { stovePrep.g.updateWorldMatrix(true, false); return stovePrep.g.localToWorld(out.set(p[0], p[1], p[2])); }
+function stoveSmooth(k) { k = Math.max(0, Math.min(1, k)); return k * k * (3 - 2 * k); }
+// What the card names, in his hands: out of the pack on his back, over the pot (at: a world point, its rim) and tipped, bits of it falling in, and what is
+// left of it back into the pack. grow(k), 0 to 1: as it goes in. False: nothing could be held (then he waits the time out as before)
+async function stoveTipIn(name, at, grow = null, ms = 4200) {
+      const put = k => { if (grow) grow(k); }, dull = async () => { await new Promise(q => setTimeout(q, 2200)); put(1); return false; };
+      if (typeof buildItemModel3D !== 'function' || typeof setCarriedObject !== 'function' || typeof keloHandoffSettled !== 'function' || typeof setKeloReach !== 'function' || typeof keloGroup === 'undefined' || !keloGroup || (typeof carriedObject !== 'undefined' && carriedObject)) return dull();
+      const o = buildItemModel3D(name, { label: false }); if (!o) return dull();
+      if (o.userData.realModelPending) await Promise.race([o.userData.realModelPending, new Promise(q => setTimeout(q, 4000))]);
+      const T = new THREE.Group(); o.children.slice().forEach(c => T.add(c)); o.add(T);   // (it tips within what he carries: that itself is held by his arms)
+      setCarriedObject(o, 0, { inHand: true, fromPack: true }); await new Promise(q => setTimeout(q, 1700)); if (carriedObject !== o) { put(1); return false; }
+      const inv = new THREE.Matrix4(), w = new THREE.Vector3(), q = new THREE.Vector3(), l = new THREE.Vector3(), r = new THREE.Vector3(), b = new THREE.Box3(), m = new THREE.Matrix4(), clock = keloClock();
+      T.updateWorldMatrix(true, true); inv.copy(T.matrixWorld).invert(); T.traverse(c => { if (c.isMesh && c.geometry) { if (!c.geometry.boundingBox) c.geometry.computeBoundingBox(); b.union(new THREE.Box3().copy(c.geometry.boundingBox).applyMatrix4(m.multiplyMatrices(inv, c.matrixWorld))); } });
+      const scale = o.getWorldScale(new THREE.Vector3()).y, h = b.max.y - b.min.y, cx = (b.min.x + b.max.x) / 2, cz = (b.min.z + b.max.z) / 2, half = (b.max.x - b.min.x) / 2;
+      const low = String(name).toLowerCase(), col = (STOVE_BITS.find(e => e[0].test(low)) || [null, 0xe7d8b0])[1], fine = /sugar|flour|salt|milk|water|cream|juice|coffee|tea|cocoa/.test(low), mat = new THREE.MeshStandardMaterial({ color: col, roughness: 0.6 }), geo = new THREE.SphereGeometry(fine ? 0.012 : 0.034, 8, 6), bits = [];
+      for (let i = 0; i < (fine ? 14 : 5); i++) { const e = new THREE.Mesh(geo, mat); e.visible = false; scene.add(e); bits.push(e); }
+      const hold = () => { T.updateWorldMatrix(true, false); return { l: l.set(cx + half, b.min.y + h * 0.42, cz).applyMatrix4(T.matrixWorld), r: r.set(cx - half, b.min.y + h * 0.42, cz).applyMatrix4(T.matrixWorld) }; };
+      setKeloReach(hold, ms + 60000, { held: true });
+      try {
+        while (clock() < ms && carriedObject === o) {
+          const t = clock(), a = stoveSmooth(t / 1100) * stoveSmooth((ms - t) / 900), lean = 1.9 * a, yaw = keloGroup.rotation.y;
+          // (its mouth over the pot, 5 cm up: its foot lies back from there by its own height, leaning)
+          o.updateWorldMatrix(true, false); o.getWorldPosition(w); const H = h * scale;
+          const dx = at.x - Math.sin(yaw) * H * Math.sin(lean) - w.x, dy = at.y + 0.08 - H * Math.cos(lean) - w.y, dz = at.z - Math.cos(yaw) * H * Math.sin(lean) - w.z;
+          q.set(w.x + dx * a, w.y + dy * a, w.z + dz * a); o.worldToLocal(q); T.position.copy(q); T.rotation.x = lean;
+          const n = bits.length, from = 1300, span = ms - from - 1300;
+          bits.forEach((e, i) => { const f = (t - from - i / n * span) / 260; e.visible = f > 0 && f < 1; if (e.visible) e.position.set(at.x + ((i * 7) % 5 - 2) * 0.008, at.y + 0.07 - 0.2 * f * f, at.z + ((i * 3) % 5 - 2) * 0.008); });
+          put(stoveSmooth((t - from) / span)); await keloNextFrame();
+        }
+      } finally {
+        clearKeloReach(hold); T.position.set(0, 0, 0); T.rotation.x = 0; bits.forEach(e => scene.remove(e)); geo.dispose(); mat.dispose(); put(1);
+        if (carriedObject === o) { setCarriedObject(null, 0, { pack: true }); await keloHandoffSettled(); }
+      }
+      return true;
+    }
+const STOVE_BITS = [[/tomato/, 0xd62f1f], [/onion/, 0xeadfc4], [/lemon|corn/, 0xf2d52a], [/carrot|orange|pumpkin|squash/, 0xea7d1c], [/water/, 0xbfe3ee], [/sugar|salt|flour|milk|cream/, 0xf8f6ef], [/coffee|cocoa|chocolate/, 0x4a2c17], [/lettuce|basil|herb|spinach|pea|broccoli|\btea\b/, 0x5c8a35], [/berr/, 0x51408f], [/bread|pasta|rice|noodle/, 0xe2c080], [/meat|beef|sausage|bacon/, 0x9c4a3c]];
+// Cold drinks: the jug on the table filled, stirred with the long spoon, one hand on the jug's handle
+const STOVE_JUICE = [[/orange|mango/, 0xf6a21c], [/smoothie|berr|punch|kombucha/, 0xc9537a], [/shake|milk/, 0xf4ead6], [/apple|cider/, 0xd99a35], [/tea|soda|coffee|latte/, 0x9a5a22]];
+function stoveJuice(dish) { const e = STOVE_JUICE.find(q => q[0].test(String(dish || '').toLowerCase())); return e ? e[1] : 0xf8ea9e; }
+async function stovePrepStir(ms) {
+      const P = stovePrep; if (!P || !P.spoon || typeof setKeloReach !== 'function') { await new Promise(q => setTimeout(q, ms)); return; }
+      const clock = keloClock(), S = P.spoon, l = new THREE.Vector3(), r = new THREE.Vector3(), up = new THREE.Vector3(0, 1, 0), J = PREP_TABLE.jug, a = new THREE.Vector3(), d = new THREE.Vector3(), Q = new THREE.Quaternion(), go = 1100;
+      const pose = () => {   // (in his right hand off the board, round in the jug, and back)
+        const t = clock(), k = stoveSmooth(t / go) * stoveSmooth((ms - t) / go), w = t / 1000 * 4.2, x = S.parent; a.set(J[0] + Math.cos(w) * 0.02, PREP_TABLE.inside + 0.012, J[2] + Math.sin(w) * 0.02);
+        d.set(0.2 - Math.cos(w) * 0.05, 1, 0.1 - Math.sin(w) * 0.05).normalize(); x.updateWorldMatrix(true, false); P.g.localToWorld(a); x.worldToLocal(a); Q.setFromUnitVectors(up, d);
+        S.position.lerpVectors(P.home.p, a, k); S.position.y += Math.sin(Math.PI * k) * 0.28; S.quaternion.copy(P.home.q).slerp(Q, k); S.updateWorldMatrix(true, false);
+        return { l: stovePrepPt(PREP_TABLE.handle, l), r: S.localToWorld(r.set(0, 0.29, 0)) };
+      };
+      setKeloReach(pose, ms + 2000, { held: true }); try { await new Promise(q => setTimeout(q, ms)); } finally { clearKeloReach(pose); S.position.copy(P.home.p); S.quaternion.copy(P.home.q); }
+    }
+// He takes what he made up, off the hob or the table (from: a world point; gone(): it is no longer there), and into the pack: it is on its way to the Storehouse
+async function stoveTakeMade(name, from, gone) {
+      if (typeof buildItemModel3D !== 'function' || typeof setCarriedObject !== 'function' || typeof keloHandoffSettled !== 'function' || (typeof carriedObject !== 'undefined' && carriedObject)) { gone(); return; }
+      const o = buildItemModel3D(name, { label: false }); if (!o) { gone(); return; } if (o.userData.realModelPending) await Promise.race([o.userData.realModelPending, new Promise(q => setTimeout(q, 4000))]);
+      setCarriedObject(o, 0, { from }); gone(); await keloHandoffSettled(); await new Promise(q => setTimeout(q, 1200)); if (carriedObject === o) { setCarriedObject(null, 0, { pack: true }); await keloHandoffSettled(); }
     }
 
 // What he can cook from what's ripe in his garden and what he's caught
@@ -546,7 +625,7 @@ async function cookAMeal(originLabel = 'Cooking') {
         }
         // Light it, pan on, stir
         u.cooking = true;
-        u.pan.visible = true;
+        u.food.visible = true;
         u.food.material.color.setHex(recipe.color);
         state.microPose = 'procedural_custom';
         state.proceduralMotion = { headPitch: 0.3, headYawSpeed: 0.8, headTiltAmp: 0.1, armWaveAmp: 0.25, armRaiseOffset: -0.9, bodyBounceAmp: 0.02, spinSpeed: 0, crouchOffset: 0, sparkBurst: false }; stoveStir();
@@ -575,7 +654,7 @@ async function cookAMeal(originLabel = 'Cooking') {
       } finally {
         if (u.cooking) stoveStirEnd();
         u.cooking = false;
-        u.pan.visible = false;
+        u.food.visible = false;
         if (state.microPose === 'procedural_custom') state.microPose = 'normal';
         state.isPracticing = false;
       }

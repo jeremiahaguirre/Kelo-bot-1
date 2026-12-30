@@ -1511,6 +1511,27 @@ if (typeof ITEM_MODEL_RULES !== 'undefined') ITEM_MODEL_RULES.unshift(
   [/\b(table|desk|bedside|handmade) (wooden )?lamp\b/, () => madeTableLampModel()]
 );
 
+// How high its seat is: straight down onto it at five places round its middle, the lowest of them (not the top of its back: on a bench with one he sat
+// 40 cm over the seat; nothing met there: its whole height)
+function makerSeatTop(mesh, box, face) {
+      if (!mesh.isObject3D) return box.max.y;
+      mesh.updateMatrixWorld(true); const c = box.getCenter(new THREE.Vector3()), ray = new THREE.Raycaster(), dn = new THREE.Vector3(0, -1, 0), shown = mesh.visible; let y = null; mesh.visible = true;
+      for (const [f, s] of [[0, 0], [0.12, 0], [0.06, 0.1], [0.06, -0.1], [-0.06, 0]]) {
+        ray.set(new THREE.Vector3(c.x + Math.sin(face) * f + Math.cos(face) * s, box.max.y + 0.5, c.z + Math.cos(face) * f - Math.sin(face) * s), dn);
+        const h = ray.intersectObject(mesh, true)[0]; if (h && h.point.y > box.min.y + 0.2 * (box.max.y - box.min.y)) y = y === null ? h.point.y : Math.min(y, h.point.y);
+      }
+      mesh.visible = shown; return y === null ? box.max.y : y;
+    }
+// The bend of shoulder and elbow that lays his palm on his thigh, just behind the knee (his hands hung in the air before him): looked for once, as he sits
+function makerSeatArm() {
+      const leg = keloLeftLeg.getWorldPosition(new THREE.Vector3()), to = keloLeftKnee.getWorldPosition(new THREE.Vector3()).lerp(leg, 0.25), p = new THREE.Vector3(), A = keloLeftArm.rotation, E = keloLeftElbow.rotation, a0 = A.clone(), e0 = E.clone();
+      to.y += 0.14; const f = keloGroup.rotation.y, sx = Math.sin(f), sz = Math.cos(f); let best = [-0.7, -0.5], d = 1e9;
+      for (let a = -1.2; a <= 0.3; a += 0.05) for (let e = -1.7; e <= -0.1; e += 0.05) {
+        A.set(a, 0, 0.32); E.x = e; keloLeftHand.updateWorldMatrix(true, false); keloLeftHand.localToWorld(p.set(0, -KELO_PALM, 0));
+        const q = Math.hypot((p.x - to.x) * sx + (p.z - to.z) * sz, p.y - to.y); if (q < d) { d = q; best = [a, e]; }
+      }
+      A.copy(a0); E.copy(e0); return best;
+    }
 async function sitOnMadeSeat(name, originLabel = 'Sitting Down') {
       if (!name || state.isBusy || state.isBuilding || state.isPracticing || state.isSleeping) return false;
       state.isPracticing = true;
@@ -1544,14 +1565,22 @@ async function sitOnMadeSeat(name, originLabel = 'Sitting Down') {
         seatMesh.rotation.y = face;
         scene.add(seatMesh);
         const box = new THREE.Box3().setFromObject(seatMesh);
-        // (out of his hands and down on the ground, then back to it and down on it: he was put on it, up to 0.6 u off,
-        // sitting, in one frame)
-        const held = typeof carriedObject !== 'undefined' && carriedObject && carriedObject.getWorldPosition ? carriedObject.getWorldPosition(new THREE.Vector3()) : null;
-        if (typeof setCarriedObject === 'function') setCarriedObject(null, 0, { placed: true });
-        const ease = k => k * k * (3 - 2 * k), stood = { x: state.botPos.x, z: state.botPos.z, r: state.botRotY };
-        if (held) await keloTween(700, k => seatMesh.position.set(held.x + (spot.x - held.x) * ease(k), held.y + (gy - held.y) * ease(k), held.z + (spot.z - held.z) * ease(k)));
+        // (the one he carries, set down at its place and turned to the fire, then back to it and down on it: a second one was drawn over it, and the one
+        // out of his hands stood there for good, his feet in it)
+        seatMesh.visible = false;
+        let from = null; const show = o => { if (from) { if (o) keloHandoffDispose(o); return; } from = o ? { p: o.getWorldPosition(new THREE.Vector3()), y: new THREE.Euler().setFromQuaternion(o.getWorldQuaternion(new THREE.Quaternion()), 'YXZ').y } : { p: { x: spot.x, y: gy, z: spot.z }, y: face };
+          if (o) keloHandoffDispose(o); seatMesh.position.set(from.p.x, from.p.y, from.p.z); seatMesh.rotation.y = from.y; seatMesh.visible = true; };
+        const ease = k => k * k * (3 - 2 * k);
+        if (typeof carriedObject !== 'undefined' && carriedObject) {
+          state.botRotY = Math.atan2(spot.x - state.botPos.x, spot.z - state.botPos.z); await new Promise(r => setTimeout(r, 500));
+          setCarriedObject(null, 0, { to: new THREE.Vector3(spot.x, gy, spot.z), placed: show }); await keloHandoffSettled();
+        }
+        show(null);
+        const spin = Math.atan2(Math.sin(face - from.y), Math.cos(face - from.y));
+        if (Math.hypot(from.p.x - spot.x, from.p.y - gy, from.p.z - spot.z) > 0.02 || Math.abs(spin) > 0.02) await keloTween(700, k => { seatMesh.position.set(from.p.x + (spot.x - from.p.x) * ease(k), from.p.y + (gy - from.p.y) * ease(k), from.p.z + (spot.z - from.p.z) * ease(k)); seatMesh.rotation.y = from.y + spin * ease(k); });
+        const stood = { x: state.botPos.x, z: state.botPos.z, r: state.botRotY };
         const turn = Math.atan2(Math.sin(face - stood.r), Math.cos(face - stood.r));
-        makerSeat = { y: /chair/i.test(name) ? gy + (box.max.y - gy) * 0.6 : box.max.y, mesh: seatMesh, k: 0 };
+        makerSeat = { y: makerSeatTop(seatMesh, box, face), mesh: seatMesh, k: 0 };
         // (k: 0 beside it, standing; 1 on it. Round and back to it first, then down; up the same way)
         makerSeat.move = (from, to) => keloTween(2000, t => {
           const k = from + (to - from) * t, e = ease(Math.min(1, k / 0.6));
@@ -1578,8 +1607,8 @@ async function sitOnMadeSeat(name, originLabel = 'Sitting Down') {
       } finally {
         makerSeat = null;
         if (seatMesh) {
-          if (seatMesh.parent) seatMesh.parent.remove(seatMesh);
-          if (typeof setCarriedObject === 'function') setCarriedObject(lifeSize(buildItemModel3D(name, { label: false }), 1.2));
+          // (up again, the same one, from where it stands)
+          if (seatMesh.parent && seatMesh.visible) setCarriedObject(seatMesh, 0, { lies: true }); else if (seatMesh.parent) seatMesh.parent.remove(seatMesh);
           if (!state.unstoredItems.includes(name)) state.unstoredItems.push(name);
           if (typeof putAwayItems === 'function') doWhenFree(putAwayItems, { key: 'putaway' });
         }
@@ -1603,10 +1632,13 @@ if (typeof poseKeloForWelding === 'function') {
     const down = (1 - Math.cos(k * 1.45)) / (1 - Math.cos(1.45));
     keloGroup.position.set(state.botPos.x, stand + (makerSeat.y - drop - stand) * down, state.botPos.z);
     keloGroup.rotation.set(0, state.botRotY, 0);
-    arm(keloLeftArm, -0.7, 0.12);
-    arm(keloRightArm, -0.7, -0.12);
-    keloLeftElbow.rotation.x += (-0.5 - keloLeftElbow.rotation.x) * k;
-    keloRightElbow.rotation.x += (-0.5 - keloRightElbow.rotation.x) * k;
+    // (as his seat meets it: where his palms go once he is down)
+    if (!makerSeat.arm) { const y = parts.map(o => o.rotation.x); keloSitPose(0, 1.5); makerSeat.arm = makerSeatArm(); parts.forEach((o, i) => { o.rotation.x = y[i]; }); }
+    const [a, e] = makerSeat.arm;
+    arm(keloLeftArm, a, 0.32);
+    arm(keloRightArm, a, -0.32);
+    keloLeftElbow.rotation.x += (e - keloLeftElbow.rotation.x) * k;
+    keloRightElbow.rotation.x += (e - keloRightElbow.rotation.x) * k;
   };
 }
 
@@ -1733,7 +1765,7 @@ if (typeof useItemFor === 'function') {
 // Something he made and hasn't used for a while: use it for what it's for
 function makerUseSomething() {
       const u = makerState().makerUses;
-      const stale = n => !u[n.toLowerCase()] || Date.now() - (u[n.toLowerCase()].last || 0) > 30 * 60000;
+      const stale = n => !u[n.toLowerCase()] || Date.now() - (u[n.toLowerCase()].last || 0) > (typeof PURSUIT_REST_MS !== 'undefined' ? PURSUIT_REST_MS : 30 * 60000);   // (three hours of his day, as with any pastime: he carried one bench out four times in an evening)
       const names = [...new Set(ownedItemNames())].filter(n => makerIsHisOwn(n) && stale(n));
       const seat = names.find(n => usableFor(n, 'sit'));
       if (seat) return sitOnMadeSeat(seat, 'Felt Like Sitting Down');
@@ -2192,11 +2224,21 @@ async function cookFoodOrder(id) {
         state.speechBubble = `Everything for the ${o.dish} came. Off to my stove.`;
         renderAllUI();
         // (nothing cooked and no ingredient used; the order stays ready and he tries again in a while)
-        if (!(await walkThere({ x: st.x + 1.3, z: st.z }, 'my stove'))) { o.retryAt = Date.now() + 10 * 60000; return 'blocked'; }
-        if (typeof pastimeFace === 'function') pastimeFace(st.x, st.z);
-        if (u) { u.cooking = !o.drink || /hot|tea|coffee|cocoa/.test(o.dish); u.pan.visible = true; if (u.food) u.food.material.color.setHex(o.drink ? 0xfef3c7 : 0xd97706); }
+        // (a cold drink is mixed in the glass jug on the table beside the stove, js/pastimes.js stovePrepBuild: lemonade was stirred in the frying pan)
+        if (o.drink && typeof stovePrep !== 'undefined' && stovePrep && !stovePrep.jug && stovePrep.ready) await Promise.race([stovePrep.ready, new Promise(r => setTimeout(r, 6000))]);
+        const jug = o.drink && !/hot|\btea\b|coffee|latte|cocoa/.test(o.dish) && typeof stovePrep !== 'undefined' && stovePrep && stovePrep.jug ? stovePrep : null, at = jug ? { x: jug.at.x + 0.78, z: jug.at.z } : { x: st.x + 1.3, z: st.z };
+        if (!(await walkThere(at, 'my stove'))) { o.retryAt = Date.now() + 10 * 60000; return 'blocked'; }
+        if (typeof pastimeFace === 'function') { if (jug) pastimeFace(jug.at.x, jug.at.z); else pastimeFace(st.x, st.z); }
+        if (u && !jug) { u.cooking = true; if (u.food) { u.food.visible = true; u.food.scale.y = 0.2; u.food.material.color.setHex(o.drink ? (/coffee|cocoa/.test(o.dish) ? 0x6b4226 : 0xb7793e) : /soup|sauce|chili/.test(o.dish) && /tomato/.test(o.dish) ? 0xc8371f : 0xd97706); } }
         state.microPose = 'procedural_custom';
-        state.proceduralMotion = { headPitch: 0.3, headYawSpeed: 0.8, headTiltAmp: 0.1, armWaveAmp: 0.25, armRaiseOffset: -0.9, bodyBounceAmp: 0.02, spinSpeed: 0, crouchOffset: 0, sparkBurst: false }; if (u && typeof stoveStir === 'function') stoveStir();
+        state.proceduralMotion = { headPitch: 0.3, headYawSpeed: 0.8, headTiltAmp: 0.1, armWaveAmp: 0, armRaiseOffset: 0, bodyBounceAmp: 0, spinSpeed: 0, crouchOffset: 0, sparkBurst: false };
+        // (what the card names is in his hands and goes in from there; in between he stirs, in the pan or the jug)
+        const pot = new THREE.Vector3(), rim = () => { if (jug) return stovePrepPt([PREP_TABLE.jug[0], PREP_TABLE.rim, PREP_TABLE.jug[2]], pot); if (!u) return null; u.pan.updateWorldMatrix(true, false); return u.pan.getWorldPosition(pot).setY(pot.y + 0.05); };
+        const stir = async ms => { if (jug) return stovePrepStir(ms); if (u && typeof stoveStir === 'function') { stoveStir(); try { await new Promise(r => setTimeout(r, ms)); } finally { stoveStirEnd(); } } else await new Promise(r => setTimeout(r, ms)); };
+        const all = o.ingredients.length + (jug ? 1 : 0); let inPot = 0;
+        const goesIn = async name => { const from = inPot, P = rim(); if (!P || typeof stoveTipIn !== 'function') { await new Promise(r => setTimeout(r, 2200)); return; }
+          await stoveTipIn(name, P, k => { const v = (from + k) / all; if (jug) stovePrepLevel(v * PREP_TABLE.full, from ? stoveJuice(o.dish) : 0xd4ecf2); else if (u.food) u.food.scale.y = 0.2 + 0.8 * v; }); inPot++; };
+        if (jug) { state.moodTitle = `Mixing ${o.dish}: water into the jug`.slice(0, 80); state.speechBubble = 'Cold water first.'; renderAllUI(); await goesIn('A water bottle'); }
         const used = [];
         for (const i of o.ingredients) {
           const n = foodIngredientOwned(i);
@@ -2204,15 +2246,17 @@ async function cookFoodOrder(id) {
           state.moodTitle = `${o.drink ? 'Mixing' : 'Cooking'} ${o.dish}: ${plainItem(n).toLowerCase().replace(/^(a |an )?(bag|carton|pack|jar|loaf|block|head|tin|bottle|box|can|ball|pound|pint|bunch|tub|packet|wedge|bulb|fillet|bar) of /, '')}`.slice(0, 80);
           state.speechBubble = `In goes the ${plainItem(n).toLowerCase().replace(/^(a |an )?(bag|carton|pack|jar|loaf|block|head|tin|bottle|box|can|ball|pound|pint|bunch|tub|packet|wedge|bulb|fillet|bar) of /, '')}.`;
           renderAllUI();
-          await new Promise(r => setTimeout(r, 2200));
+          await goesIn(n);
           if (typeof isConsumableItem === 'function' && isConsumableItem(n)) useUpItem(n, 1, { quiet: true, why: `making ${o.dish}` });
           else if (typeof forgetItem === 'function') forgetItem(n);   // a jar or a head of lettuce he has no serving count for: it all goes in
           used.push(plainItem(n).toLowerCase());
           // (screenshots: window.__keloShotHold = 'cook' keeps him at the stove until cleared)
           if (window.__keloShotHold === 'cook') { window.__keloShotHeld = 'cook'; for (let k = 0; k < 600 && window.__keloShotHold === 'cook'; k++) await new Promise(r => setTimeout(r, 500)); window.__keloShotHeld = null; }
         }
+        state.moodTitle = `Stirring the ${o.dish}`.slice(0, 80); state.speechBubble = jug ? 'Round and round, until the sugar is gone.' : 'Round and round, so nothing sticks.'; renderAllUI(); await stir(9000);
         const made = `A freshly made ${o.dish}${o.for && o.for !== 'Kelo-1' ? ` for ${o.for}` : ''}`.slice(0, 70);
         state.belongings.unshift({ name: made, category: o.drink ? 'drink' : 'food', emoji: o.drink ? '🥤' : '🥪', from: 'his own stove' });
+        if (typeof stoveTakeMade === 'function' && rim()) await stoveTakeMade(made, rim(), () => { if (jug) stovePrepLevel(0); else if (u && u.food) { u.food.visible = false; u.food.scale.y = 1; u.cooking = false; } });
         state.unstoredItems.push(made);
         o.status = 'done';
         o.madeName = made;
@@ -2229,7 +2273,7 @@ async function cookFoodOrder(id) {
         savePersistentBrainState();
         return true;
       } finally {
-        if (u) { if (u.pan.visible && typeof stoveStirEnd === 'function') stoveStirEnd(); u.cooking = false; u.pan.visible = false; }
+        if (u) { u.cooking = false; if (u.food) { u.food.visible = false; u.food.scale.y = 1; } } if (typeof stovePrepLevel === 'function') stovePrepLevel(0);
         if (o.status === 'cooking') o.status = 'ready';
         if (state.microPose === 'procedural_custom') state.microPose = 'normal';
         state.isPracticing = false;

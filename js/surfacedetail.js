@@ -38,7 +38,7 @@ function surfNormalCanvas(img, strength) {
     }
 
 function surfNormalFor(tex) {
-      if (!tex || !tex.image || !tex.image.width) return null;
+      if (!tex || !tex.image || !tex.image.width || (typeof pictureStandIns !== 'undefined' && pictureStandIns.has(tex))) return null;
       if (surfNormalByTexture.has(tex)) return surfNormalByTexture.get(tex);
       let canvas = surfNormalByImage.get(tex.image);
       if (!canvas) { canvas = surfNormalCanvas(tex.image, 1); surfNormalByImage.set(tex.image, canvas); }

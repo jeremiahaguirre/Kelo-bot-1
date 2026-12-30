@@ -1,0 +1,7 @@
+const fs=require('fs');
+// BUG-734: the bench he sets his printer on "lies at 0,0 of the map": the step up to it sends him there
+const inj=`(()=>{ const C=window.__clock, P=l=>console.log('PROG '+(C.now/1000).toFixed(1)+' '+l); let n=0;
+ garageStepTo=async function(ctx,at){ if(!n++){ const G=ctx.site.group.position; P('SENT to 0,0 from '+indoorTrip.pos.x.toFixed(2)+','+indoorTrip.pos.z.toFixed(2)+' floor y '+indoorTrip.pos.y.toFixed(2)); let r; try{ r=await wsRouteInside(ctx.site,{x:indoorTrip.pos.x-G.x,z:indoorTrip.pos.z-G.z},{x:-G.x,z:-G.z}); }catch(e){ r='ERR '+e; } P('ROUTE '+JSON.stringify(r&&r.map?r.map(p=>[+(p.x+G.x).toFixed(1),+(p.z+G.z).toFixed(1)]):r)); try{ await ctx.walk(-G.x,-G.z); P('WALK done'); }catch(e){ P('WALK threw '+e); } } };
+ const go=C.go; let last=-1e9,lp=null; C.go=async ms=>{ await go(ms); if(C.now-last>=500){ last=C.now; const p=indoorTrip.active&&indoorTrip.pos||state.botPos, q=[p.x.toFixed(1),p.z.toFixed(1)].join(); if(q!==lp||Math.floor(C.now/500)%40===0){ lp=q; P('T '+q+' '+(indoorTrip.active?'trip '+(indoorTrip.site&&indoorTrip.site.key):'out')+' path '+(indoorTrip.path?indoorTrip.path.length:'-')+' hit '+(solid.hit?(solid.hit.o.name||solid.hit.o.type):'')+' free '+solidFree()+' inOf '+(solid.inOf?solid.inOf.size:0)+' '+String(state.moodTitle).slice(0,50)); } } }; })();0;`;
+fs.writeFileSync(__dirname+'/ws.inj.js',inj);
+fs.writeFileSync(__dirname+'/ws.json',JSON.stringify({'w:printer':{run:"(printerState().setUp=false, setUpPrinter())",day:200,hour:7,prep:''}}));

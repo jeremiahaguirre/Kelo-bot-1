@@ -2966,6 +2966,7 @@ LA_BUILDERS.push(function* laStudio(W) {
           // False means travel failed. A callback (null) is a real audition visit.
           const role = await laAudition(W2);
           if (!role) return role !== false;
+          if (typeof laLastOf === 'function') laLastOf()['studio:act'] = Date.now();   // (the part is his: from here on the next one rests, however and from where this one was begun: he was back at casting ten minutes after a shoot)
           // (the costume and make-up come off however the day ends: shot, or the trip called off on the way)
           let result = null;
           try {

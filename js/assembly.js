@@ -711,6 +711,7 @@ async function researchBuild(target, why = '', originLabel = 'Decided to Build S
         state.moodTitle = 'Writing the bill of materials';
         state.speechBubble = 'Now the bill of materials: every tube, rivet and bolt, counted.';
         renderAllUI();
+        await sleepPace(5000);   // (he types it up, sitting there: the card was up for less than a second)
         if (!tplKey && !readings.length && typeof lookUpAnywhere === 'function') {
           try { const a = await lookUpAnywhere(want); if (a && a.extract) readings.push({ title: a.title || want, url: a.url || '', extract: a.extract }); } catch (e) {}
         }

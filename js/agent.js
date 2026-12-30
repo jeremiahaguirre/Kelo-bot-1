@@ -117,7 +117,7 @@ const TOWN_LOCATIONS = {
     "name": "Okanagan Bio-Garden",
     "building": "Raised Cedar Planters",
     "icon": "🍑",
-    "x": MAP_LAYOUT.garden.x + 1.2,
+    "x": MAP_LAYOUT.garden.x + 2.2,
     "z": 5.0,
     "showPin": true,
     "pinColor": "from-lime-500/90 to-emerald-600/90",
@@ -1860,6 +1860,7 @@ async function walkThere(spot, what, still = () => true) {
         state.targetPos = { ...goal };
         if ((await waitForArrival(Math.max(60000, 30000 + far * 1000))) !== false) return true;
         if (!still()) return false;
+        if (waitForArrival.need) break;   // (thirst, hunger or his bed comes first)
       }
       state.targetPos = { x: state.botPos.x, z: state.botPos.z };
       state.microPose = 'normal';
@@ -3026,7 +3027,7 @@ async function receiveItem(name, category, from, note = '', extra = {}) {
         if (!state.knowsDigging && typeof discoverDigging === 'function') discoverDigging(`${giver} gave me ${item}. It's made for digging!`);
         const site = state.digSites[0];
         const spot = site || chooseDigSpot();
-        doWhenFree(() => digAt(spot.x, spot.z, `Back to Digging with the ${item}`), { key: `dig:${spot.x},${spot.z}` });
+        if (spot) doWhenFree(() => digAt(spot.x, spot.z, `Back to Digging with the ${item}`), { key: `dig:${spot.x},${spot.z}` });
       }
       // Some things spark a lasting hobby (spray paint, a kite, an instrument, seeds...)
       if (cat !== 'food' && typeof maybeStartHobbyFromItem === 'function') maybeStartHobbyFromItem(item, giver);
@@ -3137,8 +3138,7 @@ function runAutonomousLifeTick() {
       // Sometimes he feels like digging (and asks for tools if he doesn't have them)
       if (typeof digAt === 'function' && canTryKey('dig') && Math.random() < diggingChance()) {
         const spot = chooseDigSpot();
-        tryKey('dig', () => digAt(spot.x, spot.z, 'Felt Like Digging'));
-        return;
+        if (spot) { tryKey('dig', () => digAt(spot.x, spot.z, 'Felt Like Digging')); return; }
       }
       // Curious exploration: if there are undiscovered places in the valley, wander out to see what's there
       if (typeof keloExploreToDiscover === 'function' && typeof keloUndiscoveredPlaces === 'function' && keloUndiscoveredPlaces().length && canTryKey('explore') && Math.random() < 0.22) {

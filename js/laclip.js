@@ -38,7 +38,7 @@ function laClipTimeline(role) {
 // Single frame-loop tick (hooks keloEveryFrame; falls back to rAF only when keloEveryFrame is absent)
 function laClipTick(now) {
       const C = laClip.open;
-      if (!C) return;
+      if (!C || C.wait) return;
       if ((C.paused || C.t >= C.tl.len) && !C.dirty) return;
       if (!C.dirty && C.last && now - C.last < 1000 / LA_CLIP_FPS) return;
       const dt = C.last ? Math.min(0.2, (now - C.last) / 1000) : 0;
@@ -181,21 +181,21 @@ function laClipBuild(role, skin, costume) {
       const floorMat = new THREE.MeshStandardMaterial({ color: isBacklot ? 0x52525b : 0x3f3f46, roughness: 0.85 });
       floorMat.userData.laNoShare = true;
       laBox(stage.g, 30, 0.1, 30, floorMat, 0, -0.05, -12);
-      const set = laStageSet(stage, role.set);
+      // (the set as he played in it comes from its file: the film begins when it is there, at the latest after 8 s)
+      const D = typeof LA_SETS !== 'undefined' && LA_SETS[role.set], asked = D ? laSetAsk(role.set) : null, rec = D && laStudioGlbCache.get(D.file), late = Boolean(rec && !rec.scene && !rec.failed);
+      const set = late ? new THREE.Group() : laStageSet(stage, role.set);
       set.traverse(o => o.layers.set(0));
-      // (the set as he played in it comes from its file: till it is there the plain one stands)
-      if (typeof LA_SETS !== 'undefined' && LA_SETS[role.set] && !set.userData.shotBlock) laSetAsk(role.set).then(() => {
-        const C = laClip.open, real = C && C.scene === scene2 && laSetMade(stage, role.set);
-        if (!real) return;
-        real.traverse(o => o.layers.set(0)); stage.g.remove(set); laDisposeObject(set); C.set = real; C.dirty = true;
-      }).catch(() => {});
+      if (late) Promise.race([asked, new Promise(r => setTimeout(r, 8000))]).catch(() => null).then(() => {
+        const C = laClip.open; if (!C || C.scene !== scene2) return;
+        C.set = laStageSet(stage, role.set); C.set.traverse(o => o.layers.set(0)); C.wait = false; C.last = 0; C.dirty = true;
+      });
       // Studio Fresnel light stands flanking the set
       const M = typeof laMaterials === 'function' ? laMaterials() : null;
       const standMat = M ? M.steel : new THREE.MeshStandardMaterial({ color: 0x9ca3af, metalness: 0.7, roughness: 0.35 });
       const darkMat = M ? M.dark : new THREE.MeshStandardMaterial({ color: 0x18181b, roughness: 0.6 });
       const lensMat = new THREE.MeshStandardMaterial({ color: 0xffffff, emissive: 0xfff4d6, emissiveIntensity: 2.2 });
       lensMat.userData.laNoShare = true;
-      [-6.8, 6.8].forEach(lx => {
+      (isBacklot ? [] : [-6.8, 6.8]).forEach(lx => {   // (a street has none in the picture)
         const st = new THREE.Group(); st.position.set(lx, 0, -10.0);
         laCyl(st, 0.045, 0.055, 3.6, standMat, 0, 1.8, 0, 8);
         const hd = new THREE.Group(); hd.position.y = 3.7;
@@ -231,7 +231,7 @@ function laClipBuild(role, skin, costume) {
       const rt = new THREE.WebGLRenderTarget(LA_CLIP_W, LA_CLIP_H);
       const canvas = document.getElementById('laClipCanvas');
       const ctx = canvas.getContext('2d');
-      return { scene: scene2, set, fig, slate, cam, rt, canvas, ctx, img: ctx.createImageData(LA_CLIP_W, LA_CLIP_H), px: new Uint8Array(LA_CLIP_W * LA_CLIP_H * 4) };
+      return { scene: scene2, set, wait: late, fig, slate, cam, rt, canvas, ctx, img: ctx.createImageData(LA_CLIP_W, LA_CLIP_H), px: new Uint8Array(LA_CLIP_W * LA_CLIP_H * 4) };
     }
 
 // What he does with the set in a line, as in the shoot (js/lastudio.js LA_SETS): the thing he takes goes its way with his hand on it, what he pours runs, his
@@ -359,10 +359,11 @@ function laClipMuseumClick(e) {
       if (!_laClipNdc) { _laClipNdc = new THREE.Vector2(); _laClipRay = new THREE.Raycaster(); }
       _laClipNdc.set(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1);
       _laClipRay.setFromCamera(_laClipNdc, camera);
-      const hit = _laClipRay.intersectObject(museumGroup, true).find(h => { for (let o = h.object; o; o = o.parent) if (o.userData && o.userData.laPosterAt) return true; return false; });
-      if (!hit) return;
-      let o = hit.object; while (o && !(o.userData && o.userData.laPosterAt)) o = o.parent;
-      const rec = (laState().roles || []).find(x => x.at === o.userData.laPosterAt);
+      // (what he points at: the first thing that is drawn there; through a wall he does not mean the poster behind it)
+      const seen = h => { const m = [].concat(h.object.material)[0]; if (!m || m.visible === false || (m.transparent && m.opacity < 0.5)) return false; for (let o = h.object; o; o = o.parent) if (!o.visible) return false; return true; };
+      const hit = _laClipRay.intersectObject(museumGroup, true).find(seen);
+      let o = hit && hit.object; while (o && !(o.userData && o.userData.laPosterAt)) o = o.parent;
+      const rec = o && (laState().roles || []).find(x => x.at === o.userData.laPosterAt);
       if (rec) laClipOpen(rec);
     }
 laOnReady(() => setTimeout(() => {
@@ -371,6 +372,6 @@ laOnReady(() => setTimeout(() => {
         if (!el) return;
         let down = null;
         el.addEventListener('pointerdown', e => { down = { x: e.clientX, y: e.clientY }; });
-        el.addEventListener('pointerup', e => { if (down && Math.hypot(e.clientX - down.x, e.clientY - down.y) < 6) laClipMuseumClick(e); down = null; });
+        el.addEventListener('pointerup', e => { if (down && Math.hypot(e.clientX - down.x, e.clientY - down.y) < (e.pointerType === 'touch' ? 14 : 6)) laClipMuseumClick(e); down = null; });
       } catch (err) {}
     }, 1500));

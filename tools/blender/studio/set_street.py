@@ -64,7 +64,7 @@ class Street(Set):
 
     def glazed(self, x0, x1, y0, y1, z, c, bars=(1, 1), t=0.07, k='satin', sill=None):
         """a window: frame, bars and glass"""
-        self.pane(x0, x1, y0, y1, z, c, bars, t, k); self.quad((x0, y0, z), (x1, y0, z), (x1, y1, z), (x0, y1, z), 0xdfeaf0, 'pane')
+        self.pane(x0, x1, y0, y1, z, c, bars, t, k); self.quad((x0, y0, z), (x1, y0, z), (x1, y1, z), (x0, y1, z), 0x44525a, 'pane')
         if sill is not None: self.box((x0 + x1) / 2, y0 - 0.06, z + 0.07, x1 - x0 + 0.16, 0.05, 0.2, sill, 'satin', b=0.008)
 
     def dead(self, x0, x1, y0, y1, z, c, curtain=0xe9e2d2, bars=(2, 3), sill=None, t=0.06, room=0x2a2723):

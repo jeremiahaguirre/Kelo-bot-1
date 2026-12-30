@@ -1252,17 +1252,17 @@ const LA_SETS = {
       celebrate2: { part: 'Blueprint', at: [2.5, 0.946, 3.72], pour: { spout: [0, 0, 0], to: [2.4, 1.2, 3.62], tip: 0.3, show: 0.4 } } } },
   indie_star: { file: 'set-indie.glb', high: 4.5, via: [[-1.92, -14.4], [3.2, -14.4], [0.6, -10.9]], block: [[-0.85, 1.75, 0, 0.95, 2.25, 3.2], [-5, -2.55, 0, 2.7, 0, 2.3]],
     hand: { inspect0: { pose: 'think', turn: 2.1 }, paint1: { part: 'Brush', at: [0.8, 0.9153, 2.4], ry: Math.PI, pour: { spout: [-0.119, 0, 0], to: [0.2, 0.866, 2.277], tip: 0.75, write: [0.36, 0], rest: [0.62, 0.87, 2.28] } } } },
-  // (the street sets of the backlot: out, they stand there all the time, js/lastudiolot.js)
-  cafe_extra: { file: 'set-coffee.glb', out: true, high: 7.7, via: [[-1.5, -14.5], [2.6, -14.5]], block: [[-0.21, 0.49, 0, 1, 2.17, 2.87], [2.73, 3.43, 0, 1, 3.15, 3.85], [-3.6, -2.8, 0, 1.25, 3.2, 4], [-10.95, 10.95, 0, 7, -3, 0]],
+  // (the street sets of the backlot: out, they stand there all the time, js/lastudiolot.js; fill: how strong the film's lamp is on them, beside the sun)
+  cafe_extra: { file: 'set-coffee.glb', out: true, fill: 30, high: 7.7, via: [[-1.5, -14.5], [2.6, -14.5]], block: [[-0.21, 0.49, 0, 1, 2.17, 2.87], [2.73, 3.43, 0, 1, 3.15, 3.85], [-3.6, -2.8, 0, 1.25, 3.2, 4], [-10.95, 10.95, 0, 7, -3, 0]],
     hand: { think0: { pose: 'think', turn: -1.35 }, inspect1: { part: 'Cup', at: [-0.066, 0.797, 2.32], pour: { spout: [0.05, 0, 0], to: [0.14, 1.04, 2.36], tip: 0.05, show: 0.5 } },
       water1: { part: 'Pot', at: [-0.1, 0.83, 2.48], pour: { spout: [0.235, 0.06, 0], to: [0.225, 0.824, 2.5], over: 0.07, tip: -1.1, r: 0.004, color: 0x3a1d0e, fill: [0.757, 0.806, 0.033, 0.0355], rest: [0.36, 0.755, 2.38] } },
       celebrate2: { part: 'Cheers', at: [2.814, 0.797, 3.4], pour: { spout: [0.05, 0, 0], to: [2.3, 1.06, 3.62], tip: 0.12, show: 0.35 } } } },
-  saloon: { file: 'set-saloon.glb', out: true, high: 6.8, via: [[-1.5, -14.5], [2.75, -14.1]], block: [[-0.2, 0.4, 0, 0.95, 2.2, 2.85], [2.8, 3.45, 0, 0.95, 3.2, 3.8], [0.2, 4.1, 0, 2.6, 0.1, 1.65], [-3, -2.5, 0, 0.8, 3.35, 3.8], [-10.95, 10.95, 0, 6, -4, -1.6], [-10.95, 10.95, 2.9, 3.4, -1.6, 0]],
+  saloon: { file: 'set-saloon.glb', out: true, fill: 30, high: 6.8, via: [[-1.5, -14.5], [2.75, -14.1]], block: [[-0.2, 0.4, 0, 0.95, 2.2, 2.85], [2.8, 3.45, 0, 0.95, 3.2, 3.8], [0.2, 4.1, 0, 2.6, 0.1, 1.65], [-3, -2.5, 0, 0.8, 3.35, 3.8], [-10.95, 10.95, 0, 6, -4, -1.6], [-10.95, 10.95, 2.9, 3.4, -1.6, 0]],
     hand: { inspect0: { part: 'Watch', at: [-2.62, 0.8, 3.62], pour: { spout: [0.045, 0, 0], to: [-2.32, 1.0, 4.2], tip: 0.25, show: 0.5 } },
       water1: { part: 'Jug', at: [-0.07, 0.875, 2.53], pour: { spout: [0.152, 0.104, 0], to: [0.225, 0.94, 2.5], over: 0.06, tip: -1.1, r: 0.005, color: 0xf6f3ea, fill: [0.805, 0.923, 0.028, 0.032], rest: [0.28, 0.8, 2.37] } },
       twist1: { part: 'Wrench', at: [0.7, 0.502, 2.4], turn: 1.75, pour: { spout: [0.338, 0, 0], to: [1, 0.752, 1.65], tip: 0, crank: 0.45, rest: [0.53, 1.31, 1.52] } },
       celebrate2: { part: 'Toast', at: [2.93, 0.864, 3.42], pour: { spout: [0, 0, 0], to: [2.3, 1.06, 3.62], tip: 0.1, show: 0.3 } } } },
-  boulevard_heist: { file: 'set-palace.glb', out: true, high: 10.3, via: [[-1.5, -14.5], [2.9, -14.3]], moves: { Bulbs: { blink: 2, with: ['inspect0'] } }, block: [[-0.2, 0.55, 0, 0.9, 2.28, 2.76], [2.8, 3.3, 0, 1, 3.25, 3.75], [-10.95, 10.95, 0, 7, -4, -0.4], [-5.25, 5.25, 3.3, 4.7, -0.4, 1.35]],
+  boulevard_heist: { file: 'set-palace.glb', out: true, fill: 26, high: 10.3, via: [[-1.5, -14.5], [2.9, -14.3]], moves: { Bulbs: { blink: 2, with: ['inspect0'] } }, block: [[-0.2, 0.55, 0, 0.9, 2.28, 2.76], [2.8, 3.3, 0, 1, 3.25, 3.75], [-10.95, 10.95, 0, 7, -4, -0.4], [-5.25, 5.25, 3.3, 4.7, -0.4, 1.35]],
     hand: { inspect0: { pose: 'think', turn: 2.5 }, think1: { part: 'Keys', at: [0.1, 0.8465, 2.4], pour: { spout: [0.05, 0, 0], to: [0.14, 1.02, 2.36], tip: 0.3, show: 0.7 } },
       typeStand1: { part: 'Pencil', at: [0.4, 0.805, 2.56], ry: Math.PI, pour: { spout: [-0.071, 0, 0], to: [0.355, 0.8035, 2.45], tip: 0.9, write: [0.08, 0.018], rest: [0.47, 0.805, 2.36] } },
       celebrate2: { part: 'Can', at: [2.87, 0.97, 3.5], pour: { spout: [0, 0, 0], to: [2.315, 0.98, 3.62], tip: 0, show: 0.06, rest: [2.685, 0.98, 3.62] } }, greet2: 'celebrate2' } }
@@ -2586,9 +2586,9 @@ async function laShootBacklot(W, role) {
       const at = (x, z) => laShopToLocal(st, x, z), people = {}, boomAt = at(-5.2, -8.6);
       const crewSpecs = [
         ['slate', 1, 0x111827, fx - 5.4 * dir, fz + 13.8 * dir],
-        ['camera', 4, 0x2563eb, fx - 2.2 * dir, fz + 14.6 * dir],
-        ['boom', 4, 0x16a34a, boomAt.x - 0.33 * dir, boomAt.z],
-        ['director', 2, 0x7c3aed, fx - 5.5 * dir, fz + 14.0 * dir]
+        ['camera', 3, 0x2563eb, fx - 2.2 * dir, fz + 14.6 * dir],
+        ['boom', 10, 0x16a34a, boomAt.x - 0.33 * dir, boomAt.z],
+        ['director', 5, 0x7c3aed, fx - 5.5 * dir, fz + 14.0 * dir]
       ];
       // (the slate's bearer: a spot before the lens, and one beside the set)
       const bearer = { slate, turn: 0, home: { ...at(-5.4, -6.2), yaw: baseYaw }, clap: { ...at(-1.0, -7.4), yaw: baseYaw }, at: (x, z) => ({ x, z }), who: () => ({ root: bearer.fig, person: bearer.person }) };
@@ -2656,7 +2656,7 @@ async function laShootBacklot(W, role) {
         lightMat.emissiveIntensity = on ? 2.6 : 0;
         if (W && W.roomLight) {
           W.roomLight.position.set(fx, 7.5, fz + 9.5 * dir);
-          W.roomLight.intensity = on ? 70 : 0;
+          W.roomLight.intensity = on ? (set && LA_SETS[role.set].fill || 70) : 0;
         }
       };
       const setRolling = on => {

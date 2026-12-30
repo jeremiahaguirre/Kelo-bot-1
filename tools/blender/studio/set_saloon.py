@@ -37,7 +37,7 @@ OCHRE = 0xb98a45; S.flat(X0, X1, H, 0, OCHRE, holes=[WL, DR, WR] + UP); S.boards
 S.box(-0.5, H, -0.02, 5.2, 0.55, 0.05, PLY); S.boards(-3.1, 2.1, H, H + 0.55, 0.005, OCHRE, w=0.17, vary=0.3)
 for x, w, y in ((-0.5, 5.4, H + 0.55), (-4.4, 2.75, H), (3.4, 2.75, H)): S.box(x, y, 0.09, w, 0.1, 0.32, WHITE, b=0.02); S.box(x, y - 0.1, 0.05, w - 0.06, 0.1, 0.16, 0xcdbf9f, b=0.015); [S.box(x - w / 2 + 0.2 + i * (w - 0.4) / round(w / 0.45), y - 0.27, 0.075, 0.09, 0.19, 0.14, WHITE, b=0.015) for i in range(round(w / 0.45) + 1)]
 for x in (X0 + 0.1, X1 - 0.1): S.box(x, BW, 0.03, 0.2, H - BW, 0.05, WHITE, b=0.008)
-S.box(-0.5, 5.0, 0.045, 5.6, 0.95, 0.05, 0x5b1f18, 'satin', b=0.01); [S.box(-0.5, y, 0.06, 5.7, 0.06, 0.06, YEL, 'satin', b=0.01) for y in (4.96, 5.93)]; S.text('SALOON', -0.5, 5.15, 0.07, 0.62, 0xf0cf83, 'satin', 0.03, fat=0.012)
+S.box(-0.5, 5.0, 0.045, 5.6, 0.95, 0.05, 0x5b1f18, 'matte', b=0.01); [S.box(-0.5, y, 0.06, 5.7, 0.06, 0.06, YEL, 'satin', b=0.01) for y in (4.96, 5.93)]; S.text('SALOON', -0.5, 5.15, 0.07, 0.62, 0xf0cf83, 'matte', 0.03, fat=0.012)
 for a, b, c, d in UP: S.dead(a, b, c, d, 0.0, WHITE, 0xc9b99a, (2, 2), sill=WHITE); S.box((a + b) / 2, d + 0.02, 0.04, b - a + 0.22, 0.13, 0.07, WHITE, b=0.015); [S.box(x, c - 0.05, 0.025, 0.09, d - c + 0.08, 0.03, WHITE) for x in (a - 0.05, b + 0.05)]
 for q, n in ((WL, 2), (WR, 4)): S.glazed(*q, 0.0, WHITE, (n, 2), 0.08, 'matte', sill=WHITE); S.box((q[0] + q[1]) / 2, q[3] + 0.02, 0.03, q[1] - q[0] + 0.2, 0.12, 0.06, WHITE, b=0.012)
 S.text('MILK', -3.34, 2.1, 0.006, 0.17, 0xf0cf83, 'satin', 0.002); S.text('WHISKEY', -4.5, 2.1, 0.006, 0.17, 0xf0cf83, 'satin', 0.002); S.text('COLD  DRINKS  &  HOT  MEALS', 2.0, 2.12, 0.006, 0.14, 0xf0cf83, 'satin', 0.002)

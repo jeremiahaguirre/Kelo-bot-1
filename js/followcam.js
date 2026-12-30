@@ -1234,7 +1234,10 @@ function fcamPassing(V, T, roof) {
   const t = V.trail, a = t[t.length - 1], b = t[Math.max(0, t.length - 5)]; if (V.still > 1.2 || !a || fcamRoomAt(T)) return false;
   if (roof > FCAM_HALL) return true;
   const x = a.x - b.x, z = a.z - b.z, L = Math.hypot(x, z); if (L < 0.5) return false;
-  return FCAM_PASS.some(far => fcamCast({ x: T.x + x / L * far, y: T.y, z: T.z + z / L * far }, { x: 0, y: 1, z: 0 }, 0.6, FCAM_ROOF, true) >= FCAM_ROOF);
+  // (and he can get there: with a wall before him it is a room. A gate that is still shut is none)
+  fcamCast.hit = null; let way = fcamCast(T, { x: x / L, y: 0, z: z / L }, 0.4, FCAM_PASS[0]);
+  if (way < FCAM_PASS[0]) for (let o = fcamCast.hit; o; o = o.parent) if (o.userData && o.userData.solidDoor) { way = Infinity; break; }
+  return FCAM_PASS.some(far => far < way + 0.5 && fcamCast({ x: T.x + x / L * far, y: T.y, z: T.z + z / L * far }, { x: 0, y: 1, z: 0 }, 0.6, FCAM_ROOF, true) >= FCAM_ROOF);
 }
 function fcamWalkGoal(dt) {
   const V = fcamView, g = exploreCam.goal, spot = g.target, now = performance.now();

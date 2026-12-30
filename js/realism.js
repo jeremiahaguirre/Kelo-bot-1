@@ -754,16 +754,16 @@ function updateRealism(t, dt) {
 // steel, BUG-735). The moon's shadows are faint. Two numbers the shaders read anyway: no cost. up: the light's height, 0 to 1
 const _shadowSoft = { k: 1, wide: 1 };
 let shadowRoom = 0;
-const shadowLens = { at: 0, in: false };
-function shadowIndoors() {   // he, or the lens without him, in a room (looked at five times a second)
-      const now = performance.now(); if (now - shadowLens.at < 200) return shadowLens.in; shadowLens.at = now;
-      return shadowLens.in = Boolean(typeof skinIndoors === 'function' && skinIndoors() || typeof fcamRoomAt === 'function' && fcamRoomAt(camera.position));
-    }
 function shadowSoftness(up, night, room = 0) {
       const t = Math.min(1, Math.max(0, (up - 0.06) / 0.26)), s = t * t * (3 - 2 * t), n = Math.min(1, Math.max(0, night || 0));
       _shadowSoft.k = (0.6 + 0.4 * s) * (1 - n) + 0.38 * n; _shadowSoft.k += (1 - _shadowSoft.k) * room;
       _shadowSoft.wide = (2.4 - 1.4 * s) * (1 - n) + 2.6 * n;
       return _shadowSoft;
+    }
+const shadowLens = { at: 0, in: false };
+function shadowIndoors() {   // he, or the lens without him, in a room (looked at five times a second)
+      const now = performance.now(); if (now - shadowLens.at < 200) return shadowLens.in; shadowLens.at = now;
+      return shadowLens.in = Boolean(typeof skinIndoors === 'function' && skinIndoors() || typeof fcamRoomAt === 'function' && fcamRoomAt(camera.position));
     }
 // Half-width of the sun's shadow box for a camera this far from what it looks at (steps of 6 units)
 function shadowRangeFor(q, dist) {

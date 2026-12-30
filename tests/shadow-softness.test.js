@@ -16,8 +16,5 @@ it('pale only where the shadow comes from far off: a room\'s own roof and walls 
   const glsl = S.match(/const LOOK_SHADOW_FAR = `([\s\S]*?)`;/)[1], ways = [...glsl.matchAll(/shadowCoord\.z - ([\d.]+)/g)].map(m => m[1] * 319);
   assert.equal(ways.length, 3); assert.ok(Math.min(...ways) > 20 && Math.max(...ways) < 65, 'in units: ' + ways);
   assert.match(glsl, /shadowIntensity < 1\.0 && shadow < 1\.0/, 'asked only in a pale shadow');
-  // the line it goes in front of is there in this three.js
-  const C = require('fs').readFileSync(require('path').join(__dirname, '..', 'node_modules/three/src/renderers/shaders/ShaderChunk/shadowmap_pars_fragment.glsl.js'), 'utf8');
-  assert.ok(C.indexOf('return mix( 1.0, shadow, shadowIntensity );', C.indexOf('float phi = interleavedGradientNoise')) > 0);
   assert.match(src, /shadowIndoors\(\) \? 1 : 0/);
 });

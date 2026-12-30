@@ -94,7 +94,7 @@ function laPhMaterials(W) {
         screed: laFloor('cast', { color: 0x8d8c88, own: true }, o.x, o.z), plaster: own('venetian', 0xefe9dc), gravel: laFloor('gravel', { color: 0xa39d92 }, o.x, o.z), glass: K.glass, steel: K.steel, black: K.black, soil: K.soil, downlight: K.downlight, acrylic, water: laPhWater(W), padlight,
         concrete: warm(laPhTies(W, laFloor('castforms', { color: 0xbdb9ae, own: true }, o.x, o.z))), books: laPhBooks(W), oak: warm(laFloor('herringbone', { turn: 45, own: true, color: 0xb08d63 }, o.x, o.z)), paving: stone({ color: 0xdfd3bd, size: [0.9, 0.9], joint: 0.005, tint: 0.16, contrast: 0.75, rough: 0.68 }),
         travertine: stone({ color: 0xd9c9aa, size: [1.2, 0.6], tint: 0.12, contrast: 0.85 }), deck: laDeckMaterial(false),
-        zinc: std(0x59626a, 'painted', 0, { roughness: 0.45, metalness: 0.6 }), bronze: warm(std(0x80603c, 'brass', 0, { roughness: 0.4, metalness: 0.8 })),
+        zinc: std(0x8493a1, 'painted', 0, { roughness: 0.5, metalness: 0.2 }), bronze: warm(std(0x80603c, 'brass', 0, { roughness: 0.4, metalness: 0.8 })),
         spandrel: std(0x3f4f4a, 'painted', 0, { roughness: 0.3, metalness: 0.4 }), cushion: cloth('canvas', 0xe4dccd), rustpillow: cloth('canvas', 0xa86a42),
         paint: std(0xffffff, null, 0, { vertexColors: true, roughness: 0.7 }), walnut: own('darkwood', 0x6a4429), tread: own('oak', 0xc9a878), oakfront: own('oak', 0xb98f5e),
         linen: cloth('canvas', 0xe6dfd2), cognac: cloth('leather', 0x94603c), curtain: own('canvas', 0xd9cdb8), rug: cloth('wool', 0xd5c8b0), rugleaf: own('wool', 0xd9c9a8),
@@ -104,7 +104,7 @@ function laPhMaterials(W) {
         teak: laFrMat(W, 'oak', 0x9a6b43), wicker: laFrMat(W, 'wicker', 0xa8763f), rust: laFrMat(W, 'leather', 0xb0592c), pot: laFrMat(W, 'terracotta', 0xcfc4b2), potgrey: own('terracotta', 0x9a9a98),
         agave: std(0x6b8a5a, 'leaf', 0, { roughness: 0.75 }), palmleaf: std(0x587a3a, 'leaf', 0, { roughness: 0.75 }), bark: std(0x7a6248, 'bark', 0.4, { roughness: 0.95 }),
         log: std(0x4b3626, 'bark', 0.5, { roughness: 0.95 }), sedum: laFloor('sedum', {}, o.x, o.z), net: std(0xb9c4c8, null, 0, { transparent: true, opacity: 0.4, side: THREE.DoubleSide, depthWrite: false }),
-        padwhite: laFloor('cast', { color: 0xcfccc3 }, o.x, o.z), padred: std(0xb53a26, 'painted', 0, { roughness: 0.85 }), padyellow: std(0xd2ab34, 'painted', 0, { roughness: 0.85 }), plantgrey: std(0xc9ccca, 'painted', 0, { roughness: 0.5, metalness: 0.2 }), grate: std(0x7f858a, 'painted', 0, { roughness: 0.5, metalness: 0.7 }), lampon: laPolNightMat(W, { color: 0xfff4de, emissive: 0xffe6bd, on: 1.4, day: 1.1, roughness: 0.4 })
+        padwhite: laPhBroom(W, laFloor('concrete', { color: 0xc9c6bd, own: true, size: [3.2, 3.2], joint: 0.008, bevel: 0.002, tint: 0.025, contrast: 0.35, relief: 0.05, wear: 0.15, stains: 0.12 }, o.x + laM(21.3), o.z + laM(9.4)), 1), padred: laPhBroom(W, std(0xb53a26, 'painted', 0, { roughness: 0.85 }), 2), padyellow: laPhBroom(W, std(0xd2ab34, 'painted', 0, { roughness: 0.85 }), 2), plantgrey: std(0xc9ccca, 'painted', 0, { roughness: 0.5, metalness: 0.2 }), grate: std(0x7f858a, 'painted', 0, { roughness: 0.5, metalness: 0.7 }), lampon: laPolNightMat(W, { color: 0xfff4de, emissive: 0xffe6bd, on: 1.4, day: 1.1, roughness: 0.4 })
       };
       // (what stands indoors: lit by the day through the glass and by the hearth; not twice)
       for (const k of LA_PH_INDOORS) if (!/\|ph-warm$/.test(mats[k].customProgramCacheKey())) warm(mats[k]);

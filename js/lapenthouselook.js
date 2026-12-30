@@ -53,12 +53,28 @@ const LA_PH_WARM = `#include <lights_fragment_end>
 	// (daylight indoors: from the open sides' glass, west and south at the salon, north, east and south behind it, less with every metre from it; the sun itself comes with its own shadows)
 	if ( phNight < 1.0 && vPh.x > 0.02 && vPh.x < 29.88 && vPh.z > 0.2 && vPh.z < 24.6 && vPh.y > -0.01 && vPh.y < 7.21 ) { float back_ = smoothstep( 9.0, 11.0, vPh.x );
 		vec4 far_ = vec4( vPh.x, 21.9 - vPh.z, vPh.z, 29.9 - vPh.x ) / 5.5, side = max( vec4( - phN.x, phN.z, - phN.z, phN.x ), 0.0 ) * 0.7 + 0.3, day = side / ( 1.0 + far_ * far_ ) * vec4( 1.0, mix( 1.0, 0.8, back_ ), mix( 0.25, 0.8, back_ ), 0.8 );
-		totalEmissiveRadiance += diffuseColor.rgb * ( 1.0 - phNight ) * ( vec3( 0.50, 0.53, 0.56 ) * ( day.x + day.y + day.z + day.w ) + vec3( 0.075, 0.068, 0.058 ) * ( 1.0 + 0.9 * smoothstep( 14.0, 16.0, vPh.x ) ) ); }
+		// (and what the lit floor, walls and rugs give back, warm from the oak: most of it up to the ceiling, which sees nothing else, and it comes round every corner)
+		totalEmissiveRadiance += diffuseColor.rgb * ( 1.0 - phNight ) * ( vec3( 0.50, 0.53, 0.56 ) * ( day.x + day.y + day.z + day.w ) + vec3( 1.0, 0.92, 0.79 ) * ( 0.36 + 0.30 * max( 0.0, - phN.y ) + 0.05 * max( 0.0, phN.y ) ) ); }
 	// (the core's stair and the drum under the helipad have no window: their lamps are always on)
 	if ( ( vPh.y > 7.23 && vPh.y < 10.87 && length( vPh.xz - vec2( 21.3, 9.4 ) ) < 4.66 ) || ( vPh.y > 3.81 && vPh.y < 7.24 && vPh.x > 20.54 && vPh.x < 23.26 && vPh.z > 8.54 && vPh.z < 13.66 ) ) totalEmissiveRadiance += diffuseColor.rgb * vec3( 1.0, 0.90, 0.74 ) * ( 0.20 + 0.12 * max( 0.0, phN.y ) - 0.05 * max( 0.0, - phN.y ) );
 	// (after dark the ceiling's downlights, evenly: most of it on what lies flat, a little back up to the ceiling from the floor)
 	if ( phNight > 0.0 && vPh.x > 0.02 && vPh.x < 29.88 && vPh.z > 0.2 && vPh.z < 24.6 && vPh.y > -0.01 && vPh.y < 7.21 ) totalEmissiveRadiance += diffuseColor.rgb * phNight * vec3( 1.0, 0.80, 0.57 ) * ( 0.13 + 0.10 * max( 0.0, phN.y ) - 0.035 * max( 0.0, - phN.y ) ); }`;
 function laPhWarm(W, mat) { return laPhPatch(W, mat, 'warm', LA_PH_WARM_HEAD, [['#include <lights_fragment_end>', LA_PH_WARM]]); }
+
+// --- The helipad's deck ---
+// Concrete drawn over with a broom while it was wet: fine grooves across the deck, streaks a hand wide, no dents; 2: the paint on it, worn through to the concrete on the grooves' backs
+const LA_PH_BROOM_HEAD = `float phH2( vec2 p ) { return fract( sin( dot( p, vec2( 41.3, 289.1 ) ) ) * 43758.5 ); }
+float phV2( vec2 p ) { vec2 i = floor( p ), f = fract( p ); f = f * f * ( 3.0 - 2.0 * f ); return mix( mix( phH2( i ), phH2( i + vec2( 1.0, 0.0 ) ), f.x ), mix( phH2( i + vec2( 0.0, 1.0 ) ), phH2( i + vec2( 1.0, 1.0 ) ), f.x ), f.y ); }
+`;
+const LA_PH_BROOM = `#include <color_fragment>
+	{ vec2 q = vPh.xz; float fine = 1.0 - smoothstep( 0.002, 0.008, fwidth( q.x ) ), g = phV2( vec2( q.x * 160.0, q.y * 0.9 ) ), band = phV2( vec2( q.x * 9.0, q.y * 0.35 ) );
+	#ifdef PH_PAINT
+		float worn = step( 11.5, vPh.y ) * smoothstep( 0.60, 0.80, phV2( q * vec2( 11.0, 6.0 ) ) * 0.5 + phV2( q * vec2( 47.0, 23.0 ) ) * 0.35 + mix( 0.5, g, fine ) * 0.15 ); diffuseColor.rgb = mix( diffuseColor.rgb * ( 0.94 + 0.12 * band ), vec3( 0.50, 0.48, 0.44 ), worn * 0.42 );
+	#else
+		diffuseColor.rgb *= 0.965 + 0.07 * band + fine * 0.10 * ( g - 0.5 );
+	#endif
+	}`;
+function laPhBroom(W, mat, kind) { return laPhPatch(W, mat, 'broom' + kind, (kind === 2 ? '#define PH_PAINT\n' : '') + LA_PH_BROOM_HEAD, [['#include <color_fragment>', LA_PH_BROOM]]); }
 
 // --- The pool ---
 // phWave: how the surface leans at a place (metres), five ripples of 0.3 to 1.6 m crossing each other

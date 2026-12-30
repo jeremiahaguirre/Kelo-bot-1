@@ -80,14 +80,14 @@ drape('x', .42, 20.6, 21.3); drape('x', .42, 23.0, 23.7); plant(25.15, 5.95, 1.2
 def bathroom(x0, x1, z0, z1):
     box(x0, x1, .001, .012, z0, z1, 'castfloor')
 bathroom(25.72, 29.7, .3, 6.44); shower(27.9, 29.6, 4.6, 6.44, ('x0', 'z0'), ('x0', 4.7, 5.5)); showerhead(29.0, 6.44, math.pi)
-box(25.72, 29.7, .012, 2.4, 6.425, 6.44, 'arabescato')
+box(25.72, 29.7, .012, 2.4, 6.425, 6.44, 'viola')
 basin(27.2, 6.42, math.pi, 1.2, 1); toilet(25.72, 2.3, R(90)); tub(28.3, 1.35, 0); towels(25.72, 3.6, R(90)); plant(26.2, .8, 1.0); spots([(27.0, 5.2), (28.8, 5.5), (27.0, 2.4), (28.6, 2.0)]); shade('x', .24, 25.8, 29.6, 1.3)
 # --- guest suite 2: its chairs at the east glass, the bath behind ---
 
 bed(26.0, 6.58, 0, 1.8, throw='navy'); box(24.4, 27.6, 0, 2.6, 6.56, 6.58, 'walnut'); nightstand(24.7, 6.6, 0); nightstand(27.3, 6.6, 0); art(26.0, 6.6, 0, 1.4, .8, 'art3', 1.85); rug(24.6, 27.4, 7.4, 9.9, 'rug')
 wardrobe(25.5, 11.22, math.pi, 1.9, 2.4, False); club(28.6, 8.3, R(-60)); club(28.6, 10.2, R(-115)); stoolround(28.85, 9.25); lampstand(29.3, 7.1); art(24.17, 9.7, R(90), 1.0, 1.3, 'art4'); plant(29.2, 11.0, 1.2)
 drape('z', 29.5, 6.7, 7.4); drape('z', 29.5, 10.5, 11.2); spots([(25.0, 7.6), (28.0, 7.6), (25.4, 9.9), (28.0, 9.9)])
-bathroom(24.16, 29.7, 11.36, 13.8); basin(25.6, 13.79, math.pi, 1.2, 1); toilet(24.8, 11.37, 0); shower(27.9, 29.6, 12.5, 13.8, ('x0', 'z0'), ('z0', 28.1, 28.9)); showerhead(29.0, 13.8, math.pi); box(24.16, 29.7, .012, 2.4, 13.785, 13.8, 'arabescato'); towels(26.5, 11.37, 0, .5); spots([(25.4, 12.6), (27.2, 12.4), (28.8, 13.0)]); shade('z', 29.6, 11.4, 13.8, 1.3)
+bathroom(24.16, 29.7, 11.36, 13.8); basin(25.6, 13.79, math.pi, 1.2, 1); toilet(24.8, 11.37, 0); shower(27.9, 29.6, 12.5, 13.8, ('x0', 'z0'), ('z0', 28.1, 28.9)); showerhead(29.0, 13.8, math.pi); box(24.16, 29.7, .012, 2.4, 13.785, 13.8, 'viola'); towels(26.5, 11.37, 0, .5); spots([(25.4, 12.6), (27.2, 12.4), (28.8, 13.0)]); shade('z', 29.6, 11.4, 13.8, 1.3)
 # --- the master bedroom over the kitchen: walnut wall, the bed looking west over the salon to the sea ---
 for i in range(6): box(16.56, 16.6, .1, 3.3, 17.72 + i * .645, 17.72 + i * .645 + .635, 'walnut')
 box(16.57, 16.6, 0, 3.4, 17.7, 21.6, 'black')

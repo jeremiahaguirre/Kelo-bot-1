@@ -308,6 +308,7 @@ Audit (get_session usage, 2026-12-15): almost all cost is cache reads, the whole
 ## 5. Current status
 
 - 2026-12-28 UPDATE 4: Jeremiah approved the look of the rock drill and the quarry shift and of the new blast dust ("Yes" to both; not going live).
+- 2026-12-30 15:10 UTC fix/la-station 75174352 READY (BUG-722), sheet 4 sent to Jeremiah; LA station #4 after his answer. LA studio #5 STARTED on fix/la-studio2 (BUG-730, 738). Queue after it: LA penthouse #1, LA helicopter #1, LA dealership #1.
 - 2026-12-30 15:00 UTC trial/update4c TESTED SHA cfc8b6c (camera-out4 77a437d2f joined): 438 of 438 affected files, both builds, smoke 0, six saves, 11 of 11 clear; frame time level within the noise, LA on Low leans to slower (+0.9 +/- 2.6, +3.1 +/- 1.2 %). Next round: smooth-play4 with main dd79b23dd; then la-studio, hands-mind8, workshop-view.
 - 2026-12-30 14:55 UTC fix/workshop-view 89441b4eb READY (BUG-727), last in line for join #16; sheet sent to Jeremiah. Daily life #5 STARTED on fix/daily-life2 (BUG-749). Next free slot: LA studio #5 (BUG-730, 738).
 - 2026-12-30 14:50 UTC BUG-742 (paving) and BUG-743 (drain) cured on fix/driving-last4 d7340368, 3 of 3 each, NOT READY (roller grazes the railway, gates). Then BUG-750.

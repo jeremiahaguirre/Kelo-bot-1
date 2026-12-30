@@ -358,7 +358,7 @@ function fadeInWorldWhenReady(canvas) {
       const check = () => {
         // (counted from the first picture of the world: the sky's reflections are drawn before it)
         const now = performance.now(), frames = renderer && renderer.info && keloShaderWarmup.frame !== null ? renderer.info.render.frame - keloShaderWarmup.frame : 0;
-        const tex = typeof TERRAIN_TEXTURES === 'undefined' || Object.values(TERRAIN_TEXTURES).every(x => !x || x.image);
+        const tex = typeof TERRAIN_TEXTURES === 'undefined' || Object.values(TERRAIN_TEXTURES).every(x => !x || pictureIsHere(x));
         // (and not while the first pictures still hold the page up: three frames in a row at an even pace, or 2 s of
         // drawing on a computer that is never that quick)
         smooth = drawnAt && now - last < 80 ? smooth + 1 : 0; last = now;

@@ -233,6 +233,19 @@ const LA_PBR_COLOUR = {
 };
 const LA_PBR_WEATHER = { stucco: 'plaster', brick: 'brick' };
 const laPbrCache = {};
+// LA's pictures are fetched as he sets off, while he walks to the station and rides, so they are there when LA is built (BUG-741). Only
+// the files: they are unpacked and sent behind the black as ever, no work while the ride is seen.
+const LA_FLOORS_USED = ['asphalt', 'ballast', 'capsheet', 'cast', 'castforms', 'concrete', 'flags', 'gravel', 'marble', 'membrane', 'paving', 'porcelain', 'sand', 'shopfloor', 'wideoak', 'vinyl'];
+let laPicturesHeld = null;
+function laPicturesAhead() {
+      if (laPicturesHeld) return;
+      const want = new Set(typeof TERRAIN_TEXTURE_FILES !== 'undefined' ? Object.values(TERRAIN_TEXTURE_FILES) : []);
+      if (typeof graphics === 'function' && graphics().normalDetail) {
+        Object.entries(LA_PBR).forEach(([k, [set]]) => ['diff', 'nor_gl', 'rough'].forEach(kind => { if (kind !== 'rough' || !(LA_PBR_COLOUR[k] && LA_PBR_COLOUR[k].noRough)) want.add(`assets/textures/cc0/${set}_${kind}_1k.webp`); }));
+        LA_FLOORS_USED.map(k => FLOORS[k] && FLOORS[k].surface).concat('carpet').forEach(k => { const S = k && SURFACES[k]; if (S && S.set && !surfacePhotos[S.set]) surfacePhotoFiles(S).forEach(([, url]) => want.add(url)); });
+      }
+      laPicturesHeld = [...want].map(url => { const i = document.createElement('img'); i.crossOrigin = 'anonymous'; i.src = url; return i; });   // (asked for as three.js does: the same picture is taken then)
+    }
 // Low has no photo sets (as at home, look.js lookCC0Material): the same materials get the drawn finish (texture
 // and bump, js/materials.js) instead, never flat colour. Called again when the level changes in LA.
 const LA_PBR_DRAWN = { stucco: 'plaster', boardwalk: 'wood', brick: 'brick', canopy: 'metalroof' };

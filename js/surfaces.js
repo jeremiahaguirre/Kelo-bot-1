@@ -189,6 +189,11 @@ function surfaceDrawn(kind) {
 
 // A photo set, loaded once, late: whoever asks before it is there is called when it is
 const surfacePhotos = {};
+function surfacePhotoFiles(S) {
+      const files = [['map', 'diff']]; if (S.nor !== false) files.push(['normal', 'nor_gl']);
+      if (S.roughMap) files.push(['rough', 'rough']);
+      return files.map(([slot, name]) => [slot, S.pic || `assets/textures/${S.dir || 'cc0'}/${S.set}_${name}_${(name === 'nor_gl' && S.nor) || S.px || '1k'}.webp`]);
+    }
 function surfacePhoto(key, then) {
       const S = SURFACES[key];
       if (!S.set || typeof graphics !== 'function' || !graphics().normalDetail) return null;
@@ -196,12 +201,11 @@ function surfacePhoto(key, then) {
       if (P && P.ready) return P;
       if (!P) {
         P = surfacePhotos[S.set] = { ready: false, waits: [] };
-        const L = new THREE.TextureLoader(), files = [['map', 'diff']]; if (S.nor !== false) files.push(['normal', 'nor_gl']);
-        if (S.roughMap) files.push(['rough', 'rough']);
+        const L = new THREE.TextureLoader(), files = surfacePhotoFiles(S);
         let left = files.length;
         const one = ok => { if (!ok) P.failed = true; if (--left) return; if (P.failed) { P.waits = []; return; } P.ready = true; const w = P.waits; P.waits = []; w.forEach(f => f(P)); };
-        try { files.forEach(([slot, name]) => {
-          const t = P[slot] = L.load(S.pic || `assets/textures/${S.dir || 'cc0'}/${S.set}_${name}_${(name === 'nor_gl' && S.nor) || S.px || '1k'}.webp`, () => one(true), undefined, () => one(false));
+        try { files.forEach(([slot, url]) => {
+          const t = P[slot] = L.load(url, () => one(true), undefined, () => one(false));
           t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 4;
           if (slot === 'map') keloPictureTexture(t); else t.colorSpace = THREE.NoColorSpace;
         }); } catch (e) { P.failed = true; P.waits = []; } // (no pictures here: the drawn ones stay)

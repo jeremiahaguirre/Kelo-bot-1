@@ -418,7 +418,9 @@ function* laGroundGeometrySteps(x0, x1, z0, z1, step, nz, zSpan = [z0, z1]) {
           const px = x / LA_K + 1000, py = z / LA_K + 746;
           const n = Math.sin(x * 0.13) * Math.cos(z * 0.13) * 0.06 + Math.sin((x + z) * 0.31) * 0.03;
           const land = typeof laLandColour === 'function';
-          if (py < LA_PLAN.hillsFoot && y > 0.4) { c.setHex(y > 8 ? 0x8f7f52 : 0x7c8f4b); if (land && (x > 360 || z < -480)) c.lerp(laLandColour(new THREE.Color(), x, y, z), Math.max(laLandStep(360, 470, x), laLandStep(480, 600, -z))); }
+          if (py < LA_PLAN.hillsFoot && y > 0.4) { c.setHex(0x8f7f52);
+            // (the foot is the same dry land as below it, and goes over into the slope raggedly: it was a lawn-green band 8 u high with a straight edge above and below)
+            if (land) c.lerp(laLandColour(new THREE.Color(), x, y, z), Math.max(1 - laLandStep(1, 13, y + (laLandNoise(x / 9, z / 9) - 0.5) * 9), laLandStep(360, 470, x), laLandStep(480, 600, -z))); }
           else if (px < LA_PLAN.sandEnd) c.setHex(y < LA_SEA_Y + 0.12 ? 0xb39c6e : 0xe2cfa4);
           else if (laCuttingAt(px, py) !== null) c.setHex(typeof laLandColour === 'function' ? 0x75664f : 0x6d6860);
           else if (land) laLandColour(c, x, y, z);

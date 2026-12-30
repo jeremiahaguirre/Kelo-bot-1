@@ -79,7 +79,7 @@ function wayBeside(to) {
       const B = state.walkBlocked, p = state.botPos;
       return Boolean(B && B.why === 'no-path' && Date.now() - B.at < 5000 && Math.hypot(B.x - to.x, B.z - to.z) < 0.15 && Math.hypot(to.x - p.x, to.z - p.z) <= WAY.NEAR);
     }
-function wayLetGo() { wayCardOff(wayOut); wayOut.on = false; wayOut.since = 0; wayOut.look = null; wayOut.body = null; }
+function wayLetGo() { wayCardOff(wayOut); wayOut.on = false; wayOut.since = 0; wayOut.look = null; wayOut.body = null; wayOut.seek = null; wayOut.ask = null; }
 // Each step of his: does he stand and wait? When the time is up the way is planned anew by js/scene.js nextPathDirection itself
 function wayStands(now = performance.now()) {
       const H = wayOut, t = state.targetPos;
@@ -88,15 +88,22 @@ function wayStands(now = performance.now()) {
       if (!H.on) return false;
       // (a place no way leads to even with nothing drawn, parked or moved about is one he gets as near to as he can, as ever: asked once, in a step of its own)
       if (H.bare === null) {
-        H.bare = wayBare(t) || wayPocket();
-        if (!H.bare) { H.skip = { x: t.x, z: t.z, at: now }; wayLetGo(); walkGiveUp('no-path'); return true; }
+        // (none by the planner: then his own body is asked, a little a step. Among a plant's circles he said there was no way and dropped the job, two steps from the open)
+        if (!H.ask) H.bare = wayBare(t) || wayPocket() || null;
+        if (H.bare === null) {
+          if (!H.ask) { const p = { x: state.botPos.x, z: state.botPos.z }; H.ask = wayBodyKnows() ? solidWayOutSteps(p, keloFloorAt(p.x, p.z), [], wayBodyStop(p, t, true)) : [][Symbol.iterator](); }
+          const t0 = performance.now(); let r; do r = H.ask.next(); while (!r.done && performance.now() - t0 < 1); if (!r.done) return true;
+          H.ask = null; wayBody(r.value);
+          if (!H.body) { H.skip = { x: t.x, z: t.z, at: now }; wayLetGo(); walkGiveUp('no-path'); return true; }
+          H.bare = true; H.on = false; wayBodyTake(H.body, t); return false;
+        }
         wayCard(H, 'wait', t);
       }
       // (shut in on every side? All the ground he can reach is gone over, a little a step; only then js/solid.js solidShutIn, which lets him out. Asked
       // at every try it took him, before a wall in the open, for shut in, and he went through that wall)
-      if (H.n > 1 && !H.look && now - H.looked > 15000 && typeof solidWayOutSteps === 'function') { H.looked = now; const p = state.botPos; H.look = solidWayOutSteps({ x: p.x, z: p.z }, keloFloorAt(p.x, p.z), []); }
-      if (H.look) { const t0 = performance.now(); let r; do r = H.look.next(); while (!r.done && performance.now() - t0 < 1); if (!r.done) return true; H.look = null; if (r.value && r.value.through) { if (!(typeof wayMoveOut === 'function' && wayMoveOut(t))) solidShutIn(state.botPos); } else wayBody(r.value, state.botPos, t); }
-      if (H.body && !H.body.from) { if (!wayBodyTry(H.body)) return true; if (H.body) { H.on = false; wayBodyTake(H.body, t); return false; } }
+      if (H.n > 1 && !H.look && now - H.looked > 15000 && typeof solidWayOutSteps === 'function') { H.looked = now; const p = state.botPos; H.look = solidWayOutSteps({ x: p.x, z: p.z }, keloFloorAt(p.x, p.z), [], wayBodyStop({ x: p.x, z: p.z }, t, false)); }
+      if (H.look) { const t0 = performance.now(); let r; do r = H.look.next(); while (!r.done && performance.now() - t0 < 1); if (!r.done) return true; H.look = null; if (r.value && r.value.through) { if (!(typeof wayMoveOut === 'function' && wayMoveOut(t))) solidShutIn(state.botPos); } else wayBody(r.value); }
+      if (H.body && !H.body.end) { H.on = false; wayBodyTake(H.body, t); return false; }
       // (what stands near him is looked at anew a moment before the way is planned: is it gone, or somewhere else?)
       if (now > H.until - 800 && H.near !== H.until) { H.near = H.until; wayLook(state.botPos); }
       if (now < H.until) return true;
@@ -128,25 +135,26 @@ function wayStepOut(from, to) {
       currentPathPartial = true; return null;
     }
 if (typeof pathSqueezeOut === 'function') { const squeeze = pathSqueezeOut; pathSqueezeOut = function (from, to) { return wayBodyGo(from, to) || squeeze(from, to) || wayStepOut(from, to); }; }
-// The planner wants more room than his body has: between a machine and a wall, 0.8 u, it finds no way, and he waited there for as long as they stood. The look over the
-// ground (solidWayOutSteps) goes by his real body: from the first spot along its way from which the planner does find one he goes on by that, and to there
-// by the way it found, never nearer to anything than his body is thick (the last check stays on)
-const WAY_BODY = { STEP: 1.5, FAR: 13 };
-function wayBody(r, p, to) {
-      wayOut.body = null; if (!r || !r.way || !r.way.length) return;
-      const pts = [], line = [{ x: p.x, z: p.z }, ...r.way]; let left = WAY_BODY.STEP, gone = 0;
-      for (let i = 1; i < line.length && gone < WAY_BODY.FAR; i++) {
-        const a = line[i - 1], b = line[i], L = Math.hypot(b.x - a.x, b.z - a.z);
-        for (let d = left; d <= L && gone + d < WAY_BODY.FAR; d += WAY_BODY.STEP) pts.push({ x: a.x + (b.x - a.x) * d / L, z: a.z + (b.z - a.z) * d / L, via: line.slice(1, i) });
-        left = ((left - L) % WAY_BODY.STEP + WAY_BODY.STEP) % WAY_BODY.STEP || WAY_BODY.STEP; gone += L;
-      }
-      wayOut.body = { pts, to: { x: to.x, z: to.z }, at: { x: p.x, z: p.z }, from: null };
+// The planner wants more room than his body has: between a machine and a wall, 0.8 u, or in among a plant's circles it finds no way, and he waited there for as long
+// as they stood. The look over the ground (solidWayOutSteps) goes by his real body: every spot he can get to, nearest first, and the first that is free itself and from
+// which the planner does find a way is the one he goes to, by the way the look found, never nearer to anything than his body is thick (the last check stays on)
+const WAY_BODY = { APART: 1.2, MOST: 14, FAR: 13, ASK: 8 };
+function wayBodyKnows() { return typeof solidWayOutSteps === 'function' && solid.pass > 1 && !window.KELO_SOLID_OFF; }   // (before all that is drawn was looked at once there is no wall to him)
+function wayBodyStop(from, to, ask) {   // (ask: only whether there is one near by at all, before he says that there is no way)
+      const tried = [], W = WAY_BODY, wet = footWetLimit(from, to), B = { to: { x: to.x, z: to.z }, at: { x: from.x, z: from.z }, from: null };
+      wayOut.body = null; wayOut.seek = B;
+      if (!wayBodyKnows()) return null;
+      return p => {
+        if (p.z > FOOT_LAKE_Z && footLakeDepth(p.x, p.z) >= wet) return null;   // (not through the lake, js/scene.js footWetLimit)
+        if (ask && Math.hypot(p.x - from.x, p.z - from.z) > W.FAR) return -1;
+        if (tried.length >= W.MOST || tried.some(q => Math.hypot(q.x - p.x, q.z - p.z) < W.APART) || pointBlocked(p.x, p.z, { x: 999, z: 999 })) return 0;
+        tried.push(p); const part = currentPathPartial; findPath({ x: p.x, z: p.z }, to); const ok = !currentPathPartial; currentPathPartial = part;
+        if (ok) { B.from = p; return 1; } return ask && tried.length >= W.ASK ? -1 : 0;
+      };
     }
-function wayBodyTry(B) {   // (one spot a step; true: done, with B.from or with none)
-      // (best a spot that is free itself: from one in among the plant's circles they push him back again. None: the first a way leads on from at all)
-      const q = B.pts.shift(); if (!q) { if (B.soft) B.from = B.soft; else wayOut.body = null; return true; }
-      const free = !pointBlocked(q.x, q.z, { x: 999, z: 999 }); if (!free && B.soft) return false;
-      const part = currentPathPartial; findPath(q, B.to); const ok = !currentPathPartial; currentPathPartial = part; if (ok) { if (free) B.from = q; else B.soft = q; } return Boolean(B.from);
+function wayBody(r) {   // (the look is over: the way to that spot, if it found one)
+      const B = wayOut.seek; wayOut.seek = null; if (!B || !B.from || !r || !r.way) return;
+      const w = r.way.length ? r.way : [B.from], end = w[w.length - 1]; B.from = { x: end.x, z: end.z, via: w.slice(0, -1) }; wayOut.body = B;
     }
 function wayBodyGo(from, to) {
       const B = wayOut.body; if (!B || !B.from || Math.hypot(B.to.x - to.x, B.to.z - to.z) > 0.3 || Math.hypot(B.at.x - from.x, B.at.z - from.z) > 0.6) return null;

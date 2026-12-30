@@ -148,13 +148,20 @@ test('BUG-684: nearer to a machine than his body is thick and no way from there:
   assert.equal(ctx.wayStepOut({ x: 0, z: 2.5 }, to), null, 'with room round him it is not his affair');
   vm.runInContext('findPath = (p, to) => { currentPathPartial = true; return []; }', ctx); assert.equal(ctx.wayStepOut(from, to), null); assert.equal(vm.runInContext('currentPathPartial', ctx), true);
 });
-test('BUG-684: where the planner wants more room than his body has, he goes the way the look over the ground found, up to the first spot the planner knows a way from', () => {
-  const run = outside(), r = JSON.parse(run(`(() => { const to = { x: 30, z: 0 }, asked = []; findPath = (p, q) => { asked.push(p.x); currentPathPartial = p.x < 5; return [{ x: q.x, z: q.z }]; }; walkSqueezeTo = null; wayOut.body = null;
-    wayBody({ way: [{ x: 4, z: 1 }, { x: 40, z: 1 }] }, { x: 0, z: 0 }, to); let n = 0; while (!wayBodyTry(wayOut.body)) n++; const far = wayBodyGo({ x: 3, z: 0 }, to), way = wayBodyGo({ x: 0, z: 0 }, to), sq = { ...walkSqueezeTo }, again = wayBodyGo({ x: 0, z: 0 }, to);
-    currentPath = []; wayFrame(); const let0 = walkSqueezeTo;
-    findPath = () => { currentPathPartial = true; return []; }; wayBody({ way: [{ x: 4, z: 1 }, { x: 40, z: 1 }] }, { x: 0, z: 0 }, to); let k = 0; while (!wayBodyTry(wayOut.body) && k < 50) k++; return JSON.stringify({ n, far, way, sq, again, let0, k, none: wayOut.body, asked }); })()`));
-  assert.equal(r.far, null, 'only from where the look began'); assert.deepEqual(r.way[0], { x: 4, z: 1 }); assert.ok(r.way[1].body && r.way[1].x >= 5 && r.way[1].x < 7, JSON.stringify(r.way)); assert.deepEqual(r.way[2], { x: 30, z: 0 });
-  assert.equal(r.sq.body, true); assert.equal(r.again, null); assert.equal(r.let0, null, 'off that way he has all his room again'); assert.equal(r.none, null); assert.ok(r.k < 12 && r.asked.length < 12);
+test('BUG-684: where the planner wants more room than his body has, he goes the way the look over the ground found, to the first free spot the planner knows a way from', () => {
+  const run = outside(), r = JSON.parse(run(`(() => { const to = { x: 30, z: 0 }, from = { x: 0, z: 0 }, asked = []; solid.pass = 9; walkGoalFor = t => t; obstacleSignature = () => 'a'; pointBlocked = (x, z) => x >= 5 && x < 6; findPath = (p, q) => { asked.push(p.x); currentPathPartial = p.x < 5; return [{ x: q.x, z: q.z }]; };
+    const look = ask => { const s = wayBodyStop(from, to, ask); let k = 0; for (let x = 0; x < 20; x += 0.25) { const g = s({ x, z: 0 }); k = x; if (g) return [g, k]; } return [0, k]; };
+    walkSqueezeTo = null; const hit = look(false); wayBody({ way: [{ x: 3, z: 1 }, { x: hit[1], z: 0 }] }); const B = wayOut.body; const far = wayBodyGo({ x: 3, z: 0 }, to);
+    state.botPos = { ...from }; currentPath = [{ x: 9, z: 9 }]; currentPathPartial = false; wayBodyTake(B, to); const way = currentPath, sq = { ...walkSqueezeTo }, keeps = wayBodyKeeps('30.00,0.00,a'), again = wayBodyGo(from, to);
+    currentPath = []; if (walkSqueezeTo && walkSqueezeTo.body && !currentPath.includes(walkSqueezeTo)) walkSqueezeTo = null;
+    findPath = () => { currentPathPartial = true; return []; }; const n0 = asked.length, no = look(true); wayBody(null); return JSON.stringify({ hit, far, way, sq, keeps, again, no, none: wayOut.body, asked: n0 }); })()`));
+  assert.deepEqual(r.hit, [1, 6], 'not in among the circles, though a way leads on from there'); assert.equal(r.far, null, 'only from where the look began'); assert.deepEqual(r.way[0], { x: 3, z: 1 }); assert.deepEqual(r.way[1], { x: 6, z: 0, body: true }); assert.deepEqual(r.way[2], { x: 30, z: 0 });
+  assert.equal(r.sq.body, true); assert.equal(r.keeps, true, 'also where the planner thought it had a way (BUG-736)'); assert.equal(r.again, null); assert.equal(r.none, null); assert.equal(r.no[0], -1); assert.ok(r.asked < 12);
+});
+test('BUG-736: on a way his body found a plant\'s circles do not push him, and nothing else is let off; without it they do', () => {
+  const run = outside(); const r = JSON.parse(run(`(() => { solid.pass = 9; const to = { x: 90, z: 0 }, put = (o, sq) => { walkSqueezeTo = sq; const p = { x: 1, z: 0 }; pushOutOfObstacles(p, to, [o]); return +p.x.toFixed(2); }, B = { x: 5, z: 0, body: true };
+    return JSON.stringify([put({ x: 0, z: 0, r: 2, plant: 'asphalt' }, B), put({ x: 0, z: 0, r: 2, plant: 'asphalt' }, null), put({ x: 0, z: 0, r: 2 }, B)]); })()`));
+  assert.equal(r[0], 1); assert.ok(r[1] > 2.4 && r[2] >= 2.3, String(r));
 });
 test('on the way his body found he stays on it while the drawn squares round him change; put elsewhere, sent elsewhere or stopped it is planned anew', () => {
   const run = outside(), r = JSON.parse(run(`(() => { const S = { x: 6, z: 1, body: true }, on = { x: 30, z: 0 }; walkSqueezeTo = S; currentPath = [{ x: 4, z: 1 }, S, on]; currentPathKey = '30.00,0.00,17,a'; const out = [wayBodyKeeps('30.00,0.00,18,b'), wayBodyKeeps('31.00,0.00,18,b')];

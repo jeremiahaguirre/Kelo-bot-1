@@ -531,16 +531,22 @@ function articBody(v, from) {
       return { kp: LL_KINGPIN * U, Lt, front, back, bx: near ? ax.x : kx - Math.sin(from.h) * Lt, bz: near ? ax.z : kz - Math.cos(from.h) * Lt };
     }
 // One step on to (x, z, h) with the trailer's axles at (bx, bz): where they are then, how far it is folded, and the least room any of it has
-function articOn(B, room, x, z, h, bx, bz, look = true) {
-      const sx = Math.sin(h), sz = Math.cos(h), kx = x + sx * B.kp, kz = z + sz * B.kp, L = Math.hypot(kx - bx, kz - bz) || 1; let ux = (kx - bx) / L, uz = (kz - bz) / L;
+// (from: the pose { x, z, h } it comes from, backwards: the trailer rolls along its own length only, so it is pushed round, not pulled straight)
+function articOn(B, room, x, z, h, bx, bz, look = true, from = null) {
+      const sx = Math.sin(h), sz = Math.cos(h), kx = x + sx * B.kp, kz = z + sz * B.kp;
+      if (from) { const k0x = from.x + Math.sin(from.h) * B.kp, k0z = from.z + Math.cos(from.h) * B.kp, l = Math.hypot(k0x - bx, k0z - bz) || 1, vx = (k0x - bx) / l, vz = (k0z - bz) / l, by = (kx - k0x) * vx + (kz - k0z) * vz; bx += vx * by; bz += vz * by; }
+      const L = Math.hypot(kx - bx, kz - bz) || 1; let ux = (kx - bx) / L, uz = (kz - bz) / L;
       // (B.swing: a load on a wheel-lift is held at that angle to the truck and comes round with it, js/maintenance.js maintLiftFrame)
       if (B.swing) { const off = Math.atan2(sz * ux - sx * uz, sx * ux + sz * uz); if (Math.abs(off) > B.swing) { const g = Math.sign(off) * B.swing, c = Math.cos(g), n = Math.sin(g); ux = sx * c + sz * n; uz = sz * c - sx * n; } }
-      const out = { bx: kx - ux * B.Lt, bz: kz - uz * B.Lt, fold: Math.acos(Math.max(-1, Math.min(1, ux * sx + uz * sz))), room: 2 };
+      const out = { bx: kx - ux * B.Lt, bz: kz - uz * B.Lt, fold: Math.acos(Math.max(-1, Math.min(1, ux * sx + uz * sz))), side: sz * ux < sx * uz ? -1 : 1, room: 2 };
       if (!look) return out;
       for (const a of B.front) { out.room = Math.min(out.room, room(x + sx * a, z + sz * a)); if (!out.room) return out; }
       for (const a of B.back) { out.room = Math.min(out.room, room(kx - ux * a, kz - uz * a)); if (!out.room) return out; }
       return out;
     }
+// goal.shunt: backwards too, turning as a lorry driver does in a yard, back and on and back again. The last leg is forward and is the way given back;
+// what comes before it is way.before, pose for pose, tractor and trailer (articShunt drives it)
+const ARTIC_SHUNT = { times: 2, gear: 14, legs: 7, grids: [[1.5, 32, 2], [1, 48, 3]] };   // times: a unit backwards costs so many; gear: each change of direction; legs: at most
 // (B: another tractor and trailer, js/fueldepot.js, js/maintenance.js, fits: its own closer look at a pose; looks: how long it may look)
 function* articWayJob(v, A, from, goal, route, room = articRoom(v, from, route), B = articBody(v, from), looks = ARTIC_LOOKS) {
       const R = A.turnR * 1.08, steps = Math.max(2, Math.min(ARTIC_PIECE, Math.round(R * 0.3))), cell = steps / 2, C = ARTIC_CELL, posed = Number.isFinite(goal.h), t0 = performance.now();
@@ -562,23 +568,27 @@ function* articWayJob(v, A, from, goal, route, room = articRoom(v, from, route),
           }
         } }
       const roads = typeof drvRoads === 'function' && typeof drvCell === 'function' ? drvRoads() : null, onRoad = (x, z) => { const i = drvCell(x, z); return i < 0 || roads[i]; };
-      const start = { x: from.x, z: from.z, h: from.h, bx: B.bx, bz: B.bz, fold: articOn(B, room, from.x, from.z, from.h, B.bx, B.bz, false).fold, g: 0, d: 0, k: 0, up: null, pts: [] };
+      const start = { x: from.x, z: from.z, h: from.h, bx: B.bx, bz: B.bz, fold: articOn(B, room, from.x, from.z, from.h, B.bx, B.bz, false).fold, g: 0, d: 0, k: 0, up: null, pts: [], legs: 0, side: 1, free: false };
+      if (goal.shunt) { const s = articOn(B, room, from.x, from.z, from.h, B.bx, B.bz); start.free = s.room > 0; start.side = s.side; }
       // (on along a curve [{ x, z, h }] from q: the trailer's axles and the cost at its end, or null where it does not go)
-      const run = (q, pts) => {
-        let { bx, bz } = q, cost = 0, fold = q.fold, d = q.d, p = q, least = 2;   // (folded as it stands: it may straighten out from more than it is ever let fold to)
+      const run = (q, pts, back = false) => {
+        let { bx, bz } = q, side = 1, cost = 0, fold = q.fold, d = q.d, p = q, least = 2;   // (folded as it stands: it may straighten out from more than it is ever let fold to)
         for (const o of pts) {
-          const L = Math.hypot(o.x - p.x, o.z - p.z); d += L; const s = articOn(B, room, o.x, o.z, o.h, bx, bz, d > 6);
+          const L = Math.hypot(o.x - p.x, o.z - p.z); d += L; const s = articOn(B, room, o.x, o.z, o.h, bx, bz, d > 6 || start.free, back ? p : null);
           if (!s.room || (s.fold > LL_MAX_ARTIC * 0.9 && s.fold > fold - 1e-4) || (B.fits && d > 6 && !B.fits(o.x, o.z, o.h, s))) return null;
-          bx = s.bx; bz = s.bz; fold = s.fold; if (d > 6) least = Math.min(least, s.room); cost += L * (s.room < 2 ? 1.6 : 1) * (roads && !onRoad(o.x, o.z) ? 1.25 : 1); p = o;
+          bx = s.bx; bz = s.bz; fold = s.fold; side = s.side; if (goal.shunt) { o.ax = bx; o.az = bz; } if (d > 6) least = Math.min(least, s.room); cost += L * (back ? ARTIC_SHUNT.times : 1) * (s.room < 2 ? 1.6 : 1) * (roads && !onRoad(o.x, o.z) ? 1.25 : 1); p = o;
         }
-        return { bx, bz, fold, cost, d, least };
+        return { bx, bz, fold, side, cost, d, least };
       };
       const past = []; for (let s = 1; posed && s <= (goal.on || 0); s++) past.push({ x: goal.x + Math.sin(goal.h) * s, z: goal.z + Math.cos(goal.h) * s, h: goal.h });
       let last = null, into = null;   // (last: beside it. into: a way into the pose, but not on from it, or on only by a hair, which the rig as it steers does not keep: taken where there is no better one)
       const done = (q, tail, looks) => {
-        const dense = tail.slice(); for (let a = q; a; a = a.up) dense.unshift(...a.pts);
+        const dense = tail.slice(), before = []; let a = q;
+        for (; a && !a.back; a = a.up) dense.unshift(...a.pts);
+        for (; a; a = a.up) before.unshift(...a.pts.map(p => ({ ...p, back: Boolean(a.back) })));
         const pts = dense.filter((p, i) => i % 8 === 7 || i === dense.length - 1).map(p => ({ ...p }));
         dense.n = pts.length; pts.dense = dense;
+        if (before.length) pts.before = [{ x: from.x, z: from.z, h: from.h, ax: B.bx, az: B.bz, back: before[0].back }, ...before];
         if (typeof maintNote === 'function') maintNote('artic-way', { to: [+goal.x.toFixed(1), +goal.z.toFixed(1)], len: dense.length, looks, ms: Math.round(performance.now() - t0) });
         return pts;
       };
@@ -586,10 +596,10 @@ function* articWayJob(v, A, from, goal, route, room = articRoom(v, from, route),
       const beside = (N, looks) => { const w = done(N.q, [], looks); w[w.length - 1].last = true; return Object.assign(w, { beside: N.left }); };
       // (as good as the same place, facing and fold: roughly first, which finds most ways in a tenth of the steps, then finely. Finely alone, 0.3 u
       // beside made 3,000 steps into 118,000, and a way home there was not found)
-      for (const [wide, heads, folds] of ARTIC_GRIDS) {
+      for (const [wide, heads, folds] of goal.shunt ? ARTIC_SHUNT.grids : ARTIC_GRIDS) {
         start.old = false;
         let nigh = null;
-        const seen = new Map(), Q = heap(), key = q => `${Math.round(q.x / cell / wide)},${Math.round(q.z / cell / wide)},${Math.round(DUBINS_MOD(q.h) / (2 * Math.PI) * heads) % heads},${Math.round(q.fold * folds)}`;
+        const seen = new Map(), Q = heap(), key = q => `${Math.round(q.x / cell / wide)},${Math.round(q.z / cell / wide)},${Math.round(DUBINS_MOD(q.h) / (2 * Math.PI) * heads) % heads},${Math.round(q.fold * (goal.shunt ? q.side : 1) * folds)}`;
         Q.put(0, start);
         for (let n = 0; Q.n && n < looks; n++) {
           yield;   // (one look is a millisecond and more: by eights a slice of 6 ms was one of 40)
@@ -617,12 +627,13 @@ function* articWayJob(v, A, from, goal, route, room = articRoom(v, from, route),
             if (!into || good > into.good) into = { q, pts, n: into ? into.n : n, good };
           }
           if (into && n > into.n + LL_ON_LOOKS) return Object.assign(done(into.q, into.pts, n), { hair: into.good });
-          for (const k of [0, 1, -1, 0.5, -0.5]) {
-            const pts = []; let { x, z, h } = q;
-            for (let s = 0; s < steps; s++) { const dh = k / R; x += Math.sin(h + dh / 2); z += Math.cos(h + dh / 2); h += dh; pts.push({ x, z, h }); }
+          for (const way of goal.shunt ? [1, -1] : [1]) for (const k of [0, 1, -1, 0.5, -0.5]) {
+            const pts = [], turned = way < 0 !== Boolean(q.back); let { x, z, h } = q;
+            if (turned && q.legs >= ARTIC_SHUNT.legs) continue;
+            for (let s = 0; s < steps; s++) { const dh = way * k / R; x += way * Math.sin(h + dh / 2); z += way * Math.cos(h + dh / 2); h += dh; pts.push({ x, z, h }); }
             const i = at(x, z); if (i < 0 || D[i] === Infinity) continue;
-            const e = run(q, pts); if (!e) continue;
-            const p = { x, z, h, bx: e.bx, bz: e.bz, fold: e.fold, d: e.d, k, up: q, pts, g: q.g + e.cost + Math.abs(k) * 0.15 + Math.abs(k - q.k) * 0.3 }, id = key(p), o = seen.get(id);
+            const e = run(q, pts, way < 0); if (!e) continue;
+            const p = { x, z, h, bx: e.bx, bz: e.bz, fold: e.fold, side: e.side, back: way < 0, legs: q.legs + (turned ? 1 : 0), d: e.d, k, up: q, pts, g: q.g + e.cost + Math.abs(k) * 0.15 + Math.abs(k - q.k) * 0.3 + (turned ? ARTIC_SHUNT.gear : 0) }, id = key(p), o = seen.get(id);
             if (o && o.g <= p.g) continue;
             if (o) o.old = true;
             seen.set(id, p); Q.put(p.g + ARTIC_EAGER * D[i], p);
@@ -761,6 +772,36 @@ async function articBackOut(v, far, speed = 1.3, way = null) {
       try { return await tripReverse(v, null, speed, [], { ms: len / speed * 1000, at, each: q => { u.llBack = q.axle; } }); }
       finally { delete u.llBack; T.length = Math.max(0, T.length - W.filter(q => q.d <= len).length); }
     }
+// Turning round where there is no loop to drive (BUG-753): the poses before the last leg on (way.before, articWayJob goal.shunt), one leg at a time, back
+// or on, slow at both ends of each, tractor and trailer where the plan has them. False: something stood in the way for good
+const ARTIC_SHUNT_SPEED = 1.3, ARTIC_SHUNT_EASE = 1500;   // units a second; ms
+async function articShunt(v, before) {
+      const u = vehicleMeshes[v.id].userData, wrap = a => Math.atan2(Math.sin(a), Math.cos(a)), T = drvState.articTrail && drvState.articTrail.id === v.id ? drvState.articTrail : [], legs = [];
+      for (let i = 1; i < before.length; i++) { const b = before[i]; let l = legs[legs.length - 1]; if (!l || l.back !== b.back) legs.push(l = Object.assign([{ ...before[i - 1], d: 0 }], { back: b.back })); const a = l[l.length - 1]; l.push({ ...b, d: a.d + Math.hypot(b.x - a.x, b.z - a.z) }); }
+      if (typeof maintNote === 'function') maintNote('artic-shunt', { legs: legs.map(l => Math.round(l[l.length - 1].d) * (l.back ? -1 : 1)) });
+      T.length = 0;
+      try {
+        for (const W of legs) {
+          const len = W[W.length - 1].d, ms = len / ARTIC_SHUNT_SPEED * 1000 + ARTIC_SHUNT_EASE, e = Math.min(0.5, ARTIC_SHUNT_EASE / ms), top = 1 / (1 - e);
+          const at = share => {
+            const d = len * (share < e ? top * share * share / (2 * e) : share > 1 - e ? 1 - top * (1 - share) * (1 - share) / (2 * e) : top * (share - e / 2)); let i = 1; while (i < W.length - 1 && W[i].d < d) i++;
+            const a = W[i - 1], b = W[i], k = Math.max(0, Math.min(1, (d - a.d) / (b.d - a.d || 1)));
+            return { x: a.x + (b.x - a.x) * k, z: a.z + (b.z - a.z) * k, h: a.h + wrap(b.h - a.h) * k, axle: { x: a.ax + (b.ax - a.ax) * k, z: a.az + (b.az - a.az) * k } };
+          };
+          if (state.riding !== v.id || !(await tripReverse(v, null, ARTIC_SHUNT_SPEED, [], { ms, at, each: q => { u.llBack = q.axle; } }))) return false;
+        }
+        return true;
+      } finally { delete u.llBack; }
+    }
+// How long he looks for a way back out before he looks for one to turn on, how long from one place, and how long in all for one place to go to while nothing has
+// moved (`none`: then he may look again): he sat in it for a quarter of an hour, and his card said "Parking the low-loader"
+const ARTIC_SEEK = { back: 20000, all: 60000, sum: 120000, none: 300000 };   // ms
+let articSought = null;
+function articSoughtFor(v, goal) {
+      const key = [v.id, ...[goal.x, goal.z, goal.h || 0].map(q => Math.round(q * 4)), typeof obstacleSignature === 'function' ? obstacleSignature() : '', (state.vehicles || []).map(q => (q.id === v.id ? '' : `${Math.round(q.x)},${Math.round(q.z)}`)).join('|')].join(), now = performance.now();
+      if (!articSought || articSought.key !== key || now - articSought.at > ARTIC_SEEK.none) articSought = { key, at: now, ms: 0, from: new Set() };
+      return articSought;
+    }
 // Past the planner's grid, to a place farther than one curve is planned: by a point of a road out there (the Quarry Haul Road), curve upon curve, both
 // looked at. Sent straight over the slopes at it instead, the loaded rig with LA stuck at (-100, -128) and the quarry's shift was given up
 const ARTIC_OVER = { near: 25, tries: 6 };
@@ -820,20 +861,35 @@ async function articWholeWay(v, A, to, rotY, whole = false, on = 0) {
       // between the gravel plant and the water, 54 u from where it can turn, BUG-588)
       if (!vehicleMeshes[v.id] || typeof tripReverse !== 'function') return null;
       const back = articWaysBack(v).map(W => ({ W, free: articBackClear(v, W), d: Math.max(ARTIC_TURN.step, (W.from || 0) + (W.from >= 0 ? ARTIC_TURN.step : 0)) })), room1 = room0();
-      // (the least way back first, whichever that is)
-      for (;;) {
-        const b = back.filter(q => q.d - ARTIC_TURN.step < q.free - 1).sort((p, q) => p.d - q.d)[0];
-        if (!b) return null;
-        const p = b.W.find(q => q.d >= Math.min(b.d, b.free)) || b.W[b.W.length - 1], B = Object.assign(articBody(v, { ...p, straight: true }), { bx: p.ax, bz: p.az });
-        b.d += ARTIC_TURN.step;
-        // (what shuts the way shuts it from there too: each such look took four seconds, and with the road shut there were thirty before he waited, BUG-657)
-        if (way.joined && !way.joined(p)) continue;
-        const on = await articInSlices(articWayJob(v, A, p, goal, route, room1, B));
-        if (!on.length || !(await articLookAlong(on))) continue;
-        if (typeof maintNote === 'function') maintNote('artic-back', { by: Math.round(p.d), straight: b.W.from >= 0 });
-        const cut = b.W.filter(q => q.d <= p.d); cut.from = b.W.from;
-        return state.riding === v.id && (await articBackOut(v, p.d, 1.3, cut.length > 1 ? cut : null)) ? on : null;
-      }
+      const N = articSoughtFor(v, goal), here = [from.x, from.z, from.h].map(q => Math.round(q * 4)).join() + (drvState.articMet || []).length, title = state.moodTitle, name = 'low-loader', t0 = performance.now(), sought = () => { N.ms += performance.now() - t0; };
+      if (N.from.has(here) || N.ms > ARTIC_SEEK.sum) return null;
+      state.moodTitle = `Looking for a way to turn the ${name}`;
+      try {
+        // (the least way back first, whichever that is; then turning round, back and on; then further back)
+        for (let turned = false; ;) {
+          const b = performance.now() - t0 < ARTIC_SEEK.all && back.filter(q => q.d - ARTIC_TURN.step < q.free - 1).sort((p, q) => p.d - q.d)[0];
+          if (!turned && (!b || performance.now() - t0 > ARTIC_SEEK.back) && !(way.joined && !way.joined(from))) {
+            turned = true;
+            const on = await articWayLooked(() => articWayJob(v, A, from, { ...goal, shunt: true }, route, room1));
+            if (on.length) sought();
+            if (on.before) {
+              state.moodTitle = `Turning the ${name} round`; state.speechBubble = 'There is no way on ahead. Back, forward and back again: I\'ll turn the rig round.';
+              return state.riding === v.id && (await articShunt(v, on.before)) ? on : null;
+            }
+            if (on.length) return on;
+          }
+          if (!b) { sought(); N.from.add(here); return null; }
+          const p = b.W.find(q => q.d >= Math.min(b.d, b.free)) || b.W[b.W.length - 1], B = Object.assign(articBody(v, { ...p, straight: true }), { bx: p.ax, bz: p.az });
+          b.d += ARTIC_TURN.step;
+          // (what shuts the way shuts it from there too: each such look took four seconds, and with the road shut there were thirty before he waited, BUG-657)
+          if (way.joined && !way.joined(p)) continue;
+          const on = await articInSlices(articWayJob(v, A, p, goal, route, room1, B));
+          if (!on.length || !(await articLookAlong(on))) continue;
+          if (typeof maintNote === 'function') maintNote('artic-back', { by: Math.round(p.d), straight: b.W.from >= 0 });
+          const cut = b.W.filter(q => q.d <= p.d); cut.from = b.W.from; sought();
+          return state.riding === v.id && (await articBackOut(v, p.d, 1.3, cut.length > 1 ? cut : null)) ? on : null;
+        }
+      } finally { if (/^(Looking for a way to turn|Turning) the low-loader/.test(state.moodTitle)) state.moodTitle = title; }
     }
 
 if (typeof VEHICLE_TYPES !== 'undefined' && !VEHICLE_TYPES.some(t => t.kind === 'lowloader')) {

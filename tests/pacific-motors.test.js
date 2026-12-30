@@ -275,7 +275,8 @@ describe('Pacific Motors after C-101 and A-102 (BUG-723)', () => {
     const ctx = setupMotorsContext(), info = JSON.parse(runInCtx(ctx, `JSON.stringify({ s: W.shops.motors, show: LA_MOTORS.show, U: LA_U, car: LA_MOTORS_CARS }, (k, v) => (k === 'g' || k === 'frame' || k === 'sunAt' ? undefined : v))`)), s = info.s, m = q => [q.x / info.U, q.z / info.U], D = PLAN.door[0] / 2 + PLAN.door[1] / 2;
     const solid = B.Shell.concat(B.Rooms).filter(t => Math.max(...t.map(p => p[1])) > 0.16 && Math.min(...t.map(p => p[1])) < 1.75);
     for (const [x, z, r, , kind] of info.show) { const c = info.car[kind], l = c.l, w = c.w, q = [[l, w], [l, -w], [-l, -w], [-l, w]].map(([a, b]) => [x + a * Math.cos(r) + b * Math.sin(r), 0.5, z - a * Math.sin(r) + b * Math.cos(r)]); solid.push([q[0], q[1], q[2]], [q[0], q[2], q[3]]); }
-    const W = { entry: [m(s.door), m(s.entryIn)], counter: [m(s.entryIn), ...s.counter.via.map(m), m(s.counter)], bikes: [m(s.entryIn), ...s.browse[0].via.map(m), m(s.browse[0])], pickup: [m(s.entryIn), ...s.browse[1].via.map(m), m(s.browse[1])], lounge: [[D, 3.2], [D, 5.55], [23.3, 5.55], [23.8, 5.55]], restroom: [[D, 5.55], [D, 8.35], [23.25, 8.45]] };
+    const W = { entry: [m(s.door), m(s.entryIn)], counter: [m(s.entryIn), ...s.counter.via.map(m), m(s.counter)], bikes: [m(s.entryIn), ...s.browse[0].via.map(m), m(s.browse[0])], pickup: [m(s.entryIn), ...s.browse[1].via.map(m), m(s.browse[1])], lounge: [[D, 3.2], [D, 5.55], [23.3, 5.55], [23.8, 5.55]], restroom: [[D, 5.55], [D, 8.35], [23.25, 8.45], [23.35, 8.78]] };
+    const suv = info.show[0], on = ([a, b]) => [suv[0] + a * Math.cos(suv[2]) + b * Math.sin(suv[2]), suv[1] - a * Math.sin(suv[2]) + b * Math.cos(suv[2])], Q = JSON.parse(runInCtx(ctx, 'JSON.stringify(LA_MOTORS_SUV)')); W.suv = [[D, 7.33], on(Q.tail), on(Q.clear), on(Q.shut)];
     const thin = []; for (const k in W) for (let i = 1; i < W[k].length; i++) { let d = 1e9, at; for (const t of solid) { const q = lineToTri(W[k][i - 1], W[k][i], t); if (q < d) { d = q; at = t[0]; } } if (d < 0.44) thin.push(`${k} ${i}: ${d.toFixed(2)} m to ${at.map(v => v.toFixed(2))}`); }
     assert.deepEqual(thin, []);
   });
@@ -291,6 +292,12 @@ describe('Pacific Motors after C-101 and A-102 (BUG-723)', () => {
     const r = runInCtx(setupMotorsContext(), `(() => { const D = W.motors, n = D.nights[0], out = { pooled: W.pooled, town: (W.poolSpots || []).length }; globalThis.camera = { position: { x: 1e6, y: 0, z: 1e6 } }; D.now = false; D.building = D.site = true; D.lampU = null; D.parts = null; D.parked = { sort() {} };
       for (const [k, sky] of Object.entries({ cloudy: { night: 0, dusk: 0, overcast: 1, hour: 13 }, night: { night: 1, dusk: 0, overcast: 0, hour: 22 } })) { globalThis.SKY_STATE = sky; D.at = -1e9; laMotorsTick(W, 0.016); out[k] = n.mat.opacity; } return out; })()`);
     assert.equal(r.pooled, PLAN.lamps.length + 2); assert.equal(r.town, 0, 'none in the town\'s list, which clouds light'); assert.equal(r.cloudy, 0); near(r.night, 0.3, 1e-6, 'after dark');
+  });
+  it('seats him in the SUV where its seat and wheel are, the door clear of him', () => {
+    const Q = JSON.parse(runInCtx(setupMotorsContext(), 'JSON.stringify(LA_MOTORS_SUV)')), C = JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'tools', 'blender', 'la-motors', 'cars.json'), 'utf8')).suv;
+    near(Q.seat[0], C.seat[0], 0.07, 'the seat, run forward'); near(Q.seat[1], C.seat[1], 0.055, 'its cushion'); near(Q.seat[2], C.seat[2], 0.001, 'its middle'); Q.wheel.forEach((v, i) => near(v, C.wheel[i], 0.001, 'the wheel')); assert.equal(Q.rim, C.rim); assert.equal(Q.tilt, C.tilt);
+    // (the door, 0.99 m from its hinge at 0.86, -0.895: where he stands while it moves lies outside its swing)
+    for (const k of ['clear', 'shut']) assert.ok(Math.hypot(Q[k][0] - 0.86, Q[k][1] + 0.895) > 0.99 + 0.2, k);
   });
   it('drops the kerb where its drive meets Studio Way and Station Street', () => {
     for (const [x0, x1, road] of [[-4.7, 0.5, -4.62], [PLAN.W - 0.5, PLAN.W + 4.7, PLAN.W + 4.62]]) { const T = SITE.Site.filter(t => t.every(p => p[0] > x0 && p[0] < x1 && p[2] > 24 && p[2] < 33 && p[1] < 0.06)), b = bounds(T.filter(t => t.some(p => Math.abs(p[0] - road) < 0.02))); near(b.lo[1], -0.0205, 0.003, 'its lip lies on the road'); near(b.hi[1], 0.041, 0.003, 'and comes up to the pavement'); assert.ok(b.hi[2] - b.lo[2] > 6.6, 'as wide as the drive'); }

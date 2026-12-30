@@ -852,8 +852,8 @@ function* laBuildMotors(W) {
         door: p(P.door, -0.25), entryIn: p(P.door, 3.2),
         counter: { ...p(22.6, 8.5), faceY: Math.PI, via: [aisle] },
         browse: [
-          { ...p(11.45, 7.33), faceY: -Math.PI / 2, via: [p(P.door, 7.33)], reach: { x: 10.4 * U, y: 1.5, z: 7.6 * U }, items: ['pm-ebike', 'pm-scooter'] },
-          { ...p(15.1, 7.7), faceY: -0.75, via: [p(P.door, 7.6)], reach: { x: 13.9 * U, y: 1.5, z: 8.95 * U }, items: ['pm-pickup'] }
+          { ...p(11.25, 7.33), faceY: -Math.PI / 2, via: [p(P.door, 7.33)], reach: { x: 10.55 * U, y: 1.85, z: 7.5 * U }, items: ['pm-ebike', 'pm-scooter'] },
+          { ...p(14.3, 8.2), faceY: -0.69, via: [p(P.door, 7.6)], reach: { x: 13.94 * U, y: 1.75, z: 8.64 * U }, items: ['pm-pickup'] }
         ],
         catalog: [
           { id: 'pm-pickup', name: 'Pacific Motors pickup truck', price: 24900, kind: 'vehicle', model: 'Pickup truck' },
@@ -968,13 +968,15 @@ async function laMotorsLounge(W2) {
       if (!s) return;
       const M = LA_MOTORS, F = LA_CURB + 0.06, P = (x, z, y) => { const p = laShopToLocal(s, x * LA_U, z * LA_U); return { x: p.x, z: p.z, y: y !== undefined ? y : F }; };
       const V = (x, y, z) => { const p = P(x, z); return new THREE.Vector3(p.x + LA_ORIGIN.x, F + y * LA_U, p.z + LA_ORIGIN.z); };
-      const line = 'One day, maybe. That red one\'s my favourite.', wantsCup = typeof laCafeCup === 'function' && Math.random() < 0.6, washes = Math.random() < 0.4, isle = 5.55;
+      const line = 'One day, maybe. That red one\'s my favourite.', wantsCup = typeof laCafeCup === 'function' && Math.random() < 0.6, washes = Math.random() < 0.4, tries = Math.random() < 0.6, isle = 5.55;
       let inside = false, cup = null;
       try {
         laShowRoomOf(s, true);
         inside = true;
         // (in by the doors, down the aisle between the cars and the lounge, round the greeting desk's end)
-        await laWalkLocal([P(M.door, -0.25, LA_CURB), P(M.door, 3.2), P(M.door, isle), P(23.3, isle)]);
+        await laWalkLocal([P(M.door, -0.25, LA_CURB), P(M.door, 3.2), P(M.door, isle)]);
+        if (tries) { await laMotorsSit(W2, P); await laWalkLocal([P(M.door, isle)]); }
+        await laWalkLocal([P(23.3, isle)]);
         if (wantsCup) cup = await laMotorsCoffee(P, V);
         const standW = P(23.8, 4.2), seatW = P(24.58, 4.2);
         await laWalkLocal([P(23.8, isle), standW]);
@@ -1010,6 +1012,39 @@ async function laMotorsLounge(W2) {
         if (inside && typeof laWorld !== 'undefined' && laWorld && typeof laShowRoomOf === 'function') laShowRoomOf(s, false);
       }
     }
+// He tries the blue SUV: round its tail to the driver's door, opens it, gets in, shuts it, his hands on the wheel, looks about, and out again, the door shut
+// behind him. at, seat, wheel, handles: in metres in the car's own frame (x ahead, z to its right; tools/blender/la-motors/cars.json has the seat and wheel: the seat run 6 cm forward for
+// him, its foam 5 cm down under his weight)
+const LA_MOTORS_SUV = { car: 'la-motors-show-1', seat: [0.29, 0.63, -0.3778], wheel: [0.58, 0.895, -0.3778], tilt: 22, rim: 0.185, open: 1.0, beside: [0.1, -1.4], clear: [-0.32, -1.38], shut: [-0.12, -1.78], tail: [-2.95, -1.5], outer: [-0.86, 0.94, -0.02], edge: [-0.95, 0.98, 0.02], inner: [-0.6, 0.78, 0.1] };
+async function laMotorsSit(W, P) {
+      const K = LA_MOTORS_SUV, U = LA_U, car = W.motors.g.children.find(o => o.name === K.car), door = car && car.userData.door; if (!door || !car.userData.blenderModel) return false;
+      const at = (x, y, z) => car.localToWorld(new THREE.Vector3(x * U, y * U, z * U)), on = ([x, z]) => { const p = at(x, 0, z); return { x: p.x - LA_ORIGIN.x, z: p.z - LA_ORIGIN.z, y: LA_CURB + 0.06 }; };
+      const yaw = car.rotation.y, a = K.tilt * Math.PI / 180, rim = s => at(K.wheel[0] + 0.05 * Math.sin(a), K.wheel[1] + 0.05 * Math.cos(a), K.wheel[2] + s * K.rim * 0.96), grip = h => door.localToWorld(new THREE.Vector3((h[0] + (h === K.inner ? 0.42 * Math.min(1, -door.rotation.y) : 0)) * U, h[1] * U, h[2] * U));
+// the door to an opening, his hand on it (r: the arm at his own left, js/kelo-ik.js; inside it slides along the arm rest's pull, towards the hinge the further the door stands open) as long as it is in his reach (his shoulder's height, 62 cm round him)
+      const swing = async (to, h, near = 0.62) => {
+        const from = door.rotation.y, me = keloGroup.position, hold = () => { const p = grip(h); return Math.hypot(p.x - me.x, p.z - me.z) < near * U ? (h === K.inner ? { l: null, r: p } : { l: p, r: null }) : null; };
+        setKeloReach(hold, 60000, { held: h !== K.inner }); await laWait(700);
+        try { await laTween(1400, k => { door.rotation.y = from + (to - from) * k * k * (3 - 2 * k); }); } finally { clearKeloReach(hold); }
+      };
+      const top = car.position.y + K.seat[1] * U - (KELO_LEG_Y - KELO_THIGH_R), turn = laKuberTurn;
+      try {
+        await laWalkLocal([P(LA_MOTORS.door, 7.33), on(K.tail), on(K.clear)]);
+        state.moodTitle = 'Trying the blue SUV at Pacific Motors'; state.speechBubble = 'May I sit in it? Thank you!';
+        const h = grip(K.outer), p = indoorTrip.pos; await turn(Math.atan2(h.x - p.x, h.z - p.z)); await swing(-K.open, K.outer);
+        indoorTrip.into = car; const step = on(K.beside); await laWalkLocal([step], 1.0); await turn(yaw + Math.PI);
+        const s = at(...K.seat); p.x = s.x; p.z = s.z; p.y = top; indoorTrip.rotY = yaw + Math.PI / 2; indoorTrip.pose = () => keloAction('carSeat');
+        await laKuberSeatClip('in');
+        // (he leans out for the pull, and back in with the door)
+        indoorTrip.pose = () => keloAction(door.rotation.y < -0.25 ? 'carPull' : 'carSeat'); await laWait(300); await swing(0, K.inner, 0.95);
+        const hands = () => ({ l: rim(-1), r: rim(1) }); setKeloReach(hands);
+        const t0 = Date.now(), says = ['It fits me like a glove.', 'You sit nice and high in here.', 'New car smell. I like it.', 'One day I drive this along the coast.'];
+        await laWait(4000); await laJobFill('la.dealer.car', t0, async k => { state.speechBubble = says[k % says.length]; await laWait(5000); });
+        clearKeloReach(hands); await laWait(500); await swing(-K.open, K.inner, 0.95);
+        indoorTrip.pose = null; p.x = step.x + LA_ORIGIN.x; p.z = step.z + LA_ORIGIN.z; p.y = step.y; indoorTrip.rotY = yaw + Math.PI; await laKuberSeatClip('out');
+        await laWalkLocal([on(K.shut)], 1.0); indoorTrip.into = null; const q = grip(K.edge); await turn(Math.atan2(q.x - p.x, q.z - p.z)); await swing(0, K.edge);
+        state.speechBubble = ''; await laWalkLocal([on(K.tail), P(LA_MOTORS.door, 7.33)]); return true;
+      } finally { clearKeloReach(); indoorTrip.pose = null; indoorTrip.into = null; door.rotation.y = 0; }
+    }
 // The coffee machine on the lounge's worktop: a cup under its spout, the button, the coffee runs in, he takes it
 const LA_MOTORS_SPOUT = [24.68, 0.96, 6.28];
 async function laMotorsCoffee(P, V) {
@@ -1027,16 +1062,22 @@ async function laMotorsCupBack(cup, P, V) {
       if (typeof keloHandoffSettled === 'function') await keloHandoffSettled(); await laWait(300);
     }
 // The restroom's door: 0 shut, 1 open (it swings in, on its hinge)
-async function laMotorsRestDoor(W, to) { const D = W.motors; if (!D || !D.restDoor) return; const from = D.rest; await laTween(900, k => { D.rest = from + (to - from) * k; D.restDoor.rotation.y = -1.45 * D.rest; }); }
+async function laMotorsRestDoor(W, to) {
+      const D = W.motors; if (!D || !D.restDoor) return;
+      // (his hand on its lever as far as he reaches, 75 cm)
+      const from = D.rest, me = keloGroup && keloGroup.position, grip = () => { D.restDoor.updateMatrixWorld(true); const p = D.restDoor.localToWorld(new THREE.Vector3(0.78 * LA_U, 1.01 * LA_U, 0)); return me && Math.hypot(p.x - me.x, p.z - me.z) < 0.75 * LA_U ? { l: p, r: null } : null; };
+      setKeloReach(grip, 30000, { held: true });
+      try { await laWait(600); await laTween(1100, k => { D.rest = from + (to - from) * k * k * (3 - 2 * k); D.restDoor.rotation.y = -1.45 * D.rest; }); } finally { clearKeloReach(grip); }
+    }
 async function laMotorsWash(W, s, P, V, isle) {
       const x = 23.25, face = (a, b) => laFace(Math.atan2(b.x - a.x, b.z - a.z));
-      await laWalkLocal([P(LA_MOTORS.door, isle), P(LA_MOTORS.door, 8.35), P(x, 8.45)]); face(P(x, 8.45), P(x, 9.5));
-      await laMotorsRestDoor(W, 1); await laWalkLocal([P(x, 9.6), P(23.5, 10.4)]); await laMotorsRestDoor(W, 0);
+      await laWalkLocal([P(LA_MOTORS.door, isle), P(LA_MOTORS.door, 8.35), P(x, 8.45), P(x + 0.1, 8.78)]); face(P(x + 0.1, 8.78), P(x + 0.3, 9.33));
+      await laMotorsRestDoor(W, 1); await laWalkLocal([P(x, 9.6), P(23.75, 9.98)]); face(P(23.75, 9.98), P(23.3, 9.5)); await laMotorsRestDoor(W, 0);
       const tap = V(24.77, 0.95, 10.73); await laWalkLocal([P(24.0, 10.73)]); await laStepNear(tap);
       state.moodTitle = 'Washing his hands at Pacific Motors'; state.speechBubble = 'Clean hands for clean cars.'; indoorTrip.pose = () => keloAction('machine');
       try { await laWait(5200); } finally { indoorTrip.pose = null; }
       state.speechBubble = '';
-      await laWalkLocal([P(23.5, 10.4)]); face(P(23.5, 10.4), P(x, 9.3)); await laMotorsRestDoor(W, 1); await laWalkLocal([P(x, 9.6), P(x, 8.45)]); await laMotorsRestDoor(W, 0);
+      await laWalkLocal([P(23.75, 9.98)]); face(P(23.75, 9.98), P(x + 0.3, 9.33)); await laMotorsRestDoor(W, 1); await laWalkLocal([P(x, 9.6), P(x + 0.1, 8.78)]); face(P(x + 0.1, 8.78), P(x, 9.5)); await laMotorsRestDoor(W, 0);
       await laWalkLocal([P(LA_MOTORS.door, 8.35)]);
     }
 

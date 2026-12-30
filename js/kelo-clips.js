@@ -71,6 +71,8 @@ const KP = (() => {
     // low in a sports car's bucket seat: reclined about 36 degrees, thighs a little above level, knees bent
     // and feet out on the floor ahead, hands on his thighs, head up to see the road (js/lalife.js the Kuber)
     coupe: { bodyX: -0.62, headX: 0.48, lLegX: -1.75, rLegX: -1.75, lLegZ: -0.05, rLegZ: 0.05, lKneeX: 1.0, rKneeX: 1.0, lFootX: -0.35, rFootX: -0.35, lArmX: -0.75, rArmX: -0.75, lArmZ: -0.12, rArmZ: 0.12, lElbowX: -0.75, rElbowX: -0.75, lGrip: 0.3, rGrip: 0.3, lift: 0 },
+    // upright behind the wheel of an ordinary car, its back leaning 22 degrees, thighs level, feet on the floor ahead (js/lamotors.js laMotorsSit)
+    carSeat: { bodyX: -0.58, headX: 0.5, lLegX: -1.62, rLegX: -1.62, lLegZ: -0.05, rLegZ: 0.05, lKneeX: 1.12, rKneeX: 1.12, lFootX: -0.1, rFootX: -0.1, lArmX: -0.85, rArmX: -0.85, lArmZ: -0.06, rArmZ: 0.06, lElbowX: -0.7, rElbowX: -0.7, lGrip: 0.5, rGrip: 0.5, lift: 0 },
     // hands on a wheel or handlebars
     wheel: { lArmX: -0.62, rArmX: -0.62, lArmZ: 0.04, rArmZ: -0.04, lElbowX: -0.72, rElbowX: -0.72, lGrip: 0.85, rGrip: 0.85 },
     // a palette in his left hand, held at his side in front
@@ -660,6 +662,25 @@ const KELO_CLIP_DEFS = {
     [1.1, keloClipSquat(0.42, { bodyX: 0.6, headX: 0.45, rArmX: -0.9, rElbowX: -0.6, rGrip: 0.8, root: 0.35, tilt: 0.15 }), 's'],
     [1.6, keloClipSquat(0.06, { bodyX: 0.1, root: 0, tilt: 0 }), 'o'],
     [1.9, { root: 0 }, 'b']] },
+  // The same into and out of an ordinary car, higher and more upright
+  getInCar: { k: [
+    [0, { root: 1, tilt: 1 }],
+    [0.45, keloClipSquat(0.3, { bodyX: 0.6, headX: 0.45, lArmX: -0.5, rArmX: -0.9, rElbowX: -0.6, rGrip: 0.8, root: 0.9, tilt: 0.75 }), 's'],
+    [1.05, { lLegX: -1.45, rLegX: -1.45, lKneeX: 1.5, rKneeX: 1.5, lift: -0.04, bodyX: 0.55, headX: 0.42, lArmX: -0.5, rArmX: -0.6, root: 0.2, tilt: 0.45 }, 's'],
+    [1.35, kpm(KP.carSeat, { lLegX: -1.6, rLegX: -1.6, lKneeX: 1.35, rKneeX: 1.35, bodyX: 0.1, headX: 0.4, lift: -0.03, root: 0.08, tilt: 0.2 }), 's'],
+    [1.7, kpm(KP.carSeat, { bodyX: -0.4, root: 0.02, tilt: 0.06 }), 's'],
+    [2.05, kpm(KP.carSeat, { root: 0, tilt: 0 }), 'b']] },
+  carSit: { k: [
+    [0, kpm(KP.carSeat)],
+    [1.6, { headY: 0.24 }, 's'], [3.0, { headY: 0.26, headX: 0.54 }, 's'], [4.2, { headY: -0.3, headX: 0.42 }, 's'], [5.4, { headY: -0.32 }, 's'], [6.4, { headY: 0 }, 's']], base: 'first' },
+  carPull: { k: [   // leaning out to the open door's pull
+    [0, kpm(KP.carSeat, { bodyX: 0.45, bodyY: 0.75, bodyZ: -0.8, headX: -0.1, headY: 0.2, headZ: 0.3 })], [2.0, {}, 's']], base: 'first' },
+  getOutCar: { k: [
+    [0, kpm(KP.carSeat, { root: 1, tilt: 1 })],
+    [0.5, { lLegX: -1.45, rLegX: -1.45, lKneeX: 1.5, rKneeX: 1.5, lift: -0.02, bodyX: 0.5, headX: 0.42, rArmX: -1.2, rElbowX: -0.7, rGrip: 0.8, root: 0.85, tilt: 0.5 }, 's'],
+    [1.1, keloClipSquat(0.3, { bodyX: 0.6, headX: 0.45, rArmX: -0.9, rElbowX: -0.6, rGrip: 0.8, root: 0.35, tilt: 0.15 }), 's'],
+    [1.6, keloClipSquat(0.06, { bodyX: 0.1, root: 0, tilt: 0 }), 'o'],
+    [1.9, { root: 0 }, 'b']] },
   // Getting into a vehicle: grab, step up, swing in, settle; and out again
   getIn: { k: [
     [0, { root: 1, tilt: 1 }],
@@ -828,7 +849,9 @@ const KELO_ACTS = {
   drive: { in: 'getIn', loop: ['drive', 'drive', 'driveLook'], out: 'getOut', ride: 1, hold: 1, bi: 0.1 },
   scoot: { in: 'stepOnScooter', loop: ['scoot', 'scootLook'], out: 'stepOffScooter', ride: 1, hold: 1, bi: 0.1 },
   row: { in: 'getIn', loop: ['row'], out: 'getOut', ride: 1, hold: 1, bi: 0.1 },
-  coupe: { in: 'getInCoupe', loop: ['coupeRide', 'coupeRide', 'coupeLook'], out: 'getOutCoupe', ride: 1, hold: 1, bi: 0.1 }
+  coupe: { in: 'getInCoupe', loop: ['coupeRide', 'coupeRide', 'coupeLook'], out: 'getOutCoupe', ride: 1, hold: 1, bi: 0.1 },
+  carSeat: { in: 'getInCar', loop: ['carSit'], out: 'getOutCar', ride: 1, hold: 1, bi: 0.1, grp: 'car' },
+  carPull: { loop: ['carPull'], out: 'getOutCar', ride: 1, hold: 1, bi: 0.1, grp: 'car' }
 };
 
 // --- Compiling the clips (once, at load) ----------------------------------------------------------------

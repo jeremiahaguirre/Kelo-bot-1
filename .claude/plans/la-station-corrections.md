@@ -52,3 +52,10 @@ Owner: LA station #4, the NEXT free slot, before all others.
 10. Steel legs: the leaning one at the front corner, a straight one behind, the thin one in the north.
 NOT wanted from it: the people ("The people are unnecessary", 2026-12-30); buses, cars and the bicycle are only the picture's life. Everything approved on sheet 4 stays (hall front, bent glass, square, taxi lane, platform). Warm light inside comes from the hall's lamps.
 Sheet 5: this drawing beside the game from the drawing's own viewpoint (high, from the street side, south-west) in evening light; straight from above; the first drawing's viewpoint; inside looking up; night.
+
+### His answer on the built roof (fix/la-station bb3c8833, sheet 5a), 2026-12-30
+"Yes but the la station should have fancier chandelier lighting inside and less thin beams in the windows"
+- The roof is approved (the look, not yet going live).
+- NEW 1: fancy chandeliers in the hall, in Blender: large, tiered, bronze, brass, amber and milk glass, hung from real beams; they give the hall's warm light, without glare; seen from outside too.
+- NEW 2: fewer thin bars in the windows (read so by the coordinator and told to him): large panes, about three to a bay instead of seven, strong posts and cross beams stay, the bent end stays bent. His word leads over the drawing.
+- He sees a sheet of both.

@@ -308,6 +308,7 @@ Audit (get_session usage, 2026-12-15): almost all cost is cache reads, the whole
 ## 5. Current status
 
 - 2026-12-28 UPDATE 4: Jeremiah approved the look of the rock drill and the quarry shift and of the new blast dust ("Yes" to both; not going live).
+- 2026-12-30 18:00 UTC Jeremiah approves LA Station's roof ("Yes but the la station should have fancier chandelier lighting inside and less thin beams in the windows"): both with LA station #4. The tower's height is still open with him.
 - 2026-12-30 17:55 UTC LA days #3 STARTED (BUG-754, fix/la-days3). LA penthouse #1 stopped at fix/la-penthouse aeec62e0 (shell in Blender, not in the game). NEXT FREE SLOT: LA penthouse #2, then Find a way #5. With Jeremiah: the station roof (sheet 5a) and the tower's height (90 m recommended).
 - 2026-12-30 17:40 UTC fix/la-days2 b57c6b23 READY 1, to join #17 after camera-out6 (night lamps, pail, scarf; sheet sent to Jeremiah). Smooth play #6 STARTED on fix/smooth-play5: LA slower than live, noon and night. NEXT FREE SLOT: LA days #3 (BUG-754), then Find a way #5 (BUG-753, 745).
 - 2026-12-30 17:35 UTC BUG-752: against live the shoot in LA is 2.9 % slower on Low after a first cure (was 4.6 to 6.5). NEXT FREE SLOT: Smooth play #6 for the rest; then Find a way #5 (BUG-753, 745).

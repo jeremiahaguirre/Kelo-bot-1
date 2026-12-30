@@ -38,12 +38,13 @@ test('the book rests three hours, and it was the sofa too', async () => {
     const o = [easyBook(), pursuitResting('easy:home')]; t += 80 * 60000; o.push(easyBook()); t += 11 * 60000; o.push(easyBook()); Date.now = D; return o;`);
   assert.deepEqual(r, [true, true, false, true]);
 });
+// (awake since the night before, the second time: then he sits, and no deed is done)
 test('up again after bed he does not sit down: with everything at rest he takes up what he did longest ago', async () => {
-  const r = await js(`const now = Date.now(); hasLLMKey = () => false; pbSubjects = () => []; easyRead = easyWork = easyHome = easyBook = () => false; canTryKey = () => true; isRaining = lakeFrozen = () => false; Object.assign(takingEasy, { on: false, spent: 0, left: null });
-    let did = [], sat = []; doReadyDeed = d => did.push(d.key); walkThere = async (p, w) => { sat.push(w); return false; }; directKeloToActivity = k => sat.push(k); worldNow = () => ({ hour: 23, isNight: true, season: 'Summer' }); state.activityCooldowns = {};
+  const own = loadBundle(); const r = JSON.parse(await own.run(`(async () => JSON.stringify(await (async () => { const now = Date.now(); hasLLMKey = () => false; pbSubjects = () => []; easyRead = easyWork = easyHome = easyBook = () => false; canTryKey = () => true; isRaining = lakeFrozen = () => false; Object.assign(takingEasy, { on: false, spent: 0, left: null });
+    let did = []; doReadyDeed = d => { did.push(d.key); }; renderAllUI = () => {}; walkThere = async () => false; directKeloToActivity = () => {}; worldNow = () => ({ hour: 23, isNight: true, season: 'Summer' }); state.activityCooldowns = {};
     readyDeedsNow().forEach((d, i) => { state.activityCooldowns['did:' + readyRestName(d)] = now + (d.key === 'pit' ? 1 : 2 + i) * 60000; });
-    state.sleptAt = now - 30 * 60000; const a = takeItEasy(); state.sleptAt = now - 20 * 3600000; earlyNightDue = () => false; takeItEasy(); await 0; return [a, did, sat.length];`);
-  assert.deepEqual(r, [true, ['pit'], 1]);
+    state.sleptAt = now - 30 * 60000; const a = takeItEasy(); state.sleptAt = now - 20 * 3600000; earlyNightDue = () => false; const b = takeItEasy(); return [a, b, did]; })()))()`));
+  assert.deepEqual(r, [true, true, ['pit']]);
 });
 test('of an evening what is his to do comes before sitting, once each in three hours; nothing he does not have, nothing by day', async () => {
   const r = await js(`const went = [], on = { pet: 1, cooking: 1 }; featureOn = k => Boolean(on[k]); canTryKey = () => true; tryKey = (k, f) => { went.push(k); return f(); }; cookAMeal = petCompanion = async () => true; pastimeRecipe = () => ({ meal: 'soup' }); state.fullness = 60; state.activityCooldowns = {};

@@ -5,6 +5,7 @@ const { test } = require('node:test');
 const assert = require('node:assert/strict');
 const { loadBundle } = require('./bundle-sandbox');
 const { run } = loadBundle();
+const { createGameContext, runInCtx } = require('./harness');
 const js = async s => JSON.parse(await run(`(async () => JSON.stringify(await (async () => { ${s} })()))()`));
 
 test('a toy bucket and spade is no shovel, whatever job asks for one; a real shovel is', async () => {
@@ -49,4 +50,10 @@ test('seated he sits it out till three ideas have come together, or his time is 
     const at = (on, k, min) => { n = k; Object.assign(takingEasy, { on, since: Date.now() - min * 60000, spent: 0, seat: 'lake' }); return takeItEasy(); };
     return [at(true, 0, 2), at(true, 1, 2), at(true, 2, 2), at(true, 3, 2), at(true, 1, 11), at(false, 1, 0)];`);
   assert.deepEqual(r, [true, true, true, false, false, false]);
+});
+test('his penthouse in LA rests like any other pastime, but not when he is worn out or it is time for bed', () => {
+  const c = createGameContext(['js/lalife.js']);
+  const r = JSON.parse(runInCtx(c, `(() => { const S = { last: {} }; laState = () => S; laShortOfMoney = () => false; state = { health: 90, fullness: 60, hydration: 60 }; let w = 2.4; laPenthouseWeight = () => w; const a = { key: 'downtown:penthouse' }, now = Date.now();
+    const at = h => { S.last[a.key] = now - h * 1800000; return laFresh(a, now); }, never = laFresh(a, now), out = [never, at(1), at(5), at(15)]; w = 20; out.push(at(1)); return JSON.stringify(out); })()`));
+  assert.deepEqual(r, [1, 0.02, 0.2, 1, 1]);
 });

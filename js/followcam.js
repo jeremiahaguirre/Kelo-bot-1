@@ -184,6 +184,7 @@ const FCAM_RISE_S = 1.2;                    // (...and as long as this it may be
 const FCAM_CORNER_S = 0.35;                 // so long before a house of LA comes between them it follows him round
 const FCAM_MIN = 1.2;                       // never drawn in closer than this
 const FCAM_LENS_SPEED = 5;                  // the lens catches up with where it belongs at this much a second...
+const FCAM_STEP_QUICK = 3;                  // from one of his steps to the next no more than this times faster (it shot off at 30 a second as he set off in the garage, BUG-761)
 const FCAM_LENS_TOP = 11;                   // ...faster from further off, up to this
 const FCAM_PAST = 1;                        // on foot it goes round him this far off, not through him
 const FCAM_SWING = 4.5;                     // radians a second at most that the picture turns, whatever comes near the lens (the player's own hand and a cut are free)
@@ -654,8 +655,8 @@ function fcamLensStep(V, S, yaw, pitch, dist, dt, cast, floorAt) {
   if (round) { Q.x = P.x; Q.y = P.y; Q.z = P.z; }
   const ex = G.x - Q.x, ey = G.y - Q.y, ez = G.z - Q.z, e = Math.hypot(ex, ey, ez);
   const behind = Math.hypot(P.x - S.x, P.y - S.y, P.z - S.z);
-  const quick = out ? Math.max(1.9, V.quick || 1) : hid ? Math.max(3, V.quick || 1) : V.boxed && behind < FCAM_NEED ? Math.max(1.6, V.quick || 1) : V.quick || 1;   // (too near him in a room: off at a brisker pace)
-  const most = Math.max(FCAM_LENS_SPEED * quick, Math.min(FCAM_LENS_TOP * Math.max(1, (V.quick || 1) / 2), round ? behind * 1.8 : e * 1.2)) * dt;
+  const quick = out ? Math.max(1.9, V.quick || 1) : hid ? Math.max(3, V.quick || 1) : V.boxed && behind < FCAM_NEED ? Math.max(1.6, V.quick || 1) : round ? Math.min(FCAM_STEP_QUICK, V.quick || 1) : V.quick || 1;   // (too near him in a room: off at a brisker pace)
+  const most = Math.max(FCAM_LENS_SPEED * quick, Math.min(FCAM_LENS_TOP * Math.max(1, (round ? Math.min(FCAM_STEP_QUICK, V.quick || 1) : V.quick || 1) / 2), round ? behind * 1.8 : e * 1.2)) * dt;
   const k = e > 1e-6 ? Math.min(1, Math.min(most, round ? e : e * (1 - Math.exp(-7 * dt))) / e) : 0;
   const x0 = P.x, y0 = P.y, z0 = P.z;
   let gx = Q.x + ex * k, gz = Q.z + ez * k;

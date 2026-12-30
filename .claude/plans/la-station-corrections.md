@@ -10,3 +10,16 @@
 3. **A taxi lane.** Sheet C-104 (docs/design/la/la-downtown-station-C104.jpg on origin/design/map-plan) draws it: a lane of its own between Station Street and the station plaza, with arrows (southbound), its way in from the north and out in the south, joined to the bus bay and turnaround. To come: the lane at real width (about 3.5 m, a second width where the taxis stand), kerb with a lowered edge, island or kerb line to Station Street, arrows and TAXI painted on the asphalt, a rank for three taxis, taxi sign and shelter, the bus stop's bay before or behind it. Taxis stand there instead of the single one in the street's kerb lane; Kuber sets him down and picks him up there. Traffic, crossing, footbridge posts, walk ways and parking checked against it (js/latraffic.js, js/ladowntown.js laBuildStationSurrounds).
 
 All in Blender, "the right way" (skill kelo-blender-model). The next sheet for him: the drawing, then the game from the same viewpoint with the train in it, morning and evening, one picture close at the bent glass, one of the taxi lane from above.
+
+## Jeremiah 2026-12-30 on sheet 4: "Yes except for the roof"
+The station's look is approved but for the roof. Picture: `.claude/plans/la-station-roof.jpg` (drawing on top, game in the morning, game in the evening). Read off by the coordinator, drawing against fix/la-station 75174352:
+1. Edge: drawn thick and pale, a light band with a thinner line over it, all along the sweep to the peak. Ours is thin and dark violet.
+2. Underside: drawn pale grey, going violet to the peak, plain. Ours is orange wood with spots of light.
+3. The open part over the corner: drawn as one plane with the closed roof, a frame as thick as the roof's edge with FEW large clear panes (about three by three) between strong beams, one beam slanting from the peak inward where closed roof and grid meet. Ours has many thin slats, sits like a rack of its own, and one looks through it.
+4. The closed roof's round orange lip over the bent glass sticks out below the grid like a second roof: not in the drawing. There the glass goes up to the beams of the grid.
+5. From above: a sharp notch between closed roof and its tongue along the street: away, one clean edge.
+6. The leaning post: drawn meeting a beam under the roof, some way inside, the peak stands out beyond it. Ours ends in the peak itself.
+7. The entrance roof (under the letters): drawn thin, rising in folds, ribs to be seen from below, its south end turned up like a wing. Ours is a flat slab.
+Rain must not fall into the hall (the closed roof's cover over the bent glass stays, but not seen as a lip: glass panes in the grid there). Measured against the drawing's viewpoint as before. He sees drawing and game of the roof alone, large, before anything else is offered.
+Then, same machine: the train's slanted nose as drawn (told him; it changes the train at home too), more rugged mountains, glass and shrubs at the front stair, the footbridge's lifts, frame time before the station level with main.
+Owner: LA station #4, the NEXT free slot, before all others.

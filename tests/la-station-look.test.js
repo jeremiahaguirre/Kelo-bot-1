@@ -14,10 +14,10 @@ describe('LA Station', () => {
     same(H, plan, ''); same(H, L, 'line.');
     const m = rd('js/lamap.js'); assert.equal(+m.match(/LA_RAIL_Y = ([\d.]+)/)[1], L.rail); assert.equal(+m.match(/LA_RAIL_FALL = \{ z: [\d.]+, k: ([\d.]+)/)[1], L.fall);
   });
-  it('the hall: low in the north, 13.6 m at its peak, the letters 1.6 m high and one behind the other', () => {
-    const b = glb('hall'), top = Math.max(...Object.values(b).map(q => q.hi[1])); near(top / 1.6, 13.6, 0.2, 'peak (m)');
+  it('the hall: low in the north, 15.4 m at its peak, the letters 1.6 m high and one behind the other', () => {
+    const b = glb('hall'), top = Math.max(...Object.values(b).map(q => q.hi[1])); near(top / 1.6, 15.4, 0.2, 'peak (m)');
     const l = b.letters__st_letters; near((l.hi[1] - l.lo[1]) / 1.6, 1.625, 0.06, 'letters (m)'); assert.ok(l.lo[2] < -13 && l.hi[2] > 5);
-    assert.ok(b.trellis__st_steel.hi[0] > 40 && b.trellis__st_steel.hi[2] > 35, 'the overhang'); near(b.columns__st_steel.lo[1], 0, 0.05, 'the columns stand on the ground');
+    assert.ok(b.trellis__st_steel.hi[0] > 40 && b.trellis__st_steel.hi[2] > 30.5, 'the overhang'); near(b.columns__st_steel.lo[1], 0, 0.05, 'the columns stand on the ground');
   });
   it('the line: platforms level with the train floor, 2.7 m clear under the girders, the stairs 32 even risers', () => {
     const b = glb('line'); near(b.platform__st_platform.hi[1], 9, 0.01, 'platform'); assert.ok(b.girders__st_girder.lo[1] <= 0.01, 'the front stair post stands on the ground'); near(b.piers__st_concrete.lo[1], 0, 0.01, 'piers');
@@ -26,5 +26,21 @@ describe('LA Station', () => {
     const c = { LA_HALL: H, LA_PLATFORM_Y: 9 }; vm.runInNewContext(src.match(/function laStationStairPoints[\s\S]*?\n    \}/)[0] + ';this.f = laStationStairPoints;', c);
     const p = c.f(0, 0, 1); assert.equal(p.length, 33); near(p[0].y, 9, 1e-9, 'top'); near(p[p.length - 1].y, 0.15, 1e-9, 'foot');
     for (let i = 1; i < p.length; i++) assert.ok(p[i - 1].y - p[i].y < 0.30 && p[i - 1].y >= p[i].y - 1e-9, `step ${i}`);
+  });
+  it('the south end is one bent sheet of glass: no corner in it, floor to roof, and the walk map keeps him out of it', () => {
+    const b = glb('hall').bentglass__st_glass, B = plan.bow; near(b.lo[0], 0, 0.02, 'from the front'); near(b.hi[0], B.cx + B.a, 0.02, 'to the platform'); near(b.hi[2], B.z + B.b, 0.02, 'as far as it bows'); assert.ok(b.lo[1] < 0.5 && b.hi[1] > 20, 'floor to roof');
+    const raw = fs.readFileSync(path.join(ROOT, 'assets/models/la-station/hall.glb')), jl = raw.readUInt32LE(12), j = JSON.parse(raw.subarray(20, 20 + jl).toString()), bin = raw.subarray(28 + jl), m = j.meshes.find(q => /^bentglass/.test(q.name)).primitives[0].attributes;
+    const vec = k => { const a = j.accessors[k], v = j.bufferViews[a.bufferView], o = (v.byteOffset || 0) + (a.byteOffset || 0); return Array.from({ length: a.count }, (_, i) => [0, 1, 2].map(c => bin.readFloatLE(o + i * (v.byteStride || 12) + c * 4))); };
+    const N = vec(m.NORMAL), P = vec(m.POSITION), pts = P.map((p, i) => ({ t: Math.atan2(p[2] * 1.6 - B.z, B.cx - p[0] * 1.6), n: N[i] })).sort((p, q) => p.t - q.t);
+    for (let i = 1; i < pts.length; i++) { const d = Math.abs(pts[i].n[0] * pts[i - 1].n[0] + pts[i].n[1] * pts[i - 1].n[1] + pts[i].n[2] * pts[i - 1].n[2]); assert.ok(d > Math.cos(4 * Math.PI / 180), `it turns ${(Math.acos(Math.min(1, d)) * 57.3).toFixed(1)} degrees at once`); }
+    const c = { LA_HALL: H }; vm.runInNewContext(src.match(/function laHallBow.*/)[0] + src.match(/function laHallHalf.*/)[0] + ';this.f = laHallBow; this.h = laHallHalf;', c);
+    c.f(40).forEach(p => near(Math.abs(p.x - B.cx), c.h(p.z), 1e-6, 'the two say the same curve'));
+  });
+  it('the taxi lane: 3.5 m wide, the rank 2.5 m for three taxis, level with the pavement where he crosses it', () => {
+    const C = H.court, b = glb('court'); near((C.east - C.west) / 1.6, 3.5, 0.01, 'lane (m)'); near((C.rankEast - C.east) / 1.6, 2.5, 0.01, 'rank (m)'); assert.equal(C.taxis.length, 3); C.taxis.slice(1).forEach((z, i) => assert.ok(z - C.taxis[i] > 7.68 + 0.8, 'room between two taxis'));
+    near(b.lane__st_asphalt.lo[1], C.road, 0.001, 'road'); near(b.paving__st_paving.hi[1], C.top, 0.001, 'plaza');
+    const c = { LA_HALL: H, laHallAt: () => ({ x0: 0, cz: 0 }) }; vm.runInNewContext(src.match(/function laCourtY[\s\S]*?\n    \}/)[0] + ';this.f = laCourtY;', c);
+    const x = (C.west + C.east) / 2; near(c.f(x, 0), C.top, 1e-9, 'the crossing'); near(c.f(x, 30), C.road, 1e-9, 'the lane'); near(c.f((C.west + C.street) / 2, C.in), C.top, 1e-9, 'over the pavement'); near(c.f(-40, 0), C.road, 1e-9, 'the street');
+    let y = c.f(x, -40); for (let z = -40; z < 40; z += 0.1) { const n = c.f(x, z); assert.ok(Math.abs(n - y) < 0.012, 'no step'); y = n; }
   });
 });

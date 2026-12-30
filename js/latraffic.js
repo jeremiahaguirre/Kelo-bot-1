@@ -62,7 +62,7 @@ function laWalkSignalOk(W, ax, az, bx, bz) {
 // turns); cross: where it reaches each crossing, and which way it is going there; plan: the speed it plans at
 // each unit of the way and the time from there to the end (the ETA).
 function laDriveLane(W, poly, kerbStart, kerbEnd, K = LA_DRIVE) {
-      const Lin = LA_LANE_INNER, pts = [], zones = [], n = poly.length;
+      const Lin = LA_LANE_INNER, pts = [], zones = [], n = poly.length, k0 = poly[0].kerbOff || K.kerbOff, k1 = poly[n - 1].kerbOff || K.kerbOff;   // (kerbOff of a spot: in a narrower street, the station's taxi lane)
       const dir = i => { const a = poly[i], b = poly[i + 1], l = Math.hypot(b.x - a.x, b.z - a.z) || 1; return { x: (b.x - a.x) / l, z: (b.z - a.z) / l, l }; };
       const off = (p, d, o) => ({ x: p.x - d.z * o, z: p.z + d.x * o });   // o units to the right of travel
       const ease = t => t * t * (3 - 2 * t);
@@ -83,13 +83,13 @@ function laDriveLane(W, poly, kerbStart, kerbEnd, K = LA_DRIVE) {
         const d = dir(i);
         if (i === 0) {
           const lc = Math.min(30, d.l * 0.4);
-          if (kerbStart) for (let k = 0; k <= 12; k++) { const t = k / 12; pts.push(off({ x: poly[0].x + d.x * lc * t, z: poly[0].z + d.z * lc * t }, d, K.kerbOff + (Lin - K.kerbOff) * ease(t))); }
+          if (kerbStart) for (let k = 0; k <= 12; k++) { const t = k / 12; pts.push(off({ x: poly[0].x + d.x * lc * t, z: poly[0].z + d.z * lc * t }, d, k0 + (Lin - k0) * ease(t))); }
           else pts.push(off(poly[0], d, Lin));
         }
         if (i < n - 2) { const s0 = pts.length; arcs[i + 1].list.forEach(q => pts.push(q)); zones.push({ i0: s0, i1: pts.length - 1, left: arcs[i + 1].left }); }
         else {
           const lc = Math.min(30, d.l * 0.4), e = poly[n - 1];
-          if (kerbEnd) for (let k = 0; k <= 12; k++) { const t = k / 12; pts.push(off({ x: e.x - d.x * lc * (1 - t), z: e.z - d.z * lc * (1 - t) }, d, Lin + (K.kerbOff - Lin) * ease(t))); }
+          if (kerbEnd) for (let k = 0; k <= 12; k++) { const t = k / 12; pts.push(off({ x: e.x - d.x * lc * (1 - t), z: e.z - d.z * lc * (1 - t) }, d, Lin + (k1 - Lin) * ease(t))); }
           else pts.push(off(e, d, Lin));
         }
       }
@@ -366,7 +366,7 @@ function laDrivePose(d) {
       const p = laPathAt(path, d.s, laDriveTmpA), b = laPathAt(path, Math.max(0, d.s - 0.6), laDriveTmpD), q = laPathAt(path, Math.min(path.len, d.s + 0.6), laDriveTmpB), r = laPathAt(path, Math.min(path.len, d.s + 2.9), laDriveTmpC);
       let yaw = Math.atan2(-(q.z - b.z), q.x - b.x);
       if (Math.hypot(q.x - b.x, q.z - b.z) < 0.2) yaw = car.rotation.y;
-      car.position.set(p.x + (d.ox || 0), 0.06, p.z + (d.oz || 0));
+      car.position.set(p.x + (d.ox || 0), typeof laCourtY === 'function' ? laCourtY(p.x, p.z) : 0.06, p.z + (d.oz || 0));   // (the taxi lane's ramps, js/lastation.js)
       d.pos.x = p.x; d.pos.z = p.z;
       car.rotation.y = yaw;
       const yawAhead = Math.atan2(-(r.z - q.z), r.x - q.x);

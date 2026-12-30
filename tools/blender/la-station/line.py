@@ -192,7 +192,7 @@ def fence(x0, z0, x1, z1, y0=PL, y1=None):
 H = P['len'] / 2
 sa, sb = T['stairA'], T['stairB']
 fence(SX0 + 0.1, Z0 + 0.1, SX0 + 0.1, sc['z']); fence(SX0 + 0.1, sc['from'], SX0 + 0.1, -H - 0.2)
-fence(SX0 + 0.1, H + 0.3, SX0 + 0.1, NZ1); fence(sa['x1'], NZ1 - 0.1, NX, NZ1 - 0.1)
+fence(SX0 + 0.1, P['bow']['z'] + 0.5, SX0 + 0.1, NZ1); fence(sa['x1'], NZ1 - 0.1, NX, NZ1 - 0.1)
 fence(NX + 0.1, NZ1, NX + 0.1, sb['z']); fence(sb['x1'], sb['z'] + 0.1, NX, sb['z'] + 0.1); fence(sb['x0'] + 0.1, sb['z'], sb['x0'] + 0.1, Z1 - 0.1)
 fence(sb['x0'] + 0.1, Z1 - 0.1, SX1 - 0.2, Z1 - 0.1); fence(IX0 + 0.2, Z1 - 0.1, IX1 - 0.2, Z1 - 0.1)
 fence(SX0 + 0.1, Z0 + 0.1, SX1 - 0.2, Z0 + 0.1); fence(IX0 + 0.2, Z0 + 0.1, IX1 - 0.2, Z0 + 0.1)

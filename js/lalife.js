@@ -567,6 +567,11 @@ function laKuberNet(W) {
       const line = list => { for (let i = 1; i < list.length; i++) { const a = list[i - 1], b = list[i], l = Math.hypot(b.x - a.x, b.z - a.z); a.out.push({ to: b, dx: (b.x - a.x) / l, dz: (b.z - a.z) / l, len: l }); b.out.push({ to: a, dx: (a.x - b.x) / l, dz: (a.z - b.z) / l, len: l }); } };
       hs.forEach(st => { const row = [node(st.a, st.z), node(st.b, st.z)]; crossings.forEach(c => { if (Math.abs(c.z - st.z) < 0.8 && c.x > st.a + 0.8 && c.x < st.b - 0.8) row.push(node(c.x, st.z)); }); line([...new Set(row)].sort((p, q) => p.x - q.x)); });
       vs.forEach(st => { const col = [node(st.x, st.a), node(st.x, st.b)]; crossings.forEach(c => { if (Math.abs(c.x - st.x) < 0.8 && c.z > st.a + 0.8 && c.z < st.b - 0.8) col.push(node(st.x, c.z)); }); line([...new Set(col)].sort((p, q) => p.z - q.z)); });
+      // (the station's taxi lane, one way: from Beachfront Boulevard's lights south along the plaza to Ocean Avenue's, js/lastation.js)
+      if (W.station && typeof laCourtLane === 'function') {
+        const c = laCourtLane(), sx = laSheet(1620, 0).x, a = nodes.find(q => Math.abs(q.x - sx) < 0.8 && Math.abs(q.z - c.a) < 1.5), b = nodes.find(q => Math.abs(q.x - sx) < 0.8 && Math.abs(q.z - c.b) < 1.5);
+        if (a && b) { const n = [a, { x: c.x, z: a.z, out: [] }, { x: c.x, z: b.z, out: [] }, b]; nodes.push(n[1], n[2]); for (let i = 1; i < 4; i++) { const p = n[i - 1], q = n[i], l = Math.hypot(q.x - p.x, q.z - p.z); p.out.push({ to: q, dx: (q.x - p.x) / l, dz: (q.z - p.z) / l, len: l }); } W.kuberLane = c; }
+      }
       W.kuberNet = { nodes, hs, vs };
       return W.kuberNet;
     }
@@ -581,6 +586,8 @@ function laKuberOpen(W, st, h) {
 function laKuberStreetSpot(W, pt, open = false) {
       let N = laKuberNet(W);
       if (open) N = W.kuberOpen = W.kuberOpen || { hs: N.hs.map(s => laKuberOpen(W, s, true)), vs: N.vs.map(s => laKuberOpen(W, s, false)) };
+      // (before the station: in the taxi lane, just short of the crossing to the doors)
+      { const c = W.kuberLane; if (c && pt.x > laSheet(1620, 0).x + LA_ROAD_HALF + 2 && Math.abs(pt.z - c.z) < 45 && pt.x < c.x + 40) return { x: c.x, z: c.stop, side: 1, h: false, a: c.a, b: c.b, dx: 0, dz: 1, road: c.road, kerbOff: c.road - (LA_ROAD_HALF - LA_KUBER.kerbOff), oneWay: true }; }
       let best = null, bd = Infinity;
       N.hs.forEach(st => { const x = Math.max(st.a, Math.min(st.b, pt.x)), d = Math.hypot(pt.x - x, pt.z - st.z); if (d < bd) { bd = d; best = { x, z: st.z, side: Math.sign(pt.z - st.z) || 1, h: true, a: st.a, b: st.b }; } });
       N.vs.forEach(st => { const z = Math.max(st.a, Math.min(st.b, pt.z)), d = Math.hypot(pt.x - st.x, pt.z - z); if (d < bd) { bd = d; best = { x: st.x, z, side: Math.sign(pt.x - st.x) || 1, h: false, a: st.a, b: st.b }; } });
@@ -600,7 +607,7 @@ function laKuberStreetSpot(W, pt, open = false) {
     }
 // Is the sidewalk beside its door free: where he waits, where he steps in and out, and where the door swings? No palm, lamp, post, bench or bin
 function laKuberSpotFree(W, sp) {
-      const K = LA_KUBER, R = LA_ROAD_HALF, at = (a, l) => ({ x: sp.x + sp.dx * a - sp.dz * l, z: sp.z + sp.dz * a + sp.dx * l });
+      const K = LA_KUBER, R = sp.road || LA_ROAD_HALF, at = (a, l) => ({ x: sp.x + sp.dx * a - sp.dz * l, z: sp.z + sp.dz * a + sp.dx * l });
       for (const list of [W.palmSpots, W.lampSpots, W.postSpots]) for (const q of list || []) {
         const x = q.x - sp.x, z = q.z - sp.z, a = x * sp.dx + z * sp.dz, l = z * sp.dx - x * sp.dz;
         if (a > K.door.x0 - 2.5 && a < K.door.x1 + 1 && l > R - 1 && l < R + 3.2) return false;
@@ -615,6 +622,7 @@ function laKuberSpotClear(W, sp) {
       for (let d = 0; d <= 40; d += 0.5) for (const sg of d ? [1, -1] : [1]) {
         const v = v0 + d * sg, q = { ...sp, [at]: v };
         if (d && (v < sp.a + 25 || v > sp.b - 25 || row.some(c => Math.abs(v - c) < 26))) continue;
+        if (sp.oneWay && d && Math.abs(v - W.kuberLane.z) < 9) continue;   // (never on the crossing)
         if (laKuberSpotFree(W, q)) return q;
       }
       return sp;
@@ -771,7 +779,7 @@ async function laKuberWalkTo(W, spot) {
 const LA_KUBER_OVER = 90;
 function laKuberPlan(W, here, door) {
       const P0 = laKuberStreetSpot(W, here, true), E0 = laKuberStreetSpot(W, door, true); if (!P0 || !E0) return null;
-      const flip = q => ({ ...q, side: -q.side, dx: -q.dx, dz: -q.dz }), near = [P0, flip(P0)].map(q => laKuberSpotClear(W, q)), far = [E0, flip(E0)].map(q => laKuberSpotClear(W, q));
+      const flip = q => ({ ...q, side: -q.side, dx: -q.dx, dz: -q.dz }), sides = q => (q.oneWay ? [q] : [q, flip(q)]).map(s => laKuberSpotClear(W, s)), near = sides(P0), far = sides(E0);
       let best = null;
       near.forEach((P, i) => far.forEach((E, k) => {
         const poly = laKuberRoute(W, P, E); if (!poly) return;
@@ -803,7 +811,7 @@ async function laKuberRide(id, W = laWorld) {
       if (W.traffic) { W.traffic.others = W.traffic.others || []; W.traffic.others.push(d); }
       // he waits on the sidewalk just behind the door, clear of its swing; he gets in from the kerb's edge beside
       // the seat, and out on to it (car frame: kerbEdge is 0.35 units in from the kerb, across from the car's middle)
-      const sideOff = LA_ROAD_HALF + 1.3, behind = K.door.x0 - 0.9, kerbEdge = LA_ROAD_HALF + 0.35 - K.kerbOff;
+      const sideOff = (P.road || LA_ROAD_HALF) + 1.3, behind = K.door.x0 - 0.9, kerbEdge = LA_ROAD_HALF + 0.35 - K.kerbOff;
       const wait = { x: P.x + P.dx * behind + (-P.dz) * sideOff, z: P.z + P.dz * behind + P.dx * sideOff };
       laLifeNow.kuberRiding = true;
       laLifeNow.kuberTo = id;

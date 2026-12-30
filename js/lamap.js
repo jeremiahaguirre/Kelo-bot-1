@@ -746,17 +746,17 @@ function laHallPlan(R) {
         for (let k = 0; k < 8; k++) { const x = R.cx + (k - 3.5) * 0.6 * m; [[-0.3, 0], [0.3, Math.PI]].forEach(([dz, ry]) => seats.push({ x, z: z + dz * m, ry })); }
         bins.push({ x: R.cx + 2.9 * m, z });
       }
-      [[R.x0 + (R.corner || 0) + 1.1 * m, R.z1 - 1.0 * m], [R.x1 - 1.1 * m, R.z1 - 1.0 * m], [R.x0 + 1.1 * m, R.cz + 3.0 * m], [R.x1 - 1.1 * m, R.cz + 3.0 * m]].forEach(([x, z]) => plants.push({ x, z }));
+      [...[-1, 1].map(sd => [R.cx + sd * (laHallHalf(R.z1 - R.cz - 6.2) - 1.5 * m), R.z1 - 6.2]), [R.x0 + 1.1 * m, R.cz + 3.0 * m], [R.x1 - 1.1 * m, R.cz + 3.0 * m]].forEach(([x, z]) => plants.push({ x, z }));
       return { seats, bins, plants, pillar: { x: R.cx - 4.6 * m, z: R.cz + 4.6 * m } };
     }
 function* laHallInside(W, g, R, PY) {
       const M = laMaterials(), K = ltrKit(W), slab = 1.2 * LA_U, plan = laHallPlan(R);
-      // (the south-west corner is round: the floor and its strips stop at the glass)
-      const r = R.corner || 0, zr = R.z1 - r, cut = z => (z > zr ? R.x0 + r - Math.sqrt(Math.max(0, r * r - (z - zr) ** 2)) : R.x0);
-      const round = new THREE.Shape(); round.moveTo(R.x0 + 0.2, -R.z0 - 0.2); round.lineTo(R.x0 + 0.2, -zr); for (let i = 1; i <= 12; i++) { const a = Math.PI / 2 * i / 12; round.lineTo(R.x0 + r - (r - 0.2) * Math.cos(a), -zr - (r - 0.2) * Math.sin(a)); } round.lineTo(R.x1 - 0.3, -R.z1 + 0.2); round.lineTo(R.x1 - 0.3, -R.z0 - 0.2);
+      // (the south end is one great curve: the floor and its strips stop at the glass, js/lastation.js)
+      const B = LA_HALL.bow, bx = R.x0 + B.cx, bz = R.cz + B.z, cut = z => laHallHalf(z - R.cz, 0.25);
+      const round = new THREE.Shape(); round.moveTo(R.x0 + 0.2, -R.z0 - 0.2); laHallBow(48, 0.2).forEach(p => round.lineTo(R.x0 + p.x, -(R.cz + p.z))); round.lineTo(bx + B.a - 0.2, -R.z0 - 0.2);
       const fl = new THREE.Mesh(new THREE.ShapeGeometry(round, 4).rotateX(-Math.PI / 2), K.lobbyFloor); fl.position.y = PY; fl.receiveShadow = true; g.add(fl);
-      for (let x = R.x0 + slab; x < R.x1 - 0.3; x += slab) { const d = x - R.x0 < r ? R.z1 - r + Math.sqrt(r * r - (r - x + R.x0) ** 2) : R.z1; laBox(g, 0.02, 0.004, d - R.z0 - 0.4, M.steel, x, PY + 0.002, (R.z0 + d) / 2, { shadow: false }); }
-      for (let z = R.z0 + slab; z < R.z1 - 0.3; z += slab) laBox(g, R.x1 - 0.3 - cut(z) - 0.25, 0.004, 0.02, M.steel, (cut(z) + 0.25 + R.x1 - 0.3) / 2, PY + 0.002, z, { shadow: false });
+      for (let x = R.x0 + slab; x < R.x1 - 0.3; x += slab) { const d = bz + (B.b - 0.25) * Math.sqrt(Math.max(0, 1 - ((x - bx) / (B.a - 0.25)) ** 2)); laBox(g, 0.02, 0.004, d - R.z0 - 0.4, M.steel, x, PY + 0.002, (R.z0 + d) / 2, { shadow: false }); }
+      for (let z = R.z0 + slab; z < R.z1 - 0.3; z += slab) laBox(g, cut(z) * 2, 0.004, 0.02, M.steel, bx, PY + 0.002, z, { shadow: false });
       yield;
       // the timetable pillar: both faces of it
       const p = plan.pillar, U = LA_U;

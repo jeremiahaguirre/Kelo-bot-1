@@ -1152,7 +1152,8 @@ function laBuildStationSurrounds(W) {
       // (the footbridge over Station Street to the hall: js/labridge.js)
       // Station parking / staging (C-104), at real size. North of the hall: an oval drive one way round (a 4.4 m
       // aisle) with bays round its outside and the taxi rank on the island.
-      const nl = { x0: S(1670, 0).x, x1: S(1738, 0).x, z0: S(0, 836).z, z1: S(0, 940).z }, nc = { x: (nl.x0 + nl.x1) / 2, z: (nl.z0 + nl.z1) / 2 };
+      // (its west edge at the taxi lane's paving, js/lastation.js)
+      const nl = { x0: laHallAt().x0 + LA_HALL.court.back + 0.2, x1: laHallAt().x0 + LA_HALL.court.back + 28.5, z0: S(0, 836).z, z1: S(0, 940).z }, nc = { x: (nl.x0 + nl.x1) / 2, z: (nl.z0 + nl.z1) / 2 };
       laBox(g, nl.x1 - nl.x0, 0.04, nl.z1 - nl.z0, M.asphalt, nc.x, 0.1, nc.z, { shadow: false });
       // the drive: an oval one way round beside the bays along the east side (5 m deep, 2.75 m wide)
       const ox = (nl.x0 + nl.x1 - 8.4) / 2, rx = (nl.x1 - 8.4 - nl.x0) / 2, rz = (nl.z1 - nl.z0) / 2, aisle = 7.0;
@@ -1165,19 +1166,12 @@ function laBuildStationSurrounds(W) {
       const bays = [];
       for (let z = nl.z0 + 3; z <= nl.z1 - 3; z += 4.4) { bays.push({ x: nl.x1 - 4.2, z, r: 0, y: 0.12 }); laBox(g, 8.0, 0.012, 0.12, M.paint, nl.x1 - 4.2, 0.13, z - 2.2, { shadow: false }); }
       laParkedCars(W, bays.filter((b, i) => i % 3 !== 1), g);
-      // the taxi rank: three taxis queued in the drive on its west side, nose to tail
-      const mx = rx - aisle / 2, mz = rz - aisle / 2;
-      [-0.48, 0, 0.48].forEach(f => {
-        const t = laCarModel(0xfacc15), x = ox - mx * Math.cos(f), z = nc.z + mz * Math.sin(f);
-        t.position.set(x, 0.12, z); t.rotation.y = Math.atan2(-mz * Math.cos(f), mx * Math.sin(f)); g.add(t);
-      });
-      const taxiSign = laPolSignNight(W, 'TAXI', 1.6, 0.5, { bg: '#facc15', fg: '#111827', on: 1.2, day: 0.2 }); laSignBack(taxiSign, true); taxiSign.position.set(nl.x0 + 0.6, 2.6, nc.z - 13); taxiSign.rotation.y = -Math.PI / 2; g.add(taxiSign);
-      laCyl(g, 0.06, 0.06, 2.4, M.steel, nl.x0 + 0.6, 1.3, nc.z - 13.4, 8);
-      // the kerb before the station (the drawing): the bus at its stop, a taxi behind the entrance, in the kerb lane (the traffic
-      // drives in the inner one, js/latraffic.js), and the stop's shelter at the back of the pavement
-      const kx = S(1620, 0).x + LA_ROAD_HALF, hz = laHallAt().cz, bus = laBusModel(), taxi = laCarModel(0xfacc15);   // (bus: js/lamotors.js, real size)
-      bus.position.set(kx - 2.6, 0.06, hz - 37); bus.rotation.y = Math.PI / 2; g.add(bus); taxi.position.set(kx - 1.9, 0.06, hz + 25); taxi.rotation.y = Math.PI / 2; g.add(taxi);
-      laBox(g, 2.6, 0.15, 7.0, M.canopy, kx + 7.9, 3.7, hz - 36); [-3.2, 3.2].forEach(z => laBox(g, 0.14, 3.5, 0.14, M.steel, kx + 9, 1.9, hz - 36 + z)); laBox(g, 0.5, 0.1, 6.0, M.steel, kx + 8.7, 0.85, hz - 36); [-2.4, 2.4].forEach(z => laBox(g, 0.4, 0.65, 0.12, M.steel, kx + 8.7, 0.47, hz - 36 + z));
+      // (the taxis stand on the rank before the station: js/lastation.js laStationCourt)
+      // the bus at its stop in the street's kerb lane (the traffic drives in the inner one, js/latraffic.js), its shelter at the back of the pavement
+      const kx = S(1620, 0).x + LA_ROAD_HALF, hz = laHallAt().cz, bus = laBusModel(), sx = kx + 5.2;   // (bus: js/lamotors.js, real size)
+      bus.position.set(kx - 2.6, 0.06, hz - 37); bus.rotation.y = Math.PI / 2; g.add(bus);
+      laBox(g, 2.0, 0.15, 7.0, M.canopy, sx, 3.7, hz - 36); [-3.2, 3.2].forEach(z => laBox(g, 0.14, 3.5, 0.14, M.steel, sx + 0.8, 1.9, hz - 36 + z)); laBox(g, 0.5, 0.1, 6.0, M.steel, sx + 0.5, 0.85, hz - 36); [-2.4, 2.4].forEach(z => laBox(g, 0.4, 0.65, 0.12, M.steel, sx + 0.5, 0.47, hz - 36 + z));
+      (W.walkBlocks = W.walkBlocks || []).push({ x0: sx - 0.6, x1: sx + 1.1, z0: hz - 39.8, z1: hz - 32.2 });
       laMergeStatic(g);
       W.group.add(g);
     }

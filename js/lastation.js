@@ -5,26 +5,49 @@
 // (tools/blender/la-station/hall.py, line.py) from the numbers in plan.json; the ones the game needs too stand here
 // (tests/la-station-look.test.js compares them). Units: 1.6 = 1 m; x from the glass front, z from the hall's middle.
 const LA_HALL = {
-  len: 51.2, corner: 7, eave: 3.4, trellisEast: 41, roofSouth: 10,
+  len: 51.2, bow: { cx: 15.3, a: 15.3, b: 14.2, z: 11.4 }, eave: 3.4, trellisEast: 41, roofSouth: 5.4,
   upperDoor: { z0: 1.6, z1: 6.6 }, wing: { z0: -23, z1: 0, x0: -3.6, x1: 14, glassX: 0.6 },
-  canopy: { px: -6.4, posts: [-11.6, -4.2, 3.2, 9.8, 16.2] }, lean: { x: -2, z0: 24.4 }, back: { x: 36.2, z: 33.6 },
+  canopy: { px: -6.4, posts: [-11.6, -4.2, 3.2, 9.8, 16.2] }, lean: { x: -2, z0: 26 }, back: { x: 23.5, z: 27.5 },
   z0: -48.9, z1: 51.8, north: -72, sideNarrow: 37.4, narrowAt: 28, portal: 153.28, portalX: 72.39,
   tread: 0.448, risers: 32, ground: 0.15, landing: 2.4,
   stairA: { x0: 31.2, x1: 34.8, z: 28 }, stairB: { x0: 20.4, x1: 24, z: 48 }, stairC: { x0: 26.6, x1: 30.2, z: -31.5, from: -28 },
   lift: { x0: 22.8, x1: 26.2, z0: -31.5, z1: -28.1 },
+  // the taxi lane before the plaza (sheet C-104: one way south) and what stands on the plaza
+  court: { west: -18.63, east: -13.03, rankEast: -9.03, back: -8.03, street: -25.03, in: -87.26, out: 56.84, r: 8.8, z0: -93.8, z1: 60, road: 0.06, top: 0.15, ramp: 1.2, cross: [-2.8, 2.8],
+    taxis: [24, 33, 42], taxiX: -11, sign: { x: -8.4, z: 18.2 }, shelter: { x: -6.6, z: 33, w: 2.2, len: 8 }, board: { x: 18, z: 30.6 },
+    tables: [[3, 31.6], [9, 33], [14.6, 31.6], [-7.4, -29.6], [-7.4, -35.4], [-7.4, -41.2]], beds: [[25.2, 30.2, 22.6, 29], [18.8, 25.6, 38.4, 47]] },
   stop: 7.5                                      // the train's middle when it stands: its nose shows south of the hall, as drawn
 };
+// The hall's south end is one great curve of glass (a half oval from the main post round to the platform): half the hall's width
+// at z (from its middle), and points along the curve, both `less` inside the glass
+function laHallHalf(z, less = 0) { const B = LA_HALL.bow; return z <= B.z ? B.a - less : (B.a - less) * Math.sqrt(Math.max(0, 1 - ((z - B.z) / (B.b - less)) ** 2)); }
+function laHallBow(n, less = 0) { const B = LA_HALL.bow; return Array.from({ length: n + 1 }, (_, i) => { const t = Math.PI * i / n; return { x: B.cx - (B.a - less) * Math.cos(t), z: B.z + (B.b - less) * Math.sin(t) }; }); }
 // The hall's place on the sheet (js/lamap.js LA_PLAN.station.hall), LA-local
 function laHallAt() { const h = LA_PLAN.station.hall, a = laSheet(h[0], h[2]), z1 = a.z + LA_HALL.len, x1 = laSheet(LA_PLAN.station.platformW[0], 0).x; return { x0: a.x, x1, z0: a.z, z1, cx: (a.x + x1) / 2, cz: (a.z + z1) / 2 }; }
 
 // --- The models: fetched as soon as LA's scripts are in, there before LA is built (js/latrip.js waits for them a while) -----
-const laStationGlb = { hall: null, line: null, promise: null };
+const laStationGlb = { hall: null, line: null, court: null, promise: null };
+// The road's height under a car (LA-local): 0.06 on every street; in the taxi lane it comes up to the pavement where it crosses it, and to the raised
+// crossing before the doors (tools/blender/la-station/court.py height)
+function laCourtY(x, z) {
+      const C = LA_HALL.court, at = laHallAt(), px = x - at.x0, pz = z - at.cz;
+      if (px < C.street - C.ramp || px > C.east || pz < C.in - 6 || pz > C.out + 6) return C.road;
+      const up = d => Math.max(0, Math.min(1, 1 - d / C.ramp)), mouth = pz < C.in + C.r || pz > C.out - C.r;
+      const k = Math.max(px > C.west ? up(Math.max(pz - C.cross[1], C.cross[0] - pz, 0)) : 0, mouth ? up(Math.max(px - C.west, C.street - px, 0)) : 0);
+      return C.road + (C.top - C.road) * k;
+    }
+// The lane as a street of its own for a Kuber (js/lalife.js): its middle line stands 2.8 (a lane's half) east of the way the cars go; road: from there to
+// the kerb he gets in and out at, the pavement's
+function laCourtLane() {
+      const C = LA_HALL.court, at = laHallAt(), x = at.x0 + (C.west + C.east) / 2 + LA_LANE_INNER;
+      return { x, a: at.cz + C.in - LA_LANE_INNER, b: at.cz + C.out + LA_LANE_INNER, road: x - at.x0 - C.west, stop: at.cz + C.cross[0] - C.ramp - 6, z: at.cz };
+    }
 function laStationModels() {
       if (laStationGlb.promise) return laStationGlb.promise;
       if (typeof window === 'undefined' || typeof THREE.GLTFLoader !== 'function') return Promise.resolve(null);
       const L = new THREE.GLTFLoader();
       const one = k => new Promise(done => L.load(`assets/models/la-station/${k}.glb`, g => { try { laStationGlb[k] = laStationParts(g.scene); } catch (e) { console.warn('LA station', k, e); } done(); }, undefined, () => done()));
-      return laStationGlb.promise = Promise.all([one('hall'), one('line')]).then(() => { if (!laStationGlb.hall || !laStationGlb.line) laStationGlb.promise = null; return laStationGlb; });
+      return laStationGlb.promise = Promise.all([one('hall'), one('line'), one('court')]).then(() => { if (!laStationGlb.hall || !laStationGlb.line || !laStationGlb.court) laStationGlb.promise = null; return laStationGlb; });
     }
 // A model's meshes as plain lists of triangles in game units, sorted into cells of 9 (so that the follow view fades the bit of
 // the hall before the lens and not the whole of it: js/fadelots.js): [{ part, mat, P, N, lots }]
@@ -60,13 +83,16 @@ function laStationMaterials(W) {
       // (the lamps under the soffit light it after dark, and it the hall)
       const soffit = laPolNightMat(W, { color: 0xc49a6c, emissive: 0xc98a4a, on: 0.26, day: 0.02, roughness: 0.62, metalness: 0 });
       const white = laPolNightMat(W, { color: 0xeeeae2, emissive: 0xffd9a8, on: 0.1, day: 0, roughness: 0.6, metalness: 0 });
-      const glass = laPolNightMat(W, { color: 0x9db3c2, emissive: 0xffb865, on: 0.3, day: 0.02, roughness: 0.05, metalness: 0.45 });
-      Object.assign(glass, { transparent: true, opacity: 0.3, depthWrite: false, side: THREE.DoubleSide, envMapIntensity: 1.2 });
+      // (golden, as drawn: the panes themselves are tinted, and after dark the hall's lamps stand in them)
+      const glass = laPolNightMat(W, { color: 0xe0ab66, emissive: 0xffa445, on: 0.34, day: 0.05, roughness: 0.06, metalness: 0.25 });
+      Object.assign(glass, { transparent: true, opacity: 0.44, depthWrite: false, side: THREE.DoubleSide, envMapIntensity: 1.2 });
       const m = {
-        steel: std(0x746c82, 0.5, 0.12), mullion: std(0x4a4757, 0.5, 0.15), girder: std(0x6b5a86, 0.5, 0.1), roof: std(0xe4dfd6, 0.55, 0.05), joint: std(0xb3aea6, 0.7, 0),
+        steel: std(0x6c6a7e, 0.5, 0.12), mullion: std(0x4a4757, 0.5, 0.15), girder: std(0x6b5a86, 0.5, 0.1), roof: std(0xe4dfd6, 0.55, 0.05), joint: std(0xb3aea6, 0.7, 0),
         balustrade: std(0xa9d2d6, 0.05, 0.3, { transparent: true, opacity: 0.3, depthWrite: false, side: THREE.DoubleSide }),
-        lamp, letters, soffit, white, glass, stone: laFloor('concrete', { size: null, color: 0x8f8a82 }), concrete: laFloor('concrete', { size: null, color: 0xb3ada3 }), platform: laFloor('concrete', { size: null, color: 0xaaa69d }), yellow: M.yellow, rail: M.steel, wood: M.boardwalk, dark: M.dark
+        lamp, letters, soffit, white, glass, stone: laFloor('concrete', { size: null, color: 0x8f8a82 }), concrete: laFloor('concrete', { size: null, color: 0xb3ada3 }), platform: laFloor('concrete', { size: null, color: 0xaaa69d }), yellow: M.yellow, rail: M.steel, wood: M.boardwalk, dark: M.dark,
+        asphalt: M.asphalt, paint: M.paint, paving: M.paving, kerb: laFloor('concrete', { size: null, color: 0xb9b4aa }), cloth: std(0xefdcb6, 0.95, 0), soil: std(0x4c3a2a, 1, 0)
       };
+      m.cloth.userData.finish = 'canvas'; m.soil.userData.finish = 'bark';
       laStationMatsAt = { W, M: m };
       return m;
     }
@@ -142,6 +168,8 @@ function* laBuildStation(W) {
       const G = laStationGlb;
       if (G.hall && G.line) { laStationPlace(W, g, G.hall, at); yield; laStationPlace(W, g, G.line, at); } else laStationPlain(W, g, at);
       yield;
+      laStationCourt(W, g, at);
+      yield;
       laBuildTunnelHill(W, g, at);
       const railP = laRailYAt(LA_PLAN.portal.py), por = { x: X(H.portalX), z: Z(H.portal) };
       const sign = (text, w, h, x, y, z, ry, o, back = true) => { const s = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({ map: laSignTexture(text, o) })); if (back) laSignBack(s, true); s.position.set(x, y, z); s.rotation.y = ry; g.add(s); return s; };
@@ -150,7 +178,7 @@ function* laBuildStation(W) {
       [-4.6, 4.6].forEach(d => laCyl(g, 0.2, 0.2, 0.16, warn, por.x + d, railP + 7.9, por.z - 0.88, 10, { rx: Math.PI / 2, shadow: false }));
       // --- paving: the plaza before and beside the hall, and the floor under the line
       const pave = (x0, x1, z0, z1, mat, y) => laBox(g, x1 - x0, y, z1 - z0, mat, (x0 + x1) / 2, y / 2, (z0 + z1) / 2, { shadow: false });
-      pave(275.9, X(31), Z(-H.len / 2 - 23.4), Z(60), M.paving, H.ground);
+      pave(X(H.court.back), X(31), Z(-H.len / 2 - 23.4), Z(60), M.paving, H.ground);
       pave(X(31), X(82), Z(H.north), Z(60), laFloor('concrete', { size: null, color: 0xa29d94, stains: 0.4 }), 0.12);
       // --- up on the platforms: benches, bins, the station's name, which track
       const side = { x0: at.x1, x1: ax - LA_CAR.w / 2 - 0.12 }, island = { x0: ax + LA_CAR.w / 2 + 0.12, x1: bx - LA_CAR.w / 2 - 0.12 }, tc = Z(H.stop);
@@ -162,11 +190,12 @@ function* laBuildStation(W) {
       sign('TRACK 1 · VALLEY', 4.2, 0.65, n.x + 0.6, PY + 4.3, tc, Math.PI / 2, { bg: '#0f172a', fg: '#fbbf24' });
       yield;
       // --- the hall inside: its floor, the gallery along the north wall from the mezzanine to the platform, the furniture
-      const R = { x0: at.x0, x1: at.x1, z0: at.z0, z1: at.z1, cx: at.cx, cz: at.cz, H: 12.4, corner: H.corner };
-      laBox(g, at.x1 - at.x0 - 0.4, HY - 0.02, H.len - H.corner - 0.2, M.concrete, at.cx, (HY - 0.02) / 2, at.cz - H.corner / 2 + 0.1);
-      laBox(g, at.x1 - at.x0 - H.corner - 0.2, HY - 0.02, H.corner, M.concrete, at.cx + H.corner / 2, (HY - 0.02) / 2, at.z1 - H.corner / 2 - 0.05);
+      const R = { x0: at.x0, x1: at.x1, z0: at.z0, z1: at.z1, cx: at.cx, cz: at.cz, H: 12.4 };
+      { const o = new THREE.Shape(); o.moveTo(X(0.05), -Z(-H.len / 2 + 0.1)); laHallBow(48, 0.05).forEach(p => o.lineTo(X(p.x), -Z(p.z))); o.lineTo(X(H.bow.cx + H.bow.a - 0.05), -Z(-H.len / 2 + 0.1));   // the slab under the floor, to the glass
+        const slab = new THREE.Mesh(new THREE.ExtrudeGeometry(o, { depth: HY - 0.03, bevelEnabled: false }).rotateX(-Math.PI / 2), M.concrete); slab.position.y = 0.005; slab.receiveShadow = true; g.add(slab); }
       yield* laHallInside(W, g, R, HY);
-      floor(at.x0, at.x1, at.z0, at.z1, HY);
+      floor(at.x0, at.x1, at.z0, Z(H.bow.z), HY);
+      for (let z = H.bow.z; z < H.bow.z + H.bow.b - 0.1; z += 1) { const w = laHallHalf(z + 0.5, 0.1); if (w > 0.3) floor(X(H.bow.cx - w), X(H.bow.cx + w), Z(z), Z(Math.min(z + 1, H.bow.z + H.bow.b)), HY); }
       laBox(g, 1.3, HY, 6.2, laFloor('concrete', { size: null, color: 0xaaa69d }), at.x0 - 0.65, HY / 2, at.cz); floor(at.x0 - 1.3, at.x0, at.cz - 3.1, at.cz + 3.1, HY);
       const gz1 = at.z0 + 8.3, gx0 = at.x0 + 6.4, ud = at.z0 + (H.upperDoor.z0 + H.upperDoor.z1) / 2, stone = laFloor('marble', {}, gx0, at.z0);
       laBox(g, at.x1 - gx0, 0.4, gz1 - at.z0 - 0.35, stone, (gx0 + at.x1) / 2, PY - 0.2, (gz1 + at.z0 + 0.35) / 2); floor(gx0, at.x1 + 0.1, at.z0, gz1, PY);
@@ -189,6 +218,8 @@ function* laBuildStation(W) {
       // (no way for the walk map through what stands on the plaza: js/lacity.js)
       const B = (x0, x1, z0, z1) => (W.walkBlocks = W.walkBlocks || []).push({ x0: X(x0), x1: X(x1), z0: Z(z0), z1: Z(z1) });
       B(H.wing.x0, H.wing.x1, -H.len / 2 - 23, -H.len / 2); B(H.stairB.x0, H.stairB.x1, 31.5, H.z1); B(H.lean.x - 1.2, H.lean.x + 1.2, H.lean.z0 - 1.2, H.lean.z0 + 2); H.canopy.posts.forEach(z => B(H.canopy.px - 1, H.canopy.px + 1, z - 0.8, z + 0.8));
+      // (the bent glass and its foot: a block for every bit of the curve, its two ends and the back column too)
+      { const c = laHallBow(40); c.slice(1).forEach((p, i) => { const q = c[i]; B(Math.min(p.x, q.x) - 0.3, Math.max(p.x, q.x) + 0.3, Math.min(p.z, q.z) - 0.3, Math.max(p.z, q.z) + 0.3); }); B(H.back.x - 1, H.back.x + 1, H.back.z - 1, H.back.z + 1); }
       yield* laMergeStaticSteps(g);
       W.group.add(g);
       // --- what the trip needs (world points)
@@ -216,6 +247,23 @@ function* laBuildStation(W) {
       };
       // (js/roomsight.js: its north wall and its roof are solid, the other sides glass)
       { const b = { x0: O.x + at.x0, x1: O.x + at.x1, z0: O.z + at.z0, z1: O.z + at.z1, y0: HY, y1: 18 }; (W.glassRooms = W.glassRooms || []).push({ key: 'hall', box: b, walls: [{ axis: 'x', at: b.z0, a: b.x0, b: b.x1, y0: b.y0, y1: b.y1, holes: [] }], lid: () => true }); }
+    }
+// The forecourt: the taxi lane with its kerbs, paint, sign and shelter (court.glb), three taxis on the rank, tables under the umbrellas, trees and bushes in the beds
+function laStationCourt(W, g, at) {
+      const C = LA_HALL.court, X = x => at.x0 + x, Z = z => at.cz + z, B = (x0, x1, z0, z1) => (W.walkBlocks = W.walkBlocks || []).push({ x0: X(x0), x1: X(x1), z0: Z(z0), z1: Z(z1) }), M = laMaterials();
+      if (laStationGlb.court) laStationPlace(W, g, laStationGlb.court, at);
+      else { laBox(g, C.east - C.west, 0.06, C.out - C.in, M.asphalt, X((C.east + C.west) / 2), 0.04, Z((C.in + C.out) / 2), { shadow: false }); laBox(g, C.back - C.east, C.top, C.z1 - C.z0, M.paving, X((C.back + C.east) / 2), C.top / 2, Z((C.z0 + C.z1) / 2), { shadow: false }); }
+      C.taxis.forEach(z => { const t = laCarModel(0xfacc15); t.position.set(X(C.taxiX), C.road, Z(z)); t.rotation.y = -Math.PI / 2; g.add(t); B(C.taxiX - 1.8, C.taxiX + 1.8, z - 4.2, z + 4.2); });
+      [-1, 1].forEach(sd => { const sign = laPolSignNight(W, 'TAXI', 1.8, 0.65, { bg: '#facc15', fg: '#111827', on: 1.0, day: 0.1 }); sign.position.set(X(C.sign.x), 4.55, Z(C.sign.z) + sd * 0.13); sign.rotation.y = sd < 0 ? Math.PI : 0; g.add(sign); });
+      const tables = C.tables.map(([x, z]) => ({ x: X(x), y: C.top, z: Z(z) })); laTables(g, 'cafe', tables);
+      tables.forEach(t => [-1, 1].forEach(k => intChairLA(g, t.x, t.z + k * LA_TABLE.cafe.at, k < 0 ? 0 : Math.PI)));
+      const leaf = new THREE.MeshStandardMaterial({ color: 0x5d8238, roughness: 0.9 }), trunk = new THREE.MeshStandardMaterial({ color: 0x6b4f3a, roughness: 0.92 });
+      const tree = (x, z, k, i, y = 0.62) => laMakeOrganicTree(g, trunk, leaf, X(x), y, Z(z), k, i);
+      tree(27.4, 25, 0.62, 3); tree(28.6, 28, 0.5, 5);
+      const bush = (x, z, i) => tree(x, z, 0.24, i, 0.2);
+      [[26, 23.6], [29.4, 23.4], [26.2, 27.6], [19.8, 39.6], [21.6, 40.8], [24.4, 39.8], [20, 42.8], [24.6, 43], [19.9, 45.8], [22.2, 45.6], [24.6, 46]].forEach(([x, z], i) => bush(x, z, i));
+      C.beds.forEach(([x0, x1, z0, z1]) => B(x0 - 0.3, x1 + 0.3, z0 - 0.3, z1 + 0.3)); C.tables.forEach(([x, z]) => B(x - 1.2, x + 1.2, z - 1.7, z + 1.7));
+      B(C.shelter.x - C.shelter.w / 2, C.shelter.x + C.shelter.w / 2, C.shelter.z - C.shelter.len / 2 - 0.3, C.shelter.z + C.shelter.len / 2 + 0.3); B(C.sign.x - 0.4, C.sign.x + 0.4, C.sign.z - 0.4, C.sign.z + 0.4); B(C.board.x - 0.9, C.board.x + 0.9, C.board.z - 0.8, C.board.z + 0.8);
     }
 // A stair's way down, a point for every step (w: how deep its tread is): from its top riser at z, sd +1 going south, -1 north
 function laStationStairPoints(x, z, sd) {

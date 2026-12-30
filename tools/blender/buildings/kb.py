@@ -313,7 +313,7 @@ def finish(out_path, meta=None, render=None):
             j.parent = emp
             # one shared normal per flat face; keep the hard edges of the boxes
             for poly in j.data.polygons:
-                poly.use_smooth = False
+                poly.use_smooth = part.startswith('bent')      # (bent glass is shaded round)
             tris_total += sum(len(p.vertices) - 2 for p in j.data.polygons)
         for lp, name, gx, gy, gz in _lights:
             if lp != part:

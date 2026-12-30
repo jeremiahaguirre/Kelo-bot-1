@@ -1332,6 +1332,8 @@ function laNightPlaces(W) {
       add('studioNorth', 10); add('studioSouth', 11); add('park', 9);
       const a = add('towerA', 10), d = add('towerD', 10); if (a && d) { a.x1 = d.x1; P.splice(-2, 2, { x0: a.x0, x1: d.x1, z0: a.z0, z1: d.z1, y: 10 }); }
       const o = add('officeTower', 10), c = add('cafe', 10); if (o && c) P.splice(-2, 2, { x0: o.x0, x1: c.x1, z0: o.z0, z1: c.z1, y: 10 });
+      // (the boulevard's wide pavement before the four Hollywood shops: he walked the length of it nearly black, its lamps glowing beside him)
+      const h1 = laLot('sunsetThreads'), h2 = laLot('starLane'); if (h1 && h2) P.push({ x0: h1.x0, x1: h2.x1, z0: h1.z1 + 1, z1: h1.z1 + 42, y: 9 });
       return P;
     }
 function laHallLightFrame(t, dt) {

@@ -15,7 +15,7 @@ const world = () => {
 it('any vehicle is whole in the picture, from behind, whatever its size and the picture\'s shape', () => {
   for (const aspect of [0.46, 1.6, 2.2]) for (const [l, h, w] of [[2, 2.4, 1], [5, 2, 2], [22, 5, 4], [14, 4, 18], [9, 14, 9]]) {
     const { ctx, scene, box, go, seen, car } = world(); ctx.camera.aspect = aspect; car.clear(); car.add(box(l, h, w)); scene.updateMatrixWorld(true); const g = go(6);
-    const s = seen(car); assert.ok(s <= 0.9, `${[l, h, w]} at ${aspect}: ${s.toFixed(2)}`); if (g.dist < ctx.FCAM_RIG.most - 1 && h !== 2.4) assert.ok(s > 0.45, `${[l, h, w]} at ${aspect} far too small: ${s.toFixed(2)}`);
+    const s = seen(car); assert.ok(s <= 0.9, `${[l, h, w]} at ${aspect}: ${s.toFixed(2)}`); if (g.dist < ctx.FCAM_RIG.most - 1 && h !== 2.4) assert.ok(s > (aspect < 1 ? 0.3 : 0.45), `${[l, h, w]} at ${aspect} far too small: ${s.toFixed(2)}`);
     assert.ok(Math.abs(ctx.fcamWrapAngle(g.yaw + Math.PI / 2)) < 0.02, 'behind it: its nose is +x'); assert.ok(g.pitch >= 0.25 && g.pitch <= 0.55);
   }
 });

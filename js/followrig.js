@@ -11,7 +11,7 @@ const FCAM_RIG = {
   room: 0.84,        // the box fills at most this share of the picture's width and height
   off: 0.3,          // ...and does so still when the lens is this far (radians) off behind, as in a bend
   hold: 9,           // seconds a boom stays counted where it was
-  low: 0.26, high: 0.5, // how steeply it looks down
+  low: 0.26, high: 0.4, // how steeply it looks down
   many: 40,          // meshes measured a frame
   list: 700,         // ms between two looks at what hangs on it
   swing: 2.6, turn: 1.4, // how briskly it comes round behind, and at most how fast (radians a second)
@@ -119,7 +119,7 @@ function fcamRigPlace(l, h, w, off, fov, aspect, out = {}) {
   const th = Math.tan(fov * Math.PI / 360) * FCAM_RIG.room, ta = th * aspect; let p = FCAM_RIG.low, D = 0;
   for (; ; p += 0.03) {
     D = Math.max(fcamRigDist(l, h, w, p, FCAM_RIG.off, th, ta), off > FCAM_RIG.off ? fcamRigDist(l, h, w, p, off, th, ta) : 0);   // (seen from the side a car needs less room: it came nearer in every bend)
-    const over = D * Math.sin(p) - h; if (p >= FCAM_RIG.high || (over > 0 && (D * Math.cos(p) + l) * 2 * h / over <= 10 + 2 * l)) break;
+    const over = D * Math.sin(p) - h; if (p >= FCAM_RIG.high || (over > 0 && (D * Math.cos(p) + l) * 2 * h / over <= 14 + 3 * l)) break;
   }
   out.dist = Math.min(FCAM_RIG.most, D); out.pitch = p; return out;
 }

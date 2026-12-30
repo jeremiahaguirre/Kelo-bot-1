@@ -2,7 +2,7 @@
 // BUG-757: a broken-down machine on tracks was fetched onto the deck with no place to let it down, and rig and machine stood on the road for good. js/lowloader.js
 // llFetchSide, llPlaceFor, llFetchOut: the whole of it is looked at before he sets out
 const { describe, it } = require('node:test'), assert = require('node:assert/strict'), { loadBundle } = require('./bundle-sandbox');
-const SET = `const L = { id: 'L', kind: 'lowloader', name: 'A heavy-haul low-loader', x: -45, z: -140, rotY: 0 }, x = { id: 'x', kind: 'excavator', name: 'A KX308 excavator', x: 100, z: -22, rotY: 0, broken: { why: 'a flat battery', part: 'battery', x: 100, z: -22 } };
+const SET = `const L = { id: 'L', kind: 'lowloader', name: 'A heavy-haul tractor unit', x: -45, z: -140, rotY: 0 }, x = { id: 'x', kind: 'excavator', name: 'A KX308 excavator', x: 100, z: -22, rotY: 0, broken: { why: 'a flat battery', part: 'battery', x: 100, z: -22 } };
   state.vehicles = [L, x]; const mk = () => ({ position: { x: 0, y: 0, z: 0 }, rotation: { y: 0 }, userData: { llArtic: 0 } }); vehicleMeshes.L = mk(); vehicleMeshes.x = mk(); parkBody = () => ({ len: 12, cx: 0, half: 2 });
   maintTowSpot = () => ({ x: 70, z: -168, lane: true, name: 'the garage hall' }); maintTowFuel = async () => null; readyToOperate = () => true; lowloaderFor = () => L; llLookOver = async () => {}; articRoute = () => [1];
   const drives = [], notes = []; maintNote = (w, o) => { notes.push(w); }; driveVehicle = async (v, to, label, o) => { drives.push([v.id, Math.round(to.x), Math.round(to.z)]); return false; };`;
@@ -28,7 +28,7 @@ describe('a broken-down machine on tracks', () => {
   });
 });
 describe('where it is let down', () => {
-  const PLACE = `llUnloadPoses = (l, at) => [{ d: { x: at.x, z: at.z }, w: { x: at.x - 24, z: at.z }, h: 0 }]; llDropsSteps = function* () { return [{ x: 90, z: -150, r: 20 }, { x: 10, z: -168, r: 60 }]; }; llTracksOn = async () => true; llRouteTo = async (l, f, t) => [t]; articLookAlong = async () => true; llHighWith = () => 3; drvCell = () => 0; articRoom = () => () => 2;
+  const PLACE = `llUnloadPoses = (l, at) => [{ d: { x: at.x, z: at.z }, w: { x: at.x - 24, z: at.z }, h: 0 }]; llDropsSteps = function* () { return [{ x: 90, z: -150, r: 20 }, { x: 10, z: -168, r: 60 }]; }; llTracksOn = async () => true; llRouteTo = async (l, f, t) => [t]; articLookAlong = async () => true; llHighWith = () => 3; articRoom = () => () => 2;
     const asked = [], here = { x: 134, z: -22, h: 1.57, straight: true }, K = { heads: [0], drops: true, turns: true, reach: 30 };`;
   it('at the hall itself with a turn rather than far off without one; never farther off than the machine may go on by itself', async () => {
     const r = await ask(`${PLACE} llWayOut = async () => true; articWayJob = function* (l, A, f, to) { asked.push([Math.round(to.x), Boolean(to.shunt)]); return to.shunt && to.x < 60 ? [1] : []; };
@@ -40,7 +40,7 @@ describe('where it is let down', () => {
     assert.equal(r, 90);
   });
   it('on the deck and nowhere to let it down any more: off the road with it, to the rig\'s own place', async () => {
-    const r = await ask(`drvCell = () => 0; L.load = 'x'; L.x = 100; x.broken.onLowloader = 'L'; x.broken.tied = true; homeBayFor = () => ({ x: -45, z: -140, rotY: 0 }); llPlaceFor = async () => null; llUnloadPoses = () => []; const r = await lowloaderRecover(x, 'battery'); return [r, drives, L.load];`);
+    const r = await ask(`L.load = 'x'; L.x = 100; x.broken.onLowloader = 'L'; x.broken.tied = true; homeBayFor = () => ({ x: -45, z: -140, rotY: 0 }); llPlaceFor = async () => null; llUnloadPoses = () => []; const r = await lowloaderRecover(x, 'battery'); return [r, drives, L.load];`);
     assert.deepEqual(r, ['tow-failed', [['L', -45, -140]], 'x']);
   });
 });

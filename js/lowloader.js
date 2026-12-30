@@ -1766,7 +1766,7 @@ async function llCarryRun(v, ll, K) {
       // (stopped short with the trailer straight behind it, and the machine can go on from there by itself: down it comes. It stayed on the
       // deck, and every next try stopped at the same place, BUG-572)
       const offX = ll.x + Math.cos(ll.rotY || 0) * (rampFoot - gl), offZ = ll.z - Math.sin(ll.rotY || 0) * (rampFoot - gl);
-      const here = short && K.drops && Math.abs(m.userData.llArtic || 0) <= 0.2 && !llUnderHall(offX, offZ) && llStandsFree(v, offX, offZ, (ll.rotY || 0) + Math.PI / 2) && (await llTracksOn(v, { x: offX, z: offZ, r: 1 }, foot));
+      const here = short && K.drops && Math.hypot(offX - foot.x, offZ - foot.z) < (K.reach || Infinity) - 1 && Math.abs(m.userData.llArtic || 0) <= 0.2 && !llUnderHall(offX, offZ) && llStandsFree(v, offX, offZ, (ll.rotY || 0) + Math.PI / 2) && (await llTracksOn(v, { x: offX, z: offZ, r: 1 }, foot));
       if (here) maintNote('lowloader-drop-here', { id: v.id, at: [+offX.toFixed(1), +offZ.toFixed(1)] });
       if (short && !here) {
         state.speechBubble = `The low-loader stopped short of ${to.name}. The ${plain(v)} stays chained on it; I'll finish the haul later.`;

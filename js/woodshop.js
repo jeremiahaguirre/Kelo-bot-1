@@ -468,12 +468,10 @@ async function woodTurnedRound(ctx, ms = 5000) {
     }
 // Both his hands on their targets (within 4 cm), or ms gone by: then the thing moves with them
 async function woodHandsOn(ctx, reach, ms = 3000) {
-      const L = new THREE.Vector3(), R = new THREE.Vector3();
       for (let i = 0; i * 80 < ms; i++) {
         const p = reach();
         if (p && typeof keloLeftHand !== 'undefined' && keloLeftHand && keloRightHand) {
-          keloLeftHand.getWorldPosition(L); keloRightHand.getWorldPosition(R);
-          if ((!p.l || L.distanceTo(p.l) < 0.04 * WOOD_U) && (!p.r || R.distanceTo(p.r) < 0.04 * WOOD_U)) return true;
+          if (keloPalmOff(keloLeftHand, p.l) < 0.04 * WOOD_U && keloPalmOff(keloRightHand, p.r) < 0.04 * WOOD_U) return true;
         }
         await ctx.wait(80);
       }
@@ -524,7 +522,8 @@ async function woodGougeTake(ctx, u, gouge, grips, stepTo, toStand, place) {
         const mx = (g.l.x + g.r.x) / 2, mz = (g.l.z + g.r.z) / 2, dx = mx - keloGroup.position.x, dz = mz - keloGroup.position.z, d = Math.hypot(dx, dz);
         if (d < 0.25 * WOOD_U) break;
         const k = Math.min(0.15 * WOOD_U, d - 0.25 * WOOD_U) / d;
-        await ctx.walk(keloGroup.position.x + dx * k, keloGroup.position.z + dz * k);
+        // (the floor ends at the lathe: no further then, he takes it from where he stands)
+        try { await ctx.walk(keloGroup.position.x + dx * k, keloGroup.position.z + dz * k); } catch (e) { if (!e || !e.solid) throw e; break; }
         ctx.face(mx, mz); await woodTurnedRound(ctx);
       }
       keloHeldTool.obj = gouge;

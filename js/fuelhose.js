@@ -142,8 +142,8 @@ function fuelHandsAt() {
       return { l: fuelHand.grip ? fuelHand.grip : R.nozzle.getWorldPosition(_fhL), r: fuelHand.cap ? fuelHand.cap.localToWorld(_fhR2.set(0, 0, 0.03)) : null };
     }
 async function fuelHandThere(hand, get, ms = 1600) {
-      const t0 = performance.now(), p = new THREE.Vector3();
-      while (performance.now() - t0 < ms) { await keloNextFrame(); hand.updateWorldMatrix(true, false); if (hand.localToWorld(p.set(0, -KELO_PALM, 0)).distanceTo(get()) < 0.08) return true; }
+      const t0 = performance.now();
+      while (performance.now() - t0 < ms) { await keloNextFrame(); if (keloPalmOff(hand, get()) < 0.08) return true; }
       return false;
     }
 // The nozzle, eased from where it is to p, q in its parent's frame

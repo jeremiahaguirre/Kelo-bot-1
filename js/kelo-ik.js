@@ -82,6 +82,16 @@ function keloFistRound(sh, el, hand, T, axis, w) {
         palm(); _igT.add(_igP.negate().add(T)); const ex = keloIkSolve(sh.position, _igT, KELO_UPPER_ARM, KELO_FOREARM + KELO_PALM, _ikPole, -1, sh.quaternion); el.rotation.set(Math.min(-0.08, ex), 0, 0);
       }
     }
+// How far a hand is from the point p (the world) it was sent to: by the middle of his palm, or by the hollow of his fist where it is shut round a handle, and
+// from the handle's own middle where his fist closed on that (js/kelo-grip.js). Every "are his hands on it yet" asks here: by the wrist, or the flat palm
+// alone, a fist never came within 4 cm, he waited in vain and stepped on into the lathe
+const _poP = new THREE.Vector3(), _poT = new THREE.Vector3(), _igSh = [new THREE.Vector3(), new THREE.Vector3()];
+function keloPalmOff(hand, p) {
+      if (!hand || !p) return 0;
+      hand.updateWorldMatrix(true, false);
+      const off = q => Math.min(hand.localToWorld(_poP.set(0, -KELO_PALM, 0)).distanceTo(q), hand.localToWorld(_poP.set(-(hand.userData.side || 1) * 0.036, -KELO_PALM - 0.012, 0)).distanceTo(q));
+      const a = off(p); return hand.userData.palmShift ? Math.min(a, off(_poT.copy(p).add(hand.userData.palmShift))) : a;
+    }
 function clearKeloReach(fn) {
       if (!fn || keloReach.fn === fn) { keloReach.fn = null; keloReach.held = false; }
     }
@@ -887,6 +897,7 @@ function keloApplyReach(t, dt, ctx) {
         let gk = mode === 'world' && worldTg ? (s < 0 ? keloGripNow.l : keloGripNow.r) : null, ga = gk !== null ? (s < 0 ? keloGripNow.al : keloGripNow.ar) : null, gw = W;
         // (no grip from the step: what his hand is at says it, js/kelo-grip.js)
         const own = gk === null && mode === 'world' && worldTg && !isBoth && typeof keloGrabFor === 'function' ? keloGrabFor(s < 0 ? 'L' : 'R', keloReach.fn, p, dt, W) : null;
+        if (hand) hand.userData.palmShift = own && own.shift && own.w > 0.02 ? _igSh[s < 0 ? 0 : 1].copy(own.shift).multiplyScalar(own.w) : null;
         if (own) { gk = own.g; ga = own.axis; gw = W * own.w; if (own.shift) T.add(_igS.copy(own.shift).multiplyScalar(own.w).applyQuaternion(_igB.setFromRotationMatrix(_ikMb).invert())); }
         if (hand && gk !== null) hand.userData.grip = hand.userData.grip + (gk - hand.userData.grip) * gw;
         // subtle wrist alignment toward what his hands are doing

@@ -28,3 +28,9 @@ test('the lemon and the knife are of real size, and what is counted goes in one 
   const src = read('js/pastimes.js'), re = n => new Function('return ' + new RegExp(n + ' = (/.*?/)[,;]').exec(src)[1])(), one = q => re('STOVE_PIECES').test(q) && !re('STOVE_NOT_PIECES').test(q);
   for (const q of ['a bag of lemons', 'an onion', 'a bag of tomatoes']) assert.ok(one(q), q); for (const q of ['a can of tomatoes', 'orange juice', 'a bag of sugar', 'a loaf of bread']) assert.ok(!one(q), q);
 });
+test('a hand is there by its palm, by the hollow of its fist, or by the handle it closed on; every step that waits for his hands asks so', () => {
+  const src = read('js/kelo-ik.js'), i = src.indexOf('const _poP'), f = new Function('THREE', 'KELO_PALM', src.slice(i, src.indexOf('\n    }', i) + 6) + 'return keloPalmOff;')(THREE, 0.055), h = new THREE.Group(), P = (x, y, z) => new THREE.Vector3(x, y, z);
+  h.position.set(1, 2, 3); h.userData.side = 1; assert.equal(f(h, null), 0); assert.ok(f(h, P(1, 1.945, 3)) < 1e-6); assert.ok(f(h, P(0.964, 1.933, 3)) < 1e-6); assert.ok(f(h, P(1, 2, 3.2)) > 0.19);
+  h.userData.palmShift = P(0, 0, 0.07); assert.ok(f(h, P(1, 1.945, 2.93)) < 1e-6);
+  for (const [file, head] of [['js/woodshop.js', 'async function woodHandsOn('], ['js/cnc.js', 'async function routerHandsOn('], ['js/benchtools.js', 'async function benchHandsOn('], ['js/oilchange.js', 'async function oilHandsThere('], ['js/fuelhose.js', 'async function fuelHandThere('], ['js/glassstudio.js', 'R.on = () =>']]) { const s = read(file), k = s.indexOf(head); assert.ok(k > 0 && /keloPalmOff/.test(s.slice(k, k + 1100)), file); }
+});

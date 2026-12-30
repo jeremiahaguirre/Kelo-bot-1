@@ -154,25 +154,31 @@ function laStationSkinPicture() {
       }
       const g = document.createElement('canvas'), y = g.getContext('2d'), N = 8; g.width = R.cols * N; g.height = R.rows * N;
       const deep = H.roofNorth + H.len + H.roofSouth, span = R.east + H.eave;
-      for (let b = 0; b < g.height; b++) for (let a = 0; a < g.width; a++) {
+      laStationDots(y, g.width, g.height, (a, b) => {
         const i = Math.floor(a / N), k = Math.floor(b / N), X = (a + 0.5) / g.width * span - H.eave, Z = (b + 0.5) / g.height * deep - H.len / 2 - H.roofNorth;
         const wall = Math.min(Z + H.len / 2, Z > H.bow.z ? 9 : Infinity, laHallHalf(Z) - Math.abs(X - H.bow.cx)), v = Math.max(0, Math.min(1, wall / 5)) * (R.solar.some(q => on(q, i, k)) ? 0.1 : R.vaults.some(q => on(q, i, k)) ? 1 : 0.55) * Math.max(0.25, Math.min(1, 1.15 - Math.abs(Z + 6) / 30));
-        y.fillStyle = `rgb(${Array(3).fill(Math.round(v * 255))})`; y.fillRect(a, b, 1, 1);
-      }
+        const q = Math.round(v * 255); return [q, q, q];
+      });
       const T = (q, big) => { const t = new THREE.CanvasTexture(q); t.colorSpace = THREE.SRGBColorSpace; t.flipY = false; if (big) t.anisotropy = 8; return t; };
       return { map: T(c, true), glow: T(g) };
     }
 // The chandeliers' glass, one pane wide, four strips (tools/blender/la-station/chandelier.py STRIP): a pane and the tray under a tier (milk in an amber
 // border), the bowl, a tube; and how each glows when lit: most round the bulb behind it, less to its edges
+// A picture dot by dot, dot(i, j, put) giving each its red, green and blue: written straight into it (a stroke for each of 77,000 dots took 40 ms in one frame)
+function laStationDots(x, w, h, dot) {
+      const I = typeof x.createImageData === 'function' ? x.createImageData(w, h) : null;
+      for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) { const c = dot(i, j), k = (j * w + i) * 4; if (I) { I.data[k] = c[0]; I.data[k + 1] = c[1]; I.data[k + 2] = c[2]; I.data[k + 3] = 255; } }
+      if (I) x.putImageData(I, 0, 0);
+    }
 function laStationShadePicture() {
-      const w = 40, h = 96, make = () => { const c = document.createElement('canvas'); c.width = w; c.height = h * 4; return c; }, c = make(), g = make(), x = c.getContext('2d'), y = g.getContext('2d'), put = (q, c, i, j) => { q.fillStyle = `rgb(${c.map(Math.round)})`; q.fillRect(i, j, 1, 1); };
+      const w = 40, h = 96, make = () => { const c = document.createElement('canvas'); c.width = w; c.height = h * 4; return c; }, c = make(), g = make(), x = c.getContext('2d'), y = g.getContext('2d');
       const mix = (a, b, t) => a.map((v, i) => v + (b[i] - v) * t), milk = [250, 240, 220], amber = [226, 150, 58], hot = [255, 226, 172], warm = [244, 168, 88], deep = [206, 104, 28];
-      for (let j = 0; j < h * 4; j++) for (let i = 0; i < w; i++) {
+      const at = (i, j, glow) => {
         const s = Math.floor(j / h), u = Math.abs((i + 0.5) / w * 2 - 1), v = (j % h + 0.5) / h, e = Math.min(1 - u, s === 0 ? 2 * Math.min(v, 1 - v) : 2 * Math.min(v, 1 - v) * 1.4);
         const rim = s < 2 && (e < 0.2 || (s === 0 && Math.abs(v - 0.3 - 0.12 * (1 - u)) < 0.025)), r = Math.hypot(u * 0.8, (v - (s === 0 ? 0.55 : 0.45)) * 1.7), near = s === 3 ? 0.85 : s === 2 ? 1 - 0.55 * v : Math.max(0, 1 - r * r);
-        const col = rim ? amber : milk, light = rim ? mix(deep, warm, near) : mix(warm, hot, near);
-        put(x, col, i, j); put(y, light, i, j);
-      }
+        return glow ? (rim ? mix(deep, warm, near) : mix(warm, hot, near)) : rim ? amber : milk;
+      };
+      laStationDots(x, w, h * 4, (i, j) => at(i, j, false)); laStationDots(y, w, h * 4, (i, j) => at(i, j, true));
       const T = q => { const t = new THREE.CanvasTexture(q); t.colorSpace = THREE.SRGBColorSpace; t.wrapS = THREE.RepeatWrapping; t.flipY = false; t.anisotropy = 4; return t; };
       return { map: T(c), glow: T(g) };
     }

@@ -469,6 +469,7 @@ function* laBuildPier(W) {
         return c;
       });
       g.add(coaster);
+      laCoasterCars(cars, carMats);
       // Coaster boarding station at the lowest point on the loop
       let stationU = 0.875, minY = Infinity;
       for (let i = 0; i < 200; i++) {
@@ -853,6 +854,22 @@ async function laRideCoaster(W) {
         C.wantStop = false;
         indoorTrip.pose = null;
       }
+    }
+
+// The coaster's cars (assets/models/la-vehicles/coaster-car.glb, tools/blender/la-vehicles/coaster_car.py): an open tub with a bench, its top where he sits, in
+// place of the closed blocks he stuck out of; the blocks stay only if the file does not come
+function laCoasterCars(cars, mats) {
+      if (typeof laLoadVehicleGlb !== 'function') return;
+      laLoadVehicleGlb('coaster-car.glb').then(root => {
+        if (!root || !laIsLive(cars[0])) return;
+        cars.forEach((c, i) => {
+          const own = new Map(), m = laCloneVehicleGlb(root, 'Body', 1.6, null, own); if (!m) return;
+          own.forEach(q => { if (q.name === 'CoasterPaint') q.color.copy(mats[i].color); });
+          m.traverse(o => { if (o.isMesh) o.castShadow = o.receiveShadow = true; });
+          c.children.slice().forEach(o => { c.remove(o); if (o.geometry) o.geometry.dispose(); });
+          c.add(m); if (typeof laOnLayers === 'function') laOnLayers(m);
+        });
+      });
     }
 
 // Wait for the coaster train to stop in the station. The rides move in the frame loop; with no frames for a
@@ -1939,7 +1956,7 @@ async function laCruiseAdjust(bike, top, ms = 1400) {
       const hand = () => ({ r: laCruiseSaddle(bike, new THREE.Vector3()) });
       if (typeof setKeloReach === 'function') setKeloReach(hand, ms + 2000);
       const title = state.moodTitle, S0 = laCruiseSaddle(bike, new THREE.Vector3());
-      state.moodTitle = 'Setting the saddle to my height';
+      state.moodTitle = Math.abs(top - LA_CRUISE.postAt) < 0.002 ? 'Putting the saddle back where it was' : 'Setting the saddle to my height';
       // (up to it and leaning over it: from where he had parked it his hand stayed 33 cm short of the saddle)
       if (S0 && !state.riding) { await laStepNear(S0, 0.45); const out = Math.hypot(S0.x - indoorTrip.pos.x, S0.z - indoorTrip.pos.z), h = S0.y - indoorTrip.pos.y; indoorTrip.pose = () => reachPose(h, out); }
       const posed = indoorTrip.pose;
@@ -2231,6 +2248,7 @@ async function laRentBike(W) {
       indoorTrip.into = null;
       await laWait(500);
       // (the saddle back up where the shop keeps it, so it goes back on the rack as it came off)
+      state.moodTitle = 'Bringing the beach cruiser back';
       await laCruiseAdjust(bike, LA_CRUISE.postAt);
       const bb = new THREE.Box3().setFromObject(bike), from = new THREE.Vector3((bb.min.x + bb.max.x) / 2, bb.min.y, (bb.min.z + bb.max.z) / 2);
       setCarriedObject(bike, 0, { from });

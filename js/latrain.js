@@ -40,7 +40,7 @@ function laTrainMaterials() {
         doorGlass: new THREE.MeshStandardMaterial({ color: 0x23323f, roughness: 0.08, metalness: 0.2, transparent: true, opacity: 0.42, depthWrite: false, side: THREE.DoubleSide }),
         floor: floorMaterial('vinyl', { still: false, size: null, color: 0x8f969e, contrast: 0.55, rough: 0.55 }), floorLine: std(0xf2c230, 0.6), wall: std(0xdfe4ea, 0.6, 0.05), ceiling: std(0xf1f3f5, 0.7),
         lamp: new THREE.MeshStandardMaterial({ color: 0xffffff, emissive: 0xfff6e0, emissiveIntensity: 1.6, roughness: 0.4 }),
-        seat: std(0x234a8c, 0.9, 0.0), seatTrim: std(0x3b3f46, 0.5, 0.4), pole: std(0xf2c230, 0.35, 0.6), rail: std(0xb8bec6, 0.3, 0.85),
+        seat: std(0x234a8c, 0.9, 0.0), seatTrim: std(0x3b3f46, 0.5, 0.4), pole: std(0xf2c230, 0.72, 0.05), rail: std(0xb8bec6, 0.3, 0.85),
         head: new THREE.MeshStandardMaterial({ color: 0xffffff, emissive: 0xfff3c4, emissiveIntensity: 2.2 }),
         tail: new THREE.MeshStandardMaterial({ color: 0x400000, emissive: 0xff2a2a, emissiveIntensity: 1.6 }),
         sign: new THREE.MeshStandardMaterial({ color: 0x111111, emissive: 0xffb020, emissiveIntensity: 1.2 }),
@@ -411,7 +411,16 @@ function laBuildCar(cab, label) {
       return { group: g, seats, doors: doorList, cab, floor };
     }
 
-// The whole train: two cars, cabs at both ends
+// The whole train: two cars, cabs at both ends. LA_TRAIN_LAMP: each car's light (at 6 he sat in the dark all the way home)
+const LA_TRAIN_LAMP = 5, laTrainLampAt = new THREE.Vector3();
+// The lamps run the whole car, but one light stands for them, and from the middle of 22 m it did not reach him: while he is aboard it stands for the
+// lamps a little way along from him, never over his head
+function laTrainLampBy(car) {
+      if (!car.light) return;
+      const him = typeof indoorTrip !== 'undefined' && indoorTrip.active && indoorTrip.pos, L = LA_CAR; let x = 0;
+      if (him) { const q = car.group.worldToLocal(laTrainLampAt.set(him.x, him.y, him.z)); if (Math.abs(q.x) < L.len / 2 + 1 && Math.abs(q.z) < L.w / 2 + 0.6) x = q.x + (q.x > 0 ? -3.4 : 3.4); }
+      if (Math.abs(x - car.light.position.x) > 0.01) car.light.position.x += (x - car.light.position.x) * 0.06;
+    }
 function laBuildTrain(label = 'VALLEY – LA LINE') {
       const group = new THREE.Group();
       group.name = 'la-train';
@@ -419,8 +428,8 @@ function laBuildTrain(label = 'VALLEY – LA LINE') {
       cars.forEach(c => group.add(c.group));
       // A ring of soft light inside each car so the seats read in the tunnel and at night
       cars.forEach(c => {
-        const l = new THREE.PointLight(0xfff3dd, 0, 18, 1.6);
-        l.position.set(0, LA_CAR.floor + LA_CAR.inside - 0.4, 0);
+        const l = new THREE.PointLight(0xfff3dd, LA_TRAIN_LAMP, 14, 0.6);   // (even, as a row of lamps is, and hardly farther than the car; lit from the start: the train that waited for him at night stood dark until its doors shut)
+        l.position.set(0, LA_CAR.floor + LA_CAR.inside - 0.7, -0.6);
         c.group.add(l);
         c.light = l;
         c.group.add(c.shade = laTunnelShade());
@@ -555,6 +564,7 @@ function laTrainPlace(train, path, s) {
       });
       laPlaceShade(train, path, s);
       train.group.updateMatrixWorld(true);
+      train.cars.forEach(laTrainLampBy);
       laPlaceBellows(train);
     }
 

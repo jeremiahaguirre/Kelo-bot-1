@@ -20,3 +20,4 @@ release-signing.properties
 .env
 tools/blender/cattle/__pycache__/
 tools/blender/la-station/__pycache__/
+tools/blender/studio/__pycache__/

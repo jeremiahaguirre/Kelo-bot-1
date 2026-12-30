@@ -9,7 +9,7 @@
 // pier, the plaza and the beach; the studio crew and the casting people are people too (the seated ones on
 // real chairs). The low graphics level has fewer of them.
 
-// Our people, in the order the crowd hands them out (index 4 is the worker: the studio's camera and boom crew).
+// Our people, in the order the crowd hands them out (index 4 is the worker, in hard hat and vest: not for the studio's crew).
 // h = standing height in metres (each file's own height; make_people.py says where each comes from).
 const LA_PEOPLE_MODELS = [
   { file: 'woman-a', h: 1.64 }, { file: 'man-a', h: 1.78 }, { file: 'woman-b', h: 1.70 }, { file: 'man-b', h: 1.86 },
@@ -221,7 +221,8 @@ function laDressCrew(W) {
         p.root.rotation.y = fig.rotation.y;
         p.idleOnly = true; p.fixed = true;
         if (p.walk) p.walk.weight = 0; if (p.idle) p.idle.weight = 1; p.w = 0;
-        if (sit && p.sit && typeof intChairLA === 'function') {
+        if (sit && p.sit && fig.userData.ownSeat) { p.sit.play(); p.sit.weight = 1; if (p.idle) p.idle.weight = 0; p.seated = true; }   // (its chair is there: Stage 2's hall)
+        else if (sit && p.sit && typeof intChairLA === 'function') {
           p.root.position.x -= Math.sin(fig.rotation.y) * back; p.root.position.z -= Math.cos(fig.rotation.y) * back;
           const tmp = new THREE.Group();
           intChairLA(tmp, 0, 0, 0);
@@ -243,7 +244,7 @@ function laDressCrew(W) {
       };
       const st = W.studio || {};
       (st.casters || []).forEach((c, i) => swap(c, i, true, 0.6));
-      if (st.stage && st.stage.crew) { swap(st.stage.crew.director, 1, true); swap(st.stage.crew.camera, 4); swap(st.stage.crew.boom, 4); swap(st.stage.crew.slate, 1); }
+      if (st.stage && st.stage.crew) { swap(st.stage.crew.director, 1, true); swap(st.stage.crew.camera, 3); swap(st.stage.crew.boom, 10); swap(st.stage.crew.slate, 1); swap(st.stage.crew.lamp, 6); swap(st.stage.crew.script, 5, true); }
     }
 
 // Each frame: walkers follow their path along the sidewalks; anyone near the camera animates every frame,

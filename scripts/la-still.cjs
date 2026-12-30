@@ -1,4 +1,5 @@
 // LA stills from any place, either build: VIEWS='[["name",x,y,z,lookx,looky,lookz,fov]]' (LA-local) VW=1100 VH=387 DPR=2 node scripts/la-still.cjs <site> <fast|balanced|high> <outdir> <hour[,hour]> all
+// (a view may also be one of the places' names below, as '"studioGate"')
 // FAIL='cc0/|terrain/': these files never come (404)
 // (made from la-look.cjs; no Kelo in the picture; TRAIN=1 puts the train at the platform)
 const { chromium } = require('playwright'); const http=require('http'),fs=require('fs'),path=require('path');
@@ -37,7 +38,7 @@ const spots=await p.evaluate(()=>{const W=laWorld,o=LA_ORIGIN;const out=[];
 if(process.env.TRAIN)await p.evaluate(async()=>{const t=laBuildTrain();t.group.traverse(o=>o.layers.enable(LA_LAYER));scene.add(t.group);laTrainPlace(t,laWorld.line,laWorld.station.stopS);await new Promise(r=>setTimeout(r,2500));});
 // EVAL: a file with an expression run in the page, its answer printed
 if(process.env.EVAL)console.log('EVAL',JSON.stringify(await p.evaluate(fs.readFileSync(process.env.EVAL,'utf8'))));
-const want=JSON.parse(process.env.VIEWS).map(v=>({id:v[0],cam:[v[1]+20000*0,v[2],v[3]],look:[v[4],v[5],v[6]],f:v[7]}));await p.evaluate(()=>{const c=window.__cut;window.__cut=s=>{const o=LA_ORIGIN;camera.fov=s.f||50;camera.updateProjectionMatrix();c({cam:[s.cam[0]+o.x,s.cam[1],s.cam[2]+o.z],look:[s.look[0]+o.x,s.look[1],s.look[2]+o.z]});camera.fov=s.f||50;camera.updateProjectionMatrix();};});
+const org=await p.evaluate(()=>({x:LA_ORIGIN.x,z:LA_ORIGIN.z}));const want=JSON.parse(process.env.VIEWS).map(v=>typeof v==='string'?(q=>({id:v,cam:[q.cam[0]-org.x,q.cam[1],q.cam[2]-org.z],look:[q.look[0]-org.x,q.look[1],q.look[2]-org.z]}))(spots.find(q=>q.id===v)):({id:v[0],cam:[v[1]+20000*0,v[2],v[3]],look:[v[4],v[5],v[6]],f:v[7]}));await p.evaluate(()=>{const c=window.__cut;window.__cut=s=>{const o=LA_ORIGIN;camera.fov=s.f||50;camera.updateProjectionMatrix();c({cam:[s.cam[0]+o.x,s.cam[1],s.cam[2]+o.z],look:[s.look[0]+o.x,s.look[1],s.look[2]+o.z]});camera.fov=s.f||50;camera.updateProjectionMatrix();};});
 for(const h of HOURS){await p.evaluate(h=>{window.__h=h;},h);await new Promise(r=>setTimeout(r,h===HOURS[0]?0:3000));for(const s of want){await p.evaluate(s=>window.__cut(s),s);await new Promise(r=>setTimeout(r,1300));
  const d=await p.evaluate(()=>{exploreCameraUpdate();camera.updateMatrixWorld(true);/* (the orbit controls lift a lens that looks up) */for(let i=0;i<3;i++)window.__rw();return renderer.domElement.toDataURL('image/jpeg',0.9);});fs.writeFileSync(`${OUT}/${s.id}${HOURS.length>1?'-'+h:''}.jpg`,Buffer.from(d.split(',')[1],'base64'));}}
 console.log(OUT,'errors',errs.length,errs.slice(0,3).join(' | '),want.map(s=>s.id).join());await b.close();process.exit(0);});

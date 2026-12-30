@@ -380,12 +380,20 @@ function buildEnvScene() {
           uniform sampler2D dayMap; uniform sampler2D duskMap; uniform sampler2D nightMap;
           uniform vec3 weights; uniform vec3 gains; uniform float spin;
           varying vec3 vDir;
+          // The night photo was taken by a golf course: the street lamps on its horizon (up to 10880 over a sky of 0.02 to 0.4) stood in every
+          // smooth pane as a round yellow or white spot, with no lamp there. They are cut down to the sky's own glow and lose their
+          // colour; the last line gives the light they shed back to the whole sky, so a wall by night is as bright as before.
+          vec3 nightSky( vec3 c ) {
+            float k = min( 1.0, 0.5 / max( max( c.r, c.g ), max( c.b, 1e-6 ) ) ); c *= k;
+            c = mix( vec3( dot( c, vec3( 0.2126, 0.7152, 0.0722 ) ) ), c, k );
+            return c * vec3( 1.515, 1.413, 1.205 );
+          }
           void main() {
             vec3 d = normalize( vDir );
             vec2 uv = vec2( atan( d.z, d.x ) * RECIPROCAL_PI2 + 0.5 + spin, asin( clamp( d.y, -1.0, 1.0 ) ) * RECIPROCAL_PI + 0.5 );
             vec3 c = texture2D( dayMap, uv ).rgb * weights.x * gains.x
                    + texture2D( duskMap, uv ).rgb * weights.y * gains.y
-                   + texture2D( nightMap, uv ).rgb * weights.z * gains.z;
+                   + nightSky( texture2D( nightMap, uv ).rgb ) * weights.z * gains.z;
             gl_FragColor = linearToOutputTexel( vec4( min( c, vec3( 60.0 ) ), 1.0 ) );
           }`
       }));
@@ -739,7 +747,7 @@ function updateRealism(t, dt) {
       sunLight.target.position.copy(shadowSnapC);
       sunLight.position.copy(shadowSnapC).addScaledVector(L, 150);
       // (in a room the walls keep all of it out, as ever: a paler shadow would let the evening in through them)
-      shadowRoom += Math.max(-dt * 2, Math.min(dt * 2, (typeof skinIndoors === 'function' && skinIndoors() ? 1 : 0) - shadowRoom));
+      shadowRoom += Math.max(-dt * 2, Math.min(dt * 2, (shadowIndoors() ? 1 : 0) - shadowRoom));
       const soft = shadowSoftness(L.y, SKY_STATE.night, shadowRoom);
       if (sunLight.shadow.kindness === undefined || sunLight.shadow.radius !== sunLight.shadow.kindness) sunLight.shadow.sharp = sunLight.shadow.radius;   // (the graphics level's own number, js/look.js, set anew with every change of level)
       sunLight.shadow.intensity = soft.k; sunLight.shadow.radius = sunLight.shadow.kindness = sunLight.shadow.sharp * soft.wide;
@@ -759,6 +767,11 @@ function shadowSoftness(up, night, room = 0) {
       _shadowSoft.k = (0.6 + 0.4 * s) * (1 - n) + 0.38 * n; _shadowSoft.k += (1 - _shadowSoft.k) * room;
       _shadowSoft.wide = (2.4 - 1.4 * s) * (1 - n) + 2.6 * n;
       return _shadowSoft;
+    }
+const shadowLens = { at: 0, in: false };
+function shadowIndoors() {   // he, or the lens without him, in a room (looked at five times a second)
+      const now = performance.now(); if (now - shadowLens.at < 200) return shadowLens.in; shadowLens.at = now;
+      return shadowLens.in = Boolean(typeof skinIndoors === 'function' && skinIndoors() || typeof fcamRoomAt === 'function' && fcamRoomAt(camera.position));
     }
 // Half-width of the sun's shadow box for a camera this far from what it looks at (steps of 6 units)
 function shadowRangeFor(q, dist) {
@@ -1239,6 +1252,7 @@ function resizePostProcessing() {
     }
 
 function renderWorld() {
+      if (typeof laTownJoinFrame === 'function') laTownJoinFrame();   // (LA's houses drawn together, js/latrain.js)
       if (postComposer) postComposer.render();
       else renderer.render(scene, camera);
     }
@@ -1816,6 +1830,7 @@ function fireflyPlace(i) {
     // 5. Rain puddles along Main Street (open street, clear of every building; js/weather.js scatters the rest)
     puddleGroup = new THREE.Group();
     const pudMat = new THREE.MeshStandardMaterial({ color: 0x64748b, roughness: 0.06, metalness: 0.35, envMapIntensity: 1.4, transparent: true, opacity: 0, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
+    if (typeof puddleOutline === 'function') puddleOutline(pudMat);
     if (typeof materialReflections === 'function') pudMat.envMap = materialReflections();
     const pudGeo = new THREE.CircleGeometry(1, 14).rotateX(-Math.PI / 2);
     [[0, -10, 1.3], [-10, -6.5, 1.6], [10, -7, 1.2], [-18, -7, 1.4], [-14, -8.5, 1.2]].forEach(([px, pz, r]) => {
@@ -1906,13 +1921,16 @@ function fireflyPlace(i) {
 
     // Rain puddles & wet sheen
     if (puddleGroup) {
-      const wantPud = raining ? 0.48 : 0;
-      puddleGroup.userData.mat.opacity += (wantPud - puddleGroup.userData.mat.opacity) * 0.04;
+      // (they fill and dry with the ground, js/weather.js: they went as soon as the rain stopped)
+      const wetNow = typeof wetShown === 'number' ? wetShown : raining ? 1 : 0;
+      puddleGroup.userData.mat.opacity = Math.min(1, wetNow * 1.4) * 0.6; if (puddleGroup.userData.mat.userData.fill) puddleGroup.userData.mat.userData.fill.value = wetNow;
       puddleGroup.visible = puddleGroup.userData.mat.opacity > 0.01;
     }
     roadMats.forEach(r => {
-      const targetR = raining ? Math.min(r.baseR, 0.22) : r.baseR;
-      const targetEnv = raining ? Math.max(r.baseEnv, 1.35) : r.baseEnv;
+      // (the shaders wet the road by themselves, js/matterstate.js; at 0.22 with that on top it threw the sun back like glass. Low has only this)
+      const wetHere = raining && !(typeof matterWets === 'function' && matterWets());
+      const targetR = wetHere ? Math.min(r.baseR, 0.7) : r.baseR;
+      const targetEnv = wetHere ? Math.max(r.baseEnv, 1.1) : r.baseEnv;
       r.m.roughness += (targetR - r.m.roughness) * 0.05;
       r.m.envMapIntensity += (targetEnv - (r.m.envMapIntensity || 1)) * 0.05;
     });

@@ -184,13 +184,22 @@ const LOOK_BUMP_OK = (function lookPatchBump() {
       C.bumpmap_pars_fragment = C.bumpmap_pars_fragment.replace(line, 'vec3 keloN = abs( fDet ) * surf_norm - vGrad;\n\t\treturn dot( keloN, keloN ) > 0.0 ? normalize( keloN ) : surf_norm;');
       return true;
     })();
+// A pale shadow (js/realism.js shadowSoftness: a low sun, the moon) is pale only where it is thrown from far off, 24 to 60 units: a palm's
+// across the square, a hill's. A room's own roof and walls keep all of it out, wherever the lens stands (paled everywhere, the moon shone
+// into every dark room looked into). The light's depth goes over 319 units (its camera's near 1, far 320). Asked only in such a shadow
+const LOOK_SHADOW_FAR = `if ( shadowIntensity < 1.0 && shadow < 1.0 ) {
+				float off = 3.0 - textureLod( shadowMap, vec3( shadowCoord.xy, shadowCoord.z - 0.075 ), 0.0 ) - textureLod( shadowMap, vec3( shadowCoord.xy, shadowCoord.z - 0.125 ), 0.0 ) - textureLod( shadowMap, vec3( shadowCoord.xy, shadowCoord.z - 0.19 ), 0.0 );
+				shadowIntensity = mix( 1.0, shadowIntensity, off / 3.0 );
+			}
+			`;
 // The sun's shadow edge: three.js turns its five samples by chance from pixel to pixel. Where the sun only grazes a side the edge is
 // stretched over many pixels, and that showed as a grainy, ragged border (BUG-339). The same five for every pixel: each is already
 // the mean of four texels, and they lie close enough together to run into one another.
 const LOOK_SHADOW_OK = (function lookPatchShadowGrain() {
       const C = THREE.ShaderChunk, line = 'float phi = interleavedGradientNoise( gl_FragCoord.xy ) * PI2;', S = C.shadowmap_pars_fragment || '', i = S.indexOf('float getShadow('), j = S.indexOf(line, i);
       if (i < 0 || j < 0) return false;
-      C.shadowmap_pars_fragment = S.slice(0, j) + 'const float phi = 0.45;' + S.slice(j + line.length);
+      const end = 'return mix( 1.0, shadow, shadowIntensity );', k = S.indexOf(end, j);
+      C.shadowmap_pars_fragment = S.slice(0, j) + 'const float phi = 0.45;' + (k < 0 ? S.slice(j + line.length) : S.slice(j + line.length, k) + LOOK_SHADOW_FAR + S.slice(k));
       return true;
     })();
 let lookMistShown = 0;
@@ -637,7 +646,7 @@ vec3 keloTex( sampler2D m, vec2 uv )`)
 	#endif`)
             .replace('roughnessFactor = kRough;', `roughnessFactor = kRough;
 	#if KELO_BLEND > 0
-	roughnessFactor = mix( roughnessFactor, 0.35, kWet * 0.8 );
+	roughnessFactor = mix( roughnessFactor, 0.78, kWet * 0.8 );   // (earth and grass soak it up; the puddles mirror)
 	#endif`);
         };
         return mat;

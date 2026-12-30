@@ -10,7 +10,7 @@ const src = fs.readFileSync(path.join(__dirname, '..', 'js', 'laland.js'), 'utf8
 function world() {
   const ctx = createGameContext([]); ctx.T3 = require('three');
   runInCtx(ctx, `THREE = T3; var camera = new THREE.PerspectiveCamera(), sunLight = new THREE.DirectionalLight(); sunLight.shadow.camera.right = 46;`);
-  runInCtx(ctx, src.match(/const LA_SPREAD = [\s\S]*?\n {4}\}\n/)[0]);
+  runInCtx(ctx, src.match(/class LaUndrawn [\s\S]*?const LA_SPREAD = [\s\S]*?\n {4}\}\n/)[0]);
   return c => runInCtx(ctx, c);
 }
 it('every plant once, near or far or out of sight; the solid ones stay whole for whoever walks into them', () => {

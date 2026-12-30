@@ -85,3 +85,11 @@ test('the joined mesh holds what its parts hold, turned, mirrored and stretched 
     assert.equal(got.type, 'BufferGeometry'); assert.equal(root.children[0].userData.lotAt.length, 5);
   }
 });
+
+test('the bark goes once round a palm trunk, not back again on its last side', () => {
+  const { createGameContext, runInCtx } = require('./harness'), ctx = createGameContext([]); ctx.T3 = require('three');
+  runInCtx(ctx, 'THREE = T3;' + require('fs').readFileSync(require('path').join(__dirname, '..', 'js', 'naturemodels.js'), 'utf8').match(/function natureRoundUV[\s\S]*?\n {4}\}\n/)[0]);
+  const wide = JSON.parse(runInCtx(ctx, `(() => { const g = new THREE.CylinderGeometry(1, 1, 4, 9, 1, true).toNonIndexed(), U = g.attributes.uv; for (let i = 0; i < U.count; i++) U.setX(i, (U.getX(i) + 1 / 18) % 1);
+    const w = () => { let m = 0; for (let t = 0; t < U.count; t += 3) { const u = [0, 1, 2].map(k => U.getX(t + k)); m = Math.max(m, Math.max(...u) - Math.min(...u)); } return m; }; const a = w(); natureRoundUV(g); return JSON.stringify([a, w()]); })()`));
+  assert.ok(wide[0] > 0.8 && wide[1] < 0.12, wide.join());
+});

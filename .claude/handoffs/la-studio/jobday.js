@@ -1,0 +1,4 @@
+// What he does in the two rooms, as he does it: PART 'audition' or 'costume' (on, then off again); the player's own view, his ways cut short outside
+if (!await enter(false)) return 'never in LA'; await wait(300); const W = laWorld; await laStreetRooms(W); await near(PART === 'audition' ? 'casting' : 'costume'); laJobLeft = () => 0; laGoTo = async () => true; const role = LA_ROLES.find(r => r.id === (typeof ROLE !== 'undefined' ? ROLE : 'saloon'));
+if (PART === 'audition') { laNextRole = () => role; const r = await laAudition(W); N(' SUM audition', Boolean(r)); } else { role.costume = role.costumes[typeof WEAR !== 'undefined' ? WEAR : 0]; const r = await laMakeup(W, role); N(' SUM made up', r, 'wears', (laStageCostume || []).map(w => w.kind).join()); await laCostumeReturn(W); N(' SUM given back, wears', (laStageCostume || []).length); }
+window.__over = true; return 'over';

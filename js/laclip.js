@@ -9,11 +9,10 @@
 // bytes instead of megabytes, works the same in the browser, Electron and the phone apps, and needs no
 // change to the Content-Security-Policy.
 //
-// Play from: the poster in the Museum (click it), or the "His films" list in the LA Expansion card.
+// Play from: the poster in the Museum (click it: js/viewer.js museumFilmAt), or the "His films" list in the LA Expansion card.
 
 const LA_CLIP_W = 480, LA_CLIP_H = 270, LA_CLIP_FPS = 15;
 const laClip = { open: null, loopHooked: false };
-let _laClipNdc = null, _laClipRay = null;
 
 // The timeline of one take: walk to each mark, play the beat, hold; times in seconds
 function laClipTimeline(role) {
@@ -23,8 +22,12 @@ function laClipTimeline(role) {
       out.push({ t0: 0, t1: t, kind: 'slate' });
       beats.forEach((b, i) => {
         const m = marks[b.mark] || marks[0];
-        if (i > 0) { const d = Math.hypot(m.x - at.x, m.z - at.z), dur = d / 1.6; out.push({ t0: t, t1: t + dur, kind: 'walk', from: at, to: m }); t += dur; at = m; }
-        out.push({ t0: t, t1: t + 3.2, kind: 'beat', at: m, act: b.act, line: b.line });
+        if (i > 0) {
+          // (round what stands in the set, as he did: js/lastudio.js LA_SETS)
+          const from = marks.indexOf(at), to = marks.indexOf(m), V = typeof LA_SETS !== 'undefined' && LA_SETS[role.set] && LA_SETS[role.set].via, v = V && from !== to && (from !== 1 && to !== 1 ? V[2] : V[(from === 1 ? to : from) === 0 ? 0 : 1]), ways = v ? [{ x: v[0], z: v[1] }, m] : [m];
+          for (const w of ways) { const dur = Math.hypot(w.x - at.x, w.z - at.z) / 1.6; out.push({ t0: t, t1: t + dur, kind: 'walk', from: at, to: w }); t += dur; at = w; }
+        }
+        out.push({ t0: t, t1: t + 3.2, kind: 'beat', at: m, mark: marks.includes(marks[b.mark]) ? b.mark : 0, act: b.act, line: b.line });
         t += 3.2;
       });
       out.push({ t0: t, t1: t + 1.2, kind: 'end', at });
@@ -34,7 +37,7 @@ function laClipTimeline(role) {
 // Single frame-loop tick (hooks keloEveryFrame; falls back to rAF only when keloEveryFrame is absent)
 function laClipTick(now) {
       const C = laClip.open;
-      if (!C) return;
+      if (!C || C.wait) return;
       if ((C.paused || C.t >= C.tl.len) && !C.dirty) return;
       if (!C.dirty && C.last && now - C.last < 1000 / LA_CLIP_FPS) return;
       const dt = C.last ? Math.min(0.2, (now - C.last) / 1000) : 0;
@@ -65,7 +68,7 @@ function laClipOpen(roleRec) {
         : (baseRole.scripts && baseRole.scripts[clip.scriptIdx]) || baseRole.beats;
       const costume = clip.costume || (baseRole.costumes && (baseRole.costumes[clip.costumeIdx] || baseRole.costumes[0])) || null;
       const role = { ...baseRole, beats, costume };
-      laClipClose();
+      laClip.after = null; laClipClose();
       let dlg = document.getElementById('laClipDialog');
       if (!dlg) {
         dlg = document.createElement('div');
@@ -160,6 +163,8 @@ function laClipClose() {
       C.rt.dispose();
       laClip.open = null;
       laClip.closes = (laClip.closes || 0) + 1;
+      const after = laClip.after; laClip.after = null;
+      if (after) after();
     }
 
 // The little scene: stage floor (or sunny backlot street), the set of the role, key/fill/rim lights, Kelo-1's figure
@@ -168,8 +173,8 @@ function laClipBuild(role, skin, costume) {
       const isBacklot = role.location === 'backlot';
       const isNightBacklot = isBacklot && role.id === 'boulevard_heist';
       scene2.background = new THREE.Color(isBacklot ? (isNightBacklot ? 0x0f172a : 0x7ec8e8) : 0x0b0b0e);
-      scene2.add(new THREE.HemisphereLight(isBacklot && !isNightBacklot ? 0xe0f2fe : 0xfff4e0, isBacklot ? 0x3b3834 : 0x202024, isBacklot && !isNightBacklot ? 1.15 : 0.85));
-      const key = new THREE.DirectionalLight(isNightBacklot ? 0xddd6fe : 0xffffff, isBacklot && !isNightBacklot ? 2.8 : 2.4);
+      scene2.add(new THREE.HemisphereLight(isNightBacklot ? 0x93a3dc : isBacklot ? 0xe0f2fe : 0xfff4e0, isBacklot ? 0x3b3834 : 0x202024, isNightBacklot ? 0.55 : isBacklot ? 1.15 : 0.85));
+      const key = new THREE.DirectionalLight(isNightBacklot ? 0xddd6fe : 0xffffff, isNightBacklot ? 1.5 : isBacklot ? 2.8 : 2.4);
       key.position.set(-4, 8, -4); key.target.position.set(0, 1, -13); scene2.add(key, key.target);
       const rim = new THREE.DirectionalLight(0xbfd8ff, 1.0); rim.position.set(5, 6, -20); scene2.add(rim);
       const stage = { F: 0, g: new THREE.Group() };
@@ -177,15 +182,21 @@ function laClipBuild(role, skin, costume) {
       const floorMat = new THREE.MeshStandardMaterial({ color: isBacklot ? 0x52525b : 0x3f3f46, roughness: 0.85 });
       floorMat.userData.laNoShare = true;
       laBox(stage.g, 30, 0.1, 30, floorMat, 0, -0.05, -12);
-      const set = laStageSet(stage, role.set);
+      // (the set as he played in it comes from its file: the film begins when it is there, at the latest after 8 s)
+      const D = typeof LA_SETS !== 'undefined' && LA_SETS[role.set], asked = D ? laSetAsk(role.set) : null, rec = D && laStudioGlbCache.get(D.file), late = Boolean(rec && !rec.scene && !rec.failed);
+      const set = late ? new THREE.Group() : laStageSet(stage, role.set);
       set.traverse(o => o.layers.set(0));
+      if (late) Promise.race([asked, new Promise(r => setTimeout(r, 8000))]).catch(() => null).then(() => {
+        const C = laClip.open; if (!C || C.scene !== scene2) return;
+        C.set = laStageSet(stage, role.set); C.set.traverse(o => o.layers.set(0)); C.wait = false; C.last = 0; C.dirty = true;
+      });
       // Studio Fresnel light stands flanking the set
       const M = typeof laMaterials === 'function' ? laMaterials() : null;
       const standMat = M ? M.steel : new THREE.MeshStandardMaterial({ color: 0x9ca3af, metalness: 0.7, roughness: 0.35 });
       const darkMat = M ? M.dark : new THREE.MeshStandardMaterial({ color: 0x18181b, roughness: 0.6 });
       const lensMat = new THREE.MeshStandardMaterial({ color: 0xffffff, emissive: 0xfff4d6, emissiveIntensity: 2.2 });
       lensMat.userData.laNoShare = true;
-      [-6.8, 6.8].forEach(lx => {
+      (isBacklot ? [] : [-6.8, 6.8]).forEach(lx => {   // (a street has none in the picture)
         const st = new THREE.Group(); st.position.set(lx, 0, -10.0);
         laCyl(st, 0.045, 0.055, 3.6, standMat, 0, 1.8, 0, 8);
         const hd = new THREE.Group(); hd.position.y = 3.7;
@@ -221,7 +232,42 @@ function laClipBuild(role, skin, costume) {
       const rt = new THREE.WebGLRenderTarget(LA_CLIP_W, LA_CLIP_H);
       const canvas = document.getElementById('laClipCanvas');
       const ctx = canvas.getContext('2d');
-      return { scene: scene2, fig, slate, cam, rt, canvas, ctx, img: ctx.createImageData(LA_CLIP_W, LA_CLIP_H), px: new Uint8Array(LA_CLIP_W * LA_CLIP_H * 4) };
+      return { scene: scene2, set, wait: late, fig, slate, cam, rt, canvas, ctx, img: ctx.createImageData(LA_CLIP_W, LA_CLIP_H), px: new Uint8Array(LA_CLIP_W * LA_CLIP_H * 4) };
+    }
+
+// What he does with the set in a line, as in the shoot (js/lastudio.js LA_SETS): the thing he takes goes its way with his hand on it, what he pours runs, his
+// hands are on the keys, the wheel; the parts that move, move
+const _laClipV = { a: null };
+function laClipAim(F, arm, elbow, hand, to) {
+      const T = _laClipV.a ? _laClipV : Object.assign(_laClipV, { a: new THREE.Vector3(), b: new THREE.Vector3(), q: new THREE.Quaternion(), x: new THREE.Vector3(1, 0, 0) });
+      const l1 = elbow.position.length(), l2 = hand.position.length() + (typeof KELO_PALM === 'number' ? KELO_PALM : 0.05), v = T.a.copy(to); arm.parent.updateWorldMatrix(true, false); arm.parent.worldToLocal(v).sub(arm.position);
+      const d = Math.min(l1 + l2 - 0.002, Math.max(0.12, v.length())), bend = Math.PI - Math.acos(Math.max(-1, Math.min(1, (l1 * l1 + l2 * l2 - d * d) / (2 * l1 * l2))));
+      elbow.rotation.set(-bend, 0, 0); T.b.set(0, -l2, 0).applyAxisAngle(T.x, -bend).add(elbow.position).normalize(); arm.quaternion.setFromUnitVectors(T.b, v.normalize());
+    }
+function laClipWork(C, part, t, dt) {
+      const set = C.set, F = C.fig; if (!set || !set.userData.play || typeof laSetKey !== 'function') return null;
+      const key = part.kind === 'beat' ? laSetKey(set, part.act, part.mark) : null, Q = key && set.userData.play[key];
+      if (C.part !== part) {
+        C.part = part; const w = C.work; if (w && w.h) { w.h.position.copy(w.from); w.h.quaternion.copy(w.q0); w.flow.dry(); } if (w && w.H) w.H.at(0); C.work = null;
+        if (part.kind === 'slate') { for (const n in set.userData.move) set.userData.move[n].goal = 0; for (const f of C.flows || []) f.empty(); }
+        if (part.kind === 'beat') laSetMoves(set, part.act, part.mark);
+        const h = key && set.userData.hand[key];
+        if (Q && Q.hands) C.work = { H: laSetHands(set, Q.hands) };
+        else if (h && Q.pour) { const D = { ry: Q.ry, ...Q.pour }; C.work = { h, D, from: h.position.clone(), q0: h.quaternion.clone(), way: laSetWay(D), flow: laSetStream(set, D) }; (C.flows = C.flows || []).push(C.work.flow); set.traverse(o => o.layers.set(0)); }
+      }
+      laSetTick(set, dt);
+      const w = C.work, e = t - part.t0; if (!w || !F) return Q;
+      const G = F.group, P = F.parts, L = [F.lArm, F.lElbow, P.keloLeftHand], R = [F.rArm, F.rElbow, P.keloRightHand], pts = [];
+      if (w.H) { const o = w.H.at(e); for (const s in o) pts.push([o[s], null]); } else {
+        const W = w.way.at(Math.max(0, Math.min(1.7, e * 1.5, (part.t1 - part.t0 - e) * 2.2)), t, w.from, w.q0); w.h.position.copy(W.p); w.h.quaternion.copy(W.q);
+        if (e * 1.5 > 1.4 && part.t1 - t > 0.6) w.flow.run(W, dt); else w.flow.dry();
+        pts.push([W.p.clone().applyMatrix4(set.matrixWorld), w.D.arm === 'r' ? R : L]); if (w.D.rest) pts.push([new THREE.Vector3(...w.D.rest).multiplyScalar(LA_U).applyMatrix4(set.matrixWorld), w.D.arm === 'r' ? L : R]);
+      }
+      // (he bends to what is far)
+      G.rotation.order = 'YXZ'; G.rotation.y = Q.turn || 0; G.updateWorldMatrix(true, false); const far = Math.max(...pts.map(p => Math.hypot(p[0].x - G.position.x, p[0].z - G.position.z))); G.rotation.x = Math.max(0, Math.min(0.3, (far - 0.62) * 0.5)); G.updateWorldMatrix(true, true);
+      const own = p => G.worldToLocal(p.clone()).x; if (!pts[0][1]) { pts.sort((a, b) => own(a[0]) - own(b[0])); if (pts.length > 1) { pts[0][1] = L; pts[1][1] = R; } else pts[0][1] = own(pts[0][0]) < 0.05 ? L : R; }
+      if (L[2] && R[2]) for (const [p, A] of pts) laClipAim(F, ...A, p);
+      return Q;
     }
 
 // One frame: where he is and what he does at time t, the camera, the subtitle
@@ -277,6 +323,7 @@ function laClipFrame(C, dt = 0) {
             if (F.rElbow) F.rElbow.rotation.x = -0.4;
           }
         }
+        F.group.rotation.x = 0; const Q = laClipWork(C, part, t, dt); if (Q && Q.turn) F.group.rotation.y = Q.turn; if (C.work) F.head.rotation.x = 0.3;
         // buildKeloFigure() binds keloSkinRig into fig.update so callers pass delta seconds (see js/kelo-body.js)
         if (typeof F.update === 'function') try { F.update(dt || 0); } catch (e) {}
       }
@@ -305,26 +352,3 @@ function laClipFrame(C, dt = 0) {
       document.getElementById('laClipSub').textContent = sub;
     }
 const LA_CLIP_GAMMA = (() => { const a = new Uint8Array(256); for (let i = 0; i < 256; i++) a[i] = Math.round(Math.pow(i / 255, 1 / 2.2) * 255); return a; })();
-
-// Click a poster in the Museum to play it
-function laClipMuseumClick(e) {
-      if (!laUnlocked() || typeof museumGroup === 'undefined' || !museumGroup || typeof camera === 'undefined') return;
-      const el = renderer.domElement, r = el.getBoundingClientRect();
-      if (!_laClipNdc) { _laClipNdc = new THREE.Vector2(); _laClipRay = new THREE.Raycaster(); }
-      _laClipNdc.set(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1);
-      _laClipRay.setFromCamera(_laClipNdc, camera);
-      const hit = _laClipRay.intersectObject(museumGroup, true).find(h => { for (let o = h.object; o; o = o.parent) if (o.userData && o.userData.laPosterAt) return true; return false; });
-      if (!hit) return;
-      let o = hit.object; while (o && !(o.userData && o.userData.laPosterAt)) o = o.parent;
-      const rec = (laState().roles || []).find(x => x.at === o.userData.laPosterAt);
-      if (rec) laClipOpen(rec);
-    }
-laOnReady(() => setTimeout(() => {
-      try {
-        const el = typeof renderer !== 'undefined' && renderer ? renderer.domElement : null;
-        if (!el) return;
-        let down = null;
-        el.addEventListener('pointerdown', e => { down = { x: e.clientX, y: e.clientY }; });
-        el.addEventListener('pointerup', e => { if (down && Math.hypot(e.clientX - down.x, e.clientY - down.y) < 6) laClipMuseumClick(e); down = null; });
-      } catch (err) {}
-    }, 1500));

@@ -257,6 +257,74 @@ function* laMergeStaticSteps(root) {
       return root;
     }
 
+// One drawing for the whole town. A shop's walls, roof and edges are joined house by house, so that a house's roof can be off while he is
+// inside; but cast concrete, cast walls and membrane stand on every house, and each was a draw, and another in the shadows. So
+// what is of one of these is written once more into one mesh for the town, and that is what is drawn. The houses' own pieces stay in the
+// scene, seen as before by all who ask what stands where (js/solid.js, js/followcam.js, rays), only the picture leaves them out. A piece
+// that is hidden, faded, moved, dressed anew or gone is taken out of the big mesh in that same frame and draws itself again.
+const LA_TOWN_JOIN = ['concrete', 'castWall', 'roofDeck'];   // (not the roofs' units and not steel: a hundred thousand triangles more in every picture for seven draws)
+class LaDrawnTogether extends THREE.Layers {   // (asked for the picture and for its shadows with the camera's own; anybody else's question is answered as ever)
+      test(layers) { return typeof camera !== 'undefined' && camera && layers === camera.layers ? false : super.test(layers); }
+    }
+const laDrawnTogether = new LaDrawnTogether(), LA_JOIN_AT = [0, 1, 2, 4, 5, 6, 8, 9, 10, 12, 13, 14];
+function* laTownJoin(W) {
+      if (typeof window !== 'undefined' && window.KELO_TOWN_JOIN_OFF) return;
+      const M = laMaterials(), by = new Map(), J = { parts: [], meshes: [], group: W.group };
+      LA_TOWN_JOIN.forEach(k => { if (M[k]) by.set(M[k], true); });
+      const sets = new Map(), at = new THREE.Vector3();
+      W.group.updateMatrixWorld(true);
+      // (not what is only shown from near, the rooms, nor what goes about by itself)
+      const walk = o => {
+        if (o !== W.group && (o.userData.laInterior || o.userData.solidDoor || !o.visible)) return;
+        const l = o.isMesh && !o.isInstancedMesh && !o.isSkinnedMesh && !Array.isArray(o.material) && by.get(o.material), a = l && o.geometry.attributes;
+        if (l && a.position && a.normal && a.uv && !a.color && (o.layers.mask & 1)) {
+          // (the west of the town, the studio and the beach, and the east, its towers, by themselves: one is mostly behind him)
+          if (!o.geometry.boundingSphere) o.geometry.computeBoundingSphere(); at.copy(o.geometry.boundingSphere.center).applyMatrix4(o.matrixWorld);
+          const k = o.material.uuid + '|' + o.receiveShadow + '|' + (at.x - W.group.position.x > 95); if (!sets.has(k)) sets.set(k, { mat: o.material, list: [] }); sets.get(k).list.push(o);
+        }
+        o.children.forEach(walk);
+      };
+      walk(W.group); yield;
+      const inv = new THREE.Matrix4().copy(W.group.matrixWorld).invert(), m4 = new THREE.Matrix4();
+      for (const { mat, list } of sets.values()) {
+        if (list.length < 2) continue;
+        const shapes = list.map(o => laPlainShape(o.geometry)), total = shapes.reduce((t, g) => t + (g.index ? g.index.count : g.attributes.position.count), 0);
+        const into = { position: new Float32Array(total * 3), normal: new Float32Array(total * 3), uv: new Float32Array(total * 2) }, geo = new THREE.BufferGeometry();
+        let from = 0, work = 0; const parts = [];
+        for (let i = 0; i < list.length; i++) {
+          const o = list[i], g = shapes[i], n = g.index ? g.index.count : g.attributes.position.count;
+          laWriteShape(into, from, g, n, m4.multiplyMatrices(inv, o.matrixWorld)); if (g !== o.geometry) g.dispose();
+          parts.push({ o, mat, a: from, n, mesh: null, geo: o.geometry, at: LA_JOIN_AT.map(k => o.matrixWorld.elements[k]), was: o.layers, out: false, gone: false }); from += n;
+          if ((work += n) > 12000) { work = 0; yield; }
+        }
+        for (const n in into) geo.setAttribute(n, new THREE.BufferAttribute(into[n], n === 'uv' ? 2 : 3));
+        const idx = new Uint32Array(total); for (let i = 0; i < total; i++) idx[i] = i;
+        geo.setIndex(new THREE.BufferAttribute(idx, 1)); geo.computeBoundingSphere();
+        const mesh = new THREE.Mesh(geo, mat); mesh.name = 'la-town-join';
+        mesh.castShadow = list.some(o => o.castShadow); mesh.receiveShadow = list[0].receiveShadow; mesh.raycast = () => {};
+        Object.assign(mesh.userData, { laKeep: true, townJoin: true, solidPass: 'drawn for the houses, whose own pieces are solid' });
+        for (const p of parts) { p.mesh = mesh; p.o.layers = laDrawnTogether; J.parts.push(p); }
+        W.group.add(mesh); J.meshes.push(mesh); yield;
+      }
+      W.townJoin = J;
+    }
+// Before every picture (js/realism.js renderWorld): is each piece still as it was joined?
+function laTownJoinFrame() {
+      const J = typeof laWorld !== 'undefined' && laWorld && laWorld.townJoin; if (!J || !J.group.visible) return;
+      for (const p of J.parts) {
+        if (p.gone) continue;
+        const o = p.o, e = o.matrixWorld.elements; let out = o.material !== p.mat, q = o;
+        if (o.geometry !== p.geo) { const g = o.geometry; if ((g.index ? g.index.count : g.attributes.position.count) === p.n && g.attributes.uv) { p.geo = g; const U = p.mesh.geometry.attributes.uv; laWriteShape({ uv: U.array }, p.a, g, p.n, o.matrixWorld); U.addUpdateRange(p.a * 2, p.n * 2); U.needsUpdate = true; } else out = p.gone = true; }   // (the same triangles, its picture laid out anew: js/surfaces.js)
+        for (; q && q !== J.group; q = q.parent) if (!q.visible) out = true;
+        if (!q) { out = p.gone = true; }
+        for (let i = 0; i < 12; i++) if (Math.abs(e[LA_JOIN_AT[i]] - p.at[i]) > 1e-4) { out = p.gone = true; break; }   // (it moves: from now on it draws itself)
+        if (out === p.out) { if (!out && o.layers !== laDrawnTogether) { p.was = o.layers; o.layers = laDrawnTogether; } continue; }   // (js/chunks.js may have hung its own on it since)
+        p.out = out; if (out) p.was.mask = laDrawnTogether.mask; o.layers = out ? p.was : laDrawnTogether;   // (LA has a layer of its own, told to all of it on arrival: js/latrip.js laShowLayers)
+        const I = p.mesh.geometry.index; for (let i = p.a; i < p.a + p.n; i++) I.array[i] = out ? p.a : i;
+        I.addUpdateRange(p.a, p.n); I.needsUpdate = true;
+      }
+    }
+
 // A canvas sign texture (text on a colour)
 function laSignTexture(text, { bg = '#111827', fg = '#ffffff', w = 512, h = 128, font = 'bold 64px Inter, Arial, sans-serif', align = 'center' } = {}) {
       const c = document.createElement('canvas');

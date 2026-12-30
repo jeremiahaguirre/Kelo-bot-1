@@ -1240,6 +1240,8 @@ function shopVisitClick(raycaster, e) {
         const hk = raycaster.intersectObjects(keloGroup.children, true);
         if (hk.length && hk[0].distance < d + 0.5) return false;
       }
+      // (the Museum stands before it from the town: a poster on its wall opened the Workshop's visit)
+      if (typeof museumGroup !== 'undefined' && museumGroup) { const m = raycaster.intersectObject(museumGroup, true); if (m.length && m[0].distance < d) return false; }
       shopVisitOpenChooser(e ? e.clientX : undefined, e ? e.clientY : undefined);
       return true;
     }

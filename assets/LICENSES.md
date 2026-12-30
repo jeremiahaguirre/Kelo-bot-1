@@ -77,6 +77,7 @@ the game gives them its own drawn finishes when they load (js/buildingmodels.js)
 | `models/buildings/buffer-stop.glb` | Buffer stop at the end of the LA line | CC0 1.0 (original work) |
 | `models/la-kit/roof.glb` | What stands on LA's flat roofs: packaged unit, fan, hatch, drain, vents, skylight, dish, duct (`tools/blender/buildings/la_roof_kit.py`) | CC0 1.0 (original work) |
 | `textures/blender/la_scrub_leaves.webp` | the sprigs on their leaf cards: sage, buckwheat, live oak (`tools/blender/nature/la_scrub_leaves.py`) | CC0 1.0 (original work) |
+| `models/la-kit/setfronts.glb` | The backlot's street sets: saloon, diner, hotel, general store, bank, theatre, post office, bakery (`tools/blender/buildings/la_set_fronts.py`) | CC0 1.0 (original work) |
 | `models/la-kit/scrub.glb` | LA's dry land: sage, buckwheat, wild oats, live oak, granite (`tools/blender/nature/la_scrub.py`) | CC0 1.0 (original work) |
 | `models/buildings/mine-portal.glb` | The old mine portal in the quarry | CC0 1.0 (original work) |
 | `models/buildings/gold-vein.glb` | The gold vein in the north-west foothills (`tools/blender/buildings/gold_vein.py`) | CC0 1.0 (original work) |
@@ -506,6 +507,20 @@ Original work made for Kelo-1 in Blender 4.0 by `tools/blender/studio/build_all.
 | File | Size | Licence | Used for |
 |---|---|---|---|
 | `studio/cinema-camera.glb` | 54 KB | CC0 1.0 (original work) | Sound Stage 2 & Backlot cinema camera rig |
+| `studio/hall-stage.glb` | 2403 KB | CC0 1.0 (original work, `tools/blender/studio/set_hall.py`) | Sound Stage 2 itself round every set: lining, trusses, lamps, stands, cases, tables, painted backdrop, video village |
+| `studio/set-kitchen.glb` | 881 KB | CC0 1.0 (original work, `tools/blender/studio/set_kitchen.py`) | Sound Stage 2: the kitchen of the Sunny Crunch advert (made-up brand) |
+| `studio/set-coffee.glb` | 2900 KB | CC0 1.0 (original work, `tools/blender/studio/set_coffee.py`) | The backlot: the Sunrise Coffee House with its terrace, flower shop and book shop (made-up names) |
+| `studio/set-saloon.glb` | 2048 KB | CC0 1.0 (original work, `tools/blender/studio/set_saloon.py`) | The backlot: western street with saloon, livery stable, sheriff and stagecoach |
+| `studio/set-palace.glb` | 1827 KB | CC0 1.0 (original work, `tools/blender/studio/set_palace.py`) | The backlot: picture palace with marquee, box office and foyer |
+| `studio/room-casting.glb` | 2197 KB | CC0 1.0 (original work, `tools/blender/studio/set_rooms.py`) | Casting and production offices, furnished |
+| `studio/room-costume.glb` | 2096 KB | CC0 1.0 (original work, `tools/blender/studio/set_rooms.py`) | Costume and make-up, furnished |
+| `studio/set-diner.glb` | 1472 KB | CC0 1.0 (original work, `tools/blender/studio/set_diner.py`) | Sound Stage 2: the diner of "Diner at Dawn": counter, back bar, booths, rain on the window |
+| `studio/set-forest.glb` | 2749 KB | CC0 1.0 (original work, `tools/blender/studio/set_forest.py`) | Sound Stage 2: the redwood valley of "Valley of the Pines": trunks, spring, signpost, painted river valley |
+| `studio/set-noir.glb` | 1578 KB | CC0 1.0 (original work, `tools/blender/studio/set_noir.py`) | Sound Stage 2: Pier 4 of "Rain on Pier 4": dock house, lamp, crates, the ferry in the fog, rain |
+| `studio/set-roxy.glb` | 1376 KB | CC0 1.0 (original work, `tools/blender/studio/set_roxy.py`) | Sound Stage 2: the theatre stage of "Encore at the Roxy": arch, curtains, band desks, microphone |
+| `studio/set-starship.glb` | 1353 KB | CC0 1.0 (original work, `tools/blender/studio/set_starship.py`) | Sound Stage 2: the bridge of "Starlight Run": window on the stars, helm, warp coil |
+| `studio/set-vault.glb` | 1825 KB | CC0 1.0 (original work, `tools/blender/studio/set_vault.py`) | Sound Stage 2: the strong room of "The Clockwork Vault": round door, wheel, gears, safe |
+| `studio/set-indie.glb` | 2693 KB | CC0 1.0 (original work, `tools/blender/studio/set_indie_star.py`) | Sound Stage 2: the lakeside workshop of "Okanagan Horizon": rowing boat, dock, painted lake |
 | `studio/fresnel-light.glb` | 41 KB | CC0 1.0 (original work) | Sound Stage 2 & Backlot Fresnel lamp & C-stand |
 | `studio/directors-chair.glb` | 36 KB | CC0 1.0 (original work) | Sound Stage 2 & Backlot folding director's chair |
 | `studio/boom-mic.glb` | 16 KB | CC0 1.0 (original work) | Sound Stage 2 carbon boom pole & blimp mic |

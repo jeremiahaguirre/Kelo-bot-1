@@ -18,3 +18,11 @@ All scripts in `tools/blender/studio/` and exported binary models in `assets/mod
 PYTHONDONTWRITEBYTECODE=1 blender -b --python tools/blender/studio/build_all.py
 ```
 Set `KELO_SHOTS=/path/to/dir` to also render Cycles 3/4 preview PNGs.
+
+## Film sets and the hall (`set_*.py`, helpers in `set_lib.py`)
+`set_hall.py` -> `hall-stage.glb`, `set_kitchen.py` -> `set-kitchen.glb`, and one each for `set_diner`, `set_forest`, `set_noir`, `set_roxy`, `set_starship`, `set_vault`, `set_indie_star` (-> `set-indie.glb`; boughs and grass: `set_plants.py`); the export runs `shrink.mjs` (16-bit places, 8-bit normals) by itself. Blender's python needs apt `python3-numpy` and `PYTHONPATH=/usr/lib/python3/dist-packages`.
+```bash
+PYTHONPATH=/usr/lib/python3/dist-packages blender -b -P tools/blender/studio/set_hall.py
+```
+
+The backlot's street (helpers in `set_street.py`): `set_coffee`, `set_saloon`, `set_palace`; the rooms for every job: `set_rooms.py -- casting|costume`. A front is 22 m wide, its wall at z = 0 or behind; class `pane` is glass one sees through, `mirror` a mirror.

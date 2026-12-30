@@ -237,15 +237,7 @@ function renderViewer() {
       el.querySelector('[data-viewer="next"]').onclick = () => turnViewerPage(1);
       el.querySelector('[data-viewer="exit"]').onclick = closeViewer;
       // Play an LA film directly from the Museum viewer
-      el.querySelectorAll('[data-la-film]').forEach(btn => btn.addEventListener('click', async () => {
-        const at = Number(btn.getAttribute('data-la-film'));
-        if (typeof laClipOpen !== 'function' && typeof ensureLaLoaded === 'function') await ensureLaLoaded();
-        if (typeof laState === 'function' && typeof laClipOpen === 'function') {
-          const rec = (laState().roles || []).find(x => x.at === at);
-          if (rec) { closeViewer(); laClipOpen(rec); }
-          else showToast('🎬 Film reel not found in his LA credits.');
-        }
-      }));
+      el.querySelectorAll('[data-la-film]').forEach(btn => btn.addEventListener('click', () => museumPlayFilm(btn.getAttribute('data-la-film'), viewerState)));
       // A painting at full size
       el.querySelectorAll('[data-art]').forEach(btn => btn.addEventListener('click', () => {
         const m = allMuseumPaintings().find(p => p.id === btn.getAttribute('data-art'));
@@ -266,6 +258,25 @@ function renderViewer() {
         btn.disabled = true;
         btn.textContent = 'Asked ✓';
       }));
+    }
+
+// One of his films (at: when it was made), from its poster on the wall or from the viewer; closed, the viewer it was opened from is there again, for the next one
+async function museumPlayFilm(at, back = null) {
+      if (typeof laClipOpen !== 'function' && typeof ensureLaLoaded === 'function') try { await ensureLaLoaded(); } catch (e) {}
+      if (typeof laState !== 'function' || typeof laClipOpen !== 'function') return false;
+      const rec = (laState().roles || []).find(x => String(x.at) === String(at));
+      if (!rec) { showToast('🎬 Film reel not found in his LA credits.'); return false; }
+      if (viewerState) closeViewer();
+      const ok = laClipOpen(rec);
+      if (ok && back) laClip.after = () => { viewerState = back; renderViewer(); };
+      return ok;
+    }
+// The film whose poster is what one sees where the ray goes (a poster behind a wall is not meant), or null
+function museumFilmAt(raycaster) {
+      const seen = h => { const m = [].concat(h.object.material)[0]; if (!m || m.visible === false || (m.transparent && m.opacity < 0.5)) return false; for (let o = h.object; o; o = o.parent) if (!o.visible) return false; return true; };
+      const hit = typeof museumGroup !== 'undefined' && museumGroup && raycaster.intersectObject(museumGroup, true).find(seen);
+      for (let o = hit && hit.object; o; o = o.parent) { const m = o.userData && /^la-(\d+)$/.exec(o.userData.muralSeed || ''); if (m) return m[1]; }
+      return null;
     }
 
 // Clicking a building in the world (called from scene.js before the click is treated as ground)

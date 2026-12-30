@@ -265,15 +265,20 @@ function laPalmTrunkTexture() {
       return laPalmBark.map(q => { const t = new THREE.CanvasTexture(q); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(1, 18 / LA_PALM_BARK); t.anisotropy = 4; return t; });   // (18 m: a palm's middle height)
     }
 function laPalmBarkPaint() {
-      const X = 128, Y = 256, mk = () => { const c = document.createElement('canvas'); c.width = X; c.height = Y; return c; }, c = mk(), h = mk(), cx = c.getContext('2d'), hx = h.getContext('2d'), A = cx.createImageData(X, Y), B = hx.createImageData(X, Y);
+      const X = 192, Y = 384, mk = () => { const c = document.createElement('canvas'); c.width = X; c.height = Y; return c; }, c = mk(), h = mk(), cx = c.getContext('2d'), hx = h.getContext('2d'), A = cx.createImageData(X, Y), B = hx.createImageData(X, Y);
       const at = (i, j, m, n, s) => laLandHash((i % m) + 997 * s, j % n);
       const N = (x, y, m, n, s) => { x *= m; y *= n; const i = Math.floor(x), j = Math.floor(y), u = x - i, v = y - j, a = u * u * (3 - 2 * u), b = v * v * (3 - 2 * v); return (at(i, j, m, n, s) * (1 - a) + at(i + 1, j, m, n, s) * a) * (1 - b) + (at(i, j + 1, m, n, s) * (1 - a) + at(i + 1, j + 1, m, n, s) * a) * b; };
+      // Fibres run up the trunk, each strand from its own height on: with all of them beginning in the same rows they made a net
+      const strand = (i, y, m, n, s) => { const p = y * n + at(i, 0, m, 1, s + 40) * n, j = Math.floor(p), v = p - j, b = v * v * (3 - 2 * v); return at(i, j, m, n, s) * (1 - b) + at(i, j + 1, m, n, s) * b; };
+      const run = (x, y, m, n, s) => { x *= m; const i = Math.floor(x), u = x - i, a = u * u * (3 - 2 * u); return strand(i, y, m, n, s) * (1 - a) + strand(i + 1, y, m, n, s) * a; };
       for (let y = 0; y < Y; y++) for (let x = 0; x < X; x++) {
-        const u = x / X, v = y / Y, k = (y * X + x) * 4, wob = (N(u, v, 5, 9, 1) - 0.5) * 0.9 + (N(u, v, 14, 30, 2) - 0.5) * 0.35, r = v * 20 + wob, f = r - Math.floor(r);
-        const scar = Math.exp(-(((f - 0.5) / 0.1) ** 2)) * (0.25 + 0.75 * N(u, v, 6, 20, 3)), fibre = N(u, v, 64, 12, 4) * 0.6 + N(u, v, 110, 40, 5) * 0.4, crack = Math.max(0, N(u, v, 34, 7, 6) - 0.68) * 3, wide = N(u, v, 3, 4, 7);
-        const l = 0.86 + (fibre - 0.5) * 0.36 - scar * 0.2 - crack * 0.42 + (wide - 0.5) * 0.24;
+        const u = x / X, v = y / Y, k = (y * X + x) * 4, wu = u + 1 + (N(u, v, 4, 6, 8) - 0.5) * 0.02 + (N(u, v, 9, 21, 9) - 0.5) * 0.008, wv = v + 1 + (N(u, v, 3, 5, 10) - 0.5) * 0.05 + (N(u, v, 8, 14, 11) - 0.5) * 0.022;
+        // (the scars: short arcs, each at its own height, the next always well round from the last, so no side is all scars or all fibres)
+        const r = wv * 19, f = r - Math.floor(r), j = Math.floor(r) % 19, off = 0.5 + (at(j, 1, 19, 7, 12) - 0.5) * 0.5, a0 = (j * 0.381966) % 1 + (at(j, 2, 19, 7, 12) - 0.5) * 0.12, reach = Math.cos((u - a0) * 6.2832) * 0.5 + 0.5;
+        const scar = Math.exp(-(((f - off) / 0.07) ** 2)) * Math.max(0, reach - 0.62) * 1.9 * N(u, v, 17, 9, 3), fibre = run(wu, wv, 46, 5, 4) * 0.55 + run(wu, wv, 100, 9, 5) * 0.45, crack = Math.max(0, run(wu, wv, 24, 4, 6) - 0.7) * 3 * N(u, v, 11, 13, 13) * 1.4, wide = N(u, v, 3, 4, 7);
+        const l = 0.86 + (fibre - 0.5) * 0.56 - scar * 0.2 - crack * 0.3 + (wide - 0.5) * 0.12;
         A.data[k] = 160 * l + 4 * wide; A.data[k + 1] = 148 * l; A.data[k + 2] = 131 * l - 3 * wide; A.data[k + 3] = 255;
-        B.data[k] = B.data[k + 1] = B.data[k + 2] = 255 * Math.max(0, Math.min(1, 0.62 + (fibre - 0.5) * 0.5 - scar * 0.3 - crack * 0.6)); B.data[k + 3] = 255;
+        B.data[k] = B.data[k + 1] = B.data[k + 2] = 255 * Math.max(0, Math.min(1, 0.62 + (fibre - 0.5) * 0.55 - scar * 0.35 - crack * 0.6)); B.data[k + 3] = 255;
       }
       cx.putImageData(A, 0, 0); hx.putImageData(B, 0, 0);
       return [c, h];
@@ -307,6 +312,7 @@ function laPalmCrownGeometry() {
       return g;
     }
 function laPalms(W, spots) {
+      if (W.plantLater) { spots.forEach((s, i) => W.plantLater.palms.push({ ...s, i })); return; }   // (all in one, js/laland.js laPlantAll; each as tall and as leaning as its own number makes it)
       // (a Mexican fan palm's trunk: 0.3 m thick under the crown, about 0.5 m at the ground)
       const trunkGeo = new THREE.CylinderGeometry(laM(0.15), laM(0.25), 1, 10, 12).translate(0, 0.5, 0);
       const p = trunkGeo.attributes.position;
@@ -330,17 +336,18 @@ function laPalms(W, spots) {
       const trunks = new THREE.InstancedMesh(trunkGeo, trunkMat, spots.length), crowns = new THREE.InstancedMesh(crownGeo, leafMat, spots.length);
       const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), s = new THREE.Vector3(), v = new THREE.Vector3(), up = new THREE.Vector3(0, 1, 0), tint = new THREE.Color();
       const crownTransforms = [];
-      spots.forEach((sp, i) => {
+      spots.forEach((sp, at) => {
+        const i = sp.i === undefined ? at : sp.i;
         const h = laM(sp.high || 15 + ((i * 37) % 8)) * (sp.tall || 1), y = laGroundLocal(sp.x, sp.z) + LA_CURB, lean = i * 1.7;
         q.setFromAxisAngle(up, lean);
-        m4.compose(v.set(sp.x, y, sp.z), q, s.set(1, h, 1)); trunks.setMatrixAt(i, m4);
-        trunks.setColorAt(i, tint.setHSL(0.09 + ((i * 13) % 5) * 0.006, 0.08, 0.85 + ((i * 19) % 7) * 0.025));
+        m4.compose(v.set(sp.x, y, sp.z), q, s.set(1, h, 1)); trunks.setMatrixAt(at, m4);
+        trunks.setColorAt(at, tint.setHSL(0.09 + ((i * 13) % 5) * 0.006, 0.08, 0.85 + ((i * 19) % 7) * 0.025));
         // (the crown sits on the trunk's bent top)
         const bend = laM(0.9), tx = Math.cos(lean) * bend, tz = -Math.sin(lean) * bend;
         const cx = sp.x + tx, cy = y + h, cz = sp.z + tz, yaw = i * 0.9;
         q.setFromAxisAngle(up, yaw);
-        m4.compose(v.set(cx, cy, cz), q, s.set(1, 1, 1)); crowns.setMatrixAt(i, m4);
-        crowns.setColorAt(i, tint.setHSL(0.24 + ((i * 11) % 5) * 0.012, 0.12, 0.9 + ((i * 17) % 6) * 0.025));
+        m4.compose(v.set(cx, cy, cz), q, s.set(1, 1, 1)); crowns.setMatrixAt(at, m4);
+        crowns.setColorAt(at, tint.setHSL(0.24 + ((i * 11) % 5) * 0.012, 0.12, 0.9 + ((i * 17) % 6) * 0.025));
         crownTransforms.push({ x: cx, y: cy, z: cz, yaw, phase: i * 0.7 });
       });
       trunks.castShadow = crowns.castShadow = true;

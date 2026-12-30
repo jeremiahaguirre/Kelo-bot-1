@@ -480,6 +480,9 @@ function surfaceFitFrame() {
       do {
         if (!surfaceFitList.length) { const [r, still] = surfaceFitQueue.shift(); r.traverse(o => { if (o.isMesh) surfaceFitList.push([o, still]); }); surfaceFitList.reverse(); continue; }
         const [o, still] = surfaceFitList.pop();
+        // (where and how big it stands, now: what was hung up since the last picture still says size 1, and the stone of his house, in metres
+        // under a scale of 1.6, came out 1.6 times too coarse from one start to the next, BUG-748)
+        o.updateWorldMatrix(true, false);
         if (still) surfaceFlatMesh(o);
         surfaceFitMesh(o, still);
       } while (surfaceFitWaits() && performance.now() < until);

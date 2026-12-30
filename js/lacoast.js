@@ -1956,7 +1956,7 @@ async function laCruiseAdjust(bike, top, ms = 1400) {
       const hand = () => ({ r: laCruiseSaddle(bike, new THREE.Vector3()) });
       if (typeof setKeloReach === 'function') setKeloReach(hand, ms + 2000);
       const title = state.moodTitle, S0 = laCruiseSaddle(bike, new THREE.Vector3());
-      state.moodTitle = 'Setting the saddle to my height';
+      state.moodTitle = Math.abs(top - LA_CRUISE.postAt) < 0.002 ? 'Putting the saddle back where it was' : 'Setting the saddle to my height';
       // (up to it and leaning over it: from where he had parked it his hand stayed 33 cm short of the saddle)
       if (S0 && !state.riding) { await laStepNear(S0, 0.45); const out = Math.hypot(S0.x - indoorTrip.pos.x, S0.z - indoorTrip.pos.z), h = S0.y - indoorTrip.pos.y; indoorTrip.pose = () => reachPose(h, out); }
       const posed = indoorTrip.pose;
@@ -2248,6 +2248,7 @@ async function laRentBike(W) {
       indoorTrip.into = null;
       await laWait(500);
       // (the saddle back up where the shop keeps it, so it goes back on the rack as it came off)
+      state.moodTitle = 'Bringing the beach cruiser back';
       await laCruiseAdjust(bike, LA_CRUISE.postAt);
       const bb = new THREE.Box3().setFromObject(bike), from = new THREE.Vector3((bb.min.x + bb.max.x) / 2, bb.min.y, (bb.min.z + bb.max.z) / 2);
       setCarriedObject(bike, 0, { from });

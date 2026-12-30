@@ -270,6 +270,7 @@ function* laBuildDowntown(W) {
       const S = laSheet, pave = M.promenade, hedge = new THREE.MeshStandardMaterial({ color: 0x4d7c3a, roughness: 1 });
       // north block: the plaza paving, four towers, the fountain, planters, sky bridges
       const N = laLot('studioNorth') && { x0: S(1250, 0).x, x1: S(1590, 0).x, z0: S(0, 445).z, z1: S(0, 820).z };
+      laToKerb(W, N);
       laBox(g, N.x1 - N.x0, 0.12, N.z1 - N.z0, pave, (N.x0 + N.x1) / 2, 0.06, (N.z0 + N.z1) / 2, { shadow: false });
       [['towerA', 64, 0x8fb0c8], ['towerB', 56, 0x86a3bb], ['towerC', 44, 0x9db8cc], ['towerD', 40, 0x8eaac0]].forEach(([k, h, c]) => { const L = laLot(k); laTower(g, W, L.x0, L.x1, L.z0, L.z1, h, c, { lobby: k === 'towerA' || k === 'towerB', penthouse: k === 'towerB', skyLounge: k === 'towerA' }); W.done[k] = true; });
       yield;
@@ -305,6 +306,7 @@ function* laBuildDowntown(W) {
       laBox(g, td.x0 - tc.x1, 0.4, 4.4, M.steel, (tc.x1 + td.x0) / 2, 19.8, td.cz + 2);
       // south block: plaza, office/retail tower, the banks, the cafe with its patio
       const Sb = { x0: S(1250, 0).x, x1: S(1590, 0).x, z0: S(0, 880).z, z1: S(0, 1170).z };
+      laToKerb(W, Sb);
       laBox(g, Sb.x1 - Sb.x0, 0.12, Sb.z1 - Sb.z0, pave, (Sb.x0 + Sb.x1) / 2, 0.06, (Sb.z0 + Sb.z1) / 2, { shadow: false });
       // (both plazas in 1.2 m paving slabs)
       laSlabJoints(g, N.x0, N.x1, N.z0, N.z1, 0.12, 1.2 * LA_U); laSlabJoints(g, Sb.x0, Sb.x1, Sb.z0, Sb.z1, 0.12, 1.2 * LA_U);
@@ -1120,7 +1122,7 @@ function laCafeBar(W, g, L, F, h, wood) {
       laBox(g, 0.1, 0.09, half * 1.5, lampMat, F + 0.42, top - 0.07, z, { shadow: false }); (W.nightMats = W.nightMats || []).push({ mat: lampMat, on: 2.6, day: 1.8 });
       const lamp = { g, a: [F + 0.42, top - 0.1, z - half * 0.75], b: [F + 0.42, top - 0.1, z + half * 0.75] };
       if (typeof laHatchLight === 'function') [wall, dark, chalk].forEach(m => laHatchLight(W, m, [lamp], LA_HATCH.truck, m === chalk ? 1.6 : 0.6));
-      (W.servers = W.servers || []).push({ x: F + 1.25, y: fl, z: z - laM(0.3), yaw: -Math.PI / 2, k: 8, lamp, lampOn: LA_HATCH.truck, lampDay: 0.6 });
+      (W.servers = W.servers || []).push({ x: F + 1.25, y: fl, z: z - laM(0.3), yaw: -Math.PI / 2, k: 19, lamp, lampOn: LA_HATCH.truck, lampDay: 0.6 });
       return { deep, half, ledge: ledge + 0.09 };
     }
 // The cafe: warm glass corners, a patio with umbrellas and tables (he has a coffee there)

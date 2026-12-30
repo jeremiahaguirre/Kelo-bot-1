@@ -143,7 +143,7 @@ async function laGoToOnce(id, W = laWorld, opts = null) {
       }
       const cached = laLifeNow.at && W.places[laLifeNow.at];
       const nearCached = cached && Math.hypot(cached.door.x - here.x, cached.door.z - here.z) < 6;
-      const from = nearCached ? cached.node : laNavNearest(W, here.x, here.z);
+      const from = nearCached ? cached.node : (typeof laNavFrom === 'function' ? laNavFrom : laNavNearest)(W, here.x, here.z);
       const to = W.places[id].node;
       const path = laNavPath(W, from, to);
       if (!path) return false;
@@ -737,10 +737,16 @@ async function laKuberSeatClip(phase) {
     }
 // Walk along the sidewalks (the walking network) from where he is to a spot beside the street, then to it
 async function laKuberWalkTo(W, spot) {
-      const here = laHere(), a = laNavNearest(W, here.x, here.z), b = laNavNearest(W, spot.x, spot.z);
-      const way = a && b ? laNavPath(W, a, b) : null;
-      if (!way) return false;
-      const pts = typeof laWalkWayAsync === 'function' && W.streets ? await laWalkWayAsync(W, here, way) : way.map(n => ({ x: n.x, z: n.z, y: n.y }));
+      const here = laHere(), a = (typeof laNavFrom === 'function' ? laNavFrom : laNavNearest)(W, here.x, here.z), b = laNavNearest(W, spot.x, spot.z);
+      // (both on the sidewalks: straight there. By the network's node nearest the spot he went past it to the pavement's end, and 40 m back)
+      let pts = null;
+      if (typeof laWalkKind === 'function' && W.walkMap && laWalkKind(W, here.x, here.z) === 1) {
+        let q = null; for (let r = 0; r <= 4 && !q; r += 0.5) for (let k = 0; k < 8 && !q; k++) { const x = spot.x + Math.cos(k * Math.PI / 4) * r, z = spot.z + Math.sin(k * Math.PI / 4) * r; if (laWalkKind(W, x, z) === 1) q = { x, z }; }
+        const r = q && await laWalkRunAsync(laWalkRouteGen(W, here.x, here.z, q.x, q.z)); if (r && r.length) pts = r.map(n => ({ x: n.x, z: n.z, y: n.y !== undefined ? n.y : LA_CURB }));
+      }
+      const way = !pts && a && b ? laNavPath(W, a, b) : null;
+      if (!pts && !way) return false;
+      if (!pts) pts = typeof laWalkWayAsync === 'function' && W.streets ? await laWalkWayAsync(W, here, way) : way.map(n => ({ x: n.x, z: n.z, y: n.y }));
       if (!pts.length) return false;
       if (Math.hypot(pts[0].x - here.x, pts[0].z - here.z) < 0.3) pts.shift();
       pts.push({ x: spot.x, z: spot.z, y: spot.y !== undefined ? spot.y : LA_CURB });

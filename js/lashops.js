@@ -1256,7 +1256,7 @@ LA_BUILDERS.push(function laRoomLight(W) { W.roomLight = new THREE.PointLight(0x
 // The station hall's fifteen ceiling lamps (js/lamap.js laHallInside) glow after dark, but nothing in the hall was lit by them
 // (BUG-149). LA's one room light stands for them too whenever no room has it: up at the hall's ceiling, coming up with the
 // dark, over him when he is in there, and down again with the distance, so it is never seen going on or off
-const LA_HALL_LAMP = { power: 50, near: 45, far: 80, under: 1.6, deck: 0.45 };   // (deck: of its strength while he is up on the footbridge's deck, right under it)
+const LA_HALL_LAMP = { power: 50, near: 45, far: 80, under: 1.6, deck: 0.7 };   // (deck: of its strength while he is up on the footbridge's deck, right under it)
 let laHallLit = false;
 // Where the room he goes into wants the light: it comes up there over a second, from the moment he goes for the door, and goes
 // down as slowly when he leaves (BUG-178: it came on at once as he passed the door). Lit somewhere else, it goes down there

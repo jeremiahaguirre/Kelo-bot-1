@@ -23,7 +23,7 @@ function pushRouteOn() {
 // What it already touches at the start may stay as near as it is, never nearer.
 // (`without`: boxes that will not be there by then, the load's own)
 // (`body`: so much further his own body keeps from the squares of what is drawn, js/solid.js: their middles may lie half a square behind the face, and
-// a route is followed exactly, nothing slides him along it. On his way past the parked snowmobile the last check took every step back, for good, BUG-513)
+// a route is followed exactly, nothing slides him along it. The tool too: the roller went 3 cm into the railway's edge, BUG-742. On his way past the parked snowmobile the last check took every step back, for good, BUG-513)
 function pushRouteRoom(T, from, target, without = [], body = 0) {
       const half = T.wide / 2 * PUSH_U, far = T.hold + T.long * PUSH_U, r = half * 1.06 + PUSH_ROUTE.room;
       const circles = [[0, KELO_RADIUS]];
@@ -32,7 +32,7 @@ function pushRouteRoom(T, from, target, without = [], body = 0) {
       const S = 4, buckets = new Map(), lims = new Map(), sin0 = Math.sin(from.h), cos0 = Math.cos(from.h);
       for (const o of worldObstacles) {
         if (without.includes(o) || (typeof obstacleHoldsTarget === 'function' && obstacleHoldsTarget(o, target))) continue;
-        const reach = (o.hw === undefined ? Math.max(0, o.r || 0) : Math.hypot(o.hw, o.hd || 0)) + 0.8, need = (k, q) => (k === 0 && o.drawn ? q + body : q);
+        const reach = (o.hw === undefined ? Math.max(0, o.r || 0) : Math.hypot(o.hw, o.hd || 0)) + 0.8, need = (k, q) => (o.drawn ? q + body : q);
         let deep = null;
         if (Math.hypot(o.x - from.x, o.z - from.z) < reach + far) circles.forEach(([d, q], k) => {
           const e = obstacleProbe(o, from.x + sin0 * d, from.z + cos0 * d).d;
@@ -47,8 +47,8 @@ function pushRouteRoom(T, from, target, without = [], body = 0) {
       return (x, z, h) => {
         const s = Math.sin(h), c = Math.cos(h);
         for (const [d, q] of circles) {
-          const own = d === 0 ? body : 0, px = x + s * d, pz = z + c * d, b = buckets.get(Math.floor(px / S) * 100003 + Math.floor(pz / S));
-          if (b) for (const o of b) if (obstacleProbe(o, px, pz).d < q + (o.drawn ? own : 0) + (lims.get(o) || 0)) return false;
+          const px = x + s * d, pz = z + c * d, b = buckets.get(Math.floor(px / S) * 100003 + Math.floor(pz / S));
+          if (b) for (const o of b) if (obstacleProbe(o, px, pz).d < q + (o.drawn ? body : 0) + (lims.get(o) || 0)) return false;
         }
         return true;
       };

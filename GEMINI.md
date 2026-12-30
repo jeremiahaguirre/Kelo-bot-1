@@ -308,6 +308,7 @@ Audit (get_session usage, 2026-12-15): almost all cost is cache reads, the whole
 ## 5. Current status
 
 - 2026-12-28 UPDATE 4: Jeremiah approved the look of the rock drill and the quarry shift and of the new blast dust ("Yes" to both; not going live).
+- 2026-12-30 14:25 UTC LIVE: LA's walls, floors and plants keep their colour when a picture is late or its download fails, and it is asked for again (BUG-741, fix/la-late-pictures 33f046919, main dd79b23dd, Jeremiah: "Yes"; full test 4930 pass, 0 fail, 6 skipped; the website's kelo.a745b35c9a.js and kelo-la.42a367277d.js are byte for byte the tested build). LIVE GAME CODE is now dd79b23dd.
 - 2026-12-30 14:15 UTC LA surfaces #4 stopped at fix/la-surfaces3 9deb0449, NOT READY; LA surfaces #5 STARTED on the same branch. The long frame there was the browser compiling its drawing code, in both builds; settled 26 before, 24 ms now.
 - 2026-12-30 14:10 UTC Hands #12 stopped at fix/hands-mind9 3328356, NOT READY: fists shut by themselves in one place (js/kelo-grip.js), frame time not measured; Hands #13 STARTED on the same branch (frame time first, then the 36 misses).
 - 2026-12-30 14:00 UTC Camera #19 stopped at fix/camera-out6 295ab83a, NOT READY; Camera #20 STARTED on the same branch (merges 21ab287a and smooth-play4 first).

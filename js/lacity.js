@@ -39,7 +39,7 @@ const LA_LOTS = [
   { key: 'studioNorth', r: [655, 1205, 435, 820], h: 0, c: 0xb9b2c9, name: 'Studio lot' },
   { key: 'studioSouth', r: [655, 1205, 875, 1170], h: 0, c: 0xb9b2c9, name: 'Studio lot' },
   { key: 'towerA', r: [1262, 1392, 470, 560], h: 64, c: 0x8fa6ba, name: 'Tower A' },
-  { key: 'towerB', r: [1495, 1585, 460, 555], h: 52, c: 0x7f97ab, name: 'Tower B' },
+  { key: 'towerB', r: [1481.25, 1585, 460, 592.83], h: 65, c: 0x7f97ab, name: 'Tower B' },   // (as deep as the penthouse on it: A-401)
   { key: 'towerC', r: [1272, 1372, 712, 800], h: 44, c: 0x9db0c2, name: 'Tower C' },
   { key: 'towerD', r: [1505, 1582, 712, 800], h: 40, c: 0x8ea3b5, name: 'Tower D' },
   { key: 'officeTower', r: [1270, 1460, 885, 975], h: 48, c: 0xa7b5c2, name: 'Office/Retail Tower' },

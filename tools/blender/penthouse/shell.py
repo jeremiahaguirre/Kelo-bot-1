@@ -8,7 +8,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from plib import *
 IW, ID = 30.0, 22.1            # the interior
 WX, SZ = -4.6, 24.7            # the tower's west and south faces
-CX, CZ, SHW, SHD = 19.475, 12.35, 1.9125, 1.7125   # the lift's shaft (js/ladowntown.js laShaftSize), left open in every floor
+CX, CZ, SHW, SHD = 17.6475, 10.519, 1.7125, 1.9125   # the lift's shaft (js/ladowntown.js laShaftSize; LA_PH_WAY turns the plan), left open in every floor
 EX = 24.0                      # east of here the front runs out flush with the tower
 B = 'base'
 def holed(P, x0, x1, y0, y1, z0, z1, k, h=(CX - SHW / 2, CX + SHW / 2, CZ - SHD / 2, CZ + SHD / 2)):
@@ -98,7 +98,7 @@ holed(U, 14.2, IW - .2, H1, L2 - .02, .3, 21.6, 'plaster'); slab(U, 10.0, 14.2, 
 holed(U, 14.2, IW - .2, L2 - .02, L2, .3, 21.6, 'oak'); slab(U, 10.0, 14.2, L2 - .02, L2, .3, 10.4, 'oak'); slab(U, 10.0, 14.2, L2 - .02, L2, 16.4, 21.6, 'oak'); slab(U, EX + .25, IW - .2, L2 - .02, L2, 21.6, SZ - .2, 'oak')
 # --- the roof ---
 R = 'roof'
-ST = (18.5, 23.4, 8.4, 13.7)                                     # the lift and the fire stair come up here, inside the drum
+ST = (16.7, 21.6, 6.6, 11.8)                                     # the lift and the fire stair come up here, inside the drum
 holed(R, -.1, IW, H + .02, RF - .02, -.1, 22.1, 'concrete', ST); slab(R, EX, IW, H + .02, RF - .02, 22.1, SZ, 'concrete')
 holed(R, .2, IW - .2, H, H + .02, .3, 21.7, 'plaster', ST); holed(R, .2, IW - .2, RF - .02, RF, .2, 21.8, 'gravel', ST)
 for i in range(4):
@@ -113,7 +113,7 @@ slab(R, 9.95, 15.7, 9.0, 9.1, 4.35, 14.05, 'gravel'); slab(R, 10.6, 15.0, 9.1, 9
 slab(R, 14.6, 20.0, RF, RF + .16, 15.0, 21.8, 'sedum'); slab(R, 23.4, IW - .3, RF, RF + .16, 19.0, SZ - .3, 'sedum'); slab(R, 20.0, 23.4, RF, RF + .1, 15.2, 21.8, 'deck'); slab(R, 1.0, 9.0, RF, RF + .1, 15.0, 21.4, 'deck')
 rail(R, 'x', 22.1, 14.4, EX - .2, 8.64, .55); rail(R, 'z', 14.4, 15.0, 21.9, RF, 1.3); rail(R, 'z', 9.2, 15.0, 21.9, RF, 1.5)
 # --- the helipad: 16.2 m across, on its drum, a safety net all round, a stair up ---
-P, HX, HZ, HY = 'pad', 21.3, 9.4, 11.6
+P, HX, HZ, HY = 'pad', 20.3, 9.4, 11.6
 A = math.degrees(.55 / 4.75)
 ring(P, 4.6, 4.9, RF, HY - .5, HX, HZ, 'plaster', 90 + A, 450 - A, n=44); ring(P, 4.6, 4.9, RF + 2.15, HY - .5, HX, HZ, 'plaster', 90 - A, 90 + A, n=3)
 slab('door_pad', HX - .5, HX + .5, RF + .02, RF + 2.12, HZ + 4.70, HZ + 4.75, 'zinc')
@@ -132,7 +132,7 @@ for i in range(N):
 ring(P, 8.12, 9.55, HY - .2, HY - .17, HX, HZ, 'net', GAP[1], 360 + GAP[0], n=48, lift=.17); ring(P, 9.55, 9.62, HY - .06, HY + .02, HX, HZ, 'steel', GAP[1], 360 + GAP[0], n=48)
 for i in range(16):
     a = math.radians(i * 22.5); cyl(P, .07, HY, HY + .05, HX + math.cos(a) * 7.95, HZ + math.sin(a) * 7.95, 'padlight', 10)
-SX = 20.4                                                         # the stair: 22 risers of 0.168, treads 0.28, going up from east to west
+SX = 19.4                                                         # the stair: 22 risers of 0.168, treads 0.28, going up from east to west
 slab(P, SX - .1, SX + 1.3, HY - .12, HY, 16.7, 18.3, 'steel')
 for i in range(21): slab(P, SX + 1.3 + i * .28, SX + 1.6 + i * .28, HY - (i + 1) * 3.7 / 22 - .04, HY - (i + 1) * 3.7 / 22, 17.2, 18.3, 'steel')
 for z in (17.17, 18.33):

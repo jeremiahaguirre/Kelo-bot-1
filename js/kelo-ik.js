@@ -59,13 +59,14 @@ function setKeloReach(fn, ms = 10 * 60000, opts = null) {
 // How far a hand sent somewhere shuts (0 open, 1 a fist), and the way the handle in it runs (al, ar: a world direction; his fist turns round to it). From
 // what fn() gives: gl, gr, al, ar beside l and r; else opts.grip (a number, or { l, r }). None given: the fist that holds his tool shuts, others stay as
 // they are. (Nothing shut them at all: every saw, spoon and gun lay beside a half open hand, BUG-744)
-const keloGripNow = { l: null, r: null, al: null, ar: null };
+// (nl, nr: a flat hand on a face, the way that face looks, in the world: his palm lies on it, js/kelo-ik.js keloFistRound)
+const keloGripNow = { l: null, r: null, al: null, ar: null, nl: null, nr: null };
 function keloGripsOf(p) {
       const G = keloGripNow, o = keloReach.grip, n = k => (p && p['g' + k] !== undefined ? p['g' + k] : o === null || o === undefined ? null : typeof o === 'number' ? o : o[k] === undefined ? null : o[k]);
-      let l = n('l'), r = n('r'), al = p && p.al || null, ar = p && p.ar || null; const sw = p && !p.own && !p.sure && p.l && p.r && keloReach.swapFn === keloReach.fn && keloReach.swap;
-      if (sw) { [l, r] = [r, l]; [al, ar] = [ar, al]; }
+      let l = n('l'), r = n('r'), al = p && p.al || null, ar = p && p.ar || null, nl = p && p.nl || null, nr = p && p.nr || null; const sw = p && !p.own && !p.sure && p.l && p.r && keloReach.swapFn === keloReach.fn && keloReach.swap;
+      if (sw) { [l, r] = [r, l]; [al, ar] = [ar, al]; [nl, nr] = [nr, nl]; }
       if (r === null && keloReach.held && typeof carriedObject !== 'undefined' && carriedObject && carriedObject.userData.fist) r = 0.88;
-      G.l = l; G.r = r; G.al = al; G.ar = ar;
+      G.l = l; G.r = r; G.al = al; G.ar = ar; G.nl = nl; G.nr = nr;
     }
 const _igQ = new THREE.Quaternion(), _igB = new THREE.Quaternion(), _igD = new THREE.Quaternion(), _igH = new THREE.Quaternion(), _igA = new THREE.Vector3(), _igZ = new THREE.Vector3(), _igP = new THREE.Vector3(), _igT = new THREE.Vector3(), _igS = new THREE.Vector3();
 const keloFistWay = { '-1': 1, 1: 1 };
@@ -74,11 +75,12 @@ const keloFistWay = { '-1': 1, 1: 1 };
 // (round the forearm's own length it goes further than it bends: stopped at the bend's limit the fist round a saw swung right over from one way to the other
 // in the middle of a stroke, 5 cm off the handle)
 const KELO_WRIST_MAX = 1.15, KELO_ROLL_MORE = 0.8, _igT2 = new THREE.Vector3();
-function keloFistRound(sh, el, hand, T, axis, w) {
-      const u = hand.userData.side || 1, palm = () => _igP.set(-u * 0.036, -KELO_PALM - 0.012, 0)   /* (the hollow of his fist, not the middle of his palm) */ .applyQuaternion(hand.quaternion).add(hand.position).applyQuaternion(el.quaternion).add(el.position).applyQuaternion(sh.quaternion).add(sh.position);
+// (flat: axis is the way a face looks, and his palm is laid on it: the same turn of the wrist, for the palm's own side)
+function keloFistRound(sh, el, hand, T, axis, w, flat = false) {
+      const u = hand.userData.side || 1, palm = () => (flat ? _igP.set(-u * 0.022, -KELO_PALM, 0) : _igP.set(-u * 0.036, -KELO_PALM - 0.012, 0))   /* (the hollow of his fist, not the middle of his palm) */ .applyQuaternion(hand.quaternion).add(hand.position).applyQuaternion(el.quaternion).add(el.position).applyQuaternion(sh.quaternion).add(sh.position);
       _igA.copy(axis).applyQuaternion(_igB.setFromRotationMatrix(_ikMb).invert()).normalize(); hand.rotation.set(0, 0, 0); _igT.copy(T);
       for (let i = 0; i < 4; i++) {
-        _igQ.copy(sh.quaternion).multiply(el.quaternion); _igZ.set(0, 0, 1).applyQuaternion(_igQ); if (axis.way && !i) keloFistWay[u] = axis.way; const dot = _igZ.dot(_igA) * keloFistWay[u]; if (!i && !axis.way && dot < (w < 0.3 ? 0 : -0.45)) keloFistWay[u] *= -1; if (keloFistWay[u] < 0 && !i) _igA.negate();   /* (a handle square to his fist: one way round, not to and fro; axis.way: the tool says which, his thumb up on a saw) */
+        _igQ.copy(sh.quaternion).multiply(el.quaternion); _igZ.set(flat ? u : 0, 0, flat ? 0 : 1).applyQuaternion(_igQ); if (axis.way && !i) keloFistWay[u] = axis.way; if (flat) keloFistWay[u] = 1; const dot = _igZ.dot(_igA) * keloFistWay[u]; if (!i && !axis.way && !flat && dot < (w < 0.3 ? 0 : -0.45)) keloFistWay[u] *= -1; if (keloFistWay[u] < 0 && !i) _igA.negate();   /* (a handle square to his fist: one way round, not to and fro; axis.way: the tool says which, his thumb up on a saw) */
         const turn = _igZ.angleTo(_igA) * w, max = Math.min(turn, KELO_WRIST_MAX + KELO_ROLL_MORE * Math.abs(_igS.crossVectors(_igZ, _igA).normalize().dot(_igT2.set(0, 1, 0).applyQuaternion(_igQ)))); _igD.setFromUnitVectors(_igZ, _igA); _igH.identity().slerp(_igD, turn > 1e-4 ? w * max / turn : 0);
         hand.quaternion.copy(_igQ).invert().multiply(_igH).multiply(_igQ);
         if (i === 3) break;   // (his hand last: turned for the arm as it is now)
@@ -901,13 +903,14 @@ function keloApplyReach(t, dt, ctx) {
           el.rotation.set(el.rotation.x + (Math.min(-0.08, elX) - el.rotation.x) * W, el.rotation.y * (1 - W), el.rotation.z * (1 - W));
         }
         let gk = mode === 'world' && worldTg ? (s < 0 ? keloGripNow.l : keloGripNow.r) : mode === 'handoff' && typeof keloHandoffFist === 'function' ? keloHandoffFist() : null, ga = gk !== null && mode === 'world' ? (s < 0 ? keloGripNow.al : keloGripNow.ar) : null, gw = W;
+        const gn = mode === 'world' && worldTg && !isBoth ? (s < 0 ? keloGripNow.nl : keloGripNow.nr) : null; if (gn) { if (gk === null) gk = 0.08; ga = gn; }
         // (no grip from the step: what his hand is at says it, js/kelo-grip.js)
         const own = gk === null && mode === 'world' && worldTg && !isBoth && typeof keloGrabFor === 'function' ? keloGrabFor(s < 0 ? 'L' : 'R', keloReach.fn, p, dt, W) : null;
         if (hand) hand.userData.palmShift = own && own.shift && own.w > 0.02 ? _igSh[s < 0 ? 0 : 1].copy(own.shift).multiplyScalar(own.w) : null;
         if (own) { gk = own.g; ga = own.axis; gw = W * own.w; if (own.shift) T.add(_igS.copy(own.shift).multiplyScalar(own.w).applyQuaternion(_igB.setFromRotationMatrix(_ikMb).invert())); }
         if (hand && gk !== null) hand.userData.grip = hand.userData.grip + (gk - hand.userData.grip) * gw;
         // subtle wrist alignment toward what his hands are doing
-        if (hand && ga && gw > 0.02) { keloFistRound(sh, el, hand, T, ga, gw); setKeloGrip(hand, hand.userData.grip); }
+        if (hand && ga && gw > 0.02) { keloFistRound(sh, el, hand, T, ga, gw, Boolean(gn)); setKeloGrip(hand, hand.userData.grip); }
         else if (hand) {
           if (gk !== null) setKeloGrip(hand, hand.userData.grip);
           if (isBoth || mode === 'handoff') {

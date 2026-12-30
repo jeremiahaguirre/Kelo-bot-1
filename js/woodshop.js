@@ -1131,7 +1131,8 @@ function woodGougePoseNow(gouge, late) {
       try { d.poseFn(); } catch (e) { console.warn(e); }
     }
 // Ease the tool from where it is to where fn puts it, over ms (his hands are on it the whole time)
-async function woodGougeMove(ctx, gouge, ms, place) {
+// (out: on the way that much further off him and up, for a long thing that turns over as it comes)
+async function woodGougeMove(ctx, gouge, ms, place, out = 0) {
       const p0 = gouge.position.clone(), q0 = gouge.quaternion.clone(), ran = keloClock();
       woodGougeFollow(gouge, () => {
         const k = Math.min(1, ran() / ms), e = k * k * (3 - 2 * k);
@@ -1139,6 +1140,7 @@ async function woodGougeMove(ctx, gouge, ms, place) {
         _wgT.copy(gouge.position); _wgQ2.copy(gouge.quaternion);
         gouge.position.lerpVectors(p0, _wgT, e);
         gouge.quaternion.slerpQuaternions(q0, _wgQ2, e);
+        if (out) { const a = keloGroup.rotation.y, w = out * Math.sin(Math.PI * e); gouge.position.x += Math.sin(a) * w; gouge.position.z += Math.cos(a) * w; gouge.position.y += w * 0.6; }
       });
       await ctx.animate(ms, () => woodGougePoseNow(gouge, true));
       woodGougeFollow(gouge, () => place(gouge));
@@ -1500,7 +1502,7 @@ async function woodBend(at, size, fn) {
       if (pose && o && o.isObject3D) {
         const b = new THREE.Box3().setFromObject(o), w = Math.max(b.max.x - b.min.x, b.max.z - b.min.z) / 2, k = indoorTrip.pos, c = at.isObject3D ? b.getCenter(new THREE.Vector3()) : at;
         const far = Math.hypot(Math.hypot(c.x - k.x, c.z - k.z), Math.min(w, 0.6)), more = Math.max(0, Math.min(0.32, (far - 0.8) * 1.2));
-        if (more > 0.02) { indoorTrip.pose = t => { pose(t); keloBody.rotation.x += more; }; await tripPause(300); }
+        if (more > 0.02) { indoorTrip.pose = t => { pose(t); keloBody.rotation.x += more; if (up.most) keloBody.rotation.x = Math.min(keloBody.rotation.x, up.most()); }; await tripPause(300); }
       }
       try { await fn(); await keloHandoffSettled(); } finally { if (up) await up(); }
     }
@@ -1683,7 +1685,10 @@ registerWorkshopMachine({
             await woodHandsWork(ctx, 'Wiping on the finish', 'Three thin coats, a light sand between them.', 'sand', 6000, shared.piece || ctx.model);
             machineSkill('spraybooth', 1);
             await woodPieceToPallet(ctx, shared, shared.piece);
-          } else await woodPieceUp(shared.piece, ctx);
+          } else {
+            // (from the table's front: at its end the clamps stand between him and it)
+            await ctx.walk(ctx.def.stand.x, ctx.def.stand.z); ctx.face(ctx.def.at.x, ctx.def.at.z); await woodTurnedRound(ctx); ctx.say('Taking the piece off the table'); await woodPieceUp(shared.piece, ctx);
+          }
           return true;
         } },
         ...(heavy ? [] : [

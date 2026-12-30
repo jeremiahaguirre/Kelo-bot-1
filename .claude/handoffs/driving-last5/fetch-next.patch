@@ -1,0 +1,48 @@
+--- js/lowloader.js	2026-12-30 16:48:16.924511597 +0000
++++ js/lowloader.js	2026-12-30 16:48:16.920795135 +0000
+@@ -865,14 +865,17 @@
+       };
+       let way = await articWayLooked(() => articWayJob(v, A, from, goal, route, room0()), far ? ARTIC_SEEK.ahead : undefined);
+       if (way.length) return way;
+-      // (into its pose only back and on, and that far off: first to near it, if it can turn in from there. Searched from here such a turn is not found)
++      // (into its pose only back and on, and that far off: first to near it, if it can turn in from there. Searched from here such a turn was not found: the excavator
++      // broken down at (100,-22) with LA was never fetched)
+       if (far && !(way.joined && !way.joined(from))) {
+         for (const near of ARTIC_NIGH.near) {
+           if (near > D - ARTIC_NIGH.least) break;
+-          const to = await articWayLooked(() => articWayJob(v, A, from, { x: goal.x, z: goal.z, near }, route, room0()), ARTIC_SEEK.back), e = to.dense && to.dense[to.dense.length - 1];
++          const nigh = shunt => articWayLooked(() => articWayJob(v, A, from, { x: goal.x, z: goal.z, near, shunt }, route, room0()), ARTIC_SEEK.back);
++          let to = await nigh(false); if (!to.length) to = await nigh(true);
++          const e = to.dense && to.dense[to.dense.length - 1];
+           if (!e || !Number.isFinite(e.ax)) continue;
+           const in_ = await articInSlices(articWayJob(v, A, e, { ...goal, shunt: true }, [goal], articRoom(v, e, [goal]), Object.assign(articBody(v, { ...e, straight: true }), { bx: e.ax, bz: e.az })), ARTIC_SEEK.back);
+-          if (in_.length) { if (typeof maintNote === 'function') maintNote('artic-nigh', { near, at: [Math.round(e.x), Math.round(e.z)], legs: in_.before ? 'turns' : 'ahead' }); return Object.assign(to, { gate: true }); }
++          if (in_.length) { if (typeof maintNote === 'function') maintNote('artic-nigh', { near, at: [Math.round(e.x), Math.round(e.z)], legs: in_.before ? 'turns' : 'ahead' }); return (await turnRound(to)) ? Object.assign(to, { gate: true }) : null; }
+         }
+         if (way.cut) { way = await articWayLooked(() => articWayJob(v, A, from, goal, route, room0())); if (way.length) return way; }
+       }
+@@ -1479,6 +1482,12 @@
+       }
+       return null;
+     }
++// Has the rig room on the whole line it loads machine v on, from the ramps' foot to its nose at the run-in's end (q: llCarryRun's plan)?
++function llRunOpen(ll, v, q) {
++      const room = articRoom(Object.assign({}, ll, { load: v.id }), { x: q.spot.x, z: q.spot.z, h: q.face + Math.PI / 2 }, [q.fwd]), to = (q.fwd.x - q.spot.x) * q.ffx + (q.fwd.z - q.spot.z) * q.ffz + LL_NOSE;
++      for (let k = llDeckRear(ll) * HV_U; k <= to; k += 1.2) if (!room(q.spot.x + q.ffx * k, q.spot.z + q.ffz * k)) return false;
++      return true;
++    }
+ async function llCarryRun(v, ll, K) {
+       const R = K.rec, to = K.to, plain = K.plain, m = vehicleMeshes[ll.id], cm = vehicleMeshes[v.id];
+       const loaded = ll.load === v.id;
+@@ -1508,7 +1517,10 @@
+         if (!K.side && typeof articRoute === 'function' && LL_ARTIC) {
+           const from = { x: ll.x, z: ll.z, h: (ll.rotY || 0) + Math.PI / 2 };
+           const ok = q => articRoute(ll, LL_ARTIC, from, { x: q.via.x, z: q.via.z, h: q.face + Math.PI / 2 }).length > 0;
+-          if (!ok(P)) { const Q = plan(!prefer); if (ok(Q)) P = Q; }
++          // (the side its run lies open on, first of all: broken down at (100,-22) the excavator was to be loaded with the rig's run through the Workshop, and was
++          // never fetched)
++          const Q = plan(!prefer), open = q => llRunOpen(ll, v, q);
++          if (open(P)) { if (!ok(P) && ok(Q) && open(Q)) P = Q; } else if (open(Q) || (!ok(P) && ok(Q))) P = Q;
+         }
+         const { back, face, ffx, ffz, spot, via, fwd } = P;
+         maintNote('lowloader-start', { id: v.id, ll: ll.id, spot: [+spot.x.toFixed(1), +spot.z.toFixed(1)], via: [+via.x.toFixed(1), +via.z.toFixed(1)], fwd: [+fwd.x.toFixed(1), +fwd.z.toFixed(1)], back });

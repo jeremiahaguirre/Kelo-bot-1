@@ -7,5 +7,7 @@ const S = { 's12:1 saw': c3['x3:bench boards'], 's12:2 weld': c4['x4:dump truck 
   's12:5 flowers': { run: 'arrangeFlowersIn("A glass vase")', day: 200 }, 's12:6 can': { run: '(garden(), waterPlants(pcTargets().slice(0, 4)))', day: 200 },
   's12:7 birdhouse': { run: c3['x3:bench boards'].run.replace(/picnic/g, 'birdhouse') },
   's12:8 easel': { run: c2['cb:1'].run.replace(/const L = \[.*?\]/, 'const L = ["An easel"]') } };
+// (EYE='0,3,1.8;1,2,2': the pictures from these places in turn, to find a good one)
 const E = { 1: [0.8, 1.7, 1.9], 2: [-1.3, 1.8, 1.75], 3: [0.6, 2.0, 2.1], 4: [1.2, 2.2, 1.5], 5: [0.7, 2.4, 1.6], 6: [0.9, 2.4, 1.7], 7: [0.8, 1.9, 2.2], 8: [0.8, 3, 1.8] };
 module.exports = {}; for (const k in S) module.exports[k] = eye(S[k], ...E[k[4]]);
+if (process.env.EYE) for (const k in S) module.exports[k].run = `(window.__eyeN = 0, ${eye(S[k], '0', 1, 1).run.replace('() => { const V', `() => { const q = ${JSON.stringify(process.env.EYE.split(';').map(e => e.split(',').map(Number)))}, e = q[window.__eyeN++ % q.length]; const V`).replace('rotation.y + 0', 'rotation.y + e[0]').replace(/\* 1,/g, '* e[1],').replace('p.y + 1,', 'p.y + e[2],').replace('* 1)', '* e[1])')})`;

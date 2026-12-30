@@ -27,6 +27,6 @@ test('at the belt he bends to the height his hands go to, and out to where the t
 test('a birdhouse on its post is made lying on the bench, over the same spot; a box stands', () => {
   const src = read('projects.js'), a = src.indexOf('const PROJECT_LIES'), f = src.slice(a, src.indexOf('// Where the forks go in under', a)), lay = new Function('THREE', f + '; return projectLayOnBench;')(THREE);
   const g = new THREE.Group(), post = new THREE.Mesh(new THREE.BoxGeometry(0.1, 2.4, 0.1)), house = new THREE.Mesh(new THREE.BoxGeometry(0.36, 0.4, 0.36)); post.position.y = 1.2; house.position.y = 2.6; g.add(post, house); g.position.set(5, 1.6, -3);
-  assert.equal(lay(g), true); const b = new THREE.Box3().setFromObject(g), c = b.getCenter(new THREE.Vector3()); assert.ok(Math.abs(b.min.y - 1.6) < 1e-6 && b.max.y < 2 && Math.abs(c.x - 5) < 1e-6 && Math.abs(c.z + 3) < 1e-6, JSON.stringify(b));
+  assert.equal(lay(g), true); const b = new THREE.Box3().setFromObject(g), c = b.getCenter(new THREE.Vector3()); assert.ok(Math.abs(b.min.y - 1.6) < 1e-6 && b.max.y < 2 && Math.abs(c.x - 5) < 0.02 /* (it leans a little: both ends on the bench) */ && Math.abs(c.z + 3) < 1e-6, JSON.stringify(b));
   const box = new THREE.Group(); box.add(new THREE.Mesh(new THREE.BoxGeometry(1, 1.5, 1))); assert.equal(lay(box), false);
 });

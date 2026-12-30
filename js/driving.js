@@ -1709,9 +1709,9 @@ function drvPassCorner(p, me) {
       return false;
     }
 // Each movement step: { rev, rateCap, creep, hold } for this vehicle, or null on foot / afloat / aloft
-const DRV_BESIDE = 1.2;
+const DRV_BESIDE = 1.2, DRV_BESIDE_BARE = 2;   // (nearer than 2 u no turn is planned: a pickup with its place 1.6 u beside it stood there for good. With a farm tool on, its own shunting sees to it)
 function drvBeside(p, me, noSpin = false) {   // (noSpin: a crawler with no room to turn to it)
-      return typeof currentPath !== 'undefined' && (noSpin || !me.tracked) && !me.artic && !manPoseGoal && !drvState.articFollow && !drvState.turnSpot && currentPath.length <= 1 && Math.hypot(state.targetPos.x - p.x, state.targetPos.z - p.z) < DRV_BESIDE;
+      return typeof currentPath !== 'undefined' && (noSpin || !me.tracked) && !me.artic && !manPoseGoal && !drvState.articFollow && !drvState.turnSpot && currentPath.length <= 1 && Math.hypot(state.targetPos.x - p.x, state.targetPos.z - p.z) < (typeof farmToolOn === 'function' && !farmToolOn(state.riding) ? DRV_BESIDE_BARE : DRV_BESIDE);
     }
 const DRV_SPIN_NEAR = 0.4;
 // Has it turned on this spot to the same place already, and came no nearer? Not again and again then

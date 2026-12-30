@@ -90,3 +90,7 @@ describe('the studio rooms: notice, scarf, roof (BUG-740)', () => {
   });
   it('a casting notice has a back', () => assert.match(cut(read('lastudio'), 'function laOfficeProps(oi, ow)'), /new THREE\.Mesh\(n\.geometry, paper\)/));
 });
+it('a headlamp light shines from before the nose of its car, not from inside it on its own front', () => {
+  const src = f => fs.readFileSync(path.join(__dirname, '..', 'js', f), 'utf8');
+  for (const [f, k] of [['latraffic.js', 'LA_CAR_SPOT'], ['lalife.js', 'LA_KUBER_SPOT']]) { const s = src(f); assert.ok(+new RegExp('const ' + k + ' = \\{[^}]*ahead: ([\\d.]+)').exec(s)[1] >= 0.2, f); assert.ok(s.includes('L / 2 + ' + k + '.ahead')); assert.doesNotMatch(s, /position\.set\(S?\.?L \/ 2 - 0\.1/); }
+});

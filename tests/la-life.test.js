@@ -420,7 +420,7 @@ describe('Kuber headlamps: a real light, not a cone', () => {
     const o = JSON.parse(r);
     assert.equal(o.made, true, 'the light is made dark with the town');
     assert.equal(o.onCar, true, 'it rides on the Kuber');
-    assert.ok(Math.abs(o.front - 3.5) < 1e-9, 'at the front of the car');
+    assert.ok(o.front > 3.6 && o.front < 4, 'just before the nose of the car, not inside it: ' + o.front);
     assert.ok(Math.abs(o.y - 1.2) < 1e-9, 'at headlamp height');
     assert.equal(o.day, 0, 'dark in daylight');
     assert.ok(o.fading > 0 && o.fading < 900, 'fades in, no pop');

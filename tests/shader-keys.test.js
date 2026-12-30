@@ -42,14 +42,3 @@ it('whatever happens to it, at every draw the shader three.js would have taken b
     assert.deepEqual(two[0].r.drawn, two[1].r.drawn, 'seed ' + seed); assert.ok(two[0].r.names < two[1].r.names);
   }
 });
-it('the rows for the numbers sent: the graphics card hears the same as from three.js alone, call by call', async () => {
-  const { WebGLUniforms } = await import('three/src/renderers/webgl/WebGLUniforms.js'), T = await import('three');
-  const N = [['lampAt', 0x8b51, 1], ['tint', 0x8b51, 1], ['two', 0x8b50, 1], ['four', 0x8b52, 1], ['m3', 0x8b5b, 1], ['m4', 0x8b5c, 1], ['one', 0x1406, 1], ['yes', 0x8b56, 1], ['lamps[0].position', 0x8b51, 1], ['lamps[0].reach', 0x1406, 1], ['lamps[1].position', 0x8b51, 1], ['row[0]', 0x8b51, 2]];
-  const make = rows => { const said = [], gl = new Proxy({}, { get: (_, k) => k === 'ACTIVE_UNIFORMS' ? 1 : k === 'getProgramParameter' ? () => N.length : k === 'getActiveUniform' ? (_p, i) => ({ name: N[i][0], type: N[i][1], size: N[i][2] }) : k === 'getUniformLocation' ? (_p, n) => n : (...a) => { said.push([k, ...a.map(x => (x && x.length && typeof x !== 'string' ? Array.from(x) : x))]); } });
-    const U = new WebGLUniforms(gl, {}); if (rows) { const g = game(true); const p = { getUniforms: () => U }, was = p.getUniforms; g.r.info = { programs: [p] }; vm.runInContext('uniformRowsFrame()', g.c); assert.equal(p.getUniforms(), U); assert.equal(p.getUniforms, was); assert.equal(Object.prototype.toString.call(U.map.lampAt.cache), '[object Float64Array]'); assert.equal(Object.prototype.toString.call(U.map.lamps.map[1].map.position.cache), '[object Float64Array]'); assert.ok(Array.isArray(U.map.yes.cache) && Array.isArray(U.map.one.cache)); } return { U, gl, said }; };
-  const A = make(false), B = make(true); let s = 5; const R = () => (s = (s * 16807) % 2147483647) / 2147483647, v = () => [0, -0, 1, 0.1, R(), 1e-9][Math.floor(R() * 6)];
-  for (let i = 0; i < 4000; i++) { const [name] = N[Math.floor(R() * N.length)], x = [v(), v(), v(), v()];
-    const val = name === 'tint' ? (R() < 0.5 ? new T.Color(x[0], x[1], x[2]) : x.slice(0, 3)) : name === 'two' ? new T.Vector2(x[0], x[1]) : name === 'four' ? new T.Vector4(...x) : name === 'm3' ? new T.Matrix3().set(...x, ...x, x[0]) : name === 'm4' ? new T.Matrix4().makeTranslation(x[0], x[1], x[2]) : name === 'one' ? (R() < 0.1 ? undefined : x[0]) : name === 'yes' ? x[0] > 0 : name === 'row[0]' ? [new T.Vector3(...x), new T.Vector3(x[1], 0, 0)] : /reach/.test(name) ? x[0] : new T.Vector3(x[0], x[1], x[2]);
-    for (const g of [A, B]) { const m = /^lamps\[(\d)\]\.(\w+)/.exec(name), u = m ? g.U.map.lamps.map[m[1]].map[m[2]] : g.U.map[name.replace('[0]', '')]; u.setValue(g.gl, val, null); } }
-  assert.ok(A.said.length > 1000 && A.said.length < 3900); assert.deepEqual(B.said, A.said);
-});

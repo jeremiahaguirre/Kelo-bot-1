@@ -926,7 +926,7 @@ function fcamToolSide(dt = 0) {
 // its walk behind him once he has gone off a few steps. It is looked for while the vehicle still rolls out, so it is known before the door opens. The place it has
 // already is as good as any if he is seen from there; and the player's own hand on the view ends it.
 const FCAM_CAB = { pitch: [0.3, 0.62, 0.88, 0.95], dist: [6.4, 8.6, 5, 11], turns: 16, look: 10, off: 2.6, stay: 5, top: 20, pull: 80, good: 0.5, steep: 0.93, round: 5, lost: 14, roll: 3 };
-const fcamCab = { on: false, id: null, dir: '', todo: null, at: 0, low: -Infinity, outX: 0, outZ: 0, best: null, cost: Infinity, spot: null, way: [], v: 0, seen: [], own: [], box: null, x: 0, z: 0, t: 0, since: 0, stillT: 0, wasX: 0, wasZ: 0, done: '' };
+const fcamCab = { on: false, id: null, dir: '', todo: null, at: 0, low: -Infinity, outX: 0, outZ: 0, best: null, cost: Infinity, spot: null, way: [], v: 0, seen: [], own: [], box: null, wait: false, hunt: null, x: 0, z: 0, t: 0, since: 0, stillT: 0, wasX: 0, wasZ: 0, done: '' };
 const fcamCabD = { x: 0, y: 0, z: 0 }, fcamCabP = { x: 0, y: 0, z: 0 };
 // The first solid thing that way, the vehicle he climbs out of too
 function fcamCabCast(o, d, near, far, own = fcamCab.own) {
@@ -956,7 +956,7 @@ function fcamCabCost(P, most) {
   c += n * 0.3 + Math.max(0, n - 2) * 0.25; if (c >= most || !exploreArmLensClear(fcamCabCast, P.x, P.y, P.z)) return Infinity;
   return c;
 }
-// A free way for the lens to there: straight, round him by either side, or up and over what stands between; null: none, then it is a cut.
+// A free way for the lens to there: straight, round him by either side, or up and over what stands between; null: none, then one is hunted for (fcamCabHunt).
 // (up and over led above his head, and the picture was the top of it: the first way that never looks down on him steeper than FCAM_CAB.steep, else the least steep one)
 function fcamCabWay(P) {
   const L = fcamView.p, k = keloGroup.position, H = { x: k.x, y: k.y + 1.2, z: k.z }, clear = w => { let a = L; for (const b of w) { if (!fcamClear(fcamCabCast, a, b)) return false; a = b; } return true; };
@@ -970,6 +970,31 @@ function fcamCabWay(P) {
   for (const up of [2, 4, 7]) { const y = Math.max(L.y, P.y) + up, b = { x: P.x, y, z: P.z }, m = { x: (L.x + P.x) / 2, y, z: (L.z + P.z) / 2 }; for (const w of [[m, P], [b, P], [{ x: L.x, y, z: L.z }, P]]) if (look(w)) return best; }
   return best;
 }
+// None of these is free: he has let the excavator down in the north hall, and the lens, high up behind it on the drive, was outside above the door. It CUT to its place
+// in there, 17 u in one frame. So a way is hunted for from point to point: along the way he drove in by (his own trail, by the door), round him on three circles low and
+// high, and down from where it is. The shortest that is free, a few looks a frame (yield), the lens waiting where it is. None at all: it stays there, and what
+// stands before him fades as beside any vehicle
+const FCAM_HUNT = { step: 9, most: 900, frame: 45 };
+function* fcamCabHunt(P) {
+  const L = { ...fcamView.p }, k = keloGroup.position, H = { x: k.x, y: k.y + 1.2, z: k.z }, N = [{ ...P }], dist = (a, b) => Math.hypot(a.x - b.x, a.y - b.y, a.z - b.z), add = (x, y, z) => N.push({ x, y: Math.max(y, fcamCab.low, exploreSolidGroundAt(x, z) + 0.85), z });
+  const t = fcamView.trail || []; for (let i = t.length - 1; i >= 0; i -= 3) for (const up of [1.2, 2.6]) add(t[i].x, t[i].y + up, t[i].z);
+  for (const rad of [3.5, 6, 9.5]) for (let i = 0; i < 12; i++) for (const y of new Set([H.y + 1.6, Math.max(P.y, H.y + 3.6)])) add(H.x + Math.sin(i * Math.PI / 6) * rad, y, H.z + Math.cos(i * Math.PI / 6) * rad);
+  for (const y of [H.y + 1.6, H.y + 3.6]) for (const [x, z] of [[L.x, L.z], [(L.x + H.x) / 2, (L.z + H.z) / 2], [P.x, P.z]]) add(x, y, z);
+  // (the cheapest next step first, and a step is only looked at when its turn has come: most never are)
+  const dear = N.map(n => 6 * Math.max(0, Math.atan2(n.y - H.y, Math.hypot(n.x - H.x, n.z - H.z)) - FCAM_CAB.steep)), done = new Set(), open = [];
+  const from = (a, g, before) => { for (let i = 0; i < N.length; i++) { if (done.has(i)) continue; const d = dist(a, N[i]); if (d > FCAM_HUNT.step && i) continue; open.push({ i, a, g: g + d + dear[i], f: g + d + dear[i] + dist(N[i], P), before }); } };
+  from(L, 0, null);
+  for (let n = 1; open.length && n <= FCAM_HUNT.most; n++) {
+    if (n % FCAM_HUNT.frame === 0) yield null;
+    let b = 0; for (let i = 1; i < open.length; i++) if (open[i].f < open[b].f) b = i;
+    const e = open[b]; open[b] = open[open.length - 1]; open.pop(); if (done.has(e.i)) { n--; continue; }
+    if (!fcamClear(fcamCabCast, e.a, N[e.i])) continue;
+    done.add(e.i);
+    if (e.i === 0) { const all = []; for (let q = e; q; q = q.before) all.unshift(N[q.i]); const way = []; for (let a = L, i = 0; i < all.length;) { let j = all.length - 1; while (j > i && !(fcamClear(fcamCabCast, a, all[j]) && fcamCabSteep(a, [all[j]], H) <= FCAM_CAB.steep)) j--; way.push(all[j]); a = all[j]; i = j + 1; } return way; }
+    from(N[e.i], e.g, e);
+  }
+  return [];
+}
 // How steeply it looks down on him at the worst along that way (rad), not counting where it starts
 function fcamCabSteep(L, way, H) {
   let a = L, s = 0; for (const b of way) { for (let t = 0.08; t < 1.01; t += 0.04) s = Math.max(s, Math.atan2(a.y + (b.y - a.y) * t - H.y, Math.hypot(a.x + (b.x - a.x) * t - H.x, a.z + (b.z - a.z) * t - H.z))); a = b; }
@@ -978,7 +1003,7 @@ function fcamCabSteep(L, way, H) {
 // v, where he sits and where he stands (or will): what has to be seen, and the places to be looked at, the likeliest first
 function fcamCabAsk(v, seat, door, dir) {
   const C = fcamCab, k = keloGroup.position, V = fcamView, top = vehicleMeshes[v.id], g = Math.max(exploreGroundAt(door.x, door.z), typeof wheelFloorAt === 'function' ? wheelFloorAt(door.x, door.z) : -1e9), sy = Math.max(g, k.y), at = (x, y, z) => ({ x, y, z });
-  C.id = v.id; C.dir = dir; C.best = null; C.cost = Infinity; C.at = 0; C.x = door.x; C.z = door.z;
+  C.id = v.id; C.dir = dir; C.hunt = null; C.best = null; C.cost = Infinity; C.at = 0; C.x = door.x; C.z = door.z;
   C.box = fcamRoomAt(at(door.x, g + 1, door.z));
   // (his way: where he stands, each step, the seat: js/kelo-cab.js knows them; else straight from the one to the other)
   const cab = top && typeof keloCabOf === 'function' ? keloCabOf(top) : null, sat = cab ? cab.wrap.localToWorld(keloCabSeatRoot(cab, new THREE.Vector3())) : { x: seat.x, y: dir === 'out' ? sy : g + 0.6, z: seat.z };
@@ -1040,9 +1065,10 @@ function fcamCabStep(dt) {
     else if (!climbs && (C.dir === 'in' || C.since > FCAM_CAB.stay || Math.hypot(k.x - C.x, k.z - C.z) > FCAM_CAB.off)) fcamCabEnd();
   }
   fcamCabLook();
-  if (C.on && !C.spot && C.best && (!C.todo || C.cost < FCAM_CAB.good)) { C.spot = C.best; C.way = fcamCabWay(C.spot); }
+  if (C.on && !C.spot && C.best && !C.hunt && (!C.todo || C.cost < FCAM_CAB.good)) { const w = fcamCabWay(C.best); if (w) { C.spot = C.best; C.way = w; } else { C.hunt = fcamCabHunt(C.best); C.todo = null; } }
+  else if (C.on && C.hunt) { const h = C.hunt.next(); if (h.done) { C.hunt = null; C.way = h.value; C.spot = h.value.length ? C.best : { ...V.p }; } }
   // (still looking: it stands where it is. The ride's view had it meanwhile and drew it behind the grain truck, for a second)
-  C.wait = C.on && !C.spot && Boolean(C.todo); if (C.wait) { C.way = []; C.v = 0; }
+  C.wait = C.on && !C.spot && Boolean(C.todo || C.hunt); if (C.wait) { C.way = []; C.v = 0; }
   return C.on && (Boolean(C.spot) || C.wait);
 }
 // Is it in one of its own parking places?
@@ -1053,11 +1079,10 @@ function fcamCabHome(v, k) {
   return C.home;
 }
 // (he drives off: the ride's view fetches the lens softly, as at the start of a ride. He had sat there a while by then, and it came at three times its speed, 23 u a second)
-function fcamCabEnd() { const C = fcamCab; if (C.on && state.riding) fcamView.rideT = 0; C.on = false; C.wait = false; C.shut = []; C.climb = null; C.spot = null; C.todo = null; C.id = null; C.own = []; }
+function fcamCabEnd() { const C = fcamCab; if (C.on && state.riding) fcamView.rideT = 0; C.on = false; C.wait = false; C.shut = []; C.climb = null; C.spot = null; C.todo = null; C.hunt = null; C.id = null; C.own = []; }
 // The lens on its way there, begun and ended softly; then it stands
 function fcamCabLens(V, S, dt) {
   const C = fcamCab, P = V.p; let left = dt;
-  if (!C.way) { P.x = C.spot.x; P.y = C.spot.y; P.z = C.spot.z; C.way = []; V.cuts++; }
   let rest = 0, a = P; for (const w of C.way) { rest += Math.hypot(w.x - a.x, w.y - a.y, w.z - a.z); a = w; }
   C.v = Math.min(C.v + FCAM_CAB.pull * dt, FCAM_CAB.top, Math.sqrt(2 * FCAM_CAB.pull * 0.5 * rest) + 0.05);
   for (let go = C.v * left; C.way.length && go > 0;) { const w = C.way[0], L = Math.hypot(w.x - P.x, w.y - P.y, w.z - P.z), m = L > 1e-6 ? Math.min(1, go / L) : 1; P.x += (w.x - P.x) * m; P.y += (w.y - P.y) * m; P.z += (w.z - P.z) * m; go -= L; if (m >= 1) C.way.shift(); else break; }

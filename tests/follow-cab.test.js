@@ -80,3 +80,13 @@ test('in and out again without having driven: the place to get out by is looked 
 test('shut on both sides, but the lens itself squeezed in close behind him: it does not wait', () => {
   const at = x => { const b = box(1, 5, 5, x, 2.5, 0); b.userData.veh = true; return b; }, w = world([at(4), at(-4)], { x: 0, y: 3, z: 1.2 }); w.truck.position.set(0, 0, -200); w.scene.updateMatrixWorld(true); w.view.s = { x: 0, y: 1.6, z: 0 }; w.ctx.look(); w.ctx.exploreCam.cur.dist = 6; w.view.reach = 1.2; w.ctx.T += 200; assert.notEqual(w.ctx.R.way(w.view, 3, 0.2), 0);
 });
+// (the north hall: the excavator let down in there, the lens still outside above the door. It cut to its place, 17 u in a frame)
+const hall = () => [box(30, 0.4, 20, 3, 7.4, 0), box(30, 7.4, 0.4, 3, 3.7, 9), box(30, 7.4, 0.4, 3, 3.7, -9), box(0.4, 7.4, 18, 18, 3.7, 0), box(0.4, 2.6, 6, -12, 6.1, 0), box(0.4, 7.4, 6.2, -12, 3.7, 6.1), box(0.4, 7.4, 6.2, -12, 3.7, -6.1)];
+test('he gets out in a hall, the lens outside above its door: in by the door as he came, never a cut', () => {
+  const w = world(hall(), { x: -22, y: 9, z: 0 }); w.view.trail = []; for (let x = -30; x < 0; x += 0.75) w.view.trail.push({ x, y: 1.6, z: 0 }); let r = climbOut(w); assert.equal(w.view.cuts, 0);
+  assert.ok(r.far < 1.5, 'furthest step ' + r.far); assert.ok(w.view.p.x > -11.5 && w.view.p.y < 7.2, 'inside with him: ' + JSON.stringify(w.view.p)); assert.ok(!hidden(w, DOOR), JSON.stringify(w.view.p)); assert.ok(r.there !== null && r.there < 2.6, 'there after ' + r.there);
+});
+test('no way in at all: the lens stays where it is, it does not cut', () => {
+  const things = hall(); things.push(box(0.4, 5, 6.4, -12, 2.4, 0)); const w = world(things, { x: -22, y: 9, z: 0 }), p = { ...w.view.p }; w.view.trail = []; climbOut(w); assert.equal(w.view.cuts, 0);
+  assert.ok(Math.hypot(w.view.p.x - p.x, w.view.p.y - p.y, w.view.p.z - p.z) < 25 && (w.view.p.x < -12 || w.view.p.y > 7.4), 'still outside: ' + JSON.stringify(w.view.p)); assert.ok(w.ctx.R.C.spot, 'it has settled');
+});

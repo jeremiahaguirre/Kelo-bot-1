@@ -1,3 +1,37 @@
+# Smooth play #4 (2026-12-30), branch fix/smooth-play3 = fix/smooth-play2 36db7ff + trial/update4c c97b97c (tested cd44b5b). For update 4, NOT live. No PR, no AI lines
+TESTED SHA c6e1d1d (after it only notes): affected tests 636 of 636 files (base cd44b5b), syntax, build:site, build:web, smoke 174 models, 0 page errors, 0 local 4xx; two of live's saves (plain, farm whole) nothing lost, 0 page errors. NOT run: live's other four saves, full npm test.
+**NOT READY by the brief: its point 2 (the 21-minute tables) is not made.**
+
+## Two things that change how the numbers are read
+1. 40 of the 61 frames over 30 ms of an LA round with the train are behind the tunnel's black, nobody sees them. surfaceFitMesh and laPierStructures are ONLY there: left alone, spreading them makes the black longer. scripts/hitches.cjs now counts "seen, not behind the tunnel's black" apart, over 50 and 100 too.
+2. scripts/perf-same.cjs says the MEDIAN first ("B against A"): it hid that some frames cost 40 to 50 ms for 14. Read the mean too. SETTLE=2000: the first ten seconds of a prepared farm are warm-up (vehicle map 0.6 ms a frame, later 0.05 to 0.09 in live and ours alike).
+
+## Cured (each measured once unless said)
+a. js/agent.js: his save's text (140 kB) was kept from save to save to compare it; now only its sum. 17.9 MB of 105 MB late garbage in 195 s of town play -> gone from the list. Big garbage stops (35 to 73 ms) come when about 80 MB of such late garbage is there; small ones are 1.4 ms on average. That the big ones became FEWER is not shown: the total did not fall measurably (107 against 105 MB, live things are in it).
+b. js/latrain.js, js/latrip.js: the LA train built a few ms a frame: 50 -> 19 ms in its worst frame. js/lacity.js: his way in LA in smaller pieces (not measured apart). js/items3d.js, js/surfaces.js, js/storehouse.js: a shelf model over frames, its box stands till it is whole; one piece of clothing still 22 ms.
+c. js/scatter.js: grass remembers its spots: farm 6.3 -> 2.5 ms a patch, Balanced 3.9 -> 1.8, town 2.0 -> 1.5. Tuft for tuft the same, summer, 146,824 tufts (scripts/grass-same.cjs).
+d. js/chunks.js chunkTrim: a thing of a joined chunk that moves or is hidden leaves alone; before the whole chunk fell apart for 4 s and more (live: packing shed and milk house every 13 s, 3000 draws for 400, 45 ms for 14). Triangle for triangle the same (tests/chunk-trim.test.js, 1200 random changes). NOT compared as pictures in the browser, how much it wins in play NOT measured.
+e. MY PREDECESSOR'S CHANGE WAS A STEP BACK: "joining waits for a frame with room" (fix/smooth-play2, frameFull) kept the town, seen from the farm for a second at a time, from ever being joined (723 single things of one chunk, 193 in the trial). Now only in the first 45 s (js/scene.js frameJoinWaits): joined again, as in the trial. WHOEVER HAS JOINED fix/smooth-play2 ALREADY HAS THIS FAULT till this branch comes in.
+Tried and out again: three.js's own number lists as rows of numbers (1 ms a frame dearer on the farm); hens left out of the vehicle map's new round (no gain).
+
+## Farm against live (point 3, and Update 4 proof #1's letter)
+High, before d and e: +0.4, +4.4, +0.7, +2.2 % (median), against the trial about -1.0 %. Settled, before d and e: median 3 to 5 % FASTER, mean about 6 % SLOWER at High, Low and Balanced (12 runs, two of them wild): e was the reason found. AFTER d and e NOT measured: do this first.
+Vehicle map, animals, hens: looked at, little to take (they already skip what is far or out of the picture). The follow camera +0.25 ms is Camera #16's.
+
+## The freeze on loading (website): where it stands
+NOT looked at by itself in this round: no loading was measured from the click to the first picture. Known from #3: seen after 7.1 to 7.4 s, live, trial and ours alike. In the first 3 s after the start of the checks the worst seen frames were the house mirror's first drawing (98 to 130 ms, half of it shader links of the software driver here) and exploreArm (up to 66 ms, first time at a new place). Neither is cured.
+
+## Next, in order
+1. Builds: live = origin/main, trial = cd44b5b, ours = this branch, each `npm run build:site` in a worktree of its own (link node_modules).
+2. Farm once more: `SETTLE=2000 node scripts/perf-same.cjs <live> <ours> high|fast|balanced play_farm 600 1`, and the other way round, twice each. Read median AND mean.
+3. The tables: `bash .claude/handoffs/smooth-play/tab.sh 1 <live> <trial> <ours> <out>`, then 2. Never begun to any result.
+4. A picture of the farm yard before and after a thing leaves its chunk (d), High and Low; live's other four saves (scripts/live-old-save.cjs: IN_LA=1, NO_LA=1, FARM=half, QUARRY=1; the saving code changed).
+5. Balanced: town, LA street, Workshop. LA's street picture after arriving (point 4). BUG-677 on the ride home and the Ferris wheel (point 5). None begun.
+For Driving: a hen that lies down or gets up makes her tile of the vehicle map anew (js/vehiclesolid.js), though vsLivingNear looks at hens live.
+## Tools
+hitches.cjs --gc 1 (big garbage stops and what they are made of), --waste 1 (whose things outlive the small ones); garbage.cjs ... old; gc-pauses.cjs; grass-same.cjs; perf-same.cjs WHO=name,name with PROF=1 (from where, and all frame hooks A against B). `SEE="$(cat .claude/handoffs/smooth-play/dear-frames.js)" SETTLE=1200 node scripts/perf-same.cjs A B high play_farm 600 1`: which chunks are drawn singly in the dear frames; chunk-breaks.js: what breaks a chunk; slow.cjs <hitches json>: every slow frame.
+
+# Below: Smooth play #3, older
 # Smooth play #3 (2026-12-30), branch fix/smooth-play2 from trial/update4c f4a9931. For update 4, NOT live. READY 2026-12-30: code c281931 (after it only tools and notes). No PR, no AI lines
 ## Tools (each says at its top how it is used)
 minute-load.cjs (all processes and threads minute by minute, website or Windows app), garbage.cjs (who makes the garbage), key-turns.cjs (which materials three.js looks a shader up for again and again), keys-same.cjs (js/shaderkeys.js on and off, pixel by pixel), update-lag.cjs (how long the app cannot answer while it copies an update), horizon-lines.cjs (BUG-677).

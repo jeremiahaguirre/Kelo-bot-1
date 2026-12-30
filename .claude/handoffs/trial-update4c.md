@@ -1,4 +1,4 @@
-# Update 4 join #13 (2026-12-30), branch trial/update4c. No PR, no AI lines
+# Update 4 join #13 (2026-12-30), branch trial/update4c. No PR, no AI lines. HANDED OVER to #14 (context full), nothing of mine is running
 TESTED SHA e2ec3da (after it only notes). Live = main f1bd9b19d, game code 3d6f65ad1.
 ## Joined, each a merge of its own
 fix/smooth-play 15164b200 (a7a4090); fix/camera-out 0aa15683a (9398223), fix/hands-mind5 33c9c6a0b (9a5e129), fix/la-days 949307299 (824ed4e), scripts 496a6366b (7c4eeeb), fix/daily-life b82b44572 (5d8a4a8); fix/camera-out 875ef4650 (66e0cba).
@@ -16,8 +16,18 @@ Checker still 917c48a7ba, and it HAS c303b810d in it (the combine's spout as it 
 - 66e0cba (rounds.sh): baler true on seeds 7, 11, 23 (home 139, 139, 198 s); bigtractor, plough, spreader, cart, mower, square baler, bale wagon true. The baler belongs to the plays after every join.
 - 3d84f17 (last.sh): bale wagon and baler true, no script error; his seat by the lake looked at: he sits on the sand, his hand reaches it.
 - e2ec3da: ten parcels true, 312 s, nothing left lying, nothing out of the air; three parcels as before.
-## Next
-The branches the coordinator names READY (fix/driving-last, fix/camera-out2, fix/hands-mind6), each a merge of its own, round.sh, then the plays: baler, lane, a farm round. Then npm test in full.
+## Next, for join #14 (a READY branch the coordinator names goes before all of it: fix/driving-last, hands-mind6, camera-out2, smooth-play2, la-days' second part)
+Set up: as "Set up" under join #12 below (live to SCRATCH/b/live, tools to SCRATCH/t4, the .sh here into SCRATCH itself, SCRATCH put right in all of them), build e2ec3da to SCRATCH/b/<name>.
+1. On e2ec3da once more, NOT begun: plays.sh <build> <out> (lane, west.json, KX308, farm rounds, six pockets; about 2 h, results in <out>/results.json as they come) and faw10.sh (20 min; it has to stand in a tree whose _site is that build). Daily life and the camera came after the first time. Compare with "Played" above.
+2. Where the tractor rounds' extra seconds go: answered, below. Nothing to cure seen.
+3. smooth-play's four timing scripts with scripts/clock-honest.cjs (hitches, set-off, grass-late, same-ways): NOT run; do they start and end, one short run each.
+4. After every join: round.sh <last tested sha> <name>, then the baler round (rounds.sh). npm test in full when the last branch is in.
+## The tractor rounds that take longer than live (traces of rounds.sh, 66e0cba; live's counts)
+| round | out, live / ours | home, live / ours | of ours: putting the tool back |
+|---|---|---|---|
+| plough | 296 / 291 s | 138 / 235 s | 78 s, 166 m, to (443.8,-161.2), and from there back to its bay |
+| spreader | 221 / 241 s | 125 / 149 s | 34 s, 44 m |
+Live leaves the tool on and parks with it. Ours takes it to its own place first (whole-roads2), then parks alone: that is the most of the difference on the way home, meant so, no standing about (he stands 4 to 5 s of the whole way home, at the gate). The spreader's 20 s on the way out were NOT looked into: live's traces were never taken, only its totals. Cart and baler not split up.
 ## BUG-712, the round baler not brought home: cured (6fdd949)
 Came with whole-roads2 (baler.sh on 4a44fc980 true, on 642befd6c false): js/farmland.js farmYardLeg took every tool to its own place before the tractor's bay. From the gate the planner (js/farmshunt.js farmToolRouteBy, (341.4,-22) to (364.1,-139.6)) finds none, 32000 looks, held in a dead end at (334,-134); the valley's driving goes on without a plan and now and then wedges at (369,-33). Now a big tractor puts its tool back first only where a way is found (farmToolHomeWay), else into its bay with it on; the small one always (hay wagon). bdbg.js logs every drive of the putting back. The planner's own weakness is OPEN (Driving).
 ## The packing shed: cured (2972cd7)

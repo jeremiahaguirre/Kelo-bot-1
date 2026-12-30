@@ -1,3 +1,11 @@
+# Update 4 join #14 (2026-12-30), branch trial/update4c. No PR, no AI lines
+TESTED SHA 989e97b. Live = main d25438f, game code 3d6f65ad1.
+## Joined
+fix/driving-last b05f916fd (989e97b, no conflict; the frozen checker unchanged). 287 of 287 affected files (base e2ec3da), both builds, smoke 0, live's six saves nothing lost, 0 page errors, 11 of 11 machines clear. Its plays: running.
+## Played on e2ec3da
+find-a-way's ten as on a7a4090, let out 0, 0 page errors (LA street 63 s for 46, shop 116 for 109: both end as he leaves the place now, before while he was in it). KX308, west grader, wrecker, low-loader true. Lane, farm rounds, pockets: not to the end, played on the join instead.
+Trap: `setsid x &` in a script gives a new pid; stop a chain by the pid ps shows, not by $!.
+
 # Update 4 join #13 (2026-12-30), branch trial/update4c. No PR, no AI lines. HANDED OVER to #14 (context full), nothing of mine is running
 TESTED SHA e2ec3da (after it only notes). Live = main f1bd9b19d, game code 3d6f65ad1.
 ## Joined, each a merge of its own

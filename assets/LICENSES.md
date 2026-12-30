@@ -89,6 +89,7 @@ the game gives them its own drawn finishes when they load (js/buildingmodels.js)
 | `models/la-stands/picnic-table.glb` | A timber picnic table, 6 ft (tools/blender/buildings/la_tables.py) | CC0 1.0 (original work) |
 | `models/la-motors/building.glb` | Pacific Motors, LA's vehicle dealer: building and rooms (tools/blender/la-motors/building.py) | CC0 1.0 (original work) |
 | `models/la-motors/site.glb` | Its lot: fence, gates, wash bay, kerbs, lines, lamps, shrub (tools/blender/la-motors/site.py) | CC0 1.0 (original work) |
+| `models/la-motors/show-*.glb`, `lot-a.glb`, `lot-b.glb` | Its cars: four in the showroom, six kinds on the lot (tools/blender/la-motors/cars.py) | CC0 1.0 (original work) |
 | `models/la-stands/cafe-table.glb` | A round cafe table (tools/blender/buildings/la_tables.py) | CC0 1.0 (original work) |
 | `models/buildings/cafe.glb` | Bean & Byte Cafe | CC0 1.0 (original work) |
 | `models/buildings/netnode.glb` | NetNode Cyber Cafe | CC0 1.0 (original work) |

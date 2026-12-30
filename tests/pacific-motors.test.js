@@ -271,9 +271,9 @@ describe('Pacific Motors after C-101 and A-102 (BUG-723)', () => {
     assert.deepEqual(bad, []);
   });
   it('leaves him ways of 90 cm: in, to the desk, the bike, the pickup, the lounge, the coffee, the basin', () => {
-    const ctx = setupMotorsContext(), info = JSON.parse(runInCtx(ctx, `JSON.stringify({ s: W.shops.motors, show: LA_MOTORS.show, U: LA_U, car: LA_CAR_SPECS }, (k, v) => (k === 'g' || k === 'frame' || k === 'sunAt' ? undefined : v))`)), s = info.s, m = q => [q.x / info.U, q.z / info.U], D = PLAN.door[0] / 2 + PLAN.door[1] / 2;
+    const ctx = setupMotorsContext(), info = JSON.parse(runInCtx(ctx, `JSON.stringify({ s: W.shops.motors, show: LA_MOTORS.show, U: LA_U, car: LA_MOTORS_CARS }, (k, v) => (k === 'g' || k === 'frame' || k === 'sunAt' ? undefined : v))`)), s = info.s, m = q => [q.x / info.U, q.z / info.U], D = PLAN.door[0] / 2 + PLAN.door[1] / 2;
     const solid = B.Shell.concat(B.Rooms).filter(t => Math.max(...t.map(p => p[1])) > 0.16 && Math.min(...t.map(p => p[1])) < 1.75);
-    for (const [x, z, r, , pickup] of info.show) { const c = info.car[pickup ? 'pickup' : 'sedan'], l = c.L / 2 / info.U, w = c.W / 2 / info.U, q = [[l, w], [l, -w], [-l, -w], [-l, w]].map(([a, b]) => [x + a * Math.cos(r) + b * Math.sin(r), 0.5, z - a * Math.sin(r) + b * Math.cos(r)]); solid.push([q[0], q[1], q[2]], [q[0], q[2], q[3]]); }
+    for (const [x, z, r, , kind] of info.show) { const c = info.car[kind], l = c.l, w = c.w, q = [[l, w], [l, -w], [-l, -w], [-l, w]].map(([a, b]) => [x + a * Math.cos(r) + b * Math.sin(r), 0.5, z - a * Math.sin(r) + b * Math.cos(r)]); solid.push([q[0], q[1], q[2]], [q[0], q[2], q[3]]); }
     const W = { entry: [m(s.door), m(s.entryIn)], counter: [m(s.entryIn), ...s.counter.via.map(m), m(s.counter)], bikes: [m(s.entryIn), ...s.browse[0].via.map(m), m(s.browse[0])], pickup: [m(s.entryIn), ...s.browse[1].via.map(m), m(s.browse[1])], lounge: [[D, 3.2], [D, 5.55], [23.3, 5.55], [23.8, 5.55]], restroom: [[D, 5.55], [D, 8.35], [23.25, 8.45]] };
     const thin = []; for (const k in W) for (let i = 1; i < W[k].length; i++) { let d = 1e9, at; for (const t of solid) { const q = lineToTri(W[k][i - 1], W[k][i], t); if (q < d) { d = q; at = t[0]; } } if (d < 0.44) thin.push(`${k} ${i}: ${d.toFixed(2)} m to ${at.map(v => v.toFixed(2))}`); }
     assert.deepEqual(thin, []);
@@ -286,8 +286,14 @@ describe('Pacific Motors after C-101 and A-102 (BUG-723)', () => {
     })()`);
     assert.ok(res.off && res.back && res.on > 0 && res.camOut < 0); assert.ok(res.x > PLAN.walls.west && res.x < PLAN.walls.off && res.z > PLAN.walls.front && res.z < PLAN.walls.mid);
   });
+  it('has cars of the size the game reckons with, six kinds on the lot and four different ones indoors', () => {
+    const { read } = require('./machine-attach.js'), J = JSON.parse(runInCtx(setupMotorsContext(), `JSON.stringify({ cars: LA_MOTORS_CARS, show: LA_MOTORS.show, kinds: LA_LOT_KINDS, mix: LA_LOT_MIX })`));
+    assert.equal(new Set(J.show.map(q => q[4])).size, 4); assert.deepEqual([...new Set(J.mix)].sort(), Object.keys(J.cars).sort());
+    const size = (file, want) => { const g = read(path.join(__dirname, '../assets/models/la-motors', file)), lo = [9, 9, 9], hi = [-9, -9, -9]; g.updateMatrixWorld(true); g.traverse(n => { if (!want.test(n.name)) return; n.traverse(o => { const e = o.matrixWorld.elements; (o.prims || []).forEach(({ P }) => { for (let k = 0; k < P.length; k += 3) for (let i = 0; i < 3; i++) { const x = e[i] * P[k] + e[4 + i] * P[k + 1] + e[8 + i] * P[k + 2] + e[12 + i]; lo[i] = Math.min(lo[i], x); hi[i] = Math.max(hi[i], x); } }); }); }); return { lo, hi }; };
+    for (const [k, c] of Object.entries(J.cars)) { const b = size(J.kinds[k], new RegExp('_' + k + '$')); near(b.hi[0] - b.lo[0], c.l * 2, 0.09, k + ' length'); near(b.hi[1], c.roof, 0.075, k + ' height'); near(b.lo[1], 0, 0.004, k + ' stands on its tyres'); }
+  });
   it('stands its cars on their pads and lifts', () => {
-    const res = runInCtx(setupMotorsContext(), `(() => { const g = W.shops.motors.g, F = LA_CURB + 0.06, y = n => g.children.find(c => c.name === n).position.y; return { show: [1, 2, 3, 4].map(i => y('la-motors-show-' + i) - F), lift: [1, 3, 4].map(i => (y('la-motors-bay-' + i) - F + LA_CAR_SPECS.sedan.cl + 0.08) / LA_U), five: (y('la-motors-bay-5') - F) / LA_U }; })()`);
+    const res = runInCtx(setupMotorsContext(), `(() => { const g = W.shops.motors.g, F = LA_CURB + 0.06, y = n => g.children.find(c => c.name === n).position.y; return { show: [1, 2, 3, 4].map(i => y('la-motors-show-' + i) - F), lift: [1, 3, 4].map(i => (y('la-motors-bay-' + i) - F) / LA_U + LA_MOTORS_CARS[g.children.find(c => c.name === 'la-motors-bay-' + i).userData.kind].sill), five: (y('la-motors-bay-5') - F) / LA_U }; })()`);
     res.show.forEach(v => near(v / 1.6, 0.03, 0.002, 'on its pad')); res.lift.forEach((v, i) => near(v, [1.45, 0.1, 1.0][i] + 0.15, 0.002, 'the sill on the lift\'s rubber')); near(res.five, 0.18, 0.002, 'bay 5, on the ramps');
   });
 });

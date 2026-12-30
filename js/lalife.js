@@ -248,9 +248,9 @@ async function laLife(resume = false) {
       if (!resume) laLifeNow.at = laTrip.overBridge ? 'stationBridge' : 'station';
       laTrip.overBridge = false;
       if (!resume && typeof laWorld !== 'undefined' && laWorld && typeof keloDiscover === 'function' && !(typeof keloHasDiscovered === 'function' && keloHasDiscovered('la', 'station'))) keloDiscover('la', 'station', 'LA Station', false);   // (he came out of it: half an hour later he "found" it)
-      // (nothing waited for him at home: he makes a full day of it, home at six in the evening or later. Seven things and home in an hour, and with
+      // (nothing waited for him at home: he makes a full day of it, home between half past seven and nine in the evening. Seven things and home in an hour, and with
       // fourteen in two and a half, he sat by the lake till night. What comes in the post meanwhile, or nothing new left to do here, ends it earlier)
-      const goHomeAfter = 6 + Math.floor(Math.random() * 4), homeAt = laLifeNow.longDay ? 18 + Math.random() * 3 : 0;
+      const goHomeAfter = 6 + Math.floor(Math.random() * 4), homeAt = laLifeNow.longDay ? 19.5 + Math.random() * 1.5 : 0;
       laLifeNow.longDay = false;
       let done = 0;
       const dayOver = () => done >= goHomeAfter && !(homeAt && worldNow().hour < homeAt && worldNow().hour > 5 && !(typeof agendaMailWaiting === 'function' && agendaMailWaiting())

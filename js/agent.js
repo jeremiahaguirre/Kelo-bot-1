@@ -2883,7 +2883,7 @@ function freeJobInChair(j) {
       const v = typeof interiorVisitNow !== 'undefined' ? interiorVisitNow : null;
       return Boolean(v && v.readyAt && !v.leaving && (/^deed:think:/.test(j.key) || (v.key === 'cyber' && /^(learn:|research-|photo-browse)/.test(j.key))));
     }
-function freeJobElsewhere(now = Date.now()) { if (typeof netList !== 'undefined' && netList.length && netSitting()) return false; return freeQueue.some(j => j.notBefore <= now && j.expires >= now && !freeJobInChair(j)) && !freeQueue.some(j => j.notBefore <= now && freeJobInChair(j)); }
+function freeJobElsewhere(now = Date.now()) { if (typeof netList !== 'undefined' && netList.length && netSitting() && !netSatLong()) return false; return freeQueue.some(j => j.notBefore <= now && j.expires >= now && !freeJobInChair(j)) && !freeQueue.some(j => j.notBefore <= now && freeJobInChair(j)); }
 
 function runFreeQueue() {
       const now = Date.now();

@@ -66,6 +66,9 @@ const NET_LIST_MAX = 12, NET_ASKED_MS = 10 * 60 * 1000;
 const netList = [];                          // { key, fn }: this session only, as the free queue
 let netUrgent = 0, netVisitorAt = -Infinity;
 function netSitting() { const v = typeof interiorVisitNow !== 'undefined' ? interiorVisitNow : null; return Boolean(v && v.key === 'cyber' && v.readyAt && !v.leaving); }
+// A quarter of an hour of the clock at it: the rest of the list, and reading for its own sake, keep for the next time (he sat there for 25 minutes on end)
+const NET_SIT_MS = 15 * 60 * 1000;
+function netSatLong() { const v = typeof interiorVisitNow !== 'undefined' ? interiorVisitNow : null; return Boolean(v) && netSitting() && Date.now() - v.readyAt > NET_SIT_MS - 150000; }   // (less one look-up)
 function netResting() { return !netSitting() && pursuitResting('netnode'); }
 function netVisitorAsked() { netVisitorAt = Date.now(); }
 function netHurry() { return netUrgent > 0 || (typeof agendaWorking !== 'undefined' && Boolean(agendaWorking)) || (Date.now() >= netVisitorAt && Date.now() - netVisitorAt < NET_ASKED_MS); }
@@ -81,7 +84,7 @@ function netLater(key, fn) {
     }
 // The next of the list: in his chair, or when it is time to go there again
 function netListGo() {
-      if (!netList.length || netResting() || !keloIsFree()) return false;
+      if (!netList.length || netResting() || netSatLong() || !keloIsFree()) return false;
       const job = netList.shift();
       try { Promise.resolve(job.fn()).catch(e => console.warn('A look-up failed:', e)); } catch (e) { console.warn('A look-up failed:', e); }
       return !keloIsFree();

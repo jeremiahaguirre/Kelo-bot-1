@@ -38,3 +38,10 @@ test('a machine that runs on by itself, a hole that is dug: done, not failed', a
     const o = outcomeState(); return JSON.stringify([['workshop', 'dig', 'plant'].map(k => [o.stats[k].ok, o.stats[k].fail]), state.blockedLog.map(b => b.key), activityCoolingDown('workshop')]); })()`));
   assert.deepEqual(r, [[[1, 0], [1, 0], [0, 1]], ['plant'], true]);
 });
+test('called up from his seat he goes back to the same one for the rest of the ten minutes; his last step does not count as getting up', async () => {
+  const r = JSON.parse(await loadBundle().run(`(async () => { renderAllUI = savePersistentBrainState = () => {}; hasLLMKey = () => false; pbSubjects = () => []; easyRead = easyWork = () => false; isRaining = lakeFrozen = () => false; keloIsFree = () => true; state.activityCooldowns = {}; state.riding = null;
+    const D = Date.now; let t = D(); Date.now = () => t; setTimeout = f => { state.isWalking = false; Promise.resolve().then(f); return 0; }; const went = []; walkThere = async (p, what) => { went.push(what); state.targetPos = { ...p }; state.botPos = { x: p.x + 0.5, z: p.z }; state.isWalking = true; return true; }; directKeloToActivity = k => went.push(k);
+    const sit = async () => { takeItEasy(); for (let i = 0; i < 90; i++) await null; takingEasyTick(); return takingEasy.on; }; const out = [];
+    out.push(await sit()); t += 4 * 60000; state.isWalking = true; takingEasyTick(); out.push(takingEasy.on); state.isWalking = false; out.push(await sit()); t += 7 * 60000; out.push(await sit()); takingEasy.on = false; t += 60000; out.push(await sit()); t += 11 * 60000; await sit(); Date.now = D; return JSON.stringify([out, went]); })()`));
+  assert.deepEqual(r, [[true, false, true, false, true], ['the lakeshore', 'the lakeshore', 'cafe', 'his sofa', 'the lakeshore']]);
+});

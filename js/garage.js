@@ -420,6 +420,18 @@ async function garageMigBack(ctx, T) {
     }
 // Where the nozzle of the gun in his hand is now (world); null: no gun
 function garageMigTip(T) { const o = T && T.gun && T.gun.userData.tip; if (!o || typeof carriedObject === 'undefined' || carriedObject !== T.gun) return null; o.updateWorldMatrix(true, false); return o.getWorldPosition(new THREE.Vector3()); }
+// The crack: a point of the vehicle's own metal, seen from where he stands beside it, at the height he welds at (over the floor), as far out as it comes
+// and no more than a step to either side. Asked once: the seam stays where it is. Null: nothing there
+function garageFramePoint(ctx) {
+      const v = garageTripVehicle(), mesh = v && vehicleMeshes[v.id]; if (!mesh) return null; const k = keloGroup.position, floor = indoorTrip.pos.y, b = new THREE.Box3().setFromObject(mesh), sx = Math.sign(mesh.position.x - k.x) || 1; let best = null, score = 1e9;
+      const ray = new THREE.Raycaster(), o = new THREE.Vector3(), d = new THREE.Vector3(sx, 0, 0), n = new THREE.Vector3(), x0 = sx > 0 ? b.min.x - 0.1 : b.max.x + 0.1;
+      for (let z = -1.5; z <= 1.51; z += 0.25) for (let y = 0.95; y <= 1.56; y += 0.1) {
+        ray.set(o.set(x0, floor + y, THREE.MathUtils.clamp(k.z + z, b.min.z + 0.2, b.max.z - 0.2)), d); ray.far = 1.2; const h = ray.intersectObject(mesh, true).find(q => q.object.visible && q.face && !(q.object.material && q.object.material.transparent)); if (!h) continue;
+        n.copy(h.face.normal).transformDirection(h.object.matrixWorld); if (Math.abs(n.x) < 0.6) continue;
+        const s = h.distance * 2 + Math.abs(z) * 0.35 + Math.abs(y - 1.25) * 0.5 + (/tire|tyre|rubber|wheel/i.test((h.object.material.name || '') + h.object.name) ? 3 : 0); if (s < score) { score = s; best = h.point.clone(); }
+      }
+      return best ? () => best : null;
+    }
 // The weld itself at point() (world): his right palm a gun's length short of it
 async function garageMigWeld(ctx, T, point, title, ms, anim, speech) {
       if (!T || carriedObject !== T.gun) return garageStep(ctx, point, title, ms, anim, speech);
@@ -432,7 +444,7 @@ async function garageMigWeld(ctx, T, point, title, ms, anim, speech) {
       indoorTrip.pose = pose; await ctx.wait(500);
       const free = wshHands(() => {
         const q = point() || p, f = indoorTrip.rotY, fx = Math.sin(f), fz = Math.cos(f), s = 0.05 * Math.sin(run() / 1000 * 0.5); F.tilt[0] = -nose * Math.min(1, run() / 900);   // (slowly along the crack and back)
-        r.set(q.x - fx * fwd + fz * s, q.y + up, q.z - fz * fwd - fx * s); const m = T.gun.userData.tip, tip = m && G0.setFromMatrixPosition(m.matrixWorld); if (tip && run() > 900) { fix.x += (q.x + fz * s - tip.x) * 0.12; fix.y += (q.y - tip.y) * 0.12; fix.z += (q.z - fx * s - tip.z) * 0.12; fix.clampLength(0, 0.45); } r.add(fix); l.set(r.x + fx * 0.05 + fz * -0.15, r.y - 0.06, r.z + fz * 0.05 + fx * 0.15); return { l, r };
+        r.set(q.x - fx * fwd + fz * s, q.y + up, q.z - fz * fwd - fx * s); const m = T.gun.userData.tip, tip = m && G0.setFromMatrixPosition(m.matrixWorld); if (tip && run() > 900) { fix.x += (q.x + fz * s - tip.x) * 0.12; fix.y += (q.y - tip.y) * 0.12; fix.z += (q.z - fx * s - tip.z) * 0.12; fix.clampLength(0, 0.45); } r.add(fix); l.set(r.x + fx * 0.05 + fz * -0.15, r.y - 0.06, r.z + fz * 0.05 + fx * 0.15); T.gun.updateWorldMatrix(true, false); return { l: T.gun.localToWorld(l.set(0, -0.01, 0.2)), r, own: true, gl: 0.7, gr: 0.92 };
       });
       try { await machineStep({ ...ctx, work: () => { indoorTrip.pose = pose; } }, title, ms, anim, speech); } finally { free(); F.tilt[0] = 0; indoorTrip.pose = null; indoorTrip.crouchTarget = 0; }
     }
@@ -490,7 +502,7 @@ registerWorkshopMachine({
       // (gone on with, the new filter on already: the rest is done on the floor)
       if ((service === 'oil' || hyd) && oilUnderDone(oilJob)) { machineSkill(liftKey, 2); await nitrile(ctx); return true; }
       await machineStep(ctx, `Raising the ${vname}`, 100);
-      await liftTo(ctx, service === 'oil' || hyd ? oilJob.S.up : service === 'engine' ? up : 1.2, 2800);
+      await liftTo(ctx, service === 'oil' || hyd ? oilJob.S.up : service === 'engine' ? up : service === 'body' && big ? 0.3 : 1.2, 2800);   // (the frame of a big one is at his chest as it stands: lifted 1.2 he welded the air under it, BUG-744)
       machineSkill(liftKey, 2);
       if (oily) await nitrile(ctx);
       return true;
@@ -711,7 +723,7 @@ registerWorkshopMachine({
         useWorkshopSupply('shieldGas', 1, 'Frame repair');
         const back = { x: keloGroup.position.x - ctx.site.group.position.x, z: keloGroup.position.z - ctx.site.group.position.z }, hood = await faceGearOn(ctx, 'hood', null, 'My helmet first, then the torch.'); await gloveFor(ctx, 'weld');
         const T = await garageMigTake(ctx); if (hood || T) { ctx.say('Back to the cracked frame', 'The gun in my hand, its lead behind me.'); await ctx.walk(back.x, back.z); } if (hood) { faceGear.dark = true; await faceGearDown(true); }
-        await garageMigWeld(ctx, T, low, 'MIG welding the cracked frame', 4500, (k, t) => {
+        const crack = garageFramePoint(ctx) || low; await garageMigWeld(ctx, T, crack, 'MIG welding the cracked frame', 4500, (k, t) => {
           if (u.tip) wsGlowSet(u.tip, Math.random());
           if (typeof wsSpray === 'function') wsSpray(ctx.model, garageLocal(ctx.model, garageMigTip(T) || garageCarSide()), { color: 0xffb74d, rate: 3, speed: 1.2, up: 0.9, size: 0.012, floor: 0.02, life: 0.45, max: 36 });
         }, hood ? 'Helmet down. A nice stack of dimes.' : 'A nice stack of dimes.');

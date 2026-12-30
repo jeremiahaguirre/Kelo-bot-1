@@ -1,0 +1,6 @@
+// The misses of scripts/tool-page.js, worst first: node scripts/tool-table.cjs <all-jobs --tools 1 out dir>... [--all]. A miss: over a third of the time under
+// the card no tool, no hand within 20 cm, an open hand on it, or its end over 20 cm from anything.
+const fs = require('fs'), path = require('path'), seen = {}; let n = 0;
+for (const d of process.argv.slice(2).filter(a => a[0] !== '-')) { const R = JSON.parse(fs.readFileSync(path.join(d, 'results.json'))); for (const k in R) for (const t of (R[k].build && R[k].build.tools) || []) { n++; const w = 4 * t.none + 3 * t.off + 2 * t.end + t.open, q = seen[t.card]; if (!q || w > q.w) seen[t.card] = { ...t, job: k, w }; } }
+const bad = t => t.none > 0.34 || t.off > 0.34 || t.end > 0.5 || t.open > 0.34, L = Object.values(seen).sort((a, b) => b.w - a.w), B = L.filter(bad); console.log(`${L.length} cards with a thing, ${B.length} with a miss`);
+for (const t of process.argv.includes('--all') ? L : B) console.log(['| ' + t.card.slice(0, 52), t.job.slice(0, 26), t.s + ' s', t.thing.slice(0, 22), t.none > 0.34 ? 'NO TOOL ' + t.none : '', t.off > 0.34 ? 'HAND OFF ' + t.off : '', t.open > 0.34 ? 'OPEN ' + t.open : '', t.end > 0.5 ? 'END ' + t.endMid + ' cm' : '', 'mid ' + (t.mid ? t.mid.join('/') : '-')].join(' | '));

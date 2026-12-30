@@ -159,7 +159,7 @@ function checkForContentUpdate(runningDir) {
     // download into a staging folder; it becomes the build's folder only when every file checks out
     const stage = path.join(CONTENT_DIR(), `.staging-${m.build}`), final = path.join(CONTENT_DIR(), m.build);
     try {
-      fs.rmSync(stage, { recursive: true, force: true });
+      await fs.promises.rm(stage, { recursive: true, force: true });
       fs.mkdirSync(stage, { recursive: true });
       const names = Object.keys(m.files);
       setStatus({ state: 'downloading', progress: 0, available: m.build });
@@ -170,24 +170,27 @@ function checkForContentUpdate(runningDir) {
         const out = path.join(stage, ...rel.split('/'));
         if (!out.startsWith(stage + path.sep)) throw new Error(`bad path: ${rel}`);
         fs.mkdirSync(path.dirname(out), { recursive: true });
-        // unchanged: copy it from the copy running now (and still check it)
+        // unchanged: copy it from the copy running now (and still check it). Nothing here holds the app up: this is the process the window
+        // and the game's saving wait for, and an update is some 700 files
         const have = runningManifest.files && runningManifest.files[rel];
         let data = null;
-        if (have && have.sha256 === want.sha256) { try { data = fs.readFileSync(path.join(runningDir, ...rel.split('/'))); } catch (e) { data = null; } if (data && sha256(data) !== want.sha256) data = null; }
-        if (!data) { data = await fetchChecked(siteBase() + rel.split('/').map(encodeURIComponent).join('/')); downloaded++; }
-        if (sha256(data) !== want.sha256) throw new Error(`${rel} did not match its checksum`);
-        fs.writeFileSync(out, data);
+        if (have && have.sha256 === want.sha256) { try { data = await fs.promises.readFile(path.join(runningDir, ...rel.split('/'))); } catch (e) { data = null; } if (data && sha256(data) !== want.sha256) data = null; }
+        if (!data) {
+          data = await fetchChecked(siteBase() + rel.split('/').map(encodeURIComponent).join('/')); downloaded++;
+          if (sha256(data) !== want.sha256) throw new Error(`${rel} did not match its checksum`);
+        }
+        await fs.promises.writeFile(out, data);
         n++;
         if (n % 10 === 0 || n === names.length) setStatus({ state: 'downloading', progress: n / names.length });
       }
       fs.writeFileSync(path.join(stage, 'content-manifest.json'), JSON.stringify(m));
-      fs.rmSync(final, { recursive: true, force: true });
+      await fs.promises.rm(final, { recursive: true, force: true });
       fs.renameSync(stage, final);
       writeJsonAtomic(CURRENT_FILE(), { build: m.build, builtAt: m.builtAt, complete: true, at: new Date().toISOString(), downloaded });
       // keep the running copy and this one; drop older downloads
       for (const d of fs.readdirSync(CONTENT_DIR())) {
         if (d === m.build || d === status.build || d === 'current.json' || d === 'bad-builds.json') continue;
-        fs.rmSync(path.join(CONTENT_DIR(), d), { recursive: true, force: true });
+        await fs.promises.rm(path.join(CONTENT_DIR(), d), { recursive: true, force: true });
       }
       setStatus({ state: 'ready', available: m.build, progress: 1 });
     } catch (e) {

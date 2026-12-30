@@ -22,6 +22,6 @@ it('from a forecourt to a Kuber on the far kerb: by the crossing, never straight
     const here = { x: 40, z: 0, y: 0.15 }, kerb = { x: 10, z: 0, y: 0.15 }, far = { x: -10, z: -2, y: 0.15 }; let pts = null; G.laHere = () => here; G.laNavFrom = (W, x) => (x === 40 ? here : kerb); G.laNavNearest = G.laNavFrom;
     G.laNavPath = (W, a, b) => (a === b ? [a] : [a, b]); G.laWalkKind = (W, x, z) => (Math.abs(x) > 6 && Math.abs(x) < 13 ? 1 : 0); G.laWalkRouteGen = (W, ax, az, bx, bz) => ({ ax, az, bx, bz });
     G.laWalkRunAsync = async g => [{ x: g.ax, z: g.az }, { x: 10, z: -70 }, { x: -10, z: -70 }, { x: g.bx, z: g.bz }]; G.laWalkWayAsync = async (W, h, way) => way.slice(); G.laWalkLocal = async p => { pts = p; }; G.laAtWalkPoint = () => true;
-    await laKuberWalkTo({ walkMap: {}, streets: {}, nav: { nodes: [here, kerb] } }, far); return JSON.stringify(pts); })()`));
+    await laKuberWalkTo({ walkMap: {}, streets: {} }, far); return JSON.stringify(pts); })()`));
   const over = pts.slice(1).filter((p, i) => Math.sign(p.x) !== Math.sign(pts[i].x)); assert.deepEqual(over.map(p => p.z), [-70], JSON.stringify(pts)); assert.equal(pts[pts.length - 1].x, -10);
 });

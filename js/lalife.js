@@ -778,12 +778,12 @@ async function laKuberWalkTo(W, spot) {
       const near = typeof laNavFrom === 'function' ? laNavFrom : laNavNearest, here = laHere(), a = near(W, here.x, here.z), b = near(W, spot.x, spot.z);
       // (to the kerb too: from the pier to the Kuber's kerb before the Arcade Hall the nearest point lay in the studio lot, behind its wall, BUG-750)
       // (both on the sidewalks: straight there. By the network's node nearest the spot he went past it to the pavement's end, and 40 m back)
-      // (from a forecourt first to the sidewalk before it, and from there over the map: by the network alone he came to the kerb and went straight over the
+      // (from a forecourt or the pier first to the sidewalk, and from there over the map: by the network alone he came to the kerb and went straight over the
       // avenue to a Kuber on its other side, 70 u from the crossing)
       let pts = null, from = here, head = [];
-      if (typeof laWalkKind === 'function' && W.walkMap && laWalkKind(W, here.x, here.z) !== 1 && a) {
-        let n1 = null, d1 = 60; W.nav.nodes.forEach(n => { const d = Math.hypot(n.x - here.x, n.z - here.z); if (d < d1 && laWalkKind(W, n.x, n.z) === 1) { d1 = d; n1 = n; } });
-        const w1 = n1 && laNavPath(W, a, n1); if (w1) { head = w1.map(n => ({ x: n.x, z: n.z, y: n.y })); from = n1; }
+      if (typeof laWalkKind === 'function' && W.walkMap && laWalkKind(W, here.x, here.z) !== 1 && a && b) {
+        const w = laNavPath(W, a, b) || [], i = w.findIndex(n => laWalkKind(W, n.x, n.z) === 1);   // (the first of the sidewalk on his way: off the pier it is far)
+        if (i >= 0) { head = w.slice(0, i + 1).map(n => ({ x: n.x, z: n.z, y: n.y })); from = w[i]; }
       }
       if (typeof laWalkKind === 'function' && W.walkMap && laWalkKind(W, from.x, from.z) === 1) {
         let q = null; for (let r = 0; r <= 4 && !q; r += 0.5) for (let k = 0; k < 8 && !q; k++) { const x = spot.x + Math.cos(k * Math.PI / 4) * r, z = spot.z + Math.sin(k * Math.PI / 4) * r; if (laWalkKind(W, x, z) === 1 && (!r || laPlainWay(W, { x, z }, spot))) q = { x, z }; }

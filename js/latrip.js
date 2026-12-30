@@ -329,7 +329,7 @@ async function laTableSeat(q) {
       };
       // (the piece in his fingers, pointing at what it goes to: laid there after his arm is where it goes)
       const lay = () => {
-        if (!dish || from === null) return; const t = ((clock() - from) / 1000) % LA_BITE.every, on = t > 0.45 && t < LA_BITE.there - 0.25 || dish.fork; dish.piece.visible = on; if (!on) return;
+        if (!dish || from === null) return; const t = ((clock() - from) / 1000) % LA_BITE.every, on = t > 0.45 && t < LA_BITE.there || dish.fork; dish.piece.visible = on; if (!on) return;
         keloRightHand.localToWorld(M.set(0, -KELO_PALM, 0.02)); P.copy(T).sub(M); if (P.lengthSq() < 1e-6) return; P.normalize(); dish.piece.position.copy(M).addScaledVector(P, dish.len * 1.6); dish.piece.quaternion.setFromUnitVectors(Y, P);
       };
       const from0 = yaw - (q.turn || 0), out = q.perch || 0;
@@ -394,7 +394,7 @@ async function laEatIt(name, { seated = false, drink = false, key = null, t0 = D
         if (cleared) { try { await cleared(); } catch (e) { /* (called off) */ } }
         if (indoorTrip.pose === pose) indoorTrip.pose = seated ? () => keloAction('sit') : null;
         // (eaten up: gone. A tray, a plate, a cup, a stick goes into his pack: at a table once he is up from it, laPackRest)
-        if (o && carriedObject === o) { const rest = drink || meal && (meal.dish || /corn/.test(meal.file)); if (!rest) setCarriedObject(null, 0, { stow: true }); else if (!table) { setCarriedObject(null, 0, { pack: true }); await keloHandoffSettled(); } }
+        if (o && carriedObject === o) { const rest = drink || meal && (meal.dish || /corn/.test(meal.file)); if (!rest) setCarriedObject(null, 0, { stow: true }); else if (!table) { setCarriedObject(null, 0, { pack: true }); if (typeof keloHandoffSettled === 'function') await keloHandoffSettled(); } }
         if (!title && /^(Eating|Drinking) /.test(state.moodTitle || '')) state.moodTitle = was;
       }
     }

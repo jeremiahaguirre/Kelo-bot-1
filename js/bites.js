@@ -50,10 +50,10 @@ const EAT_OUT = [
   { re: /\btacos?\b/i, file: 'items/fish-tacos-bites.glb', metres: 0.2, dish: true, len: 0.03, high: 0.05 },
   { re: /\bfunnel cakes?\b/i, file: 'items/funnel-cake-bites.glb', metres: 0.229, dish: true, len: 0.03, high: 0.035 },
   { re: /\bsalad\b/i, file: 'items/salad-bowl-bites.glb', metres: 0.185, dish: true, len: 0.105, high: 0.075 },
-  { re: /\bcorn ?dogs?\b/i, file: 'items/corn-dog-bites.glb', metres: 0.216, fist: [-0.078, 0.022, 0], thick: 0.01, tilt: [0, Math.PI / 2], up: [1, 0.022], tips: [0.108, 0.085, 0.06, 0.035, 0.01, -0.012] },
+  { re: /\bcorn ?dogs?\b/i, file: 'items/corn-dog-bites.glb', metres: 0.216, fist: [-0.078, 0.022, 0], thick: 0.01, tilt: [-0.95, Math.PI / 2], up: [1, 0.022], tips: [0.108, 0.085, 0.06, 0.035, 0.01, -0.012] },
   { re: /\bpretzels?\b/i, file: 'items/soft-pretzel-bites.glb', metres: 0.155, fist: [0, 0.012, 0.048], thick: 0.012, tilt: [Math.PI / 2, 0] },
-  { re: /\bcrepes?\b/i, file: 'items/crepe-cone-bites.glb', metres: 0.197, fist: [0, 0.06, 0], thick: 0.016, up: [0, 0], tips: [0.197, 0.178, 0.158, 0.135, 0.11, 0.085] },
-  { re: /\bcones?\b/i, file: 'items/ice-cream-cone-strawberry-bites.glb', metres: 0.166, fist: [0, 0.045, 0], thick: 0.016, up: [0, 0], tips: [0.166, 0.125, 0.108, 0.09, 0.07, 0.05] }
+  { re: /\bcrepes?\b/i, file: 'items/crepe-cone-bites.glb', metres: 0.197, fist: [0, 0.06, 0], thick: 0.016, tilt: [-0.75, 0], up: [0, 0], tips: [0.197, 0.178, 0.158, 0.135, 0.11, 0.085] },
+  { re: /\bcones?\b/i, file: 'items/ice-cream-cone-strawberry-bites.glb', metres: 0.166, fist: [0, 0.045, 0], thick: 0.016, tilt: [-0.75, 0], up: [0, 0], tips: [0.166, 0.125, 0.108, 0.09, 0.07, 0.05] }
 ];
 const eatOutOf = name => EAT_OUT.find(q => q.re.test(name || '')) || null;
 // One of them, whole, for his hands (null when it is none of these or its file does not come in time: the plain model then)

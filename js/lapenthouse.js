@@ -100,6 +100,8 @@ async function penthouseTrip(why) {
       if (penthouseOwned()) return true;
       if (!penthouseLaOn()) return 'la-locked';
       if (!penthouseAffordable()) return 'no-money';
+      // (by day: he was home at 22:13 and on the train again at 22:44 to buy it; false: the goal waits and asks again)
+      if (typeof laTrip === 'undefined' || laTrip.phase === 'home') { const h = typeof worldNow === 'function' ? worldNow().hour : 12; if (h < 7 || h > 17) return false; }
       if (typeof ensureLaLoaded === 'function') { try { await ensureLaLoaded(); } catch (e) { return false; } }
       penthouseRegisterActivity();
       penthouseOutcome = null;

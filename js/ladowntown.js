@@ -336,7 +336,7 @@ function* laBuildDowntown(W) {
       laAddActivity('downtown:skyLounge', 'skyLounge', laSkyLoungeWeight, laVisitSkyLounge);
     }
 // How much he feels like going up there (a sit cut off by a reload: back to it first)
-function laPenthouseWeight() { return laPenthouseOwned() ? (/^la\.penthouse/.test(laState().sit?.key) ? 20 : !laState().sleptAt || state.health < 40 ? 2.4 : 0.8) : 0; }
+function laPenthouseWeight() { return laPenthouseOwned() ? (/^la\.penthouse/.test(laState().sit?.key) ? 20 : state.health < 35 || (typeof laNightNow === 'function' && laNightNow() && Date.now() - (laState().sleptAt || 0) > 6 * 3600000) ? 20 : !laState().sleptAt || state.health < 40 ? 2.4 : 0.8) : 0; }
 function laSkyLoungeWeight() { return laState().sit?.key === 'la.skylounge' ? 20 : 0.45; }
 
 // The Sky Lounge on Tower A's roof (h is the tower's height): an 18 x 10 m glass room on the crown that the
@@ -1450,7 +1450,7 @@ async function laParkVisit(W) {
       laFace(Math.PI / 2);
       indoorTrip.pose = () => keloAction('sitGround');
       state.moodTitle = 'Sitting in Oceanfront Park';
-      state.speechBubble = 'Grass, sea air and nobody in a hurry. I could sit here all afternoon.';
+      state.speechBubble = 'Grass, sea air and nobody in a hurry. I could sit here for hours.';
       await laWait(7000);
       if (typeof laJobFill === 'function') await laJobFill('la.park', t0, async k => {
         state.speechBubble = ['The palms are moving in the wind.', 'I can hear the city from here.', 'The sun on the terraces.', ''][k % 4];

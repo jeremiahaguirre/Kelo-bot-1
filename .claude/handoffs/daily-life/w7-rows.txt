@@ -1,0 +1,236 @@
+| 7:00-7:00 | begin | Found a Concrete & Asphalt Plant | - | 0 | 0 | 0 | 0 |
+| 7:00-7:01 | project | Going to NetNode > Reading how to build a wind chime > Planning a wind chime > Sitting in NetNode | ok 47s | 7 | 10 | 40 | 0 |
+| 7:01-7:04 | vorder: Looking down into the Disposal Pit | Off to the edge of the Disposal Pit > Walking to the edge of the Disposal Pit > Looking down into the Disposal Pit > At the edge of the Disposal Pit | false 0s | 1 | 66 | 14 | 0 |
+| 7:04-7:04 | codewish | Writing to the person who codes his world > At the edge of the Disposal Pit | ok 0s | 3 | 0 | 0 | 0 |
+| 7:04-7:08 | own idea: Looking out over the valley | Walking to the mountain overlook > Looking out over the valley > At the mountain overlook | - | 10 | 60 | 54 | 0 |
+| 7:08-7:13 | skill | Going to the e-scooter > Unplugging the e-scooter > Walking to the e-scooter > Wheeling the e-scooter off its dock > Practising riding the e-scooter > Bringing the e-scooter home > +2 | ok 112s | 5 | 18 | 67 | 28 |
+| 7:13-7:15 | explore | Going to Alpine Gold Vein Ridge > Alpine Gold Vein Ridge | ok 0s | 9 | 0 | 65 | 0 |
+| 7:15-7:20 | vorder: Looking round the west meadow | Off to the west meadow > Walking to the west meadow > Looking round the west meadow > At the west meadow | false 0s | 19 | 60 | 73 | 0 |
+| 7:20-7:21 | workshop |  | false 0s | 0 | 0 | 0 | 0 |
+| 7:21-7:23 | mail | Going to Post Office > Post Office > Unwrapping 3D printer > Carrying his new 3D printer to the Workshop > Carrying his new 3D printer to a bench > Set up his 3D printer > +3 | ok 34s | 27 | 16 | 40 | 0 |
+| 7:23-7:27 | own idea: A close look at the gold vein | Off to the gold vein in the north-west foothi > Walking to the gold vein in the north-west fo > A close look at the gold vein > At the gold vein in the north-west foothills | - | 15 | 60 | 62 | 0 |
+| 7:27-7:27 | vorder |  | false 0s | 0 | 0 | 0 | 0 |
+| 7:27-7:30 | wade | Off to the lake > Wading into the lake > At the edge of the lake | ok 73s | 5 | 1 | 72 | 0 |
+| 7:30-7:31 | own idea: A visit to Bean & Byte | Going to Bean & Byte Cafe > Bean & Byte Cafe | - | 10 | 0 | 4 | 0 |
+| 7:31-7:35 | own idea: Looking round the east fields | Off to the east fields > Walking to the east fields > Looking round the east fields > At the east fields | - | 2 | 75 | 60 | 0 |
+| 7:35-7:37 | own idea: Thinking about bird migration | Lost in thought > Thinking about bird migration > At the east fields | - | 7 | 60 | 0 | 0 |
+| 7:37-7:37 | vorder |  | false 0s | 0 | 0 | 0 | 0 |
+| 7:37-7:38 | upgrade |  | false 0s | 0 | 0 | 0 | 0 |
+| 7:38-7:38 | workshop |  | false 0s | 0 | 0 | 0 | 0 |
+| 7:38-7:42 | own idea: Sitting by the lake | Off to the lakeshore > Walking to the lakeshore > Sitting by the lake > At the lakeshore | - | 34 | 60 | 39 | 0 |
+| 7:42-7:44 | own idea: Looking round Pass Road behind the Workshop | Off to Pass Road behind the Workshop > Walking to Pass Road behind the Workshop > Looking round Pass Road behind the Workshop > At Pass Road behind the Workshop | - | 3 | 60 | 15 | 0 |
+| 7:44-7:47 | own idea: Looking over the garden | Off to the garden > Walking to the garden > Looking over the garden > At the garden | - | 8 | 61 | 15 | 0 |
+| 7:47-7:48 | vorder | Evolving His Worldview > At the garden | false 0s | 6 | 0 | 0 | 0 |
+| 7:48-7:51 | own idea: Looking round the edge of the west woods | Off to the edge of the west woods > Walking to the edge of the west woods > Looking round the edge of the west woods > At the edge of the west woods | - | 22 | 60 | 29 | 0 |
+| 7:51-7:56 | workshop | Off to the garden for something to eat > Trying Blueberries > Discovery: Food clears the fog | false 0s | 17 | 95 | 33 | 0 |
+| 7:56-7:56 | vorder |  | false 0s | 0 | 0 | 0 | 0 |
+| 7:56-7:56 | upgrade | At Raised Cedar Planters | false 0s | 2 | 0 | 0 | 0 |
+| 7:56-7:57 | shopmaker |  | false 0s | 0 | 0 | 0 | 0 |
+| 7:57-7:59 | own idea: Looking closely at the wildflowers | Walking to the wildflowers west of the cafe > Looking closely at the wildflowers > At the wildflowers west of the cafe | - | 26 | 61 | 8 | 0 |
+| 7:59-7:59 | explore | Off to the lakeshore > At the lakeshore | ok 9s | 2 | 2 | 6 | 0 |
+| 7:59-8:00 | workshop |  | false 0s | 0 | 0 | 0 | 0 |
+| 8:00-8:11 | assembly | Researching how to build an ultralight airpla > Planned an ultralight airplane: 135 parts lin > Researching the Prusa FDM printer > Learned how the Prusa FDM printer works > Researching MIG welding steel > Learned how MIG welding steel is done > +5 | ok 12s | 12 | 331 | 6 | 0 |
+| 8:11-8:17 | vorder: Watching the wind sock | Off to the wind sock > Walking to the wind sock > Watching the wind sock > Walking to the lakeshore > Taking it easy by the lake > At the lakeshore > +1 | false 0s | 9 | 76 | 22 | 0 |
+| 8:17-8:18 | workshop |  | needs-materials 0s | 0 | 0 | 0 | 0 |
+| 8:18-8:20 | explore | Off to the west meadow > At the west meadow > Walking to the lakeshore > Taking it easy by the lake | ok 13s | 117 | 5 | 18 | 0 |
+| 8:20-8:21 | vorder |  | false 0s | 0 | 0 | 0 | 0 |
+| 8:21-8:27 | plant |  | researching 0s | 0 | 0 | 0 | 0 |
+| 8:27-8:28 | landscape |  | getting-ready 0s | 0 | 0 | 0 | 0 |
+| 8:28-8:35 | vorder |  | false 0s | 0 | 0 | 0 | 0 |
+| 8:35-8:38 | own idea: Thinking about the plan for building a real wind chime | Lost in thought > Thinking about the plan for building a real w > At the lakeshore | - | 488 | 60 | 0 | 0 |
+| 8:38-9:42 | vorder | Taking it easy by the lake > Going to the station > Buying a ticket > Waiting for the train > On the train to LA > Arriving in Los Angeles > +73 | false 0s | 60 | 587 | 1271 | 0 |
+| 9:42-9:44 | own idea: Thinking about the plan for exploring every corner of the va | Lost in thought > Walking to a quiet spot > Thinking about the plan for exploring every c > At a quiet spot | - | 16 | 59 | 5 | 0 |
+| 9:44-9:45 | workshop |  | needs-materials 0s | 0 | 0 | 0 | 0 |
+| 9:45-9:46 | vorder | Taking it easy by the lake | false 0s | 19 | 0 | 0 | 0 |
+| 9:46-9:50 | plant |  | researching 0s | 0 | 0 | 0 | 0 |
+| 9:50-9:53 | chore | Needs an electric lawn mower | false 0s | 145 | 0 | 0 | 0 |
+| 9:53-9:58 | vorder |  | false 0s | 0 | 0 | 0 | 0 |
+| 9:58-10:01 | landscape |  | false 0s | 0 | 0 | 0 | 0 |
+| 10:01-10:02 | vorder |  | false 0s | 0 | 0 | 0 | 0 |
+| 10:02-10:05 | own idea: Looking down into the Disposal Pit | Walking to the edge of the Disposal Pit > Looking down into the Disposal Pit > At the edge of the Disposal Pit | - | 374 | 61 | 8 | 0 |
+| 10:05-10:11 | own idea: Looking round the mountain slope | Off to the mountain slope > Walking to the mountain slope > Looking round the mountain slope > At the mountain slope > Walking to the lakeshore > Taking it easy by the lake > +1 | - | 10 | 62 | 112 | 0 |
+| 10:11-10:11 | vorder | Taking it easy by the lake | false 0s | 2 | 0 | 0 | 0 |
+| 10:11-10:16 | skill | Going to the e-scooter > Unplugging the e-scooter > Walking to the e-scooter > Wheeling the e-scooter off its dock > Practising riding the e-scooter > Bringing the e-scooter home > +6 | ok 65s | 31 | 21 | 22 | 30 |
+| 10:16-10:20 | own idea: A close look at the gold vein | Walking to the gold vein in the north-west fo > A close look at the gold vein > At the gold vein in the north-west foothills | - | 49 | 61 | 68 | 0 |
+| 10:20-10:26 | vorder: Looking round the west meadow | Off to the west meadow > Walking to the west meadow > Looking round the west meadow > At the west meadow > Walking to the lakeshore > Taking it easy by the lake > +2 | false 0s | 15 | 61 | 81 | 0 |
+| 10:26-10:28 | paint |  | getting-ready 0s | 0 | 0 | 0 | 0 |
+| 10:28-10:30 | vorder |  | false 0s | 0 | 0 | 0 | 0 |
+| 10:30-10:32 | own idea: A visit to Bean & Byte | Off to the cafe > Going to Bean & Byte Cafe > Bean & Byte Cafe | - | 151 | 0 | 4 | 0 |
+| 10:32-10:37 | own idea: Looking round the east fields | Off to the east fields > Walking to the east fields > Looking round the east fields > At the east fields > Walking to the lakeshore > Taking it easy by the lake > +1 | - | 3 | 92 | 97 | 0 |
+| 10:37-10:55 | vorder | Taking it easy by the lake > Going to NetNode > Researching building a paved runway > Learned how building a paved runway is done > Researching pouring a concrete path or pad > Learned how pouring a concrete path or pad is > +8 | false 0s | 21 | 516 | 7 | 0 |
+| 10:55-10:58 | own idea: Sitting by the lake | Off to the lakeshore > Walking to the lakeshore > Sitting by the lake > At the lakeshore | - | 3 | 73 | 9 | 0 |
+| 10:58-11:01 | own idea: Looking over the garden | Walking to the garden > Looking over the garden > At the garden | - | 9 | 61 | 4 | 0 |
+| 11:01-11:03 | own idea: Looking closely at the wildflowers | Walking to the wildflowers west of the cafe > Looking closely at the wildflowers > At the wildflowers west of the cafe | - | 8 | 61 | 7 | 0 |
+| 11:03-11:08 | own idea: Thinking about how to do building a gravel road | Lost in thought > Thinking about how to do building a gravel ro > At the wildflowers west of the cafe > Off to the garden for something to eat > Eating Okanagan Peaches | - | 14 | 60 | 6 | 0 |
+| 11:08-11:08 | workshop | At Raised Cedar Planters | needs-materials 0s | 2 | 56 | 0 | 0 |
+| 11:08-11:11 | vorder: Watching the wind sock | Walking to the wind sock > Watching the wind sock > At the wind sock > Evolving His Worldview > At the wind sock | false 0s | 26 | 60 | 6 | 0 |
+| 11:11-11:13 | own idea: Looking down into the Disposal Pit | Walking to the edge of the Disposal Pit > Looking down into the Disposal Pit > At the edge of the Disposal Pit | - | 9 | 60 | 10 | 0 |
+| 11:13-11:17 | own idea: Looking out over the valley | Walking to the mountain overlook > Looking out over the valley > At the mountain overlook | - | 4 | 61 | 54 | 0 |
+| 11:17-11:17 | vorder |  | false 0s | 0 | 0 | 0 | 0 |
+| 11:17-11:18 | landscape |  | false 0s | 0 | 0 | 0 | 0 |
+| 11:18-11:20 | own idea: A close look at the gold vein | Walking to the gold vein in the north-west fo > A close look at the gold vein > At the gold vein in the north-west foothills | - | 15 | 60 | 15 | 0 |
+| 11:20-11:24 | own idea: Looking round the edge of the west woods | Off to the edge of the west woods > Walking to the edge of the west woods > Looking round the edge of the west woods > At the edge of the west woods | - | 6 | 59 | 35 | 0 |
+| 11:24-11:27 | own idea: Looking round Pass Road behind the Workshop | Off to Pass Road behind the Workshop > Walking to Pass Road behind the Workshop > Looking round Pass Road behind the Workshop > At Pass Road behind the Workshop | - | 2 | 60 | 38 | 0 |
+| 11:27-11:35 | vorder | Walking to the lakeshore > Taking it easy by the lake > At the lakeshore > Taking it easy by the lake | false 0s | 12 | 1 | 15 | 0 |
+| 11:35-11:37 | vorder |  | false 0s | 0 | 0 | 0 | 0 |
+| 11:37-11:39 | landscape |  | getting-ready 0s | 0 | 0 | 0 | 0 |
+| 11:39-11:44 | upgrade |  | false 0s | 0 | 0 | 0 | 0 |
+| 11:44-11:47 | vorder |  | false 0s | 0 | 0 | 0 | 0 |
+| 11:47-11:49 | wade | Off to the lake > Wading into the lake > At the edge of the lake > Walking to the lakeshore > Taking it easy by the lake > At the lakeshore > +1 | ok 6s | 589 | 1 | 8 | 0 |
+| 11:49-11:52 | upgrade |  | false 0s | 0 | 0 | 0 | 0 |
+| 11:52-11:59 | vorder | Tidy-up time: going through his things > Taking it easy by the lake | false 0s | 231 | 0 | 0 | 0 |
+| 11:59-12:00 | upgrade |  | false 0s | 0 | 0 | 0 | 0 |
+| 12:00-12:04 | vorder |  | false 0s | 0 | 0 | 0 | 0 |
+| 12:04-12:04 | own idea: A visit to Bean & Byte | Going to Bean & Byte Cafe > Bean & Byte Cafe | - | 249 | 0 | 4 | 0 |
+| 12:04-12:07 | own idea: Sitting by the lake | Walking to the lakeshore > Sitting by the lake > At the lakeshore | - | 3 | 64 | 20 | 0 |
+| 12:07-12:09 | own idea: Looking over the garden | Walking to the garden > Looking over the garden > At the garden | - | 6 | 60 | 4 | 0 |
+| 12:09-12:16 | vorder: Thinking about the idea of "Mountain Shadows Craft" | Lost in thought > Walking to a quiet spot > Thinking about the idea of "Mountain Shadows  > Taking it easy by the lake | false 0s | 8 | 60 | 4 | 0 |
+| 12:16-12:18 | upgrade |  | false 0s | 0 | 0 | 0 | 0 |
+| 12:18-12:26 | vorder |  | false 0s | 0 | 0 | 0 | 0 |
+| 12:26-12:26 | vorder |  | false 0s | 0 | 0 | 0 | 0 |
+| 12:26-12:34 | upgrade |  | false 0s | 0 | 0 | 0 | 0 |
+| 12:34-12:34 | plant |  | getting-ready 0s | 0 | 0 | 0 | 0 |
+| 12:34-12:38 | vorder |  | false 0s | 0 | 0 | 0 | 0 |
+| 12:38-12:43 | upgrade |  | false 0s | 0 | 0 | 0 | 0 |
+| 12:43-12:51 | vorder |  | false 0s | 0 | 0 | 0 | 0 |
+| 12:51-12:53 | vorder |  | false 0s | 0 | 0 | 0 | 0 |
+| 12:53-12:59 | upgrade | Tidy-up time: going through his things > Taking it easy by the lake | false 0s | 1319 | 0 | 0 | 0 |
+| 12:59-13:08 | vorder |  | false 0s | 0 | 0 | 0 | 0 |
+| 13:08-13:10 | vorder | Evolving His Worldview > Taking it easy by the lake | false 0s | 430 | 0 | 0 | 0 |
+| 13:10-13:11 | upgrade |  | false 0s | 0 | 0 | 0 | 0 |
+| 13:11-13:13 | own idea: Looking closely at the wildflowers | Walking to the wildflowers west of the cafe > Looking closely at the wildflowers > At the wildflowers west of the cafe | - | 24 | 62 | 9 | 0 |
+| 13:13-13:15 | own idea: Thinking about the plan for exploring every corner of the va | Lost in thought > Thinking about the plan for exploring every c | - | 3 | 0 | 0 | 0 |
+| 13:15-13:16 | plant | At the wildflowers west of the cafe | getting-ready 0s | 2 | 60 | 0 | 0 |
+| 13:16-13:19 | skill | Going to the e-scooter > Unplugging the e-scooter > Walking to the e-scooter > Wheeling the e-scooter off its dock > Practising riding the e-scooter > Bringing the e-scooter home > +2 | ok 72s | 16 | 18 | 20 | 34 |
+| 13:19-13:19 | vorder |  | false 0s | 0 | 0 | 0 | 0 |
+| 13:19-13:21 | workshop | Walking to the lakeshore > Taking it easy by the lake > At the lakeshore > Taking it easy by the lake | needs-materials 0s | 30 | 2 | 6 | 0 |
+| 13:21-13:23 | own idea: Watching the wind sock | Walking to the wind sock > Watching the wind sock > At the wind sock | - | 32 | 62 | 8 | 0 |
+| 13:23-13:27 | own idea: Looking round the west meadow | Off to the west meadow > Walking to the west meadow > Looking round the west meadow > At the west meadow > Walking to the lakeshore > Taking it easy by the lake | - | 17 | 60 | 14 | 0 |
+| 13:27-13:28 | vorder |  | false 0s | 0 | 0 | 0 | 0 |
+| 13:28-13:33 | upgrade |  | false 0s | 0 | 0 | 0 | 0 |
+| 13:33-13:36 | own idea: Looking round the east fields | Off to the east fields > Walking to the east fields > Looking round the east fields > At the east fields | - | 198 | 60 | 41 | 0 |
+| 13:36-13:38 | vorder | Walking to the lakeshore > Taking it easy by the lake > At the lakeshore > Taking it easy by the lake | false 0s | 9 | 1 | 39 | 0 |
+| 13:38-13:44 | upgrade |  | false 0s | 0 | 0 | 0 | 0 |
+| 13:44-13:48 | vorder |  | false 0s | 0 | 0 | 0 | 0 |
+| 13:48-13:53 | upgrade |  | false 0s | 0 | 0 | 0 | 0 |
+| 13:53-13:54 | vorder |  | false 0s | 0 | 0 | 0 | 0 |
+| 13:54-14:12 | plant | Tidy-up time: going through his things > Taking it easy by the lake > Going to NetNode > NetNode Internet Cafe > Coding a world upgrade at NetNode > Sitting in NetNode > +7 | getting-ready 0s | 553 | 474 | 7 | 0 |
+| 14:12-14:12 | vorder |  | false 0s | 0 | 0 | 0 | 0 |
+| 14:12-14:14 | browse | Looking up windmill photos > Sitting in NetNode > Something about the water is calling me > Trying the lake water > Discovery: Water stops the creaking > At the lake shore | 0 2s | 2 | 48 | 7 | 0 |
+| 14:14-14:23 | own idea: Looking out over the valley | Off to the mountain overlook > Walking to the mountain overlook > Looking out over the valley > Off to the garden for something to eat > Eating Carrots > At Raised Cedar Planters | - | 9 | 132 | 119 | 0 |
+| 14:23-14:26 | vorder: Looking down into the Disposal Pit | Walking to the edge of the Disposal Pit > Looking down into the Disposal Pit > At the edge of the Disposal Pit | false 0s | 15 | 60 | 12 | 0 |
+| 14:26-14:28 | own idea: Thinking about the plan for building a real wind chime | Lost in thought > Thinking about the plan for building a real w > At the edge of the Disposal Pit | - | 14 | 60 | 0 | 0 |
+| 14:28-14:33 | own idea: A close look at the gold vein | Off to the gold vein in the north-west foothi > Walking to the gold vein in the north-west fo > A close look at the gold vein | - | 8 | 0 | 66 | 0 |
+| 14:33-14:35 | vorder: A visit to Bean & Byte | Going to Bean & Byte Cafe > Bean & Byte Cafe | false 0s | 3 | 59 | 70 | 0 |
+| 14:35-14:38 | own idea: Sitting by the lake | Walking to the lakeshore > Sitting by the lake > At the lakeshore | - | 3 | 63 | 21 | 0 |
+| 14:38-14:41 | own idea: Looking round the edge of the west woods | Off to the edge of the west woods > Walking to the edge of the west woods > Looking round the edge of the west woods > At the edge of the west woods | - | 3 | 60 | 31 | 0 |
+| 14:41-14:57 | own idea: Looking round Pass Road behind the Workshop | Off to Pass Road behind the Workshop > Walking to Pass Road behind the Workshop > Looking round Pass Road behind the Workshop > At Pass Road behind the Workshop > Walking to the lakeshore > Taking it easy by the lake > +4 | - | 344 | 61 | 53 | 0 |
+| 14:57-14:57 | wade | Off to the lake > Wading into the lake > At the edge of the lake | ok 5s | 13 | 1 | 4 | 0 |
+| 14:57-15:06 | vorder | Walking to the lakeshore > Taking it easy by the lake > At the lakeshore > Taking it easy by the lake | false 0s | 16 | 1 | 3 | 0 |
+| 15:06-15:07 | vorder |  | false 0s | 0 | 0 | 0 | 0 |
+| 15:07-15:26 | own idea: Looking over the garden | Off to the garden > Walking to the garden > Looking over the garden > At the garden > Walking to the lakeshore > Taking it easy by the lake > +2 | - | 296 | 62 | 8 | 0 |
+| 15:26-15:29 | own idea: Looking closely at the wildflowers | Walking to the wildflowers west of the cafe > Looking closely at the wildflowers > At the wildflowers west of the cafe | - | 489 | 63 | 9 | 0 |
+| 15:29-15:32 | own idea: Thinking about the idea of "Woods Granite Principle" | Lost in thought > Thinking about the idea of "Woods Granite Pri > At the wildflowers west of the cafe > Walking to the lakeshore > Taking it easy by the lake > At the lakeshore > +1 | - | 21 | 60 | 6 | 0 |
+| 15:32-15:39 | landscape | Going to NetNode > Researching building a proper paved road > Learned how building a proper paved road is d > Sitting in NetNode > Build a 18 m paved road: parts list sent | ok 0s | 38 | 162 | 7 | 0 |
+| 15:39-15:41 | vorder |  | false 0s | 0 | 0 | 0 | 0 |
+| 15:41-15:48 | browse | NetNode Internet Cafe > Walking to the lakeshore > Taking it easy by the lake > At the lakeshore > Taking it easy by the lake | ok 0s | 18 | 147 | 9 | 0 |
+| 15:48-15:56 | vorder |  | false 0s | 0 | 0 | 0 | 0 |
+| 15:56-16:16 | vorder | Tidy-up time: going through his things > Taking it easy by the lake | false 0s | 364 | 0 | 0 | 0 |
+| 16:16-16:16 | landscape |  | false 0s | 0 | 0 | 0 | 0 |
+| 16:16-16:17 | vorder |  | false 0s | 0 | 0 | 0 | 0 |
+| 16:17-16:21 | skill | Going to the e-scooter > Unplugging the e-scooter > Walking to the e-scooter > Wheeling the e-scooter off its dock > Practising riding the e-scooter > Bringing the e-scooter home > +6 | ok 69s | 625 | 21 | 23 | 34 |
+| 16:21-16:24 | own idea: Watching the wind sock | Walking to the wind sock > Watching the wind sock > At the wind sock | - | 41 | 62 | 8 | 0 |
+| 16:24-16:28 | own idea: Looking out over the valley | Walking to the mountain overlook > Looking out over the valley > At the mountain overlook | - | 13 | 61 | 60 | 0 |
+| 16:28-16:33 | vorder: Looking round the west meadow | Off to the west meadow > Walking to the west meadow > Looking round the west meadow > At the west meadow > Evolving His Worldview > At the west meadow | false 0s | 15 | 61 | 61 | 0 |
+| 16:33-16:35 | own idea: Looking down into the Disposal Pit | Walking to the edge of the Disposal Pit > Looking down into the Disposal Pit > At the edge of the Disposal Pit | - | 13 | 61 | 9 | 0 |
+| 16:35-16:37 | own idea: Thinking about the plan for exploring every corner of the va | Lost in thought > Thinking about the plan for exploring every c > At the edge of the Disposal Pit | - | 5 | 60 | 0 | 0 |
+| 16:37-16:52 | vorder: Looking round the east fields | Off to the east fields > Walking to the east fields > Looking round the east fields > At the east fields > Off to the garden for something to eat > Eating Heritage Tomatoes > +5 | false 0s | 15 | 122 | 87 | 0 |
+| 16:52-16:52 | landscape |  | false 0s | 0 | 0 | 0 | 0 |
+| 16:52-17:00 | vorder | Tidy-up time: going through his things > Taking it easy by the lake | false 0s | 347 | 0 | 0 | 0 |
+| 17:00-17:25 | vorder |  | false 0s | 0 | 0 | 0 | 0 |
+| 17:25-17:25 | landscape |  | false 0s | 0 | 0 | 0 | 0 |
+| 17:25-17:28 | vorder |  | false 0s | 0 | 0 | 0 | 0 |
+| 17:28-17:33 | own idea: A close look at the gold vein | Walking to the gold vein in the north-west fo > A close look at the gold vein > At the gold vein in the north-west foothills | - | 963 | 62 | 68 | 0 |
+| 17:33-17:36 | own idea: A visit to Bean & Byte | Off to the cafe > Going to Bean & Byte Cafe > Bean & Byte Cafe | - | 10 | 0 | 71 | 0 |
+| 17:36-17:39 | vorder: Thinking about how to use a elegoo saturn | Lost in thought > Thinking about how to use a elegoo saturn > Sitting in the cafe | false 0s | 0 | 75 | 8 | 0 |
+| 17:39-17:41 | own idea: Sitting by the lake | Off to the lakeshore > Walking to the lakeshore > Sitting by the lake > At the lakeshore | - | 3 | 70 | 13 | 0 |
+| 17:41-17:42 | landscape |  | false 0s | 0 | 0 | 0 | 0 |
+| 17:42-17:45 | own idea: Looking round Pass Road behind the Workshop | Off to Pass Road behind the Workshop > Walking to Pass Road behind the Workshop > Looking round Pass Road behind the Workshop > At Pass Road behind the Workshop | - | 16 | 60 | 15 | 0 |
+| 17:45-17:53 | vorder: Looking round the edge of the west woods | Off to the edge of the west woods > Walking to the edge of the west woods > Looking round the edge of the west woods > At the edge of the west woods > Walking to the lakeshore > Taking it easy by the lake > +2 | false 0s | 33 | 61 | 69 | 0 |
+| 17:53-17:59 | vorder | Tidy-up time: going through his things > Taking it easy by the lake | false 0s | 204 | 0 | 0 | 0 |
+| 17:59-18:01 | landscape |  | false 0s | 0 | 0 | 0 | 0 |
+| 18:01-18:07 | vorder |  | false 0s | 0 | 0 | 0 | 0 |
+| 18:07-18:10 | own idea: Looking over the garden | Walking to the garden > Looking over the garden > At the garden | - | 328 | 61 | 4 | 0 |
+| 18:10-18:24 | vorder | Walking to the lakeshore > Taking it easy by the lake > At the lakeshore > Taking it easy by the lake | false 0s | 14 | 1 | 4 | 0 |
+| 18:24-18:24 | landscape |  | false 0s | 0 | 0 | 0 | 0 |
+| 18:24-18:24 | vorder |  | false 0s | 0 | 0 | 0 | 0 |
+| 18:24-18:26 | wade | Off to the lake > Wading into the lake > At the edge of the lake > Walking to the lakeshore > Taking it easy by the lake > At the lakeshore > +1 | ok 5s | 445 | 1 | 6 | 0 |
+| 18:26-18:33 | own idea: Looking closely at the wildflowers | Walking to the wildflowers west of the cafe > Looking closely at the wildflowers > At the wildflowers west of the cafe > Walking to the lakeshore > Taking it easy by the lake > At the lakeshore > +1 | - | 34 | 63 | 15 | 0 |
+| 18:33-18:34 | vorder |  | false 0s | 0 | 0 | 0 | 0 |
+| 18:34-18:36 | campfirestory | Off to the fire ring by the lake > Telling a story out loud > At the lakeside campfire | ok 70s | 142 | 61 | 8 | 0 |
+| 18:36-18:41 | own idea: Thinking about the plan for building a real wind chime | Lost in thought > Thinking about the plan for building a real w > At the lakeside campfire > Walking to the lakeshore > Taking it easy by the lake > At the lakeshore > +1 | - | 15 | 61 | 8 | 0 |
+| 18:41-19:00 | vorder | Going to NetNode > Researching the Woodworking shop (furniture a > Learned how the Woodworking shop (furniture a > Researching the Arcam Q10 (EBM) > Learned how the Arcam Q10 (EBM) works > Researching the Laguna SmartShop > +4 | false 0s | 138 | 466 | 7 | 0 |
+| 19:00-19:01 | vorder |  | false 0s | 0 | 0 | 0 | 0 |
+| 19:01-19:02 | browse | Looking up old tractor photos > Sitting in NetNode | 0 2s | 0 | 62 | 0 | 0 |
+| 19:02-19:08 | browse | Looking up old pickup truck photos > Sitting in NetNode | 0 2s | 0 | 34 | 0 | 0 |
+| 19:08-19:16 | vorder | Walking to the lakeshore > Taking it easy by the lake > At the lakeshore > Taking it easy by the lake | false 0s | 17 | 152 | 9 | 0 |
+| 19:16-19:17 | vorder |  | false 0s | 0 | 0 | 0 | 0 |
+| 19:17-19:21 | skill | Going to the e-scooter > Unplugging the e-scooter > Walking to the e-scooter > Wheeling the e-scooter off its dock > Practising riding the e-scooter > Bringing the e-scooter home > +6 | ok 69s | 272 | 20 | 22 | 33 |
+| 19:21-19:22 | workshop |  | needs-materials 0s | 0 | 0 | 0 | 0 |
+| 19:22-19:24 | own idea: Watching the wind sock | Walking to the wind sock > Watching the wind sock > At the wind sock | - | 45 | 62 | 8 | 0 |
+| 19:24-19:28 | vorder: Looking out over the valley | Walking to the mountain overlook > Looking out over the valley > At the mountain overlook | false 0s | 6 | 61 | 60 | 0 |
+| 19:28-19:32 | own idea: Looking down into the Disposal Pit | Walking to the edge of the Disposal Pit > Looking down into the Disposal Pit > At the edge of the Disposal Pit | - | 4 | 60 | 54 | 0 |
+| 19:32-19:36 | vorder: Looking round the west meadow | Off to the west meadow > Walking to the west meadow > Looking round the west meadow > At the west meadow > Walking to the lakeshore > Taking it easy by the lake > +2 | false 0s | 13 | 61 | 18 | 0 |
+| 19:36-19:37 | landscape |  | false 0s | 0 | 0 | 0 | 0 |
+| 19:37-19:39 | own idea: Thinking about the idea of "Woods Granite Principle" | Lost in thought > Thinking about the idea of "Woods Granite Pri > At the lakeshore | - | 43 | 60 | 0 | 0 |
+| 19:39-19:51 | own idea: A close look at the gold vein | Walking to the gold vein in the north-west fo > A close look at the gold vein > Off to the cafe for something to eat > Ordering a slice of peach pie > Eating a slice of peach pie > Sitting in the cafe | - | 6 | 218 | 148 | 0 |
+| 19:51-20:00 | vorder: Looking round the east fields | Off to the east fields > Walking to the east fields > Looking round the east fields > At the east fields > Walking to the lakeshore > Taking it easy by the lake > +2 | false 0s | 93 | 68 | 90 | 0 |
+| 20:00-20:00 | vorder |  | false 0s | 0 | 0 | 0 | 0 |
+| 20:00-20:08 | landscape |  | false 0s | 0 | 0 | 0 | 0 |
+| 20:08-20:16 | vorder |  | false 0s | 0 | 0 | 0 | 0 |
+| 20:16-20:18 | vorder |  | false 0s | 0 | 0 | 0 | 0 |
+| 20:18-20:25 | landscape | Getting a drink at the lake > Drinking from the lake > At the lake shore | getting-ready 0s | 733 | 25 | 1 | 0 |
+| 20:25-20:33 | vorder | Walking to the lakeshore > Taking it easy by the lake > At the lakeshore > Taking it easy by the lake | false 0s | 22 | 0 | 1 | 0 |
+| 20:33-20:36 | vorder: A visit to Bean & Byte | Going to Bean & Byte Cafe > Bean & Byte Cafe | false 0s | 235 | 0 | 4 | 0 |
+| 20:36-20:37 | plant |  | getting-ready 0s | 0 | 0 | 0 | 0 |
+| 20:37-20:40 | own idea: Sitting by the lake | Walking to the lakeshore > Sitting by the lake > At the lakeshore > Evolving His Worldview > At the lakeshore | - | 11 | 161 | 21 | 0 |
+| 20:40-20:43 | own idea: Looking over the garden | Walking to the garden > Looking over the garden > At the garden | - | 16 | 61 | 4 | 0 |
+| 20:43-20:46 | vorder: Looking closely at the wildflowers | Walking to the wildflowers west of the cafe > Looking closely at the wildflowers > At the wildflowers west of the cafe > Evolving His Worldview > At the wildflowers west of the cafe | false 0s | 22 | 61 | 8 | 0 |
+| 20:46-20:48 | own idea: Thinking about how to use a laguna smartshop | Lost in thought > Thinking about how to use a laguna smartshop > At the wildflowers west of the cafe | - | 15 | 60 | 0 | 0 |
+| 20:48-20:51 | own idea: Watching the wind sock | Walking to the wind sock > Watching the wind sock > At the wind sock | - | 9 | 60 | 3 | 0 |
+| 20:51-20:55 | vorder: Looking out over the valley | Walking to the mountain overlook > Looking out over the valley > At the mountain overlook | false 0s | 12 | 60 | 60 | 0 |
+| 20:55-21:00 | own idea: Looking down into the Disposal Pit | Walking to the edge of the Disposal Pit > Looking down into the Disposal Pit > At the edge of the Disposal Pit > Tidy-up time: going through his things > At the edge of the Disposal Pit | - | 26 | 60 | 54 | 0 |
+| 21:00-21:03 | own idea: Looking round Pass Road behind the Workshop | Off to Pass Road behind the Workshop > Walking to Pass Road behind the Workshop > Looking round Pass Road behind the Workshop > At Pass Road behind the Workshop | - | 15 | 59 | 13 | 0 |
+| 21:03-21:07 | own idea: A close look at the gold vein | Walking to the gold vein in the north-west fo > A close look at the gold vein > At the gold vein in the north-west foothills | - | 14 | 60 | 55 | 0 |
+| 21:07-21:09 | own idea: A visit to Bean & Byte | Going to Bean & Byte Cafe > Bean & Byte Cafe | - | 5 | 0 | 71 | 0 |
+| 21:09-21:10 | plant |  | getting-ready 0s | 0 | 0 | 0 | 0 |
+| 21:10-21:10 | vorder |  | false 0s | 0 | 0 | 0 | 0 |
+| 21:10-21:10 | workshop |  | needs-materials 0s | 0 | 0 | 0 | 0 |
+| 21:10-21:18 | own idea: Looking round the edge of the west woods | Off to the edge of the west woods > Walking to the edge of the west woods > Looking round the edge of the west woods > At the edge of the west woods > Walking to the lakeshore > Taking it easy by the lake > +2 | - | 6 | 78 | 76 | 0 |
+| 21:18-21:26 | vorder |  | false 0s | 0 | 0 | 0 | 0 |
+| 21:26-21:29 | vorder |  | false 0s | 0 | 0 | 0 | 0 |
+| 21:29-21:36 | wade | Off to the lake > Wading into the lake > At the edge of the lake > Walking to the lakeshore > Taking it easy by the lake > At the lakeshore > +4 | ok 5s | 445 | 156 | 13 | 0 |
+| 21:36-21:36 | vorder | Walking to the lakeshore > Taking it easy by the lake > At the lakeshore | false 0s | 9 | 0 | 9 | 0 |
+| 21:36-21:44 | campfirestory | Off to the fire ring by the lake > Telling a story out loud > At the lakeside campfire > Walking to the lakeshore > Taking it easy by the lake > At the lakeshore > +1 | ok 69s | 22 | 61 | 16 | 0 |
+| 21:44-21:46 | vorder |  | false 0s | 0 | 0 | 0 | 0 |
+| 21:46-21:46 | landscape |  | false 0s | 0 | 0 | 0 | 0 |
+| 21:46-21:48 | own idea: Sitting by the lake | Sitting by the lake > At the lakeshore | - | 210 | 60 | 0 | 0 |
+| 21:48-21:52 | own idea: Thinking about the idea of "Fields Analytical Practice" | Lost in thought > Thinking about the idea of "Fields Analytical > At the lakeshore > Taking it easy by the lake | - | 15 | 60 | 0 | 0 |
+| 21:52-22:00 | vorder | Tidy-up time: going through his things > Taking it easy by the lake | false 0s | 278 | 0 | 0 | 0 |
+| 22:00-22:08 | vorder | Going to NetNode > Looking up farmhouse photos | false 0s | 241 | 2 | 1 | 0 |
+| 22:08-22:09 | browse | NetNode Internet Cafe | ok 0s | 0 | 6 | 6 | 0 |
+| 22:09-22:09 | vorder |  | false 0s | 0 | 0 | 0 | 0 |
+| 22:09-22:11 | browse |  | ok 0s | 0 | 0 | 0 | 0 |
+| 22:11-22:17 | browse | Going to NetNode > Researching the Mcor LOM printer > Walking to the lakeshore > Taking it easy by the lake > At the lakeshore > Taking it easy by the lake | ok 0s | 16 | 152 | 9 | 0 |
+| 22:17-22:18 | vorder |  | false 0s | 0 | 0 | 0 | 0 |
+| 22:18-22:25 | skill | Going to the e-scooter > Unplugging the e-scooter > Walking to the e-scooter > Wheeling the e-scooter off its dock > Practising riding the e-scooter > Bringing the e-scooter home > +6 | ok 59s | 118 | 22 | 22 | 23 |
+| 22:25-22:32 | vorder |  | false 0s | 0 | 0 | 0 | 0 |
+| 22:32-22:35 | own idea: Looking over the garden | Walking to the garden > Looking over the garden > At the garden | - | 358 | 62 | 4 | 0 |
+| 22:35-22:37 | vorder: Looking closely at the wildflowers | Walking to the wildflowers west of the cafe > Looking closely at the wildflowers | false 0s | 12 | 0 | 5 | 0 |
+| 22:37-22:49 | own idea: Looking round the west meadow | Off to the west meadow > Walking to the west meadow > Looking round the west meadow > At the west meadow > Walking to the lakeshore > Taking it easy by the lake | - | 4 | 123 | 16 | 0 |
+| 22:49-22:57 | own idea: Thinking about the plan for exploring every corner of the va | Lost in thought > Thinking about the plan for exploring every c > At the lakeshore > Off to the cafe for something to eat > Ordering a slice of peach pie > Eating a slice of peach pie > +1 | - | 266 | 217 | 13 | 0 |
+| 22:57-22:59 | own idea: Watching the wind sock | Walking to the wind sock > Watching the wind sock > At the wind sock | - | 1 | 69 | 12 | 0 |
+| 22:59-23:27 | own idea: Looking round the east fields | Off to the east fields > Walking to the east fields > Looking round the east fields > At the east fields > Tidy-up time: going through his things > At the east fields > +4 | - | 28 | 61 | 84 | 0 |
+| 23:27-23:27 | landscape |  | false 0s | 0 | 0 | 0 | 0 |
+| 23:27-23:35 | vorder |  | false 0s | 0 | 0 | 0 | 0 |
+| 23:35-23:40 | vorder |  | false 0s | 0 | 0 | 0 | 0 |

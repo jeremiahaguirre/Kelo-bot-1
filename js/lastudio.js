@@ -1785,10 +1785,13 @@ function laOfficeProps(oi, ow) {
       const board = laRealThing(P.board.file, P.board.size, 0xb08968, 'la-casting-board');
       board.position.set(wallX, P.board.y, P.board.z); board.rotation.y = -Math.PI / 2;
       if (oi) oi.add(board);
+      const paper = typeof surfaceMaterial === 'function' ? surfaceMaterial('paper', 0xfbf8ee) : new THREE.MeshStandardMaterial({ color: 0xfbf8ee, roughness: 0.94 });
       const notices = LA_ROLES.map((r, i) => {
         const pin = laNoticePin(i), h = new THREE.Group(), n = laSignPlane(r.title, P.notice.w * U, P.notice.h * U, { bg: '#fffbeb', fg: '#1f2937', font: 'bold 30px Georgia, serif' });
         // (its origin the bottom middle; it faces into the room, on the cork just under its pin)
         n.position.y = P.notice.h * U / 2; n.rotation.y = Math.PI; h.add(n);
+        // (paper has a back: from behind and from in front of him he held nothing, BUG-740)
+        const nb = new THREE.Mesh(n.geometry, paper); nb.position.y = n.position.y; nb.userData.laKeep = true; h.add(nb);
         h.name = 'la-notice-' + r.id; h.rotation.y = -Math.PI / 2;
         h.position.set(wallX + 0.026 * U, P.board.y + (pin.y + 0.012 - P.notice.h) * U, P.board.z + pin.x * U);
         if (oi) oi.add(h);
@@ -1948,14 +1951,14 @@ function laCostumePieces(ci) {
         const n = T.levels.length, z = T.z0 - 0.5 - Math.floor(i / n) * T.step, y = T.levels[i % n];
         const p = { w, key: laCostumeKey(w), x: T.x, y, z, holder: null };
         if (z < T.z1 + 0.3) return;
-        const m = typeof laWearableMesh === 'function' ? laWearableMesh(w) : null;
+        const scarf = typeof laIsScarf === 'function' && laIsScarf(w), m = scarf ? laNeckScarf(w, true) : typeof laWearableMesh === 'function' ? laWearableMesh(w) : null;   // (a scarf lies folded)
         if (m) {
           // (laKeep: never merged into the room's static mesh. It was: he took an empty holder off the shelf, lifted bare hands to his head, and the hat lay there still)
           // (laid with its bottom on the table, its front to the aisle where he stands)
           const b = new THREE.Box3().setFromObject(m), c = b.getCenter(new THREE.Vector3());
-          p.local = { x: c.x, y: b.min.y, z: c.z };
+          p.local = scarf ? LA_SCARF.neck : { x: c.x, y: b.min.y, z: c.z };
           m.position.set(-c.x, -b.min.y, -c.z);
-          const h = new THREE.Group(); h.name = 'la-costume-' + w.kind; h.userData.laKeep = true; h.add(m); h.position.set(p.x, y, z); h.rotation.y = Math.PI / 2; ci.add(h); p.holder = h;
+          const h = new THREE.Group(); h.name = 'la-costume-' + w.kind; h.userData.laKeep = true; if (scarf) h.userData.soft = true; h.add(m); h.position.set(p.x, y, z); h.rotation.y = Math.PI / 2; ci.add(h); p.holder = h;
         }
         out.push(p);
       });

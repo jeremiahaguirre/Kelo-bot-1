@@ -1,3 +1,18 @@
+# fix/la-days2 (LA days #2, stopped at READY 1; go on as LA days #3), from trial/update4c e2d81eb + fix/la-studio d027969f. No pull request, no AI lines
+Pictures: la-days2/bug740.jpg, sheet-2.jpg. Scenes in la-days2 (run.sh finds la-days too, and ../la-check/<scene>): dayown.js (whole day, no ban), jobclose.js, shade.js, wall.js, nightspots.js, carry.js, ball.js (what lies under a spot of the picture), rooms.js.
+| point | state |
+|---|---|
+| 1 days | ours, seeds 7 and 23, 7:00 to midnight and the second day, log only; the LA part once more with a picture each 8 s, one of every card looked at (79). Home 9:58 / 10:11 after 14 to 19 things, film parts 3 / 2, coffees 0 / 3 (penthouse), no meal seen on a full stomach, train whole. Live (46cc385) 8:49 / 9:07, 6 and 7 things. How long he should stay is asked of Jeremiah by the coordinator |
+| 1b BUG-740 | cured, seen |
+| 2 forty ways | 37 there, live 38, LET THROUGH 0. BUG-750 (studioGate to casting by Kuber, shut on e2d81eb too) and two slow Kuber rides are with Find a way #4 |
+| 3 list of 15 December | all played, all work |
+| 4 night | lamps, cafe, white ball cured. Open sand by moonlight only, left so |
+| 4 frames 22:00, 4 runs each (standard error 0.4 to 1.2) | against live dd79b23: High beach +6.4 %, street +3.3; Balanced +5.1, +4.2; Low +3.2, +1.3. Of that the lamps nothing (-0.5, +0.7 against d027969f on High), the joined studio work +4.0 and +3.2 on High (cause not split; the three street sets are the likely one) |
+GATES (code of fd8b875): affected tests from e2d81eb pass but one, tests/graphics-level-names.test.js over scripts/cam-cabs.cjs (level set without levelOf): both files are as on e2d81eb, not mine. Both builds; smoke 174 models, 0 page errors, 0 local 4xx; live dd79b23's save made in LA at the beach (la-days2/save.js, load.js): $321 kept, back to LA by train, on to the beach, 0 page errors. Not merged with main dd79b23.
+FOUND in the pictures, not cured: a shelf board right before the lens in Costume & Make-up while he brushes on blush or sticks on a star (seed 7, 9:06 and 8:29), a dark wall before the lens in "Sunny Crunch" (seed 7, 8:37): camera. A white spot on the floor of Tower B's lift and on a desk in the office tower (seed 7, 7:37). The bank's front nearly black at 9:34 in the shade. The penthouse wall's holes too big close up.
+Shared: Hands #13 has the lines of keloHandoffKeep, LA surfaces #5 those of laShadowRoom.
+Trap: Blender here has no numpy for its Python 3.12: pip install --target <dir> --python-version 3.12 --only-binary=:all: "numpy<2.3", PYTHONPATH=<dir>, blender --python-use-system-env.
+
 # fix/la-days (LA days #1, stopped at READY 2; go on as LA days #2), from trial/update4c 4a44fc9, with trial cd44b5b and fix/daily-life ce3144f merged. No pull request, no AI lines
 Finds: la-days/finds.md. Scenes: la-days/run.sh with day.js, spots.js, shoot.js, pairs.js (same spots on any build), ride.js (coaster, way to the pier), nightway.js and trainlight.js (way home at night), kuber.js, wish.js; sheets.cjs; ways-list.cjs is the list for the frozen checker (branch fix/live-count, XJ=); frame-pairs.sh (frame times in both orders).
 | point | state |

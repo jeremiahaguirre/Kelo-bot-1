@@ -277,7 +277,7 @@ function laPalmBarkPaint() {
       return [c, h];
     }
 function laPalmCrownGeometry() {
-      const pos = [], col = [], green = new THREE.Color(0x3f6e2a), tip = new THREE.Color(0x9aa84a), dead = new THREE.Color(0x6b6253);
+      const pos = [], col = [], green = new THREE.Color(0x465c33), tip = new THREE.Color(0x8c935c), dead = new THREE.Color(0x6b6253);
       const frond = (yaw, pitch, len, colA, colB, droop) => {
         const segs = 9, ca = Math.cos(yaw), sa = Math.sin(yaw);
         let prev = null;

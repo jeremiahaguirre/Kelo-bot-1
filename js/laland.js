@@ -87,11 +87,14 @@ if (typeof laOnReady === 'function') laOnReady(() => { laScrubLoad(); });
 // Both kits in, or 12 s gone by (a slow line: the town is then built without them)
 function laKitsReady() { return Promise.race([Promise.all([laRoofKitLoad(), laScrubLoad()]), new Promise(r => setTimeout(r, 12000))]); }
 
+// (after the rain's own part, js/matterstate.js: what soaks the water up is dark, never a mirror)
+const LA_SOAKS = '#include <emissivemap_fragment>\n\troughnessFactor = max( roughnessFactor, 0.8 );';
 // Instanced plants in squares of 260 units, so what is behind the viewer costs nothing. list: { kind, x, z, s, a, y }
 function laScrubPlant(W, g, list) {
       const K = LA_SCRUB_KIT.geo; if (!K) return;
       const mat = new THREE.MeshStandardMaterial({ vertexColors: true, map: LA_SCRUB_KIT.map, alphaTest: LA_SCRUB_KIT.map ? 0.36 : 0, roughness: 0.96, side: THREE.DoubleSide }), sets = new Map(), near = [];
       mat.onBeforeCompile = sh => { sh.fragmentShader = sh.fragmentShader.replace('#include <normal_fragment_begin>', '#include <normal_fragment_begin>\n\tnormal = normalize( vNormal ); nonPerturbedNormal = normal; // (both sides of a leaf alike)')
+        .replace('#include <emissivemap_fragment>', LA_SOAKS)
         // (thin leaves let light through and pass it on among themselves: the side away from the sun is dimmer, never black)
         .replace('#include <lights_fragment_end>', '#include <lights_fragment_end>\n\treflectedLight.indirectDiffuse *= 1.35;'); };
       mat.customProgramCacheKey = () => 'la-scrub3';
@@ -161,6 +164,7 @@ function laTrackPaint() {
     }
 function laTrackMeshes(g) {
       const mat = new THREE.MeshStandardMaterial({ map: laTrackTexture(), color: 0xffffff, roughness: 0.97, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3 });
+      mat.onBeforeCompile = sh => { sh.fragmentShader = sh.fragmentShader.replace('#include <emissivemap_fragment>', LA_SOAKS); }; mat.customProgramCacheKey = () => 'la-track';
       mat.userData.finish = 'track'; mat.userData.lookWeather = 'none (ground)';
       LA_TRACKS.forEach(pts => {
         const curve = new THREE.CatmullRomCurve3(pts.map(p => new THREE.Vector3(p[0], 0, p[1]))), n = Math.ceil(curve.getLength() / 2.4), P = [], T = [], I = [], half = laM(2.1);

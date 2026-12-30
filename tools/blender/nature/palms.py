@@ -38,45 +38,41 @@ for i in range(rings + 1):
     prev = ring
 trunk = new_object('palm_trunk', bm, trunk_m, smooth=True)
 
-# live crown: ~22 fan leaves on petioles, arching out and up, a few drooping
+# live crown: 26 fan leaves on petioles about 1 m long, the young ones upright in the middle, the old ones hanging out.
+# A fan is 11 pleated fingers, one body for half their length, then split, their ends drooping (one kite of two triangles each)
 bm = bmesh.new()
-for i in range(22):
+n = 26
+for i in range(n):
+    age = (i + .5) / n                          # 0 the newest in the heart, 1 the oldest below
     yaw = i * 2.39996
-    pitch = rnd.uniform(-0.35, 0.75)          # angle above horizontal
+    pitch = 1.25 - 1.75 * age ** .8 + rnd.uniform(-.1, .1)      # angle above horizontal
     d = Vector((math.cos(yaw) * math.cos(pitch), math.sin(yaw) * math.cos(pitch), math.sin(pitch)))
     side = Vector((-math.sin(yaw), math.cos(yaw), 0))
-    base = Vector((0, 0, 0.2))
-    tip = base + d * rnd.uniform(0.9, 1.1)
-    # petiole: a thin strip
-    a, b = bm.verts.new(base - side * 0.03), bm.verts.new(base + side * 0.03)
-    c, e = bm.verts.new(tip - side * 0.02), bm.verts.new(tip + side * 0.02)
+    base = Vector((0, 0, .15 + .25 * (1 - age)))
+    long = rnd.uniform(.75, 1.05) * (.8 + .3 * age)
+    tip = base + d * long - Vector((0, 0, .10 * age))
+    a, b = bm.verts.new(base - side * .03), bm.verts.new(base + side * .03)
+    c, e = bm.verts.new(tip - side * .02), bm.verts.new(tip + side * .02)
     bm.faces.new((a, b, e, c))
-    # the fan: a pleated half-disc about 0.6 m in radius, opening forward from the petiole tip
-    up = d.cross(side).normalized()
-    centre = bm.verts.new(tip)
-    segs = 9
-    rim = []
-    for k in range(segs + 1):
-        ang = -math.pi * 0.55 + math.pi * 1.1 * k / segs
-        rr = 0.62 * (0.92 + 0.08 * (k % 2))
-        dirv = d * math.cos(ang) + side * math.sin(ang)
-        p = tip + dirv * rr + up * (0.06 if k % 2 else -0.04) - Vector((0, 0, 0.08 * abs(math.sin(ang))))
-        rim.append(bm.verts.new(p))
-    for k in range(segs):
-        bm.faces.new((centre, rim[k], rim[k + 1]))
+    up = d.cross(side).normalized(); up = -up if up.z < 0 else up
+    fingers, R, half = 11, rnd.uniform(.82, .98), math.pi * .62
+    for k in range(fingers):
+        ang = -half + 2 * half * (k + .5) / fingers; w = half / fingers * 1.12; f = 1 - .26 * abs(ang) / half
+        at = lambda q, r, lift: tip + (d * math.cos(q) + side * math.sin(q)) * r * R * f + up * lift
+        droop = Vector((0, 0, -(.10 + .22 * age) * rnd.uniform(.7, 1.3)))
+        l, r_ = bm.verts.new(at(ang - w, .56, .035)), bm.verts.new(at(ang + w, .56, -.035)); root, end = bm.verts.new(tip), bm.verts.new(at(ang + rnd.uniform(-.05, .05), rnd.uniform(.94, 1.08), 0) + droop)
+        bm.faces.new((root, l, end)); bm.faces.new((root, end, r_))
 fans = new_object('palm_fans', bm, fan_m)
 
-# skirt: dead fans folded down against the trunk top
+# skirt: last years' leaves folded down along the trunk, long and short, narrow and pointed, in three rounds, one over the other
 bm = bmesh.new()
-for i in range(14):
-    yaw = i * 2.39996 + 0.3
-    out = Vector((math.cos(yaw), math.sin(yaw), 0))
-    side = Vector((-math.sin(yaw), math.cos(yaw), 0))
-    top = out * 0.28 + Vector((0, 0, 0.1))
-    bot = out * rnd.uniform(0.45, 0.6) + Vector((0, 0, -rnd.uniform(1.4, 2.0)))
-    w0, w1 = 0.12, rnd.uniform(0.3, 0.42)
-    vs = [bm.verts.new(top - side * w0), bm.verts.new(top + side * w0), bm.verts.new(bot + side * w1), bm.verts.new(bot - side * w1)]
-    bm.faces.new(vs)
+for i in range(42):
+    lap = i // 14; yaw = i * 2.39996 + lap * .4
+    out = Vector((math.cos(yaw), math.sin(yaw), 0)); side = Vector((-math.sin(yaw), math.cos(yaw), 0))
+    z0 = .12 - lap * .32; l = rnd.uniform(.7, 1.25) + (.35 if lap == 2 and i % 3 == 0 else 0); w = rnd.uniform(.10, .17); flare = rnd.uniform(.16, .34) * (1 - lap * .18)
+    top = out * .2 + Vector((0, 0, z0)); mid = out * (.24 + flare) + Vector((0, 0, z0 - l * .5)); end = out * (.24 + flare * .75) + side * rnd.uniform(-.12, .12) + Vector((0, 0, z0 - l))
+    vs = [bm.verts.new(v) for v in (top, mid - side * w, end, mid + side * w)]
+    bm.faces.new((vs[0], vs[1], vs[2])); bm.faces.new((vs[0], vs[2], vs[3]))
 skirt = new_object('palm_skirt', bm, dead_m)
 
 objs = [trunk, fans, skirt]

@@ -27,7 +27,7 @@ function lookContext(hour) {
     function laMaterials() {
       if (laMats) return laMats;
       const std = (c, r) => new THREE.MeshStandardMaterial({ color: c, roughness: r, envMapIntensity: 1 });
-      laMats = { asphalt: std(0x36393f, 0.92), sidewalk: std(0xf2efe9, 0.88), curb: std(0xa9a49a, 0.85), concrete: std(0xbdb8ae, 0.88), roofDeck: std(0xbab7ae, 0.74), roofCap: std(0x9e998e, 0.96), roofGravel: std(0xaea391, 0.96), castWall: std(0xaaa599, 0.9), paving: std(0xc2bcb0, 0.88),
+      laMats = { asphalt: std(0x36393f, 0.92), sidewalk: std(0xf2efe9, 0.88), curb: std(0xa9a49a, 0.85), concrete: std(0xbdb8ae, 0.88),
         concreteDark: std(0x88837b, 0.9), promenade: std(0xd8d0c0, 0.9) };
       return laMats;
     }`);

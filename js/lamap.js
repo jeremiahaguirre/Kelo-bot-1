@@ -107,7 +107,7 @@ function laCuttingAt(px, py) {
       if (py < P.y0 - 40 || py > LA_PLAN.portal.py + 260 || px < P.trackA - 60) return null;
       // one cutting from track A's west side to track D's east side (north of the station, A's alone)
       // (as wide across the line where it bends: on the slant the slope up to the street stuck through the wall in white teeth)
-      const x0 = py < P.y0 - 12 ? P.trackA : P.trackD, wide = t => half * Math.hypot(1, (laTrackCx(py + 1, t) - laTrackCx(py - 1, t)) / 2);
+      const x0 = py < P.y0 - 12 ? P.trackA : P.trackD, wide = t => { const h = Math.hypot(1, (laTrackCx(py + 1, t) - laTrackCx(py - 1, t)) / 2); return half * h + (h - 1) * 40; };
       const west = laTrackCx(py) - wide(P.trackA), east = laTrackCx(py, x0) + wide(x0);
       return px >= west && px <= east ? laRailYAt(py) - 0.5 : null;
     }

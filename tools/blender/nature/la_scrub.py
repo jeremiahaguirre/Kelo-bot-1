@@ -17,14 +17,14 @@ lin = lambda c: c / 12.92 if c <= .04045 else ((c + .055) / 1.055) ** 2.4
 rgb = lambda h: tuple(lin(((h >> s) & 255) / 255) for s in (16, 8, 0))
 
 class Shape:
-    def __init__(s, name): s.name, s.v, s.f, s.c, s.u = name, [], [], [], {}   # u: a card's corners in the picture; all else lies on its white square
+    def __init__(s, name): s.name, s.v, s.f, s.c, s.u = name, [], [], [], {}   # u: a card's corners in the picture; all else lies on its white patch
     def tri(s, a, b_, c, ca, cb=None, cc=None):
         n = len(s.v); s.v += [a, b_, c]; s.f.append((n, n + 1, n + 2)); s.c += [ca, cb or ca, cc or ca]
-    def card(s, foot, up, wide, tall, cell, dark, light, turn=0):
+    def card(s, foot, up, wide, tall, cell, dark, light, turn=0, top=.496):
         """a sprig of la_scrub_leaves.webp standing on foot along up; its middle leans out a little so it is no flat sheet"""
         foot, up = Vector(foot), Vector(up).normalized(); side = up.cross(Vector((0, 0, 1))); side = side.normalized() if side.length > .05 else Vector((1, 0, 0)); side = (mathutils.Matrix.Rotation(turn, 3, up) @ side) * wide / 2; n = len(s.v)
         s.v += [foot - side, foot + side, foot + up * tall + side, foot + up * tall - side]; s.f += [(n, n + 1, n + 2, n + 3)]; s.c += [dark, dark, light, light]
-        u0, v0 = cell; s.u.update({n: (u0 + .004, v0 + .004), n + 1: (u0 + .496, v0 + .004), n + 2: (u0 + .496, v0 + .496), n + 3: (u0 + .004, v0 + .496)})
+        u0, v0 = cell; s.u.update({n: (u0 + .004, v0 + .004), n + 1: (u0 + .496, v0 + .004), n + 2: (u0 + .496, v0 + top), n + 3: (u0 + .004, v0 + top)})
     def blob(s, at, r, col, sub=1, rough=.25, seed=0, low=.55):
         bm = bmesh.new(); bmesh.ops.create_icosphere(bm, subdivisions=sub, radius=1); n0 = len(s.v)
         for v in bm.verts:
@@ -42,11 +42,11 @@ class Shape:
         at = me.color_attributes.new('Col', 'FLOAT_COLOR', 'POINT')
         for i, c in enumerate(s.c): at.data[i].color = (*c, 1)
         uv = me.uv_layers.new(name='UVMap')
-        for l in me.loops: uv.data[l.index].uv = s.u.get(l.vertex_index, (.75, .25))
+        for l in me.loops: uv.data[l.index].uv = s.u.get(l.vertex_index, (.97, .47))
         for p in me.polygons: p.use_smooth = True
         o = bpy.data.objects.new(s.name, me); bpy.context.scene.collection.objects.link(o); print('SCRUB', s.name, len(me.polygons), [round(x, 2) for x in o.dimensions])
 
-SAGE, BUCK, OAK = (0, .5), (.5, .5), (0, 0)   # the squares of the picture
+SAGE, BUCK, OAK, OATS = (0, .5), (.5, .5), (0, 0), (.5, 0)   # the squares of the picture
 def shrub(name, seed, lobes, core, cell, n, size):
     """lobes: (x, y, width, height): a bush is mounds grown into one another, sprigs all round and over each, their feet inside it"""
     R = random.Random(seed); s = Shape(name)
@@ -59,10 +59,8 @@ def shrub(name, seed, lobes, core, cell, n, size):
     s.done()
 shrub('sage', 3, [(0, 0, 1.0, .92), (.40, .16, .74, .66), (-.32, .26, .70, .58)], rgb(0x55574a), SAGE, 13, .95)
 shrub('buck', 8, [(0, 0, .86, .70), (-.32, -.18, .62, .52)], rgb(0x534c38), BUCK, 13, .98)
-s = Shape('grass'); R = random.Random(5)
-for i in range(46):   # wild oats gone dry: a tussock, its outer blades lying over
-    a = i * 2.39996; r = .02 + .17 * math.sqrt(i / 46); lean = R.uniform(.05, .16) + r * 1.1; h = R.uniform(.34, .58) * (1 - r * .9); p = Vector((math.cos(a) * r, math.sin(a) * r, 0)); d = Vector((math.cos(a), math.sin(a), 0)); w = d.cross(Vector((0, 0, 1))) * .017
-    c = R.choice([rgb(0xc9b27a), rgb(0xb79c62), rgb(0xd4c08c), rgb(0xa89a62)]); dk = tuple(q * .62 for q in c); s.tri(p - w, p + w, p + d * lean + Vector((0, 0, h)), dk, dk, c)
+s = Shape('grass')   # wild oats gone dry: a tussock of three sheets of stems
+for i in range(3): a = i * math.pi / 3 + .2; s.card((0, 0, -.02), (math.cos(a) * .06, math.sin(a) * .06, 1), .62, .53, OATS, (.62,) * 3, (1, 1, 1), a, .434)   # (under the white patch)
 s.done()
 s = Shape('oak'); R = random.Random(11); bark = rgb(0x5b5146)
 s.limb((0, 0, -.2), (.1, .05, 1.5), .30, .22, bark, 8)

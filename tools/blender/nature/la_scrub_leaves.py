@@ -1,6 +1,7 @@
 # The sprigs on the leaf cards of LA's dry plants (tools/blender/nature/la_scrub.py), our own drawing, CC0:
 #   python3 tools/blender/nature/la_scrub_leaves.py
-# 1024 x 1024, four squares: sage (top left), buckwheat (top right), live oak (bottom left), plain white (bottom right: bark, grass, stone).
+# 1024 x 1024, four squares: sage (top left), buckwheat (top right), live oak (bottom left), dry wild oats (bottom right, with a plain white
+# patch in its upper right corner: bark, stone).
 # Each sprig grows from the middle of its square's lower edge. The colour runs on under the clear part, so no dark hem shows from far.
 import math, os, random
 from PIL import Image, ImageDraw, ImageFilter
@@ -44,6 +45,13 @@ def oak(R, leaf, stem, d, s):
         for i, (x, y, a) in enumerate(pts):
             if i < 3: continue
             for sd in (-1, 1): leaf(x, y, a + sd * R.uniform(.4, 1.2), R.uniform(40, 56), 11, mix((92, 104, 62), R.choice([(146, 156, 100), (130, 144, 90), (164, 168, 118)]), R.uniform(.3, 1)))
+def oats(R, leaf, stem, d, s):
+    for k in R.sample(range(64), 64):
+        t = k / 63 * 2 - 1; h = R.uniform(.45, 1) * (1 - abs(t) * .3); c = tuple(round(v * R.uniform(.74, 1.08)) for v in R.choice([(206, 184, 130), (190, 164, 106), (216, 198, 148), (174, 160, 108)]))
+        pts = stem(256 + t * 70 + R.uniform(-8, 8), 511, -math.pi / 2 + t * .62 + R.uniform(-.1, .1), 440 * h, t * R.uniform(.1, .9), 6, c, 18)
+        if h > .7 and k % 3 == 0:   # an ear, nodding
+            for x, y, a in pts[-6:]: leaf(x, y, a + R.uniform(-.7, .7), 24, 3.6, c)
+out.paste(square(oats, (190, 168, 114), 9), (N, N)); out.paste((255, 255, 255, 255), (N * 2 - 64, N, N * 2, N + 64))
 out.paste(square(sage, (140, 142, 116), 4), (0, 0)); out.paste(square(buck, (134, 124, 86), 7), (N, 0)); out.paste(square(oak, (124, 136, 84), 2), (0, N))
 at = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..', '..', 'assets', 'textures', 'blender', 'la_scrub_leaves.webp')
 out.save(at, quality=88, exact=True, method=6); print('LEAVES', os.path.getsize(at))

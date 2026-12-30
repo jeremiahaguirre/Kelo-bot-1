@@ -14,7 +14,7 @@
 // --- Ground ---------------------------------------------------------------------------------------------
 // LA's own height map for the long terrain shadows (look.js bakes the home valley into LOOK_GROUND_U)
 const LA_LOOK_HMAP_N = 192;
-const LA_LOOK_GROUND_U = { keloHMap: { value: null }, keloHBox: { value: new THREE.Vector4(0, 0, 1, 1) }, laWet: { value: 0 } };
+const LA_LOOK_GROUND_U = { keloHMap: { value: null }, keloHBox: { value: new THREE.Vector4(0, 0, 1, 1) } };
 function laLookBakeHeights(W) {
       if (LA_LOOK_GROUND_U.keloHMap.value || typeof laGroundWorld !== 'function' || !W.bounds) return;
       const b = W.bounds, B = LA_LOOK_GROUND_U.keloHBox.value, N = LA_LOOK_HMAP_N, data = new Uint16Array(N * N);
@@ -59,16 +59,17 @@ function laLookTerrainMaterial(W) {
         prev(shader);
         shader.uniforms.keloHMap = LA_LOOK_GROUND_U.keloHMap;
         shader.uniforms.keloHBox = LA_LOOK_GROUND_U.keloHBox;
-        shader.uniforms.laWet = LA_LOOK_GROUND_U.laWet;
-        shader.fragmentShader = 'uniform float laWet;\n' + shader.fragmentShader
+        shader.fragmentShader = shader.fragmentShader
           .replace('smoothstep( -0.2, 0.06, vKeloW.y )', 'smoothstep( -0.72, -0.46, vKeloW.y )')
           .replace(/smoothstep\( [\d.]+, [\d.]+, vKeloW\.y \+ \( kN - 0\.5 \) \* 1\.6 \)/, 'smoothstep( 14.0, 26.0, vKeloW.y + ( kN - 0.5 ) * 1.6 )')
           .replace(/float kLake = [^;]+;/, `float kLake = 1.0 - smoothstep( 0.0, 6.0, vKeloW.x - ${(LA_ORIGIN.x + laSheet(LA_PLAN.sandEnd, 0).x).toFixed(1)} );`)   // (the beach only: the rail cutting, just as low, shone like wet sand at noon)
+          // (Low lays one picture once: its rows showed all the way to the hills. There the grain is gone sooner, the wide patches stay)
+          .replace('smoothstep( 22.0, 120.0, length( vViewPosition ) ) * 0.75', '( KELO_DETAIL > 0 ? smoothstep( 22.0, 120.0, length( vViewPosition ) ) * 0.75 : smoothstep( 5.0, 34.0, length( vViewPosition ) ) * 0.96 )')
           .replace('float kShore = ( 1.0 - smoothstep(', 'float kShore = 0.0 * ( 1.0 - smoothstep(')
           // the dry land (js/laland.js): bare earth breaks into patches of straw-coloured grass, wide and ragged, with greyer stretches
-          // rain: earth and dry grass go darker, wet earth takes a dull sheen, no more (laLookWetFrame; dry they never shine)
-          .replace('roughnessFactor = kRough;', 'roughnessFactor = kRough; roughnessFactor = max( kRough, 0.94 * ( 1.0 - wSand / max( kSum, 0.001 ) ) ) - 0.24 * laWet;')
-          .replace('float kRough = (', 'diffuseColor.rgb *= 1.0 - 0.34 * laWet;\n\tfloat kRough = (')
+          // (dry, earth and dry grass never shine; the rain, js/matterstate.js, darkens them, and they soak it up: no mirror toward the sun)
+          .replace('roughnessFactor = kRough;', 'roughnessFactor = kRough; float kEarth = 1.0 - wSand / max( kSum, 0.001 ); roughnessFactor = max( kRough, 0.94 * kEarth );')
+          .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n\troughnessFactor = max( roughnessFactor, 0.78 * kEarth );')
           .replace('float kSum = wSnow + wGrass + wSand + wDirt + wRock;', `
 	if ( wDirt > 0.0 ) {
 		diffuseColor.rgb *= 1.0 + 0.4 * wDirt;
@@ -500,9 +501,7 @@ function laLookFlagFrame(W, t) {
 // rain and dries slowly after); the home town's roads do the same (realism.js) ------------------------
 // wet: [roughness factor, env intensity, colour kept]. Wet asphalt darkens and takes a soft sheen; it is not a
 // mirror (at 0.2 the photo's relief showed as long dark streaks down every lane)
-const LA_LOOK_WET = { asphalt: [0.5, 1.15, 0.72], sidewalk: [0.55, 1.05, 0.8], promenade: [0.55, 1.05, 0.8], concrete: [0.6, 1.0, 0.82], concreteDark: [0.6, 1.0, 0.82], curb: [0.6, 1.0, 0.82],
-  // (roofs, cast walls; not roofSkin and roofGalv, which are other names of coping's and the units' own)
-  roofDeck: [0.42, 1.1, 0.78], roofCap: [0.62, 1.0, 0.72], roofGravel: [0.7, 1.0, 0.74], castWall: [0.62, 1.0, 0.76], paving: [0.55, 1.05, 0.8] };
+const LA_LOOK_WET = { asphalt: [0.5, 1.15, 0.72], sidewalk: [0.55, 1.05, 0.8], promenade: [0.55, 1.05, 0.8], concrete: [0.6, 1.0, 0.82], concreteDark: [0.6, 1.0, 0.82], curb: [0.6, 1.0, 0.82] };
 const LA_LOOK_WET_KEYS = Object.keys(LA_LOOK_WET);
 function laLookPuddles(W) {
       const S = W.streets;
@@ -554,7 +553,7 @@ function laLookWetFrame(W) {
       const wet = typeof wetShown !== 'undefined' ? wetShown : 0, M = laMaterials(), L = W.laLook;
       if (!L.dry) { L.dry = {}; LA_LOOK_WET_KEYS.forEach(k => { if (M[k]) L.dry[k] = [M[k].roughness, M[k].envMapIntensity, M[k].color.clone()]; }); }
       if (Math.abs(wet - (L.wetAt === undefined ? -1 : L.wetAt)) < 0.004) return;
-      L.wetAt = wet; LA_LOOK_GROUND_U.laWet.value = wet;
+      L.wetAt = wet;
       for (let i = 0; i < LA_LOOK_WET_KEYS.length; i++) {
         const k = LA_LOOK_WET_KEYS[i], m = M[k], d = L.dry[k], w = LA_LOOK_WET[k];
         if (!m || !d) continue;

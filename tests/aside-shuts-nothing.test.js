@@ -52,7 +52,8 @@ describe('a crawler beside its place, no room to swing freely', () => {
 });
 describe('a wheeled machine with its place 1.2 to 2 u beside it', () => {
   const near = (tool, d) => { const { run } = loadBundle(); return JSON.parse(run(`(() => { drvRoom = () => false; drvMoversAhead = () => null; farmToolOn = () => ${tool}; manCorner = () => false; manTownGuard = () => null;
-    drvRiding = () => ({ tracked: false, half: 1.6, len: 8, kind: 'pickup', turnR: 5 }); state.riding = 'p'; const p = { x: 470, z: -60 }; state.targetPos = { x: 470, z: ${-60} + ${d} }; currentPath = [{ ...state.targetPos }]; drvState.nearEnough = null;
+    const me = { v: { id: 'p', kind: 'pickup' }, tracked: false, half: 1.6, len: 8, kind: 'pickup', turnR: 5 }; drvRiding = () => me; manTurnNow = () => false; drvLegBlocked = () => false; drvLegBodyBlocked = () => false; drvOtherVehicles = () => [];
+    state.riding = 'p'; const p = { x: 470, z: -60 }; state.targetPos = { x: 470, z: ${-60} + ${d} }; currentPath = [{ ...state.targetPos }]; drvState.nearEnough = null;
     drvStep({ heading: -Math.PI / 2, speed: 0 }, Math.PI / 2, p, ${d}, 1 / 30); return JSON.stringify(Boolean(drvState.nearEnough)); })()`)); };
   it('is there: no turn is planned so near', () => { assert.equal(near(false, 1.6), true); assert.equal(near(false, 1.9), true); });
   it('not with a farm tool on, nor from further off', () => { assert.equal(near(true, 1.6), false); assert.equal(near(false, 2.5), false); });

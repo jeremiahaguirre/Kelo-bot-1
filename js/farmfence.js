@@ -33,9 +33,9 @@ async function farmPostWork(q, ms) {
         // (it lies in the grass along the line he goes and a little towards him: there his hands get down to it; tipped up, its foot goes into the hole)
         const base = y - 0.2, lie = Math.PI / 2, way = V().set(Math.sin(on) + q.nx * 0.35, 0, Math.cos(on) + q.nz * 0.35).normalize(), dir = V(), Y = V().set(0, 1, 0); post.position.set(q.x, base, q.z);
         const tip = a => { dir.copy(way).multiplyScalar(Math.sin(a)); dir.y = Math.cos(a); post.quaternion.setFromUnitVectors(Y, dir); }, at = (v, d) => v.copy(dir).multiplyScalar(d).add(post.position); tip(lie); post.position.y += 0.2 + q.r; g.add(post); farmGroup.add(g);
-        keloDoing('workFloor'); let low = true;
-        // (his right hand the higher one: it lies to his right; upright they are at its two sides)
-        if (!(await farmPackWork(3600, t => { const k = E((t - 1100) / 2100), s = 0.66 + 1.04 * k, b = E((k - 0.6) / 0.4); if (low && k > 0.3) { low = false; keloDoing('workMid'); } tip(lie * (1 - k)); post.position.y = base + (0.2 + q.r) * (1 - E((k - 0.35) / 0.45)); const up1 = q.r * (1 - E(k / 0.5)); at(l, s - 0.16 * (1 - b)).addScaledVector(side, q.r * b); at(r, s + 0.16 * (1 - b)).addScaledVector(side, -q.r * b); l.y += up1; r.y += up1; return { l, r }; }))) return false;
+        keloDoing('workFloor'); let low = true; const wide = way.dot(side) > 0 ? 0.16 : -0.16;
+        // (the hand on the side it lies to is the higher one; upright they are at its two sides)
+        if (!(await farmPackWork(3600, t => { const k = E((t - 1100) / 2100), s = 0.66 + 1.04 * k, b = E((k - 0.6) / 0.4); if (low && k > 0.3) { low = false; keloDoing('workMid'); } tip(lie * (1 - k)); post.position.y = base + (0.2 + q.r) * (1 - E((k - 0.35) / 0.45)); const up1 = q.r * (1 - E(k / 0.5)); at(l, s + wide * (1 - b)).addScaledVector(side, q.r * b); at(r, s - wide * (1 - b)).addScaledVector(side, -q.r * b); l.y += up1; r.y += up1; return { l, r }; }))) return false;
         post.position.y = base; post.quaternion.identity(); keloDoing(null);
         // 2. the driver over its top, and down
         if (!(await take())) return false;

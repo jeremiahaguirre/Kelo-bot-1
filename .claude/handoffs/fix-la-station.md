@@ -1,3 +1,35 @@
+# fix/la-station: LA Station (LA station #5 -> #6), NOT live
+**Approved by Jeremiah on sheet 6** (30 December, told by the coordinator): "Chandeliers look good". Leave them. On the windows he said nothing against them: they stay. The roof: approved on sheet 5. The parts below (#4 to #1) are older; where they differ, this holds.
+
+## Done by #5 (steps 1 to 4 of the coordinator's list)
+- **Chandeliers**: tools/blender/la-station/chandelier.py, one model in hall.glb (part `bentlight`), laid three times by js/lastation.js laStationChandeliers (plan.json "chandeliers" = LA_STATION_HALL.chandeliers: x 14.96, z -4.5 / 7.2 / 18.85, 0.9 / 1 / 1.15 times). They hang from the long beam beside the bay, the third from the trellis' first cross beam. Glass: laStationShadePicture (own uv from the model). The hall's plain lamp bars are gone.
+- **The hall's light** (js/lashops.js laHallLightFrame): LA's one room light goes along the chandeliers' row (W.station.hall.lamps), half as far from its middle as he is; power 85, hue 0xffa860. LA's other lamps' machine was told.
+- **Windows**: three panes to a bay (hall.py `front`, PANES 3, SEG 10), no bar at 14.6, east side, cafe and wing window likewise.
+- **Night glass from inside**: laStationGlassFrame, darker and clearer after dark while the lens is in the hall; by day and from the street unchanged.
+- The bay's plant boxes poked through the hall's ceiling: they stand on wedges now, looked at from above and below.
+- **Draws**: all painted steel is one mesh with its colours on the corners (LA_STATION_COAT: coat, pale, soft), the three taxis one row (laStationTaxiRow, the cars stay for js/solid.js), all signs one sheet (laStationSignSheet), thin panes drawn once (forceSinglePass). js/chunks.js hangs layers of its own on what is drawn on: `shadowOnly` keeps it off.
+
+## Run
+- Frame time against fix/la-surfaces3 80745d4b (this branch without the station; scripts/perf-same.cjs, 200 frames, 2 copies), on c0a89b69: before the station High +2.3 % (+1.0 in the run before the last joins), Low +2.6 %. **In the hall High +5.4 %, Low +7.0 % (about 0.6 to 0.8 ms): NOT level.** The rest is things that are there: roof glass, chandeliers, tables, taxis. Area `stationhall` is new in perf-same.
+- Building LA, High: median 1259 ms against 1166 (runs 1064 to 1501), longest step 40 against 35; laBuildStation 102 against 61. The real trip until LA is ready was NOT timed.
+- Walks with the checker, Low, on the build with the night glass (lastationA to D, lakuber2, lakuber3, lawalk1, lawalk3): he 0 things gone through, 0 page errors, all steps done; hands brush something 0.6 s of 2099 (as #3 had). One passer-by, not him, touched something thin on the street's pavement twice at (12275.7, 131). The checker prints 636923144e here, not 917c48a7ba: its measuring code is the same as trial/update4c's (diffed), only solid-parts-out.cjs has #3's station walks more.
+- Live's six saves (origin/main 1101dc14) on the same build: nothing lost, 0 page errors.
+- Pictures on High, Medium and Low by evening and night; the train at its platform under the roof's edge.
+- The gates on the last commit: see GEMINI.md, the station's line.
+- NOT run: the Follow lens in play in the hall (only still views from its height), rain, full npm test, main merged in.
+
+## Next (step 5)
+1. The train's slanted nose as drawn: js/latrain.js laBuildCar, "const nose" (boxes; the whole car is drawn in code, no .glb). The same train runs at home: seats (LA_BAYS, dropped where they would run into the cab wall), boarding, standing and tests/la-train-size, la-tunnel-exit, train-lens stay right; its nose stands at hall z 57 (LA_STATION_HALL.stop).
+2. More rugged mountains far behind (js/laland.js). 3. Glass and shrubs at the front stair. 4. The footbridge's two lifts stand still (js/labridge.js T.lift, lift2; the station's own run by laStationLiftAt).
+5. The flag on the hall: js/lalook.js laLookFlags, spot (x0 + 4, z0 + 1), height by laLookRoofY: not looked at since the roof is glass. 6. Rain.
+7. The hall's frame time, if it must be level: see Run.
+
+## Tools
+- Which draws a picture has, two builds: EVAL=.claude/handoffs/la-station-draws.js with scripts/la-still.cjs (views "station" and "hall"; prints pass, in the station or not, name, colour, map, shadow, triangles, copies).
+- la-still at 1280 x 720: about 15 s a view and hour with two at once; more than 8 pictures a run ran into a limit of 280 s at DPR 1.5.
+- scripts/la-build-time.cjs wants the number of builds BEFORE the level, or it prints NaN.
+
+---
 # fix/la-station: LA Station (LA station #4 -> #5), NOT READY, NOT live
 **The roof is approved** (Jeremiah 2026-12-30 on sheet 5: "Yes but the la station should have fancier chandelier lighting inside and less thin beams in the windows"). Leave it as it is. The parts below (#3, #2, #1) are older; where they differ, this holds.
 

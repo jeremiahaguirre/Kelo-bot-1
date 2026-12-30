@@ -90,7 +90,9 @@ function laPhGreat(W, G, up, roof, nodes, floorY) {
         lay(part, laPhBoards(laPhRectsLess(LA_PH_FLOOR_ALL[part], [...mine.map(f => f.rect), LA_PH_SHAFT]), mine[0].y, null), mats.boards || (mats.boards = laPhWarm(W, laScanMat('boards', laPhLookOf(LA_PH_LOOKS.oak)))), 'la-ph-boards-', to);
       }
       for (const [w, on] of [['shade', LA_PH_LOOKS.shade.on], ['glow', 1]]) if (room.mats.has(w)) W.nightMats.push({ mat: room.mats.get(w), on, day: on * LA_PH_LIGHT.lamps });
-      W.ticks.push(() => laPhBakedHour(W, room)); laPhBakedHour(W, room);
+      // (after dark it throws no shadow: the moon's are not seen in it, and each was a drawing of its own)
+      const cast = []; Object.values(groups).forEach(g => g.traverse(o => { if (o.castShadow) cast.push(o); })); let dark = false;
+      W.ticks.push(() => { laPhBakedHour(W, room); const n = SKY_STATE.night > 0.98; if (n !== dark) { dark = n; for (const o of cast) o.castShadow = !n; } }); laPhBakedHour(W, room);
       return room;
     }
 const LA_PH_EVEN = /^(paint|black|bronze|brass|steel|champagne|castgold|spandrel)$/, LA_PH_GLOWS = /^(led|bulb|opal|striplight|downlight)$/;
@@ -123,6 +125,6 @@ function laPhLook(W, room, what) {
     }
 function laPhLookOf(L) {
       const c = h => new THREE.Color().setStyle(h), o = { scan: L.scan, wide: L.whole ? 16 : L.scan === 'oakboards' ? 1 : L.wide, bump: L.bump, shine: L.shine, matt: /^(canvas|wool|plaster)$/.test(L.finish), finish: L.finish || 'painted', roughness: L.scan ? 1 : L.rough ?? 0.6, metalness: L.metal || 0 };
-      if (L.tint) o.color = c(L.tint); if (L.night) { o.emissive = c(L.night); o.emissiveIntensity = 0; } if (L.colours) o.vertexColors = true; if (L.double) o.side = THREE.DoubleSide; if (L.opacity) { o.transparent = true; o.opacity = L.opacity; o.depthWrite = false; o.side = THREE.DoubleSide; }
+      if (L.tint) o.color = c(L.tint); if (L.night) { o.emissive = c(L.night); o.emissiveIntensity = 0; } if (L.colours) o.vertexColors = true; if (L.double) o.side = THREE.DoubleSide; if (L.opacity) { o.transparent = true; o.opacity = L.opacity; o.depthWrite = false; o.side = THREE.DoubleSide; o.forceSinglePass = true; }
       return o;
     }

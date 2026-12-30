@@ -2,6 +2,30 @@
 
 Brief: `git show origin/main:.claude/plans/la-penthouse.md` (its last part: the height). Sizes: `.claude/plans/la-penthouse-sizes.md`. Drawing: `docs/design/la/la-penthouse-A401.jpg` on design/map-plan.
 
+## State after LA penthouse #7 (2026-12-31): the great room is rebuilt in scanned materials and baked light; NOT live, NOT shown to Jeremiah, still too SLOW
+Method and traps: `.claude/plans/la-realism.md` (read it first). Draft picture, before (left, High) and now (right, Low), day and 20:00: `la-penthouse/great-draft.jpg`.
+**Jeremiah, to #7 directly, 2026-12-30: "Use futuristic chandeliers and lighting for the penthouse".** Great room done so: two ring chandeliers, a ribbon of light over the dining table, rods down the stair, light under the treads, halos in the kitchen, two loops in the ceiling, ring lamps (`real.py`, end). Coordinator: one family of shapes on BOTH floors, bodies, suspension and canopies, no glare, no light without a lamp; where A-401 shows a lamp keep its place and size; pictures of three spots by day AND evening with them lit, beside the drawing; path to the coordinator before he sees them.
+
+### Seen in the game (High and Low; Medium NOT looked at)
+Right by day and at 20:00: sofas, leather, marble, books, metals, floor, plants. Low looks as High. 0 page errors.
+
+### Open, in this order
+1. **Speed** (rule: no slower than 6b7e3f17). `cost.cjs <old site> _site <level>`, SPOTS=salon-13,glass-13,salon-20, software GL, compare only:
+   - Low: +21 % at first; +8.1 % at ca9196a7; +10.4 % with the last commit (which changed nothing outside the noise). Worst: salon-20, +16 to 18 %.
+   - Medium +5.6 %, High +2.7 % at bab14734; Medium +10.2 % at 8d53ec46 (noise up to 16 %). NOT measured since the two savings of ca9196a7 (my time limit cut the runs off: give each level 280 s).
+   - What costs on Low at salon-20 (`VARS=.../vars-great.json`): whole room 25 %, cloth 12 %, shadow pass 12 %, sheers and glass 11 %, flames 7 %. Tried without gain: anisotropy 1, no emission. Ideas not tried: one plain shadow caster in place of nine; sofas' and chairs' triangles (linen 30k, cognac 27k of 234k); positions in 16 bits; the plaster without a normal picture far off; other rooms' things seen through the great room.
+2. **Look:** dining side dark by day (`LA_PH_LIGHT.lamps`, `day` in js/lapenthousebaked.js); far oak a little grey by day; light seams at the walls' corners and spots along the stair's stringer (2 px margins: a finer bake, SPP 64, about 35 minutes, last of all); Kelo himself, his shadow and the follow camera in the room NOT seen; the hour between day and evening NOT seen; terrace looking in NOT seen; seat heights and hands only by the tests.
+3. **Pictures** for Jeremiah: great room from the drawing's side, to library and stair, by day and 20:00, DPR 2, before beside now, the drawing beside. `great-views.py <port> <out> <hours> <names>`. The "before" is 6b7e3f17.
+4. **Merge** fix/la-surfaces4 e5b6b31f4 (conflicts expected in js/lamap.js, js/realism.js only); then the room again at the same spots from inside by day and from the terrace through the glass: its lighter shade (LA_SHADE) must not reach the room. Tell LA helicopter #4 (session_014qc4kLDBxnmvKnQ9o9Qms1) the sha.
+5. After Jeremiah's yes: the other rooms the same way, with the new lamps; then #6's list below.
+
+### Tools and how to run them again (nothing of the scratch folder is kept)
+- `bl.sh <script>`: paths at its top; needs numpy, OIDN's lib (la-realism.md), RAW and SCANS set. Scans: `phget.py t 2k <names>`, `phget.py m 1k <models>` (Poly Haven), `acg.py` (ambientCG). Names: assets/LICENSES.md, last table.
+- Order: shell, salon, upper, main, roof .py with RAW set (RAW is empty on a new machine: ALL of them) -> bake.py (FINE=1.35 SIZE=2560 SPP=20: 11 min, in the background) -> far.mjs -> build:site. SKIP=1 only on the machine that baked: it needs RAW/note.json and the same pieces.
+- `great-light.py`: each mesh's light, faces and places as numbers (found the black books). bake.py stops by itself if a face would paint over others.
+- **Tests:** affected against 03c8e622: 28 files passed. Changed by #7: la-penthouse-model and -way read the door leaves, furniture and boards from great.glb; no limit loosened. build:web, smoke, old saves NOT run.
+- **Size:** great.glb 9.0 MB, light pictures 1.4 MB, scans about 6 MB; all loaded with LA, not only near.
+
 ## State after LA penthouse #6 (2026-12-30): sheet 2 shown; NOT live. NEXT: REAL TEXTURES AND REALISM
 **Jeremiah on sheet 2 (told by the coordinator): "No better texture and realism please".** This goes before everything else. ONE ROOM FIRST: the great room (salon, chimney, piano, dining table, library wall, spiral stair), until it looks like a photograph; he sees it before the next room is done.
 1. **Real materials:** photo-scanned CC0 sets (Poly Haven: api.polyhaven.com, dl.polyhaven.org; ambientCG: ambientcg.com): colour, normal AND roughness, real scale, grain the right way, no visible repeat: oak herringbone, walnut, creased leather, linen or boucle, wool rug with pile, honed and polished marble, plaster, brass, blackened steel, books. Source and licence into assets/LICENSES.md.

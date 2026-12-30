@@ -24,3 +24,6 @@ Jeremiah 2026-12-30: "No better texture and realism please". The penthouse's gre
 - Poly Haven's thumbnails (cdn) are blocked on the machine, dl.polyhaven.org works; ambientCG's downloads work since 2026-12-30 (allowed by Jeremiah).
 - A bump picture turned to PNG by ImageMagick may become a palette: `-define png:color-type=2`.
 - Never a bake beside a browser, a test or a timing.
+- Bare metal has no matt light: bake metals as matt, or they are stored black. Bodies built inside out are stored black too (`outward`).
+- What borrows light takes one point for a whole face; corner by corner it stretches over the picture. `sound` stops the bake then.
+- Speed in the game: join what has one even colour, mix day and evening light once (`laBakedMix`), no mirror picture for matt things, sheers with `forceSinglePass`. Measure early: the first version was 21 % slower on Low.

@@ -308,6 +308,7 @@ Audit (get_session usage, 2026-12-15): almost all cost is cache reads, the whole
 ## 5. Current status
 
 - 2026-12-28 UPDATE 4: Jeremiah approved the look of the rock drill and the quarry shift and of the new blast dust ("Yes" to both; not going live).
+- 2026-12-30 18:45 UTC fix/driving-last4 READY 1 = bf67125d (BUG-742, 743, 750, 751; paving 1034 s, live 3811; drain at the first try; LA 38 of 40 ways), next in join #17's queue. LA penthouse #2 STARTED. Next free slot: Find a way #5 (BUG-753, 745; top of .claude/handoffs/driving-last3.md).
 - 2026-12-30 18:25 UTC trial/update4c TESTED SHA a37c722ec = 67dd6af09 + fix/camera-out6 976e9534e (vehicle views; 128 of 128 affected files, builds, smoke, six saves). Running: fix/la-days2 b57c6b23, then the plays on that build.
 - 2026-12-30 18:20 UTC LA station #4 handed over fix/la-station bc42c82d; LA station #5 STARTED (chandeliers, fewer window bars, sheet, then speed and checks). Next free slot: LA penthouse #2, then Find a way #5.
 - 2026-12-30 18:15 UTC trial/update4c TESTED SHA 67dd6af09 = 555a917b4 + fix/workshop-view 89441b4eb (machine list) + BUG-752's first cure (132 of 132 affected files, builds, smoke, six saves). Running: fix/camera-out6 976e9534e, then fix/la-days2 b57c6b23.

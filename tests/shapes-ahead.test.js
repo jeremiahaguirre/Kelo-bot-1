@@ -19,7 +19,7 @@ function game() {
       compile(g, cam, sc) { g.children.forEach(o => made.push({ type: o.material.type, side: o.material.side, map: o.material.map, fog: sc.fog, target: this.target, skinned: o.isSkinnedMesh === true, instanced: o.isInstancedMesh === true })); } };
     var box = () => new THREE.Mesh(new THREE.BoxGeometry(1, 1, 1), new THREE.MeshStandardMaterial());
   `);
-  loadScript(ctx, 'js/shaderwarm.js');
+  loadScript(ctx, 'js/picturestandins.js'); loadScript(ctx, 'js/shaderwarm.js');
   return c => runInCtx(ctx, c);
 }
 

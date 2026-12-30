@@ -203,13 +203,15 @@ function solidTree(g) {
       if (!T) { for (const s = solidTreeSteps(g); !s.next().done;); T = solidTreeOf(g); }
       return T;
     }
+// (from the world into a thing's own numbers: worked out once for as long as it stands there. Asked eight to ten times for every step he takes)
+function solidBack(r) { if (r.i === undefined || !Array.isArray(r.m)) return _solidInv.fromArray(r.m).invert(); return r.back || (r.back = new THREE.Matrix4().fromArray(r.m).invert()); }
 // Every triangle of a thing that may come within a box of the world: fn(nine numbers, in the world)
 const SOLID_WHOLE = { start: 0, count: Infinity };
 const _solidTri = new Float64Array(9), _solidRuns = [];
 function solidTriangles(r, x0, y0, z0, x1, y1, z1, fn) {
       const T = solidTree(r.geo), R = RAY_FAST.ROW, m = r.m, range = r.geo.userData.solidWhole ? SOLID_WHOLE : r.geo.drawRange;   // (solidWhole: a part of it is left out of the picture only, js/farmhouse.js)
       if (!T.levels.length) return;
-      _solidM.fromArray(m); _solidBox.min.set(x0, y0, z0); _solidBox.max.set(x1, y1, z1); _solidBox.applyMatrix4(_solidInv.copy(_solidM).invert());
+      _solidBox.min.set(x0, y0, z0); _solidBox.max.set(x1, y1, z1); _solidBox.applyMatrix4(solidBack(r));
       const a = _solidBox.min, b = _solidBox.max, lx0 = a.x, ly0 = a.y, lz0 = a.z, lx1 = b.x, ly1 = b.y, lz1 = b.z, st = _solidRuns, t = _solidTri, from = Math.floor(range.start / 3), to = Math.min(T.tris, range.count === Infinity ? T.tris : Math.floor((range.start + range.count) / 3));
       st.length = 0;
       const top = T.levels.length - 1;
@@ -305,7 +307,10 @@ function solidRoom(list, x, z, y, most) {
       for (const r of list) {
         if (r.b[0] > x + H.d || r.b[3] < x - H.d || r.b[2] > z + H.d || r.b[5] < z - H.d || r.b[1] > y1 || r.b[4] < y0) continue;
         if (r.round) { const D = Math.hypot(x - r.x, z - r.z), d = Math.max(0, D - r.round); if (d < H.d) { const k = D > 1e-6 ? r.round / D : 0; H.d = d; H.x = r.x + (x - r.x) * k; H.z = r.z + (z - r.z) * k; H.r = r; } continue; }
-        solidTriangles(r, x - H.d, y0, z - H.d, x + H.d, y1, z + H.d, t => { const N = solidNearest(t, x, z, y0, y1); if (N && N.d < H.d) { H.d = N.d; H.x = N.x; H.z = N.z; H.r = r; } });
+        solidTriangles(r, x - H.d, y0, z - H.d, x + H.d, y1, z + H.d, t => {
+          // (seen from above its box is no nearer than what is found already: nor is it)
+          const ax = Math.max(Math.min(t[0], t[3], t[6]) - x, 0, x - Math.max(t[0], t[3], t[6])), az = Math.max(Math.min(t[2], t[5], t[8]) - z, 0, z - Math.max(t[2], t[5], t[8])); if (ax * ax + az * az > H.d * H.d * 1.000001) return;
+          const N = solidNearest(t, x, z, y0, y1); if (N && N.d < H.d) { H.d = N.d; H.x = N.x; H.z = N.z; H.r = r; } });
       }
       return H;
     }

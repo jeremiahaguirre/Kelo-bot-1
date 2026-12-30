@@ -1017,7 +1017,7 @@ function laBuildBank(g, W, L, front) {
       for (let i = 0; i < 3; i++) laBox(g, 3.2 - i * 0.8, 0.33, L.d - 2, stone, fx - 1.6 + i * 0.4, 0.17 + i * 0.33, z);
       const sg = laPolSignNight(W, 'PACIFIC SAVINGS BANK', 9.6, 1.15, { bg: '#16382f', fg: '#ffe7ab', family: 'Georgia, serif', on: 1.1, day: 0.9 }); sg.position.set(fx - 2.65, h - 1.2, z); sg.rotation.y = -Math.PI / 2; g.add(sg);
       // its doors: two leaves of tinted glass in bronze under a transom, with long pulls (it was a black board)
-      const bronze = new THREE.MeshStandardMaterial({ color: 0x5b4c3c, roughness: 0.42, metalness: 0.55 }), tint = new THREE.MeshStandardMaterial({ color: 0x46545a, roughness: 0.07, metalness: 0.6 }); bronze.userData.finish = 'paint'; tint.userData.finish = 'windowglass';
+      const bronze = new THREE.MeshStandardMaterial({ color: 0x86705a, roughness: 0.42, metalness: 0.4 }), tint = new THREE.MeshStandardMaterial({ color: 0xa3b0b4, roughness: 0.07, metalness: 0.75 }); bronze.userData.finish = 'paint'; tint.userData.finish = 'windowglass';
       const dx = fx - 0.06, one = (w, h0, h1, dz, m, out = 0) => laBox(g, 0.1, h1 - h0, w, m, dx - out, (h0 + h1) / 2, z + dz, { shadow: false });
       one(3.2, 1.0, 5.1, 0, tint, -0.03); [-1.62, 1.62].forEach(o => one(0.16, 1.0, 5.2, o, bronze)); one(0.14, 1.0, 4.36, 0, bronze); [[5.04, 5.2], [4.3, 4.42], [1.0, 1.34]].forEach(([p, q]) => one(3.4, p, q, 0, bronze)); [-0.17, 0.17].forEach(o => one(0.05, 2.0, 3.6, o, M.steel, 0.09));
       [-2.4, 2.4].forEach(dz => laPolSconce(W, g, fx - 0.15, 3.4, z + dz, -Math.PI / 2));

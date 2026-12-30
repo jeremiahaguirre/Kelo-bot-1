@@ -24,8 +24,8 @@ describe('The glow round LA\'s lamps', () => {
 });
 describe('LA\'s one light among the lamps out of doors', () => {
   const lots = { park: { x0: -100, x1: 0, z0: 200, z1: 280 } };
-  const make = () => { const ctx = vm.createContext({ Math, LA_ORIGIN: { x: 1000, z: 0 }, LA_HALL_Y: 0.3, dark: 1, skyDarkness: () => ctx.dark, laSheet: () => ({ x: 0, z: 0 }), laLot: k => lots[k] && { ...lots[k] }, camera: { position: new THREE.Vector3(950, 5, 250) }, indoorTrip: { active: true, pos: { x: 950, y: 0, z: 240 } }, laTrip: { room: null, shot: null },
-      laWorld: { station: { hall: { x0: 300, x1: 330, z0: 100, z1: 150, h: 12 } }, roomLight: { intensity: 0, position: new THREE.Vector3() } } });
+  const make = () => { const ctx = vm.createContext({ Math, THREE, LA_ORIGIN: { x: 1000, z: 0 }, LA_HALL_Y: 0.3, dark: 1, skyDarkness: () => ctx.dark, laSheet: () => ({ x: 0, z: 0 }), laLot: k => lots[k] && { ...lots[k] }, camera: { position: new THREE.Vector3(950, 5, 250) }, indoorTrip: { active: true, pos: { x: 950, y: 0, z: 240 } }, laTrip: { room: null, shot: null },
+      laWorld: { station: { hall: { x0: 300, x1: 330, z0: 100, z1: 150, h: 12 } }, roomLight: { intensity: 0, color: new THREE.Color(0xfff1dc), position: new THREE.Vector3() } } });
     vm.runInContext(part(read('lashops.js'), 'const LA_HALL_LAMP =', '// A building\'s inside'), ctx);
     ctx.run = n => { let most = 0; for (let i = 0; i < n; i++) { const a = ctx.laWorld.roomLight.intensity; vm.runInContext('laHallLightFrame(0, 1 / 60)', ctx); most = Math.max(most, Math.abs(ctx.laWorld.roomLight.intensity - a)); } return most; }; return ctx; };
   it('comes up slowly where the lamps are, stays in their place, and goes as he walks away or the day comes', () => {

@@ -21,12 +21,16 @@ describe('Close to him the view grows wider, not his head bigger', () => {
 describe('The station hall after dark', () => {
   const src = read('lashops.js');
   const make = () => {
-    const ctx = vm.createContext({ Math, LA_ORIGIN: { x: 1000, z: 0 }, LA_HALL_Y: 0.3, dark: 1, skyDarkness: () => ctx.dark, camera: { position: new THREE.Vector3(1010, 3, 10) }, indoorTrip: { active: true, pos: { x: 1010, y: 0, z: 10 } }, laTrip: { room: null, shot: null },
-      laWorld: { station: { hall: { x0: 0, x1: 30, z0: 0, z1: 40, h: 12.4 } }, roomLight: { intensity: 0, position: new THREE.Vector3() } } });
+    const ctx = vm.createContext({ Math, THREE, LA_ORIGIN: { x: 1000, z: 0 }, LA_HALL_Y: 0.3, dark: 1, skyDarkness: () => ctx.dark, camera: { position: new THREE.Vector3(1010, 3, 10) }, indoorTrip: { active: true, pos: { x: 1010, y: 0, z: 10 } }, laTrip: { room: null, shot: null },
+      laWorld: { station: { hall: { x0: 0, x1: 30, z0: 0, z1: 40, h: 12.4 } }, roomLight: { intensity: 0, color: new THREE.Color(0xfff1dc), position: new THREE.Vector3() } } });
     vm.runInContext(part(src, 'const LA_HALL_LAMP =', '// A building\'s inside'), ctx);
     ctx.run = (n = 200) => { let most = 0; for (let i = 0; i < n; i++) { const a = ctx.laWorld.roomLight.intensity; vm.runInContext('laHallLightFrame(0, 1 / 60)', ctx); most = Math.max(most, Math.abs(ctx.laWorld.roomLight.intensity - a)); } return most; };
     return ctx;
   };
+  it('is warm there, and a room that takes the light has it in its own colour at once', () => {
+    const c = make(), L = c.laWorld.roomLight; c.run(300); assert.equal(L.color.getHex(), 0xffc488);
+    c.laTrip.room = {}; c.run(1); assert.equal(L.color.getHex(), 0xfff1dc);
+  });
   it('is lit by LA\'s one room light under its ceiling, coming up slowly, and dark by day', () => {
     const c = make(), step = c.run(), L = c.laWorld.roomLight;
     assert.ok(L.intensity > 40, String(L.intensity)); assert.ok(step < 3, `a step of ${step}`);

@@ -70,6 +70,10 @@ function cabSteerOf(m, rs) {
         for (const g of T.grips) g.at = g.at.clone().applyAxisAngle(on.ax, g.s === 'l' ? -CAB_WHEEL.down : CAB_WHEEL.down);
         const k = on.o.getWorldScale(_cwV).x / (m.getWorldScale(_cwA).x || 1); T.lift = CAB_WHEEL.lift / (k || 1);
       }
+      // (one hand on the wheel, the other on the mast's lever)
+      if (on && C && C.mast && C.hand.r && C.hand.r.parent === on.o) {
+        T.on = on; T.one = { s: 'r', o: C.hand.r, at: (C.hand.r.userData.cabAt || (C.hand.r.userData.cabAt = C.hand.r.position.clone())).clone().applyAxisAngle(on.ax, CAB_WHEEL.down) };
+      }
       return (rs.ctl = T);
     }
 // The wheel after the front wheels: gets up to speed, and slows down onto the angle it wants
@@ -90,6 +94,16 @@ function cabTip(T, name, dt, x, y, z) {
 function cabPace(T, key, at, full, dt) {
       const R = T.was || (T.was = {}), was = R[key]; R[key] = at;
       return was === undefined || !(dt > 0) || !Number.isFinite(at) ? 0 : Math.max(-1, Math.min(1, (at - was) / dt / full));
+    }
+// The forklift's two levers by the mast's own moves, and his hand over to the one that works (at rest on the lift lever; js/kelo-cab.js C.mast)
+function cabMastHand(T, u, dt, riding) {
+      const M = T.C && T.C.mast; if (!M) return;
+      const on = riding ? 1 : 0, up = u.carriage ? cabPace(T, 'mastLift', u.carriage.position.y, 0.28, dt) * on : 0, tip = u.mast ? cabPace(T, 'mastTilt', u.mast.rotation.z, 0.11, dt) * on : 0;
+      cabTip(T, 'lift', dt, 0, 0, 0.24 * up); cabTip(T, 'tilt', dt, 0, 0, 0.24 * tip);
+      const want = Math.abs(tip) > 0.08 && Math.abs(up) < 0.08 ? 1 : Math.abs(up) > 0.08 || !on ? 0 : M.want || 0; M.want = want;
+      M.k = M.k === undefined ? want : M.k + Math.max(-dt / 0.3, Math.min(dt / 0.3, want - M.k));
+      const h = T.C.hand.l, k = M.k * M.k * (3 - 2 * M.k); if (!h || h.parent !== T.ctl.lift) return;
+      h.position.copy(M.lift.position); if (k > 0) { T.ctl.lift.updateWorldMatrix(true, false); M.tilt.updateWorldMatrix(true, false); h.position.lerp(T.ctl.lift.worldToLocal(M.tilt.getWorldPosition(_cwV)), k); }
     }
 // Joysticks, levers and handlebars (x forward, y up, z to his right: +z tips one back, +x to his right)
 function cabLevers(T, v, m, rs, dt, riding) {
@@ -126,6 +140,8 @@ function cabControlsFrame(v, m, rs, dt, riding) {
           g.o.position.copy(g.at).applyAxisAngle(T.on.ax, H.a - at).addScaledVector(T.on.ax, (H.off || 0) * T.lift);
         }
       }
+      if (T.one) T.one.o.position.copy(T.one.at).applyAxisAngle(T.on.ax, Math.max(-CAB_WHEEL.most, Math.min(CAB_WHEEL.most, at)) - at);   // (round with the rim as far as his arm goes, then the rim slides through it)
+      cabMastHand(T, m.userData, dt, riding);
       cabLevers(T, v, m, rs, dt, riding);
       rs.ctlRest = !riding && !rs.steer && !at && (!T.grips || (!T.hands.l.go && !T.hands.r.go && Math.abs(T.hands.l.a) < 0.11 && Math.abs(T.hands.r.a) < 0.11)) && Object.values(T.lever).every(L => Math.abs(L.x) + Math.abs(L.y) + Math.abs(L.z) < 1e-3);
     }

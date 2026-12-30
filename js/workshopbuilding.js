@@ -3090,8 +3090,15 @@ function wsSeatKelo(mesh) {
 function wsDrivePose() {
       keloSitPose(typeof KELO_SIT_OFFSET === 'number' ? KELO_SIT_OFFSET : 0.3, 1.3);
       // climbing in, hands on the wheel, glancing about, climbing out (js/kelo-clips.js)
-      keloAction('drive');
+      // (in here nobody told his hands where the wheel and the levers are: they hung in the air before him, BUG-760. The controls are moved first, then his hands go to them)
+      const v = typeof workshopTrip !== 'undefined' && workshopTrip.vehicle, m = v && vehicleMeshes[v.id], C = m && typeof keloCabOf === 'function' ? keloCabOf(m) : null;
+      if (!C || C.stand || !(C.hand.l || C.hand.r) || typeof vehicleRideStateFor !== 'function') { keloAction('drive'); return; }
+      const now = performance.now(), dt = Math.min(0.05, (now - wsDriving.at) / 1000), rs = vehicleRideStateFor(m); if (wsDriving.m !== m || dt > 0) { wsDriving.m = m; wsDriving.at = rs.insideAt = now; if (dt > 0) cabControlsFrame(v, m, rs, dt, true); }
+      keloAction('drive', { wheel: keloSteeringWheelOf(m), gripL: C.hand.l, gripR: C.hand.r });
     }
+const wsDriving = { m: null, at: 0 };
+// He drives a vehicle indoors just now: his hands are on its wheel and levers (js/kelo-ik.js keloApplyReach)
+function wsDrivesNow() { return Boolean(wsDriving.m) && performance.now() - wsDriving.at < 200; }
 
 // Move the vehicle along local points [{x, z, ry}] (on the floor he's on), with him driving
 async function wsDriveAlong(site, v, pts, ms) {

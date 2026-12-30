@@ -1231,7 +1231,7 @@ const FCAM_PASS = [13, 9, 6, 3], FCAM_HALL = 6, FCAM_GATE_S = 0.9;
 // (a Kuber's own roof, as he sits in it and climbs out: in to 3.7 u beside it and out again)
 function fcamCarRoof(o) { for (; o; o = o.parent) if (o.name === 'la-kuber') return true; return false; }
 function fcamPassing(V, T, roof) {
-  const t = V.trail, a = t[t.length - 1], b = t[Math.max(0, t.length - 5)]; if (V.still > 1.2 || !a || fcamRoomAt(T)) return false;
+  const t = V.trail, a = t[t.length - 1], b = t[Math.max(0, t.length - 5)]; if (V.still > 1.2 || !a || fcamRoomAt(T) || (typeof laTrip !== 'undefined' && laTrip.room)) return false;
   if (roof > FCAM_HALL) return true;
   const x = a.x - b.x, z = a.z - b.z, L = Math.hypot(x, z); if (L < 0.5) return false;
   // (and he can get there: with a wall before him it is a room. A gate that is still shut is none)

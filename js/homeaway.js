@@ -13,6 +13,9 @@ const homeAway = { known: new WeakMap(), next: 0, on: false, dirty: true, out: 0
 // answers for itself: js/shadowbatch.js, js/picturebatch.js)
 function homeAwayNeeded(o) {
       if (o.layers.mask & (1 << LA_LAYER)) return true;
+      // (what the sun is aimed at: it moves with the picture, a light shines from itself to it. Left at home, 12 km off, the sun of LA lay flat on
+      // the horizon all day: walls bright, every roof, street and field without sun)
+      if (typeof sunLight !== 'undefined' && sunLight && o === sunLight.target) return true;
       // (what is made after the chunks' own layer goes by its mask too: the weld's shadows, js/weldlook.js, kept a building and the welder in)
       if (o.layers.constructor !== THREE.Layers && !(typeof KeloChunkLayers !== 'undefined' && o.layers instanceof KeloChunkLayers)) return true;
       const kids = o.children;

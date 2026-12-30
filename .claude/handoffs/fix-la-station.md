@@ -1,3 +1,39 @@
+# fix/la-station: LA Station (LA station #4 -> #5), NOT READY, NOT live
+**The roof is approved** (Jeremiah 2026-12-30 on sheet 5: "Yes but the la station should have fancier chandelier lighting inside and less thin beams in the windows"). Leave it as it is. The parts below (#3, #2, #1) are older; where they differ, this holds.
+
+## First, before anything else (the coordinator's words, 30 December)
+1. **CHANDELIERS in the hall.** Blender by script, two or three large ones on the hall's long middle, on rods or chains from real roof beams, clear of the service bay, the upper floor, his ways and the Follow lens. Tiered rings in bronze and brass with amber and milk glass, Art Deco lines, no brand, no copy of a real one. They ARE the hall's light: warm, small bulbs or lit glass seen as such, no bloom like a row of suns; on in the evening and at night. The plain lamp bars go, or stay only where a corner would be dark. Seen from outside through the front and the roof.
+   - Where: `tools/blender/la-station/hall.py`, "the long lamps in the hall" (part `lamps`; the platforms' lamps in line.py share the game's material `lamp`: give the chandeliers one of their own). Beams across stand at z -25.6, -16.35, -7.1, 2.15, 11.4 and 16.2ish (P['posts'], TZ0), top(z) - 0.2 to - 1.15; the bay is x 15.2 to 27.1, z -9.8 to 11.5, its foot at top(z) - 1.42 (hall's middle x 15.3 is the bay's west edge: hang from the beam there, x 14.96, or from its foot by a real plate). The hall's roof is lowest at z -16 (16.4).
+   - The upper floor (gallery) is y 9, x 6.4 to 30.8, z -25.6 to -17.3; the stair to it: js/labridge.js laBridgePlan.
+   - The hall's light in the game is LA's one room light: js/lashops.js laHallLightFrame, colour LA_LIGHT_HUE.hall; no new light (every light rebuilds shaders).
+2. **WINDOWS, fewer thin bars.** About three panes to a bay instead of seven, front and bent end; strong posts and the two cross beams stay, the bend stays a true bend. The same for the low glass under the wing. Doors, the footbridge's entrance and the solid check stay right.
+   - hall.py `PANES = 7` (SEG = 4 faces a pane on the curve: with 3 panes take about 9, the test wants under 4 degrees between two). `front[min(...)] = e` pulls the nearest bar to the door's and the bridge's edges: with 3 panes that shifts a bar by up to 1.5 u, look at the bays beside them. The transom `MID` 14.6 is the third cross bar: "the two cross beams stay" = 4.6 and 8.7, ask or judge by eye. East side: `east()` (1.32 u a pane). Cafe glass under the wing: `n = round((gl - 0.8) / 1.6)`.
+3. **A sheet** then: hall inside, evening and night, with the chandeliers; the front by day and evening, before and now ("before" pictures: build 63ecd359).
+
+## Then
+- Low and Medium; walks with the checker (platform, stairs, footbridge under the new edge; names below in #3's "Run"), the train passing under the roof, live's old saves, old saves in LA.
+- **Frame time before the station**, level with main: was +6.2 % High, +7.3 % Low BEFORE the glass; not measured since. Fewer window bars help. New draws: skin, clear strips, under sheet (three meshes that stay by themselves, laKeep), materials frame, bronzeglass.
+- The train's slanted nose as drawn (js/latrain.js, "const nose"; the train at home changes too: seats, boarding and standing stay right), more rugged mountains (js/laland.js), glass and shrubs at the front stair, the footbridge's two lifts that stand still (js/labridge.js, T.lift and lift2; the station's own run by laStationLiftAt), rain.
+- js/lalook.js puts a flag on the hall at (x0 + 4, z0 + 1) by the roof's height: not looked at since the roof is glass there.
+
+## Done by #4
+- **Roof after A-105** (docs/design/la/la-station-roof-A105.jpg, design/map-plan): one rectangle x -3.4 to 47.4 (over the first track), z -40 to 31, 16.4 at its lowest (z -16), 21 in the north, 24.6 in the south. Numbers: plan.json "roof" = js LA_STATION_HALL.roof (panel columns and rows). By the numbers 1.5 u over the train's highest part, 0.5 u over the island's roof; the side platform's roof lowered to 13.9.
+- **The skin** is one picture (js laStationSkinPicture), drawn from the same numbers. From beneath a filter (paneunder, LA_PANE_TINT): paint of 46 % does not show before a bright sky, a filter does.
+- **Night patch in the front glass**: the mirrored bright spot of the night sky; its shine is capped (calm()).
+- Entrance roof in bronze glass with one fold; the leaning column meets a beam inside; thin post on the white wing; door pulls have brackets.
+- fix/la-surfaces3 80745d4b2 joined. The station's LA_HALL is now **LA_STATION_HALL** (the studio has a LA_HALL).
+- scripts/la-still.cjs: a lens that looks up stays where it is set (the orbit controls lifted it onto the roof).
+
+## Run
+- Affected tests (base 75174352, on d00915b0): four files failed. Three were ours, cured in 63ecd359 and run again by themselves (la-tunnel-exit 5, unlisted-things 6, la-station-look 10, la-rooms 10, no failures); the fourth, scripts/cam-cabs.cjs without levelOf, is not of this branch. The whole was NOT run again.
+- Seen: pictures on High only, 9:12, 17:24, 21:00, each run without a page error (its "errors 1" is its own line "LA models ms"). hall.glb 1.25 MB, 22.9 thousand triangles (was 1.17 MB, 18.6).
+- NOT run: Low, Medium, any walk or trip, old saves, frame time, time to enter LA, build:web, smoke, npm test.
+
+## Tools
+- Views for la-still: A-105 `["fit",256,39,163,304,12,130,60]`, first drawing `["draw",239,10.5,194.8,317,12.5,132.8,30.8]`, above `["top",316,420,127.2,316,0,127.1,13]`, hall `["in",302,2.8,128,309,17,152,75]`. One run about 80 s, two at once are fine.
+- Blender: numpy 1.26 for python 3.12 in a folder (`pip install --target <dir> --python-version 3.12 --only-binary=:all: "numpy<2"`), then PYTHONPATH=<dir> PYTHONDONTWRITEBYTECODE=1 blender -b --python-use-system-env --python tools/blender/la-station/hall.py. For a quick look render the GLB with Cycles (12 samples, 800 px: 12 s for six views); Workbench has no display here.
+
+---
 # fix/la-station: LA Station after the drawing (LA station #3), READY for the coordinator, NOT live
 Sheet for Jeremiah: `.claude/handoffs/la-station-sheet-4.jpg` (not shown yet). Base: fix/la-surfaces2 f0d6c672 joined. The parts below (#2, #1) are older; where they differ, this holds.
 

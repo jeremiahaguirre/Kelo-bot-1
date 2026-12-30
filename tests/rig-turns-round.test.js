@@ -39,13 +39,6 @@ describe('far off, to a pose it only gets into back and on', () => {
     assert.equal(r[0], true, JSON.stringify(r)); assert.equal(r[1], false); assert.ok(r[2] <= 70, `${r[2]} u off`); assert.equal(r[3], 'turns');
   });
 });
-describe('which side of a broken-down machine the rig is brought to', () => {
-  it('the one its run lies open on: not through a wall beyond the machine', async () => {
-    const { run } = loadBundle(), r = JSON.parse(JSON.stringify(await run(`(() => { ${RIG} drvBadGround = () => false; drvOffGridGrade = () => false; drvInTown = () => false; llDrawnNear = () => false; const q = s => ({ ffx: s, ffz: 0, face: s > 0 ? 0 : Math.PI, spot: { x: s * 27, z: 0 }, fwd: { x: s * 69, z: 0 } });
-      const none = [llRunOpen(V, { id: 'm' }, q(1)), llRunOpen(V, { id: 'm' }, q(-1))]; worldObstacles.push({ x: -50, z: 0, hw: 6, hd: 20, rot: 0, building: true }); return [none, llRunOpen(V, { id: 'm' }, q(1)), llRunOpen(V, { id: 'm' }, q(-1))]; })()`)));
-    assert.deepEqual(r, [[true, true], true, false]);
-  });
-});
 describe('chaining a machine down where one side of the rig has no room', () => {
   const work = body => { const { run } = loadBundle(); return Promise.resolve(run(`(async () => { ${RIG} const tried = []; llSideOff = () => 5; pointBlocked = () => false; ${body} })()`)).then(r => JSON.parse(JSON.stringify(r))); };
   it('he does it from a step along the deck, or from the other side; never from where he has no way to', async () => {

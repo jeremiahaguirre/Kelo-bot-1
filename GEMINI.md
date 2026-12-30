@@ -308,6 +308,7 @@ Audit (get_session usage, 2026-12-15): almost all cost is cache reads, the whole
 ## 5. Current status
 
 - 2026-12-28 UPDATE 4: Jeremiah approved the look of the rock drill and the quarry shift and of the new blast dust ("Yes" to both; not going live).
+- 2026-12-30 14:15 UTC LA surfaces #4 stopped at fix/la-surfaces3 9deb0449, NOT READY; LA surfaces #5 STARTED on the same branch. The long frame there was the browser compiling its drawing code, in both builds; settled 26 before, 24 ms now.
 - 2026-12-30 14:10 UTC Hands #12 stopped at fix/hands-mind9 3328356, NOT READY: fists shut by themselves in one place (js/kelo-grip.js), frame time not measured; Hands #13 STARTED on the same branch (frame time first, then the 36 misses).
 - 2026-12-30 14:00 UTC Camera #19 stopped at fix/camera-out6 295ab83a, NOT READY; Camera #20 STARTED on the same branch (merges 21ab287a and smooth-play4 first).
 - 2026-12-30 13:55 UTC Two mornings (7:00 to 13:00) played on trial 21ab287: 0 let through, 0 page errors, standing free 9 of 179 and 9 of 180 min, one shut way of 6 s (was 222 s), 25 parked vehicles where they stood after a trip to LA. Left: BUG-749 (Daily life #5, next free slot). Round for camera-out4 running.

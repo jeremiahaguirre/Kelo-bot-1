@@ -399,6 +399,8 @@ function keloHandoffFrame(dt) {
       if (!H.up && !H.down && !H.pack && !H.out && H.waiters.length) { const w = H.waiters; H.waiters = []; w.forEach(f => f()); }
     }
 
+// How far his fists are shut round a long thing's handle as he takes it: they shut as they come to it, and it is lifted in them (a shovel rose in half open hands)
+function keloHandoffFist() { const U = keloHand.up; return U && U.long && U.t > U.contact - 0.25 ? 0.3 + 0.55 * smoothstep(Math.min(1, (U.t - U.contact + 0.25) / 0.25)) : null; }
 // His hands not on it yet at the moment he would have it, and still on their way: it waits for them, 0.4 s at most (a shovel, a wheel came the last 7 to 13 cm to him)
 function keloHandoffComing(U) {
       if (_hoReach.w < 0.5 || typeof keloPalmOff !== 'function') return false;

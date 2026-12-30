@@ -34,3 +34,9 @@ test('a hand is there by its palm, by the hollow of its fist, or by the handle i
   h.userData.palmShift = P(0, 0, 0.07); assert.ok(f(h, P(1, 1.945, 2.93)) < 1e-6);
   for (const [file, head] of [['js/woodshop.js', 'async function woodHandsOn('], ['js/cnc.js', 'async function routerHandsOn('], ['js/benchtools.js', 'async function benchHandsOn('], ['js/oilchange.js', 'async function oilHandsThere('], ['js/fuelhose.js', 'async function fuelHandThere('], ['js/glassstudio.js', 'R.on = () =>']]) { const s = read(file), k = s.indexOf(head); assert.ok(k > 0 && /keloPalmOff/.test(s.slice(k, k + 1100)), file); }
 });
+test('an easel is stood on its legs, a shovel laid down; a thing waits for hands still on their way to it', () => {
+  const src = read('js/kelo-handoff.js'), f = new Function('KELO_HANDOFF', cut(src, 'function keloHandoffComing(') + src.match(/function keloHandoffStands\(.*\n/)[0] + `let _hoReach = { w: 1, l: 1, r: 1 }, keloLeftHand = 0, keloRightHand = 0, off = 0; const keloPalmOff = () => off; return { stands: keloHandoffStands, coming: (U, d) => { off = d; return keloHandoffComing(U); } };`)({ tall: 1.2 });
+  assert.ok(f.stands({ hoW: 1.1 }, 2.6)); assert.ok(!f.stands({ hoW: 0.35 }, 2.3)); assert.ok(!f.stands({ hoW: 0.3 }, 0.9));
+  const U = {}; assert.ok(f.coming(U, 0.3) && f.coming(U, 0.2)); assert.ok(!f.coming(U, 0.2)); assert.ok(!f.coming({}, 0.05));
+});
+test('the form sides: every one of the four from the stack in turn, the one by the barrow last', () => { const s = read('js/shopmaker.js'), o = new Function('return ' + /const CAST_ORDER = (\[.*?\])/.exec(s)[1])(); assert.deepEqual([...o].sort(), [0, 1, 2, 3]); assert.equal(o[3], 1); });

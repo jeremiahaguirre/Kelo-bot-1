@@ -80,7 +80,7 @@ function laStationMaterials(W) {
       if (laStationMatsAt && laStationMatsAt.W === W) return laStationMatsAt.M;
       const M = laMaterials(), std = (color, roughness, metalness, o = {}) => new THREE.MeshStandardMaterial({ color, roughness, metalness, ...o });
       const lamp = laPolNightMat(W, { color: 0xfff3da, emissive: 0xffd9a0, on: 1.7, day: 0.22 });
-      const letters = laPolNightMat(W, { color: 0xfaf6ee, emissive: 0xfff0d6, on: 0.95, day: 0.06 });   // (one-sided: each of the two rows is seen from its own side)
+      const letters = laPolNightMat(W, { color: 0xfaf6ee, emissive: 0xfff0d6, on: 0.95, day: 0.4 });   // (one-sided: each of the two rows is seen from its own side)
       // (the lamps under the soffit light it after dark, and it the hall)
       const soffit = laPolNightMat(W, { color: 0xc49a6c, emissive: 0xc98a4a, on: 0.26, day: 0.16, roughness: 0.62, metalness: 0 });
       const white = laPolNightMat(W, { color: 0xeeeae2, emissive: 0xffd9a8, on: 0.1, day: 0, roughness: 0.6, metalness: 0 });

@@ -271,6 +271,7 @@ async function repl(S, D) {
     for (const s of S) await s.page.evaluate(() => { if (window.__rail) window.__rail(0); });
     const got = S.map(() => []);
     for (let k = 0, turn = 0; k < +FRAMES; k += TURN, turn++) for (let j = 0; j < S.length; j++) { const i = (turn % 2 ? S.length - 1 - j : j) + (turn >> 1); got[i % S.length].push(...await S[i % S.length].page.evaluate(([n, st]) => window.__frames(n, st), [TURN, STEP])); }
+    if (process.env.DUMP) require('fs').writeFileSync(process.env.DUMP, JSON.stringify(got));   // (DUMP=<file>: every frame of every copy, [ms, solid, draws, triangles, x, z, camera])
     if (P.length) profile(await Promise.all(P.map(async c => { const r = (await c.send('Profiler.stop')).profile; await c.detach(); return r; })), +FRAMES);
     // (frame k in all of them: how much each is off their mean, then the middle half of that over all frames)
     const all = got[0].map((_, k) => mean(got.map(g => Math.log(g[k][0] || 1)))), each = got.map(g => mid(g.map((q, k) => Math.log(q[0] || 1) - all[k]))), side = i => each.filter((_, j) => j % 2 === i), sd = v => { const m = mean(v); return Math.sqrt(v.reduce((a, q) => a + (q - m) ** 2, 0) / Math.max(1, v.length - 1)); };

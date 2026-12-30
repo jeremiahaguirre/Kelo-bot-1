@@ -1,4 +1,4 @@
-// The film sets of Sound Stage 2 that are models (js/lastudio.js LA_SETS, tools/blender/studio/set_*.py): real size, their things where the code looks for them,
+// The film sets of Sound Stage 2 and of the backlot's street that are models (js/lastudio.js LA_SETS, tools/blender/studio/set_*.py): real size, their things where the code looks for them,
 // a free way for him round what stands in them, few meshes
 const { test } = require('node:test'), assert = require('node:assert'), fs = require('fs'), path = require('path');
 const ROOT = path.join(__dirname, '..'), src = fs.readFileSync(path.join(ROOT, 'js', 'lastudio.js'), 'utf8');
@@ -12,8 +12,8 @@ function points(G, name) {
 }
 const U = 1.6, MARKS = [[-3.5, -11.5], [0.5, -14.5], [4.0, -12.5]].map(([x, z]) => [x / U, (z + 17.5) / U]);
 const markOf = act => MARKS[/\d$/.test(act) ? +act.slice(-1) : 1], turned = ([x, y, z], tip, ry) => { const c = Math.cos(tip), s = Math.sin(tip), a = x * c - y * s, b = x * s + y * c; return [a * Math.cos(ry) + z * Math.sin(ry), b, -a * Math.sin(ry) + z * Math.cos(ry)]; };
-test('every job of Stage 2 has its set from Blender, and every line that names a thing has it', () => {
-  const roles = Function('return ' + src.match(/const LA_ROLES = (\[[\s\S]*?\n\]);/)[1])().filter(r => r.location === 'stage2'); assert.equal(roles.length, 8);
+test('every one of the eleven jobs has its set from Blender, and every line that names a thing has it', () => {
+  const roles = Function('return ' + src.match(/const LA_ROLES = (\[[\s\S]*?\n\]);/)[1])(); assert.equal(roles.length, 11);
   for (const r of roles) { const D = SETS[r.set]; assert.ok(D, r.id + ' has no set'); for (const b of r.scripts.flat()) if (/^(water|typeStand|twist|machine|paint)$/.test(b.act)) assert.ok(D.hand[b.act + b.mark] || (b.mark === 1 && D.hand[b.act]), `${r.id}: "${b.line}" (${b.act} at ${b.mark}) with empty hands`); }
 });
 // (what he pours, stirs, writes and turns: the way of its spout or tip and of the hand)
@@ -28,8 +28,10 @@ for (const kind in SETS) {
   const D = SETS[kind], G = glb(D.file), P = points(G, 'Set'), high = D.high || 3.75;
   test(kind + ': as wide and high as a set of the stage, its foot on the floor, no more than six meshes', () => {
     const lo = [0, 1, 2].map(i => P.reduce((m, p) => Math.min(m, p[i]), 9)), hi = [0, 1, 2].map(i => P.reduce((m, p) => Math.max(m, p[i]), -9));
-    assert.ok(lo[1] > -0.06 && lo[1] < 0.01, 'foot ' + lo[1]); assert.ok(hi[1] >= 3 && hi[1] <= high, 'height ' + hi[1]); assert.ok(lo[0] > -6.4 && hi[0] < 6.4 && lo[2] > -3.2 && hi[2] < 5, [lo, hi].join());
-    assert.ok(G.j.nodes.find(n => n.name === 'Set').children.length <= 6); assert.ok(G.b.length < 3e6);
+    assert.ok(lo[1] > -0.06 && lo[1] < 0.01, 'foot ' + lo[1]); assert.ok(hi[1] >= 3 && hi[1] <= high, 'height ' + hi[1]);
+    // (a front of the backlot: 22 m wide, its rooms and the scaffold that holds it clear of the lot's way 6.9 m behind it)
+    if (D.out) assert.ok(lo[0] > -11.15 && lo[0] < -10.8 && hi[0] < 11.15 && hi[0] > 10.8 && lo[2] > -6.7 && hi[2] < 5.6, [lo, hi].join()); else assert.ok(lo[0] > -6.4 && hi[0] < 6.4 && lo[2] > -3.2 && hi[2] < 5, [lo, hi].join());
+    assert.ok(G.j.nodes.find(n => n.name === 'Set').children.length <= (D.out ? 7 : 6)); assert.ok(G.b.length < 3e6);
     for (const m of G.j.meshes) assert.ok(m.primitives[0].attributes.COLOR_0 !== undefined, m.name + ' has its colours');
     for (const n in D.moves || {}) assert.ok(points(G, n).length, n);
   });

@@ -119,10 +119,11 @@ class Set:
         self.box(0, 0.1, 0, 0.14, 0.035, 0.05, 0xc2571a, b=0.01); self.pop()
 
     def text(self, t, x, y, z, h, c, k='matte', deep=0.004, align='CENTER', fat=0.0, ry=0):
-        """letters in relief, h high, their foot at y, facing +z; fat: how much stouter than the font is"""
-        cu = bpy.data.curves.new('t', 'FONT'); cu.body = t; cu.align_x = align; cu.size = h / 0.7; cu.extrude = deep / 2; cu.offset = fat; cu.resolution_u = 3
+        """letters in relief (thinner than 3 mm: painted, only their face), h high, their foot at y, facing +z; fat: how much stouter than the font is"""
+        cu = bpy.data.curves.new('t', 'FONT'); cu.body = t; cu.align_x = align; cu.size = h / 0.7; cu.extrude = deep / 2; cu.offset = fat; cu.resolution_u = 3 if h > 0.1 else 1
         o = bpy.data.objects.new('t', cu); bpy.context.collection.objects.link(o); me = o.evaluated_get(bpy.context.evaluated_depsgraph_get()).to_mesh()
-        self.push(x, y, z + deep / 2, ry); self.put([v.co[:] for v in me.vertices], [list(f.vertices) for f in me.polygons], c, k); self.pop(); bpy.data.objects.remove(o)
+        self.push(x, y, z + deep / 2, ry); fs = [list(f.vertices) for f in me.polygons if deep >= 0.003 or f.normal.z > 0.5]; self.put([v.co[:] for v in me.vertices], fs, c, k)
+        self.pop(); bpy.data.objects.remove(o)
 
     def sheet(self, x0, x1, y0, y1, z, c, nx=20, ny=12, k='glow'):
         """a painted board: c(x, y, z) at every corner of a grid"""
@@ -173,6 +174,7 @@ class Set:
                     b.inputs['Roughness'].default_value, b.inputs['Metallic'].default_value = r, me9
                     vc = n.new('ShaderNodeVertexColor'); vc.layer_name = 'Col'; m.node_tree.links.new(vc.outputs['Color'], b.inputs['Base Color'])
                     m.use_backface_culling = True; mats[k] = m
+                    if k == 'pane': b.inputs['Alpha'].default_value = 0.16; m.blend_method = 'BLEND'   # (glass one sees through, set_street.py)
                 me.materials.append(mats[k]); o = bpy.data.objects.new(f'{pn}_{k}', me)
                 top = bpy.data.objects.get(pn)
                 if not top: top = bpy.data.objects.new(pn, None); bpy.context.collection.objects.link(top)

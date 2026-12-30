@@ -308,6 +308,7 @@ Audit (get_session usage, 2026-12-15): almost all cost is cache reads, the whole
 ## 5. Current status
 
 - 2026-12-28 UPDATE 4: Jeremiah approved the look of the rock drill and the quarry shift and of the new blast dust ("Yes" to both; not going live).
+- 2026-12-31 01:35 UTC fix/driving-last6 76d3305 READY 2 (joins trial/update4c with daily-life3 4c3d49fa). Camera out #7 STARTED (fix/camera-out7: glass studio lid, studio gate, lift beam, garage, unmeasured places). Next free slot: LA surfaces #6, then LA station #6, LA studio #9.
 - 2026-12-31 01:15 UTC BUG-762 (idle evening) cured: fix/daily-life3 4c3d49fa READY, joins trial/update4c next. Jeremiah allowed acg-download.struffelproductions.com (ambientCG downloads) in the environment. LA penthouse #7: baked light proven in a test room.
 - 2026-12-31 01:05 UTC plays on trial/update4c 95e7dd8d5 looked at (LA 7:00 to 9:07 with 401 pictures, lift, low-loader both ways, weld, birdhouse, can, oil change): good but for the pretzel bench, cured debf220b5, its round runs; then LA frame times.
 - 2026-12-31 00:55 UTC JEREMIAH on penthouse sheet 2: "No better texture and realism please" (.claude/plans/la-penthouse.md, last part: scanned materials, light baked in Blender, rounded shapes, baked reflections; the great room first, shown to him). Sheets of the studio lot and the dealership WAIT and get the same treatment. Hands sheet 12 may be shown.

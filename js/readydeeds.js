@@ -59,6 +59,23 @@ const READY_DEEDS = [
   { key: 'round', title: 'Seeing that his doors are shut for the night', emoji: '🔦', place: 'the doors of his buildings', spot: () => roundStands()[0], face: roundFace, stops: () => roundStands().slice(1), act: 'look',
     when: now => now.hour >= 21 || now.hour < 5, about: 'the doors at night', wonder: 'Does a building know when it is alone?', say: 'One last look at the doors.',
     diary: 'I went by the Storehouse and the Museum in the dark and saw that their doors were shut.' },
+  // (places that stood there and that he never went to see: with too few, a new game's evening was the same book six times)
+  // (the dock is built with his first boat, js/vehicles.js)
+  { key: 'dock', title: 'Standing at the end of the dock', emoji: '🌊', place: 'the end of the dock', spot: () => (typeof DOCK_DECK !== 'undefined' ? { x: DOCK_DECK.x, z: DOCK_DECK.z0 + 1 } : { x: 2.1, z: 14 }), face: s => ({ x: s.x, z: s.z + 10 }), act: 'look',
+    when: () => typeof dockGroup !== 'undefined' && Boolean(dockGroup) && !lakeFrozen(), about: 'the deep water', wonder: 'How far down does the light go?', say: 'Out here there is water on three sides.',
+    diary: 'I walked out to the end of the dock and looked at the water, where it gets too deep to see the bottom.' },
+  { key: 'station', title: 'Watching the line at Valley Station', emoji: '🚉', place: 'Valley Station', spot: () => ({ x: 107, z: -36 }), face: () => ({ x: SITE.railCorridor.laStop.x, z: SITE.railCorridor.laStop.z }), act: 'look',
+    when: () => typeof laUnlocked === 'function' && laUnlocked(), about: 'the railway', wonder: 'Do the rails feel a train coming before anyone hears it?', say: 'From here the line runs all the way to LA.',
+    diary: 'I stood below Valley Station for a while and looked along the line.' },
+  { key: 'plant-gate', title: 'Looking up at the silos of the plant', emoji: '🏭', place: 'the gate of the plant', spot: () => ({ x: 124, z: -26 }), face: () => SITE.plants.batch, act: 'look',
+    about: 'the silos of the plant', wonder: 'How much road is standing in there, waiting?', say: 'They look even taller from down here.',
+    diary: 'I stood outside the gate of the plant and looked up at the silos.' },
+  { key: 'quarry', title: 'Looking up at the quarry', emoji: '⛰️', place: 'the foot of the quarry', spot: () => ({ x: -200, z: -160 }), face: () => SITE.quarry.face, act: 'look',
+    about: 'the rock in the quarry', wonder: 'How long did the mountain take to lay all that down?', say: 'All of that was the bottom of something once.',
+    diary: 'I went as far as the foot of the quarry and looked up at the rock.' },
+  { key: 'runway', title: 'Looking down the runway field', emoji: '🛫', place: 'the south end of the runway field', spot: () => ({ x: SITE.runway.centerX, z: SITE.runway.maxZ + 2 }), face: s => ({ x: s.x, z: s.z - 100 }), act: 'look',
+    about: 'the runway field', wonder: 'How long does the ground have to be before you can leave it?', say: 'So long and so level. You could take off from here.',
+    diary: 'I stood at the end of the runway field and looked down the whole length of it.' },
   // (a visit: the door, the counter and the seat are the cafe's own, js/interiors.js)
   { key: 'cafe', title: 'A visit to Bean & Byte', emoji: '☕', place: 'the cafe', visit: 'cafe', spot: () => TOWN_LOCATIONS.cafe,
     about: 'the sound of the cafe', wonder: 'Why does an espresso machine sound like rain far out at sea?', say: 'I missed the hiss of the steam wand.' }
@@ -152,11 +169,13 @@ const takingEasy = { on: false, since: 0, read: 0, visit: null, seat: 'lake', sp
 // Three seats: the water's edge, a chair in the cafe, his own sofa. Each rests for three hours of his day once he has sat there, as any pastime does, however he came to
 // the cafe; with all three at rest he goes to the one of longest ago, but never to the cafe again: he went four times of an evening, from the water in and out again (BUG-749)
 const EASY_CARD = { lake: 'Taking it easy by the lake', home: 'Taking it easy on his sofa' };
+// (by the water it is one shore, whether he sits there or watches the ripples)
+const EASY_DEED = { cafe: 'deed:cafe', lake: 'deed:shore' };
+function easyRests(s) { return pursuitResting('easy:' + s) || pursuitResting(EASY_DEED[s]); }
 function easySeat() {
       const wet = isRaining() || lakeFrozen(), seats = ['lake', 'cafe', 'home'].filter(s => !(s === 'lake' && wet) && s !== takingEasy.left);
-      const rests = s => pursuitResting('easy:' + s) || (s === 'cafe' && pursuitResting('deed:cafe'));
       const until = s => (state.activityCooldowns || {})['did:easy:' + s] || 0;
-      return seats.find(s => !rests(s)) || seats.filter(s => s !== 'cafe').sort((a, b) => until(a) - until(b))[0] || 'home';
+      return seats.find(s => !easyRests(s)) || seats.filter(s => s !== 'cafe').sort((a, b) => until(a) - until(b))[0] || 'home';
     }
 // Time on his hands: he reads up on machines he does not know yet, six at a sitting, before he only sits
 function easyRead() {
@@ -186,12 +205,11 @@ function easyWork() {
       return false;
     }
 // An evening at home: the book off his shelf, a good while with it on the sofa (js/reading.js), in place of only sitting there; he goes on where he stopped. Before this he
-// only ever read when asked. again: everything rests and he has been in bed: on with it, an hour of his day after he took it up
-const EASY_EVENING = 19, EASY_BOOK_LEAVES = 48, EASY_BOOK_AGAIN_MS = 30 * 60000, EASY_SIT_MS = 10 * 60000, EASY_SOFA_MS = 20 * 60000;
+// only ever read when asked.
+const EASY_EVENING = 19, EASY_BOOK_LEAVES = 48, EASY_SIT_MS = 10 * 60000, EASY_SOFA_MS = 20 * 60000;
 function easyEvening() { const h = readyNow().hour; return h >= EASY_EVENING || h < 5.5; }
-function easyBook(again = false) {
-      const left = ((state.activityCooldowns || {})['did:easy:book'] || 0) - Date.now();
-      if (!easyEvening() || typeof readABook !== 'function' || left > (again ? PURSUIT_REST_MS - EASY_BOOK_AGAIN_MS : 0) || !canTryKey('read') || (typeof interiorVisitNow !== 'undefined' && interiorVisitNow)) return false;
+function easyBook() {
+      if (!easyEvening() || typeof readABook !== 'function' || pursuitResting('easy:book') || !canTryKey('read') || (typeof interiorVisitNow !== 'undefined' && interiorVisitNow)) return false;
       pursuitDone('easy:book'); pursuitDone('easy:home');
       tryKey('read', async () => { const r = await readABook('A Quiet Evening', { turns: EASY_BOOK_LEAVES }); return Boolean(r && r.ok); });
       return true;
@@ -240,9 +258,12 @@ function takeItEasy(all = false) {
       const again = takingEasy.spent > 0 && Date.now() - takingEasy.up < EASY_BACK_MS && !(takingEasy.seat === 'lake' && (isRaining() || lakeFrozen()));
       if (!again) takingEasy.spent = 0;
       // (every seat has had him within three hours: to bed, if it is night and he has not been)
-      if (!again && ['lake', 'cafe', 'home'].every(s => pursuitResting('easy:' + s) || (s !== 'home' && easyEvening())) && (easyBed() || easyBook(true))) return true;
+      if (!again && ['lake', 'cafe', 'home'].every(s => easyRests(s) || (s !== 'home' && easyEvening())) && easyBed()) return true;
+      // (he has been in bed this night: up again he does something, he does not sit down. With everything at rest, what he did longest ago)
+      const deed = easyEvening() && typeof sleptTonight === 'function' && sleptTonight() && readyDeedsOpen()[0];
+      if (deed) { noteDecision(deed.title); doReadyDeed(deed, 'Spontaneous Whim'); return true; }
       const seat = again ? takingEasy.seat : easySeat(), home = seat === 'home', was = takingEasy.left; takingEasy.left = null;
-      pursuitDone('easy:' + seat);
+      pursuitDone('easy:' + seat); if (seat === 'lake') pursuitDone('deed:shore');
       if (seat === 'cafe') { pursuitDone('deed:cafe'); directKeloToActivity('cafe', was ? 'Enough of that for now. A chair in the cafe would be nice.' : 'Nothing has to happen right now. I will sit here a while.', 'Taking It Easy'); return true; }
       (async () => {
         state.isBusy = true;

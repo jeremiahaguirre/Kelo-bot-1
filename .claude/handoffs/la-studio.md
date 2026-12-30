@@ -1,17 +1,41 @@
-# fix/la-studio (LA studio #1; go on as LA studio #2), from fix/la-days 4548f5ad. No pull request, no AI lines
-READY 1 = 6277442: the train's light alone (pair: la-studio/train-before-after.jpg). READY 2 is not reached: the sheet of three pairs for Jeremiah waits for the hall.
+# fix/la-studio (LA studio #2; go on as LA studio #3), from fix/la-days 4548f5ad. No pull request, no AI lines
 | point | state |
 |---|---|
-| 0 train | done, seen at night, day, tunnel (High), night (Low) |
-| 1 kitchen | built and in the game: set-kitchen.glb, LA_SETS in js/lastudio.js; one shoot played (2 takes seen), 0 page errors |
-| 2 hall | NOT begun: only two lamps moved (one behind the window, one outside the right flat) |
-| 3 seven sets, 4 casting, costume, make-up | not begun, not looked at |
-How a set works: LA_SETS[kind] = file, floor, via (ways round what stands in it), hand (act -> part he takes and lays back), label. Fetched when the shoot is asked for, shaders made while it is hidden, then the room is shown, thrown away after the wrap; without the file the old boxes stand there. Colours sit at the corners, so a set is five meshes; matchRendererEncoding is needed or all is far too dark.
-Make one: PYTHONPATH=/usr/lib/python3/dist-packages blender -b -P tools/blender/studio/set_kitchen.py (Blender's python needs apt python3-numpy); look at it in seconds: set_shot.py. Helpers: tools/blender/studio/set_lib.py (flat with frame, brace, sandbag, cloth, turned things). tests/film-sets.test.js measures every entry of LA_SETS by itself.
-Look: la-studio/run.sh <out> take <name> 68 4 _site high 12 7 --big --from 44, SIZE=950x594; PRE="const ROLE='diner'; const ONLY=['table'];" (views: null = the player's, side, behind, hall, table). trainlook.js and ridehome.js for the train. A run that writes to an old folder leaves the old pictures in it.
-OPEN in the kitchen: the jug stays upright over the bowl, no milk is seen (pose waterPour, js/kelo-clips.js); how far his hand is from the grip NOT measured (Hands #7: new are the jug in 'water', the spoon in 'paint', the spoon not played); 'machine' (one scoop) and 'inspect' have nothing of their own; the cloth under the bowl looks dark; the cereal box half hides the jug from the right.
-NOT measured: frame time of the take, a frame over 30 ms when the set comes, Low, the third take and the still for the poster; live's save. laShotHidden asks rays of the set's 24 000 triangles: look there first if a frame is long. js/laclip.js (Museum clip) builds the set at once: it shows the old boxes unless the file is loaded already.
-Hall (stage units, door side z 0, set z -17.5 to -7, x -8 to 8; hall 52.8 x 60.3, 20 high; the grid at 16): his way is (7,-2), (3,-6.5), mark (-3.5,-11.5); camera A on its track (-2.5,-4.2 to -9.1), B (5.5,-7), slate walks (-4,-7.1) to (-0.9,-8.3), boom (-5.2,-8.6), director (-7.5,-5), monitors (-9.5,-3.6). New crew: laCrewFigure in laBuildStageTwo and swap() in js/lacrowd.js:246 (LA days' file: ask). laPersonHolds holds a slate only; the boom man's hands are empty.
-Mine and outside the repo: an empty file /la-days/run.sh in the old container, of no matter.
-From the coordinator, 2026-12-30 (messages of 04:31 to 04:34 UTC): the train's look is approved, passed on as Jeremiah's words "Yes the train looks good to me" (the look; going live is his own yes); 6277442 stays as it is and is named for the next join.
-ORDER for #2: 1) kitchen's open points and the hall 2) the sheet of three pairs, sent at once 3) the other seven sets, then casting, costume and make-up 4) the lot OUTSIDE against the lower half of docs/design/la/la-station-studio-concept.jpg (origin/design/map-plan; Jeremiah sent the drawing himself): gate with standing letters, iron fence with globe lamps, stages 1 to 3 in worn plaster with roller doors, pipes and scaffold, trucks, lamps and cases in the yard, Casting & Production Offices with rounded corner windows. First the list of what differs, each with a picture beside it, to the coordinator; then the worst first. The station is another machine's (fix/la-station).
+| 0 train | done (6277442, the look approved, passed on as Jeremiah's "Yes the train looks good to me"; leave it) |
+| 1 hall | done: hall-stage.glb, LA_HALL in js/lastudio.js |
+| 2 kitchen | done: pour, spoon, poster still, Museum clip |
+| 3 measured | done, below |
+| 4 sheet | la-studio/sheet-stage.jpg, sent to the coordinator; Jeremiah's answer is not in yet |
+| 5 seven sets, 6 casting, costume, make-up, then the lot outside | NOT begun, not looked at |
+READY 2 = the branch as pushed with this handoff: train, kitchen and hall together. Merging and going live are his own yes.
+
+## What was measured
+| what | result |
+|---|---|
+| JS of a frame in the take, everything on against nothing on, one page in turns (perf-in.cjs) | High 10.04 against 11.84 ms (-15.8 %), Low 9.01 against 11.00 (-15.6 %); draws 286 against 334, 223 against 266 |
+| two builds against each other, each alone (perf.cjs) | useless here: the SAME build twice gave 14.4 and 12.1 ms. So "not slower than 4548f5ad" rests on the turns above, not on a build against build number. That old build was run once, before the streets were hidden: 9.8 ms, the branch then 12.7 |
+| longest frames from asking for the shoot to the lights (perf-entry.cjs, High) | now 62, 57, 55, 50; old build 70, 58, 55, 41. NOT under 30 ms in either: shaders being linked (shaderWarmLink) and the ordinary picture. Set 3 ms, hall 1 ms, monitors at most 6, the lens' choice (laShotPast) at most 1.5 |
+| palm to grip | jug 1.5 cm while it pours, spoon at most 6.9; crew: wrist 9 cm from the grip (the palm is that far on) |
+| tests | affected against 4548f5ad: 57 of 57 files; both builds; smoke 174 models, 0 errors; live's save made in LA loads, the money is right, a whole shoot plays on it, 0 page errors |
+NOT done: a real graphics card; Low looked at in pictures; the hall by night (the sun is off in there, but the exposure of the night stays); the other sets' boxes in the new hall; hearing the takes.
+
+## How it works
+- LA_SETS[kind] = file, floor, via, block (boxes the lens' choice asks instead of triangles: name everything tall), hand (act -> part, at, pour), label. A string in hand = the same thing as another act.
+- pour (laSetPour): spout in the part's own frame, to, over, tip, r, color, fill [y0, y1, r0, r1], rest (his other hand); stir instead of over/r/fill; arm 'r' = his LEFT hand. Good for the diner's coffee (act 'water') as it is. It puts the thing by userData.armHold and leads the hand with setKeloReach: Hands #7's files are not touched, nothing was needed from them.
+- Hall: parts Set, Roof (goes into the building's roof group), Front, Door (origin at its hinge). Class 'baked' = light of its lamps painted on, drawn without lamps (level: LA_HALL.take / work); 'lit' lamps, 'soft' softboxes (on with the film light), 'red' = st.redLamp.
+- laStageCrewTick: roof on while the lens is inside, sun off under it, door, camera and boom glide with their people. laHallShut: with the door shut every named la-* child of W.group without a lamp is not drawn, solidKept keeps it solid; all back in laHallGone. laCrewJobs: hands (laPersonHolds with userData.grips) and looks (laPersonLooks), every third frame.
+- js/lacrowd.js: only two more swap() and ownSeat (no wooden chair under those whose seat comes with the hall).
+- Make a set: PYTHONPATH=/usr/lib/python3/dist-packages blender -b -P tools/blender/studio/set_<kind>.py (apt python3-numpy). A colour may be a function of (x, y, z): smooth painted skies. tests/film-sets.test.js measures every entry of LA_SETS and the hall by itself.
+- Look: from the repository's root: PRE="const ROLE='diner'; const SCRIPT=1; const ONLY=[null,'side','behind','hall','table','crew','lap','door'];" SIZE=950x594 .claude/handoffs/la-studio/run.sh <out> take <name> 68 4 _site high 12 7 --big --from 44. still.js = whole shoot with the poster's still, clip.js = the Museum clip, savela.js/loadla.js = live's save. Notes are only written with a picture: let --every fall after the end.
+
+## Next: the seven sets (diner, noir pier, Roxy, starship, vault, forest, lakeside). What he does at marks 0, 1, 2 over all scripts
+| set | must be there |
+|---|---|
+| diner | 1 and 0 'water': coffee pot and mug; 0 inspect: rain on the window with neon, pie case; stools, booths, coffee machine |
+| forest | 0 inspect redwoods, tracks by the signpost at 1; 1 'water': spring water; 0 'paint': field journal; the river and a ridge behind |
+| noir | 1 inspect brass key; 0 inspect footprints by the crate; 2 'paint' the ledger; 1 'typeStand' notebook; fog, lamp, ferry |
+| roxy | microphone, folded curtains, footlights, balcony; 1 and 0 'paint' are gestures: nothing to hold |
+| starship | consoles at 0 and 1 ('typeStand', 'machine'), 1 'twist': plasma wrench on a coil; window with stars |
+| vault | dial at 0 and wheel at 1 ('twist'), keypad at 1 ('typeStand', 'machine'), laser grid, the golden blueprint |
+| indie_star | painted lake and pine ridges, dock, workbench, 1 'paint' |
+Then a sheet of all eight; casting office, costume room, make-up table (look, list what is bare); the lot outside against the lower half of la-station-studio-concept.jpg and la-studio-lot-site-C103.jpg (docs/design/la on origin/design/map-plan): first the list with pictures to the coordinator.

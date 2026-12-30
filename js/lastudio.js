@@ -1451,7 +1451,7 @@ async function laSetTake(set, act, mark = 1) {
 // His hands on what stands there. l, r: where (metres, in the set); move: 'type' (each finger's tap in turn, along the keys: w, how far they go), 'stroke' (slowly down and up), 'turn'
 // (both go round at [x, y, z] in the plane of the set's x and y, or by ry another one, to and fro by swing; part: what turns with them)
 function laSetHands(set, D) {
-      const U = LA_U, out = {}, base = {}, was = {}, c = D.at && new THREE.Vector3(...D.at).multiplyScalar(U), ax = new THREE.Vector3(...(D.axis || [0, 0, 1])).normalize(), P = D.part && set.userData.move[D.part], palms = [], t0 = performance.now();
+      const U = LA_U, out = {}, base = {}, was = {}, c = D.at && new THREE.Vector3(...D.at).multiplyScalar(U), ax = new THREE.Vector3(...(D.axis || [0, 0, 1])).normalize(), P = D.part && set.userData.move[D.part], palms = [], clock = keloClock();
       for (const s of ['l', 'r']) if (D[s]) { base[s] = new THREE.Vector3(...D[s]).multiplyScalar(U); out[s] = new THREE.Vector3(); }
       // (where they are t seconds on, in the world)
       const at = t => {
@@ -1468,7 +1468,7 @@ function laSetHands(set, D) {
         return out;
       };
       const step = () => {
-        const t = (performance.now() - t0) / 1000, e = Math.min(1, t / 0.8), k = e * e * (3 - 2 * e); at(t);
+        const t = clock() / 1000, e = Math.min(1, t / 0.8), k = e * e * (3 - 2 * e); at(t);
         // (from where his hands are, not in one jump)
         for (const s in out) { if (!was[s]) { const n = palms.reduce((m, p) => (!m || p.distanceTo(out[s]) < m.distanceTo(out[s]) ? p : m), null); was[s] = (n || out[s]).clone(); } if (k < 1) out[s].lerpVectors(was[s], out[s], k); }
       };

@@ -6,7 +6,8 @@
 | Museum films | all eleven open and play to the end (clips.js); the eight of Stage 2 show the new set and what he does with it. No voices, only subtitles |
 | next: backlot jobs (coffee house, saloon, picture palace) | not begun; their films still stand in bare rooms (laStageSet cafe_extra, saloon, boulevard_heist) |
 | then costume and make-up, casting; then BUG-730 in js/lastudiolot.js | not begun |
-Small points still open: hard hats and orange vests on the crew, boom man's forearms, torn curtain edge, lighter squares on the lining, white specks in the air; thin gold lines (joints of the flats) on the vault's green wall. The tray, the pad and the wheel: measured at 1.5 to 4 cm (starship), the vault's pad and wheel not measured again after the change.
+Small points still open: hard hats and orange vests on the crew, boom man's forearms, torn curtain edge, lighter squares on the lining, white specks in the air; thin gold lines (joints of the flats) on the vault's green wall. OPEN: at the vault's wheel (twist1) his palms stop 8 and 13 cm short.
+Measured by LA studio #3: palms to their places 1.5 to 5 cm at helm, ship's pad and vault pad, things he takes 1.5 to 3.3 cm while he works; all seven shoots to the wrap (3 takes, wage right, film in the Museum, nothing left, 0 errors); a frame in the take on High, everything on against nothing: forest or vault 7.4 against 8.7 and 7.2 against 8.2 ms; affected tests 31 of 31 files, both builds, smoke 174 models 0 errors. NOT measured: Low in pictures, night, a real graphics card, an old save on this build, a click on the poster itself (the films were opened by laClipOpen). The unit tests do not catch a wrong clock in laSetHands (NaN): acts.js does.
 
 ## What was measured
 | what | result |

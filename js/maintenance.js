@@ -187,7 +187,8 @@ if (typeof driveVehicle === 'function') {
         }
         // towed in: only the last metres at the shop (into the bay, out again), at half speed (said the first time:
         // on the way out the repair is already in, and only its finish clears the breakdown)
-        if (!v.broken.crawled) {
+        if (v.broken.boost) state.speechBubble = `Booster pack on the ${plain}'s flat battery, to bring it out to where the low-loader can load it.`;
+        else if (!v.broken.crawled) {
           state.speechBubble = v.broken.part === 'battery' ? `Booster pack on the ${plain}'s flat battery, just to move it the last few metres at the shop.`
             : `The ${plain} only goes the last few metres at the shop, slowly (${v.broken.why}).`;
           v.broken.crawled = true;
@@ -216,6 +217,8 @@ if (typeof keloEveryFrame === 'function') keloEveryFrame(() => {
 const MAINT_CRAWL = 30;   // units (about 19 m): the shop's apron
 const MAINT_CRAWL_LANE = 62;   // from behind the garage hall or the lane beside it, where a tow leaves it with LA (maintTowClear): round the hall and to its door
 function maintCrawlOk(v, target) {
+      const B = v && v.broken && v.broken.boost;
+      if (B && target && Math.hypot(target.x - B.x, target.z - B.z) < 1) return true;   // (on the booster pack, out to where the low-loader can load it: js/lowloader.js)
       const T = v && v.broken && v.broken.towed ? v.broken.towedTo : null;
       if (!T || !target || !Number.isFinite(target.x) || !Number.isFinite(target.z)) return false;
       const far = T.lane ? MAINT_CRAWL_LANE : MAINT_CRAWL;

@@ -308,6 +308,7 @@ Audit (get_session usage, 2026-12-15): almost all cost is cache reads, the whole
 ## 5. Current status
 
 - 2026-12-28 UPDATE 4: Jeremiah approved the look of the rock drill and the quarry shift and of the new blast dust ("Yes" to both; not going live).
+- 2026-12-31 03:20 UTC trial/update4c 6b0358d09 tested (682 of 682 files, builds, smoke, six saves; daily-life3 4c3d49fa, driving-last6 76d3305, hands-mind11 121e34ebc in). Next round there: la-days4 c63275b0a + smooth-play6 a0c6d6765, then all plays and frame times.
 - 2026-12-31 03:10 UTC fix/la-surfaces4 178b36848 = LA surfaces + trial/update4c 238318227, tested: the base for penthouse, helicopter, station, studio lot, dealership (the LA update after update 4).
 - 2026-12-31 02:50 UTC LA days #5 STARTED (fix/la-people from fix/la-days4: LA day seed 23 for update 4, then BUG-755).
 - 2026-12-31 02:45 UTC fix/smooth-play6 a0c6d6765 READY (joins trial/update4c), Smooth play #8 STARTED (fix/smooth-play7: home tables against live, BUG-747, BUG-677). All eight slots and the helicopter's are used; next free: LA station #6, LA studio #9, LA dealership #4.

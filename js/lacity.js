@@ -263,15 +263,20 @@ function laPalmTrunkTexture() {
       return laPalmBark.map(q => { const t = new THREE.CanvasTexture(q); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(1, 18 / LA_PALM_BARK); t.anisotropy = 4; return t; });   // (18 m: a palm's middle height)
     }
 function laPalmBarkPaint() {
-      const X = 128, Y = 256, mk = () => { const c = document.createElement('canvas'); c.width = X; c.height = Y; return c; }, c = mk(), h = mk(), cx = c.getContext('2d'), hx = h.getContext('2d'), A = cx.createImageData(X, Y), B = hx.createImageData(X, Y);
+      const X = 192, Y = 384, mk = () => { const c = document.createElement('canvas'); c.width = X; c.height = Y; return c; }, c = mk(), h = mk(), cx = c.getContext('2d'), hx = h.getContext('2d'), A = cx.createImageData(X, Y), B = hx.createImageData(X, Y);
       const at = (i, j, m, n, s) => laLandHash((i % m) + 997 * s, j % n);
       const N = (x, y, m, n, s) => { x *= m; y *= n; const i = Math.floor(x), j = Math.floor(y), u = x - i, v = y - j, a = u * u * (3 - 2 * u), b = v * v * (3 - 2 * v); return (at(i, j, m, n, s) * (1 - a) + at(i + 1, j, m, n, s) * a) * (1 - b) + (at(i, j + 1, m, n, s) * (1 - a) + at(i + 1, j + 1, m, n, s) * a) * b; };
+      // Fibres run up the trunk, each strand from its own height on: with all of them beginning in the same rows they made a net
+      const strand = (i, y, m, n, s) => { const p = y * n + at(i, 0, m, 1, s + 40) * n, j = Math.floor(p), v = p - j, b = v * v * (3 - 2 * v); return at(i, j, m, n, s) * (1 - b) + at(i, j + 1, m, n, s) * b; };
+      const run = (x, y, m, n, s) => { x *= m; const i = Math.floor(x), u = x - i, a = u * u * (3 - 2 * u); return strand(i, y, m, n, s) * (1 - a) + strand(i + 1, y, m, n, s) * a; };
       for (let y = 0; y < Y; y++) for (let x = 0; x < X; x++) {
-        const u = x / X, v = y / Y, k = (y * X + x) * 4, wob = (N(u, v, 5, 9, 1) - 0.5) * 0.9 + (N(u, v, 14, 30, 2) - 0.5) * 0.35, r = v * 20 + wob, f = r - Math.floor(r);
-        const scar = Math.exp(-(((f - 0.5) / 0.1) ** 2)) * (0.25 + 0.75 * N(u, v, 6, 20, 3)), fibre = N(u, v, 64, 12, 4) * 0.6 + N(u, v, 110, 40, 5) * 0.4, crack = Math.max(0, N(u, v, 34, 7, 6) - 0.68) * 3, wide = N(u, v, 3, 4, 7);
-        const l = 0.86 + (fibre - 0.5) * 0.36 - scar * 0.2 - crack * 0.42 + (wide - 0.5) * 0.24;
+        const u = x / X, v = y / Y, k = (y * X + x) * 4, wu = u + 1 + (N(u, v, 4, 6, 8) - 0.5) * 0.02 + (N(u, v, 9, 21, 9) - 0.5) * 0.008, wv = v + 1 + (N(u, v, 3, 5, 10) - 0.5) * 0.05 + (N(u, v, 8, 14, 11) - 0.5) * 0.022;
+        // (the scars: arcs, each at its own height and only part of the way round)
+        const r = wv * 13, f = r - Math.floor(r), j = Math.floor(r) % 13, off = 0.5 + (at(j, 1, 13, 7, 12) - 0.5) * 0.5, a0 = at(j, 2, 13, 7, 12), reach = Math.cos((u - a0) * 6.2832) * 0.5 + 0.5;
+        const scar = Math.exp(-(((f - off) / 0.07) ** 2)) * Math.max(0, reach - 0.35) * 1.3 * N(u, v, 17, 9, 3), fibre = run(wu, wv, 46, 5, 4) * 0.55 + run(wu, wv, 100, 9, 5) * 0.45, crack = Math.max(0, run(wu, wv, 24, 4, 6) - 0.7) * 3 * N(u, v, 11, 13, 13) * 1.4, wide = N(u, v, 3, 4, 7);
+        const l = 0.86 + (fibre - 0.5) * 0.42 - scar * 0.24 - crack * 0.4 + (wide - 0.5) * 0.22;
         A.data[k] = 160 * l + 4 * wide; A.data[k + 1] = 148 * l; A.data[k + 2] = 131 * l - 3 * wide; A.data[k + 3] = 255;
-        B.data[k] = B.data[k + 1] = B.data[k + 2] = 255 * Math.max(0, Math.min(1, 0.62 + (fibre - 0.5) * 0.5 - scar * 0.3 - crack * 0.6)); B.data[k + 3] = 255;
+        B.data[k] = B.data[k + 1] = B.data[k + 2] = 255 * Math.max(0, Math.min(1, 0.62 + (fibre - 0.5) * 0.55 - scar * 0.35 - crack * 0.6)); B.data[k + 3] = 255;
       }
       cx.putImageData(A, 0, 0); hx.putImageData(B, 0, 0);
       return [c, h];

@@ -86,9 +86,14 @@
     drum.rotation.x = Math.PI / 2;
     const base = new THREE.Mesh(new THREE.BoxGeometry(1.6, 0.9, 1.6), new THREE.MeshStandardMaterial({ color: 0x1f2937, roughness: 0.6 }));
     base.position.y = -0.9;
+    // (light in the haze: brightest at the lamp, thinner with every metre, soft at its sides. It was a stiff pale cone with a rim, cut off after 25 m)
     const beam = new THREE.Mesh(
-      new THREE.ConeGeometry(2.8, 40, 12, 1, true).translate(0, -20, 0).rotateX(Math.PI),
-      new THREE.MeshBasicMaterial({ color: 0xe0f2fe, transparent: true, opacity: 0.1, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending })
+      new THREE.CylinderGeometry(4.6, 0.7, 110, 24, 1, true).translate(0, 55, 0),
+      new THREE.ShaderMaterial({
+        uniforms: { opacity: { value: 0 }, color: { value: new THREE.Color(0xdfeeff) } }, transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending,
+        vertexShader: 'varying float vUp; varying vec3 vN; varying vec3 vV; void main() { vUp = position.y / 110.0; vec4 v = modelViewMatrix * vec4( position, 1.0 ); vN = normalMatrix * normal; vV = - v.xyz; gl_Position = projectionMatrix * v; }',
+        fragmentShader: 'uniform float opacity; uniform vec3 color; varying float vUp; varying vec3 vN; varying vec3 vV; void main() { float side = abs( dot( normalize( vN ), normalize( vV ) ) ); float far = pow( max( 1.0 - vUp, 0.0 ), 2.2 ) / ( 1.0 + 5.0 * vUp ); gl_FragColor = vec4( color, opacity * side * side * far ); }'
+      })
     );
     const head = new THREE.Group();
     head.add(drum, beam);
@@ -153,7 +158,7 @@
     if (laSpotBeam) {
       const inside = typeof indoorTrip !== 'undefined' && indoorTrip.active;
       laSpotBeam.visible = inLA && !inside;
-      laSpotBeam.userData.beam.visible = dark > 0.2;
+      laSpotBeam.userData.beam.visible = dark > 0.2; laSpotBeam.userData.beam.material.uniforms.opacity.value = 0.34 * Math.min(1, Math.max(0, (dark - 0.2) / 0.6));
       const h = laSpotBeam.userData.head;
       h.rotation.x = -0.35 + Math.sin(t * 0.4) * 0.25;
       h.rotation.z = Math.sin(t * 0.65) * 0.45;

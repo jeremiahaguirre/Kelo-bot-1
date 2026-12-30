@@ -40,14 +40,19 @@ function laGroundSheet() {
       cell(2, () => { // braked here: two tyres' rubber, darkest where it stopped, gone where it began
         [40, 216].forEach((cx, k) => { for (let y = 0; y < S; y += 2) { const t = y / S, a = (0.42 + 0.1 * k) * Math.pow(1 - t, 0.8) * Math.min(1, y / 8); [-15, -7, 1, 9].forEach(o => { x.fillStyle = `rgba(14,13,13,${a * (0.65 + r() * 0.5)})`; x.fillRect(cx + o + 2 * Math.sin(y / 60 + k), y, 6.6, 2.4); }); } }); });
       cell(3, () => { for (let i = 0; i < 46; i++) { const t = r(); soft(128 + (r() - 0.5) * 70 * (0.6 + t), 26 + t * 204, 6 + r() * 22, '18,16,15', 0.1 + r() * 0.2); } });
-      const patch = (w0, h0, e) => { // newer asphalt in a saw cut, its edge sealed
-        x.fillStyle = 'rgba(56,56,56,0.86)'; x.fillRect(e, e, S - 2 * e, S - 2 * e); grit(e, e, S - 2 * e, S - 2 * e, 5200, '30,30,31', '104,102,98', 0.5); x.strokeStyle = 'rgba(16,15,15,0.85)'; x.lineJoin = 'round';
-        for (let k = 0; k < 2; k++) { x.lineWidth = w0; x.beginPath(); for (let i = 0; i <= 40; i++) { const q = i / 40 * 4, s = Math.floor(q) % 4, t = q - Math.floor(q), L = S - 2 * e, j = (r() - 0.5) * 2.2, p = [[e + t * L, e + j], [S - e + j, e + t * L], [S - e - t * L, S - e + j], [e + j, S - e - t * L]][s]; if (i) x.lineTo(...p); else x.moveTo(...p); } x.closePath(); x.stroke(); } };
-      cell(4, () => patch(4, 4, 8));
+      // A repair some years old: the same asphalt a shade darker, bleached and worn by the wheels, its saw cut sealed long ago; the
+      // tar is thin, grey, gone here and there, and has crept a little to either side. (One flat dark sheet read as a hole by evening)
+      const patch = (w0, e) => {
+        const L = S - 2 * e, wob = k => [0, 1, 2, 3].map(q => 1.4 * Math.sin(k * 0.21 + q * 2 + e) + 0.8 * Math.sin(k * 0.53 + q));
+        x.fillStyle = 'rgba(62,61,59,0.3)'; x.fillRect(e, e, L, L); for (let i = 0; i < 26; i++) soft(e + r() * L, e + r() * L, 20 + r() * 46, r() < 0.55 ? '122,119,112' : '48,47,46', 0.1 + r() * 0.1);
+        grit(e, e, L, L, 4200, '40,40,40', '138,135,128', 0.34);
+        for (let pass = 0; pass < 3; pass++) for (let q = 0; q < 4; q++) for (let k = 0; k < L; k += 3) { const w = wob(k)[q] + (r() - 0.5) * 1.6, gone = Math.sin(k * 0.07 + q * 1.9 + pass) + Math.sin(k * 0.19 + q * 4.1) > 0.75, a = pass === 2 ? 0.34 : 0.13, t = pass === 2 ? w0 * 0.55 : w0 * 1.5; if (gone) continue;
+          x.fillStyle = `rgba(38,37,36,${a * (0.6 + 0.6 * r())})`; const at = [[e + k, e + w], [S - e + w, e + k], [S - e - k, S - e + w], [e + w, S - e - k]][q]; x.fillRect(at[0] - (q % 2 ? t / 2 : 1.6), at[1] - (q % 2 ? 1.6 : t / 2), q % 2 ? t : 3.4, q % 2 ? 3.4 : t); } };
+      cell(4, () => patch(4, 8));
       cell(5, () => { [[232, 0.26], [150, 0.2]].forEach(([rad, a]) => { for (let i = 0; i < 200; i++) { const q = i / 199, w = q * Math.PI / 2; x.fillStyle = `rgba(15,14,14,${a * Math.sin(Math.PI * q) * (0.6 + r() * 0.5)})`; for (let o = 0; o < 9; o += 3) x.fillRect(Math.cos(w) * (rad + o), Math.sin(w) * (rad + o), 3, 3); } }); });
       cell(6, () => { x.fillStyle = '#7b766b'; x.fillRect(0, 0, S, S); x.fillStyle = '#2c2924'; x.fillRect(26, 26, 204, 204); x.fillStyle = '#5a554b'; x.fillRect(36, 36, 184, 184); for (let i = 0; i < 6; i++) { x.fillStyle = '#38342d'; x.fillRect(46, 50 + i * 28, 164, 10); } });
       cell(7, () => { for (let i = 0; i < 16; i++) soft(70 + r() * 116, 70 + r() * 116, 24 + r() * 40, '22,19,17', 0.12); });
-      cell(8, () => patch(3, 3, 12));
+      cell(8, () => patch(3, 12));
       cell(9, () => { for (let i = 0; i < S; i++) { x.fillStyle = `rgba(16,17,18,${0.17 * Math.pow(Math.sin(Math.PI * i / S), 1.4)})`; x.fillRect(i, 0, 1, S); } });
       return c;
     }

@@ -319,7 +319,7 @@ function laTownJoinFrame() {
         if (!q) { out = p.gone = true; }
         for (let i = 0; i < 12; i++) if (Math.abs(e[LA_JOIN_AT[i]] - p.at[i]) > 1e-4) { out = p.gone = true; break; }   // (it moves: from now on it draws itself)
         if (out === p.out) { if (!out && o.layers !== laDrawnTogether) { p.was = o.layers; o.layers = laDrawnTogether; } continue; }   // (js/chunks.js may have hung its own on it since)
-        p.out = out; o.layers = out ? p.was : laDrawnTogether;
+        p.out = out; if (out) p.was.mask = laDrawnTogether.mask; o.layers = out ? p.was : laDrawnTogether;   // (LA has a layer of its own, told to all of it on arrival: js/latrip.js laShowLayers)
         const I = p.mesh.geometry.index; for (let i = p.a; i < p.a + p.n; i++) I.array[i] = out ? p.a : i;
         I.addUpdateRange(p.a, p.n); I.needsUpdate = true;
       }

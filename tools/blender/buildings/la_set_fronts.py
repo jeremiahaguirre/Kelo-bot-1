@@ -243,9 +243,9 @@ trim(P, ops[0], pale, c=.2, d=.1, sill=False, bars=(0, 0)); door(P, 0, 2.4, 2.5,
 for i in range(5): B(P, .04, .8, .04, -.96 + i * .48, 2.98, -.09, bronze)
 back(P, H - .7)
 
-# ---- THEATRE: a movie palace, stepped plaster, gilt ribs, a marquee with its bulbs
+# ---- THEATRE (it looks north, in its own shade all day in winter: a deep plum was black there): a movie palace, stepped plaster, gilt ribs, a marquee with its bulbs
 P, H = 'THEATRE', 9.31
-plum, deep, gilt, black, bulb = m('stucco', 0x84647c), m('stucco', 0x54405a), m('glass', 0xc29a45), m('paint', 0x1c1a20), m('bulb', 0xffe0a0); cream = m('paint', 0xefe6d0)
+plum, deep, gilt, black, bulb = m('stucco', 0xb592a6), m('stucco', 0x856a86), m('glass', 0xc29a45), m('paint', 0x1c1a20), m('bulb', 0xffe0a0); cream = m('paint', 0xefe6d0)
 ops = [op(x, 0, 1.9, 2.55) for x in (-3.4, 3.4)] + [op(x, .7, 1.1, 1.65) for x in (-9.4, -7.4, 7.4, 9.4)]
 shell(P, -W / 2, W / 2, H - 1.5, ops, plum)
 for w, h, d in ((13.0, H - 1.0, .1), (9.4, H - .5, .2), (5.6, H, .32)): B(P, w, h - 3.3, d, 0, 3.3 + (h - 3.3) / 2, d / 2, plum if w != 9.4 else deep)

@@ -331,6 +331,7 @@ function chunkJobDrop() {
       chunkJob = null;
     }
 function chunkJobWork() {
+      if (typeof frameFull === 'function' && frameFull('chunks')) return;   // (joining can wait for a frame with room, js/scene.js: with the others in the first seconds it made 30 to 45 ms)
       const J = chunkJob, until = performance.now() + CHUNK_BUILD_MS;
       if (J.c.gen !== J.gen || J.c.proxy) return chunkJobDrop();
       do if (J.steps.next().done) { chunkJob = null; return; } while (performance.now() < until);

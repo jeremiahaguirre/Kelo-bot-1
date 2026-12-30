@@ -1,7 +1,8 @@
 # Update 4 join #14 (2026-12-30), branch trial/update4c. No PR, no AI lines
-TESTED SHA 989e97b. Live = main d25438f, game code 3d6f65ad1.
+TESTED SHA cd44b5b (before it 989e97b). Live = main d25438f, game code 3d6f65ad1.
 ## Joined
-fix/driving-last b05f916fd (989e97b, no conflict; the frozen checker unchanged). 287 of 287 affected files (base e2ec3da), both builds, smoke 0, live's six saves nothing lost, 0 page errors, 11 of 11 machines clear. Its plays: running.
+fix/driving-last b05f916fd (989e97b, no conflict; the frozen checker unchanged). 287 of 287 affected files (base e2ec3da), both builds, smoke 0, live's six saves nothing lost, 0 page errors, 11 of 11 machines clear. Dog plays true: truck before the sleeping dog 138 s, mixer before the standing dog 181 s, before his robot friend 184 s; vehicles 0 s, he at most 0.14 s (they need SAVE=.claude/handoffs/fresh-eyes3b/farm.json, the prepared state has no dog).
+fix/camera-out2 ca559f11d (cd44b5b, conflict only in GEMINI.md, both sides stay; js/fadelots.js after js/followcam.js, called at run time only). 118 of 118 affected files (base 989e97b), the same others. The plays of both joins: running on cd44b5b.
 ## Played on e2ec3da
 find-a-way's ten as on a7a4090, let out 0, 0 page errors (LA street 63 s for 46, shop 116 for 109: both end as he leaves the place now, before while he was in it). KX308, west grader, wrecker, low-loader true. Lane, farm rounds, pockets: not to the end, played on the join instead.
 Trap: `setsid x &` in a script gives a new pid; stop a chain by the pid ps shows, not by $!.

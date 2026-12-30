@@ -12,6 +12,7 @@ const FCAM_RIG = {
                // the box fills at most this share of the picture's width and height
   off: 0.3,          // ...and does so still when the lens is this far (radians) off behind, as in a bend
   hold: 9,           // seconds a boom stays counted where it was
+  near: 1,           // the same of a tool he is backing up to
   low: 0.26, high: 0.4, // how steeply it looks down
   many: 40,          // meshes measured a frame
   list: 700,         // ms between two looks at what hangs on it
@@ -110,7 +111,9 @@ function fcamRigStep(dt) {
 function fcamRigDone(now) {
   const R = fcamRig, B = R.run; if (!(B[3] > B[0])) return;
   fcamRigHim(B);
-  if (!R.a || now - R.turnAt > FCAM_RIG.hold * 1000) { R.b = R.a || B.slice(); R.a = B.slice(); R.turnAt = now; } else fcamRigInto(R.a, B);
+  // (a tool he is backing up to is in the picture with it, and comes nearer: as it stands now, not where it stood. Held like a boom, a wagon of 17 u was looked at from 50 u off for a quarter of a minute after it was on)
+  const near = typeof farmImplState !== 'undefined' && farmImplState.coupling;
+  if (!R.a || now - R.turnAt > (near ? FCAM_RIG.near : FCAM_RIG.hold) * 1000) { R.b = R.a || B.slice(); R.a = B.slice(); R.turnAt = now; } else fcamRigInto(R.a, B);
   const W = R.a.slice(); fcamRigInto(W, R.b); R.raw = W;
 }
 // How far off its middle the lens has to stand for a box (half its length, height and width) to fit in the picture, from off radians beside behind, looking down by

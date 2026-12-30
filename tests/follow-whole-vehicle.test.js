@@ -24,6 +24,11 @@ it('the trailer on its hitch and what stands on it belong to it; one parked besi
   const trailer = put('t', box(8, 1, 3), -8, 0, 0), dozer = put('d', box(5, 4, 3), -8, 1, 0), other = put('o', box(5, 3, 2), 0, 0, 5); ctx.state.tripState.hitch = { tow: 'v', trailer: 't' }; scene.updateMatrixWorld(true);
   go(8); for (const o of [trailer, dozer]) { assert.ok(ctx.fcamRigOwns(o.children[0])); assert.ok(seen(o) <= 0.9); } assert.ok(!ctx.fcamRigOwns(other.children[0]));
 });
+it('a wagon he backs up to is in the picture with it, and from no further off than it stands now', () => {
+  const run = coupling => { const { ctx, scene, box, go, seen } = world(), wagon = new THREE.Group(), g = ctx.exploreCam.goal; wagon.add(box(11, 3, 4)); wagon.position.set(-22, 0, 0); wagon.userData.vsVehicle = true; scene.add(wagon); ctx.farmImplMeshes = { wagon }; ctx.farmImplState = { coupling }; scene.updateMatrixWorld(true);
+    go(6); assert.ok(seen(wagon) <= 0.95, 'in sight as he backs up'); go(4, t => { wagon.position.x = -22 + t * 3.4; }); const at = go(4).dist; assert.ok(seen(wagon) <= 0.9); return at; };
+  const now = run({ key: 'wagon', near: true }), held = run(null); assert.ok(now < held * 0.8, `${now.toFixed(1)} against ${held.toFixed(1)}`);
+});
 it('a neighbour on higher ground that does not come along is no part of it, a load on the trailer stays one in a bend', () => {
   const { ctx, car, scene, box, go } = world(), M = ctx.vehicleMeshes, near = new THREE.Group(); near.add(box(9, 6, 3)); near.position.set(1, 0.6, 0.5); scene.add(near); M.n = near; scene.updateMatrixWorld(true);
   go(3); assert.ok(ctx.fcamRigOwns(near.children[0]), 'the check sees it: it was taken in as he set off'); const far = ctx.exploreCam.goal.dist; ctx.keloHead.getWorldPosition = v => v.set(car.position.x, 2.4, 0); go(8, t => { car.position.x = t * 4; });   // (he sits in it)

@@ -1402,7 +1402,7 @@ function laPersonLooks(P, where) {
       const step = P.mixer.update.bind(P.mixer), off = P.root.position.x * 7 % 5; let t = off;
       let owed = 0, turn = Math.round(Math.abs(P.root.position.x * 13)) % 3;
       P.mixer.update = d => {
-        const dt = owed += d; if (P.w <= 0 && ++turn % 3) return P.mixer;   // (at their work, not walking: every third frame is enough)
+        const dt = owed += d; if (P.w <= 0 && !P.now && ++turn % 3) return P.mixer;   // (at their work, not walking: every third frame is enough)
         owed = 0; const r = step(dt); if (!P.out && (!laWorld || !laWorld.studio || !laWorld.studio.stage || !laWorld.studio.stage.hall)) return r;
         t += dt; P.root.updateWorldMatrix(true, true); where(v, t); head.getWorldPosition(a); a.y += 0.15; v.sub(a);
         P.root.getWorldQuaternion(rq); v.applyQuaternion(q.copy(rq).invert());

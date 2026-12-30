@@ -250,13 +250,21 @@ function laDressCrew(W) {
 // Each frame: walkers follow their path along the sidewalks; anyone near the camera animates every frame,
 // far ones every few frames
 let laCrowdFrame = 0;
+// Somebody who stands (behind a counter, at a camera, on a bench) and is out of the picture, with room round him for his shadow, is moved six times
+// as seldom, and at once when the lens comes to him (the four of a film crew cost 0.4 ms a frame behind the camera, BUG-752)
+const laCrowdView = { cut: new THREE.Frustum(), m: new THREE.Matrix4(), ball: new THREE.Sphere(), wide: 4 };
+function laCrowdOff(p) {
+      const V = laCrowdView; if (!p.fixed && !p.idleOnly || p.w > 0 && p.fixed) return false;   // (one who goes with the slate walks)
+      p.root.getWorldPosition(V.ball.center); V.ball.center.y += 1; V.ball.radius = V.wide;
+      return !V.cut.intersectsSphere(V.ball);
+    }
 const laCrowdGrid = new Map();
 function laCrowdTick(W, dt) {
       const C = W.crowd;
       if (!C || !C.ready) return;
       laCrowdFrame++;
       const kp = indoorTrip.pos, kx = kp ? kp.x - LA_ORIGIN.x : 1e9, kz = kp ? kp.z - LA_ORIGIN.z : 1e9;
-      const cam = camera.position, cx = cam.x - LA_ORIGIN.x, cz = cam.z - LA_ORIGIN.z;
+      const cam = camera, cx = cam.position.x - LA_ORIGIN.x, cz = cam.position.z - LA_ORIGIN.z;
       // lightweight 2m spatial hash grid so neighbor queries are O(1) instead of O(N^2)
       for (const b of laCrowdGrid.values()) b.length = 0;
       for (let i = 0; i < C.people.length; i++) {
@@ -268,6 +276,7 @@ function laCrowdTick(W, dt) {
         if (!bucket) { bucket = []; laCrowdGrid.set(key, bucket); }
         bucket.push(o);
       }
+      laCrowdView.cut.setFromProjectionMatrix(laCrowdView.m.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse));
       for (let i = 0; i < C.people.length; i++) {
         const p = C.people[i];
         if (!p.fixed && !p.idleOnly) {
@@ -360,9 +369,11 @@ function laCrowdTick(W, dt) {
         p.root.visible = far < (p.server ? 55 : 240);
         // (one behind a hatch too far off to see is out of the scene: hidden, his skeleton was still worked out every frame)
         if (p.server) { if (!p.root.visible) { if (p.root.parent) p.root.parent.remove(p.root); } else if (!p.root.parent) W.group.add(p.root); }
-        const every = far < 60 ? 1 : far < 140 ? 3 : 6;
+        const off = p.root.visible && laCrowdOff(p), back = p.off && !off; p.off = off;
+        const every = off ? 6 : far < 60 ? 1 : far < 140 ? 3 : 6;
         // (our people: the walk clip runs at the rate that keeps the planted foot still on the ground)
-        if (p.root.visible && (laCrowdFrame + i) % every === 0) p.mixer.update(dt * every * (p.walking ? (p.rate ? p.speed / p.rate : p.speed * 0.8) : 1));
+        p.now = back;
+        if (p.root.visible && (back || (laCrowdFrame + i) % every === 0)) p.mixer.update(dt * every * (p.walking ? (p.rate ? p.speed / p.rate : p.speed * 0.8) : 1));
       }
       // nobody stands inside anybody: a walker closer than LA_PERSON_GAP to another person eases away from them
       // (the other way along their sidewalk only ever a few centimetres)

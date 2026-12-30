@@ -13,7 +13,7 @@ K = lambda v: (lambda X: v)
 def x(X): return MAST - X
 # --- the walls: cream panels over a fluted walnut dado, round windows with gold rims ---
 WALL = [(K(FLOOR), K(1.03), 0), (K(1.45), K(1.165), .02), (K(1.94), K(1.15), .02), (K(2.40), K(1.02), .02), (K(2.62), K(.90), 0)]
-IN2, INR, IND = rounded(3.66, 4.33, 2.06, 2.56, .11), rounded(6.27, 6.84, 2.18, 2.57, .10), rounded(4.84, 5.74, 2.14, 2.57, .10)
+IN2, INR, IND = rounded(3.78, 4.42, 2.08, 2.56, .11), rounded(6.27, 6.84, 2.18, 2.57, .10), rounded(4.84, 5.74, 2.14, 2.57, .10)
 def wall_z(X, y): return on_skin(WALL, X, y)
 def by_angle(o, n=44):
     c = (sum(p[0] for p in o)/len(o), sum(p[1] for p in o)/len(o)); return c
@@ -29,9 +29,9 @@ def star(o, c, n=44):
             if t > 0 and -1e-6 <= s <= 1+1e-6: best = t if best is None else max(best, t)
         out.append((c[0]+d[0]*best, c[1]+d[1]*best))
     return out
-def window(inner, outer, side):
+def window(inner, outer, side, out=0):
     c = by_angle(inner); I, O = star(inner, c), star(outer, c)
-    A = [Vector((x(X), y, wall_z(X, y))) for X, y in I]; B = [Vector((x(X), y, on_skin(LINES, X, y)-.014)) for X, y in O]; strip('cabin', A, B, 'lining', side, inward=True)
+    A = [Vector((x(X), y, wall_z(X, y))) for X, y in I]; B = [Vector((x(X), y, on_skin(LINES, X, y)-.014+out)) for X, y in O]; strip('cabin', A, B, 'lining', side, inward=True)
     G = star(grow(inner, .022), c); g0 = [Vector((x(X), y, wall_z(X, y)-.012)) for X, y in I]; g1 = [Vector((x(X), y, wall_z(X, y)-.012)) for X, y in G]
     F = []
     for i in range(len(I)): j = (i+1) % len(I); F.append(([g0[i], g0[j], g1[j], g1[i]], [Vector((0, 0, -1))]*4))
@@ -43,7 +43,7 @@ for side in (1, -1):
     if side < 0: w.cut([(X, min(y, 2.7)) for X, y in grow(DOOR, .0)], m=None, deep=0)
     else: w.cut(grow(IND, .004), m=None, deep=0)
     w.build(side, inside=True)
-    window(IN2, SECOND, side); window(INR, REARW, side)
+    window(IN2, SECOND, side, OUT-.02); window(INR, REARW, side)
     if side > 0: window(IND, DOORW, side)
     else:      # the way in: from the body's gold frame to the wall, its sill in gold and walnut
         P = [(X, y) for X, y in denser(grow(DOOR, .0)) if True]; A = [Vector((x(X), y, max(.62, wall_z(X, min(y, 2.62)) - max(0, y-2.62)*1.05))) for X, y in P]; B = [Vector((x(X), y, on_skin(LINES, X, y)-.105)) for X, y in P]; strip('cabin', A, B, 'walnut', side, inward=True)
@@ -149,11 +149,11 @@ def hull(d): return [((lambda X, f=l[0], g=l[1]: f(X)), (lambda X, g=l[1]: max(0
 hl = hull(.05); lift_ = lambda f, v: (lambda X: max(f(X)+.03, v))
 hl = [(lift_(l[0], 0), l[1], l[2]) for l in hl[2:-1]] + [(lambda X: crown(X)-.04, zero, 0)]
 hl[-2] = ((lambda X: L_roof[0](X)-.04), hl[-2][1], hl[-2][2])
-COCKG = [(.93, 1.62), (1.20, 1.625), (1.90, 1.84), (2.50, 2.58), (2.84, 2.84), (2.80, 3.1), (.93, 3.1)]
+COCKG = grow(WIND, .02)
 for side in (1, -1):
     k = Skin(hl, [1.0, 1.25, 1.5, 1.75, 2, 2.25, 2.5, 2.75, 3, 3.25, X0-.03], 2)
     for q in k.F: q[1]['m'] = 'panel'
-    k.cut(COCKG, m=None, deep=0, where=lambda P, t: sum(v[1] for v in P)/len(P) > 1.55); k.cut(COCK, m=None, deep=0); k.build(side, inside=True)
+    k.cut(COCKG, m=None, deep=0); k.cut(grow(COCK, .03), m=None, deep=0); k.build(side, inside=True)
 wide = lambda X, y: on_skin(LINES, X, y)-.055
 F = [(1.55, 1.05), (1.95, FLOOR), (X0-.02, FLOOR)]; raw_('carpet', [([Vector((x(a), ya, -wide(a, max(ya, 1.0)))), Vector((x(a), ya, wide(a, max(ya, 1.0)))), Vector((x(b), yb, wide(b, max(yb, 1.0)))), Vector((x(b), yb, -wide(b, max(yb, 1.0))))], [Vector((0, 1, 0))]*4) for (a, ya), (b, yb) in zip(F, F[1:])])
 W0, W1 = wide(1.75, 1.5), wide(2.02, 1.5)

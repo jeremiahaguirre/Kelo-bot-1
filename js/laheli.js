@@ -17,7 +17,7 @@ if (typeof laOnReady === 'function') laOnReady(() => { laHeliKitLoad(); });
 // Its sizes (metres), as the scripts have them: tests/la-helicopter.test.js measures the models against these
 const LA_HELI = {
   rotor: 7.65, disc: 4.42, tail: 9.9, nose: 6.0, floor: 0.95,
-  hinge: 1.72, gear: { nose: -1.66, main: -1.43 },          // (rad: the door swung up; the legs swung in, the nose's forward, the main ones back)
+  hinge: 1.42, gear: { nose: -1.66, main: 1.5 },           // (rad: the door swung up; the legs swung in, the nose's forward, the main ones under the belly)
   step: { out: 0.44, arm: 0.315, down: 2.52 },               // (the tray slides out, the lower tread's arms swing over so far)
   seat: { x: -0.17, z: -0.67, y: 0.44 },                    // (his chair, facing forward: under his hips, the cushion's top over the floor)
   way: [[0.82, 0, -2.9], [0.82, 0, -2.3], [0.82, 0.24, -1.88], [0.82, 0.48, -1.6], [0.82, 0.725, -1.2], [0.80, 0.95, -0.86], [0.32, 0.95, -0.66]],   // (from the pad up its three steps into the cabin)
@@ -77,16 +77,18 @@ function laHeliMat(name, W) {
       if (A[name]) return A[name];
       const std = (o, tile, k = {}) => { const m = new THREE.MeshStandardMaterial(o); m.userData = { finish: 'heli', keepLook: true, lookWeather: 'none (kept clean)', heliTile: tile || 0, ...k }; return m; };
       const dress = (key, color, rough) => { const m = std(rough === undefined ? { color } : { color, roughness: rough }); if (typeof surfaceDress === 'function' && typeof SURFACES !== 'undefined') { surfaceDress(m, key); if (rough !== undefined && !m.roughnessMap) m.roughness = rough; m.userData.heliTile = SURFACES[key].tile; } return m; };
-      const metal = (color, roughness, metalness = 0.95) => { const m = std({ color, roughness, metalness }); if (typeof materialReflections === 'function') { m.envMap = materialReflections(); m.envMapIntensity = 1; } return m; };
+      const metal = (color, roughness, metalness = 0.72) => { const m = std({ color, roughness, metalness }); if (typeof materialReflections === 'function') { m.envMap = materialReflections(); m.envMapIntensity = 1; } return m; };
       const glow = (color, emissive, on, day) => { const m = std({ color, emissive, emissiveIntensity: day, roughness: 0.35 }); if (W) (W.nightMats = W.nightMats || []).push({ mat: m, on, day, prop: 'emissiveIntensity' }); return m; };
       // (the cabin has its own lamps: what they light shines a little of itself, more by night. No light of its own in the scene, so nothing is slower)
       const lit = (m, c) => { m.emissive.set(c).multiply(new THREE.Color(0xffe6c4)); m.emissiveIntensity = 0.24; if (W) (W.nightMats = W.nightMats || []).push({ mat: m, on: 0.3, day: 0.24, prop: 'emissiveIntensity' }); return m; };
       // (fine smooth leather: only a faint grain in its relief)
       const hide = (c, rough) => { const m = std({ color: c, roughness: rough }, 0.06); m.normalMap = laHeliMat.grain || (laHeliMat.grain = laHeliRelief(128, 1.2, laHeliGrain)); m.normalScale.set(0.22, 0.22); return m; };
+      const paint = c => { const m = new THREE.MeshPhysicalMaterial({ color: c, metalness: 0.42, roughness: 0.36, clearcoat: 1, clearcoatRoughness: 0.07, envMapIntensity: 1.25 }); m.map = laHeliMat.twill || (laHeliMat.twill = laHeliCanvas(64, 64, x => { for (let j = 0; j < 8; j++) for (let i = 0; i < 8; i++) { x.fillStyle = (i + j) % 4 < 2 ? '#ffffff' : '#b9c2d2'; x.fillRect(i * 8, j * 8, 8, 8); } })); m.userData = { finish: 'heli', keepLook: true, lookWeather: 'none (kept clean)', heliTile: 0.05 }; return m; };
       const make = {
-        lacquer: () => { const m = new THREE.MeshPhysicalMaterial({ color: 0x32487a, metalness: 0.35, roughness: 0.46, clearcoat: 0.7, clearcoatRoughness: 0.26 }); m.map = laHeliCanvas(64, 64, x => { for (let j = 0; j < 8; j++) for (let i = 0; i < 8; i++) { x.fillStyle = (i + j) % 4 < 2 ? '#ffffff' : '#dfe3ea'; x.fillRect(i * 8, j * 8, 8, 8); } }); m.userData = { finish: 'heli', keepLook: true, lookWeather: 'none (kept clean)', heliTile: 0.03 }; return m; },
-        carbon: () => std({ color: 0x141922, metalness: 0.25, roughness: 0.38 }), gold: () => metal(0xe2bd78, 0.32), bronze: () => metal(0xb98d52, 0.42), steel: () => metal(0xa6adb5, 0.35, 0.9), rim: () => metal(0x7c838c, 0.38, 0.85),
-        smoked: () => std({ color: 0x0b0f14, metalness: 0.1, roughness: 0.04, transparent: true, opacity: 0.6, depthWrite: false, envMapIntensity: 1.3 }),
+        // (clear lacquer over carbon: a twill that shows close by, deep sapphire near navy, the sky mirrored in the clear coat; `sapphire` is the lighter tone some facets have)
+        lacquer: () => paint(0x1c2a49), sapphire: () => paint(0x3a5479), field: () => glow(0x13226e, 0x1b35c8, 0.9, 0.3),
+        carbon: () => std({ color: 0x141922, metalness: 0.25, roughness: 0.38 }), gold: () => metal(0xe3c48c, 0.32), bronze: () => metal(0xc09a66, 0.42), steel: () => metal(0xa6adb5, 0.35, 0.9), rim: () => metal(0x7c838c, 0.38, 0.85),
+        smoked: () => std({ color: 0x0b0f14, metalness: 0.1, roughness: 0.04, transparent: true, opacity: 0.7, depthWrite: false, envMapIntensity: 1.5 }),
         farglass: () => std({ color: 0x0b0f14, metalness: 0.3, roughness: 0.08 }),
         clear: () => std({ color: 0xe6eff3, roughness: 0.03, transparent: true, opacity: 0.2, depthWrite: false }), wine: () => std({ color: 0xe8bb52, roughness: 0.08, transparent: true, opacity: 0.8 }),
         dark: () => std({ color: 0x0c0e12, roughness: 0.85 }), blade: () => std({ color: 0x343a43, roughness: 0.5, metalness: 0.15 }), tyre: () => std({ color: 0x18191b, roughness: 0.92 }), panel: () => std({ color: 0x20242b, roughness: 0.75 }),
@@ -103,11 +105,11 @@ function laHeliMat(name, W) {
     }
 // Metals of one kind and plain dark things are drawn together, each corner with its own colour: a part is a few drawings, not a dozen.
 // all: the model for afar, everything of a part in one
-const LA_HELI_ONE = { metal: { gold: 0xe2bd78, bronze: 0xb98d52, steel: 0xa6adb5, rim: 0x7c838c }, plain: { dark: 0x0c0e12, tyre: 0x18191b, rubber: 0x141518, blade: 0x343a43, carbon: 0x141922, panel: 0x20242b, strap: 0xd7a02c },
-  afar: { lacquer: 0x32487a, farglass: 0x10151b, gold: 0xc9a563, bronze: 0x9d7a48, steel: 0x8b9198, rim: 0x6c737b, dark: 0x0c0e12, tyre: 0x18191b, rubber: 0x141518, blade: 0x343a43, carbon: 0x141922 } };
+const LA_HELI_ONE = { metal: { gold: 0xe3c48c, bronze: 0xc09a66, steel: 0xa6adb5, rim: 0x7c838c }, plain: { dark: 0x0c0e12, tyre: 0x18191b, rubber: 0x141518, blade: 0x343a43, carbon: 0x141922, panel: 0x20242b, strap: 0xd7a02c },
+  afar: { lacquer: 0x1c2a49, sapphire: 0x3a5479, field: 0x1a2d8c, farglass: 0x10151b, gold: 0xb8955a, bronze: 0x937045, steel: 0x8b9198, rim: 0x6c737b, dark: 0x0c0e12, tyre: 0x18191b, rubber: 0x141518, blade: 0x343a43, carbon: 0x141922 } };
 function laHeliOne(kind) {
       const A = laHeliMat.all || (laHeliMat.all = {}), k = 'one:' + kind; if (A[k]) return A[k];
-      const m = new THREE.MeshStandardMaterial({ vertexColors: true, ...(kind === 'metal' ? { roughness: 0.33, metalness: 0.95 } : kind === 'plain' ? { roughness: 0.62, metalness: 0.1 } : { roughness: 0.42, metalness: 0.35 }) });
+      const m = new THREE.MeshStandardMaterial({ vertexColors: true, ...(kind === 'metal' ? { roughness: 0.36, metalness: 0.72 } : kind === 'plain' ? { roughness: 0.62, metalness: 0.1 } : { roughness: 0.42, metalness: 0.35 }) });
       if (kind === 'metal' && typeof materialReflections === 'function') { m.envMap = materialReflections(); m.envMapIntensity = 1; }
       m.userData = { finish: 'heli', keepLook: true, lookWeather: 'none (kept clean)', heliTile: 0 }; return (A[k] = m);
     }
@@ -130,7 +132,7 @@ function laHeliDress(root, W) {
       root.traverse(o => {
         if (!o.isMesh || o.userData.one) return;
         const name = o.material.name, m = laHeliMat(name, W), t = m.userData.heliTile;
-        o.material = m; o.castShadow = !/^(smoked|clear|glow|headlamp|navred|navgreen|navwhite|spot|warm|starline|starlight|carpet|wine|display)$/.test(name); o.receiveShadow = true;
+        o.material = m; o.castShadow = !/^(smoked|clear|glow|field|headlamp|navred|navgreen|navwhite|spot|warm|starline|starlight|carpet|wine|display)$/.test(name); o.receiveShadow = true;
         if (!o.geometry.userData.laid) { const uv = o.geometry.attributes.uv, k = t || 1; for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) / k, (1 - uv.getY(i)) / k); o.geometry.userData.laid = true; }
       });
       return root;
@@ -152,10 +154,10 @@ function laHeliBuild(W, floorY) {
       g.name = 'la-heli'; body.name = 'la-heli-body'; g.userData.laKeep = true; body.rotation.order = 'YZX';
       const outside = laHeliDress(laHeliJoin(K.outside, ['metal', 'plain']), W), cabin = laHeliDress(laHeliJoin(K.cabin, ['metal', 'plain']), W), far = laHeliDress(laHeliJoin(K.far, ['afar']), W);
       // (the body throws the shadow for what is inside it and for its own small parts)
-      cabin.traverse(o => { o.castShadow = false; }); outside.traverse(o => { if (o.isMesh && /^(body|door|step|step_arm|step_low|rings|tie_\d)$/.test(o.parent.name) && !/lacquer|plain/.test(o.name)) o.castShadow = false; });
+      cabin.traverse(o => { o.castShadow = false; }); outside.traverse(o => { if (o.isMesh && /^(body|door|step|step_arm|step_low|rings|tie_\d)$/.test(o.parent.name) && !/lacquer|sapphire|plain/.test(o.name)) o.castShadow = false; });
       near.add(outside, cabin); near.scale.setScalar(LA_U); far.scale.setScalar(LA_U); body.add(near, far); g.add(body); W.group.add(g);
       const N = laHeliNodes(outside), C = laHeliNodes(cabin), F = laHeliNodes(far), home = { x: at.x, y: floorY + laM(P.y), z: at.z, yaw: P.yaw };
-      const H = { g, body, near, far, outside, cabin, N, C, F, home, at: { ...home, pitch: 0, roll: 0 }, door: 0, gear: 1, rpm: 0, spin: 0.35, lean: 0, belted: false, tied: 1, flying: false, aboard: false, blades: [], blur: [] };
+      const H = { g, body, near, far, outside, cabin, N, C, F, home, at: { ...home, pitch: 0, roll: 0 }, door: 0, gear: 1, rpm: 0, spin: 0.66, lean: 0, belted: false, tied: 1, flying: false, aboard: false, blades: [], blur: [] };
       // (the rings are the deck's: they stay when it flies)
       const rings = new THREE.Group(); rings.name = 'la-heli-rings'; rings.scale.setScalar(LA_U); rings.position.set(home.x, home.y, home.z); rings.rotation.y = home.yaw; rings.add(N.rings); for (let i = 1; i < 5; i++) rings.add(N['tie_' + i]); W.group.add(rings); H.rings = rings;
       // the turning blades: they thin out as they get fast, and the swept disc shows
@@ -183,7 +185,7 @@ function laHeliPose(H) {
       N.door.rotation.x = S.hinge * d; N.step.position.z = -1.10 - S.step.out * out; N.step_arm.rotation.x = arm;
       N.step_low.position.set(0, -0.016 - 0.034 * Math.cos(arm) - S.step.arm * Math.sin(arm), -0.15 + S.step.arm * Math.cos(arm));
       for (const M of [N, H.F]) {
-        M.gear_nose.rotation.z = -S.gear.nose * laHeliEase(1 - H.gear); M.gear_left.rotation.z = M.gear_right.rotation.z = S.gear.main * laHeliEase(1 - H.gear);
+        M.gear_nose.rotation.z = -S.gear.nose * laHeliEase(1 - H.gear); M.gear_right.rotation.x = S.gear.main * laHeliEase(1 - H.gear); M.gear_left.rotation.x = -M.gear_right.rotation.x;
         M.rotor.rotation.y = H.spin; M.fan.rotation.z = H.spin * 3.7;
       }
       // (slack blades hang a little, turning ones stand out and up)

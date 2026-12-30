@@ -1107,7 +1107,7 @@ function laBuildStationSurrounds(W) {
       // Station parking / staging (C-104), at real size. North of the hall: an oval drive one way round (a 4.4 m
       // aisle) with bays round its outside and the taxi rank on the island.
       // (its west edge at the taxi lane's paving, js/lastation.js)
-      const nl = { x0: laHallAt().x0 + LA_HALL.court.back + 0.2, x1: laHallAt().x0 + LA_HALL.court.back + 28.5, z0: S(0, 836).z, z1: S(0, 940).z }, nc = { x: (nl.x0 + nl.x1) / 2, z: (nl.z0 + nl.z1) / 2 };
+      const nl = { x0: laHallAt().x0 + LA_STATION_HALL.court.back + 0.2, x1: laHallAt().x0 + LA_STATION_HALL.court.back + 28.5, z0: S(0, 836).z, z1: S(0, 940).z }, nc = { x: (nl.x0 + nl.x1) / 2, z: (nl.z0 + nl.z1) / 2 };
       laBox(g, nl.x1 - nl.x0, 0.04, nl.z1 - nl.z0, M.asphalt, nc.x, 0.1, nc.z, { shadow: false });
       // the drive: an oval one way round beside the bays along the east side (5 m deep, 2.75 m wide)
       const ox = (nl.x0 + nl.x1 - 8.4) / 2, rx = (nl.x1 - 8.4 - nl.x0) / 2, rz = (nl.z1 - nl.z0) / 2, aisle = 7.0;

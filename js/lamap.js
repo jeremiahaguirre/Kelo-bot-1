@@ -777,7 +777,7 @@ function laHallPlan(R) {
 function* laHallInside(W, g, R, PY) {
       const M = laMaterials(), K = ltrKit(W), slab = 1.2 * LA_U, plan = laHallPlan(R);
       // (the south end is one great curve: the floor and its strips stop at the glass, js/lastation.js)
-      const B = LA_HALL.bow, bx = R.x0 + B.cx, bz = R.cz + B.z, cut = z => laHallHalf(z - R.cz, 0.25);
+      const B = LA_STATION_HALL.bow, bx = R.x0 + B.cx, bz = R.cz + B.z, cut = z => laHallHalf(z - R.cz, 0.25);
       const round = new THREE.Shape(); round.moveTo(R.x0 + 0.2, -R.z0 - 0.2); laHallBow(48, 0.2).forEach(p => round.lineTo(R.x0 + p.x, -(R.cz + p.z))); round.lineTo(bx + B.a - 0.2, -R.z0 - 0.2);
       const fl = new THREE.Mesh(new THREE.ShapeGeometry(round, 4).rotateX(-Math.PI / 2), K.lobbyFloor); fl.position.y = PY; fl.receiveShadow = true; g.add(fl);
       for (let x = R.x0 + slab; x < R.x1 - 0.3; x += slab) { const d = bz + (B.b - 0.25) * Math.sqrt(Math.max(0, 1 - ((x - bx) / (B.a - 0.25)) ** 2)); laBox(g, 0.02, 0.004, d - R.z0 - 0.4, M.steel, x, PY + 0.002, (R.z0 + d) / 2, { shadow: false }); }

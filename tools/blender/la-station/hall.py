@@ -3,7 +3,7 @@
 #
 # Drawn in game units (1.6 = 1 m; kb's U makes real metres of them). x east (0 = the glass front on the street side),
 # y up (0 = the street), z south (0 = the hall's middle). js/lamap.js puts it at the hall's plan; the numbers both share
-# are in tools/blender/la-station/plan.json, which js/lamap.js LA_HALL repeats and tests/la-station-look.test.js compares.
+# are in tools/blender/la-station/plan.json, which js/lamap.js LA_STATION_HALL repeats and tests/la-station-look.test.js compares.
 #
 # Sizes against the people in the drawing (1.75 m): the low end 9.4 m, the peak over the leaning column 15.4 m, the
 # canopy 4.6 m, its letters 1.5 m, strong posts every 5.8 m with seven panes between them (est., read off the drawing).

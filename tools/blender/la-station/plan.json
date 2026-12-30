@@ -1,5 +1,5 @@
 {
- "what": "LA Station's hall in game units (1.6 = 1 m): x from the glass front, y from the street, z from the hall's middle (south +). Repeated in js/lamap.js LA_HALL",
+ "what": "LA Station's hall in game units (1.6 = 1 m): x from the glass front, y from the street, z from the hall's middle (south +). Repeated in js/lamap.js LA_STATION_HALL",
  "len": 51.2,
  "deep": 30.78,
  "floor": 0.3,

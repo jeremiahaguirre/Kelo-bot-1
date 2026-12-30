@@ -86,7 +86,7 @@ function setupStationCtx() {
 describe('LA Valley Tunnel exit: hollow portal, sign orientation, and portalS timing', () => {
   it('the train clears the mouth and the bore of the Blender model, and the hill covers the bore', () => {
     const ctx = setupStationCtx();
-    const j = runInCtx(ctx, `JSON.stringify({ H: LA_HALL, at: laHallAt(), por: laSheet(LA_PLAN.portal.px, LA_PLAN.portal.py), w: LA_CAR.w, top: LA_CAR.floor + LA_CAR.inside + LA_CAR.short,
+    const j = runInCtx(ctx, `JSON.stringify({ H: LA_STATION_HALL, at: laHallAt(), por: laSheet(LA_PLAN.portal.px, LA_PLAN.portal.py), w: LA_CAR.w, top: LA_CAR.floor + LA_CAR.inside + LA_CAR.short,
       rail: [0, 10, 30, 60, 90].map(d => laRailYAt(LA_PLAN.portal.py + d / LA_K)), hill: [12, 30, 60, 90].map(d => Math.min(...[-3.2, 0, 3.2].map(dx => laTunnelHill(dx, d)))),
       ground: [2, 12, 30, 60, 90].map(d => { const z = laSheet(0, LA_PLAN.portal.py).z + d; return [-6.5, 0, 6.5].map(dx => laGroundLocal(laSheet(LA_PLAN.portal.px, 0).x + dx, z)); }),
       portalS: W.station.portalS, stopS: W.station.stopS, pz: laPathAt(W.line, W.station.portalS).z - LA_ORIGIN.z })`);

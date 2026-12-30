@@ -4,7 +4,7 @@
 // girders, stairs with glass sides, the tunnel mouth in a hill of its own. The two models are made by scripts
 // (tools/blender/la-station/hall.py, line.py) from the numbers in plan.json; the ones the game needs too stand here
 // (tests/la-station-look.test.js compares them). Units: 1.6 = 1 m; x from the glass front, z from the hall's middle.
-const LA_HALL = {
+const LA_STATION_HALL = {
   len: 51.2, bow: { cx: 15.3, a: 15.3, b: 14.2, z: 11.4 }, eave: 3.4, roofNorth: 14.4, roofSouth: 5.4, roofLow: 16, roofHigh: 24.6, roofUp: 21, roofDip: -16, roofThick: 1.1,
   // the roof (sheet A-105): panels across from the street edge, rows from the north end, [col, col, row, row]
   roof: { band: 1.2, east: 41, cols: 21, rows: 24, solar: [[2, 5, 3, 21], [16, 19, 3, 17]], vaults: [[5, 6, 3, 17], [10, 11, 3, 11], [15, 16, 3, 15]], bay: [8, 13, 11, 18], trellis: [5, 19, 19, 24] },
@@ -23,17 +23,17 @@ const LA_HALL = {
 };
 // The hall's south end is one great curve of glass (a half oval from the main post round to the platform): half the hall's width
 // at z (from its middle), and points along the curve, both `less` inside the glass
-function laHallHalf(z, less = 0) { const B = LA_HALL.bow; return z <= B.z ? B.a - less : (B.a - less) * Math.sqrt(Math.max(0, 1 - ((z - B.z) / (B.b - less)) ** 2)); }
-function laHallBow(n, less = 0) { const B = LA_HALL.bow; return Array.from({ length: n + 1 }, (_, i) => { const t = Math.PI * i / n; return { x: B.cx - (B.a - less) * Math.cos(t), z: B.z + (B.b - less) * Math.sin(t) }; }); }
+function laHallHalf(z, less = 0) { const B = LA_STATION_HALL.bow; return z <= B.z ? B.a - less : (B.a - less) * Math.sqrt(Math.max(0, 1 - ((z - B.z) / (B.b - less)) ** 2)); }
+function laHallBow(n, less = 0) { const B = LA_STATION_HALL.bow; return Array.from({ length: n + 1 }, (_, i) => { const t = Math.PI * i / n; return { x: B.cx - (B.a - less) * Math.cos(t), z: B.z + (B.b - less) * Math.sin(t) }; }); }
 // The hall's place on the sheet (js/lamap.js LA_PLAN.station.hall), LA-local
-function laHallAt() { const h = LA_PLAN.station.hall, a = laSheet(h[0], h[2]), z1 = a.z + LA_HALL.len, x1 = laSheet(LA_PLAN.station.platformW[0], 0).x; return { x0: a.x, x1, z0: a.z, z1, cx: (a.x + x1) / 2, cz: (a.z + z1) / 2 }; }
+function laHallAt() { const h = LA_PLAN.station.hall, a = laSheet(h[0], h[2]), z1 = a.z + LA_STATION_HALL.len, x1 = laSheet(LA_PLAN.station.platformW[0], 0).x; return { x0: a.x, x1, z0: a.z, z1, cx: (a.x + x1) / 2, cz: (a.z + z1) / 2 }; }
 
 // --- The models: fetched as soon as LA's scripts are in, there before LA is built (js/latrip.js waits for them a while) -----
 const laStationGlb = { hall: null, line: null, court: null, promise: null };
 // The road's height under a car (LA-local): 0.06 on every street; in the taxi lane it comes up to the pavement where it crosses it, and to the raised
 // crossing before the doors (tools/blender/la-station/court.py height)
 function laCourtY(x, z) {
-      const C = LA_HALL.court, at = laHallAt(), px = x - at.x0, pz = z - at.cz;
+      const C = LA_STATION_HALL.court, at = laHallAt(), px = x - at.x0, pz = z - at.cz;
       if (px < C.street - C.ramp || px > C.east || pz < C.in - 6 || pz > C.out + 6) return C.road;
       const up = d => Math.max(0, Math.min(1, 1 - d / C.ramp)), mouth = pz < C.in + C.r || pz > C.out - C.r;
       const k = Math.max(px > C.west ? up(Math.max(pz - C.cross[1], C.cross[0] - pz, 0)) : 0, mouth ? up(Math.max(px - C.west, C.street - px, 0)) : 0);
@@ -42,7 +42,7 @@ function laCourtY(x, z) {
 // The lane as a street of its own for a Kuber (js/lalife.js): its middle line stands 2.8 (a lane's half) east of the way the cars go; road: from there to
 // the kerb he gets in and out at, the pavement's
 function laCourtLane() {
-      const C = LA_HALL.court, at = laHallAt(), x = at.x0 + (C.west + C.east) / 2 + LA_LANE_INNER;
+      const C = LA_STATION_HALL.court, at = laHallAt(), x = at.x0 + (C.west + C.east) / 2 + LA_LANE_INNER;
       return { x, kerb: x - laSheet(1620, 0).x, a: at.cz + C.in - LA_LANE_INNER, b: at.cz + C.out + LA_LANE_INNER, road: x - at.x0 - C.west, stop: at.cz + C.cross[0] - C.ramp - 6, z: at.cz };
     }
 function laStationModels() {
@@ -119,7 +119,7 @@ function laStationPaneTint(r, s, c, geo, mat) { const k = typeof postComposer !=
 // The roof's skin as sheet A-105 has it, one picture over the whole rectangle (js laStationPartAt lays it on): smoked glass, bronze to amber, with thin joints,
 // two broad strips of blue solar glass with their cells, and where the clear strips and the trellis are, clearer glass. How dense each is stands in its alpha
 function laStationSkinPicture() {
-      const H = LA_HALL, R = H.roof, S = 2048, c = document.createElement('canvas'), x = c.getContext('2d'), w = S / R.cols, h = S / R.rows, rnd = seededRandom(105); c.width = c.height = S;
+      const H = LA_STATION_HALL, R = H.roof, S = 2048, c = document.createElement('canvas'), x = c.getContext('2d'), w = S / R.cols, h = S / R.rows, rnd = seededRandom(105); c.width = c.height = S;
       const on = (q, i, k) => q[0] <= i && i < q[1] && q[2] <= k && k < q[3];
       for (let k = 0; k < R.rows; k++) for (let i = 0; i < R.cols; i++) {
         const n = rnd(), warm = Math.max(0, 1 - Math.abs(k - 11) / 10), sun = R.solar.some(q => on(q, i, k)), clear = R.vaults.some(q => on(q, i, k)), open = on(R.trellis, i, k), X = i * w, Y = k * h;
@@ -155,7 +155,7 @@ function* laStationPlace(W, g, parts, at, skip) {
       }
     }
 function laStationPartAt(q, at) {
-      const n = q.P.length / 3, P = q.at = new Float32Array(n * 3), uv = q.uv = new Float32Array(n * 2), N = q.N, H = LA_HALL;
+      const n = q.P.length / 3, P = q.at = new Float32Array(n * 3), uv = q.uv = new Float32Array(n * 2), N = q.N, H = LA_STATION_HALL;
       for (let i = 0; i < n; i++) {
         const x = P[i * 3] = q.P[i * 3] + at.x0, y = P[i * 3 + 1] = q.P[i * 3 + 1], z = P[i * 3 + 2] = q.P[i * 3 + 2] + at.cz, nx = Math.abs(N[i * 3]), ny = Math.abs(N[i * 3 + 1]), nz = Math.abs(N[i * 3 + 2]);
         if (q.mat === 'pane') { uv[i * 2] = (q.P[i * 3] + H.eave) / (H.roof.east + H.eave); uv[i * 2 + 1] = (q.P[i * 3 + 2] + H.len / 2 + H.roofNorth) / (H.len + H.roofNorth + H.roofSouth); continue; }
@@ -174,7 +174,7 @@ function laBuildTunnelHill(W, g, at) {
       const nx = 34, nz = 32, w = 78, P = [], C = [], I = [], c = new THREE.Color(), ground = W.group.children.find(o => o.name === 'la-ground');
       for (let j = 0; j <= nz; j++) for (let i = 0; i <= nx; i++) {
         const dx = (i / nx * 2 - 1) * w, a = Math.abs(dx), d = 235 * (j / nz) ** 1.3, f = 0.7 + Math.max(0, Math.min(1, (a - 15) / 18)) * 7;
-        const y = laTunnelHill(dx, d); P.push(at.x0 + LA_HALL.portalX + dx, y, at.cz + LA_HALL.portal + f + d);
+        const y = laTunnelHill(dx, d); P.push(at.x0 + LA_STATION_HALL.portalX + dx, y, at.cz + LA_STATION_HALL.portal + f + d);
         c.setHex(y > 9 ? 0x8f7f52 : 0x7c8f4b); const n = Math.sin(dx * 0.4 + d * 0.3) * 0.03; c.offsetHSL(0, n, n); C.push(c.r, c.g, c.b);
       }
       for (let j = 0; j < nz; j++) for (let i = 0; i < nx; i++) { const a = j * (nx + 1) + i, b = a + 1, d = a + nx + 1; I.push(a, d, b, b, d, d + 1); }
@@ -188,7 +188,7 @@ function laBuildTunnelHill(W, g, at) {
 
 // --- The station -------------------------------------------------------------------------------------------------------------------
 function* laBuildStation(W) {
-      const M = laMaterials(), P = LA_PLAN.station, g = new THREE.Group(), H = LA_HALL, at = laHallAt(), F = W.floors, PY = LA_PLATFORM_Y, HY = LA_HALL_Y, S = laSheet;
+      const M = laMaterials(), P = LA_PLAN.station, g = new THREE.Group(), H = LA_STATION_HALL, at = laHallAt(), F = W.floors, PY = LA_PLATFORM_Y, HY = LA_HALL_Y, S = laSheet;
       g.name = 'la-station';
       const X = x => at.x0 + x, Z = z => at.cz + z, ax = S(P.trackA, 0).x, bx = S(P.trackB, 0).x;
       const floor = (x0, x1, z0, z1, y) => laBox(F, x1 - x0, 0.1, z1 - z0, M.proxy, (x0 + x1) / 2, y - 0.05, (z0 + z1) / 2, { shadow: false });
@@ -307,7 +307,7 @@ function* laBuildStation(W) {
     }
 // The forecourt: the taxi lane with its kerbs, paint, sign and shelter (court.glb), three taxis on the rank, tables under the umbrellas, trees and bushes in the beds
 function* laStationCourt(W, g, at) {
-      const C = LA_HALL.court, X = x => at.x0 + x, Z = z => at.cz + z, B = (x0, x1, z0, z1) => (W.walkBlocks = W.walkBlocks || []).push({ x0: X(x0), x1: X(x1), z0: Z(z0), z1: Z(z1) }), M = laMaterials();
+      const C = LA_STATION_HALL.court, X = x => at.x0 + x, Z = z => at.cz + z, B = (x0, x1, z0, z1) => (W.walkBlocks = W.walkBlocks || []).push({ x0: X(x0), x1: X(x1), z0: Z(z0), z1: Z(z1) }), M = laMaterials();
       if (laStationGlb.court) yield* laStationPlace(W, g, laStationGlb.court, at);
       else { laBox(g, C.east - C.west, 0.06, C.out - C.in, M.asphalt, X((C.east + C.west) / 2), 0.04, Z((C.in + C.out) / 2), { shadow: false }); laBox(g, C.back - C.east, C.top, C.z1 - C.z0, M.paving, X((C.back + C.east) / 2), C.top / 2, Z((C.z0 + C.z1) / 2), { shadow: false }); }
       C.taxis.forEach(z => { const t = laCarModel(0xfacc15); t.position.set(X(C.taxiX), C.road, Z(z)); t.rotation.y = -Math.PI / 2; g.add(t); B(C.taxiX - 1.8, C.taxiX + 1.8, z - 4.2, z + 4.2); });
@@ -345,7 +345,7 @@ function laStationLiftAt(t) {
       return { y: up ? k : 1 - k, low: up ? from : to, high: up ? to : from };
     }
 function laStationLifts(W, parts, at) {
-      const M = laStationMaterials(W), H = LA_HALL, O = LA_ORIGIN, y0 = H.ground, y1 = LA_PLATFORM_Y, mid = l => ({ x: at.x0 + (l.x0 + l.x1) / 2, z: at.cz + (l.z0 + l.z1) / 2, door: at.cz + l.z1 + 0.06 });
+      const M = laStationMaterials(W), H = LA_STATION_HALL, O = LA_ORIGIN, y0 = H.ground, y1 = LA_PLATFORM_Y, mid = l => ({ x: at.x0 + (l.x0 + l.x1) / 2, z: at.cz + (l.z0 + l.z1) / 2, door: at.cz + l.z1 + 0.06 });
       const lifts = [H.lift, H.lift2].map(mid), m4 = new THREE.Matrix4(), c = new THREE.Vector3((lifts[0].x + lifts[1].x) / 2, 6, (lifts[0].z + lifts[1].z) / 2);
       const make = (part, n) => parts.filter(q => q.part === part).map(q => {
         const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(q.P), 3)); geo.setAttribute('normal', new THREE.BufferAttribute(new Float32Array(q.N), 3)); geo.setAttribute('uv', new THREE.BufferAttribute(new Float32Array(q.P.length / 3 * 2), 2));
@@ -368,7 +368,7 @@ function laStationLifts(W, parts, at) {
     }
 // A stair's way down, a point for every step (w: how deep its tread is): from its top riser at z, sd +1 going south, -1 north
 function laStationStairPoints(x, z, sd) {
-      const H = LA_HALL, h = H.risers / 2, r = (LA_PLATFORM_Y - H.ground) / H.risers, t = H.tread, F = (h - 1) * t, out = [{ x, z: z - sd * 1.2, y: LA_PLATFORM_Y }, { x, z: z - sd * 0.12, y: LA_PLATFORM_Y }];   // (level to the edge: he sank into the platform before it)
+      const H = LA_STATION_HALL, h = H.risers / 2, r = (LA_PLATFORM_Y - H.ground) / H.risers, t = H.tread, F = (h - 1) * t, out = [{ x, z: z - sd * 1.2, y: LA_PLATFORM_Y }, { x, z: z - sd * 0.12, y: LA_PLATFORM_Y }];   // (level to the edge: he sank into the platform before it)
       for (const [u, y] of [[0, LA_PLATFORM_Y], [F + H.landing, LA_PLATFORM_Y - h * r]]) {
         for (let i = 1; i < h; i++) out.push({ x, z: z + sd * (u + (i - 0.5) * t), y: y - i * r, w: t });
         if (!u) out.push({ x, z: z + sd * (F + H.landing / 2), y: y - h * r, w: H.landing });
@@ -378,7 +378,7 @@ function laStationStairPoints(x, z, sd) {
     }
 // Without the models (a file that would not load): the same places in plain shapes, so that every way still has its ground
 function laStationPlain(W, g, at) {
-      const M = laMaterials(), H = LA_HALL, PY = LA_PLATFORM_Y, X = x => at.x0 + x, Z = z => at.cz + z, b = (x0, x1, y0, y1, z0, z1, m) => laBox(g, x1 - x0, y1 - y0, z1 - z0, m, X((x0 + x1) / 2), (y0 + y1) / 2, Z((z0 + z1) / 2));
+      const M = laMaterials(), H = LA_STATION_HALL, PY = LA_PLATFORM_Y, X = x => at.x0 + x, Z = z => at.cz + z, b = (x0, x1, y0, y1, z0, z1, m) => laBox(g, x1 - x0, y1 - y0, z1 - z0, m, X((x0 + x1) / 2), (y0 + y1) / 2, Z((z0 + z1) / 2));
       const L = H.len / 2;
       b(-H.eave, H.roof.east, 15, 15.6, -L - 4, L + 4, M.canopy); b(0, 30.8, 0, 13, -L, -L + 0.3, M.stucco); b(30.4, 30.8, 0, PY, -L, L, M.stucco); [[-L, -2.1], [2.1, L]].forEach(([a, c]) => b(0, 0.2, 0.3, a < 0 ? 8.3 : 13, a, c, M.glass));
       b(30.8, 42.08, 6.7, PY, H.z0, H.narrowAt, M.concrete); b(37.4, 42.08, 6.7, PY, H.narrowAt, H.z1, M.concrete); b(46.96, 59.97, 6.7, PY, H.z0, H.z1, M.concrete); b(41, 81, 4.4, 6.7, H.north, H.z1 + 60, M.concreteDark);

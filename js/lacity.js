@@ -1082,11 +1082,25 @@ async function laWalkRunAsync(gen) {
     }
 function laWalkWay(W, here, path, opts = {}) { return laWalkRun(laWalkWayGen(W, here, path, opts)); }
 function laWalkWayAsync(W, here, path, opts = {}) { return laWalkRunAsync(laWalkWayGen(W, here, path, opts)); }
+// He stands off the pavements (a yard, a car park, behind a shop) and the first point of his way is not in plain view: to the nearest pavement his own body can come to
+// first. The way began with a straight line to that point, through whatever stood there: behind the car showroom he went to and fro along its back wall for good, its
+// front door his goal (BUG-737, the rule in js/findaway.js). null: in plain view, on another level, or no pavement he can come to; as ever then
+const LA_OFF_STREET = { FAR: 90, MOST: 160000 };
+function* laWalkOffStreet(W, here, to) {
+      const y = here.y !== undefined ? here.y : LA_CURB, O = LA_ORIGIN, a = { x: here.x + O.x, z: here.z + O.z }, b = { x: to.x + O.x, z: to.z + O.z }, M = W.walkMap;
+      if (!M || typeof wayBodyKnows !== 'function' || !wayBodyKnows() || !W.solidFrom || solid.pass < W.solidFrom + 2 || Math.abs(y - LA_CURB) > 0.4 || Math.abs((to.y !== undefined ? to.y : LA_CURB) - y) > 0.4) return null;
+      const far = Math.hypot(b.x - a.x, b.z - a.z); if (far < 2 || solidClear(solidStill((a.x + b.x) / 2, (a.z + b.z) / 2, y, far / 2 + 1).filter(r => !solidDoor(r.o)), a, b, y)) return null;
+      const paved = p => { const x = p.x - O.x, z = p.z - O.z; return laWalkKind(W, x, z) === 1 && laWalkFree(M, laWalkCellAt(M, x, z)); }, stop = p => (paved(p) ? 1 : 0);
+      stop.far = LA_OFF_STREET.FAR; stop.most = LA_OFF_STREET.MOST;
+      const r = yield* solidWayOutSteps(a, y, [], stop), way = r && !r.through && r.way;
+      return way && way.length && paved(way[way.length - 1]) ? way.map(q => ({ x: q.x - O.x, z: q.z - O.z, y: LA_CURB })) : null;
+    }
 function* laWalkWayGen(W, here, path, opts = {}) {
       if (!W.walkMap && W.streets) laWalkMapBuild(W);
       const onGround = n => Math.abs((n.y !== undefined ? n.y : LA_CURB) - LA_CURB) < 0.06 && laWalkKind(W, n.x, n.z) === 1;
       const pts = [];
       let runStart = laWalkKind(W, here.x, here.z) === 1 ? { x: here.x, z: here.z } : null;
+      if (!runStart && path.length) { const off = yield* laWalkOffStreet(W, here, path[0]); if (off) { pts.push(...off); const e = off[off.length - 1]; runStart = { x: e.x, z: e.z }; } }
       function* flush(endNode) {
         if (!runStart) return true;
         const r = yield* laWalkRouteGen(W, runStart.x, runStart.z, endNode.x, endNode.z, opts);

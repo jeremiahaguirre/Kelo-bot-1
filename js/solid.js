@@ -873,20 +873,20 @@ const SOLID_OUT = { CELL: 0.25, FAR: 40, MOST: 60000, DEEP: 40 };
 // (stop(p), if given, is asked of every spot he can get to, nearest first: 1, that is the one; -1, no use looking on; null, not by that spot)
 function* solidWayOutSteps(a, y, nodes, stop = null) {
       const C = SOLID_OUT.CELL, R = SOLID.R + SOLID_WAY.ROOM, T = 4, tiles = new Map(), known = new Map(), K = (i, j) => (i + 2000) * 4001 + j + 2000, at = k => ({ x: a.x + (Math.floor(k / 4001) - 2000) * C, z: a.z + (k % 4001 - 2000) * C });
-      const SIDES = [4001, -4001, 1, -1];
+      const SIDES = [4001, -4001, 1, -1], FAR = stop && stop.far || SOLID_OUT.FAR, MOST = stop && stop.most || SOLID_OUT.MOST;
       const tile = (x, z) => { const i = Math.floor(x / T), j = Math.floor(z / T), k = i + ',' + j; let l = tiles.get(k); if (!l) tiles.set(k, l = solidAround((i + 0.5) * T, (j + 0.5) * T, y, T / 2 + R + 0.1).filter(r => !solidDoor(r.o))); return l; };
       const clear = (x, z, room) => { const l = tile(x, z); return solidRoom(l, x, z, y, room).d >= room - 1e-3 && !solidWithin(l, x, z, y); };
       const open = k => { let f = known.get(k); if (f === undefined) { const p = at(k); known.set(k, f = clear(p.x, p.z, R)); } return f; };
       function* flood(k0, from, soft) {
         const q = [k0]; from.set(k0, null);
-        for (let n = 0; n < q.length && n < SOLID_OUT.MOST; n++) {
+        for (let n = 0; n < q.length && n < MOST; n++) {
           const k = q[n], p = at(k);
           const s = !soft || !stop ? 0 : stop(p); if (s) return s > 0 ? k : -1; if (s === null) continue;
-          if (Math.hypot(p.x - a.x, p.z - a.z) > SOLID_OUT.FAR || nodes.some(o => Math.hypot(o.x - p.x, o.z - p.z) < 0.5)) return k;
+          if (Math.hypot(p.x - a.x, p.z - a.z) > FAR || nodes.some(o => Math.hypot(o.x - p.x, o.z - p.z) < 0.5)) return k;
           for (const d of SIDES) { const m = k + d; if (from.has(m)) continue; const P = at(m); if (!open(m) && !(soft && Math.hypot(P.x - a.x, P.z - a.z) < 0.4 && clear(P.x, P.z, SOLID.R - 0.06))) continue; from.set(m, k); q.push(m); }   // (he may stand close to the thing)
           if (n % 30 === 29) yield;
         }
-        return q.length > SOLID_OUT.MOST ? q[q.length - 1] : null;   // (so much room is not shut in)
+        return q.length > MOST ? q[q.length - 1] : null;   // (so much room is not shut in)
       }
       const straight = (from, k) => {   // (the squares back to the beginning, pulled straight)
         const c = []; for (; k !== null && k !== undefined; k = from.get(k)) c.unshift(at(k));

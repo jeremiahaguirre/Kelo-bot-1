@@ -46,6 +46,12 @@ test('up again after bed he does not sit down: with everything at rest he takes 
     state.sleptAt = now - 30 * 60000; const a = takeItEasy(); state.sleptAt = now - 20 * 3600000; earlyNightDue = () => false; const b = takeItEasy(); return [a, b, did]; })()))()`));
   assert.deepEqual(r, [true, true, ['pit']]);
 });
+test('with everything at rest of an evening he learns something new, though NetNode rests, half an hour of the clock apart; never by day', async () => {
+  const own = loadBundle(); const r = JSON.parse(await own.run(`(async () => JSON.stringify(await (async () => { const D = Date.now; let t = D(), hour = 23; Date.now = () => t; keloHasDiscovered = () => true; machineKnown = () => false; const went = [];
+    researchMachine = k => { went.push(netHurry()); }; worldNow = () => ({ hour, isNight: hour > 20, season: 'Summer' }); state.activityCooldowns = {}; pursuitDone('netnode');
+    const o = [easyRead(), easyStudy(), easyStudy()]; t += 31 * 60000; o.push(easyStudy()); t += 31 * 60000; hour = 15; o.push(easyStudy()); Date.now = D; return [o, went]; })()))()`));
+  assert.deepEqual(r, [[false, true, false, true, false], [true, true]]);
+});
 test('of an evening what is his to do comes before sitting, once each in three hours; nothing he does not have, nothing by day', async () => {
   const r = await js(`const went = [], on = { pet: 1, cooking: 1 }; featureOn = k => Boolean(on[k]); canTryKey = () => true; tryKey = (k, f) => { went.push(k); return f(); }; cookAMeal = petCompanion = async () => true; pastimeRecipe = () => ({ meal: 'soup' }); state.fullness = 60; state.activityCooldowns = {};
     let h = 15; worldNow = () => ({ hour: h, isNight: h > 20, season: 'Summer' }); const o = [easyHome()]; h = 20; o.push(easyHome(), easyHome(), easyHome()); return [o, went];`);

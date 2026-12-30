@@ -178,15 +178,23 @@ function easySeat() {
       return seats.find(s => !easyRests(s)) || seats.filter(s => s !== 'cafe').sort((a, b) => until(a) - until(b))[0] || 'home';
     }
 // Time on his hands: he reads up on machines he does not know yet, six at a sitting, before he only sits
-function easyRead() {
+function easyRead(goes = false) {
       if (typeof WORKSHOP_MACHINES === 'undefined' || typeof researchMachine !== 'function' || (typeof keloHasDiscovered === 'function' && !(keloHasDiscovered('feature', 'workshop') && keloHasDiscovered('feature', 'netnode')))) return false;
       // (six a sitting, whatever he came for; standing outside he goes there for it only when NetNode does not rest)
-      if (!netSitting()) { if (netResting()) return false; takingEasy.read = 0; takingEasy.visit = null; } else if (takingEasy.visit !== interiorVisitNow) { if (takingEasy.visit) takingEasy.read = 0; takingEasy.visit = interiorVisitNow; }
+      if (!netSitting()) { if (netResting() && !goes) return false; takingEasy.read = 0; takingEasy.visit = null; } else if (takingEasy.visit !== interiorVisitNow) { if (takingEasy.visit) takingEasy.read = 0; takingEasy.visit = interiorVisitNow; }
       if (takingEasy.read >= 6 || netSatLong()) return false;
       const list = Object.values(WORKSHOP_MACHINES).filter(d => d.plan && !d.noSolo && !machineKnown(d.key));
       if (!list.length) return false;
       takingEasy.read++;
-      researchMachine(list[Math.floor(Math.random() * list.length)].key, 'Reading Up With Time on My Hands');
+      const key = list[Math.floor(Math.random() * list.length)].key, go = () => researchMachine(key, 'Reading Up With Time on My Hands');
+      if (goes) netAtOnce(go); else go();
+      return true;
+    }
+// Of an evening with all the rest done: something new to learn, half an hour of the clock from one sitting to the next, rather than the same dozen places a third and a fourth time
+const EASY_STUDY_MS = 30 * 60000;
+function easyStudy() {
+      if (!easyEvening() || netSitting() || activityCoolingDown('easystudy') || !easyRead(true)) return false;
+      coolDownActivity('easystudy', EASY_STUDY_MS);
       return true;
     }
 // Before he sits he does what he could do anyway and has not done for three hours, without a roll of the dice: a practice run, a repair, a chore, something to sell, the
@@ -258,9 +266,11 @@ function takeItEasy(all = false) {
       const again = takingEasy.spent > 0 && Date.now() - takingEasy.up < EASY_BACK_MS && !(takingEasy.seat === 'lake' && (isRaining() || lakeFrozen()));
       if (!again) takingEasy.spent = 0;
       // (every seat has had him within three hours: to bed, if it is night and he has not been)
-      if (!again && ['lake', 'cafe', 'home'].every(s => easyRests(s) || (s !== 'home' && easyEvening())) && easyBed()) return true;
+      const rested = !again && ['lake', 'cafe', 'home'].every(s => easyRests(s) || (s !== 'home' && easyEvening())), slept = easyEvening() && typeof sleptTonight === 'function' && sleptTonight();
+      if (rested && easyBed()) return true;
+      if ((rested || slept) && easyStudy()) return true;
       // (he has been in bed this night: up again he does something, he does not sit down. With everything at rest, what he did longest ago)
-      const deed = easyEvening() && typeof sleptTonight === 'function' && sleptTonight() && readyDeedsOpen()[0];
+      const deed = slept && readyDeedsOpen()[0];
       if (deed) { noteDecision(deed.title); doReadyDeed(deed, 'Spontaneous Whim'); return true; }
       const seat = again ? takingEasy.seat : easySeat(), home = seat === 'home', was = takingEasy.left; takingEasy.left = null;
       pursuitDone('easy:' + seat); if (seat === 'lake') pursuitDone('deed:shore');

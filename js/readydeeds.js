@@ -10,8 +10,8 @@
 // The four beds from the outside of each row, and what lies before him there (js/needs.js gardenBedOf stands the same way)
 const gardenStands = () => [0, 1, 3, 2].map(i => ({ x: MAP_LAYOUT.garden.x + (i % 2) * 2.4, z: MAP_LAYOUT.garden.z + (i < 2 ? -1.2 : 3) }));
 const gardenFace = s => ({ x: s.x, z: s.z + (s.z < MAP_LAYOUT.garden.z ? 1.2 : -1.2) });
-// Along the lake from the lakeshore eastward, dry: two units up from the water's edge
-const shoreStands = () => [6, 24, 42, 60, 78].map(x => ({ x, z: siteShoreZ(x) - 2 }));
+// Along the lake from the lakeshore eastward, dry: two units up from the water's edge (and not on the shore gravel between, where vehicles go)
+const shoreStands = () => [6, 16, 70, 80, 90].map(x => ({ x, z: siteShoreZ(x) - 2 }));
 const READY_DEEDS = [
   { key: 'shore-sit', title: 'Sitting by the lake', emoji: '🌊', place: 'the lakeshore', spot: () => TOWN_LOCATIONS.shoreline, face: s => ({ x: s.x, z: s.z + 10 }), act: 'sitGround',
     about: 'the lake', wonder: 'If the lake reflects the sky, does the sky ever feel like it is looking in a mirror?', say: 'I just want to sit by the water for a while.',

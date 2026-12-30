@@ -462,6 +462,7 @@ function laStreetLamps(W, spots) {
       });
       meshes.forEach(m => { m.castShadow = true; W.group.add(m); });
       [pools, halos].forEach(m => { m.castShadow = m.receiveShadow = false; m.userData.noShadow = true; W.group.add(m); });
+      (window.KELO_ROWS = window.KELO_ROWS || []).push([...meshes, halos]);   // (the one before the lens fades, whole, with its light: js/followcam.js. It stood black across the picture)
     }
 
 // Paving detail at real size (instanced: one draw call each): sidewalk slab joints every 1.5 m with a kerb line,
@@ -1235,23 +1236,27 @@ function laBuildSignals(W) {
       const half = n / 2;
       const lampR_NS = new THREE.InstancedMesh(lampGeoR, redNS, half);
       const lampG_NS = new THREE.InstancedMesh(lampGeoG, greenNS, half);
-      const lampR_EW = new THREE.InstancedMesh(lampGeoR, redEW, half);
-      const lampG_EW = new THREE.InstancedMesh(lampGeoG, greenEW, half);
+      // (the N-S signals come first in every mesh, then the E-W ones: the same number is the same signal, js/followcam.js fcamRowLook. So the first half of the E-W lamps is empty)
+      const lampR_EW = new THREE.InstancedMesh(lampGeoR, redEW, n);
+      const lampG_EW = new THREE.InstancedMesh(lampGeoG, greenEW, n);
       const lampA_NS = new THREE.InstancedMesh(lampGeoA, amberNS, half);
-      const lampA_EW = new THREE.InstancedMesh(lampGeoA, amberEW, half);
+      const lampA_EW = new THREE.InstancedMesh(lampGeoA, amberEW, n), none = new THREE.Matrix4().makeScale(0, 0, 0);
+      for (let e = 0; e < half; e++) [lampR_EW, lampG_EW, lampA_EW].forEach(m => m.setMatrixAt(e, none));
       const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), v = new THREE.Vector3(), sc = new THREE.Vector3(LA_U, LA_U, LA_U), up = new THREE.Vector3(0, 1, 0);
-      let i = 0, iNS = 0, iEW = 0;
+      let iNS = 0, iEW = half;
       cs.forEach(c => [[-1, -1, 0], [1, -1, -Math.PI / 2], [1, 1, Math.PI], [-1, 1, Math.PI / 2]].forEach(([sx, sz, r], k) => {
         q.setFromAxisAngle(up, r);
         m4.compose(v.set(c.x + sx * H, LA_CURB, c.z + sz * H), q, sc);
+        const i = k % 2 === 0 ? iNS : iEW;
         pole.setMatrixAt(i, m4); arm.setMatrixAt(i, m4); head.setMatrixAt(i, m4);
         (W.postSpots = W.postSpots || []).push({ x: v.x, z: v.z });   // (laWalkMapBuild: his way round a corner brushed the pole)
         if (k % 2 === 0) { lampR_NS.setMatrixAt(iNS, m4); lampA_NS.setMatrixAt(iNS, m4); lampG_NS.setMatrixAt(iNS, m4); iNS++; }
         else { lampR_EW.setMatrixAt(iEW, m4); lampA_EW.setMatrixAt(iEW, m4); lampG_EW.setMatrixAt(iEW, m4); iEW++; }
-        i++;
       }));
       [pole, arm, head].forEach(m => { m.castShadow = true; W.group.add(m); });
-      [lampR_NS, lampA_NS, lampG_NS, lampR_EW, lampA_EW, lampG_EW].forEach(m => { m.castShadow = false; W.group.add(m); });
+      const lamps = [lampR_NS, lampA_NS, lampG_NS, lampR_EW, lampA_EW, lampG_EW];
+      lamps.forEach(m => { m.castShadow = false; W.group.add(m); });
+      (window.KELO_ROWS = window.KELO_ROWS || []).push([pole, arm, head, ...lamps]);
       // The cycle: each way 12 s green, 3 s amber (about the 3 s used for 50 km/h streets), then 2 s with both
       // red (a car turning through on the last of the amber clears the crossing) before the other way goes.
       // W.signalNs / W.signalEw: 'green' | 'amber' | 'red', read by the drivers and walkers (js/latraffic.js)

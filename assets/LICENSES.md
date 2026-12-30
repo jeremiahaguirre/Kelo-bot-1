@@ -536,4 +536,4 @@ Poly Haven (https://polyhaven.com), CC0 1.0: brown_leather, scuba_suede, denim_f
 Poly Haven (https://polyhaven.com), CC0 1.0: brushed_concrete (2.5 m), worn_asphalt (2 m), gravel_floor (2.2 m). Slow light and dark taken out, concrete and asphalt made nearly neutral, WebP (colour 1024 px, relief 512 px).
 Original work for this project, CC0 1.0: marble_slab (2.4 m), terrazzo_fine (0.6 m), carpet_loop (0.5 m).
 
-- `assets/models/la-station/hall.glb`, `line.glb`: own work, CC0, made by `tools/blender/la-station/hall.py` and `line.py`. The letters' outlines come from the Inter typeface (SIL Open Font License 1.1).
+- `assets/models/la-station/hall.glb`, `line.glb`: own work, CC0, made by `tools/blender/la-station/hall.py` (with `chandelier.py`, a design of its own) and `line.py`. The letters' outlines come from the Inter typeface (SIL Open Font License 1.1).

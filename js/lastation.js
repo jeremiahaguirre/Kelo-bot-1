@@ -109,7 +109,7 @@ function laStationMaterials(W) {
       // (their metal stands in the glow of the glass beside it: the light itself is inside, behind it)
       const bronze = laPolNightMat(W, { color: 0x8a6644, emissive: 0x7a3d12, on: 0.4, day: 0.08, roughness: 0.45, metalness: 0.3 }), brass = laPolNightMat(W, { color: 0xd9ab5c, emissive: 0xa8601c, on: 0.45, day: 0.08, roughness: 0.55, metalness: 0.4 });
       // (the hall's one light goes along in their row: a glass right beside it burnt out white)
-      for (const q of [shade, bronze, brass]) { q.onBeforeCompile = sh => { sh.fragmentShader = sh.fragmentShader.replace('#include <lights_fragment_end>', '#include <lights_fragment_end>\n\treflectedLight.directDiffuse = min( reflectedLight.directDiffuse, vec3( 0.3 ) );\n\treflectedLight.directSpecular = min( reflectedLight.directSpecular, vec3( 0.25 ) );'); }; q.customProgramCacheKey = () => 'la-st-lit'; }
+      for (const q of [shade, bronze, brass]) { q.onBeforeCompile = sh => { sh.fragmentShader = sh.fragmentShader.replace('#include <lights_fragment_end>', '#include <lights_fragment_end>\n\treflectedLight.directDiffuse = min( reflectedLight.directDiffuse, vec3( 0.3, 0.2, 0.1 ) );\n\treflectedLight.directSpecular = min( reflectedLight.directSpecular, vec3( 0.25, 0.18, 0.1 ) );'); }; q.customProgramCacheKey = () => 'la-st-lit'; }
       const m = {
         frame: std(0x4c4a4f, 0.5, 0.1),   // (the roof's own steel: dark grey, as sheet A-105 has it)
         steel: std(0x827f94, 0.5, 0.12), mullion: std(0x5d5969, 0.5, 0.15), girder: std(0x5d5791, 0.5, 0.1), roof: std(0xeee9e1, 0.6, 0), joint: std(0xb3aea6, 0.7, 0),

@@ -194,7 +194,9 @@ mz = BZ0 + (BZ1 - BZ0) * 0.62
 louvre((BX0 + 0.2, mz), (BX1 - 0.2, mz), 0.35, 0.35, 1.12)       # (a lower screen across it)
 for x, z, w, h, l in ((BX0 + 2.8, BZ0 + 6.0, 3.0, 1.5, 4.6), (BX1 - 3.0, BZ0 + 5.8, 3.0, 1.3, 3.8), (BX0 + 3.2, BZ1 - 3.6, 3.6, 1.6, 3.4), (BX1 - 2.6, BZ1 - 3.4, 2.4, 1.6, 2.4)):
     y = top(z) - 1.14
-    kb.box('bay', w, h, l, x, y + h / 2, z, joint)
+    b = top(z + l / 2) - 1.13                                    # (it stands on the bay's floor where that is highest, on a wedge along the slope: its corner showed under the hall's ceiling)
+    kb.box('bay', w, y + h - b, l, x, (y + h + b) / 2, z, joint)
+    sweep('bay', x - w / 2 + 0.05, x + w / 2 - 0.05, z - l / 2 + 0.05, z + l / 2 - 0.05, lambda _, b=b: b + 0.02, off(1.16), joint, 4)
     kb.cyl('bay', min(w, l) * 0.36, 0.14, x, y + h + 0.06, z, mull, verts=14)
 
 # the chandeliers hang in a row under the long beam by the bay (the last under the trellis' first cross beam). The model has the middle

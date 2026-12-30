@@ -110,7 +110,7 @@ const FLOOR_FRAG_MAP = `{
 	}
 	#endif
 	floorR = clamp( roughness + ( fWide - 0.5 ) * floorLook.w + ( 1.0 - min( fLum, 2.0 ) ) * floorLook.w * 0.6 - fStain * 0.12, 0.05, 1.0 );
-	floorR = mix( mix( floorR, 0.92, fJoint ), 0.5, fSeal );
+	floorR = mix( mix( floorR, 0.92, fJoint ), 0.8, fSeal );   // (tar some years old is dull: shining, it was a white line toward the sun)
 	#ifdef KELO_FLOOR_SNOW
 	if ( keloSnow > 0.0 ) { // out of doors in winter: a dusting, and thin drifts some metres wide (BUG-562: roads and the depot's slab lay bare in the white)
 		floorDrift = keloSnow * min( 0.8, 0.16 + 0.66 * smoothstep( 0.5, 0.66, fSpot.b * 0.42 + fSpot.r * 0.28 + texture2D( floorSpots, fp * vec2( 0.075, 0.11 ) ).b * 0.3 + ( min( fLum, 2.0 ) - 1.0 ) * 0.14 ) );

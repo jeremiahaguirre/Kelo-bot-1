@@ -22,7 +22,7 @@ const FCAM_RIG = {
 };
 const fcamRig = {
   root: null, roots: [], meshes: [], at: 0, listAt: -1e9, run: null, a: null, b: null, turnAt: 0, lo: [0, 0, 0], hi: [0, 0, 0], raw: null,
-  yawV: 0, off: 0, zoom: 1, wrote: null, base: 0, pitch: 0, ver: 0, dist: 0, tilt: 0, go: null
+  yawV: 0, off: 0, zoom: 1, wrote: null, base: 0, pitch: 0, ver: 0, go: null, along: new Map()
 };
 const fcamRigHead = new THREE.Vector3();
 
@@ -46,8 +46,13 @@ function fcamRigRoots(root, out) {
   if (typeof workshopTrip !== 'undefined' && workshopTrip.trailer) add(workshopTrip.trailer.mesh);
   if (typeof planeCrane !== 'undefined' && planeCrane.slings && planeCrane.rig && planeCrane.rig === root) add(planeCrane.slings);
   const R = fcamRig; if (R.root === root && R.raw) {
-    const p = root.position, c = Math.cos(root.rotation.y), s = Math.sin(root.rotation.y), a = R.lo, b = R.hi;
-    for (const id in M) { const q = M[id]; if (!q || q === root || !q.position) continue; const x = q.position.x - p.x, z = q.position.z - p.z, u = x * c - z * s, w = x * s + z * c; if (u > a[0] && u < b[0] && w > a[2] && w < b[2] && q.position.y > p.y + 0.35) add(q); }
+    const p = root.position, c = Math.cos(root.rotation.y), s = Math.sin(root.rotation.y), a = R.lo, b = R.hi, on = out.length;
+    for (const id in M) { const q = M[id]; if (!q || q === root || !q.position) continue; const x = q.position.x - p.x, z = q.position.z - p.z, u = x * c - z * s, w = x * s + z * c; const was = R.along.get(q); if (!was && !(u > a[0] && u < b[0] && w > a[2] && w < b[2] && q.position.y > p.y + 0.35)) continue;
+      // (it only stands close by, on higher ground: it does not go along, so it never belonged to it, and what was measured with it is forgotten. A snowmobile set off with a neighbour in its box, seen from twice as far)
+      // (by how far it is from the one that carries it, itself or its trailer: that stays the same in a bend too)
+      const off = r => Math.hypot(q.position.x - r.position.x, q.position.z - r.position.z);
+      if (!was) { const by = out.slice(0, on).sort((i, j) => off(i) - off(j))[0]; R.along.set(q, { by, off: off(by) }); } else if (was.not) continue; else if (Math.abs(off(was.by) - was.off) > 0.5) { was.not = true; R.a = R.b = null; continue; }
+      add(q); }
   }
   return out;
 }
@@ -86,7 +91,7 @@ function fcamRigStep(dt) {
   const R = fcamRig, root = fcamRigRoot(), now = performance.now();
   if (!root) { fcamRigLetGo(); return false; }
   if (R.root !== root) {
-    R.root = root; R.raw = null; R.a = R.b = null; R.yawV = 0; R.off = 0; R.zoom = 1; R.go = null; R.begun = false; R.wrote = null; R.base = exploreCam.goal.dist; R.pitch = exploreCam.goal.pitch; R.turnAt = now; R.seen = R.lift = R.liftTo = R.lowT = R.shutT = 0;
+    R.root = root; R.raw = null; R.a = R.b = null; R.yawV = 0; R.off = 0; R.zoom = 1; R.go = null; R.begun = false; R.along = new Map(); R.wrote = null; R.base = exploreCam.goal.dist; R.pitch = exploreCam.goal.pitch; R.turnAt = now; R.seen = R.lift = R.liftTo = R.lowT = R.shutT = 0;
     root.updateWorldMatrix(true, true); fcamRigList(); R.listAt = now; R.at = 0; R.run = fcamRigNone();
     for (const o of R.meshes) fcamRigAdd(o, R.run); fcamRigDone(now);
     if (R.raw) for (let i = 0; i < 3; i++) { R.lo[i] = R.raw[i]; R.hi[i] = R.raw[i + 3]; }

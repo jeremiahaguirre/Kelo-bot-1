@@ -16,6 +16,7 @@ function postMail(parcel) {
         category: parcel.category || '',
         emoji: parcel.emoji || (parcel.kind === 'photo' ? '📷' : parcel.kind === 'message' ? '✉️' : '📦'),
         note: String(parcel.note || '').slice(0, 500),
+        ...(parcel.bought ? { bought: true } : {}),   // (what he bought himself: nobody gave it to him)
         ...(parcel.full ? { full: true } : {}),   // (stands there at its real size, however long: a surfboard was 0.9 m)
         thumbs: Array.isArray(parcel.thumbs) ? parcel.thumbs.slice(0, 4) : [],
         palette: parcel.palette || null,
@@ -35,7 +36,7 @@ function postMail(parcel) {
       }
       savePersistentBrainState();
       renderAllUI();
-      showToast(`📮 Your ${entry.kind === 'message' ? 'letter' : entry.kind} is at the post office. Kelo-1 will pick it up when he chooses.`);
+      showToast(entry.bought ? `📮 ${entry.name}, bought at ${entry.from}, is at the post office. Kelo-1 will pick it up when he chooses.` : `📮 Your ${entry.kind === 'message' ? 'letter' : entry.kind} is at the post office. Kelo-1 will pick it up when he chooses.`);
       if (typeof onCompanionParcelArrival === 'function') onCompanionParcelArrival(entry);
       return entry;
     }
@@ -196,7 +197,7 @@ async function openParcel(parcel) {
         return openPartsParcel(parcel);
       } else {
         return receiveItem(parcel.name, parcel.category, parcel.from, parcel.note, {
-          type: parcel.kind === 'request' ? 'request' : 'gift', emoji: parcel.emoji,
+          type: parcel.kind === 'request' ? 'request' : 'gift', emoji: parcel.emoji, bought: parcel.bought === true,
           onReceived: () => finishMailDelivery(parcel)
         });
       }

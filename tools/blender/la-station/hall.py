@@ -6,13 +6,15 @@
 # are in tools/blender/la-station/plan.json, which js/lamap.js LA_STATION_HALL repeats and tests/la-station-look.test.js compares.
 #
 # Sizes against the people in the drawing (1.75 m): the low end 9.4 m, the peak over the leaning column 15.4 m, the
-# canopy 4.6 m, its letters 1.5 m, strong posts every 5.8 m with seven panes between them (est., read off the drawing).
+# canopy 4.6 m, its letters 1.5 m, strong posts every 5.8 m with three large panes
+# between them (the owner, 2026-12-30: "less thin beams in the windows").
 import bpy, bmesh, json, math, os, sys
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.join(HERE, '..', 'buildings'))
 sys.path.insert(0, HERE)
 import kb
 from stkit import raw, bar
+import chandelier
 ROOT = os.path.join(HERE, '..', '..', '..')
 P = json.load(open(os.path.join(HERE, 'plan.json')))
 L, D, FY = P['len'], P['deep'], P['floor']
@@ -195,15 +197,13 @@ for x, z, w, h, l in ((BX0 + 2.8, BZ0 + 6.0, 3.0, 1.5, 4.6), (BX1 - 3.0, BZ0 + 5
     kb.box('bay', w, h, l, x, y + h / 2, z, joint)
     kb.cyl('bay', min(w, l) * 0.36, 0.14, x, y + h + 0.06, z, mull, verts=14)
 
-# the long lamps in the hall, on rods from the beams across
-for z in postz[1:] + [21.0]:
-    for x in (6.2, 15.3, 24.4):
-        if abs(x - BC) + 3.0 > half(z) - 0.6:
-            continue
-        y = top(z) - 1.85
-        kb.box('lamps', 5.6, 0.10, 0.34, x, y, z, lampm)
-        for dx in (-2.4, 2.4):
-            kb.box('lamps', 0.05, 0.72, 0.05, x + dx, y + 0.36, z, mull)
+# the chandeliers hang in a row under the long beam by the bay (the last under the trellis' first cross beam). The model has the middle
+# one; the game lays the other two, k times its size, from their own beams
+CH = P['chandeliers']
+chandelier.build('bentlight', (CH['x'], CH['y'][1], CH['z'][1]), CH['k'][1],
+                 kb.mat('st:bronze', 0x5b4430, 0.38, 0.8), kb.mat('st:brass', 0xb8893f, 0.28, 0.9), kb.mat('st:shade', 0xffe9c4, 0.4))
+for z, y, d in zip(CH['z'], CH['y'], (1.15, 1.15, 0.9)):       # (y: the underside of the beam there)
+    assert abs(top(z) - d - y) < 0.002, 'chandelier at %.2f: the beam ends at %.3f' % (z, top(z) - d)
 
 # --- the columns that carry the overhang: the tall leaning one at the corner, a straight one behind ----------------
 bz, tpz = P['lean']['z0'], P['lean']['z1']
@@ -228,17 +228,13 @@ taper('columns', (q['x'], P['wing']['y1'] - 1.0, q['z0']), (q['x'], top(q['z1'])
 TR = [P['door']['h'] + FY, P['upper']]                     # transoms: over the doors, at the upper floor
 BR = P['bridge']                                           # the footbridge comes in here (z0, z1, y0, y1)
 DR = P['door']
-PANES = 7                                                  # to a bay, front and curve alike
+PANES = 3                                                  # to a bay, front and curve alike
 FOOT = 0.45                                                # a stone foot under the glass
 HEAD = 0.7                                                 # the head beam, bent with the glass
 doorz = (DR['z'] - DR['w'] / 2, DR['z'] + DR['w'] / 2)
-# the front: straight, bay by bay (z of every mullion; those next to the door and the bridge are moved to their edges)
-front = []
-for a, b in zip(postz, postz[1:]):
-    front += [a + (b - a) * i / PANES for i in range(PANES)]
-front.append(postz[-1])
-for e in doorz + (BR['z0'], BR['z1']):
-    front[min(range(len(front)), key=lambda i: abs(front[i] - e))] = e
+# the front: straight, three large panes to a bay. Their bars stand where something stands below them: on the footbridge's side,
+# over the frames of the shut doors, on the edges of the doorway
+front = [postz[0], BR['z0'], (BR['z0'] + BR['z1']) / 2, postz[1], DR['z'] - 13.95, DR['z'] - 10.75, postz[2], (postz[2] + doorz[0]) / 2, *doorz, DR['z'] + 4.95, DR['z'] + 8.125, postz[4]]
 def cut(a, b):
     """What of the strip between two mullions is left open: [(y0, y1), ...]"""
     zm = (a + b) / 2
@@ -261,7 +257,6 @@ def level(y):
 def upright(part, x, z, nx, nz, w, d, y0, y1, m, inset=0.0):
     if y1 - y0 > 0.05:
         kb.box(part, w, y1 - y0, d, x - nx * inset, (y0 + y1) / 2, z - nz * inset, m, ry=math.atan2(nz, -nx))
-MID = P['mid']
 for a, b in zip(front, front[1:]):
     holes, y = cut(a, b), FOOT
     pts = [(0.0, a, -1.0, 0.0), (0.0, b, -1.0, 0.0)]
@@ -272,7 +267,7 @@ for a, b in zip(front, front[1:]):
             t = (under(a), under(b)) if h0 is None else (h0, h0)
             raw('glass', [(0, y, a), (0, y, b), (0, t[1], b), (0, t[0], a)], [(0, 1, 2, 3)], glass)
         y = h1
-    for t, w, h in ((TR[0], 0.26, 0.26), (TR[1], 0.4, 0.42), (MID, 0.26, 0.24)):
+    for t, w, h in ((TR[0], 0.26, 0.26), (TR[1], 0.4, 0.42)):
         if t < min(under(a), under(b)) - 1.0 and not any(h0 < t < h1 - 0.05 for h0, h1 in holes):
             hoop('frame', pts, w, level(t - h / 2), level(t + h / 2), mull if h < 0.4 else steel)
 hoop('frame', [(0.0, z, -1.0, 0.0) for z in front], 0.5, lambda z: under(z) - HEAD, lambda z: under(z) + 0.05, steel)
@@ -292,9 +287,9 @@ for z in postz[:-1]:                                         # the strong posts 
     if z < -H2 + 0.1:
         z += 0.3
     upright('frame', 0.0, z, -1, 0, 0.8, 0.6, 0, under(z) + 0.1, steel, 0.22)
-# the curve: five bays of the same seven panes; the glass itself is bent (four faces a pane, shaded round), and the foot, the
+# the curve: five bays of three panes; the glass itself is bent (ten faces a pane, shaded round), and the foot, the
 # transoms and the head beam bend with it
-CB, SEG = P['bowBays'], 4
+CB, SEG = P['bowBays'], 10
 fine = [math.pi * i / 4000 for i in range(4001)]
 arc = [0.0]
 for a, b in zip(fine, fine[1:]):
@@ -313,7 +308,7 @@ for x, z, _, _ in ring:
     v += [(x, FOOT, z), (x, lid(x, z), z)]
 raw('bentglass', v, [(i * 2, i * 2 + 2, i * 2 + 3, i * 2 + 1) for i in range(len(ring) - 1)], glass)
 hoop('foot', ring, 0.5, level(0), level(FOOT), stone)
-for t, w, h in ((TR[0], 0.26, 0.26), (TR[1], 0.4, 0.42), (MID, 0.26, 0.24)):
+for t, w, h in ((TR[0], 0.26, 0.26), (TR[1], 0.4, 0.42)):
     hoop('frame', ring, w, level(t - h / 2), level(t + h / 2), mull if h < 0.4 else steel)
 # (the head beam, bent with it: from the front's height it comes up close under the panes, as drawn)
 lift = lambda z: min(1.0, max(0.0, (z - BZ) / 4.5)) ** 2
@@ -355,7 +350,7 @@ PL = P['platform']
 kb.box('walls', 0.35, PL - 0.05, BZ + H2 - 0.1, D - 0.175, (PL - 0.05) / 2, (BZ - H2) / 2, white)
 ez0, ez1 = -H2 + UD['z0'], -H2 + UD['z1']
 def east(z0, z1, y0):
-    n = max(1, round((z1 - z0) / 1.32))
+    n = max(1, round((z1 - z0) / 3.1))
     for i in range(n):
         a, b = z0 + (z1 - z0) * i / n, z0 + (z1 - z0) * (i + 1) / n
         raw('glass', [(D - 0.2, y0, a), (D - 0.2, y0, b), (D - 0.2, top(b) - 1.1, b), (D - 0.2, top(a) - 1.1, a)], [(0, 1, 2, 3)], glass)
@@ -519,8 +514,8 @@ for i in range(1, 5):
         wbox(xf - 0.012, xf + 0.01, a, b, z - 0.03, z + 0.03, joint)
 # the band of windows
 raw('glass', [(xf + 0.2, by0, bz0), (xf + 0.2, by0, bz1), (xf + 0.2, by1, bz1), (xf + 0.2, by1, bz0)], [(0, 1, 2, 3)], glass)
-for i in range(9):
-    wbox(xf + 0.1, xf + 0.3, by0, by1, bz0 + (bz1 - bz0) * i / 8 - 0.05, bz0 + (bz1 - bz0) * i / 8 + 0.05, mull)
+for i in range(4):
+    wbox(xf + 0.1, xf + 0.3, by0, by1, bz0 + (bz1 - bz0) * i / 3 - 0.05, bz0 + (bz1 - bz0) * i / 3 + 0.05, mull)
 for y in (by0, by1):
     wbox(xf - 0.04, xf + 0.42, y - 0.07, y + 0.07, bz0 - 0.1, bz1 + 0.1, mull)
 # a room behind them (floor, back wall, lamp), and the cafe below: glass front set back, counter, shelves, lamps
@@ -529,7 +524,7 @@ wbox(xf + 7, xf + 7.2, gy0 + 0.3, gy1 - 0.5, gz0 + t, gz1 - t, white)
 for i in range(3):
     kb.box('lamps', 0.34, 0.08, 2.0, xf + 3.6, gy1 - 0.94, bz0 + (bz1 - bz0) * (i + 0.5) / 3, lampm)
 gx = G['glassX']
-n = round((gl - 0.8) / 1.6)
+n = round((gl - 0.8) / 3.1)
 for i in range(n + 1):
     z = gz0 + 0.4 + (gl - 0.8) * i / n
     wbox(gx - 0.12, gx + 0.12, 0.45, gy0, z - 0.05, z + 0.05, mull)

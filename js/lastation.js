@@ -8,6 +8,8 @@ const LA_STATION_HALL = {
   len: 51.2, bow: { cx: 15.3, a: 15.3, b: 14.2, z: 11.4 }, eave: 3.4, roofNorth: 14.4, roofSouth: 5.4, roofLow: 16.4, roofHigh: 24.6, roofUp: 21, roofDip: -16, roofThick: 1.1,
   // the roof (sheet A-105): panels across from the street edge, rows from the north end, [col, col, row, row]
   roof: { band: 1.2, east: 47.4, cols: 30, rows: 40, solar: [[2, 6, 6, 35], [24, 28, 6, 29]], vaults: [[6, 8, 6, 28], [14, 16, 6, 17], [22, 24, 6, 25]], bay: [11, 18, 17, 29], trellis: [6, 28, 31, 40] },
+  // the chandeliers under the long beam: where they hang (y: the beam's underside), and how large
+  chandeliers: { x: 14.96, z: [-4.5, 7.2, 18.85], k: [0.9, 1, 1.15], y: [15.999, 17.719, 20.432] },
   upperDoor: { z0: 1.6, z1: 6.6 }, wing: { z0: -23, z1: 0, x0: -3.6, x1: 14, glassX: 0.6 },
   canopy: { px: -6.4, posts: [-11.6, -4.2, 3.2, 9.8, 16.2] }, lean: { x: -2, z0: 26 }, back: { x: 23.5, z: 27.5 },
   z0: -48.9, z1: 62.8, north: -72, sideNarrow: 37.4, narrowAt: 14, portal: 153.28, portalX: 72.39,
@@ -60,20 +62,20 @@ function laStationParts(root) {
       root.traverse(o => {
         if (!o.isMesh) return;
         const g = o.geometry, ix = g.index, pa = g.attributes.position, na = g.attributes.normal, n = (ix ? ix.count : pa.count) / 3, nm = new THREE.Matrix3().getNormalMatrix(o.matrixWorld);
-        const p = new Float32Array(n * 9), q = new Float32Array(n * 9), key = new Array(n);
+        const p = new Float32Array(n * 9), q = new Float32Array(n * 9), key = new Array(n), own = /shade/.test(o.material.name) && g.attributes.uv, U = own ? new Float32Array(n * 6) : null;   // (the chandeliers' glass has its picture laid on in the model)
         for (let t = 0; t < n; t++) {
           let cx = 0, cy = 0, cz = 0;
           for (let k = 0; k < 3; k++) {
             const i = ix ? ix.getX(t * 3 + k) : t * 3 + k, a = t * 9 + k * 3;
-            v.fromBufferAttribute(pa, i).applyMatrix4(o.matrixWorld).multiplyScalar(LA_U); p[a] = v.x; p[a + 1] = v.y; p[a + 2] = v.z; cx += v.x; cy += v.y; cz += v.z;
+            v.fromBufferAttribute(pa, i).applyMatrix4(o.matrixWorld).multiplyScalar(LA_U); p[a] = v.x; p[a + 1] = v.y; p[a + 2] = v.z; cx += v.x; cy += v.y; cz += v.z; if (U) { U[t * 6 + k * 2] = own.getX(i); U[t * 6 + k * 2 + 1] = own.getY(i); }
             v.fromBufferAttribute(na, i).applyMatrix3(nm).normalize(); q[a] = v.x; q[a + 1] = v.y; q[a + 2] = v.z;
           }
           key[t] = (Math.floor(cz / 3 / C) + 50) * 10000 + (Math.floor(cx / 3 / C) + 50) * 10 + Math.floor(cy / 3 / C);
         }
-        const by = Array.from({ length: n }, (_, i) => i).sort((a, b) => key[a] - key[b] || a - b), P = new Float32Array(n * 9), N = new Float32Array(n * 9), lots = [];
-        by.forEach((t, i) => { P.set(p.subarray(t * 9, t * 9 + 9), i * 9); N.set(q.subarray(t * 9, t * 9 + 9), i * 9); if (!i || key[t] !== key[by[i - 1]]) lots.push(i * 3); });
+        const by = Array.from({ length: n }, (_, i) => i).sort((a, b) => key[a] - key[b] || a - b), P = new Float32Array(n * 9), N = new Float32Array(n * 9), lots = [], T = U && new Float32Array(n * 6);
+        by.forEach((t, i) => { P.set(p.subarray(t * 9, t * 9 + 9), i * 9); N.set(q.subarray(t * 9, t * 9 + 9), i * 9); if (T) T.set(U.subarray(t * 6, t * 6 + 6), i * 6); if (!i || key[t] !== key[by[i - 1]]) lots.push(i * 3); });
         let part = o; while (part.parent && part.parent !== root) part = part.parent;
-        out.push({ part: part.name.replace(/[._]?\d+$/, ''), mat: String(o.material.name).replace(/^st:/, '').replace(/\.\d+$/, ''), P, N, lots });
+        out.push({ part: part.name.replace(/[._]?\d+$/, ''), mat: String(o.material.name).replace(/^st:/, '').replace(/\.\d+$/, ''), P, N, lots, own: T });
       });
       return out;
     }
@@ -101,11 +103,19 @@ function laStationMaterials(W) {
       const glass = laPolNightMat(W, { color: 0xf0c078, emissive: 0xffa445, on: 0.34, day: 0.3, roughness: 0.06, metalness: 0.25 });
       Object.assign(glass, { transparent: true, opacity: 0.44, depthWrite: false, side: THREE.DoubleSide, envMapIntensity: 1.2 });
       calm(glass); calm(bronzeglass);
+      // (the chandeliers' milk and amber glass: lit, with its bulbs as soft bright spots; under the bloom's threshold, never a row of suns)
+      const shade = laPolNightMat(W, { color: 0xffffff, emissive: 0xffffff, on: 1, day: 0.4, roughness: 0.85, metalness: 0 }), lit = laStationShadePicture();
+      Object.assign(shade, { map: lit.map, emissiveMap: lit.glow });
+      // (their metal stands in the glow of the glass beside it: the light itself is inside, behind it)
+      const bronze = laPolNightMat(W, { color: 0x8a6644, emissive: 0x7a3d12, on: 0.4, day: 0.08, roughness: 0.45, metalness: 0.3 }), brass = laPolNightMat(W, { color: 0xd9ab5c, emissive: 0xa8601c, on: 0.45, day: 0.08, roughness: 0.55, metalness: 0.4 });
+      // (the hall's one light goes along in their row: a glass right beside it burnt out white)
+      for (const q of [shade, bronze, brass]) { q.onBeforeCompile = sh => { sh.fragmentShader = sh.fragmentShader.replace('#include <lights_fragment_end>', '#include <lights_fragment_end>\n\treflectedLight.directDiffuse = min( reflectedLight.directDiffuse, vec3( 0.3 ) );\n\treflectedLight.directSpecular = min( reflectedLight.directSpecular, vec3( 0.25 ) );'); }; q.customProgramCacheKey = () => 'la-st-lit'; }
       const m = {
         frame: std(0x4c4a4f, 0.5, 0.1),   // (the roof's own steel: dark grey, as sheet A-105 has it)
         steel: std(0x827f94, 0.5, 0.12), mullion: std(0x5d5969, 0.5, 0.15), girder: std(0x5d5791, 0.5, 0.1), roof: std(0xeee9e1, 0.6, 0), joint: std(0xb3aea6, 0.7, 0),
         balustrade: std(0xa9d2d6, 0.05, 0.3, { transparent: true, opacity: 0.3, depthWrite: false, side: THREE.DoubleSide }),
         clear: std(0xcfe0e4, 0.05, 0.1, { transparent: true, opacity: 0.16, depthWrite: false, side: THREE.DoubleSide }),   // (the footbridge's panes: the white wing is seen through them)
+        shade, bronze, brass,
         lamp, letters, soffit, pane, paneunder, bronzeglass, white, glass, stone: M.concrete, concrete: M.concrete, castwall: M.castWall, deck: M.roofDeck, platform: laFloor('concrete', { size: null, color: 0xaaa69d }), yellow: M.yellow, rail: M.steel, wood: M.boardwalk, dark: M.dark,
         asphalt: M.asphalt, paint: M.paint, paving: M.paving, kerb: M.concrete, cloth: std(0xefdcb6, 0.95, 0), soil: std(0x4c3a2a, 1, 0)
       };
@@ -138,6 +148,32 @@ function laStationSkinPicture() {
       }
       const T = (q, big) => { const t = new THREE.CanvasTexture(q); t.colorSpace = THREE.SRGBColorSpace; t.flipY = false; if (big) t.anisotropy = 8; return t; };
       return { map: T(c, true), glow: T(g) };
+    }
+// The chandeliers' glass, one pane wide, four strips (tools/blender/la-station/chandelier.py STRIP): a pane and the tray under a tier (milk in an amber
+// border), the bowl, a tube; and how each glows when lit: most round the bulb behind it, less to its edges
+function laStationShadePicture() {
+      const w = 64, h = 128, make = () => { const c = document.createElement('canvas'); c.width = w; c.height = h * 4; return c; }, c = make(), g = make(), x = c.getContext('2d'), y = g.getContext('2d'), I = y.createImageData(w, h * 4), D = x.createImageData(w, h * 4);
+      const mix = (a, b, t) => a.map((v, i) => v + (b[i] - v) * t), milk = [250, 240, 220], amber = [226, 150, 58], hot = [255, 226, 172], warm = [244, 168, 88], deep = [206, 104, 28];
+      for (let j = 0; j < h * 4; j++) for (let i = 0; i < w; i++) {
+        const s = Math.floor(j / h), u = Math.abs((i + 0.5) / w * 2 - 1), v = (j % h + 0.5) / h, e = Math.min(1 - u, s === 0 ? 2 * Math.min(v, 1 - v) : 2 * Math.min(v, 1 - v) * 1.4), k = (j * w + i) * 4;
+        const rim = s < 2 && (e < 0.2 || (s === 0 && Math.abs(v - 0.3 - 0.12 * (1 - u)) < 0.025)), r = Math.hypot(u * 0.8, (v - (s === 0 ? 0.55 : 0.45)) * 1.7), near = s === 3 ? 0.85 : s === 2 ? 1 - 0.55 * v : Math.max(0, 1 - r * r);
+        const col = rim ? amber : milk, light = rim ? mix(deep, warm, near) : mix(warm, hot, near);
+        for (let q = 0; q < 3; q++) { D.data[k + q] = col[q]; I.data[k + q] = light[q]; } D.data[k + 3] = I.data[k + 3] = 255;
+      }
+      x.putImageData(D, 0, 0); y.putImageData(I, 0, 0);
+      const T = q => { const t = new THREE.CanvasTexture(q); t.colorSpace = THREE.SRGBColorSpace; t.wrapS = THREE.RepeatWrapping; t.flipY = false; t.anisotropy = 4; return t; };
+      return { map: T(c), glow: T(g) };
+    }
+// The three chandeliers: the model hangs under the middle one's beam, each stands k times its size under its own (one draw a material for all three)
+function laStationChandeliers(W, g, parts, at) {
+      const M = laStationMaterials(W), C = LA_STATION_HALL.chandeliers, m = new THREE.Matrix4(), O = [C.x, C.y[1], C.z[1]], mid = new THREE.Vector3(at.x0 + C.x, C.y[1] - 3, at.cz + C.z[1]);
+      for (const q of parts.filter(p => p.part === 'bentlight')) {
+        const geo = new THREE.BufferGeometry(), P = q.P.map((v, i) => v - O[i % 3]), n = P.length / 3;
+        geo.setAttribute('position', new THREE.BufferAttribute(P, 3)); geo.setAttribute('normal', new THREE.BufferAttribute(new Float32Array(q.N), 3)); geo.setAttribute('uv', new THREE.BufferAttribute(q.own ? new Float32Array(q.own) : new Float32Array(n * 2), 2));
+        const im = new THREE.InstancedMesh(geo, M[q.mat] || M.white, C.z.length); im.name = 'la-st-chandelier-' + q.mat; im.userData.laKeep = true; im.receiveShadow = false; im.castShadow = false;
+        C.z.forEach((z, i) => im.setMatrixAt(i, m.makeScale(C.k[i], C.k[i], C.k[i]).setPosition(at.x0 + C.x, C.y[i], at.cz + z)));
+        im.boundingSphere = new THREE.Sphere(mid, 20); g.add(im);
+      }
     }
 // (a part a step, the big ones by themselves: the building goes on over many frames. The places and the picture's own are worked out once and kept between visits)
 function* laStationPlace(W, g, parts, at, skip) {
@@ -217,7 +253,7 @@ function* laBuildStation(W) {
       yield;
       // the models (or, where they could not be fetched, plain shapes of the same size)
       const G = laStationGlb;
-      if (G.hall && G.line) { yield* laStationPlace(W, g, G.hall, at); yield; yield* laStationPlace(W, g, G.line, at, /^(cab|leaf)$/); } else laStationPlain(W, g, at);
+      if (G.hall && G.line) { yield* laStationPlace(W, g, G.hall, at, /^bentlight$/); laStationChandeliers(W, g, G.hall, at); yield; yield* laStationPlace(W, g, G.line, at, /^(cab|leaf)$/); } else laStationPlain(W, g, at);
       if (G.hall && typeof laRoofUnits === 'function') laRoofUnits(g, H.wing.x1 - H.wing.x0, H.wing.z1 - H.wing.z0, 11.4, { cx: X((H.wing.x0 + H.wing.x1) / 2), cz: Z(-H.len / 2 + (H.wing.z0 + H.wing.z1) / 2) }, 1);
       if (G.line) laStationLifts(W, G.line, at);
       yield;
@@ -301,7 +337,7 @@ function* laBuildStation(W) {
         fromPlaza: [w(-2.4, at.cz, H.ground), w(-1, at.cz, HY), w(8, at.cz, HY), ...ticketWay],
         toPlatform: [w(26.2, at.z0 + 5, HY), ...climb, ...gallery],
         palms: H.palms.map(([x, z, high]) => ({ x: X(x), z: Z(z), high })),
-        hall: { x0: at.x0, x1: at.x1, z0: at.z0, z1: at.z1, h: 12.4 }
+        hall: { x0: at.x0, x1: at.x1, z0: at.z0, z1: at.z1, h: 12.4, lamps: H.chandeliers.z.map((z, i) => ({ x: X(H.chandeliers.x), y: H.chandeliers.y[i] - 3.4 * H.chandeliers.k[i], z: Z(z) })) }
       };
       // (js/roomsight.js: its north wall is solid, the other sides and the roof glass)
       { const b = { x0: O.x + at.x0, x1: O.x + at.x1, z0: O.z + at.z0, z1: O.z + at.z1, y0: HY, y1: 18 }; (W.glassRooms = W.glassRooms || []).push({ key: 'hall', box: b, walls: [{ axis: 'x', at: b.z0, a: b.x0, b: b.x1, y0: b.y0, y1: b.y1, holes: [] }], lid: () => false }); }

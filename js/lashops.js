@@ -1259,10 +1259,10 @@ LA_BUILDERS.push(function laRoomLight(W) { W.roomLight = new THREE.PointLight(0x
 // The station hall's fifteen ceiling lamps (js/lamap.js laHallInside) glow after dark, but nothing in the hall was lit by them
 // (BUG-149). LA's one room light stands for them too whenever no room has it: up at the hall's ceiling, coming up with the
 // dark, over him when he is in there, and down again with the distance, so it is never seen going on or off
-const LA_HALL_LAMP = { power: 50, near: 45, far: 80, under: 1.6, deck: 0.7 };   // (deck: of its strength while he is up on the footbridge's deck, right under it)
+const LA_HALL_LAMP = { power: 85, near: 45, far: 80, under: 1.6, deck: 0.7 };   // (deck: of its strength while he is up on the footbridge's deck, right under it)
 let laHallLit = false;
 // (the hall's lamps are warm, as drawn; every other room has the light's own colour, and gets it back as it takes the light)
-const LA_LIGHT_HUE = { hall: new THREE.Color(0xffc488), room: new THREE.Color(0xfff1dc) };
+const LA_LIGHT_HUE = { hall: new THREE.Color(0xffa860), room: new THREE.Color(0xfff1dc) };
 // Where the room he goes into wants the light: it comes up there over a second, from the moment he goes for the door, and goes
 // down as slowly when he leaves (BUG-178: it came on at once as he passed the door). Lit somewhere else, it goes down there
 // first: it is never seen jumping. Whoever sets it by hand meanwhile (a shoot, js/lastudio.js) has it.
@@ -1312,11 +1312,14 @@ function laHallLightFrame(t, dt) {
       if (!free) { L.color.copy(LA_LIGHT_HUE.room); if (laHallLit) { laHallLit = false; if (!laTrip.room && !laTrip.shot) L.intensity = 0; } return; }
       const in3 = (v, a, b) => Math.max(a + 4, Math.min(b - 4, v)), y = B.y;
       // (up on the deck and the mezzanine it hung a hand over his hat and burnt floor, ceiling and him out: there it stays over the middle of the hall)
-      const high = C === LA_HALL_LAMP ? Math.max(0, Math.min(1, (k.y - y + 8) / 4)) : 0, mix = (a, b) => a + (b - a) * high, x = mix(in3(k.x - O.x, B.x0, B.x1), (B.x0 + B.x1) / 2), z = mix(in3(k.z - O.z, B.z0, B.z1), (B.z0 + B.z1) / 2);
+      // (the hall's light is its chandeliers': in the row they hang in, half as far from its middle as he is, so that both ends stay lit)
+      const row = C === LA_HALL_LAMP && H.lamps;
+      const high = C === LA_HALL_LAMP ? Math.max(0, Math.min(1, (k.y - y + 8) / 4)) : 0, mix = (a, b) => a + (b - a) * high; let x = mix(in3(k.x - O.x, B.x0, B.x1), (B.x0 + B.x1) / 2), z = mix(in3(k.z - O.z, B.z0, B.z1), (B.z0 + B.z1) / 2), h = y;
+      if (row) { const n = row.length - 1; z = Math.max(row[0].z, Math.min(row[n].z, k.z - O.z)); z += ((row[0].z + row[n].z) / 2 - z) * 0.5; let i = 0; while (i < n - 1 && z > row[i + 1].z) i++; const a = row[i], b = row[i + 1], t = (z - a.z) / (b.z - a.z); x = a.x; h = a.y + (b.y - a.y) * t; }
       const dark = typeof skyDarkness === 'function' ? skyDarkness() : 0, want = C.power * Math.max(0, Math.min(1, (dark - 0.1) / 0.4)) * Math.min(1, (C.far - off) / (C.far - C.near)) * (1 - high * (1 - LA_HALL_LAMP.deck));
-      if (!laHallLit) { laHallLit = true; L.intensity = 0; L.position.set(x, y, z); }
+      if (!laHallLit) { laHallLit = true; L.intensity = 0; L.position.set(x, h, z); }
       const e = 1 - Math.exp(-2 * (dt || 1 / 60));
-      L.position.x += (x - L.position.x) * e; L.position.y += (y - L.position.y) * e; L.position.z += (z - L.position.z) * e;
+      L.position.x += (x - L.position.x) * e; L.position.y += (h - L.position.y) * e; L.position.z += (z - L.position.z) * e;
       L.intensity += (want - L.intensity) * e; L.color.lerp(C === LA_HALL_LAMP ? LA_LIGHT_HUE.hall : LA_LIGHT_HUE.room, e);
     }
 

@@ -28,7 +28,7 @@ describe('The station hall after dark', () => {
     return ctx;
   };
   it('is warm there, and a room that takes the light has it in its own colour at once', () => {
-    const c = make(), L = c.laWorld.roomLight; c.run(300); assert.equal(L.color.getHex(), 0xffc488);
+    const c = make(), L = c.laWorld.roomLight; c.run(300); assert.equal(L.color.getHex(), 0xffa860);
     c.laTrip.room = {}; c.run(1); assert.equal(L.color.getHex(), 0xfff1dc);
   });
   it('is lit by LA\'s one room light under its ceiling, coming up slowly, and dark by day', () => {
@@ -36,6 +36,11 @@ describe('The station hall after dark', () => {
     assert.ok(L.intensity > 40, String(L.intensity)); assert.ok(step < 3, `a step of ${step}`);
     assert.ok(L.position.y > 9 && L.position.y < 12.7);
     c.dark = 0; c.run(600); assert.ok(L.intensity < 0.1);
+  });
+  it('stands in the row of the chandeliers, wherever he is in the hall or on the upper floor, and slides along it', () => {
+    const c = make(), L = c.laWorld.roomLight; c.laWorld.station.hall.lamps = [{ x: 15, y: 12, z: 8 }, { x: 15, y: 14, z: 20 }, { x: 15, y: 16, z: 32 }];
+    for (const [z, y] of [[2, 0], [38, 0], [20, 0], [3, 9]]) { c.indoorTrip.pos.z = z; c.indoorTrip.pos.y = y; const from = L.position.clone(); let most = 0; for (let i = 0; i < 400; i++) { const was = L.position.clone(); c.run(1); if (from.lengthSq()) most = Math.max(most, was.distanceTo(L.position)); } assert.ok(most < 1, `a jump of ${most}`);
+      assert.ok(Math.abs(L.position.x - 15) < 0.05 && L.position.z > 13.9 && L.position.z < 26.1, `${z}: ${L.position.toArray()}`); assert.ok(Math.abs(L.position.y - (14 + (L.position.z - 20) / 6)) < 0.05, 'at their height'); }
   });
   it('leaves the light to a room he goes into, and goes down with the distance', () => {
     const c = make(); c.run(); c.laTrip.room = {}; c.laWorld.roomLight.intensity = 90; c.run(5);
@@ -47,7 +52,7 @@ describe('The station hall after dark', () => {
     const c = make(), L = c.laWorld.roomLight; c.run(); assert.ok(L.intensity > 40);
     let far = 0; const go = (want, n) => { vm.runInContext(`laRoomWant = { ...${JSON.stringify(want)}, last: laWorld.roomLight.intensity }`, c); let most = 0; for (let i = 0; i < n; i++) { const a = L.intensity, x = L.position.x; c.run(1); most = Math.max(most, Math.abs(L.intensity - a)); if (Math.abs(L.position.x - x) > 1) far = Math.max(far, a); } return most; };
     c.laTrip.room = { id: 'x' };
-    assert.ok(go({ x: 300, y: 4, z: 20, power: 30 }, 400) < 3); assert.equal(L.intensity, 30); assert.ok(Math.abs(L.position.x - 300) < 0.2); assert.ok(far < 0.3, `moved while it shone ${far}`);
+    assert.ok(go({ x: 300, y: 4, z: 20, power: 30 }, 400) < 0.06 * vm.runInContext('LA_HALL_LAMP.power', c), 'a sixteenth of its strength a frame at most'); assert.equal(L.intensity, 30); assert.ok(Math.abs(L.position.x - 300) < 0.2); assert.ok(far < 0.3, `moved while it shone ${far}`);
     c.laTrip.room = null; c.dark = 0; assert.ok(go({ power: 0 }, 300) < 2); assert.ok(L.intensity < 0.1);
   });
   it('no new light in LA for it', () => { assert.equal((src.match(/new THREE\.(Point|Spot|Directional)Light/g) || []).length, 2); });

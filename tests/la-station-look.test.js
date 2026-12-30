@@ -7,6 +7,7 @@ const plan = JSON.parse(rd('tools/blender/la-station/plan.json')), src = rd('js/
 const H = vm.runInNewContext('(' + src.match(/const LA_STATION_HALL = (\{[\s\S]*?\n\});/)[1] + ')');
 const glb = n => { const b = fs.readFileSync(path.join(ROOT, `assets/models/la-station/${n}.glb`)), j = JSON.parse(b.subarray(20, 20 + b.readUInt32LE(12)).toString()); const box = {};
   j.meshes.forEach(m => m.primitives.forEach(p => { const a = j.accessors[p.attributes.POSITION], k = m.name; const q = box[k] = box[k] || { lo: [1e9, 1e9, 1e9], hi: [-1e9, -1e9, -1e9] }; for (let i = 0; i < 3; i++) { q.lo[i] = Math.min(q.lo[i], a.min[i] * 1.6); q.hi[i] = Math.max(q.hi[i], a.max[i] * 1.6); } })); return box; };
+const laHalf = z => z <= plan.bow.z ? plan.bow.a : plan.bow.a * Math.sqrt(Math.max(0, 1 - ((z - plan.bow.z) / plan.bow.b) ** 2));
 const near = (a, b, d, m) => assert.ok(Math.abs(a - b) <= d, `${m}: ${a} and not ${b}`);
 const P0 = (b, k) => Object.entries(b).filter(([n]) => n.startsWith(k + '__')).reduce((a, [, q]) => ({ lo: a.lo.map((v, i) => Math.min(v, q.lo[i])), hi: a.hi.map((v, i) => Math.max(v, q.hi[i])) }), { lo: [1e9, 1e9, 1e9], hi: [-1e9, -1e9, -1e9] });
 // Every triangle of a model in game units: [{ part, t: [[x, y, z] x 3] }]
@@ -35,6 +36,22 @@ describe('LA Station', () => {
     const B = new Map(); T.forEach((q, i) => { const k = top(i), b = B.get(k) || B.set(k, { part: q.part, lo: [1e9, 1e9, 1e9], hi: [-1e9, -1e9, -1e9] }).get(k); q.t.forEach(p => p.forEach((v, c) => { b.lo[c] = Math.min(b.lo[c], v); b.hi[c] = Math.max(b.hi[c], v); })); });
     const L = [...B.values()], on = L.filter(b => b.lo[1] < 0.2), left = new Set(L.filter(b => b.lo[1] >= 0.2)); while (on.length) { const a = on.pop(); for (const b of left) if ([0, 1, 2].every(c => a.lo[c] < b.hi[c] + 0.03 && a.hi[c] > b.lo[c] - 0.03)) { left.delete(b); on.push(b); } }
     assert.deepEqual([...left].map(b => `${b.part} at ${b.lo.map(v => v.toFixed(1))}`), []);
+  });
+  it('three chandeliers in the hall: each on a beam, round, clear of the bay, the bent glass, the gallery and heads', () => {
+    const C = H.chandeliers, T = tris('hall'), V = p => T.filter(q => p.test(q.part)), B = V(/^bentlight$/).flatMap(q => q.t), beams = V(/^beams$/), at = 1, r = Math.max(...B.map(p => Math.hypot(p[0] - C.x, p[2] - C.z[at]))), low = C.y[at] - Math.min(...B.map(p => p[1]));
+    assert.ok(2 * r / 1.6 > 3 && 2 * r / 1.6 < 4.4, `${(2 * r / 1.6).toFixed(2)} m across`); assert.ok(low / 1.6 > 3 && low / 1.6 < 4.5, `${(low / 1.6).toFixed(2)} m of drop`);
+    const bay = V(/^bay$/).flatMap(q => q.t).filter(p => p[0] < H.roof.bay[0] * 50.8 / 30 - H.eave + 1);
+    C.z.forEach((z, i) => { const k = C.k[i], side = (a, b, x, w) => (b[0] - a[0]) * (w - a[2]) - (b[2] - a[2]) * (x - a[0]);
+      const over = beams.filter(({ t: [a, b, c] }) => { const p = side(a, b, C.x, z), q = side(b, c, C.x, z), s = side(c, a, C.x, z); return (p > 0 && q > 0 && s > 0) || (p < 0 && q < 0 && s < 0); }).map(({ t: [a, b, c] }) => { const d = side(a, b, c[0], c[2]), u = side(b, c, C.x, z) / d, v = side(c, a, C.x, z) / d; return u * a[1] + v * b[1] + (1 - u - v) * c[1]; });
+      near(Math.min(...over), C.y[i], 0.06, `the underside of a beam over number ${i}`);
+      assert.ok(C.y[i] - low * k > 9.5, 'high over the floor'); assert.ok(C.x + r * k < H.bow.cx + laHalf(z + r * k) - 0.5 && C.x - r * k > H.bow.cx - laHalf(z + r * k) + 0.5, 'clear of the glass'); assert.ok(z - r * k > -17.3 + 5, 'clear of the gallery');
+      if (i) assert.ok(z - C.z[i - 1] > r * (k + C.k[i - 1]) + 3, 'room between them'); });
+    const top = Math.max(...B.filter(p => Math.hypot(p[0] - C.x, p[2] - C.z[at]) > 0.6).map(p => p[1])); assert.ok(top < Math.min(...bay.filter(p => Math.abs(p[2] - C.z[at]) < 6).map(p => p[1]).concat(99)) - 0.5, 'under the bay');
+  });
+  it('large panes: three to a bay in front and round the bend, and two cross beams', () => {
+    const T = tris('hall').filter(q => q.part === 'frame'), at = y => { const Z = new Set(); T.forEach(({ t }) => { const lo = Math.min(...t.map(p => p[1])), hi = Math.max(...t.map(p => p[1])); if (lo < y && hi > y && t.every(p => Math.abs(p[0]) < 0.13)) Z.add(Math.round(t.reduce((a, p) => a + p[2], 0) / 3 * 2) / 2); }); return [...Z].sort((a, b) => a - b); };
+    const bars = at(13.5).filter((z, i, a) => !i || z - a[i - 1] > 0.6); assert.ok(bars.length >= 10 && bars.length <= 14, `bars and posts in front: ${bars}`); bars.slice(1).forEach((z, i) => assert.ok(z - bars[i] < 5 && z - bars[i] > 1.9, `a pane from ${bars[i]} to ${z}`));
+    const long = T.filter(({ t }) => t.every(p => p[1] > 9.5 && p[1] < 15.4) && Math.max(...t.map(p => p[2])) - Math.min(...t.map(p => p[2])) > 1 && t.every(p => p[0] < 1 && p[2] > 0)); assert.equal(long.length, 0, 'no third cross bar');
   });
   it('the game and the models share their numbers', () => {
     const L = plan.line, same = (a, b, at) => { for (const k of Object.keys(a)) { const p = b[k]; if (p === undefined) continue; if (typeof a[k] === 'object') same(a[k], p, at + k + '.'); else assert.equal(a[k], p, at + k); } };

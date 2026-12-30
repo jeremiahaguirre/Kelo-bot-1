@@ -402,10 +402,11 @@ function laBuildCar(cab, label) {
     }
 
 // The whole train: two cars, cabs at both ends. LA_TRAIN_LAMP: each car's light (at 6 he sat in the dark all the way home)
-const LA_TRAIN_LAMP = 14, laTrainLampAt = new THREE.Vector3();
+const LA_TRAIN_LAMP = 8, laTrainLampAt = new THREE.Vector3();
 // The lamps run the whole car, but one light stands for them, and from the middle of 22 m it did not reach him: while he is aboard it stands for the
 // lamps a little way along from him, never over his head
 function laTrainLampBy(car) {
+      if (!car.light) return;
       const him = typeof indoorTrip !== 'undefined' && indoorTrip.active && indoorTrip.pos, L = LA_CAR; let x = 0;
       if (him) { const q = car.group.worldToLocal(laTrainLampAt.set(him.x, him.y, him.z)); if (Math.abs(q.x) < L.len / 2 + 1 && Math.abs(q.z) < L.w / 2 + 0.6) x = q.x + (q.x > 0 ? -3.4 : 3.4); }
       if (Math.abs(x - car.light.position.x) > 0.01) car.light.position.x += (x - car.light.position.x) * 0.06;
@@ -417,11 +418,10 @@ function laBuildTrain(label = 'VALLEY – LA LINE') {
       cars.forEach(c => group.add(c.group));
       // A ring of soft light inside each car so the seats read in the tunnel and at night
       cars.forEach(c => {
-        const l = new THREE.PointLight(0xfff3dd, LA_TRAIN_LAMP, 18, 1.6);   // (lit from the start: the train that waited for him at night stood dark until its doors shut)
+        const l = new THREE.PointLight(0xfff3dd, LA_TRAIN_LAMP, 14, 0.6);   // (even, as a row of lamps is, and hardly farther than the car; lit from the start: the train that waited for him at night stood dark until its doors shut)
         l.position.set(0, LA_CAR.floor + LA_CAR.inside - 0.7, 0);
         c.group.add(l);
         c.light = l;
-        c.floor.onBeforeRender = () => laTrainLampBy(c);
         c.group.add(c.shade = laTunnelShade());
       });
       const bellows = laBuildBellows();
@@ -554,6 +554,7 @@ function laTrainPlace(train, path, s) {
       });
       laPlaceShade(train, path, s);
       train.group.updateMatrixWorld(true);
+      train.cars.forEach(laTrainLampBy);
       laPlaceBellows(train);
     }
 

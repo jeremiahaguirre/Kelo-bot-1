@@ -1289,6 +1289,7 @@ function laNightPlaces(W) {
       return P;
     }
 function laHallLightFrame(t, dt) {
+      if (typeof laTrip !== 'undefined' && laTrip.train && typeof laTrainLampBy === 'function') laTrip.train.cars.forEach(laTrainLampBy);   // (while it stands; on the way js/latrain.js laTrainPlace)
       const W = laWorld, L = W && W.roomLight, H = W && W.station && W.station.hall;
       if (!L || !H) return;
       if (laRoomLightEase(L, dt || 1 / 60)) { laHallLit = false; return; }

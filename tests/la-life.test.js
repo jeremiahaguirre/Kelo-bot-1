@@ -525,7 +525,7 @@ describe('LA: what he was asked to do somewhere goes with the errand', () => {
   it('asked on his way to something else, he does what was asked, not something of the place\'s own', async () => {
     const ctx = setup();
     runInCtx(ctx, `globalThis.ran = []; LA_ACTIVITIES.length = 0; for (const k of ['cafe:sit', 'cafe:asked', 'cafe:read']) LA_ACTIVITIES.push({ key: k, place: 'cafe', weight: () => 1, run: async () => { ran.push(k); return true; } });
-      laLifeNow.at = 'cafe'; laLifeNow.running = true; laErrand('cafe', false, false, null, 'cafe:asked'); laLifeNow.meant = 'pier:lemonade'; laLifeNow.running = false; Math.random = () => 0; laErrandRunAll();`);
+      laLifeNow.at = 'cafe'; indoorTrip.pos.x = 12060; laLifeNow.running = true; laErrand('cafe', false, false, null, 'cafe:asked'); laLifeNow.meant = 'pier:lemonade'; laLifeNow.running = false; Math.random = () => 0; laErrandRunAll();`);
     for (let i = 0; i < 30 && !runInCtx(ctx, `ran.length`); i++) await tick();
     assert.equal(runInCtx(ctx, `ran[0]`), 'cafe:asked');
     runInCtx(ctx, `laLifeNow.stop = true; laTrip.phase = 'home';`);
@@ -536,7 +536,7 @@ describe('LA: asked by chat while he walks to something else', () => {
   const asked = async (text, id, keys) => {
     const ctx = setup();
     runInCtx(ctx, `globalThis.ran = []; LA_ACTIVITIES.length = 0; for (const k of ${JSON.stringify(keys)}) LA_ACTIVITIES.push({ key: k, place: '${id}', weight: () => 1, run: async () => { ran.push(k); return true; } });
-      laLifeNow.at = '${id}'; laLifeNow.running = true; laErrand('${id}', false, false, null, laAskedAct(${JSON.stringify(text)}, '${id}')); laLifeNow.meant = 'city:cafe'; laLifeNow.running = false; Math.random = () => 0; laErrandRunAll();`);
+      laLifeNow.at = '${id}'; indoorTrip.pos.x = 12060; laLifeNow.running = true; laErrand('${id}', false, false, null, laAskedAct(${JSON.stringify(text)}, '${id}')); laLifeNow.meant = 'city:cafe'; laLifeNow.running = false; Math.random = () => 0; laErrandRunAll();`);
     for (let i = 0; i < 30 && !runInCtx(ctx, `ran.length`); i++) await tick();
     const got = runInCtx(ctx, `ran[0]`); runInCtx(ctx, `laLifeNow.stop = true; laTrip.phase = 'home';`); return got;
   };
@@ -547,7 +547,7 @@ describe('LA: asked by chat while he walks to something else', () => {
   });
   it('the words for the surf and the bikes', () => {
     const ctx = setup(), of = (t, id) => runInCtx(ctx, `LA_ACTIVITIES.push({ key: 'shop:pacificSurf' }); laAskedAct(${JSON.stringify(t)}, ${JSON.stringify(id)})`);
-    assert.equal(of('go surfing in LA', 'pacificSurf'), 'coast:pacificSurf'); assert.equal(of('go to the surf shop', 'pacificSurf'), null); assert.equal(of('buy a surfboard', 'pacificSurf'), 'shop:pacificSurf');
+    assert.equal(of('go surfing in LA', 'pacificSurf'), 'coast:pacificSurf'); assert.equal(of('go to the surf shop', 'pacificSurf'), 'shop:pacificSurf'); assert.equal(of('buy a surfboard', 'pacificSurf'), 'shop:pacificSurf');
     assert.equal(of('ride a bike in LA', 'bikeRental'), 'coast:bikeRental'); assert.equal(of('go to the bank', 'bank'), null);
   });
 });

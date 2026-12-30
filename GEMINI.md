@@ -308,6 +308,7 @@ Audit (get_session usage, 2026-12-15): almost all cost is cache reads, the whole
 ## 5. Current status
 
 - 2026-12-28 UPDATE 4: Jeremiah approved the look of the rock drill and the quarry shift and of the new blast dust ("Yes" to both; not going live).
+- 2026-12-31 04:10 UTC whole LA day seed 23 played and looked at, five small faults (live has them) cured: fix/la-people 08e9156c4 READY, named to Join #19. BUG-766 new.
 - 2026-12-31 03:40 UTC trial/update4c 39580f736 tested (539 of 539; la-days4 c63275b0a and smooth-play6 a0c6d6765 in). All plays of both rounds run on it. Still to join: Daily life #6's next READY, Camera out #7, Hands #16 (fencing), LA days #5 part A.
 - 2026-12-31 03:20 UTC trial/update4c 6b0358d09 tested (682 of 682 files, builds, smoke, six saves; daily-life3 4c3d49fa, driving-last6 76d3305, hands-mind11 121e34ebc in). Next round there: la-days4 c63275b0a + smooth-play6 a0c6d6765, then all plays and frame times.
 - 2026-12-31 03:10 UTC fix/la-surfaces4 178b36848 = LA surfaces + trial/update4c 238318227, tested: the base for penthouse, helicopter, station, studio lot, dealership (the LA update after update 4).

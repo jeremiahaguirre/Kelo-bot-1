@@ -9,11 +9,10 @@
 // bytes instead of megabytes, works the same in the browser, Electron and the phone apps, and needs no
 // change to the Content-Security-Policy.
 //
-// Play from: the poster in the Museum (click it), or the "His films" list in the LA Expansion card.
+// Play from: the poster in the Museum (click it: js/viewer.js museumFilmAt), or the "His films" list in the LA Expansion card.
 
 const LA_CLIP_W = 480, LA_CLIP_H = 270, LA_CLIP_FPS = 15;
 const laClip = { open: null, loopHooked: false };
-let _laClipNdc = null, _laClipRay = null;
 
 // The timeline of one take: walk to each mark, play the beat, hold; times in seconds
 function laClipTimeline(role) {
@@ -69,7 +68,7 @@ function laClipOpen(roleRec) {
         : (baseRole.scripts && baseRole.scripts[clip.scriptIdx]) || baseRole.beats;
       const costume = clip.costume || (baseRole.costumes && (baseRole.costumes[clip.costumeIdx] || baseRole.costumes[0])) || null;
       const role = { ...baseRole, beats, costume };
-      laClipClose();
+      laClip.after = null; laClipClose();
       let dlg = document.getElementById('laClipDialog');
       if (!dlg) {
         dlg = document.createElement('div');
@@ -164,6 +163,8 @@ function laClipClose() {
       C.rt.dispose();
       laClip.open = null;
       laClip.closes = (laClip.closes || 0) + 1;
+      const after = laClip.after; laClip.after = null;
+      if (after) after();
     }
 
 // The little scene: stage floor (or sunny backlot street), the set of the role, key/fill/rim lights, Kelo-1's figure
@@ -172,8 +173,8 @@ function laClipBuild(role, skin, costume) {
       const isBacklot = role.location === 'backlot';
       const isNightBacklot = isBacklot && role.id === 'boulevard_heist';
       scene2.background = new THREE.Color(isBacklot ? (isNightBacklot ? 0x0f172a : 0x7ec8e8) : 0x0b0b0e);
-      scene2.add(new THREE.HemisphereLight(isBacklot && !isNightBacklot ? 0xe0f2fe : 0xfff4e0, isBacklot ? 0x3b3834 : 0x202024, isBacklot && !isNightBacklot ? 1.15 : 0.85));
-      const key = new THREE.DirectionalLight(isNightBacklot ? 0xddd6fe : 0xffffff, isBacklot && !isNightBacklot ? 2.8 : 2.4);
+      scene2.add(new THREE.HemisphereLight(isNightBacklot ? 0x93a3dc : isBacklot ? 0xe0f2fe : 0xfff4e0, isBacklot ? 0x3b3834 : 0x202024, isNightBacklot ? 0.55 : isBacklot ? 1.15 : 0.85));
+      const key = new THREE.DirectionalLight(isNightBacklot ? 0xddd6fe : 0xffffff, isNightBacklot ? 1.5 : isBacklot ? 2.8 : 2.4);
       key.position.set(-4, 8, -4); key.target.position.set(0, 1, -13); scene2.add(key, key.target);
       const rim = new THREE.DirectionalLight(0xbfd8ff, 1.0); rim.position.set(5, 6, -20); scene2.add(rim);
       const stage = { F: 0, g: new THREE.Group() };
@@ -351,27 +352,3 @@ function laClipFrame(C, dt = 0) {
       document.getElementById('laClipSub').textContent = sub;
     }
 const LA_CLIP_GAMMA = (() => { const a = new Uint8Array(256); for (let i = 0; i < 256; i++) a[i] = Math.round(Math.pow(i / 255, 1 / 2.2) * 255); return a; })();
-
-// Click a poster in the Museum to play it
-function laClipMuseumClick(e) {
-      if (!laUnlocked() || typeof museumGroup === 'undefined' || !museumGroup || typeof camera === 'undefined') return;
-      const el = renderer.domElement, r = el.getBoundingClientRect();
-      if (!_laClipNdc) { _laClipNdc = new THREE.Vector2(); _laClipRay = new THREE.Raycaster(); }
-      _laClipNdc.set(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1);
-      _laClipRay.setFromCamera(_laClipNdc, camera);
-      // (what he points at: the first thing that is drawn there; through a wall he does not mean the poster behind it)
-      const seen = h => { const m = [].concat(h.object.material)[0]; if (!m || m.visible === false || (m.transparent && m.opacity < 0.5)) return false; for (let o = h.object; o; o = o.parent) if (!o.visible) return false; return true; };
-      const hit = _laClipRay.intersectObject(museumGroup, true).find(seen);
-      let o = hit && hit.object; while (o && !(o.userData && o.userData.laPosterAt)) o = o.parent;
-      const rec = o && (laState().roles || []).find(x => x.at === o.userData.laPosterAt);
-      if (rec) laClipOpen(rec);
-    }
-laOnReady(() => setTimeout(() => {
-      try {
-        const el = typeof renderer !== 'undefined' && renderer ? renderer.domElement : null;
-        if (!el) return;
-        let down = null;
-        el.addEventListener('pointerdown', e => { down = { x: e.clientX, y: e.clientY }; });
-        el.addEventListener('pointerup', e => { if (down && Math.hypot(e.clientX - down.x, e.clientY - down.y) < (e.pointerType === 'touch' ? 14 : 6)) laClipMuseumClick(e); down = null; });
-      } catch (err) {}
-    }, 1500));

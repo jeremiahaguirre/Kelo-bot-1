@@ -286,7 +286,7 @@ function initDiorama3D() {
         if (e.pointerType !== 'mouse') updateHover(e, true);
       });
       renderer.domElement.addEventListener('pointerup', (e) => {
-        if (Math.hypot(e.clientX - pointerDownPos.x, e.clientY - pointerDownPos.y) > 6) return;
+        if (Math.hypot(e.clientX - pointerDownPos.x, e.clientY - pointerDownPos.y) > (e.pointerType === 'touch' ? 12 : 6)) return;
         // Not the end of a drag, pinch or right-click (js/explore.js)
         if (typeof exploreSwallowClick === 'function' && exploreSwallowClick(e)) return;
         const rect = renderer.domElement.getBoundingClientRect();
@@ -300,6 +300,9 @@ function initDiorama3D() {
         // Inside the Workshop as a visitor a click picks a machine; outside, a click on it offers a visit (js/shopvisit.js)
         if (typeof shopVisitClick === 'function' && shopVisitClick(raycaster, e)) return;
         // Clicking the Storehouse or the Museum opens a look at everything inside (js/viewer.js)
+        // (a film's poster on the Museum's wall: that film)
+        const film = typeof museumFilmAt === 'function' ? museumFilmAt(raycaster) : null;
+        if (film) { museumPlayFilm(film); return; }
         const building = typeof buildingAtClick === 'function' ? buildingAtClick(raycaster) : null;
         if (building) {
           openBuildingViewer(building);

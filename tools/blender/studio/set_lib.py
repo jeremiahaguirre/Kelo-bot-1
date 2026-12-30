@@ -102,11 +102,11 @@ class Set:
             run = [(x0, x1)]
             for o in holes:
                 if o[2] < y + 0.07 and y < o[3]: run = [s for a, b in run for s in ((a, min(b, o[0])), (max(a, o[1]), b)) if s[1] - s[0] > 0.05]
-            for a, b in run: self.box((a + b) / 2, y + 0.002, z - 0.0365, b - a, 0.066, 0.049, pine)
+            for a, b in run: self.box((a + b) / 2, y + 0.002, z - 0.0365, b - a, 0.066, 0.049, [pine, c] + [pine] * 4)   # (its face to the ply in the wall's colour: from afar it came through as a thin line)
         n = max(1, round((x1 - x0) / 1.2))
         for i in range(n + 1):
             x = x0 + 0.035 + (x1 - x0 - 0.07) * i / n
-            if not any(o[0] - 0.03 < x < o[1] + 0.03 for o in holes): self.box(x, 0, z - 0.035, 0.07, h, 0.045, pine)
+            if not any(o[0] - 0.03 < x < o[1] + 0.03 for o in holes): self.box(x, 0, z - 0.035, 0.07, h, 0.045, [pine, c] + [pine] * 4)
 
     def brace(self, x, z, h=2.4, back=1.1, pine=0xb08a58):
         """the raking brace behind a flat, with two sandbags on its foot"""

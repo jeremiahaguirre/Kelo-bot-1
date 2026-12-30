@@ -142,9 +142,9 @@ async function laHeliFlight(W, wish = null) {
     }
 
 // --- His own wish, and asked for in the chat ------------------------------------------------------------------------------------------------------------
-// laPhPadWay(ph): the way from before the penthouse's lift up to the pad's edge, points with their heights (js/lapenthouserooms.js); without it he
+// ph.padWay(): the way from before the penthouse's lift up to the pad's edge, points with their heights (js/lapenthouserooms.js); without it he
 // cannot get up there, and does not want to
-function laHeliCan(W) { return Boolean(W && W.heli && W.penthouse && !W.heli.busy && laPenthouseOwned() && typeof laPhPadWay === 'function'); }
+function laHeliCan(W) { return Boolean(W && W.heli && W.penthouse && !W.heli.busy && laPenthouseOwned() && typeof W.penthouse.padWay === 'function'); }
 // (no flying in the rain, nor in the small hours)
 function laHeliWeather() { const h = typeof worldNow === 'function' ? worldNow().hour : 12; return h >= 1 && h < 6 ? 'night' : typeof rainShown !== 'undefined' && rainShown > 0.12 ? 'rain' : null; }
 function laHeliWeight(W) { if (!laHeliCan(W) || laHeliWeather()) return 0; if (laHeliRide.asked) return 20; return state.health < 35 ? 0 : (laState().heliFlights || 0) < 1 ? 2.2 : 0.7; }
@@ -155,7 +155,7 @@ async function laVisitHelicopter(W) {
       try {
         state.moodEmoji = '🚁'; state.moodTitle = 'Going up to his helicopter'; state.speechBubble = 'Up to the roof, my helicopter is waiting.';
         await laPenthouseUp(ph);
-        const way = laPhPadWay(ph), end = way[way.length - 1]; state.moodTitle = 'Climbing up to his helipad'; laShowRoomOf(ph, true);
+        const way = ph.padWay(), end = way[way.length - 1]; state.moodTitle = 'Climbing up to his helipad'; laShowRoomOf(ph, true);
         await laWalkLocal(way, 1.3); if (laTrip.room) laShowRoomOf(ph, false);
         const why = laHeliWeather(), flown = why ? false : await laHeliFlight(W, wish && LA_HELI_TOURS[wish] ? wish : null);
         if (why) { state.speechBubble = why === 'rain' ? 'It started to rain. Another time.' : 'Too late to fly now.'; await laWait(2500); }

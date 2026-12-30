@@ -295,6 +295,13 @@ function laPalms(W, spots) {
       trunkGeo.computeVertexNormals();
       const palmTex = laPalmTrunkTexture();
       const trunkMat = new THREE.MeshStandardMaterial({ color: 0xffffff, map: palmTex, bumpMap: palmTex, bumpScale: 0.045, roughness: 0.92 });
+      // (a trunk right before the lens is seen through, as everything else that comes between: from a Kuber the palms of the middle strip went by 2 u off and filled the
+      // picture. They are one mesh, so it is done where they are drawn: thinned out from 4.5 u in, all but gone at 2)
+      trunkMat.onBeforeCompile = sh => {
+        sh.fragmentShader = sh.fragmentShader.replace('#include <clipping_planes_fragment>', `#include <clipping_planes_fragment>
+          { float near = length(vViewPosition); if (near < 4.5 && fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715)))) >= smoothstep(1.8, 4.5, near)) discard; }`);
+      };
+      trunkMat.customProgramCacheKey = () => 'la-palm-near';
       const leafMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.72, side: THREE.DoubleSide });
       // the fronds sway in the wind on the GPU like the home trees (realism.js foliageSwayShader, js/wind.js), on
       // every graphics level: more toward the tips (keloSway), the crown's heart still

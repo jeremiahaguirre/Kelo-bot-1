@@ -588,8 +588,11 @@ function laCamFrame(dt) {
         // (there softly from the kerb, then close after it)
         laTrip.kuberAt = Math.min(1, (laTrip.kuberAt || 0) + dt / V.soft);
         const k = 1 - Math.exp(-(2.5 * Math.min(1, laTrip.kuberAt * V.soft / 0.4) + 13.5 * laTrip.kuberAt * laTrip.kuberAt) * dt);   // (from standing: it set off at 26 u a second)
-        laTrip.camCur.p.lerp(want, k); laTrip.camCur.t.lerp(look, k);
-        camera.position.copy(laTrip.camCur.p); controls.target.copy(laTrip.camCur.t);
+        // (round behind the car, no nearer to it on the way: straight across it went in from 6.7 to 4.2 u and out to 8.6 as each ride began)
+        const C = laTrip.camCur, off = () => Math.hypot(C.p.x - look.x, C.p.z - look.z), least = Math.min(off(), Math.hypot(want.x - look.x, want.z - look.z));
+        C.p.lerp(want, k); C.t.lerp(look, k);
+        const now = off(); if (now < least && now > 0.5) { C.p.x = look.x + (C.p.x - look.x) * least / now; C.p.z = look.z + (C.p.z - look.z) * least / now; }
+        camera.position.copy(C.p); controls.target.copy(C.t);
         return true;
       }
       if (!laTrip.cam || !laTrip.train || !laTrip.camAt) return false;
@@ -703,7 +706,7 @@ function laCamClose() {
 function laRoomFollows(r) { return Boolean(r) && !r.camSnap && typeof fcamFrame === 'function' && typeof fcamLensInRoom === 'function'; }
 // In a lift's cab with him: in the corner beside the door, high, with a wide view. In front of the cab, where it was, its own shut
 // doors and the shaft's wall were all there was to see for the whole way up (BUG-668)
-const LA_CAB_CAM = { x: 1.02, y: 2.95, z: 0.86, door: 1.3, back: -0.9, gone: 3.2, fov: 76, near: 0.07 };
+const LA_CAB_CAM = { x: 1.02, y: 2.95, z: 0.86, door: 1.3, back: -0.9, gone: 4.3, fov: 76, near: 0.07 };
 function laCabCamAfter(dt, r) {
       const him = laCamTmp.him || (laCamTmp.him = new THREE.Vector3()), k = indoorTrip.pos;
       if (!r.g || !k) return false;

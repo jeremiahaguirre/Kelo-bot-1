@@ -1782,8 +1782,8 @@ function buildNetNode3D() {
       body.castShadow = true;
       body.receiveShadow = true;
       // Full-height tinted glass curtain wall with glowing screens behind
-      const glass = new THREE.Mesh(new THREE.BoxGeometry(3.6, 1.85, 0.05), new THREE.MeshStandardMaterial({ color: 0x67e8f9, roughness: 0.05, metalness: 0.25, emissive: 0x0891b2, emissiveIntensity: 0.22, transparent: true, opacity: 0.55 }));
-      glass.position.set(0, 1.0, 1.52);
+      const glass = new THREE.Mesh(new THREE.BoxGeometry(2.66, 1.85, 0.05), new THREE.MeshStandardMaterial({ color: 0x67e8f9, roughness: 0.05, metalness: 0.25, emissive: 0x0891b2, emissiveIntensity: 0.22, transparent: true, opacity: 0.55 }));
+      glass.position.set(-0.47, 1.0, 1.52);   // (up to the doorway's edge, 0.87: it went right across it, he walked through the pane and the camera after him stood before it)
       const screenMat = new THREE.MeshBasicMaterial({ color: 0x22d3ee });
       const frontScreens = [-1.4, -0.55, 0.3].map(x => {   // (beside the doorway, 0.9 to 1.7: the third hung in it, he walked out through it)
         const screen = new THREE.Mesh(new THREE.PlaneGeometry(0.65, 0.42), screenMat);

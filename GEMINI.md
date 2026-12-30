@@ -308,6 +308,7 @@ Audit (get_session usage, 2026-12-15): almost all cost is cache reads, the whole
 ## 5. Current status
 
 - 2026-12-28 UPDATE 4: Jeremiah approved the look of the rock drill and the quarry shift and of the new blast dust ("Yes" to both; not going live).
+- 2026-12-30 08:55 UTC LIVE: a tree's crown the camera looks through gives way (8d06b9e6e, Jeremiah: "Put the tree branch cure live"; full test 4925 pass, 0 fail, 6 skipped). LIVE GAME CODE is now 8d06b9e6e. No truck was driven through a tree on that exact build.
 - 2026-12-30 08:50 UTC fix/camera-out4 26af35afa READY 1 (BUG-724, the pumping: seen swings at home 60 to 28 and 54 to 34, LA about as live; 430 of 430 files, builds, smoke, six saves; the 25 vehicles 5.6 s bad in, 7.5 out, before 5.2 and 7.5), goes to join #16. Next there: the sheet, BUG-729.
 - 2026-12-30 08:45 UTC trial/update4c TESTED SHA e2d81eb: driving-last2, la-studio 86f4ac189 with la-sun, smooth-play3 joined, each round green (93, 34, 635 affected files, builds, smoke 174 models, six saves, 11 of 11). LA High beside a38ed6d: street 0.2 and 2.7 % slower, beach 0.8 and 1.2 % (one run each order, not clear yet); against live, Low, farm and town being measured.
 - 2026-12-30 08:30 UTC fix/la-surfaces 581de638a (roofs, land, hills, palm trunks; sheet .claude/handoffs/la-surfaces-sheet-1.jpg shown to Jeremiah as work in progress, no question asked): NOT READY, LA builds 0.25 s longer; LA surfaces #2 STARTED on the same branch. fix/crown-live 6fb8dcb47 READY for live (4925 pass, 0 fail, builds, smoke): Jeremiah asked, his yes needed.

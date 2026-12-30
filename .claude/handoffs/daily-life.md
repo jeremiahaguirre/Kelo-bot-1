@@ -23,6 +23,13 @@ V4 reads twice (V3 six times). Of its 18: 7 sits (four are one sit by the lake i
 | same pastime within 3 h / NetNode | 10 / 5 | 103 / 101 |
 | money at the end / stale cards | $586 / 4, 13 s | $0 / 310, 3266 s |
 N7: slept 2, 0 page errors, 0 let through; longest sit 349 s of the clock (lake, 20:46).
+| farm day 110, seed 23, 7:00 to 23:31 (cut by the 2 h limit, nine minutes before its end) | N23 28268d3e | L23 live dd79b23dd |
+|---|---|---|
+| standing free, min | 19 (never 40 s at a time) | 17 |
+| same pastime within 3 h / NetNode | 1 / 6 | 11 / 15 |
+| money at the end (from 200000) / stale cards | $199899 / 5, 21 s | $199266 / 58, 506 s |
+N23: all three fields ploughed and disced, two seeded; 0 page errors up to there.
+1eef7f76: up again after bed (or every seat rested, from 19:00) he learns a new machine at NetNode, 30 min of the clock from one sitting to the next (js/readydeeds.js easyStudy), before the places of longest ago; day-table.mjs: back on the same seat within 3 min is one sit (V4 14, N7 9 by it).
 L42 = live's whole seed 42 day: free 66, repeats 115, NetNode 98, never slept, $0.
 seed7-evening-now.json is seed7-evening.json with its times moved to the player's clock (they lay 7 h ahead: every rest and his last sleep in the future; the old one proves nothing about rests).
 

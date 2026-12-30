@@ -229,7 +229,7 @@ function laBuildStreetTrees(W) {
       const spots = [], lamps = [];
       const H = LA_ROAD_HALF, SW = LA_WALK_W, C = LA_CURB;
       const { hs, vs } = W.streets;
-      // (palms ~12 m apart, every third spot a street light; none in front of a Hollywood shop's centre bay, so its
+      // (palms ~12 m apart, every third spot a street light, its arm out over the road; none in front of a Hollywood shop's centre bay, so its
       // sign is in sight from across the boulevard)
       // (nor before the studio's gate and the office tower's door: BUG-161)
       const ot = laLot('officeTower'), sn = laLot('studioNorth');
@@ -237,12 +237,13 @@ function laBuildStreetTrees(W) {
       const sight = ['sunsetThreads', 'brightByte', 'casaLuz', 'starLane'].map(k => laLot(k)).filter(Boolean);
       const clear = (x, z) => !W.streets.crossings.some(c => Math.abs(c.x - x) < H + SW + 2.5 && Math.abs(c.z - z) < H + SW + 2.5) && !sight.some(l => Math.abs(x - l.cx) < laM(9) && z > l.z1 && z < l.z1 + laM(40)) && !doors.some(d => Math.abs(x - d.x) < (d.ew ? laM(12) : laM(5)) && Math.abs(z - d.z) < (d.ew ? laM(3) : laM(12)));
       const step = laM(12);
-      hs.forEach(s => [-1, 1].forEach(sd => { for (let x = s.a + 6; x < s.b - 3; x += step) { const z = s.z + sd * (H + 0.9); if (clear(x, z)) (Math.round(x / step) % 3 === 1 ? lamps : spots).push({ x, z, r: sd > 0 ? 0 : Math.PI }); } }));
-      vs.forEach(s => [-1, 1].forEach(sd => { for (let z = s.a + 6; z < s.b - 3; z += step) { const x = s.x + sd * (H + 0.9); if (clear(x, z)) (Math.round(z / step) % 3 === 1 ? lamps : spots).push({ x, z, r: sd > 0 ? -Math.PI / 2 : Math.PI / 2 }); } }));
-      // the tall palms of Sunset Boulevard
+      hs.forEach(s => [-1, 1].forEach(sd => { for (let x = s.a + 6; x < s.b - 3; x += step) { const z = s.z + sd * (H + 0.9); if (clear(x, z)) if (Math.round(x / step) % 3 === 1) lamps.push({ x, z, r: sd * Math.PI / 2 }); else spots.push({ x, z, r: sd > 0 ? 0 : Math.PI }); } }));
+      vs.forEach(s => [-1, 1].forEach(sd => { for (let z = s.a + 6; z < s.b - 3; z += step) { const x = s.x + sd * (H + 0.9); if (clear(x, z)) if (Math.round(z / step) % 3 === 1) lamps.push({ x, z, r: sd > 0 ? Math.PI : 0 }); else spots.push({ x, z, r: sd > 0 ? -Math.PI / 2 : Math.PI / 2 }); } }));
+      // the tall palms of Sunset Boulevard, and its street lights between them, one side and the other in turn (it had none: nearly black at night)
       LA_STREETS.diag.forEach(d => {
         const a = laSheet(...d.a), b = laSheet(...d.b), l = Math.hypot(b.x - a.x, b.z - a.z), nx = -(b.z - a.z) / l, nz = (b.x - a.x) / l;
         for (let s = 8; s < l - 6; s += laM(10)) [-1, 1].forEach(sd => spots.push({ x: a.x + (b.x - a.x) * s / l + nx * sd * (H + 1.6), z: a.z + (b.z - a.z) * s / l + nz * sd * (H + 1.6), tall: 1.25 }));
+        for (let s = 8 + laM(5), k = 0; s < l - 8; s += laM(20), k++) { const sd = k % 2 ? 1 : -1, x = a.x + (b.x - a.x) * s / l + nx * sd * (H + 0.9), z = a.z + (b.z - a.z) * s / l + nz * sd * (H + 0.9); if (clear(x, z)) lamps.push({ x, z, r: Math.atan2(nz * sd, -nx * sd) }); }
       });
       W.palmSpots = spots;
       W.lampSpots = lamps;

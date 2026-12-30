@@ -57,3 +57,11 @@ describe('the evenings: paving, ways, lamps, coaster', () => {
     assert.ok(hi[0] - lo[0] < 1.70 && hi[0] - lo[0] > 1.5, 'length ' + (hi[0] - lo[0])); assert.ok(hi[2] - lo[2] < 1.2 && hi[1] > 1.1 && hi[1] < 1.2, JSON.stringify([lo, hi]));
   });
 });
+it('every street light reaches out over its road, and Sunset Boulevard has its own', () => {
+  const r = J(city(), `laPalms = () => {}; laStreetLamps = () => {}; globalThis.laM = v => v * LA_U; const W = { streets: laStreetsPlan() }; laBuildStreetTrees(W);
+    const d = LA_STREETS.diag[0], a = laSheet(...d.a), b = laSheet(...d.b), seg = (p, q, r) => { const l2 = (q.x - p.x) ** 2 + (q.z - p.z) ** 2, t = Math.max(0, Math.min(1, ((r.x - p.x) * (q.x - p.x) + (r.z - p.z) * (q.z - p.z)) / l2)); return Math.hypot(p.x + (q.x - p.x) * t - r.x, p.z + (q.z - p.z) * t - r.z); };
+    const S = [...W.streets.hs.map(s => [{ x: s.a, z: s.z }, { x: s.b, z: s.z }]), ...W.streets.vs.map(s => [{ x: s.x, z: s.a }, { x: s.x, z: s.b }]), [a, b]], off = p => Math.min(...S.map(s => seg(s[0], s[1], p))), H = LA_ROAD_HALF;
+    const bad = W.lampSpots.filter(p => !(off(p) > H && off({ x: p.x + Math.cos(p.r) * 3, z: p.z - Math.sin(p.r) * 3 }) < off(p) - 2.9)).length, sun = W.lampSpots.filter(p => seg(a, b, p) < H + 1 && p.z < b.z - 20);
+    return { n: W.lampSpots.length, bad, sun: sun.length, len: Math.hypot(b.x - a.x, b.z - a.z), gap: Math.min(...sun.map(p => Math.min(...W.palmSpots.map(q => Math.hypot(p.x - q.x, p.z - q.z))))) };`);
+  assert.ok(r.n > 20, JSON.stringify(r)); assert.equal(r.bad, 0, JSON.stringify(r)); assert.ok(r.sun >= r.len / 45, JSON.stringify(r)); assert.ok(r.gap > 3, JSON.stringify(r));
+});

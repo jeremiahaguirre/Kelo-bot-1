@@ -76,4 +76,4 @@ Not tied to update 4. Going live only on his own yes.
 - POOL: real tiles inside (floor, walls, waterline band) seen through moving water; broad steps with a handrail at one end and a steel ladder at the deep end; the spa gets steps; he goes in and out by them.
 - FIRE: real flames, no cones, pit and bowl, with moving warm light.
 - TEXTURES: every material of the penthouse at real size, good from close up: travertine, paving, concrete, plaster, oak (herringbone), marble, metal, glass, sedum, gravel, decking, cushions.
-- The direction (pool west or south) he has NOT answered; it is being built turned to the south. He sees a sheet of the three points.
+- DIRECTION, decided by Jeremiah 2026-12-30: "West": layout 1, exactly as drawn (pool west, fire pit south, not mirrored). The turned layout is void. Tower A's wall, 8.4 m from the pool, must look good from there. He sees a sheet of the three points.

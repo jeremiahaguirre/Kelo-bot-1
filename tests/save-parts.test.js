@@ -47,4 +47,13 @@ describe('save: world and creations parts are written whenever they change', () 
     runInCtx(ctx, 'savePersistentBrainStateNow()');
     assert.equal(read()[1].still, pic('C') + 'C');
   });
+
+  it('the main save: read back whole, not written again while nothing changed, stamped with when it was', () => {
+    const ctx = createGameContext(['js/sitedata.js', 'js/agent.js'], { setInterval: () => 0, clearInterval: () => {} });
+    const state = getState(ctx), save = () => runInCtx(ctx, 'savePersistentBrainStateNow()'), text = () => runInCtx(ctx, 'localStorage.getItem(BRAIN_KEY)');
+    state.moodTitle = 'Reading, "loud" 📖'; save();
+    const first = text(), S = JSON.parse(first); assert.equal(S.moodTitle, state.moodTitle); assert.match(first, /^\{"savedAt":\d{13},"/);
+    runInCtx(ctx, 'Date.now = (was => () => was() + 5000)(Date.now)'); save(); assert.equal(text(), first);
+    state.moodTitle = 'Reading, "quiet" 📖'; save(); const N = JSON.parse(text()); assert.equal(N.moodTitle, state.moodTitle); assert.ok(N.savedAt >= S.savedAt + 5000);
+  });
 });

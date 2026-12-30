@@ -1792,10 +1792,11 @@ function savePersistentBrainStateNow() {
         // The main brain last, so the parts it relies on are already there (stamped with when it was saved,
         // but only written at all when something in it changed)
         tryKey(BRAIN_KEY, () => {
-          const body = JSON.stringify(snapshot);
-          if (brainWritten[BRAIN_KEY] !== body) {
-            keloStore.setItem(BRAIN_KEY, `{"savedAt":${Date.now()}${body.length > 2 ? ',' : ''}${body.slice(1)}`);
-            brainWritten[BRAIN_KEY] = body;
+          // (one text with its stamp in front, and that one is kept: the text, the stamped one and what the browser joined of them were three of them, twice a save)
+          const text = JSON.stringify({ savedAt: Date.now(), ...snapshot }), body = t => t.slice(t.indexOf(','));   // (a slice shares the text's letters, nothing is copied)
+          if (brainWritten[BRAIN_KEY] === undefined || body(brainWritten[BRAIN_KEY]) !== body(text)) {
+            keloStore.setItem(BRAIN_KEY, text);
+            brainWritten[BRAIN_KEY] = text;
           }
         });
       } catch (e) {

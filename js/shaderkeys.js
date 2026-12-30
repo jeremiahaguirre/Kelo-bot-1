@@ -76,4 +76,24 @@ function shaderKeysOn(r) {
       };
       return true;
     }
-if (typeof keloEveryFrame === 'function') keloEveryFrame(() => { if (shaderKeys.renderer !== renderer) shaderKeysOn(renderer); });
+// What three.js sent last for each number of a shader it keeps in a plain list. One list among them holds a yes or no, and from then on the browser keeps every number of
+// every such list as a thing of its own: each lamp's place, in every shader, every frame, 170 kB of them. In a row made for numbers they are no garbage. Compared and sent as
+// before (not single numbers: three.js may be handed "nothing" there, and says so by its empty list).
+const UNIFORM_ROWS = { 0x8b50: 2, 0x8b51: 3, 0x8b52: 4, 0x8b5a: 4, 0x8b5b: 9, 0x8b5c: 16 };   // (WebGL's names for vec2 to vec4 and mat2 to mat4)
+function uniformRows(list) {
+      for (const u of list) {
+        if (u.seq) uniformRows(u.seq);
+        else if (Array.isArray(u.cache) && u.size === undefined && UNIFORM_ROWS[u.type]) { const row = new Float64Array(UNIFORM_ROWS[u.type]).fill(NaN); for (let i = 0; i < u.cache.length; i++) row[i] = u.cache[i]; u.cache = row; }
+      }
+    }
+// (a new shader's list is only made when it is first asked for, and asking early would wait for its link: done as three.js itself asks)
+function uniformRowsFrame() {
+      if (window.KELO_SHADER_KEYS_OFF) return;
+      for (const p of (renderer.info && renderer.info.programs) || []) {
+        if (p.keloRows || typeof p.getUniforms !== 'function') continue;
+        p.keloRows = true;
+        const ask = p.getUniforms;
+        p.getUniforms = function () { const U = ask.call(p); p.getUniforms = ask; if (U && U.seq) uniformRows(U.seq); return U; };
+      }
+    }
+if (typeof keloEveryFrame === 'function') keloEveryFrame(() => { if (shaderKeys.renderer !== renderer) shaderKeysOn(renderer); uniformRowsFrame(); });

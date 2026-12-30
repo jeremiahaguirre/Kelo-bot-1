@@ -276,7 +276,7 @@ function* minimapBaseSteps(sheetKey) {
         yield false;
       }
       ctx.putImageData(img, 0, 0);
-      if (minimap.sheet === sheetKey) { minimap.base = off; minimap.baseSig = sig; minimapDrawKey = ''; }
+      if (minimap.sheet === sheetKey) { minimap.base = off; minimap.baseSig = sig; minimapDrawKey.length = 0; }
       else minimap.bases[sheetKey] = { base: off, sig };
       yield true;
     }
@@ -292,7 +292,7 @@ function minimapView() {
 
 const minimapRay = new THREE.Raycaster(), minimapNdc = new THREE.Vector2();
 // Redraw only when something on it moved by half a map pixel or more (or once a second)
-let minimapDrawKey = '', minimapDrawnAt = 0;
+const minimapDrawKey = []; let minimapDrawnAt = 0;
 function minimapNeedsDraw() {
       const cv = minimap.canvas;
       if (!cv) return false;
@@ -300,11 +300,14 @@ function minimapNeedsDraw() {
       const r = v => Math.round(v / q);
       const t = controls ? controls.target : { x: 0, z: 0 }, cp = camera ? camera.position : t;
       const k = keloGroup ? keloGroup.position : state.botPos;
-      let key = `${minimapSheetFor(t.z, t.x)}|${minimap.zoom}|${cv.width}|${r(t.x)},${r(t.z)}|${r(cp.x)},${r(cp.y)},${r(cp.z)}|${r(k.x)},${r(k.z)},${Math.round((state.botRotY || 0) * 20)}`;
-      (state.vehicles || []).forEach(v => { key += `|${r(v.x)},${r(v.z)}`; });
-      const now = performance.now();
-      if (key === minimapDrawKey && now - minimapDrawnAt < 1000) return false;
-      minimapDrawKey = key;
+      // (as numbers in a row that is used again: the same as one long word was 2.5 MB of garbage in eight minutes)
+      const K = minimapDrawKey, now = performance.now();
+      let n = 0, same = true;
+      const put = v => { if (K[n] !== v && !(v !== v && K[n] !== K[n])) { K[n] = v; same = false; } n++; };
+      put(minimapSheetFor(t.z, t.x)); put(minimap.zoom); put(cv.width); put(r(t.x)); put(r(t.z)); put(r(cp.x)); put(r(cp.y)); put(r(cp.z)); put(r(k.x)); put(r(k.z)); put(Math.round((state.botRotY || 0) * 20));
+      for (const v of state.vehicles || []) { put(r(v.x)); put(r(v.z)); }
+      if (K.length !== n) { K.length = n; same = false; }
+      if (same && now - minimapDrawnAt < 1000) return false;
       minimapDrawnAt = now;
       return true;
     }

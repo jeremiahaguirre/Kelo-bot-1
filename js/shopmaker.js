@@ -1672,6 +1672,39 @@ async function storeThingsInMade(name, originLabel = 'Putting Things Away') {
       }
     }
 
+// He sets the vase down, crouches and picks them: five stems one by one, his fist round each, out of the ground and into the vase, his other hand on it; then he takes
+// the vase up with them in it. (He crouched before the flowers with the vase in his arms for four seconds, and it stayed empty.) centre: the middle of the flowers
+const PICK_FLOWERS = { file: 'items/wildflower.glb', metres: 0.342, spots: [[-0.12, 0.92], [0.3, 0.86], [0.1, 1.06], [0.42, 1.02], [-0.02, 0.78]], vase: [-0.5, 0.62], grip: 0.2, ms: 3000 };
+async function pickFlowersInto(centre) {
+      const wait = ms => new Promise(q => setTimeout(q, ms)), S = PICK_FLOWERS, plain = async () => { state.microPose = 'crouch_inspect'; await wait(4000); state.microPose = 'normal'; };
+      const vase = typeof carriedObject !== 'undefined' ? carriedObject : null, model = typeof loadRealModelFile === 'function' ? await loadRealModelFile(S).catch(() => null) : null;
+      if (!vase || !model || typeof keloHandoffSettled !== 'function' || typeof setKeloReach !== 'function' || typeof keloGroup === 'undefined' || !keloGroup) return plain();
+      state.botRotY = Math.atan2(centre.x - state.botPos.x, centre.z - state.botPos.z); await wait(500); await keloHandoffSettled();
+      const yaw = state.botRotY, c = Math.cos(yaw), n = Math.sin(yaw), ground = (x, z) => (typeof keloFloorAt === 'function' ? keloFloorAt(x, z) : keloGroup.position.y), at = ([x, z]) => { const p = new THREE.Vector3(keloGroup.position.x + x * c + z * n, 0, keloGroup.position.z - x * n + z * c); p.y = ground(p.x, p.z); return p; };
+      const src = copyRealModel(model), kinds = [0, 1, 2].map(i => { let q = null; src.traverse(o => { if (!q && o.name === 'flower' + i) q = o; }); return q; }); if (kinds.some(q => !q)) return plain();
+      const stems = S.spots.map((p, i) => { const g = new THREE.Group(), o = kinds[i % 3].clone(true); o.position.set(0, 0, 0); g.add(o); g.scale.setScalar(1.6); g.position.copy(at(p)); g.rotation.y = i * 1.9; g.userData.itemName = 'a wildflower'; g.userData.solidPass = 'in his hands'; scene.add(g); return g; });
+      let stands = null; setCarriedObject(null, 0, { to: at(S.vase), placed: o => { stands = o; } }); for (let i = 0; i < 60 && !stands; i++) await wait(50);
+      if (!stands) { stems.forEach(g => scene.remove(g)); return plain(); }
+      if (!stands.parent) scene.add(stands);
+      const b = new THREE.Box3().setFromObject(stands), mouth = b.getCenter(new THREE.Vector3()).setY(b.max.y), foot = mouth.clone().setY(b.min.y + 0.03), side = mouth.clone().setY(b.min.y + (b.max.y - b.min.y) * 0.6), up = S.grip * 1.6;
+      const l = side.clone().add(new THREE.Vector3(-c, 0, n).multiplyScalar(Math.min(0.2, (b.max.x - b.min.x) / 2))), rr = new THREE.Vector3(), rest = at([0.3, 0.6]).setY(keloGroup.position.y + 0.7), Y = new THREE.Vector3(0, 1, 0), ar = new THREE.Vector3(0, 1, 0), clock = keloClock(), ease = v => { v = Math.max(0, Math.min(1, v)); return v * v * (3 - 2 * v); };
+      let i = 0, t0 = clock(), from = rest.clone(); const own = new THREE.Quaternion(), lean = new THREE.Quaternion(), top = new THREE.Vector3(), down = new THREE.Vector3();
+      const pose = () => {
+        const g = stems[i]; if (!g) return { l, r: rest, gl: 0.6, gr: 0.3, own: true };
+        const t = clock() - t0, p = at(S.spots[i]), a = i * 2.4 + 0.5; p.y += up; down.copy(foot); top.copy(mouth).setY(mouth.y + 0.06);
+        lean.setFromAxisAngle(rr.set(Math.cos(a), 0, Math.sin(a)), 0.16); own.setFromAxisAngle(Y, i * 1.9);
+        const go = ease(t / 800), pull = ease((t - 1150) / 1100), fall = Math.max(0, Math.min(1, (t - 2350) / 160)), back = ease((t - 2450) / 550);
+        rr.lerpVectors(from, p, go).lerp(top, pull); rr.y += Math.sin(Math.PI * pull) * 0.35;
+        if (t > 1000) { const w = g.position.copy(rr); w.y -= up; g.quaternion.copy(own); if (fall > 0) { w.copy(top).setY(top.y - up).lerp(down, fall * fall); g.quaternion.copy(own).slerp(lean.multiply(own), fall); } }
+        rr.lerp(rest, back); return { l, r: rr, gl: 0.6, gr: t > 850 && t < 2350 ? 0.92 : 0.35, ar, own: true };
+      };
+      state.microPose = 'crouch_inspect'; setKeloReach(pose, 60000, { held: true });
+      try { for (i = 0; i < stems.length; i++) { t0 = clock(); if (i) from = rest.clone(); await wait(S.ms); } }
+      finally { clearKeloReach(pose); state.microPose = 'normal'; stems.forEach(g => stands.attach(g)); }
+      if (typeof keloHandoffForget === 'function') keloHandoffForget(stands);
+      await wait(400); setCarriedObject(stands, 0, { lies: true }); await keloHandoffSettled(); await wait(1200);
+    }
+
 // A vase: flowers from his own plantings, or wildflowers in spring and summer
 async function arrangeFlowersIn(name, originLabel = 'Picking Flowers') {
       if (!name || state.isBusy || state.isBuilding || state.isPracticing || state.isSleeping) return false;
@@ -1682,16 +1715,14 @@ async function arrangeFlowersIn(name, originLabel = 'Picking Flowers') {
       const plain = plainItem(name).toLowerCase();
       try {
         if (typeof fetchFromStorehouse === 'function') await fetchFromStorehouse(name);
-        const at = bed ? { x: bed.x + 0.8, z: bed.z + 0.8 } : (openGroundNear({ x: -22, z: 2 }, 1) || { x: -22, z: 2 });
+        const patch = !bed && typeof FLOWER_PATCH !== 'undefined' ? FLOWER_PATCH : null, at = bed ? { x: bed.x + 0.8, z: bed.z + 0.8 } : patch ? patch.stands[0] : (openGroundNear({ x: -22, z: 2 }, 1) || { x: -22, z: 2 });
         state.currentLocKey = 'custom';
         state.customPlaceName = bed ? 'his flower patch' : 'the West Meadow';
         state.moodEmoji = '💐';
         state.moodTitle = `Picking flowers for the ${plain}`.slice(0, 80);
         renderAllUI();
         if (!(await walkThere(at, bed ? 'my flower patch' : 'the meadow'))) return 'blocked';
-        state.microPose = 'crouch_inspect';
-        await new Promise(r => setTimeout(r, 4000));
-        state.microPose = 'normal';
+        await pickFlowersInto(bed || patch || { x: at.x + 1, z: at.z });
         const what = bed ? `flowers from the ${bed.seed ? plainItem(bed.seed).toLowerCase().replace(/^(packet|bag|pack) of /, '') : 'patch'} I planted` : 'wildflowers from the meadow';
         makerNoteUse(name, `holds ${what}`);
         makerState().makerUses[name.toLowerCase()].flowers = { what, at: Date.now() };

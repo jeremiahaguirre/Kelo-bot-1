@@ -698,11 +698,11 @@ function pcCanModel(had = null) {
 const PC_CAN = { long: 0.54, grip: [0.04, 0.33], foot: 0.14, thick: 0.012 };
 // How far it is tipped (0 level): the whole can round his fist, or in his palms as before
 function pcTip(k) { if (!pcHeld) return; pcHeld.tip = k; const F = pcHeld.obj.userData.fist; if (F) F.tilt[0] = k; else pcHeld.tilt.rotation.x = k; }
-// While he pours: his fist before the middle of him, sweeping a little, his other palm under the can's foot
+// While he pours: his fist before the middle of him, sweeping a little, further out the more the can is tipped (its foot swings in under his fist: 6 cm into his belly), his other palm under the can's foot
 function pcPourHands() {
       const H = pcHeld; if (!H || !H.obj.userData.fist || typeof setKeloReach !== 'function') return () => {};
       const l = new THREE.Vector3(), r = new THREE.Vector3(), ar = new THREE.Vector3(), run = keloClock();
-      const fn = () => { keloGroup.localToWorld(r.set(0.14 + 0.09 * Math.sin(run() / 900), 1.5, 0.62)); H.obj.updateWorldMatrix(true, false); H.obj.localToWorld(l.copy(H.foot)); ar.set(0, 1, 1).transformDirection(H.obj.matrixWorld); return { l, r, ar }; };
+      const fn = () => { keloGroup.localToWorld(r.set(0.14 + 0.09 * Math.sin(run() / 900), 1.45, 0.62 + 0.3 * Math.min(1, H.tip / 0.8))); H.obj.updateWorldMatrix(true, false); H.obj.localToWorld(l.copy(H.foot)); ar.set(0, 1, 1).transformDirection(H.obj.matrixWorld); return { l, r, ar }; };
       setKeloReach(fn, 10 * 60000, { held: true }); return () => clearKeloReach(fn);
     }
 function pcHoldCan() {

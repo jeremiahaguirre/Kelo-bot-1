@@ -591,6 +591,8 @@ function keloHandoffSides(obj, contact, t, to, u, lift = null) {
       _hoL.set(_hoW.x - rx * half, _hoW.y, _hoW.z - rz * half);
       _hoR.set(_hoW.x + rx * half, _hoW.y, _hoW.z + rz * half);
       if (G) keloHandoffGrips(obj, G, to, u, lift);
+      // (what he holds in one fist by a point of its own: his fist to that point, not to its side. The watering can came 13 cm to his hand)
+      const F = obj.userData.fist; if (F && F.at) { _hoGR.fromArray(F.at); if (to) { _hoGR.multiply(obj.scale).applyQuaternion(obj.getWorldQuaternion(_hoQ)); _hoR.set(to.x + _hoGR.x, to.y - u.hoBottom * obj.scale.y + _hoGR.y, to.z + _hoGR.z); } else obj.localToWorld(_hoR.copy(_hoGR)); }
       _hoReach.l = _hoL; _hoReach.r = _hoR;
       _hoReach.w = smoothstep((t - 0.08) / Math.max(0.1, contact - 0.12));
     }

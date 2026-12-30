@@ -31,3 +31,14 @@ test('an open frame wide as his arms: a palm on each of its bars', () => {
     g.userData.ownSize = true; carriedObject = g; keloGroup.add(g); let worst = 0; const v = new THREE.Vector3(); for (let i = 0; i < 240; i++) { frame(); if (i < 120) continue; keloGroup.updateMatrixWorld(true); for (const h of [keloLeftHand, keloRightHand]) { keloGroup.localToWorld(keloPalmLocal(h, v)); worst = Math.max(worst, Math.min(...[0, 1].map(k => new THREE.Box3().setFromObject(g.children[k]).distanceToPoint(v)))); } } return JSON.stringify({ worst: worst / 1.6 * 100 }); })()`));
   assert.ok(r.worst < 6, JSON.stringify(r));
 });
+test('an easel: its two front legs towards him, a palm on each; a bench open at the height he likes: held where it has sides', () => {
+  const ctx = kelo(); runInCtx(ctx, `function leg(g, x, y, z, w, h, d) { const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), new THREE.MeshBasicMaterial()); m.position.set(x, y, z); g.add(m); }
+    function held(g, from) { g.userData.ownSize = true; carriedObject = g; keloHandoffSwap(null, g, {}); let worst = 0; const v = new THREE.Vector3(); for (let i = 0; i < 300; i++) { frame(); if (i < 180) continue; keloGroup.updateMatrixWorld(true); for (const h of [keloLeftHand, keloRightHand]) { keloGroup.localToWorld(keloPalmLocal(h, v)); worst = Math.max(worst, Math.min(...g.children.map(m => new THREE.Box3().setFromObject(m).distanceToPoint(v)))); } } return JSON.stringify({ worst: worst / 1.6 * 100, turn: g.userData.carryTurn, y: g.userData.handGrips && g.userData.handGrips.hold.y }); }`);
+  const easel = JSON.parse(runInCtx(ctx, `(() => { const g = new THREE.Group(); leg(g, -0.4, 1.4, 0.45, 0.06, 2.8, 0.06); leg(g, 0.4, 1.4, 0.45, 0.06, 2.8, 0.06); leg(g, 0, 1.4, -0.45, 0.06, 2.8, 0.06); return held(g); })()`));
+  const flipped = JSON.parse(runInCtx(kelo2(ctx), `(() => { const g = new THREE.Group(); leg(g, -0.4, 1.4, 0.45, 0.06, 2.8, 0.06); leg(g, 0.4, 1.4, 0.45, 0.06, 2.8, 0.06); leg(g, 0, 1.4, -0.45, 0.06, 2.8, 0.06); g.children.forEach(m => { m.position.z *= -1; }); return held(g); })()`));
+  assert.ok(easel.worst < 6 && flipped.worst < 6, JSON.stringify([easel, flipped])); assert.ok(Math.abs(Math.abs(easel.turn - flipped.turn) - Math.PI) < 1e-6, 'one of the two is turned round');
+  // (at a third of its height nothing but a middle post; its seat, higher up, has sides)
+  const bench = JSON.parse(runInCtx(kelo2(ctx), `(() => { const g = new THREE.Group(); leg(g, 0, 0.35, 0, 0.1, 0.7, 0.1); leg(g, 0, 0.75, 0, 0.9, 0.12, 0.4); return held(g); })()`));
+  assert.ok(bench.worst < 6 && bench.y > 0.68, JSON.stringify(bench));
+});
+function kelo2(ctx) { runInCtx(ctx, `carriedObject = null; if (keloHand.up) keloHand.up = null; keloHand.keep = null; for (let i = 0; i < 60; i++) frame();`); return ctx; }

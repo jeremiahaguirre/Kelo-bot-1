@@ -1133,12 +1133,13 @@ function asrsTransitModel(site, builder) {
       return holder;
     }
 
-// How he stands at the belt's end: bent to what lies on it; upright before what stands on it as high as his chest (null). Bent over it, his head was up to
-// 15 cm in a sack of fertilizer, planks and a shovel
+// How he stands at the belt's end: bent to where his hands go, low for what lies on it, hardly at all for what stands on it as high as his chest. Bent to the
+// belt for all of them, his head was up to 15 cm in a sack of fertilizer, planks and a shovel
 const ASRS_TALL = 1.5;   // (units over his floor)
 function asrsBeltPose(at, obj) {
-      const b = obj && new THREE.Box3().setFromObject(obj), h = at.y - indoorTrip.pos.y;
-      return b && !b.isEmpty() && h + b.max.y - b.min.y > ASRS_TALL ? null : () => reachPose(h, Math.max(0.45, Math.min(0.95, Math.hypot(at.x - indoorTrip.pos.x, at.z - indoorTrip.pos.z))));   // (out to where it lies: a ball came to his hand over the last 13 cm)
+      const b = obj && new THREE.Box3().setFromObject(obj), h = at.y - indoorTrip.pos.y, tall = b && !b.isEmpty() ? b.max.y - b.min.y : 0;
+      // (out to where it lies: a ball came to his hand over the last 13 cm)
+      return () => { const out = Math.max(0.45, Math.min(0.95, Math.hypot(at.x - indoorTrip.pos.x, at.z - indoorTrip.pos.z))); if (h + tall > ASRS_TALL) reachPose(Math.min(1.45, h + Math.max(0.25, 0.45 * tall)), out - 0.15); else reachPose(h, out); };
     }
 
 // Animate a value from a to b over ms using smoothstep easing

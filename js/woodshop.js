@@ -903,7 +903,7 @@ function woodHandsNear(fn) {
         if (!p) return null;
         // (each point goes to the arm on its own side, js/kelo-ik.js keloReachSides: near enough to either shoulder)
         const near = q => q && Math.min(q.distanceTo(woodShoulder(-1, a)), q.distanceTo(woodShoulder(1, b))) <= far;
-        const o = { l: near(p.l) ? p.l : null, r: near(p.r) ? p.r : null };
+        const o = { ...p, l: near(p.l) ? p.l : null, r: near(p.r) ? p.r : null };
         return o.l || o.r ? o : null;
       };
     }
@@ -925,6 +925,8 @@ function woodRipHands(B, m, stage, rip) {
         const o = Math.max(l.distanceTo(sl), r.distanceTo(sr)) <= Math.max(r.distanceTo(sl), l.distanceTo(sr)) ? { l, r } : { l: r, r: l };
         if (o.l === l && l.distanceTo(sl) > far) o.l = null;
         if (o.r === l && l.distanceTo(sr) > far) o.r = null;
+        // (a fist round the push stick's grip, the other hand flat on the board)
+        if (rip.push && rip.push.parent) { o[o.l === r ? 'gl' : 'gr'] = 0.8; if (o.l === l || o.r === l) o[o.l === l ? 'gl' : 'gr'] = 0.1; }
         return o;
       };
     }

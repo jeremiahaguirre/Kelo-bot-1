@@ -1,3 +1,35 @@
+# THE WHOLE LA DAY, ours beside live's (LA days #3, 2026-12-30): list only, nothing cured
+
+Both played with scripts/play-check.cjs, scene dayown, 7:00, seed 7, $2400 and the penthouse, balanced, 31000 s of the game's clock, a picture every 20 s. Ours = the code of 931f2b35a, live = origin/main 1a6cc938. Both: 0 page errors, nobody let through a wall. All of our LA pictures looked at (small, 12 enlarged), live's from 0 to 1260 s and from 3840 to 5100 s (the rest of its day in LA was not looked at); the pictures after he came home were not looked at in either. One day each, one seed: the two days part at the first choice, so this is what was seen, not a rate.
+
+| | ours | live |
+|---|---|---|
+| in LA | 7:09 to 20:30 | 7:09 to 9:41, then home |
+| office shift | 212 s | 2726 s (over half of its LA time) |
+| money | 2400 to 1257.50 (4 film jobs + 1 office shift earned 1518, a 1450 e-bike) | 2400 to 2480 |
+| stands over 40 s in LA | 53, all but 4 at something his card names (sitting, eating, looking, playing, asleep) | 8 |
+| getting out at Oceanfront Park | not met (he got out at the park's side once, 21460 s, fine) | stuck 92 s, twice, "something solid in the way", then an empty card |
+| lemonade | walks to a place and drinks 73 s with the cup | cup gone after 3 s, "Cold." "Refreshing." empty-handed for 80 s |
+| surfing | wax, leash, white water, back | one wave of 5 s, "Picking up the board" for 157 s |
+
+## What looks wrong in ours (seconds of the run, so it can be found again)
+1. LIFT of Tower B near the top (y 54.8, going up: 12840 s and 13520 s): only his head is seen, a bright shiny floor covers his body. At 56.4 and 57.5 m he is whole. Cause not looked up.
+2. FOOTBRIDGE AND ITS STREET by night (24380 to 24440 s, 20:32 to 20:34): almost black, he is hardly seen on the stairs. The hall after it is bright. For fix/la-station.
+3. CROWDS he walks through the middle of: bike path (20020 s, 18:07) and by the carousel (24180 s, 20:26), 8 to 10 people standing close round him, in a tight knot. Not measured whether he touches them.
+4. PIER LEMONADE: the lamp post stands right before the lens every time he drinks there (1400, 13140, 20080 s); at 13140 s it hides nearly all of him.
+5. BOARDWALK ICE CREAM at 9:07 (3820 to 3880 s): the seat under the umbrella is dark blue, while the street beside it is in full sun.
+6. PENTHOUSE COFFEE at 19600 s: the cup hangs in front of his hands, not in one, and the lens looks through a wall. The other coffees in the pictures look right.
+7. HE GOES HOME TOO OFTEN: 16 times up to the penthouse in one day, each time a coffee and the couch (46 s, 14 times). For the day's owner (js/lalife.js, Daily life #5).
+8. EMPTY SHOPS: no seller seen at Bright Byte, Casa Luz, Star Lane, Sunset Threads or Pacific Motors, he pays at an empty counter. The stalls and the cafe have one.
+9. CITY'S EDGE at 18980 s (12110, 310): the pavement ends in bare brown ground to the horizon. For fix/la-surfaces3.
+10. CASTING NOTICE stays in his hand through the wait and the audition (59 to 65 s, five times). May be meant.
+
+## At home that evening (from the log, not looked at)
+- What he bought and paid for in LA arrives as "JEREMIAH gave Kelo-1 ... Paid for in the shop, sent on." The line is js/latrip.js:1658 and is on main too.
+- "Sand bucket and spade" is in his hand while his card says "Digging", twice, 151 and 152 s; "Brass pier lure souvenir" while riding to the Disposal Pit, 35 s.
+
+NOT KNOWN: LA after 20:40 (he went home), other seeds, rain, High and Low over a whole day.
+
 # fix/la-days3 (LA days #3), from fix/la-days2 b57c6b23 with trial/update4c ba08cdd27. No pull request, no AI lines
 Sheet: la-days3/sheet-3.jpg. Scenes in la-days3 (run.sh finds the older ones too): round.js (every place looked round at given hours), office.js, sunspot.js and spot.js (what draws a spot of light: one thing off at a time), makeup.js (SHOOT: the cereal advert), motors.js, motorsin.js.
 | point | cause and cure |

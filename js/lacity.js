@@ -257,9 +257,14 @@ function laBuildStreetTrees(W) {
 // clean ring, darker old frond bases here and there. [colour, relief]; one picture is once round and 2.4 m up. (It was a
 // striped canvas, bright as a screw's thread.)
 const LA_PALM_BARK = 2.4;
+let laPalmBark = null;   // (painted once, kept between visits)
 function laPalmTrunkTexture() {
-      const X = 256, Y = 512, mk = () => { const c = document.createElement('canvas'); c.width = X; c.height = Y; return c; }, c = mk(), h = mk(), cx = c.getContext('2d'), hx = h.getContext('2d'), A = cx.createImageData(X, Y), B = hx.createImageData(X, Y);
-      const g = new Map(), at = (i, j, m, n, s) => { const k = ((i % m + m) % m) + 997 * ((j % n + n) % n) + 1e6 * s; let v = g.get(k); if (v === undefined) { const q = Math.sin(k * 12.9898 + s * 7.7) * 43758.5453; g.set(k, v = q - Math.floor(q)); } return v; };
+      if (!laPalmBark) laPalmBark = laPalmBarkPaint();
+      return laPalmBark.map(q => { const t = new THREE.CanvasTexture(q); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(1, 18 / LA_PALM_BARK); t.anisotropy = 4; return t; });   // (18 m: a palm's middle height)
+    }
+function laPalmBarkPaint() {
+      const X = 128, Y = 256, mk = () => { const c = document.createElement('canvas'); c.width = X; c.height = Y; return c; }, c = mk(), h = mk(), cx = c.getContext('2d'), hx = h.getContext('2d'), A = cx.createImageData(X, Y), B = hx.createImageData(X, Y);
+      const at = (i, j, m, n, s) => laLandHash((i % m) + 997 * s, j % n);
       const N = (x, y, m, n, s) => { x *= m; y *= n; const i = Math.floor(x), j = Math.floor(y), u = x - i, v = y - j, a = u * u * (3 - 2 * u), b = v * v * (3 - 2 * v); return (at(i, j, m, n, s) * (1 - a) + at(i + 1, j, m, n, s) * a) * (1 - b) + (at(i, j + 1, m, n, s) * (1 - a) + at(i + 1, j + 1, m, n, s) * a) * b; };
       for (let y = 0; y < Y; y++) for (let x = 0; x < X; x++) {
         const u = x / X, v = y / Y, k = (y * X + x) * 4, wob = (N(u, v, 5, 9, 1) - 0.5) * 0.9 + (N(u, v, 14, 30, 2) - 0.5) * 0.35, r = v * 20 + wob, f = r - Math.floor(r);
@@ -269,7 +274,7 @@ function laPalmTrunkTexture() {
         B.data[k] = B.data[k + 1] = B.data[k + 2] = 255 * Math.max(0, Math.min(1, 0.62 + (fibre - 0.5) * 0.5 - scar * 0.3 - crack * 0.6)); B.data[k + 3] = 255;
       }
       cx.putImageData(A, 0, 0); hx.putImageData(B, 0, 0);
-      return [c, h].map(q => { const t = new THREE.CanvasTexture(q); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(1, 18 / LA_PALM_BARK); t.anisotropy = 4; return t; });   // (18 m: a palm's middle height)
+      return [c, h];
     }
 function laPalmCrownGeometry() {
       const pos = [], col = [], green = new THREE.Color(0x3f6e2a), tip = new THREE.Color(0x9aa84a), dead = new THREE.Color(0x6b6253);

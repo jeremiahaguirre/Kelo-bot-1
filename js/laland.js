@@ -127,7 +127,13 @@ const LA_TRACKS = [
   [[-156, 308], [-150, 360], [-120, 440], [-60, 520], [-20, 603]], [[96, 308], [104, 370], [140, 440], [150, 520], [205, 603]],
   [[258, 308], [252, 360], [236, 420], [262, 500], [240, 603]], [[414, -146], [432, -140], [448, -110], [462, -60], [470, -20]]
 ];
+let laTrackPicture = null;   // (painted once, kept between visits)
 function laTrackTexture() {
+      const c = laTrackPicture || (laTrackPicture = laTrackPaint());
+      const t = new THREE.CanvasTexture(c); t.wrapT = THREE.RepeatWrapping; t.anisotropy = 8; if (typeof keloPictureTexture === 'function') keloPictureTexture(t);
+      return t;
+    }
+function laTrackPaint() {
       const c = document.createElement('canvas'); c.width = 128; c.height = 512; const x = c.getContext('2d'), I = x.createImageData(128, 512);
       for (let j = 0; j < 512; j++) for (let i = 0; i < 128; i++) {
         const u = i / 127 * 2 - 1, wob = (laLandNoise(i / 9, (j % 512) / 14) - 0.5) * 0.3, rut = Math.exp(-(((Math.abs(u) - 0.42) / 0.15) ** 2)), gr = laLandHash(i, j), k = (j * 128 + i) * 4;
@@ -135,8 +141,7 @@ function laTrackTexture() {
         I.data[k] = l * 1.1; I.data[k + 1] = l * 0.97; I.data[k + 2] = l * 0.78; I.data[k + 3] = 255 * laLandStep(1, 0.72, Math.abs(u) + wob) * (0.62 + 0.38 * rut) * Math.min(1, 1);
       }
       x.putImageData(I, 0, 0);
-      const t = new THREE.CanvasTexture(c); t.wrapT = THREE.RepeatWrapping; t.anisotropy = 8; if (typeof keloPictureTexture === 'function') keloPictureTexture(t);
-      return t;
+      return c;
     }
 function laTrackMeshes(g) {
       const mat = new THREE.MeshStandardMaterial({ map: laTrackTexture(), color: 0xffffff, roughness: 0.97, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3 });

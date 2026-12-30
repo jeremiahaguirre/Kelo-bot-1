@@ -1,4 +1,39 @@
-# Hands and mind #9 (2026-12-30), on fix/hands-mind8 (from #8's 14e725c2b). READ FIRST; #8's to #1's handoffs follow below. NOT READY
+# Hands and mind #10 (2026-12-30), on fix/hands-mind8 (from #9's 27a47bb). READ FIRST; #9's to #1's handoffs follow below. READY
+
+READY: the code is 6296aef (what comes after it is this file, GEMINI.md). Not merged with trial/update4c e2d81eb here; a trial join of the two had no conflict and builds.
+
+## Cured (each seen in pictures or measured)
+| what | was | now |
+|---|---|---|
+| ANYTHING he carries between his palms at a quick walk (js/kelo-ik.js, js/kelo-handoff.js keloHandoffReach) | his hands hung 25 to 30 cm behind it (hand targets eased in the world, and one frame old) | 0 cm (measured with a carton, 26 s) |
+| Planks on the work bench, and in the bay (js/projects.js projectStackDown, handoff option flat) | stood on their END, he sawed over his head | lie along the bench, the saw on them; his own logs: one log before him under the saw |
+| Lemonade and other cold drinks (js/pastimes.js stovePrepBuild, js/shopmaker.js) | stirred in the frying pan, empty hands | a table with a glass jug beside the stove (prep-table.glb), water first, the jug fills, long spoon. Hot drinks and food stay on the hob |
+| What the card names while he cooks (stoveTipIn) | not in his hands | out of his pack, tipped over the pot, back into it. The pan stays on the hob, the finished thing goes through his hands |
+| Bag of lemons, onions, pears, potatoes | a basket of red apples | their own colour and shape |
+| Tow chain (js/maintenance.js, tow-chain.glb) | a grey ring, then a bar | a coil of chain in his hands, a chain between the two machines, his hands at the hitch and the eye |
+| Parts parcel | a plain brown block | a carton |
+| The crate pad | a new delivery while the emptied crate still stood would have stayed on the pad after the forks took it (read in the code) | cured, tested in the code only |
+| "Digging the side ditches" (js/roadworks.js) | 100 s beside the excavator, arms hanging | the card says he looks them over |
+
+## Played, right
+Gun off the garage cart while he holds one, and back (visible: yes, no, yes); bicycle frame weld (nozzle 0.1 to 5.1 cm from the crack); dump truck frame; bench after the woodshop has cut; the crate (stands till he is about 27 u away, gone at 33); squash; T-shirt (0 to 4 cm); corn dog to 27 s. Picnic table in the bay: the empty hands are his walks back for the next part (18 of 230 s).
+The star card is stage make-up on an acting job (a costume with kind 'star'), not the Walk of Fame: right.
+
+## Cards: 1 still not seen, farm.js "Digging the drainage ditches" (#9 played it: at the wheel, 63 s on foot with empty hands, no picture)
+Cannot come up any more, still in the code: trips.js "Digging with the excavator" (excavator 11.2 u, lowboy 8.6: always the low-loader), workshopnorth.js "Grinding out the frame crack" (needs job.trailer, nothing sets it). Never came up: earthworks.js "Digging the side ditch" (1 play), shopmaker.js "Wiping it dry" (2 plays). All in scripts/hands-cards.json.
+
+## OPEN
+- A tow by the bulldozer ended "stopped short of the shop" and a picnic table on the forklift "interrupted" in 2 of 6 plays (Driving's; my scenes placed the machines).
+- The corn dog's last bites after 27 s not looked at again.
+
+## Gates on 6296aef
+Affected tests against 14e725c2b: 230 of 230 files. build:site, build:web. Smoke 174 models, 0 page errors, 0 missing files. Live's six saves (main a7423ff64): 0 page errors, farms differ: nothing, quarry record kept. Full npm test NOT run.
+Frame time, joined with e2d81eb against e2d81eb: garage hall High 10.0 / 10.2 ms, Low 8.9 / 9.0; kitchen High +1.6 % (+/- 4.8), Low -0.6 (1.7); woodshop Low -2.3 (1.7), High +1.6 (0.7) in the first minute (swapped the same), after a minute's rest -2.6 (2.2): no lasting cost.
+Sheet: .claude/handoffs/hands-sheet-11.jpg. Scenes: scenes/cards3, cards4, point2, sheet11 (.xj.js). hands-look.js: window.__lookFrom puts the near camera where a scene wants it. Blender: PYTHONPATH with numpy for Python 3.12.
+
+---
+
+# Hands and mind #9 (2026-12-30), on fix/hands-mind8 (from #8's 14e725c2b)
 
 STOPPED at the context limit. Point 3 (the seat) is done, point 4 mostly, point 1 partly (20 cards left), points 2 and 5 not done, no sheet.
 

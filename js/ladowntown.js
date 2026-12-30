@@ -1347,7 +1347,7 @@ async function laParkFood(W) {
       state.speechBubble = laOneFood(t.food);
       await laWait(1600);
       if (!walletSpend(t.price, `${t.food} (park food truck)`, 'la-food')) { state.speechBubble = 'Not enough in my wallet. Maybe later.'; return; }
-      await laTake(laItemModel({ name: t.food, model: t.food, color: 0xd97706 }), new THREE.Vector3(t.x + 1.3 + LA_ORIGIN.x, 2.05, t.z + LA_ORIGIN.z), { served: true });
+      await laTake(await laMeal({ name: t.food, model: t.food, color: 0xd97706 }), new THREE.Vector3(t.x + 1.3 + LA_ORIGIN.x, 2.05, t.z + LA_ORIGIN.z), { served: true });
       const meal = laMealNow(); state.moodTitle = `Finding a bench for his ${meal}`;   // (lunch at twenty past seven in the morning, it was)
       // (round to the bench's open end; down on it with his back along it, then round on it, his legs in under the table)
       const tb = W.parkTables[Math.floor(Math.random() * W.parkTables.length)], T = LA_TABLE.picnic, at = tb.z + tb.out * T.at, front = tb.z + tb.out * 2.1, end = tb.x + T.end + 0.6;
@@ -1393,7 +1393,11 @@ async function laKitchenCoffee(ph) {
       } finally { indoorTrip.pose = null; scene.remove(run); run.geometry.dispose(); run.material.dispose(); }
       await laWait(500); ph.cup = null; await laTake(cup, at);
       await laWalkLocal([laPhAt(ph, { x: ph.spots.kitchen.x - 0.1, z: ph.spots.kitchen.z })], 1.2);   // (a step back from the worktop with it)
-      await laEatIt('coffee', { drink: true, title: 'Having a coffee in his kitchen', lines: ['Hot.', 'Good.', ''] });
+      await laEatIt('coffee', { drink: true, keep: true, title: 'Having a coffee in his kitchen', lines: ['Hot.', 'Good.', ''] });
+      // (the cup back under the spout for the next one: china does not go into his pack)
+      if (carriedObject !== cup || laTrip.abort) return;
+      await laStepNear(at); await new Promise(done => { setCarriedObject(null, 0, { to: at.clone(), placed: done }); setTimeout(done, 4000); }); await keloHandoffSettled();
+      if (cup.parent) ph.cup = cup;
     }
 // A coffee at the cafe: order at the counter, sit at a patio table
 async function laCoffee(W) {
@@ -1417,6 +1421,7 @@ async function laCoffee(W) {
       await laWait(1500);
       // he sits over it for the coffee's time, a sip now and then, watching the street
       await laEatIt('coffee', { seated: true, table: seat, drink: true, title: 'Having a coffee at Café Solana', key: 'la.cafe.coffee', t0, lines: ['A sip… still hot.', 'People-watching.', 'Good coffee.', ''], done: () => { state.hydration = Math.min(100, (state.hydration || 0) + 12); } });
+      await laMugDown(tb, seat.reach);   // (the cafe's cup)
       await seat.up();
       laLeaving(W, 'cafe');
       await laWalkLocal([{ x: C.door.x, z: C.door.z }]);

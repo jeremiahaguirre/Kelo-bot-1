@@ -1,7 +1,7 @@
 // In the page, for scripts/all-jobs.cjs --hands 1 --looks 1: pictures of him under every card he stands still under, after 2, 6 and 15 s of it. Each is two
 // side by side: as the Follow camera has him, and his hands from close by (the first of ten places round him from which they can be seen).
 {
-  const V = () => new THREE.Vector3(), W = 400, H = 300, near = new THREE.PerspectiveCamera(42, W / H, 0.05, 300), ray = new THREE.Raycaster(), AT = window.__lookTimes || [2, 6, 15];
+  const V = () => new THREE.Vector3(), W = window.__lookW || 400, H = W * 0.75, near = new THREE.PerspectiveCamera(42, W / H, 0.05, 300), ray = new THREE.Raycaster(), AT = window.__lookTimes || [2, 6, 15];
   const both = document.createElement('canvas'); both.width = 2 * W; both.height = H; const g = both.getContext('2d'), taken = {}; window.__looks = []; let begun = false, by = [];
   const mine = o => { for (let p = o; p; p = p.parent) if (p === keloGroup || p === carriedObject) return true; return false; };
   const clear = (from, to) => { const d = to.clone().sub(from), l = d.length(); ray.set(from, d.divideScalar(l)); ray.near = 0; ray.far = l - 0.15;

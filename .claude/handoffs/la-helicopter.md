@@ -1,4 +1,42 @@
-# LA helicopter handoff (fix/la-helicopter, from fix/la-penthouse 211eb69c)
+# LA helicopter handoff (now fix/la-helicopter2; fix/la-helicopter was its beginning)
+
+## State after LA helicopter #3 (2026-12-30, fix/la-helicopter2, fix/la-penthouse 7ef0a4d5 joined). NOT live, goes live only on Jeremiah's yes
+Sheet 3: `la-helicopter/sheet-3.jpg` (sheet3.py; made before the window went lower and the cabin got warmer by day). The coordinator saw it and sent it to Jeremiah: "door, frame and night are right". **His own answer to sheets 2 and 3 is not there.**
+- **Door:** the body's own curved side as a broad shell, dark lacquer rim, inset lining with ribs, two gas struts (`strut_i` > `rod_i`, LA_HELI.strut), gold band over its hanging end; it opens 1.15 rad, not 1.42: its outer corner then lies 1 px from the drawing's. Dark frame with a gold line round the way in. No gold round the intake's mouth. Two open corners beside the door (daylight stood in them) closed. Its window goes down to 1.86 m, so he sees horizon and sea from his chair.
+- **Light by night, no light added to the scene** (`laHeliLit`): four low floodlights on the pad (`LA_HELI_FLOODS`, part of `rings`), four small lamps of its own on tailplane and stubs (`LA_HELI_OWN`), reckoned at every corner of the model. The glass clears by night (the sheet calls it electrochromic). By day the cabin's lamp is stronger (`LA_HELI_LAMP`). `laHeliGold` takes a little of a low sun's orange back.
+- **Drawn together** (`LA_HELI_ONE`, `laHeliMerge`): one or two drawings a moving part, every corner with its own colour, shine and glow; the far model one mesh, only ever seen parked. `shade`: an unseen shape that throws the shadow of belly and sills. New shader text needs a new `customProgramCacheKey`, or an open game keeps the old one.
+- **Files** 2.7 instead of 5.5 MB (`tools/blender/la-helicopter/slim.mjs`, run by helikit.py).
+- **Faults found by playing, cured:** in LA the chat answered "I don't have a helicopter yet" (js/skills.js knows only the one at home and answered first; `chatLaHeli`); asked while walking elsewhere he had a coffee instead (`laLifeNow.meant` was overwritten; the errand carries `act` now, js/lalife.js; the same lines are on fix/la-days4).
+
+### Played, asked for in the chat, from the tower's lobby up and back down (wish.js; 0 page errors each)
+downtown 11:00 and studio 17:20 whole; beach 11:00 seen inside the cabin; hills 17:20 through his eyes; hills 21:20 in Follow. All before the parts were drawn together. After it: downtown 16:40 in Follow whole, and beach 21:20 seen inside the cabin until he had landed (the picture run ends before he gets out): 0 page errors, looked at; the city's lights and the wheel show in his window.
+Follow showed the whole machine from behind, hands on the rails, in his chair, gear and lids moving.
+
+### Frame time (cost.sh, software GL at 480 x 270, compare only): with it against without it
+| | street | beach | pad (22 u off) | near | flight |
+|---|---|---|---|---|---|
+| Low | +1.4 % (scatter 6) | +4.4 % (7) | **+12.6 %** | **+10.0 %** | +6.5 % (9) |
+| Medium | +0.5 % | +2.4 % (3) | **+5.9 %** | -1.2 % | +3.0 % |
+| High, measured alone | +2.5 % (8) | -2.0 % | +3.8 % (5) | +1.6 % (4) | +2.8 % (13) |
+Drawings: +2 or 3 from the ground (before +26 and +46), +82 on the pad (before +165). The pad's time did not follow the drawings nor the corners (a quarter fewer): what is left is the number of triangles close by (cost-parts.py: trim, cabin, lacquer, in this order). **So "no slower than the scatter" is NOT met on the pad.**
+
+## NEXT
+1. Jeremiah's answer to sheets 2 and 3 goes before everything.
+2. The pad's time: fewer triangles that nobody sees (wheels 20 sides and three grooves each, chairs' cushions with 3 steps of bevel, letters, hub); then cost.sh again, alone.
+3. A save without the loft, one with it, one made in the air: NOT done on this branch.
+4. The cabin on the list of rooms (BUG-728): its line stands in `.claude/handoffs/la-penthouse/lapenthousevisit.js` (level 5), NOT tried, the visit code is not on this branch.
+5. Join the penthouse's newest, affected tests, READY.
+### Seen, not mine
+- On the way down the lens is walled in for about a second at the drum's door and at the core's door upstairs (told to the coordinator, LA penthouse #6 has it).
+- From the pad to the west, only in pic.py's view `rear`, the sky has a hard upright edge (grey beside blue), by day and by night, with the helicopter hidden too. Not explained; the played pictures toward the west do not show it.
+### Tools, new
+`hot.py <port>`: js/laheli.js and the models as they lie on disk into the open game in a second (not the other files); `wish.js` the whole wish; `cost-parts.py`. pic.py: take one view to throw away first, the first picture after the start has no sun shadows.
+
+### Checks on this state
+tests/la-helicopter.test.js 23 of 23; affected tests against 6592a64d: 175 files passed; both builds; smoke 174 models, 0 page errors, 0 local 4xx.
+
+---
+# Older (LA helicopter #1 and #2)
 
 Brief: `git show origin/main:.claude/plans/la-helicopter.md`. Drawing A-402 on design/map-plan. 
 

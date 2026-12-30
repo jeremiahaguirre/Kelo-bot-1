@@ -120,7 +120,7 @@ function laHeliMat(name, W) {
 // What is drawn together, a moving part in one or two drawings and not a dozen: each corner has its own colour, shine and glow.
 // skin: the lacquers (clear lacquer over carbon: a twill that shows close by, deep sapphire near navy, the sky mirrored in the clear coat; `sapphire` is
 // the lighter tone some facets have). one: metals, plain things, lamps, linings. hide: fine smooth leather, a faint grain in its relief.
-// name: [kind, colour, roughness, metal, its glow's colour, how strong by night, by day (-1: a landing light)]
+// name: [kind, colour, roughness, metal, its glow's colour, how strong by night, by day (-1: a landing light)]; the linings' and leathers' glow is their colour in the light of laHeliLamplit
 const laHeliLamplit = c => new THREE.Color(c).multiply(new THREE.Color(0xffd9a4)).getHex();   // (what the cabin's own lamps light shines a little of itself)
 const LA_HELI_ONE = {
   lacquer: ['skin', 0x1c2a49], sapphire: ['skin', 0x3a5479], steelblue: ['skin', 0x5876a0],
@@ -128,8 +128,8 @@ const LA_HELI_ONE = {
   dark: ['one', 0x0c0e12, 0.62, 0.1], tyre: ['one', 0x18191b, 0.62, 0.1], rubber: ['one', 0x141518, 0.62, 0.1], blade: ['one', 0x343a43, 0.62, 0.1], carbon: ['one', 0x141922, 0.62, 0.1], panel: ['one', 0x20242b, 0.62, 0.1], strap: ['one', 0xd7a02c, 0.62, 0.1],
   landing: ['one', 0xdfe6ee, 0.18, 0, 0xf4f7ff, 1, -1], field: ['one', 0x101c58, 0.35, 0, 0x1b35c8, 0.9, 0.2], headlamp: ['one', 0xd5dde6, 0.35, 0, 0xeaf2ff, 1.5, 0.12], glow: ['one', 0xc4d3ff, 0.35, 0, 0x7f9dff, 2.0, 0.7], flood: ['one', 0xe9e6dc, 0.35, 0, 0xffeccb, 2.2, 0.06],
   navred: ['one', 0xb3261c, 0.35, 0, 0xff2413, 2.0, 0.25], navgreen: ['one', 0x1fae4a, 0.35, 0, 0x19ff5e, 1.6, 0.25], navwhite: ['one', 0xf4f4f4, 0.35, 0, 0xffffff, 1.6, 0.15], warm: ['one', 0xffe0ac, 0.35, 0, 0xffbf6a, 1.7, 1.35], spot: ['one', 0xfff4df, 0.35, 0, 0xffe2b4, 1.5, 0.6],
-  starline: ['one', 0xd9b36c, 0.5, 0.5], ceramic: ['one', 0xf1f0ec, 0.15, 0], lining: ['one', 0xe2cda8, 0.66, 0, laHeliLamplit(0xe8cf9f), 0.5, 0.26], soffit: ['one', 0x2e3d66, 0.85, 0, laHeliLamplit(0x2e3d66), 0.4, 0.5],
-  leather: ['hide', 0xecdcc0, 0.5, 0, laHeliLamplit(0xe6d3b2), 0.6, 0.5], navyleather: ['hide', 0x26345a, 0.45, 0, laHeliLamplit(0x26345a), 0.4, 0.6]
+  starline: ['one', 0xd9b36c, 0.5, 0.5], ceramic: ['one', 0xf1f0ec, 0.15, 0], lining: ['one', 0xe2cda8, 0.66, 0, 0xe8b066, 0.5, 0.26], soffit: ['one', 0x2e3d66, 0.85, 0, 0x2e3442, 0.4, 0.5],
+  leather: ['hide', 0xecdcc0, 0.5, 0, 0xe6b472, 0.6, 0.5], navyleather: ['hide', 0x26345a, 0.45, 0, 0x262c3a, 0.4, 0.6]
 };
 // (these were joined first, and their tone, which everybody has seen, is the one that comes out when the shader makes it linear once more)
 const LA_HELI_DEEP = /^(gold|bronze|steel|rim|dark|tyre|rubber|blade|carbon|panel|strap)$/;

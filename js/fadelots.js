@@ -52,6 +52,11 @@ function fcamLotsMake(R) {
   pairs.sort((a, b) => a[0] - b[0]);
   for (const [s, i, j] of pairs) { const a = top(i), b = top(j); if (a === b) continue; const A = all[a], B = all[b], N = [0, 1, 2, 3, 4, 5].map(k => (k < 3 ? Math.min(A[k], B[k]) : Math.max(A[k], B[k])));
     if (size(N) > FCAM_LOT.long && Math.min(size(A), size(B)) > FCAM_LOT.small) continue; up[b] = a; all[a] = N; }
+  // (and what stands a little clear of what bears it, a screen without its foot over a desk: to the one whose top is nearest under its middle)
+  const tops = new Set(T.map((_, i) => top(i)));
+  for (const i of tops) { const b = all[i]; if (size(b) > 1.8 || b[1] < b0[0] + 0.25) continue; const x = (b[0] + b[3]) / 2, z = (b[2] + b[5]) / 2; let best = -1, least = 0.3;
+    for (const j of tops) { const q = all[j]; if (j === i || x < q[0] || x > q[3] || z < q[2] || z > q[5] || size(q) < size(b)) continue; const d = b[1] < q[4] && b[4] > q[1] ? 0 : Math.abs(b[1] - q[4]); if (d < least) { least = d; best = j; } }
+    if (best >= 0 && top(best) !== i) { const k = top(best); all[k] = [0, 1, 2, 3, 4, 5].map(n => (n < 3 ? Math.min(all[k][n], b[n]) : Math.max(all[k][n], b[n]))); up[i] = k; } }
   const by = new Map(); T.forEach((p, i) => { const k = top(i); if (!by.has(k)) by.set(k, { R, parts: [], whole: [], b: all[k], k: 0, hold: 0, open: 0, on: null, ref: null }); const l = by.get(k); if (p.a < 0) l.whole.push(p.mesh); else l.parts.push(p); });
   bars.forEach((p, i) => by.set('bar' + i, { R, parts: [p], whole: [], b: Array.from(p.b), k: 0, hold: 0, open: 0, on: null, ref: null }));
   R.lots = [...by.values()].filter(l => l.parts.length || l.whole.length > 1); for (const l of R.lots) { l.ref = { lot: l, parent: null, userData: {}, isLot: true }; for (const o of l.whole) fcamLotOf.set(o, l); }
@@ -98,6 +103,18 @@ function fcamLotHit(c, o, d, near, far) {
 }
 // Does a ray pass triangle t of that joined mesh now? (u: its userData; lotOut: the ranges of the lots that are faded)
 function fcamLotGone(u, t) { if (fcamLotSkip.all) return Boolean(u.lotTri && u.lotTri[t]); if (u.lotOut) for (const r of u.lotOut) if (t >= r.a / 3 && t < r.e / 3) return r.lot.open > performance.now() || (fcamLotSkip.on && r.lot.k > 0.5); return false; }
+// A loaded model is many meshes in one group (the film camera at the casting: its body had faded, its lens hung there): the highest group it hangs in that is no bigger
+// than a thing. Looked for once; null: it is alone
+const FCAM_THING = { long: 3.5, high: 4, many: 60 }, fcamThings = new WeakMap(), fcamThingBox = new THREE.Box3();
+function fcamThingOf(o) {
+  const was = fcamThings.get(o); if (was !== undefined) return was; let best = null;
+  for (let p = o.parent; p && p !== scene && p.parent && p.parent !== scene; p = p.parent) {
+    let n = 0, bad = false; p.traverse(q => { if (q.isMesh) { n++; if (q.isSkinnedMesh || q.userData.lotAt) bad = true; } }); if (bad || n > FCAM_THING.many) break;
+    const b = fcamThingBox.setFromObject(p); if (b.max.x - b.min.x > FCAM_THING.long || b.max.z - b.min.z > FCAM_THING.long || b.max.y - b.min.y > FCAM_THING.high) break;
+    if (n > 1) best = p;
+  }
+  fcamThings.set(o, best); return best;
+}
 // What stands on it but was set there later (a till, a book's model, somebody on the bench)
 function fcamLotStands(l) {
   const c = fcamLotAt.list.find(q => q.lot === l); if (!c) return [];

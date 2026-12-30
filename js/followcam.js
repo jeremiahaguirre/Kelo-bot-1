@@ -1413,7 +1413,7 @@ function fcamHisLook(now) {
   const a = keloGroup.rotation.y, was = H.tops.size;
   for (const c of typeof fcamLotAt !== 'undefined' && fcamLotAt.list.length ? fcamNear.concat(fcamLotAt.list) : fcamNear) {
     if (!c.solid || !c.o || fcamIsHis(c.o) || fcamGap(c.box, k.x, null, k.z) > FCAM_HIS_REACH) continue;
-    if (work && !fcamNotHis(c.o) && !fcamPost(c.box) && fcamAtHim(c, k, a)) { const top = fcamVehicleOf(c.o) || fcamMachineOf(c.o); if (top || !fcamShell(c.box)) H.tops.add(top || c.o); }
+    if (work && !fcamNotHis(c.o) && !fcamPost(c.box) && fcamAtHim(c, k, a)) { const top = fcamVehicleOf(c.o) || fcamMachineOf(c.o); if (top || c.lot || !fcamShell(c.box)) H.tops.add(top || c.o); }
     else if (sits && fcamUnderHim(c, k, a)) H.tops.add(fcamVehicleOf(c.o) || c.o);
   }
   // (one that had begun to fade as he walked up to it comes back at once)
@@ -1492,7 +1492,9 @@ function fcamFadeThing(o) {
   if (o.parent && o.parent.userData.fadeWhole) return fcamFadeAll([o.parent]);   // (a door with its knobs: the farmhouse's leaf faded and they hung in the air)
   if (typeof farmWeldOwns === 'function' && farmWeldOwns(o)) return [];   // (the farm's welding table never fades: what lies on it or hangs by it stays too, js/farmweld.js)
   const bay = typeof weldFadeThing === 'function' ? weldFadeThing(o) : null;
-  return bay || fcamFadeMachine(o);
+  if (bay) return bay; const m = fcamFadeMachine(o); if (m) return m;
+  const t = typeof fcamThingOf === 'function' && !(o.userData && o.userData.mlLook) ? fcamThingOf(o) : null, all = t ? fcamFadeAll([t]) : null;
+  return all && all.length > 1 && all.includes(o) ? all : null;
 }
 // A machine of the Workshop too (BUG-352): the shell of the inspection machine right behind him faded, and its table, frame and camera stood there solid,
 // as if the view went through the inside of it
@@ -1612,7 +1614,7 @@ function fcamShell(b) { const x = b[3] - b[0], z = b[5] - b[2], long = Math.max(
 function fcamCloseBy(P, at, out) {
   let fx = at.x - P.x, fy = at.y - P.y, fz = at.z - P.z; const L = Math.hypot(fx, fy, fz), h = Math.hypot(fx, fz);
   if (h < 1e-3) return;
-  const R = FCAM_CLOSE, near = fcamNear.concat(fcamHeld).filter(c => c.box[0] < P.x + R && c.box[3] > P.x - R && c.box[1] < P.y + R && c.box[4] > P.y - R && c.box[2] < P.z + R && c.box[5] > P.z - R && !fcamShell(c.box));
+  const R = FCAM_CLOSE, near = fcamNear.concat(fcamHeld).filter(c => c.box[0] < P.x + R && c.box[3] > P.x - R && c.box[1] < P.y + R && c.box[4] > P.y - R && c.box[2] < P.z + R && c.box[5] > P.z - R && (c.lot || !fcamShell(c.box)));
   if (!near.length) return;
   const rx = -fz / h, rz = fx / h; fx /= L; fy /= L; fz /= L;
   const ux = -rz * fy, uy = rz * fx - rx * fz, uz = rx * fy, th = Math.tan(camera.fov * Math.PI / 360), tw = th * camera.aspect * 1.1, D = fcamCloseD;

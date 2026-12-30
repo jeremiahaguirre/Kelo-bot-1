@@ -37,3 +37,7 @@ test('a slanting leg, its box as big as a wall, is a thing of its own; the wall 
   const { R, scene } = world(), wood = new THREE.MeshStandardMaterial({ color: 0x777777 }), g = new THREE.Group(); scene.add(g); const put = (w, h, d, x, y, rz) => { const o = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), wood); o.position.set(x, y, 0); o.rotation.z = rz; g.add(o); };
   put(0.5, 14, 0.5, 0, 6, 0.6); put(9, 6, 0.3, 0, 3, 0); scene.updateMatrixWorld(true); R.merge(g); const L = R.look({ x: 0, y: 2, z: 3 }, 1000).filter(c => c.lot.R.root === g); assert.equal(L.length, 1); assert.ok(L[0].box[3] - L[0].box[0] > 7);
 });
+test('a screen a hand clear of the desk goes with the desk', () => {
+  const { R, scene } = world(), a = new THREE.MeshStandardMaterial({ color: 0x777777 }), b = new THREE.MeshStandardMaterial({ color: 0x3399ff }), g = new THREE.Group(); scene.add(g); const put = (m, w, h, d, x, y) => { const o = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), m); o.position.set(x, y, 0); g.add(o); };
+  for (const x of [0, 6]) { put(a, 2.6, 0.1, 1.1, x, 1.05); put(a, 0.1, 1, 1, x - 1.2, 0.5); put(a, 0.1, 1, 1, x + 1.2, 0.5); put(b, 0.9, 0.6, 0.03, x, 1.55); } scene.updateMatrixWorld(true); R.merge(g); const L = R.look({ x: 3, y: 2, z: 3 }, 1000).filter(c => c.lot.R.root === g); assert.equal(L.map(c => c.lot.parts.length).join(), '4,4');
+});

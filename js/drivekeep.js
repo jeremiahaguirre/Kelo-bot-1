@@ -154,6 +154,8 @@ function driveNoneKey(v, to) { return [v.id, Math.round(v.x), Math.round(v.z), M
 function driveNoneYet(v, to) { return Boolean(driveNone && driveGameMs() - driveNone.at < KEEP_NONE_MS && driveNone.key === driveNoneKey(v, to)); }
 
 // K: { there(): arrived; go(): on to the place from where it stands, false if it has no way there; once: it has tried its own ways already; had: there was a way on this drive; began: Date.now() at its start; move: his own machines may be moved }
+const driveShiftNow = () => { const Q = drvState.keepShift; return Boolean(Q && !Q.told && Q.ride === state.riding); };   // (his own machine is to be driven off: this stretch ends here)
+const driveRoomFor = v => (vehicleMeshes[v.id] && typeof drvSize === 'function' ? drvSize(v, vehicleMeshes[v.id]).half : 1.6) + 1;
 async function driveKeepOn(v, to, K) {
       const was = state.walkBlocked, title = state.moodTitle, card = `Waiting for a clear way with the ${driveKeepName(v)}`.slice(0, 80);
       const cardOff = () => { if (state.moodTitle === card) state.moodTitle = title; };
@@ -166,6 +168,8 @@ async function driveKeepOn(v, to, K) {
         if (v.broken || (b && b.at >= K.began && b.why === 'out-of-fuel')) return;
         driveStandStill();
         drvState.blockedFor = null;
+        const Q = drvState.keepShift;
+        if (Q && !Q.told && Q.ride === v.id && K.move) { Q.told = true; driveKeepMove = { v: Q.o, way: [{ x: state.botPos.x, z: state.botPos.z }, ...Q.way], room: driveRoomFor(v) }; return; }
         const look = await driveWayNow(v, to);
         if (state.riding !== v.id) return;
         if (look !== null) {
@@ -213,7 +217,7 @@ async function driveKeepOn(v, to, K) {
         if (K.move && waited > KEEP_OWN_MS) {
           bare = await driveWayNow(v, to, true);
           const o = bare && await driveShutBy(v, bare.way, to);
-          if (o) { drvNote('keep-move', { v: o.name }); driveKeepMove = { v: o, way: [{ x: state.botPos.x, z: state.botPos.z }, ...bare.way], room: (vehicleMeshes[v.id] && typeof drvSize === 'function' ? drvSize(v, vehicleMeshes[v.id]).half : 1.6) + 1 }; return; }
+          if (o) { drvNote('keep-move', { v: o.name }); driveKeepMove = { v: o, way: [{ x: state.botPos.x, z: state.botPos.z }, ...bare.way], room: driveRoomFor(v) }; return; }
         }
         // (looked at again when something has moved, or every 10 s)
         for (;;) {
@@ -270,6 +274,9 @@ async function driveLongWay(v, to, left, was) {
       const bare = await driveWayNow(v, to, true);
       if (!bare || bare.len > left - KEEP_LONG.more || left < bare.len * KEEP_LONG.times) return false;   // (as long with nothing standing there: not that)
       if (typeof manState !== 'undefined' && manState.traj && !manState.traj.exact) { manState.traj = null; manState.tried = ''; }   // (it had begun to turn round for the long way)
+      // (his own machine is what stands there: he drives it off now, no waiting for it to go by itself nor a drive round the valley; driveKeepOn asks for it)
+      const own = bare.way && vehicleMeshes[v.id] ? await driveShutBy(v, bare.way, to) : null;
+      if (own && !S.keepShift) { S.keepShift = { ride: v.id, o: own, way: bare.way, x: to.x, z: to.z }; drvNote('keep-long-own', { v: own.name, left: Math.round(left), bare: Math.round(bare.len) }); return true; }
       drvNote('keep-long', { left: Math.round(left), was: Number.isFinite(was) ? Math.round(was) : undefined, bare: Math.round(bare.len) });
       state.speechBubble = 'Something is in the way, and it\'s a long way round. I\'ll give it a moment.';
       while (state.riding === v.id && vehFramesRunning() && driveGameMs() - t0 < KEEP_LONG.ms) {

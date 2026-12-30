@@ -722,7 +722,7 @@ function* laBuildMotors(W) {
       laCyl(g, 0.18, 0.22, 9.5, M.steel, 3.2, 4.75, 3.2, 8); laBox(g, 6.2, 2.2, 0.5, blue, 4.7, 8.8, 3.2); [[-1, Math.PI], [1, 0]].forEach(([s, ry]) => sign(g, 'PACIFIC MOTORS', 5.8 / U, 1.8 / U, 4.7 / U, 8.8, (3.2 + s * 0.28) / U, ry, 1.8));
       yield;
       // the vehicles: four in the showroom, one on the forecourt, those in the workshop, the bike and the scooter on their stand
-      const car = ([x, z, r, colour, pickup], y, name) => { const c = laCarModel(colour, { pickup }); c.position.set(x * U, y, z * U); c.rotation.y = r; if (name) c.name = name; g.add(c); return c; };
+      const indoors = [], car = ([x, z, r, colour, pickup], y, name) => { const c = laCarModel(colour, { pickup }); c.position.set(x * U, y, z * U); c.rotation.y = r; if (name) { c.name = name; indoors.push(c); } g.add(c); return c; };
       P.show.forEach((s, i) => car(s, F + 0.03 * U, 'la-motors-show-' + (i + 1))); P.display.forEach(s => car(s, A + 0.03));
       yield;
       [[0, 0x6b7280], [2, 0x7f1d1d], [3, 0xb3b8bc], [4, 0x27496d]].forEach(([k, colour]) => car([P.mids[k], P.bayZ, Math.PI / 2, colour], k < 4 ? F + (P.raised[k] + 0.15) * U - (LA_CAR_SPECS.sedan.cl + 0.08) : F + 0.18 * U, 'la-motors-bay-' + (k + 1)));
@@ -786,11 +786,13 @@ function* laBuildMotors(W) {
       yield;
       // palms: the forecourt's own and before the showroom's glass, as C-101 has them
       W.palmExtra = (W.palmExtra || []).concat([[1.4, 6.4], [1.4, 12.4], [7.6, 1.0], [15.4, 0.75], [23.4, 0.75]].map(([x, z]) => ({ x: Fr.x0 + x * U, z: Fr.z0 + z * U })));
+      // (each lamp's light on the ground: js/lacity.js draws them all together)
+      P.lamps.forEach(([x, z]) => (W.poolSpots = W.poolSpots || []).push({ x: Fr.x0 + x * U, y: A + 0.03, z: Fr.z0 + z * U, size: 26, k: 0.8 })); [80.5, 85.5].forEach(z => W.poolSpots.push({ x: Fr.x0 + 60.75 * U, y: A + 0.08, z: Fr.z0 + z * U, size: 12, k: 0.8 }));
       laMergeStatic(g);
       W.group.add(g);
       W.roofs = W.roofs || [];
       W.roofs.push({ roof, group: g }, { roof: wroof, group: g, tag: 'workshop' });
-      W.motors = { g, plain, roof, wroof, roofPlain, F, A, x: Fr.x0 + P.W * U / 2, z: Fr.z0 + P.D * U / 2, rest: 0, slide: 0, floors: [tile, shop, pink] };
+      W.motors = { g, plain, roof, wroof, roofPlain, F, A, x: Fr.x0 + P.W * U / 2, z: Fr.z0 + P.D * U / 2, rest: 0, slide: 0, floors: [tile, shop, pink], indoors };
       LA_MOTORS_FILES.forEach(f => laLoadStudioGlb(f)); W.ticks.push((t, dt) => laMotorsTick(W, dt));
       yield;
       // (js/roomsight.js: glass before and at the park side, solid to the workshop and the offices, whose corridor is open)
@@ -903,6 +905,9 @@ function laMotorsTick(W, dt) {
         F.b.min.set(LA_ORIGIN.x + D.g.position.x, 0, LA_ORIGIN.z + D.g.position.z); F.b.max.set(F.b.min.x + P.W * LA_U, 14, F.b.min.z + P.D * LA_U);
         if (D.now || lot > LA_MOTORS_SEEN.swap || !F.f.setFromProjectionMatrix(F.m.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse)).intersectsBox(F.b)) { if (!D.building) laMotorsBuilding(W); else laMotorsSite(W); }
       }
+      // the cars indoors stand in the lamps' light too; after dark, to eyes used to it, those give less than by day
+      if (D.building && D.indoors.length) D.indoors = D.indoors.filter(c => { if (!c.userData.blenderModel) return true; const own = new Set(); c.traverse(o => { if (o.isMesh && o.material.isMeshStandardMaterial && !Object.values(laCarMats()).includes(o.material)) own.add(o.material); }); own.forEach(m => laMotorsLamps(W, m)); return false; });
+      if (D.lampU && typeof SKY_STATE !== 'undefined' && Number.isFinite(SKY_STATE.night)) D.lampU.kMoLit.value = LA_MOTORS_LAMPS.k * (1 - 0.45 * SKY_STATE.night);
       if (D.parts) {
         const bx = c.x - LA_ORIGIN.x - D.g.position.x, bz = c.z - LA_ORIGIN.z - D.g.position.z, off = Math.hypot(Math.max(P.west * LA_U - bx, 0, bx - P.east * LA_U), Math.max(P.front * LA_U - bz, 0, bz - P.rear * LA_U), Math.max(0, c.y - 9));
         for (const [n, far] of [['Rooms', LA_MOTORS_SEEN.rooms], ['Work', LA_MOTORS_SEEN.work], ['Parts', LA_MOTORS_SEEN.parts]]) { const o = D.parts[n], on = off < far; if (o && o.visible !== on) { o.visible = on; o.userData.solidKept = !on; } }

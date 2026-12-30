@@ -38,7 +38,7 @@ describe('a tool wheeled aside from a road', () => {
     assert.deepEqual(r.went, [[-48, -27.4]]);
   });
   it('nowhere about: home with it, not left at the end', async () => {
-    const r = await aside([[-54, -29.6, 16, 0.4], [-54, -34.4, 16, 0.4], [-38, -32, 0.4, 2.8], [-70, -32, 0.4, 2.8]], { barrow: null });
+    const r = await aside([[-54, -29.6, 16, 0.4], [-54, -34.4, 16, 0.4], [-43.4, -32, 0.4, 2.8], [-70, -32, 0.4, 2.8]], { barrow: null });
     assert.ok(r.home, JSON.stringify(r));
   });
 });

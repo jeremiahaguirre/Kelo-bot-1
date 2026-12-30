@@ -109,11 +109,16 @@ def borrow(small, big):
         n = len(V)
     B = BVHTree.FromPolygons(V, F)
     for o in small:
-        me = o.data; L = (me.uv_layers.get('UVLight') or me.uv_layers.new(name='UVLight', do_init=False)).data; got = []
-        for v in me.vertices:
-            p, _, i, _ = B.find_nearest(v.co); a, b, c = (V[j] for j in F[i]); e0, e1, e2 = b - a, c - a, p - a; d00, d01, d11, d20, d21 = e0.dot(e0), e0.dot(e1), e1.dot(e1), e2.dot(e0), e2.dot(e1); q = d00 * d11 - d01 * d01
-            y, z = ((d11 * d20 - d01 * d21) / q, (d00 * d21 - d01 * d20) / q) if q > 1e-14 else (0, 0); y, z = min(.96, max(.02, y)), min(.96, max(.02, z)); got.append(U[i][0] * (1 - y - z) + U[i][1] * y + U[i][2] * z)
-        for l in me.loops: L[l.index].uv = got[l.vertex_index]
+        me = o.data; L = (me.uv_layers.get('UVLight') or me.uv_layers.new(name='UVLight', do_init=False)).data
+        for f in me.polygons:   # (one point for a whole face: corner by corner it stretched over the picture and was painted over everything)
+            p, _, i, _ = B.find_nearest(f.center + f.normal * .004); a, b, c = (V[j] for j in F[i]); e0, e1, e2 = b - a, c - a, p - a; d00, d01, d11, d20, d21 = e0.dot(e0), e0.dot(e1), e1.dot(e1), e2.dot(e0), e2.dot(e1); q = d00 * d11 - d01 * d01
+            y, z = ((d11 * d20 - d01 * d21) / q, (d00 * d21 - d01 * d20) / q) if q > 1e-14 else (0, 0); y, z = min(.96, max(.02, y)), min(.96, max(.02, z)); t = U[i][0] * (1 - y - z) + U[i][1] * y + U[i][2] * z
+            for l in f.loop_indices: L[l].uv = t
+def sound(o, size, fine):
+    """Stops the bake if a face takes more of the light picture than it can (it would paint over others)."""
+    me = o.data; n = len(me.loops); uv = np.empty(n * 2, 'f'); me.uv_layers['UVLight'].data.foreach_get('uv', uv); uv = uv.reshape(-1, 2); vi = np.empty(n, 'i'); me.loops.foreach_get('vertex_index', vi); co = np.empty(len(me.vertices) * 3, 'f'); me.vertices.foreach_get('co', co); co = co.reshape(-1, 3)[vi]
+    st = np.empty(len(me.polygons), 'i'); me.polygons.foreach_get('loop_start', st); d = lambda a: np.linalg.norm(np.maximum.reduceat(a, st) - np.minimum.reduceat(a, st), axis=1); bad = d(uv) * size > d(co) / fine * 1.6 + 40
+    if bad.any(): i = int(np.argmax(bad)); raise SystemExit(f'{bad.sum()} faces too large in the light picture, first {o.material_slots[me.polygons[i].material_index].name}')
 def used(objs):
     a = 0
     for o in objs:

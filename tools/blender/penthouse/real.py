@@ -39,7 +39,7 @@ def grid(P, k, closed_u=False, uv=True, thick=0):
         for j in range(m - 1): a, b = i * m + j, ((i + 1) % n) * m + j; F.append((a, b, b + 1, a + 1))
     me = bpy.data.meshes.new('g'); me.from_pydata(V, [], F); me.update(); o = _new(me, k)
     if uv:
-        A = np.array(V).reshape(n, m, 3); du = np.zeros((n + 1, m)); B = np.concatenate([A, A[:1]]); du[1:] = np.linalg.norm(np.diff(B, axis=0), axis=2).mean(1)[:, None].cumsum(0); dv = np.zeros((n + 1, m)); dv[:, 1:] = np.linalg.norm(np.diff(B, axis=1), axis=2).mean(0)[None].cumsum(1); L = me.uv_layers.new(name='UVMap').data; q = 0; ox = random.Random(len(kb._parts.get(S(), []))).uniform(0, 5)
+        A = np.array(V).reshape(n, m, 3); du = np.zeros((n + 1, m)); B = np.concatenate([A, A[:1]]); du[1:] = np.linalg.norm(np.diff(B, axis=0), axis=2).mean(1)[:, None].cumsum(0); dv = np.zeros((n + 1, m)); dv[:, 1:] = np.linalg.norm(np.diff(B, axis=1), axis=2).mean(0)[None].cumsum(1); long_ = min(1, 24 / max(du.max(), dv.max(), 1e-6)); du, dv = du * long_, dv * long_; L = me.uv_layers.new(name='UVMap').data; q = 0; ox = random.Random(len(kb._parts.get(S(), []))).uniform(0, 5)
         for i in range(U):
             for j in range(m - 1):
                 for a, b in ((i, j), (i + 1, j), (i + 1, j + 1), (i, j + 1)): L[q].uv = (du[a][b] + ox, dv[a][b]); q += 1

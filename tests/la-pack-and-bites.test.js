@@ -22,3 +22,9 @@ test('what he bought is put into his pack at the door, never shrunk away in his 
   assert.match(read('js/lashops.js'), /setCarriedObject\(null, 0, \{ pack: true \}\); await keloHandoffSettled\(\); \}   \/\/ \(into the pack/);
   for (const f of ['held-page.js', 'hands-page.js', 'grip-page.js']) assert.doesNotMatch(read('scripts/' + f), /\(0, eval\)/, f);
 });
+test('what he puts away that was neither in his hands nor lying there comes out of his pack the same way back', () => {
+  const h = read('js/kelo-handoff.js'), f = h.slice(h.indexOf('function keloHandoffOutFrame'), h.indexOf('// Where the thing is on that way at k'));
+  assert.match(f, /keloHandoffPackAt\(O, e, O\.at\)/); assert.match(f, /obj\.scale\.copy\(O\.s0\); H\.out = null/, 'at its own size at the end');
+  assert.match(h, /return Boolean\(H\.up \|\| H\.down \|\| H\.pack \|\| H\.out\);/, 'he stands still for it');
+  assert.match(read('js/storehouse.js'), /inHand: true, fromPack: true/);
+});

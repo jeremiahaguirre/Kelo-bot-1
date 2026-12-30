@@ -1212,7 +1212,7 @@ async function putAwayItems() {
           ...returns.map(c => ({ name: c.name, slot: c.slot, copy: c })),
           ...items.map(name => { const slot = storeLowestFreeSlot(used); used.add(slot); return { name, slot, copy: null }; })
         ].sort((p, q) => pair ? (jobSameName(q.name, pair[0]) ? 1 : 0) - (jobSameName(p.name, pair[0]) ? 1 : 0) : p.slot - q.slot).map(p => ({ ...p, at: storehouseSlotFor(p.slot), done: false }));
-        if (typeof setCarriedObject === 'function' && placed.length && !(typeof jobToolInHand === 'function' && jobToolInHand() === placed[0].name)) setCarriedObject(buildItemModel3D(placed[0].name, { label: false }), 0, { inHand: true }); // (already his, in his arms: no reach to the ground)
+        if (typeof setCarriedObject === 'function' && placed.length && !(typeof jobToolInHand === 'function' && jobToolInHand() === placed[0].name)) setCarriedObject(buildItemModel3D(placed[0].name, { label: false }), 0, { inHand: true, fromPack: true }); // (already his, out of the pack on his back: no reach to the ground)
         state.currentLocKey = 'custom';
         state.customPlaceName = 'his Storehouse';
         state.microPose = 'normal';

@@ -13,9 +13,9 @@
     if (o && !cur) cur = { o, q: { name: String(o.userData.itemName || o.name || 'a prop').slice(0, 40), card: String(state.moodTitle || '-').slice(0, 50), s: 0, still: [], walk: [], took: 0, shots: {} } };
     if (!cur) return; const q = cur.q; q.s += dt; keloGroup.updateMatrixWorld(true); for (const [h, out] of [[keloLeftHand, L], [keloRightHand, R]]) h.localToWorld(out.set(0, -KELO_PALM, 0));
     const p = keloGroup.getWorldPosition(V()), moved = p.distanceTo(was) > 0.02 * dt / 0.1; was.copy(p); const u = cur.o.userData, single = Boolean(u.inFist || u.hangAt || u.fist || softInOneHand(cur.o));
-    const phase = H.pack && H.pack.obj === cur.o ? 'pack' : st === cur.o ? 'shrinks' : H.down && H.down.obj === cur.o ? 'down' : H.up && H.up.obj === cur.o ? 'up' : moved ? 'walk' : 'still', k = q.shots;
+    const phase = H.out && H.out.obj === cur.o ? 'out' : H.pack && H.pack.obj === cur.o ? 'pack' : st === cur.o ? 'shrinks' : H.down && H.down.obj === cur.o ? 'down' : H.up && H.up.obj === cur.o ? 'up' : moved ? 'walk' : 'still', k = q.shots;
     q.last = phase; q.since = q.phase === phase ? q.since + dt : 0; q.phase = phase;
-    if (phase === 'shrinks' || phase === 'pack' || phase === 'down') { if (!k[phase]) { k[phase] = 1; q.out = q.since; shoot(q, phase); } else if (k[phase] < 4 && phase === 'pack' && q.since > k[phase] * 0.45) { k[phase]++; shoot(q, phase); } }
+    if (phase === 'shrinks' || phase === 'pack' || phase === 'down' || phase === 'out') { if (!k[phase]) { k[phase] = 1; q.out = q.since; shoot(q, phase); } else if (k[phase] < 4 && (phase === 'pack' || phase === 'out') && q.since > k[phase] * 0.45) { k[phase]++; shoot(q, phase); } }
     if (phase !== 'still' && phase !== 'walk') return; const d = dist(cur.o), off = single ? Math.min(d[0], d[1]) : Math.max(d[0], d[1]); (q[phase]).push([+d[0].toFixed(0), +d[1].toFixed(0)]); q.single = single; q.size = box.getSize(V()).toArray().map(v => +(v / 1.6).toFixed(2));
     if (q.since > 1 && !k[phase]) { k[phase] = 1; shoot(q, `${phase} l ${d[0].toFixed(0)} r ${d[1].toFixed(0)} cm`); }
     q.bad = off > 10 ? (q.bad || 0) + dt : 0; if (off > 10) q.badS = (q.badS || 0) + dt; if (q.bad > 0.5 && !(k.bad > 1) && q.since > 0.4 && !(q.badAt && C.now - q.badAt < 4000)) { k.bad = (k.bad || 0) + 1; q.badAt = C.now; shoot(q, `OFF ${phase} l ${d[0].toFixed(0)} r ${d[1].toFixed(0)} cm`); }

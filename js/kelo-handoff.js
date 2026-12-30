@@ -26,7 +26,7 @@
 const KELO_HANDOFF = {
   reach: 0.7,   // (how far out in front of him, units, his hands take a thing: his arm's length)
   contactUp: 0.4, contactUpHeavy: 0.5, contactDown: 0.47, contactUpLow: 0.7, contactDownLow: 0.78, high: 0.55, ghostFar: 14, ghostNear: 8, ghostMs: 180000, ghostMax: 6, settleMs: 2500 };
-const keloHand = { up: null, down: null, pack: null, after: null, ghosts: [], stows: [], waiters: [], placeholder: null, release: null };
+const keloHand = { up: null, down: null, pack: null, out: null, after: null, ghosts: [], stows: [], waiters: [], placeholder: null, release: null };
 const _hoV = new THREE.Vector3(), _hoW = new THREE.Vector3(), _hoBox = new THREE.Box3(), _hoQ = new THREE.Quaternion();
 const _hoMid = new THREE.Vector3(), _hoL = new THREE.Vector3(), _hoR = new THREE.Vector3(), _hoReach = { l: null, r: null, w: 0 };
 
@@ -49,11 +49,11 @@ function keloHandoffTripPose() { return typeof indoorTrip !== 'undefined' && ind
 // grip (he never walks off with it still on its way from the shelf), and while he sets something down
 function keloHandoffBusy() {
       const H = keloHand;
-      return Boolean(H.up || H.down || H.pack);
+      return Boolean(H.up || H.down || H.pack || H.out);
     }
 // Resolves once nothing is being picked up or put down (or after a couple of seconds)
 function keloHandoffSettled() {
-      if (!keloHand.up && !keloHand.down && !keloHand.pack) return Promise.resolve();
+      if (!keloHand.up && !keloHand.down && !keloHand.pack && !keloHand.out) return Promise.resolve();
       return new Promise(res => {
         keloHand.waiters.push(res);
         setTimeout(res, KELO_HANDOFF.settleMs);
@@ -127,6 +127,7 @@ function keloHandoffSwap(old, obj, opts) {
         else keloHandoffDown(old, opts);
       }
       if (!obj) return false;
+      if (opts.fromPack && !inHand && lets && !(typeof keloLongKind === 'function' && keloLongKind(obj))) { H.out = { obj, t: 0 }; return false; }
       if (opts.inHand || inHand || !can) return false;
       keloHandoffUp(obj, opts);
       return true;
@@ -240,6 +241,23 @@ function keloHandoffPack(obj) {
       keloHand.pack = { obj, t: 0, p0: mid, off: obj.position.clone().sub(mid), s0: obj.scale.clone(), fit: Math.min(1, KELO_PACK.fits / Math.max(size.x, size.y, size.z, 0.01)), grip: palm.sub(mid), at: new THREE.Vector3() };
       return true;
     }
+// Out of it again the same way back (setCarriedObject opts.fromPack): what he had with him unseen and now takes to its shelf, a find he dug up, the rest of a
+// loaf. It was in his hands from one frame to the next. (keloHoldInHands has just put it where it is carried: that is where the way ends)
+function keloHandoffOutFrame(O, dt) {
+      const H = keloHand, obj = O.obj;
+      if (obj.parent !== keloGroup || carriedObject !== obj) { if (O.s0 && obj.parent === keloGroup) obj.scale.copy(O.s0); H.out = null; return; }
+      if (!O.s0) {
+        const size = typeof keloCarrySize === 'function' ? keloCarrySize(obj) : new THREE.Vector3(0.3, 0.3, 0.3); _hoBox.setFromObject(obj); const mid = _hoBox.isEmpty() ? obj.getWorldPosition(new THREE.Vector3()) : _hoBox.getCenter(new THREE.Vector3());
+        keloGroup.updateMatrixWorld(true); keloGroup.worldToLocal(mid);
+        O.s0 = obj.scale.clone(); O.off = obj.position.clone().sub(mid); O.fit = Math.min(1, KELO_PACK.fits / Math.max(size.x, size.y, size.z, 0.01)); O.grip = keloPalmLocal(keloRightHand, new THREE.Vector3()).sub(mid); O.p0 = mid; O.at = new THREE.Vector3(); O.hand = new THREE.Vector3();
+      }
+      O.t += dt; const k = Math.max(0, Math.min(1, (O.t - KELO_PACK.back) / KELO_PACK.s)), e = 1 - k * k * (3 - 2 * k), f = 1 - (1 - O.fit) * smoothstep((e - 0.12) / 0.5), near = Math.min(1, 0.1 / Math.max(0.1, O.grip.length()));
+      O.p0.copy(obj.position).sub(O.off); keloHandoffPackAt(O, e, O.at); obj.visible = O.t >= KELO_PACK.back;   // (first his empty hand goes back over his shoulder)
+      obj.scale.copy(O.s0).multiplyScalar(f); obj.position.copy(O.off).multiplyScalar(f).add(O.at);
+      _hoR.copy(O.grip).multiplyScalar(near + (1 - smoothstep(e / 0.3)) * (1 - near)).add(O.at); keloGroup.localToWorld(O.hand.copy(_hoR));
+      _hoReach.l = null; _hoReach.r = O.hand; _hoReach.w = smoothstep(O.t / KELO_PACK.back);
+      if (k >= 1) { obj.scale.copy(O.s0); H.out = null; H.after = keloHandoffWide(obj) ? { obj, t: 0 } : null; }
+    }
 // Where the thing is on that way at k (0 to 1), its middle, in his own frame
 function keloHandoffPackAt(P, k, out) {
       const W = KELO_PACK.way, T = KELO_PACK.at; let i = 0; while (i < 3 && k > T[i + 1]) i++;
@@ -330,6 +348,7 @@ function keloHandoffFrame(dt) {
       if (H.seatW > 0 && !H.up && !H.down && !H.release && Y && Y.parent === keloGroup && keloHandoffWide(Y)) { const w = _hoReach.w; keloHandoffSides(Y, 0.1, 1); _hoReach.w = Math.max(w, smoothstep(H.seatW)); }
       keloHandoffKeep(Y, dt);
       if (H.pack && !H.up && !H.down) keloHandoffPackFrame(H.pack, dt); else if (H.pack) { if (!H.pack.gone) keloHandoffDispose(H.pack.obj); H.pack = null; }
+      if (H.out && !H.up && !H.down) keloHandoffOutFrame(H.out, dt); else if (H.out) { if (H.out.s0) H.out.obj.scale.copy(H.out.s0); H.out = null; }
       if (H.down) keloHandoffDownFrame(H.down, dt);
       if (H.release && !H.up && (!H.down || H.down.rest)) {
         // (his hands leave it where it was set)
@@ -362,7 +381,7 @@ function keloHandoffFrame(dt) {
         const on = Boolean(free && c && c.A.grp === 'seat' && c.phase !== 'loop' && !keloClip.riding && o && o.parent === keloGroup && keloHandoffWide(o));
         H.seat = free && o && o.parent === keloGroup ? Math.max(0, Math.min(1, (H.seat || 0) + (on ? dt / 0.15 : -dt / 0.35))) : 0;
         if (H.seat > 0) { keloHandoffSides(o, 0.1, 1); _hoReach.w = smoothstep(H.seat); } }
-      if (!H.up && !H.down && !H.pack && H.waiters.length) { const w = H.waiters; H.waiters = []; w.forEach(f => f()); }
+      if (!H.up && !H.down && !H.pack && !H.out && H.waiters.length) { const w = H.waiters; H.waiters = []; w.forEach(f => f()); }
     }
 
 function keloHandoffUpFrame(U, dt) {
@@ -419,7 +438,7 @@ function keloHandoffUpFrame(U, dt) {
 const KELO_KEEP = { wide: 0.62, on: 0.25, off: 0.3 };
 function keloHandoffKeep(obj, dt) {
       const H = keloHand, K = H.keep || (H.keep = { obj: null, w: 0, l: new THREE.Vector3(), r: new THREE.Vector3() });
-      const has = obj && keloGroup && obj.parent === keloGroup && !H.up && !H.down && !H.release && !H.pack && keloHandoffWide(obj);
+      const has = obj && keloGroup && obj.parent === keloGroup && !H.up && !H.down && !H.release && !H.pack && !H.out && keloHandoffWide(obj);
       if (!has) { K.obj = null; K.w = 0; return; }
       if (K.obj !== obj) {
         const u = keloHandoffMeasure(obj); K.obj = obj; K.w = 0; K.fits = u.hoW < KELO_KEEP.wide && !(obj.userData.fist || obj.userData.pushTool);

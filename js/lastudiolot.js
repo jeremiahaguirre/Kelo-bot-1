@@ -5,7 +5,7 @@
 
 const LA_STREET_SETS = { DINER: 'cafe_extra', SALOON: 'saloon', THEATRE: 'boulevard_heist' };
 // ask: from how near its file is fetched; swap: beyond this nobody sees the change, nearer only out of the picture; done: nothing more to do
-const LA_STREET = { ask: 230, swap: 150 };
+const LA_STREET = { ask: 420, swap: 150 };   // (from the station on: he is a minute's walk away when they change)
 
 // A front's own frame, like Sound Stage 2's: its set's marks and ways are the same numbers on the street as on the stage (js/lastudio.js laStreetStage)
 function laStreetFront(W, name) {
@@ -45,7 +45,7 @@ function laStreetTick(W) {
 // The rooms he uses for each job, furnished (tools/blender/studio/set_rooms.py: metres, the origin on the floor in the middle of the front, the room at -z):
 // the casting and production offices, costume and make-up. W.studio.rooms: { file, shop, inner, plain }. Fetched as he comes near the lot, put in while the roof is on
 // or he is far; drawn only when one can see in: the roof off, or the lens before its window
-const LA_ROOM = { ask: 200, seen: 42 };
+const LA_ROOM = { ask: 420, seen: 42 };
 function laStudioRoomIn(W, R) {
       const rec = laStudioGlbCache.get(R.file);
       if (R.room || !rec || !rec.scene) return R.room || null;

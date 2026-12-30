@@ -24,3 +24,5 @@ Set `KELO_SHOTS=/path/to/dir` to also render Cycles 3/4 preview PNGs.
 ```bash
 PYTHONPATH=/usr/lib/python3/dist-packages blender -b -P tools/blender/studio/set_hall.py
 ```
+
+The backlot's street (helpers in `set_street.py`): `set_coffee`, `set_saloon`, `set_palace`; the rooms for every job: `set_rooms.py -- casting|costume`. A front is 22 m wide, its wall at z = 0 or behind; class `pane` is glass one sees through, `mirror` a mirror.

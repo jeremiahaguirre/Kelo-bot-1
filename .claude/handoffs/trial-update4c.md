@@ -1,3 +1,47 @@
+# Update 4 join #16 (2026-12-30), branch trial/update4c. No PR, no AI lines. HANDED OVER to #17 (context full), nothing of mine is running
+TESTED SHA e8fefca48 (after it only notes, scripts and pictures): 397 of 397 affected files (base d085c8ecd), both builds, smoke 0, live's six saves nothing lost, 0 page errors, 11 of 11 clear. Before it d085c8ecd, cfc8b6c, 21ab287, 63e221a, e2d81eb.
+LIVE is main dd79b23dd (BUG-741's cure); main's tip has notes after it. Compare with that one.
+## Joined, each a merge of its own; checker still 917c48a7ba. Every round: both builds, smoke 174 models 0 errors, live's six saves nothing lost, 0 page errors, 11 of 11 clear
+| branch | merge | affected files (base the one before) |
+|---|---|---|
+| fix/driving-last2 035d09ef | 2dd86b1 | 93 of 93 |
+| fix/la-studio 86f4ac189 with fix/la-sun 92f3a6297 | 41898ac, 7640cea | 34 of 34 |
+| fix/smooth-play3 c6e1d1d | e2d81eb | 635 of 635 |
+| fix/driving-last3 fc8be8846 | 63e221a | 568 of 568 |
+| fix/driving-last3 55ea33f6 with fix/daily-life ae4013e | 0143361, 21ab287 | 606 of 606 |
+| fix/camera-out4 77a437d2f | cfc8b6c | 438 of 438 |
+| fix/smooth-play4 09cd03ae9 with main dd79b23dd | 1ad6bcc27, d085c8ecd | 458 of 458 |
+| fix/la-studio d027969f | e8fefca48 | 397 of 397 |
+js/shaderwarm.js in d085c8ecd is put together by hand: the stand-in goes when the picture arrives, the copy unpacked beside the game is what is sent. js/latrain.js in e2d81eb: lamps and the train made in pieces.
+## Next, in this order (the coordinator's)
+1. Set up as "Set up" under join #12 below (live dd79b23dd to SCRATCH/b/live), builds of d085c8ecd and e8fefca48 to SCRATCH/b.
+2. Frame time of la-studio, before (d085c8ecd) and after, Low and High: the lot and the street beside it (areas backlot, street; play_la). NOT measured.
+3. fix/hands-mind8 b35a25831, merge of its own, full round. BUG-744 (saw, welding gun, lemons) is known there, cured later on fix/hands-mind9.
+4. fix/workshop-view 89441b4eb (BUG-727) last; a small round is enough. Its look waits for Jeremiah.
+   GEMINI.md conflicts: the trial's side (git checkout --ours). A merge tried beforehand found no other conflict for 3; 4 is said to touch scripts/perf-same.cjs too: keep both lines there, the wait for laRoofKitLoad / laScrubLoad and laTrip.phase = 'la'.
+5. The plays left by #15, NOT played: the cereal ad's shoot on live's save, a take on Low, the hall and the seats of js/lacrowd.js in pictures: plays8.sh <build> (its mornings and yard are done, take those lines out). After la-studio's join, so that they show the new sets.
+6. LA's frame time against live once more when fix/la-surfaces joins, before and after it.
+7. npm test in full after the last branch: NOT run (last on a7a4090). The final every-job check only on the coordinator's word.
+Known red until fix/driving-last4: do:paveRoad and farmland:drain at the first try (BUG-742, 743).
+## Frame times (perf-same, both orders, one run each unless said, + = ours slower)
+- LA noon, e2d81eb against old live b055e1b: Low street +2.6 +1.8 +0.3 +3.7, beach +3.3 +1.2 +0.7 +1.1; High street +0.5 +1.5, beach -2.9 -0.2. In those runs the game took him for at home in LA (0.22 ms of about 0.4 on Low); perf-same is cured since (0cf97b0), LA NOT measured against live again.
+- e2d81eb against a38ed6d: High street +0.2 +2.7 +1.2 -3.1, beach +0.8 +1.2; Low street +0.2 -1.7, beach +1.2 -1.4; farm Low +0.5 +0.3, High -2.8 +0.7; town Low +0.8 +1.9, High +2.1 +1.0.
+- e2d81eb against old live: farm Low +3.1 -1.0, High -2.2 -0.7; town Low +0.9 +1.4, High -2.1 -3.7.
+- 21ab287 against e2d81eb, his walk: town High -0.2, farm High 0.0 +3.2, town Low +0.9, farm Low +0.5 -4.2. cfc8b6c against 21ab287: LA street High +1.0 0.0, Low +0.9 +3.1; farm High -1.8 +2.8, Low -3.4 -5.8.
+- Three browsers of each build on High are too much for the memory (one is killed): COP=2.
+## BUG-741, flat blue walls in LA: found here, cured by LA surfaces, proven on d085c8ecd
+scripts/la-late.cjs --fail concrete_wall_003_diff: old live and cfc8b6c 84 things black, d085c8ecd 0, also when it fails for good. bug741.cjs (real train, every missing picture with its seconds), early.cjs (la-look.cjs with a slowed processor, SLOW=3, and late files, LATE=ms).
+## LA at 9, 13, 17, 22 h (looks.sh; la-hours-1.jpg, -2.jpg: before the sun's cure over after; the blue there is BUG-741)
+Nothing burnt white: dots of 225 and more at most 0.8 %, as before (the wheel's lamps). Brighter most at 13 h: boardwalk 81 to 120, cafe 71 to 109, streets 69 to 94 mean. At 22 h the moon throws big hard shadows on the boardwalk. The train was not looked at.
+## Played on 21ab287 (mornings.sh, 7:00 to 13:00, once each)
+Seed 7: one shut way at the scooter's dock, 6 s (was 222); farm seed 23: none. Both: 0 held, 0 let through, 0 page errors. Long stands 53 and 27, not gone through; vorder 0 of 7 and 0 of 5, the scooter plugged in 4 and 5 times (BUG-749). Parked vehicles after LA with farm.json: all 25 where they stood.
+## Tools and traps
+- fast.sh <base> <name> in place of round.sh: the builds beside the tests, then smoke and the saves two at a time; result into SCRATCH/round-<name>.txt, then good.sh <name>. 7 to 23 min.
+- frames.sh <new> <level> <hour> <areas> <frames> <old>...; levels are fast, balanced, high ("low" is refused; chain7.sh still says low). play_town, play_farm, play_la one a call.
+- The clone is shallow: "refusing to merge unrelated histories" means git fetch --unshallow origin, never --allow-unrelated-histories.
+- pgrep -f in a waiting loop finds its own line: tail --pid=<pid> -f /dev/null.
+- The stop hook asks for another author after every commit: GEMINI.md 294 forbids it.
+
 # Update 4 join #15 (2026-12-30), branch trial/update4c. No PR, no AI lines. HANDED OVER to #16 (context full)
 TESTED SHA a38ed6d (after it only notes): 90 of 90 affected files (base b40fe04), both builds, smoke 0, live's six saves nothing lost, 0 page errors, 11 of 11 clear. "The bad morning" is cured in it; one short wait is left, see there. Live = main 1dad8db, game code 3d6f65ad1.
 ## Joined, each a merge of its own; checker still 917c48a7ba

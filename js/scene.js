@@ -286,7 +286,7 @@ function initDiorama3D() {
         if (e.pointerType !== 'mouse') updateHover(e, true);
       });
       renderer.domElement.addEventListener('pointerup', (e) => {
-        if (Math.hypot(e.clientX - pointerDownPos.x, e.clientY - pointerDownPos.y) > 6) return;
+        if (Math.hypot(e.clientX - pointerDownPos.x, e.clientY - pointerDownPos.y) > (e.pointerType === 'touch' ? 12 : 6)) return;
         // Not the end of a drag, pinch or right-click (js/explore.js)
         if (typeof exploreSwallowClick === 'function' && exploreSwallowClick(e)) return;
         const rect = renderer.domElement.getBoundingClientRect();
@@ -300,6 +300,9 @@ function initDiorama3D() {
         // Inside the Workshop as a visitor a click picks a machine; outside, a click on it offers a visit (js/shopvisit.js)
         if (typeof shopVisitClick === 'function' && shopVisitClick(raycaster, e)) return;
         // Clicking the Storehouse or the Museum opens a look at everything inside (js/viewer.js)
+        // (a film's poster on the Museum's wall: that film)
+        const film = typeof museumFilmAt === 'function' ? museumFilmAt(raycaster) : null;
+        if (film) { museumPlayFilm(film); return; }
         const building = typeof buildingAtClick === 'function' ? buildingAtClick(raycaster) : null;
         if (building) {
           openBuildingViewer(building);
@@ -358,7 +361,7 @@ function fadeInWorldWhenReady(canvas) {
       const check = () => {
         // (counted from the first picture of the world: the sky's reflections are drawn before it)
         const now = performance.now(), frames = renderer && renderer.info && keloShaderWarmup.frame !== null ? renderer.info.render.frame - keloShaderWarmup.frame : 0;
-        const tex = typeof TERRAIN_TEXTURES === 'undefined' || Object.values(TERRAIN_TEXTURES).every(x => !x || x.image);
+        const tex = typeof TERRAIN_TEXTURES === 'undefined' || Object.values(TERRAIN_TEXTURES).every(x => !x || pictureIsHere(x));
         // (and not while the first pictures still hold the page up: three frames in a row at an even pace, or 2 s of
         // drawing on a computer that is never that quick)
         smooth = drawnAt && now - last < 80 ? smooth + 1 : 0; last = now;

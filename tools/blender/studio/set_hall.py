@@ -52,7 +52,7 @@ for p in BULK[:14]: bulk(p)
 # the cat walk along both side walls, 8.4 up: planks, a rail, its brackets
 for s in (-1, 1):
     x = s * (HW - 0.62)
-    for i in range(12): z = -1.6 - i * 3.05; S.box(x, 8.4, z - 1.5, 0.9, 0.05, 3.0, (0x8a6d47, 0x7f6340)[i % 2], K); S.rod((x - s * 0.45, 8.4, z), (x - s * 0.45, 9.5, z), 0.022, STEEL, K, 5); S.rod((s * HW, 7.7, z), (x - s * 0.42, 8.38, z), 0.025, STEEL, K, 5)
+    for i in range(12): z = -1.6 - i * 2.95; S.box(x, 8.4, z - 1.46, 0.9, 0.05, 2.92, (0x8a6d47, 0x7f6340)[i % 2], K); S.rod((x - s * 0.45, 8.4, z), (x - s * 0.45, 9.5, z), 0.022, STEEL, K, 5); S.rod((s * HW, 7.7, z), (x - s * 0.42, 8.38, z), 0.025, STEEL, K, 5)
     for y in (8.95, 9.5): S.rod((x - s * 0.45, y, -1.4), (x - s * 0.45, y, -37.0), 0.022, STEEL, K, 6)
 # a painted backdrop on its rail before the left wall: an evening over the hills, 15 x 7.4
 BX = -12.6; Z0, Z1, Y0, Y1 = -5.0, -20.0, 0.5, 7.9
@@ -118,6 +118,12 @@ S.box(EX, 1.62, F0 - 0.06, 0.24, 0.24, 0.008, RED); S.box(EX, 1.67, F0 - 0.066, 
 S.turn([(0.07, 0), (0.08, 0.015), (0.08, 0.4), (0.055, 0.47), (0.025, 0.49)], RED, 'satin', EX, 0.86, F0 - 0.15, 16); S.turn([(0.02, 0), (0.02, 0.05)], BLACK, 'satin', EX, 1.35, F0 - 0.15, 8); S.box(EX, 1.4, F0 - 0.17, 0.03, 0.02, 0.15, BLACK, 'satin'); S.rope([(EX + 0.02, 1.38, F0 - 0.15), (EX + 0.1, 1.32, F0 - 0.16), (EX + 0.1, 1.05, F0 - 0.17), (EX + 0.085, 0.98, F0 - 0.17)], 0.011, BLACK, 'satin')
 S.box(3.2, 1.35, F0 - 0.08, 0.2, 0.28, 0.08, 0x3a3f45, 'satin', b=0.012); S.box(3.13, 1.4, F0 - 0.14, 0.05, 0.2, 0.05, BLACK, 'satin', b=0.012)
 for p in BULK[14:]: bulk(p)
+# his door, its hinge the origin: 1.25 x 2.4, thick and padded, a push bar
+S.part('Door'); S.stack = [S.stack[0]]
+S.box(0.61, 0.012, 0, 1.2, 2.37, 0.09, 0x59636c, K, b=0.006)
+for i in range(2):
+    for j in range(4): S.box(0.33 + i * 0.56, 0.1 + j * 0.57, -0.05, 0.52, 0.52, 0.03, 0x666f78, K, b=0.02)
+S.rod((0.12, 1.02, -0.12), (1.1, 1.02, -0.12), 0.018, 0xb9bfc5, K, 8); [S.box(x, 0.98, -0.09, 0.05, 0.08, 0.07, DARK, K) for x in (0.14, 1.08)]
 # --- what stands on the floor, lit by the lamps as he is
 S.part('Set')
 def stand(x, z, h, a=0.3, bags=1, r=0.42):
@@ -237,4 +243,5 @@ for k in range(4):
     for z in (-14.6, -16.6): S.rod((-9.6, y, z), (-8.2, y, z), 0.02, STEEL); (S.rod((-9.6, y, z), (-8.2, y + 1.8, z), 0.016, STEEL) if k < 3 else None)
     for x in (-9.6, -8.2): S.rod((x, y, -14.6), (x, y, -16.6), 0.02, STEEL)
 for i in range(5): S.box(-9.46 + i * 0.28, 5.93, -15.6, 0.26, 0.04, 2.1, (0xa58a5a, 0x9b8052)[i % 2])
+S.at = {'Door': (3.76, 0, -0.34)}
 S.export('hall-stage')

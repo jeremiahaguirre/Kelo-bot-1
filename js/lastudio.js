@@ -1002,7 +1002,7 @@ function* laBuildStageTwo(W, st, H) {
       // (its number painted large on the sides and the street side too, as on real lots)
       [[-w / 2, -d / 2, -Math.PI / 2], [w / 2, -d / 2, Math.PI / 2], [w * 0.3, -d, Math.PI]].forEach(([nx, nz, r]) => { const q = nm.clone(); q.position.set(nx + Math.sin(r) * 0.03, H - 4.5, nz + Math.cos(r) * 0.03); q.rotation.y = r; g.add(q); });
       const sound = laSignPlane('SOUND STAGE · QUIET PLEASE', 5, 0.5, { bg: '#0f172a', fg: '#f8fafc' }); sound.position.set(7.0, 4.4, 0.08); f.add(sound);
-      const red = new THREE.MeshStandardMaterial({ color: 0x400000, emissive: 0xff2020, emissiveIntensity: 0.2 });
+      const red = new THREE.MeshStandardMaterial({ color: 0x400000, emissive: 0xff0a06, emissiveIntensity: 0.2 });
       const lamp = laCyl(f, 0.22, 0.22, 0.12, red, 7.0, 5.1, 0.12, 12, { rx: Math.PI / 2 });
       lamp.userData.laKeep = true;
       laPolSconce(W, f, 5.4, 3.4, 0.08);
@@ -1109,7 +1109,7 @@ function* laBuildStageTwo(W, st, H) {
           laCyl(body, 0.11, 0.11, 0.06, M.steel, -0.28, -0.02, -0.56, 10, { rz: Math.PI / 2 }),
           laBox(body, 0.34, 0.24, 0.04, sdiMat, 0.34, 0.12, 0.25, { ry: Math.PI / 2, shadow: false })
         ];
-        const tally = laCyl(body, 0.055, 0.055, 0.06, new THREE.MeshStandardMaterial({ color: 0x400000, emissive: 0xff2020, emissiveIntensity: 0 }), 0, 0.38, -0.25, 8);
+        const tally = laCyl(body, 0.055, 0.055, 0.06, new THREE.MeshStandardMaterial({ color: 0x400000, emissive: 0xff0a06, emissiveIntensity: 0 }), 0, 0.38, -0.25, 8);
         c.add(body); c.userData.body = body; c.userData.tally = tally;
         g.add(c);
         laSwapStudioProp(body, camParts, 'cinema-camera.glb', 'Body', null);
@@ -1261,7 +1261,7 @@ function laSetMade(stage, kind) {
 // The hall round the set (tools/blender/studio/set_hall.py, metres, the origin on the floor in the middle of the door wall): lining, trusses, lamps, stands, cases,
 // tables, the painted backdrop, video village. It comes with the set and goes with it. screens: the two monitors (middle, turn, width, height);
 // block: what may stand between the lens and him (x0, x1, y0, y1, z0, z1), asked instead of the model's triangles
-const LA_HALL = { file: 'hall-stage.glb', take: 1.6, work: 2.4, screens: [[-4.6, 0.96, -4.214, 0.1], [-4.08, 0.96, -4.214, -0.1]], size: [0.46, 0.2588],
+const LA_HALL = { file: 'hall-stage.glb', take: 1.6, work: 2.4, door: [3.76, 0, -0.34], screens: [[-4.6, 0.96, -4.214, 0.1], [-4.08, 0.96, -4.214, -0.1]], size: [0.46, 0.2588],
   block: [[-4.9, -3.8, 0.6, 1.14, -4.5, -4.15], [5.7, 6.9, 1.8, 2.9, -5, -3.9], [-7.2, -6, 2, 3.1, -5.6, -4.5], [5.1, 6, 1.8, 2.8, -7.6, -6.2], [-5.9, -5.0, 2, 2.7, -7.7, -7.2]] };
 function laHallMade(W, st) {
       const rec = laStudioGlbCache.get(LA_HALL.file);
@@ -1272,6 +1272,8 @@ function laHallMade(W, st) {
       far.forEach(m => { m.color.setScalar(LA_HALL.work); });
       const roof = (W.roofs || []).find(r => r.group === st.g), top = body.getObjectByName('Roof'), hall = { g, far, soft, level: LA_HALL.work, on: 0, roof, extra: [] };
       if (top && roof) { top.removeFromParent(); top.scale.setScalar(LA_U); roof.roof.add(top); hall.extra.push(top); laOnLayers(top); }
+      const leaf = body.getObjectByName('Door');
+      if (leaf) { leaf.removeFromParent(); hall.door = new THREE.Group(); hall.door.add(leaf); leaf.scale.setScalar(LA_U); hall.door.position.set(...LA_HALL.door).multiplyScalar(LA_U); hall.door.rotation.y = 1.6; hall.door.userData.laKeep = true; g.add(hall.door); }
       g.add(body);
       hall.view = laHallView(st, g); g.position.y = st.F; g.userData.shotBlock = laShotBoxes(LA_HALL.block);
       st.g.add(g);
@@ -1279,34 +1281,50 @@ function laHallMade(W, st) {
       if (st.oldChair) st.oldChair.visible = false;
       return (st.hall = hall);
     }
-// What the camera on its track sees, on both monitors: the set and Kelo alone (a layer of their own), small, a few times a second
-const LA_VIEW_LAYER = 9;
+// What the camera on its track sees, on both monitors: the set and Kelo alone, small, a few times a second
 function laHallView(st, g) {
-      const V = { rt: new THREE.WebGLRenderTarget(320, 180), cam: new THREE.PerspectiveCamera(34, 16 / 9, 0.3, 60), at: 0, seen: [] };
-      V.cam.layers.set(LA_VIEW_LAYER);
+      const V = { rt: new THREE.WebGLRenderTarget(320, 180), cam: new THREE.PerspectiveCamera(34, 16 / 9, 0.3, 60), at: 0, scene: null };
+      V.cam.layers.set(LA_LAYER);
       const m = new THREE.MeshBasicMaterial({ map: V.rt.texture }); m.userData.laNoShare = true; m.toneMapped = false;
       if (typeof matchRendererEncoding === 'function') matchRendererEncoding(m);
       for (const [x, y, z, t] of LA_HALL.screens) { const q = new THREE.Mesh(new THREE.PlaneGeometry(LA_HALL.size[0] * LA_U, LA_HALL.size[1] * LA_U), m); q.position.set(x, y, z).multiplyScalar(LA_U); q.rotation.y = t; q.userData.laKeep = true; g.add(q); }
       return V;
     }
 function laHallViewDraw(W, st, now) {
-      const V = st.hall.view, every = typeof graphicsLevel === 'string' && graphicsLevel === 'fast' ? 1000 : 160;
+      const V = st.hall.view, every = typeof graphicsLevel === 'string' && graphicsLevel === 'fast' ? 1000 : 200;
       if (now - V.at < every || typeof renderer === 'undefined' || !renderer || !renderer.render || !st.film) return;
       V.at = now;
-      if (!V.seen.length) {   // (its layer goes on the set, on him and on every lamp: with other lamps the shaders would be others)
-        const add = o => o.traverse(q => { if (!q.layers.isEnabled(LA_VIEW_LAYER)) { q.layers.enable(LA_VIEW_LAYER); V.seen.push(q); } });
-        add(st.film); add(keloGroup); scene.traverse(q => { if (q.isLight && q.layers.isEnabled(LA_LAYER)) { q.layers.enable(LA_VIEW_LAYER); V.seen.push(q); } });
+      if (!V.scene) {
+        // (a scene of its own that borrows the set, him and every lamp, so that all of LA is not gone through for it; with other lamps the shaders would be others)
+        const lamps = []; (function find(o) { if (o.isLight && o.visible) lamps.push(o); for (const c of o.children) if (c.visible || c.isLight) find(c); })(scene);
+        V.scene = new THREE.Scene(); V.scene.matrixWorldAutoUpdate = false; V.scene.background = new THREE.Color(0x0c0d10); V.scene.children = [st.film, keloGroup, ...lamps.filter(l => { for (let o = l; o; o = o.parent) if (o === keloGroup || o === st.film) return false; return true; })];
       }
+      V.scene.environment = scene.environment; V.scene.fog = scene.fog;
       const b = st.cams[0].userData.body; b.getWorldPosition(V.cam.position); V.cam.position.y += 0.1;
       const p = indoorTrip.pos; V.cam.lookAt(p.x, p.y + 1.5, p.z); V.cam.position.addScaledVector(laShotTmp.d.set(p.x - V.cam.position.x, 0, p.z - V.cam.position.z).normalize(), 1.5); V.cam.updateMatrixWorld(true);
-      const was = renderer.getRenderTarget(), sh = renderer.shadowMap.autoUpdate, mw = scene.matrixWorldAutoUpdate;
-      renderer.shadowMap.autoUpdate = false; scene.matrixWorldAutoUpdate = false;
-      try { renderer.setRenderTarget(V.rt); renderer.clear(); renderer.render(scene, V.cam); } finally { renderer.setRenderTarget(was); renderer.shadowMap.autoUpdate = sh; scene.matrixWorldAutoUpdate = mw; }
+      const was = renderer.getRenderTarget(), sh = renderer.shadowMap.autoUpdate;
+      renderer.shadowMap.autoUpdate = false;
+      try { renderer.setRenderTarget(V.rt); renderer.render(V.scene, V.cam); } finally { renderer.setRenderTarget(was); renderer.shadowMap.autoUpdate = sh; }
+    }
+// With the door shut and the lens in the hall nothing of the streets is to be seen: it is not drawn (and is still there for whoever walks: solidKept).
+// What has a lamp in it stays, or every shader would be made anew
+function laHallShut(W, st, shut) {
+      const H = st.hall;
+      if (!H || Boolean(H.out) === shut) return;
+      if (!shut) { for (const [o, kept] of H.out) { o.visible = true; o.userData.solidKept = kept; } H.out = null; return; }
+      H.out = [];
+      for (const o of W.group.children) {
+        if (!/^la-/.test(o.name) || o === st.g || !o.visible || o.name === 'la-solid') continue;
+        let lamp = false; o.traverse(q => { if (q.isLight) lamp = true; });
+        if (lamp) continue;
+        H.out.push([o, o.userData.solidKept]); o.userData.solidKept = true; o.visible = false;
+      }
     }
 function laHallGone(st) {
       const H = st.hall; if (!H) return;
+      laHallShut(laWorld || { group: { children: [] } }, st, false);
       st.hall = null; if (H.sun !== undefined && !sunLight.intensity) sunLight.intensity = H.sun;
-      H.view.seen.forEach(q => q.layers.disable(LA_VIEW_LAYER)); H.view.rt.dispose();
+      H.view.rt.dispose(); if (H.view.scene) H.view.scene.children = [];
       for (const o of [H.g, ...H.extra]) { o.removeFromParent(); o.traverse(q => { if (q.isMesh && q.material !== st.redLamp) q.material.dispose(); if (q.isMesh) q.geometry.dispose(); }); }
       if (st.oldChair) st.oldChair.visible = true;
     }
@@ -1330,8 +1348,10 @@ function laPersonLooks(P, where) {
       P.looks = where;
       if (!head) return;
       const step = P.mixer.update.bind(P.mixer), off = P.root.position.x * 7 % 5; let t = off;
-      P.mixer.update = dt => {
-        const r = step(dt); if (!laWorld || !laWorld.studio || !laWorld.studio.stage || !laWorld.studio.stage.hall) return r;
+      let owed = 0, turn = Math.round(Math.abs(P.root.position.x * 13)) % 3;
+      P.mixer.update = d => {
+        const dt = owed += d; if (P.w <= 0 && ++turn % 3) return P.mixer;   // (at their work, not walking: every third frame is enough)
+        owed = 0; const r = step(dt); if (!laWorld || !laWorld.studio || !laWorld.studio.stage || !laWorld.studio.stage.hall) return r;
         t += dt; P.root.updateWorldMatrix(true, true); where(v, t); head.getWorldPosition(a); a.y += 0.15; v.sub(a);
         P.root.getWorldQuaternion(rq); v.applyQuaternion(q.copy(rq).invert());
         const y = Math.max(-1.05, Math.min(1.05, Math.atan2(v.x, v.z))), x = Math.max(-0.45, Math.min(0.6, -Math.atan2(v.y, Math.hypot(v.x, v.z)))), k = 1 - Math.exp(-5 * Math.min(dt, 0.2));
@@ -1349,12 +1369,18 @@ function laStageCrewTick(W, dt) {
       if (!H) return;
       const e = 1 - Math.exp(-3 * dt), now = performance.now(), on = st.spotLights[0].intensity > 0;
       if (H.roof && laTrip.shot && laTrip.room === st) { const b = st.camBox || (st.camBox = new THREE.Box3().setFromObject(st.g)), c = camera.position, inside = c.x > b.min.x + 0.4 && c.x < b.max.x - 0.4 && c.z > b.min.z + 0.4 && c.z < b.max.z - 0.4 && c.y < LA_CURB + 19; if (H.roof.roof.visible !== inside) laShellShow(H.roof, inside); }
+      // (the door shuts behind him, and opens as he comes to it)
+      if (H.door) {
+        const h = indoorTrip.pos, d = laShopToLocal(st, 7, 0), near = !h || Math.hypot(h.x - LA_ORIGIN.x - d.x, h.z - LA_ORIGIN.z - d.z) < 5.5, a = H.door.rotation, to = near && !laTrip.shot ? 1.6 : 0;
+        a.y += Math.sign(to - a.y) * Math.min(Math.abs(to - a.y), dt * 1.9);
+        laHallShut(W, st, a.y === 0 && Boolean(laTrip.shot) && Boolean(H.roof) && H.roof.roof.visible);
+      }
       // (under this roof no sun: far behind the set, past the reach of its shadows, it lay on the floor)
       if (typeof sunLight !== 'undefined' && sunLight) { if (H.roof && H.roof.roof.visible) { if (sunLight.intensity > 0) { H.sun = sunLight.intensity; sunLight.intensity = 0; } } else if (H.sun !== undefined && !sunLight.intensity) sunLight.intensity = H.sun; }
       H.level += ((on ? LA_HALL.take : LA_HALL.work) - H.level) * e; H.on += ((on ? 1 : 0) - H.on) * (1 - Math.exp(-9 * dt));
       for (const m of H.far) m.color.setScalar(H.level);
       H.soft.color.setRGB(0.27 + 0.73 * H.on, 0.265 + 0.7 * H.on, 0.24 + 0.63 * H.on);
-      laCrewJobs(W, st);
+      if (now - (H.jobsAt || 0) > 400) { H.jobsAt = now; laCrewJobs(W, st); }
       const A = st.cams[0], arm = st.boom.userData.arm;
       if (st.camGoal !== undefined) A.position.z += (st.camGoal - A.position.z) * e;
       if (st.boomGoal !== undefined) arm.rotation.y += (st.boomGoal - arm.rotation.y) * e;
@@ -2247,9 +2273,9 @@ async function laShootStage(W, role) {
         if (W && W.roomLight) W.roomLight.intensity = on ? LA_FILM_LIGHT.room : (st.lightPower !== undefined ? st.lightPower : 55);
       };
       const setRolling = on => {
-        st.redLamp.emissiveIntensity = on ? 2.5 : 0.2;
+        st.redLamp.emissiveIntensity = on ? 1.1 : 0.2;   // (brighter it was orange)
         if (st.film) st.film.userData.rolling = on;
-        st.cams.forEach(c => { c.userData.tally.material.emissiveIntensity = on ? 2.5 : 0; });
+        st.cams.forEach(c => { c.userData.tally.material.emissiveIntensity = on ? 1.1 : 0; });
       };
       let takes = 0, still = null, result = null;
       const notes = ['"Cut! Good. Let\'s go again, a little bigger this time."', '"Cut! Lovely. One more for safety."', '"Cut! That\'s a wrap on Kelo-1!"'];

@@ -6,7 +6,8 @@ const SETS = Function('return ' + src.match(/const LA_SETS = (\{[\s\S]*?\n\});/)
 const glb = f => { const b = fs.readFileSync(path.join(ROOT, 'assets/models/studio', f)), n = b.readUInt32LE(12), j = JSON.parse(b.toString('utf8', 20, 20 + n)); return { b, j, bin: 28 + n }; };
 function points(G, name) {
   const top = G.j.nodes.find(n => n.name === name), out = [];
-  for (const i of top.children) { const a = G.j.accessors[G.j.meshes[G.j.nodes[i].mesh].primitives[0].attributes.POSITION], v = G.j.bufferViews[a.bufferView], o = G.bin + (v.byteOffset || 0) + (a.byteOffset || 0), s = v.byteStride || 12; for (let k = 0; k < a.count; k++) out.push([0, 4, 8].map(q => G.b.readFloatLE(o + k * s + q))); }
+  // (16 bits a place, tools/blender/studio/shrink.mjs)
+  for (const i of top.children) { const d = G.j.nodes[i], a = G.j.accessors[G.j.meshes[d.mesh].primitives[0].attributes.POSITION], v = G.j.bufferViews[a.bufferView], o = G.bin + (v.byteOffset || 0), s = v.byteStride; assert.equal(a.componentType, 5122); for (let k = 0; k < a.count; k++) out.push([0, 1, 2].map(q => G.b.readInt16LE(o + k * s + q * 2) / 32767 * d.scale[q] + d.translation[q])); }
   return out;
 }
 const U = 1.6, MARKS = [[-3.5, -11.5], [0.5, -14.5], [4.0, -12.5]].map(([x, z]) => [x / U, (z + 17.5) / U]);
@@ -38,6 +39,16 @@ for (const kind in SETS) {
     for (const w of ways) for (let i = 1; i < w.length; i++) for (let t = 0; t <= 1; t += 0.02) { const x = w[i - 1][0] + (w[i][0] - w[i - 1][0]) * t, z = w[i - 1][1] + (w[i][1] - w[i - 1][1]) * t, near = low.find(p => Math.hypot(p[0] - x, p[2] - z) < 0.22); assert.ok(!near, `at ${x.toFixed(2)},${z.toFixed(2)}: ${near}`); }
   });
 }
+test('the hall: as big as the building, everything on the floor, his way in and the crew\'s places free, small enough to fetch', () => {
+  const H = Function('return ' + src.match(/const LA_HALL = (\{[\s\S]*?\n.*\});/)[1])(), G = glb(H.file), P = points(G, 'Set'), F = points(G, 'Front'), R = points(G, 'Roof'), lo = i => P.reduce((m, p) => Math.min(m, p[i]), 99), hi = i => P.reduce((m, p) => Math.max(m, p[i]), -99);
+  assert.ok(lo(0) > -16.3 && hi(0) < 16.3 && lo(2) > -37.5 && hi(2) < 0 && Math.abs(lo(1)) < 0.03, [lo(0), hi(0), lo(1), lo(2)].join()); assert.ok(R.every(p => p[1] > 7.9 && p[1] < 12.5)); assert.ok(F.every(p => p[2] > -0.75 && p[2] < -0.25));
+  // (his way: the door, 3 -6.5, his marks; the camera's track, the man at the boom, the one with the slate)
+  const low = P.filter(p => p[1] > 0.06 && p[1] < 1.5), way = [[7, -2], [3, -6.5], [-3.5, -11.5], [0.5, -14.5], [4, -12.5], [3, -6.5]].map(q => q.map(v => v / U)), spots = [[-2.5, -4.5], [-2.5, -9.1], [-5.5, -8.6], [-4, -7.1], [-0.9, -8.3], [8.75, -8.5]].map(q => q.map(v => v / U));
+  const free = (x, z, r, what) => { const n = low.find(p => Math.hypot(p[0] - x, p[2] - z) < r); assert.ok(!n, what + ' ' + [x, z].map(v => v.toFixed(2)) + ': ' + n); };
+  for (let i = 1; i < way.length; i++) for (let t = 0; t <= 1; t += 0.02) free(way[i - 1][0] + (way[i][0] - way[i - 1][0]) * t, way[i - 1][1] + (way[i][1] - way[i - 1][1]) * t, 0.3, 'his way');
+  for (const [x, z] of spots) free(x, z, 0.25, 'the crew at'); assert.ok(!F.some(p => p[0] > 3.8 && p[0] < 4.95 && p[1] < 2.3 && p[1] > 0.02), 'the door is open');
+  assert.ok(fs.statSync(path.join(ROOT, 'assets/models/studio', H.file)).size < 2.6e6);
+});
 test('the set is asked for when the shoot is, and is there before the room is shown', () => {
   const s = src.slice(src.indexOf('async function laShootStage')); assert.ok(s.indexOf('laSetAsk(') < s.indexOf('laStageSet(') && s.indexOf('laStageSet(') < s.indexOf('laShowRoomOf(st, true)'));
 });

@@ -19,7 +19,7 @@ class Set:
     def __init__(self):
         self.parts, self.now, self.stack = {}, 'Set', [Matrix.Identity(4)]
         # the light painted on what is far off (class 'baked'): lamps [(x, y, z, strength, reach, looks down)], what is left without them
-        self.lamps, self.rest = [], 0.2
+        self.lamps, self.rest, self.at = [], 0.2, {}   # (at: where a part hangs whose origin is its own hinge)
 
     def shone(self, p, n):
         """how much of its colour a point shows under the lamps"""
@@ -124,7 +124,7 @@ class Set:
                     p.use_smooth = s; c = c0
                     for li in p.loop_indices:
                         if callable(c0): w = me.vertices[me.loops[li].vertex_index].co; c = c0(w.x, w.z, -w.y)   # (a colour of its own at every corner)
-                        if k == 'baked': w = me.vertices[me.loops[li].vertex_index].co; t = self.shone(Vector((w.x, w.z, -w.y)), Vector((p.normal.x, p.normal.z, -p.normal.y))); a.data[li].color = (*[min(1.0, q * t) for q in c], 1)
+                        if k == 'baked': w = me.vertices[me.loops[li].vertex_index].co; t = self.shone(Vector((w.x, w.z, -w.y)) + Vector(self.at.get(pn, (0, 0, 0))), Vector((p.normal.x, p.normal.z, -p.normal.y))); a.data[li].color = (*[min(1.0, q * t) for q in c], 1)
                         else: a.data[li].color = (*c, 1)
                 if k not in mats:
                     m = bpy.data.materials.new('set_' + k); m.use_nodes = True; n = m.node_tree.nodes; b = n['Principled BSDF']; r, me9 = CLASSES[k]
@@ -137,4 +137,5 @@ class Set:
                 o.parent = top; bpy.context.collection.objects.link(o); tris += sum(len(f) - 2 for f in F)
         out = out or os.path.join(os.path.dirname(__file__), '..', '..', '..', 'assets', 'models', 'studio'); f = os.path.join(out, name + '.glb')
         bpy.ops.export_scene.gltf(filepath=f, export_format='GLB', export_yup=True, export_colors=True, export_texcoords=False, export_animations=False)
+        import subprocess; subprocess.run(['node', os.path.join(os.path.dirname(os.path.abspath(__file__)), 'shrink.mjs'), f], check=True)
         print(f'SET {name}: {tris} triangles, {sum(len(c) for c in self.parts.values())} meshes, {os.path.getsize(f) // 1024} KB')

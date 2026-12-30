@@ -21,9 +21,9 @@
  "upperDoor": { "z0": 1.6, "z1": 6.6, "h": 4.0 },
  "bridge": { "z0": -21.95, "z1": -16.35, "y0": 8.35, "y1": 12.75 },
  "canopy": { "x0": -9.0, "x1": 0.0, "z0": -14.5, "z1": 18.0, "y": 7.4, "px": -6.4, "posts": [ -11.6, -4.2, 3.2, 9.8, 16.2 ] },
- "letters": { "h": 2.6, "x": -8.4, "z0": -13.9, "z1": 5.3 },
+ "letters": { "h": 2.3, "x": -8.4, "z0": -13.9, "z1": 7.6 },
  "wing": { "z0": -23.0, "z1": 0.0, "x0": -3.6, "x1": 14.0, "y0": 5.6, "y1": 12.2, "band": 9.0, "by0": 8.3, "by1": 10.6, "glassX": 0.6 },
- "font": "/usr/share/fonts/opentype/inter/Inter-SemiBold.otf",
+ "font": "/usr/share/fonts/opentype/inter/Inter-Medium.otf",
  "trellisEast": 41.0,
  "trellisNorth": 14.0,
  "court": {

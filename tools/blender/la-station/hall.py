@@ -306,6 +306,7 @@ def word(part, text, h, x, y, z0, z1, face):
     cu.body = text
     cu.font = bpy.data.fonts.load(P['font'])
     cu.extrude = 0.0
+    cu.space_character, cu.space_word = 1.16, 1.5          # (air between the letters, a clear gap between the words)
     cu.resolution_u = 4
     o = bpy.data.objects.new('t', cu)
     bpy.context.scene.collection.objects.link(o)
@@ -319,7 +320,7 @@ def word(part, text, h, x, y, z0, z1, face):
     bmesh.ops.dissolve_limit(bm, angle_limit=0.02, verts=bm.verts, edges=bm.edges)
     bmesh.ops.triangulate(bm, faces=bm.faces)
     k = h / (hi - lo)
-    deep = 0.32
+    deep = 0.14                                          # (slim: 9 cm; at 20 cm they ran together from the side)
     vs, fs = [], []
     front = [(v.co.x, v.co.y) for v in bm.verts]
     bm.verts.index_update()
@@ -345,7 +346,7 @@ def word(part, text, h, x, y, z0, z1, face):
     return (b - a) * k
 W = P['letters']
 wide = word('letters', 'LA STATION', W['h'], W['x'], C['y'] + 0.32, W['z0'], W['z1'], -1)
-word('letters', 'LA STATION', W['h'], W['x'] + 0.12, C['y'] + 0.32, W['z0'], W['z1'], 1)
+word('letters', 'LA STATION', W['h'], W['x'] + 0.02, C['y'] + 0.32, W['z0'], W['z1'], 1)
 print('LETTERS natural width %.2f, laid %.2f' % (wide, W['z1'] - W['z0']))
 kb.box('canopy', 0.3, 0.14, W['z1'] - W['z0'] + 0.6, W['x'] + 0.06, C['y'] + 0.25, (W['z0'] + W['z1']) / 2, steel)
 for i in range(7):

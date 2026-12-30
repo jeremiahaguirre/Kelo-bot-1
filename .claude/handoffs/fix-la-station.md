@@ -17,13 +17,28 @@ Read first: `git show origin/main:.claude/plans/la-station-corrections.md` (Jere
 - `scripts/la-still.cjs`: several hours in one run (9.2,17.4), TRAIN=1, EVAL=<file with an expression>.
 
 ## Seen / run
-- tests/la-station-look.test.js 5 of 5. Kuber's plan in the running game to and from the station for cafe, park, casting: all through the lane, height without a step.
+- Affected tests against ea810fa: 123 of 123 files passed (after the sign). Kuber's plan in the running game to and from the station for cafe, park, casting: all through the lane, height without a step.
 - NOT run: a Kuber ride driven to its end, any trip, affected tests as a whole, build:web, smoke, frame time, time to enter LA (hall.glb 0.93 -> 1.17 MB, court.glb 0.28 MB more), old saves, night.
 
-## Next, in this order
-1. What Jeremiah says to sheet-3. 2. A Kuber ride to and from the station live. 3. The tunnel's hill (part 5 of the order; BUG-732 LA surfaces owns the land round it). 4. The old open list below.
-- To look at: the Kuber waits at Ocean Avenue's lights with its nose at the pavement's edge, so it stands across the pavement; dark blocks on the roof's edge and head beam in the evening
-  (taken for the palms' shadows, not proven); W.station.street (x -12) is at the lane's kerb, on the crossing.
+## The coordinator on sheet 3 (30 December, not shown to Jeremiah yet): five points, then the same five pictures again as sheet 4
+1. **Dark blue patches in the evening: cause found and told.** Real shadows of things in the town 60 to 180 u west (palm trunks and crowns by their shape), sun 5.2 degrees high at 17.4: they go when everything but the
+   station casts none, and stay when the station casts none (four pictures, same camera). Not bias, not the station. Sharp where a real one would be about 1 u soft. A cure belongs to js/realism.js / js/look.js
+   (shared): ask the coordinator who does it. Not proven on another house (a west-facing wall at 17.4 is still to be looked at).
+2. **The sign: DONE** (hall.py word(): Inter Medium, spaced, natural width, 9 cm deep, 1.4 m high), seen in the morning from three places.
+3. **The train: open.** Worked out from the drawing with a train 4 m high (80 px at the nose) and the viewpoint below: its nose stands at about hall x 34.8, z 56.5; in the game track A lies at x 44.5 and the train ends at
+   about z 44 (LA_HALL.stop 7.5). So about 12 u further south and 10 u further west; the platform ends at z 51.8, the fall starts at 53.4 (plan.json line.fallAt), the front stair and its bridge (stairB x 20.4 to 24,
+   z 48, platform across to x 37.4) stand before it. Look at: stop further south with a longer platform, stairB lower or elsewhere, less railing before the train. Say what cannot move and why.
+4. **The white wing: open.** The footbridge (y 8.35 to 12.75, hall z -21.95 to -16.35) covers the upper storey (y 5.6 to 12.2) from every place south of it that was tried. From the north it is in full view: la-still
+   ["north",262,30,30,284,0,75,55]. Either that as an extra picture, or the bridge's landing moved.
+5. **Mountains behind, with the tunnel's hill: open.** Only the shape, cheap; the land's materials belong to LA surfaces (origin/main:.claude/plans/la-surfaces.md).
+
+## After that
+A Kuber ride to and from the station driven live; the old open list below; tests/la-station-look has the lane, the curve and the sign.
+- To look at: the Kuber waits at Ocean Avenue's lights with its nose at the pavement's edge, so it stands across the pavement; the glass front is dark brown in the morning (golden in the evening);
+  W.station.street (x -12) is at the lane's kerb, on the crossing.
+- la-still prints "errors 1" for its own line "LA models ms": not a page error.
+- Pictures: `TRAIN=1 DPR=2 VW=1500 VH=520 VIEWS='[["draw",239,10.5,194.8,317,12.5,132.8,30.8],["close",271,5.5,176,307,10.5,146,34],["lane",262,66,186,282,0,132,40]]' node scripts/la-still.cjs _site high <out> 9.2,17.4 all`
+  (over two minutes: in the background). Blender as in "LA station #1" below, plus PYTHONDONTWRITEBYTECODE=1.
 
 ---
 # LA station #1

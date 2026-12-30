@@ -22,11 +22,12 @@ describe('LA look list', () => {
     assert.ok(Math.abs(lo) < 0.005 && Math.abs(hi - 1.8) < 0.09, `${lo}..${hi}`);
   });
   it('the hall: chairs, bins, plants and the pillar stand inside it, clear of the ways through', () => {
-    const c = { LA_U: 1.6 }; vm.runInNewContext(fn(rd('lamap.js'), 'laHallPlan') + ';this.f = laHallPlan;', c);
-    const R = { x0: 294.528, x1: 325.312, z0: 105.664, z1: 156.864, corner: 7 }; R.cx = (R.x0 + R.x1) / 2; R.cz = (R.z0 + R.z1) / 2;
+    const st = rd('lastation.js'), c = { LA_U: 1.6 }; vm.runInNewContext(st.match(/const LA_HALL = \{[\s\S]*?\n\};/)[0] + st.match(/function laHallHalf.*/)[0] + fn(rd('lamap.js'), 'laHallPlan') + ';this.half = laHallHalf; this.f = laHallPlan;', c);
+    const R = { x0: 294.528, x1: 325.312, z0: 105.664, z1: 156.864 }; R.cx = (R.x0 + R.x1) / 2; R.cz = (R.z0 + R.z1) / 2;
     const P = c.f(R), all = [...P.seats, ...P.bins, ...P.plants, P.pillar];
     assert.equal(P.seats.length, 48);
     // (door to door along cz, and to cz + 2 from the plaza: a metre clear of the furthest line)
+    all.forEach(q => assert.ok(Math.abs(q.x - (R.x0 + 15.3)) < c.half(q.z - R.cz) - 0.8, `through the bent glass: ${JSON.stringify(q)}`));
     all.forEach(q => { assert.ok(q.x > R.x0 + 0.6 && q.x < R.x1 - 0.6 && q.z < R.z1 - 0.6, JSON.stringify(q)); assert.ok(q.z > R.cz + 2 + 1.6, `in the way: ${q.z - R.cz}`); });
     P.bins.forEach(b => P.seats.forEach(s => assert.ok(Math.hypot(b.x - s.x, b.z - s.z) > 0.7, 'a bin in a chair')));
   });

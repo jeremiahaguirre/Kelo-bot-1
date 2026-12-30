@@ -49,6 +49,9 @@ function setupStationCtx() {
   loadScript(ctx, 'js/labridge.js');
   loadScript(ctx, 'js/lacity.js');
 
+  // (what stands on the forecourt, made by files this test does not load)
+  runInCtx(ctx, `THREE.Shape = class Shape { moveTo() {} lineTo() {} }; THREE.ExtrudeGeometry = class ExtrudeGeometry extends THREE.BoxGeometry { rotateX() { return this; } }; for (const k of ['laCarModel', 'laPolSignNight', 'laTables', 'intChairLA', 'laMakeOrganicTree']) if (typeof globalThis[k] === 'undefined') globalThis[k] = () => new THREE.Group(); if (typeof LA_TABLE === 'undefined') globalThis.LA_TABLE = { cafe: { at: 1.1 } };`);
+
   runInCtx(ctx, `
     var recordedBoxes = [];
     var recordedCyls = [];

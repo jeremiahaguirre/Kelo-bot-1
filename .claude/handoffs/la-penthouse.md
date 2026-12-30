@@ -2,6 +2,36 @@
 
 Brief: `git show origin/main:.claude/plans/la-penthouse.md` (its last part: the height). Sizes: `.claude/plans/la-penthouse-sizes.md`. Drawing: `docs/design/la/la-penthouse-A401.jpg` on design/map-plan.
 
+## State after LA penthouse #5 (2026-12-30): way up, both floors, under the pad and the uses are BUILT; NOT live; no sheet 2 yet
+- **Way up** (js/lapenthouseway.js, way.py): `laPhWayUp`, `laPhWayRails`, doors on hinges, floors shown by where he is, hands on rails and levers by where he is. Played up and down at 15:00: 0 jumps, hand 1 to 4 cm from the rails at its nearest. `ph.padWay()` for the helicopter (LA helicopter #2, session_014qc4kGzHzAvP5Npmv3bcYy, waits for word if points change: none did since 30ab711d, only the half landing's two points moved 8 cm north).
+- **Rooms:** upper.py (gallery, library corner, media room, 2 guest suites with baths, master, dressing, bath, lounge), main.py (lobby, bar, family lounge, spa room, study, scullery, wine hall, washroom; shades and bronzes in the great room), roof.py (plant bay, ribs, shaded deck). Shared furniture: furn.py (`floor(part, y)`, `@stands`). `laPhPaint2` colours are as written; the older ones come out darker (left so: sheet 1).
+- **His bed** is upstairs (`laPhSpots` toBed, byBed, inBed, bedYaw); the old bedroom and bath are only built without the kit. The sleep in the new bed was NOT played.
+- **Uses** (js/lapenthouseuse.js): 18 of them over one net of ways; a visit takes two others each time (`laPhPick`, `state.la.phRound`). All 18 reached and begun in the play, no jump; the last ones of each run (wine, shaded deck) were cut off by the run's end. Hands, median distance: rails, piano, table, bar, wardrobe 3.4 cm; study, scullery, book, basin 6 to 7; guest bed 12, telescope 15, switchboard 18: those three want nearer points.
+- **From the street** one plain shape stands for it (`laPhFar`, five drawings): compared at plaza and street, day and night; the pool's light at night was missing and is put back, NOT looked at again.
+- **Files:** models 9.8 MB (17.5 before `slim.mjs`, 7.2 before this machine). LA waits 12 s at most for its kits, then builds the old room.
+- **Run:** affected tests against f5ea2a56: 51 files passed; build:site, build:web; smoke 174 models, 0 page errors, 0 local 4xx. New tests: la-penthouse-way, la-penthouse-use (every way 25 cm clear, hands on things, seats).
+
+### Open, in this order
+1. **Room list (BUG-728) does NOT work yet.** Written: `.claude/handoffs/la-penthouse/lapenthousevisit.js` (to go to js/ and into laloader.js and build-lib.mjs once the visit code is on this branch; tests/guard-names refuses it before). Tried on a scratch join with trial/update4c (its side taken in 8 conflicts): the list opened on the Workshop because `laWorld.penthouse` was missing there though the kit was loaded. Cause not found: look for "LA build" in the console. `visitlist.js` is the play for it.
+2. **Not played:** his own choice for the pad (sunset, day visit; asked for by the coordinator), a whole visit with two rooms, sleep upstairs, the films on both screens after their cure, the softer lamp in the small rooms (`laPhLevels`), the ladder.
+3. **By chat:** each use has `ask`, and `state.la.phWish` is read by the visit; nothing sets it yet.
+4. No watering of the roof's plants, no carrying of a bottle to the table, no cooking; he swims upright still.
+5. **Sheet 2** (`rooms.py` takes every room; names in its V), the drawing's angle beside the drawing, then old saves, ways to the lobby, buying.
+6. Frame time: see below; Medium and the rooms themselves are not measured.
+
+### Tools, new
+- `rooms.py <port> <out> <hours> [names]` every room; `way.js`, `uses.js` (`__USES__` = the list), `visitlist.js`: put behind the first 13 lines of outside.js (`sed '/^\/\/ his terrace/,$d' outside.js`) for `play-check --do`. Blender: about 5 s a file, `PYTHONPATH=<numpy>`; out() slims by itself.
+- play-check deletes its single pictures at the end unless `--big`.
+
+### Frame time from the ground, 13:00 (software GL, compare only; one build, `VARS=vars-far.json`, 5 rounds, alone on the machine)
+| | now (plain shape) | all of it drawn | no penthouse at all |
+|---|---|---|---|
+| High, street | 1003.5 ms, 298 drawings | +6.3 %, 500 | -10.1 %, 292 |
+| Low, street | 436.7 ms, 244 | +16.4 %, 434 | -7.4 %, 238 |
+| Low, plaza | 408.9 ms, 236 | +26.2 %, 426 | -3.1 %, 230 |
+
+High at the plaza: cut off by my time limit, NOT measured. Against the build before (aca1c9bf, with the old glass room): NOT measured, that page drew 23 things, it never got into the city; so "no place slower than live" is NOT proven. The six drawings left still cost 3 to 10 %: its solid shape has 32,000 triangles (drop what is hidden inside, no shadow from small parts).
+
 ## State after LA penthouse #4 (2026-12-30): points 1 to 3 and 5 of the brief done, point 4 all but the ladder; NOT live
 Sheet 1 for Jeremiah: `la-penthouse/sheet-1.jpg` (not shown to him by me; `sheet1.py`). The way up and the rooms are only PLANNED: `.claude/plans/la-penthouse-upstairs.md`, sizes and places worked out. **Build from there next.**
 - **Seen in pictures:** tiles clear from the deck; travertine cloudy with pores; Calacatta Viola book-matched (own pictures: tools/blender/penthouse/textures.py viola, arabescato, venetian, travertine); Venetian plaster; book spines; tie holes; the pit's sides lit; the pale slab was the spa's bare concrete behind the pool's clear end wall (tiled now); the sun spot in Tower A's glass gone (js/lafacade.js: the sky picture's own sun counts little); the ceiling lamp no longer lights the drum and windbreak through the roof.

@@ -884,9 +884,10 @@ function keloSwimPose(a, out, t, dt, v, yawRate, swim, holding) {
       const k = swim.k;
       const move = swim.lessonFloat ? 0 : clamp01(v / 0.9);
       const bob = Math.sin(t * 2.3) * 0.045;
-      const waterY = (typeof WATER_LEVEL === 'number' ? WATER_LEVEL : -0.18);
+      const pool = typeof indoorTrip !== 'undefined' && indoorTrip.active && Number.isFinite(indoorTrip.pool);
+      const waterY = pool ? indoorTrip.pool : (typeof WATER_LEVEL === 'number' ? WATER_LEVEL : -0.18);
       // Target root Y so his head/visor stays cleanly above the waterline
-      const baseY = Number.isFinite(state.botAltitudeY) ? state.botAltitudeY : keloGroup.position.y;
+      const baseY = pool ? indoorTrip.pos.y : Number.isFinite(state.botAltitudeY) ? state.botAltitudeY : keloGroup.position.y;
       const floatY = swim.lessonFloat
         ? (waterY - 1.18 + bob)
         : (waterY - (1.42 - 0.34 * move) + bob);

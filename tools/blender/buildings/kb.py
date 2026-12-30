@@ -284,7 +284,7 @@ def write_footprint(out_path):
         json.dump({'head_m': FOOT_HEAD, 'step_m': FOOT_STEP, 'boxes': boxes}, f, separators=(',', ':'))
     print('KELO_FOOTPRINT %s %d boxes' % (os.path.basename(path), len(boxes)))
 
-def finish(out_path, meta=None, render=None):
+def finish(out_path, meta=None, render=None, smooth=None):
     """Join each part's meshes per material, put them under one empty per part, export the GLB and
     print its size, triangle count and bounds (metres)."""
     bpy.ops.object.select_all(action='DESELECT')
@@ -313,7 +313,9 @@ def finish(out_path, meta=None, render=None):
             j.parent = emp
             # one shared normal per flat face; keep the hard edges of the boxes
             for poly in j.data.polygons:
-                poly.use_smooth = False
+                poly.use_smooth = smooth is not None
+            if smooth is not None:   # (furniture: round where the faces turn less than this many degrees, else a hard edge)
+                j.data.use_auto_smooth = True; j.data.auto_smooth_angle = math.radians(smooth)
             tris_total += sum(len(p.vertices) - 2 for p in j.data.polygons)
         for lp, name, gx, gy, gz in _lights:
             if lp != part:

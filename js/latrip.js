@@ -295,15 +295,15 @@ async function laTween(ms, fn) {
 
 // Down on to a seat, and up off it: his place is the seat's at once, and the sit clip carries him there (its root channel, js/kelo-clips.js
 // keloClipRoot), his hips back and down as his knees bend. Moved along by hand as well he sank through the seat's edge on straight legs
-async function laTakeSeat(to) {
+async function laTakeSeat(to, act = 'sit') {
       indoorTrip.pos.x = to.x; indoorTrip.pos.y = to.y; indoorTrip.pos.z = to.z;
-      indoorTrip.pose = () => keloAction('sit');
-      await laTween(1300, () => {});
+      indoorTrip.pose = () => keloAction(act);
+      await laTween(act === 'sit' ? 1300 : 1750, () => {});
     }
-async function laLeaveSeat(to) {
+async function laLeaveSeat(to, act = 'sit') {
       indoorTrip.pose = null;
       indoorTrip.pos.x = to.x; indoorTrip.pos.y = to.y; indoorTrip.pos.z = to.z;
-      await laTween(1350, () => {});
+      await laTween(act === 'sit' ? 1350 : 1750, () => {});
     }
 // At a table out of doors, facing it, his legs under it and his hands over its top all the while: from before he sits down to after he is up (he held his
 // food at his knees, through the board). q: the seat { x, y, z, yaw }, the table's top (its height in the world) and edge (how far before him it begins),

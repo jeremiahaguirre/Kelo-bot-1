@@ -614,7 +614,7 @@ function* laBuildPenthouse(g, W, tb, h) {
       ltrWall(ltrInM(s, (bathX0 + Hm) / 2, zW), K, Hm - bathX0, RH, [{ x: -1.2 - (bathX0 + Hm) / 2, w: 0.9 }, { x: 5.1 - (bathX0 + Hm) / 2, w: 0.9 }]);
       [bathX0, bedX0].forEach(x => ltrWall(ltrInM(s, x, (zW - 0.06 - Dm) / 2, Math.PI / 2), K, Dm + zW - 0.06 - 0.06, RH));
       const kz0 = zf + 1.4, kz1 = zW + 1.1;                      // the kitchen wall's ends (metres, local z)
-      ltrWall(ltrInM(s, -lh - 0.07, (kz0 + kz1) / 2, Math.PI / 2), K, kz0 - kz1, RH);
+      if (!kit) ltrWall(ltrInM(s, -lh - 0.07, (kz0 + kz1) / 2, Math.PI / 2), K, kz0 - kz1, RH);
       ltrB(s, 5.0 - 0.12, 0.015, Dm + zW - 0.12, K.tile, (bathX0 + bedX0) / 2, 0.025, (zW - 0.06 - Dm) / 2, { shadow: false });  // the bathroom's floor
       if (!kit) ltrB(s, 5.0 - 0.12, 2.0, 0.02, K.frosted, (bathX0 + bedX0) / 2, 1.0, -Dm + 0.06, { shadow: false });                         // frosted film on its glass
       laMergeStatic(shell);
@@ -656,6 +656,9 @@ function* laBuildPenthouse(g, W, tb, h) {
       yield;
       // living room (south-west): a 2.6 m sofa facing the sea (west), two armchairs, a coffee table, a rug, lamps
       const sofa = { x: -4.0, z: -3.6 };
+      const kitZ = (kz0 + kz1) / 2, islandX = -lh - 0.43 - 1.45 - 0.48;      // (a 1.1 m aisle between the run and the island)
+      // (the great room of the new penthouse is a model of its own, js/lapenthouserooms.js; without it these)
+      if (!kit) {
       ltrRug(ltrInM(m, -5.6, sofa.z), K, 4.4, 3.4);
       ltrSofa(ltrInM(m, sofa.x, sofa.z, -Math.PI / 2), K, 2.6, K.fabric, K.fabricLight);
       ltrCoffeeTable(ltrInM(m, -5.8, sofa.z, Math.PI / 2), K, 1.2, 0.6);
@@ -663,7 +666,7 @@ function* laBuildPenthouse(g, W, tb, h) {
       ltrArmchair(ltrInM(m, -5.8, -1.2, Math.PI), K, K.fabricBlue);
       ltrSideTable(ltrInM(m, -4.0, -5.3), K);
       ltrFloorLamp(ltrInM(m, -3.85, -1.85), K);
-      [[-Hm + 0.6, -0.7], [-Hm + 0.6, -7.6], [Hm - 0.6, -0.7], [Hm - 0.6, -7.2], [Hm - 0.6, zW + 0.6]].slice(kit ? 4 : 0).forEach(([x, z]) => ltrPlant(ltrInM(m, x, z), K, 1.7));
+      [[-Hm + 0.6, -0.7], [-Hm + 0.6, -7.6], [Hm - 0.6, -0.7], [Hm - 0.6, -7.2], [Hm - 0.6, zW + 0.6]].forEach(([x, z]) => ltrPlant(ltrInM(m, x, z), K, 1.7));
       yield;
       // the reading corner (south-east): two armchairs facing out, a side table, a lamp, a rug
       ltrRug(ltrInM(m, 5.4, -2.9), K, 3.0, 2.2, K.rugDark, K.rug);
@@ -672,9 +675,7 @@ function* laBuildPenthouse(g, W, tb, h) {
       ltrFloorLamp(ltrInM(m, 3.7, -2.7), K);
       yield;
       // the kitchen along its wall west of the core, the island and its stools, pendants over it
-      const kitZ = (kz0 + kz1) / 2;
       ltrKitchen(ltrInM(m, -lh - 0.13 - 0.3, kitZ, -Math.PI / 2), K, Math.min(5.2, kz0 - kz1 - 0.2));
-      const islandX = -lh - 0.43 - 1.45 - 0.48;      // (a 1.1 m aisle between the run and the island)
       ltrIsland(ltrInM(m, islandX, kitZ, -Math.PI / 2), K, 2.6);
       [-0.9, 0, 0.9].forEach(dz => ltrPendant(m, K, islandX + 0.1, kitZ + dz, 3.2, 1.05));
       yield;
@@ -683,6 +684,7 @@ function* laBuildPenthouse(g, W, tb, h) {
       ltrDining(ltrInM(m, din.x, din.z, Math.PI / 2), K, 2.2);
       [-0.6, 0.6].forEach(dz => ltrPendant(m, K, din.x, din.z + dz, 3.2, 1.0));
       yield;
+      }
       // the bedroom (north-east): a king bed, its head on the bathroom wall facing east, nightstands, a bench,
       // a wardrobe on the front wall, an armchair by the glass, a rug
       const bedZ = (zW - Dm) / 2, bedX = bedX0 + 0.06 + 0.14 + 2.03 / 2;
@@ -703,13 +705,17 @@ function* laBuildPenthouse(g, W, tb, h) {
       yield;
       // the study (north-west, open to the living room): a desk facing the glass, a bookcase on the bathroom
       // wall, a leather reading chair and its lamp
+      if (!kit) {   // (the library and the dining table stand here in the new one)
       ltrDesk(ltrInM(m, (bathX0 - Hm) / 2, -Dm + 1.0), K);
       ltrBookcase(ltrInM(m, bathX0 - 0.06 - 0.2, (zW - Dm) / 2, -Math.PI / 2), K, 3.2, 2.4);
       ltrArmchair(ltrInM(m, -Hm + 1.2, zW - 1.2, Math.PI * 0.7), K, K.leather, K.leather);
       ltrFloorLamp(ltrInM(m, -Hm + 0.5, zW - 0.4), K);
+      }
       yield;
       // the room's own light after dark (and the lamps' glow), visible from the street
-      ltrRoomLight(W, frame, -2.5 * U, 2.9 * U, -6 * U, 34, 18 * U);
+      // (the new one's: under the great room's ceiling lamps, 6.7 m up, and just inside the roof's raised block: from further out it lit that block's outside through the roof)
+      if (kit) { const p = laPhOld(9.8, 11.2); ltrRoomLight(W, frame, p.x * U, 6.7 * U, p.z * U, 130, 13 * U); }
+      else ltrRoomLight(W, frame, -2.5 * U, 2.9 * U, -6 * U, 34, 18 * U);
       yield;
       // the lamps and ceiling light lines once it is his (they show from the street at night)
       const lampMat = new THREE.MeshStandardMaterial({ color: 0xfff3d6, emissive: 0xffd9a0, emissiveIntensity: 0, roughness: 0.6 });
@@ -720,8 +726,8 @@ function* laBuildPenthouse(g, W, tb, h) {
       laSignBack(sale); sale.position.set(lift.door.x, LA_CURB + laM(2.6) + 0.7, lot.z1 + 0.2); W.group.add(sale);
       const banner = laPolSignNight(W, 'PENTHOUSE FOR SALE', laM(8.0), laM(1.2), { bg: '#b91c1c', fg: '#ffffff', on: 0.9, day: 0.15, family: 'Arial Black, Arial, sans-serif' });
       laSignBack(banner); banner.position.set(laM(6), roomH * 0.55, 0.08);
-      // (on the new one it hangs on the glass over the terrace door of the salon's great window)
-      if (kit) { const p = laPhXZ(-0.16, 9.5); banner.position.set(p.x - tb.cx, laM(3.05), p.z - zS); }
+      // (on the new one it hangs on the south glass, over the door to the fire pit)
+      if (kit) { const p = laPhXZ(5.4, 22.05); banner.position.set(p.x - tb.cx, laM(3.05), p.z - zS); }
       frame.add(banner);
       const plate = laPolSignNight(W, 'PENTHOUSE · KELO-1', laM(2.4), laM(0.45), { bg: '#1e293b', fg: '#fde68a', on: 1.4, day: 0.2, family: 'Arial, sans-serif' });
       laSignBack(plate); plate.position.copy(sale.position); W.group.add(plate);
@@ -736,7 +742,8 @@ function* laBuildPenthouse(g, W, tb, h) {
       yield;
       // (the room's light in front of the lift door, not in the middle of the floor plate, which is the core)
       const ph = { id: 'penthouse', name: 'the Tower B Penthouse', g: frame, H: floorY + roomH, camH: 11, camOut: 10, cutIn: true, viewBox: kit ? laPhViewBox(floorY) : laViewBox(x0, x1, tb.z0 + 1, zS, floorY, floorY + roomH), lightAt: { x: 0, z: laM(zf + 2.5), y: floorY + roomH - 0.8 },
-        sofa: { x: laM(sofa.x), z: laM(sofa.z) }, bed: { x: laM(bedX), z: laM(bedZ) }, half, D, coreZ, coreFront: laM(zf + 1.2), lift, signs: { sale, banner, plate }, lampMat, spots };
+        sofa: { x: laM(sofa.x), z: laM(sofa.z) }, bed: { x: laM(bedX), z: laM(bedZ) }, half, D, coreZ, coreFront: laM(zf + 1.2), lift, terrace: kit, signs: { sale, banner, plate }, lampMat, spots };
+      if (kit) ph.spots = laPhSpots(spots);
       W.penthouse = ph;
       laGlassRoom(W, 'penthouse', ph.viewBox, frame);
       let owned = null, next = 0;
@@ -792,10 +799,10 @@ async function laPenthouseDown(ph) {
 // Sit down on a seat at `seat` (LA-local, its height y) from where he stands, and back up after ms
 // key: the sit's job (la.penthouse.visit, la.skylounge). Its time sat is kept in the save (state.la.sit), so a
 // reload part-way through carries the same sit on next time instead of starting it over.
-async function laSitFor(seat, ms, key = null) {
+async function laSitFor(seat, ms, key = null, act = 'sit') {
       const x0 = indoorTrip.pos.x, z0 = indoorTrip.pos.z, y0 = indoorTrip.pos.y;
       const sy = seat.y - (KELO_LEG_Y - KELO_THIGH_R), sx = seat.x + LA_ORIGIN.x, sz = seat.z + LA_ORIGIN.z;
-      await laTakeSeat({ x: sx, y: sy, z: sz });
+      await laTakeSeat({ x: sx, y: sy, z: sz }, act);
       const L = key && typeof laState === 'function' ? laState() : null;
       const prev = L && L.sit && L.sit.key === key ? Math.max(0, Number(L.sit.doneMs) || 0) : 0;
       if (L) L.sit = { key, doneMs: prev };
@@ -807,7 +814,7 @@ async function laSitFor(seat, ms, key = null) {
         if (L && L.sit) { L.sit.doneMs += d; if (typeof savePersistentBrainState === 'function') savePersistentBrainState(); }
       }
       if (L) L.sit = null;
-      await laLeaveSeat({ x: x0, y: y0, z: z0 });
+      await laLeaveSeat({ x: x0, y: y0, z: z0 }, act);
     }
 
 // His own bed up there (js/jobtimes.js la.penthouse.rest): the first time he is in it (not in the morning: he lay down at 7:33, up since 7:00), and when he is tired or it is night. The time slept is kept
@@ -862,12 +869,12 @@ async function laVisitPenthouse(W) {
         if (tired) await laPenthouseSleep(W, ph);
         // the kitchen: a coffee from the machine on the counter
         await laWalkLocal([A(S.hall), A(S.kitchen)], 1.2);
-        laFace(laShopYaw(ph, Math.PI / 2));
+        laFace(S.kitchenYaw ?? laShopYaw(ph, Math.PI / 2));
         state.moodTitle = 'Making a coffee in his kitchen';
         await laKitchenCoffee(ph);
         // the sofa, facing west to the sea
         await laWalkLocal([A(S.hall), A(S.living), A(S.sofaFront)], 1.2);
-        laFace(laShopYaw(ph, -Math.PI / 2));
+        laFace(S.sofaYaw ?? laShopYaw(ph, -Math.PI / 2));
         state.moodTitle = 'Relaxing in his penthouse';
         state.speechBubble = 'The whole of LA out of my own window…';
         const seat = A(S.seat);
@@ -875,10 +882,11 @@ async function laVisitPenthouse(W) {
         else
         // he sits with the view for the visit's time (the rest of the visit, about 40 s of it, comes after)
         await laSitFor({ x: seat.x, z: seat.z, y: ph.g.position.y + laM(0.45) }, Math.max(8000, (typeof laJobLeft === 'function' ? laJobLeft('la.penthouse.visit', t0) : 0) / (LA_TIME_SCALE || 1) - 40000), 'la.penthouse.visit');
-        await laWalkLocal([A(S.glass)], 1.2);
+        await laWalkLocal([A(S.living), A(S.glass)], 1.2);
         laFace(laShopYaw(ph, 0));
         state.speechBubble = 'The ocean on one side, the hills on the other.';
         await laWait(3000);
+        if (ph.terrace) { await laPhOutside(W, ph); await laWalkLocal([A(S.glass)], 1.2); }   // (the pool, a lounger or the fire: js/lapenthouserooms.js)
         state.moodTitle = 'Leaving his penthouse';
         await laWalkLocal([A(S.living), A(S.hall)], 1.2);
         await laPenthouseDown(ph);
@@ -908,7 +916,7 @@ async function laPenthouseViewing(W, pay) {
         up = true;
         state.moodTitle = 'Looking round the penthouse';
         await laWalkLocal([A(S.hall), A(S.kitchen)], 1.2);
-        laFace(laShopYaw(ph, Math.PI / 2));
+        laFace(S.kitchenYaw ?? laShopYaw(ph, Math.PI / 2));
         await laWait(2500);
         await laWalkLocal([A(S.hall), A(S.living), A(S.glass)], 1.2);
         laFace(laShopYaw(ph, 0));
@@ -1323,11 +1331,11 @@ async function laCafeCup() {
     }
 // In his own kitchen: an empty cup stands under the machine's spout (put there while he is on his way up); he works the machine, the coffee runs into it,
 // he takes it and drinks it there. (He stood at the machine for five seconds, took nothing and sat down)
-function laKitchenAt(ph, h, ahead, o = new THREE.Vector3()) { const p = laPhAt(ph, { x: ph.spots.kitchen.x + ahead, z: ph.spots.kitchen.z }); return o.set(p.x + LA_ORIGIN.x, ph.g.position.y + laM(h), p.z + LA_ORIGIN.z); }
+function laKitchenAt(ph, h, ahead, o = new THREE.Vector3()) { const p = laPhAt(ph, { x: ph.spots.kitchen.x + ahead, z: ph.spots.kitchen.z }); return o.set(p.x + LA_ORIGIN.x, ph.g.position.y + laM(h + (ph.spots.lift || 0)), p.z + LA_ORIGIN.z); }
 async function laKitchenCup(ph) {
       try {
         if (ph.cup && ph.cup.parent) return ph.cup; const cup = await laCafeCup(); if (!cup) return null;
-        cup.userData.sip(1); laKitchenAt(ph, 0.901, ph.spots.spout, cup.position); cup.rotation.y = laShopYaw(ph, Math.PI / 2); scene.add(cup); return ph.cup = cup;
+        cup.userData.sip(1); laKitchenAt(ph, 0.901, ph.spots.spout, cup.position); cup.rotation.y = ph.spots.kitchenYaw ?? laShopYaw(ph, Math.PI / 2); scene.add(cup); return ph.cup = cup;
       } catch (e) { return null; }
     }
 async function laKitchenCoffee(ph) {

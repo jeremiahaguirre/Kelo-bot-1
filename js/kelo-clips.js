@@ -71,6 +71,8 @@ const KP = (() => {
     // low in a sports car's bucket seat: reclined about 36 degrees, thighs a little above level, knees bent
     // and feet out on the floor ahead, hands on his thighs, head up to see the road (js/lalife.js the Kuber)
     coupe: { bodyX: -0.62, headX: 0.48, lLegX: -1.75, rLegX: -1.75, lLegZ: -0.05, rLegZ: 0.05, lKneeX: 1.0, rKneeX: 1.0, lFootX: -0.35, rFootX: -0.35, lArmX: -0.75, rArmX: -0.75, lArmZ: -0.12, rArmZ: 0.12, lElbowX: -0.75, rElbowX: -0.75, lGrip: 0.3, rGrip: 0.3, lift: 0 },
+    // back on a lounger: its back at 48 degrees, his legs out along it, his hands by his sides (js/lapenthouserooms.js)
+    lounge: { bodyX: -0.72, headX: 0.42, lLegX: -1.55, rLegX: -1.55, lLegZ: -0.05, rLegZ: 0.05, lKneeX: 0.1, rKneeX: 0.1, lFootX: 0.15, rFootX: 0.15, lArmX: 0.3, rArmX: 0.3, lArmZ: -0.2, rArmZ: 0.2, lElbowX: -0.75, rElbowX: -0.75, lift: 0 },
     // hands on a wheel or handlebars
     wheel: { lArmX: -0.62, rArmX: -0.62, lArmZ: 0.04, rArmZ: -0.04, lElbowX: -0.72, rElbowX: -0.72, lGrip: 0.85, rGrip: 0.85 },
     // a palette in his left hand, held at his side in front
@@ -95,6 +97,22 @@ const KELO_CLIP_DEFS = {
     [0.75, { lLegX: -0.55, rLegX: -0.55, lKneeX: 0.9, rKneeX: 0.9, lift: -0.08, bodyX: 0.35, headX: -0.05, lArmX: -0.4, rArmX: -0.4, root: 0.2 }, 's'],
     [1.05, { bodyX: -0.05, headX: -0.08, root: 0 }, 'o'],
     [1.3, { root: 0 }, 's']] },
+  // Down on a lounger: he sits on it, his legs come up, he lies back; and the same way up
+  loungeDown: { k: [
+    [0, { root: 1 }],
+    [0.3, kpm(keloClipSquat(0.1), { bodyX: 0.3, headX: 0.25, lArmX: -0.3, rArmX: -0.3, root: 1 }), 's'],
+    [0.7, { lLegX: -1.15, rLegX: -1.15, lKneeX: 1.45, rKneeX: 1.45, lift: -0.08, bodyX: 0.45, headX: 0.1, lArmX: 0.25, rArmX: 0.25, lArmZ: -0.25, rArmZ: 0.25, root: 0.35 }, 's'],
+    [1.0, kpm(KP.chair, { lKneeX: 0.9, rKneeX: 0.9, bodyX: 0.1, lArmX: 0.4, rArmX: 0.4, root: 0 }), 's'],
+    [1.7, kpm(KP.lounge, { root: 0 }), 's']] },
+  loungeIdle: { k: [
+    [0, kpm(KP.lounge)],
+    [2.0, { headY: 0.3, headX: 0.4 }, 's'], [4.2, { headY: 0.32, headZ: 0.05 }, 's'], [6.0, { headY: -0.22 }, 's'], [8.0, { headY: -0.2 }, 's'], [9.4, { headY: 0 }, 's']], base: 'first' },
+  loungeUp: { k: [
+    [0, kpm(KP.lounge, { root: 1 })],
+    [0.6, kpm(KP.chair, { lKneeX: 0.9, rKneeX: 0.9, bodyX: 0.15, lArmX: 0.4, rArmX: 0.4, root: 1 }), 's'],
+    [0.95, kpm(KP.chair, { lKneeX: 1.38, rKneeX: 1.38, bodyX: 0.6, headX: 0.15, lArmX: -0.6, rArmX: -0.6, lElbowX: -0.3, rElbowX: -0.3, root: 1 }), 's'],
+    [1.35, { lLegX: -0.55, rLegX: -0.55, lKneeX: 0.9, rKneeX: 0.9, lift: -0.08, bodyX: 0.35, headX: -0.05, lArmX: -0.4, rArmX: -0.4, root: 0.2 }, 's'],
+    [1.7, { root: 0 }, 's']] },
   sitIdle: { k: [
     [0, kpm(KP.chair, { bodyX: 0.06, lArmX: -0.5, rArmX: -0.5, lElbowX: -0.9, rElbowX: -0.9 })],
     [1.4, { headY: 0.35, headX: -0.05 }, 's'], [2.0, { headY: 0.38, headZ: 0.12 }, 's'],
@@ -779,6 +797,7 @@ function PKW() { return KP.wheel; }
 // pickaxe or axe head swings out on the far end); ride: allowed (legs too) while riding; bi/bo: blend in/out seconds; mode: keloAnim.mode
 const KELO_ACTS = {
   sit: { in: 'sitDown', loop: ['sitIdle', 'sitIdle', 'sitFeet'], out: 'standUp', grp: 'seat', hold: 1 },
+  lounge: { in: 'loungeDown', loop: ['loungeIdle'], out: 'loungeUp', grp: 'seat', hold: 1 },
   read: { in: 'sitDown', loop: ['readSit'], out: 'standUp', grp: 'seat', hold: 1 },   // (js/reading.js)
   type: { in: 'sitDown', loop: ['typeBurst', 'typeBurst', 'typePause'], out: 'standUp', grp: 'seat', hold: 1, add: KP.chair },
   eat: { in: 'sitDown', loop: ['eatBite', 'eatChew', 'eatBite', 'eatSip'], out: 'standUp', grp: 'seat', hold: 1, add: KP.chair },

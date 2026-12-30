@@ -5,7 +5,7 @@ F=51.164
 W={'W':(191.6,1.6,0,-118.98,0,1.6),'S':(239.6,0,-1.6,-70.98,-1.6,0),'E':(200.16,0,1.6,-70.98,-1.6,0)}[way]
 def L(p): return (W[0]+W[1]*p[0]+W[2]*p[2],F+1.6*p[1],W[3]+W[4]*p[0]+W[5]*p[2])
 # P-frame views: camera, aim, fov
-V={'roof':((-14,16,30),(14,8,13),50),'in':((2,2.2,20.5),(16,3.0,5),72),'corner':((-9,2.4,30),(4,1.5,20),60),'under':((-22,-9,32),(2,0,14),45),'pitc':((3.6,2.2,30),(-1,0,25),60),'pool':((-2.2,1.65,17.5),(-14,.2,2),62),'pool2':((-1.0,1.65,2.0),(-12,.3,20),62),'salon':((8.5,1.65,8),(-8,1.6,11),66),'pit':((2.5,1.4,23.6),(-6,1.2,32),62),
+V={'hearth':((8.6,2.2,12.2),(4.6,2.3,1),66),'lib':((1.6,1.75,17.6),(12.5,2.7,8),66),'kit':((9.4,1.7,16.2),(15.5,1.2,19.4),62),'stairs':((7.6,1.7,14.2),(13,2.3,11.2),66),'cut':((-24,20,42),(9.5,1.6,11.5),31),'chairs':((-3.6,1.9,8.6),(-2,.4,1.5),52),'pool3':((-3.9,2.6,18.8),(-4.4,.0,7),58),'pit2':((.6,1.9,20.9),(-.6,-.1,26.5),66),'bed':((1.2,2.4,31.5),(6.5,.9,26.5),55),'sky':((26,10.4,25),(17,8.3,18),58),'roof':((-14,16,30),(14,8,13),50),'in':((2,2.2,20.5),(16,3.0,5),72),'corner':((-9,2.4,30),(4,1.5,20),60),'under':((-22,-9,32),(2,0,14),45),'pitc':((3.6,2.2,30),(-1,0,25),60),'pool':((-2.2,1.65,17.5),(-14,.2,2),62),'pool2':((-1.0,1.65,2.0),(-12,.3,20),62),'salon':((8.5,1.65,8),(-8,1.6,11),66),'pit':((2.5,1.4,23.6),(-6,1.2,32),62),
  'deck':((-0.7,1.65,6.5),(-13,.35,15),64),'salon2':((8.8,1.65,6),(-6,2.3,14.5),70),
  'draw':((-31,28,50),(10,1.5,13.5),31),'draw2':((-24,17,40),(8,1.0,15),33),'top':((12,60,14),(12,0,13.9),36),'lounge':((8.8,1.65,3),(0,1.3,20),70)}
 X={'plaza':((150,3,-10),(215,34,-95),52),'plaza2':((176,3,14),(212,33,-80),50),'street':((184,3,2),(222,31,-99),62),'beach':((-262,3,75),(215,40,-100),20),'over':((120,85,40),(215,45,-90),44)}
@@ -16,4 +16,6 @@ for n in names.split(','):
     d=math.dist(a,b); k=30/d; vs.append([n,*a,*[p+(q-p)*k for p,q in zip(a,b)],f])
 q=lambda d:u.urlopen(u.Request(f'http://localhost:{port}',json.dumps(d).encode()),timeout=300).read().decode().strip()
 q({"eval":"laWorld.penthouse.signs.banner.visible=false;controls.maxPolarAngle=Math.PI;controls.minDistance=0;controls.maxDistance=1e6;1"})
-print(way,q({"views":vs,"hours":[float(h) if '.' in h else int(h) for h in hrs.split(',')],"out":out}))
+CUT='''(()=>{const on=%s,G=laWorld.group.getObjectByName('la-penthouse-shell'),m=laWorld.phMats;G.children[2].visible=on;G.traverse(o=>{if(o.isMesh&&(o.material===m.glass||o.material===m.zinc||o.material===m.spandrel)&&!/room/.test(o.parent.name))o.visible=on;});laWorld.group.traverse(o=>{if(/^la-scrub/.test(o.name))o.visible=true});return G.children.map(c=>c.name+c.children.length)})()'''%('false' if 'cut' in sys.argv[6:] else 'true')
+c=q({"eval":CUT}); 'cut' in sys.argv[6:] and print(c)
+print(way,q({"views":vs,"hours":[float(h) if '.' in h else int(h) for h in hrs.split(',')],"out":__import__("os").path.abspath(out)}))

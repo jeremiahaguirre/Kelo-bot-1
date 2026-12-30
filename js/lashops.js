@@ -1347,7 +1347,7 @@ function* laFinishInteriors(W) {
         const c = camera.position, k = indoorTrip.pos;
         W.interiors.forEach(g => {
           const p = g.userData.wp, dc = Math.hypot(p.x - c.x, p.z - c.z), dk = k ? Math.hypot(p.x - k.x, p.z - k.z) : 1e9;
-          g.visible = dc < 70 || dk < 30; g.userData.solidKept = !g.visible;   // (still in his way: js/solid.js)
+          g.visible = dc < (g.userData.far || 70) || dk < 30; g.userData.solidKept = !g.visible;   // (still in his way: js/solid.js)
         });
       });
     }

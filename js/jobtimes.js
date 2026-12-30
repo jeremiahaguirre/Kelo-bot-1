@@ -191,6 +191,9 @@ const JOB_TIMES = Object.freeze({
   'la.studio.take': 2,                // one film take incl. reset
   'la.studio.day': 20,               // a shooting day at most: audition, costume, three takes, no filler
   'la.penthouse.rest': 4,
+  'la.penthouse.swim': 4,             // lengths of his pool
+  'la.penthouse.lounger': 3,
+  'la.penthouse.fire': 4,
   'la.beach.swim': 8,
   'la.pier.stroll': 8,
   'la.dealer.testdrive': 8,

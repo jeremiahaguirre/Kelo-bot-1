@@ -40,8 +40,8 @@ describe('the LA penthouse shell: the sizes on sheet A-401', () => {
 // On the tower (js/lapenthouserooms.js, js/ladowntown.js): Jeremiah, 2026-12-30: "The tower should be the same height but just remove floors below the penthouse"
 describe('the LA penthouse on Tower B', () => {
   const js = f => fs.readFileSync(path.join(__dirname, '../js', f), 'utf8'), U = 1.6;
-  const T = new Function('return ' + /const LA_TOWER_B = (\{.*\});/.exec(js('ladowntown.js'))[1])(), W = new Function('return ' + /const LA_PH_WAY = (\{.*?\});/.exec(js('lapenthouserooms.js'))[1])();
-  const at = (px, pz) => ({ x: W.ox + W.xx * px + W.xz * pz, z: W.oz + W.zx * px + W.zz * pz });
+  const T = new Function('return ' + /const LA_TOWER_B = (\{.*\});/.exec(js('ladowntown.js'))[1])(), W = new Function('return ' + /const LA_PH_AT = (\{.*?\});/.exec(js('lapenthouserooms.js'))[1])();
+  const at = (px, pz) => ({ x: W.x + px * U, z: W.z + pz * U });
   it('its roof\'s edge lies where the old one\'s did (64.988 units); whole storeys went, the floor lies on the tower', () => {
     const edge = +/const LA_PH_EDGE = ([\d.]+)/.exec(js('ladowntown.js'))[1], floor = T.roof - edge * U;
     near(box('roof', 'zinc').hi[1] > 8.64 ? edge : 0, 8.64, 0.001, 'the edge'); near((56 - T.h) / 6.0625, Math.round((56 - T.h) / 6.0625), 1e-6, 'storeys gone');
@@ -51,7 +51,35 @@ describe('the LA penthouse on Tower B', () => {
     const c = /CX, CZ, SHW, SHD = ([\d., ]+)/.exec(fs.readFileSync(path.join(__dirname, '../tools/blender/penthouse/shell.py'), 'utf8'))[1].split(',').map(Number), p = at(c[0], c[1]);
     near(p.x, T.core.x, 0.01, 'x'); near(p.z, T.core.z, 0.01, 'z'); near(p.x, (T.was.x0 + T.was.x1) / 2, 0.01, 'as before, x'); near(p.z, (T.was.z0 + T.was.z1) / 2, 0.01, 'as before, z');
   });
-  it('the pool hangs out over the plaza, not before Tower A', () => {
-    const w = box('pool_water'), a = at(w.lo[0], w.lo[2]), b = at(w.hi[0], w.hi[2]); assert.ok(Math.min(a.z, b.z) > -77.4 + 10, `south of Tower A's front (${a.z}, ${b.z})`);
+  it('as drawn (Jeremiah: "West"): the pool on the west side, clear of Tower A by 7 m at least, the fire pit on the south', () => {
+    const p = box('base', 'acrylic'), f = box('fire'); assert.ok(at(p.lo[0], 0).x - 163.072 > 7 * U, `the pool ends at x ${at(p.lo[0], 0).x}`); assert.ok(f.lo[2] > 22.1, 'the fire'); assert.ok(p.hi[0] < -4.6, 'west of the deck');
   });
+});
+
+// His ways through the great room and over the terraces (js/lapenthouserooms.js) against everything that stands there, from the models' own triangles
+describe('the LA penthouse: he walks clear of the furniture', () => {
+  const src = fs.readFileSync(path.join(__dirname, '../js/lapenthouserooms.js'), 'utf8');
+  const O = new Function('return ' + /const LA_PH_OUT = (\{[\s\S]*?\n\});/.exec(src)[1])();
+  const S = {}; for (const m of src.matchAll(/(out|hall|kitchen|living|sofaFront|glass): P\(([-\d.]+), ([-\d.]+)\)/g)) S[m[1]] = [+m[2], +m[3]];
+  const pts = [];   // points on all that stands between his shins and his head, 6 cm apart at most
+  for (const f of ['salon', 'terrace']) {
+    const b = fs.readFileSync(path.join(__dirname, `../assets/models/la-penthouse/${f}.glb`)), n = b.readUInt32LE(12), G = JSON.parse(b.subarray(20, 20 + n).toString()), at = 28 + n;
+    for (const q of G.nodes) {
+      if (q.mesh === undefined || /^(library|hearth)/.test(q.name) || /rug/.test(q.name)) continue;
+      for (const p of G.meshes[q.mesh].primitives) {
+        const A = G.accessors[p.attributes.POSITION], V = G.bufferViews[A.bufferView], I = G.accessors[p.indices], J = G.bufferViews[I.bufferView], t = q.translation || [0, 0, 0];
+        const v = i => [0, 1, 2].map(k => b.readFloatLE(at + (V.byteOffset || 0) + (A.byteOffset || 0) + i * (V.byteStride || 12) + k * 4) + t[k]);
+        const ix = i => (I.componentType === 5125 ? b.readUInt32LE(at + (J.byteOffset || 0) + (I.byteOffset || 0) + i * 4) : b.readUInt16LE(at + (J.byteOffset || 0) + (I.byteOffset || 0) + i * 2));
+        for (let i = 0; i < I.count; i += 3) {
+          const T = [v(ix(i)), v(ix(i + 1)), v(ix(i + 2))]; if (Math.min(...T.map(q => q[1])) > 1.75 || Math.max(...T.map(q => q[1])) < 0.12) continue;
+          const l = Math.max(...[0, 1, 2].map(k => Math.hypot(...T[k].map((c, j) => c - T[(k + 1) % 3][j])))), m = Math.max(1, Math.ceil(l / 0.06));
+          for (let a = 0; a <= m; a++) for (let c = 0; c <= m - a; c++) { const u = a / m, w = c / m, y = T[0][1] + (T[1][1] - T[0][1]) * u + (T[2][1] - T[0][1]) * w; if (y > 0.12 && y < 1.75) pts.push(T[0][0] + (T[1][0] - T[0][0]) * u + (T[2][0] - T[0][0]) * w, T[0][2] + (T[1][2] - T[0][2]) * u + (T[2][2] - T[0][2]) * w); }
+        }
+      }
+    }
+  }
+  const clear = (a, b) => { let best = 9, dx = b[0] - a[0], dz = b[1] - a[1], L = dx * dx + dz * dz || 1; for (let i = 0; i < pts.length; i += 2) { const t = Math.max(0, Math.min(1, ((pts[i] - a[0]) * dx + (pts[i + 1] - a[1]) * dz) / L)), d = Math.hypot(a[0] + dx * t - pts[i], a[1] + dz * t - pts[i + 1]); if (d < best) best = d; } return best; };
+  const ways = { 'lift to the hall': [S.out, S.hall], 'to the kitchen': [S.hall, S.kitchen], 'to the seats': [S.hall, S.living, S.sofaFront], 'to the glass': [S.sofaFront, S.living, S.glass], 'to the pool door': [S.glass, ...O.door], 'to the pool': [O.door[2], ...O.pool], 'to the lounger': [O.door[2], O.lounger.by], 'to the fire': [S.glass, ...O.fire.way] };
+  it('(a line through a sofa is seen to run into it)', () => assert.ok(clear([5, 6], [5, 9]) < 0.05));
+  for (const [name, w] of Object.entries(ways)) it(name + ': at least 0.3 m from the line he walks to anything', () => { assert.ok(pts.length > 1e4); for (let i = 1; i < w.length; i++) { const d = clear(w[i - 1], w[i]); assert.ok(d >= 0.3, `${JSON.stringify(w[i - 1])} to ${JSON.stringify(w[i])}: ${d.toFixed(2)} m`); } });
 });

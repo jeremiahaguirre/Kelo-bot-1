@@ -12,8 +12,8 @@ COL = {'plaster': 0xefebe3, 'concrete': 0xb9b5ac, 'travertine': 0xd9cbb2, 'pavin
        'arabescato': 0xe8e8e6, 'zinc': 0x5d666e, 'bronze': 0x7a5a38, 'steel': 0xb8bec4, 'black': 0x1d2024, 'glass': 0x9fc0cc, 'acrylic': 0xa9dcea, 'water': 0x3aa6cf,
        'pooltile': 0x7cc4dc, 'deck': 0x9b7a55, 'sedum': 0x7d8f4e, 'soil': 0x4a3526, 'gravel': 0x9a958c, 'padwhite': 0xe6e3dc, 'padred': 0xc2412d, 'padyellow': 0xd9b23a,
        'net': 0xb9c4c8, 'padlight': 0x8fe0a0, 'downlight': 0xfff4de, 'cushion': 0xe9e3d7, 'cushionrust': 0xc27a3a, 'leather': 0xb5602f, 'fire': 0xffa640, 'log': 0x4b3626,
-       'curtain': 0xd9cdb8, 'spandrel': 0x3f4f4a}
-CLEAR = {'glass': .25, 'acrylic': .3, 'water': .7, 'net': .4}
+       'curtain': 0xd9cdb8, 'sheer': 0xf1ece2, 'linen': 0xe6dfd2, 'cognac': 0xb0602f, 'rug': 0xd5c8b0, 'rugline': 0x8f7d5e, 'rugleaf': 0xd9c9a8, 'sagepillow': 0x7d8560, 'linenpillow': 0xe2c9ae, 'sage': 0x8c9176, 'greyglass': 0x9fb0ac, 'leafglass': 0x7ea27a, 'shade': 0xfde9bd, 'bulb': 0xfff1d0, 'piano': 0x14110f, 'ivory': 0xf1ecdf, 'brass': 0xb98f45, 'tread': 0xc9a878, 'oakfront': 0xb98f5e, 'bottle': 0x23402c, 'bookred': 0x7a2a22, 'bookblue': 0x2c3f5e, 'bookgreen': 0x33513a, 'booktan': 0x8a5e36, 'bookgrey': 0x4a4a4c, 'bookcream': 0xcdbb98, 'art1': 0xc98a4b, 'art2': 0xb7795a, 'poollamp': 0xe8f6ff, 'teak': 0x9a6b43, 'rustpillow': 0xc27a3a, 'wicker': 0xa8763f, 'pot': 0xcfc4b2, 'potgrey': 0x9a9a98, 'rust': 0xb0592c, 'agave': 0x6f8f5c, 'palmleaf': 0x5c7f3c, 'bark': 0x7a6248, 'spandrel': 0x3f4f4a}
+CLEAR = {'greyglass': .55, 'leafglass': .6, 'sheer': .7, 'glass': .25, 'acrylic': .3, 'water': .7, 'net': .4}
 def M(k): return kb.mat('ph:' + k, COL[k], .5, 0, alpha=CLEAR.get(k))
 def slab(P, x0, x1, y0, y1, z0, z1, k, **o):
     """A box by its sides (metres)."""
@@ -42,14 +42,14 @@ def _beam(a, b, w):
     A, B = Vector(a), Vector(b); t = (B - A).normalized(); s = t.cross(Vector((0, 1, 0))); s = s.normalized() if s.length > 1e-6 else Vector((1, 0, 0)); u = s.cross(t); V = []
     for p in (A, B): V += [tuple(p + s * i * w / 2 + u * j * w / 2) for i, j in ((-1, -1), (1, -1), (1, 1), (-1, 1))]
     return V, [(0, 1, 2, 3), (4, 5, 6, 7)] + [(i, (i + 1) % 4, 4 + (i + 1) % 4, 4 + i) for i in range(4)]
-def wall_glass(P, ax, at, a, b, y0, y1, transoms=(), bay=1.5, door=None, frame='zinc', deep=.18):
+def wall_glass(P, ax, at, a, b, y0, y1, transoms=(), bay=1.5, door=None, frame='zinc', deep=.18, over=None):
     """A curtain wall along ax ('x' or 'z') at `at` from a to b: bars at every bay, transoms, one pane between. door: (from, to, height), left open."""
     def bx(u0, u1, v0, v1, t, k): slab(P, *((u0, u1, v0, v1, at - t / 2, at + t / 2) if ax == 'x' else (at - t / 2, at + t / 2, v0, v1, u0, u1)), k)
     n = max(1, round((b - a) / bay)); posts = [a + .03 + (b - a - .06) * i / n for i in range(n + 1)]
     if door:
         posts = [p for p in posts if not door[0] - .4 < p < door[1] + .4]
         for e in door[:2]: bx(e - .03, e + .03, y0, y1, deep, frame)
-        m = round((door[1] - door[0]) / bay)
+        m = round((door[1] - door[0]) / (over or bay))
         for i in range(1, m): e = door[0] + (door[1] - door[0]) * i / m; bx(e - .03, e + .03, door[2] + .08, y1, deep, frame)
         bx(door[0], door[1], y0 + door[2], y0 + door[2] + .08, deep, frame)
     for p in posts: bx(p - .03, p + .03, y0, y1, deep, frame)
@@ -69,8 +69,39 @@ def rail(P, ax, at, a, b, y=0, h=1.1):
     n = max(1, round((b - a) / 1.5)); w = (b - a) / n
     for i in range(n): bx(a + i * w + .012, a + (i + 1) * w - .012, y + .02, y + h, .012, 'glass')
     bx(a, b, y, y + .12, .07, 'steel'); bx(a, b, y + h, y + h + .035, .045, 'steel')
-def out(name, **meta):
-    p = os.path.join(ROOT, 'assets', 'models', 'la-penthouse', name + '.glb'); r = kb.finish(p, meta={'prop': 'la_penthouse_' + name, 'units_per_model': 1.0, **meta}, render=None)
+def tube(P, pts, r, k, n=8):
+    """A round bar through the points."""
+    from mathutils import Vector
+    Q = [Vector(p) for p in pts]; V, F = [], []
+    for i, p in enumerate(Q):
+        t = (Q[min(i + 1, len(Q) - 1)] - Q[max(i - 1, 0)]).normalized(); s = t.cross(Vector((0, 1, 0))); s = s.normalized() if s.length > 1e-3 else Vector((1, 0, 0)); u = s.cross(t)
+        for a in range(n): c = 2 * math.pi * a / n; V.append(tuple(p + (s * math.cos(c) + u * math.sin(c)) * r))
+    for i in range(len(Q) - 1):
+        for a in range(n): F.append((i * n + a, i * n + (a + 1) % n, i * n + n + (a + 1) % n, i * n + n + a))
+    F += [tuple(range(n)), tuple(range((len(Q) - 1) * n, len(Q) * n))]
+    return mesh(P, V, F, k)
+def turned(P, prof, x, z, k, n=20):
+    """A turned body: prof = (radius, height) from its foot up, closed top and bottom."""
+    V = [(x + math.cos(2 * math.pi * a / n) * r, y, z + math.sin(2 * math.pi * a / n) * r) for r, y in prof for a in range(n)]
+    F = [(i * n + a, i * n + (a + 1) % n, i * n + n + (a + 1) % n, i * n + n + a) for i in range(len(prof) - 1) for a in range(n)] + [tuple(range(n)), tuple(range((len(prof) - 1) * n, len(prof) * n))]
+    return mesh(P, V, F, k)
+def pad(P, x0, x1, y0, y1, z0, z1, k, r=.04, at=None):
+    """A cushion: a box with round edges, soft to look at. at: (matrix) turns it into place."""
+    o = slab(P, x0, x1, y0, y1, z0, z1, k); m = o.modifiers.new('b', 'BEVEL'); m.width = min(r, (x1 - x0) * .45, (y1 - y0) * .45, (z1 - z0) * .45); m.segments = 3; m.limit_method = 'NONE'
+    bpy.context.view_layer.objects.active = o; o.select_set(True); bpy.ops.object.modifier_apply(modifier='b'); o.select_set(False)
+    for f in o.data.polygons: f.use_smooth = True
+    return o
+class Put:
+    """Everything made inside is turned by yaw (radians about y) and moved to x, y, z: with Put(x, y, z, yaw): ..."""
+    def __init__(s, x, y, z, yaw=0): s.a = (x, y, z, yaw)
+    def __enter__(s): s.was = set(bpy.data.objects)
+    def __exit__(s, *e):
+        from mathutils import Matrix
+        x, y, z, w = s.a; T = Matrix.Translation(kb._g2b(x, y, z)) @ Matrix.Rotation(w, 4, 'Z'); bpy.context.view_layer.update()
+        for o in bpy.data.objects:
+            if o not in s.was and o.type == 'MESH': o.data.transform(T @ o.matrix_world); o.matrix_world = Matrix.Identity(4)
+def out(name, smooth=None, **meta):
+    p = os.path.join(ROOT, 'assets', 'models', 'la-penthouse', name + '.glb'); r = kb.finish(p, meta={'prop': 'la_penthouse_' + name, 'units_per_model': 1.0, **meta}, render=None, smooth=smooth)
     f = p.replace('.glb', '.footprint.json')
     if os.path.exists(f): os.remove(f)
     return r

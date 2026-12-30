@@ -818,6 +818,8 @@ function keloSwimSet(active, k, lessonFloat) {
       return keloSwimNow;
     }
 function keloSwimState() {
+      // (a pool he is let into on a trip, indoorTrip.pool: how high its water stands; js/lapenthouserooms.js)
+      if (typeof indoorTrip !== 'undefined' && indoorTrip.active && Number.isFinite(indoorTrip.pool)) { const k = Math.max(0, Math.min(1, (indoorTrip.pool - indoorTrip.pos.y - 0.55) / 0.85)); return keloSwimSet(k > 0.05, k, false); }
       if (state.riding || typeof waterDepthAt !== 'function') return keloSwimSet(false, 0, false);
       if (state.isSwimLesson && waterDepthAt(state.botPos) > 0.35) return keloSwimSet(true, 1, true);
       if (!canSwim()) return keloSwimSet(false, 0, false);

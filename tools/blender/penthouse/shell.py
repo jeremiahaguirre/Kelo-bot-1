@@ -8,7 +8,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from plib import *
 IW, ID = 30.0, 22.1            # the interior
 WX, SZ = -4.6, 24.7            # the tower's west and south faces
-CX, CZ, SHW, SHD = 17.6475, 10.519, 1.7125, 1.9125   # the lift's shaft (js/ladowntown.js laShaftSize; LA_PH_WAY turns the plan), left open in every floor
+CX, CZ, SHW, SHD = 19.48125, 12.3525, 1.9125, 1.7125   # the lift's shaft (js/ladowntown.js laShaftSize), left open in every floor
 EX = 24.0                      # east of here the front runs out flush with the tower
 B = 'base'
 def holed(P, x0, x1, y0, y1, z0, z1, k, h=(CX - SHW / 2, CX + SHW / 2, CZ - SHD / 2, CZ + SHD / 2)):
@@ -34,6 +34,8 @@ for a in ((W0 - .2, W0 + .06, Z0 - .2, Z1 + .2), (W0 + .06, WX, Z0 - .2, Z0 + .0
 for i in range(6): slab(B, W1 - .02 - .3 * (6 - i), W1 - .02, -1.58, -1.58 + .25 * (i + 1), Z0 + .02, Z0 + 1.2, 'pooltile') if i == 0 else slab(B, W1 - .02 - .3 * (6 - i), W1 - .02, -1.58 + .25 * i, -1.58 + .25 * (i + 1), Z0 + .02, Z0 + 1.2, 'pooltile')
 for x in (W1 - .5, W1 + .16): slab(B, x - .02, x + .02, -.3 if x < W1 else .05, .9, Z0 + 1.28, Z0 + 1.32, 'steel')
 slab(B, W1 - .52, W1 + .18, .88, .92, Z0 + 1.28, Z0 + 1.32, 'steel')
+for z in (5.6, 8.2, 10.8, 13.4): kb.cyl(B, .13, .02, W1 - .03, -.75, z, M('steel'), verts=18, axis='x'); kb.cyl(B, .1, .03, W1 - .035, -.75, z, M('poollamp'), verts=18, axis='x')   # underwater lamps in the deck's side
+kb.cyl(B, .1, .03, -4.92, -.45, 17.3, M('poollamp'), verts=18, axis='x')
 slab('pool_water', W0 + .005, W1 - .025, -1.57, -.07, Z0 + .005, Z1 - .005, 'water')
 # --- the spa pool beside it ---
 SX0, SX1, SZ0, SZ1 = -7.5, -4.9, 16.0, 18.6
@@ -44,18 +46,27 @@ for a in ((SX0, SX0 + .4, SZ0, SZ1), (SX1 - .4, SX1, SZ0, SZ1), (SX0 + .4, SX1 -
 for a in ((SX0 - .2, SX0 + .06, SZ0, SZ1 + .2), (SX0 + .06, WX, SZ1 - .06, SZ1 + .2), (SX1 - .06, WX, SZ0, SZ1 - .06)): slab(B, a[0], a[1], 0, .05, a[2], a[3], 'travertine')
 slab('spa_water', SX0 + .005, SX1 - .005, -.92, -.07, SZ0 + .005, SZ1 - .005, 'water')
 # --- fire pit: two steps down on the house's side, travertine seats, gas fire, fire bowl ---
-slab(B, -1.6, 1.0, -PD, -PD / 2, PZ0, PZ0 + .35, 'travertine')
-for a in ((PX0, PX0 + .75, PZ0 + .6, PZ1), (PX1 - .75, PX1, PZ0 + .6, PZ1), (PX0 + .75, -1.3, PZ1 - .75, PZ1), (.7, PX1 - .75, PZ1 - .75, PZ1)):
-    slab(B, a[0], a[1], -PD, -PD + .32, a[2], a[3], 'travertine'); slab(B, a[0] + .04, a[1] - .04, -PD + .32, -PD + .45, a[2] + .04, a[3] - .04, 'cushion')
-for a in ((PX0 + .02, PX0 + .2, PZ0 + .65, PZ1 - .1), (PX1 - .2, PX1 - .02, PZ0 + .65, PZ1 - .1)): slab(B, a[0], a[1], 0, .32, a[2], a[3], 'cushion')
-for x, z in ((PX0 + .33, 24.2), (PX0 + .33, 26.9), (PX1 - .33, 24.4), (PX1 - .33, 27.0)): kb.box(B, .14, .42, .42, x, .2, z, M('cushionrust'), rz=.25 if x > 0 else -.25)
+for k in range(2): slab(B, PX0 + .75, PX1 - .75, -PD, -PD * (k + 1) / 3, PZ0, PZ0 + (.8 if k else .4), 'travertine')   # three risers of 0.15, right across between the seats
+def seat(x0, x1, z0, z1, back):                             # (their cushions are in terrace.py)
+    slab(B, x0, x1, -PD, -PD + .3, z0, z1, 'travertine')
+    b = dict(w=(x0, x0 + .06, z0, z1), e=(x1 - .06, x1, z0, z1), s=(x0, x1, z1 - .06, z1))[back]
+    slab(B, b[0], b[1], -PD + .3, .36, b[2], b[3], 'travertine')
+seat(PX0, PX0 + .85, PZ0 + .1, 26.9, 'w'); seat(PX1 - .85, PX1, PZ0 + .1, PZ1, 'e'); seat(-.2, PX1 - .85, PZ1 - .85, PZ1, 's')
 FX, FZ = -.3, 25.7
 slab(B, FX - .85, FX + .85, -PD, -PD + .42, FZ - .5, FZ + .5, 'travertine'); slab(B, FX - .6, FX + .6, -PD + .42, -PD + .43, FZ - .25, FZ + .25, 'black')
 for i, a in enumerate((.2, -.35, .5)): kb.cyl(B, .06, .75, FX - .22 + i * .22, -PD + .49, FZ, M('log'), verts=8, axis='x', ry=a)
-cyl(B, .34, -PD, -PD + .4, -.3, 27.75, 'bronze', 20, r2=.5)
+BX, BZ = -2.35, 27.45
+cyl(B, .4, -PD, -PD + .5, BX, BZ, 'bronze', 24, r2=.56); cyl(B, .47, -PD + .5, -PD + .52, BX, BZ, 'black', 24)
 def flame(x, y, z, s):
-    for dx, dz, h in ((0, 0, .42), (.16, .05, .3), (-.17, -.04, .33), (.05, -.12, .26)): cyl('fire', .085 * s, y, y + h * s, x + dx * s, z + dz * s, 'fire', 7, r2=.008)
-flame(FX - .25, -PD + .47, FZ, 1); flame(FX + .25, -PD + .47, FZ, 1); flame(-.3, -PD + .4, 27.75, 1.1)
+    for i, (dx, dz, h, w) in enumerate(((0, 0, .46, .1), (.13, .05, .3, .08), (-.15, -.03, .35, .085), (.05, -.1, .25, .07), (-.06, .1, .28, .07), (.22, -.04, .18, .06), (-.24, .05, .2, .06))):
+        prof = ((0, .55), (.18, 1), (.42, .8), (.7, .42), (.88, .16), (1, .01)); lean = .05 * math.sin(i * 2.3)
+        V, F = [], []
+        for t, q in prof:
+            for a in range(6): c = math.radians(a * 60 + i * 23); V.append((x + dx * s + lean * t * t * 2 * s + math.cos(c) * w * q * s, y + h * t * s, z + dz * s + math.sin(c) * w * q * .8 * s))
+        for k in range(len(prof) - 1):
+            for a in range(6): F.append((k * 6 + a, k * 6 + (a + 1) % 6, k * 6 + 6 + (a + 1) % 6, k * 6 + 6 + a))
+        mesh('fire', V, F, 'fire')
+flame(FX - .25, -PD + .47, FZ, 1); flame(FX + .25, -PD + .47, FZ, 1); flame(BX, -PD + .52, BZ, 1.15)
 # --- planting beds (the plants are the game's own, js/lapenthouserooms.js) ---
 for a in ((WX + .15, -3.1, 19.4, 22.4), (3.4, 10.8, 25.4, 28.9), (WX + .15, -2.8, .15, 1.6)):
     slab(B, *a[:2], 0, .35, *a[2:], 'travertine'); slab(B, a[0] + .1, a[1] - .1, .35, .38, a[2] + .1, a[3] - .1, 'soil')
@@ -73,8 +84,8 @@ for z in (24.55, 24.75): kb.cyl(B, .06, 9.4, 17.4, -.42, z, M('bronze'), verts=8
 G = 'front'; H, H1, L2, RF = 7.2, 3.4, 3.8, 7.9
 for x, z in ((0, 13.5), (0, 21.8), (9.6, 21.8)): slab(G, x - .4, x + .4, 0, H, z - .4, z + .4, 'plaster')
 T = (2.5, 3.6, 6.1)
-wall_glass(G, 'z', 0, .25, 13.1, 0, H, T, door=(5.2, 11.2, 2.4)); wall_glass(G, 'z', 0, 13.9, 21.4, 0, H, T)
-wall_glass(G, 'x', 21.9, .4, 9.2, 0, H, T, door=(3.3, 6.3, 2.4)); wall_glass(G, 'x', 21.9, 10.0, 20.4, 0, H1, (2.5,), door=(12.6, 15.6, 2.4))
+wall_glass(G, 'z', 0, .25, 13.1, 0, H, T, bay=2.45, door=(5.2, 11.2, 2.4), over=3.0); wall_glass(G, 'z', 0, 13.9, 21.4, 0, H, T, bay=1.9)
+wall_glass(G, 'x', 21.9, .4, 9.2, 0, H, T, bay=1.9, door=(3.3, 6.3, 2.4), over=3.0); wall_glass(G, 'x', 21.9, 10.0, 20.4, 0, H1, (2.5,), door=(12.6, 15.6, 2.4))
 wall_glass(G, 'x', 21.9, 10.0, EX, L2, H, (4.8,))
 slab(G, 10.0, EX, H1, L2, 21.6, 22.1, 'plaster')
 for i in range(4): leaf('door_w%d' % (i + 1), 'z', .05 if i in (0, 3) else -.05, 5.2 + i * 1.5, 6.7 + i * 1.5, 0, 2.4)
@@ -98,7 +109,7 @@ holed(U, 14.2, IW - .2, H1, L2 - .02, .3, 21.6, 'plaster'); slab(U, 10.0, 14.2, 
 holed(U, 14.2, IW - .2, L2 - .02, L2, .3, 21.6, 'oak'); slab(U, 10.0, 14.2, L2 - .02, L2, .3, 10.4, 'oak'); slab(U, 10.0, 14.2, L2 - .02, L2, 16.4, 21.6, 'oak'); slab(U, EX + .25, IW - .2, L2 - .02, L2, 21.6, SZ - .2, 'oak')
 # --- the roof ---
 R = 'roof'
-ST = (16.7, 21.6, 6.6, 11.8)                                     # the lift and the fire stair come up here, inside the drum
+ST = (18.5, 23.4, 8.4, 13.7)                                     # the lift and the fire stair come up here, inside the drum
 holed(R, -.1, IW, H + .02, RF - .02, -.1, 22.1, 'concrete', ST); slab(R, EX, IW, H + .02, RF - .02, 22.1, SZ, 'concrete')
 holed(R, .2, IW - .2, H, H + .02, .3, 21.7, 'plaster', ST); holed(R, .2, IW - .2, RF - .02, RF, .2, 21.8, 'gravel', ST)
 for i in range(4):
@@ -110,10 +121,10 @@ for a in ((IW - .15, IW + .1, .15, SZ + .1), (EX - .15, IW - .15, SZ - .15, SZ +
 for a in ((9.6, 9.95, 4.0, 14.4), (15.7, 16.05, 4.0, 14.4), (9.95, 15.7, 4.0, 4.35), (9.95, 15.7, 14.05, 14.4)): slab(R, a[0], a[1], RF, 9.45, a[2], a[3], 'plaster')
 slab(R, 9.95, 15.7, 9.0, 9.1, 4.35, 14.05, 'gravel'); slab(R, 10.6, 15.0, 9.1, 9.3, 5.0, 7.4, 'zinc'); slab(R, 10.7, 14.9, 9.3, 9.33, 5.1, 7.3, 'glass')
 # (the green roof, a timber deck, windbreaks)
-slab(R, 14.6, 20.0, RF, RF + .16, 15.0, 21.8, 'sedum'); slab(R, 23.4, IW - .3, RF, RF + .16, 19.0, SZ - .3, 'sedum'); slab(R, 20.0, 23.4, RF, RF + .1, 15.2, 21.8, 'deck'); slab(R, 1.0, 9.0, RF, RF + .1, 15.0, 21.4, 'deck')
-rail(R, 'x', 22.1, 14.4, EX - .2, 8.64, .55); rail(R, 'z', 14.4, 15.0, 21.9, RF, 1.3); rail(R, 'z', 9.2, 15.0, 21.9, RF, 1.5)
+slab(R, 14.6, 20.0, RF, RF + .16, 15.0, 21.8, 'sedum'); slab(R, 23.4, IW - .3, RF, RF + .16, 19.0, SZ - .3, 'sedum'); slab(R, 20.0, 23.4, RF, RF + .1, 15.2, 21.8, 'deck')
+rail(R, 'x', 22.1, 14.4, EX - .2, 8.64, .55); rail(R, 'z', 14.4, 15.0, 21.9, RF, 1.3)
 # --- the helipad: 16.2 m across, on its drum, a safety net all round, a stair up ---
-P, HX, HZ, HY = 'pad', 20.3, 9.4, 11.6
+P, HX, HZ, HY = 'pad', 21.3, 9.4, 11.6
 A = math.degrees(.55 / 4.75)
 ring(P, 4.6, 4.9, RF, HY - .5, HX, HZ, 'plaster', 90 + A, 450 - A, n=44); ring(P, 4.6, 4.9, RF + 2.15, HY - .5, HX, HZ, 'plaster', 90 - A, 90 + A, n=3)
 slab('door_pad', HX - .5, HX + .5, RF + .02, RF + 2.12, HZ + 4.70, HZ + 4.75, 'zinc')
@@ -123,6 +134,10 @@ ring(P, 3.9, 4.25, HY, HY + .006, HX, HZ, 'padred', n=64); ring(P, 7.6, 7.8, HY,
 for a in (-30, 150): ring(P, 5.0, 5.35, HY, HY + .006, HX, HZ, 'padyellow', a, a + 60, n=16)
 for x in (-.95, .95): slab(P, HX + x - .2, HX + x + .2, HY, HY + .006, HZ - 1.5, HZ + 1.5, 'padred')
 slab(P, HX - .75, HX + .75, HY, HY + .006, HZ - .2, HZ + .2, 'padred')
+for a in (20, 200):                                                # two fire monitors on brackets outside the edge, lower than the deck's lights can be hit
+    c, q = math.cos(math.radians(a)), math.sin(math.radians(a)); mx, mz = HX + c * 8.75, HZ + q * 8.75
+    bar(P, (HX + c * 8.0, HY - .3, HZ + q * 8.0), (mx, HY - .3, mz), .1, 'steel'); cyl(P, .07, HY - .3, HY + .1, mx, mz, 'padred', 10); cyl(P, .12, HY - .02, HY + .08, mx, mz, 'padred', 12)
+    bar(P, (mx, HY + .06, mz), (mx - c * .55, HY + .22, mz - q * .55), .09, 'padred')
 GAP = (78, 96)                                                    # degrees: where the stair comes up
 N = 24
 for i in range(N):
@@ -132,7 +147,7 @@ for i in range(N):
 ring(P, 8.12, 9.55, HY - .2, HY - .17, HX, HZ, 'net', GAP[1], 360 + GAP[0], n=48, lift=.17); ring(P, 9.55, 9.62, HY - .06, HY + .02, HX, HZ, 'steel', GAP[1], 360 + GAP[0], n=48)
 for i in range(16):
     a = math.radians(i * 22.5); cyl(P, .07, HY, HY + .05, HX + math.cos(a) * 7.95, HZ + math.sin(a) * 7.95, 'padlight', 10)
-SX = 19.4                                                         # the stair: 22 risers of 0.168, treads 0.28, going up from east to west
+SX = 20.4                                                         # the stair: 22 risers of 0.168, treads 0.28, going up from east to west
 slab(P, SX - .1, SX + 1.3, HY - .12, HY, 16.7, 18.3, 'steel')
 for i in range(21): slab(P, SX + 1.3 + i * .28, SX + 1.6 + i * .28, HY - (i + 1) * 3.7 / 22 - .04, HY - (i + 1) * 3.7 / 22, 17.2, 18.3, 'steel')
 for z in (17.17, 18.33):

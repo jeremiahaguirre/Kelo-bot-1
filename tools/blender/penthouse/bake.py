@@ -140,7 +140,10 @@ for (x, y, z), w, r, kind, cone in json.load(open(os.path.join(RAW, 'glows.json'
 lamp('hearth', (4.55, -1.0, .75), 30, (1, .42, .14), .22)
 for i in (11.4, 13.4): lamp('art', (i, -.52, 2.55), 6, WARM, .03, 'SPOT', 90)
 lamp('art', (11.7, -.52, 6.35), 6, WARM, .03, 'SPOT', 90)
-def shine(day=0, sunny=0, night=0):
+def shine(day=0, sunny=0, night=0, matt=False):   # (matt: metals taken as matt while their light is measured: bare metal gives back none that counts, and all of it was stored black)
+    for n, m in mats.items():
+        p = m.node_tree.nodes.get('Principled BSDF')
+        if p: p.inputs['Metallic'].default_value = 0 if matt else LOOKS.get(n.split('|')[1], {}).get('metal', 0)
     bg.inputs[1].default_value = day; sun.data.energy = sunny
     for l, w in LAMPS: l.energy = w * night
     for n, m in mats.items():
@@ -173,8 +176,8 @@ def half2(a): q = SIZE // 4; t = a.reshape(q, 4, q, 4, 3); k = np.array([[1, 1 /
 NOTE = os.path.join(RAW, 'note.json')   # (SKIP=1: the light pictures stay as they are, only the rest is made again; good as long as no piece was moved or changed)
 if os.environ.get('SKIP'): RD, RN = json.load(open(NOTE))
 else:
-    shine(day=SKY); day = bake(B, SIZE, SPP); shine(sunny=SUN); day = denoise(day + bake(B, SIZE, SPP, ('INDIRECT',))); RD = rng(day); write(day, OUT + '/great-day.webp', RD)
-    shine(night=1); night = denoise(bake(B, SIZE, SPP)); RN = rng(night); write(half(night) if SIZE % 3 == 0 else half2(night), OUT + '/great-night.webp', RN); json.dump([RD, RN], open(NOTE, 'w'))
+    shine(day=SKY, matt=True); day = bake(B, SIZE, SPP); shine(sunny=SUN, matt=True); day = denoise(day + bake(B, SIZE, SPP, ('INDIRECT',))); RD = rng(day); write(day, OUT + '/great-day.webp', RD)
+    shine(night=1, matt=True); night = denoise(bake(B, SIZE, SPP)); RN = rng(night); write(half(night) if SIZE % 3 == 0 else half2(night), OUT + '/great-night.webp', RN); json.dump([RD, RN], open(NOTE, 'w'))
 EYE = (5.2, 1.7, 10.6); rounds = []
 for n, s in (('day', dict(day=SKY, sunny=0)), ('night', dict(night=1))):
     shine(**s); camera(EYE, (5, 1.7, 0), size=(1024, 512), pano=True); a = picture(48 if SPP > 40 else 16); R = min(24.0, float(np.quantile(a, .999))); rounds.append(R); write(a, OUT + f'/great-round-{n}.webp', R, 90)

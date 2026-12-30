@@ -430,7 +430,9 @@ def ribbon_light(x, z, y, top, l=3.7):
     n = 110; P, U = [], []
     for i in range(n):
         t = i / (n - 1); a = math.tau * t * 1.0; P.append((x + .13 * math.sin(a * 1.5), y + .11 * math.sin(a * 2 + .6), z - l / 2 + l * t)); U.append((math.sin(math.sin(a) * .75), math.cos(math.sin(a) * .75), 0))
-    band(P, U, .075, .018, False)
+    band(P, U, .075, .018, False); T_ = []
+    for i in range(n): t = (Vector(P[min(n - 1, i + 1)]) - Vector(P[max(0, i - 1)])).normalized(); q = t.cross(Vector(U[i])).normalized(); u = q.cross(t); T_.append([tuple(Vector(P[i]) + q * e + u * .0105) for e in (-.032, .032)])
+    grid(T_, 'led')['open'] = 1   # (it glows on both its faces: it turns over on its way)
     for t in (.12, .38, .62, .88): i = int(t * (n - 1)); taper((P[i][0], P[i][1] + .008, P[i][2]), (P[i][0], top, P[i][2]), .0022, .0022, 'black', .0002)
     rbox(x - .03, x + .03, top - .025, top - .001, z - l * .42, z + l * .42, 'champagne', .004)
     for i in range(9): j = int((i + .5) / 9 * (n - 1)); glow(P[j][0], P[j][1] - .06, P[j][2], 13, .05, 'SPOT', 150)

@@ -34,3 +34,11 @@ describe('LA\'s one light among the lamps out of doors', () => {
     const d = make(); d.dark = 0; d.run(300); assert.ok(d.laWorld.roomLight.intensity < 0.01);
   });
 });
+describe('What LA\'s glass mirrors at night (BUG-754)', () => {
+  it('cuts the street lamps of the night photo down to its sky, and gives their light back to all of it', () => {
+    const js = read('realism.js'), m = js.match(/min\( 1\.0, ([\d.]+) \/ max\( max\( c\.r, c\.g \), max\( c\.b, 1e-6 \) \) \)/), back = js.match(/return c \* vec3\( ([\d.]+), ([\d.]+), ([\d.]+) \);/).slice(1).map(Number);
+    assert.match(js, /\+ nightSky\( texture2D\( nightMap, uv \)\.rgb \) \* weights\.z/, 'every place, at home too');
+    assert.ok(m && +m[1] * Math.max(...back) < 1, 'nothing brighter than the lit sky'); assert.ok(Math.min(...back) > 1);
+  });
+  it('has no fireflies in LA', () => { assert.match(read('ambience.js'), /season === 'Summer' && !inLA \? 'fireflies' : null/); });
+});

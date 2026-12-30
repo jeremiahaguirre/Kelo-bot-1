@@ -658,6 +658,7 @@ async function flyBalloon(originLabel = 'Up in the Balloon') {
       if (typeof readyToOperate === 'function' && !readyToOperate(v.name, v)) return false;
       if (!safeToFly(v)) { renderAllUI(); return false; }
       state.isPracticing = true;
+      if (typeof pursuitDone === 'function') pursuitDone('ride:balloon');   // (however the flight ends: blown off course it counted as none, and he flew again an hour and a half of his day later, BUG-749)
       const plain = v.name.replace(/^(an?|the)\s+/i, '');
       try {
         const bay = homeBayFor(v), home = bay ? { x: bay.x, z: bay.z } : { x: v.x, z: v.z };   // (its field, not where the wind last left it)

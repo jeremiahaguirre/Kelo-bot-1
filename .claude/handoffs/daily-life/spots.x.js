@@ -1,0 +1,5 @@
+await wait(3000); const out = [], ask = (k, p) => { if (!p) return; const w = solidRoom(solidAround(p.x, p.z, keloFloorAt(p.x, p.z), 1), p.x, p.z, keloFloorAt(p.x, p.z), 1).d; if (pointBlocked(p.x, p.z, { x: 999, z: 999 }) || w < 0.3) out.push([k, +p.x.toFixed(1), +p.z.toFixed(1), +w.toFixed(2)]); };
+let n = 0; const go = (k, p) => { n++; ask(k, p); };
+READY_DEEDS.forEach(d => { if (d.visit) return; const s = d.spot(); go(d.key, s); (d.stops ? d.stops() : []).forEach((q, i) => go(d.key + ' stop ' + (i + 1), q)); }); GOAL_SPOTS.forEach(s => go('look ' + s.place, s)); readyThinkAt().forEach((s, i) => go('think ' + i, s));
+window.__notes.push('SPOTS ' + n + ' ' + JSON.stringify(out));
+for (const [x, z] of [[-3, -35], [-48, 0], [4, 11]]) { put(x, z); await wait(1200); const T = TOWN_LOCATIONS.garden, ok = await walkThere({ x: T.x, z: T.z }, 'the garden'); window.__notes.push('SPOTS walk ' + JSON.stringify([ok, +Math.hypot(state.botPos.x - T.x, state.botPos.z - T.z).toFixed(2)])); } return 1;

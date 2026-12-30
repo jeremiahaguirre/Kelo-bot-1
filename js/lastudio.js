@@ -341,8 +341,10 @@ function laFetchStudioGlb(file) {
       }
       rec.promise = new Promise(resolve => {
         laStudioGlbLoader.load('assets/models/studio/' + file, gltf => {
-          rec.scene = gltf.scene;
-          resolve(rec.scene);
+          // (a furnished room: its things told apart for the Follow camera first, a few thousandths of a second at a time, js/fadelots.js)
+          const steps = /^room-/.test(file) && typeof fcamLotsPieces === 'function' ? fcamLotsPieces(gltf.scene) : null;
+          const go = () => { const end = performance.now() + 4; let r = { done: !steps }; try { while (!r.done && performance.now() < end) r = steps.next(); } catch (e) { console.warn('LA room in pieces', e); r = { done: true }; } if (!r.done) { setTimeout(go, 0); return; } rec.scene = gltf.scene; resolve(rec.scene); };
+          go();
         }, undefined, () => {
           rec.failed = true;
           resolve(null);
@@ -1415,7 +1417,7 @@ function laPersonLooks(P, where) {
       const step = P.mixer.update.bind(P.mixer), off = P.root.position.x * 7 % 5; let t = off;
       let owed = 0, turn = Math.round(Math.abs(P.root.position.x * 13)) % 3;
       P.mixer.update = d => {
-        const dt = owed += d; if (P.w <= 0 && ++turn % 3) return P.mixer;   // (at their work, not walking: every third frame is enough)
+        const dt = owed += d; if (P.w <= 0 && !P.now && ++turn % 3) return P.mixer;   // (at their work, not walking: every third frame is enough)
         owed = 0; const r = step(dt); if (!P.out && (!laWorld || !laWorld.studio || !laWorld.studio.stage || !laWorld.studio.stage.hall)) return r;
         t += dt; P.root.updateWorldMatrix(true, true); where(v, t); head.getWorldPosition(a); a.y += 0.15; v.sub(a);
         P.root.getWorldQuaternion(rq); v.applyQuaternion(q.copy(rq).invert());
@@ -1798,10 +1800,13 @@ function laOfficeProps(oi, ow) {
       const board = laRealThing(P.board.file, P.board.size, 0xb08968, 'la-casting-board');
       board.position.set(wallX, P.board.y, P.board.z); board.rotation.y = -Math.PI / 2;
       if (oi) oi.add(board);
+      const paper = typeof surfaceMaterial === 'function' ? surfaceMaterial('paper', 0xfbf8ee) : new THREE.MeshStandardMaterial({ color: 0xfbf8ee, roughness: 0.94 });
       const notices = LA_ROLES.map((r, i) => {
         const pin = laNoticePin(i), h = new THREE.Group(), n = laSignPlane(r.title, P.notice.w * U, P.notice.h * U, { bg: '#fffbeb', fg: '#1f2937', font: 'bold 30px Georgia, serif' });
         // (its origin the bottom middle; it faces into the room, on the cork just under its pin)
         n.position.y = P.notice.h * U / 2; n.rotation.y = Math.PI; h.add(n);
+        // (paper has a back: from behind and from in front of him he held nothing, BUG-740)
+        const nb = new THREE.Mesh(n.geometry, paper); nb.position.y = n.position.y; nb.userData.laKeep = true; h.add(nb);
         h.name = 'la-notice-' + r.id; h.rotation.y = -Math.PI / 2;
         h.position.set(wallX + 0.026 * U, P.board.y + (pin.y + 0.012 - P.notice.h) * U, P.board.z + pin.x * U);
         if (oi) oi.add(h);
@@ -1961,14 +1966,14 @@ function laCostumePieces(ci) {
         const n = T.levels.length, z = T.z0 - 0.5 - Math.floor(i / n) * T.step, y = T.levels[i % n];
         const p = { w, key: laCostumeKey(w), x: T.x, y, z, holder: null };
         if (z < T.z1 + 0.3) return;
-        const m = typeof laWearableMesh === 'function' ? laWearableMesh(w) : null;
+        const scarf = typeof laIsScarf === 'function' && laIsScarf(w), m = scarf ? laNeckScarf(w, true) : typeof laWearableMesh === 'function' ? laWearableMesh(w) : null;   // (a scarf lies folded)
         if (m) {
           // (laKeep: never merged into the room's static mesh. It was: he took an empty holder off the shelf, lifted bare hands to his head, and the hat lay there still)
           // (laid with its bottom on the table, its front to the aisle where he stands)
           const b = new THREE.Box3().setFromObject(m), c = b.getCenter(new THREE.Vector3());
-          p.local = { x: c.x, y: b.min.y, z: c.z };
+          p.local = scarf ? LA_SCARF.neck : { x: c.x, y: b.min.y, z: c.z };
           m.position.set(-c.x, -b.min.y, -c.z);
-          const h = new THREE.Group(); h.name = 'la-costume-' + w.kind; h.userData.laKeep = true; h.add(m); h.position.set(p.x, y, z); h.rotation.y = Math.PI / 2; ci.add(h); p.holder = h;
+          const h = new THREE.Group(); h.name = 'la-costume-' + w.kind; h.userData.laKeep = true; if (scarf) h.userData.soft = true; h.add(m); h.position.set(p.x, y, z); h.rotation.y = Math.PI / 2; ci.add(h); p.holder = h;
         }
         out.push(p);
       });
@@ -2491,8 +2496,9 @@ async function laShootStage(W, role) {
         if (st.hall) { st.camGoal = st.cams[0].userData.baseZ; st.boomGoal = 0; }
         else { if (st.cams[0] && st.cams[0].userData.baseZ !== undefined) st.cams[0].position.z = st.cams[0].userData.baseZ; if (st.boom && st.boom.userData.arm) st.boom.userData.arm.rotation.y = 0; }
         indoorTrip.pose = null;
+        // (in line with the door well before it: he turned on its sill, and the lens, still beside him, looked at the wall next to it, BUG-754)
         if (!laTrip.abort) {
-          try { await laWalkLocal([S(3.0, -6.5), S(7.0, -2.0), S(7.0, 1.8, LA_CURB)]); } catch (e) {}
+          try { await laWalkLocal([S(3.0, -6.5), S(6.6, -6.2), S(7.0, -5.0), S(7.0, -2.0), S(7.0, 1.8, LA_CURB)]); } catch (e) {}
         }
         laHallGone(st); st.film = null; st.camGoal = st.boomGoal = undefined;
         if (set.parent) set.parent.remove(set);
@@ -2976,6 +2982,7 @@ LA_BUILDERS.push(function* laStudio(W) {
           // False means travel failed. A callback (null) is a real audition visit.
           const role = await laAudition(W2);
           if (!role) return role !== false;
+          if (typeof laLastOf === 'function') laLastOf()['studio:act'] = Date.now();   // (the part is his: from here on the next one rests, however and from where this one was begun: he was back at casting ten minutes after a shoot)
           // (the costume and make-up come off however the day ends: shot, or the trip called off on the way)
           let result = null;
           try {

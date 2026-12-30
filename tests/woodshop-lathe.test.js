@@ -58,6 +58,7 @@ async function shop() {
     function buildItemModel3D() { return new THREE.Group(); }
     // his body, for walking to the lathe's bed and carrying the gouge (positions in the world, no parents)
     var keloGroup = new THREE.Group(), keloRightArm = new THREE.Object3D(), keloLeftHand = new THREE.Object3D(), keloRightHand = new THREE.Object3D();
+    function keloPalmOff(h, p) { return h && p ? h.getWorldPosition(new THREE.Vector3()).distanceTo(p) : 0; }   // (js/kelo-ik.js; these hands have no palm of their own)
     keloRightArm.position.set(0.33, 1.66, 0); keloGroup.add(keloRightArm);
     var walks = [];
     // a step runs its animation through to the end, sampling the hands and the tool on the way

@@ -1,0 +1,73 @@
+| 7:00-7:00 | begin | Found a Concrete & Asphalt Plant | - | 0 | 0 | 0 | 0 |
+| 7:00-7:03 | skill | Going to the e-scooter > Unplugging the e-scooter > Walking to the e-scooter > Wheeling the e-scooter off its dock > Practising riding the e-scooter > Bringing the e-scooter home > +2 | ok 94s | 10 | 19 | 46 | 30 |
+| 7:03-7:04 | project | Going to NetNode > Reading how to build a wind chime > Planning a wind chime > Sitting in NetNode | ok 21s | 5 | 11 | 11 | 0 |
+| 7:04-7:04 | vorder |  | false 0s | 0 | 0 | 0 | 0 |
+| 7:04-7:05 | wade | Off to the lake > Wading into the lake > At the edge of the lake | ok 13s | 2 | 7 | 10 | 0 |
+| 7:05-7:05 | upgrade |  | false 0s | 0 | 0 | 0 | 0 |
+| 7:05-7:06 | codewish | Writing to the person who codes his world > At the edge of the lake | ok 0s | 23 | 0 | 0 | 0 |
+| 7:06-7:08 | own idea: Thinking about the plan for building a real wind chime | Lost in thought > Thinking about the plan for building a real w | - | 14 | 0 | 0 | 0 |
+| 7:08-7:10 | mail | Going to Post Office > Post Office > Unwrapping 3D printer > Carrying his new 3D printer to the Workshop > Carrying his new 3D printer to a bench > Set up his 3D printer > +1 | ok 26s | 2 | 77 | 33 | 0 |
+| 7:10-7:10 | explore | Going to West Wildflower Meadow > Inspecting Wildflowers | ok 0s | 11 | 0 | 11 | 0 |
+| 7:10-7:11 | explore | Going to Concrete & Asphalt Plant > Concrete & Asphalt Plant | ok 0s | 0 | 0 | 25 | 0 |
+| 7:11-7:15 | own idea: Looking round the edge of the west woods | Off to the edge of the west woods > Walking to the edge of the west woods > Looking round the edge of the west woods > At the edge of the west woods | - | 4 | 60 | 47 | 0 |
+| 7:15-7:19 | vorder: Looking round the east fields | Off to the east fields > Walking to the east fields > Looking round the east fields > At the east fields | false 0s | 2 | 60 | 64 | 0 |
+| 7:19-7:23 | own idea: Looking up at the sky over the balloon field | Off to the balloon field > Walking to the balloon field > Looking up at the sky over the balloon field > At the balloon field | - | 7 | 60 | 47 | 0 |
+| 7:23-7:23 | vorder |  | false 0s | 0 | 0 | 0 | 0 |
+| 7:23-7:24 | upgrade |  | false 0s | 0 | 0 | 0 | 0 |
+| 7:24-7:25 | explore | Going to Mountain Overlook > Mountain Overlook | ok 0s | 27 | 0 | 34 | 0 |
+| 7:25-7:26 | explore | Going to Alpine Gold Vein Ridge > Alpine Gold Vein Ridge | ok 0s | 4 | 0 | 16 | 0 |
+| 7:26-7:28 | own idea: A visit to Bean & Byte | Going to Bean & Byte Cafe > Bean & Byte Cafe | - | 2 | 0 | 72 | 0 |
+| 7:28-7:29 | own idea: Welding "Street Study No. 2" | Planning to weld "Street Study No. 2" (needs  > Sitting in the cafe | - | 0 | 5 | 8 | 0 |
+| 7:29-7:30 | plant | At Bean & Byte Espresso Bar | researching 0s | 2 | 15 | 9 | 0 |
+| 7:30-7:34 | own idea: Looking round the mountain slope | Off to the mountain slope > Walking to the mountain slope > Looking round the mountain slope > At the mountain slope | - | 11 | 61 | 62 | 0 |
+| 7:34-7:34 | vorder |  | false 0s | 0 | 0 | 0 | 0 |
+| 7:34-7:34 | upgrade |  | false 0s | 0 | 0 | 0 | 0 |
+| 7:34-7:35 | shopmaker |  | false 0s | 0 | 0 | 0 | 0 |
+| 7:35-7:39 | own idea: Sitting by the lake | Off to the lakeshore > Walking to the lakeshore > Sitting by the lake > At the lakeshore | - | 30 | 60 | 58 | 0 |
+| 7:39-7:39 | workshop |  | false 0s | 0 | 0 | 0 | 0 |
+| 7:39-8:02 | landscape | Going to NetNode > Researching building a proper paved road > Learned how building a proper paved road is d > Coding a world upgrade at NetNode > Researching pouring a concrete path or pad > Learned how pouring a concrete path or pad is > +7 | ok 0s | 33 | 628 | 7 | 0 |
+| 8:02-8:02 | browse | NetNode Internet Cafe | ok 0s | 0 | 25 | 0 | 0 |
+| 8:02-8:02 | vorder |  | false 0s | 0 | 0 | 0 | 0 |
+| 8:02-8:03 | browse |  | ok 0s | 0 | 0 | 0 | 0 |
+| 8:03-8:03 | workshop |  | needs-materials 0s | 0 | 0 | 0 | 0 |
+| 8:03-8:03 | browse |  | ok 0s | 0 | 0 | 0 | 0 |
+| 8:03-8:04 | browse |  | ok 0s | 0 | 0 | 0 | 0 |
+| 8:04-8:07 | own idea: Walking along the shore | Off to the shore of the lake > Walking to the shore of the lake > Walking along the shore > At the shore of the lake > Tidy-up time: going through his things > At the shore of the lake | - | 8 | 122 | 27 | 0 |
+| 8:07-8:10 | own idea: Looking closely at the wildflowers | Walking to the wildflowers west of the cafe > Looking closely at the wildflowers > At the wildflowers west of the cafe | - | 10 | 61 | 18 | 0 |
+| 8:10-8:13 | vorder: Thinking about the plan for becoming an expert on how to do mi | Lost in thought > Thinking about the plan for becoming an exper > At the wildflowers west of the cafe | false 0s | 11 | 60 | 0 | 0 |
+| 8:13-8:15 | own idea: Working the soil in the garden beds | Off to the garden > Walking to the garden > Working the soil in the garden beds | - | 6 | 0 | 6 | 0 |
+| 8:15-8:18 | own idea: Watching the wind sock | Walking to the wind sock > Watching the wind sock > At the wind sock | - | 3 | 121 | 15 | 0 |
+| 8:18-8:24 | own idea: Looking round Pass Road behind the Workshop | Off to Pass Road behind the Workshop > Walking to Pass Road behind the Workshop > Looking round Pass Road behind the Workshop > At Pass Road behind the Workshop > Off to the garden for something to eat > Trying Blueberries > +2 | - | 13 | 136 | 33 | 0 |
+| 8:24-8:27 | vorder: Looking over the garden | Walking to the garden > Looking over the garden > At the garden | false 0s | 17 | 60 | 1 | 0 |
+| 8:27-8:27 | landscape |  | getting-ready 0s | 0 | 0 | 0 | 0 |
+| 8:27-8:30 | own idea: Looking down into the Disposal Pit | Off to the edge of the Disposal Pit > Walking to the edge of the Disposal Pit > Looking down into the Disposal Pit > At the edge of the Disposal Pit | - | 25 | 61 | 11 | 0 |
+| 8:30-8:34 | own idea: A close look at the gold vein | Walking to the gold vein in the north-west fo > A close look at the gold vein > At the gold vein in the north-west foothills | - | 12 | 60 | 66 | 0 |
+| 8:34-8:38 | vorder | Walking to the lakeshore > Taking it easy by the lake > At the lakeshore > Evolving His Worldview > At the lakeshore > Taking it easy by the lake | false 0s | 26 | 1 | 70 | 0 |
+| 8:38-8:43 | own idea: Looking round the west meadow | Off to the west meadow > Walking to the west meadow > Looking round the west meadow > At the west meadow > Walking to the lakeshore > Taking it easy by the lake > +2 | - | 19 | 62 | 18 | 0 |
+| 8:43-19:36 | vorder | Going to the station > Buying a ticket > Waiting for the train > On the train to LA > Arriving in Los Angeles > Walking to the studio gate > +1638 | false 0s | 288 | 7385 | 11936 | 38 |
+| 19:36-19:41 | workshop | Putting away Charcoal fedora with a maroon ba > Checking in Charcoal fedora with a maroon ban > Placing Charcoal fedora with a maroon band on > Scanning & routing Charcoal fedora with a mar > Stored Charcoal fedora with a maroon band in  > Putting away Star Lane T-shirt > +14 | needs-materials 0s | 80 | 24 | 28 | 0 |
+| 19:41-19:41 | vorder |  | false 0s | 0 | 0 | 0 | 0 |
+| 19:41-19:42 | mail | Going to Post Office > Post Office | ok 31s | 1 | 1 | 8 | 0 |
+| 19:42-19:42 | own idea: Thinking about the Boogie board | Lost in thought | - | 0 | 5 | 14 | 0 |
+| 19:42-19:49 | own idea: Thinking about the Woven wool rug | Putting away Woven wool rug > Checking in Woven wool rug for storage (BAY A > Placing Woven wool rug on intake conveyor ->  > Scanning & routing Woven wool rug on conveyor > Stored Woven wool rug in BAY A-13 > Walking to a quiet spot > +18 | - | 30 | 148 | 49 | 0 |
+| 19:49-19:49 | vorder |  | false 0s | 0 | 0 | 0 | 0 |
+| 19:49-19:52 | upgrade | Putting away Retro handheld game console > Checking in Retro handheld game console for s > Placing Retro handheld game console on intake > Scanning & routing Retro handheld game consol > Stored Retro handheld game console in BAY A-1 > Putting away Terracotta planter > +4 | false 0s | 40 | 12 | 14 | 0 |
+| 19:52-19:52 | plant |  | getting-ready 0s | 0 | 0 | 0 | 0 |
+| 19:52-19:54 | skill | Going to the e-scooter > Unplugging the e-scooter > Walking to the e-scooter > Wheeling the e-scooter off its dock > Practising riding the e-scooter > Bringing the e-scooter home > +2 | ok 67s | 19 | 17 | 20 | 34 |
+| 19:54-19:57 | own idea: Watching the wind sock | Walking to the wind sock > Watching the wind sock > At the wind sock | - | 3 | 62 | 10 | 0 |
+| 19:57-19:59 | own idea: Working the soil in the garden beds | Walking to the garden > Working the soil in the garden beds | - | 2 | 0 | 6 | 0 |
+| 19:59-20:03 | dispose | Retrieving the Brass pier lure souvenir from  > Ordering Brass pier lure souvenir on AS/RS (B > Retrieving Brass pier lure souvenir from BAY  > Brass pier lure souvenir arriving on conveyor > Brass pier lure souvenir arrived at pickup! > Going to the e-scooter > +9 | ok 57s | 10 | 82 | 40 | 35 |
+| 20:03-20:05 | vorder: Watching the lake ripples | Off to the edge of the lake > Walking to the edge of the lake > Watching the lake ripples > At the edge of the lake | false 0s | 4 | 61 | 6 | 0 |
+| 20:05-20:10 | own idea: Looking out over the valley | Off to the mountain overlook > Walking to the mountain overlook > Looking out over the valley > At the mountain overlook | - | 6 | 60 | 57 | 0 |
+| 20:10-20:13 | own idea: Looking round Pass Road behind the Workshop | Off to Pass Road behind the Workshop > Walking to Pass Road behind the Workshop > Looking round Pass Road behind the Workshop | - | 9 | 0 | 44 | 0 |
+| 20:13-20:16 | vorder: Looking round the east fields | Off to the east fields > Walking to the east fields > Looking round the east fields > At the east fields | false 0s | 3 | 119 | 32 | 0 |
+| 20:16-20:20 | own idea: Looking closely at the wildflowers | Walking to the wildflowers west of the cafe > Looking closely at the wildflowers > At the wildflowers west of the cafe | - | 5 | 62 | 46 | 0 |
+| 20:20-20:20 | workshop |  | needs-materials 0s | 0 | 0 | 0 | 0 |
+| 20:20-20:24 | own idea: Looking round the edge of the west woods | Off to the edge of the west woods > Walking to the edge of the west woods > Looking round the edge of the west woods > At the edge of the west woods | - | 18 | 61 | 26 | 0 |
+| 20:24-20:27 | vorder: Looking up at the sky over the balloon field | Off to the balloon field > Walking to the balloon field > Looking up at the sky over the balloon field > At the balloon field | false 0s | 5 | 60 | 18 | 0 |
+| 20:27-20:28 | own idea: A visit to Bean & Byte | Off to the cafe > Going to Bean & Byte Cafe > Bean & Byte Cafe | - | 12 | 0 | 12 | 0 |
+| 20:28-20:33 | own idea: A close look at the gold vein | Off to the gold vein in the north-west foothi > Walking to the gold vein in the north-west fo > A close look at the gold vein > At the gold vein in the north-west foothills > Tidy-up time: going through his things > At the gold vein in the north-west foothills | - | 17 | 71 | 88 | 0 |
+| 20:33-20:38 | vorder: Walking along the shore | Walking to the shore of the lake > Walking along the shore | false 0s | 13 | 1 | 69 | 0 |
+| 20:38-20:39 | upgrade | At the shore of the lake | false 0s | 1 | 58 | 18 | 0 |
+| 20:39-20:42 | own idea: Looking down into the Disposal Pit | Off to the edge of the Disposal Pit > Walking to the edge of the Disposal Pit > Looking down into the Disposal Pit > At the edge of the Disposal Pit | - | 18 | 59 | 15 | 0 |
+| 20:42-23:40 | vorder: Looking over the garden | Off to the garden > Walking to the garden > Waiting: the way to the garden is shut | false 0s | 9 | 4 | 9 | 0 |

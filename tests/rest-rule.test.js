@@ -21,7 +21,7 @@ describe('one sitting at NetNode', () => {
   it('the next sitting does the whole list', () => {
     run('__fresh(); pursuitDone("netnode"); ["a", "b", "c"].forEach(__look);');
     assert.equal(run('netListGo()') || run('__went.length') > 0, false);   // still resting: he does not set off
-    run('interiorVisitNow = { key: "cyber", readyAt: 1, leaving: false }; for (let i = 0; i < 5; i++) netListGo();');
+    run('interiorVisitNow = { key: "cyber", readyAt: Date.now(), leaving: false }; for (let i = 0; i < 5; i++) netListGo();');
     assert.deepEqual(run('__went'), ['a', 'b', 'c']);
   });
   it('after three hours of his day he goes by himself', () => {

@@ -97,6 +97,7 @@ const LA_SCRUB_SQUARE = { grass: 260 };
 // them or looks for them (js/solid.js), drawn with nobody in it; its geometry and userData.farGeo are what is drawn.
 class LaUndrawn extends THREE.Layers { test(l) { return l !== camera.layers && super.test(l); } }   // (there for rays and for js/solid.js, passed over by the picture: a drawing of nobody still cost its share)
 const LA_SPREAD = { STEP: 5, SPARE: 14 };
+// (was.v: one palm taken out of the row while it fades before the lens, js/followcam.js fcamRowKeep, goes from what is drawn as well)
 function laSpread(W, g, im, { near, seen = Infinity, keep = false }) {
       const n = im.count, at = im.instanceMatrix.array, tone = im.instanceColor && im.instanceColor.array, cast = im.castShadow;
       const show = [0, 1].map(k => {
@@ -107,14 +108,14 @@ function laSpread(W, g, im, { near, seen = Infinity, keep = false }) {
         m.count = 0; g.add(m); return m;
       });
       if (keep && typeof camera !== 'undefined') { const L = new LaUndrawn(); L.mask = im.layers.mask; im.layers = L; }
-      if (keep) { let c = 0; im.castShadow = false; im.onBeforeRender = () => { c = im.count; im.count = 0; }; im.onAfterRender = () => { im.count = c; }; }
-      const kind = new Uint8Array(n), was = { x: 1e9, z: 1e9, sx: 1e9, sz: 1e9, r: 0, l: new THREE.Vector3() }, L = new THREE.Vector3(), X = new THREE.Vector3(), Y = new THREE.Vector3();
+      if (keep) { let c = 0; im.userData.rowCasts = cast; im.castShadow = false; im.onBeforeRender = () => { c = im.count; im.count = 0; }; im.onAfterRender = () => { im.count = c; }; }
+      const kind = new Uint8Array(n), was = { x: 1e9, z: 1e9, sx: 1e9, sz: 1e9, r: 0, v: -1, l: new THREE.Vector3() }, L = new THREE.Vector3(), X = new THREE.Vector3(), Y = new THREE.Vector3();
       const sort = () => {
         const cx = camera.position.x - W.group.position.x, cz = camera.position.z - W.group.position.z, sun = typeof sunLight !== 'undefined' && sunLight && sunLight.shadow ? sunLight : null, T = sun && sun.target.position, r = sun ? sun.shadow.camera.right : 0;
         if (sun) L.subVectors(sun.position, T).normalize();
         const moved = Math.hypot(cx - was.x, cz - was.z) > LA_SPREAD.STEP, sunMoved = sun && (Math.hypot(T.x - was.sx, T.z - was.sz) > LA_SPREAD.STEP || r !== was.r || L.dot(was.l) < 0.9996);
-        if (!moved && !sunMoved && show[0].geometry === im.geometry && show[1].geometry === (im.userData.farGeo || im.geometry)) return;
-        was.x = cx; was.z = cz; if (sun) { was.sx = T.x; was.sz = T.z; was.r = r; was.l.copy(L); }
+        if (!moved && !sunMoved && was.v === im.instanceMatrix.version && show[0].geometry === im.geometry && show[1].geometry === (im.userData.farGeo || im.geometry)) return;
+        was.x = cx; was.z = cz; was.v = im.instanceMatrix.version; if (sun) { was.sx = T.x; was.sz = T.z; was.r = r; was.l.copy(L); }
         show[0].geometry = im.geometry; show[1].geometry = im.userData.farGeo || im.geometry;
         if (!im.boundingSphere) im.computeBoundingSphere(); show.forEach(m => { m.boundingSphere = im.boundingSphere; });
         if (!im.geometry.boundingSphere) im.geometry.computeBoundingSphere();

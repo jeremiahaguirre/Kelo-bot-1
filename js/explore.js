@@ -338,7 +338,8 @@ function exploreCameraUpdate() {
           exploreKeloSpot(goal.target);
           // (a trip has him now, the freight lift with the forklift: the place for getting in is given up. It stayed in force and nobody asked it again: the lens hung on floor 3 while he rode down)
           if (typeof fcamCab !== 'undefined' && fcamCab.on && fcamIsYielded()) fcamCabEnd();
-          if (typeof fcamCabStep === 'function' && !fcamIsYielded() && fcamCabStep(dt)) fcamCabGoal(goal);
+          if (typeof fcamCabStep === 'function' && !fcamIsYielded() && fcamCabStep(dt)) { fcamCabGoal(goal); if (typeof fcamRigLetGo === 'function') fcamRigLetGo(); }
+          else if (typeof fcamRigStep === 'function' && fcamRigStep(dt)) { fcamRigGoal(goal, dt); fcamState.ridingId = null; fcamView.base = goal.dist; fcamView.basePitch = goal.pitch; fcamView.yaw = goal.yaw; fcamView.wrote = null; }
           else if (typeof fcamRide === 'function' ? fcamRide() : state.riding) { if (typeof fcamChaseUpdate === 'function') fcamChaseUpdate(dt); fcamView.base = goal.dist; fcamView.basePitch = goal.pitch; fcamView.wrote = null; }
           else { fcamChaseUpdate(dt); fcamWalkGoal(dt); }
         }
@@ -355,7 +356,7 @@ function exploreCameraUpdate() {
           else {
             const fv = exploreCam.fv || (exploreCam.fv = new THREE.Vector3());
             // (on foot most of his own speed is passed on, so the view does not fall 2 units back when he runs, nor 7 at 20 units a second)
-            const w = state.riding ? 5.5 : 7, pass = state.riding ? 0.6 : 0.7;
+            const w = state.riding ? 5.5 : 7, rig = typeof fcamRig !== 'undefined' && fcamRig.root, pass = rig ? 0.95 : state.riding ? 0.6 : 0.7;
             // The goal moved from where it was last frame to where it is now: the substeps follow it
             // along that line, so the camera lands in the same place at any frame rate
             const g0 = exploreCam.goalWas || (exploreCam.goalWas = goal.target.clone());
@@ -363,7 +364,7 @@ function exploreCameraUpdate() {
             const gi = exploreScratchGoal, acc = exploreScratchAcc;
             // (his speed over the ground, smoothed; a step of the goal, put down somewhere or a floor passed, is not speed)
             const sp = exploreCam.goalSpeed || (exploreCam.goalSpeed = { x: 0, z: 0 }), vx = dt > 0 ? (goal.target.x - g0.x) / dt : 0, vz = dt > 0 ? (goal.target.z - g0.z) / dt : 0;
-            const step = Math.hypot(vx, vz) > (state.riding ? 60 : 16), ks = 1 - Math.exp(-8 * dt);
+            const step = Math.hypot(vx, vz) > (state.riding || rig ? 60 : 16), ks = 1 - Math.exp(-8 * dt);
             sp.x += ((step ? 0 : vx) - sp.x) * ks; sp.z += ((step ? 0 : vz) - sp.z) * ks;
             exploreScratchVel.set(sp.x, 0, sp.z);
             for (let left = dt; left > 1e-4;) {
@@ -373,6 +374,7 @@ function exploreCameraUpdate() {
               fv.addScaledVector(acc.copy(gi).sub(cur.target).multiplyScalar(w * w).addScaledVector(fv, -2 * w).addScaledVector(exploreScratchVel, 2 * w * pass), h);
               cur.target.addScaledVector(fv, h);
             }
+            if (rig) fcamRigHold(cur.target, goal.target, fv, sp);
             g0.copy(goal.target);
           }
         } else {
@@ -1015,7 +1017,7 @@ function exploreArmStep(arm, T, want, dt, cast, out) {
 
 // The solid meshes near what the camera looks at (refreshed twice a second, or when it moves 2 units):
 // drawn, not faded see-through, not part of him, not the huge ones (the ground, the sky, the water)
-const exploreArmList = { at: -1e9, x: 0, y: 0, z: 0, reach: 0, list: [] };
+const exploreArmList = { at: -1e9, x: 0, y: 0, z: 0, reach: 0, more: 2, list: [] };
 // (shapes joined from things that stand in the scene themselves, js/chunks.js, picturebatch.js, shadowbatch.js: the
 // things are looked at, not the joined copy, which would stay solid when a door in it opens and fade as one block)
 const EXPLORE_ARM_JOINED = new Set(['chunkProxies', 'pictureBatches', 'shadowBatches', 'twins']);
@@ -1073,48 +1075,71 @@ function exploreArmKeep(top) {
       exploreArmWalk(K, Infinity);
       return K;
     }
+const EXPLORE_ARM_TOP_MS = 3000, EXPLORE_ARM_OFF_MS = 30000, EXPLORE_ARM_PARTS = 150;
+const exploreArmLate = { n: 0, ms: 0, i: 0, from: 0, stop: 0 };   // (walks of parts out of his reach in this look: 20 or half a millisecond of their own; the next look goes on where this one stopped, so each has its turn)
+function exploreArmPick(list, top, items, at, T, R, far) {
+      const e = exploreArmSphere.center;
+      for (let i = 0, k = 0; i < items.length; i++, k += 4) {
+        const x = at[k] - T.x, y = at[k + 1] - T.y, z = at[k + 2] - T.z, m = at[k + 3] + R + far;
+        if (x * x + y * y + z * z > m * m) continue;
+        const o = items[i], r = exploreArmBall(o, e);
+        if (r > 60 || e.distanceToSquared(T) > (r + R) * (r + R)) continue;
+        // (still in this world, and not picked up by him since the walk)
+        let p = o; while (p && p !== top && p !== keloGroup) p = p.parent;
+        if (p === top) list.push(o);
+      }
+    }
+// Any other group. One of many things (the farm: two thousand) is taken by its parts, each with its own list of solid meshes, where they stood and the ball round them all:
+// a part near him is walked again after EXPLORE_ARM_TOP_MS, one out of his reach after EXPLORE_ARM_OFF_MS, half a millisecond's worth of those at a time. (All of the farm
+// was walked every 1.5 s, and the box round each group measured besides: a sixth of the camera's work on foot there)
+function exploreArmParts(list, o, T, R, now, c = exploreArmTops.get(o)) {
+      if (!c) {
+        let n = 0; const st = o.isMesh ? [] : [o]; while (st.length && n <= EXPLORE_ARM_PARTS) { const q = st.pop(); n++; for (const k of q.children) st.push(k); }
+        exploreArmTops.set(o, c = { o, at: -1e9, kids: [], split: n > EXPLORE_ARM_PARTS, items: null, where: null, x: 0, y: 0, z: 0, r: -1, ox: 0, oy: 0, oz: 0 });
+        o.updateWorldMatrix(true, true);   // (it may never have been drawn: where its things stand has to be right before it is written down)
+      }
+      if (c.split) { const L = o.children, K = c.kids; for (let i = 0; i < L.length; i++) if (L[i] !== keloGroup) { const k = K[i], d = exploreArmParts(list, L[i], T, R, now, k && k.o === L[i] ? k : undefined); if (d !== k) K[i] = d; } return c; }
+      // (the ball goes along with a part that moves: a vehicle, a cow)
+      const w = o.matrixWorld.elements, off = () => { const x = c.x + w[12] - c.ox - T.x, y = c.y + w[13] - c.oy - T.y, z = c.z + w[14] - c.oz - T.z; return c.r < 0 ? Infinity : Math.sqrt(x * x + y * y + z * z) - c.r - R; };
+      let far = off(); const old = now - c.at, Q = exploreArmLate; Q.i++;
+      // (nothing in it yet: its model is still on its way. Walked again like one near him, which costs next to nothing: the glass studio's tool board was
+      // written down empty and stood solid before the lens for the rest of the day)
+      const near = c.r < 0 || far <= EXPLORE_ARM_SOON, late = c.items && !near;
+      if (c.items && old <= (near ? EXPLORE_ARM_TOP_MS : EXPLORE_ARM_OFF_MS)) { if (far > 0) return c; }
+      else if (late && Q.i > Q.from && (Q.n >= 20 || Q.ms >= 0.5)) Q.stop = Q.stop || Q.i - 1;
+      else if (!late || Q.i > Q.from) {
+        const t0 = late ? performance.now() : 0;
+        if (c.r < 0 && c.items) o.updateWorldMatrix(false, true);
+        const K = { top: o, items: null, at: null, walk: null, next: 0 }; exploreArmWalk(K, Infinity); c.items = K.items; c.where = K.at; c.at = now;
+        const A = K.at, B = exploreArmBox.makeEmpty(); for (let k = 0; k < A.length; k += 4) { const r = A[k + 3]; if (r > 60) continue; if (A[k] - r < B.min.x) B.min.x = A[k] - r; if (A[k] + r > B.max.x) B.max.x = A[k] + r; if (A[k + 1] - r < B.min.y) B.min.y = A[k + 1] - r; if (A[k + 1] + r > B.max.y) B.max.y = A[k + 1] + r; if (A[k + 2] - r < B.min.z) B.min.z = A[k + 2] - r; if (A[k + 2] + r > B.max.z) B.max.z = A[k + 2] + r; }
+        c.r = -1; if (!B.isEmpty()) { const S = B.getBoundingSphere(exploreArmSphere); c.r = S.radius; c.x = S.center.x; c.y = S.center.y; c.z = S.center.z; c.ox = w[12]; c.oy = w[13]; c.oz = w[14]; }
+        far = off(); if (late) { Q.n++; Q.ms += performance.now() - t0; }
+      }
+      // (hidden ones too: a deck that comes on as he passes a floor counts from that frame, see exploreArmShownSolid)
+      if (far > 0) return c;
+      exploreArmPick(list, o, c.items, c.where, T, R, EXPLORE_ARM_SOON + Math.hypot(w[12] - c.ox, w[14] - c.oz));
+      return c;
+    }
+const EXPLORE_ARM_SOON = 12;   // (what stands this much out of reach may have come into it since its part was walked)
 function exploreArmMeshes(T, reach) {
       const L = exploreArmList, now = performance.now();
-      if (exploreArmKept && exploreArmKept.top.parent !== scene) exploreArmKept = null;
-      const same = now - L.at < 500 && Math.hypot(T.x - L.x, T.y - L.y, T.z - L.z) < 2 && reach <= L.reach;
+      if (exploreArmKept && exploreArmKept.top.parent !== scene) { exploreArmKept = null; L.at = -1e9; }
+      // (at the wheel it looks twice as far round and he passes 2 u in no time: as much further then)
+      const more = reach > 12 ? 4 : exploreArmKept ? 2 : 3.2, same = now - L.at < (reach > 12 || exploreArmKept ? 500 : 1000) && Math.hypot(T.x - L.x, T.y - L.y, T.z - L.z) < L.more && reach <= L.reach;
+      // (on foot at home once a second, with a step more round him: nothing comes by there that fast)
       // (the walk goes on in the frames between two looks, not on top of one, unless he goes so fast that every frame is one)
       if (exploreArmKept && (same || L.looked)) exploreArmWalk(exploreArmKept, EXPLORE_ARM_STEP_MS);
       L.looked = !same;
       if (same) return L.list;
-      L.at = now; L.x = T.x; L.y = T.y; L.z = T.z; L.reach = reach + 2; L.list = [];
-      const R = reach + 2;
+      L.at = now; L.x = T.x; L.y = T.y; L.z = T.z; L.reach = reach + 2; L.more = more; L.list = [];
+      const R = reach + more, Q = exploreArmLate; Q.from = Q.stop; Q.n = Q.ms = Q.i = Q.stop = 0;
       for (const top of scene.children) {
         if (!top.visible || top === keloGroup || EXPLORE_ARM_JOINED.has(top.name)) continue;
         const K = exploreArmKeep(top);
         if (K) {
-          const e = exploreArmSphere.center, at = K.at;
-          for (let i = 0, k = 0; i < K.items.length; i++, k += 4) {
-            const x = at[k] - T.x, y = at[k + 1] - T.y, z = at[k + 2] - T.z, m = at[k + 3] + R + EXPLORE_ARM_FAR;
-            if (x * x + y * y + z * z > m * m) continue;
-            const o = K.items[i], r = exploreArmBall(o, e);
-            if (r > 60 || e.distanceToSquared(T) > (r + R) * (r + R)) continue;
-            // (still in this world, and not picked up by him since the walk)
-            let p = o; while (p && p !== top && p !== keloGroup) p = p.parent;
-            if (p === top) L.list.push(o);
-          }
-          continue;
+          exploreArmPick(L.list, top, K.items, K.at, T, R, EXPLORE_ARM_FAR); continue;
         }
-        let c = exploreArmTops.get(top);
-        // (looked at again every ten seconds, half a millisecond's worth of them at a time: all at once they took 20 to 90 ms)
-        if (!c || (now - c.at > 10000 && performance.now() - now < 0.5)) {
-          exploreArmBox.makeEmpty();
-          exploreArmBox.setFromObject(top);
-          c = { at: now, s: exploreArmBox.isEmpty() ? null : exploreArmBox.getBoundingSphere(new THREE.Sphere()) };
-          exploreArmTops.set(top, c);
-        }
-        if (!c.s || c.s.center.distanceTo(T) > c.s.radius + R) continue;
-        // (hidden ones too: a deck that comes on as he passes a floor counts from that frame, see exploreArmShownSolid)
-        top.traverse(o => {
-          if (!exploreArmSolid(o)) return;
-          exploreArmSphere.copy(perfBallOf(o)).applyMatrix4(o.matrixWorld);
-          if (exploreArmSphere.radius > 60 || exploreArmSphere.center.distanceTo(T) > exploreArmSphere.radius + R) return;
-          L.list.push(o);
-        });
+        exploreArmParts(L.list, top, T, R, now);
       }
       return L.list;
     }
@@ -1759,7 +1784,7 @@ function exploreRenderPlaces() {
         <div class="grid grid-cols-2 gap-1">
           <button type="button" data-place="kelo" class="explore-place explore-place-kelo"><i class="ph-bold ph-robot" data-hud-emoji="🤖" aria-hidden="true"></i><span>Where is Kelo-1?</span></button>
           <button type="button" data-place="eyes" class="explore-place explore-place-kelo"><i class="ph-bold ph-eye" data-hud-emoji="👀" aria-hidden="true"></i><span>Through his eyes</span></button>
-          ${typeof shopVisitOpenChooser === 'function' && !exploreInLA() ? '<button type="button" data-place="shopvisit" class="explore-place explore-place-kelo col-span-2"><i class="ph-bold ph-factory" data-hud-emoji="🏭" aria-hidden="true"></i><span>Visit the Workshop</span></button>' : ''}
+          ${typeof shopVisitOpenChooser === 'function' && !exploreInLA() ? '<button type="button" data-place="shopvisit" class="explore-place explore-place-kelo col-span-2"><i class="ph-bold ph-factory" data-hud-emoji="🏭" aria-hidden="true"></i><span>Workshop: see every machine</span></button>' : ''}
         </div>
         ${Object.entries(groups).map(([g, items]) => `
           <div class="explore-place-group">${escapeHtml(g)}</div>

@@ -196,17 +196,17 @@ function trackEnd() {
 const trackShoePoint = Object.assign(() => (trackJob ? oilWorld(trackJob.at) : null), { still: true });
 // A tool from its place to the work and back: his right hand a tool's length short of the point, the left behind it
 async function trackTool(ctx, node, home, stand, point, title, ms, speech, anim = null) {
-      const look = new THREE.Vector3();
+      const look = new THREE.Vector3(), wrench = node.name === 'impact' || Boolean(ctx.model && ctx.model.userData.impact === node);
       await ctx.walk(home.x, home.z);
       await garageTurnTo(node.getWorldPosition(look));
-      if (!(await garageTake(node, node, ctx))) return false;
+      if (!(await garageTake(node, node, ctx, wrench ? { fist: GARAGE_WRENCH } : null))) return false;
       await ctx.walk(stand.x, stand.z);
       const p = point();
       if (p) {
         await garageTurnTo(p);
         const pos = indoorTrip.pos, l = new THREE.Vector3(), r = new THREE.Vector3(), ran = keloClock(), pose = () => reachPose(p.y - pos.y, Math.hypot(p.x - pos.x, p.z - pos.z) - 0.2);
         indoorTrip.pose = pose; await ctx.wait(650);
-        const free = wshHands(() => { const f = indoorTrip.rotY, fx = Math.sin(f), fz = Math.cos(f), j = 0.01 * Math.sin(ran() / 1000 * 30); r.set(p.x - fx * (0.26 + j), p.y, p.z - fz * (0.26 + j)); l.set(p.x - fx * 0.34 + fz * 0.12, p.y + 0.02, p.z - fz * 0.34 - fx * 0.12); return { l, r }; });
+        const free = wshHands(() => { if (wrench) return garageWrenchHands(p, l, r, ran() / 1000); const f = indoorTrip.rotY, fx = Math.sin(f), fz = Math.cos(f), j = 0.01 * Math.sin(ran() / 1000 * 30); r.set(p.x - fx * (0.26 + j), p.y, p.z - fz * (0.26 + j)); l.set(p.x - fx * 0.34 + fz * 0.12, p.y + 0.02, p.z - fz * 0.34 - fx * 0.12); return { l, r }; });
         try { await machineStep({ ...ctx, work: () => { indoorTrip.pose = pose; } }, title, ms, anim, speech); } finally { free(); indoorTrip.pose = null; indoorTrip.crouchTarget = 0; }
       }
       await ctx.walk(home.x, home.z);

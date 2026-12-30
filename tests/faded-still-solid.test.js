@@ -37,3 +37,13 @@ it('the checker goes by the same: what is faded still counts, and no line of it 
     src.split('\n').forEach((l, i, L) => { if (/\b(mt|m)\.opacity/.test(l) && /isMesh/.test(l)) assert.match(L[i - 1] + l, /ownMat\(o\)/, `${f}:${i + 1}`); });
   }
 });
+it('his walls are solid while the camera looks through them (js/solid.js): the see-through copy leaves no depth, as mist does, and he went through the shop\'s cladding', () => {
+  const src = read('js/solid.js'), ctx = vm.createContext({ THREE, Math, Map, Set, WeakMap });
+  vm.runInContext(`var fcamFades = new Map(); ${src.slice(src.indexOf('const SOLID_AIR'), src.indexOf('const solid = {'))} ${src.slice(src.indexOf('const solidSaid'), src.indexOf('function solidSame('))} Object.assign(this, { solidThing, fades: fcamFades });`, ctx);
+  const wall = () => { const m = box(6, 4, 0.2, 0, 2); m.material.polygonOffset = true; return m; }, seen = m => { const own = m.material, copy = own.clone(); Object.assign(copy, { transparent: true, opacity: 0.2, depthWrite: false }); m.material = copy; ctx.fades.set(m, { own, copy }); };
+  const a = wall(); assert.equal(ctx.solidThing(a), true); seen(a); assert.equal(ctx.solidThing(a), true, 'looked through later');
+  const b = wall(); seen(b); assert.equal(ctx.solidThing(b), true, 'first seen while faded');
+  const lot = wall(); lot.material = [lot.material, Object.assign(lot.material.clone(), { transparent: true, depthWrite: false })]; assert.equal(ctx.solidThing(lot), true, 'one building of a joined street');
+  const front = wall(); front.material.userData.wsBase = { transparent: false, opacity: 1, depthWrite: true }; Object.assign(front.material, { transparent: true, opacity: 0.1, depthWrite: false }); assert.equal(ctx.solidThing(front), true, 'the Workshop\'s front');
+  const mist = wall(); Object.assign(mist.material, { transparent: true, depthWrite: false }); assert.equal(ctx.solidThing(mist), false, 'made without depth: no wall');
+});

@@ -1,0 +1,280 @@
+| 17:00-17:00 | begin | Found a Concrete & Asphalt Plant | - | 0 | 0 | 0 | 0 |
+| 17:00-17:07 | vorder | Welding a piece of railway track > Researching MIG welding steel > Learned how MIG welding steel is done | false 0s | 9 | 155 | 41 | 0 |
+| 17:07-17:08 | project | Reading how to build a wind chime > Planning a wind chime | ok 11s | 12 | 10 | 11 | 0 |
+| 17:08-17:08 | vorder |  | false 0s | 0 | 0 | 0 | 0 |
+| 17:08-17:08 | chore | Needs an electric lawn mower | false 0s | 11 | 4 | 5 | 0 |
+| 17:08-17:11 | skill | Unplugging the e-scooter > Walking to the e-scooter > Wheeling the e-scooter off its dock > Practising riding the e-scooter (run 1 of 2) > Bringing the e-scooter home > Plugging the e-scooter in | ok 60s | 10 | 17 | 16 | 13 |
+| 17:11-17:12 | mail | Walking to Post Office > Post Office > Unwrapping 3D printer | ok 29s | 15 | 20 | 21 | 0 |
+| 17:12-17:15 | own idea: Thinking about the 3D printer | Lost in thought > Thinking about the 3D printer > Carrying his new 3D printer to the Workshop > Carrying his new 3D printer to a bench > Set up his 3D printer | - | 2 | 68 | 13 | 0 |
+| 17:15-17:15 | explore | Walking to Disposal Pit > Out and about | ok 0s | 1 | 1 | 6 | 0 |
+| 17:15-17:16 | browse | Walking to NetNode Cyber Cafe > Out and about | ok 17s | 7 | 0 | 1 | 0 |
+| 17:16-17:16 | browse | NetNode Internet Cafe | ok 10s | 0 | 7 | 18 | 0 |
+| 17:16-17:19 | vorder: Looking down into the Disposal Pit | Walking to the edge of the Disposal Pit > Looking down into the Disposal Pit | false 0s | 0 | 8 | 20 | 0 |
+| 17:19-17:20 | dig | Needs sturdy shovel to keep digging | needs-dig 0s | 15 | 60 | 0 | 0 |
+| 17:20-17:26 | workshop | Researching the Woodworking shop (furniture a > Learned how the Woodworking shop (furniture a | ok 167s | 12 | 153 | 14 | 0 |
+| 17:26-17:27 | vorder | Welding a mushroom dome | false 0s | 9 | 4 | 5 | 0 |
+| 17:27-17:28 | workshop |  | needs-materials 0s | 0 | 0 | 0 | 0 |
+| 17:28-17:29 | upgrade | NetNode Internet Cafe > Coding a world upgrade at NetNode > Evolving His Worldview | needs-materials 15s | 45 | 10 | 5 | 0 |
+| 17:29-17:29 | browse | NetNode Internet Cafe | ok 8s | 5 | 3 | 6 | 0 |
+| 17:29-17:33 | own idea: Looking out over the valley | Walking to the mountain overlook > Looking out over the valley | - | 0 | 8 | 68 | 0 |
+| 17:33-17:36 | browse | Walking to NetNode Cyber Cafe > Out and about | ok 66s | 12 | 59 | 2 | 0 |
+| 17:36-17:38 | vorder: Looking round the east fields | Off to the east fields > Walking to the east fields > Looking round the east fields | false 0s | 2 | 8 | 74 | 0 |
+| 17:38-17:41 | explore | Walking to Alpine Gold Vein Ridge > Alpine Gold Vein Ridge | ok 0s | 3 | 60 | 64 | 0 |
+| 17:41-17:45 | own idea: Looking round Pass Road behind the Workshop | Off to Pass Road behind the Workshop > Walking to Pass Road behind the Workshop > Looking round Pass Road behind the Workshop | - | 5 | 1 | 55 | 0 |
+| 17:45-17:45 | vorder | Welding a piece of railway track | false 0s | 13 | 59 | 0 | 0 |
+| 17:45-17:46 | browse | Walking to NetNode Cyber Cafe > Out and about | ok 25s | 15 | 0 | 1 | 0 |
+| 17:46-17:49 | own idea: Watching the lake ripples | Off to the edge of the lake > Walking to the edge of the lake > Watching the lake ripples | - | 0 | 8 | 28 | 0 |
+| 17:49-17:49 | wade | Wading into the lake | ok 4s | 2 | 59 | 1 | 0 |
+| 17:49-17:50 | explore | Walking to Concrete & Asphalt Plant > Concrete & Asphalt Plant | ok 0s | 12 | 0 | 27 | 0 |
+| 17:50-17:53 | own idea: Looking closely at the wildflowers | Walking to the wildflowers west of the cafe > Looking closely at the wildflowers | - | 2 | 0 | 25 | 0 |
+| 17:53-17:54 | browse | Walking to NetNode Cyber Cafe > Out and about | ok 16s | 2 | 61 | 0 | 0 |
+| 17:54-17:54 | browse | Looking up covered bridge photos | 0 11s | 3 | 8 | 17 | 0 |
+| 17:54-17:54 | vorder |  | false 0s | 0 | 0 | 0 | 0 |
+| 17:54-17:55 | browse | Looking up harbour boats photos > Welding a geodesic arch | 0 2s | 2 | 13 | 10 | 0 |
+| 17:55-17:56 | browse | NetNode Internet Cafe | ok 9s | 14 | 0 | 0 | 0 |
+| 17:56-17:59 | own idea: Looking round the west meadow | Off to the west meadow > Walking to the west meadow > Looking round the west meadow | - | 1 | 7 | 20 | 0 |
+| 17:59-17:59 | print |  | false 0s | 0 | 0 | 0 | 0 |
+| 17:59-18:00 | browse | Walking to NetNode Cyber Cafe > Out and about | ok 19s | 25 | 61 | 0 | 0 |
+| 18:00-18:01 | browse | NetNode Internet Cafe | ok 9s | 12 | 8 | 20 | 0 |
+| 18:01-18:01 | dig | Needs sturdy shovel to keep digging > Tidy-up time: going through his things | needs-dig 0s | 4 | 8 | 11 | 0 |
+| 18:01-18:06 | own idea: Drilling a test hole at the gold vein | Walking to the gold vein in the north-west fo > Drilling a test hole at the gold vein | - | 10 | 1 | 69 | 0 |
+| 18:06-18:08 | vorder: Thinking about the plan for printing a small collection of use | Lost in thought > Thinking about the plan for printing a small  | false 0s | 7 | 60 | 0 | 0 |
+| 18:08-18:09 | print |  | false 0s | 0 | 0 | 0 | 0 |
+| 18:09-18:11 | own idea: Looking out over the valley | Off to the mountain overlook > Walking to the mountain overlook > Looking out over the valley | - | 19 | 61 | 15 | 0 |
+| 18:11-18:14 | wade | Wading into the lake > Can't breathe! | ok 61s | 9 | 60 | 62 | 0 |
+| 18:14-18:14 | browse | Walking to NetNode Cyber Cafe > Out and about | ok 12s | 9 | 0 | 4 | 0 |
+| 18:14-18:15 | vorder: Welding "Applications Echo No. 2" | Welding "Applications Echo No. 2" | false 0s | 0 | 4 | 8 | 0 |
+| 18:15-18:20 | plant | Researching pouring a concrete path or pad > Learned how pouring a concrete path or pad is | researching 0s | 5 | 157 | 11 | 0 |
+| 18:20-18:21 | print |  | false 0s | 0 | 0 | 0 | 0 |
+| 18:21-18:22 | browse | NetNode Internet Cafe | ok 8s | 17 | 4 | 6 | 0 |
+| 18:22-18:24 | skill | Unplugging the e-scooter > Walking to the e-scooter > Wheeling the e-scooter off its dock > Practising riding the e-scooter (run 1 of 2) > Bringing the e-scooter home > Plugging the e-scooter in | ok 64s | 6 | 25 | 25 | 17 |
+| 18:24-18:26 | vorder: Thinking about the plan for building a real wind chime | Lost in thought > Thinking about the plan for building a real w | false 0s | 5 | 13 | 2 | 0 |
+| 18:26-18:28 | own idea: Looking down into the Disposal Pit | Off to the edge of the Disposal Pit > Walking to the edge of the Disposal Pit > Looking down into the Disposal Pit | - | 1 | 62 | 8 | 0 |
+| 18:28-18:29 | workshop |  | needs-materials 0s | 0 | 0 | 0 | 0 |
+| 18:29-18:29 | print |  | false 0s | 0 | 0 | 0 | 0 |
+| 18:29-18:30 | browse | Walking to NetNode Cyber Cafe > Out and about | ok 17s | 29 | 60 | 1 | 0 |
+| 18:30-18:31 | browse | Looking up bison photos | 0 11s | 0 | 8 | 18 | 0 |
+| 18:31-18:34 | own idea: Looking round Pass Road behind the Workshop | Off to Pass Road behind the Workshop > Walking to Pass Road behind the Workshop > Looking round Pass Road behind the Workshop | - | 1 | 11 | 28 | 0 |
+| 18:34-18:37 | vorder: Looking round the edge of the west woods | Off to the edge of the west woods > Walking to the edge of the west woods > Looking round the edge of the west woods | false 0s | 7 | 60 | 38 | 0 |
+| 18:37-18:39 | browse | Looking up cherry blossom photos | 0 45s | 8 | 60 | 0 | 0 |
+| 18:39-18:40 | print |  | false 0s | 0 | 0 | 0 | 0 |
+| 18:40-18:46 | browse | NetNode Internet Cafe > Off to the garden for something to eat > Trying Heritage Tomatoes > Discovery: Food clears the fog | ok 8s | 21 | 168 | 62 | 0 |
+| 18:46-18:47 | browse | Walking to NetNode Cyber Cafe > Out and about | ok 15s | 10 | 0 | 0 | 0 |
+| 18:47-18:51 | vorder: Drilling a test hole at the gold vein | Walking to the gold vein in the north-west fo > Drilling a test hole at the gold vein | false 0s | 1 | 8 | 85 | 0 |
+| 18:51-18:54 | browse | Walking to NetNode Cyber Cafe > Out and about | ok 79s | 2 | 61 | 0 | 0 |
+| 18:54-18:55 | print |  | false 0s | 0 | 0 | 0 | 0 |
+| 18:55-18:55 | browse | Looking up red fox photos | 0 10s | 16 | 8 | 80 | 0 |
+| 18:55-18:56 | vorder: Welding "Abstract study of view from the slopes" | Welding "Abstract study of view from the slop | false 0s | 0 | 7 | 5 | 0 |
+| 18:56-18:58 | own idea: Watching the lake ripples | Walking to the edge of the lake > Watching the lake ripples | - | 6 | 3 | 7 | 0 |
+| 18:58-19:00 | own idea: Thinking about the plan for printing a small collection of u | Lost in thought > Thinking about the plan for printing a small  | - | 4 | 60 | 0 | 0 |
+| 19:00-19:03 | own idea: Thinking about the idea of "Buried Treasure Theory" | Lost in thought > Thinking about the idea of "Buried Treasure T | - | 13 | 60 | 0 | 0 |
+| 19:03-19:03 | print |  | false 0s | 0 | 0 | 0 | 0 |
+| 19:03-19:04 | browse | Looking up sailboat photos | 0 13s | 25 | 60 | 0 | 0 |
+| 19:04-19:04 | dig | Needs sturdy shovel to keep digging > Tidy-up time: going through his things | needs-dig 0s | 4 | 10 | 12 | 0 |
+| 19:04-19:04 | vorder |  | false 0s | 0 | 0 | 0 | 0 |
+| 19:04-19:05 | browse | Looking up pelican photos | 0 10s | 11 | 0 | 0 | 0 |
+| 19:05-19:07 | own idea: Looking down into the Disposal Pit | Walking to the edge of the Disposal Pit > Looking down into the Disposal Pit | - | 0 | 8 | 19 | 0 |
+| 19:07-19:11 | own idea: Looking round the mountain slope | Off to the mountain slope > Walking to the mountain slope > Looking round the mountain slope | - | 3 | 60 | 54 | 0 |
+| 19:11-19:14 | campfirestory | Telling stories by the campfire | ok 64s | 7 | 60 | 0 | 0 |
+| 19:14-19:15 | print |  | false 0s | 0 | 0 | 0 | 0 |
+| 19:15-19:16 | browse | Walking to NetNode Cyber Cafe > Out and about | ok 17s | 28 | 4 | 60 | 0 |
+| 19:16-19:16 | assembly | Researching how to build an ultralight airpla > Planned an ultralight airplane: 140 parts lin | ok 11s | 5 | 14 | 23 | 0 |
+| 19:16-19:16 | vorder |  | false 0s | 0 | 0 | 0 | 0 |
+| 19:16-19:17 | browse | NetNode Internet Cafe | ok 10s | 0 | 4 | 5 | 0 |
+| 19:17-19:20 | own idea: Watching the wind sock | Off to the wind sock > Walking to the wind sock > Watching the wind sock | - | 2 | 8 | 20 | 0 |
+| 19:20-19:27 | landscape | Researching building a proper paved road > Learned how building a proper paved road is d > Build a 16 m paved road: parts list sent | ok 0s | 33 | 218 | 18 | 0 |
+| 19:27-19:28 | print |  | false 0s | 0 | 0 | 0 | 0 |
+| 19:28-19:30 | vorder: Thinking about how to do building a proper paved road | Lost in thought > Thinking about how to do building a proper pa | false 0s | 46 | 0 | 0 | 0 |
+| 19:30-19:33 | skill | Unplugging the e-scooter > Walking to the e-scooter > Wheeling the e-scooter off its dock > Practising riding the e-scooter (run 1 of 2) > Bringing the e-scooter home > Plugging the e-scooter in | ok 64s | 9 | 76 | 15 | 17 |
+| 19:33-19:40 | own idea: Thinking about the plan for building a real wind chime | Lost in thought > Thinking about the plan for building a real w > Off to the garden for something to eat > Eating Okanagan Peaches | - | 21 | 75 | 9 | 0 |
+| 19:40-19:41 | print |  | false 0s | 0 | 0 | 0 | 0 |
+| 19:41-19:43 | vorder: Thinking about the idea of "Building Americas Loop" | Lost in thought > Thinking about the idea of "Building Americas | false 0s | 19 | 150 | 0 | 0 |
+| 19:43-19:43 | campfirestory | Telling stories by the campfire | ok 9s | 2 | 60 | 0 | 0 |
+| 19:43-19:44 | browse | Walking to NetNode Cyber Cafe > Out and about | ok 18s | 2 | 5 | 5 | 0 |
+| 19:44-19:47 | own idea: Looking round the west meadow | Off to the west meadow > Walking to the west meadow > Looking round the west meadow | - | 2 | 8 | 28 | 0 |
+| 19:47-19:47 | workshop |  | needs-materials 0s | 0 | 0 | 0 | 0 |
+| 19:47-19:48 | browse | Walking to NetNode Cyber Cafe > Out and about | ok 19s | 17 | 61 | 0 | 0 |
+| 19:48-19:49 | campfirestory | Telling stories by the campfire | ok 11s | 7 | 8 | 20 | 0 |
+| 19:49-19:49 | print |  | false 0s | 0 | 0 | 0 | 0 |
+| 19:49-19:49 | vorder |  | false 0s | 0 | 0 | 0 | 0 |
+| 19:49-19:50 | browse | Walking to NetNode Cyber Cafe > Out and about | ok 18s | 15 | 3 | 8 | 0 |
+| 19:50-19:53 | own idea: Thinking about the plan for printing a small collection of u | Lost in thought > Thinking about the plan for printing a small  | - | 10 | 7 | 19 | 0 |
+| 19:53-19:53 | plant |  | getting-ready 0s | 0 | 0 | 0 | 0 |
+| 19:53-19:56 | own idea: Looking closely at the wildflowers | Off to the wildflowers west of the cafe > Walking to the wildflowers west of the cafe > Looking closely at the wildflowers > Welding a little gold drill rig | - | 29 | 120 | 6 | 0 |
+| 19:56-19:59 | own idea: Watching the lake ripples | Off to the edge of the lake > Walking to the edge of the lake > Watching the lake ripples | - | 14 | 0 | 6 | 0 |
+| 19:59-19:59 | browse | Looking up heron photos | 0 13s | 9 | 60 | 0 | 0 |
+| 19:59-20:00 | print |  | false 0s | 0 | 0 | 0 | 0 |
+| 20:00-20:00 | vorder | Evolving His Worldview | false 0s | 21 | 10 | 13 | 0 |
+| 20:00-20:01 | browse | Looking up bison photos | 0 10s | 11 | 0 | 0 | 0 |
+| 20:01-20:02 | browse | Walking to NetNode Cyber Cafe > Out and about | ok 15s | 0 | 9 | 7 | 0 |
+| 20:02-20:04 | own idea: Thinking about the idea of "Mountain Shadows Paradox" | Lost in thought > Thinking about the idea of "Mountain Shadows  > Tidy-up time: going through his things | - | 12 | 69 | 16 | 0 |
+| 20:04-20:06 | own idea: Thinking about photos: bison | Lost in thought > Thinking about photos: bison | - | 9 | 0 | 0 | 0 |
+| 20:06-20:07 | campfirestory | Telling stories by the campfire > Needs sturdy shovel to keep digging | ok 11s | 8 | 63 | 8 | 0 |
+| 20:07-20:08 | browse | Looking up sunrise over hills photos | 0 19s | 7 | 0 | 0 | 0 |
+| 20:08-20:09 | print |  | false 0s | 0 | 0 | 0 | 0 |
+| 20:09-20:09 | vorder |  | false 0s | 0 | 0 | 0 | 0 |
+| 20:09-20:09 | campfirestory | Telling stories by the campfire | ok 11s | 12 | 10 | 19 | 0 |
+| 20:09-20:11 | browse | Looking up sunrise over hills photos | 0 20s | 11 | 3 | 8 | 0 |
+| 20:11-20:12 | browse | Looking up cherry blossom photos | 0 11s | 10 | 10 | 19 | 0 |
+| 20:12-20:16 | own idea: Looking out over the valley | Walking to the mountain overlook > Looking out over the valley | - | 14 | 11 | 68 | 0 |
+| 20:16-20:16 | landscape |  | false 0s | 0 | 0 | 0 | 0 |
+| 20:16-20:17 | print |  | false 0s | 0 | 0 | 0 | 0 |
+| 20:17-20:21 | vorder: Looking down into the Disposal Pit | Off to the edge of the Disposal Pit > Walking to the edge of the Disposal Pit > Looking down into the Disposal Pit | false 0s | 32 | 61 | 54 | 0 |
+| 20:21-20:22 | browse | Looking up treehouse photos | 0 19s | 5 | 59 | 1 | 0 |
+| 20:22-20:30 | own idea: Looking round the lakeshore | Off to the lakeshore > Walking to the lakeshore > Looking round the lakeshore > Off to the garden for something to eat > Eating Carrots | - | 10 | 70 | 23 | 0 |
+| 20:30-20:30 | print |  | false 0s | 0 | 0 | 0 | 0 |
+| 20:30-20:30 | vorder |  | false 0s | 0 | 0 | 0 | 0 |
+| 20:30-20:30 | campfirestory | Telling stories by the campfire | ok 10s | 18 | 150 | 0 | 0 |
+| 20:30-20:39 | browse | Walking to NetNode Cyber Cafe > Out and about > Researching building a paved runway > Learned how building a paved runway is done > Build runway 35/17 (720 m): parts list sent | ok 18s | 24 | 169 | 36 | 0 |
+| 20:39-20:39 | print |  | false 0s | 0 | 0 | 0 | 0 |
+| 20:39-20:39 | browse | NetNode Internet Cafe | ok 10s | 43 | 0 | 0 | 0 |
+| 20:39-20:40 | browse | Walking to NetNode Cyber Cafe > Out and about | ok 16s | 0 | 9 | 6 | 0 |
+| 20:40-20:40 | vorder |  | false 0s | 0 | 0 | 0 | 0 |
+| 20:40-20:41 | browse | Walking to NetNode Cyber Cafe > Out and about | ok 0s | 0 | 6 | 11 | 0 |
+| 20:41-20:41 | browse | NetNode Internet Cafe | ok 9s | 7 | 3 | 6 | 0 |
+| 20:41-20:44 | own idea: Watching the wind sock | Walking to the wind sock > Watching the wind sock > Evolving His Worldview | - | 10 | 67 | 18 | 0 |
+| 20:44-20:47 | skill | Unplugging the e-scooter > Walking to the e-scooter > Wheeling the e-scooter off its dock > Practising riding the e-scooter (run 1 of 2) > Bringing the e-scooter home > Plugging the e-scooter in | ok 71s | 12 | 18 | 20 | 19 |
+| 20:47-20:49 | own idea: Thinking about the idea of "Building Water Ethic" | Lost in thought > Thinking about the idea of "Building Water Et | - | 1 | 13 | 2 | 0 |
+| 20:49-20:50 | browse | Walking to NetNode Cyber Cafe > Out and about | ok 17s | 15 | 61 | 0 | 0 |
+| 20:50-20:50 | vorder |  | false 0s | 0 | 0 | 0 | 0 |
+| 20:50-20:51 | upgrade | NetNode Internet Cafe > Coding a world upgrade at NetNode | needs-materials 15s | 7 | 12 | 22 | 0 |
+| 20:51-20:51 | print |  | false 0s | 0 | 0 | 0 | 0 |
+| 20:51-20:56 | own idea: Drilling a test hole at the gold vein | Walking to the gold vein in the north-west fo > Drilling a test hole at the gold vein | - | 8 | 12 | 74 | 0 |
+| 20:56-20:59 | browse | Walking to NetNode Cyber Cafe > Out and about | ok 80s | 6 | 60 | 0 | 0 |
+| 20:59-20:59 | print |  | false 0s | 0 | 0 | 0 | 0 |
+| 20:59-21:00 | browse | Looking up farmhouse photos | 0 11s | 14 | 9 | 81 | 0 |
+| 21:00-21:00 | browse | NetNode Internet Cafe | ok 9s | 5 | 10 | 10 | 0 |
+| 21:00-21:00 | vorder |  | false 0s | 0 | 0 | 0 | 0 |
+| 21:00-21:06 | workshop | So heavy... I need to lie down > Asleep | needs-materials 0s | 0 | 7 | 19 | 0 |
+| 21:06-21:07 | browse | Looking up mountain goat photos | 0 23s | 0 | 153 | 0 | 0 |
+| 21:07-21:08 | browse | Walking to NetNode Cyber Cafe > Out and about > Tidy-up time: going through his things | ok 17s | 1 | 22 | 31 | 0 |
+| 21:08-21:09 | print |  | false 0s | 0 | 0 | 0 | 0 |
+| 21:09-21:11 | vorder: Thinking about the plan for printing a small collection of use | Lost in thought > Thinking about the plan for printing a small  | false 0s | 26 | 0 | 0 | 0 |
+| 21:11-21:11 | browse | NetNode Internet Cafe | ok 8s | 6 | 60 | 0 | 0 |
+| 21:11-21:14 | own idea: Thinking about the idea of "Collection Douglas Practice" | Lost in thought > Thinking about the idea of "Collection Dougla > Welding a piece of railway track | - | 13 | 68 | 11 | 0 |
+| 21:14-21:15 | browse | NetNode Internet Cafe | ok 8s | 13 | 0 | 0 | 0 |
+| 21:15-21:17 | own idea: Sitting out under the night sky | Walking to the lakeshore > Sitting out under the night sky | - | 0 | 7 | 12 | 0 |
+| 21:17-21:19 | vorder: Thinking about the plan for building a real wind chime | Lost in thought > Thinking about the plan for building a real w | false 0s | 5 | 60 | 0 | 0 |
+| 21:19-21:20 | print |  | false 0s | 0 | 0 | 0 | 0 |
+| 21:20-21:21 | campfirestory | Telling stories by the campfire | ok 12s | 18 | 60 | 0 | 0 |
+| 21:21-21:25 | own idea: Looking round the mountain slope | Off to the mountain slope > Walking to the mountain slope > Looking round the mountain slope | - | 12 | 4 | 68 | 0 |
+| 21:25-21:29 | own idea: Looking down into the Disposal Pit | Off to the edge of the Disposal Pit > Walking to the edge of the Disposal Pit > Looking down into the Disposal Pit | - | 15 | 60 | 54 | 0 |
+| 21:29-21:30 | print |  | false 0s | 0 | 0 | 0 | 0 |
+| 21:30-21:32 | vorder: Sitting by the lake | Off to the lakeshore > Walking to the lakeshore > Sitting by the lake | false 0s | 19 | 59 | 8 | 0 |
+| 21:32-21:36 | own idea: Looking round the edge of the west woods | Off to the edge of the west woods > Walking to the edge of the west woods > Looking round the edge of the west woods | - | 4 | 60 | 31 | 0 |
+| 21:36-21:39 | own idea: Looking closely at the wildflowers | Off to the wildflowers west of the cafe > Walking to the wildflowers west of the cafe > Looking closely at the wildflowers | - | 13 | 60 | 30 | 0 |
+| 21:39-21:41 | print | Something about the water is calling me > Discovery: Water stops the creaking | false 0s | 9 | 120 | 9 | 0 |
+| 21:41-21:44 | vorder: Thinking about the plan for printing a small collection of use | Lost in thought > Thinking about the plan for printing a small  | false 0s | 7 | 0 | 0 | 0 |
+| 21:44-21:46 | own idea: Thinking about the idea of "Collection Building Rhythm" | Lost in thought > Thinking about the idea of "Collection Buildi | - | 4 | 60 | 0 | 0 |
+| 21:46-21:51 | landscape | Off to the garden for something to eat > Eating Blueberries | false 0s | 9 | 61 | 4 | 0 |
+| 21:51-21:52 | print |  | false 0s | 0 | 0 | 0 | 0 |
+| 21:52-21:54 | vorder: Watching the lake ripples | Off to the edge of the lake > Walking to the edge of the lake > Watching the lake ripples | false 0s | 27 | 151 | 3 | 0 |
+| 21:54-21:57 | skill | Unplugging the e-scooter > Walking to the e-scooter > Wheeling the e-scooter off its dock > Practising riding the e-scooter (run 1 of 2) > Bringing the e-scooter home > Plugging the e-scooter in | ok 62s | 13 | 76 | 15 | 15 |
+| 21:57-21:59 | own idea: Sitting out under the night sky | Off to the lakeshore > Walking to the lakeshore > Sitting out under the night sky | - | 3 | 15 | 8 | 0 |
+| 21:59-22:01 | own idea: Sitting by the lake | Sitting by the lake | - | 8 | 60 | 0 | 0 |
+| 22:01-22:02 | print |  | false 0s | 0 | 0 | 0 | 0 |
+| 22:02-22:02 | browse | Walking to NetNode Cyber Cafe > Out and about | ok 11s | 25 | 61 | 0 | 0 |
+| 22:02-22:03 | vorder: Welding "Abstract study of Pass Road behind the Workshop" | Welding "Abstract study of Pass Road behind t | false 0s | 0 | 6 | 8 | 0 |
+| 22:03-22:06 | own idea: Looking down into the Disposal Pit | Off to the edge of the Disposal Pit > Walking to the edge of the Disposal Pit > Looking down into the Disposal Pit | - | 3 | 1 | 13 | 0 |
+| 22:06-22:09 | own idea: Looking closely at the wildflowers | Walking to the wildflowers west of the cafe > Looking closely at the wildflowers > Tidy-up time: going through his things | - | 22 | 120 | 8 | 0 |
+| 22:09-22:11 | own idea: Thinking about the idea of "Collection Migration Craft" | Lost in thought > Thinking about the idea of "Collection Migrat | - | 14 | 0 | 0 | 0 |
+| 22:11-22:11 | print |  | false 0s | 0 | 0 | 0 | 0 |
+| 22:11-22:11 | vorder |  | false 0s | 0 | 0 | 0 | 0 |
+| 22:11-22:17 | landscape | Researching building a gravel road > Learned how building a gravel road is done | getting-ready 0s | 24 | 214 | 12 | 0 |
+| 22:17-22:17 | workshop |  | needs-materials 0s | 0 | 0 | 0 | 0 |
+| 22:17-22:20 | own idea: Thinking about the plan for printing a small collection of u | Lost in thought > Thinking about the plan for printing a small  | - | 3 | 4 | 5 | 0 |
+| 22:20-22:20 | print |  | false 0s | 0 | 0 | 0 | 0 |
+| 22:20-22:21 | vorder | Evolving His Worldview | false 0s | 24 | 60 | 0 | 0 |
+| 22:21-22:22 | browse | NetNode Internet Cafe > Welding a piece of railway track | ok 8s | 24 | 7 | 10 | 0 |
+| 22:22-22:22 | browse | NetNode Internet Cafe | ok 8s | 15 | 0 | 0 | 0 |
+| 22:22-22:26 | own idea: Looking round the edge of the west woods | Off to the edge of the west woods > Walking to the edge of the west woods > Looking round the edge of the west woods > Welding a geodesic arch | - | 11 | 66 | 44 | 0 |
+| 22:26-22:29 | own idea: Thinking about how to do building a gravel road | Lost in thought > Thinking about how to do building a gravel ro | - | 9 | 0 | 0 | 0 |
+| 22:29-22:29 | print |  | false 0s | 0 | 0 | 0 | 0 |
+| 22:29-22:29 | vorder |  | false 0s | 0 | 0 | 0 | 0 |
+| 22:29-22:31 | campfirestory | Telling stories by the campfire | ok 31s | 25 | 60 | 0 | 0 |
+| 22:31-22:34 | own idea: Sitting out under the night sky | Off to the lakeshore > Walking to the lakeshore > Sitting out under the night sky > Evolving His Worldview | - | 21 | 63 | 36 | 0 |
+| 22:34-22:34 | own idea: A visit to Bean & Byte | Walking to Bean & Byte Cafe > Bean & Byte Cafe | - | 14 | 0 | 5 | 0 |
+| 22:34-22:36 | browse | Looking up ocean waves photos | 0 25s | 0 | 8 | 8 | 0 |
+| 22:36-22:38 | own idea: Thinking about the plan for building a real wind chime | Lost in thought > Thinking about the plan for building a real w | - | 9 | 12 | 23 | 0 |
+| 22:38-22:38 | print |  | false 0s | 0 | 0 | 0 | 0 |
+| 22:38-22:42 | vorder: Looking round the mountain slope | Off to the mountain slope > Walking to the mountain slope > Looking round the mountain slope | false 0s | 16 | 61 | 57 | 0 |
+| 22:42-22:45 | browse | Walking to NetNode Cyber Cafe > Out and about | ok 67s | 4 | 61 | 0 | 0 |
+| 22:45-22:45 | browse | NetNode Internet Cafe | ok 8s | 2 | 8 | 68 | 0 |
+| 22:45-22:46 | campfirestory | Telling stories by the campfire | ok 17s | 0 | 7 | 5 | 0 |
+| 22:46-22:48 | browse | Walking to NetNode Cyber Cafe > Out and about | ok 18s | 9 | 5 | 13 | 0 |
+| 22:48-22:48 | print |  | false 0s | 0 | 0 | 0 | 0 |
+| 22:48-22:48 | vorder | Welding a piece of railway track | false 0s | 21 | 8 | 19 | 0 |
+| 22:48-22:57 | own idea: Looking down into the Disposal Pit | Off to the edge of the Disposal Pit > Walking to the edge of the Disposal Pit > Looking down into the Disposal Pit > Off to the cafe for something to eat > Ordering a bowl of soup > Eating a bowl of soup | - | 19 | 65 | 25 | 0 |
+| 22:57-22:57 | print |  | false 0s | 0 | 0 | 0 | 0 |
+| 22:57-23:01 | vorder: Looking out over the valley | Walking to the mountain overlook > Looking out over the valley | false 0s | 9 | 155 | 66 | 0 |
+| 23:01-23:02 | landscape |  | false 0s | 0 | 0 | 0 | 0 |
+| 23:02-23:06 | own idea: Watching the wind sock | Walking to the wind sock > Watching the wind sock | - | 15 | 61 | 59 | 0 |
+| 23:06-23:06 | print |  | false 0s | 0 | 0 | 0 | 0 |
+| 23:06-23:08 | browse | Walking to NetNode Cyber Cafe > Out and about | ok 17s | 18 | 61 | 0 | 0 |
+| 23:08-23:09 | vorder | Welding a piece of railway track > Tidy-up time: going through his things | false 0s | 28 | 7 | 18 | 0 |
+| 23:09-23:11 | skill | Unplugging the e-scooter > Walking to the e-scooter > Wheeling the e-scooter off its dock > Practising riding the e-scooter (run 1 of 2) > Bringing the e-scooter home > Plugging the e-scooter in | ok 65s | 15 | 17 | 15 | 18 |
+| 23:11-23:13 | own idea: Thinking about the plan for printing a small collection of u | Lost in thought > Thinking about the plan for printing a small  | - | 15 | 13 | 2 | 0 |
+| 23:13-23:16 | own idea: Thinking about the idea of "Lake Rockefeller Craft" | Lost in thought > Thinking about the idea of "Lake Rockefeller  | - | 4 | 60 | 0 | 0 |
+| 23:16-23:16 | print |  | false 0s | 0 | 0 | 0 | 0 |
+| 23:16-23:17 | browse | Walking to NetNode Cyber Cafe > Out and about | ok 17s | 23 | 60 | 0 | 0 |
+| 23:17-23:21 | vorder: Looking round Pass Road behind the Workshop | Off to Pass Road behind the Workshop > Walking to Pass Road behind the Workshop > Looking round Pass Road behind the Workshop > Welding a mushroom dome | false 0s | 14 | 69 | 34 | 0 |
+| 23:21-23:22 | browse | Looking up tulip field photos | 0 28s | 15 | 0 | 0 | 0 |
+| 23:22-23:26 | own idea: Drilling a test hole at the gold vein | Off to the gold vein in the north-west foothi > Walking to the gold vein in the north-west fo > Drilling a test hole at the gold vein | - | 2 | 11 | 96 | 0 |
+| 23:26-23:27 | print |  | false 0s | 0 | 0 | 0 | 0 |
+| 23:27-23:29 | vorder: Thinking about plan for building a real wind chime | Lost in thought > Thinking about plan for building a real wind  | false 0s | 12 | 59 | 0 | 0 |
+| 23:29-23:32 | browse | Walking to NetNode Cyber Cafe > Out and about | ok 79s | 2 | 61 | 0 | 0 |
+| 23:32-23:32 | campfirestory | Telling stories by the campfire | ok 11s | 2 | 8 | 80 | 0 |
+| 23:32-23:33 | browse | Walking to NetNode Cyber Cafe > Out and about | ok 18s | 1 | 4 | 8 | 0 |
+| 23:33-23:34 | own idea: Welding "Abstract study of sound of the cafe" | Welding "Abstract study of sound of the cafe" > NetNode Internet Cafe | - | 0 | 8 | 19 | 0 |
+| 23:34-23:35 | browse |  | ok 8s | 0 | 0 | 0 | 0 |
+| 23:35-23:36 | print |  | false 0s | 0 | 0 | 0 | 0 |
+| 23:36-23:36 | browse |  | ok 8s | 0 | 0 | 0 | 0 |
+| 23:36-23:36 | vorder | Welding a geodesic arch | false 0s | 37 | 22 | 28 | 0 |
+| 23:36-23:40 | own idea: Looking round the edge of the west woods | Off to the edge of the west woods > Walking to the edge of the west woods > Looking round the edge of the west woods > Welding a little gold drill rig | - | 8 | 61 | 38 | 0 |
+| 23:40-23:43 | own idea: Looking out over the valley | Walking to the mountain overlook > Looking out over the valley | - | 10 | 0 | 31 | 0 |
+| 23:43-23:45 | own idea: Looking round the mountain slope | Off to the mountain slope > Looking round the mountain slope | - | 4 | 59 | 0 | 0 |
+| 23:45-23:46 | print |  | false 0s | 0 | 0 | 0 | 0 |
+| 23:46-23:48 | browse | Walking to NetNode Cyber Cafe > Out and about | ok 67s | 18 | 60 | 1 | 0 |
+| 23:48-23:48 | browse | Looking up canyon at sunset photos | 0 2s | 0 | 5 | 63 | 0 |
+| 23:48-23:48 | vorder |  | false 0s | 0 | 0 | 0 | 0 |
+| 23:48-23:49 | browse | Looking up hot air balloon photos | 0 12s | 0 | 6 | 5 | 0 |
+| 23:49-23:50 | campfirestory | Telling stories by the campfire | ok 19s | 0 | 8 | 6 | 0 |
+| 23:50-23:52 | own idea: Thinking about the plan for printing a small collection of u | Lost in thought > Thinking about the plan for printing a small  | - | 9 | 6 | 13 | 0 |
+| 23:52-23:52 | landscape |  | getting-ready 0s | 0 | 0 | 0 | 0 |
+| 23:52-23:54 | browse | Walking to NetNode Cyber Cafe > Out and about | ok 18s | 22 | 61 | 0 | 0 |
+| 23:54-23:55 | print | Welding a geodesic arch | false 0s | 18 | 8 | 19 | 0 |
+| 23:55-23:55 | browse | NetNode Internet Cafe | ok 8s | 16 | 0 | 0 | 0 |
+| 23:55-23:57 | own idea: Thinking about the idea of "Building Rockefeller Ethic" | Lost in thought > Thinking about the idea of "Building Rockefel | - | 0 | 8 | 10 | 0 |
+| 23:57-0:07 | vorder: Looking round Pass Road behind the Workshop | Off to Pass Road behind the Workshop > Walking to Pass Road behind the Workshop > Looking round Pass Road behind the Workshop > Off to the cafe for something to eat > Ordering a hazelnut croissant > Eating a hazelnut croissant | false 0s | 13 | 126 | 45 | 0 |
+| 0:07-0:08 | browse | Walking to NetNode Cyber Cafe > Out and about | ok 14s | 7 | 154 | 7 | 0 |
+| 0:08-0:08 | print |  | false 0s | 0 | 0 | 0 | 0 |
+| 0:08-0:09 | browse | Looking up farmhouse photos | 0 10s | 17 | 7 | 16 | 0 |
+| 0:09-0:12 | skill | Unplugging the e-scooter > Walking to the e-scooter > Wheeling the e-scooter off its dock > Practising riding the e-scooter (run 1 of 2) > Bringing the e-scooter home > Plugging the e-scooter in > +1 | ok 65s | 16 | 39 | 27 | 18 |
+| 0:12-0:13 | browse | Walking to NetNode Cyber Cafe > Out and about | ok 17s | 15 | 0 | 0 | 0 |
+| 0:13-0:13 | browse | NetNode Internet Cafe | ok 8s | 3 | 9 | 17 | 0 |
+| 0:13-0:16 | vorder: Watching the lake ripples | Walking to the edge of the lake > Watching the lake ripples | false 0s | 0 | 7 | 12 | 0 |
+| 0:16-0:18 | own idea: Looking round the east fields | Off to the east fields > Walking to the east fields > Looking round the east fields | - | 5 | 59 | 7 | 0 |
+| 0:18-0:19 | print | Welding a little gold drill rig | false 0s | 16 | 59 | 0 | 0 |
+| 0:19-0:20 | browse | Walking to NetNode Cyber Cafe > Out and about | ok 17s | 16 | 1 | 0 | 0 |
+| 0:20-0:23 | own idea: Thinking about the plan for building a real wind chime | Lost in thought > Thinking about the plan for building a real w | - | 14 | 7 | 18 | 0 |
+| 0:23-0:25 | vorder: Thinking about photos: farmhouse | Lost in thought > Thinking about photos: farmhouse | false 0s | 10 | 60 | 0 | 0 |
+| 0:25-0:26 | browse | NetNode Internet Cafe | ok 8s | 13 | 60 | 0 | 0 |
+| 0:26-0:28 | own idea: Sitting out under the night sky | Off to the lakeshore > Walking to the lakeshore > Sitting out under the night sky | - | 2 | 8 | 12 | 0 |
+| 0:28-0:29 | print |  | false 0s | 0 | 0 | 0 | 0 |
+| 0:29-0:29 | browse | Looking up lemons in a bowl photos | 0 13s | 20 | 60 | 0 | 0 |
+| 0:29-0:30 | browse | Walking to NetNode Cyber Cafe > Out and about | ok 16s | 0 | 8 | 8 | 0 |
+| 0:30-0:34 | own idea: Looking round the mountain slope | Off to the mountain slope > Walking to the mountain slope > Looking round the mountain slope | - | 10 | 10 | 73 | 0 |
+| 0:34-0:39 | vorder: Looking round the west meadow | Off to the west meadow > Walking to the west meadow > Looking round the west meadow | false 0s | 6 | 60 | 60 | 0 |
+| 0:39-0:39 | print |  | false 0s | 0 | 0 | 0 | 0 |
+| 0:39-0:41 | browse | Looking up rainy city street at night photos > Welding a piece of railway track | 0 21s | 26 | 70 | 20 | 0 |
+| 0:41-0:47 | own idea: Welding "Abstract study of plan for printing a small collect | Welding "Abstract study of plan for printing  > So heavy... I need to lie down > Asleep > Discovery: Sleep refills me | - | 21 | 153 | 8 | 0 |
+| 0:47-0:48 | vorder | Welding a piece of railway track > Welding a little gold drill rig | false 0s | 19 | 0 | 0 | 0 |
+| 0:48-0:48 | print | Welding a geodesic arch | false 0s | 23 | 0 | 0 | 0 |
+| 0:48-0:51 | own idea: Looking down into the Disposal Pit | Off to the edge of the Disposal Pit > Walking to the edge of the Disposal Pit > Looking down into the Disposal Pit | - | 16 | 0 | 8 | 0 |
+| 0:51-0:51 | dig | Needs sturdy shovel to keep digging | needs-dig 0s | 2 | 59 | 0 | 0 |
+| 0:51-0:54 | own idea: Looking round Pass Road behind the Workshop | Off to Pass Road behind the Workshop > Walking to Pass Road behind the Workshop > Looking round Pass Road behind the Workshop | - | 13 | 1 | 13 | 0 |
+| 0:54-0:56 | own idea: Thinking about the idea of "Night Mountain Loop" | Lost in thought > Thinking about the idea of "Night Mountain Lo | - | 5 | 59 | 0 | 0 |
+| 0:56-0:56 | print |  | false 0s | 0 | 0 | 0 | 0 |
+| 0:56-0:56 | vorder |  | false 0s | 0 | 0 | 0 | 0 |
+| 0:56-0:57 | workshop |  | needs-materials 0s | 0 | 0 | 0 | 0 |
+| 0:57-0:59 | own idea: Thinking about the idea of "Workshop Reflection Geometry" | Lost in thought > Thinking about the idea of "Workshop Reflecti > Off to the cafe for something to eat | - | 39 | 120 | 0 | 0 |

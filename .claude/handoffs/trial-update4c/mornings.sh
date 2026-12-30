@@ -1,0 +1,4 @@
+# mornings.sh <build>: seed 7 and the farm's seed 23 from 7:00 to 10:00, answered; then the parked vehicles after a trip to LA
+S=SCRATCH; cd /home/user/Kelo-bot-1; export NODE_PATH=$(npm root -g) OUT=$S; O=$S/st; H=.claude/handoffs/la-studio; B=$S/b/$1; F=$PWD/.claude/handoffs/fresh-eyes3b/farm.json; mkdir -p $O $S/runs
+printf '%s\n' "bash .claude/handoffs/daily-life/day.sh $B m7-$1 7 10800 --answer 1" "bash .claude/handoffs/daily-life/day.sh $B m23-$1 23 10800 --answer 1" "bash $H/run.sh $O yardafter yard-$1 1500 100 $B high 12 7 --save $F" | xargs -P2 -d '\n' -I{} bash -c '{}' > /dev/null 2>&1
+for m in m7 m23; do echo "== $m"; tail -3 $S/runs/$m-$1.out | cut -c1-300; echo "shut: $(grep 'DAY CARD' $S/runs/$m-$1/log.txt | grep -c 'is shut')"; tail -5 $S/runs/$m-$1-sum.txt | cut -c1-300; done; grep -h "ROW\|SUM\|page error" $O/yard-$1.out $O/yard-$1/log.txt | cut -c1-900

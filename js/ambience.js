@@ -92,7 +92,7 @@ function ambAirLook() {
       const inLA = typeof laTrip !== 'undefined' && laTrip && laTrip.inLA;
       const s = SKY_STATE, season = !inLA && typeof seasonApplied !== 'undefined' ? seasonApplied : 'Summer';
       if ((s.overcast || 0) > 0.3 || season === 'Winter') return null; // rain and snow have their own
-      if (s.night > 0.6) return season === 'Summer' ? 'fireflies' : null;
+      if (s.night > 0.6) return season === 'Summer' && !inLA ? 'fireflies' : null;   // (none live on the west coast: they were yellow-green lights without a lamp over LA's pavements)
       if (season === 'Autumn') return 'leaves';
       return season === 'Spring' || season === 'Summer' ? (s.dusk > 0.2 ? 'dust' : 'pollen') : 'dust';
     }
@@ -533,7 +533,7 @@ function ambFrame(now) {
       const s = SKY_STATE;
       if (ambAir) {
         const look = ambAirLook(), u = ambAir.material.uniforms;
-        if (!look) { u.airOpacity.value += (0 - u.airOpacity.value) * Math.min(1, dt); ambAir.visible = u.airOpacity.value > 0.01; }
+        if (!look) { if (typeof laTrip !== 'undefined' && laTrip && laTrip.inLA) u.airOpacity.value = 0; u.airOpacity.value += (0 - u.airOpacity.value) * Math.min(1, dt); ambAir.visible = u.airOpacity.value > 0.01; }
         else {
           const L = AMB_AIR_LOOKS[look];
           ambAir.visible = true;

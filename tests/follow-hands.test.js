@@ -11,7 +11,7 @@ function faded(state, post = 0.24) {
   // (a post 0.12 thick, upright, at x 0.24 and z 2: the ray's way across that depth says whether it is met)
   ctx.keloGroup = { position: { x: 0, y: 0, z: 0 } }; ctx.fcamOwn = null; ctx.fcamBeside = ctx.fcamLowBeside = ctx.fcamHisMachine = () => false; ctx.fcamHisLook = () => {}; ctx.fcamIsHis = ctx.fcamWallNow = () => false;
   vm.runInContext(atWork + `var fcamNotHis = () => false, fcamFadeKin = () => null, fcamNear = [{ o: 'post', solid: true, box: [${post} - 0.06, 0, 1.94, ${post} + 0.06, 4, 2.06] }], fcamMeshHit = (c, P, d, lo, hi) => { const t = (2 - P.z) / d.z, x = P.x + d.x * t; return t > lo && t < hi && Math.abs(x - ${post}) < 0.06 ? t : Infinity; }, fcamFadeStart = o => { begun.push(o); };\n` + src.slice(src.indexOf('function fcamFadeKeep('), src.indexOf('function fcamFadeEnd(')) + src.slice(a, b), ctx);
-  vm.runInContext('var fcamMeets = () => true, fcamWarmLine = [], fcamWarmStep = () => {}; fcamFadeStep({ x: 0, y: 1.9, z: 0 }, 0.016)', ctx); return Array.from(ctx.begun);
+  vm.runInContext('var fcamMeets = () => true, fcamAlong = () => fcamNear, fcamWarmLine = [], fcamWarmStep = () => {}; fcamFadeStep({ x: 0, y: 1.9, z: 0 }, 0.016)', ctx); return Array.from(ctx.begun);
 }
 test('a post before his hands fades while he works, and not while he only walks by', () => {
   assert.ok(faded({ isPracticing: true, isWalking: false }).includes('post')); assert.ok(faded({ isBusy: true, isWalking: false }).includes('post'));

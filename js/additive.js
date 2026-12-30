@@ -1670,6 +1670,8 @@ registerWorkshopMachine({
   key: 'sls', name: 'EOS Formiga P 110 (SLS)', short: 'SLS printer', kind: 'printer', building: 'north', floor: 1, at: { x: -2.2, z: 3.4, ry: Math.PI / 2 }, size: { w: 2.11, h: 3.53, d: 1.71 }, color: 0xeef0f2,
   emoji: '🟫', skill: 'SLS printing', teaches: ['depowder', 'beadblast'], model: slsPrinterModel,
   wiki: ['Selective laser sintering'], learned: 'SLS spreads thin layers of nylon PA12 powder and a laser sinters each slice; the loose powder holds the part up, so it needs no supports. Afterwards it cools, is dug out and depowdered, then bead blasted smooth. Fine powder means a respirator.',
+  // (the powder comes on a pallet; what is made of it weighs a pound or two and goes down in his hands. He said it was too heavy for the stair and went off empty-handed)
+  heavyMade: () => false,
   needs: ['pa12', 'respirator', 'blastMedia', 'gloves'], words: [/\bsls\b|selective laser sinter|formiga/i],
   products: ['An SLS-printed nylon hinge', 'An SLS-printed nylon drone arm', 'An SLS-printed nylon go-kart duct'], makes: [/hinge|duct|drone arm|clip/],
   plan(job) {
@@ -1695,8 +1697,8 @@ registerWorkshopMachine({
           }
         },
         postStop('depowder', 'Digging out and depowdering the part', 3500, POST_ANIMS.depowder, { part: name, size: 0.14, decake: true }),
-        // (finished in the bead blaster's cabinet, in the north building where it was made)
-        postStop('beadblast', 'Bead blasting it smooth', 3500, POST_ANIMS.blast, { part: name, size: 0.14, consume: { blastMedia: 1 }, clean: true, keep: true })
+        // (finished in the bead blaster's cabinet, in the north building where it was made: out of it into his hands, and home with him)
+        postStop('beadblast', 'Bead blasting it smooth', 3500, POST_ANIMS.blast, { part: name, size: 0.14, consume: { blastMedia: 1 }, clean: true })
       ],
       collect: (ctx, title) => amBigCollect(ctx, title, key, name, 0.14),
       cleanup: wshLetGo,

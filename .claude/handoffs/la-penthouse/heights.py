@@ -1,6 +1,6 @@
 import json,sys,urllib.request as u,time
 port,m,h=int(sys.argv[1]),sys.argv[2],float(sys.argv[3])
-S='/tmp/claude-0/s/829244147376/scratchpad'
+import os; S=os.environ.get('TMPDIR','/tmp')
 def q(d): return u.urlopen(u.Request(f'http://localhost:{port}',json.dumps(d).encode()),timeout=300).read().decode().strip()
 y=h+1.5+1.65*1.6
 V=[["street",184,3,2,222,6+min(h*.45,190),-99,62+min(h*.03,16)],["beach",-262,3,75,215,20+h*.36,-100,40 if h<600 else 74],

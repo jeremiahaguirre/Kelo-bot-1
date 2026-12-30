@@ -11,6 +11,7 @@
 // --sight: ten times a second it is looked at whether his head and his working hands can be seen from where the lens is (rays against everything drawn
 // and not see-through), and whether what he works at or sits on has faded (hisThingGone); sight.json and a last line: seconds hidden, by what, jumps of the lens, in and out. Counted from --from on.
 // --diary: his day in lines (cards, what he picked and how it ended, minutes standing and walking: scripts/day-page.js); node scripts/day-table.mjs <dir> makes the table.
+// --answer 1 (with --diary): each letter of his is answered an hour of the game's day after he wrote it, by the game's own Send buttons.
 // --every as long as --game: no pictures but the first and the last, the fastest way to see a day.
 // Always: held.json and a HELD line for everything in his hands over 20 s that no running step wants (scripts/held-page.js, BUG-699).
 // Writes sheet-01.jpg... (each picture with its second, hour, place and what his card says) and log.txt: per picture and every jump of his body (over
@@ -112,7 +113,9 @@ const SIGHT = `(from) => {
   }, { hour: A.hour, day: A.day, mode: A.mode, act: A.do, arg: part && part.arg || {}, cam: A.cam ? A.cam.split(',').map(Number) : null });
   if (!A.ui) await page.addStyleTag({ content: 'body *{visibility:hidden!important} canvas.the-game{visibility:visible!important}' });
   await page.evaluate(() => { renderer.domElement.classList.add('the-game'); });
-  await page.evaluate(fs.readFileSync(path.join(__dirname, 'held-page.js'), 'utf8'));
+  await page.evaluate(fs.readFileSync(path.join(__dirname, 'held-page.js'), 'utf8')); if (A.blind) await page.evaluate(() => { window.__heldBlind = true; }); say(await page.evaluate(() => window.__held.prove()));   // (--blind: the proof has to stop the run)
+  await page.evaluate(() => { window.__from = window.__clock.now; });
+  if (A.answer) await page.evaluate(h => { window.__answer = h; }, A.answer === true ? 1 : +A.answer);
   if (A.diary) await page.evaluate(fs.readFileSync(path.join(__dirname, 'day-page.js'), 'utf8'));
   if (A.sight) await page.evaluate('(' + SIGHT + ')(' + (+A.from) + ')');
   const booted = Date.now(), end = Math.min(+A.game, A.to ? +A.to : 1e9), pics = []; let next = +A.from, sheet = 0;
@@ -145,7 +148,7 @@ const SIGHT = `(from) => {
     next = Math.max(next + +A.every, r.t); if (next > end || r.over) break;
   }
   flush(); if (A.sight) { const r = await page.evaluate(() => window.__sight.sum()); fs.writeFileSync(path.join(A.out, 'sight.json'), JSON.stringify(r)); const { spells, ...short } = r; say('SIGHT ' + JSON.stringify(short)); console.log('SIGHT ' + JSON.stringify(short)); }
-  { const H = await page.evaluate(() => ({ stray: window.__held.sum(), off: window.__held.sum('off'), vanished: window.__held.vanished })); fs.writeFileSync(path.join(A.out, 'held.json'), JSON.stringify(H, null, 1)); for (const h of H.stray) { const l = `HELD ${h.name}: ${h.stray} s with no step that wants it, from ${h.since} on | ${h.cards.join(' | ')}`; say(l); console.log(l); } for (const v of H.vanished) { const l = `VANISHED ${v.name}${v.his ? ' (his own)' : ''} at ${v.at} s, ${v.hour}: ${v.how} | ${v.card}`; say(l); console.log(l); } console.log(`${H.vanished.length} things vanished out of his hands`); console.log(`${H.stray.length} things held over 20 s that no running step names (held.json; ${H.off.length} held under a card that does not name them)`); }
+  { const H = await page.evaluate(() => ({ stray: window.__held.sum(), off: window.__held.sum('off'), vanished: window.__held.vanished, pops: window.__held.pops })); fs.writeFileSync(path.join(A.out, 'held.json'), JSON.stringify(H, null, 1)); for (const h of H.stray) { const l = `HELD ${h.name}: ${h.stray} s with no step that wants it, from ${h.since} on | ${h.cards.join(' | ')}`; say(l); console.log(l); } for (const v of H.vanished) { const l = `VANISHED ${v.name}${v.his ? ' (his own)' : ''} at ${v.at} s, ${v.hour}: ${v.how} | ${v.card}`; say(l); console.log(l); } for (const v of H.pops) say(`IN HIS HAND ${v.how} ${v.name} x${v.n} at ${v.at} s, ${v.hour} | ${v.card} | ${v.by}`); console.log(`${H.pops.length} kinds of thing gone from or there at his palm (held.json, pops)`); console.log(`${H.vanished.length} things vanished out of his hands`); console.log(`${H.stray.length} things held over 20 s that no running step names (held.json; ${H.off.length} held under a card that does not name them)`); }
   if (A.keep) fs.writeFileSync(A.keep, JSON.stringify(await page.evaluate(() => { savePersistentBrainStateNow(); return { ...localStorage }; })));
   console.log(`${end - +A.from} s of the game's clock watched; loading ${Math.round((booted - t0) / 1000)} s, playing ${Math.round((Date.now() - booted) / 1000)} s; ${log.filter(l => /JUMP/.test(l)).length} jumps, ${log.filter(l => /STOOD/.test(l)).length} long stands, ${log.filter(l => /LET THROUGH/.test(l)).length} let through, ${log.filter(l => /PAGE ERROR/.test(l)).length} page errors`);
   console.log('real ms: game', ...(await page.evaluate(() => window.__ms.map(Math.round))).map((v, i) => ['', 'pictures ', 'n '][i] + v));

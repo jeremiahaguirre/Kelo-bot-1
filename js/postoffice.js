@@ -244,6 +244,23 @@ async function mailTakeAtTable(T) {
       return carriedObject === thing;
     }
 
+// The next parcel wants both his hands: a letter, the keys or a slip into his pocket, food is eaten, anything else he sets down in a row beside the
+// table and takes it to the Storehouse from there (js/storehouse.js putAwayItems). It shrank away as he took the next one (BUG-708)
+async function mailPutBy() {
+      const o = typeof carriedObject !== 'undefined' ? carriedObject : null;
+      if (!o) return;
+      const name = o.userData.itemName;
+      if (typeof jobOwed !== 'function' || !jobOwed(name)) { setCarriedObject(null, 0, { stow: true }); return; }
+      carriedUntil = 0;
+      const z = PICKUP_TABLE.z + 1.5, near = x => jobLaid.some(l => l.obj.parent && Math.hypot(l.obj.position.x - x, l.obj.position.z - z) < 1.1);
+      const x = [2.6, 3.7, -2.6, -3.7, 4.8, -4.8].map(d => PICKUP_TABLE.x + d).find(q => !near(q) && !(typeof pointBlocked === 'function' && (pointBlocked(q, z, { x: 999, z: 999 }) || pointBlocked(q, z + 0.8, { x: 999, z: 999 }))));
+      if (x !== undefined) await walkThere({ x, z: z + 0.8 }, 'the pick-up table');
+      if (carriedObject !== o) return;
+      state.botRotY = Math.PI;
+      for (let i = 0; i < 30 && Math.cos(keloGroup.rotation.y - Math.PI) < 0.99; i++) await sleep(60);
+      await jobToolDown();
+    }
+
 async function pickUpMail(originLabel = 'Checking the Mail') {
       if (state.isCollectingMail || state.isBusy || state.isBuilding || state.isPracticing || !mailToTake().length) return false;
       state.isCollectingMail = true;
@@ -280,6 +297,7 @@ async function pickUpMail(originLabel = 'Checking the Mail') {
             // He picks up the actual item and carries it; food gets eaten, so he only holds it briefly
             if (typeof setCarriedObject === 'function') {
               const isFood = categorizeItem(parcel.name, parcel.category) === 'food';
+              await mailPutBy();
               const T = mailThing(parcel), taken = await mailTakeAtTable(T);
               mailThings.delete(parcel.id);
               if (T.box) {
@@ -297,6 +315,8 @@ async function pickUpMail(originLabel = 'Checking the Mail') {
             }
             if (!state.mailbox.includes(parcel)) continue;
             const result = await openParcel(parcel);
+            // (his own now, with a shelf to go to: in his hands until he sets it down, not until the clock runs out)
+            if (typeof jobOwed === 'function' && typeof carriedObject !== 'undefined' && carriedObject && jobOwed(carriedObject.userData.itemName)) carriedUntil = 0;
             if (result === false || result === null) { mailRests.set(parcel.id, Date.now()); skipped = true; continue; }   // (the others behind it all the same)
             finishMailDelivery(parcel);
           } catch (error) {
@@ -317,7 +337,7 @@ async function pickUpMail(originLabel = 'Checking the Mail') {
         savePersistentBrainState();
         renderAllUI();
         // New things go to the Storehouse once he is free
-        if (state.unstoredItems.length && typeof putAwayItems === 'function') doWhenFree(putAwayItems, { key: 'putaway' });
+        if (state.unstoredItems.length && typeof putAwayItems === 'function') doWhenFree(putAwayItems, { key: 'putaway', first: true, delayMs: 500 });   // (what is in his hands before anything else)
         return delivered > 0;
       } finally {
         state.isCollectingMail = false;

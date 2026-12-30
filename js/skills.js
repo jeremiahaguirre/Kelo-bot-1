@@ -166,7 +166,9 @@ async function practiseSkill(c, visitor = null) {
       if (c.kind === 'boat' && typeof goBoating === 'function') { const ok = await goBoating(visitor ? `Asked by ${visitor}` : 'Practising a Skill'); if (ok) gainSkill(c.key, c.label, 8); return ok; }
       skillSessionRunning = true;
       state.isPracticing = true;
-      const home = { x: v.x, z: v.z };
+      // (its own place, when it stands by it: brought back to where it had stopped the last time, the mixer stood 2 to 5 u further off after every practice, at last across its lane)
+      const type = vehicleTypeFor(v.name), bay = type && type.mode === 'land' && type.kind !== 'scooter' && typeof homeBayFor === 'function' ? homeBayFor(v) : null;
+      const home = bay && Math.hypot(v.x - bay.x, v.z - bay.z) < 8 ? { x: bay.x, z: bay.z } : { x: v.x, z: v.z };
       const laps = 1 + Math.min(3, Math.floor(level / 3));
       try {
         state.currentLocKey = 'custom';

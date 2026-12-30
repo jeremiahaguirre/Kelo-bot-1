@@ -528,6 +528,7 @@ async function laDoorsAfterHim(side) {
 // On the train (follow view): in the car with him, behind his seat (laRideCamFrame).
 // Everywhere else the game's own follow and explore views work (the LA ground and bounds are known).
 const laCamTmp = { p: new THREE.Vector3(), t: new THREE.Vector3() };
+const LA_KUBER_VIEW = { side: 0.75, pitch: 0.3, dist: 7.2, ahead: 0.8, soft: 2 };   // (the lens in a Kuber: so far round to the left of behind him, how high, how far)
 function laCamFrame(dt) {
       if (laTrip.shot && state.cameraMode === 'follow') {
         // a framed shot (the film set): eased to it
@@ -547,10 +548,15 @@ function laCamFrame(dt) {
       if (laTrip.room && state.cameraMode === 'follow') return laRoomFollows(laTrip.room) ? false : laRoomCamFrame(dt);
       if (laTrip.kuber && state.cameraMode === 'follow') {
         const car = laTrip.kuber, yaw = car.rotation.y, fwdX = Math.cos(yaw), fwdZ = -Math.sin(yaw);
-        const want = laCamTmp.p.set(car.position.x - fwdX * 11, car.position.y + 5.2, car.position.z - fwdZ * 11);
-        const look = laCamTmp.t.set(car.position.x + fwdX * 2, car.position.y + 1.4, car.position.z + fwdZ * 2);
-        if (!laTrip.camCur) laTrip.camCur = { p: want.clone(), t: look.clone() };
-        const k = 1 - Math.exp(-16 * dt);
+        // (from straight behind the roof's edge hid his head for the whole ride. From the left behind he is seen through the rear window, the street ahead of them
+        // beside him; and over there is road: on his side the palms went by right before the lens. js/lalife.js: he sits on the right, 0.7 behind the middle)
+        const V = LA_KUBER_VIEW, bx = -fwdX * 0.75 - fwdZ * 0.7, bz = -fwdZ * 0.75 + fwdX * 0.7, back = V.dist * Math.cos(V.pitch) * Math.cos(V.side), left = V.dist * Math.cos(V.pitch) * Math.sin(V.side);
+        const look = laCamTmp.t.set(car.position.x + bx + fwdX * V.ahead, car.position.y + 1.25, car.position.z + bz + fwdZ * V.ahead);
+        const want = laCamTmp.p.set(car.position.x + bx - fwdX * back + fwdZ * left, car.position.y + 1.3 + V.dist * Math.sin(V.pitch), car.position.z + bz - fwdZ * back - fwdX * left);
+        if (!laTrip.camCur) { laTrip.camCur = { p: camera.position.clone(), t: controls.target.clone() }; laTrip.kuberAt = 0; if (laTrip.camCur.p.distanceTo(want) > 25) { laTrip.camCur.p.copy(want); laTrip.camCur.t.copy(look); } }
+        // (there softly from the kerb, then close after it)
+        laTrip.kuberAt = Math.min(1, (laTrip.kuberAt || 0) + dt / V.soft);
+        const k = 1 - Math.exp(-(2.5 + 13.5 * laTrip.kuberAt * laTrip.kuberAt) * dt);
         laTrip.camCur.p.lerp(want, k); laTrip.camCur.t.lerp(look, k);
         camera.position.copy(laTrip.camCur.p); controls.target.copy(laTrip.camCur.t);
         return true;

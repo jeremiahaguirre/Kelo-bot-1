@@ -109,6 +109,13 @@ function laTileOne(o, inv) {
       laTileUVs(g, at.attributes.position, at.attributes.normal, tile);
       at.dispose(); o.geometry = g; G.dispose();
     }
+// What each part of a joined mesh fills, in the mesh's own measure (js/fadelots.js)
+function laNoteLots(mesh, at, end) {
+      const n = at.length, A = new Uint32Array(n + 1), B = new Float32Array(n * 6), P = mesh.geometry.attributes.position.array; A.set(at); A[n] = end;
+      for (let i = 0; i < n; i++) { const k = i * 6; B[k] = B[k + 1] = B[k + 2] = Infinity; B[k + 3] = B[k + 4] = B[k + 5] = -Infinity;
+        for (let q = A[i] * 3; q < A[i + 1] * 3; q += 3) for (let a = 0; a < 3; a++) { const v = P[q + a]; if (v < B[k + a]) B[k + a] = v; if (v > B[k + 3 + a]) B[k + 3 + a] = v; } }
+      mesh.userData.lotAt = A; mesh.userData.lotBox = B;
+    }
 function laMergeStatic(root) { return laRunAll(laMergeStaticSteps(root)); }
 // While LA is being built over many frames, a model that loads waits until the city is whole and in the scene (they
 // all look for their stand-in there, and a merge half way would miss it); then they go in a few a frame
@@ -153,8 +160,8 @@ function* laMergeStaticSteps(root) {
       yield;
       for (const set of sets.values()) {
         if (set.list.length < 2) { laTileOne(set.list[0], inv); continue; }
-        const parts = [];
-        let work = 0;
+        const parts = [], lots = [];   // (lots: where each part's points begin, for the Follow camera, js/fadelots.js)
+        let work = 0, from = 0;
         for (const o of set.list) {
           const g = o.geometry.index ? o.geometry.toNonIndexed() : o.geometry.clone();
           ['color', 'uv1', 'uv2', 'tangent'].forEach(n => g.deleteAttribute && g.attributes[n] && g.deleteAttribute(n));
@@ -163,6 +170,7 @@ function* laMergeStaticSteps(root) {
           // (a mirrored thing, one negative scale: its triangles turn over with it, or it is seen inside out)
           if (m4.determinant() < 0) Object.values(g.attributes).forEach(({ array: a, itemSize: n }) => { for (let i = 0; i + 3 * n <= a.length; i += 3 * n) for (let k = 0; k < n; k++) { const t = a[i + n + k]; a[i + n + k] = a[i + 2 * n + k]; a[i + 2 * n + k] = t; } });
           parts.push(g);
+          const was = o.userData.lotAt, n = g.attributes.position.count; if (was) for (let i = 0; i + 1 < was.length; i++) lots.push(from + was[i]); else lots.push(from); from += n;
           // (a hundred shapes in one go were 50 to 100 ms: a rest between them)
           if ((work += g.attributes.position.count) > 6000) { work = 0; yield; }
         }
@@ -181,12 +189,14 @@ function* laMergeStaticSteps(root) {
         if (tile && out.attributes.position && out.attributes.normal) laTileUVs(out, out.attributes.position, out.attributes.normal, tile);
         out.computeBoundingSphere();
         const mesh = new THREE.Mesh(out, set.mat);
+        laNoteLots(mesh, lots, from);
         mesh.castShadow = set.cast; mesh.receiveShadow = set.recv;
         set.list.forEach(o => { drop.push(o); });
         root.add(mesh);
         yield;
       }
       drop.forEach(o => { if (o.parent) o.parent.remove(o); o.geometry.dispose(); });
+      if (typeof fcamLotsNote === 'function') fcamLotsNote(root);
       // empty groups left behind
       const empties = [];
       root.traverse(o => { if (o !== root && o.isGroup && !o.children.length && !(o.userData && o.userData.laKeep)) empties.push(o); });

@@ -1169,6 +1169,7 @@ async function putAwayItems() {
         // (what he made, straight from the machine: that one, and nothing out of the air for the others, js/realplaces.js)
         const made = items.find(n => typeof placeInHands === 'function' && placeInHands(n));
         if (made) { items = [made]; returns = []; }
+        if (!made && typeof jobPocketFor === 'function') jobPocketFor(items);
         const left = !made && typeof jobLaidFind === 'function' ? items.find(n => jobLaidFind(n)) : null;
         if (left && !jobToolInHand()) { if (await jobToolPick(jobLaidFind(left))) { items = [left]; returns = []; } else items = items.filter(n => n !== left); if (!items.length && !returns.length) { doWhenFree(putAwayItems, { key: 'putaway', delayMs: 60000 }); return false; } }
         const laid = typeof jobLaidFind === 'function' && returns.find(c => jobLaidFind(c.name));

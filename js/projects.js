@@ -825,10 +825,10 @@ const projectWaitingOut = {};
 // Its middle stays over the spot it was put on, its foot to his right
 const PROJECT_LIES = 1.3;   // (units: taller than this over the bench and more than twice as tall as it is wide)
 function projectLayOnBench(wip) {
-      const y = wip.position.y, b = new THREE.Box3().setFromObject(wip), s = b.getSize(new THREE.Vector3()), c = b.getCenter(new THREE.Vector3());
-      if (b.isEmpty() || s.y < PROJECT_LIES || s.y < 2 * Math.max(s.x, s.z)) return false;
+      const y = wip.position.y, b = new THREE.Box3().setFromObject(wip), h = b.max.y - b.min.y, w = Math.max(b.max.x - b.min.x, b.max.z - b.min.z);
+      if (!(h >= PROJECT_LIES) || h < 2 * w) return false;
       wip.rotation.z = Math.PI / 2; wip.updateMatrixWorld(true);
-      const l = new THREE.Box3().setFromObject(wip), k = l.getCenter(new THREE.Vector3()); wip.position.x += c.x - k.x; wip.position.z += c.z - k.z; wip.position.y += y - l.min.y; wip.updateMatrixWorld(true); return true;
+      const l = new THREE.Box3().setFromObject(wip), to = k => (b.min[k] + b.max[k] - l.min[k] - l.max[k]) / 2; wip.position.x += to('x'); wip.position.z += to('z'); wip.position.y += y - l.min.y; wip.updateMatrixWorld(true); return true;
     }
 // Where the forks go in under a piece standing on its floor, the forks heading along f ({ x, z }, unit; the
 // truck square to the world's axes): the height (world y of the forks' underside) at which both tines slide

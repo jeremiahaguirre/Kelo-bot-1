@@ -6,7 +6,7 @@ const HOUSES = Function('return ' + read('js/lastudiolot.js').match(/const LA_HO
 // the shells, in units: width, depth, height, door [from, to, clear height] (stages: sheet C-103's pixels; the others as js/lastudio.js builds them)
 const stage = (a, b) => [(b - a) * K, 145 * K, 20, [-3.5, 7.5, 7.4]], SHELL = { stage1: stage(690, 820), stage3: stage(995, 1120) };
 for (const m of studio.matchAll(/\['(\w+)', '[A-Z &]+', [^,]+, ([\d.]+), ([\d.]+), ([\d.]+), (\[[^\]]+\])/g)) SHELL[m[1]] = [+m[2], +m[3], +m[4], JSON.parse(m[5])];
-if (HOUSES.grip) { const m = studio.match(/id: 'grip'[^\n]*D: (\d+), H: ([\d.]+)[^\n]*door: (\[[^\]]+\])/); SHELL.grip = [21, +m[1], +m[2], JSON.parse(m[3])]; }
+if (HOUSES.grip) { const m = studio.match(/id: 'grip'[^\n]*D: (\d+), H: ([\d.]+)[^\n]*door: (\[[^\]]+\])/); SHELL.grip = [24.88, +m[1], +m[2], JSON.parse(m[3])]; }
 function faces(file) {
   const b = fs.readFileSync(path.join(ROOT, 'assets/models/studio', file)), n = b.readUInt32LE(12), j = JSON.parse(b.toString('utf8', 20, 20 + n)), bin = 28 + n, P = [];
   for (const d of j.nodes) { if (d.mesh === undefined) continue; const p = j.meshes[d.mesh].primitives[0], a = j.accessors[p.attributes.POSITION], v = j.bufferViews[a.bufferView], o = bin + (v.byteOffset || 0) + (a.byteOffset || 0), s = v.byteStride || 6, T = d.translation || [0, 0, 0], S = d.scale || [1, 1, 1];
@@ -24,4 +24,9 @@ for (const id in HOUSES) test(id + ': fits its shell, stands on the floor, and o
 });
 test('every house of the lot has its shell with an open door, and its room is kept when the lens is away', () => {
   for (const id in HOUSES) assert.ok(SHELL[id], id); assert.match(studio, /laStudioHouse\(W, \{ id: 'stage' \+ st\.n/); assert.match(read('js/lastudiolot.js'), /solidKept = !on/);
+});
+test('the gate: 5.5 m clear for cars, 4.7 m high, the guard can get in; a bay of the railing is as long as it is set', () => {
+  const G = faces('lot-gate.glb').P, box = t => [0, 1, 2].flatMap(i => [Math.min(...t.map(p => p[i])), Math.max(...t.map(p => p[i]))]), free = (x0, x1, y0, y1, z0, z1) => { for (const t of G) { const b = box(t); assert.ok(!(b[1] > x0 && b[0] < x1 && b[3] > y0 && b[2] < y1 && b[5] > z0 && b[4] < z1), 'in the way ' + b.map(v => v.toFixed(2))); } };
+  free(-2.7, 2.7, 0.05, 4.7, -3, 2); free(4.25, 4.9, 0.1, 2.1, -1.6, -0.5);
+  const r = faces('lot-rail.glb').P.flat(), hi = Math.max(...r.map(p => p[0])); assert.ok(Math.abs(hi * U - 6.4) < 0.5, 'bay ' + hi); assert.ok(Math.min(...r.map(p => p[1])) > -0.01);
 });

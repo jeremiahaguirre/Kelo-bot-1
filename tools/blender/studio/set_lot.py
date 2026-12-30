@@ -4,6 +4,7 @@ Real sizes: flat 1.2 wide, stair 180 / 270, scaffold 2.5 x 1.3 with lifts of 2.0
 import math, os, sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from lot_lib import *
+from set_street import Street
 
 
 # --- how the walls are lined --------------------------------------------------------------------------------
@@ -189,6 +190,162 @@ def props():
     S.shutter(-1.625, 1.625, 3.2, 3.3); S.export('lot-props')
 
 
-ALL = {f.__name__: f for f in (stage1, scenic, props)}
+# --- Stage 3: the green stage ----------------------------------------------------------------------------------
+def panel9(S, at, a, b, y0, y1, i, j):
+    """a new stage: dark perforated sound panels in thin metal joints"""
+    e = 0.02; m = (y0 + y1) / 2
+    for p, q in ((y0, m), (m, y1)): vs = [at(u, v, o) for u, v, o in ((a + e, p + e, 0.03), (b - e, p + e, 0.03), (b - e, q - e, 0.03), (a + e, q - e, 0.03), (a + 0.09, p + 0.09, 0.075), (b - 0.09, p + 0.09, 0.075), (b - 0.09, q - 0.09, 0.075), (a + 0.09, q - 0.09, 0.075))]; S.put(vs, [(4, 5, 6, 7), (0, 1, 5, 4), (1, 2, 6, 5), (2, 3, 7, 6), (3, 0, 4, 7)], (0x4a5560, 0x434e59, 0x515c67)[(i * 2 + j) % 3])
+    S.quad(at(a - 0.02, y0, 0.05), at(a + 0.02, y0, 0.05), at(a + 0.02, y1, 0.05), at(a - 0.02, y1, 0.05), 0x8d969d)
+def screen(S, x, y, z, w, h, ry, pic, foot=True):
+    """a monitor on its stand"""
+    S.push(x, y, z, ry); foot and (S.box(0, 0, 0, w * 0.4, 0.015, 0.18, DARK, b=0.004), S.box(0, 0.01, -0.03, 0.05, 0.13, 0.03, DARK)); y0 = 0.1 if foot else 0; S.box(0, y0, 0, w, h, 0.035, BLACK, b=0.006); S.push(0, y0 + 0.015, 0.019); pic(w - 0.03, h - 0.03); S.pop(); S.pop()
+def stage3():
+    S = Hall(31); R = S.R; HW, D, H = 16.0, 37.4, 12.18; DX0, DX1 = -2.19, 4.69; KEY = 0x2fae49
+    S.rest = 0.15; [S.bay(x, 8.8, z, 10.5, 0.7, 5.2, 0x9aa2a8) for x in (-12.5, 12.5) for z in (-5, -14, -23, -32)]; S.bay(-4.5, 8.8, -7, 10.5, 0.7, 5.2, 0x9aa2a8); S.bay(4.5, 8.8, -7, 10.5, 0.7, 5.2, 0x9aa2a8)
+    S.floor(-HW, HW, -D, -0.32, lambda x, y, z: mix(0x3c4147, 0x454b52, 0.5 + 0.5 * math.sin(x * 0.7 - z * 0.5))); S.walls(HW, D, H, panel9, 1.2, [(DX0 - 0.1, DX1 + 0.1, 0, 7.55), (-5.75, -4.25, 0, 2.45)]); S.deck(HW, D, H, (0x4d545b, 0x474e55))
+    for t in range(7):
+        z = -2.8 - t * 5.3; [S.box(0, y, z, 2 * HW, 0.14, 0.16, 0x8a939a) for y in (10.6, 11.9)]
+        for i in range(12): x = -HW + i * HW / 6; S.rod((x, 11.9, z), (x + HW / 12, 10.7, z), 0.04, 0x8a939a, 'satin', 4); S.rod((x + HW / 12, 10.7, z), (x + HW / 6, 11.9, z), 0.04, 0x8a939a, 'satin', 4)
+    for x in (-10, -5, 0, 5, 10): S.rod((x, 10.45, -1.5), (x, 10.45, -36), 0.03, 0x8a939a, 'satin', 5)
+    # the cyclorama: floor, cove and wall one smooth green, three sides; its back is ply on ribs
+    X0, X1, ZB, ZF, CH, r = -8.2, 9.8, -33.0, -17.5, 7.0, 1.3
+    prof = [(ZF, 0.02)] + [(ZF + (ZB + r - ZF) * k / 12, 0.02) for k in range(1, 13)] + [(ZB + r - r * math.sin(a), 0.02 + r - r * math.cos(a)) for a in [PI / 2 * k / 7 for k in range(1, 8)]] + [(ZB, r + (CH - r) * k / 6) for k in range(1, 7)]
+    nx = 20; S.put([(X0 + (X1 - X0) * i / nx, y, z) for z, y in prof for i in range(nx + 1)], [(j * (nx + 1) + i, j * (nx + 1) + i + 1, (j + 1) * (nx + 1) + i + 1, (j + 1) * (nx + 1) + i) for j in range(len(prof) - 1) for i in range(nx)], KEY, 'baked', True)
+    for s, X in ((1, X0), (-1, X1)):
+        side = [(X + s * r - s * r * math.sin(a), 0.02 + r - r * math.cos(a)) for a in [PI / 2 * k / 7 for k in range(8)]] + [(X, r + (CH - r) * k / 6) for k in range(1, 7)]; nz = 14; F = [(j * (nz + 1) + i, j * (nz + 1) + i + 1, (j + 1) * (nz + 1) + i + 1, (j + 1) * (nz + 1) + i) for j in range(len(side) - 1) for i in range(nz)]
+        S.put([(x, y, ZF + (ZB - ZF) * i / nz) for x, y in side for i in range(nz + 1)], F if s > 0 else [f[::-1] for f in F], KEY, 'baked', True)
+        for k in range(8): z = ZF - 0.1 - k * 2.15; S.box(X - s * 0.35, 0, z, 0.6, CH, 0.05, PLY)
+        S.push(X - s * 0.05, 0, 0); S.quad(*[(0, y, z) for y, z in (((0, ZF), (0, ZB), (CH, ZB), (CH, ZF)) if s < 0 else ((0, ZB), (0, ZF), (CH, ZF), (CH, ZB)))], PLY); S.pop()
+    S.box((X0 + X1) / 2, CH, ZB, X1 - X0, 0.05, 0.1, PINE); [S.box(X, CH, (ZB + ZF) / 2, 0.1, 0.05, ZF - ZB, PINE) for X in (X0, X1)]; S.box((X0 + X1) / 2, 0.012, ZF + 0.03, X1 - X0, 0.01, 0.07, WHITE)
+    for i in range(6):
+        for j in range(3): x, y = -6.0 + i * 2.7, 1.9 + j * 1.8; [S.box(x, y - h / 2, ZB + 0.012, w, h, 0.006, 0x1d7a31) for w, h in ((0.26, 0.05), (0.05, 0.26))]
+    # soft lamps over it in rows, their skirts white; strips of lamps for the wall
+    for i in range(4):
+        for j in range(3): x, z = -5.4 + i * 4.1, -19.6 - j * 4.6; S.rod((x, 9.3, z), (x, 10.4, z), 0.012, DARK, 'satin', 4); S.turn([(0.55, 8.2), (0.55, 9.1), (0.35, 9.3)], 0xdedad0, 'satin', x, 0, z, 16, close=False); S.turn([(0.001, 8.21), (0.54, 8.215)], 0xfff6e6, 'lit', x, 0, z, 16, close=False); S.lamps.append((x, 8.0, z, 0.42, 4.6, True))
+    [S.box(-6.4 + i * 2.4, 7.9, -29.0, 2.0, 0.26, 0.3, DARK) or S.box(-6.4 + i * 2.4, 7.88, -29.05, 1.9, 0.02, 0.2, 0xfff6e6, 'lit') or S.rod((-6.4 + i * 2.4, 8.1, -29.0), (-6.4 + i * 2.4, 10.4, -29.0), 0.012, DARK, 'satin', 4) for i in range(7)]; S.lamps.append((0.8, 7.6, -28.6, 0.5, 5.0, False))
+    # on it a slice of an airliner's cabin, open to the lens, on the frame that rocks it
+    S.push(0.4, 1.15, -25.2); L, RR = 5.4, 1.95; n = 18; A = [PI + 0.36 - (PI - 0.39) * k / n for k in range(n + 1)]; ring = lambda rad, x: [(x, 1.1 + rad * math.sin(a), rad * math.cos(a)) for a in A]   # (from the floor at the far side over the top)
+    for x in range(6): a, b = -L / 2 + x * L / 6, -L / 2 + (x + 1) * L / 6; S.put(ring(RR, a) + ring(RR, b), [(k, k + n + 1, k + n + 2, k + 1) for k in range(n)], 0xdfe3e6, 'satin', True); S.put(ring(RR - 0.11, a) + ring(RR - 0.11, b), [(k + 1, k + n + 2, k + n + 1, k) for k in range(n)], 0xf0ede6, 'satin', True)
+    for x in (-L / 2, L / 2): P = ring(RR, x) + ring(RR - 0.11, x); f = [(k, k + 1, k + n + 2, k + n + 1) for k in range(n)]; S.both(P, f, 0xb8a06a)
+    S.box(0, 0.36, -0.1, L, 0.1, 3.3, [0x5b6470, 0x39414d, 0x8a939a, 0x8a939a, 0x8a939a, 0x8a939a]); S.box(0, 0.46, 0.0, L - 0.02, 0.006, 0.5, 0x33507a)
+    for i in range(6): x = -2.2 + i * 0.88; S.push(x, 1.28, -RR + 0.16); S.box(0, 0, 0, 0.3, 0.42, 0.03, WHITE, b=0.012); S.box(0, 0.05, 0.016, 0.2, 0.32, 0.008, 0x49c062, b=0.003); S.pop()
+    S.box(0, 2.15, -1.1, L - 0.04, 0.36, 0.62, 0xe9e6de, 'satin', b=0.05); [S.box(-2.2 + i * 0.88, 2.17, -0.785, 0.02, 0.3, 0.012, GREY) for i in range(6)]
+    for i in range(5):
+        for z in (-1.35, -0.85, 0.75, 1.25): x = -2.05 + i * 0.86; S.box(x, 0.86, z, 0.46, 0.12, 0.44, 0x2b4a78, b=0.03); S.box(x - 0.24, 0.9, z, 0.1, 0.78, 0.43, 0x34568a, b=0.035, rz=0.14); S.box(x - 0.31, 1.52, z, 0.09, 0.2, 0.28, 0xe8e4d8, b=0.02, rz=0.14); [S.box(x + 0.02, 1.0, z + q * 0.24, 0.36, 0.05, 0.04, 0x9aa2a8, b=0.008) for q in (-1, 1)]; [S.box(x + q * 0.16, 0.46, z, 0.04, 0.4, 0.3, 0x9aa2a8) for q in (-1, 1)]
+    for x in (-2.2, 0, 2.2): S.box(x, 0.02, 0, 0.16, 0.34, 3.0, YEL, 'satin')
+    [S.box(0, 0.02, z, L, 0.2, 0.16, YEL, 'satin') for z in (-1.3, 1.3)]
+    for x in (-2.0, 2.0):
+        for z in (-1.2, 1.2): S.turn([(0.3, -1.12), (0.3, -1.08), (0.12, -1.06), (0.12, -0.5), (0.07, -0.5), (0.07, 0.02)], (0x6d747b), 'metal', x, 0, z, 14)
+    S.pop(); S.box(4.6, 0, -24.4, 1.4, 0.5, 1.2, 0x5b6470); S.box(4.4, 0.5, -24.4, 1.0, 0.45, 1.2, 0x5b6470); S.box(4.2, 0.95, -24.4, 0.62, 0.5, 1.2, 0x5b6470)   # (steps up to it)
+    # the wind machine, the crane with the camera on its track, the lamps before the green
+    S.push(-4.9, 0, -20.6, 0.95); [S.rod((a * 0.45, 0.05, b * 0.4), (a * 0.3, 0.6, 0), 0.03, YEL, 'satin', 6) for a in (-1, 1) for b in (-1, 1)]; S.push(0, 1.35, 0, 0, PI / 2); S.turn([(0.78, -0.22), (0.82, 0), (0.78, 0.22)], 0x3a4046, 'satin', n=24, close=False); S.turn([(0.76, 0.22), (0.8, 0), (0.76, -0.22)], 0x24282d, 'satin', n=24, close=False); S.turn([(0.16, -0.2), (0.16, 0.12), (0.05, 0.2)], RED, 'satin', n=14); S.pop()
+    [S.push(0, 1.35, 0, 0, 0, k * PI / 3) or S.box(0, 0.12, 0, 0.17, 0.6, 0.02, 0xc9ced2, ry=0.5) or S.pop() for k in range(6)]; [S.push(0, 1.35, 0.2, 0, 0, k * PI / 8) or S.rod((-0.78, 0, 0), (0.78, 0, 0), 0.006, STEEL, 'metal', 4) or S.pop() for k in range(8)]; S.pop()
+    TX, TZ = 3.6, -12.6; [S.box(TX, 0.03, TZ + q * 0.42, 8.0, 0.06, 0.05, STEEL, 'metal') for q in (-1, 1)]; [S.box(TX - 3.8 + k * 0.69, 0.012, TZ, 0.1, 0.03, 1.1, PINE) for k in range(12)]
+    S.push(TX - 0.6, 0, TZ); S.box(0, 0.2, 0, 1.5, 0.12, 1.0, 0x2b3035, b=0.02); [S.push(a * 0.6, 0.17, b * 0.42, 0, PI / 2) or S.turn([(0.08, -0.04), (0.1, 0), (0.08, 0.04)], BLACK, 'satin', n=12) or S.pop() for a in (-1, 1) for b in (-1, 1)]; S.turn([(0.16, 0.3), (0.13, 1.5), (0.2, 1.55), (0.2, 1.7)], 0x3a4046, 'satin', n=16)
+    S.push(0, 1.72, 0, 0.55, 0.2); S.box(0, 0.0, -2.3, 0.2, 0.2, 5.4, 0x2b3035, b=0.012); S.box(0, 0.03, -5.6, 0.13, 0.13, 1.8, STEEL, 'metal'); S.box(0, -0.08, 1.05, 0.42, 0.42, 0.6, 0x4a5058, b=0.02); S.push(0, 0.03, -6.4, 0, -0.2); S.rod((0, 0.1, 0), (0, -0.05, 0), 0.05, STEEL); S.box(0, -0.42, 0, 0.18, 0.24, 0.4, BLACK, b=0.02); S.push(0, -0.3, -0.2, 0, -PI / 2); S.turn([(0.07, 0), (0.075, 0.2), (0.09, 0.24)], DARK, 'satin', n=14); S.pop(); S.box(0, -0.42, -0.46, 0.26, 0.2, 0.06, BLACK); S.pop(); S.pop(); S.pop()
+    for x, z, a in ((-7.6, -15.6, PI - 0.4), (8.6, -15.4, PI + 0.35)): S.cstand(x, z, 3.3, a); S.fresnel(x, 3.4, z, a, 0.2, 0.24, 0x2b3138, True)
+    # the people's corner: a tent of black cloth over a table with four monitors, seats, the racks that keep the pictures
+    def shot(w, h): S.sheet(-w / 2, w / 2, 0, h, 0, 0x37b257, 1, 1, 'glow'); S.box(0, h * 0.25, 0.0, w * 0.6, h * 0.45, 0.002, 0xd9dde0, 'glow'); [S.box(-w * 0.2 + k * w * 0.1, h * 0.42, 0.002, w * 0.05, h * 0.12, 0.001, 0x2b4a78, 'glow') for k in range(5)]
+    def bars(w, h): S.sheet(-w / 2, w / 2, 0, h, 0, 0x101820, 1, 1, 'glow'); [S.box(-w * 0.42 + k * w * 0.07, h * 0.1, 0.0, w * 0.04, h * (0.2 + 0.5 * abs(math.sin(k * 1.7))), 0.002, (0x4fc3a1, 0xe0b52c)[k % 2], 'glow') for k in range(13)]
+    S.push(-9.6, 0, -9.0, 0.35 + PI / 2); [S.rod((a * 1.9, 0, b * 1.3), (a * 1.9, 2.5, b * 1.3), 0.025, DARK, 'satin', 6) for a in (-1, 1) for b in (-1, 1)]; S.box(0, 2.5, 0, 3.9, 0.03, 2.7, BLACK); S.cloth(-1.9, 1.9, 0.05, 2.5, -1.32, 0x1c1d21, 12, 0.05); S.trestle(0, 0.2, 0, 2.6, 0.75, 0.74, 0x2b2d31)
+    [screen(S, x, 0.74, 0.1, 0.6, 0.36, PI + a, p) for x, a, p in ((-0.98, 0.25, shot), (-0.33, 0.08, bars), (0.33, -0.08, shot), (0.98, -0.25, bars))]; [S.box(x, 0.745, -0.02 + 0.45, 0.42, 0.02, 0.14, BLACK) for x in (-0.6, 0.6)]; [S.swivel(x, 0.95, PI, NAVY) for x in (-0.8, 0.5)]; S.pop()
+    for k in range(3): S.push(-14.9, 0, -9.0 - k * 0.72, PI / 2); S.box(0, 0.06, 0, 0.62, 1.9, 0.8, 0x24282d, b=0.01); [S.box(0, 0.18 + u * 0.14, 0.405, 0.52, 0.11, 0.012, (0x3a4046, 0x31363c)[u % 2]) or S.box(-0.2, 0.225 + u * 0.14, 0.413, 0.02, 0.012, 0.004, (0x59d98a, 0x5ab4e6)[(u * k) % 2], 'glow') for u in range(12)]; S.pop()
+    for x, y, z, a in ((-13.2, 0, -14.0, 0.1), (-13.1, 0.6, -14.0, 0.0), (-13.3, 0, -15.3, -0.1), (12.6, 0, -6.0, 0.2), (13.6, 0, -6.2, 0.0), (13.0, 0.6, -6.1, 0.1), (13.4, 0, -10.4, -0.2)): S.case(x, y, z, a, 0.95, 0.6, 0.6, (0x26282d, 0x3a3f45)[int(x) % 2])
+    for k in range(4): S.box(12.9 + (k % 2) * 0.55, (k // 2) * 0.21, -8.2, 0.51, 0.2, 0.3, 0xb99a6a, b=0.008)
+    [S.rope([(-9.0 + 0.14 * k, 0.03, -10.6), (-7.0, 0.03, -11.6 - 0.12 * k), (-2.0, 0.03, -11.2 - 0.12 * k), (0.8, 0.03, -11.7 - 0.12 * k)], 0.018, BLACK, 'matte', 5) for k in range(3)]; S.coil(11.6, 0, -12.6, 0.3, 6); [S.sandbag(9.6 + 0.4 * k, 0, -11.0, 0.2 * k) for k in range(3)]
+    S.push(7.0, 0, -3.0, -0.6); [S.rod((q * 0.55, 0, 0.25), (q * 0.5, 1.85, 0), 0.02, STEEL) for q in (-1, 1)]; [S.rod((q * 0.55, 0, -0.35), (q * 0.5, 1.85, 0), 0.02, STEEL) for q in (-1, 1)]; S.box(0, 0.8, 0.12, 1.15, 0.85, 0.02, WHITE, rx=-0.14); S.box(0, 1.35, 0.115, 0.85, 0.1, 0.02, KEY, rx=-0.14); [S.box(0, 0.95 + 0.09 * k, 0.165 - 0.013 * k, 0.8, 0.012, 0.01, NAVY, rx=-0.14) for k in range(4)]; S.pop()
+    S.push(-5.0, 0, -0.36, PI); S.box(0, 0, 0, 1.38, 2.4, 0.07, 0x59636c, 'satin', b=0.006); [S.box(q, 0, 0, 0.1, 2.5, 0.14, 0x2f343a) for q in (-0.74, 0.74)]; S.rod((-0.55, 1.02, 0.09), (0.55, 1.02, 0.09), 0.02, STEEL); S.box(0, 2.62, 0, 0.42, 0.17, 0.05, 0x1f7a45); S.text('EXIT', 0, 2.655, 0.026, 0.1, 0xeafff0, 'glow', 0.003); S.pop()
+    S.shutter(DX0, DX1, 4.5, 7.5); S.export('lot-stage3')
+
+
+# --- the camera and grip store: what is lent out for a day's work, over a counter ---------------------------------
+def camera(S, x, y, z, ry=0):
+    """a film camera on its plate, the lens to +z"""
+    S.push(x, y, z, ry); S.box(0, 0.0, 0, 0.12, 0.03, 0.28, STEEL, 'metal'); S.box(0, 0.03, -0.02, 0.16, 0.17, 0.3, 0x2b2e33, b=0.015); S.push(0, 0.115, 0.13, 0, PI / 2); S.turn([(0.055, 0), (0.058, 0.13), (0.065, 0.15)], BLACK, 'satin', n=14); S.pop(); S.box(0, 0.035, 0.31, 0.2, 0.16, 0.07, BLACK, b=0.006); S.box(0, 0.2, 0.36, 0.22, 0.004, 0.14, BLACK, rx=0.3); S.rod((0, 0.25, -0.12), (0, 0.25, 0.1), 0.014, DARK, 'satin', 6); [S.rod((0, 0.2, q), (0, 0.25, q), 0.01, DARK, 'satin', 5) for q in (-0.12, 0.1)]; S.box(0.14, 0.16, 0.0, 0.02, 0.1, 0.16, 0x1c2430); S.box(0, 0.05, -0.21, 0.1, 0.12, 0.07, 0x3a3f45, b=0.01); S.pop()
+def legs(S, x, z, h=1.25, ry=0.0, c=0xc9a032):
+    """a tripod on its spreader, its fluid head"""
+    S.push(x, 0, z, ry)
+    for k in range(3): a = k * 2.094 + 0.5; f, t = (0.42 * math.cos(a), 0.03, 0.42 * math.sin(a)), (0.07 * math.cos(a), h - 0.14, 0.07 * math.sin(a)); m = [p + (q - p) * 0.5 for p, q in zip(f, t)]; S.rod(f, m, 0.013, STEEL, 'metal', 6); [S.rod([m[0] - q * math.sin(a), m[1] - 0.1, m[2] + q * math.cos(a)], [t[0] - q * math.sin(a), t[1], t[2] + q * math.cos(a)], 0.014, c, 'satin', 6) for q in (-0.03, 0.03)]; S.rod((0, 0.035, 0), f, 0.012, DARK, 'satin', 5)
+    S.turn([(0.1, h - 0.16), (0.1, h - 0.1), (0.05, h - 0.08), (0.06, h)], DARK, 'satin', n=14); S.rod((0.05, h - 0.03, -0.03), (0.2, h - 0.2, -0.5), 0.012, DARK, 'satin', 6); S.pop()
+def grip():
+    S = Hall(41); R = S.R; HW, D, H = 7.52, 12.2, 4.66; DX = 2.1875
+    S.rest = 0.22; [S.bay(x, 3.7, z, 4.6, 0.6, 2.6, 0x9aa2a8, 0.2) for x in (-5.0, 0, 5.0) for z in (-2.6, -6.3, -10.0)]
+    S.floor(-HW, HW, -D, -0.32, lambda x, y, z: mix(0x6f7478, 0x7b8084, 0.5 + 0.5 * math.sin(x * 1.1 + z * 0.8)), 0.4); S.walls(HW, D, H, lambda S, at, a, b, y0, y1, i, j: S.quad(at(a, y0, 0.02), at(b, y0, 0.02), at(b, y1, 0.02), at(a, y1, 0.02), (0xd9d6ce, 0xd4d1c9)[(i + j) % 2]), 1.2, [(-DX - 0.1, DX + 0.1, 0, 3.35)], (1.2, 1.1)); S.deck(HW, D, H, (0xb9bdbb, 0xb1b5b3), 6, 5); [S.box(0, 4.42, z, 2 * HW, 0.2, 0.12, 0x5b6470) for z in (-2.0, -5.0, -8.0, -11.0)]
+    # the counter across the hall, its flap at the right open; the day's camera laid out on it with its lenses, the lists
+    S.box(-2.2, 0, -5.4, 7.0, 0.98, 0.7, 0x3a4a5c, 'satin', b=0.008); S.box(-2.2, 0.98, -5.38, 7.1, 0.04, 0.82, OAK, 'satin', b=0.008); [S.box(-5.4 + k * 0.92, 0.14, -5.04, 0.8, 0.7, 0.014, 0x46586c, 'satin', b=0.004) for k in range(8)]; camera(S, -2.6, 1.02, -5.35, -0.5); [S.turn([(0.045, 0), (0.05, 0.05), (0.045, 0.11), (0.05, 0.13)], BLACK, 'satin', -2.0 + 0.16 * k, 1.02, -5.45 + 0.05 * (k % 2), 14) for k in range(5)]; S.case(-4.3, 1.02, -5.45, 0.15, 0.6, 0.2, 0.42); S.box(-0.2, 1.02, -5.3, 0.22, 0.012, 0.3, PAPER, ry=0.2); S.papers(0.4, 1.02, -5.4, 3); S.phone(1.0, 1.02, -5.45, 0.2); S.lamp(-5.4, 1.02, -5.45, TEAL)
+    S.text('CAMERA', -5.0, 3.0, -11.92, 0.26, NAVY, 'satin', 0.02); S.text('LENSES', 0.2, 3.0, -11.92, 0.26, NAVY, 'satin', 0.02); S.text('GRIP', 5.2, 3.0, -11.92, 0.26, NAVY, 'satin', 0.02)
+    # behind: shelves of cases, the cabinet of lenses with glass doors, batteries on their chargers with a small green light each
+    def cases(q, y, w, d, h, k): [q.case(-w / 2 + 0.33 + i * 0.66, y, 0, 0, 0.58, min(h - 0.03, (0.34, 0.26, 0.3)[(i + k) % 3]), 0.42, (0x26282d, 0x4b4f55, 0x8a8f94, 0x9c3b2e)[(i * 3 + k) % 4]) for i in range(int(w / 0.66))]
+    S.shelf(-5.0, -11.55, 0, 4.2, 2.6, 0.55, 5, IRON, cases)
+    def glass9(q, y, w, d, h, k): [q.turn([(0.04 + 0.012 * (i % 3), 0), (0.045 + 0.012 * (i % 3), 0.05), (0.04 + 0.01 * (i % 3), 0.12 + 0.03 * (i % 4)), (0.05 + 0.01 * (i % 3), 0.14 + 0.03 * (i % 4))], (BLACK, 0x34383e)[(i + k) % 2], 'satin', -w / 2 + 0.12 + i * 0.17, y, 0.02, 12) for i in range(int(w / 0.17))]
+    S.shelf(0.2, -11.6, 0, 3.2, 2.6, 0.45, 6, 0x4a5560, glass9); [S.box(-1.38 + q * 1.58, 0.05, -11.36, 0.045, 2.6, 0.03, 0x4a5560) for q in (0, 1, 2)]
+    S.push(-HW + 0.45, 0, -8.6, PI / 2); S.trestle(0, 0, 0, 3.0, 0.7, 0.9, 0x6d747b); [S.box(-1.2 + 0.4 * k, 0.9, -0.1, 0.34, 0.16, 0.3, DARK, b=0.01) or S.box(-1.28 + 0.4 * k, 1.06, -0.1, 0.12, 0.13, 0.08, 0x3a3f45, b=0.008) or S.box(-1.12 + 0.4 * k, 1.06, -0.1, 0.12, 0.13, 0.08, 0x3a3f45, b=0.008) or S.box(-1.2 + 0.4 * k, 0.97, 0.052, 0.018, 0.018, 0.004, 0x59d98a, 'glow') for k in range(7)]; S.box(0, 1.5, -0.2, 2.6, 0.7, 0.02, KRAFT); [S.box(-1.0 + 0.36 * k, 1.62, -0.18, 0.24, 0.32, 0.004, (PAPER, 0xf3d98a)[k % 2]) for k in range(6)]; S.pop()
+    # before the counter: cameras on their legs in a row to be tried, the test chart on the left wall
+    for k, z in enumerate((-1.7, -2.9, -4.1)): legs(S, -5.0, z, 1.25, PI / 2 + 0.3 * k); camera(S, -5.0, 1.25, z, -PI / 2)
+    S.push(-HW + 0.1, 0, -2.6, PI / 2); S.box(0, 1.0, 0, 1.6, 1.1, 0.03, WHITE); [S.box(-0.6 + 0.3 * k, 1.12, 0.017, 0.24, 0.24, 0.003, mix(BLACK, WHITE, k / 4)) for k in range(5)]; [S.box(-0.6 + 0.1 * k, 1.5, 0.017, 0.012 + 0.004 * (k % 5), 0.22, 0.003, BLACK) for k in range(13)]; [S.push(q * 0.5, 1.9, 0.018, 0, PI / 2) or S.turn([(0.1, 0), (0.085, 0.001)], BLACK, 'satin', n=18, close=False) or S.pop() for q in (-1, 1)]; S.pop()
+    # the grips' side: stands on their cart, flags in a rack, apple boxes, track, sandbags, a dolly, lamps on a rail, cable on hooks
+    S.push(5.9, 0, -9.6); S.box(0, 0.16, 0, 1.4, 0.05, 0.8, 0xc9a032, 'satin'); [S.turn([(0.07, -0.02), (0.07, 0.02)], BLACK, 'satin', a * 0.6, 0.08, b * 0.32, 10) for a in (-1, 1) for b in (-1, 1)]; [S.box(a * 0.68, 0.2, 0, 0.04, 1.0, 0.76, 0xc9a032, 'satin') for a in (-1, 1)]; [S.rod((-0.56 + 0.12 * (k % 10), 0.21, -0.22 + 0.4 * (k // 10)), (-0.56 + 0.12 * (k % 10), 1.55 + 0.05 * (k % 3), -0.2 + 0.4 * (k // 10)), 0.016, STEEL, 'metal', 6) or S.turn([(0.03, 0.9), (0.03, 0.97)], DARK, 'satin', -0.56 + 0.12 * (k % 10), 0, -0.21 + 0.4 * (k // 10), 8) for k in range(20)]; S.pop()
+    S.push(HW - 0.55, 0, -7.0, -PI / 2); [S.box(a * 0.95, 0, 0, 0.05, 1.5, 0.7, PINE) for a in (-1, 1)]; [S.box(0, y, 0, 1.9, 0.05, 0.7, PINE) for y in (0.1, 1.45)]; [S.box(-0.8 + 0.14 * k, 0.16, 0.0, 0.02, 1.2 + 0.12 * (k % 3), 0.62, (BLACK, 0xe8e6de, BLACK, 0x55606a)[k % 4]) for k in range(12)]; S.pop()
+    [S.box(HW - 0.55 - (k % 2) * 0.02, 0.0 + 0.2 * k if k < 5 else 0.1 * (k - 5), -4.9 if k < 5 else -4.3, 0.5, 0.195 if k < 5 else 0.095, 0.3, 0xc49a62, b=0.008) for k in range(10)]
+    for k in range(5): S.push(3.9 + 0.16 * k, 0, -11.55, 0, -0.12); [S.rod((-0.0, 0.05, q * 0.1), (0.0, 2.4, q * 0.1), 0.02, STEEL, 'metal', 6) for q in (0,)]; S.pop()
+    S.push(5.3, 0, -2.6, 0.5); S.box(0, 0.18, 0, 0.75, 0.1, 1.35, 0x2b3035, b=0.02); [S.push(a * 0.36, 0.11, b * 0.55, 0, 0, PI / 2) or S.turn([(0.1, -0.04), (0.11, 0), (0.1, 0.04)], BLACK, 'satin', n=14) or S.pop() for a in (-1, 1) for b in (-1, 1)]; S.turn([(0.15, 0.28), (0.13, 0.95), (0.18, 0.97), (0.18, 1.02)], 0x4a5058, 'satin', n=16); S.box(0, 0.28, -0.48, 0.4, 0.3, 0.34, 0x8a2f2a, b=0.03); S.box(0, 0.62, -0.5, 0.36, 0.07, 0.34, BLACK, b=0.02); S.rod((0, 0.25, -0.66), (0, 1.0, -0.95), 0.018, STEEL); S.rod((-0.22, 1.0, -0.95), (0.22, 1.0, -0.95), 0.018, DARK, 'satin'); S.pop()
+    S.push(HW - 0.4, 0, -2.4, -PI / 2); S.rod((-1.6, 2.1, 0.1), (1.6, 2.1, 0.1), 0.024, STEEL); [S.rod((a * 1.6, 2.1, 0.1), (a * 1.6, 2.1, -0.36), 0.02, STEEL) for a in (-1, 1)]; [S.fresnel(-1.3 + 0.52 * k, 1.8, 0.1, 0, 0.5, 0.15, (0x2b3138, 0x8a3a2c, 0x35506e)[k % 3]) for k in range(6)]; [S.sandbag(-1.2 + 0.5 * k, 0.13 * r, 0.1, 0.1 * (k + r)) for k in range(5) for r in range(2)]; S.pop()
+    S.push(3.6, 0, -0.38, PI); S.box(0, 1.85, 0, 2.0, 0.09, 0.03, PINE); [S.rod((-0.8 + 0.4 * k, 1.88, 0.0), (-0.8 + 0.4 * k, 1.9, 0.14), 0.01, STEEL) or S.coil(-0.8 + 0.4 * k, 1.88, 0.0, 0.2, 4, (BLACK, 0xc2571a, BLACK, 0x2f5f9a, BLACK)[k], up=True) for k in range(5)]; S.pop()
+    S.swivel(-1.6, -6.5, PI, NAVY); [S.case(x, y, z, a, 0.8, 0.55, 0.55) for x, y, z, a in ((-6.6, 0, -5.9, 0.1), (3.0, 0, -8.6, 0.2), (3.1, 0.55, -8.6, 0.1))]
+    S.shutter(-DX, DX, 3.25, 3.35); S.export('lot-grip')
+
+
+# --- the gate to the boulevard and one bay of the railing (his drawing la-station-studio-concept.jpg, lower half) ------------
+STONE, STONE2, BRONZE = 0xd9c9ab, 0xc6b492, 0x2a2b2e
+def pier(S, X, s, room):
+    """a gatehouse in the shape of a pier, 2.4 x 1.5 and 5.4 high, stepped and fluted; room: the guard's, with its door at the back"""
+    S.push(X, 0, -0.18); W, D, T = 1.2, 0.75, 0.16; w0, w1, y0, y1 = -0.42, 0.42, 1.05, 2.45
+    for x, z, w, d in ((0, D - 0.06, 2 * W + 0.24, 0.36), (0, -D + 0.06, 2 * W + 0.24, 0.36) if not room else (-0.62, -D + 0.06, 1.24, 0.36), (-W + 0.06, 0, 0.36, 2 * D + 0.12), (W - 0.06, 0, 0.36, 2 * D + 0.12)): S.box(x, 0, z, w, 0.42, d, STONE2, b=0.03)
+    def side(half, z, ry, holes, off):   # (a wall T thick with its openings)
+        S.push(0, 0, 0, ry); xs = sorted({-half, half, *[q for o in holes for q in o[:2]]}); ys = sorted({0, 4.6, *[q for o in holes for q in o[2:]]})
+        for a, b in zip(xs, xs[1:]):
+            for e, f in zip(ys, ys[1:]):
+                if not any(o[0] <= a and b <= o[1] and o[2] <= e and f <= o[3] for o in holes): S.box((a + b) / 2, e, off - T / 2, b - a, f - e, T, STONE)
+        S.pop()
+    win = (w0, w1, y0, y1); side(W, 0, 0, [win], D); side(W, 0, PI, [(-0.95, -0.1, 0, 2.15)] if room else [], D); side(D - T, 0, -s * PI / 2, [(-0.32, 0.32, y0, y1)], W); side(D - T, 0, s * PI / 2, [], W)
+    for ry, off, half in ((0, D, 0.42), (-s * PI / 2, W, 0.32)): S.push(0, 0, off - 0.08, ry) if ry == 0 else (S.push(0, 0, 0, ry), S.push(0, 0, off - 0.08)); S.pane(-half, half, y0, y1, 0, BRONZE, (2, 4), 0.05, 'metal'); S.quad((-half, y0, -0.02), (half, y0, -0.02), (half, y1, -0.02), (-half, y1, -0.02), 0xffe6b0, 'pane'); S.box(0, y0 - 0.1, 0.12, 2 * half + 0.24, 0.1, 0.16, STONE2, b=0.02); S.pop(); ry and S.pop()
+    # flutes over the window, corner fillets, a crown in three steps with a fluted band
+    for sg, z in ((1, D), (-1, -D)): [S.box(-0.36 + 0.18 * k, 2.75, z + sg * 0.03, 0.1, 1.55, 0.07, STONE2, b=0.02) for k in range(5)]
+    for a in (-1, 1): [S.box(a * (W - 0.12), 0.42, b * (D + 0.02), 0.26, 4.18, 0.07, STONE2, b=0.02) for b in (-1, 1)]
+    S.box(0, 4.6, 0, 2 * W + 0.12, 0.34, 2 * D + 0.12, STONE2, b=0.03); [S.box(-W + 0.1 + (2 * W - 0.2) * k / 14, 4.64, b * (D + 0.06), 0.07, 0.26, 0.05, STONE, b=0.012) for k in range(15) for b in (-1, 1)]; S.box(0, 4.94, 0, 2 * W + 0.28, 0.14, 2 * D + 0.28, STONE, b=0.03); S.box(0, 5.08, 0, 2 * W - 0.3, 0.2, 2 * D - 0.3, STONE2, b=0.03); S.box(0, 5.28, 0, 2 * W - 0.8, 0.14, 2 * D - 0.8, STONE, b=0.03)
+    # inside: floor, a warm ceiling lamp, wood to the height of the sill; the guard's desk, his screens, keys and stool
+    I, J = W - T, D - T; S.box(0, 0.0, 0, 2 * I, 0.04, 2 * J, 0x5b4a3a, 'baked'); S.box(0, 2.7, 0, 2 * I, 0.04, 2 * J, CREAM, 'baked'); S.box(0, 2.66, 0, 0.5, 0.04, 0.3, 0xfff0cf, 'lit')
+    for z, q in ((-J, 1), ): 
+        for a, b, e, f in (((-I, 0.1, 0.04, 2.7), (0.95, I, 0.04, 2.7), (0.1, 0.95, 2.15, 2.7)) if room else ((-I, I, 0.04, 2.7),)): S.box((a + b) / 2, e, z + 0.01, b - a, f - e, 0.02, 0xd8c39a, 'baked')
+    S.box(-s * (I - 0.01), 0.04, 0, 0.02, 2.66, 2 * J, 0xcdb78c, 'baked')
+    if room:
+        S.box(0.25, 0.72, J - 0.24, 1.4, 0.04, 0.44, WALNUT, 'baked'); [S.box(0.25 + q * 0.66, 0.04, J - 0.24, 0.04, 0.68, 0.4, WALNUT, 'baked') for q in (-1, 1)]
+        for k in range(2): S.push(0.55 + 0.4 * k, 0.76, J - 0.2, PI + 0.15); S.box(0, 0.05, 0, 0.36, 0.24, 0.03, BLACK, 'baked'); S.box(0, 0.06, 0.017, 0.33, 0.21, 0.002, (0x3c6f8a, 0x4d7f5a)[k], 'glow'); S.box(0, 0, 0, 0.14, 0.05, 0.1, BLACK, 'baked'); S.pop()
+        S.box(-0.1, 0.76, J - 0.26, 0.24, 0.05, 0.18, DARK, 'baked'); S.box(-0.45, 1.4, -J + 0.03, 0.5, 0.4, 0.03, WALNUT, 'baked'); [S.box(-0.63 + 0.09 * (k % 5), 1.48 + 0.14 * (k // 5), -J + 0.05, 0.02, 0.07, 0.01, BRASS, 'baked') for k in range(10)]; S.turn([(0.16, 0.5), (0.16, 0.54)], 0x2f6d70, 'baked', 0.35, 0, -0.12, 12); S.rod((0.35, 0.04, -0.12), (0.35, 0.5, -0.12), 0.025, STEEL, 'baked', 6); S.turn([(0.15, 0.04), (0.15, 0.06)], DARK, 'baked', 0.35, 0, -0.12, 12)
+        S.push(0.95, 0.02, -D + 0.08, ry=PI * 0.42); S.box(0.42, 0, 0, 0.84, 2.1, 0.045, 0x3a4a40, 'satin', b=0.004); S.box(0.42, 1.15, 0.0, 0.5, 0.7, 0.05, 0x9fb4b8, 'glass'); S.rod((0.76, 1.0, 0.02), (0.76, 1.0, 0.07), 0.02, BRASS); S.pop()
+    else: S.box(-0.3, 0.04, J - 0.25, 1.0, 0.9, 0.36, 0x7a8a7c, 'baked'); [S.box(-0.6 + 0.3 * k, 0.94, J - 0.25, 0.2, 0.22, 0.24, (KRAFT, 0xc9b28a, 0x9c3b2e)[k], 'baked') for k in range(3)]
+    S.pop()
+def globe9(S, x, y, z, r=0.17): S.turn([(0.07, 0), (0.11, 0.05), (0.06, 0.1)], BRONZE, 'metal', x, y, z, 12); S.turn([(0.06, 0.1), (r * 0.8, 0.1 + r * 0.4), (r, 0.1 + r), (r * 0.8, 0.1 + r * 1.6), (0.001, 0.1 + 2 * r)], 0xfff0cf, 'lit', x, y, z, 14, close=False)
+def ironwork(S, x0, x1, y0, y1, z, step=0.13, bow=None):
+    """round bars with a spear on each, two rails; bow: how the top runs"""
+    n = max(2, round((x1 - x0) / step)); top = bow or (lambda x: y1)
+    for y in (y0 + 0.08, y1 - 0.32): S.box((x0 + x1) / 2, y, z, x1 - x0, 0.045, 0.03, BRONZE, 'metal')
+    for i in range(n + 1): x = x0 + (x1 - x0) * i / n; h = top(x); S.rod((x, y0, z), (x, h - 0.1, z), 0.011, BRONZE, 'metal', 4); S.turn([(0.024, h - 0.1), (0.001, h)], BRONZE, 'metal', x, 0, z, 4, close=False)
+def gate():
+    S = Street(51); S.rest = 1.0; X = 4.05   # (between the piers 5.7 clear, as it was)
+    pier(S, -X, 1, False); pier(S, X, -1, True); [globe9(S, s * (X + q * 0.0), 5.42, -0.18, 0.2) for s in (-1, 1) for q in (0,)]
+    S.box(0, 4.72, -0.18, 2 * X - 2.36, 0.2, 0.86, STONE2, b=0.03); S.box(0, 4.92, -0.18, 2 * X - 2.3, 0.12, 1.06, STONE, b=0.03); S.box(0, 5.04, -0.18, 5.0, 0.1, 0.8, STONE2, b=0.02)
+    S.box(0, 5.12, -0.17, 5.7, 0.58, 0.05, BRONZE, 'satin', b=0.01)   # (or the letters of both sides are seen through each other)
+    S.text('THE STUDIO LOT', 0, 5.14, 0.02, 0.5, 0xf4d999, 'lit', 0.09, fat=0.004); S.push(0, 0, -0.36, PI); S.text('THE STUDIO LOT', 0, 5.14, 0.02, 0.5, 0xf4d999, 'lit', 0.09, fat=0.004); S.pop()
+    for s in (-1, 1):   # (its two leaves, each folded in the middle, back behind the piers: the guard's door stays free)
+        for k, z in enumerate((-1.06, -1.16)): S.push(s * 2.86, 0, z, ry=0 if s > 0 else PI); ironwork(S, 0.05, 1.3, 0.08, 2.4, 0, 0.14, lambda x: (2.3 + 0.3 * (1 - x / 1.3) ** 2) if k == 0 else 2.3 - 0.0 * x); [S.box(x, 0.08, 0, 0.05, 2.3, 0.05, BRONZE, 'metal') for x in (0.03, 1.32)]; S.pop()
+    S.export('lot-gate')
+def rail():
+    S = Street(52); L = 4.0   # (one bay: the post at its left end, a low wall, the ironwork)
+    S.box(0, 0, 0, 0.46, 2.35, 0.46, STONE, b=0.02); S.box(0, 0, 0, 0.56, 0.4, 0.56, STONE2, b=0.02); S.box(0, 2.35, 0, 0.6, 0.12, 0.6, STONE2, b=0.02); globe9(S, 0, 2.47, 0); S.box(L / 2, 0, 0, L - 0.46, 0.55, 0.26, STONE, b=0.02); S.box(L / 2, 0.55, 0, L - 0.46, 0.08, 0.34, STONE2, b=0.015); ironwork(S, 0.3, L - 0.3, 0.63, 2.25, 0)
+    S.export('lot-rail')
+
+
+ALL = {f.__name__: f for f in (stage1, scenic, props, stage3, grip, gate, rail)}
 if __name__ == '__main__':
     for n in sys.argv[sys.argv.index('--') + 1:] if '--' in sys.argv else ALL: ALL[n]()

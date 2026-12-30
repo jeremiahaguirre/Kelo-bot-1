@@ -510,6 +510,13 @@ Original work made for Kelo-1 in Blender 4.0 by `tools/blender/studio/build_all.
 | `studio/set-palace.glb` | 1827 KB | CC0 1.0 (original work, `tools/blender/studio/set_palace.py`) | The backlot: picture palace with marquee, box office and foyer |
 | `studio/room-casting.glb` | 2197 KB | CC0 1.0 (original work, `tools/blender/studio/set_rooms.py`) | Casting and production offices, furnished |
 | `studio/room-costume.glb` | 2096 KB | CC0 1.0 (original work, `tools/blender/studio/set_rooms.py`) | Costume and make-up, furnished |
+| `studio/lot-stage1.glb` | 2502 KB | CC0 1.0 (original work, `tools/blender/studio/set_lot.py`) | Sound Stage 1, a set being built |
+| `studio/lot-stage3.glb` | 2146 KB | CC0 1.0 (original work, `tools/blender/studio/set_lot.py`) | Sound Stage 3, the green stage |
+| `studio/lot-scenic.glb` | 1338 KB | CC0 1.0 (original work, `tools/blender/studio/set_lot.py`) | Scenic shop |
+| `studio/lot-props.glb` | 1340 KB | CC0 1.0 (original work, `tools/blender/studio/set_lot.py`) | Prop store |
+| `studio/lot-grip.glb` | 1376 KB | CC0 1.0 (original work, `tools/blender/studio/set_lot.py`) | Camera and grip store |
+| `studio/lot-gate.glb` | 451 KB | CC0 1.0 (original work, `tools/blender/studio/set_lot.py`) | Gate with the guard's room |
+| `studio/lot-rail.glb` | 34 KB | CC0 1.0 (original work, `tools/blender/studio/set_lot.py`) | One bay of the front railing |
 | `studio/set-diner.glb` | 1472 KB | CC0 1.0 (original work, `tools/blender/studio/set_diner.py`) | Sound Stage 2: the diner of "Diner at Dawn": counter, back bar, booths, rain on the window |
 | `studio/set-forest.glb` | 2749 KB | CC0 1.0 (original work, `tools/blender/studio/set_forest.py`) | Sound Stage 2: the redwood valley of "Valley of the Pines": trunks, spring, signpost, painted river valley |
 | `studio/set-noir.glb` | 1578 KB | CC0 1.0 (original work, `tools/blender/studio/set_noir.py`) | Sound Stage 2: Pier 4 of "Rain on Pier 4": dock house, lamp, crates, the ferry in the fog, rain |

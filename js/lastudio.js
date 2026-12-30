@@ -523,36 +523,37 @@ function* laBuildStudioNorth(W) {
       // studio arched entry, 5.5 m clear drive = 8.8 u, 4.8 m clearance = 7.68 u, fluted piers 5.4 m tall)
       const fence = new THREE.MeshStandardMaterial({ color: 0xdcc9a6, roughness: 0.9 });   // (a studio's wall round its lot: sand-coloured stucco with a coping)
       if (typeof finishMaterial === 'function') finishMaterial(fence, 'plaster');
-      const gx = S(965, 0).x;
-      [[L.x0, L.z0, L.x1, L.z0], [L.x0, L.z0, L.x0, L.z1], [L.x1, L.z0, L.x1, L.z1], [L.x0, L.z1, gx - 6.0, L.z1], [gx + 6.0, L.z1, gx + 6.5, L.z1], [gx + 9.5, L.z1, L.x1, L.z1]].forEach(([ax, az, bx, bz]) => { const l = Math.hypot(bx - ax, bz - az); laBox(g, ax === bx ? 0.12 : l, 4.2, ax === bx ? l : 0.12, fence, (ax + bx) / 2, 2.1, (az + bz) / 2, { shadow: false }); });
+      const gx = S(965, 0).x, gp = new THREE.Group(); gp.name = 'la-gate-plain'; gp.userData.laKeep = true; g.add(gp);   // (gp: gate, booth and the wall to the boulevard, plain, till the model is here: js/lastudiolot.js laGateTick)
+      [[L.x0, L.z0, L.x1, L.z0], [L.x0, L.z0, L.x0, L.z1], [L.x1, L.z0, L.x1, L.z1], [L.x0, L.z1, gx - 6.0, L.z1], [gx + 6.0, L.z1, gx + 6.5, L.z1], [gx + 9.5, L.z1, L.x1, L.z1]].forEach(([ax, az, bx, bz]) => { const l = Math.hypot(bx - ax, bz - az); laBox(az === L.z1 && bz === L.z1 ? gp : g, ax === bx ? 0.12 : l, 4.2, ax === bx ? l : 0.12, fence, (ax + bx) / 2, 2.1, (az + bz) / 2, { shadow: false }); });
       // Art Deco fluted entry piers flanking the 8.8 u (5.5 m) drive + warm globe lamps
       [-5.2, 5.2].forEach(dx => {
         const px = gx + dx;
-        laBox(g, 2.0, 0.65, 2.0, M.concreteDark, px, 0.325, L.z1 + 0.1);
-        laBox(g, 1.6, 7.6, 1.6, M.stucco, px, 4.1, L.z1 + 0.1);
+        laBox(gp, 2.0, 0.65, 2.0, M.concreteDark, px, 0.325, L.z1 + 0.1);
+        laBox(gp, 1.6, 7.6, 1.6, M.stucco, px, 4.1, L.z1 + 0.1);
         // Vertical Art Deco flutes on front and back faces
-        [-0.45, 0, 0.45].forEach(fx => [-0.82, 0.82].forEach(fz => laBox(g, 0.16, 6.6, 0.08, M.concreteDark, px + fx, 4.1, L.z1 + 0.1 + fz, { shadow: false })));
+        [-0.45, 0, 0.45].forEach(fx => [-0.82, 0.82].forEach(fz => laBox(gp, 0.16, 6.6, 0.08, M.concreteDark, px + fx, 4.1, L.z1 + 0.1 + fz, { shadow: false })));
         // Stepped Art Deco crown capital + glowing globe finial
-        laBox(g, 1.9, 0.38, 1.9, M.concreteDark, px, 8.05, L.z1 + 0.1);
-        laBox(g, 1.45, 0.32, 1.45, M.stucco, px, 8.4, L.z1 + 0.1);
+        laBox(gp, 1.9, 0.38, 1.9, M.concreteDark, px, 8.05, L.z1 + 0.1);
+        laBox(gp, 1.45, 0.32, 1.45, M.stucco, px, 8.4, L.z1 + 0.1);
         const globe = new THREE.Mesh(new THREE.SphereGeometry(0.42, 12, 10), laShopLampMat());
         globe.position.set(px, 8.95, L.z1 + 0.1);
-        g.add(globe);
-        laPolSconce(W, g, px, 4.6, L.z1 + 0.96);
+        gp.add(globe);
+        laPolSconce(W, g, px, 4.6, L.z1 + 1.0);
       });
       // Overhead Art Deco marquee arch bridge spanning the entry piers (clear height 7.5 u = 4.7 m)
-      laBox(g, 11.4, 0.55, 1.35, M.stucco, gx, 7.85, L.z1 + 0.1);
-      laBox(g, 9.6, 0.35, 1.45, M.concreteDark, gx, 8.3, L.z1 + 0.1);
-      laBox(g, 7.2, 0.32, 1.45, M.stucco, gx, 8.62, L.z1 + 0.1);
+      laBox(gp, 11.4, 0.55, 1.35, M.stucco, gx, 7.85, L.z1 + 0.1);
+      laBox(gp, 9.6, 0.35, 1.45, M.concreteDark, gx, 8.3, L.z1 + 0.1);
+      laBox(gp, 7.2, 0.32, 1.45, M.stucco, gx, 8.62, L.z1 + 0.1);
       const gs = laPolSignNight(W, 'THE STUDIO LOT', 7.8, 1.05, { bg: '#0f172a', fg: '#fde68a', on: 1.5, day: 0.18, family: 'Georgia, serif' });
-      gs.position.set(gx, 7.85, L.z1 + 0.82); g.add(gs);
+      gs.position.set(gx, 7.85, L.z1 + 0.82); gp.add(gs);
       // Guard booth east of the right pier (x: gx+6.5..gx+9.5, z: L.z1-3.0..L.z1), clear of right pier & sidewalk
       const bz = L.z1 - 1.5;
-      laBox(g, 3.0, 4.2, 3.0, M.stucco, gx + 8.0, 2.1, bz);
-      laBox(g, 3.2, 0.4, 3.2, M.concreteDark, gx + 8.0, 0.2, bz, { shadow: false });
-      laBox(g, 0.06, 1.5, 2.0, M.glass, gx + 6.49, 2.65, bz, { shadow: false });
-      laBox(g, 2.0, 1.5, 0.06, M.glass, gx + 8.0, 2.65, L.z1 + 0.01, { shadow: false });
-      laBox(g, 3.4, 0.24, 3.4, M.canopy, gx + 8.0, 4.32, bz);
+      laBox(gp, 3.0, 4.2, 3.0, M.stucco, gx + 8.0, 2.1, bz);
+      laBox(gp, 3.2, 0.4, 3.2, M.concreteDark, gx + 8.0, 0.2, bz, { shadow: false });
+      laBox(gp, 0.06, 1.5, 2.0, M.glass, gx + 6.49, 2.65, bz, { shadow: false });
+      laBox(gp, 2.0, 1.5, 0.06, M.glass, gx + 8.0, 2.65, L.z1 + 0.01, { shadow: false });
+      laBox(gp, 3.4, 0.24, 3.4, M.canopy, gx + 8.0, 4.32, bz);
+      laMergeStatic(gp); W.studio = W.studio || {}; W.studio.gate = { x: gx, z: L.z1, x0: L.x0, x1: L.x1, plain: gp, parent: g };
       // Grounded traffic barrier pedestal & raised arm inside the gate, clear of the marquee arch & right pier
       const barZ = L.z1 - 1.65;
       laBox(g, 0.55, 1.3, 0.55, M.yellow, gx + 4.25, 0.65, barZ);
@@ -655,11 +656,8 @@ function* laBuildStudioNorth(W) {
       costume.kit = laMakeupKit(ci);
       // (the store's east end stops at the lot's edge, behind the sidewalk of the street beside it)
       const gx1 = Math.min(S(1200, 0).x, L.x1 - 0.5);
-      const cam = laShopShell(W, { id: 'grip', name: 'Camera & Grip Equipment', Wd: gx1 - S(1125, 0).x, D: 20, H: 8.0, x: (S(1125, 0).x + gx1) / 2, z: inZ, wall: new THREE.MeshStandardMaterial({ color: 0x475569, roughness: 0.7 }) });
-      const kf = new THREE.Group();
-      laFrontWall(kf, cam.Wd, 8.0, [{ x0: -3.5, x1: 3.5, y0: 0, y1: 5.4 }], new THREE.MeshStandardMaterial({ color: 0x475569, roughness: 0.7 }));
-      const ks = laPolSignNight(W, 'CAMERA & GRIP', 6, 0.7, { bg: '#0f172a', fg: '#fbbf24', on: 1.2, day: 0.1 }); ks.position.set(0, 6.4, 0.08); kf.add(ks);
-      cam.g.add(kf);
+      const cam = laStudioHouse(W, { id: 'grip', name: 'Camera & Grip Equipment', Wd: gx1 - S(1125, 0).x, D: 20, H: 8.0, x: (S(1125, 0).x + gx1) / 2, z: inZ, wall: new THREE.MeshStandardMaterial({ color: 0x475569, roughness: 0.7 }), door: [-3.5, 3.5, 5.4] });
+      const ks = laPolSignNight(W, 'CAMERA & GRIP', 6, 0.7, { bg: '#0f172a', fg: '#fbbf24', on: 1.2, day: 0.1 }); ks.position.set(0, 6.4, 0.08); cam.g.add(ks);
       laPolRooftopUnits(cam.roof, cam.Wd, 20, 8.35, { count: 1 });
       laMergeStatic(cam.g);
       yield;

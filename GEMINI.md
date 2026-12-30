@@ -308,6 +308,7 @@ Audit (get_session usage, 2026-12-15): almost all cost is cache reads, the whole
 ## 5. Current status
 
 - 2026-12-28 UPDATE 4: Jeremiah approved the look of the rock drill and the quarry shift and of the new blast dust ("Yes" to both; not going live).
+- 2026-12-31 02:50 UTC LA days #5 STARTED (fix/la-people from fix/la-days4: LA day seed 23 for update 4, then BUG-755).
 - 2026-12-31 02:45 UTC fix/smooth-play6 a0c6d6765 READY (joins trial/update4c), Smooth play #8 STARTED (fix/smooth-play7: home tables against live, BUG-747, BUG-677). All eight slots and the helicopter's are used; next free: LA station #6, LA studio #9, LA dealership #4.
 - 2026-12-31 02:35 UTC fix/la-days4 c63275b0a READY 2 (sellers, food stands, chat requests), joins trial/update4c with the other three. BUG-755 (LA's crude people) brought forward on fix/la-people, not for update 4.
 - 2026-12-31 02:25 UTC trial/update4c tested d5282188a (Join #18 handed over, six branches): LA 7.4 to 20.2 % quicker than live in all 20 measurements. Join #19 STARTED: daily-life3 4c3d49fa + driving-last6 76d3305 + hands-mind11 121e34ebc in one round, then home frame times.

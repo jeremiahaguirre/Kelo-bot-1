@@ -1869,6 +1869,7 @@ function wnForkliftLampTick() {
 
 async function wnWalkInside(site, from, to) {
       const y = NORTH_BUILDING.floors[wnJobTrip.floor - 1];
+      wayFloorAsk(site, to);
       const route = await wayPlan(() => (typeof wsRouteInside === 'function' ? wsRouteInside : routeInsideOrNull)(site, from, to), 'no clear route inside the north building');
       return tripWalk(wayToPlace(route.map(p => siteToWorld(site, p.x, p.z, y))));
     }

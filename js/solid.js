@@ -34,16 +34,23 @@ const solid = { recs: new Map(), grid: new Map(), scan: null, pass: 0, at: null,
 // --- The index -----------------------------------------------------------------------------------
 // (asked of every thing in every round: the answer is kept while its material, name and shape stay the same)
 const solidSaid = new WeakMap();
+// What a thing is made of, not how it looks at the moment: the see-through copy the follow camera puts on a wall it looks past (js/followcam.js)
+// and the Workshop's faded front leave no depth, as mist does. As long as the copy was on it the wall was in no
+// list, and he went through the computer shop's cladding, waiting beside it, and stood shut in there all morning (BUG-734)
+function solidOwnMat(o) {
+      const f = typeof fcamFades !== 'undefined' && fcamFades.get(o), own = f && o.material === f.copy ? f.own : o.material, m = Array.isArray(own) ? own[0] : own;   // (a faded lot: its own material is the first)
+      return m && m.userData && m.userData.wsBase ? Object.assign(Object.create(m), m.userData.wsBase) : m;
+    }
 function solidThing(o) {
       const S = solidSaid.get(o), u = o.userData, p = o.parent;
-      if (S && S.mat === o.material && S.name === o.name && S.geo === o.geometry && S.up === p && S.see === (o.material && o.material.visible) && S.model === u.natureModel && S.pass === u.solidPass) return S.yes;
+      if (S && S.worn === o.material && S.name === o.name && S.geo === o.geometry && S.up === p && S.see === (o.material && o.material.visible) && S.model === u.natureModel && S.pass === u.solidPass) return S.yes;
       const yes = solidThingLook(o);
-      solidSaid.set(o, { mat: o.material, name: o.name, geo: o.geometry, up: p, see: o.material && o.material.visible, model: u.natureModel, pass: u.solidPass, yes });
+      solidSaid.set(o, { worn: o.material, name: o.name, geo: o.geometry, up: p, see: o.material && o.material.visible, model: u.natureModel, pass: u.solidPass, yes });
       return yes;
     }
 function solidThingLook(o) {
       if (!o.isMesh || o.isSkinnedMesh || o.isBatchedMesh || !o.geometry || !o.geometry.attributes || !o.geometry.attributes.position) return false;
-      const m = Array.isArray(o.material) ? o.material[0] : o.material;
+      const m = solidOwnMat(o);
       if (!m || m.visible === false || m.blending === THREE.AdditiveBlending || solidPaint(m) || solidMist(m, o.geometry) || m.side === THREE.BackSide || SOLID_AIR.test(solidWords(o.name || ''))) return false;
       if (m.userData && (m.userData.seasonal || m.userData.solidPass)) return false;   // (a tree's crown: twigs and needles give way, its trunk does not)
       if (o.userData.gravity !== undefined && o.userData.life !== undefined) return false;   // (drops and splinters in the air)
@@ -738,7 +745,7 @@ function solidExtras(site, circles) {
 // (R: the walkers' rules keep KELO_RADIUS, 0.55, and a margin from a circle; so much less than that is what his body needs from the
 // middle of a square, SOLID.R and half the square. With more, his own front door, 1.75 between the posts, was no way for the planner)
 const SOLID_YARD = { R: -0.25, TILE: 8, NEAR: 18, FAR: 34, AGAIN_MS: 4000, STILL: 240 };
-const solidYard = { tiles: new Map(), job: null, at: 0, put: 0, known: new WeakSet(), doors: new Map() };
+const solidYard = { tiles: new Map(), job: null, at: 0, put: 0, known: new WeakSet(), doors: new Map(), goal: null };
 function solidDoorLets(r) {   // (one that is no obstacle to his planner: true)
       const door = solidDoorOf(r.o), D = door && solidYard.doors.get(door);
       return Boolean(door) && !(D && D.on && solid.frames - r.moved >= 12 && performance.now() - D.at < 6000);
@@ -916,12 +923,22 @@ function solidLooseFrame() {
       if (Math.hypot(p.x - L.x, p.z - L.z) < SOLID_SHUT.NEAR && performance.now() - L.at < SOLID_SHUT.LOOSE_MS) return;
       solid.loose = null; solid.put = true;
     }
+// How far off he still knows what is drawn there. On a walk that brings him no nearer to the same place for a while, all he has seen on it: with the one gap
+// 40 u from the other he had forgotten that this was shut by the time he found that shut, and he went to and fro between them for good, 972 u in 200 s by the railway
+const SOLID_KEEP = { MS: 15000, FAR: 160 };
+function solidYardFar(p, now = performance.now()) {
+      const t = state.targetPos; if (!t) return SOLID_YARD.FAR;
+      const d = Math.hypot(t.x - p.x, t.z - p.z); let G = solidYard.goal;
+      if (!G || Math.hypot(G.x - t.x, G.z - t.z) > 0.3) G = solidYard.goal = { x: t.x, z: t.z, best: d, at: now };
+      if (d < G.best - 1) { G.best = d; G.at = now; }
+      return now - G.at > SOLID_KEEP.MS && d > 3 ? SOLID_KEEP.FAR : SOLID_YARD.FAR;
+    }
 function* solidYardSteps(p) {
       const T = SOLID_YARD.TILE, Y = solidYard, own = solidOwn();
       if (Y.push) own.push(Y.push);
       if (typeof vehicleMeshes !== 'undefined') { const boxed = new Set(worldObstacles.map(o => o.parkedMachine)); for (const id in vehicleMeshes) if (vehicleMeshes[id] && boxed.has(id)) own.push(vehicleMeshes[id]); }   // (parked heavy machines have boxes of their own, js/machinepark.js; a farm tractor, a car or a bicycle has none and is drawn in here)
       let changed = false; const next = new Map();
-      for (const [k, t] of Y.tiles) { if (Math.hypot((t.i + 0.5) * T - p.x, (t.j + 0.5) * T - p.z) < SOLID_YARD.FAR) next.set(k, t); else if (t.list.length) changed = true; }
+      for (const [k, t] of Y.tiles) { if (Math.hypot((t.i + 0.5) * T - p.x, (t.j + 0.5) * T - p.z) < solidYardFar(p)) next.set(k, t); else if (t.list.length) changed = true; }
       for (let i = Math.floor((p.x - SOLID_YARD.NEAR) / T); i <= Math.floor((p.x + SOLID_YARD.NEAR) / T); i++) for (let j = Math.floor((p.z - SOLID_YARD.NEAR) / T); j <= Math.floor((p.z + SOLID_YARD.NEAR) / T); j++) {
         if (Math.hypot((i + 0.5) * T - p.x, (j + 0.5) * T - p.z) > SOLID_YARD.NEAR + 3) continue;
         const what = solidTileWhat(i, j, own), k = i * 100003 + j, had = next.get(k);

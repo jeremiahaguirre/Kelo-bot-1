@@ -58,7 +58,7 @@ test('the lots are made beside the picture: a few thousandths of a second a fram
 });
 test('a long shelf board well over the floor is a thing of its own, a skirting board along the wall is not', () => {
   const { R, scene } = world(), wood = new THREE.MeshStandardMaterial({ color: 0x777777 }), g = new THREE.Group(); scene.add(g); const put = (w, h, d, y, z) => { const o = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), wood); o.position.set(0, y, z); g.add(o); };
-  put(14, 0.1, 10, 0, 0); put(14, 4, 0.2, 2, -5); put(10, 0.05, 0.7, 1.6, -2); put(14, 0.2, 0.06, 0.15, -4.8); scene.updateMatrixWorld(true); R.merge(g); const L = R.look({ x: 0, y: 2, z: 3 }, 1000).filter(c => c.lot.R.root === g);
+  put(14, 0.1, 10, 0, 0); put(14, 4, 0.2, 2, -5); put(10, 0.05, 0.7, 1.6, 0); put(14, 0.2, 0.06, 0.15, -4.8); scene.updateMatrixWorld(true); R.merge(g); const L = R.look({ x: 0, y: 2, z: 3 }, 1000).filter(c => c.lot.R.root === g);
   assert.equal(L.length, 1); assert.ok(Math.abs(L[0].box[1] - 1.575) < 0.01, 'the shelf board');
 });
 test('a room that comes as one mesh is told apart: every triangle kept, chair and shelf two things', () => {

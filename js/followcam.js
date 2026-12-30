@@ -180,6 +180,7 @@ const FCAM_ZOOM = [0.6, 2.4];               // the player's zoom, as a share of 
 const FCAM_BLOCK_S = 0.3, FCAM_CLEAR_S = 1.4, FCAM_LOST_S = 1.5, FCAM_OUTSIDE_S = 4, FCAM_SHUT_S = 1.6;
 const FCAM_IN_SPEED = 5, FCAM_OUT_SPEED = 1.8;   // units a second, drawing in and letting out (faster out of a very close view)
 const FCAM_RIDE_CLEAR_S = 0.5, FCAM_RIDE_OUT = 4;   // (at the wheel: all of the vehicle belongs in the picture again as soon as there is room)
+const FCAM_RISE_S = 1.2;                    // (...and as long as this it may be on its way up over what is behind the vehicle)
 const FCAM_CORNER_S = 0.35;                 // so long before a house of LA comes between them it follows him round
 const FCAM_MIN = 1.2;                       // never drawn in closer than this
 const FCAM_LENS_SPEED = 5;                  // the lens catches up with where it belongs at this much a second...
@@ -566,7 +567,7 @@ function fcamLensStep(V, S, yaw, pitch, dist, dt, cast, floorAt) {
   // Can it get to where it belongs, at the full distance?
   const full = at(dist), free = fcamClear(cast, P, full) && exploreArmLensClear(cast, full.x, full.y, full.z);
   if (free) { V.clearT += dt; V.blockT = 0; } else { V.blockT += dt; V.clearT = 0; }
-  if (!V.short && V.blockT > FCAM_BLOCK_S) { V.short = true; V.reach = Math.min(dist, Math.hypot(P.x - S.x, P.y - S.y, P.z - S.z)); }
+  if (!V.short && V.blockT > (V.rideT > 0 && fcamRigRises() ? FCAM_RISE_S : FCAM_BLOCK_S)) { V.short = true; V.reach = Math.min(dist, Math.hypot(P.x - S.x, P.y - S.y, P.z - S.z)); }
   if (V.short) {
     // The furthest spot on its line that has room and that it can get to from where it is (something thin in
     // between only fades), else in front of what is right behind him: drawn in at a limited speed, let out only
@@ -864,7 +865,7 @@ function fcamFrame(dt) {
   }
   // (beside a machine that stands still, he climbing in or out, no faster than on foot: at the ride's own speed it leapt 1.4 u in a frame)
   V.rideT = state.riding || fcamRig.root ? (V.rideT || 0) + dt : 0;
-  V.quick = exploreCam.drag && exploreCam.drag.moved ? 5 : fcamRig.go ? 6 : 1 + 2 * Math.max(0, Math.min(1, (V.rideT - 2) / 3));
+  V.quick = exploreCam.drag && exploreCam.drag.moved ? 5 : fcamRig.go ? 6 : Math.max(1 + 2 * Math.max(0, Math.min(1, (V.rideT - 2) / 3)), fcamRig.root ? Math.min(3.5, Math.max(2, fcamRig.base / 8)) : 0);
   // (driving he leaves a trail too, for the lens to come round a corner by; on foot fcamBehind keeps it)
   if (riding) {
     const t = V.trail, last = t[t.length - 1], gone = last ? Math.hypot(T.x - last.x, T.z - last.z) : 9;

@@ -131,14 +131,19 @@ function fcamRigMid(out) {
   return out.set(p.x + c * u + s * w, p.y + (R.lo[1] + R.hi[1]) / 2, p.z - s * u + c * w);
 }
 // A house or a wall behind it: over that, as high as it takes to stand back all the way, before the lens is drawn in and cuts the vehicle off; down again once there has been room
-const FCAM_RIG_LIFTS = [0.18, 0.36, 0.54, 0.75, 0.95], FCAM_RIG_DOWN_S = 1.5;
+const FCAM_RIG_LIFTS = [0.18, 0.36, 0.54, 0.75, 0.95], FCAM_RIG_DOWN_S = 2.5, FCAM_RIG_AHEAD_S = 1.2;
 function fcamRigLift(yaw, dist, dt) {
-  const R = fcamRig; R.liftAt = (R.liftAt || 0) - dt; if (R.liftAt > 0) return; R.liftAt = 0.2;
-  const S = fcamView.s, free = l => { const p = R.pitch + l, c = Math.cos(p), d = { x: Math.sin(yaw) * c, y: Math.sin(p), z: Math.cos(yaw) * c }; return fcamCast(S, d, 0.1, dist + 1) > dist + 0.6; };
-  const want = R.liftTo || 0; R.lowT = 0.2 + (R.lowT || 0); if (!free(0)) R.lowT = 0;
-  if (!R.lowT && !(want && free(want))) { R.shutT = (R.shutT || 0) + 0.2; if (R.shutT >= 0.4) R.liftTo = FCAM_RIG_LIFTS.find(free) || want; } else R.shutT = 0;
+  const R = fcamRig; R.liftAt = (R.liftAt || 0) - dt; if (R.liftAt > 0) return; R.liftAt = 0.15;
+  // (now, and where it will be in a moment: backing up to a wall the lens is over it by the time it would be drawn in)
+  const S = fcamView.s, v = exploreCam.goalSpeed, w = { x: 0, y: S.y, z: 0 }, ahead = v ? FCAM_RIG_AHEAD_S : 0; w.x = S.x + (v ? v.x : 0) * ahead; w.z = S.z + (v ? v.z : 0) * ahead;
+  const moves = v && Math.hypot(v.x, v.z) > 0.3;
+  const free = l => { const p = R.pitch + l, c = Math.cos(p), d = { x: Math.sin(yaw) * c, y: Math.sin(p), z: Math.cos(yaw) * c }; return fcamCast(S, d, 0.1, dist + 1) > dist + 0.6 && (!moves || fcamCast(w, d, 0.1, dist + 1) > dist + 0.6); };
+  const want = R.liftTo || 0; R.lowT = 0.15 + (R.lowT || 0); if (!free(0)) R.lowT = 0;
+  if (!R.lowT && !(want && free(want))) { R.shutT = (R.shutT || 0) + 0.15; if (R.shutT >= 0.3) R.liftTo = FCAM_RIG_LIFTS.find(free) || want; } else R.shutT = 0;
   if (want && R.lowT > FCAM_RIG_DOWN_S) R.liftTo = 0;
 }
+// (js/followcam.js: it is on its way up over what is behind it; till then it is not drawn in)
+const fcamRigRises = () => Boolean(fcamRig.root) && (fcamRig.liftTo || 0) - (fcamRig.lift || 0) > 0.06;
 // He has sat down: from where the lens is, first out until all of it is in the picture, and round behind it meanwhile, one move with a soft start and a soft end. By the springs it took
 // 2 to 3 s, the vehicle rolled by then and was cut off
 const fcamRigEase = u => { u = Math.max(0, Math.min(1, u)); return u * u * (3 - 2 * u); };
@@ -179,12 +184,14 @@ function fcamRigGoal(g, dt) {
   // the player's own zoom, as a share of the length it would have; it stays for this ride
   if (R.wrote !== null && since < 400 && Math.abs(g.dist - R.wrote) > 1e-4) R.zoom = Math.max(FCAM_ZOOM[0], Math.min(FCAM_ZOOM[1], g.dist / R.base));
   const q = fcamRigPlace((R.hi[0] - R.lo[0]) / 2, (R.hi[1] - R.lo[1]) / 2, (R.hi[2] - R.lo[2]) / 2, R.off, fcamView.fov || camera.fov, camera.aspect, fcamRigWant);
+  // (up over a wall it sees more of its top: as far off as that takes)
+  if (R.lift > 0.02) { const th = Math.tan((fcamView.fov || camera.fov) * Math.PI / 360) * FCAM_RIG.room; q.dist = Math.min(FCAM_RIG.most, Math.max(q.dist, fcamRigDist((R.hi[0] - R.lo[0]) / 2, (R.hi[1] - R.lo[1]) / 2, (R.hi[2] - R.lo[2]) / 2, R.pitch + R.lift, FCAM_RIG.off, th, th * camera.aspect))); }
   if (!R.begun) { R.begun = true; if (!mine) fcamRigSetOff(g, behind); }
   if (R.go && mine) { R.go = null; R.base = g.dist; }
   if (R.go) { fcamRigGoing(g, behind, q, dt); return; }
   const k = fcamDamp(FCAM_RIG.pull, dt);
   R.base += (q.dist - R.base) * k; R.pitch += (q.pitch - R.pitch) * k;
-  if (!mine) fcamRigLift(g.yaw, R.base * R.zoom, dt); R.lift = (R.lift || 0) + ((R.liftTo || 0) - (R.lift || 0)) * fcamDamp(1.8, dt);
+  if (!mine) fcamRigLift(g.yaw, R.base * R.zoom, dt); R.lift = (R.lift || 0) + ((R.liftTo || 0) - (R.lift || 0)) * fcamDamp((R.liftTo || 0) > (R.lift || 0) ? 3 : 1.2, dt);
   if (!mine) g.pitch += (R.pitch + R.lift - g.pitch) * fcamDamp(3, dt);
   g.dist = R.wrote = R.base * R.zoom;
 }

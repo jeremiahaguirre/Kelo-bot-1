@@ -473,7 +473,7 @@ function* articLeadInJob(v, A, from, route, minErr) {
 // (BUG-471). route: the route planner's way, no further than ARTIC_BAND from it; goal { x, z, h }: h left out, any heading will do. goal.on: units it drives straight on
 // from there, the trailer still coming round behind it (a run-in): a way that goes there too is taken first. [] if none
 const LL_EASY = 0.5;   // units
-const ARTIC_GATE = 10, ARTIC_BEND = [1], ARTIC_BAND = 110, ARTIC_CELL = 1.5, ARTIC_PIECE = 4, ARTIC_LOOKS = 120000, ARTIC_EAGER = 1.8, ARTIC_BACK = 60, ARTIC_GRIDS = [[1.5, 32, 1], [1.5, 24, 2], [1, 48, 3]], LL_WAY_LOOKS = 40000, LL_ON_LOOKS = 20000, LL_RAIL = 2.6;   // (LL_RAIL: from the track's middle to a train's side)
+const ARTIC_GATE = 10, ARTIC_BEND = [1], ARTIC_BAND = 110, ARTIC_CELL = 1.5, ARTIC_PIECE = 4, ARTIC_LOOKS = 120000, ARTIC_EAGER = 1.8, ARTIC_BACK = 60, ARTIC_GRIDS = [[1.5, 32, 1], [1.5, 24, 2], [1, 48, 3]], LL_WAY_LOOKS = 40000, LL_ON_LOOKS = 20000, LL_NIGH_LOOKS = 4000, LL_BESIDE = 10, LL_RAIL = 2.6;   // (LL_RAIL: from the track's middle to a train's side)
 function articRoom(v, from, route, round = LL_ROUND, high = 0) {
       if (!high && typeof vsHigh === 'function') high = vsHigh(v);   // (worked out once, not at each look)
       const own = o => o.parkedMachine && (o.parkedMachine === v.id || o.parkedMachine === v.load), B = new Map(), got = new Map(), wide = round + 0.6, S = 8, seen = typeof vsReady === 'function' && vsReady();
@@ -574,7 +574,7 @@ function* articWayJob(v, A, from, goal, route, room = articRoom(v, from, route),
         return { bx, bz, fold, cost, d, least };
       };
       const past = []; for (let s = 1; posed && s <= (goal.on || 0); s++) past.push({ x: goal.x + Math.sin(goal.h) * s, z: goal.z + Math.cos(goal.h) * s, h: goal.h });
-      let into = null;   // (a way into the pose, but not on from it, or on only by a hair, which the rig as it steers does not keep: taken where there is no better one)
+      let last = null, into = null;   // (last: beside it. into: a way into the pose, but not on from it, or on only by a hair, which the rig as it steers does not keep: taken where there is no better one)
       const done = (q, tail, looks) => {
         const dense = tail.slice(); for (let a = q; a; a = a.up) dense.unshift(...a.pts);
         const pts = dense.filter((p, i) => i % 8 === 7 || i === dense.length - 1).map(p => ({ ...p }));
@@ -582,10 +582,13 @@ function* articWayJob(v, A, from, goal, route, room = articRoom(v, from, route),
         if (typeof maintNote === 'function') maintNote('artic-way', { to: [+goal.x.toFixed(1), +goal.z.toFixed(1)], len: dense.length, looks, ms: Math.round(performance.now() - t0) });
         return pts;
       };
+      // (`last`: driven right up to, js/vehicles.js articFollowPts; else it turns off 8 u before it)
+      const beside = (N, looks) => { const w = done(N.q, [], looks); w[w.length - 1].last = true; return Object.assign(w, { beside: N.left }); };
       // (as good as the same place, facing and fold: roughly first, which finds most ways in a tenth of the steps, then finely. Finely alone, 0.3 u
       // beside made 3,000 steps into 118,000, and a way home there was not found)
       for (const [wide, heads, folds] of ARTIC_GRIDS) {
         start.old = false;
+        let nigh = null;
         const seen = new Map(), Q = heap(), key = q => `${Math.round(q.x / cell / wide)},${Math.round(q.z / cell / wide)},${Math.round(DUBINS_MOD(q.h) / (2 * Math.PI) * heads) % heads},${Math.round(q.fold * folds)}`;
         Q.put(0, start);
         for (let n = 0; Q.n && n < looks; n++) {
@@ -594,6 +597,9 @@ function* articWayJob(v, A, from, goal, route, room = articRoom(v, from, route),
           if (q.old) continue;
           const left = Math.hypot(goal.x - q.x, goal.z - q.z);
           if (!posed && left < (goal.near || 0)) return done(q, [], n);
+          // (nearest it can stand to a place that it can't stand on itself: goal.beside, how far off will do; goal.taken: something stands there, known before)
+          if (goal.beside && left < goal.beside && q.up && (!nigh || left < nigh.left - 0.5)) nigh = { q, left, n };
+          if (nigh && goal.taken && n > nigh.n + LL_NIGH_LOOKS) return beside(nigh, n);
           // (any heading will do there: round toward it and straight on)
           if (!posed && left < 90 && (n % 4 === 0 || left < 12)) {
             const pts = []; let { x, z, h } = q, L;
@@ -622,8 +628,11 @@ function* articWayJob(v, A, from, goal, route, room = articRoom(v, from, route),
             seen.set(id, p); Q.put(p.g + ARTIC_EAGER * D[i], p);
           }
         }
+        if (nigh && goal.taken) return beside(nigh, 0);
+        last = nigh || last;
       }
       if (into) return Object.assign(done(into.q, into.pts, into.n), { hair: into.good });
+      if (last) return beside(last, last.n);
       if (typeof maintNote === 'function') maintNote('artic-way-none', { to: [+goal.x.toFixed(1), +goal.z.toFixed(1)], ms: Math.round(performance.now() - t0) });
       // (from = the ground round that place is joined to the goal's; past what was looked over: nobody knows, so yes)
       const joined = p => { for (let a = -9; a <= 9; a += C) for (let b = -9; b <= 9; b += C) { const i = at(p.x + a, p.z + b); if (i < 0 || D[i] < Infinity) return true; } return false; };
@@ -790,7 +799,11 @@ async function articWholeWay(v, A, to, rotY, whole = false, on = 0) {
       // (the planner gets only part of the way there: the rig's own search has the last word, and the way back out below)
       if (!route || !route.length) return null;
       if (!ok) route = [goal];
-      const room0 = () => articRoom(v, from, route), room = room0(), lead = !ok ? [] : await articLeadInSlow(v, A, from, route, v.llExt > 0 ? 0 : undefined);
+      const room0 = () => articRoom(v, from, route), room = room0();
+      // (sent to a place a wall's breadth from the Workshop no way of its could end there: a minute's search, and again from every few units further back, the rig
+      // standing at home all the while. As near to it as it can stand then: there, as for every other machine, js/vehicles.js vehicleDestination, BUG-751)
+      if (!posed) { goal.beside = LL_BESIDE; goal.taken = !room(goal.x, goal.z); }
+      const lead = !ok ? [] : await articLeadInSlow(v, A, from, route, v.llExt > 0 ? 0 : undefined);
       if (ok && !whole && !(lead.tight) && await articInSlices(articGoesJob(v, A, from, lead.length ? lead.rest : route, lead, room))) return null;
       const way = await articWayLooked(() => articWayJob(v, A, from, goal, route, room0()));
       if (way.length) return way;

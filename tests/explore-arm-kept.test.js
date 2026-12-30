@@ -10,12 +10,12 @@ function make(n = 4000) {
   const clock = { t: 1000, walked: 0 };
   const ctx = vm.createContext({ THREE, Math, Set, WeakMap, Infinity, scene, keloGroup: kelo, terrainGroundMesh: null, performance: { now: () => (clock.t += clock.step || 0) }, perfBallOf: o => { if (!o.geometry.boundingSphere) o.geometry.computeBoundingSphere(); return o.geometry.boundingSphere; } });
   vm.runInContext(code + '\nthis.look = exploreArmMeshes; this.kept = () => exploreArmKept;', ctx);
-  return { scene, town, kelo, geo, mat, clock, ctx, all: T => { const out = []; town.traverse(o => { if (o.isMesh) { const s = new THREE.Sphere().copy(geo.boundingSphere).applyMatrix4(o.matrixWorld); if (s.center.distanceTo(T) <= s.radius + 8) out.push(o); } }); return out; } };
+  return { scene, town, kelo, geo, mat, clock, ctx, all: (T, more = 2) => { const out = []; town.traverse(o => { if (o.isMesh) { const s = new THREE.Sphere().copy(geo.boundingSphere).applyMatrix4(o.matrixWorld); if (s.center.distanceTo(T) <= s.radius + 6 + more) out.push(o); } }); return out; } };
 }
 const T = new THREE.Vector3(200, 0, 100), ids = l => Array.from(l, o => o.id).sort((a, b) => a - b);
 describe('What is solid near him in a big world', () => {
   it('is the same as a walk of the whole world finds, also for what moved since', () => {
-    const c = make(); assert.deepEqual(ids(c.ctx.look(T, 6)), ids(c.all(T))); assert.ok(c.ctx.kept());
+    const c = make(); assert.deepEqual(ids(c.ctx.look(T, 6)), ids(c.all(T, 3.2))); assert.ok(c.ctx.kept());   // (the first look, before it is known as a big one: as at home, a step further)
     // (driven up from 60 u off: in the very next look)
     const far = c.town.children.find(o => { const d = o.position.distanceTo(T); return d > 55 && d < 65; }); far.position.copy(T); c.scene.updateMatrixWorld(true); c.clock.t += 600;
     const now = c.ctx.look(T, 6); assert.ok(Array.from(now).includes(far)); assert.deepEqual(ids(now), ids(c.all(T)));
@@ -37,7 +37,18 @@ describe('What is solid near him in a big world', () => {
     assert.equal(c.ctx.kept().items.length, 4000);
   });
   it('a small world is walked as before, and a world that is gone is let go of', () => {
-    const s = make(200); assert.deepEqual(ids(s.ctx.look(T, 6)), ids(s.all(T))); assert.equal(s.ctx.kept(), null);
+    const s = make(200); assert.deepEqual(ids(s.ctx.look(T, 6)), ids(s.all(T, 3.2))); assert.equal(s.ctx.kept(), null);
     const c = make(); c.ctx.look(T, 6); c.scene.remove(c.town); c.clock.t += 600; assert.equal(c.ctx.look(T, 6).length, 0); assert.equal(c.ctx.kept(), null);
+  });
+  it('a group of many things is walked by its parts: what is near him, what drove up and what was put there are found, what is far is left alone', () => {
+    const c = make(1000), parts = []; c.geo.computeBoundingSphere(); c.scene.remove(c.town); const farm = new THREE.Group(); c.scene.add(farm);
+    for (const m of [...c.town.children]) { const k = Math.floor(m.position.x / 50); (parts[k] = parts[k] || new THREE.Group()).add(m); } farm.add(...parts); c.scene.updateMatrixWorld(true);
+    const all = () => { const o = []; farm.traverse(m => { if (m.isMesh && new THREE.Sphere().copy(c.geo.boundingSphere).applyMatrix4(m.matrixWorld).intersectsSphere(new THREE.Sphere(P, 9.2))) o.push(m); }); return o; }, P = new THREE.Vector3(100, 0, 20);
+    assert.ok(all().length > 5); assert.deepEqual(ids(c.ctx.look(P, 6)), ids(all())); assert.equal(c.ctx.kept(), null);
+    // (one of its groups drives up to him, a second apart)
+    const car = parts[9], x = P.x - 470; for (let i = 1; i <= 47; i++) { car.position.x = x * i / 47; c.scene.updateMatrixWorld(true); c.clock.t += 1100; c.ctx.look(P, 6); }
+    assert.deepEqual(ids(c.ctx.look(P, 6)), ids(all())); assert.ok(all().some(m => m.parent === car));
+    const box = new THREE.Mesh(c.geo, c.mat); box.position.copy(P); farm.add(box); c.scene.updateMatrixWorld(true); c.clock.t += 1100; assert.ok(Array.from(c.ctx.look(P, 6)).includes(box));
+    farm.remove(box); c.clock.t += 1100; assert.ok(!Array.from(c.ctx.look(P, 6)).includes(box));
   });
 });

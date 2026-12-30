@@ -179,6 +179,8 @@ const FCAM_ORBIT_MS = 3000;
 const FCAM_ZOOM = [0.6, 2.4];               // the player's zoom, as a share of the usual distance
 const FCAM_BLOCK_S = 0.3, FCAM_CLEAR_S = 1.4, FCAM_LOST_S = 1.5, FCAM_OUTSIDE_S = 4, FCAM_SHUT_S = 1.6;
 const FCAM_IN_SPEED = 5, FCAM_OUT_SPEED = 1.8;   // units a second, drawing in and letting out (faster out of a very close view)
+const FCAM_RIDE_CLEAR_S = 0.5, FCAM_RIDE_OUT = 4;   // (at the wheel: all of the vehicle belongs in the picture again as soon as there is room)
+const FCAM_RISE_S = 1.2;                    // (...and as long as this it may be on its way up over what is behind the vehicle)
 const FCAM_CORNER_S = 0.35;                 // so long before a house of LA comes between them it follows him round
 const FCAM_MIN = 1.2;                       // never drawn in closer than this
 const FCAM_LENS_SPEED = 5;                  // the lens catches up with where it belongs at this much a second...
@@ -224,6 +226,7 @@ function fcamLensInRoom(x0, x1, z0, z1, top, was) {
 // Solid for the lens: drawn and not see-through, or see-through only because it is faded here
 function fcamSolid(o) { return fcamFades.has(o) || exploreArmShownSolid(o); }
 function fcamIsOwn(o) {
+  if (typeof fcamRig !== 'undefined' && fcamRig.root && fcamRigOwns(o)) return true;
   if (!fcamOwn) return false;
   for (let p = o; p; p = p.parent) if (p === fcamOwn) return true;
   return false;
@@ -271,9 +274,9 @@ class FcamThing {
 const fcamLooks = { n: 0 };
 // This frame's meshes: { o, solid, box (world), inv (world to its own) }
 let fcamNear = [];
-// The same list as in the frame before (it is made anew twice a second): what stood still is asked for its place every third frame, a third of them each frame; what has
+// The same list as in the frame before (it is made anew twice a second): what stood still is asked for its place every sixth frame, a sixth of them each frame, what is not about him and the lens half as often; what has
 // moved in the last second every frame. Nothing moved: the same meshes again, and what was picked out of them is still good (fcamFeel, fcamCarsNear)
-const FCAM_LOOK_THIRD = 3, FCAM_LOOK_MOVED = 60, fcamLast = { list: null, things: [], near: null };
+const FCAM_LOOK_PART = 6, FCAM_LOOK_MOVED = 60, fcamLast = { list: null, things: [], near: null };
 function fcamLook(list, near) {
   fcamLooks.n++;
   const L = fcamLast, n = fcamLooks.n;
@@ -281,21 +284,21 @@ function fcamLook(list, near) {
   if (L.list === list && L.things.length === list.length && L.near === fcamNear) {
     let moved = false;
     for (let i = 0; i < list.length; i++) {
-      const c = L.things[i]; if (c && (i + n) % FCAM_LOOK_THIRD && !(n - c.movedAt < FCAM_LOOK_MOVED)) continue;
-      const d = fcamThing(list[i]); if (d !== c) { L.things[i] = d; if (d) d.movedAt = n; moved = true; }
+      const c = L.things[i]; if (c && (i + n) % (c.by === fcamStretch.n ? FCAM_LOOK_PART : FCAM_LOOK_PART * 2) && !(n - c.movedAt < FCAM_LOOK_MOVED)) continue;
+      const d = fcamThing(list[i], c); if (d !== c) { L.things[i] = d; if (d) d.movedAt = n; moved = true; }
     }
     if (moved) L.near = fcamNear = L.things.filter(Boolean);
     return;
   }
-  L.list = list; L.things = list.map(fcamThing); L.near = fcamNear = L.things.filter(Boolean);
+  L.list = list; L.things = list.map(o => fcamThing(o)); L.near = fcamNear = L.things.filter(Boolean);
 }
 // What is known of one mesh, worked out again only when it has moved; null: it has no shape
-function fcamThing(o) {
-    let c = fcamMeshes.get(o);
+function fcamThing(o, c = fcamMeshes.get(o)) {
     const e = o.matrixWorld.elements, many = o.isInstancedMesh || o.isBatchedMesh;
     // (many of one shape: also as long as none of them was put elsewhere or taken out)
     let same = Boolean(c) && c.g === o.geometry && (!many || (o.isInstancedMesh && o.boundingBox && c.at === o.instanceMatrix.version && c.count === o.count && c.top === o.boundingBox.max.x + o.boundingBox.max.y + o.boundingBox.max.z - o.boundingBox.min.x - o.boundingBox.min.y - o.boundingBox.min.z));
-    for (let i = 0; same && i < 16; i++) same = c.m[i] === e[i];
+    // (where its middle is and three of its axes: whatever moves, turns or grows changes one of them)
+    if (same) { const m = c.m; same = m[12] === e[12] && m[13] === e[13] && m[14] === e[14] && m[0] === e[0] && m[5] === e[5] && m[10] === e[10] && m[8] === e[8] && m[4] === e[4]; }
     if (!same) {
       if (!many && !o.geometry.boundingBox) o.geometry.computeBoundingBox();
       if (many && !o.boundingBox && o.computeBoundingBox) o.computeBoundingBox();
@@ -361,12 +364,26 @@ function fcamFeel(o) {
   const F = FCAM_FEEL, R = F.far + F.off;
   if (F.of === fcamNear && Math.abs(o.x - F.x) <= F.off && Math.abs(o.y - F.y) <= F.off && Math.abs(o.z - F.z) <= F.off) return F.list;
   F.of = fcamNear; F.x = o.x; F.y = o.y; F.z = o.z;
-  return F.list = fcamNear.filter(c => { const b = c.box; return b[0] <= o.x + R && b[3] >= o.x - R && b[1] <= o.y + R && b[4] >= o.y - R && b[2] <= o.z + R && b[5] >= o.z - R; });
+  const W = fcamStretch, from = W.of === fcamNear && Math.hypot(o.x - W.x, o.y - W.y, o.z - W.z) + R * 1.75 <= W.r ? W.list : fcamNear;   // (all of it within what is about him and the lens)
+  return F.list = from.filter(c => { const b = c.box; return b[0] <= o.x + R && b[3] >= o.x - R && b[1] <= o.y + R && b[4] >= o.y - R && b[2] <= o.z + R && b[5] >= o.z - R; });
+}
+// The long ones run between him and the lens, or not far beside: they ask only what comes near that stretch, picked out once for as long as both stay within a unit of it
+const fcamStretch = { n: 0, of: null, x: 0, y: 0, z: 0, r: 0, list: [] };
+function fcamStretchTo(S, P, dist) {
+  const F = fcamStretch, x = (S.x + P.x) / 2, y = (S.y + P.y) / 2, z = (S.z + P.z) / 2, r = Math.max(dist, Math.hypot(S.x - P.x, S.y - P.y, S.z - P.z)) / 2 + 2.6;
+  if (F.of === fcamNear && r <= F.r && r > F.r - 3 && Math.hypot(x - F.x, y - F.y, z - F.z) <= F.r - r) return;
+  const R = F.r = r + 1.5; F.of = fcamNear; F.x = x; F.y = y; F.z = z;
+  F.n++; F.list = fcamNear.filter(c => { const b = c.box, u = Math.max(b[0] - x, x - b[3], 0), v = Math.max(b[1] - y, y - b[4], 0), w = Math.max(b[2] - z, z - b[5], 0); if (!(u * u + v * v + w * w <= R * R)) return false; c.by = F.n; return true; });
+}
+function fcamAlong(o, d, far) {
+  const F = fcamStretch; if (F.of !== fcamNear) return fcamNear;
+  const x = o.x - F.x, y = o.y - F.y, z = o.z - F.z, R = F.r * F.r; if (x * x + y * y + z * z > R) return fcamNear;
+  const u = x + d.x * far, v = y + d.y * far, w = z + d.z * far; return u * u + v * v + w * w > R ? fcamNear : F.list;
 }
 // The distance along d (a unit direction) from o to the first solid thing between near and far (any: hidden ones too)
 function fcamCast(o, d, near, far, any) {
   let best = fcamBoxes.length ? fcamBoxCast(o, d, near, far) : Infinity;
-  for (const c of far <= FCAM_FEEL.far ? fcamFeel(o) : fcamNear) {
+  for (const c of far <= FCAM_FEEL.far ? fcamFeel(o) : fcamAlong(o, d, far)) {
     if (!fcamMeets(c.box, 0, o.x, o.y, o.z, d.x, d.y, d.z, near, far < best ? far : best)) continue;
     if (!any && (!c.solid || fcamOpened.has(c.o))) continue;
     const h = fcamMeshHit(c, o, d, near, Math.min(far, best));
@@ -418,11 +435,11 @@ function fcamBoxCast(o, d, near, far) {
   }
   return best;
 }
-const fcamGathered = { all: null, own: null };   // (what the list was made of)
+const fcamGathered = { all: null, own: null, ver: 0 };   // (what the list was made of)
 function fcamGather(T, reach) {
-  fcamOwn = fcamRide() && typeof vehicleMeshes !== 'undefined' ? vehicleMeshes[fcamRide()] || null : null;
-  const all = exploreArmMeshes(T, reach);
-  if (fcamGathered.all !== all || fcamGathered.own !== fcamOwn || !fcamOwn) { fcamGathered.all = all; fcamGathered.own = fcamOwn; fcamList = fcamOwn ? all.filter(o => !fcamIsOwn(o)) : all; }
+  fcamOwn = fcamRide() && typeof vehicleMeshes !== 'undefined' ? vehicleMeshes[fcamRide()] || null : typeof fcamRig !== 'undefined' ? fcamRig.root : null;
+  const all = exploreArmMeshes(T, reach), ver = typeof fcamRig !== 'undefined' ? fcamRig.ver : 0;
+  if (fcamGathered.all !== all || fcamGathered.own !== fcamOwn || fcamGathered.ver !== ver || !fcamOwn) { fcamGathered.all = all; fcamGathered.own = fcamOwn; fcamGathered.ver = ver; fcamList = fcamOwn ? all.filter(o => !fcamIsOwn(o)) : all; }
   fcamBoxes = [];
   const L = fcamView.on ? fcamView.p : null;
   if (typeof laInLaArea === 'function' && laInLaArea(T.x, T.z) && typeof laCamBuildingBoxes === 'function') {
@@ -476,8 +493,10 @@ function fcamLeaveStep(V, S, dt) {
   if (V.laRoom) { V.laRoom = null; V.leave = { x: S.x, z: S.z, t: 0 }; }
   // (home's rooms, in by the door as well as out: turned towards its place behind him it went into the front wall beside the door, close up to his
   // head, or up under the ceiling, BUG-687)
-  const home = V.rideT > 0 ? null : fcamTownRoom(S);
-  if (V.homeRoom !== undefined && home !== V.homeRoom && (!(home && V.homeRoom) || fcamCoolDoor(home, V.homeRoom)) && V.still < 0.4) V.leave = { x: S.x, z: S.z, t: 0, home: true, step: t[t.length - 1], out: home ? null : V.homeRoom };
+  // (at the wheel nothing of this: setting off on the forklift inside counted as having left the room, and the lens hung 2.8 u behind him for eight seconds)
+  if (V.rideT > 0) { V.homeRoom = undefined; if (V.leave && V.leave.home) V.leave = null; if (!V.leave) return null; }
+  const home = V.rideT > 0 ? undefined : fcamTownRoom(S);
+  if (V.homeRoom !== undefined && home !== undefined && home !== V.homeRoom && (!(home && V.homeRoom) || fcamCoolDoor(home, V.homeRoom)) && V.still < 0.4) V.leave = { x: S.x, z: S.z, t: 0, home: true, step: t[t.length - 1], out: home ? null : V.homeRoom };
   V.homeRoom = home;
   const L = V.leave; if (!L) return null;
   // (he has come out and stands, or goes on: seen through the door from FCAM_LEAVE_WAIT off the lens keeps that far behind him, and only once he has stood a while does it come
@@ -551,7 +570,7 @@ function fcamLensStep(V, S, yaw, pitch, dist, dt, cast, floorAt) {
   // Can it get to where it belongs, at the full distance?
   const full = at(dist), free = fcamClear(cast, P, full) && exploreArmLensClear(cast, full.x, full.y, full.z);
   if (free) { V.clearT += dt; V.blockT = 0; } else { V.blockT += dt; V.clearT = 0; }
-  if (!V.short && V.blockT > FCAM_BLOCK_S) { V.short = true; V.reach = Math.min(dist, Math.hypot(P.x - S.x, P.y - S.y, P.z - S.z)); }
+  if (!V.short && V.blockT > (V.rideT > 0 && fcamRigRises() ? FCAM_RISE_S : FCAM_BLOCK_S)) { V.short = true; V.reach = Math.min(dist, Math.hypot(P.x - S.x, P.y - S.y, P.z - S.z)); }
   if (V.short) {
     // The furthest spot on its line that has room and that it can get to from where it is (something thin in
     // between only fades), else in front of what is right behind him: drawn in at a limited speed, let out only
@@ -571,8 +590,8 @@ function fcamLensStep(V, S, yaw, pitch, dist, dt, cast, floorAt) {
     V.pumps = Math.max(0, (V.pumps || 0) - (V.still > 0.4 ? 0 : dt));
     V.outFor = V.letOut ? 0 : Math.min(9, (V.outFor === undefined ? 9 : V.outFor) + dt);   // (s since it was last let out)
     if (room < V.reach - 0.05) { if (!V.drawing && V.outFor < 5) V.pumps = Math.min(5, V.pumps + 1); V.drawing = true; V.letOut = false; } else V.drawing = false;
-    if (room < V.reach - 0.05) { V.reach = Math.max(room, V.reach - FCAM_IN_SPEED * dt); V.hold = (near ? 0.15 : V.reach < dist * 0.5 ? FCAM_CLEAR_S * 0.4 : FCAM_CLEAR_S) * 2 ** Math.ceil(V.pumps); }
-    else { V.hold = Math.max(0, Math.min(V.hold || 0, near ? 0.15 : 99) - dt); const to = near ? Math.max(more, Math.min(room, FCAM_NEED)) : more; if (!V.hold && to > V.reach + (near ? 0.05 : 0.4)) V.letOut = true; if (V.letOut) { V.reach = Math.min(Math.max(V.reach, to), V.reach + Math.max(FCAM_OUT_SPEED, (dist * 0.7 - V.reach) * 2, near ? (FCAM_NEED - V.reach) * 5 : 0) * dt); if (V.reach >= to - 0.01) V.letOut = false; } }
+    if (room < V.reach - 0.05) { V.reach = Math.max(room, V.reach - FCAM_IN_SPEED * dt); V.hold = (near ? 0.15 : V.rideT > 0 ? FCAM_RIDE_CLEAR_S : V.reach < dist * 0.5 ? FCAM_CLEAR_S * 0.4 : FCAM_CLEAR_S) * 2 ** (V.rideT > 0 ? 0 : Math.ceil(V.pumps)); }
+    else { V.hold = Math.max(0, Math.min(V.hold || 0, near ? 0.15 : V.rideT > 0 ? FCAM_RIDE_CLEAR_S : 99) - dt); const to = near ? Math.max(more, Math.min(room, FCAM_NEED)) : more; if (!V.hold && to > V.reach + (near ? 0.05 : 0.4)) V.letOut = true; if (V.letOut) { V.reach = Math.min(Math.max(V.reach, to), V.reach + Math.max(V.rideT > 0 ? Math.max(FCAM_RIDE_OUT, (dist - V.reach) * 1.5) : FCAM_OUT_SPEED, (dist * 0.7 - V.reach) * 2, near ? (FCAM_NEED - V.reach) * 5 : 0) * dt); if (V.reach >= to - 0.01) V.letOut = false; } }
     if (V.reach >= dist - 0.02 && V.clearT > FCAM_CLEAR_S) V.short = false;
   } else V.reach = dist;
   let G = at(Math.min(dist, V.reach));
@@ -724,14 +743,17 @@ function fcamRoomBox(key) {
 function fcamRoomKnown(key) { return fcamRooms[key] || (fcamRooms[key] = fcamRoomBox(key)); }   // (worked out once)
 function fcamInBox(b, p, slack) { return p.x > b.x0 - slack && p.x < b.x1 + slack && p.z > b.z0 - slack && p.z < b.z1 + slack && p.y > b.y0 - 1 && p.y < b.y1 + slack; }
 // (the farm's rooms: the farmhouse's js/farmhouse.js, hen house, pump house, machine shed, milk house, packing shed)
-// (in none of them: not asked again till he has gone a hand's breadth, a quarter of a second at the most)
-const fcamNoFarmRoom = { t: -1e9, x: 0, y: 0, z: 0 };
+// (in none of them: not asked again till he has gone as far as the nearest of their buildings is, or for a second)
+const FCAM_FARM_ROOMS = new Set(['farmhouse', 'coop', 'well', 'shed', 'milkhouse', 'packshed']), fcamNoRoom = () => ({ t: -1e9, x: 0, z: 0, far: 0 }), fcamNoFarmRoom = fcamNoRoom(), fcamNoTownRoom = fcamNoRoom();
+function fcamStillNone(N, p) { const now = performance.now(), x = p.x - N.x, z = p.z - N.z; return now - N.t < 1000 && now >= N.t && x * x + z * z < N.far * N.far; }
+function fcamNoneNear(N, p, far) { N.t = performance.now(); N.x = p.x; N.z = p.z; N.far = far; }
 function fcamFarmRoom(p) {
-  const N = fcamNoFarmRoom, now = performance.now(); if (now - N.t < 250 && now >= N.t && Math.abs(p.x - N.x) + Math.abs(p.y - N.y) + Math.abs(p.z - N.z) < 0.1) return null;
+  if (fcamStillNone(fcamNoFarmRoom, p)) return null;
+  if (typeof farmPlacesNow === 'function') { const L = farmPlacesNow(); if (L) { let far = Infinity; for (const b of L) if (FCAM_FARM_ROOMS.has(b.key)) far = Math.min(far, Math.max(Math.abs(p.x - b.x) - b.hw, Math.abs(p.z - b.z) - b.hd) + FARM_BY - 1); if (far > 0) { fcamNoneNear(fcamNoFarmRoom, p, far); return null; } } }
   const farm = (typeof farmHouseViewBox === 'function' ? farmHouseViewBox(p) : null) || (typeof farmCoopViewBox === 'function' ? farmCoopViewBox(p) : null) || (typeof farmPumpViewBox === 'function' ? farmPumpViewBox(p) : null);
   if (farm) return farm;
   const shed = typeof farmShedViewBox === 'function' ? farmShedViewBox(p) : null; if (shed) return shed; const dairy = typeof farmMilkViewBox === 'function' ? farmMilkViewBox(p) : null; if (dairy) return dairy; const packing = typeof farmPackViewBox === 'function' ? farmPackViewBox(p) : null; if (packing) return packing;
-  N.t = now; N.x = p.x; N.y = p.y; N.z = p.z; return null;
+  return null;
 }
 function fcamRoomAt(p) {
   const la = typeof laTrip !== 'undefined' && laTrip && laTrip.room && laTrip.room.viewBox;   // (LA's lobbies, lounge and penthouse: js/ladowntown.js laViewBox)
@@ -765,7 +787,13 @@ function fcamHouseAt(S, x, y, z) {
   return near;
 }
 // The room of the town or the farm whose box he is in (LA's have a way of their own). Without the farm's the lens stood in the milk house's wall for six seconds as he walked off to the hens
-function fcamTownRoom(p) { for (const k of FCAM_ROOMS) { const b = fcamRoomKnown(k); if (b && fcamInBox(b, p, 0)) return b; } return fcamFarmRoom(p); }
+function fcamTownRoom(p) {
+  if (!fcamStillNone(fcamNoTownRoom, p)) {
+    let far = Infinity; for (const k of FCAM_ROOMS) { const b = fcamRoomKnown(k); if (!b) continue; if (fcamInBox(b, p, 0)) return b; far = Math.min(far, Math.max(b.x0 - p.x, p.x - b.x1, b.z0 - p.z, p.z - b.z1)); }
+    if (far > 0) fcamNoneNear(fcamNoTownRoom, p, far);
+  }
+  return fcamFarmRoom(p);
+}
 // How far from S that way (a unit direction) to m short of the box's walls and ceiling
 function fcamBoxRoom(b, S, x, y, z, m) {
   let r = Infinity;
@@ -807,7 +835,7 @@ function fcamSwing(V, x, y, z, dt) {
 // (js/explore.js exploreArmAtRest). The picture stays as it is, what fades goes on fading; the frames between count for the next look
 const FCAM_REST_S = 0.25, FCAM_REST_EVERY = 3, fcamRestIs = new Float64Array(12);
 function fcamAtRest(V, T, dt) {
-  const A = fcamRestIs, c = exploreCam.cur, p = camera.position; let same = V.on && !fcamRide() && !fcamCab.on && !V.leave && !V.round && !(exploreCam.drag && exploreCam.drag.moved), i = 0;
+  const A = fcamRestIs, c = exploreCam.cur, p = camera.position; let same = V.on && !fcamRide() && !fcamRig.root && !fcamCab.on && !V.leave && !V.round && !(exploreCam.drag && exploreCam.drag.moved), i = 0;
   for (const v of [T.x, T.y, T.z, c.yaw, c.pitch, c.dist, camera.fov, V.p.x, V.p.y, V.p.z, V.side, V.inK]) { if (!(Math.abs(A[i] - v) < 1e-4)) { same = false; A[i] = v; } i++; }
   // (another view had the lens meanwhile)
   if (same && Math.hypot(p.x - V.p.x, p.y - V.p.y, p.z - V.p.z) > 1e-3) same = false;
@@ -817,12 +845,12 @@ function fcamAtRest(V, T, dt) {
 }
 // Called by exploreCameraUpdate (js/explore.js) once exploreCam.cur has been eased: places the camera
 function fcamFrame(dt) {
-  const V = fcamView, cur = exploreCam.cur, goal = exploreCam.goal, riding = Boolean(fcamRide());
+  const V = fcamView, cur = exploreCam.cur, goal = exploreCam.goal, riding = Boolean(fcamRide() || fcamRig.root);
   const T = cur.target;
   if (fcamAtRest(V, T, dt)) return;
   if (V.restDt) { dt += V.restDt; V.restDt = 0; }
   dt = Math.min(dt, 0.1);
-  fcamGather(T, Math.max(7, cur.dist + 2));
+  fcamGather(T, Math.max(7, cur.dist + 2)); fcamStretchTo(T, V.on ? V.p : camera.position, cur.dist);
   const cast = fcamCast;
   // what it looks at: his chest, and over his shoulder when on foot (less when the lens is close or a wall is there)
   const rx = Math.cos(cur.yaw), rz = -Math.sin(cur.yaw);
@@ -848,8 +876,8 @@ function fcamFrame(dt) {
     V.dir = null;
   }
   // (beside a machine that stands still, he climbing in or out, no faster than on foot: at the ride's own speed it leapt 1.4 u in a frame)
-  V.rideT = state.riding ? (V.rideT || 0) + dt : 0;
-  V.quick = exploreCam.drag && exploreCam.drag.moved ? 5 : 1 + 2 * Math.max(0, Math.min(1, (V.rideT - 2) / 3));
+  V.rideT = state.riding || fcamRig.root ? (V.rideT || 0) + dt : 0;
+  V.quick = exploreCam.drag && exploreCam.drag.moved ? 5 : fcamRig.go ? 6 : Math.max(1 + 2 * Math.max(0, Math.min(1, (V.rideT - 2) / 3)), fcamRig.root ? Math.min(3.5, Math.max(2, fcamRig.base / 8)) : 0);
   // (driving he leaves a trail too, for the lens to come round a corner by; on foot fcamBehind keeps it)
   if (riding) {
     const t = V.trail, last = t[t.length - 1], gone = last ? Math.hypot(T.x - last.x, T.z - last.z) : 9;
@@ -870,10 +898,10 @@ function fcamFrame(dt) {
     V.wall = Number.isFinite(V.wall) ? Math.min(cur.dist, V.wall) : cur.dist;
     V.wall = to < V.wall ? Math.max(to, V.wall - FCAM_IN_SPEED * dt) : Math.min(to, V.wall + Math.max(FCAM_OUT_SPEED, (to - V.wall) * 4) * dt);
     V.wallAt = room; V.walled = room < cur.dist; V.wallHold = 0; V.wallOut = false; V.wallT = 0;
-  } else if (V.box) { V.wall = cur.dist; V.wallAt = Infinity; V.walled = false; }
+  } else if (V.box || riding) { V.wall = cur.dist; V.wallAt = Infinity; V.walled = V.wallOut = false; V.wallHold = V.wallT = 0; }   // (at the wheel what is behind it decides, fcamLensStep; the length his room had left him on foot was let out by walking pace: eight seconds close up behind the forklift)
   else {
     V.wallT = (V.wallT || 0) - dt;
-    if (V.wallT <= 0) { V.wallT = 0.15; V.wallAt = V.inside && !riding ? Math.max(FCAM_MIN, fcamWallAt(cast, fcamPivot, cur.yaw, cur.pitch, cur.dist)) : riding ? Infinity : Math.max(FCAM_MIN, fcamHouseAt(fcamPivot, Math.sin(cur.yaw) * Math.cos(cur.pitch), Math.sin(cur.pitch), Math.cos(cur.yaw) * Math.cos(cur.pitch)) - EXPLORE_ARM_KEEP); }
+    if (V.wallT <= 0) { V.wallT = 0.15; V.wallAt = V.inside ? Math.max(FCAM_MIN, fcamWallAt(cast, fcamPivot, cur.yaw, cur.pitch, cur.dist)) : Math.max(FCAM_MIN, fcamHouseAt(fcamPivot, Math.sin(cur.yaw) * Math.cos(cur.pitch), Math.sin(cur.pitch), Math.cos(cur.yaw) * Math.cos(cur.pitch)) - EXPLORE_ARM_KEEP); }
     if (V.wallAt < cur.dist) V.walled = true;
     if (!V.walled || !(V.wall < cur.dist)) { V.wall = cur.dist; V.walled = V.wallAt < cur.dist; }   // (no wall: the asked distance itself)
     // (let out only once there has been clearly more room for a while)
@@ -1165,6 +1193,13 @@ function fcamCabLook() {
   }
   if (C.at >= C.todo.length) C.todo = null;
 }
+// He is all but in his seat: the vehicle rolls the moment he is, and the lens needs that long to be far enough off to see all of it
+const FCAM_SIT = { s: 1.1, share: 0.35 };
+function fcamSitsDown(C, ride) {
+  if (C.dir !== 'in' || !ride || typeof keloClip === 'undefined') return false;
+  const q = keloClip.cur; if (!q || !q.A || q.A.name !== 'drive' || !q.clip) return false; if (q.phase === 'loop') return true; if (q.phase !== 'in') return false;
+  const all = q.clip.d / Math.max(0.05, q.sp); return q.t > 0.2 && all - q.t / Math.max(0.05, q.sp) < Math.min(FCAM_SIT.s, all * FCAM_SIT.share);
+}
 // Each frame before the goal is set: is it his climb, and where does the lens belong? True while this rule has the view
 function fcamCabStep(dt) {
   const C = fcamCab, V = fcamView, c = typeof vehClimb !== 'undefined' ? vehClimb : null, k = keloGroup.position, ride = state.riding;
@@ -1175,8 +1210,9 @@ function fcamCabStep(dt) {
   // (or rolls the last half metre into its own bay: he gets out as soon as it stands, and the lens was still up behind it then)
   if (!C.on && !c && ride && (C.stillT > 0.25 || go < FCAM_CAB.roll * dt && fcamCabHome(of(ride), k) && C.homeD < 0.5) && !(C.id === ride && Math.hypot(k.x - C.sx, k.z - C.sz) < 0.5)) { const v = of(ride); if (v && vehicleMeshes[ride]) { C.sx = k.x; C.sz = k.z; fcamCabAsk({ id: ride }, k, boardingSpot({ ...v, x: k.x, z: k.z, rotY: (state.botRotY || 0) - Math.PI / 2 }), 'out'); } }
   // (stood in its own bay, the drive over: he gets out next, so it goes there now, and he is seen in his seat)
-  if (!C.on && !c && ride && C.stillT > 0.3 && C.id === ride && C.dir === 'out' && !(typeof vehDriveRunning !== 'undefined' && vehDriveRunning) && fcamCabHome(of(ride), k)) { C.on = true; C.climb = null; C.spot = null; C.v = 0; C.t = 0; C.since = 0; }
-  if (c && !(C.on && C.climb === c)) {
+  if (C.satIn && (C.satIn !== ride || Math.hypot(k.x - C.satX, k.z - C.satZ) > 1)) C.satIn = null;   // (he has only just got in, and has not driven yet)
+  if (!C.on && !c && ride && !C.satIn && C.stillT > 0.3 && C.id === ride && C.dir === 'out' && !(typeof vehDriveRunning !== 'undefined' && vehDriveRunning) && fcamCabHome(of(ride), k)) { C.on = true; C.climb = null; C.spot = null; C.v = 0; C.t = 0; C.since = 0; }
+  if (c && !(C.on && C.climb === c) && C.satBy !== c) {
     const v = of(c.id), out = c.dir === 'out'; if (!v) return false;
     // (known already, unless he gets out at another place than was thought; asked before it is looked for anew: that writes the way he goes, and the place he had got in
     // by was taken for the one to get out by, on the far side of the helicopter)
@@ -1185,11 +1221,11 @@ function fcamCabStep(dt) {
     C.x = out ? c.to.x : c.from.x; C.z = out ? c.to.z : c.from.z; C.on = true; C.climb = c; C.t = 0; C.since = 0; if (!there) { C.spot = null; C.v = 0; }
   }
   if (C.on) {
-    const climbs = Boolean(c) || Boolean(fcamClimbsOut()) || (C.dir === 'in' && Boolean(ride) && keloCabBoarding()); C.t += dt; C.since = climbs ? 0 : C.since + dt;
+    const climbs = !fcamSitsDown(C, ride) && (Boolean(c) || Boolean(fcamClimbsOut()) || (C.dir === 'in' && Boolean(ride) && keloCabBoarding())); C.t += dt; C.since = climbs ? 0 : C.since + dt;
     // (wherever he is now, it is not at that door: the lens does not stand there looking after him)
     if (Math.hypot(k.x - C.x, k.z - C.z) > FCAM_CAB.lost) fcamCabEnd(); else
-    // (in his seat, and it has not moved yet: the view stays)
-    if (!climbs && ride) { if (C.stillT < 0.05) fcamCabEnd(); }
+    // (in his seat: behind it now, while it still stands. Only as it rolled, the lens came round after it and cut it off)
+    if (!climbs && ride) { if (C.dir === 'in') { C.satIn = ride; C.satBy = c; C.satX = k.x; C.satZ = k.z; } if (C.dir === 'in' || C.stillT < 0.05) fcamCabEnd(); }
     else if (!climbs && (C.dir === 'in' || C.since > FCAM_CAB.stay || Math.hypot(k.x - C.x, k.z - C.z) > FCAM_CAB.off)) fcamCabEnd();
   }
   fcamCabLook();
@@ -1357,7 +1393,7 @@ function fcamFovFor(dist) { return Math.min(FCAM_FOV_TIGHT, 2 * Math.atan(FCAM_H
 // from js/explore.js, whoever has the camera; his eyes and a Workshop visit set their own)
 const fcamHeadAt = new THREE.Vector3();
 function fcamFovStep(dt) {
-  const V = fcamView, mine = V.on && !fcamRide() && fcamViewOn();
+  const V = fcamView, mine = V.on && !fcamRide() && !fcamRig.root && fcamViewOn();
   const tight = mine && typeof keloHead !== 'undefined' && keloHead ? fcamFovFor(camera.position.distanceTo(keloHead.getWorldPosition(fcamHeadAt))) : 0;
   const on = mine && (V.inside || tight > (V.fov || camera.fov));
   if (!V.fov) { if (!on) return; V.fov = camera.fov; V.near = camera.near; }
@@ -1399,14 +1435,15 @@ function fcamWayRound(V, d, dt) {
 // Does a vehicle stand between him and the lens's place that way round, before his head or his chest? How far off it is, else Infinity
 // (the vehicles alone are asked first: only where a ray meets one does it matter what stands before that)
 const fcamCars = { of: null, list: [] };
-function fcamCarsNear() { if (fcamCars.of !== fcamNear) { fcamCars.of = fcamNear; fcamCars.list = fcamNear.filter(c => c.o && fcamVehicleOf(c.o)); } return fcamCars.list; }
+function fcamCarsNear() { if (fcamCars.of !== fcamNear) { fcamCars.of = fcamNear; fcamCars.list = fcamNear.filter(c => c.o && (c.car === undefined ? c.car = Boolean(fcamVehicleOf(c.o)) : c.car)); } return fcamCars.list; }
 function fcamBehindIt(V, y) {
   const cars = fcamCarsNear(); if (!cars.length) return Infinity;
   // (at the walk's own height and distance: just out of a vehicle the lens is still high up, and from there it saw over the tractor it then went down behind)
   const p = V.inside ? FCAM_IN : FCAM_OUT, cp = Math.cos(p.pitch), len = p.dist * V.zoom, x = Math.sin(y) * cp * len, h = Math.sin(p.pitch) * len, z = Math.cos(y) * cp * len; let near = Infinity;
+  const mx = V.s.x + x / 2, mz = V.s.z + z / 2, wx = Math.abs(x) / 2 + 0.3, wz = Math.abs(z) / 2 + 0.3, by = cars.filter(({ box: b }) => b[0] < mx + wx && b[3] > mx - wx && b[2] < mz + wz && b[5] > mz - wz); if (!by.length) return Infinity;
   for (const [u, side] of [[0.4, 0], [-0.2, 0], [0.4, 0.25], [0.4, -0.25]]) {
     const S = { x: V.s.x + Math.cos(y) * side, y: V.s.y + u, z: V.s.z - Math.sin(y) * side }, dx = V.s.x + x - S.x, dy = h - u, dz = V.s.z + z - S.z, L = Math.hypot(dx, dy, dz), D = { x: dx / L, y: dy / L, z: dz / L };
-    if (!cars.some(c => fcamMeshHit(c, S, D, 0.1, L) < Infinity)) continue;
+    if (!by.some(c => fcamMeshHit(c, S, D, 0.1, L) < Infinity)) continue;
     const r = fcamCast(S, D, 0.1, L); if (r < L && fcamCast.hit && fcamVehicleOf(fcamCast.hit)) near = Math.min(near, r);
   }
   return near;
@@ -1415,14 +1452,16 @@ function fcamBehindIt(V, y) {
 // nothing of him, so nothing asked for another side, and half the picture was the storehouse's wall)
 const FCAM_FILL = [-0.52, -0.27, 0.27, 0.52].flatMap(a => [-0.2, 0.16].map(b => [a, b])), FCAM_FILL_MOST = 4, FCAM_FILL_S = 0.25;
 function fcamFill(P, S, stop = 99) {
-  const x = S.x - P.x, y = S.y - P.y, z = S.z - P.z, h = Math.hypot(x, z) || 1, far = Math.hypot(h, y) * 0.75, a0 = Math.atan2(x, z), p0 = Math.atan2(y, h), D = fcamFillD, K = typeof fcamLotSkip !== 'undefined' ? fcamLotSkip : {}; let n = 0; K.on = true;   // (what has faded fills nothing)
+  const x = S.x - P.x, y = S.y - P.y, z = S.z - P.z, h = Math.hypot(x, z) || 1, far = Math.hypot(h, y) * 0.75, a0 = Math.atan2(x, z), p0 = Math.atan2(y, h), D = fcamFillD, K = typeof fcamLotSkip !== 'undefined' ? fcamLotSkip : {}; let n = 0, left = FCAM_FILL.length; K.on = true;   // (what has faded fills nothing)
+  // (eight looks into the same third of the world: what lies out of their reach is left out once)
+  const N = fcamFillNear; N.length = 0; for (const q of fcamNear) { const B = q.box; if (B[0] < P.x + far && B[3] > P.x - far && B[2] < P.z + far && B[5] > P.z - far && B[1] < P.y + far && B[4] > P.y - far) N.push(q); }
   for (const [a, b] of FCAM_FILL) {
     const p = p0 + b, c = Math.cos(p); D.x = Math.sin(a0 + a) * c; D.y = Math.sin(p); D.z = Math.cos(a0 + a) * c;
-    if ((fcamBoxes.length && fcamBoxCast(P, D, 0, far) < far) || fcamNear.some(q => fcamMeets(q.box, 0, P.x, P.y, P.z, D.x, D.y, D.z, 0, far) && q.solid && !fcamFades.has(q.o) && fcamMeshHit(q, P, D, 0, far) < Infinity)) { if (++n >= stop) break; }
+    if ((fcamBoxes.length && fcamBoxCast(P, D, 0, far) < far) || N.some(q => fcamMeets(q.box, 0, P.x, P.y, P.z, D.x, D.y, D.z, 0, far) && q.solid && !fcamFades.has(q.o) && fcamMeshHit(q, P, D, 0, far) < Infinity)) { left--; if (++n >= stop) break; } else if (n + --left < stop && stop < 99) break;   // (it cannot come to stop any more)
   }
   K.on = false; return n;
 }
-const fcamFillD = { x: 0, y: 0, z: 0 }, fcamFillP = { x: 0, y: 0, z: 0 };
+const fcamFillNear = [], fcamFillD = { x: 0, y: 0, z: 0 }, fcamFillP = { x: 0, y: 0, z: 0 };
 // (from its place that way round, r off)
 function fcamFillAt(V, y, r) { const c = Math.cos(V.basePitch), P = fcamFillP; P.x = V.s.x + Math.sin(y) * c * r; P.y = V.s.y + Math.sin(V.basePitch) * r; P.z = V.s.z + Math.cos(y) * c * r; return fcamFill(P, V.s, FCAM_FILL_MOST); }
 // He is out of doors, and something that never fades has stood between him and the lens and filled the picture for a while: the lens in the farm's machine shed, he on
@@ -1449,7 +1488,7 @@ function fcamOpenSide(V, dt) {
   V.behindAt = (V.behindAt || 0) - dt;
   if (V.on && !V.inside && V.behindAt <= 0) { V.behindAt = 0.2; V.behindIt = fcamBehindIt(V, V.turnTo !== null ? V.turnTo : exploreCam.goal.yaw) < Infinity; }
   V.fillAt = (V.fillAt || 0) - dt;
-  if (V.on && !V.inside && V.fillAt <= 0) { V.fillAt = 0.12; V.fillT = fcamFill(V.p, V.s, FCAM_FILL_MOST) >= FCAM_FILL_MOST ? (V.fillT || 0) + 0.12 : 0; }
+  if (V.on && !V.inside && V.fillAt <= 0) { V.fillAt = 0.18; V.fillT = fcamFill(V.p, V.s, FCAM_FILL_MOST) >= FCAM_FILL_MOST ? (V.fillT || 0) + 0.18 : 0; }
   // (he stands and has turned: its place behind him now is asked for before the view goes there. Before the storehouse's door it swung into the wall, in to 1.2 u, and out
   // again to the side)
   V.shutAt = (V.shutAt || 0) - dt;
@@ -1883,7 +1922,7 @@ function fcamFadeStep(T, dt) {
     for (const P of [V.p, soon]) for (const c of rows) if (fcamRowIn(c, P)) close.add(c);
     for (const c of close) if (c.parts) { if (begun < 2) begun += fcamRowKeep(c, now); } else if (!fcamWorksWith(c) && !fcamBeside(c.o) && !fcamLowBeside(c) && (fcamFades.has(c.o) || (c.solid && begun < 2))) begun += fcamFadeKeep(c.o, now);
     V.fadeWas = { at: now, p: { ...V.p }, t: { x: T.x, z: T.z } };
-    for (const [dy, near, ahead, hand] of [[0.35, 0.7, 0], [-0.3, 0.7, 0], [-1.1, 0.8, 0], [0.35, 0.7, 1], [-0.3, 0.7, 1], ...fcamHands()]) {
+    for (const [dy, near, ahead, hand] of [[0.35, 0.7, 0], [-0.3, 0.7, 0], [-1.1, 0.8, 0], [0.35, 0.7, 1], [-0.3, 0.7, 1], ...fcamHands(), ...(typeof fcamRigSpots === 'function' ? fcamRigSpots().map(q => [0, q.near, 0, q]) : [])]) {
       const P = lead(ahead); if (hand) { P.tx = hand.x; P.tz = hand.z; }
       // (both in his room: so is where they will be, and the walls, joined into one mesh, are never between)
       if (V.boxed) { const b = V.boxed, c = (v, lo, hi) => Math.max(lo + 0.15, Math.min(hi - 0.15, v)); P.x = c(P.x, b.x0, b.x1); P.z = c(P.z, b.z0, b.z1); P.tx = c(P.tx, b.x0, b.x1); P.tz = c(P.tz, b.z0, b.z1); }
@@ -1891,7 +1930,8 @@ function fcamFadeStep(T, dt) {
       if (L < near + 0.2) continue;
       const d = { x: x / L, y: y / L, z: z / L };
       if (!hand) for (const c of rows) if (begun < 2 && fcamMeshHit(c, P, d, 0, L - near) < Infinity) begun += fcamRowKeep(c, now);
-      for (const c of lots.length ? fcamNear.concat(lots) : fcamNear) {
+      const by = fcamAlong(P, d, L);   // (only what is near the line between him and the lens)
+      for (const c of lots.length ? by.concat(lots) : by) {
         if (begun >= 2) break;   // (two new ones a look: building a see-through copy takes a moment)
         if (!fcamMeets(c.box, 0, P.x, P.y, P.z, d.x, d.y, d.z, 0, L - near)) continue;
         const f = fcamFades.get(c.o);

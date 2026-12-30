@@ -1,6 +1,18 @@
 # Camera #17 (2026-12-30), on fix/camera-out4 (from fix/camera-out3 135733e2). READ FIRST. READY 2: the branch head
 Base before = 135733e2. NOT merged with trial. Full npm test NOT run.
 
+
+## FIRST FOR CAMERA #18: BUG-729, NOT BEGUN (the coordinator's messages were read only after READY 2)
+Jeremiah, 2026-12-30, as the coordinator passed it on: "change the camera view for all vehicles, working vehicles and flying vehicles of follow( follow the whole vehicle from behind), eyes remain the same."
+- Asked for: while anything drives or flies, the WHOLE vehicle (load, trailer, tool, rotor, wings) in the picture from behind, along its way, with some room round it: every vehicle, the Kuber, train, boats, aircraft, bicycle and e-scooter included, at home and in LA. Distance and height from its own size, aimed at its middle. A working arm does not pump the view, reversing does not swing it round. The player can turn and zoom, then it returns. Unchanged: Eyes, on foot, getting in and out.
+- Proof: all corners of its box inside the picture for what share of the driving time, live beside new; how far off "behind" the lens stands; the worst five looked at. Then a sheet of eight vehicles, the Kuber first.
+- Where it is (read, nothing changed): js/followcam.js FCAM_CHASE_PRESETS (five fixed distances), fcamVehiclePreset, fcamChaseUpdate; fcamFrame looks at exploreCam.cur.target (him), side 0 when riding; fcamLensStep's round-a-shed branch. js/latrip.js LA_KUBER_VIEW stands 0.75 rad to the LEFT and 7.2 u off, against this wish: Camera #15 put it there because from straight behind the roof's edge hid his head. Now the car counts, not his head. The train has a camera of its own inside the car (js/latrip.js laRideCamFrame).
+- Head hidden in the Kuber by angle (kview.js, one ride each): 0.75: 2.5 s of 40, 0.55: 4.3 of 37, 0.4: 10.1 of 37.
+Also asked for, not done:
+- the tractor 0.2 -> 0.7 s getting in: find out why. The carry of the 3D printer between the benches. The face filling the picture in the Workshop: found once (part shop1mix, second 73), cause not looked for.
+- the palm trunks in LA on LOW and with the camera moving: only LA street, High, was measured (-4.4 % +/- 1.1).
+- merge origin/fix/la-sun (92f3a6297) before any picture of LA: the sheet camera-sheet.jpg was made WITHOUT it, its LA light is the old one.
+
 ## In and out: the counter and what the eye sees
 play-check's rule (0.8 u from his feet and back within 4 s) counts what nobody sees: 5 % of a 14 to 17 u driving boom, and the lens catching up as he stops at a gate (boom fixed at 6.2 u). By that rule the home days are still above live. `pumps.cjs` also counts his SIZE in the picture (distance and field of view) changing by a share and back within 4 s. One run a day each; he does other things in each build.
 | | home 23 | home 7 | LA A | LA B |

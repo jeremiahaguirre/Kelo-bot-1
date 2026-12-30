@@ -17,7 +17,7 @@ if (typeof laOnReady === 'function') laOnReady(() => { laHeliKitLoad(); });
 // Its sizes (metres), as the scripts have them: tests/la-helicopter.test.js measures the models against these
 const LA_HELI = {
   rotor: 7.65, disc: 4.42, tail: 10.0, nose: 5.9, floor: 0.95,
-  hinge: 1.42, gear: { nose: 1.571, main: 0.475, leg: 0.18, lid: 1.65 },   // (the door swung up, rad; the nose leg folds back into its bay, rad; the main bogies ride straight up on their sliding tubes, and those into the stubs, m; how far the bays' lids open, rad)
+  hinge: 1.42, gear: { nose: 1.571, main: 0.475, leg: 0.18, lid: 1.65, flat: 2.8 },   // (the door swung up, rad; the nose leg folds back into its bay, rad; the main bogies ride straight up on their sliding tubes, and those into the stubs, m; how far the main bays' lids open, and the nose's, which lie flat against the belly, rad)
   step: { out: 0.44, arm: 0.315, down: 2.52 },               // (the tray slides out, the lower tread's arms swing over so far)
   seat: { x: -0.17, z: -0.67, y: 0.44 },                    // (his chair, facing forward: under his hips, the cushion's top over the floor)
   way: [[0.82, 0, -2.9], [0.82, 0, -2.3], [0.82, 0.24, -1.88], [0.82, 0.48, -1.6], [0.82, 0.725, -1.2], [0.80, 0.95, -0.86], [0.32, 0.95, -0.66]],   // (from the pad up its three steps into the cabin)
@@ -83,7 +83,7 @@ function laHeliMat(name, W) {
       const lit = (m, c, on = 0.62, day = 0.22) => { m.emissive.set(c).multiply(new THREE.Color(0xffd9a4)); m.emissiveIntensity = day; if (W) (W.nightMats = W.nightMats || []).push({ mat: m, on, day, prop: 'emissiveIntensity' }); return m; };
       // (fine smooth leather: only a faint grain in its relief)
       const hide = (c, rough) => { const m = std({ color: c, roughness: rough }, 0.06); m.normalMap = laHeliMat.grain || (laHeliMat.grain = laHeliRelief(128, 1.2, laHeliGrain)); m.normalScale.set(0.22, 0.22); return m; };
-      const paint = c => { const m = new THREE.MeshPhysicalMaterial({ color: c, metalness: 0.42, roughness: 0.36, clearcoat: 0.85, clearcoatRoughness: 0.2, envMapIntensity: 1.25 }); m.map = laHeliMat.twill || (laHeliMat.twill = laHeliCanvas(64, 64, x => { for (let j = 0; j < 8; j++) for (let i = 0; i < 8; i++) { x.fillStyle = (i + j) % 4 < 2 ? '#ffffff' : '#b9c2d2'; x.fillRect(i * 8, j * 8, 8, 8); } })); m.userData = { finish: 'heli', keepLook: true, lookWeather: 'none (kept clean)', heliTile: 0.05 }; return m; };
+      const paint = c => { const m = new THREE.MeshPhysicalMaterial({ color: c, metalness: 0.42, roughness: 0.36, clearcoat: 0.85, clearcoatRoughness: 0.2, envMapIntensity: 1.25 }); m.map = laHeliMat.twill || (laHeliMat.twill = laHeliCanvas(64, 64, x => { for (let j = 0; j < 8; j++) for (let i = 0; i < 8; i++) { x.fillStyle = (i + j) % 4 < 2 ? '#ffffff' : '#d0d7e2'; x.fillRect(i * 8, j * 8, 8, 8); } })); m.userData = { finish: 'heli', keepLook: true, lookWeather: 'none (kept clean)', heliTile: 0.05 }; return m; };
       const make = {
         // (clear lacquer over carbon: a twill that shows close by, deep sapphire near navy, the sky mirrored in the clear coat; `sapphire` is the lighter tone some facets have)
         lacquer: () => paint(0x1c2a49), sapphire: () => paint(0x3a5479), steelblue: () => paint(0x5876a0), landing: () => std({ color: 0xdfe6ee, emissive: 0xf4f7ff, emissiveIntensity: 0, roughness: 0.18 }), field: () => glow(0x101c58, 0x1b35c8, 0.9, 0.2),
@@ -98,7 +98,7 @@ function laHeliMat(name, W) {
         starline: () => std({ color: 0xd9b36c, metalness: 0.5, roughness: 0.5 }), strap: () => std({ color: 0xd7a02c, roughness: 0.85 }),
         starlight: () => { const t = laHeliStars(), m = std({ color: 0x1c2c5e, emissive: 0xffffff, emissiveIntensity: 1.1, emissiveMap: t, roughness: 0.9 }, 0, { stars: true }); t.repeat.set(1 / 3.4, 1 / 1.2); if (W) (W.nightMats = W.nightMats || []).push({ mat: m, on: 1.8, day: 1.1, prop: 'emissiveIntensity' }); return m; },
         display: () => { const t = laHeliScreens(); t.repeat.set(1 / 0.7, 1 / 0.2); return std({ color: 0x0a0f16, emissive: 0xffffff, emissiveMap: t, emissiveIntensity: 0.9, roughness: 0.2 }); },
-        warm: () => glow(0xffe0ac, 0xffbf6a, 1.7, 1.35), spot: () => glow(0xfff4df, 0xffe2b4, 1.5, 0.6), headlamp: () => glow(0xf3f6fb, 0xeaf2ff, 1.5, 0.12), glow: () => glow(0xc4d3ff, 0x7f9dff, 2.0, 0.7),
+        warm: () => glow(0xffe0ac, 0xffbf6a, 1.7, 1.35), spot: () => glow(0xfff4df, 0xffe2b4, 1.5, 0.6), headlamp: () => glow(0xd5dde6, 0xeaf2ff, 1.5, 0.12), glow: () => glow(0xc4d3ff, 0x7f9dff, 2.0, 0.7),
         navred: () => glow(0xb3261c, 0xff2413, 2.0, 0.25), navgreen: () => glow(0x1fae4a, 0x19ff5e, 1.6, 0.25), navwhite: () => glow(0xf4f4f4, 0xffffff, 1.6, 0.15)
       };
       return (A[name] = (make[name] || make.dark)());
@@ -204,7 +204,7 @@ function laHeliPose(H) {
         // (the lids open in the first fifth, then the legs move; the main bays close again round their legs, the nose's stays open while its leg is down)
         const leg = laHeliEase((1 - H.gear) / 0.8), up = laHeliEase(H.gear / 0.18), part = up * laHeliEase((1 - H.gear) / 0.14);
         M.gear_nose.rotation.z = -S.gear.nose * leg; for (const k of ['left', 'right']) { const w = M['wheel_' + k]; if (w.userData.rest === undefined) w.userData.rest = w.position.y; w.position.y = w.userData.rest + S.gear.main * leg; const l = M['gear_' + k]; if (l.userData.rest === undefined) l.userData.rest = l.position.y; l.position.y = l.userData.rest + S.gear.leg * leg; }
-        if (M.lid_nose_left) { M.lid_nose_left.rotation.x = S.gear.lid * up; M.lid_nose_right.rotation.x = -S.gear.lid * up; for (const [k, q] of [['left', 1], ['right', -1]]) { M['lid_' + k + '_in'].rotation.x = -q * S.gear.lid * part; M['lid_' + k + '_out'].rotation.x = q * S.gear.lid * part; } }
+        if (M.lid_nose_left) { M.lid_nose_left.rotation.x = S.gear.flat * up; M.lid_nose_right.rotation.x = -S.gear.flat * up; for (const [k, q] of [['left', 1], ['right', -1]]) { M['lid_' + k + '_in'].rotation.x = -q * S.gear.lid * part; M['lid_' + k + '_out'].rotation.x = q * S.gear.lid * part; } }
         M.rotor.rotation.y = H.spin; M.fan.rotation.z = H.spin * 3.7;
       }
       // (slack blades hang a little, turning ones stand out and up)

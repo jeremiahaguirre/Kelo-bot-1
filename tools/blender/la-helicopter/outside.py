@@ -168,7 +168,7 @@ for s in both():
                 with at(rx=i*360/14): loft([[(.0+u*.030*k, r, u*.030/k) for u in (-1, 1)]+[(.004+u*.030*k, r, u*.030/k) for u in (1, -1)] for r, k in ((.045, .7), (.168, 1.15))], 'steel')
         lathe([(0, .10), (.022, .085), (.044, .045), (.052, .0)], 'gold', 'x', 0, 0, 0, 16, cap=False)
     # the turbine's round vent in the nacelle's flank, under its arched hood
-    with at(MAST-7.36, 3.30, .885, ry=-22, rx=-30):
+    with at(MAST-7.38, 3.505, .835, ry=-5, rx=-45):
         lathe([(.205, -.10), (.215, .035), (.195, .055), (.170, .040), (.165, -.03)], 'lacquer', 'z', 0, 0, 0, SEG, cap=False); lathe([(.198, .052), (.190, .062), (.170, .046)], 'gold', 'z', 0, 0, 0, SEG, cap=False); lathe([(.168, .0), (0, .0)], 'dark', 'z', 0, 0, 0, SEG, cap=False)
         if not FAR:
             lathe([(.120, .004), (.120, .016), (.108, .016), (.108, .004)], 'bronze', 'z', 0, 0, 0, 20, ring=True)
@@ -435,8 +435,8 @@ with on(empty('gear_nose', (NG[0], NG[1], 0))):      # (it folds back into its b
         for x, y, r in ((-.10, -.185, .034), (-.19, -.165, .024)): lathe([(r*.7, -.046), (r, -.046), (r, .046), (r*.7, .046)], 'dark', 'z', x, y, 0, 12, ring=True)
         cyl((-.27, -.148, 0), (-.05, -.03, 0), .017, 'rim', None, 10)
         hose([(.052, -.03, .03), (.066, -.20, .035), (.06, -.38, .045), (.05, e[1]+.05, .07)], .007, 'dark', 5, 3); hose([(.052, -.03, -.03), (.062, -.22, -.03), (.055, -.40, -.05), (.05, e[1]+.05, -.07)], .006, 'gold', 5, 3)
-        box(.035, .062, -.225, -.175, -.135, .135, 'carbon', .006)
-        for z in (-.105, .105): light(.085, -.20, z, .044)
+        box(.035, .062, -.350, -.305, -.135, .135, 'carbon', .006)
+        for z in (-.105, .105): light(.085, -.328, z, .046)
         loft([[(x, y, z*k) for y, z in ((.0, -.10), (.0, .10), (-.17, .08), (-.17, -.08))] for x, k in ((.090, 1), (.102, 1))], 'carbon', b=.002) if False else None
 with on(empty('wheel_nose', (0, NW[1]-NG[1], 0), bpy.data.objects['gear_nose'])): twin(.20, .12, .205)
 # its bay: walls, ribs, pipes; the two lids are parts

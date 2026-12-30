@@ -461,7 +461,7 @@ function rainReactionTick() {
 // The umbrella for a shower: a whole one, not the one for the beach or the patio, and near enough to be fetched off its shelf (or still out). It was in his hand out of
 // the air wherever he stood, torn or not, and shrank away in it again when the shower had been enjoyed
 const RAIN_FETCH_NEAR = 45;
-function rainUmbrellaOwned() { return ownedItemNames().find(n => /umbrella/i.test(n) && !/beach|patio|market|cocktail|toy|broken/i.test(n) && !(typeof isBrokenItem === 'function' && isBrokenItem(n))) || null; }
+function rainUmbrellaOwned() { return ownedItemNames().find(n => /umbrella/i.test(n) && !/beach|patio|market|cocktail|toy/i.test(n) && !(typeof isBrokenItem === 'function' && isBrokenItem(n))) || null; }
 function rainUmbrella() {
       const name = rainUmbrellaOwned();
       const S = TOWN_LOCATIONS.storehouse;

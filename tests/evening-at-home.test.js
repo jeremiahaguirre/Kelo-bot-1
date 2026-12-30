@@ -65,3 +65,7 @@ test('short of money in LA he looks for work, also where he has not been yet; wi
     const seen = () => { const o = {}; for (let i = 0; i < 200; i++) o[laPickActivity(W).key] = 1; return Object.keys(o).sort(); }; const a = seen(); short = false; return JSON.stringify([a, seen()]); })()`));
   assert.deepEqual(r, [['city:officeTower', 'stroll'], ['stroll']]);
 });
+test('a thing called broken is broken: thrown away, not kept as one he still uses', async () => {
+  const r = await js(`return ['A broken umbrella', 'Broken kite', 'A torn umbrella', 'A red kite'].map(n => [isBrokenItem(n), mustKeep(n)]);`);
+  assert.deepEqual(r, [[true, null], [true, null], [true, null], [false, 'I still use it']]);
+});

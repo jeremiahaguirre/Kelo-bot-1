@@ -649,7 +649,7 @@ function* laBuildPenthouse(g, W, tb, h) {
       frame.add(roof);
       }
       W.roofs = W.roofs || [];
-      W.roofs.push({ group: frame, roof, D, H: floorY + roomH });
+      W.roofs.push({ group: frame, roof, frontExtra: kit ? sh2.up : undefined, D, H: floorY + roomH });
       yield;
       // the rooms (merged, shown when near)
       const room = laInteriorGroup(frame, 0), m = ltrIn(room, 0, 0);
@@ -743,7 +743,7 @@ function* laBuildPenthouse(g, W, tb, h) {
       // (the room's light in front of the lift door, not in the middle of the floor plate, which is the core)
       const ph = { id: 'penthouse', name: 'the Tower B Penthouse', g: frame, H: floorY + roomH, camH: 11, camOut: 10, cutIn: true, viewBox: kit ? laPhViewBox(floorY) : laViewBox(x0, x1, tb.z0 + 1, zS, floorY, floorY + roomH), lightAt: { x: 0, z: laM(zf + 2.5), y: floorY + roomH - 0.8 },
         sofa: { x: laM(sofa.x), z: laM(sofa.z) }, bed: { x: laM(bedX), z: laM(bedZ) }, half, D, coreZ, coreFront: laM(zf + 1.2), lift, terrace: kit, signs: { sale, banner, plate }, lampMat, spots };
-      if (kit) ph.spots = laPhSpots(spots);
+      if (kit) { ph.spots = laPhSpots(spots); ph.padWay = () => laPhPadWay(ph); }
       W.penthouse = ph;
       laGlassRoom(W, 'penthouse', ph.viewBox, frame);
       let owned = null, next = 0;
@@ -886,9 +886,11 @@ async function laVisitPenthouse(W) {
         laFace(laShopYaw(ph, 0));
         state.speechBubble = 'The ocean on one side, the hills on the other.';
         await laWait(3000);
-        if (ph.terrace) { await laPhOutside(W, ph); await laWalkLocal([A(S.glass)], 1.2); }   // (the pool, a lounger or the fire: js/lapenthouserooms.js)
+        const pad = ph.terrace && laPhPadTime(); laState().phRound = (laState().phRound || 0) + 1;   // (up to the helipad: js/lapenthouseway.js)
+        if (pad) { await laWalkLocal([A(S.living), A(S.hall)], 1.2); await laPhPadVisit(W, ph); }
+        else if (ph.terrace) { await laPhOutside(W, ph); await laWalkLocal([A(S.glass)], 1.2); }   // (the pool, a lounger or the fire: js/lapenthouserooms.js)
         state.moodTitle = 'Leaving his penthouse';
-        await laWalkLocal([A(S.living), A(S.hall)], 1.2);
+        await laWalkLocal(pad ? [A(S.hall)] : [A(S.living), A(S.hall)], 1.2);
         await laPenthouseDown(ph);
         state.happiness = Math.min(100, (state.happiness || 0) + 8);
         state.calmLevel = Math.min(100, (state.calmLevel || 0) + 10);

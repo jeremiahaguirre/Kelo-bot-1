@@ -4,7 +4,7 @@
 // frame, the P-frame: x 0 to 30 from the salon's great window to the back, z 0 to 22.1 from the chimney's wall to the corner by
 // the fire pit, y up from the main floor. Here it is stood on Tower B, and every surface gets its real material at real size.
 
-const LA_PH_KIT = { dir: 'assets/models/la-penthouse/', files: ['shell', 'terrace', 'salon'], parts: null, loading: null };
+const LA_PH_KIT = { dir: 'assets/models/la-penthouse/', files: ['shell', 'terrace', 'salon', 'way'], parts: null, loading: null };
 // (fetched with the other kits and waited for before the town is built, js/laland.js laKitsReady; all of them or the old rooms stay)
 function laPhKitLoad() {
       const K = LA_PH_KIT;
@@ -55,7 +55,7 @@ function laPhArt(k) {
       const m = new THREE.MeshStandardMaterial({ map: t, roughness: 0.8 }); Object.assign(m.userData, { finish: 'painting', keepLook: true, lookWeather: 'none (indoors)', laTile: 0 }); return m;
     }
 
-const LA_PH_INDOORS = ['plaster', 'viola', 'arabescato', 'walnut', 'tread', 'oakfront', 'curtain', 'rugleaf', 'art1', 'art2', 'paint', 'books', 'piano', 'zinc', 'spandrel', 'potgrey', 'palmleaf'];
+const LA_PH_INDOORS = ['screed', 'plaster', 'viola', 'arabescato', 'walnut', 'tread', 'oakfront', 'curtain', 'rugleaf', 'art1', 'art2', 'paint', 'books', 'piano', 'zinc', 'spandrel', 'potgrey', 'palmleaf'];
 function laPhMaterials(W) {
       if (W.phMats) return W.phMats;
       const K = ltrKit(W), M = laMaterials(), o = laPhXZ(0, 0);
@@ -74,7 +74,7 @@ function laPhMaterials(W) {
       const own = (key, color) => laFrMat(W, key, color, { name: 'la-ph' });   // (its own, not the other rooms': a look of its own is put on it)
       const mats = W.phMats = {
         poollamp, pooltile: laPhMosaic(W), lava: warm(std(0x1d1b1a, null, 0, { roughness: 0.95 })),
-        plaster: own('venetian', 0xefe9dc), gravel: laFloor('gravel', { color: 0xa39d92 }, o.x, o.z), glass: K.glass, steel: K.steel, black: K.black, soil: K.soil, downlight: K.downlight, acrylic, water: laPhWater(W), padlight,
+        screed: laFloor('cast', { color: 0x8d8c88, own: true }, o.x, o.z), plaster: own('venetian', 0xefe9dc), gravel: laFloor('gravel', { color: 0xa39d92 }, o.x, o.z), glass: K.glass, steel: K.steel, black: K.black, soil: K.soil, downlight: K.downlight, acrylic, water: laPhWater(W), padlight,
         concrete: warm(laPhTies(W, laFloor('castforms', { color: 0xbdb9ae, own: true }, o.x, o.z))), books: laPhBooks(W), oak: warm(laFloor('herringbone', { turn: 45, own: true, color: 0xb08d63 }, o.x, o.z)), paving: stone({ color: 0xdfd3bd, size: [0.9, 0.9], joint: 0.005, tint: 0.16, contrast: 0.75, rough: 0.68 }),
         travertine: stone({ color: 0xd9c9aa, size: [1.2, 0.6], tint: 0.12, contrast: 0.85 }), deck: laDeckMaterial(false),
         zinc: std(0x59626a, 'painted', 0, { roughness: 0.45, metalness: 0.6 }), bronze: warm(std(0x80603c, 'brass', 0, { roughness: 0.4, metalness: 0.8 })),
@@ -100,7 +100,7 @@ const LA_PH_PAINT = { bookred: 0x94382c, bookblue: 0x43608c, bookgreen: 0x4a7150
 // One node of the model as a group (LA-local, y from the main floor), its texture laid out at real size
 const LA_PH_NO_SHADOW = /^(oak|paving|rug|rugleaf|glass|acrylic|water|lava|net|downlight|padlight|gravel|sedum|soil|padred|padwhite|padyellow)$/;
 // (indoors only what is big enough to be seen in the sun's patches throws one, and no door leaf: each is a drawing of its own in the shadows, 48 of them made the pool's frame a sixth longer at night)
-const LA_PH_ROOM_SHADOW = /^(plaster|walnut|linen|cognac|piano|tread)$/, LA_PH_IN = new Set(['salon', 'stair', 'library']);
+const LA_PH_ROOM_SHADOW = /^(plaster|walnut|linen|cognac|piano|tread)$/, LA_PH_IN = new Set(['salon', 'stair', 'library', 'core', 'drum']);
 function laPhNode(W, parent, name, off = null) {
       const mats = laPhMaterials(W), g = new THREE.Group(), U = LA_U, o0 = off || { x: 0, z: 0 }, painted = { paint: [], books: [] }; g.name = 'la-ph-' + name;
       const at = new THREE.Matrix4().set(U, 0, 0, LA_PH_AT.x - o0.x, 0, U, 0, 0, 0, 0, U, LA_PH_AT.z - o0.z, 0, 0, 0, 1), m = new THREE.Matrix4();
@@ -160,7 +160,7 @@ function laPhPlants(W, floorY) {
 
 // The shell on the tower. It gives back what the rest needs: the parts that move, and what hides while he is in it
 function* laPhShell(W, floorY) {
-      const G = new THREE.Group(), fixed = new THREE.Group(), deck = new THREE.Group(), roof = new THREE.Group(), nodes = {};
+      const G = new THREE.Group(), fixed = new THREE.Group(), deck = new THREE.Group(), roof = new THREE.Group(), up = new THREE.Group(), nodes = {};
       laPhUniforms(W, floorY); G.name = 'la-penthouse-shell'; G.position.y = floorY; W.group.add(G);
       ['base', 'front'].forEach(n => { nodes[n] = laPhNode(W, fixed, n); }); nodes.terrace = laPhNode(W, deck, 'terrace');
       yield;
@@ -168,15 +168,16 @@ function* laPhShell(W, floorY) {
       const c = laPhXZ(13, 11), room = laInteriorGroup(G, 0); room.position.set(c.x, 0, c.z); room.userData.far = 150; room.name = 'la-ph-room';
       ['salon', 'stair'].forEach(n => { nodes[n] = laPhNode(W, room, n, c); });
       yield;
-      ['upper', 'library', 'roof', 'pad', 'door_pad'].forEach(n => { nodes[n] = laPhNode(W, roof, n); });
+      ['upper', 'library', 'core'].forEach(n => { nodes[n] = laPhNode(W, up, n); }); ['roof', 'pad', 'drum'].forEach(n => { nodes[n] = laPhNode(W, roof, n); });
       yield;
-      laMergeStatic(fixed); laMergeStatic(deck); yield; laMergeStatic(roof); G.add(fixed); G.add(deck); G.add(roof);
+      laMergeStatic(fixed); laMergeStatic(deck); yield; laMergeStatic(up); yield; laMergeStatic(roof); G.add(fixed); G.add(deck); G.add(up); G.add(roof);
+      const hinges = laPhHinges(W, up, roof, floorY); hinges.forEach(h => { nodes[h.n] = h.g; }); laPhLevels(W, up, roof, floorY); laPhHands(W, hinges, floorY);
       for (const n of Object.keys(LA_PH_KIT.parts)) if (!nodes[n]) { nodes[n] = laPhNode(W, G, n); nodes[n].userData.laKeep = true; }
       laPhFlames(W, G); laPhDoorsRun(W, nodes, floorY); laPhPlants(W, floorY);
       // (from the street nothing that lies or stands on the terraces can be seen, their slab hides it: not drawn from there)
-      const M = laPhMaterials(W), up = [deck, ...G.children.filter(o => o.name === 'la-ph-flame')].filter(Boolean); fixed.traverse(o => { if (o.isMesh && [M.lava, M.black, M.soil, M.paving, M.travertine, M.poollamp, M.oak].includes(o.material)) up.push(o); });
-      let next = 0, was = true; W.ticks.push(t => { if (t < next) return; next = t + 0.25; const on = camera.position.y - (LA_ORIGIN.y || 0) > floorY - 5; if (on !== was) { was = on; up.forEach(o => { o.visible = on; }); } });
-      return { G, fixed, roof, nodes };
+      const M = laPhMaterials(W), seen = [deck, ...G.children.filter(o => o.name === 'la-ph-flame')].filter(Boolean); fixed.traverse(o => { if (o.isMesh && [M.lava, M.black, M.soil, M.paving, M.travertine, M.poollamp, M.oak].includes(o.material)) seen.push(o); });
+      let next = 0, was = true; W.ticks.push(t => { if (t < next) return; next = t + 0.25; const on = camera.position.y - (LA_ORIGIN.y || 0) > floorY - 5; if (on !== was) { was = on; seen.forEach(o => { o.visible = on; }); } });
+      return { G, fixed, up, roof, nodes };
     }
 
 // Where he goes in the great room, as the old rooms' frame tells it (js/ladowntown.js laPhAt: metres from the old south glass's middle)

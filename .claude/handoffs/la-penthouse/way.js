@@ -1,0 +1,7 @@
+// up to the pad and down again: his hand's distance from the rail, jumps, doors (after the lines of outside.js that bring him in)
+await ensureLaLoaded(); await laKitsReady(); laPenthouseOwned = () => true; await enter(false); N('NOTE kit', laPhReady());
+await near('penthouse'); laLifeNow.at = 'penthouse'; const ph = laWorld.penthouse; await laPenthouseUp(ph);
+{ const v = new THREE.Vector3(); let best = 1e9, n = 0, was = null, on = false, t0 = 0; setInterval(() => { const g = keloReach.fn && keloReach.walk ? keloReach.fn() : null, q = g && (g.l || g.r), p = indoorTrip.pos, y = ((p.y - ph.g.position.y) / LA_U).toFixed(2);
+  if (q) { const d = Math.min(...[keloLeftHand, keloRightHand].map(h => { keloGroup.updateWorldMatrix(true, true); h.getWorldPosition(v); return v.distanceTo(q); })) / LA_U * 100; if (!on) { on = true; best = 1e9; n = 0; t0 = 0; } best = Math.min(best, d); n++; t0 += d; } else if (on) { on = false; N('HAND off at', y, 'm, nearest', best.toFixed(1), 'cm, mean', (t0 / n).toFixed(1), 'cm, tenths', n); }
+  if (was && Math.hypot(p.x - was.x, p.z - was.z) > 1.2) N('JUMP', rnd(), state.moodTitle); was = { x: p.x, z: p.z }; const o = laWorld.phHinges.map(d => d.open.toFixed(1)).join(' '); if (o !== window.__o) { window.__o = o; if (/1\.0/.test(o)) N('DOORS', o, 'at', y); } }, 100); }
+await laPhPadVisit(laWorld, ph); N('NOTE done', rnd()); window.__over = true; return 'done';

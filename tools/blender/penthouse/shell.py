@@ -126,13 +126,16 @@ for a in ((IW - .15, IW + .1, .15, SZ + .1), (EX - .15, IW - .15, SZ - .15, SZ +
 for a in ((9.6, 9.95, 4.0, 14.4), (15.7, 16.05, 4.0, 14.4), (9.95, 15.7, 4.0, 4.35), (9.95, 15.7, 14.05, 14.4)): slab(R, a[0], a[1], RF, 9.45, a[2], a[3], 'plaster')
 slab(R, 9.95, 15.7, 9.0, 9.1, 4.35, 14.05, 'gravel'); slab(R, 10.6, 15.0, 9.1, 9.3, 5.0, 7.4, 'zinc'); slab(R, 10.7, 14.9, 9.3, 9.33, 5.1, 7.3, 'glass')
 # (the green roof, a timber deck, windbreaks)
-slab(R, 14.6, 20.0, RF, RF + .16, 15.0, 21.8, 'sedum'); slab(R, 23.4, IW - .3, RF, RF + .16, 19.0, SZ - .3, 'sedum'); slab(R, 20.0, 23.4, RF, RF + .1, 15.2, 21.8, 'deck')
+slab(R, 14.6, 20.0, RF, RF + .16, 15.0, 21.8, 'sedum'); slab(R, 23.4, IW - .3, RF, RF + .16, 19.0, SZ - .3, 'sedum'); slab(R, 20.0, 23.4, RF, RF + .1, 15.7, 21.8, 'deck'); slab(R, 20.0, IW - .3, RF, RF + .03, 14.4, 15.7, 'deck'); slab(R, 27.5, IW - .3, RF, RF + .03, 15.7, 18.6, 'deck')   # (the path from the drum's door to the steel stair)
 rail(R, 'x', 22.1, 14.4, EX - .2, 8.64, .55); rail(R, 'z', 14.4, 15.0, 21.9, RF, 1.3)
 # --- the helipad: 16.2 m across, on its drum, a safety net all round, a stair up ---
 P, HX, HZ, HY = 'pad', 21.3, 9.4, 11.6
 A = math.degrees(.55 / 4.75)
 ring(P, 4.6, 4.9, RF, HY - .5, HX, HZ, 'plaster', 90 + A, 450 - A, n=44); ring(P, 4.6, 4.9, RF + 2.15, HY - .5, HX, HZ, 'plaster', 90 - A, 90 + A, n=3)
-slab('door_pad', HX - .5, HX + .5, RF + .02, RF + 2.12, HZ + 4.70, HZ + 4.75, 'zinc')
+DP = 'door_pad'                                                   # it turns about its west edge, outwards
+slab(DP, HX - .46, HX + .46, RF + .03, RF + 2.1, HZ + 4.70, HZ + 4.75, 'zinc')
+for q in (-1, 1): f = HZ + 4.725 + q * .025; slab(DP, HX + .34, HX + .38, RF + .97, RF + 1.13, *sorted((f, f + q * .008)), 'steel'); slab(DP, HX + .22, HX + .37, RF + 1.05, RF + 1.07, *sorted((f + q * .045, f + q * .061)), 'steel'); kb.cyl(DP, .009, .05, HX + .36, RF + 1.06, f + q * .03, M('steel'), verts=10, axis='z')
+for x in (-.5, .46): slab(P, HX + x, HX + x + .04, RF + .02, RF + 2.15, HZ + 4.62, HZ + 4.8, 'black')
 cyl(P, 8.1, HY - .35, HY - .005, HX, HZ, 'concrete', 64); cyl(P, 5.6, HY - .75, HY - .35, HX, HZ, 'concrete', 48, r2=7.6)
 cyl(P, 8.08, HY - .005, HY, HX, HZ, 'padwhite', 64)
 ring(P, 3.9, 4.25, HY, HY + .006, HX, HZ, 'padred', n=64); ring(P, 7.6, 7.8, HY, HY + .006, HX, HZ, 'padwhite', n=64)
@@ -143,7 +146,7 @@ for a in (20, 200):                                                # two fire mo
     c, q = math.cos(math.radians(a)), math.sin(math.radians(a)); mx, mz = HX + c * 8.75, HZ + q * 8.75
     bar(P, (HX + c * 8.0, HY - .3, HZ + q * 8.0), (mx, HY - .3, mz), .1, 'steel'); cyl(P, .07, HY - .3, HY + .1, mx, mz, 'padred', 10); cyl(P, .12, HY - .02, HY + .08, mx, mz, 'padred', 12)
     bar(P, (mx, HY + .06, mz), (mx - c * .55, HY + .22, mz - q * .55), .09, 'padred')
-GAP = (78, 96)                                                    # degrees: where the stair comes up
+GAP = (59, 96)                                                    # degrees: where the stair comes up, 2.1 m of air over its steps
 N = 24
 for i in range(N):
     a = math.radians(i * 15 + 7.5); c, s = math.cos(a), math.sin(a)
@@ -153,12 +156,13 @@ ring(P, 8.12, 9.55, HY - .2, HY - .17, HX, HZ, 'net', GAP[1], 360 + GAP[0], n=48
 for i in range(16):
     a = math.radians(i * 22.5); cyl(P, .07, HY, HY + .05, HX + math.cos(a) * 7.95, HZ + math.sin(a) * 7.95, 'padlight', 10)
 SX = 20.4                                                         # the stair: 22 risers of 0.168, treads 0.28, going up from east to west
-slab(P, SX - .1, SX + 1.3, HY - .12, HY, 16.7, 18.3, 'steel')
+slab(P, SX - .1, SX + 1.3, HY - .12, HY - .006, 16.7, 18.3, 'steel')
 for i in range(21): slab(P, SX + 1.3 + i * .28, SX + 1.6 + i * .28, HY - (i + 1) * 3.7 / 22 - .04, HY - (i + 1) * 3.7 / 22, 17.2, 18.3, 'steel')
 for z in (17.17, 18.33):
     bar(P, (SX + 1.3, HY - .15, z), (SX + 1.3 + 21 * .28, RF + .05, z), .05, 'zinc'); bar(P, (SX + 1.3, HY + .95, z), (SX + 1.3 + 21 * .28, RF + 1.12, z), .04, 'steel')
     for i in range(0, 22, 3): slab(P, SX + 1.4 + i * .28, SX + 1.43 + i * .28, HY - (i + 1) * 3.7 / 22, HY + .95 - i * 3.53 / 21, z - .015, z + .015, 'steel')
-for x in (SX - .1, SX + 1.27): slab(P, x, x + .03, HY, HY + 1.0, 18.27, 18.3, 'steel')
+for x, z in ((SX - .1, 18.27), (SX + .58, 18.27), (SX + 1.27, 18.27), (SX - .1, 17.6)): slab(P, x, x + .03, HY - .006, HY + 1.0, z, z + .03, 'steel')
+slab(P, SX - .1, SX - .07, HY + .97, HY + 1.0, 17.6, 18.27, 'steel'); slab(P, SX - .1, SX - .07, HY + .48, HY + .5, 17.6, 18.27, 'steel'); slab(P, SX - .1, SX + 1.3, HY + .48, HY + .5, 18.28, 18.295, 'steel')
 slab(P, SX - .1, SX + 1.3, HY + .97, HY + 1.0, 18.27, 18.3, 'steel')
 slab(P, SX + .1, SX + .18, RF, HY - .12, 18.1, 18.18, 'steel'); slab(P, SX + 1.1, SX + 1.18, RF, HY - .12, 18.1, 18.18, 'steel')
 out('shell', source='sheet A-401')

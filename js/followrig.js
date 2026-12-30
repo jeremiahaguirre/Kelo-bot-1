@@ -16,11 +16,13 @@ const FCAM_RIG = {
   list: 700,         // ms between two looks at what hangs on it
   swing: 2.6, turn: 1.4, // how briskly it comes round behind, and at most how fast (radians a second)
   pull: 2.2,         // how fast the distance follows
-  most: 110          // never further off than that
+  most: 110,         // never further off than that
+  go: [1.2, 2.8], goTurn: 1, goOut: 0.45,   // the way from his door to behind it: seconds (least, most), radians a second on the average, and the share of it in which it is far enough off to see all of it
+  slack: 0.05        // what it looks at stays this near its middle, as a share of the distance: braking hard it ran on 2 u past a scooter, in and out again
 };
 const fcamRig = {
   root: null, roots: [], meshes: [], at: 0, listAt: -1e9, run: null, a: null, b: null, turnAt: 0, lo: [0, 0, 0], hi: [0, 0, 0], raw: null,
-  yawV: 0, off: 0, zoom: 1, wrote: null, base: 0, pitch: 0, ver: 0, dist: 0, tilt: 0
+  yawV: 0, off: 0, zoom: 1, wrote: null, base: 0, pitch: 0, ver: 0, dist: 0, tilt: 0, go: null
 };
 const fcamRigHead = new THREE.Vector3();
 
@@ -78,13 +80,13 @@ function fcamRigHim(B) {
   if (!(Math.hypot(x, z) < 12)) return;
   fcamRigInto(B, [u - 0.4, Math.min(h.y - r[13] - 0.4, 0.5), w - 0.4, u + 0.4, h.y - r[13] + 0.45, w + 0.4]);
 }
-function fcamRigLetGo() { const R = fcamRig; if (R.root) { R.root = null; R.raw = null; R.meshes = []; R.roots.length = 0; R.ver++; } }
+function fcamRigLetGo() { const R = fcamRig; if (R.root) { R.root = null; R.go = null; R.raw = null; R.meshes = []; R.roots.length = 0; R.ver++; } }
 // Measured each frame, a piece of it. False: nothing carries him
 function fcamRigStep(dt) {
   const R = fcamRig, root = fcamRigRoot(), now = performance.now();
   if (!root) { fcamRigLetGo(); return false; }
   if (R.root !== root) {
-    R.root = root; R.raw = null; R.a = R.b = null; R.yawV = 0; R.off = 0; R.zoom = 1; R.wrote = null; R.base = exploreCam.goal.dist; R.pitch = exploreCam.goal.pitch; R.turnAt = now; R.seen = R.lift = R.liftTo = R.lowT = R.shutT = 0;
+    R.root = root; R.raw = null; R.a = R.b = null; R.yawV = 0; R.off = 0; R.zoom = 1; R.go = null; R.begun = false; R.wrote = null; R.base = exploreCam.goal.dist; R.pitch = exploreCam.goal.pitch; R.turnAt = now; R.seen = R.lift = R.liftTo = R.lowT = R.shutT = 0;
     root.updateWorldMatrix(true, true); fcamRigList(); R.listAt = now; R.at = 0; R.run = fcamRigNone();
     for (const o of R.meshes) fcamRigAdd(o, R.run); fcamRigDone(now);
     if (R.raw) for (let i = 0; i < 3; i++) { R.lo[i] = R.raw[i]; R.hi[i] = R.raw[i + 3]; }
@@ -129,13 +131,39 @@ function fcamRigMid(out) {
   return out.set(p.x + c * u + s * w, p.y + (R.lo[1] + R.hi[1]) / 2, p.z - s * u + c * w);
 }
 // A house or a wall behind it: over that, as high as it takes to stand back all the way, before the lens is drawn in and cuts the vehicle off; down again once there has been room
-const FCAM_RIG_LIFTS = [0.18, 0.36, 0.54], FCAM_RIG_DOWN_S = 1.5;
+const FCAM_RIG_LIFTS = [0.18, 0.36, 0.54, 0.75, 0.95], FCAM_RIG_DOWN_S = 1.5;
 function fcamRigLift(yaw, dist, dt) {
   const R = fcamRig; R.liftAt = (R.liftAt || 0) - dt; if (R.liftAt > 0) return; R.liftAt = 0.2;
   const S = fcamView.s, free = l => { const p = R.pitch + l, c = Math.cos(p), d = { x: Math.sin(yaw) * c, y: Math.sin(p), z: Math.cos(yaw) * c }; return fcamCast(S, d, 0.1, dist + 1) > dist + 0.6; };
   const want = R.liftTo || 0; R.lowT = 0.2 + (R.lowT || 0); if (!free(0)) R.lowT = 0;
   if (!R.lowT && !(want && free(want))) { R.shutT = (R.shutT || 0) + 0.2; if (R.shutT >= 0.4) R.liftTo = FCAM_RIG_LIFTS.find(free) || want; } else R.shutT = 0;
   if (want && R.lowT > FCAM_RIG_DOWN_S) R.liftTo = 0;
+}
+// He has sat down: from where the lens is, first out until all of it is in the picture, and round behind it meanwhile, one move with a soft start and a soft end. By the springs it took
+// 2 to 3 s, the vehicle rolled by then and was cut off
+const fcamRigEase = u => { u = Math.max(0, Math.min(1, u)); return u * u * (3 - 2 * u); };
+function fcamRigSetOff(g, behind) {
+  const R = fcamRig, V = fcamView, c = exploreCam.cur; if (!V.on || !c) return;
+  const T = c.target, x = V.p.x - T.x, y = V.p.y - T.y, z = V.p.z - T.z, h = Math.hypot(x, z), d = Math.hypot(h, y); if (!(d > 0.5) || d > 60) return;
+  const yaw = h > 0.2 ? Math.atan2(x, z) : g.yaw, turn = fcamWrapAngle(behind - yaw);
+  R.go = { t: 0, s: Math.max(FCAM_RIG.go[0], Math.min(FCAM_RIG.go[1], Math.abs(turn) / FCAM_RIG.goTurn)), yaw, turn, pitch: Math.atan2(y, h), dist: d, x: T.x - g.target.x, y: T.y - g.target.y, z: T.z - g.target.z };
+}
+function fcamRigGoing(g, behind, q, dt) {
+  const R = fcamRig, G = R.go, c = exploreCam.cur; G.t += dt;
+  const u = fcamRigEase(G.t / G.s), o = fcamRigEase(G.t / (G.s * FCAM_RIG.goOut));
+  // (the way round it began with is kept, also when it turns off meanwhile)
+  let turn = fcamWrapAngle(behind - G.yaw); if (Math.abs(turn - G.turn) > Math.PI) turn += Math.sign(G.turn - turn) * Math.PI * 2; G.turn = turn;
+  const yaw = G.yaw + turn * u, off = Math.max(FCAM_RIG.off, Math.abs(turn) * (1 - u)); R.off = off; R.yawV = 0;
+  const p = fcamRigPlace((R.hi[0] - R.lo[0]) / 2, (R.hi[1] - R.lo[1]) / 2, (R.hi[2] - R.lo[2]) / 2, off, fcamView.fov || camera.fov, camera.aspect, fcamRigWant);
+  R.base = G.dist + (p.dist - G.dist) * o; R.pitch = G.pitch + (p.pitch - G.pitch) * u; R.lift = 0;
+  g.target.x += G.x * (1 - o); g.target.y += G.y * (1 - o); g.target.z += G.z * (1 - o);
+  g.yaw = c.yaw = yaw; g.pitch = c.pitch = R.pitch; g.dist = c.dist = R.wrote = R.base; c.target.copy(g.target); if (exploreCam.goalWas) exploreCam.goalWas.copy(g.target);
+  if (G.t >= G.s) R.go = null;
+}
+// (js/explore.js, after its spring: how far what it looks at may be off the middle)
+function fcamRigHold(t, goal, v, speed) {
+  const R = fcamRig, x = t.x - goal.x, z = t.z - goal.z, l = Math.hypot(x, z), most = R.base * FCAM_RIG.slack; if (!(l > most) || R.go) return;
+  const k = most / l; t.x = goal.x + x * k; t.z = goal.z + z * k; v.x = speed.x; v.z = speed.z;
 }
 const fcamRigWant = {};
 // The goal of the view (js/explore.js exploreCameraUpdate), each frame he is carried
@@ -151,11 +179,13 @@ function fcamRigGoal(g, dt) {
   // the player's own zoom, as a share of the length it would have; it stays for this ride
   if (R.wrote !== null && since < 400 && Math.abs(g.dist - R.wrote) > 1e-4) R.zoom = Math.max(FCAM_ZOOM[0], Math.min(FCAM_ZOOM[1], g.dist / R.base));
   const q = fcamRigPlace((R.hi[0] - R.lo[0]) / 2, (R.hi[1] - R.lo[1]) / 2, (R.hi[2] - R.lo[2]) / 2, R.off, fcamView.fov || camera.fov, camera.aspect, fcamRigWant);
-  // (softly out as a ride begins, then close after it)
-  R.seen = Math.min(1, (R.seen || 0) + dt / 0.8); const k = fcamDamp(FCAM_RIG.pull * R.seen, dt);
+  if (!R.begun) { R.begun = true; if (!mine) fcamRigSetOff(g, behind); }
+  if (R.go && mine) { R.go = null; R.base = g.dist; }
+  if (R.go) { fcamRigGoing(g, behind, q, dt); return; }
+  const k = fcamDamp(FCAM_RIG.pull, dt);
   R.base += (q.dist - R.base) * k; R.pitch += (q.pitch - R.pitch) * k;
-  if (!mine && R.seen >= 1) fcamRigLift(g.yaw, R.base * R.zoom, dt); R.lift = (R.lift || 0) + ((R.liftTo || 0) - (R.lift || 0)) * fcamDamp(1.8, dt);
-  if (!mine) g.pitch += (R.pitch + R.lift - g.pitch) * fcamDamp(3 * R.seen, dt);
+  if (!mine) fcamRigLift(g.yaw, R.base * R.zoom, dt); R.lift = (R.lift || 0) + ((R.liftTo || 0) - (R.lift || 0)) * fcamDamp(1.8, dt);
+  if (!mine) g.pitch += (R.pitch + R.lift - g.pitch) * fcamDamp(3, dt);
   g.dist = R.wrote = R.base * R.zoom;
 }
 // (from js/followcam.js: is it the vehicle, or what hangs on it?)

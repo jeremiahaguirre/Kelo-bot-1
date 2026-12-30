@@ -374,6 +374,7 @@ function exploreCameraUpdate() {
               fv.addScaledVector(acc.copy(gi).sub(cur.target).multiplyScalar(w * w).addScaledVector(fv, -2 * w).addScaledVector(exploreScratchVel, 2 * w * pass), h);
               cur.target.addScaledVector(fv, h);
             }
+            if (rig) fcamRigHold(cur.target, goal.target, fv, sp);
             g0.copy(goal.target);
           }
         } else {
@@ -1016,7 +1017,7 @@ function exploreArmStep(arm, T, want, dt, cast, out) {
 
 // The solid meshes near what the camera looks at (refreshed twice a second, or when it moves 2 units):
 // drawn, not faded see-through, not part of him, not the huge ones (the ground, the sky, the water)
-const exploreArmList = { at: -1e9, x: 0, y: 0, z: 0, reach: 0, list: [] };
+const exploreArmList = { at: -1e9, x: 0, y: 0, z: 0, reach: 0, more: 2, list: [] };
 // (shapes joined from things that stand in the scene themselves, js/chunks.js, picturebatch.js, shadowbatch.js: the
 // things are looked at, not the joined copy, which would stay solid when a door in it opens and fade as one block)
 const EXPLORE_ARM_JOINED = new Set(['chunkProxies', 'pictureBatches', 'shadowBatches', 'twins']);
@@ -1074,31 +1075,35 @@ function exploreArmKeep(top) {
       exploreArmWalk(K, Infinity);
       return K;
     }
+const EXPLORE_ARM_TOP_MS = 1500;
+function exploreArmPick(list, top, items, at, T, R) {
+      const e = exploreArmSphere.center;
+      for (let i = 0, k = 0; i < items.length; i++, k += 4) {
+        const x = at[k] - T.x, y = at[k + 1] - T.y, z = at[k + 2] - T.z, m = at[k + 3] + R + EXPLORE_ARM_FAR;
+        if (x * x + y * y + z * z > m * m) continue;
+        const o = items[i], r = exploreArmBall(o, e);
+        if (r > 60 || e.distanceToSquared(T) > (r + R) * (r + R)) continue;
+        // (still in this world, and not picked up by him since the walk)
+        let p = o; while (p && p !== top && p !== keloGroup) p = p.parent;
+        if (p === top) list.push(o);
+      }
+    }
 function exploreArmMeshes(T, reach) {
       const L = exploreArmList, now = performance.now();
       if (exploreArmKept && exploreArmKept.top.parent !== scene) exploreArmKept = null;
-      const same = now - L.at < 500 && Math.hypot(T.x - L.x, T.y - L.y, T.z - L.z) < 2 && reach <= L.reach;
+      // (at the wheel it looks twice as far round and he passes 2 u in no time: as much further then)
+      const more = reach > 12 ? 4 : 2, same = now - L.at < 500 && Math.hypot(T.x - L.x, T.y - L.y, T.z - L.z) < L.more && reach <= L.reach;
       // (the walk goes on in the frames between two looks, not on top of one, unless he goes so fast that every frame is one)
       if (exploreArmKept && (same || L.looked)) exploreArmWalk(exploreArmKept, EXPLORE_ARM_STEP_MS);
       L.looked = !same;
       if (same) return L.list;
-      L.at = now; L.x = T.x; L.y = T.y; L.z = T.z; L.reach = reach + 2; L.list = [];
-      const R = reach + 2;
+      L.at = now; L.x = T.x; L.y = T.y; L.z = T.z; L.reach = reach + 2; L.more = more; L.list = [];
+      const R = reach + more;
       for (const top of scene.children) {
         if (!top.visible || top === keloGroup || EXPLORE_ARM_JOINED.has(top.name)) continue;
         const K = exploreArmKeep(top);
         if (K) {
-          const e = exploreArmSphere.center, at = K.at;
-          for (let i = 0, k = 0; i < K.items.length; i++, k += 4) {
-            const x = at[k] - T.x, y = at[k + 1] - T.y, z = at[k + 2] - T.z, m = at[k + 3] + R + EXPLORE_ARM_FAR;
-            if (x * x + y * y + z * z > m * m) continue;
-            const o = K.items[i], r = exploreArmBall(o, e);
-            if (r > 60 || e.distanceToSquared(T) > (r + R) * (r + R)) continue;
-            // (still in this world, and not picked up by him since the walk)
-            let p = o; while (p && p !== top && p !== keloGroup) p = p.parent;
-            if (p === top) L.list.push(o);
-          }
-          continue;
+          exploreArmPick(L.list, top, K.items, K.at, T, R); continue;
         }
         let c = exploreArmTops.get(top);
         // (looked at again every ten seconds, half a millisecond's worth of them at a time: all at once they took 20 to 90 ms)
@@ -1110,12 +1115,9 @@ function exploreArmMeshes(T, reach) {
         }
         if (!c.s || c.s.center.distanceTo(T) > c.s.radius + R) continue;
         // (hidden ones too: a deck that comes on as he passes a floor counts from that frame, see exploreArmShownSolid)
-        top.traverse(o => {
-          if (!exploreArmSolid(o)) return;
-          exploreArmSphere.copy(perfBallOf(o)).applyMatrix4(o.matrixWorld);
-          if (exploreArmSphere.radius > 60 || exploreArmSphere.center.distanceTo(T) > exploreArmSphere.radius + R) return;
-          L.list.push(o);
-        });
+        // (its solid meshes are kept for EXPLORE_ARM_TOP_MS with where they stood: going through all of the farm's two thousand things twice a second was a sixth of the camera's work)
+        if (!c.items || now - c.listAt > EXPLORE_ARM_TOP_MS) { const K0 = { top, items: null, at: null, walk: null, next: 0 }; exploreArmWalk(K0, Infinity); c.items = K0.items; c.where = K0.at; c.listAt = now; }
+        exploreArmPick(L.list, top, c.items, c.where, T, R);
       }
       return L.list;
     }

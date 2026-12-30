@@ -43,4 +43,6 @@ Height: the sheet says 415 m, the tower is 35 m. Make the height one number, try
 7. His life in it, on the new places: seeing and buying, visit, coffee, sofa, sleep, all by the lift; he walks the spiral stair step by step; terrace doors open and close; never through glass, rail, water or furniture. Follow camera on both levels and outside. New things to do there (swim, fire pit, piano, library) are proposed to the coordinator, not built unasked.
 8. Old saves: owner, not owner, asleep there, in the middle of a visit. Frame times beside the build before, Low to High, on the street, on the terrace, at night. Tests: tests/penthouse.test.js, tests/tower-rooms.test.js, tests/la-towers.test.js.
 
+The helipad carries the helicopter of drawing A-402 (BUG-726, `.claude/plans/la-helicopter.md`): 15.3 m rotor, 15.9 m long; the pad and the roof's stair are built for it.
+
 Not tied to update 4. Going live only on his own yes.

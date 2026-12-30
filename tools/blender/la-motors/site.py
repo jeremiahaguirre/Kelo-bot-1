@@ -30,6 +30,12 @@ class Lot(Motors):
     def sign(self, t, x, z, ry, y=2.1, h=0.16, sub=None, bg=BLUE, w=None):
         w = w or max(len(t) * h * 0.74, len(sub or '') * h * 0.45) + 0.3; q = h * (3.2 if sub else 2.2); self.push(x, 0, z, ry)
         [self.box(s * (w / 2 - 0.12), 0, 0, 0.06, y + q, 0.06, SLATE, 'satin') for s in (-1, 1)]; self.box(0, y, 0.045, w, q, 0.03, bg, 'satin', b=0.005); self.text(t, 0, y + q - h * 1.6, 0.061, h, 0xf4f5f6, 'satin', 0.001); sub and self.text(sub, 0, y + h * 0.55, 0.061, h * 0.6, 0xf4f5f6, 'satin', 0.001); self.pop()
+    def apron(self, x0, x1, dip=0.0, walk=4.0):
+        """a drive over the pavement (frame: x along the street, +z on to the lot, 0 the lot's edge): concrete let into it, its lip laid down over the kerb to the gutter with a flare
+        at both ends, and down to the lot; dip: how high the lot's paving lies there. The town's pavement top is at 0.031, the road at -0.025"""
+        T, G, C = 0.041, -0.0205, 0xc0b9ac; k, o = -walk - 0.2, 0.62; a, b, f = x0, x1, 0.55
+        self.put([(a, G, k - 0.42), (b, G, k - 0.42), (b, T, k + 0.05), (a, T, k + 0.05), (a - f, T, k + 0.05), (b + f, T, k + 0.05), (a - f, T - 0.008, k + 0.0), (b + f, T - 0.008, k + 0.0), (a, T, -0.25), (b, T, -0.25), (b, dip + 0.003, 0.4), (a, dip + 0.003, 0.4), (a, 0.0, -0.25), (b, 0.0, -0.25)], [(3, 2, 1, 0), (4, 3, 0), (4, 0, 6), (2, 5, 1), (5, 7, 1), (8, 9, 2, 3), (11, 10, 9, 8), (8, 12, 11), (9, 10, 13)], C)
+        n = max(2, round((b - a) / 1.5)); [self.box(a + (b - a) * i / n, T - 0.002, (k - 0.25) / 2, 0.018, 0.0035, -0.25 - k, 0x857f75) for i in range(n + 1)]; [self.box((a + b) / 2, T - 0.002, z, b - a, 0.0035, 0.018, 0x857f75) for z in (k + 0.05, k + 1.35, k + 2.65, -0.25)]
     def access(self, x, z, ry):
         """the wheelchair sign, white on blue, 1.2 m"""
         self.push(x, 0, z, ry, -PI / 2); self.quad((-0.75, -0.75, Y), (0.75, -0.75, Y), (0.75, 0.75, Y), (-0.75, 0.75, Y), 0x1c55a5, 'paint')
@@ -58,6 +64,7 @@ def lines(S):
 def site(S):
     S.part('Site'); L = LOT
     for x0, x1, z0, z1 in green(): S.kerb(x0, x1, z0, z1, r=0.7 if z1 - z0 < 1.5 and x1 - x0 < 12 else 0.35)
+    S.push(0, 0, 0, PI / 2); S.apron(-31.9, -25.2); S.pop(); S.push(W, 0, 0, -PI / 2); S.apron(25.2, 31.9); S.pop()   # (the drive at Studio Way and at Station Street; none meets Ocean Avenue, as drawn)
     # the fence round the car lot, cut at the corner as drawn, and its gates
     c = 4.6; f = S.fence; z0, z1 = L['z0'], L['z1']; g0, g1 = GATE
     f(1.1, z0, g0, z0); f(g1, z0, L['x1'], z0); f(1.1, z0, 1.1, z1 - c + 0.1); f(1.1, z1 - c + 0.1, 1.1 + c, z1 + 0.1); f(1.1 + c, z1 + 0.1, L['x2'], z1 + 0.1); (x, a, b), (x2, a2, b2) = SLIDE
@@ -96,7 +103,7 @@ def site(S):
     for s in (-1, 1): S.box(s * 0.85, 7.93, 0, 0.62, 0.09, 0.32, SLATE, 'satin', b=0.02); S.box(s * 0.85, 7.915, 0, 0.52, 0.016, 0.24, 0xfff6e4, 'lamp')
     CLASSES['lamp'] = (0.6, 0.0)
     S.part('Shrub'); S.leaves(0, 0.72, 0, 1.0, 0.85, 1.0, 300, (0x4f7a3a, 0x3f6a31, 0x5d8a44, 0x35592b), 0.17)
-    S.part('ShrubFar'); S.rock(0, 0, 0, 1.75, 1.55, 1.75, lambda x, y, z: mix(0x2f5027, 0x587f42, max(0, min(1, y / 1.5))), 3, 'matte', True, 0.2, 2)
+    S.part('ShrubFar'); S.leaves(0, 0.72, 0, 1.0, 0.85, 1.0, 118, (0x4f7a3a, 0x3f6a31, 0x5d8a44, 0x35592b), 0.33)
 
 
 if __name__ == '__main__':

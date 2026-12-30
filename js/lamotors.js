@@ -281,10 +281,10 @@ function vehicleShadowsOf(node, scale) {
 // Whatever of a vehicle is not its paint (glass, chrome, trim, lamps, plates) in one draw: colour, metal, gloss and glow stand at the corners, the same
 // numbers the pieces' own materials had. brake: the vehicle's brake lamp material, whose emissiveIntensity its driver sets; its glow is read from there.
 const laRestCache = new WeakMap();   // a file's scene -> { part: geometry }
-function laRestMaterial(brake) {
+function laRestMaterial(brake, lit = true) {   // (lit: false for a parked car, its headlamps off)
       const m = new THREE.MeshStandardMaterial({ vertexColors: true, metalness: 0, roughness: 1 });
       m.userData.laNoShare = true; if (typeof matchRendererEncoding === 'function') matchRendererEncoding(m);   // (the corners' colours are linear)
-      const head = laCarMats().head, glow = { value: head.emissive.clone().convertSRGBToLinear().multiplyScalar(head.emissiveIntensity) }, stop = { get value() { return brake ? brake.emissiveIntensity : 0; } };
+      const head = laCarMats().head, glow = { value: head.emissive.clone().convertSRGBToLinear().multiplyScalar(lit ? head.emissiveIntensity : 0) }, stop = { get value() { return brake ? brake.emissiveIntensity : 0; } };
       m.onBeforeCompile = sh => {
         sh.uniforms.laGlow = glow; sh.uniforms.laStop = stop;
         sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute vec4 laMade;\nvarying vec4 vLaMade;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvLaMade = laMade;');
@@ -630,7 +630,7 @@ const LA_MOTORS = (() => {
         door: X(474), mids: [418, 555, 692, 829, 970].map(X), bayZ: 20.6, raised: [1.45, 0.1, 0.1, 1.0],
         lot: { x0: 1.2, x1: 50.9, x2: 56.4, z0: 32.2, z1: 90 }, rows: [14.005, 32.295], rz: 46.9, rn: 10, cap: 1.4, angled: [[4.6, 85.3, 0.55], [9.6, 86.9, 1.15]],
         // the showroom's four: middle x, z, turned, colour, kind; the red one is his favourite
-        show: [[X(387), 4.45, Math.PI / 2, 0x3f6f9f, 'suv'], [X(387), 10.95, Math.PI / 2, 0xc4c8cb, 'sedan'], [12, 4.35, -0.89, 0xb91c1c, 'coupe'], [11.9, 10.75, 0.89, 0x1d3f7a, 'pickup']],
+        show: [[X(387), 4.45, Math.PI / 2, 0x3f6f9f, 'suv'], [X(387), 10.95, Math.PI / 2, 0xc4c8cb, 'sedan'], [11.6, 4.35, -0.89, 0xb91c1c, 'coupe'], [11.9, 10.75, 0.89, 0x1d3f7a, 'pickup']],
         stand: [10.15, 7.7], display: [[5.0, 9.4, 0.5, 0xd9a514, 'coupe']], open: [4.7, 5.0, 2.7], carrier: [63.4, 39.5],
         lamps: [[19.491, 46.2], [37.781, 46.2], [19.491, 75.03], [37.781, 75.03], [0.6, 62], [76.4, 48], [60, 22.6], [76.4, 70]]
       };
@@ -663,6 +663,9 @@ function laMotorsCarBoxes(C) {
       const U = LA_U, belt = C.roof * 0.64;
       return [new THREE.BoxGeometry(C.l * 2 * U, (belt - C.sill) * U, C.w * 2 * U).translate(0, (belt + C.sill) / 2 * U, 0), new THREE.BoxGeometry(C.l * U, (C.roof - belt) * U, C.w * 1.6 * U).translate(-0.1 * U, (belt + C.roof) / 2 * U, 0)];
     }
+// The lamps of a car for sale are off: clear glass over silver
+let laShowHeadMat = null;
+function laShowHead() { if (!laShowHeadMat) { laShowHeadMat = new THREE.MeshStandardMaterial({ color: 0xdfe5ea, roughness: 0.12, metalness: 0.35 }); if (typeof matchRendererEncoding === 'function') matchRendererEncoding(laShowHeadMat); } return laShowHeadMat; }
 // A car to look at close by: hollow, with its seats, dash and wheel; the suv's driver's door is a part of its own (userData.door, on its hinge)
 function laShowCar(kind, colour) {
       const g = new THREE.Group(), C = LA_MOTORS_CARS[kind], U = LA_U, paint = laCarPaint(colour), stand = new THREE.Group(); g.userData.laKeep = stand.userData.laKeep = true;
@@ -672,7 +675,7 @@ function laShowCar(kind, colour) {
         if (!root || !laIsLive(g) || !stand.parent) return;
         const own = new Map(), clear = new THREE.MeshStandardMaterial({ color: 0x9fb7c9, roughness: 0.05, metalness: 0.3, transparent: true, opacity: 0.24, depthWrite: false }); clear.userData.laNoShare = true;
         if (typeof matchRendererEncoding === 'function') matchRendererEncoding(clear);
-        const binds = { CarPaint: paint, HeadLamp: laCarMats().head, ShowGlass: clear }, part = (n, to) => {
+        const binds = { CarPaint: paint, HeadLamp: laShowHead(), ShowGlass: clear }, part = (n, to) => {
           const o = laCloneVehicleGlb(root, n, U, binds, own); if (!o) return null;
           laJoinRest(o, root, n, [paint, clear], null); o.traverse(q => { if (q.isMesh && q.material === clear) { q.castShadow = false; q.renderOrder = 2; } }); to.add(o); return o;
         };
@@ -708,7 +711,7 @@ function laCarRows(spots, group, y) {
       const had = []; let rest = null;
       [...new Set(rows.map(R => LA_LOT_KINDS[R.kind]))].forEach(file => laLoadVehicleGlb('../la-motors/' + file).then(root => {
         if (!root || !rows.length || !laIsLive(rows[0].far[0])) return;
-        rest = rest || laRestMaterial(null); rest.shadowSide = paint.shadowSide = THREE.DoubleSide;
+        rest = rest || laRestMaterial(null, false); rest.shadowSide = paint.shadowSide = THREE.DoubleSide;
         rows.filter(R => LA_LOT_KINDS[R.kind] === file).forEach(R => ['Paint_', 'Rest_'].forEach((n, i) => {
           const geo = laGlbNodeToSingleGeo(root, n + R.kind, LA_U); if (!geo) return; had.push(R.far[i].geometry);
           [R.near[i], R.far[i]].forEach(o => { o.geometry = geo; if (i) o.material = rest; if (o.count) { o.computeBoundingSphere(); o.computeBoundingBox(); } o.userData.blenderModel = file; o.onBeforeRender = vehicleDrawBefore; o.onAfterRender = vehicleDrawAfter; o.onBeforeShadow = laRowShadowBefore; o.onAfterShadow = laRowShadowAfter; });
@@ -718,6 +721,7 @@ function laCarRows(spots, group, y) {
       return { rows, sort };
     }
 
+const laMotorsNight = () => (typeof SKY_STATE !== 'undefined' && Number.isFinite(SKY_STATE.night) ? SKY_STATE.night : 0);
 function* laBuildMotors(W) {
       const M = laMaterials(), Fr = laMotorsFrame(W), P = LA_MOTORS, U = LA_U, g = new THREE.Group(), F = LA_CURB + 0.06, A = 0.1;
       g.name = 'la-motors'; g.position.set(Fr.x0, 0, Fr.z0);
@@ -749,9 +753,8 @@ function* laBuildMotors(W) {
       lid(roofPlain[0], P.west, P.off, P.front, P.mid, P.H); lid(roofPlain[0], P.off, P.east, P.ofront, P.mid, P.H); lid(roofPlain[1], P.shop, P.serv, P.mid, P.rear, P.HS); lid(roofPlain[1], P.serv, P.east, P.parts, P.rear, P.HS);
       roofPlain.forEach((o, i) => { o.userData.laKeep = true; laMergeStatic(o); (i ? wroof : roof).add(o); }); g.add(roof, wroof);
       yield;
-      // on the roofs: the plant, the names on the blue band
+      // the names on the blue band (what stands on the roofs is in the model)
       const top = (h, up) => F + (h + up) * U;
-      laPolRooftopUnits(roof, (P.serv - P.west) * U, 7 * U, top(P.H, 0.22), { cx: (P.west + P.serv) / 2 * U, cz: 8.6 * U, count: 3, hatch: true }); laPolRooftopUnits(wroof, (P.serv - P.shop) * U, 8 * U, top(P.HS, 0.22), { cx: (P.shop + P.serv) / 2 * U, cz: 19.2 * U, count: 4 });
       const sign = (into, t, w, h, x, y, z, ry, on = 1.6) => { const s = laPolSignNight(W, t, w * U, h * U, { bg: '#1e4f8a', fg: '#ffffff', on, day: 0.3 }); s.position.set(x * U, y, z * U); s.rotation.y = ry; into.add(s); };
       sign(roof, 'PACIFIC MOTORS', 11.5, 1.0, (P.west + P.off) / 2, top(P.H, 0.1), P.front - 0.225, Math.PI); sign(roof, 'SERVICE & PARTS', 7.4, 0.8, (P.serv + P.east) / 2 - 0.4, top(P.H, 0.1), P.ofront - 0.225, Math.PI, 1.4); sign(roof, 'PACIFIC MOTORS', 9, 0.9, P.west - 0.225, top(P.H, 0.1), (P.front + P.mid) / 2, -Math.PI / 2);
       // the pylon at the corner of Ocean Avenue and Studio Way, on the forecourt
@@ -822,13 +825,15 @@ function* laBuildMotors(W) {
       yield;
       // palms: the forecourt's own and before the showroom's glass, as C-101 has them
       W.palmExtra = (W.palmExtra || []).concat([[1.4, 6.4], [1.4, 12.4], [7.6, 1.0], [15.4, 0.75], [23.4, 0.75]].map(([x, z]) => ({ x: Fr.x0 + x * U, z: Fr.z0 + z * U })));
-      // (each lamp's light on the ground: js/lacity.js draws them all together)
-      P.lamps.forEach(([x, z]) => (W.poolSpots = W.poolSpots || []).push({ x: Fr.x0 + x * U, y: A + 0.03, z: Fr.z0 + z * U, size: 26, k: 0.8 })); [80.5, 85.5].forEach(z => W.poolSpots.push({ x: Fr.x0 + 60.75 * U, y: A + 0.08, z: Fr.z0 + z * U, size: 12, k: 0.8 }));
+      // each lamp's light on the ground. Its own, not the town's list: those come on a third when the sky is overcast, and a lit lot by day looks wrong
+      const pools = [], nights = [];
+      P.lamps.forEach(([x, z]) => pools.push({ x: x * U, y: A + 0.03, z: z * U, size: 26, k: 0.8 })); [80.5, 85.5].forEach(z => pools.push({ x: 60.75 * U, y: A + 0.08, z: z * U, size: 12, k: 0.8 }));
       laMergeStatic(g);
+      laLampPools({ poolSpots: pools, nightMats: nights, group: g });
       W.group.add(g);
       W.roofs = W.roofs || [];
       W.roofs.push({ roof, group: g }, { roof: wroof, group: g, tag: 'workshop' });
-      W.motors = { g, plain, roof, wroof, roofPlain, F, A, x: Fr.x0 + P.W * U / 2, z: Fr.z0 + P.D * U / 2, rest: 0, slide: 0, floors: [tile, shop, pink], indoors, parked };
+      W.motors = { g, plain, roof, wroof, roofPlain, F, A, x: Fr.x0 + P.W * U / 2, z: Fr.z0 + P.D * U / 2, rest: 0, slide: 0, nights, floors: [tile, shop, pink], indoors, parked };
       LA_MOTORS_FILES.forEach(f => laLoadStudioGlb(f)); W.ticks.push((t, dt) => laMotorsTick(W, dt));
       yield;
       // (js/roomsight.js: glass before and at the park side, solid to the workshop and the offices, whose corridor is open)
@@ -842,7 +847,8 @@ function* laBuildMotors(W) {
       const deal = {
         id: 'motors', name: 'Pacific Motors', g, frame: g, H: P.H * U,
         sunAt: new THREE.Box3(new THREE.Vector3(LA_ORIGIN.x + Fr.x0 + P.west * U, 0, LA_ORIGIN.z + Fr.z0 + P.front * U), new THREE.Vector3(LA_ORIGIN.x + Fr.x0 + P.serv * U, P.H * U, LA_ORIGIN.z + Fr.z0 + P.mid * U)),   // (the sun lay on its floor under the closed roof, beyond the shadow box round him, BUG-754)
-        lightAt: { ...p(17, 7.6), y: 3.7 }, lightPower: 26, camH: 18, camOut: -10,
+        lightAt: { ...p(17, 7.6), y: 3.7 }, get lightPower() { return 26 - 16 * laMotorsNight(); },   // (after dark its floor stood close to white under as much light as by day)
+        camH: 18, camOut: -10,
         door: p(P.door, -0.25), entryIn: p(P.door, 3.2),
         counter: { ...p(22.6, 8.5), faceY: Math.PI, via: [aisle] },
         browse: [
@@ -867,7 +873,7 @@ function* laBuildMotors(W) {
 // The two files' materials: one of each kind, the lamps by the town's night, paint drawn over the ground it lies on
 function laMotorsDress(W, body) {
       const D = W.motors; if (!D.own) {
-        D.own = { lit: laShopLampMat(), lamp: laPolNightMat(W, { color: 0xfff8e6, emissive: 0xffe2a3, on: 2.2, day: 0.05 }), glow: new THREE.MeshBasicMaterial({ vertexColors: true }),
+        D.own = { lit: laShopLampMat(), lamp: laPolNightMat({ nightMats: D.nights }, { color: 0xfff8e6, emissive: 0xffe2a3, on: 2.2, day: 0 }), glow: new THREE.MeshBasicMaterial({ vertexColors: true }),
           pane: new THREE.MeshStandardMaterial({ color: 0x9cc3dc, roughness: 0.05, metalness: 0.3, transparent: true, opacity: 0.22, depthWrite: false }), paint: new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.8, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }) };
         [D.own.glow, D.own.pane, D.own.paint].forEach(m => { m.userData.laNoShare = true; if (typeof matchRendererEncoding === 'function') matchRendererEncoding(m); });
       }
@@ -879,12 +885,12 @@ function laMotorsDress(W, body) {
 const LA_MOTORS_LAMPS = { k: 0.34 };
 function laMotorsLamps(W, mat) {
       const D = W.motors, P = LA_MOTORS, x = LA_ORIGIN.x + D.g.position.x, z = LA_ORIGIN.z + D.g.position.z;
-      const U = D.lampU || (D.lampU = { kMoRoom: { value: [[P.west, P.off, P.front, P.mid], [P.off, P.east, P.ofront, P.parts], [P.off, P.serv, P.parts, P.mid], [P.shop, P.serv, P.mid, P.rear], [P.serv, P.east, P.parts, P.rear]].map(([a, b, c, d]) => new THREE.Vector4(x + a * LA_U, x + b * LA_U, z + c * LA_U, z + d * LA_U)) }, kMoTop: { value: [P.H, P.H, P.H, P.HS, P.HS].map(h => D.F + h * LA_U) }, kMoLit: { value: LA_MOTORS_LAMPS.k } });
+      const U = D.lampU || (D.lampU = { kMoRoom: { value: [[P.west, P.off, P.front, P.mid], [P.off, P.east, P.ofront, P.parts], [P.off, P.serv, P.parts, P.mid], [P.shop, P.serv, P.mid, P.rear], [P.serv, P.east, P.parts, P.rear]].map(([a, b, c, d]) => new THREE.Vector4(x + a * LA_U, x + b * LA_U, z + c * LA_U, z + d * LA_U)) }, kMoTop: { value: [P.H, P.H, P.H, P.HS, P.HS].map(h => D.F + h * LA_U) }, kMoLit: { value: new THREE.Vector3().setScalar(LA_MOTORS_LAMPS.k) } });
       const prev = mat.onBeforeCompile, key = mat.customProgramCacheKey, plain = prev === THREE.Material.prototype.onBeforeCompile;
       mat.onBeforeCompile = function (sh, r) {
         if (!plain) prev.call(this, sh, r);
         Object.assign(sh.uniforms, U);
-        sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nuniform vec4 kMoRoom[5];\nuniform float kMoTop[5];\nuniform float kMoLit;')
+        sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nuniform vec4 kMoRoom[5];\nuniform float kMoTop[5];\nuniform vec3 kMoLit;')
           .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n{ vec3 kN = inverseTransformDirection(normal, viewMatrix), kP = cameraPosition - inverseTransformDirection(vViewPosition, viewMatrix) * length(vViewPosition) + kN * 0.35; float kIn = 0.0; for (int i = 0; i < 5; i++) { vec4 b = kMoRoom[i]; if (kP.x > b.x && kP.x < b.y && kP.z > b.z && kP.z < b.w && kP.y < kMoTop[i]) kIn = 1.0; } totalEmissiveRadiance += diffuseColor.rgb * kIn * kMoLit * (0.86 + 0.14 * kN.y + 0.08 * kN.x); }');
       };
       mat.customProgramCacheKey = () => (plain ? '' : key.call({ onBeforeCompile: prev })) + '|laMotorsLamps';
@@ -943,7 +949,9 @@ function laMotorsTick(W, dt) {
       }
       // the cars indoors stand in the lamps' light too; after dark, to eyes used to it, those give less than by day
       if (D.building && D.indoors.length) D.indoors = D.indoors.filter(c => { if (!c.userData.blenderModel) return true; const own = new Set(); c.traverse(o => { if (o.isMesh && o.material.isMeshStandardMaterial && !Object.values(laCarMats()).includes(o.material)) own.add(o.material); }); own.forEach(m => laMotorsLamps(W, m)); return false; });
-      if (D.lampU && typeof SKY_STATE !== 'undefined' && Number.isFinite(SKY_STATE.night)) D.lampU.kMoLit.value = LA_MOTORS_LAMPS.k * (1 - 0.45 * SKY_STATE.night);
+      // (the lot's lamps after dark only, whatever the clouds do)
+      if (typeof SKY_STATE !== 'undefined' && Number.isFinite(SKY_STATE.night)) { const dark = Math.min(1, Math.max(SKY_STATE.night, (SKY_STATE.dusk || 0) * (SKY_STATE.hour > 12 ? 0.7 : 0.2))); D.nights.forEach(n => { n.mat[n.prop] = n.on * dark; }); }
+      if (D.lampU) { const n = laMotorsNight(), k = LA_MOTORS_LAMPS.k * (1 - 0.45 * n); D.lampU.kMoLit.value.set(k * (1 + 0.08 * n), k, k * (1 - 0.16 * n)); }   // (a little warmer then, against the night's blue)
       if (D.parts) {
         const bx = c.x - LA_ORIGIN.x - D.g.position.x, bz = c.z - LA_ORIGIN.z - D.g.position.z, off = Math.hypot(Math.max(P.west * LA_U - bx, 0, bx - P.east * LA_U), Math.max(P.front * LA_U - bz, 0, bz - P.rear * LA_U), Math.max(0, c.y - 9));
         for (const [n, far] of [['Rooms', LA_MOTORS_SEEN.rooms], ['Work', LA_MOTORS_SEEN.work], ['Parts', LA_MOTORS_SEEN.parts]]) { const o = D.parts[n], on = off < far; if (o && o.visible !== on) { o.visible = on; o.userData.solidKept = !on; } }

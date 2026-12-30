@@ -1,6 +1,6 @@
 // Pacific Motors from fixed places, in the lot's own frame (js/lamotors.js laMotorsFrame: x east, z south from Ocean Avenue, units):
 // node scripts/la-motors-look.cjs _site <fast|balanced|high> <outdir> <hour> <view,view|all> [width] [height] [dpr]
-// (views '-': it stays open and takes lines of views from its input; an empty line ends it)
+// (views '-': it stays open and takes lines of views from its input; 'hour 20' sets the time, 'size 1000 1160' the picture's, 'eval <js>' prints what it gives; an empty line ends it)
 // a view is a name of VIEWS or name:x,y,z,lookx,looky,lookz[,fov][,open]   (open: roofs off, his room's lamp on)
 const { chromium } = require('playwright'), http = require('http'), fs = require('fs'), path = require('path');
 const [,, ROOT, GFX, OUT, HOUR, WHICH = 'all', VW = 1200, VH = 675, DPR = 1] = process.argv;
@@ -42,6 +42,6 @@ srv.listen(0, '127.0.0.1', async () => {
   }
   console.log('done');
   };
-  if (WHICH !== '-') await take(WHICH); else { console.log('ready'); for await (const l of require('readline').createInterface({ input: process.stdin })) { if (!l.trim()) break; if (/^hour /.test(l)) await p.evaluate(h => { window.__h = h; }, +l.slice(5)); else await take(l.trim()).catch(e => console.log('done', e.message)); } }
+  if (WHICH !== '-') await take(WHICH); else { console.log('ready'); for await (const l of require('readline').createInterface({ input: process.stdin })) { if (!l.trim()) break; if (/^hour /.test(l)) await p.evaluate(h => { window.__h = h; }, +l.slice(5)); else if (/^size /.test(l)) { const [w, h] = l.slice(5).split(' ').map(Number); await p.setViewportSize({ width: w, height: h }); } else if (/^eval /.test(l)) console.log(JSON.stringify(await p.evaluate(l.slice(5)).catch(e => e.message)), '\ndone'); else await take(l.trim()).catch(e => console.log('done', e.message)); } }
   console.log('errors', errs.length, errs.slice(0, 4).join(' | '), JSON.stringify(info)); await b.close(); process.exit(0);
 });

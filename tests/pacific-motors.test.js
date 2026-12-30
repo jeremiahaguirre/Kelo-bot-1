@@ -157,6 +157,7 @@ function setupMotorsContext() {
     globalThis.laShopLampMat = function laShopLampMat() { return { name: 'shopLamp', emissive: 0xfff8e6, userData: {} }; };
     globalThis.laPolNightMat = function laPolNightMat(W, o) { return { name: 'nightMat', ...o, userData: {} }; };
     globalThis.laPolRooftopUnits = function laPolRooftopUnits() {};
+    globalThis.laLampPools = q => { W.pooled = q.poolSpots.length; q.nightMats.push({ mat: {}, on: 0.3, prop: 'opacity' }); };   // (no canvas here)
     globalThis.laSignBack = m => m;
     globalThis.laPolSignNight = function laPolSignNight(W, text, w, h) {
       const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), {});
@@ -285,6 +286,14 @@ describe('Pacific Motors after C-101 and A-102 (BUG-723)', () => {
       laShowRoomOf(shop, false); ease(); return { ...a, back: roof.visible === true && L.intensity === 0, camOut: shop.camOut };
     })()`);
     assert.ok(res.off && res.back && res.on > 0 && res.camOut < 0); assert.ok(res.x > PLAN.walls.west && res.x < PLAN.walls.off && res.z > PLAN.walls.front && res.z < PLAN.walls.mid);
+  });
+  it('keeps the lot\'s lamps off by day, clouds or not, and lights them after dark', () => {
+    const r = runInCtx(setupMotorsContext(), `(() => { const D = W.motors, n = D.nights[0], out = { pooled: W.pooled, town: (W.poolSpots || []).length }; globalThis.camera = { position: { x: 1e6, y: 0, z: 1e6 } }; D.now = false; D.building = D.site = true; D.lampU = null; D.parts = null; D.parked = { sort() {} };
+      for (const [k, sky] of Object.entries({ cloudy: { night: 0, dusk: 0, overcast: 1, hour: 13 }, night: { night: 1, dusk: 0, overcast: 0, hour: 22 } })) { globalThis.SKY_STATE = sky; D.at = -1e9; laMotorsTick(W, 0.016); out[k] = n.mat.opacity; } return out; })()`);
+    assert.equal(r.pooled, PLAN.lamps.length + 2); assert.equal(r.town, 0, 'none in the town\'s list, which clouds light'); assert.equal(r.cloudy, 0); near(r.night, 0.3, 1e-6, 'after dark');
+  });
+  it('drops the kerb where its drive meets Studio Way and Station Street', () => {
+    for (const [x0, x1, road] of [[-4.7, 0.5, -4.62], [PLAN.W - 0.5, PLAN.W + 4.7, PLAN.W + 4.62]]) { const T = SITE.Site.filter(t => t.every(p => p[0] > x0 && p[0] < x1 && p[2] > 24 && p[2] < 33 && p[1] < 0.06)), b = bounds(T.filter(t => t.some(p => Math.abs(p[0] - road) < 0.02))); near(b.lo[1], -0.0205, 0.003, 'its lip lies on the road'); near(b.hi[1], 0.041, 0.003, 'and comes up to the pavement'); assert.ok(b.hi[2] - b.lo[2] > 6.6, 'as wide as the drive'); }
   });
   it('has cars of the size the game reckons with, six kinds on the lot and four different ones indoors', () => {
     const { read } = require('./machine-attach.js'), J = JSON.parse(runInCtx(setupMotorsContext(), `JSON.stringify({ cars: LA_MOTORS_CARS, show: LA_MOTORS.show, kinds: LA_LOT_KINDS, mix: LA_LOT_MIX })`));

@@ -671,7 +671,7 @@ function laRideCamFrame(dt, him) {
 // The ride itself: the whole train from behind, along its rails and a little from above (Jeremiah, 2026-12-30, BUG-729; the size and the place by js/followrig.js
 // fcamRigPlace, like every other vehicle's). As he sits down the lens goes out by the door that still stands open, and behind the train as it sets off; as it runs in it
 // comes forward to the platform beside his door and sees him step out.
-const LA_TRAIN_CAM = { wide: 0.6, side: 6.3, up: 2.5, out: 4.6, near: 6, leg: 5, along: 3.4, by: 3.5 };   // (what a bend adds to the train's half width; the place on the platform; u a second out of the door; the train's speed as it comes forward; s it takes; so far beside the door; how close it goes along the train)
+const LA_TRAIN_CAM = { wide: 0.6, side: 6.3, up: 2.5, out: 4.6, near: 2.5, leg: 4.5, along: 3.4, by: 3.5 };   // (what a bend adds to the train's half width; the place on the platform; u a second out of the door; the train's speed as it comes forward; s it takes; so far beside the door; how close it goes along the train)
 // (how far along the rails a place in one of its cars is)
 const laPathS = (T, car, x) => T.s - car * (LA_CAR.len + LA_CAR.gap) - LA_CAR.len / 2 + x;
 function laTrainCamFrame(dt, him, c) {

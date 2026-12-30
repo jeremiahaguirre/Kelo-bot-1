@@ -873,11 +873,11 @@ const LA_SLICE_SEEN_MS = 6;     // work a frame while the world is seen (the tra
 const LA_SHAPES_A_FRAME = 48;   // shapes sent to the graphics card a frame behind the black
 const LA_HOLD_LAYER = 6;        // nothing is on it: the camera draws nothing while home's shaders are prepared
 // (a step that yields true wants the next one to start in a fresh frame)
-async function laInFrames(steps) {
+async function laInFrames(steps, slice = LA_SLICE_MS) {
       let r;
       do {
         const t0 = performance.now();
-        do r = steps.next(); while (!r.done && r.value !== true && performance.now() - t0 < LA_SLICE_MS);
+        do r = steps.next(); while (!r.done && r.value !== true && performance.now() - t0 < slice);
         laTrip.sliceMs = Math.max(laTrip.sliceMs || 0, performance.now() - t0);   // (the longest: scripts/la-entry-probe.cjs)
         // (a hidden tab draws no frames: nothing to keep smooth, so it goes straight on)
         if (!r.done && !document.hidden) { await keloNextFrame(); if (laTrip.abort) throw new Error('aborted'); }
@@ -1260,8 +1260,9 @@ async function laTripStart(reason = 'Off to LA') {
         const line = laHomeLine(st);
         laTrip.homePath = line.path; laTrip.homeStopS = line.stopS;
         const walking = laWalkTo(st.entrance);
-        // (the train is made now, and drawn when it comes; its lights are prepared for on the way)
-        laTrip.train = laBuildTrain();
+        walking.catch(() => {});   // (broken off while the train is made: said below, once)
+        // (the train is made now, a few ms a frame while he walks, and drawn when it comes; its lights are prepared for on the way)
+        laTrip.train = await laInFrames(laBuildTrainSteps(), LA_SLICE_SEEN_MS);
         const trainReady = laPrepareForTrain(laTrip.train).catch(e => { if (String(e && e.message) !== 'aborted') console.warn('LA train', e); });
         // (the station's own shapes and the train's go to the graphics card on the way too, a few a frame: js/shaderwarm.js)
         if (typeof shaderWarmShapesAt === 'function') {

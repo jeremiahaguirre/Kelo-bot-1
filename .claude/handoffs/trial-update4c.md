@@ -1,3 +1,33 @@
+# Update 4 join #15 (2026-12-30), branch trial/update4c. No PR, no AI lines. HANDED OVER to #16 (context full)
+TESTED SHA a38ed6d (after it only notes): 90 of 90 affected files (base b40fe04), both builds, smoke 0, live's six saves nothing lost, 0 page errors, 11 of 11 clear. "The bad morning" is cured in it; one short wait is left, see there. Live = main 1dad8db, game code 3d6f65ad1.
+## Joined, each a merge of its own; checker still 917c48a7ba
+| branch | merge | affected files (base the one before) |
+|---|---|---|
+| fix/la-studio 6277442e1 (train light) | 0380d70 | 51 of 51 |
+| fix/hands-mind6 a024d973e and fix/update4-proof 223f6bcf | 65293f7, b47de0a | 565 of 565, one round |
+| fix/camera-out3 135733e2a (READY 2, holds READY 1) | in 3413172 | 108 of 108 |
+| fix/la-studio 62485d055 (sound stage, crew, kitchen) | in b40fe04 | round-st: 34 of 34, all else good too |
+Each of the first three rounds: both builds, smoke 174 models 0 errors, live's six saves nothing lost, 0 page errors, 11 of 11 clear.
+## THE BAD MORNING: found, cured in d1f1576
+Seed 7, 7:00 to 10:00 on Low, answered, on 3413172: from 7:18 he stood at (2.7,-1.2) and every way was "shut" till 10:00 (bad-morning.jpg, the right picture). bis: live and 0380d70 good; 65293f7 (hands-mind6 on it), b47de0a, 3413172 bad.
+Cause: js/garage.js garageStepTo took the place of the printer on its bench from the bench's matrix; the bench had just been built (js/printer.js buildPrinterStation3D) and not been drawn, so it lay at 0,0 of the map. He walked there out of the Workshop, 79 u. Cure: the parents' matrices first. tests/step-to-new-bench.test.js, red without.
+PROOF on d1f1576: both mornings whole, 7:00 to 10:00: printer set up at (56,-1); seed 23 no shut way; seed 7 one (before: 72 cards); 0 held, 0 vanished, let through 0, 0 page errors.
+OPEN, the one left, FIRST THING FOR #16: seed 7, second 3541 (8:58): e-scooter parked and plugged in at its dock, he stands at (21,4) with "the way to the Post Office is shut" for 222 s, then goes on with something else. The Post Office is a few steps off. Cause not looked into; live not played that far (only to second 1200), so whether live has it is not known. Again: morning.sh 5400 7 live <build>.
+Also seed 7 now has 29 long stands (over 40 s) in 90 minutes, many are looking and reading; not gone through one by one, not set beside live.
+OPEN (Find a way): a walk inside a building let him out through its wall; once boxed in at that spot he never got out in 2.7 h of the day. What encloses it is not identified.
+## Played on 3413172 (chain6.sh), once each, let through 0, vehicles 0 s
+KX308 fuelled true 312.6 s (he 0.67 s in things); fetch true; 26 balls, 0 slow; both mornings 0 held over 20 s, 0 vanished, 0 page errors; way home 22:00 0 page errors (BUG-717 not seen); Kuber came to the end of its way; tower and forklift to floor 3: some of the sheets looked at, he is in view, no cut to the street.
+NOT proven: the parked vehicles after a trip to LA (yardafter.js: only the e-scooter stood in that state; play it with --save .claude/handoffs/fresh-eyes3b/farm.json). Its "laWorld is not defined" is the scene's own (lib.js before LA is loaded), on both builds.
+## Next
+1. The 222 s by the scooter's dock (above): cause, and does live do it.
+2. chain7.sh st p2: la-studio's plays (shoot of the cereal ad on live's save, hall, door, crew, Low beside b47de0a). Look at the pictures, the seats of js/lacrowd.js.
+2b. fix/smooth-play3, EXACTLY c6e1d1d: conflict in js/latrain.js, take both changes; live's six saves and the farm's frame time (smooth-play2, in the trial, keeps far chunks from being joined).
+3. fix/la-sun, EXACTLY 92f3a6297 (named by the coordinator 06:00 UTC, NOT begun): the sun's aim point stayed at home in LA (js/homeaway.js), live too. Merge, round.sh b40fe04 <name>, home-away and matrix-fast tests in it; LA frame time Low and High beside 3413172 in turns; pictures in LA at 9, 13, 18, 22 o'clock for glare (white signs, train, cafe, boardwalk): report what is too bright, do not tune.
+4. smooth-play's four timing scripts (hitches, set-off, grass-late, same-ways): NOT run, nothing may run beside them.
+5. npm test in full after the last branch: NOT run (last on a7a4090).
+The 85 road entries are Update 4 proof #1's (session_014qc4kGgKWdxaKMzusFjvpM), on 4c919a6; chain4.sh was not started.
+Tools new: live15.py (our results.json beside live's count), good.sh, then.sh, chain6.sh, chain7.sh, morning.sh. Set up: scripts of older joins also hold old scratchpad paths: sed them all, not only SCRATCH. A merge can be made in a worktree while a round runs, then --ff-only.
+
 # Update 4 join #14 (2026-12-30), branch trial/update4c. No PR, no AI lines. HANDED OVER to #15 (context full)
 TESTED SHA 4c919a6 (after it only notes and scripts). Before it 5dd6485, 7d6bc55, cd44b5b, 989e97b. Live = main d25438f, game code 3d6f65ad1.
 ## Joined, each a merge of its own; every one: affected tests, both builds, smoke 174 models 0 errors, live's six saves nothing lost, 0 page errors, 11 of 11 machines clear, checker still 917c48a7ba

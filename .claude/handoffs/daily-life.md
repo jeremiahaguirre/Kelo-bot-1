@@ -1,8 +1,26 @@
 # fix/daily-life (Daily life #1, #2, #3): his whole day
-## START HERE (Daily life #3 to #4, 2026-12-30)
+## START HERE (Daily life #4, 2026-12-30)
+Game code 8b62612. In it: trial/update4c d1f1576, fix/driving-last2 035d09ef, fix/la-days 4548f5ad. No READY given yet.
+**Goal (coordinator):** seeds 7 and 23, letters UNANSWERED: standing free under 60 min, never still over about 20 min, no pastime within 3 h, money and work not behind live's.
+**Do next:** 1) read n7 and n23 (both whole days on 8b62612, started 08:0x UTC, SCRATCH/runs, may be lost with this machine: day.sh here plays them again). 2) The full gates on the final sha with NOTHING edited meanwhile (round.sh of trial-update4c, base d1f1576): the only round so far was on 3e5f8d8 with files changed under it: 2 tests red, both cured; builds, smoke, six old saves good. 3) READY C1 with one sha. 4) The week (7, 23, 42), frame times, READY C.
+**Point 0, north field, CURED and played** (one play each): with the drill still on from the south field its end caught the parked combine by 0.1 u, he tried the same line for 50 min. Now field to field beside the yard goes by the planned way (js/farmshunt.js farmAlongYard, farmToolDrive), then the road's edge on the fields' side; farmGo ends to and fro on one spot after 90 s. Joined with driving-last2: drill 8 of 8 strips, plough 6 (of 25), disc 7 (of 9). It came with update 4 (straight on, BUG-563), not with this branch. seed3.x.js, plough.x.js, disc.x.js play it.
+**Point 1, nobody answers:** full day in LA till 18 to 21 h (js/lalife.js dayOver), garden beds, lake walk, balloon field, six machines a sitting, easyWork before he sits (js/readydeeds.js), 10 min at the lake then the cafe.
+| whole days, unanswered, one each | d7 (b1eb681) | k7 (80888d2, only till 20:42) | d23 farm (c268d84) | live 7 / farm |
+|---|---|---|---|---|
+| standing free, min | 55 | 16 | 25 | 65 / 16 |
+| pastime within 3 h / NetNode | 0 / 6 | 0 / 4 | 14 / 9 | 92, 90 / 8, 15 |
+| money at the end | $4854 | $978.50 | $200098 | $0 / $199048 |
+| slept | 1 | 0 | 3 | 0 / not looked up |
+Cured after them, NOT played: film parts rest 3 h (ten in d7, seven in k7; probably not always written down, now at the audition), his bench x4, cafe in the rain x5, second LA trip 9 min after the first, need and bed over a shut way.
+**BUG-737:** k7 stood before the garden from 20:42 to the end. In his way: a street lamp 0.54 u from the garden's pin; the pin is moved. Why js/findaway.js never let go is NOT known: Driving #78 (session_014qc4kLkJySH9KauNeyEuGb) owns that. spots.x.js lists his places that are blocked: flowers stand 1 (-28.8, 3.3) has 0.1 u of room, not looked into.
+**LA day (BUG-713):** in d7 he drank, ate, came home worn out about 19:30, one trip. In d23 the second trip (cured, not played).
+**Not done:** the "same job begun again" line in day-table.mjs counts the scooter's plug and the gloves too: read only the real jobs.
+
+## Daily life #3 to #4 (done or overtaken where the part above says so)
 Tip: game code a72a799 = B + the cures below + trial/update4c deda77c (js/lalife.js merged by hand). On it only: LA tests, bundle-load, guard-names (451 of 451), build:site. FULL GATES NOT RUN since B. B is on trial as a step, not the end.
 **The measure (coordinator, from Jeremiah's wish):** seed 7 AND 23, letters UNANSWERED: standing free under 60 min a day, never still for more than about 20 min at a time, no pastime again within three hours, money and what he gets done not behind live's.
 **Do, in this order**
+0. FIRST, A CIRCLE THAT LOOKS LIKE WORK: farm day 110 unanswered on build B (uf-rows.txt): he sets about seeding the north field again and again, at 16:52, 17:34, 19:04, 19:38, 21:00, 21:21 and 21:47, each time some 360 to 880 s of riding, then "At his farm", and at it again: 52 min of the clock. Live (vuf) does it once, 19:29, 8 min. Not known: why each try ends, whether the field was ever finished, whether it is mine or trial f4a9931's (play the same on trial alone: b/trial). Seen on neither day: a card for seeding the middle field. The day answered by Daily life #2 (bfa) did not have it. day-table.mjs does not count such a thing: add "the same job begun again" to it.
 1. Work that needs nobody and nothing asked for, so that he does not sit: garden, trees, gathering, digging and prospecting, quarry and forest, repairs, cleaning, snow or lawn, practice, selling what he has (tradeCounterOnMyOwn), arcade, the dog, LA. In runAutonomousLifeTick (js/agent.js) most of these stand behind small chances or a missing tool; he sits in js/readydeeds.js takeItEasy as soon as pbSubjects is empty. Idea, not begun: before he sits, takeItEasy goes through what canTryKey allows with no chance in between, and sits 10 min of the clock (20 of his) at most, then not again for an hour. In a new game he owns next to nothing (seed 7: 2 or 3 things all day): look first at which of these really go with empty hands. Nothing from nowhere, his own will stays.
 2. merge fix/la-days' READY 2 (same file js/lalife.js), then one LA day of your own with evening: thirst, tiredness, the way home, no circles. NOTHING of the LA choice below has been watched in LA but the earning trip.
 3. Replay seed 7 and 23 unanswered (day.sh, two at a time, each a command of its own with a two-hour limit: seed 7 35 to 45 min, the farm about 105), live's are in vu7 and vuf. 4. The week (7, 23, 42), ours and live. 5. The gates (trial-update4c/round.sh), frame times, READY C.
@@ -26,8 +44,16 @@ CORRECTION: every "0 things held that no step names" below, and in the two short
 | cards over things over | 4, 11 s | 294, 3034 s | 9, 30 s |
 | slept / money at the end | 1 / $0 | 0 / $0 | 1 / $127.50 |
 FAULT of B: five hours sitting by the lake with nothing asked for coming. Cured after it (js/readydeeds.js easyRead, readyAllRest; js/lalife.js laShortOfMoney, longDay): three machines read up on a sitting, LA to earn under $30 (played: 8:40 to 9:40, $127.50), a full day there when nothing waits at home, no old pastime from longest ago as a whim. The last three NOT yet measured (x7 runs).
-Farm day 110 (uf, build B): standing free 15 min, riding 234, all three fields ploughed, disced and seeded, NetNode 5, stale cards 0, 0 page errors. 14 things "vanished" (repaired held-page.js: firewood, shovel, telescope, "could not set it down"): for Hands #6, whose session is gone. Open: 21:26 "Staying the night on the farm" broken off after 2 s by a tidy-up's throwing away, then to bed at home at 21:33 (cause guessed, not found).
-Next: whole days unanswered ours (running), live the same, table; the week; an LA day; READY C. Setup: live's build from origin/main, trial-update4c/round.sh for the gates; OUT=<scratch> bash daily-life/day.sh <site> <name> <seed> 30000 (seed 23: DAY=110 FARM=farm-year-110.json).
+Farm day 110 (uf, build B): standing free 15 min, riding 234, all three fields ploughed and disced; CORRECTED: seeding was NOT done with, see point 0 on top; NetNode 5, stale cards 0, 0 page errors. 14 things "vanished" (repaired held-page.js: firewood, shovel, telescope, "could not set it down"): for Hands #6, whose session is gone. Open: 21:26 "Staying the night on the farm" broken off after 2 s by a tidy-up's throwing away, then to bed at home at 21:33 (cause guessed, not found).
+| farm day 110, 7:00 to 23:40, unanswered | ours B (uf) | live (vuf) |
+|---|---|---|
+| standing free / on foot / riding, min | 15 / 121 / 234 | 16 / 93 / 240 |
+| north field seeded | begun 7 times, 52 min | once, 8 min |
+| same pastime within 3 h / NetNode | 3 / 5 | 8 / 15 |
+| cards over things over | 0 | 45, 399 s |
+| money (from 200000) | 198448.50 | 199048 (an office shift, a shop website) |
+| vanished from his hands / page errors | 14 / 0 | 6 / 0 |
+Next (old list): whole days unanswered ours, live the same, table; the week; an LA day; READY C. Setup: live's build from origin/main, trial-update4c/round.sh for the gates; OUT=<scratch> bash daily-life/day.sh <site> <name> <seed> 30000 (seed 23: DAY=110 FARM=farm-year-110.json).
 
 **READY A = 5aaa30f** (cf926ed + trial/update4c adfa68c81), reported to the coordinator 2026-12-29: two mornings played (7:00 to 10:06, seeds 7 and 23), affected tests 682 files passed, bundle-load and guard-names 6/6, both builds, smoke 0 errors. Not run for A: live's old saves, frame times, a whole day.
 

@@ -539,14 +539,15 @@ function chooseDigSpot() {
       if (unfinished.length && Math.random() < 0.6) return pick(unfinished);
       // Somewhere open: off every building, its grounds, and with room for the pile beside it
       // (with LA and his machines: in the field beside the Workshop, the one place they get to, BUG-502. Of the whole valley it was all but never hit)
-      let x = 0, z = 0;
+      let x, z;
       const field = typeof digNoWay === 'function' && digNoWay(0);
-      for (let i = 0; i < 40; i++) {
+      // (forty tries were not always enough, and the last one counted even where he may not dig: now and then the pile lay on his goods' place, BUG-719. None: null, he does not dig now)
+      for (let i = 0; i < 400; i++) {
         x = Math.round((field ? randRange(76, WORLD_MAX_X - 3) : randRange(WORLD_MIN_X + 6, WORLD_MAX_X - 6)) * 10) / 10;
         z = Math.round((field ? randRange(WORLD_VALLEY_MIN_Z + 1, TOWN.minZ - 0.5) : randRange(-36, TOWN.minZ - 0.5)) * 10) / 10;
-        if (!shut(x, z) && !earthworkBlocked(x, z) && !digOnRoad(x, z, DIG_HOLE_R) && pileOffRoad(x, z) && !(typeof pointBlocked === 'function' && pointBlocked(x, z, { x: 999, z: 999 }))) break;
+        if (!shut(x, z) && !earthworkBlocked(x, z) && !digOnRoad(x, z, DIG_HOLE_R) && pileOffRoad(x, z) && !(typeof pointBlocked === 'function' && pointBlocked(x, z, { x: 999, z: 999 }))) return { x, z };
       }
-      return { x, z };
+      return unfinished.length ? pick(unfinished) : null;
     }
 
 function diggingChance() {

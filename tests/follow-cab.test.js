@@ -78,5 +78,5 @@ test('in and out again without having driven: the place to get out by is looked 
   w.ctx.state.riding = null; w.ctx.vehClimb = { id: 'v1', dir: 'out', from: { x: 2, z: 0 }, to: { x: 2, z: -2.6 } }; go(60); assert.equal(C.dir, 'out'); assert.ok(!hidden(w, V(2, 1.9, -2.6)), 'the door on the other side is seen from ' + JSON.stringify(w.view.p)); assert.ok(w.view.p.z < -2.6, 'on his side: ' + JSON.stringify(w.view.p));
 });
 test('shut on both sides, but the lens itself squeezed in close behind him: it does not wait', () => {
-  const at = x => { const b = box(1, 5, 5, x, 2.5, 0); b.userData.veh = true; return b; }, w = world([at(4), at(-4)], { x: 0, y: 3, z: 1.2 }); w.truck.position.set(0, 0, -200); w.scene.updateMatrixWorld(true); w.view.s = { x: 0, y: 1.6, z: 0 }; w.ctx.look(); w.view.tight = 0.4; w.ctx.T += 200; assert.notEqual(w.ctx.R.way(w.view, 3, 0.2), 0);
+  const at = x => { const b = box(1, 5, 5, x, 2.5, 0); b.userData.veh = true; return b; }, w = world([at(4), at(-4)], { x: 0, y: 3, z: 1.2 }); w.truck.position.set(0, 0, -200); w.scene.updateMatrixWorld(true); w.view.s = { x: 0, y: 1.6, z: 0 }; w.ctx.look(); w.ctx.exploreCam.cur.dist = 6; w.view.reach = 1.2; w.ctx.T += 200; assert.notEqual(w.ctx.R.way(w.view, 3, 0.2), 0);
 });

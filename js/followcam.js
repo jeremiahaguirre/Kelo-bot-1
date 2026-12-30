@@ -923,7 +923,7 @@ function fcamToolSide(dt = 0) {
 // his way down, the door and where he will stand are all seen, with a free way there for the lens; it goes there softly, stands still while he climbs, and takes up
 // its walk behind him once he has gone off a few steps. It is looked for while the vehicle still rolls out, so it is known before the door opens. The place it has
 // already is as good as any if he is seen from there; and the player's own hand on the view ends it.
-const FCAM_CAB = { pitch: [0.3, 0.62, 0.88, 0.95], dist: [6.4, 8.6, 5, 11], turns: 16, look: 10, off: 2.6, stay: 5, top: 18, pull: 80, good: 0.5, steep: 0.93, round: 5, lost: 14, roll: 3 };
+const FCAM_CAB = { pitch: [0.3, 0.62, 0.88, 0.95], dist: [6.4, 8.6, 5, 11], turns: 16, look: 10, off: 2.6, stay: 5, top: 20, pull: 80, good: 0.5, steep: 0.93, round: 5, lost: 14, roll: 3 };
 const fcamCab = { on: false, id: null, dir: '', todo: null, at: 0, low: -Infinity, outX: 0, outZ: 0, best: null, cost: Infinity, spot: null, way: [], v: 0, seen: [], own: [], box: null, x: 0, z: 0, t: 0, since: 0, stillT: 0, wasX: 0, wasZ: 0, done: '' };
 const fcamCabD = { x: 0, y: 0, z: 0 }, fcamCabP = { x: 0, y: 0, z: 0 };
 // The first solid thing that way, the vehicle he climbs out of too
@@ -1218,7 +1218,7 @@ function fcamWayRound(V, d, dt) {
     V.wayAt = 0.15;
     const bad = way => { let n = 0; for (const t of [0.15, 0.3, 0.45, 0.6, 0.75, 0.9]) if (fcamBehindIt(V, exploreCam.goal.yaw + way * t) < Infinity || fcamHouseBehind(V, exploreCam.goal.yaw + way * t) || fcamTurnShut(V, exploreCam.goal.yaw + way * t)) n++; return n; }, a = bad(d), b = a && Math.abs(other) < 4.7 ? bad(other) : 9;
     // (it waits only where it stands well: close up behind him at the storehouse's door it has to get away from there, by the better of the two ways)
-    if (a && b && V.wayT < FCAM_WAY_S && !(V.tight > 0) && !(fcamBehindIt(V, exploreCam.goal.yaw) < Infinity)) return 0;
+    if (a && b && V.wayT < FCAM_WAY_S && !(Math.min(V.wall || 99, V.reach || 99) < 0.6 * exploreCam.cur.dist) && !(fcamBehindIt(V, exploreCam.goal.yaw) < Infinity)) return 0;
     V.wayTo = Math.sign(b < a ? other : d);
   }
   return Math.sign(d) === V.wayTo ? d : other;

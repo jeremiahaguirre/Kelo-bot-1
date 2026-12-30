@@ -10,12 +10,19 @@
 **READY 25d32853 (joined by #18), then READY 4c3d49fa** (evening; gates since: 74 of 74 test files, both builds, smoke; live's six saves on f5cddc0c). Author stays jeremiahaguirre whatever a hook asks (GEMINI.md 4.4).
 - LA: short of money he makes a full day of it and looks for work where he has not been (js/lalife.js laPickActivity, longDay); his own penthouse rests 3 h (laFresh). pent.x.js: 2 visits by 14:03.
 - Evening: easyHome (cook, pet, friend, fire, music, if his), easyBook 48 leaves, on with it after an hour when everything rests; READY_DEEDS "round"; js/loopguard.js: he thinks on 2 to 5 s after any job.
-| new game, seed 7, 17:00 to 0:55 (ev17.sh) | V3 aeb04293 | live (Join #18) |
+| new game, seed 7, 17:00 to 0:55 (ev17.sh) | V3 aeb04293 | V4 28268d3e (0d91eeff) | live (Join #18) |
+|---|---|---|---|
+| free / busy, min | 34 / 163 | 32 / 157 | 39 / 138 |
+| same pastime within 3 h, reading and sitting counted | 13 | 18 | 38 |
+| NetNode / bed | 9 / 21:13 | 7 / 21:30 | 44 / none |
+| stale cards | 17 s | 26 s | 1829 s |
+V4 reads twice (V3 six times). Of its 18: 7 sits (four are one sit by the lake in pieces, 19:27 to 19:40), 7 small places after bed (pit, vein, wind sock, garden, flowers), once more after 44 to 58 min. The table counts reading and sitting since 0d91eeff; the 2 repeats first told for V3 were wrong.
+| whole day, seed 7, unanswered, 7:00 to 23:40 | N7 28268d3e | L7 live dd79b23dd |
 |---|---|---|
-| free / busy, min | 34 / 163 | 39 / 138 |
-| same pastime within 3 h / NetNode | 2 / 9 | 38 / 44 |
-| stale cards | 17 s | 1829 s |
-He reads 6 times in it (45 min); day-table.mjs does not count reading as a repeat.
+| standing free, min | 20 | 70 |
+| same pastime within 3 h / NetNode | 10 / 5 | 103 / 101 |
+| money at the end / stale cards | $586 / 4, 13 s | $0 / 310, 3266 s |
+N7: slept 2, 0 page errors, 0 let through; longest sit 349 s of the clock (lake, 20:46).
 L42 = live's whole seed 42 day: free 66, repeats 115, NetNode 98, never slept, $0.
 seed7-evening-now.json is seed7-evening.json with its times moved to the player's clock (they lay 7 h ahead: every rest and his last sleep in the future; the old one proves nothing about rests).
 

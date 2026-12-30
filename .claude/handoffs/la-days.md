@@ -1,3 +1,16 @@
+# fix/la-people (LA days #5), from fix/la-days4 04ea7ebb. Part A = the LA day of seed 23 and its cures, for update 4 (READY sha: see the coordinator's message). Part B (BUG-755, the people from near) comes after it on the same branch, NOT for update 4. No pull request, no AI lines
+The day (ours, build of 04ea7ebb, `PRE='const RICH = 1;' run.sh <out> dayown ours 31000 30 <site> balanced 7 23`, 66 minutes): in LA 7:09 to 19:41, home 19:49; every sheet looked at (one picture each 30 s of the game's clock, 47 sheets) and every change of card; two film parts and a commercial, office, 19 things bought, 13 visits to the penthouse. 2400 + 1000 earned - 1330 spent = 2070, to the cent. Live, same seed (origin/main 333b18624): in LA 7:11 to 9:32, home 9:43, log and four sheets looked at.
+Scenes: la-days5 (run.sh finds the older ones too): tilt.js (the carousel's time, how near the Tilt's cars come), cross.js (the way to a Kuber on either kerb, metres on the road off a crossing).
+| found, cured | on live too |
+|---|---|
+| 7:03 the sign over the rear windscreen of the LA train read back to front (the nose is mirrored): js/latrain.js | same code |
+| 10:45 a car of the Tilt swung past before him: its cars came down to 0.92 u over the open deck, his way back from the pier's end runs under them. Tower 12.3 for 9.6: 3.62 u clear, measured while he walks there: js/lacoast.js | same code |
+| arcade, dealer's lounge, observation deck, pier's end, park: the same three sentences round and round for as long as he is there; each once now: laSayOnce, js/latrip.js | same code |
+| 11:31, 18:43 a ride on the carousel lasted 9 s on the horse's round (the table gave it 4 minutes and nothing read it): 98 s on the horse now, the table says 3 minutes with getting on and off | same code |
+| 13:00, 16:42 to a Kuber on the far kerb he went straight over the avenue (from a forecourt or the pier's deck, off the walk map): over the crossing now, laKuberWalkTo in js/lalife.js; 22 and 33 u on the road before, 0 now | same code |
+Not mine, handed on: lamp post before the lens for a minute (11:33, 17:24) and a wall over the whole picture (16:35 at 235,26) -> camera; office tower bare, its screens flat blue (live too); concrete walls streaked like wood, dark shade -> LA surfaces; "Having a coffee in his kitchen" stays on the card for the 15 s he walks to the sofa, cap on in bed and in the sea -> penthouse, daily life; the penthouse every half hour (cured by fix/daily-life3 on trial/update4c).
+Nothing found: people standing in each other, hands full after eating, a seller missing.
+
 # fix/la-days4 (LA days #4), READY 2 = c63275b0a (named to Join #19), READY 1 = b5fab0d (joined). No pull request, no AI lines. Go on as LA days #5
 Scenes: la-days4/run.sh (finds la-days3, 2 and la-days too). Picture: la-days4/sellers.jpg.
 | point | cause and cure |

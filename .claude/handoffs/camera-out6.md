@@ -1,3 +1,28 @@
+# Camera #21 (2026-12-30), on fix/camera-out6. READ FIRST. READY: TESTED SHA 038e69c5 (after it only notes)
+In it: trial/update4c efcf257c. Live = dd79b23dd. On 038e69c5: affected tests 127 of 127 files (base efcf257c), build:site, build:web, smoke 174 models 0 page errors 0 local 4xx, live's six saves 0 page errors, farm and quarry records the same. Full npm test NOT run.
+
+## Done
+- The low-loader that "hung": the GAME, not the harness, and NOT the camera (trial 21ab287a the same). From its home (-5,-84) to (57,-28) js/lowloader.js articWayJob finds no way (362,297 steps, 0 points, about 60 game seconds each), again and again from further back. Live drives off. Sent to Find a way #4; NOT cured here.
+- Turning beside a building the lens is on its way over it before the turn takes it there (fcamRigLift looks along the turn too): grain truck 97.4 -> 100 % in the open, its two pumps there gone.
+- A tool he backs up to is seen with the vehicle as it stands now (FCAM_RIG.near): before, 50 u off for a quarter of a minute after the wagon was on.
+- Off the forklift inside, the next ride (train) is not framed as in a room.
+- Whole in the open on 038e69c5 (one run each): pickup, 180 hp tractor, grain truck, mixer, excavator 100. On 9efc681e: grader 100, screening plant 98.5.
+- At work, whole % of all seconds seen, climbing left out (work.cjs; live / new): bulldozer clearing 99.4 / 100 and combine harvesting 0 / 100 (drive table, while driving); excavator 99.1 / 98.0; paver 85.5 / 96.7; hay wagon 58.9 / 95.0; airplane's trailer trip 0 / 94.8; balloon 0 / 92.3 (in the open 100 later); trailer v8 52.7 / 97.2; v9 new only 96.0. These on builds before the last merge (new2, new4: 6df57c78 and just before).
+- Train: ran in at home and he got off, looked at. Sheet: camera-out6/working-sheet.jpg, eight pairs, the same moment of the job, not always the same second.
+- No crane he sits in: only overhead ones worked by remote on foot (js/planetrip.js, js/weldcrane.js), left as they are.
+
+## Open
+- Forklift in the Workshop still about 77 to 85 % whole: cut at doorways, in the lift, and for 3 to 5 s where it stands with its back 3 to 4 u from a wall (41,-10). Tried: the lens to one side there; a 17 s cut in the annex came of it, taken out again.
+- Hitching the hay wagon in the farm yard: the farmhouse is 12 u behind it, so it is seen from high up and a roof edge covers the wagon's end (in the sheet, said there).
+- Airplane's trip: cut 1 to 2 s at two building corners.
+- Paver laying mat, a bale being lifted: NOT seen (the paver was seen driving; the loader hitching and pulling). v11 needs snow, v12 did not start ("waiting-for-gear").
+- One picture on foot in LA was nothing but wall (trainl-new4, about 510 s); not looked into.
+- Camera on foot was 0.05 ms over live (#20); not timed again. Points 3 and 4 of the old task (3D printer, NetNode, his face): nothing done.
+
+## Tools
+drive.cjs --tell 1 (where a hung run stands), --realms 1 (searches by the real clock, each told). work.cjs <rig dir>...: machines that stand and work. boxwatch.js works on live, tells the box of what the lens struck. la.sh train with PRE="window.__back=1;" and 760 game s for the way home. --big --from s with ride.sh for pictures.
+
+# Below: Camera #20, older
 # Camera #20 (2026-12-30), on fix/camera-out6. READ FIRST. NOT READY. Game code 4840226f (after it only a test and notes)
 In it: trial/update4c 21ab287a and fix/smooth-play4 09cd03ae9. Affected tests, build:web, smoke, live's six saves, full npm test: NOT run on this code. Run: tests/follow*.test.js 93 of 93, explore-arm-kept 5 of 5, follow-whole-vehicle 9 of 9, build:site.
 

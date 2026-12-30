@@ -10,7 +10,7 @@ function world() {
   vm.runInContext('var fcamFades = new Map(), fcamOpened = new Map(), fcamBoxes = [];\n' + cut(T, 'const laMatCanon', 'const laModelGate').replace('const laTmpScale', 'var laTmpScale') + cut(T, 'function laRunAll', '// A canvas sign texture')
     + 'const fcamRay = new THREE.Raycaster(), fcamRayO = new THREE.Vector3(), fcamRayD = new THREE.Vector3(), fcamHits = [], fcamRowM = new THREE.Matrix4(), FCAM_VEIL = 1.6, FCAM_FADE_TO = 0.16, FCAM_FADE_OUT_S = 0.16, FCAM_FADE_BACK_S = 0.45, FCAM_FADE_HOLD_S = 1.2;\n'
     + cut(F, 'function fcamSolid(', 'function fcamIsOwn') + cut(F, 'const fcamGeos', '// The distance along d') + cut(F, 'const fcamFadeFirst', '// (a mesh drawn many') + cut(F, 'function fcamFadeCopy', '// A machine\'s look (js/machinelooks') + cut(F, 'const fcamRowShown', 'function fcamRowLook') + cut(F, 'const fcamGap', 'function fcamWorksWith')
-    + 'function fcamFadeable(o) { return !(o.isLot ? false : o.userData.lotAt || o.userData.lotWall); }\n' + read('fadelots.js') + '\nglobalThis.R = { merge: laMergeStatic, look: fcamLotLook, near: fcamLook, hit: fcamLotHit, mesh: fcamMeshHit, keep: fcamLotKeep, step: fcamLotStep, out: fcamLotsOut, skip: fcamLotSkip, fades: fcamFades, roots: () => fcamLotRoots, forget: fcamLotsForget };', ctx);
+    + 'function fcamFadeable(o) { return !(o.isLot ? false : o.userData.lotAt || o.userData.lotWall); }\n' + read('fadelots.js') + '\nglobalThis.R = { merge: laMergeStatic, look: (T, now) => { fcamLotLook(T, now); while (fcamLotJobs.size) fcamLotsWork(); return fcamLotLook(T, now); }, once: fcamLotLook, work: fcamLotsWork, jobs: fcamLotJobs, at: fcamLotAt, roots: () => fcamLotRoots, make: fcamLotsMake, near: fcamLook, hit: fcamLotHit, mesh: fcamMeshHit, keep: fcamLotKeep, step: fcamLotStep, out: fcamLotsOut, skip: fcamLotSkip, fades: fcamFades, roots: () => fcamLotRoots, forget: fcamLotsForget };', ctx);
   const wood = new THREE.MeshStandardMaterial({ color: 0x886644 }), steel = new THREE.MeshStandardMaterial({ color: 0x999999 }), room = new THREE.Group(); room.position.set(100, 1, 50); scene.add(room);
   const box = (m, w, h, d, x, y, z) => { const o = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), m); o.position.set(x, y, z); room.add(o); return o; };
   // (a floor and a back wall of the same wood; two tables on steel legs, a till of steel on the first)
@@ -44,4 +44,15 @@ test('a screen a hand clear of the desk goes with the desk', () => {
 test('a passer-by before the lens or between it and him is in the way; one beside, behind him or far below the look is not', () => {
   const { ctx } = world(), way = vm.runInContext('camera.fov = 50; camera.aspect = 1.6; fcamFolkInWay', ctx), P = { x: 0, y: 2.6, z: 6 }, T = { x: 0, y: 1.6, z: 0 };
   assert.ok(way(0.2, 0, 3, P, T), 'between'); assert.ok(way(0.7, 0, 4.6, P, T), 'right before the lens, a little aside'); assert.ok(!way(1.5, 0, 2, P, T), 'aside'); assert.ok(!way(0, 0, -1, P, T), 'behind him'); assert.ok(!way(0, 0, 7, P, T), 'behind the lens'); assert.ok(!way(0, 0, 4, { x: 0, y: 9, z: 6 }, T), 'far below');
+});
+
+test('the lots are made beside the picture: a few thousandths of a second a frame, the same ones as at once', () => {
+  const { ctx, R, room, scene } = world(), steel = new THREE.MeshStandardMaterial({ color: 0x222222 }), g = new THREE.Group(); scene.add(g); g.position.set(100, 1, 50);
+  for (let i = 0; i < 900; i++) { const o = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.5 + i % 3 * 0.2, 0.5), steel); o.position.set(i % 30 * 0.7, 0.4, Math.floor(i / 30) * 0.9); g.add(o); } scene.updateMatrixWorld(true); R.merge(g); scene.updateMatrixWorld(true);
+  // (a clock that goes on a tenth of a thousandth each time it is asked: a slice is over after so many looks at it)
+  let looks = 0; ctx.performance.now = () => ctx.T + looks++ * 0.1; const T = { x: 100, y: 2, z: 48 }; assert.equal(R.once(T, ctx.T).length, 0, 'none in the first look'); assert.equal(R.jobs.size, 2);
+  let frames = 0; for (; R.jobs.size && frames < 500; frames++) { const a = looks; R.work(); assert.ok(looks - a < 40, 'one frame looked at the clock ' + (looks - a) + ' times: more than its share'); } assert.ok(frames > 2 && frames < 100, frames + ' frames');
+  assert.ok(R.once(T, ctx.T).length > 1, 'looked for again at once when they are made'); const key = Q => Q.lots.map(l => l.parts.map(p => p.a).join(',')).sort().join('|');
+  for (const Q of R.roots()) { const was = key(Q); Q.lots = null; R.make(Q); assert.equal(key(Q), was); }
+  for (const Q of R.roots()) Q.lots = null; R.at.t = -1e9; R.once(T, ctx.T + 1000); assert.equal(R.jobs.size, 2); R.forget(q => q === g); assert.equal(R.jobs.size, 1, 'a city thrown away is not worked at'); R.jobs.clear(); R.forget(q => q === room);
 });

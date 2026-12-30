@@ -5,7 +5,7 @@
 // stood before the lens and stayed. So the joining notes where in the mesh each part lies (userData.lotAt, lotBox), and here the parts that touch are put together
 // again, whatever they are made of: a LOT, the table with its legs and all that stands on it. It fades as one (its triangles become a group of the mesh with a
 // see-through copy of the material); walls, floors and ceilings are no lot and never fade.
-const FCAM_LOT = { gap: 0.04, long: 6, near: 4.5, small: 1, cell: 1.5, onTop: 0.14 };
+const FCAM_LOT = { gap: 0.04, long: 6, near: 4.5, small: 1, cell: 1.5, onTop: 0.14, ahead: 20 };
 let fcamLotRoots = [];               // { root, meshes, lots: null until he is near, y0, y1 }
 const fcamLotOf = new WeakMap();     // a mesh that is a whole part of a lot -> the lot
 const fcamLotsOut = new Set();       // the lots that are faded, or on their way
@@ -15,10 +15,12 @@ const fcamLotAt = { t: -1e9, x: 0, z: 0, px: 0, pz: 0, list: [] };
 // Called as a group has been joined. One joined again as part of a bigger one is that one's then
 function fcamLotsNote(root) {
   const meshes = root.children.filter(o => o.isMesh && o.userData.lotAt); if (!meshes.length) return;
-  fcamLotRoots = fcamLotRoots.filter(r => r.root !== root); fcamLotRoots.push({ root, meshes, lots: null });
+  // (its ball, for how near he is: worked out here, while the world is made. For all of them at the first look on arrival it took 4 ms)
+  const m = new THREE.Box3(); for (const q of meshes) { if (!q.geometry.boundingSphere) q.geometry.computeBoundingSphere(); const s = q.geometry.boundingSphere; m.expandByPoint(s.center.clone().addScalar(s.radius)); m.expandByPoint(s.center.clone().addScalar(-s.radius)); }
+  fcamLotRoots = fcamLotRoots.filter(r => r.root !== root); fcamLotRoots.push({ root, meshes, lots: null, mid: m.getCenter(new THREE.Vector3()), ball: m.min.distanceTo(m.max) / 2 });
 }
 function fcamLotsForget(gone) {
-  fcamLotRoots = fcamLotRoots.filter(r => !gone(r.root)); fcamLotAt.list = []; fcamLotAt.t = -1e9;
+  fcamLotRoots = fcamLotRoots.filter(r => !gone(r.root)); for (const R of fcamLotJobs.keys()) if (gone(R.root)) fcamLotJobs.delete(R); fcamLotAt.list = []; fcamLotAt.t = -1e9;
   for (const l of fcamLotsOut) if (gone(l.R.root)) { fcamLotEnd(l); fcamLotsOut.delete(l); }
 }
 // Part b (its box in the group's own measure) of something y0 to y1 high: a wall, a floor, a ceiling, or longer than any piece of furniture
@@ -33,47 +35,64 @@ function fcamLotBar(p) {
   for (let q = p.a * 3; q < p.e * 3; q += 9) { const ex = T[q + 3] - T[q], ey = T[q + 4] - T[q + 1], ez = T[q + 5] - T[q + 2], fx = T[q + 6] - T[q], fy = T[q + 7] - T[q + 1], fz = T[q + 8] - T[q + 2]; A += Math.hypot(ey * fz - ez * fy, ez * fx - ex * fz, ex * fy - ey * fx) / 2; }
   const side = Math.max(x * y, y * z, x * z), long = Math.hypot(x, y, z); return A / long < 2.6 && A < side;   // (its skin a unit of length: under 0.65 thick)
 }
-// The parts of one group put together into lots
-function fcamLotsMake(R) {
+// The parts of one group put together into lots. The station's 3,061 parts took 144 ms in one frame, the streets' 42: so it is done a few thousandths of a second a
+// frame, beside the picture (fcamLotsWork). It stops where it says yield, once a bundle of its work is done
+function fcamLotsMake(R) { for (const _ of fcamLotsMaker(R)); }
+function* fcamLotsMaker(R) {
+  let work = 0;
   const parts = [], b0 = [Infinity, -Infinity], inv = new THREE.Matrix4().copy(R.root.matrixWorld).invert(), m4 = new THREE.Matrix4(), box = new THREE.Box3();
-  for (const mesh of R.meshes) { const A = mesh.userData.lotAt, B = mesh.userData.lotBox; for (let i = 0; i + 1 < A.length; i++) parts.push({ mesh, a: A[i], e: A[i + 1], b: B.subarray(i * 6, i * 6 + 6) }); }
+  for (const mesh of R.meshes) { const A = mesh.userData.lotAt, B = mesh.userData.lotBox; for (let i = 0; i + 1 < A.length; i++) { parts.push({ mesh, a: A[i], e: A[i + 1], b: B.subarray(i * 6, i * 6 + 6) }); if (++work % 256 === 0) yield; } }
   // (and what was the only thing of its material, or many of one shape: a mesh of its own. Not what moves, js/latrain.js laKeep)
   const whole = o => { for (const q of o.children) { if (q.userData.laKeep || q.userData.solidDoor || !q.visible) continue; if (q.isMesh && !q.userData.lotAt && !q.isSkinnedMesh && q.geometry && q.geometry.attributes.position && q.material) {
     if (q.isInstancedMesh) { if (!q.boundingBox) q.computeBoundingBox(); box.copy(q.boundingBox); } else { if (!q.geometry.boundingBox) q.geometry.computeBoundingBox(); box.copy(q.geometry.boundingBox); }
     if (!box.isEmpty()) { box.applyMatrix4(m4.multiplyMatrices(inv, q.matrixWorld)); parts.push({ mesh: q, a: -1, e: 0, b: [box.min.x, box.min.y, box.min.z, box.max.x, box.max.y, box.max.z] }); } } whole(q); } }; whole(R.root);
-  for (const p of parts) { b0[0] = Math.min(b0[0], p.b[1]); b0[1] = Math.max(b0[1], p.b[4]); }
-  const bars = []; for (const p of parts) { p.wall = fcamLotShell(p.b, b0[0], b0[1]); if (p.a >= 0 && (p.wall || Math.hypot(p.b[3] - p.b[0], p.b[4] - p.b[1], p.b[5] - p.b[2]) > 2.5) && fcamLotBar(p)) { p.wall = true; bars.push(p); } }   // (a bar is a lot of its own: its box touches everything round it)
+  yield; for (const p of parts) { b0[0] = Math.min(b0[0], p.b[1]); b0[1] = Math.max(b0[1], p.b[4]); }
+  const bars = []; for (const p of parts) { if (++work % 64 === 0) yield; p.wall = fcamLotShell(p.b, b0[0], b0[1]); if (p.a >= 0 && (p.wall || Math.hypot(p.b[3] - p.b[0], p.b[4] - p.b[1], p.b[5] - p.b[2]) > 2.5) && (work += Math.min(63, (p.e - p.a) >> 7), fcamLotBar(p))) { p.wall = true; bars.push(p); } }   // (a bar is a lot of its own: its box touches everything round it)
   const T = parts.filter(p => !p.wall), up = T.map((_, i) => i), all = T.map(p => Array.from(p.b)), g = FCAM_LOT.gap, C = FCAM_LOT.cell, cells = new Map(), pairs = [];
   const top = i => { while (up[i] !== i) i = up[i] = up[up[i]]; return i; }, size = b => Math.max(b[3] - b[0], b[5] - b[2]);
-  T.forEach((p, i) => { const b = p.b, met = new Set(); for (let x = Math.floor((b[0] - g) / C); x <= Math.floor((b[3] + g) / C); x++) for (let y = Math.floor((b[1] - g) / C); y <= Math.floor((b[4] + g) / C); y++) for (let z = Math.floor((b[2] - g) / C); z <= Math.floor((b[5] + g) / C); z++) {
-    const k = x + ',' + y + ',' + z, l = cells.get(k); if (!l) { cells.set(k, [i]); continue; }
-    for (const j of l) { if (met.has(j)) continue; met.add(j); const q = T[j].b; if (b[0] < q[3] + g && b[3] > q[0] - g && b[1] < q[4] + g && b[4] > q[1] - g && b[2] < q[5] + g && b[5] > q[2] - g) pairs.push([Math.min(size(b), size(q)), j, i]); } l.push(i); } });
+  const met = new Int32Array(T.length).fill(-1);
+  for (let i = 0; i < T.length; i++) { const b = T[i].b; for (let x = Math.floor((b[0] - g) / C); x <= Math.floor((b[3] + g) / C); x++) for (let y = Math.floor((b[1] - g) / C); y <= Math.floor((b[4] + g) / C); y++) for (let z = Math.floor((b[2] - g) / C); z <= Math.floor((b[5] + g) / C); z++) {
+    if (++work % 128 === 0) yield; const k = ((x + 4096) * 8192 + y + 4096) * 8192 + z + 4096, l = cells.get(k); if (!l) { cells.set(k, [i]); continue; }
+    for (const j of l) { if (met[j] === i) continue; met[j] = i; const q = T[j].b; if (b[0] < q[3] + g && b[3] > q[0] - g && b[1] < q[4] + g && b[4] > q[1] - g && b[2] < q[5] + g && b[5] > q[2] - g) pairs.push([Math.min(size(b), size(q)), j, i]); } l.push(i); } }
   // (small things first to what they touch. A row of shelves end to end is not one lot: none grows over FCAM_LOT.long, but a small thing always has what it stands on)
-  pairs.sort((a, b) => a[0] - b[0]);
-  for (const [s, i, j] of pairs) { const a = top(i), b = top(j); if (a === b) continue; const A = all[a], B = all[b], N = [0, 1, 2, 3, 4, 5].map(k => (k < 3 ? Math.min(A[k], B[k]) : Math.max(A[k], B[k])));
+  yield; pairs.sort((a, b) => a[0] - b[0]); yield;
+  for (const [s, i, j] of pairs) { if (++work % 256 === 0) yield; const a = top(i), b = top(j); if (a === b) continue; const A = all[a], B = all[b], N = [0, 1, 2, 3, 4, 5].map(k => (k < 3 ? Math.min(A[k], B[k]) : Math.max(A[k], B[k])));
     if (size(N) > FCAM_LOT.long && Math.min(size(A), size(B)) > FCAM_LOT.small) continue; up[b] = a; all[a] = N; }
   // (and what stands a little clear of what bears it, a screen without its foot over a desk: to the one whose top is nearest under its middle)
   const tops = new Set(T.map((_, i) => top(i)));
-  for (const i of tops) { const b = all[i]; if (size(b) > 1.8 || b[1] < b0[0] + 0.25) continue; const x = (b[0] + b[3]) / 2, z = (b[2] + b[5]) / 2; let best = -1, least = 0.3;
+  for (const i of tops) { if ((work += 16) % 64 === 0) yield; const b = all[i]; if (size(b) > 1.8 || b[1] < b0[0] + 0.25) continue; const x = (b[0] + b[3]) / 2, z = (b[2] + b[5]) / 2; let best = -1, least = 0.3;
     for (const j of tops) { const q = all[j]; if (j === i || x < q[0] || x > q[3] || z < q[2] || z > q[5] || size(q) < size(b)) continue; const d = b[1] < q[4] && b[4] > q[1] ? 0 : Math.abs(b[1] - q[4]); if (d < least) { least = d; best = j; } }
     if (best >= 0 && top(best) !== i) { const k = top(best); all[k] = [0, 1, 2, 3, 4, 5].map(n => (n < 3 ? Math.min(all[k][n], b[n]) : Math.max(all[k][n], b[n]))); up[i] = k; } }
-  const by = new Map(); T.forEach((p, i) => { const k = top(i); if (!by.has(k)) by.set(k, { R, parts: [], whole: [], b: all[k], k: 0, hold: 0, open: 0, on: null, ref: null }); const l = by.get(k); if (p.a < 0) l.whole.push(p.mesh); else l.parts.push(p); });
+  yield; const by = new Map(); T.forEach((p, i) => { const k = top(i); if (!by.has(k)) by.set(k, { R, parts: [], whole: [], b: all[k], k: 0, hold: 0, open: 0, on: null, ref: null }); const l = by.get(k); if (p.a < 0) l.whole.push(p.mesh); else l.parts.push(p); });
   bars.forEach((p, i) => by.set('bar' + i, { R, parts: [p], whole: [], b: Array.from(p.b), k: 0, hold: 0, open: 0, on: null, ref: null }));
-  R.lots = [...by.values()].filter(l => l.parts.length || l.whole.length > 1); for (const l of R.lots) { l.ref = { lot: l, parent: null, userData: {}, isLot: true }; for (const o of l.whole) fcamLotOf.set(o, l); }
-  for (const mesh of R.meshes) mesh.userData.lotTri = new Uint8Array(mesh.geometry.attributes.position.count / 3); for (const l of R.lots) for (const p of l.parts) p.mesh.userData.lotTri.fill(1, p.a / 3, p.e / 3);
+  yield; const lots = [...by.values()].filter(l => l.parts.length || l.whole.length > 1); for (const l of lots) { l.ref = { lot: l, parent: null, userData: {}, isLot: true }; for (const o of l.whole) fcamLotOf.set(o, l); }
+  yield; for (const mesh of R.meshes) mesh.userData.lotTri = new Uint8Array(mesh.geometry.attributes.position.count / 3); for (const l of lots) for (const p of l.parts) p.mesh.userData.lotTri.fill(1, p.a / 3, p.e / 3);
   for (const p of parts) if (p.a < 0 && p.wall) p.mesh.userData.lotWall = true;
-  R.b = [0, 1, 2, 3, 4, 5].map(k => R.lots.reduce((v, l) => (k < 3 ? Math.min(v, l.b[k]) : Math.max(v, l.b[k])), k < 3 ? Infinity : -Infinity));
+  R.b = [0, 1, 2, 3, 4, 5].map(k => lots.reduce((v, l) => (k < 3 ? Math.min(v, l.b[k]) : Math.max(v, l.b[k])), k < 3 ? Infinity : -Infinity));
+  R.lots = lots;   // (last: with them it counts as made)
+}
+// Each frame, while there are groups to do: the nearest first, for that long at the most. Not in a frame in which the things round him were looked for anew
+// (js/explore.js exploreArmMeshes), that is work enough for one
+const FCAM_LOT_MS = 2, fcamLotJobs = new Map();   // group -> { it: how far it is, far }
+function fcamLotsWork() {
+  if (!fcamLotJobs.size || (typeof exploreArmList !== 'undefined' && exploreArmList.looked)) return;
+  const end = performance.now() + FCAM_LOT_MS;
+  do {
+    let R = null, far = Infinity; for (const [q, j] of fcamLotJobs) if (!fcamLotRoots.includes(q) || q.lots) fcamLotJobs.delete(q); else if (j.far < far) { far = j.far; R = q; }
+    if (!R) return; const J = fcamLotJobs.get(R); let r; do r = J.it.next(); while (!r.done && performance.now() < end);
+    if (r.done) { fcamLotJobs.delete(R); fcamLotAt.t = -1e9; }
+  } while (performance.now() < end);
 }
 // The lots near him or near the lens, as the camera's fading looks at things (fcamLook): { o: the lot's stand-in, box: in the world, inv, solid, lot }
 function fcamLotLook(T, now) {
   const A = fcamLotAt, P = fcamView.p; if (!fcamLotRoots.length) return A.list.length ? (A.list = []) : A.list;
   if (now - A.t < 400 && Math.hypot(T.x - A.x, T.z - A.z) < 0.8 && Math.hypot(P.x - A.px, P.z - A.pz) < 0.8) return A.list;
-  A.t = now; A.x = T.x; A.z = T.z; A.px = P.x; A.pz = P.z; A.list = []; const v = fcamRayO, N = FCAM_LOT.near; let made = 0;
+  A.t = now; A.x = T.x; A.z = T.z; A.px = P.x; A.pz = P.z; A.list = []; const v = fcamRayO, N = FCAM_LOT.near;
   for (const R of fcamLotRoots) {
     if (!R.root.parent || !fcamRowShown(R.root)) continue;
-    const e = R.root.matrixWorld.elements; if (R.ball === undefined) { R.ball = 0; const m = new THREE.Box3(); for (const q of R.meshes) { if (!q.geometry.boundingSphere) q.geometry.computeBoundingSphere(); const s = q.geometry.boundingSphere; m.expandByPoint(s.center.clone().addScalar(s.radius)); m.expandByPoint(s.center.clone().addScalar(-s.radius)); } R.mid = m.getCenter(new THREE.Vector3()); R.ball = m.min.distanceTo(m.max) / 2; }
-    v.copy(R.mid).applyMatrix4(R.root.matrixWorld); if (Math.hypot(v.x - T.x, v.y - T.y, v.z - T.z) > R.ball * R.root.matrixWorld.getMaxScaleOnAxis() + 14) continue;
-    if (!R.lots) { if (made) { A.t = -1e9; continue; } made = 1; fcamLotsMake(R); }   // (one group a look)
+    const e = R.root.matrixWorld.elements;
+    v.copy(R.mid).applyMatrix4(R.root.matrixWorld); const far = Math.hypot(v.x - T.x, v.y - T.y, v.z - T.z) - R.ball * R.root.matrixWorld.getMaxScaleOnAxis(); if (far > (R.lots ? 14 : FCAM_LOT.ahead)) continue;
+    if (!R.lots) { const j = fcamLotJobs.get(R); if (j) j.far = far; else fcamLotJobs.set(R, { it: fcamLotsMaker(R), far }); continue; }   // (begun before he is there)
     const inv = fcamRowM.copy(R.root.matrixWorld).invert(), t = v.set(T.x, T.y, T.z).applyMatrix4(inv), tx = t.x, tz = t.z, p = v.set(P.x, P.y, P.z).applyMatrix4(inv), x0 = Math.min(tx, p.x) - N, x1 = Math.max(tx, p.x) + N, z0 = Math.min(tz, p.z) - N, z1 = Math.max(tz, p.z) + N;
     let I = null; for (const l of R.lots) { const b = l.b; if (b[0] > x1 || b[3] < x0 || b[2] > z1 || b[5] < z0) continue;
       if (!I) I = Array.from(inv.elements); const w = [Infinity, Infinity, Infinity, -Infinity, -Infinity, -Infinity];

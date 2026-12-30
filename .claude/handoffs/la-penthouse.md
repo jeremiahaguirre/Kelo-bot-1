@@ -9,7 +9,7 @@ Brief: `git show origin/main:.claude/plans/la-penthouse.md`. Sizes: `.claude/pla
 
 ## NOT done: the shell is not in the game yet
 Nothing loads shell.glb; the game still shows the old penthouse. No sheet of the shell for Jeremiah yet.
-Tests run so far: tower-rooms and la-towers (10 of 10, after the height constant), la-penthouse-model (5 of 5). Not run: `npm run test:affected` (base aca1c9bf), smoke, old saves.
+Tests run: the 32 files the change can reach (base aca1c9bf), 261 of 261 after the pool and spa water went into tests/unlisted-things.test.js as wet. The pool needs its own rule in the game: he swims in it, he does not walk through it.
 
 ## Next, in this order
 1. **Load it** like js/lasetfronts.js: a kit, waited for in `laKitsReady` (js/laland.js), so nothing pops in. New file js/lapenthouserooms.js (add to LA_FILES in js/laloader.js). Old penthouse stays as the fallback when the file fails.

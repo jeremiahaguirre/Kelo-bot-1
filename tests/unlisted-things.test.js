@@ -26,7 +26,7 @@ const KNOWN = [
   [/(^|_)glow(_|$)|Glow$|_own\.glow$/, 'a lamp\'s light'],
   [/curtain/, 'cloth that gives way'],
   [/^(choreGround|farLands|outerLands|farmGround|footprints|northPatch|road |roadSurfaces|la-ground-surf)/, 'the ground'],
-  [/^(farmSnow|snowSheet|farmCoop:dust|farmHouse:water|solarDust|solarWater|la-sea|la-surf-foam|drill dust|soft dust|shadow|weldShadow|cloudPuffs)|_own\.water$|^water$|^flame_/, 'snow, wet, dust, shadow'],
+  [/^(farmSnow|snowSheet|farmCoop:dust|farmHouse:water|solarDust|solarWater|la-sea|la-surf-foam|drill dust|soft dust|shadow|weldShadow|cloudPuffs)|_own\.water$|^water$|^(pool|spa)_water__ph_water$|^flame_/, 'snow, wet, dust, shadow'],
   [/^(la-surf-leash-coils|la-surf-wax|surf-wax|surfboard|la-surfboard-afloat|snowGear-|snowShovel|snow-globe)/, 'in his hands or on him, or small'],
   [/^(la-sky-lounge|roof__\w+_sky|la-train-bellows)/, 'glass high in a roof; what he walks through in the train']
 ];

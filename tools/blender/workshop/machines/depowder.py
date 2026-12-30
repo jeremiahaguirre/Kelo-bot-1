@@ -50,8 +50,8 @@ with at((HX0+HX1)/2, 1.1144, fz(1.1144), rx=-lean):
     box(-w, w, -.118, -.095, -.004, .004, 'grey', .001); box(-w, w, .095, .118, -.004, .004, 'grey', .001)
 for px, py in P:
     s = .02 if px > -.09 else -.02
-    tube([(px, py, fz(py)+.002), (px+s*.3, py-.006, .10), (px+s, py-.03, .045), (px+s*1.2, py-.065, -.01)], .066, 'rubber', 14, .03, .02, False)
-    ball(px+s*1.2, py-.075, -.022, .058, 'rubber', .7, 14, False); [ball(px+s*1.2+(i-1.5)*.028, py-.098, -.062, .0145, 'rubber', .9, 8, False) for i in range(4)]
+    with part('gloves'): tube([(px, py, fz(py)+.002), (px+s*.3, py-.006, .10), (px+s, py-.03, .045), (px+s*1.2, py-.065, -.01)], .066, 'rubber', 14, .03, .02, False)
+    with part('gloves'): ball(px+s*1.2, py-.075, -.022, .058, 'rubber', .7, 14, False); [ball(px+s*1.2+(i-1.5)*.028, py-.098, -.062, .0145, 'rubber', .9, 8, False) for i in range(4)]
 # the brush and air nozzle he cleans with, on its coiled hose from the roof
 with part('nozzle'): cyl((-.137, 1.20, -.0719), (-.050, 1.325, -.0719), .008, 'steel', fine=False); cyl((-.143, 1.190, -.0719), (-.134, 1.204, -.0719), .012, 'black', seg=10, fine=False); cyl((-.080, 1.281, -.0719), (-.050, 1.325, -.0719), .012, 'yellow', seg=10, fine=False)
 tube([(-.0906, yt-.004, -.12), (-.08, 1.46, -.12), (-.06, 1.40, -.10), (-.045, 1.36, -.085), (-.052, 1.322, -.0719)], .006, 'yellow', 8, .02, fine=False)

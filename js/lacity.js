@@ -345,6 +345,8 @@ function laPalms(W, spots) {
       trunks.receiveShadow = true;
       W.group.add(trunks, crowns);
       crowns.userData.fx = 'palm fronds (GPU sway)';
+      // (drawn by distance: js/laland.js; the plain shapes come with the model, js/naturemodels.js natureLaPalms)
+      if (W.ticks && typeof foliageSwayShader === 'function' && typeof laSpread === 'function') [trunks, crowns].forEach((im, k) => { im.name = k ? 'la-palm-crowns' : 'la-palm-trunks'; laSpread(W, W.group, im, { near: LA_SPREAD_NEAR.palm, keep: true }); });
       // (the old swing of the whole crown, only where the GPU sway is missing)
       if (W.ticks && typeof foliageSwayShader !== 'function' && !(typeof graphicsLevel === 'string' && graphicsLevel === 'fast')) {
         const qSway = new THREE.Quaternion(), euler = new THREE.Euler();

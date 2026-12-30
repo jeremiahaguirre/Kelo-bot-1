@@ -6,6 +6,7 @@
 #   grass    a tussock of dry wild oats, 0.55 m high, straw
 #   oak      coast live oak, 5.5 m high, 6.5 m across, short forked trunk, dark crown in lobes
 #   lump     a plain bush for far off
+#   *_far    the same plant for the eye that is 60 m and more away
 #   rock     weathered granite, 1.1 m
 import bpy, bmesh, math, mathutils, os, random
 from mathutils import Vector, noise
@@ -47,7 +48,7 @@ class Shape:
         o = bpy.data.objects.new(s.name, me); bpy.context.scene.collection.objects.link(o); print('SCRUB', s.name, len(me.polygons), [round(x, 2) for x in o.dimensions])
 
 SAGE, BUCK, OAK, OATS = (0, .5), (.5, .5), (0, 0), (.5, 0)   # the squares of the picture
-def shrub(name, seed, lobes, core, cell, n, size):
+def shrub(name, seed, lobes, core, cell, n, size, wide=1):
     """lobes: (x, y, width, height): a bush is mounds grown into one another, sprigs all round and over each, their feet inside it"""
     R = random.Random(seed); s = Shape(name)
     for k, (x, y, w, h) in enumerate(lobes):
@@ -55,10 +56,13 @@ def shrub(name, seed, lobes, core, cell, n, size):
         for i in range(n):
             a = i * 2.39996 + k + R.uniform(-.25, .25); e = math.asin((i + .5) / n) * .86 + .22; d = Vector((math.cos(a) * math.cos(e), math.sin(a) * math.cos(e), math.sin(e)))
             t = size * R.uniform(.82, 1.12) * h; foot = Vector((x + d.x * w * .10, y + d.y * w * .10, h * .04 + d.z * h * .10)); l = R.uniform(.88, 1.12)
-            s.card(foot, d, t * 1.12, t, cell, (.42 * l,) * 3, tuple(v * l for v in (.92, .92, .9)), R.uniform(-.5, .5))
+            s.card(foot, d, t * 1.12 * wide, t, cell, (.42 * l,) * 3, tuple(v * l for v in (.92, .92, .9)), R.uniform(-.5, .5))
     s.done()
 shrub('sage', 3, [(0, 0, 1.0, .92), (.40, .16, .74, .66), (-.32, .26, .70, .58)], rgb(0x55574a), SAGE, 13, .95)
 shrub('buck', 8, [(0, 0, .86, .70), (-.32, -.18, .62, .52)], rgb(0x534c38), BUCK, 13, .98)
+# from 60 m off (js/laland.js laSpread): the same mounds in fewer, wider sprigs
+shrub('sage_far', 3, [(0, 0, 1.0, .92), (.40, .16, .74, .66), (-.32, .26, .70, .58)], None, SAGE, 7, .98, 1.35)
+shrub('buck_far', 8, [(0, 0, .86, .70), (-.32, -.18, .62, .52)], None, BUCK, 7, 1.0, 1.35)
 s = Shape('grass')   # wild oats gone dry: a tussock of three sheets of stems
 for i in range(3): a = i * math.pi / 3 + .2; s.card((0, 0, -.02), (math.cos(a) * .06, math.sin(a) * .06, 1), .62, .53, OATS, (.62,) * 3, (1, 1, 1), a, .434)   # (under the white patch)
 s.done()
@@ -73,6 +77,14 @@ for i, (at, r) in enumerate(lobes):
     for j in range(20):   # leafy twigs all over it
         a, e = j * 2.39996 + i, R.uniform(-.5, 1.45); d = Vector((math.cos(a) * math.cos(e), math.sin(a) * math.cos(e), math.sin(e) * .74)); out = (d + Vector((R.uniform(-.5, .5), R.uniform(-.5, .5), R.uniform(-.1, .6)))).normalized(); l = R.uniform(.8, 1.1) * (.72 + .28 * max(0, d.z)); t = R.uniform(.85, 1.15)
         s.card(Vector(at) + d * r * .72, out, t * 1.1, t, OAK, (.62 * l,) * 3, (l,) * 3, R.uniform(-1, 1))
+s.done()
+s = Shape('oak_far'); R = random.Random(11)
+s.limb((0, 0, -.2), (.1, .05, 2.4), .28, .20, bark, 5)
+for i, (at, r) in enumerate(lobes):
+    s.blob(at, (r * .92, r * .92, r * .66), rgb(0x4c5732), 0, .45, i, .6)
+    for j in range(7):
+        a, e = j * 2.39996 + i, R.uniform(-.4, 1.4); d = Vector((math.cos(a) * math.cos(e), math.sin(a) * math.cos(e), math.sin(e) * .74)); l = R.uniform(.8, 1.1) * (.72 + .28 * max(0, d.z)); t = R.uniform(1.1, 1.3)
+        s.card(Vector(at) + d * r * .55, d, t * 1.25, t, OAK, (.62 * l,) * 3, (l,) * 3, R.uniform(-1, 1))
 s.done()
 shrub('lump', 5, [(0, 0, 1.15, .82)], None, SAGE, 12, 1.0)   # far off: sprigs only
 s = Shape('rock'); s.blob((0, 0, .22), (.62, .46, .40), rgb(0xa3988a), 2, .8, 4, .6); s.done()

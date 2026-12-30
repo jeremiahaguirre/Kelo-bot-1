@@ -105,13 +105,15 @@ const PICTURE_MEANS = {
   'terrain/snow.jpg': 0xe9ecf3,
   'waternormals.jpg': 0x7f7ffa
 };
-const pictureStandIns = new WeakSet(), pictureLost = new WeakSet(), pictureDots = new Map();
+const pictureStandIns = new WeakSet(), pictureComing = new WeakSet(), pictureLost = new WeakSet(), pictureDots = new Map();
 // Is there a picture, and is it the real one?
 const pictureIsHere = t => Boolean(t && t.image) && !pictureStandIns.has(t);
 // Still to come? (not one whose file failed: that one keeps its plain colour)
-const pictureOnItsWay = t => pictureStandIns.has(t) && !pictureLost.has(t);
+const pictureOnItsWay = t => pictureComing.has(t) && !pictureLost.has(t);
 function pictureStandIn(texture, url) {
-      const at = url.indexOf('assets/textures/'), mean = at < 0 ? undefined : PICTURE_MEANS[url.slice(at + 16)];
+      const at = url.indexOf('assets/textures/'); if (at < 0) return;
+      pictureComing.add(texture);
+      const mean = PICTURE_MEANS[url.slice(at + 16)];
       if (mean === undefined || typeof document === 'undefined') return;
       let dot = pictureDots.get(mean);
       if (!dot) {
@@ -129,12 +131,12 @@ const PICTURE_AGAIN_MS = [1500, 6000, 20000, 60000];
 function pictureAsk(texture, load, onError, tried = 0) {
       load(e => {
         if (tried) pictureLost.add(texture);
-        if (tried < PICTURE_AGAIN_MS.length && pictureStandIns.has(texture)) setTimeout(() => pictureAsk(texture, load, onError, tried + 1), PICTURE_AGAIN_MS[tried]);
+        if (tried < PICTURE_AGAIN_MS.length && pictureComing.has(texture)) setTimeout(() => pictureAsk(texture, load, onError, tried + 1), PICTURE_AGAIN_MS[tried]);
         else if (onError) onError(e);
       });
     }
 // The real one is here. (its place on the graphics card was made for one point: that goes first)
-function pictureArrived(texture) { if (pictureStandIns.delete(texture)) texture.dispose(); }
+function pictureArrived(texture) { pictureComing.delete(texture); if (pictureStandIns.delete(texture)) texture.dispose(); }
 // Those a material still waits for, its own and what its dressing added (known once its shader is made), into `into`
 function picturesOnTheirWay(m, into) {
       const look = t => { if (t && t.isTexture && pictureOnItsWay(t)) into.add(t); };

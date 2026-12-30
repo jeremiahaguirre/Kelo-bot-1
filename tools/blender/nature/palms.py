@@ -75,12 +75,40 @@ for i in range(42):
     bm.faces.new((vs[0], vs[1], vs[2])); bm.faces.new((vs[0], vs[2], vs[3]))
 skirt = new_object('palm_skirt', bm, dead_m)
 
+# From 70 m off (js/laland.js laSpread): the same leaves, trunk and skirt in a sixth of the triangles
+bm = bmesh.new(); prev = None
+for t in (0, .12, 1):
+    r = .36 - .12 * t + .12 * (1 - t) ** 8
+    ring = [bm.verts.new((math.cos(2 * math.pi * k / 6) * r, math.sin(2 * math.pi * k / 6) * r, t)) for k in range(6)]
+    if prev:
+        for k in range(6): bm.faces.new((prev[k], prev[(k + 1) % 6], ring[(k + 1) % 6], ring[k]))
+    prev = ring
+trunk2 = new_object('palm_trunk_far', bm, trunk_m, smooth=True)
+rnd.seed(41); bm = bmesh.new()
+for i in range(n):
+    age = (i + .5) / n; yaw = i * 2.39996; pitch = 1.25 - 1.75 * age ** .8 + rnd.uniform(-.1, .1)
+    d = Vector((math.cos(yaw) * math.cos(pitch), math.sin(yaw) * math.cos(pitch), math.sin(pitch))); side = Vector((-math.sin(yaw), math.cos(yaw), 0))
+    tip = Vector((0, 0, .15 + .25 * (1 - age))) + d * rnd.uniform(.75, 1.05) * (.8 + .3 * age) - Vector((0, 0, .10 * age)); R = rnd.uniform(.82, .98)
+    s_ = bm.verts.new(Vector((0, 0, .15 + .25 * (1 - age)))); root = bm.verts.new(tip); half = math.pi * .62
+    for k in range(5):   # five broad fingers, each as wide as two of the near leaf's
+        ang = -half + 2 * half * (k + .5) / 5; w = half / 5 * .84; f = 1 - .26 * abs(ang) / half; droop = Vector((0, 0, -(.10 + .22 * age) * .7))
+        at = lambda q, r: tip + (d * math.cos(q) + side * math.sin(q)) * r * R * f
+        bm.faces.new((root, bm.verts.new(at(ang - w, .86) + droop), bm.verts.new(at(ang + w, .86) + droop)))
+    bm.faces.new((s_, bm.verts.new(tip - side * .05), bm.verts.new(tip + side * .05)))
+fans2 = new_object('palm_fans_far', bm, fan_m)
+bm = bmesh.new()
+for i in range(16):
+    yaw = i * 2.39996; out = Vector((math.cos(yaw), math.sin(yaw), 0)); side = Vector((-math.sin(yaw), math.cos(yaw), 0)); l = 1.05 + .5 * (i % 3) / 2
+    bm.faces.new([bm.verts.new(v) for v in (out * .2 + Vector((0, 0, .12)), out * .46 - side * .26 + Vector((0, 0, .12 - l * .55)), out * .40 + Vector((0, 0, .12 - l)), out * .46 + side * .26 + Vector((0, 0, .12 - l * .55)))])
+skirt2 = new_object('palm_skirt_far', bm, dead_m)
+
 objs = [trunk, fans, skirt]
 # check render: crown set on a 16 m trunk
 trunk.scale.z = 16
 fans.location.z = 16; skirt.location.z = 16
 render_check(objs, 'palm.png', res=512)
 trunk.scale.z = 1; fans.location.z = 0; skirt.location.z = 0
+objs += [trunk2, fans2, skirt2]
 export(objs, 'palm.glb')
 for o in objs:
     lo, hi = bounds([o]); print('  %s  %.2f x %.2f x %.2f m  tris=%d' % (o.name, (hi - lo).x, (hi - lo).y, (hi - lo).z, tri_count([o])))

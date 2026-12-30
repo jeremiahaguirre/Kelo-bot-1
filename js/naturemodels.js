@@ -448,8 +448,9 @@ function natureLaPalms() {
       if (!pairs.length) return;
       laWorld.natureDone = true;
       natureWhenLoaded('palm', parts => {
-        const G = naturePalmGeometries(parts);
+        const G = naturePalmGeometries(parts), far = parts.get && parts.get('palm_fans_far') ? naturePalmGeometries(new Map(['trunk', 'fans', 'skirt'].map(k => ['palm_' + k, parts.get('palm_' + k + '_far')]))) : null;
         if (!G) return;
+        if (far) pairs.forEach(([t, c]) => { t.userData.farGeo = far.trunk; c.userData.farGeo = far.crown; });
         pairs.forEach(([trunks, crowns]) => {
           // (the drawn ones are let go of: nothing else uses them, BUG-221)
           for (const [m, g] of [[trunks, G.trunk], [crowns, G.crown]]) { const was = m.geometry; m.geometry = g; if (was !== g && was && was.dispose) was.dispose(); }

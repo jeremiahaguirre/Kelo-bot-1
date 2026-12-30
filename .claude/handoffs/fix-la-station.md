@@ -33,3 +33,8 @@ middle (LA-local 131.26; south +), y over the street; 1.6 = 1 m. The drawing's o
 - The glass is greyer than the drawing's warm front, most of all in the morning; the girders in shade go very dark blue; the front stair's steps are open underneath (drawn closed).
 - The south edge of the plaza ends straight against bare ground (z +60).
 - The models took 3.5 s to load under the software renderer, 12.4 s with two browsers at once (the trip waits 12 s at most): measure entering LA against the trial, and make the files smaller if needed (0.95 MB each).
+
+## From the coordinator (plan approved 30 December; the message arrived after the work above)
+1. The tunnel's hill must look like land that belongs there: from the street, from Explore above, from the train. Seen so far only from the line and small in the trip's pictures: it stands alone on flat ground, so it needs work.
+2. Check what hung on the old numbers: Kuber and bus stops, traffic at the kerb (the standing bus and taxi are new there), the station parking, explore.js's station view, lalook / lashops / lalife. Changed so far: lacity (camera box), lashops (hall lamp), lalook (flag), labridge, latrip.
+3. The ride: out of the tunnel he should see the town come up. Now he sits facing east, over the other tracks (play-check --part latrain1 --from 134 --to 160).

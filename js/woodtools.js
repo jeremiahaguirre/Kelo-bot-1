@@ -273,7 +273,7 @@ async function woodClampUp(ctx, piece, on) {
             await woodHandsOn(ctx, hands);
             keloHeldTool.obj = t;
             await ctx.animate(900, k => woodClampOpen(t, seat.W + 0.04 * k));
-            await woodGougeMove(ctx, t, 900, woodToolCarry);
+            await woodGougeMove(ctx, t, 900, woodToolCarry, 0.28);
             await woodToolBack(ctx, t, hands);
           }
         } finally {

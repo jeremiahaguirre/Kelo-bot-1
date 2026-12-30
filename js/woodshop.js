@@ -1131,7 +1131,8 @@ function woodGougePoseNow(gouge, late) {
       try { d.poseFn(); } catch (e) { console.warn(e); }
     }
 // Ease the tool from where it is to where fn puts it, over ms (his hands are on it the whole time)
-async function woodGougeMove(ctx, gouge, ms, place) {
+// (out: on the way that much further off him and up, for a long thing that turns over as it comes)
+async function woodGougeMove(ctx, gouge, ms, place, out = 0) {
       const p0 = gouge.position.clone(), q0 = gouge.quaternion.clone(), ran = keloClock();
       woodGougeFollow(gouge, () => {
         const k = Math.min(1, ran() / ms), e = k * k * (3 - 2 * k);
@@ -1139,6 +1140,7 @@ async function woodGougeMove(ctx, gouge, ms, place) {
         _wgT.copy(gouge.position); _wgQ2.copy(gouge.quaternion);
         gouge.position.lerpVectors(p0, _wgT, e);
         gouge.quaternion.slerpQuaternions(q0, _wgQ2, e);
+        if (out) { const a = keloGroup.rotation.y, w = out * Math.sin(Math.PI * e); gouge.position.x += Math.sin(a) * w; gouge.position.z += Math.cos(a) * w; gouge.position.y += w * 0.6; }
       });
       await ctx.animate(ms, () => woodGougePoseNow(gouge, true));
       woodGougeFollow(gouge, () => place(gouge));

@@ -21,7 +21,7 @@ the halls were nearly black by day (more light from everywhere while one visits,
 the garage stood inside the parts shelf (moved, `js/facegear.js`).
 
 **Results:** every thing measured from its stop on computer (1440x900), phone upright (390x844) and across (844x390), 372 pictures, all looked at
-(earlier rounds whole, the last round's numbers): 370 have at least 90 % of the outline free and are whole; the two others are on the upright phone,
+(on the sheets fdm and lift2 are visit-proof's pictures of the same stops, the names were the same): 370 have at least 90 % of the outline free and are whole; the two others are on the upright phone,
 the big hangar's crane (cut) and build bay 4 (80 % free: what stands on the floor beside it). `visit-proof.cjs`: 0 bad on all three, 0 page errors: list scrolls by wheel and
 finger, search, tap, Back and Next, keys, focus kept, phone turned, camera never in a machine, longest visible step 0.37 units, old camera back to the bit,
 his work and wallet untouched. Frame time against the start (High, floor 1 and the woodshop, 8 views, two rounds in turn): level or up to 2.5 ms less.

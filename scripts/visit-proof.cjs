@@ -16,7 +16,7 @@ const bad = [], say = (ok, t) => { console.log((ok ? 'ok   ' : 'BAD  ') + t); if
   await page.waitForFunction(() => typeof realModelQueue !== 'undefined' && realModelQueue.length === 0 && realModelLoading === 0 && typeof keloGroup !== 'undefined' && keloGroup, null, { timeout: 90000, polling: 250 });
   await page.waitForTimeout(1500);
   const tap = async sel => { const l = page.locator(sel).first(); await (touch ? l.tap({ timeout: 8000 }) : l.click({ timeout: 8000 })); };
-  const shot = async name => { await page.evaluate(() => { window.__nodraw = false; }); await page.waitForTimeout(1600); await page.screenshot({ path: path.join(OUT, `${LAY}-${name}.jpg`), type: 'jpeg', quality: 82 }); await page.evaluate(() => { window.__nodraw = true; }); };
+  const shot = async name => { await page.evaluate(() => { window.__nodraw = false; }); await page.waitForTimeout(1600); await page.screenshot({ path: path.join(OUT, `proof-${LAY}-${name}.jpg`), type: 'jpeg', quality: 82 }); await page.evaluate(() => { window.__nodraw = true; }); };
   await page.evaluate(() => { document.querySelectorAll('.modal-close').forEach(b => b.click()); });
   // the camera from now on, frame by frame
   await page.evaluate(() => {

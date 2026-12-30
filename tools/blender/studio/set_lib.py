@@ -3,7 +3,7 @@ colours at the corners, so that a whole set is five meshes. Metres, y up, +z to 
 import math, os, bpy, bmesh
 from mathutils import Matrix, Vector
 
-CLASSES = {'matte': (0.86, 0.0), 'satin': (0.42, 0.0), 'metal': (0.3, 0.9), 'glass': (0.08, 0.0), 'glow': (0.6, 0.0), 'baked': (1.0, 0.0), 'mirror': (0.06, 0.55), 'red': (0.5, 0.0), 'lit': (0.6, 0.0), 'soft': (0.6, 0.0), 'wall': (0.9, 0.0), 'night': (0.5, 0.0), 'wash': (1.0, 0.0), 'window': (0.12, 0.0)}
+CLASSES = {'matte': (0.86, 0.0), 'satin': (0.42, 0.0), 'metal': (0.3, 0.9), 'glass': (0.08, 0.0), 'glow': (0.6, 0.0), 'baked': (1.0, 0.0), 'mirror': (0.06, 0.55), 'red': (0.5, 0.0), 'lit': (0.6, 0.0), 'soft': (0.6, 0.0), 'wall': (0.9, 0.0), 'night': (0.5, 0.0), 'wash': (1.0, 0.0), 'window': (0.12, 0.0), 'floor': (0.6, 0.0)}   # (floor: only the lamps' light on it; what it is made of is the game's own floor, js/lastudiolot.js laHallFloor)
 
 
 def lin(c):
@@ -167,7 +167,7 @@ class Set:
                     p.use_smooth = s; c = c0
                     for li in p.loop_indices:
                         if callable(c0): w = me.vertices[me.loops[li].vertex_index].co; c = c0(w.x, w.z, -w.y)   # (a colour of its own at every corner)
-                        if k == 'baked': w = me.vertices[me.loops[li].vertex_index].co; t = self.shone(Vector((w.x, w.z, -w.y)) + Vector(self.at.get(pn, (0, 0, 0))), Vector((p.normal.x, p.normal.z, -p.normal.y))); a.data[li].color = (*[min(1.0, q * t) for q in c], 1)
+                        if k in ('baked', 'floor'): w = me.vertices[me.loops[li].vertex_index].co; t = self.shone(Vector((w.x, w.z, -w.y)) + Vector(self.at.get(pn, (0, 0, 0))), Vector((p.normal.x, p.normal.z, -p.normal.y))); a.data[li].color = (*[min(1.0, q * t) for q in c], 1)
                         else: a.data[li].color = (*c, 1)
                 if k not in mats:
                     m = bpy.data.materials.new('set_' + k); m.use_nodes = True; n = m.node_tree.nodes; b = n['Principled BSDF']; r, me9 = CLASSES[k]

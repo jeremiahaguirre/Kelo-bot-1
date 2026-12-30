@@ -27,7 +27,7 @@ def stage1():
     S = Hall(11); R = S.R; HW, D, H = 16.62, 37.4, 12.18; DX0, DX1 = -2.19, 4.69   # (the big door, js/lastudio.js)
     S.rest = 0.17; [S.bay(x, 8.6, z, 10.3, 0.78, 5.4) for x in (-11.5, 0.5, 11.5) for z in (-6, -14.5, -23, -31.5)]
     S.lamps += [(-3.0, 5.0, -10.5, 0.75, 5.5, False), (7.5, 4.6, -11.5, 0.6, 5.0, False)]   # (two work lamps on stands, turned to the set)
-    S.floor(-HW, HW, -D, -0.32, lambda x, y, z: mix(0x4a4640, 0x5d564c, 0.5 + 0.3 * math.sin(x * 0.9 + z * 0.4) + 0.2 * math.sin(x * 2.3 - z * 1.7)))
+    S.floor(-HW, HW, -D, -0.32, None)
     S.walls(HW, D, H, wool, 1.2, [(DX0 - 0.1, DX1 + 0.1, 0, 7.55), (-5.75, -4.25, 0, 2.45)])
     S.deck(HW, D, H, (0x6a5236, 0x624b31)); S.R.seed(5)
     # timber trusses, bolted, 5.3 m apart; planked walks hung under them, a rail on each side
@@ -38,6 +38,9 @@ def stage1():
     for x in (-13.6, -5.2, 5.2, 13.6):
         for i in range(12): z = -1.0 - i * 3.0; S.box(x, 9.6, z - 1.5, 0.95, 0.05, 2.97, (0x8a6d47, 0x7a5f3c)[i % 2]); [S.rod((x + q * 0.48, 9.6, z), (x + q * 0.48, 10.7, z), 0.025, 0x7d6039, 'matte', 4) for q in (-1, 1)]
         for q in (-1, 1): S.box(x + q * 0.48, 10.15, -18.8, 0.05, 0.09, 35.6, 0x8a6d47)
+    # (tape: where the set's walls will stand, marks for its doors, the way kept free; paint and dust under the hands that work)
+    S.tape([(-6.6, -21.7), (-6.6, -12.9), (7.0, -12.9), (7.0, -21.0)], 0xe8e4da); [S.tape([(x - 0.18, z), (x + 0.18, z)], c) or S.tape([(x, z - 0.18), (x, z + 0.18)], c) for x, z, c in ((-2.0, -14.2, 0xd9482f), (1.6, -14.6, 0x2f6fb0), (4.4, -13.9, 0xd9482f), (0.2, -16.0, YEL))]; [S.tape([(x, -0.9), (x, -9.4)], YEL, 0.08) for x in (-0.4, 3.0)]
+    S.dust(-9.6, -8.6, 2.0, 1.4, (0x2f5a4a, 0xe9e2d0, 0x9c3b2e, 0xcfc6b2), 70, 6); S.dust(10.8, -12.4, 1.2, 1.7, (0xd2b27c, 0xc39d64, 0xdcc292), 110, 7)
     # --- the set: the hall of a town house, 13 x 8.6 and two storeys, its left half papered and painted, the right one bare ply and frame
     S.push(0.2, 0, -21.5); W, P1, P2, TR = 6.5, 0x2f5a4a, 0x274c3f, 0xe9e2d0; HH = 6.4
     door, arch, win = (-5.2, -4.0, 0, 2.3), (-1.4, 1.4, 0, 3.0), (3.6, 5.2, 1.0, 2.8); up = [(-4.9, -3.7, 3.5, 5.6), (-0.6, 0.6, 3.5, 5.6), (3.8, 5.0, 3.5, 5.6)]
@@ -97,7 +100,7 @@ def scenic():
     S = Hall(12); R = S.R; HW, D, H = 9.78, 12.2, 7.82; DX0, DX1 = -4.375, 0.625
     S.rest = 0.2; [S.bay(x, 5.2, z, 7.9, 0.72, 3.6, 0x4a5a66, 0.24) for x in (-7.2, -2.4, 2.4, 7.2) for z in (-3.0, -7.4)]; S.lamps += [(x, 6.6, -9.3, 0.5, 3.4, True) for x in (-1.0, 3.0, 7.0)]
     spots = [(R.uniform(1, 9), R.uniform(-11.5, -7.5), R.uniform(0.02, 0.09) * R.choice((1, 1, 1, 2)), R.choice((0x5f86a8, 0xd9b26a, 0x7a9a62, 0xe6dfd0, 0x9c4a3a))) for _ in range(150)]
-    S.floor(-HW, HW, -D, -0.32, lambda x, y, z: mix(0x8d8a83, 0x9b978f, 0.5 + 0.5 * math.sin(x * 1.3 + z * 0.8)), 0.4); [S.spill(*q) for q in spots]; S.walls(HW, D, H, steel, 1.2, [(DX0 - 0.1, DX1 + 0.1, 0, 4.6)], (1.2, 1.7)); S.deck(HW, D, H, (0xb9bdbb, 0xb1b5b3), 8, 6)
+    S.floor(-HW, HW, -D, -0.32, None, 0.4); [S.spill(*q) for q in spots]; S.walls(HW, D, H, steel, 1.2, [(DX0 - 0.1, DX1 + 0.1, 0, 4.6)], (1.2, 1.7)); S.deck(HW, D, H, (0xb9bdbb, 0xb1b5b3), 8, 6)
     for z in (-1.2, -4.4, -7.6, -10.8):
         for y in (6.6, 7.7): S.box(0, y, z, 2 * HW, 0.12, 0.12, 0x7f4a35)
         for i in range(10): x = -HW + i * HW / 5; S.rod((x, 7.7, z), (x + HW / 10, 6.7, z), 0.03, 0x7f4a35, 'satin', 4); S.rod((x + HW / 10, 6.7, z), (x + HW / 5, 7.7, z), 0.03, 0x7f4a35, 'satin', 4)
@@ -135,7 +138,15 @@ def scenic():
     # the pipe that carries off the dust: a trunk under the trusses, a drop to every saw
     S.rod((-8.6, 5.9, -9.2), (-3.4, 5.9, -9.2), 0.15, 0xb9bfc4, 'metal', 14); S.rod((-5.0, 5.9, -9.2), (-5.0, 5.9, -6.9), 0.1, 0xb9bfc4, 'metal', 12); S.rod((-5.0, 5.9, -6.9), (-5.0, 1.7, -6.9), 0.08, 0xb9bfc4, 'metal', 12); S.turn([(0.26, 1.55), (0.08, 1.75)], 0xb9bfc4, 'metal', -5.0, 0, -6.9, 14, close=False); S.rod((-8.6, 5.9, -9.2), (-8.6, 2.7, -9.2), 0.1, 0xb9bfc4, 'metal', 12); S.push(-3.1, 0, -11.3); [S.box(a * 0.4, 0, b * 0.4, 0.06, 2.0, 0.06, IRON) for a in (-1, 1) for b in (-1, 1)]; S.turn([(0.16, 1.1), (0.55, 2.4), (0.55, 4.2), (0.2, 4.5), (0.2, 5.9)], 0xb9bfc4, 'metal', n=20); S.turn([(0.3, 0), (0.3, 0.9), (0.18, 1.1)], 0x3a5f7a, 'satin', n=16); S.pop(); S.rod((-3.4, 5.9, -9.2), (-3.1, 5.9, -11.3), 0.15, 0xb9bfc4, 'metal', 14)
     # in the middle a brick front being joined on the low table, a column and a stone lion's plinth cast in foam, flats in the dock by the door
-    S.push(-1.4, 0, -5.4, 0.05); [S.box(x, 0, z, 0.08, 0.42, 0.08, PINE) for x in (-1.7, 0, 1.7) for z in (-1.0, 1.0)]; S.box(0, 0.42, 0, 3.7, 0.05, 2.4, PLY); S.push(0, 0.47, 0, 0, -PI / 2); S.push(0, -1.1, 0.075); S.flat(-1.6, 1.6, 2.2, 0, 0x8a4a3a, holes=[(-0.45, 0.45, 0.7, 1.9)]); [S.box(-1.6 + 0.115 + 0.23 * c + 0.115 * (r % 2), 0.02 + r * 0.09, 0.006, 0.2, 0.075, 0.012, mix(0x9c4f3c, 0x7a3a2c, R.random())) for r in range(24) for c in range(13) if not (-0.55 < -1.6 + 0.115 + 0.23 * c + 0.115 * (r % 2) < 0.55 and 0.6 < 0.02 + r * 0.09 < 1.95) and (c < 9 or r < 9)]; S.pop(); S.pop(); S.pop()
+    S.push(-0.6, 0, -6.1, -0.12); MO = 0xcdc4b2   # (on its foot, braced: its left two thirds have their bricks, set in pale mortar, the rest is still bare ply with the courses drawn on)
+    S.flat(-1.7, 0.6, 2.6, 0, MO, holes=[(-1.15, -0.25, 0.75, 1.95)]); S.flat(0.6, 1.7, 2.6, 0, PLY); [S.brace(x, -0.06, 2.1, 1.2) for x in (-1.3, 0.2, 1.4)]
+    for r in range(29):
+        for c in range(11):
+            x = -1.7 + 0.115 + 0.225 * c - 0.1125 * (r % 2); y = 0.012 + r * 0.089; a9, b9 = max(-1.7, x - 0.105), min(0.6 + 0.12 * ((r * 7) % 5), x + 0.105)
+            if b9 - a9 > 0.03 and not (y + 0.078 > 0.75 and y < 1.95 and b9 > -1.2 and a9 < -0.2) and not (r > 25 and c > 7): S.box((a9 + b9) / 2, y, 0.007, b9 - a9, 0.074, 0.014, mix(mix(0xa8573f, 0x7a3a2c, R.random()), 0x5a4038, 0.25 * (R.random() > 0.8)))
+    S.pane(-1.15, -0.25, 0.75, 1.95, -0.02, 0xe6e2d8, (2, 3)); S.box(-0.7, 0.67, 0.03, 1.08, 0.08, 0.1, 0xd8d0c0, 'satin'); [S.box(1.15, 0.3 + 0.178 * k, 0.001, 1.08, 0.004, 0.002, 0x6d747b) for k in range(13)]; S.pop()
+    S.box(1.5, 0, -5.1, 0.9, 0.42, 0.6, PLY); [S.box(1.2 + 0.23 * (k % 3), 0.42 + 0.03 * (k // 6), -5.24 + 0.11 * (k // 3 % 2), 0.21, 0.028, 0.075, mix(0xa8573f, 0x7a3a2c, R.random()), ry=0.04 * (k % 3)) for k in range(15)]; S.can(1.74, 0.42, -4.95, MO, 0.1, 0.2, False); S.rod((1.74, 0.5, -4.95), (1.82, 0.78, -4.93), 0.01, PINE, 'matte', 5)
+    S.dust(-6.8, -5.4, 1.3, 1.6, (0xd2b27c, 0xc39d64, 0xdcc292), 120, 4); S.dust(-5.0, -7.2, 1.5, 1.2, (0xd2b27c, 0xc39d64, 0xdcc292), 110, 5)
     for x, z, h, c in ((2.6, -3.4, 2.7, 0xefece4), (3.6, -3.1, 1.5, 0xe4dfd2)): S.box(x, 0, z, 0.62, 0.14, 0.62, c); S.turn([(0.28, 0.14), (0.29, 0.2), (0.23, 0.26), (0.21, h - 0.24), (0.25, h - 0.18), (0.29, h - 0.1)], c, 'matte', x, 0, z, 26); S.box(x, h - 0.1, z, 0.62, 0.1, 0.62, c)
     S.push(8.3, 0, -1.15, PI); S.leaning(0, 0, 0, [(1.2, 3.6, 0x5d7186, False), (1.2, 3.6, PLY, True), (1.2, 3.0, 0xcfc6b2, False)]); S.leaning(1.5, 0, 0, [(1.2, 3.6, PLY, True), (1.2, 3.0, 0x2f5a4a, False), (1.2, 3.6, PLY, True)]); S.leaning(3.2, 0, 0, [(1.6, 2.4, 0x8a4a3a, False), (1.6, 2.4, PLY, True)]); S.pop(); S.trestle(6.2, -4.6, 0.2, 2.0, 0.9); S.papers(6.0, 0.75, -4.6, 4); S.can(6.6, 0.75, -4.5, 0x9c4a3a); S.barrel(4.6, -1.0, 0x55606a); S.coil(-2.0, 0, -8.4, 0.24, 4, 0xc2571a); S.ladder(1.8, -7.6, 1.2, 2.1)
     S.shutter(DX0, DX1, 4.5, 4.6)
@@ -146,7 +157,7 @@ def scenic():
 def props():
     S = Hall(13); R = S.R; HW, D, H = 4.78, 9.72, 5.32
     S.rest = 0.22; [S.bay(x, 4.3, z, 5.3, 0.62, 2.7, 0x3c5548, 0.2) for x in (-1.0, 1.0) for z in (-2.0, -5.0, -8.0)]
-    S.floor(-HW, HW, -D, -0.32, lambda x, y, z: mix(0x7f7b74, 0x8b8780, 0.5 + 0.5 * math.sin(x * 1.7 + z)), 0.35); S.walls(HW, D, H, steel, 1.2, [(-1.7, 1.7, 0, 3.4)], (1.2, 2.1)); S.deck(HW, D, H, (0xb9bdbb, 0xb1b5b3), 4, 5); [S.box(0, 5.05, z, 2 * HW, 0.2, 0.12, 0x7f4a35) for z in (-1.6, -4.0, -6.4, -8.8)]
+    S.floor(-HW, HW, -D, -0.32, None, 0.35); S.walls(HW, D, H, steel, 1.2, [(-1.7, 1.7, 0, 3.4)], (1.2, 2.1)); S.deck(HW, D, H, (0xb9bdbb, 0xb1b5b3), 4, 5); [S.box(0, 5.05, z, 2 * HW, 0.2, 0.12, 0x7f4a35) for z in (-1.6, -4.0, -6.4, -8.8)]
     # each thing: its width, its height, how it is made (x, y, z its foot; facing +z)
     C = lambda *c: R.choice(c)
     def vase(x, y, z): a = R.uniform(0.8, 1.2); S.turn([(0.07 * a, 0), (0.13 * a, 0.14), (0.12 * a, 0.24), (0.05 * a, 0.33), (0.07 * a, 0.4)], C(TEAL, RUST, 0xe6dfd0, NAVY, MUST), 'satin', x, y, z, 16)
@@ -202,7 +213,7 @@ def screen(S, x, y, z, w, h, ry, pic, foot=True):
 def stage3():
     S = Hall(31); R = S.R; HW, D, H = 16.0, 37.4, 12.18; DX0, DX1 = -2.19, 4.69; KEY = 0x2fae49
     S.rest = 0.15; [S.bay(x, 8.8, z, 10.5, 0.7, 5.2, 0x9aa2a8) for x in (-12.5, 12.5) for z in (-5, -14, -23, -32)]; S.bay(-4.5, 8.8, -7, 10.5, 0.7, 5.2, 0x9aa2a8); S.bay(4.5, 8.8, -7, 10.5, 0.7, 5.2, 0x9aa2a8)
-    S.floor(-HW, HW, -D, -0.32, lambda x, y, z: mix(0x3c4147, 0x454b52, 0.5 + 0.5 * math.sin(x * 0.7 - z * 0.5))); S.walls(HW, D, H, panel9, 1.2, [(DX0 - 0.1, DX1 + 0.1, 0, 7.55), (-5.75, -4.25, 0, 2.45)]); S.deck(HW, D, H, (0x4d545b, 0x474e55))
+    S.floor(-HW, HW, -D, -0.32, None); S.walls(HW, D, H, panel9, 1.2, [(DX0 - 0.1, DX1 + 0.1, 0, 7.55), (-5.75, -4.25, 0, 2.45)]); S.deck(HW, D, H, (0x4d545b, 0x474e55))
     for t in range(7):
         z = -2.8 - t * 5.3; [S.box(0, y, z, 2 * HW, 0.14, 0.16, 0x8a939a) for y in (10.6, 11.9)]
         for i in range(12): x = -HW + i * HW / 6; S.rod((x, 11.9, z), (x + HW / 12, 10.7, z), 0.04, 0x8a939a, 'satin', 4); S.rod((x + HW / 12, 10.7, z), (x + HW / 6, 11.9, z), 0.04, 0x8a939a, 'satin', 4)
@@ -270,7 +281,7 @@ def legs(S, x, z, h=1.25, ry=0.0, c=0xc9a032):
 def grip():
     S = Hall(41); R = S.R; HW, D, H = 7.52, 12.2, 4.66; DX = 2.1875
     S.rest = 0.22; [S.bay(x, 3.7, z, 4.6, 0.6, 2.6, 0x9aa2a8, 0.2) for x in (-5.0, 0, 5.0) for z in (-2.6, -6.3, -10.0)]
-    S.floor(-HW, HW, -D, -0.32, lambda x, y, z: mix(0x6f7478, 0x7b8084, 0.5 + 0.5 * math.sin(x * 1.1 + z * 0.8)), 0.4); S.walls(HW, D, H, lambda S, at, a, b, y0, y1, i, j: S.quad(at(a, y0, 0.02), at(b, y0, 0.02), at(b, y1, 0.02), at(a, y1, 0.02), (0xd9d6ce, 0xd4d1c9)[(i + j) % 2]), 1.2, [(-DX - 0.1, DX + 0.1, 0, 3.35)], (1.2, 1.1)); S.deck(HW, D, H, (0xb9bdbb, 0xb1b5b3), 6, 5); [S.box(0, 4.42, z, 2 * HW, 0.2, 0.12, 0x5b6470) for z in (-2.0, -5.0, -8.0, -11.0)]
+    S.floor(-HW, HW, -D, -0.32, None, 0.4); S.walls(HW, D, H, lambda S, at, a, b, y0, y1, i, j: S.quad(at(a, y0, 0.02), at(b, y0, 0.02), at(b, y1, 0.02), at(a, y1, 0.02), (0xd9d6ce, 0xd4d1c9)[(i + j) % 2]), 1.2, [(-DX - 0.1, DX + 0.1, 0, 3.35)], (1.2, 1.1)); S.deck(HW, D, H, (0xb9bdbb, 0xb1b5b3), 6, 5); [S.box(0, 4.42, z, 2 * HW, 0.2, 0.12, 0x5b6470) for z in (-2.0, -5.0, -8.0, -11.0)]
     # the counter across the hall, its flap at the right open; the day's camera laid out on it with its lenses, the lists
     S.box(-2.2, 0, -5.4, 7.0, 0.98, 0.7, 0x3a4a5c, 'satin', b=0.008); S.box(-2.2, 0.98, -5.38, 7.1, 0.04, 0.82, OAK, 'satin', b=0.008); [S.box(-5.4 + k * 0.92, 0.14, -5.04, 0.8, 0.7, 0.014, 0x46586c, 'satin', b=0.004) for k in range(8)]; camera(S, -2.6, 1.02, -5.35, -0.5); [S.turn([(0.045, 0), (0.05, 0.05), (0.045, 0.11), (0.05, 0.13)], BLACK, 'satin', -2.0 + 0.16 * k, 1.02, -5.45 + 0.05 * (k % 2), 14) for k in range(5)]; S.case(-4.3, 1.02, -5.45, 0.15, 0.6, 0.2, 0.42); S.box(-0.2, 1.02, -5.3, 0.22, 0.012, 0.3, PAPER, ry=0.2); S.papers(0.4, 1.02, -5.4, 3); S.phone(1.0, 1.02, -5.45, 0.2); S.lamp(-5.4, 1.02, -5.45, TEAL)
     S.text('CAMERA', -5.0, 3.0, -11.92, 0.26, NAVY, 'satin', 0.02); S.text('LENSES', 0.2, 3.0, -11.92, 0.26, NAVY, 'satin', 0.02); S.text('GRIP', 5.2, 3.0, -11.92, 0.26, NAVY, 'satin', 0.02)

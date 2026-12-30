@@ -8,7 +8,7 @@ from mathutils.bvhtree import BVHTree
 from set_lib import lin
 from set_rooms import Room, mix, PI, WHITE, CREAM, DARK, STEEL, BRASS, OAK, WALNUT, NAVY, TEAL, MUST, RUST, GREEN, GREY, PAPER, WARM
 PINE, PLY, BLACK, YEL, RED, IRON, KRAFT = 0xb98f5c, 0xc9a56f, 0x16171a, 0xe0b52c, 0xb3271e, 0x6d747b, 0xb08a5a
-OWN = {'glow', 'lit', 'pane', 'mirror'}   # (what keeps its own surface)
+OWN = {'glow', 'lit', 'pane', 'mirror', 'floor'}   # (what keeps its own surface)
 
 
 class Hall(Room):
@@ -55,7 +55,14 @@ class Hall(Room):
     # --- the building ---
     def floor(self, x0, x1, z0, z1, c, step=0.6, y=0.012):
         nx, nz = round((x1 - x0) / step), round((z1 - z0) / step); X = [x0 + (x1 - x0) * i / nx for i in range(nx + 1)]; Z = [z0 + (z1 - z0) * j / nz for j in range(nz + 1)]
-        self.put([(x, y, z) for z in Z for x in X], [(j * (nx + 1) + i, (j + 1) * (nx + 1) + i, (j + 1) * (nx + 1) + i + 1, j * (nx + 1) + i + 1) for j in range(nz) for i in range(nx)], c, 'baked', True)
+        self.put([(x, y, z) for z in Z for x in X], [(j * (nx + 1) + i, (j + 1) * (nx + 1) + i, (j + 1) * (nx + 1) + i + 1, j * (nx + 1) + i + 1) for j in range(nz) for i in range(nx)], (lambda x, y, z: [1.0, 1.0, 1.0]) if c is None else c, 'floor' if c is None else 'baked', True)
+    def dust(self, x, z, rx, rz, c, n, seed=3):
+        """what lies about under a saw or a paint bench: many small flat flecks, thick in the middle, thin at the edge"""
+        import random; R = random.Random(seed)
+        for _ in range(n): a, q = R.uniform(0, 2 * PI), abs(R.gauss(0, 0.45)); self.turn([(R.uniform(0.012, 0.055) * (1.4 - min(1, q)), 0.0155 + R.uniform(0, 0.002)), (0.001, 0.018)], c[R.randrange(len(c))], 'satin', x + rx * q * math.cos(a), 0, z + rz * q * math.sin(a), 9, close=False)
+    def tape(self, pts, c, w=0.05):
+        """tape stuck to the floor along pts"""
+        for (a, b), (d, e) in zip(pts, pts[1:]): L = math.hypot(d - a, e - b); self.box((a + d) / 2, 0.0135, (b + e) / 2, L + w, 0.0015, w, c, 'satin', ry=-math.atan2(e - b, d - a))
 
     def lining(self, u0, u1, at, H, field, foot, holes=(), step=(1.2, 2.4)):
         """field(S, at, a, b, y0, y1, i, j) draws one field over the painted ply foot; holes (u0, u1, y0, y1)"""

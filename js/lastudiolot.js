@@ -50,13 +50,29 @@ function laStreetTick(W) {
 // the casting and production offices, costume and make-up. W.studio.rooms: { file, shop, inner, plain }. Fetched as he comes near the lot, put in while the roof is on
 // or he is far; drawn only when one can see in: the roof off, or the lens before its window
 const LA_ROOM = { ask: 420, seen: 42, level: 1.9, exposure: 0.6 };   // (level: how bright the painted lamplight of the halls and shops is drawn)
+// A hall's floor: the game's own (js/floors.js: ply sheets, floated concrete with its saw cuts), under the hall's painted light. The model's floor carries only that
+// light, at its corners; what the floor is made of shines by it alone, no lamp or sun of the game's adds to it
+const LA_HALL_FLOORS = {
+  stage1: ['deckboards', { size: [2.44, 1.22], bond: 0.5, color: 0x8c7759, contrast: 1.6, tint: 0.16, relief: 0.8, wear: 0.8, stains: 0.5 }], stage3: ['shopfloor', { color: 0x3a3e43, stains: 0.35, wear: 0.8 }],
+  scenic: ['shopfloor', { color: 0x9a978f, wear: 0.9, stains: 0.8 }], props: ['shopfloor', { color: 0x8e8b84, wear: 0.8, stains: 0.6 }], grip: ['shopfloor', { color: 0x85898c, wear: 0.7, stains: 0.5 }]
+};
+function laHallFloor(R) {
+      const id = Object.keys(LA_HOUSES).find(k => LA_HOUSES[k] === R.file), [key, look] = LA_HALL_FLOORS[id] || ['shopfloor', {}], g = R.shop.g;
+      const m = floorMaterial(key, { ...look, own: true, air: 0.12, still: undefined, at: [g.position.x + LA_ORIGIN.x, g.position.z + LA_ORIGIN.z] });
+      m.userData.laNoShare = true; m.vertexColors = true; m.defines = { ...m.defines, KELO_LINEAR_COLORS: '' }; if (typeof matchRendererEncoding === 'function') matchRendererEncoding(m);
+      m.color.convertSRGBToLinear(); m.emissive.setScalar(1);
+      m.onBeforeCompile = function (sh, r) { floorShader.call(this, sh, r); sh.fragmentShader = sh.fragmentShader.replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n\ttotalEmissiveRadiance *= diffuseColor.rgb; diffuseColor.rgb = vec3( 0.0 );'); };
+      m.customProgramCacheKey = () => 'keloFloor|hall';
+      return m;
+    }
+const laHallLevel = (m, v) => { if (m.isMeshBasicMaterial) m.color.setScalar(v); else m.emissiveIntensity = v; };
 function laStudioRoomIn(W, R) {
       const rec = laStudioGlbCache.get(R.file);
       if (R.room || !rec || !rec.scene) return R.room || null;
       const g = new THREE.Group(), body = rec.scene.clone(true); g.name = 'la-room-' + R.file.replace(/^room-|\.glb$/g, ''); g.userData.laKeep = true;
-      const mats = laSetDress(body, null, !laLowShadows()), U = R.inner.userData.frRoom; if (U) mats.forEach(m => { if (!m.transparent) laFrRoomLit(m, U); });   // (lit by its ceiling's panels, js/lafronts.js: by night one sees the room through its windows)
+      const mats = laSetDress(body, R.door ? { floor: laHallFloor(R) } : null, !laLowShadows()), U = R.inner.userData.frRoom; if (U) mats.forEach(m => { if (!m.transparent) laFrRoomLit(m, U); });   // (lit by its ceiling's panels, js/lafronts.js: by night one sees the room through its windows)
       body.traverse(o => { if (o.isMesh) o.userData.keloStandIn = true; });   // (one mesh a kind of surface: the follow view must not fade the whole room for one chair)
-      if (R.door) { R.lit = new Set(); body.traverse(o => { if (o.isMesh && o.material.isMeshBasicMaterial) { o.material.color.setScalar(LA_ROOM.level); R.lit.add(o.material); } }); }
+      if (R.door) { R.lit = new Set(); body.traverse(o => { if (o.isMesh && (o.material.isMeshBasicMaterial || o.material.userData.floor)) { laHallLevel(o.material, LA_ROOM.level); R.lit.add(o.material); } }); }
       g.add(body); R.inner.add(g); laOnLayers(g);
       if (R.plain) { R.plain.removeFromParent(); laDisposeObject(R.plain); R.plain = null; }
       return (R.room = g);
@@ -251,7 +267,7 @@ function laHousesFrame(W) {
         }
         if (R.room.visible !== on) { R.room.visible = on; R.room.userData.solidKept = !on; }
         // (the picture is taken brighter after dark, and on Low: a hall whose light is painted on would be brighter by night than by day)
-        if (on && R.lit) { const k = Math.min(1, LA_ROOM.exposure / Math.max(0.05, renderer.toneMappingExposure)); if (R.k === undefined || Math.abs(k - R.k) > 0.01) { R.k = k; R.lit.forEach(m => m.color.setScalar(LA_ROOM.level * k)); } }
+        if (on && R.lit) { const k = Math.min(1, LA_ROOM.exposure / Math.max(0.05, renderer.toneMappingExposure)); if (R.k === undefined || Math.abs(k - R.k) > 0.01) { R.k = k; R.lit.forEach(m => laHallLevel(m, LA_ROOM.level * k)); } }
       }
     }
 // (for a check: both rooms and the three fronts, now)

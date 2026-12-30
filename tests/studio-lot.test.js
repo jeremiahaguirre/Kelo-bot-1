@@ -53,3 +53,21 @@ test('the yard: a real box truck, and nothing before a stage reaches the painted
   const y = faces('lot-yard.glb').P.flat(), z = Math.max(...y.map(p => p[2])), x0 = Math.min(...y.map(p => p[0])), x1 = Math.max(...y.map(p => p[0])); assert.ok(z < 4.6, 'walk ' + z); assert.ok(x0 > 2.9 && x1 < 13, [x0, x1].join());
   assert.match(read('js/lastudiolot.js'), /beside: \{ 1: -2, 2: 27, 3: -2 \}/);   // (the big door's middle: 2 to the west of the front's; Stage 2's things on the east side, its small door is on the west)
 });
+test('inside the gate: crane, lamps and truck stand off the drive and off his ways; the open iron leaves leave them free too', () => {
+  const lot = read('js/lastudiolot.js'), IN = Function('return ' + lot.match(/const LA_YARD_IN = (\{[^\n]*\});/)[1])(), gx = -14.6, z1 = 22.9, boxes = [];   // (the gate's place: js/lastudio.js, measured in the game)
+  const put = (file, [x, z, ry]) => { const c = Math.cos(ry), s = Math.sin(ry); for (const t of faces(file).P) { const p = t.map(q => [x + (q[0] * c + q[2] * s) * U, q[1], z + (q[2] * c - q[0] * s) * U]); if (Math.min(...p.map(q => q[1])) < 2.2 && Math.max(...p.map(q => q[1])) > 0.12) boxes.push([Math.min(...p.map(q => q[0])), Math.max(...p.map(q => q[0])), Math.min(...p.map(q => q[2])), Math.max(...p.map(q => q[2]))]); } };
+  put('lot-gear.glb', IN.gear); put('lot-truck.glb', IN.truck); put('lot-gate.glb', [gx, z1, 0]);
+  const hub = 17.2, walk = z1 - 2.2, ways = [[[gx, z1 + 2], [gx, hub]], [[gx, hub], [gx - 11.5, hub]], [[gx - 11.5, hub], [gx - 11.5, walk]], [[gx - 11.5, walk], [-80.1, walk]], [[gx, hub], [gx + 12.5, hub]], [[gx + 12.5, hub], [gx + 12.5, walk]], [[gx + 12.5, walk], [27, walk]], [[gx, hub], [gx, -8.1]], [[gx, -8.1], [-107.7, -8.1]]], r = 0.55;
+  assert.match(read('js/lastudio.js'), /castingPts = \[\{ x: gx - 11\.5, z: hubZ/);
+  for (const [a, b] of ways) { const n = Math.ceil(Math.hypot(b[0] - a[0], b[1] - a[1]) / 0.3); for (let i = 0; i <= n; i++) { const x = a[0] + (b[0] - a[0]) * i / n, z = a[1] + (b[1] - a[1]) * i / n, q = boxes.find(q => x > q[0] - r && x < q[1] + r && z > q[2] - r && z < q[3] + r); assert.ok(!q, `in the way at ${x.toFixed(1)}, ${z.toFixed(1)}: ` + (q || []).map(v => v.toFixed(2))); } }
+  assert.ok(!boxes.some(q => q[1] > gx - 4.3 && q[0] < gx + 4.0 && q[3] < z1 - 2 && q[2] > -10), 'the drive');
+});
+test('the casting offices are no dearer than they need be; the gate is three meshes', () => {
+  assert.ok(faces('lot-casting.glb').P.length < 34000); assert.ok(faces('lot-gate.glb').meshes <= 3 && faces('lot-rail.glb').meshes <= 2);
+});
+test('the paving throws light back at a wall in the shade, by day only; no motes over LA', () => {
+  const src = read('js/lastudiolot.js'), fn = src.slice(src.indexOf('function laBounceTick()'), src.indexOf('// LA stands and is dressed'));
+  const run = (night, y) => Function('LA_BOUNCE', 'SKY_STATE', 'sunLight', 'LA_BOUNCE_GROUND', fn + 'laBounceTick(); return LA_BOUNCE.laBounce.value.v;')({ laBounce: { value: { copy(c) { this.v = c.v; return this; }, multiplyScalar(k) { this.v *= k; return this; } } } }, { night, lightDir: { y } }, { color: { v: 1 }, intensity: 4.6 }, 0.34);
+  assert.ok(run(0, 0.95) > 1.2 && run(0, 0.95) < 1.7); assert.equal(run(1, 0.95), 0); assert.ok(run(0, 0.05) < 0.1);
+  const amb = read('js/ambience.js'); assert.match(amb.slice(amb.indexOf('function ambAirLook()')), /^function ambAirLook\(\) \{[^]{0,200}if \(inLA\) return null;/);
+});

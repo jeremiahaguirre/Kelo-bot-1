@@ -1312,7 +1312,7 @@ function laSetDress(body, own, shadows) {
         return c;
       };
       body.scale.setScalar(LA_U);
-      body.traverse(o => { o.userData = { ...o.userData, laKeep: true, realModel: true }; if (!o.isMesh) return; const n = o.material.name; o.material = dress(o.material); o.castShadow = shadows && !/glow|glass|baked|lit|soft|night|wash|window/.test(n); o.receiveShadow = true; o.userData.castLocked = true; });
+      body.traverse(o => { o.userData = { ...o.userData, laKeep: true, realModel: true }; if (!o.isMesh) return; const n = o.material.name; o.material = dress(o.material); o.castShadow = shadows && !/glow|glass|baked|lit|soft|night|wash|window|floor/.test(n); o.receiveShadow = true; o.userData.castLocked = true; });
       return mats;
     }
 function laSetMade(stage, kind) {

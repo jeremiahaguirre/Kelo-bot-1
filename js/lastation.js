@@ -98,21 +98,27 @@ function laStationMaterials(W) {
       laStationMatsAt = { W, M: m };
       return m;
     }
-function laStationPlace(W, g, parts, at, skip) {
-      const M = laStationMaterials(W);
-      parts.forEach(q => {
-        if (skip && skip.test(q.part)) return;
-        const geo = new THREE.BufferGeometry(), P = new Float32Array(q.P.length), n = P.length / 3, uv = new Float32Array(n * 2);
-        for (let i = 0; i < n; i++) {
-          const x = P[i * 3] = q.P[i * 3] + at.x0, y = P[i * 3 + 1] = q.P[i * 3 + 1], z = P[i * 3 + 2] = q.P[i * 3 + 2] + at.cz, nx = Math.abs(q.N[i * 3]), ny = Math.abs(q.N[i * 3 + 1]), nz = Math.abs(q.N[i * 3 + 2]);
-          uv[i * 2] = (ny >= nx && ny >= nz ? x : nx >= nz ? z : x) / LA_U; uv[i * 2 + 1] = (ny >= nx && ny >= nz ? z : y) / LA_U;
-        }
-        geo.setAttribute('position', new THREE.BufferAttribute(P, 3)); geo.setAttribute('normal', new THREE.BufferAttribute(new Float32Array(q.N), 3)); geo.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
+// (a part a step, the big ones by themselves: the building goes on over many frames. The places and the picture's own are worked out once and kept between visits)
+function* laStationPlace(W, g, parts, at, skip) {
+      const M = laStationMaterials(W); let much = 0;
+      for (const q of parts) {
+        if (skip && skip.test(q.part)) continue;
+        if (!q.uv) laStationPartAt(q, at);
+        const geo = new THREE.BufferGeometry(), n = q.P.length / 3;
+        geo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(q.at), 3)); geo.setAttribute('normal', new THREE.BufferAttribute(new Float32Array(q.N), 3)); geo.setAttribute('uv', new THREE.BufferAttribute(new Float32Array(q.uv), 2));
         const mesh = new THREE.Mesh(geo, M[q.mat] || M.concrete), clear = /glass|balustrade|lamp|letters|dark|yellow/.test(q.mat);
         mesh.castShadow = !clear; mesh.receiveShadow = !clear; mesh.name = 'la-st-' + q.part;
         laNoteLots(mesh, q.lots, n);
         g.add(mesh);
-      });
+        if ((much += n) > 9000) { much = 0; yield; }
+      }
+    }
+function laStationPartAt(q, at) {
+      const n = q.P.length / 3, P = q.at = new Float32Array(n * 3), uv = q.uv = new Float32Array(n * 2), N = q.N;
+      for (let i = 0; i < n; i++) {
+        const x = P[i * 3] = q.P[i * 3] + at.x0, y = P[i * 3 + 1] = q.P[i * 3 + 1], z = P[i * 3 + 2] = q.P[i * 3 + 2] + at.cz, nx = Math.abs(N[i * 3]), ny = Math.abs(N[i * 3 + 1]), nz = Math.abs(N[i * 3 + 2]);
+        uv[i * 2] = (ny >= nx && ny >= nz ? x : nx >= nz ? z : x) / LA_U; uv[i * 2 + 1] = (ny >= nx && ny >= nz ? z : y) / LA_U;
+      }
     }
 
 // --- The hill the tunnel comes out of: its own mesh over the bore, up from the head wall and down to the plain ------------------
@@ -168,11 +174,11 @@ function* laBuildStation(W) {
       yield;
       // the models (or, where they could not be fetched, plain shapes of the same size)
       const G = laStationGlb;
-      if (G.hall && G.line) { laStationPlace(W, g, G.hall, at); yield; laStationPlace(W, g, G.line, at, /^(cab|leaf)$/); } else laStationPlain(W, g, at);
+      if (G.hall && G.line) { yield* laStationPlace(W, g, G.hall, at); yield; yield* laStationPlace(W, g, G.line, at, /^(cab|leaf)$/); } else laStationPlain(W, g, at);
       if (G.hall && typeof laRoofUnits === 'function') laRoofUnits(g, H.wing.x1 - H.wing.x0, H.wing.z1 - H.wing.z0, 11.4, { cx: X((H.wing.x0 + H.wing.x1) / 2), cz: Z(-H.len / 2 + (H.wing.z0 + H.wing.z1) / 2) }, 1);
       if (G.line) laStationLifts(W, G.line, at);
       yield;
-      laStationCourt(W, g, at);
+      yield* laStationCourt(W, g, at);
       yield;
       laBuildTunnelHill(W, g, at);
       const railP = laRailYAt(LA_PLAN.portal.py), por = { x: X(H.portalX), z: Z(H.portal) };
@@ -258,9 +264,9 @@ function* laBuildStation(W) {
       { const b = { x0: O.x + at.x0, x1: O.x + at.x1, z0: O.z + at.z0, z1: O.z + at.z1, y0: HY, y1: 18 }; (W.glassRooms = W.glassRooms || []).push({ key: 'hall', box: b, walls: [{ axis: 'x', at: b.z0, a: b.x0, b: b.x1, y0: b.y0, y1: b.y1, holes: [] }], lid: () => true }); }
     }
 // The forecourt: the taxi lane with its kerbs, paint, sign and shelter (court.glb), three taxis on the rank, tables under the umbrellas, trees and bushes in the beds
-function laStationCourt(W, g, at) {
+function* laStationCourt(W, g, at) {
       const C = LA_HALL.court, X = x => at.x0 + x, Z = z => at.cz + z, B = (x0, x1, z0, z1) => (W.walkBlocks = W.walkBlocks || []).push({ x0: X(x0), x1: X(x1), z0: Z(z0), z1: Z(z1) }), M = laMaterials();
-      if (laStationGlb.court) laStationPlace(W, g, laStationGlb.court, at);
+      if (laStationGlb.court) yield* laStationPlace(W, g, laStationGlb.court, at);
       else { laBox(g, C.east - C.west, 0.06, C.out - C.in, M.asphalt, X((C.east + C.west) / 2), 0.04, Z((C.in + C.out) / 2), { shadow: false }); laBox(g, C.back - C.east, C.top, C.z1 - C.z0, M.paving, X((C.back + C.east) / 2), C.top / 2, Z((C.z0 + C.z1) / 2), { shadow: false }); }
       C.taxis.forEach(z => { const t = laCarModel(0xfacc15); t.position.set(X(C.taxiX), C.road, Z(z)); t.rotation.y = -Math.PI / 2; g.add(t); B(C.taxiX - 1.8, C.taxiX + 1.8, z - 4.2, z + 4.2); });
       [-1, 1].forEach(sd => { const sign = laPolSignNight(W, 'TAXI', 1.8, 0.65, { bg: '#facc15', fg: '#111827', on: 1.0, day: 0.1 }); sign.position.set(X(C.sign.x), 4.55, Z(C.sign.z) + sd * 0.13); sign.rotation.y = sd < 0 ? Math.PI : 0; g.add(sign); });
@@ -272,8 +278,11 @@ function laStationCourt(W, g, at) {
       const leaf = new THREE.MeshStandardMaterial({ color: 0x5d8238, roughness: 0.9 }), trunk = new THREE.MeshStandardMaterial({ color: 0x6b4f3a, roughness: 0.92 });
       const tree = (x, z, k, i, y = 0.62) => laMakeOrganicTree(g, trunk, leaf, X(x), y, Z(z), k, i);
       tree(27, 24.8, 0.95, 3); tree(28.6, 27.6, 0.8, 5);
-      const bush = (x, z, i) => { tree(x, z, 0.3, i, -0.25); tree(x + 0.7, z + 0.6, 0.24, i + 1, -0.15); };   // (their stems in the earth)
+      // (the shrubs of LA's own land, js/laland.js: a leaf-card tree each was 100,000 triangles more in every picture of the town)
+      const shrubs = [], bush = (x, z, i) => [[0, 0, 0.95], [0.8, 0.7, 0.75]].forEach(([dx, dz, s], k) => shrubs.push({ kind: (i + k) % 3 ? 'sage' : 'buck', x: X(x + dx), z: Z(z + dz), y: 0.62, s: s + (i * 7 % 5) * 0.06, a: i * 1.7 + k }));
       [[26, 23.6], [29.4, 23.4], [26.2, 27.6], [-0.4, 51.2], [1.4, 52.4], [3.2, 51.4], [-0.6, 54.4], [2.8, 54.8], [-0.4, 57.4], [1.4, 57], [3.2, 57.6], ...Array.from({ length: 12 }, (_, i) => [-3.6 + i * 2.95, 64.6 + (i % 2) * 0.7])].forEach(([x, z], i) => bush(x, z, i));
+      if (typeof laScrubPlant === 'function') laScrubPlant(W, W.group, shrubs);
+      yield;
       C.beds.forEach(([x0, x1, z0, z1]) => B(x0 - 0.3, x1 + 0.3, z0 - 0.3, z1 + 0.3)); C.tables.forEach(([x, z]) => B(x - 1.2, x + 1.2, z - 1.7, z + 1.7));
       B(C.shelter.x - C.shelter.w / 2, C.shelter.x + C.shelter.w / 2, C.shelter.z - C.shelter.len / 2 - 0.3, C.shelter.z + C.shelter.len / 2 + 0.3); B(C.sign.x - 0.4, C.sign.x + 0.4, C.sign.z - 0.4, C.sign.z + 0.4); B(C.board.x - 0.9, C.board.x + 0.9, C.board.z - 0.8, C.board.z + 0.8);
     }

@@ -232,6 +232,12 @@ def stair(foot, d, w0, w1):
             raw('stringers', v, [(3, 2, 1, 0), (4, 5, 6, 7), (0, 1, 5, 4), (1, 2, 6, 5), (2, 3, 7, 6), (3, 0, 4, 7)], girder, True)
             a, b = at(u0, w, y0), at(u1, w, y1)
             fence(a[0], a[2], b[0], b[2], a[1] - 0.05, b[1] - 0.05)
+    # closed underneath, as drawn: a plate from side to side along the stringers' lower edge
+    for u0, y0, u1, y1 in ((-0.1, PL + 0.05, F1, ym + R + 0.05), (F1, ym + 0.12, U2, ym + 0.12), (U2, ym + 0.05, END, G0 + R + 0.05)):
+        p = []
+        for w in (w0 + 0.1, w1 - 0.1):
+            p += [at(u0, w, max(0.02, y0 - 0.95)), at(u1, w, max(0.02, y1 - 0.95)), at(u1, w, max(0.08, y1 - 0.88)), at(u0, w, max(0.08, y0 - 0.88))]
+        raw('stringers', p, [(3, 2, 1, 0), (4, 5, 6, 7), (0, 1, 5, 4), (1, 2, 6, 5), (2, 3, 7, 6), (3, 0, 4, 7)], girder, True)
     # what carries the landing: one post under its middle
     a = at((F1 + U2) / 2, (w0 + w1) / 2, 0)
     kb.box('stringers', 0.9, ym - 0.3, 0.9, a[0], (ym - 0.3) / 2, a[2], girder)

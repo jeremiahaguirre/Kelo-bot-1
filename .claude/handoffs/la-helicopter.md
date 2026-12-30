@@ -1,6 +1,30 @@
 # LA helicopter handoff (now fix/la-helicopter2; fix/la-helicopter was its beginning)
 
-## State after LA helicopter #3 (2026-12-30, fix/la-helicopter2, fix/la-penthouse 7ef0a4d5 joined). NOT live, goes live only on Jeremiah's yes
+## State after LA helicopter #4 (2026-12-30, fix/la-helicopter3; penthouse joined up to 7f5671fa). NOT READY, NOT live, goes live only on Jeremiah's yes
+Sheet 4: `la-helicopter/sheet-4.jpg` (sheet4.sh, sheet4.py). **His answer to sheets 2, 3 and 4 is not there.**
+- **Saves, played** (save-check.js; saves made on main 7ba0411b, the one in the air on this branch): without the penthouse: loads, not his, the chat says so; with it: his, a whole flight, wallet and all keys there; made in the air: he wakes at home where he had been, the machine stands on its pad, a whole flight after it. 0 page errors each. Done BEFORE the new cabin; after it two flights were played (downtown whole by day; beach by night until 160 s, not to its end), not the saves again.
+- **What it cost was pixels, not triangles.** `cost2.py <port> pad,near,street` measures the browser's processor time (the clock scatters by 10 %); in brackets where the middle lies nine times in ten:
+  | | pad | near | street |
+  |---|---|---|---|
+  | Low | +5.1 % (0.5 to 6.5), was +10 to 17 | +0.6 % | -1.9 % |
+  | Medium | +3.2 % (-7.6 to 15.7); the run before +0.0 (-2.2 to 0.3) | -13 % (it hides the city) | +0.7 % |
+  Low on the pad is still a little above nothing. High, the beach and in flight: NOT measured again. Before against after inside the cabin: NOT measured.
+  How: the hull is drawn first (`first` in laHeliBuild); one layer of lacquer, not two (no picture showed it); small moving parts at rest in one drawing (`laHeliRest`); a second, coarser set of triangles (`tools/blender/la-helicopter/lod.mjs`, 7.5 mm off at worst, tested; `laHeliFine` takes it under 0.8 of a real pixel, never closer than 14 u).
+- **The cabin** the way of LA penthouse #7: `cabin.py` > `cabinbake.py` (light), `stuffed.py` (padded, piped leather), `cabinscans.py` (scans to assets/textures/scans), surfaces and colours in js/laheli.js `LA_HELI_LOOKS` (read by both), `LA_HELI_LIGHT` how bright. `laHeliCabin` wraps js/labaked.js so that the light goes with the machine (`lbTo`); labaked.js is #7's file, not changed here. Bake: `PYTHONPATH=<numpy 1.26.4> OIDN=<pyoidn/oidn/lib> SPP=128 blender -b --python tools/blender/la-helicopter/cabin.py` (6 min); `LOOK=<dir> VIEWS=aft,aft@n,chair` first: pictures out of Blender, 40 s each. Bake again after the door or a window of outside.py changes.
+- **Files:** models and light 3.8 MB (before 2.7), scans 0.7 MB more, walnut (0.13) is the penthouse's too. NOT "as small as before".
+- **Traps:** corner colours must be stored as seen (sRGB), the game linearises them itself (LA penthouse #7 stores linear ones: worth a look there); a small piece must never take its light corner by corner from several surfaces (`lend`), or it is baked across the whole picture; a closed piece inside out shows as a hole.
+- **The hard edge in the sky** (pic.py view `rear`): it is the sky itself (THREE.Sky's box, js/realism.js), nothing else is hit there. Two faces of the box have each ONE flat colour, the same at every height (187,206,220 beside 215,216,216); not the near plane, not the box's size; with the box turned by 0.5 rad the sky is even. Why the ray's direction is flat over a face in that heading is not found; other headings show a gradient. Not cured: the sky is everybody's.
+
+### NEXT
+1. Jeremiah's answer to the sheets.
+2. Join the newest fix/la-penthouse. Its 42e4fd6d to 07b9baaa did not build LA (great.glb older than laPhBoards); b48448de not tried. js/labaked.js, tools/blender/bake, la-realism.md are here as in 07b9baaa: take theirs on a conflict. The scans have no other names in common but walnut.
+3. Affected tests, both builds, smoke, live's save again, High and flight measured, then READY. The cabin on the visit list (BUG-728): ask the coordinator.
+4. Seen wrong: the door's gas struts and their blocks are plain outside parts and large in his window; by day the ceiling's front half and the aft wall are darker than drawn; the walls are plainer than drawn (no sills round the windows); the drawing has all chairs facing one way.
+### Run on this state
+la-helicopter tests 26 of 26; affected tests 67 files passed (`npm run test:affected -- --base 7383bfbf...`, without a base it picks 0 in a shallow clone); build:site, build:web; smoke 174 models, 0 page errors, 0 local 4xx.
+
+---
+## Before: state after LA helicopter #3 (2026-12-30, fix/la-helicopter2, fix/la-penthouse 7ef0a4d5 joined). NOT live, goes live only on Jeremiah's yes
 Sheet 3: `la-helicopter/sheet-3.jpg` (sheet3.py; made before the window went lower and the cabin got warmer by day). The coordinator saw it and sent it to Jeremiah: "door, frame and night are right". **His own answer to sheets 2 and 3 is not there.**
 - **Door:** the body's own curved side as a broad shell, dark lacquer rim, inset lining with ribs, two gas struts (`strut_i` > `rod_i`, LA_HELI.strut), gold band over its hanging end; it opens 1.15 rad, not 1.42: its outer corner then lies 1 px from the drawing's. Dark frame with a gold line round the way in. No gold round the intake's mouth. Two open corners beside the door (daylight stood in them) closed. Its window goes down to 1.86 m, so he sees horizon and sea from his chair.
 - **Light by night, no light added to the scene** (`laHeliLit`): four low floodlights on the pad (`LA_HELI_FLOODS`, part of `rings`), four small lamps of its own on tailplane and stubs (`LA_HELI_OWN`), reckoned at every corner of the model. The glass clears by night (the sheet calls it electrochromic). By day the cabin's lamp is stronger (`LA_HELI_LAMP`). `laHeliGold` takes a little of a low sun's orange back.

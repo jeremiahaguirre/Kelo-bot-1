@@ -79,6 +79,12 @@ function jobOwed(name) {
       if (!name || (typeof indoorTrip !== 'undefined' && indoorTrip.active)) return false;
       return (state.unstoredItems || []).some(n => jobSameName(n, name)) || (typeof storeCopiesToPutBack === 'function' && storeCopiesToPutBack().some(c => jobSameName(c.name, name)));
     }
+// About to fetch one of these that lies out there: what is in his hands and has no shelf waiting for it, the last letter of his mail, goes into his pocket first.
+// (With the letter in his hand he did not fetch the drill by the table: a second one came into his hands out of the air, and the first lay there for good)
+function jobPocketFor(names) {
+      const has = jobToolInHand(); if (!has || jobOwed(has) || !names.some(n => jobLaidFind(n))) return false;
+      setCarriedObject(null, 0, { stow: true }); return true;
+    }
 // js/kelo-handoff.js: something was just set down. True: it is a job's tool and lies there now.
 function jobToolSetDown(obj) {
       if (jobOwed(obj.userData.itemName) && !jobLaidFind(obj.userData.itemName)) obj.userData.jobTool = true;

@@ -12,6 +12,17 @@ SKIRT, GLASS = 0x6d7278, 0x8fb0bf
 
 
 class Motors(Room):
+    def export(self, name, out=None):
+        """without the faces nobody can see (flat on the floor, flat on a roof's deck, all looking down), the colours packed (pack.mjs)"""
+        gone = 0
+        for pn, cl in self.parts.items():
+            lie = {'Roof': (H + 0.22,), 'WorkRoof': (HS + 0.22,)}.get(pn, (0.0, 0.001, 0.002)) if name == 'building' else (0.0,)
+            for k, (V, F, C, SM) in cl.items():
+                keep = []
+                for i, f in enumerate(F):
+                    y = [V[q][1] for q in f]; a, b, c = (V[q] for q in f[:3]); keep.append(not (max(y) - min(y) < 1e-4 and any(abs(y[0] - q) < 2e-4 for q in lie) and (b - a).cross(c - a).y < 0))
+                gone += len(F) - sum(keep); F[:], C[:], SM[:] = ([q for q, g in zip(l, keep) if g] for l in (F, C, SM))
+        super().export(name, out); import subprocess; print(gone, 'hidden faces left out'); subprocess.run(['node', os.path.join(HERE, 'pack.mjs'), os.path.join(out, name + '.glb')], check=True)
     def wall(self, x0, x1, h, z, c, holes=(), t=0.1, base=SKIRT, ry=0, at=(0, 0)):
         """a wall with openings in one skin: every corner shared, so that no seam shows; a skirting on both sides"""
         self.push(at[0], 0, at[1], ry); xs = sorted({x0, x1, *[q for o in holes for q in o[:2]]}); ys = sorted({0, h, *[q for o in holes for q in o[2:]]}); nx, ny = len(xs), len(ys); full = lambda i, j: 0 <= i < nx - 1 and 0 <= j < ny - 1 and not any(o[0] <= xs[i] + 1e-6 and xs[i + 1] <= o[1] + 1e-6 and o[2] <= ys[j] + 1e-6 and ys[j + 1] <= o[3] + 1e-6 for o in holes)

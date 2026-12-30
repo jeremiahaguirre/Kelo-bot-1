@@ -870,6 +870,12 @@ function* laBuildMotors(W) {
       laAddActivity('motors:lounge', 'motors', 0.5, laMotorsLounge);
     }
 
+// The files' colours are packed as three bytes on the scale the eye sees by (tools/blender/la-motors/pack.mjs): linear numbers again, once for each file
+function laMotorsColours(rec) {
+      if (rec.coloured) return; rec.coloured = true;
+      const line = new Uint16Array(256).map((_, i) => { const v = i / 255; return Math.round((v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4) * 65535); }), done = new Set();
+      rec.scene.traverse(o => { const c = o.isMesh && o.geometry.attributes.color; if (!c || done.has(o.geometry) || !(c.array instanceof Uint8Array)) return; done.add(o.geometry); const a = new Uint16Array(c.array.length); for (let i = 0; i < a.length; i++) a[i] = i % 4 === 3 ? 65535 : line[c.array[i]]; o.geometry.setAttribute('color', new THREE.BufferAttribute(a, 4, true)); });
+    }
 // The two files' materials: one of each kind, the lamps by the town's night, paint drawn over the ground it lies on
 function laMotorsDress(W, body) {
       const D = W.motors; if (!D.own) {
@@ -909,7 +915,7 @@ function laMotorsMany(part, spots, y, list = null) {
     }
 function laMotorsBuilding(W) {
       const D = W.motors, rec = laStudioGlbCache.get(LA_MOTORS_FILES[0]); if (D.building || !rec || !rec.scene) return;
-      const body = rec.scene.clone(true), P = LA_MOTORS, take = n => { const o = body.getObjectByName(n); if (o) o.removeFromParent(); return o; }; laMotorsDress(W, body);
+      laMotorsColours(rec); const body = rec.scene.clone(true), P = LA_MOTORS, take = n => { const o = body.getObjectByName(n); if (o) o.removeFromParent(); return o; }; laMotorsDress(W, body);
       const lit = new Set(); body.traverse(o => { if (o.isMesh && o.material.isMeshStandardMaterial && !Object.values(D.own).includes(o.material)) lit.add(o.material); }); D.floors.forEach(m => lit.add(m)); lit.forEach(m => laMotorsLamps(W, m));
       const hang = (o, x, z, into = D.g) => { if (!o) return null; const h = new THREE.Group(); h.name = 'la-motors-' + o.name; h.userData.laKeep = true; o.scale.setScalar(LA_U); h.add(o); h.position.set(x * LA_U, D.F, z * LA_U); into.add(h); return h; };
       [['Roof', D.roof], ['WorkRoof', D.wroof]].forEach(([n, into], i) => { const h = hang(take(n), 0, 0, into); if (h) { D.roofPlain[i].removeFromParent(); laDisposeObject(D.roofPlain[i]); } });
@@ -919,7 +925,7 @@ function laMotorsBuilding(W) {
     }
 function laMotorsSite(W) {
       const D = W.motors, rec = laStudioGlbCache.get(LA_MOTORS_FILES[1]); if (D.site || !rec || !rec.scene) return;
-      const body = rec.scene.clone(true), P = LA_MOTORS, g = new THREE.Group(), take = n => { const o = body.getObjectByName(n); if (o) o.removeFromParent(); return o; }; laMotorsDress(W, body); g.name = 'la-motors-site'; g.userData.laKeep = true;
+      laMotorsColours(rec); const body = rec.scene.clone(true), P = LA_MOTORS, g = new THREE.Group(), take = n => { const o = body.getObjectByName(n); if (o) o.removeFromParent(); return o; }; laMotorsDress(W, body); g.name = 'la-motors-site'; g.userData.laKeep = true;
       body.position.y = D.A; g.add(body); laMotorsMany(take('Lamp'), P.lamps, D.A, g);
       const near = take('Shrub'), far = take('ShrubFar'), S = P.shrubs.map(([x, z, s], i) => [x, z, s, i * 2.1]); D.shrubs = { S, near: laMotorsMany(near, S, D.A + 0.1, g), far: laMotorsMany(far, S, D.A + 0.1, g), at: 0 };
       D.g.add(g); D.site = g; laOnLayers(g); laMotorsShrubs(W, camera.position);
@@ -1015,7 +1021,7 @@ async function laMotorsLounge(W2) {
 // He tries the blue SUV: round its tail to the driver's door, opens it, gets in, shuts it, his hands on the wheel, looks about, and out again, the door shut
 // behind him. at, seat, wheel, handles: in metres in the car's own frame (x ahead, z to its right; tools/blender/la-motors/cars.json has the seat and wheel: the seat run 6 cm forward for
 // him, its foam 5 cm down under his weight)
-const LA_MOTORS_SUV = { car: 'la-motors-show-1', seat: [0.29, 0.63, -0.3778], wheel: [0.58, 0.895, -0.3778], tilt: 22, rim: 0.185, open: 1.0, beside: [0.1, -1.4], clear: [-0.32, -1.38], shut: [-0.12, -1.78], tail: [-2.95, -1.5], outer: [-0.86, 0.94, -0.02], edge: [-0.95, 0.98, 0.02], inner: [-0.6, 0.78, 0.1] };
+const LA_MOTORS_SUV = { car: 'la-motors-show-1', price: [17.52, 1.05, 6.35], seat: [0.29, 0.63, -0.3778], wheel: [0.58, 0.895, -0.3778], tilt: 22, rim: 0.185, open: 1.0, beside: [0.1, -1.4], clear: [-0.32, -1.38], shut: [-0.12, -1.78], tail: [-2.95, -1.5], outer: [-0.86, 0.94, -0.02], edge: [-0.95, 0.98, 0.02], inner: [-0.6, 0.78, 0.1] };
 async function laMotorsSit(W, P) {
       const K = LA_MOTORS_SUV, U = LA_U, car = W.motors.g.children.find(o => o.name === K.car), door = car && car.userData.door; if (!door || !car.userData.blenderModel) return false;
       const at = (x, y, z) => car.localToWorld(new THREE.Vector3(x * U, y * U, z * U)), on = ([x, z]) => { const p = at(x, 0, z); return { x: p.x - LA_ORIGIN.x, z: p.z - LA_ORIGIN.z, y: LA_CURB + 0.06 }; };
@@ -1028,8 +1034,12 @@ async function laMotorsSit(W, P) {
       };
       const top = car.position.y + K.seat[1] * U - (KELO_LEG_Y - KELO_THIGH_R), turn = laKuberTurn;
       try {
-        await laWalkLocal([P(LA_MOTORS.door, 7.33), on(K.tail), on(K.clear)]);
-        state.moodTitle = 'Trying the blue SUV at Pacific Motors'; state.speechBubble = 'May I sit in it? Thank you!';
+        // (he asks at the greeting desk, reads the price stand, then goes round the car's tail)
+        const D = LA_MOTORS.door, eye = (x, y, z) => { const q = P(x, z), v = new THREE.Vector3(q.x + LA_ORIGIN.x, LA_CURB + 0.06 + y * U, q.z + LA_ORIGIN.z), f = () => v; laFace(Math.atan2(v.x - indoorTrip.pos.x, v.z - indoorTrip.pos.z)); setKeloFocus(f); return () => clearKeloFocus(f); };
+        await laWalkLocal([P(D, 8.35), P(22.6, 8.4)]); let off = eye(22.6, 1.1, 7.2); state.moodTitle = 'At the reception of Pacific Motors'; state.speechBubble = 'Hello! May I sit in the blue SUV?'; await laWait(3200); state.speechBubble = 'Thank you, I\'ll be careful!'; await laWait(1800); off();
+        await laWalkLocal([P(D, 8.35), P(18.1, 7.05)]); off = eye(...K.price); state.moodTitle = 'Reading the price of the blue SUV'; state.speechBubble = '$38,900. That is a lot of gardening.'; await laWait(4200); off();
+        await laWalkLocal([P(17.6, 7.33), on(K.tail), on(K.clear)]);
+        state.moodTitle = 'Trying the blue SUV at Pacific Motors'; state.speechBubble = 'What a door. Nice and solid.';
         const h = grip(K.outer), p = indoorTrip.pos; await turn(Math.atan2(h.x - p.x, h.z - p.z)); await swing(-K.open, K.outer);
         indoorTrip.into = car; const step = on(K.beside); await laWalkLocal([step], 1.0); await turn(yaw + Math.PI);
         const s = at(...K.seat); p.x = s.x; p.z = s.z; p.y = top; indoorTrip.rotY = yaw + Math.PI / 2; indoorTrip.pose = () => keloAction('carSeat');

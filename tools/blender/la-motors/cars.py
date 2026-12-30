@@ -238,7 +238,8 @@ def inside(n, c, fl, x0, x1, door_, marks):
         for q0, q1 in zip(J[1:], J):
             if door_ and s < 0 and q1 == J[0]: continue
             card(q0, q1, belt, f, iw)
-        px = c['post'][0] - .05; rail([(px, belt - .04, iw - .02), (px - .05, c['roof'] - .06, c['rw'] - .035)], .028, 'knob_line', .02, 5); box(px - .03, px - .005, belt - .02, belt + .22, iw - .085, iw - .040, D, 0)
+        p = J[1] if door_ else c['post'][0]; a0, a1 = cowl - .315, c['ws'] - .175; px, pt = p - .04, a1 + (p - a0)/(c['cp'] - a0)*(xt + .36*c['st'] - a1) - .035; rail([(px, belt - .04, iw - .02), (pt, c['roof'] - .05, c['rw'] - .035)], .036, 'knob_line', .02, 5)   # (along the pillar outside: it stood 30 cm before its top)
+        box(px - .03, px - .005, belt - .02, belt + .22, iw - .085, iw - .040, D, 0)
     with at(c['ws'] - .02, c['roof'] - .045, 0): cyl((.03, .04, 0), (0, -.01, 0), .008, T, seg=6); box(-.022, .0, -.045, .025, -.115, .115, T, .01); box(-.0235, -.021, -.038, .018, -.105, .105, S, 0)      # his mirror
 
 

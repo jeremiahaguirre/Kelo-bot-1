@@ -1364,7 +1364,11 @@ async function laKitchenCoffee(ph) {
       } finally { indoorTrip.pose = null; scene.remove(run); run.geometry.dispose(); run.material.dispose(); }
       await laWait(500); ph.cup = null; await laTake(cup, at);
       await laWalkLocal([laPhAt(ph, { x: ph.spots.kitchen.x - 0.1, z: ph.spots.kitchen.z })], 1.2);   // (a step back from the worktop with it)
-      await laEatIt('coffee', { drink: true, title: 'Having a coffee in his kitchen', lines: ['Hot.', 'Good.', ''] });
+      await laEatIt('coffee', { drink: true, keep: true, title: 'Having a coffee in his kitchen', lines: ['Hot.', 'Good.', ''] });
+      // (the cup back under the spout for the next one: china does not go into his pack)
+      if (carriedObject !== cup || laTrip.abort) return;
+      await laStepNear(at); await new Promise(done => { setCarriedObject(null, 0, { to: at.clone(), placed: done }); setTimeout(done, 4000); }); await keloHandoffSettled();
+      if (cup.parent) ph.cup = cup;
     }
 // A coffee at the cafe: order at the counter, sit at a patio table
 async function laCoffee(W) {
@@ -1388,6 +1392,7 @@ async function laCoffee(W) {
       await laWait(1500);
       // he sits over it for the coffee's time, a sip now and then, watching the street
       await laEatIt('coffee', { seated: true, table: seat, drink: true, title: 'Having a coffee at Café Solana', key: 'la.cafe.coffee', t0, lines: ['A sip… still hot.', 'People-watching.', 'Good coffee.', ''], done: () => { state.hydration = Math.min(100, (state.hydration || 0) + 12); } });
+      await laMugDown(tb, seat.reach);   // (the cafe's cup)
       await seat.up();
       laLeaving(W, 'cafe');
       await laWalkLocal([{ x: C.door.x, z: C.door.z }]);

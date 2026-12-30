@@ -371,7 +371,7 @@ async function laMeal(item) { return (await eatOutMeal(item.name)) || laItemMode
 // What he bought to eat or drink, eaten: bite after bite (sip after sip) at his mouth, less of it each time, until the job's time is up. (It went
 // into his bag, and he said "Mmm".) On his feet, or seated at a table; the card says what he has
 const LA_BITES = 8;
-async function laEatIt(name, { seated = false, drink = false, key = null, t0 = Date.now(), lines = [], title = '', cup = null, table = null, done = () => {} } = {}) {
+async function laEatIt(name, { seated = false, drink = false, key = null, t0 = Date.now(), lines = [], title = '', cup = null, table = null, keep = false, done = () => {} } = {}) {
       const o = typeof carriedObject !== 'undefined' ? carriedObject : null, was = state.moodTitle, n = String(name).replace(/^./, c => c.toLowerCase());
       state.moodTitle = title || `${drink ? 'Drinking' : 'Eating'} ${/s$/.test(n) || /^(fresh|seafood|lemonade)/.test(n) ? '' : /^[aeiou]/.test(n) ? 'an ' : 'a '}${n}`;
       const pose = () => keloAction(cup || table ? 'sit' : seated ? 'eat' : 'eatStand'), full = o ? o.scale.x : 1;
@@ -394,7 +394,7 @@ async function laEatIt(name, { seated = false, drink = false, key = null, t0 = D
         if (cleared) { try { await cleared(); } catch (e) { /* (called off) */ } }
         if (indoorTrip.pose === pose) indoorTrip.pose = seated ? () => keloAction('sit') : null;
         // (eaten up: gone. A tray, a plate, a cup, a stick goes into his pack: at a table once he is up from it, laPackRest)
-        if (o && carriedObject === o) { const rest = drink || meal && (meal.dish || /corn/.test(meal.file)); if (!rest) setCarriedObject(null, 0, { stow: true }); else if (!table) { setCarriedObject(null, 0, { pack: true }); if (typeof keloHandoffSettled === 'function') await keloHandoffSettled(); } }
+        if (o && carriedObject === o) { const rest = drink || meal && (meal.dish || /corn/.test(meal.file)); if (!rest) setCarriedObject(null, 0, { stow: true }); else if (!table && !keep) { setCarriedObject(null, 0, { pack: true }); if (typeof keloHandoffSettled === 'function') await keloHandoffSettled(); } }
         if (!title && /^(Eating|Drinking) /.test(state.moodTitle || '')) state.moodTitle = was;
       }
     }

@@ -499,21 +499,23 @@ function fcamInDoorway(at) { const V = fcamView; return Boolean(V.on && V.leave 
 function fcamInFarmDoor(key, x, z) { const V = fcamView; return Boolean(V.on && V.leave && V.leave.home) && typeof farmInAt === 'function' && fcamInDoorway(farmInAt(key, x, z)); }
 // The newest of his steps no nearer to him than FCAM_DOOR_NEAR that the lens can get to straight and that he is seen from (it went on to his very back round
 // every corner and before every door, 1.4 u from his head, and out again)
-function fcamStepSeen(V, S, cast) {
+function fcamStepSeen(V, S, cast, off = FCAM_DOOR_NEAR) {
   for (let i = V.trail.length - 1, n = 0; i >= 0 && n < 8; i--) {
     const q = V.trail[i], w = { x: q.x, y: q.y + FCAM_UP, z: q.z, steps: true };
-    if (Math.hypot(w.x - S.x, w.y - S.y, w.z - S.z) < FCAM_DOOR_NEAR) continue;
+    if (Math.hypot(w.x - S.x, w.y - S.y, w.z - S.z) < off) continue;
     n++; if (fcamClear(cast, V.p, w) && fcamClear(cast, w, S)) return w;
   }
   return null;
 }
+// (a room as big as the Workshop's floors is walked through like a street, between its machines: in to 1.3 u behind his head and out again at every one)
+const fcamHall = b => Math.min(b.x1 - b.x0, b.z1 - b.z0) > 10;
 function fcamOnHisSteps(V, S, G, dist, cast) {
-  if (V.rideT > 0 || V.boxed || V.inside || V.still > 0.4 || !(Math.min(dist, V.reach) < FCAM_DOOR_NEAR) || Date.now() - fcamState.lastUserOrbitAt < FCAM_ORBIT_MS) return G;
+  if (V.rideT > 0 || (V.boxed ? !fcamHall(V.boxed) : V.inside) || V.still > 0.4 || !(Math.min(dist, V.reach) < FCAM_DOOR_NEAR) || Date.now() - fcamState.lastUserOrbitAt < FCAM_ORBIT_MS) return G;
   return fcamStepSeen(V, S, cast) || G;
 }
 // How much room there has been all through the last FCAM_LATELY_S: the lens is let out no further than that, or between two houses it went out into every gap and in
 // again at the next corner
-const FCAM_LATELY_S = 2;
+const FCAM_LATELY_S = 1.6;
 function fcamLately(L, room, dt) {
   if (!(room > (L.r === undefined ? Infinity : L.r) + 0.05)) { L.r = room; L.t = 0; L.next = Infinity; return room; }
   L.t += dt; L.next = Math.min(L.next, room);
@@ -555,7 +557,7 @@ function fcamLensStep(V, S, yaw, pitch, dist, dt, cast, floorAt) {
       for (let r = dist; r >= FCAM_MIN; r -= 0.6) { const g = at(r); if (fcamClear(cast, P, g) && exploreArmLensClear(cast, g.x, g.y, g.z)) { V.room = r; break; } }
       if (!V.room) V.room = Math.max(FCAM_MIN, Math.min(dist, cast(S, dir, 0.1, dist + 1) - EXPLORE_ARM_KEEP - 0.1));
     }
-    const room = Math.min(dist, V.room), calm = !(V.rideT > 0) && !V.boxed, more = calm ? Math.min(room, fcamLately(V.roomSeen || (V.roomSeen = {}), room, dt)) : room;
+    const room = Math.min(dist, V.room), calm = !(V.rideT > 0) && (!V.boxed || fcamHall(V.boxed)), more = calm ? Math.min(room, fcamLately(V.roomSeen || (V.roomSeen = {}), room, dt)) : room;
     // (too near him indoors, in a doorway he went through: out again as soon as there is room, while he walks)
     // (out of doors too: round the Workshop's corner it had room for 4 u and hung 1.6 u behind his head for as long as the wait below had grown, five seconds)
     const near = V.reach < FCAM_NEED && !(V.rideT > 0) && (V.still < 0.9 || Boolean(V.boxed) || Math.abs(V.yawV) > 0.3);
@@ -565,7 +567,7 @@ function fcamLensStep(V, S, yaw, pitch, dist, dt, cast, floorAt) {
     V.outFor = V.letOut ? 0 : Math.min(9, (V.outFor === undefined ? 9 : V.outFor) + dt);   // (s since it was last let out)
     if (room < V.reach - 0.05) { if (!V.drawing && V.outFor < 5) V.pumps = Math.min(5, V.pumps + 1); V.drawing = true; V.letOut = false; } else V.drawing = false;
     if (room < V.reach - 0.05) { V.reach = Math.max(room, V.reach - FCAM_IN_SPEED * dt); V.hold = (near ? 0.15 : V.reach < dist * 0.5 ? FCAM_CLEAR_S * 0.4 : FCAM_CLEAR_S) * 2 ** Math.ceil(V.pumps); }
-    else { V.hold = Math.max(0, Math.min(V.hold || 0, near ? 0.15 : 99) - dt); const to = near ? Math.max(more, Math.min(room, FCAM_NEED)) : more; if (!V.hold && to > V.reach + 0.4) V.letOut = true; if (V.letOut) { V.reach = Math.min(Math.max(V.reach, to), V.reach + Math.max(FCAM_OUT_SPEED, (dist * 0.7 - V.reach) * 2, near ? (FCAM_NEED - V.reach) * 5 : 0) * dt); if (V.reach >= to - 0.01) V.letOut = false; } }
+    else { V.hold = Math.max(0, Math.min(V.hold || 0, near ? 0.15 : 99) - dt); const to = near ? Math.max(more, Math.min(room, FCAM_NEED)) : more; if (!V.hold && to > V.reach + (near ? 0.05 : 0.4)) V.letOut = true; if (V.letOut) { V.reach = Math.min(Math.max(V.reach, to), V.reach + Math.max(FCAM_OUT_SPEED, (dist * 0.7 - V.reach) * 2, near ? (FCAM_NEED - V.reach) * 5 : 0) * dt); if (V.reach >= to - 0.01) V.letOut = false; } }
     if (V.reach >= dist - 0.02 && V.clearT > FCAM_CLEAR_S) V.short = false;
   } else V.reach = dist;
   let G = at(Math.min(dist, V.reach));
@@ -583,7 +585,7 @@ function fcamLensStep(V, S, yaw, pitch, dist, dt, cast, floorAt) {
   else if (hid || !fcamClear(cast, P, G) || (G = fcamOnHisSteps(V, S, G, dist, cast)).steps) {
     V.stuckT += G.steps ? 0 : dt;
     if (G.steps) round = true; else if (V.stuckT > FCAM_BLOCK_S || hid) {
-      const w0 = V.rideT > 0 ? null : fcamStepSeen(V, S, cast);
+      const w0 = V.rideT > 0 ? fcamStepSeen(V, S, cast, dist * 0.7) || fcamStepSeen(V, S, cast, dist * 0.55) : fcamStepSeen(V, S, cast);   // (at the wheel no nearer than need be: it shot in to half its length round every shed, and out again)
       if (w0) { G = w0; round = true; } else
       for (let i = V.trail.length - 1; i >= 0; i--) {
         const q = V.trail[i], w = { x: q.x, y: q.y + FCAM_UP, z: q.z };
@@ -596,7 +598,7 @@ function fcamLensStep(V, S, yaw, pitch, dist, dt, cast, floorAt) {
       }
       // (no step of his in sight, or he drives and leaves none: he is, so in along the line to him)
       if (!round && fcamClear(cast, P, S)) {
-        const x = P.x - S.x, y = P.y - S.y, z = P.z - S.z, L = Math.hypot(x, y, z), k = L > 1e-6 ? Math.min(1, dist * 0.5 / L) : 0;
+        const x = P.x - S.x, y = P.y - S.y, z = P.z - S.z, L = Math.hypot(x, y, z), k = L > 1e-6 ? Math.min(1, dist * (V.rideT > 0 ? 0.65 : 0.5) / L) : 0;
         G = { x: S.x + x * k, y: S.y + y * k, z: S.z + z * k }; round = true;
       }
       // (nor he: after a second what stands between fades, one thing after the other, and the lens comes through it as
@@ -742,7 +744,8 @@ function fcamPorch(p) {
 }
 // He is out of doors: how far that way till the lens would be in one of the town's houses. Glass and an open door are no wall to the rays, so as he stood before
 // NetNode looking at the lake it settled in there behind him and watched him through the doorway, 80 s long; at the cafe 22 s
-const FCAM_HOUSES = FCAM_ROOMS.filter(k => k !== 'workshop' && k !== 'workshop2');
+// (the Workshop's ground floor too: he stood a step before its door at his printer bench, the lens in there behind him, half the picture its machines and walls, 35 s)
+const FCAM_HOUSES = FCAM_ROOMS.filter(k => k !== 'workshop2');
 function fcamHouseAt(S, x, y, z) {
   let near = Infinity;
   for (const k of FCAM_HOUSES) {
@@ -1218,18 +1221,21 @@ function fcamCabGoal(g) {
 // Where the view belongs on foot (exploreCam.goal): behind him, at the length for indoors or out
 // He only walks through under it, in at one gate of a shed and out at the other, or past below a porch: open sky again FCAM_PASS on along his way, and no room of
 // known size. The view keeps its length (it went in to 3.7 u and out again, 1.5 s apart, at every shed on his way)
-const FCAM_PASS = [9, 6, 3];
-function fcamPassing(V, T) {
-  const t = V.trail, a = t[t.length - 1], b = t[Math.max(0, t.length - 5)]; if (V.still > 0.6 || !a || fcamRoomAt(T)) return false;
+// (nor in a high hall, the crane's hangar or the one by the slope, before he stops there: the lens at its full length is well under that roof)
+const FCAM_PASS = [13, 9, 6, 3], FCAM_HALL = 6, FCAM_GATE_S = 0.9;
+function fcamPassing(V, T, roof) {
+  const t = V.trail, a = t[t.length - 1], b = t[Math.max(0, t.length - 5)]; if (V.still > 1.2 || !a || fcamRoomAt(T)) return false;
+  if (roof > FCAM_HALL) return true;
   const x = a.x - b.x, z = a.z - b.z, L = Math.hypot(x, z); if (L < 0.5) return false;
   return FCAM_PASS.some(far => fcamCast({ x: T.x + x / L * far, y: T.y, z: T.z + z / L * far }, { x: 0, y: 1, z: 0 }, 0.6, FCAM_ROOF, true) >= FCAM_ROOF);
 }
 function fcamWalkGoal(dt) {
   const V = fcamView, g = exploreCam.goal, spot = g.target, now = performance.now();
   // under a roof? (looked at a few times a second, and believed once it has stayed so for a moment)
-  if (now - V.roofAt > 150) { V.roofAt = now; V.roofNow = !fcamPorch(exploreCam.cur.target) && fcamCast(exploreCam.cur.target, { x: 0, y: 1, z: 0 }, 0.6, FCAM_ROOF, true) < FCAM_ROOF && (V.inside || !fcamPassing(V, exploreCam.cur.target)); }
+  if (now - V.roofAt > 150) { V.roofAt = now; const h = fcamPorch(exploreCam.cur.target) ? Infinity : fcamCast(exploreCam.cur.target, { x: 0, y: 1, z: 0 }, 0.6, FCAM_ROOF, true); V.roofNow = h < FCAM_ROOF && (V.inside || !fcamPassing(V, exploreCam.cur.target, h)); }
   V.insideT = V.roofNow === V.inside ? 0 : V.insideT + dt;
-  if (V.insideT > 0.25) { V.inside = V.roofNow; V.insideT = 0; }
+  // (a gate's low beam, or one step in it before he turns the way he is going, is no roof over him yet)
+  if (V.insideT > (V.roofNow && V.still < 1.2 && !fcamRoomAt(exploreCam.cur.target) ? FCAM_GATE_S : 0.25)) { V.inside = V.roofNow; V.insideT = 0; }
   const lift = typeof indoorTrip !== 'undefined' && indoorTrip.active && Boolean(indoorTrip.ride || indoorTrip.rideTail > 0);
   const surf = typeof laSurferView === 'function' ? laSurferView() : null;   // (on his surfboard: js/lasurfer.js)
   // (on the board he lies, sits and goes under: it looks at his chest where that is, not where it would be if he stood)

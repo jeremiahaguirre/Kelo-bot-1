@@ -7,5 +7,6 @@ function turns(val,lim){const E=[];let hi=null,lo,dir=0,a;for(const r of R){cons
 let p=null;const A=turns(r=>r.d,0.8);p=null;const B=turns(r=>r.s,+sh);
 const what=e=>{const m=e.mid;return [m.g('ride')!=='0'?'rides '+m.g('ride'):m.g('trip')==='1'?'inside trip':m.g('la')!=='0'?'la-'+m.g('la'):m.g('in')==='1'?'indoors':m.g('on')==='0'||m.f.startsWith('on0')?'own view':'on foot'][0];};
 const by=E=>{const m={};for(const e of E){const w=what(e);m[w]=(m[w]||0)+1;}return Object.entries(m).sort((a,b)=>b[1]-a[1]).map(([k,v])=>k+' '+v).join(', ');};
-console.log(d.split('/').pop(),'seconds',R.length/10|0,'| tester rule',A.length,'('+by(A)+')\n   | his size by',sh,':',B.length,'('+by(B)+')');
+let foot=0,ride=0;for(let i=1;i<R.length;i++){const m=Math.hypot(R[i].k[0]-R[i-1].k[0],R[i].k[2]-R[i-1].k[2]);if(m<2)R[i].g('ride')!=='0'?ride+=m:foot+=m;}
+console.log(d.split('/').pop(),'seconds',R.length/10|0,'| u on foot',foot|0,'driven',ride|0,'| tester rule',A.length,'('+by(A)+')\n   | his size by',sh,':',B.length,'('+by(B)+')');
 if(list)for(const e of (list==='a'?A:B)){const f=e.from||e.mid;console.log(f.t.toFixed(1),e.mid.t.toFixed(1),e.to.t.toFixed(1),e.way,'d',f.h.toFixed(1),e.mid.h.toFixed(1),e.to.h.toFixed(1),'size',((Math.exp(-(e.mid.s-f.s))-1)*100).toFixed(0)+'%',((Math.exp(-(e.to.s-e.mid.s))-1)*100).toFixed(0)+'%','|',what(e),'|',e.mid.k.map(v=>v.toFixed(1)).join(','),'|',(e.mid.card||'').slice(0,40));}

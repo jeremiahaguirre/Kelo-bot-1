@@ -2,6 +2,7 @@
 //   node scripts/la-tris.cjs <siteDir> [high|balanced|fast] [top=14]      (counted, not drawn; about half a minute)
 const path = require('path'), { serve, boot } = require('./perf-lib.cjs');
 const [SITE, LEVEL = 'high', TOP = '14'] = process.argv.slice(2);
+require('./perf-lib.cjs').levelOf(LEVEL);   // (an unknown name is refused, not played as balanced)
 (async () => {
   const srv = await serve(path.resolve(SITE)), { browser, page, errors } = await boot(srv, { level: LEVEL, nodraw: true, settle: 1500 });
   const r = await page.evaluate(async top => {

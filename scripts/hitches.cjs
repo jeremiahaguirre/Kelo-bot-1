@@ -4,12 +4,13 @@
 // The game's clock goes on by 1/30 s a frame, or by as long as the frame took; performance.now is the real time within a frame, so work that stops itself by the clock does so as in the browser.
 // --watch name,name: these functions of the game timed by themselves (the time in a call is counted for the outermost watched one only), a line for each second of play in which
 // they took more than --wover ms (0.8) a frame: where he is, ms a frame of each.
+// --share 1: into the json, ms of every function in every play (share: { play: { name: ms } }); two builds side by side: .claude/handoffs/smooth-play8/share.mjs
 // Before the first frame counted 15 s have gone by. A frame's time is all that ran in it: timers, promises, the frame itself. What came from outside (files) stands apart: 'between frames'.
 // The browser's profiler (1 ms) says what a long frame did. gl: the time in calls to the graphics card, on this machine's software driver: not the script's own.
 // BLACK before a play's name: the screen was wholly black (LA's tunnel), nobody sees that frame.
 // Writes <out>/<scene>-<site>.json { frames, plays, slow: [{ t, ms, gl, play, title, what, top }] } and prints the classes. Nothing else may run beside it.
 const fs = require('fs'), path = require('path'), { chromium } = require('playwright'), { serve, levelOf } = require('./perf-lib.cjs'), { CLOCK } = require('./clock-honest.cjs'), L = require('./all-jobs-list.cjs'), { PAGE } = require('./all-jobs.cjs');
-const A = { min: '20', out: 'hitches', level: 'high', over: '30', seed: '7', only: '', gc: '', waste: '', hour: '9', watch: '', wover: '0.8' }; for (let i = 2; i < process.argv.length; i += 2) A[process.argv[i].slice(2)] = process.argv[i + 1]; levelOf(A.level);
+const A = { min: '20', out: 'hitches', level: 'high', over: '30', seed: '7', only: '', gc: '', waste: '', share: '', hour: '9', watch: '', wover: '0.8' }; for (let i = 2; i < process.argv.length; i += 2) A[process.argv[i].slice(2)] = process.argv[i + 1]; levelOf(A.level);
 const SCENES = {
   town: { list: ['walk:weld', 'walk:cafe', 'do:pickUpMail', 'walk:museum', 'do:waterPlants', 'walk:post_office', 'do:eatSomething', 'walk:cyber', 'do:playFetch', 'walk:shoreline', 'do:goFishing', 'walk:garden', 'do:printSomething', 'do:browseInternet', 'walk:workshop', 'machine:plasma', 'do:disposeItem', 'walk:bed', 'do:readABook', 'walk:meadow', 'do:cookAMeal', 'do:mowTheLawn'] },
   farm: { prep: 'farm', list: ['farm2:FeedHens', 'farm2:CollectEggs', 'farm2:FeedCattle', 'farm:field mow', 'farm2:HealthCheck', 'farm2:Pick cherry', 'farm2:BottleMilk'] },
@@ -30,6 +31,11 @@ function digest(P, off, a, b) {
   // (its name: of the game's functions with half of the time or more, the one deepest down)
   const big = T.filter(([n, v]) => v >= ms * 0.5 && n.length > 2).sort((x, y) => (deep.get(y[0]) || 0) - (deep.get(x[0]) || 0));
   return { ms, gl: Math.round(gl), gc: Math.round(gc), what: big.length ? big[0][0] : 'spread: ' + T.slice(0, 3).map(q => q[0]).join(', '), top: T.slice(0, 14).map(([n, v]) => n + ' ' + v.toFixed(0)), self: S.slice(0, 6).map(([n, v]) => n + ' ' + v.toFixed(0)) };
+}
+// (--share 1: ms of each function, all below it in it, for each play)
+function shares(P, off, F, out) {
+  let i = 0; for (const [, , a, z, , , at] of F) { while (i < P.at.length && P.at[i] < a + off) i++; const O = out[at] = out[at] || {};
+    for (; i < P.at.length && P.at[i] < z + off; i++) { const d = Math.min(20, (P.at[i + 1] || P.at[i]) - P.at[i]), n = P.node.get(P.samples[i]); if (!n || n.name === '(idle)') continue; if (!n.chain) { n.chain = new Set(); for (let q = n; q; q = q.up) n.chain.add(q.name); n.chain.add('self:' + n.name); } n.chain.forEach(k => { O[k] = (O[k] || 0) + d; }); } }
 }
 const load = p => { const node = new Map(); p.nodes.forEach(n => node.set(n.id, { name: n.callFrame.functionName || '(anonymous)', kids: n.children || [] })); node.forEach(n => n.kids.forEach(k => { node.get(k).up = n; })); let t = p.startTime; const at = p.timeDeltas.map(d => (t += d) / 1000); return { node, at, samples: p.samples }; };
 async function play(name, site, scene) {
@@ -68,6 +74,7 @@ async function play(name, site, scene) {
     const q = await page.evaluate(async lim => { const C = __clock, r0 = C.real(); while (C.real() - r0 < 40000 && C.now < lim && !window.__over) await C.go(1000 / 30); const F = __F.splice(0); return { F, over: window.__over, now: C.now, plays: __plays, W: __W, end: C.real(), begin: r0 }; }, g0 + 15000 + +A.min * 60000);
     const P = load((await cdp.send('Profiler.stop')).profile); let i = 0; while (i < P.samples.length && P.node.get(P.samples[i]).name !== '__markSpin') i++; if (i < P.samples.length) off = P.at[i] - mark; else if (off === null) throw new Error('the mark is not in the first profile');   // (the two clocks run side by side: one mark would do)
     for (const [t, ms, a, z, T, who, at] of q.F) { R.frames++; R.sum += ms; const Y = R.by[at] = R.by[at] || [0, 0, 0, 0, 0]; Y[0]++; Y[1] += ms; if (!/^BLACK /.test(who)) [30, 50, 100].forEach((v, i) => { if (ms > v) Y[2 + i]++; }); const h = ms < 10 ? '<10' : ms < 16 ? '10-16' : ms < 30 ? '16-30' : ms < 50 ? '30-50' : ms < 100 ? '50-100' : '>100'; R.hist[h] = (R.hist[h] || 0) + 1; if (ms > +A.over) { const d = digest(P, off, a, z); R.slow.push({ t: Math.round((t - g0) / 100) / 10, ms: +ms.toFixed(1), worst: +Math.max(...T.map(x => x[1] - x[0])).toFixed(1), own: +(ms - d.gl).toFixed(1), ...d, who }); } }
+    if (A.share) shares(P, off, q.F, R.share = R.share || {});
     // (what ran between two frames: a file unpacked)
     for (let k = 1; k < q.F.length; k++) { const a = q.F[k - 1][3], z = q.F[k][2]; if (z - a > +A.over) { const d = digest(P, off, a, z); if (d.ms > +A.over) R.between.push({ t: Math.round((q.F[k][0] - g0) / 100) / 10, ...d }); } }
     R.plays = q.plays; R.waits = q.W; R.game = Math.round((q.now - g0) / 1000); R.wall = Math.round((Date.now() - t0) / 1000); fs.writeFileSync(path.join(A.out, `${scene}-${name}.json`), JSON.stringify(R)); if (q.over || q.now >= g0 + 15000 + +A.min * 60000 - 40) break; }

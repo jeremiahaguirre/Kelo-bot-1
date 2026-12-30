@@ -308,6 +308,7 @@ Audit (get_session usage, 2026-12-15): almost all cost is cache reads, the whole
 ## 5. Current status
 
 - 2026-12-28 UPDATE 4: Jeremiah approved the look of the rock drill and the quarry shift and of the new blast dust ("Yes" to both; not going live).
+- 2026-12-30 09:50 UTC fix/camera-out4 77a437d2f READY 2 (430 and 45 affected files, builds, smoke, six saves; what is left in .claude/handoffs/camera-out4.md), goes to join #16 after driving-last3. Camera #18 STARTED on fix/camera-out5: BUG-729, the whole vehicle from behind, sheet of eight vehicles.
 - 2026-12-30 09:40 UTC fix/driving-last3 fc8be8846 READY 1 (BUG-734, 718, 719, to and fro by the railway; 570 affected files, builds, smoke; live's saves NOT run), goes to join #16 before the camera. Find a way #3 / Driving #79 STARTED on the same branch: BUG-737, 736, 739, then LA.
 - 2026-12-30 09:30 UTC Camera sheet (fix/camera-out4 6696c2532; lift, office desk, food stalls, bulldozer, NetNode) shown to Jeremiah, question: do the five camera views look right. The Kuber pair left out (not the whole car from behind): Camera #17 does BUG-729 next.
 - 2026-12-30 09:20 UTC fix/hands-mind8 27a47bb7f NOT READY (seat of the bench, MIG nozzle 0.2 to 3.1 cm from the crack, gloves in the garage hall, crate and farm order by hand; 124 affected files, builds, smoke; 20 cards, squash, parcel, tow chain, corn dog, T-shirt, saves, frame times left): Hands #10 STARTED on the same branch, READY 1 before the cards.

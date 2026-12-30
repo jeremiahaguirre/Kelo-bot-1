@@ -9,6 +9,23 @@ Drawing: `docs/design/la/la-penthouse-A401.jpg` on `design/map-plan`. Look at it
 - The PRICE STAYS: $1,500 (`js/longterm-data.js` savingsGoal.target). "$190M" is only the sheet's title. Who owns it already keeps it and pays nothing.
 - Still in force: he buys it himself through his own goals, no button; it is the top of Tower B; he rides up in the lift; no winter in LA; real sizes, 1.6 u = 1 m; Blender models by script with colliders and a measuring test; no visible quality loss at any level, no slower frames.
 
+- 2026-12-30, later: "Allow me to navigate the penthouse like the workshop and fix the workshop view and menu to allow me to view the list of each of the machines for viewing; the penthouse I should be able to view each room and Kelo should be able to interact with each space properly, and change the camera view for all vehicles, working vehicles and flying vehicles of follow( follow the whole vehicle from behind), eyes remain the same." So: a VISIT of the penthouse like the Workshop's (js/shopvisit.js: chooser, walk round it, one button for each room and floor, Kelo goes on with his day), every room on the list; and he USES every space properly (below).
+- 2026-12-30: "Don't forget to use blender": shell, stair, fireplace, pool, furniture, planting, helipad are Blender models by script (tools/blender/penthouse/, one file per room so only what is near is loaded), real size, colliders, measuring test. No rooms put together from boxes in code; what stands there now (js/latowerrooms.js) is replaced.
+
+## What he does in each space (asked for by him, so built, not only proposed)
+| space | he |
+|---|---|
+| Salon | sits by the fire, lights it, plays the piano, looks out |
+| Library, mezzanine | takes a book from the shelf, reads it in a chair, puts it back |
+| Dining, wine room | sits down at the table to eat, fetches a bottle |
+| Kitchen, bars | coffee and a small meal, washes up |
+| Master suite, dressing rooms, bath | sleeps, changes his look at the wardrobe, takes a bath |
+| Family lounge, media room, guest rooms | watches a film, tidies up |
+| Pool, spa | swims and gets out by the steps, sits in the warm water |
+| Fire pit, terraces, roof garden | sits by the fire at night, waters the plants, lies on a lounger |
+| Helipad | BUG-726 |
+Each with his hands on the thing (within 20 cm), the card saying what is seen, a short real job time (js/jobtimes.js), chosen by himself and by chat, not the same round every visit.
+
 ## What stands there now (read in js/ladowntown.js laBuildPenthouse on trial/update4c, not measured in the game)
 One storey, 3.2 m high, 19.8 x 23.5 m, lift in the middle of the floor; living room, reading corner, kitchen, dining for six, one bedroom, bathroom, study. No second level, terrace, pool, fire pit, spiral stair, library, fireplace, piano, wine room, helipad or roof garden. Tower B's roof line is 56 u = 35 m over the street.
 
@@ -40,7 +57,7 @@ Height: the sheet says 415 m, the tower is 35 m. Make the height one number, try
 1. This plan point by point with sizes in LA-local units (like `.claude/plans/la-station.md`), then the coordinator's yes.
 2. The heights' pictures. 3. Shell: tower's top, frame, glass, terraces, pool, outriggers, roof, helipad. First sheet: the game from the drawing's own angle beside the drawing, closed as it is, and once with the glass faded.
 4. Salon, stair, library, kitchen, dining; second sheet. 5. Level 2; third sheet. 6. The other rooms.
-7. His life in it, on the new places: seeing and buying, visit, coffee, sofa, sleep, all by the lift; he walks the spiral stair step by step; terrace doors open and close; never through glass, rail, water or furniture. Follow camera on both levels and outside. New things to do there (swim, fire pit, piano, library) are proposed to the coordinator, not built unasked.
+7. His life in it, on the new places: seeing and buying, visit, coffee, sofa, sleep, all by the lift; he walks the spiral stair step by step; terrace doors open and close; never through glass, rail, water or furniture. Follow camera on both levels and outside. The table above, room by room, and the visit view with its list of rooms (BUG-728).
 8. Old saves: owner, not owner, asleep there, in the middle of a visit. Frame times beside the build before, Low to High, on the street, on the terrace, at night. Tests: tests/penthouse.test.js, tests/tower-rooms.test.js, tests/la-towers.test.js.
 
 The helipad carries the helicopter of drawing A-402 (BUG-726, `.claude/plans/la-helicopter.md`): 15.3 m rotor, 15.9 m long; the pad and the roof's stair are built for it.

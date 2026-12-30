@@ -8,6 +8,8 @@ Drawing: `docs/design/la/la-penthouse-helicopter-A402.jpg` on `design/map-plan`.
 - It looks like the drawing (the sheet's name: Aero-X190 Apex).
 - 2026-12-30, asked whether only over LA or also between LA and home: "No this isn't the heli for his home world and make it autonomous. So he can enjoy the luxury in the cabin. The helicopter for the home world stays the same." So: LA ONLY; it FLIES ITSELF, nobody in the cockpit; he rides in the CABIN and enjoys it; the home helicopter (js/gearmodels.js helicopterModel, js/flight.js at home) is not touched, in looks or in use.
 
+- 2026-12-30: "Don't forget to use blender": outside, cockpit and cabin are Blender models by script. Follow shows the whole helicopter from behind (BUG-729); Eyes stays as it is; the cabin is one of the rooms of the penthouse's visit list.
+
 ## Decided by the coordinator, told to Jeremiah
 - From the pad over LA and back to the same pad. Whoever owns the penthouse in an old save gets it too. Before the purchase it is not his to use. The cockpit is built as drawn, its two seats stay empty, the instruments work by themselves.
 

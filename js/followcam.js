@@ -812,7 +812,26 @@ function fcamAtWork() { return typeof state !== 'undefined' && !state.isWalking 
 const FCAM_WORK_SIDE = 0.95;
 // (to the side where head and hands are seen best, fcamSightCost, and that one as long as he stays at that seam: on the floor pallet one side is the plasma table)
 const fcamWeld = { side: 0, x: 0, z: 0 };
+// He eats or drinks, or picks fruit: from behind there is only his back, and whole meals went by without the food in the picture. So it goes round to his front
+// quarter, slowly, to the side from which his face and hands are seen, and stays there till he has done. Nowhere good: it stays behind him, and asks again later
+const FCAM_MEAL = { after: 0.8, sides: [1.9, -1.9, 2.3, -2.3, 1.5, -1.5, 2.7, -2.7], again: 3, most: 1.6 }, fcamMeal = { side: 0, x: 0, z: 0, t: 0, rest: 0 };
+function fcamEats() {
+  if (state.isWalking || state.riding) return false;
+  const c = typeof keloClip !== 'undefined' && keloClip ? keloClip.cur : null;
+  return Boolean(c && c.A && /^eat/.test(c.A.name || '')) || /^(Eating|Drinking|Having (a|an|his) |Picking )/.test(state.moodTitle || '');
+}
+function fcamMealSide(dt) {
+  const M = fcamMeal; if (!fcamEats() || typeof keloHead === 'undefined' || !keloHead || !keloRightHand || !fcamView.s) { M.t = M.rest = 0; return M.side = 0; }
+  const k = keloGroup.position, V = fcamView;
+  M.t += dt; M.rest -= dt; if (M.side && Math.hypot(k.x - M.x, k.z - M.z) < 0.8) return M.side;
+  if (M.t < FCAM_MEAL.after || M.rest > 0) return M.side = 0;
+  const back = keloGroup.rotation.y + Math.PI, need = Math.min(FCAM_NEED, V.base * V.zoom * 0.95) * 0.8, from = exploreCam.cur.yaw; let best = 0, least = FCAM_MEAL.most;
+  FCAM_MEAL.sides.forEach((s, i) => { const P = fcamSightSpot(back + s); if (P.room < need) return; const c = fcamSightCost(P) + 0.06 * i + 0.1 * Math.abs(fcamWrapAngle(back + s - from)) + (fcamFill(P, V.s, FCAM_FILL_MOST) >= FCAM_FILL_MOST ? 0.8 : 0); if (c < least) { least = c; best = s; } });
+  M.x = k.x; M.z = k.z; if (!best) M.rest = FCAM_MEAL.again;
+  return M.side = best;
+}
 function fcamWorkSide(dt = 0) {
+  const meal = fcamMealSide(dt); if (meal) return meal;
   if (!(typeof weldRig !== 'undefined' && weldRig.active && !state.isWalking && (weldRig.arc || weldRig.grinding || weldRig.pose && weldRig.pose.kind === 'weld'))) { return fcamLineSide() || fcamToolSide(dt); }
   const W = fcamWeld, k = keloGroup.position;
   if (!W.side || Math.hypot(k.x - W.x, k.z - W.z) > 0.8) { const y = keloGroup.rotation.y + Math.PI, c = s => fcamSightCost(fcamSightSpot(y + s)); W.x = k.x; W.z = k.z; W.side = c(-FCAM_WORK_SIDE) < c(FCAM_WORK_SIDE) - 0.4 ? -FCAM_WORK_SIDE : FCAM_WORK_SIDE; }
@@ -1124,7 +1143,7 @@ function fcamWalkGoal(dt) {
   const W = V.wrote, since = Date.now() - fcamState.lastUserOrbitAt;
   if (W !== null && since < 400 && Math.abs(g.dist - W) > 1e-4) V.zoom = Math.max(FCAM_ZOOM[0], Math.min(FCAM_ZOOM[1], g.dist / V.base));
   const touched = since < FCAM_ORBIT_MS || Boolean(exploreCam.drag && exploreCam.drag.moved);
-  const heading = keloGroup.rotation.y, behind = fcamBehind(V, spot, heading, dt), work = fcamWorkSide(dt), sight = surf || touched ? null : fcamSightYaw(V, dt), back = surf ? surf.yaw : sight !== null ? sight : work ? fcamWrapAngle(heading + Math.PI + work) : behind;
+  const heading = keloGroup.rotation.y, behind = fcamBehind(V, spot, heading, dt), work = fcamWorkSide(dt), sight = surf || touched || fcamMeal.side ? null : fcamSightYaw(V, dt), back = surf ? surf.yaw : sight !== null ? sight : work ? fcamWrapAngle(heading + Math.PI + work) : behind;
   V.yaw = g.yaw;
   // (the lens on its way through a door after him: the view has the side it comes from, and turns behind him once it is through)
   const door = !touched && Boolean(V.leave && V.leave.home);
@@ -1139,7 +1158,7 @@ function fcamWalkGoal(dt) {
       // (a spring with no overshoot, and never faster than FCAM_TURN)
       const d = fcamWayRound(V, fcamWrapAngle(V.turnTo - g.yaw), dt), w = 2.6;
       V.yawV += (d * w * w - 2 * w * V.yawV) * Math.min(dt, 0.05);
-      const top = sight !== null ? FCAM_SIGHT_TURN : FCAM_TURN;
+      const top = sight !== null || fcamMeal.side ? FCAM_SIGHT_TURN * (fcamMeal.side ? 1.3 : 1) : FCAM_TURN;
       V.yawV = Math.max(-top, Math.min(top, V.yawV));
       const step = V.yawV * dt;
       g.yaw += Math.abs(step) > Math.abs(d) && step * d > 0 ? d : step;

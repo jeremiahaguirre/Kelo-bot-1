@@ -357,7 +357,7 @@ function laCrowdTick(W, dt) {
           p.root.rotation.y = p.yaw;
         }
         const far = Math.hypot(p.root.position.x - cx, p.root.position.z - cz);
-        p.root.visible = far < (p.server ? 55 : 240);
+        p.root.visible = !p.behind && far < (p.server ? 55 : 240);   // (behind: in a hall one does not see into, js/lastudiolot.js laLockCrew)
         // (one behind a hatch too far off to see is out of the scene: hidden, his skeleton was still worked out every frame)
         if (p.server) { if (!p.root.visible) { if (p.root.parent) p.root.parent.remove(p.root); } else if (!p.root.parent) W.group.add(p.root); }
         const every = far < 60 ? 1 : far < 140 ? 3 : 6;

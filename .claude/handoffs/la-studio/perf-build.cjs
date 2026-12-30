@@ -7,7 +7,7 @@ const open = async site => {
   await p.page.evaluate(async P => {
     const wait = ms => new Promise(q => setTimeout(q, ms)), until = async (f, s) => { for (let k = 0; k < s * 20 && !f(); k++) await wait(50); };
     decideNextAction = async () => {}; runAutonomousLifeTick = () => {}; const cal = ensureCalendar(); cal.epoch -= ((12 - worldNow().hour + 24) % 24) / 24 * WORLD_DAY_MS;
-    await ensureLaLoaded(); laSetUnlocked(true, 'test'); laLife = async () => {}; for (let k = 0; k < 400 && !laTripTeleport(); k++) await wait(200); await until(() => laWorld && laTrip.phase === 'la', 60); await until(() => laWorld.crowd.ready, 20); await laStreetRooms(laWorld);
+    await ensureLaLoaded(); laSetUnlocked(true, 'test'); laLife = async () => {}; for (let k = 0; k < 400 && !laTripTeleport(); k++) await wait(200); await until(() => laWorld && laTrip.phase === 'la', 240); await until(() => laWorld.crowd.ready, 20); await laStreetRooms(laWorld);
     let last = -1, busy = 0, row = null, calls = 0, tris = 0, held = false; const kept = [], raf = window.requestAnimationFrame.bind(window);
     window.__draw = n => { calls++; tris += n || 0; };
     const run = (f, t) => { const a = performance.now(); if (t !== last) { if (row) { row.push(busy); row.calls += calls; row.tris += tris; } last = t; busy = 0; calls = 0; tris = 0; } f(t); busy += performance.now() - a; };

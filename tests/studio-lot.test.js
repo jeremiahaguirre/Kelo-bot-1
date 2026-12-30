@@ -85,3 +85,15 @@ test('Stage 2: its big door is half open to who comes by; the lock behind it is 
 test('the street fronts from behind: ply on a timber frame with shores and blocks, on the ground, clear of the walk behind the backlot', () => {
   const G = faces('lot-backs.glb').P, all = G.flat(), z = Math.max(...all.map(p => p[2])), y = Math.min(...all.map(p => p[1])); assert.ok(y > -0.03 && y < 0.02, 'foot ' + y); assert.ok(-18.92 + z * U < -8.1 - 3, 'his way ' + z); assert.ok(G.length < 7000 && faces('lot-backs.glb').meshes <= 2);
 });
+test("Stage 2 seen from outside: the hall's crew and gear are not drawn in the lock, and are there again once the lens is inside", () => {
+  const src = read('js/lastudiolot.js'), at = src.indexOf('function laLockCrew('), fn = Function('return ' + src.slice(at, src.indexOf('\n    }\n', at) + 6))();
+  const thing = z => ({ visible: true, userData: {}, position: { z } }), P = { root: { visible: true } }, cam = thing(-5), far = thing(-30), wall = thing(0), inner = thing(0), plug = thing(0), R = { inner: thing(0) }, W = { studio: { stage: { inner, plug, crew: { a: { userData: { person: P } }, b: { userData: {} } }, g: { children: [cam, far, wall, inner, plug, R.inner] } } } };
+  fn(W, R, false); assert.ok(cam.visible && inner.visible); fn(W, R, true); fn(W, R, true); assert.deepEqual([cam.visible, far.visible, wall.visible, inner.visible, P.root.visible, P.behind, cam.userData.solidKept], [false, true, true, false, false, true, true]);
+  fn(W, R, false); assert.deepEqual([cam.visible, inner.visible, P.behind, cam.userData.solidKept], [true, true, false, false]);
+});
+test('what stands still on the lot is one drawing a paint: the join keeps every corner, colour and way it looks, in its place', () => {
+  const THREE = require('three'), src = read('js/lastudiolot.js'), at = src.indexOf('function laLotJoin('), join = Function('THREE', 'return ' + src.slice(at, src.indexOf('\n    }\n', at) + 6))(THREE), m1 = new THREE.MeshBasicMaterial(), m2 = new THREE.MeshBasicMaterial();
+  const mk = (m, c) => { const g = new THREE.BoxGeometry(1, 1, 1), n = g.attributes.position.count; g.setAttribute('color', new THREE.BufferAttribute(new Float32Array(n * 3).fill(c), 3)); return new THREE.Mesh(g, m); }, a = mk(m1, 1), b = mk(m1, 0.2), c = mk(m2, 0.5), T = x => new THREE.Matrix4().makeTranslation(x, 0, 0);
+  const out = join([[a, T(0)], [b, T(10).multiply(new THREE.Matrix4().makeRotationY(Math.PI / 2))], [c, T(5)]], 'x'); assert.equal(out.length, 2); const g = out[0].geometry; assert.equal(g.attributes.position.count, 48); assert.equal(g.index.count, 72); g.computeBoundingBox(); assert.ok(Math.abs(g.boundingBox.max.x - 10.5) < 1e-6 && Math.abs(g.boundingBox.min.x + 0.5) < 1e-6);
+  assert.ok(Math.abs(g.attributes.color.getX(0) - 1) < 0.01 && Math.abs(g.attributes.color.getX(30) - 0.2) < 0.01); assert.ok(Math.abs(g.attributes.normal.getZ(24) + 1) < 0.02 && Math.abs(g.attributes.normal.getX(0) - 1) < 0.02);
+});

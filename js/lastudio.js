@@ -699,7 +699,7 @@ function* laBuildStudioNorth(W) {
       W.studio.offices = offices; W.studio.casters = casters; W.studio.costume = costume;
       W.studio.backlot = { bl, fronts: backlotFronts };
       if (typeof laStreetTick === 'function') W.ticks.push(() => laStreetTick(W), () => laHousesFrame(W));
-      if (typeof laYardInAdd === 'function') { laYardInAdd(W, g); laBacksAdd(W, g, backlotFronts); }
+      if (typeof laYardInAdd === 'function') laYardInAdd(W, g, backlotFronts);
       W.done.studioNorth = true;
       // the gate: the studio is entered from Beachfront Boulevard; inside, one shared hub connects
       // Casting, Costume & Make-up, and the Backlot Street Sets without ever leaving the lot or crossing the fence
@@ -1188,7 +1188,7 @@ function* laBuildStageTwo(W, st, H) {
       laSlateHold(slate.userData.bearer, -4.0, -7.1, Math.PI);
       yield;
       // lightAt sits at lighting-grid level (y = 10) instead of near the 20-unit ceiling; Fresnel spots supply theatrical key light
-      laMergeStatic(plug); return { id: 'stage2', name: 'Sound Stage 2', plain: fp, plug, g, F: sh.F, H, w, d, lightAt: { x: 0, z: -12, y: 10 }, lightPower: 130, workMat, door: { x: 7.0, z: 0.8 }, entryIn: { x: 7.0, z: -2.0 }, marks, lights, spotLights, lightMat, cams, oldChair: dc, script: laScriptBoard(W, g, sh.F), boom, slate, crew, redLamp: red, camH: 17, camOut: 4 };
+      laMergeStatic(plug); return { id: 'stage2', name: 'Sound Stage 2', plain: fp, plug, inner, g, F: sh.F, H, w, d, lightAt: { x: 0, z: -12, y: 10 }, lightPower: 130, workMat, door: { x: 7.0, z: 0.8 }, entryIn: { x: 7.0, z: -2.0 }, marks, lights, spotLights, lightMat, cams, oldChair: dc, script: laScriptBoard(W, g, sh.F), boom, slate, crew, redLamp: red, camH: 17, camOut: 4 };
     }
 
 // Cleanly dispose a temporary object tree (geometries, non-shared materials, and all non-shared textures)

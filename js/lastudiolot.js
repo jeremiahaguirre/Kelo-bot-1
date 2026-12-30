@@ -217,7 +217,7 @@ function laFaceIn(W, F) {
       const flat = /front\d/.test(F.file) ? /^(Front_|Roof_wall$)/ : /_satin$/; for (const q of [front, top]) q.traverse(o => { if (o.isMesh && flat.test(o.name)) o.castShadow = false; });
       front.name = 'la-front-' + F.file.replace(/^lot-|\.glb$/g, ''); F.shop.g.add(front); (roof ? roof.roof : F.shop.g).add(top); laOnLayers(front); laOnLayers(top);
       for (const p of F.plain) { p.removeFromParent(); laDisposeObject(p); } F.plain = [];
-      F.set = front;
+      F.set = front; laFrontsJoin(W);
     }
 // What stands before the stages, off the painted walk and the ways to the doors: each stage's lamps on their stands, tower and cases on the side away from its small door, three trucks
 const LA_YARD = { trucks: [[-94, 87, Math.PI / 2], [-63, 81, Math.PI + 0.12], [24, 87, -Math.PI / 2]], beside: { 1: -2, 2: 27, 3: -2 } };   // (beside: from the front's middle to the yard's own zero, units; its things lie 5 to 19 to the west of that)
@@ -229,25 +229,50 @@ function laYardAdd(W, g, stages) {
 // Behind the gate, as in his drawing: a camera crane, lamps on their stands, cases and chairs in the yard's west half, a truck along the costume house. His ways
 // (js/lastudio.js castingPts, costumePts, backlotPts) and the drive go free past them
 const LA_YARD_IN = { gear: [-26, 9, 0.5], truck: [0.6, 4.4, 0] };
-function laYardInAdd(W, g) {
+function laYardInAdd(W, g, fronts) {
       W.studio = W.studio || {}; W.studio.faces = W.studio.faces || [];
       const [x, z] = LA_YARD_IN.gear; (W.poolSpots = W.poolSpots || []).push({ x: x + 5, y: 0.1, z: z + 6, size: 9, k: 0.8 }, { x: x - 2, y: 0.1, z: z + 6, size: 9, k: 0.8 });
-      laYardPut(W, g, 'la-studio-yard-in', { 'lot-gear.glb': [LA_YARD_IN.gear], 'lot-truck.glb': [LA_YARD_IN.truck] }, { x: -15, z: 5, half: 26, deep: 10 });
+      const F = fronts && fronts['POST OFFICE'], at = { 'lot-gear.glb': [LA_YARD_IN.gear], 'lot-truck.glb': [LA_YARD_IN.truck] }; if (F) at['lot-backs.glb'] = [[F.x, F.z + LA_BACKS, 0]];
+      laYardPut(W, g, 'la-studio-yard-in', at, { x: 5, z: -2, half: 48, deep: 18 });
+    }
+// Things of the lot that stand still and share their paint, as one drawing a paint: put = [mesh, its place]
+function laLotJoin(put, name) {
+      const by = new Map(), v = new THREE.Vector3(), q = new THREE.Matrix3(), out = [];
+      for (const p of put) { const k = p[0].material; if (!by.has(k)) by.set(k, []); by.get(k).push(p); }
+      for (const [mat, list] of by) {
+        const n = list.reduce((t, [o]) => t + o.geometry.attributes.position.count, 0), ni = list.reduce((t, [o]) => t + (o.geometry.index ? o.geometry.index.count : o.geometry.attributes.position.count), 0), uv = list.every(([o]) => o.geometry.attributes.uv);
+        const P = new Float32Array(n * 3), N9 = new Int8Array(n * 3), C = new Uint8Array(n * 3), T = uv ? new Float32Array(n * 2) : null, I = n > 65535 ? new Uint32Array(ni) : new Uint16Array(ni); let a = 0, b = 0;
+        for (const [o, M] of list) {
+          const g = o.geometry, p = g.attributes.position, r = g.attributes.normal, c = g.attributes.color, x = g.index; q.getNormalMatrix(M);
+          for (let i = 0; i < p.count; i++) {
+            const e = (a + i) * 3; v.fromBufferAttribute(p, i).applyMatrix4(M).toArray(P, e); v.fromBufferAttribute(r, i).applyMatrix3(q).normalize(); N9[e] = Math.round(v.x * 127); N9[e + 1] = Math.round(v.y * 127); N9[e + 2] = Math.round(v.z * 127);
+            C[e] = c ? Math.round(c.getX(i) * 255) : 255; C[e + 1] = c ? Math.round(c.getY(i) * 255) : 255; C[e + 2] = c ? Math.round(c.getZ(i) * 255) : 255; if (T) { T[(a + i) * 2] = g.attributes.uv.getX(i); T[(a + i) * 2 + 1] = g.attributes.uv.getY(i); }
+          }
+          const k = x ? x.count : p.count; for (let i = 0; i < k; i++) I[b + i] = a + (x ? x.getX(i) : i); a += p.count; b += k;
+        }
+        const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(P, 3)); g.setAttribute('normal', new THREE.BufferAttribute(N9, 3, true)); g.setAttribute('color', new THREE.BufferAttribute(C, 3, true)); if (T) g.setAttribute('uv', new THREE.BufferAttribute(T, 2)); g.setIndex(new THREE.BufferAttribute(I, 1)); g.computeBoundingSphere();
+        const o = new THREE.Mesh(g, mat); o.name = name; o.castShadow = list.some(([m]) => m.castShadow); o.receiveShadow = list.some(([m]) => m.receiveShadow); o.userData = { laKeep: true, realModel: true, castLocked: true }; out.push(o);
+      }
+      return out;
+    }
+// The three stages' fronts stand always and share their paint: once all three are there they are four drawings, not twelve
+function laFrontsJoin(W) {
+      const L = (W.studio.faces || []).filter(F => /front\d/.test(F.file || '')), W0 = L[0] && L[0].shop.g.parent; if (W.frontsJoined || L.length < 3 || !W0 || L.some(F => !F.set)) return;
+      W.frontsJoined = true; W0.updateWorldMatrix(true, true); const put = [], inv = W0.matrixWorld.clone().invert();
+      for (const F of L) F.set.traverse(o => { if (o.isMesh) put.push([o, inv.clone().multiply(o.matrixWorld)]); });
+      const all = new THREE.Group(); all.name = 'la-stage-fronts'; all.userData.laKeep = true; laLotJoin(put, 'la-stage-fronts').forEach(o => all.add(o)); W0.add(all); laOnLayers(all); for (const F of L) { F.set.removeFromParent(); F.set = all; }
     }
 // at: file -> places [x, z, turned by]; they come as one group the way the gate does; each model drawn once for all its places
 function laYardPut(W, g, name, at, box) {
       W.studio.faces.push({ files: Object.keys(at), plain: [], ...box, turned: true, h: 12, make: () => {
-        const all = new THREE.Group(); all.name = name; all.userData.laKeep = true;
-        for (const f in at) { const b = laStudioGlbCache.get(f).scene.clone(true), m = new THREE.Matrix4(); laSetDress(b, laFaceMats(W), !laLowShadows()).forEach(laBounceLit); b.scale.setScalar(1); b.updateMatrixWorld(true);
-          b.traverse(o => { if (!o.isMesh) return; const im = new THREE.InstancedMesh(o.geometry, o.material, at[f].length); at[f].forEach(([x, z, ry], i) => im.setMatrixAt(i, m.makeRotationY(ry).scale(new THREE.Vector3(LA_U, LA_U, LA_U)).setPosition(x, 0.1, z).multiply(o.matrixWorld))); if (typeof perfInstanceBounds === 'function') perfInstanceBounds(im); im.castShadow = o.castShadow; im.receiveShadow = true; im.userData = { laKeep: true, realModel: true, castLocked: true }; im.name = name; all.add(im); }); }
+        const all = new THREE.Group(), put = [], m = new THREE.Matrix4(); all.name = name; all.userData.laKeep = true;
+        for (const f in at) { const b = laStudioGlbCache.get(f).scene.clone(true); laSetDress(b, laFaceMats(W), !laLowShadows()).forEach(laBounceLit); b.scale.setScalar(1); b.updateMatrixWorld(true);
+          b.traverse(o => { if (o.isMesh) at[f].forEach(([x, z, ry]) => put.push([o, m.clone().makeRotationY(ry).scale(new THREE.Vector3(LA_U, LA_U, LA_U)).setPosition(x, 0.1, z).multiply(o.matrixWorld)])); }); }
+        laLotJoin(put, name).forEach(o => all.add(o));
         g.add(all); laOnLayers(all); return all; } });
     }
 
 // The street's fronts from behind (set_fronts.py backs): the yard saw POST OFFICE and BAKERY as one flat orange wall. 0.32: half as thick as the front's own wall
-function laBacksAdd(W, g, fronts) {
-      const F = fronts['POST OFFICE'], B = fronts.BAKERY; if (!F || !B) return;
-      laYardPut(W, g, 'la-studio-backs', { 'lot-backs.glb': [[F.x, F.z + LA_BACKS, 0]] }, { x: (F.x + B.x) / 2, z: F.z, half: 40, deep: 6 });
-    }
 const LA_BACKS = 0.2;
 
 // Stage 2's big door stands half open too: what one sees behind it is the sound lock (tools/blender/studio/set_lot.py stage2: only its insides, seen from before the door). While
@@ -259,11 +284,15 @@ function laLockAdd(W) {
       for (const st of [-101.9, -39, 23.9]) (W.poolSpots = W.poolSpots || []).push({ x: st - (st === -39 ? -3 : 2), y: 0.1, z: 105.7 - 5, size: 13, k: 1 });   // (the halls' light on the ground before their doors)
     }
 
-// The crew in the hall stand where the lock is: nobody of them is drawn while one looks at it from outside
+// The hall's own things and its crew stand where the lock is: none of them is drawn while one looks at it from outside, and what is hidden costs nothing
 function laLockCrew(W, R, open) {
-      const st = W.studio.stage, C = st && st.crew; if (!C || (!open && !R.hid)) return;
-      if (!open) { R.hid.forEach(o => { o.visible = true; }); R.hid = null; return; }
-      for (const k in C) { const f = C[k], o = f && (f.userData.person ? f.userData.person.root : f); if (!o || !o.visible) continue; const deep = o.position.z - st.g.position.z; if (deep > 0 && deep < 9.5) { o.visible = false; (R.hid = R.hid || new Set()).add(o); } }
+      const st = W.studio.stage, C = st.crew || {}; if (!open && !R.hid) return;
+      if (st.inner && st.inner.visible === open) { st.inner.visible = !open; st.inner.userData.solidKept = open; }
+      for (const k in C) { const P = C[k] && C[k].userData.person; if (P) { P.behind = open; if (open) P.root.visible = false; } }
+      // (cameras, lamps and the like that stand on their own in the same place)
+      if (open && !R.hid) R.away = st.g.children.filter(o => o !== st.inner && o !== R.inner && o !== st.plug && o.visible && o.position.z < -1 && o.position.z > -9.5);
+      if (open !== !!R.hid) R.away.forEach(o => { o.visible = !open; o.userData.solidKept = open; });
+      R.hid = open;
     }
 
 // A working building of the lot (tools/blender/studio/set_lot.py: lot-<id>.glb): the shell with its big door drawn up, the furnished hall behind it, its lamps' light painted on.

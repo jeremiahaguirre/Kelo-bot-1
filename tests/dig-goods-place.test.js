@@ -30,3 +30,9 @@ test('the treasure that lay behind the Storehouse lies in the open, the same fin
   const r = get(`pointBlocked = () => false; const f = HIDDEN_FINDS[1]; return [f.id, f.name, f.depth, HEAVY_HOME.every(p => Math.hypot(p.x - f.x, p.z - f.z) > 7), !earthworkBlocked(f.x, f.z) && Boolean(pileSideFor(f.x, f.z))];`);
   assert.deepEqual(r, ['find-1', 'Quartz crystal cluster', 2.1, true, true]);
 });
+// BUG-719: after forty tries the last spot counted, taken or not: 1 of 4 runs of the test above fell by the dice
+test('where all but one spot in twenty is taken he still picks a free one, and none at all: he does not dig', () => {
+  const r = get(`pointBlocked = () => false; worldObstacles = []; digNoWay = () => false; state.heavyGoods = []; state.digSites = []; let n = 0; const was = Math.random; let q = 7; Math.random = () => (q = q * 16807 % 2147483647) / 2147483647;
+    const out = []; digRigShut = () => ++n % 20 !== 0; for (let i = 0; i < 60; i++) { const s = chooseDigSpot(); out.push(s === null ? 'none' : n % 20 === 0 ? 'free' : 'taken'); } digRigShut = () => true; const none = chooseDigSpot(); Math.random = was; return [out.filter(s => s === 'taken').length, out.filter(s => s === 'free').length > 40, none];`);
+  assert.deepEqual(r, [0, true, null]);
+});

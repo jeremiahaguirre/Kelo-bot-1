@@ -3017,7 +3017,7 @@ async function receiveItem(name, category, from, note = '', extra = {}) {
         if (!state.knowsDigging && typeof discoverDigging === 'function') discoverDigging(`${giver} gave me ${item}. It's made for digging!`);
         const site = state.digSites[0];
         const spot = site || chooseDigSpot();
-        doWhenFree(() => digAt(spot.x, spot.z, `Back to Digging with the ${item}`), { key: `dig:${spot.x},${spot.z}` });
+        if (spot) doWhenFree(() => digAt(spot.x, spot.z, `Back to Digging with the ${item}`), { key: `dig:${spot.x},${spot.z}` });
       }
       // Some things spark a lasting hobby (spray paint, a kite, an instrument, seeds...)
       if (cat !== 'food' && typeof maybeStartHobbyFromItem === 'function') maybeStartHobbyFromItem(item, giver);
@@ -3128,8 +3128,7 @@ function runAutonomousLifeTick() {
       // Sometimes he feels like digging (and asks for tools if he doesn't have them)
       if (typeof digAt === 'function' && canTryKey('dig') && Math.random() < diggingChance()) {
         const spot = chooseDigSpot();
-        tryKey('dig', () => digAt(spot.x, spot.z, 'Felt Like Digging'));
-        return;
+        if (spot) { tryKey('dig', () => digAt(spot.x, spot.z, 'Felt Like Digging')); return; }
       }
       // Curious exploration: if there are undiscovered places in the valley, wander out to see what's there
       if (typeof keloExploreToDiscover === 'function' && typeof keloUndiscoveredPlaces === 'function' && keloUndiscoveredPlaces().length && canTryKey('explore') && Math.random() < 0.22) {

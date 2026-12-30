@@ -7,5 +7,5 @@ const S = { 's12:1 saw': c3['x3:bench boards'], 's12:2 weld': c4['x4:dump truck 
   's12:5 flowers': { run: 'arrangeFlowersIn("A glass vase")', day: 200 }, 's12:6 can': { run: '(garden(), waterPlants(pcTargets().slice(0, 4)))', day: 200 },
   's12:7 birdhouse': { run: c3['x3:bench boards'].run.replace(/picnic/g, 'birdhouse') },
   's12:8 easel': { run: c2['cb:1'].run.replace(/const L = \[.*?\]/, 'const L = ["An easel"]') } };
-const E = { 1: [0.8, 1.7, 1.9], 2: [0.9, 2.4, 1.6], 3: [0.6, 2.0, 2.1], 4: [1.2, 2.2, 1.5], 5: [0.7, 2.4, 1.6], 6: [0.9, 2.4, 1.7], 7: [-0.7, 2.0, 2.3], 8: [0.8, 3, 1.8] };
+const E = { 1: [0.8, 1.7, 1.9], 2: [-1.3, 1.8, 1.75], 3: [0.6, 2.0, 2.1], 4: [1.2, 2.2, 1.5], 5: [0.7, 2.4, 1.6], 6: [0.9, 2.4, 1.7], 7: [0.8, 1.9, 2.2], 8: [0.8, 3, 1.8] };
 module.exports = {}; for (const k in S) module.exports[k] = eye(S[k], ...E[k[4]]);

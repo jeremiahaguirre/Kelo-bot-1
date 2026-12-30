@@ -37,3 +37,18 @@ Owner: LA station #4, the NEXT free slot, before all others.
 "The rectangular shape will bend into the contour of the building" and "And the tongue stays".
 - The tongue (the closed strip along the street up to the peak) STAYS. "No tongue" above is void.
 - How the rectangle bends into the contour can be read in three ways; asked with a sketch from above: A) outside edge a rectangle, the solid roof covers the hall and bends with the building, the rest tinted glass; B) outside edge a rectangle, only the strip along the street solid; C) the outside edge itself bends with the building, the tongue reaches out to the peak. His answer goes here; LA station #4 waits with the outline, not with the rest.
+
+### THE ROOF DRAWING (2026-12-30, sheet A-105): "This is what the top of the roof should look like"
+`docs/design/la/la-station-roof-A105.jpg` on branch design/map-plan. IT LEADS over everything above on the roof; the sketch A, B, C is void. Read off by the coordinator, enlarged:
+1. Outline from above: a rectangle with four corners. It covers the hall, the bent glass end and reaches over the platform's edge.
+2. The whole sheet bends lengthwise ("longitudinal sway"): the north end lifts a little, on a thin leaning post, it hangs lowest over the hall and rises again to the south corners. Straight from street to track side.
+3. Edge all round: thick, pale, a thinner line on top; the south edge is a deep dark steel beam.
+4. Skin: dark tinted glass panels, smoked bronze to amber, laid in a fine even grid with thin joints; the hall's warm light glows through where it hangs low.
+5. Two broad strips of blue solar glass, semi-translucent, one near the street side, one near the track side, following the bend; they end before the north end and before the trellis.
+6. Three narrow raised strips of clear, greenish glass between them ("continuous tinted-glass vaults"), pale curbs, cross bars, following the bend.
+7. A recessed service bay with pale louvred screens in the south half, by the middle, its walls stepping out of the roof.
+8. The south end toward the tracks: steel trellis with straight main beams the long way and diagonals between (triangles), tinted glass flush in it. The closed skin runs on beside it, along the street to the front corner (the TONGUE, "And the tongue stays") and along the track side to the far corner.
+9. Entrance roof: tinted glass with thin ribs in a steel frame, one fold along it, the south end cut slanting; the letters stand on its street edge; wedge posts below.
+10. Steel legs: the leaning one at the front corner, a straight one behind, the thin one in the north.
+NOT wanted from it: the people ("The people are unnecessary", 2026-12-30); buses, cars and the bicycle are only the picture's life. Everything approved on sheet 4 stays (hall front, bent glass, square, taxi lane, platform). Warm light inside comes from the hall's lamps.
+Sheet 5: this drawing beside the game from the drawing's own viewpoint (high, from the street side, south-west) in evening light; straight from above; the first drawing's viewpoint; inside looking up; night.

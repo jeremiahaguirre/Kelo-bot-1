@@ -331,7 +331,8 @@ function laPickActivity(W) {
         if (forced) return forced;
       }
       const hasLa = id => !id || typeof keloHasDiscovered !== 'function' || keloHasDiscovered('la', id);
-      const list = LA_ACTIVITIES.map(a => ({ a, w: Math.max(0, (a.weight ? a.weight(W) : 1)) * laFresh(a) * (laLifeNow.did.slice(0, 3).includes(a.key) ? 0.1 : 1) }))
+      const short = laShortOfMoney();   // (work first)
+      const list = LA_ACTIVITIES.map(a => ({ a, w: Math.max(0, (a.weight ? a.weight(W) : 1)) * laFresh(a) * (short && /^(studio:act|city:officeTower)$/.test(a.key) ? 6 : 1) * (laLifeNow.did.slice(0, 3).includes(a.key) ? 0.1 : 1) }))
         .filter(x => x.w > 0 && !laActShut(x.a) && (!x.a.place || (W.places && W.places[x.a.place] && (hasLa(x.a.place) || (x.a.seek && x.a.seek())))));
       // (never the same thing twice running while there is anything else, nor another thing at the same place)
       const last = LA_ACTIVITIES.find(a => a.key === laLifeNow.did[0]), other = last ? list.filter(x => x.a !== last && (!last.place || x.a.place !== last.place)) : list;
@@ -1087,8 +1088,9 @@ async function laCallKuber(destId = null) {
       return ask.run();
     }
 
-// Now and then, with the expansion on, money in the bank and nothing to do, he decides to spend a day in
+// Now and then, with the expansion on and nothing to do, he decides to spend a day in
 // LA by himself (daytime on his clock, not more than once in a while)
+function laShortOfMoney() { return typeof walletBalance === 'function' && walletBalance() < 30; }
 const LA_AUTO_TRIP_GAP_MS = 8 * 60 * 60 * 1000;
 laOnReady(() => setTimeout(() => {
       const laAutoTripTick = () => {
@@ -1098,9 +1100,12 @@ laOnReady(() => setTimeout(() => {
           if (indoorTrip.active || state.riding) return;
           const h = typeof worldNow === 'function' ? worldNow().hour : 12;
           if (h < 8.5 || h > 15.5) return;
-          if (Date.now() - (laState().lastTripAt || 0) < LA_AUTO_TRIP_GAP_MS || walletBalance() < 30) return;
-          if (Math.random() > 0.08) return;
-          laTripStart('Felt like a day in LA');
+          if (Date.now() - (laState().lastTripAt || 0) < LA_AUTO_TRIP_GAP_MS ) return;
+          // (with nothing left to do at home he goes; short of money he goes to earn some, the train is free: under $30 he stayed home and sat by the
+          // lake five hours of a day)
+          const broke = laShortOfMoney();
+          if (Math.random() > (typeof takingEasy !== 'undefined' && takingEasy.on ? 0.5 : 0.08)) return;
+          laTripStart(broke ? 'Off to LA to earn something' : 'Felt like a day in LA');
         } catch (e) {}
       };
       if (typeof perfEvery === 'function') perfEvery(60000, laAutoTripTick); else setInterval(laAutoTripTick, 60000);

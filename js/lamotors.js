@@ -317,7 +317,7 @@ function laJoinRest(clone, root, nodeName, keep, brake) {
       return o;
     }
 // (a row's shadows: the list the picture has, one plainer)
-function laRowShadowBefore(r, o, cam, sun, g) { const L = vehicleLists.get(g); if (L) g.index = L.picture[Math.min(L.picture.length - 1, (this.keloList || 0) + 1)]; }
+function laRowShadowBefore(r, o, cam, sun, g) { const L = vehicleLists.get(g); if (L) g.index = L.picture[Math.min(L.picture.length - 1, (this.keloList || 0) + (this.userData.plainShadow || 1))]; }
 function laRowShadowAfter(r, o, cam, sun, g) { const L = vehicleLists.get(g); if (L) g.index = L.near; }
 // Screen dots a unit of the nearest one of many (an InstancedMesh) for this camera
 const _laRow = new THREE.Vector3(), _laCam = new THREE.Vector3();
@@ -684,6 +684,8 @@ function laShowCar(kind, colour) {
         const node = root.getObjectByName('Door');
         if (node) { const d = new THREE.Group(); d.name = 'door'; d.userData.laKeep = true; d.position.copy(node.position).multiplyScalar(U); part('Door', d); g.add(d); g.userData.door = d; }
         laGlbWheels(g, root, U, own, C.a.flatMap(x => [-1, 1].map(side => { const to = new THREE.Group(); to.userData.laKeep = true; to.position.set(x * U, C.r * U, side * (C.w - 0.1625) * U); g.add(to); return { to, side, gone: [] }; })));
+        // (hollow, its skins a centimetre apart: the plainer lists open its nose and its windows, so each is taken 2.6 times further off than for a town car)
+        g.traverse(o => { const L = o.isMesh && vehicleLists.get(o.geometry); if (L && !L.hollow) { L.hollow = true; L.unit = (L.unit || 1) * 2.6; } });
         g.userData.blenderModel = 'show-' + kind + '.glb'; if (typeof laOnLayers === 'function') laOnLayers(g);
       });
       return g;
@@ -702,6 +704,7 @@ function laCarRows(spots, group, y) {
       });
       // (the nearest first and before the ground: what they hide need not be painted)
       rows.forEach(R => [R.near, R.mid, R.far, R.off].forEach((pair, i) => pair.forEach(o => { o.renderOrder = i - 4; })));
+      rows.forEach(R => { R.far[1].castShadow = false; [...R.mid, R.far[0]].forEach(o => { o.userData.plainShadow = 2; }); });   // (from 21 m on a car's shadow is that of its painted body: its glass, lamps and wheels lie within it)
       // which stand near the lens (x, z in the lot's frame, up: how high it is)
       const sort = (x, z, high, shaded = () => true, hidden = () => false) => rows.forEach(R => {
         const key = R.list.map(s => { if (hidden(s, R.kind)) return 4; const d = Math.hypot(s.x - x, s.z - z, high); return d < LA_LOT_NEAR ? 1 : d < LA_LOT_MID ? 3 : shaded(s.x, s.z) ? 0 : 2; }).join(''); if (key === R.key) return; R.key = key;
@@ -713,7 +716,7 @@ function laCarRows(spots, group, y) {
       const had = []; let rest = null;
       [...new Set(rows.map(R => LA_LOT_KINDS[R.kind]))].forEach(file => laLoadVehicleGlb('../la-motors/' + file).then(root => {
         if (!root || !rows.length || !laIsLive(rows[0].far[0])) return;
-        rest = rest || laRestMaterial(null, false); rest.shadowSide = paint.shadowSide = THREE.DoubleSide;
+        rest = rest || laRestMaterial(null, false); rest.shadowSide = paint.shadowSide = THREE.FrontSide;
         rows.filter(R => LA_LOT_KINDS[R.kind] === file).forEach(R => ['Paint_', 'Rest_'].forEach((n, i) => {
           const geo = laGlbNodeToSingleGeo(root, n + R.kind, LA_U); if (!geo) return; had.push(R.far[i].geometry);
           [R.near[i], R.mid[i], R.far[i], R.off[i]].forEach(o => { o.geometry = geo; if (i) o.material = rest; if (o.count) { o.computeBoundingSphere(); o.computeBoundingBox(); } o.userData.blenderModel = file; o.onBeforeRender = vehicleDrawBefore; o.onAfterRender = vehicleDrawAfter; o.onBeforeShadow = laRowShadowBefore; o.onAfterShadow = laRowShadowAfter; });

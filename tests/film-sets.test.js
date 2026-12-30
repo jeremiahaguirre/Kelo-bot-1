@@ -10,6 +10,14 @@ function points(G, name) {
   return out;
 }
 const U = 1.6, MARKS = [[-3.5, -11.5], [0.5, -14.5], [4.0, -12.5]].map(([x, z]) => [x / U, (z + 17.5) / U]);
+// (what he pours, stirs and does with it: the way of the spout and the hand)
+for (const kind in SETS) for (const act in SETS[kind].hand) { const H = SETS[kind].hand[act], P = H.pour; if (!P) continue;
+  test(kind + ', ' + act + ': tipped, the spout is over the middle of what it goes into and the grip within his reach', () => {
+    const c = Math.cos(P.tip), s = Math.sin(P.tip), a = [P.spout[0] * c - P.spout[1] * s, P.spout[0] * s + P.spout[1] * c], grip = [P.to[0] - a[0], P.to[1] + (P.over || 0) - a[1]];
+    assert.ok(Math.hypot(grip[0] - MARKS[1][0], P.to[2] - MARKS[1][1]) < 0.8, 'reach'); assert.ok(grip[1] > P.to[1] && grip[1] < 1.35, 'height ' + grip[1]);
+    if (P.fill) { assert.ok(P.fill[1] > P.fill[0] && P.fill[3] >= P.fill[2]); assert.ok(P.to[1] + P.over > P.fill[1] + 0.05, 'the spout is over the surface'); }
+  });
+}
 for (const kind in SETS) {
   const D = SETS[kind], G = glb(D.file), P = points(G, 'Set');
   test(kind + ': as wide and high as a set of the stage, its foot on the floor, no more than six meshes', () => {
@@ -20,7 +28,7 @@ for (const kind in SETS) {
   });
   test(kind + ': what he takes in a line is there and stands on something', () => {
     for (const act in D.hand) {
-      const H = D.hand[act], q = points(G, H.part), foot = Math.min(...q.map(p => p[1])) + H.at[1], under = P.filter(p => Math.hypot(p[0] - H.at[0], p[2] - H.at[2]) < 0.9 && p[1] <= foot + 0.02).reduce((m, p) => Math.max(m, p[1]), 0);
+      if (typeof D.hand[act] === 'string') { assert.ok(D.hand[D.hand[act]]); continue; } const H = D.hand[act], q = points(G, H.part), foot = Math.min(...q.map(p => p[1])) + H.at[1], under = P.filter(p => Math.hypot(p[0] - H.at[0], p[2] - H.at[2]) < 0.9 && p[1] <= foot + 0.02).reduce((m, p) => Math.max(m, p[1]), 0);
       assert.ok(Math.abs(foot - under) < 0.03, `${H.part}: foot ${foot.toFixed(3)}, under it ${under.toFixed(3)}`);
       assert.ok(Math.hypot(H.at[0] - MARKS[1][0], H.at[2] - MARKS[1][1]) < 0.75, H.part + ' within his reach at the middle mark');
     }

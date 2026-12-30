@@ -23,7 +23,11 @@ function laClipTimeline(role) {
       out.push({ t0: 0, t1: t, kind: 'slate' });
       beats.forEach((b, i) => {
         const m = marks[b.mark] || marks[0];
-        if (i > 0) { const d = Math.hypot(m.x - at.x, m.z - at.z), dur = d / 1.6; out.push({ t0: t, t1: t + dur, kind: 'walk', from: at, to: m }); t += dur; at = m; }
+        if (i > 0) {
+          // (round what stands in the set, as he did: js/lastudio.js LA_SETS)
+          const from = marks.indexOf(at), to = marks.indexOf(m), V = typeof LA_SETS !== 'undefined' && LA_SETS[role.set] && LA_SETS[role.set].via, ways = V && from !== to && (from === 1 || to === 1) ? [{ x: V[(from === 1 ? to : from) === 0 ? 0 : 1][0], z: V[(from === 1 ? to : from) === 0 ? 0 : 1][1] }, m] : [m];
+          for (const w of ways) { const dur = Math.hypot(w.x - at.x, w.z - at.z) / 1.6; out.push({ t0: t, t1: t + dur, kind: 'walk', from: at, to: w }); t += dur; at = w; }
+        }
         out.push({ t0: t, t1: t + 3.2, kind: 'beat', at: m, act: b.act, line: b.line });
         t += 3.2;
       });
@@ -179,6 +183,12 @@ function laClipBuild(role, skin, costume) {
       laBox(stage.g, 30, 0.1, 30, floorMat, 0, -0.05, -12);
       const set = laStageSet(stage, role.set);
       set.traverse(o => o.layers.set(0));
+      // (the set as he played in it comes from its file: till it is there the plain one stands)
+      if (typeof LA_SETS !== 'undefined' && LA_SETS[role.set] && !set.userData.shotBlock) laSetAsk(role.set).then(() => {
+        const C = laClip.open, real = C && C.scene === scene2 && laSetMade(stage, role.set);
+        if (!real) return;
+        real.traverse(o => o.layers.set(0)); stage.g.remove(set); laDisposeObject(set); C.dirty = true;
+      }).catch(() => {});
       // Studio Fresnel light stands flanking the set
       const M = typeof laMaterials === 'function' ? laMaterials() : null;
       const standMat = M ? M.steel : new THREE.MeshStandardMaterial({ color: 0x9ca3af, metalness: 0.7, roughness: 0.35 });

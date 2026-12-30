@@ -24,7 +24,7 @@ describe('LA Station', () => {
     const under = plan.line.rail - 0.5 - 2.35; assert.ok(under / 1.6 >= 2.7, `clear under the girders ${under / 1.6} m`);
     const r = (9 - H.ground) / H.risers / 1.6; assert.ok(r > 0.15 && r < 0.18, `riser ${r}`); near(H.tread / 1.6, 0.28, 1e-9, 'tread');
     const c = { LA_HALL: H, LA_PLATFORM_Y: 9 }; vm.runInNewContext(src.match(/function laStationStairPoints[\s\S]*?\n    \}/)[0] + ';this.f = laStationStairPoints;', c);
-    const p = c.f(0, 0, 1); assert.equal(p.length, 33); near(p[0].y, 9, 1e-9, 'top'); near(p[p.length - 1].y, 0.15, 1e-9, 'foot');
+    const p = c.f(0, 0, 1); assert.equal(p.length, 34); near(p[1].y, 9, 1e-9, 'level to the edge'); near(p[0].y, 9, 1e-9, 'top'); near(p[p.length - 1].y, 0.15, 1e-9, 'foot');
     for (let i = 1; i < p.length; i++) assert.ok(p[i - 1].y - p[i].y < 0.30 && p[i - 1].y >= p[i].y - 1e-9, `step ${i}`);
   });
   it('the south end is one bent sheet of glass: no corner in it, floor to roof, and the walk map keeps him out of it', () => {

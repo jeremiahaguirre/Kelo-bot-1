@@ -237,8 +237,12 @@ function* laBuildStation(W) {
       // up from the hall to the platform: the stair to the mezzanine (js/labridge.js), the gallery, the upper door
       const plan = laBridgePlan({ x0: at.x0, x1: at.x1, z0: at.z0, z1: at.z1 }, HY), i0 = plan.up.findIndex(p => p.z === plan.S2.z), climb = plan.up.slice(i0).reverse().map(p => laW(p.x, p.z, p.y));
       const gallery = [w(5.4, ud, PY), w(29, ud, PY), w(32.4, ud, PY), w(38.4, ud + 4, PY)], ticketWay = [w(26.2, at.cz - 6, HY), w(26.2, at.z0 + 5, HY)];
+      // down an outside stair and over the plaza to the street, clear of the tables, the shelter, the leaning column and the canopy's posts
+      const over = [w(0.5, Z(37), H.ground), w(0.5, Z(30.5), H.ground), w(0.2, Z(22), H.ground), w(-3.4, Z(15.5), H.ground), w(-3.4, Z(0), H.ground), street];
+      const outside = { stairA: [w(39.6, Z(11.2), PY), w(33, Z(11.2), PY), ...stairs.stairA.map(p => laW(p.x, p.z, p.y)), w(31, Z(33), H.ground), w(22, Z(35.6), H.ground), w(12.5, Z(36.6), H.ground), ...over],
+        stairB: [w(38.7, Z(57), PY), w(38.2, Z(61), PY), w(8, Z(61), PY), ...stairs.stairB.map(p => laW(p.x, p.z, p.y)), ...over] };
       W.station = {
-        platformY: PY, hallY: HY, stopS: stopS + T / 2, portalS, waitSpot: laW(wait.x, wait.z, PY), stairs,
+        platformY: PY, hallY: HY, stopS: stopS + T / 2, portalS, waitSpot: laW(wait.x, wait.z, PY), stairs, outside,
         ticketMachine: { x: tmW.x, y: HY, z: tmW.z, rotY: 0, stand: { x: tmW.x, z: tmW.z + 0.85, faceY: Math.PI }, screen: { x: tmW.x, y: HY + 1.5, z: tmW.z + 0.34 }, slot: { x: tmW.x + 0.18, y: HY + 1.08, z: tmW.z + 0.36 } },
         hallDoorEast: w(30.6, ud, PY), hallDoorWest: w(-0.1, at.cz, HY), street,
         // off the train: along the platform to the upper door and the gallery (from there over the footbridge: toBridge), or down the stair and out
@@ -312,7 +316,7 @@ function laStationLifts(W, parts, at) {
     }
 // A stair's way down, a point for every step (w: how deep its tread is): from its top riser at z, sd +1 going south, -1 north
 function laStationStairPoints(x, z, sd) {
-      const H = LA_HALL, h = H.risers / 2, r = (LA_PLATFORM_Y - H.ground) / H.risers, t = H.tread, F = (h - 1) * t, out = [{ x, z: z - sd * 1.2, y: LA_PLATFORM_Y }];
+      const H = LA_HALL, h = H.risers / 2, r = (LA_PLATFORM_Y - H.ground) / H.risers, t = H.tread, F = (h - 1) * t, out = [{ x, z: z - sd * 1.2, y: LA_PLATFORM_Y }, { x, z: z - sd * 0.12, y: LA_PLATFORM_Y }];   // (level to the edge: he sank into the platform before it)
       for (const [u, y] of [[0, LA_PLATFORM_Y], [F + H.landing, LA_PLATFORM_Y - h * r]]) {
         for (let i = 1; i < h; i++) out.push({ x, z: z + sd * (u + (i - 0.5) * t), y: y - i * r, w: t });
         if (!u) out.push({ x, z: z + sd * (F + H.landing / 2), y: y - h * r, w: H.landing });

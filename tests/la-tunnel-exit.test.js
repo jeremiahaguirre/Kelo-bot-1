@@ -105,6 +105,16 @@ describe('LA Valley Tunnel exit: hollow portal, sign orientation, and portalS ti
     assert.ok(r.worst <= 0.0605, `steepest ${r.worst}`); assert.ok(r.level, 'the train stands level');
   });
 
+  it('both outside stairs lead from the platform to the street, round everything that stands on the plaza', () => {
+    const ctx = setupStationCtx();
+    const r = JSON.parse(runInCtx(ctx, `JSON.stringify((() => { const O = LA_ORIGIN, bad = [], ends = {};
+      for (const [k, way] of Object.entries(W.station.outside)) { ends[k] = [way[0].y, way[way.length - 1]];
+        for (let i = 1; i < way.length; i++) { const a = way[i - 1], b = way[i]; if (a.y > 0.2 && b.y > 0.2) continue; for (let t = 0; t <= 1; t += 0.02) { const x = a.x + (b.x - a.x) * t - O.x, z = a.z + (b.z - a.z) * t - O.z;
+          W.walkBlocks.forEach(q => { if (Math.abs((q.x0 + q.x1) / 2 - (a.x - O.x)) < 1.9 && a.y > 0.2) return; if (x > q.x0 - 0.45 && x < q.x1 + 0.45 && z > q.z0 - 0.45 && z < q.z1 + 0.45) bad.push(k + ' ' + (x - laHallAt().x0).toFixed(1) + ',' + (z - laHallAt().cz).toFixed(1)); }); } } }
+      return { bad: [...new Set(bad)].slice(0, 5), ends, street: W.station.street }; })())`));
+    assert.deepEqual(r.bad, []); for (const k of ['stairA', 'stairB']) { assert.equal(r.ends[k][0], 9); assert.deepEqual(r.ends[k][1], r.street); }
+  });
+
   it('starts LA arrival at the tunnel mouth and fades/stops LA departure inside the hollow bore', async () => {
     const ctx = setupStationCtx();
     const res = await runInCtx(ctx, `(async () => {

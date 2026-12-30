@@ -496,8 +496,11 @@ async function laBoard(platformY, side) {
       if (!laTrip.ticket && laTrip.ticketMachine) {
         state.speechBubble = 'Oops, no ticket. Back to the machine.';
         const here = { x: indoorTrip.pos.x, z: indoorTrip.pos.z, y: platformY };
-        await laBuyTicket(laTrip.ticketMachine.tm, platformY, laTrip.ticketMachine.to, laTrip.ticketMachine.via);
-        await laWalk([here, out]);
+        // (at LA Station the machine is down in the hall: the way he came up, back, and up again)
+        const T = laTrip.ticketMachine;
+        if (T.up) await laWalk(T.up.slice().reverse());
+        await laBuyTicket(T.tm, T.y === undefined ? platformY : T.y, T.to);
+        await laWalk([...(T.up || []), here, out]);
       }
       // he shows the ticket at the door's validator (his hand to the yellow reader by the door)
       const reader = new THREE.Vector3(); laCarToWorld(car, d.x + 1.45, F + 1.2, side * (LA_CAR.w / 2 + 0.12), reader);
@@ -1436,13 +1439,15 @@ async function laArriveLA(W) {
       await laAlight(L.platformY, side);
       laDoorsAfterHim(side).catch(() => {});
       // the train stays in the station (its doors shut) until he goes home. Out to the street, or (half the
-      // time) up to the footbridge and over it to the downtown plaza (js/labridge.js)
-      const SB = laWorld.stationBridge;
-      laTrip.overBridge = Boolean(SB && Math.random() < 0.5);
+      // time) up to the footbridge and over it to the downtown plaza (js/labridge.js). To the street through the hall, or down the
+      // outside stair nearest to where he got off (js/lastation.js outside). laTrip.wayOut: a check's choice (scripts/solid-parts-out.cjs)
+      const SB = laWorld.stationBridge, out = laTrip.wayOut || (SB && Math.random() < 0.5 ? 'bridge' : Math.random() < 0.5 ? 'hall' : 'stair');
+      const stair = L.outside && (L.outside[out] || (out === 'stair' && L.outside[indoorTrip.pos.z > L.waitSpot.z ? 'stairB' : 'stairA']));
+      laTrip.overBridge = Boolean(SB && out === 'bridge');
       if (laTrip.overBridge) {
         await laWalk(L.toMezz.map(p => ({ x: p.x, z: p.z, y: p.y })));
         await laWalk(SB.across.map(p => ({ x: p.x + LA_ORIGIN.x, z: p.z + LA_ORIGIN.z, y: p.y })), 1.4);
-      } else await laWalk(L.toPlaza.map(p => ({ x: p.x, z: p.z, y: p.y })));
+      } else await laWalk((stair || L.toPlaza).map(p => ({ x: p.x, z: p.z, y: p.y })));
       indoorTrip.door = null;
       laSetPhase('la');
       state.moodTitle = 'In Los Angeles';
@@ -1484,7 +1489,7 @@ async function laTripReturn() {
         if (laTrip.inHall) laTrip.inHall = false;
         else await laWalk(L.fromPlaza.map(p => ({ x: p.x, z: p.z, y: p.y })));
         await laBuyTicket(L.ticketMachine, L.hallY, 'the Valley');
-        laTrip.ticketMachine = { tm: L.ticketMachine, to: 'the Valley' };
+        laTrip.ticketMachine = { tm: L.ticketMachine, to: 'the Valley', y: L.hallY, up: L.toPlatform };
         await laWalk([...L.toPlatform, { x: L.waitSpot.x, z: L.waitSpot.z, y: L.platformY }]);
         // the train is waiting; it leaves the way it came (back into the tunnel), its other cab leading
         const side = laPlatformSide(laTrip.train, L.waitSpot);

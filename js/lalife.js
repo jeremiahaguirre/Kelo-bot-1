@@ -897,7 +897,7 @@ async function laKuberRide(id, W = laWorld) {
 // The Kuber's headlamps light the road like the town's cars (a real SpotLight, no solid beam). The light is made
 // once with the town and parked dark, so the number of lights (and so the shaders) never changes when a Kuber
 // comes; it rides on the Kuber at its headlamps while it drives, fading in at dusk and out when it goes.
-const LA_KUBER_SPOT = { color: 0xfff1d6, power: 900, range: 64, angle: 0.5, penumbra: 0.65, decay: 2, fade: 0.4 };
+const LA_KUBER_SPOT = { color: 0xfff1d6, power: 900, range: 64, angle: 0.5, penumbra: 0.65, decay: 2, fade: 0.4, ahead: 0.25 };
 function laKuberSpotMake(W) {
       const C = LA_KUBER_SPOT, sp = new THREE.SpotLight(C.color, 0, C.range, C.angle, C.penumbra, C.decay);
       sp.name = 'la-kuber-headlamps';
@@ -920,7 +920,7 @@ function laKuberSpotMount(W, car) {
       const K = W.kuberSpot; if (!K || !car) return;
       const S = LA_CAR_SPECS.coupe, y = (S.belt + S.cl) / 2 + 0.25;
       K.car = car; K.level = 0; K.light.intensity = 0;
-      car.add(K.light); K.light.position.set(S.L / 2 - 0.1, y, 0);
+      car.add(K.light); K.light.position.set(S.L / 2 + LA_KUBER_SPOT.ahead, y, 0);
       if (K.light.target) { car.add(K.light.target); K.light.target.position.set(S.L / 2 + 22, 0, 0); }
     }
 function laKuberSpotTick(W, dt, dark) {

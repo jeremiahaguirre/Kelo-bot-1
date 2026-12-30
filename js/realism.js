@@ -735,7 +735,8 @@ function updateRealism(t, dt) {
       // The shadow box fits the view: close up it shrinks (crisp shadows), zoomed out it covers the
       // level's full range. It changes in steps, so the texels don't swim while the camera eases.
       const q = graphics();
-      const range = shadowRangeFor(q, camera.position.distanceTo(controls.target));
+      const room = typeof laShadowRoom === 'function' ? laShadowRoom() : null;   // (a big shop in LA: all of it, or the sun lies on what is beyond the box, under a closed roof)
+      const range = room ? room.r : shadowRangeFor(q, camera.position.distanceTo(controls.target));
       const scam = sunLight.shadow.camera;
       if (scam.right !== range) {
         scam.left = scam.bottom = -range;
@@ -748,7 +749,7 @@ function updateRealism(t, dt) {
       const snap = (range * 2) / q.shadowSize;
       // Centred a little beyond the target, where more of the visible ground is (camForward is the
       // flat view direction worked out above every few frames)
-      const ahead = range < q.shadowRange ? range * 0.3 : 0;
+      const ahead = !room && range < q.shadowRange ? range * 0.3 : 0;
       // The texels are square in the light's own view, not on the ground, so the centre is snapped
       // along the shadow camera's right and up axes (snapping world x/z leaves the shadow edges, the
       // building corners' among them, shimmering by part of a texel as the camera moves)
@@ -756,7 +757,7 @@ function updateRealism(t, dt) {
       shadowSnapX.set(0, 1, 0).cross(L);
       if (shadowSnapX.lengthSq() < 1e-6) shadowSnapX.set(1, 0, 0); else shadowSnapX.normalize();
       shadowSnapY.crossVectors(L, shadowSnapX);
-      shadowSnapC.set(controls.target.x + camForward.x * ahead, 0, controls.target.z + camForward.z * ahead);
+      if (room) shadowSnapC.set(room.x, 0, room.z); else shadowSnapC.set(controls.target.x + camForward.x * ahead, 0, controls.target.z + camForward.z * ahead);
       const su = Math.round(shadowSnapC.dot(shadowSnapX) / snap) * snap, sv = Math.round(shadowSnapC.dot(shadowSnapY) / snap) * snap, sw = shadowSnapC.dot(L);
       shadowSnapC.copy(shadowSnapX).multiplyScalar(su).addScaledVector(shadowSnapY, sv).addScaledVector(L, sw);
       sunLight.target.position.copy(shadowSnapC);

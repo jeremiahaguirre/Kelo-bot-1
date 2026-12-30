@@ -1,0 +1,4 @@
+say('places', ids.length + ' ' + ids.join(' ')); const [part, of] = window.__part; let ok = 0, n = 0;
+const list = ids.filter((_, i) => i % of === part), other = i => ids[(i * 7 + 11 + part * 5) % ids.length];
+for (let i = 0; i < list.length; i++) { const to = list[i], from = other(i); if (from === to) continue; const p = W.places[from].door; at(p.x, p.z, curb(p)); laLifeNow.at = from; await wait(300); const R = await walkTo(to); n++; if (R.r === true && !R.thru) ok++; if (R.r !== true || R.thru || R.still > 20 || R.waits) say('walk', [from, '->', to, R.r, R.s + 's', R.u + 'u', 'at', R.at, 'still', R.still, 'waits', R.waits, 'thru', R.thru, R.card, R.r === true ? '' : by(0.6)]); if (!R.done) { say('stopped here, still walking', to); break; } if (i % 5 === 4) say('so far', [ok, n]); }
+say('there', [ok, n]); return 1;

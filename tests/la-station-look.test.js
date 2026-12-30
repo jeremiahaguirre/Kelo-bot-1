@@ -53,6 +53,12 @@ describe('LA Station', () => {
     const bars = at(13.5).filter((z, i, a) => !i || z - a[i - 1] > 0.6); assert.ok(bars.length >= 10 && bars.length <= 14, `bars and posts in front: ${bars}`); bars.slice(1).forEach((z, i) => assert.ok(z - bars[i] < 5 && z - bars[i] > 1.9, `a pane from ${bars[i]} to ${z}`));
     const long = T.filter(({ t }) => t.every(p => p[1] > 9.5 && p[1] < 15.4) && Math.max(...t.map(p => p[2])) - Math.min(...t.map(p => p[2])) > 1 && t.every(p => p[0] < 1 && p[2] > 0)); assert.equal(long.length, 0, 'no third cross bar');
   });
+  it('the glass is clear from inside after dark, golden from the street, and as it was by day', () => {
+    const m = { opacity: 0.44, emissiveIntensity: 0.34 }, n = { mat: m, on: 0.34 }, W = { nightMats: [n], ticks: [] }, c = { LA_STATION_HALL: H, laStationMaterials: () => ({ glass: m }), LA_ORIGIN: { x: 12000, z: 0 }, camera: { position: { x: 0, y: 3, z: 0 } }, dark: 1, skyDarkness: () => c.dark, Math };
+    vm.createContext(c); vm.runInContext(src.match(/function laHallHalf.*/)[0] + src.match(/const LA_GLASS_IN[\s\S]*?\n    \}\n/)[0] + ';this.f = laStationGlassFrame;', c); c.f(W, { x0: 300, cz: 130 });
+    const at = (x, z, dark) => { Object.assign(c.camera.position, { x: 12300 + x, z: 130 + z }); c.dark = dark; for (let i = 0; i < 200; i++) W.ticks[0](0, 1 / 60); return [+m.opacity.toFixed(3), +n.on.toFixed(3)]; };
+    assert.deepEqual(at(15, 0, 1), [0.2, 0.05]); assert.deepEqual(at(-20, 0, 1), [0.44, 0.34]); assert.deepEqual(at(15, 0, 0), [0.44, 0.34]); assert.deepEqual(at(2, 24, 1), [0.44, 0.34], 'outside the bend');
+  });
   it('the game and the models share their numbers', () => {
     const L = plan.line, same = (a, b, at) => { for (const k of Object.keys(a)) { const p = b[k]; if (p === undefined) continue; if (typeof a[k] === 'object') same(a[k], p, at + k + '.'); else assert.equal(a[k], p, at + k); } };
     same(H, plan, ''); same(H, L, 'line.');

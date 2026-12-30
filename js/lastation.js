@@ -165,20 +165,20 @@ function laStationSkinPicture() {
 // The chandeliers' glass, one pane wide, four strips (tools/blender/la-station/chandelier.py STRIP): a pane and the tray under a tier (milk in an amber
 // border), the bowl, a tube; and how each glows when lit: most round the bulb behind it, less to its edges
 function laStationShadePicture() {
-      const w = 64, h = 128, make = () => { const c = document.createElement('canvas'); c.width = w; c.height = h * 4; return c; }, c = make(), g = make(), x = c.getContext('2d'), y = g.getContext('2d'), I = y.createImageData(w, h * 4), D = x.createImageData(w, h * 4);
+      const w = 40, h = 96, make = () => { const c = document.createElement('canvas'); c.width = w; c.height = h * 4; return c; }, c = make(), g = make(), x = c.getContext('2d'), y = g.getContext('2d'), put = (q, c, i, j) => { q.fillStyle = `rgb(${c.map(Math.round)})`; q.fillRect(i, j, 1, 1); };
       const mix = (a, b, t) => a.map((v, i) => v + (b[i] - v) * t), milk = [250, 240, 220], amber = [226, 150, 58], hot = [255, 226, 172], warm = [244, 168, 88], deep = [206, 104, 28];
       for (let j = 0; j < h * 4; j++) for (let i = 0; i < w; i++) {
-        const s = Math.floor(j / h), u = Math.abs((i + 0.5) / w * 2 - 1), v = (j % h + 0.5) / h, e = Math.min(1 - u, s === 0 ? 2 * Math.min(v, 1 - v) : 2 * Math.min(v, 1 - v) * 1.4), k = (j * w + i) * 4;
+        const s = Math.floor(j / h), u = Math.abs((i + 0.5) / w * 2 - 1), v = (j % h + 0.5) / h, e = Math.min(1 - u, s === 0 ? 2 * Math.min(v, 1 - v) : 2 * Math.min(v, 1 - v) * 1.4);
         const rim = s < 2 && (e < 0.2 || (s === 0 && Math.abs(v - 0.3 - 0.12 * (1 - u)) < 0.025)), r = Math.hypot(u * 0.8, (v - (s === 0 ? 0.55 : 0.45)) * 1.7), near = s === 3 ? 0.85 : s === 2 ? 1 - 0.55 * v : Math.max(0, 1 - r * r);
         const col = rim ? amber : milk, light = rim ? mix(deep, warm, near) : mix(warm, hot, near);
-        for (let q = 0; q < 3; q++) { D.data[k + q] = col[q]; I.data[k + q] = light[q]; } D.data[k + 3] = I.data[k + 3] = 255;
+        put(x, col, i, j); put(y, light, i, j);
       }
-      x.putImageData(D, 0, 0); y.putImageData(I, 0, 0);
       const T = q => { const t = new THREE.CanvasTexture(q); t.colorSpace = THREE.SRGBColorSpace; t.wrapS = THREE.RepeatWrapping; t.flipY = false; t.anisotropy = 4; return t; };
       return { map: T(c), glow: T(g) };
     }
 // All the station's signs on one picture, each at its own size with its edge drawn on a little round it: one draw for the lot
 function laStationSignSheet(signs) {
+      if (!signs.length || !signs.every(q => q.mat.map && q.mat.map.image && q.mat.map.image.width)) return;
       const E = 8, W = Math.max(...signs.map(q => q.mat.map.image.width)) + 2 * E, H = signs.reduce((n, q) => n + q.mat.map.image.height + 2 * E, 0), c = document.createElement('canvas'), x = c.getContext('2d'); c.width = W; c.height = H; let y = 0;
       const t = new THREE.CanvasTexture(c), mat = new THREE.MeshBasicMaterial({ map: t }); t.anisotropy = 4; t.colorSpace = signs[0].mat.map.colorSpace;
       for (const q of signs) {
@@ -187,6 +187,18 @@ function laStationSignSheet(signs) {
         for (const m of q.on) { const U = m.geometry.attributes.uv; for (let i = 0; i < U.count; i++) U.setXY(i, (E + U.getX(i) * w) / W, 1 - (top + (1 - U.getY(i)) * h) / H); m.material = mat; }
         q.mat.map.dispose(); q.mat.dispose(); y += h + 2 * E;
       }
+    }
+// The front's glass after dark: from the street it stands golden with the hall's lamps in it, as drawn. From inside that glow lay before the night as a flat
+// brown sheet: there the pane is darker and clearer, one looks out through it. (By day, and from outside, it stays as it is)
+const LA_GLASS_IN = { on: 0.05, opacity: 0.2 };
+function laStationGlassFrame(W, at) {
+      const m = laStationMaterials(W).glass, n = (W.nightMats || []).find(q => q.mat === m); if (!n) return;
+      const on = n.on, clear = m.opacity; let k = 0, set = -1;
+      W.ticks.push((t, dt) => {
+        const O = LA_ORIGIN, c = camera.position, x = c.x - O.x - at.x0, z = c.z - O.z - at.cz, dark = typeof skyDarkness === 'function' ? Math.max(0, Math.min(1, (skyDarkness() - 0.1) / 0.4)) : 0;
+        const goal = z > -LA_STATION_HALL.len / 2 && Math.abs(x - LA_STATION_HALL.bow.cx) < laHallHalf(z) && c.y < 24 ? dark : 0; k += (goal - k) * (1 - Math.exp(-6 * (dt || 1 / 60))); if (Math.abs(goal - k) < 0.004) k = goal;
+        if (k === set) return; set = k; n.on = on + (LA_GLASS_IN.on - on) * k; m.opacity = clear + (LA_GLASS_IN.opacity - clear) * k; if (dark > 0) m.emissiveIntensity = Math.min(m.emissiveIntensity, on) * (1 - k) + n.on * k;
+      });
     }
 // The three taxis on the rank are one car three times: as soon as their model is there they are drawn as a row, a draw a material. The cars themselves stay
 // in the scene for all who ask what stands there (js/solid.js, rays), only the picture leaves them out (js/latrain.js laDrawnTogether)
@@ -307,7 +319,7 @@ function* laBuildStation(W) {
       for (const x0 of [P.trackA, P.trackB, P.trackC, P.trackD]) { const x = S(x0, 0).x, z = Z(H.north) + 2.2; laBox(g, 3.4, 1.0, 0.8, M.yellow, x, LA_RAIL_Y + 0.4, z); [-1.1, 1.1].forEach(d => laBox(g, 0.5, 0.5, 0.3, M.dark, x + d, LA_RAIL_Y + 0.75, z + 0.5, { shadow: false })); }
       yield;
       // the models (or, where they could not be fetched, plain shapes of the same size)
-      const G = laStationGlb, coat = [];
+      const G = laStationGlb, coat = []; laStationGlassFrame(W, at);
       if (G.hall && G.line) { yield* laStationPlace(W, g, G.hall, at, /^bentlight$/, coat); laStationChandeliers(W, g, G.hall, at); yield; yield* laStationPlace(W, g, G.line, at, /^(cab|leaf)$/, coat); } else laStationPlain(W, g, at);
       if (G.hall && typeof laRoofUnits === 'function') laRoofUnits(g, H.wing.x1 - H.wing.x0, H.wing.z1 - H.wing.z0, 11.4, { cx: X((H.wing.x0 + H.wing.x1) / 2), cz: Z(-H.len / 2 + (H.wing.z0 + H.wing.z1) / 2) }, 1);
       if (G.line) laStationLifts(W, G.line, at);

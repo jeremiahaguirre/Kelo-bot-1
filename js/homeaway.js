@@ -57,9 +57,69 @@ if (typeof THREE !== 'undefined' && THREE.Layers) {
   P.add = function () { homeAwayHung(this); return add.apply(this, arguments); };
   P.attach = function () { homeAwayHung(this); return attach.apply(this, arguments); };
 }
+// LA itself, part by part. A shop, a tower or somebody walking that is neither in the picture nor where the sun's shadows for it are worked out was still gone
+// through thing by thing three times a frame (of 3,100 things in LA 1,800, seen from the beach). Such a part sits out the drawing, and nobody looks
+// whether anything in it has moved (every tenth time only, as in what is hidden, js/matrixfast.js) until it comes near the picture again: then it is brought up to date in
+// that same frame. Never a part near him, nor one with a lamp or with something drawn wherever one looks. The picture is the same dot for dot.
+// window.KELO_LA_REST_OFF = true turns it off (for comparisons)
+const LA_REST = { parts: /^la-(shop-|motors|downtown|massings|park|station|studio-|street-|cafe|sky-lounge|penthouse$)/, room: 3, body: 4, him: 12, every: 4, moved: 600 };
+const laRest = { of: new WeakMap(), out: new Set(), next: 0, n: 0, m: null, eye: null, sun: null, ball: null, him: null, left: 0 };
+// How far a part reaches, in the world: { box } or, for somebody who walks, { body }; no: never left out
+function laRestMeasure(o, K) {
+      K.at = laRest.n; K.no = false;
+      let skin = false;
+      o.traverse(q => { if (q.isLight || (q.isMesh || q.isSprite || q.isPoints || q.isLine) && !q.frustumCulled) K.no = true; if (q.isSkinnedMesh) skin = true; });
+      if (skin && !LA_REST.parts.test(o.name)) { K.body = true; return K; }
+      K.body = false;
+      if (skin || !LA_REST.parts.test(o.name)) { K.no = true; return K; }
+      const b = new THREE.Box3().setFromObject(o);
+      if (b.isEmpty()) { K.no = true; return K; }
+      b.expandByScalar(LA_REST.room);
+      // (something in it goes about: it stays in the picture's list for ten seconds)
+      if (K.box && (b.min.distanceTo(K.box.min) > 0.5 || b.max.distanceTo(K.box.max) > 0.5)) K.till = laRest.n + LA_REST.moved;
+      K.box = b; return K;
+    }
+function laRestWake(o) { if (laRest.out.delete(o)) keloStandsStill(o, false); }
+function laRestWakeAll() { for (const o of laRest.out) keloStandsStill(o, false); laRest.out.clear(); }
+// The parts of LA this camera's picture needs (null: all of them)
+function laRestList(cam) {
+      const R = laRest, W = typeof laWorld !== 'undefined' && laWorld, all = W && W.group && W.group.children;
+      if (!all || window.KELO_LA_REST_OFF || typeof keloStandsStill !== 'function' || typeof sunLight === 'undefined' || !sunLight) { if (R.out.size) laRestWakeAll(); return null; }
+      if (!R.m) { R.m = new THREE.Matrix4(); R.eye = new THREE.Frustum(); R.sun = new THREE.Frustum(); R.ball = new THREE.Sphere(); R.him = new THREE.Vector3(); }
+      R.n++; W.group.updateWorldMatrix(false, false);   // (its whole list is the one its places are kept by, before a shorter one is hung in)
+      for (const o of R.out) if (o.parent !== W.group) laRestWake(o);   // (gone, or hung elsewhere)
+      if (cam.parent === null) cam.updateMatrixWorld();
+      R.eye.setFromProjectionMatrix(R.m.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse), cam.coordinateSystem, cam.reversedDepth);
+      const shade = renderer.shadowMap.enabled && sunLight.castShadow;
+      if (shade) {
+        sunLight.updateWorldMatrix(true, false); sunLight.target.updateWorldMatrix(true, false); sunLight.shadow.updateMatrices(sunLight);
+        const c = sunLight.shadow.camera; R.sun.setFromProjectionMatrix(R.m.multiplyMatrices(c.projectionMatrix, c.matrixWorldInverse), c.coordinateSystem, c.reversedDepth);
+      }
+      const at = typeof indoorTrip !== 'undefined' && indoorTrip.active && indoorTrip.pos || keloGroup && keloGroup.position, him = at ? R.him.set(at.x, at.y, at.z) : null, G = W.group, out = [];
+      // (one part measured anew every few frames, and at once what something was hung into)
+      const turn = R.n % LA_REST.every === 0 ? all[R.next = (R.next + 1) % all.length] : null;
+      for (let i = 0, n = all.length; i < n; i++) {
+        const o = all[i]; let K = R.of.get(o);
+        if (!K) { R.of.set(o, K = { at: -1, no: false, body: false, box: null, till: 0 }); laRestMeasure(o, K); } else if (K.at < 0 || o === turn) laRestMeasure(o, K);
+        let off = !K.no && K.till <= R.n;
+        if (off && K.body) {
+          const b = R.ball; b.center.copy(o.position).applyMatrix4(G.matrixWorld); b.radius = LA_REST.body;
+          off = !R.eye.intersectsSphere(b) && !(shade && R.sun.intersectsSphere(b)) && !(him && b.distanceToPoint(him) < LA_REST.him);
+        } else if (off) off = !R.eye.intersectsBox(K.box) && !(shade && R.sun.intersectsBox(K.box)) && !(him && K.box.distanceToPoint(him) < LA_REST.him);
+        if (off) { if (!R.out.has(o)) { R.out.add(o); keloStandsStill(o, true); } } else { if (R.out.size) laRestWake(o); out.push(o); }
+      }
+      R.left = all.length - out.length;
+      return R.left ? out : null;
+    }
+// (something was hung into LA: how far that part reaches now, before the next picture)
+function laRestHung(o) {
+      const G = typeof laWorld !== 'undefined' && laWorld && laWorld.group;
+      while (G && o && o !== G) { const K = laRest.of.get(o); if (K) K.at = -1; o = o.parent; }
+    }
 // Something is hung into this part of the scene (made ready for LA long before, perhaps): it is looked at again
 function homeAwayHung(o) {
       if (!homeAway.on) return;
+      laRestHung(o);
       while (o.parent && o.parent !== scene) o = o.parent;
       homeAway.known.delete(o);
     }
@@ -70,12 +130,14 @@ function homeAwayHook() {
       renderer.render = function (sc, cam) {
         // (the effects draw little scenes of their own between two pictures of LA: that is not having been home. It was taken for that, and
         // the whole home world, 5,000 things, was looked through for every picture: 3 ms)
-        if (!homeAwayNow(sc, cam)) { if (sc === scene) homeAway.on = false; homeAway.drawing = true; try { return render.apply(this, arguments); } finally { homeAway.drawing = false; } }
+        if (!homeAwayNow(sc, cam)) { if (sc === scene) { homeAway.on = false; if (laRest.out.size) laRestWakeAll(); } homeAway.drawing = true; try { return render.apply(this, arguments); } finally { homeAway.drawing = false; } }
         if (!homeAway.on) { homeAway.on = true; homeAway.dirty = true; }
         const all = sc.children, some = homeAwayList(all), was = some.slice();
-        sc.children = some; homeAway.drawing = true;
+        const part = laRestList(cam), town = part && laWorld.group, whole = town && town.children, had = town && part.slice();
+        sc.children = some; homeAway.drawing = true; if (town) town.children = part;
         try { return render.apply(this, arguments); } finally {
           sc.children = all; homeAway.drawing = false;
+          if (town) { const kids = town.children; town.children = whole; if (kids.length !== had.length || kids[kids.length - 1] !== had[had.length - 1]) { for (const o of kids) if (!whole.includes(o)) whole.push(o); for (const o of had) if (!kids.includes(o) && whole.includes(o)) whole.splice(whole.indexOf(o), 1); } }
           // (what was put into the scene, or taken out, while it was drawn)
           if (some.length !== was.length || some[some.length - 1] !== was[was.length - 1]) {
             some.forEach(o => { if (!all.includes(o)) all.push(o); });

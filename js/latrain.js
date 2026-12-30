@@ -205,6 +205,12 @@ function* laMergeStaticSteps(root) {
         o.children.forEach(walk);
       };
       walk(root);
+      // (of one material some that throw a shadow and some that do not were two draws; the shadow is drawn once either way, so they go together.
+      // Not what glows or is seen through: that never throws one)
+      for (const [key, set] of [...sets]) {
+        const other = !set.cast && !Array.isArray(set.mat) && !set.mat.transparent && !(set.mat.emissive && set.mat.emissive.getHex()) && sets.get(key.replace('|false|', '|true|'));
+        if (other && other.recv === set.recv) { for (const o of set.list) other.list.push(o); sets.delete(key); }
+      }
       yield;
       for (const set of sets.values()) {
         if (set.list.length < 2) { laTileOne(set.list[0], inv); continue; }

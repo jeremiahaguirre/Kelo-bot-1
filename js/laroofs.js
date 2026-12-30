@@ -40,8 +40,8 @@ const LA_ROOF_PARTS = { case: 'roofCase', galv: 'roofGalv', dark: 'roofDark', sk
 function laSurfaceMaterials(M) {
       const std = (color, rough, metal, extra = {}) => new THREE.MeshStandardMaterial({ color, roughness: rough, metalness: metal, ...extra });
       const plain = m => { m.userData.lookWeather = 'none (a roof)'; return m; };
-      M.concrete = laFloor('cast', { own: true, color: 0xb9b4a8 });
-      M.concreteDark = laFloor('cast', { own: true, color: 0x9d978b });
+      // (one concrete: two tones were two draws a shop, and they were never told apart before either)
+      M.concrete = M.concreteDark = laFloor('cast', { own: true, color: 0xaea99d });
       M.castWall = laFloor('castforms', { own: true });
       M.roof = M.roofDeck = laFloor('membrane', { own: true });
       M.roofCap = laFloor('capsheet', { own: true });

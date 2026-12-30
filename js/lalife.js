@@ -754,7 +754,8 @@ function laPlainWay(W, a, b) {
       return solidClear(solidStill((p.x + q.x) / 2, (p.z + q.z) / 2, y, Math.hypot(p.x - q.x, p.z - q.z) / 2 + 1).filter(r => !solidDoor(r.o)), p, q, y);
     }
 async function laKuberWalkTo(W, spot) {
-      const here = laHere(), a = (typeof laNavFrom === 'function' ? laNavFrom : laNavNearest)(W, here.x, here.z), b = laNavNearest(W, spot.x, spot.z);
+      const near = typeof laNavFrom === 'function' ? laNavFrom : laNavNearest, here = laHere(), a = near(W, here.x, here.z), b = near(W, spot.x, spot.z);
+      // (to the kerb too: from the pier to the Kuber's kerb before the Arcade Hall the nearest point lay in the studio lot, behind its wall, BUG-750)
       // (both on the sidewalks: straight there. By the network's node nearest the spot he went past it to the pavement's end, and 40 m back)
       let pts = null;
       if (typeof laWalkKind === 'function' && W.walkMap && laWalkKind(W, here.x, here.z) === 1) {

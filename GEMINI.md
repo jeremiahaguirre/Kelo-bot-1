@@ -308,6 +308,7 @@ Audit (get_session usage, 2026-12-15): almost all cost is cache reads, the whole
 ## 5. Current status
 
 - 2026-12-28 UPDATE 4: Jeremiah approved the look of the rock drill and the quarry shift and of the new blast dust ("Yes" to both; not going live).
+- 2026-12-30 12:50 UTC trial/update4c TESTED SHA 21ab287 (driving-last3 55ea33f6 + daily-life ae4013e: 606 of 606 affected files, builds, smoke, six saves; his walk no slower than before). Mornings of seed 7 and the farm playing. Next joins: camera-out4, la-studio d027969f, hands-mind8. Find a way #4 has causes and first cures of BUG-742 and 743 (one full paving, true).
 - 2026-12-30 12:35 UTC Smooth play #5 (fix/smooth-play4, gates running): farm median 11 to 17 % quicker than live, LA Low street level, beach 0 to 2 % (perf-same.cjs thought he was at home in LA, corrected there), one frame over 75 ms a start (live 4 to 6). Hands #11 stopped at bc6c706d7, BUG-744 cured; Hands #12 STARTED on fix/hands-mind9 (fingers shut in one place for all steps, BUG-746, sweep over all jobs).
 - 2026-12-30 12:20 UTC fix/la-late-pictures 33f046919 (BUG-741, js/picturestandins.js) fully tested on main by the coordinator, waits for Jeremiah's yes to go live; the same cure is on fix/la-surfaces2 for later.
 - 2026-12-30 12:00 UTC trial/update4c TESTED SHA 63e221a (e2d81eb + driving-last3 fc8be8846: 568 of 568 affected files, builds, smoke, six saves, 11 of 11 clear). In the next round: 55ea33f6 and daily-life ae4013e.

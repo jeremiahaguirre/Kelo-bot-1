@@ -39,8 +39,9 @@ describe('the penthouse\'s helicopter: the sizes on sheet A-402', () => {
     let top = 0; near_.forEach(p => { for (let i = 0; i < p.P.length; i += 3) { const r = Math.hypot(p.P[i], p.P[i + 2]); if (r > 1 && r < 7.75) top = Math.max(top, p.P[i + 1]); } }); assert.ok(top < disc - 0.2, `highest under it ${top}`);
   });
   it('the legs swing up into the body and the stubs: no wheel hangs below them in the air', () => {
-    const swing = (g, w, a) => { const c = M.outside.at[g], b = M.outside.at[w], x = b[0] - c[0], y = b[1] - c[1]; return [c[0] + x * Math.cos(a) - y * Math.sin(a), c[1] + x * Math.sin(a) + y * Math.cos(a)]; };
-    const n = swing('gear_nose', 'wheel_nose', -S.gear.nose), m = swing('gear_left', 'wheel_left', S.gear.main); assert.ok(n[1] - 0.225 > 0.66 && n[0] > 4.6, `nose wheel at ${n}`); assert.ok(m[1] - 0.31 > 0.55 && m[0] < -1.9, `main wheels at ${m}`);
+    const c = M.outside.at.gear_nose, b = M.outside.at.wheel_nose, x = b[0] - c[0], y = b[1] - c[1], a = -S.gear.nose, n = [c[0] + x * Math.cos(a) - y * Math.sin(a), c[1] + x * Math.sin(a) + y * Math.cos(a)]; assert.ok(n[1] - 0.225 > 0.66 && n[0] > 4.6, `nose wheel at ${n}`);
+    // (the main ones, bogies of four, swing in under the belly: rotation.x, the left one the other way)
+    for (const [side, k] of [['left', -1], ['right', 1]]) { const g = M.outside.at['gear_' + side], w = M.outside.at['wheel_' + side], h = w[1] - g[1], q = S.gear.main * k, Y = g[1] + h * Math.cos(q), Z = g[2] + h * Math.sin(q); assert.ok(Y - 0.22 > 0.75 && Math.abs(Z) < 0.75 && Math.abs(Z) > 0.4, `${side} main wheels at ${Y}, ${Z}`); }
   });
   it('the models stay light: 40,000 triangles outside, 30,000 in the cabin, 16,000 from afar', () => { assert.ok(M.outside.tris < 40000 && M.cabin.tris < 30000 && M.far.tris < 16000, `${M.outside.tris} ${M.cabin.tris} ${M.far.tris}`); });
 });

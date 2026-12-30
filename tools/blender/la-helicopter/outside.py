@@ -97,7 +97,7 @@ C1.build(1); C1.build(-1)
 for s in both():
     loft([[(MAST-X, y, z) for y, z in q] for X, q in ((5.75, ((3.30, .70), (3.28, .78), (3.10, .86), (3.08, .60))), (7.00, ((3.44, .52), (3.52, .80), (3.12, .93), (3.02, .52))), (7.95, ((3.50, .30), (3.70, .76), (3.12, .88), (3.00, .36))), (8.12, ((3.40, .30), (3.54, .72), (3.06, .82), (2.98, .36))))], 'sapphire', b=0)
     loft([[(MAST-X, y+dy, z+dz) for dy, dz in ((.012, -.02), (.012, .014), (-.03, .020), (-.03, -.02))] for X, y, z in ((5.85, 3.30, .775), (7.00, 3.525, .80), (7.96, 3.705, .76))], 'gold')
-    box(MAST-5.92, MAST-5.74, 3.12, 3.27, .74, .885, 'dark', .01)      # (the intake's mouth at its front)
+    box(MAST-5.83, MAST-5.735, 3.13, 3.26, .66, .80, 'dark', 0)      # (the intake's mouth at its front)
     prism([(MAST-2.55, 0), (MAST-3.15, -.06), (MAST-3.25, .14), (MAST-2.80, .12)], 0, .01, 'dark') if False else None
 SEG = 14 if FAR else 28
 for _ in both():      # the two exhausts, their round ends turned out and back
@@ -212,7 +212,7 @@ def lamps_(P, n, m='field'):
     """A lamp field: a blue plane [(X, y, z)] with n small lamps along it."""
     a, b, c, d = [Vector((MAST-p[0], p[1], p[2])) for p in P]; loft([[tuple(q), tuple(q+Vector((0, 0, -.05)))] for q in (a, b)] , m) if False else None
     k = (b-a).cross(d-a).normalized(); k = -k if k.z < 0 else k; raw_side(m, [([a, b, c, d], [k]*4)])
-    for i in range(n if not FAR else max(1, n//2)):
+    for i in range(0 if FAR else n):
         t = (i+.6)/(n+.2)
         for q in (.34, .68)[:1 if n < 6 else 2]: p = a.lerp(b, t+(.04 if q > .5 else 0)).lerp(d.lerp(c, t+(.04 if q > .5 else 0)), q); ball(p.x, p.y, p.z, .021, 'glow', 8 if not FAR else 5)
 def raw_side(m, F): raw('body', m, F, SIDE[0])
@@ -272,10 +272,10 @@ if not FAR:
 # --- the wheels: legs that swing up into the body and the stubs, each with the lid that closes its bay ---
 def twin(r, w, gap, m='tyre'):
     for s in (1, -1):
-        z = s*gap/2; lathe([(r*.62, -w/2+.012), (r*.90, -w/2), (r*.985, -w*.32), (r, -w*.14), (r, w*.14), (r*.985, w*.32), (r*.90, w/2), (r*.62, w/2-.012)], m, 'z', 0, 0, z, 24 if not FAR else 12, cap=False)
-        lathe([(r*.63, -w/2+.012), (r*.56, -w*.25), (r*.2, -w*.18), (r*.2, -w*.40), (0, -w*.42)], 'rim', 'z', 0, 0, z, 20 if not FAR else 10, cap=False); lathe([(r*.63, w/2-.012), (r*.56, w*.25), (r*.2, w*.18), (r*.2, w*.40), (0, w*.42)], 'rim', 'z', 0, 0, z, 20 if not FAR else 10, cap=False)
+        z = s*gap/2; lathe([(r*.62, -w/2+.012), (r*.90, -w/2), (r*.985, -w*.32), (r, -w*.14), (r, w*.14), (r*.985, w*.32), (r*.90, w/2), (r*.62, w/2-.012)], m, 'z', 0, 0, z, 20 if not FAR else 8, cap=False)
+        lathe([(r*.63, -w/2+.012), (r*.56, -w*.25), (r*.2, -w*.18), (r*.2, -w*.40), (0, -w*.42)], 'rim', 'z', 0, 0, z, 14 if not FAR else 7, cap=False); lathe([(r*.63, w/2-.012), (r*.56, w*.25), (r*.2, w*.18), (r*.2, w*.40), (0, w*.42)], 'rim', 'z', 0, 0, z, 14 if not FAR else 7, cap=False)
         if not FAR:
-            for i in range(6): a = math.pi*i/3; cyl((math.cos(a)*r*.38, math.sin(a)*r*.38, z-w*.24), (math.cos(a)*r*.38, math.sin(a)*r*.38, z+w*.24), r*.045, 'steel')
+            for i in range(5): a = math.pi*i/2.5; cyl((math.cos(a)*r*.38, math.sin(a)*r*.38, z-w*.24), (math.cos(a)*r*.38, math.sin(a)*r*.38, z+w*.24), r*.045, 'steel', None, 6)
 NG, MG = (MAST-1.72, .96), (MAST-7.80, 1.10); NW, MW = (MAST-1.63, .225), (MAST-7.80, .25)
 with on(empty('gear_nose', (NG[0], NG[1], 0))):
     e = (NW[0]-NG[0], NW[1]-NG[1]); m_ = (e[0]*.55, e[1]*.55)

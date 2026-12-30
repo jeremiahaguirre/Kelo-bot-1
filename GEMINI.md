@@ -308,6 +308,7 @@ Audit (get_session usage, 2026-12-15): almost all cost is cache reads, the whole
 ## 5. Current status
 
 - 2026-12-28 UPDATE 4: Jeremiah approved the look of the rock drill and the quarry shift and of the new blast dust ("Yes" to both; not going live).
+- 2026-12-31 04:50 UTC trial/update4c = 50a6c5b76: la-people part A, chat in LA, camera-out7, fencing joined and tested; Join #19 now plays it, then frame times at home. Still to come for update 4: daily-life3 (seed 42 running), Smooth play #8, Camera out #8, Hands #17 READY 1, LA days #6 part A.
 - 2026-12-31 04:40 UTC fencing cured: fix/hands-mind12 9f2b04566 READY, joins trial/update4c with fix/camera-out7 8099b4948. Hands #17 STARTED (fix/hands-mind13).
 - 2026-12-31 04:35 UTC LA days #6 STARTED (LA evening after 20:40 and rain for update 4, then LA's people). Daily life #6 near READY (1eef7f76). Next free slots: LA station #6, LA studio #9, LA dealership #4.
 - 2026-12-31 04:30 UTC fix/camera-out7 8099b4948 READY 1 (BUG-761 points 1 to 4), joins trial/update4c after round 3 (la-people 08e9156c4 + chat in LA). Camera out #8 STARTED (fix/camera-out8).

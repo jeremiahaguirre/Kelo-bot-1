@@ -935,6 +935,15 @@ function laShowRoomOf(shop, inside) {
       if (typeof laInteriorLight === 'function') laInteriorLight(inside ? shop : null);
     }
 
+// The room he is in, for the sun's shadow box (js/realism.js): its middle and how far its corners are from it. A shop is up to 90 units
+// wide, the box round him 48 to 92: beyond it nothing throws a shadow, and the sun lay in slanted patches on the walls under a closed roof
+function laShadowRoom() {
+      const s = typeof laTrip !== 'undefined' && laTrip.phase === 'la' ? laTrip.room : null, g = s && (s.g || s.frame);
+      if (!g || !(laWorld && laWorld.roofs || []).some(r => r.group === g && r.D)) return null;
+      const R = s.sunBox || (s.sunBox = (() => { const b = s.camBox || (s.camBox = new THREE.Box3().setFromObject(g)), c = b.getCenter(new THREE.Vector3()), v = b.getSize(new THREE.Vector3()); return { x: c.x, z: c.z, r: Math.min(90, Math.ceil((Math.hypot(v.x, v.z) / 2 + 4) / 6) * 6) }; })());
+      return R;
+    }
+
 // Following him over his shoulder, the roof and the front are on again as soon as the lens is in the room with him, and stay
 // on until the visit or the view ends; until then they are off as before, to look in at him
 let laShellAt = 0;

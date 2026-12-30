@@ -278,7 +278,12 @@ async function farmToolDrive(v, target, near = 0, face = null) {
       }
       if (!T && state.riding === v.id && (farmToolRoute.why || {}).seen > 4000) farmToolDrive.no = { id: v.id, at: Date.now(), x: p0.x, z: p0.z, to };
       if (!T || state.riding !== v.id) return false;
-      const e = T[T.length - 1], ok = await farmFollow(v, { x: e.x, z: e.z }, T);
+      const along = !farmInYard(to) && farmAlongYard(state.botPos, to), e = T[T.length - 1], ok = await farmFollow(v, { x: e.x, z: e.z }, T);
+      // (and on by the road's edge on the fields' side till he turns in: straight from where the yard ends the drill came against the pasture's corner post, 35 s)
+      if (along && ok && T.out && state.riding === v.id) {
+        const p = farmLocalOf(state.botPos.x, state.botPos.z), q = farmLocalOf(to.x, to.z), dm = q.dm - Math.sign(q.dm - p.dm) * 8;
+        if (Math.abs(q.dm - p.dm) > 12) await farmDrive(v, farmWorld(77.6, dm), 1, 90000, 2);
+      }
       return ok && !T.out && state.riding === v.id && d() < Math.max(1.05, near) ? 'there' : false;
     }
 // Into its bay as it is to stand there, nose first (js/farm.js farmPark): to before it, and in by one curve or a turn to and fro. False: no way

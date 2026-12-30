@@ -24,6 +24,7 @@ const KNOWN = [
   [/^grass$/, 'a tuft of wild oats on the dry land round LA (js/laland.js)'],
   [/^crop[ex]?_|^farmCrop|^reeds_|^tool__(tuft_straw|heap_own|potato_own)|^stock__flour_straw|^planeStrip grass|^body__house_grass|^meadow(Paths|Trees|Shrubs)|^Flowers1/, 'plants, loose straw and crop'],
   [/(^|_)glow(_|$)|Glow$|_own\.glow$/, 'a lamp\'s light'],
+  [/^la-ph-flame$/, 'gas flames over their stones: light, and the table and the bowl round them are solid (js/lapenthouselook.js)'],
   [/curtain/, 'cloth that gives way'],
   [/^(choreGround|farLands|outerLands|farmGround|footprints|northPatch|road |roadSurfaces|la-ground-surf)/, 'the ground'],
   [/^(farmSnow|snowSheet|farmCoop:dust|farmHouse:water|solarDust|solarWater|la-sea|la-surf-foam|drill dust|soft dust|shadow|weldShadow|cloudPuffs)|_own\.water$|^water$|^(pool|spa)_water__ph_water$|^flame_/, 'snow, wet, dust, shadow'],

@@ -10,12 +10,15 @@ const LA_PH_FIRES = [{ at: [-0.3, -0.02, 25.7], half: [0.5, 0.13], tall: 0.36, l
 // The lamps under water, in the deck's wall (tools/blender/penthouse/shell.py)
 const LA_PH_LAMPS = [[-4.95, -0.75, 7.0], [-4.95, -0.75, 9.2], [-4.95, -0.75, 11.4], [-4.95, -0.75, 13.4], [-4.95, -0.3, 18.2]];
 const LA_PH_WATER_Y = -0.07;
-function laPhUniforms(W) {
+// (floorY: the main floor's height, told once by laPhShell: every height here counts from it)
+function laPhUniforms(W, floorY) {
+      if (W.phU && floorY !== undefined) W.phU.phPlace.value.y = floorY + (LA_ORIGIN.y || 0);
       if (W.phU) return W.phU;
       const o = laPhXZ(0, 0), V = a => new THREE.Vector3(...a), U = W.phU = {
         phPlace: { value: new THREE.Vector3(LA_ORIGIN.x + o.x, 0, LA_ORIGIN.z + o.z) }, phTime: { value: 0 }, phNight: { value: 0 },
         phLamps: { value: LA_PH_LAMPS.map(V) }, phFires: { value: LA_PH_FIRES.map(f => new THREE.Vector4(f.at[0], f.at[1] + 0.2, f.at[2], f.light)) }
       };
+      if (floorY !== undefined) U.phPlace.value.y = floorY + (LA_ORIGIN.y || 0);
       const base = LA_PH_FIRES.map(f => f.light);
       W.ticks.push(t => { U.phTime.value = t % 3600; U.phFires.value.forEach((v, i) => { v.w = base[i] * (1 + 0.09 * Math.sin(t * 9.1 + i * 2) + 0.07 * Math.sin(t * 15.7 + i) + 0.05 * Math.sin(t * 23.3 + i * 5)); }); });
       (W.nightMats = W.nightMats || []).push({ mat: U.phNight, prop: 'value', on: 1, day: 0 });
@@ -42,7 +45,7 @@ function laPhPatch(W, mat, id, head, put) {
 // --- The light of the flames on what stands round them ---
 const LA_PH_WARM_HEAD = 'uniform vec4 phFires[ 3 ];\n';
 const LA_PH_WARM = `#include <lights_fragment_end>
-	{ vec3 phN = normalize( vPhN ); for ( int i = 0; i < 3; i ++ ) { vec3 l = phFires[ i ].xyz - vPh; float d = length( l ); if ( d < 6.0 ) totalEmissiveRadiance += diffuseColor.rgb * vec3( 1.0, 0.42, 0.12 ) * phFires[ i ].w * 0.42 * max( 0.0, dot( phN, l / d ) * 0.8 + 0.2 ) / ( 0.35 + d * d ) * ( 1.0 - d / 6.0 ); } }`;
+	{ vec3 phN = normalize( vPhN ); for ( int i = 0; i < 3; i ++ ) { vec3 l = phFires[ i ].xyz - vPh; float d = length( l ); if ( d < 6.0 ) totalEmissiveRadiance += diffuseColor.rgb * vec3( 1.0, 0.42, 0.12 ) * phFires[ i ].w * 0.9 * max( 0.0, dot( phN, l / d ) * 0.8 + 0.2 ) / ( 0.35 + d * d ) * ( 1.0 - d / 6.0 ); } }`;
 function laPhWarm(W, mat) { return laPhPatch(W, mat, 'warm', LA_PH_WARM_HEAD, [['#include <lights_fragment_end>', LA_PH_WARM]]); }
 
 // --- The pool ---
@@ -58,7 +61,7 @@ float phHash( vec2 p ) { p = fract( p * vec2( 0.1031, 0.1130 ) + 0.07 ); p += do
 float phNet( vec2 p ) { // the net of light under small waves
 	p = mod( p * 3.7, 6.2831853 ) - 250.0; vec2 i = p; float c = 1.0;
 	for ( int n = 0; n < 4; n ++ ) { float t = phTime * 0.55 * ( 1.0 - 3.5 / float( n + 1 ) ); i = p + vec2( cos( t - i.x ) + sin( t + i.y ), sin( t - i.y ) + cos( t + i.x ) ); c += 1.0 / length( vec2( p.x / ( sin( i.x + t ) / 0.005 ), p.y / ( cos( i.y + t ) / 0.005 ) ) ); }
-	c = 1.17 - pow( c / 4.0, 1.4 ); return min( 1.6, pow( abs( c ), 8.0 ) ); }
+	c = 1.17 - pow( c / 4.0, 1.4 ); return min( 2.0, 3.6 * pow( abs( c ), 8.0 ) ); } // (0.4 on the average, 1.5 in the bright lines)
 `;
 const LA_PH_TILE_MAP = `{
 	vec3 q = vPh, an = abs( normalize( vPhN ) ), v = normalize( vPhEye - vPh ); phDeep = max( 0.0, ${LA_PH_WATER_Y.toFixed(2)} - vPh.y );
@@ -78,9 +81,9 @@ const LA_PH_TILE_MAP = `{
 }`;
 const LA_PH_TILE_LIGHT = `#include <lights_fragment_end>
 	{ vec3 n = normalize( vPhN ); float deep = smoothstep( 0.0, 0.5, phDeep ), net = phDeep > 0.0 ? phNet( phQ.xz + phQ.y * 0.35 ) : 0.0;
-	reflectedLight.directDiffuse *= mix( 1.0, 0.72 + 2.6 * net, deep );
+	reflectedLight.directDiffuse *= mix( 1.0, 0.66 + 0.85 * net, deep );
 	float glow = 0.0; for ( int i = 0; i < 5; i ++ ) { vec3 l = phLamps[ i ] - vPh; float d = length( l ); if ( d < 6.0 && ( i < 4 ) == ( vPh.z < 15.8 ) ) glow += ( 0.35 + 0.65 * max( 0.0, dot( n, l / d ) ) ) * ( 0.35 + 0.65 * max( 0.0, l.x / d ) ) / ( 0.9 + d * d ) * ( 1.0 - d / 6.0 ); }
-	totalEmissiveRadiance += phNight * ( diffuseColor.rgb * vec3( 0.80, 0.97, 1.0 ) * min( glow, 1.1 ) * ( 1.35 + 0.5 * net * deep ) + diffuseColor.rgb * 0.05 ); }`;
+	totalEmissiveRadiance += phNight * ( diffuseColor.rgb * vec3( 0.80, 0.97, 1.0 ) * min( glow, 1.1 ) * ( 1.7 + 0.6 * net * deep ) + diffuseColor.rgb * 0.08 ); }`;
 function laPhMosaic(W) {
       const m = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.16, metalness: 0 });
       Object.assign(m.userData, { finish: 'mosaic', keepLook: true, lookWear: true, lookWeather: 'none (under water)' });
@@ -109,13 +112,13 @@ vec4 flame( vec3 p ) { // light and how thick, at a place in the air (metres; y 
 	float edge = burner.x == burner.y ? 1.0 - length( p.xz ) / burner.x : min( ( burner.x - abs( p.x ) ) / 0.14, 1.0 - abs( p.z ) / burner.y );
 	float tall = smoothstep( 0.30, 0.68, tongue ) * ( 0.45 + 0.55 * clamp( edge * 1.6, 0.0, 1.0 ) ) + 0.12, r = u / tall;
 	float d = smoothstep( 0.0, 0.35, edge + 0.12 - r * 0.22 ) * ( 1.0 - smoothstep( 0.55, 1.0, r ) );
-	vec3 c = mix( vec3( 1.0, 0.62, 0.20 ), vec3( 1.0, 0.28, 0.045 ), smoothstep( 0.35, 0.95, r ) ) * ( 0.35 + 0.65 * smoothstep( 0.04, 0.3, u ) );
+	vec3 c = mix( vec3( 1.0, 0.52, 0.12 ), vec3( 1.0, 0.24, 0.03 ), smoothstep( 0.35, 0.95, r ) ) * ( 0.35 + 0.65 * smoothstep( 0.04, 0.3, u ) );
 	float foot = 1.0 - smoothstep( 0.02, 0.15, u + ( n2.b - 0.5 ) * 0.12 ); c = mix( c, vec3( 0.05, 0.15, 0.62 ) * 0.4, foot );
 	return vec4( c, d * mix( 1.0, 0.28, foot ) ); }
 void main() {
 	vec3 dir = normalize( vAt - vEye ), inv = 1.0 / ( dir + vec3( 1e-5 ) ), a = ( vec3( - size.x, 0.0, - size.z ) - vEye ) * inv, b = ( size - vEye ) * inv; vec3 lo = min( a, b ), hi = max( a, b );
 	float t0 = max( 0.0, max( lo.x, max( lo.y, lo.z ) ) ), t1 = min( hi.x, min( hi.y, hi.z ) ), s = ( t1 - t0 ) / 20.0; vec3 sum = vec3( 0.0 ); float clear_ = 1.0;
-	for ( int i = 0; i < 20; i ++ ) { vec4 f = flame( vEye + dir * ( t0 + s * ( float( i ) + 0.5 ) ) ); float k = 1.0 - exp( - f.a * s * 11.0 ); sum += clear_ * f.rgb * k * 1.5; clear_ *= 1.0 - k * 0.8; }
+	for ( int i = 0; i < 20; i ++ ) { vec4 f = flame( vEye + dir * ( t0 + s * ( float( i ) + 0.5 ) ) ); float k = 1.0 - exp( - f.a * s * 11.0 ); sum += clear_ * f.rgb * k * 1.05; clear_ *= 1.0 - k * 0.8; }
 	if ( clear_ > 0.996 ) discard;
 	gl_FragColor = vec4( sum, 1.0 - clear_ );
 	#include <tonemapping_fragment>

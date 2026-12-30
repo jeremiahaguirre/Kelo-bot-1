@@ -74,13 +74,13 @@ function laPhMaterials(W) {
       return (W.phMats = {
         poollamp, pooltile: laPhMosaic(W), lava: warm(std(0x1d1b1a, null, 0, { roughness: 0.95 })),
         plaster: laFrMat(W, 'evenplaster', 0xefe9dc), gravel: laFloor('gravel', { color: 0xa39d92 }, o.x, o.z), glass: K.glass, steel: K.steel, black: K.black, soil: K.soil, downlight: K.downlight, acrylic, water: laPhWater(W), padlight,
-        concrete: laFloor('castforms', { color: 0xbdb9ae }, o.x, o.z), oak: laFloor('herringbone', { turn: 45 }, o.x, o.z), paving: stone({ color: 0xdfd3bd, size: [0.9, 0.9], joint: 0.004, rough: 0.68 }),
+        concrete: laFloor('castforms', { color: 0xbdb9ae }, o.x, o.z), oak: warm(laFloor('herringbone', { turn: 45, own: true }, o.x, o.z)), paving: stone({ color: 0xdfd3bd, size: [0.9, 0.9], joint: 0.004, rough: 0.68 }),
         travertine: stone({ color: 0xd9c9aa, size: [1.2, 0.6] }), deck: laDeckMaterial(false),
         zinc: std(0x59626a, 'painted', 0, { roughness: 0.45, metalness: 0.6 }), bronze: std(0x80603c, 'brass', 0, { roughness: 0.4, metalness: 0.8 }),
         spandrel: std(0x3f4f4a, 'painted', 0, { roughness: 0.3, metalness: 0.4 }), cushion: cloth('canvas', 0xe4dccd), rustpillow: cloth('canvas', 0xb9682f),
         paint: std(0xffffff, null, 0, { vertexColors: true, roughness: 0.7 }), walnut: laFrMat(W, 'darkwood', 0x6a4429), tread: laFrMat(W, 'oak', 0xc9a878), oakfront: laFrMat(W, 'oak', 0xb98f5e),
-        linen: laFrMat(W, 'canvas', 0xe6dfd2), cognac: laFrMat(W, 'leather', 0xb0602f), curtain: laFrMat(W, 'canvas', 0xd9cdb8), rug: laFrMat(W, 'wool', 0xd5c8b0), rugleaf: laFrMat(W, 'wool', 0xd9c9a8),
-        viola: laPhMarble('viola'), arabescato: laPhMarble('arabescato'), art1: laPhArt(1), art2: laPhArt(2), brass: K.brass, bulb: K.bulb, shade: K.shade,
+        linen: cloth('canvas', 0xe6dfd2), cognac: cloth('leather', 0xb0602f), curtain: laFrMat(W, 'canvas', 0xd9cdb8), rug: cloth('wool', 0xd5c8b0), rugleaf: laFrMat(W, 'wool', 0xd9c9a8),
+        viola: warm(laPhMarble('viola')), arabescato: laPhMarble('arabescato'), art1: laPhArt(1), art2: laPhArt(2), brass: K.brass, bulb: K.bulb, shade: K.shade,
         piano: std(0x100e0c, 'painted', 0, { roughness: 0.08, metalness: 0.1 }), greyglass: K.bottleClear, leafglass: std(0x7ea27a, null, 0, { roughness: 0.08, transparent: true, opacity: 0.6 }),
         sheer: std(0xf1ece2, null, 0, { roughness: 0.95, transparent: true, opacity: 0.55, depthWrite: false }),
         teak: laFrMat(W, 'oak', 0x9a6b43), wicker: laFrMat(W, 'wicker', 0xa8763f), rust: laFrMat(W, 'leather', 0xb0592c), pot: laFrMat(W, 'terracotta', 0xcfc4b2), potgrey: laFrMat(W, 'terracotta', 0x9a9a98),
@@ -152,7 +152,7 @@ function laPhPlants(W, floorY) {
 // The shell on the tower. It gives back what the rest needs: the parts that move, and what hides while he is in it
 function* laPhShell(W, floorY) {
       const G = new THREE.Group(), fixed = new THREE.Group(), roof = new THREE.Group(), nodes = {};
-      G.name = 'la-penthouse-shell'; G.position.y = floorY; W.group.add(G);
+      laPhUniforms(W, floorY); G.name = 'la-penthouse-shell'; G.position.y = floorY; W.group.add(G);
       ['base', 'front', 'terrace'].forEach(n => { nodes[n] = laPhNode(W, fixed, n); });
       yield;
       // (inside: merged and shown when near, like every room in LA; the library hides with the roof when he is looked in on from above)

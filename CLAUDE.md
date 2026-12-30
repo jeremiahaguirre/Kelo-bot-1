@@ -24,7 +24,7 @@ Use them: `kelo-test-gates` (what to run when), `kelo-live-check` (browser proof
 - **Releases:** Never push git tags or create GitHub Releases without explicit approval from Jeremiah.
 
 ## Coordinator queue (keep current; full detail in GEMINI.md section 5)
-- Limit: at most EIGHT machines at once (Jeremiah 2026-12-30 00:00 UTC: "You can have 8 machines till I say so"); before that six (Jeremiah 2026-12-24: "No just continue as you have with the 6 machine limit at before...."; it was fifteen from 2026-12-23). One owner per file area. Merge to main only on Jeremiah's yes.
+- Limit: at most EIGHT machines at once (Jeremiah 2026-12-30 00:00 UTC: "You can have 8 machines till I say so"); plus one more for the penthouse's helicopter (2026-12-30: "Start another machine for helicopter"); before that six (Jeremiah 2026-12-24: "No just continue as you have with the 6 machine limit at before...."; it was fifteen from 2026-12-23). One owner per file area. Merge to main only on Jeremiah's yes.
 - State 2026-12-24: part 1 of the big update and the looks update (vehicles, machines, item models, skins, airplane, welding, circuit board line, small bugs) are live. Next: update 3, trial/eightysixth 382edad6, tested (4919 of 4919), needs his own yes; where older lines below say READY or running, .claude/tasks.md and GEMINI.md section 5 hold the newer state.
 - Update 3 is LIVE since 2026-12-25 (his own yes). Update 4 is joined on trial/update4 (state and machines: `.claude/tasks.md`, "UPDATE 4").
 - Rock drill and quarry shift (sheet quarry-shift.jpg) shown 2026-12-28, "Do the rock drill and the quarry shift look right to you?": "Yes" (the look, not yet going live). The new blast dust (quarry-dust.jpg) 2026-12-28: "Yes" (the look, not yet going live).

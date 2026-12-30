@@ -395,20 +395,20 @@ function buildEnvScene() {
           dayMap: { value: blank }, duskMap: { value: blank }, nightMap: { value: blank },
           weights: { value: new THREE.Vector3(1, 0, 0) },
           gains: { value: new THREE.Vector3(1, 1, 1) },
-          spin: { value: 0 }
+          spin: { value: 0 }, nightTop: { value: 1e4 }
         },
         vertexShader: 'varying vec3 vDir; void main() { vDir = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
         fragmentShader: `
           #include <common>
           uniform sampler2D dayMap; uniform sampler2D duskMap; uniform sampler2D nightMap;
-          uniform vec3 weights; uniform vec3 gains; uniform float spin;
+          uniform vec3 weights; uniform vec3 gains; uniform float spin; uniform float nightTop;
           varying vec3 vDir;
           void main() {
             vec3 d = normalize( vDir );
             vec2 uv = vec2( atan( d.z, d.x ) * RECIPROCAL_PI2 + 0.5 + spin, asin( clamp( d.y, -1.0, 1.0 ) ) * RECIPROCAL_PI + 0.5 );
             vec3 c = texture2D( dayMap, uv ).rgb * weights.x * gains.x
                    + texture2D( duskMap, uv ).rgb * weights.y * gains.y
-                   + texture2D( nightMap, uv ).rgb * weights.z * gains.z;
+                   + min( texture2D( nightMap, uv ).rgb, vec3( nightTop ) ) * weights.z * gains.z;
             gl_FragColor = linearToOutputTexel( vec4( min( c, vec3( 60.0 ) ), 1.0 ) );
           }`
       }));
@@ -461,11 +461,14 @@ function envSettle() {
       try { if (skyMesh && typeof applyTimeOfDay === 'function') applyTimeOfDay(); updateEnvironment(); } finally { envHidden.settling = false; }
     }
 
+// The night photo has street lamps of its own, yellow-green ones: the glass of LA's cafe and arcade showed them as balls of light where no lamp stands (BUG-754).
+// In LA nothing in it is brighter than its lit sky
+function envNightTop(s) { return s.night > 0 && typeof laTrip !== 'undefined' && laTrip && laTrip.inLA ? 1 : 1e4; }
 // Re-render the lighting environment when the light has changed enough to notice
 function updateEnvironment() {
       if (!pmremGenerator || !skyEnvScene || envWaits()) return;
       const s = SKY_STATE, weight = { day: s.day * (1 - s.dusk), dusk: s.dusk, night: s.night };   // (a photo without any weight at this hour changes nothing)
-      const key = [s.day, s.dusk, s.night, s.sinElev].map(v => Math.round(v * 30)).join(',') + ',' + Math.round((s.overcast || 0) * 4) + '|' + Object.keys(envPhotoTextures).filter(k => envPhotoTextures[k] && weight[k] > 0).join('+') + envPhotosReady(s);
+      const key = [s.day, s.dusk, s.night, s.sinElev].map(v => Math.round(v * 30)).join(',') + ',' + Math.round((s.overcast || 0) * 4) + '|' + Object.keys(envPhotoTextures).filter(k => envPhotoTextures[k] && weight[k] > 0).join('+') + envPhotosReady(s) + (envNightTop(s) < 1e4 ? 'LA' : '');
       if (key === s.envKey) return;
       s.envKey = key;
       // The sky alone, for the lake's reflections (only when the light itself has changed)
@@ -487,7 +490,7 @@ function updateEnvironment() {
         u.weights.value.set(s.day * (1 - s.dusk), s.dusk, s.night);
         // Measured: the photos' skies average about 1.16 (day), 0.82 (sunset) and 0.28 (night). These
         // gains make the sky light about a fifth of direct sun by day, and starlight dim at night.
-        u.gains.value.fromArray(KELO_LIGHTING.envGains);
+        u.gains.value.fromArray(KELO_LIGHTING.envGains); if (u.nightTop) u.nightTop.value = envNightTop(s);
       }
       // (the same texture either way: the sky is drawn into it until the photos are in)
       envTarget = envDrawInto(envTarget, havePhotos ? envScene : skyEnvScene);

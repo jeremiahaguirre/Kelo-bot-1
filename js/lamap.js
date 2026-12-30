@@ -230,7 +230,7 @@ const LA_PBR_WEATHER = { stucco: 'plaster', brick: 'brick', concrete: 'concrete'
 const laPbrCache = {};
 // LA's pictures are fetched as he sets off, while he walks to the station and rides, so they are there when LA is built (BUG-741). Only
 // the files: they are unpacked and sent behind the black as ever, no work while the ride is seen.
-const LA_FLOORS_USED = ['asphalt', 'ballast', 'capsheet', 'cast', 'castforms', 'concrete', 'flags', 'gravel', 'marble', 'membrane', 'paving', 'porcelain', 'sand', 'shopfloor', 'wideoak', 'vinyl'];
+const LA_FLOORS_USED = ['asphalt', 'ballast', 'capsheet', 'cast', 'castforms', 'concrete', 'flags', 'gravel', 'marble', 'membrane', 'paving', 'porcelain', 'sand', 'shopfloor', 'wideoak', 'vinyl', 'carpettile'];
 let laPicturesHeld = null;
 function laPicturesAhead() {
       if (laPicturesHeld) return;

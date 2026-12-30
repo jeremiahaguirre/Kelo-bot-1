@@ -1,3 +1,42 @@
+# Update 4 join #17 (2026-12-30), branch trial/update4c. No PR, no AI lines. HANDED OVER to #18 (context full), nothing of mine is running
+TESTED SHA d54389262 (after it only notes and scripts). Before it 954b64e5e, ba08cdd27, a37c722ec, 67dd6af09, 555a917b4. LIVE = main dd79b23dd (main's tip has notes after it, not merged).
+## Joined, each with its own round: both builds, smoke 174 models 0 errors, live's six saves nothing lost, 0 page errors, 11 of 11 clear; checker still 917c48a7ba
+| branch | merge | affected files (base the one before) |
+|---|---|---|
+| fix/hands-mind8 b35a25831 | 555a917b4 | 267 of 267 |
+| BUG-752 first cure + fix/workshop-view 89441b4eb | a5eddb284, 1e57461ec, 67dd6af09 | 132 of 132 |
+| fix/camera-out6 976e9534e | a37c722ec | 128 of 128 |
+| fix/la-days2 b57c6b23 (js/kelo-handoff.js by hand: K.on and keloKeepSettle both) | ba08cdd27 | 137 of 137 |
+| fix/driving-last4 51426159 | 954b64e5e | 305 of 305 |
+| fix/la-days3 931f2b35a | d54389262 | 179 of 179 |
+A new thing with gloves, or any machine, needs its line in SV_ABOUT (js/visitlist.js), else tests/visit-list.test.js is red.
+## BUG-752, LA's speed: now Smooth play #6's (fix/smooth-play5)
+Lens and command: `DOY=180 HOUR=12 node scripts/perf-same.cjs <live> <new> fast lot,lotafter 200 2` and the other way round. lot: his rehearsal in the street set by ONE fixed lens (the game's own camera stands elsewhere in live: a comparison with it is void); lotafter: the shoot played to its end, then the lens of `street`. Areas `backlot,street` in one call: the shoot goes on under `street`.
+Low, noon, ours against live, both orders: lot +6.5 / +4.6 %, after the cure +2.9 / +2.9; lotafter before the cure +2.9 / +4.9, after it NOT measured. On 954b64e5e: street +2.8 / +1.5, beach +5.4 / +2.4 (354 draws against 328, 1078k triangles against 939k), play_la 7.2 / 6.2 FASTER.
+Cured: js/lacrowd.js laCrowdOff (who stands out of the picture is moved every sixth frame, at once when the lens comes back), js/lastudio.js laPersonLooks (P.now).
+Left at the lot: solid.js 0.03 -> 0.22 ms while he walks in the set, one peak of 9 to 17 ms (I think a tree made for a set's big mesh, not proven); the sets are full models at any distance (DINER 80k, SALOON 55k, THEATRE 54k triangles; the palace in the picture +1.3 %, +/- 1.3); the crew's mixers, looks and holds about 0.4 ms.
+Profile of lotafter, live > ours, one copy (whole frame 28.7 > 27.1): twinHolds 0.97 > 1.14, projectObject 4.65 > 4.86, test 1.99 > 2.29, push 0.31 > 0.67, chunks.js:c 0.07 > 0.23, laCrowdTick 0.51 > 0.61, shaderKeysWay 0 > 0.18.
+Pages left open to try things: REPL=<folder>, w.sh <name>, time.js: see the head of perf-same.cjs. pkill does not end it (it tidies up and goes on): end.js, or kill -9.
+## Played, once each, 0 page errors, let through 0
+On ba08cdd27 (plays9.sh <build>): combine 99.6 % whole, balloon 90.4, airplane's trailer behind the pickup 78 (50 s, backing at the gate too; Camera #21 had 94.8), pictures right; train to LA and home, gets off, right; pail and box from 0.8 and 1.3 m in his palms, 0 to 6 cm; cereal ad on Low to its end, hall, door and crew right; a shoot on live's LA save, wallet 1234.5 to 1494.5.
+On 954b64e5e (drv.sh <build>; needs driving-last4's files and scripts in SCRATCH/t, x-files as json): do:paveRoad true 1030 s; drain from live's half-done save true, first try, 1823 s; gate to casting and pier observatory to arcade, foot and Kuber, all there; low-loader to (57,-28) in 102 s.
+On d54389262: cafe at 22:00 on Low, small lamps, no light without a lamp; bedroom, Workshop floors 1 and 3 at noon on High beside 954b64e5e: the same to the eye (look3.sh, home-rooms.x.js).
+## The long stands (point 5), on 954b64e5e, rows in days/stands-7.txt, stands-23.txt (stands.mjs <out dir>); with Daily life #5
+Seed 7, 7:00 to 13:00: 28 (21ab287: 53), 51 min, nearly all work, looks and thoughts of 61 s; standing about: the lake 268 s, planters 43, scooter's dock 36, shore 32. Farm seed 23 only to 11:13 (stopped, too slow: about 2.5 s of game a real second while he is in LA): 18, 36 min. No shut way, 0 let through, 0 page errors.
+## final.sh
+Tried on the first three entries of part 2 with live dd79b23dd as its other side (b/live, b/live.sha): live's three played and counted, all true, checker 917c48a7ba, build named in the table. The new side: played after it, 3 of 3 true, let through 0, the table puts both side by side (each step is a call of its own, a cut one goes on where it stopped).
+## NEXT, in this order (the coordinator's)
+1. fix/hands-mind10 fce4b214 (holds hands-mind9 4652dec5; never 4652dec5 alone, it loses machine:woodturning). Conflicts GEMINI.md (ours) and js/kelo-handoff.js: the joined file is hands-mind10-join/kelo-handoff.js.txt, copy it over (hands-mind9's side in all three places, and in keloHandoffKeep's `on` la-days3's `&& keloClip.cur.A !== KELO_ACTS.sit`). kelo-hold-grip 4 of 4 on it, nothing else run. Then its round, base d54389262. Play once with all-jobs.cjs: machine:woodturning (true, about 405 s), one router job, machine:glassstudio.
+2. fix/daily-life2 ca5edf551 (BUG-749, the forklift's jump, LA home about 19:10). Play: seed 7 from 17:00 till he sleeps, and the first two hours of an LA day. One changed test is right as it is: no helicopter for 40 u, 8 s on foot.
+3. fix/driving-last5 2ca2cb4f (js/lowloader.js, js/lalife.js). Play: the low-loader to (100,-22) with LA built, there AND home (before: home false; q:llround of driving-last4/ll.js); LA costume to station by Kuber: he rides and is there in the hall (the scene measures to the street door, 29.4 u off is the scene's fault).
+4. fix/smooth-play5 when READY: then LA against live once more, Low and High, both orders: street, beach, the station, lot and lotafter. NOT measured by me: High against live, the station, the night.
+5. Only on the coordinator's word: npm test in full (last on a7a4090) and the final check of 553 entries.
+NOT for update 4: fix/la-surfaces*, fix/la-station, fix/la-studio2.
+## Traps
+- Builds: git worktree add of a sha, node_modules linked, npm run build:site there, move _site to SCRATCH/b/<name>, the sha into b/<name>.sha.
+- The first round after a merge can be red for two branches that never met: look for a table with a line for every thing.
+- play-check's --do already has `wait`; day.sh for both seeds to 13:00 takes 50 min and more: start it last.
+
 # Update 4 join #16 (2026-12-30), branch trial/update4c. No PR, no AI lines. HANDED OVER to #17 (context full), nothing of mine is running
 TESTED SHA e8fefca48 (after it only notes, scripts and pictures): 397 of 397 affected files (base d085c8ecd), both builds, smoke 0, live's six saves nothing lost, 0 page errors, 11 of 11 clear. Before it d085c8ecd, cfc8b6c, 21ab287, 63e221a, e2d81eb.
 LIVE is main dd79b23dd (BUG-741's cure); main's tip has notes after it. Compare with that one.

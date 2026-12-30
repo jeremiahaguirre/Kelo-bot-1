@@ -455,7 +455,8 @@ function keloHandoffKeep(obj, dt) {
         const u = keloHandoffMeasure(obj); K.obj = obj; K.to = null; K.w = 0; K.fits = u.hoW < KELO_KEEP.wide && !(obj.userData.fist || obj.userData.pushTool);
         if (K.fits) { const w = _hoReach.w; keloHandoffSides(obj, 0.1, 1); _hoReach.w = w; keloGroup.updateMatrixWorld(true); keloGroup.worldToLocal(K.l.copy(_hoL)); keloGroup.worldToLocal(K.r.copy(_hoR)); }
       }
-      const on = K.fits && typeof keloAnim !== 'undefined' && !state.riding && keloAnim.mode !== 'dig' && keloAnim.mode !== 'weld' && !(typeof keloClip !== 'undefined' && keloClip.cur) && !(typeof keloReach !== 'undefined' && keloReach.fn);
+      // (on a chair too: his hands lay on his knees, and the notice hung in the air between them, BUG-754)
+      const on = K.fits && typeof keloAnim !== 'undefined' && !state.riding && keloAnim.mode !== 'dig' && keloAnim.mode !== 'weld' && !(typeof keloClip !== 'undefined' && keloClip.cur && keloClip.cur.A !== KELO_ACTS.sit) && !(typeof keloReach !== 'undefined' && keloReach.fn);
       K.w = Math.max(0, Math.min(1, K.w + (on ? dt / KELO_KEEP.on : -dt / KELO_KEEP.off)));
       const w = smoothstep(K.w); if (w <= 0.001 || w <= _hoReach.w) return;
       if (on) keloKeepSettle(K, obj, dt);

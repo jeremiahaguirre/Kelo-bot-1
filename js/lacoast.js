@@ -254,9 +254,13 @@ function laStringLights(W, pts, h = 4.6, sag = 0.7) {
       for (let i = 1; i < pts.length; i++) { const a = pts[i - 1], b = pts[i], n = Math.max(1, Math.round(Math.hypot(b.x - a.x, b.z - a.z) / 6)); for (let k = 0; k < n; k++) { const t = (k + 0.5) / n; pools.push({ x: a.x + (b.x - a.x) * t, y: Math.max(LA_CURB, a.y || 0), z: a.z + (b.z - a.z) * t, size: 12, k: 0.75 }); } }
       const mat = new THREE.MeshStandardMaterial({ color: 0xfff1c2, emissive: 0xffd27a, emissiveIntensity: 1.2 });
       W.nightMats = W.nightMats || [];
-      W.nightMats.push({ mat, on: 3.2, day: 0.6 });
-      const im = new THREE.InstancedMesh(new THREE.SphereGeometry(0.09, 8, 6), mat, bulbs.length);
+      W.nightMats.push({ mat, on: 2.4, day: 0.6 });   // (at 3.2 every bulb was a ball of light as big as his head, BUG-754)
+      const im = new THREE.InstancedMesh(new THREE.SphereGeometry(laM(0.04), 8, 6), mat, bulbs.length);
       const m4 = new THREE.Matrix4();
+      // the cable they hang from (they hung in the air one by one)
+      const cable = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.012, 0.012, 1, 4, 1, true).translate(0, 0.5, 0), laMaterials().steel, bulbs.length - 1), up = new THREE.Vector3(0, 1, 0), at = new THREE.Vector3(), to = new THREE.Vector3(), q = new THREE.Quaternion(), s = new THREE.Vector3();
+      for (let i = 1; i < bulbs.length; i++) { at.set(...bulbs[i - 1]); to.set(...bulbs[i]).sub(at); const l = to.length(); at.y += laM(0.04); q.setFromUnitVectors(up, l > 1e-4 ? to.divideScalar(l) : up); cable.setMatrixAt(i - 1, m4.compose(at, q, s.set(1, Math.max(l, 1e-4), 1))); }
+      cable.castShadow = false; cable.userData.noShadow = true; cable.name = 'la-string-cable'; W.group.add(cable);
       bulbs.forEach(([x, y, z], i) => { m4.makeTranslation(x, y, z); im.setMatrixAt(i, m4); });
       W.group.add(im);
       // the posts
@@ -405,7 +409,7 @@ function* laBuildPier(W) {
       const wheel = new THREE.Group();
       wheel.position.set(wc.x, hubY, wc.z);
       wheel.userData.laKeep = true;
-      const rimMat = laPolNightMat(W, { color: 0xf8fafc, emissive: 0xffe49e, on: 1.9, day: 0.25, roughness: 0.4, metalness: 0.5 });
+      const rimMat = laPolNightMat(W, { color: 0xf8fafc, emissive: 0xffc05a, on: 1.6, day: 0.25, roughness: 0.4, metalness: 0.5 });
       [-1.4, 1.4].forEach(dz => { const rim = new THREE.Mesh(new THREE.TorusGeometry(R, 0.16, 6, 64), rimMat); rim.position.z = dz; wheel.add(rim); const inner = new THREE.Mesh(new THREE.TorusGeometry(R * 0.55, 0.11, 6, 48), rimMat); inner.position.z = dz; wheel.add(inner); });
       for (let i = 0; i < 16; i++) { const a = i / 16 * Math.PI * 2; [-1.4, 1.4].forEach(dz => { const sp = new THREE.Mesh(new THREE.BoxGeometry(R, 0.1, 0.1), frame); sp.position.set(Math.cos(a) * R / 2, Math.sin(a) * R / 2, dz); sp.rotation.z = a; wheel.add(sp); }); }
       laMergeStatic(wheel);
@@ -1195,7 +1199,7 @@ function laBuildAmusements(W) {
       laFrontWall(front, aw, H, [{ x0: -6, x1: 6, y0: 0, y1: 5.2 }, { x0: -18, x1: -9, y0: 1.1, y1: 4.8, glass: true }, { x0: 9, x1: 18, y0: 1.1, y1: 4.8, glass: true }], wall);
       laPolDoor(W, front, 0, 0, -0.15, 0, { w: 5.6, h: 4.8, double: true, slide: true, frameMat: M.steel });
       const neon = laPolSignNight(W, 'ARCADE', 11, 2.2, { bg: null, fg: '#f472b6', on: 2.6, day: 0.6, family: 'Arial Black, Arial, sans-serif' }); neon.position.set(0, 6.8, 0.12); front.add(neon);
-      const arcTrim = laPolNightMat(W, { color: 0x22d3ee, emissive: 0x22d3ee, on: 2.2, day: 0.4 });
+      const arcTrim = laPolNightMat(W, { color: 0x22d3ee, emissive: 0x22d3ee, on: 1.3, day: 0.4 });
       laBox(front, aw - 2, 0.12, 0.12, arcTrim, 0, 5.45, 0.12, { shadow: false });
       laBox(front, aw - 2, 0.12, 0.12, arcTrim, 0, H - 0.15, 0.12, { shadow: false });
       sh.g.add(front);

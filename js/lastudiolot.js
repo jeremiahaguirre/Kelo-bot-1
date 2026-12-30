@@ -81,8 +81,8 @@ function laStudioRoomIn(W, R) {
       const rec = laStudioGlbCache.get(R.file);
       if (R.room || !rec || !rec.scene) return R.room || null;
       const g = new THREE.Group(), body = rec.scene.clone(true); g.name = 'la-room-' + R.file.replace(/^room-|\.glb$/g, ''); g.userData.laKeep = true;
-      laSetDress(body, null, !laLowShadows()); body.traverse(o => { if (o.isMesh) o.userData.keloStandIn = true; });   // (one mesh a kind of surface: the follow view must not fade the whole room for one chair)
-      g.add(body); R.inner.add(g); laOnLayers(g);
+      laSetDress(body, null, !laLowShadows()); body.traverse(o => { if (o.isMesh && !o.geometry.userData.lotAt) o.userData.keloStandIn = true; });   // (one mesh a kind of surface: the follow view must not fade the whole room for one chair. In pieces it knows the chair, js/fadelots.js)
+      g.add(body); R.inner.add(g); laOnLayers(g); if (typeof fcamLotsPieced === 'function') fcamLotsPieced(body);
       if (R.plain) { R.plain.removeFromParent(); laDisposeObject(R.plain); R.plain = null; }
       return (R.room = g);
     }

@@ -1,0 +1,9 @@
+// Every LA place looked round from where he stands at its door, eye height, HEADS headings, at each of HOURS: the same pictures on any build. ONLY (optional): these places. A picture's name is its card
+if (!await enter(false)) return 'never in LA'; await wait(1500); const W = laWorld, RW9 = renderWorld, k9 = { p: new THREE.Vector3(), q: new THREE.Quaternion() }; let v9 = null, n9 = 0;
+renderWorld = () => { if (!window.__pic) return RW9(); n9++; if (!v9) return RW9(); k9.p.copy(camera.position); k9.q.copy(camera.quaternion); camera.position.set(v9[0] + LA_ORIGIN.x, v9[1], v9[2] + LA_ORIGIN.z); camera.lookAt(v9[3] + LA_ORIGIN.x, v9[4], v9[5] + LA_ORIGIN.z); camera.updateMatrixWorld(true); RW9(); camera.position.copy(k9.p); camera.quaternion.copy(k9.q); camera.updateMatrixWorld(true); };
+const seen = async () => { const n = n9; for (let i = 0; i < 400 && n9 === n; i++) await wait(100); };
+const ids = Object.keys(W.places); N('SUM places', ids.join(' ')); N('SUM roofs', (W.roofs || []).map(r => (r.group.name || '?') + ' ' + r.group.position.x.toFixed(0) + ',' + r.group.position.z.toFixed(0)).join(' | '));
+for (const H of HOURS) { const c = ensureCalendar(); c.epoch -= ((H - worldNow().hour + 24) % 24) / 24 * WORLD_DAY_MS; await wait(2500);
+  for (const id of (typeof ONLY !== 'undefined' ? ONLY : ids)) { const p = W.places[id].node || W.places[id].door; if (!p) continue; const y = p.y === undefined ? LA_CURB : p.y; Object.assign(indoorTrip.pos, { x: p.x + LA_ORIGIN.x, z: p.z + LA_ORIGIN.z, y }); await wait(3000);
+    for (let i = 0; i < HEADS; i++) { const a = (i + (typeof TURN !== 'undefined' ? TURN : 0)) / HEADS * Math.PI * 2; state.moodTitle = H + 'h ' + id + ' ' + 'SEWN'[i]; v9 = [p.x - Math.sin(a) * 3, y + 2.6, p.z - Math.cos(a) * 3, p.x + Math.sin(a) * 10, y + 4, p.z + Math.cos(a) * 10]; state.moodTitle = H + 'h ' + id + ' ' + Math.round(a * 180 / Math.PI); await seen(); } } }
+window.__over = true; return 'seen';

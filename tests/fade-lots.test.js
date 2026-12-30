@@ -56,3 +56,16 @@ test('the lots are made beside the picture: a few thousandths of a second a fram
   for (const Q of R.roots()) { const was = key(Q); Q.lots = null; R.make(Q); assert.equal(key(Q), was); }
   for (const Q of R.roots()) Q.lots = null; R.at.t = -1e9; R.once(T, ctx.T + 1000); assert.equal(R.jobs.size, 2); R.forget(q => q === g); assert.equal(R.jobs.size, 1, 'a city thrown away is not worked at'); R.jobs.clear(); R.forget(q => q === room);
 });
+test('a long shelf board well over the floor is a thing of its own, a skirting board along the wall is not', () => {
+  const { R, scene } = world(), wood = new THREE.MeshStandardMaterial({ color: 0x777777 }), g = new THREE.Group(); scene.add(g); const put = (w, h, d, y, z) => { const o = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), wood); o.position.set(0, y, z); g.add(o); };
+  put(14, 0.1, 10, 0, 0); put(14, 4, 0.2, 2, -5); put(10, 0.05, 0.7, 1.6, 0); put(14, 0.2, 0.06, 0.15, -4.8); scene.updateMatrixWorld(true); R.merge(g); const L = R.look({ x: 0, y: 2, z: 3 }, 1000).filter(c => c.lot.R.root === g);
+  assert.equal(L.length, 1); assert.ok(Math.abs(L[0].box[1] - 1.575) < 0.01, 'the shelf board');
+});
+test('a room that comes as one mesh is told apart: every triangle kept, chair and shelf two things', () => {
+  const { ctx, R, scene } = world(), m = new THREE.MeshStandardMaterial({ color: 0x777777 }), parts = [[14, 0.1, 10, 0, 0, 0], [1, 1, 1, -3, 0.6, 0], [1, 1, 1, 3, 0.6, 0]].map(([w, h, d, x, y, z]) => new THREE.BoxGeometry(w, h, d).translate(x, y, z));
+  const pos = [], idx = []; for (const p of parts) { const n = pos.length / 3; pos.push(...p.attributes.position.array); idx.push(...Array.from(p.index.array, i => i + n)); }
+  const G = new THREE.BufferGeometry(); G.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); G.setIndex(idx.map((_, i) => idx[(Math.floor(i / 3) * 7 % (idx.length / 3)) * 3 + i % 3]));   // (its triangles in no order)
+  const body = new THREE.Group(), in1 = new THREE.Group(), o = new THREE.Mesh(G, m); o.scale.setScalar(0.5); o.position.y = 0.2; in1.add(o); body.add(in1); ctx.body = body; vm.runInContext('for (const _ of fcamLotsPieces(body));', ctx);
+  assert.equal(o.parent, body); assert.equal(o.geometry.attributes.position.count, idx.length); assert.equal(o.geometry.userData.lotAt.length, 4); const copy = body.clone(true); ctx.body = copy; scene.add(copy); vm.runInContext('fcamLotsPieced(body)', ctx);
+  const L = R.look({ x: 0, y: 1, z: 2 }, 1000).filter(c => c.lot.R.root === copy); assert.equal(L.length, 2); assert.ok(L.every(c => Math.abs(c.box[3] - c.box[0] - 0.5) < 1e-3 && Math.abs(c.box[1] - 0.25) < 1e-3), 'in the room\'s own measure');
+});

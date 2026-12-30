@@ -34,3 +34,10 @@ describe('LA\'s one light among the lamps out of doors', () => {
     const d = make(); d.dark = 0; d.run(300); assert.ok(d.laWorld.roomLight.intensity < 0.01);
   });
 });
+describe('What LA\'s glass mirrors at night (BUG-754)', () => {
+  it('leaves out the street lamps of the night photo in LA, not at home and not by day', () => {
+    const ctx = vm.createContext({ laTrip: { inLA: false } }); vm.runInContext(part(read('realism.js'), 'function envNightTop', '// Re-render the lighting'), ctx); const top = n => vm.runInContext(`envNightTop({ night: ${n} })`, ctx);
+    assert.equal(top(1), 1e4); ctx.laTrip.inLA = true; assert.equal(top(1), 1); assert.equal(top(0), 1e4);
+  });
+  it('has no fireflies in LA', () => { assert.match(read('ambience.js'), /season === 'Summer' && !inLA \? 'fireflies' : null/); });
+});

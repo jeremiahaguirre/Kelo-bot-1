@@ -308,6 +308,7 @@ Audit (get_session usage, 2026-12-15): almost all cost is cache reads, the whole
 ## 5. Current status
 
 - 2026-12-28 UPDATE 4: Jeremiah approved the look of the rock drill and the quarry shift and of the new blast dust ("Yes" to both; not going live).
+- 2026-12-30 12:20 UTC fix/la-late-pictures 33f046919 (BUG-741, js/picturestandins.js) fully tested on main by the coordinator, waits for Jeremiah's yes to go live; the same cure is on fix/la-surfaces2 for later.
 - 2026-12-30 12:00 UTC trial/update4c TESTED SHA 63e221a (e2d81eb + driving-last3 fc8be8846: 568 of 568 affected files, builds, smoke, six saves, 11 of 11 clear). In the next round: 55ea33f6 and daily-life ae4013e.
 - 2026-12-30 11:55 UTC fix/driving-last3 55ea33f6 READY 2 (4410 of 4410 affected tests, builds, smoke, six saves; LA: 34 of 34 places reached on foot, all of 50-odd tight spots but one, (386,136.7) behind the station), with join #16 in place of fc8be8846. Find a way #4 STARTED on fix/driving-last4: BUG-742, 743 (block update 4), 745.
 - 2026-12-30 11:45 UTC fix/hands-mind8 b35a25831 READY 1 (230 of 230 affected files, builds, smoke, six saves), last in line for join #16. Its sheet was NOT shown: BUG-744 (saw, welding gun, lemons). Hands #11 STARTED on fix/hands-mind9. Join order now: driving-last3 fc8be8846 (running), daily-life ae4013e, camera-out4 77a437d2f, la-studio d027969f, hands-mind8 b35a25831.

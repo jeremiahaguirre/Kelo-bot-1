@@ -1,17 +1,17 @@
 # fix/daily-life (Daily life #1, #2, #3): his whole day
 ## START HERE (Daily life #5, 2026-12-30, branch fix/daily-life2 from trial cfc8b6c)
-Game code b9583eb. NOT READY yet: the farm day on it is being played, the gates have not run.
+Game code b9583eb: READY given 2026-12-30. Gates on 4ee8a8c (base cfc8b6c): 545 test files, 1 red (tests/airplane-exit.test.js expected a helicopter for 40 u, 8 s on foot; the test now flies 400 u, passes, only that file run again); build:site, build:web, smoke good; live's six saves: nothing lost, 0 page errors, 11 of 11 machines clear.
 **Cured (BUG-749), causes read in the rows and the code:** order board only picked when an order can go (js/orders.js vorderToDo); penthouse waits for the next morning (js/lapenthouse.js penthouseTripFrom); e-scooter only when quicker or once in 3 h, cable under 50 % (js/vehicles.js rideWorthIt, js/escooter.js SCOOTER_PLUG_UNDER); a balloon or boat trip rests however it ends; three seats, cafe once in 3 h, back to the same seat when called up (js/readydeeds.js easySeat); one bed a night (js/needs.js sleptTonight), a nap by day no longer cancels it; 15 min at most at NetNode on end; home from a full LA day 19:30 to 21:00; "running", "dug" count as done (js/outcomes.js); forklift: down off and up onto the seat at the CNC bed (js/forklift.js, played both ways: bed.x.js); LA: what comes to nothing is not picked again and again (js/lalife.js laCameToNothing; he stood 10 h at the food stalls without money, day P7).
-| whole days, unanswered | Q7 (b9583eb) | L7 live dd79b23dd | O23 farm (f261718) | L23 live |
+| whole days, unanswered | Q7 (b9583eb) | L7 live dd79b23dd | Q23 farm (b9583eb) | L23 live |
 |---|---|---|---|---|
-| standing free, min | 43 | 70 | 25 | 17 |
-| pastime within 3 h / NetNode | 6 (sofa) / 5 | 103 / 101 | 5 (sofa) / 6 | 11 / 15 |
-| scooter plugged / stale cards | 3 / 3, 9 s | 15 / 310, 3266 s | 1 / 1, 4 s | 16 / 58, 506 s |
+| standing free, min | 43 | 70 | 27 | 17 |
+| pastime within 3 h / NetNode | 6 (sofa) / 5 | 103 / 101 | 3 (sofa) / 6 | 11 / 15 |
+| scooter plugged / stale cards | 3 / 3, 9 s | 15 / 310, 3266 s | 2 / 2, 7 s | 16 / 58, 506 s |
 | money at the end (from 0 / 200000) | $453 | $0 | $199817 | $199266 |
 O7 and P7 are the two seed 7 days before Q7 (95 min free; stuck in LA): not to be measured by.
 **LA (point 6):** Q7 left 8:46, home about 19:10 (worn out). Trial join with fix/la-days2 fd8b875: js/lalife.js clean, GEMINI.md conflicts; 157 of 157 in six test files on it, not played.
-**Open, not cured:** he digs with the toy "Sand bucket and spade" from LA, 3 times from 21:14 to 22:31 (Q7); the sofa again after 23 and 7 min when all else rests; on foot up 0.46 u in one frame at (79.3,-34.9) and (81.8,-35.2) to the east fields (O23, second 20794), for Find a way, its session is gone; NetNode sitting of 1191 s (looks up 7 things).
-**Do next:** 1) farm day Q23 on b9583eb. 2) gates: affected tests with base cfc8b6c, both builds, smoke, live's six saves. 3) READY. 4) the week 7, 23, 42 and frame times. day.sh runs a day (OUT=<scratch>).
+**Open, not cured:** he digs with the toy "Sand bucket and spade" from LA, 3 times from 21:14 to 22:31 (Q7); the sofa again after 23 and 7 min when all else rests; on foot up 0.46 u in one frame at (79.3,-34.9) and (81.8,-35.2) to the east fields (O23 and Q23, second 20794, and 29766), for Find a way, its session is gone; NetNode sitting of 1191 s (looks up 7 things); 451 s at the jackhammer from one spot (Join #17's rows).
+**Do next:** the week 7, 23, 42, then frame times in town and on the farm. day.sh runs a day (OUT=<scratch>).
 
 ## Daily life #4 (2026-12-30; done or overtaken where START HERE says so)
 Game code 8b62612. In it: trial/update4c d1f1576, fix/driving-last2 035d09ef, fix/la-days 4548f5ad. No READY given yet.

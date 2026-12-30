@@ -361,7 +361,7 @@ function* laBuildPier(W) {
       // open sides, two benches facing the sea, two coin binoculars, its sign
       plank({ x: obs.x0, z: obs.z0 }, { x: obs.x1, z: obs.z1 });
       railRun(obs.x0, obs.z0, obs.x1, obs.z0); railRun(obs.x0, obs.z0, obs.x0, obs.z1); railRun(obs.x1, obs.z0, obs.x1, obs.z1);
-      [obs.x0 + 3, obs.x0 + 7].forEach(x => { laBox(g, 2.6, 0.08, 0.7, deck, x, Y + 0.72, obs.z0 + 1.6); laBox(g, 2.6, 0.7, 0.12, deck, x, Y + 1.05, obs.z0 + 1.95); });
+      [obs.x0 + 3, obs.x0 + 7].forEach(x => { laBox(g, 2.6, 0.08, 0.7, deck, x, Y + 0.72, obs.z0 + 1.6); laBox(g, 2.6, 0.7, 0.12, deck, x, Y + 1.05, obs.z0 + 1.95); [-1, 1].forEach(e => laBox(g, 0.08, 0.72, 0.6, M.steel, x + e * 1.2, Y + 0.36, obs.z0 + 1.6)); });   // (their legs: they hung in the air)
       [obs.x0 + 1.2, obs.x1 - 2.2].forEach(x => { laCyl(g, 0.08, 0.1, 1.7, M.steel, x, Y + 0.85, obs.z0 + 0.8, 8); laBox(g, 0.6, 0.3, 0.45, new THREE.MeshStandardMaterial({ color: 0x1d4ed8, roughness: 0.4, metalness: 0.5 }), x, Y + 1.75, obs.z0 + 0.8); });
       const obsSg = laPolSignNight(W, 'OBSERVATION DECK', 4.4, 0.6, { bg: '#1e3a5f', fg: '#fde68a', on: 0.6, day: 0.1 }); laSignBack(obsSg); obsSg.position.set((obs.x0 + obs.x1) / 2, Y + 3.75, obs.z1 - 0.1); obsSg.rotation.y = Math.PI; g.add(obsSg);
       // (2.16 m clear under it, hung from a beam between its two posts: it hung 1.4 m over the deck, held by nothing, and people walked through it)
@@ -423,6 +423,7 @@ function* laBuildPier(W) {
         laBox(gd, 2.6, 1.3, 0.1, col, 0, -hang + 0.71, -0.95);
         [-1, 1].forEach(sd => laBox(gd, 0.1, 1.3, 2.0, col, sd * 1.25, -hang + 0.71, 0));
         laBox(gd, 2.8, 0.14, 2.2, col, 0, -0.4, 0);
+        [-1.24, 1.24].forEach(x => [-0.95, 0.95].forEach(z => laBox(gd, 0.09, hang - 1.83, 0.09, col, x, (0.89 - hang) / 2, z)));   // (four posts from the tub to its roof: the roof hung over it on nothing)
         laBox(gd, 2.2, 0.1, 0.6, M.white, 0, -hang + 0.12 + 0.55, -0.65);
         laMergeStatic(gd);
         g.add(gd);
@@ -989,6 +990,17 @@ function laHorseSkin(from) {
       m.customProgramCacheKey = () => 'laHorse';
       return m;
     }
+// The old carousel in the pavilion at the pier's end (js/lapier.js): its horses are these, the plain far ones, standing still. spots: Matrix4 each
+function laCarouselOld(W, g, spots) {
+      if (typeof laLoadVehicleGlb !== 'function') return;
+      laLoadVehicleGlb('carousel-horse-far.glb').then(root => {
+        const o = root && root.getObjectByName('Far'); if (!o || !o.isMesh || !laIsLive(g)) return;
+        const n = spots.length, geo = o.geometry.clone().scale(1.6, 1.6, 1.6), c = new THREE.Color(), tint = LA_HORSE_COLOURS.map(q => q.map(h => c.setHex(h).convertSRGBToLinear().toArray()));
+        ['laCoat', 'laHair', 'laCloth'].forEach((k, j) => geo.setAttribute(k, new THREE.InstancedBufferAttribute(new Float32Array(spots.flatMap((q, i) => tint[(i * 2) % tint.length][j])), 3)));
+        const m = new THREE.InstancedMesh(geo, laHorseSkin(o.material), n); m.name = 'old carousel horses'; spots.forEach((q, i) => m.setMatrixAt(i, q)); m.computeBoundingSphere(); m.computeBoundingBox();
+        m.receiveShadow = true; m.castShadow = false; Object.assign(m.userData, { laKeep: true, realModel: true }); g.add(m); if (typeof laOnLayers === 'function') laOnLayers(m);
+      });
+    }
 function laCarouselCarved(cr, drawn) {
       if (typeof laLoadVehicleGlb !== 'function') return;
       Promise.all(['carousel-horse.glb', 'carousel-horse-far.glb'].map(laLoadVehicleGlb)).then(([root, rootFar]) => {
@@ -1270,7 +1282,7 @@ function laBeachTables(W, list) {
 // renderer's. lamps: up to three { g, a, b }, each a tube from a to b in the frame of g, where the lamp is drawn. (Counters and cooks stood black before a wall
 // that shone by itself)
 const LA_HATCH = { on: 2.2, truck: 0.9, near: 1.5, far: 5.5, color: [1.0, 0.80, 0.55] };
-function laHatchLight(W, mat, lamps, on = LA_HATCH.on) {
+function laHatchLight(W, mat, lamps, on = LA_HATCH.on, day = 0) {   // (day: how much of it by day, in a deep room behind a hatch)
       const n = lamps.length, V = () => Array.from({ length: n }, () => new THREE.Vector3()), U = { laHatchA: { value: V() }, laHatchB: { value: V() }, laHatchO: { value: new THREE.Vector3() }, laHatchOn: { value: 0 } }; let placed = false;
       const place = () => { lamps.forEach((l, i) => { l.g.updateWorldMatrix(true, false); U.laHatchA.value[i].fromArray(l.a).applyMatrix4(l.g.matrixWorld); U.laHatchB.value[i].fromArray(l.b).applyMatrix4(l.g.matrixWorld); }); const o = U.laHatchO.value.copy(U.laHatchA.value[0]); [...U.laHatchA.value, ...U.laHatchB.value].forEach(v => v.sub(o)); placed = true; };
       const was = mat.onBeforeCompile, key = mat.customProgramCacheKey ? mat.customProgramCacheKey.bind(mat) : () => '', of = key();
@@ -1283,7 +1295,7 @@ function laHatchLight(W, mat, lamps, on = LA_HATCH.on) {
 		reflectedLight.directDiffuse += laHatchOn * hL * vec3( ${LA_HATCH.color.map(c => c.toFixed(2)).join(', ')} ) * BRDF_Lambert( diffuseColor.rgb ); }`);
       };
       mat.customProgramCacheKey = () => `laHatch${n}|${of}`;
-      (W.nightMats = W.nightMats || []).push({ mat: { set night(v) { if (v > 0 && !placed) place(); U.laHatchOn.value = v; } }, on: on * Math.PI, day: 0, prop: 'night' });
+      (W.nightMats = W.nightMats || []).push({ mat: { set night(v) { if (v > 0 && !placed) place(); U.laHatchOn.value = v; } }, on: on * Math.PI, day: day * Math.PI, prop: 'night' });
       return mat;
     }
 
@@ -1393,7 +1405,7 @@ async function laSnack(W) {
       const t0 = Date.now();   // js/jobtimes.js la.stall.meal
       await laWalkLocal([{ x: st.x, z: st.z }]);
       laFace(Math.PI);
-      state.speechBubble = `One ${st.food}, please.`;
+      state.speechBubble = laOneFood(st.food);
       await laWait(1200);
       if (!walletSpend(st.price, `${st.food} (pier food stall)`, 'la-food')) {
         state.speechBubble = 'Not enough in my wallet. Maybe later.';

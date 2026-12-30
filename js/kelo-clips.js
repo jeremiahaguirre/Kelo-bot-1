@@ -49,7 +49,7 @@ function keloClipSquat(d, extra) {
       return Object.assign({ lLegX: -a, rLegX: -a, lKneeX: 2 * a, rKneeX: 2 * a, lift: -d }, extra || {});
     }
 const KP = (() => {
-  const gK = keloSitKnee(-2.0, 0.2);
+  const gH = 0.13, gK = keloSitKnee(-2.0, gH);   // (his hips over the ground he sits on: at 0.2 his seat hung 5 cm over it, at home and in LA)
   const chairH = KELO_ADULT ? -1.7 : -1.45, chairK = KELO_ADULT ? 1.45 : 1.35;
   return {
     // seated on a chair or a seat (the code puts his root on it)
@@ -58,7 +58,7 @@ const KP = (() => {
     // are 0.9 cm above the floor, and 1-8 cm while he swings his feet; the classic Kelo's feet hang, 4 cm up)
     chair: { lLegX: chairH, rLegX: chairH, lKneeX: chairK, rKneeX: chairK, lift: 0 },
     // on the ground, knees up (hips 0.2 above it)
-    ground: { lLegX: -2.0, rLegX: -2.0, lLegZ: -0.1, rLegZ: 0.1, lKneeX: gK, rKneeX: gK, lift: 0.2 - KELO_LEG_Y },
+    ground: { lLegX: -2.0, rLegX: -2.0, lLegZ: -0.1, rLegZ: 0.1, lKneeX: gK, rKneeX: gK, lift: gH - KELO_LEG_Y },
     // down on his left knee, right foot planted in front (hips 0.5 above the ground)
     kneelOver: { lLegX: 0.12, lKneeX: 1.45, lFootX: 1.2, rLegX: -1.551, rLegY: -0.148, rLegZ: 1.701, rKneeX: 1.62, lift: 0.5 - KELO_LEG_Y, bodyX: 1.0, headX: 0.05, lArmX: -1.2, rArmX: -1.2, lArmZ: -0.1, rArmZ: 0.1, lElbowX: -0.5, rElbowX: -0.5 },
     kneel: { lLegX: 0.12, lKneeX: 1.62, lFootX: 1.2, rLegX: -1.72, rKneeX: 1.62, rLegZ: 0.08, lift: 0.5 - KELO_LEG_Y },
@@ -115,21 +115,21 @@ const KELO_CLIP_DEFS = {
     [0, {}],
     [0.3, keloClipSquat(0.18, { bodyX: 0.35, headX: 0.25, lArmX: -0.45, rArmX: -0.45 }), 's'],
     [0.8, keloClipSquat(0.5, { bodyX: 0.2, headX: 0.1, lArmX: 0.6, rArmX: 0.6, lArmZ: -0.3, rArmZ: 0.3, lElbowX: -0.1, rElbowX: -0.1 }), 's'],
-    [1.15, kpm(KP.ground, { bodyX: -0.28, headX: -0.15, lArmX: 0.6, rArmX: 0.6, lArmZ: -0.25, rArmZ: 0.25, lElbowX: 0.05, rElbowX: 0.05, lGrip: 0.1, rGrip: 0.1 }), 'o'],
-    [1.5, kpm(KP.ground, { bodyX: -0.18, headX: -0.08, lArmX: 0.55, rArmX: 0.55, lArmZ: -0.25, rArmZ: 0.25, lElbowX: 0.08, rElbowX: 0.08, lGrip: 0.1, rGrip: 0.1 }), 'b']] },
+    [1.15, kpm(KP.ground, { bodyX: -0.28, headX: -0.15, lArmX: 0.7, rArmX: 0.7, lArmZ: -0.25, rArmZ: 0.25, lElbowX: 0.05, rElbowX: 0.05, lGrip: 0.1, rGrip: 0.1 }), 'o'],
+    [1.5, kpm(KP.ground, { bodyX: -0.18, headX: -0.08, lArmX: 0.66, rArmX: 0.66, lArmZ: -0.25, rArmZ: 0.25, lElbowX: 0.08, rElbowX: 0.08, lGrip: 0.1, rGrip: 0.1 }), 'b']] },
   standUpGround: { k: [
-    [0, kpm(KP.ground, { bodyX: -0.18, lArmX: 0.55, rArmX: 0.55, lArmZ: -0.25, rArmZ: 0.25, lElbowX: 0.08, rElbowX: 0.08, lGrip: 0.1, rGrip: 0.1 })],
+    [0, kpm(KP.ground, { bodyX: -0.18, lArmX: 0.66, rArmX: 0.66, lArmZ: -0.25, rArmZ: 0.25, lElbowX: 0.08, rElbowX: 0.08, lGrip: 0.1, rGrip: 0.1 })],
     [0.4, kpm(KP.ground, { lKneeX: KP.ground.lKneeX + 0.35, rKneeX: KP.ground.rKneeX + 0.35, bodyX: 0.5, headX: 0.2, lArmX: 0.7, rArmX: 0.7, lArmZ: -0.3, rArmZ: 0.3 }), 's'],
     [0.85, keloClipSquat(0.45, { bodyX: 0.55, headX: 0.1, lArmX: -0.3, rArmX: -0.3 }), 's'],
     [1.25, { bodyX: -0.04, headX: -0.05 }, 'o'], [1.5, {}, 's']] },
   shoreIdle: { k: [
-    [0, kpm(KP.ground, { bodyX: -0.18, headX: -0.08, lArmX: 0.55, rArmX: 0.55, lArmZ: -0.25, rArmZ: 0.25, lElbowX: 0.08, rElbowX: 0.08, lGrip: 0.1, rGrip: 0.1 })],
+    [0, kpm(KP.ground, { bodyX: -0.18, headX: -0.08, lArmX: 0.66, rArmX: 0.66, lArmZ: -0.25, rArmZ: 0.25, lElbowX: 0.08, rElbowX: 0.08, lGrip: 0.1, rGrip: 0.1 })],
     [0.5, { lKneeX: KP.ground.lKneeX + 0.25, headZ: 0.15 }, 's'], [0.9, { headZ: 0.18 }, 's'],
     [1.3, { rKneeX: KP.ground.rKneeX + 0.25, headZ: -0.12 }, 's'], [1.7, {}, 's'],
     [2.6, { headX: -0.22, headY: 0.3, bodyX: -0.22 }, 's'], [3.6, { headX: -0.2, headY: 0.32 }, 's'],
     [4.6, {}, 's']], base: 'first' },
   shoreLook: { k: [   // hugs his knees and looks out over the water
-    [0, kpm(KP.ground, { bodyX: -0.18, headX: -0.08, lArmX: 0.55, rArmX: 0.55, lArmZ: -0.25, rArmZ: 0.25, lElbowX: 0.08, rElbowX: 0.08, lGrip: 0.1, rGrip: 0.1 })],
+    [0, kpm(KP.ground, { bodyX: -0.18, headX: -0.08, lArmX: 0.66, rArmX: 0.66, lArmZ: -0.25, rArmZ: 0.25, lElbowX: 0.08, rElbowX: 0.08, lGrip: 0.1, rGrip: 0.1 })],
     [0.7, { bodyX: 0.2, lArmX: -0.8, rArmX: -0.8, lArmZ: 0.15, rArmZ: -0.15, lElbowX: -1.2, rElbowX: -1.2, lGrip: 0.6, rGrip: 0.6, headX: -0.1 }, 's'],
     [2.4, { bodyX: 0.24, lArmX: -0.8, rArmX: -0.8, lArmZ: 0.15, rArmZ: -0.15, lElbowX: -1.2, rElbowX: -1.2, lGrip: 0.6, rGrip: 0.6, headX: -0.15, headY: -0.25, headZ: 0.12 }, 's'],
     [3.1, { bodyX: 0.24, lArmX: -0.8, rArmX: -0.8, lArmZ: 0.15, rArmZ: -0.15, lElbowX: -1.2, rElbowX: -1.2, lGrip: 0.6, rGrip: 0.6, headY: 0.1 }, 's'],

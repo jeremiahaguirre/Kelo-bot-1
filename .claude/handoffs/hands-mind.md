@@ -1,3 +1,20 @@
+# Hands and mind #7 (2026-12-30), on fix/hands-mind6 (from #6's 0fce8aa). READ FIRST; #6's to #1's handoffs follow below
+
+## 1. The check proves itself now, and what it found
+scripts/held-page.js `__held.prove()`: before every run of play-check.cjs and all-jobs.cjs --hands 1 a known thing is put into his hands (carried, held by a tool's grip, taken out of the world, shrunk, put away by the clock, at his palm). Not named: the run stops with an error. `--blind` (play-check) tries that: it stops. New list IN HIS HAND (held.json "pops"): whatever is put into or taken out of the world within 20 cm of a palm, and which code did it.
+Seed 7 (new game) and seed 23 (farm-day.do.js), both 7:00 to 10:00, day 200, --diary --answer 1. BEFORE the cures, worst first:
+| seed | what | how long / how | cause | cure |
+|---|---|---|---|---|
+| 23 | a second 3D printer from the post | in his arms 781 s with no step for it: thinking, NetNode, both balloon flights, fetch with the dog. BUG-699 WAS NOT CURED for this case | the rule knew only the printer that goes to the bench (this one has a printer on the bench already) | js/jobtools.js handsLeft / handsLeftGo: free with anything no step waits for: onto its shelf, or down by hand, before he begins anything of his own |
+| 23 | foam pipe insulation; box of 6 solar path lights | 62 s, 61 s, "Thinking about ..." something else | a thought began right after the post | js/readydeeds.js readyHandsFree: set down first |
+| 7 | copper pipes; HP agent cartridge; box of nitrile gloves | 61 s each, the same | the same | the same |
+| 7, 23 | saw, hammer, sanding block of plain boxes at the work bench | sprang into his fist with every card, beside the real saw | js/workbench.js ensureWorkBenchTool | none while his hands are at the work |
+| 23 | chunk of mica, loaf of bread (7: survey kit) | there from one frame to the next as he puts them away | js/storehouse.js putAwayItems made a new one in his hands | out of the pack on his back over his shoulder (js/kelo-handoff.js keloHandoffOutFrame): seen with the mica |
+Vanished out of his hands: 0 in both.
+AFTER the first three cures: seed 7 to 9:00 and seed 23 to 8:30: 0 held over 20 s without a step, 0 vanished, 0 page errors; the second printer came again on seed 23 and was set down in the same minute. NOT played again yet: 9:00 (8:30) to 10:00, and with the pack.
+
+---
+
 # Hands and mind #6 (2026-12-30), on fix/hands-mind6 (from fix/hands-mind5 13a64e91c). READ FIRST; #5's to #1's handoffs follow below
 
 STOPPED at the context limit in the middle of point 1 (LA). NOT READY: old save and frame times were not run. fix/hands-mind5 was not merged in again (077e5cf there is its handoff only: this file will conflict, keep both).

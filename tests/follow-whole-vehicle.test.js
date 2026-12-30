@@ -1,0 +1,36 @@
+// Follow shows the WHOLE vehicle from behind (js/followrig.js, BUG-729): the box round it, its trailer, tool and load decides how far off and how high the lens stands
+const { it } = require('node:test'), assert = require('node:assert/strict'), fs = require('fs'), path = require('path'), vm = require('vm'), THREE = require('../node_modules/three');
+const read = f => fs.readFileSync(path.join(__dirname, '../js', f), 'utf8'), src = read('followrig.js');
+const world = () => {
+  const scene = new THREE.Group(), box = (l, h, w, x = 0, y = h / 2) => { const m = new THREE.Mesh(new THREE.BoxGeometry(l, h, w), new THREE.MeshBasicMaterial()); m.position.set(x, y, 0); return m; };
+  const ctx = vm.createContext({ THREE, scene, console, Math, performance: { now: () => ctx.t }, Date: { now: () => ctx.t }, t: 1e6, keloGroup: { position: new THREE.Vector3() }, keloHead: { getWorldPosition: v => v.set(0, 2.4, 0) }, state: { riding: 'v', vehicles: [{ id: 'v', kind: 'car' }], tripState: {} }, vehicleMeshes: {}, fcamFades: new Map(),
+    camera: { fov: 50, aspect: 1.6 }, exploreCam: { goal: { dist: 14, pitch: 0.3, yaw: 0, target: new THREE.Vector3() } }, fcamView: { fov: 0 }, fcamState: { lastUserOrbitAt: 0 }, FCAM_ORBIT_MS: 3000, FCAM_ZOOM: [0.6, 2.4], fcamSits: () => false, fcamDamp: (k, dt) => 1 - Math.exp(-k * dt), fcamWrapAngle: a => Math.atan2(Math.sin(a), Math.cos(a)) });
+  vm.runInContext(src + '\nObject.assign(globalThis, { fcamRig, fcamRigPlace, fcamRigStep, fcamRigGoal, fcamRigOwns, FCAM_RIG });', ctx);
+  const car = new THREE.Group(); car.add(box(5, 2, 2)); scene.add(car); ctx.vehicleMeshes.v = car; scene.updateMatrixWorld(true);
+  const go = (s, each = () => {}) => { for (let i = 0; i < s * 30; i++) { ctx.t += 1000 / 30; each(i / 30); scene.updateMatrixWorld(true); if (ctx.fcamRigStep(1 / 30)) ctx.fcamRigGoal(ctx.exploreCam.goal, 1 / 30); } return ctx.exploreCam.goal; };
+  // the eight corners of a thing seen from where the goal puts the lens: the furthest, 1 = the picture's edge
+  const seen = o => { const g = ctx.exploreCam.goal, c = new THREE.PerspectiveCamera(ctx.camera.fov, ctx.camera.aspect, 0.1, 500), b = new THREE.Box3().setFromObject(o); c.position.set(Math.sin(g.yaw) * Math.cos(g.pitch), Math.sin(g.pitch), Math.cos(g.yaw) * Math.cos(g.pitch)).multiplyScalar(g.dist).add(g.target); c.lookAt(g.target); c.updateMatrixWorld(); let most = 0; for (const x of [b.min.x, b.max.x]) for (const y of [b.min.y, b.max.y]) for (const z of [b.min.z, b.max.z]) { const p = new THREE.Vector3(x, y, z).project(c); most = Math.max(most, Math.abs(p.x), Math.abs(p.y)); } return most; };
+  return { ctx, scene, car, box, go, seen };
+};
+it('any vehicle is whole in the picture, from behind, whatever its size and the picture\'s shape', () => {
+  for (const aspect of [0.46, 1.6, 2.2]) for (const [l, h, w] of [[2, 2.4, 1], [5, 2, 2], [22, 5, 4], [14, 4, 18], [9, 14, 9]]) {
+    const { ctx, scene, box, go, seen, car } = world(); ctx.camera.aspect = aspect; car.clear(); car.add(box(l, h, w)); scene.updateMatrixWorld(true); const g = go(6);
+    const s = seen(car); assert.ok(s <= 0.9, `${[l, h, w]} at ${aspect}: ${s.toFixed(2)}`); if (g.dist < ctx.FCAM_RIG.most - 1 && h !== 2.4) assert.ok(s > 0.45, `${[l, h, w]} at ${aspect} far too small: ${s.toFixed(2)}`);
+    assert.ok(Math.abs(ctx.fcamWrapAngle(g.yaw + Math.PI / 2)) < 0.02, 'behind it: its nose is +x'); assert.ok(g.pitch >= 0.25 && g.pitch <= 0.55);
+  }
+});
+it('the trailer on its hitch and what stands on it belong to it; one parked beside it does not', () => {
+  const { ctx, scene, box, go, seen } = world(), M = ctx.vehicleMeshes, put = (id, m, x, y, z) => { const g = new THREE.Group(); g.add(m); g.position.set(x, y, z); scene.add(g); M[id] = g; return g; };
+  const trailer = put('t', box(8, 1, 3), -8, 0, 0), dozer = put('d', box(5, 4, 3), -8, 1, 0), other = put('o', box(5, 3, 2), 0, 0, 5); ctx.state.tripState.hitch = { tow: 'v', trailer: 't' }; scene.updateMatrixWorld(true);
+  go(8); for (const o of [trailer, dozer]) { assert.ok(ctx.fcamRigOwns(o.children[0])); assert.ok(seen(o) <= 0.9); } assert.ok(!ctx.fcamRigOwns(other.children[0]));
+});
+it('a boom that swings and a bucket that goes up and down do not pump the view', () => {
+  const { box, car, go } = world(), arm = box(1, 1, 1, 8, 1); car.add(arm); const D = []; go(14, t => { arm.position.y = 3 + 3 * Math.sin(t); arm.position.z = 6 * Math.sin(t * 0.8); });
+  const g = go(0); go(20, t => { arm.position.y = 3 + 3 * Math.sin(t); arm.position.z = 6 * Math.sin(t * 0.8); D.push(g.dist); }); assert.ok(Math.max(...D) / Math.min(...D) < 1.06, `${Math.min(...D).toFixed(1)} to ${Math.max(...D).toFixed(1)}`);
+});
+it('small steering does not swing the view, a bend is followed softly, and the player\'s turn comes back', () => {
+  const { ctx, car, go } = world(), g = go(6), y0 = g.yaw, Y = []; go(6, t => { car.rotation.y = 0.06 * Math.sin(t * 6); Y.push(g.yaw - y0); }); assert.ok(Math.max(...Y.map(Math.abs)) < 0.02, 'follows the wheel to and fro');
+  let most = 0, was = g.yaw; go(6, t => { car.rotation.y = Math.min(Math.PI / 2, t); most = Math.max(most, Math.abs(g.yaw - was) * 30); was = g.yaw; }); assert.ok(most <= 1.41); assert.ok(Math.abs(ctx.fcamWrapAngle(g.yaw - y0 - Math.PI / 2)) < 0.02, 'behind it after the bend');
+  g.yaw += 1; g.dist *= 1.5; ctx.fcamState.lastUserOrbitAt = ctx.t; const held = go(3).yaw; assert.ok(Math.abs(ctx.fcamWrapAngle(held - y0 - Math.PI / 2 - 1)) < 0.02, 'left where he turned it'); go(6); assert.ok(Math.abs(ctx.fcamWrapAngle(g.yaw - y0 - Math.PI / 2)) < 0.03, 'then back behind'); assert.ok(ctx.fcamRig.zoom > 1.2, 'his zoom stays');
+});
+it('there is one rule and no list of vehicles in it', () => { assert.ok(!/preset|kind ===? '(?!forklift)/i.test(src.replace(/\/\/.*$/gm, ''))); });

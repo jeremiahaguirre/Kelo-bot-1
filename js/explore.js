@@ -338,7 +338,8 @@ function exploreCameraUpdate() {
           exploreKeloSpot(goal.target);
           // (a trip has him now, the freight lift with the forklift: the place for getting in is given up. It stayed in force and nobody asked it again: the lens hung on floor 3 while he rode down)
           if (typeof fcamCab !== 'undefined' && fcamCab.on && fcamIsYielded()) fcamCabEnd();
-          if (typeof fcamCabStep === 'function' && !fcamIsYielded() && fcamCabStep(dt)) fcamCabGoal(goal);
+          if (typeof fcamCabStep === 'function' && !fcamIsYielded() && fcamCabStep(dt)) { fcamCabGoal(goal); if (typeof fcamRigLetGo === 'function') fcamRigLetGo(); }
+          else if (typeof fcamRigStep === 'function' && fcamRigStep(dt)) { fcamRigGoal(goal, dt); fcamState.ridingId = null; fcamView.base = goal.dist; fcamView.basePitch = goal.pitch; fcamView.yaw = goal.yaw; fcamView.wrote = null; }
           else if (typeof fcamRide === 'function' ? fcamRide() : state.riding) { if (typeof fcamChaseUpdate === 'function') fcamChaseUpdate(dt); fcamView.base = goal.dist; fcamView.basePitch = goal.pitch; fcamView.wrote = null; }
           else { fcamChaseUpdate(dt); fcamWalkGoal(dt); }
         }
@@ -355,7 +356,7 @@ function exploreCameraUpdate() {
           else {
             const fv = exploreCam.fv || (exploreCam.fv = new THREE.Vector3());
             // (on foot most of his own speed is passed on, so the view does not fall 2 units back when he runs, nor 7 at 20 units a second)
-            const w = state.riding ? 5.5 : 7, pass = state.riding ? 0.6 : 0.7;
+            const w = state.riding ? 5.5 : 7, rig = typeof fcamRig !== 'undefined' && fcamRig.root, pass = rig ? 0.95 : state.riding ? 0.6 : 0.7;
             // The goal moved from where it was last frame to where it is now: the substeps follow it
             // along that line, so the camera lands in the same place at any frame rate
             const g0 = exploreCam.goalWas || (exploreCam.goalWas = goal.target.clone());
@@ -363,7 +364,7 @@ function exploreCameraUpdate() {
             const gi = exploreScratchGoal, acc = exploreScratchAcc;
             // (his speed over the ground, smoothed; a step of the goal, put down somewhere or a floor passed, is not speed)
             const sp = exploreCam.goalSpeed || (exploreCam.goalSpeed = { x: 0, z: 0 }), vx = dt > 0 ? (goal.target.x - g0.x) / dt : 0, vz = dt > 0 ? (goal.target.z - g0.z) / dt : 0;
-            const step = Math.hypot(vx, vz) > (state.riding ? 60 : 16), ks = 1 - Math.exp(-8 * dt);
+            const step = Math.hypot(vx, vz) > (state.riding || rig ? 60 : 16), ks = 1 - Math.exp(-8 * dt);
             sp.x += ((step ? 0 : vx) - sp.x) * ks; sp.z += ((step ? 0 : vz) - sp.z) * ks;
             exploreScratchVel.set(sp.x, 0, sp.z);
             for (let left = dt; left > 1e-4;) {

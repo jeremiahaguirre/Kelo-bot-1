@@ -42,3 +42,8 @@ test('an easel: its two front legs towards him, a palm on each; a bench open at 
   assert.ok(bench.worst < 6 && bench.y > 0.68, JSON.stringify(bench));
 });
 function kelo2(ctx) { runInCtx(ctx, `carriedObject = null; if (keloHand.up) keloHand.up = null; keloHand.keep = null; for (let i = 0; i < 60; i++) frame();`); return ctx; }
+test('walking, his palms go out with a low thing that is held further off his knees', () => {
+  const r = JSON.parse(runInCtx(kelo(), `(() => { const g = new THREE.Group(), m = new THREE.Mesh(new THREE.BoxGeometry(0.8, 1.3, 0.4), new THREE.MeshBasicMaterial()); m.position.y = 0.65; g.add(m); g.userData.ownSize = true; carriedObject = g; keloGroup.add(g); let worst = 0, zs = [9, -9]; const v = new THREE.Vector3();
+    for (let i = 0; i < 600; i++) { frame(i > 200); if (i > 350) { zs = [Math.min(zs[0], g.position.z), Math.max(zs[1], g.position.z)]; keloGroup.updateMatrixWorld(true); for (const h of [keloLeftHand, keloRightHand]) worst = Math.max(worst, new THREE.Box3().setFromObject(m).distanceToPoint(keloGroup.localToWorld(keloPalmLocal(h, v)))); } } return JSON.stringify({ cm: worst / 1.6 * 100, zs, stride: g.userData.stride }); })()`));
+  assert.ok(r.stride > 0.9 && r.cm < 4, JSON.stringify(r)); assert.ok(r.zs[1] - r.zs[0] < 0.06, 'it does not run off before them: ' + JSON.stringify(r));
+});

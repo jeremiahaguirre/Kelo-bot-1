@@ -714,6 +714,8 @@ function keloCarryCentre(obj) {
       return u.carryCentre;
     }
 
+// How far his palms are out with what he carries as he walks (js/kelo-handoff.js keloHandoffKeep): it hangs between them, and is not to run off before them
+const keloHeldShift = () => (typeof keloHand !== 'undefined' && keloHand.keep && keloHand.keep.on ? keloHand.keep.shift || 0 : 0);
 function keloHoldInHands(mode) {
       const obj = carriedObject;
       // A long tool at its real length: both hands on its handle, its head on the work (js/longtools.js)
@@ -819,7 +821,7 @@ function keloHoldInHands(mode) {
         // (its own middle between his palms, wherever the model's origin is, and its back clear of his chest)
         const c = keloCarryCentre(obj), turn = obj.userData.carryTurn || 0, band = keloCarryBand(obj), cx = band.x, cz = band.z;
         obj.rotation.y = turn;
-        obj.position.set(_keloHandL.x - cx, _keloHandL.y - keloCarryGripY(h, obj) - (c.y - h / 2), Math.max(_keloHandL.z, KELO_CHEST + size.z / 2) - cz);
+        obj.position.set(_keloHandL.x - cx, _keloHandL.y - keloCarryGripY(h, obj) - (c.y - h / 2), Math.max(_keloHandL.z - keloHeldShift(), KELO_CHEST + size.z / 2) - cz);
         // (what hangs down before his thighs is held a little further off as he walks, eased: his knees went 5 cm into a printer, a cello, a bundle of logs)
         const low = state.isWalking && obj.position.y + c.y - h / 2 < KELO_STRIDE_Y ? 1 : 0; u.stride = u.stride === undefined ? low : dampTo(u.stride, low, 5, keloAnim.dt || 0); obj.position.z += 0.1 * u.stride;
       }

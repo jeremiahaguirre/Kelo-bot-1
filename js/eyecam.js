@@ -203,6 +203,7 @@ function eyeCamWorkFocus(dt) {
         else eyeWork.p.lerp(_eyeWant, 1 - Math.exp(-5 * dt));
         return eyeWork.p;
       }
+      if (typeof laHeliRide !== 'undefined' && laHeliRide.on) { eyeWork.p = null; return null; }   // (in LA's helicopter: the point stayed behind it, and he looked back at his own chair)
       const pose = state.microPose;
       const working = !state.isWalking && !state.riding && !state.isSleeping && (
         eyeCamHandsBusy() || state.currentLocKey === 'weld' || pose === 'digging' || pose === 'crouch_inspect' || pose === 'procedural_custom'

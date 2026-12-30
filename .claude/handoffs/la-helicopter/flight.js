@@ -15,4 +15,6 @@ const rode = async (id, s = 260) => { const ok = await until(() => laLifeNow.at 
 const own = () => true; await ensureLaLoaded(); laPenthouseOwned = own; await laKitsReady(); N('NOTE kits', laPhReady(), Boolean(LA_HELI_KIT.parts)); await enter(false);
 const H = laWorld.heli, q = laHeliLocal(H, [LA_HELI.way[0][0], 0, -5.4]); laLifeNow.at = 'penthouse'; Object.assign(indoorTrip.pos, { x: q.x + LA_ORIGIN.x, y: q.y, z: q.z }); await wait(1500);
 setInterval(() => { if (laTrip.heli) N('H', H.at.x.toFixed(0), H.at.y.toFixed(1), H.at.z.toFixed(0), 'rpm', H.rpm.toFixed(2), 'door', H.door.toFixed(2), 'gear', H.gear.toFixed(2)); }, 5000);
+// (window.CAB: [camera, aim] in the machine's metres, a lens in the cabin with him)
+if (window.CAB) laHeliCamFrame = () => { const H = laWorld.heli; camera.position.copy(laHeliWorld(H, ...window.CAB[0])); controls.target.copy(laHeliWorld(H, ...window.CAB[1])); controls.minDistance = 0; if (camera.fov !== 62) { camera.fov = 62; camera.near = 0.05; camera.updateProjectionMatrix(); } return true; };
 try { const r = await laHeliFlight(laWorld, window.TOUR || 'downtown'); N('NOTE flown', r, state.moodTitle, JSON.stringify(laState().heliSeen)); } catch (e) { N('ERR', e && e.stack); } window.__over = true; return 'done';

@@ -41,6 +41,8 @@ function laHeliRelief(n, k, f) {
         x.putImageData(d, 0, 0);
       });
     }
+// Leather's grain: an uneven little skin, never a grid
+function laHeliGrain(u, v) { const n = 24, h = (i, j) => { const q = Math.sin(((i % n + n) % n) * 127.1 + ((j % n + n) % n) * 311.7) * 43758.5; return q - Math.floor(q); }, x = u * n, y = v * n, i = Math.floor(x), j = Math.floor(y), e = t => t * t * (3 - 2 * t), a = e(x - i), b = e(y - j); return (h(i, j) * (1 - a) + h(i + 1, j) * a) * (1 - b) + (h(i, j + 1) * (1 - a) + h(i + 1, j + 1) * a) * b; }
 // Black marble with gold veins (1.2 m to the picture), a night sky for the cabin's ceiling (3.4 x 1.2 m), twill for the carbon (4 cm)
 function laHeliMarble() {
       return laHeliCanvas(1024, 1024, (x, S) => {
@@ -80,9 +82,9 @@ function laHeliMat(name, W) {
       // (the cabin has its own lamps: what they light shines a little of itself, more by night. No light of its own in the scene, so nothing is slower)
       const lit = (m, c) => { m.emissive.set(c).multiply(new THREE.Color(0xffe6c4)); m.emissiveIntensity = 0.24; if (W) (W.nightMats = W.nightMats || []).push({ mat: m, on: 0.3, day: 0.24, prop: 'emissiveIntensity' }); return m; };
       // (fine smooth leather: only a faint grain in its relief)
-      const hide = (c, rough) => { const m = std({ color: c, roughness: rough }, 0.06); m.normalMap = laHeliMat.grain || (laHeliMat.grain = laHeliRelief(128, 1.6, (u, v) => Math.sin(u * 62.8 + 3 * Math.sin(v * 37.7)) * Math.sin(v * 75.4 + 3 * Math.sin(u * 31.4)) * 0.5 + 0.5)); m.normalScale.set(0.35, 0.35); return m; };
+      const hide = (c, rough) => { const m = std({ color: c, roughness: rough }, 0.06); m.normalMap = laHeliMat.grain || (laHeliMat.grain = laHeliRelief(128, 1.2, laHeliGrain)); m.normalScale.set(0.22, 0.22); return m; };
       const make = {
-        lacquer: () => { const m = new THREE.MeshPhysicalMaterial({ color: 0x2c4579, metalness: 0.4, roughness: 0.36, clearcoat: 1, clearcoatRoughness: 0.14 }); m.map = laHeliCanvas(64, 64, x => { for (let j = 0; j < 8; j++) for (let i = 0; i < 8; i++) { x.fillStyle = (i + j) % 4 < 2 ? '#ffffff' : '#dfe3ea'; x.fillRect(i * 8, j * 8, 8, 8); } }); m.userData = { finish: 'heli', keepLook: true, lookWeather: 'none (kept clean)', heliTile: 0.03 }; return m; },
+        lacquer: () => { const m = new THREE.MeshPhysicalMaterial({ color: 0x2c4579, metalness: 0.35, roughness: 0.46, clearcoat: 0.7, clearcoatRoughness: 0.26 }); m.map = laHeliCanvas(64, 64, x => { for (let j = 0; j < 8; j++) for (let i = 0; i < 8; i++) { x.fillStyle = (i + j) % 4 < 2 ? '#ffffff' : '#dfe3ea'; x.fillRect(i * 8, j * 8, 8, 8); } }); m.userData = { finish: 'heli', keepLook: true, lookWeather: 'none (kept clean)', heliTile: 0.03 }; return m; },
         carbon: () => std({ color: 0x141922, metalness: 0.25, roughness: 0.38 }), gold: () => metal(0xd0a255, 0.3), bronze: () => metal(0xa97b41, 0.4), steel: () => metal(0xa6adb5, 0.35, 0.9), rim: () => metal(0x7c838c, 0.38, 0.85),
         smoked: () => std({ color: 0x0b0f14, metalness: 0.1, roughness: 0.04, transparent: true, opacity: 0.6, depthWrite: false, envMapIntensity: 1.3 }),
         farglass: () => std({ color: 0x0b0f14, metalness: 0.3, roughness: 0.08 }),
@@ -90,7 +92,7 @@ function laHeliMat(name, W) {
         dark: () => std({ color: 0x0c0e12, roughness: 0.85 }), blade: () => std({ color: 0x343a43, roughness: 0.5, metalness: 0.15 }), tyre: () => std({ color: 0x18191b, roughness: 0.92 }), panel: () => std({ color: 0x20242b, roughness: 0.75 }),
         leather: () => lit(hide(0xefe5d3, 0.5), 0xe8dcc6), navyleather: () => lit(hide(0x33497f, 0.45), 0x33497f), case: () => dress('leather', 0x5a3a24, 0.5),
         quilt: () => { const m = lit(std({ color: 0xe9dfcd, roughness: 0.55 }, 0.11), 0xe8dcc6); m.normalMap = laHeliRelief(128, 9, (u, v) => { const a = Math.abs(((u + v) % 1 + 1) % 1 - 0.5) * 2, b = Math.abs(((u - v) % 1 + 1) % 1 - 0.5) * 2, q = Math.min(1 - a, 1 - b); return 1 - Math.pow(1 - Math.min(1, q * 1.6), 3); }); return m; },
-        walnut: () => lit(dress('darkwood', 0x7a4f30, 0.4), 0x7a4f30), marble: () => std({ color: 0xffffff, map: laHeliMarble(), roughness: 0.12 }, 1.2), carpet: () => lit(dress('carpet', 0x2c4078), 0x2c4078), lining: () => lit(hide(0xf3eadb, 0.62), 0xf3e6d0), soffit: () => lit(hide(0x344a82, 0.8), 0x344a82), ceramic: () => std({ color: 0xf1f0ec, roughness: 0.15 }),
+        walnut: () => lit(dress('darkwood', 0x7a4f30, 0.4), 0x7a4f30), marble: () => std({ color: 0xffffff, map: laHeliMarble(), roughness: 0.12 }, 1.2), carpet: () => lit(dress('carpet', 0x2c4078), 0x2c4078), lining: () => lit(std({ color: 0xf3eadb, roughness: 0.66 }), 0xf3e6d0), soffit: () => lit(std({ color: 0x344a82, roughness: 0.85 }), 0x344a82), ceramic: () => std({ color: 0xf1f0ec, roughness: 0.15 }),
         starline: () => std({ color: 0xc79a4a, metalness: 0.5, roughness: 0.5 }), strap: () => std({ color: 0xd7a02c, roughness: 0.85 }),
         starlight: () => { const t = laHeliStars(), m = std({ color: 0x1c2c5e, emissive: 0xffffff, emissiveIntensity: 1.1, emissiveMap: t, roughness: 0.9 }, 0, { stars: true }); t.repeat.set(1 / 3.4, 1 / 1.2); if (W) (W.nightMats = W.nightMats || []).push({ mat: m, on: 1.8, day: 1.1, prop: 'emissiveIntensity' }); return m; },
         display: () => { const t = laHeliScreens(); t.repeat.set(1 / 0.7, 1 / 0.2); return std({ color: 0x0a0f16, emissive: 0xffffff, emissiveMap: t, emissiveIntensity: 0.9, roughness: 0.2 }); },

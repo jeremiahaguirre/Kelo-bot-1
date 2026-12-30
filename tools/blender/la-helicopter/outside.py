@@ -10,7 +10,7 @@ from lines import *
 FAR = bool(os.environ.get('FAR'))
 body = begin()
 EVERY = [0, .06, .14, .25, .4, .6, .8, 1, 1.25, 1.5, 1.75, 2, 2.25, 2.5, 2.75, 3, 3.3, 3.6, 4, 4.4, 4.8, 5.2, 5.6, 6, 6.4, 6.8, 7.2, 7.6, 8, 8.4, 8.8, 9.3, 9.8, 10.4, 11, 11.8, 12.6, 13.6]
-skin = Skin(LINES, EVERY[::2] if FAR else EVERY, 1 if FAR else 3)
+skin = Skin(LINES, EVERY[::2]+EVERY[-1:] if FAR else EVERY, 1 if FAR else 3)
 # --- windows (the drawing's outlines): glass 15 mm in, thick gold frames round it ---
 WIND = [(.93, 1.66), (1.20, 1.665), (1.86, 1.86), (2.46, 2.60), (2.80, 2.86), (2.78, 3.1), (.93, 3.1)]
 GOLD = dict(m='gold', up=.012, g='gold')
@@ -68,7 +68,7 @@ if not FAR:
     A, B = edge(grow(DOOR, .010), 0, .02, .115); strip('body', A, B, 'gold', -1, inward=True)      # (the frame he steps through)
     with on(door):
         for x in (-.45, .45): cyl((x-.10, .0, .03), (x+.10, .0, .03), .022, 'gold'); box(x-.05, x+.05, -.10, .0, -.10, .02, 'carbon', .01)
-        rail([(.30, -1.62, -.40), (.30, -1.62, -.34), (-.10, -1.62, -.34), (-.10, -1.62, -.40)], .014, 'gold')      # (the handle inside)
+        rail([(.30, -1.62, -.55), (.30, -1.62, -.47), (-.10, -1.62, -.47), (-.10, -1.62, -.55)], .014, 'gold')      # (the handle inside)
     for x in (.25, 1.15): box(x-.05, x+.05, 2.86, 2.955, -.70, -.56, 'carbon', .01)
 GL = 'farglass' if FAR else 'smoked'
 for k in (skin, left):
@@ -245,6 +245,7 @@ for n, s in (('left', -1), ('right', 1)):
 
 if FAR: PIVOT.clear(); done('far')
 else:
+    for x in (-.40, .40): box(MAST-5.18+x-.024, MAST-5.18+x+.024, .476, .63, -1.13, -1.03, 'steel', .004)      # (the guides its rails run in)
     # the two lower treads: a tray under the fixed step that slides out, and a tread on two arms that swings down from it (rest: both in)
     with on(empty('step', (MAST-5.18, .48, -1.10))):
         box(-.44, .44, -.028, -.004, -.17, .10, 'carbon', .006); box(-.42, .42, -.005, 0, -.15, .06, 'dark', .001); box(-.44, .44, -.030, .002, -.182, -.168, 'gold', .003)

@@ -4,7 +4,7 @@
 // out, leans back and has a drink from the marble table. He stays belted until the rotor stands. Nobody sits in the cockpit.
 
 const LA_HELI_TIMES = { straps: 2600, door: 3400, start: 11000, stop: 12000, belt: 1300 };
-const laHeliRide = { on: false, look: 0, back: 0, sip: null, glass: 0, hands: null, from: null, q: new THREE.Quaternion(), at: {}, tour: null };
+const laHeliRide = { on: false, look: 0, back: 0, sip: null, glass: 0, hands: null, tour: null, turned: false };
 const _lhV = new THREE.Vector3(), _lhW = new THREE.Vector3(), _lhQ = new THREE.Quaternion(), _lhE = new THREE.Euler(0, 0, 0, 'YZX'), _lhM = new THREE.Vector3(), _lhL = new THREE.Vector3(), _lhR = new THREE.Vector3();
 
 // A place of the machine (its own metres) in the world, as it stands now
@@ -19,10 +19,12 @@ function laHeliSeat(H) {
 // He leans with the machine, about his seat, and back with his chair (js/animations.js, before his hands and feet are put where they belong)
 function laHeliBody() {
       const R = laHeliRide, H = laWorld && laWorld.heli;
-      if (!R.on || !H) return;
+      if (!R.on || !H) { if (R.turned) { R.turned = false; keloGroup.rotation.order = 'XYZ'; } return; }
+      R.turned = true;
       const S = LA_HELI.seat, p = laHeliWorld(H, S.x, LA_HELI.floor + S.y, S.z, _lhM);
-      _lhQ.setFromEuler(_lhE.set(H.at.roll, H.at.yaw, H.at.pitch, 'YZX')); R.q.setFromAxisAngle(_lhV.set(0, 1, 0), Math.PI / 2); _lhQ.multiply(R.q);
-      keloGroup.quaternion.copy(_lhQ); keloGroup.position.copy(p).add(_lhV.set(0, -(KELO_LEG_Y - KELO_THIGH_R), 0).applyQuaternion(_lhQ));
+      // (heading first, then nose and side: his heading stays a number the views can read)
+      keloGroup.rotation.set(-H.at.pitch, laHeliFacing(H), H.at.roll, 'YXZ'); _lhQ.copy(keloGroup.quaternion);
+      keloGroup.position.copy(p).add(_lhV.set(0, -(KELO_LEG_Y - KELO_THIGH_R), 0).applyQuaternion(_lhQ));
       if (R.back) keloBody.rotation.x -= R.back;
       if (R.look) keloHead.rotation.y += R.look;
       keloGroup.updateMatrixWorld(true);

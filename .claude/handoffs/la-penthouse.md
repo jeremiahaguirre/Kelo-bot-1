@@ -2,6 +2,26 @@
 
 Brief: `git show origin/main:.claude/plans/la-penthouse.md` (its last part: the height). Sizes: `.claude/plans/la-penthouse-sizes.md`. Drawing: `docs/design/la/la-penthouse-A401.jpg` on design/map-plan.
 
+## State after LA penthouse #3 (2026-12-30), points 1 to 3 of Jeremiah's words built, his sheet NOT made yet
+Pictures so far: `la-penthouse/pool-fire.jpg` (steps, tiles, ladder by day; pit, steps, hearth at 21:00).
+- **New file js/lapenthouselook.js** (in LA_FILES and scripts/build-lib.mjs): everything worked out in P-frame metres on the graphics card. `laPhMosaic` (2.5 cm glass mosaic, grout, dark band at the waterline and step edges, bent by the waves, sun's ripples, lamps' light after dark), `laPhWater`, `laPhFlames` (LA_PH_FIRES: pit, bowl, hearth; looked through in 20 steps), `laPhWarm` (the fires' light on travertine, cushions, oak, rug, linen, viola, lava). No real lamp added. `laPhUniforms(W, floorY)` must know the floor's height: without it pool and fires counted from the street and showed nothing.
+- **Pool (shell.py):** steps over the whole north end (0.9 m landing, four treads of 0.32, risers 0.25/0.27), one bent steel rail from the deck down along them, steel ladder at z 14.55, steps and rail in the spa. His way: `LA_PH_OUT.steps`.
+- **Fire (shell.py, salon.py):** solid flames and logs are gone; trays with lava stones (`lava` in plib.py) and a gas pipe.
+- **Textures:** own pictures travertine and sedum (tools/blender/penthouse/textures.py, python3 only); new FLOORS `herringbone` (shader KELO_FLOOR_HERRING), `travertine`, `sedum`; concrete is `castforms`; cushions have a piped seam (`pad` in plib.py).
+- **Run:** affected tests against 211eb69c: 74 files picked, one test failed (step sounds of the new floors), cured, that file and three others then 38 of 38; the whole affected set was not run again after that. Played at 11:00: in by the steps, lengths, out by the steps, lounger, fire; 0 page errors, 1 jump counted (not looked into; the scene sets him at the lobby door by itself).
+
+### NEXT, in this order
+1. **Look at first:** the hearth's warm light on marble, oak and rug (added after the last picture, NOT seen); sofas and rug in the salon by day; flames at 17:00; the whole at Low.
+2. **Hand on the rail** down and up the steps: NOT built, his hands do not touch it. Rail: x -5.6, z 4.42 to 5.9, 0.9 over the steps' edges; he walks at x -5.95. The ladder is not used by him, nor the spa.
+3. **Not touched yet from point 3:** plaster, bronze, zinc, book spines, leather, the marble's veins (thin black lines at night, look made up from 1 m), concrete's tie holes. The pit's table shows black sides at night (no light reaches them).
+4. **Point 4, not begun:** the sun spot in Tower A's glass (seen again at 13:00, view `towerA`), its panes and rooms; the ceiling lamp on the roof's windbreak at night.
+5. **Point 5, the sheet;** then 6 (upper floor, stair, uses, room list BUG-728) and 7 (frame times, saves, ways, buying, both builds, smoke). NO frame time has been measured: the flames' and the mosaic's shaders are new cost, measure them close up first.
+6. salon.glb grew from 3.1 to 4.0 MB and shell.glb from 0.9 to 1.7 MB (seams, stones): fewer stones or flat undersides if loading suffers.
+
+### Tools, changed
+- `bash .claude/handoffs/la-penthouse/up.sh _site <port>` (about 50 s; two at once is fine), `views.py` has new names: steps, ladder, spa, tiles, fire1, fire2, oak, stone, sedum, towerA, hearth1. `grid.py out.jpg 640 a.jpg b.jpg ...` puts them on one picture.
+- Affected tests: `npm run test:affected -- 211eb69c` (this clone finds no merge base with main); 50 s.
+
 ## State after LA penthouse #2 (2026-12-30)
 - **Height, done:** the old roof edge was measured at 64.988 u. One whole storey (6.0625 u) went from Tower B's body (`LA_TOWER_B` in js/ladowntown.js); the new roof edge lies at 64.988 u. Test: tests/la-penthouse-model.test.js.
 - **Which way:** decided by Jeremiah on which-way.jpg: "West" (told by the coordinator): exactly as drawn, pool west, fire pit south. `LA_PH_AT`, `laPhXZ` in js/lapenthouserooms.js; the turned way's code is out. The lift stands where it always stood; the lobby door too.
@@ -10,7 +30,7 @@ Brief: `git show origin/main:.claude/plans/la-penthouse.md` (its last part: the 
 - **Great room:** chimney with book-matched marble, piano, both seating groups, dining for 14, bookcases on both levels, spiral stair, kitchen with island, wine room. The old bedroom and bathroom still stand behind it on level 1 and are used; the old study is gone.
 - **What he does there** (`laPhOutside`, `LA_PH_OUT`): swims in the pool if he can swim, a lounger by day, the fire from five on, nothing in the rain. New clip `lounge` (js/kelo-clips.js); `indoorTrip.pool` = the water's height (js/pastimes.js, js/animations.js).
 
-## NEXT, first: Jeremiah on which-way.jpg: "the pool needs to have tiles and ladders or stairs, the fire should look real. Improve textures"
+## (done or moved up, see above) Jeremiah on which-way.jpg: "the pool needs to have tiles and ladders or stairs, the fire should look real. Improve textures"
 1. **Pool:** glass mosaic of about 2.5 cm with grout, a darker band at the waterline, uneven tones; moving water that bends them, light ripples on the floor by day. Today: 0.3 m ceramic tiles, steps at the north end with one handrail, four round lamps in the deck's wall. Missing: broad tiled steps well seen from the deck, a steel ladder at the deep end, steps in the spa; he goes in and out by them with a hand on the rail.
 2. **Fire:** the flames are solid shapes that do not move (shell.py `flame`, salon.py hearth). Take the game's real fire (beach fire, forge): low gas flames in a row over dark lava stones, moving, blue at the foot, flickering warm light on the seats; the bowl and the salon's hearth too. Same at every level, no slower frame.
 3. **Textures,** from 1 m and from 20 m, day, evening, night, High and Low: travertine and plaster are now one smooth cast surface (`evenplaster`, js/surfaces.js) in different colours, without pores or joints; concrete without board and tie marks; the oak is plank, the sheet says fumed oak in HERRINGBONE and it looks flat orange from afar; sedum is a flat green under the plants; cushions have no seams; glass has no edge.

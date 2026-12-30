@@ -2236,7 +2236,15 @@ async function driveVehicleRun(v, target, label, opts = {}) {
         await articFollowPts(whole); state.targetPos = { ...state.botPos }; currentPathKey = '';
         whole = !heldUp() && opts && Number.isFinite(opts.rotY) ? await articWholeWay(v, artA, opts.via || target, opts.rotY, false, artOn) : null; if (whole && whole.gate) whole = null;
       }
-      if (whole && !(opts && Number.isFinite(opts.rotY))) { await articFollowPts(whole); state.targetPos = { ...state.botPos }; currentPathKey = ''; }
+      // (as near as the whole rig can stand to a place that is taken, js/lowloader.js articWholeWay: there, no more shunting at it)
+      const besideIt = way => {
+        const e = way && way.beside && !heldUp() && state.riding === v.id ? way[way.length - 1] : null;
+        if (!e || Math.hypot(state.botPos.x - e.x, state.botPos.z - e.z) > 3) return false;
+        drvNote('near-enough', { d: +Math.hypot(state.botPos.x - target.x, state.botPos.z - target.z).toFixed(2), by: 'the rig' });
+        drvState.nearEnough = { id: v.id, at: Date.now() }; state.targetPos = { ...state.botPos }; return true;
+      };
+      let stands = false;
+      if (whole && !(opts && Number.isFinite(opts.rotY))) { await articFollowPts(whole); state.targetPos = { ...state.botPos }; currentPathKey = ''; stands = !(opts && opts.via) && besideIt(whole); }
       if (!whole && !heldUp() && type.articulated && typeof articLeadIn === 'function' && typeof findPath === 'function') {
         const g = (opts && opts.via) || target;
         // (or a nearer one with no forward route straight into its pose. Live: loaded in front of the garage hall facing
@@ -2352,7 +2360,7 @@ async function driveVehicleRun(v, target, label, opts = {}) {
         if (posed) manSetPoseGoal(null);
       } };
       if (rigged === null && !own && type.mode === 'land' && typeof farmYardLeg === 'function') await farmYardLeg(v, target, posed ? opts.rotY : null);
-      if (rigged === null && !heldUp()) await lastWay();
+      if (rigged === null && !heldUp() && !stands) await lastWay();
       // Held on the way: back out, further each time, and the whole of the way planned from there, tractor and trailer
       const onAgain = async out => {   // (false: no way on from here)
         drvState.articHeld = null; drvState.articSolo = v.id; state.targetPos = { ...state.botPos }; currentPathKey = '';
@@ -2365,7 +2373,7 @@ async function driveVehicleRun(v, target, label, opts = {}) {
         if (!on) { drvState.articHeld = 'no way'; return false; }
         runIn = false;
         if (intoPoseToo) { await intoPose(on.length ? on : null); posed = !runIn; if (!runIn && !heldUp()) { manSetPoseGoal({ x: target.x, z: target.z, rotY: opts.rotY }); await lastWay(); } }
-        else { await articFollowPts(on); if (!heldUp()) await lastWay(); }
+        else { await articFollowPts(on); if (!heldUp() && ((opts && opts.via) || !besideIt(on))) await lastWay(); }
         return true;
       };
       // (the road itself is shut: no way as things stand, and there was one, or is with nothing parked there. Further back is no nearer to it, he waits for it here,

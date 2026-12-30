@@ -62,7 +62,8 @@ function laStudioRoomIn(W, R) {
 function laStudioRoomTick(W, R, c, h) {
       const g = R.shop.g.position, x = g.x + LA_ORIGIN.x, z = g.z + LA_ORIGIN.z, off = Math.hypot(c.x - x, c.z - z), roof = R.roof || (R.roof = (W.roofs || []).find(r => r.group === R.shop.g)), shut = !roof || roof.roof.visible;
       if (!R.room) { if (Math.min(off, h ? Math.hypot(h.x - x, h.z - z) : Infinity) < LA_ROOM.ask) { if (!laStudioGlbCache.get(R.file)) laLoadStudioGlb(R.file); else if (shut) laStudioRoomIn(W, R); } return; }
-      const on = !shut || (R.door ? laHouseSeen(R, c) : off < LA_ROOM.seen); if (R.room.visible !== on) { R.room.visible = on; R.room.userData.solidKept = !on; }
+      if (R.door) { R.shut = shut; return; }   // (laHousesFrame)
+      const on = !shut || off < LA_ROOM.seen; if (R.room.visible !== on) { R.room.visible = on; R.room.userData.solidKept = !on; }
     }
 // The gate to the boulevard with the guard's room in its east pier, and the railing along the front, one bay of it drawn over and over (tools/blender/studio/set_lot.py gate, rail).
 // They take the plain ones' place as the backlot's fronts do: far off or out of the picture
@@ -100,9 +101,23 @@ function laStudioHouse(W, o) {
       W.studio = W.studio || {}; (W.studio.rooms = W.studio.rooms || []).push({ file, shop: sh, inner, door: o.door });
       return sh;
     }
-function laHouseSeen(R, c) {
-      const p = laShopToLocalInv(R.shop, { x: c.x - LA_ORIGIN.x, z: c.z - LA_ORIGIN.z });
-      return p.z > -0.6 || (p.z > -R.shop.D && Math.abs(p.x) < R.shop.Wd / 2);
+// Asked every frame (a turn of the lens is quicker than the lot's own half second): is the lens in the hall, or before its door with the door in the picture? The door
+// is taken 4 u larger all round, so that the hall is there before its door comes in
+function laHousesFrame(W) {
+      const T = W.houses || (W.houses = { cut: new THREE.Frustum(), m: new THREE.Matrix4(), list: null }), c = camera.position;
+      if (!T.list) T.list = W.studio.rooms.filter(R => R.door);
+      let asked = false;
+      for (const R of T.list) {
+        if (!R.room) continue;
+        const g = R.shop.g, cs = Math.cos(g.rotation.y), sn = Math.sin(g.rotation.y), dx = c.x - g.position.x - LA_ORIGIN.x, dz = c.z - g.position.z - LA_ORIGIN.z, x = dx * cs - dz * sn, z = dx * sn + dz * cs;
+        let on = R.shut === false || (z <= 0.5 && z > -R.shop.D && Math.abs(x) < R.shop.Wd / 2);
+        if (!on && z > 0) {
+          if (!asked) { asked = true; T.cut.setFromProjectionMatrix(T.m.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse)); }
+          if (!R.box) { const m = (R.door[0] + R.door[1]) / 2, p = laShopToLocal(R.shop, m, 0), r = (R.door[1] - R.door[0]) / 2 + 4; R.box = new THREE.Box3(new THREE.Vector3(p.x + LA_ORIGIN.x - r, -2, p.z + LA_ORIGIN.z - 4), new THREE.Vector3(p.x + LA_ORIGIN.x + r, R.door[2] + 4, p.z + LA_ORIGIN.z + 4)); }
+          on = T.cut.intersectsBox(R.box);
+        }
+        if (R.room.visible !== on) { R.room.visible = on; R.room.userData.solidKept = !on; }
+      }
     }
 // (for a check: both rooms and the three fronts, now)
 async function laStreetRooms(W) { if (W.studio.gate) { for (const f of LA_GATE.files) await laLoadStudioGlb(f); laGateIn(W, W.studio.gate); } for (const R of W.studio.rooms) { await laLoadStudioGlb(R.file); laStudioRoomIn(W, R); } for (const n in LA_STREET_SETS) { await laSetAsk(LA_STREET_SETS[n]); laStreetFront(W, n); } }

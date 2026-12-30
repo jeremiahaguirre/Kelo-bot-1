@@ -689,7 +689,7 @@ function* laBuildStudioNorth(W) {
       W.studio = W.studio || {};
       W.studio.offices = offices; W.studio.casters = casters; W.studio.costume = costume;
       W.studio.backlot = { bl, fronts: backlotFronts };
-      if (typeof laStreetTick === 'function') W.ticks.push(() => laStreetTick(W));
+      if (typeof laStreetTick === 'function') W.ticks.push(() => laStreetTick(W), () => laHousesFrame(W));
       W.done.studioNorth = true;
       // the gate: the studio is entered from Beachfront Boulevard; inside, one shared hub connects
       // Casting, Costume & Make-up, and the Backlot Street Sets without ever leaving the lot or crossing the fence

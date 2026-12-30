@@ -201,6 +201,7 @@ function makeStudioCtx(opts = {}) {
   loadScript(ctx, 'js/lawallet.js');
   if (opts.withCity) loadScript(ctx, 'js/lacity.js');
   loadScript(ctx, 'js/lastudio.js');
+  loadScript(ctx, 'js/lastudiolot.js');   // (its shells stand there, as in js/laloader.js)
   runInCtx(ctx, require('./la-seat.js'));
   if (opts.withClip) loadScript(ctx, 'js/laclip.js');
   return ctx;
@@ -863,7 +864,7 @@ describe('LA Museum Film Player (js/laclip.js): lazy load, single loop, skin upd
       const hs = [{ z: -146, a: -272.5, b: 416 }, { z: 41.2, a: -272.5, b: 257.9 }, { z: 190.9, a: -272.5, b: 257.9 }];
       const vs = [{ x: -156, a: -146, b: 310.8 }, { x: 95.7, a: -185.5, b: 310.8 }, { x: 257.9, a: -185.5, b: 310.8 }];
       const crossings = []; hs.forEach(h => vs.forEach(v => crossings.push({ x: v.x, z: h.z })));
-      const W = { group: new THREE.Group(), done: {}, streets: { hs, vs, crossings } };
+      const W = { group: new THREE.Group(), done: {}, ticks: [], streets: { hs, vs, crossings } };
       laNavBuild(W);
       { const s = laBuildStudioNorth(W); while (!s.next().done); }
       const pGate = laNavPath(W, W.places.studioGate.node, W.places.backlot.node);

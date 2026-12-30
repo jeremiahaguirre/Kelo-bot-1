@@ -290,6 +290,7 @@ function fcamMeets(B, k, ox, oy, oz, dx, dy, dz, t0, t1) {
 // The first hit on one mesh between near and far along d (a unit direction in the world), or Infinity
 function fcamMeshHit(c, o, d, near, far) {
   if (!fcamMeets(c.box, 0, o.x, o.y, o.z, d.x, d.y, d.z, near, far)) return Infinity;
+  if (c.lot) return fcamLotHit(c, o, d, near, far);
   if (c.many) {
     fcamRay.set(fcamRayO.set(o.x, o.y, o.z), fcamRayD.set(d.x, d.y, d.z));
     fcamRay.near = near; fcamRay.far = far; fcamRay.camera = camera; fcamHits.length = 0;
@@ -302,6 +303,7 @@ function fcamMeshHit(c, o, d, near, far) {
   // (into the mesh's own space, the direction not made a unit again: t stays the distance in the world)
   const ox = I[0] * o.x + I[4] * o.y + I[8] * o.z + I[12], oy = I[1] * o.x + I[5] * o.y + I[9] * o.z + I[13], oz = I[2] * o.x + I[6] * o.y + I[10] * o.z + I[14];
   const dx = I[0] * d.x + I[4] * d.y + I[8] * d.z, dy = I[1] * d.x + I[5] * d.y + I[9] * d.z, dz = I[2] * d.x + I[6] * d.y + I[10] * d.z;
+  const lots = c.o && c.o.userData && c.o.userData.lotAt && (c.o.userData.lotOut || fcamLotSkip.all) ? c.o.userData : null;   // (js/fadelots.js)
   let best = Infinity, end = far;
   for (let k = 0, g = 0; k < B.length; k += 6, g += FCAM_GROUP) {
     if (!fcamMeets(B, k, ox, oy, oz, dx, dy, dz, near, end)) continue;
@@ -314,7 +316,7 @@ function fcamMeshHit(c, o, d, near, far) {
       const rx = sy * ez - sz * ey, ry = sz * ex - sx * ez, rz = sx * ey - sy * ex, v = (dx * rx + dy * ry + dz * rz) / det;
       if (v < -1e-6 || u + v > 1.000001) continue;
       const h = (fx * rx + fy * ry + fz * rz) / det;
-      if (h >= near && h <= end) { best = h; end = h; }
+      if (h >= near && h <= end && !(lots && fcamLotGone(lots, t))) { best = h; end = h; }
     }
   }
   return best;
@@ -333,6 +335,7 @@ function fcamCast(o, d, near, far, any) {
 function fcamForget(...roots) {
   const gone = o => { for (; o; o = o.parent) if (roots.includes(o)) return true; return false; };
   if (gone(fcamCast.hit)) fcamCast.hit = null;
+  if (typeof fcamLotsForget === 'function') fcamLotsForget(gone);
   fcamOpened.forEach((t, o) => { if (gone(o)) fcamOpened.delete(o); });
   const rows = typeof window !== 'undefined' && window.KELO_ROWS;
   if (rows && rows.some(q => gone(q[0]))) {
@@ -347,6 +350,7 @@ fcamCast.open = (a, b) => {
   const x = b.x - a.x, y = b.y - a.y, z = b.z - a.z, L = Math.hypot(x, y, z);
   if (L < 1e-4 || fcamCast(a, { x: x / L, y: y / L, z: z / L }, 0, L + EXPLORE_ARM_KEEP) >= L + EXPLORE_ARM_KEEP) return;
   const o = fcamCast.hit;
+  if (o && o.userData.lotAt) { fcamLotOpen(a, { x: x / L, y: y / L, z: z / L }, L + EXPLORE_ARM_KEEP); return; }
   if (!o || !fcamFadeable(o)) return;
   if (!fcamFades.has(o)) fcamFadeKeep(o, performance.now());
   const f = fcamFades.get(o);
@@ -833,12 +837,18 @@ function fcamSightLine(P, w, stop) {
   if (L < stop + 0.1) return 0;
   D.x = x / L; D.y = y / L; D.z = z / L;
   for (const q of fcamNear) {
-    if (!q.solid || !(fcamMeshHit(q, P, D, 0, L - stop) < Infinity)) continue;
+    if (!q.solid) continue;
+    if (q.o.userData && q.o.userData.lotAt) { fcamLotSkip.all = true; const h = fcamMeshHit(q, P, D, 0, L - stop); fcamLotSkip.all = false; if (h < Infinity) return 1; continue; }   // (the walls in it; its furniture by itself, below)
+    if (!(fcamMeshHit(q, P, D, 0, L - stop) < Infinity)) continue;
     if (typeof fcamIsHis === 'function' && (fcamIsHis(q.o) || fcamWallNow(q.o))) { fcamSight.wall = true; return 1; }
     // (the back of the chair he sits on or stands at never fades for his hands, fcamLowBeside: taken for one that does, it hid them in the Sky Lounge as long as he sat)
     if (stop < 0.5 && !fcamFades.has(q.o) && typeof fcamLowBeside === 'function' && q.box && fcamLowBeside(q)) { fcamSight.wall = true; return 1; }
     if (fcamFades.has(q.o) || (!fcamWorksWith(q) && !fcamHisMachine(q.o) && fcamFadeable(q.o))) { c = Math.max(c, 0.1); continue; }
     return 1;
+  }
+  if (typeof fcamLotAt !== 'undefined') for (const q of fcamLotAt.list) if (fcamMeshHit(q, P, D, 0, L - stop) < Infinity) {
+    if (fcamIsHis(q.o) || (stop < 0.5 && fcamLowBeside(q))) { fcamSight.wall = true; return 1; }
+    if (fcamWorksWith(q)) return 1; c = Math.max(c, 0.1);
   }
   return c;
 }
@@ -1266,12 +1276,12 @@ function fcamBehindIt(V, y) {
 // nothing of him, so nothing asked for another side, and half the picture was the storehouse's wall)
 const FCAM_FILL = [-0.52, -0.27, 0.27, 0.52].flatMap(a => [-0.2, 0.16].map(b => [a, b])), FCAM_FILL_MOST = 4, FCAM_FILL_S = 0.25;
 function fcamFill(P, S, stop = 99) {
-  const x = S.x - P.x, y = S.y - P.y, z = S.z - P.z, h = Math.hypot(x, z) || 1, far = Math.hypot(h, y) * 0.75, a0 = Math.atan2(x, z), p0 = Math.atan2(y, h), D = fcamFillD; let n = 0;
+  const x = S.x - P.x, y = S.y - P.y, z = S.z - P.z, h = Math.hypot(x, z) || 1, far = Math.hypot(h, y) * 0.75, a0 = Math.atan2(x, z), p0 = Math.atan2(y, h), D = fcamFillD, K = typeof fcamLotSkip !== 'undefined' ? fcamLotSkip : {}; let n = 0; K.on = true;   // (what has faded fills nothing)
   for (const [a, b] of FCAM_FILL) {
     const p = p0 + b, c = Math.cos(p); D.x = Math.sin(a0 + a) * c; D.y = Math.sin(p); D.z = Math.cos(a0 + a) * c;
-    if ((fcamBoxes.length && fcamBoxCast(P, D, 0, far) < far) || fcamNear.some(q => q.solid && !fcamFades.has(q.o) && fcamMeshHit(q, P, D, 0, far) < Infinity)) { if (++n >= stop) return n; }
+    if ((fcamBoxes.length && fcamBoxCast(P, D, 0, far) < far) || fcamNear.some(q => q.solid && !fcamFades.has(q.o) && fcamMeshHit(q, P, D, 0, far) < Infinity)) { if (++n >= stop) break; }
   }
-  return n;
+  K.on = false; return n;
 }
 const fcamFillD = { x: 0, y: 0, z: 0 }, fcamFillP = { x: 0, y: 0, z: 0 };
 // (from its place that way round, r off)
@@ -1401,7 +1411,7 @@ function fcamHisLook(now) {
   if (!work && !sits) return;
   if (work && keloRightHand && keloLeftHand) { keloRightHand.getWorldPosition(_fcamHand[0]); keloLeftHand.getWorldPosition(_fcamHand[1]); }
   const a = keloGroup.rotation.y, was = H.tops.size;
-  for (const c of fcamNear) {
+  for (const c of typeof fcamLotAt !== 'undefined' && fcamLotAt.list.length ? fcamNear.concat(fcamLotAt.list) : fcamNear) {
     if (!c.solid || !c.o || fcamIsHis(c.o) || fcamGap(c.box, k.x, null, k.z) > FCAM_HIS_REACH) continue;
     if (work && !fcamNotHis(c.o) && !fcamPost(c.box) && fcamAtHim(c, k, a)) { const top = fcamVehicleOf(c.o) || fcamMachineOf(c.o); if (top || !fcamShell(c.box)) H.tops.add(top || c.o); }
     else if (sits && fcamUnderHim(c, k, a)) H.tops.add(fcamVehicleOf(c.o) || c.o);
@@ -1425,6 +1435,7 @@ function fcamLowBeside(c) { const k = keloGroup.position; return !c.parts && c.b
 function fcamWallNow(o) { return typeof fcamSight !== 'undefined' && !fcamSight.none && fcamAtWork() && Date.now() - fcamState.lastUserOrbitAt > FCAM_ORBIT_MS && Boolean(fcamVehicleOf(o)); }
 function fcamFadeable(o) {
   if (typeof fcamIsHis === 'function' && fcamIsHis(o)) return false;
+  if (o.isLot) return true; if (o.userData.lotAt || o.userData.lotWall) return false;   // (a joined mesh of LA: its lots fade, its walls do not, js/fadelots.js)
   if (typeof laSurfer !== 'undefined' && laSurfer.on && (o === laSurfLeash.mesh || o === laSurfLeash.strap || laSurferOwns(o))) return false;   // (his surfboard and its leash: they are his, js/lasurfer.js)
   if (o.userData.fcamRow) return true;
   if (fcamTowed(o)) return false;
@@ -1453,17 +1464,19 @@ function fcamFadeStart(o) {
   const own = o.material, many = Array.isArray(own), copy = many ? own.map(fcamFadeCopy) : fcamFadeCopy(own);
   const f = { own, copy, k: 0, hold: FCAM_FADE_HOLD_S, ready: true, full: [].concat(own).map(m => (m.transparent ? m.opacity : 1)), to: [].concat(own).map(fcamFadeTo) };
   fcamFades.set(o, f);
-  // (a see-through copy may need its own shader: built before it is shown, for the target the world is drawn into,
-  // as js/shaderwarm.js does, and once for each material: its first copy is kept, and the shader with it)
+  f.ready = false; fcamFadeWarm(o, own, () => { f.ready = true; });
+}
+// A see-through copy may need its own shader: built before it is shown, for the target the world is drawn into,
+// as js/shaderwarm.js does, and once for each material: its first copy is kept, and the shader with it. done: at once when it has one
+function fcamFadeWarm(o, own, done) {
   const fresh = [].concat(own).filter(m => !fcamFadeFirst.has(m));
-  if (!fresh.length || typeof renderer === 'undefined' || !renderer || typeof renderer.compileAsync !== 'function' || typeof scene === 'undefined') return;
+  if (!fresh.length || typeof renderer === 'undefined' || !renderer || typeof renderer.compileAsync !== 'function' || typeof scene === 'undefined') { done(); return; }
   const first = fresh.map(fcamFadeCopy);
   fresh.forEach((m, i) => fcamFadeFirst.set(m, first[i]));
-  f.ready = false;
   const mats = first.length > 1 ? first : first[0], probe = o.isInstancedMesh ? new THREE.InstancedMesh(o.geometry, mats, 1) : new THREE.Mesh(o.geometry, mats);
   if (o.isInstancedMesh && o.instanceColor) probe.setColorAt(0, new THREE.Color());
   probe.receiveShadow = o.receiveShadow;
-  const was = renderer.getRenderTarget(), target = typeof postComposer !== 'undefined' && postComposer ? postComposer.readBuffer : null, done = () => { f.ready = true; };
+  const was = renderer.getRenderTarget(), target = typeof postComposer !== 'undefined' && postComposer ? postComposer.readBuffer : null;
   try { if (target !== was) renderer.setRenderTarget(target); renderer.compileAsync(probe, camera, scene).then(done, done); } catch (e) { done(); }
   finally { if (renderer.getRenderTarget() !== was) renderer.setRenderTarget(was); }
 }
@@ -1507,9 +1520,12 @@ function fcamFadeAll(tops, only = null) {
 const FCAM_FLAT = 0.16;
 function fcamFadeOnIt(o) {
   const c = fcamMeshes.get(o); if (!c || c.many) return null;
-  const B = c.box, kin = [o], e = FCAM_FLAT;
+  const B = c.box, kin = [o], e = FCAM_FLAT, long = Math.max(B[3] - B[0], B[5] - B[2]), bears = typeof fcamStandsOn === 'function' && !fcamShell(B) && long < 6;
   for (const q of fcamNear) {
-    const b = q.box; if (q.o === o || q.many) continue;
+    const b = q.box; if (q.o === o) continue;
+    // (what stands on it, or in it between its shelves: the table had faded, and its cups hung in the air)
+    if (bears && fcamStandsOn(q, B, long - 0.3) && !fcamFades.has(q.o)) { kin.push(q.o); continue; }
+    if (q.many) continue;
     if (b[0] < B[0] - e || b[3] > B[3] + e || b[2] < B[2] - e || b[5] > B[5] + e || b[1] < B[1] - e || b[4] > B[4] + e) continue;
     let on = false;
     for (let a = 0; a < 3 && !on; a++) on = b[3 + a] - b[a] < e && (Math.abs(b[a] - B[3 + a]) < e || Math.abs(b[3 + a] - B[a]) < e);
@@ -1536,6 +1552,7 @@ function fcamFadeKinStep(kin) {
 const fcamKinReady = kin => kin.every(q => { const f = fcamFades.get(q); return f && f.ready; });
 // It stays faded, or begins to, with all that goes with it: 1 when that is a new one
 function fcamFadeKeep(o, now) {
+  if (typeof fcamLotOf !== 'undefined') { if (o.userData && o.userData.lotAt) return 0; const l = o.lot || fcamLotOf.get(o) || (fcamFades.has(o) ? null : fcamLotUnder(o)); if (l) return fcamLotKeep(l, now); }
   if (typeof fcamIsHis === 'function' && fcamIsHis(o)) return 0;
   // (one that faded as he walked stays so until the lens is round; and the lens cut off from him behind it sees through: at the pump it stood behind his truck, two seconds of black)
   if (typeof fcamWallNow === 'function' && !fcamFades.has(o) && !(fcamView.stuckT > 0) && !fcamView.round && fcamWallNow(o)) return 0;
@@ -1696,7 +1713,7 @@ function fcamFadeStep(T, dt) {
     if (W && gone < 0.5) { ax = (T.x - W.t.x) / gone * 0.3; az = (T.z - W.t.z) / gone * 0.3; const l = Math.hypot(ax, az); if (l > 0.05) { const k = Math.max(0, Math.min(l, fcamCast(T, { x: ax / l, y: 0, z: az / l }, 0, l + FCAM_AHEAD_KEEP) - FCAM_AHEAD_KEEP)) / l; ax *= k; az *= k; } }
     const lead = p => (W && gone < 0.5 ? { x: V.p.x + (V.p.x - W.p.x) / gone * 0.3 * p, y: V.p.y, z: V.p.z + (V.p.z - W.p.z) / gone * 0.3 * p, tx: T.x + ax * p, tz: T.z + az * p } : { x: V.p.x, y: V.p.y, z: V.p.z, tx: T.x, tz: T.z });
     let begun = 0, beside = false;
-    const close = fcamCloseSet, soon = lead(1), rows = state.riding || V.inside ? [] : fcamRowLook(T, now); close.clear(); fcamCarried(); fcamHeld.push(...rows);
+    const close = fcamCloseSet, soon = lead(1), rows = state.riding || V.inside ? [] : fcamRowLook(T, now), lots = typeof fcamLotLook === 'function' ? fcamLotLook(T, now) : []; close.clear(); fcamCarried(); fcamHeld.push(...rows, ...lots);
     fcamCloseBy(V.p, fcamPivot, close); fcamCloseBy(soon, { x: soon.tx, y: fcamPivot.y, z: soon.tz }, close);
     for (const P of [V.p, soon]) for (const c of rows) if (fcamRowIn(c, P)) close.add(c);
     for (const c of close) if (c.parts) { if (begun < 2) begun += fcamRowKeep(c, now); } else if (!fcamWorksWith(c) && !fcamBeside(c.o) && !fcamLowBeside(c) && (fcamFades.has(c.o) || (c.solid && begun < 2))) begun += fcamFadeKeep(c.o, now);
@@ -1709,7 +1726,7 @@ function fcamFadeStep(T, dt) {
       if (L < near + 0.2) continue;
       const d = { x: x / L, y: y / L, z: z / L };
       if (!hand) for (const c of rows) if (begun < 2 && fcamMeshHit(c, P, d, 0, L - near) < Infinity) begun += fcamRowKeep(c, now);
-      for (const c of fcamNear) {
+      for (const c of lots.length ? fcamNear.concat(lots) : fcamNear) {
         if (begun >= 2) break;   // (two new ones a look: building a see-through copy takes a moment)
         const f = fcamFades.get(c.o);
         if (!f && !c.solid) continue;
@@ -1746,10 +1763,11 @@ function fcamFadeStep(T, dt) {
       const own = Array.isArray(f.own) ? f.own[i] : f.own; if (own.roughness !== undefined) { m.roughness = own.roughness + (1 - own.roughness) * u; m.envMapIntensity = own.envMapIntensity * (1 - 0.8 * u); }
       });
   }
+  if (typeof fcamLotsOut !== 'undefined' && fcamLotsOut.size) fcamLotStep(T, dt, now);
   if (fcamRowOut.size) fcamRowBack();
 }
 // (the view is not over his shoulder now: everything comes back)
-function fcamFadeRest(dt) { if (fcamFades.size) { fcamFadeLook = Infinity; fcamFadeStep(null, dt); fcamFadeLook = 0; } }
+function fcamFadeRest(dt) { if (fcamFades.size || fcamLotsOut.size) { fcamFadeLook = Infinity; fcamFadeStep(null, dt); fcamFadeLook = 0; } }
 
 function fcamLeaveOverlayModes() {
   if (typeof eyeCam !== 'undefined' && eyeCam.on && typeof eyeCamLeave === 'function') eyeCamLeave();

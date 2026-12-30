@@ -179,23 +179,19 @@ function laClipBuild(role, skin, costume) {
       laBox(stage.g, 30, 0.1, 30, floorMat, 0, -0.05, -12);
       const set = laStageSet(stage, role.set);
       set.traverse(o => o.layers.set(0));
-      // Studio Fresnel light stands & volumetric beams flanking the set
+      // Studio Fresnel light stands flanking the set
       const M = typeof laMaterials === 'function' ? laMaterials() : null;
       const standMat = M ? M.steel : new THREE.MeshStandardMaterial({ color: 0x9ca3af, metalness: 0.7, roughness: 0.35 });
       const darkMat = M ? M.dark : new THREE.MeshStandardMaterial({ color: 0x18181b, roughness: 0.6 });
       const lensMat = new THREE.MeshStandardMaterial({ color: 0xffffff, emissive: 0xfff4d6, emissiveIntensity: 2.2 });
       lensMat.userData.laNoShare = true;
-      const beamMat = new THREE.MeshBasicMaterial({ color: 0xfff4d6, transparent: true, opacity: isBacklot && !isNightBacklot ? 0.05 : 0.1, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending });
-      beamMat.userData.laNoShare = true;
       [-6.8, 6.8].forEach(lx => {
         const st = new THREE.Group(); st.position.set(lx, 0, -10.0);
         laCyl(st, 0.045, 0.055, 3.6, standMat, 0, 1.8, 0, 8);
         const hd = new THREE.Group(); hd.position.y = 3.7;
         laCyl(hd, 0.34, 0.38, 0.68, darkMat, 0, 0, 0, 10, { rx: Math.PI / 2 });
         laCyl(hd, 0.3, 0.3, 0.04, lensMat, 0, 0, 0.35, 10, { rx: Math.PI / 2, shadow: false });
-        const bm = new THREE.Mesh(new THREE.ConeGeometry(2.1, 7.5, 12, 1, true), beamMat);
-        bm.rotation.x = -Math.PI / 2; bm.position.set(0, 0, 4.1);
-        hd.add(bm); st.add(hd);
+        st.add(hd);
         hd.lookAt(0, 1.5, -13.5);
         stage.g.add(st);
       });

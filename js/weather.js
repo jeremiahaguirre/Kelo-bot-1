@@ -620,6 +620,7 @@ async function firstLookAtIce(originLabel) {
 
 async function researchIce(originLabel = 'Reading About Ice') {
       if (state.isBusy || state.isBrowsing || state.isBuilding || state.isPracticing || state.isSleeping) return false;
+      if (typeof netLater === 'function' && netLater('ice', () => researchIce(originLabel))) return false;
       state.isBusy = true;
       state.isBrowsing = true;
       try {
@@ -1019,12 +1020,19 @@ async function summerCampfireStory(originLabel = 'Summer Dusk') {
         state.currentLocKey = 'custom';
         state.customPlaceName = 'the lakeside campfire';
         state.targetPos = { x: cf.x + 1.8, z: cf.z + 1.2 };
-        state.moodEmoji = '🔥';
-        state.moodTitle = 'Telling stories by the campfire';
-        state.speechBubble = 'Warm summer dusk by the fire—let me tell a story about the valley.';
+        // (no fire burns in the ring unless somebody laid one, and nothing here lays it: the card said "by the campfire" over cold stones, BUG-705)
+        state.moodEmoji = '🌆';
+        state.moodTitle = 'Off to the fire ring by the lake';
+        state.speechBubble = 'It is a warm evening. I feel a story coming on.';
         renderAllUI();
         if (!(await walkThere({ x: cf.x + 1.8, z: cf.z + 1.2 }, 'the campfire'))) return false;
-        await new Promise(r => setTimeout(r, 3500));
+        state.botRotY = Math.atan2(cf.x - state.botPos.x, cf.z - state.botPos.z);
+        state.moodTitle = 'Telling a story out loud';
+        state.speechBubble = 'Warm summer dusk. Let me tell a story about the valley.';
+        state.microPose = 'procedural_custom';
+        state.proceduralMotion = { clip: 'sitGround' };
+        renderAllUI();
+        try { if (!(await keloStay(Math.max(8000, typeof jobMs === 'function' ? jobMs('pastime.look') : 0)))) return false; } finally { state.microPose = 'normal'; }
         state.calmLevel = Math.min(100, (state.calmLevel || 0) + 10);
         state.happiness = Math.min(100, (state.happiness || 0) + 8);
         if (typeof companionSay === 'function') companionSay('That was a great story, Kelo!', 3200);

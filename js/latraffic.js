@@ -50,6 +50,8 @@ function laWalkSignalOk(W, ax, az, bx, bz) {
         // it crosses a road when its middle is on the road (not on a corner)
         const onRoad = Math.abs(mx - c.x) < LA_ROAD_HALF || Math.abs(mz - c.z) < LA_ROAD_HALF;
         if (!onRoad) continue;
+        // (the side of a T without a road is pavement: nothing to wait for)
+        if (c.arms && !c.arms[Math.abs(dz) > Math.abs(dx) ? (mx < c.x ? 'w' : 'e') : (mz < c.z ? 'n' : 's')]) return true;
         return laSignalAt(W, Math.abs(dz) > Math.abs(dx)) === 'green';
       }
       return true;

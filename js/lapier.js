@@ -93,7 +93,8 @@ function laBuildPierEnd(W) {
       // inside: the carousel (a platform and canopy, horses on poles), seen through the windows and door
       laCyl(g, pw * 0.38, pw * 0.38, 0.3, new THREE.MeshStandardMaterial({ color: 0xfde68a, roughness: 0.5 }), pcx, Y + 0.15, pcz, 24);
       const can = new THREE.Mesh(new THREE.ConeGeometry(pw * 0.42, 1.4, 16), new THREE.MeshStandardMaterial({ color: 0xb91c1c, roughness: 0.6 })); can.position.set(pcx, Y + 4.3, pcz); g.add(can);
-      for (let k = 0; k < 10; k++) { const a = k / 10 * Math.PI * 2, r = pw * 0.3; laCyl(g, 0.04, 0.04, 3.6, M.steel, pcx + Math.cos(a) * r, Y + 1.95, pcz + Math.sin(a) * r, 6); laBox(g, 1.1, 0.55, 0.3, M.white, pcx + Math.cos(a) * r, Y + 1.4, pcz + Math.sin(a) * r, { ry: -a }); }
+      // (its horses head round it, their poles with them: grey boxes hung there, across the way)
+      const oldHorses = Array.from({ length: 10 }, (_, k) => { const a = k / 10 * Math.PI * 2, r = pw * 0.3; return new THREE.Matrix4().makeRotationY(-a).setPosition(pcx + Math.cos(a) * r, Y + 1.52 + (k % 2) * 0.2, pcz + Math.sin(a) * r); });
       const sign = laPolSignNight(W, 'HISTORIC CAROUSEL', 6.4, 0.8, { bg: '#7c2d12', fg: '#fde68a', on: 1.4, day: 0.2 }); laSignBack(sign); sign.position.set(pv.x1 + 0.2, Y + 4.8, pcz); sign.rotation.y = Math.PI / 2; g.add(sign);
       // benches, binoculars, lamps
       for (let k = 0; k < 3; k++) { const z = d.z0 + 2 + k * 3.2; laBox(g, 0.7, 0.08, 2.6, deckMat, d.x1 - 3, Y + 0.72, z); laBox(g, 0.12, 0.7, 2.6, deckMat, d.x1 - 2.65, Y + 1.05, z); [-1, 1].forEach(e => laBox(g, 0.6, 0.72, 0.08, M.steel, d.x1 - 3, Y + 0.36, z + e * 1.2)); }
@@ -116,6 +117,7 @@ function laBuildPierEnd(W) {
       });
       laMergeStatic(g);
       laPierGroup(W.group, 'la-pier-end-frame').add(g);
+      if (typeof laCarouselOld === 'function') laCarouselOld(W, g, oldHorses);
       W.pierEnd = P;
       // (the map ends at sheet x 0: the deck is beyond it, so the bounds grow to take it in, turned with the pier)
       if (W.bounds) [[d.x0, d.z0], [d.x0, d.z1], [d.x1, d.z0], [d.x1, d.z1]].forEach(([x, z]) => {
@@ -144,7 +146,10 @@ function laFlagTexture() {
 // Out along the pier to the observation deck, a look through the binoculars, and back
 async function laVisitPierEnd(W) {
       const P = W && W.pierEnd;
-      if (!P || !await laGoTo('wheel', W)) return;
+      if (!P) return;
+      laLifeNow.said = { id: 'wheel', word: 'the end of the pier' };   // (by the wheel's gate on the way: the card said he was walking to the Ferris wheel, and he went past it)
+      if (!await laGoTo('wheel', W)) return;
+      laLifeNow.said = null;
       state.moodTitle = 'Walking out to the end of the pier';
       // (round the wheel's east side: the straight line from its ticket spot ran through the turning gondolas)
       const wc = W.wheel ? W.wheel.c : null, round = wc ? [{ x: wc.x + 10.5, z: wc.z + 4.5, y: P.Y }, { x: wc.x + 10.5, z: wc.z - 4, y: P.Y }] : [];

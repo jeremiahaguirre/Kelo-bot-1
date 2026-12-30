@@ -1693,7 +1693,7 @@ async function takeTrip(name, to = null, why = '', originLabel = 'Taking a Trip'
       }
       if (plan.learn.length) {
         tripSay(`trip:${plan.key}:learn`, `Before I take the ${plain} anywhere, I want to know how to handle the ${tripPlain(plan.learn[0]).toLowerCase()}.`);
-        await learnToUse(plan.learn[0], 'Learning Before a Trip');
+        await netAtOnce(() => learnToUse(plan.learn[0], 'Learning Before a Trip'));
         return 'learning';
       }
       for (const f of plan.fuel) {

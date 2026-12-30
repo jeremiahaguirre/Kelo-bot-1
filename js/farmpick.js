@@ -91,7 +91,7 @@ async function farmPickBagOff() {
 function farmPickTree(t) {
       const im = farm2V.orchard && farm2V.orchard.getObjectByName('farm2Fruit'); if (!im || !im.count) return null;
       const m = new THREE.Matrix4(), p = new THREE.Vector3(); let n = -1; for (let i = 0; i < im.count; i++) { im.getMatrixAt(i, m); p.setFromMatrixPosition(m); if (Math.hypot(p.x - t.x, p.z - t.z) < 0.05) { n = i; break; } } if (n < 0) return null; im.getMatrixAt(n, m);
-      const col = new THREE.Color(); if (im.instanceColor) im.getColorAt(n, col); const G = im.geometry.index ? im.geometry.toNonIndexed() : im.geometry, P = G.attributes.position, parts = farmPickSplit(P), g = new THREE.Group(); g.name = 'farmPick:fruit';
+      const col = new THREE.Color(); if (im.instanceColor) im.getColorAt(n, col); const G = im.geometry.index ? im.geometry.toNonIndexed() : im.geometry, P = G.attributes.position, parts = farmPickSplit(P), g = new THREE.Group(); g.name = 'farmPick:fruit'; g.userData.pickOf = { x: p.x, z: p.z };   // (its tree: they fade with it, js/followcam.js fcamRowLoose)
       for (const [a, len] of parts) {
         const q = new THREE.BufferGeometry(); for (const k in G.attributes) { const A = G.attributes[k]; q.setAttribute(k, new THREE.BufferAttribute(A.array.slice(a * A.itemSize, (a + len) * A.itemSize), A.itemSize)); }
         q.applyMatrix4(m); q.computeBoundingBox(); const mid = q.boundingBox.getCenter(new THREE.Vector3()); q.translate(-mid.x, -mid.y, -mid.z);

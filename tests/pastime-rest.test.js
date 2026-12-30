@@ -33,19 +33,19 @@ describe('a pastime rests once he has done it', () => {
     const did = await play(false, ['Stargazing'], 8);
     assert.ok(did.length <= 10, `${did.length} times in 8 hours`);
   });
-  it('at night he does look at the stars, not twice within half an hour', async () => {
+  it('at night he does look at the stars, not twice within three hours of his day', async () => {
     const did = await play(true, ['Stargazing'], 6);
-    assert.ok(did.length >= 4 && did.length <= 12, `${did.length} times in 6 hours`);
-    assert.ok(closest(did) >= 30, `${closest(did)} min apart`);
+    assert.ok(did.length >= 2 && did.length <= 5, `${did.length} times in 6 hours`);
+    assert.ok(closest(did) >= 90, `${closest(did)} min apart`);
   });
   it('so does every other pastime, and with several he goes from one to the next', async () => {
     const did = await play(false, ['Whittling', 'Yo-yo Tricks', 'Juggling'], 8);
-    assert.ok(closest(did) >= 30, `${closest(did)} min apart`);
+    assert.ok(closest(did) >= 90, `${closest(did)} min apart`);
     assert.equal(new Set(did.filter(d => d[1] !== 'stargaze').map(d => d[1])).size, 3);
   });
   it('one that ends unfinished rests as well', async () => {
     runInCtx(c, `__reset(false, ['Whittling']); walkThere = async () => false;`);
-    const r = JSON.parse(JSON.stringify([await runInCtx(c, `practiceHobby(state.hobbies[0])`), runInCtx(c, `hobbyChoices().length`), runInCtx(c, `(__at += 1860000, hobbyChoices().length)`)]));
+    const r = JSON.parse(JSON.stringify([await runInCtx(c, `practiceHobby(state.hobbies[0])`), runInCtx(c, `hobbyChoices().length`), runInCtx(c, `(__at += 5460000, hobbyChoices().length)`)]));
     runInCtx(c, 'walkThere = async () => true;');
     assert.deepEqual(r, [false, 0, 1]);
   });

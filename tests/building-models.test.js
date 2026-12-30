@@ -299,7 +299,8 @@ test('LA interiors are real size: 0.9 m counters and workbench, 0.74 m desks, 0.
   const top = (h, floor) => m(CURB + 0.05 + h + 0.06 - floor);
   const mo = rd('lamotors.js'), dt = rd('ladowntown.js');
   [...mo.matchAll(/laCounter\(g, [^;]*, blue, white, ([\d.]+)\)/g)].forEach(c => near(top(+c[1], CURB + 0.06), 0.88, 0.92, 'Motors counter'));
-  near(top(+dt.match(/laCounter\(g, L\.cx \+ 4\.5, L\.cz, 4, 1\.0, Math\.PI \/ 2, wood, cream, ([\d.]+)\)/)[1], CURB), 0.88, 0.92, 'Cafe Solana counter');
+  // (the cafe's bar behind its hatch: a standing ledge 1.0 to 1.1 m, the worktop behind it 0.9 m, the opening over 2.2 m)
+  { const q = dt.match(/ledge = fl \+ laM\(([\d.]+)\), top = fl \+ laM\(([\d.]+)\)/); near(+q[1] + 0.09 / 1.6, 1.0, 1.1, 'Cafe Solana ledge'); near(+q[2], 2.2, 2.4, 'its hatch'); near(+dt.match(/wt = fl \+ laM\(([\d.]+)\)/)[1], 0.88, 0.96, 'its worktop'); }
   near(top(+dt.match(/laCounter\(inner, 6\.0, -3\.5, 3\.6, 0\.9, 0, deskMat, M\.white, ([\d.]+)\)/)[1], 0), 0.88, 0.92, 'office reception');
   // office desks and table: 0.92 + DK centre, 0.08 / 0.09 thick, in a group at the floor
   const DK = +dt.match(/const DK = ([\d.]+);/)[1];

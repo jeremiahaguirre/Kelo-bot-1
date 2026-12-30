@@ -436,9 +436,9 @@ function fcamBoxCast(o, d, near, far) {
   }
   return best;
 }
-// The boxes and what never fades of LA's joined meshes (js/fadelots.js: all but the lots in them)
+// The boxes, and what never fades: LA's joined meshes (js/fadelots.js: all but the lots in them), the farm's houses
 const fcamWallsOf = { of: null, list: [] };
-function fcamWallMeshes() { const W = fcamWallsOf; if (W.of !== fcamNear) { W.of = fcamNear; W.list = fcamNear.filter(c => c.o && c.o.userData && (c.o.userData.lotAt || c.o.userData.lotWall)); } return W.list; }
+function fcamWallMeshes() { const W = fcamWallsOf; if (W.of !== fcamNear) { W.of = fcamNear; W.list = fcamNear.filter(c => c.o && c.o.userData && (c.o.userData.lotAt || c.o.userData.lotWall || c.o.userData.fcamKeep)); } return W.list; }
 function fcamWallsCast(o, d, near, far) {
   let best = fcamBoxes.length ? fcamBoxCast(o, d, near, far) : Infinity; const was = fcamLotSkip.all; fcamLotSkip.all = true;
   for (const c of fcamWallMeshes()) if (c.solid && fcamMeets(c.box, 0, o.x, o.y, o.z, d.x, d.y, d.z, near, Math.min(far, best))) best = Math.min(best, fcamMeshHit(c, o, d, near, Math.min(far, best)));
@@ -1567,7 +1567,7 @@ function fcamTowed(o) {
 // on: whole things (a vehicle, a machine, what carries him), or one mesh of what belongs to nothing.
 // (but where it covers his head, or both his hands, it goes until the lens has come round: the tool wall and the annealer's lid of the glass studio filled the picture
 // for seconds while the view swung, BUG-761. fcamHisHides)
-const FCAM_HIS_HID_S = 0.2, FCAM_HIS_HANDS_S = 0.3, FCAM_HIS_OPEN_MS = 700;
+const FCAM_HIS_HID_S = 0.1, FCAM_HIS_HANDS_S = 0.2, FCAM_HIS_OPEN_MS = 700;
 const fcamHis = { open: new Map(), hid: new Map(), tops: new Set(), at: -1e9, x: 0, z: 0 }, FCAM_SEAT = 0.45, fcamHisD = { x: 0, y: 0, z: 0 }, fcamHisO = { x: 0, y: 0, z: 0 };
 // (his vehicles as a set, made once a frame: written out anew for every parent of every mesh near him it was a fifth of the camera's time in the farm's yard)
 const fcamCarSet = { of: null, in: null, set: new Set() };
@@ -1768,12 +1768,12 @@ function fcamFadeAll(tops, only = null) {
 // What lies or hangs flat on a thing goes with it: the freight platform had faded, its yellow edge strip and its coping hung in the air across him (BUG-687)
 const FCAM_FLAT = 0.16;
 function fcamFadeOnIt(o) {
-  const c = fcamMeshes.get(o); if (!c || c.many) return null;
+  const c = fcamMeshes.get(o); if (!c || c.many || !fcamFadeable(o)) return null;   // (what never fades does not go for what lies on it either: all that is painted in the farmhouse, its walls too, went for a cup on the table, and the bare boards stood there all through the meal, BUG-761)
   const B = c.box, kin = [o], e = FCAM_FLAT, long = Math.max(B[3] - B[0], B[5] - B[2]), bears = typeof fcamStandsOn === 'function' && !fcamShell(B) && long < 6;
   for (const q of fcamNear) {
     const b = q.box; if (q.o === o) continue;
     // (what stands on it, or in it between its shelves: the table had faded, and its cups hung in the air)
-    if (bears && fcamStandsOn(q, B, long - 0.3) && !fcamFades.has(q.o)) { kin.push(q.o); continue; }
+    if (bears && fcamStandsOn(q, B, long - 0.3) && !fcamFades.has(q.o) && fcamFadeable(q.o)) { kin.push(q.o); continue; }
     if (q.many) continue;
     if (b[0] < B[0] - e || b[3] > B[3] + e || b[2] < B[2] - e || b[5] > B[5] + e || b[1] < B[1] - e || b[4] > B[4] + e) continue;
     let on = false;
@@ -1998,7 +1998,7 @@ function fcamFadeStep(T, dt) {
     }
     if (typeof fcamFolkLook === 'function') fcamFolkLook(T);
     V.besideT = beside ? (V.besideT || 0) + Math.min(gone, 0.2) : 0;
-  } else if (T && fcamKinLeft) fcamFadeKinStep(fcamKinLeft, 6, 1);
+  } else if (T && fcamKinLeft) fcamFadeKinStep(fcamKinLeft, 6);
   // (what had faded as he walked up to it is whole again as he takes his seat, however near the lens is to it)
   const own = T ? fcamOwn : null;
   for (const [o, f] of fcamFades) {

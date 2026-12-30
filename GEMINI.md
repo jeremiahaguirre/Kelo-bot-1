@@ -308,6 +308,7 @@ Audit (get_session usage, 2026-12-15): almost all cost is cache reads, the whole
 ## 5. Current status
 
 - 2026-12-28 UPDATE 4: Jeremiah approved the look of the rock drill and the quarry shift and of the new blast dust ("Yes" to both; not going live).
+- 2026-12-30 19:00 UTC THE CHECKER'S MARK 917c48a7ba = `cat scripts/solid-page.js scripts/solid-page-out.js scripts/solid-check.cjs | sha1sum | cut -c1-10`; the three files stay unchanged until update 4 is live. Checked: trial/update4c, fix/driving-last4, fix/la-studio2, fix/la-station, fix/la-penthouse all have it.
 - 2026-12-30 18:55 UTC LA studio #7 stopped at fix/la-studio2 b884dec23, not shown to Jeremiah yet (list for LA studio #8 in tasks.md BUG-721: gate letters, stage doors, speed). Find a way #5 STARTED (fix/driving-last5). NEXT FREE SLOT: LA studio #8, then LA surfaces #6.
 - 2026-12-30 18:50 UTC trial/update4c TESTED SHA ba08cdd27 = a37c722ec + fix/la-days2 b57c6b23 (137 of 137 affected files, builds, smoke, six saves; played: three views, train there and back, pail, cereal ad on Low, a shoot on live's LA save, all to the end). Next: two mornings for the long stands, LA on Low against live, then fix/driving-last4 bf67125d.
 - 2026-12-30 18:45 UTC fix/driving-last4 READY 1 = bf67125d (BUG-742, 743, 750, 751; paving 1034 s, live 3811; drain at the first try; LA 38 of 40 ways), next in join #17's queue. LA penthouse #2 STARTED. Next free slot: Find a way #5 (BUG-753, 745; top of .claude/handoffs/driving-last3.md).

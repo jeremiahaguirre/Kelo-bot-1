@@ -31,7 +31,7 @@ function drawn(w, shadow = false) {
   const tris = [], v = new THREE.Vector3(), nv = new THREE.Vector3(), N = new THREE.Matrix3(), M = new THREE.Matrix4(), I = new THREE.Matrix4(), list = []; let draws = 0;
   const put = (o, g, from, count, m, colour) => {
     const p = g.attributes.position, ix = g.index, flip = m.determinant() < 0; N.getNormalMatrix(m);
-    const look = shadow ? '' : [o.material.roughness, o.receiveShadow, colour.map(c => c.toFixed(4))].join('/');
+    const look = shadow ? '' : [[].concat(o.material)[0].roughness, o.receiveShadow, colour.map(c => c.toFixed(4))].join('/');
     for (let i = from; i < from + count; i += 3) {
       const q = [0, 1, 2].map(k => { const at = ix ? ix.getX(i + k) : i + k; v.fromBufferAttribute(p, at).applyMatrix4(m); nv.fromBufferAttribute(g.attributes.normal, at).applyMatrix3(N).normalize(); return [v.x, v.y, v.z, nv.x, nv.y, nv.z].map(n => (Math.round(n * 200) / 200 + 0).toFixed(2)).join(); });
       if (flip) q.reverse();
@@ -47,7 +47,7 @@ function drawn(w, shadow = false) {
   walk(w.scene);
   for (const o of list) {
     draws++;
-    const g = o.geometry, all = g.index ? g.index.count : g.attributes.position.count, base = o.material.color.toArray().map(lin);
+    const g = o.geometry, all = g.index ? g.index.count : g.attributes.position.count, base = [].concat(o.material)[0].color.toArray().map(lin);
     if (o.isInstancedMesh) for (let i = 0; i < o.count; i++) { o.getMatrixAt(i, I); const c = o.instanceColor ? Array.from(o.instanceColor.array.slice(i * 3, i * 3 + 3)).map(lin) : [1, 1, 1]; put(o, g, 0, all, M.multiplyMatrices(o.matrixWorld, I), base.map((b, k) => b * c[k])); }
     else if (o.isBatchedMesh) { const c = new THREE.Color(); for (let i = 0; i < o.instanceCount; i++) if (o.getVisibleAt(i)) { o.getMatrixAt(i, I); o.getColorAt(i, c); const r = o.getGeometryRangeAt(o.getGeometryIdAt(i)); put(o, g, r.start, r.count, M.multiplyMatrices(o.matrixWorld, I), base.map((b, k) => b * c.toArray()[k])); } }
     else put(o, g, 0, all, o.matrixWorld, base);
@@ -104,6 +104,20 @@ describe('things that are alike', () => {
     // (and one whose measure is let go of later: three.js measures it again by itself, so does the batch)
     walls[3].geometry.boundingSphere = null; same(w, 'measure gone');
   });
+  // The way home from LA at night, 2026-12-30: what stood before the lens had faded (js/fadelots.js: a list of materials; js/followcam.js: a see-through one) between the look round and
+  // its turn, and was put down with what it wore then: "reading 'r'" of undefined, a page error
+  for (const [how, wear] of [['a list of materials', own => [own, own.clone()]], ['a see-through copy', own => { const c = own.clone(); c.transparent = true; c.opacity = 0.16; return c; }]]) {
+    it('faded (' + how + ') at any moment of the scan: no picture breaks, it draws itself; whole again it is one of them', () => {
+      const steps = () => { let n = 0; for (const _ of w.twinScan(W)) n++; return n; }, things = [...walls.filter((m, i) => i !== 4), ...cars.map(c => c.children[0])], N = steps(); assert.ok(N > 20);
+      for (let at = 0; at <= N; at += 3) {
+        for (const m of things) if (m.layers.twin) m.layers.twin = null;   // (all of them new to it)
+        const own = things.map(m => m.material), job = w.twinScan(W); let n = 0, r; do { r = job.next(); if (n++ === at) things.forEach(m => { m.material = wear(m.material); }); } while (!r.done);
+        for (let i = 0; i < 3; i++) w.twinFrame(); same(w, 'faded at step ' + at);
+        things.forEach((m, i) => { assert.ok(!m.layers.twin || m.layers.twin.mat === own[i], 'put down with its own, step ' + at); m.material = own[i]; });
+        same(w, 'whole again, step ' + at);
+      }
+    });
+  }
   it('behind the black each still draws itself; when LA is gone nothing of it is kept', () => {
     w.setDark(true); assert.equal(drawn(w).draws, 21); w.setDark(false);
     w.scene.remove(W.group); w.setWorld(null); w.twinFrame();

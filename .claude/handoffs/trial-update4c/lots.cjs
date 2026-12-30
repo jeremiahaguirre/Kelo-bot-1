@@ -20,7 +20,7 @@ const [SITE, LEVEL = 'high', MANY = '6', PICS = ''] = process.argv.slice(2);
       const mats = [...new Set(l.parts.map(p => p.mesh))].map(m => [m, m.material]), shot = off => { const s = shoot(off); if (pics && list.indexOf(l) === at) pic.push(renderer.domElement.toDataURL && (renderWorld(), window.__nodraw = false, renderWorld(), renderer.domElement.toDataURL('image/jpeg', 0.9))); window.__nodraw = true; return s; };
       shoot(true); const A = shot(true), A2 = shoot(true), B = shoot(false);
       if (!fcamLotKeep(l, t += 1)) { out.push(['not faded', l.parts.length]); continue; } l.hold = 1e9;
-      for (let i = 0; i < 100 && l.ready > 0; i++) await wait(100);
+      for (let i = 0; i < 100 && l.ready > 0; i++) { if (typeof fcamWarmStep === 'function') fcamWarmStep(); await wait(100); }   // (they stand in a line now, js/followcam.js)
       while (l.k < 0.5) fcamLotStep(null, 0.02, t += 20); const k1 = shaderKeys.kept, H = shoot(false), Hoff = shoot(true); while (l.k < 1) fcamLotStep(null, 0.02, t += 20); const F = shot(false), Foff = shoot(true), F2 = shoot(false), saved = shaderKeys.kept - k1;
       l.hold = 0; for (let i = 0; i < 400 && fcamLotsOut.has(l); i++) fcamLotStep(null, 0.02, t += 20); const E1 = shoot(false, 1), E = shot(false), Eoff = shoot(true);
       out.push([l.parts.length + ' parts, ' + mats.length + ' materials', 'still ' + diff(A, A2), 'before on/off ' + diff(A, B), 'half on/off ' + diff(H, Hoff), 'faded on/off ' + diff(F, Foff) + ' again ' + diff(F2, Foff), 'the fading itself ' + diff(A, F), 'back, first picture ' + diff(A, E1) + ' then ' + diff(A, E) + ' off ' + diff(A, Eoff), 'own materials back ' + mats.every(([m, w]) => m.material === w && !m.geometry.groups.length), 'kept ' + saved, 'gl ' + gl.getError()]);

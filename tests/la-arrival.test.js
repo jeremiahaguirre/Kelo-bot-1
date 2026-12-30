@@ -11,7 +11,7 @@ async function checkArrival(id, arrived) {
   const visits = [];
   laGoTo = async target => { visits.push(target); return arrived; };
   walletCanAfford = laPenthouseOwned = () => true;
-  laWalkLocal = laShowRoomOf = laFacePier = laBeachEdge = laTowerEstablishing = laDiscoverHere = action;
+  laWalkLocal = laShowRoomOf = laFacePier = laBeachEdge = laTowerSays = laDiscoverHere = action;
   laShopToLocal = () => ({ x: 0, z: 0 });
   laGarmentSlotFor = () => ({});   // (a bike on the rental rack, js/lashops.js)
   const W = {

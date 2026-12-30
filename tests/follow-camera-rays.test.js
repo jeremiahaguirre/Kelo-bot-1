@@ -33,7 +33,7 @@ describe('follow camera: its own rays', () => {
     let hits = 0, off = 0;
     for (let f = 0; f < 3; f++) {
       if (f) { meshes[f].position.x += 2; meshes[f].updateMatrixWorld(true); }   // (a machine that moved is looked at anew)
-      api.look(meshes);
+      api.look(meshes.slice());
       for (let i = 0; i < 1500; i++) {
         const o = new THREE.Vector3(rnd() * 24 - 12, rnd() * 7, rnd() * 24 - 12), d = new THREE.Vector3(rnd() - 0.5, rnd() - 0.5, rnd() - 0.5).normalize(), far = 1 + rnd() * 15;
         ray.set(o, d); ray.near = 0; ray.far = far;
@@ -44,5 +44,17 @@ describe('follow camera: its own rays', () => {
     }
     assert.ok(hits > 1000, `rays that meet something: ${hits}`);
     assert.ok(off <= 3, `${off} of 4500 differ (a ray along an edge may)`);
+  });
+  it('a list it has looked at before: what moves is found within three looks, and then in every one; the short rays meet the same as the long', () => {
+    const mat = new THREE.MeshBasicMaterial({ side: THREE.DoubleSide }), list = Array.from({ length: 9 }, (_, i) => { const m = new THREE.Mesh(new THREE.BoxGeometry(1, 1, 1), mat); m.position.set(i * 3, 0, 0); m.updateMatrixWorld(true); return m; });
+    const at = i => api.cast({ x: list[i].position.x, y: 0, z: 1 }, { x: 0, y: 0, z: -1 }, 0, 1.1); api.look(list); for (let i = 0; i < 9; i++) assert.ok(Math.abs(at(i) - 0.5) < 1e-6);
+    list[4].position.z = -0.3; list[4].updateMatrixWorld(true); let n = 0; do { api.look(list); n++; } while (n < 9 && Math.abs(at(4) - 0.8) > 1e-6); assert.ok(n <= 3, n + ' looks');
+    for (let k = 0; k < 6; k++) { list[4].position.z -= 0.02; list[4].updateMatrixWorld(true); api.look(list); assert.ok(Math.abs(at(4) - (0.5 - list[4].position.z)) < 1e-5); }
+    list[2].userData.seeThrough = true; api.look(list); assert.equal(at(2), Infinity, 'see-through: at once');
+  });
+  it('a big mesh, a house in one piece, is met where three meets it', () => {
+    const mat = new THREE.MeshBasicMaterial({ side: THREE.DoubleSide }), m = new THREE.Mesh(new THREE.TorusKnotGeometry(4, 1, 400, 16), mat), ray = new THREE.Raycaster(); m.updateMatrixWorld(true); api.look([m]); let seed = 5, hits = 0, off = 0; const rnd = () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647; };
+    for (let i = 0; i < 1500; i++) { const o = new THREE.Vector3(rnd() * 16 - 8, rnd() * 16 - 8, rnd() * 8 - 4), d = new THREE.Vector3(rnd() - 0.5, rnd() - 0.5, rnd() - 0.5).normalize(); ray.set(o, d); ray.far = 1 + rnd() * 9; const a = ray.intersectObject(m, false)[0], b = api.cast(o, d, 0, ray.far); if (a) hits++; if (a ? Math.abs(a.distance - b) > 1e-3 : b < Infinity) off++; }
+    assert.ok(hits > 200, String(hits)); assert.ok(off <= 2, String(off));
   });
 });

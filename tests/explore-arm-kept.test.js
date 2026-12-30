@@ -16,8 +16,12 @@ const T = new THREE.Vector3(200, 0, 100), ids = l => Array.from(l, o => o.id).so
 describe('What is solid near him in a big world', () => {
   it('is the same as a walk of the whole world finds, also for what moved since', () => {
     const c = make(); assert.deepEqual(ids(c.ctx.look(T, 6)), ids(c.all(T))); assert.ok(c.ctx.kept());
-    const far = c.town.children[0]; far.position.copy(T); c.scene.updateMatrixWorld(true); c.clock.t += 600;
+    // (driven up from 60 u off: in the very next look)
+    const far = c.town.children.find(o => { const d = o.position.distanceTo(T); return d > 55 && d < 65; }); far.position.copy(T); c.scene.updateMatrixWorld(true); c.clock.t += 600;
     const now = c.ctx.look(T, 6); assert.ok(Array.from(now).includes(far)); assert.deepEqual(ids(now), ids(c.all(T)));
+    // (set down here from the other end of the world: once the walk has come by, as what is put there new)
+    const gone = c.town.children[0]; gone.position.copy(T); c.scene.updateMatrixWorld(true); let seen = 0;
+    for (let i = 1; i < 8 && !seen; i++) { c.clock.t += 600; if (Array.from(c.ctx.look(T, 6)).includes(gone)) seen = i; } assert.ok(seen && seen <= 3, String(seen));
   });
   it('drops what he picked up at once, and finds what was put there within a few looks', () => {
     const c = make(), near = c.ctx.look(T, 6)[0];
@@ -27,7 +31,7 @@ describe('What is solid near him in a big world', () => {
     assert.ok(seen && seen <= 3, String(seen));
   });
   it('the walk stops after its millisecond and goes on in the next frame', () => {
-    const c = make(); c.ctx.look(T, 6); c.ctx.look(T, 6); c.clock.t += 600; c.clock.step = 0.3; c.ctx.look(T, 6); assert.ok(!c.ctx.kept().walk, "not in the frame of a look"); c.ctx.look(T, 6);
+    const c = make(); c.ctx.look(T, 6); c.ctx.look(T, 6); c.clock.t += 900; c.clock.step = 0.3; c.ctx.look(T, 6); assert.ok(!c.ctx.kept().walk, "not in the frame of a look"); c.ctx.look(T, 6);
     const w = c.ctx.kept().walk; assert.ok(w && w.stack.length > 0 && w.out.length < 400, 'one step only');
     for (let i = 0; i < 100 && c.ctx.kept().walk; i++) c.ctx.look(T, 6);
     assert.equal(c.ctx.kept().items.length, 4000);

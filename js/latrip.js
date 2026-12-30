@@ -587,7 +587,7 @@ function laCamFrame(dt) {
         if (!laTrip.camCur) { laTrip.camCur = { p: camera.position.clone(), t: controls.target.clone() }; laTrip.kuberAt = 0; if (laTrip.camCur.p.distanceTo(want) > 25) { laTrip.camCur.p.copy(want); laTrip.camCur.t.copy(look); } }
         // (there softly from the kerb, then close after it)
         laTrip.kuberAt = Math.min(1, (laTrip.kuberAt || 0) + dt / V.soft);
-        const k = 1 - Math.exp(-(2.5 + 13.5 * laTrip.kuberAt * laTrip.kuberAt) * dt);
+        const k = 1 - Math.exp(-(2.5 * Math.min(1, laTrip.kuberAt * V.soft / 0.4) + 13.5 * laTrip.kuberAt * laTrip.kuberAt) * dt);   // (from standing: it set off at 26 u a second)
         laTrip.camCur.p.lerp(want, k); laTrip.camCur.t.lerp(look, k);
         camera.position.copy(laTrip.camCur.p); controls.target.copy(laTrip.camCur.t);
         return true;
@@ -1664,7 +1664,7 @@ function laInstallHooks() {
         const orig = exploreCameraUpdate;
         exploreCameraUpdate = function () {
           if (laTrip.cam || laTrip.room || laTrip.shot || laTrip.kuber) {
-            const now = performance.now(), dt = laTrip.camLast ? Math.min(0.2, (now - laTrip.camLast) / 1000) : 1 / 60;
+            const now = performance.now(), dt = laTrip.camLast && laTrip.camHad ? Math.min(0.2, (now - laTrip.camLast) / 1000) : 1 / 60;   // (it had not the view in the frame before: its first step is one frame long. By its clock from the ride before the lens leapt 3 to 4.6 u as each Kuber set off)
             laTrip.camLast = now;
             // (what his own view had faded comes back while another has the camera: two walls of the sound stage stayed see-through for a whole shoot)
             if (laCamFrame(dt)) { laTrip.camHad = true; if (typeof fcamFadeRest === 'function') fcamFadeRest(dt); return true; }

@@ -451,7 +451,6 @@ function* laBuildSkyLounge(g, W, ta, h) {
       });
       laMergeStatic(crown);
       g.add(crown);
-      W.skyLift.shotSpot = [-60, 120];   // (main: where the establishing shot of Tower A is taken from)
       W.skyLift.lounge = { x0: ta.cx - half, x1: ta.cx + half, z0: zN, z1: zN + ld };
       W.skyLounge = { id: 'skyLounge', name: 'the Sky Lounge', g: frame, H: floorY + LH, camH: 9, camOut: 9, D: ld, cutIn: true, viewBox: laViewBox(ta.cx - half, ta.cx + half, zN, zN + ld, floorY, floorY + LH), lightAt: { x: 0, z: -ld / 2, y: floorY + 2.9 * U },   // (y: its height in LA, not in the room)
         m: { Dm, bar, seats, binos, exitIn: { x: 0, z: -0.9 } } };
@@ -583,31 +582,9 @@ function laLiftRoom(L, which) {
       if (which === 'lobby') laShowRoomOf(L.lobbyRoom, true);
       else if (which === 'cab') laShowRoomOf(L.cabRoom, true);
     }
-// A few seconds of the tower seen from street level across the way, looking up to its top (where he is going,
-// or has been): a cut to it and a cut back to him. Each tower has its spot (lift.shotSpot: x and z from the
-// middle of its south side), chosen so nothing stands between it and the tower's top: Tower B's from the
-// south-east, Tower A's from the south-west (from the south-east the Tower C - Tower D sky bridge crosses the
-// picture). The orbit view's no-looking-up limit is lifted for the shot (as the Eyes view does) and put back
-// after; a caption says what it shows.
-function laTowerShotSpot(L) {
-      const T = L.top, O = LA_ORIGIN, [dx, dz] = L.shotSpot || [40, 110];
-      return { pos: new THREE.Vector3(O.x + T.cx + dx, 2.6, O.z + T.z1 + dz), look: new THREE.Vector3(O.x + T.cx, L.y1 + 2, O.z + T.z1 - 2) };
-    }
-async function laTowerEstablishing(L, label, ms = 3800) {
-      const spot = laTowerShotSpot(L);
-      const maxPolar = controls.maxPolarAngle;
-      controls.maxPolarAngle = Math.PI - 0.05;      // (looking up the tower)
-      laTrip.shot = { pos: spot.pos, look: spot.look, label };
-      laTrip.camCur = { p: spot.pos.clone(), t: spot.look.clone() };
-      if (typeof laCaption === 'function') laCaption(label, ms);
-      try { await laWait(ms); } finally {
-        laTrip.shot = null;
-        controls.maxPolarAngle = maxPolar;
-        // a cut back to him: just behind and above, looking at him
-        const k = indoorTrip.pos;
-        laCamCut({ x: k.x + 3, y: k.y + 6, z: k.z + 9 }, { x: k.x, y: k.y + 1.2, z: k.z });
-      }
-    }
+// (There was a picture of the whole tower from across the street here, before he went in and after he came out: four seconds of roofs and sky without him, a cut there
+// and a cut back. The view stays with him; the words that stood under it are said as he walks in.)
+function laTowerSays(label) { const c = typeof laCaption === 'function' ? laCaption(label, 3800) : null; if (c && c.catch) c.catch(() => {}); }   // (he does not wait for it)
 
 // --- The Tower B penthouse -----------------------------------------------------------------------------------
 // Tower B's whole top floor (19.8 x 23.5 m) is a glass-walled penthouse (Tower A's roof has the Sky Lounge),
@@ -631,7 +608,6 @@ function* laBuildPenthouse(g, W, tb, h) {
       const x0 = tb.x0 + 1, x1 = tb.x1 - 1, len = x1 - x0, half = len / 2, D = (tb.z1 - 1) - (tb.z0 + 1);
       const zS = tb.z1 - 1, Hm = half / U, Dm = D / U;
       const lift = laBuildCoreLift(g, W, tb, h, floorY, null, 'la-penthouse-lift', 'Tower B');
-      lift.shotSpot = [40, 110];   // (main: where the establishing shot of Tower B is taken from)
       yield;
       // the room's frame, like a shop's: origin in the middle of the south glass, local -z into the room (north)
       const frame = new THREE.Group();
@@ -908,7 +884,7 @@ async function laVisitPenthouse(W) {
         state.moodEmoji = '🏙️';
         state.moodTitle = 'Going up to his penthouse';
         state.speechBubble = 'Home, high above LA!';
-        await laTowerEstablishing(L, '🏙️ Tower B: his penthouse is the top floor');
+        laTowerSays('🏙️ Tower B: his penthouse is the top floor');
         laKitchenCup(ph);
         await laPenthouseUp(ph);
         state.moodTitle = 'In his penthouse';
@@ -936,7 +912,6 @@ async function laVisitPenthouse(W) {
         state.moodTitle = 'Leaving his penthouse';
         await laWalkLocal([A(S.living), A(S.hall)], 1.2);
         await laPenthouseDown(ph);
-        await laTowerEstablishing(L, '🏙️ Tower B, his penthouse on top', 3000);
         state.happiness = Math.min(100, (state.happiness || 0) + 8);
         state.calmLevel = Math.min(100, (state.calmLevel || 0) + 10);
       } finally {
@@ -957,7 +932,7 @@ async function laPenthouseViewing(W, pay) {
       try {
         state.moodEmoji = '🏙️';
         state.moodTitle = 'Going up to see the penthouse';
-        await laTowerEstablishing(L, '🏙️ Tower B: the penthouse for sale is the top floor');
+        laTowerSays('🏙️ Tower B: the penthouse for sale is the top floor');
         laKitchenCup(ph);
         await laPenthouseUp(ph);
         up = true;
@@ -1027,7 +1002,7 @@ async function laVisitSkyLounge(W) {
         state.moodEmoji = '🏙️';
         state.moodTitle = 'Taking the lift up Tower A';
         state.speechBubble = 'Up to the Sky Lounge!';
-        await laTowerEstablishing(L, '🏙️ Tower A: the Sky Lounge is on the roof');
+        laTowerSays('🏙️ Tower A: the Sky Lounge is on the roof');
         laLiftRoom(L, 'lobby');
         await laWalkLocal([L.lobbyIn, L.shaftFront, at(L.x, L.z, L.y0)], 1.2);
         laFace(0);
@@ -1063,7 +1038,6 @@ async function laVisitSkyLounge(W) {
         state.moodTitle = 'Leaving Tower A';
         await laWalkLocal([L.shaftFront, L.lobbyIn, at(p.door.x, p.door.z, LA_CURB)], 1.2);
         laLiftRoom(L, null);
-        await laTowerEstablishing(L, '🏙️ Tower A, the Sky Lounge on top', 3000);
       } finally {
         indoorTrip.pose = null;
         L.lamp.intensity = 0;

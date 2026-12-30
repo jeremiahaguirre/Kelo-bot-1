@@ -467,7 +467,7 @@ function fcamBehind(V, spot, heading, dt) {
 
 // He has left one of LA's rooms: the lens goes out by the door as he did, along his own steps, up to where he stood when the visit was over. Left to
 // itself it stayed in there as he turned off, and watched him through the surf shop's window (BUG-668)
-const FCAM_LEAVE_S = 2.5, FCAM_LEAVE_NEAR = 2.2, FCAM_DOOR_S = 4, FCAM_DOOR_NEAR = 2.8;
+const FCAM_LEAVE_S = 2.5, FCAM_LEAVE_NEAR = 2.2, FCAM_DOOR_S = 4, FCAM_DOOR_NEAR = 2.8, FCAM_LEAVE_WAIT = 4.2, FCAM_LEAVE_ALL_S = 6;
 // (from one room into the next, by a door that shuts behind him: the packing shed's cooler)
 function fcamCoolDoor(a, b) { const B = typeof farmPack !== 'undefined' && farmPack.rooms; return Boolean(B) && (a === B.cold && b === B.hall || a === B.hall && b === B.cold); }
 function fcamLeaveStep(V, S, dt) {
@@ -480,7 +480,9 @@ function fcamLeaveStep(V, S, dt) {
   if (V.homeRoom !== undefined && home !== V.homeRoom && (!(home && V.homeRoom) || fcamCoolDoor(home, V.homeRoom)) && V.still < 0.4) V.leave = { x: S.x, z: S.z, t: 0, home: true, step: t[t.length - 1], out: home ? null : V.homeRoom };
   V.homeRoom = home;
   const L = V.leave; if (!L) return null;
-  L.t += dt;
+  // (he has come out and stands, or goes on: seen through the door from FCAM_LEAVE_WAIT off the lens keeps that far behind him, and only once he has stood a while does it come
+  // up to him: in to 2.2 u at every door, and out again to 6)
+  const outDoor = !L.home || Boolean(L.out); L.all = (L.all || 0) + dt; if (!L.waits || L.all > FCAM_LEAVE_ALL_S) L.t += dt; L.waits = false;
   let at = -1, end = -1, a = Infinity, e = Infinity;
   t.forEach((q, i) => { const p = Math.hypot(q.x - P.x, q.z - P.z), l = Math.hypot(q.x - L.x, q.z - L.z); if (p < a) { a = p; at = i; } if (l < e) { e = l; end = i; } });
   // (he came in by the same door a little earlier: of steps on the same spot the newer ones. And out means a step clear of the front, not on the sill)
@@ -488,6 +490,8 @@ function fcamLeaveStep(V, S, dt) {
   if (at < 0 || e > 1.5 || a > 4 || at >= end || L.t > (L.home ? FCAM_DOOR_S : FCAM_LEAVE_S)) { V.leave = null; return null; }
   // (near enough is only where he can be seen from: beside the cooler's door it stood 1.5 u from him with the wall between, for four seconds)
   const sees = q => fcamClear(fcamCast, { x: q.x, y: q.y + FCAM_UP, z: q.z }, S);
+  const p0 = t[at], hold = outDoor && V.still < 1.5 && Math.hypot(p0.x - S.x, p0.z - S.z) < FCAM_LEAVE_WAIT && sees(p0);
+  if (hold && a < 0.6) { L.waits = true; return { x: p0.x, y: p0.y + FCAM_UP, z: p0.z }; }
   let i = at;
   for (let far = 0; i < t.length - 1 && far < 1.2 && (Math.hypot(t[i + 1].x - S.x, t[i + 1].z - S.z) > (L.home ? FCAM_DOOR_NEAR : FCAM_LEAVE_NEAR) || (L.home && Math.hypot(t[i + 1].x - S.x, t[i + 1].z - S.z) > FCAM_MIN && !sees(t[i]))); i++) far += Math.hypot(t[i + 1].x - t[i].x, t[i + 1].z - t[i].z);
   return { x: t[i].x, y: t[i].y + FCAM_UP, z: t[i].z };
@@ -1223,6 +1227,8 @@ function fcamCabGoal(g) {
 // known size. The view keeps its length (it went in to 3.7 u and out again, 1.5 s apart, at every shed on his way)
 // (nor in a high hall, the crane's hangar or the one by the slope, before he stops there: the lens at its full length is well under that roof)
 const FCAM_PASS = [13, 9, 6, 3], FCAM_HALL = 6, FCAM_GATE_S = 0.9;
+// (a Kuber's own roof, as he sits in it and climbs out: in to 3.7 u beside it and out again)
+function fcamCarRoof(o) { for (; o; o = o.parent) if (o.name === 'la-kuber') return true; return false; }
 function fcamPassing(V, T, roof) {
   const t = V.trail, a = t[t.length - 1], b = t[Math.max(0, t.length - 5)]; if (V.still > 1.2 || !a || fcamRoomAt(T)) return false;
   if (roof > FCAM_HALL) return true;
@@ -1232,7 +1238,7 @@ function fcamPassing(V, T, roof) {
 function fcamWalkGoal(dt) {
   const V = fcamView, g = exploreCam.goal, spot = g.target, now = performance.now();
   // under a roof? (looked at a few times a second, and believed once it has stayed so for a moment)
-  if (now - V.roofAt > 150) { V.roofAt = now; const h = fcamPorch(exploreCam.cur.target) ? Infinity : fcamCast(exploreCam.cur.target, { x: 0, y: 1, z: 0 }, 0.6, FCAM_ROOF, true); V.roofNow = h < FCAM_ROOF && (V.inside || !fcamPassing(V, exploreCam.cur.target, h)); }
+  if (now - V.roofAt > 150) { V.roofAt = now; const h = fcamPorch(exploreCam.cur.target) ? Infinity : fcamCast(exploreCam.cur.target, { x: 0, y: 1, z: 0 }, 0.6, FCAM_ROOF, true); V.roofNow = h < FCAM_ROOF && !fcamCarRoof(fcamCast.hit) && (V.inside || !fcamPassing(V, exploreCam.cur.target, h)); }
   V.insideT = V.roofNow === V.inside ? 0 : V.insideT + dt;
   // (a gate's low beam, or one step in it before he turns the way he is going, is no roof over him yet)
   if (V.insideT > (V.roofNow && V.still < 1.2 && !fcamRoomAt(exploreCam.cur.target) ? FCAM_GATE_S : 0.25)) { V.inside = V.roofNow; V.insideT = 0; }

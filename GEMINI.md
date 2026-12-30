@@ -308,6 +308,7 @@ Audit (get_session usage, 2026-12-15): almost all cost is cache reads, the whole
 ## 5. Current status
 
 - 2026-12-28 UPDATE 4: Jeremiah approved the look of the rock drill and the quarry shift and of the new blast dust ("Yes" to both; not going live).
+- 2026-12-30 21:35 UTC fix/la-helicopter 36586e9a7: helicopter and ride there, sheet 1 not yet close enough to A-402 (facets, colour, canopy, cabin light), sheet 2 asked for; not shown to him yet.
 - 2026-12-30 21:25 UTC trial/update4c TESTED d54389262 (tip dbc907196): fix/la-days3 931f2b35a joined, 179 of 179 affected files, both builds, smoke, six saves; looked at: cafe at night on Low, rooms at noon. final.sh proven on three entries against live. Join #17 handed over, Join #18 STARTED: hands-mind10 fce4b214, daily-life2, driving-last5, then smooth-play5. Still slower than live on Low at noon: LA beach 2.4 to 5.4 %, street 1.5 to 2.8 %, lot 2.9 %.
 - 2026-12-30 21:00 UTC fix/daily-life2 ca5edf551 READY (Daily life #5, BUG-749). Join order on trial/update4c: la-days3 931f2b35a, hands-mind10 fce4b214, daily-life2 ca5edf551, driving-last5 2ca2cb4f. Daily life #6 STARTED (fix/daily-life3).
 - 2026-12-30 20:55 UTC fix/driving-last5 2ca2cb4f READY 1 (BUG-753 cured, Kuber to the station), named to Join #17 after hands-mind10. Find a way #6 STARTED (fix/driving-last6): BUG-757 (new, broken tracked machine), farm day beside live, five vehicles, BUG-745. Next free number BUG-759.

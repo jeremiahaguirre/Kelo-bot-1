@@ -239,7 +239,10 @@ function laPicturesAhead() {
         Object.entries(LA_PBR).forEach(([k, [set]]) => ['diff', 'nor_gl', 'rough'].forEach(kind => { if (kind !== 'rough' || !(LA_PBR_COLOUR[k] && LA_PBR_COLOUR[k].noRough)) want.add(`assets/textures/cc0/${set}_${kind}_1k.webp`); }));
         LA_FLOORS_USED.map(k => FLOORS[k] && FLOORS[k].surface).concat('carpet').forEach(k => { const S = k && SURFACES[k]; if (S && S.set && !surfacePhotos[S.set]) surfacePhotoFiles(S).forEach(([, url]) => want.add(url)); });
       }
-      laPicturesHeld = [...want].map(url => { const i = document.createElement('img'); i.crossOrigin = 'anonymous'; i.src = url; return i; });   // (asked for as three.js does: the same picture is taken then)
+      const held = laPicturesHeld = [];   // (let go meanwhile, js/latrip.js: what is still asked for goes with it)
+      // (asked for as three.js does: the same picture is taken then. Two a frame: all 29 asked for in one were 47 ms of the frame he set off in)
+      const list = [...want], ask = url => { const i = document.createElement('img'); i.crossOrigin = 'anonymous'; i.src = url; held.push(i); };
+      (async () => { while (list.length && laPicturesHeld === held) { list.splice(0, document.hidden ? list.length : 2).forEach(ask); if (list.length) await keloNextFrame(); } })();
     }
 // Low has no photo sets (as at home, look.js lookCC0Material): the same materials get the drawn finish (texture
 // and bump, js/materials.js) instead, never flat colour. Called again when the level changes in LA.

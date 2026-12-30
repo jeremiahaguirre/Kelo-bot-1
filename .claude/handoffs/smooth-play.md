@@ -1,3 +1,29 @@
+# Smooth play #6 (2026-12-30), branch fix/smooth-play5 = trial/update4c 75f69b7f9 + this. For update 4, NOT live. No PR, no AI lines. STOPPED, context full; go on as Smooth play #7
+READY 1: TESTED SHA 6df33fb6e (after it only notes). Affected tests 124 of 124 files (base 75f69b7f9), both builds, smoke 174 models, 0 page errors, 0 local 4xx; live's six saves (plain, farm whole, farm half, quarry, made in LA, without LA) nothing lost, 0 page errors. NOT run: full npm test; no day or trip in LA was PLAYED on it (only fixed lenses and the shoot's rehearsal); the Windows app.
+
+## 1. LA against live dd79b23dd, before and after (perf-same, one lens in both, 2 copies, both orders, one run each order; + = ours slower). No graphics card here: processor time only, drawing itself is NOT in it
+| place, hour | Low before / after | Balanced before / after | High before / after |
+|---|---|---|---|
+| street 12 | +4.1 / -11.9 | +0.6 / -10.3 | -0.2 / -9.4 |
+| street 22 | +3.9 / -12.0 | +2.7 / -7.5 | +3.6 / -8.0 |
+| beach 12 | +7.4 / -6.7 | +3.2 / -9.8 | +2.8 / -10.3 |
+| beach 22 | +5.9 / -6.7 | +4.3 / -7.1 | +5.4 / -6.3 |
+| station 12 | +3.7 / -20.1 | +1.0 / -18.3 | -0.7 / -19.5 |
+| station 22 | +1.9 / -20.6 | +0.5 / -16.4 | +1.4 / -16.6 |
+| lot, shoot 12 | +6.2 / -14.3 | +2.7 / -15.1 | +3.0 / -13.8 |
+| lot, shoot 22 | +3.2 / -11.0 | +1.1 / -10.1 | +2.7 / -13.2 |
+Standard error 0.1 to 2.1 after, up to 3.3 before. Before = 67dd6af09 + la-days2. "street" is a lens beside the studio lot. At the lot he walks in ours and stands in live.
+What a graphics card gets to draw is NOT below live everywhere (ours against live, all 12 runs of each place): triangles beach +2.4 to +3.4 %, lot +1.5 % on Low and +9 to +11 % on Balanced and High (the coffee house near by, in full), street -7 to +4, station -7 to -6; draws street +2 to +5 %, beach 0 to +4, station +2 to +6, lot -2 to +3. One session is left out of that: Balanced at 22:00, first order, had more in all three places (beach +15 % draws, +10.5 % triangles), the other order not: why was not looked into.
+## 2. Cured
+a. js/homeaway.js laRest: a part of LA (shops, towers, station, studio, parked cars, people) out of the picture AND out of the sun's box sits out the drawing, and is looked at for movement every tenth frame only, till it comes near the picture: brought up to date in that frame. Never one within 12 u of him, with a lamp, or drawn wherever one looks. Off: window.KELO_LA_REST_OFF. This is nearly all of the gain. Whoever reads matrixWorld of such a thing directly may read one ten frames old (getWorldPosition is right).
+   Proof: tests/la-rest.test.js (1500 random frames against places worked out beside it; five ways of breaking it are each seen); scripts/la-rest-same.js in the game, 200 spots on the final build: things left out whose own box meets the picture or the sun's box 0 of 170,847, the check sees a part taken out by hand 20 of 20; ten pictures: 765 dots differ, 643 between two pictures of the same.
+b. The three street sets on the backlot (190,000 triangles, 21 draws in every picture of the beach) have far shapes, 75,000 and 6: tools/blender/studio/set_far.py, js/lastudiolot.js laStreetLook, from 140 u, back at 130, chosen as each picture begins. smooth-play5/street-far-noon.jpg and -night.jpg (whole left, far right, twice as large, 150 u): 1 to 2 of 255 mean difference. RUN set_far.py AGAIN when one of the sets changes (and shrink.mjs). Blender's numpy: la-days.md, "Trap".
+c. js/solid.js: less work for the same answer; its share at the lot 0.14 to 0.12-0.15 ms: NO gain to be seen. solidArmRoom asks 8 to 16 times every other frame: not taken apart.
+## 3. For LA studio (js/lastudiolot.js, its machine had ended): in the join laGateTick and laFaceTick stay above my block "if (T.done === 'all')". Lamps outside the big groups, else the whole group is always gone through. Its new models are drawn in full from everywhere: look from 150 u; set_far.py can make far shapes.
+## 4. NOT BEGUN: BUG-677, BUG-747, the long frames in LA (scripts/hitches.cjs). play_la and a played day with laRest on: do that first (day.js of la-days; a door, a lift and the train seen from both sides).
+Tools: perf-same areas station, spot (EYE=), TELL=1, SNAP=<path>; smooth-play5/tab.sh and tab.py (the table; S= to your scratchpad), farpic.js + fp.py (whole against far).
+
+# Below: Smooth play #5, older
 # Smooth play #5 (2026-12-30), branch fix/smooth-play4 = trial/update4c e2d81eb + this. For update 4, NOT live. No PR, no AI lines
 READY 1: TESTED SHA fbe5776 (after it only notes). Affected tests against e2d81eb: 87 of 725 files picked, all passed but one (tests/graphics-level-names, scripts/cam-cabs.cjs of the trial took any level's name); cured, that file and tests/chunk-trim run again: pass. Syntax, build:site, build:web, smoke 174 models, 0 page errors, 0 local 4xx. Live's six saves (plain, farm whole, farm half, quarry, made in LA, without LA): nothing lost, 0 page errors. NOT run: full npm test, the Windows app itself.
 

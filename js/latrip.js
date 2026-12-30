@@ -128,7 +128,7 @@ function laHomeLine(st) {
       const path = laMakePath(pts);
       // the stop: the distance along the line nearest the station's stop point
       let best = 0, bd = Infinity;
-      for (let s = 0; s <= path.len; s += 0.5) { const p = laPathAt(path, s); const d = Math.hypot(p.x - st.stop.x, p.z - st.stop.z); if (d < bd) { bd = d; best = s; } }
+      for (let s = 0; s <= path.len;) { const p = laPathAt(path, s); const d = Math.hypot(p.x - st.stop.x, p.z - st.stop.z); if (d < bd) { bd = d; best = s; } s += Math.max(1, Math.floor((d - bd) / 0.5)) * 0.5; }   // (along the line nobody comes nearer by more than he goes: those between cannot be the nearest)
       // the train's front sits half its length ahead of the stop point (its middle at the stop)
       const T = 2 * LA_CAR.len + LA_CAR.gap;
       return { path, stopS: Math.min(path.len, best + T / 2) };
@@ -1311,6 +1311,7 @@ async function laTripStart(reason = 'Off to LA') {
         const walking = laWalkTo(st.entrance);
         walking.catch(() => {});   // (broken off while the train is made: said below, once)
         // (the train is made now, a few ms a frame while he walks, and drawn when it comes; its lights are prepared for on the way)
+        if (!document.hidden) { await keloNextFrame(); await keloNextFrame(); if (laTrip.abort) throw new Error('aborted'); }   // (not in the frame he sets off in: his way is looked for in that one)
         laTrip.train = await laInFrames(laBuildTrainSteps(), LA_SLICE_SEEN_MS);
         const trainReady = laPrepareForTrain(laTrip.train).catch(e => { if (String(e && e.message) !== 'aborted') console.warn('LA train', e); });
         // (the station's own shapes and the train's go to the graphics card on the way too, a few a frame: js/shaderwarm.js)

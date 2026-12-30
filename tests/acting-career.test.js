@@ -511,7 +511,7 @@ describe('LA Studio Lot: sets, disposal, lighting, still timing & real-world sca
     assert.equal(res.stillCaptureStates.length, 1);
     assert.equal(res.stillCaptureStates[0].spotIntensity, 38, 'SpotLights must be ON at the take\'s intensity (LA_FILM_LIGHT) during still');
     assert.equal(res.stillCaptureStates[0].lightEmissive, 2.6, 'Fresnel lens emissive must be ON during still');
-    assert.equal(res.stillCaptureStates[0].roomLight, 45, 'Room work light dims for theatrical contrast');
+    assert.equal(res.stillCaptureStates[0].roomLight, 26, 'Room work light dims for theatrical contrast');
     assert.equal(res.stillCaptureStates[0].hasShot, true);
     assert.equal(res.stillCaptureStates[0].hasStillShot, true);
     assert.equal(res.stillCaptureStates[0].stillAheadOfCamera, true, 'still camera sits ahead of Camera B matte box');

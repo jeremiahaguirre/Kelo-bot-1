@@ -107,7 +107,7 @@ function shaderWarmTexturesOf(m, early) {
       let all = true;
       const look = t => {
         if (!t || !t.isTexture || t.isRenderTargetTexture || t.isVideoTexture || P.queued.has(t)) return;
-        if (!t.version || !t.image || t.image.complete === false) { all = false; return; }
+        if (!t.version || !t.image || t.image.complete === false || pictureStandIns.has(t)) { all = false; return; }
         if (early === true && typeof t.image.getContext === 'function') { all = false; return; }   // (a drawn sheet may still get more on it: the signs' were sent five times)
         if (renderer.properties.get(t).__version === t.version) return;
         P.queued.add(t);
@@ -122,6 +122,7 @@ function shaderWarmTexturesOf(m, early) {
 // only then handed to whoever asked for it. Before the first picture and in the tunnel's dark they are handed over at once.
 const shaderWarmArrived = [];
 function shaderWarmHandOver({ texture, image, then, copy }, send) {
+      pictureArrived(texture);
       const made = copy && copy.flipY === texture.flipY && !texture.premultiplyAlpha;
       texture.image = made && send ? copy.bitmap : image;
       texture.needsUpdate = true;
@@ -167,11 +168,12 @@ if (typeof THREE !== 'undefined' && THREE.TextureLoader && THREE.ImageLoader) {
     if (files.setCache) files.setCache(this.cache);
     files.setCrossOrigin(this.crossOrigin);
     files.setPath(this.path);
+    pictureStandIn(texture, (this.path || '') + url);
     const came = (image, copy) => {
       const it = { texture, image, then: onLoad, copy };
       if (shaderWarmPlaying() && !steadyLightsInTheDark()) shaderWarmArrived.push(it); else shaderWarmHandOver(it, false);
     };
-    shaderWarmUnpack((this.path || '') + url, came, () => files.load(url, came, onProgress, onError));
+    shaderWarmUnpack((this.path || '') + url, came, () => pictureAsk(texture, again => files.load(url, came, onProgress, again), onError));
     return texture;
   };
 }

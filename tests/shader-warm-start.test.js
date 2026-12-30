@@ -7,7 +7,7 @@ const vm = require('node:vm');
 
 // js/shaderwarm.js before the first picture: every material is asked for the moment the world stands, the game runs a few frames
 // with nothing drawn, what has come since is prepared with the lamps as they are then, the finished shaders are taken up in slices, and only then is the world drawn
-const src = fs.readFileSync(path.join(__dirname, '..', 'js', 'shaderwarm.js'), 'utf8');
+const src = ['picturestandins.js', 'shaderwarm.js'].map(f => fs.readFileSync(path.join(__dirname, '..', 'js', f), 'utf8')).join('\n');
 function make({ slow = 0, noAsync = false } = {}) {
   const timers = [], hooks = [], log = [];
   const ctx = vm.createContext({ timers, hooks, log, console, document: { hidden: false }, slow, noAsync });

@@ -116,6 +116,7 @@ function keloHandoffDeep(y, u, obj) { return y + u.hoH * obj.scale.y * 0.45 - ke
 function keloHandoffSwap(old, obj, opts) {
       opts = opts || {};
       const H = keloHand, can = keloHandoffCan(Boolean(opts.from || opts.lies)), lets = keloHandoffCan(true);
+      if (obj && typeof pcCanByHandle === 'function') pcCanByHandle(obj);   // (a watering can by its handle, js/plantcare.js)
       // (measured as it is, before it bends over his hands, js/softness.js: a bent one was set down in the air)
       if (obj && !obj.userData.realModelPending) keloHandoffMeasure(obj);
       // something still on its way into his hands: it never got there
@@ -453,7 +454,7 @@ function keloHandoffKeep(obj, dt) {
         // (where its own faces are at the height it is held: an easel, a bench, a guitar stood 9 to 28 cm from either palm)
         if (!(obj.userData.fist || obj.userData.pushTool)) { const G = keloGrips(obj); if (G) { obj.updateMatrix(); K.l.copy(G.hold.l).applyMatrix4(obj.matrix); K.r.copy(G.hold.r).applyMatrix4(obj.matrix); K.fits = true; } }
       }
-      const on = K.fits && typeof keloAnim !== 'undefined' && !state.riding && keloAnim.mode !== 'dig' && keloAnim.mode !== 'weld' && !(typeof keloClip !== 'undefined' && keloClip.cur) && !(typeof keloReach !== 'undefined' && keloReach.fn);
+      const on = K.fits && typeof keloAnim !== 'undefined' && !state.riding && keloAnim.mode !== 'dig' && keloAnim.mode !== 'weld' && !(typeof keloClip !== 'undefined' && keloClip.cur) && !(typeof keloReach !== 'undefined' && keloReach.fn && keloReach.asks !== false);   // (a step whose hands have nothing to do just now asks for nothing)
       K.w = Math.max(0, Math.min(1, K.w + (on ? dt / KELO_KEEP.on : -dt / KELO_KEEP.off)));
       const w = smoothstep(K.w); if (w <= 0.001 || w <= _hoReach.w) return;
       keloGroup.localToWorld(_hoL.copy(K.l)); keloGroup.localToWorld(_hoR.copy(K.r)); _hoReach.l = _hoL; _hoReach.r = _hoR; _hoReach.w = w; K.on = true;

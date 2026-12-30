@@ -819,6 +819,15 @@ async function projectBenchWork(p, plan, wip, stack, stackAt, fromLogs, stepTo =
 // in front of it), and the forklift takes it from there: forks slid in under it, lifted, driven out to its spot
 // and set down. A piece built but not yet out (the run stopped) waits where it is for the next try.
 const projectWaitingOut = {};
+// A tall slim piece (a birdhouse on its post, 1.75 m) is made lying along the bench, not standing on it: its roof was 2.65 m up and he sanded the air under it.
+// Its middle stays over the spot it was put on, its foot to his right
+const PROJECT_LIES = 1.3;   // (units: taller than this over the bench and more than twice as tall as it is wide)
+function projectLayOnBench(wip) {
+      const y = wip.position.y, b = new THREE.Box3().setFromObject(wip), s = b.getSize(new THREE.Vector3()), c = b.getCenter(new THREE.Vector3());
+      if (b.isEmpty() || s.y < PROJECT_LIES || s.y < 2 * Math.max(s.x, s.z)) return false;
+      wip.rotation.z = Math.PI / 2; wip.updateMatrixWorld(true);
+      const l = new THREE.Box3().setFromObject(wip), k = l.getCenter(new THREE.Vector3()); wip.position.x += c.x - k.x; wip.position.z += c.z - k.z; wip.position.y += y - l.min.y; wip.updateMatrixWorld(true); return true;
+    }
 // Where the forks go in under a piece standing on its floor, the forks heading along f ({ x, z }, unit; the
 // truck square to the world's axes): the height (world y of the forks' underside) at which both tines slide
 // through without touching it and have a member of it close above them to lift it by, and the truck's
@@ -1091,16 +1100,18 @@ async function buildProject(id, originLabel = 'Building Something Real') {
           const benchTop = typeof projectBenchTop === 'function' ? projectBenchTop(bench) : { x: bench.x, y: getIslandGroundHeight(bench.x, bench.z) + 0.8, z: bench.z - 1.4 };
           // (the stack and the piece on the front half of the top, where his arms reach: the top's centre is 0.9 m
           // in front of where he stands)
-          const stackAt = { x: projectStackX(benchTop), y: benchTop.y, z: benchTop.z + (fromLogs ? -0.2 : 0.2) };
+          // The piece at its real size on the bench, put together from its parts one by one (big builds, a treehouse
+          // platform, in sections that fit on the bench)
+          const piece = finishBuildModel(lifeSize(realSize(plan.build()), 2.8), plan, { fromLogs });
+          piece.position.set(benchTop.x - 0.3, benchTop.y, benchTop.z + 0.1);
+          const lies = projectLayOnBench(piece); if (lies) piece.position.z += 0.2;   // (a long one before the boards, which lie behind it)
+          const stackAt = { x: projectStackX(benchTop), y: benchTop.y, z: benchTop.z + (fromLogs || lies ? -0.2 : 0.2) };
           let stack = null;
           if (typeof setCarriedObject === 'function') {
             await projectStackDown(stackAt, o => { stack = o; });
           }
           if (p.status === 'paused' || p.status === 'abandoned') { projectStackGone(stack); return false; }
-          // The piece at its real size on the bench, put together from its parts one by one (big builds, a treehouse
-          // platform, in sections that fit on the bench)
-          wip = finishBuildModel(lifeSize(realSize(plan.build()), 2.8), plan, { fromLogs });
-          wip.position.set(benchTop.x - 0.3, benchTop.y, benchTop.z + 0.1);
+          wip = piece;
           scene.add(wip);
           const r = await projectBenchWork(p, plan, wip, stack, stackAt, fromLogs, stepTo);
           stack = null;
@@ -1110,7 +1121,7 @@ async function buildProject(id, originLabel = 'Building Something Real') {
           if (typeof setCarriedObject === 'function') {
             const carry = wip.clone();
             carry.userData = { ...wip.userData };
-            setCarriedObject(carry, 0, { from: wip });
+            setCarriedObject(carry, 0, { from: wip, turned: true });   // (one that lay down comes up in his hands)
             if (typeof keloHandoffSettled === 'function') await keloHandoffSettled();
           }
           return true;

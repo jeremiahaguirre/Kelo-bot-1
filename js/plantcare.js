@@ -541,7 +541,7 @@ function buildGardenTap3D() {
       drain.rotation.x = -Math.PI / 2;
       drain.position.set(0, 0.085, 0.24);
       g.add(pad, post, head, spout, lever, drain);
-      g.userData.lever = lever;
+      g.userData.lever = lever; g.userData.knob = knob;
       scene.add(g);
       if (typeof worldObstacles !== 'undefined') worldObstacles.push({ x: PC_TAP.x, z: PC_TAP.z, r: 0.35 });
       if (typeof makeSignMesh === 'function') {
@@ -702,8 +702,16 @@ function pcTip(k) { if (!pcHeld) return; pcHeld.tip = k; const F = pcHeld.obj.us
 function pcPourHands() {
       const H = pcHeld; if (!H || !H.obj.userData.fist || typeof setKeloReach !== 'function') return () => {};
       const l = new THREE.Vector3(), r = new THREE.Vector3(), ar = new THREE.Vector3(), run = keloClock();
-      const fn = () => { keloGroup.localToWorld(r.set(0.14 + 0.09 * Math.sin(run() / 900), 1.45, 0.62 + 0.3 * Math.min(1, H.tip / 0.8))); H.obj.updateWorldMatrix(true, false); H.obj.localToWorld(l.copy(H.foot)); ar.set(0, 1, 1).transformDirection(H.obj.matrixWorld); return { l, r, ar }; };
+      const fn = () => { keloGroup.localToWorld(r.set(0.14 + 0.09 * Math.sin(run() / 900), 1.45, 0.62 + 0.3 * Math.min(1, H.tip / 0.8))); H.obj.updateWorldMatrix(true, false); H.obj.localToWorld(l.copy(H.foot)); ar.set(0, 1, 1).transformDirection(H.obj.matrixWorld); return { l, r, ar, own: true, gl: 0.15, gr: 0.9 }; };
       setKeloReach(fn, 10 * 60000, { held: true }); return () => clearKeloReach(fn);
+    }
+// A watering can as it comes out of the Storehouse (its spout along its own x): in his right fist by its handle from the first, its spout ahead of him
+function pcCanByHandle(obj) {
+      const u = obj.userData; if (u.fist || u.realModelPending || !/watering can/i.test(u.itemName || '')) return;
+      const p = obj.position.clone(), q = obj.quaternion.clone(), parent = obj.parent; if (parent) parent.remove(obj); obj.position.set(0, 0, 0); obj.quaternion.identity(); obj.updateMatrixWorld(true);
+      const b = new THREE.Box3().setFromObject(obj), k = obj.scale.x || 1, m = (b.max.x - b.min.x) / PC_CAN.long / k; obj.position.copy(p); obj.quaternion.copy(q); if (parent) parent.add(obj); obj.updateMatrixWorld(true);
+      if (b.isEmpty() || b.max.x - b.min.x < 1.4 * (b.max.z - b.min.z)) return;
+      u.fist = { at: [b.min.x / k + PC_CAN.grip[0] * m, b.min.y / k + PC_CAN.grip[1] * m, (b.min.z + b.max.z) / 2 / k], thick: PC_CAN.thick * m, q: new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), -Math.PI / 2) };
     }
 function pcHoldCan() {
       const had = typeof carriedObject !== 'undefined' && carriedObject && PC_CAN_RE.test(carriedObject.userData.itemName || '') && typeof keloHand !== 'undefined' && carriedObject.parent === keloGroup ? carriedObject : null;
@@ -715,15 +723,16 @@ function pcHoldCan() {
         carriedObject = null;
         setCarriedObject(obj, 0, { inHand: true });
         // (from where it was, swung round; his hands come together round it as it turns)
+        const ahead = Boolean(can.userData.fist);   // (by its handle already, its spout ahead)
         const turn = k => {
-          const e = smoothstep(k);
+          const e = ahead ? 1 : smoothstep(k);
           can.rotation.y = y * e;
           if (band) u.carryBand = { ...band, w: Math.max(band.w, w0 * Math.cos(y * smoothstep(Math.min(1, k + 0.22)))) };   // (a little ahead of it: they take a moment)
           if (tilt.parent) tilt.position.copy(p0).sub(obj.position).multiplyScalar(1 - e);
         };
         if (typeof keloHoldInHands === 'function') keloHoldInHands('walk');
         turn(0);
-        keloTween(1000, turn);
+        if (!ahead) keloTween(1000, turn);
       } else if (!had && typeof setCarriedObject === 'function') setCarriedObject(pcHeld.obj);
       state.microPose = 'normal';
       return pcHeld;
@@ -826,6 +835,18 @@ async function pcSetCanUnderTap(down) {
       }
     }
 
+// The tap's lever turned to a in half a second, and his nearer hand on its knob meanwhile
+async function pcTapLever(a) {
+      const L = pcTapGroup && pcTapGroup.userData.lever; if (!L) return;
+      const a0 = L.rotation.y; await keloTween(500, k => { L.rotation.y = a0 + (a - a0) * smoothstep(k); }); L.rotation.y = a;
+    }
+function pcTapHand() {
+      const knob = pcTapGroup && pcTapGroup.userData.knob; if (!knob || typeof setKeloReach !== 'function') return () => {};
+      const p = new THREE.Vector3(), q = new THREE.Vector3(); let side = null;
+      const fn = () => { knob.getWorldPosition(p); if (!side) side = keloGroup.worldToLocal(q.copy(p)).x < 0 ? 'l' : 'r'; return { [side]: p, ['g' + side]: 0.7, own: true }; };
+      setKeloReach(fn, 20000, { held: true }); return () => clearKeloReach(fn);
+    }
+
 // Water running from the tap's spout into the can (or onto the drain if nothing is under it)
 function pcTapSource() {
       const spout = pcTapSpout(), down = new THREE.Vector3(0, -0.4, PC_TAP_SIDE * 0.35).normalize();
@@ -851,13 +872,17 @@ async function refillCan(originLabel = 'Filling the Watering Can') {
       if (useTap) {
         if (!(await pcWalkTo({ x: PC_TAP.x, z: PC_TAP.z + PC_TAP_SIDE * 1.0, face: PC_TAP_SIDE < 0 ? 0 : Math.PI }, 'the garden tap'))) return false;
         await pcSetCanUnderTap(true);
-        if (pcTapGroup) pcTapGroup.userData.lever.rotation.y = -1.2;
         state.speechBubble = 'Lever up... and the water runs.';
         renderAllUI();
+        // (his hand on the lever's knob, over and back again; the lever turned by itself, his hands out before him round nothing)
+        const free = pcTapHand();
+        await pcWait(600);
+        await pcTapLever(-1.2);
         pcWater.source = pcTapSource();
-        await pcWait(3600);
+        await pcWait(3000);
+        await pcTapLever(0);
         pcWater.source = null;
-        if (pcTapGroup) pcTapGroup.userData.lever.rotation.y = 0;
+        free();
         await pcWait(400);
         await pcSetCanUnderTap(false);
       } else {

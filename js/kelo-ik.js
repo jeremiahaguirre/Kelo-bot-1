@@ -102,7 +102,7 @@ function keloReachTargets() {
       if (!keloReach.fn) return null;
       if (Date.now() > keloReach.until) { keloReach.fn = null; return null; }
       try {
-        const p = keloReach.fn();
+        const p = keloReach.fn(); keloReach.asks = Boolean(p);
         if (!p) return null;
         keloReach.said = p;
         const ok = q => q && Number.isFinite(q.x) && Number.isFinite(q.y) && Number.isFinite(q.z) ? q : null;

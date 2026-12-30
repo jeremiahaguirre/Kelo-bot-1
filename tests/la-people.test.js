@@ -16,7 +16,7 @@ const SRC = fs.readFileSync(path.join(ROOT, 'js', 'lacrowd.js'), 'utf8');
 const TABLE = (() => {
   const m = SRC.match(/const LA_PEOPLE_MODELS = \[([\s\S]*?)\];/);
   assert.ok(m, 'LA_PEOPLE_MODELS is in js/lacrowd.js');
-  return [...m[1].matchAll(/\{\s*file:\s*'([^']+)',\s*h:\s*([\d.]+)\s*\}/g)].map(x => ({ file: x[1], h: Number(x[2]) }));
+  return [...m[1].matchAll(/\{\s*file:\s*'([^']+)',\s*h:\s*([\d.]+)(,\s*close:\s*true)?\s*\}/g)].map(x => ({ file: x[1], h: Number(x[2]), close: Boolean(x[3]) }));
 })();
 
 function readGlb(file) {
@@ -206,7 +206,7 @@ describe('LA people models', () => {
 
   it('dresses each copy in its own colours with one shared program, and frees those materials with LA', () => {
     assert.match(SRC, /m\.customProgramCacheKey = \(\) => 'la-people-dress';/);
-    assert.match(SRC, /if \(n === 0\) return;/);
+    assert.match(SRC, /if \(n === 0\) return null;/);
     assert.match(SRC, /m\.defines = Object\.assign\(\{\}, o\.material\.defines\);/);
     const lamap = fs.readFileSync(path.join(ROOT, 'js', 'lamap.js'), 'utf8');
     assert.match(lamap, /if \(c\.userData\.laOwnMaterial\) c\.material\.dispose\(\);/);
@@ -215,11 +215,48 @@ describe('LA people models', () => {
   });
 
   it('keeps the Kenney characters as the stand-in if our files cannot load', () => {
-    assert.match(SRC, /if \(own\.length\) return own;/);
+    assert.match(SRC, /if \(own\.length\) \{ laFetchClosePeople\([^;]*; return own; \}/);
     for (const n of ['character-female-a', 'character-worker']) {
       assert.ok(SRC.includes(`'${n}'`));
       assert.ok(fs.existsSync(path.join(ROOT, 'assets', 'models', 'cc0', 'kenney', 'mini-characters', n + '.glb')));
     }
+  });
+});
+
+// BUG-755: from near they were dolls (tube shoulders, no fingers, painted faces). Those marked close in the table have a second model on the same bones
+describe('LA people from near', () => {
+  const byName = g => { const s = g.json.skins[0], m = readAccessor(g, s.inverseBindMatrices).rows; return new Map(s.joints.map((n, i) => [g.json.nodes[n].name, m[i]])); };
+  for (const { file } of TABLE.filter(t => t.close)) {
+    it(`${file}: one skinned mesh and one material, a picture and a relief, under 1 MB and 16 000 triangles`, () => {
+      const g = readGlb(path.join(DIR, 'close', file + '.glb')), j = g.json, prim = j.meshes[0].primitives[0];
+      assert.equal(j.meshes.length, 1); assert.equal(j.meshes[0].primitives.length, 1); assert.equal(j.materials.length, 1); assert.equal(j.images.length, 2); assert.ok(!j.animations, 'the clips are the light one\'s');
+      assert.ok(g.bytes < 1024 * 1024, `${g.bytes} bytes`); const tris = j.accessors[prim.indices].count / 3; assert.ok(tris > 8000 && tris < 16000, `${tris} triangles`);
+      assert.equal(j.materials[0].alphaMode, 'MASK', 'hair is cut out, not see-through: no sorting');
+    });
+    it(`${file}: it hangs on the very same bones as the one seen from far (nothing jumps when they change)`, () => {
+      const near = byName(readGlb(path.join(DIR, 'close', file + '.glb'))), far = byName(readGlb(path.join(DIR, file + '.glb')));
+      assert.deepEqual([...near.keys()].sort(), [...far.keys()].sort());
+      for (const [n, m] of near) m.forEach((v, i) => assert.ok(Math.abs(v - far.get(n)[i]) < 1e-4, `${n} ${i}`));
+    });
+    it(`${file}: fingers told apart, and both wear the same shirt and trousers`, () => {
+      const g = readGlb(path.join(DIR, 'close', file + '.glb')), j = g.json, prim = j.meshes[0].primitives[0], P = readAccessor(g, prim.attributes.POSITION).rows, W = readAccessor(g, prim.attributes.WEIGHTS_0), J = readAccessor(g, prim.attributes.JOINTS_0).rows;
+      const hand = j.skins[0].joints.findIndex(i => j.nodes[i].name === 'handL'); let n = 0; P.forEach((p, i) => { const k = J[i].indexOf(hand); if (k >= 0 && W.rows[i][k] / W.max > 0.9) n++; });
+      assert.ok(n > 150, `${n} points in one hand (24 in the drawn one)`);
+      const C = readAccessor(g, prim.attributes.COLOR_0), rig = readGlb(path.join(DIR, file + '.glb')).json.nodes.find(q => q.extras && q.extras.topLin).extras;
+      for (const k of ['topLin', 'bottomLin']) assert.ok(C.rows.some(c => Math.hypot(...[0, 1, 2].map(i => c[i] / C.max - rig[k][i])) < 0.004), k);
+    });
+  }
+  it('the nearest few change, not one that goes to and fro at the edge, and none who are not seen', async () => {
+    const THREE = await import('three'), cut = SRC.slice(SRC.indexOf('// p seen from near or from far.'), SRC.indexOf('// A copy of a skinned model with its own bones'));
+    const F = Function('THREE', 'graphicsLevel', 'laDressMesh', `const LA_PEOPLE_CLOSE = ${SRC.match(/const LA_PEOPLE_CLOSE = (\{[^;]*\});/)[1]}; ${cut}; return { laClosePeople, LA_PEOPLE_CLOSE };`)(THREE, 'balanced', () => {});
+    const geo = new THREE.BoxGeometry(), mat = new THREE.MeshBasicMaterial(), tpl = new THREE.SkinnedMesh(geo, mat); tpl.bind(new THREE.Skeleton([Object.assign(new THREE.Bone(), { name: 'hips' })]), new THREE.Matrix4());
+    const src = { close: { mesh: tpl, names: ['hips'] } }, person = x => { const root = new THREE.Group(), b = Object.assign(new THREE.Bone(), { name: 'hips' }), body = new THREE.SkinnedMesh(geo, mat); root.add(b, body); body.bind(new THREE.Skeleton([b]), new THREE.Matrix4()); root.position.x = x; return { root, body, src }; };
+    const C = { people: [3, 5, 40].map(person) }, near = () => C.people.map(p => Boolean(p.closeMesh && p.closeMesh.visible)), L = F.LA_PEOPLE_CLOSE;
+    F.laClosePeople(C, 0, 1.5, 0); assert.deepEqual(near(), [true, true, false]); assert.deepEqual(C.people.map(p => p.body.visible), [false, false, true], 'one or the other, never both');
+    assert.equal(C.people[0].closeMesh.skeleton.bones[0], C.people[0].body.skeleton.bones[0], 'on the bones they walk with');
+    C.people[1].root.position.x = L.near.balanced + 1; F.laClosePeople(C, 0, 1.5, 0); assert.equal(near()[1], true); C.people[1].root.position.x += 1; F.laClosePeople(C, 0, 1.5, 0); assert.equal(near()[1], false);
+    C.people[0].root.visible = false; F.laClosePeople(C, 0, 1.5, 0); assert.equal(near()[0], false);
+    const D = { people: Array.from({ length: 12 }, (_, i) => person(11 - i)) }; F.laClosePeople(D, 0, 1.5, 0); assert.equal(D.people.filter(p => p.closeMesh && p.closeMesh.visible).length, L.most.balanced); assert.equal(D.people[11].closeMesh.visible, true, 'the nearest is one of them');
   });
 });
 

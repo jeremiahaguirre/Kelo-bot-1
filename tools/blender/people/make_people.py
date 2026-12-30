@@ -558,6 +558,7 @@ def build(P):
 
 if __name__ == '__main__':
     argv = sys.argv[sys.argv.index('--') + 1:] if '--' in sys.argv else []
+    done = os.path.join(OUT, 'close')      # (those with a close model have their light one from make_close.py: not drawn over here unless named)
     for P in PEOPLE:
-        if not argv or P['name'] in argv:
+        if P['name'] in argv or (not argv and not os.path.exists(os.path.join(done, P['name'] + '.glb'))):
             build(P)

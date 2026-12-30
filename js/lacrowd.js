@@ -12,11 +12,14 @@
 // Our people, in the order the crowd hands them out (index 4 is the worker, in hard hat and vest: not for the studio's crew).
 // h = standing height in metres (each file's own height; make_people.py says where each comes from).
 const LA_PEOPLE_MODELS = [
-  { file: 'woman-a', h: 1.64 }, { file: 'man-a', h: 1.78 }, { file: 'woman-b', h: 1.70 }, { file: 'man-b', h: 1.86 },
+  { file: 'woman-a', h: 1.64, close: true }, { file: 'man-a', h: 1.78, close: true }, { file: 'woman-b', h: 1.70 }, { file: 'man-b', h: 1.86 },
   { file: 'worker', h: 1.75 }, { file: 'woman-c', h: 1.58 }, { file: 'man-c', h: 1.69 }, { file: 'woman-d', h: 1.67 },
   { file: 'man-d', h: 1.82 }, { file: 'woman-e', h: 1.61 }, { file: 'man-e', h: 1.73 }, { file: 'man-f', h: 1.90 }
 ];
 const LA_PEOPLE_DIR = 'assets/models/people/';
+// close: seen from near they are a second model on the very same bones (assets/models/people/close, a real body, face and hands, cloth with its folds:
+// tools/blender/people/make_close.py), fetched after the others; from far the light one. near: up to there (u) by graphics level, and how many at once
+const LA_PEOPLE_CLOSE = { near: { fast: 9, balanced: 16, high: 22 }, most: { fast: 3, balanced: 6, high: 9 }, now: 0 };
 const LA_PEOPLE_FILES = ['character-female-a', 'character-male-b', 'character-female-c', 'character-male-e', 'character-worker'];
 const LA_PERSON_H = 2.75;                 // the Kenney stand-ins' height in world units (about 1.72 m)
 const LA_PERSON_HMIN = 1.55, LA_PERSON_HMAX = 1.90; // every person stays an adult's height, in metres
@@ -54,13 +57,48 @@ function laFetchPeople() {
           // the walk clip's ground speed and the height come with the file (the rig's extras); the table is the fallback
           let walkMps = 0, h = LA_PEOPLE_MODELS[i].h, topLin = null, bottomLin = null;
           g.scene.traverse(o => { const u = o.userData; if (u && u.walkMps) { walkMps = u.walkMps; if (u.heightM) h = u.heightM; topLin = u.topLin || null; bottomLin = u.bottomLin || null; } });
-          own.push({ g, own: true, h, walkMps: walkMps || 0.85 * h / 1.75, file: LA_PEOPLE_MODELS[i].file, topLin, bottomLin });
+          own.push({ close: LA_PEOPLE_MODELS[i].close ? {} : null, g, own: true, h, walkMps: walkMps || 0.85 * h / 1.75, file: LA_PEOPLE_MODELS[i].file, topLin, bottomLin });
         });
-        if (own.length) return own;
+        if (own.length) { laFetchClosePeople(L, own.filter(o => o.close)); return own; }
         return laLoadPeopleQueue(L, LA_PEOPLE_FILES.map(n => 'assets/models/cc0/kenney/mini-characters/' + n + '.glb'))
           .then(kl => kl.filter(Boolean).map(g => { prep(g); return { g, own: false }; }));
       }).then(list => (laCrowdSrc.gltfs = list));
       return laCrowdSrc.loading;
+    }
+
+// The close models: one skin (its picture, relief and shape) to each file, used by every copy of that person
+function laFetchClosePeople(L, list) {
+      laLoadPeopleQueue(L, list.map(o => LA_PEOPLE_DIR + 'close/' + o.file + '.glb')).then(gs => gs.forEach((g, i) => {
+        if (!g) return;
+        g.scene.traverse(o => { if (o.isSkinnedMesh && !list[i].close.mesh) { if (typeof matchRendererEncoding === 'function') matchRendererEncoding(o.material); list[i].close.names = o.skeleton.bones.map(b => b.name); list[i].close.mesh = o; } });
+      }));
+    }
+// p seen from near or from far. The close model hangs on the bones he walks with, so nothing of how he moves changes with it
+function laPersonClose(p, on) {
+      const C = p.src && p.src.close, far = p.body; if (!C || !C.mesh || !far) return false;
+      if (on && !p.closeMesh) {
+        const by = new Map(far.skeleton.bones.map(b => [b.name, b])), bones = C.names.map(n => by.get(n)); if (bones.includes(undefined)) { p.src.close = null; return false; }
+        const m = new THREE.SkinnedMesh(C.mesh.geometry, C.mesh.material); m.bind(new THREE.Skeleton(bones, C.mesh.skeleton.boneInverses), C.mesh.bindMatrix);
+        m.position.copy(C.mesh.position); m.castShadow = far.castShadow; m.receiveShadow = true; m.layers.mask = far.layers.mask; m.userData.castLocked = true; m.boundingSphere = far.boundingSphere; m.frustumCulled = far.frustumCulled;
+        if (p.dress) laDressMesh(m, p.src, p.dress);
+        if (p.paint) p.paint(m);
+        far.parent.add(m); p.closeMesh = m;
+      }
+      if (p.closeMesh) { p.closeMesh.visible = on; far.visible = !on; }
+      return on;
+    }
+// Who is near enough: the nearest few, a little further out before one changes back
+const laCloseList = [];
+function laClosePeople(C, cx, cy, cz) {
+      const l = typeof graphicsLevel === 'string' && LA_PEOPLE_CLOSE.near[graphicsLevel] ? graphicsLevel : 'balanced', near = LA_PEOPLE_CLOSE.near[l], most = LA_PEOPLE_CLOSE.most[l], L = laCloseList; L.length = 0;
+      for (const p of C.people) {
+        if (!p.src || !p.src.close || !p.src.close.mesh) continue;
+        const r = p.root.position; p.closeD = Math.hypot(r.x - cx, r.y + 1.5 - cy, r.z - cz) - (p.isClose ? 1.5 : 0);   // (1.5 u in hand for one who is close already)
+        if (p.root.visible && p.closeD < near) L.push(p); else if (p.isClose) p.isClose = laPersonClose(p, false);
+      }
+      if (L.length > most) L.sort((a, b) => a.closeD - b.closeD);
+      L.forEach((p, i) => { const is = i < most; if (is !== Boolean(p.isClose)) p.isClose = laPersonClose(p, is); });
+      LA_PEOPLE_CLOSE.now = Math.min(L.length, most);
     }
 
 // A copy of a skinned model with its own bones (the way three's SkeletonUtils.clone does it)
@@ -92,30 +130,30 @@ function laLinHex(hex, out) {
       return out.set(c[0], c[1], c[2]);
     }
 function laDressCopy(model, src, k) {
-      if (!src.topLin || !src.bottomLin) return;
+      if (!src.topLin || !src.bottomLin) return null;
       const n = laPeopleCopies.get(src.file) || 0;
       laPeopleCopies.set(src.file, n + 1);
-      if (n === 0) return;
-      const top = laLinHex(LA_PEOPLE_TOPS[(n * 7 + k * 3) % LA_PEOPLE_TOPS.length], new THREE.Vector3());
-      const bottom = laLinHex(LA_PEOPLE_BOTTOMS[(n * 3 + k) % LA_PEOPLE_BOTTOMS.length], new THREE.Vector3());
-      model.traverse(o => {
-        if (!o.isSkinnedMesh) return;
-        const m = o.material.clone();
-        // (three's Material.copy leaves defines behind: KELO_LINEAR_COLORS must come along, or every colour is darkened)
-        m.defines = Object.assign({}, o.material.defines);
-        const u = { uFromTop: { value: new THREE.Vector3().fromArray(src.topLin) }, uToTop: { value: top },
-          uFromBottom: { value: new THREE.Vector3().fromArray(src.bottomLin) }, uToBottom: { value: bottom } };
-        m.onBeforeCompile = sh => {
-          Object.assign(sh.uniforms, u);
-          sh.vertexShader = 'uniform vec3 uFromTop, uToTop, uFromBottom, uToBottom;\n' + sh.vertexShader.replace('#include <color_vertex>',
-            '#include <color_vertex>\n#ifdef USE_COLOR\n\tif ( distance( vColor.rgb, uFromTop ) < 0.004 ) vColor.rgb = uToTop;\n\telse if ( distance( vColor.rgb, uFromBottom ) < 0.004 ) vColor.rgb = uToBottom;\n#endif');
-        };
-        m.customProgramCacheKey = () => 'la-people-dress';
-        m.userData.laPeopleDress = u;
-        o.material = m;
-        // (its own material, so it goes when the person goes: js/lamap.js laWorldDispose keeps laShared meshes)
-        o.userData.laOwnMaterial = true;
-      });
+      if (n === 0) return null;
+      const dress = { top: laLinHex(LA_PEOPLE_TOPS[(n * 7 + k * 3) % LA_PEOPLE_TOPS.length], new THREE.Vector3()), bottom: laLinHex(LA_PEOPLE_BOTTOMS[(n * 3 + k) % LA_PEOPLE_BOTTOMS.length], new THREE.Vector3()) };
+      model.traverse(o => { if (o.isSkinnedMesh) laDressMesh(o, src, dress); });
+      return dress;
+    }
+function laDressMesh(o, src, dress) {
+      const m = o.material.clone();
+      // (three's Material.copy leaves defines behind: KELO_LINEAR_COLORS must come along, or every colour is darkened)
+      m.defines = Object.assign({}, o.material.defines);
+      const u = { uFromTop: { value: new THREE.Vector3().fromArray(src.topLin) }, uToTop: { value: dress.top },
+        uFromBottom: { value: new THREE.Vector3().fromArray(src.bottomLin) }, uToBottom: { value: dress.bottom } };
+      m.onBeforeCompile = sh => {
+        Object.assign(sh.uniforms, u);
+        sh.vertexShader = 'uniform vec3 uFromTop, uToTop, uFromBottom, uToBottom;\n' + sh.vertexShader.replace('#include <color_vertex>',
+          '#include <color_vertex>\n#ifdef USE_COLOR\n\tif ( distance( vColor.rgb, uFromTop ) < 0.004 ) vColor.rgb = uToTop;\n\telse if ( distance( vColor.rgb, uFromBottom ) < 0.004 ) vColor.rgb = uToBottom;\n#endif');
+      };
+      m.customProgramCacheKey = () => 'la-people-dress';
+      m.userData.laPeopleDress = u;
+      o.material = m;
+      // (its own material, so it goes when the person goes: js/lamap.js laWorldDispose keeps laShared meshes)
+      o.userData.laOwnMaterial = true;
     }
 
 // One person: { root, mixer, walk, idle, sit, w, rate, own }. scale: the caller's size variation (about 0.9-1.1)
@@ -137,7 +175,7 @@ function laMakePerson(k, scale = 1) {
       // (its geometry and materials belong to the loaded file and are reused next visit: never disposed)
       root.userData.laShared = true;
       root.userData.fx = 'la-people';
-      if (src.own) laDressCopy(model, src, k);
+      const dress = src.own ? laDressCopy(model, src, k) : null; let body = null; model.traverse(o => { if (o.isSkinnedMesh) body = o; });
       root.add(model);
       root.traverse(o => {
         o.layers.enable(LA_LAYER);
@@ -158,7 +196,7 @@ function laMakePerson(k, scale = 1) {
       if (walk) walk.play();
       if (idle) { idle.play(); idle.weight = 0; }
       mixer.update(Math.random() * 2);
-      return { root, mixer, walk, idle, sit, w: 1, rate, heightM, own: !!src.own };
+      return { root, mixer, walk, idle, sit, w: 1, rate, heightM, own: !!src.own, src, body, dress };
     }
 
 // The crowd: built when LA is built (once the files are in), walking the sidewalks
@@ -198,10 +236,10 @@ function laBuildCrowd(W) {
         // somebody at every hatch: the pier's stands, the food stalls, the park's trucks ({ x, y, z, yaw, k: who })
         (W.servers || []).forEach(s => {
           const p = laMakePerson(s.k, 0.95); if (!p) return;
-          p.root.position.set(s.x, s.y, s.z); p.root.rotation.y = s.yaw; p.idleOnly = p.fixed = p.server = true; p.near = s.near || 55; if (s.shell) { p.shell = s.shell; const q = laShopToLocalInv(s.shell.of, s); p.inX = q.x; p.inZ = q.z; } p.root.traverse(o => { if (!o.isMesh) return; o.castShadow = false; if (!s.lamp || !o.isSkinnedMesh) return;
+          p.root.position.set(s.x, s.y, s.z); p.root.rotation.y = s.yaw; p.idleOnly = p.fixed = p.server = true; p.near = s.near || 55; if (s.shell) { p.shell = s.shell; const q = laShopToLocalInv(s.shell.of, s); p.inX = q.x; p.inZ = q.z; } p.paint = o => { if (!o.isMesh) return; o.castShadow = false; if (!s.lamp || !o.isSkinnedMesh) return;
             // (lit by the lamp over the hatch after dark, in a paint of their own: js/lacoast.js laHatchLight)
             if (!o.userData.laOwnMaterial) { const m = o.material.clone(); m.defines = Object.assign({}, o.material.defines); m.onBeforeCompile = o.material.onBeforeCompile; m.customProgramCacheKey = o.material.customProgramCacheKey; o.material = m; o.userData.laOwnMaterial = true; }
-            laHatchLight(W, o.material, [s.lamp], s.lampOn, s.lampDay); });   // (under a roof, and small behind a hatch from far off)
+            laHatchLight(W, o.material, [s.lamp], s.lampOn, s.lampDay); }; p.root.traverse(p.paint);   // (under a roof, and small behind a hatch from far off)
           if (p.walk) p.walk.weight = 0; if (p.idle) p.idle.weight = 1; p.w = 0;
           W.group.add(p.root); W.crowd.people.push(p);
         });
@@ -416,6 +454,7 @@ function laCrowdTick(W, dt) {
         p.now = back;
         if (p.root.visible && (back || (laCrowdFrame + i) % every === 0)) p.mixer.update(dt * every * (p.walking ? (p.rate ? p.speed / p.rate : p.speed * 0.8) : 1));
       }
+      laClosePeople(C, cx, cam.y, cz);
       // nobody stands inside anybody: a walker closer than LA_PERSON_GAP to another person eases away from them
       // (the other way along their sidewalk only ever a few centimetres)
       for (let i = 0; i < C.people.length; i++) {

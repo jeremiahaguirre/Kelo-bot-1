@@ -451,8 +451,10 @@ Original work made for this project in Blender 4.0 by `tools/blender/people/make
 
 | File | Size | Triangles | Height | Licence |
 |---|---|---|---|---|
-| `people/woman-a.glb` | 180 KB | 1874 | 1.65 m | CC0 1.0 (original work) |
-| `people/man-a.glb` | 176 KB | 1778 | 1.79 m | CC0 1.0 (original work) |
+| `people/woman-a.glb` | 234 KB | 1700 | 1.64 m | CC0 1.0 (MakeHuman's body, see below) |
+| `people/close/woman-a.glb` | 606 KB | see tests | 1.64 m | CC0 1.0 (MakeHuman's body, see below) |
+| `people/man-a.glb` | 232 KB | 1700 | 1.78 m | CC0 1.0 (MakeHuman's body, see below) |
+| `people/close/man-a.glb` | 488 KB | see tests | 1.78 m | CC0 1.0 (MakeHuman's body, see below) |
 | `people/woman-b.glb` | 182 KB | 1878 | 1.72 m | CC0 1.0 (original work) |
 | `people/man-b.glb` | 176 KB | 1778 | 1.87 m | CC0 1.0 (original work) |
 | `people/worker.glb` | 184 KB | 1888 | 1.78 m | CC0 1.0 (original work) |
@@ -463,6 +465,8 @@ Original work made for this project in Blender 4.0 by `tools/blender/people/make
 | `people/woman-e.glb` | 186 KB | 1998 | 1.62 m | CC0 1.0 (original work) |
 | `people/man-e.glb` | 177 KB | 1778 | 1.74 m | CC0 1.0 (original work) |
 | `people/man-f.glb` | 177 KB | 1794 | 1.92 m | CC0 1.0 (original work) |
+
+The people marked "MakeHuman's body" are made from MakeHuman's own bundled assets, CC0 1.0. Its LICENSE.md (https://github.com/makehumancommunity/makehuman, master, part C "The license for the bundled assets", looked up 2026-12-30) puts the base mesh, targets, textures, clothes and poses of the bundled set under CC0 1.0, and part D leaves what is made from them free; the base mesh file itself says "explicitly released as CC0 in september 2020" (Data Collection AB, Joel Palmius, Jonas Hauquier). Fetched as the npm package `ara3d-data` 1.4.0 (`npm pack ara3d-data@1.4.0`, sha256 31493adf286a733f5c066eef152b1ce3c6e616f2e6a99041e69ab7a33caabb1e; its `assets/LICENSE.txt` says the same). Used: base mesh and targets, skins `young_caucasian_female` and `young_caucasian_male`, `female_casualsuit01`, `male_casualsuit04`, `ponytail01`, `short02`, `shoes01`, `shoes06`, `eyebrow001`, `eyebrow006`, `eyelashes01`, `low-poly` eyes (brown, blue). None of the extras made by users. Shaped, posed, hung as cloth, painted into one picture and rigged by `tools/blender/people/make_close.py`. No credit is asked for.
 
 ## Animals (`assets/models/animals/`)
 Original work made for Kelo-1 in Blender 4.0 by `tools/blender/animals/build_all.py` (CC0 1.0: no rights reserved). Wired into `js/companions.js`, `js/farm2models.js`, and `js/wildlife.js`.

@@ -117,7 +117,7 @@ const TOWN_LOCATIONS = {
     "name": "Okanagan Bio-Garden",
     "building": "Raised Cedar Planters",
     "icon": "🍑",
-    "x": MAP_LAYOUT.garden.x + 1.2,
+    "x": MAP_LAYOUT.garden.x + 2.2,
     "z": 5.0,
     "showPin": true,
     "pinColor": "from-lime-500/90 to-emerald-600/90",

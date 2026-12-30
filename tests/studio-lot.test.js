@@ -30,3 +30,26 @@ test('the gate: 5.5 m clear for cars, 4.7 m high, the guard can get in; a bay of
   free(-2.7, 2.7, 0.05, 4.7, -3, 2); free(4.25, 4.9, 0.1, 2.1, -1.6, -0.5);
   const r = faces('lot-rail.glb').P.flat(), hi = Math.max(...r.map(p => p[0])); assert.ok(Math.abs(hi * U - 6.4) < 0.5, 'bay ' + hi); assert.ok(Math.min(...r.map(p => p[1])) > -0.01);
 });
+// The outsides after his drawing (tools/blender/studio/set_fronts.py)
+const nodesOf = file => { const b = fs.readFileSync(path.join(ROOT, 'assets/models/studio', file)); return JSON.parse(b.toString('utf8', 20, 20 + b.readUInt32LE(12))).nodes.map(n => n.name); };
+const boxOf = t => [0, 1, 2].map(i => [Math.min(...t.map(p => p[i])), Math.max(...t.map(p => p[i]))]), inWay = (T, w) => T.find(t => boxOf(t).every(([a, b], i) => b > w[i][0] && a < w[i][1]));
+test('the casting offices: as wide and deep as their shell, two storeys, the door 1.7 m wide and 2.1 m high is free, one can walk along the front', () => {
+  const G = faces('lot-casting.glb').P, all = G.flat(), lim = i => all.reduce(([a, b], p) => [Math.min(a, p[i]), Math.max(b, p[i])], [99, -99]), x = lim(0), y = lim(1), z = lim(2);
+  assert.ok(Math.abs((x[1] - x[0]) * U - 185 * K) < 2.3, 'width ' + x); assert.ok(z[0] * U > -24 - 1.6 && z[0] * U < -24, 'depth ' + z); assert.ok(y[0] > -0.02 && y[0] < 0.02 && y[1] > 9.5 && y[1] < 12.5, 'height ' + y);
+  for (const n of ['Front', 'Roof']) assert.ok(nodesOf('lot-casting.glb').includes(n));
+  let t = inWay(G, [[-0.85, 0.85], [0.35, 2.1], [-3, 2]]); assert.ok(!t, 'door ' + (t && boxOf(t)));   // (the fence stands 2.8 m before the front, his way 1.4 m before it)
+  t = inWay(G, [[-24, 24], [0.05, 2.1], [0.85, 2.7]]); assert.ok(!t, 'along the front ' + (t && boxOf(t)));
+});
+test('the stages: each front as wide as its shell with its gable, big and small door free, the stairs beside it reach the ground', () => {
+  for (const [n, px, big, small] of [[1, 130, 1.25, -5], [2, 127, -1.875, 4.375], [3, 125, 1.25, -5]]) {
+    const G = faces(`lot-front${n}.glb`).P, W = px * K / U, main = G.filter(t => boxOf(t)[1][0] > 15), x = [Math.min(...main.flat().map(p => p[0])), Math.max(...main.flat().map(p => p[0]))], top = Math.max(...G.flat().map(p => p[1]));
+    assert.ok(Math.abs(x[1] + x[0]) < 0.3 && top > 17 && top < 20, [n, x, top].join()); assert.ok(Math.min(...G.flat().map(p => p[1])) > -0.02);
+    for (const [a, b, h] of [[big - 3.4, big + 3.4, 7.4], [small - 0.6, small + 0.6, 2.3]]) { const t = inWay(G, [[a, b], [0.05, h], [-1, 6]]); assert.ok(!t, n + ' door ' + (t && boxOf(t))); }
+    const st = G.flat().filter(p => Math.abs(p[0]) > W / 2 + 0.3 && p[1] < 8); assert.ok(st.length > 200 && Math.min(...st.map(p => p[1])) < 0.02, 'stairs');
+  }
+});
+test('the yard: a real box truck, and nothing before a stage reaches the painted walk or a door', () => {
+  const t = faces('lot-truck.glb').P.flat(), s = [0, 1, 2].map(i => Math.max(...t.map(p => p[i])) - Math.min(...t.map(p => p[i]))); assert.ok(s[0] > 2.3 && s[0] < 2.9 && s[1] > 3.2 && s[1] < 3.6 && s[2] > 7 && s[2] < 8, s.join());
+  const y = faces('lot-yard.glb').P.flat(), z = Math.max(...y.map(p => p[2])), x0 = Math.min(...y.map(p => p[0])), x1 = Math.max(...y.map(p => p[0])); assert.ok(z < 4.6, 'walk ' + z); assert.ok(x0 > 2.9 && x1 < 13, [x0, x1].join());
+  assert.match(read('js/lastudiolot.js'), /beside: \{ 1: -2, 2: 27, 3: -2 \}/);   // (the big door's middle: 2 to the west of the front's; Stage 2's things on the east side, its small door is on the west)
+});

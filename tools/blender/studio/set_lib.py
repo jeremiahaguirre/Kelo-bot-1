@@ -3,7 +3,7 @@ colours at the corners, so that a whole set is five meshes. Metres, y up, +z to 
 import math, os, bpy, bmesh
 from mathutils import Matrix, Vector
 
-CLASSES = {'matte': (0.86, 0.0), 'satin': (0.42, 0.0), 'metal': (0.3, 0.9), 'glass': (0.08, 0.0), 'glow': (0.6, 0.0), 'baked': (1.0, 0.0), 'mirror': (0.06, 0.55), 'red': (0.5, 0.0), 'lit': (0.6, 0.0), 'soft': (0.6, 0.0)}
+CLASSES = {'matte': (0.86, 0.0), 'satin': (0.42, 0.0), 'metal': (0.3, 0.9), 'glass': (0.08, 0.0), 'glow': (0.6, 0.0), 'baked': (1.0, 0.0), 'mirror': (0.06, 0.55), 'red': (0.5, 0.0), 'lit': (0.6, 0.0), 'soft': (0.6, 0.0), 'wall': (0.9, 0.0), 'night': (0.5, 0.0), 'wash': (1.0, 0.0), 'window': (0.12, 0.0)}
 
 
 def lin(c):

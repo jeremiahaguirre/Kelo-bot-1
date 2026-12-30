@@ -614,14 +614,16 @@ function* laBuildStudioNorth(W) {
       // (fronts 4 units inside the fence: the lot's own walk runs along them from the gate)
       const inZ = L.z1 - 4.5;
       const co = { x0: S(715, 0).x, x1: S(900, 0).x, z1: inZ };
-      const offices = laShopShell(W, { id: 'casting', name: 'Casting & Production Offices', Wd: co.x1 - co.x0, D: 24, H: 8.4, x: (co.x0 + co.x1) / 2, z: co.z1, wall: new THREE.MeshStandardMaterial({ color: 0xe7e2d9, roughness: 0.8 }), inner: new THREE.MeshStandardMaterial({ color: 0xf8f5ef, roughness: 0.9 }) });
-      const of = new THREE.Group(), ow = offices.Wd;
-      laFrontWall(of, ow, 8.4, [{ x0: -12, x1: -3, y0: 1.0, y1: 4.2, glass: true }, { x0: -1.5, x1: 1.5, y0: 0, y1: 3.6 }], new THREE.MeshStandardMaterial({ color: 0xe7e2d9, roughness: 0.8 }));
+      const offices = laShopShell(W, { id: 'casting', name: 'Casting & Production Offices', Wd: co.x1 - co.x0, D: 24, H: 8.4, top: 14.9, x: (co.x0 + co.x1) / 2, z: co.z1, wall: new THREE.MeshStandardMaterial({ color: 0xf0e6d0, roughness: 0.8 }), inner: new THREE.MeshStandardMaterial({ color: 0xf8f5ef, roughness: 0.9 }) });
+      const of = new THREE.Group(), ou = new THREE.Group(), ow = offices.Wd; of.userData.laKeep = ou.userData.laKeep = true;   // (its front and upper storey, plain till the model is here: js/lastudiolot.js laFaceTick)
+      laBox(ou, ow, 6.8, 24, new THREE.MeshStandardMaterial({ color: 0xf0e6d0, roughness: 0.8 }), 0, 8.73 + 3.4, -12); offices.roof.add(ou);
+      laFrontWall(of, ow, 8.4, [{ x0: -12, x1: -3, y0: 1.0, y1: 4.2, glass: true }, { x0: -1.5, x1: 1.5, y0: 0, y1: 3.6 }], new THREE.MeshStandardMaterial({ color: 0xf0e6d0, roughness: 0.8 }));
       const os = laPolSignNight(W, 'CASTING & PRODUCTION', 9, 0.8, { bg: '#0f172a', fg: '#f8fafc', on: 1.2, day: 0.1 }); os.position.set(0, 6.0, 0.08); of.add(os);
       laBox(of, 4.4, 0.12, 1.6, M.canopy, 0, 3.9, 0.8, { rx: 0.15 });
       [-2.0, 2.0].forEach(sx => laPolSconce(W, of, sx, 3.2, 0.05));
-      offices.g.add(of);
-      laPolRooftopUnits(offices.roof, ow, 24, 8.75, { count: 2, hatch: true });
+      laMergeStatic(of); offices.g.add(of);
+      laPolRooftopUnits(offices.roof, ow, 24, 15.25, { count: 2, hatch: true });
+      laFaceAdd(W, { file: 'lot-casting.glb', shop: offices, plain: [of, ou], h: 20 });
       const oi = laInteriorGroup(offices.g, offices.F);
       // the audition room (east half): a partition with a doorway, the floor mark
       const op = new THREE.Group(); op.userData.laKeep = true; oi.add(op);   // (plain, till the furnished room comes: js/lastudiolot.js LA_ROOMS)
@@ -658,7 +660,7 @@ function* laBuildStudioNorth(W) {
       laBox(cp, 0.05, ct.levels[ct.levels.length - 1] + 0.6, ct.z0 - ct.z1, shelfWood, ct.x - ct.d / 2, (ct.levels[ct.levels.length - 1] + 0.6) / 2, (ct.z0 + ct.z1) / 2);
       [ct.z0, ct.z1].forEach(z => laBox(cp, ct.d, ct.levels[ct.levels.length - 1] + 0.6, 0.05, shelfWood, ct.x, (ct.levels[ct.levels.length - 1] + 0.6) / 2, z));
       laMergeStatic(cp); laMergeStatic(costume.g);
-      (W.studio.rooms = W.studio.rooms || []).push({ file: 'room-casting.glb', shop: offices, inner: oi, plain: op }, { file: 'room-costume.glb', shop: costume, inner: ci, plain: cp });
+      (W.studio.rooms = W.studio.rooms || []).push({ file: 'room-casting.glb', shop: offices, inner: oi, plain: op, wide: [-ow / 2, ow / 2, 6] }, { file: 'room-costume.glb', shop: costume, inner: ci, plain: cp });
       costume.pieces = laCostumePieces(ci);
       costume.kit = laMakeupKit(ci);
       // (the store's east end stops at the lot's edge, behind the sidewalk of the street beside it)
@@ -892,7 +894,8 @@ function laStageElephantDoor(parent, x, z, dir, M, open = 0) {   // (open: how h
 const LA_STAGE_POSTERS = [['THE LAST\nORCHARD', '#8a3b1c', '#ffe9c4'], ['MIDNIGHT\nEXPRESS WEST', '#16324f', '#f7d774'], ['KELO AND\nTHE STARS', '#4a2370', '#ffe9f4']];
 function laStageDress(W, g, M, st, i) {
       const w = st.x1 - st.x0, d = st.z1 - st.z0, cx = (st.x0 + st.x1) / 2, cz = (st.z0 + st.z1) / 2, H = 20, U = LA_U;
-      const base = W.stageBaseMat || (W.stageBaseMat = new THREE.MeshStandardMaterial({ color: 0x96705a, roughness: 0.85 })), butt = W.stageButtMat || (W.stageButtMat = new THREE.MeshStandardMaterial({ color: 0xbdb5a6, roughness: 0.9 }));
+      const front = st.plain, two = st.n === '2'; st.fx = x => (two ? cx - x : x); st.fz = z => (two ? st.z0 - z : z);   // (Stage 2's front is in its own frame, turned to the north)
+      const base = W.stageBaseMat || (W.stageBaseMat = new THREE.MeshStandardMaterial({ color: 0xb3a285, roughness: 0.85 })), butt = W.stageButtMat || (W.stageButtMat = new THREE.MeshStandardMaterial({ color: 0xd9c8a6, roughness: 0.9 }));
       if (typeof finishMaterial === 'function' && !base.userData.finish) { finishMaterial(base, 'plaster'); finishMaterial(butt, 'plaster'); }
       const sh = { shadow: false };
       // the street side (south) and the two ends
@@ -909,8 +912,8 @@ function laStageDress(W, g, M, st, i) {
       // the front (north): the painted base between its doors, the belt course above them
       const f = st.n === '2' ? -1 : 1, open = [[cx + (f < 0 ? 3 : -2) - 6.6, cx + (f < 0 ? 3 : -2) + 6.6], f < 0 ? [cx - 8.4, cx - 5.6] : [cx + 6.8, cx + 9.2]].sort((a, b) => a[0] - b[0]);
       let from = st.x0;
-      [...open, [st.x1, st.x1]].forEach(([a, b]) => { if (a - from > 0.3) laBox(g, a - from, 1.5 * U, 0.12, base, (from + a) / 2, 0.75 * U + 0.1, st.z0 - 0.03, sh); from = Math.max(from, b); });
-      laBox(g, w + 0.14, 0.25 * U, 0.2, butt, cx, 8.6 * U, st.z0 - 0.05, sh);
+      [...open, [st.x1, st.x1]].forEach(([a, b]) => { if (a - from > 0.3) laBox(front, a - from, 1.5 * U, 0.12, base, st.fx((from + a) / 2), 0.75 * U + 0.1, st.fz(st.z0 - 0.03), sh); from = Math.max(from, b); });
+      laBox(front, w + 0.14, 0.25 * U, 0.2, butt, st.fx(cx), 8.6 * U, st.fz(st.z0 - 0.05), sh);
       // rainwater pipes with their hoppers, beside every other buttress
       for (let k = 1; k < n; k += 2) { const x = st.x0 + 0.4 + k * (w - 0.8) / n + 0.55 * U; laCyl(g, 0.06 * U, 0.06 * U, H - 1.4, M.steel, x, (H - 1.4) / 2 + 0.2, st.z1 + 0.18, 8, sh); laBox(g, 0.35 * U, 0.3 * U, 0.25 * U, M.steel, x, H - 1.1, st.z1 + 0.2, sh); }
       // the roof ladder: 0.45 m wide, rungs every 0.3 m, its cage from 2.2 m up
@@ -919,7 +922,7 @@ function laStageDress(W, g, M, st, i) {
       for (let y = 0.5 * U; y < H; y += 0.3 * U) laBox(g, 0.45 * U, 0.03 * U, 0.03 * U, M.steel, lx, y, lz, sh);
       for (let y = 2.4 * U; y < H; y += 1.2 * U) { [-1, 1].forEach(e => laBox(g, 0.03 * U, 0.05 * U, 0.7 * U, M.steel, lx + e * 0.35 * U, y, lz + 0.35 * U, sh)); laBox(g, 0.73 * U, 0.05 * U, 0.03 * U, M.steel, lx, y, lz + 0.7 * U, sh); }
       // the stage's name, high up, and the poster between two buttresses with a row of lamps over it
-      const bay = (w - 0.8) / n, nm = laPolSignNight(W, 'STAGE ' + st.n, Math.min(bay - 1.4, 9), 1.7, { bg: '#d6d3cd', fg: '#2b3440', family: 'Arial Black, Arial, sans-serif', on: 0.35, day: 0 });
+      const bay = (w - 0.8) / n, nm = laPolSignNight(W, 'STAGE ' + st.n, Math.min(bay - 1.4, 9), 1.7, { bg: '#e6dabf', fg: '#54402e', family: 'Arial Black, Arial, sans-serif', on: 0.35, day: 0 });
       nm.position.set(st.x0 + 0.4 + bay * 0.5, 16.2, st.z1 + 0.12); g.add(nm);
       const [title, bg, fg] = LA_STAGE_POSTERS[i % 3], pb = 1 + (n > 4 ? 1 : 0), px = st.x0 + 0.4 + bay * (pb + 0.5), pw = bay - 1.6, ph = pw * 0.62, py = 7.2;
       laBox(g, pw + 0.4, ph + 0.4, 0.14, M.steel, px, py, st.z1 + 0.1, sh);
@@ -935,29 +938,30 @@ function* laBuildStudioSouth(W) {
       g.name = 'la-studio-south';
       const S = (px, py) => laSheet(px, py);
       laBox(g, L.w, 0.1, L.d, laFloor('asphalt', { color: 0xa09c94 }), L.cx, 0.05, L.cz, { shadow: false });
-      const shell = new THREE.MeshStandardMaterial({ color: 0xd6d3cd, roughness: 0.85 });
+      const shell = new THREE.MeshStandardMaterial({ color: 0xe6dabf, roughness: 0.85 });
       const stages = [[690, 820, '1'], [843, 970, '2'], [995, 1120, '3']].map(([a, b, n]) => ({ x0: S(a, 0).x, x1: S(b, 0).x, z0: S(0, 1000).z, z1: S(0, 1145).z, n }));
       W.studio = W.studio || {};
       for (const st of stages) {
         yield;
         const w = st.x1 - st.x0, d = st.z1 - st.z0, cx = (st.x0 + st.x1) / 2, cz = (st.z0 + st.z1) / 2, H = 20;
         if (st.n === '2') { W.studio.stage = yield* laBuildStageTwo(W, st, H); continue; }
-        const open = 7.4, sh = laStudioHouse(W, { id: 'stage' + st.n, name: 'Sound Stage ' + st.n, Wd: w, D: d, H, x: cx, z: st.z0, ry: Math.PI, wall: shell, door: [2.0 - 5.5, 2.0 + 5.5, open] });   // (its big door drawn up to 4.5 m: one looks into the hall)
-        for (let k = -2; k <= 2; k++) if (k) laBox(g, 0.5, H, 0.45, M.concreteDark, cx + k * (w * 0.2), H / 2, cz - d / 2 - 0.15);   // (the front's; the street side has its buttresses from laStageDress: these stood before its film posters)
+        const open = 7.4, sh = laStudioHouse(W, { id: 'stage' + st.n, name: 'Sound Stage ' + st.n, Wd: w, D: d, H, top: H, x: cx, z: st.z0, ry: Math.PI, wall: shell, door: [2.0 - 5.5, 2.0 + 5.5, open] });   // (its big door drawn up to 4.5 m: one looks into the hall)
+        const fp = st.plain = new THREE.Group(); fp.userData.laKeep = true; g.add(fp);   // (what the front has till its model is here: js/lastudiolot.js laFaceTick)
+        for (let k = -2; k <= 2; k++) if (k) laBox(fp, 0.5, H, 0.45, M.concreteDark, cx + k * (w * 0.2), H / 2, cz - d / 2 - 0.15);   // (the front's; the street side has its buttresses from laStageDress: these stood before its film posters)
         // Exterior HVAC/electrical conduit runs on front facade
         [-w * 0.36, w * 0.36].forEach(dx => {
-          laCyl(g, 0.16, 0.16, H - 1.5, M.steel, cx + dx, H / 2, st.z0 - 0.22, 8);
-          laBox(g, 0.7, 0.9, 0.45, M.steel, cx + dx, 2.2, st.z0 - 0.25);
+          laCyl(fp, 0.16, 0.16, H - 1.5, M.steel, cx + dx, H / 2, st.z0 - 0.22, 8);
+          laBox(fp, 0.7, 0.9, 0.45, M.steel, cx + dx, 2.2, st.z0 - 0.25);
         });
-        laPolRooftopUnits(sh.roof, w, d, H + 0.35, { count: 3, hatch: true });
-        laMergeStatic(sh.g);
-        const nm = laPolSignNight(W, st.n, 4, 5, { bg: '#d6d3cd', fg: '#1f2937', family: 'Arial Black, Arial, sans-serif', on: 0.8, day: 0.05 }); nm.position.set(cx, H - 4, st.z0 - 0.08); nm.rotation.y = Math.PI; g.add(nm);
+        laMergeStatic(sh.g); st.shop = sh;
+        const nm = laPolSignNight(W, st.n, 4, 5, { bg: '#e6dabf', fg: '#1f2937', family: 'Arial Black, Arial, sans-serif', on: 0.8, day: 0.05 }); nm.position.set(cx, H - 4, st.z0 - 0.08); nm.rotation.y = Math.PI; fp.add(nm);
         laStageElephantDoor(g, cx - 2.0, st.z0, -1, M, open);
         laBox(g, 2.2, 3.8, 0.2, M.canopy, cx + 8.0, 1.9, st.z0 - 0.1);
         laCyl(g, 0.18, 0.18, 0.1, new THREE.MeshStandardMaterial({ color: 0x400000, emissive: 0xff2020, emissiveIntensity: 0.3 }), cx + 8.0, 4.4, st.z0 - 0.2, 10, { rx: Math.PI / 2 });
         laPolSconce(W, g, cx + 6.4, 3.4, st.z0 - 0.12, Math.PI);
       }
-      for (let i = 0; i < stages.length; i++) { yield; laStageDress(W, g, M, stages[i], i); }
+      for (let i = 0; i < stages.length; i++) { yield; const st = stages[i]; if (st.n === '2') { const t = W.studio.stage; st.shop = { g: t.g, Wd: t.w, D: t.d }; st.plain = t.plain; } laStageDress(W, g, M, st, i); laMergeStatic(st.plain); laFaceAdd(W, { file: 'lot-front' + st.n + '.glb', shop: st.shop, plain: [st.plain], h: 32 }); }
+      laYardAdd(W, g, stages);
       yield;
       // Classic Hollywood studio water tower west of Stage 1
       const wt = S(672, 1080);
@@ -1007,10 +1011,11 @@ function laStageGridLamps(inner, gridY) {
 function* laBuildStageTwo(W, st, H) {
       const M = laMaterials(), w = st.x1 - st.x0, d = st.z1 - st.z0;
       // its frame: front (the door side) facing north onto Beachfront Boulevard, so ry = PI
-      const sh = laShopShell(W, { id: 'stage2', name: 'Sound Stage 2', Wd: w, D: d, H, x: (st.x0 + st.x1) / 2, z: st.z0, ry: Math.PI, wall: new THREE.MeshStandardMaterial({ color: 0xd6d3cd, roughness: 0.85 }), inner: new THREE.MeshStandardMaterial({ color: 0x111111, roughness: 0.95 }), ceiling: new THREE.MeshStandardMaterial({ color: 0x18181b, roughness: 0.9 }) });
+      const sh = laShopShell(W, { id: 'stage2', name: 'Sound Stage 2', Wd: w, D: d, H, top: H, x: (st.x0 + st.x1) / 2, z: st.z0, ry: Math.PI, wall: new THREE.MeshStandardMaterial({ color: 0xe6dabf, roughness: 0.85 }), inner: new THREE.MeshStandardMaterial({ color: 0x111111, roughness: 0.95 }), ceiling: new THREE.MeshStandardMaterial({ color: 0x18181b, roughness: 0.9 }) });
       const g = sh.g, f = new THREE.Group();
-      laFrontWall(f, w, H, [{ x0: 6.0, x1: 8.0, y0: 0, y1: 3.8 }], new THREE.MeshStandardMaterial({ color: 0xd6d3cd, roughness: 0.85 }));
-      const nm = laPolSignNight(W, '2', 4, 5, { bg: '#d6d3cd', fg: '#1f2937', family: 'Arial Black, Arial, sans-serif', on: 0.8, day: 0.05 }); nm.position.set(0, H - 4, 0.08); f.add(nm);
+      laFrontWall(f, w, H, [{ x0: 6.0, x1: 8.0, y0: 0, y1: 3.8 }], new THREE.MeshStandardMaterial({ color: 0xe6dabf, roughness: 0.85 }));
+      const fp = new THREE.Group(); fp.userData.laKeep = true; g.add(fp);
+      const nm = laPolSignNight(W, '2', 4, 5, { bg: '#e6dabf', fg: '#1f2937', family: 'Arial Black, Arial, sans-serif', on: 0.8, day: 0.05 }); nm.position.set(0, H - 4, 0.08); fp.add(nm);
       laStageElephantDoor(f, -3, 0, 1, M);
       yield;
       // (the front wall's inside: the same black acoustic lining as the other walls, on battens, round the door)
@@ -1028,13 +1033,12 @@ function* laBuildStageTwo(W, st, H) {
       yield;
       // Exterior HVAC/electrical conduit runs
       [-w * 0.36, w * 0.36].forEach(dx => {
-        laCyl(f, 0.16, 0.16, H - 1.5, M.steel, dx, H / 2, 0.22, 8);
-        laBox(f, 0.7, 0.9, 0.45, M.steel, dx, 2.2, 0.25);
+        laCyl(fp, 0.16, 0.16, H - 1.5, M.steel, dx, H / 2, 0.22, 8);
+        laBox(fp, 0.7, 0.9, 0.45, M.steel, dx, 2.2, 0.25);
       });
-      for (let k = -2; k <= 2; k++) { if (k === 0) continue; laBox(f, 0.5, H, 0.45, M.concreteDark, k * (w * 0.2), H / 2, -0.15); }
+      for (let k = -2; k <= 2; k++) { if (k === 0) continue; laBox(fp, 0.5, H, 0.45, M.concreteDark, k * (w * 0.2), H / 2, -0.15); }
       g.add(f);
-      laPolRooftopUnits(sh.roof, w, d, H + 0.35, { count: 3, hatch: true });
-      const inner = laInteriorGroup(g, sh.F);
+            const inner = laInteriorGroup(g, sh.F);
       yield;
       // lighting grid overhead and lamps hanging from it
       for (let x = -w / 2 + 3; x < w / 2 - 2; x += 4) laBox(inner, 0.15, 0.15, d - 4, M.steel, x, H - 4.0, -d / 2);
@@ -1174,7 +1178,7 @@ function* laBuildStageTwo(W, st, H) {
       laSlateHold(slate.userData.bearer, -4.0, -7.1, Math.PI);
       yield;
       // lightAt sits at lighting-grid level (y = 10) instead of near the 20-unit ceiling; Fresnel spots supply theatrical key light
-      return { id: 'stage2', name: 'Sound Stage 2', g, F: sh.F, H, w, d, lightAt: { x: 0, z: -12, y: 10 }, lightPower: 130, workMat, door: { x: 7.0, z: 0.8 }, entryIn: { x: 7.0, z: -2.0 }, marks, lights, spotLights, lightMat, cams, oldChair: dc, script: laScriptBoard(W, g, sh.F), boom, slate, crew, redLamp: red, camH: 17, camOut: 4 };
+      return { id: 'stage2', name: 'Sound Stage 2', plain: fp, g, F: sh.F, H, w, d, lightAt: { x: 0, z: -12, y: 10 }, lightPower: 130, workMat, door: { x: 7.0, z: 0.8 }, entryIn: { x: 7.0, z: -2.0 }, marks, lights, spotLights, lightMat, cams, oldChair: dc, script: laScriptBoard(W, g, sh.F), boom, slate, crew, redLamp: red, camH: 17, camOut: 4 };
     }
 
 // Cleanly dispose a temporary object tree (geometries, non-shared materials, and all non-shared textures)
@@ -1300,7 +1304,7 @@ function laSetDress(body, own, shadows) {
         return c;
       };
       body.scale.setScalar(LA_U);
-      body.traverse(o => { o.userData = { ...o.userData, laKeep: true, realModel: true }; if (!o.isMesh) return; const n = o.material.name; o.material = dress(o.material); o.castShadow = shadows && !/glow|glass|baked|lit|soft/.test(n); o.receiveShadow = true; o.userData.castLocked = true; });
+      body.traverse(o => { o.userData = { ...o.userData, laKeep: true, realModel: true }; if (!o.isMesh) return; const n = o.material.name; o.material = dress(o.material); o.castShadow = shadows && !/glow|glass|baked|lit|soft|night|wash|window/.test(n); o.receiveShadow = true; o.userData.castLocked = true; });
       return mats;
     }
 function laSetMade(stage, kind) {

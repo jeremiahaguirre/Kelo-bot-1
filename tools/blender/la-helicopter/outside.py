@@ -257,11 +257,9 @@ else:
     RINGS = ((2.7, 2.8), (2.7, -2.8), (-3.3, 3.0), (-3.3, -3.0)); LUGS = ((2.45, .60, .92), (2.45, .60, -.92), (-2.55, .635, 1.66), (-2.55, .635, -1.66))
     for (X, y, z) in LUGS: cyl((X, y+.03, z), (X, y-.03, z), .022, 'steel'); lathe([(.030, -.008), (.046, -.008), (.046, .008), (.030, .008)], 'steel', 'z', X, y-.055, z, 14, ring=True)
     with on(empty('rings')):
-        for x, z in RINGS: lathe([(0, .012), (.085, .010), (.10, 0)], 'steel', 'y', x, 0, z, 18, cap=False); lathe([(.038, -.008), (.054, -.008), (.054, .008), (.038, .008)], 'steel', 'z', x, .045, z, 16, ring=True)
-    with on(empty('ties')):
-        for (x, z), (X, y, Z) in zip(RINGS, LUGS):
-            A, B = Vector((x, .06, z)), Vector((X, y-.09, Z)); d = B-A; n = d.cross(Vector((0, 1, 0))).normalized(); u = d.normalized(); w = u.cross(n)
-            loft([[tuple(p+n*a*.024+w*b*.002) for a, b in ((-1, -1), (1, -1), (1, 1), (-1, 1))] for p in (A+u*.05, B-u*.04)], 'strap'); c = A+d*.36
-            loft([[tuple(p+n*a*.036+w*b) for a, b in ((-1, -.012), (1, -.012), (1, .026), (-1, .026))] for p in (c-u*.09, c+u*.09)], 'steel', b=.004)
-            for p in (A+u*.02, B-u*.015): cyl(p-n*.03, p+n*.03, .011, 'steel')
+        for x, z in RINGS: lathe([(0, .012), (.085, .010), (.10, 0)], 'steel', 'y', x, 0, z, 18, cap=False); box(x-.085, x+.085, .008, .115, z-.06, z+.06, 'steel', .02, 2); cyl((x, .075, z-.075), (x, .075, z+.075), .032, 'dark')
+    for i, ((x, z), (X, y, Z)) in enumerate(zip(RINGS, LUGS)):      # (each strap runs from its winch in the deck; it lets go above and is wound in by itself)
+        A, B = Vector((x, .075, z)), Vector((X, y-.09, Z)); d = B-A
+        with on(empty('tie_%d' % (i+1), tuple(A), ry=math.atan2(-d.z, d.x), rz=math.atan2(d.y, math.hypot(d.x, d.z)))):
+            box(.05, d.length-.05, -.002, .002, -.024, .024, 'strap', 0); box(d.length-.09, d.length-.03, -.006, .006, -.028, .028, 'steel', .003); cyl((d.length-.02, 0, -.03), (d.length-.02, 0, .03), .011, 'steel')
     done('outside')

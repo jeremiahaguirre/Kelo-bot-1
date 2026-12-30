@@ -20,7 +20,7 @@ const LA_HELI = {
   hinge: 1.72, gear: { nose: -1.66, main: -1.43 },          // (rad: the door swung up; the legs swung in, the nose's forward, the main ones back)
   step: { out: 0.44, arm: 0.315, down: 2.52 },               // (the tray slides out, the lower tread's arms swing over so far)
   seat: { x: -0.25, z: -0.67, y: 0.44 },                    // (his chair, facing forward: under his hips, the cushion's top over the floor)
-  way: [[0.82, 0, -2.9], [0.82, 0, -2.3], [0.82, 0.24, -1.88], [0.82, 0.48, -1.6], [0.82, 0.725, -1.2], [0.80, 0.95, -0.86], [0.45, 0.95, -0.62]],   // (from the pad up its three steps into the cabin)
+  way: [[0.82, 0, -2.9], [0.82, 0, -2.3], [0.82, 0.24, -1.88], [0.82, 0.48, -1.6], [0.82, 0.725, -1.2], [0.80, 0.95, -0.86], [0.32, 0.95, -0.66]],   // (from the pad up its three steps into the cabin)
   drink: { x: 1.06, y: 1.543, z: -0.075 }
 };
 
@@ -126,9 +126,9 @@ function laHeliBuild(W, floorY) {
       const outside = laHeliDress(K.outside, W), cabin = laHeliDress(K.cabin, W), far = laHeliDress(K.far, W);
       near.add(outside, cabin); near.scale.setScalar(LA_U); far.scale.setScalar(LA_U); body.add(near, far); g.add(body); W.group.add(g);
       const N = laHeliNodes(outside), C = laHeliNodes(cabin), F = laHeliNodes(far), home = { x: at.x, y: floorY + laM(P.y), z: at.z, yaw: P.yaw };
-      const H = { g, body, near, far, outside, cabin, N, C, F, home, at: { ...home, pitch: 0, roll: 0 }, door: 0, gear: 1, rpm: 0, spin: 0.35, lean: 0, belted: false, tied: true, flying: false, aboard: false, blades: [], blur: [] };
+      const H = { g, body, near, far, outside, cabin, N, C, F, home, at: { ...home, pitch: 0, roll: 0 }, door: 0, gear: 1, rpm: 0, spin: 0.35, lean: 0, belted: false, tied: 1, flying: false, aboard: false, blades: [], blur: [] };
       // (the rings are the deck's: they stay when it flies)
-      const rings = new THREE.Group(); rings.name = 'la-heli-rings'; rings.scale.setScalar(LA_U); rings.position.set(home.x, home.y, home.z); rings.rotation.y = home.yaw; rings.add(N.rings); W.group.add(rings); H.rings = rings;
+      const rings = new THREE.Group(); rings.name = 'la-heli-rings'; rings.scale.setScalar(LA_U); rings.position.set(home.x, home.y, home.z); rings.rotation.y = home.yaw; rings.add(N.rings); for (let i = 1; i < 5; i++) rings.add(N['tie_' + i]); W.group.add(rings); H.rings = rings;
       // the turning blades: they thin out as they get fast, and the swept disc shows
       for (const M of [N, F]) for (let i = 1; i < 6; i++) { const b = M['blade_' + i]; b.userData.yaw = b.rotation.y; b.rotation.order = 'YZX'; H.blades.push(b); b.traverse(o => { if (o.isMesh) { const k = 'blade:' + o.material.uuid; H[k] = H[k] || Object.assign(o.material.clone(), { userData: o.material.userData }); o.material = H[k]; if (!H.blur.includes(H[k])) H.blur.push(H[k]); } }); }
       H.disc = laHeliDisc(LA_HELI.rotor, 1.0, 0.17); H.disc.position.set(0, laM(LA_HELI.disc + 0.02), 0); H.disc.rotation.x = -Math.PI / 2; H.disc.scale.setScalar(LA_U); body.add(H.disc);
@@ -163,12 +163,15 @@ function laHeliPose(H) {
       const fast = laHeliEase((H.rpm - 0.35) / 0.4);
       for (const m of H.blur) { const see = fast > 0.01; if (m.transparent !== see) { m.transparent = see; m.needsUpdate = true; } m.opacity = 1 - 0.72 * fast; }
       for (const o of [H.disc, H.fanDisc]) { o.visible = fast > 0.02; o.material.opacity = o.material.userData.most * fast; }
-      N.ties.visible = H.tied; C.belt.visible = H.belted; C.belt_open.visible = !H.belted; C.chair_back.rotation.z = THREE.MathUtils.degToRad(13) + H.lean;
+      for (let i = 1; i < 5; i++) { const q = N['tie_' + i]; q.visible = H.tied > 0.02; q.scale.x = Math.max(0.02, H.tied); } C.belt.visible = H.belted; C.belt_open.visible = !H.belted; C.chair_back.rotation.z = THREE.MathUtils.degToRad(13) + H.lean;
     }
 // Full speed is 5.2 turns a second in the real one; eased up over its own twelve seconds and down again (js/lahelitrip.js says when)
+const LA_HELI_LAMP = [3, 5];   // (by day, by night)
 const LA_HELI_TURN = 2 * Math.PI * 5.2;
 function laHeliTick(W, H, t, dt) {
       if (H.rpm > 0) H.spin = (H.spin + H.rpm * LA_HELI_TURN * dt) % (Math.PI * 200);
+      // (LA's one lamp for rooms hangs in his cabin while he is in it)
+      const L = W.roomLight; if (H.aboard && L) { const q = laHeliWorld(H, 0.9, 2.45, 0); L.position.set(q.x - LA_ORIGIN.x, q.y, q.z); L.intensity = LA_HELI_LAMP[0] + (LA_HELI_LAMP[1] - LA_HELI_LAMP[0]) * (typeof skyDarkness === 'function' ? skyDarkness() : 0); H.lit = true; } else if (H.lit && L) { L.intensity = 0; H.lit = false; }
       const p = H.wp || (H.wp = new THREE.Vector3()); H.g.getWorldPosition(p);
       const c = camera.position.distanceTo(p), on = H.aboard || c < (H.near.visible ? LA_HELI_NEAR.off : LA_HELI_NEAR.on);
       H.near.visible = on; H.far.visible = !on; H.cabin.visible = H.aboard || c < LA_HELI_NEAR.cabin;

@@ -1305,7 +1305,7 @@ function laHallLightFrame(t, dt) {
         const up = (c, q) => c.power * Math.max(0, Math.min(1, (c.far - q) / (c.far - c.near)));
         if (best && up(LA_NIGHT_LAMP, bd) > up(LA_HALL_LAMP, d)) { C = LA_NIGHT_LAMP; B = best; off = bd; }
       }
-      const free = !laTrip.room && !laTrip.shot && off < C.far;
+      const free = !laTrip.room && !laTrip.shot && !laTrip.heli && off < C.far;
       // (a room took it, or it is far off: given back, dark unless the room has already set it)
       if (!free) { if (laHallLit) { laHallLit = false; if (!laTrip.room && !laTrip.shot) L.intensity = 0; } return; }
       const in3 = (v, a, b) => Math.max(a + 4, Math.min(b - 4, v)), y = B.y;

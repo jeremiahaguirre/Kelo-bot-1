@@ -80,6 +80,8 @@ export const LA_BUNDLE_FILES = [
   'js/latowerrooms.js',
   'js/lapenthouserooms.js',
   'js/laheli.js',
+  'js/lahelitour.js',
+  'js/lahelitrip.js',
   'js/ladowntown.js',
   'js/lacrowd.js',
   'js/latraffic.js',

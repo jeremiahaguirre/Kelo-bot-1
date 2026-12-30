@@ -569,6 +569,7 @@ function laCamFrame(dt) {
         camera.position.copy(laTrip.camCur.p); controls.target.copy(laTrip.camCur.t);
         return true;
       }
+      if (laTrip.heli && state.cameraMode === 'follow') return laHeliCamFrame(dt);   // (the whole helicopter, from behind: js/lahelitrip.js)
       const cab = laTrip.cabCur;
       if (cab && laTrip.room !== cab.room) {
         // (he steps out of a lift: the lens stays in the cab, goes to its back wall and looks after him until he is through the door, so the follow
@@ -1589,7 +1590,7 @@ function laTripAbortHome(quiet) {
       const st = laTrip.station || (laUnlocked() ? laHomeStation() : null);
       laTrip.seat = null;
       laTrip.cam = laTrip.rideCur = laTrip.camAt = null;
-      laTrip.room = null;
+      laTrip.room = null; laTrip.heli = null;
       laTrip.shot = null;
       laFade(false, '');
       laUnpackBag();
@@ -1670,7 +1671,7 @@ function laInstallHooks() {
       if (typeof exploreCameraUpdate === 'function') {
         const orig = exploreCameraUpdate;
         exploreCameraUpdate = function () {
-          if (laTrip.cam || laTrip.room || laTrip.shot || laTrip.kuber) {
+          if (laTrip.cam || laTrip.room || laTrip.shot || laTrip.kuber || laTrip.heli) {
             const now = performance.now(), dt = laTrip.camLast && laTrip.camHad ? Math.min(0.2, (now - laTrip.camLast) / 1000) : 1 / 60;   // (it had not the view in the frame before: its first step is one frame long. By its clock from the ride before the lens leapt 3 to 4.6 u as each Kuber set off)
             laTrip.camLast = now;
             // (what his own view had faded comes back while another has the camera: two walls of the sound stage stayed see-through for a whole shoot)

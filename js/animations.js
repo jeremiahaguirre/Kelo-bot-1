@@ -667,7 +667,9 @@ function finishKeloPose(t) {
       // Sitting, standing and climbing in or out slide instead of popping (js/motion.js)
       if (typeof keloSmoothRoot === 'function') keloSmoothRoot(dt);
       // Feet on the real ground, hands on what he reaches for (js/kelo-ik.js)
+      if (typeof laHeliBody === 'function') laHeliBody();   // (in LA's helicopter he leans with it: js/lahelitrip.js)
       if (typeof keloApplyIK === 'function') keloApplyIK(t, dt, { walking, riding, resting });
+      if (typeof laHeliGlass === 'function') laHeliGlass();
       // On his surfboard in LA he is placed whole, on the water of this very frame (js/lasurfer.js)
       if (typeof laSurferFrame === 'function') laSurferFrame();
 

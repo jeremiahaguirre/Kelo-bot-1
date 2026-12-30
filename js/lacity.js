@@ -271,10 +271,10 @@ function laPalmBarkPaint() {
       const run = (x, y, m, n, s) => { x *= m; const i = Math.floor(x), u = x - i, a = u * u * (3 - 2 * u); return strand(i, y, m, n, s) * (1 - a) + strand(i + 1, y, m, n, s) * a; };
       for (let y = 0; y < Y; y++) for (let x = 0; x < X; x++) {
         const u = x / X, v = y / Y, k = (y * X + x) * 4, wu = u + 1 + (N(u, v, 4, 6, 8) - 0.5) * 0.02 + (N(u, v, 9, 21, 9) - 0.5) * 0.008, wv = v + 1 + (N(u, v, 3, 5, 10) - 0.5) * 0.05 + (N(u, v, 8, 14, 11) - 0.5) * 0.022;
-        // (the scars: arcs, each at its own height and only part of the way round)
-        const r = wv * 13, f = r - Math.floor(r), j = Math.floor(r) % 13, off = 0.5 + (at(j, 1, 13, 7, 12) - 0.5) * 0.5, a0 = at(j, 2, 13, 7, 12), reach = Math.cos((u - a0) * 6.2832) * 0.5 + 0.5;
-        const scar = Math.exp(-(((f - off) / 0.07) ** 2)) * Math.max(0, reach - 0.35) * 1.3 * N(u, v, 17, 9, 3), fibre = run(wu, wv, 46, 5, 4) * 0.55 + run(wu, wv, 100, 9, 5) * 0.45, crack = Math.max(0, run(wu, wv, 24, 4, 6) - 0.7) * 3 * N(u, v, 11, 13, 13) * 1.4, wide = N(u, v, 3, 4, 7);
-        const l = 0.86 + (fibre - 0.5) * 0.42 - scar * 0.24 - crack * 0.4 + (wide - 0.5) * 0.22;
+        // (the scars: short arcs, each at its own height, the next always well round from the last, so no side is all scars or all fibres)
+        const r = wv * 19, f = r - Math.floor(r), j = Math.floor(r) % 19, off = 0.5 + (at(j, 1, 19, 7, 12) - 0.5) * 0.5, a0 = (j * 0.381966) % 1 + (at(j, 2, 19, 7, 12) - 0.5) * 0.12, reach = Math.cos((u - a0) * 6.2832) * 0.5 + 0.5;
+        const scar = Math.exp(-(((f - off) / 0.07) ** 2)) * Math.max(0, reach - 0.62) * 1.9 * N(u, v, 17, 9, 3), fibre = run(wu, wv, 46, 5, 4) * 0.55 + run(wu, wv, 100, 9, 5) * 0.45, crack = Math.max(0, run(wu, wv, 24, 4, 6) - 0.7) * 3 * N(u, v, 11, 13, 13) * 1.4, wide = N(u, v, 3, 4, 7);
+        const l = 0.86 + (fibre - 0.5) * 0.56 - scar * 0.2 - crack * 0.3 + (wide - 0.5) * 0.12;
         A.data[k] = 160 * l + 4 * wide; A.data[k + 1] = 148 * l; A.data[k + 2] = 131 * l - 3 * wide; A.data[k + 3] = 255;
         B.data[k] = B.data[k + 1] = B.data[k + 2] = 255 * Math.max(0, Math.min(1, 0.62 + (fibre - 0.5) * 0.55 - scar * 0.35 - crack * 0.6)); B.data[k + 3] = 255;
       }

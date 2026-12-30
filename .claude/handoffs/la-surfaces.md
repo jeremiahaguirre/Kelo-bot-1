@@ -95,3 +95,10 @@ Low and High are one copy per order, so good to some 3 %. Low still has 16 and 4
 - Fireflies fly over LA at night (js/ambience.js: LA counts as summer): not touched.
 - No frame times were taken after READY 3; the changes are a few numbers in shaders and the puddles' outline.
 - Tools: `scripts/la-live.cjs` for pictures; wet: eval `setInterval(()=>{wetShown=1},20)`; `await laStreetRooms(laWorld)` puts the film sets in.
+- **Palm trunk's seam** (seen by the coordinator on sheet 4): on the last of the model's nine sides the picture ran back from 0.94 to 0.06: `natureRoundUV` (js/naturemodels.js), with a test; the scars are spread round the trunk. Looked at from two sides. The sheet still shows the old trunk.
+
+### For the next machine (coordinator, 2026-12-30)
+1. The studio lot's outsides (stage walls, pipes, lamps, casting offices, gate) are LA studio #6's (fix/la-studio2, merges 7bb357b5a). The stages' painted names (`laWallPaint`, js/lastudio.js) were done here after 7bb357b5a: theirs to take or replace.
+2. Go on with point 7 outside the lot (list above), then the wet on Low and Medium and in falling rain.
+3. Then the join with fix/la-station 75174352 (conflicts js/lacity.js, .gitignore; and `LA_TRACKS` and the plants' keep-out beside its hill), looking at fix/la-days2 fd8b875's shadow lines (Sunset Threads, Bright Byte at 10:00). `laTownJoin` joins `castWall` too: look at the new tunnel with it.
+4. Frame times again at the end (last ones: READY 3).

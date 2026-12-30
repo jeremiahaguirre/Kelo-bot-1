@@ -434,8 +434,16 @@ function naturePalmGeometries(parts) {
       let far = 0; for (let i = 0; i < cp.count; i++) far = Math.max(far, Math.hypot(cp.getX(i), cp.getZ(i)));
       for (let i = 0; i < cp.count; i++) sw[i] = Math.pow(Math.min(1, Math.hypot(cp.getX(i), cp.getZ(i)) / (far || 1)), 1.4) * 2.4;
       crown.setAttribute('keloSway', new THREE.BufferAttribute(sw, 1));
+      natureRoundUV(trunk);
       [trunk, crown].forEach(g => { g.computeBoundingSphere(); g.userData.natureShared = true; });
       return { trunk, crown };
+    }
+// The picture goes once round a trunk: on its last side from 0.94 on to 1.06, not back to 0.06, or the whole bark lies on that one side again,
+// squeezed and the wrong way round (it read as a seam). For triangles with corners of their own
+function natureRoundUV(g) {
+      const U = g.attributes.uv; if (!U || g.index) return g;
+      for (let t = 0; t + 2 < U.count; t += 3) { const u = [0, 1, 2].map(k => U.getX(t + k)); if (Math.max(...u) - Math.min(...u) > 0.5) u.forEach((v, k) => { if (v < 0.5) U.setX(t + k, v + 1); }); }
+      U.needsUpdate = true; return g;
     }
 // Every planting laPalms (js/lacity.js) made: the streets', and the ones other builders asked for (js/lalook.js
 // laLookExtraPalms: the beach shops' plaza, the display lot). Each is a trunk mesh with its crown right after it.

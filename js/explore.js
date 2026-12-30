@@ -336,6 +336,8 @@ function exploreCameraUpdate() {
         exploreApplyHeldInput(dt);
         if (state.cameraMode === 'follow') {
           exploreKeloSpot(goal.target);
+          // (a trip has him now, the freight lift with the forklift: the place for getting in is given up. It stayed in force and nobody asked it again: the lens hung on floor 3 while he rode down)
+          if (typeof fcamCab !== 'undefined' && fcamCab.on && fcamIsYielded()) fcamCabEnd();
           if (typeof fcamCabStep === 'function' && !fcamIsYielded() && fcamCabStep(dt)) fcamCabGoal(goal);
           else if (typeof fcamRide === 'function' ? fcamRide() : state.riding) { if (typeof fcamChaseUpdate === 'function') fcamChaseUpdate(dt); fcamView.base = goal.dist; fcamView.basePitch = goal.pitch; fcamView.wrote = null; }
           else { fcamChaseUpdate(dt); fcamWalkGoal(dt); }

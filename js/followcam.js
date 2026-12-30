@@ -442,6 +442,7 @@ function fcamClear(cast, a, b) {
 
 // Which way is behind him: back along the way he came while he walks (so the view follows him round a corner
 // instead of cutting through it), else opposite the way he faces once he has faced it a moment
+function fcamBacksOut() { return typeof indoorTrip !== 'undefined' && indoorTrip.active && ((typeof forkliftBusy !== 'undefined' && Boolean(forkliftBusy)) || fcamSits()); }
 function fcamBehind(V, spot, heading, dt) {
   const t = V.trail, last = t[t.length - 1];
   const moved = V.last ? Math.hypot(spot.x - V.last.x, spot.z - V.last.z) : 0;
@@ -454,7 +455,8 @@ function fcamBehind(V, spot, heading, dt) {
     let left = 3, i = t.length - 1;
     for (; i > 0 && left > 0; i--) left -= Math.hypot(t[i].x - t[i - 1].x, t[i].z - t[i - 1].z);
     const q = t[Math.max(0, i)], gone = q ? Math.hypot(spot.x - q.x, spot.z - q.z) : 0;
-    if (gone > 1.6) return Math.atan2(q.x - spot.x, q.z - spot.z);
+    // (he sits in it and backs out, the forklift off the lift: behind him by his seat. By the way he came it went round before the mast)
+    if (gone > 1.6) { const y = Math.atan2(q.x - spot.x, q.z - spot.z), b = fcamWrapAngle(heading + Math.PI); return Math.abs(fcamWrapAngle(y - b)) > 2.2 && fcamBacksOut() ? b : y; }
     if (V.still === 0) return fcamWrapAngle(heading + Math.PI);
   }
   // (standing: small turns to a tool or a neighbour leave the view alone)

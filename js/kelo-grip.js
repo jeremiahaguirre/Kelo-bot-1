@@ -2,31 +2,40 @@
 // gave no grip of its own (gl, gr, or setKeloReach's opts.grip: a flat hand on a sheet, wiping, waving, pushing with his palms: 0.12 or so).
 //
 // It looks at the faces within a hand's breadth of the point his hand is sent to, once as the hand is on its way and again when that point has left the
-// place, a few thousand triangles a frame. A handle has faces all round and they all stand square to one direction: that is the way it runs. From that:
+// place, some of the tree and a few thousand triangles a frame. A handle has faces all round and they all stand square to one direction: that is the way it runs. From that:
 //   a bar (a handle, a rail, a spoon, a gun's neck): shut as far as its thickness lets him, the wrist turned so that it runs through his fist, and his palm
 //     on it when the step's point is a little beside it;
 //   a knob: shut round it;
 //   a sheet, a wall, a big box, nothing at all: his hand stays as it is.
-const KELO_GRAB = { near: 0.075 * 1.6, reach: 0.05 * 1.6, tris: 2500, again: 0.7, moved: 0.06 * 1.6, wide: 0.09 * 1.6, ramp: 5 };
+const KELO_GRAB = { near: 0.075 * 1.6, reach: 0.05 * 1.6, tris: 6000, nodes: 700, again: 0.7, moved: 0.06 * 1.6, wide: 0.09 * 1.6, ramp: 5 };
 const keloGrab = { L: keloGrabNew(), R: keloGrabNew() };
 function keloGrabNew() { return { fn: null, root: null, kind: '', g: null, axis: new THREE.Vector3(), mid: new THREE.Vector3(), at: new THREE.Vector3(), own: false, k: 0, wait: 0, job: null, out: { g: 0, axis: null, w: 0, shift: null }, axisW: new THREE.Vector3(), shift: new THREE.Vector3() }; }
 const _grP = new THREE.Vector3(), _grA = new THREE.Vector3(), _grB = new THREE.Vector3(), _grC = new THREE.Vector3(), _grN = new THREE.Vector3(), _grQ = new THREE.Vector3(), _grU = new THREE.Vector3(), _grV = new THREE.Vector3(),
   _grM = new THREE.Matrix4(), _grI = new THREE.Matrix4(), _grT = new THREE.Triangle();
 
-// The meshes with a face perhaps within a hand's breadth of p: what he holds, or, with nothing of that there, the world
-function keloGrabMeshes(root, p, list) {
-      const walk = o => {
-        if (!o.visible || o === keloGroup || o.userData.noGrab) return;
-        const G = o.geometry;
-        if (o.isMesh && !o.isInstancedMesh && !o.isSkinnedMesh && G && G.attributes.position && !(o.material && (o.material.visible === false || o.material.colorWrite === false || o.material.transparent && o.material.opacity < 0.25))) {
-          if (!G.boundingSphere) G.computeBoundingSphere();
-          const s = o.matrixWorld.getMaxScaleOnAxis(), S = G.boundingSphere;
-          if (_grP.copy(S.center).applyMatrix4(o.matrixWorld).distanceTo(p) < S.radius * s + KELO_GRAB.near) list.push(o);
-        }
-        const C = o.children; for (let i = 0; i < C.length; i++) walk(C[i]);
-      };
-      if (root === scene) { const C = scene.children; for (let i = 0; i < C.length; i++) walk(C[i]); } else walk(root);
-      return list;
+// The meshes with a face perhaps within a hand's breadth of p, some of the tree a frame (all of town in one frame was 3 to 7 ms): J.todo is what is left to look
+// through, J.list what was found. By the ball round a mesh first, then by its box, in its own frame. True when it has been through all of it
+function keloGrabMeshes(J, p) {
+      const T = J.todo, R = KELO_GRAB.near * 1.5; let left = KELO_GRAB.nodes;
+      while (T.length && left-- > 0) {
+        const o = T.pop(); if (!o.visible || o === keloGroup || o.userData.noGrab) continue;
+        const C = o.children; for (let i = 0; i < C.length; i++) T.push(C[i]);
+        const G = o.geometry; if (!o.isMesh || o.isInstancedMesh || o.isSkinnedMesh || !G || !G.attributes.position) continue;
+        if (!G.boundingSphere) G.computeBoundingSphere();
+        const S = G.boundingSphere, r = S.radius * o.matrixWorld.getMaxScaleOnAxis() + R; if (_grP.copy(S.center).applyMatrix4(o.matrixWorld).distanceToSquared(p) > r * r) continue;
+        const M = o.material; if (M && (M.visible === false || M.colorWrite === false || M.transparent && M.opacity < 0.25)) continue;
+        if (!G.boundingBox) G.computeBoundingBox();
+        const B = G.boundingBox; keloGrabLocal(o.matrixWorld, p, R);
+        if (_grL.x + _grR.x < B.min.x || _grL.x - _grR.x > B.max.x || _grL.y + _grR.y < B.min.y || _grL.y - _grR.y > B.max.y || _grL.z + _grR.z < B.min.z || _grL.z - _grR.z > B.max.z) continue;
+        J.list.push(o);
+      }
+      return !T.length;
+    }
+// p in a mesh's own frame (_grL), and how far a ball of R round it goes along each of that frame's axes (_grR)
+const _grL = new THREE.Vector3(), _grR = new THREE.Vector3(), _grW = new THREE.Matrix4();
+function keloGrabLocal(M, p, R) {
+      const e = _grW.copy(M).invert().elements; _grL.copy(p).applyMatrix4(_grW);
+      _grR.set(Math.hypot(e[0], e[4], e[8]), Math.hypot(e[1], e[5], e[9]), Math.hypot(e[2], e[6], e[10])).multiplyScalar(R);
     }
 // What he holds: a tool of his, or the thing in his hands
 function keloGrabOwn() {
@@ -34,18 +43,24 @@ function keloGrabOwn() {
       return t && t.parent && t.visible ? t : c && c.parent && c.visible ? c : null;
     }
 function keloGrabStart(S, root, p) {
-      return { root, list: keloGrabMeshes(root, p, []), m: 0, t: 0, xx: 0, yy: 0, zz: 0, xy: 0, xz: 0, yz: 0, area: 0, n: new THREE.Vector3(), pts: [] };
+      return { root, todo: root === scene ? scene.children.slice() : [root], list: [], m: 0, t: 0, xx: 0, yy: 0, zz: 0, xy: 0, xz: 0, yz: 0, area: 0, n: new THREE.Vector3(), pts: [] };
     }
 // Some more triangles of it; true when it has seen them all. p: where his hand goes now, in the world
 function keloGrabStep(J, p) {
+      if (J.todo.length && !keloGrabMeshes(J, p)) return false;
       let left = KELO_GRAB.tris; const R = KELO_GRAB.near;
       _grI.copy(J.root.matrixWorld).invert();
       while (J.m < J.list.length && left > 0) {
         const o = J.list[J.m], P = o.geometry.attributes.position, I = o.geometry.index, N = Math.floor((I ? I.count : P.count) / 3), E = o.matrixWorld;
+        // (which triangles are near is told from the bare numbers in the mesh's own frame; only those few go into the world)
+        const D = P.isInterleavedBufferAttribute, A = D ? P.data.array : P.array, st = D ? P.data.stride : P.itemSize, q = D ? P.offset : 0, X = I && I.array;
+        keloGrabLocal(E, p, R); const n = P.normalized ? 1 / keloGrabMost(A) : 1, x0 = (_grL.x - _grR.x) / n, x1 = (_grL.x + _grR.x) / n, y0 = (_grL.y - _grR.y) / n, y1 = (_grL.y + _grR.y) / n, z0 = (_grL.z - _grR.z) / n, z1 = (_grL.z + _grR.z) / n;
         for (; J.t < N && left > 0; J.t++, left--) {
-          const i = J.t * 3, a = I ? I.getX(i) : i, b = I ? I.getX(i + 1) : i + 1, c = I ? I.getX(i + 2) : i + 2;
+          const i = J.t * 3, a = X ? X[i] : i, b = X ? X[i + 1] : i + 1, c = X ? X[i + 2] : i + 2, ia = a * st + q, ib = b * st + q, ic = c * st + q;
+          const ax = A[ia], bx = A[ib], cx = A[ic]; if (ax < x0 && bx < x0 && cx < x0 || ax > x1 && bx > x1 && cx > x1) continue;
+          const ay = A[ia + 1], by = A[ib + 1], cy = A[ic + 1]; if (ay < y0 && by < y0 && cy < y0 || ay > y1 && by > y1 && cy > y1) continue;
+          const az = A[ia + 2], bz = A[ib + 2], cz = A[ic + 2]; if (az < z0 && bz < z0 && cz < z0 || az > z1 && bz > z1 && cz > z1) continue;
           _grA.fromBufferAttribute(P, a).applyMatrix4(E); _grB.fromBufferAttribute(P, b).applyMatrix4(E); _grC.fromBufferAttribute(P, c).applyMatrix4(E);
-          if (Math.min(_grA.x, _grB.x, _grC.x) > p.x + R || Math.max(_grA.x, _grB.x, _grC.x) < p.x - R || Math.min(_grA.y, _grB.y, _grC.y) > p.y + R || Math.max(_grA.y, _grB.y, _grC.y) < p.y - R || Math.min(_grA.z, _grB.z, _grC.z) > p.z + R || Math.max(_grA.z, _grB.z, _grC.z) < p.z - R) continue;
           _grT.set(_grA, _grB, _grC); _grT.closestPointToPoint(p, _grQ);
           const d2 = _grQ.distanceToSquared(p); if (d2 > R * R) continue;
           _grN.subVectors(_grB, _grA).cross(_grV.subVectors(_grC, _grA)); const l = _grN.length(); if (l < 1e-9) continue;
@@ -58,6 +73,7 @@ function keloGrabStep(J, p) {
       }
       return J.m >= J.list.length;
     }
+const keloGrabMost = A => (A instanceof Int16Array ? 32767 : A instanceof Uint16Array ? 65535 : A instanceof Int8Array ? 127 : A instanceof Uint8Array ? 255 : 1);
 // The least and the greatest direction of the faces' normals (their covariance's eigenvectors, by turns in each plane)
 function keloGrabAxes(J) {
       const A = [[J.xx, J.xy, J.xz], [J.xy, J.yy, J.yz], [J.xz, J.yz, J.zz]], V = [[1, 0, 0], [0, 1, 0], [0, 0, 1]];

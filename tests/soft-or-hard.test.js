@@ -24,3 +24,9 @@ test('at the belt he bends to the height his hands go to, and out to where the t
   const pose = new Function('THREE', 'indoorTrip', 'reachPose', f + '; return asrsBeltPose;')(THREE, { pos: { x: 0, y: 0, z: 0 } }, (h, out) => seen.push([+h.toFixed(3), +out.toFixed(3)]));
   pose({ x: 0, y: 0.9, z: 0.8 }, new THREE.Mesh(new THREE.BoxGeometry(0.5, 1, 0.3)))(); pose({ x: 0, y: 0.9, z: 0.8 }, new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.1, 0.1)))(); assert.deepEqual(seen, [[1.35, 0.65], [0.9, 0.8]]);
 });
+test('a birdhouse on its post is made lying on the bench, over the same spot; a box stands', () => {
+  const src = read('projects.js'), a = src.indexOf('const PROJECT_LIES'), f = src.slice(a, src.indexOf('// Where the forks go in under', a)), lay = new Function('THREE', f + '; return projectLayOnBench;')(THREE);
+  const g = new THREE.Group(), post = new THREE.Mesh(new THREE.BoxGeometry(0.1, 2.4, 0.1)), house = new THREE.Mesh(new THREE.BoxGeometry(0.36, 0.4, 0.36)); post.position.y = 1.2; house.position.y = 2.6; g.add(post, house); g.position.set(5, 1.6, -3);
+  assert.equal(lay(g), true); const b = new THREE.Box3().setFromObject(g), c = b.getCenter(new THREE.Vector3()); assert.ok(Math.abs(b.min.y - 1.6) < 1e-6 && b.max.y < 2 && Math.abs(c.x - 5) < 1e-6 && Math.abs(c.z + 3) < 1e-6, JSON.stringify(b));
+  const box = new THREE.Group(); box.add(new THREE.Mesh(new THREE.BoxGeometry(1, 1.5, 1))); assert.equal(lay(box), false);
+});

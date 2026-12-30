@@ -754,6 +754,8 @@ async function projectBenchWork(p, plan, wip, stack, stackAt, fromLogs, stepTo =
         // time, until it is the same height along it, up to 0.6)
         const w0 = Math.max(b.min.x, mid - 0.3), w1 = Math.min(b.max.x, mid + 0.3), zIn = d => (nearMax ? Math.max(b.min.z, b.max.z - d) : Math.min(b.max.z, b.min.z + d));
         let zc = zIn(0.15);
+        // (nothing there along all of it, a slim post with a house at its end: down its middle)
+        { const z = (b.min.z + b.max.z) / 2, on = q => [b.min.x + 0.1, mid, b.max.x - 0.1].every(x => { ray.set(c.set(x, b.max.y + 1, q), down); return ray.intersectObject(wip, true).length > 0; }); if (!on(zc) && on(z)) zc = z; }
         for (let d = 0.15; d <= 0.6 + 1e-6; d += 0.05) {
           // (a ray that hits nothing is no surface: run 5 took the air past the seat's edge for one)
           const z = zIn(d), ys = [b.min.x + 0.1, mid, b.max.x - 0.1].map(x => { ray.set(c.set(x, b.max.y + 1, z), down); const h = ray.intersectObject(wip, true)[0]; return h ? h.point.y : NaN; });

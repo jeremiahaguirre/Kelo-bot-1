@@ -67,7 +67,8 @@ function keloGripsOf(p) {
       if (r === null && keloReach.held && typeof carriedObject !== 'undefined' && carriedObject && carriedObject.userData.fist) r = 0.88;
       G.l = l; G.r = r; G.al = al; G.ar = ar;
     }
-const _igQ = new THREE.Quaternion(), _igB = new THREE.Quaternion(), _igD = new THREE.Quaternion(), _igH = new THREE.Quaternion(), _igA = new THREE.Vector3(), _igZ = new THREE.Vector3(), _igP = new THREE.Vector3(), _igT = new THREE.Vector3();
+const _igQ = new THREE.Quaternion(), _igB = new THREE.Quaternion(), _igD = new THREE.Quaternion(), _igH = new THREE.Quaternion(), _igA = new THREE.Vector3(), _igZ = new THREE.Vector3(), _igP = new THREE.Vector3(), _igT = new THREE.Vector3(), _igS = new THREE.Vector3();
+const keloFistWay = { '-1': 1, 1: 1 };
 // The fist round its handle: the hand turned at the wrist so that the handle runs through it (his fingers lie side by side along its own z), as far as a
 // wrist goes, and the arm solved again so that the palm stays where it was sent
 const KELO_WRIST_MAX = 1.15;
@@ -75,7 +76,7 @@ function keloFistRound(sh, el, hand, T, axis, w) {
       const u = hand.userData.side || 1, palm = () => _igP.set(-u * 0.036, -KELO_PALM - 0.012, 0)   /* (the hollow of his fist, not the middle of his palm) */ .applyQuaternion(hand.quaternion).add(hand.position).applyQuaternion(el.quaternion).add(el.position).applyQuaternion(sh.quaternion).add(sh.position);
       _igA.copy(axis).applyQuaternion(_igB.setFromRotationMatrix(_ikMb).invert()).normalize(); hand.rotation.set(0, 0, 0); _igT.copy(T);
       for (let i = 0; i < 3; i++) {
-        _igQ.copy(sh.quaternion).multiply(el.quaternion); _igZ.set(0, 0, 1).applyQuaternion(_igQ); if (_igZ.dot(_igA) < 0) _igA.negate();
+        _igQ.copy(sh.quaternion).multiply(el.quaternion); _igZ.set(0, 0, 1).applyQuaternion(_igQ); const dot = _igZ.dot(_igA) * keloFistWay[u]; if (!i && dot < -0.2) keloFistWay[u] *= -1; if (keloFistWay[u] < 0 && !i) _igA.negate();   /* (a handle square to his fist: one way round, not to and fro) */
         const turn = _igZ.angleTo(_igA) * w, max = Math.min(turn, KELO_WRIST_MAX); _igD.setFromUnitVectors(_igZ, _igA); _igH.identity().slerp(_igD, turn > 1e-4 ? w * max / turn : 0);
         hand.quaternion.copy(_igQ).invert().multiply(_igH).multiply(_igQ);
         palm(); _igT.add(_igP.negate().add(T)); const ex = keloIkSolve(sh.position, _igT, KELO_UPPER_ARM, KELO_FOREARM + KELO_PALM, _ikPole, -1, sh.quaternion); el.rotation.set(Math.min(-0.08, ex), 0, 0);
@@ -883,10 +884,13 @@ function keloApplyReach(t, dt, ctx) {
           sh.quaternion.copy(_ikArmQ).slerp(_ikQt, W);
           el.rotation.set(el.rotation.x + (Math.min(-0.08, elX) - el.rotation.x) * W, el.rotation.y * (1 - W), el.rotation.z * (1 - W));
         }
-        const gk = mode === 'world' && worldTg ? (s < 0 ? keloGripNow.l : keloGripNow.r) : null, ga = gk !== null ? (s < 0 ? keloGripNow.al : keloGripNow.ar) : null;
-        if (hand && gk !== null) hand.userData.grip = hand.userData.grip + (gk - hand.userData.grip) * W;
+        let gk = mode === 'world' && worldTg ? (s < 0 ? keloGripNow.l : keloGripNow.r) : null, ga = gk !== null ? (s < 0 ? keloGripNow.al : keloGripNow.ar) : null, gw = W;
+        // (no grip from the step: what his hand is at says it, js/kelo-grip.js)
+        const own = gk === null && mode === 'world' && worldTg && !isBoth && typeof keloGrabFor === 'function' ? keloGrabFor(s < 0 ? 'L' : 'R', keloReach.fn, p, dt, W) : null;
+        if (own) { gk = own.g; ga = own.axis; gw = W * own.w; if (own.shift) T.add(_igS.copy(own.shift).multiplyScalar(own.w).applyQuaternion(_igB.setFromRotationMatrix(_ikMb).invert())); }
+        if (hand && gk !== null) hand.userData.grip = hand.userData.grip + (gk - hand.userData.grip) * gw;
         // subtle wrist alignment toward what his hands are doing
-        if (hand && ga && W > 0.02) { keloFistRound(sh, el, hand, T, ga, W); setKeloGrip(hand, hand.userData.grip); }
+        if (hand && ga && gw > 0.02) { keloFistRound(sh, el, hand, T, ga, gw); setKeloGrip(hand, hand.userData.grip); }
         else if (hand) {
           if (gk !== null) setKeloGrip(hand, hand.userData.grip);
           if (isBoth || mode === 'handoff') {

@@ -26,6 +26,7 @@
 
 const KELO_HANDOFF = {
   reach: 0.7,   // (how far out in front of him, units, his hands take a thing: his arm's length)
+  tall: 1.2, tallAhead: 0.8,   // (what stands higher than this from the ground, 75 cm, he takes without bending, and it stands clear of his face)
   contactUp: 0.4, contactUpHeavy: 0.5, contactDown: 0.47, contactUpLow: 0.7, contactDownLow: 0.78, high: 0.55, ghostFar: 14, ghostNear: 8, ghostMs: 180000, ghostMax: 6, settleMs: 2500 };
 const keloHand = { up: null, down: null, pack: null, out: null, after: null, ghosts: [], stows: [], waiters: [], placeholder: null, release: null };
 const _hoV = new THREE.Vector3(), _hoW = new THREE.Vector3(), _hoBox = new THREE.Box3(), _hoQ = new THREE.Quaternion();
@@ -150,6 +151,9 @@ function keloHandoffUp(obj, opts) {
         if (opts.from && d > far && d < 2) { at.x = P.x + dx / d * far; at.z = P.z + dz / d * far; }
       }
       const lies = Boolean(opts.lies && obj.parent);
+      // (something tall that stands before him is taken where his hands come to it, upright: he bent down for it with his head through it, BUG-746)
+      const shape = !lies && typeof keloLongKind === 'function' && keloLongKind(obj) ? keloLongShape(obj) : null, tall = !lies && at.y - keloHandoffFloorY() < KELO_HANDOFF.high && Math.max(u.hoH * obj.scale.y, shape ? shape.len * obj.scale.y : 0) > KELO_HANDOFF.tall;
+      if (tall && !opts.from) keloHandoffFront(at, KELO_HANDOFF.tallAhead);
       let stood = null;
       if (lies) {
         scene.attach(obj);
@@ -179,11 +183,11 @@ function keloHandoffUp(obj, opts) {
       // (lying on its side: how long it is that way)
       const flat = lies && !long && !high && Math.abs(_hoV.set(0, 1, 0).transformDirection(obj.matrixWorld).y) < 0.5 ? u.hoH * obj.scale.y : 0;
       const heavy = !high && keloHandoffHeavy(obj);
-      const deep = Boolean(lies && long || flat) || !high && keloHandoffDeep(at.y, u, obj);
+      const deep = Boolean(lies && long || flat) || !high && !tall && keloHandoffDeep(at.y, u, obj);
       // (after a put-down still going on, this one waits its turn)
       const delay = H.down ? Math.max(0, H.down.contact - H.down.t + 0.15) : 0;
-      H.up = { obj, t: -delay, contact: deep ? KELO_HANDOFF.contactUpLow : high ? KELO_HANDOFF.contactUp : heavy ? KELO_HANDOFF.contactUpHeavy : KELO_HANDOFF.contactUp, attached: false, k: 0, p0: null, q0: null, lies, long, flat,
-        clip: keloHandoffTripPose() ? null : deep ? 'pickLow' : high ? 'pickHigh' : heavy ? 'pickUpHeavy' : 'pickUp', started: false, hide, way: opts.way || null };
+      H.up = { obj, t: -delay, contact: deep ? KELO_HANDOFF.contactUpLow : high || tall ? KELO_HANDOFF.contactUp : heavy ? KELO_HANDOFF.contactUpHeavy : KELO_HANDOFF.contactUp, attached: false, k: 0, p0: null, q0: null, lies, long, flat,
+        clip: keloHandoffTripPose() ? null : deep ? 'pickLow' : high || tall ? 'pickHigh' : heavy ? 'pickUpHeavy' : 'pickUp', started: false, hide, way: opts.way || null };
     }
 // A way in the world, in his own frame
 const _hoWay = new THREE.Vector3();
@@ -514,11 +518,12 @@ function keloHandoffSides(obj, contact, t, to, u) {
       u = u || keloHandoffMeasure(obj);
       const half = Math.min(0.32, Math.max(0.06, u.hoW / 2));
       const yaw = keloGroup.rotation.y, rx = Math.cos(yaw), rz = -Math.sin(yaw);
-      if (to) _hoW.set(to.x, to.y + u.hoH * obj.scale.y * 0.45, to.z);
+      const tallH = u.hoH * obj.scale.y, up = tallH > KELO_HANDOFF.tall ? Math.min(0.8, Math.max(0.45, 1.4 / tallH)) : 0.45;
+      if (to) _hoW.set(to.x, to.y + tallH * up, to.z);
       else {
         obj.updateMatrixWorld(true);
         obj.getWorldPosition(_hoW);
-        _hoW.y += (u.hoBottom + u.hoH * 0.45) * obj.scale.y;
+        _hoW.y += (u.hoBottom + u.hoH * up) * obj.scale.y;
       }
       if (u.hoMid) _hoW.add(_hoMid.set(u.hoMid[0] * obj.scale.x, 0, u.hoMid[1] * obj.scale.z).applyQuaternion(obj.getWorldQuaternion(_hoQ)));
       // (a sheet longer than his arms: not at its middle but as far in from its near edge as he can reach)

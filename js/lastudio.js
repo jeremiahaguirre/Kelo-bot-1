@@ -1785,7 +1785,7 @@ function laOfficeProps(oi, ow) {
       const board = laRealThing(P.board.file, P.board.size, 0xb08968, 'la-casting-board');
       board.position.set(wallX, P.board.y, P.board.z); board.rotation.y = -Math.PI / 2;
       if (oi) oi.add(board);
-      const paper = new THREE.MeshStandardMaterial({ color: 0xf6f1e1, roughness: 0.94 });
+      const paper = typeof surfaceMaterial === 'function' ? surfaceMaterial('paper', 0xfbf8ee) : new THREE.MeshStandardMaterial({ color: 0xfbf8ee, roughness: 0.94 });
       const notices = LA_ROLES.map((r, i) => {
         const pin = laNoticePin(i), h = new THREE.Group(), n = laSignPlane(r.title, P.notice.w * U, P.notice.h * U, { bg: '#fffbeb', fg: '#1f2937', font: 'bold 30px Georgia, serif' });
         // (its origin the bottom middle; it faces into the room, on the cork just under its pin)

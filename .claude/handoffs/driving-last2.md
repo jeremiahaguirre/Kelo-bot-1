@@ -27,3 +27,9 @@ The test clock is the same every time, but a probe with a timer of its own (setI
 - Played on cfda040 only: mixer, dump truck, pickup, motor grader, wrecker. NOT run: full npm test, all 64 rounds, LA, seeds other than 7 (11 once, 8 once), anything on the join with trial/update4c a38ed6d (merge-tree says no conflict).
 ## Next, open
 Cows through a standing vehicle (cowMay); chooseDigSpot's 40th try; manTownGuard's 40 ms; BUG-712's planner if it shows again (quiet.js names it).
+## Orders that came after the closing (coordinator, 2026-12-30 04:04 to 06:11 UTC): NONE of it begun
+1. FIRST, Jeremiah's top rule: BUG-734, on trial/update4c 3413172 (seed 7, 7:00). A walk inside the Workshop sent to 0,0 of the map (that aim is cured, d1f1576, js/garage.js) went out THROUGH THE WALL, and at (2.7,-1.2) every way was then "shut" for three hours of the game. Replay by setting that aim (js/findaway.js, the inside walk). Find what encloses the spot; a walk inside never crosses a wall; who stands in a spot with no way out gets out by the nearest free place he can really walk to. Test and one play.
+2. BUG-718: a cow walks through a standing vehicle (js/farm2view.js cowMay): round it or waits, hens and the dog too, never stuck for good. Mind the trailer she boards. mkcow.js with the first aim (x:X-9 from (373.2,-55)) shows it.
+3. BUG-719: js/mining.js chooseDigSpot, the 40th try even if taken: more tries, then the best open one, or no dig now; tests/dig-goods-place.test.js must not fall by dice. Seen at (6.1,-26.2) here and at (11.7,-28.3) by Hands #7.
+4. fuel:KX308 excavator answered "false" once on fix/hands-mind6 (e2ec3da): play it a few times.
+5. Does any other wide tool pass a parked machine on a farm way within a hand (planner, BUG-712)? Read Daily life #4's cure of BUG-716 first (fix/daily-life d1ce9111d: farmGo, farmAlongYard, farmToolDrive).

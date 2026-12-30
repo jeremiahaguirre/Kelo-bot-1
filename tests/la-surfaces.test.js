@@ -78,7 +78,7 @@ test('the joined mesh holds what its parts hold, turned, mirrored and stretched 
       const g = m.geometry.index ? m.geometry.toNonIndexed() : m.geometry.clone(), M = inv.clone().multiply(m.matrixWorld); g.applyMatrix4(M);
       for (const n in want) { const A = g.attributes[n], S = A.itemSize; for (let i = 0; i < A.count; i++) { const k = M.determinant() < 0 && i % 3 ? i + (i % 3 === 1 ? 1 : -1) : i; for (let s = 0; s < S; s++) want[n].push(A.array[k * S + s]); } }
     });
-    ctx.laMergeStatic(root);
+    const list = root.children; ctx.laMergeStatic(root); assert.equal(root.children, list, 'the same list, js/matrixfast.js keeps it');
     assert.equal(root.children.length, 1); const got = root.children[0].geometry;
     if (tile) want.uv = want.uv.map((_, i) => { const k = (i >> 1) * 3, [x, y, z] = want.normal.slice(k, k + 3).map(Math.abs), P = want.position.slice(k, k + 3), up = y >= x && y >= z; return (i % 2 ? (up ? P[2] : P[1]) : up ? P[0] : x >= z ? P[2] : P[0]) / tile; });
     for (const n in want) { assert.equal(got.attributes[n].array.length, want[n].length, n); want[n].forEach((v, i) => assert.ok(Math.abs(v - got.attributes[n].array[i]) < 1e-4, `${n} ${i}: ${v} ${got.attributes[n].array[i]}`)); }

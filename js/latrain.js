@@ -240,7 +240,8 @@ function* laMergeStaticSteps(root) {
       }
       // (out of their groups all at once: one by one each looked for its place among hundreds)
       const gone = new Set(drop), from = new Set(drop.map(o => o.parent));
-      from.forEach(q => { if (q) q.children = q.children.filter(o => !gone.has(o)); });
+      // (the list itself stays the same one: js/matrixfast.js holds on to it, and with a new one it went on through all the old parts in every frame)
+      from.forEach(q => { if (!q) return; const c = q.children; let k = 0; for (const o of c) if (!gone.has(o)) c[k++] = o; c.length = k; });
       drop.forEach(o => { o.parent = null; o.geometry.dispose(); });
       if (typeof fcamLotsNote === 'function') fcamLotsNote(root);
       // empty groups left behind

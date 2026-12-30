@@ -126,7 +126,7 @@ function laHeliMat(name, W) {
       return (A[name] = (make[name] || (() => std({ color: 0x0c0e12, roughness: 0.85 })))());
     }
 // What is drawn together, a moving part in one or two drawings and not a dozen: each corner has its own colour, shine and glow.
-// skin: the lacquers (clear lacquer over carbon: a twill that shows close by, deep sapphire near navy, the sky mirrored in the clear coat; `sapphire` is
+// skin: the lacquers (over carbon: a twill that shows close by, deep sapphire near navy. A clear coat as a second layer cost the most of the whole machine and showed in no picture: its shine is in this one; `sapphire` is
 // the lighter tone some facets have). one: metals, plain things, lamps, linings. hide: fine smooth leather, a faint grain in its relief.
 // name: [kind, colour, roughness, metal, its glow's colour, how strong by night, by day (-1: a landing light)]; the linings' and leathers' glow is their colour in the light of laHeliLamplit
 const laHeliLamplit = c => new THREE.Color(c).multiply(new THREE.Color(0xffd9a4)).getHex();   // (what the cabin's own lamps light shines a little of itself)
@@ -145,7 +145,7 @@ const LA_HELI_DEEP = /^(gold|bronze|steel|rim|dark|tyre|rubber|blade|carbon|pane
 const LA_HELI_AFAR = { lacquer: 0x1c2a49, sapphire: 0x3a5479, steelblue: 0x5876a0, landing: 0xdfe6ee, headlamp: 0xe8eef6, glow: 0x9db4ff, field: 0x1a2d8c, farglass: 0x10151b, gold: 0xc2a677, bronze: 0xa38a66, steel: 0x8b9198, rim: 0x6c737b, dark: 0x0c0e12, tyre: 0x18191b, rubber: 0x141518, blade: 0x343a43, carbon: 0x141922 };
 function laHeliOne(kind) {
       const A = laHeliMat.all || (laHeliMat.all = {}), k = 'one:' + kind; if (A[k]) return A[k];
-      const m = kind === 'skin' ? new THREE.MeshPhysicalMaterial({ vertexColors: true, metalness: 0.42, roughness: 0.42, clearcoat: 0.7, clearcoatRoughness: 0.42, envMapIntensity: 1.25 }) : new THREE.MeshStandardMaterial({ vertexColors: true, ...(kind === 'afar' ? { roughness: 0.42, metalness: 0.35 } : kind === 'hide' ? { roughness: 0.48 } : {}) });
+      const m = kind === 'skin' ? new THREE.MeshStandardMaterial({ vertexColors: true, metalness: 0.42, roughness: 0.42, envMapIntensity: 1.36 }) : new THREE.MeshStandardMaterial({ vertexColors: true, ...(kind === 'afar' ? { roughness: 0.42, metalness: 0.35 } : kind === 'hide' ? { roughness: 0.48 } : {}) });
       if (kind === 'skin') m.map = laHeliCanvas(64, 64, x => { for (let j = 0; j < 8; j++) for (let i = 0; i < 8; i++) { x.fillStyle = (i + j) % 4 < 2 ? '#ffffff' : '#d0d7e2'; x.fillRect(i * 8, j * 8, 8, 8); } });
       if (kind === 'hide') { m.normalMap = laHeliRelief(128, 1.2, laHeliGrain); m.normalScale.set(0.22, 0.22); }
       if (kind === 'one' && typeof materialReflections === 'function') { m.envMap = materialReflections(); m.envMapIntensity = 1; }

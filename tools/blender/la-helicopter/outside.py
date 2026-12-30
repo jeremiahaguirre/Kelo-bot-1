@@ -70,6 +70,10 @@ if not FAR:
         for x in (-.45, .45): cyl((x-.10, .0, .03), (x+.10, .0, .03), .022, 'gold'); box(x-.05, x+.05, -.10, .0, -.10, .02, 'carbon', .01)
         rail([(.30, -1.62, -.40), (.30, -1.62, -.34), (-.10, -1.62, -.34), (-.10, -1.62, -.40)], .014, 'gold')      # (the handle inside)
     for x in (.25, 1.15): box(x-.05, x+.05, 2.86, 2.955, -.70, -.56, 'carbon', .01)
+GL = 'farglass' if FAR else 'smoked'
+for k in (skin, left):
+    for q in k.F:
+        if q[1].get('m') == 'smoked': q[1]['m'] = GL
 skin.build(1, shape); left.build(-1, shape)
 
 # --- the engines' cowling and the rotor's fairing on the roof ---
@@ -99,7 +103,9 @@ rotor = empty('rotor', (0, RY, 0)); AF = [(.0, .055), (.10, .030), (.30, 0), (.6
 with on(rotor):
     cyl((0, -.20, 0), (0, .12, 0), .115, 'bronze'); lathe([(.36, -.06), (.40, -.03), (.40, .03), (.36, .06)], 'bronze', 'y', 0, 0, 0, SEG)
     lathe([(.0, .335), (.14, .325), (.27, .29), (.37, .235), (.43, .17), (.44, .145), (.41, .13), (.0, .13)], 'lacquer', 'y', 0, 0, 0, SEG); lathe([(.442, .143), (.452, .152), (.442, .165)], 'gold', 'y', 0, 0, 0, SEG, cap=False)
-    if not FAR:
+    if FAR:
+        for i in range(5): a = math.radians(72*i); cyl((.3*math.cos(a), 0, -.3*math.sin(a)), (1.46*math.cos(a), 0, -1.46*math.sin(a)), .06, 'bronze', .05, 6)
+    else:
         lathe([(.20, -.36), (.27, -.35), (.27, -.30), (.20, -.29)], 'bronze', 'y', 0, 0, 0, SEG); lathe([(.21, -.28), (.25, -.27), (.25, -.23), (.21, -.22)], 'steel', 'y', 0, 0, 0, SEG)      # the swashplate
         for i in range(5):
             with at(ry=i*72):
@@ -189,12 +195,14 @@ for s in both():
     if not FAR:
         for X in (6.15, 6.38, 6.61, 6.84):
             for q in (.35, .62): y = .625+.275*q; z = 1.27-(1.27-.98)*q; ball(MAST-X, y+.006, z+.004, .020, 'glow', 8)
-    # the step's housing: gold edge, three dark slots
-    loft([[(MAST-4.50, .84, 1.06), (MAST-4.50, .60, 1.06), (MAST-4.50, .60, 1.14), (MAST-4.50, .80, 1.16)], [(MAST-4.62, .86, 1.06), (MAST-4.62, .56, 1.06), (MAST-4.62, .56, 1.26), (MAST-4.62, .72, 1.28)], [(MAST-5.70, .86, 1.06), (MAST-5.70, .56, 1.06), (MAST-5.70, .56, 1.26), (MAST-5.70, .72, 1.28)], [(MAST-5.86, .86, 1.0), (MAST-5.86, .60, 1.0), (MAST-5.86, .60, 1.10), (MAST-5.86, .74, 1.12)]], 'lacquer')
+    # the fixed step under the door: a gold edge and three dark slots, as drawn; its top is the last tread but one
+    HB = [(1.02, .725), (1.02, .56), (1.27, .56), (1.29, .60), (1.29, .705), (1.27, .725)]
+    loft([[(MAST-X, .56+(y-.56)*k+(.05 if k < 1 else 0), 1.02+(z-1.02)*q) for z, y in HB] for X, k, q in ((4.44, .5, .35), (4.62, 1, 1), (5.72, 1, 1), (5.92, .5, .35))], 'lacquer')
     for i in range(3 if not FAR else 0):
         X = 4.70+i*.34
-        prism([(MAST-X, .705), (MAST-X-.28, .705), (MAST-X-.28, .59), (MAST-X, .59)], 1.255, 1.285, 'dark', b=0); box(MAST-X-.31, MAST-X-.28, .575, .715, 1.25, 1.296, 'gold', .004)
-    box(MAST-5.70, MAST-4.66, .555, .580, 1.25, 1.298, 'gold', .005); box(MAST-5.70, MAST-4.66, .706, .728, 1.25, 1.296, 'gold', .005); box(MAST-4.69, MAST-4.66, .575, .715, 1.25, 1.296, 'gold', .004)
+        box(MAST-X-.28, MAST-X, .60, .695, 1.285, 1.292, 'dark', 0); box(MAST-X-.31, MAST-X-.28, .59, .705, 1.28, 1.300, 'gold', .004)
+    box(MAST-5.72, MAST-4.64, .572, .597, 1.27, 1.303, 'gold', .005); box(MAST-5.72, MAST-4.64, .703, .729, 1.27, 1.300, 'gold', .005); box(MAST-4.70, MAST-4.66, .59, .705, 1.28, 1.300, 'gold', .004)
+    if not FAR: box(MAST-5.66, MAST-4.70, .722, .729, 1.13, 1.255, 'dark', .002)
     # the stub: a swept wing root with a gold edge: along its root up and back, round the front, along its outer lower edge
     S = [(1.00, 6.72, 8.85, .68, 1.30, 1.74), (1.30, 6.86, 8.86, .645, 1.24, 1.50), (1.60, 7.06, 8.90, .625, 1.14, 1.31), (1.82, 7.26, 8.94, .635, .90, .96)]      # z, front, back, underside, top at 0.28, top at 0.62
     loft([[(MAST-a, u+.10, z), (MAST-(a+.10), u, z), (MAST-(b-.12), u, z), (MAST-b, u+.06, z), (MAST-(b-.10), u+(h2-u)*.72, z), (MAST-(a+(b-a)*.62), h2, z), (MAST-(a+(b-a)*.28), h, z)] for z, a, b, u, h, h2 in S], 'lacquer', b=0 if FAR else .012)
@@ -237,9 +245,23 @@ for n, s in (('left', -1), ('right', 1)):
 
 if FAR: PIVOT.clear(); done('far')
 else:
-    # the step: slides out from the sill and down when the door is up (rest: in)
-    st = empty('step', (MAST-5.18, .62, -1.10))
-    with on(st):
-        box(-.46, .46, -.03, .012, -.16, .10, 'carbon', .008)
-        for z0, y0 in ((-.16, .0),): pass
+    # the two lower treads: a tray under the fixed step that slides out, and a tread on two arms that swings down from it (rest: both in)
+    with on(empty('step', (MAST-5.18, .48, -1.10))):
+        box(-.44, .44, -.028, -.004, -.17, .10, 'carbon', .006); box(-.42, .42, -.005, 0, -.15, .06, 'dark', .001); box(-.44, .44, -.030, .002, -.182, -.168, 'gold', .003)
+        for x in (-.40, .40): box(x-.015, x+.015, .004, .030, -.10, .52, 'steel', .003); cyl((x-.03, -.016, -.15), (x+.03, -.016, -.15), .012, 'steel')
+    with on(empty('step_arm', (0, -.016, -.15), bpy.data.objects['step'])):      # (its arms lie straight in under the tray)
+        for x in (-.41, .41): box(x-.008, x+.008, -.045, -.017, -.01, .325, 'steel', .004)
+    with on(empty('step_low', (0, -.05, .165), bpy.data.objects['step'])):       # (its middle on the arms' ends)
+        box(-.40, .40, -.024, -.002, -.13, .13, 'carbon', .006); box(-.38, .38, -.003, .001, -.11, .11, 'dark', .001); box(-.40, .40, -.026, .003, -.142, -.128, 'gold', .003)
+    # on the pad: four straps from its lugs to rings in the deck, their ratchets on them; the rings stay when it flies
+    RINGS = ((2.7, 2.8), (2.7, -2.8), (-3.3, 3.0), (-3.3, -3.0)); LUGS = ((2.45, .60, .92), (2.45, .60, -.92), (-2.55, .635, 1.66), (-2.55, .635, -1.66))
+    for (X, y, z) in LUGS: cyl((X, y+.03, z), (X, y-.03, z), .022, 'steel'); lathe([(.030, -.008), (.046, -.008), (.046, .008), (.030, .008)], 'steel', 'z', X, y-.055, z, 14, ring=True)
+    with on(empty('rings')):
+        for x, z in RINGS: lathe([(0, .012), (.085, .010), (.10, 0)], 'steel', 'y', x, 0, z, 18, cap=False); lathe([(.038, -.008), (.054, -.008), (.054, .008), (.038, .008)], 'steel', 'z', x, .045, z, 16, ring=True)
+    with on(empty('ties')):
+        for (x, z), (X, y, Z) in zip(RINGS, LUGS):
+            A, B = Vector((x, .06, z)), Vector((X, y-.09, Z)); d = B-A; n = d.cross(Vector((0, 1, 0))).normalized(); u = d.normalized(); w = u.cross(n)
+            loft([[tuple(p+n*a*.024+w*b*.002) for a, b in ((-1, -1), (1, -1), (1, 1), (-1, 1))] for p in (A+u*.05, B-u*.04)], 'strap'); c = A+d*.36
+            loft([[tuple(p+n*a*.036+w*b) for a, b in ((-1, -.012), (1, -.012), (1, .026), (-1, .026))] for p in (c-u*.09, c+u*.09)], 'steel', b=.004)
+            for p in (A+u*.02, B-u*.015): cyl(p-n*.03, p+n*.03, .011, 'steel')
     done('outside')

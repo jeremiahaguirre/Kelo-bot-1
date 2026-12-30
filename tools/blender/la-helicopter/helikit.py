@@ -13,7 +13,7 @@ FOLDER = 'la-helicopter'
 for n, c, m, r in (('lacquer', 0x1d3566, .3, .25), ('carbon', 0x141a26, .2, .4), ('gold', 0xc79a4a, 1, .28), ('bronze', 0xa8783a, 1, .38), ('smoked', 0x1a2026, 0, .05), ('dark', 0x0d0f13, 0, .8), ('blade', 0x1b1e23, .1, .5),
                    ('glow', 0x3f6dff, 0, .4), ('headlamp', 0xf6f8ff, 0, .2), ('navred', 0xff2a1c, 0, .3), ('navgreen', 0x1cff5a, 0, .3), ('navwhite', 0xffffff, 0, .3), ('steel', 0x9aa1a9, .9, .35), ('tyre', 0x17181a, 0, .9), ('rim', 0x6f757d, .8, .35),
                    ('leather', 0xece3d2, 0, .55), ('navyleather', 0x1c2a4c, 0, .55), ('walnut', 0x5a3822, 0, .4), ('marble', 0x14130f, 0, .12), ('carpet', 0x1f2f57, 0, .95), ('starlight', 0x0c1430, 0, .8), ('lining', 0xefe8db, 0, .7),
-                   ('soffit', 0x1b2747, 0, .7), ('warm', 0xffe2ae, 0, .5), ('screen', 0x0b1626, 0, .15), ('panel', 0x22262d, 0, .7), ('quilt', 0xece3d2, 0, .55), ('starline', 0xc79a4a, .8, .4), ('spot', 0xfff0d0, 0, .3), ('strap', 0xd7a02c, 0, .8), ('clear', 0xdfeaf0, 0, .03), ('wine', 0xe9b949, 0, .1), ('ceramic', 0xf1f0ec, 0, .15), ('case', 0x3a2a1f, 0, .5)):
+                   ('soffit', 0x1b2747, 0, .7), ('warm', 0xffe2ae, 0, .5), ('screen', 0x0b1626, 0, .15), ('panel', 0x22262d, 0, .7), ('quilt', 0xece3d2, 0, .55), ('starline', 0xc79a4a, .8, .4), ('spot', 0xfff0d0, 0, .3), ('strap', 0xd7a02c, 0, .8), ('farglass', 0x0b0f14, .2, .08), ('clear', 0xdfeaf0, 0, .03), ('wine', 0xe9b949, 0, .1), ('ceramic', 0xf1f0ec, 0, .15), ('case', 0x3a2a1f, 0, .5)):
     colour(n, c, m, r)
 
 def curve(*pts):
@@ -80,9 +80,12 @@ class Skin:
     def frame(s, outline, w, **tag): s.band(list(outline)+[outline[0], outline[1]], w, **tag)
     def build(s, side=1, shape=None, inside=False):
         """Into the open parts' meshes; side: 1 right, -1 left. shape(X, y, z, tag) -> how far a point stands out (beside the tag's own `up`)."""
-        F = _stitch(s.F); made = {}; key = lambda v: (round(v[0], 4), round(v[1], 4), round(v[2], 4))
+        F = _stitch(s.F); made = {}; key = lambda v: (round(v[0], 4), round(v[1], 4), round(v[2], 4)); mean = {}
+        for poly, t in F:      # (a point on a sharp line stands out one way, whichever strip it is asked for: no gap opens along the line)
+            for v in poly: mean.setdefault(key(v), set()).add((round(-v[3], 3), round(v[4], 3), round(v[5], 3)))
+        def way(v): return sum((Vector(n) for n in mean[key(v)]), Vector()).normalized()
         def lift(v, t):
-            u = t.get('up', 0) + (shape(v[0], v[1], v[2], t) if shape else 0); return Vector((MAST - v[0] - 0, v[1], v[2])) + Vector((-v[3], v[4], v[5]))*u
+            u = t.get('up', 0) + (shape(v[0], v[1], v[2], t) if shape else 0); return Vector((MAST - v[0], v[1], v[2])) + way(v)*u
         group = lambda t: (t.get('g'), t.get('part'), t.get('m'), t.get('up', 0)); edges = {}
         for poly, t in F:
             for a, b in zip(poly, poly[1:]+poly[:1]): edges.setdefault((key(a), key(b)), []).append((t, a, b))
@@ -96,7 +99,7 @@ class Skin:
                 if group(T) == group(t) and T.get('m') == m: continue
                 A, B = lift(a, t), lift(b, t)
                 if T.get('m'): A1, B1 = lift(a, T), lift(b, T)
-                else: d = T.get('deep', .06); A1, B1 = [Vector((MAST-v[0], v[1], v[2])) - Vector((-v[3], v[4], v[5]))*d for v in (a, b)]
+                else: d = T.get('deep', .06); A1, B1 = [Vector((MAST-v[0], v[1], v[2])) - way(v)*d for v in (a, b)]
                 na = Vector((-a[3], a[4], a[5])); h = (A-A1).dot(na) + (B-B1).dot(Vector((-b[3], b[4], b[5])))
                 if h < 4e-4: continue
                 n = (B-A).cross(A1-A); n = n.normalized() if n.length > 1e-9 else na

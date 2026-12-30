@@ -31,7 +31,7 @@ def star(o, c, n=44):
     return out
 def window(inner, outer, side):
     c = by_angle(inner); I, O = star(inner, c), star(outer, c)
-    A = [Vector((x(X), y, wall_z(X, y))) for X, y in I]; B = [Vector((x(X), y, on_skin(LINES, X, y)-.03)) for X, y in O]; strip('cabin', A, B, 'lining', side, inward=True)
+    A = [Vector((x(X), y, wall_z(X, y))) for X, y in I]; B = [Vector((x(X), y, on_skin(LINES, X, y)-.014)) for X, y in O]; strip('cabin', A, B, 'lining', side, inward=True)
     G = star(grow(inner, .022), c); g0 = [Vector((x(X), y, wall_z(X, y)-.012)) for X, y in I]; g1 = [Vector((x(X), y, wall_z(X, y)-.012)) for X, y in G]
     F = []
     for i in range(len(I)): j = (i+1) % len(I); F.append(([g0[i], g0[j], g1[j], g1[i]], [Vector((0, 0, -1))]*4))
@@ -56,7 +56,7 @@ for side in both():
         n = 3 if b-a > 2 else 1
         for i in range(n):
             X = a+(b-a)*(i+.5)/n
-            with at(x(X), 2.659, .75, rx=-103):
+            with at(x(X), 2.659, .75, rx=103):
                 for dx, r in ((-.09, .028), (.09, .028), (0, .04)): lathe([(r, -.004), (r+.012, -.004), (r+.012, .006), (r, .006)], 'gold', 'z', dx, .0 if r < .03 else .06, 0, 16, cap=False); lathe([(r, .002), (0, .003)], 'spot', 'z', dx, .0 if r < .03 else .06, 0, 14, cap=False)
     if side < 0: loft([[(x(X), 2.86, .64), (x(X), 2.70, .58), (x(X), 2.73, .56), (x(X), 2.88, .60)] for X in (4.52, 6.08)], 'soffit')
     box(x(X1), x(X0), 2.655, 2.735, .50, .58, 'walnut', .012, 2); box(x(X1), x(X0), 2.735, 2.745, .47, .53, 'warm', 0); box(x(X1), x(X0), 2.652, 2.657, .535, .545, 'gold', 0)
@@ -93,7 +93,7 @@ def top_at(z):
         if zb <= z <= za: return a+(b-a)*(za-z)/(za-zb)
     return 2.80 if z < .5 else 1.94
 for Xb, n, dw in ((X0, 1, .31), (X1, -1, .30)):
-    for s in (1, -1): flutes((Xb+n*.012, s*dw), (Xb+n*.012, s*1.03), FLOOR, lambda p: top_at(p.y), (n, 0)); flutes((Xb+n*.012, s*1.03), (Xb+n*.012, s*1.15), 1.35, lambda p: 1.96, (n, 0))
+    for s in (1, -1): flutes((Xb+n*.012, s*dw), (Xb+n*.012, s*1.03), FLOOR, lambda p: top_at(p.y), (n, 0)); flutes((Xb+n*.012, s*1.03), (Xb+n*.012, s*1.155), 1.30, lambda p: top_at(p.y), (n, 0))
     if n < 0: prism([(half_at(y), y) for y, _ in prof]+[(-half_at(y), y) for y, _ in prof[::-1]], x(Xb)-.012, x(Xb)-.004, 'dark', axis='x', b=0)
     if n > 0:      # (to the cockpit: two walnut-dark halves and a clear door between, so he sees it fly itself)
         for s in (1, -1): prism([(s*dw, FLOOR), (s*1.03, FLOOR), (s*1.165, 1.45), (s*1.15, 1.94), (s*1.02, 2.40), (s*.90, 2.62), (s*.56, 2.70), (s*.5, 2.80), (s*dw, 2.80)], x(X0)+.004, x(X0)+.03, 'panel', axis='x', b=0)

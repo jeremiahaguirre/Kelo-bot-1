@@ -703,7 +703,7 @@ async function earthCutReady() {
       const planes = [0, 1, 2, 3, 4].map(() => new THREE.Plane(new THREE.Vector3(-1, 0, 0), 1e6)), mats = new Set(earthClipMaterials()), was = renderer.localClippingEnabled;
       const ground = scene.children.concat(terrainGroundMesh || []).filter(o => o.isMesh && mats.has(o.material));
       renderer.localClippingEnabled = true;
-      const ready = shaderWarmTurned(ground, m => !m.clippingPlanes, m => { m.clippingPlanes = planes; m.clipIntersection = true; }, m => { m.clippingPlanes = null; m.clipIntersection = false; });
+      const ready = shaderWarmTurned(ground, m => !m.clippingPlanes, m => { m.clippingPlanes = planes; m.clipIntersection = true; }, m => { m.clippingPlanes = null; m.clipIntersection = false; }, true);
       renderer.localClippingEnabled = was;
       await ready;
     }

@@ -270,6 +270,7 @@ function* laBuildDowntown(W) {
       const S = laSheet, pave = M.promenade, hedge = new THREE.MeshStandardMaterial({ color: 0x4d7c3a, roughness: 1 });
       // north block: the plaza paving, four towers, the fountain, planters, sky bridges
       const N = laLot('studioNorth') && { x0: S(1250, 0).x, x1: S(1590, 0).x, z0: S(0, 445).z, z1: S(0, 820).z };
+      laToKerb(W, N);
       laBox(g, N.x1 - N.x0, 0.12, N.z1 - N.z0, pave, (N.x0 + N.x1) / 2, 0.06, (N.z0 + N.z1) / 2, { shadow: false });
       [['towerA', 64, 0x8fb0c8], ['towerB', 56, 0x86a3bb], ['towerC', 44, 0x9db8cc], ['towerD', 40, 0x8eaac0]].forEach(([k, h, c]) => { const L = laLot(k); laTower(g, W, L.x0, L.x1, L.z0, L.z1, h, c, { lobby: k === 'towerA' || k === 'towerB', penthouse: k === 'towerB', skyLounge: k === 'towerA' }); W.done[k] = true; });
       yield;
@@ -305,6 +306,7 @@ function* laBuildDowntown(W) {
       laBox(g, td.x0 - tc.x1, 0.4, 4.4, M.steel, (tc.x1 + td.x0) / 2, 19.8, td.cz + 2);
       // south block: plaza, office/retail tower, the banks, the cafe with its patio
       const Sb = { x0: S(1250, 0).x, x1: S(1590, 0).x, z0: S(0, 880).z, z1: S(0, 1170).z };
+      laToKerb(W, Sb);
       laBox(g, Sb.x1 - Sb.x0, 0.12, Sb.z1 - Sb.z0, pave, (Sb.x0 + Sb.x1) / 2, 0.06, (Sb.z0 + Sb.z1) / 2, { shadow: false });
       // (both plazas in 1.2 m paving slabs)
       laSlabJoints(g, N.x0, N.x1, N.z0, N.z1, 0.12, 1.2 * LA_U); laSlabJoints(g, Sb.x0, Sb.x1, Sb.z0, Sb.z1, 0.12, 1.2 * LA_U);
@@ -334,7 +336,7 @@ function* laBuildDowntown(W) {
       laAddActivity('downtown:skyLounge', 'skyLounge', laSkyLoungeWeight, laVisitSkyLounge);
     }
 // How much he feels like going up there (a sit cut off by a reload: back to it first)
-function laPenthouseWeight() { return laPenthouseOwned() ? (/^la\.penthouse/.test(laState().sit?.key) ? 20 : !laState().sleptAt || state.health < 40 ? 2.4 : 0.8) : 0; }
+function laPenthouseWeight() { return laPenthouseOwned() ? (/^la\.penthouse/.test(laState().sit?.key) ? 20 : state.health < 35 || (typeof laNightNow === 'function' && laNightNow() && Date.now() - (laState().sleptAt || 0) > 6 * 3600000) ? 20 : !laState().sleptAt || state.health < 40 ? 2.4 : 0.8) : 0; }
 function laSkyLoungeWeight() { return laState().sit?.key === 'la.skylounge' ? 20 : 0.45; }
 
 // The Sky Lounge on Tower A's roof (h is the tower's height): an 18 x 10 m glass room on the crown that the
@@ -449,7 +451,6 @@ function* laBuildSkyLounge(g, W, ta, h) {
       });
       laMergeStatic(crown);
       g.add(crown);
-      W.skyLift.shotSpot = [-60, 120];   // (main: where the establishing shot of Tower A is taken from)
       W.skyLift.lounge = { x0: ta.cx - half, x1: ta.cx + half, z0: zN, z1: zN + ld };
       W.skyLounge = { id: 'skyLounge', name: 'the Sky Lounge', g: frame, H: floorY + LH, camH: 9, camOut: 9, D: ld, cutIn: true, viewBox: laViewBox(ta.cx - half, ta.cx + half, zN, zN + ld, floorY, floorY + LH), lightAt: { x: 0, z: -ld / 2, y: floorY + 2.9 * U },   // (y: its height in LA, not in the room)
         m: { Dm, bar, seats, binos, exitIn: { x: 0, z: -0.9 } } };
@@ -581,31 +582,9 @@ function laLiftRoom(L, which) {
       if (which === 'lobby') laShowRoomOf(L.lobbyRoom, true);
       else if (which === 'cab') laShowRoomOf(L.cabRoom, true);
     }
-// A few seconds of the tower seen from street level across the way, looking up to its top (where he is going,
-// or has been): a cut to it and a cut back to him. Each tower has its spot (lift.shotSpot: x and z from the
-// middle of its south side), chosen so nothing stands between it and the tower's top: Tower B's from the
-// south-east, Tower A's from the south-west (from the south-east the Tower C - Tower D sky bridge crosses the
-// picture). The orbit view's no-looking-up limit is lifted for the shot (as the Eyes view does) and put back
-// after; a caption says what it shows.
-function laTowerShotSpot(L) {
-      const T = L.top, O = LA_ORIGIN, [dx, dz] = L.shotSpot || [40, 110];
-      return { pos: new THREE.Vector3(O.x + T.cx + dx, 2.6, O.z + T.z1 + dz), look: new THREE.Vector3(O.x + T.cx, L.y1 + 2, O.z + T.z1 - 2) };
-    }
-async function laTowerEstablishing(L, label, ms = 3800) {
-      const spot = laTowerShotSpot(L);
-      const maxPolar = controls.maxPolarAngle;
-      controls.maxPolarAngle = Math.PI - 0.05;      // (looking up the tower)
-      laTrip.shot = { pos: spot.pos, look: spot.look, label };
-      laTrip.camCur = { p: spot.pos.clone(), t: spot.look.clone() };
-      if (typeof laCaption === 'function') laCaption(label, ms);
-      try { await laWait(ms); } finally {
-        laTrip.shot = null;
-        controls.maxPolarAngle = maxPolar;
-        // a cut back to him: just behind and above, looking at him
-        const k = indoorTrip.pos;
-        laCamCut({ x: k.x + 3, y: k.y + 6, z: k.z + 9 }, { x: k.x, y: k.y + 1.2, z: k.z });
-      }
-    }
+// (There was a picture of the whole tower from across the street here, before he went in and after he came out: four seconds of roofs and sky without him, a cut there
+// and a cut back. The view stays with him; the words that stood under it are said as he walks in.)
+function laTowerSays(label) { const c = typeof laCaption === 'function' ? laCaption(label, 3800) : null; if (c && c.catch) c.catch(() => {}); }   // (he does not wait for it)
 
 // --- The Tower B penthouse -----------------------------------------------------------------------------------
 // Tower B's whole top floor (19.8 x 23.5 m) is a glass-walled penthouse (Tower A's roof has the Sky Lounge),
@@ -629,7 +608,6 @@ function* laBuildPenthouse(g, W, tb, h) {
       const x0 = tb.x0 + 1, x1 = tb.x1 - 1, len = x1 - x0, half = len / 2, D = (tb.z1 - 1) - (tb.z0 + 1);
       const zS = tb.z1 - 1, Hm = half / U, Dm = D / U;
       const lift = laBuildCoreLift(g, W, tb, h, floorY, null, 'la-penthouse-lift', 'Tower B');
-      lift.shotSpot = [40, 110];   // (main: where the establishing shot of Tower B is taken from)
       yield;
       // the room's frame, like a shop's: origin in the middle of the south glass, local -z into the room (north)
       const frame = new THREE.Group();
@@ -906,7 +884,7 @@ async function laVisitPenthouse(W) {
         state.moodEmoji = '🏙️';
         state.moodTitle = 'Going up to his penthouse';
         state.speechBubble = 'Home, high above LA!';
-        await laTowerEstablishing(L, '🏙️ Tower B: his penthouse is the top floor');
+        laTowerSays('🏙️ Tower B: his penthouse is the top floor');
         laKitchenCup(ph);
         await laPenthouseUp(ph);
         state.moodTitle = 'In his penthouse';
@@ -934,7 +912,6 @@ async function laVisitPenthouse(W) {
         state.moodTitle = 'Leaving his penthouse';
         await laWalkLocal([A(S.living), A(S.hall)], 1.2);
         await laPenthouseDown(ph);
-        await laTowerEstablishing(L, '🏙️ Tower B, his penthouse on top', 3000);
         state.happiness = Math.min(100, (state.happiness || 0) + 8);
         state.calmLevel = Math.min(100, (state.calmLevel || 0) + 10);
       } finally {
@@ -955,7 +932,7 @@ async function laPenthouseViewing(W, pay) {
       try {
         state.moodEmoji = '🏙️';
         state.moodTitle = 'Going up to see the penthouse';
-        await laTowerEstablishing(L, '🏙️ Tower B: the penthouse for sale is the top floor');
+        laTowerSays('🏙️ Tower B: the penthouse for sale is the top floor');
         laKitchenCup(ph);
         await laPenthouseUp(ph);
         up = true;
@@ -1025,7 +1002,7 @@ async function laVisitSkyLounge(W) {
         state.moodEmoji = '🏙️';
         state.moodTitle = 'Taking the lift up Tower A';
         state.speechBubble = 'Up to the Sky Lounge!';
-        await laTowerEstablishing(L, '🏙️ Tower A: the Sky Lounge is on the roof');
+        laTowerSays('🏙️ Tower A: the Sky Lounge is on the roof');
         laLiftRoom(L, 'lobby');
         await laWalkLocal([L.lobbyIn, L.shaftFront, at(L.x, L.z, L.y0)], 1.2);
         laFace(0);
@@ -1061,7 +1038,6 @@ async function laVisitSkyLounge(W) {
         state.moodTitle = 'Leaving Tower A';
         await laWalkLocal([L.shaftFront, L.lobbyIn, at(p.door.x, p.door.z, LA_CURB)], 1.2);
         laLiftRoom(L, null);
-        await laTowerEstablishing(L, '🏙️ Tower A, the Sky Lounge on top', 3000);
       } finally {
         indoorTrip.pose = null;
         L.lamp.intensity = 0;
@@ -1116,11 +1092,11 @@ function laCafeBar(W, g, L, F, h, wood) {
       [-0.18, 0.18].forEach(o => { laCyl(g, laM(0.032), laM(0.032), laM(0.06), M.dark, bx - laM(0.1), my + laM(0.22), mz + laM(o), 8); laBox(g, laM(0.13), laM(0.022), laM(0.025), M.dark, bx - laM(0.19), my + laM(0.2), mz + laM(o), { shadow: false }); });
       for (let i = 0; i < 6; i++) laCyl(g, laM(0.036), laM(0.028), laM(0.06), cup, bx - laM(0.08) + laM(0.12) * (i % 2), my + laM(0.48), mz + laM(-0.24 + 0.2 * (i >> 1) + 0.04), 10);
       for (let i = 0; i < 5; i++) laCyl(g, laM(0.036), laM(0.028), laM(0.1), cup, bx, my + laM(0.05), z - laM(0.35 + i * 0.13), 10);
-      const board = new THREE.Mesh(new THREE.PlaneGeometry(laM(1.5), laM(0.42)), new THREE.MeshStandardMaterial({ map: laSignTexture('ESPRESSO   FLAT WHITE   TEA', { bg: '#1f2421', fg: '#f6ead2', font: 'bold 44px Georgia, serif' }), roughness: 0.9 })); board.position.set(F + deep - 0.03, fl + laM(1.92), z); board.rotation.y = -Math.PI / 2; g.add(board);
-      laBox(g, 0.1, 0.09, half * 1.5, lampMat, F + 0.42, top - 0.07, z, { shadow: false }); (W.nightMats = W.nightMats || []).push({ mat: lampMat, on: 2.6, day: 1.8 });
+      const chalk = new THREE.MeshStandardMaterial({ map: laSignTexture('ESPRESSO  \u00b7  FLAT WHITE  \u00b7  TEA', { bg: '#2b3a33', fg: '#fff6e0', w: 1024, h: 244, font: 'bold 62px Georgia, serif' }), roughness: 0.9 }), board = new THREE.Mesh(new THREE.PlaneGeometry(laM(2.1), laM(0.5)), chalk); board.position.set(F + deep - 0.03, fl + laM(1.95), z); board.rotation.y = -Math.PI / 2; g.add(board);
+      laBox(g, 0.1, 0.09, half * 1.5, lampMat, F + 0.42, top - 0.07, z, { shadow: false }); (W.nightMats = W.nightMats || []).push({ mat: lampMat, on: 1.5, day: 1.5 });
       const lamp = { g, a: [F + 0.42, top - 0.1, z - half * 0.75], b: [F + 0.42, top - 0.1, z + half * 0.75] };
-      if (typeof laHatchLight === 'function') [wall, dark].forEach(m => laHatchLight(W, m, [lamp], LA_HATCH.truck, 0.6));
-      (W.servers = W.servers || []).push({ x: F + 1.25, y: fl, z: z - laM(0.3), yaw: -Math.PI / 2, k: 8, lamp, lampOn: LA_HATCH.truck, lampDay: 0.6 });
+      if (typeof laHatchLight === 'function') [wall, dark, chalk].forEach(m => laHatchLight(W, m, [lamp], LA_HATCH.truck, m === chalk ? 1.6 : 0.6));
+      (W.servers = W.servers || []).push({ x: F + 1.25, y: fl, z: z - laM(0.3), yaw: -Math.PI / 2, k: 8, lamp, lampOn: 1.8, lampDay: 1.8 });
       return { deep, half, ledge: ledge + 0.09 };
     }
 // The cafe: warm glass corners, a patio with umbrellas and tables (he has a coffee there)
@@ -1345,7 +1321,7 @@ async function laParkFood(W) {
       state.speechBubble = laOneFood(t.food);
       await laWait(1600);
       if (!walletSpend(t.price, `${t.food} (park food truck)`, 'la-food')) { state.speechBubble = 'Not enough in my wallet. Maybe later.'; return; }
-      await laTake(laItemModel({ name: t.food, model: t.food, color: 0xd97706 }), new THREE.Vector3(t.x + 1.3 + LA_ORIGIN.x, 2.05, t.z + LA_ORIGIN.z), { served: true });
+      await laTake(await laMeal({ name: t.food, model: t.food, color: 0xd97706 }), new THREE.Vector3(t.x + 1.3 + LA_ORIGIN.x, 2.05, t.z + LA_ORIGIN.z), { served: true });
       const meal = laMealNow(); state.moodTitle = `Finding a bench for his ${meal}`;   // (lunch at twenty past seven in the morning, it was)
       // (round to the bench's open end; down on it with his back along it, then round on it, his legs in under the table)
       const tb = W.parkTables[Math.floor(Math.random() * W.parkTables.length)], T = LA_TABLE.picnic, at = tb.z + tb.out * T.at, front = tb.z + tb.out * 2.1, end = tb.x + T.end + 0.6;
@@ -1391,7 +1367,11 @@ async function laKitchenCoffee(ph) {
       } finally { indoorTrip.pose = null; scene.remove(run); run.geometry.dispose(); run.material.dispose(); }
       await laWait(500); ph.cup = null; await laTake(cup, at);
       await laWalkLocal([laPhAt(ph, { x: ph.spots.kitchen.x - 0.1, z: ph.spots.kitchen.z })], 1.2);   // (a step back from the worktop with it)
-      await laEatIt('coffee', { drink: true, title: 'Having a coffee in his kitchen', lines: ['Hot.', 'Good.', ''] });
+      await laEatIt('coffee', { drink: true, keep: true, title: 'Having a coffee in his kitchen', lines: ['Hot.', 'Good.', ''] });
+      // (the cup back under the spout for the next one: china does not go into his pack)
+      if (carriedObject !== cup || laTrip.abort) return;
+      await laStepNear(at); await new Promise(done => { setCarriedObject(null, 0, { to: at.clone(), placed: done }); setTimeout(done, 4000); }); await keloHandoffSettled();
+      if (cup.parent) ph.cup = cup;
     }
 // A coffee at the cafe: order at the counter, sit at a patio table
 async function laCoffee(W) {
@@ -1415,6 +1395,7 @@ async function laCoffee(W) {
       await laWait(1500);
       // he sits over it for the coffee's time, a sip now and then, watching the street
       await laEatIt('coffee', { seated: true, table: seat, drink: true, title: 'Having a coffee at Café Solana', key: 'la.cafe.coffee', t0, lines: ['A sip… still hot.', 'People-watching.', 'Good coffee.', ''], done: () => { state.hydration = Math.min(100, (state.hydration || 0) + 12); } });
+      await laMugDown(tb, seat.reach);   // (the cafe's cup)
       await seat.up();
       laLeaving(W, 'cafe');
       await laWalkLocal([{ x: C.door.x, z: C.door.z }]);
@@ -1448,7 +1429,7 @@ async function laParkVisit(W) {
       laFace(Math.PI / 2);
       indoorTrip.pose = () => keloAction('sitGround');
       state.moodTitle = 'Sitting in Oceanfront Park';
-      state.speechBubble = 'Grass, sea air and nobody in a hurry. I could sit here all afternoon.';
+      state.speechBubble = 'Grass, sea air and nobody in a hurry. I could sit here for hours.';
       await laWait(7000);
       if (typeof laJobFill === 'function') await laJobFill('la.park', t0, async k => {
         state.speechBubble = ['The palms are moving in the wind.', 'I can hear the city from here.', 'The sun on the terraces.', ''][k % 4];

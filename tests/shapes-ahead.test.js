@@ -102,11 +102,11 @@ describe('BUG-221: a world thrown away is let go of', () => {
   it('nor by the lens: what it last met there, and the rooms it looked into', () => {
     const read = f => require('node:fs').readFileSync(require('node:path').join(__dirname, '..', 'js', f), 'utf8'), { createGameContext: make, runInCtx: go } = require('./harness');
     const ctx = make([]);
-    go(ctx, `function fcamCast() {} var fcamOpened = new Map(), sight = {}; ${read('followcam.js').match(/function fcamForget\(\.\.\.roots\) \{[\s\S]*?\n\}/)[0]} ${read('roomsight.js').match(/function sightForget\(\.\.\.groups\) \{[\s\S]*?\n\}/)[0]}
-      var city = {}, wall = { parent: city }, own = { parent: {} }, home = {};
+    go(ctx, `function fcamCast() {} var fcamOpened = new Map(), sight = {}, fcamWarmLine = []; ${read('followcam.js').match(/function fcamForget\(\.\.\.roots\) \{[\s\S]*?\n\}/)[0]} ${read('roomsight.js').match(/function sightForget\(\.\.\.groups\) \{[\s\S]*?\n\}/)[0]}
+      var city = {}, wall = { parent: city }, own = { parent: {} }, home = {}; fcamWarmLine.push({ o: wall }, { o: own });
       fcamCast.hit = own; fcamOpened.set(own, 1); fcamOpened.set(wall, 1); fcamForget(city); var kept = fcamCast.hit === own; fcamCast.hit = wall; fcamForget(city);
       Object.assign(sight, { la: { group: city }, rooms: [1], open: [1], on: true }); sightForget(home); var still = sight.rooms !== null; sightForget(city);`);
-    assert.deepEqual([go(ctx, 'kept'), go(ctx, 'fcamCast.hit'), go(ctx, 'fcamOpened.size'), go(ctx, 'fcamOpened.has(own)')], [true, null, 1, true]);
+    assert.deepEqual([go(ctx, 'kept'), go(ctx, 'fcamCast.hit'), go(ctx, 'fcamOpened.size'), go(ctx, 'fcamOpened.has(own)'), go(ctx, 'fcamWarmLine.length === 1 && fcamWarmLine[0].o === own')], [true, null, 1, true, true]);
     assert.deepEqual([go(ctx, 'still'), go(ctx, 'sight.la'), go(ctx, 'sight.rooms'), go(ctx, 'sight.open.length'), go(ctx, 'sight.on')], [true, null, null, 0, false]);
   });
 });

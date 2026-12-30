@@ -28,6 +28,8 @@ const LA_SEAT_Z = [1.06, 1.82];         // aisle and window seat centres, either
 // (the outermost one only at a car's gangway end: laBuildCar drops bays that would run into the cab)
 const LA_BAYS = [-16.0, -13.5, -5.6, -2.8, 0, 2.8, 5.6, 13.5, 16.0];
 
+// How much of the lamps' light the walls, ceiling, seats and floor of a car give back all round (daylight outshines it)
+const LA_TRAIN_FILL = { wall: 0.14, ceiling: 0.2, floor: 0.12, seat: 0.4, seatTrim: 0.3, pole: 0.1 };
 // One set of materials for every train (built once)
 let laTrainMats = null;
 function laTrainMaterials() {
@@ -39,13 +41,14 @@ function laTrainMaterials() {
         glass: new THREE.MeshStandardMaterial({ color: 0x1c2a36, roughness: 0.08, metalness: 0.2, transparent: true, opacity: 0.38, depthWrite: false, side: THREE.DoubleSide }),
         doorGlass: new THREE.MeshStandardMaterial({ color: 0x23323f, roughness: 0.08, metalness: 0.2, transparent: true, opacity: 0.42, depthWrite: false, side: THREE.DoubleSide }),
         floor: floorMaterial('vinyl', { still: false, size: null, color: 0x8f969e, contrast: 0.55, rough: 0.55 }), floorLine: std(0xf2c230, 0.6), wall: std(0xdfe4ea, 0.6, 0.05), ceiling: std(0xf1f3f5, 0.7),
-        lamp: new THREE.MeshStandardMaterial({ color: 0xffffff, emissive: 0xfff6e0, emissiveIntensity: 1.6, roughness: 0.4 }),
-        seat: std(0x234a8c, 0.9, 0.0), seatTrim: std(0x3b3f46, 0.5, 0.4), pole: std(0xf2c230, 0.35, 0.6), rail: std(0xb8bec6, 0.3, 0.85),
+        lamp: new THREE.MeshStandardMaterial({ color: 0xffffff, emissive: 0xfff0d2, emissiveIntensity: 0.75, roughness: 0.4 }),
+        seat: std(0x234a8c, 0.9, 0.0), seatTrim: std(0x3b3f46, 0.5, 0.4), pole: std(0xf2c230, 0.72, 0.05), rail: std(0xb8bec6, 0.3, 0.85),
         head: new THREE.MeshStandardMaterial({ color: 0xffffff, emissive: 0xfff3c4, emissiveIntensity: 2.2 }),
         tail: new THREE.MeshStandardMaterial({ color: 0x400000, emissive: 0xff2a2a, emissiveIntensity: 1.6 }),
         sign: new THREE.MeshStandardMaterial({ color: 0x111111, emissive: 0xffb020, emissiveIntensity: 1.2 }),
         proxy: new THREE.MeshBasicMaterial({ visible: false })
       };
+      for (const n in LA_TRAIN_FILL) { const m = laTrainMats[n]; if (m.emissive) { m.emissive.copy(m.color); m.emissiveIntensity = LA_TRAIN_FILL[n]; } }
       return laTrainMats;
     }
 
@@ -109,6 +112,13 @@ function laTileOne(o, inv) {
       laTileUVs(g, at.attributes.position, at.attributes.normal, tile);
       at.dispose(); o.geometry = g; G.dispose();
     }
+// What each part of a joined mesh fills, in the mesh's own measure (js/fadelots.js)
+function laNoteLots(mesh, at, end) {
+      const n = at.length, A = new Uint32Array(n + 1), B = new Float32Array(n * 6), P = mesh.geometry.attributes.position.array; A.set(at); A[n] = end;
+      for (let i = 0; i < n; i++) { const k = i * 6; B[k] = B[k + 1] = B[k + 2] = Infinity; B[k + 3] = B[k + 4] = B[k + 5] = -Infinity;
+        for (let q = A[i] * 3; q < A[i + 1] * 3; q += 3) for (let a = 0; a < 3; a++) { const v = P[q + a]; if (v < B[k + a]) B[k + a] = v; if (v > B[k + 3 + a]) B[k + 3 + a] = v; } }
+      mesh.userData.lotAt = A; mesh.userData.lotBox = B;
+    }
 function laMergeStatic(root) { return laRunAll(laMergeStaticSteps(root)); }
 // While LA is being built over many frames, a model that loads waits until the city is whole and in the scene (they
 // all look for their stand-in there, and a merge half way would miss it); then they go in a few a frame
@@ -153,8 +163,8 @@ function* laMergeStaticSteps(root) {
       yield;
       for (const set of sets.values()) {
         if (set.list.length < 2) { laTileOne(set.list[0], inv); continue; }
-        const parts = [];
-        let work = 0;
+        const parts = [], lots = [];   // (lots: where each part's points begin, for the Follow camera, js/fadelots.js)
+        let work = 0, from = 0;
         for (const o of set.list) {
           const g = o.geometry.index ? o.geometry.toNonIndexed() : o.geometry.clone();
           ['color', 'uv1', 'uv2', 'tangent'].forEach(n => g.deleteAttribute && g.attributes[n] && g.deleteAttribute(n));
@@ -163,6 +173,7 @@ function* laMergeStaticSteps(root) {
           // (a mirrored thing, one negative scale: its triangles turn over with it, or it is seen inside out)
           if (m4.determinant() < 0) Object.values(g.attributes).forEach(({ array: a, itemSize: n }) => { for (let i = 0; i + 3 * n <= a.length; i += 3 * n) for (let k = 0; k < n; k++) { const t = a[i + n + k]; a[i + n + k] = a[i + 2 * n + k]; a[i + 2 * n + k] = t; } });
           parts.push(g);
+          const was = o.userData.lotAt, n = g.attributes.position.count; if (was) for (let i = 0; i + 1 < was.length; i++) lots.push(from + was[i]); else lots.push(from); from += n;
           // (a hundred shapes in one go were 50 to 100 ms: a rest between them)
           if ((work += g.attributes.position.count) > 6000) { work = 0; yield; }
         }
@@ -181,12 +192,14 @@ function* laMergeStaticSteps(root) {
         if (tile && out.attributes.position && out.attributes.normal) laTileUVs(out, out.attributes.position, out.attributes.normal, tile);
         out.computeBoundingSphere();
         const mesh = new THREE.Mesh(out, set.mat);
+        laNoteLots(mesh, lots, from);
         mesh.castShadow = set.cast; mesh.receiveShadow = set.recv;
         set.list.forEach(o => { drop.push(o); });
         root.add(mesh);
         yield;
       }
       drop.forEach(o => { if (o.parent) o.parent.remove(o); o.geometry.dispose(); });
+      if (typeof fcamLotsNote === 'function') fcamLotsNote(root);
       // empty groups left behind
       const empties = [];
       root.traverse(o => { if (o !== root && o.isGroup && !o.children.length && !(o.userData && o.userData.laKeep)) empties.push(o); });
@@ -401,7 +414,17 @@ function laBuildCar(cab, label) {
       return { group: g, seats, doors: doorList, cab, floor };
     }
 
-// The whole train: two cars, cabs at both ends
+// The whole train: two cars, cabs at both ends. LA_TRAIN_LAMP: each car's light, LA_TRAIN_FALL: how fast it falls off (hardly: a row of lamps is even;
+// at 5 to 8 and 0.6 it burnt what was next to it white: Jeremiah, 2026-12-30, "the train one is shining too much"). What looks away from it has LA_TRAIN_FILL
+const LA_TRAIN_LAMP = 2.1, LA_TRAIN_FALL = 0.25, laTrainLampAt = new THREE.Vector3();
+// The lamps run the whole car, but one light stands for them, and from the middle of 22 m it did not reach him: while he is aboard it stands for the
+// lamps a little way along from him, never over his head
+function laTrainLampBy(car) {
+      if (!car.light) return;
+      const him = typeof indoorTrip !== 'undefined' && indoorTrip.active && indoorTrip.pos, L = LA_CAR; let x = 0;
+      if (him) { const q = car.group.worldToLocal(laTrainLampAt.set(him.x, him.y, him.z)); if (Math.abs(q.x) < L.len / 2 + 1 && Math.abs(q.z) < L.w / 2 + 0.6) x = q.x + (q.x > 0 ? -3.4 : 3.4); }
+      if (Math.abs(x - car.light.position.x) > 0.01) car.light.position.x += (x - car.light.position.x) * 0.06;
+    }
 function laBuildTrain(label = 'VALLEY – LA LINE') {
       const group = new THREE.Group();
       group.name = 'la-train';
@@ -409,8 +432,8 @@ function laBuildTrain(label = 'VALLEY – LA LINE') {
       cars.forEach(c => group.add(c.group));
       // A ring of soft light inside each car so the seats read in the tunnel and at night
       cars.forEach(c => {
-        const l = new THREE.PointLight(0xfff3dd, 0, 18, 1.6);
-        l.position.set(0, LA_CAR.floor + LA_CAR.inside - 0.4, 0);
+        const l = new THREE.PointLight(0xfff3dd, LA_TRAIN_LAMP, 14, LA_TRAIN_FALL);   // (even, as a row of lamps is, and hardly farther than the car; lit from the start: the train that waited for him at night stood dark until its doors shut)
+        l.position.set(0, LA_CAR.floor + LA_CAR.inside - 0.7, -0.6);
         c.group.add(l);
         c.light = l;
         c.group.add(c.shade = laTunnelShade());
@@ -545,6 +568,7 @@ function laTrainPlace(train, path, s) {
       });
       laPlaceShade(train, path, s);
       train.group.updateMatrixWorld(true);
+      train.cars.forEach(laTrainLampBy);
       laPlaceBellows(train);
     }
 

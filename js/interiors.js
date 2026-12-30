@@ -481,10 +481,30 @@ function buildPostOfficeInside(room, S, sh, q) {
       return g;
     }
 
+// (its furniture, then joined material by material: a piece a frame while he is on his way, js/perf.js mergeStaticSteps; whatever is left
+// when he stands at the door is done at once. room.inside is there only when all of it is)
 function interiorBuildInside(key) {
-      const room = interiorRooms[key], S = INTERIOR_SPECS[key];
+      const room = interiorRooms[key];
       if (!room) return null;
       if (room.inside) return room.inside;
+      const run = room.making || interiorInsideSteps(key); room.making = null;
+      while (!run.next().done);
+      return room.inside;
+    }
+const INTERIOR_AHEAD = 40;   // metres from the room: made ready from here on
+function interiorAheadFrame() {
+      if (typeof keloGroup === 'undefined' || !keloGroup || interiorVisitNow || (typeof indoorTrip !== 'undefined' && indoorTrip.active)) return;
+      for (const key in interiorRooms) {
+        const room = interiorRooms[key]; if (!room || room.inside || room.failed || !room.root) continue;
+        if (!room.making && Math.hypot(room.root.position.x - keloGroup.position.x, room.root.position.z - keloGroup.position.z) > INTERIOR_AHEAD) continue;
+        if (typeof frameFull === 'function' && frameFull('interior')) return;
+        try { (room.making = room.making || interiorInsideSteps(key)).next(); if (room.inside) room.making = null; } catch (e) { room.making = null; room.failed = true; console.warn('interior ahead', e); }
+        return;
+      }
+    }
+if (typeof keloEveryFrame === 'function') keloEveryFrame(interiorAheadFrame);
+function* interiorInsideSteps(key) {
+      const room = interiorRooms[key], S = INTERIOR_SPECS[key];
       const q = interiorFurnScale() / interiorScale(key);
       const sh = new THREE.Group();
       const f = key === 'cafe' ? buildCafeInside(room, S, sh, q) : key === 'cyber' ? buildNetNodeInside(room, S, sh, q) : buildPostOfficeInside(room, S, sh, q);
@@ -501,11 +521,12 @@ function interiorBuildInside(key) {
       const shade = interiorShade(room);
       if (shade) g.add(shade);
       // (the chair he sits on moves: joined by itself, and kept out of the rest)
+      yield;
       if (room.parts.chair) { try { if (typeof mergeStaticMeshes === 'function') mergeStaticMeshes(room.parts.chair); } catch (e) { console.warn('interior merge', e); } room.parts.chair.userData.seatOut = 1; }
+      yield;
       // The fixed furniture becomes one mesh per material (screens, the box door and lights stay apart)
-      try { if (typeof mergeStaticMeshes === 'function') mergeStaticMeshes(g); } catch (e) { console.warn('interior merge', e); }
+      try { if (typeof mergeStaticSteps === 'function') yield* mergeStaticSteps(g); } catch (e) { console.warn('interior merge', e); }
       room.inside = g;
-      return g;
     }
 
 // --- The room's light: on while he is in it --------------------------------------------------

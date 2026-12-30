@@ -1201,6 +1201,8 @@ function laDisposeObject(root) {
     }
 
 // The set of the day on Stage 2 (and Museum clip playback): built for the shoot, fully disposed after
+// The set's light in a take: the wall behind him keeps its colour (at 90 and 45 it was white over most of its middle)
+const LA_FILM_LIGHT = { spot: 38, room: 26 };
 function laStageSet(stage, kind) {
       const M = laMaterials(), g = new THREE.Group();
       const matCache = new Map();
@@ -2000,9 +2002,9 @@ async function laShootStage(W, role) {
       const setLights = on => {
         st.lightMat.emissiveIntensity = on ? 2.6 : 0;
         // (the working lamps go down for a take, not out: the set's own light spills over the floor round it, BUG-141)
-        if (st.spotLights) st.spotLights.forEach(sp => { sp.intensity = on ? 90 : 0; });
+        if (st.spotLights) st.spotLights.forEach(sp => { sp.intensity = on ? LA_FILM_LIGHT.spot : 0; });
         if (st.workMat) st.workMat.emissiveIntensity = on ? 0.5 : 2.4;
-        if (W && W.roomLight) W.roomLight.intensity = on ? 45 : (st.lightPower !== undefined ? st.lightPower : 55);
+        if (W && W.roomLight) W.roomLight.intensity = on ? LA_FILM_LIGHT.room : (st.lightPower !== undefined ? st.lightPower : 55);
       };
       const setRolling = on => {
         st.redLamp.emissiveIntensity = on ? 2.5 : 0.2;

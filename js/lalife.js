@@ -745,12 +745,20 @@ async function laKuberSeatClip(phase) {
       for (let i = 0; i < 60 && typeof keloClip !== 'undefined' && keloClip.cur && keloClip.cur.phase === phase; i++) await laWait(100);
     }
 // Walk along the sidewalks (the walking network) from where he is to a spot beside the street, then to it
+// Nothing solid between two spots of LA close together? (not known yet: no)
+// (the casting office's door stands 3.4 u from the street's pavement, the studio's wall between: he was sent along the pavement and straight at the wall, three
+// rides round the town one after the other, and then he gave up, BUG-750. By the network he goes in at the gate)
+function laPlainWay(W, a, b) {
+      if (typeof solidClear !== 'function' || typeof solid === 'undefined' || !W.solidFrom || solid.pass < W.solidFrom + 2) return false;
+      const y = b.y !== undefined ? b.y : LA_CURB, O = LA_ORIGIN, p = { x: a.x + O.x, z: a.z + O.z }, q = { x: b.x + O.x, z: b.z + O.z };
+      return solidClear(solidStill((p.x + q.x) / 2, (p.z + q.z) / 2, y, Math.hypot(p.x - q.x, p.z - q.z) / 2 + 1).filter(r => !solidDoor(r.o)), p, q, y);
+    }
 async function laKuberWalkTo(W, spot) {
       const here = laHere(), a = (typeof laNavFrom === 'function' ? laNavFrom : laNavNearest)(W, here.x, here.z), b = laNavNearest(W, spot.x, spot.z);
       // (both on the sidewalks: straight there. By the network's node nearest the spot he went past it to the pavement's end, and 40 m back)
       let pts = null;
       if (typeof laWalkKind === 'function' && W.walkMap && laWalkKind(W, here.x, here.z) === 1) {
-        let q = null; for (let r = 0; r <= 4 && !q; r += 0.5) for (let k = 0; k < 8 && !q; k++) { const x = spot.x + Math.cos(k * Math.PI / 4) * r, z = spot.z + Math.sin(k * Math.PI / 4) * r; if (laWalkKind(W, x, z) === 1) q = { x, z }; }
+        let q = null; for (let r = 0; r <= 4 && !q; r += 0.5) for (let k = 0; k < 8 && !q; k++) { const x = spot.x + Math.cos(k * Math.PI / 4) * r, z = spot.z + Math.sin(k * Math.PI / 4) * r; if (laWalkKind(W, x, z) === 1 && (!r || laPlainWay(W, { x, z }, spot))) q = { x, z }; }
         const r = q && await laWalkRunAsync(laWalkRouteGen(W, here.x, here.z, q.x, q.z)); if (r && r.length) pts = r.map(n => ({ x: n.x, z: n.z, y: n.y !== undefined ? n.y : LA_CURB }));
       }
       const way = !pts && a && b ? laNavPath(W, a, b) : null;

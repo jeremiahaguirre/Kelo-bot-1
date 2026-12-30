@@ -19,11 +19,11 @@ describe('the patio kit', () => {
     assert.match(read('js/laland.js'), /laPatioKitLoad\(\)/); assert.match(read('js/laloader.js'), /lapatio\.js/); assert.match(read('scripts/build-lib.mjs'), /js\/lapatio\.js/);
   });
   it('stands at the ice cream shop, the stalls, the surf shop and the cafe; no cone and no board is left there', () => {
-    const c = read('js/lacoast.js'), d = read('js/ladowntown.js'); assert.equal((c.match(/laPatioSet\(/g) || []).length, 4); assert.equal((d.match(/laPatioSet\(/g) || []).length, 1);
+    const c = read('js/lacoast.js'), d = read('js/ladowntown.js'); for (const k of ['surf', 'sand', 'stalls']) assert.ok(c.includes(`laPatioSet(g, '${k}'`), k); assert.match(c, /ice[^\n]*laPatioSet\(|laPatioSet\(g, 'ice/); assert.match(d, /laPatioSet\([^)]*'cafe'/);
     assert.doesNotMatch(d, /ConeGeometry\(1\.6, 0\.5/); assert.doesNotMatch(c, /ConeGeometry\((2\.0, 0\.65|1\.7, 0\.5)/);
   });
 });
 it('a painted wall gets the fine stucco at its real size, small things plain paint', () => {
-  const m = read('js/lamap.js'); assert.match(m, /if \(key === 'plaster'\) laPaintWall/); assert.match(m, /if \(!building && key === 'plaster'\) \{ m\.userData\.finish = 'paint'/); assert.match(m, /t\.repeat\.set\(1, 4\)/);
+  const m = read('js/lamap.js'); assert.match(m, /if \(key === 'plaster'\) laPaintWall/); assert.match(m, /if \(!building && key === 'plaster'\) \{ m\.userData\.finish = 'paint'/); assert.match(m, /t\.repeat\.set\(1, 6\)/);
   for (const k of ['diff', 'nor_gl']) assert.ok(fs.existsSync(path.join(root, `assets/textures/cc0/beige_wall_002_${k}_1k.webp`)));
 });

@@ -205,6 +205,10 @@ function laOneFood(food) { const f = String(food).toLowerCase(); return /s$/.tes
 // (laLifeNow.kept) and comes first again. Never through the thing: only shut in on every side, twice looked at, is he let out (BUG-650)
 const LA_SHUT_MS = 2 * 60000;
 function laShutNow(id) { const t = id && laLifeNow.shut && laLifeNow.shut[id]; return Boolean(t && Date.now() - t < LA_SHUT_MS); }
+// What came to nothing before he had set out (no money for it): left alone for ten minutes of the clock while there is anything else, a stroll too. With no money and the food stalls the only place he knew
+// he picked a snack there again every second and a half and stood beside them for ten hours of his day, for a stroll was what he had done last (BUG-749)
+const LA_NOTHING_MS = 10 * 60000;
+function laCameToNothing(a, now = Date.now()) { const t = laLifeNow.nothing && laLifeNow.nothing[a.key]; return Boolean(t && now >= t && now - t < LA_NOTHING_MS); }
 function laActShut(a) { return laShutNow(a.key) || laShutNow(a.place) || laShutNow(String(a.key).split(':')[1]); }
 async function laTurnBack(e, ...ids) {
       if (!e || !e.solid) return false;
@@ -285,7 +289,7 @@ async function laLife(resume = false) {
             if (laLifeNow.arrivedInAct && outcome !== false) {
               done++;
               if (outcome !== 'noted') laNoteDid(act.key);
-            }
+            } else if (!laLifeNow.arrivedInAct && !laLifeNow.errand && !laLifeNow.stop && act.key !== 'stroll') (laLifeNow.nothing = laLifeNow.nothing || {})[act.key] = Date.now();
           } catch (e) {
             if (e && e.laRedirect) { laLifeNow.redirect = false; laLifeNow.meant = act.key; }
             else { console.warn('LA activity', act.key, e); if (e && e.solid) laLifeNow.kept = act; await laTurnBack(e, act.key, act.place || (laLifeNow.at !== 'station' && laLifeNow.at)); }
@@ -353,6 +357,7 @@ function laPickActivity(W) {
       const short = laShortOfMoney();   // (work first)
       const list = LA_ACTIVITIES.map(a => ({ a, w: Math.max(0, (a.weight ? a.weight(W) : 1)) * laFresh(a) * laWants(a) * (short && /^(studio:act|city:officeTower)$/.test(a.key) ? 6 : 1) * (laLifeNow.did.slice(0, 3).includes(a.key) ? 0.1 : 1) }))
         .filter(x => x.w > 0 && !laActShut(x.a) && (!x.a.place || (W.places && W.places[x.a.place] && (hasLa(x.a.place) || (x.a.seek && x.a.seek())))));
+      const goes = list.filter(x => !laCameToNothing(x.a)); if (goes.length) list.splice(0, list.length, ...goes);
       // (never the same thing twice running while there is anything else, nor another thing at the same place)
       const last = LA_ACTIVITIES.find(a => a.key === laLifeNow.did[0]), other = last ? list.filter(x => x.a !== last && (!last.place || x.a.place !== last.place)) : list;
       if (other.length) list.splice(0, list.length, ...other);

@@ -4,6 +4,7 @@ a painted valley behind, sword ferns, mossy boulders, a spring. Mark 0 by the bi
 import math, os, random, sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from set_lib import Set, lin
+from set_plants import bough, pine
 S = Set(); PI = math.pi; R = random.Random(11)
 def mix(a, b, t): t = max(0.0, min(1.0, t)); return [p + (q - p) * t for p, q in zip(a, b)]
 def wave(x, *k): return sum(a * math.sin(f * x + p) for a, f, p in k)
@@ -53,22 +54,9 @@ def trunk(x, z, r, h, seed, n=44, moss=0.5, root=0.55):
         return c
     m = len(hs); S.put(vs, [(j * n + i, (j + 1) * n + i, (j + 1) * n + (i + 1) % n, j * n + (i + 1) % n) for j in range(m - 1) for i in range(n)], [bark(i, j) for j in range(m - 1) for i in range(n)], 'matte')
     S.put(vs[-n:], [list(range(n))[::-1]], 0xb58a5c)
-    for k in range(9): a, y = q.uniform(-0.2, 3.3), 2.7 + (h - 3.1) * k / 8; bough(x + r * 0.9 * math.cos(a), y, z + r * 0.9 * math.sin(a), a, q.uniform(0.7, 1.35), q.random())
-GREEN = (0x2f5a34, 0x3b6b3a, 0x274b30, 0x4a7a3f)
-def bough(x, y, z, a, L, s, droop=0.35):
-    """a branch: its stalk, flat sprays of needles to both sides, hanging a little"""
-    ca, sa = math.cos(a), math.sin(a); at = lambda t: (x + ca * L * t, y - droop * L * t * t, z + sa * L * t); S.rope([at(t / 4) for t in range(5)], 0.012, 0x4a3020, n=5)
-    for i in range(1, 15):
-        t = i / 14; p = at(t); w = 0.34 * L * (1.12 - t) + 0.04
-        for sd in (-1, 1):
-            e = (p[0] + (ca * 0.45 - sd * sa * 0.9) * w, p[1] - 0.1 * w - 0.03, p[2] + (sa * 0.45 + sd * ca * 0.9) * w); g = R.choice(GREEN); d = 0.036 * L
-            f = [(p[0] - ca * d, p[1], p[2] - sa * d), (e[0] - ca * d * 0.6, e[1], e[2] - sa * d * 0.6), e, (p[0] + ca * d, p[1], p[2] + sa * d)]; S.both(f, [(0, 1, 2, 3)], g)
+    for k in range(9): a, y = q.uniform(-0.2, 3.3), 2.7 + (h - 3.1) * k / 8; bough(S, R, x + r * 0.9 * math.cos(a), y, z + r * 0.9 * math.sin(a), a, q.uniform(0.7, 1.35))
 trunk(-3.15, 3.15, 0.62, 5.0, 1, 52, 0.6, 0.25); trunk(-1.75, 0.55, 0.42, 5.0, 2); trunk(-4.35, 0.75, 0.5, 5.0, 3); trunk(3.2, 0.62, 0.5, 5.0, 4); trunk(4.55, 2.0, 0.56, 5.0, 5, 48); trunk(-2.85, 0.35, 0.28, 5.0, 6, 32); trunk(4.35, 0.25, 0.3, 5.0, 7, 32)
-def pine(x, z, h, seed):   # (a young one: whorls of boughs to the ground)
-    y0 = rise(x, z); S.rod((x, y0 - 0.02, z), (x, y0 + h, z), 0.035 * h / 2, 0x5c3a24, 'matte', 7, 0.006); n = int(h * 5)
-    for i in range(n):
-        t = (i + 0.5) / n; k = 6; [bough(x, y0 + 0.18 + (h - 0.2) * t, z, 2 * PI * j / k + i * 0.9 + seed, (1 - t) * h * 0.34 + 0.08, 0, 0.45) for j in range(k)]
-pine(1.95, 0.5, 1.7, 1); pine(-0.95, 0.35, 1.25, 2); pine(3.95, 1.15, 1.1, 3)
+for x, z, h, seed in ((2.05, 0.45, 1.5, 1), (-0.95, 0.35, 1.25, 2), (3.95, 1.15, 1.1, 3)): pine(S, R, x, rise(x, z), z, h, seed)
 def fern(x, z, r, seed):   # (sword fern: a crown of bowed fronds)
     q = random.Random(seed); y0 = rise(x, z)
     for i in range(11):
@@ -85,10 +73,10 @@ S.push(3.75, 0.2, 3.62, ry=0.5, rz=0); S.push(0, 0, 0, rz=PI / 2); S.turn([(0.2,
 # --- the stump in front of mark 0 with his field journal, open, a pencil in it
 SX, SZ, SH = -2.19, 4.24, 0.76
 def stump(x, z, r, h, seed):
-    q = random.Random(seed); n = 28; rr = lambda i, y: r * (1 + 0.5 * math.exp(-y * 7) * (0.8 + 0.4 * math.sin(i * 1.1))) * (1 + (0.035 if i % 2 else -0.035)); hs = (0, 0.1, 0.3, h)
+    q = random.Random(seed); n = 28; rr = lambda i, y: r * (1 + 0.1 * math.exp(-y * 7) * (0.8 + 0.4 * math.sin(i * 1.1))) * (1 + (0.035 if i % 2 else -0.035)); hs = (0, 0.1, 0.3, h)
     S.put([(x + rr(i, y) * math.cos(2 * PI * i / n), y, z + rr(i, y) * math.sin(2 * PI * i / n)) for y in hs for i in range(n)], [(j * n + i, (j + 1) * n + i, (j + 1) * n + (i + 1) % n, j * n + (i + 1) % n) for j in range(3) for i in range(n)], [mix(lin((0x7d4a30, 0x5c3322)[i % 2]), lin(0x5f7434), 0.3 * q.random()) for j in range(3) for i in range(n)])
     for k, c in enumerate((0xc99a66, 0xb9875a, 0xcfa471, 0xb9875a, 0xc99a66)): a, b = r * 0.98 * (1 - k * 0.2), r * 0.98 * (0.8 - k * 0.2); S.turn([(a, h + 0.0004), (max(b, 0.001), h + 0.0004)], c, 'matte', x, 0, z, n, close=False)
-stump(SX, SZ, 0.29, SH, 3)
+stump(SX, SZ, 0.275, SH, 3)
 S.push(SX, SH, SZ - 0.04, ry=PI)
 S.box(0, 0.001, 0, 0.31, 0.008, 0.215, 0x6b3f22, 'satin', b=0.003)
 for s in (-1, 1): S.box(s * 0.075, 0.009, 0, 0.143, 0.011, 0.2, 0xf1e6cb, rz=-s * 0.02)

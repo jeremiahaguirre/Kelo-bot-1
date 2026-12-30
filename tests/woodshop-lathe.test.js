@@ -18,8 +18,6 @@ const { createGameContext, runInCtx } = require('./harness');
 
 const ROOT = path.join(__dirname, '..');
 const IN = 0.0254;
-// (js/kelo-ik.js' own measure of how far a palm is from what he holds: these sandboxes stand his body in without that file)
-const palmOff = palm => { const s = fs.readFileSync(path.join(ROOT, 'js/kelo-ik.js'), 'utf8'), i = s.indexOf('const _poP'); return `var KELO_PALM = ${palm};\n` + s.slice(i, s.indexOf('\n    }', i) + 6).replace('const _poP', 'var _poP'); };
 
 async function glb(name) {
   const THREE = await import('three');
@@ -60,6 +58,7 @@ async function shop() {
     function buildItemModel3D() { return new THREE.Group(); }
     // his body, for walking to the lathe's bed and carrying the gouge (positions in the world, no parents)
     var keloGroup = new THREE.Group(), keloRightArm = new THREE.Object3D(), keloLeftHand = new THREE.Object3D(), keloRightHand = new THREE.Object3D();
+    function keloPalmOff(h, p) { return h && p ? h.getWorldPosition(new THREE.Vector3()).distanceTo(p) : 0; }   // (js/kelo-ik.js; these hands have no palm of their own)
     keloRightArm.position.set(0.33, 1.66, 0); keloGroup.add(keloRightArm);
     var walks = [];
     // a step runs its animation through to the end, sampling the hands and the tool on the way
@@ -70,7 +69,6 @@ async function shop() {
       for (let i = 0; i <= 20; i++) { anim(i / 20, i * 0.37); if (ctx.sample) ctx.sample(title); }
     }
   `);
-  runInCtx(ctx, palmOff(0.055));
   runInCtx(ctx, fs.readFileSync(path.join(ROOT, 'js/realplaces.js'), 'utf8'));
   runInCtx(ctx, fs.readFileSync(path.join(ROOT, 'js/woodshop.js'), 'utf8'));
   ctx.__lathe = lathe; ctx.__gouge = gouge;

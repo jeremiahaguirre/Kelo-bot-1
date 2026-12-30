@@ -7,7 +7,7 @@ function world(n = 200, more = '', frames = 200) {
   let clock = 1e5; const ctx = vm.createContext({ THREE: { ...THREE }, console, performance: { now: () => clock }, Float32Array, Uint32Array, Uint16Array, Set, Map, setTimeout: () => 0, tick: n => { clock += n; } }); ctx.window = { addEventListener() {} };
   const remove = THREE.Object3D.prototype.remove;
   vm.runInContext('const keloEveryFrame = () => {}; let scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(), renderer = { shadowMap: { enabled: true, render() {} } };\n' + src + more + '\nthis.api = { scene, camera, chunkMap, chunkInit, chunkFrame, LOOSE: CHUNK_LOOSE };', ctx);
-  const w = ctx.api; w.done = () => { THREE.Object3D.prototype.remove = remove; }; w.camera.position.set(16, 20, 90); w.camera.lookAt(16, 0, 16); w.camera.updateMatrixWorld();
+  const w = ctx.api; w.off = ctx.off; w.done = () => { THREE.Object3D.prototype.remove = remove; }; w.camera.position.set(16, 20, 90); w.camera.lookAt(16, 0, 16); w.camera.updateMatrixWorld();
   const box = new THREE.BoxGeometry(1, 1, 1), ball = new THREE.SphereGeometry(0.5, 6, 4).toNonIndexed(), mats = [0, 1, 2].map(i => new THREE.MeshStandardMaterial({ color: 0x204060 + i * 0x331100 })); w.mats = mats; w.things = [];
   w.shed = new THREE.Group(); w.shed.position.set(16, 0, 16);
   for (let i = 0; i < n; i++) { const m = new THREE.Mesh(i % 5 ? box : ball, mats[i % 3]); m.position.set(1 + (i * 7) % 29, 0.5 + Math.floor(i / 29), 2 + (i * 11) % 27); m.rotation.y = i; if (i % 13 === 0) m.scale.x = -1; if (i % 9 === 0) { m.position.sub(w.shed.position); w.shed.add(m); } else w.scene.add(m); w.things.push(m); }
@@ -45,4 +45,11 @@ it('something in it that never stops turning: the rest is joined all the same, o
 it('hidden or moved while the others are being joined, a hundred at random', () => {
   let s = 77; const R = () => (s = (s * 16807) % 2147483647) / 2147483647;
   for (let k = 0; k < 100; k++) { const w = world(60, slowly, Math.floor(R() * 110)); try { const o = w.things[Math.floor(R() * 60)]; if (R() < 0.5) o.visible = false; else o.position.y += 1; w.go(12); w.same('round ' + k); } finally { w.done(); } }
+});
+it('a join is not called off for ever by a thing that never stands still', () => {
+  const w = world(200, slowly + ` { const d = chunkJobDrop; chunkJobDrop = () => { off.n++; d(); }; } const off = { n: 0 }; this.off = off;`); try {
+    const g = w.things[4]; w.go(200); w.scene.children.slice(0, 80).forEach(o => { if (o.isMesh && o !== g) o.position.y += 0.1; });
+    for (let i = 0; i < 300; i++) { g.rotation.y += 0.1; w.go(1, 16); }
+    w.off.n = 0; for (let i = 0; i < 900; i++) { g.rotation.y += 0.1; w.go(1, 16); } assert.equal(w.off.n, 0, 'called off ' + w.off.n + ' times');
+  } finally { w.done(); }
 });

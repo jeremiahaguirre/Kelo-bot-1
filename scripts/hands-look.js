@@ -16,7 +16,8 @@
     if (typeof SKY_STATE !== 'undefined') SKY_STATE.envKey = ''; try { updateEnvironment(); } catch (e) {}
     const shot = (c, x) => { const as = c.aspect; c.aspect = W / H; c.updateProjectionMatrix(); c.updateMatrixWorld(true); if (renderer.shadowMap) renderer.shadowMap.needsUpdate = true; renderer.setRenderTarget(null); renderer.render(scene, c); g.drawImage(renderer.domElement, x, 0, W, H); c.aspect = as; c.updateProjectionMatrix(); };
     shot(camera, 0); const [c, t] = (window.__lookFrom && window.__lookFrom()) || place(); near.position.copy(c); near.lookAt(t); shot(near, W); if (window.__lookSides) { const [c2, t2] = place(c); near.position.copy(c2); near.lookAt(t2); shot(near, 2 * W); }
+    window.__lookN = (window.__lookN || 0) + 1;
     window.__looks.push([`${card} ${s.toFixed(0)} s`, both.toDataURL('image/jpeg', 0.85)]);
   };
-  window.__lookFor = (card, s) => { const k = card.replace(/[\d.,]+/g, '#'), n = taken[k] || 0; if (n < AT.length && s >= AT[n]) { taken[k] = n + 1; window.__lookAt(card, s); } };
+  window.__lookFor = (card, s) => { if (window.__lookCard && !window.__lookCard.test(card)) return; const k = card.replace(/[\d.,]+/g, '#'), n = taken[k] || 0; if (n < AT.length && s >= AT[n]) { taken[k] = n + 1; window.__lookAt(card, s); } };
 }

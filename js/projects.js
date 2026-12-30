@@ -586,7 +586,7 @@ async function projectSawStack(p, stackAt, stackTop, fromLogs, hands, tools = nu
       renderAllUI();
       // (his own logs lie in a heap as high as his head: the one he saws lies before it, on the bench's edge)
       const log = fromLogs && typeof keloGroup !== 'undefined' && keloGroup ? projectLogBefore(stackAt, stack) : null;
-      const y0 = log ? log.userData.top : stackTop(), sawAt = w => () => { woodToolAt(tools.t, _wtP.copy(woodOwnPoint(-0.16, 0, 0.44 + 0.1 * w, _prSaw)).setY(y0 + 0.004), keloGroup.rotation.y - Math.PI / 2); return woodOwnPoint(0.1, 0, 0.34, _prHold).setY(y0 + 0.02); };
+      const y0 = log ? log.userData.top : stackTop(), sawAt = w => () => { woodToolAt(tools.t, _wtP.copy(woodOwnPoint(-0.16, 0, 0.58 + 0.1 * w, _prSaw)).setY(y0 + 0.004), keloGroup.rotation.y - Math.PI / 2); return woodOwnPoint(0.1, 0, 0.34, _prHold).setY(y0 + 0.02); };
       if (tools && await tools.out('saw', () => { tools.t = tools.now(); return sawAt(0)(); })) {
         await projAnimate(fromLogs ? 7000 : 6500, k => tools.work(sawAt(Math.sin(k * Math.PI * (fromLogs ? 14 : 12)))));
         await tools.away(sawAt(0)); if (log) await projectLogGone(log); return;

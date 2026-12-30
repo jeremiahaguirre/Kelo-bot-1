@@ -18,8 +18,6 @@ const path = require('node:path');
 const { createGameContext, runInCtx } = require('./harness');
 
 const ROOT = path.join(__dirname, '..');
-// (js/kelo-ik.js' own measure of how far a palm is from what he holds: these sandboxes stand his body in without that file)
-const palmOff = palm => { const s = fs.readFileSync(path.join(ROOT, 'js/kelo-ik.js'), 'utf8'), i = s.indexOf('const _poP'); return `var KELO_PALM = ${palm};\n` + s.slice(i, s.indexOf('\n    }', i) + 6).replace('const _poP', 'var _poP'); };
 
 async function glb(name) {
   const THREE = await import('three');
@@ -49,6 +47,7 @@ async function studio() {
   ctx.__tools = tools;
   runInCtx(ctx, `
     var WORKSHOP_MACHINES = {}, WORKSHOP_SUPPLIES = {}, used = [], said = [], carried = [], clock = 0;
+    function keloPalmOff(h, p) { return h && p ? h.getWorldPosition(new THREE.Vector3()).distanceTo(p) : 0; }   // (js/kelo-ik.js; these hands have no palm of their own)
     var performance = { now: () => clock };
     function registerWorkshopMachine(def) { WORKSHOP_MACHINES[def.key] = { floor: 1, ...def }; return WORKSHOP_MACHINES[def.key]; }
     function useWorkshopSupply(k) { used.push(k); } function machineSkill() {} function addMadeThing(n) { said.push('made ' + n); }
@@ -280,7 +279,7 @@ describe('glass studio: a hand going from one thing to another', () => {
   it('travels there from where it is at a hand\'s pace, walking too, and the thing waits for it', async () => {
     const { ctx } = await studio();
     const r = JSON.parse(await runInCtx(ctx, `(async () => {
-      ${palmOff(0)} globalThis.KELO_PALM = 0; globalThis.keloPalmOff = keloPalmOff;
+      var KELO_PALM = 0; globalThis.KELO_PALM = 0;
       globalThis.keloLeftHand = new THREE.Group(); globalThis.keloRightHand = new THREE.Group();
       keloGroup.add(keloLeftHand, keloRightHand); keloLeftHand.position.set(-0.33, 0.95, 0); keloRightHand.position.set(0.33, 0.95, 0);
       const R = glassRig(), pt = new THREE.Vector3(), out = { step: 0, on: [], arrive: 0 };

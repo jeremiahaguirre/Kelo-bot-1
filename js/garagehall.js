@@ -434,22 +434,23 @@ function garageNear(model, h = 1.7) {
       return b.clampPoint(new THREE.Vector3(k.x, wnBuilt.hall.position.y + HALL_FLOOR_Y + h, k.z), new THREE.Vector3());
     }
 // A tool off its cart, carried to the vehicle, used there, and hung back
+const GARAGE_NUT_STEP = 0.9, GARAGE_FACE_STEP = 0.66;   // (what stands as high as his face: further off than what lies on a table. The wrench was 8 cm in it on its stand)
 async function garageWithTool(ctx, node, stand, face, title, ms, speech) {
       const st = machineStand(ctx.def), k = hallHere(ctx.site);
       if (Math.hypot(k.x - st.x, k.z - st.z) > 0.6) await ctx.walk(st.x, st.z);
       ctx.face(ctx.def.at.x, ctx.def.at.z);
-      const got = node && await garageTake(node, node, ctx, { fist: GARAGE_WRENCH }), hl = new THREE.Vector3(), hr = new THREE.Vector3();
+      const got = node && await garageTake(node, node, ctx, { fist: GARAGE_WRENCH, step: GARAGE_FACE_STEP }), hl = new THREE.Vector3(), hr = new THREE.Vector3();
       // (it is in his fist and goes where his hand goes: his hands are held on the work only, never on the tool itself, which
       // then chased them and floated 40 cm off)
       await ctx.walk(stand.x, stand.z);
       const p = hallLugPoint() || garageCarSide();
-      if (p) await garageStepTo(ctx, p, null, 0.55);
+      if (p) { await garageStepTo(ctx, p, null, GARAGE_NUT_STEP); await garageStepBack(ctx, p, GARAGE_NUT_STEP); }   // (at 0.55 the wrench was between his chin and the wheel, 8 cm in his head)
       ctx.face(face.x, face.z);
       // (the tool's nose on the wheel: his right hand a tool's length short of it, the left behind it)
       const free = got && p ? wshHands(() => garageWrenchHands(p, hl, hr, performance.now() / 1000)) : null;
       await machineStep({ ...ctx, work: () => { indoorTrip.pose = null; } }, title, ms, null, speech);
       if (free) free();
-      if (got) { await ctx.walk(st.x, st.z); ctx.face(ctx.def.at.x, ctx.def.at.z); await garageSetDown(node, ctx); }
+      if (got) { await ctx.walk(st.x, st.z); ctx.face(ctx.def.at.x, ctx.def.at.z); await garageSetDown(node, ctx, { step: GARAGE_FACE_STEP }); }
       await ctx.walk(stand.x, stand.z);
       ctx.face(face.x, face.z);
     }

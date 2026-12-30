@@ -191,23 +191,29 @@ function keloHandoffUp(obj, opts) {
       const delay = H.down ? Math.max(0, H.down.contact - H.down.t + 0.15) : 0;
       H.up = { obj, t: -delay, contact: deep ? KELO_HANDOFF.contactUpLow : high || tall ? KELO_HANDOFF.contactUp : heavy ? KELO_HANDOFF.contactUpHeavy : KELO_HANDOFF.contactUp, attached: false, k: 0, p0: null, q0: null, lies, long, flat,
         clip: keloHandoffTripPose() ? null : deep ? 'pickLow' : high || tall ? 'pickHigh' : heavy ? 'pickUpHeavy' : 'pickUp', started: false, hide, way: opts.way || null };
+      // (one that lies turned: his hands to how wide it is before him now, a wheel seen on its edge was 7 cm short of either)
+      if (opts.turned && hide) { obj.updateMatrixWorld(true); const b = _hoBox.setFromObject(obj), y = keloGroup.rotation.y; if (!b.isEmpty()) H.up.half = Math.min(0.32, Math.max(0.06, (Math.abs(Math.cos(y)) * (b.max.x - b.min.x) + Math.abs(Math.sin(y)) * (b.max.z - b.min.z)) / 2)); }
     }
 // A way in the world, in his own frame
 const _hoWay = new THREE.Vector3();
 function keloHandoffWay(w) { return _hoWay.copy(w).applyQuaternion(_hoQ.copy(keloGroup.quaternion).invert()).divideScalar(keloGroup.scale.x || 1); }
 
 // Whether it is laid down on its side: a long upright thing on the ground (a pickaxe too: it doesn't stand on its point)
+// (what has feet far apart stands on them: an easel was laid flat, through his own legs)
+function keloHandoffStands(u, h, obj) { return h > KELO_HANDOFF.tall && u.hoW > 0.75 && h < 3.2 * u.hoW && !(typeof keloLongKind === 'function' && keloLongKind(obj)); }   // (a pickaxe is as wide, and lies)
 function keloHandoffDownPlan(obj, opts) {
       const u = keloHandoffMeasure(obj);
       const h = u.hoH * obj.scale.y;
       if (opts.flat) return h > 1.3 * u.hoW;
+      if (keloHandoffStands(u, h, obj)) return false;
       return !opts.to && (h > 2.2 * u.hoW || Boolean(typeof keloLongKind === 'function' && keloLongKind(obj) && h > u.hoW));
     }
 
 function keloHandoffDown(obj, opts) {
       const H = keloHand, u = keloHandoffMeasure(obj);
       if (H.down) keloHandoffFinishDown(H.down, true);
-      const to = keloHandoffPt(opts.to) || keloHandoffFront(new THREE.Vector3());
+      const tall = !opts.to && keloHandoffStands(u, u.hoH * obj.scale.y, obj);
+      const to = keloHandoffPt(opts.to) || keloHandoffFront(new THREE.Vector3(), tall ? KELO_HANDOFF.tallAhead : undefined);
       const high = to.y - keloHandoffFloorY() > KELO_HANDOFF.high;
       keloGroup.updateMatrixWorld(true);
       keloHandoffHandsLocal(_hoV);
@@ -227,7 +233,7 @@ function keloHandoffDown(obj, opts) {
       if (lie) keloLong.lie = lie;
       const deep = Boolean(lie) || lay || !high && keloHandoffDeep(to.y, u, obj);
       H.down = { obj, t: 0, long: lie, stood, contact: deep ? KELO_HANDOFF.contactDownLow : KELO_HANDOFF.contactDown, to, high, off: obj.position.clone().sub(_hoV), q: obj.quaternion.clone(), qEnd, lay,
-        placed: opts.placed || null, real: Boolean(opts.real), parent: opts.parent || null, clip: keloHandoffTripPose() ? null : deep ? 'putLow' : high ? 'putHigh' : 'putDown', started: false, way: opts.way || null };
+        placed: opts.placed || null, real: Boolean(opts.real), parent: opts.parent || null, clip: keloHandoffTripPose() ? null : deep ? 'putLow' : high || tall ? 'putHigh' : 'putDown', started: false, way: opts.way || null };
       u.hoYaw = keloGroup.rotation.y; u.hoStand = { x: keloGroup.position.x, z: keloGroup.position.z };
     }
 
@@ -393,6 +399,14 @@ function keloHandoffFrame(dt) {
       if (!H.up && !H.down && !H.pack && !H.out && H.waiters.length) { const w = H.waiters; H.waiters = []; w.forEach(f => f()); }
     }
 
+// How far his fists are shut round a long thing's handle as he takes it: they shut as they come to it, and it is lifted in them (a shovel rose in half open hands)
+function keloHandoffFist() { const U = keloHand.up; return U && U.long && U.t > U.contact - 0.25 ? 0.3 + 0.55 * smoothstep(Math.min(1, (U.t - U.contact + 0.25) / 0.25)) : null; }
+// His hands not on it yet at the moment he would have it, and still on their way: it waits for them, 0.4 s at most (a shovel, a wheel came the last 7 to 13 cm to him)
+function keloHandoffComing(U) {
+      if (_hoReach.w < 0.5 || typeof keloPalmOff !== 'function') return false;
+      const far = Math.max(keloPalmOff(keloLeftHand, _hoReach.l), keloPalmOff(keloRightHand, _hoReach.r)), was = U.far === undefined ? Infinity : U.far; U.far = far;
+      return far > 0.06 && far < was - 0.002;
+    }
 function keloHandoffUpFrame(U, dt) {
       const H = keloHand, obj = U.obj;
       if (!obj || (!U.attached && obj.parent !== scene) || carriedObject !== obj) { if (!U.attached) keloHandoffDrop(U); H.up = null; return; }
@@ -408,7 +422,7 @@ function keloHandoffUpFrame(U, dt) {
           _hoReach.w = smoothstep((U.t - 0.1) / (U.contact - 0.25));
         } else if (U.flat) keloHandoffAlong(_hoBox.setFromObject(obj).getCenter(_hoW), U.flat, U.contact, U.t);
         else keloHandoffSides(obj, U.contact, U.t);
-        if (U.t >= U.contact) {
+        if (U.t >= U.contact && (U.t >= U.contact + 0.4 || U.long && U.lies || !keloHandoffComing(U))) {
           if (U.hide && U.hide.parent) U.hide.visible = false;
           keloGroup.attach(obj);
           U.attached = true;
@@ -588,8 +602,7 @@ function keloHandoffDownFrame(D, dt) {
 // Reach targets for both hands at the thing's sides, weighted up to the contact frame
 function keloHandoffSides(obj, contact, t, to, u, lift = null) {
       u = u || keloHandoffMeasure(obj);
-      const half = Math.min(0.32, Math.max(0.06, u.hoW / 2));
-      const yaw = keloGroup.rotation.y, rx = Math.cos(yaw), rz = -Math.sin(yaw);
+      const U = keloHand.up, yaw = keloGroup.rotation.y, rx = Math.cos(yaw), rz = -Math.sin(yaw), full = Math.min(0.32, Math.max(0.06, u.hoW / 2)), half = U && U.obj === obj && U.half ? U.half + (full - U.half) * smoothstep(U.k) : full;
       const tallH = u.hoH * obj.scale.y, up = keloHandoffUpAt(tallH), G = keloGrips(obj);
       if (to) _hoW.set(to.x, to.y + tallH * up, to.z);
       else {

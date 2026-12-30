@@ -1,4 +1,43 @@
-# Hands and mind #8 (2026-12-30), on fix/hands-mind7 (from #7's a024d97, trial/update4c 3413172 joined). READ FIRST; NOT READY: 26 cards still not seen
+# Hands and mind #9 (2026-12-30), on fix/hands-mind8 (from #8's 14e725c2b). READ FIRST; #8's to #1's handoffs follow below. NOT READY
+
+STOPPED at the context limit. Point 3 (the seat) is done, point 4 mostly, point 1 partly (20 cards left), points 2 and 5 not done, no sheet.
+
+## Cured
+| what | was | now |
+|---|---|---|
+| Sitting on a bench with a back (js/shopmaker.js makerSeatTop, makerSeatArm) | on top of its BACK, some 40 cm over the seat, hands in the air | on its seat, back against the back, a hand on each thigh. Seen from the side: oak bench. Garden bench, stool, two kinds of chair: seen on their seats BEFORE the last change to the hands. Feet on the ground: seen on the stool; at the bench a log of the fire hides them |
+| Frame weld in the garage (js/garage.js garageMigWeld) | nozzle 20 to 29 cm off the crack, sparks from another place | nozzle 0.2 to 3.1 cm from the crack (measured, pickup), sparks from the nozzle, he stands between the wheels |
+| Gloves there | bare hands | a stand with welding gloves in the hall (glovesWeldG, js/workgloves.js), on before, off after: seen. The bicycle's frame: same code, NOT played |
+| The gun on the welder's cart | one mesh with the cart | part "gun" (hall.py hallmig), out of sight while he holds one: code and test, NOT seen in a picture (my camera stood wrong) |
+| Writing to the person who codes his world (js/coderequests.js wishWriteAt) | waved at his porch | at a computer at NetNode |
+| Unpacking a crate by hand (js/cratepad.js) | stood a step off, the crate was gone | both hands on its lid; it stands until he is 24 u away (that end NOT seen) |
+| Packing a farm order (js/orders.js vorderPackAtTable) | arms hanging at an empty table, then a crate in them | crate off the stack, on the table, hands in it, up again |
+| Building at the bench what the woodshop has cut (js/projects.js) | sawed the air: nothing on the bench | goes on to the building: NOT played after the change |
+
+## Cards still not seen (20)
+- agent.js Welding a stand-in: played, but the card itself never came up (he goes straight to the welding, "MIG welding part 2 of 2", which looks right); workshop.js "Welding: <title>": the same.
+- assembly.js Writing the bill of materials: played, up for under a second; he sits at the computer. Not in a picture.
+- assembly.js "Welding: ...": my scene gave false (parts list set by hand); look at buildNextSubAssembly's conditions.
+- earthworks.js side ditch: startRoadworks(null, null) gives a road without a line (J null): set data by hand or give from and to.
+- electronics.js scraping, screwing the lid; shopmaker.js Wiping it dry: the job must be collected; ending the cycle by hand did not do it (c.until is not the right field).
+- emptypallets.js parking bay 1, heavygoods.js Post Office: my scenes set no pallet / no waiting thing.
+- farm.js drainage ditches: 900 s played, on foot 63 s with empty hands, the rest at the wheel; no picture.
+- farm2year.js Feeding the cows (from the mixer), Washing and packing; farmpack.js Washing the harvest: X.plots is empty in a new farm: use the job list's own p (scripts/all-jobs-list.cjs, 'harvest ').
+- lastudio.js star. projects.js both saw cards WITH wood on the bench. trips.js excavator: planned as "lowloader", never the trailer: it may be that the card cannot come up any more. woodshop.js Making .... workshopnorth.js Grinding out the frame crack (a dump truck, garage:body dump truck).
+Scenes: scenes/cards2.xj.js, --cap2 must be set as well as --cap with --group 1.
+
+## OPEN
+- Lemonade is mixed in the frying pan on the stove, and what the card names (tomatoes, onion) is not in his hand.
+- Putting it together (picnic table in the bay): he stands with empty hands beside the pieces for part of it: not looked into.
+- Points 2 and 5 of the brief: squash, parts parcel, tow chain, the corn dog, the T-shirt.
+- Rule found: inside a reach function his body is half posed. Where a held thing IS, take from its matrixWorld (the last picture), not worked out anew.
+
+## Gates
+Affected tests against 14e725c2b: 124 files passed. build:site, build:web good; smoke 174 models, 0 page errors, 0 missing files. NOT run: a save from live, frame times, full npm test.
+
+---
+
+# Hands and mind #8 (2026-12-30), on fix/hands-mind7 (from #7's a024d97, trial/update4c 3413172 joined). NOT READY: 26 cards still not seen
 
 ## Cured
 | what | was | now |

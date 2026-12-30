@@ -81,7 +81,6 @@ export const LA_BUNDLE_FILES = [
   'js/lapenthouselook.js',
   'js/lapenthouseway.js',
   'js/lapenthouseuse.js',
-  'js/lapenthousevisit.js',
   'js/lapenthouserooms.js',
   'js/ladowntown.js',
   'js/lacrowd.js',

@@ -57,8 +57,15 @@ function laPhHinges(W, up, roof, floorY) {
 // Which floors are drawn while he is looked in on from above: on the main floor neither the upper one nor the roof, upstairs only the roof is off,
 // on the roof all stands. With the lens in the room with him, or he out of it, all of it stands (js/lashops.js laShellShow).
 function laPhLevels(W, up, roof, floorY) {
-      W.ticks.push(() => {
-        const ph = W.penthouse, s = typeof laTrip !== 'undefined' ? laTrip.room : null; if (!ph || s !== ph || s.shellKept) return;
+      W.ticks.push((t, dt) => {
+        const ph = W.penthouse, s = typeof laTrip !== 'undefined' ? laTrip.room : null; if (!ph || s !== ph) return;
+        // (the lamp that goes with him: under the ceiling of the floor he is on; in the smaller rooms, which are lit by their own, only enough to see him by: the plates on the scullery's shelves shone)
+        const L = W.roomLight; if (L) {
+          const h = indoorTrip.pos.y - (LA_ORIGIN.y || 0), want = h > floorY + laM(2.3) || indoorTrip.pos.x - LA_ORIGIN.x > laPhXZ(14.5, 0).x ? 8 : 30;
+          if (laRoomWant) { if (laRoomWant.power) laRoomWant.power = want; } else if (Math.abs(L.intensity - want) > 0.5) laRoomWant = { x: L.position.x, y: L.position.y, z: L.position.z, power: want, last: L.intensity };
+          L.position.y += (Math.max(floorY, h) + laM(3.1) - L.position.y) * Math.min(1, (dt || 0) * 2);
+        }
+        if (s.shellKept) return;
         const y = (indoorTrip.pos.y - floorY) / LA_U, u = y > 2.3, r = y > 6.2;
         if (up.visible !== u) { up.visible = u; up.userData.solidKept = !u; }
         if (roof.visible !== r) { roof.visible = r; roof.userData.solidKept = !r; }

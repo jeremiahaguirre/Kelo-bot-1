@@ -104,7 +104,7 @@ function laPhBook(W, shelf) {
 // One use from beginning to end: from the node he stands at to its place, what he does there with his hands on it. Gives back the node he ends at
 async function laPhUse(W, ph, u, from = 'hall') {
       const fy = LA_PH_NODES[u.at][2], P = q => laPhP(ph, ...q), world = (x, y, z, o = new THREE.Vector3()) => { const p = laPhP(ph, x, z, fy + y); return o.set(p.x + LA_ORIGIN.x, p.y, p.z + LA_ORIGIN.z); }, walk = async (a, b) => { const r = laPhRoute(a, b); await laWalkLocal(r.slice(1).map(P), 1.4); };
-      const ms = jobMs('la.penthouse.room', LA_TIME_SCALE), t0 = performance.now(), things = [];
+      const ms = jobMs('la.penthouse.room', LA_TIME_SCALE), ran = keloClock(), things = [];
       state.moodEmoji = u.icon; state.moodTitle = 'Going to ' + u.room;
       await walk(from, u.at);
       laFace(laPhYaw(...u.face)); state.moodTitle = u.title; state.speechBubble = u.say[0];
@@ -115,11 +115,11 @@ async function laPhUse(W, ph, u, from = 'hall') {
         }
         if (u.hands) {
           const a = new THREE.Vector3(), b = new THREE.Vector3(), out = { l: a, r: b };
-          hands = () => { const h = u.hands((performance.now() - t0) / 1000); world(...h[0], a); world(...h[1], b); return out; };
+          hands = () => { const h = u.hands(ran() / 1000); world(...h[0], a); world(...h[1], b); return out; };
         }
         if (u.cloth) { const c = new THREE.Mesh(new THREE.BoxGeometry(laM(0.22), laM(0.008), laM(0.16)), new THREE.MeshStandardMaterial({ color: 0xe9e4d6, roughness: 0.95 })); c.layers.enable(LA_LAYER); scene.add(c); things.push(c); u.thing = c; }
         if (u.water) { const [x, y1, y0, z] = u.water, c = new THREE.Mesh(new THREE.CylinderGeometry(laM(0.006), laM(0.005), laM(y1 - y0), 8), new THREE.MeshStandardMaterial({ color: 0xcfe6ee, roughness: 0.05, transparent: true, opacity: 0.6 })); c.layers.enable(LA_LAYER); world(x, (y1 + y0) / 2, z, c.position); scene.add(c); things.push(c); }
-        const mats = laPhMaterials(W), live = () => { if (u.screen) laPhFilm(mats[u.screen], true); if (u.cloth && hands) { const h = u.hands((performance.now() - t0) / 1000)[0]; world(h[0], u.cloth[1], h[2], u.thing.position); } };
+        const mats = laPhMaterials(W), live = () => { if (u.screen) laPhFilm(mats[u.screen], true); if (u.cloth && hands) { const h = u.hands(ran() / 1000)[0]; world(h[0], u.cloth[1], h[2], u.thing.position); } };
         tick = setInterval(live, 50); live();
         const go = () => { if (hands) setKeloReach(hands, 10 * 60000, { held: true }); };
         if (book) setTimeout(() => book.read(), 2200);

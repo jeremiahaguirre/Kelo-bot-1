@@ -125,6 +125,7 @@ def out(name, smooth=None, **meta):
     p = os.path.join(ROOT, 'assets', 'models', 'la-penthouse', name + '.glb'); r = kb.finish(p, meta={'prop': 'la_penthouse_' + name, 'units_per_model': 1.0, **meta}, render=None, smooth=smooth)
     f = p.replace('.glb', '.footprint.json')
     if os.path.exists(f): os.remove(f)
+    import subprocess; subprocess.run(['node', os.path.join(HERE, 'slim.mjs'), p], check=True)
     return r
 def look(path, cam, at, lens=30, hide=(), size=(1000, 750)):
     """A quick picture (Workbench) from cam to at, both in the P-frame."""

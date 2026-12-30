@@ -14,7 +14,8 @@ function laPhKitLoad() {
         gltf.scene.updateMatrixWorld(true);
         gltf.scene.traverse(o => {
           const q = o.isMesh && /^(\w+?)__ph_(\w+)$/.exec(o.name.replace(/:/g, '_'));
-          if (q) (parts[q[1]] = parts[q[1]] || []).push({ what: q[2], geo: o.geometry, at: o.matrixWorld.clone() });
+          if (!q) return; const g = o.geometry, n = g.attributes.normal, c = n.count, f = new Float32Array(c * 3); for (let i = 0; i < c; i++) { f[i * 3] = n.getX(i); f[i * 3 + 1] = n.getY(i); f[i * 3 + 2] = n.getZ(i); } g.setAttribute('normal', new THREE.BufferAttribute(f, 3)); if (!g.attributes.uv) g.setAttribute('uv', new THREE.BufferAttribute(new Float32Array(c * 2), 2));   // (kept small in the file: tools/blender/penthouse/slim.mjs)
+          (parts[q[1]] = parts[q[1]] || []).push({ what: q[2], geo: o.geometry, at: o.matrixWorld.clone() });
         });
         done();
       }, undefined, fail));
@@ -108,6 +109,7 @@ function laPhMaterials(W) {
       // (what stands indoors: lit by the day through the glass and by the hearth; not twice)
       for (const k of LA_PH_INDOORS) if (!/\|ph-warm$/.test(mats[k].customProgramCacheKey())) warm(mats[k]);
       mats.roofglass = laPhRoofGlass(W, K.glass);
+      mats.screen.userData.laNoShare = mats.screentwo.userData.laNoShare = true;   // (each shows its own film)
       return mats;
     }
 // Things of one even colour (their colours: tools/blender/penthouse/plib.py)
@@ -178,15 +180,15 @@ function laPhPlants(W, floorY) {
 
 // --- Seen from the ground: one plain shape ---
 // From under its floor (the street, the plaza, the beach) nothing that stands inside or lies on the terraces and the roof can be seen, and
-// what is seen is 50 m off or more: there all of it that shows is drawn as four things instead of some hundred (js/lapenthouserooms.js laPhFar):
-// everything solid in one with each surface's middle colour (its lamps' and daylight are worked out as close by), the glass, the water, the lamps.
-const LA_PH_FAR = { nodes: ['base', 'front', 'upper', 'roof', 'pad', 'shade', 'terrace', 'door_w1', 'door_w2', 'door_w3', 'door_w4', 'door_s1', 'door_s2', 'door_k1', 'door_k2', 'door_pad'], drapes: ['salon', 'library', 'rooms', 'wing'], not: /^(lava|soil|sedum|gravel|poollamp|net|cushion|oak)$/ };
-const LA_PH_FAR_COLOR = { concrete: 0x9c988e, plaster: 0xddd6c8, paving: 0xc4b8a2, travertine: 0xb8a888, deck: 0x7d6248, oak: 0x7d5f3e, pooltile: 0x4d94a8, padwhite: 0xaaa79f, teak: 0x7a5233, sheer: 0xd8d2c6, curtain: 0xc4b8a4 };
+// what is seen is 50 m off or more: there all of it that shows is drawn as five things instead of some hundred (js/lapenthouserooms.js laPhFar):
+// everything solid in one with each surface's middle colour (its lamps' and daylight are worked out as close by), the glass, the water, the pool's tiles, the lamps.
+const LA_PH_FAR = { nodes: ['base', 'pool_water', 'spa_water', 'front', 'upper', 'roof', 'pad', 'shade', 'terrace', 'door_w1', 'door_w2', 'door_w3', 'door_w4', 'door_s1', 'door_s2', 'door_k1', 'door_k2', 'door_pad'], drapes: ['salon', 'library', 'rooms', 'wing'], not: /^(lava|soil|sedum|gravel|poollamp|net|cushion|oak)$/ };
+const LA_PH_FAR_COLOR = { concrete: 0x9c988e, plaster: 0xddd6c8, paving: 0xc4b8a2, travertine: 0xb8a888, deck: 0x7d6248, oak: 0x7d5f3e, padwhite: 0xaaa79f, teak: 0x7a5233, sheer: 0xd8d2c6, curtain: 0xc4b8a4 };
 function laPhFar(W, G, floorY, room) {
-      const mats = laPhMaterials(W), sets = { solid: [], glass: [], water: [], lamp: [] }, at = new THREE.Matrix4().set(LA_U, 0, 0, LA_PH_AT.x, 0, LA_U, 0, 0, 0, 0, LA_U, LA_PH_AT.z, 0, 0, 0, 1), m = new THREE.Matrix4(), v = new THREE.Vector3(), nm = new THREE.Matrix3();
+      const mats = laPhMaterials(W), sets = { solid: [], glass: [], water: [], lamp: [], tile: [] }, at = new THREE.Matrix4().set(LA_U, 0, 0, LA_PH_AT.x, 0, LA_U, 0, 0, 0, 0, LA_U, LA_PH_AT.z, 0, 0, 0, 1), m = new THREE.Matrix4(), v = new THREE.Vector3(), nm = new THREE.Matrix3();
       const take = (n, only) => { for (const q of LA_PH_KIT.parts[n] || []) {
         if (only ? !only.test(q.what) : LA_PH_FAR.not.test(q.what)) continue;
-        const set = /^(glass|acrylic)$/.test(q.what) ? 'glass' : q.what === 'water' ? 'water' : /^(downlight|bulb|padlight)$/.test(q.what) ? 'lamp' : 'solid', P = q.geo.attributes.position, N = q.geo.attributes.normal, I = q.geo.index; m.multiplyMatrices(at, q.at); nm.getNormalMatrix(m);
+        const set = /^(glass|acrylic)$/.test(q.what) ? 'glass' : q.what === 'water' ? 'water' : q.what === 'pooltile' ? 'tile' : /^(downlight|bulb|padlight)$/.test(q.what) ? 'lamp' : 'solid', P = q.geo.attributes.position, N = q.geo.attributes.normal, I = q.geo.index; m.multiplyMatrices(at, q.at); nm.getNormalMatrix(m);
         const c = new THREE.Color(LA_PH_FAR_COLOR[q.what] ?? LA_PH_PAINT2[q.what] ?? LA_PH_PAINT[q.what] ?? 0xffffff); if (LA_PH_FAR_COLOR[q.what] === undefined && LA_PH_PAINT2[q.what] === undefined && LA_PH_PAINT[q.what] === undefined && mats[q.what] && mats[q.what].color) c.copy(mats[q.what].color);
         sets[set].push({ P, N, I, m: m.clone(), nm: nm.clone(), c });
       } };
@@ -198,7 +200,7 @@ function laPhFar(W, G, floorY, room) {
         const pos = new Float32Array(n * 3), nor = new Float32Array(n * 3), col = k === 'solid' ? new Float32Array(n * 3) : null, uv = new Float32Array(n * 2), idx = new Uint32Array(t); let o = 0, w = 0;
         for (const q of list) { for (let i = 0; i < q.P.count; i++) { v.fromBufferAttribute(q.P, i).applyMatrix4(q.m).toArray(pos, (o + i) * 3); v.fromBufferAttribute(q.N, i).applyMatrix3(q.nm).normalize().toArray(nor, (o + i) * 3); if (col) q.c.toArray(col, (o + i) * 3); } for (let i = 0; i < q.I.count; i++) idx[w++] = q.I.getX(i) + o; o += q.P.count; }
         const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.BufferAttribute(pos, 3)); geo.setAttribute('normal', new THREE.BufferAttribute(nor, 3)); geo.setAttribute('uv', new THREE.BufferAttribute(uv, 2)); if (col) geo.setAttribute('color', new THREE.BufferAttribute(col, 3)); geo.setIndex(new THREE.BufferAttribute(idx, 1));
-        const o3 = new THREE.Mesh(geo, k === 'solid' ? plain : k === 'glass' ? mats.glass : k === 'water' ? mats.water : mats.downlight); o3.name = 'la-ph-far-' + k; o3.castShadow = k === 'solid'; o3.receiveShadow = k === 'solid'; o3.userData.laKeep = true; far.add(o3);
+        const o3 = new THREE.Mesh(geo, k === 'solid' ? plain : k === 'glass' ? mats.glass : k === 'water' ? mats.water : k === 'tile' ? mats.pooltile : mats.downlight); o3.name = 'la-ph-far-' + k; o3.castShadow = k === 'solid'; o3.receiveShadow = k === 'solid'; o3.userData.laKeep = true; far.add(o3);
       }
       G.add(far);
       const near = G.children.filter(o => o !== far); let was = null, next = 0;

@@ -138,19 +138,26 @@ if (typeof pathSqueezeOut === 'function') { const squeeze = pathSqueezeOut; path
 // The planner wants more room than his body has: between a machine and a wall, 0.8 u, or in among a plant's circles it finds no way, and he waited there for as long
 // as they stood. The look over the ground (solidWayOutSteps) goes by his real body: every spot he can get to, nearest first, and the first that is free itself and from
 // which the planner does find a way is the one he goes to, by the way the look found, never nearer to anything than his body is thick (the last check stays on)
-const WAY_BODY = { APART: 1.2, MOST: 14, FAR: 13, ASK: 8 };
+const WAY_BODY = { APART: 1.2, MOST: 14, NEAR: 13, FAR: 20, ASK: 8 };   // (FAR: come so far he is shut in by nothing, and the look is over)
 function wayBodyKnows() { return typeof solidWayOutSteps === 'function' && solid.pass > 1 && !window.KELO_SOLID_OFF; }   // (before all that is drawn was looked at once there is no wall to him)
 function wayBodyStop(from, to, ask) {   // (ask: only whether there is one near by at all, before he says that there is no way)
-      const tried = [], W = WAY_BODY, wet = footWetLimit(from, to), B = { to: { x: to.x, z: to.z }, at: { x: from.x, z: from.z }, from: null };
+      const tried = [], seen = [], W = WAY_BODY, wet = footWetLimit(from, to), B = { to: { x: to.x, z: to.z }, at: { x: from.x, z: from.z }, from: null };
       wayOut.body = null; wayOut.seek = B;
       if (!wayBodyKnows()) return null;
-      return p => {
+      const near = obstacleSquares(worldObstacles, KELO_RADIUS); let at = '';
+      const stop = p => {
         if (p.z > FOOT_LAKE_Z && footLakeDepth(p.x, p.z) >= wet) return null;   // (not through the lake, js/scene.js footWetLimit)
-        if (ask && Math.hypot(p.x - from.x, p.z - from.z) > W.FAR) return -1;
-        if (tried.length >= W.MOST || tried.some(q => Math.hypot(q.x - p.x, q.z - p.z) < W.APART) || pointBlocked(p.x, p.z, { x: 999, z: 999 })) return 0;
-        tried.push(p); const part = currentPathPartial; findPath({ x: p.x, z: p.z }, to); const ok = !currentPathPartial; currentPathPartial = part;
-        if (ok) { B.from = p; return 1; } return ask && tried.length >= W.ASK ? -1 : 0;
+        if (Math.hypot(p.x - from.x, p.z - from.z) > (ask ? W.NEAR : W.FAR)) return -1;
+        // (each of these is asked of every square he can get to: the cheap ones first, and in plain view of an earlier spot only once in every W.APART.
+        // Asked of all the obstacles for each square it was up to 450 ms in one frame)
+        if (tried.length >= W.MOST || seen.some(q => Math.hypot(q.x - p.x, q.z - p.z) < W.APART)) return 0;
+        if (near(p.x, p.z).some(o => obstacleProbe(o, p.x, p.z).d < KELO_RADIUS)) return 0;
+        if (at !== p.x + ',' + p.z) { if (tried.some(q => segmentClear(q.x, q.z, p.x, p.z, { x: 999, z: 999 }))) { seen.push(p); return 3; } at = p.x + ',' + p.z; }   // (in plain view of one from which there is none: none from here either)
+        // (over frames, as his own way is: js/scene.js pathSoon. In one it took up to 420 ms where there is none)
+        const got = pathSoon(`body ${p.x},${p.z},${to.x},${to.z}`, () => findPath({ x: p.x, z: p.z }, to), PATH_STAND_MS); if (!got) return 2;
+        tried.push(p); seen.push(p); if (!got.partial) { B.from = p; B.on = got.r; return 1; } return ask && tried.length >= W.ASK ? -1 : 0;
       };
+      stop.floor = keloFloorAt; return stop;
     }
 function wayBody(r) {   // (the look is over: the way to that spot, if it found one)
       const B = wayOut.seek; wayOut.seek = null; if (!B || !B.from || !r || !r.way) return;
@@ -158,7 +165,7 @@ function wayBody(r) {   // (the look is over: the way to that spot, if it found 
     }
 function wayBodyGo(from, to) {
       const B = wayOut.body; if (!B || !B.from || Math.hypot(B.to.x - to.x, B.to.z - to.z) > 0.3 || Math.hypot(B.at.x - from.x, B.at.z - from.z) > 0.6) return null;
-      wayOut.body = null; const on = B.end ? [] : findPath(B.from, to); if (B.end) currentPathPartial = false; if (currentPathPartial) return null;
+      wayOut.body = null; const on = B.end ? [] : B.on || findPath(B.from, to); if (B.end || B.on) currentPathPartial = false; if (currentPathPartial) return null;
       const p = { x: B.from.x, z: B.from.z, body: true }; walkSqueezeTo = p; wayOut.outs = (wayOut.outs || 0) + 1; return [...B.from.via.map(q => ({ x: q.x, z: q.z })), p, ...on];
     }
 // He takes it there and then. Only asked for when the planner found no way at all, it was never taken where the planner did see one that he can't walk, between a street

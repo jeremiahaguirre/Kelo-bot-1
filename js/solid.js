@@ -870,20 +870,23 @@ function solidLookAnew(x, z) {
 // Is there a free way from a to one of `nodes`, or FAR off? All the ground he can reach is gone over (a door opens for him and is no wall).
 // { way } if so. If not he is shut in on every side: { inside, through, way }, to the thinnest place, the spot behind it, and on from there. null: not even that
 const SOLID_OUT = { CELL: 0.25, FAR: 40, MOST: 60000, DEEP: 40 };
-// (stop(p), if given, is asked of every spot he can get to, nearest first: 1, that is the one; -1, no use looking on; null, not by that spot)
+// (stop(p), if given, is asked of every spot he can get to, nearest first: 1, that is the one; -1, no use looking on; null, not by that spot; 2, not known yet, ask again; 3, as 0, but it took a while. stop.floor(x, z): the ground there. At
+// one height all over, on a bank, it looked over the top of a wall that stood lower down and found a way through it)
 function* solidWayOutSteps(a, y, nodes, stop = null) {
       const C = SOLID_OUT.CELL, R = SOLID.R + SOLID_WAY.ROOM, T = 4, tiles = new Map(), known = new Map(), K = (i, j) => (i + 2000) * 4001 + j + 2000, at = k => ({ x: a.x + (Math.floor(k / 4001) - 2000) * C, z: a.z + (k % 4001 - 2000) * C });
       const SIDES = [4001, -4001, 1, -1], FAR = stop && stop.far || SOLID_OUT.FAR, MOST = stop && stop.most || SOLID_OUT.MOST;
-      const tile = (x, z) => { const i = Math.floor(x / T), j = Math.floor(z / T), k = i + ',' + j; let l = tiles.get(k); if (!l) tiles.set(k, l = solidAround((i + 0.5) * T, (j + 0.5) * T, y, T / 2 + R + 0.1).filter(r => !solidDoor(r.o))); return l; };
-      const clear = (x, z, room) => { const l = tile(x, z); return solidRoom(l, x, z, y, room).d >= room - 1e-3 && !solidWithin(l, x, z, y); };
-      const open = k => { let f = known.get(k); if (f === undefined) { const p = at(k); known.set(k, f = clear(p.x, p.z, R)); } return f; };
+      const levels = new Map(), level = (k, p) => { let h = levels.get(k); if (h === undefined) levels.set(k, h = floor(p.x, p.z)); return h; }, floor = stop && stop.floor || null, H = 0.5, W = T / 2 + R + 0.1;
+      const tile = (x, z, h) => { const i = Math.floor(x / T), j = Math.floor(z / T), v = floor ? Math.round(h / H) : 0, k = i + ',' + j + ',' + v; let l = tiles.get(k); if (!l) { const cx = (i + 0.5) * T, cz = (j + 0.5) * T;
+        tiles.set(k, l = (floor ? solidNear(cx - W, (v - 0.5) * H + solid.foot, cz - W, cx + W, (v + 0.5) * H + SOLID.TOP, cz + W, solidOwn()).filter(r => solid.frames - r.moved >= 40 && solid.frames - r.hand >= 1200 || solidVehicle(r.o)) : solidAround(cx, cz, y, W)).filter(r => !solidDoor(r.o))); } return l; };
+      const clear = (x, z, room, h = floor ? floor(x, z) : y) => { const l = tile(x, z, h); return solidRoom(l, x, z, h, room).d >= room - 1e-3 && !solidWithin(l, x, z, h); };
+      const open = k => { let f = known.get(k); if (f === undefined) { const p = at(k); known.set(k, f = clear(p.x, p.z, R, floor ? level(k, p) : y)); } return f; };
       function* flood(k0, from, soft) {
         const q = [k0]; from.set(k0, null);
         for (let n = 0; n < q.length && n < MOST; n++) {
           const k = q[n], p = at(k);
-          const s = !soft || !stop ? 0 : stop(p); if (s) return s > 0 ? k : -1; if (s === null) continue;
+          let s = 0; if (soft && stop) while ((s = stop(p)) === 2) yield; if (s === 3) { s = 0; yield; } if (s) return s > 0 ? k : -1; if (s === null) continue;
           if (Math.hypot(p.x - a.x, p.z - a.z) > FAR || nodes.some(o => Math.hypot(o.x - p.x, o.z - p.z) < 0.5)) return k;
-          for (const d of SIDES) { const m = k + d; if (from.has(m)) continue; const P = at(m); if (!open(m) && !(soft && Math.hypot(P.x - a.x, P.z - a.z) < 0.4 && clear(P.x, P.z, SOLID.R - 0.06))) continue; from.set(m, k); q.push(m); }   // (he may stand close to the thing)
+          for (const d of SIDES) { const m = k + d; if (from.has(m)) continue; const P = at(m); if (floor && soft && Math.abs(level(m, P) - level(k, p)) > SOLID.FOOT) continue; if (!open(m) && !(soft && Math.hypot(P.x - a.x, P.z - a.z) < 0.4 && clear(P.x, P.z, SOLID.R - 0.06))) continue; from.set(m, k); q.push(m); }   // (he may stand close to the thing)
           if (n % 30 === 29) yield;
         }
         return q.length > MOST ? q[q.length - 1] : null;   // (so much room is not shut in)

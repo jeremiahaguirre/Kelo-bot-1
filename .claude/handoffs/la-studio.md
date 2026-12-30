@@ -1,4 +1,42 @@
-# fix/la-studio2 (LA studio #6; go on as LA studio #7), has fix/la-surfaces3 80745d4b2 in it. No pull request, no AI lines
+# fix/la-studio2 (LA studio #7; go on as LA studio #8). No pull request, no AI lines
+| point of the order | state |
+|---|---|
+| 1 a noon | DONE. Cause: a wall in the shade had only the sky's picture (hemisphere 0.14 beside a sun of 4.6), the light the paving throws back was missing. js/lastudiolot.js laBounceLit, laBounceTick, laLotLight. Only the lot; every other shaded wall and palm trunk in LA still has the fault |
+| 1 b windows | DONE: 14 simpler rooms upstairs, each lit differently, some dark; ground floor lit as the shops are (LA_FR_ROOMS casting) |
+| 1 c seam, d yard, e gate | DONE: one plaster on all sides; lot-gear.glb (crane, lamps, cases, chairs) and a truck, LA_YARD_IN; iron leaves with the curve, warm globes, the name on a dark board |
+| 1 f white specks | DONE: they were home's air motes and fireflies; none in LA now (js/ambience.js ambAirLook) |
+| 2 floors, brick flat | DONE: laHallFloor (class 'floor' carries only the lamps' light), brick flat braced on its foot |
+| 3 frame time | NOT level at the casting offices, see below |
+| 4 checks | done but for the checker with the mark 917c48a7ba: I did not find what it names, so his ways were walked with walklot.js |
+| 5 BUG-738, 6 insides behind five shop fronts, 7 boom man's forearms, curtain edge | NOT begun; plan for 5 in the part of #5 below |
+
+## Measured by LA studio #7
+| what | result |
+|---|---|
+| affected tests against 0c2da8d, last code | 68 of 68 files |
+| build:site, build:web, smoke | ready, ready, 174 models, 0 page errors |
+| his ways (walklot.js, Low, on a9d2a97a) | casting, costume, backlot and five houses in and out: 0.00 off, 0 faults |
+| audition through the new front (a9d2a97a) | whole, 0 page errors; he got a callback, not the part ("false" in the SUM line) |
+| shoot, saloon (a9d2a97a) | 3 takes, paid 450 of 450, film in the Museum, nothing left of the set |
+| live's save (main b7788b18) on a9d2a97a | loads, 1234.5 kept, a shoot pays 260 |
+| the swap on the way from the station (swap.js) | gate, both yards, SALOON, THEATRE: 222 u or more away; the four fronts and DINER had changed before the watch began, he was at the station |
+| triangles | casting 59 000 -> 31 758; gate 8 meshes -> 3, railing 3 -> 2, halls 4 -> 2 |
+After a9d2a97a only the places of trucks and gear are worked out later (same places, seen in a picture).
+
+Frame time against d027969f (perf-build.cjs: both builds open, one runs at a time; JS, GL counted, not drawn):
+- Casting, High, four launches, builds swapped: +18, +11, +5, +4 %. Draws then +27 to +49; now 389 -> 420, about 18 of the 31 from LA surfaces (paving, joins, palms), counted by name, not measured apart. A profile of one launch showed no difference (30.67 -> 30.45 ms).
+- One launch each, before the last cuts: High +11 to +18 %, Medium +6 to +16 %, Low +4 to +13 %. One launch swings by several percent; the same build against itself 0.0 %.
+- Street: draws 528 -> 553; its times in the swapped launches are too noisy to use (-32 to +167 %). No timing was taken after the last cuts.
+Traps found: a material with its own shader is left out by js/twins.js unless userData.batchOwn is its onBeforeCompile, then every mesh is a draw (+90 here); lighting the costume house as a room does that to its 88 costume pieces. Join #17: the three street sets are full models at any distance (54 000 to 80 000 triangles each); a far shape would be ours if the coordinator wants it.
+BUG-752's lines (Join #17, trial/update4c, sha to come): js/lacrowd.js laCrowdView, laCrowdOff, laCrowdTick; js/lastudio.js laPersonLooks; tests/la-crowd-rest.test.js. Not taken over here.
+
+## How to go on
+- Blender here lacks numpy: pip download --no-deps --python-version 3.12 "numpy<2", unzip it into a folder of the scratchpad, PYTHONPATH to that.
+- Pictures: look.js takes the hour as an eighth number of a view (sorted), so one run gives day, evening and night. The first picture after a change of hour once still had the old light: look at it. sheet4.py makes the sheet; sheet-lot-4.jpg.
+- draws-by.cjs <site A> <site B> <level> <place>: whose the draws are, after the joiner is done; prof-build.cjs: function by function.
+- Halls: 'lit' and 'glow' go into the painted mesh (set_lib.Own). LA_YARD places are [x, z, turn].
+
+# fix/la-studio2 (LA studio #6), has fix/la-surfaces3 80745d4b2 in it. No pull request, no AI lines
 | point of the order | state |
 |---|---|
 | 1 join with fix/la-surfaces3 | DONE, no conflict |

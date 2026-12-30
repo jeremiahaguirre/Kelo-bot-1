@@ -222,8 +222,7 @@ function laFaceIn(W, F) {
 // What stands before the stages, off the painted walk and the ways to the doors: each stage's lamps on their stands, tower and cases on the side away from its small door, three trucks
 const LA_YARD = { trucks: [[-94, 87, Math.PI / 2], [-63, 81, Math.PI + 0.12], [24, 87, -Math.PI / 2]], beside: { 1: -2, 2: 27, 3: -2 } };   // (beside: from the front's middle to the yard's own zero, units; its things lie 5 to 19 to the west of that)
 function laYardAdd(W, g, stages) {
-      const y = 0.1, put = (x, z, ry) => new THREE.Matrix4().makeRotationY(ry).scale(new THREE.Vector3(LA_U, LA_U, LA_U)).setPosition(x, y, z);
-      const cx = st => (st.x0 + st.x1) / 2, at = { 'lot-yard.glb': stages.map(st => put(cx(st) + LA_YARD.beside[st.n], st.z0, Math.PI)), 'lot-truck.glb': LA_YARD.trucks.map(t => put(...t)) };
+      const cx = st => (st.x0 + st.x1) / 2, at = { 'lot-yard.glb': stages.map(st => [cx(st) + LA_YARD.beside[st.n], st.z0, Math.PI]), 'lot-truck.glb': LA_YARD.trucks };
       stages.forEach(st => { const x = cx(st) + LA_YARD.beside[st.n]; (W.poolSpots = W.poolSpots || []).push({ x: x - 6, y: 0.1, z: st.z0 - 8, size: 9, k: 0.8 }, { x: x - 12, y: 0.1, z: st.z0 - 8, size: 9, k: 0.8 }); });
       laYardPut(W, g, 'la-studio-yard', at, { x: (stages[0].x0 + stages[2].x1) / 2, z: 80, half: (stages[2].x1 - stages[0].x0) / 2, deep: 26 });
     }
@@ -231,17 +230,16 @@ function laYardAdd(W, g, stages) {
 // (js/lastudio.js castingPts, costumePts, backlotPts) and the drive go free past them
 const LA_YARD_IN = { gear: [-31, 5.5, 0.5], truck: [0.6, 4.4, 0] };
 function laYardInAdd(W, g) {
-      const put = ([x, z, ry]) => new THREE.Matrix4().makeRotationY(ry).scale(new THREE.Vector3(LA_U, LA_U, LA_U)).setPosition(x, 0.1, z);
       W.studio = W.studio || {}; W.studio.faces = W.studio.faces || [];
       const [x, z] = LA_YARD_IN.gear; (W.poolSpots = W.poolSpots || []).push({ x: x + 5, y: 0.1, z: z + 6, size: 9, k: 0.8 }, { x: x - 2, y: 0.1, z: z + 6, size: 9, k: 0.8 });
-      laYardPut(W, g, 'la-studio-yard-in', { 'lot-gear.glb': [put(LA_YARD_IN.gear)], 'lot-truck.glb': [put(LA_YARD_IN.truck)] }, { x: -15, z: 5, half: 26, deep: 10 });
+      laYardPut(W, g, 'la-studio-yard-in', { 'lot-gear.glb': [LA_YARD_IN.gear], 'lot-truck.glb': [LA_YARD_IN.truck] }, { x: -15, z: 5, half: 26, deep: 10 });
     }
-// at: file -> places; they come as one group the way the gate does; each model drawn once for all its places
+// at: file -> places [x, z, turned by]; they come as one group the way the gate does; each model drawn once for all its places
 function laYardPut(W, g, name, at, box) {
       W.studio.faces.push({ files: Object.keys(at), plain: [], ...box, turned: true, h: 12, make: () => {
         const all = new THREE.Group(); all.name = name; all.userData.laKeep = true;
         for (const f in at) { const b = laStudioGlbCache.get(f).scene.clone(true), m = new THREE.Matrix4(); laSetDress(b, laFaceMats(W), !laLowShadows()).forEach(laBounceLit); b.scale.setScalar(1); b.updateMatrixWorld(true);
-          b.traverse(o => { if (!o.isMesh) return; const im = new THREE.InstancedMesh(o.geometry, o.material, at[f].length); at[f].forEach((M, i) => im.setMatrixAt(i, m.multiplyMatrices(M, o.matrixWorld))); if (typeof perfInstanceBounds === 'function') perfInstanceBounds(im); im.castShadow = o.castShadow; im.receiveShadow = true; im.userData = { laKeep: true, realModel: true, castLocked: true }; im.name = name; all.add(im); }); }
+          b.traverse(o => { if (!o.isMesh) return; const im = new THREE.InstancedMesh(o.geometry, o.material, at[f].length); at[f].forEach(([x, z, ry], i) => im.setMatrixAt(i, m.makeRotationY(ry).scale(new THREE.Vector3(LA_U, LA_U, LA_U)).setPosition(x, 0.1, z).multiply(o.matrixWorld))); if (typeof perfInstanceBounds === 'function') perfInstanceBounds(im); im.castShadow = o.castShadow; im.receiveShadow = true; im.userData = { laKeep: true, realModel: true, castLocked: true }; im.name = name; all.add(im); }); }
         g.add(all); laOnLayers(all); return all; } });
     }
 

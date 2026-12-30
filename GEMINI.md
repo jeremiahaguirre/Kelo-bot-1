@@ -308,6 +308,7 @@ Audit (get_session usage, 2026-12-15): almost all cost is cache reads, the whole
 ## 5. Current status
 
 - 2026-12-28 UPDATE 4: Jeremiah approved the look of the rock drill and the quarry shift and of the new blast dust ("Yes" to both; not going live).
+- 2026-12-30 23:00 UTC BUG-752 cured: fix/smooth-play5 6df33fb6e READY, LA 6 to 21 % quicker than live at 24 of 24 places (processor time). Smooth play #7 STARTED (fix/smooth-play6: a whole LA day played with it, long frames, tables).
 - 2026-12-30 22:55 UTC Pacific Motors built after C-101 and A-102 (fix/la-motors e508b100d), sheet 1 held back for six corrections, LA dealership #2 STARTED. fix/daily-life3 25d32853 READY, to Join #18 after driving-last5. BUG-761: Follow hides him 28 s in the glass studio job (live 3 s), blocks update 4, with Join #18. Hands sheet 12 (fix/hands-mind11 c1e34d9f) ready to show.
 - 2026-12-30 22:20 UTC the penthouse's way up to the pad is built (fix/la-penthouse 30ab711d). LA helicopter #1 handed over (75b3d80a8), LA helicopter #2 STARTED: sheet 2 first.
 - 2026-12-30 22:15 UTC LA studio #8 handed over (fix/la-studio2 96d6f548c; next: LA studio #9). LA dealership #1 STARTED (fix/la-motors, BUG-723). Order of the next free slots: LA station #6, LA studio #9, LA surfaces #6.

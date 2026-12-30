@@ -1136,10 +1136,12 @@ function asrsTransitModel(site, builder) {
 // How he stands at the belt's end: bent to where his hands go, low for what lies on it, hardly at all for what stands on it as high as his chest. Bent to the
 // belt for all of them, his head was up to 15 cm in a sack of fertilizer, planks and a shovel
 const ASRS_TALL = 1.5;   // (units over his floor)
-function asrsBeltPose(at, obj) {
+const ASRS_EDGE = 0.08;   // (the building's own units: past the pad's middle, short of the belt's end)
+function asrsSlim(b, name) { return !b.isEmpty() && b.max.y - b.min.y > 1 && /shovel|spade|\brake\b|\bhoe\b|\baxe\b|pick ?axe|broom|fork|\blute\b|maul|sledge/i.test(name || ''); }
+function asrsBeltPose(at, obj, slim = false) {
       const b = obj && new THREE.Box3().setFromObject(obj), h = at.y - indoorTrip.pos.y, tall = b && !b.isEmpty() ? b.max.y - b.min.y : 0;
       // (out to where it lies: a ball came to his hand over the last 13 cm)
-      return () => { const out = Math.max(0.45, Math.min(0.95, Math.hypot(at.x - indoorTrip.pos.x, at.z - indoorTrip.pos.z))); if (h + tall > ASRS_TALL) reachPose(Math.min(1.45, h + Math.max(0.25, 0.45 * tall)), out - 0.15); else reachPose(h, out); };
+      return () => { const out = Math.max(0.45, Math.min(0.95, Math.hypot(at.x - indoorTrip.pos.x, at.z - indoorTrip.pos.z))); if (h + tall > ASRS_TALL) reachPose(Math.min(1.45, h + Math.max(0.25, 0.45 * tall)), slim ? out + 0.1 : out - 0.15); else reachPose(h, out); };
     }
 
 // Animate a value from a to b over ms using smoothstep easing
@@ -1193,6 +1195,8 @@ async function asrsTakeJob(site, job, cur) {
       const deckTop = 0.025;
       const shuttleZ = typeof STOREHOUSE_SHUTTLE_Z !== 'undefined' ? STOREHOUSE_SHUTTLE_Z : L.z - 0.34;
       const pickupW = siteToWorld(site, C.x, C.intakeZ, C.y + deckTop);
+      // (what stands tall and slim, a shovel, an axe, comes on to the belt's very edge: in its middle it was 15 cm beyond his arms and jumped the rest of the way)
+      let edgeOf = null; const edge = () => { if (edgeOf === null) { const b = itemObj && new THREE.Box3().setFromObject(itemObj); edgeOf = b && asrsSlim(b, itemLabel) ? ASRS_EDGE : 0; Object.assign(pickupW, siteToWorld(site, C.x, C.intakeZ + edgeOf, C.y + deckTop)); } return edgeOf; };
       const lift = order => (order.level || 0) > 0 || !order.slot;
       const ready = (order, obj, label) => {
         if (lift(order)) {
@@ -1241,7 +1245,7 @@ async function asrsTakeJob(site, job, cur) {
         setAsrsActiveOrder('take', label, order.bayCode || '', 'conveyor', siteToWorld(site, C.x, L.z, C.y + deckTop));
         tripMood(`${label} arriving on conveyor belt${order.bayCode ? ` (${order.bayCode})` : ''}`);
         await asrsAnimate(850, k => {
-          const z = L.z + (C.intakeZ - L.z) * k;
+          const z = L.z + (C.intakeZ + (obj === itemObj ? edge() : 0) - L.z) * k;
           if (obj) obj.position.set(C.x, C.y + deckTop, z);
           if (asrsActiveOrder) asrsActiveOrder.worldPos = siteToWorld(site, C.x, z, C.y + deckTop);
           if (typeof animateStorehouseBelt === 'function') animateStorehouseBelt(1, 0.025);
@@ -1269,7 +1273,7 @@ async function asrsTakeJob(site, job, cur) {
       setAsrsActiveOrder('take', itemLabel, bay, 'arrived', pickupW);
       tripMood(`${itemLabel} arrived at pickup!`, `${itemLabel} arrived on the conveyor!`);
       tripFace(pickupW);
-      indoorTrip.pose = asrsBeltPose(pickupW, itemObj);
+      indoorTrip.pose = asrsBeltPose(pickupW, itemObj, edge() > 0);
       const pickupReach = () => pickupW;
       if (typeof setKeloReach === 'function') setKeloReach(pickupReach);
       await tripPause(300);

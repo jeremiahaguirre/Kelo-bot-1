@@ -558,6 +558,8 @@ function fcamLately(L, room, dt) {
   if (L.t > FCAM_LATELY_S) { L.r = L.next; L.t = 0; L.next = Infinity; }
   return L.r;
 }
+// Indoors, where the walls between the rooms never fade: the farm's houses and all of LA (behind Pacific Motors' till one of them was the whole picture for 1.4 s)
+function fcamWallsStay(p) { return (typeof laTrip !== 'undefined' && laTrip.phase === 'la') || Boolean(fcamFarmRoom(p)); }
 // One step of the lens. V: the view's state; S: what it looks at; yaw, pitch, dist: where it belongs from
 // there; cast as in js/explore.js exploreArmStep. Leaves the lens in V.p
 function fcamLensStep(V, S, yaw, pitch, dist, dt, cast, floorAt) {
@@ -574,7 +576,7 @@ function fcamLensStep(V, S, yaw, pitch, dist, dt, cast, floorAt) {
   // (a whole house of LA never fades: he goes round its corner, and for a second the view was nothing but its wall. Along his
   // steps as soon as it will be between them in a moment, and at his own pace, BUG-312)
   let hid = false;
-  const cut = V.rideT > 0 || (V.inside && !fcamFarmRoom(S)) ? fcamBoxCast : fcamWallsCast;   // (on foot the walls and gate pillars in LA's joined meshes too, BUG-761)
+  const cut = V.rideT > 0 || (V.inside && !fcamWallsStay(S)) ? fcamBoxCast : fcamWallsCast;   // (on foot the walls and gate pillars in LA's joined meshes too, BUG-761)
   if ((fcamBoxes.length || (cut === fcamWallsCast && fcamWallMeshes().length)) && dt > 0 && V.still < 0.4) {
     const A = { x: S.x + (S.x - V.s.x) / dt * FCAM_CORNER_S, y: S.y, z: S.z + (S.z - V.s.z) / dt * FCAM_CORNER_S };
     hid = !fcamClear(cut, P, S) || (!fcamClear(cut, P, A) && fcamClear(cut, S, A));

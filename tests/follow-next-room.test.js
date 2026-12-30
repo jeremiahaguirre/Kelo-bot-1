@@ -21,7 +21,7 @@ test('the lens beside the door inside: to the step in line with the door first, 
 });
 test('into the next room it goes along his steps as soon as the wall between hides him', () => {
   const step = cut(F, 'function fcamLensStep(', '\n}'); assert.match(step, /V\.box && !V\.boxed && V\.lostT > 0\.05 && !\(V\.rideT > 0\) && V\.still < 0\.4\) hid = true/);
-  assert.match(step, /V\.rideT > 0 \|\| \(V\.inside && !fcamFarmRoom\(S\)\) \? fcamBoxCast : fcamWallsCast/);
+  assert.match(step, /V\.rideT > 0 \|\| \(V\.inside && !fcamWallsStay\(S\)\) \? fcamBoxCast : fcamWallsCast/);
 });
 test('the same number in every mesh of the traffic lights is the same signal, and its lamps go with it', () => {
   const steel = new THREE.MeshStandardMaterial(), group = new THREE.Group(), window = {}, crossings = [{ x: 0, z: 0 }, { x: 200, z: 50 }], W = { streets: { crossings }, group, ticks: [] };

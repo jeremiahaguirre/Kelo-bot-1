@@ -2525,7 +2525,7 @@ async function returnVehicleHome(v) {
         // (an articulated rig drives through its place: in straight from behind it, js/lowloader.js LL_RUN_IN,
         // and it is never turned on the spot into it)
         const A = type.articulated, ax = Math.cos(bay.rotY || 0), az = -Math.sin(bay.rotY || 0);
-        const nose = !A && typeof parkNoseIn === 'function' ? parkNoseIn(v, bay) : null;
+        const nose0 = !A && typeof parkNoseIn === 'function' ? parkNoseIn(v, bay) : null, nose = nose0 === null && typeof farmBayTurn === 'function' ? farmBayTurn(v, bay) : nose0;
         const opts = A ? { rotY: bay.rotY, via: { x: bay.x - ax * A.runIn, z: bay.z - az * A.runIn } } : nose === null ? undefined : { rotY: nose };
         // (the e-scooter: ridden to behind its dock and wheeled in from there by hand, js/escooter.js; it was left beside it, or stood behind the post)
         const dock = type.kind === 'scooter' && typeof scooterWheelIn === 'function' && Math.hypot(bay.x - SCOOTER_DOCK.x, bay.z - SCOOTER_DOCK.z) < 0.1;

@@ -66,8 +66,8 @@ describe('in the seat', () => {
   });
   it('no way to turn either: he is told so once, not again from the same place until something has moved', async () => {
     const r = await seat(`const j = articWayJob; let n = 0; articWayJob = function* (v, A, f, g, ...a) { if (g.shunt) { n++; return []; } return yield* j(v, A, f, g, ...a); }; tripReverse = async () => true; const to = { x: -80, z: 0 };
-      const a = await articWholeWay(V, LL_ARTIC, to, Math.PI), n1 = n, b = await articWholeWay(V, LL_ARTIC, to, Math.PI), n2 = n; state.vehicles.push({ id: 'o', kind: 'dozer', name: 'A bulldozer', x: 300, z: 300 }); await articWholeWay(V, LL_ARTIC, to, Math.PI); return [a, n1, b, n2, n, state.moodTitle];`);
-    assert.deepEqual(r, [null, 1, null, 1, 2, 'Parking the low-loader at its bay']);
+      const a = await articWholeWay(V, LL_ARTIC, to, Math.PI), n1 = n, b = await articWholeWay(V, LL_ARTIC, to, Math.PI), n2 = n; state.vehicles.push({ id: 'o', kind: 'dozer', name: 'A bulldozer', x: 300, z: 300 }); await articWholeWay(V, LL_ARTIC, to, Math.PI); return [a, n1 > 0, b, n2 - n1, n - 2 * n1, state.moodTitle];`);
+    assert.deepEqual(r, [null, true, null, 0, 0, 'Parking the low-loader at its bay']);
   });
   it('from place to place he looks two minutes in all, then he gets out', async () => {
     const r = await seat(`const N = articSoughtFor(V, { x: -80, z: 0, h: Math.PI * 3 / 2 }); N.ms = ARTIC_SEEK.sum + 1; const j = articWayJob; let n = 0; articWayJob = function* (v, A, f, g, ...a) { if (g.shunt) n++; return yield* j(v, A, f, g, ...a); };

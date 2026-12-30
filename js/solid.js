@@ -67,6 +67,8 @@ function solidCells(r, fn) {
     }
 // (solid.onPut(rec), solid.onOut(rec): told of every thing that came to stand somewhere, or is gone from there. js/vehiclesolid.js)
 function solidOut(r) { if (solid.onOut) solid.onOut(r); solidCells(r, k => { const s = solid.grid.get(k); if (s) { s.delete(r); if (!s.size) solid.grid.delete(k); } }); }
+// (taken away for good, told by who takes it: out of the way at once, not a round over everything later)
+function solidGone(o) { const K = solid.recs.get(o); if (K) { K.list.forEach(solidOut); solid.recs.delete(o); } }
 function solidPut(o, i, m, moved, hand = -1e9) {   // (one thing, or one copy of an instanced shape, where it stands now)
       const g = o.geometry;
       if (!g.boundingBox) g.computeBoundingBox();

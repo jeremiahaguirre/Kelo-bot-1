@@ -595,8 +595,15 @@ function farmTooWide(v, target) {
 // (js/farm.js farmDrive): by the yard's road and lanes, out to before the gate, and home from where he has shut it behind him. The valley's driver took the
 // small tractor through the gap between the two that are parked by the machine shed, and it never got out from between them, BUG-611. Where the farm's own
 // finds no way, the valley's goes on from where it is
+// How a tractor or the grain truck stands in its own bay on the farm, if that is where it is going; else null. (Brought home without, it was there within 3.5 u and
+// at any angle: after a practice the grain truck stood 66 degrees askew before its bay, again after he had gone to put it right, with its nose on the mill's
+// place, and the cows got no feed that day)
+function farmBayTurn(v, at) {
+      const b = v && at && (FARM_BARE.test(v.kind) || v.kind === 'graintruck') && state.farm && farmSite() ? farmBay(v.kind) : null;
+      return b && Math.hypot(b[0] - at.x, b[1] - at.z) < 0.5 ? b[2] || 0 : null;
+    }
 async function farmYardLeg(v, target, rotY = null) {   // (rotY: how it is to stand there, into its bay as after the farm's jobs)
-      if (typeof farmDrive !== 'function' || typeof FARM_BARE === 'undefined' || !(FARM_BARE.test(v.kind) || farmToolOn(v.id)) || !state.farm || !farmSite() || state.riding !== v.id) return;
+      if (typeof farmDrive !== 'function' || typeof FARM_BARE === 'undefined' || !(FARM_BARE.test(v.kind) || farmToolOn(v.id) || (rotY !== null && farmBayTurn(v, target) !== null)) || !state.farm || !farmSite() || state.riding !== v.id) return;
       const here = () => farmInSite(state.botPos.x, state.botPos.z), inside = farmInSite(target.x, target.z), began = Date.now();
       if (!here() && !inside || rotY !== null && !inside) return;
       if (!here()) {

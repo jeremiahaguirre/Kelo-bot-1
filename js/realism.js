@@ -380,12 +380,20 @@ function buildEnvScene() {
           uniform sampler2D dayMap; uniform sampler2D duskMap; uniform sampler2D nightMap;
           uniform vec3 weights; uniform vec3 gains; uniform float spin;
           varying vec3 vDir;
+          // The night photo was taken by a golf course: the street lamps on its horizon (up to 10880 over a sky of 0.02 to 0.4) stood in every
+          // smooth pane as a round yellow or white spot, with no lamp there. They are cut down to the sky's own glow and lose their
+          // colour; the last line gives the light they shed back to the whole sky, so a wall by night is as bright as before.
+          vec3 nightSky( vec3 c ) {
+            float k = min( 1.0, 0.5 / max( max( c.r, c.g ), max( c.b, 1e-6 ) ) ); c *= k;
+            c = mix( vec3( dot( c, vec3( 0.2126, 0.7152, 0.0722 ) ) ), c, k );
+            return c * vec3( 1.515, 1.413, 1.205 );
+          }
           void main() {
             vec3 d = normalize( vDir );
             vec2 uv = vec2( atan( d.z, d.x ) * RECIPROCAL_PI2 + 0.5 + spin, asin( clamp( d.y, -1.0, 1.0 ) ) * RECIPROCAL_PI + 0.5 );
             vec3 c = texture2D( dayMap, uv ).rgb * weights.x * gains.x
                    + texture2D( duskMap, uv ).rgb * weights.y * gains.y
-                   + texture2D( nightMap, uv ).rgb * weights.z * gains.z;
+                   + nightSky( texture2D( nightMap, uv ).rgb ) * weights.z * gains.z;
             gl_FragColor = linearToOutputTexel( vec4( min( c, vec3( 60.0 ) ), 1.0 ) );
           }`
       }));

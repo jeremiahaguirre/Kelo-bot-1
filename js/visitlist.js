@@ -115,6 +115,7 @@ const SV_ABOUT = {
   gearHall: ['Welding helmet in the garage', 'Hangs ready by the garage welder'],
   glovesG: ['Glove box by the car lifts', 'Thin gloves for oily work, and a bin'],
   glovesG2: ['Glove box by the garage doors', 'Thin gloves for oily work, and a bin'],
+  glovesWeldG: ['Welding gloves by the garage shelves', 'Leather gloves for the garage welder'],
   // Lifts and the forklift
   elevator: ['Freight elevator', 'Carries people, machines and vehicles to floors 1, 2 and 3'],
   nlift: ['20 t freight lift', 'Carries machines and pallets to all four floors'],

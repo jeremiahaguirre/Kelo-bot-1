@@ -252,9 +252,10 @@ function laDressCrew(W) {
 let laCrowdFrame = 0;
 // Somebody who stands (behind a counter, at a camera, on a bench) and is out of the picture, with room round him for his shadow, is moved six times
 // as seldom, and at once when the lens comes to him (the four of a film crew cost 0.4 ms a frame behind the camera, BUG-752)
-const laCrowdView = { cut: new THREE.Frustum(), m: new THREE.Matrix4(), ball: new THREE.Sphere(), wide: 4 };
+const laCrowdView = { cut: new THREE.Frustum(), m: new THREE.Matrix4(), ball: new THREE.Sphere(), wide: 4, frame: -1 };
 function laCrowdOff(p) {
       const V = laCrowdView; if (!p.fixed && !p.idleOnly || p.w > 0 && p.fixed) return false;   // (one who goes with the slate walks)
+      if (V.frame !== laCrowdFrame) { V.frame = laCrowdFrame; V.cut.setFromProjectionMatrix(V.m.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse)); }
       p.root.getWorldPosition(V.ball.center); V.ball.center.y += 1; V.ball.radius = V.wide;
       return !V.cut.intersectsSphere(V.ball);
     }
@@ -264,7 +265,7 @@ function laCrowdTick(W, dt) {
       if (!C || !C.ready) return;
       laCrowdFrame++;
       const kp = indoorTrip.pos, kx = kp ? kp.x - LA_ORIGIN.x : 1e9, kz = kp ? kp.z - LA_ORIGIN.z : 1e9;
-      const cam = camera, cx = cam.position.x - LA_ORIGIN.x, cz = cam.position.z - LA_ORIGIN.z;
+      const cam = camera.position, cx = cam.x - LA_ORIGIN.x, cz = cam.z - LA_ORIGIN.z;
       // lightweight 2m spatial hash grid so neighbor queries are O(1) instead of O(N^2)
       for (const b of laCrowdGrid.values()) b.length = 0;
       for (let i = 0; i < C.people.length; i++) {
@@ -276,7 +277,6 @@ function laCrowdTick(W, dt) {
         if (!bucket) { bucket = []; laCrowdGrid.set(key, bucket); }
         bucket.push(o);
       }
-      laCrowdView.cut.setFromProjectionMatrix(laCrowdView.m.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse));
       for (let i = 0; i < C.people.length; i++) {
         const p = C.people[i];
         if (!p.fixed && !p.idleOnly) {

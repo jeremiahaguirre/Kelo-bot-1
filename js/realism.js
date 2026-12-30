@@ -574,6 +574,27 @@ function applySkyForHour(hour, dayOfYear) {
       updateEnvironment();
     }
 
+// LA's shade by day. A wall or a porch out of the sun is lit by the blue sky and by what the sunlit paving, sand and house fronts throw back, a fifth
+// to a quarter of the sun's own light; here the shade had a tenth of it, and awnings, arcades and fronts that look north stood nearly black at noon
+// (BUG-732). Both go into the one light from all round that every shader reads already: the sky's share from above, the ground's from below, so
+// there is nothing more to draw. (sky: the picture of the sky the shade is lit by already is far too blue for it, this evens it out: measured with a grey card,
+// scripts/la-shade.cjs, 9/16/23 % of the full sun before, 20/25/30 now) None by night, less in rain, and none while he or the lens is in a room, which has its own lamps.
+const LA_SHADE = { give: 0.16, sky: [0.78, 0.74, 0.66], light: 0.2, on: false, base: new THREE.Color(), ground: new THREE.Color(), addSky: new THREE.Color(), addGround: new THREE.Color(), room: 0, was: -1 };
+function laShadeSet(s) {
+      const S = LA_SHADE; S.on = Boolean(typeof laTrip !== 'undefined' && laTrip && laTrip.inLA && s.day > 0.01); S.was = -1;
+      S.base.copy(hemiLight.color); S.ground.copy(hemiLight.groundColor);
+      if (!S.on) return;
+      const E = sunLight.intensity * Math.max(0, s.lightDir.y) * (1 - s.night) * (1 - 0.6 * s.overcast) / hemiLight.intensity;   // (what falls on level ground; the light's own strength is taken out again, rain dims that afterwards)
+      S.addGround.copy(sunLight.color).multiplyScalar(E * S.give); S.addSky.fromArray(S.sky).multiplyScalar(E * S.light);
+      laShadeMix();
+    }
+function laShadeMix(dt = 0) {   // (every frame: it goes and comes with the room he is in, slowly, as the eye gets used to a room: the street outside is seen through the door)
+      const S = LA_SHADE, to = shadowIndoors() ? 1 : 0; S.room += Math.max(-dt * 0.6, Math.min(dt * 0.6, to - S.room)); if (!S.on || S.was === S.room) return;
+      S.was = S.room; const k = 1 - S.room;
+      hemiLight.color.copy(S.base).add(_laShade.copy(S.addSky).multiplyScalar(k)); hemiLight.groundColor.copy(S.ground).add(_laShade.copy(S.addGround).multiplyScalar(k));
+    }
+const _laShade = new THREE.Color();
+
 // How dark it is outside (0 day, 1 night): used for lamps
 function skyDarkness() {
       return Math.max(SKY_STATE.night, 1 - SKY_STATE.day);
@@ -772,6 +793,7 @@ function updateRealism(t, dt) {
       sunLight.position.copy(shadowSnapC).addScaledVector(L, 150);
       // (in a room the walls keep all of it out, as ever: a paler shadow would let the evening in through them)
       shadowRoom += Math.max(-dt * 2, Math.min(dt * 2, (shadowIndoors() ? 1 : 0) - shadowRoom));
+      laShadeMix(dt);
       const soft = shadowSoftness(L.y, SKY_STATE.night, shadowRoom);
       if (sunLight.shadow.kindness === undefined || sunLight.shadow.radius !== sunLight.shadow.kindness) sunLight.shadow.sharp = sunLight.shadow.radius;   // (the graphics level's own number, js/look.js, set anew with every change of level)
       sunLight.shadow.intensity = soft.k; sunLight.shadow.radius = sunLight.shadow.kindness = sunLight.shadow.sharp * soft.wide;

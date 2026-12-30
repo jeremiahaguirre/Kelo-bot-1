@@ -235,6 +235,7 @@ function lookSyncFog(dt) {
         // (between the last of the dusk and a moon well up nothing lit the valley: at 21:30 he was a black shape on black grass)
         const dark = !(typeof laTrip !== 'undefined' && laTrip && laTrip.inLA) && s.sinElev < -0.03 ? Math.min(1, (-0.03 - s.sinElev) / 0.05) * (1 - Math.min(1, Math.max(0, (MOON_DIR.y - 0.08) / 0.4)) * s.night) : 0;
         if (dark > 0) { hemiLight.intensity += LOOK.dark.hemi * dark; renderer.toneMappingExposure += LOOK.dark.exposure * dark; }
+        if (typeof laShadeSet === 'function') laShadeSet(s);
       };
       const origApply = applyGraphicsLevel;
       applyGraphicsLevel = function () {
@@ -1178,7 +1179,7 @@ function lookFrame(now) {
       const s = SKY_STATE, q = graphics();
       LOOK_GROUND_U.keloTime.value = lookTime;
       lookUpdateWindows(now);
-      if (hemiLight) LOOK_KELO_U.lookRimCol.value.copy(hemiLight.color).multiplyScalar(LOOK.kelo.rim * (0.25 + 0.75 * s.day) * (q.grade ? 1 : 0.6));
+      if (hemiLight) LOOK_KELO_U.lookRimCol.value.copy(typeof LA_SHADE !== 'undefined' && LA_SHADE.on ? LA_SHADE.base : hemiLight.color).multiplyScalar(LOOK.kelo.rim * (0.25 + 0.75 * s.day) * (q.grade ? 1 : 0.6));
       LOOK_GROUND_U.keloSunW.value.copy(s.sunDir);
       LOOK_GROUND_U.keloHShadow.value = LOOK_GROUND_U.keloHMap.value && q.groundBlend > 0 ? 1 : 0;
       // Clouds painted into the sky dome (three's Sky, lit by its own sun): Medium and High

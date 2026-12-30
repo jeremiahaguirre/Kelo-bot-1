@@ -1282,7 +1282,7 @@ function laBeachTables(W, list) {
 // renderer's. lamps: up to three { g, a, b }, each a tube from a to b in the frame of g, where the lamp is drawn. (Counters and cooks stood black before a wall
 // that shone by itself)
 const LA_HATCH = { on: 2.2, truck: 0.9, near: 1.5, far: 5.5, color: [1.0, 0.80, 0.55] };
-function laHatchLight(W, mat, lamps, on = LA_HATCH.on) {
+function laHatchLight(W, mat, lamps, on = LA_HATCH.on, day = 0) {   // (day: how much of it by day, in a deep room behind a hatch)
       const n = lamps.length, V = () => Array.from({ length: n }, () => new THREE.Vector3()), U = { laHatchA: { value: V() }, laHatchB: { value: V() }, laHatchO: { value: new THREE.Vector3() }, laHatchOn: { value: 0 } }; let placed = false;
       const place = () => { lamps.forEach((l, i) => { l.g.updateWorldMatrix(true, false); U.laHatchA.value[i].fromArray(l.a).applyMatrix4(l.g.matrixWorld); U.laHatchB.value[i].fromArray(l.b).applyMatrix4(l.g.matrixWorld); }); const o = U.laHatchO.value.copy(U.laHatchA.value[0]); [...U.laHatchA.value, ...U.laHatchB.value].forEach(v => v.sub(o)); placed = true; };
       const was = mat.onBeforeCompile, key = mat.customProgramCacheKey ? mat.customProgramCacheKey.bind(mat) : () => '', of = key();
@@ -1295,7 +1295,7 @@ function laHatchLight(W, mat, lamps, on = LA_HATCH.on) {
 		reflectedLight.directDiffuse += laHatchOn * hL * vec3( ${LA_HATCH.color.map(c => c.toFixed(2)).join(', ')} ) * BRDF_Lambert( diffuseColor.rgb ); }`);
       };
       mat.customProgramCacheKey = () => `laHatch${n}|${of}`;
-      (W.nightMats = W.nightMats || []).push({ mat: { set night(v) { if (v > 0 && !placed) place(); U.laHatchOn.value = v; } }, on: on * Math.PI, day: 0, prop: 'night' });
+      (W.nightMats = W.nightMats || []).push({ mat: { set night(v) { if (v > 0 && !placed) place(); U.laHatchOn.value = v; } }, on: on * Math.PI, day: day * Math.PI, prop: 'night' });
       return mat;
     }
 

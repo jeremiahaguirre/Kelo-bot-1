@@ -751,8 +751,8 @@ function laKuberPlan(W, here, door) {
       }));
       return best;
     }
-// Would he take one by himself: a real way to go, and no long round for it (he stood 40 s for a car to be driven 45 m)
-const LA_KUBER_WISH = { from: 260, round: 1.5, often: 0.6 };
+// Would he take one by himself: a real way to go (200 m and more), and no long round for it (he stood 40 s for a car to be driven 45 m)
+const LA_KUBER_WISH = { from: 320, round: 1.5, often: 0.6 };
 function laKuberWorth(W, here, door, dist) {
       if (dist < LA_KUBER_WISH.from || Math.random() >= LA_KUBER_WISH.often) return false;
       const Q = laKuberPlan(W, here, door); if (!Q) return false;

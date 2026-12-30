@@ -1117,10 +1117,10 @@ function laCafeBar(W, g, L, F, h, wood) {
       for (let i = 0; i < 6; i++) laCyl(g, laM(0.036), laM(0.028), laM(0.06), cup, bx - laM(0.08) + laM(0.12) * (i % 2), my + laM(0.48), mz + laM(-0.24 + 0.2 * (i >> 1) + 0.04), 10);
       for (let i = 0; i < 5; i++) laCyl(g, laM(0.036), laM(0.028), laM(0.1), cup, bx, my + laM(0.05), z - laM(0.35 + i * 0.13), 10);
       const board = new THREE.Mesh(new THREE.PlaneGeometry(laM(1.5), laM(0.42)), new THREE.MeshStandardMaterial({ map: laSignTexture('ESPRESSO   FLAT WHITE   TEA', { bg: '#1f2421', fg: '#f6ead2', font: 'bold 44px Georgia, serif' }), roughness: 0.9 })); board.position.set(F + deep - 0.03, fl + laM(1.92), z); board.rotation.y = -Math.PI / 2; g.add(board);
-      laBox(g, 0.1, 0.09, half * 1.5, lampMat, F + 0.42, top - 0.07, z, { shadow: false }); (W.nightMats = W.nightMats || []).push({ mat: lampMat, on: 2.6, day: 0.3 });
+      laBox(g, 0.1, 0.09, half * 1.5, lampMat, F + 0.42, top - 0.07, z, { shadow: false }); (W.nightMats = W.nightMats || []).push({ mat: lampMat, on: 2.6, day: 1.8 });
       const lamp = { g, a: [F + 0.42, top - 0.1, z - half * 0.75], b: [F + 0.42, top - 0.1, z + half * 0.75] };
-      if (typeof laHatchLight === 'function') [wall, dark].forEach(m => laHatchLight(W, m, [lamp], LA_HATCH.truck));
-      (W.servers = W.servers || []).push({ x: F + 1.25, y: fl, z: z - laM(0.3), yaw: -Math.PI / 2, k: 8, lamp, lampOn: LA_HATCH.truck });
+      if (typeof laHatchLight === 'function') [wall, dark].forEach(m => laHatchLight(W, m, [lamp], LA_HATCH.truck, 0.6));
+      (W.servers = W.servers || []).push({ x: F + 1.25, y: fl, z: z - laM(0.3), yaw: -Math.PI / 2, k: 8, lamp, lampOn: LA_HATCH.truck, lampDay: 0.6 });
       return { deep, half, ledge: ledge + 0.09 };
     }
 // The cafe: warm glass corners, a patio with umbrellas and tables (he has a coffee there)

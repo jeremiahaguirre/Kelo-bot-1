@@ -494,7 +494,7 @@ async function maintCarryToShop(v, names) {
           await waitForArrival(120000);
         }
       } finally {
-        if (box && typeof setCarriedObject === 'function') setCarriedObject(null, 0, { placed: true });
+        if (box && typeof setCarriedObject === 'function') setCarriedObject(null);   // (it lies there till he is well away: with placed: true, no function, it lay there for good)
       }
       // (only once he is really there: a walk that gave up keeps them in his care, to be carried again)
       const there = !to || Math.hypot(state.botPos.x - to.x, state.botPos.z - to.z) < 4;
@@ -989,7 +989,7 @@ async function maintTowIn(v, service) {
       if (!(await walkThere(eye, `the ${plain(v)}'s tow eye`))) return notHooked('eye');
       state.speechBubble = `Other end on the ${plain(v)}'s tow eye. Safety chain crossed under. Brakes off, it's in neutral.`;
       await new Promise(r => setTimeout(r, 1800));
-      if (typeof setCarriedObject === 'function') setCarriedObject(null, 0, { placed: true });
+      if (typeof setCarriedObject === 'function') { setCarriedObject(null, 0, { real: true }); if (typeof keloHandoffSettled === 'function') await keloHandoffSettled(); }   // (the one hooked on is drawn from here: the one out of his hands lay on the ground for good)
       const chain = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.04, 1, 6), new THREE.MeshStandardMaterial({ color: 0x4b5563, roughness: 0.5, metalness: 0.8 }));
       chain.name = 'tow chain'; scene.add(chain);
       maintTow = { tow, v, trail: [], chain, following: true, hitchOff };

@@ -1544,12 +1544,20 @@ async function sitOnMadeSeat(name, originLabel = 'Sitting Down') {
         seatMesh.rotation.y = face;
         scene.add(seatMesh);
         const box = new THREE.Box3().setFromObject(seatMesh);
-        // (out of his hands and down on the ground, then back to it and down on it: he was put on it, up to 0.6 u off,
-        // sitting, in one frame)
-        const held = typeof carriedObject !== 'undefined' && carriedObject && carriedObject.getWorldPosition ? carriedObject.getWorldPosition(new THREE.Vector3()) : null;
-        if (typeof setCarriedObject === 'function') setCarriedObject(null, 0, { placed: true });
-        const ease = k => k * k * (3 - 2 * k), stood = { x: state.botPos.x, z: state.botPos.z, r: state.botRotY };
-        if (held) await keloTween(700, k => seatMesh.position.set(held.x + (spot.x - held.x) * ease(k), held.y + (gy - held.y) * ease(k), held.z + (spot.z - held.z) * ease(k)));
+        // (the one he carries, set down at its place and turned to the fire, then back to it and down on it: a second one was drawn over it, and the one
+        // out of his hands stood there for good, his feet in it)
+        seatMesh.visible = false;
+        let from = null; const show = o => { if (from) { if (o) keloHandoffDispose(o); return; } from = o ? { p: o.getWorldPosition(new THREE.Vector3()), y: new THREE.Euler().setFromQuaternion(o.getWorldQuaternion(new THREE.Quaternion()), 'YXZ').y } : { p: { x: spot.x, y: gy, z: spot.z }, y: face };
+          if (o) keloHandoffDispose(o); seatMesh.position.set(from.p.x, from.p.y, from.p.z); seatMesh.rotation.y = from.y; seatMesh.visible = true; };
+        const ease = k => k * k * (3 - 2 * k);
+        if (typeof carriedObject !== 'undefined' && carriedObject) {
+          state.botRotY = Math.atan2(spot.x - state.botPos.x, spot.z - state.botPos.z); await new Promise(r => setTimeout(r, 500));
+          setCarriedObject(null, 0, { to: new THREE.Vector3(spot.x, gy, spot.z), placed: show }); await keloHandoffSettled();
+        }
+        show(null);
+        const spin = Math.atan2(Math.sin(face - from.y), Math.cos(face - from.y));
+        if (Math.hypot(from.p.x - spot.x, from.p.y - gy, from.p.z - spot.z) > 0.02 || Math.abs(spin) > 0.02) await keloTween(700, k => { seatMesh.position.set(from.p.x + (spot.x - from.p.x) * ease(k), from.p.y + (gy - from.p.y) * ease(k), from.p.z + (spot.z - from.p.z) * ease(k)); seatMesh.rotation.y = from.y + spin * ease(k); });
+        const stood = { x: state.botPos.x, z: state.botPos.z, r: state.botRotY };
         const turn = Math.atan2(Math.sin(face - stood.r), Math.cos(face - stood.r));
         makerSeat = { y: /chair/i.test(name) ? gy + (box.max.y - gy) * 0.6 : box.max.y, mesh: seatMesh, k: 0 };
         // (k: 0 beside it, standing; 1 on it. Round and back to it first, then down; up the same way)
@@ -1578,8 +1586,8 @@ async function sitOnMadeSeat(name, originLabel = 'Sitting Down') {
       } finally {
         makerSeat = null;
         if (seatMesh) {
-          if (seatMesh.parent) seatMesh.parent.remove(seatMesh);
-          if (typeof setCarriedObject === 'function') setCarriedObject(lifeSize(buildItemModel3D(name, { label: false }), 1.2));
+          // (up again, the same one, from where it stands)
+          if (seatMesh.parent && seatMesh.visible) setCarriedObject(seatMesh, 0, { lies: true }); else if (seatMesh.parent) seatMesh.parent.remove(seatMesh);
           if (!state.unstoredItems.includes(name)) state.unstoredItems.push(name);
           if (typeof putAwayItems === 'function') doWhenFree(putAwayItems, { key: 'putaway' });
         }

@@ -356,9 +356,9 @@ function laPickActivity(W) {
         if (forced) return forced;
       }
       const hasLa = id => !id || typeof keloHasDiscovered !== 'function' || keloHasDiscovered('la', id);
-      const short = laShortOfMoney();   // (work first)
-      const list = LA_ACTIVITIES.map(a => ({ a, w: Math.max(0, (a.weight ? a.weight(W) : 1)) * laFresh(a) * laWants(a) * (short && /^(studio:act|city:officeTower)$/.test(a.key) ? 6 : 1) * (laLifeNow.did.slice(0, 3).includes(a.key) ? 0.1 : 1) }))
-        .filter(x => x.w > 0 && !laActShut(x.a) && (!x.a.place || (W.places && W.places[x.a.place] && (hasLa(x.a.place) || (x.a.seek && x.a.seek())))));
+      const short = laShortOfMoney(), work = a => /^(studio:act|city:officeTower)$/.test(a.key);   // (work first, and he goes and looks for it where he has not been yet)
+      const list = LA_ACTIVITIES.map(a => ({ a, w: Math.max(0, (a.weight ? a.weight(W) : 1)) * laFresh(a) * laWants(a) * (short && work(a) ? 6 : 1) * (laLifeNow.did.slice(0, 3).includes(a.key) ? 0.1 : 1) }))
+        .filter(x => x.w > 0 && !laActShut(x.a) && (!x.a.place || (W.places && W.places[x.a.place] && (hasLa(x.a.place) || (short && work(x.a)) || (x.a.seek && x.a.seek())))));
       const goes = list.filter(x => !laCameToNothing(x.a)); if (goes.length) list.splice(0, list.length, ...goes);
       // (never the same thing twice running while there is anything else, nor another thing at the same place)
       const last = LA_ACTIVITIES.find(a => a.key === laLifeNow.did[0]), other = last ? list.filter(x => x.a !== last && (!last.place || x.a.place !== last.place)) : list;
@@ -1151,7 +1151,7 @@ laOnReady(() => setTimeout(() => {
           // lake five hours of a day)
           const broke = laShortOfMoney(), easy = typeof takingEasy !== 'undefined' && takingEasy.on;
           if (Math.random() > (easy ? 0.5 : 0.08)) return;
-          laLifeNow.longDay = easy;
+          laLifeNow.longDay = easy || broke;   // (with $0 he was home again after three quarters of an hour of small things, as poor as he went, and sat about till one)
           laTripStart(broke ? 'Off to LA to earn something' : 'Felt like a day in LA');
         } catch (e) {}
       };

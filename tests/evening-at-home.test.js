@@ -5,7 +5,8 @@ const { test } = require('node:test');
 const assert = require('node:assert/strict');
 const { loadBundle } = require('./bundle-sandbox');
 const { run } = loadBundle();
-const { createGameContext, runInCtx } = require('./harness');
+const { createGameContext, loadScript, runInCtx } = require('./harness');
+const la = () => { const c = createGameContext([]); runInCtx(c, 'function laOnReady() {} var indoorTrip = {}, LA_BUILDERS = [];'); for (const f of ['latrain', 'latrip', 'lalife']) loadScript(c, `js/${f}.js`); return c; };
 const js = async s => JSON.parse(await run(`(async () => JSON.stringify(await (async () => { ${s} })()))()`));
 
 test('a toy bucket and spade is no shovel, whatever job asks for one; a real shovel is', async () => {
@@ -33,7 +34,7 @@ test('of an evening he reads his book once, then sits on his sofa for one long r
   assert.deepEqual(r, [[false, 600000, true, false, 1200000, 600000], 1]);
 });
 test('holes and heaps higher than a step are circles on his way on foot; not the one he stands in, not while he rides, and nothing else hears of them', async () => {
-  const r = await js(`state.riding = null; state.digSites = [{ id: 'a', x: 80, z: -35, depth: 1.6, dirt: 2.56, pile: { dx: 4.2, dz: 0.8 } }, { id: 'b', x: 60, z: -35, depth: 0.2, dirt: 0.1, pile: { dx: 4.2, dz: 0.8 } }];
+  const r = await js(`state.riding = null; state.digSites = [{ id: 'a', x: 80, z: -35, depth: 1.6, dirt: 2.56, pile: { dx: 4.2, dz: 0.8 } }, { id: 'b', x: 60, z: -35, depth: 0.2, dirt: 0.01, pile: { dx: 4.2, dz: 0.8 } }];
     const n = worldObstacles.length, all = digWayRounds().length, same = digWayRounds()[0] === digWayRounds()[0], far = digsOnFoot({ x: 70, z: -35 }).length, inIt = digsOnFoot({ x: 79.1, z: -35 }).length;
     let seen = 0; roundDigs(digsOnFoot({ x: 70, z: -35 }), () => { seen = worldObstacles.length - n; });
     const goal = { x: 95, z: -35 }, cross = [digsCross(70, -35, 95, -35, goal), digsCross(70, -45, 95, -45, goal), digsCross(70, -35, 79.1, -35, { x: 79.1, z: -35 })];
@@ -52,8 +53,15 @@ test('seated he sits it out till three ideas have come together, or his time is 
   assert.deepEqual(r, [true, true, true, false, false, false]);
 });
 test('his penthouse in LA rests like any other pastime, but not when he is worn out or it is time for bed', () => {
-  const c = createGameContext(['js/lalife.js']);
+  const c = la();
   const r = JSON.parse(runInCtx(c, `(() => { const S = { last: {} }; laState = () => S; laShortOfMoney = () => false; state = { health: 90, fullness: 60, hydration: 60 }; let w = 2.4; laPenthouseWeight = () => w; const a = { key: 'downtown:penthouse' }, now = Date.now();
     const at = h => { S.last[a.key] = now - h * 1800000; return laFresh(a, now); }, never = laFresh(a, now), out = [never, at(1), at(5), at(15)]; w = 20; out.push(at(1)); return JSON.stringify(out); })()`));
   assert.deepEqual(r, [1, 0.02, 0.2, 1, 1]);
+});
+test('short of money in LA he looks for work, also where he has not been yet; with money only where he has', () => {
+  const c = la();
+  const r = JSON.parse(runInCtx(c, `(() => { const S = { last: {} }; laState = () => S; let short = true; laShortOfMoney = () => short; state = { health: 90, fullness: 60, hydration: 60 }; keloHasDiscovered = () => false;
+    LA_ACTIVITIES.length = 0; laAddActivity('city:officeTower', 'officeTower', 1, () => {}); laAddActivity('stroll', null, 1, () => {}); const W = { places: { officeTower: {} } };
+    const seen = () => { const o = {}; for (let i = 0; i < 200; i++) o[laPickActivity(W).key] = 1; return Object.keys(o).sort(); }; const a = seen(); short = false; return JSON.stringify([a, seen()]); })()`));
+  assert.deepEqual(r, [['city:officeTower', 'stroll'], ['stroll']]);
 });

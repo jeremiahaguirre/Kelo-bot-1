@@ -24,8 +24,14 @@ function laNoteDid(key) {
       if (laLifeNow.did.length > 12) laLifeNow.did.length = 12;
       laLastOf()[key] = Date.now();
     }
+// Thirsty or hungry he goes for a drink or a bite before anything else: his water fell from 29 to 5 of an evening while he ate four times
+function laWants(a) { const need = LA_FILLS[a.key]; return need && state[need] < 40 ? (state[need] < 25 ? 30 : 10) : 1; }
+// Worn out, or late in the evening, he takes the train home; with the penthouse his he sleeps there (js/ladowntown.js laPenthouseWeight)
+function laNightNow() { const h = typeof worldNow === 'function' ? worldNow().hour : 12; return h >= 21.5 || h < 5; }
+function laTimeForHome() { return !(typeof laPenthouseOwned === 'function' && laPenthouseOwned()) && (state.health < 30 || laNightNow()); }
 function laFresh(a, now = Date.now()) {
       if (LA_NO_REST.test(a.key)) return 1;
+      if (laWants(a) > 1) return 1;
       const since = now - (Number(laLastOf()[a.key]) || -Infinity), rest = since < 0 || since >= LA_SAME_DAY_MS ? 1 : since < LA_REST_MS ? 0.02 : 0.2;
       return LA_FILLS[a.key] && state[LA_FILLS[a.key]] > 75 ? Math.min(rest, 0.02) : rest;
     }
@@ -243,9 +249,9 @@ async function laLife(resume = false) {
           // somewhere he was asked to go (a Kuber, the Places list): first, before anything else
           if (laLifeNow.errand) { await laErrandRunOne(); await laWait(1500); continue; }
           // a full day out: after a handful of things he takes the train home by himself
-          if (done >= goHomeAfter && laLifeNow.autoHome !== false) {
+          if ((done >= goHomeAfter || laTimeForHome()) && laLifeNow.autoHome !== false) {
             laLifeNow.running = false;
-            state.speechBubble = 'What a day. Time to catch the train home.';
+            state.speechBubble = done >= goHomeAfter ? 'What a day. Time to catch the train home.' : state.health < 30 ? 'I can hardly keep my eyes open. Home, to bed.' : 'It got late. Time to catch the train home.';
             setTimeout(() => { if (typeof laTripReturn === 'function') laTripReturn(); }, 0);
             return;
           }
@@ -334,7 +340,7 @@ function laPickActivity(W) {
       }
       const hasLa = id => !id || typeof keloHasDiscovered !== 'function' || keloHasDiscovered('la', id);
       const short = laShortOfMoney();   // (work first)
-      const list = LA_ACTIVITIES.map(a => ({ a, w: Math.max(0, (a.weight ? a.weight(W) : 1)) * laFresh(a) * (short && /^(studio:act|city:officeTower)$/.test(a.key) ? 6 : 1) * (laLifeNow.did.slice(0, 3).includes(a.key) ? 0.1 : 1) }))
+      const list = LA_ACTIVITIES.map(a => ({ a, w: Math.max(0, (a.weight ? a.weight(W) : 1)) * laFresh(a) * laWants(a) * (short && /^(studio:act|city:officeTower)$/.test(a.key) ? 6 : 1) * (laLifeNow.did.slice(0, 3).includes(a.key) ? 0.1 : 1) }))
         .filter(x => x.w > 0 && !laActShut(x.a) && (!x.a.place || (W.places && W.places[x.a.place] && (hasLa(x.a.place) || (x.a.seek && x.a.seek())))));
       // (never the same thing twice running while there is anything else, nor another thing at the same place)
       const last = LA_ACTIVITIES.find(a => a.key === laLifeNow.did[0]), other = last ? list.filter(x => x.a !== last && (!last.place || x.a.place !== last.place)) : list;

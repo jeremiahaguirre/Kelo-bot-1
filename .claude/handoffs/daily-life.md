@@ -7,6 +7,15 @@ CORRECTION: every "0 things held that no step names" below, and in the two short
 - One plan (tested, NOT seen in play): state.workshop.plan, js/machines.js wsPlanOpen; js/paintstudio.js paintFromHobby. Printing and shop maker had one plan already (read).
 - LA (tested, NOT played): js/lalife.js laFresh, state.la.last: three hours rest, seldom the same day, no food over 75; no sleep in the penthouse before noon unless tired; tackle shop lines, cruiser words. From section B of fix/la-days finds.md; LA days #1 cures the rest there.
 - Two short plays, answered (cs7-sum.txt 7:00 to 9:56, csf-sum.txt 7:00 to 9:46): mail 5 of 5 ok, 16 answers, 0 not taken, no pastime twice within 3 h, stale cards 3 s and 0 s, 0 page errors. The welding card reads "Planning to weld a geodesic arch (needs to read up on it)".
+## Whole days, letters UNANSWERED (one day of each: chance is in every number)
+| seed 7, 7:00 to 23:40 | B (c178459) u7 | live vu7 | w7 (first cure) |
+|---|---|---|---|
+| NetNode / same pastime within 3 h | 10 / 10 | 90 / 92 | 8 / 28 |
+| standing free / on foot, min | 297 / 57 | 65 / 125 | 239 / 79 |
+| cards over things over | 4, 11 s | 294, 3034 s | 9, 30 s |
+| slept / money at the end | 1 / $0 | 0 / $0 | 1 / $127.50 |
+FAULT of B: five hours sitting by the lake with nothing asked for coming. Cured after it (js/readydeeds.js easyRead, readyAllRest; js/lalife.js laShortOfMoney, longDay): three machines read up on a sitting, LA to earn under $30 (played: 8:40 to 9:40, $127.50), a full day there when nothing waits at home, no old pastime from longest ago as a whim. The last three NOT yet measured (x7 runs).
+Farm day 110 (uf, build B): standing free 15 min, riding 234, all three fields ploughed, disced and seeded, NetNode 5, stale cards 0, 0 page errors. 14 things "vanished" (repaired held-page.js: firewood, shovel, telescope, "could not set it down"): for Hands #6, whose session is gone. Open: 21:26 "Staying the night on the farm" broken off after 2 s by a tidy-up's throwing away, then to bed at home at 21:33 (cause guessed, not found).
 Next: whole days unanswered ours (running), live the same, table; the week; an LA day; READY C. Setup: live's build from origin/main, trial-update4c/round.sh for the gates; OUT=<scratch> bash daily-life/day.sh <site> <name> <seed> 30000 (seed 23: DAY=110 FARM=farm-year-110.json).
 
 **READY A = 5aaa30f** (cf926ed + trial/update4c adfa68c81), reported to the coordinator 2026-12-29: two mornings played (7:00 to 10:06, seeds 7 and 23), affected tests 682 files passed, bundle-load and guard-names 6/6, both builds, smoke 0 errors. Not run for A: live's old saves, frame times, a whole day.

@@ -137,9 +137,11 @@ function fcamRigLift(yaw, dist, dt) {
   // (now, and where it will be in a moment: backing up to a wall the lens is over it by the time it would be drawn in)
   const S = fcamView.s, v = exploreCam.goalSpeed, w = { x: 0, y: S.y, z: 0 }, ahead = v ? FCAM_RIG_AHEAD_S : 0; w.x = S.x + (v ? v.x : 0) * ahead; w.z = S.z + (v ? v.z : 0) * ahead;
   const moves = v && Math.hypot(v.x, v.z) > 0.3;
-  const free = l => { const p = R.pitch + l, c = Math.cos(p), d = { x: Math.sin(yaw) * c, y: Math.sin(p), z: Math.cos(yaw) * c }; return fcamCast(S, d, 0.1, dist + 1) > dist + 0.6 && (!moves || fcamCast(w, d, 0.1, dist + 1) > dist + 0.6); };
-  const want = R.liftTo || 0; R.lowT = 0.15 + (R.lowT || 0); if (!free(0)) R.lowT = 0;
-  if (!R.lowT && !(want && free(want))) { R.shutT = (R.shutT || 0) + 0.15; if (R.shutT >= 0.3) R.liftTo = FCAM_RIG_LIFTS.find(free) || want; } else R.shutT = 0;
+  const room = l => { const p = R.pitch + l, c = Math.cos(p), d = { x: Math.sin(yaw) * c, y: Math.sin(p), z: Math.cos(yaw) * c }, r = fcamCast(S, d, 0.1, dist + 1); return moves && r > dist + 0.6 ? Math.min(r, fcamCast(w, d, 0.1, dist + 1)) : r; };
+  const free = l => room(l) > dist + 0.6, want = R.liftTo || 0; R.lowT = 0.15 + (R.lowT || 0); if (!free(0)) R.lowT = 0;
+  if (!R.lowT && !(want && free(want))) { R.shutT = (R.shutT || 0) + 0.15; if (R.shutT >= 0.3) {
+    // (none free all the way: the one with clearly the most room)
+    let up = FCAM_RIG_LIFTS.find(free); if (!up) { let most = room(want) + 0.15 * dist; up = want; for (const l of FCAM_RIG_LIFTS) { const r = Math.min(room(l), dist); if (r > most) { most = r + 0.05 * dist; up = l; } } } R.liftTo = up; } } else R.shutT = 0;
   if (want && R.lowT > FCAM_RIG_DOWN_S) R.liftTo = 0;
 }
 // (js/followcam.js: it is on its way up over what is behind it; till then it is not drawn in)

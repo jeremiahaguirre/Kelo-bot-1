@@ -245,18 +245,21 @@ async function laLife(resume = false) {
       if (!resume) laLifeNow.at = laTrip.overBridge ? 'stationBridge' : 'station';
       laTrip.overBridge = false;
       if (!resume && typeof laWorld !== 'undefined' && laWorld && typeof keloDiscover === 'function' && !(typeof keloHasDiscovered === 'function' && keloHasDiscovered('la', 'station'))) keloDiscover('la', 'station', 'LA Station', false);   // (he came out of it: half an hour later he "found" it)
-      // (nothing waited for him at home: he makes a full day of it. Seven things and home in an hour, then he sat by the lake till evening)
-      const goHomeAfter = laLifeNow.longDay ? 14 + Math.floor(Math.random() * 6) : 6 + Math.floor(Math.random() * 4);
+      // (nothing waited for him at home: he makes a full day of it, home at six in the evening or later. Seven things and home in an hour, and with
+      // fourteen in two and a half, he sat by the lake till night. What comes in the post meanwhile, or nothing new left to do here, ends it earlier)
+      const goHomeAfter = 6 + Math.floor(Math.random() * 4), homeAt = laLifeNow.longDay ? 18 + Math.random() * 3 : 0;
       laLifeNow.longDay = false;
       let done = 0;
+      const dayOver = () => done >= goHomeAfter && !(homeAt && worldNow().hour < homeAt && worldNow().hour > 5 && !(typeof agendaMailWaiting === 'function' && agendaMailWaiting())
+        && LA_ACTIVITIES.some(a => laFresh(a) >= 0.2 && !LA_NO_REST.test(a.key) && !laActShut(a) && (a.weight ? a.weight(laWorld) : 1) > 0));
       try {
         while (!laLifeNow.stop && laTrip.phase === 'la' && laWorld) {
           // somewhere he was asked to go (a Kuber, the Places list): first, before anything else
           if (laLifeNow.errand) { await laErrandRunOne(); await laWait(1500); continue; }
           // a full day out: after a handful of things he takes the train home by himself
-          if ((done >= goHomeAfter || laTimeForHome()) && laLifeNow.autoHome !== false) {
+          if ((dayOver() || laTimeForHome()) && laLifeNow.autoHome !== false) {
             laLifeNow.running = false;
-            state.speechBubble = done >= goHomeAfter ? 'What a day. Time to catch the train home.' : state.health < 30 ? 'I can hardly keep my eyes open. Home, to bed.' : 'It got late. Time to catch the train home.';
+            state.speechBubble = dayOver() ? 'What a day. Time to catch the train home.' : state.health < 30 ? 'I can hardly keep my eyes open. Home, to bed.' : 'It got late. Time to catch the train home.';
             setTimeout(() => { if (typeof laTripReturn === 'function') laTripReturn(); }, 0);
             return;
           }

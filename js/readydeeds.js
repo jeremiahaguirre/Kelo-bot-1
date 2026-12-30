@@ -7,6 +7,11 @@
 //
 // act: a clip of js/kelo-clips.js by name; 'look': he stands and looks round
 // face: what he turns to. when(now): only then (season, night, ice). about: what it is about, in words for his ideas
+// The four beds from the outside of each row, and what lies before him there (js/needs.js gardenBedOf stands the same way)
+const gardenStands = () => [0, 1, 3, 2].map(i => ({ x: MAP_LAYOUT.garden.x + (i % 2) * 2.4, z: MAP_LAYOUT.garden.z + (i < 2 ? -1.2 : 3) }));
+const gardenFace = s => ({ x: s.x, z: s.z + (s.z < MAP_LAYOUT.garden.z ? 1.2 : -1.2) });
+// Along the lake from the lakeshore eastward, dry: two units up from the water's edge
+const shoreStands = () => [6, 24, 42, 60, 78].map(x => ({ x, z: siteShoreZ(x) - 2 }));
 const READY_DEEDS = [
   { key: 'shore-sit', title: 'Sitting by the lake', emoji: '🌊', place: 'the lakeshore', spot: () => TOWN_LOCATIONS.shoreline, face: s => ({ x: s.x, z: s.z + 10 }), act: 'sitGround',
     about: 'the lake', wonder: 'If the lake reflects the sky, does the sky ever feel like it is looking in a mirror?', say: 'I just want to sit by the water for a while.',
@@ -38,6 +43,16 @@ const READY_DEEDS = [
   { key: 'vein', title: 'A close look at the gold vein', emoji: '⛏️', place: 'the gold vein in the north-west foothills', spot: () => TOWN_LOCATIONS.mountain_peak, face: () => goldVeinSpot(), act: 'inspect',   // (the card said he drilled: the drill in his fist hung beside his leg and touched nothing)
     about: 'gold', wonder: 'Why do people value gold because it is scarce, when I like it because it never corrodes?', say: 'There it is: threads of gold, thinner than my wiring, in white quartz.',
     diary: 'I went all the way up to the gold vein, crouched down and had a close look at the rock. A band of white quartz runs through it, with threads and grains of gold in it. I left them where they are.' },
+  // (what goes with empty hands and nothing asked for: with only the eleven above he had been round them all in an hour and sat by the lake for the next two)
+  { key: 'beds', title: 'Working the soil in the garden beds', emoji: '🌱', place: 'the garden', spot: () => gardenStands()[0], face: gardenFace, stops: () => gardenStands().slice(1), act: 'workMid',
+    when: now => now.season !== 'Winter', about: 'the soil in his garden', wonder: 'How many things live in one handful of soil?', say: 'The top of the soil has gone hard. I can loosen that with my hands.',
+    diary: 'I went from bed to bed in the garden and loosened the top of the soil with my hands. It smelled of rain.' },
+  { key: 'shore-walk', title: 'Walking along the shore', emoji: '👣', place: 'the shore of the lake', spot: () => shoreStands()[0], face: s => ({ x: s.x, z: s.z + 10 }), stops: () => shoreStands().slice(1), act: 'look',
+    about: 'the shape of the shore', wonder: 'Is it the lake that ends here, or the land?', say: 'I want to see how far the shore goes.',
+    diary: 'I walked a good way along the shore and stopped now and then to look out over the water.' },
+  { key: 'balloon-field', title: 'Looking up at the sky over the balloon field', emoji: '🎈', place: 'the balloon field', spot: () => ({ x: SITE.balloonField.x + 22, z: SITE.balloonField.z + 22 }), face: () => SITE.balloonField, act: 'look',
+    about: 'the sky over the balloon field', wonder: 'Which way would I drift from here today?', say: 'So much sky, and so much grass under it.',
+    diary: 'I walked out to the balloon field and looked up for a while to see which way the clouds went.' },
   // (a visit: the door, the counter and the seat are the cafe's own, js/interiors.js)
   { key: 'cafe', title: 'A visit to Bean & Byte', emoji: '☕', place: 'the cafe', visit: 'cafe', spot: () => TOWN_LOCATIONS.cafe,
     about: 'the sound of the cafe', wonder: 'Why does an espresso machine sound like rain far out at sea?', say: 'I missed the hiss of the steam wand.' }
@@ -128,12 +143,12 @@ if (typeof perfEvery === 'function') perfEvery(500, idleCardTick);
 // Everything he likes to do is at rest and nothing is to be done: he takes it easy, sitting by the lake (in the rain and the snow at the cafe), free for
 // whatever comes up. Doing the round of the same eight places again every half hour was the other way (BUG-704)
 const takingEasy = { on: false, read: 0, visit: null };
-// Time on his hands: he reads up on machines he does not know yet, three at a sitting, before he only sits
+// Time on his hands: he reads up on machines he does not know yet, six at a sitting, before he only sits
 function easyRead() {
       if (typeof WORKSHOP_MACHINES === 'undefined' || typeof researchMachine !== 'function' || (typeof keloHasDiscovered === 'function' && !(keloHasDiscovered('feature', 'workshop') && keloHasDiscovered('feature', 'netnode')))) return false;
-      // (three a sitting, whatever he came for; standing outside he goes there for it only when NetNode does not rest)
+      // (six a sitting, whatever he came for; standing outside he goes there for it only when NetNode does not rest)
       if (!netSitting()) { if (netResting()) return false; takingEasy.read = 0; takingEasy.visit = null; } else if (takingEasy.visit !== interiorVisitNow) { if (takingEasy.visit) takingEasy.read = 0; takingEasy.visit = interiorVisitNow; }
-      if (takingEasy.read >= 3) return false;
+      if (takingEasy.read >= 6) return false;
       const list = Object.values(WORKSHOP_MACHINES).filter(d => d.plan && !d.noSolo && !machineKnown(d.key));
       if (!list.length) return false;
       takingEasy.read++;

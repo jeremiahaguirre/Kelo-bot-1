@@ -308,6 +308,7 @@ Audit (get_session usage, 2026-12-15): almost all cost is cache reads, the whole
 ## 5. Current status
 
 - 2026-12-28 UPDATE 4: Jeremiah approved the look of the rock drill and the quarry shift and of the new blast dust ("Yes" to both; not going live).
+- 2026-12-30 14:55 UTC fix/workshop-view 89441b4eb READY (BUG-727), last in line for join #16; sheet sent to Jeremiah. Daily life #5 STARTED on fix/daily-life2 (BUG-749). Next free slot: LA studio #5 (BUG-730, 738).
 - 2026-12-30 14:50 UTC BUG-742 (paving) and BUG-743 (drain) cured on fix/driving-last4 d7340368, 3 of 3 each, NOT READY (roller grazes the railway, gates). Then BUG-750.
 - 2026-12-30 14:45 UTC LA days #2 (fix/la-days2 fd8b875, NOT READY): his list of 15 December played and working (Kuber by chat in mid walk, 34 places, jump, run, jacket from rack to street, car lamps); 91 street lamps (live 51); 37 of the forty ways arrive (live 38), one shut: BUG-750, Find a way #4.
 - 2026-12-30 14:25 UTC LIVE: LA's walls, floors and plants keep their colour when a picture is late or its download fails, and it is asked for again (BUG-741, fix/la-late-pictures 33f046919, main dd79b23dd, Jeremiah: "Yes"; full test 4930 pass, 0 fail, 6 skipped; the website's kelo.a745b35c9a.js and kelo-la.42a367277d.js are byte for byte the tested build). LIVE GAME CODE is now dd79b23dd.

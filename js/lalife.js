@@ -136,7 +136,8 @@ async function laGoToOnce(id, W = laWorld, opts = null) {
       // (js/labridge.js), not across the street
       const SB = W.stationBridge;
       // (held up on one of the two ways, he takes the other: laLifeStop)
-      const bridge = id === 'station' && SB && here.x < SB.plan.sx - LA_ROAD_HALF && W.places.stationBridge && (laLifeNow.bridge !== undefined ? laLifeNow.bridge : Math.random() < 0.7);
+      // (asked for a Kuber, he takes one, to the street door: 7 times in 10 he walked over the bridge instead)
+      const bridge = id === 'station' && SB && here.x < SB.plan.sx - LA_ROAD_HALF && W.places.stationBridge && (laLifeNow.bridge !== undefined ? laLifeNow.bridge : !(opts && opts.kuber) && Math.random() < 0.7);
       if (id === 'station') laLifeNow.bridgeTried = Boolean(bridge);
       if (bridge) {
         if (!await laGoTo('stationBridge', W, { walkOnly: true })) return false;

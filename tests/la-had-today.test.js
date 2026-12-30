@@ -19,3 +19,10 @@ test('thirsty he goes for a drink, however lately he had one; worn out or late h
     const out = {}; state = { health: 90, fullness: 90, hydration: 60 }; out.not = n('city:cafe'); state.hydration = 20; out.thirst = n('city:cafe'); state.hydration = 60; state.fullness = 20; out.hunger = n('city:parkTrucks'); out.day = laTimeForHome(); state.health = 20; out.worn = laTimeForHome(); own = true; out.his = laTimeForHome(); own = false; state.health = 90; hour = 22; out.late = laTimeForHome(); return JSON.stringify(out); })()`));
   assert.ok(r.not < 60 && r.thirst > 800 && r.hunger > 800, JSON.stringify(r)); assert.deepEqual([r.day, r.worn, r.his, r.late], [false, true, false, true]);
 });
+test('while it rains he seldom goes for what is only fun under an open sky', () => {
+  const ctx = createGameContext([]); runInCtx(ctx, 'function laOnReady() {} var indoorTrip = {}, LA_BUILDERS = [];'); for (const f of ['latrain', 'latrip', 'lalife']) loadScript(ctx, `js/${f}.js`);
+  const r = JSON.parse(runInCtx(ctx, `(() => { var st = {}, wet = false; laState = () => st; isRaining = () => wet; keloHasDiscovered = () => true; state = { fullness: 60, hydration: 60 }; laActShut = () => false; LA_ACTIVITIES.length = 0;
+    ['pier:obs', 'coast:wheel', 'coast:arcade', 'city:cafe'].forEach(k => laAddActivity(k, k, 1, () => {})); const W = { places: Object.fromEntries(LA_ACTIVITIES.map(a => [a.key, {}])) };
+    const open = () => { let n = 0; for (let i = 0; i < 2000; i++) if (/^(pier|coast:wheel)/.test(laPickActivity(W).key)) n++; return n; }; const dry = open(); wet = true; return JSON.stringify([dry, open()]); })()`));
+  assert.ok(r[0] > 800 && r[1] > 60 && r[1] < 320, JSON.stringify(r));
+});

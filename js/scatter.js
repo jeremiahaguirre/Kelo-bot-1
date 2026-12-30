@@ -445,7 +445,30 @@ function scatGrassRun(ms) {
       do s = J.steps.next(); while (!s.done && performance.now() - t0 < ms);
       if (s.done) J.steps = null;
     }
+// Does a tuft grow at (x, z)? The ground's height there and its colour into c, or null
+function scatCellLook(x, z, c) {
+      if (!grassGroundColour(x, z, c)) return null;
+      if (!(c.g > c.r * 0.97 && c.g > c.b * 1.25)) return null;
+      const ym = typeof terrainMeshHeightAt === 'function' ? terrainMeshHeightAt(x, z) : null;
+      const y = ym === null ? getAnalyticalGroundHeight(x, z) : ym;
+      if (y < 0.02 || y > (islandContains(x, z) ? 3.2 : 30)) return null;   // (map 2026: the valley's foothills grow grass too)
+      return grassBlockedAt(x, z) ? null : y;
+    }
+// What was found out about each spot of the grid, kept for the next patch: he goes on a few steps, and nine tenths of its spots are the same ones (their ground's colour and height
+// and whether anything stands there were asked for again each time: half a millisecond of every frame of a walk over the farm). All of it anew when anything on the land changed
+// (the patch's own key and what scatCellsSign adds), and each spot after SCAT_CELL_MS in any case. A spot's place in the row is its place in the grid, round and round
+const SCAT_CELL_MS = 10000, scatCells = [], scatCellsNow = { sign: '', id: 0 };
+function scatCellsOf(layer, n) {
+      const N = 2 * n + 2, C = scatCells[layer]; if (C && C.N === N) return C;
+      return scatCells[layer] = { N, gi: new Int32Array(N * N), gj: new Int32Array(N * N), id: new Int32Array(N * N), at: new Float64Array(N * N), ok: new Uint8Array(N * N), v: new Float64Array(N * N * 4) };
+    }
+function scatCellsSign() {
+      const L = state.farm && state.farm.land, g = terrainGroundMesh.geometry;
+      return [grassState.key, g.uuid, g.attributes.position.version, (state.landFills || []).length, (state.digSites || []).length, typeof farmTorn !== 'undefined' ? farmTorn.set.size : 0, L ? Object.values(L).join() : '', typeof earthVersion !== 'undefined' ? earthVersion : 0].join('|');
+    }
 function* scatGrassLay(tx, tz, R, q) {
+      const sign = scatCellsSign(); if (sign !== scatCellsNow.sign) { scatCellsNow.sign = sign; scatCellsNow.id++; }
+      const cellsId = scatCellsNow.id, laidAt = performance.now();
       const G = LOOK.grass, ci = G.innerCell, co = G.outerCell, Ri = Math.min(R, G.innerR), J = scatGrassJob, cap = grassTufts.userData.cap, fcap = scatFlowers.userData.cap, mesh = grassTufts;
       if (!J.mat || J.mat.length !== cap * 16) { J.mat = new Float32Array(cap * 16); J.col = new Float32Array(cap * 3); J.fmat = new Float32Array(fcap * 16); J.fcol = new Float32Array(fcap * 3); }
       const { mat, col, fmat, fcol } = J; let work = 0;
@@ -454,7 +477,7 @@ function* scatGrassLay(tx, tz, R, q) {
       const flowerChance = q.flowers && !winter ? G.flowerChance * (typeof seasonApplied !== 'undefined' && seasonApplied === 'Spring' ? 1.8 : seasonApplied === 'Autumn' ? 0.4 : 1) : 0;
       let k = 0, kf = 0;
       const ring = function* (cell, rMin, rMax, sizeK, layer) {
-        const n = Math.ceil(rMax / cell), cx = Math.round(tx / cell), cz = Math.round(tz / cell);
+        const n = Math.ceil(rMax / cell), cx = Math.round(tx / cell), cz = Math.round(tz / cell), C = scatCellsOf(layer, n), N = C.N;
         for (let j = -n; j <= n; j++) {
           for (let i = -n; i <= n; i++) {
             const gi = cx + i, gj = cz + j;
@@ -467,12 +490,13 @@ function* scatGrassLay(tx, tz, R, q) {
             // thins out with distance: fewer tufts toward the edge
             const thin = (d - Ri * 0.5) / (R - Ri * 0.5);
             if (thin > 0 && grassHash(gi, gj, 7 + layer * 10) < thin * 0.55) continue;
-            if (!grassGroundColour(x, z, c)) continue;
-            if (!(c.g > c.r * 0.97 && c.g > c.b * 1.25)) continue;
-            const ym = typeof terrainMeshHeightAt === 'function' ? terrainMeshHeightAt(x, z) : null;
-            const y = ym === null ? getAnalyticalGroundHeight(x, z) : ym;
-            if (y < 0.02 || y > (islandContains(x, z) ? 3.2 : 30)) continue;   // (map 2026: the valley's foothills grow grass too)
-            if (grassBlockedAt(x, z)) continue;
+            const at = ((gj % N + N) % N) * N + (gi % N + N) % N;
+            if (C.id[at] !== cellsId || C.gi[at] !== gi || C.gj[at] !== gj || !(laidAt - C.at[at] < SCAT_CELL_MS)) {
+              const y = scatCellLook(x, z, c); C.id[at] = cellsId; C.gi[at] = gi; C.gj[at] = gj; C.at[at] = laidAt; C.ok[at] = y === null ? 0 : 1;
+              if (y !== null) { C.v[at * 4] = c.r; C.v[at * 4 + 1] = c.g; C.v[at * 4 + 2] = c.b; C.v[at * 4 + 3] = y; }
+            }
+            if (!C.ok[at]) continue;
+            c.r = C.v[at * 4]; c.g = C.v[at * 4 + 1]; c.b = C.v[at * 4 + 2]; const y = C.v[at * 4 + 3];
             const fade = Math.min(1, (R - d) / (R * 0.25));
             const hs = grassHash(gi, gj, 4 + layer * 10);
             qq.setFromAxisAngle(up, grassHash(gi, gj, 5 + layer * 10) * Math.PI * 2);

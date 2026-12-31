@@ -1460,6 +1460,18 @@ function llRunClear(ll, p, h, n, high = 0) {
       for (let k = 0; k <= n; k += 2.5) if (llDrawnNear(ll, p.x + Math.cos(h) * k, p.z - Math.sin(h) * k, LL_DRAWN + 0.2, true, high)) return false;
       return true;
     }
+// Ground no rig drives on: too steep or under water, beyond the route grid too (there only the sea was asked for)
+function llBadGround(x, z) { return (typeof drvBadGround === 'function' && drvBadGround(x, z)) || (typeof drvOffGridGrade === 'function' && typeof drvCell === 'function' && drvCell(x, z) < 0 && drvOffGridGrade(x, z)); }
+// A straight run of n units from p along the heading h on ground it drives on, under both its sides. (Only what stands in the way was asked: to a
+// place in the quarry the run-in of the loaded rig began up on the rock west of the pit, and it dropped 2.2 u off it in one frame, BUG-785)
+const LL_GROUND = { step: 1.5, half: 1.6 };   // units
+function llRunLevel(p, h, n) {
+      const fx = Math.cos(h), fz = -Math.sin(h);
+      for (let k = 0; ; k = Math.min(n, k + LL_GROUND.step)) {
+        for (const s of [0, LL_GROUND.half, -LL_GROUND.half]) if (llBadGround(p.x + fx * k + fz * s, p.z + fz * k - fx * s)) return false;
+        if (k >= n) return true;
+      }
+    }
 // Where the rig can stand to let a machine down at foot, for each of these headings [{ d: its stop, w: the start of its straight run in, h }]: room
 // for the run, and past the stop to the tractor's nose (LL_NOSE). gl: how far past the ramps the machine stands
 // (what is within 2.2 u of a spot, by squares, as long as everything stands where it stood: a place is asked for hundreds of times in a row)
@@ -1481,7 +1493,7 @@ function llUnloadPoses(ll, foot, gl, heads, run, look, v) {
       for (const h of heads) {
         const fx2 = Math.cos(h), fz2 = -Math.sin(h), ft = { x: foot.x + fx2 * gl, z: foot.z + fz2 * gl };
         const d = { x: ft.x - fx2 * rampFoot, z: ft.z - fz2 * rampFoot }, w = { x: d.x - fx2 * run, z: d.z - fz2 * run };
-        if ([0, 0.25, 0.5, 0.75, 1].every(k => openAt(d.x + (w.x - d.x) * k, d.z + (w.z - d.z) * k)) && [LL_NOSE / 2, LL_NOSE].every(k => openAt(d.x + fx2 * k, d.z + fz2 * k)) && (!look || llRunClear(ll, w, h, Math.hypot(d.x - w.x, d.z - w.z) + LL_NOSE, high))) out.push({ d, w, h });
+        if ([0, 0.25, 0.5, 0.75, 1].every(k => openAt(d.x + (w.x - d.x) * k, d.z + (w.z - d.z) * k)) && [LL_NOSE / 2, LL_NOSE].every(k => openAt(d.x + fx2 * k, d.z + fz2 * k)) && llRunLevel(w, h, Math.hypot(d.x - w.x, d.z - w.z) + LL_NOSE) && (!look || llRunClear(ll, w, h, Math.hypot(d.x - w.x, d.z - w.z) + LL_NOSE, high))) out.push({ d, w, h });
       }
       return out;
     }
@@ -2072,7 +2084,7 @@ async function llLoadPlace(v, ll, dest, look = true, plain = false, far = false)
       // (the same tests as drvSpotBlocked, with the other machines listed once and each spot (to 0.5 u) worked out once)
       const others = me && typeof drvOtherVehicles === 'function' ? drvOtherVehicles(me) : [], memo = new Map();
       const asRig = f => { const was = typeof railBridgeForMotor === 'function' && railBridgeForMotor(true); try { return f(); } finally { if (typeof railBridgeForMotor === 'function') railBridgeForMotor(was); } };
-      const by = me && typeof worldObstacles !== 'undefined' ? typeof obstacleSquares === 'function' ? obstacleSquares(worldObstacles, 0.4) : () => worldObstacles : null, blocked = (x, z) => !llOffRunway(x, z) || drvBadGround(x, z) || (by !== null && by(x, z).some(o => !(o.parkedMachine && (o.parkedMachine === ll.id || o.parkedMachine === v.id)) && obstacleProbe(o, x, z).d < 0.4)) || others.some(b => drvInBox(b, x, z, 0.4));
+      const by = me && typeof worldObstacles !== 'undefined' ? typeof obstacleSquares === 'function' ? obstacleSquares(worldObstacles, 0.4) : () => worldObstacles : null, blocked = (x, z) => !llOffRunway(x, z) || llBadGround(x, z) || (by !== null && by(x, z).some(o => !(o.parkedMachine && (o.parkedMachine === ll.id || o.parkedMachine === v.id)) && obstacleProbe(o, x, z).d < 0.4)) || others.some(b => drvInBox(b, x, z, 0.4));
       const open1 = (x, z) => {
         if (!me) return llOffRunway(x, z) && (typeof openGroundAt === 'function' ? openGroundAt(x, z, 2.2) : (typeof obstacleClearAt !== 'function' || obstacleClearAt(x, z, 2.2)));
         const k = Math.round(x * 2) * 100003 + Math.round(z * 2);

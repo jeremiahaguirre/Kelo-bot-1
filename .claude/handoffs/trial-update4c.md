@@ -1,4 +1,9 @@
-# Update 4 join #22 (2026-12-31), branch trial/update4c. No PR, no AI lines
+# Update 4 join #22 (2026-12-31), branch trial/update4c. No PR, no AI lines. HANDED OVER to #23 (context full), nothing of mine is running
+FULL npm test on ca0a77d4b: 6377 of 6377, 0 failed, 0 skipped, alone, 821 s
+## NEXT, in this order (coordinator)
+1. BUG-786 (Watch #1, a home day): the loaded low-loader (KX308 to the quarry) stands twice 72 s on the open grass behind the hangar, (-39,-140), "Looking for a way to turn the low-loader", then drives on. On open grass he has the turn within some seconds or plans it while rolling; no long search in one frame (no new freeze); played there and back beside live. A save from just before is on fix/watch. NOTHING of it begun: not read, not played.
+2. Round 16: fix/hands-mind19 5356e88c45ff803dd763ec53bc21d959ca490e44 (READY 13, the bike's front wheel; named, NOT joined) and fix/watch when the coordinator names it. Base for affected-tests: ca0a77d4b.
+3. The final check of all 631 entries and the whole days only on the coordinator's word.
 LIVE = main code dd79b23dd. Tools: trial-update4c/join22 (replace SCRATCH; copy ALL of scripts/*.cjs and *.js to SCRATCH/t4, then patch.py of join21; NODE_PATH=$(npm root -g))
 ## Joined, each with its own round: both builds, site-smoke, smoke 176 models 0 page errors, live's six saves nothing lost, 0 page errors, 11 of 11 clear, checker 917c48a7ba
 | round | tested | content | affected files |
@@ -16,7 +21,7 @@ Helicopter to (250,-110) and home: belt on, up, down, belt off, out, both ways, 
 ## Looked into, no fault of ours
 - "He in something" while watering: the rim of the carrot bed at (-10.7,3.4), not the storehouse. Live walks the same line, 0.32 from the rim: 5 cm of his shin, ours 7 cm of his thigh, as his step falls.
 ## Not done
-The full npm test, the final check, the whole days, frame times (only on the coordinator's word). Next rounds as he names them; BUG-783 is Driving's.
+The final check, the whole days, frame times (only on the coordinator's word). Next rounds as he names them; BUG-783 is Driving's.
 ## Traps
 - all-jobs.cjs empties runAutonomousLifeTick: what his own mind does next is played with play-check.cjs --do.
 - A shortcut for the airplane on its trailer needs tripStateNow().loads[trailer] = airplane, or it stands in its own way.

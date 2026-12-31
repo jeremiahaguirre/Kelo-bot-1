@@ -308,6 +308,7 @@ Audit (get_session usage, 2026-12-15): almost all cost is cache reads, the whole
 ## 5. Current status
 
 - 2026-12-28 UPDATE 4: Jeremiah approved the look of the rock drill and the quarry shift and of the new blast dust ("Yes" to both; not going live).
+- 2026-12-31 09:45 UTC trial/update4c = 060f7fe29 (code f3cfbf859): round 7 joined (smooth-play7, hands-mind14), 219 of 219 affected files, builds, smoke, live's six saves. Join #19 handed over, Join #20 STARTED: round 8 (camera-out8 b1d2465de, then la-days7), every way of towing and every missing job on the final check's list, High beside live. Open: drive on Low (Smooth play #8), evening's rests and jacket not played after their cures.
 - 2026-12-31 09:30 UTC the penthouse's great room (fix/la-penthouse2 45d3ddba3) shown to Jeremiah: "Is this the look you want for the penthouse?" (no answer yet; no gates run on it).
 - 2026-12-31 09:20 UTC fix/camera-out8 READY 2 b1d2465de, for round 8 of the join: cures the wrecker's wheel-lift (failed on the trial, live tows it in), chain tow, paver. Camera inside #1 STARTED (fix/camera-inside, BUG-773). Final check: every way of towing must be on its list.
 - 2026-12-31 09:10 UTC JEREMIAH again: "Go back to the 6 machine limit": the helicopter machine had not stopped yet; now six run, not one more. trial/update4c = 0a9eb1b47 (rounds 6; full npm test on 0a9eb1b47: 6248 of 6248, reported by Join #19). Round 7 (smooth-play7, hands-mind14) running.

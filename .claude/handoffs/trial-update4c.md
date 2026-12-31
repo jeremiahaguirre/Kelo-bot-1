@@ -20,8 +20,10 @@ Found: in the grown game the self-built airplane towed on its trailer is stopped
 ## 5. Played after the cures
 Jacket tried on, kept once, hung back once: right, palms 0 to 2.5 cm off. Campfire, beach fire to the end: true, no pictures taken. Plasma: kerf glows, sparks fall under the plate, nothing to be seen from above. Shut way (ring of parked machines, shut.x.js): he waits outside it, never through, gives up after 5 min, does the next job outside at once; the 12 s for the next job behind the SAME way is NOT proven (needs a kept job of the game's own): left for the watched days. Train with Follow, Inside, Eyes there and home: right; save made in Eyes opens in Follow. The evening's rests (fire, stove once): NOT played.
 ## NEXT
-1. The grown game to its end on both, every LOSS cured, then reported. 2. The evening (join19/x/eve.x.js, play20.sh). 3. Frame times on HIGH beside live: yard, farm, workshop inside, LA's street, both orders, alone (join19/frames19.sh): NOT begun.
-4. The full npm test, the final check, the whole days only on the coordinator's word.
+0. #21 stays on only to finish the grown game on both builds (it needs only waiting) and reports it.
+1. Round 13, base 7a78394, named by the coordinator: fix/smooth-play8 a44fe9e63530d6bcc3b896b51541bf311d47770d, fix/camera-inside3 3a915b08b52c3f628fa075b5b859196bcf59a84b, and hands READY 10 when named. NOT fix/hands-mind18 3e86eac95 (his chest in the 3D printer's box). Nothing of it is joined yet. In it play one helicopter trip: belt in, rotor, flight, belt out, out.
+2. Every LOSS of the grown game cured. 3. The evening with fire and stove (join19/x/eve.x.js, play20.sh): not played.
+4. Frame times on HIGH are Smooth play #9's (coordinator). 5. The full npm test, the final check, the whole days only on the coordinator's word.
 ## Traps
 - NEVER freeze a running browser (kill -STOP): when it goes on its page is closed. hold.sh lets the long runs finish their entry and wait.
 - A pen of plain meshes is no shut way to him, parked machines are. Scenes from hands-mind need --hands 1 --looks 1 --grips 1 --tools 1.

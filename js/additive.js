@@ -1246,16 +1246,31 @@ async function wshToStand(ctx, key) {
       await ctx.walk(s.x, s.z);
       if (ctx.face) ctx.face(def.at.x, def.at.z);
     }
-// A resin printer's cover lifted (or shut) with his hands on its sides
+// A resin printer's cover (and the cure's hood) turned back on its hinge along its rear foot, a radians: its front goes up and
+// away from him (lifted straight up it hung in the air with his face in it, 16 cm)
+const AM_COVER = { open: -1.25, hand: -0.6 };   // (as far as his hands take it; the rest of the way it swings by itself)
+const _amCv = new THREE.Vector3(), _amCq = new THREE.Quaternion();
+function amCoverTurn(lid, a) {
+      const u = lid.userData;
+      if (!u.hinge) {
+        lid.updateWorldMatrix(true, true);
+        const inv = new THREE.Matrix4().copy(lid.matrixWorld).invert(), box = new THREE.Box3(), b = new THREE.Box3();
+        lid.traverse(o => { if (o.isMesh && o.name !== 'far') { if (!o.geometry.boundingBox) o.geometry.computeBoundingBox(); box.union(b.copy(o.geometry.boundingBox).applyMatrix4(new THREE.Matrix4().multiplyMatrices(inv, o.matrixWorld))); } });
+        u.hinge = new THREE.Vector3(0, box.min.y, box.min.z).multiply(lid.scale); u.home = lid.position.clone(); u.turn = 0;
+      }
+      u.turn = a;
+      _amCq.setFromAxisAngle(_amCv.set(1, 0, 0), a); lid.quaternion.copy(_amCq);
+      lid.position.copy(u.home).add(u.hinge).sub(_amCv.copy(u.hinge).applyQuaternion(_amCq));
+      lid.updateMatrixWorld(true);
+    }
 async function amCover(ctx, inner, up) {
       const lid = inner.userData.lid;
       if (!lid) return;
-      lid.userData.y0 = lid.userData.y0 === undefined ? lid.position.y : lid.userData.y0;
-      const from = lid.position.y, to = lid.userData.y0 + (up ? 0.32 : 0);
+      const from = lid.userData.turn || 0, to = up ? AM_COVER.open : 0;
       if (Math.abs(from - to) < 1e-4) return;
       const G = lid.userData.grip || [0.19, 0.2, 0.1];
-      const free = wshHands(() => ({ l: wshWorld(lid, -G[0], G[1], G[2]), r: wshWorld(lid, G[0], G[1], G[2]) }));
-      try { await ctx.wait(350); await ctx.animate(900, k => { lid.position.y = from + (to - from) * k * k * (3 - 2 * k); }); } finally { free(); }
+      const free = wshHands(() => ((lid.userData.turn || 0) < AM_COVER.hand ? null : { l: wshWorld(lid, -G[0], G[1], G[2]), r: wshWorld(lid, G[0], G[1], G[2]) }));
+      try { await ctx.wait(350); await ctx.animate(900, k => { amCoverTurn(lid, from + (to - from) * k * k * (3 - 2 * k)); }); } finally { free(); }
     }
 // The print off its plate into his hands: the FDM part scraped off the steel sheet with the scraper from the
 // printer bench, a resin part's cover lifted, the platform up and the part lifted off it

@@ -529,7 +529,7 @@ const oilHeadRoom = () => oilRoom('x', OIL_HEAD_FRONT), oilKneeRoom = () => oilR
 function oilRoom(at, front) {
       const J = oilJob && oilJob.S, S = J && J.wall ? J : typeof garageWall !== 'undefined' && garageWall ? { wall: [garageWall] } : null, k = indoorTrip.pos;   // (garageWall: the side of what he works at in any other job, js/garagehall.js garageStep)
       if (!S || !S.wall || !indoorTrip.active || !k) return Infinity;
-      const s = Math.sin(indoorTrip.rotY), x = k.x - wnBuilt.hall.position.x, z = k.z - wnBuilt.hall.position.z, w = S.wall.find(q => Math.abs(q.z - z) < 1);
+      const z = k.z - wnBuilt.hall.position.z, w = S.wall.find(q => Math.abs(q.z - z) < 1), way = w && w.s || 1, s = way * Math.sin(indoorTrip.rotY), x = way * (k.x - wnBuilt.hall.position.x);
       return !w || s < 0.35 || !(w[at] < Infinity) || w[at] - x > 2 ? Infinity : (w[at] - x - front) / s;
     }
 // How far from its side he stands: from what he takes hold of, from what comes out over his head, and at the most
@@ -607,7 +607,7 @@ if (typeof hallVehicleParts === 'function') { const oilBaseParts = hallVehiclePa
 function oilRigGone() { const J = oilJob; if (!J) return; [J.rig, J.stream].forEach(o => { if (o && o.parent) o.parent.remove(o); if (o) o.traverse(c => { if (c.geometry && !c.userData.sharedGeometry) c.geometry.dispose(); }); }); J.rig = J.stream = null; }
 
 // The pan's handle: how far it is pushed in, 0 to 1 (k)
-function oilPanBar(k) { const R = oilKit && oilKit.pan; if (!R || !R.bar || R.barK === k) return; R.barK = k; const s = 1 - 0.33 * k, y0 = 0.09 * OIL_U; R.bar.scale.y = s; R.gy = y0 + (OIL_ROLL.pan.gy - y0) * s; }
+function oilPanBar(k) { const R = oilKit && oilKit.pan; if (!R || !R.bar || R.barK === k) return; R.barK = k; const s = 1 - 0.55 * k, y0 = 0.09 * OIL_U; R.bar.scale.y = s; R.gy = y0 + (OIL_ROLL.pan.gy - y0) * s; }
 // Under a lift's runways and beams he goes bent over
 const oilDuck = { k: 0, at: 0 };
 // The four-post's runways, from its middle: inner and outer edge (0.48 and 0.99 m) and how far they go, their ramps at one end; its two beams from post to post; head: how far his head is

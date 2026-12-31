@@ -415,12 +415,13 @@ async function hallHoodTo(ctx, k1) {
 // One step of a job with both hands on a point (point() in the world, read every frame): he steps up to it, squats or
 // leans to it, and his hands work round it. Without a point: the step as it is.
 // What he works at the side of: how far out it comes at the height of his head (x) and before his knees (low), so that he squats to it and does not lean over it
-// (js/oilchange.js oilRoom: his head was 13 cm in the excavator's track all through its brakes). From where he stands toward the lift's middle
+// (js/oilchange.js oilRoom: his head was 13 cm in the excavator's track all through its brakes). From where he stands toward the lift's middle,
+// from either side of it (s: 1 looking along +x, -1 along -x; x and low are s times the hall's own x: at the pickup's far side nothing was asked, his head was 12 cm in its fender)
 let garageWall = null;
 function garageWallAt(pos) {
       const v = garageTripVehicle(), m = v && vehicleMeshes[v.id], G = wnBuilt.hall && wnBuilt.hall.position; if (!m || !G || typeof oilRay !== 'function') return null;
-      const side = (y0, y1) => { let x = Infinity; for (const a of [-0.4, 0, 0.4]) for (let y = y0; y < y1; y += 0.2) { const h = oilRay(m, new THREE.Vector3(pos.x - 0.3, pos.y + y, pos.z + a), new THREE.Vector3(1, 0, 0), 3); if (h) x = Math.min(x, h.point.x - G.x); } return x; };
-      return { z: pos.z - G.z, x: side(1.25, 2.7) - 0.12, low: side(0.3, 1.2) };   // (0.12: he looks down at his hands, that takes his forehead further forward than js/oilchange.js OIL_HEAD_FRONT has it)
+      const s = pos.x <= m.position.x ? 1 : -1, side = (y0, y1) => { let x = Infinity; for (const a of [-0.4, 0, 0.4]) for (let y = y0; y < y1; y += 0.2) { const h = oilRay(m, new THREE.Vector3(pos.x - 0.3 * s, pos.y + y, pos.z + a), new THREE.Vector3(s, 0, 0), 3); if (h) x = Math.min(x, s * (h.point.x - G.x)); } return x; };
+      return { s, z: pos.z - G.z, x: side(1.25, 2.7) - 0.12, low: side(0.3, 1.2) };   // (0.12: he looks down at his hands, that takes his forehead further forward than js/oilchange.js OIL_HEAD_FRONT has it)
     }
 async function garageStep(ctx, point, title, ms, anim = null, speech = null) {
       const p = typeof point === 'function' ? point() : null;
@@ -430,7 +431,7 @@ async function garageStep(ctx, point, title, ms, anim = null, speech = null) {
       ctx.face(p.x - G.x, p.z - G.z);
       garageWall = p.side ? garageWallAt(pos) : null;
       // (what comes out over it at the height of his head, an excavator's house over its track: a little back from that)
-      if (garageWall && !point.still && garageWall.x < Infinity) { const x = pos.x - G.x, room = garageWall.x - x; if (room < 0.68 && room > -0.4) { try { await ctx.walk(garageWall.x - 0.68, pos.z - G.z); } catch (e) { /* (no room behind him) */ } ctx.face(p.x - G.x, p.z - G.z); } }
+      if (garageWall && !point.still && garageWall.x < Infinity) { const s = garageWall.s, x = s * (pos.x - G.x), room = garageWall.x - x; if (room < 0.68 && room > -0.4) { try { await ctx.walk(s * (garageWall.x - 0.68), pos.z - G.z); } catch (e) { /* (no room behind him) */ } ctx.face(p.x - G.x, p.z - G.z); } }
       const pose = () => { const q = point() || p; reachPose(q.y - pos.y, Math.hypot(q.x - pos.x, q.z - pos.z)); };
       const ran = keloClock(), l = new THREE.Vector3(), r = new THREE.Vector3();
       // (something low or well out in front: he bends to it first, then his hands go out; sent at once they stopped 25-33 cm

@@ -24,7 +24,15 @@ function laNoteDid(key) {
       laLifeNow.did.unshift(key);
       if (laLifeNow.did.length > 12) laLifeNow.did.length = 12;
       laLastOf()[key] = Date.now();
+      const a = LA_ACTIVITIES.find(a => a.key === key); if (a && a.place) laNoteBeen(a.place);
     }
+// The whole place rests, not only what he did there: its shop, its lounge and its ride each rested by themselves, and he was back at the car dealer, the bike
+// shop, the surf shop and the Ferris wheel within the hour, fourteen times in a day (BUG-769). What he wants there he does in one visit (laMoreHere). His
+// work and his own penthouse go by their own rules. Kept with the rest: '@' and the place
+const LA_PLACE_FREE = /^(stroll$|studio:|city:officeTower$)|penthouse/;
+function laNoteBeen(...ids) { const L = laLastOf(), now = Date.now(); ids.forEach(id => { if (id) L['@' + id] = now; }); }
+function laBeenAt(id) { const L = laLastOf(); return LA_ACTIVITIES.reduce((t, a) => (a.place === id ? Math.max(t, Number(L[a.key]) || -Infinity) : t), Number(L['@' + id]) || -Infinity); }
+function laPlaceRests(id, now = Date.now()) { const d = now - laBeenAt(id); return d >= 0 && d < LA_REST_MS; }
 // Thirsty or hungry he goes for a drink or a bite before anything else: his water fell from 29 to 5 of an evening while he ate four times
 function laWants(a) { const need = LA_FILLS[a.key]; return need && state[need] < 40 ? (state[need] < 25 ? 30 : 10) : 1; }
 // Worn out, or late in the evening, he takes the train home; with the penthouse his he sleeps there (js/ladowntown.js laPenthouseWeight)
@@ -36,6 +44,17 @@ const LA_OPEN_AIR = /^(stroll$|pier:|city:park$|shop:bikeRental$|coast:(wheel|co
 const LA_DAY_WORK = /^(studio:|city:officeTower$|motors:|shop:motors$)/;
 function laOpenNow(a) { return LA_DAY_WORK.test(a.key) && laNightNow() ? 0 : typeof isRaining === 'function' && isRaining() && LA_OPEN_AIR.test(a.key) ? 0.1 : 1; }
 function laFresh(a, now = Date.now()) {
+      const own = laFreshOwn(a, now);
+      return own > 0.02 && a.place && !LA_PLACE_FREE.test(a.key) && laWants(a) <= 1 && laPlaceRests(a.place, now) ? 0.02 : own;
+    }
+// What else he would like where he is, before he goes on: he does it now, for after this visit the place rests. null: nothing more
+const LA_MORE = 0.75;
+function laWantsToo(a, W = laWorld) {
+      const w = a && a.weight ? a.weight(W) : 1;
+      return Boolean(a) && !LA_PLACE_FREE.test(a.key) && !laActShut(a) && !laCameToNothing(a) && laFreshOwn(a) >= 0.2 && (typeof laOpenNow !== 'function' || laOpenNow(a) >= 1) && w >= 0.3 && Math.random() < LA_MORE;
+    }
+function laMoreHere(id, W = laWorld) { return LA_ACTIVITIES.find(a => a.place === id && laWantsToo(a, W)) || null; }
+function laFreshOwn(a, now = Date.now()) {
       // (a part played: the next one three hours of his day later, sooner only when he is short of money. In a full day he was back at casting every 45 minutes, ten times)
       if (a.key === 'studio:act' && !laShortOfMoney() && now - (Number(laLastOf()[a.key]) || -Infinity) < LA_REST_MS) return 0.02;
       if (LA_NO_REST.test(a.key)) return 1;
@@ -276,9 +295,9 @@ async function laLife(resume = false) {
       const dayOver = () => done >= goHomeAfter && !(homeAt && worldNow().hour < homeAt && worldNow().hour > 5 && !(typeof agendaMailWaiting === 'function' && agendaMailWaiting())
         && LA_ACTIVITIES.some(a => laFresh(a) >= 0.2 && !LA_NO_REST.test(a.key) && !laActShut(a) && (a.weight ? a.weight(laWorld) : 1) > 0));
       try {
-        while (!laLifeNow.stop && laTrip.phase === 'la' && laWorld) {
+        for (let visit = null; !laLifeNow.stop && laTrip.phase === 'la' && laWorld;) {
           // somewhere he was asked to go (a Kuber, the Places list): first, before anything else
-          if (laLifeNow.errand) { await laErrandRunOne(); await laWait(1500); continue; }
+          if (laLifeNow.errand) { visit = laLifeNow.errand.id; await laErrandRunOne(); await laWait(1500); continue; }
           // a full day out: after a handful of things he takes the train home by himself
           if ((dayOver() || laTimeForHome()) && laLifeNow.autoHome !== false) {
             laLifeNow.running = false;
@@ -289,7 +308,9 @@ async function laLife(resume = false) {
           // (what he had to leave because the way was shut comes first, as soon as its rest is over)
           const K = laLifeNow.kept, back = K && !laActShut(K);
           if (back) laLifeNow.kept = null;
-          const act = back ? K : laPickActivity(laWorld);
+          // (and what else he wants where he is, before he goes on to another place)
+          const here = visit; visit = null;
+          const act = back ? K : here && here === laLifeNow.at && laMoreHere(here) || laPickActivity(laWorld);
           if (!act) { await laWait(3000); continue; }
           if (typeof laState === 'function') {
             laState().resume = { at: Date.now(), wantActivity: act.key, place: laLifeNow.at };
@@ -305,6 +326,7 @@ async function laLife(resume = false) {
             if (laLifeNow.arrivedInAct && outcome !== false) {
               done++;
               if (outcome !== 'noted') laNoteDid(act.key);
+              visit = laLifeNow.at;
               if (laLifeNow.keptAt) delete laLifeNow.keptAt[act.key];
             } else if (!laLifeNow.arrivedInAct && !laLifeNow.errand && !laLifeNow.stop && act.key !== 'stroll') (laLifeNow.nothing = laLifeNow.nothing || {})[act.key] = Date.now();
           } catch (e) {
@@ -375,6 +397,10 @@ function laPickActivity(W) {
       const list = LA_ACTIVITIES.map(a => ({ a, w: Math.max(0, (a.weight ? a.weight(W) : 1)) * laFresh(a) * laWants(a) * laOpenNow(a) * (short && work(a) ? 6 : 1) * (laLifeNow.did.slice(0, 3).includes(a.key) ? 0.1 : 1) }))
         .filter(x => x.w > 0 && !laActShut(x.a) && (!x.a.place || (W.places && W.places[x.a.place] && (hasLa(x.a.place) || (short && work(x.a)) || (x.a.seek && x.a.seek())))));
       const goes = list.filter(x => !laCameToNothing(x.a)); if (goes.length) list.splice(0, list.length, ...goes);
+      // (hungry or thirsty: not to the stand he has just been at while another one has it too)
+      const again = list.filter(x => laWants(x.a) > 1 && laPlaceRests(x.a.place)), more = list.filter(x => !again.includes(x)); if (again.length && more.some(x => laWants(x.a) > 1)) list.splice(0, list.length, ...more);
+      // (what rests is left alone while there is anything else to go to)
+      const rested = list.filter(x => laFresh(x.a) >= 0.2); if (rested.length) list.splice(0, list.length, ...rested);
       // (never the same thing twice running while there is anything else, nor another thing at the same place)
       const last = LA_ACTIVITIES.find(a => a.key === laLifeNow.did[0]), other = last ? list.filter(x => x.a !== last && (!last.place || x.a.place !== last.place)) : list;
       if (other.length) list.splice(0, list.length, ...other);
@@ -414,7 +440,9 @@ LA_ACTIVITIES.push({
     if (!ids.length) return;
     const unseen = typeof keloHasDiscovered === 'function' ? ids.filter(id => !keloHasDiscovered('la', id)) : [];
     // (nothing new left: rather where there is something he has not had just now)
-    const fresh = unseen.length ? [] : ids.filter(id => LA_ACTIVITIES.some(a => a.place === id && laFresh(a) >= 0.2 && a.weight(W) > 0)), pool = unseen.length ? unseen : fresh.length ? fresh : ids;
+    const fresh = unseen.length ? [] : ids.filter(id => !laPlaceRests(id) && LA_ACTIVITIES.some(a => a.place === id && laFresh(a) >= 0.2 && a.weight(W) > 0));
+    // (nor that: where he has not been for hours, or where he was longest ago)
+    const other = ids.filter(id => !laPlaceRests(id)), pool = unseen.length ? unseen : fresh.length ? fresh : other.length ? other : ids.sort((a, b) => laBeenAt(a) - laBeenAt(b)).slice(0, 3);
     const id = pool[Math.floor(Math.random() * pool.length)];
     if (!(await laGoTo(id, W))) return;
     laDiscoverHere(id, W);
@@ -422,6 +450,7 @@ LA_ACTIVITIES.push({
     await laWait(2500);
     laLifeNow.did.unshift('stroll');
     if (!laLifeNow.errand && !laLifeNow.stop && laTrip.phase === 'la' && !(await laDoHere(id, W, false))) { laLifeNow.inAct = true; if (!laLifeNow.errand && !laLifeNow.stop) await laLookRound(W, id); }
+    laNoteBeen(id);
     laLifeNow.arrivedInAct = true;
     return 'noted';
   }
@@ -1021,7 +1050,7 @@ async function laErrandRunOne() {
         console.warn('LA errand', e.id, err); await laTurnBack(err, e.id);
         return;
       }
-      if (ok) laDiscoverHere(e.id, W);
+      if (ok) { laDiscoverHere(e.id, W); laNoteBeen(e.id); }
       e.resolve(Boolean(ok));
       if (e.act) laLifeNow.meant = e.act;
       if (ok) await laDoHere(e.id, W);

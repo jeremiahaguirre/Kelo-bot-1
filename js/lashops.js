@@ -576,7 +576,8 @@ function laSlotBox(sl) {
       const m = sl.m ? new THREE.Matrix4().fromArray(sl.m) : new THREE.Matrix4().compose(new THREE.Vector3(sl.x, sl.y, sl.z), new THREE.Quaternion().setFromEuler(new THREE.Euler(0, sl.ry || 0, sl.rz || 0, 'YXZ')), new THREE.Vector3(1, 1, 1));
       return b.applyMatrix4(m);
     }
-async function laShopVisit(shopId, wantId = null) {
+// (inside: he is in there already, at the end of its way in: js/lamotors.js laMotorsLounge)
+async function laShopVisit(shopId, wantId = null, inside = false) {
       const W = laWorld, shop = W && W.shops && W.shops[shopId];
       if (!shop) return false;
       const S = (x, z, y) => { const p = laShopToLocal(shop, x, z); return { x: p.x, z: p.z, y: y !== undefined ? y : LA_CURB + 0.05 }; };
@@ -584,10 +585,12 @@ async function laShopVisit(shopId, wantId = null) {
       if (shop.hanger) { if (shop.hanger.parent) shop.hanger.parent.remove(shop.hanger); shop.hanger = null; }   // (cleared away since)
       state.moodTitle = `In ${shop.name}`;
       // in through the door (open real door leaf if present, then close behind him)
-      await laWalkLocal([S(shop.door.x, shop.door.z + 1.2, LA_CURB)]);
-      await laAnimateDoor(shop, 1, 340);
+      if (!inside) {
+        await laWalkLocal([S(shop.door.x, shop.door.z + 1.2, LA_CURB)]);
+        await laAnimateDoor(shop, 1, 340);
+      }
       await laWalkLocal([S(shop.entryIn.x, shop.entryIn.z)]);
-      laAnimateDoor(shop, 0, 380).catch(() => {});   // (closes behind him; a trip aborted meanwhile just leaves it)
+      if (!inside) laAnimateDoor(shop, 0, 380).catch(() => {});   // (closes behind him; a trip aborted meanwhile just leaves it)
       if (laCalledHome()) return laShopLeave(shop, S, [], null);
       // look at a display or two
       const picks = laShopChoices(shop);
@@ -1262,7 +1265,11 @@ function laShopActivity(id, weight = 1) {
       LA_ACTIVITIES.push({
         key: 'shop:' + id, place: id,
         weight: W => (typeof laFrOpen === 'function' && !laFrOpen(id) ? 0 : W.shops && W.shops[id] && laShopChoices(W.shops[id]).length && !(typeof keloInventoryCrowded === 'function' && keloInventoryCrowded()) ? weight : weight * 0.25),
-        async run(W) { if (await laGoTo(id, W)) await laShopVisit(id); }
+        async run(W) {
+          const sit = id === 'motors' && LA_ACTIVITIES.find(a => a.key === 'motors:lounge');   // (what he wants there in one visit, without going out between)
+          if (sit && laWantsToo(sit, W)) return laMotorsLounge(W, true);
+          if (await laGoTo(id, W)) await laShopVisit(id);
+        }
       });
     }
 

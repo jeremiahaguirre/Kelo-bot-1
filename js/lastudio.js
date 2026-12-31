@@ -2987,6 +2987,7 @@ LA_BUILDERS.push(function* laStudio(W) {
           if (!laTrip.abort && result && result.prog && result.prog.earnedStar) {
             await laVisitWalkOfFame(W2, true);
           }
+          if (typeof laNoteBeen === 'function') laNoteBeen('studioGate', 'costume', 'stage2', 'backlot');   // (gate, casting, costume and set are one visit: no stroll back there for some hours. The next part goes by its own rest)
           return Boolean(result);
         }
       });

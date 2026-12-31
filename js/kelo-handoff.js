@@ -462,7 +462,7 @@ const KELO_KEEP = { wide: 0.62, on: 0.25, off: 0.3, slack: 0.12 };
 // Taken from high up or low down, it comes to where he carries things, his forearms out level before him: his palms stayed where
 // they had taken it, and he walked about with the casting notice held up over his eyes (BUG-740)
 function keloKeepSettle(K, obj, dt) {
-      const up = 0.38, out = up + 1.05, L = KELO_FOREARM + KELO_PALM * 0.5, y = KELO_SHOULDER.y - KELO_UPPER_ARM * Math.cos(up) - L * Math.cos(out), z = KELO_UPPER_ARM * Math.sin(up) + L * Math.sin(out);
+      const bars = Boolean(obj.userData.handBars), up = bars ? 0.3 : 0.38, out = up + (bars ? 0.62 : 1.05), L = KELO_FOREARM + KELO_PALM * 0.5, y = KELO_SHOULDER.y - KELO_UPPER_ARM * Math.cos(up) - L * Math.cos(out), z = KELO_UPPER_ARM * Math.sin(up) + L * Math.sin(out);
       if (K.to !== obj) { K.to = obj; K.off = Math.abs((K.l.y + K.r.y) / 2 - y) > KELO_KEEP.slack; }
       if (!K.off) return;
       const goal = Math.max(z, KELO_CHEST + keloCarrySize(obj).z / 2), G = keloGrips(obj);   // (by the faces he found, keloGrips: they are where they are, only its height comes)
@@ -528,6 +528,7 @@ const _hoY = [0, 0, 0], _hoTo1 = new THREE.Vector3(), _hoTo2 = new THREE.Vector3
 // { hold: as he carries it, take: as something tall stands before him (KELO_HANDOFF.tall): there he takes it higher up }, or null
 function keloGrips(obj) {
       const u = obj.userData; if (u.handGrips !== undefined) return u.handGrips;
+      if (u.handBars) { const b = u.handBars, y = keloCarryCentre(obj), k = obj.scale.y; return (u.handGrips = { hold: { y: b.y * k - (y.y - keloCarrySize(obj).y / 2), l: new THREE.Vector3(-b.x, b.y, 0), r: new THREE.Vector3(b.x, b.y, 0) }, take: null }); }
       if (u.realModelPending) { u.gripLate = true; return null; }
       if (typeof KELO_SHOULDER === 'undefined' || typeof keloCarrySize !== 'function') return null;
       u.handGrips = null; if (keloCarrySoft(obj) || u.fist || u.pushTool || u.hangAt || u.armHold || (typeof keloLongKind === 'function' && keloLongKind(obj)) || keloHandlesOf(obj)) return null;
@@ -541,6 +542,13 @@ function keloGrips(obj) {
       return (u.handGrips = { hold, take });
     }
 const keloHandoffUpAt = h => (h > KELO_HANDOFF.tall ? Math.min(0.8, Math.max(0.45, 1.4 / h)) : 0.45);
+// A crate with a hand hole in either end (userData.handBars { x, y }: the bar over the hole, in the thing's own frame, along its z): his fingers go through and
+// shut under the bar, his thumb over the rim. The way the bar runs, in the world, while he has it or takes it; null: anything else
+const _hoBar = new THREE.Vector3();
+function keloHandoffBar() {
+      const H = keloHand, o = H.up && H.up.obj || H.down && H.down.obj || (H.keep && H.keep.on ? H.keep.obj : null); if (!o || !o.userData.handBars || o.userData.handBars.off) return null;
+      return _hoBar.set(0, 0, 1).transformDirection(o.matrixWorld);
+    }
 // Something held between both palms (not in one fist, by a loop or by handles of its own)
 function keloHandoffWide(obj) {
       const u = obj.userData;

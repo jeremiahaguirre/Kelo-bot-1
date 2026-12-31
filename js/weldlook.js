@@ -221,6 +221,19 @@ function weldSparksThrow(s, rate, dt, make) {
       for (const p of s.userData.p) { if (s.userData.due < 1) break; if (p.life < p.max) continue; s.userData.due--; make(p); p.life = 0; }
     }
 
+// --- Away from the bench: the same arc, light, smoke and sparks wherever else he welds or cuts (the garage's frames, the bicycle stand, the plasma table). Solid
+// yellow chips flew there (js/cnc.js wsSpray, made for swarf). Asked for every frame it burns --------------------------------------
+// at: the seam (the world); tip: the wire's end; floor: what the sparks land on
+function weldLooseArc(at, tip, floor) {
+      if (typeof weldRig === 'undefined' || !weldRig.built || !at) return false;
+      const near = tip && tip.distanceTo(at) < 0.06; weldRig.loose = { at: near || !tip ? at : tip, tip: near ? tip : null, on: Boolean(near), kind: 'mig', floor }; return true;
+    }
+// Sparks alone, for what has an arc of its own. out: how fast they fly out, up: and up or down, life: seconds, rate: how many a second
+function weldLooseSparks(at, floor, { rate = 150, out = 1.4, up = -1.2, life = 0.5 } = {}) {
+      if (typeof weldRig === 'undefined' || !weldRig.built || !at) return false;
+      const j = weldRig.jet || (weldRig.jet = { at: new THREE.Vector3() }); j.at.copy(at); Object.assign(j, { floor, rate, out, up, life, on: true }); return true;
+    }
+
 // --- The bead: ripple on ripple like stacked dimes, orange behind the pool, grey a little later -----------------------------------
 function weldBeadMeshes(g) {
       const dome = new THREE.SphereGeometry(1, 10, 3, 0, Math.PI * 2, 0, Math.PI / 2), M = WELD_BEAD.max;

@@ -1280,6 +1280,7 @@ function keloDigActFor(obj) {
 // (vehicles.js passes { wheel } or { oarL, oarR }). Read by js/kelo-ik.js.
 const KELO_WHEEL_HANDS = 0.9;   // rad
 const _kcWl = new THREE.Vector3(), _kcWr = new THREE.Vector3(), _kcRide = { l: null, r: null, ol: null, or: null };
+const _kcAl = new THREE.Vector3(), _kcAr = new THREE.Vector3();
 function keloClipRideReach() {
       const C = keloClip, cur = C.cur;
       if (!cur || (cur.A.name !== 'drive' && cur.A.name !== 'row' && cur.A.name !== 'scoot') || cur.phase !== 'loop') return null;
@@ -1293,6 +1294,7 @@ function keloClipRideReach() {
         _kcRide.l = pt(opts.gripL, _kcWl);
         _kcRide.r = pt(opts.gripR, _kcWr);
         _kcRide.ol = _kcRide.l && opts.gripL; _kcRide.or = _kcRide.r && opts.gripR;
+        _kcRide.al = _kcRide.l && opts.gripL.userData.along ? opts.gripL.userData.along(opts.gripL, _kcAl) : null; _kcRide.ar = _kcRide.r && opts.gripR.userData.along ? opts.gripR.userData.along(opts.gripR, _kcAr) : null;
         if (_kcRide.l || _kcRide.r) return _kcRide;
       }
       if (opts && (opts.oarL || opts.oarR)) {

@@ -9,8 +9,23 @@
 | shovel | handle's end 5.6 cm in his chest as he drives it in | 7 cm further off there, 1.8 cm, 0 % |
 LEARNED: keloClock counts at most a step between two askings: for a time over a whole stop use Date.now(). `apply()` in kelo_lib.py clears the selection.
 
+| post driver (found on sheet 13, wrong in 9f2b0456 too) | a model is placed by the middle of its box, its tube is 5 cm from there; the test and the probe both asked the origin | farmPostTube reads the drawn tube (js/farmfence.js). ANY step that puts a tool's own end somewhere by its origin may have this |
+
+## 1b. AFTER READY 1: CODE TO TAKE = c1e978be0 (Join #19 has it for update 4). Its gates
+The only game file changed since a0da83f5 is js/farmfence.js: its 23 test files 173 of 173, both builds, smoke (175 models, 0 page errors, 0 missing), live's six saves 0 page errors, farms differ: nothing, both fences played, 58.1 and 44.4 s a post.
+
 ## 2. Gates of READY 1
 Affected against trial/update4c 5a79d7a3: 168 files, 2388 of 2388, on the commit before the last; the last changed four times in js/farmpick.js: its 23 files 174 of 174. Both builds, smoke (175 models, 0 page errors, 0 missing). Live's six saves (dd79b23dd): 0 page errors, farms differ: nothing. Played to the end: the pick, both prunings, house desk 283.5 (284.1), meal 388.4 (388.8), rest 290.2 (290.6). Checker 917c48a7ba. NOT run: frame times, full npm test.
+
+## 2b. OPEN, in this order (the coordinator's list on sheet 13, 2026-12-31; NOT begun but for the leads)
+1. Crate (pair 2): fingers through the hand holes, thumbs over the rim, both ends. Lead: js/kelo-handoff.js keloGrips searches a face at 45 % of the height and never knows of the holes; a flat palm (js/kelo-ik.js) will not go into one: it needs a grip of its own as KELO_HANDLES has.
+2. Boots (pair 4): a real rubber boot (rounded shaft, open top, foot, heel, tread), small, the same in the rack and on his feet: tools/blender/farm/farmhouse_in.py line 312, node tool__boot. farmLifeBootsShift counts on its rim at 0.24 m and its foot 0.088 x 0.25.
+3. Beans (pair 5): pods in his fingers on the way to the crate, and in it as it fills (js/farm2year.js farmPickBed: `one` is what he carries, crate.userData.fill; not looked at whether beans have either).
+4. Forklift (pair 6): right fingers round the knob, left round the rim: they stand open beside them (js/cabcontrols.js cabMastHand, grip 0.85 is asked).
+5. Truck weld (pair 7): the yellow squares are js/scene.js weldingSparks, THREE.Points of 0.07 with no picture on them; the benches have js/weldlook.js weldSparksMake, weldSparksThrow. The same there and wherever he welds, grinds or cuts away from a bench; list the places that had them.
+6. The same eight pairs again (scenes/sheet13.xj.js); labels of 2 and 5: live has no crate.
+7. The sweep. LA: 31 of 33 played (iceCream, pacificSurf at the coast not), at most 200 s each, so 14 or more not to their end; the misses in tools-la-17.txt: a tee and a top 14, 15 cm off his palm (Sunset Threads), a tee 19 and skates 10 cm into his hand, a salad 6 cm in him. Cooking, pastimes (^(do|own):, 114) and #12's 117 NOT played.
+The loppers' lower handle in his hip: 127 looks, none over 3 cm, 2.1 at the most.
 
 ## 3. Probes
 scenes/orchard, boots, prune, dig (.xj.js), sheet13.xj.js (big pictures from places given in his frame).

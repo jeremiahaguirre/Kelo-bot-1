@@ -473,6 +473,8 @@ function garageFramePoint(ctx) {
       return best ? () => best : null;
     }
 // The weld itself at point() (world): his right palm a gun's length short of it
+// The arc at the crack while he welds it, as at the welding table (js/weldlook.js); p: the crack, the world
+function garageMigArc(ctx, T, p) { const tip = garageMigTip(T); weldLooseArc(p || tip, tip, (indoorTrip.pos ? indoorTrip.pos.y : ctx.site.group.position.y) + 0.02); }
 async function garageMigWeld(ctx, T, point, title, ms, anim, speech) {
       if (!T || carriedObject !== T.gun) return garageStep(ctx, point, title, ms, anim, speech);
       const p = point(); if (!p) return machineStep(ctx, title, ms, anim, speech);
@@ -767,7 +769,7 @@ registerWorkshopMachine({
         const T = await garageMigTake(ctx); if (hood || T) { ctx.say('Back to the cracked frame', 'The gun in my hand, its lead behind me.'); await ctx.walk(back.x, back.z); } if (hood) { faceGear.dark = true; await faceGearDown(true); }
         const crack = garageFramePoint(ctx) || low; await garageMigWeld(ctx, T, crack, 'MIG welding the cracked frame', 4500, (k, t) => {
           if (u.tip) wsGlowSet(u.tip, Math.random());
-          if (typeof wsSpray === 'function') wsSpray(ctx.model, garageLocal(ctx.model, garageMigTip(T) || garageCarSide()), { color: 0xffb74d, rate: 3, speed: 1.2, up: 0.9, size: 0.012, floor: 0.02, life: 0.45, max: 36 });
+          garageMigArc(ctx, T, crack());
         }, hood ? 'Helmet down. A nice stack of dimes.' : 'A nice stack of dimes.');
         if (hood) await faceGearDown(false); await garageMigBack(ctx, T);
         await gloveDone(ctx); if (hood) await faceGearOff(ctx);
@@ -1002,7 +1004,7 @@ async function plasmaCut(ctx, name) {
       // (the torch travels from its home to the first point, and back again after: it never jumps)
       const travel = async (x, z) => { const p = plasmaToolAt(u); await ctx.animate(1200, k => { const e = k * k * (3 - 2 * k); plasmaToolTo(u, p.x + (x - p.x) * e, p.z + (z - p.z) * e); }); };
       // (his eyes on the torch before the arc is lit, while it cuts and till it is home again: he looked at the screen, BUG-333)
-      const lookV = new THREE.Vector3(), look = () => u.torch.getWorldPosition(lookV), before = typeof keloFocus !== 'undefined' ? keloFocus.fn : null;
+      const cut = new THREE.Vector3(), bed = new THREE.Vector3(), lookV = new THREE.Vector3(), look = () => u.torch.getWorldPosition(lookV), before = typeof keloFocus !== 'undefined' ? keloFocus.fn : null;
       if (typeof setKeloFocus === 'function') setKeloFocus(look);
       try {
         await travel(PLASMA_CUT_X + pts[0].x, PLASMA_Z + pts[0].z);
@@ -1014,7 +1016,7 @@ async function plasmaCut(ctx, name) {
           u.arc.visible = b.down;
           wsGlowSet(u.arc, b.down ? 0.8 + Math.random() * 0.2 : 0);
           showKerf(f);
-          if (b.down) wsSpray(m, new THREE.Vector3(tx, PLASMA_ON_SLATS - 0.03, tz), { color: 0xffa94d, rate: 3, speed: 0.4, up: -0.2, size: 0.012, floor: 1.22, life: 0.4, max: 40 });
+          if (b.down) weldLooseSparks(m.localToWorld(cut.set(tx, PLASMA_ON_SLATS - 0.03, tz)), m.localToWorld(bed.set(tx, 1.22, tz)).y);   // (down through the slats onto the water, as the jet blows them)
         }, 'Shade 5 lenses down. The arc screams through the steel.');
         u.arc.visible = false;
         wsGlowSet(u.arc, 0);

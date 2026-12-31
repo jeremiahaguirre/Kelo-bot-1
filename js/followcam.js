@@ -183,6 +183,7 @@ const FCAM_RIDE_CLEAR_S = 0.5, FCAM_RIDE_OUT = 4;   // (at the wheel: all of the
 const FCAM_RISE_S = 1.2;                    // (...and as long as this it may be on its way up over what is behind the vehicle)
 const FCAM_CORNER_S = 0.35;                 // so long before a house of LA comes between them it follows him round
 const FCAM_MIN = 1.2;                       // never drawn in closer than this
+const FCAM_RIDE_TOP = 22;                   // units a second, the lens at the wheel, whatever makes it move
 const FCAM_LENS_SPEED = 5;                  // the lens catches up with where it belongs at this much a second...
 const FCAM_STEP_QUICK = 3;                  // from one of his steps to the next no more than this times faster (it shot off at 30 a second as he set off in the garage, BUG-761)
 const FCAM_LENS_TOP = 11;                   // ...faster from further off, up to this
@@ -569,6 +570,7 @@ function fcamLensStep(V, S, yaw, pitch, dist, dt, cast, floorAt) {
   // (far behind him, as after a ride, the turn alone swept it round at 40 units a second: at most at its top speed;
   // the player's own hand on the view is followed as it is)
   const arc = (Date.now() - fcamState.lastUserOrbitAt < 500 ? Infinity : FCAM_LENS_TOP * Math.max(1, V.quick || 1)) * dt / Math.max(1, Math.hypot(P.x - V.s.x, P.z - V.s.z));
+  const own = Math.hypot(S.x - V.s.x, S.y - V.s.y, S.z - V.s.z);
   const turn = V.stepYaw === undefined ? 0 : Math.max(-arc, Math.min(arc, fcamWrapAngle(yaw - V.stepYaw))), c = Math.cos(turn), n = Math.sin(turn);
   V.stepYaw = yaw;
   const rx = P.x - V.s.x, ry = P.y - V.s.y, rz = P.z - V.s.z;
@@ -605,12 +607,12 @@ function fcamLensStep(V, S, yaw, pitch, dist, dt, cast, floorAt) {
     const near = V.reach < FCAM_NEED && !(V.rideT > 0) && (V.still < 0.9 || Boolean(V.boxed) || Math.abs(V.yawV) > 0.3);
     // (drawn in again soon after it was let out: while he stands there it waits twice as long each time before it
     // tries again; forgotten as he walks on)
-    // (a vehicle too: it moves on all the time, so there it is forgotten at a fifth of that pace)
-    V.pumps = Math.max(0, (V.pumps || 0) - (V.rideT > 0 ? dt / 5 : V.still > 0.4 ? 0 : dt));
+    // (a vehicle too: it moves on all the time, so there it is forgotten at a fifth of that pace; what was on foot does not count)
+    V.pumps = V.rideT > 0 && V.rideT < 1 ? 0 : Math.max(0, (V.pumps || 0) - (V.rideT > 0 ? dt / 5 : V.still > 0.4 ? 0 : dt));
     V.outFor = V.letOut ? 0 : Math.min(9, (V.outFor === undefined ? 9 : V.outFor) + dt);   // (s since it was last let out)
-    if (room < V.reach - 0.05) { if (!V.drawing && V.outFor < 5) V.pumps = Math.min(5, V.pumps + 1); V.drawing = true; V.letOut = false; } else V.drawing = false;
+    if (room < V.reach - 0.05) { if (!V.drawing && V.outFor < 5) V.pumps = Math.min(V.rideT > 0 ? 3 : 5, V.pumps + 1); V.drawing = true; V.letOut = false; } else V.drawing = false;
     if (room < V.reach - 0.05) { V.reach = Math.max(room, V.reach - FCAM_IN_SPEED * dt); V.hold = (near ? 0.15 : V.rideT > 0 ? FCAM_RIDE_CLEAR_S : V.reach < dist * 0.5 ? FCAM_CLEAR_S * 0.4 : FCAM_CLEAR_S) * 2 ** Math.ceil(V.pumps); }
-    else { V.hold = Math.max(0, Math.min(V.hold || 0, near ? 0.15 : V.rideT > 0 ? FCAM_RIDE_CLEAR_S : 99) - dt); const to = near ? Math.max(more, Math.min(room, FCAM_NEED)) : more; if (!V.hold && to > V.reach + (near ? 0.05 : 0.4)) V.letOut = true; if (V.letOut) { V.reach = Math.min(Math.max(V.reach, to), V.reach + Math.max(V.rideT > 0 ? Math.max(FCAM_RIDE_OUT, (dist - V.reach) * 1.5) : FCAM_OUT_SPEED, (dist * 0.7 - V.reach) * 2, near ? (FCAM_NEED - V.reach) * 5 : 0) * dt); if (V.reach >= to - 0.01) V.letOut = false; } }
+    else { V.hold = Math.max(0, Math.min(V.hold || 0, near ? 0.15 : V.rideT > 0 ? FCAM_RIDE_CLEAR_S * 2 ** Math.ceil(V.pumps) : 99) - dt); const to = near ? Math.max(more, Math.min(room, FCAM_NEED)) : more; if (!V.hold && to > V.reach + (near ? 0.05 : 0.4)) V.letOut = true; if (V.letOut) { V.reach = Math.min(Math.max(V.reach, to), V.reach + Math.max(V.rideT > 0 ? Math.max(FCAM_RIDE_OUT, (dist - V.reach) * 1.5) : FCAM_OUT_SPEED, (dist * 0.7 - V.reach) * 2, near ? (FCAM_NEED - V.reach) * 5 : 0) * dt); if (V.reach >= to - 0.01) V.letOut = false; } }
     if (V.reach >= dist - 0.02 && V.clearT > FCAM_CLEAR_S) V.short = false;
   } else V.reach = dist;
   let G = at(Math.min(dist, V.reach));
@@ -687,7 +689,11 @@ function fcamLensStep(V, S, yaw, pitch, dist, dt, cast, floorAt) {
       gx = S.x + Math.sin(a) * r; gz = S.z + Math.cos(a) * r;
     }
   }
-  exploreArmSlide(cast, P, gx - x0, Q.y + ey * k - y0, gz - z0);
+  // (at the wheel: carried along, swung round and catching up all at once it went 0.86 u in a frame behind a fast pickup in a bend. All of it together at most FCAM_RIDE_TOP, or a little
+  // more than what he drives goes itself: then it is there a little later)
+  let sx = gx - x0, sy = Q.y + ey * k - y0, sz = gz - z0;
+  if (V.rideT > 0 && Date.now() - fcamState.lastUserOrbitAt > 500) { const l = Math.hypot(sx, sy, sz), top = Math.max(FCAM_RIDE_TOP * dt, own + 2 * dt); if (l > top) { sx *= top / l; sy *= top / l; sz *= top / l; } }
+  exploreArmSlide(cast, P, sx, sy, sz);
   // Something came up to it (a door swinging, a machine's arm): off it, sideways
   // (once at a limited speed; again at once if that still leaves it nearer than the hard clearance)
   for (let again = 0; again < 2; again++) {

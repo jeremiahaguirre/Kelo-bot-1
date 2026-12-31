@@ -10,6 +10,7 @@ const SEATBELT = {
   half: 0.037, thick: 0.006, off: 0.008,   // half its width, its thickness, how far it lies off him (units)
   steps: 30,                    // pieces along each of its two stretches
   on: 3.1, off_s: 2.6,          // seconds it takes him
+  shares: [0.38, 0.26, 0.14, 0.02, -0.1],   // how far in from his shoulder to his neck it crosses it: the first of these where it is clear of his head (big heads rest on the shoulders: there it goes further out)
   again: 0.5                    // a worn one is laid anew over him so often: he breathes, leans, changes his skin
 };
 const seatbelt = { id: null, k: 0, way: 0, t: 0, C: null, mesh: null, hold: null, hands: null, busy: false, cut: null, cutAt: -1, tongue: null };
@@ -60,7 +61,7 @@ function seatbeltTake(id, C) {
       return true;
     }
 function seatbeltLetGo() {
-      const S = seatbelt; if (!S.id) return;
+      const S = seatbelt; if (!S.id) return; S.shareOf = null; S.share = undefined;
       if (S.hang) S.hang.visible = true; if (S.tongue && S.rest) S.tongue.position.copy(S.rest);
       if (S.mesh) { if (S.mesh.parent) S.mesh.parent.remove(S.mesh); S.mesh.geometry.dispose(); }
       if (S.hands) for (const s in S.hands) if (S.hands[s].parent) S.hands[s].parent.remove(S.hands[s]);
@@ -81,7 +82,7 @@ function seatbeltAlong(P, u, out) {
 function seatbeltSpots() {
       const S = seatbelt, C = S.C, W = C.wrap, inv = _sbI.copy(W.matrixWorld).invert(), get = o => new THREE.Vector3().setFromMatrixPosition(o.matrixWorld).applyMatrix4(inv), F = C.fwd, R = C.right;
       const neck = get(keloHead), sh = get(keloLeftArm), hip = get(keloBody), p = (o, f, y, r) => o.clone().addScaledVector(F, f).add(_sbQ.set(0, y, 0)).addScaledVector(R, r), side = Math.sign(sh.clone().sub(hip).dot(R)) || 1;
-      return { neck, sh, hip, side, mid: p(hip, 0.42, 0.24, -0.07 * side), out: p(hip, 0.27, 0.16, 0.42 * side), near: p(hip, 0.42, 0.24, 0.22 * side), over: sh.clone().lerp(neck, 0.38).add(new THREE.Vector3(0, 0.05, 0)), lap: p(hip, 0.2, 0.15, 0) };
+      return { neck, sh, hip, side, mid: p(hip, 0.42, 0.24, -0.07 * side), out: p(hip, 0.27, 0.16, 0.42 * side), near: p(hip, 0.42, 0.24, 0.22 * side), over: sh.clone().lerp(neck, S.share === undefined ? SEATBELT.shares[0] : S.share).add(new THREE.Vector3(0, 0.05, 0)), lap: p(hip, 0.2, 0.15, 0) };
     }
 function seatbeltHands(dt) {
       const S = seatbelt, C = S.C, T = S.spots, on = S.way > 0; S.t += dt; const t = S.t, u = (a, b) => (t - a) / (b - a);
@@ -103,10 +104,9 @@ function seatbeltHands(dt) {
 // --- The strap over him ----------------------------------------------------------------------------------
 // The triangles it may lie on: his trunk, the top of his outer arm and both his thighs, each in its own bone's frame
 let seatbeltFig = null;
-function seatbeltFigure() {
-      const skin = typeof keloSkinBuilt !== 'undefined' && keloSkinBuilt ? keloSkinBuilt.skin : '', F = seatbeltFig; if (F && F.skin === skin && F.body === keloBody && F.n === keloBody.children.length && performance.now() - F.at < 4000) return F.parts;
-      const joints = new Set([keloHead, keloLeftArm, keloRightArm, keloLeftLeg, keloRightLeg, keloLeftKnee, keloRightKnee, keloLeftElbow, keloRightElbow]), pack = typeof keloSkinRig !== 'undefined' && keloSkinRig && keloSkinRig.pack, parts = [], v = new THREE.Vector3();
-      [[keloBody, null], [keloLeftArm, 0.16], [keloLeftLeg, null], [keloRightLeg, null]].forEach(([bone, near]) => {
+// The triangles of what one of his bones carries, in that bone's frame, without what hangs on the next joint
+function seatbeltTris(bone, near) {
+      const joints = new Set([keloHead, keloLeftArm, keloRightArm, keloLeftLeg, keloRightLeg, keloLeftKnee, keloRightKnee, keloLeftElbow, keloRightElbow]), pack = typeof keloSkinRig !== 'undefined' && keloSkinRig && keloSkinRig.pack, v = new THREE.Vector3();
         bone.updateWorldMatrix(true, true); const inv = new THREE.Matrix4().copy(bone.matrixWorld).invert(), out = [];
         const go = o => {
           if (o !== bone && (joints.has(o) || o === pack || o.visible === false)) return;
@@ -121,8 +121,11 @@ function seatbeltFigure() {
           }
           o.children.forEach(go);
         };
-        go(bone); parts.push({ bone, tris: new Float32Array(out) });
-      });
+        go(bone); return new Float32Array(out);
+    }
+function seatbeltFigure() {
+      const skin = typeof keloSkinBuilt !== 'undefined' && keloSkinBuilt ? keloSkinBuilt.skin : '', F = seatbeltFig; if (F && F.skin === skin && F.body === keloBody && F.n === keloBody.children.length && performance.now() - F.at < 4000) return F.parts;
+      const parts = [[keloBody, null], [keloLeftArm, 0.16], [keloLeftLeg, null], [keloRightLeg, null]].map(([bone, near]) => ({ bone, tris: seatbeltTris(bone, near) }));
       seatbeltFig = { skin, body: keloBody, n: keloBody.children.length, at: performance.now(), parts }; return parts;
     }
 // A band pulled taut from [0, 0] to [L, 0] round the points, over their upper side: the hull's way from the one to the other. An end that lies inside them (his belly
@@ -160,6 +163,24 @@ function seatbeltLay(A, B, via, inv, keep, fresh) {
       if (fresh) { const on = pts.filter(q => H.some((b, i) => { if (!i) return false; const a = H[i - 1], x = b[0] - a[0], y = b[1] - a[1], l = x * x + y * y || 1, f = Math.max(0, Math.min(1, ((q[0] - a[0]) * x + (q[1] - a[1]) * y) / l)); return Math.hypot(q[0] - a[0] - x * f, q[1] - a[1] - y * f) < 0.03; })).map(q => keep[q[2]]); keep.length = 0; for (const q of on) keep.push({ bone: q.bone, at: new THREE.Vector3(q.x, q.y, q.z).applyMatrix4(q.back) }); }
       return H;
     }
+// How deep the strap would lie in his head's underside when it crosses his shoulder there: the head's surface on the strap's own track that is under it
+function seatbeltInHead(H, A, head, inv) {
+      const e = _sbM.multiplyMatrices(inv, keloHead.matrixWorld).elements, w = SEATBELT.half, U = _sbU, O = _sbO, N = _sbN, q = new Float64Array(9); let most = 0;
+      const at = s => { for (let i = 1; i < H.length; i++) if (s <= H[i][0] && s >= H[i - 1][0]) return H[i - 1][1] + (H[i][1] - H[i - 1][1]) * (s - H[i - 1][0]) / Math.max(1e-6, H[i][0] - H[i - 1][0]); return -Infinity; };
+      const is = (s, h) => { const d = at(s) + SEATBELT.off - h; if (h > 0 && d > most) most = d; };
+      for (let i = 0; i < head.length; i += 9) {
+        for (let k = 0; k < 9; k += 3) { const x = head[i + k], y = head[i + k + 1], z = head[i + k + 2], a = e[0] * x + e[4] * y + e[8] * z + e[12] - A.x, b = e[1] * x + e[5] * y + e[9] * z + e[13] - A.y, c = e[2] * x + e[6] * y + e[10] * z + e[14] - A.z; q[k] = a * U.x + b * U.y + c * U.z; q[k + 1] = a * O.x + b * O.y + c * O.z; q[k + 2] = a * N.x + b * N.y + c * N.z; }
+        if ((q[2] > w && q[5] > w && q[8] > w) || (q[2] < -w && q[5] < -w && q[8] < -w)) continue;
+        for (let k = 0; k < 9; k += 3) { const b = (k + 3) % 9, da = q[k + 2], db = q[b + 2]; if (Math.abs(da) <= w) is(q[k], q[k + 1]); for (const c of [-w, w]) if ((da - c) * (db - c) < 0) { const f = (c - da) / (db - da); is(q[k] + (q[b] - q[k]) * f, q[k + 1] + (q[b + 1] - q[k + 1]) * f); } }
+      }
+      return most;
+    }
+// Where over his shoulder it goes in the skin he wears, looked for once
+function seatbeltShare(inv) {
+      const S = seatbelt, head = seatbeltTris(keloHead, null); let best = SEATBELT.shares[0], least = Infinity;
+      for (const f of SEATBELT.shares) { S.share = f; const T = S.spots = seatbeltSpots(), H = seatbeltLay(S.reel, S.buckle, T.over, inv, [], true), d = seatbeltInHead(H, S.reel, head, inv); if (d < least - 0.002) { least = d; best = f; } if (d < 0.003) break; }
+      S.share = best; S.spots = seatbeltSpots(); return least;
+    }
 // That way as a band of the mesh: evenly along it, its width across the way it lies, turned to `ends` where it is held
 function seatbeltDraw(first, A, H, ends) {
       const G = seatbelt.mesh.geometry, P = G.attributes.position, Nn = G.attributes.normal, n = SEATBELT.steps, U = _sbU.clone(), O = _sbO.clone(), N = _sbN.clone(), w = SEATBELT.half, th = SEATBELT.thick / 2, at = [0]; let L = 0;
@@ -187,7 +208,7 @@ function seatbeltFrame(dt) {
       if (state.riding !== S.id || !S.mesh.parent || seatbeltCab(S.id) !== S.C) { seatbeltLetGo(); return; }
       const W = S.C.wrap; W.updateWorldMatrix(true, true); keloGroup.updateWorldMatrix(true, true); S.spots = seatbeltSpots();
       if (S.busy) { seatbeltHands(dt); if (!S.id) return; } else { S.inIt = true; S.hold = null; }
-      const inv = _sbI.copy(W.matrixWorld).invert().clone(), T = S.spots;
+      const inv = _sbI.copy(W.matrixWorld).invert().clone(), skin = typeof keloSkinBuilt !== 'undefined' && keloSkinBuilt ? keloSkinBuilt.skin : ''; if (S.shareOf !== skin) { S.shareOf = skin; S.inHead = seatbeltShare(inv); S.cut = null; } const T = S.spots;
       // the tongue: in the hand that has it, in the buckle, or hanging
       if (S.inIt) S.at.copy(S.buckle); else if (S.hold) { const h = S.hold === 'l' ? keloLeftHand : keloRightHand; _sbP.set(0, -KELO_PALM, 0).applyMatrix4(h.matrixWorld).applyMatrix4(inv); S.at.lerp(_sbP, 1 - Math.exp(-45 * dt)); } else S.at.copy(S.stow);
       S.tongue.position.copy(S.tongue.parent.worldToLocal(W.localToWorld(_sbP.copy(S.at))));

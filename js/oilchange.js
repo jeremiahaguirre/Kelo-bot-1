@@ -538,7 +538,7 @@ function oilRoom(at, front) {
       return !w || s < 0.35 || !(w[at] < Infinity) || w[at] - x > 2 ? Infinity : (w[at] - x - front) / s;
     }
 // How far from its side he stands: from what he takes hold of, from what comes out over his head, and at the most
-const OIL_SIDE = { hold: 0.5, head: 0.47, most: 0.9, fill: 0.6 };
+const OIL_SIDE = { hold: 0.5, head: 0.56, most: 0.95, fill: 0.6 };
 // Where everything is for this machine, hall-local, and how high it goes up
 function oilSpec(v) {
       const mode = oilMode(v), mesh = vehicleMeshes[v.id], spot = hallLiftSpot(mode), G = wnBuilt.hall.position, F = G.y + HALL_FLOOR_Y;
@@ -565,7 +565,7 @@ function oilSpec(v) {
           for (const y of [1.3, 1.15, 1.45, 1]) { const g = side(z, y); if (g < Infinity && (!S.glass || g < S.glass.x - 0.05)) S.glass = { x: g, y, z }; } }
         // (how far out its side comes at the height of his head, bent knees or straight, where he works at it and at its filler: oilHeadRoom)
         const wall = (z, y0, y1) => { let x = Infinity; for (let a = -0.6; a < 0.7; a += 0.3) for (let y = y0; y < y1; y += 0.2) x = Math.min(x, side(z + a, y)); return x; };
-        S.wall = [best.z, spot.z - 2.2].map(z => ({ z, x: wall(z, 1.25, 2.7), low: wall(z, 0.3, 1.2) }));   // (low: before his knees)
+        S.wall = [best.z, spot.z - 2.2].map(z => ({ z, x: wall(z, 1.25, 2.7) - 0.12, low: wall(z, 0.3, 1.2) }));   // (low: before his knees; 0.12: he looks down at his hands, as in js/garagehall.js garageWallAt: 8 to 14 cm of the excavator's cab in his head without it)
         Object.assign(S, { plug: best, filter: { x: best.x, y: Math.max(best.y + 0.1, 1.24), z: best.z + 0.3 }, line: { x: best.x, y: best.y, z: best.z - 0.28 }, stand: { x: stand, z: best.z }, pan: { x: best.x - 0.72, z: best.z - 0.72, h: -Math.PI / 2 } });
       } else {
         const hyd = oilJob.hyd, mid = /grader|combine/.test(v.kind), dz = mode === 'lift4' ? -1.25 : mid ? 1 : hyd ? -1.5 : -3, z   /* (the hydraulic tank: behind the cab) */ = spot.z + dz;

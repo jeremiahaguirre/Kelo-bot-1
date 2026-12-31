@@ -42,14 +42,14 @@ def boards():
 def fold(n, src, wide_px, to, contrast=1, colour=1, rough=None, lean=1.0, grain=False, flat=1.0):
     a = load(src); a = turn(a) if grain else a; save(n, tone(even(size(a, wide_px), flat), to, contrast, colour), rough, lean)
 def leather():
-    a = load('fabric_leather_02'); w = a.shape[1]; a = seamless(a, int(w * .43), int(w * .99), int(w * .14)); h = a.shape[0]; a = size(a, 448, 1024); save('cognac', tone(even(a, .5), 0x8d5230, .9, .8), (.46, .9), 1.0)   # (without its seam: 0.21 x 0.5 m are left)
+    a = load('fabric_leather_02'); w = a.shape[1]; a = seamless(a, int(w * .43), int(w * .99), int(w * .14)); h = a.shape[0]; a = size(a, 448, 1024); save('cognac', tone(even(a, .5), 0xa56f42, .9, .75), (.46, .9), 1.0)   # (without its seam: 0.21 x 0.5 m are left)
 def viola():
     """Calacatta Viola: no scan has its broad vein, so the stone, its fine structure and polish are ambientCG's Marble001, the course of the vein is ours (tools/blender/penthouse/textures.py) and what fills it the violet-grey breccia of Marble012."""
     stone, fill = size(even(load('Marble001'), .8), 1024), size(load('Marble012'), 1024); v = np.asarray(Image.open(os.path.join(OUT, '../blender/viola_diff_1k.webp')).convert('RGB').resize((2048, 2048), Image.LANCZOS)).astype('f') / 255; g = v.mean(2); m = np.clip((np.quantile(g, .8) - g) / .30, 0, 1) ** .8
     w = 2048; stone, fill = np.tile(stone, (2, 2, 1)), np.tile(fill, (2, 2, 1)); f = fill[..., :3].mean(2); f = f / f.mean(); m = np.clip(m * (.75 + 1.1 * np.clip(1.15 - f, 0, 1)), 0, 1)
     a = tone(stone, 0xece7e0, .9, .8); col = hexa(0x7d6670) * np.clip(f, .35, 1.6)[..., None]; a[..., :3] = a[..., :3] * (1 - m[..., None]) + col * m[..., None]; a[..., 3:5] *= .25; a[..., 5] = .10 + .10 * m + .5 * (a[..., 5] - a[..., 5].mean()); a[..., 5] = np.clip(a[..., 5], .06, .4); save('viola', a)
 def arabescato(): a = size(even(load('Marble005'), .5), 1024); a = tone(a, 0xe6e5e1, .95, .25); a[..., 3:5] *= .3; save('arabescato', a, (.30, .6))   # (honed)
-ALL = {'viola': viola, 'arabescato': arabescato,
+ALL = {'cognac': leather, 'oakboards': boards, 'viola': viola, 'arabescato': arabescato,
   'oak': lambda: fold('oak', 'oak_veneer_01', 1024, 0xb08a5c, 1, .9, (.48, 1)), 'walnut': lambda: fold('walnut', 'black_walnut_veneer_02', 1024, 0x7c5338, 1.15, .9, (.42, 1), .8, True),
   'linen': lambda: fold('linen', 'rough_linen', 512, 0xe2dacb, 1.5, .5, (.92, .6), 1.3), 'boucle': lambda: fold('boucle', 'curly_teddy_natural', 512, 0xe0d6c5, 1.0, .8, (.95, .4), 1.0), 'velvet': lambda: fold('velvet', 'velour_velvet', 512, 0xc8c8c8, 1.2, .1, (.78, 1)),
   'plaster': lambda: fold('plaster', 'clay_plaster', 1024, 0xeee9df, .28, .5, (.72, .7), .6), 'bookcloth': lambda: fold('bookcloth', 'book_pattern', 512, 0xc0c0c0, .8, .25, (.70, .8))}

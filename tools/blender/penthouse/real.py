@@ -464,7 +464,7 @@ def lightline(P, x0, x1, z0, z1, y, r=.6, w=.05, watts=60):
     o = grid(A, 'led', True); o['open'] = 1; o.data.flip_normals() if o.data.polygons[0].normal.z > 0 else None; grid(B, 'champagne', True)['open'] = 1; grid([[tuple(Vector(q) + (Vector(L[i]) - (Vector(b[1]) + Vector(b[0])) / 2) * 0) for q in b] for i, b in enumerate(A)], 'led', True) if 0 else None
     long_ = 2 * (x1 - x0 + z1 - z0); m = int(long_ / 1.3); step = [sum((Vector(L[(j + 1) % n]) - Vector(L[j])).length for j in range(i)) for i in range(n)]
     for i in range(m):
-        d = (i + .5) / m * step[-1]; j = max(j for j in range(n) if step[j] <= d); e = (Vector(L[(j + 1) % n]) - Vector(L[j])); q = Vector(L[j]) + e.normalized() * (d - step[j]); glow(q.x, q.y - .03, q.z, watts * long_ / m / 50, .06, 'SPOT', 165)
+        d = (i + .5) / m * step[-1]; j = max(j for j in range(n) if step[j] <= d); e = (Vector(L[(j + 1) % n]) - Vector(L[j])); q = Vector(L[j]) + e.normalized() * (d - step[j]); glow(q.x, q.y - .10, q.z, watts * long_ / m / 50, .06, 'SPOT', 165)
     furn.S = was
 def ringlamp(x, y, z, h=1.6, r=.24, turn=0, watts=20):
     """A floor or table lamp: a ring of light standing on edge on a slim stem and a stone foot."""

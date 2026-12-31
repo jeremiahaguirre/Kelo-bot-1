@@ -5,7 +5,7 @@
 // One list for Blender and the game (bake.py reads it out of this file: plain JSON between the marks). scan: its pictures in assets/textures/scans,
 // wide: metres they fill; tint: colour over the picture, or the colour itself; whole: the picture is laid out piece by piece; night: it glows after dark
 const LA_PH_LOOKS = /*looks*/ {
-  "oak": { "scan": "oakboards", "blend": "oak", "wide": 1.83, "rough": 0.95, "shine": 0.22, "finish": "floor" },
+  "oak": { "scan": "oakboards", "blend": "oak", "wide": 1.83, "bump": 0.6, "weave": 0.22, "rough": 0.95, "shine": 0.22, "finish": "floor" },
   "plaster": { "scan": "plaster", "wide": 2.0, "weave": 0.35, "finish": "plaster" }, "plasterpot": { "scan": "plaster", "wide": 0.9, "tint": "#cfc6b6", "bump": 1.6, "finish": "plaster" },
   "walnut": { "scan": "walnut", "wide": 0.8, "shine": 0.14, "finish": "darkwood" }, "tread": { "scan": "oak", "wide": 1.83, "tint": "#fff4e2", "finish": "oak" }, "oakfront": { "scan": "oak", "wide": 1.83, "tint": "#e6d2b8", "finish": "oak" },
   "linen": { "scan": "linen", "wide": 0.42, "tint": "#ece6da", "bump": 1.8, "weave": 1.6, "finish": "canvas" }, "cushion": { "scan": "linen", "wide": 0.42, "finish": "canvas" }, "curtain": { "scan": "linen", "wide": 0.27, "tint": "#f4eee4", "finish": "canvas" }, "sheer": { "scan": "linen", "wide": 0.27, "opacity": 0.5, "finish": "canvas" },
@@ -15,7 +15,7 @@ const LA_PH_LOOKS = /*looks*/ {
   "boucle": { "scan": "boucle", "wide": 0.33, "finish": "wool" }, "sage": { "scan": "boucle", "wide": 0.30, "tint": "#666b45", "finish": "wool" }, "rustwool": { "scan": "boucle", "wide": 0.14, "tint": "#b86a40", "finish": "wool" }, "sagewool": { "scan": "boucle", "wide": 0.14, "tint": "#a0a785", "finish": "wool" },
   "viola": { "scan": "viola", "wide": 3.6, "finish": "marble", "place": true }, "arabescato": { "scan": "arabescato", "wide": 2.6, "finish": "marble" },
   "piano": { "tint": "#0b0a0a", "rough": 0.07, "shine": 0.4, "finish": "painted" }, "black": { "tint": "#1d1e20", "rough": 0.42, "metal": 0.7, "finish": "steel" }, "bronze": { "tint": "#71502f", "rough": 0.36, "metal": 1, "finish": "brass" }, "brass": { "tint": "#c9a160", "rough": 0.24, "metal": 1, "finish": "brass" },
-  "champagne": { "tint": "#b39a7a", "rough": 0.3, "metal": 1, "finish": "brass" }, "led": { "tint": "#fff8ee", "rough": 0.4, "night": "#ffcb92", "on": 1.2, "double": true, "finish": "painted" },
+  "champagne": { "tint": "#b39a7a", "rough": 0.3, "metal": 1, "finish": "brass" }, "led": { "tint": "#fff8ee", "rough": 0.4, "night": "#ffe2c4", "on": 1.25, "double": true, "finish": "painted" },
   "steel": { "tint": "#b9bcbe", "rough": 0.32, "metal": 1, "finish": "steel" }, "castgold": { "tint": "#a9813f", "rough": 0.42, "metal": 1, "finish": "brass" }, "zinc": { "tint": "#878178", "rough": 0.5, "metal": 0.0, "finish": "painted" }, "spandrel": { "tint": "#3f4f4a", "rough": 0.35, "metal": 0.4, "finish": "painted" },
   "props": { "scan": "props", "whole": true, "double": true, "finish": "painted" }, "books": { "scan": "books", "whole": true, "shine": 0.3, "finish": "books" },
   "shade": { "scan": "linen", "wide": 0.27, "tint": "#fff3dd", "night": "#ffc27a", "on": 1.1, "finish": "canvas" }, "bulb": { "tint": "#fff1d8", "rough": 0.4, "night": "#ffd6a0", "on": 1.4 }, "opal": { "tint": "#fff6ea", "rough": 0.25, "night": "#ffe0b4", "on": 1.1 }, "striplight": { "tint": "#fff1d8", "rough": 0.5, "night": "#ffcf94", "on": 0.9 }, "downlight": { "tint": "#fff6ea", "rough": 0.4, "night": "#ffe2ba", "on": 1.3 },
@@ -27,7 +27,7 @@ function laPhBakedNote(gltf) { const k = gltf.scene.userData && gltf.scene.userD
 // How much of the daylight's picture shines at this hour, and its colour: white at noon, warm when the sun is low, blue as it goes. By day some of its lamps burn too
 // (dimmed: the depth of the room is far from the glass)
 // sun: what three panes with their thin metal film let through of it. tone: labaked.js
-const LA_PH_LIGHT = { day: 0.95, night: 0.55, lamps: 0.75, sun: 0.5, tone: [0.70, 1.6, 0.6], evening: 0.3, white: [1.05, 1, 0.93], lamplight: [1.12, 1, 0.76] };
+const LA_PH_LIGHT = { day: 1.5, night: 0.55, lamps: 0.75, sun: 0.5, tone: [0.66, 1.7, 0.42], evening: 0.3, white: [1.05, 1, 0.93], lamplight: [1.12, 1, 0.76] };
 function laPhBakedHour(W, room) {
       const S = SKY_STATE, L = LA_PH_LIGHT, n = Math.max(L.lamps, W.phU.phNight.value) * L.night, d = L.day * (0.05 + 0.95 * Math.min(1, S.day)) * (1 - 0.92 * S.night), k = S.dusk * (1 - S.night);
       const w = L.white, e = W.phU.phNight.value; room.U.lbTone.value.z = L.tone[2] + (L.evening - L.tone[2]) * e; room.U.lbTint.value.set(...L.lamplight.map(q => 1 + (q - 1) * e)); laBakedLight(room, [d * w[0] * (1 + 0.10 * k), d * w[1] * (1 - 0.10 * k), d * w[2] * (1 - 0.28 * k)], [n, n, n], S.night > 0.98 ? 0 : L.sun);
@@ -124,7 +124,7 @@ function laPhEvenMat(W, room, set) {
       const glow = set === 'glow', m = laBakedMat(W, room, set, { vertexColors: true, roughness: 0.5, finish: 'painted', ...(glow ? { emissive: new THREE.Color(1, 1, 1), emissiveIntensity: 0, side: THREE.DoubleSide } : {}) }), was = m.onBeforeCompile;
       m.onBeforeCompile = sh => {
         was(sh); sh.vertexShader = 'attribute vec2 lbRough; varying vec2 lbRM;\n' + sh.vertexShader.replace('#include <project_vertex>', '#include <project_vertex>\n\tlbRM = lbRough;'); sh.fragmentShader = 'varying vec2 lbRM;\n' + sh.fragmentShader;
-        if (glow) sh.fragmentShader = sh.fragmentShader.replace('#include <emissivemap_fragment>', 'totalEmissiveRadiance *= vColor.rgb;').replace('#include <color_fragment>', 'diffuseColor.rgb = vec3( 0.85 );');
+        if (glow) sh.fragmentShader = sh.fragmentShader.replace('#include <emissivemap_fragment>', 'totalEmissiveRadiance *= vColor.rgb;').replace('#include <color_fragment>', 'diffuseColor.rgb = vec3( 0.0 );');
         else sh.fragmentShader = sh.fragmentShader.replace('#include <roughnessmap_fragment>', 'float roughnessFactor = lbRM.x;').replace('#include <metalnessmap_fragment>', 'float metalnessFactor = lbRM.y;');
       };
       m.customProgramCacheKey = () => 'baked-' + set; return m;

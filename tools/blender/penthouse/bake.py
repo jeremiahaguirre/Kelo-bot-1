@@ -58,11 +58,12 @@ for o in P:
         if 'Col' not in N.nodes: q = N.nodes.new('ShaderNodeVertexColor'); q.name = 'Col'; q.layer_name = 'Col'; N.links.new(q.outputs[0], N.nodes['Principled BSDF'].inputs['Base Color'])
         k = 'paint'
     if k == 'viola' and 'UVMap' in me.uv_layers: me.uv_layers.remove(me.uv_layers['UVMap'])
-    if k == 'viola':   # (book-matched: the slabs' veins meet in the chimney's middle, 4.55, and at 4.38 m up; tables take theirs from where they stand)
+    if k == 'viola':   # (the chimney is one large slab as on sheet A-401, its vein falling across it, nowhere the same twice: mirrored it was a kaleidoscope; tables take theirs from where they stand)
         L = me.uv_layers.new(name='UVMap').data
+        high = min(w.co.z for w in me.vertices) > 1.6 and max(w.co.y for w in me.vertices) > -.8   # (the chimney over its mantel)
         for f in me.polygons:
             a = max(range(3), key=lambda i: abs(f.normal[i]))
-            for i in f.loop_indices: x, y, z = me.vertices[me.loops[i].vertex_index].co; u, v = ((x, z) if a == 1 else (-y + .9, z) if a == 0 else (x, -y)); u = u - 4.55; L[i].uv = ((abs(u) + .35 if -y < 1.5 and abs(u) < 1.75 else u + 7.7), (4.38 - abs(z - 4.38) if -y < 1.5 else v))
+            for i in f.loop_indices: x, y, z = me.vertices[me.loops[i].vertex_index].co; u, v = ((x, z) if a == 1 else (-y + .9, z) if a == 0 else (x, -y)); u = u - 4.55; L[i].uv = ((u * .62 + 2.5, z * .62 - .93) if high else (u + 7.7, v))
     elif not (k.startswith('art')): uv0(o)
     me.materials.clear(); me.materials.append(mat(part, k)); o['k'] = k; J.setdefault(part, []).append(o)
 
@@ -113,6 +114,26 @@ for o in own:   # (a key's front stands right before the black rail, no light re
 THIN = []   # (sheer cloth, each its place in the picture: light goes through it, so its folds have no dark side; the bake knows one side only)
 for o in own:
     if o['k'] == 'sheer' and o.get('sheet'): q = np.empty(len(o.data.loops) * 2, 'f'); o.data.uv_layers['UVLight'].data.foreach_get('uv', q); q = q.reshape(-1, 2); THIN.append((q.min(0), q.max(0)))
+CLOTH = [(r[5], r[0], r[1]) for r in A.R if r[2]['k'] in ('linen', 'cognac', 'rustpillow', 'sagepillow', 'linenpillow')]
+CEIL = [(r[5], r[0], r[1]) for r in A.R if r[2]['k'] == 'plaster' and r[2].data.materials[0].name.startswith('ceiling')]
+def lines(a):
+    """Bright spots smaller than 35 cm go from the ceiling: every lamp of the line of light touched it and left a bead there. Broad glows stay."""
+    k = 4
+    for (x, y), w, h in CEIL:
+        b = a[y:y + h, x:x + w].copy()
+        for f in (np.min, np.max):
+            for ax in (0, 1): p = [(0, 0)] * 3; p[ax] = (k, k); q = np.pad(b, p, mode='edge'); b = f(np.stack([q.take(range(i, i + b.shape[ax]), ax) for i in range(2 * k + 1)]), axis=0)
+        a[y:y + h, x:x + w] = np.minimum(a[y:y + h, x:x + w], b * 1.02)
+    return a
+def soft(a):
+    """The lamps' light on cushions a little smoothed: what was left of the bake's noise lay on the seats' fronts as patches."""
+    for (x, y), w, h in CLOTH:
+        b = a[y:y + h, x:x + w].copy()
+        for _ in range(3):
+            for ax in (0, 1):
+                p = [(0, 0)] * 3; p[ax] = (1, 1); q = np.pad(b, p, mode='edge'); n = b.shape[ax]; b = (q.take(range(n), ax) + q.take(range(1, n + 1), ax) * 2 + q.take(range(2, n + 2), ax)) / 4
+        a[y:y + h, x:x + w] = b
+    return a
 BARS = []   # (the frames' bars run through each other: where one lies in another it is dark, and a bar two points wide was black all along its edge)
 for o in own:
     if o['k'] == 'zinc':
@@ -201,10 +222,10 @@ NOTE = os.path.join(RAW, 'note.json')   # (SKIP=1: the light pictures stay as th
 if os.environ.get('SKIP'):
     RD, RN = json.load(open(NOTE))
     if os.environ.get('SKIP') == '2':   # (what is worked over after the bake, once more on the pictures as they lie there)
-        for n, R in (('day', RD), ('night', RN)): im = bpy.data.images.load(f'{OUT}/great-{n}.webp'); im.colorspace_settings.name = 'Non-Color'; w = im.size[0]; a = np.empty(w * w * 4, 'f'); im.pixels.foreach_get(a); write(through(a.reshape(w, w, 4)[..., :3] ** 2 * R), f'{OUT}/great-{n}.webp', R)
+        for n, R in (('day', RD), ('night', RN)): a = through(np.load(os.path.join(RAW, n + '.npy')).astype('f')); a = soft(lines(a)) if n == 'night' else a; write(a if n == 'day' else half(a) if SIZE % 3 == 0 else half2(a), f'{OUT}/great-{n}.webp', R)
 else:
     shine(day=SKY, matt=True); day = bake(B, SIZE, SPP); shine(sunny=SUN, matt=True); day = denoise(day + bake(B, SIZE, SPP, ('INDIRECT',))); RD = rng(day); np.save(os.path.join(RAW, 'day.npy'), day.astype('f2')); write(through(day), OUT + '/great-day.webp', RD)
-    shine(night=1, matt=True); night = denoise(bake(B, SIZE, SPP)); RN = rng(night); np.save(os.path.join(RAW, 'night.npy'), night.astype('f2')); night = through(night); write(half(night) if SIZE % 3 == 0 else half2(night), OUT + '/great-night.webp', RN); json.dump([RD, RN], open(NOTE, 'w'))
+    shine(night=1, matt=True); night = denoise(bake(B, SIZE, SPP)); RN = rng(night); np.save(os.path.join(RAW, 'night.npy'), night.astype('f2')); night = soft(lines(through(night))); write(half(night) if SIZE % 3 == 0 else half2(night), OUT + '/great-night.webp', RN); json.dump([RD, RN], open(NOTE, 'w'))
 EYE = (5.2, 1.7, 10.6); rounds = []
 for n, s in (('day', dict(day=SKY, sunny=0)), ('night', dict(night=1))) if not os.environ.get('SKIP') else ():
     shine(**s); camera(EYE, (5, 1.7, 0), size=(1024, 512), pano=True); a = picture(48 if SPP > 40 else 16); R = min(24.0, float(np.quantile(a, .999))); rounds.append(R); write(a, OUT + f'/great-round-{n}.webp', R, 90)

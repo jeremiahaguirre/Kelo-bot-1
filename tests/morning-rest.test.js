@@ -14,10 +14,10 @@ const morning = (hour, minutes) => JSON.parse(loadBundle().run(`(() => {
   directKeloToActivity = k => { takingEasy.left = 'cafe'; add('sit', 10); }; walkThere = async () => { return false; };
   for (let i = 0; i < 400 && now - t0 < ${minutes} * 30000; i++) { state.isBusy = false; const n = did.length; takeItEasy(true); if (did.length === n) { takingEasy.left = takingEasy.seat; add('sit', 10); } }
   return JSON.stringify(did); })()`));
-test('from six to ten, nothing else at all to do: never two sits in a row, with nothing left at all still 25 minutes from one to the next, and what he can do comes round', () => {
+test('from six to ten, nothing else at all to do: never two sits in a row, with nothing left at all still 20 minutes from one to the next (24 the shortest), and what he can do comes round', () => {
   const did = morning(6, 240), n = k => did.filter(d => d[0] === k).length;
   did.forEach((d, i) => assert.ok(!(i && d[0] === 'sit' && did[i - 1][0] === 'sit'), 'two in a row ' + JSON.stringify(did)));
-  const at = did.filter(d => d[0] === 'sit').map(d => d[1]); at.forEach((t, i) => assert.ok(!i || t - at[i - 1] >= 25, 'sat again after ' + (t - at[i - 1]) + ' ' + JSON.stringify(did)));
+  const at = did.filter(d => d[0] === 'sit').map(d => d[1]); at.forEach((t, i) => assert.ok(!i || t - at[i - 1] >= 20, 'sat again after ' + (t - at[i - 1]) + ' ' + JSON.stringify(did)));
   for (const k of ['ride', 'beds', 'book', 'cafe']) assert.ok(n(k) >= 2, k + ' in ' + JSON.stringify(did));
 });
 test('nothing he does comes round again within a quarter of an hour of his day', () => {

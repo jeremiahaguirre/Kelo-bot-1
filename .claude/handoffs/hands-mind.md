@@ -20,8 +20,17 @@ THE FORKLIFT'S KNOB: nothing changed. Measured in his fist's own frame it is in 
 - Crate: he takes the bars from above, his fingers over the rim and into the hole, not up through it with the thumb over the rim. Up through it needs his palms turned up and his elbows out (keloFistRound leaves the turn round the bar to the arm).
 - The bowl's palms 5 to 6 cm off while he turns on the bench; the skateboard's left palm 9 cm at the taking.
 - Garments are drawn smaller (to 0.55) as they go onto him: as before.
+- Beans crate: 5 cm in his shin at the moment he sets it down or takes it up (4 of 91 looks); carried, none.
+- His pods IN HIS FIST were not looked at again from close by with the new colour.
 
-@@GATES@@
+## 3. Gates of READY 3
+CODE = c60036c9c9b5c3bc04c3ae01bbb4c2c9de833e4c (what follows it is papers and pictures). Affected against 1d1dd0cb11ea9a1edcbbeb2c46de2336b9644ee9: 241 files, 2662 of 2662. build:site, build:web, smoke (175 models, 0 page errors, 0 missing). Live's six saves (origin/main c7095102efdefdc3e55e26f26678c7a9a9a07367): 0 page errors each, farms differ: nothing. New: tests/hands-sheet14.test.js. NOT run: full npm test, frame times, job times (the campfire is about 4 s longer: down and up; taking a garment off 0.5 s).
+Pictures: .claude/handoffs/hands-sheet-14.jpg (campfire, tee, beans, live beside new; live has no crate and he only stands there).
+
+## 4. OPEN, in this order
+1. Section 2. 2. The sweep, not begun: LA's jobs to their end, cooking, pastimes (^(do|own):), #12's 117.
+LEARNED: a unit test with a stand-in for terrainMeshHeightAt passed while nothing was pressed in the game: that one is null at the farm (use getAnalyticalGroundHeight then). A picture without grass proved nothing, scenes/in-crate.xj.js did.
+Probes: scenes/la-clothes.xj.js (ITEM=shop:id, or RUN='<js>' with PREP, DAY, ALL=1, KEEP=1: any job, how far each palm is from what he holds and where it is asked to go; NODEPIC, CLIP), campfire, lever-close, in-crate (.xj.js).
 ---
 
 # Hands and mind #18 (2026-12-31), on fix/hands-mind14 (from #17's 55118ebd, trial/update4c 220840307 joined). READ FIRST; #17's to #1's handoffs follow below. READY 2: see section 3

@@ -1008,7 +1008,12 @@ async function goSwimming(originLabel = 'Going for a Swim') {
 let pastimeFire = null;
 let pastimeFireSitting = false;
 // The logs he sits on, from the middle of the fire (units), and how thick and wide one is
-const PASTIME_LOGS = [[-1.94, 0.52], [1.14, -1.65]], PASTIME_LOG = { r: 0.32, w: 1.25 };
+const PASTIME_LOGS = [[-1.94, 0.52], [1.14, -1.65]], PASTIME_LOG = { r: 0.32, w: 1.25, file: { file: 'items/campfire-log.glb', metres: 0.786 } };
+function pastimeLogDress(m, y) {
+      const o = new THREE.Group(); o.name = 'campfire-log'; o.scale.setScalar(ITEM_LIFE_SCALE); o.add(copyRealModel(m)); o.position.y = y;
+      o.traverse(c => { if (!c.isMesh) return; c.castShadow = c.receiveShadow = true; const k = /bark/.test(c.material.name) ? 'bark' : null; if (k && typeof surfaceMaterial === 'function') { c.material = surfaceMaterial(k, 0x8a6a4e); c.geometry = surfaceUVs(c.geometry.clone(), k, { x: 1, y: 1, z: 1 }, 1); } });
+      return o;
+    }
 // The nearer log: where he stands before it, his back to it, and where he sits on it
 function pastimeLogSeat() {
       const s = PASTIME_SPOTS.campfire;
@@ -1060,6 +1065,8 @@ function buildCampfire3D() {
         seat.position.set(x, getAnalyticalGroundHeight(s.x + x, s.z + z) - getAnalyticalGroundHeight(s.x, s.z) + PASTIME_LOG.r - 0.02, z);
         seat.castShadow = seat.receiveShadow = true;
         g.add(seat);
+        // (the real one: bark, rings, the top hewn flat and worn, tools/blender/items/models/campfire-log.py, flat below where it has settled)
+        if (typeof loadRealModelFile === 'function') Promise.resolve(loadRealModelFile(PASTIME_LOG.file)).then(m => { if (!m || !m.isObject3D || seat.parent !== g) return; const o = pastimeLogDress(m, seat.position.y - PASTIME_LOG.r + 0.02); o.position.x = x; o.position.z = z; o.rotation.y = seat.rotation.y; g.remove(seat); g.add(o); }).catch(() => {});
         worldObstacles.push({ x: s.x + x, z: s.z + z, r: PASTIME_LOG.r });
       });
       const light = new THREE.PointLight(0xff8a3d, 0, 9, 2);

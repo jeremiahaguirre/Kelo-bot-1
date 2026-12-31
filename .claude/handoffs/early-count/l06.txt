@@ -78,3 +78,7 @@ do:practiceHobby
 do:warmUpByFire
 do:drinkFromLake
 do:browseInternet
+farm2:his own year
+farm:his own year
+la trip:a job there and home
+la trip:a place there and home

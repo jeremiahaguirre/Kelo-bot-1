@@ -1,3 +1,51 @@
+# Update 4 join #19 (2026-12-31), branch trial/update4c. No PR, no AI lines. HANDED OVER to #20 (context full), nothing of mine is running
+TESTED SHA f3cfbf859 (after it only this handoff, scripts, notes). LIVE = main dd79b23dd. FULL npm test on 0a9eb1b47: 6248 of 6248, alone, 1025 s.
+## FIRST, round 8
+1. fix/camera-out8 b1d2465de67a1aa0ee03392cb4be3f809c928bc6 (coordinator: no conflict with 0a9eb1b47). It cures A LOSS AGAINST LIVE that is on the trial: the heavy wrecker's wheel-lift tow ends "tow-failed" (the arm's own box in js/machinepark.js); live 178 s, with it 185 s. Play that tow beside live.
+2. Then fix/la-days7 when the coordinator names its sha.
+3. THE FINAL CHECK'S LIST (553 entries, .claude/handoffs/trial-update4c/final) MUST HOLD EVERY WAY OF TOWING: chain, wheel-lift, low-loader, cable, each finished in live, so that a loss like this is seen. I looked: IT DOES NOT. Of its 553 only haul:paver and haul:paver far (low-loader) move a broken machine; no chain, no wheel-lift, no cable: those entries have to be written (scripts/all-jobs-list.cjs) and run on live first.
+4. The full npm test, the final check and the whole days only on the coordinator's word.
+NOT for update 4: fix/la-surfaces*, fix/la-station, fix/la-studio2, fix/la-penthouse, fix/la-helicopter*, fix/la-motors; fix/la-people after 08e9156c4.
+## Joined, each with its own round: both builds, site-smoke, smoke 0 page errors, live's six saves nothing lost, 0 page errors, 11 of 11 clear
+| round | tested | content | affected files |
+|---|---|---|---|
+| 1 | 6b0358d09 | daily-life3 4c3d49faa, driving-last6 76d330553, hands-mind11 121e34ebc | 682 of 682 |
+| 2 | 39580f736 | la-days4 c63275b0a, smooth-play6 a0c6d6765 | 539 of 539 |
+| 3 | 5a79d7a34 | la-people 08e9156c4, chat in LA | 121 of 121 |
+| 4 | 50a6c5b76 | camera-out7 8099b4948, hands-mind12 9f2b04566 | 165 of 165 |
+| 5 | 220840307 | hands-mind13 c1e978be0, camera-out8 a35945f9b, daily-life3 fb6b839cd, smooth-play7 3c4bd69af, la-days6 74ae91c2c, opening hours, BUG-771 | 304 of 304 |
+| 6 | 48ebd8b14 | BUG-771 part 2, camera at the studio's wall, the evening's rests | 154 of 154 |
+| - | 0a9eb1b47 | la-rest-pairs, affected-tests picks what reads all of scripts/, desktop/, tools/, tests/ | full: 6248 of 6248 |
+| 7 | f3cfbf859 | smooth-play7 821ea62bc, hands-mind14 0085019fc | 219 of 219 |
+## Mine, each with a test
+- Chat in LA (js/lalife.js LA_ASK_THINGS, laAskHere; js/conversation.js chatLaAsk): in LA or on the train there a sentence means LA. Closed places: one table of hours, js/lafronts.js laHours (rooms, and casting, offices, Pacific Motors 5:00 to 21:30); before it opens he says when and goes then; his own choice goes by it too. The surf shop opens at 7.
+- BUG-771 (live has it): at the corner of the farm's fence, (321, -5.7), he stood from 10:02 to 10:56 for every job. What his walks are planned round lacked the farm's fence and the shut gate, the pastures' rails, the plants' 155 u of barriers, the stockpile: js/farm2view.js farm2FenceAll, farm2FenceElse (on foot only). On foot outside the fence he is in the valley (js/farmland.js farmPathRegion).
+- scripts/planner-knows.cjs <site> [out.json], FULL=1 | BARE=1 | LA=1: everything solid and longer than he sees at once that his planner does not have; exit 1 for a new one; ALLOWED with reasons in planner-knows-lib.js. Run it when anything long is built. BARE was never run by me.
+- A job behind the same shut way is let go after 12 s, the first stays kept (js/findaway.js waySame). Unit test only, NOT played.
+- The lens left out every mesh over 60 u: LA's tall joined ones count now (js/explore.js exploreArmLong).
+- Cooking, fire, friend, music, pet: three hours' rest whoever picks them (js/wishfeatures.js WISH_RESTS). NOT played after the cure.
+- Fitting room: the jacket on him at once (js/lashops.js). NOT filmed after the cure.
+## Played, pictures looked at (scripts and scenes in trial-update4c/join19, replace SCRATCH)
+LA day seed 23 on 50a6c5b76 whole: 3 penthouse visits, 94 things begun, 0 let through. Chat: surf, swim, Sunset Threads, pretzel, go home right. Six walks round the farm's fence, eleven at barriers, rails, orchard: all there but one, which his own day broke off and which was right when played again. Rain in LA, garment hung back, farmhouse meal, fence post, evening 17:00 to 0:11.
+Round 7, on f3cfbf859: the bicycle stand's weld: fine orange sparks at the seam, the MIG gun in both gloves, right (the job itself ran past my limit of 300 s, let through 0). The plasma table: job done, let through 0, but in my pictures he stands at the end of the bed and the torch is out of view: THE SPARKS THERE ARE NOT SEEN YET (take a picture from over the bed while the card says "Cutting a steel bracket").
+## Frame times, alone
+f3cfbf859 on LOW, noon, both orders, 200 frames, 2 copies each; mean of a frame against the other build (full lines in join19/fr):
+| place | against live | against d5282188a |
+|---|---|---|
+| yard | 12 to 13 % faster | 0 to 3 % slower |
+| farm (play_farm) | 11 to 14 % faster | 6 to 7 % faster |
+| workshop inside | between 2 % faster and 8 % slower, scatter up to 9 % | between 9 % faster and 1 % slower, scatter up to 10 %: no loss shown, none ruled out |
+| drive | 20 to 30 % slower, 1090 draws against 337 | about the same |
+THE DRIVE IS NOT DECIDED: the two builds are not at the same spot at the same frame (up to 9 u apart with other areas before it, 19 u alone: ours was still by the start when live's had pulled out), so they look at different things. Alone, 600 frames: 2 % faster, 245 draws against 255. NEXT: measure it with him put on the same spot in both (as the rail does for by_<building>), and find out why ours sets off later.
+NOT MEASURED: HIGH, all of it (frames19.sh has the lines); LA's street, where the lens now asks the long walls too (js/explore.js exploreArmLong).
+## Open
+- "Sitting by the campfire": he stands bent beside the log seat (js/pastimes.js sitByCampfire); same code in live. Hands.
+- Leaving the farmhouse the card still says "Pulling his rubber boots on" outside (392 s of the meal play).
+## Traps
+- A wait loop with pgrep -f finds its own command line: use the pid. A stopped xargs leaves its children running.
+- `git checkout --ours GEMINI.md` at every join; js/chunks.js the trial's side. A Stop hook asks for another author: never.
+- Never edit the main working copy while a round runs (tests read it): git worktree, then merge --ff-only.
+
 # Update 4 join #18 (2026-12-30), branch trial/update4c. No PR, no AI lines. HANDED OVER to #19 (context full), nothing of mine is running
 TESTED SHA d5282188a (after it only notes and scripts). Before it 95e7dd8d5, fa9f3d0fb, d75444d57, e5887a161, 2bd6bef39. LIVE = main dd79b23dd.
 ## Joined, each with its own round: both builds, smoke 174 models 0 errors, live's six saves nothing lost, 0 page errors, 11 of 11 clear

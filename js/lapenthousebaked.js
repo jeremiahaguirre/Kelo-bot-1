@@ -8,7 +8,7 @@ const LA_PH_LOOKS = /*looks*/ {
   "oak": { "scan": "oakboards", "blend": "oak", "wide": 1.83, "bump": 0.6, "weave": 0.22, "rough": 0.95, "shine": 0.22, "finish": "floor" },
   "plaster": { "scan": "plaster", "wide": 2.0, "weave": 0.35, "finish": "plaster" }, "plasterpot": { "scan": "plaster", "wide": 0.9, "tint": "#cfc6b6", "bump": 1.6, "finish": "plaster" },
   "walnut": { "scan": "walnut", "wide": 0.8, "shine": 0.14, "finish": "darkwood" }, "tread": { "scan": "oak", "wide": 1.83, "tint": "#fff4e2", "finish": "oak" }, "oakfront": { "scan": "oak", "wide": 1.83, "tint": "#e6d2b8", "finish": "oak" },
-  "linen": { "scan": "linen", "wide": 0.42, "tint": "#ece6da", "bump": 1.8, "weave": 1.6, "finish": "canvas" }, "cushion": { "scan": "linen", "wide": 0.42, "finish": "canvas" }, "curtain": { "scan": "linen", "wide": 0.27, "tint": "#f4eee4", "finish": "canvas" }, "sheer": { "scan": "linen", "wide": 0.27, "opacity": 0.5, "finish": "canvas" },
+  "linen": { "scan": "linen", "wide": 0.42, "tint": "#ece6da", "bump": 1.8, "weave": 1.6, "finish": "canvas" }, "cushion": { "scan": "linen", "wide": 0.42, "finish": "canvas" }, "bedlinen": { "scan": "linen", "wide": 0.16, "tint": "#faf6ee", "bump": 0.5, "weave": 1.0, "finish": "canvas" }, "curtain": { "scan": "linen", "wide": 0.27, "tint": "#f4eee4", "finish": "canvas" }, "sheer": { "scan": "linen", "wide": 0.27, "opacity": 0.5, "finish": "canvas" },
   "rustpillow": { "scan": "velvet", "wide": 0.28, "tint": "#b0602f", "finish": "canvas" }, "sagepillow": { "scan": "velvet", "wide": 0.28, "tint": "#8f9a72", "finish": "canvas" }, "linenpillow": { "scan": "boucle", "wide": 0.30, "tint": "#fff6e8", "finish": "wool" },
   "cognac": { "scan": "cognac", "wide": [0.21, 0.5], "shine": 0.5, "finish": "leather" }, "blackhide": { "scan": "cognac", "wide": [0.21, 0.5], "tint": "#2f3438", "finish": "leather" },
   "rug": { "scan": "boucle", "wide": 0.20, "tint": "#e6dccb", "bump": 1.4, "finish": "wool" }, "rugleaf": { "scan": "boucle", "wide": 0.20, "tint": "#ddd0b6", "bump": 1.4, "finish": "wool" }, "rugline": { "scan": "boucle", "wide": 0.16, "tint": "#8d7d64", "finish": "wool" },
@@ -71,6 +71,7 @@ function laPhBoards(rects, y, lights) {
 // upper floor and with the ceiling, the others with the main floor; light: what is different from LA_PH_LIGHT
 const LA_PH_ROOMS = {
   great: { inside: [[-0.2, -0.5, 0], [18.4, 7.2, 22]], up: /^library$/, roof: /^ceiling$/ },
+  master: { inside: [[10.02, 3.5, 16.47], [16.66, 7.2, 22]], up: /^library$/, roof: /^ceiling$/ },
 };
 const laPhBakedKit = id => (LA_PH_KIT.rooms || {})[id];
 // All of them, and what they share: the boards beyond them, the pictures' coming, who is drawn first
@@ -141,7 +142,7 @@ function laPhEvenMat(W, room, set) {
       };
       m.customProgramCacheKey = () => 'baked-' + set; return m;
     }
-const LA_PH_UNDER = /^(oak|tread|oakfront|rug|rugleaf|rugline|linen|cognac|blackhide)$/;   // (what he stands and sits on)
+const LA_PH_UNDER = /^(oak|tread|oakfront|rug|rugleaf|rugline|linen|bedlinen|cognac|blackhide)$/;   // (what he stands and sits on)
 const LA_PH_GREAT_SHADOW = /^(walnut|linen|cognac|piano|tread|plaster|zinc|props|rustpillow)$/;
 // The material for one surface of it
 function laPhLook(W, room, what) {

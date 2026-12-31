@@ -13,7 +13,7 @@ COL = {'screentwo': 0x0c1016, 'plantgrey': 0xc9ccca, 'grate': 0x7f858a, 'lampon'
        'pooltile': 0x7cc4dc, 'deck': 0x9b7a55, 'sedum': 0x7d8f4e, 'soil': 0x4a3526, 'gravel': 0x9a958c, 'padwhite': 0xe6e3dc, 'padred': 0xc2412d, 'padyellow': 0xd9b23a,
        'net': 0xb9c4c8, 'padlight': 0x8fe0a0, 'downlight': 0xfff4de, 'cushion': 0xe9e3d7, 'cushionrust': 0xc27a3a, 'leather': 0xb5602f, 'lava': 0x2a2826, 'fire': 0xffa640, 'log': 0x4b3626,
        'glazecream': 0xd8cdb9, 'glazedark': 0x3b3733, 'glazegreen': 0x6d775c, 'glazerust': 0x9a5a38, 'curtain': 0xd9cdb8, 'sheer': 0xf1ece2, 'linen': 0xe6dfd2, 'cognac': 0xb0602f, 'rug': 0xd5c8b0, 'rugline': 0x8f7d5e, 'rugleaf': 0xd9c9a8, 'sagepillow': 0x7d8560, 'linenpillow': 0xe2c9ae, 'sage': 0x8c9176, 'greyglass': 0x9fb0ac, 'leafglass': 0x7ea27a, 'shade': 0xfde9bd, 'bulb': 0xfff1d0, 'piano': 0x14110f, 'ivory': 0xf1ecdf, 'brass': 0xb98f45, 'tread': 0xc9a878, 'oakfront': 0xb98f5e, 'bottle': 0x23402c, 'bookred': 0x7a2a22, 'bookblue': 0x2c3f5e, 'bookgreen': 0x33513a, 'booktan': 0x8a5e36, 'bookgrey': 0x4a4a4c, 'bookcream': 0xcdbb98, 'art1': 0xc98a4b, 'art2': 0xb7795a, 'poollamp': 0xe8f6ff, 'teak': 0x9a6b43, 'rustpillow': 0xc27a3a, 'wicker': 0xa8763f, 'pot': 0xcfc4b2, 'potgrey': 0x9a9a98, 'rust': 0xb0592c, 'agave': 0x6f8f5c, 'palmleaf': 0x5c7f3c, 'bark': 0x7a6248, 'spandrel': 0x3f4f4a}
-COL.update({'champagne': 0xb9a183, 'led': 0xfff6e8, 'firebrick': 0x2a2724, 'photo': 0xb9ad9a, 'canvas': 0xe8e2d4, 'striplight': 0xffd9a0, 'plasterpot': 0xcfc8bb, 'props': 0xffffff, 'books': 0xffffff, 'castgold': 0xb08a48, 'soundboard': 0xb5884f, 'sheet': 0xf2eee4, 'rugred': 0x7a1f1c, 'blackhide': 0x17150f,
+COL.update({'champagne': 0xb9a183, 'led': 0xfff6e8, 'firebrick': 0x2a2724, 'photo': 0xb9ad9a, 'canvas': 0xe8e2d4, 'striplight': 0xffd9a0, 'plasterpot': 0xcfc8bb, 'props': 0xffffff, 'books': 0xffffff, 'castgold': 0xb08a48, 'soundboard': 0xb5884f, 'sheet': 0xf2eee4, 'bedlinen': 0xf4f0e8, 'rugred': 0x7a1f1c, 'blackhide': 0x17150f,
             'boucle': 0xe0d6c5, 'glazed': 0x5d6f63, 'opal': 0xfff3e0, 'lemon': 0xe2b93a, 'lime': 0x7f9a3c, 'rustwool': 0xa5532c, 'sagewool': 0x868c70})
 CLEAR = {'greyglass': .55, 'leafglass': .6, 'sheer': .7, 'glass': .25, 'acrylic': .3, 'water': .7, 'net': .4}
 def M(k): return kb.mat('ph:' + k, COL[k], .5, 0, alpha=CLEAR.get(k))
@@ -134,10 +134,12 @@ LAY = []   # (real.py: uv0, each piece laid out along its own grain before it is
 class Put:
     """Everything made inside is turned by yaw (radians about y) and moved to x, y, z: with Put(x, y, z, yaw): ..."""
     def __init__(s, x, y, z, yaw=0): s.a = (x, y, z, yaw)
-    def __enter__(s): s.was = set(bpy.data.objects)
+    def __enter__(s): s.was = set(bpy.data.objects); s.lit = len(getattr(sys.modules.get('real'), 'GLOWS', ()))
     def __exit__(s, *e):
         from mathutils import Matrix
-        x, y, z, w = s.a; T = Matrix.Translation(kb._g2b(x, y, z)) @ Matrix.Rotation(w, 4, 'Z'); bpy.context.view_layer.update()
+        x, y, z, w = s.a
+        for g in getattr(sys.modules.get('real'), 'GLOWS', ())[s.lit:]: a, b, c = g[0]; g[0] = [x + a * math.cos(w) + c * math.sin(w), y + b, z - a * math.sin(w) + c * math.cos(w)]   # (a lamp's light goes where the lamp goes)
+        T = Matrix.Translation(kb._g2b(x, y, z)) @ Matrix.Rotation(w, 4, 'Z'); bpy.context.view_layer.update()
         for o in bpy.data.objects:
             if o not in s.was and o.type == 'MESH' and LAY and len(o.data.polygons) and not o.data.uv_layers: LAY[0](o)
             if o not in s.was and o.type == 'MESH': o.data.transform(T @ o.matrix_world); o.matrix_world = Matrix.Identity(4)
@@ -169,7 +171,7 @@ def _take(name, room, BOXES):
             if not ids: stay.append(o); bm.free(); continue
             for take in (True, False):
                 q = bm.copy(); q.faces.ensure_lookup_table(); bmesh.ops.delete(q, geom=[f for f in q.faces if (f.index in ids) != take], context='FACES')
-                if q.faces: me = bpy.data.meshes.new('cut'); q.to_mesh(me); n = bpy.data.objects.new('cut', me); n.data.materials.append(o.data.materials[0]); bpy.context.scene.collection.objects.link(n); n['part'] = part; n.update({'laid': 1}) if o.get('laid') and not take else None; [me.uv_layers.remove(u) for u in list(me.uv_layers) if not o.get('laid') and take]; (mine if take else stay).append(n)
+                if q.faces: me = bpy.data.meshes.new('cut'); q.to_mesh(me); n = bpy.data.objects.new('cut', me); n.data.materials.append(o.data.materials[0]); bpy.context.scene.collection.objects.link(n); n['part'] = part; n.__setitem__('laid', 1) if o.get('laid') and not take else None; [me.uv_layers.remove(u) for u in list(me.uv_layers) if not o.get('laid') and take]; (mine if take else stay).append(n)
                 q.free()
             bm.free(); bpy.data.objects.remove(o)
         kb._parts[part] = stay

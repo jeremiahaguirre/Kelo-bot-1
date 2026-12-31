@@ -87,14 +87,14 @@ def bury(objs):
     B = BVHTree.FromPolygons(V, F); cut = 0; rn = random.Random(1); D = [Vector((math.cos(a) * math.sqrt(1 - h * h), math.sin(a) * math.sqrt(1 - h * h), h)) for a, h in [(i * 2.4, (i + .5) / 14) for i in range(14)]]
     for o in objs:
         me = o.data; bad = []
-        if o['k'] in ('books', 'props', 'glass', 'curtain', 'sheer', 'oak', 'linen', 'cognac', 'rustpillow', 'sagepillow', 'linenpillow', 'blackhide', 'boucle', 'sage'): continue
+        if o['k'] in ('books', 'props', 'glass', 'curtain', 'sheer', 'oak', 'linen', 'bedlinen', 'cognac', 'rustpillow', 'sagepillow', 'linenpillow', 'blackhide', 'boucle', 'sage', 'rustwool', 'sagewool'): continue
         for f in me.polygons:
             nn = f.normal; s = nn.orthogonal().normalized(); t = nn.cross(s); pts = [f.center] + ([f.center.lerp(me.vertices[i].co, .8) for i in f.vertices] if f.area > .004 else [])
             if all((h := B.ray_cast(q + nn * .0006, s * d.x + t * d.y + nn * d.z, .06))[0] is not None for q in pts for d in D): bad.append(f.index)
         if bad:
             bm = bmesh.new(); bm.from_mesh(me); bm.faces.ensure_lookup_table(); bmesh.ops.delete(bm, geom=[bm.faces[i] for i in bad], context='FACES'); bm.to_mesh(me); bm.free(); cut += len(bad)
     say('unseen faces cut', cut, 'of', len(F))
-FINE = {'oak': .022, 'plaster': .034, 'viola': .03, 'arabescato': .02, 'curtain': .035, 'sheer': .05, 'zinc': .045, 'walnut': .028, 'oakfront': .028, 'linen': .016, 'cognac': .018, 'rug': .016, 'rugleaf': .016, 'piano': .02, 'props': .025}
+FINE = {'oak': .022, 'plaster': .034, 'viola': .03, 'arabescato': .02, 'curtain': .035, 'sheer': .05, 'zinc': .045, 'walnut': .028, 'oakfront': .028, 'linen': .016, 'bedlinen': .014, 'cognac': .018, 'rug': .016, 'rugleaf': .016, 'piano': .02, 'props': .025}
 NL = [o for o in P if o['k'] in NOLIGHT]; lit = [o for o in P if o['k'] not in NOLIGHT]; bury(lit); lit = [o for o in lit if len(o.data.polygons)]
 fine = float(os.environ.get('FINE', 1)) * 2048 / SIZE
 while True:
@@ -117,7 +117,7 @@ for o in own:   # (a key's front stands right before the black rail, no light re
 THIN = []   # (sheer cloth, each its place in the picture: light goes through it, so its folds have no dark side; the bake knows one side only)
 for o in own:
     if o['k'] == 'sheer' and o.get('sheet'): q = np.empty(len(o.data.loops) * 2, 'f'); o.data.uv_layers['UVLight'].data.foreach_get('uv', q); q = q.reshape(-1, 2); THIN.append((q.min(0), q.max(0)))
-CLOTH = [(r[5], r[0], r[1]) for r in A.R if r[2]['k'] in ('linen', 'cognac', 'rustpillow', 'sagepillow', 'linenpillow')]
+CLOTH = [(r[5], r[0], r[1]) for r in A.R if r[2]['k'] in ('linen', 'bedlinen', 'cognac', 'rustpillow', 'sagepillow', 'linenpillow')]
 CEIL = [(r[5], r[0], r[1]) for r in A.R if r[2]['k'] == 'plaster' and r[2].data.materials[0].name.startswith('ceiling')]
 def lines(a):
     """Bright spots smaller than 35 cm go from the ceiling: every lamp of the line of light touched it and left a bead there. Broad glows stay."""

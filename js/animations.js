@@ -287,8 +287,9 @@ function keloCarrySize(obj) {
       keloGroup.rotation.copy(_keloCarryRot);
       keloGroup.updateMatrixWorld(true);
       const size = _keloCarryBox.isEmpty() ? new THREE.Vector3(0.4, 0.4, 0.4) : _keloCarryBox.getSize(new THREE.Vector3());
-      // (much longer front to back than side to side: he turns it across in front of him, else its end is in his chest)
-      obj.userData.carryTurn = size.z > 0.7 && size.z > size.x * 1.25 ? Math.PI / 2 : 0;
+      // (much longer front to back than side to side: he turns it across in front of him, else its end is in his chest. A small thin one too, a watch
+      // by its strap's two ends: his hands stood as wide apart as it is long, 10 cm from it on either side)
+      obj.userData.carryTurn = size.z > 0.7 && size.z > size.x * 1.25 || size.z > 0.3 && size.z > size.x * 2.5 ? Math.PI / 2 : 0;
       if (obj.userData.carryTurn) { const x = size.x; size.x = size.z; size.z = x; }
       obj.userData.carrySize = size;
       return size;

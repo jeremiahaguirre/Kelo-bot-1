@@ -1505,6 +1505,13 @@ function laFloatSip(o, k) {
         m.scale.set(n === 'foam' ? 1 : s, s, n === 'foam' ? 1 : s); m.position.y = LA_FLOAT.full * (1 - s) - down;
       });
     }
+// By its handle, in his right hand (it hung between his two palms, and at the table one of them went up to his mouth beside it)
+function laMugByHandle(o) {
+      const q = o.quaternion.clone(), p = o.position.clone(); o.quaternion.identity(); o.position.set(0, 0, 0); o.updateMatrixWorld(true);
+      const b = new THREE.Box3().setFromObject(o), S = o.scale.x || 1; o.quaternion.copy(q); o.position.copy(p);
+      if (b.isEmpty() || b.max.x - b.min.x < 1.2 * (b.max.z - b.min.z)) return;   // (a stand-in without a handle)
+      o.userData.fist = { at: [(b.max.x - 0.006 * LA_U) / S, (b.min.y + 0.083 * LA_U) / S, (b.min.z + b.max.z) / 2 / S], thick: 0.01, tilt: [0, 0] };
+    }
 // The empty mug is the shop's: down on the table, and it stays there as he goes
 async function laMugDown(tb, reach) {
       if (typeof carriedObject === 'undefined' || !carriedObject || laTrip.abort) return;
@@ -1761,7 +1768,7 @@ async function laEatIceCream(W) {
       }
       // (the thing itself at its real size: a strawberry cone, a paper cup of mint chip, a root beer float in its mug)
       const treat = await laMeal(it);
-      if (it.id === 'bi-float') treat.userData.sip = k => laFloatSip(treat, k);
+      if (it.id === 'bi-float') { treat.userData.sip = k => laFloatSip(treat, k); await Promise.race([treat.userData.realModelPending, laWait(1500)]); laMugByHandle(treat); }   // (once its model is there)
       const win = P(-3.6, 0.3, 1.1);
       await laTake(treat, new THREE.Vector3(win.x + LA_ORIGIN.x, 1.1, win.z + LA_ORIGIN.z), { served: true });
       const tb = s.tables[Math.floor(Math.random() * s.tables.length)];
@@ -2448,7 +2455,7 @@ function laBoardBeside(b) {
 // and his right hand goes over the deck in small rings, from the one end he reaches to the other. Then it is in his hands again
 const LA_WAX = { secs: 9, ring: 0.09, turns: 1.5, half: 0.36, hold: 0.42 };   // (ring: how wide, u; turns a second; half: so far to either side of him; hold: his other palm)
 async function laWaxBoard() {
-      const hold = { l: new THREE.Vector3(), r: new THREE.Vector3() }; let wax = null, rub = 0, w = 0, last = 0, reach = null;
+      const hold = { l: new THREE.Vector3(), r: new THREE.Vector3(), gr: 0.55 }; let wax = null, rub = 0, w = 0, last = 0, reach = null;
       state.moodTitle = 'Waxing the surfboard';
       try {
         await laBoardOnSand(async (g, yaw) => {

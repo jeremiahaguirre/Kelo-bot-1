@@ -401,7 +401,14 @@ function keloHandoffFrame(dt) {
     }
 
 // How far his fists are shut round a long thing's handle as he takes it: they shut as they come to it, and it is lifted in them (a shovel rose in half open hands)
-function keloHandoffFist() { const U = keloHand.up; return U && U.long && U.t > U.contact - 0.25 ? 0.3 + 0.55 * smoothstep(Math.min(1, (U.t - U.contact + 0.25) / 0.25)) : null; }
+// ...and on what he carries between his palms: pinched by its edges when it is thin (his notice, a sheet of paper, a watch by its strap), his fingers round it when it is
+// slim (a mug, a jar). His hands were as good as open on both
+const KELO_PINCH = { thin: 0.09, slim: 0.34, on: 0.72, round: 0.5 };
+function keloHandoffPinch() {
+      const K = keloHand.keep, o = K && K.on && K.obj; if (!o || o.userData.handBars || keloHand.up || keloHand.down) return null;
+      const s = keloCarrySize(o); return Math.min(s.x, s.y, s.z) < KELO_PINCH.thin ? KELO_PINCH.on : s.x < KELO_PINCH.slim ? KELO_PINCH.round : null;
+    }
+function keloHandoffFist() { const U = keloHand.up; if (!U) return keloHandoffPinch(); return U.long && U.t > U.contact - 0.25 ? 0.3 + 0.55 * smoothstep(Math.min(1, (U.t - U.contact + 0.25) / 0.25)) : null; }
 // His hands not on it yet at the moment he would have it, and still on their way: it waits for them, 0.4 s at most (a shovel, a wheel came the last 7 to 13 cm to him)
 function keloHandoffComing(U) {
       if (_hoReach.w < 0.5 || typeof keloPalmOff !== 'function') return false;

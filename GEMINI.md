@@ -308,6 +308,7 @@ Audit (get_session usage, 2026-12-15): almost all cost is cache reads, the whole
 ## 5. Current status
 
 - 2026-12-28 UPDATE 4: Jeremiah approved the look of the rock drill and the quarry shift and of the new blast dust ("Yes" to both; not going live).
+- 2026-12-31 08:00 UTC JEREMIAH on the LA helicopter's intake and tinted windows (5e766dfdf): "Yes but make the intake instead of chrome colorful titanium" (LA helicopter #7, first).
 - 2026-12-31 07:40 UTC trial/update4c = 22084030758a1400e7552e8d5665f4ad6358a5b9 pushed (camera-out8 a35945f9b, daily-life3 fb6b839cd, smooth-play7 3c4bd69af, la-days6 74ae91c2c, hands-mind13 c1e978be0, opening hours, BUG-771): 304 of 304 affected files, both builds, smoke, live's six saves.
 - 2026-12-31 07:25 UTC JOIN #19: five branches joined on trial/update4c (43c8dde82); BUG-771 found and cured (he stood 48 minutes at the farm's fence: his planner did not know it; live too).
 - 2026-12-31 07:10 UTC JEREMIAH: "The la train station, Kelo should be able to access the train platform from inside too" (LA station #6, first point); asked how the farm implements look: poor, BUG-770, `.claude/plans/farm-implements.md`, Farm implements #1 STARTED; windshield of the LA helicopter "sleek" as drawn (LA helicopter #7). fix/la-days6 74ae91c2c and fix/smooth-play7 3c4bd69af READY for trial/update4c.

@@ -614,7 +614,9 @@ function oilDuckWanted() {
       if (z > 5.5) return 0;
       if (J.S.mode !== 'lift4') return x > 0.55 && x < 2.3 ? 1 : 0;
       // (down before his head comes to it, up again when all of him is out from under it. He went down as he was under it already: 25 cm of runway in his head)
-      const R = OIL_RUNWAY, p = indoorTrip.path && indoorTrip.path[0], to = p ? p.x - wnBuilt.hall.position.x - spot.x : dx;
+      const R = OIL_RUNWAY, P = indoorTrip.path, p = P && P[0], to = p ? p.x - wnBuilt.hall.position.x - spot.x : dx;
+      if (!p && x < R.in) return 0;   // (at work between them)
+      if (p && P.slice(0, 4).some(q => Math.abs(q.x - wnBuilt.hall.position.x - spot.x) < R.out + R.half && Math.hypot(q.x - indoorTrip.pos.x, q.z - indoorTrip.pos.z) < 1.5) && x >= R.out) return 1;
       if (x < R.in - R.half) return p && Math.abs(dx + Math.sin(indoorTrip.rotY) * R.head) + 0.28 > R.in ? 1 : 0;
       return x < R.out + R.half || (x < R.out + R.half + R.ahead && to * Math.sign(dx) < x - 0.05) ? 1 : 0;
     }
@@ -623,7 +625,7 @@ if (typeof finishKeloPose === 'function') {
   finishKeloPose = function (t) {
     if (oilJob || oilDuck.k > 0) {
       const dt = Math.min(0.1, (typeof keloAnim !== 'undefined' && keloAnim.dt) || 1 / 60), want = oilDuckWanted(); oilDuck.k += Math.max(-dt / 0.4, Math.min(dt / 0.35, want - oilDuck.k));
-      if (oilDuck.k > 0 && keloBody) { const e = smoothstep(oilDuck.k), low = oilJob && oilJob.S && oilJob.S.mode === 'lift4'; keloBody.rotation.x += (low ? 1.45 : 1) * e; if (keloHead) keloHead.rotation.x -= (low ? 0.2 : 0.55) * e; }   // (the runways are at his shoulders: right down)
+      if (oilDuck.k > 0 && keloBody) { const e = smoothstep(oilDuck.k), low = oilJob && oilJob.S && oilJob.S.mode === 'lift4', roll = low && oilJob.rolling; keloBody.rotation.x += (roll ? 1.2 : low ? 1.3 : 1) * e; if (keloHead) keloHead.rotation.x -= (roll ? 0.3 : low ? 0.25 : 0.55) * e; }   // (the runways are just over his shoulders: right down; with the pan before him not so far, its handle is there)
     }
     return oilBasePose(t);
   };

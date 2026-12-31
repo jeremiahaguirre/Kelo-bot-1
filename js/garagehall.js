@@ -356,7 +356,7 @@ function hallWheelFree() {
     }
 function hallLugPoint(w = hallWheelNear()) {
       if (!w) return null;
-      const b = new THREE.Box3().setFromObject(w), c = b.getCenter(new THREE.Vector3()), k = keloGroup.position, thin = b.max.x - b.min.x < b.max.z - b.min.z ? 'x' : 'z', s = Math.sign(k[thin] - c[thin]) || 1, from = c.clone(); from.y += 0.1; from[thin] = c[thin] + s * ((b.max[thin] - b.min[thin]) / 2 + 0.4);
+      const b = new THREE.Box3().setFromObject(w), c = b.getCenter(new THREE.Vector3()), k = keloGroup.position, thin = wnTrip.vehicle || b.max.x - b.min.x < b.max.z - b.min.z ? 'x' : 'z' /* (a vehicle in here stands along z; a truck's two wheels are one part with their axle, wider than high) */, s = Math.sign(k[thin] - c[thin]) || 1, from = c.clone(); from.y += 0.1; from[thin] = c[thin] + s * ((b.max[thin] - b.min[thin]) / 2 + 0.4);
       const d = new THREE.Vector3(); d[thin] = -s; const h = new THREE.Raycaster(from, d, 0, 2).intersectObject(w, true).find(q => q.object.visible); return h ? h.point.clone() : null;
     }
 // The hood of a truck, opened: the body is one piece, so its flat hood gets a panel in the body's own paint, hinged at the
@@ -429,6 +429,8 @@ async function garageStep(ctx, point, title, ms, anim = null, speech = null) {
       const G = ctx.site.group.position, pos = indoorTrip.pos;
       ctx.face(p.x - G.x, p.z - G.z);
       garageWall = p.side ? garageWallAt(pos) : null;
+      // (what comes out over it at the height of his head, an excavator's house over its track: a little back from that)
+      if (garageWall && !point.still && garageWall.x < Infinity) { const x = pos.x - G.x, room = garageWall.x - x; if (room < 0.56 && room > 0.2) { try { await ctx.walk(garageWall.x - 0.56, pos.z - G.z); } catch (e) { /* (no room behind him) */ } ctx.face(p.x - G.x, p.z - G.z); } }
       const pose = () => { const q = point() || p; reachPose(q.y - pos.y, Math.hypot(q.x - pos.x, q.z - pos.z)); };
       const ran = keloClock(), l = new THREE.Vector3(), r = new THREE.Vector3();
       // (something low or well out in front: he bends to it first, then his hands go out; sent at once they stopped 25-33 cm

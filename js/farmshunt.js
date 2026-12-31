@@ -195,6 +195,9 @@ async function farmToolRoute(me, to, near, face = null) {   // (face: the headin
         const T = await farmToolRouteBy(me, to, near, face, farmRouteShut.at, K.stall), y = farmToolRoute.why;
         if (T || state.riding !== id) return T;
         if (y && y.goal) { farmRouteShut.at = had; return false; }   // (he cannot stand there at all: no other way about helps)
+        // (no further than a few steps before the place itself: no other way about helps there, farmGuide shuts nothing so near it, and the whole search over again found nothing either:
+        // the combine stood for minutes before the south field, 111,000 places. On by an ordinary drive)
+        if (y && y.at && Math.hypot(y.at.x - to.x, y.at.z - to.z) < 6) { farmRouteShut.at = had; return false; }
         if (!y || !y.at || farmRouteShut.at.some(q => Math.hypot(q.x - y.at.x, q.z - y.at.z) < 1)) break;
         farmRouteShut.at.push(y.at);
       }
@@ -289,7 +292,10 @@ async function farmToolDrive(v, target, near = 0, face = null) {
       if (!farmInYard(state.botPos) && !farmOnFieldRoad(state.botPos)) {
         // (from the fields: over them as always to where the yard begins, and through it as planned)
         const W = await farmGuide(state.botPos, to); if (!W || state.riding !== v.id) return false;
-        let i = W.at(state.botPos), q = null; for (let n = 0; n < 900 && W.far[i] < Infinity; n++) { const m = W.mid(i); if (farmInYard(m) || farmOnFieldRoad(m)) break; q = m; let b = i; for (const k of [1, -1, W.G.cols, -W.G.cols, W.G.cols + 1, W.G.cols - 1, 1 - W.G.cols, -1 - W.G.cols]) if (W.far[i + k] < W.far[b]) b = i + k; if (b === i) break; i = b; }
+        let i = W.at(state.botPos), q = null, met = false; for (let n = 0; n < 900 && W.far[i] < Infinity; n++) { const m = W.mid(i); if (farmInYard(m) || farmOnFieldRoad(m)) { met = true; break; } q = m; let b = i; for (const k of [1, -1, W.G.cols, -W.G.cols, W.G.cols + 1, W.G.cols - 1, 1 - W.G.cols, -1 - W.G.cols]) if (W.far[i + k] < W.far[b]) b = i + k; if (b === i) break; i = b; }
+        // (a way that never comes to the yard or its road ended at the place itself: driven to "where the yard begins", that place again, and from there again, without end. The combine
+        // stood on the south field's headland for good, 2026-12-31. It is an ordinary drive over the fields)
+        if (!met && q && Math.hypot(q.x - to.x, q.z - to.z) < 3) return false;
         if (q && Math.hypot(q.x - state.botPos.x, q.z - state.botPos.z) > 6 && !(await farmDrive(v, q, 1, 180000, 3)) && state.riding !== v.id) return false;
         if (state.riding !== v.id) return false;
       }

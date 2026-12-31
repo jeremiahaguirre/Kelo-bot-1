@@ -12,3 +12,7 @@ it('no place to stand there: one look, not four searches, and asked again within
     farmToolRouteBy = async () => { n++; farmToolRoute.why = { seen: 0, at: null, goal: true }; return false; }; const a = await farmToolRoute({}, { x: 339, z: -162 }, 1); return JSON.stringify({ a, n, left: farmRouteShut.at.length }); })()`));
   assert.deepEqual(r, { a: false, n: 1, left: 0 });
 });
+it('stuck a few steps before the place itself: no other way about, no whole search over again', async () => {
+  const r = JSON.parse(await loadBundle().run(`(async () => { state.vehicles = [{ id: 't', kind: 'farmcombine', x: 330, z: -22 }]; state.farm = farmDefaultState(); state.riding = 't'; const to = { x: 339, z: -162 }, run = async d => { let n = 0; farmRouteShut.key = ''; farmToolRouteBy = async () => { n++; farmToolRoute.why = { seen: 13000, at: { x: to.x, z: to.z + d + 20 * (d > 6 ? n : 0) } }; return false; }; await farmToolRoute({}, to, 1); return n; }; return JSON.stringify([await run(5), await run(30)]); })()`));
+  assert.deepEqual(r, [1, 5]);
+});

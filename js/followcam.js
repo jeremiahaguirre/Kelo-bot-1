@@ -563,6 +563,7 @@ function fcamLately(L, room, dt) {
 function fcamWallsStay(p) { return (typeof laTrip !== 'undefined' && laTrip.phase === 'la') || Boolean(fcamFarmRoom(p)); }
 // One step of the lens. V: the view's state; S: what it looks at; yaw, pitch, dist: where it belongs from
 // there; cast as in js/explore.js exploreArmStep. Leaves the lens in V.p
+const fcamRideTop = V => Math.max(FCAM_RIDE_TOP, (V.goes || 0) + 4);
 function fcamLensStep(V, S, yaw, pitch, dist, dt, cast, floorAt) {
   const cp = Math.cos(pitch), dir = { x: Math.sin(yaw) * cp, y: Math.sin(pitch), z: Math.cos(yaw) * cp };
   const P = V.p, dist0 = Math.max(dist, FCAM_DOOR_NEAR), at = r => ({ x: S.x + dir.x * r, y: S.y + dir.y * r, z: S.z + dir.z * r });
@@ -570,7 +571,7 @@ function fcamLensStep(V, S, yaw, pitch, dist, dt, cast, floorAt) {
   // (far behind him, as after a ride, the turn alone swept it round at 40 units a second: at most at its top speed;
   // the player's own hand on the view is followed as it is)
   const arc = (Date.now() - fcamState.lastUserOrbitAt < 500 ? Infinity : FCAM_LENS_TOP * Math.max(1, V.quick || 1)) * dt / Math.max(1, Math.hypot(P.x - V.s.x, P.z - V.s.z));
-  const own = Math.hypot(S.x - V.s.x, S.y - V.s.y, S.z - V.s.z);
+  if (dt > 0) V.goes = (V.goes || 0) + (Math.min(60, Math.hypot(S.x - V.s.x, S.y - V.s.y, S.z - V.s.z) / dt) - (V.goes || 0)) * fcamDamp(5, dt);   // (how fast what it looks at goes: a truck that is put 2 u on in one frame is not fast)
   const turn = V.stepYaw === undefined ? 0 : Math.max(-arc, Math.min(arc, fcamWrapAngle(yaw - V.stepYaw))), c = Math.cos(turn), n = Math.sin(turn);
   V.stepYaw = yaw;
   const rx = P.x - V.s.x, ry = P.y - V.s.y, rz = P.z - V.s.z;
@@ -692,7 +693,7 @@ function fcamLensStep(V, S, yaw, pitch, dist, dt, cast, floorAt) {
   // (at the wheel: carried along, swung round and catching up all at once it went 0.86 u in a frame behind a fast pickup in a bend. All of it together at most FCAM_RIDE_TOP, or a little
   // more than what he drives goes itself: then it is there a little later)
   let sx = gx - x0, sy = Q.y + ey * k - y0, sz = gz - z0;
-  if (V.rideT > 0 && Date.now() - fcamState.lastUserOrbitAt > 500) { const l = Math.hypot(sx, sy, sz), top = Math.max(FCAM_RIDE_TOP * dt, own + 2 * dt); if (l > top) { sx *= top / l; sy *= top / l; sz *= top / l; } }
+  if (V.rideT > 0 && Date.now() - fcamState.lastUserOrbitAt > 500) { const l = Math.hypot(sx, sy, sz), top = fcamRideTop(V) * dt; if (l > top) { sx *= top / l; sy *= top / l; sz *= top / l; } }
   exploreArmSlide(cast, P, sx, sy, sz);
   // Something came up to it (a door swinging, a machine's arm): off it, sideways
   // (once at a limited speed; again at once if that still leaves it nearer than the hard clearance)
@@ -715,6 +716,8 @@ function fcamLensStep(V, S, yaw, pitch, dist, dt, cast, floorAt) {
     const go = Math.max(0, Math.min(pl * m, h - EXPLORE_ARM_HARD));
     P.x += d.x * go; P.y += d.y * go; P.z += d.z * go;
   }
+  // (off what came up to it on top of its way: 0.9 u in a frame beside the museum. No more than the same top speed in all, as long as it is clear there too)
+  if (V.rideT > 0 && Date.now() - fcamState.lastUserOrbitAt > 500) { const l = Math.hypot(P.x - x0, P.y - y0, P.z - z0), top = fcamRideTop(V) * dt; if (l > top + 1e-4) { const k1 = top / l, a = { x: x0 + (P.x - x0) * k1, y: y0 + (P.y - y0) * k1, z: z0 + (P.z - z0) * k1 }; if (exploreArmLensClear(cast, a.x, a.y, a.z)) { P.x = a.x; P.y = a.y; P.z = a.z; } } }
   if (floorAt) { const f = floorAt(P.x, P.z) - 0.5; if (P.y < f) P.y = f; }
   V.halt = Math.hypot(P.x - x0, P.y - y0, P.z - z0) < 0.3 * dt ? (V.halt || 0) + dt : 0;
   return P;

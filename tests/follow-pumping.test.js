@@ -37,7 +37,7 @@ describe('Follow view: no pumping', { skip: !has && 'the bundle did not load' },
       const V = { p: { x: -3, y: 6, z: 10 }, s: { x: 0, y: 1.3, z: 0 }, rideT: 6, quick: 6, still: 0, trail: [], clearT: 9, blockT: 0, stuckT: 0, lostT: 0, yawV: 0, cuts: 0 }; let most = 0, S = { x: 0, y: 1.3, z: 0 };
       for (let i = 0; i < 90; i++) { S = { x: S.x + v / 30, y: 1.3, z: 0 }; const a = { ...V.p }; fcamLensStep(V, S, -Math.PI / 2, 0.3, 12, 1 / 30, cast, null); most = Math.max(most, Math.hypot(V.p.x - a.x, V.p.y - a.y, V.p.z - a.z) * 30); }
       out.push([+most.toFixed(1), +Math.hypot(V.p.x - S.x + 12 * Math.cos(0.3), V.p.z, V.p.y - S.y - 12 * Math.sin(0.3)).toFixed(1)]); } } finally { fcamState.lastUserOrbitAt = was; } return JSON.stringify(out); })()`));
-    assert.ok(r[0][0] <= 22.05 && r[0][0] > 15, 'at most ' + r[0][0]); assert.ok(r[1][0] <= 32.05, 'at most ' + r[1][0]); for (const q of r) assert.ok(q[1] < 0.6, 'and it gets there: ' + q[1] + ' u off');
+    assert.ok(r[0][0] <= 22.05 && r[0][0] > 15, 'at most ' + r[0][0]); assert.ok(r[1][0] <= 34.05, 'at most ' + r[1][0]); for (const q of r) assert.ok(q[1] < 0.6, 'and it gets there: ' + q[1] + ' u off');
   });
 
   it('a vehicle: drawn in a second time soon after it was let out, the lens waits longer before it goes out again', () => {
@@ -46,5 +46,12 @@ describe('Follow view: no pumping', { skip: !has && 'the bundle did not load' },
       let outs = 0, up = true; for (let i = 0; i < 1350; i++) { S.x = -3.5 + 3.5 * Math.cos(i / 90 * 2 * Math.PI); fcamLensStep(V, S, -Math.PI / 2, 0.3, 12, 1 / 30, cast, null); const d = S.x - V.p.x; if (d > 10.5 && !up) { outs++; up = true; } else if (d < 9) up = false; }
       return JSON.stringify(outs); } finally { fcamState.lastUserOrbitAt = was; } })()`));
     assert.ok(r >= 1 && r <= 9, r + ' times let out, backing up to a wall and off it 15 times');
+  });
+
+  it('what he drives is put 2 u on in one frame: the lens goes after it at its own pace', () => {
+    const r = +run(`(() => { const was = fcamState.lastUserOrbitAt; fcamState.lastUserOrbitAt = 0; try { const S = { x: 0, y: 1.3, z: 0 }, V = { p: { x: -11.46, y: 4.85, z: 0 }, s: { ...S }, rideT: 6, quick: 3.5, still: 0, trail: [], clearT: 9, blockT: 0, stuckT: 0, lostT: 0, yawV: 0, cuts: 0 }; let most = 0;
+      for (let i = 0; i < 90; i++) { if (i === 30) S.x += 2.3; const a = { ...V.p }; fcamLensStep(V, S, -Math.PI / 2, 0.3, 12, 1 / 30, () => Infinity, null); most = Math.max(most, Math.hypot(V.p.x - a.x, V.p.y - a.y, V.p.z - a.z)); }
+      return Math.abs(V.p.x - S.x + 11.46) < 0.3 ? most : 99; } finally { fcamState.lastUserOrbitAt = was; } })()`);
+    assert.ok(r <= 0.75, r.toFixed(2) + ' u in a frame');
   });
 });

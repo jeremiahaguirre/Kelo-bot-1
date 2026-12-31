@@ -669,7 +669,7 @@ async function farmHitch(v, key) {
         if (!(await farmAtCoupling(v, key))) return false;
         farmLookOver();
         const back = farmSay(`Hitching the ${FARM_IMPLEMENTS[key].label.toLowerCase()}`, '🔗', 'Lower the arms, pin the hitch, lock the top link, hoses and the PTO shaft on.');
-        if (!farmFramed(key) || !(await farmByHand(v, key, true))) await farmPause(jobMinutesMs(2));   // (js/farmhitch.js; the tools without a frame of their own yet: as before)
+        const done = farmFramed(key) && (await farmByHand(v, key, true)); if (done === 'shut') { back(); return false; } if (!done) await farmPause(jobMinutesMs(2));   // (js/farmhitch.js; the tools without a frame of their own yet: as before)
         F.hitch = { vid: v.id, impl: key };
         if (farmFramed(key)) await farmToolUpDown(farmImplMeshes[key], key, true);
         back();
@@ -687,7 +687,7 @@ async function farmUnhitch() {
         const tool = farmImplMeshes[key];
         if (farmFramed(key)) { farmImplState.side = 1; if (farmImplState.coupling) farmImplState.coupling.near = true; for (let i = 0; i < 80 && (tool.userData.roll || tool.userData.swing); i++) await farmPause(100); await farmToolUpDown(tool, key, false); }
         F.hitch = null; farmImplState.down = false; if (tool) tool.userData.park = null;
-        if (farmFramed(key)) { farmRenderImplements(); await farmByHand(v, key, false); }
+        if (farmFramed(key)) { farmRenderImplements(); if ((await farmByHand(v, key, false)) === 'shut') { F.hitch = { vid: v.id, impl: key }; await farmToolUpDown(tool, key, true); return false; } }
         farmImplState.working = null;
         if (farmImplState.coupling) farmImplState.coupling.near = true;
         farmRenderImplements();

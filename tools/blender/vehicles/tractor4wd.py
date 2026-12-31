@@ -27,10 +27,10 @@ for ax, an in ((AX, 'F'), (-AX, 'R')):
     for s, sn in ((-1, 'L'), (1, 'R')):
         for o, on_ in zip(DZ, ('1', '2')):
             with on(empty('wheel_%s%s%s' % (an, sn, on_), (ax, R, s*o))):
-                if on_ == '2': ag_wheel(R, TW, .56, 12, 21, side=s, nuts=7, dish=-.25, straight=True); cyl((0, 0, -s*.42), (0, 0, 0), .19, C_, seg=14, cap=False)
-                else: ag_wheel(R, TW, .56, 10, 16, side=-s, nuts=0, dish=.10, plain=True); cyl((0, 0, -s*.40), (0, 0, s*.38), .17, D, seg=12)
-    box(ax-.20, ax+.20, .84, 1.24, -.62, .62, D, .03); lathe([(.30, -.22), (.33, -.12), (.33, .12), (.30, .22)], D, x=ax, y=R, seg=18)
-    for s in both(): lathe([(.21, .55), (.21, .68), (.17, .72)], D, x=ax, y=R, seg=14)
+                if on_ == '2': ag_wheel(R, TW, .56, 12, 20, side=s, nuts=7, dish=-.25, straight=True, rseg=18); cyl((0, 0, -s*.42), (0, 0, 0), .19, C_, seg=14, cap=False)
+                else: ag_wheel(R, TW, .56, 10, 14, side=-s, nuts=0, dish=.10, plain=True, rseg=8); cyl((0, 0, -s*.40), (0, 0, s*.38), .17, D, seg=12)
+    box(ax-.20, ax+.20, .84, 1.24, -.62, .62, D, .03); lathe([(.30, -.22), (.33, -.12), (.33, .12), (.30, .22)], D, x=ax, y=R, seg=12)
+    for s in both(): lathe([(.21, .55), (.21, .68), (.17, .72)], D, x=ax, y=R, seg=10)
 loft([[(x, a, -w), (x, a, w), (x, b, w), (x, b, -w)] for x, a, b, w in ((.42, .98, 1.46, .34), (.9, .90, 1.46, .44), (3.95, .92, 1.44, .44))], D, b=.02)
 loft([[(x, a, -w), (x, a, w), (x, b, w), (x, b, -w)] for x, a, b, w in ((-.40, 1.0, 1.72, .30), (-.95, .92, 1.90, .52), (-3.35, .92, 1.90, .52))], P2, b=.02)
 for y in (1.08, 1.60): prism([(-.45, -.26), (.02, -.14), (.12, -.06), (.12, .06), (.02, .14), (-.45, .26)], y-.035, y+.035, D, 'y', .006)
@@ -49,7 +49,7 @@ for s in both():
         a = math.degrees(math.atan2(hw(x0)-hw(x1), x1-x0))
         with at((x0+x1)/2, 1.86, (hw(x0)+hw(x1))/2+.001, ry=a):
             door(x1-x0, .66, P, hinge=0, latch=x0 < 3, t=.008)
-            with at(0, 0, .006): louvre((x1-x0)*.78, .50, 9, D)
+            with at(0, 0, .006): louvre((x1-x0)*.78, .50, 8, D)
     with wall(.86, 2.02, .65): door(.44, .56, P, hinge=0, t=.008)
     loft([[(x, 2.255, hw(x)-.004), (x, 2.305, hw(x)-.004), (x, 2.305, hw(x)+.005), (x, 2.255, hw(x)+.005)] for x in (.58, 1.6, 3.2, 3.76)], C_)
     with at(3.02, 2.365, hw(3.02)-.0005, ry=.9): text('KELO', .10, 'decal_white')
@@ -65,7 +65,7 @@ for z in (-.24, .24):
 
 # --- Mudguards over the inner duals; tanks and deck behind the cab, lamps, the linkage, couplers, PTO, drawbar
 for s in both():
-    arc_fender(AX, R, 1.10, 38, 142, .645, 1.47, P, 9); arc_fender(-AX, R, 1.10, 30, 146, .92, 1.47, P, 10)
+    arc_fender(AX, R, 1.10, 38, 142, .645, 1.47, P, 7); arc_fender(-AX, R, 1.10, 30, 146, .92, 1.47, P, 9)
     for x, k in ((AX-.55, 1), (AX+.55, 1)): prism([(.44, 1.30), (.64, 1.40), (.70, 1.96), (.64, 1.96), (.60, 1.46), (.44, 1.40)], x-.03, x+.03, D, 'x', b=0)
     for x in (-AX-.55, -AX+.55): prism([(.50, 1.62), (.96, 1.92), (.96, 1.99), (.50, 1.74)], x-.03, x+.03, D, 'x', b=0)
     with wall(-AX-.93, 1.62, 1.18, '-x'): box(-.19, .19, -.075, .075, -.06, .02, B, 0); box(-.17, -.01, -.055, .055, .018, .032, 'lamp_red', 0); box(.01, .17, -.055, .055, .018, .032, 'lamp_amber', 0)
@@ -77,9 +77,9 @@ for i in range(5): box(-2.62+i*.12, -2.54+i*.12, 2.315, 2.332, -.45, .45, S, 0)
 box(-3.60, -3.30, .84, 1.74, -.42, .42, D, .02)
 with wall(-3.42, 2.07, 0, '-x'): flat([(-.17, -.12, .003), (.17, -.12, .003), (.03, .12, .003), (-.03, .12, .003)], 'decal_red'); flat([(-.12, -.095, .0045), (.12, -.095, .0045), (0, .085, .0045)], 'lamp_amber')
 linkage(-3.60, 1.40, -3.15, .80, .93, .50, HX, D)
-for i in range(5):
-    for y in (1.14, 1.24): cyl((-3.59, y, -.20+i*.10), (-3.65, y, -.20+i*.10), .026, ('knob_red', 'bit_steel', 'bit_green', 'lever_yellow', 'bit_steel')[i], seg=8)
-cyl((-3.58, .95, 0), (-3.82, .95, 0), .028, S, seg=8); prism([(-.15, .88), (-.15, 1.08), (.15, 1.08), (.15, .88), (.133, .88), (.133, 1.063), (-.133, 1.063), (-.133, .88)], -3.84, -3.58, 'lever_yellow', 'x', b=0)
+for i in range(3):
+    for y in (1.14, 1.24): coupling(-3.60, y, -.20+i*.10, ('knob_red', 'knob_red', 'bit_green')[i], shut=y > 1.2 or i > 1)
+pto(-3.60, -3.85, -3.83, .95, .14, .115)
 box(HX, -2.9, HY-.04, HY+.04, -.09, .09, D, .006); box(-3.40, -3.05, HY-.05, .95, -.16, .16, D, .01); box(HX, HX+.22, HY+.13, HY+.17, -.09, .09, D, 0); box(HX+.17, HX+.25, HY-.04, HY+.17, -.09, .09, D, 0); cyl((HX+.06, HY-.09, 0), (HX+.06, HY+.22, 0), .025, S); cyl((HX+.06, HY+.21, 0), (HX+.06, HY+.235, 0), .042, S)
 
 # --- The cab on its mounts: floor, posts, the curved front glass, the door left, back and right glass, the roof, mirrors, landing, steps and rails

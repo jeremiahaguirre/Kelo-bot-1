@@ -87,8 +87,8 @@ for s in both():
 linkage(-1.98, 1.26, -1.55, .66, 1.17, .40, HITCH, D)
 box(-1.98, -1.84, .74, 1.36, -.26, .26, D, .015)
 for i in range(4):
-    for y in (1.02, 1.10): cyl((-2.26, y, -.12+i*.08+.0), (-2.32, y, -.12+i*.08), .022, ('knob_red', 'bit_steel', 'bit_green', 'lever_yellow')[i], seg=8)
-cyl((-1.96, .85, 0), (-2.20, .85, 0), .024, S, seg=8); prism([(-.13, .80), (-.13, .97), (.13, .97), (.13, .80), (.115, .80), (.115, .955), (-.115, .955), (-.115, .80)], -2.21, -1.95, 'lever_yellow', 'x', b=0)
+    for y in (1.02, 1.10): coupling(-2.27, y, -.12+i*.08, ('knob_red', 'knob_red', 'bit_green', 'lever_yellow')[i], shut=y > 1.05 or i > 1)
+pto(-1.97, -2.21, -2.20, .85)
 box(-2.27, -1.97, .985, 1.135, -.155, .155, D, .008)
 box(HITCH, -1.60, .565, .605, -.055, .055, D, 0); box(-1.80, -1.62, .55, .66, -.10, .10, D, 0); cyl((HITCH+.026, .53, 0), (HITCH+.026, .72, 0), .016, S); cyl((HITCH+.026, .715, 0), (HITCH+.026, .73, 0), .026, S)      # (the drawbar's pin half a metre behind the PTO stub, as ISO 500 has it)
 

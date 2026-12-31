@@ -116,3 +116,22 @@ la:coast:wheel
 la:downtown:penthouse
 la:city:cafe
 la:city:bank
+haul:airplane on its trailer
+hobby:music
+la trip:buys the penthouse
+no:a fire without wood
+no:home-built airplane before it is built
+order:a steel bracket for a visitor
+paint:charcoal
+paint:pastel
+skill:boating in the boat
+skill:driving the low-loader
+skill:flying the airplane
+skill:riding the bike
+tow:chain concrete mixer truck
+tow:chain pickup by dozer
+tow:chain pickup by grader
+tow:chain tandem-axle grain truck 
+tow:low-loader, winch cable, KX308 excavator
+tow:wheel-lift motor grader with a 14 f
+tow:wheel-lift pickup truck

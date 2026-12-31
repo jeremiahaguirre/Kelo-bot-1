@@ -121,3 +121,23 @@ la:coast:beach
 la:studio:act
 la:city:parkTrucks
 la:pier:end
+do:takeItEasy
+hobby:kite
+hobby:plant
+machine to the end:pcbmill
+no:a treat without treats
+no:test the ice without an auger
+own:tradeCounterOnMyOwn
+paint:ink
+parts:to the shop
+skill:driving the concrete mixer truck
+skill:driving the pickup truck
+skill:flying the hot-air balloon
+skill:running the asphalt paver
+tow:chain heavy wrecker tow truck
+tow:chain pickup by farmbigtractor
+tow:chain pickup truck
+tow:low-loader, its own power, KX308 excavator
+tow:wheel-lift concrete mixer truck
+tow:wheel-lift pickup from behind the town
+tow:wheel-lift tandem-axle grain truck 

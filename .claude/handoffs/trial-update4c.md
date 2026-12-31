@@ -1,3 +1,33 @@
+# Update 4 join #20 (2026-12-31), branch trial/update4c. No PR, no AI lines. HANDED OVER to #21 (context full), nothing of mine is running
+TESTED SHA 9b8457dc0 (after it only this handoff, scripts, the final check's list). LIVE = main code dd79b23dd (28719d5c6 has the same js/, assets/, scripts/).
+## Joined, each with its own round: both builds, site-smoke, smoke 175 models 0 page errors, live's six saves nothing lost, 11 of 11 clear
+| round | tested | content | affected files |
+|---|---|---|---|
+| 8 | d520c6750 | camera-out8 b1d2465de | 93 of 93 |
+| 9 | 9b8457dc0 | hands-mind15 c60036c9c, BUG-775, BUG-774 | 455 of 455 |
+## Cured here, each with a test
+- BUG-775, A LOSS AGAINST LIVE: with LA unlocked no wheel-lift tow of the heavy wrecker came in; the truck stood against the rail bridge's abutment over Pass Road (69.6, -86). js/driving.js drvReach (BUG-673) planned with 18 u at most and cut both ends: with the arm out (21 u) the nose was planned 1.6 u short. The tail is cut now, never the nose; and on the wheel-lift the truck is planned as long as it is with the arm folded (js/maintenance.js maintLiftHold.size), else there was no way in behind the hall and the load was left in the lane beside the train. Pickup from (100,-22), LA unlocked: live true 208 s, ours true 229 s, same place (107,-158.8), 0 touches. LA locked: live 175 s, ours 183 s. Both played once more on 9b8457dc0: the same, 0 touches. "Backs off and takes a new line when held" is NOT built: it was not needed for this one.
+- BUG-774: the helicopter could never practise from its pad (x 205): js/vehicles.js airLandingClear looks in today's whole valley (level, dry, no tree, road, rails, runway, field, vehicle, animal within the rotor and the 4.2 u it may come down short). Played on two seeds: 60 u out, landed, home, true, 120 s, 0 touches; pictures of seed 7 looked at: clear of the trees.
+- The snowmobile's practice, A LOSS AGAINST LIVE found by its new entry: its 60 u round ended on the strip by the shore, where it could not turn, and it stood there for good. Now from 42 u on and only where it has room to turn (js/skills.js practiceWaypoint): true on seeds 7 and 11.
+- WORLD_MAX_X elsewhere: read, not changed. Landings of any other flight (js/vehicles.js vehicleDestination) go past the old edge now too where airLandingClear says so. The helicopter's own trip (js/trips.js, tripGridSteps) still looks for its landing on the old ground only. Balloon: flyBalloon has its own way, not touched, not played by me.
+## THE FINAL CHECK'S LIST: 631 entries (was 553), parts 1 to 4 = 210, 143, 141, 137
+New 78: 30 tows (tow:..., from the game's own vehicles: wheel-lift, chain, each machine that can pull, low-loader on its winch cable and on its own power, two places, two with the repair), 7 hobbies, 7 paint media, 17 skills, two orders, parts carried to the shop, the scooter to its dock, the penthouse bought, the airplane over the pass on its trailer and home, two of his own; and 12 that were in all-jobs-list.cjs but in no part (no:..., machine to the end:..., takeItEasy, tradeCounterVisit). Found with join20/uncov.cjs <repo> (async functions no entry reaches) and the tables WAY_BEGIN, HOBBY_STYLES, PAINT_MEDIA. LA itself has no towing in js/la*.js.
+final.sh plays everything with LA UNLOCKED (--la 1), but the farm only where an entry has prep 'farm': the valley's jobs are NOT played beside a grown farm. Not done.
+## Tows with LA unlocked, live beside ours (31ea3ee56): join20/tows-la-unlocked.txt
+Not whole: the runs were stopped for the gates. So far live finishes 1 of those it played (the pickup on the wheel-lift). Ours finishes that one, the dump truck on the wheel-lift and the excavator on the winch cable. NO entry yet that live finishes and ours does not. Neither finishes: chain dump truck, chain pickup.
+## NEXT
+1. The tows: go on on 9b8457dc0 (command below), then all of them once more with LA LOCKED (without --la 1), live first. Then the other new entries (^(hobby|paint|skill|order|parts|scooter|haul:airplane|la trip:buys|own:(plantCare|tradeC))) on both. Only the helicopter and the snowmobile are played of them: whether the other entries themselves are written right is NOT proven.
+   node scripts/all-jobs.cjs --site <build> --la 1 --touch 1 --jobs 1 --group 1 --cap2 4000 --known <file per build> --out <dir> --only '^tow:'   (about 90 s each on live, the low-loader 5 min and more; it goes on where it stopped)
+2. fix/la-days7 when the coordinator names its sha.
+3. Points 3 and 4 of the order, NOTHING of it begun: play and look at the evening's rests (fire, stove once), the next job behind the same shut way, the jacket in the fitting room, the plasma table's sparks from over the bed; frame times on HIGH beside live (yard, farm, workshop inside, LA's street), both orders, alone.
+4. A grown farm for the valley's entries, or a list of those it matters to: the coordinator asked.
+5. The full npm test, the final check, the whole days only on the coordinator's word.
+NOT for update 4: fix/la-surfaces*, fix/la-station*, fix/la-studio2, fix/la-penthouse*, fix/la-helicopter*, fix/la-motors, fix/la-people2, fix/farm-implements.
+## Traps
+- A vehicle set down by a script needs updateMatrixWorld(true) at once, or the checker measures a torn shape: 4 s of "touches" with a roof 70 u off.
+- XJ=<file.x.js> plays your own pieces beside the list (join20/*.x.js); without --trace 1 the answer is cut at 900 letters.
+- Practice places are thrown by dice: play two seeds.
+
 # Update 4 join #19 (2026-12-31), branch trial/update4c. No PR, no AI lines. HANDED OVER to #20 (context full), nothing of mine is running
 TESTED SHA f3cfbf859 (after it only this handoff, scripts, notes). LIVE = main dd79b23dd. FULL npm test on 0a9eb1b47: 6248 of 6248, alone, 1025 s.
 ## FIRST, round 8

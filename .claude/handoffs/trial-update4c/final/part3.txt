@@ -119,3 +119,23 @@ la:shop:casaLuz
 la:shop:pacificSurf
 la:coast:iceCream
 la:city:officeTower
+do:tradeCounterVisit
+hobby:mural
+hobby:tricks
+machine to the end:taurus
+no:an upgrade without its parts
+order:a part for his own build
+paint:acrylic
+paint:oil
+scooter:to its dock
+skill:driving the dump truck
+skill:driving the tow truck
+skill:operating the excavator
+skill:stargazing with the telescope
+tow:chain motor grader with a 14 f
+tow:chain pickup by farmtractor
+tow:chain snowmobile
+tow:low-loader, its own power, bulldozer
+tow:wheel-lift dump truck
+tow:wheel-lift pickup from the farm lane
+skill:riding the snowmobile

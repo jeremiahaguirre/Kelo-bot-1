@@ -189,3 +189,22 @@ la:coast:bikeRental
 la:studio:star
 la:downtown:skyLounge
 la:city:park
+hobby:easel
+hobby:other
+machine to the end:pcbline
+no:a road without gravel
+no:onto ice not tested
+own:plantCareJobNow
+paint:gouache
+paint:watercolour
+skill:driving the bulldozer
+skill:driving the motor grader
+skill:flying the helicopter
+skill:riding the e-scooter
+tow:chain dump truck
+tow:chain pickup by excavator
+tow:chain pickup by mixer
+tow:low-loader excavator and its new battery
+tow:low-loader, winch cable, bulldozer
+tow:wheel-lift pickup and its new tyres
+tow:wheel-lift snowmobile

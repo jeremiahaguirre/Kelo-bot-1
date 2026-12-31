@@ -273,6 +273,25 @@ function chatLaAway() {
 function chatLaLeaving() {
       return { label: 'On the train home from LA', now: true, reply: "I'm on my way home from LA right now. Ask me again once I'm back!", run: () => 'on the way home' };
     }
+// In LA, or on the train there, a request means LA without naming it: "go surfing", "go to Sunset Threads", "get a pretzel", "go home" (js/lalife.js laAskHere).
+// Asked before everything else, or "ride a bike" was the one at home. null: he is at home, it is no request, or it is about a thing only home has
+const CHAT_LA_VERBS = /^(?:go|head|visit|walk|run|hurry|get|grab|buy|have|eat|drink|ride|rent|surf|swim|play|see|watch|look|check|try|take|come|shop|browse|sit|relax|chill|do|work|act|audition|catch|explore|find|cycle|bike|order|stop|pop|hop|enjoy|withdraw|use|star|be|make a (?:movie|film)|shoot a (?:movie|film)|swing by|drop by|stroll|return)\b/;
+const CHAT_HOME_THINGS = /\b(?:mail|post office|letters?|parcels?|storehouse|workshop|netnode|bean (?:&|and) byte|farm|garden|crops?|harvest|dig|excavate|quarry|solar|snow|lawns?|fish|fishing|dog|cat|pets?|3d|print|printer|orders? board|digital orders?|museum|tractor|excavator|pickup|helicopter|airplane|balloon|sofa|couch|bed|sleep|nap|valley station|upgrade|code|lake)\b/;
+function chatLaAsk(message) {
+      if (typeof laAskHere !== 'function' || !chatLaAway()) return null;
+      const raw = String(message || '').trim().toLowerCase().replace(/[’`]/g, "'"), question = raw.endsWith('?');
+      let t = raw.replace(/[?!.]+$/, '').trim().replace(/^(?:(?:hey|hi|hello|ok(?:ay)?|so|now|please|kelo(?:-?1)?)[,!:.]?\s+)+/, '').replace(/[, ]+(?:please|now|right now|thanks|thank you|kelo(?:-?1)?|buddy)$/, '');
+      if (!t || CHAT_NEGATION.test(t) || CHAT_NOT_NOW.test(t)) return null;
+      const m = question ? t.match(CHAT_POLITE_ASK) || t.match(/^(?:how about|what about|shall we|want to|wanna|do you want to|would you like to|fancy)\s+(?:going (?:to|for)\s+)?(.+)$/) : CHAT_LA_VERBS.test(t) ? [t, t] : t.match(CHAT_ASK_PHRASE);
+      if (!m) return null;
+      t = m[1].replace(/^(?:please|go and|go)\s+(?=(?:get|grab|buy|have|eat|drink|ride|rent|swim|surf|see|watch|play|try|take|visit|sit|shop|find|do|catch|audition)\b)/, '').trim();
+      const home = /^(?:go|come|head|get)\b.*\bhome\b/.test(t);
+      if ((CHAT_KIND_WORDS.test(t) && !home) || /^(?:have|do|see|get) you\b|\b(?:is|was|were|are|been|looks|looked|seems?|smells?)\b/.test(t)) return null;
+      if (!CHAT_LA_VERBS.test(t) && !question) return null;
+      if (CHAT_HOME_THINGS.test(t)) return null;
+      const ask = laAskHere(chatFirstClause(t), raw);
+      return ask && { now: true, ...ask };
+    }
 // The next thing his LA day does (js/lalife.js laPickActivity). Never the activity itself from here: it would run
 // alongside whatever his day is doing. Done once his day has got to it.
 function chatLaWant(key, label, reply) {
@@ -405,6 +424,8 @@ function parseChatActionRequest(message) {
       // "how about a Kuber to the pier?"); taken at once (js/lalife.js laKuberAsk), never held until he is free
       const kuber = chatKuberAsk(raw);
       if (kuber) return kuber;
+      const inLa = chatLaAsk(raw);
+      if (inLa) return inLa;
       const s = chatRequestCommand(raw);
       if (!s) return null;
       // "jump": a real jump (js/motion.js keloJumpAsk), at home or in LA, a hop forward if the ground ahead is clear
@@ -574,13 +595,14 @@ async function respondToVisitor(visitor, message) {
       const unknown = unknownWords(message);
       if (kind === 'greeting' && typeof playEmote === 'function') playEmote('wave');
       // "Build an airplane!", "What parts do you still need?", "Fly your airplane!" (js/assembly.js)
-      const buildAsk = typeof parseBuildRequest === 'function' ? parseBuildRequest(message) : null;
+      const inLa = !CHAT_KUBER_WORD.test(String(message).toLowerCase()) && chatLaAsk(message);   // (in LA: "ride a bike" is the one there)
+      const buildAsk = !inLa && typeof parseBuildRequest === 'function' ? parseBuildRequest(message) : null;
       if (buildAsk) return answerBuildRequest(buildAsk, visitor);
       // "Paint me a watercolour of the lake": he sets up his easel and does (js/paintstudio.js)
-      const paintAsk = typeof parsePaintRequest === 'function' ? parsePaintRequest(message) : null;
+      const paintAsk = !inLa && typeof parsePaintRequest === 'function' ? parsePaintRequest(message) : null;
       if (paintAsk) return answerPaintRequest(paintAsk, visitor);
       // "Try flying your helicopter!": he goes and actually does it (js/skills.js)
-      const useAsk = typeof parseUseRequest === 'function' ? parseUseRequest(message) : null;
+      const useAsk = !inLa && typeof parseUseRequest === 'function' ? parseUseRequest(message) : null;
       if (useAsk && (useAsk.candidate || useAsk.missing)) return answerUseRequest(useAsk, visitor);
       // Natural chat action requests (explore, mail, storehouse, orders, shop, print, workshop, farm, LA, rest)
       const chatAct = parseChatActionRequest(message);

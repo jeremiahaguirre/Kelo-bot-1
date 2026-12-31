@@ -53,3 +53,9 @@ it("a crane's hook swings as its trolley starts and stops, dies away and hangs s
   assert.ok(r[0].back < -0.05 && r[0].top < 0.3, `lags behind the trolley by ${r[0].back}`); assert.ok(r[0].step < 0.03, `no jump: ${r[0].step}`);
   assert.equal(r[0].end, 0); assert.equal(r[0].y, -2); assert.ok(r[1].top < r[0].top * 0.35, 'a load is held'); assert.equal(r[1].end, 0);
 });
+it("LA's rooms, platforms, awnings and parasols are under a roof, its streets, beach and roofs are not", () => {
+  const dry = (x, y, z) => run(`matterUnderRoof(${12000 + x}, ${y}, ${z})`);
+  for (const [n, x, y, z] of [['Sunset Threads', -88, 1, -215], ['the penthouse', 222, 58.7, -95], ['the Sky Lounge', 140, 67, -85], ['casting', -80, 1, 5], ['stage 2', -40, 1, 130], ['the hall', 290, 1, 128], ['the footbridge', 260, 10, 112], ['a platform', 322 - 3, 3, 110], ['Pacific Motors', 150, 1, 226], ['bike rental', -224, 1, 149], ['a parasol', 207.5, 1, 151.3], ['the old carousel', -453, 2, -89]]) assert.ok(dry(x, y, z), n);
+  for (const [n, x, y, z] of [['the avenue', 108, 1, 38], ['the beach', -330, 1, 150], ['the pier', -405, 2, -74], ['a stage roof', -40, 21, 130], ['the plaza', 180, 1, -40], ['the penthouse roof', 222, 66, -95]]) assert.ok(!dry(x, y, z), n);
+  assert.match(require('node:fs').readFileSync('js/latrip.js', 'utf8'), new RegExp(`const LA_ORIGIN = \\{ x: ${run('MATTER_LA_X')}, z: 0 \\}`));
+});

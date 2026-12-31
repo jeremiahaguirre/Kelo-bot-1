@@ -1077,13 +1077,20 @@ function exploreArmKeep(top) {
     }
 const EXPLORE_ARM_TOP_MS = 3000, EXPLORE_ARM_OFF_MS = 30000, EXPLORE_ARM_PARTS = 150;
 const exploreArmLate = { n: 0, ms: 0, i: 0, from: 0, stop: 0 };   // (walks of parts out of his reach in this look: 20 or half a millisecond of their own; the next look goes on where this one stopped, so each has its turn)
+// One of LA's joined meshes or walls (js/fadelots.js) that stands up, as long as a lot
+function exploreArmLong(o, r) {
+      const u = o.userData; if (r > 160 || !u.lotWall && !u.lotAt) return false;
+      if (u.armTall === undefined) { const g = o.geometry; if (!g.boundingBox) g.computeBoundingBox(); u.armTall = (g.boundingBox.max.y - g.boundingBox.min.y) * o.scale.y > 1; }
+      return u.armTall;
+    }
 function exploreArmPick(list, top, items, at, T, R, far) {
       const e = exploreArmSphere.center;
       for (let i = 0, k = 0; i < items.length; i++, k += 4) {
         const x = at[k] - T.x, y = at[k + 1] - T.y, z = at[k + 2] - T.z, m = at[k + 3] + R + far;
         if (x * x + y * y + z * z > m * m) continue;
         const o = items[i], r = exploreArmBall(o, e);
-        if (r > 60 || e.distanceToSquared(T) > (r + R) * (r + R)) continue;
+        // (over 60 it is ground, a street, a sky; not the wall round the studios' lot, one mesh 215 u long: he waited for a car with his back to it, the lens stood behind it and the picture was wall for twenty seconds)
+        if (r > 60 && !exploreArmLong(o, r) || e.distanceToSquared(T) > (r + R) * (r + R)) continue;
         // (still in this world, and not picked up by him since the walk)
         let p = o; while (p && p !== top && p !== keloGroup) p = p.parent;
         if (p === top) list.push(o);

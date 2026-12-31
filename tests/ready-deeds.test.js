@@ -38,13 +38,18 @@ describe('his own ready-made activities', () => {
       'the mountain overlook': d => assert.ok(d.z < S.foot && d.h > 5, `${d.key} ${d.h}`),
       'the gold vein in the north-west foothills': d => near(d, S.site.goldVein, 3, d.key),
       'the doors of his buildings': d => near(d, get('TOWN_LOCATIONS.storehouse'), 0.5, d.key),
+      'the end of the dock': d => near(d, { x: 2.1, z: 14 }, 0.5, d.key),
+      'Valley Station': d => near(d, S.site.railCorridor.end, 16, d.key),
+      'the gate of the plant': d => near(d, S.site.plants.gate, 10, d.key),
+      'the foot of the quarry': d => assert.ok(d.x > S.site.quarry.minX && d.x < S.site.quarry.maxX && d.z > S.site.quarry.maxZ && d.z < S.site.quarry.maxZ + 14, d.key),
+      'the south end of the runway field': d => near(d, { x: S.site.runway.centerX, z: S.site.runway.maxZ }, 3, d.key),
       'the cafe': d => assert.equal(d.visit, 'cafe')
     };
     for (const d of deeds) { assert.ok(is[d.place], `${d.key}: "${d.place}" is checked by nothing`); is[d.place](d); }
   });
 
   it('water is looked at toward the water, ice only when there is ice, stars only at night', () => {
-    for (const d of deeds) if (/lake/.test(d.place)) assert.ok(d.to.z > d.shore, d.key);
+    for (const d of deeds) if (/lake|dock/.test(d.place)) assert.ok(d.to.z > d.shore, d.key);
     const keys = (now, ice) => { runInCtx(c, `globalThis.__now = ${JSON.stringify({ hour: 12, day: 1, dayOfYear: 1, year: 1, ...now })}; globalThis.__ice = ${ice};`); return get('readyDeedsNow().map(d => d.key)'); };
     const winter = keys({ season: 'Winter', isNight: false }, true), summer = keys({ season: 'Summer', isNight: true }, false);
     assert.ok(winter.includes('shore-ice') && !winter.includes('shore-ripples') && !winter.includes('flowers') && !winter.includes('stars'));

@@ -796,9 +796,10 @@ async function laShopTryOn(shop, item, S) {
         if (typeof clearKeloReach === 'function') clearKeloReach();
         gn.userData.popOk = 'on him now';
         await laGarmentMove(gn, obj.getObjectByName('Hanger').parent, true);
-        await laWalkLocal(middle);
+        // (on him the moment it is off his hands: he walked back to the middle first, with the jacket nowhere)
         laTrying = { shopId: shop.id, id: item.id, wear: item.wear };
         laDressKelo();
+        await laWalkLocal(middle);
         // in the mirror
         laFace(yawOf(Math.PI));
         state.speechBubble = 'Let me see…';
@@ -871,7 +872,7 @@ async function laShopTryOn(shop, item, S) {
             // its rail slot takes it as it was left (no jump), and the copy in the world goes
             o.updateMatrixWorld(true);
             const m = new THREE.Matrix4().copy(inner.matrixWorld).invert().multiply(o.matrixWorld);
-            slot.m = m.toArray(); laGarmentSlotShow(st, slot, true);
+            slot.m = m.elements.slice(); laGarmentSlotShow(st, slot, true);
             if (o.parent) o.parent.remove(o);
             o.traverse(c => { if (c.isMesh) { c.geometry.dispose(); if (c.material.dispose) c.material.dispose(); } });
             done();
@@ -1332,6 +1333,8 @@ function laNightPlaces(W) {
       add('studioNorth', 10); add('studioSouth', 11); add('park', 9);
       const a = add('towerA', 10), d = add('towerD', 10); if (a && d) { a.x1 = d.x1; P.splice(-2, 2, { x0: a.x0, x1: d.x1, z0: a.z0, z1: d.z1, y: 10 }); }
       const o = add('officeTower', 10), c = add('cafe', 10); if (o && c) P.splice(-2, 2, { x0: o.x0, x1: c.x1, z0: o.z0, z1: c.z1, y: 10 });
+      // (the boulevard's wide pavement before the four Hollywood shops: he walked the length of it nearly black, its lamps glowing beside him)
+      const h1 = laLot('sunsetThreads'), h2 = laLot('starLane'); if (h1 && h2) P.push({ x0: h1.x0, x1: h2.x1, z0: h1.z1 + 1, z1: h1.z1 + 42, y: 9 });
       return P;
     }
 function laHallLightFrame(t, dt) {

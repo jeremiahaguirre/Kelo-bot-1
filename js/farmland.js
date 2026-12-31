@@ -342,8 +342,9 @@ function farmPathBlocked() {
       // each solid thing marks the squares it covers (every square used to ask every thing)
       for (const o of worldObstacles) {
         if (!farmInSite(o.x, o.z, 40)) continue;
-        const R = (o.hw === undefined ? o.r || 0 : Math.hypot(o.hw, o.hd)) + pad, c1 = Math.min(G.cols - 1, Math.floor((o.x + R - G.x0) / G.cell)), r1 = Math.min(G.rows - 1, Math.floor((o.z + R - G.z0) / G.cell));
-        for (let r = Math.max(0, Math.floor((o.z - R - G.z0) / G.cell)); r <= r1; r++) for (let c = Math.max(0, Math.floor((o.x - R - G.x0) / G.cell)); c <= c1; c++) {
+        // (as far as it reaches each way: the fence, 350 u long and as thick as a wire, asked at every square of the farm)
+        const box = o.hw !== undefined, wide = box && o.rot ? Math.hypot(o.hw, o.hd) : 0, X = (box ? wide || o.hw : o.r || 0) + pad, Z = (box ? wide || o.hd : o.r || 0) + pad, c1 = Math.min(G.cols - 1, Math.floor((o.x + X - G.x0) / G.cell)), r1 = Math.min(G.rows - 1, Math.floor((o.z + Z - G.z0) / G.cell));
+        for (let r = Math.max(0, Math.floor((o.z - Z - G.z0) / G.cell)); r <= r1; r++) for (let c = Math.max(0, Math.floor((o.x - X - G.x0) / G.cell)); c <= c1; c++) {
           if (G.blocked[r * G.cols + c] !== 1 && obstacleProbe(o, G.x0 + (c + 0.5) * G.cell, G.z0 + (r + 0.5) * G.cell).d < pad) G.blocked[r * G.cols + c] = 1;
         }
       }
@@ -865,7 +866,10 @@ function farmByHeaps(p) { const S = farmSite(); return !(state.farm.land.fenced 
 function farmPathRegion(p) {
       const S = farmSite();
       if (!S) return false;
-      if (farmInSite(p.x, p.z, 4) || farmByHeaps(p)) return true;
+      // (on foot the fence says so: along the outside of it, off the lane, he is in the valley. Counted as the farm's, at its corner he was sent back up the lane, and from
+      // the lane to the corner again, to and fro)
+      const out = state.farm.land.fenced >= 1 && !state.riding && !farmInSite(p.x, p.z, 0);
+      if ((!out && farmInSite(p.x, p.z, 4)) || farmByHeaps(p)) return true;
       const L = farmLaneProbe(p.x, p.z);
       return L.d < 16 && L.s > 22;
     }
@@ -920,6 +924,8 @@ if (typeof findPath === 'function') {
       if (shut && farmInSite(from.x, from.z, side)) return farmPathInside(from, farmGateHeld(from, 'out'));
       const head = farmInSite(from.x, from.z, side) ? [...farmPathInside(from, inGate), gate] : [];
       const rest = farmOrigFindPath(lane[0], to);
+      // (on foot, outside already, close by the gate: not back to the gate itself, which is shut now, but round its post on to the lane. He stood at it and waited for it to open)
+      if (!head.length && !state.riding) { const on = [...laneOut.slice(0, -1).reverse(), lane[0]], part = currentPathPartial, by = farmBesideLane(from, on[0]); currentPathPartial = part; return [...by, ...on.slice(1), ...rest]; }
       return [...head, ...laneOut.slice().reverse(), lane[0], ...rest];
     };
 }
@@ -1480,11 +1486,12 @@ function farmBuildFence() {
       farmFenceGroup = new THREE.Group();
       farmFenceGroup.name = 'farmFence';
       const runs = farmFenceRun(), total = runs.reduce((s, r) => s + Math.hypot(r[2] - r[0], r[3] - r[1]), 0), upto = F.fenced * total, step = 5 * FARM_U;
-      const posts = [], wire = [];
+      const posts = [], wire = [], lines = farmFenceGroup.userData.lines = [];   // (lines: the wire as it stands, a stretch a side, for his walks: js/farm2view.js farm2FenceSolidFrame)
       let run = 0;
       runs.forEach(([ax, az, bx, bz]) => {
         const len = Math.hypot(bx - ax, bz - az);
-        const n = Math.ceil(len / step - 1e-6);
+        const n = Math.ceil(len / step - 1e-6), stands = Math.floor(Math.min(1, (upto + 1e-3 - run) / len) * n + 1e-9) / n;
+        if (stands > 0) lines.push([ax, az, ax + (bx - ax) * stands, az + (bz - az) * stands]);
         for (let k = 0; k <= n; k++) {
           const d = run + len * k / n;
           if (d > upto + 1e-3) break;

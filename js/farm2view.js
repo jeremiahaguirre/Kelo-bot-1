@@ -193,18 +193,36 @@ function farm2BuildFences() {
       }
       farm2Dyn(g);
       farm2FenceBoxes.length = 0;
-      for (const o of g.children) for (const [ax, az, bx, bz] of o.userData.lines || []) farm2FenceBoxes.push({ x: (ax + bx) / 2, z: (az + bz) / 2, hw: Math.abs(bx - ax) / 2 + 0.05, hd: Math.abs(bz - az) / 2 + 0.05, farmFence: true });
+      for (const o of g.children) farm2FenceBoxes.push(...(o.userData.lines || []).map(farm2FenceBox));
     }
 // The wire is in the list of what his walks are planned round, all of it: he only knows the drawn things about 30 units round him
 // (js/solid.js), and along the pasture's hundred metres he forgot one end on his way to the other and walked up and down for ever.
 // On foot only, as with those
-const farm2FenceBoxes = [], farm2FenceSeen = { list: null, n: 0, has: null, k: 0 };
+// (and the one round the whole farm: left out, the way from the meadow south of it to the gate was planned along its west side, straight through the wire. He
+// stood at its corner by the farm stand from ten till eleven, whatever he set out for, "the way is shut")
+const farm2FenceBoxes = [], farm2FenceSeen = { list: null, n: 0, has: null, k: 0, all: [], round: null, own: null, first: null, shut: false, else: null };
+function farm2FenceBox([ax, az, bx, bz]) { const hw = Math.abs(bx - ax) / 2 + 0.05, hd = Math.abs(bz - az) / 2 + 0.05; return { x: (ax + bx) / 2, z: (az + bz) / 2, hw, hd, rot: 0, r: Math.hypot(hw, hd), farmFence: true }; }
+// And what else at home is solid, longer than he sees at once (js/solid.js SOLID_YARD.NEAR) and in no list: the pastures' rails, the plants' barriers along the lake (155 u in one row: one walk
+// in thirteen was planned straight through them) and the bays of their stockpile. scripts/planner-knows.cjs goes over the whole world for more
+function farm2FenceElse() {
+      const out = [];
+      if (typeof MEADOW !== 'undefined' && typeof meadowWayPieces === 'function' && meadowLife.cells.length) for (const P of MEADOW.pastures) { const K = meadowWayPieces(P); if (K) out.push(...K.runs.map(farm2FenceBox)); }
+      if (typeof plantLongThings === 'function' && typeof aggregatePlantGroup !== 'undefined' && aggregatePlantGroup) out.push(...plantLongThings());
+      return out;
+    }
+function farm2FenceAll() {   // (made again only when one of the two was built again, or the gate opens or shuts)
+      const L = farm2FenceSeen, round = typeof farmFenceGroup !== 'undefined' && farmFenceGroup && farmFenceGroup.parent ? farmFenceGroup : null, own = farm2V.fences && farm2V.fences.parent ? farm2V.fences : null, shut = Boolean(round) && state.farm.land.fenced >= 1 && !farmGateOpen();
+      const more = (typeof meadowLife !== 'undefined' ? meadowLife.cells.length + 1e5 * Number(Boolean(meadowLife.la)) : 0) + (typeof aggregatePlantGroup !== 'undefined' && aggregatePlantGroup ? 0.5 : 0);
+      if (L.else !== more || L.shut !== shut || L.round !== round || L.own !== own || L.first !== farm2FenceBoxes[0]) { L.else = more; L.shut = shut; L.round = round; L.own = own; L.first = farm2FenceBoxes[0]; L.all = [...(round && round.userData.lines || []).map(farm2FenceBox), ...(own ? farm2FenceBoxes : []), ...farm2FenceElse()];
+        if (shut) { const g = farmGatePoint(); L.all.push(farm2FenceBox([g.x, g.z - FARM_GATE_HALF_W, g.x, g.z + FARM_GATE_HALF_W])); } }   // (the gate while it is shut: from outside it his way round led back through it. He opens it from a spot short of it, js/farmland.js farmGateHeld)
+      return L.all;
+    }
 function farm2FenceSolidFrame() {
       // (the list is only read through again when it is another one or longer or shorter, or once in 60 frames: all of it in every frame took 0.07 ms)
-      const L = farm2FenceSeen; if (L.list !== worldObstacles || L.n !== worldObstacles.length || ++L.k > 60) { L.list = worldObstacles; L.n = worldObstacles.length; L.k = 0; L.has = worldObstacles.find(o => o.farmFence); }
-      const want = farm2FenceBoxes.length && farm2V.fences && farm2V.fences.parent && !state.riding && !(typeof laIsAway === 'function' && laIsAway()), first = L.has;
-      if (want ? first === farm2FenceBoxes[0] : !first) return;
-      worldObstacles = worldObstacles.filter(o => !o.farmFence); if (want) worldObstacles.push(...farm2FenceBoxes);
+      const L = farm2FenceSeen, all = farm2FenceAll(); if (L.list !== worldObstacles || L.n !== worldObstacles.length || ++L.k > 60) { L.list = worldObstacles; L.n = worldObstacles.length; L.k = 0; L.has = worldObstacles.find(o => o.farmFence); }
+      const want = all.length && !state.riding && !(typeof laIsAway === 'function' && laIsAway()), first = L.has;
+      if (want ? first === all[0] : !first) return;
+      worldObstacles = worldObstacles.filter(o => !o.farmFence); if (want) worldObstacles.push(...all);
       obstacleVersion++;
     }
 if (typeof keloEveryFrame === 'function') keloEveryFrame(farm2FenceSolidFrame);

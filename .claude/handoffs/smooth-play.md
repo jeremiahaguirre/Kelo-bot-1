@@ -1,3 +1,31 @@
+# Smooth play #7 (2026-12-30), branch fix/smooth-play6 = fix/smooth-play5 6df33fb6e + trial/update4c dbc9071 + this. For update 4, NOT live. No PR, no AI lines. STOPPED, context full; go on as Smooth play #8
+READY 1: TESTED SHA a0c6d67 (after it only notes). Affected tests 181 of 181 files (base trial/update4c dbc9071), both builds, smoke 174 models, 0 page errors, 0 local 4xx; live's six saves (plain, farm whole, farm half, quarry, made in LA, without LA) nothing lost, 0 page errors. NOT run: full npm test, the Windows app; the LA day and the pairs were played on the build BEFORE the set-off cure of point 2.
+
+## 1. The LA day with the speed cure on (js/homeaway.js laRest), seed 7: no fault found
+Played in FOUR PARTS side by side, each from a fresh start, not one unbroken day: 7 to 11 with the train there (Balanced), 11 to 15 (High), 15 to 19 (Balanced), 19 to 22 and the train home (High). smooth-play7/day.sh <part> <_site> <out> [level]; about 30 min a part, two at once.
+scripts/la-rest-day.js (play-check alone draws only its pictures, the cure never ran between them): 270,399 frames asked, apart from the game's own sums: things of parts left out that are in the picture or the sun's box 0; things drawn that stand elsewhere than their numbers 0; page errors 0, let through 0. It sees both kinds broken on purpose (REST_MUST, 6 of 6 each). The LIST lines "Scene/twins/twin s" are car wheels in the shadows whose ball reaches into the sun's box and whose own box does not (TOUCH 0).
+scripts/la-rest-pairs.cjs, the same instant with the cure and with KELO_LA_REST_OFF, 800x500, SETTLE=8: taxi 6 (High), train moving 4: 0 dots of 400,000. Without SETTLE: shop's door 2, lift 8 (Balanced), people 7 of 8: 0. The eighth had 946 dots at the far horizon: that fades from picture to picture, with the cure and without alike (taxi the same, 0 once settled); NOT repeated settled for people. What settles there was not looked for. NOT caught: the lift's doors half open, traffic by name.
+Picture sheets (every 30 s): 4 of the 9 of parts 1 and 4 looked at, nothing wrong seen; the other 5 and all of parts 2 and 3 NOT looked at.
+
+## 2. Long frames in LA and the ride home (hitches.cjs --scene la --min 40, High, both orders, nothing beside; seen, not behind the black)
+| | over 30 | over 50 | over 100 |
+|---|---|---|---|
+| live | 32, 30 | 11, 16 | 2, 3 |
+| ours (before the cure below) | 37, 32 | 8, 8 | 2, 1 |
+Live got stuck at the beach (1116 s) and never came to pier, park, surf shop and the ride home; ours did all of it: so the ride home has NO live figure. Ours there: at most 1 frame over 30 ms. Nearly all of these frames are the first 2.5 s of the count, at home before the trip (house mirror 88 to 118 ms, live 84 to 101; exploreArm; shelf models). In LA itself ours has 1 to 2 over 50 in 39 min or fewer: the walk's map after arriving (laNavFrom, laWalkWayGen, 49 and 64 ms), one shader link (driver here), garbage 36.
+CURED: the frame he sets off in, ours 124 / 108 / 82 ms, after 51 (ONE run after; live 390 / 155). js/lamap.js laPicturesAhead two pictures a frame (29 at once); js/latrip.js laHomeLine in strides (8.8 -> 0.8 ms, same place); the train is begun two frames later. tests/la-set-off.test.js.
+
+## 3. NOT DONE, in this order
+a. BUG-677: white hairlines, a fault of the PICTURE, not of speed. Not begun here. Read fresh-eyes.md first (samples of the wall itself are missing, what is behind shines through): my guess, not tested: joints where two shapes meet without common corners. Ride home and wheel frame by frame.
+b. BUG-747 (js/solid.js in the Workshop at 53.8,0.2). Not begun.
+c. The 21-minute tables at home (tab.sh). Not begun.
+d. Triangles at the lot +9 to +11 % (Balanced, High), beach +2 to +3 %; the Balanced 22:00 outlier. Only read: js/lastudiolot.js shows a set's far shape from 140 u on, nearer it is whole.
+e. solid.js in a set. Not begun.
+f. The sheets not looked at; pairs of people with SETTLE=8.
+## Traps
+Builds: worktrees of live dd79b23dd and the trial, node_modules linked. affected-tests prints dots only: its exit code is the answer; give --base origin/trial/update4c (181 files), against main it picks 742.
+
+# Below: Smooth play #6, older
 # Smooth play #6 (2026-12-30), branch fix/smooth-play5 = trial/update4c 75f69b7f9 + this. For update 4, NOT live. No PR, no AI lines. STOPPED, context full; go on as Smooth play #7
 READY 1: TESTED SHA 6df33fb6e (after it only notes). Affected tests 124 of 124 files (base 75f69b7f9), both builds, smoke 174 models, 0 page errors, 0 local 4xx; live's six saves (plain, farm whole, farm half, quarry, made in LA, without LA) nothing lost, 0 page errors. NOT run: full npm test; no day or trip in LA was PLAYED on it (only fixed lenses and the shoot's rehearsal); the Windows app.
 

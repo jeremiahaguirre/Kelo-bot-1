@@ -2,7 +2,15 @@
 
 Brief: `git show origin/main:.claude/plans/la-penthouse.md` (its last part: the height). Sizes: `.claude/plans/la-penthouse-sizes.md`. Drawing: `docs/design/la/la-penthouse-A401.jpg` on design/map-plan.
 
-## State after LA penthouse #8 (2026-12-31, fix/la-penthouse2): the great room is done in the new way; NOT live, shown to the coordinator, NOT yet to Jeremiah
+## NEXT (for LA penthouse #9; #8 stops here, its context was full)
+**Jeremiah on the great room, new sheet, 2026-12-31 (told by the coordinator): "Yes"** (the look, not going live). The other rooms begin, same way and level. HOW: top of `.claude/plans/la-realism.md`.
+1. **First group, seen from the great room:** bedroom behind the upper glass, gallery and upper library, hall behind the stair, kitchen (the island and its run are already in the great room's light; what lies behind them is not). Sheet to the coordinator after it. 2. The rest upstairs, scullery, bath, the rooms under the pad. 3. Terraces with pool, fire, plants, the way up to the pad.
+2. **With the first group: the models' late loading** (plan below): built when he owns it or comes near, over several frames, never seen to pop in; LA's build time and memory before and after. The game may not get slower.
+3. **Small, if cheap** (coordinator, enlarged): the oak still a little wavy across the far half in "towards library" (try `bump` lower, then the boards' own leaning in scans.py `boards`); the ceiling's light line a touch cold at 20:00 against the warm room (`led` in LA_PH_LOOKS: night colour).
+4. **In force:** accurate to A-401; futuristic lights throughout, one family; every space filled and used by Kelo; tiles and steps in the pool; real fire; $1,500, tower height, pool west as they are; nothing live without his own yes.
+Checked on this code: 235 affected files (base 6f322c36), smoke, both builds, live's six saves and his own, ride down, frame times. The full npm test was not run.
+
+## State after LA penthouse #8 (2026-12-31, fix/la-penthouse2): the great room is done in the new way; NOT live; its look has Jeremiah's yes
 Sheet: `la-penthouse/sheet-3.jpg` (`sheet3.py`). Method and everything learned: `.claude/plans/la-realism.md`, last part. #7's part below is history; its speed numbers do not count (see cost.cjs).
 - **Done, seen on High by day and at 20:00:** the coordinator's nine points; cushions, vases and bowls made anew; baked twice with 64 samples (about 25 min). Low and Medium were timed, their final look was NOT looked at. Kelo in the room: by day only.
 - **Joined:** fix/la-surfaces5 6f322c36 as ad7f075d.
@@ -16,13 +24,13 @@ Sheet: `la-penthouse/sheet-3.jpg` (`sheet3.py`). Method and everything learned: 
 
 - **After the coordinator's look (six points, all seen on High by day and at 20:00):** whites whiter by day (`day` 1.5, tone), the chimney one large slab with nothing mirrored, flatter boards, an even line of light, cognac as drawn, calm seat fronts. Low and Medium looked at too. Kelo played at 20:00 (piano, hearth, table): head never hidden, no jump. The hour before evening (16:48) looked at: warm, nothing burnt out. The dark smudge of cloud in the window is BUG-767, not ours.
 
-### Plan: the models only when he owns it or comes near (after Jeremiah's yes)
+### Plan: the models only when he owns it or comes near (goes in with the first group)
 1. With LA only far.glb (0.5 MB): the tower's top as seen from the ground; the logic (`W.penthouse`, lift, spots, doors' places) needs no model and is built as today.
 2. `laPicturesOn` is the signal (owned, or within 190 u): fetch the other eight, then build `laPhShell`'s groups in steps over frames (`laInFrames`), off the scene; merge; warm the shaders (`compileAsync`); then into the scene in one frame, far.glb out when the lens is up there.
 3. To be proven: no frame over the worst of today while he walks the plaza, what is solid (js/solid.js) known before he can be there, the lift waits if it is not ready, a save that loads up in the penthouse, leaving and coming back to LA.
 
 ### Open, in this order
-1. Jeremiah's yes to the great room. Then the other rooms the same way (the bedroom behind the upper glass and the hall behind the stair are seen from it first).
+1. See NEXT above.
 2. Still not perfect: the shaded oak a little cooler than the sunlit by day; each kind of furniture is one shape, so if one sofa is before the lens all fade.
 3. #6's list below (doors' lens, whole visit, room list BUG-728).
 

@@ -1,5 +1,27 @@
 # A room of LA that looks like a photograph: the recipe
 
+**This is the measure for every LA room** (penthouse, studio lot, dealership, station). Jeremiah on the first room made this way, the penthouse's great room, 2026-12-31: "Is this great room the look you want for the penthouse?": "Yes" (the look, not going live; told by the coordinator). What it looks like: `.claude/handoffs/la-penthouse/sheet-3.jpg`. Short version first; steps, tools and traps below it.
+
+## Short: one room, in this order
+| | Work | Time of the machine |
+|---|---|---|
+| 1 | Shapes at real size by script; look at each kind of thing close up in Blender (`LOOK`, 20 samples) until it would pass as a photograph | 30 to 90 s a picture |
+| 2 | Surfaces from scans, in ONE list for Blender and game (`LA_PH_LOOKS`) | seconds each |
+| 3 | Lamps: a visible lamp for every light, each with its `glow` | |
+| 4 | Draft bake, 20 samples; put it in the game; tune `LA_PH_LIGHT` in the running page (`ev.py`: change it, set `room.mixed = ''`) before baking again | 11 min |
+| 5 | Look in the game: drawing's side, across, close; 13:00, 16:48, 20:00; High, then Low and Medium; from outside through the glass; Kelo using every seat with Follow | 35 s for 6 pictures on two servers |
+| 6 | Frame times against the build before, both orders of the two builds, Low first | 3 min a level and order |
+| 7 | ONE good bake, 64 samples, when no shape moves any more; keep `day.npy`, `night.npy` | 25 min, nothing beside it |
+| 8 | Sheet at 1920x1080: drawing, before, now, day and 20:00 | |
+
+**What the great room costs** (about 320 m2, two storeys, 1,940 pieces): 264,500 triangles in 96 meshes, joined to about 45 more drawings than the flat room before it had, 1 to 4 textures a surface. Files as the site sends them: model 3.6 MB, light 1.4 MB. The scans (5.2 MB) are shared: a next room pays only for new ones. The whole penthouse today: models 6.3, pictures 6.6, together 12.9 MB of the 20 allowed. A light picture is 2560 points square by day and 1920 by night; on the card about 67 MB for the two and their mixture.
+**Frame time:** 8 to 26 % UNDER the flat room before it (software GL, compare only). Not because baked rooms are cheap: the first version was 21 % slower. It came from matt things without mirror or sun work, and from drawing the room's own walls first.
+
+**Numbers that made it right** (start here, then look): sun through the glass 0.5; day 1.5, tone [0.66, 1.7, 0.42]; night 0.55, colour kept 0.3, lamplight [1.12, 1, 0.76]; lamps by day 0.75; `shine` oak 0.22, walnut 0.14, leather 0.5, lacquer 0.4; `weave` cloth 1.6, plaster 0.35, floor 0.22. Fineness of the light, metres a point: small plaster 0.017, cloth 0.016, wood 0.028, walls 0.034, floor 0.022.
+
+**Not general yet** (first work for the next room): `bake.py` knows one room only: the boxes `GREAT` in plib.py, the names great-*, the sky's openings `around`, the lamps' list, the LOOK views. js/labaked.js takes any room; js/lapenthousebaked.js is the great room's. Make both take a room's name before the second room, and prove the great room comes out the same. Where two baked rooms see each other, what stands in the wall between them belongs to one of them only, or both light it.
+**Same list for every room:** nothing mirrored that has a big pattern; one oak in one light; whites white by day; no light without a lamp; every thing that is a wall for the eye is `fcamKeep`; `under` on what he stands and sits on.
+
 Jeremiah 2026-12-30: "No better texture and realism please". The penthouse's great room is the first room made this way (LA penthouse #7). He has not seen it yet when this is written; what is not measured is marked.
 
 ## Steps

@@ -154,3 +154,28 @@ it('the old stair as it is baked lies where he walks: its steps and landing are 
   assert.equal(n('SZ, SW2, TR, NA, NB_, REST = (-?[\\d.]+)'), +(-plan.len / 2 + +br.match(/z2 = hall\.z0 \+ ([\d.]+)/)[1]).toFixed(3)); const q = br.match(/n1: (\d+), n2: (\d+), rise: r2, land: ([\d.]+)/).slice(1).map(Number);
   assert.deepEqual(py.match(/= -16\.1, 1\.92 \/ 2, ([\d.]+), (\d+), (\d+), ([\d.]+)/).slice(1).map(Number), [0.448, q[0], q[1], q[2]]);
 });
+describe('LA Station, the flaws found on its sheet stay cured', () => {
+  const raw = fs.readFileSync(path.join(ROOT, 'assets/models/la-station/inside.glb')), jl = raw.readUInt32LE(12), j = JSON.parse(raw.subarray(20, 20 + jl).toString()), bin = raw.subarray(28 + jl), T = [];
+  for (const m of j.meshes) for (const p of m.primitives) {
+    const a = j.accessors[p.attributes.POSITION], v = j.bufferViews[a.bufferView], o = (v.byteOffset || 0) + (a.byteOffset || 0), i = j.accessors[p.indices], w = j.bufferViews[i.bufferView], q = (w.byteOffset || 0) + (i.byteOffset || 0), big = i.componentType === 5125, what = j.materials[p.material].name.replace(/^st:/, '').replace(/\.\d+$/, '');
+    const at = k => { const e = big ? bin.readUInt32LE(q + k * 4) : bin.readUInt16LE(q + k * 2); return [0, 1, 2].map(c => bin.readFloatLE(o + e * (v.byteStride || 12) + c * 4) * 1.6); };
+    for (let k = 0; k < i.count; k += 3) T.push({ what, t: [at(k), at(k + 1), at(k + 2)] });
+  }
+  const all = (f, t) => t.every(f), wallx = plan.deep - 0.36, wallz = -plan.len / 2 + 0.36;
+  it('the mezzanine stair: its strings hide the steps from below, down to the floor', () => {
+    const at = (x, L) => { const Y = []; for (const { t } of L) for (const [a, b] of [[t[0], t[1]], [t[1], t[2]], [t[2], t[0]]]) if ((a[0] - x) * (b[0] - x) < 0) Y.push(a[1] + (b[1] - a[1]) * (x - a[0]) / (b[0] - a[0])); return Math.min(...Y); };
+    const string = T.filter(q => q.what === 'bronze' && all(p => Math.abs(p[2] + 15.03) < 0.005, q.t)), steps = T.filter(q => q.what === 'terrazzo' && all(p => p[2] > -17.1 && p[2] < -15.1 && p[1] > 0.31 && p[1] < 8.9, q.t));
+    for (let x = 16.3; x < 22.7; x += 0.211) assert.ok(at(x, string) <= Math.max(0.31, at(x, steps)), `at ${x.toFixed(1)}: string ${at(x, string).toFixed(2)}, steps ${at(x, steps).toFixed(2)}`);
+  });
+  it('the two walls meet in the north-east corner', () => {
+    const S = T.filter(q => q.what === 'travertine'), n = Math.max(...S.filter(q => all(p => Math.abs(p[2] - wallz - 0.05) < 0.002, q.t)).flatMap(q => q.t.map(p => p[0]))), e = Math.min(...S.filter(q => all(p => Math.abs(p[0] - wallx + 0.05) < 0.002, q.t)).flatMap(q => q.t.map(p => p[2])));
+    assert.ok(wallx - 0.05 - n < 0.03 && e - wallz - 0.05 < 0.03, `north wall to ${n}, east wall from ${e}`);
+  });
+  it('no buried side of a bronze edge lies along a floor up there (it was black in the light)', () => {
+    const L = T.filter(q => q.what === 'bronze' && all(p => Math.abs(p[2] + 17.34) < 0.003, q.t) && Math.min(...q.t.map(p => p[1])) < 8.9 && Math.max(...q.t.map(p => p[1])) > 8.95); assert.equal(L.length, 0);
+  });
+  it('rolled steel is a neutral dark grey, and the benches have a wood of their own', () => {
+    for (const k of ['steel', 'mullion']) { const h = parseInt(src.match(new RegExp(`${k}: \\['coat', 0x([0-9a-f]{6})\\]`))[1], 16), c = [h >> 16, h >> 8 & 255, h & 255]; assert.ok(Math.max(...c) - Math.min(...c) < 18 && Math.max(...c) < 135 && c[2] <= c[0], `${k} ${c}`); }
+    assert.ok(T.filter(q => q.what === 'seat').length > 500);
+  });
+});

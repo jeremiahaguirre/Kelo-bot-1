@@ -222,7 +222,8 @@ const HP_SKATE = { push: 1.8, top: 2.5, brake: 1.1, turn: 1.1, deck: 0.17, half:
 // Where he is on a run of length L, t s into it: d (u from its start), v, and what he does
 function hpSkateRun(L, t) {
       const S = HP_SKATE, a = S.top / S.push, d1 = a * S.push * S.push / 2, d3 = S.top * S.brake / 2, T2 = Math.max(0, (L - d1 - d3) / S.top);
-      if (t < S.push) return { d: a * t * t / 2, does: 'skatePush' }; if (t < S.push + T2) return { d: d1 + S.top * (t - S.push), does: 'skateRide' };
+      if (t < S.push) return { d: a * t * t / 2, does: t < 1.5 ? 'skatePush' : 'skateRide' };   // (his foot is up from the second push then)
+      if (t < S.push + T2) return { d: d1 + S.top * (t - S.push), does: 'skateRide' };
       const u = Math.min(S.brake, t - S.push - T2); if (t < S.push + T2 + S.brake) return { d: L - d3 + S.top * u - S.top * u * u / (2 * S.brake), does: 'skateRide' };
       const w = (t - S.push - T2 - S.brake) / S.turn; return { d: L, does: 'skateRide', turn: Math.min(1, w), over: w >= 1 };
     }
@@ -252,7 +253,7 @@ function startSkating(run) {
       hobbyPropUpdate = () => {
         if (!ran || ended) return; if (here) put(here.p, here.yaw, here.up);   // (the board where he is drawn this frame)
         const t = ran() / 1000 - t0, R = hpSkateRun(run.L, t), d = dir * (R.d - run.L / 2), p = start(d), w = R.turn === undefined ? 0 : R.turn, yaw = run.yaw + (dir < 0 ? Math.PI : 0) + Math.PI * hpEase(w), up = w > 0 && w < 1 ? 0.22 * Math.sin(Math.PI * w) : 0;
-        const side = R.does === 'skatePush' ? 0.13 * hpEase(t / 0.3) * (1 - hpEase((t - HP_SKATE.push + 0.3) / 0.3)) : 0;   // (one foot on the middle of it: he stands so far beside it)
+        const side = 0.13 * hpEase(t / 0.25) * (1 - hpEase((t - 1.6) / 0.35));   // (one foot on the middle of it: he stands so far beside it)
         does(R.does); here = { p, yaw, up }; state.botRotY = yaw; state.botPos = { x: p.x + Math.cos(yaw) * side, z: p.z - Math.sin(yaw) * side }; state.targetPos = { ...state.botPos };
         if (R.over) { if (end) { ended = true; end(); return; } dir = -dir; t0 = ran() / 1000; }
       };

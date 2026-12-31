@@ -95,6 +95,7 @@ const REAL_DIMENSIONS = {
   'items/juggling-balls.glb': [0.14, 0.13, 0.068],
   'items/watering-can.glb': [0.54, 0.37, 0.2],
   'items/snowshoes.glb': [0.77, 0.5, 0.047],
+  'items/skateboard.glb': [0.8, 0.202, 0.142],
   'items/seed-packet.glb': [0.14, 0.09, 0.008],
   'items/soldering-iron.glb': [0.23, 0.14, 0.09],
   'items/climbing-rope.glb': [0.36, 0.35, 0.065],
@@ -385,6 +386,7 @@ describe('real models: names', () => {
       yes: ['A watering can', 'A galvanised watering can'],
       no: ['A watering hose', 'A can of spray paint', 'A watering schedule']
     },
+    'items/skateboard.glb': { yes: ['A skateboard', 'Surfside skateboard', 'A longboard skateboard'], no: ['A skateboard helmet', 'A surfboard'] },
     'items/snowshoes.glb': {
       yes: ['A pair of snowshoes', 'Snow shoes', 'A snowshoe'],
       no: ['A pair of shoes', 'A snow shovel', 'Snow boots']

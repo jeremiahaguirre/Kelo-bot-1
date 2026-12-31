@@ -16,6 +16,13 @@
 | arcade | hands right, screen blank yellow | laArcadeGame: a game that follows his stick and button |
 | carousel, bike rental, beach (swim, bodysurf), park | right as far as the pictures show | nothing done |
 
+## 2b. Bikes (scenes/bike-feet.xj.js, against the pedals AS DRAWN, eight angles of the crank)
+| bike | before | now |
+|---|---|---|
+| LA's rented cruiser | feet went round straight across from the pedals: Blender's +y is the game's -z (laCruisePedal); the old test measured to the formula, not to the model | soles 1.1 cm at most, crank 1 to 2.00 of the wheel |
+| his own bikes (bicycle, mountain bike: one model, bike.glb, one code; played as the mountain bike) | the cranks never turned; he sat 11.5 cm before the saddle's middle | cranks 1 to 2.61 (js/boarding.js bikeRig), toes pointed at the bottom (js/kelo-cab.js keloCabPedalToes): 1.8 cm; 5 cm from the saddle's middle; palms 2.0 |
+Pedals are cut from the crank and stay level (bikePedals). tests/bike-pedals.test.js reads the .glb files. The rental's chainring looks like a silver ball (model, not touched).
+
 ## 3. STILL WRONG
 1. Tire changer: the wheel 5 to 7 cm in his leg, as before. Mountain bike front wheel (#22's point 3) not touched.
 2. #12's 117: see section 5 if there is one, else NOT swept.

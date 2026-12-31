@@ -17,7 +17,7 @@ hexa = lambda h: [((c + .055) / 1.055) ** 2.4 if c > .04045 else c / 12.92 for c
 W = {'terrazzo': (0, .75, 0xffffff, .3, 0), 'dark': (1, .75, 0xffffff, .3, 0), 'travertine': (2, 2.0, 0xffffff, .42, 0), 'oak': (3, 1.2, 0xffffff, .5, 0),
      'bronze': (4, 1.1, 0xa88c68, .36, .5), 'brass': (None, 1, 0xcfa45c, .28, .55), 'black': (None, 1, 0x1d1b1a, .5, 0), 'lamp': (None, 1, 0x9c7a55, .5, 0),
      'steel': (4, 1.1, 0xa6a8aa, .36, .4), 'plaster': (None, 1, 0xe9e4da, .85, 0), 'paving': (5, 2.4, 0xffffff, .62, 0), 'tactile': (6, .6, 0xffffff, .6, 0),
-     'joint': (2, 2.0, 0x6a655e, .6, 0), 'oakside': (3, 1.2, 0x6e6860, .6, 0), 'board': (3, 1.2, 0xf4ece0, .55, 0)}; STACK = 7   # (joint, oakside: the narrow sides of stones and slats, which lie in each other's shade)
+     'joint': (2, 2.0, 0xb8b0a6, .6, 0), 'oakside': (3, 1.2, 0x6e6860, .6, 0), 'board': (3, 1.2, 0xf4ece0, .55, 0), 'seat': (3, 1.2, 0xbcb2a8, .5, 0)}; STACK = 7   # (joint, oakside: the narrow sides of stones and slats, which lie in each other's shade)
 T = []
 def mesh(what, v, f, soft=False, light='box', uv=True):
     """v in game units -> Blender's metres (x, -z, y)."""
@@ -93,6 +93,10 @@ def courses(y0, y1):
     while y0 < y1 - .05: yield y0, y0 + COURSE[r % 4]; y0 += COURSE[r % 4]; r += 1
 def hide(o, away):   # what lies against the wall or up in the ceiling nobody sees: it takes no place in the light's picture (turned away: more than 0.9)
     bm = bmesh.new(); bm.from_mesh(o.data); bmesh.ops.delete(bm, geom=[f for f in bm.faces if away(f.normal) > .9], context='FACES_ONLY'); bm.to_mesh(o.data); bm.free(); return o
+def rim(x0, x1, z0, z1, side):   # the bronze edge of a floor up there; side: the way the floor lies. Its inner side, buried in the floor but for a finger's breadth, was black in the light's picture, and rails and posts beside it borrowed that black
+    ax, s = 'xz'.index(side[1]), 1 if side[0] == '+' else -1; hide(box('bronze', x0, x1, PL - .6, PL + .03, z0, z1, .02), lambda n: (n.x if ax == 0 else -n.y) * s)
+    c = (x1 if s > 0 else x0) if ax == 0 else (z1 if s > 0 else z0); q = [(c, y, z) if ax == 0 else (x, y, c) for y, x, z in ((PL, x0, z0), (PL, x1, z1), (PL + .012, x1, z1), (PL + .012, x0, z0))]; o = mesh('bronze', q, [(0, 1, 2, 3)], light='small'); n = o.data.polygons[0].normal
+    if (n.x if ax == 0 else -n.y) * s < 0: o.data.flip_normals()
 def tube(x0, x1, y, z, r):   # a lamp under a sign: a channel of bronze with its two ends, in it half a tube of milk glass
     box('bronze', x0 - .05, x1 + .05, y - .02, y + .01, z - r - .025, z + r + .025, .006); [box('bronze', *sorted((e, e + d * .04)), y - r - .022, y, z - r - .02, z + r + .02, .006) for e, d in ((x0 - .045, 1), (x1 + .045, -1))]
     n = 7; mesh('lamp', [(x, y - .018 - r * math.sin(math.pi * i / n), z + r * math.cos(math.pi * i / n)) for x in (x0, x1) for i in range(n + 1)], [(i, i + 1, i + n + 2, i + n + 1) for i in range(n)], True, 'small')
@@ -130,10 +134,10 @@ def clad(axis, at, face, a0, a1, y0, ytop, skip=lambda a, b, c, d: False):
             if b - a < .1 or d - c < .08 or skip(a, b, c, d): continue
             stone(axis, at, face, [(a, c), (b, c), (b, d), (a, d)])
 wallz, wallx = -H2 + .36, P['deep'] - .36
-felt('x', wallz, 1, .45, P['deep'] - .45, FY + .3, top(wallz) - 1.22); felt('z', wallx, -1, wallz + .1, -17.3, FY + .3, PL - .64); felt('z', wallx, -1, -17.3, B['z'] - .1, FY + .3, PL - .44)
-clad('x', wallz, 1, .45, P['deep'] - .45, FY + .3, lambda x: top(wallz) - 1.2, lambda a, b, c, d: False)
-clad('z', wallx, -1, wallz + .1, B['z'] - .1, FY + .3, lambda z: PL - .42 if z > -17.3 else PL - .62)
-box('bronze', .4, P['deep'] - .4, FY, FY + .3, wallz, wallz + .08, .02); box('bronze', wallx - .08, wallx, FY, FY + .3, wallz + .08, B['z'] - .1, .02)
+felt('x', wallz, 1, .45, wallx, FY + .3, top(wallz) - 1.22); felt('z', wallx, -1, wallz, -17.3, FY + .3, PL - .64); felt('z', wallx, -1, -17.3, B['z'] - .1, FY + .3, PL - .44)
+clad('x', wallz, 1, .45, wallx - TK, FY + .3, lambda x: top(wallz) - 1.2, lambda a, b, c, d: False)
+clad('z', wallx, -1, wallz + TK, B['z'] - .1, FY + .3, lambda z: PL - .42 if z > -17.3 else PL - .62)
+box('bronze', .4, wallx, FY, FY + .3, wallz, wallz + .08, .02); box('bronze', wallx - .08, wallx, FY, FY + .3, wallz + .08, B['z'] - .1, .02)
 box('bronze', wallx - .1, wallx + .02, PL - .42, PL - .02, -17.2, B['z'] - .1, .02)
 
 # --- under the gallery: a ceiling of oak slats with round lamps, a bronze edge, the two posts in bronze sleeves
@@ -141,7 +145,7 @@ GX0, GX1, GZ0, GZ1 = 6.5, wallx - .06, wallz + .06, -17.36
 n = 66
 for i in range(n): z = GZ0 + (GZ1 - GZ0) * (i + .5) / n; slat(GX0, GX1, PL - .56, PL - .44, z - .043, z + .043)
 box('black', GX0, GX1, PL - .43, PL - .41, GZ0, GZ1, 0)
-box('bronze', GX0, GX1, PL - .6, PL + .03, GZ1 + .02, GZ1 + .1, .02)
+rim(6.34, GX1, GZ1 + .02, GZ1 + .1, '-z')   # (from the mezzanine's own edge on)
 DOWN = [(x, z) for x in (9.2, 13.4, 17.6, 21.8, 26.6) for z in (-23.6, -20.0)]
 for x, z in DOWN: turned('bronze', x, z, [(.2, PL - .6), (.2, PL - .5)], 20); turned('lamp', x, z, [(.16, PL - .604), (.16, PL - .59)], 20)
 for x in (12.5, 24.6): turned('bronze', x, GZ1 - .34, [(.46, FY), (.46, FY + .2), (.36, FY + .26), (.36, PL - .75), (.44, PL - .7), (.44, PL - .58)], 28)
@@ -171,15 +175,15 @@ for r in range(3):
     zc = (4.6 + r * 3.4) * U_; L = 2.4 * U_
     for s in (-1, 1):
         at = lambda d: zc + s * (.07 + d) * U_   # (d: metres from the bench's back outwards)
-        n_ = 'bench%d%d' % (r, s); strip_on(n_ + 'a', 'oak', [(FY + y * U_, at(d)) for d, y in SEAT], CX - L, CX + L, (0, 1, 0)); strip_on(n_ + 'b', 'oak', [(FY + y * U_, at(d) + s * .012) for d, y, a in BACK], CX - L, CX + L, (0, 0, s))
-        for d, y in SEAT: lie(box('oak', CX - L, CX + L, FY + (y - .024) * U_, FY + y * U_, at(d) - .03 * U_, at(d) + .03 * U_, .012), n_ + 'a')
+        n_ = 'bench%d%d' % (r, s); strip_on(n_ + 'a', 'seat', [(FY + y * U_, at(d)) for d, y in SEAT], CX - L, CX + L, (0, 1, 0)); strip_on(n_ + 'b', 'seat', [(FY + y * U_, at(d) + s * .012) for d, y, a in BACK], CX - L, CX + L, (0, 0, s))
+        for d, y in SEAT: lie(box('seat', CX - L, CX + L, FY + (y - .024) * U_, FY + y * U_, at(d) - .03 * U_, at(d) + .03 * U_, .012), n_ + 'a')
         for d, y, a in BACK:
-            o = box('oak', -L, L, -.032 * U_, .032 * U_, -.012 * U_, .012 * U_, .012); o['on'] = n_ + 'b'; o.data.transform(Matrix.Translation((CX * U, -at(d) * U, FY * U + y)) @ Matrix.Rotation(math.radians((90 - a) * s), 4, 'X'))
+            o = box('seat', -L, L, -.032 * U_, .032 * U_, -.012 * U_, .012 * U_, .012); o['on'] = n_ + 'b'; o.data.transform(Matrix.Translation((CX * U, -at(d) * U, FY * U + y)) @ Matrix.Rotation(math.radians((90 - a) * s), 4, 'X'))
         for i in range(5):
             x = CX - L + .12 + (2 * L - .24) * i / 4
-            for a, b, c, d in ((.0, .05, 0, .42), (.36, .41, 0, .40), (.0, .46, .375, .41), (-.03, .02, .4, .84)): box('bronze', x - .025 * U_, x + .025 * U_, FY + c * U_, FY + d * U_, *sorted((at(a), at(b))), .014)
+            for a, b, c, d in ((.0, .05, 0, .42), (.36, .41, 0, .40), (.0, .46, .375, .41), (-.03, .02, .4, .84)): o = box('bronze', x - .025 * U_, x + .025 * U_, FY + c * U_, FY + d * U_, *sorted((at(a), at(b))), .014); o['own'], o['fine'] = 1, .02   # (a place of its own: it runs through the slats, and borrowed from where it stands in them it was black)
             if i: pass
-            box('bronze', x - .018 * U_, x + .018 * U_, FY + .43 * U_, FY + .63 * U_, *sorted((at(.37), at(.40))), .01); box('oak', x - .03 * U_, x + .03 * U_, FY + .63 * U_, FY + .655 * U_, *sorted((at(-.02), at(.44))), .012)
+            box('bronze', x - .018 * U_, x + .018 * U_, FY + .43 * U_, FY + .63 * U_, *sorted((at(.37), at(.40))), .01); box('seat', x - .03 * U_, x + .03 * U_, FY + .63 * U_, FY + .655 * U_, *sorted((at(-.02), at(.44))), .012)
     turned('bronze', CX + 2.9 * U_, zc, [(.30, FY), (.32, FY + .06), (.32, FY + 1.18), (.34, FY + 1.2), (.34, FY + 1.28), (.2, FY + 1.3), (.2, FY + 1.1)], 28)
 # --- the timetable's pillar
 x, z = CX - 4.6 * U_, 4.6 * U_; box('bronze', x - .88, x + .88, FY + .1, FY + 3.4, z - .128, z + .128, .05, 3); box('travertine', x - 1.05, x + 1.05, FY, FY + .16, z - .4, z + .4, .03, 2)
@@ -230,7 +234,8 @@ for z, y, k in zip(CH['z'], CH['y'], CH['k']):   # (the chandeliers: their glass
 for x, z in DOWN: lamp((x, PL - .64, z), 42, (1, .78, .54), .06, 'SPOT', 110)
 for i in range(3): lamp((X0 + .37 + (X1 - X0 - .6) * (i + .5) / 3, TOP + 2.1, ZF - .3), 9, (1, .8, .56), .08, 'SPOT', 130)
 for q, w in UPL: lamp(q, w, (1, .80, .56), .06, 'SPOT', 120)
-for q in PLL: lamp(q, 46, (1, .84, .64), .5, 'SPOT', 150)
+for q in PLL:   # (the platforms' long lamps: a strip of light as long as their shade, just beneath it, that shines down only: a ball of light there reached the boards and stood as a round spot on them and on the paving)
+    l = bpy.data.lights.new('l', 'AREA'); l.shape, l.size, l.size_y, l.color = 'RECTANGLE', .14, 2.76, (1, .82, .60); o = bpy.data.objects.new('l', l); o.location = (q[0] * U, -q[2] * U, q[1] * U); sc.collection.objects.link(o); LAMPS.append((l, 24))
 def shine(day=0, sunny=0, night=0, matt=False):
     for k, m in mats.items(): m.node_tree.nodes['Principled BSDF'].inputs['Metallic'].default_value = 0 if matt else W[k][4]
     bg.inputs[1].default_value = day; sun.data.energy = sunny
@@ -255,7 +260,7 @@ if LOOKDIR:
     sys.exit(0)
 
 # --- the bake: every piece its place in one picture; small things take the light of what is beside them
-FINE = {'paving': .11, 'tactile': .11, 'plaster': .06, 'steel': .03, 'terrazzo': .03, 'dark': .03, 'travertine': .036, 'oak': .024, 'bronze': .036, 'board': .08}; fine = 2048 / SIZE
+FINE = {'paving': .11, 'tactile': .11, 'plaster': .06, 'steel': .03, 'terrazzo': .03, 'dark': .03, 'travertine': .036, 'oak': .024, 'seat': .024, 'bronze': .036, 'board': .08}; fine = 2048 / SIZE
 for (x0, x1), L in ROWS.items(): strip_on('slats%.2f,%.2f' % (x0, x1), 'oak', L, x0, x1, (0, -1, 0))
 SH, px = {}, {k: m.copy() for k, m in mats.items()}
 for name, q in ON.items():
@@ -275,12 +280,14 @@ LYING, FREE = [o for o in T if o.get('on')], [o for o in T if not o.get('on')]
 while True:
     own, small, A = [], [], Atlas(SIZE, 5)
     for o in FREE:
-        d = np.sort(np.array(o.dimensions)); (small if o['k'] in ('brass', 'black', 'lamp') or o['how'] == 'small' or d[2] < .16 or (d[1] < .06 and d[2] < .5) or (o['k'] == 'oak' and d[1] < .03) else own).append(o)
+        d = np.sort(np.array(o.dimensions)); (own if o.get('own') else small if o['k'] in ('brass', 'black', 'lamp') or o['how'] == 'small' or d[2] < .16 or (d[1] < .06 and d[2] < .5) or (o['k'] in ('oak', 'seat') and d[1] < .03) else own).append(o)
     for o in own + [o for o, _ in SH.values()]: A.add(o, o.get('fine', FINE.get(o['k'], .03)) * fine, 'sheet' if o.get('how') == 'round' else 'box')
     q = A.pack(); say('fine %.2f' % fine, 'own', len(own), 'sheets', len(SH), 'small', len(small), 'sides', len(A.R), 'used', q)
     if q: break
     fine *= 1.05
-borrow(small, own + [o for o, _ in SH.values()])
+borrow([o for o in small if not o.get('by')], own + [o for o, _ in SH.values()])
+for o in small:   # (rails and posts round the open edges take the light of the floor a step in: at their own feet the floor is covered, and black)
+    if o.get('by'): m = Matrix.Translation((o['by'][0] * U, -o['by'][1] * U, 0)); o.data.transform(m); borrow([o], [SH['floorup'][0]]); o.data.transform(m.inverted())
 for o in LYING:   # (its place on the sheet: the sheet's own, along its two sides)
     S_, two = SH[o['on']]; me = S_.data; a = np.array([[me.vertices[l.vertex_index].co[i] for i in two] + [1] for l in me.loops]); b = np.array([l.uv[:] for l in me.uv_layers['UVLight'].data]); M_ = S_.get('M'); M_ = np.array(M_).reshape(3, 2) if M_ is not None else np.linalg.lstsq(a, b, rcond=None)[0]; S_['M'] = M_.ravel().tolist()
     lo, hi = b.min(0), b.max(0); m2 = o.data; w = np.array([[m2.vertices[l.vertex_index].co[i] for i in two] + [1] for l in m2.loops]); m2.uv_layers.new(name='UVLight', do_init=False).data.foreach_set('uv', np.clip(w @ M_, lo, hi).ravel().astype('f'))

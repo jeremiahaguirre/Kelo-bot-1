@@ -85,7 +85,7 @@ function laStationParts(root) {
 // What is painted, each in its colour, is one mesh for the whole station with the colour on its corners: posts, bars, girders, the roof's edge and its frame
 // (dark grey, as sheet A-105 has it) were a draw each and another each in the shadows
 // (pale: the white wing and the plain light grey beneath the roof, which the lamps light a little after dark; soft: the umbrellas' cloth, the beds' earth)
-const LA_STATION_COAT = { frame: ['coat', 0x4c4a4f], steel: ['coat', 0x827f94], mullion: ['coat', 0x5d5969], girder: ['coat', 0x5d5791], roof: ['coat', 0xeee9e1], joint: ['coat', 0xb3aea6], white: ['pale', 0xeeeae2], soffit: ['pale', 0xd6d4d9], cloth: ['soft', 0xefdcb6], soil: ['soft', 0x4c3a2a] };
+const LA_STATION_COAT = { frame: ['coat', 0x4c4a4f], steel: ['coat', 0x78716a], mullion: ['coat', 0x534e49], girder: ['coat', 0x5d5791], roof: ['coat', 0xeee9e1], joint: ['coat', 0xb3aea6], white: ['pale', 0xeeeae2], soffit: ['pale', 0xd6d4d9], cloth: ['soft', 0xefdcb6], soil: ['soft', 0x4c3a2a] };
 function* laStationCoats(W, g, all) { for (const k of ['coat', 'pale', 'soft']) { const l = all.filter(q => LA_STATION_COAT[q.mat][0] === k); if (l.length) yield* laStationCoat(W, g, l, k); } }
 function* laStationCoat(W, g, list, kind) {
       const total = list.reduce((n, q) => n + q.at.length, 0), P = new Float32Array(total), N = new Float32Array(total), C = new Float32Array(total), uv = new Float32Array(total / 3 * 2), lots = [], c = new THREE.Color(); let k = 0, much = 0;
@@ -128,7 +128,7 @@ function laStationMaterials(W) {
       // (the hall's one light goes along in their row: a glass right beside it burnt out white)
       for (const q of [shade, chand]) { q.onBeforeCompile = sh => { sh.fragmentShader = sh.fragmentShader.replace('#include <lights_fragment_end>', '#include <lights_fragment_end>\n\treflectedLight.directDiffuse = min( reflectedLight.directDiffuse, vec3( 0.3, 0.2, 0.1 ) );\n\treflectedLight.directSpecular = min( reflectedLight.directSpecular, vec3( 0.25, 0.18, 0.1 ) );'); }; q.customProgramCacheKey = () => 'la-st-lit'; }
       const m = {
-        coat: std(0xffffff, 0.5, 0.1, { vertexColors: true }), steel: std(0x827f94, 0.5, 0.12),   // (LA_STATION_COAT; the lifts' doors are of the second)
+        coat: std(0xffffff, 0.5, 0.1, { vertexColors: true }), steel: std(0x78716a, 0.5, 0.12),   // (LA_STATION_COAT; the lifts' doors are of the second)
         balustrade: std(0xa9d2d6, 0.05, 0.3, { transparent: true, opacity: 0.3, depthWrite: false, side: THREE.DoubleSide, forceSinglePass: true }),
         clear: std(0xcfe0e4, 0.05, 0.1, { transparent: true, opacity: 0.16, depthWrite: false, side: THREE.DoubleSide, forceSinglePass: true }),   // (the footbridge's panes: the white wing is seen through them)
         shade, chand,

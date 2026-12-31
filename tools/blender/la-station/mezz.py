@@ -10,15 +10,16 @@ def stairline(): return [(MZ['x1'], PL), (XA, YL), (XB, YL), (XF - TR, FY + R)] 
 def build(K):
     mesh, box, turned, flat, top, P = (K[k] for k in ('mesh', 'box', 'turned', 'flat', 'top', 'P')); W = P['deep'] - .36
     def band(what, z0, z1, pts, lo, hi):   # a band along pts [(x, y)]
+        pts = sorted({*pts} | {(a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t) for a, b in zip(pts, pts[1:]) for e in (lo, hi) if a[1] != b[1] for t in [(FY - e - a[1]) / (b[1] - a[1])] if 0 < t < 1})   # (where its edge meets the floor it has a corner: drawn straight on to the foot, it left the steps' undersides bare)
         v = [q for x, y in pts for q in ((x, max(FY, y + lo), z0), (x, max(FY, y + lo), z1), (x, max(FY + .002, y + hi), z1), (x, max(FY + .002, y + hi), z0))]; n = len(pts)
         return mesh(what, v, [(i * 4 + j, i * 4 + (j + 1) % 4, i * 4 + 4 + (j + 1) % 4, i * 4 + 4 + j) for i in range(n - 1) for j in range(4)] + [(0, 1, 2, 3), tuple(4 * n - 4 + j for j in (3, 2, 1, 0))])
     # --- floors up there: terrazzo to the edges
-    flat('terrazzo', PL + .002, [(MZ['z0'] + .06, .36, MZ['x1']), (MZ['z1'], .36, MZ['x1'])]); flat('terrazzo', PL + .002, [(MZ['z0'] + .06, MZ['x1'], P['deep']), (GZ, MZ['x1'], P['deep'])])
+    flat('terrazzo', PL + .002, [(MZ['z0'] + .06, .36, MZ['x1'] - .06), (MZ['z1'] - .06, .36, MZ['x1'] - .06)]); flat('terrazzo', PL + .002, [(MZ['z0'] + .06, MZ['x1'] - .06, P['deep']), (GZ - .04, MZ['x1'] - .06, P['deep'])])
     # --- the mezzanine: oak slats beneath, bronze edges, two posts in sleeves as the gallery's
     z0, z1 = MZ['z0'], MZ['z1'] - .1; n = round((z1 - z0) / .123)
     for i in range(n): z = z0 + (z1 - z0) * (i + .5) / n; K['slat'](.36, MZ['x1'] - .1, PL - .56, PL - .44, z - .043, z + .043)
     box('black', .36, MZ['x1'] - .1, PL - .43, PL - .41, z0, z1, 0)
-    box('bronze', .36, MZ['x1'] + .02, PL - .6, PL + .03, MZ['z1'] - .06, MZ['z1'] + .02, .02); box('bronze', MZ['x1'] - .06, MZ['x1'] + .02, PL - .6, PL + .03, GZ - .06, MZ['z1'] - .07, .02)
+    K['rim'](.36, MZ['x1'] + .02, MZ['z1'] - .06, MZ['z1'] + .02, '-z'); K['rim'](MZ['x1'] - .06, MZ['x1'] + .02, GZ + .041, MZ['z1'] - .06, '-x')
     for x in (.95, 6.0): turned('bronze', x, MZ['z1'] - .4, [(.46, FY), (.46, FY + .2), (.36, FY + .26), (.36, PL - .75), (.44, PL - .7), (.44, PL - .58)], 28)
     # --- its stair: closed steps of terrazzo with a brass edge, bronze strings, pale plaster beneath, one post under the landing
     x, y = MZ['x1'], PL
@@ -35,11 +36,11 @@ def build(K):
     # --- rails round the open edges at 1.07 m (their glass: escalator.py)
     e_ = MZ['x1'] - .02
     for a, b in edges():
-        (x0, z0), (x1, z1) = a, b; q = (min(x0, x1) - .045, max(x0, x1) + .045, PL + 1.67, PL + 1.75, min(z0, z1) - .045, max(z0, z1) + .045); box('bronze', *q, .02)['how'] = 'small'; l = math.hypot(x1 - x0, z1 - z0); m = max(1, round(l / 1.9))
+        (x0, z0), (x1, z1) = a, b; by = (-.6, 0.) if x0 == x1 else (0., -.6); q = (min(x0, x1) - .045, max(x0, x1) + .045, PL + 1.67, PL + 1.75, min(z0, z1) - .045, max(z0, z1) + .045); o = box('bronze', *q, .02); o['how'], o['by'] = 'small', by; l = math.hypot(x1 - x0, z1 - z0); m = max(1, round(l / 1.9))
         for i in range(m + 1):
             t = i / m
             if (x0, x1)[i == m] in (e_ - .092, e_ + .092) and i in (0, m): continue   # (the corner's post stands there)
-            x, z = x0 + (x1 - x0) * t, z0 + (z1 - z0) * t; box('bronze', x - .03, x + .03, PL, PL + 1.68, z - .03, z + .03, .008)['how'] = 'small'
+            x, z = x0 + (x1 - x0) * t, z0 + (z1 - z0) * t; o = box('bronze', x - .03, x + .03, PL, PL + 1.68, z - .03, z + .03, .008); o['how'], o['by'] = 'small', by
     lamps = [(x, z) for x in (2.0, 4.8) for z in (-23.6, -20.0, -15.6)]
     for x, z in lamps: turned('bronze', x, z, [(.2, PL - .6), (.2, PL - .5)], 20); turned('lamp', x, z, [(.16, PL - .604), (.16, PL - .59)], 20)
     # --- two ticket machines (0.75 m wide, 1.75 m high) in a surround of travertine: steel, a black front, slots, a tray, a lamp over each. Their screens: js/lastationin.js

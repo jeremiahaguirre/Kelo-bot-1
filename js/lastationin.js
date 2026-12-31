@@ -4,10 +4,10 @@
 // its four scanned pictures lie in a stack and each corner says which is its own, so the whole room is one drawing (ten small materials took longer than it does).
 // what: [place in the stack or -1, metres its picture fills, colour, roughness (without a picture), metal]; the same as W in inside.py
 const LA_STATION_IN = {
-  dir: 'assets/models/la-station/', order: ['terrazzo', 'dark', 'travertine', 'oak', 'bronze', 'brass', 'black', 'lamp', 'steel', 'plaster', 'paving', 'tactile', 'joint', 'oakside', 'board'],
+  dir: 'assets/models/la-station/', order: ['terrazzo', 'dark', 'travertine', 'oak', 'bronze', 'brass', 'black', 'lamp', 'steel', 'plaster', 'paving', 'tactile', 'joint', 'oakside', 'board', 'seat'],
   look: { terrazzo: [0, 0.75, 0xffffff, 0.3, 0], dark: [1, 0.75, 0xffffff, 0.3, 0], travertine: [2, 2.0, 0xffffff, 0.42, 0], oak: [3, 1.2, 0xffffff, 0.5, 0], bronze: [4, 1.1, 0xa88c68, 0.36, 0.5], brass: [-1, 1, 0xcfa45c, 0.28, 0.55], black: [-1, 1, 0x1d1b1a, 0.5, 0], lamp: [-1, 1, 0x9c7a55, 0.5, 0],
-    steel: [4, 1.1, 0xa6a8aa, 0.36, 0.4], plaster: [-1, 1, 0xe9e4da, 0.85, 0], paving: [5, 2.4, 0xffffff, 0.62, 0], tactile: [6, 0.6, 0xffffff, 0.6, 0], joint: [2, 2.0, 0x6a655e, 0.6, 0], oakside: [3, 1.2, 0x6e6860, 0.6, 0], board: [3, 1.2, 0xf4ece0, 0.55, 0] },   // (joint, oakside: the narrow sides of stones and slats)
-  matt: ['travertine', 'oak', 'black', 'lamp', 'plaster', 'paving', 'tactile', 'joint', 'oakside', 'board'], open: ['paving', 'tactile', 'board'],   // (matt: no picture in them; open: out on the platforms, where the sun comes through no glass)
+    steel: [4, 1.1, 0xa6a8aa, 0.36, 0.4], plaster: [-1, 1, 0xe9e4da, 0.85, 0], paving: [5, 2.4, 0xffffff, 0.62, 0], tactile: [6, 0.6, 0xffffff, 0.6, 0], joint: [2, 2.0, 0xb8b0a6, 0.6, 0], oakside: [3, 1.2, 0x6e6860, 0.6, 0], board: [3, 1.2, 0xf4ece0, 0.55, 0], seat: [3, 1.2, 0xbcb2a8, 0.5, 0] },   // (joint, oakside: the narrow sides of stones and slats)
+  matt: ['travertine', 'oak', 'black', 'lamp', 'plaster', 'paving', 'tactile', 'joint', 'oakside', 'board', 'seat'], open: ['paving', 'tactile', 'board'],   // (matt: no picture in them; open: out on the platforms, where the sun comes through no glass)
   // how much of the two light pictures shines: by day (less as the sun goes), the lamps by day and after dark; sun: what the tinted glass lets through; tone: js/labaked.js
   light: { day: 1.05, lamps: 0.45, night: 2.5, sun: 0.75, tone: [0.8, 1.45, 0.95], gold: 0.8, warm: [1.06, 1.0, 0.76], hall: [1.3, 2.0], plat: [0.9, 1.2] }   // (hall, plat: what posts and beams get of it by day and after dark)
 };
@@ -49,6 +49,7 @@ const LA_STATION_IN_MAP = `int stK = int( stLay + 0.5 ); vec4 stL = stLook[ stK 
 	vec3 stS = texture( stNor, stQ ).rgb; diffuseColor.rgb *= stTint[ stK ] * mix( vec3( 1.0 ), texture( stCol, stQ ).rgb, stOn );`;
 const LA_STATION_IN_NORMAL = `{ vec3 a = dFdx( - vViewPosition ), b = dFdy( - vViewPosition ); vec2 s = dFdx( stAt ), t = dFdy( stAt ); vec3 p = cross( b, normal ), q = cross( normal, a ), T = p * s.x + q * t.x, B = p * s.y + q * t.y;
 	float d = max( dot( T, T ), dot( B, B ) ); vec2 n = ( stS.xy * 2.0 - 1.0 ) * stOn; if ( d > 0.0 ) normal = normalize( ( T * n.x + B * n.y ) * inversesqrt( d ) + normal * sqrt( max( 0.0, 1.0 - dot( n, n ) ) ) ); }`;
+// (a lamp after dark, `stK == 7`: only what shines itself, warm; the light it borrows from the wall right beside it made it white)
 // (honed stone, wood, plaster and paving show no picture in them, only the light round them: that is there already, the round picture is not looked up)
 function laStationInMatt(maps) { const a = '{ vec3 r = reflect(', i = maps.indexOf(a), e = maps.lastIndexOf('}\n#endif'); return i < 0 || e < 0 ? maps : maps.slice(0, i) + `if ( stMatt[ stK ] > 0.5 ) radiance += irradiance * RECIPROCAL_PI; else ` + maps.slice(i, e) + maps.slice(e); }
 function laStationInMat(room) {
@@ -61,8 +62,8 @@ function laStationInMat(room) {
         const begin = laBakedSun(THREE.ShaderChunk.lights_fragment_begin).replace('directLight.color *= lbSun;', 'directLight.color *= stOpen[ stK ] > 0.5 ? 1.0 : lbSun;').replace('( NUM_POINT_LIGHTS > 0 ) && defined( RE_Direct )', '0').replace('( NUM_SPOT_LIGHTS > 0 ) && defined( RE_Direct )', '0');
         sh.fragmentShader = LA_BAKED_HEAD + `precision highp sampler2DArray; uniform sampler2DArray stCol; uniform sampler2DArray stNor; uniform vec4 stLook[ ${S.order.length} ]; uniform vec3 stTint[ ${S.order.length} ]; uniform float stMatt[ ${S.order.length} ]; uniform float stOpen[ ${S.order.length} ]; uniform float stGlow; uniform vec3 stWarm; varying vec2 stAt; varying float stLay;\n` + sh.fragmentShader
           .replace('#include <map_fragment>', LA_STATION_IN_MAP).replace('#include <roughnessmap_fragment>', 'float roughnessFactor = mix( stL.x, stS.b, stOn );').replace('#include <metalnessmap_fragment>', 'float metalnessFactor = stL.y;')
-          .replace('#include <normal_fragment_maps>', LA_STATION_IN_NORMAL).replace('#include <emissivemap_fragment>', 'if ( stK == 7 ) totalEmissiveRadiance += vec3( 1.0, 0.72, 0.42 ) * stGlow;')
-          .replace('#include <lights_fragment_begin>', begin).replace('#include <lights_fragment_maps>', laStationInMatt(LA_BAKED_MAPS).replace('irradiance = a * a * lbNowK;', 'irradiance = a * a * lbNowK * stWarm;'));
+          .replace('#include <normal_fragment_maps>', LA_STATION_IN_NORMAL).replace('#include <emissivemap_fragment>', 'if ( stK == 7 ) totalEmissiveRadiance += vec3( 1.0, 0.63, 0.3 ) * stGlow;')
+          .replace('#include <lights_fragment_begin>', begin).replace('#include <lights_fragment_maps>', laStationInMatt(LA_BAKED_MAPS).replace('irradiance = a * a * lbNowK;', 'irradiance = a * a * lbNowK * stWarm; if ( stK == 7 ) irradiance *= max( 0.0, 1.0 - 1.15 * stGlow );'));
       };
       m.customProgramCacheKey = () => 'la-st-inside'; Object.assign(m.userData, { finish: 'painted', keepLook: true, laNoShare: true, lookWear: true, lookWeather: 'none (indoors)' });
       room.mats.set('all', m); return m;

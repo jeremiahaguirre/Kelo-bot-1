@@ -62,14 +62,14 @@ def build(K):
     mesh('black', [(XW + .01, FY, B0 + .01), (XW + .01, FY, zend), (XW + .01, low(B0), B0 + .01)], [(0, 1, 2)], light='small'); mesh('black', [(XW, FY, B0 + .01), (W, FY, B0 + .01), (W, MID - .6, B0 + .01), (XW, MID - .2, B0 + .01)], [(0, 1, 2, 3)], light='small')
     box('bronze', XW - .08, XW, FY, FY + .3, B0 - .08, zend + .6, .02); box('bronze', XW, W - .055, FY, FY + .3, B0 - .08, B0, .02)
     # --- the landing: terrazzo, oak slats with lamps beneath, bronze edges and rails, one post
-    flat('terrazzo', PL + .002, [(LZ, LX, W + .3), (HEAD - .2, LX, W + .3)])
+    flat('terrazzo', PL + .002, [(LZ + .08, LX + .08, W + .3), (HEAD - .2, LX + .08, W + .3)])
     box('steel', P['deep'] - .06, P['line']['side'][0] + .16, PL - .02, PL + .012, -P['len'] / 2 + .3, P['bow']['z'], .01)   # (the sill the glass wall stands on, out to the paving: there the bare deck lay open as a blue line)
     z0, z1 = LZ + .1, HEAD - .22; n = round((z1 - z0) / .123)
     for i in range(n): z = z0 + (z1 - z0) * (i + .5) / n; K['slat'](LX + .1, W - .06, PL - .56, PL - .44, z - .043, z + .043)
     box('black', LX + .1, W - .06, PL - .43, PL - .41, z0, z1, 0)
-    box('bronze', LX, W - .06, PL - .6, PL + .03, LZ, LZ + .08, .02); box('bronze', LX, LX + .08, PL - .6, PL + .03, LZ + .09, HEAD - .1, .02); box('bronze', X0, W - .06, PL - .6, PL - R - .01, HEAD - .2, HEAD - .13, .01)
-    box('bronze', LX, W - .1, PL + 1.67, PL + 1.75, LZ, LZ + .09, .02); box('bronze', LX, LX + .09, PL + 1.67, PL + 1.75, LZ + .1, HEAD - .1, .02)
-    for x, z in [(LX + (W - .14 - LX) * i / 5, LZ + .045) for i in range(6)] + [(LX + .045, LZ + (HEAD - .16 - LZ) * i / 4) for i in range(1, 5)]: box('bronze', x - .03, x + .03, PL, PL + 1.68, z - .03, z + .03, .008)
+    K['rim'](LX, W - .06, LZ, LZ + .08, '+z'); K['rim'](LX, LX + .08, LZ + .08, HEAD - .1, '+x'); box('bronze', X0, W - .06, PL - .6, PL - R - .01, HEAD - .2, HEAD - .13, .01)
+    for q, by in (((LX, W - .1, PL + 1.67, PL + 1.75, LZ, LZ + .09), (0., .6)), ((LX, LX + .09, PL + 1.67, PL + 1.75, LZ + .1, HEAD - .1), (.6, 0.))): o = box('bronze', *q, .02); o['how'], o['by'] = 'small', by
+    for x, z in [(LX + (W - .14 - LX) * i / 5, LZ + .045) for i in range(6)] + [(LX + .045, LZ + (HEAD - .16 - LZ) * i / 4) for i in range(1, 5)]: o = box('bronze', x - .03, x + .03, PL, PL + 1.68, z - .03, z + .03, .008); o['how'], o['by'] = 'small', (0., .6) if z < LZ + .1 else (.6, 0.)
     turned('bronze', LX + .45, LZ + .45, [(.46, FY), (.46, FY + .2), (.36, FY + .26), (.36, PL - .75), (.44, PL - .7), (.44, PL - .58)], 28)
     lamps = [(x, z) for x in (25.9, 28.2) for z in (-11.0, -8.0)]
     for x, z in lamps: turned('bronze', x, z, [(.2, PL - .6), (.2, PL - .5)], 20); turned('lamp', x, z, [(.16, PL - .604), (.16, PL - .59)], 20)

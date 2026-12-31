@@ -30,11 +30,11 @@ def build(K):
             if q.normal.z > 0: q.flip()
             for l in q.loop_indices: p = me.vertices[me.loops[l].vertex_index].co; uv[l].uv = (p.x + c, p.y + d)
         K['lie'](o, 'roofside' if x0 < 40 else 'roofisle', [('board', [(a, y - .02, z0), (b, y - .02, z0), (b, y - .02, z1), (a, y - .02, z1)])], (0, -1, 0))
-        for p, q in zip(posts, posts[1:]): lamps += [(px + (x1 - x0) * s, y - .42, (p + q) / 2) for s in (-.26, .26)]
+        for p, q in zip(posts, posts[1:]): lamps += [(px + (x1 - x0) * s, y - .235, (p + q) / 2) for s in ((-.25, .25) if x1 - x0 < 13 else (-.27, .27))]
     # --- benches of oak slats on steel, a bin beside each, the signs' rods up to the roof (their places: js/lastation.js)
     ix = (IX0 + IX1) / 2
     for x, z in BENCH:
-        for i in range(5): u = x + (i - 2) * .125; box('oak', u - .054, u + .054, PL + .66, PL + .73, z - 1.2, z + 1.2, .012)
+        for i in range(5): u = x + (i - 2) * .125; box('seat', u - .054, u + .054, PL + .66, PL + .73, z - 1.2, z + 1.2, .012)
         for d in (-.85, .85): box('steel', x - .27, x + .27, PL + .6, PL + .66, z + d - .05, z + d + .05, .01); [box('steel', x + e - .04, x + e + .04, PL + .004, PL + .6, z + d - .05, z + d + .05, .01) for e in (-.2, .2)]
         turned('steel', x, z + 2.2, [(.3, PL + .004), (.32, PL + .05), (.36, PL + 1.38), (.38, PL + 1.4), (.38, PL + 1.5), (.2, PL + 1.5), (.2, PL + 1.3)], 24)
     for x, z, w, y in [(34.2, z, 1.9, 3.95) for z in (-12, 7.2)] + [(ix, z, 1.9, 3.95) for z in (-18, 8, 32, 47)] + [(34.8, -2.4, 1.8, 4.42)]:

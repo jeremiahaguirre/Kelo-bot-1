@@ -51,7 +51,13 @@ N23: all three fields ploughed and disced, two seeded; 0 page errors up to there
 | stale cards | 7, 21 s | 1829 s | 5, 16 s | 313, 3216 s |
 Both 0 page errors. N42: LA from 8:46 to 20:41 (most of the walking; see NEXT); all 7 repeats after 22:50, 46 to 59 min after the first; one stand of 131 s on his sofa.
 **Gates on 1eef7f76:** affected tests 27 of 27 files (since 0d91eeff; the steps before it 27/27 and 74/74), both builds, smoke 0 errors, live's six saves nothing lost, 0 page errors, 11 of 11 machines clear. Full npm test NOT run.
-**Frame times High, 12 h, summer, script time, new build against (both orders; minus = quicker):** live: town -5.1 and -6.2 %, farm -1.4 and -1.1 %; ca5edf551: town -1.4 and -1.1 %, farm -2.4 and +1.4 %. His brain is off in that measure.
+**Frame times, 1eef7f76, 12 h, summer, script time (scripts/perf-same.cjs, 300 frames, nothing beside it; his brain is off in that measure), new build slower (+) or quicker (-), one number for each order:**
+| against | High town | High farm | Low town | Low farm |
+|---|---|---|---|---|
+| live | -5.1, -6.2 % | -1.4, -1.1 % | -2.8, -3.8 % | +0.4, -0.7 % |
+| ca5edf551 (this branch's start) | -1.4, -1.1 % | -2.4, +1.4 % | -0.1, +0.1 % | 0.0, +0.1 % |
+| trial/update4c 75f69b7f (other work in it that is not here) | +5.0, +1.8 % | +0.5, -0.1 % | +2.1, +0.2 % | +3.6, -0.1 % |
+No place slower than live beyond the spread. Beside the trial the orders disagree; High town is on the slower side in both. This branch's own start is no quicker, so it does not come from the daily life work. Measure the joined build.
 **Not done / open:** easyHome (cook, pet, friend, fire, music) and the dock with a boat: tested, not played; the hour before midnight still repeats small places once.
 seed7-evening-now.json is seed7-evening.json with its times moved to the player's clock (they lay 7 h ahead: every rest and his last sleep in the future; the old one proves nothing about rests).
 

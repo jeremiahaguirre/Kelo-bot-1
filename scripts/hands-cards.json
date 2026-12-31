@@ -120,5 +120,11 @@
  "workshop.js: Welding: ${title}": "replaced at once by the cards of each weld (js/workshop.js doWeldAtBench)",
  "workshopnorth.js: Grinding out the frame crack": "cannot come up: only for a job with job.trailer (garageHallWanted), and nothing sets it; the dump truck goes to the MIG welder in the hall (seen)",
  "shopmaker.js: Mixing ${o.dish}: water into the jug": "seen: the bottle over the jug",
- "shopmaker.js: Stirring the ${o.dish}": "seen: a hand on the long spoon, the other on the jug or the pan"
+ "shopmaker.js: Stirring the ${o.dish}": "seen: a hand on the long spoon, the other on the jug or the pan",
+ "lapenthouseuse.js: Playing his grand piano": "seen: both hands on the keys (median 3.4 cm from them, LA penthouse #8)",
+ "lapenthouseuse.js: Reading in his library": "seen: his book, off the shelf and open on his lap (5.6 cm, LA penthouse #8)",
+ "lapenthouseuse.js: Wiping down his bar": "a cloth under his right palm, the other hand on the marble (3.4 cm, measured by LA penthouse #5)",
+ "lapenthouseuse.js: Writing at the desk in his study": "both hands on the laptop (6 to 7 cm, measured by LA penthouse #5)",
+ "lapenthouseuse.js: Washing up in the scullery": "a plate between both hands under the running tap (the plate is new, LA penthouse #8)",
+ "lapenthouseuse.js: Washing his hands in the marble bath": "his hands under the running tap (6 to 7 cm, measured by LA penthouse #5)"
 }

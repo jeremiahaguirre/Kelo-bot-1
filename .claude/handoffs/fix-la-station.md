@@ -17,6 +17,13 @@ Base fix/la-station3 cfc3ce56 (f5c343f and its handoff). The parts below are old
 | forecourt | +80 % | +67 % | +40 % |
 The forecourt: LA's new land without the station (fix/la-surfaces5 6f322c36) is +32 to +39 % over live there by itself on Low. NOT yet measured: with the plants' cut and the lighter model, Balanced.
 
+## The land's own cost (BUG-790, NOT the station's: a machine of its own). For whoever takes it
+- **Aim for the station in the forecourt since then (coordinator, 31 December):** within 10 % of the land alone; hall and platform within 10 % of live.
+- **How:** `node scripts/perf-drawn.cjs <live _site> <_site of fix/la-surfaces5 6f322c36> fast forecourt 4`, software GL, 960 x 540, 11:00. Lens in LA's own numbers (239, 9, 195) looking at (317, 9, 133), 40 degrees. The land's build has the OLD station at live's place, so hall and platform need live's places (`IN` in the tool puts B at the new hall's).
+- **Numbers:** two rounds: 381 against 502 ms (least), +32 %; four rounds: 365 against 505, +39 % (medians +31 and +59 %, the host was restless). High and Balanced not measured.
+- **What in it costs** (seen in OUR build at that spot, not in the land's alone): what does not depend on the picture's size: brush 33 ms of about 215, palms 7; forecourt and hall alike (hall: brush 40, palms 18, street metal 45). At full size two pictures a side gave 220 and 231 ms for the brush, but its five kinds taken away singly add up to about 100: take 220 as not proven. The ground about 45. The brush's leaves are cards with cut-out edges, both sides, some 225,000 triangles.
+- **Already done here for all of LA** (js/laland.js laSpread): nothing behind the lens is drawn: 10 to 21 % off the part that does not depend on size. BUG-790 should start from this or take that commit (d5d4999f) over.
+
 ---
 # fix/la-station3: LA Station (LA station #8), NOT live. READY 2 with one point open: drawn frames cost more than live's (Speed)
 Base fix/la-station2 0df7c14b. The parts below are older; where they differ, this holds.

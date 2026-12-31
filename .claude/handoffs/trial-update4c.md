@@ -1,3 +1,27 @@
+# Update 4 join #22 (2026-12-31), branch trial/update4c. No PR, no AI lines
+LIVE = main code dd79b23dd. Tools: trial-update4c/join22 (replace SCRATCH; copy ALL of scripts/*.cjs and *.js to SCRATCH/t4, then patch.py of join21; NODE_PATH=$(npm root -g))
+## Joined, each with its own round: both builds, site-smoke, smoke 176 models 0 page errors, live's six saves nothing lost, 0 page errors, 11 of 11 clear, checker 917c48a7ba
+| round | tested | content | affected files |
+|---|---|---|---|
+| 13 | 8e3e03f01 | smooth-play8 f12d68b87, camera-inside3 3a915b08b, hands-mind18 387275bd2 | 510 of 510 (base 7a78394) |
+| 14 | 256cf988f | hands-mind19 7837b68ad | 333 of 333 |
+| 15 | ca0a77d4b | camera-inside4 3f23b0bc4, drive-last ab9e0ec53, hands-mind19 2fe5d9c61, and the cures below | 608 of 608 (base 256cf988f) |
+## Played on round 13
+Helicopter to (250,-110) and home: belt on, up, down, belt off, out, both ways, 0 touches. Evening 17:00 to 0:18: stove 17:51 and 20:57, one fire 21:14, 0 page errors. Takings: screwdrivers, 3D printer, watering can. Skateboard ride.
+## Cured here, each with a test
+- THE KEPT JOB (Jeremiah's top rule). Standing by a shut way his busy watchdog took the flags away after 45 s and he took up something else, unless the game holds that job by name (js/holds.js): js/agent.js realJob asks wayWaiting() now. Played with his real brain (join22/keep.x.js): waits 5 min, kept; the way opens while he carries a printer, he finishes that, goes back to the kept job 12 s later before anything new, done.
+- 12 s for the next job behind the same shut way: played, 18.5 s and 14.3 s; from the far side of the same ring too (js/findaway.js waySame looks at the place as well): it was five minutes more.
+- His boat's rest: "off to wade" with a boat of his own is a row; it asks the boat's rest now (js/vehicles.js wadeOpen). The rest of the pastimes is pursuitResting in js/loopguard.js; js/homerest.js is about drawing.
+- BUG-780, the airplane on its trailer over the pass. With LA unlocked live never got it into the north yard, in the grown and in the ordinary game. What stopped it, one after the other: his snowmobile put down in the haul road's mouth (js/scriptmoves.js smMakeWay: beside the roads now); the last bend round the west end of the machine row (js/planehaul.js planeRoad: through the gap Pass Road comes down to, round behind the row, home the same way, and parking a little further out); still in the pickup he could not drive the grader off the lane (out first); the lane is looked at again before he pulls out; what he drives off it keeps clear of that gap; at the ramp's foot he cut the corner and stood (round it now). Played whole in one run in the grown game on ca0a77d4b: there true, home true, 2654 s, 0 let through; the way home alone in the ordinary game too: true. He brushes the trailer and what stands by it for 0.5 to 1 s at a time (7 to 12 cm), as in the Workshop's yard before; not cured
+## Looked into, no fault of ours
+- "He in something" while watering: the rim of the carrot bed at (-10.7,3.4), not the storehouse. Live walks the same line, 0.32 from the rim: 5 cm of his shin, ours 7 cm of his thigh, as his step falls.
+## Not done
+The full npm test, the final check, the whole days, frame times (only on the coordinator's word). Next rounds as he names them; BUG-783 is Driving's.
+## Traps
+- all-jobs.cjs empties runAutonomousLifeTick: what his own mind does next is played with play-check.cjs --do.
+- A shortcut for the airplane on its trailer needs tripStateNow().loads[trailer] = airplane, or it stands in its own way.
+- git worktrees have each their own FETCH_HEAD: merge by commit id.
+
 # Update 4 join #21 (2026-12-31), branch trial/update4c. No PR, no AI lines
 TESTED CODE 7a78394 (after it only notes, scenes). LIVE = main code dd79b23dd. Tools: trial-update4c/join21 (replace SCRATCH; tools run from a copy of scripts/ in SCRATCH/t4 made by patch.py, builds in SCRATCH/b/<name>)
 ## Joined, each with its own round: both builds, site-smoke, smoke 175 models 0 page errors, live's six saves nothing lost, 0 page errors, 11 of 11 clear, checker 917c48a7ba

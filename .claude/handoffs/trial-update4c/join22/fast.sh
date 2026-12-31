@@ -1,0 +1,9 @@
+# fast.sh <base sha> <name>: the same gates as round.sh; the two builds run beside the tests (node takes 3 of 4 cores), then smoke and live's six saves, two browsers at a time
+S=SCRATCH; N=$2; cd SCRATCH/j; export NODE_PATH=$(npm root -g) O=$S/sv-$N L=$S/b/live B=$S/b/$N; rm -rf $O; mkdir -p $O
+git log -1 --format='gates on %h'; git status --short | head -3; T0=$(date +%s)
+( rm -rf $B; if KELO_SITE_DIR=$B npm run build:site > $S/bs-$N.log 2>&1 && ls $B/js/kelo.*.js > /dev/null; then echo "BUILT $N"; else echo "BUILD FAILED"; rm -rf $B; fi > $S/bs-$N.out; npm run build:web > $S/bw.log 2>&1; echo "build:web exit $?" >> $S/bs-$N.out ) & P=$!
+s=$(date +%s); node scripts/affected-tests.mjs $1 > $S/aff-$N.log 2>&1; echo "tests exit $? in $(( $(date +%s)-s )) s"; grep -E "tests picked|file\(s\) (passed|failed)" $S/aff-$N.log | cut -c1-200; grep -aE "✖|^ *not ok|Error:" $S/aff-$N.log | head -30 | cut -c1-240
+wait $P; cat $S/bs-$N.out; [ -f $B/index.html ] || { echo NO BUILD; exit 1; }; echo "t $(($(date +%s)-T0)) s"
+rm -rf _site; cp -r $B _site; node --test --test-reporter=dot tests/site-smoke.test.js > $S/ss-$N.log 2>&1; echo "site-smoke on the new site exit $?"
+printf '%s\n' 'IN_LA=1 node scripts/live-old-save.cjs $L $B > $O/la.txt' 'FARM=whole node scripts/live-old-save.cjs $L $B > $O/whole.txt' 'node scripts/live-old-save-park.cjs $L $B $O/park > $O/park.txt' 'FARM=half node scripts/live-old-save.cjs $L $B > $O/half.txt' 'QUARRY=1 node scripts/live-old-save.cjs $L $B > $O/quarry.txt' 'node scripts/live-old-save.cjs $L $B > $O/plain.txt' 'npm run smoke > $O/smoke.log; echo "smoke exit $?" >> $O/smoke.log' | xargs -P2 -d '\n' -I{} bash -c '{} 2>&1'
+grep "smoke exit" $O/smoke.log; tail -n 5 $O/smoke.log | cut -c1-240; bash $S/sum.sh $N; echo "whole round $(($(date +%s)-T0)) s"

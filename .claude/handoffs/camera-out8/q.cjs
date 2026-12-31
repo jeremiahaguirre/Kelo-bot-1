@@ -1,0 +1,4 @@
+// q.cjs <play dir> <from s> [min]: hidden spells after a second, jumps counted
+const fs=require('fs'),d=JSON.parse(fs.readFileSync('SCRATCH/tb/'+process.argv[2]+'/sight.json')),f=+process.argv[3]||0,m=+(process.argv[4]||0.25);const j=d.spells.filter(s=>s.k==='jump'&&s.from>=f);
+let o={};for(const s of d.spells){if(s.k==='jump'||s.from<f)continue;const L=s.to-s.from;if(/^(head|full|near|hands|gone)$/.test(s.k)){o[s.k]=(o[s.k]||0)+L+0.1;if(L>=m&&s.k!=='hands'||L>5)console.log(' ',s.k,s.from.toFixed(1),L.toFixed(1)+'s',(s.card||'').slice(0,40),Object.keys(s.by||{}).join().slice(0,70));}}
+console.log(process.argv[2],'spells over 0.7 s:',JSON.stringify(Object.fromEntries(Object.entries(o).map(([k,v])=>[k,+v.toFixed(1)]))),'jumps',j.length,j.slice(0,6).map(s=>s.from.toFixed(1)+':'+s.m).join(' '));

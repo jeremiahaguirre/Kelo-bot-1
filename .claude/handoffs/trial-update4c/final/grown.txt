@@ -117,7 +117,6 @@ fuel:bulldozer
 tow:wheel-lift pickup truck
 tow:low-loader, winch cable, KX308 excavator
 tow:wheel-lift pickup from beside East Road
-tow:wheel-lift pickup from behind the town
 parts:to the shop
 scooter:to its dock
 haul:airplane on its trailer

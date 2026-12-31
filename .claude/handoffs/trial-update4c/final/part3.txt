@@ -132,8 +132,6 @@ skill:driving the dump truck
 skill:driving the tow truck
 skill:operating the excavator
 skill:stargazing with the telescope
-tow:chain motor grader with a 14 f
-tow:chain pickup by farmtractor
 tow:chain snowmobile
 tow:low-loader, its own power, bulldozer
 tow:wheel-lift dump truck

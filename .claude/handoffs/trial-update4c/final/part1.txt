@@ -201,10 +201,6 @@ skill:driving the bulldozer
 skill:driving the motor grader
 skill:flying the helicopter
 skill:riding the e-scooter
-tow:chain dump truck
-tow:chain pickup by excavator
-tow:chain pickup by mixer
 tow:low-loader excavator and its new battery
 tow:low-loader, winch cable, bulldozer
 tow:wheel-lift pickup and its new tyres
-tow:wheel-lift snowmobile

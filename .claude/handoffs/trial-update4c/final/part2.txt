@@ -134,10 +134,6 @@ skill:driving the concrete mixer truck
 skill:driving the pickup truck
 skill:flying the hot-air balloon
 skill:running the asphalt paver
-tow:chain heavy wrecker tow truck
-tow:chain pickup by farmbigtractor
 tow:chain pickup truck
 tow:low-loader, its own power, KX308 excavator
-tow:wheel-lift concrete mixer truck
-tow:wheel-lift pickup from behind the town
 tow:wheel-lift tandem-axle grain truck 

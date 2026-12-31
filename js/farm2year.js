@@ -1011,11 +1011,11 @@ async function farm2PackPlot(p) {
     }
 
 // --- The orchard -------------------------------------------------------------------------------------------------------------
-async function farm2OrchardRows(crop, fn, stops = 1) {   // (stops: how many times along a row fn is called, each its share of it)
+async function farm2OrchardRows(crop, fn, stops = 1, off = 1.75) {   // (stops: how many times along a row fn is called, each its share of it; off: so far beside its trees he walks, m)
       const L = FARM2_LAYOUT.orchard, rows = crop === 'apple' ? [...Array(L.rows.apple).keys()] : [...Array(L.rows.cherry).keys()].map(i => i + L.rows.apple), k = farmFastK(), card = [state.moodTitle, state.moodEmoji, state.speechBubble];
       for (let j = 0; j < rows.length; j++) {
         if (k > 1 && j % k !== 0 && j !== rows.length - 1) continue;
-        const dm = L.d0 + 1.75 + rows[j] * L.rowM + 1.75, a = farm2W(L.x0 + 1, dm), b = farm2W(L.x1 - 1, dm);
+        const dm = L.d0 + 1.75 + rows[j] * L.rowM + off, a = farm2W(L.x0 + 1, dm), b = farm2W(L.x1 - 1, dm);
         if (!(await farmGo(j % 2 ? { x: b.x, z: b.z } : { x: a.x, z: a.z }, 120000))) return false;
         // (the work along the row, a sixth of it at each stop; it was all done from its end, BUG-696)
         const [p, q] = j % 2 ? [b, a] : [a, b], n = fn && k <= 1 ? stops : 1;
@@ -1027,20 +1027,62 @@ async function farm2OrchardRows(crop, fn, stops = 1) {   // (stops: how many tim
       }
       return true;
     }
-// Cutting: the loppers up to a limb, open, shut, a little lower or farther along, the next one. Between his two hands, so they go where his hands go
+// The young shoots he cuts: two to a tree, straight up off a limb on the side he walks by, at his height. Each its own number in one mesh; cut, it falls and lies in the row.
+// Metres: long, how high they may stand (from, to), so far along its limb; dist: how far from his middle to the shoot he cuts, grip: the grips behind the bolt, cut: where
+// the blades meet ahead of it, wide: how far each arm of the loppers opens (radians); back: ms he needs to be on his way along the row again, taken off the next stop
+const FARM_LOP = { long: 0.34, from: 0.55, to: 1.22, along: 0.55, dist: 0.76, grip: 0.42, cut: 0.05, wide: 0.42, back: 2800 };
+const farm2LopNow = { mesh: null, L: [], at: null, jaw: new THREE.Vector3(), open: 0 };
+function farm2LopShoots(crop) {
+      farm2LopClear(); if (typeof farm2TreeSpots !== 'function' || !farmGroup) return; const N = farm2LopNow, U = FARM_U, a = farm2W(0, 10), b = farm2W(0, 11), nz = Math.sign(b.z - a.z) || 1, size = (0.55 + 0.45 * Math.min(1, farm2TreeAge(crop) / 3)) * (crop === 'cherry' ? 1.15 : 1), v = new THREE.Vector3(), up = new THREE.Vector3(0, 1, 0);
+      for (const t of farm2TreeSpots()) {
+        if (t.crop !== crop) continue; const y = getAnalyticalGroundHeight(t.x, t.z), P = [];
+        for (let i = 0; i < 9; i++) { const l = (0.55 - i * 0.04) * FARM_LOP.along; v.set(Math.sin(1.15) * l, 0.7 + i * 0.2 + Math.cos(1.15) * l, 0).applyAxisAngle(up, i * 2.39996 + t.j * 6.28).multiplyScalar(size); if (v.z * nz > 0.05 && v.y > FARM_LOP.from && v.y < FARM_LOP.to) P.push(v.clone()); }   // (the limbs as js/farm2models.js farm2TreeGeometries builds them)
+        P.sort((p, q) => q.z * nz - p.z * nz).slice(0, 2).forEach(p => N.L.push({ x: t.x + p.x * U, y: y + p.y * U, z: t.z + p.z * U, nz, turn: t.j * 40, cut: false }));
+      }
+      if (!N.L.length) return; const g = new THREE.CylinderGeometry(0.003 * U, 0.006 * U, FARM_LOP.long * U, 5); g.translate(0, FARM_LOP.long * U / 2, 0);
+      const im = N.mesh = new THREE.InstancedMesh(g, new THREE.MeshStandardMaterial({ color: 0x6f5a3c, roughness: 0.9 }), N.L.length); im.name = 'farm2Shoots'; im.userData.solidPass = 'young shoots'; im.frustumCulled = false; if (typeof chunkDynamic !== 'undefined') chunkDynamic.add(im); N.L.forEach((s, i) => farm2LopPut(s, i, 0)); scene.add(im);
+    }
+const _lopM = new THREE.Matrix4(), _lopQ = new THREE.Quaternion(), _lopE = new THREE.Euler(), _lopP = new THREE.Vector3(), _lopS = new THREE.Vector3(1, 1, 1);
+// (k: 0 as it grows, 1 fallen, lying on the ground before the tree)
+function farm2LopPut(s, i, k) { const f = k * k, y0 = k ? keloFloorAt(s.x, s.z + s.nz * 0.35) + 0.02 : 0; _lopM.compose(_lopP.set(s.x, s.y + (y0 - s.y) * f, s.z + s.nz * 0.35 * k), _lopQ.setFromEuler(_lopE.set(0.12 * s.nz + k * 1.43 * s.nz, s.turn * k * 0.05, 0.1)), _lopS); farm2LopNow.mesh.setMatrixAt(i, _lopM); farm2LopNow.mesh.instanceMatrix.needsUpdate = true; }
+function farm2LopClear() { const N = farm2LopNow, m = N.mesh; N.mesh = null; N.L = []; N.at = null; if (!m) return; const h = setInterval(() => { if (Math.hypot(camera.position.x - state.botPos.x, camera.position.z - state.botPos.z) < 60 && farmInSite(state.botPos.x, state.botPos.z, 0) && Math.hypot(state.botPos.x - m.userData.x, state.botPos.z - m.userData.z) < 40) return; clearInterval(h); scene.remove(m); m.geometry.dispose(); m.material.dispose(); }, 1000); m.userData.x = state.botPos.x; m.userData.z = state.botPos.z; }
+// Cutting, ms of it at this stop: the loppers out of their carrying hold and open, a step to the next shoot, the blades round it, shut, and it falls. One fist on each grip
 async function farm2Lop(ms) {
-      const c = keloClock(), l = new THREE.Vector3(), r = new THREE.Vector3(), fn = () => {
-        const t = c() / 1000, n = Math.floor(t / 3.2), k = (t % 3.2) / 3.2, e = farmLifeSmooth, at = i => [((i * 0.618) % 1 - 0.5) * 0.36, ((i * 0.382) % 1) * 0.45], a = at(n), b = at(n + 1), m = e((k - 0.7) / 0.3), x = a[0] + (b[0] - a[0]) * m, y = KELO_SHOULDER.y - 0.32 + a[1] + (b[1] - a[1]) * m;
-        const shut = e((k - 0.25) / 0.12) * (1 - e((k - 0.5) / 0.15)), w = 0.27 - 0.13 * shut; keloGroup.localToWorld(l.set(x - w, y, 0.55)); keloGroup.localToWorld(r.set(x + w, y, 0.55)); return { l, r, own: true };
-      };
-      setKeloReach(fn, ms + 4000, { held: true }); try { return await farmPause(ms); } finally { clearKeloReach(fn); }
+      const N = farm2LopNow, P = FARM_LOP, U = FARM_U, o = carriedObject, R = o && o.getObjectByName('right'), L = o && o.getObjectByName('left'), c = keloClock(), near = () => { let best = null, d = 3.2; N.L.forEach((s, i) => { const q = Math.hypot(s.x - state.botPos.x, s.z + s.nz * P.dist * U - state.botPos.z); if (!s.cut && q < d) { d = q; best = i; } }); return best; };
+      if (!R || !L || !N.mesh || ms < 2400 || near() === null) return farmPause(ms);
+      const V = () => new THREE.Vector3(), Q = () => new THREE.Quaternion(), was = { p: o.position.clone(), q: o.quaternion.clone(), u: { ...o.userData } }, k0 = R.getWorldScale(V()).x / U, l = V(), r = V(), al = V(), ar = V(), hold = () => { o.updateMatrixWorld(true); for (const [n, s, p, a] of [[R, 1, r, ar], [L, -1, l, al]]) { n.localToWorld(p.set(-P.grip, 0, s * 0.052).divideScalar(k0)); a.set(0.42, 0, -s * 0.052).normalize().transformDirection(n.matrixWorld); } return { l, r, al, ar, gl: 0.88, gr: 0.88 }; };
+      const p0 = o.getWorldPosition(V()), q0 = o.getWorldQuaternion(Q()), rel = { p: V(), q: Q() }, B = V(), D = V(), M = new THREE.Matrix4(), q1 = Q(), p1 = V(); setKeloReach(hold, ms + 30000, { held: true }); keloReach.walk = true; carriedObject = null; carriedUntil = 0; scene.attach(o); o.userData.solidPass = 'in his hands';
+      { o.updateMatrixWorld(true); M.copy(o.matrixWorld).invert().multiply(o.getObjectByName('bolt').matrixWorld); M.decompose(rel.p, rel.q, V()); }
+      // the bolt at p, the blades along d, flat (a shoot stands up between them): in the world
+      const put = (p, d, mix) => { D.copy(d).normalize(); const s = V().crossVectors(D, V().set(0, 1, 0)).normalize(), n = V().crossVectors(s, D); q1.setFromRotationMatrix(M.makeBasis(D, n, s)); p1.copy(rel.p).multiply(o.scale).applyQuaternion(q1).negate().add(p); if (mix < 1) { p1.lerp(p0, 1 - mix); q1.slerp(q0, 1 - mix); } o.position.copy(p1); o.quaternion.copy(q1); }, arms = w => { N.open = w; R.rotation.y = w * P.wide; L.rotation.y = -w * P.wide; };
+      // (where he holds them while he goes: before his chest; and where they cut)
+      const rest = p => { keloGroup.updateMatrixWorld(true); keloGroup.localToWorld(p.set(0, KELO_SHOULDER.y - 0.42, 0.45 + P.grip * U)); }, ahead = V(), aim = V(), from = V(); let mix = 0;
+      const frame = async (t, f) => { const c1 = keloClock(); let k = 0; while (k < 1) { k = Math.min(1, c1() / t); f(farmLifeSmooth(k), k); o.updateMatrixWorld(true); N.jaw.set(P.cut, 0, 0).divideScalar(k0).applyMatrix4(o.getObjectByName('bolt').matrixWorld); if (k < 1) await keloNextFrame(); } }, way = () => ahead.set(Math.sin(keloGroup.rotation.y), 0, Math.cos(keloGroup.rotation.y));
+      try {
+        await frame(450, e => { mix = e; rest(from); put(from, way(), mix); arms(0.35 * e); });
+        for (let i = near(); i !== null && (N.at === null && c() < 1200 || c() < ms - 2000); i = near()) {
+          const s = N.L[i]; let there = false; farmPickStep({ x: s.x, z: s.z + s.nz * P.dist * U, face: Math.atan2(0, -s.nz) }).then(() => { there = true; }); while (!there) await frame(60, () => { rest(from); put(from, way(), 1); });
+          const d = V(), tip = V().set(s.x, s.y + 0.05, s.z); N.at = tip; rest(from); d.copy(tip).sub(keloGroup.localToWorld(V().set(0, KELO_SHOULDER.y - 0.42, 0.40))).normalize();   // (from between his fists)
+          aim.copy(tip).addScaledVector(d, -P.cut * U); const back = V().copy(aim).addScaledVector(d, -0.16 * U), h = way().clone();
+          await frame(420, e => { put(B.copy(from).lerp(back, e), D.copy(h).lerp(d, e).clone(), 1); arms(0.35 + 0.65 * e); });
+          await frame(330, e => { put(B.copy(back).lerp(aim, e), d, 1); });
+          await frame(260, e => { put(aim, d, 1); arms(1 - e); }); s.cut = true; const c2 = keloClock(); (async () => { let k = 0; while (k < 1 && N.mesh) { k = Math.min(1, c2() / 520); farm2LopPut(s, i, Math.max(0.001, k)); if (k < 1) await keloNextFrame(); } })();
+          await frame(450, e => { rest(from); put(B.copy(aim).lerp(from, e), d.clone().lerp(way(), e), 1); arms(0.35 * e); }); N.at = null;
+        }
+        while (c() < ms - 450) await frame(100, () => { rest(from); put(from, way(), 1); });
+      } finally {
+        N.at = null; const W = new THREE.Matrix4(), sc = V(); await frame(400, e => { keloGroup.updateMatrixWorld(true); W.compose(was.p, was.q, o.scale).premultiply(keloGroup.matrixWorld).decompose(p0, q0, sc); rest(from); put(from, way(), 1 - e); arms(0.35 * (1 - e)); });
+        keloReach.walk = false; delete o.userData.solidPass; Object.assign(o.userData, was.u); keloGroup.attach(o); carriedObject = o; carriedUntil = 0; clearKeloReach(hold);
+      }
+      return 'cut';
     }
 async function farm2Prune(crop) {
       const X = farm2State(), B = X.orchard.blocks[crop];
       if (!hasItem(/pruning shears|loppers/i)) return { type: 'delivery', label: 'the pruning shears and loppers', needs: [{ item: 'pruning shears|loppers' }] };
       farmSay(`Pruning the ${crop} trees`, '✂️', crop === 'apple' ? 'Tall spindle: the leader kept, any limb more than half its thickness cut back to a stub, nothing crowding the light.' : 'Cherries on Gisela: thin the tops, keep the fruiting spurs, open the middle to the sun.');
       if (typeof holdJobTool === 'function') await holdJobTool(/pruning shears|loppers/i, 'normal');
-      if (!(await farm2OrchardRows(crop, (j, rows, part) => farm2Lop(jobMinutesMs(1) * part), 6))) return farmRouteWait('reaching the pruning row');
+      farm2LopShoots(crop); let pruned = false; try { let over = 0; pruned = await farm2OrchardRows(crop, async (j, rows, part) => { const ms = jobMinutesMs(1) * part, t = Date.now(); const cut = await farm2Lop(Math.max(0, ms - over)); over = Math.max(0, over + Date.now() - t - ms + (cut === 'cut' ? FARM_LOP.back : 0)); }, 6, 1.08); } finally { farm2LopClear(); }
+      if (!pruned) return farmRouteWait('reaching the pruning row');
       B.prunedYear = worldNow().year;
       if (typeof gainSkill === 'function') gainSkill('orcharding', 'orcharding', 3);
       farmLog(`Pruned the ${crop} trees`);

@@ -42,5 +42,5 @@ test('a pickup of 60 parts begins to fade twelve a look, the rest in the frames 
 });
 test("a gate's pillar in LA's joined mesh stops the lens's look at him on foot, a lamp post that fades does not", () => {
   const pillar = box(1, 6, 1, 0, 3, 2), post = box(0.2, 6, 0.2, 0, 3, 3); pillar.userData.lotWall = true; const c = play([pillar, post], { x: 0, y: 2, z: 6 }); c.look(); const d = c.R.walls({ x: 0, y: 2, z: 6 }, { x: 0, y: 0, z: -1 }, 0, 9); assert.ok(Math.abs(d - 3.5) < 0.01, String(d));
-  assert.match(cut('function fcamLensStep(', '\n}'), /V\.rideT > 0 \|\| V\.inside \? fcamBoxCast : fcamWallsCast/);
+  assert.match(cut('function fcamLensStep(', '\n}'), /V\.rideT > 0 \|\| \(V\.inside && !fcamWallsStay\(S\)\) \? fcamBoxCast : fcamWallsCast/);
 });

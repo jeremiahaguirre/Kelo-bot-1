@@ -260,12 +260,15 @@ function laFrDone(W, front) { laFrJoinGlass(front); return laFrPoolsDone(W, fron
 const LA_FR_ROOMS = {
   sunsetThreads: { a: 0xffcb94, power: 2.4, hours: [10, 22] }, brightByte: { a: 0xcfe3ff, power: 1.9, hours: [10, 22] },
   casaLuz: { a: 0xffc48a, power: 2.6, hours: [10, 22] }, starLane: { a: 0xff9ad0, b: 0x9ab8ff, power: 2.6, hours: [9, 23] },
-  arcade: { a: 0xb48cff, b: 0x7fd8ff, power: 1.6, hours: [10, 24] }, pacificSurf: { a: 0xffdcb4, power: 2.4, hours: [9, 21] },
+  arcade: { a: 0xb48cff, b: 0x7fd8ff, power: 1.6, hours: [10, 24] }, pacificSurf: { a: 0xffdcb4, power: 2.4, hours: [7, 21] },
   iceCream: { a: 0xffe6d8, power: 2.4, hours: [10, 23] }, beachGear: { a: 0xffdcb4, power: 2.4, hours: [9, 21] }, bikeRental: { a: 0xe6eeff, power: 2.4, hours: [8, 20] }
 };
 const LA_FR_NIGHT = 0.42;   // the night light's strength beside the room's own
 function laFrHour() { return typeof SKY_STATE !== 'undefined' && Number.isFinite(SKY_STATE.hour) ? SKY_STATE.hour : typeof worldNow === 'function' ? worldNow().hour : 12; }
-function laFrOpen(id, hour = laFrHour()) { const R = LA_FR_ROOMS[id]; return !R || (hour >= R.hours[0] && hour < R.hours[1]); }
+// What else has opening hours: the casting office, the offices and the car dealer (up from his bed at a quarter past ten he went to a casting and filmed till eleven)
+const LA_WORK_HOURS = { casting: [5, 21.5], officeTower: [5, 21.5], motors: [5, 21.5] };
+function laHours(id) { return LA_FR_ROOMS[id] ? LA_FR_ROOMS[id].hours : LA_WORK_HOURS[id] || null; }
+function laFrOpen(id, hour = laFrHour()) { const H = laHours(id); return !H || (hour >= H[0] && hour < H[1]); }
 const laFrRoomUs = new Map(), laFrRoomOf = new WeakMap();   // (kept from trip to trip: LA's floors are, js/floors.js floorShared)
 function laFrRoomU(id) {
       if (!laFrRoomUs.has(id)) {

@@ -522,6 +522,9 @@ function fcamLeaveStep(V, S, dt) {
   if (hold && a < 0.6) { L.waits = true; return { x: p0.x, y: p0.y + FCAM_UP, z: p0.z }; }
   let i = at;
   for (let far = 0; i < t.length - 1 && far < 1.2 && (Math.hypot(t[i + 1].x - S.x, t[i + 1].z - S.z) > (L.home ? FCAM_DOOR_NEAR : FCAM_LEAVE_NEAR) || (L.home && Math.hypot(t[i + 1].x - S.x, t[i + 1].z - S.z) > FCAM_MIN && !sees(t[i]))); i++) far += Math.hypot(t[i + 1].x - t[i].x, t[i + 1].z - t[i].z);
+  // (it must be able to get there: straight for a step beyond the farmhouse's door it hung on the front wall beside the frame, and for three seconds the picture was
+  // nothing but that wall while he walked off. The nearest step before it in line of the door comes first)
+  if (L.home) for (let j = i, n = 0; j >= 0 && n < 12; j--, n++) if (fcamClear(fcamCast, P, { x: t[j].x, y: t[j].y + FCAM_UP, z: t[j].z })) { i = j; break; }
   return { x: t[i].x, y: t[i].y + FCAM_UP, z: t[i].z };
 }
 // The lens is still on its way through the door at that place, after him: the door stays open for it as for him (it shut in its face, and the lens watched him go
@@ -555,6 +558,8 @@ function fcamLately(L, room, dt) {
   if (L.t > FCAM_LATELY_S) { L.r = L.next; L.t = 0; L.next = Infinity; }
   return L.r;
 }
+// Indoors, where the walls between the rooms never fade: the farm's houses and all of LA (behind Pacific Motors' till one of them was the whole picture for 1.4 s)
+function fcamWallsStay(p) { return (typeof laTrip !== 'undefined' && laTrip.phase === 'la') || Boolean(fcamFarmRoom(p)); }
 // One step of the lens. V: the view's state; S: what it looks at; yaw, pitch, dist: where it belongs from
 // there; cast as in js/explore.js exploreArmStep. Leaves the lens in V.p
 function fcamLensStep(V, S, yaw, pitch, dist, dt, cast, floorAt) {
@@ -571,11 +576,14 @@ function fcamLensStep(V, S, yaw, pitch, dist, dt, cast, floorAt) {
   // (a whole house of LA never fades: he goes round its corner, and for a second the view was nothing but its wall. Along his
   // steps as soon as it will be between them in a moment, and at his own pace, BUG-312)
   let hid = false;
-  const cut = V.rideT > 0 || V.inside ? fcamBoxCast : fcamWallsCast;   // (on foot the walls and gate pillars in LA's joined meshes too, BUG-761)
+  const cut = V.rideT > 0 || (V.inside && !fcamWallsStay(S)) ? fcamBoxCast : fcamWallsCast;   // (on foot the walls and gate pillars in LA's joined meshes too, BUG-761)
   if ((fcamBoxes.length || (cut === fcamWallsCast && fcamWallMeshes().length)) && dt > 0 && V.still < 0.4) {
     const A = { x: S.x + (S.x - V.s.x) / dt * FCAM_CORNER_S, y: S.y, z: S.z + (S.z - V.s.z) / dt * FCAM_CORNER_S };
     hid = !fcamClear(cut, P, S) || (!fcamClear(cut, P, A) && fcamClear(cut, S, A));
   }
+  // (he is in the next room and the wall between hides him: after him along his steps at once. Its place behind him was free to it, so it went there, and from the
+  // farmhouse's kitchen into the mudroom the picture was a second of wall each time)
+  if (V.box && !V.boxed && V.lostT > 0.05 && !(V.rideT > 0) && V.still < 0.4) hid = true;
   V.s.x = S.x; V.s.y = S.y; V.s.z = S.z;
   // Can it get to where it belongs, at the full distance?
   const full = at(dist), free = fcamClear(cast, P, full) && exploreArmLensClear(cast, full.x, full.y, full.z);

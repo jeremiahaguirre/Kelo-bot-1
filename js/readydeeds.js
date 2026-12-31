@@ -230,12 +230,12 @@ function easyWork() {
     }
 // An evening at home: the book off his shelf, a good while with it on the sofa (js/reading.js), in place of only sitting there; he goes on where he stopped. Before this he
 // only ever read when asked.
-const EASY_EVENING = 19, EASY_BOOK_LEAVES = 48, EASY_SIT_MS = 10 * 60000, EASY_SOFA_MS = 20 * 60000, EASY_MORNING_MS = 7.5 * 60000, EASY_DAY_LEAVES = 16;
+const EASY_EVENING = 19, EASY_BOOK_LEAVES = 48, EASY_SIT_MS = 10 * 60000, EASY_SOFA_MS = 20 * 60000, EASY_MORNING_MS = 4 * 60000, EASY_BRIEF_MS = 2.5 * 60000, EASY_DAY_LEAVES = 16;
 function easyEvening() { const h = readyNow().hour; return h >= EASY_EVENING || h < 5.5; }
-function easyBook() {
+function easyBook(again = false) {
       // (by day a few pages, before he only sits: an hour and more of a new game's morning went by on the sofa and by the lake, BUG-788)
       const evening = easyEvening();
-      if (typeof readABook !== 'function' || pursuitResting('easy:book') || !canTryKey('read') || (typeof interiorVisitNow !== 'undefined' && interiorVisitNow)) return false;
+      if (typeof readABook !== 'function' || (!again && pursuitResting('easy:book')) || !canTryKey('read') || (typeof interiorVisitNow !== 'undefined' && interiorVisitNow)) return false;
       pursuitDone('easy:book'); pursuitDone('easy:home');
       tryKey('read', async () => { const r = await readABook(evening ? 'A Quiet Evening' : 'A Few Pages', { turns: evening ? EASY_BOOK_LEAVES : EASY_DAY_LEAVES }); return Boolean(r && r.ok); });
       return true;
@@ -257,9 +257,32 @@ function easyHome() {
       return true;
     }
 // One long rest on his sofa of an evening, twice as long as by the water
-// (in the morning a quarter of an hour at a time: he is fresh)
-function easySitMs(seat) { return easyEvening() ? (seat === 'home' ? EASY_SOFA_MS : EASY_SIT_MS) : readyNow().hour < 12 ? EASY_MORNING_MS : EASY_SIT_MS; }
+// (in the morning eight minutes of his day at a time, five when he has sat not long ago: he is fresh)
+function easySitMs(seat) { return easyEvening() ? (seat === 'home' ? EASY_SOFA_MS : EASY_SIT_MS) : readyNow().hour < 12 ? (takingEasy.brief ? EASY_BRIEF_MS : EASY_MORNING_MS) : EASY_SIT_MS; }
 function easySat() { return Date.now() - takingEasy.since + takingEasy.spent; }
+// The morning (BUG-788): a new game owns an e-scooter, a book and a garden, no tool, no hobby (those come with his letters), and each of these rested three hours after
+// one go: he sat 87 and 104 minutes of four hours. So from half past five to noon he sits down once and then not again for EASY_APART_H of his day; what he can do with what
+// he has comes round again sooner in between, longest ago first. No more outings: they keep their own rest (readyOutingOpen)
+const EASY_APART_H = 2.5;
+function easyMorning() { const h = readyNow().hour; return h >= 5.5 && h < 12; }
+// How long ago he did it, by the rest it still has (nothing on record: longest ago of all)
+function easyAgo(p) { const left = ((state.activityCooldowns || {})['did:' + p] || 0) - Date.now(); return left > 0 ? PURSUIT_REST_MS - left : Infinity; }
+function easySatLately() { return easyMorning() && easyAgo('easy:sat') < readyHoursMs(EASY_APART_H); }
+const easyRide = () => (typeof skillCandidates === 'function' && typeof practiseSkill === 'function' ? skillCandidates() : []).filter(c => c.hobby || c.kind === 'bike' || c.kind === 'scooter').map(c => ({ c, p: pursuitOf(c) })).sort((a, b) => easyAgo(b.p) - easyAgo(a.p))[0];
+// [the name it rests under, after how many hours of his day it may come again, can he, do it]
+const EASY_AGAIN = [
+  [() => (easyRide() || {}).p, 0.75, () => Boolean(easyRide()) && canTryKey('skill'), () => tryKey('skill', () => practiseSkill(easyRide().c))],
+  [() => 'deed:beds', 0.75, () => { const d = readyDeed('beds'); return Boolean(d) && d.when(readyNow()) && !isRaining(); }, () => { const d = readyDeed('beds'); noteDecision(d.title); doReadyDeed(d, 'Spontaneous Whim'); }],
+  [() => 'easy:book', 1, () => typeof readABook === 'function' && canTryKey('read'), () => easyBook(true)],
+  [() => 'deed:cafe', 1.25, () => Boolean(readyDeed('cafe')), () => { const d = readyDeed('cafe'); noteDecision(d.title); doReadyDeed(d, 'Spontaneous Whim'); }],
+  [() => 'easy:study', 1.25, () => !netSitting(), () => { if (!easyRead(true)) return false; pursuitDone('easy:study'); }]
+];
+// (k: with nothing else and straight from one seat, sooner still, rather than on to the next seat)
+function easyAgain(k = 1) {
+      if (typeof interiorVisitNow !== 'undefined' && interiorVisitNow) return false;
+      const open = EASY_AGAIN.map(([name, h, can, run]) => ({ p: name(), h, can, run })).filter(e => e.p && easyAgo(e.p) >= readyHoursMs(e.h) * k && e.can()).sort((a, b) => (easyAgo(b.p) > easyAgo(a.p) ? 1 : easyAgo(b.p) < easyAgo(a.p) ? -1 : 0));
+      return open.some(e => e.run() !== false);
+    }
 const EASY_IDEAS = 3, EASY_BACK_MS = 3 * 60000;
 function easyBed() {
       if (typeof earlyNightDue !== 'function' || !earlyNightDue()) return false;
@@ -284,6 +307,8 @@ function takeItEasy(all = false) {
       // sofa 21 times of an evening)
       const again = takingEasy.spent > 0 && Date.now() - takingEasy.up < EASY_BACK_MS && !(takingEasy.seat === 'lake' && (isRaining() || lakeFrozen()));
       if (!again) takingEasy.spent = 0;
+      // (in the morning never one rest after another: something he can do comes round again first)
+      if (!again && easySatLately() && (easyAgain() || (takingEasy.left && easyAgain(0.4)))) { takingEasy.left = null; return true; }
       // (every seat has had him within three hours: to bed, if it is night and he has not been)
       const rested = !again && ['lake', 'cafe', 'home'].every(s => easyRests(s) || (s !== 'home' && easyEvening())), slept = easyEvening() && typeof sleptTonight === 'function' && sleptTonight();
       if (rested && easyBed()) return true;
@@ -292,6 +317,7 @@ function takeItEasy(all = false) {
       const deed = slept && readyDeedsOpen()[0];
       if (deed) { noteDecision(deed.title); doReadyDeed(deed, 'Spontaneous Whim'); return true; }
       const seat = again ? takingEasy.seat : easySeat(), home = seat === 'home', was = takingEasy.left; takingEasy.left = null;
+      if (!again) { takingEasy.brief = easySatLately(); pursuitDone('easy:sat'); }
       pursuitDone('easy:' + seat); if (seat === 'lake') pursuitDone('deed:shore');
       if (seat === 'cafe') { pursuitDone('deed:cafe'); directKeloToActivity('cafe', was ? 'Enough of that for now. A chair in the cafe would be nice.' : 'Nothing has to happen right now. I will sit here a while.', 'Taking It Easy'); return true; }
       (async () => {

@@ -60,6 +60,27 @@ test('its place is as high as the controls let it stand with him up in the seat'
   const w = world([], { x: -14, y: 6, z: 0 }); w.ctx.vehClimb = { id: 'v1', dir: 'in', from: { x: 2, z: 2.6 }, to: { x: 2, z: 0 } }; w.ctx.keloGroup.position.set(2, 0, 2.6); for (let i = 0; i < 60; i++) { w.ctx.T += 33; if (w.ctx.R.step(1 / 30)) w.ctx.R.lens(w.view, { x: 2, y: 1.6, z: 2.6 }, 1 / 30); }
   assert.ok(w.ctx.R.C.spot && Number.isFinite(w.ctx.R.C.low)); assert.ok(w.view.p.y >= w.ctx.R.C.low - 1e-6, w.view.p.y + ' of ' + w.ctx.R.C.low);
 });
+test('out of the balloon, the lens 90 u off and its envelope over him: down before it and in under it, there within 1.8 s, never from above (BUG-787)', () => {
+  for (const turn of [0, 0.8, 2, 3.1, -1.4]) {
+    const w = world([], { x: 2 + Math.sin(turn) * 75, y: 53, z: Math.cos(turn) * 75 }), ball = new THREE.Mesh(new THREE.SphereGeometry(9, 24, 16), new THREE.MeshBasicMaterial()); ball.position.set(2, 16, 0); w.truck.children[0].scale.set(0.25, 1, 1); w.truck.children[0].position.x = 2; w.truck.add(ball); w.scene.updateMatrixWorld(true);
+    w.ctx.look(false); w.ctx.vehClimb = { id: 'v1', dir: 'out', from: { x: 2, z: 0 }, to: { x: 2, z: 2.6 } }; let there = null, steep = 0;
+    for (let t = 0; t < 4; t += 1 / 30) { w.ctx.T += 1000 / 30; if (w.ctx.R.step(1 / 30)) w.ctx.R.lens(w.view, { x: 2, y: 1.6, z: 0 }, 1 / 30); const p = w.view.p, h = Math.hypot(p.x - 2, p.z); steep = Math.max(steep, Math.atan2(p.y - 1.2, h)); assert.ok(Math.hypot(h, p.y - 16) > 9, 'in the envelope from ' + turn); if (there === null && Math.hypot(h, p.y - 1.6) < 12) there = t; }
+    assert.ok(there !== null && there < 1.8, turn + ': there after ' + there); assert.ok(steep < 1, turn + ': steepest ' + steep); assert.ok(!hidden(w, DOOR), 'he is seen from ' + turn);
+  }
+});
+test('out of the balloon without a climb, or its wreck gone from under him: the same (BUG-787)', () => {
+  for (const wrecked of [false, true]) for (const turn of [0, 1.7, -2.5]) {
+    const w = world([], { x: Math.sin(turn) * 75, y: 53, z: 4 + Math.cos(turn) * 75 }), ball = new THREE.Mesh(new THREE.SphereGeometry(9, 24, 16), new THREE.MeshBasicMaterial()); ball.position.set(0, 16, 0); if (!wrecked) w.scene.add(ball); w.scene.remove(w.truck); w.scene.updateMatrixWorld(true);
+    const k = w.ctx.keloGroup.position, HEAD = V(0, 1.7, 2.6); w.ctx.look(); w.ctx.state.riding = 'v1'; k.set(0, 1, 0); w.view.rodeIn = true; w.ctx.R.C.on = false; w.ctx.state.riding = null; k.set(0, 0, 2.6); let there = null, steep = 0;
+    for (let t = 0; t < 3; t += 1 / 30) { w.ctx.T += 1000 / 30; if (w.ctx.R.step(1 / 30)) w.ctx.R.lens(w.view, { x: 0, y: 1.6, z: 2.6 }, 1 / 30); const p = w.view.p, h = Math.hypot(p.x, p.z - 2.6); steep = Math.max(steep, Math.atan2(p.y - 1.6, h)); if (!wrecked) assert.ok(Math.hypot(p.x, p.y - 16, p.z) > 9, 'in the envelope'); if (there === null && Math.hypot(h, p.y - 1.6) < 8) there = t; }
+    assert.ok(there !== null && there < 1.5, `${wrecked} ${turn}: there after ${there}`); assert.ok(steep < 1, 'steepest ' + steep); assert.ok(!hidden(w, HEAD));
+  }
+});
+test('hovering over where it comes down he is not in his seat to get out of: no place is looked for till it stands (BUG-787)', () => {
+  const w = world([], { x: 40, y: 50, z: 40 }), k = w.ctx.keloGroup.position; w.ctx.look(false); w.ctx.boardingSpot = () => ({ x: 2, z: 2.6 }); w.ctx.parkingSlotsFor = () => []; w.ctx.vehicleTypeFor = () => ({}); w.ctx.state.riding = 'v1'; w.ctx.state.ridingMode = 'air'; w.truck.position.y = 17; k.set(2, 18, 0);
+  for (let i = 0; i < 30; i++) { w.ctx.T += 33; w.ctx.R.step(1 / 30); } assert.ok(w.ctx.R.C.id !== 'v1', 'asked in the air');
+  w.truck.position.y = 0; k.set(2, 1, 0); for (let i = 0; i < 30; i++) { w.ctx.T += 33; w.ctx.R.step(1 / 30); } assert.equal(w.ctx.R.C.id, 'v1'); assert.ok(w.ctx.R.C.low < 4, 'lowest ' + w.ctx.R.C.low);
+});
 test('while the place is still looked for the lens stays where it is, and no other view has it', () => {
   const w = world([], { x: 9, y: 4, z: 9 }), p = { ...w.view.p }; w.ctx.look(false); w.ctx.R.C.on = false; w.ctx.vehClimb = { id: 'v1', dir: 'in', from: { x: 2, z: 2.6 }, to: { x: 2, z: 0 } }; w.ctx.state.riding = 'v1'; let waited = 0;
   for (let i = 0; i < 60 && !w.ctx.R.C.spot; i++) { w.ctx.T += 33; assert.ok(w.ctx.R.step(1 / 30), 'handed over at ' + i); if (w.ctx.R.C.wait) { waited++; w.ctx.R.lens(w.view, { x: 2, y: 1.6, z: 2.6 }, 1 / 30); assert.deepEqual({ ...w.view.p }, p); } }

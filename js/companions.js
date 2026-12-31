@@ -1173,6 +1173,7 @@ function companionReleaseWait(c, holdSecs = 2) {
 function companionSleep(ms) { return new Promise(r => setTimeout(r, ms)); }
 
 const COMPANION_MEET_U = 40;
+function companionTooFarToMeet() { const c = companionBot, f = state.unlockedFeatures.friend || {}; return Boolean(c) && !f.met && Math.hypot(c.pos.x - state.botPos.x, c.pos.z - state.botPos.z) > COMPANION_MEET_U; }
 // A real chat: he goes over to his friend (or, the first time, it rolls up to him), they talk for a bit
 async function chatWithCompanion(originLabel = 'Talking With a Friend') {
       if (state.isBusy || state.isBuilding || state.isPracticing || state.isSleeping) return false;
@@ -1180,7 +1181,7 @@ async function chatWithCompanion(originLabel = 'Talking With a Friend') {
       if (!companionBot) return false;
       const c = companionBot, f = state.unlockedFeatures.friend || {}, first = !f.met;
       // (the first time it rolls up to him, in 40 s at most: from across the valley it never came, and he stood a minute "meeting" nobody. They meet when it is about)
-      if (first && Math.hypot(c.pos.x - state.botPos.x, c.pos.z - state.botPos.z) > COMPANION_MEET_U) return false;
+      if (companionTooFarToMeet()) return false;
       state.isPracticing = true;
       try {
         const n = companionName();
@@ -2359,6 +2360,7 @@ function initCompanionsUI() {
       });
       if (chatBtn) chatBtn.addEventListener('click', () => {
         if (state.isBusy || state.isBuilding || state.isPracticing || state.isSleeping) { companionBusyToast(); return; }
+        if (companionTooFarToMeet()) { callCompanions(); return; }
         chatWithCompanion('Talking With a Friend');
       });
     }

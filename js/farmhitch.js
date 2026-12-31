@@ -50,6 +50,13 @@ function farmToolRise(g, key, up, on = null) {
       if (N.pin_L) N.pin_L.position.z = -FARM_PINS.z - 0.11 * (1 - J.L); if (N.pin_R) N.pin_R.position.z = FARM_PINS.z + 0.11 * (1 - J.R); if (N.pin_top) N.pin_top.position.z = -0.11 * (1 - J.top);
       if (N.stand) N.stand.rotation.set(0, 0, 1.75 * J.stand);
     }
+// The links on the tractor's mesh, or null while its model is not in (they hang on the model inside it)
+function farmLinkParts(vm) {
+      const K = vm.userData.linkParts; if (K && K.n === vm.children.length && K.C) return K.C;
+      const now = Date.now(); if (K && now < K.next) return null;
+      let C = null; vm.traverse(o => { if (!C && o.userData.controls && o.userData.controls.link_low) C = o.userData.controls; });
+      vm.userData.linkParts = { n: vm.children.length, C, next: now + 1000 }; return C;
+    }
 // One of the tractor's links turned (and by a hair drawn out) so that its end, `long` behind its pivot, lies at the world point p
 function farmLinkTo(o, p, long, stretch = 0.12) {
       o.parent.worldToLocal(_fkQ.copy(p)); const k = o.userData.linkK || (o.userData.linkK = o.scale.x), dx = o.position.x - _fkQ.x, dy = o.position.y - _fkQ.y, d = Math.hypot(dx, dy) / (k * long);
@@ -94,7 +101,7 @@ let farmHitchAt = 0;
 function farmHitchFrame(key, vid, m, vm, p, work) {
       const v = state.vehicles.find(o => o.id === vid), L = v && FARM_LINKS[v.kind], R = FARM_RAISE[key], t = Date.now(), dt = Math.min(200, Math.max(0, t - farmHitchAt)); farmHitchAt = t; if (!L) return;
       if (R) { const U = m.userData, want = work && farmToolIn(key, p, vm.rotation.y + Math.PI / 2) ? R.work : R.up, d = want - (U.rise || 0), up = (U.rise || 0) + Math.sign(d) * Math.min(Math.abs(d), R.mms * dt); farmToolRise(m, key, up, 1); m.position.y += up * FARM_U; }
-      const C = vm.userData.controls; if (!C || !C.link_low) return;
+      const C = farmLinkParts(vm); if (!C) return;
       m.updateMatrixWorld(true); const at = (x, y, z) => m.localToWorld(new THREE.Vector3(x * FARM_U, y * FARM_U, z * FARM_U)), framed = R && m.userData.nodes;
       farmLinksAt(C, L, framed ? at(0, FARM_PINS.y, 0) : null, framed ? at(0, FARM_PINS.y + FARM_PINS.mast, 0) : null);
       if (framed && L.hose) { const hook = vm.userData.hitch, q = o => hook.parent.localToWorld(hook.position.clone().add(new THREE.Vector3(L.hose[0], L.hose[1] - 0.6, L.hose[2] + o).multiplyScalar(hook.parent === vm ? FARM_U : FARM_U / (hook.parent.getWorldScale(_fkQ).x || 1)))); farmHoses(m, [q(-0.05), q(0.05)], key); }
@@ -103,7 +110,7 @@ function farmHitchFrame(key, vid, m, vm, p, work) {
 const farmLinked = {};
 // The tractors with nothing on: their links up out of the way (once)
 function farmLinksRest(on) {
-      for (const v of state.vehicles) { const L = FARM_LINKS[v.kind], vm = L && v.id !== on && vehicleMeshes[v.id], C = vm && vm.userData.controls; if (!C || !C.link_low || farmLinked[v.id] === C.link_low) continue; farmLinked[v.id] = C.link_low; farmLinksAt(C, L, null, null); }
+      for (const v of state.vehicles) { const L = FARM_LINKS[v.kind], vm = L && v.id !== on && vehicleMeshes[v.id], C = vm && farmLinkParts(vm); if (!C || farmLinked[v.id] === C.link_low) continue; farmLinked[v.id] = C.link_low; farmLinksAt(C, L, null, null); }
     }
 // The tool as it stands parked: down, its pins half out, its hoses on their holder
 function farmToolStands(m, key) {

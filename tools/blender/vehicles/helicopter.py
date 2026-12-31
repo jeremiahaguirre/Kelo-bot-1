@@ -166,9 +166,11 @@ def loopy(x0, x1, y0, y1, r, z, n=1):
     return out
 def frame_seam(x0, x1, y0, y1): Q = [Vector(p) for p in ((x1, y1, .0185), (x0, y1, .0185), (x0, y0, .0185), (x1, y0, .0185))]; look_sweep(Q + Q[:1], .0028, 'bit_seam', 3)
 from contextlib import nullcontext
+# (his reel is low, at his shoulders: from the height of a man's the strap went through the back of his head)
+BELT_REEL, BELT_HANG, BELT_LOW = (-.472, 1.36, .440), (.06, 1.02, .490), (-.03, .775, .492)
 def cabin_seat(m):
     """An R22's seat (est. from pictures): a deep cushion rolled over its front edge, its sides raised, three pleats across the back, a head cushion; its three
-    straps: the lap belt with its buckle on the cushion's sides, the shoulder strap from its reel on the wall behind."""
+    straps: the empty seat's lie shut across it, his is one strap that hangs beside the seat until he puts it on."""
     with at(.15, CUSH, SZP), tag(m if m == 'seat' else 'seat2'):
         pad_([(-.25, -.105), (.20, -.115), (.252, -.09), (.262, -.045), (.235, -.010), (.12, 0), (-.23, 0)], -.150, .150, m)
         for z in (-.172, .172): pad_([(-.25, -.105), (.20, -.115), (.258, -.09), (.268, -.035), (.235, .008), (.12, .022), (-.23, .020)], z - .036, z + .036, m, .022)
@@ -176,21 +178,35 @@ def cabin_seat(m):
             y0 = .035 + i*.143; k = lambda y: -.230 - .121*y
             pad_([(k(y0), y0), (k(y0 + .07) + .012, y0 + .07), (k(y0 + .138), y0 + .138), (k(y0 + .138) - .075, y0 + .138), (k(y0) - .075, y0)], -.148, .148, m, .022)
         for z in (-.170, .170): pad_([(-.232, .03), (-.226, .16), (-.244, .32), (-.275, .462), (-.355, .462), (-.310, .03)], z - .034, z + .034, m, .022)
-        pad_([(-.312, .470), (-.304, .50), (-.308, .56), (-.328, .588), (-.366, .582), (-.370, .470)], -.120, .120, m, .035)
+        pad_([(-.312, .470), (-.304, .50), (-.308, .56), (-.328, .588), (-.366, .582), (-.370, .470)], -.098, .098, m, .035)       # (narrow enough for his belt to go by)
     # (all of his seat but its cushions is a part of its own: it goes ahead on the rail with them, js/kelo-cab.js keloCabSlideSeat)
     with on(empty('ctl_seat')) if m == 'seat' else nullcontext(), at(.15, CUSH, SZP):
-        prism([(-.29, -.06), (-.345, .46), (-.368, .56), (-.386, .56), (-.365, .44), (-.315, -.06)], -.195, .195, 'console_grey', b=.008)       # (its shell)
+        prism([(-.29, -.06), (-.345, .46), (-.361, .455), (-.315, -.06)], -.195, .195, 'console_grey', b=.006)       # (its shell; narrow behind the head cushion, the belts go by it)
+        prism([(-.335, .40), (-.368, .56), (-.386, .56), (-.357, .40)], -.090, .090, 'console_grey', b=.006)
         for z in (-.09, .09): cyl((-.318, .42, z), (-.325, .52, z), .008, 'bit_steel', seg=4)
         # the lap belt: from the frame up both sides of the cushion; his is worn low over his lap by him, the empty seat's lies shut across the cushion
-        for z in (-.206, .206): prism([(-.235, -.10), (-.19, -.10), (-.12, .045), (-.165, .045)], z - .005, z + .005, 'seat_web', b=0)
+        for z in (-.206, .206) if m != 'seat' else (): prism([(-.235, -.10), (-.19, -.10), (-.12, .045), (-.165, .045)], z - .005, z + .005, 'seat_web', b=0)
         if m != 'seat':
             plate([(-.165, .027, -.208), (-.120, .027, -.208), (-.120, .024, .208), (-.165, .024, .208)], .003, 'seat_web'); box(-.175, -.110, .022, .042, .03, .10, 'bit_steel', .004); box(-.160, -.125, .042, .046, .045, .085, 'knob_red', 0)
-        else: box(-.162, -.122, .045, .115, .203, .219, 'bit_black', .004); box(-.156, -.128, .115, .125, .205, .217, 'knob_red', 0)
-    # the shoulder strap from its reel on the wall: over the empty seat's back down to the lap belt; his hangs at the reel with its tongue (the seat goes ahead without it)
-    z = SZP + .135; box(-.535, -.475, 1.50, 1.60, z-.035, z+.035, 'console_grey', .010); box(-.480, -.470, 1.535, 1.565, z-.026, z+.026, 'bit_black', 0)
-    Q = [(-.475, 1.552), (-.30, 1.470), (-.200, 1.468), (-.140, 1.415), (-.110, 1.330), (-.066, 1.10), (-.052, .96), (-.045, .905)] if m != 'seat' else [(-.475, 1.552), (-.458, 1.53), (-.452, 1.44), (-.456, 1.30)]
-    for a, b in zip(Q, Q[1:]): plate([(a[0], a[1], z-.023), (a[0], a[1], z+.023), (b[0], b[1], z+.023), (b[0], b[1], z-.023)], .003, 'seat_web')
-    if m == 'seat': box(-.462, -.448, 1.255, 1.312, z-.028, z+.028, 'bit_steel', .004)
+        else:       # his buckle, on its stalk at the inner side of the cushion (the tongue goes in from above)
+            prism([(-.200, -.10), (-.168, -.10), (-.118, .040), (-.150, .040)], -.226, -.206, 'bit_black', b=.002); box(-.160, -.110, .035, .105, -.236, -.216, 'bit_black', .004); box(-.152, -.118, .080, .1055, -.238, -.234, 'knob_red', 0)
+    # the shoulder strap from its reel on the wall: over the empty seat's back down to the lap belt
+    y, z = (1.552, SZP + .135) if m != 'seat' else BELT_REEL[1:]; box(-.535, -.475, y-.052, y+.048, z-.035, z+.035, 'console_grey', .010); box(-.480, -.470, y-.017, y+.013, z-.026, z+.026, 'bit_black', 0)
+    if m != 'seat':
+        Q = [(-.475, 1.552), (-.30, 1.470), (-.200, 1.468), (-.140, 1.415), (-.110, 1.330), (-.066, 1.10), (-.052, .96), (-.045, .905)]
+        for a, b in zip(Q, Q[1:]): plate([(a[0], a[1], z-.023), (a[0], a[1], z+.023), (b[0], b[1], z+.023), (b[0], b[1], z-.023)], .003, 'seat_web')
+        return
+    # his: one strap from the reel through its tongue to a bolt low on the seat's outer side. Not worn it hangs beside the seat (ctl_belt); worn it is drawn over
+    # his body by js/seatbelt.js, from the same three places (mark_belt_*), and only the tongue (ctl_tongue) is this one still
+    cyl((BELT_LOW[0], BELT_LOW[1], SZP + .190), (BELT_LOW[0], BELT_LOW[1], BELT_LOW[2] + .006), .014, 'bit_steel', seg=8)
+    with on(empty('ctl_belt')):
+        Q = [BELT_REEL, (-.27, 1.21, .487), BELT_HANG, BELT_LOW]
+        W = [Vector((0, 0, .023)), Vector((.010, .014, .006)).normalized()*.023, Vector((.014, .012, .002)).normalized()*.023, Vector((.023, 0, 0))]
+        Q = [Vector(q) for q in Q]
+        for a, b, u, v in zip(Q, Q[1:], W, W[1:]): plate([a - u, a + u, b + v, b - v], .003, 'seat_web')
+    with on(empty('ctl_tongue', BELT_HANG)):       # (its plate points down along -y, into the buckle; the strap goes through the slot in its head, along x)
+        box(-.030, .030, -.004, .018, -.0035, .0035, 'bit_black', .003); box(-.011, .011, -.040, -.004, -.0015, .0015, 'bit_steel', 0)
+    empty('mark_belt_reel', BELT_REEL); empty('mark_belt_low', BELT_LOW); empty('mark_belt_buckle', (.15 - .135, CUSH + .105, SZP - .226))
 
 # --- The cockpit: floor, seats on their boxes, console with the instruments, pedals, the two flying controls
 FLOOR, CUSH, SZP = .69, .85, .28

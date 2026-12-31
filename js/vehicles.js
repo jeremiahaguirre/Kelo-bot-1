@@ -1251,7 +1251,7 @@ function vehicleRideFrame(now) {
         // Rotors and propellers: spool up in the air, wind down on the ground
         const u = m.userData;
         if (u.rotor || u.tailRotor || u.prop) {
-          const want = riding && (mode === 'air' || u.prop) ? (u.fixedWing && typeof planeThrottle === 'function' ? planeThrottle(u) : 1) : 0;
+          const want = riding && (mode === 'air' || u.prop) && (mode !== 'air' || typeof seatbeltReady !== 'function' || seatbeltReady(state.riding)) ? (u.fixedWing && typeof planeThrottle === 'function' ? planeThrottle(u) : 1) : 0;
           rs.rotor = dampTo(rs.rotor, want, want > rs.rotor ? 0.9 : 0.35, dt);
           if (rs.rotor < 0.002) rs.rotor = 0;
           if (u.rotor) u.rotor.rotation.y += rs.rotor * 14 * dt;
@@ -2171,6 +2171,7 @@ async function driveVehicleRun(v, target, label, opts = {}) {
         // Lift off first: climb most of the way up before heading anywhere. Not while he is still climbing into
         // the basket (js/kelo-cab.js keloCabBoarding)
         await vehWaitBoarded();
+        if (typeof seatbeltOn === 'function') await seatbeltOn(v.id);   // (buckled in before the rotor starts, js/seatbelt.js)
         mesh.userData.landing = false;
         mesh.rotation.z = 0;
         state.targetPos = (typeof takeoffRunFor === 'function' && takeoffRunFor(v)) || { ...state.botPos };
@@ -2461,6 +2462,7 @@ async function driveVehicleRun(v, target, label, opts = {}) {
       }
       // (stayIn: got there, and the caller drives it on from the seat and gets him off itself, js/forklift.js)
       if (reached && opts && opts.stayIn) return true;
+      if (air && typeof seatbeltOff === 'function') await seatbeltOff(v.id);
       state.riding = null;
       state.ridingSpeed = 1;
       state.ridingMode = null;

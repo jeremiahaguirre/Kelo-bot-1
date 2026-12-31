@@ -3,7 +3,8 @@ const path = require('path'), ROOT = path.resolve(__dirname, '../../..'), { chro
 // (js in the page: the lens [x,y,z, to x,y,z], y over the ground there; or a floor of a building, seen by a visitor)
 const PLACES = {
   town: 'eye(16,9,22, -4,2,-8)', street: 'eye(-30,4,-6, 10,2,-12)', above: 'eye(0,32,62, 0,0,-6)', yard: 'eye(76,9,18, 53,3,-8)', shop: "floor('f1')", shop2: "floor('f2')", shop3: "floor('f3')", hangar: "floor('hangar')",
-  north: "floor('n1')", north2: "floor('n2')", north3: "floor('n3')", north4: "floor('n4')", hall: "floor('hall')", northyard: 'eye(98,16,-92, 50,2,-130)', farm: 'eye(SITE.farmSites[0].minX+40,10,SITE.farmSites[0].maxZ-30, SITE.farmSites[0].minX+150,2,SITE.farmSites[0].maxZ-170)',
+  north: "floor('n1')", north2: "floor('n2')", north3: "floor('n3')", north4: "floor('n4')", hall: "floor('hall')", northyard: 'eye(98,16,-92, 50,2,-130)', farmyard: "(() => { const B = scene.getObjectByName('farmBuilding:barn') || (() => { let q; scene.traverse(o => { if (!q && /^farmBuilding:/.test(o.name)) q = o; }); return q; })(), v = B.getWorldPosition(new THREE.Vector3()); eye(v.x + 34, 10, v.z + 38, v.x - 6, 3, v.z - 8); })()",
+  plaza: 'eye(5,3,7, -2,0,-3)', road: 'eye(-14,2.2,-4, 4,0.2,-10)', shore: 'eye(-6,2.5,14, 12,0,24)', farm: 'eye(SITE.farmSites[0].minX+40,10,SITE.farmSites[0].maxZ-30, SITE.farmSites[0].minX+150,2,SITE.farmSites[0].maxZ-170)',
   quarry: 'eye(-150,14,-172, -240,4,-260)', beach: 'eye(-22,5,20, 30,1,4)', woods: 'eye(-222,4,-20, -300,5,-90)', airfield: 'eye(10,6,-168, 0,3,-400)', plants: 'eye(128,10,-14, 200,6,-60)', high: 'eye(-60,140,120, 40,0,-60)' };
 const wait = ms => new Promise(r => setTimeout(r, ms));
 async function open(site, LEVEL) {
@@ -25,7 +26,11 @@ async function open(site, LEVEL) {
     window.floor = k => { window.__eye = null; shopVisitStart(k); };
     window.__shoot = () => { camera.updateMatrixWorld(true); const g = renderer.getContext(), b = new Uint8Array(4), t = performance.now(); __rw(); renderer.setRenderTarget(null); g.readPixels(0, 0, 1, 1, g.RGBA, g.UNSIGNED_BYTE, b); return performance.now() - t; };
   }, [+(process.env.HOUR || 11), +(process.env.DOY || 180), process.env.RAIN ? true : false]);
-  await wait(9000); return { site, srv, browser, page, errors };
+  await wait(9000);
+  // GROWN=1: the farm all built and sown, the quarry at work (scripts/all-jobs-list.cjs). SETUP: a line of the page's own language, run once
+  if (process.env.GROWN) { const L = require(ROOT + '/scripts/all-jobs-list.cjs'); await page.evaluate('window.__prepare = ' + L.prepare.toString() + '; 0'); await page.evaluate(async () => { const wait = ms => new Promise(r => setTimeout(r, ms)), go = (x, z) => { state.botPos = { x, z }; state.targetPos = { x, z }; }; window.__settling = true; for (const k of ['farm', 'quarry']) await __prepare(k, wait, go, {}); await wait(3000); }); }
+  if (process.env.SETUP) await page.evaluate(process.env.SETUP);
+  return { site, srv, browser, page, errors };
 }
 async function to(p, js) {
   await p.page.evaluate(s => { __stand(false); window.__settling = true; (0, eval)(s); }, js);

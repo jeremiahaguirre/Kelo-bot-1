@@ -46,3 +46,9 @@ it('the ground after the roads, near to far, whatever its size; what leaves no d
     var zs = new Map([[near, 0.2], [mid, 0.5], [far, 0.9]]); 0`);
   assert.deepEqual(run('[bare, far, near, road, wall, mid, chair].map(o => Object.assign(item(o), { z: zs.get(o) || 0 })).sort(r0.sort).map(q => q.object.name)'), ['chair', 'wall', 'roadSurfaces', 'near', 'mid', 'far', 'bare']);
 });
+it('of two wide things lying level, the one three.js drew last is seen, as before', async () => {
+  const { run } = await world();
+  run(`var first = box('first', 100), last = box('last', 60); 0`);   // (materials in the order they were made)
+  assert.deepEqual(run('homeDraw.on = false; order([last, first])'), ['first', 'last']);
+  assert.deepEqual(run('homeDraw.on = true; order([first, last])'), ['last', 'first']);
+});

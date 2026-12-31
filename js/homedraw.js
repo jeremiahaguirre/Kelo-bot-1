@@ -1,7 +1,7 @@
 // Kelo-bot-1 — js/homedraw.js
 // Loaded after shaderkeys.js. The order in which home is drawn (BUG-795). What is drawn first hides what comes after it, and what is hidden is not worked
 // out. By itself three.js draws one material after the other: ground, floors and long walls were painted whole, and then the houses and machines over them.
-// Here the big things, which mostly lie behind, come after the small ones, the biggest last, then the roads, the ground they hide, near to far, and the
+// Here the big things, which mostly lie behind, come after the small ones, then the roads, the ground they hide, near to far, and the
 // sky (1e6, js/realism.js).
 // It is asked anew for every picture, on the list three.js has made of the solid things in view, by how wide a thing is just then: nothing on the things
 // themselves is changed. So what is loaded later, joined (js/chunks.js, js/picturebatch.js, js/twins.js), grows or fades needs nothing done to it: what
@@ -26,7 +26,7 @@ function homeDrawPlace(q) {
       if (m.userData.keloTerrain) return c.place = HOME_DRAW.GROUND;   // (all the ground is of one material: js/scene.js, js/farmland.js)
       if (!m.depthWrite) return c.place = HOME_DRAW.BARE;   // (it leaves no depth: what came after it would cover it)
       const r = s.radius * o.matrixWorld.getMaxScaleOnAxis();
-      return c.place = r > HOME_DRAW.WIDE ? Math.min(HOME_DRAW.FROM + r, HOME_DRAW.ROAD - 1) : 0;
+      return c.place = r > HOME_DRAW.WIDE ? HOME_DRAW.FROM : 0;
     }
 // (what comes after the places is three.js's own painterSortStable)
 function homeDrawSort(a, b) {
@@ -34,6 +34,8 @@ function homeDrawSort(a, b) {
       const on = homeDraw.on, p = on ? homeDrawPlace(a) : a.renderOrder, q = on ? homeDrawPlace(b) : b.renderOrder;
       if (p !== q) return p - q;
       if (on && p === HOME_DRAW.GROUND && a.z !== b.z) return a.z - b.z;
+      // (level with each other, the one three.js drew last was seen; now the first is (homeDrawOn): so the wide ones go the other way round)
+      if (on && p === HOME_DRAW.FROM) { if (a.material.id !== b.material.id) return b.material.id - a.material.id; if (a.materialVariant !== b.materialVariant) return b.materialVariant - a.materialVariant; return a.z !== b.z ? a.z - b.z : a.id - b.id; }
       if (a.material.id !== b.material.id) return a.material.id - b.material.id;
       if (a.materialVariant !== b.materialVariant) return a.materialVariant - b.materialVariant;
       return a.z !== b.z ? a.z - b.z : a.id - b.id;

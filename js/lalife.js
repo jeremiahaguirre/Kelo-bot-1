@@ -408,7 +408,7 @@ function laPickActivity(W) {
       else {
         // (while there are places he has not found yet he goes looking for those instead)
         const finds = typeof keloHasDiscovered === 'function' && Object.keys(W.places || {}).some(id => !keloHasDiscovered('la', id) && !laShutNow(id));
-        const old = list.filter(x => !free(x) && !finds && laElsewhere(x.a)).sort((p, q) => laBeenAt(p.a.place) - laBeenAt(q.a.place)).slice(0, LA_ELSE_OF).map(x => ({ a: x.a, w: x.w / laFresh(x.a) })), work = list.filter(free);
+        const old = list.filter(x => !free(x) && !finds && laElsewhere(x.a)).sort((p, q) => laBeenAt(p.a.place) - laBeenAt(q.a.place)).slice(0, LA_ELSE_OF).map(x => ({ a: x.a, w: x.w / laFresh(x.a) })), work = rested;   // (a casting at rest is no work: back for one ten minutes after a paid part, when the rest was a stroll and he had just had one)
         if (old.length || work.length) list.splice(0, list.length, ...work, ...old);
       }
       // (never the same thing twice running while there is anything else, nor another thing at the same place)

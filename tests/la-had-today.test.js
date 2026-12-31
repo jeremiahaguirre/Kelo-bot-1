@@ -72,3 +72,8 @@ test('while there are places he has not found he looks for those before he goes 
     st.last = { a: Date.now() - 50 * 60000, 'coast:iceCream': Date.now() - 80 * 60000 }; const one = count(100); found.push('new'); st.last.new = Date.now(); return JSON.stringify([one, count(100)]); })()`));
   assert.deepEqual(r[0], { stroll: 100 }); assert.deepEqual(Object.keys(r[1]).sort(), ['a', 'stroll']);
 });
+test('looking for new places after a stroll he strolls on, and is not back at casting minutes after a part', () => {
+  const r = JSON.parse(runInCtx(placeCtx(), `(() => { keloHasDiscovered = (k, id) => id !== 'new'; fill(['studio:act', 'casting'], ['a', 'a'], ['new', 'new']); LA_ACTIVITIES.push({ key: 'stroll', weight: () => 1, run() {} }); st.last = { 'studio:act': Date.now() - 10 * 60000, a: Date.now() - 50 * 60000 };
+    const c = {}; for (let i = 0; i < 100; i++) { laLifeNow.did.splice(0, 9, 'stroll'); const k = laPickActivity(W).key; c[k] = (c[k] || 0) + 1; } return JSON.stringify(c); })()`));
+  assert.deepEqual(r, { stroll: 100 });
+});

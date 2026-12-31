@@ -33,7 +33,7 @@ for (const e of E) {
   else if (e.k === 'END') { const s = open.get(e.id); if (s) s.end = e.r + (e.s === undefined ? '' : ` ${e.s}s`); const a = acts[e.key] = acts[e.key] || { ok: 0, no: 0, s: 0, uNo: 0, why: {} }; if (/^(ok|found|dug|running|curing)$|^\{/.test(e.r)) a.ok++; else { a.no++; a.uNo += e.u || 0; a.why[e.r] = (a.why[e.r] || 0) + 1; } a.s += e.s || 0; }
   else if (e.k === 'WANT') { const w = /^(Welding|Off to weld|Planning to weld)/.test(e.w) ? 'Welding ...' : e.w; wants[w] = (wants[w] || 0) + 1; if (!cur || cur.t !== e.t) start(e, 'own idea'); cur.why += ': ' + e.w; }
   else if (e.k === 'HOUR') hours.push(e); else if (e.k === 'ASK') asks.push(e); else if (e.k === 'ANSWER') answers.push(e); else if (e.k === 'SLEEP') sleeps.push(e);
-  if (e.k === 'CARD' && (/Los Angeles/.test(e.place) || laAt)) laCard(e);
+  if (e.k === 'CARD') { if (/Los Angeles/.test(e.place)) laCard(e); else laAt = laWas = laDoes = null; }   // (at home a card may name what he bought at Star Lane)
   if (e.k === 'CARD') { const v = /NetNode/.test(e.place) && !/^on the way/.test(e.place); if (v && !atNet) net++; atNet = v; const p = PAST.find(p => p[1].test(e.c)); if (e.c.startsWith('Plugging the e-scooter')) plugs.push(e.h); if (p && now !== p[0] && !(/balloon|rowing|scooter/.test(p[0]) && pickOf[p[0]] === picks) && !(/^Taking it easy/.test(e.c) && e.t - left[p[0]] < 180)) { if (seen[p[0]] !== undefined && e.t - seen[p[0]] < 5400) soon.push(`${p[0]} ${e.h} (${Math.round((e.t - seen[p[0]]) / 60)} min)`); } if (p) { seen[p[0]] = e.t; pickOf[p[0]] = picks; } if (now && now !== (p && p[0])) left[now] = e.t; now = p && p[0]; }
 }
 if (cur) cur.to = E[E.length - 1].h;

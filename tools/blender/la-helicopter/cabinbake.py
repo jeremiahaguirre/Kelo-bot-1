@@ -203,5 +203,5 @@ def run(cab):
         e.select_set(True)
         for q in e.children: q.select_set(q.type == 'MESH')
     f = OUT+'/cabin.glb'; bpy.ops.export_scene.gltf(filepath=f, export_format='GLB', use_selection=True, export_apply=False, export_yup=True, export_extras=True, export_cameras=False, export_lights=False, export_materials='EXPORT')
-    for n, a in (('../penthouse/slim.mjs', []), ('lod.mjs', ['.0007', '.005'])): subprocess.run(['node', os.path.join(HERE, n), *a, f], check=True)
+    for n, a in (('../penthouse/slim.mjs', []), ('lod.mjs', ['.0016', '.005'])): subprocess.run(['node', os.path.join(HERE, n), *a, f], check=True)
     say('done')

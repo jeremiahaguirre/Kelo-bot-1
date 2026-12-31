@@ -30,7 +30,7 @@ skin.cut(COCK, m='smoked', up=-.012, g='glass', wall='gold')
 LAMP = [(1.535, 1.408), (2.44, 1.882), (2.285, 1.648), (2.02, 1.508)]; INNER = [(1.62, 1.432), (2.375, 1.822), (2.255, 1.665), (2.01, 1.532)]
 skin.cut(LAMP, m='dark', up=-.012, g='lampbed', wall='dark'); skin.cut(INNER, m='rim', up=-.055, g='lampfloor', wall='dark')
 if not FAR:
-    skin.band([(1.60, 1.434), (2.40, 1.850)], .011, m='headlamp', up=-.006, g='drl', wall='dark', where=lambda P, t: t.get('g') in ('lampbed', 'lampfloor'))
+    skin.band([(1.60, 1.434), (2.40, 1.850)], .011, m='drl', up=-.006, g='drl', wall='dark', where=lambda P, t: t.get('g') in ('lampbed', 'lampfloor'))
     for i in range(6):
         X = 1.665+i*.106; w = .052+.005*i; q = lambda d0, d1: [(X+d0, 1.40), (X+d1, 1.40), (X+d1+.17, 1.84), (X+d0+.17, 1.84)]
         skin.cut(q(0, w), m='headlamp', up=-.018, g='lens%d' % i, wall='headlamp', where=lambda P, t: t.get('g') == 'lampfloor')
@@ -130,7 +130,7 @@ rim_y = curve((3.05, 2.95), (3.6, 3.12), (4.05, 3.36), (4.38, 3.62), (4.62, 3.73
 neck = curve((3.05, .005), (4.2, .03), (5.0, .07), (6.5, .09), (7.3, .12), (7.8, .02), (10.3, .005))
 cw = [(lambda X: crown(X)-.12, curve((3.05, .05), (3.35, .42), (3.9, .72), (4.6, .84), (7, .84), (8.6, .62), (9.6, .36), (10.3, .12)), -.115),      # (one hollow sweep from the roof up to the neck, as drawn)
       (lambda X: rim_y(X)-neck(X), lambda X: max(.01, rim_z(X)-.045), -.012, .03), (rim_y, rim_z, .0, .03), (lambda X: rim_y(X)+.045, zero, 0)]
-C1 = Skin(cw, [3.05, 3.2, 3.4, 3.6, 3.8, 3.95, 4.1, 4.25, 4.4, 4.6, 4.9, 5.3, 5.8, 6.3, 6.8, 7.1, 7.3, 7.42, 7.6, 7.8, 8.3, 9, 9.6, 10.3], 2 if FAR else 5)
+C1 = Skin(cw, [3.05, 3.2, 3.4, 3.6, 3.8, 3.95, 4.1, 4.25, 4.4, 4.6, 4.9, 5.3, 5.8, 6.3, 6.8, 7.1, 7.3, 7.42, 7.6, 7.8, 8.3, 9, 9.6, 10.3], 2 if FAR else 4)
 AFT = [(3.28, 2.90), (3.45, 3.06), (4.70, 3.55), (5.35, 3.76), (7.3, 3.83), (7.5, 3.6), (7.5, 2.9)]
 C1.cut(AFT, m='sapphire', up=.016, g='aft', wall='sapphire', where=lambda P, t: t['k'] == 0)
 C1.cut([(3.84, 3.20), (3.98, 3.30), (4.32, 3.60), (4.17, 3.40)], m='dark', up=-.07, g='in', wall='carbon')
@@ -152,12 +152,12 @@ def hull_(secs, m, side, inside=False, deg=72):
 CORN = 2 if FAR else 4
 for s in (1, -1):
     # the shoulder that runs into the engine: slim beside the door, then the nacelle with its open mouth
-    tone = lambda i: 'sapphire' if i in (0, 1, 2) else 'lacquer'
+    tone = lambda i: 'sapphire' if i in (0, 1, 2, 3) else 'lacquer'
     sec = lambda X, o, r=.07, l=0: [Vector((MAST-X-(3.60-y)*.30*l, y, z)) for y, z in soften(o, r, CORN)]      # (the mouth leans: its upper lip in front)
     hull_([sec(4.90, [(3.10, .60), (3.12, .66), (3.09, .70), (2.97, .70), (2.94, .60)], .02), sec(5.30, [(3.30, .51), (3.31, .62), (3.17, .695), (2.94, .695), (2.92, .50)], .05), sec(5.70, [(3.46, .42), (3.47, .56), (3.24, .69), (2.93, .69), (2.90, .40)], .10), sec(6.40, [(3.58, .42), (3.58, .62), (3.32, .74), (2.90, .74), (2.88, .40)], .10)], tone, s)
     OUTR = [(3.555, .46), (3.60, .66), (3.38, .955), (3.12, 1.00), (2.66, .92), (2.66, .46)]; cy, cz = 3.265, .735; big = lambda k: [(cy+(y-cy)*k, cz+(z-cz)*k) for y, z in OUTR]
     # (the lip: a thick rolled edge, then the throat that narrows to the compressor)
-    hull_([sec(6.52, big(.86), .15, .9), sec(6.40, big(.875), .15, 1), sec(6.350, big(.915), .15, 1), sec(6.345, big(.955), .15, 1), sec(6.375, big(1.0), .15, 1), sec(6.46, big(1.03), .15, .9)], 'steelblue', s, deg=70)
+    hull_([sec(6.52, big(.86), .15, .9), sec(6.40, big(.875), .15, 1), sec(6.344, big(.93), .15, 1), sec(6.375, big(1.0), .15, 1), sec(6.46, big(1.03), .15, .9)], 'steelblue', s, deg=70)
     hull_([sec(6.80, big(.70), .16, .1), sec(6.52, big(.86), .15, .9)], 'dark', s, True)
     N1 = [(3.63, .44), (3.655, .69), (3.38, .955), (3.10, 1.00), (2.66, .91), (2.66, .44)]; N2 = [(3.66, .36), (3.735, .73), (3.36, .93), (3.10, .96), (2.70, .85), (2.70, .40)]; N3 = [(3.36, .34), (3.40, .62), (3.24, .84), (3.08, .88), (2.74, .79), (2.74, .36)]
     mix = lambda A, B, t, y=0: [(a[0]+(b[0]-a[0])*t+y, a[1]+(b[1]-a[1])*t) for a, b in zip(A, B)]
@@ -174,7 +174,7 @@ for s in both():
         lathe([(0, .13), (.018, .118), (.040, .075), (.052, .02), (.054, -.03)], 'gold', 'x', 0, 0, 0, 16, cap=False)
     # the turbine's round vent in the nacelle's flank: an arched hood that stands out, a rolled lip, blades deep in it
     with at(MAST-7.38, 3.505, .835, ry=-5, rx=-42):
-        lathe([(.250, -.16), (.236, -.03), (.230, .070), (.222, .096), (.206, .106), (.190, .098), (.182, .078), (.176, .010)], 'sapphire', 'z', 0, 0, 0, SEG, cap=False); lathe([(.181, .084), (.186, .100), (.176, .088), (.174, .070)], 'gold', 'z', 0, 0, 0, SEG, cap=False); lathe([(.177, .012), (0, .008)], 'dark', 'z', 0, 0, 0, SEG, cap=False)
+        lathe([(.250, -.16), (.236, -.03), (.230, .070), (.222, .096), (.206, .106), (.190, .098), (.182, .078), (.176, .010)], 'sapphire', 'z', 0, 0, 0, 20, cap=False); lathe([(.181, .084), (.186, .100), (.176, .088), (.174, .070)], 'gold', 'z', 0, 0, 0, 20, cap=False); lathe([(.177, .012), (0, .008)], 'dark', 'z', 0, 0, 0, 20, cap=False)
         if not FAR:
             lathe([(.118, .030), (.118, .046), (.108, .046), (.108, .030)], 'bronze', 'z', 0, 0, 0, 20, ring=True)
             for i in range(14):
@@ -183,9 +183,9 @@ for s in both():
     # the exhaust: a thick pipe that turns out and back, a gold collar, the nozzle that the heat has coloured (straw, violet, blue), petals and a cone in its throat
     a, b = Vector((MAST-7.86, 3.18, .57)), Vector((MAST-8.72, 3.165, .74)); d = (b-a).normalized()
     with at(*a, ry=math.degrees(math.atan2(-d.z, d.x)), rz=math.degrees(math.asin(d.y))):
-        L = (b-a).length; lathe([(.17, -.05), (.205, .12), (.217, .34), (.212, L-.27)], 'sapphire', 'x', 0, 0, 0, SEG, cap=False); lathe([(.210, L-.275), (.226, L-.268), (.228, L-.250), (.226, L-.232), (.212, L-.225)], 'gold', 'x', 0, 0, 0, SEG, cap=False)
-        for m, P in (('steel', [(.212, L-.226), (.2105, L-.185)]), ('heat1', [(.2105, L-.185), (.208, L-.130)]), ('heat2', [(.208, L-.130), (.205, L-.080)]), ('heat3', [(.205, L-.080), (.201, L-.020), (.196, L), (.188, L+.004), (.181, L-.008)])): lathe(P, m, 'x', 0, 0, 0, SEG, cap=False)
-        lathe([(.181, L-.010), (.176, L-.11), (.186, L-.11), (.190, L-.010)], 'heat2', 'x', 0, 0, 0, SEG, ring=True); lathe([(.177, L-.10), (.160, L-.42), (.170, L-.42), (.187, L-.10)], 'dark', 'x', 0, 0, 0, SEG, ring=True); lathe([(.162, L-.40), (0, L-.40)], 'dark', 'x', 0, 0, 0, SEG, cap=False); lathe([(.098, L-.40), (.092, L-.24), (.055, L-.10), (.012, L-.035), (0, L-.03)], 'heat1', 'x', 0, 0, 0, 16, cap=False)
+        L = (b-a).length; lathe([(.17, -.05), (.205, .12), (.217, .34), (.212, L-.27)], 'sapphire', 'x', 0, 0, 0, 20, cap=False); lathe([(.210, L-.275), (.226, L-.268), (.228, L-.250), (.226, L-.232), (.212, L-.225)], 'gold', 'x', 0, 0, 0, 20, cap=False)
+        for m, P in (('steel', [(.212, L-.226), (.2105, L-.185)]), ('heat1', [(.2105, L-.185), (.208, L-.130)]), ('heat2', [(.208, L-.130), (.205, L-.080)]), ('heat3', [(.205, L-.080), (.201, L-.020), (.196, L), (.188, L+.004), (.181, L-.008)])): lathe(P, m, 'x', 0, 0, 0, 20, cap=False)
+        lathe([(.181, L-.010), (.176, L-.11), (.186, L-.11), (.190, L-.010)], 'heat2', 'x', 0, 0, 0, 20, ring=True); lathe([(.177, L-.10), (.160, L-.42), (.170, L-.42), (.187, L-.10)], 'dark', 'x', 0, 0, 0, SEG//2, ring=True); lathe([(.162, L-.40), (0, L-.40)], 'dark', 'x', 0, 0, 0, 20, cap=False); lathe([(.098, L-.40), (.092, L-.24), (.055, L-.10), (.012, L-.035), (0, L-.03)], 'heat1', 'x', 0, 0, 0, 16, cap=False)
         if not FAR:
             for i in range(12):
                 with at(rx=i*30): loft([[(x, r, w) for r, w in ((.09, -.005), (.172, -.007), (.172, .007), (.09, .005))] for x in (L-.30, L-.21)], 'steel', b=0)
@@ -199,26 +199,27 @@ RY, RR = 4.42, 7.65
 cyl((0, 3.85, 0), (0, 4.24, 0), .10, 'steel'); lathe([(.34, 0), (.34, .05), (.26, .09)], 'bronze', 'y', 0, 3.94, 0, SEG)
 rotor = empty('rotor', (0, RY, 0)); AF = [(.0, .055), (.10, .030), (.30, 0), (.62, -.018), (1, 0), (.62, .016), (.30, .062), (.10, .070)]      # (share of the chord, height in chords .4)
 with on(rotor):
-    cyl((0, -.20, 0), (0, .12, 0), .115, 'bronze'); lathe([(.36, -.06), (.40, -.03), (.40, .03), (.36, .06)], 'bronze', 'y', 0, 0, 0, SEG)
-    lathe([(.0, .40), (.17, .39), (.33, .355), (.46, .295), (.56, .215), (.59, .175), (.56, .155), (.30, .145), (.0, .145)], 'lacquer', 'y', 0, 0, 0, SEG); lathe([(.592, .170), (.603, .180), (.588, .192)], 'gold', 'y', 0, 0, 0, SEG, cap=False)
+    cyl((0, -.20, 0), (0, .12, 0), .115, 'bronze'); lathe([(.36, -.06), (.40, -.03), (.40, .03), (.36, .06)], 'bronze', 'y', 0, 0, 0, 20 if not FAR else SEG)
+    lathe([(.0, .40), (.17, .39), (.33, .355), (.46, .295), (.56, .215), (.59, .175), (.56, .155), (.30, .145), (.0, .145)], 'lacquer', 'y', 0, 0, 0, SEG); lathe([(.592, .170), (.600, .184), (.588, .192)], 'gold', 'y', 0, 0, 0, SEG, cap=False)
     cyl((0, .05, 0), (0, .16, 0), .24, 'bronze', .30, SEG)
+    for i in range(0 if FAR else 10): a = math.pi*i/5+.3; cyl((.375*math.cos(a), -.062, .375*math.sin(a)), (.375*math.cos(a), .066, .375*math.sin(a)), .013, 'chrome', None, 6)
     if FAR:
         for i in range(5): a = math.radians(72*i); cyl((.3*math.cos(a), 0, -.3*math.sin(a)), (1.46*math.cos(a), 0, -1.46*math.sin(a)), .06, 'bronze', .05, 6)
     else:
-        lathe([(.20, -.36), (.27, -.35), (.27, -.30), (.20, -.29)], 'bronze', 'y', 0, 0, 0, SEG); lathe([(.21, -.28), (.25, -.27), (.25, -.23), (.21, -.22)], 'steel', 'y', 0, 0, 0, SEG)      # the swashplate
+        lathe([(.20, -.36), (.27, -.35), (.27, -.30), (.20, -.29)], 'bronze', 'y', 0, 0, 0, 20 if not FAR else SEG); lathe([(.21, -.28), (.25, -.27), (.25, -.23), (.21, -.22)], 'chrome', 'y', 0, 0, 0, 18)      # the swashplate
         for i in range(5):
             with at(ry=i*72):
-                cyl((.24, -.26, .12), (.62, -.02, .16), .014, 'steel'); ball(.24, -.26, .12, .022, 'bronze', 8); ball(.62, -.02, .16, .022, 'bronze', 8)      # pitch link
+                cyl((.24, -.26, .12), (.62, -.02, .16), .014, 'chrome'); ball(.24, -.26, .12, .022, 'bronze', 8); ball(.62, -.02, .16, .022, 'bronze', 8)      # pitch link
                 cyl((.12, .05, 0), (.30, .14, 0), .03, 'bronze'); box(.30, .52, -.075, -.05, -.10, .10, 'bronze', .01); box(.30, .52, .05, .075, -.10, .10, 'bronze', .01); cyl((.45, -.10, 0), (.45, .10, 0), .035, 'gold')
-                cyl((.40, .0, .17), (.78, .0, .10), .024, 'steel'); cyl((.44, .0, .165), (.60, .0, .13), .036, 'bronze')      # damper
+                cyl((.40, .0, .17), (.78, .0, .10), .024, 'chrome'); cyl((.44, .0, .165), (.60, .0, .13), .036, 'bronze')      # damper
 for i in range(5):
     with on(empty('blade_%d' % (i+1), (.45*math.cos(math.radians(72*i)), 0, -.45*math.sin(math.radians(72*i))), rotor, ry=math.radians(72*i))):
         if not FAR:
 # the open fork: two gold-bronze arms with ribbed collars, a spar between them, bolts through
-            lathe([(.045, -.20), (.062, -.16), (.062, .10), (.086, .13), (.086, .19), (.062, .22), (.062, .60), (.092, .63), (.092, .73), (.072, .76), (.072, .81), (.095, .84), (.095, .92), (.045, 1.0)], 'bronze', 'x', 0, 0, 0, 14)
+            lathe([(.045, -.20), (.062, -.16), (.062, .10), (.086, .13), (.086, .19), (.062, .22), (.062, .60), (.092, .63), (.092, .73), (.072, .76), (.072, .81), (.095, .84), (.095, .92), (.045, 1.0)], 'bronze', 'x', 0, 0, 0, 10)
             for q in (1, -1):
                 loft([[(xx, q*(h+.018), -w), (xx, q*(h+.018), w), (xx, q*(h-.018), w), (xx, q*(h-.018), -w)] for xx, h, w in ((-.24, .060, .12), (.02, .095, .115), (.20, .10, .085), (.30, .088, .07))], 'gold', b=.008)
-            for xx in (.02, .20, .68, .88): cyl((xx, -.122, 0), (xx, .122, 0), .018, 'gold', None, 8); cyl((xx, .118, 0), (xx, .134, 0), .027, 'bronze', None, 6); cyl((xx, -.134, 0), (xx, -.118, 0), .027, 'bronze', None, 6)
+            for xx in (.02, .20, .68, .88): cyl((xx, -.122, 0), (xx, .122, 0), .018, 'gold', None, 8); cyl((xx, .118, 0), (xx, .134, 0), .027, 'chrome', None, 6); cyl((xx, -.134, 0), (xx, -.118, 0), .027, 'chrome', None, 6)
         def ring(r, c, tw, back=0, th=1): cs, sn = math.cos(tw), math.sin(tw); return [(r-.45, (-(u-.3)*sn*c + (v-.02)*.45*th*cs), back + (u-.3)*c) for u, v in AF]
         R = [ring(r, c, math.radians(t), b, th) for r, c, t, b, th in ((1.36, .13, 10, 0, 1.5), (1.65, .19, 10, 0, 1.3), (2.3, .44, 9, 0, .9), (3.6, .46, 6, 0, .75), (5.4, .46, 3, 0, .7), (6.55, .46, 1, 0, .65))]
         E_ = [ring(r, c, math.radians(t), b, th) for r, c, t, b, th in ((6.55, .465, 1, 0, .67), (7.05, .42, 0, .02, .62), (7.42, .28, -.5, .10, .6), (RR, .08, -1, .24, .55))]
@@ -235,7 +236,7 @@ def reach(a):
         e = (q[0]-p[0], q[1]-p[1]); w = (p[0]-FX, p[1]-FY); k = d[0]*e[1]-d[1]*e[0]
         if abs(k) > 1e-9: t = (w[0]*e[1]-w[1]*e[0])/k; s = (w[0]*d[1]-w[1]*d[0])/k; best = t if t > 0 and -1e-6 <= s <= 1+1e-6 and t < best else best
     return best
-N = 24 if FAR else 60; angs = sorted({2*math.pi*i/N for i in range(N)} | {math.atan2(p[1]-FY, p[0]-FX) % (2*math.pi) for p in OUT})
+N = 24 if FAR else 48; angs = sorted({2*math.pi*i/N for i in range(N)} | {math.atan2(p[1]-FY, p[0]-FX) % (2*math.pi) for p in OUT})
 def round_(k, z, r=None): return [Vector((MAST-FX-math.cos(a)*(r or (.88 + (reach(a)-.88)*k)), FY+math.sin(a)*(r or (.88 + (reach(a)-.88)*k)), z)) for a in angs]
 def tube_(rings, m):
     F = []
@@ -270,7 +271,7 @@ with at(MAST-FX, FY, 0):
         with at(rz=a): box(.15, .84, -.02, .02, -.17, -.09, 'carbon', .01)
     cyl((0, 0, -.19), (0, 0, -.02), .17, 'carbon')
 with on(empty('fan', (MAST-FX, FY, 0))):
-    lathe([(.0, .27), (.09, .255), (.18, .20), (.235, .11), (.25, .0), (.235, -.11), (.18, -.20), (.09, -.255), (0, -.27)], 'gold', 'z', 0, 0, 0, SEG, cap=False)      # (a dome to both sides, as drawn)
+    lathe([(.0, .27), (.09, .255), (.18, .20), (.235, .11), (.25, .0), (.235, -.11), (.18, -.20), (.09, -.255), (0, -.27)], 'gold', 'z', 0, 0, 0, 20, cap=False)      # (a dome to both sides, as drawn)
     for i in range(11):
         with at(rz=i*360/11): loft([[(r, u*c*math.cos(t)+0, .03+u*c*math.sin(t)+v) for u, v in ((-.5, 0), (0, .008), (.5, 0), (0, -.008))] for r, c, t in ((.22, .09, 1.0), (.45, .13, .85), (.815, .12, .6))], 'gold')
 def fin(pts, t0, t1, m='lacquer'):      # a plate from its root (first two points) to its tip, thick at the root
@@ -324,7 +325,7 @@ for s in both():
     raw_side('field', [([Vector((MAST-p[0], p[1], p[2])) for p in q], [Vector((.12, .62, .78)).normalized()]*len(q)) for q in ((FP[0], FP[1], FP[4], FP[5]), (FP[1], FP[2], FP[3], FP[4]))]); box(MAST-2.95, MAST-1.85, .50, .62, .85, 1.16, 'carbon', 0)
     if not FAR:
         for X, y, z in ((2.06, .565, 1.215), (2.22, .570, 1.245), (2.38, .570, 1.268), (2.55, .572, 1.285), (2.71, .600, 1.275), (2.78, .555, 1.312)):
-            with at(MAST-X, y, z, ry=-14): loft([[(u*k, v*k+.0, d) for u, v in ((-.034, 0), (-.022, .013), (.022, .013), (.034, 0), (.022, -.013), (-.022, -.013))] for d, k in ((-.01, 1.25), (.008, 1.2), (.014, .8))], 'glow')
+            with at(MAST-X, y, z, ry=-14): loft([[(u*k, v*k+.0, d) for u, v in ((-.034, 0), (-.022, .013), (.022, .013), (.034, 0), (.022, -.013), (-.022, -.013))] for d, k in ((-.004, 1.25), (.012, .85))], 'glow')
     # the ledge under the chin, its bronze end plate, the shelf under the channel with its gold edge, the small bronze fin
     loft([[(MAST-X, y, z) for y, z in q] for X, q in ((.72, ((.80, .30), (.79, .44), (.765, .45), (.76, .30))), (1.38, ((.80, .45), (.765, .66), (.70, .67), (.68, .45))), (1.62, ((.80, .50), (.79, .80), (.655, .76), (.64, .50))), (2.16, ((.79, .60), (.765, .95), (.72, .955), (.68, .60))))], 'carbon', b=0)
     plates(dict(a=(1.36, .775, .672), b=(1.645, .808, .815), c=(1.655, .668, .775), d=(1.49, .642, .705)), [('a b c d'.split(), 'bronze')], s, deep=.05, wall='gold', up=.008)
@@ -335,7 +336,7 @@ for s in both():
     def panel_(o_, zf_, m, up, deep, wall=None): plates({i: (X, y, zf_(X)) for i, (X, y) in enumerate(o_)}, [(list(range(len(o_))), m)], s, deep=deep, wall=wall or m, up=up)
     def dots(L, zf_, up, k=1.0):
         for X, y, w in L if not FAR else ():
-            with at(MAST-X, y, zf_(X)+up, ry=-10): loft([[(u*w*q, v*k*q, d) for u, v in ((-1, 0), (-.6, .017), (.6, .017), (1, 0), (.6, -.017), (-.6, -.017))] for d, q in ((-.01, 1), (.010, 1), (.016, .7))], 'glow')
+            with at(MAST-X, y, zf_(X)+up, ry=-10): loft([[(u*w*q, v*k*q, d) for u, v in ((-1, 0), (-.6, .017), (.6, .017), (1, 0), (.6, -.017), (-.6, -.017))] for d, q in ((-.004, 1), (.014, .72))], 'glow')
     panel_([(6.58, 1.225), (6.26, .81), (6.71, .585), (7.34, .600), (6.68, 1.205)], zA, 'lacquer', 0, .32)
     panel_([(6.385, .915), (6.98, .935), (7.215, .690), (6.61, .690), (6.45, .78)], zA, 'sapphire', .010, .03); panel_([(6.42, .895), (6.96, .912), (7.17, .712), (6.63, .712), (6.49, .79)], zA, 'field', .014, .02, 'dark'); dots([(6.59, .775, .036), (6.86, .775, .036), (7.07, .775, .030), (6.77, .860, .024), (6.98, .868, .022)], zA, .014)
     panel_([(6.52, 1.225), (5.98, 1.10), (5.66, .80), (5.66, .690), (6.26, .690), (6.26, .81)], zF, 'lacquer', 0, .26)
@@ -410,7 +411,7 @@ if not FAR:
         with at(MAST-.70, .700, .225, ry=36): cyl((0, 0, -.02), (0, 0, .022), .034, 'bronze', .028, 12); cyl((0, 0, .02), (0, 0, .026), .018, 'gold', None, 10)
         raw_side('field', [([Vector((MAST-p[0], p[1], p[2])) for p in ((.75, .772, .240), (1.09, .762, .328), (1.09, .645, .326), (.76, .635, .235))], [Vector((.18, 0, 1)).normalized()]*4)])
         for X, y, z, k in ((.93, .742, .290, 1.2), (.865, .682, .272, 1.0), (.82, .655, .258, .8)):
-            with at(MAST-X, y, z, ry=-12): loft([[(u*k*w, v*k*w, d) for u, v in ((-.036, 0), (-.024, .014), (.024, .014), (.036, 0), (.024, -.014), (-.024, -.014))] for d, w in ((-.01, 1), (.012, 1), (.018, .7))], 'glow')
+            with at(MAST-X, y, z, ry=-12): loft([[(u*k*w, v*k*w, d) for u, v in ((-.036, 0), (-.024, .014), (.024, .014), (.036, 0), (.024, -.014), (-.024, -.014))] for d, w in ((-.004, 1), (.016, .72))], 'glow')
         loft([[(MAST-X, y, z) for X, y, z in ((.54, .660+dy, 0), (.55, .660+dy, .04), (.86, .588+dy, .315), (1.18, .632+dy, .375), (1.18, .632+dy, 0))] for dy in (0, -.022)], 'carbon', b=0)
         plates(dict(a=(.538, .670, .035), b=(.855, .596, .330), c=(1.19, .640, .390), a1=(.538, .634, .035), b1=(.855, .560, .330), c1=(1.19, .606, .390)), [('a b b1 a1'.split(), 'gold'), ('b c c1 b1'.split(), 'gold')], s, deep=.03, wall='gold')
     cyl((MAST-6.6, .60, 0), (MAST-6.6, .55, 0), .05, 'navred', .035)      # (the beacon below)
@@ -422,14 +423,20 @@ if not FAR:
 # --- the wheels: legs that swing up into the body and the stubs, each with the lid that closes its bay ---
 def twin(r, w, gap, m='tyre'):
     """Two wheels: a tyre with three grooves, a polished rim, a dark dish with five bolts, the hub's cap."""
-    n = 20 if not FAR else 8
+    n = 16 if not FAR else 8
     for s in (1, -1):
-        z = s*gap/2; T = [(r*.60, -w/2+.014), (r*.80, -w/2), (r*.93, -w*.44), (r, -w*.26)]; G = [(r*.965, -w*.24), (r*.965, -w*.19), (r, -w*.17), (r, -w*.03), (r*.965, -w*.02)] if not FAR and r < .23 else []; H = T+G; lathe(H+[(a, -b) for a, b in H[::-1]], m, 'z', 0, 0, z, n, cap=False)
+        z = s*gap/2
+        if FAR: H = [(r*.60, -w/2+.014), (r*.80, -w/2), (r*.93, -w*.44), (r, -w*.26)]; H += [(a, -b) for a, b in H[::-1]]
+        else:      # (from the face one sees: bead, a side wall that bulges with a ridge on it, the shoulder, three grooves; the other face plain)
+            H = [(r*.60, w/2-.016), (r*.66, w/2-.003), (r*.80, w/2+.002), (r*.815, w/2+.005), (r*.835, w/2-.001), (r*.94, w*.43), (r, w*.29)]
+            for g in (.19, 0, -.19): H += [(r, w*(g+.035)), (r*.972, w*(g+.022)), (r*.972, w*(g-.022)), (r, w*(g-.035))]
+            H += [(r, -w*.29), (r*.93, -w*.45), (r*.60, -w/2+.014)]; H = [(a, b*s) for a, b in H]; H = H[::-1] if s > 0 else H
+        lathe(H, m, 'z', 0, 0, z, n, cap=False)
         if not FAR: lathe([(r*.61, -s*(w/2-.016)), (0, -s*(w/2-.03))], 'dark', 'z', 0, 0, z, 12, cap=False)      # (the sides that face each other: a plain dark disc)
         for k in (s,):
-            lathe([(r*.61, k*(w/2-.014)), (r*.585, k*(w/2+.002)), (r*.52, k*(w/2-.004)), (r*.50, k*w*.26)], 'steel', 'z', 0, 0, z, n, cap=False); lathe([(r*.51, k*w*.27), (r*.24, k*w*.20), (r*.22, k*w*.42), (r*.10, k*w*.46), (0, k*w*.46)], 'rim', 'z', 0, 0, z, n-6 if not FAR else 6, cap=False)
+            lathe([(r*.61, k*(w/2-.014)), (r*.585, k*(w/2+.002)), (r*.52, k*(w/2-.004)), (r*.50, k*w*.26)], 'chrome', 'z', 0, 0, z, n, cap=False); lathe([(r*.51, k*w*.27), (r*.24, k*w*.20), (r*.22, k*w*.42), (r*.10, k*w*.46), (0, k*w*.46)], 'rim', 'z', 0, 0, z, n-6 if not FAR else 6, cap=False)
         if not FAR:
-            for i in range(5): a = math.pi*i/2.5; cyl((math.cos(a)*r*.37, math.sin(a)*r*.37, z-w*.30), (math.cos(a)*r*.37, math.sin(a)*r*.37, z+w*.30), r*.05, 'steel', None, 6)
+            for i in range(5): a = math.pi*i/2.5; cyl((math.cos(a)*r*.37, math.sin(a)*r*.37, z+s*w*.10), (math.cos(a)*r*.37, math.sin(a)*r*.37, z+s*w*.30), r*.055, 'chrome', None, 5)
 NG, MG = (MAST-1.52, .84), (MAST-7.85, 1.08); NW, MW = (MAST-1.52, .20), (MAST-7.85, .175); MZ = 1.32
 def scissor(x0, y0, x1, y1, r):
     """The two links that keep the wheels straight, their pins."""
@@ -442,7 +449,7 @@ def light(x, y, z, r, tilt=0):
     with at(x, y, z, rz=-8): lathe([(0, -.055), (r*.55, -.05), (r*.95, -.01), (r, .02), (r, .035)], 'carbon', 'x', 0, 0, 0, 14); lathe([(r*.98, .02), (r*1.10, .025), (r*1.10, .045), (r*.92, .048)], 'rim', 'x', 0, 0, 0, 16, cap=False); lathe([(r*.94, .034), (r*.7, .046), (0, .052)], 'landing', 'x', 0, 0, 0, 14, cap=False)
 with on(empty('gear_nose', (NG[0], NG[1], 0))):      # (it folds back into its bay behind it, two lids over it)
     e = (NW[0]-NG[0], NW[1]-NG[1])
-    cyl((0, .03, 0), (0, -.36, 0), .055, 'dark', None, 16); cyl((0, -.36, 0), (0, -.40, 0), .064, 'rim', None, 16); cyl((0, -.40, 0), (0, e[1]+.02, 0), .038, 'steel', None, 14); cyl((0, e[1], -.15), (0, e[1], .15), .028, 'steel'); cyl((0, 0, -.165), (0, 0, .165), .036, 'steel')
+    cyl((0, .03, 0), (0, -.36, 0), .055, 'alloy', None, 16); cyl((0, -.36, 0), (0, -.40, 0), .064, 'gold', None, 16); cyl((0, -.40, 0), (0, e[1]+.02, 0), .038, 'chrome', None, 14); cyl((0, e[1], -.15), (0, e[1], .15), .028, 'steel'); cyl((0, 0, -.165), (0, 0, .165), .036, 'steel')
     if not FAR:
         cyl((0, -.10, 0), (0, -.125, 0), .062, 'steel', None, 16); cyl((0, -.27, 0), (0, -.295, 0), .062, 'rim', None, 16); cyl((0, e[1]+.06, 0), (0, e[1]-.02, 0), .050, 'dark', None, 14)
         scissor(-.055, -.38, -.045, e[1]+.03, .012)
@@ -474,13 +481,13 @@ for n, s in (('left', -1), ('right', 1)):
 for n, s in (('left', -1), ('right', 1)):
     g = empty('gear_'+n, (MG[0], MG[1], s*MZ)); e = MW[1]-MG[1]
     with on(g):
-        cyl((0, .04, 0), (0, -.58, 0), .062, 'dark', None, 18 if not FAR else 8); cyl((0, -.58, 0), (0, -.62, 0), .072, 'rim', None, 18 if not FAR else 8)
+        cyl((0, .04, 0), (0, -.58, 0), .062, 'alloy', None, 18 if not FAR else 8); cyl((0, -.58, 0), (0, -.62, 0), .072, 'gold', None, 18 if not FAR else 8)
         if not FAR:
             cyl((-.30, -.10, 0), (-.04, -.52, 0), .022, 'steel', None, 10); cyl((-.275, -.14, 0), (-.17, -.31, 0), .031, 'rim', None, 10); cyl((-.31, -.10, -.08), (-.31, -.10, .08), .026, 'steel', None, 10); cyl((-.12, .02, 0), (.12, .02, 0), .05, 'steel', None, 10)
             light(.105, -.545, 0, .042)
     with on(empty('wheel_'+n, (0, e, 0), g)):
-        cyl((0, .02, 0), (0, .31, 0), .042, 'steel', None, 16 if not FAR else 8); box(-.26, .26, -.035, .045, -.035, .035, 'steel', .012 if not FAR else 0)
-        if not FAR: cyl((0, .0, 0), (0, .085, 0), .056, 'dark', None, 14); hose([(.24, .04, .0), (.15, .09, .03), (.05, .09, .045)], .007, 'gold', 5, 3)
+        cyl((0, .02, 0), (0, .31, 0), .042, 'chrome', None, 16 if not FAR else 8); box(-.26, .26, -.035, .045, -.035, .035, 'alloy', .012 if not FAR else 0)
+        if not FAR: cyl((0, .0, 0), (0, .085, 0), .056, 'dark', None, 14); scissor(-.045, .285, -.045, .075, .012); [hose([(k*.20, .035, .05), (k*.13, .085, .055), (k*.045, .10, .05), (k*.03, .27, .045)], .007, 'rubber', 5, 3) for k in (1, -1)]; [cyl((k*.205, .02, -.05), (k*.205, .02, .05), .044, 'rim', None, 12) for k in (1, -1)]
         for x in (-.205, .205):
             cyl((x, 0, -.16), (x, 0, .16), .026, 'steel')
             with at(x, 0, 0): twin(.175, .12, .225)
@@ -506,7 +513,7 @@ else:
         box(-.40, .40, -.024, -.002, -.13, .13, 'carbon', .006); box(-.38, .38, -.003, .001, -.11, .11, 'dark', .001); box(-.40, .40, -.026, .003, -.142, -.128, 'gold', .003)
     # on the pad: four straps from its lugs to rings in the deck, their ratchets on them; the rings stay when it flies
     FLOODS = [(x, z) for x in (5.3, -5.3) for z in (4.7, -4.7)]; RINGS = ((2.7, 2.8), (2.7, -2.8), (-3.3, 3.0), (-3.3, -3.0)); LUGS = ((2.45, .41, 1.10), (2.45, .41, -1.10), (-2.55, .635, 1.66), (-2.55, .635, -1.66))
-    for (X, y, z) in LUGS: cyl((X, y+.03, z), (X, y-.03, z), .022, 'steel'); lathe([(.030, -.008), (.046, -.008), (.046, .008), (.030, .008)], 'steel', 'z', X, y-.055, z, 14, ring=True)
+    for (X, y, z) in LUGS: cyl((X, y+.03, z), (X, y-.03, z), .022, 'steel'); lathe([(.030, -.008), (.046, -.008), (.046, .008), (.030, .008)], 'steel', 'z', X, y-.055, z, 9, ring=True)
     with on(empty('rings')):
         for x, z in RINGS: lathe([(0, .012), (.085, .010), (.10, 0)], 'steel', 'y', x, 0, z, 18, cap=False); box(x-.085, x+.085, .008, .115, z-.06, z+.06, 'steel', .02, 2); cyl((x, .075, z-.075), (x, .075, z+.075), .032, 'dark')
         for x, z in FLOODS:      # (the pad's floodlights: low boxes near its edge, their glass turned to the machine; js/laheli.js reckons what they light)

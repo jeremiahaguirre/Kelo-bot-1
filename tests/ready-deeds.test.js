@@ -18,7 +18,7 @@ describe('his own ready-made activities', () => {
 
   it('each has a movement the game can show', () => {
     const src = require('node:fs').readFileSync(require('node:path').join(__dirname, '../js/kelo-clips.js'), 'utf8');
-    const clips = [...src.slice(src.indexOf('KELO_ACTS = {')).matchAll(/^  (\w+): \{[^\n]*loop:/gm)].map(m => m[1]);
+    const clips = [...src.slice(src.indexOf('KELO_ACTS = {')).matchAll(/(\w+): \{[^{}\n]*loop:/g)].map(m => m[1]);
     for (const d of deeds) assert.ok(d.visit || d.act === 'look' || clips.includes(d.act), `${d.key}: ${d.act}`);
     assert.ok(clips.includes('think'));
   });
@@ -30,6 +30,8 @@ describe('his own ready-made activities', () => {
       'the lakeshore': d => assert.ok(d.shore - d.z > 0 && d.shore - d.z < 3, `${d.key} ${d.shore - d.z}`),
       'the edge of the lake': d => assert.ok(d.shore - d.z > 0 && d.shore - d.z < 2, `${d.key} ${d.shore - d.z}`),
       'the wildflowers west of the cafe': d => near(d, { x: -28, z: 3 }, 1.5, d.key),
+      'the shore of the lake': d => assert.ok(d.shore - d.z > 1 && d.shore - d.z < 3, `${d.key} ${d.shore - d.z}`),
+      'the balloon field': d => near(d, S.site.balloonField, S.site.balloonField.r + 2, d.key),
       'the garden': d => near(d, S.garden, 6, d.key),
       'the edge of the Disposal Pit': d => near(d, S.pit, S.pit.r + 1.5, d.key),
       'the wind sock': d => near(d, S.sock, 4, d.key),

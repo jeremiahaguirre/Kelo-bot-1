@@ -50,6 +50,7 @@ function sightRoom(box, walls) {
   face('z', box.x0, box.z0, box.z1); face('z', box.x1, box.z0, box.z1);
   open.push({ axis: 'y', at: box.y1, r: [box.x0, box.x1, box.z0, box.z1], top: true });
   if (box.down) open.push({ axis: 'y', at: box.y0, r: [box.x0, box.x1, box.z0, box.z1] });   // (stairs and a lift through its floor)
+  (box.wells || []).forEach(w => open.push({ axis: 'y', at: box.y0, r: [w.x0, w.x1, w.z0, w.z1] }));   // (a lift's shaft through its floor and nothing else)
   open.forEach(o => sightOpening(o, box));
   return { box, open };
 }
@@ -178,7 +179,7 @@ function sightRooms() {
   // ...and its rooms with glass round them (the station's hall, the lounge, the penthouse, Pacific Motors: W.glassRooms, each { key,
   // box in the world, walls, lid }): glass is an opening like any other; what is hidden is behind their floor, their solid walls and,
   // while it is on and solid (lid), their roof
-  if (typeof laWorld !== 'undefined' && laWorld) for (const r of laWorld.glassRooms || []) { add('la:' + r.key, r.box, r.walls || [], () => true); const R = out[out.length - 1]; R.lid = r.lid; R.under = R.open.filter(o => !o.top); }
+  if (typeof laWorld !== 'undefined' && laWorld) for (const r of laWorld.glassRooms || []) { add('la:' + r.key, { ...r.box, wells: r.wells }, r.walls || [], () => true); const R = out[out.length - 1]; R.lid = r.lid; R.under = R.open.filter(o => !o.top); }
   return out;
 }
 

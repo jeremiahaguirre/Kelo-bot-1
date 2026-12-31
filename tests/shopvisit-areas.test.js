@@ -9,9 +9,11 @@
 const { describe, it } = require('node:test');
 const assert = require('node:assert/strict');
 const { loadBundle } = require('./bundle-sandbox');
+const realBoxes = require('./real-boxes');
 
 function load() {
-  const { run } = loadBundle();
+  const { run, ctx } = loadBundle();
+  realBoxes(ctx);
   // (no 3D here: the targets' boxes are not needed, their places and floors are)
   run(`wsGroup = wsGroup || { position: { x: 0, y: 0, z: 0 }, scale: { x: 1, y: 1, z: 1 }, userData: {} }; svUpdateBoxes = () => {}; shopVisit.geo = null; svGeo();`);
   return run;
@@ -64,7 +66,7 @@ describe('Visit the Workshop: the chooser matches what is built', () => {
     assert.deepEqual(r.n2, ['beadblast', 'binder', 'depowder', 'dmls', 'ebm', 'edm', 'furnace', 'glovesHotN', 'glovesN', 'glovesN2', 'glovesN3', 'mjf', 'mjfstation', 'polyjet', 'sls']);
     assert.deepEqual(r.n3, ['altmill', 'assemblytable', 'clamprack', 'drillpress', 'dryingrack', 'gearLathe', 'jointer', 'lumberrack', 'mitresaw', 'planer', 'routertable', 'sanders', 'spraybooth', 'tablesaw', 'woodbandsaw', 'woodbench', 'wooddust', 'woodlathe']);
     assert.ok(!r.f1.includes('taurus') && !r.f1.some(k => /avid|laguna|altmill|shopsaber/.test(k)), 'the gantry mill and the routers are not on Workshop floor 1');
-    assert.deepEqual(r.wing, ['glovesCut1', 'plasma']);
+    assert.deepEqual(r.wing, ['glovesCut1', 'migtig', 'plasma']);
     assert.ok(r.nlift, 'the freight lift has a status card');
   });
 
@@ -92,7 +94,7 @@ describe('Visit the Workshop: the chooser matches what is built', () => {
       SV_AREAS.forEach(a => {
         const s = g.starts[a.key], at = svAreaAt(s.x, s.z, svFloorY(s.floor) + 0.2);
         // machines ahead: within 50 degrees of the way you face and 22 units
-        const ms = svTargets().filter(t => t.type === 'machine' && t.area === a.key);
+        const ms = svTargets().filter(t => t.type === 'machine' && !t.fixed && t.area === a.key);
         const ahead = ms.filter(t => {
           const MS = svMachineSite(t.def), dx = MS.x + t.def.at.x - s.x, dz = MS.z + t.def.at.z - s.z, d = Math.hypot(dx, dz);
           let da = Math.atan2(dx, dz) - s.yaw; while (da > Math.PI) da -= 2 * Math.PI; while (da < -Math.PI) da += 2 * Math.PI;

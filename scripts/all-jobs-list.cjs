@@ -37,6 +37,7 @@ const ACTS = {
 };
 // Pieces of other jobs: they run inside the ones named
 const PARTS = {
+  wishWriteAt: 'own:wishForCode',
   planeMove: 'the whole trip both ways, scripts/solid-check.cjs planehaul', planeHaul: 'planeMove', planeWingOff: 'planeMove', planeWingFit: 'planeMove',
   solarBegin: 'cleanTheSolarPanels, solarBringHome',  clearAirfield: 'flyBuiltAirplane',   decideNextAction: 'his own choice, the free play of scripts/play-check.cjs', buildNextSubAssembly: 'build:', runBuildTests: 'build:', choreBringHome: 'mowTheLawn, broken off', poCrateCarryByHand: 'forkliftFetchPoCrate', flEmptyBack: 'loadingBayRun', scooterPushHome: 'scooter with no charge',
   farmHaulSale: 'farm season', farmRunPlan: 'farm:from the start', farmRunSeason: 'farm:field', farm2Locked: 'farm2:', farm2RunPlan: 'farm2:from the start', farm2Learn: 'farm2:', farmHaulSuppliesTick: 'farmHaulSupplies', heavyHome: 'loadingBayRun', liftPalletTrip: 'loadingBayRun', liftPartsTrip: 'loadingBayRun', forkliftBringHome: 'forkliftMovePallet', trolleyBringHome: 'loadingBayRun', trolleyUnpack: 'loadingBayRun',

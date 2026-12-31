@@ -22,7 +22,8 @@ function codeNames() { const out = new Map(); for (const f of fs.readdirSync(pat
 // What may be passed, each for its reason: looked at on 2026-12-29
 const KNOWN = [
   [/^grass$/, 'a tuft of wild oats on the dry land round LA (js/laland.js)'],
-  [/^crop[ex]?_|^farmCrop|^reeds_|^tool__(tuft_straw|heap_own|potato_own)|^stock__flour_straw|^planeStrip grass|^body__house_grass|^meadow(Paths|Trees|Shrubs)|^Flowers1/, 'plants, loose straw and crop'],
+  [/^water stream$/, 'the water from a tap (js/plantcare.js): wet'],
+  [/^crop[ex]?_|^farmCrop|^reeds_|^tool__(tuft_straw|heap_own|potato_own)|^stock__flour_straw|^planeStrip grass|^body__house_grass|^meadow(Paths|Trees|Shrubs)|^Flowers1|^flower[0-2]$/, 'plants, loose straw and crop'],
   [/(^|_)glow(_|$)|Glow$|_own\.glow$/, 'a lamp\'s light'],
   [/curtain/, 'cloth that gives way'],
   [/^(choreGround|farLands|outerLands|farmGround|footprints|northPatch|road |roadSurfaces|la-ground-surf)/, 'the ground'],

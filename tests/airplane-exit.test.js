@@ -49,8 +49,9 @@ describe('out of the airplane, and to it', () => {
     assert.ok(Math.abs(b.x) < 1e-6 && Math.abs(b.z - 1.9) < 1e-6, `free there: where it always was, ${JSON.stringify(b)}`);
   });
   it('an aircraft further off than the goal is left where it stands, a near one is taken', async () => {
-    const went = heli => run(`(async () => { const took = []; driveVehicle = async v => { took.push(v.kind); return true; }; waitForArrival = async () => true; readyToOperate = () => true; safeToFly = () => true; canDriveThere = () => true;
-      state.botPos = { x: 0, z: 0 }; state.vehicles = [{ id: 'h', kind: 'air', name: 'A helicopter', x: ${heli}, z: 0 }]; await travelTo({ x: 40, z: 0 }, 'a way'); return took.join(); })()`);
-    assert.equal(await went(110), ''); assert.equal(await went(8), 'air');
+    const went = (heli, goal = 40) => run(`(async () => { const took = []; driveVehicle = async v => { took.push(v.kind); return true; }; waitForArrival = async () => true; readyToOperate = () => true; safeToFly = () => true; canDriveThere = () => true;
+      state.botPos = { x: 0, z: 0 }; state.vehicles = [{ id: 'h', kind: 'air', name: 'A helicopter', x: ${heli}, z: 0 }]; await travelTo({ x: ${goal}, z: 0 }, 'a way'); return took.join(); })()`);
+    assert.equal(await went(110), ''); assert.equal(await went(8, 400), 'air');
+    assert.equal(await went(8), '', 'and none for 40 u: 8 s on foot, sooner there than the rotor is up (rideWorthIt, js/vehicles.js)');
   });
 });

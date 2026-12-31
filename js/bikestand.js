@@ -107,12 +107,14 @@ function bikeStandStops(v, service, at, nitrile) {
       if (service === 'body') at('hallmig', side, async ctx => {
         const u = ctx.model.userData, p = [0.24, 0.66, 0.03];
         useWorkshopSupply('migWire', 1, 'Frame repair'); useWorkshopSupply('shieldGas', 1, 'Frame repair');
-        const hood = await faceGearOn(ctx, 'hood', null, 'My helmet first, then the torch.');
-        if (hood) { ctx.say('Back to the cracked frame', 'My helmet first, then the torch.'); await ctx.walk(side.x, side.z); faceGear.dark = true; await faceGearDown(true); }
-        await bikeStandWork(ctx, p, 'MIG welding the cracked frame', 4500, hood ? 'Helmet down. A nice stack of dimes.' : 'A nice stack of dimes.', () => {
+        const hood = await faceGearOn(ctx, 'hood', null, 'My helmet first, then the torch.'); await gloveFor(ctx, 'weld');
+        const T = await garageMigTake(ctx); if (hood || T) { ctx.say('Back to the cracked frame', 'The gun in my hand, its lead behind me.'); await ctx.walk(side.x, side.z); } if (hood) { faceGear.dark = true; await faceGearDown(true); }
+        const mid = bikeStandMid(); await bikeStandStep(ctx, mid.x, mid.z - p[0] * 1.6, BIKE_STAND.him + GARAGE_MIG.fwd);
+        await garageMigWeld(ctx, T, Object.assign(() => bikeStandPoint(...p), { still: true }), 'MIG welding the cracked frame', 4500, () => {
           if (u.tip) wsGlowSet(u.tip, Math.random());
-          if (typeof wsSpray === 'function') wsSpray(ctx.model, garageLocal(ctx.model, bikeStandPoint(...p)), { color: 0xffb74d, rate: 3, speed: 1.2, up: 0.9, size: 0.012, floor: 0.02, life: 0.45, max: 36 });
-        });
+          if (typeof wsSpray === 'function') wsSpray(ctx.model, garageLocal(ctx.model, garageMigTip(T) || bikeStandPoint(...p)), { color: 0xffb74d, rate: 3, speed: 1.2, up: 0.9, size: 0.012, floor: 0.02, life: 0.45, max: 36 });
+        }, hood ? 'Helmet down. A nice stack of dimes.' : 'A nice stack of dimes.');
+        if (hood) await faceGearDown(false); await garageMigBack(ctx, T); await gloveDone(ctx);
         if (hood) await faceGearOff(ctx);
         if (u.tip) wsGlowSet(u.tip, 0);
         if (typeof wsClearSpray === 'function') wsClearSpray(ctx.model);

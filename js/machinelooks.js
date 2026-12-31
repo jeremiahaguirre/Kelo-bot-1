@@ -21,8 +21,9 @@ const ML_NAMES = { m290: ['EOS M 290', '#e5e7eb'], p110: ['FORMIGA P 110', '#1f2
   vs1: ['HAAS VS-1', '#e5e7eb'], vs3: ['HAAS VS-3', '#e5e7eb'], gm2: ['HAAS GM-2-5AX', '#e5e7eb'], pro48: ['PRO4896', '#e5e7eb'], pro60: ['PRO60120', '#e5e7eb'], altmill: ['AltMill 4x8', '#e5e7eb'], is510: ['IS 510', '#e5e7eb'], smart: ['SmartShop II', '#1f2937'] };
 const ML_CELLS = {}, ML_ROWS = 12;   // (8 cells across, 12 down)
 (function () { Object.keys(ML_SIGNS).forEach((k, i) => { ML_CELLS[k] = [i % 8, i >> 3, 1, 1]; }); Object.keys(ML_NAMES).forEach((k, i) => { ML_CELLS['name-' + k] = [(i % 2) * 4, 2 + (i >> 1), 4, 1]; }); })();
-let mlLabel = null;
-function mlDrawLabels(c, P) {
+let mlLabel = null, mlSheet = null;
+// (a sign at a time: all of it in one frame was 23 ms, in the first the game showed)
+function* mlDrawLabels(c, P) {
       const Y = '#111827', cell = (k, fn) => { const q = ML_CELLS[k]; c.save(); c.translate(q[0] * P, q[1] * P); c.beginPath(); c.rect(1, 1, q[2] * P - 2, q[3] * P - 2); c.clip(); fn(); c.restore(); }, S = P / 100;
       const line = (pts, w, col = Y) => { c.strokeStyle = col; c.lineWidth = w * S; c.lineJoin = c.lineCap = 'round'; c.beginPath(); pts.forEach((p, i) => c[i ? 'lineTo' : 'moveTo'](p[0] * S, p[1] * S)); c.stroke(); };
       const fill = (pts, col) => { c.fillStyle = col; c.beginPath(); pts.forEach((p, i) => c[i ? 'lineTo' : 'moveTo'](p[0] * S, p[1] * S)); c.closePath(); c.fill(); };
@@ -37,20 +38,24 @@ function mlDrawLabels(c, P) {
         mask() { dot(50, 40, 17, '#fff'); fill([[34, 48], [66, 48], [60, 72], [40, 72]], '#fff'); dot(50, 60, 7, '#1d4ed8'); },
         glove() { fill([[36, 80], [36, 46], [42, 28], [47, 44], [52, 24], [56, 44], [63, 32], [63, 54], [72, 48], [66, 66], [60, 80]], '#fff'); }
       };
-      Object.entries(ML_SIGNS).forEach(([k, v]) => cell(k, () => {
+      for (const [k, v] of Object.entries(ML_SIGNS)) { yield; cell(k, () => {
         if (v && v[0] === '#facc15') { fill([[50, 6], [97, 92], [3, 92]], Y); fill([[50, 16], [89, 87], [11, 87]], v[0]); draw[v[1]](); }
         else if (v) { dot(50, 50, 47, '#fff'); dot(50, 50, 44, v[0]); draw[v[1]](); }
         else if (k === 'dial') { dot(50, 50, 49, '#f8fafc'); for (let i = 0; i < 11; i++) { const a = 2.36 + i * 0.471; line([[50 + 34 * Math.cos(a), 50 + 34 * Math.sin(a)], [50 + 43 * Math.cos(a), 50 + 43 * Math.sin(a)]], i > 8 ? 5 : 3, i > 8 ? '#dc2626' : Y); } line([[50, 50], [27, 66]], 4); dot(50, 50, 6, Y); }
         else if (k === 'strip') { fill([[0, 0], [100, 0], [100, 100], [0, 100]], '#facc15'); for (let i = -1; i < 5; i++) fill([[i * 25, 100], [i * 25 + 12, 100], [i * 25 + 37, 0], [i * 25 + 25, 0]], Y); }
         else { fill([[0, 0], [100, 0], [100, 100], [0, 100]], k === 'plate' ? '#cbd5e1' : '#f8fafc'); if (k === 'plate') fill([[6, 8], [94, 8], [94, 26], [6, 26]], '#334155'); for (let i = 0; i < 6; i++) line([[8, 38 + i * 10], [30 + (i * 37) % 22, 38 + i * 10]], 3, '#475569'), line([[62, 38 + i * 10], [74 + (i * 23) % 18, 38 + i * 10]], 3, '#475569'); }
-      }));
-      Object.entries(ML_NAMES).forEach(([k, [t, col]]) => cell('name-' + k, () => { c.fillStyle = col; c.textAlign = 'center'; c.textBaseline = 'middle'; let f = 70 * S; do { c.font = `600 ${f}px "Helvetica Neue", Arial, sans-serif`; f -= 2; } while (c.measureText(t).width > 4 * P - 12 && f > 10); c.fillText(t, 2 * P, P / 2); }));
+      }); }
+      for (const [k, [t, col]] of Object.entries(ML_NAMES)) { yield; cell('name-' + k, () => { c.fillStyle = col; c.textAlign = 'center'; c.textBaseline = 'middle'; let f = 70 * S; do { c.font = `600 ${f}px "Helvetica Neue", Arial, sans-serif`; f -= 2; } while (c.measureText(t).width > 4 * P - 12 && f > 10); c.fillText(t, 2 * P, P / 2); }); }
+    }
+function mlSheetWork(ms) {
+      if (!mlSheet) { const cv = document.createElement('canvas'); cv.width = 1024; cv.height = 128 * ML_ROWS; mlSheet = { cv, steps: mlDrawLabels(cv.getContext('2d'), 128), done: false }; }
+      const t0 = performance.now(); while (!mlSheet.done) { mlSheet.done = Boolean(mlSheet.steps.next().done); if (performance.now() - t0 >= ms) break; }
+      return mlSheet.done;
     }
 function mlLabelMat() {
       if (mlLabel) return mlLabel;
-      const cv = document.createElement('canvas'); cv.width = 1024; cv.height = 128 * ML_ROWS;
-      mlDrawLabels(cv.getContext('2d'), 128);
-      const t = new THREE.CanvasTexture(cv);
+      mlSheetWork(Infinity);
+      const t = new THREE.CanvasTexture(mlSheet.cv);
       t.anisotropy = 8;
       mlLabel = new THREE.MeshStandardMaterial({ map: t, roughness: 0.55, metalness: 0, alphaTest: 0.4, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
       Object.assign(mlLabel.userData, { keepMap: true, shared: true });
@@ -292,7 +297,9 @@ function mlInSight(m) {
       m.getWorldPosition(mlBall.center); mlBall.center.y += 1.6; mlBall.radius = 3.4;
       return mlBall.center.distanceTo(camera.position) < 60 && mlSight.intersectsSphere(mlBall);
     }
+let mlSheetAsked = false;
 function mlTick() {
+      if (!mlLabel && !(mlSheet && mlSheet.done) && ML_WAITING.some(j => ML_FILES[j.key].scene)) { mlSheetAsked = true; if (typeof keloEveryFrame === 'function') return; }   // (their labels first, a little a frame)
       // (one machine a tick, never while it is looked at or worked at)
       for (let i = 0; i < ML_WAITING.length; i++) {
         const j = ML_WAITING[i], rec = ML_FILES[j.key];
@@ -305,6 +312,6 @@ function mlTick() {
     }
 if (typeof window !== 'undefined' && typeof document !== 'undefined') {
   ML_KEYS.forEach(mlFile); mlFile('routerkit');
-  if (typeof keloEveryFrame === 'function') keloEveryFrame(now => { const t = typeof now === 'number' ? now : performance.now(); if (t - mlFarView.at > 150 || t < mlFarView.at) { mlFarView.at = t; mlFarTick(); } });
+  if (typeof keloEveryFrame === 'function') keloEveryFrame(now => { if (mlSheetAsked && mlSheetWork(2)) mlSheetAsked = false; const t = typeof now === 'number' ? now : performance.now(); if (t - mlFarView.at > 150 || t < mlFarView.at) { mlFarView.at = t; mlFarTick(); } });
   if (typeof perfEvery === 'function') perfEvery(200, mlTick); else setInterval(mlTick, 200);
 }

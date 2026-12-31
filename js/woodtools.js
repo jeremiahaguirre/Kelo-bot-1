@@ -79,6 +79,15 @@ function woodToolCarry(t) {
       else if (kind === 'clamp') woodToolAt(t, woodOwnPoint(0.02, 0.80, 0.30, _wtP), f + Math.PI);
       else woodToolAt(t, woodOwnPoint(0, 0.84, 0.32, _wtP), f);
     }
+// How far each hand shuts on a tool's grip, and the tool's own axis that runs through the fist there (null: the hand lies over it, as on a sanding block)
+const WOOD_GRIPS = { saw: { r: [0.88, 'y', 1] }, plane: { r: [0.85, 'y'], l: [0.6, null] }, chisel: { r: [0.88, 'x'], l: [0.6, 'x'] }, block: { r: [0.42, null], flat: 1 }, rule: { r: [0.6, null], l: [0.6, null] }, clamp: { r: [0.88, 'x'], l: [0.75, 'x'] } };
+const _wtUp = new THREE.Vector3(0, 1, 0), _wtGa = new THREE.Vector3(), _wtGb = new THREE.Vector3();
+// (out: what a reach gives, js/kelo-ik.js keloGripsOf: l the hand on grip r, r the other one, on grip l or flat on the work)
+function woodToolGrips(t, out) {
+      const G = WOOD_GRIPS[t.userData.handTool]; if (!G) return out;
+      const ax = (a, v) => (a ? v.set(a === 'x' ? 1 : 0, a === 'y' ? 1 : 0, 0).transformDirection(t.matrixWorld) : null);
+      out.gl = G.r[0]; out.al = ax(G.r[1], _wtGa); _wtGa.way = G.r[2] || 0; const two = t.userData.grips.l && G.l; out.gr = two ? G.l[0] : 0.12; out.ar = two ? ax(G.l[1], _wtGb) : null; out.nr = two ? null : _wtUp; out.nl = G.flat ? _wtUp : null; return out;
+    }
 // His hands: on the tool's grips, and (while he works) the free one on the board at hold()
 function woodToolHands(t, hold = null) {
       const g = t.userData.grips, l = new THREE.Vector3(), r = new THREE.Vector3();
@@ -88,7 +97,18 @@ function woodToolHands(t, hold = null) {
         t.updateWorldMatrix(true, true);
         g.r.getWorldPosition(l);
         const h = t.userData.oneHand ? null : g.l ? g.l.getWorldPosition(r) : hold ? hold(r) : null;
-        return { l, r: h };
+        return woodToolGrips(t, { l, r: h });
+      };
+    }
+// To a tool lying low: a clamp stands against the table's end, under the piece on it, and he bent over for it with his head in the piece: down on his knees to it,
+// upright; to the others over the bench's edge
+function woodToolBend(t) {
+      if (t.userData.handTool !== 'clamp' || typeof keloSquat !== 'function' || typeof KELO_SHOULDER === 'undefined') { if (typeof routerLean === 'function') routerLean(t.userData.mid); return; }
+      const LEAN = 0.1, arm = (KELO_UPPER_ARM + KELO_FOREARM + KELO_PALM) * 0.9;
+      indoorTrip.pose = () => {
+        const p = t.userData.mid(), k = keloGroup.position; if (!p) return;
+        const out = Math.max(0, Math.hypot(p.x - k.x, p.z - k.z) - 0.12), h = p.y - indoorTrip.pos.y, need = KELO_SHOULDER.y - h - Math.sqrt(Math.max(0, arm * arm - out * out));
+        indoorTrip.crouchTarget = Math.max(0, Math.min(0.75 * (KELO_THIGH + KELO_SHIN), need)); keloSquat(indoorTrip.crouch); keloBody.rotation.x = LEAN * Math.min(1, indoorTrip.crouch / 0.2); keloHead.rotation.x = 0.25;
       };
     }
 // Taken from where it lies: he stands before it, his hands go to its grips, it comes up with them
@@ -106,7 +126,7 @@ async function woodToolTake(ctx, t, hands, standZ = 0.47) {
       const mid = () => { const p = hands(); return p ? (p.r ? _wtO.copy(p.l).add(p.r).multiplyScalar(0.5) : _wtO.copy(p.l)) : null; };
       t.userData.mid = mid;
       setKeloReach(hands, 600000, { held: true });
-      if (typeof routerLean === 'function') routerLean(mid);
+      woodToolBend(t);
       await woodHandsOn(ctx, hands);
       keloHeldTool.obj = t;
       await woodGougeMove(ctx, t, 700, woodToolCarry);
@@ -115,7 +135,7 @@ async function woodToolTake(ctx, t, hands, standZ = 0.47) {
     }
 // Walked with it in his hands to where he works (x, z: the machine's own metres), facing (fx, fz)
 async function woodToolWalk(ctx, t, at, to) {
-      indoorTrip.pose = null;
+      indoorTrip.pose = null; indoorTrip.crouchTarget = 0;
       woodGougeFollow(t, () => woodToolCarry(t));
       const stop = woodEachFrame(() => woodGougePoseNow(t, true));
       try { await ctx.walk(at.x, at.z); ctx.face(to.x, to.z); await woodTurnedRound(ctx); } finally { stop(); }
@@ -125,13 +145,13 @@ async function woodToolBack(ctx, t, hands) {
       const { at, to } = t.userData.from;
       await woodToolWalk(ctx, t, at, to);
       t.userData.oneHand = t.userData.handTool === 'clamp';
-      if (typeof routerLean === 'function') routerLean(t.userData.mid);
+      woodToolBend(t);
       await woodGougeMove(ctx, t, 800, g => { woodToolLay(g, g.userData.home); g.scale.setScalar(1); });
       woodGougeFollow(t, null);
       woodToolHome(t);
       if (typeof keloHeldTool !== 'undefined' && keloHeldTool.obj === t) keloHeldTool.obj = null;
       clearKeloReach(hands);
-      indoorTrip.pose = null;
+      indoorTrip.pose = null; indoorTrip.crouchTarget = 0;
       await ctx.wait(250);
     }
 function woodToolHome(t) { t.userData.oneHand = false; woodGougeFollow(t, null); woodToolLay(t, t.userData.home); t.scale.setScalar(1); }
@@ -150,7 +170,7 @@ function woodToolStroke(t, kind, O, f, L, T, tt, k) {
       if (kind === 'saw') {
         // (across the board, the teeth level and sinking through it as the step goes on, never into the bench)
         const w = Math.sin(tt * Math.PI * 2 * 0.85);
-        woodToolAt(t, at(-0.21, -T * 0.92 * Math.min(1, k * 1.05), 0.02 + 0.11 * w), f - Math.PI / 2);
+        woodToolAt(t, at(-0.21, -T * 0.92 * Math.min(1, k * 1.05), 0.07 + 0.11 * w), f - Math.PI / 2);
         return { shift: 0, chips: Math.cos(tt * Math.PI * 2 * 0.85) > 0.3, x: -0.21 };
       }
       if (kind === 'chisel') {
@@ -185,7 +205,8 @@ async function woodToolWork(ctx, title, speech, kind, ms, target) {
       try {
         await woodToolTake(ctx, t, hands);
         await woodToolWalk(ctx, t, work, look);
-        if (typeof routerLean === 'function') routerLean(t.userData.mid);
+        // (upright at the saw: bent over the board his chin was 3.8 cm in its handle)
+        if (name !== 'saw' && typeof routerLean === 'function') routerLean(t.userData.mid);
         working = true;
         const p0 = { x: indoorTrip.pos.x, z: indoorTrip.pos.z };
         let shift = 0, tt = 0, k = 0;
@@ -263,13 +284,13 @@ async function woodClampUp(ctx, piece, on) {
             await woodHandsOn(ctx, hands);
             keloHeldTool.obj = t;
             await ctx.animate(900, k => woodClampOpen(t, seat.W + 0.04 * k));
-            await woodGougeMove(ctx, t, 900, woodToolCarry);
+            await woodGougeMove(ctx, t, 900, woodToolCarry, 0.28);
             await woodToolBack(ctx, t, hands);
           }
         } finally {
           if (keloHeldTool.obj === t) keloHeldTool.obj = null;
           clearKeloReach(hands);
-          indoorTrip.pose = null;
+          indoorTrip.pose = null; indoorTrip.crouchTarget = 0;
         }
         await ctx.wait(250);
       }

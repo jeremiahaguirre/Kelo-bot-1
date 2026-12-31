@@ -1,0 +1,92 @@
+| 7:00-7:00 | begin | Bringing the ladder home > Put up the roof washing kit | - | 0 | 5 | 3 | 0 |
+| 7:00-14:44 | skill | Walking to the low-loader: a heavy-haul tract > Practising driving the low-loader (run 1 of 2 > Bringing the low-loader home > Getting feed for the cows > Opening the gate > Getting feed for the cows > +122 | ok 64s | 161 | 2022 | 764 | 10942 |
+| 14:44-17:32 | penthouse | Going to the station > Opening the gate > Going to the station > Shutting the gate > Going to the station > Buying a ticket > +84 | ok 368s | 80 | 2184 | 1422 | 1325 |
+| 17:32-17:35 | browse | Walking to NetNode Cyber Cafe > Out and about > Opening the gate > Out and about > Shutting the gate > Out and about | ok 83s | 20 | 8 | 28 | 44 |
+| 17:35-17:36 | vorder | Delivering: Farm produce box (eggs & hay) | ok 0s | 9 | 8 | 54 | 0 |
+| 17:36-17:48 | skill | Walking to the KX308 excavator > Practising operating the excavator (run 1 of  > Bringing the excavator home > Bringing the kx308 excavator out to where the > Walking to the low-loader: a heavy-haul tract > Bringing the low-loader to the kx308 excavato > +2 | ok 58s | 5 | 9 | 64 | 191 |
+| 17:48-17:50 | skill | Walking to the bulldozer > Practising driving the bulldozer (run 1 of 2) > Bringing the bulldozer home | ok 66s | 7 | 28 | 65 | 52 |
+| 17:50-17:55 | workshop | Heading to the Workshop > Unplugging the e-scooter > Walking to the e-scooter > Wheeling the e-scooter off its dock > Heading to the Workshop > Pulling on nitrile gloves > +8 | running 104s | 12 | 42 | 67 | 40 |
+| 17:55-17:58 | skill | Walking to the Home-built ultralight airplane > Practising flying the airplane (run 1 of 2) > Bringing the airplane home | ok 76s | 8 | 15 | 46 | 13 |
+| 17:58-18:03 | vorder | Unplugging the e-scooter > Walking to the e-scooter > Wheeling the e-scooter off its dock > Delivering Farm produce box (eggs & hay) > Fulfilled: Farm produce box (eggs & hay) > Walking in the rain under his umbrella > +3 | ok 0s | 12 | 26 | 81 | 31 |
+| 18:03-18:07 | skill | Preflight walk-around > Walking to the helicopter > Practising flying the helicopter (run 1 of 2) > Preflight walk-around > Walking to the helicopter > Bringing the helicopter home | ok 117s | 1 | 29 | 73 | 13 |
+| 18:07-18:11 | vorder: Looking round the edge of the west woods | Off to the edge of the west woods > Walking to the edge of the west woods > Looking round the edge of the west woods | false 0s | 13 | 0 | 57 | 15 |
+| 18:11-18:16 | boat | Walking to the rowboat > Rowing the rowboat out onto the lake > Rowing the rowboat back to the dock > Bringing the rowboat in at the dock > Back from the lake > Walking in the rain under his umbrella | ok 114s | 3 | 61 | 39 | 73 |
+| 18:16-18:17 | skill | Walking to the pickup truck > Practising driving the pickup truck (run 1 of > Bringing the pickup truck home > Parking the pickup truck at its bay | ok 30s | 14 | 4 | 11 | 18 |
+| 18:17-18:17 | vorder |  | false 0s | 0 | 0 | 0 | 0 |
+| 18:17-18:18 | mail | Walking to Post Office > Post Office > Unwrapping 3D printer | ok 28s | 10 | 6 | 22 | 3 |
+| 18:18-18:23 | own idea: Thinking about the 3D printer | Lost in thought > Thinking about the 3D printer > Meeting a new robot friend | - | 10 | 63 | 0 | 0 |
+| 18:23-18:25 | own idea: Looking over the garden | Off to the garden > Walking to the garden > Looking over the garden | - | 13 | 56 | 6 | 0 |
+| 18:25-18:34 | workshop | Unplugging the e-scooter > Walking to the e-scooter > Wheeling the e-scooter off its dock > Heading to the north building > Walking over to the north building > Taking the stair to floor 2 > +11 | running 192s | 2 | 111 | 137 | 37 |
+| 18:34-18:42 | skill | Walking to the dump truck > Practising driving the dump truck (run 1 of 2 > Bringing the dump truck home > Parking the dump truck at its bay > Retrieving the Bent steel bar from the Storeh > Ordering Bent steel bar on AS/RS (BAY A-18) > +13 | ok 66s | 39 | 41 | 94 | 89 |
+| 18:42-18:42 | vorder |  | false 0s | 0 | 0 | 0 | 0 |
+| 18:42-18:51 | boat | Walking to the rowboat > Rowing the rowboat out onto the lake > Rowing the rowboat back to the dock > Bringing the rowboat in at the dock > Back from the lake > Retrieving the loaf of bread from the Storeho > +11 | ok 119s | 18 | 116 | 35 | 102 |
+| 18:51-19:03 | skill | Walking to the concrete mixer truck > Practising driving the concrete mixer truck ( > Bringing the concrete mixer truck home > Parking the concrete mixer truck at its bay | ok 186s | 25 | 7 | 44 | 144 |
+| 19:03-19:12 | dig | Retrieving the shovel from the Storehouse > Pulling the leather work gloves on > Ordering A shovel on AS/RS (BAY A-08) > Retrieving A shovel from BAY A-08... > A shovel arriving on conveyor belt (BAY A-08) > A shovel arrived at pickup! > +9 | dug 229s | 8 | 169 | 84 | 155 |
+| 19:12-19:12 | vorder |  | false 0s | 0 | 0 | 0 | 0 |
+| 19:12-19:28 | shop | Building his own shop website > Listed 6 × 1 L glass bottle of cream-top whol | ok 464s | 10 | 460 | 16 | 0 |
+| 19:28-19:30 | explore | Walking to Mountain Overlook > Mountain Overlook | ok 0s | 10 | 4 | 62 | 0 |
+| 19:30-19:36 | workshop | Unplugging the e-scooter > Walking to the e-scooter > Wheeling the e-scooter off its dock > Heading to the Workshop > Pulling on nitrile gloves > Shaking the resin, filling the tank > +7 | running 125s | 6 | 40 | 87 | 20 |
+| 19:36-19:41 | skill | Walking to the heavy wrecker tow truck > Practising driving the tow truck (run 1 of 2) > Parking the heavy wrecker tow truck at its ba | false 99s | 21 | 16 | 36 | 62 |
+| 19:41-19:47 | explore | Walking to West Wildflower Meadow > Inspecting Wildflowers > Retrieving the Snapped snow shovel from the S > Pulling the leather work gloves on > Ordering Snapped snow shovel on AS/RS (BAY A- > Retrieving Snapped snow shovel from BAY A-10. > +11 | ok 0s | 14 | 34 | 71 | 94 |
+| 19:47-19:50 | skill | Walking to the rowboat > Rowing the rowboat out onto the lake | false 74s | 2 | 15 | 10 | 0 |
+| 19:50-19:57 | vorder: Welding "Welded Wave: lake" | Welding "Welded Wave: lake" > Researching MIG welding steel > Learned how MIG welding steel is done | false 0s | 6 | 154 | 11 | 61 |
+| 19:57-19:58 | browse | Walking to NetNode Cyber Cafe > Out and about > Taking the leather work gloves off | ok 26s | 15 | 5 | 13 | 0 |
+| 19:58-19:58 | own idea: Welding "Abstract study of his garden soil" | Welding "Abstract study of his garden soil" | - | 3 | 15 | 20 | 0 |
+| 19:58-20:06 | skill | Preflight walk-around > Walking to the hot air balloon > Flying the hot air balloon over the beach > Walking in the rain under his umbrella > Preflight walk-around > Walking to the hot air balloon > +1 | false 128s | 13 | 22 | 60 | 82 |
+| 20:06-20:06 | workshop |  | false 0s | 0 | 0 | 0 | 0 |
+| 20:06-20:06 | vorder |  | false 0s | 0 | 0 | 0 | 0 |
+| 20:06-20:10 | boat | Walking to the rowboat > Rowing the rowboat out onto the lake > Rowing the rowboat back to the dock > Bringing the rowboat in at the dock > Back from the lake | ok 100s | 18 | 3 | 48 | 97 |
+| 20:10-20:16 | dig | Retrieving the shovel from the Storehouse > Pulling the leather work gloves on > Ordering A shovel on AS/RS (BAY A-08) > Retrieving A shovel from BAY A-08... > A shovel arriving on conveyor belt (BAY A-08) > A shovel arrived at pickup! > +4 | dug 192s | 6 | 163 | 29 | 0 |
+| 20:16-20:17 | workshop |  | false 0s | 0 | 0 | 0 | 0 |
+| 20:17-20:18 | explore | Walking to Alpine Gold Vein Ridge > Out and about > Taking the leather work gloves off | ok 0s | 15 | 5 | 32 | 0 |
+| 20:18-20:18 | explore | Walking to Alpine Gold Vein Ridge > Out and about | ok 0s | 0 | 7 | 4 | 0 |
+| 20:18-20:19 | vorder | Evolving His Worldview | false 0s | 0 | 3 | 3 | 0 |
+| 20:19-20:21 | skill | Walking to the pickup truck > Practising driving the pickup truck (run 1 of > Bringing the pickup truck home | ok 47s | 16 | 0 | 6 | 24 |
+| 20:21-20:23 | own idea: Watching the wind sock | Walking to the wind sock > Watching the wind sock | - | 7 | 0 | 12 | 14 |
+| 20:23-20:27 | boat | Walking to the rowboat > Rowing the rowboat out onto the lake > Rowing the rowboat back to the dock > Bringing the rowboat in at the dock > Back from the lake > Walking in the rain under his umbrella | ok 101s | 11 | 62 | 14 | 86 |
+| 20:27-20:27 | workshop |  | false 0s | 0 | 0 | 0 | 0 |
+| 20:27-20:30 | boat | Walking to the rowboat > Rowing the rowboat out onto the lake > Rowing the rowboat back to the dock > Bringing the rowboat in at the dock > Back from the lake | ok 71s | 14 | 6 | 7 | 62 |
+| 20:30-20:43 | skill | Practising driving the concrete mixer truck > Walking to the concrete mixer truck > Practising driving the concrete mixer truck ( > Bringing the concrete mixer truck home > Parking the concrete mixer truck at its bay > Walking in the rain under his umbrella | ok 195s | 4 | 0 | 49 | 333 |
+| 20:43-20:48 | workshop | Retrieving the loaf of bread from the Storeho > Ordering A loaf of bread on AS/RS (BAY A-27) > Retrieving A loaf of bread from BAY A-27... > A loaf of bread arriving on conveyor belt (BA > A loaf of bread arrived at pickup! > Eating some of the loaf of bread | false 0s | 9 | 9 | 48 | 0 |
+| 20:48-20:52 | skill | Walking to the tandem-axle grain truck with a > Opening the gate > Walking to the tandem-axle grain truck with a > Shutting the gate > Walking to the tandem-axle grain truck with a > Practising driving the tandem-axle grain truc > +3 | ok 96s | 5 | 102 | 69 | 21 |
+| 20:52-21:07 | workshop | Unplugging the e-scooter > Opening the gate > Unplugging the e-scooter > Shutting the gate > Unplugging the e-scooter > Walking to the e-scooter > +31 | ok 182s | 17 | 149 | 190 | 87 |
+| 21:07-21:09 | skill | Walking to the rowboat > Rowing the rowboat out onto the lake | false 74s | 1 | 15 | 10 | 0 |
+| 21:09-21:16 | vorder | Delivering: Farm produce box (hay & milk) > Checking my PO box > Heading to bed > Asleep > Woke up rested | ok 0s | 11 | 158 | 26 | 61 |
+| 21:16-21:20 | vorder: Looking round the mountain slope | Off to the mountain slope > Walking to the mountain slope > Looking round the mountain slope | false 0s | 8 | 1 | 59 | 0 |
+| 21:20-21:25 | skill | Walking to the tracked asphalt paver with a h > Practising running the asphalt paver (run 1 o > Parking the tracked asphalt paver with a heat | false 94s | 29 | 61 | 31 | 62 |
+| 21:25-21:25 | vorder |  | false 0s | 0 | 0 | 0 | 0 |
+| 21:25-21:28 | stargaze | Retrieving the telescope from the Storehouse > Taking the leather work gloves off > Ordering A telescope on AS/RS (BAY A-25) > Retrieving A telescope from BAY A-25... > A telescope arriving on conveyor belt (BAY A- > A telescope arrived at pickup! > +7 | ok 71s | 4 | 26 | 66 | 19 |
+| 21:28-21:31 | own idea: Sitting by the lake | Walking to the lakeshore > Sitting by the lake | - | 5 | 2 | 8 | 0 |
+| 21:31-21:38 | boat | Walking to the rowboat > Rowing the rowboat out onto the lake > Rowing the rowboat back to the dock > Bringing the rowboat in at the dock > Back from the lake > Unplugging the e-scooter > +11 | ok 99s | 26 | 98 | 46 | 109 |
+| 21:38-21:42 | boat | Walking to the rowboat > Rowing the rowboat out onto the lake > Rowing the rowboat back to the dock > Bringing the rowboat in at the dock > Back from the lake | ok 111s | 1 | 16 | 14 | 95 |
+| 21:42-21:43 | vorder | Delivering: Farm produce box (hay & milk) > Checking my PO box | ok 0s | 14 | 1 | 8 | 0 |
+| 21:43-21:45 | explore | Walking to Alpine Gold Vein Ridge > Alpine Gold Vein Ridge | ok 0s | 7 | 4 | 72 | 0 |
+| 21:45-21:50 | skill | Walking to the mountain bike > Practising riding the bike (run 1 of 2) > Parking the mountain bike at its bay > Needs sturdy shovel to keep digging | false 83s | 22 | 2 | 69 | 36 |
+| 21:50-21:59 | vorder: Thinking about the idea of "Garden Biogeochemistry Craft" | Lost in thought > Thinking about the idea of "Garden Biogeochem > Unplugging the e-scooter > Walking to the e-scooter > Wheeling the e-scooter off its dock > Heading to the Workshop > +22 | false 0s | 4 | 148 | 79 | 40 |
+| 21:59-22:07 | skill | Walking to the motor grader with a 14 ft mold > Practising driving the motor grader (run 1 of > Walking in the rain under his umbrella > Parking the motor grader with a 14 ft moldboa > Tidy-up time: going through his things | false 166s | 10 | 19 | 35 | 179 |
+| 22:07-22:11 | vorder | Unplugging the e-scooter > Walking to the e-scooter > Wheeling the e-scooter off its dock > Delivering Farm produce box (hay & milk) > Fulfilled: Farm produce box (hay & milk) > Checking my PO box > +2 | ok 0s | 15 | 24 | 55 | 18 |
+| 22:11-22:11 | vorder |  | false 0s | 0 | 0 | 0 | 0 |
+| 22:11-22:19 | boat | Walking to the rowboat > Rowing the rowboat out onto the lake > Rowing the rowboat back to the dock > Bringing the rowboat in at the dock > Back from the lake > Unplugging the e-scooter > +12 | ok 115s | 14 | 66 | 52 | 120 |
+| 22:19-22:22 | skill | Walking to the heavy wrecker tow truck > Practising driving the tow truck (run 1 of 2) > Bringing the tow truck home > Parking the heavy wrecker tow truck at its ba | ok 76s | 2 | 7 | 36 | 37 |
+| 22:22-22:22 | vorder |  | false 0s | 0 | 0 | 0 | 0 |
+| 22:22-22:29 | browse | Walking to NetNode Cyber Cafe > Out and about > Unplugging the e-scooter > Walking to the e-scooter > Wheeling the e-scooter off its dock > Heading to the Workshop > +15 | ok 44s | 8 | 58 | 103 | 34 |
+| 22:29-22:32 | own idea: Looking round Pass Road behind the Workshop | Off to Pass Road behind the Workshop > Walking to Pass Road behind the Workshop > Looking round Pass Road behind the Workshop | - | 11 | 6 | 11 | 0 |
+| 22:32-22:35 | vorder | Unplugging the e-scooter > Walking to the e-scooter > Wheeling the e-scooter off its dock > Delivering Custom 3D print build: A DLP-print > Fulfilled: Custom 3D print build: A DLP-print > Checking my PO box > +2 | ok 0s | 17 | 85 | 35 | 17 |
+| 22:35-22:39 | skill | Walking to the rowboat > Rowing the rowboat out onto the lake > Rowing the rowboat back to the dock > Bringing the rowboat in at the dock > Back from the lake > Walking in the rain under his umbrella | ok 111s | 12 | 16 | 15 | 95 |
+| 22:39-22:39 | vorder |  | false 0s | 0 | 0 | 0 | 0 |
+| 22:39-22:41 | shopmaker | Retrieving the handmade oak bench from the St > Ordering A handmade oak bench on AS/RS (BAY A > Retrieving A handmade oak bench from BAY A-03 > A handmade oak bench arriving on conveyor bel > A handmade oak bench arrived at pickup! > Carrying the handmade oak bench out to sit on > +6 | ok 43s | 1 | 31 | 36 | 0 |
+| 22:41-22:42 | browse | Walking to NetNode Cyber Cafe > Out and about | ok 14s | 6 | 1 | 4 | 0 |
+| 22:42-22:42 | browse | Walking to NetNode Cyber Cafe > Out and about | ok 0s | 0 | 4 | 10 | 0 |
+| 22:42-22:45 | stargaze | Retrieving the telescope from the Storehouse > Ordering A telescope on AS/RS (BAY A-25) > Retrieving A telescope from BAY A-25... > A telescope arriving on conveyor belt (BAY A- > A telescope arrived at pickup! > Setting up the telescope in the meadow > +8 | ok 30s | 10 | 19 | 47 | 0 |
+| 22:45-22:46 | upgrade | Walking to NetNode Cyber Cafe > Out and about > Coding a world upgrade at NetNode | needs-materials 23s | 13 | 16 | 13 | 0 |
+| 22:46-22:58 | skill | Walking to the Home-built ultralight airplane > Practising flying the airplane (run 1 of 2) > Bringing the airplane home > Unplugging the e-scooter > Walking to the e-scooter > Wheeling the e-scooter off its dock > +15 | ok 87s | 7 | 53 | 218 | 61 |
+| 22:58-22:58 | browse | Walking to NetNode Cyber Cafe > Out and about | ok 15s | 4 | 6 | 2 | 0 |
+| 22:58-23:04 | plant | Researching pouring a concrete path or pad > Learned how pouring a concrete path or pad is | researching 0s | 5 | 160 | 22 | 0 |
+| 23:04-23:12 | vorder: Thinking about the plan for taking a scenic coastal unwind | Lost in thought > Off to the garden for something to eat > Eating Blueberries > Thinking about the plan for taking a scenic c > Tidy-up time: going through his things | false 0s | 6 | 213 | 9 | 0 |
+| 23:12-23:23 | skill | Walking to the KX308 excavator > Practising operating the excavator (run 1 of  > Walking to the low-loader: a heavy-haul tract > Hauling the kx308 excavator to the new site o > Unloading the kx308 excavator at the new site > Walking to the KX308 excavator > +7 | ok 233s | 16 | 41 | 88 | 131 |
+| 23:23-23:27 | boat | Walking to the rowboat > Rowing the rowboat out onto the lake > Rowing the rowboat back to the dock > Bringing the rowboat in at the dock > Back from the lake | ok 107s | 9 | 2 | 45 | 135 |
+| 23:27-23:28 | vorder: A visit to Bean & Byte | Walking to Bean & Byte Cafe > Bean & Byte Cafe | false 0s | 11 | 0 | 4 | 0 |
+| 23:28-23:32 | shop | Updating his shop website > Listed an sla-printed resin jewellery master  | ok 113s | 0 | 100 | 25 | 0 |
+| 23:32-23:34 | own idea: Looking over the garden | Walking to the garden > Looking over the garden | - | 0 | 4 | 8 | 0 |
+| 23:34-23:37 | own idea: Looking closely at the wildflowers | Off to the wildflowers west of the cafe > Walking to the wildflowers west of the cafe > Looking closely at the wildflowers | - | 6 | 60 | 5 | 0 |
+| 23:37-23:40 | vorder: Looking round the edge of the west woods | Off to the edge of the west woods > Walking to the edge of the west woods > Looking round the edge of the west woods | false 0s | 13 | 60 | 26 | 0 |

@@ -144,11 +144,10 @@ function softOf(mat) { const S = mat && mat.userData && SURFACES[mat.userData.su
 function softName(obj) { return obj.userData.itemName || obj.name || ''; }
 // Small soft things are held in one hand, gathered at their middle, and hang from it on both sides (js/animations.js)
 // (by its size alone, 0.45 m: it must not change hands while his arms move)
-function softInOneHand(obj) { return Boolean(obj.userData.soft) && Math.max(keloCarrySize(obj).x, keloCarrySize(obj).z) < 0.72; }
+function softInOneHand(obj) { return softBends(obj) && Math.max(keloCarrySize(obj).x, keloCarrySize(obj).z) < 0.72; }
 
-// Get a thing ready to bend: its parts in its own space, cut finely enough. Null when it is rigid. Its shapes are its own
-// copies while it is held; softRelease puts the originals back.
-function softPrepare(obj) {
+// Does it bend, and how: its parts in its own space, or null when it is rigid
+function softLook(obj) {
       if (typeof keloLongKind === 'function' && keloLongKind(obj)) return null;   // (a broom's bristles are soft, its handle is not: js/longtools.js)
       if (obj.userData.hangAt) return null;   // (a packed bag hangs by its loop and swings, js/animations.js: it is not draped over his hands)
       if (/baseball glove|fielding glove|ball glove|\bmitt\b/i.test(softName(obj))) return null;   // (thick stiff leather, laced and stuffed: it keeps its shape)
@@ -162,11 +161,26 @@ function softPrepare(obj) {
         all += A; if (c) { soft += A; cSum += c * A; } _soB.union(b);
         parts.push({ mesh: o, M, c, box: b });
       });
+      // (a hard part as large as the thing itself, two ways at least: a frame, a case. It bends nowhere: a 3D printer hung over his right hand like a rag)
+      { const T = _soB.getSize(new THREE.Vector3()); if (parts.some(p => { const s = p.box.getSize(_soV); return !p.c && ['x', 'y', 'z'].filter(k => s[k] > 0.6 * T[k] && s[k] * m > 0.12).length > 1; })) return null; }
       if (!soft || soft < all * SOFT.share) return null;
       const size = _soB.getSize(new THREE.Vector3()), thick = Math.min(size.x, size.y, size.z) * m;
       // (a shaped thing, sewn and stuffed, is stiffer than a flat one: a boot stands, a shirt or an empty glove doesn't)
       const c = cSum / soft * (1 + Math.pow(thick / 0.12, 3)) * (glove ? 0.62 : 1), box = _soB.clone();
       if (softDroop(Math.max(size.x, size.z) * m * 0.6, c) < 0.03) return null;
+      return { parts, size, m, c, box, glove, thick };
+    }
+// Whether it bends in his hands (userData.soft only says that some part of it could, js/surfaces.js: for its four rubber feet a 3D printer hung over his right
+// hand like a rag). Looked at once, as soon as its real model is there
+function softBends(obj) {
+      const u = obj.userData; if (!u.soft || u.realModelPending) return Boolean(u.soft);
+      if (u.bends === undefined) u.bends = Boolean(softLook(obj));
+      return u.bends;
+    }
+// Get a thing ready to bend: its parts in its own space, cut finely enough. Null when it is rigid. Its shapes are its own
+// copies while it is held; softRelease puts the originals back.
+function softPrepare(obj) {
+      const L = softLook(obj); if (!L) return null; const { parts, size, m, c, box, glove, thick } = L;
       const cap = SOFT.maxVerts / parts.filter(p => p.c).length;
       parts.forEach(p => {
         const o = p.mesh; p.orig = o.geometry; p.shared = o.userData.sharedGeometry; p.inv = p.M.clone().invert(); p.culled = o.frustumCulled;

@@ -161,27 +161,28 @@ function laBuildBeach(W) {
         g.add(t);
       };
       PP.towers.forEach(T => tower(T.f, T.py, T.num));
-      // surfboard racks near the beach access (off its links)
+      // surfboard racks near the beach access (off its links): real longboards (js/lahollywood.js laGarmentStock)
+      const boards = [];
       PP.racks.forEach(c => {
         const y = laGroundLocal(c.x, c.z);
-        [-1.1, 1.1].forEach(dz => laBox(g, 0.12, 1.8, 0.12, M.boardwalk, c.x, y + 0.9, c.z + dz));
-        laBox(g, 0.12, 0.12, 2.4, M.boardwalk, c.x, y + 1.5, c.z);
-        [0xf59e0b, 0x38bdf8, 0xef4444].forEach((col, k) => {
-          const b = new THREE.Mesh(new THREE.CapsuleGeometry(0.24, 2.2, 4, 8), new THREE.MeshStandardMaterial({ color: col, roughness: 0.4 }));
-          b.scale.z = 0.25; b.position.set(c.x + 0.15, y + 1.25, c.z - 0.65 + k * 0.65); b.rotation.z = -0.15; g.add(b);
-        });
+        // (a rail of timber at the height of his chest and one at his shins; the boards lean on it, noses up, a hand's breadth between)
+        [-1.6, 1.6].forEach(dz => laBox(g, 0.15, 2.0, 0.15, M.boardwalk, c.x, y + 0.9, c.z + dz));
+        [0.55, 1.75].forEach(h => laBox(g, 0.08, 0.15, 3.5, M.boardwalk, c.x + 0.1, y + h, c.z));
+        [0xf2b23e, 0x8fd0ea, 0xe8715f].forEach((color, k) => boards.push(laBoardUp(c.x + 0.42, y + 0.02, c.z - 1.05 + k * 1.05, Math.PI / 2, 0.12, color)));
       });
+      if (boards.length) boards.forEach((b, i) => { if (i % 3 === 0) laSeenNear(W, [laGarmentStock(g, boards.slice(i, i + 3)).group], () => ({ x: b.m[12], z: b.m[14] }), 120); });
       // shade cabanas and umbrellas dotted over the sand
       const cols = [0xef4444, 0x3b82f6, 0xfacc15, 0x22c55e, 0xf472b6];
       // (over the sand either side of the beach promenade, clear of the pier, the courts, the beach walk and its links
       // and the lines he walks down to the water: laBeachPropPlan)
+      const sand = laPatioSet(g, 'sand');
       PP.umbrellas.forEach(({ i, x, z }) => {
         const c = { x, z }, y = laGroundLocal(c.x, c.z);
-        laCyl(g, 0.06, 0.06, 3.8, M.white, c.x, y + 1.9, c.z, 6);
-        const cone = new THREE.Mesh(new THREE.ConeGeometry(2.2, 0.8, 10), new THREE.MeshStandardMaterial({ color: cols[i % cols.length], roughness: 0.7, side: THREE.DoubleSide }));
-        cone.position.set(c.x, y + 3.9, c.z); cone.castShadow = true; g.add(cone);
-        laBox(g, 1.4, 0.04, 2.8, new THREE.MeshStandardMaterial({ color: cols[(i + 2) % cols.length], roughness: 0.9 }), c.x + 1.5, y + 0.03, c.z, { shadow: false });
+        // (the parasol of the kit, its foot 25 cm in the sand, and a towel beside it)
+        sand.parasol(c.x, y - 0.4, c.z, cols[i % cols.length], i * 0.7);
+        sand.piece('towel', c.x + 1.5, y + 0.01, c.z, ((i * 37) % 9 - 4) * 0.03, { cloth: cols[(i + 2) % cols.length], stripe: 0xf3efe6 });
       });
+      sand.done();
       // the beach promenade along the sand (L-102) and its angled paths up to the promenade at the top: 3 m concrete
       // on the sand, following its fall
       const walkMat = laFloor('concrete', { size: null, color: 0xbdb5a5 });
@@ -254,15 +255,17 @@ function laStringLights(W, pts, h = 4.6, sag = 0.7) {
       for (let i = 1; i < pts.length; i++) { const a = pts[i - 1], b = pts[i], n = Math.max(1, Math.round(Math.hypot(b.x - a.x, b.z - a.z) / 6)); for (let k = 0; k < n; k++) { const t = (k + 0.5) / n; pools.push({ x: a.x + (b.x - a.x) * t, y: Math.max(LA_CURB, a.y || 0), z: a.z + (b.z - a.z) * t, size: 12, k: 0.75 }); } }
       const mat = new THREE.MeshStandardMaterial({ color: 0xfff1c2, emissive: 0xffd27a, emissiveIntensity: 1.2 });
       W.nightMats = W.nightMats || [];
-      W.nightMats.push({ mat, on: 3.2, day: 0.6 });
-      const im = new THREE.InstancedMesh(new THREE.SphereGeometry(0.09, 8, 6), mat, bulbs.length);
-      const m4 = new THREE.Matrix4();
-      bulbs.forEach(([x, y, z], i) => { m4.makeTranslation(x, y, z); im.setMatrixAt(i, m4); });
+      W.nightMats.push({ mat, on: 2.4, day: 0.6 });   // (at 3.2 every bulb was a ball of light as big as his head, BUG-754)
+      const bulb = laPatioSet(null, '').piece('bulb', 0, 0, 0).shapes().glow.geo, im = new THREE.InstancedMesh(bulb, mat, bulbs.length), m4 = new THREE.Matrix4();
+      im.name = 'la-string-bulbs'; im.castShadow = false; im.userData.noShadow = true;
+      bulbs.forEach(([x, y, z], i) => { m4.makeRotationY(i * 1.7).setPosition(x, y, z); im.setMatrixAt(i, m4); });
       W.group.add(im);
-      // the posts
-      const posts = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.06, 0.08, h + 0.4, 6).translate(0, (h + 0.4) / 2, 0), laMaterials().steel, pts.length);
-      pts.forEach((p, i) => { m4.makeTranslation(p.x, p.y || 0, p.z); posts.setMatrixAt(i, m4); });
-      W.group.add(posts);
+      // the cable they hang from by their sockets, and the posts: 60 mm steel tube on a base plate, all one drawing (js/lapatio.js)
+      const up = new THREE.Vector3(0, 1, 0), at = new THREE.Vector3(), to = new THREE.Vector3(), q = new THREE.Quaternion(), s = new THREE.Vector3(), S = laPatioSet(W.group, `string-${(W.stringSets = (W.stringSets || 0) + 1)}`);
+      const wire = 0.12;   // (the kit's 60 mm tube as a cable of 7 mm)
+      for (let i = 1; i < bulbs.length; i++) { at.set(...bulbs[i - 1]); to.set(...bulbs[i]).sub(at); const l = to.length(); if (l < 1e-3) continue; q.setFromUnitVectors(up, to.divideScalar(l)); S.pieces([['cable', new THREE.Matrix4().compose(at, q, s.set(LA_U * wire, l, LA_U * wire))], ['socket', new THREE.Matrix4().makeScale(LA_U, LA_U, LA_U).setPosition(at)]]); }
+      pts.forEach(p => { const H = (h + 0.1) / LA_U, T = (dy, k) => new THREE.Matrix4().makeScale(LA_U, LA_U * k, LA_U).setPosition(p.x, (p.y || 0) + dy * LA_U, p.z); S.pieces([['postbase', T(0, 1)], ['postshaft', T(0, H)], ['postcap', T(H, 1)]]); });
+      S.done();
     }
 
 // --- The pier ----------------------------------------------------------------------------------------------
@@ -394,7 +397,7 @@ function* laBuildPier(W) {
         W.pierStalls[st.id] = { id: st.id, title: st.title, label: stallNames[i], x, z: st.z, stallZ: z, y: Y };
       });
       laStands(W, g, stands, stallLamp);
-      for (let i = 0; i < 3; i++) laBox(g, 2.8, 0.72, 0.75, deck, walk.a.x + 6 + i * 10, Y + 0.36, walk.b.z - 1.2);
+      for (const x of LA_PIER_BENCH.at) laBox(g, LA_PIER_BENCH.half * 2, 0.72, 0.75, deck, walk.a.x + x, Y + 0.36, walk.b.z - 1.2);
       yield;
       // The Ferris wheel on the square: two A-frames holding the axle, a lit rim and spokes that turn,
       // sixteen gondolas that hang level; a loading platform at the bottom
@@ -405,7 +408,7 @@ function* laBuildPier(W) {
       const wheel = new THREE.Group();
       wheel.position.set(wc.x, hubY, wc.z);
       wheel.userData.laKeep = true;
-      const rimMat = laPolNightMat(W, { color: 0xf8fafc, emissive: 0xffe49e, on: 1.9, day: 0.25, roughness: 0.4, metalness: 0.5 });
+      const rimMat = laPolNightMat(W, { color: 0xf8fafc, emissive: 0xffc05a, on: 1.6, day: 0.25, roughness: 0.4, metalness: 0.5 });
       [-1.4, 1.4].forEach(dz => { const rim = new THREE.Mesh(new THREE.TorusGeometry(R, 0.16, 6, 64), rimMat); rim.position.z = dz; wheel.add(rim); const inner = new THREE.Mesh(new THREE.TorusGeometry(R * 0.55, 0.11, 6, 48), rimMat); inner.position.z = dz; wheel.add(inner); });
       for (let i = 0; i < 16; i++) { const a = i / 16 * Math.PI * 2; [-1.4, 1.4].forEach(dz => { const sp = new THREE.Mesh(new THREE.BoxGeometry(R, 0.1, 0.1), frame); sp.position.set(Math.cos(a) * R / 2, Math.sin(a) * R / 2, dz); sp.rotation.z = a; wheel.add(sp); }); }
       laMergeStatic(wheel);
@@ -1180,6 +1183,58 @@ async function laVisitPierObs(W) {
       await laWalkPier([{ x: (OB.x0 + OB.x1) / 2, z: OB.z0 + 3.2, y: LA_PIER_Y }]);
     }
 
+// What fills the arcade hall (59 by 20 m: eighteen cabinets stood in it one by one on black): each game he may play has its neighbours either
+// side, shoulder to shoulder as they are set out, and there are crane machines by the front, air hockey in the aisles' middle, rolling lanes
+// along the back, a carpet with its pattern, tubes of light round the walls and prizes behind the counter. Clear: the way in (x 0) and the
+// three aisles before the rows (z -5, -12.5, -20), where he walks (laPlayArcade)
+const LA_ARCADE_SCREENS = 6;
+function laArcadeScreens() {   // six games, one picture: a maze, a shooter, a road race, falling blocks, a fight in space, a title
+      const c = document.createElement('canvas'), n = 192; c.width = n * 3; c.height = n * 2; const x = c.getContext('2d'); let seed = 7; const R = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+      const cell = (i, f) => { x.save(); x.beginPath(); x.rect(i % 3 * n, Math.floor(i / 3) * n, n, n); x.clip(); x.translate(i % 3 * n, Math.floor(i / 3) * n); f(); x.fillStyle = '#ffffff'; x.font = 'bold 13px monospace'; x.textAlign = 'left'; x.fillText('1UP ' + String(Math.floor(R() * 90) * 10).padStart(5, '0'), 8, 16); x.restore(); }, bg = q => { x.fillStyle = q; x.fillRect(0, 0, n, n); };
+      cell(0, () => { bg('#02030f'); x.strokeStyle = '#2f55ff'; x.lineWidth = 4; for (let i = 0; i < 5; i++) for (let k = 0; k < 4; k++) x.strokeRect(14 + i * 35, 30 + k * 40, 22, 24); x.fillStyle = '#ffe9b0'; for (let i = 0; i < 60; i++) x.fillRect(8 + (i % 12) * 15, 24 + Math.floor(i / 12) * 40, 3, 3); x.fillStyle = '#ffd400'; x.beginPath(); x.moveTo(98, 104); x.arc(98, 104, 10, 0.5, 5.7); x.fill(); ['#ff4a4a', '#59e0ff', '#ff9be0'].forEach((q, i) => { x.fillStyle = q; x.fillRect(40 + i * 46, 58 + i * 40, 15, 17); }); });
+      cell(1, () => { bg('#04020c'); for (let r = 0; r < 4; r++) for (let i = 0; i < 8; i++) { x.fillStyle = ['#7dff6a', '#ff6ad5', '#6ad8ff', '#ffd35a'][r]; x.fillRect(16 + i * 20, 32 + r * 20, 12, 9); x.fillRect(13 + i * 20, 36 + r * 20, 18, 3); } x.fillStyle = '#ffffff'; x.fillRect(92, 130, 2, 14); x.fillStyle = '#4aff8a'; x.fillRect(82, 170, 24, 8); x.fillRect(91, 163, 6, 8); });
+      cell(2, () => { const g = x.createLinearGradient(0, 0, 0, 96); g.addColorStop(0, '#2a1a7a'); g.addColorStop(1, '#ff8a4a'); x.fillStyle = g; x.fillRect(0, 0, n, 96); x.fillStyle = '#ffe27a'; x.beginPath(); x.arc(96, 88, 26, 0, 7); x.fill(); x.fillStyle = '#1f7a3a'; x.fillRect(0, 96, n, 96); x.fillStyle = '#4c4c58'; x.beginPath(); x.moveTo(88, 96); x.lineTo(104, 96); x.lineTo(190, 192); x.lineTo(2, 192); x.fill(); x.fillStyle = '#f4f4f4'; [[95, 102, 2, 6], [94, 118, 4, 12], [92, 146, 8, 24]].forEach(q => x.fillRect(...q)); x.fillStyle = '#e0302a'; x.fillRect(104, 150, 42, 18); x.fillStyle = '#101018'; x.fillRect(108, 166, 9, 9); x.fillRect(133, 166, 9, 9); });
+      cell(3, () => { bg('#0a0a16'); x.fillStyle = '#23233a'; x.fillRect(46, 22, 100, 166); for (let k = 0; k < 6; k++) for (let i = 0; i < 10; i++) if (R() > 0.24) { x.fillStyle = ['#ff5252', '#ffb52e', '#38c6ff', '#66dd55', '#b266ff'][Math.floor(R() * 5)]; x.fillRect(47 + i * 10, 178 - k * 10, 9, 9); } x.fillStyle = '#ffe23a'; [[8, 60], [9, 60], [8, 70], [9, 70]].forEach(([i, y]) => x.fillRect(-4 + i * 10, y, 9, 9)); });
+      cell(4, () => { bg('#000208'); x.fillStyle = '#ffffff'; for (let i = 0; i < 60; i++) x.fillRect(R() * n, R() * n, 1.6, 1.6); x.fillStyle = '#6a4aff'; x.beginPath(); x.arc(150, 56, 32, 0, 7); x.fill(); x.fillStyle = '#ff7a2a'; for (let i = 0; i < 24; i++) { const a = i / 24 * 6.28; x.fillRect(66 + Math.cos(a) * 20 * R(), 118 + Math.sin(a) * 20 * R(), 8, 8); } x.fillStyle = '#d5e6ff'; x.beginPath(); x.moveTo(96, 144); x.lineTo(110, 176); x.lineTo(82, 176); x.fill(); });
+      cell(5, () => { const g = x.createLinearGradient(0, 0, 0, n); g.addColorStop(0, '#7a1fd0'); g.addColorStop(1, '#ff3f8e'); x.fillStyle = g; x.fillRect(0, 0, n, n); x.textAlign = 'center'; x.fillStyle = '#ffe94a'; x.font = 'bold 34px Arial Black, Arial'; x.fillText('STAR', 96, 74); x.fillText('RUNNER', 96, 110); x.fillStyle = '#ffffff'; x.font = 'bold 15px monospace'; x.fillText('INSERT COIN', 96, 156); });
+      const t = new THREE.CanvasTexture(c); keloPictureTexture(t); return t;
+    }
+function laArcadeCarpet() {   // the carpet of such halls: shapes in loud colours thrown over near black, 2.4 m a repeat
+      const c = document.createElement('canvas'), n = 512; c.width = c.height = n; const x = c.getContext('2d'); let seed = 23; const R = () => (seed = (seed * 16807) % 2147483647) / 2147483647, cols = ['#d94a93', '#3fb6d6', '#e0b53e', '#7f56d9', '#4fbf82', '#dd6b3c'];
+      x.fillStyle = '#2a2648'; x.fillRect(0, 0, n, n);
+      const at = (px, py, f) => { for (const a of [-n, 0, n]) for (const b of [-n, 0, n]) { x.save(); x.translate(px + a, py + b); f(); x.restore(); } };
+      for (let i = 0; i < 46; i++) { const px = R() * n, py = R() * n, a = R() * 6.28, k = i % 4, s = 15 + R() * 17, q = cols[i % 6]; at(px, py, () => { x.rotate(a); x.strokeStyle = x.fillStyle = q; x.lineWidth = 6; x.lineCap = 'round'; x.beginPath(); if (k === 0) { x.arc(0, 0, s, 0, 6.3); x.stroke(); } else if (k === 1) { for (let u = -2; u <= 2; u++) x.lineTo(u * s * 0.55, (u & 1 ? 1 : -1) * s * 0.36); x.stroke(); } else if (k === 2) { for (let u = 0; u < 10; u++) { const r = u % 2 ? s * 0.42 : s, w = u / 10 * 6.283; x.lineTo(Math.cos(w) * r, Math.sin(w) * r); } x.fill(); } else { x.moveTo(-s, 0); x.bezierCurveTo(-s / 2, -s, s / 2, s, s, 0); x.stroke(); } }); }
+      for (let i = 0; i < 9000; i++) { x.fillStyle = R() > 0.5 ? 'rgba(255,255,255,0.05)' : 'rgba(0,0,0,0.09)'; x.fillRect(R() * n, R() * n, 2, 2); }
+      const t = new THREE.CanvasTexture(c); keloPictureTexture(t); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 4; return t;
+    }
+function laArcadeRest(W, inner, sh, aw, machines, trim) {
+      const U = LA_U, more = [], D = sh.D, plain = (m, finish = 'paint') => { m.userData.finish = finish; m.userData.lookWeather = 'none (indoors)'; return m; };
+      machines.forEach((m, i) => [-2, -1, 1, 2].forEach(k => { const x = m.x + k * 0.78 * U; if (Math.abs(x) < aw / 2 - 0.7) more.push({ kind: 'cabinet', color: [0x2563eb, 0xdc2626, 0x7c3aed, 0x0d9488, 0xd97706, 0x334155][(i * 3 + k + 2) % 6], x, y: 0, z: m.z, ry: 0 }); }));
+      const stock = laGarmentStock(inner, more);
+      // their screens, one drawing: a picture of a game each
+      const all = machines.concat(more), P = [], T = [], N = [], ix = [], a = -0.15, cy = Math.cos(a), sy = Math.sin(a);
+      all.forEach((m, i) => { const g = (i * 5 + Math.round(m.z)) % LA_ARCADE_SCREENS, k = g < 0 ? g + LA_ARCADE_SCREENS : g, u = k % 3 / 3, v = 1 - Math.floor(k / 3) / 2, n = i * 4; [[-1, -1], [1, -1], [1, 1], [-1, 1]].forEach(([p, q]) => { P.push(m.x + p * 0.5, 2.1 + q * 0.45 * cy, m.z + 0.335 + q * 0.45 * sy); T.push(u + (p + 1) / 6, v - 0.5 + (q + 1) / 4); N.push(0, -sy, cy); }); ix.push(n, n + 1, n + 2, n, n + 2, n + 3); });
+      const geo = new THREE.BufferGeometry(), pic = laArcadeScreens(); geo.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); geo.setAttribute('normal', new THREE.Float32BufferAttribute(N, 3)); geo.setAttribute('uv', new THREE.Float32BufferAttribute(T, 2)); geo.setIndex(ix);
+      const lit = new THREE.Mesh(geo, plain(new THREE.MeshStandardMaterial({ color: 0x0b1220, emissive: 0xffffff, emissiveMap: pic, emissiveIntensity: 1.0, roughness: 0.25 }))); lit.name = 'la-arcade-screens'; lit.userData.laKeep = true; inner.add(lit);
+      // the carpet, laid on the floor
+      const rug = new THREE.PlaneGeometry(aw - 0.5, D - 0.5).rotateX(-Math.PI / 2), ruv = rug.attributes.uv, tile = 2.4 * U; for (let i = 0; i < ruv.count; i++) ruv.setXY(i, rug.attributes.position.getX(i) / tile, rug.attributes.position.getZ(i) / tile);
+      const floor = new THREE.Mesh(rug, plain(new THREE.MeshStandardMaterial({ map: laArcadeCarpet(), roughness: 1 }), 'carpet')); floor.position.set(0, 0.015, -D / 2); floor.receiveShadow = true; floor.name = 'la-arcade-carpet'; floor.userData.laKeep = true; inner.add(floor);
+      // the bigger games
+      const signs = plain(new THREE.MeshStandardMaterial({ color: 0x2a2010, emissive: 0xffc44a, emissiveIntensity: 1.1, roughness: 0.4 })), S = laPatioSet(inner, 'arcade', { glow: signs });
+      [-31, -27.6, -24.2, 24.2, 27.6, 31].forEach(x => S.piece(['claw', 'clawglow'], x, 0, -1.55, Math.PI));
+      [-7.2, 7.2].forEach(x => [-9.3, -16.7].forEach(z => S.piece(['hockey', 'hockeyglow'], x, 0, z)));
+      for (let i = 0; i < 8; i++) [-1, 1].forEach(sd => S.piece(['skee', 'skeeglow'], sd * (12.5 + i * 0.82 * U), 0, -D + 2.7));
+      S.done();
+      // tubes of light round the walls, pink over blue, and shelves of prizes behind the counter
+      const pink = plain(new THREE.MeshStandardMaterial({ color: 0xff5fb0, emissive: 0xff3d9e, emissiveIntensity: 1.3 }));
+      [[pink, 4.7], [trim, 4.35]].forEach(([m, y]) => { laBox(inner, aw - 0.6, 0.07, 0.07, m, 0, y, -D + 0.42, { shadow: false }); [-1, 1].forEach(sd => laBox(inner, 0.07, 0.07, D - 0.8, m, sd * (aw / 2 - 0.42), y, -D / 2, { shadow: false })); });
+      const goods = [], board = new THREE.MeshStandardMaterial({ color: 0xe8e2f2, roughness: 0.6 });
+      [1.5, 2.5, 3.5].forEach((y, r) => { laBox(inner, 9.6, 0.06, 0.7, board, 0, y, -D + 0.62, { shadow: false }); for (let i = 0; i < 12; i++) goods.push({ kind: (i + r) % 3 ? 'ball' : 'bucket', id: 'arcade-prize', color: 0xffffff, x: -4.4 + i * 0.8, y: y + 0.035, z: -D + 0.66, ry: i * 1.1, rack: 'prizes' }); });
+      const prizes = laGarmentStock(inner, goods);
+      // (from afar nobody looks in through its windows: only the games he plays are drawn then)
+      laSeenNear(W, [stock.group, prizes.group, inner.children.find(o => o.name === 'la-patio-metal-arcade')].filter(Boolean), () => laShopToLocal(sh, 0, -D / 2), 45, aw / 2, D / 2);
+    }
+
 // --- The arcade hall and the food stalls on the land end of the pier -----------------------------------------
 function laBuildAmusements(W) {
       const M = laMaterials(), g = new THREE.Group();
@@ -1189,29 +1244,28 @@ function laBuildAmusements(W) {
       // the arcade hall: a big shed with a neon sign, open front facing south onto the seating plaza
       const A = { x0: lot.x0 + 2, x1: lot.x1 - 2, z0: lot.z0 + 2, z1: lot.z0 + 34 }, H = 8.5;
       const wall = new THREE.MeshStandardMaterial({ color: 0x3b2a5a, roughness: 0.6 });
-      const sh = laShopShell(W, { id: 'arcade', name: 'Arcade Hall', Wd: A.x1 - A.x0, D: A.z1 - A.z0, H, x: (A.x0 + A.x1) / 2, z: A.z1, wall, inner: new THREE.MeshStandardMaterial({ color: 0x1e1b3a, roughness: 0.8 }) });
+      const sh = laShopShell(W, { id: 'arcade', name: 'Arcade Hall', Wd: A.x1 - A.x0, D: A.z1 - A.z0, H, x: (A.x0 + A.x1) / 2, z: A.z1, wall, inner: new THREE.MeshStandardMaterial({ color: 0x54468c, roughness: 0.8 }) });
       const aw = sh.Wd;
       const front = new THREE.Group();
       laFrontWall(front, aw, H, [{ x0: -6, x1: 6, y0: 0, y1: 5.2 }, { x0: -18, x1: -9, y0: 1.1, y1: 4.8, glass: true }, { x0: 9, x1: 18, y0: 1.1, y1: 4.8, glass: true }], wall);
       laPolDoor(W, front, 0, 0, -0.15, 0, { w: 5.6, h: 4.8, double: true, slide: true, frameMat: M.steel });
       const neon = laPolSignNight(W, 'ARCADE', 11, 2.2, { bg: null, fg: '#f472b6', on: 2.6, day: 0.6, family: 'Arial Black, Arial, sans-serif' }); neon.position.set(0, 6.8, 0.12); front.add(neon);
-      const arcTrim = laPolNightMat(W, { color: 0x22d3ee, emissive: 0x22d3ee, on: 2.2, day: 0.4 });
+      const arcTrim = laPolNightMat(W, { color: 0x22d3ee, emissive: 0x22d3ee, on: 1.3, day: 0.4 });
       laBox(front, aw - 2, 0.12, 0.12, arcTrim, 0, 5.45, 0.12, { shadow: false });
       laBox(front, aw - 2, 0.12, 0.12, arcTrim, 0, H - 0.15, 0.12, { shadow: false });
       sh.g.add(front);
       laPolRooftopUnits(sh.roof, aw, sh.D, H + 0.35, { count: 2, hatch: true });
       // game cabinets in rows, screens glowing
       const inner = laInteriorGroup(sh.g, sh.F);
-      const scr = [0x22d3ee, 0xf472b6, 0xa3e635, 0xfacc15].map(c => new THREE.MeshStandardMaterial({ color: 0x0b1220, emissive: c, emissiveIntensity: 1.1 }));
       const machines = [];
       for (let r = 0; r < 3; r++) for (let i = 0; i < 7; i++) {
         const x = -aw / 2 + 4 + i * ((aw - 8) / 6), z = -7 - r * 7.5;
         if (Math.abs(x) < 2.2) continue;
         // (the cabinet: a Blender one at real size, tools/blender/items/models/arcade-cabinet.py; its screen glows here)
-        laBox(inner, 1.0, 0.9, 0.06, scr[(i + r) % 4], x, 2.1, z + 0.3, { rx: -0.15, shadow: false });
         machines.push({ x, z, slot: { kind: 'cabinet', color: [0x2563eb, 0xdc2626, 0x7c3aed, 0x0d9488, 0xd97706][(i * 2 + r) % 5], x, y: 0, z, ry: 0 } });
       }
       const cabStock = laGarmentStock(inner, machines.map(m => m.slot));
+      laArcadeRest(W, inner, sh, aw, machines, arcTrim);
       // prize counter at the back
       laCounter(inner, 0, -sh.D + 2.6, 10, 1.06, 0, new THREE.MeshStandardMaterial({ color: 0xdb2777, roughness: 0.5 }), M.white);
       laMergeStatic(sh.g);
@@ -1233,15 +1287,14 @@ function laBuildAmusements(W) {
         W.stalls.push({ x, z: sz + 4.1, label, food, price });
       });
       laStands(W, g, stands, laPolNightMat(W, { color: 0xfff3d6, emissive: 0xffe2b0, on: 1.8, day: 0.4 }));
-      W.tables = [];
+      W.tables = []; const patio = laPatioSet(g, 'stalls');
       for (let i = 0; i < 6; i++) {
         const x = lot.x0 + 7 + (i % 3) * 13, z = sz + 10 + Math.floor(i / 3) * 7.5;
-        laCyl(g, 0.04, 0.04, 3.5, M.steel, x, 2.0, z, 6);
-        const um = new THREE.Mesh(new THREE.ConeGeometry(2.0, 0.65, 10), new THREE.MeshStandardMaterial({ color: [0x0ea5e9, 0xf97316, 0x10b981][i % 3], roughness: 0.6, side: THREE.DoubleSide }));
-        um.position.set(x, 3.8, z); um.castShadow = true; g.add(um);
-        [-1, 1].forEach(sd => intChairLA(g, x + sd * LA_TABLE.cafe.at, z, sd > 0 ? -Math.PI / 2 : Math.PI / 2));
+        patio.parasol(x, LA_CURB + 0.06, z, [0x2f7fa8, 0xd9682f, 0x2f8f6b][i % 3], i * 0.7);
+        [-1, 1].forEach(sd => patio.chair(x + sd * LA_TABLE.cafe.at, LA_CURB + 0.06, z, sd > 0 ? -Math.PI / 2 : Math.PI / 2));
         W.tables.push({ x, y: LA_CURB + 0.06, z });
       }
+      patio.done();
       laMergeStatic(g);
       laBeachTables(W, W.tables);
       W.group.add(g);
@@ -1444,6 +1497,13 @@ async function laSnack(W) {
     }
 
 // Pier Pretzel Stand: warm salted pretzel on the pier walkway (paid or free sample fallback)
+// Where he stands to eat what a stall on the pier sold him: right by the rail opposite it, beside a bench where one stands there (the one before the pretzel stall shut
+// him out: he went off with the pretzel in his hand, came back and bought the next)
+const LA_PIER_BENCH = { at: [6, 16, 26], half: 1.4, by: 0.9 };
+function laPierRail(W, x) {
+      const w = W.pier.walk, off = LA_PIER_BENCH.half + LA_PIER_BENCH.by, b = LA_PIER_BENCH.at.map(d => w.a.x + d).find(q => Math.abs(x - q) < off);
+      return { x: b === undefined ? x : b + (x < b ? -off : off), z: w.b.z - 1.3, y: LA_PIER_Y };
+    }
 async function laPierPretzels(W) {
       const st = W.pierStalls && W.pierStalls.pierPretzels;
       if (!st) return;
@@ -1456,7 +1516,7 @@ async function laPierPretzels(W) {
       const paid = walletCanAfford(4) && walletSpend(4, 'Salted pretzel (pier stand)', 'la-food');
       if (!paid) state.speechBubble = 'A free sample bite of warm pretzel—thank you!';
       await laTake(await laMeal({ name: 'Salted pretzel', model: 'Pretzel', color: 0xd97706 }), laPierV3(st.x, LA_PIER_Y + 1.62, st.stallZ + 2.8), { served: true });
-      await laWalkPier([{ x: st.x, z: W.pier.walk.b.z - 2.6, y: LA_PIER_Y }]);
+      await laWalkPier([laPierRail(W, st.x)]);
       laFacePier(0);
       await laEatIt('Salted pretzel', { key: 'la.snack', t0, lines: ['Salty.', 'Mm.', 'Still warm.'], done: () => laEatTreat({ fill: paid ? 16 : 8 }) });
       state.happiness = Math.min(100, (state.happiness || 0) + 4);
@@ -1545,8 +1605,8 @@ async function laPierLemonade(W) {
       const paid = walletCanAfford(3.5) && walletSpend(3.5, 'Fresh lemonade (pier stand)', 'la-food');
       if (!paid) state.speechBubble = 'Ooh, a tiny tasting cup of lemonade—thanks!';
       await laTake(laLemonadeCup(), laPierV3(st.x, LA_PIER_Y + 1.62, st.stallZ + 2.8), { served: true });
-      // (over to the rail with it: at the stall his hand and the cup went into the counter as he lowered it)
-      await laWalkPier([{ x: st.x, z: W.pier.walk.b.z - 2.6, y: LA_PIER_Y }]);
+      // (over to the rail with it: at the stall his hand and the cup went into the counter as he lowered it. Right by the rail: he stood on the line everybody walks along)
+      await laWalkPier([laPierRail(W, st.x)]);
       laFacePier(0);
       await laEatIt('Fresh lemonade', { drink: true, key: 'la.snack', t0, lines: ['Cold.', 'Refreshing.'], done: () => { state.hydration = Math.min(100, (state.hydration || 0) + (paid ? 28 : 12)); } });
       state.happiness = Math.min(100, (state.happiness || 0) + (paid ? 6 : 3));
@@ -1612,30 +1672,51 @@ function* laBuildBeachShops(W) {
 // Pacific Surf Co.: weathered wood siding, a sign board, fabric awnings, surfboards on the front
 const LA_SURF_HOLES = [{ x0: -9.5, x1: -4.0, y0: 1.2, y1: 5.0 }, { x0: -1.8, x1: 1.8, y0: 0, y1: 4.8 }, { x0: 4.0, x1: 9.5, y0: 1.2, y1: 5.0 }];   // (the front of Pacific Surf Co.: window, door, window)
 const laSurfBattens = (x, H) => { const h = LA_SURF_HOLES.find(o => x > o.x0 - 0.04 && x < o.x1 + 0.04); return h ? [[0, h.y0], [h.y1, H]].filter(([a, b]) => b > a) : [[0, H]]; };
+// Small things that nobody makes out from afar are drawn only with the lens within r of them (of the hall round them, hx and hz to its walls):
+// looked at three times a second. where: their middle, asked when it is first needed
+function laSeenNear(W, things, where, r, hx = 0, hz = 0) {
+      let next = 0, c = null; if (!things.length || !W.ticks) return;
+      W.ticks.push(t => { if (t < next && next - t < 1) return; next = t + 0.3; c = c || where(); const dx = Math.max(0, Math.abs(camera.position.x - W.group.position.x - c.x) - hx), dz = Math.max(0, Math.abs(camera.position.z - W.group.position.z - c.z) - hz), on = dx * dx + dz * dz < r * r; things.forEach(o => { o.visible = on; }); });
+    }
+// A longboard standing up at (x, y, z), nose up, its deck looking along +z turned by ry, leaning back by `lean`
+function laBoardUp(x, y, z, ry, lean, color, leash = false) {
+      const M = new THREE.Matrix4().makeRotationY(ry).multiply(new THREE.Matrix4().makeRotationX(-lean)).multiply(new THREE.Matrix4().makeRotationFromEuler(new THREE.Euler(0, Math.PI / 2, Math.PI / 2, 'YXZ')));
+      return { kind: 'surfboard', id: 'show', color, rack: 'front', leash, m: M.setPosition(new THREE.Vector3(x, y + 1.37 * LA_U * Math.cos(lean), z).add(new THREE.Vector3(Math.sin(ry), 0, Math.cos(ry)).multiplyScalar(-1.37 * LA_U * Math.sin(lean)))).elements.slice() };
+    }
+// Its cladding: cedar boards the sea air has greyed, with their grain (they had the painted walls' stucco, nearly black in the shade)
+function laWeatheredWood() {
+      const m = new THREE.MeshStandardMaterial({ color: 0xcfc1ab, roughness: 0.88 });
+      if (graphics().normalDetail) { const up = (kind, colour) => { const t = new THREE.TextureLoader().load(`assets/textures/cc0/${LA_PBR.boardwalk[0]}_${kind}_1k.webp`); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.rotation = Math.PI / 2; t.anisotropy = 4; if (colour) keloPictureTexture(t); else t.colorSpace = THREE.NoColorSpace; return t; };   // (the deck's own picture, stood up: these boards run up the wall)
+        m.map = up('diff', true); m.normalMap = up('nor_gl', false); m.color.multiplyScalar(1 / 0.797); m.userData.laTile = LA_PBR.boardwalk[1]; m.userData.finish = 'paintedwood'; if (typeof lookWeatherMaterial === 'function') lookWeatherMaterial(m, 'paintedwood'); }
+      else finishMaterial(m, 'paintedwood');
+      return m;
+    }
 const LA_RENTAL_RY = Math.PI;   // (how the rental boards stand: their rail to the aisle)
 function laBeachSurf(W, fx, z, Wd, D) {
       const M = laMaterials(), H = 9.0;
-      const wood = new THREE.MeshStandardMaterial({ color: 0x8a7a68, roughness: 0.95 }), canvas = new THREE.MeshStandardMaterial({ color: 0xf1e6cc, roughness: 0.9, side: THREE.DoubleSide });
+      const wood = laWeatheredWood();
       const sh = laShopShell(W, { id: 'pacificSurf', name: 'Pacific Surf Co.', Wd, D, H, x: fx, z, ry: -Math.PI / 2, wall: wood, inner: new THREE.MeshStandardMaterial({ color: 0xf3ead8, roughness: 0.9 }) });
       const g = sh.g, f = new THREE.Group();
       laFrontWall(f, Wd, H, LA_SURF_HOLES.map((o, i) => ({ ...o, glass: i !== 1 })), wood);
       const doorCtrl = laPolDoor(W, f, 0, 0, -0.15, 0, { w: 3.5, h: 4.5, double: true, wood: true, woodMat: wood, frameMat: M.steel });
       // the battens on its boards: over and under what is open in the front, never across it (they stood in the doorway, and he walked through them)
-      const batten = new THREE.MeshStandardMaterial({ color: 0x6b5d4f });
-      for (let x = -Wd / 2 + 0.4; x < Wd / 2; x += 0.85) for (const [y0, y1] of laSurfBattens(x, H)) laBox(f, 0.06, y1 - y0, 0.06, batten, x, (y0 + y1) / 2, 0.03, { shadow: false });
+      for (let x = -Wd / 2 + 0.4; x < Wd / 2; x += 0.85) for (const [y0, y1] of laSurfBattens(x, H)) laBox(f, 0.08, y1 - y0, 0.06, wood, x, (y0 + y1) / 2, 0.03, { shadow: false });
       const sign = laPolSignNight(W, 'PACIFIC SURF CO.', 9.6, 1.4, { bg: '#b8683a', fg: '#fff7ed', on: 1.3, day: 0.1, family: 'Arial Black, Arial, sans-serif' }); sign.position.set(0, 7.0, 0.08); f.add(sign);
       [-2.6, 2.6].forEach(sx => laPolSconce(W, f, sx, 3.8, 0.05));
-      [-6.8, 0, 6.8].forEach(x => { const aw = new THREE.Mesh(new THREE.PlaneGeometry(5.2, 1.8), canvas); aw.position.set(x, 5.5, 0.75); aw.rotation.x = -0.9; f.add(aw); });
-      [[0xf59e0b, -0.65], [0x38bdf8, 0.65]].forEach(([c, o], k) => { const b = new THREE.Mesh(new THREE.CapsuleGeometry(0.42, 3.6, 4, 10), new THREE.MeshStandardMaterial({ color: c, roughness: 0.4 })); b.scale.z = 0.25; b.position.set(-10.2, 2.7 + o, 0.4); b.rotation.z = 0.08; f.add(b); });
-      // (A-106) the surfboard display: three longboards (2.7 m) lying on brackets in front of the left window
-      [[0xf59e0b, 1.5], [0xfbbf24, 2.6], [0x7dd3fc, 3.7]].forEach(([c, y]) => {
-        const b = new THREE.Mesh(new THREE.CapsuleGeometry(0.4, 4.32 - 0.8, 4, 12), new THREE.MeshStandardMaterial({ color: c, roughness: 0.35 }));
-        b.rotation.z = Math.PI / 2; b.scale.z = 0.22; b.position.set(-6.75, y, 0.45); f.add(b);
-        [-8.4, -5.1].forEach(x => laBox(f, 0.12, 0.1, 0.5, M.steel, x, y - 0.12, 0.3, { shadow: false }));
+      const shades = laPatioSet(g, 'surf'); [-6.8, 0, 6.8].forEach(x => shades.awning(x, 6.05, 0.05, 0, 5.2, 1.5, 1.2, [0xe9dfc6])); shades.done();
+      // real goods out front too (laGarmentStock): two longboards leaning on the wall, their leashes on their tails
+      const out = [[-10.9, 0xf2b23e], [-10.05, 0x8fd0ea]].map(([x, c]) => laBoardUp(x, LA_CURB + 0.01, 0.62, 0, 0.09, c, true));
+      // (A-106) the surfboard display: three longboards (2.7 m) lying on the arms of a rack before the left window, decks out
+      [-8.3, -5.2].forEach(x => { laBox(f, 0.1, 4.5, 0.1, M.roofGalv, x, 2.25, 0.22); laBox(f, 0.36, 0.04, 0.7, M.roofGalv, x, LA_CURB + 0.02, 0.36, { shadow: false }); });
+      [[0xf2b23e, 1.5], [0xf4ead2, 2.6], [0x8fd0ea, 3.7]].forEach(([color, y]) => {
+        out.push({ kind: 'surfboard', id: 'ps-show', color, rack: 'front', m: new THREE.Matrix4().makeRotationX(Math.PI / 2 - 0.12).setPosition(-6.75, y, 0.3).elements.slice() });   // (never toArray() into a new list: three.js's own use of it, for every bone of every frame, was ten times slower from then on)
+        [-8.3, -5.2].forEach(x => { laBox(f, 0.06, 0.06, 0.56, M.roofGalv, x, y - 0.5, 0.5, { shadow: false }); laBox(f, 0.06, 0.16, 0.06, M.roofGalv, x, y - 0.42, 0.76, { shadow: false }); });
       });
-      // outdoor apparel: a rail of tees on two posts right of the door
-      [4.4, 9.4].forEach(x => laBox(f, 0.08, 2.6, 0.08, M.steel, x, 1.3, 1.6, { shadow: false }));
-      laClothesRun(f, 4.4, 1.6, 9.4, 1.6, 2.6, [0x38bdf8, 0xf97316, 0xffffff, 0x22c55e, 0xfacc15].map(c => new THREE.MeshStandardMaterial({ color: c, roughness: 0.9 })));
+      // outdoor apparel: tees on hangers on a rail right of the door, each a little turned as hands left them
+      [4.4, 9.4].forEach(x => { laCyl(f, 0.03, 0.03, 2.5, M.roofGalv, x, 1.25 + LA_CURB / 2, 1.6, 10); laBox(f, 0.08, 0.05, 0.9, M.roofGalv, x, LA_CURB + 0.03, 1.6, { shadow: false }); });
+      laBox(f, 5.06, 0.045, 0.045, M.roofGalv, 6.9, 2.52, 1.6, { shadow: false });
+      for (let i = 0; i < 26; i++) out.push({ kind: 'tee', id: 'ps-show', color: [0x4a90b8, 0xe07b43, 0xf1eee6, 0x4f8f6a, 0xe3bd4f, 0x2f3d52][Math.floor(i / 3) % 6], x: 4.68 + i * 0.178 + ((i * 7) % 5) * 0.012, y: 2.535, z: 1.6, ry: Math.PI / 2 + (((i * 13) % 11) - 5) * 0.045, rack: 'rail' });
+      laSeenNear(W, [laGarmentStock(f, out).group], () => ({ x: fx, z }), 95);
       // the shaka emblems either side of the sign
       const shaka = laShakaTexture(), shakaMat = new THREE.MeshStandardMaterial({ map: shaka, transparent: true, roughness: 0.7 });
       [-7.6, 7.6].forEach(x => { const e = new THREE.Mesh(new THREE.CircleGeometry(1.1, 32), shakaMat); e.position.set(x, 7.0, 0.1); f.add(e); });
@@ -1698,7 +1779,7 @@ function laBeachIceCream(W, fx, z, Wd, D) {
       const pm = new THREE.Mesh(new THREE.ExtrudeGeometry(ped, { depth: 0.45, bevelEnabled: false }), white); pm.position.set(0, H, -0.2); f.add(pm);
       const sign = laPolSignNight(W, 'BOARDWALK ICE CREAM', 9.5, 1.3, { bg: '#fbcfe8', fg: '#9d174d', on: 1.4, day: 0.15, family: 'Arial Black, Arial, sans-serif' }); sign.position.set(0, H + 1.1, 0.28); f.add(sign);
       [-9.5, 9.5].forEach(sx => laPolSconce(W, f, sx, 3.6, 0.05, 0, { emissive: 0xfbcfe8 }));
-      for (let k = 0; k < 14; k++) { const s = new THREE.Mesh(new THREE.PlaneGeometry(Wd / 14 - 0.03, 1.8), k % 2 ? white : new THREE.MeshStandardMaterial({ color: 0xf472b6, roughness: 0.8, side: THREE.DoubleSide })); s.position.set(-Wd / 2 + (k + 0.5) * Wd / 14, 5.4, 0.75); s.rotation.x = -0.85; f.add(s); }
+      const shades = laPatioSet(g, 'ice-awning'); shades.awning(0, 6.05, 0.05, 0, Wd - 2.2, 1.7, 1.15, [0xf4f1ea, 0xe57ba4]); shades.done();
       laBox(f, Wd - 2.0, 0.12, 0.7, white, 0, 1.1, 0.35);
       const menu = laSignPlane('CONES · CUPS · FLOATS', 3.6, 1.2, { bg: '#1f2937', fg: '#fde68a' }); laSignBack(menu); menu.position.set(-6.8, 3.2, 0.08); f.add(menu);
       g.add(f);
@@ -1711,16 +1792,13 @@ function laBeachIceCream(W, fx, z, Wd, D) {
       laBox(inner, Wd - 1.6, 4.5, 0.2, pink, 0, 2.25, -15);
       laMergeStatic(g);
       // outdoor tables with umbrellas on the plaza in front
-      const tables = [];
+      const tables = [], pg = new THREE.Group(), patio = laPatioSet(pg, 'ice'); pg.name = 'la-ice-patio';
       [-6, 6].forEach((dz, k) => {
-        const tp = laShopToLocal({ g }, dz, 5.4), tg = new THREE.Group();
-        laCyl(tg, 0.04, 0.04, 3.0, M.steel, tp.x, 1.75, tp.z, 6);
-        const um = new THREE.Mesh(new THREE.ConeGeometry(1.7, 0.5, 10), new THREE.MeshStandardMaterial({ color: k ? 0x7dd3fc : 0xf9a8d4, roughness: 0.6, side: THREE.DoubleSide }));
-        um.position.set(tp.x, 3.3, tp.z); tg.add(um);
-        intChairLA(tg, tp.x, tp.z - LA_TABLE.cafe.at, 0); intChairLA(tg, tp.x, tp.z + LA_TABLE.cafe.at, Math.PI);
-        W.group.add(tg);
-        tp.y = LA_CURB + 0.06; tables.push(tp);
+        const tp = laShopToLocal({ g }, dz, 5.4); tp.y = LA_CURB + 0.06; tables.push(tp);
+        patio.parasol(tp.x, tp.y, tp.z, k ? 0x86bfd6 : 0xe79ab8, k);
+        [-1, 1].forEach(s => patio.chair(tp.x, tp.y, tp.z + s * LA_TABLE.cafe.at, s > 0 ? Math.PI : 0));
       });
+      patio.done(); W.group.add(pg);
       laBeachTables(W, tables);
       return { id: 'iceCream', name: 'Boardwalk Ice Cream', lightAt: { x: 0, z: -7, y: 5.4 }, g, custom: true, door: { x: 0, z: 1.0 }, entryIn: { x: 0, z: 1.0 }, tables,
         catalog: [

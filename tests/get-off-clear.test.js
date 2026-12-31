@@ -59,7 +59,7 @@ describe('the e-scooter at its dock', () => {
   it('home from a practice ride: ridden to behind the dock, wheeled in by hand, plugged in', async () => {
     const r = JSON.parse(await run(`(async () => { const did = []; renderVehicles3D = () => {}; scooterDockShow = () => {}; keloWalkUpTo = async () => true; scooterWheelIn = async () => { did.push('wheeled'); return true; };
       driveVehicle = async (v, to) => { did.push([to.x, to.z].map(q => +q.toFixed(2)).join()); v.x = to.x; v.z = to.z; return true; }; state.riding = null;
-      const v = { id: 's', kind: 'scooter', name: 'Stand-up electric scooter', x: 60, z: 0, plugged: false }; const ok = await scooterRideHome(v, 'home'); const b = scooterDockLine(3);
+      const v = { id: 's', kind: 'scooter', name: 'Stand-up electric scooter', x: 60, z: 0, plugged: false, charge: 30 }; const ok = await scooterRideHome(v, 'home'); const b = scooterDockLine(3);
       return JSON.stringify({ did, ok, plugged: v.plugged, behind: [b.x, b.z].map(q => +q.toFixed(2)).join() }); })()`));
     assert.deepEqual(r.did, [r.behind, 'wheeled']); assert.equal(r.ok, true); assert.equal(r.plugged, true);
   });

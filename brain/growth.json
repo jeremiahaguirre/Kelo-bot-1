@@ -1,10 +1,10 @@
 {
   "format": "kelo1-growth",
   "version": 1,
-  "updatedAt": "2026-12-28T22:43:15.905Z",
-  "runs": 106,
+  "updatedAt": "2026-12-30T06:50:19.208Z",
+  "runs": 109,
   "curiosities": [
-    "Amazilia"
+    "Animal"
   ],
   "entries": [
     {
@@ -3715,6 +3715,110 @@
       },
       "shapeFrom": "Apodinae",
       "nextCuriosity": "Amazilia",
+      "coreMemory": null
+    },
+    {
+      "id": "dream-1798529069198",
+      "at": 1798529069198,
+      "brain": "procedural",
+      "topic": "Amazilia",
+      "title": "Dreaming of Archaeodromus",
+      "text": "Dear Diary, while nobody was around I looked up \"Amazilia\" and drifted from Amazilia to Archaeotrogonidae to Archaeodromus. Archaeodromus anglicus is a species of prehistoric bird in the family Archaeotrogonidae, found in the Early Ypresian of the London Clay formation. I keep turning it over in my head.",
+      "read": [
+        {
+          "title": "Amazilia",
+          "url": "https://en.wikipedia.org/wiki/Amazilia",
+          "extract": "Amazilia is a hummingbird genus in the subfamily Trochilinae. It is found in tropical Central and South America."
+        },
+        {
+          "title": "Archaeotrogonidae",
+          "url": "https://en.wikipedia.org/wiki/Archaeotrogonidae",
+          "extract": "Archaeotrogonidae is a prehistoric bird family known from the Eocene and Oligocene of Europe. They are members of Strisores, and are thought to be closely related to nightjars."
+        },
+        {
+          "title": "Archaeodromus",
+          "url": "https://en.wikipedia.org/wiki/Archaeodromus",
+          "extract": "Archaeodromus anglicus is a species of prehistoric bird in the family Archaeotrogonidae, found in the Early Ypresian of the London Clay formation. It is the only species in the monotypic genus Archaeodromus. Both species and genus were described in 2021 by Gerald Mayr."
+        }
+      ],
+      "concept": {
+        "name": "Amazilia Archaeodromus Loop",
+        "emoji": "💡",
+        "definition": "The idea that amazilia and archaeodromus share a hidden pattern.",
+        "builtFrom": [
+          "Amazilia",
+          "Archaeodromus"
+        ]
+      },
+      "shapeFrom": "Archaeodromus",
+      "nextCuriosity": "Anthocephala",
+      "coreMemory": null
+    },
+    {
+      "id": "dream-1798574993004",
+      "at": 1798574993004,
+      "brain": "procedural",
+      "topic": "Anthocephala",
+      "title": "Dreaming of Brown nightjar",
+      "text": "Dear Diary, while nobody was around I looked up \"Anthocephala\" and drifted from Blossomcrown to Brown nightjar. The brown nightjar is a species of nightjar in the family Caprimulgidae. I keep turning it over in my head.",
+      "read": [
+        {
+          "title": "Blossomcrown",
+          "url": "https://en.wikipedia.org/wiki/Blossomcrown",
+          "extract": "The two blossomcrowns comprise the genus Anthocephala. They were formerly considered conspecific. The SACC accepted both as distinct species in 2015."
+        },
+        {
+          "title": "Brown nightjar",
+          "url": "https://en.wikipedia.org/wiki/Brown_nightjar",
+          "extract": "The brown nightjar is a species of nightjar in the family Caprimulgidae. It is the only species in the genus Veles. It is found in Cameroon, Central African Republic, Republic of the Congo, Democratic Republic of the Congo, Ivory Coast, Gabon, Ghana, and Liberia."
+        }
+      ],
+      "concept": {
+        "name": "Blossomcrown Nightjar Craft",
+        "emoji": "🌙",
+        "definition": "The idea that blossomcrown and brown nightjar share a hidden pattern.",
+        "builtFrom": [
+          "Blossomcrown",
+          "Brown nightjar"
+        ]
+      },
+      "shapeFrom": "Brown nightjar",
+      "nextCuriosity": "Amazilis",
+      "coreMemory": {
+        "text": "I remember a quiet night dreaming about Apodinae. The Apodinae are a subfamily of swifts and contain the following species: It still makes me curious.",
+        "emoji": "🌙"
+      }
+    },
+    {
+      "id": "dream-1798613419207",
+      "at": 1798613419207,
+      "brain": "procedural",
+      "topic": "Amazilis",
+      "title": "Dreaming of Blossomcrown",
+      "text": "Dear Diary, while nobody was around I looked up \"Amazilis\" and drifted from Amazilia hummingbird to Blossomcrown. The two blossomcrowns comprise the genus Anthocephala. I keep turning it over in my head.",
+      "read": [
+        {
+          "title": "Amazilia hummingbird",
+          "url": "https://en.wikipedia.org/wiki/Amazilia_hummingbird",
+          "extract": "The amazilia hummingbird is a hummingbird in the \"emeralds\", tribe Trochilini of subfamily Trochilinae. It is the only species placed in the genus Amazilis. It is found in Ecuador and Peru. Its six subspecies differ primarily in their throat and belly colors."
+        },
+        {
+          "title": "Blossomcrown",
+          "url": "https://en.wikipedia.org/wiki/Blossomcrown",
+          "extract": "The two blossomcrowns comprise the genus Anthocephala. They were formerly considered conspecific. The SACC accepted both as distinct species in 2015."
+        }
+      ],
+      "concept": {
+        "name": "Hummingbird Blossomcrown Craft",
+        "emoji": "🧩",
+        "definition": "The idea that amazilia hummingbird and blossomcrown share a hidden pattern.",
+        "builtFrom": [
+          "Amazilia hummingbird",
+          "Blossomcrown"
+        ]
+      },
+      "shapeFrom": "Blossomcrown",
+      "nextCuriosity": "Animal",
       "coreMemory": null
     }
   ]

@@ -19,6 +19,7 @@ const ensureLaLoaded = (() => {
     './js/lacity.js',
     './js/lalife.js',
     './js/laroofs.js',
+    './js/lapatio.js',
     './js/lafacade.js',
     './js/lasetfronts.js',
     './js/laland.js',

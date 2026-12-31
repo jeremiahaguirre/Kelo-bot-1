@@ -91,6 +91,17 @@ describe('What the walls of more rooms hide (js/roomsight.js)', () => {
     assert.ok(!see(10, 90, 8), 'over the roof'); roof = false; assert.ok(see(10, 90, 8), 'the roof taken off');
     ctx.laWorld = null;
   });
+  it('a lift\'s shaft through its floor: what rides in the car is in sight from the car, the storey under the floor is not', () => {
+    const box = { x0: 0, x1: 20, y0: 50, y1: 55, z0: 0, z1: 12 }, cam = new THREE.PerspectiveCamera(70, 1.6, 0.1, 500);
+    for (const [wells, body] of [[[{ x0: 8.5, x1: 11.5, z0: 4.6, z1: 7.4 }], true], [[], false]]) {
+      ctx.laWorld = { roofs: [], glassRooms: [{ key: 'glass', box, wells, walls: [], lid: () => true }] };
+      cam.position.set(11, 50.3, 7); cam.lookAt(10, 47.5, 6); cam.updateMatrixWorld(); ctx.cam = cam; ctx.f = new THREE.Frustum().setFromProjectionMatrix(new THREE.Matrix4().multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse));
+      vm.runInContext('sight.rooms = null; sightFrame(cam, f, 1e6)', ctx); assert.ok(vm.runInContext('sight.on', ctx));
+      assert.equal(vm.runInContext('sightBall(10, 48, 6, 0.4)', ctx), body, 'his body in the car, 2 u below the floor');
+      assert.equal(vm.runInContext('sightBall(19, 49, 6, 0.4)', ctx), false, 'a thing beside the shaft');
+    }
+    ctx.laWorld = null;
+  });
   it('a building with a basement is open downward too', () => {
     const r = vm.runInContext(`sightRoom({ x0: 0, x1: 8, y0: 0, y1: 5, z0: 0, z1: 6, down: true }, [])`, ctx), y = r.open.filter(o => o.axis === 'y').map(o => o.out[1]).sort();
     assert.deepEqual([...y], [-1, 1]);

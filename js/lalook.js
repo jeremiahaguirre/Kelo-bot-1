@@ -572,7 +572,8 @@ function laLookWetFrame(W) {
 // The glow round lamps and signs (the bloom pass, js/look.js) spreads each bright spot over five widths, the widest as wide as
 // the picture. Home has a few small lamps; LA has whole neon signs and strings of bulbs, and their widest glow lay over all of
 // it as a blue, pink or yellow fog (BUG-161). In LA the glow keeps close to the lamp: the two wide ones go.
-const LA_GLOW = { factors: [0.8, 0.5, 0.2, 0.03, 0], radius: 0 };
+// (closer still, BUG-754: a row of lamps at 22:00 stood there like a row of suns)
+const LA_GLOW = { factors: [0.7, 0.3, 0.07, 0, 0], radius: 0 };
 const laGlow = { pass: null, factors: null, radius: 0 };
 function laLookGlow(on) {
       const p = typeof bloomPass !== 'undefined' ? bloomPass : null, G = laGlow;

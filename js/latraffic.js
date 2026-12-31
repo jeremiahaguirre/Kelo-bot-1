@@ -395,7 +395,7 @@ function laDrivePose(d) {
 // other car throws a soft pool of light on the road ahead and a red glow behind (flat on the road, under
 // anything in front); a car holding a real light dims its road pool as the light comes up.
 const LA_CAR_SPOTS = { fast: 1, balanced: 3, high: 5 };
-const LA_CAR_SPOT = { color: 0xfff1d6, power: 900, range: 64, angle: 0.5, penumbra: 0.65, decay: 2, fade: 0.4, margin: 1.2, marginAdd: 12 };
+const LA_CAR_SPOT = { color: 0xfff1d6, power: 900, range: 64, angle: 0.5, penumbra: 0.65, decay: 2, fade: 0.4, margin: 1.2, marginAdd: 12, ahead: 0.25 };   // (ahead: before the nose. Inside it, it burnt the car's own front into a white ball, seen from all over the crossing)
 let laCarGlowTex = null;
 function laCarGlowTexture() {
       if (laCarGlowTex) return laCarGlowTex;
@@ -441,7 +441,7 @@ function laCarSpotPool(cars, n) {
 // on the car: at the headlamps (its front, lamp height), aimed down the road ahead
 function laCarSpotMount(slot, d) {
       const sp = slot.light, L = d.len;
-      d.car.add(sp); sp.position.set(L / 2 - 0.1, 1.15, 0);
+      d.car.add(sp); sp.position.set(L / 2 + LA_CAR_SPOT.ahead, 1.15, 0);
       if (sp.target) { d.car.add(sp.target); sp.target.position.set(L / 2 + 22, 0, 0); }
     }
 // Which cars should hold the lights: the nearest ones; a car that holds one keeps it until another car is

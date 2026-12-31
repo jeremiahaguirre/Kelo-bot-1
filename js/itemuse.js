@@ -685,7 +685,7 @@ async function useItemFor(name, purposeText = '', why = '', originLabel = 'Took 
         case 'plant': if (typeof plantSeeds === 'function') { const p = open(); return plantSeeds(p.x, p.z, why || 'I wanted to plant them.', originLabel); } break;
         case 'pave': if (typeof buildRoad === 'function' && typeof openGroundSpot === 'function') { const a = openGroundSpot(1.0), b = openGroundSpot(1.0, a); return buildRoad(a.x, a.z, b.x, b.z, why, originLabel); } break;
         case 'chop': if (typeof chopTree === 'function') { const p = open(); return chopTree(p.x, p.z, why, originLabel); } break;
-        case 'dig': case 'break rock': if (typeof digAt === 'function') { const s = state.digSites[0] || chooseDigSpot(); return digAt(s.x, s.z, originLabel); } break;
+        case 'dig': case 'break rock': if (typeof digAt === 'function') { const s = state.digSites[0] || chooseDigSpot(); if (!s) return false; return digAt(s.x, s.z, originLabel); } break;
         case 'fuel': if (typeof refuelWith === 'function') { const done = await refuelWith(item, originLabel); if (!done) { state.speechBubble = `My tanks are full. I'll keep the ${plain} for when they're not.`; renderAllUI(); } return done; } break;
         case 'print': if (typeof printOnMyOwn === 'function') return printOnMyOwn(); break;
         // Fertilizer is used up by really feeding plants (js/plantcare.js), not in the catch-all below

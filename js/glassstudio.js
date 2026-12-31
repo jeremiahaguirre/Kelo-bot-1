@@ -592,7 +592,7 @@ function glassRig() {
         // (and the arm wholly on it: js/kelo-ik.js eases its share in, and a walk started before it was full left the hand
         // trailing 13 cm, then snapped it on)
         const share = typeof keloIK !== 'undefined' ? { l: keloIK.reachWL, r: keloIK.reachWR } : { l: 1, r: 1 };
-        return ['l', 'r'].every(s => !t[s] || (share[s] > 0.985 && !R.ease[s].from && H[s].localToWorld(R.w.set(0, -KELO_PALM, 0)).distanceTo(t[s]) < 0.04));
+        return ['l', 'r'].every(s => !t[s] || (share[s] > 0.985 && !R.ease[s].from && keloPalmOff(H[s], t[s]) < 0.04));
       };
       // each hand's point: on a rod where it passes closest to that hand's spot, or on a tool's grip
       R.hands = () => {

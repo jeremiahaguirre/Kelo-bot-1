@@ -75,6 +75,10 @@ the game gives them its own drawn finishes when they load (js/buildingmodels.js)
 | `models/buildings/chore-hosereel.glb` | Hose hanger with its hose, and the outdoor tap | CC0 1.0 (original work) |
 | `models/buildings/town-lamppost.glb` | Town lamppost (post-top acorn lamp, Main Street and the promenade) | CC0 1.0 (original work) |
 | `models/buildings/buffer-stop.glb` | Buffer stop at the end of the LA line | CC0 1.0 (original work) |
+| `models/la-kit/patio.glb` | What stands before LA's cafes and beach shops: parasol, bistro chair, fabric awning (`tools/blender/buildings/la_patio_kit.py`) | CC0 1.0 (original work) |
+| `models/la-kit/street.glb` | What stands along LA's streets, before its bank and in its arcade: cash machine, posts, bulbs, lamps, bench, bin, bicycle stand, column, cornice, windows, crane machine, air hockey, rolling lane, towel (`tools/blender/buildings/la_street_kit.py`) | CC0 1.0 (original work) |
+| `models/la-kit/garden.glb` | The boulevard's planters: agave, lavender, dusty miller, pittosporum (`tools/blender/nature/la_garden.py`) | CC0 1.0 (original work) |
+| `textures/blender/la_garden_leaves.webp` | the sprigs on their leaf cards (`tools/blender/nature/la_garden_leaves.py`) | CC0 1.0 (original work) |
 | `models/la-kit/roof.glb` | What stands on LA's flat roofs: packaged unit, fan, hatch, drain, vents, skylight, dish, duct (`tools/blender/buildings/la_roof_kit.py`) | CC0 1.0 (original work) |
 | `textures/blender/la_scrub_leaves.webp` | the sprigs on their leaf cards: sage, buckwheat, live oak (`tools/blender/nature/la_scrub_leaves.py`) | CC0 1.0 (original work) |
 | `models/la-kit/setfronts.glb` | The backlot's street sets: saloon, diner, hotel, general store, bank, theatre, post office, bakery (`tools/blender/buildings/la_set_fronts.py`) | CC0 1.0 (original work) |
@@ -334,6 +338,8 @@ at real sizes, with plain PBR colours and no textures. Original work for this pr
 | `items/pier-lure.glb` | 10 KB | `pier-lure.py` | CC0 1.0 (original work) | pier lure souvenir (LA) |
 | `items/fedora.glb` | 9 KB | `fedora.py` | CC0 1.0 (original work) | fedora and brimmed hats (LA) |
 | `items/sun-visor.glb` | 5 KB | `sun-visor.py` | CC0 1.0 (original work) | sun visor (LA) |
+| `items/neck-scarf.glb` | 30 KB | `neck-scarf.py` | CC0 1.0 (original work) | costume scarf and bandana, folded |
+| `items/neck-scarf-worn.glb` | 54 KB | `neck-scarf.py` | CC0 1.0 (original work) | the same round his neck |
 | `items/scarf.glb` | 9 KB | `scarf.py` | CC0 1.0 (original work) | scarves |
 | `items/headphones.glb` | 17 KB | `headphones.py` | CC0 1.0 (original work) | headphones, headset (LA) |
 | `items/smartwatch.glb` | 9 KB | `smartwatch.py` | CC0 1.0 (original work) | smartwatch, watches (LA) |

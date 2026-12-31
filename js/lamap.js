@@ -153,7 +153,7 @@ function laMaterials() {
       const seaNor = laWaterNormalTex();
       laMats = {
         asphalt: std(0x36393f, 0.92), curb: std(0xa9a49a, 0.85), 
-        grass: std(0x638d3e, 0.95), sand: std(0xe4cf9b, 0.95),
+        grass: std(0x638d3e, 0.95), sand: std(0xe4cdb0, 0.95),
         sea: new THREE.MeshPhysicalMaterial({ color: 0x1a6a91, roughness: 0.06, metalness: 0, ior: 1.333, reflectivity: 0.9, envMapIntensity: 1.4, normalMap: seaNor, normalScale: new THREE.Vector2(0.42, 0.42), transparent: true, opacity: 0.88 }),
         paint: std(0xe6e7e5, 0.88), yellow: std(0xf2c230, 0.88), ballast: std(0x77726a, 0.96), sleeper: std(0x5b5650, 0.9),
         rail: std(0x8e9196, 0.3, 0.88, { envMapIntensity: 1.2 }), dark: std(0x0b0c0e, 0.92),
@@ -223,21 +223,23 @@ function laDeckMaterial(turned) {
 // material with userData.laTile). Loaded once, only when LA is first built; the plain colours stand in
 // until they arrive and on the low graphics level.
 const LA_PBR = {
-  stucco: ['beige_wall_001', 5], boardwalk: ['oak_veneer_02', 1.6], brick: ['red_brick', 3], setBrick: ['red_brick', 3], setStucco: ['beige_wall_001', 5],
+  stucco: ['beige_wall_002', 5], white: ['beige_wall_002', 5], boardwalk: ['oak_veneer_02', 1.6], brick: ['red_brick', 3], setBrick: ['red_brick', 3], setStucco: ['beige_wall_002', 5],
   canopy: ['corrugated_iron', 3]
 };
 // Paving seen by day in its real colour: the photo's own average (sRGB, measured from the file) is divided out, so the
 // surface comes out as dry, sun-bleached asphalt (it reflects about 13% of the light), weathered deck boards, light
 // concrete. Tinting the dark photos with a dark colour made them nearly black.
+const LA_STUCCO_MEAN = [0.514, 0.434, 0.335];   // (beige_wall_002: the fine sand-float finish of southern California, 3 m across; its slow drift of colour is taken down to a third, or a pink wall got purple clouds)
 const LA_PBR_COLOUR = {
+  stucco: { mean: LA_STUCCO_MEAN, noRough: true, own: [0.6, 0.52, 0.42], relief: 0.55 }, white: { mean: LA_STUCCO_MEAN, noRough: true, own: [0.945, 0.949, 0.957], relief: 0.35 },
   boardwalk: { mean: [0.797, 0.798, 0.797], noRough: true, own: [0.50, 0.41, 0.32] },
-  setBrick: { mean: [0.558, 0.403, 0.315], own: [1, 1, 1] }, setStucco: { mean: [0.62, 0.552, 0.469], own: [1, 1, 1] }
+  setBrick: { mean: [0.558, 0.403, 0.315], own: [1, 1, 1] }, setStucco: { mean: LA_STUCCO_MEAN, noRough: true, own: [1, 1, 1], relief: 0.55 }
 };
 const LA_PBR_WEATHER = { stucco: 'plaster', brick: 'brick', setStucco: 'plaster', setBrick: 'brick' };
 const laPbrCache = {};
 // LA's pictures are fetched as he sets off, while he walks to the station and rides, so they are there when LA is built (BUG-741). Only
 // the files: they are unpacked and sent behind the black as ever, no work while the ride is seen.
-const LA_FLOORS_USED = ['asphalt', 'ballast', 'capsheet', 'cast', 'castforms', 'concrete', 'flags', 'gravel', 'marble', 'membrane', 'paving', 'porcelain', 'sand', 'shopfloor', 'wideoak', 'vinyl', 'soil'];
+const LA_FLOORS_USED = ['asphalt', 'ballast', 'capsheet', 'cast', 'castforms', 'concrete', 'flags', 'gravel', 'marble', 'membrane', 'paving', 'porcelain', 'sand', 'shopfloor', 'wideoak', 'vinyl', 'soil', 'carpettile'];
 let laPicturesHeld = null;
 function laPicturesAhead() {
       if (laPicturesHeld) return;
@@ -250,7 +252,32 @@ function laPicturesAhead() {
     }
 // Low has no photo sets (as at home, look.js lookCC0Material): the same materials get the drawn finish (texture
 // and bump, js/materials.js) instead, never flat colour. Called again when the level changes in LA.
-const LA_PBR_DRAWN = { stucco: 'plaster', boardwalk: 'wood', brick: 'brick', setStucco: 'plaster', setBrick: 'brick', canopy: 'metalroof' };
+const LA_PBR_DRAWN = { stucco: 'plaster', white: 'plaster', boardwalk: 'wood', brick: 'brick', setStucco: 'plaster', setBrick: 'brick', canopy: 'metalroof' };
+function laPbrPicture(set, kind, color, mat) {
+      const key = set + '_' + kind;
+      if (!laPbrCache[key]) {
+        const t = new THREE.TextureLoader().load(`assets/textures/cc0/${set}_${kind}_1k.webp`, () => { mat.needsUpdate = true; });
+        t.wrapS = t.wrapT = THREE.RepeatWrapping;
+        if (set === LA_PBR.stucco[0]) t.repeat.set(1, 6);   // (a strip, 4 to 1: 3 m along the wall; its grain is half as long again upwards as across, so it is laid 0.5 m high)
+        t.anisotropy = 4;
+        if (color && typeof keloPictureTexture === 'function') keloPictureTexture(t);
+        else t.colorSpace = THREE.NoColorSpace;
+        laPbrCache[key] = t;
+      }
+      return laPbrCache[key];
+    }
+// A painted wall of a shop's or a house's own colour: LA's stucco in that paint. (it had the home walls' rough hand-trowelled plaster at twice its
+// size: across a beach shop's front it looked like scratched wood)
+const laPaintedWalls = new Set();
+function laPaintWall(mat, low) {
+      const u = mat.userData, own = u.laPaint || (u.laPaint = mat.color.clone()); laPaintedWalls.add(mat);
+      mat.color.copy(own); u.laTile = LA_PBR.stucco[1];
+      if (low) { mat.map = mat.normalMap = mat.roughnessMap = mat.bumpMap = null; delete u.finish; finishMaterial(mat, 'plaster'); return; }
+      mat.map = laPbrPicture(LA_PBR.stucco[0], 'diff', true, mat); mat.normalMap = laPbrPicture(LA_PBR.stucco[0], 'nor_gl', false, mat); mat.bumpMap = mat.roughnessMap = null;
+      mat.color.setRGB(own.r / LA_STUCCO_MEAN[0], own.g / LA_STUCCO_MEAN[1], own.b / LA_STUCCO_MEAN[2]); mat.normalScale.setScalar(LA_PBR_COLOUR.stucco.relief); mat.roughness = 0.92; mat.metalness = 0; u.finish = 'plaster'; u.lookCC0 = LA_PBR.stucco[0];
+      if (typeof lookWeatherMaterial === 'function') lookWeatherMaterial(mat, 'plaster');
+      mat.needsUpdate = true;
+    }
 function laPbrMaterials(M) {
       // (the graphics level's own flag, as look.js lookCC0Material reads it: photo sets with normalDetail)
       const low = typeof graphics === 'function' ? !graphics().normalDetail : typeof graphicsLevel === 'string' && graphicsLevel === 'fast';
@@ -268,41 +295,36 @@ function laPbrMaterials(M) {
           mat.needsUpdate = true;
           return;
         }
-        const load = (kind, color) => {
-          const key = set + '_' + kind;
-          if (!laPbrCache[key]) {
-            const t = new THREE.TextureLoader().load(`assets/textures/cc0/${set}_${kind}_1k.webp`, () => { mat.needsUpdate = true; });
-            t.wrapS = t.wrapT = THREE.RepeatWrapping;
-            t.anisotropy = 4;
-            if (color && typeof keloPictureTexture === 'function') keloPictureTexture(t);
-            else t.colorSpace = THREE.NoColorSpace;
-            laPbrCache[key] = t;
-          }
-          return laPbrCache[key];
-        };
+        const load = (kind, color) => laPbrPicture(set, kind, color, mat);
         mat.map = load('diff', true);
         mat.normalMap = load('nor_gl', false);
         mat.roughnessMap = LA_PBR_COLOUR[k] && LA_PBR_COLOUR[k].noRough ? null : load('rough', false);
         mat.bumpMap = null;
         mat.roughness = B.rough; mat.metalness = B.metal;
         // (the old flat colour becomes a tint, slightly lighter so the photo's own colour shows with rich contrast)
-        const C = LA_PBR_COLOUR[k];
+        const C = LA_PBR_COLOUR[k]; if (C && C.relief) mat.normalScale.setScalar(C.relief);
         if (C) mat.color.setRGB(...C.own.map((c, i) => c / C.mean[i]));
         else mat.color.lerp(new THREE.Color(0xffffff), 0.38);
         mat.needsUpdate = true;
       });
+      laPaintedWalls.forEach(m => laPaintWall(m, low));   // (another graphics level)
       // the walls these make (every massing's plinth, pilaster, cornice) weather like the home walls (look.js:
       // grime and splash low down, rain streaks), on every level
       if (typeof lookWeatherMaterial === 'function') Object.entries(LA_PBR_WEATHER).forEach(([k, key]) => { if (M[k]) lookWeatherMaterial(M[k], key); });
       if (typeof finishMaterial === 'function' && !M.steel.userData.finish) {
         finishMaterial(M.steel, 'steel');
-        finishMaterial(M.white, 'plaster');
         finishMaterial(M.paint, 'painted');
         finishMaterial(M.yellow, 'painted');
         finishMaterial(M.glass, 'windowglass');
       }
     }
 
+// A wall's picture laid at its real size by where the wall stands in its house (its own measure, stretched things too)
+function laWallUVs(o) {
+      const g = o.geometry, u = g.userData; if (u.laWall || !g.attributes.normal || g.attributes.position.isInterleavedBufferAttribute || (typeof MM_GEO !== 'undefined' && Object.values(MM_GEO).includes(g))) return; u.laWall = true;
+      let P = g.attributes.position; if (o.scale.x !== 1 || o.scale.y !== 1 || o.scale.z !== 1) { const a = new Float32Array(P.count * 3); for (let i = 0; i < P.count; i++) { a[i * 3] = P.getX(i) * o.scale.x; a[i * 3 + 1] = P.getY(i) * o.scale.y; a[i * 3 + 2] = P.getZ(i) * o.scale.z; } P = new THREE.BufferAttribute(a, 3); }
+      laTileUVs(g, P, g.attributes.normal, o.material.userData.laTile);
+    }
 function laDressAllBuildings(W) { laRunAll(laDressAllSteps(W)); }
 function* laDressAllSteps(W) {
       if (!W || !W.group || typeof finishMaterial !== 'function') return;
@@ -347,8 +369,11 @@ function* laDressAllSteps(W) {
               : stands.has(m) ? 'plaster' : 'stone'; // (all of it lying flat: ground, never a wall's render)
             // (small things keep the drawn finish but not the walls' grime: look.js skips a material already marked)
             if (!building && m.metalness < 0.5) m.userData.lookWeather = 'none (not a wall)';
-            finishMaterial(m, key, { seed: seed++ });
+            // (small things are painted and smooth: signs, bulbs, chairs and awnings had a wall's plaster)
+            if (!building && key === 'plaster') { m.userData.finish = 'paint'; m.roughness = m.roughness < 0.7 ? 0.55 : 0.85; m.metalness = 0; return; }   // (gloss or matt and no more: what is of one look is drawn in one go, js/twins.js)
+            if (key === 'plaster') laPaintWall(m, !graphics().normalDetail); else finishMaterial(m, key, { seed: seed++ });
           }
+          if (m.userData.laPaint && o.geometry) { laWallUVs(o); return; }
           if (!m.userData.laTile && typeof worldScaleUVs === 'function' && o.geometry) {
             worldScaleUVs(o.geometry, 3.5);
           }
@@ -416,8 +441,10 @@ function* laGroundGeometrySteps(x0, x1, z0, z1, step, nz, zSpan = [z0, z1]) {
           const px = x / LA_K + 1000, py = z / LA_K + 746;
           const n = Math.sin(x * 0.13) * Math.cos(z * 0.13) * 0.06 + Math.sin((x + z) * 0.31) * 0.03;
           const land = typeof laLandColour === 'function';
-          if (py < LA_PLAN.hillsFoot && y > 0.4) { c.setHex(y > 8 ? 0x8f7f52 : 0x7c8f4b); if (land && (x > 360 || z < -480)) c.lerp(laLandColour(new THREE.Color(), x, y, z), Math.max(laLandStep(360, 470, x), laLandStep(480, 600, -z))); }
-          else if (px < LA_PLAN.sandEnd) c.setHex(y < LA_SEA_Y + 0.12 ? 0xb39c6e : 0xe2cfa4);
+          if (py < LA_PLAN.hillsFoot && y > 0.4) { c.setHex(0x8f7f52);
+            // (the foot is the same dry land as below it, and goes over into the slope raggedly: it was a lawn-green band 8 u high with a straight edge above and below)
+            if (land) c.lerp(laLandColour(new THREE.Color(), x, y, z), Math.max(1 - laLandStep(1, 13, y + (laLandNoise(x / 9, z / 9) - 0.5) * 9), laLandStep(360, 470, x), laLandStep(480, 600, -z))); }
+          else if (px < LA_PLAN.sandEnd) c.setHex(y < LA_SEA_Y + 0.12 ? 0xb0987a : 0xe3ccb0);
           else if (laCuttingAt(px, py) !== null) c.setHex(typeof laLandColour === 'function' ? 0x75664f : 0x6d6860);
           else if (land) laLandColour(c, x, y, z);
           else c.setHex(0x88847d);
@@ -637,7 +664,7 @@ function* laWorldDisposeSteps(W) {
       };
       if (W.crowd && W.crowd.people) W.crowd.people.forEach(p => { if (p.server && !p.root.parent) W.group.add(p.root); });   // (those out of the scene for being far off, js/lacrowd.js)
       for (const root of [W.group, W.floors]) for (const part of root.children) { drop(part); yield; }
-      if (typeof laMatCanon !== 'undefined') laMatCanon.clear();
+      if (typeof laMatCanon !== 'undefined') laMatCanon.clear(); laPaintedWalls.clear();
       if (typeof laCrowdNearList !== 'undefined') { laCrowdNearList.length = 0; laCrowdGrid.clear(); }   // (kept between frames: its people are gone)
       if (typeof W.dispose === 'function') try { W.dispose(); } catch (e) {}
     }

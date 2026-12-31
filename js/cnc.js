@@ -404,7 +404,7 @@ function routerEasedReach(fn) {
     }
 // Leaning in from the hips toward pt() (world, read every frame), only as far as his arms need, his hips off the
 // frame: the arms are left to the hand targets (reachPose would throw both straight out at once, 8-9 cm a frame live)
-const ROUTER_LEAN = 0.5;
+const ROUTER_LEAN = 0.5, ROUTER_CLAMP_STAND = 0.17;   // (CLAMP_STAND: his middle off the frame's long side, metres)
 function routerLeanFor(h, out) {
       const torso = KELO_SHOULDER.y - KELO_HIP_Y, arm = (KELO_UPPER_ARM + KELO_FOREARM + KELO_PALM) * 0.88;
       let a = 0;
@@ -512,7 +512,9 @@ function routerPlan(def, job) {
           const c = u.clamps[i], sp = routerClampSpot(i, routerSheetX(m)), park = c.userData.park;
           const go = async (x, z, side) => {
             // (beside the router, a hand's width out from its frame at that point, facing in)
-            const at = routerToLocal(def, m, x, side * (u.d / 2 + 0.22)), to = routerToLocal(def, m, x, 0);
+            // (the shoulder of the hand that takes it in line with it, and close up: its rail is as high as his shoulders, from further off he leaned over to
+            // the clamp and his chest was 15 cm in the rail. From here his arm goes over it, he all but upright)
+            const x1 = x + side * 0.18, at = routerToLocal(def, m, x1, side * (u.d / 2 + ROUTER_CLAMP_STAND)), to = routerToLocal(def, m, x1, 0);
             await ctx.walk(at.x, at.z);
             ctx.face(to.x, to.z);
             await turned(ctx);

@@ -67,22 +67,25 @@ function hydLineMake(g, S, side) {
 // Its fitting off with the wrench, the worn O-ring out, a new one from the tin on the pan's grate, oiled, and tight again: 5 game
 // minutes (4 on a machine on the floor)
 async function hydSeals(ctx) {
-      const J = oilJob, S = J.S, K = oilKit, side = S.mode === 'floor', C = oilWorld(S.line), nut = J.nut, ring = J.ring, ax = side ? 'x' : 'y', face = () => C, f = side ? 0.8 : 1;
+      const J = oilJob, S = J.S, K = oilKit, side = S.mode === 'floor', C = oilWorld(S.line), nut = J.nut, ring = J.ring, ax = side ? 'x' : 'y', f = side ? 0.8 : 1;
       if (J.done.seals) return;
       if (side) C.x -= 0.06;
       // (a: how far out, t: turned)
       const at = (a, t) => { nut.position.copy(J.nut0); nut.position[ax] -= 0.13 * a; J.hex.rotation.y = -t; };
       const v3 = new THREE.Vector3(), hexAt = () => { J.hex.updateWorldMatrix(true, false); return J.hex.localToWorld(v3.set(0, 0.01, 0)); }, ringAt = () => ring.getWorldPosition(v3), up = new THREE.Vector3();
       const lies = n => () => { n.updateWorldMatrix(true, false); return { p: n.getWorldPosition(new THREE.Vector3()), q: n.getWorldQuaternion(new THREE.Quaternion()) }; };
-      const hand = async (get, fn) => { const free = await oilReach(get); try { await oilHandsThere(null, get); await fn(); } finally { free(); } };
-      const wrench = (title, min, strokes, turned, say) => oilWithTool(ctx, 'wrench', [0, 0.05, 0], face, async g => {
-        const w = q => oilWrenchAt(turned ? 1 - q : q, strokes, side, C, 0.30 * OIL_U, 0.5);
+      // (under a lift the line is at his own left, he looks straight on; at a side he is half side-on: js/oilchange.js oilAhead)
+      const left = !side, to = () => oilAhead(S), reach = get => oilReach(get, null, Infinity, left);
+      const hand = async (get, fn) => { const free = await reach(get); try { await oilHandsThere(null, get); await fn(); } finally { free(); } };
+      const wrench = (title, min, strokes, turned, say) => oilWithTool(ctx, 'wrench', [0, 0.05, 0], to, async g => {
+        const w = q => oilWrenchAt(turned ? 1 - q : q, strokes, side, C, 0.30 * OIL_U, left ? -0.5 : 0.5);
         await oilEase(g, () => w(0), 1100);
         await oilStep(ctx, title, min * f, k => { const T = w(k * 0.999); oilSet(g, T.p, T.q); if (!turned) at(0.2 * k, T.turned * 4); }, say);
-      });
-      await garageTurnTo(C);
+      }, left);
+      if (side && S.wall) await tripWalk([ctx.world(S.stand.x, S.line.z + 0.2)], 1.6);   // (a step along to it)
+      await garageTurnTo(to());
       await wrench('Wrench on the leaking fitting', 0.6, 5, false, 'No pressure left in the line. This is the one that weeps.');
-      await garageTurnTo(C);
+      await garageTurnTo(to());
       await hand(hexAt, () => oilStep(ctx, 'The fitting apart by hand', 0.5, k => { at(0.2 + 0.8 * k, 4 + 8 * Math.min(1, k * 1.6)); ring.visible = true; }, 'And there it is: an O-ring gone flat and hard.'));
       // (the worn ring out of it, laid on the old filter: it goes to the drum with it)
       await hand(ringAt, async () => {
@@ -95,12 +98,12 @@ async function hydSeals(ctx) {
       await oilLook(lies(K.ringNew)().p);
       const home = { p: new THREE.Vector3(0, 0.086, 0), q: new THREE.Quaternion() }, seat = () => { nut.updateWorldMatrix(true, false); return { p: nut.localToWorld(home.p.clone()), q: nut.getWorldQuaternion(new THREE.Quaternion()) }; };
       const tinAt = () => K.ringNew.getWorldPosition(up);
-      let free = await oilReach(tinAt);
+      let free = await reach(tinAt);
       try {
         await oilHandsThere(null, tinAt, 2600);
         const T = lies(K.ringNew)(); oilSet(ring, T.p, T.q); ring.visible = true; K.ringNew.visible = false; free();
-        free = await oilReach(ringAt);
-        await oilTurnWith(ring, C, [0, 0, 0]);
+        free = await reach(ringAt);
+        await oilTurnWith(ring, to(), [0, 0, 0]);
         const front = () => { const T = seat(); T.p.add(side ? new THREE.Vector3(-0.2, 0.02, 0) : new THREE.Vector3(0, -0.3, 0.16)); return T; };
         await oilEase(ring, front, 1200, 0);
         await oilStep(ctx, 'A smear of clean oil on the new O-ring', 1, null, 'Dry, it would roll and tear as the fitting goes tight.');

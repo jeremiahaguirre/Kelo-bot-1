@@ -469,8 +469,8 @@ function reachPose(h, out) {
       let crouch = h < low ? Math.min((0.45 + 0.11 * deep) * (KELO_THIGH + KELO_SHIN), low - h + 0.2 * deep) : 0;
       const reach = KELO_UPPER_ARM + KELO_FOREARM + KELO_PALM;
       // (close to a machine's side his head may only come so far forward: he goes down on his knees to it instead of over it, BUG-467)
-      const room = out > 0 && typeof oilHeadRoom === 'function' ? oilHeadRoom() : Infinity, most = room < Infinity ? reachLeanMost(room) : null;
-      if (most !== null) crouch = Math.max(crouch, Math.min(reachCrouch(h, out, most, reach * 0.9), reachKneeCrouch(oilKneeRoom())));
+      const room = out > 0 && typeof oilHeadRoom === 'function' ? oilHeadRoom(h) : Infinity, most = room < Infinity ? reachLeanMost(room) : null;
+      if (most !== null) crouch = Math.max(crouch, Math.min(reachCrouch(h, out, most, reach * 0.9), reachKneeCrouch(oilKneeRoom())), oilKneesFirst(h));
       indoorTrip.crouchTarget = crouch;
       const down = KELO_SHOULDER.y - crouch - (h + 0.12);
       let arm = -Math.acos(Math.max(-1, Math.min(1, down / reach))), lean = null;

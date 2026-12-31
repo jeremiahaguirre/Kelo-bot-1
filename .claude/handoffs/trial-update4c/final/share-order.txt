@@ -10,7 +10,6 @@ farm2:SprayOrchard apple
 farm2:ted
 farm2:harvest potato
 farm2:harvest carrot
-farm2:year order
 farm2:sell at the stand
 farm2:house:meal
 farm2:SprayOrchard cherry

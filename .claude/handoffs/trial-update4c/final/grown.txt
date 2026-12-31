@@ -1,6 +1,6 @@
-# THE GROWN GAME'S LIST, NOT "ALL": 281 entries, for a player far on (all-jobs.cjs --grown 1). Lines that begin with "# " are no entries
+# THE GROWN GAME'S LIST, NOT "ALL": 280 entries, for a player far on (all-jobs.cjs --grown 1). Lines that begin with "# " are no entries
 # In it: what a full yard, a built farm and LA can make go wrong: farm, rounds, trips, walks, garage, road, tows, hauls, fuel, the quarry's shift, the train to LA and a day there
-# Left out on purpose: the Workshop's machines, hobbies, skills, paint, projects, mega builds (the grown state changes nothing around them); farmland and farmbuild and the plans from the start (they need bare land); buying the penthouse (it is his there already);
+# Left out on purpose: the Workshop's machines, hobbies, skills, paint, projects, mega builds (the grown state changes nothing around them); farmland and farmbuild and the plans from the start (they need bare land); buying the penthouse (it is his there already); farm2:year order (a list he sends, or nothing: his stock is full);
 # la: and la place: (they begin in LA, in a new game: the grown state is not made there)
 do:visitLookSpot
 do:flyBuiltAirplane
@@ -152,7 +152,6 @@ farm2:ted
 farm2:haul round bales
 farm2:harvest potato
 farm2:harvest carrot
-farm2:year order
 farm2:sell at the stand
 farm2:house:meal
 farm:field harvest

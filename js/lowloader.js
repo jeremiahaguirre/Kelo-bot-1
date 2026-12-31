@@ -816,7 +816,8 @@ function articSoughtFor(v, goal) {
 // Past the planner's grid, to a place farther than one curve is planned: by a point of a road out there (the Quarry Haul Road), curve upon curve, both
 // looked at. Sent straight over the slopes at it instead, the loaded rig with LA stuck at (-100, -128) and the quarry's shift was given up
 const ARTIC_OVER = { near: 25, tries: 6 };
-async function articOver(v, A, from, goal) {
+// (ons: the second curves already looked for, by point: they hang on the point alone, not on where the rig sets off from. easy: none that just fits)
+async function articOver(v, A, from, goal, ons = new Map(), easy = false) {
       const mids = [];
       for (const r of (typeof SITE !== 'undefined' && SITE.roads) || []) for (let i = 0; i < r.pts.length; i++) {
         const [x, z] = r.pts[i], a = Math.hypot(x - from.x, z - from.z), b = Math.hypot(goal.x - x, goal.z - z), p = r.pts[Math.max(0, i - 1)], q = r.pts[Math.min(r.pts.length - 1, i + 1)];
@@ -827,8 +828,9 @@ async function articOver(v, A, from, goal) {
       mids.sort((p, q) => p.d - q.d);
       let just = null;
       for (const m of mids.slice(0, ARTIC_OVER.tries)) {
-        const one = await articRouteSlow(v, A, from, m); if (!one.length) continue;
-        const two = await articRouteSlow(v, A, m, goal); if (!two.length) continue;
+        const k = [m.x, m.z, m.h].join(), had = ons.get(k); if (had && (!had.length || (easy && had.tight))) continue;
+        const one = await articRouteSlow(v, A, from, m); if (!one.length || (easy && one.tight)) continue;
+        const two = had || await articRouteSlow(v, A, m, goal); ons.set(k, two); if (!two.length || (easy && two.tight)) continue;
         const way = one.concat(two);
         // (joined, the curve it steers along goes with it: without it it aimed from point to point and stuck at (-64,-122), the quarry shift with LA never ended, BUG-586)
         if (one.dense && two.dense) { way.dense = one.dense.concat(two.dense); way.dense.n = one.length + two.dense.n; }
@@ -850,7 +852,8 @@ async function articWholeWayRun(v, A, to, rotY, whole = false, on = 0) {
       if (D < 6) return null;
       if (posed) { goal.h = rotY + Math.PI / 2; goal.on = on; const r = await articRouteSlow(v, A, from, goal, { extra: drvState.articSolo === v.id && drvState.articMet || [] }); if (r.length && !r.tight) return r; }
       const out0 = typeof pathOffGrid === 'function' && pathOffGrid(goal);
-      if (posed && out0 && D > ARTIC_NEAR) { const r = await articOver(v, A, from, goal); if (r.length) return r; }
+      const ons = new Map(), over = posed && out0 && D > ARTIC_NEAR;
+      if (over) { const r = await articOver(v, A, from, goal, ons); if (r.length) return r; }
       const partial0 = currentPathPartial; let route, ok = false;
       if (typeof drvState !== 'undefined') drvState.noLeadIn = true;
       try { route = findPath({ x: from.x, z: from.z }, { x: to.x, z: to.z }); ok = !currentPathPartial; } finally { if (typeof drvState !== 'undefined') drvState.noLeadIn = false; currentPathPartial = partial0; currentPathKey = ''; }
@@ -906,6 +909,17 @@ async function articWholeWayRun(v, A, to, rotY, whole = false, on = 0) {
       if (N.from.has(here) || N.ms > ARTIC_SEEK.sum) return null;
       state.moodTitle = 'Looking for a way to turn the low-loader';
       try {
+        // (past the planner's grid: from the first place on its way back that it gets on to a road's point from, curve upon curve. It is looked at in a moment. Only
+        // after all the searches below had failed twice, 72 s each on open grass with the excavator on, did it back out far enough and find that way, BUG-786)
+        if (over) for (const b of back) for (let d = ARTIC_TURN.step * 2; d < b.free - 1 && d <= ARTIC_BACK && performance.now() - t0 < ARTIC_SEEK.back; d += ARTIC_TURN.step * 2) {
+          const p = b.W.find(q => q.d >= d); if (!p) break;
+          if (articOn(articBody(v, { ...p, straight: true }), room1, p.x, p.z, p.h, p.ax, p.az, false).fold > 0.12) continue;
+          const on = await articOver(v, A, p, goal, ons, true);
+          if (!on.length || !(await articLookAlong(on))) continue;
+          if (typeof maintNote === 'function') maintNote('artic-back', { by: Math.round(p.d), over: true });
+          const cut = b.W.filter(q => q.d <= p.d); cut.from = b.W.from; sought(); state.moodTitle = 'Turning the low-loader round';
+          return state.riding === v.id && (await articBackOut(v, p.d, 1.3, cut.length > 1 ? cut : null)) ? on : null;
+        }
         // (the least way back first, whichever that is; then turning round, back and on; then further back)
         for (let turned = false; ;) {
           const b = performance.now() - t0 < ARTIC_SEEK.all && back.filter(q => q.d - ARTIC_TURN.step < q.free - 1).sort((p, q) => p.d - q.d)[0];

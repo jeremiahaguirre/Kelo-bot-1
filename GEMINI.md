@@ -308,6 +308,7 @@ Audit (get_session usage, 2026-12-15): almost all cost is cache reads, the whole
 ## 5. Current status
 
 - 2026-12-28 UPDATE 4: Jeremiah approved the look of the rock drill and the quarry shift and of the new blast dust ("Yes" to both; not going live).
+- 2027-01-01 04:25 UTC Watch #2 READY 2 (fix/watch2 b692e3d88: BUG-793, 794, 799, rain shelter) named for round 18 in place of ef820802c; Watch #3 (fix/watch3): BUG-785, evenings of both home days, LA day, old complaint scenes.
 - 2027-01-01 04:15 UTC ROUND 18 named to Join #24: fix/watch2 ef820802c + Hands READY 15 (34efd476d) + BUG-792. Hands #26 does the rest on fix/hands-mind22; round 19 takes the camera, garage, low-loader, LA and drawing cures.
 - 2027-01-01 03:15 UTC Home drawing #1 handed off (fix/home-draw e3be03a9e, NOT ready): update 4 draws level with live within about 2 % at five home places; Home drawing #2 times the other five and puts the ground in order.
 - 2027-01-01 02:50 UTC Join #23 handed off (trial/update4c 9356a59f2; round 17 c9f8b821 tested, BUG-792 after it), Join #24 goes on with the grown list and round 18.

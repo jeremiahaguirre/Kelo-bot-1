@@ -107,7 +107,7 @@ const LA_HELI_ROUND = `
  #endif`;
 // In shade it is lit by the sky above and by the deck below, more on the side the sun is on, so every flat plane has its own tone; and a rounded edge between two of them catches the light in a fine line
 const LA_HELI_FILL = `
- { vec3 fn = (vec4(geometryNormal, 0.) * viewMatrix).xyz; float fs = .5 + .5 * dot(normalize(fn.xz + vec2(1e-4)), normalize(heliSun.xz + vec2(1e-4))) * length(fn.xz);
+ { vec3 fn = (vec4(geometryNormal, 0.) * viewMatrix).xyz; float fs = .5 + .5 * dot(fn.xz, heliSun.xz);
    vec3 fl = heliSky * (.35 + .65 * smoothstep(-.6, .8, fn.y)) * mix(.55, 1.5, fs) + heliPad * smoothstep(.25, -.75, fn.y) * mix(.7, 1.2, fs);
    vec3 fb = mix(diffuseColor.rgb, vec3(dot(diffuseColor.rgb, vec3(.3, .55, .15))), .28); reflectedLight.indirectDiffuse += fb * fl HELI_EDGE; }`;
 const LA_HELI_EDGE = ` * (1. + 2.2 * smoothstep(9., 36., length(fwidth(vNormal)) / max(length(fwidth(vHeliP)), 1e-5)))`;
@@ -130,7 +130,7 @@ const LA_HELI_PAINT = `
  float hs = texture2D(map, vMapUv).r * 2.; diffuseColor.rgb *= hs;
  #endif
  { vec3 fp = vHeliP * 620.; float fk = 1. - smoothstep(.3, .9, max(fwidth(fp.x), max(fwidth(fp.y), fwidth(fp.z)))); if (fk > 0.) { vec3 fi = floor(fp); float fh = fract(sin(dot(fi, vec3(12.9898, 78.233, 37.719))) * 43758.5453); diffuseColor.rgb *= 1. + fk * (1.6 * pow(fh, 9.) - .16); } }`;
-// The sun's shadow on polished paint: nine looks in a square, each a dot and a half from the next, so its edge has no steps
+// The sun's shadow on polished paint: nine looks in a square, each a dot and a half from the next (five where there is no edge), so its edge has no steps
 const LA_HELI_SHADOW = `
  #if defined( USE_SHADOWMAP ) && NUM_DIR_LIGHT_SHADOWS > 0
  #if defined( SHADOWMAP_TYPE_PCF )
@@ -142,9 +142,9 @@ const LA_HELI_SHADOW = `
   #else
   q.z += bias;
   #endif
-  vec2 d = 1.5 / size; float s = 4. * texture(m, q);
-  s += 2. * (texture(m, q + vec3(d.x, 0., 0.)) + texture(m, q - vec3(d.x, 0., 0.)) + texture(m, q + vec3(0., d.y, 0.)) + texture(m, q - vec3(0., d.y, 0.)));
-  return (s + texture(m, q + vec3(d, 0.)) + texture(m, q - vec3(d, 0.)) + texture(m, q + vec3(d.x, -d.y, 0.)) + texture(m, q + vec3(-d.x, d.y, 0.))) / 16.; }
+  vec2 d = 1.5 / size; float s = texture(m, q + vec3(d, 0.)) + texture(m, q - vec3(d, 0.)) + texture(m, q + vec3(d.x, -d.y, 0.)) + texture(m, q + vec3(-d.x, d.y, 0.)) + 4. * texture(m, q);
+  if (s > 7.99 || s < .01) return s * .125;      // (all of them lit, or none: no edge here, the other four are not asked)
+  return (s + 2. * (texture(m, q + vec3(d.x, 0., 0.)) + texture(m, q - vec3(d.x, 0., 0.)) + texture(m, q + vec3(0., d.y, 0.)) + texture(m, q - vec3(0., d.y, 0.)))) / 16.; }
  #else
  #define heliShadow getShadow
  #endif
@@ -173,7 +173,7 @@ function laHeliLit(m, own = false, shine = own, coat = false) {
 #include <opaque_fragment>`);
         sh.fragmentShader = f.replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n totalEmissiveRadiance += diffuseColor.rgb * vec3(1., .93, .8) * vHeliFlood' + (shine ? ' * mix(1., .55, vHeliMR.y)' : '') + ';' + (own ? '\n totalEmissiveRadiance += keloToLinear(vHeliGlow * (vHeliOn.y < 0. ? vHeliOn.x * heliLanding : mix(vHeliOn.y, vHeliOn.x, heliNight)));' : ''));
       };
-      m.customProgramCacheKey = () => 'heliFlood29' + own + shine + coat; return m;
+      m.customProgramCacheKey = () => 'heliFlood30' + own + shine + coat; return m;
     }
 // name (as the scripts name it) -> material. W: LA's world, for the lamps that light by night
 function laHeliMat(name, W) {
@@ -426,7 +426,7 @@ function laHeliGold() {
 function laHeliFill(air) {
       if (typeof SKY_STATE === 'undefined') return;
       const S = SKY_STATE, d = Math.min(1, S.day) * (1 - S.night), k = S.dusk * (1 - S.night), N = LA_HELI_NOW, b = air ? 0.35 : 1;
-      N.sky.value.setRGB(0.33 * d + 0.20 * k + 0.008, 0.38 * d + 0.14 * k + 0.010, 0.44 * d + 0.15 * k + 0.016); N.pad.value.setRGB((0.62 * d + 0.20 * k) * b + 0.008, (0.59 * d + 0.13 * k) * b + 0.008, (0.54 * d + 0.10 * k) * b + 0.010); if (S.sunDir) N.sun.value.copy(S.sunDir);
+      N.sky.value.setRGB(0.33 * d + 0.20 * k + 0.008, 0.38 * d + 0.14 * k + 0.010, 0.44 * d + 0.15 * k + 0.016); N.pad.value.setRGB((0.62 * d + 0.20 * k) * b + 0.008, (0.59 * d + 0.13 * k) * b + 0.008, (0.54 * d + 0.10 * k) * b + 0.010); if (S.sunDir) { const l = Math.hypot(S.sunDir.x, S.sunDir.z) || 1; N.sun.value.set(S.sunDir.x / l, 0, S.sunDir.z / l); }
     }
 const LA_HELI_LAMP = [22, 9, 4.3];   // (by day, by night: by day against the sun outside; how far it reaches, units: not through the floor to the pad)
 const LA_HELI_TURN = 2 * Math.PI * 5.2;
@@ -444,6 +444,7 @@ function laHeliTick(W, H, t, dt) {
       const c = camera.position.distanceTo(p), on = H.aboard || c < (H.near.visible ? LA_HELI_NEAR.off : LA_HELI_NEAR.on);
       H.near.visible = on; H.far.visible = !on; for (let i = 1; i < 5; i++) H.N['tie_' + i].visible = on && H.tied > 0.02; H.cabin.visible = H.aboard || c < LA_HELI_NEAR.cabin; if (H.lining) { H.N.door.getObjectByName('door_in').visible = H.cabin.visible; H.lining.visible = !H.cabin.visible; }
       if (H.cabin.visible && on) laHeliCabinLight(H, dark);
-      const fine = H.aboard || c < laHeliFineTo() * (H.fine ? 1.06 : 1); if (fine !== H.fine) laHeliFine([H.outside, H.cabin, H.rings], (H.fine = fine));
+      const fine = H.aboard || c < laHeliFineTo() * (H.fine ? 1.06 : 1); if (fine !== H.fine) laHeliFine([H.outside, H.rings], (H.fine = fine));
+      const within = H.aboard || c < 6 || (fine && H.door > 0); if (within !== H.within) laHeliFine([H.cabin], (H.within = within));   // (behind the closed dark glass the cabin is only guessed: its coarser triangles do)
       if (H.rpm > 0 || H.moved !== false) { laHeliPose(H); H.moved = H.rpm > 0 || H.flying; }
     }

@@ -308,6 +308,7 @@ Audit (get_session usage, 2026-12-15): almost all cost is cache reads, the whole
 ## 5. Current status
 
 - 2026-12-28 UPDATE 4: Jeremiah approved the look of the rock drill and the quarry shift and of the new blast dust ("Yes" to both; not going live).
+- 2026-12-31 11:20 UTC JEREMIAH on the view "Inside" (BUG-773, d250d0750), the camera's place in helicopter and train: "Yes" (not yet going live). The insides themselves are rebuilt by Camera inside #2 (fix/camera-inside2) and shown again.
 - 2026-12-31 11:00 UTC round 9 = 9b8457dc0 on trial/update4c, tip 18c11cb06 (hands-mind15, BUG-774, BUG-775; 455 of 455 affected files, builds, smoke, live's six saves). The final check's list has 631 entries now (30 tows), most new ones not yet played. Join #21 goes on: tows, new entries, hands-mind16, a GROWN game (farm grown, LA open) as a second way to play the list, High frame times.
 - 2026-12-31 10:20 UTC JEREMIAH on the penthouse's great room (e713ba4e1): "Yes" (the look, not yet going live). It is the measure for the other penthouse rooms (LA penthouse #10, fix/la-penthouse4 from dba489e69), studio lot, dealership, station and all LA rooms.
 - 2026-12-31 10:10 UTC round 8 = d520c6750 on trial/update4c (camera-out8; 93 of 93 affected files, builds, smoke, live's six saves). Next round: hands-mind15 c60036c9c. Blockers: BUG-745 (wheel-lift tow with LA unlocked), BUG-774 (helicopter practice), mowing on Low (Smooth play #8), BUG-769 (LA days #7). Final check must also run on a save with LA unlocked and a grown farm.

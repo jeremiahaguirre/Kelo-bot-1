@@ -865,7 +865,10 @@ function farmByHeaps(p) { const S = farmSite(); return !(state.farm.land.fenced 
 function farmPathRegion(p) {
       const S = farmSite();
       if (!S) return false;
-      if (farmInSite(p.x, p.z, 4) || farmByHeaps(p)) return true;
+      // (on foot the fence says so: along the outside of it, off the lane, he is in the valley. Counted as the farm's, at its corner he was sent back up the lane, and from
+      // the lane to the corner again, to and fro)
+      const out = state.farm.land.fenced >= 1 && !state.riding && !farmInSite(p.x, p.z, 0);
+      if ((!out && farmInSite(p.x, p.z, 4)) || farmByHeaps(p)) return true;
       const L = farmLaneProbe(p.x, p.z);
       return L.d < 16 && L.s > 22;
     }
@@ -920,6 +923,8 @@ if (typeof findPath === 'function') {
       if (shut && farmInSite(from.x, from.z, side)) return farmPathInside(from, farmGateHeld(from, 'out'));
       const head = farmInSite(from.x, from.z, side) ? [...farmPathInside(from, inGate), gate] : [];
       const rest = farmOrigFindPath(lane[0], to);
+      // (on foot, outside already, close by the gate: not back to the gate itself, which is shut now, but round its post on to the lane. He stood at it and waited for it to open)
+      if (!head.length && !state.riding) { const on = [...laneOut.slice(0, -1).reverse(), lane[0]], part = currentPathPartial, by = farmBesideLane(from, on[0]); currentPathPartial = part; return [...by, ...on.slice(1), ...rest]; }
       return [...head, ...laneOut.slice().reverse(), lane[0], ...rest];
     };
 }

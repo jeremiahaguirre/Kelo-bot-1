@@ -60,7 +60,7 @@ test('the fence round the whole farm is in the list too, as far as it stands, an
     const S = JSON.parse(runInCtx(ctx, 'JSON.stringify(state.farm.site)')), mid = (S.minX + S.maxX) / 2;
     go('farmBuildFence()'); assert.ok(near(S.minX, S.minZ + 30) < 0, 'what stands'); assert.ok(near(S.minX + 40, S.maxZ) > 5, 'and nothing where there is none yet');
     go('state.farm.land.fenced = 1; farmBuildFence()'); for (const [x, z] of [[S.minX, S.minZ + 30], [S.maxX, S.minZ + 30], [mid, S.minZ], [mid, S.maxZ]]) assert.ok(near(x, z) < 0, `${x}, ${z}`);
-    const g = JSON.parse(runInCtx(ctx, 'JSON.stringify(farmGatePoint())')); assert.ok(near(g.x, g.z) > 1.5, 'through the gate');
+    const g = JSON.parse(runInCtx(ctx, 'JSON.stringify(farmGatePoint())')); go('farmGateRt.k = 1'); assert.ok(near(g.x, g.z) > 1.5, 'through the open gate'); go('farmGateRt.k = 0'); assert.ok(near(g.x, g.z) < 0, 'not through the shut one'); assert.ok(near(g.x + 3.5, g.z) > 2 && near(g.x - 3.5, g.z) > 2, 'he can stand on both sides of it');
     const n = runInCtx(ctx, 'worldObstacles.length'), v = runInCtx(ctx, 'obstacleVersion'); go(''); assert.equal(runInCtx(ctx, 'obstacleVersion'), v, 'once'); assert.ok(n >= 5);
     go("state.riding = 'x'"); assert.equal(runInCtx(ctx, 'worldObstacles.length'), 1); go('state.riding = null'); assert.equal(runInCtx(ctx, 'worldObstacles.length'), n); go('away = true'); assert.equal(runInCtx(ctx, 'worldObstacles.length'), 1);
   }

@@ -308,6 +308,7 @@ Audit (get_session usage, 2026-12-15): almost all cost is cache reads, the whole
 ## 5. Current status
 
 - 2026-12-28 UPDATE 4: Jeremiah approved the look of the rock drill and the quarry shift and of the new blast dust ("Yes" to both; not going live).
+- 2026-12-31 06:45 UTC JEREMIAH on the LA helicopter: On its new outside (progress-6, fix/la-helicopter5 d1794bee) 2026-12-31, "Is the new blue paint going the way you want?": "Yes but fix the engine intake in the front it looks like it goes into the frame". Passed to LA helicopter #7 as its first point.
 - 2026-12-31 06:30 UTC LA helicopter #7 STARTED (fix/la-helicopter6 from d1794bee); progress picture of the outside with Jeremiah. fix/camera-out8 a35945f9b READY for trial/update4c.
 - 2026-12-31 06:10 UTC LA helicopter #6 STARTED (fix/la-helicopter5 from fd4d9e0b): Jeremiah's words on the outside first. fix/hands-mind13 a0da83f5b READY for trial/update4c.
 - 2026-12-31 06:00 UTC JEREMIAH: LA's roofs, land, streets, shops, arcade and rain (LA surfaces sheet 5, ten places, fix/la-surfaces5 6f322c365) 2026-12-31, "Do LA's roofs, land and shops look right to you now?": "Yes, LA looks right". No picture question open for update 4.

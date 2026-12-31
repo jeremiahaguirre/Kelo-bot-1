@@ -960,9 +960,9 @@ function farmPickLane(p, z) { const n = Math.max(1, Math.round((p.z1 - p.z0) / C
 async function farmPickBed(p, crop, crate, k0, k1, ms, right) {
       state.targetPos = { ...state.botPos }; await farmFaceTo(right ? Math.PI : 0); await farmPause(300);
       const at = (ahead, side, h) => { const g = keloGroup.position, a = keloGroup.rotation.y, x = g.x + Math.sin(a) * ahead + Math.cos(a) * side, z = g.z + Math.cos(a) * ahead - Math.sin(a) * side; return new THREE.Vector3(x, keloFloorAt(x, z) + h, z); };
-      const C0 = at(0.03, -0.76, 0);   // (at the row's end beside the plot, not on the plants, which grew up through it, and on the side his leg is not stretched out to)
+      const C0 = at(0.03, -0.82, 0);   // (4 cm further off than it was: 5 cm in his shin as he took it up; at the row's end beside the plot, not on the plants, which grew up through it, and on the side his leg is not stretched out to)
        if (carriedObject === crate) { let there = false; setCarriedObject(null, 0, { to: C0, placed: () => { there = true; } }); await farmUntil(() => there, 4000); await keloHandoffSettled(); }
-      const pods = crop === 'bean', one = farmPackPiece(pods ? 'beans' : 'potato', crop), fall = pods && one ? one.clone() : null, L = new THREE.Vector3(), R = new THREE.Vector3(), CYC = 2600, clock = keloClock(), over = at(0, -0.72, 0.66), soft = v => { v = Math.max(0, Math.min(1, v)); return v * v * (3 - 2 * v); };
+      const pods = crop === 'bean', one = farmPackPiece(pods ? 'beans' : 'potato', crop), fall = pods && one ? one.clone() : null, L = new THREE.Vector3(), R = new THREE.Vector3(), CYC = 2600, clock = keloClock(), over = at(0, -0.77, 0.66), soft = v => { v = Math.max(0, Math.min(1, v)); return v * v * (3 - 2 * v); };
       keloDoing('kneelOver'); await farmPause(1100);
       if (one) { one.scale.setScalar((pods ? FARM_U : 1.6) / (keloLeftHand.getWorldScale(new THREE.Vector3()).x || 1)); if (pods) one.position.set(-(keloLeftHand.userData.side || -1) * 0.036, -KELO_PALM - 0.012, 0); else one.position.set(0, -KELO_PALM - 0.03, 0.03); one.visible = false; one.name = 'picked'; keloLeftHand.add(one); }
       if (fall) { fall.visible = false; fall.name = 'falling'; scene.add(fall); }

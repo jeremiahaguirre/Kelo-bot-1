@@ -1,0 +1,36 @@
+== fast swap=
+farm      A 224 B 228 ms, median +2.0 least -1.0 %   draws 61/61 tris 75k/75k
+quarry    A 316 B 321 ms, median +1.6 least +4.5 %   draws 40/45 tris 116k/120k
+beach     A 812 B 841 ms, median +3.6 least +4.4 %   draws 967/1017 tris 552k/551k
+woods     A 410 B 419 ms, median +2.3 least +0.2 %   draws 25/24 tris 59k/59k
+airfield  A 271 B 277 ms, median +2.2 least +1.3 %   draws 96/96 tris 127k/127k
+== balanced swap=
+farm      A 641 B 642 ms, median +0.1 least +1.1 %   draws 85/85 tris 112k/112k
+quarry    A 855 B 863 ms, median +0.9 least -1.7 %   draws 69/74 tris 147k/151k
+beach     A 1493 B 1499 ms, median +0.4 least +1.9 %   draws 978/1156 tris 590k/621k
+woods     A 870 B 879 ms, median +1.0 least +1.8 %   draws 48/50 tris 78k/79k
+airfield  A 703 B 722 ms, median +2.7 least +1.1 %   draws 124/124 tris 150k/150k
+== high swap=
+farm      A 979 B 961 ms, median -1.9 least +1.3 %   draws 94/94 tris 333k/333k
+quarry    A 1278 B 1275 ms, median -0.2 least +0.8 %   draws 87/91 tris 394k/398k
+beach     A 2078 B 2104 ms, median +1.2 least -0.1 %   draws 1195/1160 tris 886k/895k
+woods     A 1780 B 1747 ms, median -1.9 least +0.4 %   draws 66/66 tris 312k/312k
+airfield  A 1154 B 1166 ms, median +1.0 least -3.8 %   draws 139/139 tris 386k/386k
+== fast swap=1
+farm      A 213 B 220 ms, median +3.0 least +6.2 %   draws 61/61 tris 75k/75k
+quarry    A 311 B 314 ms, median +0.8 least +1.0 %   draws 40/45 tris 116k/120k
+beach     A 777 B 796 ms, median +2.5 least +3.3 %   draws 914/996 tris 550k/553k
+woods     A 405 B 412 ms, median +1.7 least +1.0 %   draws 24/25 tris 59k/59k
+airfield  A 284 B 293 ms, median +2.9 least +2.8 %   draws 96/96 tris 127k/127k
+== balanced swap=1
+farm      A 627 B 632 ms, median +0.9 least -0.1 %   draws 85/85 tris 112k/112k
+quarry    A 843 B 848 ms, median +0.7 least +0.9 %   draws 69/74 tris 147k/151k
+beach     A 1522 B 1524 ms, median +0.2 least -0.8 %   draws 1005/1047 tris 592k/592k
+woods     A 934 B 941 ms, median +0.7 least +1.6 %   draws 49/48 tris 78k/78k
+airfield  A 736 B 746 ms, median +1.4 least +0.7 %   draws 123/123 tris 150k/150k
+== high swap=1
+farm      A 863 B 878 ms, median +1.7 least -0.6 %   draws 94/94 tris 333k/333k
+quarry    A 1202 B 1205 ms, median +0.2 least +1.8 %   draws 86/91 tris 394k/398k
+beach     A 1887 B 1917 ms, median +1.6 least -0.4 %   draws 1129/1094 tris 869k/872k
+woods     A 1531 B 1545 ms, median +0.9 least -1.0 %   draws 65/65 tris 312k/312k
+airfield  A 1142 B 1127 ms, median -1.3 least -0.3 %   draws 139/138 tris 386k/386k

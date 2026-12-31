@@ -1,0 +1,72 @@
+== fast swap=
+town      A 987 B 706 ms, median -28.4 least -28.5 %   draws 815/808 tris 562k/560k
+above     A 1169 B 931 ms, median -20.3 least -20.1 %   draws 1351/1411 tris 657k/661k
+yard      A 1139 B 852 ms, median -25.2 least -24.6 %   draws 1256/1306 tris 625k/638k
+shop      A 901 B 602 ms, median -33.2 least -33.2 %   draws 370/377 tris 499k/503k
+north     A 970 B 546 ms, median -43.8 least -44.5 %   draws 329/326 tris 603k/603k
+farm      A 195 B 198 ms, median +1.5 least +0.9 %   draws 62/62 tris 75k/75k
+quarry    A 300 B 269 ms, median -10.5 least -11.9 %   draws 41/45 tris 116k/120k
+beach     A 751 B 625 ms, median -16.8 least -15.9 %   draws 1067/1111 tris 592k/601k
+woods     A 367 B 245 ms, median -33.2 least -33.1 %   draws 24/25 tris 59k/59k
+airfield  A 251 B 238 ms, median -5.3 least -4.3 %   draws 96/96 tris 127k/127k
+== fast swap=1
+town      A 967 B 704 ms, median -27.2 least -27.3 %   draws 808/814 tris 552k/561k
+above     A 1175 B 931 ms, median -20.8 least -20.4 %   draws 1335/1417 tris 657k/661k
+yard      A 1165 B 863 ms, median -25.9 least -25.1 %   draws 1257/1276 tris 626k/632k
+shop      A 902 B 604 ms, median -33.0 least -33.2 %   draws 378/374 tris 500k/502k
+north     A 973 B 544 ms, median -44.1 least -43.8 %   draws 329/328 tris 603k/603k
+farm      A 198 B 198 ms, median +0.3 least +2.5 %   draws 61/61 tris 75k/75k
+quarry    A 285 B 252 ms, median -11.5 least -12.0 %   draws 40/45 tris 116k/120k
+beach     A 746 B 616 ms, median -17.4 least -16.6 %   draws 1024/1085 tris 584k/581k
+woods     A 367 B 245 ms, median -33.2 least -32.9 %   draws 24/24 tris 59k/59k
+airfield  A 252 B 237 ms, median -5.9 least -7.6 %   draws 96/96 tris 127k/127k
+== balanced swap=
+town      A 1827 B 1177 ms, median -35.5 least -35.2 %   draws 959/995 tris 614k/608k
+above     A 2211 B 1594 ms, median -27.9 least -27.0 %   draws 1427/1499 tris 712k/721k
+yard      A 2087 B 1368 ms, median -34.5 least -34.4 %   draws 1366/1393 tris 668k/680k
+shop      A 1566 B 919 ms, median -41.3 least -42.2 %   draws 405/406 tris 540k/543k
+north     A 1800 B 905 ms, median -49.7 least -49.8 %   draws 360/358 tris 646k/645k
+farm      A 578 B 575 ms, median -0.5 least -0.9 %   draws 86/85 tris 112k/112k
+quarry    A 796 B 686 ms, median -13.9 least -13.6 %   draws 70/74 tris 147k/151k
+beach     A 1393 B 1069 ms, median -23.2 least -23.7 %   draws 1143/1172 tris 683k/625k
+woods     A 837 B 518 ms, median -38.1 least -38.4 %   draws 48/49 tris 78k/78k
+airfield  A 691 B 615 ms, median -11.0 least -10.7 %   draws 123/123 tris 150k/150k
+== balanced swap=1
+town      A 1800 B 1163 ms, median -35.4 least -35.2 %   draws 1167/911 tris 606k/608k
+above     A 2186 B 1583 ms, median -27.6 least -27.4 %   draws 1435/1499 tris 715k/721k
+yard      A 2060 B 1348 ms, median -34.6 least -34.2 %   draws 1387/1405 tris 664k/681k
+shop      A 1520 B 896 ms, median -41.1 least -41.5 %   draws 405/405 tris 538k/543k
+north     A 1786 B 899 ms, median -49.7 least -49.5 %   draws 359/358 tris 645k/645k
+farm      A 579 B 579 ms, median -0.0 least -0.2 %   draws 85/86 tris 112k/112k
+quarry    A 785 B 682 ms, median -13.1 least -13.3 %   draws 69/75 tris 147k/151k
+beach     A 1388 B 1070 ms, median -22.9 least -23.1 %   draws 1009/1187 tris 625k/629k
+woods     A 835 B 516 ms, median -38.2 least -38.3 %   draws 49/50 tris 79k/79k
+airfield  A 690 B 617 ms, median -10.5 least -10.8 %   draws 124/124 tris 150k/150k
+== high swap=
+town      A 2440 B 1662 ms, median -31.9 least -32.3 %   draws 1085/1050 tris 881k/838k
+above     A 2911 B 2165 ms, median -25.6 least -25.0 %   draws 1447/1535 tris 998k/1002k
+yard      A 2546 B 1660 ms, median -34.8 least -35.1 %   draws 1381/1412 tris 940k/954k
+shop      A 1977 B 1223 ms, median -38.1 least -38.2 %   draws 423/427 tris 815k/817k
+north     A 2340 B 1286 ms, median -45.0 least -44.8 %   draws 373/370 tris 912k/891k
+farm      A 841 B 830 ms, median -1.4 least -1.2 %   draws 95/95 tris 333k/333k
+quarry    A 1110 B 972 ms, median -12.5 least -12.6 %   draws 87/91 tris 394k/398k
+beach     A 1769 B 1386 ms, median -21.6 least -21.3 %   draws 1102/1247 tris 955k/971k
+woods     A 1471 B 1061 ms, median -27.9 least -27.4 %   draws 64/65 tris 312k/312k
+airfield  A 1003 B 880 ms, median -12.3 least -12.1 %   draws 138/138 tris 386k/386k
+== high swap=1
+town      A 2398 B 1638 ms, median -31.7 least -31.7 %   draws 1168/953 tris 878k/866k
+above     A 2891 B 2154 ms, median -25.5 least -25.0 %   draws 1451/1513 tris 996k/997k
+yard      A 2528 B 1661 ms, median -34.3 least -34.4 %   draws 1400/1434 tris 942k/953k
+shop      A 1971 B 1218 ms, median -38.2 least -37.9 %   draws 422/423 tris 814k/816k
+north     A 2325 B 1286 ms, median -44.7 least -44.3 %   draws 372/370 tris 911k/912k
+farm      A 841 B 830 ms, median -1.2 least -1.6 %   draws 94/95 tris 333k/333k
+quarry    A 1107 B 974 ms, median -12.0 least -12.2 %   draws 86/92 tris 394k/398k
+beach     A 1789 B 1400 ms, median -21.7 least -20.4 %   draws 1101/1212 tris 904k/913k
+woods     A 1511 B 1091 ms, median -27.8 least -27.5 %   draws 65/66 tris 312k/312k
+airfield  A 1024 B 895 ms, median -12.6 least -12.8 %   draws 139/138 tris 386k/386k
+== grown fast swap=
+farmyard  A 716 B 621 ms, median -13.4 least -13.7 %   draws 1390/966 tris 784k/762k
+quarry    A 317 B 286 ms, median -9.5 least -10.0 %   draws 97/93 tris 133k/154k
+== grown fast swap=1
+farmyard  A 710 B 609 ms, median -14.2 least -13.4 %   draws 1402/972 tris 785k/762k
+quarry    A 315 B 283 ms, median -10.2 least -9.3 %   draws 97/93 tris 133k/154k

@@ -1,34 +1,34 @@
-# fix/home-draw: home's order of drawing (BUG-795, Home drawing #1), NOT ready, NOT live
-Base trial/update4c 78c3144b2. No pull request. No bundle but this branch's has it.
+# fix/home-draw: home's order of drawing (BUG-795, Home drawing #1 and #2), READY, NOT live
+TESTED SHA e60edfcd (round 18, 3dff1833c, joined; after it only notes). No pull request.
 
 ## What is built
-js/homedraw.js (after shaderkeys.js in index.html): one sort function on three.js's own list of solid things (setOpaqueSort), asked anew for every picture. Small things 0 by material as ever | radius over 20 units 1e4 + radius | the road mesh (its renderOrder -1) 9e4 | sky 1e6 as before. Late things are drawn with depthFunc Less, by a wrapper round renderBufferDirect. No object gets a renderOrder, so chunks, picture batch and twins still join what they joined; what fades is not on the solid list while it does. A thing with an order of its own keeps it (cabin -20/-30, drain -2). In LA it is off (lens beyond x 6000). `window.KELO_DRAW_ORDER_OFF = true` turns it off.
-The ground: HOME_DRAW.GROUND is not used yet, the ground pieces go by their radius, so the ROAD now comes AFTER them (it used to be first, to hide the ground under it). Wrong way round, to be put right.
+js/homedraw.js (after shaderkeys.js in index.html): one sort function on three.js's own list of solid things (setOpaqueSort), asked anew for every picture:
+small things (0, by material as ever) | radius over 20 units (1e4) | the road mesh (9e4) | the ground, all of the one keloTerrain material, near to far (1e5) | what leaves no depth (5e5) | sky (1e6).
+Late things are drawn with depthFunc Less. Things level with each other: three.js showed the one drawn last (LessEqual), so the wide ones go in the REVERSE order of their materials and the same one is still seen. Left over: a small thing made BEFORE a wide one it lies level with now wins; that is single dots at joints.
+No object is changed or gets a renderOrder. In LA off (lens beyond x 6000). `window.KELO_DRAW_ORDER_OFF = true` turns it off.
 
-## Measured (960 x 540, software GL, median, ms)
-**Order on against off, one page, Low, 16 pictures a side, one run:** town 787 -> 603 (-23 %); farm (open meadow, 61 draws) 154 -> 193 (**+25 %, worse**).
-Not proven, first thing to try: the ground pieces (outerLands about 100, northPatch, farLands) went near to far within one material; by radius they no longer do, so far ground is painted and then covered. Ground pieces in one place at GROUND, near to far by z, after the road.
-
-**Base, ours 78c3144b2 against live dd79b23dd, before any change, 10 pictures a side; first order / swapped, median %:**
+## Measured against live dd79b23dd (960 x 540, SOFTWARE GL, no real graphics card; 12 pictures a side; median %, first order / swapped), home-draw/against-live.txt
 | | Low | Balanced | High |
 |---|---|---|---|
-| town | +1.1 / -0.8 | -3.0 / +0.5 | +1.8 / +0.3 |
-| from above | +0.5 / +2.1 | -2.9 / +2.2 | -3.0 / -2.1 |
-| Workshop yard | +1.0 / +2.4 | +2.4 / -0.7 | +1.4 / -0.5 |
-| Workshop floor 1 | -1.4 / +1.9 | +1.8 / +4.4 | +0.5 / +1.8 |
-| North floor 1 | +2.4 / +0.7 | +1.3 / +1.2 | +0.7 / +0.7 |
-**farm, quarry, beach, woods, airfield: NOT measured.** The tool called a function that does not exist (shopVisitEnd) when it left the Workshop and all six runs ended there. Put right (shopVisitExit); of the five only the farm has been opened since.
-The "least" column of those runs jumps by up to 19 % either way: not used. The new order has not been timed against live.
+| town | -28.4 / -27.2 | -35.5 / -35.4 | -31.9 / -31.7 |
+| from above | -20.3 / -20.8 | -27.9 / -27.6 | -25.6 / -25.5 |
+| Workshop yard | -25.2 / -25.9 | -34.5 / -34.6 | -34.8 / -34.3 |
+| Workshop floor 1 | -33.2 / -33.0 | -41.3 / -41.1 | -38.1 / -38.2 |
+| North floor 1 | -43.8 / -44.1 | -49.7 / -49.7 | -45.0 / -44.7 |
+| farm, open meadow | +1.5 / +0.3 | -0.5 / 0.0 | -1.4 / -1.2 |
+| quarry | -10.5 / -11.5 | -13.9 / -13.1 | -12.5 / -12.0 |
+| beach | -16.8 / -17.4 | -23.2 / -22.9 | -21.6 / -21.7 |
+| woods | -33.2 / -33.2 | -38.1 / -38.2 | -27.9 / -27.8 |
+| airfield | -5.3 / -5.9 | -11.0 / -10.5 | -12.3 / -12.6 |
+Grown farm, Low: farmyard -13.4 / -14.2, quarry -9.5 / -10.2. Base without the order: home-draw/base-against-live.txt (nowhere over 3 % in both orders).
 
-## The look (on against off, page standing still, Low, summer 11:00, 518,400 dots)
-Workshop floor 1: 45 dots differ, 20 by more than 8. Town: 284, 69 (949 differ by themselves there and are left out). Farm: 134, 22. Cut-outs of these three looked at enlarged: single dots at edges, on a white dish in the town, and thin upright strips at joints of level walls (Workshop, a dark box in the town). No line, mark or decal seen to vanish. Whether those strips flickered before was not checked.
-NOT looked at: evening, snow, rain, the other floors, roof off, a built farm, high up, Balanced, High.
+## The picture, on against off (same.cjs; Low unless said)
+Day: 19 places (town, above, high, road with foot marks, plaza, shore, beach, quarry, woods, airfield, farm, yard, north yard, all Workshop, hangar, hall and North floors), roofs off for the buildings; evening, snow, rain at town, road, plaza, shore, beach; night at five; grown farm in day and snow; High: town, road, airfield in evening, snow and rain, and grown farmyard, above, shop, North floor 1.
+At most 334 of 518,400 dots differ by more than 8 (from high up), mostly under 60; shore 0. Cut-outs of the worst places looked at enlarged, not of every one: single dots along edges, horizon lines and joints; the hangar's upright joint and the town dish are shaded a little differently. No line, mark or decal seen gone. The old order flickers as much at these places when the lens sways 4 cm.
+"in the average" is the column that finds lost lines (a control without Less gave 46 and 134 dots); "NEW" does not find them.
+
+## Gates on e60edfcd
+Affected 42 files, syntax, build:site, build:web, smoke (176 models, 0 errors), live's six saves (plain, no LA, in LA, farm whole, farm half, quarry) and machines parked at home: nothing lost, 0 page errors; a grown game. NOT run: full npm test, a real graphics card, a phone, the Windows app.
 
 ## Tools (.claude/handoffs/home-draw/), need NODE_PATH=$(npm root -g)
-- home-times.cjs: two builds, A B B A; SWAP=1 the other order; REPL and "cuts" for on/off in one page (`-` for siteA). About 80 s a place on Low.
-- same.cjs: on against off dot by dot, with cut-outs; COND for hour, season, rain; LATE=1 names what is late.
-- home-page.cjs: places and settling. The picture alone is left undrawn for 15 s, or the joined things are not made yet (up to 20 % more draws). The farm place is bare land in a new game.
-
-## Next
-1. Ground near to far and after the road; farm on/off again. 2. Base and new order against live at the five missing places. 3. same.cjs at 12 places and conditions. 4. All against live, three levels, both orders. 5. Gates: only tests/home-draw-order.test.js (4 of 4) and build:site have run; affected tests, build:web, smoke, six saves and a grown game have not.
-GEMINI.md is not updated by this branch.
+home-times.cjs (two builds; SWAP=1; `-` and cuts for on/off), same.cjs (COND, AVG=1 cut-outs of the average), who.cjs (what lies under the dots that differ), home-page.cjs (places; GROWN=1 farm and quarry built, SETUP=js).

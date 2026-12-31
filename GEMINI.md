@@ -308,6 +308,7 @@ Audit (get_session usage, 2026-12-15): almost all cost is cache reads, the whole
 ## 5. Current status
 
 - 2026-12-28 UPDATE 4: Jeremiah approved the look of the rock drill and the quarry shift and of the new blast dust ("Yes" to both; not going live).
+- 2027-01-01 01:15 UTC Watch #2 READY (fix/watch2, code 6fbb17ba3: BUG-787 balloon camera, BUG-788 free mornings) for round 18, together with Hands READY 15; it now watches the two whole home days.
 - 2027-01-01 00:50 UTC Jeremiah on campfire, fitting room and bean picking: "Yes" (the look, not yet going live; update 4). No sheet is waiting for him now.
 - 2027-01-01 00:45 UTC Jeremiah on Kelo's six pastimes at home (sheet 20): "Yes" (the look, not yet going live; update 4).
 - 2027-01-01 00:40 UTC Jeremiah on Kelo's pastimes in LA (sheet 21): "Yes" (the look, not yet going live; update 4).

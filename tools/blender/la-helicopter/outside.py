@@ -177,11 +177,12 @@ for s in (1, -1):
     hull_([sec(4.90, [(3.06, .60), (3.08, .66), (3.06, .70), (2.95, .70), (2.92, .60)], .02), sec(5.20, [(3.20, .52), (3.21, .62), (3.12, .69), (2.93, .695), (2.90, .50)], .05), sec(5.50, [(3.18, .45), (3.19, .57), (3.08, .68), (2.90, .69), (2.88, .42)], .07), sec(5.85, [(3.03, .42), (3.04, .56), (2.98, .66), (2.86, .68), (2.84, .40)], .05), sec(6.20, [(2.90, .42), (2.90, .54), (2.87, .62), (2.80, .64), (2.78, .40)], .03)], tone, s)
     # (the mouth: a round duct that stands free of roof and fairing, a rolled polished lip all the way round, painted outside; behind it the pod grows its foot down to the roof)
     CY, CZ = 3.30, .765; ring_ = lambda X, k, l=.45, sq=0: [Vector((MAST-X-(CY-y)*.30*l, y, z)) for y, z in ((CY+k*math.sin(a), CZ+k*math.cos(a)) for a in (math.radians(145-60*i+20-j*60/CORN) for i in range(6) for j in range(CORN)))]
-    hull_([ring_(6.80, .222, 0), ring_(6.60, .232, .2), ring_(6.47, .246), ring_(6.425, .256)], 'alloy', s, True)
-    hull_([ring_(6.425, .256), ring_(6.402, .264), ring_(6.394, .275), ring_(6.402, .286), ring_(6.425, .293)], 'chrome', s, deg=80)
+    lip = lambda X, k, l=.45: [Vector((MAST-X-(CY-y)*.30*l, y, z)) for y, z in ((CY+k*math.sin(a), CZ+k*math.cos(a)) for a in (2*math.pi*i/(14 if FAR else 36) for i in range(14 if FAR else 36)))]
+    hull_([lip(6.80, .222, 0), lip(6.60, .232, .2), lip(6.47, .246), lip(6.425, .256)], 'alloy', s, True)
+    hull_([lip(6.425, .256), lip(6.402, .264), lip(6.394, .275), lip(6.402, .287), lip(6.440, .297)], 'chrome', s, deg=80)
     N1 = [(3.63, .44), (3.655, .69), (3.38, .955), (3.10, 1.00), (2.66, .91), (2.66, .44)]; N2 = [(3.66, .36), (3.735, .73), (3.36, .93), (3.10, .96), (2.70, .85), (2.70, .40)]; N3 = [(3.36, .34), (3.40, .62), (3.24, .84), (3.08, .88), (2.74, .79), (2.74, .36)]
     mix = lambda A, B, t, y=0: [(a[0]+(b[0]-a[0])*t+y, a[1]+(b[1]-a[1])*t) for a, b in zip(A, B)]
-    O_ = ring_(6.425, .293); O2 = ring_(6.56, .305, .3); N_ = sec(7.04, N1, .14); bl = lambda X, t, b: [Vector((MAST-X, p.y+(q.y-p.y)*(t if p.y > 3.2 else b), p.z+(q.z-p.z)*t)) for p, q in zip(O2, N_)]
+    O_ = ring_(6.432, .293); O2 = ring_(6.56, .305, .3); N_ = sec(7.04, N1, .14); bl = lambda X, t, b: [Vector((MAST-X, p.y+(q.y-p.y)*(t if p.y > 3.2 else b), p.z+(q.z-p.z)*t)) for p, q in zip(O2, N_)]
     hull_([O_, O2, bl(6.72, .30, .16), bl(6.88, .68, .55), N_, sec(7.4, mix(N1, N2, .5, -.008), .12), sec(7.74, N2, .09)], tone, s)
     E_ = sec(7.98, N3, .09); hull_([sec(7.74, N2, .09), sec(7.775, mix(N2, N3, .06), .09), E_], tone, s, deg=40)
     raw('body', 'carbon', [(E_, [Vector((-1, 0, 0))]*len(E_))], s)

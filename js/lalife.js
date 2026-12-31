@@ -48,7 +48,7 @@ function laFresh(a, now = Date.now()) {
     }
 // There is something for him there and he has not been there for an hour of his day
 const LA_ELSE_MS = 30 * 60000;
-function laElsewhere(a, now = Date.now()) { const d = now - Math.max(laBeenAt(a.place), Number(laLastOf()[a.key]) || -Infinity); return !LA_NO_REST.test(a.key) && !laActShut(a) && !laCameToNothing(a, now) && (d < 0 || d >= LA_ELSE_MS); }
+function laElsewhere(a, now = Date.now()) { const d = now - Math.max(laBeenAt(a.place), Number(laLastOf()[a.key]) || -Infinity); return !LA_PLACE_FREE.test(a.key) && !laActShut(a) && !laCameToNothing(a, now) && (d < 0 || d >= LA_ELSE_MS); }
 // What else he would like where he is, before he goes on: he does it now, for after this visit the place rests. null: nothing more
 const LA_MORE = 0.75;
 function laWantsToo(a, W = laWorld) {
@@ -295,7 +295,7 @@ async function laLife(resume = false) {
       laLifeNow.longDay = false;
       let done = 0;
       const dayOver = () => done >= goHomeAfter && !(homeAt && worldNow().hour < homeAt && worldNow().hour > 5 && !(typeof agendaMailWaiting === 'function' && agendaMailWaiting())
-        && LA_ACTIVITIES.some(a => laElsewhere(a) && (a.weight ? a.weight(laWorld) : 1) > 0));
+        && LA_ACTIVITIES.some(a => (laFresh(a) >= 0.2 && !LA_NO_REST.test(a.key) && !laActShut(a) || laElsewhere(a)) && (a.weight ? a.weight(laWorld) : 1) > 0));
       try {
         for (let visit = null; !laLifeNow.stop && laTrip.phase === 'la' && laWorld;) {
           // somewhere he was asked to go (a Kuber, the Places list): first, before anything else
@@ -402,7 +402,7 @@ function laPickActivity(W) {
       // (hungry or thirsty: not to the stand he has just been at while another one has it too)
       const again = list.filter(x => laWants(x.a) > 1 && laPlaceRests(x.a.place)), more = list.filter(x => !again.includes(x)); if (again.length && more.some(x => laWants(x.a) > 1)) list.splice(0, list.length, ...more);
       // (what rests is left alone while there is anything else to go to but work and a stroll. With all of it at rest, he had been everywhere by ten in the
-      // morning: where he was longest ago, never where he was within the last hour of his day. He goes on with his day by that, js/lalife.js laElsewhere)
+      // morning: where he was longest ago, never where he was within the last hour of his day. He goes on with his day by that: laElsewhere)
       const free = x => LA_NO_REST.test(x.a.key), rested = list.filter(x => laFresh(x.a) >= 0.2);
       if (rested.some(x => !free(x))) list.splice(0, list.length, ...rested);
       else {

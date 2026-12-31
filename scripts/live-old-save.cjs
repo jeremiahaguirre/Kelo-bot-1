@@ -2,7 +2,7 @@
 // FARM=whole|half: the save has a farm, all built, or its land done, some buildings standing, one half up, one planned, and a sown field: what it holds is compared too.
 // QUARRY=1: the save has an opened quarry (stage 5, three benches, a shift under way, digger, tipper, crusher and screen there); its record, where its machines stand and whether each stands clear is compared.
 // Plays the old build a little with progress in it, saves, copies all of localStorage into the new build's page and
-// compares the saved state after loading. IN_LA=1: the save is made while he is in LA. NO_LA=1: one without the LA expansion. HTTP cache off (the server sends no-store), GL draws skipped.
+// compares the saved state after loading. IN_LA=1: the save is made while he is in LA (IN_LA=platform, stair, train: standing there, or on the train home). NO_LA=1: one without the LA expansion. HTTP cache off (the server sends no-store), GL draws skipped.
 const path = require('path');
 const { chromium } = require('playwright');
 const { serve } = require('./perf-lib.cjs');
@@ -33,8 +33,12 @@ const { serve } = require('./perf-lib.cjs');
     console.log('shore, old', JSON.stringify(await lie(p1)));
   }
   if (process.env.IN_LA) {
-    const at = await p1.evaluate(async () => { const wait = ms => new Promise(r => setTimeout(r, ms)); decideNextAction = async () => {}; await ensureLaLoaded(); for (let i = 0; i < 960 && !laTripTeleport(); i++) await wait(250); await wait(5000); savePersistentBrainStateNow(); return laTrip.phase; });
-    console.log('saved while', at); if (at !== 'la') process.exit(1);
+    const at = await p1.evaluate(async where => { const wait = ms => new Promise(r => setTimeout(r, ms)); decideNextAction = async () => {}; await ensureLaLoaded(); if (where !== '1') laLife = async () => {}; for (let i = 0; i < 960 && !laTripTeleport(); i++) await wait(250); await wait(5000);
+      // (platform, stair: he stands there, on whatever the old build has there; train: on the way home, the train moving)
+      if (where === 'train') { laTripReturn(); for (let i = 0; i < 2400 && laTrip.phase !== 'riding-back'; i++) await wait(100); await wait(3000); }
+      else if (where !== '1') { const S = laWorld.station, O = LA_ORIGIN, up = laWorld.stationBridge.up.filter(p => p.y > 3 && p.y < 7).pop(), q = where === 'platform' ? S.waitSpot : { x: up.x + O.x, y: up.y, z: up.z + O.z }; Object.assign(indoorTrip.pos, { x: q.x, y: q.y, z: q.z }); await wait(60); }
+      const h = indoorTrip.pos; savePersistentBrainStateNow(); return laTrip.phase + (h ? ` at ${[h.x, h.y, h.z].map(v => v.toFixed(1))}` : ''); }, process.env.IN_LA);
+    console.log('saved while', at); if (!/^(la|riding-back)\b/.test(at)) process.exit(1);
   }
   // (what a farm's save holds: its land, buildings, fields, tools, stock and machines)
   const farm = p => p.evaluate(() => { const F = state.farm; if (!F) return null; return JSON.stringify({ site: F.site && F.site.id, land: F.land, buildings: Object.fromEntries(Object.entries(F.buildings || {}).map(([k, b]) => [k, b.stage + ' ' + (+b.prog || 0).toFixed(2)])), fields: (F.fields || []).map(f => [f.id, f.soil, f.crop && (f.crop.type || f.crop.key || f.crop)]), owned: F.owned, stock: Object.fromEntries(Object.entries(F.stock || {}).map(([k, n]) => [k, Math.round(n)])), machines: state.vehicles.filter(v => /^(farm|combine|graintruck)/.test(v.kind)).map(v => [v.kind, Math.round(v.x), Math.round(v.z)]) }); });

@@ -1,3 +1,36 @@
+# fix/la-station3: LA Station (LA station #8), NOT live. READY 2 with one point open: drawn frames cost more than live's (Speed)
+Base fix/la-station2 0df7c14b. The parts below are older; where they differ, this holds.
+
+## Done
+- **The post** (roof post at x 34.2, z -8.87 before the new doors; a bench before the gallery's doors): plan.json line.postsSide, benches in js/lastation.js and laplatform.py. Held by a test.
+- **The hall and the platforms**, one baked mesh (js/lastationin.js): mezz.py (old mezzanine, its stair, gallery floor and rails, two ticket machines, boards' frames, oak ceiling beneath the service bay), laplatform.py (paving, ribbed yellow slabs, roofs' undersides, benches, bins, signs' rods), insideup.py (escalator's plates, slim TRAINS signs). surfaces.py: seven pictures in the stack (brushed metal, cast slabs, ribbed slabs new). The mezzanine's lift is gone. js/labridge.js and js/lastation.js lay the old plain shapes only without the model.
+- **Light**: LA_STATION_IN.light; `stWarm` and little picture colour after dark (else red and green patches). Posts, beams, escalator: one even light a room (laStationRoomLit, light.hall and light.plat). From inside and from the platforms the glass is nearly clear and the roof's panes let more in (laStationLens, LA_GLASS_IN, LA_PANE_CLEAR); from the street the settings are as they were.
+- After a bake inside.py runs slim.mjs (16 bits, 8.4 -> 5.3 MB) and joints.py (dark joints, lit bench bronze). The good bake: SIZE=2560 SPP=64, 23 minutes. The bake that is in was made BEFORE inside.py called joints.py: that was run by hand, twice, from the slim file.
+- Pictures: la-station3/ (6, High).
+
+## Measured
+- **Checker**, Low: C, D, A 0 touches, 0 page errors (on ff2bffbd); F touches only its own crates (6.9 cm) and gets home; over the gallery was logged on the build of d2d88069. E only on that one: its crate, 5 cm. C "MARK 1 x WRONG" is old.
+- **Follow and Eyes**, up, High 11:00 (scripts/la-station-walk.cjs): good. That script draws nothing between pictures, so what is drawn once has to be asked for again in it. NOT filmed: the way down.
+- **Speed, processor side** (scripts/perf-same.cjs, it draws NOTHING; 160 frames, one browser each, both orders), against origin/main 5f5ed25e: Low 12 to 24 % quicker, High 17 to 21 % quicker in hall, platform, forecourt. Against 546d2c51 (before the way inside): -3 to +7 %.
+- **Speed, really drawn** (software GL, 960 x 540, ms a picture, median of 9; compare only): hall / hall from the south / platform / forecourt
+  | | Low | High |
+  |---|---|---|
+  | live 5f5ed25e | 352 / 463 / 324 / 395 | 784 / 1317 / 999 / 964 |
+  | before the way inside 546d2c51 | 775 / 988 / 794 / 705 | not run |
+  | now | 813 to 933 / 1144 to 1355 / 841 to 974 / 637 to 716 | 1478 / 1846 / 1658 / 1259 |
+  So the points of the picture cost about twice live's on Low, 1.3 to 1.9 times on High. Low: most of it was there before the way inside. Hidden one after the other in the hall on Low (of about 850): rest of LA -225, the baked room -210, the station's five glass sheets -175, station's rest -110. Drawing the room first (renderOrder) gained nothing that could be measured: taken out. Not measured on a real graphics card.
+- **Saves** from origin/main 5f5ed25e: plain, in LA, without LA, farm whole, farm half, quarry; on the footbridge's stair in LA; on the train home: 0 page errors, nothing lost. The one meant for the platform was saved in the hall (the old game had moved him). After loading he was at home in the Valley each time, so none of them loads him ONTO the platform or the stair.
+- build:site, build:web, smoke (174 models, 0 errors). Affected tests: see the last line of this part.
+
+## Open
+1. The drawn cost above. Ideas, none tried: the glass sheets as matt material with a mirror only, no relief on far points of the baked room, the city behind the hall's north wall not drawn from inside.
+2. Not held beside a photograph (Wikimedia is blocked by this machine's network). Medium and Low not looked at by eye. LA's entry time not measured. Rain on the platform.
+3. Evening: walls and slats slightly blotchy close by. js/lastation.js 532: the plaza's board still says "Trains: up the stairs".
+4. From the list below: the train's nose (another branch), mountains, shrubs at the front stair, the footbridge tower's lift.
+
+Affected tests (base 309d18a0) on the last code: 99 files of 99 passed. Three things were cured on the way: `laStationIn` asked for where it may be missing (js/lastation.js); tests/la-tunnel-exit.test.js loads js/lastationway.js and js/findaway.js; tests/la-look-list.test.js knew no plant north of the front door (#7 put one there).
+
+---
 # fix/la-station2: LA Station (LA station #7 -> #8), NOT READY, NOT live. PAUSED by the coordinator on 31 December (six machines)
 Code state 0678d540 (this handoff and pictures come after it). The parts below are older; where they differ, this holds.
 

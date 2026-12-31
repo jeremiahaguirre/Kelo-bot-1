@@ -28,7 +28,7 @@ describe('LA look list', () => {
     assert.equal(P.seats.length, 48);
     // (door to door along cz, and to cz + 2 from the plaza: a metre clear of the furthest line)
     all.forEach(q => assert.ok(Math.abs(q.x - (R.x0 + 15.3)) < c.half(q.z - R.cz) - 0.8, `through the bent glass: ${JSON.stringify(q)}`));
-    all.forEach(q => { assert.ok(q.x > R.x0 + 0.6 && q.x < R.x1 - 0.6 && q.z < R.z1 - 0.6, JSON.stringify(q)); assert.ok(q.z > R.cz + 2 + 1.6, `in the way: ${q.z - R.cz}`); });
+    all.forEach(q => { assert.ok(q.x > R.x0 + 0.6 && q.x < R.x1 - 0.6 && q.z < R.z1 - 0.6, JSON.stringify(q)); assert.ok(q.z > R.cz + 2 + 1.6 || q.z < R.cz - 2.1 - 1.6, `in the way: ${q.z - R.cz}`); });
     P.bins.forEach(b => P.seats.forEach(s => assert.ok(Math.hypot(b.x - s.x, b.z - s.z) > 0.7, 'a bin in a chair')));
   });
   it('the deck: 140 mm boards with 6 mm gaps, the picture 2.24 m square', () => {

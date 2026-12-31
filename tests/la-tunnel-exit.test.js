@@ -46,6 +46,7 @@ function setupStationCtx() {
   loadScript(ctx, 'js/latrip.js');
   loadScript(ctx, 'js/lamap.js');
   loadScript(ctx, 'js/lastation.js');
+  loadScript(ctx, 'js/findaway.js'); loadScript(ctx, 'js/lastationway.js');
   loadScript(ctx, 'js/labridge.js');
   loadScript(ctx, 'js/lacity.js');
 

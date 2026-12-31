@@ -1299,6 +1299,7 @@ function resizePostProcessing() {
     }
 
 function renderWorld() {
+      if (typeof laSpreadFrame === 'function') laSpreadFrame();   // (LA's plants: which are in the picture and which cast into it, js/laland.js)
       if (typeof laTownJoinFrame === 'function') laTownJoinFrame();   // (LA's houses drawn together, js/latrain.js)
       if (postComposer) postComposer.render();
       else renderer.render(scene, camera);

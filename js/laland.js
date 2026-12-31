@@ -143,9 +143,12 @@ function laSpread(W, g, im, { near, seen = Infinity, keep = false }) {
           if (C) { m.instanceColor.clearUpdateRanges(); m.instanceColor.addUpdateRange(0, c * 3); m.instanceColor.needsUpdate = true; }
         }
       };
-      sort(); W.ticks.push(sort);
+      sort(); (W.spreads = W.spreads || []).push(sort);
       return show;
     }
+// Right before every picture (js/realism.js renderWorld): the lens and the sun's own picture have their place by then. Sorted earlier in the frame, long
+// shadows of palms were missing for one picture after a quick turn
+function laSpreadFrame() { const W = typeof laWorld !== 'undefined' && laWorld; if (W && W.spreads && W.group.visible) for (const f of W.spreads) f(); }
 // How far off the whole plant is still drawn, in units
 const LA_SPREAD_NEAR = { sage: 100, buck: 90, oak: 140, palm: 130 };
 // Leaves on cards, their light and their rain

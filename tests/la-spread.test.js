@@ -19,7 +19,7 @@ it('every plant in the picture once, near or far, none behind the lens; the soli
     var W = { group: new THREE.Group(), ticks: [] }, im = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 20, 1), new THREE.MeshStandardMaterial(), 400), m = new THREE.Matrix4();
     for (let i = 0; i < 400; i++) im.setMatrixAt(i, m.makeTranslation((i % 20) * 30 - 300, 0, Math.floor(i / 20) * 30 - 300));
     im.castShadow = true; im.userData.farGeo = new THREE.PlaneGeometry(1, 20); W.group.add(im);
-    var at = (x, z) => { camera.position.set(x, 5, z); sunLight.target.position.set(x, 0, z); sunLight.position.set(x + 140, 50, z); W.ticks.forEach(f => f(0)); };
+    var at = (x, z) => { camera.position.set(x, 5, z); sunLight.target.position.set(x, 0, z); sunLight.position.set(x + 140, 50, z); W.spreads.forEach(f => f()); };
     var show = laSpread(W, W.group, im, { near: 100, seen: 350, keep: true });
     var spots = k => Array.from({ length: show[k].count }, (_, i) => { show[k].getMatrixAt(i, m); return [m.elements[12], m.elements[14]]; });`);
   for (const [x, z, turn] of [[0, 0, 0], [0, 0, 0.2], [0, 0, 2.4], [140, -80, -1.2], [-290, 200, -0.8]]) {   // (turned alone, at the same place, it is looked at anew)

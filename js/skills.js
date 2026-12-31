@@ -147,7 +147,7 @@ async function practicePlace(v, kind, level) {
       for (const p of out.slice(0, rig ? R.rigAsks : R.asks)) {
         let way = null; try { way = await drvPlanFor(v, p, rig ? { grid: true } : {}); } catch (e) { way = null; }
         if (!Array.isArray(way) || !way.length) continue;
-        if (!rig || typeof llWayOut !== 'function') return { x: p.x, z: p.z };
+        if (!rig || v.kind !== 'lowloader' || typeof llWayOut !== 'function') return { x: p.x, z: p.z };
         const a = [{ x: v.x, z: v.z }, ...way].filter(q => Math.hypot(q.x - p.x, q.z - p.z) > 3).pop() || v;
         if (await llWayOut(v, p, Math.atan2(p.x - a.x, p.z - a.z) - Math.PI / 2)) return { x: p.x, z: p.z };
         any = any || { x: p.x, z: p.z };

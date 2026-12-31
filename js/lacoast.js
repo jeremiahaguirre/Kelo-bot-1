@@ -2235,11 +2235,13 @@ function laWheelBike(bike, sd) {
       };
       const hold = () => {
         place();
-        const g = [1, -1].map(s => laCruisePoint(bike, 'Steer', [LA_CRUISE.grip[0], LA_CRUISE.grip[1], s * LA_CRUISE.grip[2]], V())).sort((p, q) => p.distanceTo(keloGroup.position) - q.distanceTo(keloGroup.position))[0];
+        const grip = s => laCruisePoint(bike, 'Steer', [LA_CRUISE.grip[0], LA_CRUISE.grip[1], s * LA_CRUISE.grip[2]], V()), sg = grip(1).distanceTo(keloGroup.position) < grip(-1).distanceTo(keloGroup.position) ? 1 : -1, g = grip(sg);
+        // (the way that grip runs, swept back: his fist turns round it)
+        const run = laCruisePoint(bike, 'Steer', [LA_CRUISE.grip[0] - 0.09, LA_CRUISE.grip[1] + 0.01, sg * (LA_CRUISE.grip[2] + 0.02)], V()).sub(g).normalize();
         const S = laCruisePoint(bike, bike.getObjectByName('SeatPost') ? 'SeatPost' : 'Frame', [LA_CRUISE.saddle[0] + 0.02, LA_CRUISE.saddle[1] + 0.01, 0], V());
         const left = keloGroup.worldToLocal(a.copy(S)).x * other > 0;   // (the saddle for the hand on its side)
         l.copy(left ? S : g); r.copy(left ? g : S);
-        return { l, r, own: true, gl: left ? 0.35 : 0.85, gr: left ? 0.85 : 0.35 };
+        return { l, r, own: true, gl: left ? 0.35 : 0.88, gr: left ? 0.88 : 0.35, al: left ? null : run, ar: left ? run : null };
       };
       return { bike, end, hold, async take() { setKeloReach(hold, 10 * 60000); await laWait(700); keloReach.held = keloReach.walk = true; }, let() { clearKeloReach(hold); keloReach.walk = false; } };
     }

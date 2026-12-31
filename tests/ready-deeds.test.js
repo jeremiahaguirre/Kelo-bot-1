@@ -57,6 +57,17 @@ describe('his own ready-made activities', () => {
     runInCtx(c, 'globalThis.__now = null; globalThis.__ice = false;');
   });
 
+  it('after an outing only to look the next one waits, longer for a far place; what he does with his hands does not (BUG-788)', () => {
+    runInCtx(c, `state.activityCooldowns = {}; state.botPos = { x: 0, z: 0 }; globalThis.__t0 = Date.now(); readyDone(readyDeed('garden'));`);
+    const at = (key, h) => runInCtx(c, `readyOutingOpen(readyDeed('${key}'), __t0 + readyHoursMs(${h}))`);
+    assert.deepEqual([at('pit', 0.5), at('pit', 1.3), at('vein', 1.3), at('vein', 1.9), at('vein', 2.01)], [false, true, false, false, true]);
+    assert.equal(at('beds', 0), true); assert.equal(at('shore-sit', 0), true); assert.equal(at('cafe', 0), true); assert.equal(at('round', 0), true);
+    assert.ok(!get('pbSubjects().map(s => s.deed && s.deed.key)').some(k => ['pit', 'vein', 'overlook', 'quarry'].includes(k) || /^look:/.test(k)), 'nothing to look at comes up right after one');
+    assert.ok(get('pbSubjects().map(s => s.deed && s.deed.key)').includes('beds'));
+    assert.ok(runInCtx(c, `readyDraw(readyDeed('pit')) > 3 * readyDraw(readyDeed('vein')) && readyDraw(readyDeed('beds')) === 1`));
+    runInCtx(c, 'state.activityCooldowns = {};');
+  });
+
   it('the pins and the places he explores are on today\'s map too', () => {
     const p = get('({ pin: TOWN_LOCATIONS.disposal_pit, pit: DISPOSAL_PIT, cliff: TOWN_LOCATIONS.east_cliff, foot: SITE.terrain.northFoot, spots: GOAL_SPOTS })');
     assert.ok(Math.hypot(p.pin.x - p.pit.x, p.pin.z - p.pit.z) < 1);

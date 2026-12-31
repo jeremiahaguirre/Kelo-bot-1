@@ -67,6 +67,7 @@ export const LA_BUNDLE_FILES = [
   'js/lastation.js',
   'js/labaked.js',
   'js/lastationin.js',
+  'js/lastationway.js',
   'js/lacity.js',
   'js/lalife.js',
   'js/laroofs.js',

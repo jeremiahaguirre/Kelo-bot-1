@@ -359,10 +359,12 @@ def east(z0, z1, y0):
     for i in range(n + 1):
         z = z0 + (z1 - z0) * i / n
         kb.box('frame', 0.18, top(z) - 1.1 - y0, 0.065, D - 0.2, (top(z) - 1.1 + y0) / 2, z, mull)
-east(-H2 + 0.35, ez0, PL); east(ez0, ez1, PL + UD['h']); east(ez1, BZ, PL)
-kb.box('frame', 0.4, 0.35, ez1 - ez0 + 0.5, D - 0.2, PL + UD['h'] + 0.1, (ez0 + ez1) / 2, steel)
-for z in (ez0 - 0.12, ez1 + 0.12):
-    kb.box('frame', 0.4, UD['h'], 0.25, D - 0.2, PL + UD['h'] / 2, z, steel)
+east(-H2 + 0.35, ez0, PL); east(ez0, ez1, PL + UD['h']); UP = P['up']['door']; uz0, uz1 = UP['z'] - UP['w'] / 2, UP['z'] + UP['w'] / 2
+east(ez1, uz0, PL); east(uz0, uz1, PL + UP['h']); east(uz1, BZ, PL)
+for a, b, h in ((ez0, ez1, UD['h']), (uz0, uz1, UP['h'])):   # (the two ways out to the platform: a head beam that holds the sliding leaves, js/lastationway.js)
+    kb.box('frame', 0.58, 0.35, b - a + 2.95, D - 0.29, PL + h + 0.175, (a + b) / 2, steel)
+    for z in (a - 0.12, b + 0.12):
+        kb.box('frame', 0.4, h, 0.25, D - 0.2, PL + h / 2, z, steel)
 
 # --- the entrance's roof: thin, in folds as drawn (up from the north, down to the last wedge, and up again as a wing), ribs beneath,
 # on five wedges, with the standing letters -------------------------------------------

@@ -103,4 +103,20 @@ describe('LA Station', () => {
     const x = (C.west + C.east) / 2; near(c.f(x, 0), C.top, 1e-9, 'the crossing'); near(c.f(x, 30), C.road, 1e-9, 'the lane'); near(c.f((C.west + C.street) / 2, C.in), C.top, 1e-9, 'over the pavement'); near(c.f(-40, 0), C.road, 1e-9, 'the street');
     let y = c.f(x, -40); for (let z = -40; z < 40; z += 0.1) { const n = c.f(x, z); assert.ok(Math.abs(n - y) < 0.012, 'no step'); y = n; }
   });
+  it('the way up inside: stair 3 m wide with a landing half way, escalator with 1.0 m steps at 30 degrees, both level with hall and platform', () => {
+    const U = H.up, w = rd('js/lastationway.js'), c = { LA_STATION_HALL: H, Math }; vm.runInNewContext('let laEscLineAt = null;' + w.match(/function laEscLine[\s\S]*?\n    \}/)[0] + w.match(/function laStationUpSteps[\s\S]*?\n    \}/)[0] + w.match(/const LA_ESC = .*/)[0] + '\n' + w.match(/function laEscGone.*/)[0] + '\n;this.L = laEscLine(); this.S = laStationUpSteps(); this.E = LA_ESC; this.gone = laEscGone;', c);
+    const S = c.S, L = c.L, r = 8.7 / U.risers; near((U.x1 - U.x0) / 1.6, 3, 0.07, 'the stair (m)'); assert.ok(r / 1.6 > 0.15 && r / 1.6 < 0.18, 'riser'); assert.equal(S.length, 30); near(S[0].y - r, plan.floor, 1e-9, 'foot'); near(S[29].y + r, plan.platform, 1e-9, 'head'); near(S[29].z - S[29].w / 2, U.head, 1e-6, 'up to the landing');
+    S.slice(1).forEach((p, i) => near(p.y - S[i].y, r, 1e-9, 'even')); near(S[15].w / 1.6, 1.5, 1e-9, 'landing half way (m)');
+    near(U.esc.half * 2 / 1.6, 1, 1e-9, 'steps (m)'); near(L.at(0).y, plan.floor, 1e-9, 'below'); near(L.at(L.len).y, plan.platform, 1e-9, 'above'); near(L.at(L.len).z, U.head, 1e-9, 'upper comb'); near(L.at(0).z, L.comb, 1e-9, 'lower comb');
+    for (let s = 0.02; s < L.len; s += 0.02) { const a = L.at(s - 0.02), b = L.at(s); near(Math.hypot(b.z - a.z, b.y - a.y), 0.02, 2e-4, `no jump at ${s.toFixed(2)}`); assert.ok(Math.atan2(b.y - a.y, a.z - b.z) < Math.PI / 6 + 0.02, 'never steeper than 30 degrees'); }
+    near(c.gone(60) - c.gone(59), 0.8, 1e-9, '0.5 m/s'); near(c.gone(c.E.UP_S), c.E.V * c.E.UP_S / 2, 1e-9, 'no jump as it gets up to speed');
+    const T = tris('way'), step = T.filter(q => q.part === 'step').flatMap(q => q.t); near((Math.max(...step.map(p => p[0])) - Math.min(...step.map(p => p[0]))) / 1.6, 1, 0.001, 'the model of a step (m)');
+    const belt = T.filter(q => q.part === 'belt').flatMap(q => q.t); near(Math.max(...belt.map(p => p[1])) - plan.platform, 1.5, 0.02, 'belts 0.94 m over the steps');
+  });
+  it('the doors up there: two leaves close the opening, go aside clear of the frame, and the way through is 1.8 m wide', () => {
+    const w = rd('js/lastationway.js'), D = vm.runInNewContext('(' + w.match(/const LA_SLIDE = (\{.*?\});/)[1] + ')'), leaf = tris('way').filter(q => q.part === 'slide').flatMap(q => q.t), half = Math.max(...leaf.map(p => p[2])), W = H.up.door.w;
+    assert.ok(2 * half >= W / 2, 'they meet'); assert.ok(2 * D.go / 1.6 > 1.75, 'wide enough'); near(H.upperDoor.z1 - H.upperDoor.z0, W, 1e-9, 'the gallery\'s end has the same');
+    const F = tris('hall').filter(q => q.part === 'frame').flatMap(q => q.t).filter(p => p[0] > 30 && p[1] > 9.3 && p[1] < 12.8); assert.ok(Math.min(...F.map(p => p[0])) > D.x + Math.max(...leaf.filter(p => Math.abs(p[2]) < half - 0.3).map(p => p[0])), 'the leaves pass before the posts');
+    assert.ok(H.up.door.z + W / 4 + D.go + half < H.up.head - 0.45 + 0.02, 'open, they stand clear of the stair\'s rail');
+  });
 });

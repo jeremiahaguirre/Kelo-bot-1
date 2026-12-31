@@ -3,7 +3,7 @@
 # Out: assets/models/la-station/inside.glb (one mesh a surface, js/lastationin.js joins them into one), inside-day.webp, -night.webp, -round-day.webp, -round-night.webp
 # Measures in game units as in hall.py (1.6 = 1 m; x from the glass front, y up from the street, z from the hall's middle, south +); the meshes are in metres. Original work, CC0.
 import bpy, bmesh, json, math, os, random, sys, tempfile
-HERE = os.path.dirname(os.path.abspath(__file__)); ROOT = os.path.abspath(os.path.join(HERE, '..', '..', '..')); sys.path[:0] = [os.path.join(HERE, '..', 'bake')]
+HERE = os.path.dirname(os.path.abspath(__file__)); ROOT = os.path.abspath(os.path.join(HERE, '..', '..', '..')); sys.path[:0] = [HERE, os.path.join(HERE, '..', 'bake')]
 import numpy as np
 from mathutils import Vector, Matrix
 from roombake import *
@@ -14,8 +14,8 @@ bpy.ops.wm.read_factory_settings(use_empty=True); sc = bpy.context.scene
 H2, FY, PL, B = P['len'] / 2, P['floor'], P['platform'], P['bow']; CX = B['cx']
 hexa = lambda h: [((c + .055) / 1.055) ** 2.4 if c > .04045 else c / 12.92 for c in ((h >> s & 255) / 255 for s in (16, 8, 0))]
 # what: (place in the stack of pictures or None, metres they fill, colour, roughness, metal)
-W = {'terrazzo': (0, 1.2, 0xffffff, .3, 0), 'dark': (1, 1.2, 0xffffff, .3, 0), 'travertine': (2, 2.0, 0xffffff, .42, 0), 'oak': (3, 1.2, 0xffffff, .5, 0),
-     'bronze': (None, 1, 0x80674a, .38, 1), 'brass': (None, 1, 0xc79a52, .28, 1), 'black': (None, 1, 0x1d1b1a, .5, 0), 'lamp': (None, 1, 0xffe2b8, .5, 0)}
+W = {'terrazzo': (0, .75, 0xffffff, .3, 0), 'dark': (1, .75, 0xffffff, .3, 0), 'travertine': (2, 2.0, 0xffffff, .42, 0), 'oak': (3, 1.2, 0xffffff, .5, 0),
+     'bronze': (None, 1, 0x9a7a52, .38, .5), 'brass': (None, 1, 0xcfa45c, .28, .55), 'black': (None, 1, 0x1d1b1a, .5, 0), 'lamp': (None, 1, 0xffe2b8, .5, 0)}
 T = []
 def mesh(what, v, f, soft=False, light='box', uv=True):
     """v in game units -> Blender's metres (x, -z, y)."""
@@ -46,7 +46,10 @@ def flat(what, y, rows):   # rows: [(z, x0, x1)], one sheet
 zs = lambda a, b, n: [a + (b - a) * i / n for i in range(n + 1)]
 arc = [B['z'] + (B['b'] - IN) * math.sin(math.pi / 2 * i / 30) for i in range(31)]
 inn = lambda z: max(0, half(z, IN + BD)) if z <= B['z'] + B['b'] - IN - BD else 0
-flat('terrazzo', FY + .002, [(z, CX - inn(z), CX + inn(z)) for z in [Z0 + BD, B['z']] + [B['z'] + (B['b'] - IN - BD) * math.sin(math.pi / 2 * i / 30) for i in range(1, 31)]])
+import way, insideup; EH = way.E['half'] + .01; e0, e1 = way.COMB - .85, way.COMB   # (the escalator's steps run level with the floor there: no terrazzo over them)
+rows = sorted({round(z, 5) for z in [Z0 + BD, B['z'], e0, e1] + [B['z'] + (B['b'] - IN - BD) * math.sin(math.pi / 2 * i / 30) for i in range(1, 31)]}); ex = way.E['x']; keep = lambda q: [z for z in rows if q(z)]
+flat('terrazzo', FY + .002, [(z, CX - inn(z), CX + inn(z)) for z in keep(lambda z: z <= e0 + 1e-4)]); flat('terrazzo', FY + .002, [(z, CX - inn(z), CX + inn(z)) for z in keep(lambda z: z >= e1 - 1e-4)])
+for s in (-1, 1): flat('terrazzo', FY + .002, [(z, *sorted((ex + s * EH, CX + s * inn(z)))) for z in keep(lambda z: e0 - 1e-4 <= z <= e1 + 1e-4)])
 for s in (-1, 1): flat('dark', FY + .002, [(z, *sorted((CX + s * inn(z), CX + s * half(z, IN)))) for z in [Z0, B['z']] + arc[1:]])
 flat('dark', FY + .0025, [(Z0, CX - B['a'] + IN + BD, CX + B['a'] - IN - BD), (Z0 + BD, CX - B['a'] + IN + BD, CX + B['a'] - IN - BD)])
 def strip(x0, x1, z0, z1): mesh('brass', [(x0, FY + .006, z0), (x1, FY + .006, z0), (x1, FY + .006, z1), (x0, FY + .006, z1)], [(0, 1, 2, 3)], light='small')
@@ -61,15 +64,17 @@ for zc, k in zip(CH['z'], CH['k']):   # (a dark ring let into the floor beneath 
         mesh(w, v, [(i, (i + 1) % n, n + (i + 1) % n, n + i) for i in range(n)], light='flat' if w == 'dark' else 'small')
 
 # --- walls: slabs of travertine 1.2 x 0.6 m with open joints, a bronze foot; each from another place of the quarry
-SW, SH, J, TK = 1.92, .96, .016, .05
+SW, J, TK = 1.72, .016, .05; COURSE = (.94, .62, .78, .62)   # (courses of 0.59, 0.39 and 0.49 m in turn, stones of a metre or so)
+def courses(y0, y1):
+    r = 0
+    while y0 < y1 - .05: yield y0, y0 + COURSE[r % 4]; y0 += COURSE[r % 4]; r += 1
 def clad(axis, at, face, a0, a1, y0, ytop, skip=lambda a, b, c, d: False):
-    n = round((a1 - a0) / SW); w = (a1 - a0) / n; r = 0
-    while y0 + r * SH < max(ytop(a0), ytop(a1)) - .05:
+    n = round((a1 - a0) / SW); w = (a1 - a0) / n
+    for r, (lo, hi) in enumerate(courses(y0, max(ytop(a0), ytop(a1)))):
         for i in range(-1 if r % 2 else 0, n):
-            a, b = max(a0, a0 + (i + .5 * (r % 2)) * w) + J / 2, min(a1, a0 + (i + 1 + .5 * (r % 2)) * w) - J / 2; c, d = y0 + r * SH + J / 2, min(y0 + (r + 1) * SH, ytop(a), ytop(b)) - J / 2
+            a, b = max(a0, a0 + (i + .5 * (r % 2)) * w) + J / 2, min(a1, a0 + (i + 1 + .5 * (r % 2)) * w) - J / 2; c, d = lo + J / 2, min(hi, ytop(a), ytop(b)) - J / 2
             if b - a < .1 or d - c < .08 or skip(a, b, c, d): continue
             q = sorted((at, at + face * TK)); o = box('travertine', *((a, b, c, d, *q) if axis == 'x' else (*q, c, d, a, b)), r=.008); o['slab'] = 1
-        r += 1
 wallz, wallx = -H2 + .36, P['deep'] - .36
 clad('x', wallz, 1, .45, P['deep'] - .45, FY + .3, lambda x: top(wallz) - 1.2, lambda a, b, c, d: False)
 clad('z', wallx, -1, wallz + .1, B['z'] - .1, FY + .3, lambda z: PL - .42 if z > -17.3 else PL - .62)
@@ -122,6 +127,7 @@ for r in range(3):
     turned('bronze', CX + 2.9 * U_, zc, [(.30, FY), (.32, FY + .06), (.32, FY + 1.18), (.34, FY + 1.2), (.34, FY + 1.28), (.2, FY + 1.3), (.2, FY + 1.1)], 28)
 # --- the timetable's pillar
 x, z = CX - 4.6 * U_, 4.6 * U_; box('bronze', x - .88, x + .88, FY + .1, FY + 3.4, z - .128, z + .128, .05, 3); box('travertine', x - 1.05, x + 1.05, FY, FY + .16, z - .4, z + .4, .03, 2)
+UPL = insideup.build(globals())   # --- the way up to the platform
 say('pieces', len(T))
 
 # --- around it: the hall itself (glass that lets the light through in its own shade, frames, roof, chandeliers), the ground, the platform
@@ -166,6 +172,7 @@ for z, y, k in zip(CH['z'], CH['y'], CH['k']):   # (the chandeliers: their glass
     for i in range(6): lamp((CH['x'] + 2.5 * k * math.cos(i * math.pi / 3), y - 3.6 * k, z + 2.5 * k * math.sin(i * math.pi / 3)), 105, (1, .70, .40), .35)
 for x, z in DOWN: lamp((x, PL - .64, z), 42, (1, .78, .54), .06, 'SPOT', 110)
 for i in range(3): lamp((X0 + .37 + (X1 - X0 - .6) * (i + .5) / 3, TOP + 2.1, ZF - .3), 9, (1, .8, .56), .08, 'SPOT', 130)
+for q, w in UPL: lamp(q, w, (1, .80, .56), .06, 'SPOT', 120)
 def shine(day=0, sunny=0, night=0, matt=False):
     for k, m in mats.items(): m.node_tree.nodes['Principled BSDF'].inputs['Metallic'].default_value = 0 if matt else W[k][4]
     bg.inputs[1].default_value = day; sun.data.energy = sunny
@@ -185,7 +192,7 @@ def jpg(a, path, ex):
     v = a[::-1] * ex; v = (v * (2.51 * v + .03)) / (v * (2.43 * v + .59) + .14); b = (np.clip(v, 0, 1) ** (1 / 2.2) * 255).astype('u1'); f = tempfile.mktemp('.raw'); b.tofile(f)
     subprocess.run(['python3', '-I', '-c', 'import sys;from PIL import Image;f,w,h,p=sys.argv[1:];Image.frombytes("RGB",(int(w),int(h)),open(f,"rb").read()).save(p,quality=90)', f, str(a.shape[1]), str(a.shape[0]), path], check=True, env=_clean_env()); os.remove(f); say('picture', path)
 if LOOKDIR:
-    os.makedirs(LOOKDIR, exist_ok=True); V = {'in': ((24, 3.0, 21), (12, 4.6, -20), 20), 'desk': ((21, 2.9, -14.6), (24.5, 3, -25), 20), 'bench': ((9.5, 2.9, 13.5), (17, 1.0, 7), 24), 'south': ((20, 2.9, -13), (12, 6, 20), 18)}
+    os.makedirs(LOOKDIR, exist_ok=True); V = {'in': ((24, 3.0, 21), (12, 4.6, -20), 20), 'desk': ((21, 2.9, -14.6), (24.5, 3, -25), 20), 'bench': ((9.5, 2.9, 13.5), (17, 1.0, 7), 24), 'up': ((13, 3.2, 21.5), (26, 5.2, 1), 20), 'upside': ((9, 3.2, -3), (26, 4.6, 5), 22), 'upunder': ((21, 3, -16), (27, 5, -2), 22), 'uptop': ((29.5, 12, -11.3), (23, 9, 6), 18), 'south': ((20, 2.9, -13), (12, 6, 20), 18)}
     for n in os.environ.get('VIEWS', 'in,in@n').split(','): night = n.endswith('@n'); a, b, l = V[n.split('@')[0]]; shine(0 if night else SKY * .55, 0 if night else SUN * .55, 1 if night else 0); camera(a, b, l); jpg(picture(SPP), f"{LOOKDIR}/{n.replace('@', '-')}.jpg", .5 if not night else .8)
     sys.exit(0)
 

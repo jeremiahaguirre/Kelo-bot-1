@@ -10,7 +10,10 @@ const LA_STATION_HALL = {
   roof: { band: 1.2, east: 47.4, cols: 30, rows: 40, solar: [[2, 6, 6, 35], [24, 28, 6, 29]], vaults: [[6, 8, 6, 28], [14, 16, 6, 17], [22, 24, 6, 25]], bay: [11, 18, 17, 29], trellis: [6, 28, 31, 40] },
   // the chandeliers under the long beam: where they hang (y: the beam's underside), and how large
   chandeliers: { x: 14.96, z: [-4.5, 7.2, 18.85], k: [0.9, 1, 1.15], y: [15.999, 17.719, 20.432] },
-  upperDoor: { z0: 1.6, z1: 6.6 }, wing: { z0: -23, z1: 0, x0: -3.6, x1: 14, glassX: 0.6 },
+  // the way from the hall up to platform 1: stair and escalator along the east wall, their landing, its door (js/lastationway.js)
+  up: { x0: 25.5, x1: 30.2, foot: 9.192, head: -6.2, n1: 16, rest: 2.4, tread: 0.448, risers: 31, base: 0, esc: { x: 24.05, half: 0.8, flat: 1.28, step: 0.64, bend: 1.6, side: 1.24, plate: 1.95 },
+    land: { x0: 22.6, z0: -12.2 }, door: { z: -10.1, w: 3.84, h: 3.9 }, sign: { z: 14, x0: 22.35, x1: 29.95, y0: 4.75, y1: 5.85 } },
+  upperDoor: { z0: 2.18, z1: 6.02 }, wing: { z0: -23, z1: 0, x0: -3.6, x1: 14, glassX: 0.6 },
   canopy: { px: -6.4, posts: [-11.6, -4.2, 3.2, 9.8, 16.2] }, lean: { x: -2, z0: 26 }, back: { x: 23.5, z: 27.5 },
   z0: -48.9, z1: 62.8, north: -72, sideNarrow: 37.4, narrowAt: 14, portal: 153.28, portalX: 72.39,
   tread: 0.448, risers: 32, ground: 0.15, landing: 2.4,
@@ -31,7 +34,7 @@ function laHallBow(n, less = 0) { const B = LA_STATION_HALL.bow; return Array.fr
 function laHallAt() { const h = LA_PLAN.station.hall, a = laSheet(h[0], h[2]), z1 = a.z + LA_STATION_HALL.len, x1 = laSheet(LA_PLAN.station.platformW[0], 0).x; return { x0: a.x, x1, z0: a.z, z1, cx: (a.x + x1) / 2, cz: (a.z + z1) / 2 }; }
 
 // --- The models: fetched as soon as LA's scripts are in, there before LA is built (js/latrip.js waits for them a while) -----
-const laStationGlb = { hall: null, line: null, court: null, promise: null };
+const laStationGlb = { hall: null, line: null, court: null, way: null, promise: null };
 // The road's height under a car (LA-local): 0.06 on every street; in the taxi lane it comes up to the pavement where it crosses it, and to the raised
 // crossing before the doors (tools/blender/la-station/court.py height)
 function laCourtY(x, z) {
@@ -52,7 +55,7 @@ function laStationModels() {
       if (typeof window === 'undefined' || typeof THREE.GLTFLoader !== 'function') return Promise.resolve(null);
       const L = new THREE.GLTFLoader();
       const one = k => new Promise(done => L.load(`assets/models/la-station/${k}.glb`, g => { try { laStationGlb[k] = laStationParts(g.scene); } catch (e) { console.warn('LA station', k, e); } done(); }, undefined, () => done()));
-      return laStationGlb.promise = Promise.all([one('hall'), one('line'), one('court'), typeof laStationInLoad === 'function' ? laStationInLoad(L) : null]).then(() => { if (!laStationGlb.hall || !laStationGlb.line || !laStationGlb.court) laStationGlb.promise = null; return laStationGlb; });
+      return laStationGlb.promise = Promise.all([one('hall'), one('line'), one('court'), one('way'), typeof laStationInLoad === 'function' ? laStationInLoad(L) : null]).then(() => { if (!laStationGlb.hall || !laStationGlb.line || !laStationGlb.court) laStationGlb.promise = null; return laStationGlb; });
     }
 // A model's meshes as plain lists of triangles in game units, sorted into cells of 9 (so that the follow view fades the bit of
 // the hall before the lens and not the whole of it: js/fadelots.js): [{ part, mat, P, N, lots }]
@@ -62,7 +65,7 @@ function laStationParts(root) {
       root.traverse(o => {
         if (!o.isMesh) return;
         const g = o.geometry, ix = g.index, pa = g.attributes.position, na = g.attributes.normal, n = (ix ? ix.count : pa.count) / 3, nm = new THREE.Matrix3().getNormalMatrix(o.matrixWorld);
-        const p = new Float32Array(n * 9), q = new Float32Array(n * 9), key = new Array(n), own = /shade/.test(o.material.name) && g.attributes.uv, U = own ? new Float32Array(n * 6) : null;   // (the chandeliers' glass has its picture laid on in the model)
+        const p = new Float32Array(n * 9), q = new Float32Array(n * 9), key = new Array(n), own = /shade|belt/.test(o.material.name) && g.attributes.uv, U = own ? new Float32Array(n * 6) : null;   // (the chandeliers' glass has its picture laid on in the model)
         for (let t = 0; t < n; t++) {
           let cx = 0, cy = 0, cz = 0;
           for (let k = 0; k < 3; k++) {
@@ -371,6 +374,7 @@ function* laBuildStation(W) {
       if (G.hall && G.line) { yield* laStationPlace(W, g, G.hall, at, /^bentlight$/, coat); laStationChandeliers(W, g, G.hall, at); yield; yield* laStationPlace(W, g, G.line, at, /^(cab|leaf)$/, coat); } else laStationPlain(W, g, at);
       if (G.hall && typeof laRoofUnits === 'function') laRoofUnits(g, H.wing.x1 - H.wing.x0, H.wing.z1 - H.wing.z0, 11.4, { cx: X((H.wing.x0 + H.wing.x1) / 2), cz: Z(-H.len / 2 + (H.wing.z0 + H.wing.z1) / 2) }, 1);
       if (G.line) laStationLifts(W, G.line, at);
+      if (G.way) { yield* laStationPlace(W, g, G.way, at, /^(step|belt|slide)$/, coat); laStationWay(W, g, G.way, at); }
       yield;
       yield* laStationCourt(W, g, at, coat);
       if (coat.length) yield* laStationCoats(W, g, coat);
@@ -411,11 +415,17 @@ function* laBuildStation(W) {
       laBuildTicketMachine(g, { ...tm, y: HY }); laBuildTicketMachine(g, { ...tm, x: at.cx - 1.5, y: HY });
       sign('VALLEY  ·  PLATFORM 1  ·  ON TIME', 5, 1.4, at.cx + 6, PY - 1.3, gz1 + 0.02, 0, { bg: '#0a0a0a', fg: '#ffb020', w: 1024, h: 192, font: 'bold 64px Inter, Arial, sans-serif' }, false);
       sign('TICKETS', 3, 0.6, at.cx, HY + 5.2, at.z0 + (W.stationIn ? 0.46 : 0.4), 0, { bg: '#4b3a72' }, false);
+      // (the way up to the trains: over its foot, along the escalator's side for all who come in at the front, and at its head the way back)
+      { const T = H.up.sign, y = (T.y0 + T.y1) / 2, o = { bg: '#241a12', fg: '#ffe0a8', w: 1024, h: 144, font: 'bold 92px Inter, Arial, sans-serif' }, x = X((T.x0 + T.x1) / 2), up = 'TRAINS  ↑  PLATFORM 1';
+        sign(up, 7, 0.98, x, y, Z(T.z) + 0.165, 0, o, false); sign(up, 7, 0.98, x, y, Z(T.z) - 0.165, Math.PI, o, false);
+        const b = { ...o, w: 448, h: 144 }; sign('TRAINS', 3.05, 0.98, X(T.x0) - 0.165, y, Z(T.z - 1.72), -Math.PI / 2, b, false); sign('TRAINS', 3.05, 0.98, X(T.x0) + 0.145, y, Z(T.z - 1.72), Math.PI / 2, b, false);
+        sign('EXIT  ·  TAXIS  ↓', 4.4, 0.7, X(27.8), PY + 4.3, Z(H.up.head - 0.45) - 0.115, Math.PI, { ...o, w: 906 }, false); }
       yield;
       // --- what he walks on: platforms, stairs step by step, landings
       const Y = PY, zW = Z(H.narrowAt), zN = Z(H.z0), zS = Z(H.z1);
       floor(side.x0, side.x1, zN, zW, Y); floor(X(H.sideNarrow), side.x1, zW, zS, Y); floor(X(H.stairB.x0), X(H.sideNarrow), Z(H.stairB.z), zS, Y); floor(island.x0, island.x1, zN, zS, Y);
       floor(X(H.lift.x0), side.x0, Z(H.lift.z1), Z(H.lift.z1) + 2.4, Y); floor(X(H.stairC.x0), side.x0, Z(H.stairC.z), Z(H.stairC.from), Y);
+      const inner = laStationUpSteps(); inner.forEach(p => floor(X(H.up.x0), X(H.up.x1), Z(p.z - p.w / 2), Z(p.z + p.w / 2), p.y)); floor(X(H.up.land.x0), at.x1 + 0.1, Z(H.up.land.z0), Z(H.up.head), Y);
       const stairs = {};
       for (const [k, sd] of [['stairA', 1], ['stairB', -1], ['stairC', -1]]) {
         const q = H[k], pts = laStationStairPoints(X((q.x0 + q.x1) / 2), Z(q.z), sd); stairs[k] = pts;
@@ -424,6 +434,7 @@ function* laBuildStation(W) {
       // (no way for the walk map through what stands on the plaza: js/lacity.js)
       const B = (x0, x1, z0, z1) => (W.walkBlocks = W.walkBlocks || []).push({ x0: X(x0), x1: X(x1), z0: Z(z0), z1: Z(z1) });
       B(H.wing.x0, H.wing.x1, -H.len / 2 - 23, -H.len / 2); B(H.stairB.x0, H.stairB.x1, 43.2, H.z1); B(H.stairA.x0, H.stairA.x1, H.narrowAt, 29.9); B(H.lean.x - 1.2, H.lean.x + 1.2, H.lean.z0 - 1.2, H.lean.z0 + 2); H.canopy.posts.forEach(z => B(H.canopy.px - 1, H.canopy.px + 1, z - 0.8, z + 0.8));
+      B(H.up.land.x0, 30.6, H.up.base, 13.6);
       if (W.stationIn) B(18.4, 29.2, -25.6, -23);   // (the ticket counter, js/lastationin.js)
       // (the bent glass and its foot: a block for every bit of the curve, its two ends and the back column too)
       { const c = laHallBow(40); c.slice(1).forEach((p, i) => { const q = c[i]; B(Math.min(p.x, q.x) - 0.3, Math.max(p.x, q.x) + 0.3, Math.min(p.z, q.z) - 0.3, Math.max(p.z, q.z) + 0.3); }); B(H.back.x - 1, H.back.x + 1, H.back.z - 1, H.back.z + 1); }
@@ -443,7 +454,11 @@ function* laBuildStation(W) {
       const T = 2 * LA_CAR.len + LA_CAR.gap, wait = { x: side.x1 - 1.6, z: tc }, w = (x, z, y) => laW(X(x), z, y), street = w(-12, at.cz, H.ground);
       // up from the hall to the platform: the stair to the mezzanine (js/labridge.js), the gallery, the upper door
       const plan = laBridgePlan({ x0: at.x0, x1: at.x1, z0: at.z0, z1: at.z1 }, HY), i0 = plan.up.findIndex(p => p.z === plan.S2.z), climb = plan.up.slice(i0).reverse().map(p => laW(p.x, p.z, p.y));
-      const gallery = [w(5.4, ud, PY), w(29, ud, PY), w(32.4, ud, PY), w(38.4, ud + 4, PY)], ticketWay = [w(26.2, at.cz - 6, HY), w(26.2, at.z0 + 5, HY)];
+      const gallery = [w(5.4, ud, PY), w(29, ud, PY), w(32.4, ud, PY), w(38.4, ud + 4, PY)], ticketWay = [w(21.4, Z(-3), HY), w(26.2, Z(-13), HY), w(26.2, at.z0 + 5, HY)], tickets = ticketWay.slice().reverse();
+      // up inside: round the escalator's foot, on it and up; or the stair beside it; the landing, its door, the platform. Down by the stair
+      const esc = laEscLine(), ex = H.up.esc.x, inS = inner.map(p => w(p.x, Z(p.z), p.y)), sx = (H.up.x0 + H.up.x1) / 2, dz = Z(H.up.door.z), round = [w(21.4, Z(1), HY), w(21.4, Z(15.4), HY)], off = [w(29, dz, PY), w(32.4, dz, PY), w(38.6, dz + 4, PY)];
+      const foot = [w(sx, Z(H.up.foot + 1.2), HY), w(sx, Z(15.4), HY)], stairDown = [w(sx, Z(H.up.head - 1), PY), ...inS.slice().reverse(), ...foot], ride = { ...w(ex, Z(esc.at(LA_ESC.STAND).z), HY - LA_ESC.SINK), ride: true };
+      const intoHall = [...off.slice().reverse(), ...stairDown, ...round.slice().reverse()], start = [...tickets, ...round];
       // down an outside stair and over the plaza to the street, clear of the tables, the shelter, the leaning column and the canopy's posts
       const over = [w(-0.1, Z(37), H.ground), w(-0.1, Z(30.5), H.ground), w(0.2, Z(22), H.ground), w(-3.4, Z(15.5), H.ground), w(-3.4, Z(0), H.ground), street];
       const outside = { stairA: [w(39.6, Z(11.2), PY), w(33, Z(11.2), PY), ...stairs.stairA.map(p => laW(p.x, p.z, p.y)), w(31, Z(33), H.ground), w(22, Z(35.6), H.ground), w(12.5, Z(36.6), H.ground), ...over],
@@ -454,9 +469,11 @@ function* laBuildStation(W) {
         hallDoorEast: w(30.6, ud, PY), hallDoorWest: w(-0.1, at.cz, HY), street,
         // off the train: along the platform to the upper door and the gallery (from there over the footbridge: toBridge), or down the stair and out
         toMezz: gallery.slice().reverse(),
-        toPlaza: [...gallery.slice().reverse(), ...climb.slice().reverse(), w(26.2, at.cz - 6, HY), w(8, at.cz, HY), w(0.6, at.cz, HY), w(-1, at.cz, HY), w(-2.4, at.cz, H.ground), street],
+        toPlaza: [...intoHall, w(8, at.cz, HY), w(0.6, at.cz, HY), w(-1, at.cz, HY), w(-2.4, at.cz, H.ground), street],
         fromPlaza: [w(-2.4, at.cz, H.ground), w(-1, at.cz, HY), w(8, at.cz, HY), ...ticketWay],
-        toPlatform: [w(26.2, at.z0 + 5, HY), ...climb, ...gallery],
+        toPlatform: [...start, w(ex, Z(15.4), HY), w(ex, Z(esc.comb + 0.9), HY), ride, w(ex, Z(H.up.head - 2.2), PY), ...off],
+        toPlatformStair: [...start, ...stairDown.slice().reverse(), ...off], toPlatformGallery: [w(26.2, at.z0 + 5, HY), ...climb, ...gallery],
+        stairDown, toTickets: [...intoHall, ...ticketWay],
         palms: H.palms.map(([x, z, high]) => ({ x: X(x), z: Z(z), high })),
         hall: { x0: at.x0, x1: at.x1, z0: at.z0, z1: at.z1, h: 12.4, lamps: H.chandeliers.z.map((z, i) => ({ x: X(H.chandeliers.x), y: H.chandeliers.y[i] - 3.4 * H.chandeliers.k[i], z: Z(z) })) }
       };

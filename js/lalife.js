@@ -134,7 +134,7 @@ async function laGoToOnce(id, W = laWorld, opts = null) {
       let here = laHere();
       if (laLifeNow.said && laLifeNow.said.id !== id) laLifeNow.said = null;
       // (he came into the station's hall over the footbridge and goes somewhere else after all: out by its door, not along the glass)
-      if (laTrip.inHall && W.station && W.station.fromPlaza) { await laWalk(W.station.fromPlaza.slice(0, 4).reverse().map(p => ({ x: p.x, z: p.z, y: p.y }))); here = laHere(); }
+      if (laTrip.inHall && W.station && W.station.fromPlaza) { await laWalk(W.station.fromPlaza.slice(0, 5).reverse().map(p => ({ x: p.x, z: p.z, y: p.y }))); here = laHere(); }
       laTrip.inHall = false;
       // to the station from the downtown side of Station Street: mostly over the footbridge, into the hall
       // (js/labridge.js), not across the street

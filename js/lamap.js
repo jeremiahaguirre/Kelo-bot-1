@@ -798,7 +798,7 @@ function laHallPlan(R) {
         for (let k = 0; k < 8; k++) { const x = R.cx + (k - 3.5) * 0.6 * m; [[-0.3, 0], [0.3, Math.PI]].forEach(([dz, ry]) => seats.push({ x, z: z + dz * m, ry })); }
         bins.push({ x: R.cx + 2.9 * m, z });
       }
-      [...[-1, 1].map(sd => [R.cx + sd * (laHallHalf(R.z1 - R.cz - 6.2) - 1.5 * m), R.z1 - 6.2]), [R.x0 + 1.1 * m, R.cz + 3.0 * m], [R.x1 - 1.1 * m, R.cz + 3.0 * m]].forEach(([x, z]) => plants.push({ x, z }));
+      [...[-1, 1].map(sd => [R.cx + sd * (laHallHalf(R.z1 - R.cz - 6.2) - 1.5 * m), R.z1 - 6.2]), [R.x0 + 1.1 * m, R.cz + 3.0 * m], [R.x0 + 1.1 * m, R.cz - 3.0 * m]].forEach(([x, z]) => plants.push({ x, z }));
       return { seats, bins, plants, pillar: { x: R.cx - 4.6 * m, z: R.cz + 4.6 * m } };
     }
 function* laHallInside(W, g, R, PY) {

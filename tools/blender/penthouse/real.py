@@ -50,36 +50,36 @@ def grid(P, k, closed_u=False, uv=True, thick=0):
 # --- cloth: sewn covers with their stuffing ---
 _sewn = {}
 def sewn(w, h, d, seed=0, fill=3.0, sag=0.0, res=.03, side=None, soft=1.0, keep=.4):
-    """The mesh of a cushion w x h (its broad face, in x and y) and d thick: two sheets sewn round the edge (side None), or with a band between them; blown up a little and let settle. Kept: the same cushion is only worked out once."""
-    key = (round(w, 2), round(h, 2), round(d, 2), seed % 3, fill, sag, res, side, soft, keep)
+    """A cushion w x h (its broad face, in x and y) and d thick, as a stuffed cover stands: full in the middle, its edges drawn in between the
+    corners, folds running in from the corners, puckers along the seams. side None: two sheets sewn together; else a band between them, bulging.
+    Worked out point by point: cloth let settle and then thinned out had torn and folded triangles. Kept: the same cushion is only made once."""
+    key = (round(w, 2), round(h, 2), round(d, 2), seed % 5, side)
     if key in _sewn: return _sewn[key]
-    n, m = max(6, round(w / res)), max(6, round(h / res)); bm = bmesh.new(); rn = random.Random(seed % 3 + 11); B = side or 0; G = {}
-    def vert(x, y, z): k = (round(x, 4), round(y, 4), round(z, 4)); G[k] = G.get(k) or bm.verts.new((x, y, z)); return G[k]
-    c = .10 * min(w, h) if not side else .035
-    def rim(x, y):   # (corners a little round)
-        ax, ay = abs(x) - (w / 2 - c), abs(y) - (h / 2 - c)
-        if ax > 0 and ay > 0: l = math.hypot(ax, ay); s = max(ax, ay) / max(l, 1e-9); x, y = math.copysign(w / 2 - c + ax * s, x), math.copysign(h / 2 - c + ay * s, y)
+    rn = random.Random(seed % 5 + 11); ph = [rn.uniform(0, 6.28) for _ in range(12)]; B = min(side or 0, d * .8); n, m = (max(8, min(12, round(q / .062))) for q in (w, h)); c = .05 if side else .03
+    at = lambda i, k: math.copysign(1 - (1 - abs(2 * i / k - 1)) ** 1.35, 2 * i / k - 1) if 0 < i < k else (-1.0 if i == 0 else 1.0)   # (closer together towards the seam)
+    V, F, G = [], [], {}
+    def plan(u, v, out=0.0):
+        x, y = u * (w / 2 + out), v * (h / 2 + out); pull = .010 if side else .045 * min(w, h)
+        x -= math.copysign(pull * (1 - v * v) * abs(u) ** 5, u) * (1 + .3 * math.sin(v * 4 + ph[0])); y -= math.copysign(pull * (1 - u * u) * abs(v) ** 5, v) * (1 + .3 * math.sin(u * 4 + ph[1]))
+        ax, ay = abs(x) - (w / 2 - c), abs(y) - (h / 2 - c)   # (corners a little round)
+        if ax > 0 and ay > 0: l = math.hypot(ax, ay); k = max(ax, ay) / max(l, 1e-9); x, y = math.copysign(w / 2 - c + ax * k, x), math.copysign(h / 2 - c + ay * k, y)
         return x, y
+    def high(u, v, s):
+        full = ((1 - abs(u) ** 2.4) * (1 - abs(v) ** 2.4)) ** (.42 if side else .62); q = 0
+        for i, (a, b) in enumerate(((1, 1), (1, -1), (-1, 1), (-1, -1))): e = math.hypot((a - u) * w / 2, (b - v) * h / 2); t = math.atan2((b - v) * h * b, (a - u) * w * a); q += (.0075 if side else .010) * math.exp(-(e - .05) ** 2 / .010) * math.sin(t * 10 + ph[i])
+        edge = min((1 - abs(u)) * w / 2, (1 - abs(v)) * h / 2); q += .0028 * math.exp(-edge / .035) * math.sin((u * w - v * h) * 62 + ph[4] + s) + .0035 * math.sin(u * w * 11 + ph[5] + s) * math.sin(v * h * 13 + ph[6])
+        return s * (B / 2 + (d - B) / 2 * full + (q if side else max(-.4 * d / 2 * full, q)) * min(1, edge / .02))
+    def vert(k, p): G[k] = G[k] if k in G else (V.append(p) or len(V) - 1); return G[k]
+    def top(i, j, s): u, v = at(i, n), at(j, m); r = i in (0, n) or j in (0, m); return vert((i, j, s if side or not r else 0), (*plan(u, v), high(u, v, s) if not r else s * B / 2))
     for s in (1, -1):
-        P = [[(*rim(-w / 2 + w * i / n, -h / 2 + h * j / m), (B / 2 * s) if side else (0 if i in (0, n) or j in (0, m) else s * .004)) for j in range(m + 1)] for i in range(n + 1)]
         for i in range(n):
-            for j in range(m): q = [vert(*P[i][j]), vert(*P[i + 1][j]), vert(*P[i + 1][j + 1]), vert(*P[i][j + 1])]; bm.faces.new(q if s > 0 else q[::-1])
+            for j in range(m): q = (top(i, j, s), top(i + 1, j, s), top(i + 1, j + 1, s), top(i, j + 1, s)); F.append(q if s > 0 else q[::-1])
+    E = [(i, 0) for i in range(n)] + [(n, j) for j in range(m)] + [(i, m) for i in range(n, 0, -1)] + [(0, j) for j in range(m, 0, -1)]; k = len(E)
     if side:
-        b = max(2, round(B / res)); E = [(i, 0) for i in range(n)] + [(n, j) for j in range(m)] + [(i, m) for i in range(n, 0, -1)] + [(0, j) for j in range(m, 0, -1)]; R = [rim(-w / 2 + w * i / n, -h / 2 + h * j / m) for i, j in E]
-        for q in range(len(R)):
-            a, e = R[q], R[(q + 1) % len(R)]
-            for t in range(b): z0, z1 = -B / 2 + B * t / b, -B / 2 + B * (t + 1) / b; bm.faces.new([vert(*a, z0), vert(*e, z0), vert(*e, z1), vert(*a, z1)])
-    bmesh.ops.recalc_face_normals(bm, faces=bm.faces); bm.verts.index_update(); E = [(i, 0) for i in range(n)] + [(n, j) for j in range(m)] + [(i, m) for i in range(n, 0, -1)] + [(0, j) for j in range(m, 0, -1)]
-    seams = [[vert(*rim(-w / 2 + w * i / n, -h / 2 + h * j / m), z).index for i, j in E] for z in ((B / 2, -B / 2) if side else (0,))]; me = bpy.data.meshes.new('sew'); bm.to_mesh(me); bm.free()
-    for v in me.vertices: v.co += Vector([rn.gauss(0, .0012) for _ in range(3)])
-    o = bpy.data.objects.new('sew', me); bpy.context.scene.collection.objects.link(o); md = o.modifiers.new('c', 'CLOTH'); q = md.settings; q.quality = 6; q.mass = .25; q.tension_stiffness = q.compression_stiffness = 14; q.shear_stiffness = 6; q.bending_stiffness = .35 * soft; q.use_pressure = True; q.uniform_pressure_force = fill; q.air_damping = 3; q.effector_weights.gravity = sag
-    q.shrink_min = -.02; md.collision_settings.use_collision = False; md.point_cache.frame_start = 1; md.point_cache.frame_end = 45; sc = bpy.context.scene
-    for f in range(1, 46): sc.frame_set(f)
-    g = o.evaluated_get(bpy.context.evaluated_depsgraph_get()); r = bpy.data.meshes.new_from_object(g); bpy.data.objects.remove(o); co = np.empty(len(r.vertices) * 3, 'f'); r.vertices.foreach_get('co', co); co = co.reshape(-1, 3); mid = (co.max(0) + co.min(0)) / 2; ext = np.ptp(co, axis=0); co = (co - mid) * np.array([w / ext[0], h / ext[1], d / ext[2]]); r.vertices.foreach_set('co', co.ravel()); r.update(); sc.frame_set(1); r = _thin(r, seams, keep); _sewn[key] = (r, seams); return _sewn[key]
-def _thin(me, seams, ratio):
-    """Fewer triangles where it is even; its seams' points are found again by place."""
-    P = [[me.vertices[i].co.copy() for i in l] for l in seams]; o = bpy.data.objects.new('t', me); bpy.context.scene.collection.objects.link(o); g = o.vertex_groups.new(name='k'); g.add([i for l in seams for i in l], 1, 'REPLACE'); m = o.modifiers.new('d', 'DECIMATE'); m.ratio = ratio; m.vertex_group = 'k'; m.invert_vertex_group = True; m.vertex_group_factor = .5
-    r = bpy.data.meshes.new_from_object(o.evaluated_get(bpy.context.evaluated_depsgraph_get())); bpy.data.objects.remove(o); seams[:] = P; return r
+        L = [(-1, 0.0), (-.45, .008), (.45, .008), (1, 0.0)]; ring = lambda e, t: top(*E[e % k], int(L[t][0])) if t in (0, 3) else vert(('b', e % k, t), (*plan(at(E[e % k][0], n), at(E[e % k][1], m), L[t][1] * (1 + .4 * math.sin(e * 2.1 + ph[7]))), B / 2 * L[t][0]))
+        for e in range(k):
+            for t in range(3): F.append((ring(e, t), ring(e + 1, t), ring(e + 1, t + 1), ring(e, t + 1)))
+    seams = [[Vector(V[top(i, j, s)]) for i, j in E] for s in ((1, -1) if side else (1,))]; me = bpy.data.meshes.new('sew'); me.from_pydata(V, [], F); me.update(); _sewn[key] = (me, seams); return _sewn[key]
 def cushion(at, w, h, d, k, tilt=0, yaw=0, roll=0, seed=0, fill=3.0, sag=0, side=None, res=.03, piping=None, dent=None, soft=1.0, keep=.22):
     """A sewn cushion, its middle at `at`; broad face to +z, tilted back by tilt degrees (90: it lies flat). dent: (u, v, radius, depth) where somebody sat."""
     me, seams = sewn(w, h, d, seed, fill, sag, res, side, soft, keep); me = me.copy(); flip = -1 if seed // 3 % 2 else 1; n = len(me.vertices); co = np.empty(n * 3, 'f'); me.vertices.foreach_get('co', co); co = co.reshape(-1, 3)
@@ -110,7 +110,7 @@ def padded(x0, x1, y0, y1, z0, z1, k, r=.05, puff=.012, res=.17, seed=0, crease=
     """A fixed upholstered part (arm, back, frame): round edges, stuffed a little, the cover not quite even."""
     bm = bmesh.new(); bmesh.ops.create_cube(bm, size=1); d = (x1 - x0, z1 - z0, y1 - y0); c = Vector(kb._g2b((x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2))
     for v in bm.verts: v.co = Vector((v.co.x * d[0], v.co.y * d[1], v.co.z * d[2]))
-    r = min(r, min(d) * .46); bmesh.ops.bevel(bm, geom=bm.edges[:], offset=r, segments=2, profile=.6, affect='EDGES')
+    r = min(r, min(d) * .46); bmesh.ops.bevel(bm, geom=bm.edges[:], offset=r, segments=3, profile=.55, affect='EDGES')
     for ax in range(3):
         n = int((d[ax] - 2 * r) / res)
         for i in range(1, n + 1): bmesh.ops.bisect_plane(bm, geom=bm.verts[:] + bm.edges[:] + bm.faces[:], plane_co=[(-d[ax] / 2 + r + (d[ax] - 2 * r) * i / (n + 1)) if q == ax else 0 for q in range(3)], plane_no=[1 if q == ax else 0 for q in range(3)])

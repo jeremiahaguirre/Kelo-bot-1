@@ -5,23 +5,36 @@
 // room lamp); the sun with its shadows stays live on top. What is polished mirrors the room itself, from a picture taken in its middle and set
 // right for where one stands. The same at every graphics level.
 
+// The pictures of such rooms (scans and light) are fetched when somebody comes near them, not with the town: js/lapenthousebaked.js says when. Until then
+// each has one even point in its place: the middle colour of a room, a flat surface
+const laPictures = { on: false, waiting: [], left: 0, ready: null };
+function laPictureWhenNear(url, take) {
+      const go = () => { laPictures.left++; const end = () => { if (!--laPictures.left && laPictures.done) laPictures.done(); }; new THREE.ImageLoader().load(url, img => { take(img); end(); }, undefined, end); };
+      if (laPictures.on) go(); else laPictures.waiting.push(go);
+    }
+function laPicturesOn() {
+      if (!laPictures.on) { laPictures.on = true; laPictures.ready = new Promise(done => { laPictures.done = done; }); const all = laPictures.waiting.splice(0); if (!all.length) laPictures.done(); for (const go of all) go(); }
+      return laPictures.ready;
+    }
+function laEvenLight() { const t = new THREE.DataTexture(new Uint8Array([200, 196, 188, 255]), 1, 1); t.needsUpdate = true; return t; }
+function laOnePoint(r, g, b) { const c = document.createElement('canvas'); c.width = c.height = 1; const x = c.getContext('2d'); x.fillStyle = `rgb(${r},${g},${b})`; x.fillRect(0, 0, 1, 1); return new THREE.CanvasTexture(c).source; }
 // R: { id, dir, day, night (how bright 1.0 of each picture is), box: [min, max] world corners of the room, eye: world place of the mirror pictures }
 function laBakedRoom(W, R) {
-      const tex = n => { const t = new THREE.TextureLoader().load(R.dir + n); t.colorSpace = THREE.NoColorSpace; t.flipY = false; t.generateMipmaps = false; t.minFilter = THREE.LinearFilter; return t; };   // (soft everywhere: no smaller copies, which would run into each other)
+      const tex = n => { const t = new THREE.Texture(); laPictureWhenNear(R.dir + n, img => { t.image = img; t.needsUpdate = true; }); t.colorSpace = THREE.NoColorSpace; t.flipY = false; t.generateMipmaps = false; t.minFilter = THREE.LinearFilter; return t; };   // (soft everywhere: no smaller copies, which would run into each other)
       const V = a => ({ value: new THREE.Vector3(...a) });
-      const U = { lbDay: { value: tex(R.id + '-day.webp') }, lbNight: { value: tex(R.id + '-night.webp') }, lbDayK: V([0, 0, 0]), lbNightK: V([0, 0, 0]), lbNow: { value: null }, lbNowK: { value: 1 }, lbMin: V(R.box[0]), lbMax: V(R.box[1]), lbEye: V(R.eye), lbSun: { value: 1 }, lbTone: { value: new THREE.Vector3(...(R.tone || [1, 1, 1])) } };
+      const U = { lbDay: { value: tex(R.id + '-day.webp') }, lbNight: { value: tex(R.id + '-night.webp') }, lbDayK: V([0, 0, 0]), lbNightK: V([0, 0, 0]), lbNow: { value: laEvenLight() }, lbNowK: { value: 1 }, lbMin: V(R.box[0]), lbMax: V(R.box[1]), lbEye: V(R.eye), lbSun: { value: 1 }, lbTone: { value: new THREE.Vector3(...(R.tone || [1, 1, 1])) } };
       const room = { ...R, U, mats: new Map(), env: [null, null], now: -1 };
       [R.id + '-round-day.webp', R.id + '-round-night.webp'].forEach((n, i) => laBakedRound(R.dir + n, R.round[i]).then(t => { room.env[i] = t; room.now = -1; }));
       return room;
     }
 // The room as seen from its middle all round (twice as wide as high, sqrt of the light), as light again
 function laBakedRound(url, range) {
-      return new Promise(done => new THREE.ImageLoader().load(url, img => {
+      return new Promise(done => laPictureWhenNear(url, img => {
         const w = img.width, h = img.height, c = document.createElement('canvas'); c.width = w; c.height = h; const x = c.getContext('2d', { willReadFrequently: true }); x.drawImage(img, 0, 0);
         const s = x.getImageData(0, 0, w, h).data, d = new Uint16Array(w * h * 4), F = new Uint16Array(256); for (let i = 0; i < 256; i++) F[i] = THREE.DataUtils.toHalfFloat((i / 255) ** 2 * range);
         const one = THREE.DataUtils.toHalfFloat(1); for (let y = 0; y < h; y++) for (let i = 0; i < w; i++) { const a = ((h - 1 - y) * w + i) * 4, b = (y * w + i) * 4; d[a] = F[s[b]]; d[a + 1] = F[s[b + 1]]; d[a + 2] = F[s[b + 2]]; d[a + 3] = one; }
         const t = new THREE.DataTexture(d, w, h, THREE.RGBAFormat, THREE.HalfFloatType); t.mapping = THREE.EquirectangularReflectionMapping; t.magFilter = t.minFilter = THREE.LinearFilter; t.colorSpace = THREE.LinearSRGBColorSpace; t.needsUpdate = true; done(t);
-      }, undefined, () => done(null)));
+      }));
     }
 // (R.tone: [power, middle, colour]: as an eye or a camera's film does it, what is darker than the middle is lifted and what is brighter held back, and it gets used to a coloured light; it costs nothing at the surfaces)
 // Day and night mixed into one picture, made anew only when the hour has moved them (each surface then looks up one instead of two at every point)
@@ -68,8 +81,8 @@ function laScanMat(name, S) {
       const { scan, matt, wide = 1, bump = 1, finish = 'painted', shine, blend, rough, tint, weave, ...look } = S, m = matt ? laMattMat(look) : new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 1, metalness: 0, ...look }); m.name = 'scan:' + name;
       if (scan) {
         const w = Array.isArray(wide) ? wide : [wide, wide], one = (k, sRGB) => {
-          const id = `${scan}_${k}`; let img = LA_SCANS.get(id); if (!img) { img = new THREE.TextureLoader().load(`assets/textures/scans/${id}.webp`, () => { for (const t of img.userData.all) t.needsUpdate = true; }); img.userData.all = []; LA_SCANS.set(id, img); }
-          const t = img.clone(); img.userData.all.push(t); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.flipY = false; t.anisotropy = 8; t.repeat.set(32 / w[0], 32 / w[1]); if (sRGB) keloPictureTexture(t); else t.colorSpace = THREE.NoColorSpace; if (img.image) t.needsUpdate = true; return t;   // (places come as 16 bits over 32 m each way: tools/blender/penthouse/slim.mjs)
+          const id = `${scan}_${k}`; let img = LA_SCANS.get(id); if (!img) { img = new THREE.Texture(); img.userData.all = []; LA_SCANS.set(id, img); laPictureWhenNear(`assets/textures/scans/${id}.webp`, got => { img.image = got; for (const t of img.userData.all) { t.dispose(); t.source = img.source; t.needsUpdate = true; } }); }
+          const t = img.clone(); img.userData.all.push(t); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.flipY = false; t.anisotropy = 8; t.repeat.set(32 / w[0], 32 / w[1]); if (sRGB) keloPictureTexture(t); else t.colorSpace = THREE.NoColorSpace; if (img.image) t.needsUpdate = true; else t.source = k === 'c' ? laOnePoint(200, 190, 175) : laOnePoint(128, 128, 180), t.needsUpdate = true; return t;   // (places come as 16 bits over 32 m each way: tools/blender/penthouse/slim.mjs)
         };
         m.map = one('c', true); m.normalMap = one('n', false); m.normalScale.set(bump, bump);
         m.onBeforeCompile = laScanShader; m.customProgramCacheKey = () => 'scan';

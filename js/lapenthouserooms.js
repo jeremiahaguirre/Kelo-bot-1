@@ -10,7 +10,7 @@ function laPhKitLoad() {
       const K = LA_PH_KIT;
       if (K.loading) return K.loading;
       if (typeof window === 'undefined' || typeof THREE.GLTFLoader !== 'function') return (K.loading = Promise.resolve(null));
-      const parts = {}, one = f => new Promise((done, fail) => new THREE.GLTFLoader().load(K.dir + f + '.glb', gltf => {
+      const parts = {}, one = f => new Promise((done, fail) => laPhModel(K.dir + f + '.glb', gltf => {
         gltf.scene.updateMatrixWorld(true); const note = laPhBakedNote(gltf); if (note) K.note = note;
         gltf.scene.traverse(o => {
           const q = o.isMesh && /^(\w+?)__ph_(\w+)$/.exec(o.name.replace(/:/g, '_'));
@@ -19,8 +19,14 @@ function laPhKitLoad() {
           (parts[q[1]] = parts[q[1]] || []).push({ what: q[2], geo: o.geometry, at: o.matrixWorld.clone() });
         });
         done();
-      }, undefined, fail));
+      }, fail));
       return (K.loading = Promise.all(K.files.map(one)).then(() => (K.parts = parts), () => { K.loading = null; return null; }));
+    }
+// (the published game has them packed, a third of their size, under the same names: scripts/build-lib.mjs packModels)
+function laPhModel(url, done, fail) {
+      fetch(url).then(r => { if (!r.ok) throw new Error(url + ' ' + r.status); return r.arrayBuffer(); })
+        .then(b => { const h = new Uint8Array(b, 0, 2); return h[0] === 0x1f && h[1] === 0x8b ? new Response(new Blob([b]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer() : b; })
+        .then(b => new THREE.GLTFLoader().parse(b, '', done, fail)).catch(fail);
     }
 if (typeof laOnReady === 'function') laOnReady(() => { laPhKitLoad(); });
 function laPhReady() { return Boolean(LA_PH_KIT.parts); }

@@ -8,7 +8,7 @@ const LA_PH_LOOKS = /*looks*/ {
   "oak": { "scan": "oakboards", "blend": "oak", "wide": 1.83, "rough": 0.95, "shine": 0.22, "finish": "floor" },
   "plaster": { "scan": "plaster", "wide": 2.0, "finish": "plaster" }, "plasterpot": { "scan": "plaster", "wide": 0.9, "tint": "#cfc6b6", "bump": 1.6, "finish": "plaster" },
   "walnut": { "scan": "walnut", "wide": 0.8, "shine": 0.14, "finish": "darkwood" }, "tread": { "scan": "oak", "wide": 1.83, "tint": "#fff4e2", "finish": "oak" }, "oakfront": { "scan": "oak", "wide": 1.83, "tint": "#e6d2b8", "finish": "oak" },
-  "linen": { "scan": "linen", "wide": 0.27, "tint": "#ece6da", "bump": 1.6, "weave": 1.0, "finish": "canvas" }, "cushion": { "scan": "linen", "wide": 0.27, "finish": "canvas" }, "curtain": { "scan": "linen", "wide": 0.27, "tint": "#f4eee4", "finish": "canvas" }, "sheer": { "scan": "linen", "wide": 0.27, "opacity": 0.5, "finish": "canvas" },
+  "linen": { "scan": "linen", "wide": 0.42, "tint": "#ece6da", "bump": 1.8, "weave": 1.6, "finish": "canvas" }, "cushion": { "scan": "linen", "wide": 0.42, "finish": "canvas" }, "curtain": { "scan": "linen", "wide": 0.27, "tint": "#f4eee4", "finish": "canvas" }, "sheer": { "scan": "linen", "wide": 0.27, "opacity": 0.5, "finish": "canvas" },
   "rustpillow": { "scan": "velvet", "wide": 0.28, "tint": "#b0602f", "finish": "canvas" }, "sagepillow": { "scan": "velvet", "wide": 0.28, "tint": "#8f9a72", "finish": "canvas" }, "linenpillow": { "scan": "boucle", "wide": 0.30, "tint": "#fff6e8", "finish": "wool" },
   "cognac": { "scan": "cognac", "wide": [0.21, 0.5], "shine": 0.5, "finish": "leather" }, "blackhide": { "scan": "cognac", "wide": [0.21, 0.5], "tint": "#2f3438", "finish": "leather" },
   "rug": { "scan": "boucle", "wide": 0.20, "tint": "#e6dccb", "bump": 1.4, "finish": "wool" }, "rugleaf": { "scan": "boucle", "wide": 0.20, "tint": "#ddd0b6", "bump": 1.4, "finish": "wool" }, "rugline": { "scan": "boucle", "wide": 0.16, "tint": "#8d7d64", "finish": "wool" },
@@ -90,6 +90,9 @@ function laPhGreat(W, G, up, roof, nodes, floorY) {
         if (!order.length) { const near = W.group.getObjectByName('la-ph-near'); if (near) near.traverse(o => { if (o.isMesh && !o.renderOrder && !o.material.transparent) order.push([o, /^la-ph-great-/.test(o.name) ? (/-(plaster|floor|library|curtain|walnut)$/.test(o.name) ? -3 : -2) : -1]); }); }
         for (const [o, k] of order) o.renderOrder = now ? k : 0;
       });
+      // (its pictures, 6 MB, are fetched when it is his, or when he or the lens comes near the tower)
+      const mid = wp(12, 0, 11), far = 190; let look = 0;
+      if (laPenthouseOwned()) laPicturesOn(); else W.ticks.push(t => { if (laPictures.on || t < look) return; look = t + 0.5; const c = camera.position, p = typeof indoorTrip !== 'undefined' && indoorTrip.active ? indoorTrip.pos : null; if (Math.hypot(c.x - mid[0], c.z - mid[2]) < far || (p && Math.hypot(p.x - mid[0], p.z - mid[2]) < far)) laPicturesOn(); });
       // (its boards; beyond the room the same boards in the old light)
       const lay = (part, geo, mat, name, to) => { const o = new THREE.Mesh(geo.applyMatrix4(at), mat); o.name = name + part; o.receiveShadow = true; o.userData.laKeep = true; to.add(o); };
       for (const part of ['floor', 'library']) {

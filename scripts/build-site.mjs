@@ -17,7 +17,7 @@ import { existsSync, mkdirSync, readFileSync, readdirSync, rmSync, statSync, wri
 import { dirname, join, relative, resolve, sep } from 'node:path';
 import { createHash } from 'node:crypto';
 import { fileURLToPath } from 'node:url';
-import { bundleGameScripts, bundleLaScripts, compileTailwind, copy, dropGoogleFontsImport, shortHash, shrinkHdrFolder, swap, vendorFonts, vendorPhosphor } from './build-lib.mjs';
+import { bundleGameScripts, bundleLaScripts, compileTailwind, copy, dropGoogleFontsImport, packModels, shortHash, shrinkHdrFolder, swap, vendorFonts, vendorPhosphor } from './build-lib.mjs';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 const OUT = resolve(ROOT, process.env.KELO_SITE_DIR || '_site');
@@ -38,6 +38,7 @@ for (const file of OPTIONAL_FILES) if (existsSync(join(ROOT, file))) copy(join(R
 writeFileSync(join(OUT, '.nojekyll'), '');
 log('copied the game files');
 log(shrinkHdrFolder(join(OUT, 'assets', 'hdri')));
+log(packModels(join(OUT, 'assets', 'models', 'la-penthouse')));
 
 // --- 2. Styles: compiled Tailwind, local icons and fonts ----------------------------------------
 const CSS = join(OUT, 'css');

@@ -83,14 +83,14 @@ def bury(objs):
     B = BVHTree.FromPolygons(V, F); cut = 0; rn = random.Random(1); D = [Vector((math.cos(a) * math.sqrt(1 - h * h), math.sin(a) * math.sqrt(1 - h * h), h)) for a, h in [(i * 2.4, (i + .5) / 14) for i in range(14)]]
     for o in objs:
         me = o.data; bad = []
-        if o['k'] in ('books', 'props', 'glass', 'curtain', 'sheer', 'oak', 'linen', 'cognac'): continue
+        if o['k'] in ('books', 'props', 'glass', 'curtain', 'sheer', 'oak', 'linen', 'cognac', 'rustpillow', 'sagepillow', 'linenpillow', 'blackhide', 'boucle', 'sage'): continue
         for f in me.polygons:
             nn = f.normal; s = nn.orthogonal().normalized(); t = nn.cross(s); pts = [f.center] + ([f.center.lerp(me.vertices[i].co, .8) for i in f.vertices] if f.area > .004 else [])
             if all((h := B.ray_cast(q + nn * .0006, s * d.x + t * d.y + nn * d.z, .06))[0] is not None for q in pts for d in D): bad.append(f.index)
         if bad:
             bm = bmesh.new(); bm.from_mesh(me); bm.faces.ensure_lookup_table(); bmesh.ops.delete(bm, geom=[bm.faces[i] for i in bad], context='FACES'); bm.to_mesh(me); bm.free(); cut += len(bad)
     say('unseen faces cut', cut, 'of', len(F))
-FINE = {'oak': .0135, 'plaster': .034, 'viola': .03, 'arabescato': .02, 'curtain': .035, 'sheer': .05, 'zinc': .045, 'walnut': .028, 'oakfront': .028, 'linen': .016, 'cognac': .018, 'rug': .016, 'rugleaf': .016, 'piano': .02, 'props': .025}
+FINE = {'oak': .022, 'plaster': .034, 'viola': .03, 'arabescato': .02, 'curtain': .035, 'sheer': .05, 'zinc': .045, 'walnut': .028, 'oakfront': .028, 'linen': .016, 'cognac': .018, 'rug': .016, 'rugleaf': .016, 'piano': .02, 'props': .025}
 NL = [o for o in P if o['k'] in NOLIGHT]; lit = [o for o in P if o['k'] not in NOLIGHT]; bury(lit); lit = [o for o in lit if len(o.data.polygons)]
 fine = float(os.environ.get('FINE', 1)) * 2048 / SIZE
 while True:
@@ -148,7 +148,7 @@ def shine(day=0, sunny=0, night=0, matt=False):   # (matt: metals taken as matt 
     for l, w in LAMPS: l.energy = w * night
     for n, m in mats.items():
         k = n.split('|')[1]
-        if k in GLOW: e = m.node_tree.nodes['Principled BSDF'].inputs['Emission Strength']; e.default_value = night * {'led': 5 if LOOKDIR else 0, 'striplight': 7, 'shade': .9, 'bulb': 0, 'opal': 2.2, 'downlight': 2}[k]
+        if k in GLOW: e = m.node_tree.nodes['Principled BSDF'].inputs['Emission Strength']; e.default_value = night * {'led': 5 if LOOKDIR else 0, 'striplight': 10, 'shade': .9, 'bulb': 0, 'opal': 2.2, 'downlight': 2}[k]
 SKY, SUN = 5.0, 9.0
 def camera(at, to, lens=24, size=(1100, 640), pano=False):
     c = bpy.data.objects.get('cam') or bpy.data.objects.new('cam', bpy.data.cameras.new('cam'))
@@ -162,7 +162,7 @@ def jpg(a, path, ex=1.0):
     v = a[::-1] * ex; v = (v * (2.51 * v + .03)) / (v * (2.43 * v + .59) + .14); v = np.clip(v, 0, 1) ** (1 / 2.2); b = (v * 255).astype('u1'); f = tempfile.mktemp('.raw'); b.tofile(f); subprocess.run(['python3', '-I', '-c', 'import sys;from PIL import Image;f,w,h,p=sys.argv[1:];Image.frombytes("RGB",(int(w),int(h)),open(f,"rb").read()).save(p,quality=90)', f, str(b.shape[1]), str(b.shape[0]), path], check=True, env=_clean_env()); os.remove(f)
 from roombake import _clean_env
 if LOOKDIR:
-    V = {'draw': ((1.0, 2.6, 20.6), (9.6, 2.2, 5.0), 20), 'lib': ((2.6, 1.75, 14.6), (13.6, 2.5, 8.6), 22), 'chim': ((8.9, 1.65, 10.6), (4.0, 2.2, 1.0), 22), 'dine': ((10.6, 1.6, 9.6), (13.0, 1.0, 3.4), 24), 'kit': ((9.2, 1.65, 16.0), (14.4, 1.1, 19.6), 24), 'sofa': ((3.2, 1.5, 9.6), (6.2, .5, 5.0), 28), 'piano': ((4.3, 1.6, 6.2), (1.2, .9, 2.6), 26), 'corner': ((9.4, 1.7, 13.4), (3.6, .7, 18.4), 24)}
+    V = {'draw': ((1.0, 2.6, 20.6), (9.6, 2.2, 5.0), 20), 'lib': ((2.6, 1.75, 14.6), (13.6, 2.5, 8.6), 22), 'chim': ((8.9, 1.65, 10.6), (4.0, 2.2, 1.0), 22), 'dine': ((10.6, 1.6, 9.6), (13.0, 1.0, 3.4), 24), 'kit': ((9.2, 1.65, 16.0), (14.4, 1.1, 19.6), 24), 'close': ((5.6, 1.15, 17.0), (3.9, .55, 15.0), 38), 'sofa': ((3.2, 1.5, 9.6), (6.2, .5, 5.0), 28), 'piano': ((4.3, 1.6, 6.2), (1.2, .9, 2.6), 26), 'corner': ((9.4, 1.7, 13.4), (3.6, .7, 18.4), 24)}
     for n in os.environ.get('VIEWS', 'draw,lib').split(','):
         a, b, l = V[n.split('@')[0]]; night = n.endswith('@n'); shine(0 if night else SKY * .55, 0 if night else SUN * .55, 1 if night else 0); camera(a, b, l); jpg(picture(int(os.environ.get('SPP', 24))), f"{LOOKDIR}/{n.replace('@', '-')}.jpg", .8)
     sys.exit(0) if not os.environ.get('BAKE') else None

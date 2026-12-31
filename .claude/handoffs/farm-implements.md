@@ -17,7 +17,7 @@ Play scripts, run with `OUT=<pics> S=<folder with farm.json> LEVEL=high|fast STE
 
 ## READY 2: ran on 44a68161
 Affected tests 253 files, 2608 pass (one test cured after the run, it alone run again), both builds, smoke 176 models, 0 page errors.
-JOBS
+Farm jobs (all-jobs --grown 1 --touch 1, 25 of them): 20 true, no blocker, none slower by 30 %, let through 0, vehicles touch nothing (0.00 s; on the build before the links folded up 0.03 to 0.16 s in three). The other five (drives off the farm with disc, drill, sprayer, tedder, rake) do not arrive, as on 8e3e03f0, at the same place. Fields beside 8e3e03f0: within 3.5 % (plough 705.5 s, base 681.2, with its hitching by hand; harvest 945, base 957.8). Drives: with the plough 602 s (540.8), mower 438 (419), the others within 1 % or quicker. Till, plant and orchard spray true, not played on the base. He touches things as on the base (0.4 s a job, climbing in and out), with the plough's drive 2.0 s (1.6).
 
 ## Next, in this order
 1. What is open of READY 2: live's six saves again (.claude/handoffs/la-days5/saves.sh; good on 1265af6f, before the couplings), an old save with a tool hitched, the checker on a whole field (`SITE=.. node scripts/solid-check.cjs fieldplough`, base beside it; that part does the last two strips only), frame times High and Low in both orders: scripts/perf-same.cjs draws nothing, so really drawn pictures too (window.__nodraw = false after settling, a one-pixel readPixels at the end of animateDiorama inside the timed part). Farm yard and at work with the plough.

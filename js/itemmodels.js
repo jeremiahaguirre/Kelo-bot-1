@@ -2398,6 +2398,7 @@ const IM_RULES = [
   [/head ?phones|headset|ear ?buds|earphones|airpods/, l => imHeadphonesModel(l)],
   [/\bspeakers?\b(?! (driver|wire))/, l => imSpeakerModel(l)],
   [/keyboard piano|piano keyboard|electric piano|digital piano|synthesi[sz]er|\bsynth\b|\bpiano\b|music keyboard/, l => imPianoKeyboardModel(l)],
+  [/^(an? |the |my |his )?keyboard$/, l => imPianoKeyboardModel(l)],   // (just "a keyboard" is what he makes music on, js/hobbies.js; a computer's says so)
   [/keyboard/, l => imKeyboardModel(l)],
   [/computer mouse|(wireless|gaming|optical|usb) mouse/, () => imMouseModel()],
   [/multimeter|voltmeter/, () => imMultimeterModel()],

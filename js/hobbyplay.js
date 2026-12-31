@@ -93,6 +93,19 @@ function hpStrings(C) {
         P.r = mid.clone().addScaledVector(N, f * L).addScaledVector(F, deep - (big ? 0.06 : 0.03)); P.ar = N; P.gr = 0.72;
       };
     }
+// The violin: on his shoulder under his chin, its neck out ahead in one hand, the bow in the other, drawn to and fro over the strings before the bridge
+const HP_BOW = { long: 0.95, mid: 0.42, draw: 0.24, pace: 2.4 };
+function hpViolin(C) {
+      const L = 2 * C.h.y, N = hpV(0.45, -0.04, 0.89).normalize(), F = hpV(-0.12, 0.99, 0.05), B = hpV().crossVectors(N, F).normalize(), chin = hpV(0.17, 1.58, 0.2), mid = chin.clone().addScaledVector(N, L / 2), on = chin.clone().addScaledVector(N, 0.2 * L).addScaledVector(F, 0.055 * L / 1.035 + 0.004), at = [0, 0.05, 0.02, 0.07];
+      const bow = new THREE.Group(), wood = new THREE.MeshStandardMaterial({ color: 0x7c2d12, roughness: 0.45 }), part = (g, m, x, y) => { const o = new THREE.Mesh(g, m); o.position.set(x, y, 0); o.castShadow = true; bow.add(o); };   // (from his fist along -x of its own, the hair under the stick)
+      const len = HP_BOW.long; part(new THREE.CylinderGeometry(0.007, 0.01, len, 8).rotateZ(-Math.PI / 2), wood, -len / 2, 0.035); part(new THREE.BoxGeometry(len - 0.09, 0.003, 0.014), new THREE.MeshStandardMaterial({ color: 0xf5f0e1, roughness: 0.9 }), -len / 2, 0.002); part(new THREE.BoxGeometry(0.06, 0.036, 0.016), new THREE.MeshStandardMaterial({ color: 0x1c1917, roughness: 0.5 }), -0.04, 0.018); part(new THREE.BoxGeometry(0.02, 0.045, 0.014), wood, -len + 0.01, 0.018);
+      bow.name = 'violin bow'; C.more.add(bow); C.more.visible = false; hpTurn(bow.quaternion, 'x', B, 'y', F);
+      return (t, P) => {
+        const b = t / 1.3, i = Math.floor(b), k = hpEase((b - i) / 0.2), f = 0.53 + at[(i + 3) % 4] * (1 - k) + at[i % 4] * k, d = HP_BOW.mid + HP_BOW.draw * Math.sin(t * HP_BOW.pace); C.more.visible = P.k > 0.98;
+        P.p.copy(mid); hpTurn(P.q, 'y', N, 'z', F); bow.position.copy(on).addScaledVector(B, d); P.l = bow.position.clone().addScaledVector(B, -0.03).addScaledVector(F, 0.03); P.al = B; P.gl = 0.8;
+        P.r = chin.clone().addScaledVector(N, f * L).addScaledVector(F, C.h.z * 0.4); P.ar = N; P.gr = 0.7;
+      };
+    }
 // At his mouth between both hands, to and fro along it; a flute across him, his lips at its plate; a pipe straight down ahead of him
 function hpBlow(C) {
       const L = 2 * C.h.x, name = String(C.name), flute = /flute|piccolo/.test(name) && !/pan/.test(name), pipe = !flute && L > 0.4 && C.h.x > 3 * C.h.z, M = hpV(), F = hpV(), X = hpV(), Y = hpV(0, 1, 0);
@@ -114,10 +127,10 @@ function hpBlow(C) {
 // Before his belly on a strap round his neck, both hands on top of it in turn: a drum, bongos, a keyboard
 function hpDrum(C) {
       const keys = C.h.x > 2 * C.h.z, z = 0.33 + C.h.z, y = keys ? 1.16 : 1.2 - C.h.y, top = y + C.h.y, w = C.h.x * 0.97;
-      const strap = new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3([hpV(-w, top - 0.03, z), hpV(-0.24, 1.5, 0.27), hpV(-0.17, 1.73, 0.06), hpV(0, 1.73, -0.1), hpV(0.17, 1.73, 0.06), hpV(0.24, 1.5, 0.27), hpV(w, top - 0.03, z)]), 36, 0.013, 6), new THREE.MeshStandardMaterial({ color: 0x3f2a1a, roughness: 0.85 }));
+      const strap = new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3([keys ? hpV(-0.2, top - 0.02, z - C.h.z + 0.02) : hpV(-w, top - 0.03, z), hpV(keys ? -0.19 : -0.24, 1.5, 0.27), hpV(-0.17, 1.73, 0.06), hpV(0, 1.73, -0.1), hpV(0.17, 1.73, 0.06), hpV(keys ? 0.19 : 0.24, 1.5, 0.27), keys ? hpV(0.2, top - 0.02, z - C.h.z + 0.02) : hpV(w, top - 0.03, z)]), 36, 0.013, 6), new THREE.MeshStandardMaterial({ color: 0x3f2a1a, roughness: 0.85 }));
       strap.name = 'instrument strap'; C.more.add(strap); C.more.visible = false;
       return (t, P) => {
-        C.more.visible = P.k > 0.98; P.p.set(0, y, z); P.q.identity(); const beat = t * 2.6, hit = h => Math.max(0, Math.sin(Math.PI * (beat + h))) ** 2, x = keys ? 0.5 * C.h.x : 0.4 * C.h.x, drift = keys ? 0.12 * Math.sin(t * 0.9) : 0;
+        C.more.visible = P.k > 0.98; P.p.set(0, y, z); P.q.identity(); if (keys) P.q.set(0, 1, 0, 0); /* (the keys to him, not away) */ const beat = t * 2.6, hit = h => Math.max(0, Math.sin(Math.PI * (beat + h))) ** 2, x = keys ? 0.5 * C.h.x : 0.4 * C.h.x, drift = keys ? 0.12 * Math.sin(t * 0.9) : 0;
         P.l = hpV(-x + drift, top + 0.035 + (keys ? 0.04 : 0.13) * hit(0), z - 0.02); P.r = hpV(x + drift, top + 0.035 + (keys ? 0.04 : 0.13) * hit(1), z - 0.02); P.nl = hpV(0, 1, 0); P.nr = hpV(0, 1, 0); P.gl = P.gr = keys ? 0.3 : 0.1;
       };
     }
@@ -183,7 +196,7 @@ function hpSkate(C) {
 
 const HOBBY_PLAYS = [
   [/yo-?yo/, hpYoyo], [/skate ?board/, hpSkate], [/spinning top|\btop\b|wind-?up|clockwork/, hpOnPalm], [/frisbee|flying disc/, hpDisc], [/\bball\b/, hpToss],
-  [/tambourine/, hpTambourine], [/accordion|concertina/, hpSqueeze], [/\bdrums?\b|bongos?|piano|keyboard|xylophone/, hpDrum], [/guitar|ukulele|banjo|mandolin|violin/, hpStrings],
+  [/tambourine/, hpTambourine], [/accordion|concertina/, hpSqueeze], [/\bdrums?\b|bongos?|piano|keyboard|xylophone/, hpDrum], [/violin|viola|fiddle/, hpViolin], [/guitar|ukulele|banjo|mandolin/, hpStrings],
   [/harmonica|flute|piccolo|recorder|clarinet|ocarina|kazoo|whistle|pan ?pipes?/, hpBlow], [/microphone/, hpListen], [/binoculars|spyglass|kaleidoscope|polaroid|camera(?!.*(film|drone|bag|strap))/, hpLook], [/puzzle|rubik|kalimba|slinky|marbles/, hpTurnOver]
 ];
 function hobbyPlayOf(tool) { const t = String(tool || '').toLowerCase(), hit = HOBBY_PLAYS.find(q => q[0].test(t)); return hit ? hit[1] : null; }

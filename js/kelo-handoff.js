@@ -219,7 +219,7 @@ function keloHandoffDown(obj, opts) {
       const H = keloHand, u = keloHandoffMeasure(obj);
       if (H.down) keloHandoffFinishDown(H.down, true);
       const tall = !opts.to && keloHandoffStands(u, u.hoH * obj.scale.y, obj);
-      const to = keloHandoffPt(opts.to) || keloHandoffFront(new THREE.Vector3(), tall ? KELO_HANDOFF.tallAhead : undefined);
+      const to = keloHandoffPt(opts.to) || keloHandoffFront(new THREE.Vector3(), tall ? KELO_HANDOFF.tallAhead : !keloHandoffDownPlan(obj, opts) && u.hoW / 2 + 0.36 > 0.55 ? Math.min(1.3, u.hoW / 2 + 0.36) : undefined);   // (something wide: its near side clear of him, as he takes it)
       const high = to.y - keloHandoffFloorY() > KELO_HANDOFF.high;
       keloGroup.updateMatrixWorld(true);
       keloHandoffHandsLocal(_hoV);
@@ -237,8 +237,10 @@ function keloHandoffDown(obj, opts) {
         lie = keloLongLie(obj, ahead, (typeof keloFloorAt === 'function' && !(typeof indoorTrip !== 'undefined' && indoorTrip.active) ? keloFloorAt(p.x, p.z) : Number.isFinite(opts.floor) ? opts.floor : keloHandoffFloorY()) - keloGroup.position.y);
       }
       if (lie) keloLong.lie = lie;
-      const deep = Boolean(lie) || lay || !high && keloHandoffDeep(to.y, u, obj);
-      H.down = { obj, t: 0, long: lie, stood, contact: deep ? KELO_HANDOFF.contactDownLow : KELO_HANDOFF.contactDown, to, high, off: obj.position.clone().sub(_hoV), q: obj.quaternion.clone(), qEnd, lay,
+      // (as high as his knee or more: by its upper half here too, as he takes it off the ground. Bent right down over it his head was in it, the Mushroom Dome)
+      const upper = !high && !tall && !lay && !long && !obj.userData.handBars && keloHandoffUpper(u.hoH * obj.scale.y) > 0;
+      const deep = Boolean(lie) || lay || !high && !upper && keloHandoffDeep(to.y, u, obj);
+      H.down = { obj, t: 0, long: lie, stood, upper, contact: deep ? KELO_HANDOFF.contactDownLow : KELO_HANDOFF.contactDown, to, high, off: obj.position.clone().sub(_hoV), q: obj.quaternion.clone(), qEnd, lay,
         placed: opts.placed || null, real: Boolean(opts.real), parent: opts.parent || null, clip: keloHandoffTripPose() ? null : deep ? 'putLow' : high || tall ? 'putHigh' : 'putDown', started: false, way: opts.way || null };
       u.hoYaw = keloGroup.rotation.y; u.hoStand = { x: keloGroup.position.x, z: keloGroup.position.z };
     }
@@ -665,7 +667,7 @@ function keloHandoffEdges(obj, U, rx, rz) {
 function keloHandoffSides(obj, contact, t, to, u, lift = null) {
       u = u || keloHandoffMeasure(obj);
       const U = keloHand.up, yaw = keloGroup.rotation.y, rx = Math.cos(yaw), rz = -Math.sin(yaw), full = Math.min(0.32, Math.max(0.06, u.hoW / 2)), half = U && U.obj === obj && U.askew ? keloHandoffHalf(keloHandoffAcross(obj, U.askew, rx, rz), full, (U.k - 0.6) / 0.4) : U && U.obj === obj && U.half ? keloHandoffHalf(U.half, full, U.k) : full;
-      const tallH = u.hoH * obj.scale.y, up0 = keloHandoffUpAt(tallH), hi = U && U.obj === obj && U.upper ? keloHandoffUpper(tallH) : 0, up = hi ? hi + (up0 - hi) * smoothstep(U.k || 0) : up0, G = keloGrips(obj);
+      const tallH = u.hoH * obj.scale.y, up0 = keloHandoffUpAt(tallH), D = keloHand.down, down = D && D.obj === obj && D.upper, hi = down || U && U.obj === obj && U.upper ? keloHandoffUpper(tallH) : 0, up = hi ? hi + (up0 - hi) * (down ? 1 - smoothstep(D.t / D.contact) : smoothstep(U.k || 0)) : up0, G = keloGrips(obj);
       if (to) _hoW.set(to.x, to.y + tallH * up, to.z);
       else {
         obj.updateMatrixWorld(true);
@@ -695,10 +697,11 @@ function keloHandoffSides(obj, contact, t, to, u, lift = null) {
 // ...and at the points of it his palms hold it by (keloGrips): as it stands there (to: as it will stand there), or going over from where he took it to where he
 // carries it (lift: how far he has it up, 0 to 1)
 function keloHandoffGrips(obj, G, to, u, lift) {
-      obj.updateWorldMatrix(true, false); const U = keloHand.up, A = G.take && !(G.mid && !(U && U.obj === obj && U.upper && !to)) && (lift === null ? to || obj.parent !== keloGroup : true) ? G.take : G.hold, turn = obj.userData.carryTurn || 0, yaw = keloGroup.rotation.y;
+      obj.updateWorldMatrix(true, false); const U = keloHand.up, D = keloHand.down, down = to && D && D.obj === obj && D.upper, A = G.take && !(G.mid && !down && !(U && U.obj === obj && U.upper && !to)) && (lift === null ? to || obj.parent !== keloGroup : true) ? G.take : G.hold, turn = obj.userData.carryTurn || 0, yaw = keloGroup.rotation.y;
       // (as far as it is turned to him as he carries it: what lies askew is taken by its sides)
       _hoGL.set(-Math.sin(turn), 0, Math.cos(turn)).applyQuaternion(obj.getWorldQuaternion(_hoQ)); const on = smoothstep((_hoGL.x * Math.sin(yaw) + _hoGL.z * Math.cos(yaw) - 0.75) / 0.2); if (on <= 0) return;
       _hoGL.copy(A.l); _hoGR.copy(A.r); if (A === G.take && lift !== null) { _hoGL.lerp(G.hold.l, smoothstep(lift)); _hoGR.lerp(G.hold.r, smoothstep(lift)); }
+      if (down && A === G.take) { const k = 1 - smoothstep(D.t / D.contact); _hoGL.lerp(G.hold.l, k); _hoGR.lerp(G.hold.r, k); }   // (up its sides from where he carries it by)
       if (to) for (const v of [_hoGL, _hoGR]) { v.multiply(obj.scale).applyQuaternion(_hoQ); v.x += to.x; v.y += to.y - u.hoBottom * obj.scale.y; v.z += to.z; } else { obj.localToWorld(_hoGL); obj.localToWorld(_hoGR); }
       _hoL.lerp(_hoGL, on); _hoR.lerp(_hoGR, on);
     }

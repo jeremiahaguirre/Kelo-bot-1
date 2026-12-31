@@ -735,7 +735,7 @@ async function unboxInHands(itemModel, box = giftBoxAround(itemModel)) {
       await keloHandoffSettled();
       await new Promise(r => setTimeout(r, 500));
       if (carriedObject !== box) return;
-      const f = keloGroup.rotation.y, floor = keloHandoffFloorY(), out = Math.min(0.95, 0.42 + fit(sz.z) / 2), at = { x: keloGroup.position.x + Math.sin(f) * out, y: floor, z: keloGroup.position.z + Math.cos(f) * out };
+      const f = keloGroup.rotation.y, floor = keloHandoffFloorY(), high = Math.max(0, Math.min(1, (fit(sz.y) - 0.45) / 0.3)), out = Math.min(0.95 + 0.17 * high, 0.42 + 0.17 * high + fit(sz.z) / 2), at = { x: keloGroup.position.x + Math.sin(f) * out, y: floor, z: keloGroup.position.z + Math.cos(f) * out };
       const down = await garageBendTo(at, box);
       let there = null;
       setCarriedObject(null, 0, { to: at, placed: o => { there = o; } });
@@ -755,11 +755,12 @@ async function unboxInHands(itemModel, box = giftBoxAround(itemModel)) {
         if (typeof clearKeloReach === 'function') clearKeloReach(hands);
       } else {
         // (outdoors he goes down to it as to anything he takes up or lays down: js/kelo-handoff.js)
-        const w = new THREE.Vector3(), aside = there.localToWorld(new THREE.Vector3(2 * half + 0.3, 0, 0)), gone = o => { if (!o || o === lid) { if (lid.parent !== there) there.attach(lid); } };
+        // (and turned to the side to lay the lid down: bent over the box to beyond it his chest was 11 cm in its side)
+        const w = new THREE.Vector3(), k0 = keloGroup.position, side = f + 1.35, far = Math.max(0.72, half + 0.42), aside = new THREE.Vector3(k0.x + Math.sin(side) * far, floor, k0.z + Math.cos(side) * far), turn = async to => { const c = keloClock(), a = state.botRotY, d = Math.atan2(Math.sin(to - a), Math.cos(to - a)); for (let k = 0; k < 1;) { k = Math.min(1, c() / 550); state.botRotY = a + d * smoothstep(k); await keloNextFrame(); } }, gone = o => { if (!o || o === lid) { if (lid.parent !== there) there.attach(lid); } };
         lid.getWorldPosition(w); scene.attach(lid); Object.assign(lid.userData, { ownSize: true, popOk: 'its lid' });
         setCarriedObject(lid, 0, { from: { x: w.x, y: w.y, z: w.z }, lies: true });
         await keloHandoffSettled();
-        if (carriedObject === lid) { setCarriedObject(null, 0, { to: { x: aside.x, y: floor, z: aside.z }, placed: gone }); await keloHandoffSettled(); }
+        if (carriedObject === lid) { await turn(side); setCarriedObject(null, 0, { to: { x: aside.x, y: floor, z: aside.z }, placed: gone }); await keloHandoffSettled(); await turn(f); }
       }
       const p = itemModel.position; delete itemModel.userData.popOk;
       setCarriedObject(itemModel, 0, { from: { x: p.x, y: p.y, z: p.z }, lies: true });

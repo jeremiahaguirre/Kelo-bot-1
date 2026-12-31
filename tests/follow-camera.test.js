@@ -356,3 +356,10 @@ describe('down a stair into one of LA\'s buildings (BUG-794)', { skip: !has }, (
     assert.deepEqual(r, [1, 0, 0, 1]);
   });
 });
+describe('the windows of a parked vehicle', { skip: !has }, () => {
+  it('hold the lens; a see-through thing that is no window of one does not, nor a pane that is not drawn', () => {
+    const r = JSON.parse(run(`(() => { const mk = (name, parent) => ({ name, parent, visible: true, material: { transparent: true, opacity: 0.15 }, userData: {} }), car = { name: 'mixer', visible: true }, house = { name: 'shop', visible: true }; vehicleMeshes.__m = car;
+      try { const pane = mk('body_glass', car), off = mk('door_glass', car); off.visible = false; return JSON.stringify([pane, mk('shadow', car), mk('body_glass', house), off].map(o => fcamSolid(o))); } finally { delete vehicleMeshes.__m; } })()`));
+    assert.deepEqual(r, [true, false, false, false]);
+  });
+});

@@ -6,6 +6,9 @@ Brief: `git show origin/main:.claude/plans/la-penthouse.md` (its last part: the 
 Sheet: `la-penthouse/sheet-3.jpg` (`sheet3.py`). Method and everything learned: `.claude/plans/la-realism.md`, last part. #7's part below is history; its speed numbers do not count (see cost.cjs).
 - **Done, seen on High by day and at 20:00:** the coordinator's nine points; cushions, vases and bowls made anew; baked twice with 64 samples (about 25 min). Low and Medium were timed, their final look was NOT looked at. Kelo in the room: by day only.
 - **Joined:** fix/la-surfaces5 6f322c36 as ad7f075d.
+- **After the join:** affected tests against 6f322c36: 235 files passed; build:site, build:web; smoke 174 models, 0 page errors, 0 local 4xx (smoke and build:web before the lift's one-line change); the room by day from inside and from the terrace looks as before it. NOT run: frame times after the join, old saves, the full npm test, the ride down.
+- **The lift:** the joined camera line keeps the lens in a cab until he is 4.3 u out; here he turns off at 4.2 u, so this lift has its own `camGone` 3.2 (js/latrip.js, js/ladowntown.js). Head hidden 0.5 s, no jump.
+- **Washing up:** a plate in his hands (tests/hands-cards.test.js wants every such card on scripts/hands-cards.json).
 - **Speed** against 6b7e3f17 (software GL, compare only): not slower at any spot measured. Two browsers differ by up to 7 % with the same build in both: swap the two sites, or VARS inside one page.
 - **Loading:** pictures when owned or within 190 u of the tower (`laPicturesOn`), models packed in the site; all under 20 MB (test). The models still load with LA for everybody. To change that the shell must be built later with him in town: near group, hinges, doors, solid index, shaders; not begun.
 

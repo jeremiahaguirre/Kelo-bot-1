@@ -30,6 +30,16 @@ Base fix/la-station2 0df7c14b. The parts below are older; where they differ, thi
 
 Affected tests (base 309d18a0) on the last code: 99 files of 99 passed. Three things were cured on the way: `laStationIn` asked for where it may be missing (js/lastation.js); tests/la-tunnel-exit.test.js loads js/lastationway.js and js/findaway.js; tests/la-look-list.test.js knew no plant north of the front door (#7 put one there).
 
+## FIRST for #9: the coordinator on the six pictures (31 December, 13:04 UTC, read after READY 2; NOTHING of it done). Not to be shown to Jeremiah before
+Right already: the hall by day, Kelo on the escalator, the light through the roof, bronze, oak, the purple steel.
+1. **Blotches, cured in the bake, not painted over**: stone walls speckled in the evening, brown patches on the wall round the tickets by day, the oak ceiling cloudy in the evening, dark smears along the floor's joints, dirty streaks on the bronze columns. More samples, denoising with albedo and normal, a larger picture where one point is seen, room between the islands.
+2. **The evening glows gold** as in his drawing: warm light of chandeliers and lamps on walls and floor, about a stop brighter, nothing burnt out.
+3. **Platform 1**: underside of real boards or clean painted panels; posts and beams with edges, base plates, bolts, painted metal; the thick black line at the glass balustrade's foot (picture 4) gone; the joint between glass wall and floor clean.
+4. The light strips over doors and stair get a lamp's shape and warm light.
+Then the same six pictures again, evening first; no more triangles (103 thousand) or picture memory than now if it can be helped; then speed and gates.
+**Where to look (read in the code; the causes are not proven):** the light's picture is laid out with 2 points between islands (Atlas(SIZE, 2)) at 1.13 times the fineness asked for; denoise() gets the light alone; the picture is kept as its square root in 8 bits and tone 0.8 lifts what is dark. The slabs, the panels and the columns are single islands. Evening: LA_STATION_IN.light.night 1.6, `stWarm`, and lbTone.z 0.3 after dark (that greys the gold; it was set because the dim places had red and green patches: with a clean bake it can go back up).
+tools/blender/bake is the penthouse's and used unchanged here: a change to roombake.py or denoise.py has to be agreed with that branch.
+
 ---
 # fix/la-station2: LA Station (LA station #7 -> #8), NOT READY, NOT live. PAUSED by the coordinator on 31 December (six machines)
 Code state 0678d540 (this handoff and pictures come after it). The parts below are older; where they differ, this holds.

@@ -14,24 +14,24 @@
 // --- Ground ---------------------------------------------------------------------------------------------
 // LA's own height map for the long terrain shadows (look.js bakes the home valley into LOOK_GROUND_U)
 const LA_LOOK_HMAP_N = 192;
-const LA_LOOK_GROUND_U = { keloHMap: { value: null }, keloHBox: { value: new THREE.Vector4(0, 0, 1, 1) } };
+const LA_LOOK_GROUND_U = { keloHTop: { value: 1e4 }, keloHMap: { value: null }, keloHBox: { value: new THREE.Vector4(0, 0, 1, 1) } };
 function laLookBakeHeights(W) {
       if (LA_LOOK_GROUND_U.keloHMap.value || typeof laGroundWorld !== 'function' || !W.bounds) return;
       const b = W.bounds, B = LA_LOOK_GROUND_U.keloHBox.value, N = LA_LOOK_HMAP_N, data = new Uint16Array(N * N);
       B.set(b.minX - 60, b.minZ - 60, b.maxX - b.minX + 120, b.maxZ - b.minZ + 120);
       // (time-sliced: a few milliseconds a frame, then the texture)
-      let j = 0;
+      let j = 0, top = -1e4;
       const step = () => {
         const until = performance.now() + 6;
         for (; j < N && performance.now() < until; j++) {
           const z = B.y + (j + 0.5) / N * B.w;
-          for (let i = 0; i < N; i++) data[j * N + i] = THREE.DataUtils.toHalfFloat(laGroundWorld(B.x + (i + 0.5) / N * B.z, z));
+          for (let i = 0; i < N; i++) { const y = laGroundWorld(B.x + (i + 0.5) / N * B.z, z); if (y > top) top = y; data[j * N + i] = THREE.DataUtils.toHalfFloat(y); }
         }
         if (j < N) { setTimeout(step, 30); return; }
         const t = new THREE.DataTexture(data, N, N, THREE.RedFormat, THREE.HalfFloatType);
         t.magFilter = t.minFilter = THREE.LinearFilter;
         t.needsUpdate = true;
-        LA_LOOK_GROUND_U.keloHMap.value = t;
+        LA_LOOK_GROUND_U.keloHMap.value = t; LA_LOOK_GROUND_U.keloHTop.value = top + 0.1;   // (0.1: half floats round)
       };
       step();
     }
@@ -58,7 +58,7 @@ function laLookTerrainMaterial(W) {
       mat.onBeforeCompile = shader => {
         prev(shader);
         shader.uniforms.keloHMap = LA_LOOK_GROUND_U.keloHMap;
-        shader.uniforms.keloHBox = LA_LOOK_GROUND_U.keloHBox;
+        shader.uniforms.keloHBox = LA_LOOK_GROUND_U.keloHBox; shader.uniforms.keloHTop = LA_LOOK_GROUND_U.keloHTop;
         shader.fragmentShader = shader.fragmentShader
           .replace('smoothstep( -0.2, 0.06, vKeloW.y )', 'smoothstep( -0.72, -0.46, vKeloW.y )')
           .replace(/smoothstep\( [\d.]+, [\d.]+, vKeloW\.y \+ \( kN - 0\.5 \) \* 1\.6 \)/, 'smoothstep( 14.0, 26.0, vKeloW.y + ( kN - 0.5 ) * 1.6 )')
@@ -74,6 +74,11 @@ function laLookTerrainMaterial(W) {
           .replace('if ( kGd > 0.01 ) {', 'if ( kGd > 0.01 && length( vViewPosition ) < 60.0 ) {')
           .replace('if ( kSd > 0.01 ) {', 'if ( kSd > 0.01 && length( vViewPosition ) < 110.0 ) {')
           .replace('smoothstep( 0.35, 0.7, keloFbm( vKeloW.xz * 0.2 ) )', '( kFlat < 1.0 && normalize( vKeloN ).y > 0.5 ? smoothstep( 0.35, 0.7, keloFbm( vKeloW.xz * 0.2 ) ) : 0.0 )')
+          // (the hills' long shadow, 14 looks at the map of heights for every dot: none where it counts for nothing, near the lens and off the map, and none
+          // further once the way to the sun is over the highest hill or the dot lies wholly in the shade)
+          .replace('if ( keloHShadow > 0.001 && keloSunW.y > 0.0 ) {', 'vec2 kHin = ( vKeloW.xz - keloHBox.xy ) / keloHBox.zw;\n\tif ( keloHShadow > 0.001 && keloSunW.y > 0.0 && length( vViewPosition ) > 18.0 && min( min( kHin.x, kHin.y ), 1.0 - max( kHin.x, kHin.y ) ) > 0.0 ) {')
+          .replace('vec3 kQ = vKeloW + keloSunW * kT;', 'vec3 kQ = vKeloW + keloSunW * kT;\n\t\t\tif ( kSh <= 0.0 || ( keloSunW.y > 0.04 && kQ.y - keloHTop > 1.2 + kT * 0.04 ) ) break;')
+          .replace('uniform vec4 keloHBox;', 'uniform vec4 keloHBox; uniform float keloHTop;')
           // the dry land (js/laland.js): bare earth breaks into patches of straw-coloured grass, wide and ragged, with greyer stretches
           // (dry, earth and dry grass never shine; the rain, js/matterstate.js, darkens them, and they soak it up: no mirror toward the sun)
           .replace('roughnessFactor = kRough;', 'roughnessFactor = kRough; float kEarth = 1.0 - wSand / max( kSum, 0.001 ); roughnessFactor = max( kRough, 0.94 * kEarth );')
@@ -95,7 +100,7 @@ function laLookTerrainMaterial(W) {
         }
       };
       // (its own compiled program: the home ground's shader text is different)
-      mat.customProgramCacheKey = () => 'la-terrain5|' + (mat.defines.KELO_BLEND || 0) + '|' + (mat.defines.KELO_DETAIL || 0);
+      mat.customProgramCacheKey = () => 'la-terrain6|' + (mat.defines.KELO_BLEND || 0) + '|' + (mat.defines.KELO_DETAIL || 0);
       mat.userData.laLook = 'terrain';
       return mat;
     }

@@ -96,7 +96,7 @@ const LA_SOAKS = '#include <emissivemap_fragment>\n\troughnessFactor = max( roug
 // it (its box is 46 units each way, js/realism.js). `im` holds them all: with keep it stays in the scene for whoever walks into
 // them or looks for them (js/solid.js), drawn with nobody in it; its geometry and userData.farGeo are what is drawn.
 class LaUndrawn extends THREE.Layers { test(l) { return l !== camera.layers && super.test(l); } }   // (there for rays and for js/solid.js, passed over by the picture: a drawing of nobody still cost its share)
-const LA_SPREAD = { STEP: 5, SPARE: 14, TURN: Math.cos(0.17), BESIDE: 0.45, ROUND: 40 };   // (TURN: the lens has turned so far that it is looked at anew; BESIDE: that much wider than the picture; ROUND: this near every one is kept)
+const LA_SPREAD = { STEP: 5, SPARE: 8, TURN: Math.cos(0.17), BESIDE: 0.45, ROUND: 40 };   // (TURN: the lens has turned so far that it is looked at anew; BESIDE: that much wider than the picture; ROUND: this near every one is kept)
 // (was.v: one palm taken out of the row while it fades before the lens, js/followcam.js fcamRowKeep, goes from what is drawn as well)
 function laSpread(W, g, im, { near, seen = Infinity, keep = false }) {
       const n = im.count, at = im.instanceMatrix.array, tone = im.instanceColor && im.instanceColor.array, cast = im.castShadow;
@@ -109,15 +109,15 @@ function laSpread(W, g, im, { near, seen = Infinity, keep = false }) {
       });
       if (keep && typeof camera !== 'undefined') { const L = new LaUndrawn(); L.mask = im.layers.mask; im.layers = L; }
       if (keep) { let c = 0; im.userData.rowCasts = cast; im.castShadow = false; im.onBeforeRender = () => { c = im.count; im.count = 0; }; im.onAfterRender = () => { im.count = c; }; }
-      const kind = new Uint8Array(n), was = { x: 1e9, z: 1e9, sx: 1e9, sz: 1e9, r: 0, v: -1, l: new THREE.Vector3(), d: new THREE.Vector3(), wide: 0 }, D = new THREE.Vector3(), L = new THREE.Vector3(), X = new THREE.Vector3(), Y = new THREE.Vector3();
+      const kind = new Uint8Array(n), was = { x: 1e9, z: 1e9, sx: 1e9, sy: 1e9, sz: 1e9, r: 0, v: -1, l: new THREE.Vector3(), d: new THREE.Vector3(), wide: 0 }, D = new THREE.Vector3(), L = new THREE.Vector3(), X = new THREE.Vector3(), Y = new THREE.Vector3();
       const sort = () => {
         const cx = camera.position.x - W.group.position.x, cz = camera.position.z - W.group.position.z, sun = typeof sunLight !== 'undefined' && sunLight && sunLight.shadow ? sunLight : null, T = sun && sun.target.position, r = sun ? sun.shadow.camera.right : 0;
         if (sun) L.subVectors(sun.position, T).normalize();
-        const moved = Math.hypot(cx - was.x, cz - was.z) > LA_SPREAD.STEP, sunMoved = sun && (Math.hypot(T.x - was.sx, T.z - was.sz) > LA_SPREAD.STEP || r !== was.r || L.dot(was.l) < 0.9996);
+        const moved = Math.hypot(cx - was.x, cz - was.z) > LA_SPREAD.STEP, sunMoved = sun && (Math.hypot(T.x - was.sx, T.y - was.sy, T.z - was.sz) > LA_SPREAD.STEP || r !== was.r || L.dot(was.l) < 0.9996);
         // (behind the lens and well beside the picture none is drawn, but for those whose shadow falls into it)
         camera.getWorldDirection(D); const wide = Math.atan(Math.tan(camera.fov * Math.PI / 360) * Math.hypot(1, camera.aspect || 1)), turned = D.dot(was.d) < LA_SPREAD.TURN || Math.abs(wide - was.wide) > 0.05, cone = Math.cos(Math.min(Math.PI, wide + LA_SPREAD.BESIDE)), cy = camera.position.y - W.group.position.y;
         if (!moved && !sunMoved && !turned && was.v === im.instanceMatrix.version && show[0].geometry === im.geometry && show[1].geometry === (im.userData.farGeo || im.geometry)) return;
-        was.d.copy(D); was.wide = wide; was.x = cx; was.z = cz; was.v = im.instanceMatrix.version; if (sun) { was.sx = T.x; was.sz = T.z; was.r = r; was.l.copy(L); }
+        was.d.copy(D); was.wide = wide; was.x = cx; was.z = cz; was.v = im.instanceMatrix.version; if (sun) { was.sx = T.x; was.sy = T.y; was.sz = T.z; was.r = r; was.l.copy(L); }
         show[0].geometry = im.geometry; show[1].geometry = im.userData.farGeo || im.geometry;
         if (!im.boundingSphere) im.computeBoundingSphere(); show.forEach(m => { m.boundingSphere = im.boundingSphere; });
         if (!im.geometry.boundingSphere) im.geometry.computeBoundingSphere();

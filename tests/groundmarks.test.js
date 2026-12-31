@@ -48,6 +48,12 @@ it('the ground shader has every place it changes, home and LA', () => {
   assert.deepEqual(r, [[], [], true, true, []]);
 });
 
+it("LA's ground leaves out what is never seen there: every place it changes is still there (BUG-790)", () => {
+  const f = json(`(() => { THREE.TextureLoader.prototype.load = () => new THREE.Texture(); const L = THREE.ShaderLib.standard, sh = { uniforms: {}, vertexShader: L.vertexShader, fragmentShader: L.fragmentShader }; laLookTerrainMaterial(null).onBeforeCompile(sh);
+    const has = t => sh.fragmentShader.includes(t); return [[ 'if ( kSnowy ) for ( int i', 'if ( wGrass > 0.0 ) {\\n\\t\\tfloat kN', 'if ( kGd > 0.01 && length(', 'if ( kSd > 0.01 && length(', 'kFlat < 1.0 && normalize( vKeloN )', 'if ( kDry > 0.0 )', 'uniform float keloHTop;', 'keloHTop > 1.2', 'length( vViewPosition ) > 18.0 && min(', 'material.roughness > 0.9 ? iblIrradiance', 'directLight.color != vec3( 0.0 )' ].filter(t => !has(t)), has('* kLit * ( 1.0 - smoothstep( 0.04'), Boolean(sh.uniforms.keloHTop)]; })()`);
+  assert.deepEqual(f, [[], false, true]);
+});
+
 it('the snow sheet crumbles at its edges in this three.js', () => {
   assert.deepEqual(json(`(() => { const L = THREE.ShaderLib.standard, sh = { uniforms: {}, vertexShader: L.vertexShader, fragmentShader: L.fragmentShader }; snowSheetShader(sh); return ['vSnow = (', 'snowEdge = smoothstep', 'snowDents, vSnow'].map(t => (sh.vertexShader + sh.fragmentShader).includes(t)); })()`), [true, true, true]);
 });

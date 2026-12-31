@@ -1011,7 +1011,7 @@ function mjfStationModel() {
       mmBox(g, 0.7, 0.45, 0.004, 'black', 0, 0.15, 0.376);
       mmHandle(g, 0.3, 0, 0.5, 0.375, { axis: 'x', mat: 'steel' });
       mmVents(g, 0.3, 0.2, 0.501, 0.4, 0, { ry: Math.PI / 2, n: 6 });
-      return mmFinish(g, 'mjfstation', { brush, gloves, w: 1.0, d: 0.75 });
+      return mmFinish(g, 'mjfstation', { brush, gloves, plate: { x: -0.12, y: 0.64, z: 0.2 }, w: 1.0, d: 0.75 });   // (plate: on the grate behind its window; without one the part went down inside the base, he after it, his head 26 cm in the station)
     }
 
 // Stratasys J850 PolyJet: a big white printer with a grey lid; the print block sweeps over the tray
@@ -1025,7 +1025,7 @@ function polyjetPrinterModel() {
       const lid = mmRBox(leaf, 1.2, 0.28, 0.8, 'smoked', 0, 0, 0.4, { r: 0.04 });
       mmRBox(leaf, 1.22, 0.04, 0.82, 'lightGrey', 0, 0.27, 0.4, { r: 0.015 });
       mmHandle(leaf, 0.4, 0, 0.15, 0.8, { axis: 'x', mat: 'plasticDark' });
-      door.doorGrip = { x: 0, y: 0.15, z: 0.835, up: true, open: -0.31 };   // (as far as his hand stays on it)
+      door.doorGrip = { x: 0, y: 0.15, z: 0.835, up: true, open: -0.9 };   // (his hand lets go of it on the way, then it goes up by itself: at -0.31 it stood in his face)
       const tray = mmGroup(g, 0, 1.06, 0);
       mmBox(tray, 0.8, 0.012, 0.5, 'dark', 0, 0, 0);
       const block = mmGroup(g, -0.35, 1.18, 0);
@@ -1184,7 +1184,7 @@ function lomPrinterModel() {
       // (the lid on hinges along its back edge, js/additive.js amDoor)
       const door = mmDoor(g, 0, 0.555, -0.262);
       mmRBox(door.doorLeaf, 0.72, 0.03, 0.52, 'lightGrey', 0, 0.005, 0.262, { r: 0.01 });
-      door.doorGrip = { x: 0, y: -0.216, z: 0.537, up: true, open: -0.6 };   // (lid and front pane in one, the handle at its foot)
+      door.doorGrip = { x: 0, y: -0.216, z: 0.537, up: true, open: -1.05 };   // (lid and front pane in one, the handle at its foot)
       const roll = mmCyl(g, 0.07, 0.5, 'paper', -0.42, 0.42, 0, { axis: 'z' });
       [-1, 1].forEach(s => mmBox(g, 0.04, 0.14, 0.02, 'dark', -0.42, 0.33, s * 0.26));
       const sheet = mmBox(g, 0.5, 0.004, 0.36, 'paper', 0, 0.33, 0);

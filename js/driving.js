@@ -54,7 +54,7 @@ function drvSize(v, m) {
       if (!d) {
         const r = m.rotation.y; m.rotation.y = 0; m.updateMatrixWorld(true);
         const box = new THREE.Box3();
-        m.traverse(o => { if (o.isMesh && o.visible && o.name !== 'cab' && !(o.parent && o.parent.name === 'cab')) box.expandByObject(o); });
+        m.traverse(o => { if (o.isMesh && o.visible && o.name !== 'cab' && !(o.parent && (o.parent.name === 'cab' || /ctl_link_/.test(o.parent.name)))) box.expandByObject(o); });
         m.rotation.y = r; m.updateMatrixWorld(true);
         const s = box.getSize(new THREE.Vector3());
         // (the body's own width: the bounding box also holds mirrors, a blade's ends and the like)

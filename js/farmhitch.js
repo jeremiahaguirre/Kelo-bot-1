@@ -3,11 +3,11 @@
 // (tools/blender/vehicles/farmkit.py linkage) reach for the pins of the tool's (tools/blender/farm/farmtoolkit.py headstock, the same places on every tool), the
 // tool goes up and down on them, and the hoses hang from its holder to the couplers. Metres on the ground under the hitch, +x to the tractor.
 const FARM_PINS = { y: 0.62, z: 0.4825, mast: 0.685, holder: [-0.19, 1.02, -0.3], hoses: [-0.28, 0.84, -0.2] };
-// long: the lower links; top: the top link as drawn; rod: the rods; rest: how the top link hangs on its spring (its end just over the mast's pin); side: the outside of a lower link a hand before its ball, from the middle; hose: where the two plugs' grips are once they are in, from the hitch (farmkit.py coupling: its mouth 58 mm out, the plug's shoulder 50 mm before the grip)
+// long: the lower links; top: the top link as drawn; rod: the rods; rest: how the top link hangs on its spring (its end just over the mast's pin); idle, tuck: how far up the lower ones, and the top one, are folded with nothing on them, no further back than the drawbar (parked he would have needed that much more room everywhere); side: the middle of a lower link a hand before its ball, from the tool's middle: he steadies it there with his fingers over it; hose: where the two plugs' grips are once they are in, from the hitch (farmkit.py coupling: its mouth 58 mm out, the plug's shoulder 50 mm before the grip)
 const FARM_LINKS = {
-  farmbigtractor: { long: 0.93, top: Math.hypot(0.48, 0.15), rod: 0.72, rest: 0.1, side: 0.505, hose: [0.37, 1.14, -0.15] },
-  farmtractor: { long: 1.17, top: Math.hypot(0.74, 0.15), rod: 0.72, rest: 0, side: 0.475, hose: [0.342, 1.02, -0.08] },
-  farmcompact: { long: 0.62, top: Math.hypot(0.42, 0.15), rod: 0.52, rest: -0.05, hose: null }
+  farmbigtractor: { long: 0.93, top: Math.hypot(0.48, 0.15), rod: 0.72, rest: 0.1, idle: 0.2, side: 0.486, hose: [0.37, 1.14, -0.15] },
+  farmtractor: { long: 1.17, top: Math.hypot(0.74, 0.15), rod: 0.72, rest: 0, idle: 0.92, tuck: -1.25, side: 0.468, hose: [0.342, 1.02, -0.08] },
+  farmcompact: { long: 0.62, top: Math.hypot(0.42, 0.15), rod: 0.52, rest: -0.05, idle: 0.2, hose: null }
 };
 const FARM_LINK_GRIP = [-0.05, -0.19];   // (the end of the turnbuckle's handle, y and z from the middle of the top link: tools/blender/vehicles/farmkit.py linkage)
 // How high each tool with a frame of its own hangs over its place on the ground (m): at work, and carried; its land wheel's arm and that one's cylinder
@@ -88,16 +88,16 @@ function farmLinkTo(o, p, long, stretch = 0.12) {
       o.parent.worldToLocal(_fkQ.copy(p)); const k = o.userData.linkK || (o.userData.linkK = o.scale.x), dx = o.position.x - _fkQ.x, dy = o.position.y - _fkQ.y, d = Math.hypot(dx, dy) / (k * long);
       o.rotation.set(0, 0, Math.atan2(dy, dx)); o.scale.x = k * Math.max(1 - stretch, Math.min(1 + stretch, d));
     }
-function farmLinksAt(C, L, low, top) {
+function farmLinksAt(C, L, low, top, idle = 0) {
       const O = C.link_low, k = O.userData.linkK || (O.userData.linkK = O.scale.x);
-      if (low) farmLinkTo(O, low, L.long); else { O.rotation.set(0, 0, -0.2); O.scale.x = k; }
+      if (low) farmLinkTo(O, low, L.long); else { O.rotation.set(0, 0, -L.idle); O.scale.x = k; }
       const a = O.rotation.z, mx = O.position.x - Math.cos(a) * L.long * k / 2, my = O.position.y - Math.sin(a) * L.long * k / 2;
       if (C.link_lift && C.link_rod) {
         const F = C.link_lift, Q = C.link_rod, b = Math.asin(Math.max(-0.95, Math.min(0.95, Math.sin(a) * 1.316))); F.rotation.set(0, 0, b);
         const tx = F.position.x - Math.cos(b) * L.long * 0.38 * k, ty = F.position.y - Math.sin(b) * L.long * 0.38 * k; Q.position.set(mx, my, Q.position.z);
         const q = Q.userData.linkK || (Q.userData.linkK = Q.scale.y); Q.rotation.set(0, 0, -Math.atan2(tx - mx, ty - my)); Q.scale.y = q * Math.hypot(tx - mx, ty - my) / (k * L.rod);
       }
-      if (C.link_top) { if (top) farmLinkTo(C.link_top, top, L.top, 0.3); else { C.link_top.rotation.set(0, 0, L.rest); if (C.link_top.userData.linkK) C.link_top.scale.x = C.link_top.userData.linkK; } }
+      if (C.link_top) { if (top) farmLinkTo(C.link_top, top, L.top, 0.3); else { C.link_top.rotation.set(0, 0, L.rest + ((L.tuck || L.rest) - L.rest) * idle); if (C.link_top.userData.linkK) C.link_top.scale.x = C.link_top.userData.linkK; } }
     }
 // The hose pair from the tool's frame to `ends` (two world points, where a hand takes the plugs, nodes plug_0 and plug_1): one still list of points, moved when an end moved
 function farmHoses(g, ends) {
@@ -140,14 +140,14 @@ function farmHitchFrame(key, vid, m, vm, p, work) {
       if (R) { const U = m.userData, over = farmRollOn(m, key, farmImplState.side, dt), want = farmImplState.down ? 0 : over ? R.over : work && farmToolIn(key, p, vm.rotation.y + Math.PI / 2) ? R.work : R.up, d = want - (U.rise || 0), up = (U.rise || 0) + Math.sign(d) * Math.min(Math.abs(d), R.mms * dt); farmToolRise(m, key, up, 1); farmToolNose(m, R, up, dt); m.position.y += up * FARM_U; }
       const C = farmLinkParts(vm); if (!C) return;
       m.updateMatrixWorld(true); const at = (x, y, z) => m.localToWorld(new THREE.Vector3(x * FARM_U, y * FARM_U, z * FARM_U)), framed = R && m.userData.nodes;
-      farmLinksAt(C, L, framed ? at(0, FARM_PINS.y, 0) : null, framed ? at(0, FARM_PINS.y + FARM_PINS.mast, 0) : null);
+      farmLinksAt(C, L, framed ? at(0, FARM_PINS.y, 0) : null, framed ? at(0, FARM_PINS.y + FARM_PINS.mast, 0) : null, 1);
       if (framed && L.hose) { const hook = vm.userData.hitch, q = o => hook.parent.localToWorld(hook.position.clone().add(new THREE.Vector3(L.hose[0], L.hose[1] - 0.6, L.hose[2] + o).multiplyScalar(hook.parent === vm ? FARM_U : FARM_U / (hook.parent.getWorldScale(_fkQ).x || 1)))); farmHoses(m, [q(-0.05), q(0.05)]); }
       farmLinked[vid] = key;
     }
 const farmLinked = {};
 // The tractors with nothing on: their links up out of the way (once)
 function farmLinksRest(on) {
-      for (const v of state.vehicles) { const L = FARM_LINKS[v.kind], vm = L && v.id !== on && vehicleMeshes[v.id], C = vm && farmLinkParts(vm); if (!C || farmLinked[v.id] === C.link_low) continue; farmLinked[v.id] = C.link_low; farmLinksAt(C, L, null, null); }
+      for (const v of state.vehicles) { const L = FARM_LINKS[v.kind], vm = L && v.id !== on && vehicleMeshes[v.id], C = vm && farmLinkParts(vm); if (!C || farmLinked[v.id] === C.link_low) continue; farmLinked[v.id] = C.link_low; farmLinksAt(C, L, null, null, 1); }
     }
 // The tool as it stands parked: down, its pins half out, its hoses on their holder
 function farmToolStands(m, key) {
@@ -157,8 +157,8 @@ function farmToolStands(m, key) {
 // --- He hitches it with his own hands -----------------------------------------------------------------------------------------------------------------
 // While he is at it: the tractor, the tool, the arms' way down (0 up, 1 at the pins), each pin and the stand, where the top link's end and the hoses' ends are
 let farmHand = null;
-const FARM_HAND = { right: [0.05, 1.12], left: [0.05, -1.12], in: [0.2, -0.69, 1.3], off: -1.55, arm: [0.22, 0.65], tube: [-0.2, 0.7, 0.64], stand: [-0.12, -1.28], reach: null, other: null, grip: null, axis: null, down: 0, lean: 0, turn: 0, k: 0, l: 0, t: 0 };
-const farmHandReach = () => (FARM_HAND.reach ? { l: FARM_HAND.reach(), r: FARM_HAND.other ? FARM_HAND.other() : null, gl: FARM_HAND.grip, al: FARM_HAND.axis, gr: 0.45, own: true } : null);
+const FARM_HAND = { right: [0.05, 1.12], left: [0.05, -1.12], in: [0.2, -0.69, 1.3], off: -1.55, arm: [0.2, 0.664], tube: [-0.2, 0.7, 0.64], stand: [-0.12, -1.28], reach: null, other: null, grip: null, axis: null, down: 0, lean: 0, turn: 0, k: 0, l: 0, t: 0 };
+const farmHandReach = () => (FARM_HAND.reach ? { l: FARM_HAND.reach(), r: FARM_HAND.other ? FARM_HAND.other() : null, gl: FARM_HAND.grip, al: FARM_HAND.axis, gr: FARM_HAND.other && FARM_HAND.other.grip || 0.45, ar: FARM_HAND.other && FARM_HAND.other.axis && FARM_HAND.other.axis(), own: true } : null);
 if (typeof keloApplyIK === 'function') {   // (the pins are at his knees: he bends down to them, his soles flat; turn: round at the waist, his shoulder nearer)
   const keloApplyIKBeforeHitch = keloApplyIK;
   keloApplyIK = function (...args) {
@@ -173,7 +173,7 @@ if (typeof keloApplyIK === 'function') {   // (the pins are at his knees: he ben
 function farmHandFrame() {
       const H = farmHand; if (!H) return false; const m = farmImplMeshes[H.key], vm = vehicleMeshes[H.vid], C = vm && farmLinkParts(vm), L = FARM_LINKS[H.kind]; if (!m || !C) return true;
       m.userData.set = null; farmToolRise(m, H.key, 0, H.J); vm.updateMatrixWorld(true); m.updateMatrixWorld(true);
-      farmLinksAt(C, L, farmToolAt(m, 0, FARM_PINS.y + 0.24 * (1 - H.low), 0), H.top && H.top()); farmLinked[H.vid] = C.link_low;
+      farmLinksAt(C, L, farmToolAt(m, 0, FARM_PINS.y + (L.tuck ? 1.25 : 0.24) * (1 - H.low), 0), H.top && H.top(), 1 - H.low); farmLinked[H.vid] = C.link_low;
       farmHoses(m, H.ends.map(e => e())); return true;
     }
 const farmToolAt = (m, x, y, z) => m.localToWorld(new THREE.Vector3(x * FARM_U, y * FARM_U, z * FARM_U));
@@ -186,7 +186,7 @@ function farmHandBoxes(q) {
 async function farmHandOn(get, axis, down, lean, turn = 0, other = null) {
       Object.assign(FARM_HAND, { reach: get, other, grip: 0.35, axis, down, lean, turn }); setKeloReach(farmHandReach, 60000, { held: true });   /* (climbing out set another one; held: his hand on it as it moves, not after it) */ await fuelHandThere(keloLeftHand, get, 2600); FARM_HAND.grip = 1; await keloTween(250, () => {});
     }
-async function farmHandMoves(ms, fn) { let far = 0, when = 0; await keloTween(ms, k => { fn(farmEase(k)); const d = keloPalmOff(keloLeftHand, FARM_HAND.reach()); if (d > far) { far = d; when = k; } }); if (farmHand) farmHand.far.push([farmHand.step, Math.round(far / 0.016), +when.toFixed(2)]); }
+async function farmHandMoves(ms, fn) { let far = 0, when = 0, left = 0; await keloTween(ms, k => { fn(farmEase(k)); const d = keloPalmOff(keloLeftHand, FARM_HAND.reach()); if (d > far) { far = d; when = k; } if (FARM_HAND.other) left = Math.max(left, keloPalmOff(keloRightHand, FARM_HAND.other())); }); if (farmHand) farmHand.far.push([farmHand.step, Math.round(far / 0.016), +when.toFixed(2), Math.round(left / 0.016)]); }
 async function farmHandOff() { FARM_HAND.grip = 0; await keloTween(180, () => {}); FARM_HAND.reach = FARM_HAND.other = null; FARM_HAND.down = FARM_HAND.lean = FARM_HAND.turn = 0; await keloTween(350, () => {}); }
 // The places of the couplers and of the holder's sockets, k: which hose; the top link's end as it hangs
 function farmHosePlug(H, k) { const hook = vehicleMeshes[H.vid].userData.hitch, L = FARM_LINKS[H.kind]; return hook.parent.localToWorld(hook.position.clone().add(new THREE.Vector3(L.hose[0], L.hose[1] - 0.6, L.hose[2] - 0.05 + 0.1 * k).multiplyScalar(hook.parent === vehicleMeshes[H.vid] ? FARM_U : FARM_U / (hook.parent.getWorldScale(new THREE.Vector3()).x || 1)))); }
@@ -228,7 +228,7 @@ async function farmByHand(v, key, on) {
       // (his other hand: on the link beside the left pin, to steady it; on the cross tube beside the right one; on his knee at the stand)
       const lower = async s => {
         say(on ? `Pinning the ${s === 'R' ? 'right' : 'left'} arm` : `Pulling the ${s === 'R' ? 'right' : 'left'} pin`, on ? 'The ball sits between the plates. Pin through, handle down.' : 'Handle up, and it comes.'); if (!(await at(s === 'R' ? FARM_HAND.right : FARM_HAND.left, 0, s === 'R' ? 0.6 : -0.6))) return false;
-        await move(pin(s), up, 0.6, 0.6, 900, k => { H.J[s] = to(k); }, 0, 0, () => farmToolAt(m, ...(s === 'R' ? FARM_HAND.tube : [...FARM_HAND.arm, -L.side]))); return true;
+        await move(pin(s), up, 0.6, 0.6, 900, k => { H.J[s] = to(k); }, 0, 0, s === 'R' ? () => farmToolAt(m, ...FARM_HAND.tube) : Object.assign(() => farmToolAt(m, ...FARM_HAND.arm, -L.side), { grip: 1, axis: xAxis })); return true;
       };
       const link = async () => {
         say(on ? 'Setting the top link' : 'Taking the top link off', on ? 'Up onto the mast, and its own pin through.' : 'Its pin out, and the link hangs on the tractor again.'); if (!(await inside())) return false; const p = new THREE.Vector3(), swing = async (a, b, last) => { p.copy(a); H.top = () => p; await move(() => farmLinkGrip(H), xAxis(), 0, 0.05, 1300, k => { p.copy(a).lerp(b, k); p.y += Math.sin(Math.PI * k) * 0.06; }); H.top = last; };

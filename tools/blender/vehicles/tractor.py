@@ -9,7 +9,7 @@
 # (2026-12-24, BUG-541: the cab 0.50 m further forward, its driver ahead of the rear axle as in the 6R, the hood that much shorter: the doorway beside
 # the mudguard was 15 cm wide at the floor, now 0.50 m, its door on a hinge at the back that swings clear of the mudguard)
 # weights to the PTO stub (it was 5.81 m: the hood, weights and 3-point hitch were 0.9 m too long); the hitch
-# (drawbar pin) at x -2.72, 1.42 m behind the rear axle (est.: 0.42 m clear of the tyres for the tool and whoever hitches it, BUG-770). Cab floor 1.50 m (est.).
+# of the three-point links at x -2.72, 1.42 m behind the rear axle (est.: 0.42 m clear of the tyres for whoever hitches a tool, BUG-770), the drawbar's end at -2.30. Cab floor 1.50 m (est.).
 import os, sys
 # What it is made of (looks: look.py, farmkit.py; shapes est. from pictures of the 6R): cast front frame and engine under a falling hood with its side
 # screens and lamps in the nose, suitcase weights, the steered axle with its rams, tank and tool box, curved mudguards with a lip, the glass cab with
@@ -22,7 +22,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from farmkit import *
 
 colour('paint_teal', 0x1d6a86, .15, .32); colour('paint_teal_dark', 0x154d62, .15, .4); colour('rim_cream', 0xe7dcc0, .2, .4); colour('chassis_dark', 0x262b30, 0, .65)
-HITCH = -2.72      # the pins of the tool behind it (js/farmhitch.js FARM_LINKS, js/farmmodels.js have it too)
+HITCH, BAR = -2.72, -2.30      # the pins of a tool on the three-point links, and the end of the drawbar for one that is towed (js/farmhitch.js FARM_LINKS, js/farmmodels.js have both too)
 body = begin(); glass(0x9fc4d8, .30)
 P, P2, C_, D, B, S, I = 'paint_teal', 'paint_teal_dark', 'rim_cream', 'chassis_dark', 'black', 'steel', 'console_grey'
 SAME['frame_dark'] = D
@@ -90,7 +90,7 @@ for i in range(4):
     for y in (1.02, 1.10): coupling(-2.27, y, -.12+i*.08, ('knob_red', 'knob_red', 'bit_green', 'lever_yellow')[i], shut=y > 1.05 or i > 1)
 pto(-1.97, -2.21, -2.20, .85)
 box(-2.27, -1.97, .985, 1.135, -.155, .155, D, .008)
-box(HITCH, -1.60, .565, .605, -.055, .055, D, 0); box(-1.80, -1.62, .55, .66, -.10, .10, D, 0); cyl((HITCH+.026, .53, 0), (HITCH+.026, .72, 0), .016, S); cyl((HITCH+.026, .715, 0), (HITCH+.026, .73, 0), .026, S)      # (the drawbar's pin half a metre behind the PTO stub, as ISO 500 has it)
+box(BAR, -1.60, .565, .605, -.055, .055, D, 0); box(-1.80, -1.62, .55, .66, -.10, .10, D, 0); cyl((BAR+.026, .53, 0), (BAR+.026, .72, 0), .016, S); cyl((BAR+.026, .715, 0), (BAR+.026, .73, 0), .026, S)
 
 # --- The cab: floor, housings over the axle, posts, glass, doors, back window, roof with its lamps, mirrors, wipers
 with at(K):

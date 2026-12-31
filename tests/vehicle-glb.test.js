@@ -140,7 +140,7 @@ const MODELS = {
     rotations: { steeringWheel: [-0.5 * Math.cos(0.3) * Math.SQRT2, -0.5 * Math.sin(0.3) * Math.SQRT2, 0.5 * Math.sin(0.3) * Math.SQRT2, 0.5 * Math.cos(0.3) * Math.SQRT2] },
     // 6R 155 MFWD (deere.com): 4946 mm long, wheelbase 2.765 m, 480/80R42 rear tyres (1.84 m), 3026 mm high (to the cab
     // roof here 3.08 m, the beacon 3.19 m); 2.54 m over the fender lamps (2.49 m listed for the 6155R)
-    // (links: the lower links and the drawbar reach that much further back since BUG-770, a tyre's clearance to the tool; what the listed 4946 mm ends at is not said: est.)
+    // (links: the lower links reach that much further back than the drawbar, room for whoever hitches a tool, BUG-770; what the listed 4946 mm ends at is not said: est.)
     size: { len: [4.85, 5.0], height: [3.0, 3.25], width: [2.4, 2.6] }, links: 0.42,
     wheelbase: 2.765
   },

@@ -8,7 +8,7 @@
 const VS_SLICE = 0.6, VS_LOW = 0.25, VS_BANDS = [1.5, 3, 8], VS_PAD = 0.05;
 // (parts that move against the body: each measured in its own frame)
 const VS_PARTS = ['bed', 'boom', 'stick', 'bucket', 'house', 'mast', 'carriage', 'lift', 'liftReach', 'trailer', 'deck_ext1', 'deck_ext2', 'ramps', 'ramp', 'header', 'hitch', 'blade', 'front', 'screed', 'chute', 'rotor', 'tailRotor', 'oarL', 'oarR'];
-const VS_NOT = new Set(['door', 'contactShadow', 'headBeam', 'cable']);
+const VS_NOT = new Set(['door', 'contactShadow', 'headBeam', 'cable', 'vglb:ctl_link_low', 'vglb:ctl_link_lift', 'vglb:ctl_link_rod', 'vglb:ctl_link_top']);   // (ctl_link_*: a tractor's bare three-point links, drawn up out of the way: the room to turn is the machine's own, js/farmhitch.js)
 const vsShapes = {};   // vehicle id -> { m, n, parts: [{ node, boxes }], key, out }
 const vsM = typeof THREE !== 'undefined' ? new THREE.Matrix4() : null, vsM2 = typeof THREE !== 'undefined' ? new THREE.Matrix4() : null;
 function vsMeshOf(id) { return id === 'bowser' ? (typeof fuelDepotBowser !== 'undefined' ? fuelDepotBowser : null) : vehicleMeshes[id] || null; }

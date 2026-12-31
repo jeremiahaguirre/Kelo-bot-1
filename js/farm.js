@@ -348,8 +348,11 @@ function farmImplParkSpot(key) {
       return farmWorld(...(spots[key] || spots.plough));
     }
 // (with the machine that fetches it: the very spot where its hitch, or the combine's front, is at the implement as it stands there)
+// Where on its machine a tool hangs: the header before the combine, a tool with a frame of its own (js/farmhitch.js) on the ends of the three-point links, any other at the
+// drawbar's pin, which is nearer the wheels on the row-crop tractor (with all of them 0.42 m further back the tedder and the baler took 30 to 100 s longer, turning out of their bays)
+function farmHook(vm, key) { const U = vm && vm.userData; return U ? (key === 'header' ? U.front : U.drawbar && !(typeof FARM_RAISE !== 'undefined' && FARM_RAISE[key]) ? U.drawbar : U.hitch) || null : null; }
 function farmCouplingPoint(key, v = null) {
-      const p = farmImplParkSpot(key), vm = v && typeof vehicleMeshes !== 'undefined' && vehicleMeshes[v.id], hook = vm && vm.userData && vm.userData[key === 'header' ? 'front' : 'hitch'], h = farmImplFacing(key);
+      const p = farmImplParkSpot(key), vm = v && typeof vehicleMeshes !== 'undefined' && vehicleMeshes[v.id], hook = farmHook(vm, key), h = farmImplFacing(key);
       const off = d => ({ x: p.x + Math.sin(h) * d, z: p.z + Math.cos(h) * d });
       if (hook && hook.getWorldPosition) { vm.updateMatrixWorld(true); const q = hook.getWorldPosition(new THREE.Vector3()), d = Math.hypot(q.x - vm.position.x, q.z - vm.position.z); return off(key === 'header' ? -d : d); }
       if (key === 'header') return off(-9);   // (the combine's own bay)
@@ -497,7 +500,7 @@ function farmImplFrame(now) {
       const place = (key, vid, anchorKey) => {
         const m = farmImplMeshes[key], vm = typeof vehicleMeshes !== 'undefined' ? vehicleMeshes[vid] : null;
         if (!m || !vm) return;
-        const anchor = vm.userData[anchorKey];
+        const anchor = farmHook(vm, key);
         if (!anchor) return;
         vm.updateMatrixWorld(true);
         const p = anchor.getWorldPosition(new THREE.Vector3());
@@ -1150,7 +1153,7 @@ function farmTurnTool(me) {
       const key = rear ? F.hitch.impl : F.headerOn && farmMachineOf('combine') === v ? 'header' : null;
       if (!key) return null;
       const vm = vehicleMeshes[v.id], tool = farmImplMeshes[key];
-      const anchor = vm?.userData[rear ? 'hitch' : 'front'];
+      const anchor = farmHook(vm, key);
       if (!tool || !anchor) return false;
       const offset = anchor.getWorldPosition(new THREE.Vector3()).sub(vm.position);
       const c = Math.cos(vm.rotation.y), s = Math.sin(vm.rotation.y);
@@ -1176,7 +1179,7 @@ const farmToolShapes = {};
 function farmToolOn(id) {
       const F = state.farm; if (!F || !farmGroup) return null;
       const rear = F.hitch && F.hitch.vid === id, key = rear ? F.hitch.impl : F.headerOn && (farmMachineOf('combine') || {}).id === id ? 'header' : null; if (!key || (rear && (farmImplState.trail || (typeof farmAmongTrees === 'function' && farmAmongTrees(id))))) return null;
-      const vm = vehicleMeshes[id], m = farmImplMeshes[key], hook = vm && vm.userData && vm.userData[rear ? 'hitch' : 'front']; if (!m || !hook || !m.isObject3D) return null;
+      const vm = vehicleMeshes[id], m = farmImplMeshes[key], hook = farmHook(vm, key); if (!m || !hook || !m.isObject3D) return null;
       let S = farmToolShapes[key];
       if (!S || (S.n !== m.children.length || S.m !== m) && farmImplState.working !== key) { if (farmImplState.working === key) return null; const back = typeof farmRollHeld === 'function' ? farmRollHeld(m) : () => {}; S = farmToolShapes[key] = { m, n: m.children.length, boxes: vsBoxes('tool:' + key, m).out }; back(); }
       if (!S.boxes.length) { delete farmToolShapes[key]; return null; }

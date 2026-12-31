@@ -1016,7 +1016,7 @@ async function maintTowIn(v, service) {
       if (typeof setCarriedObject === 'function') { setCarriedObject(null, 0, { real: true }); if (typeof keloHandoffSettled === 'function') await keloHandoffSettled(); }   // (the one hooked on is drawn from here: the one out of his hands lay on the ground for good)
       const chain = new THREE.Group(), bar = straight || new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.04, 1, 6), new THREE.MeshStandardMaterial({ color: 0x4b5563, roughness: 0.5, metalness: 0.8 }));
       if (straight) { bar.scale.set(1.6, 1 / 1.895, 1.6); bar.position.y = -0.5; }   // (one unit long about its middle, as the bar: maintChainDraw makes it as long as the way between the two)
-      chain.add(bar); chain.name = 'tow chain'; scene.add(chain);
+      chain.add(bar); chain.name = 'tow chain'; chain.userData.solidPass = true; scene.add(chain);   // (it hangs between the two: as a solid thing it shut the way they were to go themselves, and no curve was ever found with a load on the chain, BUG-745)
       maintTow = { tow, v, trail: [], chain, following: true, hitchOff };
       let there = false;
       maintNote('hooked', { id: v.id, tow: tow.id });

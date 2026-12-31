@@ -1,3 +1,18 @@
+# Camera #23 = Camera out #8 (2026-12-31), on fix/camera-out8 (from fix/camera-out7). READ FIRST. READY 1: TESTED SHA a35945f9b (after it only notes and tools)
+Trial it was made on: 39580f73 (50a6c5b7 merges without conflict, not merged in, not tested with it). Live = dd79b23dd. Gates: affected tests 98 of 98 files (base 39580f73), build:site, build:web, smoke 174 models 0 page errors 0 local 4xx, live's six saves nothing lost, 0 page errors, 11 machines clear. Checker still 917c48a7ba. Full npm test NOT run.
+| found | cause and cure | before -> now |
+|---|---|---|
+| LA: a lamp post black across him (corner of the penthouse's block, the walk of 11:33) | lamp posts and traffic lights are drawn many at a time; the fading did not know them. On KELO_ROWS now, one at a time, whole, with arm, head and lights: js/lacity.js | covers him -> see-through |
+| LA: the wall behind Pacific Motors' till was the whole picture as he left with the keys | indoors no look ahead round walls that never fade: fcamWallsStay (LA, farm's houses) | 1.4 s -> 0 |
+| Farmhouse: he went out and the lens stayed in the mudroom, 3.5 s of wall, then a cut (NOT on the old list) | fcamLeaveStep aimed at a step beyond the door frame: now the nearest step it can reach | 3.5 s -> 0 |
+| Farmhouse: mudroom wall at the hand wash and as he gets up | into the next room along his steps as soon as the wall hides him | whole meal: head 6.8 -> 0.8 s, wall-filled 7.4 -> 0.6 s |
+| Rowing (job boat), first time looked at | nothing to cure | head 0 s (live 0.2), jumps 0 (live 16) |
+- The day of seed 23, played on fix/camera-out7 + LA days part A: it took another course (16:35 was a Kuber ride), so the wall at (235,26) was NOT seen again. That corner walked by hand: head hidden 0 s (trial 0.5, live 0.2). The hour 17:24 was not seen to show a post either; the sight check never counted one that stands beside his head.
+- Camera's own ms a frame, trial / this, two or five rounds: LA walk High 0.64 / 0.68, Low 0.56 / 0.51 (rounds scatter by 0.13), farm yard Low 0.28 / 0.29. Live: 0.37, 0.29, 0.20.
+- Left: museum's head 1.0 s (live 0.6): marble front as he comes out. Oil change not touched. Casting office's door 0.7 s once, not in the next play.
+- In it too (part B begun): BUG-745, towing: wheels before tracks (MAINT_TOWERS), and with a load on the chain a tracked one never goes up on the low-loader. Still open there: a pickup facing a dead end can only be pulled from the front by a chain, "stopped short" (live fails too).
+Tools (camera-out8/, put your scratch folder in for SCRATCH; with camera-out7's): mkjob.py (makes the plays: fout = leaving the farmhouse in 20 s, rooms, net), laj.sh <build> <name> <suffix> <s> <from-to|-> <watch-at> "<js in LA>", q.cjs <play> <from s>: the spells, wc.sh: cost of a walk in LA, tow.xj.js.
+
 # Camera #22 = Camera out #7 (2026-12-30), on fix/camera-out7. READ FIRST. READY 1: TESTED SHA 8099b4950 (after it only notes and tools)
 In it: trial/update4c 39580f7. Live = dd79b23dd. On 8099b49: affected tests 53 of 53 files (base 39580f7), build:site, build:web, smoke 174 models 0 page errors 0 local 4xx, live's six saves nothing lost, 0 page errors, 11 of 11 clear. Checker still 917c48a7ba. Full npm test NOT run.
 

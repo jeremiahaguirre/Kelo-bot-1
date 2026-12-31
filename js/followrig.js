@@ -46,6 +46,7 @@ function fcamRigRoots(root, out) {
   out.length = 0; out.push(root);
   const M = typeof vehicleMeshes !== 'undefined' ? vehicleMeshes : {}, add = m => { if (m && m.isObject3D && m.visible !== false && m.parent && !out.includes(m)) out.push(m); };
   const h = state.tripState && state.tripState.hitch; if (h && h.tow === state.riding) add(M[h.trailer]);
+  if (typeof maintTow !== 'undefined' && maintTow && maintTow.tow && maintTow.tow.id === state.riding) add(M[maintTow.v.id]);   // (what he tows, on the chain or the wheel-lift: only its roof was in the picture, at the lower edge)
   if (typeof farmImplMeshes !== 'undefined') for (const k in farmImplMeshes) if (farmImplMeshes[k].userData.vsVehicle) add(farmImplMeshes[k]);
   if (typeof workshopTrip !== 'undefined' && workshopTrip.trailer) add(workshopTrip.trailer.mesh);
   if (typeof planeCrane !== 'undefined' && planeCrane.slings && planeCrane.rig && planeCrane.rig === root) add(planeCrane.slings);
@@ -170,6 +171,8 @@ function fcamRigSetOff(g, behind) {
 }
 function fcamRigGoing(g, behind, q, dt) {
   const R = fcamRig, G = R.go, c = exploreCam.cur; G.t += dt;
+  // (a long rig is seen from further off: the same second for twice the way, and with a pickup on the chain the lens shot off at 50 units a second)
+  if (!G.far) { G.far = Math.max(1, Math.min(2, 1 + (fcamRigPlace((R.hi[0] - R.lo[0]) / 2, (R.hi[1] - R.lo[1]) / 2, (R.hi[2] - R.lo[2]) / 2, FCAM_RIG.off, fcamView.fov || camera.fov, camera.aspect, fcamRigWant).dist - 19.5) / 7.5)); G.s *= G.far; }
   const u = fcamRigEase(G.t / G.s), o = fcamRigEase(G.t / (G.s * FCAM_RIG.goOut));
   // (the way round it began with is kept, also when it turns off meanwhile)
   let turn = fcamWrapAngle(behind - G.yaw); if (Math.abs(turn - G.turn) > Math.PI) turn += Math.sign(G.turn - turn) * Math.PI * 2; G.turn = turn;

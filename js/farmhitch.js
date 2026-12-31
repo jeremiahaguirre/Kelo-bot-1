@@ -11,9 +11,11 @@ const FARM_LINKS = {
 };
 // How high each tool with a frame of its own hangs over its place on the ground (m): at work, and carried; its land wheel's arm and that one's cylinder
 const FARM_RAISE = {
-  plough: { work: -0.22, up: 0.3, mms: 0.00022, front: -1.15, back: -4.45, half: 1.35,
-    wheel: { y: 0.8, r: 0.38, long: 0.85, lug: [-0.46, 0.1] } }
+  plough: { work: -0.22, up: 0.3, over: 0.42, mms: 0.00022, front: -1.15, back: -4.45, half: 1.35, wheel: { y: 0.85, r: 0.38, long: 0.85 } }
 };
+// How a reversible plough rolls over (the same places as in tools/blender/farm/plough.py, metres in the frame of its roll shaft): the arm and the beam on its end at work,
+// how far the beam is swung in behind the tractor for it, the guide rod, the swing cylinder's lug on the arm, the crank under the roll cylinder; ms: swinging in, rolling, out
+const FARM_ROLL = { plough: { arm: Math.hypot(1.24, 0.71818), at: Math.atan2(0.71818, 1.24), in: 0.0175, beam: 0.349, lug: [-0.36, -0.17], head: [-0.12, -0.21], ram: [-0.78, -0.085], crank: 0.17, high: 0.45, ms: [1100, 3200, 1100] } };
 const FARM_TOOL_GLB = { plough: '../farm/plough.glb' };
 const _fkP = new THREE.Vector3(), _fkQ = new THREE.Vector3(), _fkR = new THREE.Vector3();
 
@@ -30,9 +32,9 @@ function farmToolGlb(g, key) {
         });
         root.scale.multiplyScalar(FARM_U);
         while (g.children.length) g.remove(g.children[0]);
-        g.add(root); const U = g.userData; U.nodes = N; U.wheels = N.wheel_land ? [N.wheel_land] : []; U.parkBox = U.pitchBack = null; U.rise = U.rise || 0; U.set = null; U.shut = null;
+        g.add(root); const U = g.userData; U.nodes = N; U.wheels = N.wheel_land ? [N.wheel_land] : []; U.parkBox = U.pitchBack = null; U.rise = U.rise || 0; U.set = null; U.shut = null; U.guide = 0;
         if (N.wheel_land) N.wheel_land.userData.wheelRadius = 0.38 * FARM_U;
-        farmToolRise(g, key, U.rise);
+        farmToolRise(g, key, U.rise); farmRollAt(g, key, 0, U.roll || 0);
       });
     }
 // The tool `up` metres over its place on the ground: its land wheel stays on the ground, on its arm and its cylinder; on = false: as it stands parked,
@@ -40,16 +42,40 @@ function farmToolGlb(g, key) {
 function farmToolRise(g, key, up, on = null) {
       const U = g.userData, R = FARM_RAISE[key], N = U.nodes; U.rise = up; if (!R || !N) return;
       const joined = on === null ? U.joined || 0 : on; if (U.set === up && U.shut === joined) return; U.set = up; U.shut = U.joined = joined;
-      const W = R.wheel, a = Math.asin(Math.max(-0.95, Math.min(0.95, (W.y + up - W.r) / W.long)));
-      if (N.arm_wheel) {
-        N.arm_wheel.rotation.set(0, 0, a);
-        const c = Math.cos(a), s = Math.sin(a), x = N.arm_wheel.position.x + W.lug[0] * c - W.lug[1] * s, y = N.arm_wheel.position.y + W.lug[0] * s + W.lug[1] * c, B = N.cyl_barrel, Q = N.cyl_rod;
-        if (B && Q) { Q.position.x = x; Q.position.y = y; B.rotation.set(0, 0, Math.atan2(y - B.position.y, x - B.position.x)); Q.rotation.set(0, 0, B.rotation.z); }
-      }
+      const W = R.wheel, a = Math.asin(Math.max(-0.95, Math.min(0.95, (W.y + up - W.r) / W.long))); U.wheelAt = a;
+      if (N.arm_wheel) N.arm_wheel.rotation.z = a * Math.cos(farmEase(U.roll || 0) * Math.PI);
       const J = typeof joined === 'object' ? joined : { L: joined, R: joined, top: joined, stand: joined };
       if (N.pin_L) N.pin_L.position.z = -FARM_PINS.z - 0.11 * (1 - J.L); if (N.pin_R) N.pin_R.position.z = FARM_PINS.z + 0.11 * (1 - J.R); if (N.pin_top) N.pin_top.position.z = -0.11 * (1 - J.top);
       if (N.stand) N.stand.rotation.set(0, 0, 1.75 * J.stand);
     }
+// The plough swung in by e (0 at work, 1 in line behind the tractor) and rolled over by r (0: the set that throws to the right is down, 1: the other one). The arm, the
+// beam, the guide rod and both cylinders each at their place, the land wheel swings through to the side that is down
+const farmEase = k => k * k * (3 - 2 * k);
+function farmRollAt(g, key, e, r) {
+      const U = g.userData, N = U.nodes, K = FARM_ROLL[key]; if (!N || !K || !N.roll) return; U.swing = e; U.roll = r;
+      const E = farmEase(e), th = farmEase(r) * Math.PI, a = K.at + (K.in - K.at) * E, d = K.beam * E, ca = Math.cos(a), sa = Math.sin(a), cd = Math.cos(d), sd = Math.sin(d);
+      N.roll.rotation.x = th; N.arm_in.rotation.y = a - K.at; N.beam.rotation.y = d - a + K.at;
+      const aim = (o, x, z, X, Z) => { o.rotation.y = Math.atan2(Z - z, x - X); return Math.hypot(X - x, Z - z); }, [hx, hz] = K.head;
+      const l = aim(N.rod_in, hx, hz, -K.arm * ca + K.lug[0] * cd + K.lug[1] * sd, K.arm * sa - K.lug[0] * sd + K.lug[1] * cd); N.rod_in.scale.x = l / (U.guide || (U.guide = l));
+      const px = K.ram[0] * ca + K.ram[1] * sa, pz = -K.ram[0] * sa + K.ram[1] * ca; aim(N.cyl_in, hx, hz, px, pz); N.cyl_in_rod.position.x = px; N.cyl_in_rod.position.z = pz; N.cyl_in_rod.rotation.y = N.cyl_in.rotation.y;
+      const y = K.crank * Math.sin(th), z = -K.crank * Math.cos(th), o = Math.atan2(-z, K.high - y); N.cyl_barrel.rotation.x = N.cyl_rod.rotation.x = o; N.cyl_rod.position.y = N.cyl_barrel.position.y - K.high + y; N.cyl_rod.position.z = z;
+      if (N.arm_wheel) N.arm_wheel.rotation.z = (U.wheelAt || 0) * Math.cos(th);
+    }
+// One frame of it: on towards `side` (1: throws to the right). True while it is at it; it begins once the plough is up
+function farmRollOn(g, key, side, dt) {
+      const U = g.userData, K = FARM_ROLL[key], N = U.nodes; if (!K || !N || !N.roll) return false;
+      const to = side < 0 ? 1 : 0, e = U.swing || 0, r = U.roll === undefined ? 0 : U.roll; if (r === to && !e) return false;
+      if ((U.rise || 0) < FARM_RAISE[key].over - 0.02) return true;
+      if (r !== to && e < 1) farmRollAt(g, key, Math.min(1, e + dt / K.ms[0]), r); else if (r !== to) farmRollAt(g, key, 1, to ? Math.min(1, r + dt / K.ms[1]) : Math.max(0, r - dt / K.ms[1])); else farmRollAt(g, key, Math.max(0, e - dt / K.ms[2]), r);
+      return true;
+    }
+// Measured as it stands at work, not half rolled over: returns what puts it back
+function farmRollHeld(g) {
+      const U = g.userData || {}, e = U.swing, r = U.roll, key = U.nodes && U.nodes.roll && 'plough'; if (!key || (!e && (!r || r === 1))) return () => {};
+      farmRollAt(g, key, 0, Math.round(r || 0)); return () => farmRollAt(g, key, e, r || 0);
+    }
+// Its disc coulters: the one that is down runs in the ground and turns with the way driven
+function farmCoulters(U, d) { const N = U.nodes; if (!N || !N.coulter_R || (U.rise || 0) > -0.03 || !d) return; if (U.roll === 1) N.coulter_L.rotation.z += d / (0.25 * FARM_U); else N.coulter_R.rotation.z -= d / (0.25 * FARM_U); }
 // The links on the tractor's mesh, or null while its model is not in (they hang on the model inside it)
 function farmLinkParts(vm) {
       const K = vm.userData.linkParts; if (K && K.n === vm.children.length && K.C) return K.C;
@@ -100,7 +126,7 @@ function farmToolIn(key, p, h) {
 let farmHitchAt = 0;
 function farmHitchFrame(key, vid, m, vm, p, work) {
       const v = state.vehicles.find(o => o.id === vid), L = v && FARM_LINKS[v.kind], R = FARM_RAISE[key], t = Date.now(), dt = Math.min(200, Math.max(0, t - farmHitchAt)); farmHitchAt = t; if (!L) return;
-      if (R) { const U = m.userData, want = work && farmToolIn(key, p, vm.rotation.y + Math.PI / 2) ? R.work : R.up, d = want - (U.rise || 0), up = (U.rise || 0) + Math.sign(d) * Math.min(Math.abs(d), R.mms * dt); farmToolRise(m, key, up, 1); m.position.y += up * FARM_U; }
+      if (R) { const U = m.userData, over = farmRollOn(m, key, farmImplState.side, dt), want = over ? R.over : work && farmToolIn(key, p, vm.rotation.y + Math.PI / 2) ? R.work : R.up, d = want - (U.rise || 0), up = (U.rise || 0) + Math.sign(d) * Math.min(Math.abs(d), R.mms * dt); farmToolRise(m, key, up, 1); m.position.y += up * FARM_U; }
       const C = farmLinkParts(vm); if (!C) return;
       m.updateMatrixWorld(true); const at = (x, y, z) => m.localToWorld(new THREE.Vector3(x * FARM_U, y * FARM_U, z * FARM_U)), framed = R && m.userData.nodes;
       farmLinksAt(C, L, framed ? at(0, FARM_PINS.y, 0) : null, framed ? at(0, FARM_PINS.y + FARM_PINS.mast, 0) : null);
@@ -114,6 +140,6 @@ function farmLinksRest(on) {
     }
 // The tool as it stands parked: down, its pins half out, its hoses on their holder
 function farmToolStands(m, key) {
-      if (!FARM_RAISE[key] || !m.userData.nodes) return; farmToolRise(m, key, 0, 0); m.updateMatrixWorld(true);
+      if (!FARM_RAISE[key] || !m.userData.nodes) return; if (m.userData.roll || m.userData.swing) farmRollAt(m, key, 0, 0); farmToolRise(m, key, 0, 0); m.updateMatrixWorld(true);
       farmHoses(m, [-0.05, 0.05].map(o => m.localToWorld(new THREE.Vector3(FARM_PINS.holder[0], FARM_PINS.holder[1], FARM_PINS.holder[2] + o).multiplyScalar(FARM_U))), key);
     }

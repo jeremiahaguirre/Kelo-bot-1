@@ -431,7 +431,7 @@ function farmToolsStanding() {
     }
 // Each frame: the hitched implement follows the tractor (the header rides on the combine), and its
 // parts move while it works
-const farmImplState = { coupling: null, working: null, strip: null, lastPos: null, yaw: 0, rode: null, trail: false, spraying: false, round: false };
+const farmImplState = { coupling: null, working: null, strip: null, lastPos: null, yaw: 0, rode: null, trail: false, spraying: false, round: false, side: 1 };   // (side: which way the reversible plough's soil falls, 1 to the right)
 // The orchard sprayer runs behind the tractor on its drawbar while he sprays: its wheels follow its hitch (js/rigplan.js rigLoadTurn). As one rigid piece with
 // the tractor, 7 m from its middle to its tail, there was no turning in the 5 m before the trees and he never got into an alley. Away from there it comes back
 // into line as he drives, and he backs it into its place as before. Its heading, as the tractor's (state.botRotY)
@@ -512,6 +512,7 @@ function farmImplFrame(now) {
         const work = row ? row.xm > O.x0 && row.xm < O.x1 && row.dm > O.d0 && row.dm < O.d1 : farmImplState.working === key;
         const U = m.userData;
         (U.discs || []).forEach(g => { g.rotation.z -= d / (0.3 * FARM_U); });
+        farmCoulters(U, d);
         (U.wheels || []).forEach(w => { w.rotation.z -= d / 0.56; });
         m.traverse(o => { if (o.userData.wheelRadius) o.rotation.z -= d / o.userData.wheelRadius; });
         (U.spinners || []).forEach(s => { s.rotation.y += (work ? 0.6 : 0) * s.userData.spinY; });
@@ -1147,7 +1148,7 @@ function farmTurnTool(me) {
       if (!tool || !anchor) return false;
       const offset = anchor.getWorldPosition(new THREE.Vector3()).sub(vm.position);
       const c = Math.cos(vm.rotation.y), s = Math.sin(vm.rotation.y);
-      const yaw = tool.rotation.y, lean = tool.rotation.z;   // (measured level: the room he plans with is the same on a slope)
+      const yaw = tool.rotation.y, lean = tool.rotation.z, back = farmRollHeld(tool);   // (measured level: the room he plans with is the same on a slope)
       try {
         tool.rotation.y = 0; tool.rotation.z = 0;
         tool.updateMatrixWorld(true);
@@ -1159,7 +1160,7 @@ function farmTurnTool(me) {
           cx: c * offset.x - s * offset.z + (min.x + max.x) / 2 - tool.position.x,
           side: s * offset.x + c * offset.z + (min.z + max.z) / 2 - tool.position.z };
       } finally {
-        tool.rotation.y = yaw; tool.rotation.z = lean;
+        tool.rotation.y = yaw; tool.rotation.z = lean; back();
         tool.updateMatrixWorld(true);
       }
     }
@@ -1171,7 +1172,7 @@ function farmToolOn(id) {
       const rear = F.hitch && F.hitch.vid === id, key = rear ? F.hitch.impl : F.headerOn && (farmMachineOf('combine') || {}).id === id ? 'header' : null; if (!key || (rear && (farmImplState.trail || (typeof farmAmongTrees === 'function' && farmAmongTrees(id))))) return null;
       const vm = vehicleMeshes[id], m = farmImplMeshes[key], hook = vm && vm.userData && vm.userData[rear ? 'hitch' : 'front']; if (!m || !hook || !m.isObject3D) return null;
       let S = farmToolShapes[key];
-      if (!S || (S.n !== m.children.length || S.m !== m) && farmImplState.working !== key) { if (farmImplState.working === key) return null; S = farmToolShapes[key] = { m, n: m.children.length, boxes: vsBoxes('tool:' + key, m).out }; }
+      if (!S || (S.n !== m.children.length || S.m !== m) && farmImplState.working !== key) { if (farmImplState.working === key) return null; const back = farmRollHeld(m); S = farmToolShapes[key] = { m, n: m.children.length, boxes: vsBoxes('tool:' + key, m).out }; back(); }
       if (!S.boxes.length) { delete farmToolShapes[key]; return null; }
       let x = 0, z = 0; for (let o = hook; o && o !== vm; o = o.parent) { const c = Math.cos(o.rotation.y), s = Math.sin(o.rotation.y), X = x, k = o.scale.x || 1; x = o.position.x + (X * c + z * s) * k; z = o.position.z + (-X * s + z * c) * k; }
       const k = vm.scale.x || 1; return { boxes: S.boxes, x: x * k, z: z * k };
@@ -1559,6 +1560,7 @@ async function farmWorkField(f, opKey) {
           const z = Math.max(f.z0 + 2, Math.min(f.z1 - 2, farmStripZ(f, n, i)));
           const east = (order.indexOf(i) % 2 === 0) !== west;
           const a = { x: east ? x0 : x1, z }, b = { x: east ? x1 : x0, z };
+          farmImplState.side = east ? 1 : -1;   // (the soil always into the last furrow, to +z: the plough rolls over as he turns)
           if (!orchard) farmStripRoom(v, a, east ? 1 : -1);
           // fast mode: drive every k-th strip and the last; the ones between are done as he goes
           const drive = k <= 1 || i % k === 0 || i === n - 1;
@@ -1568,7 +1570,7 @@ async function farmWorkField(f, opKey) {
             if (typeof segmentClear === 'function' && !segmentClear(a.x, a.z, b.x, b.z, b)) return farmRouteWait('clearing the strip');
             const afterTurn = farmWeatherWait(opKey);
             if (afterTurn) return afterTurn;
-            farmImplState.strip = { end: b, vehicle: v.id, x0: f.x0, x1: f.x1 };
+            farmImplState.strip = { end: b, dir: east ? 1 : -1, vehicle: v.id, x0: f.x0, x1: f.x1 };
             farmImplState.working = O.impl;
             const watch = setInterval(() => farmStripWatch(f, opKey, i, a, b), 600);
             try {
@@ -1589,7 +1591,7 @@ async function farmWorkField(f, opKey) {
           if (opKey === 'harvest' && (F.combineT || 0) >= 7.5 && (await farmUnloadCombine(v, f)) === false) return farmRouteWait('unloading the combine');
           card();
         }
-      } finally { farmJobActive = false; farmImplState.working = null; farmImplState.trail = farmImplState.spraying = false; }
+      } finally { farmJobActive = false; farmImplState.side = 1; farmImplState.working = null; farmImplState.trail = farmImplState.spraying = false; }
       if (opKey === 'harvest' && (await farmUnloadCombine(v, f, true)) === false) return farmRouteWait('delivering the last grain');
       if (farmImplState.goOn && farmNextSame(opKey, f, uses)) f.op.parked = true;   // (straight on to the next field, the tool stays on)
       else if (O.machine === 'combine') {

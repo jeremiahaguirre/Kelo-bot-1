@@ -1,4 +1,34 @@
-# fix/watch (Watch #1, 2026-12-31), from trial/update4c 2999f5e70. No pull request, no AI lines
+# fix/watch2 (Watch #2, 2026-12-31), fix/watch + trial/update4c c9f8b82 (round 17). READ THIS PART FIRST
+TESTED SHA 6fbb17ba3a2b9ea406bf9effa205212df9e38cc2, READY for BUG-787 and BUG-788 (after it only notes). Affected 537 of 537 files (base c9f8b82), build:site, build:web, smoke 176 models 0 page errors 0 local 4xx, live's six saves (live = 65f56b6) nothing lost, 0 page errors.
+- The save with the whole farm may say "differs: stock" (hay_bought 5000 -> 0, 3 of 7 loads on ours, 0 of 6 on round 17): NOT lost, seen: he had begun "Getting feed for the cows", and farm2StackBought puts the bought bales on his stack (hay.round 12 -> 5012). Same code on round 17.
+- BUG-787: js/followcam.js and tests/follow-cab.test.js. One play each, seed 7, Medium: both landings 83 u to 7.5 u in 1 s, at most 35 degrees up (13 s and 73 before); crash 1 s (8 before), numbers only. Cause: the lens's place was looked for while he still hovered (C.low). Left: in the crash he falls 14 u in 1.4 s and the picture looks down on the envelope; "Waiting: the way to NetNode is shut" for 4 s after it.
+- BUG-788, closed for update 4 by the coordinator: js/readydeeds.js (EASY_*, READY_OUTING_*). New games, letters not answered, 6:00 to 9:55, one play each, min of his day, final / round 17: rest seed 42 41 / 104, seed 23 52 / 87; rest and standing 52 / 111, 65 / 93; outings 10 / 4, 9 / 5; NetNode 37 / 59, 32 / 71. Seed 7 not played on the final version. Grown game: the same 104 cards at the same minutes. What a new game gives him to do is a question for Jeremiah, later.
+- In a new game there is no house or yard work that is only not offered: bed and scooter washing are not in the game, dishes and sweeping only in cooking, on the farm and in LA, mower and solar kit come by letter.
+- Commit 893541a holds both cures, in separate files. Tools: rows.py (rests and what lay between), cards.py (minutes by card), balloon-calm.x.js. Copy ALL of scripts/ for a play, not only *.cjs. Levels are fast, balanced, high.
+NEXT: 3 to 6 of the order: whole home days, LA day, his old complaint scenes, BUG-785. Watch #1's notes below hold for these.
+
+# fix/watch (Watch #1, 2026-12-31), from trial/update4c 2999f5e70. READ FIRST. No pull request, no AI lines
+Tested for round 16: 94cb86773c1c93818adc94aa485fda9187eb9ca5. For round 17 (BUG-788): TESTED SHA c50f5c3f46874d89c089038496c2b1ab86228179 (after it only notes). Watch #1 STOPPED here, context full, nothing of it is running.
+Gates on it: affected 531 of 783 files picked (base 2999f5e70): two red at first; tests/rest-rule.test.js, its scene lacked the places, mended and run alone 9 of 9; tests/hands-cards.test.js red on the base too (the trial's newer scripts/hands-cards.json has the line). build:site and build:web ok, smoke 176 models 0 page errors 0 local 4xx, live's six saves nothing lost, 0 page errors, 11 of 11 clear (the save made in LA broke off once under a two minute limit, alone it passed). Full npm test NOT run. No picture of any cure looked at.
+## NEXT, in this order
+1. BUG-787, the balloon (mine): SCRATCH/x: `node scn.cjs balloon > balloon.x.js`, play it with --do on fix/camera-inside4's code, round 14 and live; it notes lens distance, angle and faded parts each half second. Seen once each (finds-balloon.jpg, 2nd row): 8:05 landed at (-24,-33), the lens straight above, looking down through the half-faded envelope in shards; 8:07 out at (-98,-62), 3 to 4 s later the lens still far above. Rule: the whole balloon from behind, never from above, the envelope whole; out of it the lens is over his shoulder within 1.5 s.
+2. BUG-785: 2.16 u in height in one frame, NOT traced (w4w5.sh jump, --watch of the rig's height; way to play it below). BUG-786 is with Join #23.
+3. The whole home days with pictures: h1 Low seed 23 from grown-at-home.json --day 250, h2 Medium seed 7 from farm-year.json --day 110 with LA LOCKED (delete unlockedFeatures.laExpansion). home.sh plays half a day (2 h limit), 15:00 on goes with --later. In farm-year.json he stands at (371,-137) in the farmyard: live cannot leave there, ours can; for live make it anew with mk.cjs, which puts him at home.
+4. The LA day FROM THE FAR-ON GAME (coordinator): grown-at-home.json, la.x.js (train there and back, views and menu changed on the way: views.js), never played yet. It sets money and penthouse as for a rich new game: take that part out for the save.
+5. His old complaint scenes: scn.cjs weldstar, weldstool, roof, likes, explore, sleep: written, NOT played. To make: Workshop floors and stairs (play-check --part shop1mix, shop23, north12, north34, stairs), vehicles passing, signs (scripts/sign-census.cjs), arcade (lado-coast-arcade).
+## BUG-788, what was counted (6:00 to 10:00, one play each, --day 200 new games, no pictures)
+| new game, letters not answered | outings only to look live / before / cure | rest he chose, min of his day live / before / cure |
+|---|---|---|
+| seed 7 | 18 / 22 / 5 (to 9:47) | 0 / 62 / 69 |
+| seed 23 | 15 / 20 / 5 (to 9:48) | 0 / 85 / 87 |
+| seed 42 | 24 / 20 / 4 | - / 44 / 104 |
+Seed 42 is the weak one: an unanswered player's Kelo rests 104 min of a morning there. Letters answered after an hour, seed 7: cure 2 outings, 4 min rest, he builds a road; live 8 outings, 0 rest. Truly standing free: cure 6 to 8 min, live 33 to 38. Grown game with the farm's year: 0 outings on live and ours; the cure plays it to the minute as before (farm 130, Workshop 36, 6:00 to 9:07). The first cure (an hour and two between outings) was too strong: 3 outings, 99 to 116 min rest.
+In it: js/readydeeds.js (readyOutingOpen, readyDraw, easyBook by day, easySitMs), js/procbrain.js, js/agent.js.
+## Traps
+- A save made with prepare() before 2026-12-31 has a farm without its year's work: no farm job all day. My first "no farm work" was that.
+- "Looking up ... photos" is NetNode, no outing: take it out of outings.mjs's count by hand (| grep -v photos), so the counts in its first line are too high.
+- The checker at every frame makes a day 3.6 h; every third frame (--touch) is enough for touches of 0.1 s.
+- List for the coordinator, not cured: "Collecting eggs", "Turning the herd out", "A scoop of grain" on the card while he runs 113 to 270 u (cards.mjs, W2); one page error "aborted" on live; stands a minute looking into the Disposal Pit in the rain.
 ## BUG-786 and BUG-785: how to play them again (Low, seed 23, day 250, round 14)
 - SURE, the same each time (two plays, 72 rows of place and card alike): from the start of the day, with
   `node scripts/play-check.cjs --site <build> --save .claude/handoffs/watch/grown-no-farm-year.json --level fast --day 250 --seed 23 --hour 6 --mode follow --size 480x300 --every 20 --diary --touch --big --raw --game 1800 --out <dir>`

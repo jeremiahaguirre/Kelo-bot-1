@@ -1,0 +1,6 @@
+// node cards.mjs <run>...: cards of a doing under which he ran far (W2), and places on the card he is far from (W3)
+import fs from 'node:fs';
+for (const r of process.argv.slice(2)) { const E = fs.readFileSync(`runs/${r}/log.txt`, 'utf8').split('\n').map(l => / DAY CARD (\{.*)$/.exec(l)).filter(Boolean).map(m => { try { return JSON.parse(m[1]); } catch { return null; } }).filter(Boolean);
+  const way = /^(Walking|Going|Heading|Bringing|Taking|Carrying|Driving|Returning|Retrieving|Getting|Fetching|Off to|Parking|Moving|Riding|Hauling|Wheeling|Running|Putting|On the way|Strolling|Exploring)/;
+  for (let i = 1; i < E.length; i++) { const c = E[i - 1], w = E[i].was; if (w.foot > 6 && w.u > 45 && !way.test(c.c)) console.log(r, 'W2', c.h, w.u + ' u', w.foot + ' s', '|', c.c, '|', c.at, '->', E[i].at, '|', c.place); }
+  let p = null; for (const e of E) { const [x, z] = e.at.split(',').map(Number); if (!p || p.n !== e.place) p = { n: e.place, x: null, h: e.h, far: [] }; (p.pts = p.pts || []).push([x, z, e.c, e.h]); if (p.pts.length > 1) { const a = p.pts[p.pts.length - 2]; const d = Math.hypot(x - p.pts[0][0], z - p.pts[0][1]); if (d > 90 && !p.said && p.pts.length > 3) { p.said = 1; console.log(r, 'W3', e.h, 'place', e.place, 'since', p.h, 'now', Math.round(d), 'u from there |', e.c, e.at); } } } }

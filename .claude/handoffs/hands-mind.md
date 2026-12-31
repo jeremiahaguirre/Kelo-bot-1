@@ -18,7 +18,7 @@ STOPPED at the context limit. Point 1 of the brief and BUG-776 done, of point 2 
 
 ## 2. STILL WRONG
 - The log's bark is smooth from the side (coordinator, "only if it costs nothing"). CAUSE: js/surfaces.js SURFACES has no `bark`, so surfaceMaterial('bark') in js/pastimes.js pastimeLogDress is a plain colour. LEAD: js/materials.js materialTexture('bark') with surfNormalFor (js/surfacedetail.js), laid along the trunk (it lies along x).
-- 9175e412 (after READY 5b): the log keeps its whole length clear and a bench asks 85 cm, because his bench stood against the log's end. NOT played, its tests NOT run.
+- 9175e412 (after READY 5b): the log keeps its whole length clear and a bench asks 85 cm, because his bench stood against the log's end. NOT played. Its 46 test files: 452 of 452.
 - Bean pods IN HIS FIST not looked at from close by.
 - When the Follow camera fades a booth wall, hook and hanger are seen without it.
 - Two fires' cost on a real graphics card: not measured (software renderer, Low: 353 -> 375 ms with the campfire in view, live 369 -> 376).
@@ -27,7 +27,14 @@ STOPPED at the context limit. Point 1 of the brief and BUG-776 done, of point 2 
 CODE = 767be7b16950a1385dafde6ca7cf64bd104272cc. Affected against 7249ab5d2ab31e2f54ff5d8c654280510c62ebba: 247 files on 3f24274eb381d36cf8f8bc66715d4021a76164de, 3113 of 3114; the one (tests/unlisted-things: a new name) cured and passed, the 247 not run again. build:site, build:web, smoke (175 models, 0 page errors, 0 missing), live's six saves (c16fd629941753d7970eb67756b58c4dc6bcae07) 0 page errors, farms differ: nothing. NOT run: full npm test, job times. New: tests/hands-sheet15.test.js. Pictures: hands-sheet-15.jpg, hands-campfire-15.jpg.
 
 ## 4. The sweep
-SWEEP_LA
+LA: 32 of 33 jobs played to their end on 767be7b1, 0 page errors; la:studio:star said "not there" (NOT looked into). Table: hands-mind/tools-la-20.txt. NOT cured, no picture looked at, worst first:
+| what | how far |
+|---|---|
+| the bow tie at Costume & Make-up (la:studio:act) | jumps 39 cm into his hand, 14 cm off it, 3 cm in his head as he gives it back |
+| the beach cruiser at the bike rental | jumps 25 cm, 25 cm off as he brings it back, 13 at the rental |
+| a surfboard, Pacific Surf Co. and rented | jumps 19 and 15 cm (not known whether it did before keloHandoffEdges: long things do not go through it) |
+| the watch as he leaves Bright Byte | 10 cm off his palm |
+| root beer float, casting notice, waxing the board | hand open on it |
 Not played: cooking and pastimes (^(do|own):, 115), #12's 117. Run: scripts/all-jobs.cjs --only '^la:' --la 1 --group 1 --jobs 2 --cap 1500 --hands 1 --tools 1 --known <file>, then tool-table.cjs; about a minute a job; it goes on where it stopped with the same --out.
 LEARNED: look at the whole picture, not at the hands: shins in the log, hands in the flames and the spots were all seen that way. tool-page's "in his body" said 0 with a shin 20 cm in the log: it only knows what he carries. laItemGlb comes after LA's walls are joined: put it in, never in a stand-in's place. A picture at 2.2 times the light hides what a flame looks like (LIGHT=1.35).
 Probes: la-clothes (NEAR=1 at the shop's door, BOOTH, GAMECAM, JOB='<name>'), campfire (HOUR, LIGHT, AIM, STOP; shins in the log), beach-fire, fire-cost (.xj.js).

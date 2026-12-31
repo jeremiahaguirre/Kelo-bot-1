@@ -602,8 +602,8 @@ registerWorkshopMachine({
         // (the wheel he carried over stood against the pad)
         if (u.sideWheel) {   // (squatting before the wheel's own place, not before the machine's housing: his shins were in it for 2.7 s)
           const b = new THREE.Box3().setFromObject(u.sideWheel, true), G = ctx.site.group.position;
-          if (!b.isEmpty()) { try { await ctx.walk((b.min.x + b.max.x) / 2 + 0.12 - G.x, b.max.z + 0.75 - G.z); } catch (e) { /* from where he stands */ } }
-          await garageSetDown(u.sideWheel, ctx, { step: 0.85 });
+          if (!b.isEmpty()) { try { await ctx.walk((b.min.x + b.max.x) / 2 + 0.12 - G.x, b.max.z + 0.62 - G.z); } catch (e) { /* from where he stands */ } }
+          await garageSetDown(u.sideWheel, ctx, { step: 0.7 });
         }
         await machineStep(ctx, 'Breaking the bead on the tire changer', 3000, k => {
           const push = Math.sin(Math.min(1, k * 2.5) * Math.PI);

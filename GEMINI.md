@@ -308,6 +308,7 @@ Audit (get_session usage, 2026-12-15): almost all cost is cache reads, the whole
 ## 5. Current status
 
 - 2026-12-28 UPDATE 4: Jeremiah approved the look of the rock drill and the quarry shift and of the new blast dust ("Yes" to both; not going live).
+- 2027-01-01 04:50 UTC ROUND 18 GOOD: trial/update4c 3dff1833c (fix/watch2 b692e3d88, Hands READY 15 34efd476d, BUG-792): 600 of 600 affected files, both builds, site-smoke, smoke 176 models, six saves nothing lost, 11 walks clear, checker 917c48a7ba. Counts change to it. Round 19 collects: garage and low-loader practice (fix/early-count), LA Kuber and excavator tow (fix/early-count2), BUG-785 (fix/watch3), hands (fix/hands-mind22), drawing order (fix/home-draw), BUG-802.
 - 2027-01-01 04:40 UTC Jeremiah on the five hand work pictures (shop press, glass, mill doors, laser lid, bicycle): "Yes" (the look, not yet going live).
 - 2027-01-01 04:25 UTC Watch #2 READY 2 (fix/watch2 b692e3d88: BUG-793, 794, 799, rain shelter) named for round 18 in place of ef820802c; Watch #3 (fix/watch3): BUG-785, evenings of both home days, LA day, old complaint scenes.
 - 2027-01-01 04:15 UTC ROUND 18 named to Join #24: fix/watch2 ef820802c + Hands READY 15 (34efd476d) + BUG-792. Hands #26 does the rest on fix/hands-mind22; round 19 takes the camera, garage, low-loader, LA and drawing cures.

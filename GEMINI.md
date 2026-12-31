@@ -308,6 +308,7 @@ Audit (get_session usage, 2026-12-15): almost all cost is cache reads, the whole
 ## 5. Current status
 
 - 2026-12-28 UPDATE 4: Jeremiah approved the look of the rock drill and the quarry shift and of the new blast dust ("Yes" to both; not going live).
+- 2026-12-31 09:10 UTC JEREMIAH again: "Go back to the 6 machine limit": the helicopter machine had not stopped yet; now six run, not one more. trial/update4c = 0a9eb1b47 (rounds 6; full npm test on 0a9eb1b47: 6248 of 6248, reported by Join #19). Round 7 (smooth-play7, hands-mind14) running.
 - 2026-12-31 09:00 UTC JEREMIAH on hands sheet 13, seven pictures: "Yes" (the look, not yet going live). Named to Join #19 for round 7: fix/hands-mind14 0085019fc, fix/smooth-play7 821ea62bc.
 - 2026-12-31 08:45 UTC JEREMIAH: "Go back to the limit of 6 machines as before". RUNNING (six): Join #19 (trial/update4c), Hands #19 (fix/hands-mind15), LA days #7 (fix/la-days7), Smooth play #8 (fix/smooth-play7), Camera out #8 (fix/camera-out8, then fix/camera-inside), LA penthouse #8 (fix/la-penthouse2). PAUSED, first to take the next free places: LA helicopter (fix/la-helicopter6), LA station (fix/la-station2), farm implements (fix/farm-implements); then LA studio #9, LA dealership #4. fix/hands-mind14 0085019fc READY 2.
 - 2026-12-31 08:35 UTC JEREMIAH: "For the helicopters and train allow for a another camera view inside with Kelo as well as the others" (BUG-773, camera owner, fix/camera-inside).

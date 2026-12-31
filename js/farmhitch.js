@@ -3,11 +3,11 @@
 // (tools/blender/vehicles/farmkit.py linkage) reach for the pins of the tool's (tools/blender/farm/farmtoolkit.py headstock, the same places on every tool), the
 // tool goes up and down on them, and the hoses hang from its holder to the couplers. Metres on the ground under the hitch, +x to the tractor.
 const FARM_PINS = { y: 0.62, z: 0.4825, mast: 0.685, holder: [-0.19, 1.02, -0.3], hoses: [-0.28, 0.84, -0.2] };
-// long: the lower links; top: the top link as drawn; rod: the rods; rest: how the top link hangs on its spring (its end just over the mast's pin); idle, tuck: how far up the lower ones, and the top one, are folded with nothing on them, no further back than the drawbar (parked he would have needed that much more room everywhere); side: the middle of a lower link a hand before its ball, from the tool's middle: he steadies it there with his fingers over it; hose: where the two plugs' grips are once they are in, from the hitch (farmkit.py coupling: its mouth 58 mm out, the plug's shoulder 50 mm before the grip)
+// long: the lower links; top: the top link as drawn; rod: the rods; rest: how the top link hangs on its spring (its end just over the mast's pin); idle, tuck: how far up the lower ones, and the top one, are folded with nothing on them, no further back than the drawbar (parked he would have needed that much more room everywhere); high: how far over the pins their balls are then; side: the middle of a lower link a hand before its ball, from the tool's middle: he steadies it there with his fingers over it; hose: where the two plugs' grips are once they are in, from the hitch (farmkit.py coupling: its mouth 58 mm out, the plug's shoulder 50 mm before the grip)
 const FARM_LINKS = {
-  farmbigtractor: { long: 0.93, top: Math.hypot(0.48, 0.15), rod: 0.72, rest: 0.1, idle: 0.2, side: 0.486, hose: [0.37, 1.14, -0.15] },
-  farmtractor: { long: 1.17, top: Math.hypot(0.74, 0.15), rod: 0.72, rest: 0, idle: 0.92, tuck: -1.25, side: 0.468, hose: [0.342, 1.02, -0.08] },
-  farmcompact: { long: 0.62, top: Math.hypot(0.42, 0.15), rod: 0.52, rest: -0.05, idle: 0.2, hose: null }
+  farmbigtractor: { long: 0.93, top: Math.hypot(0.48, 0.15), rod: 0.72, rest: 0.1, idle: 0.42, tuck: -0.6, high: 0.54, side: 0.486, hose: [0.37, 1.14, -0.15] },
+  farmtractor: { long: 1.17, top: Math.hypot(0.74, 0.15), rod: 0.72, rest: 0, idle: 0.96, tuck: -1.25, high: 1.25, side: 0.468, hose: [0.384, 1.02, -0.08] },
+  farmcompact: { long: 0.62, top: Math.hypot(0.42, 0.15), rod: 0.52, rest: -0.05, idle: 0.4, tuck: -0.5, high: 0.1, hose: null }
 };
 const FARM_LINK_GRIP = [-0.05, -0.19];   // (the end of the turnbuckle's handle, y and z from the middle of the top link: tools/blender/vehicles/farmkit.py linkage)
 // How high each tool with a frame of its own hangs over its place on the ground (m): at work, and carried; its land wheel's arm and that one's cylinder
@@ -173,7 +173,7 @@ if (typeof keloApplyIK === 'function') {   // (the pins are at his knees: he ben
 function farmHandFrame() {
       const H = farmHand; if (!H) return false; const m = farmImplMeshes[H.key], vm = vehicleMeshes[H.vid], C = vm && farmLinkParts(vm), L = FARM_LINKS[H.kind]; if (!m || !C) return true;
       m.userData.set = null; farmToolRise(m, H.key, 0, H.J); vm.updateMatrixWorld(true); m.updateMatrixWorld(true);
-      farmLinksAt(C, L, farmToolAt(m, 0, FARM_PINS.y + (L.tuck ? 1.25 : 0.24) * (1 - H.low), 0), H.top && H.top(), 1 - H.low); farmLinked[H.vid] = C.link_low;
+      farmLinksAt(C, L, farmToolAt(m, 0, FARM_PINS.y + L.high * (1 - H.low), 0), H.top && H.top(), 1 - H.low); farmLinked[H.vid] = C.link_low;
       farmHoses(m, H.ends.map(e => e())); return true;
     }
 const farmToolAt = (m, x, y, z) => m.localToWorld(new THREE.Vector3(x * FARM_U, y * FARM_U, z * FARM_U));

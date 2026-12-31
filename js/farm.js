@@ -1381,7 +1381,9 @@ async function farmApproachOnce(v, a, dir) {
       const me = riding(), traj = me && farmTurnPath(me, a, dir);
       if (traj) return follow(traj);
       // (no room to back round at this end: over the field and back)
-      const round = me && (traj === false || Math.hypot(a.x - state.botPos.x, a.z - state.botPos.z) < 60) && farmRoundPath(me, a, dir);
+      let round = me && (traj === false || Math.hypot(a.x - state.botPos.x, a.z - state.botPos.z) < 60) && farmRoundPath(me, a, dir);
+      // (none, or a very long way round: a three-point turn, where that is much shorter. By the pasture the plough, 0.4 m longer than the old one, drove 106 u round where 68 did before)
+      if ((round === false || round && round.length > 240) && farmFramed(farmImplState.working || (state.farm.hitch || {}).impl)) { const q = await farmShuntPath(me, a, dir * Math.PI / 2); if (!riding()) return false; if (q && q.length < (round ? round.length * 0.75 : 200)) round = farmPaced(q); }
       if (round && (await follow(round))) return true;
       // From elsewhere: to a point short of the strip, where there is one with a clear way on to it, then lined up
       // (with room to turn there: 2.6 u from the dryer's propane tank the tractor with the plough stood nose to it and got away no more,

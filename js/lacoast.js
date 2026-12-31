@@ -1182,8 +1182,9 @@ async function laVisitPierObs(W) {
       laFacePier(Math.PI);
       state.moodTitle = 'On the observation deck';
       state.speechBubble = 'You can see the whole beach from here, and the Tilt swinging away!';
-      await laWait(5000);
-      if (typeof laJobFill === 'function') await laJobFill('la.viewpoint', t0, async k => { laSayOnce(['Whales out there?', 'The whole bay.', 'Gulls riding the wind.'], k); await laWait(4000 + Math.random() * 4000); });
+      const c = laPierPt({ x: OB.x0 + 1.2, z: OB.z0 + 0.8 }), glass = new THREE.Vector3(c.x + LA_ORIGIN.x, LA_PIER_Y + 1.75, c.z + LA_ORIGIN.z); let n = 0;
+      await laCoinLook(glass, 0.3, 5000);
+      if (typeof laJobFill === 'function') await laJobFill('la.viewpoint', t0, async k => { laSayOnce(['Whales out there?', 'The whole bay.', 'Gulls riding the wind.'], k); const ms = 4000 + Math.random() * 4000; if (n++ % 2) await laCoinLook(glass, 0.3, ms); else await laWait(ms); });
       await laWalkPier([{ x: (OB.x0 + OB.x1) / 2, z: OB.z0 + 3.2, y: LA_PIER_Y }]);
     }
 

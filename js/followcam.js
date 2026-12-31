@@ -183,6 +183,7 @@ const FCAM_RIDE_CLEAR_S = 0.5, FCAM_RIDE_OUT = 4;   // (at the wheel: all of the
 const FCAM_RISE_S = 1.2;                    // (...and as long as this it may be on its way up over what is behind the vehicle)
 const FCAM_CORNER_S = 0.35;                 // so long before a house of LA comes between them it follows him round
 const FCAM_MIN = 1.2;                       // never drawn in closer than this
+const FCAM_RIDE_TOP = 22;                   // units a second, the lens at the wheel, whatever makes it move
 const FCAM_LENS_SPEED = 5;                  // the lens catches up with where it belongs at this much a second...
 const FCAM_STEP_QUICK = 3;                  // from one of his steps to the next no more than this times faster (it shot off at 30 a second as he set off in the garage, BUG-761)
 const FCAM_LENS_TOP = 11;                   // ...faster from further off, up to this
@@ -562,6 +563,7 @@ function fcamLately(L, room, dt) {
 function fcamWallsStay(p) { return (typeof laTrip !== 'undefined' && laTrip.phase === 'la') || Boolean(fcamFarmRoom(p)); }
 // One step of the lens. V: the view's state; S: what it looks at; yaw, pitch, dist: where it belongs from
 // there; cast as in js/explore.js exploreArmStep. Leaves the lens in V.p
+const fcamRideTop = V => Math.max(FCAM_RIDE_TOP, (V.goes || 0) + 4);
 function fcamLensStep(V, S, yaw, pitch, dist, dt, cast, floorAt) {
   const cp = Math.cos(pitch), dir = { x: Math.sin(yaw) * cp, y: Math.sin(pitch), z: Math.cos(yaw) * cp };
   const P = V.p, dist0 = Math.max(dist, FCAM_DOOR_NEAR), at = r => ({ x: S.x + dir.x * r, y: S.y + dir.y * r, z: S.z + dir.z * r });
@@ -569,6 +571,7 @@ function fcamLensStep(V, S, yaw, pitch, dist, dt, cast, floorAt) {
   // (far behind him, as after a ride, the turn alone swept it round at 40 units a second: at most at its top speed;
   // the player's own hand on the view is followed as it is)
   const arc = (Date.now() - fcamState.lastUserOrbitAt < 500 ? Infinity : FCAM_LENS_TOP * Math.max(1, V.quick || 1)) * dt / Math.max(1, Math.hypot(P.x - V.s.x, P.z - V.s.z));
+  if (dt > 0) V.goes = (V.goes || 0) + (Math.min(60, Math.hypot(S.x - V.s.x, S.y - V.s.y, S.z - V.s.z) / dt) - (V.goes || 0)) * fcamDamp(5, dt);   // (how fast what it looks at goes: a truck that is put 2 u on in one frame is not fast)
   const turn = V.stepYaw === undefined ? 0 : Math.max(-arc, Math.min(arc, fcamWrapAngle(yaw - V.stepYaw))), c = Math.cos(turn), n = Math.sin(turn);
   V.stepYaw = yaw;
   const rx = P.x - V.s.x, ry = P.y - V.s.y, rz = P.z - V.s.z;
@@ -605,11 +608,12 @@ function fcamLensStep(V, S, yaw, pitch, dist, dt, cast, floorAt) {
     const near = V.reach < FCAM_NEED && !(V.rideT > 0) && (V.still < 0.9 || Boolean(V.boxed) || Math.abs(V.yawV) > 0.3);
     // (drawn in again soon after it was let out: while he stands there it waits twice as long each time before it
     // tries again; forgotten as he walks on)
-    V.pumps = Math.max(0, (V.pumps || 0) - (V.still > 0.4 ? 0 : dt));
+    // (a vehicle too: it moves on all the time, so there it is forgotten at a fifth of that pace; what was on foot does not count)
+    V.pumps = V.rideT > 0 && V.rideT < 1 ? 0 : Math.max(0, (V.pumps || 0) - (V.rideT > 0 ? dt / 5 : V.still > 0.4 ? 0 : dt));
     V.outFor = V.letOut ? 0 : Math.min(9, (V.outFor === undefined ? 9 : V.outFor) + dt);   // (s since it was last let out)
-    if (room < V.reach - 0.05) { if (!V.drawing && V.outFor < 5) V.pumps = Math.min(5, V.pumps + 1); V.drawing = true; V.letOut = false; } else V.drawing = false;
-    if (room < V.reach - 0.05) { V.reach = Math.max(room, V.reach - FCAM_IN_SPEED * dt); V.hold = (near ? 0.15 : V.rideT > 0 ? FCAM_RIDE_CLEAR_S : V.reach < dist * 0.5 ? FCAM_CLEAR_S * 0.4 : FCAM_CLEAR_S) * 2 ** (V.rideT > 0 ? 0 : Math.ceil(V.pumps)); }
-    else { V.hold = Math.max(0, Math.min(V.hold || 0, near ? 0.15 : V.rideT > 0 ? FCAM_RIDE_CLEAR_S : 99) - dt); const to = near ? Math.max(more, Math.min(room, FCAM_NEED)) : more; if (!V.hold && to > V.reach + (near ? 0.05 : 0.4)) V.letOut = true; if (V.letOut) { V.reach = Math.min(Math.max(V.reach, to), V.reach + Math.max(V.rideT > 0 ? Math.max(FCAM_RIDE_OUT, (dist - V.reach) * 1.5) : FCAM_OUT_SPEED, (dist * 0.7 - V.reach) * 2, near ? (FCAM_NEED - V.reach) * 5 : 0) * dt); if (V.reach >= to - 0.01) V.letOut = false; } }
+    if (room < V.reach - 0.05) { if (!V.drawing && V.outFor < 5) V.pumps = Math.min(V.rideT > 0 ? 3 : 5, V.pumps + 1); V.drawing = true; V.letOut = false; } else V.drawing = false;
+    if (room < V.reach - 0.05) { V.reach = Math.max(room, V.reach - FCAM_IN_SPEED * dt); V.hold = (near ? 0.15 : V.rideT > 0 ? FCAM_RIDE_CLEAR_S : V.reach < dist * 0.5 ? FCAM_CLEAR_S * 0.4 : FCAM_CLEAR_S) * 2 ** Math.ceil(V.pumps); }
+    else { V.hold = Math.max(0, Math.min(V.hold || 0, near ? 0.15 : V.rideT > 0 ? FCAM_RIDE_CLEAR_S * 2 ** Math.ceil(V.pumps) : 99) - dt); const to = near ? Math.max(more, Math.min(room, FCAM_NEED)) : more; if (!V.hold && to > V.reach + (near ? 0.05 : 0.4)) V.letOut = true; if (V.letOut) { V.reach = Math.min(Math.max(V.reach, to), V.reach + Math.max(V.rideT > 0 ? Math.max(FCAM_RIDE_OUT, (dist - V.reach) * 1.5) : FCAM_OUT_SPEED, (dist * 0.7 - V.reach) * 2, near ? (FCAM_NEED - V.reach) * 5 : 0) * dt); if (V.reach >= to - 0.01) V.letOut = false; } }
     if (V.reach >= dist - 0.02 && V.clearT > FCAM_CLEAR_S) V.short = false;
   } else V.reach = dist;
   let G = at(Math.min(dist, V.reach));
@@ -686,7 +690,11 @@ function fcamLensStep(V, S, yaw, pitch, dist, dt, cast, floorAt) {
       gx = S.x + Math.sin(a) * r; gz = S.z + Math.cos(a) * r;
     }
   }
-  exploreArmSlide(cast, P, gx - x0, Q.y + ey * k - y0, gz - z0);
+  // (at the wheel: carried along, swung round and catching up all at once it went 0.86 u in a frame behind a fast pickup in a bend. All of it together at most FCAM_RIDE_TOP, or a little
+  // more than what he drives goes itself: then it is there a little later)
+  let sx = gx - x0, sy = Q.y + ey * k - y0, sz = gz - z0;
+  if (V.rideT > 0 && Date.now() - fcamState.lastUserOrbitAt > 500) { const l = Math.hypot(sx, sy, sz), top = fcamRideTop(V) * dt; if (l > top) { sx *= top / l; sy *= top / l; sz *= top / l; } }
+  exploreArmSlide(cast, P, sx, sy, sz);
   // Something came up to it (a door swinging, a machine's arm): off it, sideways
   // (once at a limited speed; again at once if that still leaves it nearer than the hard clearance)
   for (let again = 0; again < 2; again++) {
@@ -708,6 +716,8 @@ function fcamLensStep(V, S, yaw, pitch, dist, dt, cast, floorAt) {
     const go = Math.max(0, Math.min(pl * m, h - EXPLORE_ARM_HARD));
     P.x += d.x * go; P.y += d.y * go; P.z += d.z * go;
   }
+  // (off what came up to it on top of its way: 0.9 u in a frame beside the museum. No more than the same top speed in all, as long as it is clear there too)
+  if (V.rideT > 0 && Date.now() - fcamState.lastUserOrbitAt > 500) { const l = Math.hypot(P.x - x0, P.y - y0, P.z - z0), top = fcamRideTop(V) * dt; if (l > top + 1e-4) { for (const f of [1, 0.85, 0.7, 0.5]) { const k1 = f * top / l, a = { x: x0 + (P.x - x0) * k1, y: y0 + (P.y - y0) * k1, z: z0 + (P.z - z0) * k1 }; if (exploreArmLensClear(cast, a.x, a.y, a.z)) { P.x = a.x; P.y = a.y; P.z = a.z; break; } } } }
   if (floorAt) { const f = floorAt(P.x, P.z) - 0.5; if (P.y < f) P.y = f; }
   V.halt = Math.hypot(P.x - x0, P.y - y0, P.z - z0) < 0.3 * dt ? (V.halt || 0) + dt : 0;
   return P;
@@ -1686,6 +1696,11 @@ function fcamBesideWarm(o) {
   const v = fcamVehicleOf(o); if (!v || fcamBesideWarmed.has(v)) return; fcamBesideWarmed.add(v);
   v.traverseVisible(q => { if (q.isMesh && !q.isSkinnedMesh && q.material && q.geometry && q.geometry.attributes.position) fcamFadeWarm(q, q.material, () => {}); });
 }
+// (and of one he stops to work beside, before it hides him the first time: under the pickup on the lift its door stood before him for 0.9 s while they were made)
+function fcamBesideReady() {
+  if (fcamRide() || !fcamAtWork() || fcamWarmLine.length || typeof vehicleMeshes === 'undefined') return;
+  const k = keloGroup.position; for (const id in vehicleMeshes) { const v = vehicleMeshes[id]; if (v && v.position && !fcamBesideWarmed.has(v) && Math.hypot(v.position.x - k.x, v.position.z - k.z) < 9 && fcamBeside(v)) { fcamBesideWarm(v); return; } }
+}
 // A chair or a stool he steps up to hides his legs and back, no more: the seat was a ghost as he sat down on it
 function fcamLowBeside(c) { const k = keloGroup.position; return !c.parts && c.box[4] < k.y + 1.9 && fcamGap(c.box, k.x, null, k.z) < 1.2; }
 // Another vehicle between the lens and him at his work (a trailer beside the diesel pump: he stood there behind its orange ghost) is a wall too, unless the lens
@@ -2020,6 +2035,7 @@ function fcamFadeStep(T, dt) {
     }
     const hid = T && fcamBesideHides(V.p);
     if (hid) { beside = true; if (V.besideT > FCAM_BESIDE_S) { if (begun < 2) begun += fcamFadeKeep(hid, now); } else fcamBesideWarm(hid); }
+    if (T && typeof fcamBesideReady === 'function') fcamBesideReady();
     if (typeof fcamFolkLook === 'function') fcamFolkLook(T);
     V.besideT = beside ? (V.besideT || 0) + Math.min(gone, 0.2) : 0;
   } else if (T && fcamKinLeft) fcamFadeKinStep(fcamKinLeft, 6);

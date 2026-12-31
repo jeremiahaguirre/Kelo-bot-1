@@ -528,17 +528,13 @@ function oilRay(mesh, from, dir, far) { const r = new THREE.Raycaster(from, dir,
 const OIL_HEAD_FRONT = 0.46;   // (from its middle to his face, looking down, and a little air)
 const oilHeadRoom = () => oilRoom('x', OIL_HEAD_FRONT), oilKneeRoom = () => oilRoom('low', 0);
 function oilRoom(at, front) {
-      const J = oilJob && oilJob.S, S = J && J.wall ? J : null, k = indoorTrip.pos, W = !S && typeof garageWall !== 'undefined' && garageWall;   // (garageWall: the side of what he works at in any other job, js/garagehall.js garageStep)
-      if (W && indoorTrip.active && k) {
-        const s = Math.sin(indoorTrip.rotY) * W.d.x + Math.cos(indoorTrip.rotY) * W.d.z, dx = k.x - W.o.x, dz = k.z - W.o.z, x = dx * W.d.x + dz * W.d.z;
-        return Math.abs(dx * W.d.z - dz * W.d.x) > 1 || s < 0.35 || !(W[at] < Infinity) || W[at] - x > 2 ? Infinity : (W[at] - x - front) / s;
-      }
+      const J = oilJob && oilJob.S, S = J && J.wall ? J : typeof garageWall !== 'undefined' && garageWall ? { wall: [garageWall] } : null, k = indoorTrip.pos;   // (garageWall: the side of what he works at in any other job, js/garagehall.js garageStep)
       if (!S || !S.wall || !indoorTrip.active || !k) return Infinity;
-      const z = k.z - wnBuilt.hall.position.z, w = S.wall.find(q => Math.abs(q.z - z) < 1), s = Math.sin(indoorTrip.rotY), x = k.x - wnBuilt.hall.position.x;
+      const z = k.z - wnBuilt.hall.position.z, w = S.wall.find(q => Math.abs(q.z - z) < 1), way = w && w.s || 1, s = way * Math.sin(indoorTrip.rotY), x = way * (k.x - wnBuilt.hall.position.x);
       return !w || s < 0.35 || !(w[at] < Infinity) || w[at] - x > 2 ? Infinity : (w[at] - x - front) / s;
     }
 // How far from its side he stands: from what he takes hold of, from what comes out over his head, and at the most
-const OIL_SIDE = { hold: 0.5, head: 0.56, most: 0.95, fill: 0.6 };
+const OIL_SIDE = { hold: 0.5, head: 0.47, most: 0.9, fill: 0.6 };
 // Where everything is for this machine, hall-local, and how high it goes up
 function oilSpec(v) {
       const mode = oilMode(v), mesh = vehicleMeshes[v.id], spot = hallLiftSpot(mode), G = wnBuilt.hall.position, F = G.y + HALL_FLOOR_Y;
@@ -565,12 +561,15 @@ function oilSpec(v) {
           for (const y of [1.3, 1.15, 1.45, 1]) { const g = side(z, y); if (g < Infinity && (!S.glass || g < S.glass.x - 0.05)) S.glass = { x: g, y, z }; } }
         // (how far out its side comes at the height of his head, bent knees or straight, where he works at it and at its filler: oilHeadRoom)
         const wall = (z, y0, y1) => { let x = Infinity; for (let a = -0.6; a < 0.7; a += 0.3) for (let y = y0; y < y1; y += 0.2) x = Math.min(x, side(z + a, y)); return x; };
-        S.wall = [best.z, spot.z - 2.2].map(z => ({ z, x: wall(z, 1.25, 2.7) - 0.12, low: wall(z, 0.3, 1.2) }));   // (low: before his knees; 0.12: he looks down at his hands, as in js/garagehall.js garageWallAt: 8 to 14 cm of the excavator's cab in his head without it)
+        S.wall = [best.z, spot.z - 2.2].map(z => ({ z, x: wall(z, 1.25, 2.7), low: wall(z, 0.3, 1.2) }));   // (low: before his knees)
         Object.assign(S, { plug: best, filter: { x: best.x, y: Math.max(best.y + 0.1, 1.24), z: best.z + 0.3 }, line: { x: best.x, y: best.y, z: best.z - 0.28 }, stand: { x: stand, z: best.z }, pan: { x: best.x - 0.72, z: best.z - 0.72, h: -Math.PI / 2 } });
       } else {
         const hyd = oilJob.hyd, mid = /grader|combine/.test(v.kind), dz = mode === 'lift4' ? -1.25 : mid ? 1 : hyd ? -1.5 : -3, z   /* (the hydraulic tank: behind the cab) */ = spot.z + dz;
-        const h = oilRay(mesh, new THREE.Vector3(G.x + spot.x, mesh.position.y - 2, G.z + z), new THREE.Vector3(0, 1, 0), 9), under = h ? h.point.y - mesh.position.y : 0.6;
-        S.under = under; S.up = Math.max(0, +(OIL_UNDER_Y - under).toFixed(2));
+        const low = (x, z) => { const h = oilRay(mesh, new THREE.Vector3(G.x + spot.x + x, mesh.position.y - 2, G.z + z), new THREE.Vector3(0, 1, 0), 9); return h ? h.point.y - mesh.position.y : null; }, h = low(0, z), under = h === null ? 0.6 : h;
+        // (and what hangs lower over his head where he stands, the dump truck's tank: that high up then, the pan and the filter's block reach up as much further, gap)
+        let least = under; for (const x of [-0.4, 0, 0.4]) for (const dz of [0.1, 0.5, 0.9]) { const q = low(x, z + dz); if (q !== null) least = Math.min(least, q); }
+        S.gap = Math.min(0.6, under - least);
+        S.under = under - S.gap; S.up = Math.max(0, +(OIL_UNDER_Y - S.under).toFixed(2));
         Object.assign(S, { plug: { x: spot.x, y: OIL_PLUG_Y, z }, filter: { x: spot.x - 0.4, y: OIL_PLUG_Y, z: z - 0.02 }, line: { x: spot.x + 0.42, y: OIL_PLUG_Y, z: z - 0.02 }, stand: { x: spot.x, z: z + 0.5 }, pan: { x: spot.x, z: z - 0.24, h: -Math.PI / 2 } });
       }
       // (its filler at the side, he close to it: the hydraulic tank's, or a grader's engine cover, behind its blade: the nozzle was 1.5 m
@@ -594,7 +593,7 @@ function oilRigMake() {
       g.userData.oilRig = true; g.position.set(G.x, F, G.z);
       const P = S.plug, Q = S.filter, s = S.heavy ? 1 : 0.42;
       if (side) { mmCyl(g, 0.06, 0.05, 'steel', P.x - 0.02, P.y, P.z, { axis: 'x' }); mmBox(g, 0.03, 0.2, 0.2, 'dark', Q.x + 0.01, Q.y + 0.5, Q.z); }
-      else { const top = OIL_UNDER_Y + 0.03; mmBox(g, 0.62, top - P.y - 0.02, 0.82, 'castIron', P.x, P.y + 0.02, P.z - 0.36); mmBox(g, 0.2, top - Q.y - 0.48 * s, 0.2, 'castIron', Q.x, Q.y + 0.48 * s, Q.z); }
+      else { const top = OIL_UNDER_Y + (S.gap || 0) + 0.03; mmBox(g, 0.62, top - P.y - 0.02, 0.82, 'castIron', P.x, P.y + 0.02, P.z - 0.36); mmBox(g, 0.2, top - Q.y - 0.48 * s, 0.2, 'castIron', Q.x, Q.y + 0.48 * s, Q.z); }
       const plug = J.plug = oilGroup(g, side ? P.x - 0.06 : P.x, P.y, side ? P.z : P.z - 0.02);
       const head = mmCyl(plug, 0.032, 0.03, 'chrome', 0, 0, 0); mmCyl(plug, 0.018, 0.06, 'chrome', 0, 0.03, 0); head.name = 'plug';
       if (side) plug.rotation.z = -Math.PI / 2;

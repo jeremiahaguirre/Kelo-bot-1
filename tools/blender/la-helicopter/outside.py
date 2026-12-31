@@ -523,8 +523,18 @@ else:
     # what throws the belly's and the sills' shadow in place of a thousand small parts: plain, never seen itself (js/laheli.js `shade`)
     empty('shade'); shade = Skin(LINES[:4], [.1, .5, 1, 1.7, 2.6, 3.6, 5, 6.8, 7.8, 8.8, 10.2, 13.6], 1); shade.F = [[p, {'m': 'shade', 'part': 'shade', 'k': t['k']}] for p, t in shade.F if t['k'] < 2 or max(v[0] for v in p) < 2.7]
     shade.build(1); shade.build(-1)
+    # (and a plain shell just under the paint round cabin and crew, open where the door is: the paint's own shadow is thrown by its far side only, and the sun would stand on the chairs through the roof)
+    for sd in (1, -1):
+        room = Skin([l[:3] for l in LINES], [1.7, 2.6, 3.6, 4.2, 5, 6.1, 7, 7.9], 1)
+        if sd < 0: room.cut(DOOR, m=None, g='hole', deep=0)
+        room.F = [[p, {'m': 'shade', 'part': 'shade', 'k': 9}] for p, t in room.F if t.get('g') != 'hole']; room.build(sd, lambda *a: -.022)
     with on(bpy.data.objects['shade']):
-        for s in both(): loft([[(MAST-X, y, z) for X, z in ((1.16, 1.05), (2.36, 1.48), (2.57, 1.45), (2.95, 1.18), (2.95, .80), (1.50, .80))] for y in (.46, .52)], 'shade', b=0); box(MAST-4.62, MAST-2.70, .47, .76, .90, 1.38, 'shade', 0); box(MAST-6.60, MAST-4.60, .60, .73, .90, 1.28, 'shade', 0)
+        for s in both():
+            loft([[(MAST-X, y, z) for X, z in ((1.13, 1.07), (2.36, 1.53), (2.60, 1.49), (2.99, 1.20), (2.95, .80), (1.50, .80))] for y in (.445, .52)], 'shade', b=0); box(MAST-4.62, MAST-2.70, .46, .76, .90, 1.41, 'shade', 0); box(MAST-6.60, MAST-4.60, .59, .73, .90, 1.305, 'shade', 0)
+            # (the stub's foot with its gold edge, round the wheels' bay; the engine's lip)
+            loft([[(MAST-X, y, z) for X, z in ((7.42, 1.60), (7.46, 1.885), (8.98, 1.875), (8.90, 1.60))] for y in (.61, .65)], 'shade', b=0)
+            box(MAST-8.45, MAST-7.28, .93, .96, 1.0, 1.62, 'shade', 0)
+            with at(MAST, 3.30, .765): lathe([(.297, -6.60), (.295, -6.44), (.275, -6.394), (.256, -6.43), (.240, -6.60)], 'shade', 'x', 0, 0, 0, 14, cap=False)
     for x in (-.40, .40): box(MAST-5.18+x-.024, MAST-5.18+x+.024, .476, .63, -1.13, -1.03, 'steel', .004)      # (the guides its rails run in)
     # the two lower treads: a tray under the fixed step that slides out, and a tread on two arms that swings down from it (rest: both in)
     with on(empty('step', (MAST-5.18, .48, -1.10))):

@@ -14,11 +14,11 @@ function load(name) {
     const q = J.nodes[i], t = q.translation || [0, 0, 0], [x, y, z, w] = q.rotation || [0, 0, 0, 1], s = q.scale || [1, 1, 1];
     const L = [(1 - 2 * (y * y + z * z)) * s[0], 2 * (x * y + z * w) * s[0], 2 * (x * z - y * w) * s[0], 0, 2 * (x * y - z * w) * s[1], (1 - 2 * (x * x + z * z)) * s[1], 2 * (y * z + x * w) * s[1], 0, 2 * (x * z + y * w) * s[2], 2 * (y * z - x * w) * s[2], (1 - 2 * (x * x + y * y)) * s[2], 0, ...t, 1], W = mul(M, L), name = q.mesh === undefined ? q.name : up;
     if (q.mesh === undefined) at[q.name] = W.slice(12, 15);
-    else J.meshes[q.mesh].primitives.forEach(p => { const P = get(p.attributes.POSITION), Q = new Float64Array(P.length); for (let j = 0; j < P.length; j += 3) for (let k = 0; k < 3; k++) Q[j + k] = W[k] * P[j] + W[4 + k] * P[j + 1] + W[8 + k] * P[j + 2] + W[12 + k]; parts.push({ part: name, mat: J.materials[p.material].name.replace('k:', ''), P: Q, I: get(p.indices), near: J.meshes[q.mesh].extras?.near }); if (!parts[parts.length - 1].near && J.asset.extras.lod[0] < J.asset.extras.lod[1]) throw new Error(name + ': its two sets of triangles are missing (tools/blender/la-helicopter/lod.mjs)'); });
+    else J.meshes[q.mesh].primitives.forEach(p => { const P = get(p.attributes.POSITION), Q = new Float64Array(P.length); for (let j = 0; j < P.length; j += 3) for (let k = 0; k < 3; k++) Q[j + k] = W[k] * P[j] + W[4 + k] * P[j + 1] + W[8 + k] * P[j + 2] + W[12 + k]; parts.push({ part: name, mat: J.materials[p.material].name.replace('k:', ''), P: Q, I: get(p.indices), near: J.meshes[q.mesh].extras?.near, drawn: J.meshes[q.mesh].extras?.drawn, hid: J.meshes[q.mesh].extras?.hid }); if (!parts[parts.length - 1].near && J.asset.extras.lod[0] < J.asset.extras.lod[1]) throw new Error(name + ': its two sets of triangles are missing (tools/blender/la-helicopter/lod.mjs)'); });
     (q.children || []).forEach(c => walk(c, W, name));
   };
   J.scenes[0].nodes.forEach(i => walk(i, [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1], ''));
-  return { parts, at, tris: parts.reduce((s, p) => s + (p.near || p.I.length) / 3, 0), off: parts.reduce((s, p) => s + (p.I.length - (p.near || 0)) / 3, 0) };
+  return { parts, at, tris: parts.reduce((s, p) => s + (p.near || p.I.length) / 3, 0), off: parts.reduce((s, p) => s + ((p.drawn || p.I.length) - (p.near || 0)) / 3, 0) };
 }
 const M = { outside: load('outside'), cabin: load('cabin'), far: load('far') };
 const box = (m, ok) => { const lo = [1e9, 1e9, 1e9], hi = [-1e9, -1e9, -1e9]; m.parts.filter(ok).forEach(p => { for (let i = 0; i < p.P.length; i++) { lo[i % 3] = Math.min(lo[i % 3], p.P[i]); hi[i % 3] = Math.max(hi[i % 3], p.P[i]); } }); return { lo, hi }; };
@@ -48,7 +48,7 @@ describe('the penthouse\'s helicopter: the sizes on sheet A-402', () => {
   // (the coarser set: each corner of the finer within 8 mm and a little of a coarser triangle, asked of what stands out most: every 40th corner of the skin)
   it('the coarser triangles lie on the finer ones', () => {
     let worst = 0; for (const p of M.outside.parts.filter(p => p.part === 'body' && /lacquer|gold|sapphire/.test(p.mat))) {
-      const T = []; for (let i = p.near; i < p.I.length; i += 3) T.push([0, 1, 2].map(k => [0, 1, 2].map(a => p.P[p.I[i + k] * 3 + a])));
+      const T = []; for (let i = p.near; i < p.I.length; i += 3) if (!(i >= p.drawn && i < p.drawn + p.hid)) T.push([0, 1, 2].map(k => [0, 1, 2].map(a => p.P[p.I[i + k] * 3 + a])));
       const sub = (a, b) => a.map((v, i) => v - b[i]), dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
       const off = q => { let best = 1; for (const [a, b, c] of T) { // (the nearest point of a triangle, Ericson)
         const ab = sub(b, a), ac = sub(c, a), ap = sub(q, a), d1 = dot(ab, ap), d2 = dot(ac, ap), bp = sub(q, b), d3 = dot(ab, bp), d4 = dot(ac, bp), cp = sub(q, c), d5 = dot(ab, cp), d6 = dot(ac, cp), vc = d1 * d4 - d3 * d2, vb = d5 * d2 - d1 * d6, va = d3 * d6 - d5 * d4; let v, w;
@@ -90,6 +90,15 @@ describe('the cabin in its own light', () => {
       for (let i = 0; i < m.extras.near; i += 3) { const q = [0, 1, 2].map(j => { const n = w === 4 ? B.readUInt32LE(I.o + (i + j) * 4) : B.readUInt16LE(I.o + (i + j) * 2); return [0, 2].map(e => B.readUInt16LE(U.o + n * 4 + e) / 65535); }); worst = Math.max(worst, ...[0, 1].map(e => Math.min(Math.max(...q.map(c => c[e])) - Math.min(...q.map(c => c[e])), 1))); } }
     assert.ok(worst < 0.36, `${worst.toFixed(2)} of its width`);
   });
+});
+
+describe('what is never seen is not drawn (tools/blender/la-helicopter/unseen.mjs)', () => {
+  for (const f of ['outside', 'cabin']) it(f + ': its triangles are sorted, and what shows through the glass is a part of what is drawn', () => {
+    const b = fs.readFileSync(path.join(__dirname, `../assets/models/la-helicopter/${f}.glb`)), J = JSON.parse(b.subarray(20, 20 + b.readUInt32LE(12)).toString()); assert.ok(J.asset.extras.unseen, 'run unseen.mjs after outside.py or cabin.py');
+    let near_ = 0, few = 0; for (const m of J.meshes) { const e = m.extras, all = J.accessors[m.primitives[0].indices].count; assert.ok(e.near <= e.drawn && e.drawn <= all, m.name); assert.ok(f === 'cabin' ? e.near + e.peek <= e.drawn : e.seen <= e.near, m.name); near_ += e.near / 3; few += (f === 'cabin' ? e.peek : e.seen) / 3; }
+    assert.ok(few > 0 && few < near_ / 2, `${few} of ${near_}`);
+  });
+  it('it chooses its own shadows: updateShadowCasters leaves every part of it alone', () => { assert.match(js('laheli.js'), /for \(const r of \[outside, cabin, far\]\).*castLocked = true/); assert.match(js('realism.js'), /if \(o\.userData\.castLocked\) return;/); });
 });
 
 describe('nothing on it floats', () => {

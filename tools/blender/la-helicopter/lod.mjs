@@ -1,5 +1,5 @@
 // Fewer triangles where nobody can see it: every mesh of a slim model gets two sets of triangles over the same corners, one after the other in its index:
-// the near one, about NEAR metres off the shape as built at most, and one for a lens that stands off (js/laheli.js LA_HELI_NEAR.fine), about OFF metres off it (the measure is a mean one: with .005 the worst corner lies 7.5 mm off, tests/la-helicopter.test.js).
+// the near one, about NEAR metres off the shape as built at most, and one for a lens that stands off (js/laheli.js LA_HELI_NEAR.fine), about OFF metres off it (the measure is a mean one: with .0035 the worst corner stays within 8 mm, tests/la-helicopter.test.js).
 // How many numbers of the index the near one has stands in the mesh's extras (near). Slopes count too, so nothing goes flat or edgy; open edges stay where they are (else daylight stands between two pieces), and no piece goes as a whole.
 // Corner colours go out as they are seen (sRGB): the game's shaders make them linear themselves.
 // NEAR as large as OFF: only the one set (the model for afar).

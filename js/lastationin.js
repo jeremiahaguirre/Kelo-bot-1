@@ -99,7 +99,7 @@ function* laDepthFirst(mesh, least) {
 // The graphics level's own rule for surfaces (js/realism.js), as LA's ground keeps it: how sharp a picture stays at a slant, and on Low no relief. Looked at again when the level is changed
 function laStationInLevel(room, m) {
       const G = typeof graphics === 'function' ? graphics() : { anisotropy: 8, normalDetail: true }, a = Math.max(2, Math.min(8, G.anisotropy || 1)), plain = !G.normalDetail; if (room.stSlant === a && room.stPlain === plain) return;
-      room.stSlant = a; room.stPlain = plain; for (const k of ['stCol', 'stNor']) { const t = room.U[k].value; t.anisotropy = a; t.needsUpdate = true; } m.needsUpdate = true;
+      room.stSlant = a; room.stPlain = plain; for (const k of ['stCol', 'stNor']) { const t = room.U[k].value; t.anisotropy = k === 'stNor' ? 2 : a; t.needsUpdate = true; }   // (the relief at a slant is flat to the eye long before the picture is) m.needsUpdate = true;
     }
 // The light of the hour: the sky's by day, warm as the sun goes; the chandeliers' as they come on (js/lashops.js laHallLightFrame, the same measure)
 function laStationInHour(room) {

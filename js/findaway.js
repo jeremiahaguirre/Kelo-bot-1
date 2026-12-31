@@ -6,8 +6,9 @@
 //   - in a walk of a trip (all buildings, basements, LA), js/solid.js solidTripWatch asks wayTripAnew: the same;
 //   - where there is a second way of another kind (other stairs, the lift, another door) wayTry goes on to that one (window of the caller: WAY.other);
 //   - only shut for WAY.LONG_MS he may do something else: the job is kept (state.wayKept) and comes first again as soon as there is a way.
+//     What he takes up instead must be somewhere he can get to: one behind the same shut way he sees to be so after WAY.SAME_MS, and takes the next (waySame).
 // The wheel has rules of its own (js/driving.js).
-const WAY = { AGAIN_MS: 3000, SLOW_MS: 6000, LONG_MS: 5 * 60000, NEAR: 1.2, LOOK_MS: 15000, GLANCE_MS: 2000 };
+const WAY = { AGAIN_MS: 3000, SLOW_MS: 6000, LONG_MS: 5 * 60000, SAME_MS: 12000, SAME: 4, SAME_NONE: 12, NEAR: 1.2, LOOK_MS: 15000, GLANCE_MS: 2000 };
 const wayOut = { on: false, x: 0, z: 0, since: 0, last: 0, until: 0, n: 0, bare: null, title: '', card: '', skip: null, look: null, looked: -1e9, near: 0, body: null };   // outside
 let wayOther = 0;          // (> 0: the caller of this walk has another way and is told at once)
 let wayJob = null;         // what he is at: { key, fn } (js/loopguard.js tryActivity)
@@ -58,6 +59,12 @@ function wayClock(H, d, now) {
     }
 
 // --- Outside -----------------------------------------------------------------------------------------
+// A job is kept because its way is shut, and from the same spot (or a few steps off it, with no way at all) the next one is as shut: no other five minutes there. At the
+// corner of the farm's fence he stood through six jobs, one after the other, till the evening (BUG-771)
+function waySame(p, none) {
+      const K = state.wayKept, F = K && typeof K === 'object' && K.from;
+      return Boolean(F) && Math.hypot(F.x - p.x, F.z - p.z) < (none ? WAY.SAME_NONE : WAY.SAME);
+    }
 function wayAtWork() { return Boolean(state.isBusy || state.isPracticing || state.isBuilding || state.isCollectingMail || wayJob); }
 function wayWaiting() { return wayOut.on && !state.riding; }   // (whoever waits for him to arrive waits for this too: js/holds.js keloSeeingTo)
 // A walk outside that ends with no way: true, he stays with it. false: as near as that is there, or nothing he is on an errand for
@@ -70,7 +77,8 @@ function wayHold(why, now = performance.now()) {
       if (!H.since || Math.hypot(H.x - t.x, H.z - t.z) > 0.3) Object.assign(H, { x: t.x, z: t.z, since: now, last: now, n: 0, bare: null, best: d, turns: 0 });
       wayClock(H, d, now);
       // (let go: the same walk begun again at once is told at once, not after another five minutes)
-      if (now - H.since > WAY.LONG_MS) { wayKeep(t); H.skip = { x: t.x, z: t.z, at: now }; wayLetGo(); return false; }
+      const same = waySame(p, why === 'no-path');
+      if (now - H.since > (same ? WAY.SAME_MS : WAY.LONG_MS)) { if (!same) wayKeep(t); H.skip = { x: t.x, z: t.z, at: now }; wayLetGo(); return false; }
       H.on = true; H.n++; if (H.bare) wayCard(H, 'wait', t); H.until = now + (why === 'stuck' && H.n < 3 ? 500 : H.n < 6 ? WAY.AGAIN_MS : WAY.SLOW_MS);
       return true;
     }
@@ -203,7 +211,8 @@ function wayTripAnew(trip, W, now = performance.now()) {
       // (the spot itself lies in something that stays: no waiting helps, its caller is told as ever, js/solid.js solidCovered)
       if (A.n > 1 && typeof solidCovered === 'function' && solidCovered(g, g.y)) { wayTripDone(trip); return false; }
       wayClock(A, Math.hypot(g.x - trip.pos.x, g.z - trip.pos.z), Math.max(now, A.last));
-      if (now - A.since > WAY.LONG_MS || A.shut) { if (!A.shut) wayKeep(null); wayTripDone(trip); return false; }
+      const same = waySame(trip.pos, false);
+      if (now - A.since > (same ? WAY.SAME_MS : WAY.LONG_MS) || A.shut) { if (!A.shut && !same) wayKeep(null); wayTripDone(trip); return false; }
       A.n++; A.last = A.until = now + (A.n < 5 ? WAY.AGAIN_MS : WAY.SLOW_MS); trip.walkS = 0;
       Object.assign(W, { tries: 0, aside: null, look: null, best: Infinity, since: now, wayAt: 0 });
       if (!trip.site && A.n > 1 && now - A.since > 12000 && typeof solidWayOutSteps === 'function') A.look = solidWayOutSteps({ x: trip.pos.x, z: trip.pos.z }, trip.pos.y, []);
@@ -292,7 +301,7 @@ function wayKeep(to) {
       const key = wayJob ? wayJob.key : h ? 'job:' + h.name : 'task';
       // (three times back and still shut: it ends as any job that could not be done, or he would do nothing else)
       const id = key + (task || goal || ''), n = wayKept.times.get(id) || 0; if (n >= 3) { wayKept.times.delete(id); return false; } wayKept.times.set(id, n + 1);
-      state.wayKept = { key, title: String(wayTitle() || '').slice(0, 80), to: to ? { x: +to.x.toFixed(2), z: +to.z.toFixed(2) } : null, at: Date.now(), task, goal, run: h && wayArgs(h) };
+      state.wayKept = { key, title: String(wayTitle() || '').slice(0, 80), to: to ? { x: +to.x.toFixed(2), z: +to.z.toFixed(2) } : null, from: (p => ({ x: +p.x.toFixed(2), z: +p.z.toFixed(2) }))(wayHere()), at: Date.now(), task, goal, run: h && wayArgs(h) };
       wayKept.fn = wayJob ? wayJob.fn : h ? () => h.fn(...h.args) : null; wayLookAt = Date.now() + WAY.LOOK_MS * 2;
       state.speechBubble = 'It is still shut. I\'ll do something else and come back to this first.';
       if (typeof savePersistentBrainState === 'function') savePersistentBrainState();

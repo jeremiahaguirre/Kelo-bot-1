@@ -342,8 +342,9 @@ function farmPathBlocked() {
       // each solid thing marks the squares it covers (every square used to ask every thing)
       for (const o of worldObstacles) {
         if (!farmInSite(o.x, o.z, 40)) continue;
-        const R = (o.hw === undefined ? o.r || 0 : Math.hypot(o.hw, o.hd)) + pad, c1 = Math.min(G.cols - 1, Math.floor((o.x + R - G.x0) / G.cell)), r1 = Math.min(G.rows - 1, Math.floor((o.z + R - G.z0) / G.cell));
-        for (let r = Math.max(0, Math.floor((o.z - R - G.z0) / G.cell)); r <= r1; r++) for (let c = Math.max(0, Math.floor((o.x - R - G.x0) / G.cell)); c <= c1; c++) {
+        // (as far as it reaches each way: the fence, 350 u long and as thick as a wire, asked at every square of the farm)
+        const box = o.hw !== undefined, wide = box && o.rot ? Math.hypot(o.hw, o.hd) : 0, X = (box ? wide || o.hw : o.r || 0) + pad, Z = (box ? wide || o.hd : o.r || 0) + pad, c1 = Math.min(G.cols - 1, Math.floor((o.x + X - G.x0) / G.cell)), r1 = Math.min(G.rows - 1, Math.floor((o.z + Z - G.z0) / G.cell));
+        for (let r = Math.max(0, Math.floor((o.z - Z - G.z0) / G.cell)); r <= r1; r++) for (let c = Math.max(0, Math.floor((o.x - X - G.x0) / G.cell)); c <= c1; c++) {
           if (G.blocked[r * G.cols + c] !== 1 && obstacleProbe(o, G.x0 + (c + 0.5) * G.cell, G.z0 + (r + 0.5) * G.cell).d < pad) G.blocked[r * G.cols + c] = 1;
         }
       }

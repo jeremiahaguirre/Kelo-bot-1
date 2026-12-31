@@ -267,6 +267,12 @@ aggregatePlantObstacles = function () {
       out.push({ x: P.office.x, z: P.office.z, r: 3.6 }, { x: P.weighbridge.x, z: P.weighbridge.z - 8.8, r: 2.6 }, { x: P.washout.x + 6, z: P.washout.z, r: 2.4 });
       return out;
     };
+// What is long there and in no list of a driver's (he knows it as it is drawn): the row of concrete barriers along the lake side and the stockpile with its bays, for his walks (js/farm2view.js farm2FenceElse)
+const PLANT_BARRIERS = { from: 8, to: 4, step: 4, long: 3.6, in: 1 };   // (from the west edge, to the east edge, one every step)
+function plantLongThings() {
+      const P = SITE.plants, B = PLANT_BARRIERS, n = Math.ceil((P.maxX - B.to - (P.minX + B.from)) / B.step), x0 = P.minX + B.from - B.long / 2, x1 = P.minX + B.from + (n - 1) * B.step + B.long / 2, SP = plantSpot('asphalt', 'stockpile');
+      return [{ x: (x0 + x1) / 2, z: P.maxZ - B.in, hw: (x1 - x0) / 2, hd: 0.4 }, ...[SP.z + 13, SP.z + 6, SP.z - 1.5].map(z => ({ x: SP.x, z, r: 3.3 })), ...[SP.z + 9.5, SP.z + 2.25].map(z => ({ x: SP.x - 1.5, z, hw: 3.25, hd: 0.25 }))].map(o => ({ ...o, ...(o.hw && { rot: 0, r: Math.hypot(o.hw, o.hd) }), farmFence: true }));
+    }
 // The Map tab: each plant's solids as footprints
 if (typeof minimapBuildings === 'function') {
   const plantSiteOrigBuildings = minimapBuildings;
@@ -359,7 +365,7 @@ buildAggregatePlantGround = function () {
         });
       });
       // Jersey barriers along the lake side and the east edge
-      for (let x = P.minX + 8; x < P.maxX - 4; x += 4) k.box(M.concrete, 3.6, 1.3, 0.8, x, gy(x, P.maxZ) + 0.65, P.maxZ - 1, 'Concrete jersey barrier');
+      for (let x = P.minX + PLANT_BARRIERS.from; x < P.maxX - PLANT_BARRIERS.to; x += PLANT_BARRIERS.step) k.box(M.concrete, PLANT_BARRIERS.long, 1.3, 0.8, x, gy(x, P.maxZ) + 0.65, P.maxZ - PLANT_BARRIERS.in, 'Concrete jersey barrier');
       k.flush();
       const sign = (text, x, z, ry, bg = '#1d4ed8') => {
         const sy = gy(x, z);

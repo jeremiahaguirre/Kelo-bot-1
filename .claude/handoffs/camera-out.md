@@ -1,3 +1,21 @@
+# Camera #24 = Camera inside #1 (2026-12-31), on fix/camera-inside (from fix/camera-out8 d1c072745 with trial/update4c 0a9eb1b47). READ FIRST. READY 1: TESTED SHA d250d075066a2955735bc438335ca2998119e76e (after it only notes and the sheet)
+Gates on it: affected tests 218 of 218 files (base 0a9eb1b47), build:site, build:web, smoke 175 models 0 page errors 0 local 4xx, live's six saves nothing lost, 0 page errors, 11 of 11 machines clear. Live = origin/main 73dd0b2fd. Full npm test NOT run. Sheet: camera-inside/inside-sheet.jpg (not yet shown to Jeremiah).
+## BUG-773, the view "Inside" (js/insidecam.js, tests/inside-view.test.js)
+- Fourth button and key I, only while he is aboard INSIDE_CABINS (helicopter, train). Another vehicle = one more line there (LA helicopter); the head of the file says what a line needs. The lens stands in the cabin's own frame; a drag turns it on its spot, wheel and pinch move it along near / at / far (all tested clear). Out after him by `out`, then the view before. A save keeps followCam, so it opens on Follow or Explore.
+- He and the cabin are drawn first (insideDrawFirst): train on Low 330 -> 219 ms. Rain and snow are cut out of the cabin in js/matterstate.js.
+- laCamFrame leaves cam 'alight' alone while the view is on: it ends that itself, the doors wait for it.
+| played | result |
+|---|---|
+| home flight, whole (d250d07) | 50 s in the view, head hidden 0.1 s, no jump, picture never wall-filled |
+| train to LA and back, whole (07f95cd; since then only draw order, material name, order of the rain's cut) | about 171 s, head behind the door's pole or frame 1.3 s in all, at most about 0.5 s at a time, only as he goes in or out; 5 frames of quick turn (0.13 rad) as the lens goes out after him |
+| ms a frame Follow / Inside (no graphics card) | train Low 226 / 221, High 748 / 520; helicopter Low 235-252 / 269-293 with the town in Inside's picture, 596-607 / 293-296 the other way; High 575-656 / 523-592 |
+| phones 320 and 390 wide | button 44 px high, row and bar keep their height |
+Cured on the way: helicopter lined inside, slits at the wall behind the seats, mast fairing through the cabin's roof (tools/blender/vehicles/helicopter.py); train walls lined (the lamp's white patch), tables up to the wall, door sills.
+Left, big: the train's seats are plain blocks, its door windows blank panels, his backpack goes through the seat back. Not looked at: other skins in this view, a gamepad, LA in the rain. BUG-774 (helicopter practice "no-room") is Join #20's.
+## Next, READY 2 (not begun)
+LA's other tower lifts (Tower A, Sky Lounge, bank, loft): camGone per lift with the same lines as fix/la-penthouse2 d57a3c33d; hidden twice 0.8 s round the wrecker's nose; the lens up to 1.2 u a frame as he sets off with a long rig (js/followrig.js fcamRigSetOff / fcamRigGoing: the time goes by the turn, not by the way); museum's head; oil change; the five vehicles.
+Tools (camera-inside/): ride.sh (S=<scratch> ride.sh <site> <out> heli|train <game s>; EVERY = game when no pictures are wanted), look.js (what the view sees), cost.cjs.
+
 # Camera #23 = Camera out #8 (2026-12-31), on fix/camera-out8 (from fix/camera-out7). READ FIRST. READY 2 below. READY 1: TESTED SHA a35945f9b (after it only notes and tools)
 ## READY 2 (part B, the last driving bits): TESTED SHA b1d2465de (after it only notes and tools)
 Gates on it: affected tests 148 of 148 files (base 39580f73), build:site, build:web, smoke 174 models 0 page errors 0 local 4xx, live's six saves nothing lost, 0 page errors, 11 of 11 machines clear. Checker 917c48a7ba. Full npm test NOT run. The newer trial not merged in, not tested with it. READY 1's plays were not all played again on it (farmhouse, Pacific Motors and the lamp post: on READY 1's code).

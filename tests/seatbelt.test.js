@@ -39,3 +39,8 @@ test('the model has the reel, the bolt, the buckle, the hanging strap and the to
   assert.ok(R.distanceTo(tongue) < 0.45, 'tongue ' + R.distanceTo(tongue)); assert.ok(L.distanceTo(buckle) < 0.45, 'buckle ' + L.distanceTo(buckle));
   assert.ok(reel.y < 1.40, 'no higher than under his head: from 1.55 it went through the back of it'); assert.ok(low.z > 0.48 && buckle.z < 0.07 && low.y < buckle.y);
 });
+test('a big head that rests on his shoulders: how deep the strap would lie in its underside is told, so that it goes further out there', () => {
+  const c = world(); c.keloHead = { matrixWorld: new THREE.Matrix4() }; vm.runInContext('_sbU.set(1, 0, 0); _sbO.set(0, 1, 0); _sbN.set(0, 0, 1); globalThis.deep = (H, head) => seatbeltInHead(H, new THREE.Vector3(), new Float32Array(head), new THREE.Matrix4());', c);
+  const H = [[0, 0], [0.5, 0.3], [1, 0]], under = (h, z = 0) => [0.4, h, z - 0.1, 0.6, h, z - 0.1, 0.5, h, z + 0.2];
+  assert.ok(c.deep(H, under(0.25)) > 0.04, 'in it'); assert.equal(c.deep(H, under(0.5)), 0, 'clear over it'); assert.equal(c.deep(H, under(0.25, 1)), 0, 'beside the strap'); assert.ok(X.SB.shares.every((f, i, L) => !i || f < L[i - 1]), 'further out each time');
+});

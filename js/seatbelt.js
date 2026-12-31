@@ -11,6 +11,7 @@ const SEATBELT = {
   steps: 30,                    // pieces along each of its two stretches
   on: 3.1, off_s: 2.6,          // seconds it takes him
   shares: [0.38, 0.26, 0.14, 0.02, -0.1],   // how far in from his shoulder to his neck it crosses it: the first of these where it is clear of his head (big heads rest on the shoulders: there it goes further out)
+  clear: 0.04,   // so far off his head at least: he turns it
   again: 0.5                    // a worn one is laid anew over him so often: he breathes, leans, changes his skin
 };
 const seatbelt = { id: null, k: 0, way: 0, t: 0, C: null, mesh: null, hold: null, hands: null, busy: false, cut: null, cutAt: -1, tongue: null };
@@ -167,7 +168,7 @@ function seatbeltLay(A, B, via, inv, keep, fresh) {
 function seatbeltInHead(H, A, head, inv) {
       const e = _sbM.multiplyMatrices(inv, keloHead.matrixWorld).elements, w = SEATBELT.half, U = _sbU, O = _sbO, N = _sbN, q = new Float64Array(9); let most = 0;
       const at = s => { for (let i = 1; i < H.length; i++) if (s <= H[i][0] && s >= H[i - 1][0]) return H[i - 1][1] + (H[i][1] - H[i - 1][1]) * (s - H[i - 1][0]) / Math.max(1e-6, H[i][0] - H[i - 1][0]); return -Infinity; };
-      const is = (s, h) => { const d = at(s) + SEATBELT.off - h; if (h > 0 && d > most) most = d; };
+      const is = (s, h) => { const d = at(s) + SEATBELT.clear - h; if (h > 0 && d > most) most = d; };
       for (let i = 0; i < head.length; i += 9) {
         for (let k = 0; k < 9; k += 3) { const x = head[i + k], y = head[i + k + 1], z = head[i + k + 2], a = e[0] * x + e[4] * y + e[8] * z + e[12] - A.x, b = e[1] * x + e[5] * y + e[9] * z + e[13] - A.y, c = e[2] * x + e[6] * y + e[10] * z + e[14] - A.z; q[k] = a * U.x + b * U.y + c * U.z; q[k + 1] = a * O.x + b * O.y + c * O.z; q[k + 2] = a * N.x + b * N.y + c * N.z; }
         if ((q[2] > w && q[5] > w && q[8] > w) || (q[2] < -w && q[5] < -w && q[8] < -w)) continue;

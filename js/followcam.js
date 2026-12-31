@@ -1734,7 +1734,7 @@ function fcamFadeOnIt(o) {
   for (const q of fcamNear) {
     const b = q.box; if (q.o === o) continue;
     // (what stands on it, or in it between its shelves: the table had faded, and its cups hung in the air)
-    if (bears && fcamStandsOn(q, B, long - 0.3) && !fcamFades.has(q.o)) { kin.push(q.o); continue; }
+    if (bears && fcamStandsOn(q, B, long - 0.3) && !fcamFades.has(q.o)) { if (fcamFadeable(q.o)) kin.push(q.o); continue; }   // (never what is to stay: a bath mat faded, and the tub, the basins and the taps went with it)
     if (q.many) continue;
     if (b[0] < B[0] - e || b[3] > B[3] + e || b[2] < B[2] - e || b[5] > B[5] + e || b[1] < B[1] - e || b[4] > B[4] + e) continue;
     let on = false;

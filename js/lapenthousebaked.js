@@ -131,7 +131,7 @@ function* laPhBakedOne(W, id, G, up, roof, nodes, floorY, wp) {
         const geo = q.geo.clone(); geo.applyMatrix4(m.multiplyMatrices(at, q.at)); geo.normalizeNormals();
         const set = LA_PH_EVEN.test(q.what) ? 'solid' : LA_PH_GLOWS.test(q.what) ? 'glow' : null;
         if (set) { const k = q.part + '|' + set; if (!even.has(k)) even.set(k, []); even.get(k).push([q.what, geo]); continue; }
-        const o = new THREE.Mesh(geo, laPhLook(W, room, q.what)); o.name = `la-ph-${id}-${q.part}-${q.what}`; o.receiveShadow = q.what !== 'glass'; o.castShadow = LA_PH_GREAT_SHADOW.test(q.what) && !C.roof.test(q.part); o.userData.laKeep = true; o.userData.fcamKeep = LA_PH_LINING.test(q.what) || (q.what === 'arabescato' && id !== 'great') || C.roof.test(q.part) || (C.up.test(q.part) && /^(walnut|books|props)$/.test(q.what)); group(q.part).add(o); yield;
+        const o = new THREE.Mesh(geo, laPhLook(W, room, q.what)); o.name = `la-ph-${id}-${q.part}-${q.what}`; o.receiveShadow = q.what !== 'glass'; o.castShadow = LA_PH_GREAT_SHADOW.test(q.what) && !C.roof.test(q.part); o.userData.laKeep = true; o.userData.fcamKeep = LA_PH_LINING.test(q.what) || (id !== 'great' && LA_PH_BUILT.test(q.what)) || C.roof.test(q.part) || (C.up.test(q.part) && /^(walnut|books|props)$/.test(q.what)); group(q.part).add(o); yield;
       }
       for (const [k, list] of even) { const [part, set] = k.split('|'), o = new THREE.Mesh(laPhEven(list, set), laPhEvenMat(W, room, set)); o.name = `la-ph-${id}-${part}-${set}`; o.receiveShadow = set === 'solid'; o.userData.laKeep = o.userData.fcamKeep = true; group(part).add(o); yield; }
       for (const part of new Set(note.floors.map(f => f.part))) { const mine = note.floors.filter(f => f.part === part); laPhLay(laPhBoards(mine.map(f => f.rect), mine[0].y, mine.map(f => f.light)), laPhLook(W, room, 'oak'), `la-ph-${id}-boards-${part}`, C.up.test(part) ? up : G); yield; }
@@ -142,6 +142,8 @@ function* laPhBakedOne(W, id, G, up, roof, nodes, floorY, wp) {
       return room;
     }
 // (floor, walls and what is built into them: for the lens they are walls. Each is one shape, and with one shelf before the lens all of the library went like a ghost, its floor with it)
+// (and in the smaller rooms what lies flat or is built in: under a mat that faded the floor has no light in its picture)
+const LA_PH_BUILT = /^(arabescato|towel|tread|oakfront|cedar|concrete|screed|feltwool|mirror|crystal|navywool|charcoal|screen|screentwo|water)$/;
 const LA_PH_LINING = /^(plaster|viola|art\d|rug|rugleaf|rugline|walnut|books)$/;
 const LA_PH_EVEN = /^(paint|porcelain|black|bronze|brass|steel|champagne|castgold|spandrel)$/, LA_PH_GLOWS = /^(led|bulb|opal|striplight|downlight|padlight)$/;
 // Several even surfaces as one shape: colour, and roughness and metal, on every point

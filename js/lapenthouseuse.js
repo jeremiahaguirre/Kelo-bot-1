@@ -149,7 +149,7 @@ async function laPhUse(W, ph, u, from = 'hall') {
         tick = setInterval(live, 50); live();
         const go = () => { if (hands) setKeloReach(hands, 10 * 60000, { held: true }); };
         if (book) setTimeout(() => book.read(), 2200);
-        if (u.seat && (!u.book || book)) { if (hands) setTimeout(go, 1500); if (u.seatFace) { await laWait(9000 / (LA_TIME_SCALE || 1) > ms / 3 ? ms / 3 : 9000 / (LA_TIME_SCALE || 1)); laFace(laPhYaw(...u.seatFace)); } await laSitFor(laPhP(ph, u.seat[0], u.seat[1], fy + u.seat[2]), ms / (LA_TIME_SCALE || 1), null, book ? 'read' : u.act || 'sit'); }
+        if (u.seat && (!u.book || book)) { if (hands) setTimeout(go, 1500); if (u.seatFace) { await laWait(9000 / (LA_TIME_SCALE || 1) > ms / 3 ? ms / 3 : 9000 / (LA_TIME_SCALE || 1)); laFace(laPhYaw(...u.seatFace)); } if (u.tub) indoorTrip.into = true;   /* (over the tub's rim and back: its wall held him in it, js/solid.js solidFree) */ try { await laSitFor(laPhP(ph, u.seat[0], u.seat[1], fy + u.seat[2]), ms / (LA_TIME_SCALE || 1), null, book ? 'read' : u.act || 'sit'); } finally { if (u.tub) indoorTrip.into = false; } }
         else { go(); await laWait(ms / (LA_TIME_SCALE || 1)); }
       } finally {
         clearInterval(tick); if (hands) clearKeloReach(hands); if (u.screen) laPhFilm(laPhMaterials(W)[u.screen], false);

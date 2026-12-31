@@ -32,10 +32,11 @@ def jar(x, y, z, k, h=.2, r=.055): turnedr(((.001, y), (r, y), (r, y + h), (r * 
 def scullery():
     """Its counter along x 17.4 with the sink at z 19.35, three shelves of crockery over it with a line of light under each, tall cupboards opposite, a stone floor."""
     w = furn.S; rn = random.Random(3)
-    slab(w, 15.862, 17.4, .0004, .0078, 16.524, 21.6, 'castfloor'); slab(w, 15.83, 15.861, 0, 3.4, 16.52, 21.6, 'plaster')   # (its own skin on the kitchen's wall)
+    slab(w, 15.862, 17.4, .0004, .0078, 16.524, 21.6, 'castfloor')['keep'] = 1;   # (seen in the joints only; bake.py bury would take it away)
+    slab(w, 15.83, 15.861, 0, 3.4, 16.52, 21.6, 'plaster')   # (its own skin on the kitchen's wall)
     for i in range(9):   # (stone tiles of 0.8 x 0.6 with their joints)
         for j in range(2): rbox(15.862 + j * .80, 16.654 + j * .80 if j == 0 else 17.40, .0005, .0095, 16.524 + i * .5655, 16.524 + i * .5655 + .562, 'arabescato', .0015)
-    slab(w, 16.93, 17.4, 0, .1, 17.6, 21.5, 'black'); solid(w, [(16.862, 17.4, .1, .878, 17.6, 21.5)], 'walnut', [(16.905, 17.315, .69, 1, 18.975, 19.725)])
+    slab(w, 16.93, 17.4, 0, .1, 17.6, 21.5, 'black'); solid(w, [(16.862, 17.4, .1, .878, 17.6, 21.5)], 'walnut', [(16.905, 17.315, .69, 1, 18.975, 19.725)])['keep'] = 1
     for i in range(6):
         a = 17.602 + i * .65
         if i in (1, 4): rbox(16.835, 16.861, .115, .868, a, a + .646, 'steel', .003, 2); real_tube(smoothpts([(16.834, .77, a + .06), (16.80, .775, a + .06), (16.80, .775, a + .586), (16.834, .77, a + .586)], 24), .008, 'steel'); rbox(16.832, 16.836, .80, .85, a + .22, a + .42, 'black', .001)
@@ -63,7 +64,7 @@ def scullery():
             z += rn.uniform(.0, .05)
     rbox(17.36, 17.383, .921, 1.33, 18.12, 18.42, 'walnut', .006); rbox(17.335, 17.358, .921, 1.24, 18.28, 18.5, 'tread', .006); jar(17.2, .92, 18.72, 'glazecream', .13, .05); [taper((17.2 + a * .02, .97, 18.72 + b * .02), (17.2 + a * .05, 1.24, 18.72 + b * .05), .009, .012, 'tread', .002) for a, b in ((1, 0), (-1, .6), (0, -1))]
     turnedr(((.001, .92), (.026, .92), (.026, 1.05), (.010, 1.07), (.010, 1.10), (.001, 1.10)), 17.33, 19.82, 'glazegreen', 22); P = drapeover(16.808, .84, 20.3, .34); prop('wooden_bowl_01', 17.12, .92, 21.0, .4, 1.1, 420); [ball(17.12 + a, .955 + b, 21.0 + c, .036, k, 14) for a, b, c, k in ((-.04, 0, .03, 'lemon'), (.04, .002, .02, 'lemon'), (0, .004, -.05, 'lime'))]
-    solid(w, [(15.862, 16.12, 0, 2.62, 18.4, 21.5)], 'walnut')   # (tall cupboards, shallow: crockery, the ironing board, linen)
+    solid(w, [(15.862, 16.12, 0, 2.62, 18.4, 21.5)], 'walnut')['keep'] = 1   # (tall cupboards, shallow: crockery, the ironing board, linen)
     for i in range(5): rbox(16.121, 16.139, .09, 2.60, 18.402 + i * .62, 19.018 + i * .62, 'walnut', .002); u = 18.402 + i * .62 + (.575 if i % 2 == 0 else .042); rbox(16.139, 16.157, .95, 1.35, u - .006, u + .006, 'bronze', .002)
     turnedr(((.001, .0), (.13, .0), (.142, .01), (.15, .50), (.146, .505), (.139, .5), (.13, .03), (.001, .03)), 16.03, 17.62, 'steel', 40); turnedr(((.001, .505), (.151, .505), (.151, .52), (.05, .56), (.001, .565)), 16.03, 17.62, 'steel', 40)
 def drapeover(x, y, z, w):

@@ -88,6 +88,7 @@ def bury(objs):
     B = BVHTree.FromPolygons(V, F); cut = 0; rn = random.Random(1); D = [Vector((math.cos(a) * math.sqrt(1 - h * h), math.sin(a) * math.sqrt(1 - h * h), h)) for a, h in [(i * 2.4, (i + .5) / 14) for i in range(14)]]
     for o in objs:
         me = o.data; bad = []
+        if o.get('keep'): continue
         if o['k'] in ('books', 'props', 'glass', 'curtain', 'sheer', 'oak', 'linen', 'bedlinen', 'cognac', 'rustpillow', 'sagepillow', 'linenpillow', 'blackhide', 'boucle', 'sage', 'rustwool', 'sagewool'): continue
         slab_ = ROOM != 'great' and o['k'] == 'plaster' and o.get('part') in ('upper', 'roof', 'base')   # (ceilings and what carries the boards: their upper sides are never seen)
         for f in me.polygons:

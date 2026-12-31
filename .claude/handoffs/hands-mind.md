@@ -1,3 +1,35 @@
+# Hands and mind #21 (2026-12-31), on fix/hands-mind17 (from #20's 654b0b3a). READ FIRST; #20's to #1's handoffs follow below. READY 7: 4de45550; READY 8: see section 3
+
+STOPPED at the context limit. Point 1 done. Point 2: the 115 cooking and pastime jobs played to their end, the worst cured; #12's 117 NOT played.
+
+## 1. Cured
+| what | cause | now |
+|---|---|---|
+| beach cruiser carried in the air before his face, 12 to 28 cm off | setCarriedObject | js/lacoast.js laWheelBike: at his hand on its wheels, one fist round the grip (it needs its axis, al/ar), the other hand on the saddle, 0 to 2 cm; the rack's end bike |
+| bow tie 39 cm; all costume pieces | he stood 81 cm off; closer, skinStepBack (js/skins.js) moves him 20 cm back, his head would go into the shelf above | pieces at the shelf's front edge; laTake and garageBendTo take squat: on his knees as far as his hands need. 1 to 3 cm |
+| surfboard 15 to 19 cm | `wide`: from 1.2 u off (#20's change; live 2 cm, but 11 cm in him) | to the rail before him, 4 to 5 cm (js/longtools.js keloLongRail picks that rail) |
+| watch 10 cm | a thin thing long to the front, hands as wide as it is long | keloCarrySize carryTurn: across him |
+| open hand on notice, float, wax | no grip asked | keloHandoffPinch; the float by its handle (laMugByHandle), it tips as he drinks |
+| la:studio:star "not there" | the list's entry: he had no star. NOT lost | all-jobs.cjs gives him one; it plays |
+| log smooth from the side | no `bark` in SURFACES | pastimeLogBark |
+| kite: one in the sky AND one in his hands; juggling: a ball held still | props beside what he carries | js/hobbies.js hobbyTakeAway / hobbyGiveBack, startKite, startJuggling. On open grass off the roads (hobbyOpenSpot): the old places were under a roof and in a wall |
+| scraper 23 cm | the bench was a round obstacle of 0.85 u, and choreStand does nothing on an indoor trip (tripWalk does) | he steps along the bench |
+| rule 14 cm in his head, sanding block 11 in his body | straight from the pack through him | round his side (js/projects.js swing) |
+| ball at the belt 12 cm | not low enough | asrsBeltPose squats: 3 cm |
+
+## 2. STILL WRONG
+- Welding gloves 17 cm, wire spool 11 cm as he takes them off the floor (do:synthesizeUnboundedExperience). He turns to them now: it changed NOTHING, the cause is not known. Look at asked against palms (scenes/scraper.xj.js prints both).
+- Mushroom Dome 11 cm in his head as he picks it up (was 16 in his body); telescope at the belt 12 cm, 5 in his body; unwrapping the 3D printer 13 cm; kite at the belt 9 cm in his head once.
+- 4 to 7 cm in his leg or body for a moment: shovel, jerry can, 3D printer, watering can, snowball. Rental surfboard 8 cm once.
+- Hobbies he does with nothing but arm waving were only looked at for kite and balls; yo-yo, frisbee, music and the like NOT looked at: the tables cannot tell.
+- Not played: #12's 117. Run: all-jobs.cjs --only ... --hands 1 --tools 1, about 40 s a job, two at a time.
+
+## 3. Gates of READY 8
+Affected against 5a6b4f9dce80f68645a8de487a50d6096f438ac8 on 922eb4c96de1e517cae7dcfd5b6422bf6e9cc4d7: 182 files, 1694 of 1695; the one (tests/soft-or-hard: a sandbox without the new helper) cured. After it js/welding.js and js/hobbies.js changed: their files run again, all passed. Both builds and smoke on the last code; live's six saves (10f29a7819b45cecd76ba6b04e9098e9a695f864) on 922eb4c9: 0 page errors, farms differ: nothing. NOT run: full npm test. Tables: tools-la-21.txt, tools-pastimes-21.txt (BEFORE the cures). Pictures: hands-sheet-17.jpg, hands-sheet-18.jpg, bike-grip.jpg.
+LEARNED: look at pictures of the job even when the table is clean: two kites, the ball that lay still and the street under his feet were in no number. Play with a build COPIED away, or the next build changes the page under it.
+Probes: scenes/hobby.xj.js (hb:k kite, hb:1, hb:3 balls), scraper.xj.js (KNOWN=), bench.xj.js.
+---
+
 # Hands and mind #20 (2026-12-31), on fix/hands-mind16 (from #19's 7249ab5d). READ FIRST; #19's to #1's handoffs follow below. READY 5b: 767be7b1, see section 3
 
 STOPPED at the context limit. Point 1 of the brief and BUG-776 done, of point 2 all but the pods and the bark; point 3 (the sweep) begun: section 4.

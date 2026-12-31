@@ -157,6 +157,8 @@ function keloHandoffUp(obj, opts) {
       // (skis and a jackhammer lie there as they are, js/longtools.js keloLongUpright: taken as if they stood, his hands were 62 cm over them)
       // (and what comes up to his thighs stands as far off, he bends over it: a sack of fertilizer was 15 cm in his face)
       if (!lies && !opts.from && (tall || u.hoH * obj.scale.y > 0.7)) keloHandoffFront(at, KELO_HANDOFF.tallAhead);
+      // (something wide: its near side clear of him. A dome he had made stood 16 cm in his body)
+      if (!lies && !opts.from && !shape && u.hoW / 2 + 0.36 > KELO_HANDOFF.tallAhead) keloHandoffFront(at, Math.min(1.3, u.hoW / 2 + 0.36));
       let stood = null;
       if (lies) {
         scene.attach(obj);

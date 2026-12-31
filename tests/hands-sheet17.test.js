@@ -45,3 +45,18 @@ test('his fingers shut on a sheet by its edges and round a jar, not on a box; ne
   assert.equal(at(0.35, 0.45, 0.002), 0.72); assert.equal(at(0.14, 0.2, 0.14), 0.5); assert.equal(at(0.6, 0.4, 0.4), null); assert.equal(at(0.35, 0.45, 0.002, { handBars: {} }), null);
   H.up = {}; assert.equal(at(0.35, 0.45, 0.002), null);
 });
+
+test('juggling: no hand ever holds two balls, every ball leaves one hand and comes to the other, his hands move without a jump', () => {
+  const s = src('hobbies.js'), M = new Function(s.match(/^const HOBBY_JUGGLE = .*$/m)[0] + '\n' + cut(s, 'hobbyJuggleHand') + '\n' + cut(s, 'hobbyJuggleBall') + '; return { J: HOBBY_JUGGLE, hand: hobbyJuggleHand, ball: hobbyJuggleBall };')();
+  for (const n of [1, 3]) {
+    const last = Array(n).fill(null), was = [null, null];
+    for (let t = 1.5; t < 8; t += 1 / 120) {
+      const at = Array.from({ length: n }, (_, i) => M.ball(n, i, t)), hold = at.filter(b => b.h !== null).map(b => b.h);
+      assert.equal(new Set(hold).size, hold.length, `two balls in a hand at ${t.toFixed(2)}`);
+      at.forEach((b, i) => { if (b.h === null) last[i] = b; else if (last[i]) { assert.equal(b.h, last[i].to, 'caught where it was thrown to'); last[i] = null; } });
+      for (const h of [0, 1]) { const v = M.hand(n, h, t, new THREE.Vector3()); if (was[h]) assert.ok(v.distanceTo(was[h]) < 0.04, 'smooth'); was[h] = v; assert.equal(Math.sign(v.x), h ? 1 : -1); }
+      // (a hand that holds a ball is on its scoop, from the outside in)
+      at.forEach(b => { if (b.h !== null) assert.ok(b.u < M.J.rest); });
+    }
+  }
+});

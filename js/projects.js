@@ -553,12 +553,14 @@ function projectStackGone(stack) {
 async function projectTools(reach) {
       if (typeof woodToolMake !== 'function' || typeof woodGlb !== 'function' || typeof keloGroup === 'undefined' || !keloGroup || typeof woodOwnPoint !== 'function') return null;
       try { const rec = woodGlb(WOOD_TOOL_FILE); if (!rec.scene) await Promise.race([rec.promise, new Promise(q => setTimeout(q, 5000))]); if (!rec.scene) return null; } catch (e) { return null; }
-      const T = {}, A = new THREE.Vector3(), PACK = [-0.13, 1.0, -0.2], pq = new THREE.Quaternion(), pp = new THREE.Vector3(); let on = null;
+      const T = {}, A = new THREE.Vector3(), PACK = [-0.17, 1.0, -0.27], ROUND = [[-0.52, 0.95, -0.25], [-0.46, 1.0, 0.32]], B = [0, 1, 2].map(() => new THREE.Vector3()), pq = new THREE.Quaternion(), pp = new THREE.Vector3(); let on = null;
       // (one hand on its handle, the other on its second grip or, held, on the work)
       const hands = held => { const g = on.userData.grips; on.updateWorldMatrix(true, true); g.r.getWorldPosition(reach.l); if (g.l) g.l.getWorldPosition(reach.r); else if (held) reach.r.copy(held); woodToolGrips(on, reach); };
       const swing = async (pose, back, ms) => projAnimate(ms, q => {
         const k = back ? 1 - q : q, e = k * k * (3 - 2 * k), grow = Math.min(1, k / 0.3); const held = pose(); pp.copy(on.position); pq.copy(on.quaternion); woodToolAt(on, woodOwnPoint(...PACK, A), keloGroup.rotation.y - Math.PI / 2, -1.2);
-        on.position.lerp(pp, e); on.position.y += Math.sin(Math.PI * e) * 0.12; on.quaternion.slerp(pq, e); on.scale.setScalar(WOOD_U * Math.max(0.02, grow)); hands(held);
+        // (round his side, not through him: straight from his back to the work the rule went 14 cm through his head, the block 11 cm through his body)
+        const [b0, b1, b2] = B, f = 1 - e; b0.copy(on.position); woodOwnPoint(...ROUND[0], b1); woodOwnPoint(...ROUND[1], b2);
+        on.position.set(0, 0, 0).addScaledVector(b0, f * f * f).addScaledVector(b1, 3 * f * f * e).addScaledVector(b2, 3 * f * e * e).addScaledVector(pp, e * e * e); on.quaternion.slerp(pq, e); on.scale.setScalar(WOOD_U * Math.max(0.02, grow)); hands(held);
       });
       return {
         async out(kind, pose) { on = T[kind] || (T[kind] = woodToolMake(kind)); if (!on || !on.userData.grips.r) { on = null; return false; } on.userData.solidPass = 'in his hands'; scene.add(on); if (typeof keloHeldTool !== 'undefined') keloHeldTool.obj = on; await swing(pose, false, 900); return true; },

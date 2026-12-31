@@ -1,7 +1,7 @@
-// node split.cjs <machines> [open s = 45] [real s for a second of the game's clock = 0.6]: the entries of part1-4.txt (and grown.txt, their lines marked "G ") shared out over so many machines, longest first, each entry on one
-// machine only; prints how long each would take with two pages at a time, and writes share-<i>.txt / share-grown-<i>.txt. Seconds from live's counts (../../live-count), from join21's for the grown game; an entry without one: 300 s.
+// node split.cjs <machines> [open s = 45] [real s for a second of the game's clock = 0.28]: the entries of part1-4.txt (and grown.txt, their lines marked "G ") shared out over so many machines, longest first, each entry on one
+// machine only; prints how long each would take with two pages at a time, and writes share-<i>.txt / share-grown-<i>.txt. Seconds from live's counts (../../live-count), from join21's for the grown game; an entry without one: 300 s. (0.28 measured 2026-12-31 on 4 cores, two pages at a time: seven garage jobs, 7115 s of the clock, in 19 min)
 const fs = require('fs'), path = require('path'), D = __dirname, rd = f => fs.readFileSync(path.join(D, f), 'utf8').trim().split('\n').filter(Boolean), js = f => JSON.parse(fs.readFileSync(path.join(D, f), 'utf8'));
-const [m, open = 45, rate = 0.6] = process.argv.slice(2).map(Number), T = {}, G = {};
+const [m, open = 45, rate = 0.28] = process.argv.slice(2).map(Number), T = {}, G = {};
 for (const i of [1, 2, 3, 4]) for (const [k, e] of Object.entries(js(`../../live-count/live-${i}.json`).entries)) T[k] = e.s;
 for (const [k, e] of Object.entries(js('../join21/grown-new.json'))) G[k] = (e.build || e).s;
 const all = [...[1, 2, 3, 4].flatMap(i => rd(`part${i}.txt`)).map(k => ({ k, s: T[k] })), ...rd('grown.txt').map(k => ({ k, g: 1, s: G[k] }))], seen = new Set(), none = all.filter(e => !Number.isFinite(e.s)).length;

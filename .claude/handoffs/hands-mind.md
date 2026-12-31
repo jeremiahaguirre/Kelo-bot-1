@@ -1,3 +1,26 @@
+# Hands and mind #23 (2026-12-31), on fix/hands-mind19 (from #22's 387275bd). READ FIRST; #22's to #1's handoffs follow below. READY 11: 7837b68a; READY 12: section 4
+
+## 1. Skateboard and #22's section 5
+| what | cause | now |
+|---|---|---|
+| the skateboard went through whatever came onto its way | the stretch was asked for before the ride only | js/hobbyplay.js hpSkateStep, hobbySkateRoom: brakes, steps off on the side with room, waits, after 6 s the other way; what was just put down is looked at at once (hobbySkateNews). Dog and robot friend make way (js/companions.js hobbyRolls). Played: ball, crate, dog, e-scooter. Somebody on foot: NOT played |
+| pickup wheel off the hub, 16.7 cm in him | pulled 0.75 u towards him, he stands 0.84 off | 0.3 u: 5 cm |
+| Mushroom Dome set down, 14.9 | bent right down over it, 0.55 u off | keloHandoffDown has the taking's rule: 3.0 |
+| printer's box: chest 11 cm in its side, lid palm 15 | leaned over the box to lay the lid beyond it | tall box further off, he turns to lay the lid down: 0 and 5 |
+| violin plucked, "A keyboard" a computer's, kept fish gone | | hpViolin with a bow; piano keys, turned to him; fish into his pack, or three bites first when hungry without a stove (js/pastimes.js) |
+
+## 2. LA's pastimes in pictures (sheet: .claude/handoffs/hands-sheet-21.jpg)
+| pastime | seen | cured |
+|---|---|---|
+| roller coaster | the cars NEVER turned or tilted with the track (lookAt takes a world point); he sat askew, a frame and more behind the car, arms hanging while he said "hold on", got in through its side | js/lacoast.js: turned in the pier's frame, his seat in the car's own frame (0.15 u ahead all round, measured), hands on the lap bar (5 cm), boarding.js 'coaster' step over the side, platform raised to the floor of the cars, sign higher |
+| arcade | hands right, screen blank yellow | laArcadeGame: a game that follows his stick and button |
+| carousel, bike rental, beach (swim, bodysurf), park | right as far as the pictures show | nothing done |
+
+## 3. STILL WRONG
+1. Tire changer: the wheel 5 to 7 cm in his leg, as before. Mountain bike front wheel (#22's point 3) not touched.
+2. #12's 117: see section 5 if there is one, else NOT swept.
+Scenes: skate-way, fish-keep, la-pastime (.xj.js: any LA job filmed moving; WHEN, CARD, VIEW, FRAME), lean.xj.js now measures settings down too (DOWN). all-jobs --known skips 28 s of listing. The page forbids eval: put expressions into the script.
+
 # Hands and mind #22 (2026-12-31), on fix/hands-mind18 (from #21's 3ea8ed42). READ FIRST; #21's to #1's handoffs follow below. READY 9: section 3; READY 10: section 6
 
 ## 1. Pastimes, every one looked at (three moments each)

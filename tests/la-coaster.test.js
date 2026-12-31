@@ -21,7 +21,7 @@ test('the cars are turned in the frame they stand in, and drawn where he is draw
 test('he gets in over its low side: both feet higher than it while they cross it, and down inside', () => {
   const S = new Function(cut(src('boarding.js'), 'const STEP_OVER = {', 'const STEP_FOOT_S') + '; return STEP_OVER.coaster;')(), rim = 0.31 + 0.02, side = z => Math.abs(z - 0.53) < 0.06;   // (m over the platform; the side stands from .515 to .564 out)
   const seat = { in: [0.4, 0.17, -0.12], out: [0.4, 0.17, 0.12] };
-  for (const f of ['in', 'out']) { let was = S.stand[f], crossed = 0; const keys = [...S.keys.map(k => (k[f] === 'seat' ? seat[f] : k[f] || was)), seat[f]]; for (const k of keys) { for (let u = 0; u <= 1; u += 0.02) { const p = was.map((v, i) => v + (k[i] - v) * u); if (side(p[2])) { crossed++; assert.ok(p[1] - 0.06 > rim, f + ' foot through the side at ' + p); } } was = k; } assert.ok(crossed, f + ' never crosses'); }
+  for (const f of ['in', 'out']) { let was = S.stand[f], crossed = 0; const keys = [...S.keys.map(k => (k[f] === 'seat' ? seat[f] : k[f] || was)), seat[f]]; for (const k of keys) { for (let u = 0; u <= 1; u += 0.02) { const p = was.map((v, i) => v + (k[i] - v) * u); if (side(p[2])) { crossed++; assert.ok(p[1] - 0.094 > rim, f + ' foot through the side at ' + p); } } was = k; } assert.ok(crossed, f + ' never crosses'); }
 });
 test('the arcade game goes with his stick and his button: it is hit only by shots, and runs on for minutes', () => {
   let n = 0; const rnd = () => (n = (n * 16807 + 11) % 2147483647) / 2147483647, make = new Function(cut(coast, 'function laArcadeGame', '// ...on the screen of machine m') + '; return laArcadeGame;')();

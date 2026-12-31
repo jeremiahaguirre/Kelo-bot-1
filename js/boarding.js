@@ -153,12 +153,12 @@ const STEP_OVER = {
     { t: 0.4, hips: [-0.03, 0.7, 0.14], in: 'seat', lean: 0.1 }], sit: 0.85 },
   // a roller coaster's car at its platform, its floor level with it (js/lacoast.js): over its low side, 0.34 high, one foot in, down on the bench, the other after it, under the lap bar
   coaster: { stand: { hips: [0.05, 0.64, 0.78], out: [0.06, 0, 0.85], in: [0.04, 0, 0.71], lean: 0.05, hold: 1 }, foot: 'in', keys: [
-    { t: 0.4, hips: [0.05, 0.655, 0.76], in: [0.06, 0.48, 0.64], toe: 0.2, lean: 0.1, knee: 0.1 },
-    { t: 0.75, hips: [0.05, 0.665, 0.6], in: [0.1, 0.5, 0.42], toe: 0.1, lean: 0.12, knee: 0.1 },
-    { t: 1.1, hips: [0.06, 0.62, 0.42], in: [0.3, 0.42, 0.16], toe: 0, lean: 0.1 },
-    { t: 1.45, hips: [0.07, 0.52, 0.24], in: 'seat', out: [0.1, 0.3, 0.72], lean: 0.02 },
-    { t: 1.75, hips: [0.08, 0.47, 0.12], in: 'seat', out: [0.12, 0.5, 0.58], lean: -0.05 },
-    { t: 2.05, hips: [0.08, 0.45, 0.05], in: 'seat', out: [0.24, 0.46, 0.34], lean: -0.05 }], sit: 2.5 },
+    { t: 0.35, hips: [0.05, 0.655, 0.76], in: [0.06, 0.48, 0.64], toe: 0.2, lean: 0.1, knee: 0.1 },
+    { t: 0.65, hips: [0.05, 0.665, 0.6], in: [0.1, 0.5, 0.42], toe: 0.1, lean: 0.12, knee: 0.1 },
+    { t: 0.96, hips: [0.06, 0.62, 0.42], in: [0.3, 0.42, 0.16], toe: 0, lean: 0.1 },
+    { t: 1.26, hips: [0.07, 0.52, 0.24], in: 'seat', out: [0.1, 0.3, 0.72], lean: 0.02 },
+    { t: 1.52, hips: [0.08, 0.47, 0.12], in: 'seat', out: [0.12, 0.5, 0.58], lean: -0.05 },
+    { t: 1.78, hips: [0.08, 0.45, 0.05], in: 'seat', out: [0.24, 0.46, 0.34], lean: -0.05 }], sit: 2.18 },
   // a carousel horse, stopped with its stirrup low, from the step beside it (js/lacoast.js): up in the stirrup, the leg over its back
   horse: { stand: { hips: [-0.04, 0.64, 0.55], out: [0.03, 0, 0.62], in: [-0.18, 0, 0.49], lean: 0.04, turn: 0.35, hold: 1 }, foot: 'out', keys: [
     { t: 0.45, hips: [-0.04, 0.87, 0.5], out: 'seat', lean: 0.12, turn: 0.3 },

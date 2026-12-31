@@ -113,8 +113,17 @@ for o in own:   # (a key's front stands right before the black rail, no light re
 THIN = []   # (sheer cloth, each its place in the picture: light goes through it, so its folds have no dark side; the bake knows one side only)
 for o in own:
     if o['k'] == 'sheer' and o.get('sheet'): q = np.empty(len(o.data.loops) * 2, 'f'); o.data.uv_layers['UVLight'].data.foreach_get('uv', q); q = q.reshape(-1, 2); THIN.append((q.min(0), q.max(0)))
+BARS = []   # (the frames' bars run through each other: where one lies in another it is dark, and a bar two points wide was black all along its edge)
+for o in own:
+    if o['k'] == 'zinc':
+        q = np.empty(len(o.data.loops) * 2, 'f'); o.data.uv_layers['UVLight'].data.foreach_get('uv', q); q = q.reshape(-1, 2)
+        for f in o.data.polygons: t = q[list(f.loop_indices)]; BARS.append((t.min(0), t.max(0)))
 def through(a):
     n = len(a)
+    for lo, hi in BARS:
+        x0, y0 = np.floor(lo * n).astype(int); x1, y1 = np.ceil(hi * n).astype(int); b = a[y0:y1, x0:x1]; l = b.mean(2)
+        if l.size < 2: continue
+        t = float(np.quantile(l, .8)); low = np.maximum(l, 1e-5); a[y0:y1, x0:x1] = np.where((l < .45 * t)[..., None], np.median(b[l >= t], axis=0) * .6 if (l >= t).any() else b, b)
     for lo, hi in THIN:
         x0, y0 = np.floor(lo * n).astype(int) - 2; x1, y1 = np.ceil(hi * n).astype(int) + 2; b = a[y0:y1, x0:x1]; ax = 1 if y1 - y0 > x1 - x0 else 0; v = np.quantile(b[2:-2, 2:-2], .85, axis=ax, keepdims=True); v = np.concatenate([v.take([0, 0], 1 - ax), v, v.take([-1, -1], 1 - ax)], 1 - ax)
         k = 9; pad = [(0, 0)] * 3; pad[1 - ax] = (k, k); w = np.pad(v, pad, mode='edge'); v = np.stack([w.take(range(i, i + v.shape[1 - ax]), 1 - ax) for i in range(2 * k + 1)]).mean(0); a[y0:y1, x0:x1] = np.broadcast_to(v, b.shape)

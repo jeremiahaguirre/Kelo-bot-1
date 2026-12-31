@@ -100,7 +100,15 @@ describe('Inside: the button and the view', () => {
     const r = JSON.parse(runInCtx(ctx, `const part = (g, m, o) => { const q = new THREE.Mesh(new THREE.BoxGeometry(), m); q.renderOrder = o; g.add(q); return q; }, B = THREE.MeshBasicMaterial;
       const P = [part(keloHead, new B(), 0), part(car.group, new B(), 3), part(car.group, laFloor, 0), part(car.group, new B({ transparent: true }), 5), part(scene, new B(), 0)], now = () => P.map(p => p.renderOrder);
       inTrain(SEAT); insideCamStart(); insideCamFrame(1 / 30); const a = now(); insideCamToggle(); JSON.stringify([a, now()])`));
-    assert.deepEqual(r, [[-30, -20, -10, 5, 0], [0, 3, 0, 5, 0]]);
+    const [him, wall, floor, glass, land] = r[0];
+    assert.ok(him < wall && wall < floor && floor < land, String(r[0])); assert.equal(glass, 5); assert.deepEqual(r[1], [0, 3, 0, 5, 0]);
+  });
+  it('the shell behind the lining is not drawn while the lens is in there, but throws its shadow still, and is drawn again once it goes out', async () => {
+    const ctx = await ctxInside();
+    const r = JSON.parse(runInCtx(ctx, `const M = laTrainMaterials(), paint = new THREE.MeshBasicMaterial(); laTrainMaterials = () => ({ ...M, body: paint }); const o = new THREE.Mesh(new THREE.BoxGeometry(), paint); car.group.add(o);
+      const drawn = () => { const was = o.geometry.drawRange.count; o.onBeforeRender(); const n = o.geometry.drawRange.count; o.onAfterRender(); return [n > 0, o.geometry.drawRange.count === was]; };
+      const a = drawn(); inTrain(SEAT); insideCamStart(); insideCamFrame(1 / 30); const b = drawn(); insideCam.leaving = { way: [], i: 0, t: 0 }; const c = drawn(); insideCam.leaving = null; insideCamToggle(); JSON.stringify([a, b, c, drawn(), o.visible])`));
+    assert.deepEqual(r, [[true, true], [false, true], [true, true], [true, true], true]);
   });
   it('the trip is broken off and he is somewhere else: the view before at once, not a lens left behind', async () => {
     const ctx = await ctxInside();

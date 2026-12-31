@@ -16,7 +16,8 @@
 //   glass       which sides one looks out through, and only through which the lens may leave
 //   spot(c)     { near, at, far }: the lens's line, nearest to him first
 //   out(c)      the way out after him, points
-//   late(o)     (if there is one) parts drawn after the rest of the cabin
+//   order(o)    (if there is one) in which turn its parts are drawn, 0 first: what stands before the rest first, and what is dear and mostly hidden last
+//   shell(o)    (if there is one) parts nobody in there sees, the outside behind its lining: not drawn while the lens is in, but they throw their shadow
 //   fov         the picture's height in degrees, on a wide screen
 
 const INSIDE_FOV_WIDE = 52;      // on a tall narrow screen the picture is at least so many degrees wide
@@ -59,12 +60,14 @@ const INSIDE_CABINS = [
       return { key: 'train:' + laTrip.camAt.car + ':' + seat.x + ':' + seat.z, frame: car.group, seat, door: laTrip.camAt.door, side: laTrip.camAt.side };
     },
     root: () => indoorTrip.pos,
-    late: o => o.material === laTrainMaterials().floor,   // (its shade costs the most: after what stands on it)
+    // (seats, then the walls' panels and all that stands before them, the floor last: its shade costs the most)
+    order(o) { const M = laTrainMaterials(), m = o.material; return o.isInstancedMesh ? (/seat_far/.test(o.name) ? 1 : 0) : m === M.trim ? 1 : m === M.floor ? 9 : 2; },
+    shell(o) { const M = laTrainMaterials(), m = o.material; return m === M.body || m === M.stripe || m === M.roof || m === M.under || m === M.bogie || m === M.wheel; },
     get box() { const C = LA_CAR; return [-C.len / 2 + 0.6, C.len / 2 - 0.6, C.floor + 1.0, C.floor + C.inside - 0.75, -C.w / 2 + 0.35, C.w / 2 - 0.35]; },
     solids(c) {
       const C = LA_CAR, F = C.floor, out = [];
       for (const d of [-C.doorX, C.doorX]) for (const o of [-1, 1]) out.push([d + o * 1.45 - 0.04, d + o * 1.45 + 0.04, F, F + C.inside, 0.55 * o - 0.04, 0.55 * o + 0.04]);
-      for (const b of LA_BAYS) for (const dir of [-1, 1]) for (const s of [-1, 1]) { const x = b - dir * 1.16; out.push([x - 0.16, x + 0.16, F, F + LA_SEAT_H + 0.92, Math.min(s * 0.69, s * 2.19), Math.max(s * 0.69, s * 2.19)]); }
+      for (const b of LA_BAYS) for (const dir of [-1, 1]) for (const s of [-1, 1]) { const x = b - dir * 1.25; out.push([x - 0.14, x + 0.14, F, F + LA_SEAT_H + 1.02, Math.min(s * 0.69, s * 2.19), Math.max(s * 0.69, s * 2.19)]); }
       return out;
     },
     glass: ['left', 'right'],
@@ -107,9 +110,19 @@ function insideHead(cabin, frame, out) {
 // all its parts have the car's middle for theirs, so by itself the land came first). Put back when the frame changes or the view ends
 const insideFirst = [];
 function insideDrawFirst(cabin, frame) {
-      insideFirst.forEach(([o, was]) => { o.renderOrder = was; }); insideFirst.length = 0; if (!frame) return;
-      const go = (root, k) => root.traverse(o => { if (!o.isMesh || !o.material || [].concat(o.material).some(m => m.transparent)) return; insideFirst.push([o, o.renderOrder]); o.renderOrder = k(o); });
-      go(frame, o => (cabin.late && cabin.late(o) ? -10 : -20)); go(keloGroup, () => -30);
+      insideFirst.forEach(([o, was, before, after]) => { o.renderOrder = was; if (before) { o.onBeforeRender = before; o.onAfterRender = after; } }); insideFirst.length = 0; if (!frame) return;
+      const go = (root, k) => root.traverse(o => {
+        if (!o.isMesh || !o.material || [].concat(o.material).some(m => m.transparent)) return;
+        const shell = root === frame && cabin.shell && cabin.shell(o); insideFirst.push(shell ? [o, o.renderOrder, o.onBeforeRender, o.onAfterRender] : [o, o.renderOrder]); o.renderOrder = k(o);
+        if (shell) insideUnseen(o);
+      });
+      go(frame, o => (cabin.order ? cabin.order(o) : 0) - 20); go(keloGroup, () => -30);
+    }
+// In the picture (never in the shadow's) nothing of this mesh is drawn while the lens is in there
+function insideUnseen(o) {
+      const before = o.onBeforeRender, after = o.onAfterRender, G = o.geometry; let n = null;
+      o.onBeforeRender = function (...a) { before.apply(this, a); if (insideCam.on && !insideCam.leaving) { n = G.drawRange.count; G.drawRange.count = 0; } };
+      o.onAfterRender = function (...a) { if (n !== null) { G.drawRange.count = n; n = null; } after.apply(this, a); };
     }
 
 function insideCamStart() {

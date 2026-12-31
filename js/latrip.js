@@ -1315,6 +1315,7 @@ async function laTripStart(reason = 'Off to LA') {
         walking.catch(() => {});   // (broken off while the train is made: said below, once)
         // (the train is made now, a few ms a frame while he walks, and drawn when it comes; its lights are prepared for on the way)
         if (!document.hidden) { await keloNextFrame(); await keloNextFrame(); if (laTrip.abort) throw new Error('aborted'); }   // (not in the frame he sets off in: his way is looked for in that one)
+        if (typeof laTrainInsideLoad === 'function') await laTrainInsideLoad();   // (its inside's model; here already as a rule)
         laTrip.train = await laInFrames(laBuildTrainSteps(), LA_SLICE_SEEN_MS);
         const trainReady = laPrepareForTrain(laTrip.train).catch(e => { if (String(e && e.message) !== 'aborted') console.warn('LA train', e); });
         // (the station's own shapes and the train's go to the graphics card on the way too, a few a frame: js/shaderwarm.js)
@@ -1512,6 +1513,7 @@ async function laTripReturn() {
         const W = laWorld, L = W.station;
         // (no train in the station yet: one is waiting on platform 1)
         if (!laTrip.train) {
+          if (typeof laTrainInsideLoad === 'function') await laTrainInsideLoad();
           laTrip.train = laBuildTrain();
           laTrip.walkRoot.add(laTrip.train.group);
           laOnLayers(laTrip.train.group);

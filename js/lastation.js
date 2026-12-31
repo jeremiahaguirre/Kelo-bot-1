@@ -136,7 +136,7 @@ function laStationMaterials(W) {
         asphalt: M.asphalt, paint: M.paint, paving: M.paving, kerb: M.concrete, soft: std(0xffffff, 0.96, 0, { vertexColors: true })
       };
       // (LA has 17 lamps, by day nearly all of them dark, and each dot of a pane worked out every one: what gives it no light is left out, js/lacoast.js)
-      for (const k of ['pane', 'paneunder', 'balustrade', 'clear', 'lamp', 'letters', 'pale', 'white', 'soft']) if (m[k].onBeforeCompile === THREE.Material.prototype.onBeforeCompile) m[k].onBeforeCompile = laDarkLightsOut;
+      for (const k of ['pane', 'paneunder', 'balustrade', 'clear', 'lamp', 'letters', 'pale', 'white', 'soft']) if (m[k].onBeforeCompile === THREE.Material.prototype.onBeforeCompile) m[k].onBeforeCompile = sh => laDarkLightsOut(sh);
       // (black glass gives nothing back of the even light round it: that is not looked up, only what it mirrors)
       paneunder.onBeforeCompile = sh => { laDarkLightsOut(sh); sh.fragmentShader = sh.fragmentShader.replace('#include <lights_fragment_maps>', () => THREE.ShaderChunk.lights_fragment_maps.replace('iblIrradiance += getIBLIrradiance( geometryNormal );', '')); };
       m.soft.userData.finish = 'canvas'; m.coat.userData.finish = m.steel.userData.finish = 'painted';   // (painted posts and beams: taken for bare steel, they had its brushed grain, like wood)

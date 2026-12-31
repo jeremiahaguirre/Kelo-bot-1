@@ -1,4 +1,6 @@
-# Farm implements (BUG-770), fix/farm-implements, trial/update4c 220840307 merged in. NOT READY: the plough works whole, his hands at the top link and hoses, two gates and the sheet are open
+# Farm implements (BUG-770), fix/farm-implements, trial/update4c 220840307 merged in. NOT READY: the plough works whole, his hands at the top link and hoses, the gates below and the sheet are open
+
+PAUSED 2026-12-31 by the coordinator (six machines). A fresh machine goes on at "Next" below.
 
 Pictures: fix-farm-implements/plough-so-far.jpg (at work, boards with soil, rolling over, both pins, hoses). Play scripts beside it, run with
 `OUT=<pics> S=<folder with farm.json> LEVEL=high STEP=66 W=800 HH=500 node .claude/handoffs/fix-farm-sheds3/play.cjs _site <script> '<json>'`; farm.json: .claude/handoffs/fresh-eyes3b/farm.json (its big tractor is the 4WD).
@@ -14,13 +16,13 @@ Pictures: fix-farm-implements/plough-so-far.jpg (at work, boards with soil, roll
 - Ground (js/farmsoil.js, new): slices, clods, prints, dust; dust was counted (12 puffs), not looked at. Strip's end: worked on as the plough passes (op.tail); at the next strip's start 2.9 u by the first bottom were left over and then turned at once, before the change that counts the last bottoms too (not run again).
 - Grass: none a step (0.9 u) round a field (js/realism.js), the border tufts stand further out where it is worked (js/crops.js). Two or three blades still stood in the first slice in the picture.
 - Time: 18 strips took 1305 s, on 50a6c5b76 1262 s: 3 % SLOWER, one turn alone 20 s (strip 2 to 3). Not cured.
-- Tests: tests/farm-hitch-model.test.js 4 of 4. Affected list: see the last line.
+- Tests: tests/farm-hitch-model.test.js 4 of 4. Affected list against 220840307, file by file, stopped at the pause: 103 of 157 files run, 841 tests pass, 1 fails (graphics-level-names.test.js, over scripts/la-rest-pairs.cjs, which came with trial/update4c and was not touched here). The 54 files not run: fix-farm-implements/tests-not-run.txt; an earlier run of the whole list came to no end in 25 minutes, cause not found, so give each file a time limit. faded-still-solid and farm-gate failed first (farm.js without farmhitch.js), cured, 27 of 27. build:site and build:web done; smoke: 175 real models, 0 page errors.
 
 ## Next, in this order
 1. Top link: its end lies 1.43 m up in the middle, his shoulder is at 0.98 m and his arm 0.74 m long. Give the link a turnbuckle handle that reaches 0.12 m to the left (linkage() in tools/blender/vehicles/farmkit.py, all three tractors) and let him take that; hoses: carry them nearer to him, find where in the move the 24 cm come (hitch-measure). More lean lowers his shoulder and makes it worse (tried 0.42 to 0.85).
 2. Look at: strip 2 with the other set down (never photographed), dust, the turning end, the hitching seen close (fingers, nothing in his body), the row-crop tractor with the reversible plough (only the 4WD was played), the compact one.
 3. The 3 % in the turns; the tail that comes 0.7 m further back while swung in is NOT in the room he plans with (farmRollHeld measures it as at work).
 4. One side blocked: he takes another way round through choreStand; not tried with something in the way. PTO step: written (R.pto, node `pto`), no tool has one yet, not run.
-5. Not run: old saves with a tool hitched, solid checker, frame times (High, Low against 50a6c5b76), disc and seed jobs timed, build:web, smoke on the merged tree.
+5. Not run: old saves with a tool hitched, solid checker, frame times (High, Low against 50a6c5b76), disc and seed jobs timed, the 54 test files.
 6. Sheet at 2x for Jeremiah as the order says; the old plough: farm-implements-today.jpg in .claude/plans on main.
 Then disc, drill with cart, mower, round baler: headstock(), FARM_TOOL_GLB, FARM_RAISE with `stands` (the boxes he walks round) for each; trailed ones need a drawbar and jack helper.

@@ -23,3 +23,9 @@ test('he gets in over its low side: both feet higher than it while they cross it
   const seat = { in: [0.4, 0.17, -0.12], out: [0.4, 0.17, 0.12] };
   for (const f of ['in', 'out']) { let was = S.stand[f], crossed = 0; const keys = [...S.keys.map(k => (k[f] === 'seat' ? seat[f] : k[f] || was)), seat[f]]; for (const k of keys) { for (let u = 0; u <= 1; u += 0.02) { const p = was.map((v, i) => v + (k[i] - v) * u); if (side(p[2])) { crossed++; assert.ok(p[1] - 0.06 > rim, f + ' foot through the side at ' + p); } } was = k; } assert.ok(crossed, f + ' never crosses'); }
 });
+test('the arcade game goes with his stick and his button: it is hit only by shots, and runs on for minutes', () => {
+  let n = 0; const rnd = () => (n = (n * 16807 + 11) % 2147483647) / 2147483647, make = new Function(cut(coast, 'function laArcadeGame', '// ...on the screen of machine m') + '; return laArcadeGame;')();
+  const G = make(rnd), x0 = G.x; for (let i = 0; i < 20; i++) G.step(0.03, 1, false); assert.ok(G.x > x0); for (let i = 0; i < 60; i++) G.step(0.03, -1, false); assert.ok(G.x < x0);
+  const idle = make(rnd); for (let i = 0; i < 4000; i++) idle.step(0.03, 0, false); assert.strictEqual(idle.best, 0);
+  const H = make(rnd); for (let i = 0; i < 4000; i++) { const f = H.foes[0]; H.step(0.03, f ? Math.sign(f.x - H.x) * Math.min(1, Math.abs(f.x - H.x) * 20) : 0, i % 16 === 0); assert.ok(H.x >= 0.07 && H.x <= 0.93 && H.shots.length < 12 && H.foes.length < 20); } assert.ok(H.best > 50, 'best ' + H.best);
+});

@@ -1401,6 +1401,34 @@ function laStands(W, g, list, lamp) {
 // The arcade cabinet's controls, metres in its own frame (tools/blender/items/models/arcade-cabinet.py): the stick's pivot,
 // its ball over that, the first of the front row of buttons; and how far from the cabinet's middle he stands
 const LA_ARCADE = { stick: [-0.17, 0.97, 0.42], ball: 0.07, button: [0.08, 0.977, 0.45], stand: 0.86 };
+// What he plays: a ship at the foot of the screen goes the way his stick leans and shoots when he presses, stars and saucers come down. (He played before a blank yellow
+// screen.) step(dt, lean, fire): lean -1 to 1; hits count, one that comes through costs a life, three lost and it begins anew
+function laArcadeGame(rnd = Math.random) {
+      const G = { x: 0.5, shots: [], foes: [], score: 0, lives: 3, next: 0.6, t: 0, boom: [], best: 0 };
+      G.step = (dt, lean, fire) => {
+        G.t += dt; G.x = Math.max(0.07, Math.min(0.93, G.x + lean * 0.75 * dt)); if (fire) G.shots.push({ x: G.x, y: 0.86 });
+        for (const q of G.shots) q.y -= 1.1 * dt; for (const f of G.foes) { f.y += f.v * dt; f.x = Math.max(0.08, Math.min(0.92, f.x + Math.sin(G.t * 2 + f.w) * 0.12 * dt)); } for (const b of G.boom) b.t += dt;
+        for (const f of G.foes) for (const q of G.shots) if (!f.gone && !q.gone && Math.abs(f.x - q.x) < 0.075 && Math.abs(f.y - q.y) < 0.05) { f.gone = q.gone = true; G.score += 10; G.best = Math.max(G.best, G.score); G.boom.push({ x: f.x, y: f.y, t: 0 }); }
+        for (const f of G.foes) if (!f.gone && f.y > 0.95) { f.gone = true; if (--G.lives < 1) { G.lives = 3; G.score = 0; G.foes.length = 0; } }
+        if ((G.next -= dt) < 0) { G.next = 0.55 + rnd() * 0.5; G.foes.push({ x: 0.1 + rnd() * 0.8, y: 0.12, v: 0.16 + 0.08 * rnd(), w: rnd() * 6 }); }
+        G.shots = G.shots.filter(q => !q.gone && q.y > 0.08); G.foes = G.foes.filter(f => !f.gone); G.boom = G.boom.filter(b => b.t < 0.3); return G;
+      };
+      G.draw = (c, w, h) => {
+        c.fillStyle = '#050816'; c.fillRect(0, 0, w, h); c.fillStyle = '#64748b'; for (let i = 0; i < 26; i++) c.fillRect((i * 53) % w, (i * 37 + G.t * (8 + i % 5 * 5)) % h, 2, 2);
+        const px = (x, y, a, b, col) => { c.fillStyle = col; c.fillRect(x * w - a / 2, y * h - b / 2, a, b); }, sx = G.x;
+        px(sx, 0.92, 34, 8, '#22d3ee'); px(sx, 0.89, 14, 10, '#22d3ee'); px(sx, 0.86, 4, 10, '#e0f2fe'); for (const q of G.shots) px(q.x, q.y, 4, 14, '#fde047');
+        for (const f of G.foes) { px(f.x, f.y, 34, 10, '#f472b6'); px(f.x, f.y - 0.03, 18, 8, '#fbcfe8'); px(f.x - 0.05, f.y + 0.035, 5, 7, '#f472b6'); px(f.x + 0.05, f.y + 0.035, 5, 7, '#f472b6'); } for (const b of G.boom) { const r = 14 + b.t * 90; px(b.x, b.y, r, 4, '#fb923c'); px(b.x, b.y, 4, r, '#fb923c'); }
+        c.fillStyle = '#f8fafc'; c.font = 'bold 20px monospace'; c.fillText(String(G.score).padStart(4, '0'), 8, 22); for (let i = 0; i < G.lives; i++) { c.fillStyle = '#22d3ee'; c.fillRect(w - 18 - i * 18, 10, 12, 8); }
+      };
+      return G;
+    }
+// ...on the screen of machine m, over its glow, as long as he plays (js/lacoast.js laBuildCoast: the screen, 1.0 by 0.9, leaning back 0.15)
+function laArcadeScreen(a, m) {
+      const G = laArcadeGame(), cv = document.createElement('canvas'); cv.width = 256; cv.height = 230; const c = cv.getContext('2d'), tex = new THREE.CanvasTexture(cv); tex.colorSpace = THREE.SRGBColorSpace;
+      const p = new THREE.Mesh(new THREE.PlaneGeometry(0.98, 0.88), new THREE.MeshBasicMaterial({ map: tex })); p.name = 'arcade game screen'; p.userData.popOk = 'the picture on a screen'; p.rotation.x = -0.15; p.position.set(m.x, 2.1 + 0.036 * Math.sin(0.15), m.z + 0.3 + 0.036 * Math.cos(0.15));
+      G.draw(c, cv.width, cv.height); a.cabStock.group.parent.add(p); if (typeof laOnLayers === 'function') laOnLayers(p); let since = 0;
+      return { G, step(dt, lean, fire) { G.step(dt, lean, fire); if ((since += dt) > 0.06) { since = 0; G.draw(c, cv.width, cv.height); tex.needsUpdate = true; } }, off() { if (p.parent) p.parent.remove(p); p.geometry.dispose(); p.material.dispose(); tex.dispose(); } };
+    }
 async function laPlayArcade(W) {
       const a = W.arcade;
       if (!walletCanAfford(2)) return;
@@ -1425,6 +1453,7 @@ async function laPlayArcade(W) {
       const at = (x, y, z, v) => { const p = laShopToLocal(a, m.x + x * U, m.z + z * U); return v.set(p.x + LA_ORIGIN.x, Fy + y * U, p.z + LA_ORIGIN.z); };
       const tilt = { x: 0, z: 0, tx: 0, tz: 0, next: 0, b: 0, last: performance.now() }, L = new THREE.Vector3(), R = new THREE.Vector3(), out = { l: L, r: R };
       const m0 = new THREE.Matrix4(), m1 = new THREE.Matrix4(), eul = new THREE.Euler();
+      const game = a.cabStock && a.cabStock.group && a.cabStock.group.parent ? laArcadeScreen(a, m) : null; let down = false;
       const setStick = () => sticks.forEach(im => {
         const pv = im.userData.pivot;
         m0.makeRotationFromEuler(eul.set(tilt.x, 0, tilt.z)).setPosition(m.x + pv.x, pv.y, m.z + pv.z).multiply(m1.makeTranslation(-pv.x, -pv.y, -pv.z));
@@ -1435,7 +1464,7 @@ async function laPlayArcade(W) {
         if (t > tilt.next) { tilt.next = t + 220 + Math.random() * 500; const d = Math.floor(Math.random() * 5); tilt.tx = d === 1 ? 0.2 : d === 2 ? -0.2 : 0; tilt.tz = d === 3 ? 0.2 : d === 4 ? -0.2 : 0; tilt.b = Math.floor(Math.random() * 3); }
         tilt.x += (tilt.tx - tilt.x) * e; tilt.z += (tilt.tz - tilt.z) * e;
         setStick();
-        const A = LA_ARCADE;
+        const A = LA_ARCADE, press = Math.sin(t * 0.013) < 0; if (game && dt > 0) game.step(dt, -tilt.z / 0.2, press && !down); down = press;
         at(A.stick[0] - Math.sin(tilt.z) * A.ball, A.stick[1] + A.ball, A.stick[2] + Math.sin(tilt.x) * A.ball, L);
         at(A.button[0] + tilt.b * 0.065, A.button[1] + Math.max(0, Math.sin(t * 0.013)) * 0.02, A.button[2], R);
         return out;
@@ -1445,13 +1474,18 @@ async function laPlayArcade(W) {
       if (typeof setKeloReach === 'function') setKeloReach(reach);
       state.moodTitle = 'Playing an arcade game';
       state.speechBubble = 'Come on, come on… yes!';
-      await laWait(9000);
-      if (typeof laJobFill === 'function') await laJobFill('la.arcade', t0, async k => { laSayOnce(['Another round!', 'High score…', 'One more go.'], k); await laWait(4000 + Math.random() * 4000); });
-      if (typeof clearKeloReach === 'function') clearKeloReach(reach);
+      try {
+        await laWait(9000);
+        if (typeof laJobFill === 'function') await laJobFill('la.arcade', t0, async k => { laSayOnce(['Another round!', 'One more go.', 'Left, left… got it!'], k); await laWait(4000 + Math.random() * 4000); });
+      } finally {
+        if (typeof clearKeloReach === 'function') clearKeloReach(reach);
+        if (game) game.off();
+      }
       if (typeof clearKeloFocus === 'function') clearKeloFocus();
       tilt.x = tilt.z = 0; setStick();   // (let go, the stick springs upright)
       state.happiness = Math.min(100, (state.happiness || 0) + 6);
-      state.speechBubble = ['High score!', 'So close. One more time next visit.', 'I beat level three!'][Math.floor(Math.random() * 3)]; laLeaving(W, 'arcade');
+      const best = game ? game.G.best : 0, high = best > (a.best || 0); if (high) a.best = best;
+      state.speechBubble = high ? `High score! ${best} points.` : 'So close. One more time next visit.'; laLeaving(W, 'arcade');
       await laWalkLocal([S(0, m.z + 2.0), S(0, -2.5), S(0, 1.8, LA_CURB)]);
       laShowRoomOf(a, false);
     }

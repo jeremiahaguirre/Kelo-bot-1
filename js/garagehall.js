@@ -681,7 +681,9 @@ async function hallWalkOut(site) {
       const hub = site.walkIn[site.walkIn.length - 1], out = siteToWorld(site, site.outside.x, site.outside.z, 0);
       out.y = getIslandGroundHeight(out.x, out.z);
       await hallWalkInside(site, hallHere(site), { x: hub.x, z: hub.z });
-      await tripWalk([...site.walkIn.slice().reverse().map(p => siteToWorld(site, p.x, p.z, p.y)), out]);
+      // (straight out, or past what stands before the door, on either side of it: the bicycle he came on stood there, and he waited a minute behind it)
+      const by = (x, z, y = null) => { const p = siteToWorld(site, x, z, y || 0); if (y === null) p.y = getIslandGroundHeight(p.x, p.z); return p; }, [far, near] = site.walkIn;
+      await wayTry([0, -1.7, 1.7], s => tripWalk(s ? [by(near.x + s, near.z, near.y), by(near.x + s, far.z, far.y), by(near.x + s * 1.3, site.outside.z + 0.8)] : [by(near.x, near.z, near.y), by(far.x, far.z, far.y), out]));
     }
 
 // A vehicle left on its lift by an unfinished job is not taken for a drive (he finishes the job first)

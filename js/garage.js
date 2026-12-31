@@ -302,8 +302,10 @@ function garagePressAt(t) {
 async function garagePressWork(ctx, u) {
       const title = 'Pressing new bearings in', say = 'A bit of oil, square in its seat, and stroke by stroke until it stops.', m = u.glb, L = u.lever, P = PRESS_PUMP;
       if (!m || !L || typeof wshHands !== 'function') return garageStep(ctx, () => garageNear(ctx.model, 1.3), title, 3000, k => garageMove(u.ram, 'y', -Math.sin(k * Math.PI) * 0.15 * 3 / (u.unit || 1)), say);
+      // (a step nearer than he stands before a machine: from there both hands stopped short, 13 and 19 cm)
+      if (ctx.def && ctx.def.at) { try { await ctx.walk(ctx.def.at.x + 0.12, ctx.def.at.z + 0.9); } catch (e) { /* (from where he stands) */ } ctx.face(ctx.def.at.x + 0.12, ctx.def.at.z); }
       const l = new THREE.Vector3(), r = new THREE.Vector3(), ax = new THREE.Vector3(), up = new THREE.Vector3(0, 1, 0), ran = keloClock();
-      const grip = () => { L.updateWorldMatrix(true, false); L.localToWorld(l.fromArray(P.grip)); return l; }, pose = () => { const g = grip(), p = indoorTrip.pos; reachPose(g.y - p.y, Math.hypot(g.x - p.x, g.z - p.z) * 0.8); };
+      const grip = () => { L.updateWorldMatrix(true, false); L.localToWorld(l.fromArray(P.grip)); return l; }, pose = () => { const g = grip(), p = indoorTrip.pos; reachPose(g.y - p.y, Math.hypot(g.x - p.x, g.z - p.z)); };
       const free = wshHands(() => { grip(); ax.fromArray(P.grip).transformDirection(L.matrixWorld); m.localToWorld(r.fromArray(P.plate)); return { l, r, gl: 0.88, al: ax, gr: 0.2, nr: up }; });
       indoorTrip.pose = pose;
       try { await machineStep({ ...ctx, work: () => { indoorTrip.pose = pose; } }, title, 3000, () => { const q = garagePressAt(ran() / 1000); L.rotation.x = q.lever; garageMove(u.ram, 'y', q.ram); }, say); }

@@ -1696,6 +1696,11 @@ function fcamBesideWarm(o) {
   const v = fcamVehicleOf(o); if (!v || fcamBesideWarmed.has(v)) return; fcamBesideWarmed.add(v);
   v.traverseVisible(q => { if (q.isMesh && !q.isSkinnedMesh && q.material && q.geometry && q.geometry.attributes.position) fcamFadeWarm(q, q.material, () => {}); });
 }
+// (and of one he stops to work beside, before it hides him the first time: under the pickup on the lift its door stood before him for 0.9 s while they were made)
+function fcamBesideReady() {
+  if (fcamRide() || !fcamAtWork() || fcamWarmLine.length || typeof vehicleMeshes === 'undefined') return;
+  const k = keloGroup.position; for (const id in vehicleMeshes) { const v = vehicleMeshes[id]; if (v && v.position && !fcamBesideWarmed.has(v) && Math.hypot(v.position.x - k.x, v.position.z - k.z) < 9 && fcamBeside(v)) { fcamBesideWarm(v); return; } }
+}
 // A chair or a stool he steps up to hides his legs and back, no more: the seat was a ghost as he sat down on it
 function fcamLowBeside(c) { const k = keloGroup.position; return !c.parts && c.box[4] < k.y + 1.9 && fcamGap(c.box, k.x, null, k.z) < 1.2; }
 // Another vehicle between the lens and him at his work (a trailer beside the diesel pump: he stood there behind its orange ghost) is a wall too, unless the lens
@@ -2030,6 +2035,7 @@ function fcamFadeStep(T, dt) {
     }
     const hid = T && fcamBesideHides(V.p);
     if (hid) { beside = true; if (V.besideT > FCAM_BESIDE_S) { if (begun < 2) begun += fcamFadeKeep(hid, now); } else fcamBesideWarm(hid); }
+    if (T) fcamBesideReady();
     if (typeof fcamFolkLook === 'function') fcamFolkLook(T);
     V.besideT = beside ? (V.besideT || 0) + Math.min(gone, 0.2) : 0;
   } else if (T && fcamKinLeft) fcamFadeKinStep(fcamKinLeft, 6);

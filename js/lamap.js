@@ -566,6 +566,7 @@ function* laBuildWorldSteps() {
       if (typeof laFrRooms === 'function') try { yield* laFrRooms(W); } catch (e) { console.warn('LA rooms', e); }   // (the shops lit from inside, js/lafronts.js)
       try { yield* laSolidPieces(W); } catch (e) { console.warn('LA solid pieces', e); }
       try { yield* laTownJoin(W); } catch (e) { console.warn('LA town join', e); }
+      try { laDrawOrder(W); } catch (e) { console.warn('LA draw order', e); }
       // the waves he rides, south of the pier (js/lasurf.js); last, so that nobody settles, joins or measures them: their shape is made on the graphics card
       if (typeof laBuildSurf === 'function') try { laBuildSurf(W, W.parts.sea); } catch (e) { console.warn('LA surf', e); }
       yield;
@@ -587,6 +588,32 @@ function* laBuildWorldSteps() {
         (W.nightMats || []).forEach(n => { n.mat[n.prop || 'emissiveIntensity'] = n.on * night + (n.day || 0) * (1 - night); });
       });
       return W;
+    }
+
+// What is drawn first hides what comes after it, and what is hidden is not worked out. By itself three.js draws one material after the other:
+// in the arcade the streets, the town's walls and the hall's bare floor were painted whole, and then the hall and its carpet over them (BUG-790:
+// 40 % of the picture's time). So the big things, which mostly lie behind, come after the small ones, the biggest last; then the brush (5e4,
+// js/laland.js) and the ground (1e5). Only as long as they are solid: what fades before the lens is drawn among the clear things as ever
+const LA_ORDER = { FROM: 1e4, WIDE: 40, UNDER: 1e3 };
+function laDrawLate(o, order) {
+      if (o.renderOrder !== 0) return false;
+      let set = order; Object.defineProperty(o, 'renderOrder', { configurable: true, enumerable: true, get() { const m = this.material; return set === order && (Array.isArray(m) || m.transparent) ? 0 : set; }, set(v) { set = v; } });
+      // (and it loses where something lies exactly level with it, as when it was drawn first)
+      const before = o.onBeforeRender, after = o.onAfterRender; let was = null;
+      o.onBeforeRender = function (r, s, c, g, m) { before.apply(this, arguments); was = m.depthFunc; if (was === THREE.LessEqualDepth && !m.transparent) m.depthFunc = THREE.LessDepth; };
+      o.onAfterRender = function (r, s, c, g, m) { m.depthFunc = was; after.apply(this, arguments); };
+      return true;
+    }
+function laDrawOrder(W) {
+      let n = 0; W.group.updateMatrixWorld(true);
+      W.group.traverse(o => {
+        if (!o.isMesh || o.isInstancedMesh || o.isBatchedMesh || o.isSkinnedMesh || Array.isArray(o.material) || o.material.transparent || o.userData.solidKept) return;
+        if (!o.geometry.boundingSphere) o.geometry.computeBoundingSphere();
+        const r = o.geometry.boundingSphere.radius * o.matrixWorld.getMaxScaleOnAxis(); if (r > LA_ORDER.WIDE && laDrawLate(o, LA_ORDER.FROM + r)) n++;
+      });
+      // (the arcade's own floor under its carpet)
+      if (W.arcade && W.arcade.g) W.arcade.g.traverse(o => { if (o.isMesh && !o.isInstancedMesh && !Array.isArray(o.material) && !o.material.transparent && o.material.userData.finish === 'floor' && laDrawLate(o, LA_ORDER.UNDER)) n++; });
+      return n;
     }
 
 // What is joined over half the town (the pier's rails, the hedges on the boulevard, the studio's walls) is wider than js/solid.js takes a thing
@@ -673,6 +700,25 @@ function* laWorldDisposeSteps(W) {
 
 // The ground: one height-field mesh over the whole map (vertex colours: street grey, sand, hill grass),
 // and the sea
+// The town's ground is one mesh for whoever stands on it or looks for it, drawn in tiles: those out of the picture cost nothing (BUG-790)
+const LA_GROUND_TILES = [4, 4];
+function laGroundTiles(W, whole) {
+      const G = whole.geometry, I = G.index, P = G.attributes.position; if (!I || typeof LaUndrawn !== 'function' || typeof camera === 'undefined') return;
+      if (!G.boundingBox) G.computeBoundingBox(); const B = G.boundingBox, [nx, nz] = LA_GROUND_TILES, lists = Array.from({ length: nx * nz }, () => []);
+      for (let i = 0; i < I.count; i += 3) {
+        const a = I.getX(i), b = I.getX(i + 1), c = I.getX(i + 2), at = (g, lo, hi, n) => Math.max(0, Math.min(n - 1, Math.floor((g / 3 - lo) / (hi - lo) * n)));
+        lists[at(P.getZ(a) + P.getZ(b) + P.getZ(c), B.min.z, B.max.z, nz) * nx + at(P.getX(a) + P.getX(b) + P.getX(c), B.min.x, B.max.x, nx)].push(a, b, c);
+      }
+      for (const list of lists) {
+        if (!list.length) continue;
+        const g = new THREE.BufferGeometry(); for (const k in G.attributes) g.setAttribute(k, G.attributes[k]);   // (the same points, not a copy)
+        g.setIndex(list); const box = new THREE.Box3(), v = new THREE.Vector3(); for (const i of list) box.expandByPoint(v.fromBufferAttribute(P, i));
+        g.boundingBox = box; g.boundingSphere = box.getBoundingSphere(new THREE.Sphere());
+        const m = new THREE.Mesh(g, whole.material); m.name = 'la-ground-tile'; m.receiveShadow = true; m.renderOrder = whole.renderOrder; m.raycast = () => {};
+        Object.assign(m.userData, { laKeep: true, solidPass: 'the ground as drawn (la-ground)' }); W.group.add(m);
+      }
+      const L = new LaUndrawn(); L.mask = whole.layers.mask; whole.layers = L;
+    }
 function* laBuildGround(W, ext) {
       const M = laMaterials();
       const sz = ext.maxZ - ext.minZ, cz = (ext.minZ + ext.maxZ) / 2;
@@ -698,6 +744,7 @@ function* laBuildGround(W, ext) {
         m.renderOrder = 1e5;   // (after everything that stands on it, only the sky later: the ground under houses, pier and cars is never worked out)
         if (name === 'la-ground' && gMat.userData.laLook) m.userData.fx = 'LA ground blend';
         W.group.add(m);
+        if (name === 'la-ground') laGroundTiles(W, m);
       });
       yield;
       // the Pacific with animated wave ripples & shoreline surf

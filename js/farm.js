@@ -421,10 +421,10 @@ function farmImplParked() {
 const farmToolsKept = { sig: '', site: null, list: null };
 function farmToolsStanding() {
       const F = typeof state !== 'undefined' && state.farm, K = farmToolsKept, S = F && F.site; if (!S || !F.owned) { K.list = null; K.sig = ''; return null; }
-      let sig = (farmHand ? 'hand' : '') + (F.hitch && F.hitch.impl || '') + '|' + Boolean(F.headerOn) + '|' + S.id; for (const key in farmImplMeshes) if (F.owned[key]) sig += '|' + key + farmImplMeshes[key].children.length;
+      const hand = typeof farmHand !== 'undefined' && farmHand; let sig = (hand ? 'hand' : '') + (F.hitch && F.hitch.impl || '') + '|' + Boolean(F.headerOn) + '|' + S.id; for (const key in farmImplMeshes) if (F.owned[key]) sig += '|' + key + farmImplMeshes[key].children.length;
       // (and the hay wagon on its tractor, while he unloads it behind the barn: he stepped over its tongue and brushed the deck, 10 cm. Turned as it stands)
       const w = F.hitch && F.hitch.impl === 'balewagon' && farmImplMeshes.balewagon; if (w) sig += '|' + [w.position.x, w.position.z, w.rotation.y].map(q => q.toFixed(1));
-      if (sig !== K.sig || S !== K.site) { K.sig = sig; K.site = S; K.list = farmImplParked().filter(q => !(F.hitch && F.hitch.impl === q.key) && !(q.key === 'header' && F.headerOn)).flatMap(q => (farmHand && farmHand.key === q.key ? farmHandBoxes(q) : [q])); if (w) { const y = w.rotation.y; let B; try { w.rotation.y = 0; w.updateMatrixWorld(true); B = farmSeenBox(w); } finally { w.rotation.y = y; w.updateMatrixWorld(true); }
+      if (sig !== K.sig || S !== K.site) { K.sig = sig; K.site = S; K.list = farmImplParked().filter(q => !(F.hitch && F.hitch.impl === q.key) && !(q.key === 'header' && F.headerOn)).flatMap(q => (hand && hand.key === q.key ? farmHandBoxes(q) : [q])); if (w) { const y = w.rotation.y; let B; try { w.rotation.y = 0; w.updateMatrixWorld(true); B = farmSeenBox(w); } finally { w.rotation.y = y; w.updateMatrixWorld(true); }
         if (!B.isEmpty()) { const u = (B.min.x + B.max.x) / 2 - w.position.x, v = (B.min.z + B.max.z) / 2 - w.position.z, c = Math.cos(y), n = Math.sin(y); K.list.push({ key: 'balewagon', x: w.position.x + u * c + v * n, z: w.position.z - u * n + v * c, a: y, hl: (B.max.x - B.min.x) / 2, hw: (B.max.z - B.min.z) / 2 }); } }
         if (!K.list.length) K.list = null; }
       return K.list;
@@ -658,6 +658,8 @@ async function farmClearOf(v, key) {
     }
 // The yard on the map of what is drawn, gone over again: a tool came off its place or went on to it (js/vehiclesolid.js)
 function farmLookOver() { const a = farmWorld(0, 0), b = farmWorld(82, 114); if (typeof vsAskLand === 'function') vsAskLand(Math.min(a.x, b.x), Math.min(a.z, b.z), Math.max(a.x, b.x), Math.max(a.z, b.z)); }
+// Has this tool a frame of its own, with pins he can set (js/farmhitch.js)?
+function farmFramed(key) { const m = farmImplMeshes[key]; return Boolean(typeof FARM_RAISE !== 'undefined' && FARM_RAISE[key] && m && m.userData.nodes); }
 async function farmHitch(v, key) {
       const F = farmState();
       if (F.hitch && F.hitch.impl === key && F.hitch.vid === v.id) return true;
@@ -667,9 +669,9 @@ async function farmHitch(v, key) {
         if (!(await farmAtCoupling(v, key))) return false;
         farmLookOver();
         const back = farmSay(`Hitching the ${FARM_IMPLEMENTS[key].label.toLowerCase()}`, '🔗', 'Lower the arms, pin the hitch, lock the top link, hoses and the PTO shaft on.');
-        if (!(await farmByHand(v, key, true))) await farmPause(jobMinutesMs(2));   // (js/farmhitch.js; the tools without a frame of their own yet: as before)
+        if (!farmFramed(key) || !(await farmByHand(v, key, true))) await farmPause(jobMinutesMs(2));   // (js/farmhitch.js; the tools without a frame of their own yet: as before)
         F.hitch = { vid: v.id, impl: key };
-        if (FARM_RAISE[key] && farmImplMeshes[key].userData.nodes) await farmToolUpDown(farmImplMeshes[key], key, true);
+        if (farmFramed(key)) await farmToolUpDown(farmImplMeshes[key], key, true);
         back();
       } finally { farmImplState.coupling = null; }
       return true;
@@ -683,9 +685,9 @@ async function farmUnhitch() {
       try {
         if (!(await farmAtCoupling(v, key))) return false;
         const tool = farmImplMeshes[key];
-        if (FARM_RAISE[key] && tool && tool.userData.nodes) { farmImplState.side = 1; if (farmImplState.coupling) farmImplState.coupling.near = true; for (let i = 0; i < 80 && (tool.userData.roll || tool.userData.swing); i++) await farmPause(100); await farmToolUpDown(tool, key, false); }
+        if (farmFramed(key)) { farmImplState.side = 1; if (farmImplState.coupling) farmImplState.coupling.near = true; for (let i = 0; i < 80 && (tool.userData.roll || tool.userData.swing); i++) await farmPause(100); await farmToolUpDown(tool, key, false); }
         F.hitch = null; farmImplState.down = false; if (tool) tool.userData.park = null;
-        if (FARM_RAISE[key]) { farmRenderImplements(); await farmByHand(v, key, false); }
+        if (farmFramed(key)) { farmRenderImplements(); await farmByHand(v, key, false); }
         farmImplState.working = null;
         if (farmImplState.coupling) farmImplState.coupling.near = true;
         farmRenderImplements();
@@ -1152,7 +1154,7 @@ function farmTurnTool(me) {
       if (!tool || !anchor) return false;
       const offset = anchor.getWorldPosition(new THREE.Vector3()).sub(vm.position);
       const c = Math.cos(vm.rotation.y), s = Math.sin(vm.rotation.y);
-      const yaw = tool.rotation.y, lean = tool.rotation.z, back = farmRollHeld(tool);   // (measured level: the room he plans with is the same on a slope)
+      const yaw = tool.rotation.y, lean = tool.rotation.z, back = typeof farmRollHeld === 'function' ? farmRollHeld(tool) : () => {};   // (measured level: the room he plans with is the same on a slope)
       try {
         tool.rotation.y = 0; tool.rotation.z = 0;
         tool.updateMatrixWorld(true);
@@ -1176,7 +1178,7 @@ function farmToolOn(id) {
       const rear = F.hitch && F.hitch.vid === id, key = rear ? F.hitch.impl : F.headerOn && (farmMachineOf('combine') || {}).id === id ? 'header' : null; if (!key || (rear && (farmImplState.trail || (typeof farmAmongTrees === 'function' && farmAmongTrees(id))))) return null;
       const vm = vehicleMeshes[id], m = farmImplMeshes[key], hook = vm && vm.userData && vm.userData[rear ? 'hitch' : 'front']; if (!m || !hook || !m.isObject3D) return null;
       let S = farmToolShapes[key];
-      if (!S || (S.n !== m.children.length || S.m !== m) && farmImplState.working !== key) { if (farmImplState.working === key) return null; const back = farmRollHeld(m); S = farmToolShapes[key] = { m, n: m.children.length, boxes: vsBoxes('tool:' + key, m).out }; back(); }
+      if (!S || (S.n !== m.children.length || S.m !== m) && farmImplState.working !== key) { if (farmImplState.working === key) return null; const back = typeof farmRollHeld === 'function' ? farmRollHeld(m) : () => {}; S = farmToolShapes[key] = { m, n: m.children.length, boxes: vsBoxes('tool:' + key, m).out }; back(); }
       if (!S.boxes.length) { delete farmToolShapes[key]; return null; }
       let x = 0, z = 0; for (let o = hook; o && o !== vm; o = o.parent) { const c = Math.cos(o.rotation.y), s = Math.sin(o.rotation.y), X = x, k = o.scale.x || 1; x = o.position.x + (X * c + z * s) * k; z = o.position.z + (-X * s + z * c) * k; }
       const k = vm.scale.x || 1; return { boxes: S.boxes, x: x * k, z: z * k };

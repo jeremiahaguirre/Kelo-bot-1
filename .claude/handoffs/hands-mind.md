@@ -25,8 +25,21 @@ Pedals are cut from the crank and stay level (bikePedals). tests/bike-pedals.tes
 
 ## 3. STILL WRONG
 1. Tire changer: the wheel 5 to 7 cm in his leg, as before. Mountain bike front wheel (#22's point 3) not touched.
-2. #12's 117: see section 5 if there is one, else NOT swept.
-Scenes: skate-way, fish-keep, la-pastime (.xj.js: any LA job filmed moving; WHEN, CARD, VIEW, FRAME), lean.xj.js now measures settings down too (DOWN). all-jobs --known skips 28 s of listing. The page forbids eval: put expressions into the script.
+2. #12's 117: section 5: 48 of the 73 jobs of these kinds NOT seen to their end.
+3. Bike in the stand: each wheel's nearer palm 14 cm off as he takes it and lets it go; a new track shoe 13 (live 12); getting on and off the bikes not looked at in pictures since the cranks turn.
+Scenes: skate-way, bike-feet, fish-keep, la-pastime (.xj.js: any LA job filmed moving; WHEN, CARD, VIEW, FRAME), lean.xj.js now measures settings down too (DOWN). all-jobs --known skips 28 s of listing. The page forbids eval: put expressions into the script.
+
+## 4. Gates
+READY 12: 3c32398e. The cruiser: 2fe5d9c6. READY 13: the commit named in its report; affected tests, builds, smoke, live's six saves there. NOT run on this branch: full npm test, frame times.
+
+## 5. The sweep: garage and machine, all 73 of the list as it is now (--hands 1 --tools 1, 240 s each)
+| | |
+|---|---|
+| through his body | 0 cards in the table; the finer probe (take-probe) found one: the bike's front wheel 11 cm in him as he lifts it out of the stand, now 3 (js/bikestand.js; live 8.8 in his head by the table) |
+| takings over 20 cm | 0 of 46; over 8 cm two: that wheel 14, a track shoe 13 (live 12) |
+| misses that are none | the laptop pulled and the firmware typed with open hands (live the same), the welding helmet's shadow taken for a tool |
+| stopped at 240 s | 48 jobs, only their first minutes are seen. Next: the same command with --cap 900 --cap2 900 and a new --out; about 2 h, two browsers |
+The jobs stopped are those whose r in results.json is "still at it"; most of garage: and garage to the end:, the routers, glass studio, plasma, woodshop, pcbline.
 
 # Hands and mind #22 (2026-12-31), on fix/hands-mind18 (from #21's 3ea8ed42). READ FIRST; #21's to #1's handoffs follow below. READY 9: section 3; READY 10: section 6
 

@@ -79,12 +79,12 @@ async function bikeStandWork(ctx, p, title, ms, speech = null, anim = null, d = 
 async function bikeStandWheel(ctx, name, title) {
       const m = bikeStandMid(), hub = name === 'wheel_F' ? 0.531 : -0.531, node = () => { let w = null; bikeStandMesh().traverse(o => { if (o.name === 'vglb:' + name) w = o; }); return w; };
       await bikeStandWork(ctx, [hub, 0.346, 0.07], `${title} wheel: axle open, brake clear`, 1600, null, null, BIKE_STAND.wheel);
-      const w = node(), got = w && await garageTake(w, w, ctx, { step: 3, way: new THREE.Vector3(0.25, -0.15, 0) });
+      const w = node(), got = w && await garageTake(w, w, ctx, { step: 3, way: new THREE.Vector3(0.05, -0.15, 0) });
       if (got) { wnTrip.wheelOff = w.name; hallVehicleParts(bikeStandMesh()); await tripWalk([ctx.world(m.x + BIKE_STAND.wheel + 0.8, hallHere(ctx.site).z)], 1.2); }
       await machineStep({ ...ctx, work: () => {} }, `${title} tire: levers under the bead, old one off, new one on`, jobMinutesMs(4), null, 'Two levers, the old tire and tube off, the new tube in with a breath of air, the bead over by thumb.');
       if (got) {
         await tripWalk([ctx.world(m.x + BIKE_STAND.wheel, hallHere(ctx.site).z)], 1.2);
-        await garageSetDown(node(), ctx, { step: 3, way: new THREE.Vector3(0.25, -0.15, 0) });
+        await garageSetDown(node(), ctx, { step: 3, way: new THREE.Vector3(0.05, -0.15, 0) });
         wnTrip.wheelOff = null; hallVehicleParts(bikeStandMesh());
       }
       await bikeStandWork(ctx, [hub, 0.346, 0.07], `${title} axle tight, 50 psi, spun: true`, 2200, null, k => { const q = node(); if (q && k > 0.4) q.rotation.z = -(k - 0.4) * 20; }, BIKE_STAND.wheel);

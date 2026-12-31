@@ -30,6 +30,11 @@ describe('the penthouse\'s helicopter: the sizes on sheet A-402', () => {
     let r = 0; M.outside.parts.filter(p => /^blade/.test(p.part)).forEach(p => { for (let i = 0; i < p.P.length; i += 3) r = Math.max(r, Math.hypot(p.P[i], p.P[i + 2])); }); near(r, 7.65, 0.03, 'the rotor\'s radius');
     assert.equal(new Set(M.outside.parts.filter(p => /^blade_/.test(p.part)).map(p => p.part)).size, 5);
   });
+  it('its five blades stand evenly round the mast in the game, none upside down (near and far)', () => {
+    const THREE = require('three'), src = js('laheli.js'), set = [/if \(\/\^blade_\/\.test\(o\.name\) && !o\.isMesh\) \{ (.*?) \}/.exec(src)[1], /const b = N\['blade_' \+ i\]; (.*?;) H\.blades/.exec(src)[1].replace(/\bb\./g, 'o.')];
+    for (const how of set) { const yaw = [], up = []; for (let i = 0; i < 5; i++) { const o = new THREE.Object3D(); o.quaternion.setFromAxisAngle(new THREE.Vector3(0, 1, 0), i * 2 * Math.PI / 5); new Function('o', how)(o); const x = new THREE.Vector3(1, 0, 0).applyQuaternion(o.quaternion); yaw.push((Math.atan2(-x.z, x.x) * 180 / Math.PI + 360) % 360); up.push(new THREE.Vector3(0, 1, 0).applyQuaternion(o.quaternion).y); }
+      yaw.sort((a, b) => a - b).forEach((v, i) => near(v, i * 72, 0.1, 'blade ' + i)); up.forEach(v => assert.ok(v > 0.99, how)); }
+  });
   it('stands on its wheels: the nose\'s two and the four main ones at 0, everything else clear of the deck', () => {
     for (const w of ['wheel_nose', 'wheel_left', 'wheel_right']) near(box(M.outside, p => p.part === w).lo[1], 0, 0.003, w);
     assert.ok(box(M.outside, p => !/wheel|gear|tie|rings/.test(p.part)).lo[1] > 0.3, 'its tie-down rings hang lowest');
@@ -95,7 +100,7 @@ describe('the cabin in its own light', () => {
 describe('what is never seen is not drawn (tools/blender/la-helicopter/unseen.mjs)', () => {
   for (const f of ['outside', 'cabin']) it(f + ': its triangles are sorted, and what shows through the glass is a part of what is drawn', () => {
     const b = fs.readFileSync(path.join(__dirname, `../assets/models/la-helicopter/${f}.glb`)), J = JSON.parse(b.subarray(20, 20 + b.readUInt32LE(12)).toString()); assert.ok(J.asset.extras.unseen, 'run unseen.mjs after outside.py or cabin.py');
-    let near_ = 0, few = 0; for (const m of J.meshes) { const e = m.extras, all = J.accessors[m.primitives[0].indices].count; assert.ok(e.near <= e.drawn && e.drawn <= all, m.name); assert.ok(f === 'cabin' ? e.near + e.peek <= e.drawn : e.seen <= e.near, m.name); near_ += e.near / 3; few += (f === 'cabin' ? e.peek : e.seen) / 3; }
+    let near_ = 0, few = 0; for (const m of J.meshes) { const e = m.extras, all = J.accessors[m.primitives[0].indices].count; assert.ok(e.near <= e.drawn && e.drawn <= all && e.seen <= e.near, m.name); assert.ok(f !== 'cabin' || e.near + e.peek <= e.drawn, m.name); near_ += e.near / 3; few += (f === 'cabin' ? e.peek : e.seen) / 3; }
     assert.ok(few > 0 && few < near_ / 2, `${few} of ${near_}`);
   });
   it('it chooses its own shadows: updateShadowCasters leaves every part of it alone', () => { assert.match(js('laheli.js'), /for \(const r of \[outside, cabin, far\]\).*castLocked = true/); assert.match(js('realism.js'), /if \(o\.userData\.castLocked\) return;/); });

@@ -268,7 +268,7 @@ function laHeliJoin(root, inside) {
     }
 // The far one as it stands on the pad, its blades hanging a little
 function laHeliFar(root) {
-      root.traverse(o => { if (/^blade_/.test(o.name) && !o.isMesh) { o.rotation.order = 'YZX'; o.rotation.z = -0.022; } if (o.name === 'rotor' && !o.isMesh) o.rotation.y = 0.66; });
+      root.traverse(o => { if (/^blade_/.test(o.name) && !o.isMesh) { o.rotation.reorder('YZX'); o.rotation.z = -0.022; } if (o.name === 'rotor' && !o.isMesh) o.rotation.y = 0.66; });
       root.updateMatrixWorld(true); const back = root.matrixWorld.clone().invert(), L = []; root.traverse(o => { if (o.isMesh) L.push([o, new THREE.Matrix4().multiplyMatrices(back, o.matrixWorld)]); });
       const g = new THREE.Group(), m = laHeliMerge(L, 'afar', laHeliAfar); m.name = 'far__afar'; if (m.userData.near) m.geometry.setDrawRange(m.userData.near, m.geometry.index.count - m.userData.near); g.add(m); return g;
     }
@@ -354,9 +354,13 @@ const LA_HELI_PAD = { x: 21.3, y: 11.6, z: 9.4, yaw: Math.PI };   // (the pad's 
 // lies at most `slack` metres off the finer, and is taken once that is under `px` of a real pixel on this screen, never closer than `fine`
 const LA_HELI_NEAR = { on: 84, off: 92, cabin: 46, fine: 14, slack: 0.008, px: 0.8 };
 function laHeliFineTo() { const h = renderer.domElement.height || 1080; return Math.max(LA_HELI_NEAR.fine, laM(LA_HELI_NEAR.slack) * h / (2 * Math.tan(camera.fov * Math.PI / 360)) / LA_HELI_NEAR.px); }
-// fine: true, false, or 'in': the lens is in the cabin and only what shows from there is drawn (tools/blender/la-helicopter/unseen.mjs sorted the triangles so). The cabin's things seen from outside, through dark glass, are fewer too
-function laHeliFine(roots, fine) { for (const r of roots) r.traverse(o => { const n = o.isMesh && o.userData.near; if (!n) return; if (fine) o.geometry.setDrawRange(0, fine === 'in' ? o.userData.seen ?? n : n); else o.geometry.setDrawRange(n, o.userData.peek ?? (o.userData.drawn ?? o.geometry.index.count) - n); }); }
-const LA_HELI_ROOM = [[-1.7, 1.2, -0.9], [3.6, 2.7, 0.9]];   // (where the lens counts as in the cabin, metres of its own; a little inside of unseen.mjs EYES)
+// fine: true, false, or 'in': the lens is in the cabin and only what shows from there is drawn (tools/blender/la-helicopter/unseen.mjs sorted the triangles so). The cabin's things seen from outside, through dark glass, are fewer too; 'open': the coarser ones, but the door stands open
+function laHeliFine(roots, fine) { for (const r of roots) r.traverse(o => { const n = o.isMesh && o.userData.near; if (!n) return; if (fine && fine !== 'open') o.geometry.setDrawRange(0, fine === 'in' ? o.userData.seen ?? n : n); else o.geometry.setDrawRange(n, (fine === 'open' ? null : o.userData.peek) ?? (o.userData.drawn ?? o.geometry.index.count) - n); }); }
+// Its shadow is always thrown by the coarser triangles, all that show from anywhere outside: whole from every place of the lens (what is drawn for a lens in the cabin has holes the sun would come in by), and fewer
+function laHeliThrow(root) {
+      root.traverse(o => { const U = o.userData; if (!o.isMesh || !o.castShadow || !U.near) return; const d = o.geometry.drawRange; let a, c; o.onBeforeShadow = () => { a = d.start; c = d.count; d.start = U.near; d.count = (U.drawn ?? o.geometry.index.count) - U.near; }; o.onAfterShadow = () => { d.start = a; d.count = c; }; });
+    }
+const LA_HELI_ROOM = [[-0.92, 1.0, -1.05], [3.6, 2.72, 1.05]];   // (where the lens counts as in the cabin, metres of its own; a little inside of unseen.mjs ROOM)
 function laHeliInside(H) { if (H.door > 0) return false; const q = H.near.worldToLocal((H.lens || (H.lens = new THREE.Vector3())).copy(camera.position)), [a, b] = LA_HELI_ROOM; return q.x > a[0] && q.x < b[0] && q.y > a[1] && q.y < b[1] && q.z > a[2] && q.z < b[2]; }
 // The parts that move, by their names in the models: near ones and the far model's
 function laHeliNodes(root) { const N = {}; root.traverse(o => { if (!o.isMesh && o.name && !N[o.name]) N[o.name] = o; }); return N; }
@@ -379,7 +383,7 @@ function laHeliBuild(W, floorY) {
       // (the rings are the deck's: they stay when it flies)
       const rings = new THREE.Group(); rings.name = 'la-heli-rings'; rings.scale.setScalar(LA_U); rings.position.set(home.x, home.y, home.z); rings.rotation.y = home.yaw; rings.add(N.rings); for (let i = 1; i < 5; i++) rings.add(N['tie_' + i]); W.group.add(rings); H.rings = rings;
       // the turning blades: they thin out as they get fast, and the swept disc shows
-      for (let i = 1; i < 6; i++) { const b = N['blade_' + i]; b.userData.yaw = b.rotation.y; b.rotation.order = 'YZX'; H.blades.push(b); b.traverse(o => { if (o.isMesh) o.material = H.blur; }); }
+      for (let i = 1; i < 6; i++) { const b = N['blade_' + i]; b.rotation.reorder('YZX'); b.userData.yaw = b.rotation.y; H.blades.push(b); b.traverse(o => { if (o.isMesh) o.material = H.blur; }); }
       H.disc = laHeliDisc(LA_HELI.rotor, 1.0, 0.17); H.disc.position.set(0, laM(LA_HELI.disc + 0.02), 0); H.disc.rotation.x = -Math.PI / 2; H.disc.scale.setScalar(LA_U); body.add(H.disc);
       const fan = N.fan.position; H.fanDisc = laHeliDisc(0.82, 0.2, 0.3, 0xc79a4a); H.fanDisc.position.set(laM(fan.x), laM(fan.y), 0); H.fanDisc.scale.setScalar(LA_U); body.add(H.fanDisc);
       // (the door's lining is lit with the cabin; the plain one shows when the cabin's things do not)
@@ -393,7 +397,7 @@ function laHeliBuild(W, floorY) {
       (W.nightMats = W.nightMats || []).push({ mat: LA_HELI_NOW.night, on: 1, day: 0, prop: 'value' });
       W.heli = H; laHeliPose(H);
       H.rest = { still: laHeliRest(outside, Object.keys(N).filter(k => /^(gear|wheel|lid|strut|rod|step|door)/.test(k)).map(k => N[k])), rotor: laHeliRest(N.rotor, [N.rotor, ...H.blades]) }; laHeliResting(H);
-      laOnLayers(g); laOnLayers(rings); laHeliFine([outside, cabin, rings], (H.fine = true));
+      laOnLayers(g); laOnLayers(rings); laHeliThrow(g); laHeliThrow(rings); laHeliFine([outside, cabin, rings], (H.fine = true));
       W.ticks.push((t, dt) => laHeliTick(W, H, t, Math.min(0.1, dt || 0)));
       return H;
     }
@@ -461,6 +465,6 @@ function laHeliTick(W, H, t, dt) {
       H.near.visible = on; H.far.visible = !on; for (let i = 1; i < 5; i++) H.N['tie_' + i].visible = on && H.tied > 0.02; H.cabin.visible = H.aboard || c < LA_HELI_NEAR.cabin; if (H.lining) { H.N.door.getObjectByName('door_in').visible = H.cabin.visible; H.lining.visible = !H.cabin.visible; }
       if (H.cabin.visible && on) laHeliCabinLight(H, dark);
       const fine = laHeliInside(H) ? 'in' : c < laHeliFineTo() * (H.fine ? 1.06 : 1); if (fine !== H.fine) laHeliFine([H.outside, H.rings], (H.fine = fine));
-      const within = c < 6 || (fine && H.door > 0); if (within !== H.within) laHeliFine([H.cabin], (H.within = within));   // (behind the closed dark glass the cabin is only guessed: its coarser triangles do)
+      const within = fine === 'in' ? 'in' : c < 6 || (fine && H.door > 0) ? true : H.door > 0 && 'open'; if (within !== H.within) laHeliFine([H.cabin], (H.within = within));   // (behind the closed dark glass the cabin is only guessed: its coarser triangles do)
       if (H.rpm > 0 || H.moved !== false) { laHeliPose(H); H.moved = H.rpm > 0 || H.flying; }
     }

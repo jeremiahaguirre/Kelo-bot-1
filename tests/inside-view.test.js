@@ -110,6 +110,17 @@ describe('Inside: the button and the view', () => {
       const a = drawn(); inTrain(SEAT); insideCamStart(); insideCamFrame(1 / 30); const b = drawn(); insideCam.leaving = { way: [], i: 0, t: 0 }; const c = drawn(); insideCam.leaving = null; insideCamToggle(); JSON.stringify([a, b, c, drawn(), o.visible])`));
     assert.deepEqual(r, [[true, true], [false, true], [true, true], [true, true], true]);
   });
+  it('the helicopter: the lens stands before the panel\'s face, so that its dials show, and further off it goes over the panel', async () => {
+    const ctx = await ctxInside(), src = read('tools/blender/vehicles/helicopter.py'), [, x, y, lean] = src.match(/with at\(([\d.]+), ([\d.]+), 0, rz=-([\d.]+)\), wall\(-\.0005, 0, 0, '-x'\)/).map(Number), a = lean * Math.PI / 180, U = 1.6;
+    const S = runInCtx(ctx, `INSIDE_CABINS.find(c => c.id === 'helicopter').spot({})`), over = p => (p[0] - x * U) * -Math.cos(a) + (p[1] - y * U) * Math.sin(a);   // (how far before the face: it looks back and a little up)
+    for (const k of ['near', 'at']) assert.ok(over(S[k]) > 0.2, k + ' ' + over(S[k])); assert.ok(over(S.far) < over(S.at));
+  });
+  it('the lining gives daylight back only while the lens is in there: then every material is as it was', async () => {
+    const ctx = await ctxInside();
+    const r = JSON.parse(runInCtx(ctx, `var hemiLight = { intensity: 0.5 }; const L = new THREE.MeshStandardMaterial({ name: 'paint_lining', color: 0xcccccc }), P = new THREE.MeshStandardMaterial({ name: 'alu', color: 0xcccccc }); for (const m of [L, L, P]) heli.add(new THREE.Mesh(new THREE.BoxGeometry(), m));
+      const now = () => [L, P].map(m => +(m.emissive.r * m.emissiveIntensity).toFixed(4)), a = now(); inHeli(); insideCamStart(); insideCamFrame(1 / 30); const b = now(); hemiLight.intensity = 0; insideCamFrame(1 / 30); const c = now(); insideCamToggle(); JSON.stringify([a, b, c, now(), L.emissiveIntensity])`));
+    assert.deepEqual([r[0], r[2], r[3], r[4]], [[0, 0], [0, 0], [0, 0], 1]); assert.ok(r[1][0] > 0.02 && r[1][1] === 0, String(r[1]));
+  });
   it('the trip is broken off and he is somewhere else: the view before at once, not a lens left behind', async () => {
     const ctx = await ctxInside();
     const r = JSON.parse(runInCtx(ctx, `inTrain(SEAT); insideCamStart(); insideCamFrame(1 / 30); laTrip.train = laTrip.cam = laTrip.camAt = laTrip.seat = null; indoorTrip.active = false; indoorTrip.pos = { x: 0, y: 0, z: 0 }; keloGroup.position.set(0, 0, 0); keloGroup.updateMatrixWorld(true);

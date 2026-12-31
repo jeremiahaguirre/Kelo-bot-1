@@ -18,7 +18,7 @@ body = begin(); glass(0xa9c4d8, .26)
 U = 1.6
 HUB, RR, TX, TY, TR, TZ, SZ = 2.62, 3.835, -4.39, 1.55, .535, .22, .95
 P, W, B, S, A = 'paint_blue', 'paint_white', 'black', 'steel', 'alu'
-colour('paint_blue', 0x1f55d6, .3, .3); colour('paint_lining', 0x9aa0a6, 0, .85); colour('lamp_green', 0x16a34a, 0, .3); colour('lamp_red', 0xd81e1e, 0, .3)
+colour('paint_blue', 0x1f55d6, .3, .3); colour('paint_lining', 0xd6d3cb, 0, .85); colour('seat', 0x9a7450, 0, .7); colour('seat_passenger', 0x9a7450, 0, .7); colour('seat_web', 0x8d9299, 0, .9); colour('bit_seam', 0x8f8b82, 0, .8); colour('bit_piping', 0x5a4030, 0, .6); colour('lamp_green', 0x16a34a, 0, .3); colour('lamp_red', 0xd81e1e, 0, .3)
 R = math.radians; D = 'frame_dark'
 
 # --- The cabin: one skin over cross sections along x, its cells painted or glass; lines between them are the doors' joints and frames
@@ -69,6 +69,9 @@ def leaf(real):
     if real:
         skin(XS, TH, (lambda *q: leafs(*q) and kind(*q) != 'glass', 'paint_lining'), -THK, True); rim(0, -THK, P, True)
         look_sweep([Vector(pt(*q, -THK)) for q in ((-.29, 8), (0, 8), (.25, 8), (.50, 8), (.50, 20), (.50, 33), (.50, 46), (.50, 58), (.25, 58), (0, 58), (-.29, 58), (-.29, 46), (-.29, 33), (-.29, 20), (-.29, 8))], .006, 'rubber', 4)
+        # (the window's own depth, between the skin and the lining: no paint in it)
+        W_ = [(-.29, 8), (0, 8), (.25, 8), (.50, 8), (.50, 20), (.50, 33), (.50, 46), (.50, 58), (.25, 58), (0, 58), (-.29, 58), (-.29, 46), (-.29, 33), (-.29, 20), (-.29, 8)]
+        for q, w in zip(W_, W_[1:]): f = [pt(*q, -.001), pt(*w, -.001), pt(*w, -THK), pt(*q, -THK)]; flat(f, 'rubber'); flat(f[::-1], 'rubber')
         # the pull rail under the window, on two feet
         rail([(PULL[0], PULL[2], PULL[3]+.055), (PULL[0], PULL[2], PULL[3]), (PULL[1], PULL[2], PULL[3]), (PULL[1], PULL[2], PULL[3]+.055)], .010, B, .02)
 PULL = (.10, .46, 1.05, .505)      # (x from, to; how high; how far out)
@@ -80,11 +83,22 @@ for s in both():
 with on(empty('door', (HINGE[0], 0, HINGE[1]))), at(-HINGE[0], 0, -HINGE[1]): leaf(True)
 for z0 in (-.075, .075):      # the landing lamps in the chin
     with at(1.312, .845, z0, rz=-24):
-        with wall(0, 0, 0, 'x'): lathe([(.052, -.03), (.052, .010), (.044, .012)], B, seg=14, cap=False); lathe([(.044, .006), (0, .012)], 'lamp_white', seg=12, cap=False)
+        with wall(0, 0, 0, 'x'): lathe([(.052, -.03), (.052, .010), (.044, .012)], B, seg=14, cap=False); lathe([(.044, .006), (0, .012)], 'lamp_white', seg=12, cap=False); lathe([(0, -.058), (.040, -.056), (.057, -.040), (.059, -.010)], 'console_grey', seg=14, cap=False)
 rail([(1.30, .90, 0), (1.31, .86, 0), (1.345, .86, 0)], .007, S, .01)
 # (from inside, js/insidecam.js: the shell is lined, and the wall behind the seats meets it all round; its few corners left slits of sky)
 for s in both(): skin(XS, TH, (lambda *q: kind(*q) != 'glass' and not (s > 0 and leafs(*q)), 'paint_lining'), -.012, True)
+# (the headliner under the mast's foot, which comes through the roof there, with the cabin's lamp in it)
+for s in both(): skin(XS, TH, (lambda x0, x1, a0, a1: a0 >= 66 and x1 <= .31, 'paint_lining'), -.024, True)
+with at(-.18, pt(-.18, 90)[1] - .024, 0): lathe([(.050, .004), (.050, -.010), (.042, -.014)], 'bit_steel', 'y', seg=12, cap=False); lathe([(.042, -.011), (.024, -.022), (0, -.026)], 'decal_white', 'y', seg=12, cap=False)
 bulk = [pt(-.55, a) for a in TH]; plate(bulk + [(x, y, -z) for x, y, z in bulk[-2:0:-1]], .012, 'paint_lining')
+
+# The windows' edges from inside: a rubber bead over the line where the lining meets the pane, all round every opening, so that the outside's paint does not show past it
+IN_ = -.0135; bead = lambda q, r=.0085: look_sweep([Vector(pt(x, a, IN_)) for x, a in q], r, 'rubber', 4)
+XW = [x for x in XS if .60 <= x < 1.345]
+for s in both():
+    bead([(x, 2) for x in XW[::-1]] + [(.60, a) for a in (8, 20, 33, 46, 58, 66, 67.6, 78, 86)] + [(x, 86) for x in XW[1:]])
+    if s < 0: bead([(x, 8) for x in (-.29, -.1, .1, .3, .50)] + [(.50, a) for a in (20, 33, 46, 58)] + [(x, 58) for x in (.3, .1, -.1, -.29)] + [(-.29, a) for a in (46, 33, 20, 8)])
+    else: look_sweep([Vector(pt(x, a, -.030)) for x, a in [(x, DA[0]) for x in XS if DX[0] <= x <= DX[1]] + [(DX[1], a) for a in TH if DA[0] < a <= DA[1]] + [(x, DA[1]) for x in XS[::-1] if DX[0] <= x < DX[1]] + [(DX[0], a) for a in TH[::-1] if DA[0] <= a < DA[1]]], .011, 'rubber', 3)      # (the seal his door shuts on)
 
 # --- The engine under the cowling: crankcase, four finned cylinders, exhaust, the fan in its shroud, the belts, the frame of tubes
 box(-1.13, -.60, .80, 1.10, -.13, .13, A, .03); box(-1.05, -.66, .70, .81, -.10, .10, D, .02)
@@ -112,7 +126,7 @@ for s in both():
 def foil(y, x0, x1, w):   # a teardrop, round in front
     return [(x1 - (x1-x0)*t, y, w*z) for t, z in ((0, 0), (.04, .55), (.14, .9), (.30, 1), (.60, .68), (.64, .615), (1, .03), (1, -.03), (.64, -.615), (.60, -.68), (.30, -1), (.14, -.9), (.04, -.55))]
 # (its foot stands on the roof and goes down behind the cabin only: it hung 20 cm into the cabin over the seats)
-loft([[(x, y if x < -.60 else 1.074 + 1.04*(1 - (abs(z)/.58)**2.4)**(1/2.4), z) for x, y, z in foil(1.90, -.98, .20, .17)]] + [foil(*q) for q in ((2.13, -.80, .19, .155), (2.24, -.56, .15, .12), (2.38, -.32, .11, .085), (2.45, -.24, .08, .06))], P)
+loft([[(x, y if x < -.60 else 1.074 + 1.04*(1 - (abs(z)/.58)**2.4)**(1/2.4), z) for x, y, z in foil(1.90, -.98, .20, .17)]] + [foil(*q) for q in ((2.13, -.80, .19, .155), (2.24, -.56, .15, .12), (2.38, -.32, .11, .085), (2.45, -.24, .08, .06))], P, cap=False); flat(foil(2.45, -.24, .08, .06), P)      # (open below: a lid there came through the cabin's roof)
 box(-.40, -.30, 2.112, 2.30, -.012, .012, P, 0)
 cyl((0, 2.38, 0), (0, HUB-.035, 0), .030, S, seg=12); lathe([(.05, 0), (.115, .005), (.115, .03), (.05, .035)], A, 'y', 0, 2.415, 0, 18)
 
@@ -142,6 +156,43 @@ for s in both():
         lathe([(.040, -.05), (.040, .05)], A, 'x', x, .041, SZ, 10); cyl((x*.8, .62, 0), (x*.8, .62, SZ*.55), .028, A)
     cyl((-.35, .07, SZ), (-.35, .11, SZ), .012, S); cyl((-.55, .07, SZ), (-.55, .11, SZ), .012, S); box(-.60, -.30, .10, .115, SZ-.012, SZ+.012, S, 0)
 
+def pad_(xy, z0, z1, m, r=.03):
+    """A cushion: the outline [(x, y)] across from z0 to z1, its ends drawn in and rounded."""
+    cx, cy = sum(p[0] for p in xy)/len(xy), sum(p[1] for p in xy)/len(xy); g = lambda z, k: [(cx + (x-cx)*(1-k*r/.16), cy + (y-cy)*(1-k*r/.07), z) for x, y in xy]
+    loft([g(z0, .6), g(z0 + r*.35, .18), g(z0 + r, 0), g(z1 - r, 0), g(z1 - r*.35, .18), g(z1, .6)] if r > .025 else [g(z0, .5), g(z0 + r*.6, .08), g(z1 - r*.6, .08), g(z1, .5)], m)
+def loopy(x0, x1, y0, y1, r, z, n=2):
+    out = []
+    for cx, cy, a in ((x1-r, y1-r, 0), (x0+r, y1-r, 90), (x0+r, y0+r, 180), (x1-r, y0+r, 270)): out += [(cx + r*math.cos(R(a + 90*i/n)), cy + r*math.sin(R(a + 90*i/n)), z) for i in range(n+1)]
+    return out
+def frame_seam(x0, x1, y0, y1): Q = [Vector(p) for p in loopy(x0, x1, y0, y1, .02, .0185, 1)]; look_sweep(Q + Q[:1], .0028, 'bit_seam', 3)
+from contextlib import nullcontext
+def cabin_seat(m):
+    """An R22's seat (est. from pictures): a deep cushion rolled over its front edge, its sides raised, three pleats across the back, a head cushion, piping; its three
+    straps: the lap belt with its buckle on the cushion's sides, the shoulder strap from its reel on the wall behind."""
+    with at(.15, CUSH, SZP), tag(m if m == 'seat' else 'seat2'):
+        pad_([(-.25, -.105), (.20, -.115), (.252, -.09), (.262, -.045), (.235, -.010), (.12, 0), (-.23, 0)], -.150, .150, m)
+        for z in (-.172, .172): pad_([(-.25, -.105), (.20, -.115), (.258, -.09), (.268, -.035), (.235, .008), (.12, .022), (-.23, .020)], z - .036, z + .036, m, .022)
+        for i in range(3):       # (the back: its face where it always was, 0.235 behind the seat's middle)
+            y0 = .035 + i*.143; k = lambda y: -.230 - .121*y
+            pad_([(k(y0), y0), (k(y0 + .07) + .012, y0 + .07), (k(y0 + .138), y0 + .138), (k(y0 + .138) - .075, y0 + .138), (k(y0) - .075, y0)], -.148, .148, m, .022)
+        for z in (-.170, .170): pad_([(-.232, .03), (-.226, .16), (-.244, .32), (-.275, .462), (-.355, .462), (-.310, .03)], z - .034, z + .034, m, .022)
+        pad_([(-.312, .470), (-.304, .50), (-.308, .56), (-.328, .588), (-.366, .582), (-.370, .470)], -.120, .120, m, .035)
+    # (all of his seat but its cushions is a part of its own: it goes ahead on the rail with them, js/kelo-cab.js keloCabSlideSeat)
+    with on(empty('ctl_seat')) if m == 'seat' else nullcontext(), at(.15, CUSH, SZP):
+        for z in (-.138, .138): look_sweep([Vector(q) for q in ((-.21, .010, z), (.12, .012, z), (.232, -.002, z), (.262, -.045, z))], .0045, 'bit_piping', 3)
+        prism([(-.29, -.06), (-.345, .46), (-.368, .56), (-.386, .56), (-.365, .44), (-.315, -.06)], -.195, .195, 'console_grey', b=.008)       # (its shell)
+        for z in (-.09, .09): cyl((-.318, .42, z), (-.325, .52, z), .008, 'bit_steel', seg=4)
+        # the lap belt: from the frame up both sides of the cushion; his is worn low over his lap by him, the empty seat's lies shut across the cushion
+        for z in (-.206, .206): prism([(-.235, -.10), (-.19, -.10), (-.12, .045), (-.165, .045)], z - .005, z + .005, 'seat_web', b=0)
+        if m != 'seat':
+            plate([(-.165, .027, -.208), (-.120, .027, -.208), (-.120, .024, .208), (-.165, .024, .208)], .003, 'seat_web'); box(-.175, -.110, .022, .042, .03, .10, 'bit_steel', .004); box(-.160, -.125, .042, .046, .045, .085, 'knob_red', 0)
+        else: box(-.162, -.122, .045, .115, .203, .219, 'bit_black', .004); box(-.156, -.128, .115, .125, .205, .217, 'knob_red', 0)
+    # the shoulder strap from its reel on the wall: over the empty seat's back down to the lap belt; his hangs at the reel with its tongue (the seat goes ahead without it)
+    z = SZP + .135; box(-.535, -.475, 1.50, 1.60, z-.035, z+.035, 'console_grey', .010); box(-.480, -.470, 1.535, 1.565, z-.026, z+.026, 'bit_black', 0)
+    Q = [(-.475, 1.552), (-.30, 1.470), (-.200, 1.468), (-.140, 1.415), (-.110, 1.330), (-.066, 1.10), (-.052, .96), (-.045, .905)] if m != 'seat' else [(-.475, 1.552), (-.458, 1.53), (-.452, 1.44), (-.456, 1.30)]
+    for a, b in zip(Q, Q[1:]): plate([(a[0], a[1], z-.023), (a[0], a[1], z+.023), (b[0], b[1], z+.023), (b[0], b[1], z-.023)], .003, 'seat_web')
+    if m == 'seat': box(-.462, -.448, 1.255, 1.312, z-.028, z+.028, 'bit_steel', .004)
+
 # --- The cockpit: floor, seats on their boxes, console with the instruments, pedals, the two flying controls
 FLOOR, CUSH, SZP = .69, .85, .28
 HX, HY, HZ = .15 - .1, CUSH + .1, SZP
@@ -149,19 +200,49 @@ prism([(-.54, -.47), (.62, -.47), (.86, -.42), (1.05, -.28), (1.05, .28), (.86, 
 for s in both():
     with tag('seat'):
         box(-.12, .36, FLOOR-.002, CUSH-.10, SZP-.195, SZP+.195, 'console_grey', .012)
-    seat(.15, CUSH, SZP, 'seat' if s > 0 else 'seat_passenger', w=.42, back=.58, belt=True)
-    hose([(-.17, CUSH+.56, SZP-.10), (-.06, CUSH+.50, SZP-.10), (-.04, CUSH+.26, SZP-.12), (-.03, CUSH+.05, SZP-.16)], .009, B, 4, 3)
+    cabin_seat('seat' if s > 0 else 'seat_passenger')
     rail([pt(-.36, 6, -.002), (-.28, 1.16, .53), (-.28, 1.38, .515), pt(-.36, 30, -.002)], .012, B, .03)      # (its feet on the post, clear of the door)
 box(-.548, -.30, FLOOR, 1.12, -.44, .44, 'console_grey', .02)       # the shelf behind the seats
+# the wall behind him: padded panels with their seams and buttons, a grab handle, the first-aid pouch, a headset on its hook, the plate of limits
+WX = -.540
+for i, (z0, z1) in enumerate(((-.415, -.145), (-.137, .137), (.145, .415))):
+    for y0, y1 in ((1.135, 1.475), (1.483, 1.79)):
+        if i != 1 and y1 > 1.7: y1 = 1.70
+        with wall(WX, 0, 0, 'x'): loft([loopy(-z1 + e, -z0 - e, y0 + e, y1 - e, .035, d) for e, d in ((0, -.004), (.012, .018))], 'paint_lining'); lathe([(.010, .016), (.007, .021), (0, .022)], 'bit_seam', x=-(z0+z1)/2, y=(y0+y1)/2, seg=8, cap=False); frame_seam(-z1 + .022, -z0 - .022, y0 + .022, y1 - .022)
+box(WX + .012, WX + .075, 1.20, 1.37, -.085, .085, 'knob_red', .016); box(WX + .074, WX + .078, 1.265, 1.305, -.050, .050, 'decal_white', 0); box(WX + .074, WX + .079, 1.235, 1.335, -.020, .020, 'decal_white', 0)
+rail([(WX + .015, 1.86, -.20), (WX + .060, 1.86, -.20), (WX + .060, 1.86, .20), (WX + .015, 1.86, .20)], .011, B, .03)
+with at(WX + .055, 1.60, 0):       # the passenger's headset: band, two cups, its microphone, the coiled lead
+    cyl((-.045, .085, 0), (.015, .098, 0), .007, 'bit_steel', seg=6); look_sweep([Vector((0, .02 + .085*math.cos(R(a)), .085*math.sin(R(a)))) for a in range(-100, 101, 25)], .009, 'bit_black', 4)
+    for z in (-1, 1): lathe([(.0, -.021), (.031, -.020), (.038, 0), (.031, .020), (0, .020)], 'bit_black', 'z', 0, .0, z*.088, 10); lathe([(.024, -.0235), (0, -.0235)] if z < 0 else [(.024, .0215), (0, .0215)], 'bit_green', 'z', 0, 0, z*.088, 10, cap=False)
+    look_sweep([Vector(q) for q in ((.015, -.03, .088), (.045, -.065, .07), (.055, -.075, .03))], .004, 'bit_steel', 4); hose([(0, -.035, -.088), (-.01, -.12, -.080), (-.01, -.16, -.03), (-.015, -.20, .05)], .006, 'bit_black', 5, 3)
+with wall(WX + .020, 1.60, .28, 'x'): box(-.075, .075, -.050, .050, -.002, .002, 'decal_white', 0); [box(-.062, .062 - .03*(i % 2), .030 - i*.017, .036 - i*.017, .002, .003, 'bit_black', 0) for i in range(5)]
 with tag('console'):
     prism([(.76, FLOOR), (.92, FLOOR), (.93, 1.0), (.72, 1.0)], -.085, .085, 'console_grey', b=.015)
     prism([(.665, .97), (.705, 1.27), (.735, 1.30), (.80, 1.29), (.94, 1.10), (.93, .97)], -.215, .215, B, b=.018)
 with at(.685, 1.12, 0, rz=-7.6), wall(-.0005, 0, 0, '-x'):
+    # seven dials as an R22 has them (airspeed, rotor and engine, altimeter; climb, manifold pressure, compass card, engine gauges): a pale ring, black face, marks, the
+    # green and yellow arcs and the red line, a white needle; the lamps' row over them, the radio, the switches
     for i, (u, v) in enumerate(((-.145, .085), (-.045, .085), (.055, .085), (.150, .085), (-.145, -.015), (-.045, -.015), (.055, -.015))):
-        lathe([(.043, -.004), (.043, .005), (.036, .006)], S, x=u, y=v, seg=14, cap=False); lathe([(.036, .0035), (0, .0035)], 'screen', x=u, y=v, seg=14, cap=False); a = 40 + 71*i
-        with at(u, v, .0052, rz=a): flat([(-.004, -.006, 0), (.004, -.006, 0), (.001, .028, 0), (-.001, .028, 0)], 'decal_white')
-    box(.105, .19, -.06, .03, -.004, .006, 'screen', .002)
+        lathe([(.0455, -.004), (.0455, .006), (.0375, .005)], 'bit_steel', x=u, y=v, seg=12, cap=False); lathe([(.0385, .0035), (0, .0035)], 'bit_black', x=u, y=v, seg=12, cap=False); a = 40 + 71*i
+        for k in range(10):
+            with at(u, v, .0042, rz=-135 + 30*k): flat([(-.0014, .027, 0), (.0014, .027, 0), (.0014, .035, 0), (-.0014, .035, 0)], 'decal_white')
+        for c, b0, b1 in (('bit_green', -100, 20), ('decal_yellow', 20, 70), ('decal_red', 70, 78)):
+            n = max(1, round((b1 - b0)/30)); w = lambda q, rr: (u + rr*math.sin(R(q)), v + rr*math.cos(R(q)), .0040); [flat([w(b0 + (b1-b0)*(e+1)/n, .0235), w(b0 + (b1-b0)*(e+1)/n, .0270), w(b0 + (b1-b0)*e/n, .0270), w(b0 + (b1-b0)*e/n, .0235)][::-1], c) for e in range(n)]
+        with at(u, v, .0052, rz=a): flat([(-.004, -.008, 0), (.004, -.008, 0), (.0012, .029, 0), (-.0012, .029, 0)], 'decal_white')
+        quad(u-.004, u+.004, v-.004, v+.004, .0058, 'bit_steel')
+    box(.105, .195, -.060, .030, -.004, .008, 'bit_black', .003); box(.112, .188, -.012, .022, .008, .0095, 'bit_green', 0); [box(.116 + k*.014, .124 + k*.014, -.002, .012, .0095, .0100, 'decal_black', 0) for k in range(5)]
+    for x in (.124, .150, .176): lathe([(.009, .008), (.008, .018), (0, .018)], 'bit_steel', x=x, y=-.038, seg=8, cap=False)
     for i in range(6): box(-.17+i*.05-.008, -.17+i*.05+.008, -.112, -.084, -.004, .012, 'knob_red' if i == 0 else 'bit_steel', 0)
+    for i in range(5): box(-.108+i*.05-.012, -.108+i*.05+.012, .1345, .1445, -.004, .005, ('lamp_red', 'lamp_amber', 'lamp_amber', 'bit_green', 'lamp_red')[i], 0)
+# the console's back, before the lens of the view inside: its cover with four screws and a vent, the wires and tubes that come out of it
+NX, NY = .19, .14; ln = math.hypot(NX, NY); BC = Vector((.87, 1.195, 0)) + Vector((NX/ln, NY/ln, 0))*.0015      # (the slope from (.80, 1.29) down to (.94, 1.10))
+with at(BC.x, BC.y, 0, rz=math.degrees(math.atan2(NY, NX))), wall(0, 0, 0, 'x'):
+    box(-.185, .185, -.095, .095, -.004, .010, 'console_grey', .006)
+    for u in (-.165, .165):
+        for v in (-.075, .075): lathe([(.009, .008), (.009, .013), (.004, .014), (0, .012)], 'bit_steel', x=u, y=v, seg=8, cap=False)
+    for k in range(6): box(-.115, .025, -.055 + k*.016, -.048 + k*.016, .0095, .0108, 'bit_black', 0)
+    box(.055, .150, -.045, .030, .0095, .0110, 'decal_white', 0); [box(.064, .140 - .02*(k % 3), .016 - k*.013, .021 - k*.013, .0108, .0116, 'bit_black', 0) for k in range(4)]
+for z, m, r0 in ((-.12, B, .010), (.03, 'bit_steel', .007), (.07, B, .012), (.13, 'knob_red', .005)): hose([(.925, 1.045, z), (.975, .98, z*.9), (.985, .86, z*.7), (.955, .75, z*.6), (.925, .70, z*.6)], r0, m, 5, 2)
 for s, nm in ((1, 'L'), (1, 'R'), (-1, 'L'), (-1, 'R')):
     dz = -.08 if nm == 'L' else .08; e = empty('ctl_pedal_' + nm, (.88, FLOOR, SZP-.03+dz)) if s > 0 else None
     def ped():

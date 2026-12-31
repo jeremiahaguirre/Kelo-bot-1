@@ -70,6 +70,13 @@ describe('LA train: its inside', () => {
     near(car, { position: new THREE.Vector3(14, 4, 1.7) }); assert.equal(I.seats[0].count + I.seatsFar[0].count, pairs.length); assert.ok(I.seats[0].count > 0 && I.seats[0].at.every(x => Math.abs(x - 14) < 7.5)); assert.ok(I.room.visible && !I.roomFar.visible);
     near(car, { position: new THREE.Vector3(14, 4, 25) }); assert.deepEqual([I.seats[0].count, I.room.visible], [0, false]);
   });
+  it('nothing hangs in the air: every part holds on to the next, down to the floor or to the car\'s wall, end wall or ceiling', () => {
+    const { read: open, shapes, loose } = require('./machine-attach.js'), S = shapes(open(path.join(__dirname, '../assets/models/la-vehicles/train-inside.glb')));
+    // (the car's own shell, js/latrain.js: linings 2.191 aside, the ceiling's underside 3.455 up, end wall and cab wall)
+    const z0 = { cabin_: 0, cabin_far: -14 }, held = s => { const k = /^cabin_far/.test(s.name) ? 'cabin_far' : /^cabin_/.test(s.name) ? 'cabin_' : null; if (!k) return /^leaf/.test(s.name) && s.lo[1] < 0.02; const a = z0[k], u = (v, c) => v * U - (c === 2 ? a * U : 0);
+      return Math.max(-u(s.lo[2], 2), u(s.hi[2], 2)) > 2.189 || u(s.hi[1]) > 3.453 || u(s.lo[0]) < -17.399 || u(s.hi[0]) > 15.238; };
+    assert.equal(loose(S, held).map(l => `${l.name} x${l.n} at ${l.at} cm`).join('; '), '');
+  });
   it('it is there before the train is built, both ways', () => {
     const trip = read('js/latrip.js'); for (const m of ['laTrip.train = await laInFrames(laBuildTrainSteps()', 'laTrip.train = laBuildTrain();']) { const i = trip.indexOf(m); assert.ok(i > 0 && trip.slice(i - 220, i).includes('await laTrainInsideLoad()'), m); }
   });

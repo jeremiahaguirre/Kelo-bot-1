@@ -1,28 +1,25 @@
-# Farm implements (BUG-770), fix/farm-implements, trial/update4c 220840307 merged in. NOT READY: the plough works whole, his hands at the top link and hoses, the gates below and the sheet are open
+# Farm implements (BUG-770), fix/farm-implements2, trial/update4c 8e3e03f0 (round 13) merged in. The plough: look approved by the coordinator, sheet with Jeremiah; READY 2's last gates open
 
-PAUSED 2026-12-31 by the coordinator (six machines). A fresh machine goes on at "Next" below.
+Sheet: fix-farm-implements/plough-sheet.jpg (made by sheet-yard.play.js, work.play.js, sheet-field.play.js, sheet.py). Jeremiah's word comes to you from the coordinator.
+Play scripts, run with `OUT=<pics> S=<folder with farm.json> LEVEL=high|fast STEP=33|66 W=1600 HH=1000 node .claude/handoffs/fix-farm-sheds3/play.cjs _site <script> '<json>'` (NODRAW=1: nothing drawn, quicker); farm.json: .claude/handoffs/fresh-eyes3b/farm.json. {"k":"tractor"} takes the row-crop, else the 4WD.
+- hitch-measure {"off2":1}: hand off what it holds, by step [cm, when, other hand cm]. soles: soles over the ground. close: pictures of each step. blocked {"block":[x,z],"turn":1,"stay":1}: a pickup in the way (metres in the tool's frame). putoff {"at":"on"|"off"}: put off and taken up again.
+- work {"from":0|1}: strips, roll-over, lowest point. time {"op":"plough","strips":10}: times of strips. turn {"from":0}: what each turn is made of. tests.sh: test files one by one with a time limit. view.cjs: a model alone in 2 s. Pictures go through the game's own drawing (H.rw): without its last pass he seemed to float.
+- Blender needs apt-get install python3-numpy. A base to compare with: git worktree at 8e3e03f0, npm run build:site there.
 
-Pictures: fix-farm-implements/plough-so-far.jpg (at work, boards with soil, rolling over, both pins, hoses). Play scripts beside it, run with
-`OUT=<pics> S=<folder with farm.json> LEVEL=high STEP=66 W=800 HH=500 node .claude/handoffs/fix-farm-sheds3/play.cjs _site <script> '<json>'`; farm.json: .claude/handoffs/fresh-eyes3b/farm.json (its big tractor is the 4WD).
-- hitch.play.js {"shots":1,"off2":1}: hitching and unhitching, how far the hand was off (cm) per step. hitch-measure.play.js: shoulder, hand and target in the tool's frame.
-- work.play.js {"from":0|1,"ms":152000}: first strip, roll-over, soil. time.play.js {"op":"plough|disc|seed"}: a whole field, times of every strip (cut off at 1500 s).
-- view.cjs <glb> <jpg> "<js with N, T>" "x,y,z,tx,ty,tz;...": a model alone in 2 s; `DRAFT=1 blender -b --python tools/blender/farm/plough.py` builds in 1 s (the committed one without DRAFT, 50 s). apt-get install python3-numpy first.
+## Done and measured (built game)
+- Hitching and unhitching, 4WD and row-crop: hand at most 9 cm off (stand), hoses 5 to 7, the rest 0 to 4; soles 0.0 to 0.3 cm. Real couplings, caps, PTO shields, plugs, round rings on all three tractors, by script (farmkit.py coupling, pto; farmtoolkit.py plug, drawpin, headstock). The top link has a handle (FARM_LINK_GRIP).
+- No pin goes in by itself: farmHandGo drives his own vehicle aside (smMakeWay), waits, gives up after some 6 minutes; farmByHand then undoes what was done and gives 'shut', the job is put off. Played on 4WD (both ways) and row-crop (unhitching): taken up again and finished.
+- The row-crop's three-point hitch is 0.42 m further back (-2.72), an ESTIMATE for room to stand (ISO 730's table was not found). Tools without a frame of their own hang on userData.drawbar (-2.30) as before: farmHook in js/farm.js. A tool that gets a FARM_RAISE entry moves to the links: look at its room and times again then.
+- Bare links fold up (idle, tuck in FARM_LINKS): all three tractors have exactly the length and turning radius of the base. Longer by 4 cm already cost the tedder 20 s; keep dim equal (drvSize, vsBoxes).
+- Rolling over: lowest point 13 and 15 cm over the ground (farmToolNose). The soil's slices have a shape for each side.
+- Turns: a three-point turn (farmShuntPath) where the way round is none or over 240 poses, framed tools only. Ten strips with fetching and hitching 790 s, base 812. Tedder 415.9 (415.9), round baler 506.2 (506.4).
+- Harvest: 2 strips after the merge, a whole job true (931 s, base 958). Disc, drill, sprayer, tedder, rake do not arrive on drives off the farm on the base either.
 
-## In, seen or measured (4WD tractor, High or fast level)
-- Plough: reversible, two sets of six, hollow twisted boards, polished, dark shin and share, skimmers, one disc coulter a set (last bottom, turns only when in the ground), worn legs. 20775 triangles, 492 KB (was 14067, 334 KB). FARM_ROLLS and farmRollAt / farmRollOn in js/farmhitch.js: lifted to 0.42 m, swung in, rolled, swung out, about 7 s after the strip's end. farmImplState.side: 1 throws right (heading east), -1 left; the soil always goes to +z.
-- Lowest point while rolling: 6 cm UNDER the ground once (every fifth corner, first strip's end), 15 cm over it in the other run. Which part it is, was not looked for.
-- Hitching (farmByHand): arms down, out, right pin, left pin, top link and pin, two hoses, stand, in; 57 s from the arms down to the last step in the last run; unhitching 58 s to the last step. No step missed, he walked round the front. The tool goes over the hitch as it is lifted (farmParkEase), nothing jumps in the code; that was not watched frame by frame.
-- Hand off what he holds, furthest in each step: pins 1 cm, stand 9, top link 32 and its pin 10, hoses 21 and 24. Too far: see 1 below.
-- Ground (js/farmsoil.js, new): slices, clods, prints, dust; dust was counted (12 puffs), not looked at. Strip's end: worked on as the plough passes (op.tail); at the next strip's start 2.9 u by the first bottom were left over and then turned at once, before the change that counts the last bottoms too (not run again).
-- Grass: none a step (0.9 u) round a field (js/realism.js), the border tufts stand further out where it is worked (js/crops.js). Two or three blades still stood in the first slice in the picture.
-- Time: 18 strips took 1305 s, on 50a6c5b76 1262 s: 3 % SLOWER, one turn alone 20 s (strip 2 to 3). Not cured.
-- Tests: tests/farm-hitch-model.test.js 4 of 4. Affected list against 220840307, file by file, stopped at the pause: 103 of 157 files run, 841 tests pass, 1 fails (graphics-level-names.test.js, over scripts/la-rest-pairs.cjs, which came with trial/update4c and was not touched here). The 54 files not run: fix-farm-implements/tests-not-run.txt; an earlier run of the whole list came to no end in 25 minutes, cause not found, so give each file a time limit. faded-still-solid and farm-gate failed first (farm.js without farmhitch.js), cured, 27 of 27. build:site and build:web done; smoke: 175 real models, 0 page errors.
+## READY 2: ran on 44a68161
+Affected tests 253 files, 2608 pass (one test cured after the run, it alone run again), both builds, smoke 176 models, 0 page errors.
+JOBS
 
 ## Next, in this order
-1. Top link: its end lies 1.43 m up in the middle, his shoulder is at 0.98 m and his arm 0.74 m long. Give the link a turnbuckle handle that reaches 0.12 m to the left (linkage() in tools/blender/vehicles/farmkit.py, all three tractors) and let him take that; hoses: carry them nearer to him, find where in the move the 24 cm come (hitch-measure). More lean lowers his shoulder and makes it worse (tried 0.42 to 0.85).
-2. Look at: strip 2 with the other set down (never photographed), dust, the turning end, the hitching seen close (fingers, nothing in his body), the row-crop tractor with the reversible plough (only the 4WD was played), the compact one.
-3. The 3 % in the turns; the tail that comes 0.7 m further back while swung in is NOT in the room he plans with (farmRollHeld measures it as at work).
-4. One side blocked: he takes another way round through choreStand; not tried with something in the way. PTO step: written (R.pto, node `pto`), no tool has one yet, not run.
-5. Not run: old saves with a tool hitched, solid checker, frame times (High, Low against 50a6c5b76), disc and seed jobs timed, the 54 test files.
-6. Sheet at 2x for Jeremiah as the order says; the old plough: farm-implements-today.jpg in .claude/plans on main.
-Then disc, drill with cart, mower, round baler: headstock(), FARM_TOOL_GLB, FARM_RAISE with `stands` (the boxes he walks round) for each; trailed ones need a drawbar and jack helper.
+1. What is open of READY 2: live's six saves again (.claude/handoffs/la-days5/saves.sh; good on 1265af6f, before the couplings), an old save with a tool hitched, the checker on a whole field (`SITE=.. node scripts/solid-check.cjs fieldplough`, base beside it; that part does the last two strips only), frame times High and Low in both orders: scripts/perf-same.cjs draws nothing, so really drawn pictures too (window.__nodraw = false after settling, a one-pixel readPixels at the end of animateDiorama inside the timed part). Farm yard and at work with the plough.
+2. The disc: tools/blender/farm/disc.py, assets/models/farm/disc.glb are made, NOT in the game (25843 triangles near; look at it again for its budget). It needs FARM_TOOL_GLB, FARM_RAISE.disc (no land wheel arm: farmToolRise reads R.wheel, guard it), stands, its gangs turning (gang_FL, FR, RL, RR about their z), soil and dust of its own, hands: the same headstock.
+3. Then drill with cart, mower, round baler; trailed ones need a drawbar and jack helper, and node `pto` with R.pto for the shaft step (written, never run).

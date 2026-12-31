@@ -308,6 +308,7 @@ Audit (get_session usage, 2026-12-15): almost all cost is cache reads, the whole
 ## 5. Current status
 
 - 2026-12-28 UPDATE 4: Jeremiah approved the look of the rock drill and the quarry shift and of the new blast dust ("Yes" to both; not going live).
+- 2026-12-31 22:35 UTC Farm implements #3 handed over (e93a06e753); its place goes to Early count #1 (fix/early-count), which begins update 4's every-job check now. Waiting for places, in this order: the final check (three machines, after round 17), Farm implements #4, BUG-790, LA people, studio lot, dealership.
 - 2026-12-31 22:10 UTC Jeremiah on the new plough: "Yes" (the look, not yet going live): the measure for the other farm tools (BUG-770). Heavy wrecker cured at the root (trial/update4c 8c05cdb11). Next: round 17, then the final check of update 4 on three machines (614 + 125 entries, about 5 to 6 h).
 - 2026-12-31 21:45 UTC round 16 READY: trial/update4c 8af3acde6 (129 of 129 affected files, builds, smoke, six saves, 11 of 11 clear, mark 917c48a7ba): low-loader (BUG-786), hands READY 13, the first cures of the watched days. Then the heavy wrecker (BUG-789, cc466dc2f), for round 17 with Hands #24 READY 14. Drawn pictures timed against live for the first time (BUG-752).
 - 2026-12-31 19:45 UTC FULL npm test on round 15 (ca0a77d4b): 6377 of 6377, 0 failed, 821 s. Join #22 done, Join #23 on trial/update4c: BUG-786, then round 16 (hands 5356e88c4, fix/watch when named).

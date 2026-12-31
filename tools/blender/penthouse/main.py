@@ -50,8 +50,7 @@ box(17.7, 21.3, .001, .008, 13.75, 16.2, 'arabescato'); [box(a, b, .008, .0095, 
 import real, linen, halls
 from real import carpet, ringlamp, ringlight as ringlight_, rose, lightline, tree, glow, rbox
 halls.console(18.95, 16.398, math.pi, 1.5, seed=2); tree(15.4, 16.0, 1.7, .9, .22, 2400, 'c'); tree(23.1, 13.72, 1.6, 2.1, .2, 1900, 'c')   # (the door to the fire stair, x 21.5 to 22.5, stays clear)
-for a in ((21.54, 21.58, 0, 2.14), (22.47, 22.51, 0, 2.14), (21.58, 22.47, 2.10, 2.14)): rbox(a[0], a[1], a[2], a[3], 13.36, 13.42, 'walnut', .002)   # (the fire stair's door, shut)
-rbox(21.584, 22.466, .006, 2.096, 13.372, 13.402, 'walnut', .003); rbox(21.64, 21.665, .95, 1.17, 13.402, 13.408, 'bronze', .002); halls.real_tube(halls.smoothpts([(21.652, 1.06, 13.405), (21.652, 1.06, 13.455), (21.67, 1.06, 13.462), (21.78, 1.06, 13.462)], 14), .008)
+for a in ((21.54, 21.58, 0, 2.14), (22.47, 22.51, 0, 2.14), (21.58, 22.47, 2.10, 2.14)): rbox(a[0], a[1], a[2], a[3], 13.36, 13.42, 'walnut', .002)   # (a frame round the fire stair's door, which is the game's own)
 with Put(0, 0, 13.406, 0): linen.picture(20.78, 1.7, .8, 1.1, 'art4')
 with Put(0, 0, 16.399, math.pi): linen.picture(-22.5, 1.7, 1.2, 1.0, 'art6'); linen.picture(-18.95, 1.85, 1.5, 1.05, 'art3')
 rose(19.9, 14.95, 3.4, .12); ringlight_(19.9, 2.72, 14.95, .62, .12, .5, 3.4, 40); ringlight_(19.9, 2.58, 14.95, .38, -.15, 1.8, 3.4, 24); lightline(N_, 18.0, 22.9, 13.95, 15.95, 3.4, .4, .04, 110)

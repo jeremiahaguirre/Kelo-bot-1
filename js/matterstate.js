@@ -130,8 +130,10 @@ function matterFallStops(o) {
         sh.uniforms.keloFarm = { value: matterFarm };
         // (up under the big barn's own roof too, over its lofts: MATTER_FARM_ROOFS ends at the eaves, or the roof itself would never be wet)
         const barn = typeof snowDry !== 'undefined'; if (barn) { sh.uniforms.dryAt = snowDry.at; sh.uniforms.drySize = snowDry.size; }
+        // (nor in the cabin he is looked at in, js/insidecam.js: half 0 while that view is off)
+        const cab = typeof insideDry !== 'undefined'; if (cab) { sh.uniforms.cabinInv = insideDry.inv; sh.uniforms.cabinMid = insideDry.mid; sh.uniforms.cabinHalf = insideDry.half; }
         sh.vertexShader = 'varying vec3 vKeloFall;\n' + sh.vertexShader.replace('#include <project_vertex>', '#include <project_vertex>\n\tvKeloFall = ( modelMatrix * vec4( transformed, 1.0 ) ).xyz;');
-        sh.fragmentShader = 'varying vec3 vKeloFall;\n' + matterDryGLSL() + (barn ? '\nuniform vec3 dryAt; uniform vec3 drySize;\nbool barnDry( vec3 p ) { if ( drySize.x <= 0.0 ) return false; vec3 q = abs( p - dryAt ) / drySize; return q.x < 1.0 && q.z < 1.0 && p.y - dryAt.y < drySize.y * min( 1.0 - 0.2434 * q.x, 1.2253 - 0.6897 * q.x ); }' : '') + '\n' + sh.fragmentShader.replace('#include <clipping_planes_fragment>', 'if ( keloDry( vKeloFall ) > 0.5' + (barn ? ' || barnDry( vKeloFall )' : '') + ' ) discard;\n\t#include <clipping_planes_fragment>');
+        sh.fragmentShader = 'varying vec3 vKeloFall;\n' + matterDryGLSL() + (barn ? '\nuniform vec3 dryAt; uniform vec3 drySize;\nbool barnDry( vec3 p ) { if ( drySize.x <= 0.0 ) return false; vec3 q = abs( p - dryAt ) / drySize; return q.x < 1.0 && q.z < 1.0 && p.y - dryAt.y < drySize.y * min( 1.0 - 0.2434 * q.x, 1.2253 - 0.6897 * q.x ); }' : '') + (cab ? '\nuniform mat4 cabinInv; uniform vec3 cabinMid; uniform vec3 cabinHalf;\nbool cabinDry( vec3 p ) { if ( cabinHalf.x <= 0.0 ) return false; vec3 q = abs( ( cabinInv * vec4( p, 1.0 ) ).xyz - cabinMid ); return all( lessThan( q, cabinHalf ) ); }' : '') + '\n' + sh.fragmentShader.replace('#include <clipping_planes_fragment>', 'if ( keloDry( vKeloFall ) > 0.5' + (cab ? ' || cabinDry( vKeloFall )' : '') + (barn ? ' || barnDry( vKeloFall )' : '') + ' ) discard;\n\t#include <clipping_planes_fragment>');
       };
       o.material.customProgramCacheKey = () => 'keloFall'; o.material.needsUpdate = true;
     }

@@ -167,7 +167,7 @@ function exploreTakeOver(kind) {
       // (someone moving the view keeps it, even while he is down a basement, js/basements.js)
       if (typeof tripCam !== 'undefined') tripCam.userAt = Date.now();
       exploreHideSpotMenu();
-      if (state.cameraMode === 'eyes' || state.cameraMode === 'visit') return;   // his eyes and a Workshop visit stay put
+      if (state.cameraMode === 'eyes' || state.cameraMode === 'inside' || state.cameraMode === 'visit') return;   // his eyes and a Workshop visit stay put
       const mode = state.cameraMode;
       if (exploreCam.fly) {
         exploreCam.fly = null;
@@ -293,6 +293,8 @@ function exploreCameraUpdate() {
       const mode = state.cameraMode;
       // Through his eyes (js/eyecam.js) places the camera itself
       if (typeof eyeCamFrame === 'function' && eyeCamFrame(dt)) { exploreCam.driving = false; return true; }
+      // In the cabin with him (js/insidecam.js) too
+      if (typeof insideCamFrame === 'function' && insideCamFrame(dt)) { exploreCam.driving = false; return true; }
       // Walking round the Workshop as a visitor (js/shopvisit.js) places it too
       if (typeof shopVisitFrame === 'function' && shopVisitFrame(dt)) { exploreCam.driving = false; return true; }
 
@@ -1269,7 +1271,7 @@ function exploreBindPointer() {
       let pointLookMode = false;
       const pointBtn = document.getElementById('btnPointLook');
       const pointAvailable = () => !document.hidden && !state.isSleeping &&
-        state.cameraMode !== 'eyes' && state.cameraMode !== 'visit' &&
+        state.cameraMode !== 'eyes' && state.cameraMode !== 'inside' && state.cameraMode !== 'visit' &&
         !document.body.matches('.photo-mode, .menu-open, .shopvisit-on, .eyecam-on') &&
         pointBtn?.getClientRects().length > 0;
       const cancelPoint = () => {
@@ -1318,12 +1320,13 @@ function exploreBindPointer() {
         exploreTakeOver('zoom');
         const factor = Math.exp(exploreClamp(e.deltaY, -120, 120) * 0.0022);
         if (state.cameraMode === 'eyes' && typeof eyeCamZoom === 'function') return eyeCamZoom(factor);
+        if (state.cameraMode === 'inside' && typeof insideCamZoom === 'function') return insideCamZoom(factor);
         if (state.cameraMode === 'visit' && typeof shopVisitZoom === 'function') return shopVisitZoom(factor);
         exploreZoomAbout(exploreTerrainPoint(e.clientX, e.clientY), factor);
       }, { passive: false });
 
       el.addEventListener('dblclick', (e) => {
-        if (state.cameraMode === 'visit') return;
+        if (state.cameraMode === 'visit' || state.cameraMode === 'inside') return;
         clearTimeout(exploreSpotTimer);
         exploreHideSpotMenu();
         const p = exploreTerrainPoint(e.clientX, e.clientY);
@@ -1367,13 +1370,14 @@ function exploreMoveDrag(e, px, py) {
         if (d.kind !== 'pinch') shopVisitLook(e.clientX - px, e.clientY - py);
         return;
       }
-      if (state.cameraMode === 'eyes' && typeof eyeCamLook === 'function') {
-        // Through his eyes: a drag looks around, a pinch zooms
+      if ((state.cameraMode === 'eyes' && typeof eyeCamLook === 'function') || (state.cameraMode === 'inside' && typeof insideCamLook === 'function')) {
+        // Through his eyes, or in the cabin with him: a drag looks around, a pinch zooms
+        const inside = state.cameraMode === 'inside';
         if (d.kind === 'pinch' && pts.length >= 2) {
           const dist = Math.hypot(pts[0].x - pts[1].x, pts[0].y - pts[1].y);
-          if (dist > 10 && d.d > 10) eyeCamZoom(d.d / dist);
+          if (dist > 10 && d.d > 10) (inside ? insideCamZoom : eyeCamZoom)(d.d / dist);
           d.d = dist;
-        } else eyeCamLook(e.clientX - px, e.clientY - py);
+        } else (inside ? insideCamLook : eyeCamLook)(e.clientX - px, e.clientY - py);
         return;
       }
       const g = exploreCam.goal;
@@ -1469,6 +1473,7 @@ function exploreBindKeys() {
         if (e.code === 'Escape') { exploreHideSpotMenu(); exploreTogglePlaces(false); exploreShowHelp(false); return; }
         if (e.code === 'KeyK' || e.code === 'Home') { exploreFlyToKelo(); e.stopPropagation(); return; }
         if (e.code === 'KeyV' && typeof eyeCamToggle === 'function') { eyeCamToggle(); e.stopPropagation(); return; }
+        if (e.code === 'KeyI' && !e.repeat && typeof insideCamToggle === 'function' && insideCamToggle()) { e.stopPropagation(); return; }
         if (!EXPLORE_KEYS.has(e.code)) return;
         e.stopPropagation();
         if (e.code.startsWith('Arrow')) e.preventDefault();
@@ -1826,7 +1831,7 @@ function exploreShowHelp(show) {
 function exploreUpdateUI() {
       const mode = state.cameraMode;
       document.querySelectorAll('[data-explore-mode]').forEach(b => {
-        const on = b.getAttribute('data-explore-mode') === (mode === 'follow' || mode === 'eyes' ? mode : 'explore');
+        const on = b.getAttribute('data-explore-mode') === (mode === 'follow' || mode === 'eyes' || mode === 'inside' ? mode : 'explore');
         b.classList.toggle('explore-mode-on', on);
         b.setAttribute('aria-pressed', String(on));
       });
@@ -1838,6 +1843,7 @@ function exploreBindButtons() {
         const m = b.getAttribute('data-explore-mode');
         if (m === 'follow') exploreFlyToKelo();
         else if (m === 'eyes') eyeCamStart();
+        else if (m === 'inside') insideCamStart();
         else { exploreLetGo(); exploreTakeOver('pan'); exploreSetMode('explore'); }
       }));
       document.getElementById('btnPlaces')?.addEventListener('click', () => exploreTogglePlaces());

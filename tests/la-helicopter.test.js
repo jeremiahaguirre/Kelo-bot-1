@@ -83,6 +83,23 @@ describe('Kelo fits (1.62 m tall, 0.64 m across his arms)', () => {
   it('his chair is where he sits down: the cushion under him, 0.70 m wide', () => { const c = box(M.cabin, p => p.mat === 'quilt' && p.part === 'cabin'); assert.ok(c.lo[1] < S.floor + S.seat.y + 0.01); const b = M.cabin.at.chair_back; near(b[0], S.seat.x - 0.28, 0.01, 'its back'); near(b[2], S.seat.z, 0.001, 'side'); });
 });
 
+describe('the view Inside (js/insidecam.js)', () => {
+  const src = js('insidecam.js'), row = src.slice(src.indexOf("    id: 'laheli'") - 1, src.indexOf('\n  }\n];')), make = (laTrip, laHeliRide) => new Function('laTrip', 'laHeliRide', 'indoorTrip', 'return {' + row + '};')(laTrip, laHeliRide, { pos: {} });
+  const C = make({ heli: null }, { on: false }), room = new Function(/const LA_HELI_ROOM = .*?;/.exec(js('laheli.js'))[0] + ' return LA_HELI_ROOM;')(), line = () => { const P = C.spot(), out = []; for (const [a, b] of [[P.near, P.at], [P.at, P.far]]) for (let k = 0; k <= 10; k++) out.push(a.map((v, i) => (v + (b[i] - v) * k / 10) / 1.6)); return out; };
+  it('the lens stands clear of everything in there, near to far, inside what the culling was worked out for', () => {
+    const dist = (q, t) => { let b = 9; for (let u = 0; u <= 6; u++) for (let v = 0; v <= 6 - u; v++) { let s = 0; for (let k = 0; k < 3; k++) s += ((t[0][k] * u + t[1][k] * v + t[2][k] * (6 - u - v)) / 6 - q[k]) ** 2; b = Math.min(b, s); } return Math.sqrt(b); };
+    for (const q of line()) {
+      for (let i = 0; i < 3; i++) { assert.ok(q[i] > room[0][i] + 0.1 && q[i] < room[1][i] - 0.1, `culling ${q}`); assert.ok(q[i] * 1.6 > C.box[i * 2] && q[i] * 1.6 < C.box[i * 2 + 1], `box ${q}`); }
+      let least = 9; for (const m of [M.cabin, M.outside]) for (const p of m.parts) { if (/blade|rotor|tie|rings|gear|wheel/.test(p.part)) continue; for (let i = 0; i < p.near; i += 3) { const t = [0, 1, 2].map(k => [0, 1, 2].map(j => p.P[p.I[i + k] * 3 + j])); if (Math.min(t[0][0], t[1][0], t[2][0]) > q[0] + 0.3 || Math.max(t[0][0], t[1][0], t[2][0]) < q[0] - 0.3) continue; least = Math.min(least, dist(q, t)); } }
+      assert.ok(least > 0.2, `${least.toFixed(3)} m at ${q}`);
+    }
+  });
+  it('it is there while he sits in it and only then, and goes out by the door behind him', () => {
+    const body = {}, heli = { aboard: true, body }; assert.equal(C.aboard(), null); assert.equal(make({ heli }, { on: false }).aboard(), null); assert.equal(make({ heli: { aboard: false, body } }, { on: true }).aboard(), null); assert.equal(make({ heli }, { on: true }).aboard().frame, body);
+    const way = C.out().map(p => p.map(v => v / 1.6)), door = S.way; for (const p of way) assert.ok(p[0] > 0.3 && p[0] < 1.0, `beside the door ${p}`); assert.ok(way[way.length - 1][2] < -2.5); assert.ok(door.length > 3);
+  });
+});
+
 describe('the cabin in its own light', () => {
   const glb = n => { const d = fs.readFileSync(path.join(root, 'assets/models/la-helicopter', n)), k = d.readUInt32LE(12), J = JSON.parse(d.subarray(20, 20 + k)); return { J, B: d.subarray(28 + k) }; }, { J, B } = glb('cabin.glb'), looks = JSON.parse(/\/\*looks\*\/([\s\S]*?)\/\*end\*\//.exec(js('laheli.js'))[1]);
   it('its cabin finds every place it changes in the shared room shader, once: the round picture turned to its door, no glare', () => {

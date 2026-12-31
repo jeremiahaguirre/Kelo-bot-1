@@ -48,3 +48,23 @@ test('the campfire log: real size, bark, rings and a worn top as high as he sits
   assert.ok(Math.abs(top - (2 * r - 0.02)) < 0.01, `he sits at ${2 * r - 0.02}, its top is ${top}`); assert.ok(Math.abs((g.hi[0] - g.lo[0]) * 1.6 - 1.25) < 0.02);
   for (const m of ['bark', 'worn', 'end', 'ring']) assert.ok(g.mats.includes(m), m);
 });
+test('a crate by its hand hole: his hand outside it, his fingers in through it and up, the same for either hand', () => {
+  const src = read('js/kelo-ik.js'), f = new Function('THREE', src.match(/const _hkIn = .*/)[0] + fn(src, 'keloHookHand') + '; return keloHookHand;')(THREE), bar = new THREE.Vector3(0, 0, 1), a = +read('js/kelo-handoff.js').match(/_hoBar\.hook = ([\d.]+)/)[1];
+  for (const u of [-1, 1]) {
+    const T = new THREE.Vector3(0.3 * u, 0.4, 0.6), q = f(a, u, T, bar, new THREE.Quaternion()), to = (x, y, z) => new THREE.Vector3(x, y, z).applyQuaternion(q);
+    const down = to(0, -1, 0), palm = to(-u, 0, 0), along = to(0, 0, 1);   // (his fingers' way, the way his palm looks, his fingers side by side)
+    assert.ok(down.x * u < -0.5 && down.y < -0.5, 'in under the bar and down: ' + down.toArray()); assert.ok(palm.y > 0.5 && palm.x * u < -0.5, 'the palm up and in: ' + palm.toArray());
+    assert.ok(Math.abs(Math.abs(along.z) - 1) < 1e-6, 'along the bar'); assert.ok(Math.abs(q.length() - 1) < 1e-6);
+  }
+});
+test('what hangs with its thick side to him is taken by its own edges, as deep as they lie', () => {
+  // (a skateboard on the wall: the board 20 cm wide at the back, the wheels before it, narrower)
+  const src = read('js/kelo-handoff.js'), board = new THREE.Group(), add = (w, h, d, z) => { const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d)); m.position.z = z; board.add(m); }; add(0.32, 1.28, 0.03, 0.1); add(0.2, 0.08, 0.1, 0.0);
+  const L = new THREE.Vector3(-0.16, 0, 0), R = new THREE.Vector3(0.16, 0, 0), M = new THREE.Vector3(0, 0, 0), box = new THREE.Box3(), i = src.indexOf('const _hoRay = '), code = src.slice(i, src.indexOf('\n', i)) + fn(src, 'keloHandoffEdges');
+  const f = new Function('THREE', '_hoBox', '_hoW', '_hoL', '_hoR', 'smoothstep', code + '; return keloHandoffEdges;')(THREE, box, M, L, R, k => k * k * (3 - 2 * k)), U = { k: 0 };
+  f(board, U, 1, 0); assert.ok(Math.abs(L.z - 0.1) < 0.03 && Math.abs(R.z - 0.1) < 0.03, `as deep as the board: ${L.z}, ${R.z}`); assert.ok(Math.abs(L.x + 0.16) < 0.01 && Math.abs(R.x - 0.16) < 0.01);
+  const L2 = L.clone(); L.set(-0.3, 0, 0); U.k = 1; f(board, U, 1, 0); assert.ok(L.x === -0.3 && !L.equals(L2), 'carried, his palms are where he carries it by');
+});
+test('a bowl in his hands stays in them till it stands on the table', () => {
+  const src = fn(read('js/latrip.js'), 'laTableSeat'); assert.match(src, /const has = [^\n]*eatOut\.dish;\n\s*if \(!has\) setKeloReach\(reach/); assert.match(src, /placed: done[\s\S]*setKeloReach\(reach/, 'then to the table');
+});

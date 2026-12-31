@@ -1556,7 +1556,10 @@ function bareSoilSignature() {
     }
 function bareSoilAt(x, z) {
       for (let i = 0, f; (f = bareSoilFields(i)); i++) {
-        if (x < Math.min(f.x0, f.x1) || x > Math.max(f.x0, f.x1) || z < Math.min(f.z0, f.z1) || z > Math.max(f.z0, f.z1)) continue;
+        if (x < Math.min(f.x0, f.x1) || x > Math.max(f.x0, f.x1) || z < Math.min(f.z0, f.z1) || z > Math.max(f.z0, f.z1)) {
+          if (f.use !== 'orchard' && x > f.x0 - 0.9 && x < f.x1 + 0.9 && z > f.z0 - 0.9 && z < f.z1 + 0.9) return true;   // (a step round a field is worked over with it: long grass stood through the plough's first board)
+          continue;
+        }
         const look = typeof farmStripLook === 'function' ? farmStripLook(f, x, z) : f.soil;
         if (BARE_SOIL_LOOKS[look]) return true;
       }

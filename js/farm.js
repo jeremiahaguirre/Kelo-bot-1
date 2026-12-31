@@ -512,7 +512,7 @@ function farmImplFrame(now) {
         const work = row ? row.xm > O.x0 && row.xm < O.x1 && row.dm > O.d0 && row.dm < O.d1 : farmImplState.working === key;
         const U = m.userData;
         (U.discs || []).forEach(g => { g.rotation.z -= d / (0.3 * FARM_U); });
-        farmCoulters(U, d);
+        farmCoulters(U, d); if (key === 'plough') { farmSoilFrame(m, vm, d, Math.min(100, Date.now() - (U.soilAt || 0))); U.soilAt = Date.now(); farmTailFrame(m, p); }
         (U.wheels || []).forEach(w => { w.rotation.z -= d / 0.56; });
         m.traverse(o => { if (o.userData.wheelRadius) o.rotation.z -= d / o.userData.wheelRadius; });
         (U.spinners || []).forEach(s => { s.rotation.y += (work ? 0.6 : 0) * s.userData.spinY; });
@@ -1580,7 +1580,7 @@ async function farmWorkField(f, opKey) {
             try {
               if (!(await farmDrive(v, b, workK, Math.max(300000, passMs * 3))) ||
                   state.riding !== v.id || Math.hypot(state.botPos.x - b.x, state.botPos.z - b.z) > 1) {
-                f.op.cur = null; f.op.prog = 0;
+                f.op.cur = null; f.op.prog = 0; f.op.tail = null;
                 farmRefreshFieldLook(f, true);
                 return farmRouteWait('a clear run across the field');
               }
@@ -1613,13 +1613,13 @@ async function farmWorkField(f, opKey) {
 // While a strip is being worked: the done part grows behind him
 function farmStripWatch(f, opKey, i, a, b) {
       const len = Math.abs(b.x - a.x) || 1, t = Math.max(0, Math.min(1, Math.abs(state.botPos.x - a.x) / len));
-      const R = FARM_RAISE[opKey], vm = R && vehicleMeshes[state.riding], hook = vm && vm.userData.hitch; f.op.lag = hook ? (Math.hypot(hook.getWorldPosition(new THREE.Vector3()).x - vm.position.x) - (R.front + R.back) / 2 * FARM_U) : 0;   // (the ground turns where its bottoms are, not where he sits)
+      const R = FARM_RAISE[opKey], vm = R && vehicleMeshes[state.riding], hook = vm && vm.userData.hitch, dir = Math.sign(b.x - a.x); if (hook) f.op.tail = { i, dir, on: 1, at: farmBottomsAt(hook.getWorldPosition(new THREE.Vector3()).x, dir) };   // (the ground turns where its bottoms are, not where he sits: js/farmsoil.js)
       f.op.cur = i; f.op.prog = t; f.op.dir = Math.sign(b.x - a.x);
       farmRefreshFieldLook(f, true);
     }
 function farmStripDone(f, opKey, i, n, v) {
       const F = farmState();
-      f.op.cur = null;
+      f.op.cur = null; if (f.op.tail) f.op.tail.on = 0;   // (what is left of the strip turns as the plough goes on over it)
       if (opKey === 'harvest') {
         const t = farmExpectedYield(f) / n;
         F.combineT = (F.combineT || 0) + t;
@@ -1641,7 +1641,7 @@ function farmFieldOpDone(f, opKey) {
         f.history.push(f.crop); if (f.history.length > 6) f.history.shift();
         f.lastCrop = f.crop; f.crop = null; f.planned = null; f.soil = 'stubble'; f.g = 0; f.fed = false;
       }
-      f.op = null;
+      f.op = null; if (opKey !== 'plough' && typeof farmSoilClear === 'function') farmSoilClear();
       farmLog(`${O.label} done: ${f.name}`);
       farmRefreshFieldLook(f);
     }
@@ -1809,13 +1809,14 @@ function farmStripLook(f, x, z) {
       const op = f.op, O = op && FARM_OPS[op.key];
       if (op && O && O.soil && O.soil !== 'stubble') {
         const n = op.n, i = Math.max(0, Math.min(n - 1, Math.floor((f.z1 - z) / ((f.z1 - f.z0) / n))));
+        if (op.tail && op.tail.i === i && op.key === 'plough') return farmPloughPassed(op.tail, f.z1 - i * (f.z1 - f.z0) / n, x, z) ? O.soil : f.soil;
         if (op.done[i] || (op.cur === i && farmStripPartDone(f, op, i, x))) return O.soil;
       }
       return f.soil;
     }
 function farmStripPartDone(f, op, i, x) {
       const t = op.dir > 0 ? (x - f.x0) / (f.x1 - f.x0) : (f.x1 - x) / (f.x1 - f.x0);
-      return t <= (op.prog || 0) - (op.lag || 0) / (f.x1 - f.x0);
+      return t <= (op.prog || 0);
     }
 function farmHarvestedAt(f, x, z) {
       const op = f.op;

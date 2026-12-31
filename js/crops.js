@@ -389,7 +389,7 @@ function cropVergeFill(f, K, reach) {
       for (const [side, len] of [[0, f.x1 - f.x0], [1, f.z1 - f.z0], [2, f.x1 - f.x0], [3, f.z1 - f.z0]]) {
         const flat = side % 2 === 0, c = flat ? V.x - f.x0 : V.z - f.z0, n = Math.round(len / step), w = len / n;
         for (let i = Math.max(0, Math.floor((c - reach) / w)); i <= Math.min(n - 1, Math.floor((c + reach) / w)); i++) {
-          const j = Math.abs(Math.sin(i * 12.9898 + side * 41.3) * 43758.5453) % 1, t = (i + 0.5) * w, o = (j - 0.55) * 0.8, x = flat ? f.x0 + t : side === 1 ? f.x1 + o : f.x0 - o, z = flat ? (side === 0 ? f.z1 + o : f.z0 - o) : f.z0 + t, dx = x - V.x, dz = z - V.z, d = dx * dx + dz * dz;
+          const j = Math.abs(Math.sin(i * 12.9898 + side * 41.3) * 43758.5453) % 1, t = (i + 0.5) * w, worked = /ploughed|harrowed/.test(farmStripLook(f, flat ? f.x0 + t : side === 1 ? f.x1 - 0.1 : f.x0 + 0.1, flat ? (side === 0 ? f.z1 - 0.1 : f.z0 + 0.1) : f.z0 + t)), o = worked ? 0.75 + 0.5 * j : (j - 0.55) * 0.8 /* (turned under where it stood in) */, x = flat ? f.x0 + t : side === 1 ? f.x1 + o : f.x0 - o, z = flat ? (side === 0 ? f.z1 + o : f.z0 - o) : f.z0 + t, dx = x - V.x, dz = z - V.z, d = dx * dx + dz * dz;
           if (d < reach * reach && (d < 10 || dx * cropSee.x + dz * cropSee.z > cropSee.cos * Math.sqrt(d))) L.push({ d, x, z, flat, j, k: side * 10000 + i });
         }
       }

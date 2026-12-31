@@ -48,6 +48,9 @@ function keloClipSquat(d, extra) {
       const a = Math.acos(Math.max(0.2, 1 - d / (KELO_THIGH + KELO_SHIN)));
       return Object.assign({ lLegX: -a, rLegX: -a, lKneeX: 2 * a, rKneeX: 2 * a, lift: -d }, extra || {});
     }
+// Standing on a skateboard's deck, his hips d lower than standing up, his soles level
+const KELO_DECK = 0.17;
+function keloSkateStand(d, extra) { const q = keloClipSquat(d); return Object.assign(q, { lift: KELO_DECK - d, lFootX: q.lLegX, rFootX: q.rLegX }, extra || {}); }
 const KP = (() => {
   const gH = 0.13, gK = keloSitKnee(-2.0, gH);   // (his hips over the ground he sits on: at 0.2 his seat hung 5 cm over it, at home and in LA)
   const chairH = KELO_ADULT ? -1.7 : -1.45, chairK = KELO_ADULT ? 1.45 : 1.35;
@@ -635,6 +638,16 @@ const KELO_CLIP_DEFS = {
     [0.5, { rod: 0.3, bodyX: -0.1, headX: -0.3, headZ: 0.15, lift: 0.03 }, 'b'],
     [1.2, { rod: 0.3, bodyX: -0.08, headX: -0.28, headZ: -0.12, lift: 0 }, 's'],
     [1.8, {}, 's']], base: 'first' },
+  // On a skateboard (js/hobbyplay.js startSkating): side on, knees bent; and pushing: one foot on it, the other to the ground ahead, drawn back, up and round again
+  skateRide: { k: [
+    [0, keloSkateStand(0.2, { yaw: -1.2, headY: 0.95, lArmX: -0.35, lArmZ: -0.75, rArmX: -0.25, rArmZ: 0.8, lElbowX: -0.35, rElbowX: -0.4, bodyX: 0.2 })],
+    [0.8, keloSkateStand(0.25, { yaw: -1.25, headY: 1.0, lArmX: -0.45, lArmZ: -0.65, rArmX: -0.15, rArmZ: 0.95, lElbowX: -0.4, rElbowX: -0.3, bodyX: 0.25 }), 's'],
+    [1.6, {}, 's']], base: 'first' },
+  skatePush: { k: [
+    [0, keloSkateStand(0.2, { yaw: -0.1, lArmX: 0.35, rArmX: -0.6, lArmZ: -0.3, rArmZ: 0.3, lElbowX: -0.4, rElbowX: -0.4, bodyX: 0.22, headX: -0.15, rLegX: -0.42, rLegZ: 0.1, rKneeX: 0.22, rFootX: 0.2 })],
+    [0.38, keloSkateStand(0.21, { yaw: -0.1, lArmX: -0.6, rArmX: 0.4, lArmZ: -0.3, rArmZ: 0.3, lElbowX: -0.4, rElbowX: -0.4, bodyX: 0.28, headX: -0.2, rLegX: 0.42, rLegZ: 0.1, rKneeX: 0.12, rFootX: 0.05 }), 's'],
+    [0.62, keloSkateStand(0.19, { yaw: -0.1, lArmX: -0.2, rArmX: 0, lArmZ: -0.35, rArmZ: 0.35, lElbowX: -0.4, rElbowX: -0.4, bodyX: 0.24, headX: -0.18, rLegX: 0.1, rLegZ: 0.1, rKneeX: 0.95, rFootX: 0.1 }), 's'],
+    [0.9, {}, 's']], base: 'first' },
   // His eye to the eyepiece of a telescope on its legs (js/knowhow.js stargaze)
   scopeLook: { k: [
     [0, keloClipSquat(0.4, { bodyX: 0.6, headX: -0.84 })],
@@ -853,6 +866,7 @@ const KELO_ACTS = {
   paddle: { loop: ['paddle'], bi: 0.4 },   // (on his front on a surfboard, his arms in turn through the water: js/lacoast.js)
   fishShow: { loop: ['fishShow'] },
   scope: { loop: ['scopeLook'], bi: 0.9 },
+  skateRide: { loop: ['skateRide'], legs: 1, bi: 0.3, bo: 0.3, grp: 'skate' }, skatePush: { loop: ['skatePush'], legs: 1, bi: 0.3, bo: 0.3, grp: 'skate' },   // (legs: his feet where the clip has them, on the deck and not on the ground under it)
   coinLook: { loop: ['coinLook'], bi: 0.7 },
   kite: { loop: ['kiteHold', 'kiteHold', 'kiteTug'] },
   drive: { in: 'getIn', loop: ['drive', 'drive', 'driveLook'], out: 'getOut', ride: 1, hold: 1, bi: 0.1 },

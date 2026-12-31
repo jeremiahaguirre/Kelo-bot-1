@@ -39,16 +39,33 @@ function hpYoyo(C) {
         loose.forEach(o => { o.visible = out < 0.02; }); line.visible = out > 0.02; hub.copy(P.p); a.copy(P.r); a.y -= 0.03; setLineEnds(line, a, hub);
       };
     }
-// Thrown up with both hands and caught: a big ball, a frisbee (spinning)
-const HP_TOSS = { hold: 0.95, air: 0.5, g: 15.7 };
+// Thrown up high with both hands and caught: a big ball
+const HP_TOSS = { hold: 1.3, air: 0.95, g: 15.7 };   // (1.8 u up: over his head and out before him)
 function hpToss(C) {
-      const flat = C.h.y < 0.4 * C.h.x, z = 0.34 + C.h.z, w = C.h.x; let spin = 0, last = 0;
+      const z = 0.34 + C.h.z, w = C.h.x; let spin = 0, last = 0;
       return (t, P) => {
         const T = HP_TOSS, every = T.hold + T.air, s = t % every, up = s > T.hold, k = up ? (s - T.hold) / T.air : 0, j = s / T.hold, dip = up ? 0 : -0.14 * Math.sin(Math.PI * Math.min(1, j / 0.95)) ** 2, throwUp = 0.1 * hpEase((j - 0.85) / 0.15) * (up ? 0 : 1);
         const y = 1.14 + dip + throwUp, h = up ? 0.1 * (1 - k) + T.g * T.air * T.air / 2 * k * (1 - k) : 0;
-        P.p.set(0, y + h, z + (up ? 0.1 * Math.sin(Math.PI * k) : 0)); if (up) spin += (t - last) * (flat ? 22 : 5); last = t; P.q.setFromEuler(flat ? new THREE.Euler(0, spin, 0) : new THREE.Euler(spin, 0, 0));
+        P.p.set(0, y + h, z + (up ? 0.32 * Math.sin(Math.PI * k) : 0)); if (up) spin += (t - last) * 5; last = t; P.q.setFromEuler(new THREE.Euler(spin, 0, 0));
         const open = up ? 0.07 * Math.sin(Math.PI * k) : 0, hy = up ? 1.14 + 0.1 * (1 - hpEase(k * 1.6)) : y;
-        P.l = hpV(-w - open, hy, z); P.r = hpV(w + open, hy, z); P.nl = hpV(-1, flat ? -0.5 : -0.25, 0).normalize(); P.nr = hpV(1, flat ? -0.5 : -0.25, 0).normalize(); P.gl = P.gr = flat ? 0.35 : 0.12;
+        P.l = hpV(-w - open, hy, z); P.r = hpV(w + open, hy, z); P.nl = hpV(-1, -0.25, 0).normalize(); P.nr = hpV(1, -0.25, 0).normalize(); P.gl = P.gr = 0.12;
+      };
+    }
+// The frisbee: drawn back across him, thrown out over the grass, round and back to him on the air, caught in both hands (room for it: hobbyOpenSpot(6))
+const HP_DISC = { aim: 1.3, swing: 0.22, fly: 2.7, far: 4.6, wide: 1.5, every: 5.2 };
+function hpDiscAt(k, out) {   // (k 0 to 1 of the flight, in his frame)
+      const D = HP_DISC, e = 1 - (1 - k) ** 1.25, s = Math.sin(Math.PI * e); return out.set(0.62 * (1 - k) + D.wide * Math.sin(2 * Math.PI * e), 1.34 + 1.15 * s - 0.09 * k, 0.6 + D.far * s ** 1.15);
+    }
+function hpDisc(C) {
+      let spin = 0, last = 0; const w = C.h.x, V0 = hpV();
+      return (t, P) => {
+        const D = HP_DISC, s = t % D.every, k = (s - D.aim - D.swing) / D.fly, fly = k >= 0 && k < 1, dt = t - last; last = t;
+        const back = hpEase((s - 0.5) / 0.6), go = hpEase((s - D.aim) / D.swing), caught = hpEase((s - D.aim - D.swing - D.fly) / 0.5);
+        if (fly) { hpDiscAt(k, P.p); spin += dt * 20; P.q.setFromEuler(new THREE.Euler(0.12, spin, -0.4 * Math.sin(2 * Math.PI * k), 'ZXY')); const come = hpEase((k - 0.72) / 0.2); P.r = hpV(0.62 - 0.38 * come - 0.2 * (1 - come) * hpEase(k * 5), 1.36 - 0.3 * hpEase(k * 5) * (1 - come) - 0.1 * come, 0.6); P.l = hpV(-0.42 + 0.18 * come, 1.05 + 0.2 * come, 0.42 + 0.18 * come); P.gl = P.gr = 0.2; P.nl = hpV(-1, -0.3, 0).normalize(); P.nr = hpV(1, -0.3, 0).normalize(); return; }
+        // (held level before him; drawn back to his -x side by its far rim in one hand; out)
+        const y = s < D.aim ? 1.2 : 1.25; P.p.set(0, y, 0.34 + w).lerp(V0.set(-0.2, 1.16, 0.4 + 0.3 * w), back * (1 - go)).lerp(V0.set(0.62 - w * 0.9 + w, 1.34, 0.6), s < D.aim ? 0 : go * (k < 1 ? 1 : 0));
+        if (k >= 1) P.p.lerpVectors(hpDiscAt(1, V0), hpV(0, 1.2, 0.34 + w), caught); P.q.setFromEuler(new THREE.Euler(0, spin, 0));
+        const one = k < 0 ? back : 0; P.r = P.p.clone().add(hpV(w * 0.96, 0, 0)); P.nr = hpV(1, -0.3, 0).normalize(); P.gr = 0.4 + 0.3 * one; P.l = P.p.clone().add(hpV(-w * 0.96, 0, 0)).lerp(hpV(-0.45, 1.05, 0.35), one); P.nl = hpV(-1, -0.3, 0).normalize(); P.gl = 0.35;
       };
     }
 // On his open palm: the spinning top, set going by its stem, runs out and is set going again; the wind-up frog, wound up, hops
@@ -165,7 +182,7 @@ function hpSkate(C) {
     }
 
 const HOBBY_PLAYS = [
-  [/yo-?yo/, hpYoyo], [/skate ?board/, hpSkate], [/spinning top|\btop\b|wind-?up|clockwork/, hpOnPalm], [/frisbee|flying disc|\bball\b/, hpToss],
+  [/yo-?yo/, hpYoyo], [/skate ?board/, hpSkate], [/spinning top|\btop\b|wind-?up|clockwork/, hpOnPalm], [/frisbee|flying disc/, hpDisc], [/\bball\b/, hpToss],
   [/tambourine/, hpTambourine], [/accordion|concertina/, hpSqueeze], [/\bdrums?\b|bongos?|piano|keyboard|xylophone/, hpDrum], [/guitar|ukulele|banjo|mandolin|violin/, hpStrings],
   [/harmonica|flute|piccolo|recorder|clarinet|ocarina|kazoo|whistle|pan ?pipes?/, hpBlow], [/microphone/, hpListen], [/binoculars|spyglass|kaleidoscope|polaroid|camera(?!.*(film|drone|bag|strap))/, hpLook], [/puzzle|rubik|kalimba|slinky|marbles/, hpTurnOver]
 ];
@@ -200,13 +217,61 @@ function startHobbyPlay(hobby) {
     }
 
 const _hpS = new THREE.Vector3(), _hpS2 = new THREE.Vector3();
+// --- The skateboard, ridden: on a paved place, pushed twice, knees bent as it rolls, braked, turned round under him, and back --------------------------------------------
+const HP_SKATE = { push: 1.8, top: 2.5, brake: 1.1, turn: 1.1, deck: 0.17, half: 0.62 };
+// Where he is on a run of length L, t s into it: d (u from its start), v, and what he does
+function hpSkateRun(L, t) {
+      const S = HP_SKATE, a = S.top / S.push, d1 = a * S.push * S.push / 2, d3 = S.top * S.brake / 2, T2 = Math.max(0, (L - d1 - d3) / S.top);
+      if (t < S.push) return { d: a * t * t / 2, does: 'skatePush' }; if (t < S.push + T2) return { d: d1 + S.top * (t - S.push), does: 'skateRide' };
+      const u = Math.min(S.brake, t - S.push - T2); if (t < S.push + T2 + S.brake) return { d: L - d3 + S.top * u - S.top * u * u / (2 * S.brake), does: 'skateRide' };
+      const w = (t - S.push - T2 - S.brake) / S.turn; return { d: L, does: 'skateRide', turn: Math.min(1, w), over: w >= 1 };
+    }
+// The longest free stretch of the Shore Promenade, a paved footpath no vehicle comes on: { x, z, yaw, L } from its middle, or null
+function hobbyPavedRun() {
+      const r = typeof KELO_ROADS !== 'undefined' && typeof obstacleClearAt === 'function' ? KELO_ROADS.find(q => q.id === 'shore_promenade') : null; if (!r) return null;
+      const [ax, az] = r.pts[0], [bx, bz] = r.pts[r.pts.length - 1], D = Math.hypot(bx - ax, bz - az), sx = (bx - ax) / D, sz = (bz - az) / D; let from = null, best = null;
+      for (let d = 1; d <= D - 1; d += 0.5) {
+        const x = ax + sx * d, z = az + sz * d, free = d < D - 1 && obstacleClearAt(x, z, 0.6); if (free && from === null) from = d;
+        if ((!free || d + 0.5 > D - 1) && from !== null) { const L = d - from - 2 * HP_SKATE.half; if (L >= 5 && (!best || L > best.L)) best = { x: ax + sx * (from + d) / 2, z: az + sz * (from + d) / 2, yaw: Math.atan2(sx, sz), L }; from = null; }
+      }
+      if (best) best.L = Math.min(best.L, 10); return best;
+    }
+function startSkating(run) {
+      const board = typeof carriedObject !== 'undefined' ? carriedObject : null; if (!run || !board || typeof keloHandoffSettled !== 'function') return false;
+      const at0 = { x: state.botPos.x, z: state.botPos.z }, step = { x: Math.sin(run.yaw), z: Math.cos(run.yaw) }, q = new THREE.Quaternion(), ax = hpV(); let ran = null, dir = 1, t0 = 0, here = null, end = null, ended = false;
+      const start = d => ({ x: run.x + step.x * d, z: run.z + step.z * d }), put = (p, yaw, up) => { const y = keloFloorAt(p.x, p.z); hpTurn(q, 'x', ax.set(Math.sin(yaw), up, Math.cos(yaw)), 'y', hpV(0, 1, 0)); board.quaternion.copy(q); board.position.set(p.x, y + Math.abs(up) * 0.3, p.z); };
+      const does = c => { state.proceduralMotion = c ? { clip: c } : { headPitch: 0.1, headYawSpeed: 0.4, headTiltAmp: 0.05, armWaveAmp: 0, armRaiseOffset: 0, bodyBounceAmp: 0, spinSpeed: 0, crouchOffset: 0, sparkBurst: false, clip: null }; };
+      // (set down right before him along the way he will go; he steps onto it)
+      const lay = async () => {
+        state.botRotY = run.yaw; await new Promise(r => setTimeout(r, 500)); const f = 0.75, x = at0.x + step.x * f, z = at0.z + step.z * f;
+        await new Promise(done => { setCarriedObject(null, 0, { to: new THREE.Vector3(x, keloFloorAt(x, z), z), placed: () => done() }); setTimeout(done, 4000); }); await keloHandoffSettled(); if (ended) return;
+        if (board.parent !== scene) scene.attach(board); const p0 = board.position.clone(), q0 = board.quaternion.clone(); hobbyAway = { obj: board, stop: () => { ended = true; does(null); if (board.parent) board.parent.remove(board); } };
+        const c = keloClock(), from = { x: state.botPos.x, z: state.botPos.z }, to = start(-run.L / 2); for (let k = 0; k < 1 && !ended;) { k = Math.min(1, c() / 900); const e = hpEase(k); put({ x: p0.x + (to.x - p0.x) * e, z: p0.z + (to.z - p0.z) * e }, run.yaw, 0); q.copy(q0).slerp(board.quaternion, e); board.quaternion.copy(q); if (k > 0.5) { const g = hpEase((k - 0.5) * 2); state.botPos = { x: from.x + (to.x - from.x) * g, z: from.z + (to.z - from.z) * g }; state.targetPos = { ...state.botPos }; does('skateRide'); } await keloNextFrame(); }
+        ran = keloClock(); t0 = 0; };
+      lay();
+      hobbyPropUpdate = () => {
+        if (!ran || ended) return; if (here) put(here.p, here.yaw, here.up);   // (the board where he is drawn this frame)
+        const t = ran() / 1000 - t0, R = hpSkateRun(run.L, t), d = dir * (R.d - run.L / 2), p = start(d), w = R.turn === undefined ? 0 : R.turn, yaw = run.yaw + (dir < 0 ? Math.PI : 0) + Math.PI * hpEase(w), up = w > 0 && w < 1 ? 0.22 * Math.sin(Math.PI * w) : 0;
+        const side = R.does === 'skatePush' ? 0.13 * hpEase(t / 0.3) * (1 - hpEase((t - HP_SKATE.push + 0.3) / 0.3)) : 0;   // (one foot on the middle of it: he stands so far beside it)
+        does(R.does); here = { p, yaw, up }; state.botRotY = yaw; state.botPos = { x: p.x + Math.cos(yaw) * side, z: p.z - Math.sin(yaw) * side }; state.targetPos = { ...state.botPos };
+        if (R.over) { if (end) { ended = true; end(); return; } dir = -dir; t0 = ran() / 1000; }
+      };
+      // (the run under way to its end, off it, and the board up from the ground again)
+      hobbyProps.userData.land = async () => {
+        if (ran && !ended) await Promise.race([new Promise(r => { end = r; }), new Promise(r => setTimeout(r, 12000))]); ended = true; hobbyPropUpdate = null; does(null); if (!board.parent) return;
+        const c = keloClock(), a = { ...state.botPos }, y = state.botRotY, b = { x: a.x - Math.sin(y) * 0.8, z: a.z - Math.cos(y) * 0.8 }; for (let k = 0; k < 1;) { k = Math.min(1, c() / 700); const e = hpEase(k); state.botPos = { x: a.x + (b.x - a.x) * e, z: a.z + (b.z - a.z) * e }; state.targetPos = { ...state.botPos }; await keloNextFrame(); }
+        hobbyAway = null; if (!carriedObject) { setCarriedObject(board, 0, { lies: true }); await keloHandoffSettled(); }
+      };
+      return true;
+    }
+
 // --- The mural: a canvas on an easel before him, his can with its cap off, and the painting there where he has sprayed ---------------------------------------------------
 const HP_SPRAY = { rows: 5, off: 0.24, w: 0.96, h: 0.72, brush: 74 };   // rows of strokes, how far the nozzle is off the canvas (u), its size, how wide a stroke is (px of the canvas)
 // Where on the canvas he sprays at k (0 to 1 of the whole job): from the top row down, to and fro; u, v from 0 to 1
 function hpSprayAt(k) { const S = HP_SPRAY, r = Math.min(S.rows - 1e-6, Math.max(0, k) * S.rows), i = Math.floor(r), f = r - i; return { u: 0.5 + (i % 2 ? -1 : 1) * (hpEase(f) - 0.5) * 0.9, v: 0.12 + (i + hpEase((f - 0.85) / 0.15)) / S.rows * 0.95 }; }
 function startSpraying(mural, ms) {
       const can = typeof carriedObject !== 'undefined' ? carriedObject : null; if (!can || !keloRightHand || typeof placePaintEasel !== 'function') return false;
-      const easel = placePaintEasel({ x: state.botPos.x, z: state.botPos.z, face: keloGroup.rotation.y }, 'spray'); if (!easel) return false;
+      const easel = placePaintEasel({ x: state.botPos.x, z: state.botPos.z, face: state.botRotY }, 'spray'); if (!easel) return false;
       const done = paintMuralCanvas(mural), live = paintLiveCanvas.getContext('2d'), ran = keloClock(), face = easel.userData.face, caps = [], at = hpV(), to = hpV(), dir = hpV(), hand = hpV(), up = hpV(0, 1, 0), q = new THREE.Quaternion(), S = HP_SPRAY;
       const stamp = (u, v, r) => { live.save(); live.beginPath(); live.arc(u * ART_W, v * ART_H, r, 0, Math.PI * 2); live.clip(); live.drawImage(done, 0, 0, ART_W, ART_H); live.restore(); paintEaselTexture.needsUpdate = true; };
       hobbyTakeAway(); can.position.set(0, 0, 0); can.quaternion.identity(); can.updateMatrixWorld(true); const tall = new THREE.Box3().setFromObject(can).getSize(hpV()).y;

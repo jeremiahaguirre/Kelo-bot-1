@@ -1,4 +1,16 @@
 # fix/daily-life (Daily life #1, #2, #3): his whole day
+## NEXT: BUG-769, not begun (LA: one visit, everything wanted there; LA's pastimes in the repeat count)
+Read from the log of N42 (seed 42, 1eef7f76), no cure tried, causes NOT traced in the code. On foot 258 min (live 122): 219 of them on one LA trip, 8:52 to 20:41 (live's Kelo did not go); at home about 37. Of the 219 some 96 are slow cards counted as "foot" (in shops, on the Ferris wheel 10, auditions, looking round); the beach cruiser (9) counts as foot too; "Walking to ..." is 80.
+14 times back at a place within the hour, film work not counted; the ways there 12 to 13 min together:
+- Pacific Motors: 9:27 lounge, 9:40 shop, 10:23 lounge; 14:49 shop, 15:38 lounge
+- Surfside Bike & Skate Rental: 12:44 shop, 13:19 ride; 18:47 ride, 19:29 shop, 19:39 ride
+- Pacific Surf Co.: 10:06 surfboard, 10:44 shop; 15:21 surfboard, 15:59 shop
+- Ferris wheel: 12:56 only out along the pier, 13:28 ride. Bright Byte 10:58, 11:24. Casa Luz 9:34, 10:29
+- Boardwalk Ice Cream 11:06, 11:42; 15:56, 16:45. Coastal Beach Gear 19:15, 20:02
+**What the cards show:** at one place there are up to three kinds of card: "In <shop>", "Sitting in the lounge at ..." and the ride or board ("Riding a beach cruiser", "Renting a surfboard"). Each seems to rest by itself, so he comes back for the next one. Wanted: all he wants there in one visit, then the place rests.
+**The count has no LA in it:** scripts/day-table.mjs PAST names only pastimes at home, so N42's 7 repeats are home only. In that day: Pacific Motors lounge 9:27, 10:23, 12:25, 15:38, 19:50; Ferris wheel rides 13:28, 15:48, 18:56, 20:07; cruiser 13:19, 18:47, 19:39; coffee 9:22, 14:28, 16:28, 19:56; Oceanfront Park 12:30, 16:34, 17:38.
+Film work is no detour: five castings (9:02, 9:44, 11:55, 13:44, 17:09); gate, casting, costume on, set, costume off.
+
 ## START HERE (Daily life #6, 2026-12-30, branch fix/daily-life3 on fix/daily-life2 ca5edf551)
 **Cured, each played in a short scene (causes read in the code):**
 - Toy spade: every job that asked for /shovel|spade/ took the "Sand bucket and spade". js/jobtools.js jobSnowTool, js/mining.js TOOL_NEEDS.dig, js/itemuse.js: a toy is a toy. No digging or rowing in the dark of his own accord (diggingChance, EASY_WORK).
@@ -37,7 +49,7 @@ N23: all three fields ploughed and disced, two seeded; 0 page errors up to there
 | same job begun again / on foot, min | not noted / 42 | not noted | 5 / 258 | 58 / 122 |
 | money at the end / bed | $0 / 21:24 | bed: none | $340 / 21:34 | $0 / none |
 | stale cards | 7, 21 s | 1829 s | 5, 16 s | 313, 3216 s |
-Both 0 page errors. N42: LA from 8:46 to 20:41 (most of the walking; studio gate 10 times, not looked into); all 7 repeats after 22:50, 46 to 59 min after the first; one stand of 131 s on his sofa.
+Both 0 page errors. N42: LA from 8:46 to 20:41 (most of the walking; see NEXT); all 7 repeats after 22:50, 46 to 59 min after the first; one stand of 131 s on his sofa.
 **Gates on 1eef7f76:** affected tests 27 of 27 files (since 0d91eeff; the steps before it 27/27 and 74/74), both builds, smoke 0 errors, live's six saves nothing lost, 0 page errors, 11 of 11 machines clear. Full npm test NOT run.
 **Frame times High, 12 h, summer, script time, new build against (both orders; minus = quicker):** live: town -5.1 and -6.2 %, farm -1.4 and -1.1 %; ca5edf551: town -1.4 and -1.1 %, farm -2.4 and +1.4 %. His brain is off in that measure.
 **Not done / open:** easyHome (cook, pet, friend, fire, music) and the dock with a boat: tested, not played; the hour before midnight still repeats small places once.

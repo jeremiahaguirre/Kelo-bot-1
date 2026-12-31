@@ -308,6 +308,7 @@ Audit (get_session usage, 2026-12-15): almost all cost is cache reads, the whole
 ## 5. Current status
 
 - 2026-12-28 UPDATE 4: Jeremiah approved the look of the rock drill and the quarry shift and of the new blast dust ("Yes" to both; not going live).
+- 2026-12-31 10:20 UTC JEREMIAH on the penthouse's great room (e713ba4e1): "Yes" (the look, not yet going live). It is the measure for the other penthouse rooms (LA penthouse #8 goes on), studio lot, dealership, station and all LA rooms.
 - 2026-12-31 10:10 UTC round 8 = d520c6750 on trial/update4c (camera-out8; 93 of 93 affected files, builds, smoke, live's six saves). Next round: hands-mind15 c60036c9c. Blockers: BUG-745 (wheel-lift tow with LA unlocked), BUG-774 (helicopter practice), mowing on Low (Smooth play #8), BUG-769 (LA days #7). Final check must also run on a save with LA unlocked and a grown farm.
 - 2026-12-31 09:45 UTC trial/update4c = 060f7fe29 (code f3cfbf859): round 7 joined (smooth-play7, hands-mind14), 219 of 219 affected files, builds, smoke, live's six saves. Join #19 handed over, Join #20 STARTED: round 8 (camera-out8 b1d2465de, then la-days7), every way of towing and every missing job on the final check's list, High beside live. Open: drive on Low (Smooth play #8), evening's rests and jacket not played after their cures.
 - 2026-12-31 09:30 UTC the penthouse's great room (fix/la-penthouse2 45d3ddba3) shown to Jeremiah: "Is this the look you want for the penthouse?" (no answer yet; no gates run on it).

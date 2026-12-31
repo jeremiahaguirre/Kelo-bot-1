@@ -1,0 +1,2 @@
+(()=>{ const L=[]; laWorld.group.traverse(o=>{ const d=Object.getOwnPropertyDescriptor(o,'renderOrder'); if(d&&d.get) L.push([o,d,o.onBeforeRender,o.onAfterRender]); }); const no=THREE.Object3D.prototype.onBeforeRender;
+ window.__unord=()=>{L.forEach(([o,d,b,a])=>{Object.defineProperty(o,'renderOrder',d);o.onBeforeRender=b;o.onAfterRender=a;});0}; window.__ord=()=>{L.forEach(([o])=>{Object.defineProperty(o,'renderOrder',{configurable:true,enumerable:true,writable:true,value:0});o.onBeforeRender=o.onAfterRender=no;});0}; return L.length; })()

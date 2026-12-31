@@ -1,0 +1,4 @@
+(()=>{ // time of each draw at full size: draw + readback, by name#material; least of 3
+ const gl=renderer.getContext(),b=new Uint8Array(4),rb=renderer.renderBufferDirect,T=[{},{},{}],N={}; const fin=()=>gl.readPixels(0,0,1,1,gl.RGBA,gl.UNSIGNED_BYTE,b);
+ for(let k=0;k<3;k++){ renderer.renderBufferDirect=function(cam,sc,geo,mat,o,gr){ if(cam!==camera||/Depth|Distance/.test(mat.type)) return rb.apply(this,arguments); fin(); const t=performance.now(); rb.apply(this,arguments); fin(); const d=performance.now()-t; const n=__nm(o)+'#'+(mat.name||mat.type.slice(4,12))+(mat.transparent?'~t':'')+' '+(mat.userData.finish||'')+' '+o.id; T[k][n]=(T[k][n]||0)+d; }; __shoot(); }
+ renderer.renderBufferDirect=rb; const R=Object.keys(T[0]).map(n=>[n,Math.min(...T.map(q=>q[n]||1e9))]).sort((x,y)=>y[1]-x[1]); const s=R.reduce((a,x)=>a+x[1],0); return 'sum '+s.toFixed(0)+' of '+R.length+' | '+R.slice(0,26).map(x=>x[1].toFixed(0)+' '+x[0]).join('; ');})()

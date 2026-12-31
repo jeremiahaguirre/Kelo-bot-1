@@ -235,12 +235,13 @@ if LOOKDIR:
 # --- bake ---
 
 NL = [o for o in P if o['k'] in NOLIGHT]; B = join([o for o in P if o['k'] not in NOLIGHT]); say('one body', len(B.data.polygons), 'faces'); sound(B, SIZE, .010 * fine)
-def rng(a): return float(np.quantile(a, .9985)) * 1.05
+TOP = 28.0   # (a few points right under a lamp are brighter: they are white either way, and the rest keeps its fineness)
+def rng(a): return min(TOP, float(np.quantile(a, .9985)) * 1.05)
 def half(a): q = SIZE // 3; t = a.reshape(q, 3, q, 3, 3); k = np.array([[1, .5, 0], [0, .5, 1]]); return (np.einsum('aibjc,pi,qj->apbqc', t, k, k) / 2.25).reshape(q * 2, q * 2, 3)   # (the lamps' light is softer: two points for three)
 def half2(a): q = SIZE // 4; t = a.reshape(q, 4, q, 4, 3); k = np.array([[1, 1 / 3, 0, 0], [0, 2 / 3, 2 / 3, 0], [0, 0, 1 / 3, 1]]); return (np.einsum('aibjc,pi,qj->apbqc', t, k, k) / (16 / 9)).reshape(q * 3, q * 3, 3)
 NOTE = os.path.join(RAW, ROOM + '-note.json')   # (SKIP=1: the light pictures stay as they are, only the rest is made again; good as long as no piece was moved or changed)
 if os.environ.get('SKIP'):
-    RD, RN = json.load(open(NOTE))
+    RD, RN = (min(TOP, q) for q in json.load(open(NOTE)))
     if os.environ.get('SKIP') == '2':   # (what is worked over after the bake, once more on the pictures as they lie there)
         for n, R in (('day', RD), ('night', RN)): a = through(np.load(os.path.join(RAW, f'{ROOM}-{n}.npy')).astype('f')); a = soft(lines(a)) if n == 'night' else a; write(a if n == 'day' else half(a) if SIZE % 3 == 0 else half2(a), f'{OUT}/{ROOM}-{n}.webp', R)
 else:

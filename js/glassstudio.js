@@ -562,7 +562,9 @@ function glassRig() {
             // (a rod swings about where his hand has it, not about its far end)
             const s0 = R.along(it.from.b, it.from.d, it), s1 = R.along(want.b, want.d, it);
             R.v.copy(it.from.b).addScaledVector(it.from.d, s0).lerp(R.w.copy(want.b).addScaledVector(want.d, s1), e);
-            it.cur.d.lerpVectors(it.from.d, want.d, e).normalize();
+            it.cur.d.lerpVectors(it.from.d, want.d, e);
+            if (it.from.d.dot(want.d) < 0) it.cur.d.addScaledVector(R.body.f, Math.sin(e * Math.PI));   // (turned right round: out before him, not over his head)
+            it.cur.d.normalize();
             it.cur.b.copy(R.v).addScaledVector(it.cur.d, -(s0 + (s1 - s0) * e));
           }
           it.roll = (want.roll || 0);
@@ -726,8 +728,11 @@ const GLASS_SPOTS = {
   benchFront: { x: -3.75, z: -1.6 },
   // the blowpipe laid across the bench's rails (bench frame, metres): its end at the back, the piece out over the front rail
   laid: { butt: [0.25, 0.76, -0.9], dir: [0, 0, 1] },
-  annealerLid: { x: -2.3, z: -5.42 }   // (an arm's length off: the lid's handle stands out before the front, his chest was in it)
+  annealerLid: { x: -2.3, z: -5.4 }   // (an arm's length off: the lid's handle stands out before the front, his chest was in it)
 };
+
+// The annealer's lid (radians): as far as his hand takes it, and wide open
+const GLASS_LID = { hand: -0.4, up: -1 };
 
 registerWorkshopMachine({
   key: 'glassstudio', name: 'Glass blowing studio', short: 'glass studio', kind: 'glass', floor: 3, learnAs: 'glass', emoji: '🔥', skill: 'Glass blowing',
@@ -836,16 +841,21 @@ registerWorkshopMachine({
     // his left hand, then hung back on its hook
     const withTool = async (ctx, rod, name, at, title, ms, anim, speech) => {
       const rack = D('glasstools').stand, t = tools('glasstools', name);
-      const carryTool = glassPoseToolAt(out => R.at(0.65, 1.12, 0.44, out), GLASS_TOOL_FROM, GLASS_ROLL[name]);   // (at his right side)
+      const carryTool = glassPoseToolAt(out => R.at(0.6, 1.12, 0.74, out), [0.04, 1.08, 0.6], GLASS_ROLL[name]);   // (at his right side)
       pose(rod, leftUp, 900, 'L');
       await move(ctx, 900);
       await take(ctx, t, carryTool, 'grip', 800);
       await walkTo(ctx, GLASS_SPOTS.benchFront.x, GLASS_SPOTS.benchFront.z, benchAt.x, benchAt.z);
-      pose(rod, glassPoseAcross, 900, 'L'); pose(t, glassPoseToolAt(at, GLASS_TOOL_FROM, GLASS_ROLL[name]), 900, 'grip');
-      await move(ctx, 900);
+      // (the rod first, then the tool to the glass)
+      pose(rod, glassPoseAcross, 800, 'L');
+      await move(ctx, 800);
+      pose(t, glassPoseToolAt(at, GLASS_TOOL_FROM, GLASS_ROLL[name]), 500, 'grip');
+      await move(ctx, 500);
       await machineStep(C(ctx), title, ms, anim, speech);
-      pose(rod, leftUp, 900, 'L'); pose(t, carryTool, 900, 'grip');
-      await move(ctx, 900);
+      pose(t, carryTool, 500, 'grip');
+      await move(ctx, 500);
+      pose(rod, leftUp, 800, 'L');
+      await move(ctx, 800);
       await walkTo(ctx, rack.x, rack.z, D('glasstools').at.x, D('glasstools').at.z);
       await putDown(ctx, t, 'glasstools', 800);
     };
@@ -867,11 +877,15 @@ registerWorkshopMachine({
     const lidHandle = out => { const u = M('annealer').userData; return u.lid ? u.lid.localToWorld(out.set(0, 0.07, 0.9)) : out; };
     const lid = async (ctx, open, ms = 1500) => {
       const u = M('annealer').userData; if (!u.lid) return;
+      // (its springs: the last of the way up it goes by itself, out of his face, and comes down by itself to where his hand takes it)
+      const swing = (from, to) => ctx.animate(600, k => { u.lid.rotation.x = from + (to - from) * k * k * (3 - 2 * k); R.update(); }), chin = on => { if (typeof smtChinUp !== 'undefined') smtChinUp.on = on; };
+      if (!open && u.lid.rotation.x < GLASS_LID.hand) await swing(u.lid.rotation.x, GLASS_LID.hand);
+      chin(true);
       const hand = { obj: { userData: { len: 0, grip: { getWorldPosition: lidHandle } } }, hands: 'grip', side: 'R', pose: () => null, cur: { b: W(), d: W() } };
       R.items.push(hand); hands();
       crouch(lidHandle(W()).y - wsFloorY(3));
       await handsOn(ctx);
-      const a0 = u.lid.rotation.x, a1 = open ? -0.4 : 0;   // (up about 23 degrees: the handle stays in his reach)
+      const a0 = u.lid.rotation.x, a1 = open ? GLASS_LID.hand : 0;   // (up about 23 degrees: the handle stays in his reach)
       await ctx.animate(ms, k => {
         const e = k * k * (3 - 2 * k); u.lid.rotation.x = a0 + (a1 - a0) * e;
         // (his knees straighten as the handle rises)
@@ -883,7 +897,8 @@ registerWorkshopMachine({
       const down = { ...hand, obj: { userData: { len: 0, grip: { getWorldPosition: out => R.at(0.15, 0.98, 0.4, out) } } } };
       // (with the piece in his hands the hand goes back to that instead)
       R.items = R.items.filter(x => x !== hand).concat(lifted ? [] : down);
-      holding();
+      holding(); chin(false);
+      if (open) await swing(GLASS_LID.hand, GLASS_LID.up);
       if (!lifted) await handsOn(ctx);
       R.items = R.items.filter(x => x !== down);
     };
@@ -1188,6 +1203,7 @@ registerWorkshopMachine({
           }
           R.items = [];
         }
+        if (typeof smtChinUp !== 'undefined') smtChinUp.on = false;
         glassDone();
       }
     };

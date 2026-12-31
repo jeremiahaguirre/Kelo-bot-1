@@ -84,8 +84,10 @@ async function oilKitMake() {
       pan.in = pm;
       M.pan.traverse(o => { if (o.name === 'oil') pan.oil = o; });
       const gx = -OIL_ROLL.pan.len / OIL_U, gy = OIL_ROLL.pan.gy / OIL_U;
-      [-0.05, 0.05].forEach(z => mmRod(pm, [-0.43, 0.09, z], [gx, gy, z * 0.6], 0.009, 'steel'));
-      mmRod(pm, [gx, gy, -0.13], [gx, gy, 0.13], 0.014, 'black');
+      // (pushed in to a shorter handle as he goes bent under the four-post's runways, oilPanBar: at its full height it stood 13 cm in his chest)
+      const bar = pan.bar = oilGroup(pm, -0.43, 0.09, 0);
+      [-0.05, 0.05].forEach(z => mmRod(bar, [0, 0, z], [gx + 0.43, gy - 0.09, z * 0.6], 0.009, 'steel'));
+      mmRod(bar, [gx + 0.43, gy - 0.09, -0.13], [gx + 0.43, gy - 0.09, 0.13], 0.014, 'black');
       // (a wrench lies along the pan, the end he takes it by toward his middle)
       const tool = (key, model, slot, lie) => { const g = oilGroup(pm, slot[0], OIL_GRATE, slot[1]); g.add(model); if (lie) g.quaternion.copy(oilAxes(new THREE.Vector3(lie, 0, 0), new THREE.Vector3(0, 1, 0))); K.tools[key] = { g, p: g.position.clone(), q: g.quaternion.clone(), parent: pm }; return g; };
       tool('wrench', M.wrench, OIL_SLOT.wrench, -1);
@@ -604,6 +606,8 @@ function oilRigKeep(mesh) { const J = oilJob; if (J && J.rig && J.rigAt && J.rig
 if (typeof hallVehicleParts === 'function') { const oilBaseParts = hallVehicleParts; hallVehicleParts = function (mesh) { oilBaseParts(mesh); oilRigKeep(mesh); }; }
 function oilRigGone() { const J = oilJob; if (!J) return; [J.rig, J.stream].forEach(o => { if (o && o.parent) o.parent.remove(o); if (o) o.traverse(c => { if (c.geometry && !c.userData.sharedGeometry) c.geometry.dispose(); }); }); J.rig = J.stream = null; }
 
+// The pan's handle: how far it is pushed in, 0 to 1 (k)
+function oilPanBar(k) { const R = oilKit && oilKit.pan; if (!R || !R.bar || R.barK === k) return; R.barK = k; const s = 1 - 0.33 * k, y0 = 0.09 * OIL_U; R.bar.scale.y = s; R.gy = y0 + (OIL_ROLL.pan.gy - y0) * s; }
 // Under a lift's runways and beams he goes bent over
 const oilDuck = { k: 0, at: 0 };
 // The four-post's runways, from its middle: inner and outer edge (0.48 and 0.99 m) and how far they go, their ramps at one end; its two beams from post to post; head: how far his head is
@@ -638,6 +642,7 @@ if (typeof finishKeloPose === 'function') {
   finishKeloPose = function (t) {
     if (oilJob || oilDuck.k > 0) {
       const dt = Math.min(0.1, (typeof keloAnim !== 'undefined' && keloAnim.dt) || 1 / 60), want = oilDuckWanted(); oilDuck.k += Math.max(-dt / 0.4, Math.min(dt / 0.35, want - oilDuck.k));
+      { const R = oilKit && oilKit.pan, was = R && R.barK || 0; if (R) oilPanBar(R === (oilJob && oilJob.rolling) && oilJob.S && oilJob.S.mode === 'lift4' ? smoothstep(oilDuck.k) : Math.max(0, was - dt / 0.4)); }
       if (oilDuck.k > 0 && keloBody) { const e = smoothstep(oilDuck.k), low = oilJob && oilJob.S && oilJob.S.mode === 'lift4', roll = low && oilJob.rolling; keloBody.rotation.x += (roll ? 1.2 : low ? 1.3 : 1) * e; if (keloHead) keloHead.rotation.x -= (roll ? 0.3 : low ? 0.25 : 0.55) * e; }   // (the runways are just over his shoulders: right down; with the pan before him not so far, its handle is there)
     }
     return oilBasePose(t);

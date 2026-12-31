@@ -149,6 +149,14 @@ describe('Surfside Bike & Skate: real cruisers to rent, skateboards and helmets 
     ['FrontWheel', 'RearWheel', 'Steer', 'Crank', 'SeatPost', 'Frame'].forEach(n => assert.ok(cr.names.includes(n), `moving part ${n} is its own node`));
   });
 
+  it('its drive: a flat chainwheel with teeth, on the right with the sprocket and the chain round both, inside the guard; no more triangles than the home bicycle', () => {
+    const tri = f => { const b = require('fs').readFileSync(require('path').join(__dirname, '../assets/models', f)), J = JSON.parse(b.slice(20, 20 + b.readUInt32LE(12))); return J.nodes.reduce((a, q) => a + (q.mesh === undefined ? 0 : J.meshes[q.mesh].primitives.reduce((c, p) => c + J.accessors[p.indices].count / 3, 0)), 0); };
+    assert.ok(tri('items/beach-cruiser.glb') <= tri('vehicles/bike.glb'), `${tri('items/beach-cruiser.glb')} triangles`);
+    const ch = nodeBox(cr, 'Chain'), bb = cr.nodes.Crank.t, hub = cr.nodes.RearWheel.t, r = 44 * 0.0127 / 2 / Math.PI, q = 22 * 0.0127 / 2 / Math.PI;
+    assert.ok(ch.min[2] > 0.035 && ch.max[2] < 0.056, 'the chain runs on the right, inside the guard'); assert.ok(Math.abs(ch.max[0] - bb[0] - r) < 0.008 && Math.abs(hub[0] - q - ch.min[0]) < 0.008, 'round the chainwheel and the sprocket');
+    assert.ok(Math.abs(nodeBox(cr, 'Crank').min[1] - (bb[1] - r - 0.0045)) < 0.003, 'the teeth are what is lowest on it as it stands'); assert.ok(nodeBox(cr, 'Frame').max[2] < 0.075, 'nothing of the frame sticks out where the pedals go round');
+  });
+
   it('the saddle is on a seat post that slides in the seat tube (0.67-0.86 m, est.), exported at 0.80 m', () => {
     // its pivot is the seat tube's top, 0.56 m up on the line from the bottom bracket (65.9 degrees)
     const sp = cr.nodes.SeatPost.t, bb = cr.nodes.Crank.t;

@@ -21,7 +21,7 @@
 |---|---|---|
 | LA's rented cruiser | feet went round straight across from the pedals: Blender's +y is the game's -z (laCruisePedal); the old test measured to the formula, not to the model | soles 1.1 cm at most, crank 1 to 2.00 of the wheel |
 | his own bikes (bicycle, mountain bike: one model, bike.glb, one code; played as the mountain bike) | the cranks never turned; he sat 11.5 cm before the saddle's middle | cranks 1 to 2.61 (js/boarding.js bikeRig), toes pointed at the bottom (js/kelo-cab.js keloCabPedalToes): 1.8 cm; 5 cm from the saddle's middle; palms 2.0 |
-Pedals are cut from the crank and stay level (bikePedals). tests/bike-pedals.test.js reads the .glb files. The rental's chainring looks like a silver ball (model, not touched).
+Pedals are cut from the crank and stay level (bikePedals). tests/bike-pedals.test.js reads the .glb files. The rental is a new model (beach-cruiser.py: toothed chainwheel and sprocket, chain with a picture of links that runs with them, guard, fenders, sprung saddle, grips; 9818 triangles, the home bicycle has 9833); numpy for Blender: apt-get install python3-numpy.
 
 ## 3. STILL WRONG
 1. Tire changer: the wheel 5 to 7 cm in his leg, as before. Mountain bike front wheel (#22's point 3) not touched.

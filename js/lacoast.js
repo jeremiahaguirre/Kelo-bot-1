@@ -1993,11 +1993,12 @@ function laCruiser(col) {
 // rack outside (s.rackStock): he lifts it off the rack, sets it down on the plaza, gets on where it stands, rides,
 // gets off, and puts it back in its place on the rack.
 // The cruiser's wheels roll with the ground it covers (turned by the distance along the bike over the wheel's
-// radius, measured from the model) and the crank turns with them at the gear ratio (single speed, est. 36/18 = 2.0)
-const LA_CRUISER_GEAR = 2.0;
+// radius, measured from the model) and the crank turns with them at the gear ratio (single speed, 44 teeth to 22 = 2.0)
+const LA_CRUISER_GEAR = 2.0, LA_CHAIN = { pair: 0.0254, sprocket: 22 * 0.0127 / (2 * Math.PI) };   // (44 teeth to 22; metres: two links, and the sprocket to the chain's pins)
 function laBikeSpinner(bike) {
       const F = bike.getObjectByName('FrontWheel'), R = bike.getObjectByName('RearWheel'), C = bike.getObjectByName('Crank');
       if (!F || !R) return () => {};
+      let chain = null; bike.traverse(o => { if (o.isMesh && o.material && o.material.name === 'chain' && o.material.map) chain = o.material.map; });
       const last = new THREE.Vector3(), now = new THREE.Vector3(), fw = new THREE.Vector3(), rw = new THREE.Vector3();
       bike.updateMatrixWorld(true);
       const box = new THREE.Box3().setFromObject(F), r = (box.max.y - box.min.y) / 2;
@@ -2009,7 +2010,8 @@ function laBikeSpinner(bike) {
         const d = now.clone().sub(last).dot(f.normalize()); last.copy(now);
         if (!(r > 0) || Math.abs(d) > 5 * r) return;   // (a jump, not a roll)
         // (the model's front is +x, axles along z: rolling forward turns them clockwise about z)
-        const a = d / r; F.rotation.z -= a; R.rotation.z -= a; if (C) { C.rotation.z -= a / LA_CRUISER_GEAR; if (typeof bikePedalsLevel === 'function') bikePedalsLevel(C, C.rotation.z); }
+        const a = d / r; F.rotation.z -= a; R.rotation.z -= a; if (chain) chain.offset.x = (chain.offset.x - a * LA_CHAIN.sprocket / LA_CHAIN.pair) % 1;   // (it runs with the teeth of the rear wheel, so with the chainwheel's)
+        if (C) { C.rotation.z -= a / LA_CRUISER_GEAR; if (typeof bikePedalsLevel === 'function') bikePedalsLevel(C, C.rotation.z); }
         tick.turned = (tick.turned || 0) + a; tick.dist = (tick.dist || 0) + d;
       };
       tick.radius = r;

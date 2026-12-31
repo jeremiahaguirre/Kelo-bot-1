@@ -106,4 +106,20 @@ describe('the LA penthouse: the great room in its own light', () => {
   it('every surface brings its place in the light picture, inside it', () => { for (const m of JG.meshes) for (const p of m.primitives) { const a = JG.accessors[p.attributes.TEXCOORD_1]; assert.ok(a, m.name); assert.equal(a.componentType, 5123, m.name); assert.ok(a.normalized); } });
   it('every surface has a look, and the scan it names is there', () => { for (const m of JG.materials) { const k = m.name.slice(3); assert.ok(looks[k] || /^(art\d|glass|lava)$/.test(k), k); } for (const [k, L] of Object.entries(looks)) if (L.scan) for (const x of 'cn') assert.ok(fs.existsSync(path.join(__dirname, `../assets/textures/scans/${L.scan}_${x}.webp`)), `${k}: ${L.scan}_${x}`); });
   it('its note tells how bright the pictures are and where the floors lie; all of it under 14 MB', () => { for (const k of ['day', 'night']) assert.ok(NOTE[k] > 0.1 && NOTE[k] < 20, k); assert.deepEqual([...new Set(NOTE.floors.map(f => f.y))].sort(), [0, 3.8]); let b = 0; for (const f of ['great.glb', 'great-day.webp', 'great-night.webp', 'great-round-day.webp', 'great-round-night.webp']) b += fs.statSync(path.join(D, f)).size; assert.ok(b < 14 * 1048576, String(b)); });
+  it('the live sun is looked up only where it can fall (js/labaked.js laBakedSun, on three\'s own shader)', () => {
+    const src = fs.readFileSync(path.join(__dirname, '../js/labaked.js'), 'utf8'), a = src.indexOf('function laBakedSun('), sun = new Function(src.slice(a, src.indexOf('\n    }\n', a) + 6) + '; return laBakedSun;')();
+    const chunk = fs.readFileSync(path.join(__dirname, '../node_modules/three/src/renderers/shaders/ShaderChunk/lights_fragment_begin.glsl.js'), 'utf8'), out = sun(chunk), i = out.indexOf('if ( lbSun > 0.0');
+    assert.ok(i > out.indexOf('NUM_DIR_LIGHTS > 0 ) && defined( RE_Direct )'), 'in the sun\'s own part'); assert.ok(out.indexOf('directionalShadowMap', i) > i, 'its shadow lies inside'); assert.equal((out.match(/{/g) || []).length, (out.match(/}/g) || []).length);
+  });
+  it('all of the penthouse is under 20 MB as the site sends it, and a packed model unpacks to itself', async () => {
+    const { packModels } = await import('../scripts/build-lib.mjs'), os = require('node:os'), zlib = require('node:zlib'), t = fs.mkdtempSync(path.join(os.tmpdir(), 'ph-'));
+    try {
+      let sum = 0; for (const f of fs.readdirSync(D)) if (f.endsWith('.glb')) fs.copyFileSync(path.join(D, f), path.join(t, f)); else sum += fs.statSync(path.join(D, f)).size;
+      packModels(t); for (const f of fs.readdirSync(t)) { const z = fs.readFileSync(path.join(t, f)); sum += z.length; assert.deepEqual([z[0], z[1]], [0x1f, 0x8b]); assert.ok(zlib.gunzipSync(z).equals(fs.readFileSync(path.join(D, f))), f); }
+      const S = path.join(__dirname, '../assets/textures/scans'); for (const f of fs.readdirSync(S)) sum += fs.statSync(path.join(S, f)).size; assert.ok(sum < 20 * 1048576, (sum / 1048576).toFixed(1) + ' MB');
+    } finally { fs.rmSync(t, { recursive: true, force: true }); }
+  });
+  it('LA waits for its models in seconds the game runs: a page that stood still for 20 s has not lost them (js/laland.js laPatience)', async () => {
+    const src = fs.readFileSync(path.join(__dirname, '../js/laland.js'), 'utf8'), a = src.indexOf('async function laPatience('); let n = 0; const wait = new Function('setTimeout', src.slice(a, src.indexOf('\n', a)) + '; return laPatience;')((f, ms) => { n++; assert.ok(ms <= 250); f(); }); await wait(12); assert.equal(n, 48);
+  });
 });

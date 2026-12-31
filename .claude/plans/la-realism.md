@@ -27,3 +27,18 @@ Jeremiah 2026-12-30: "No better texture and realism please". The penthouse's gre
 - Bare metal has no matt light: bake metals as matt, or they are stored black. Bodies built inside out are stored black too (`outward`).
 - What borrows light takes one point for a whole face; corner by corner it stretches over the picture. `sound` stops the bake then.
 - Speed in the game: join what has one even colour, mix day and evening light once (`laBakedMix`), no mirror picture for matt things, sheers with `forceSinglePass`. Measure early: the first version was 21 % slower on Low.
+
+## Learned by LA penthouse #8 (all seen or measured)
+- **The light of an eye, for nothing:** `tone` in `LA_PH_LIGHT` ([power, middle, colour]) bends day and evening once in the mixed picture: dark sides lifted, windows held back, the bounce's strong colour calmed. First try this, then more lamps.
+- **Sun through three panes** is half as strong (`sun`): at full strength white cloth burnt out and the shaded half of the floor looked like another wood.
+- **Grey-violet wood** is never the wood: it is the sky mirrored by the picture from the room's middle. Keep `shine` of wood under 0.25; what is mirrored takes the colour of the light at the spot.
+- **Baked light knows no weave:** `weave` lets the surface's own relief shade it (cloth 1.6, plaster 0.35). Without it cloth looks like plastic.
+- **Shapes:** cushions point by point (`sewn` in real.py), not cloth thinned out; thinned scans of vases fall to splinters: turn them.
+- **Bake:** 64 samples; fine where a thing is small or a lamp is near, coarse on floors. Sheer cloth, a key's front, bars that run into each other come out black: cured after the bake (`through`, THIN, BARS). `SKIP=2` works the pictures over again without a bake.
+- **Evening:** little colour from the picture (`evening` 0.3) and an even warm `lamplight`: the picture's own colour showed as pink and green patches on white.
+- **Colours on corners** must be handed over as the game takes them: `laVertexColoursAsHere`.
+- **Speed:** matt things as MeshLambert (`laMattMat`), no sun worked out where it cannot fall, own walls drawn first while the lens is inside (`renderOrder`, never for see-through things).
+- **The lens:** a surface that is one shape for a whole room must be `fcamKeep` if it is wall, floor or built in, or all of it fades with one shelf.
+- **Him:** `under` + `laBakedHim`: a soft shadow under feet and hips where no sun falls.
+- **Loading:** pictures only when near or owned (`laPictureWhenNear`), models packed in the site (`packModels`).
+- **cost.cjs measured the wrong thing until #8:** the lens was lifted by the camera's limits and "20:00" was a summer afternoon. It now prints hour, night and height of the lens: read them.

@@ -550,6 +550,6 @@ Poly Haven (https://polyhaven.com), CC0 1.0, by Jenelle van Heerden, Rob Tuytel,
 | `linen`, `boucle`, `velvet` | rough_linen, curly_teddy_natural, velour_velvet | 0.27, 0.33, 0.28 m |
 | `plaster` | clay_plaster | 2.0 m |
 | `books` | book_pattern, fabric_leather_02; titles, bands and layout are original work, CC0 1.0 | 84 spines |
-| `props` | models pachira_aquatica_01, ceramic_vase_01, ceramic_vase_03, ceramic_vase_04, wooden_bowl_01, potted_plant_04 (their shapes, thinned, are in `models/la-penthouse/great.glb`, with brass_vase_02) | as modelled |
+| `props` | models pachira_aquatica_01, potted_plant_04 (their shapes, thinned, are in `models/la-penthouse/great.glb`, with brass_vase_02); the picture also holds ceramic_vase_01, 03, 04 and wooden_bowl_01, whose shapes are no longer used (the vases and bowls are original work, turned) | as modelled |
 | `viola` | ambientCG (https://ambientcg.com, CC0 1.0) Marble001 (stone, polish) and Marble012 (what fills the vein); the vein's course is original work, CC0 1.0 (tools/blender/penthouse/textures.py) | 3.6 m |
 | `arabescato` | ambientCG Marble005, CC0 1.0 | 2.6 m |

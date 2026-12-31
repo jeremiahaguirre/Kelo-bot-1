@@ -677,7 +677,9 @@ registerWorkshopMachine({
         // (the rotor he carried back goes on the hub first)
         if (typeof carriedObject !== 'undefined' && carriedObject) { const p = garageCarSide(); if (p) await garageSetDown(p, ctx); }
         await nitrile(ctx, side, 'Brake dust and brake cleaner: gloves on.');
-        await garageStep(ctx, hub, 'Calipers cleaned, new pads in', 3500, null, 'Brake cleaner, new pads, a dab of grease on the slides.');
+        // (a truck on the column lifts: at the hub of the wheel nearest him. The side of the truck nearest him was behind a column, and he cleaned the calipers at the column's post)
+        const lug = big && hallLugPoint(), at = lug ? { x: lug.x, y: Math.min(lug.y, KELO_SHOULDER.y + indoorTrip.pos.y), z: lug.z, side: true } : null;
+        await garageStep(ctx, at ? () => at : hub, 'Calipers cleaned, new pads in', 3500, null, 'Brake cleaner, new pads, a dab of grease on the slides.');
         return true;
       });
     }

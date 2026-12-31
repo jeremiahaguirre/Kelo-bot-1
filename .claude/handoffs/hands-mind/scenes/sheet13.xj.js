@@ -21,6 +21,6 @@ module.exports = {
   's13:4 boots': snap(boots, card(/boots off/), [1.15], [[-0.3, 2.9, 1.7, 0.45]]),
   's13:5 beans': snap(known['farm2:harvest bean'], card(/beans/i), [12], [[0.45, 2.3, 1.7, 0.75]]),
   's13:6 forklift': snap(fk['fk:1'], "() => { const v = state.riding || (workshopTrip.vehicle && workshopTrip.vehicle.id); return v && ((vehicleMeshes[v].userData.keloCab || {}).mast || vehicleMeshes[v].userData.keloCab && /forklift/i.test(JSON.stringify(state.vehicles.find(q => q.id === v) || ''))) && Math.abs((vehicleRideStates.get(vehicleMeshes[v]) || {}).speed || 0) > 0.2; }", [3], [[0.3, 1.9, 2.3]], 1.8),
-  's13:7 weld': snap(c4['x4:dump truck frame'], "() => /^MIG welding/i.test(state.moodTitle) && !state.isWalking", [9], [[1.35, 1.8, 1.7]], 2.4),
+  's13:7 weld': snap(c4['x4:dump truck frame'], "() => /^MIG welding/i.test(state.moodTitle) && !state.isWalking", [9], [[1.35, 1.8, 1.7]], 1.25),
   's13:8 loppers': snap(prune, card(/Pruning/), [2.6], [[0.9, 3.0, 2.2, 1.15]]),
 };

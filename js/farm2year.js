@@ -960,7 +960,7 @@ function farmPickLane(p, z) { const n = Math.max(1, Math.round((p.z1 - p.z0) / C
 async function farmPickBed(p, crop, crate, k0, k1, ms, right) {
       state.targetPos = { ...state.botPos }; await farmFaceTo(right ? Math.PI : 0); await farmPause(300);
       const at = (ahead, side, h) => { const g = keloGroup.position, a = keloGroup.rotation.y, x = g.x + Math.sin(a) * ahead + Math.cos(a) * side, z = g.z + Math.cos(a) * ahead - Math.sin(a) * side; return new THREE.Vector3(x, keloFloorAt(x, z) + h, z); };
-      const C0 = at(0.03, -0.76, 0);   // (in the bare lane beside him, not on the plants, which grew up through it, and on the side his leg is not stretched out to)
+      const C0 = at(0.03, -0.76, 0);   // (at the row's end beside the plot, not on the plants, which grew up through it, and on the side his leg is not stretched out to)
        if (carriedObject === crate) { let there = false; setCarriedObject(null, 0, { to: C0, placed: () => { there = true; } }); await farmUntil(() => there, 4000); await keloHandoffSettled(); }
       const pods = crop === 'bean', one = farmPackPiece(pods ? 'beans' : 'potato', crop), fall = pods && one ? one.clone() : null, L = new THREE.Vector3(), R = new THREE.Vector3(), CYC = 2600, clock = keloClock(), over = at(0, -0.72, 0.66), soft = v => { v = Math.max(0, Math.min(1, v)); return v * v * (3 - 2 * v); };
       keloDoing('kneelOver'); await farmPause(1100);
@@ -992,7 +992,7 @@ async function farm2HarvestPlot(p) {
           if (k > 1 && i % k !== 0 && i !== n - 1) continue;
           const z = farmPickLane(p, p.z1 - (i + 0.5) * (p.z1 - p.z0) / n);
           if (!(await farmGo({ x: i % 2 ? p.x1 - 1 : p.x0 + 1, z }, 120000))) { crateOff(); return farmRouteWait('reaching the vegetable bed'); }
-          const ms = jobMinutesMs(crop === 'bean' ? 3 : 2); if (crate) await farmStepIn({ x: i % 2 ? p.x1 - 1 : p.x0 + 1, z }); if (crate) await farmPickBed(p, crop, crate, i / n, (i + 1) / n, Math.max(4000, ms - 6000), Boolean(i % 2)); else await farmPause(ms);
+          const ms = jobMinutesMs(crop === 'bean' ? 3 : 2); if (crate) await farmStepIn({ x: i % 2 ? p.x1 - 0.3 : p.x0 + 0.3, z }); if (crate) await farmPickBed(p, crop, crate, i / n, (i + 1) / n, Math.max(4000, ms - 6000), Boolean(i % 2)); else await farmPause(ms);
         }
         if (crate) { farmSay(`Taking the ${C.label.toLowerCase()} to the packing shed`, '📦'); await farmGo(farm2Spot('packshed'), 240000); crateOff(); await keloHandoffSettled(); }
         farm2OpDone(p, 'dig');

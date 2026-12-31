@@ -172,15 +172,18 @@ function fcamRigSetOff(g, behind) {
 // The time that move needs, so that the lens is never faster than FCAM_RIG.goTop: by its way, out and round, not by the turn alone (a long rig entered from nearly behind took the
 // short time for a turn of nothing and the long way out: 1.2 units a frame)
 function fcamRigGoTime(G, turn, dist, pitch) {
-  const N = 40, p = k => { const u = fcamRigEase(k / N), o = fcamRigEase(k / N / FCAM_RIG.goOut), d = G.dist + (dist - G.dist) * o, a = G.yaw + turn * u, q = G.pitch + (pitch - G.pitch) * u, c = Math.cos(q) * d; return [G.x * (1 - o) + Math.sin(a) * c, G.y * (1 - o) + Math.sin(q) * d, G.z * (1 - o) + Math.cos(a) * c]; };
-  let most = 0, was = p(0); for (let k = 1; k <= N; k++) { const at = p(k); most = Math.max(most, Math.hypot(at[0] - was[0], at[1] - was[1], at[2] - was[2])); was = at; }
-  return Math.min(FCAM_RIG.goMost, most * N / FCAM_RIG.goTop);
+  const N = 40, p = k => { const u = fcamRigEase(k / N), o = fcamRigEase(k / N / G.out), d = G.dist + (dist - G.dist) * o, a = G.yaw + turn * u, q = G.pitch + (pitch - G.pitch) * u, c = Math.cos(q) * d; return [G.x * (1 - o) + Math.sin(a) * c, G.y * (1 - o) + Math.sin(q) * d, G.z * (1 - o) + Math.cos(a) * c]; };
+  // (the very longest: more of the move for the way out, rather than faster)
+  for (G.out = FCAM_RIG.goOut; ; G.out += 0.05) {
+    let most = 0, was = p(0); for (let k = 1; k <= N; k++) { const at = p(k); most = Math.max(most, Math.hypot(at[0] - was[0], at[1] - was[1], at[2] - was[2])); was = at; }
+    const s = most * N / FCAM_RIG.goTop; if (s <= FCAM_RIG.goMost || G.out >= 0.8) return Math.min(FCAM_RIG.goMost, s);
+  }
 }
 function fcamRigGoing(g, behind, q, dt) {
   const R = fcamRig, G = R.go, c = exploreCam.cur; G.t += dt;
   // (a long rig is seen from further off: the same second for twice the way, and with a pickup on the chain the lens shot off at 50 units a second)
   if (!G.far) { G.far = Math.max(1, Math.min(2, 1 + (fcamRigPlace((R.hi[0] - R.lo[0]) / 2, (R.hi[1] - R.lo[1]) / 2, (R.hi[2] - R.lo[2]) / 2, FCAM_RIG.off, fcamView.fov || camera.fov, camera.aspect, fcamRigWant).dist - 19.5) / 7.5)); G.s *= G.far; G.s = Math.max(G.s, fcamRigGoTime(G, fcamWrapAngle(behind - G.yaw), fcamRigWant.dist, fcamRigWant.pitch)); }
-  const u = fcamRigEase(G.t / G.s), o = fcamRigEase(G.t / (G.s * FCAM_RIG.goOut));
+  const u = fcamRigEase(G.t / G.s), o = fcamRigEase(G.t / (G.s * G.out));
   // (the way round it began with is kept, also when it turns off meanwhile)
   let turn = fcamWrapAngle(behind - G.yaw); if (Math.abs(turn - G.turn) > Math.PI) turn += Math.sign(G.turn - turn) * Math.PI * 2; G.turn = turn;
   const yaw = G.yaw + turn * u, off = Math.max(FCAM_RIG.off, Math.abs(turn) * (1 - u)); R.off = off; R.yawV = 0;

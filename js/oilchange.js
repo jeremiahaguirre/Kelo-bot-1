@@ -525,7 +525,7 @@ function oilRay(mesh, from, dir, far) { const r = new THREE.Raycaster(from, dir,
 const OIL_HEAD_FRONT = 0.46;   // (from its middle to his face, looking down, and a little air)
 const oilHeadRoom = () => oilRoom('x', OIL_HEAD_FRONT), oilKneeRoom = () => oilRoom('low', 0);
 function oilRoom(at, front) {
-      const S = oilJob && oilJob.S, k = indoorTrip.pos;
+      const J = oilJob && oilJob.S, S = J && J.wall ? J : typeof garageWall !== 'undefined' && garageWall ? { wall: [garageWall] } : null, k = indoorTrip.pos;   // (garageWall: the side of what he works at in any other job, js/garagehall.js garageStep)
       if (!S || !S.wall || !indoorTrip.active || !k) return Infinity;
       const s = Math.sin(indoorTrip.rotY), x = k.x - wnBuilt.hall.position.x, z = k.z - wnBuilt.hall.position.z, w = S.wall.find(q => Math.abs(q.z - z) < 1);
       return !w || s < 0.35 || !(w[at] < Infinity) || w[at] - x > 2 ? Infinity : (w[at] - x - front) / s;
@@ -605,19 +605,40 @@ if (typeof hallVehicleParts === 'function') { const oilBaseParts = hallVehiclePa
 function oilRigGone() { const J = oilJob; if (!J) return; [J.rig, J.stream].forEach(o => { if (o && o.parent) o.parent.remove(o); if (o) o.traverse(c => { if (c.geometry && !c.userData.sharedGeometry) c.geometry.dispose(); }); }); J.rig = J.stream = null; }
 
 // Under a lift's runways and beams he goes bent over
-const oilDuck = { k: 0 };
+const oilDuck = { k: 0, at: 0 };
+// The four-post's runways, from its middle: inner and outer edge (0.48 and 0.99 m) and how far they go, their ramps at one end; its two beams from post to post; head: how far his head is
+// before him bent, half: half its width
+const OIL_RUNWAY = { in: 0.77, out: 1.58, back: -4.02, front: 5.78, beam: 3.94, post: 2.4, head: 1.08, half: 0.44, ahead: 0.9 };
+function oilUnderLift(x, z, r) {
+      const R = OIL_RUNWAY, d = WORKSHOP_MACHINES.lift4, f = d && d.at && Math.abs(d.at.ry || 0) > 1.6 ? -1 : 1, a = Math.abs(x), b = z * f;
+      return (a > R.in - r && a < R.out + r && b > R.back - r && b < R.front + r) || (a < R.post + r && Math.abs(Math.abs(z) - R.beam) < 0.16 + r);
+    }
 function oilDuckWanted() {
       const J = oilJob; if (!J || !J.S || J.S.mode === 'floor' || !(wnTrip.liftH > 0.3) || !indoorTrip.active || !indoorTrip.pos) return 0;
-      const spot = hallLiftSpot(J.S.mode), x = Math.abs(indoorTrip.pos.x - wnBuilt.hall.position.x - spot.x), z = Math.abs(indoorTrip.pos.z - wnBuilt.hall.position.z - spot.z);
-      const [a, b] = J.S.mode === 'lift4' ? [0.62, 2.0] : [0.55, 2.3];
-      return z < 5.5 && x > a && x < b ? 1 : 0;
+      const spot = hallLiftSpot(J.S.mode), G = wnBuilt.hall.position, dx = indoorTrip.pos.x - G.x - spot.x, dz = indoorTrip.pos.z - G.z - spot.z, x = Math.abs(dx), z = Math.abs(dz);
+      if (J.S.mode !== 'lift4') return z < 5.5 && x > 0.55 && x < 2.3 ? 1 : 0;
+      // (down before his head comes to it, up again when all of him is out from under it. He went down as he was under it already: 25 cm of runway in his head)
+      const R = OIL_RUNWAY, P = indoorTrip.path, y = indoorTrip.rotY, over = oilDuck.k > 0.3 && oilUnderLift(dx + Math.sin(y) * R.head, dz + Math.cos(y) * R.head, 0.28);
+      if (!P || !P.length) {   // (at work between them; come there bent, he turns to his work first: up at once, his head went up through the runway across from where he came in. A second and a half at most)
+        if (x > R.in && oilUnderLift(dx, dz, 0)) return 1;
+        if (!over) { oilDuck.at = 0; return 0; }
+        const now = performance.now(); if (!oilDuck.at) oilDuck.at = now; return now - oilDuck.at < 1500 ? 1 : 0;
+      }
+      oilDuck.at = 0; if (over || oilUnderLift(dx, dz, 0.3)) return 1;
+      // (along his way, as far as he needs to get down)
+      let ax = dx, az = dz, left = R.ahead + R.half;
+      for (const q of P) { const bx = q.x - G.x - spot.x, bz = q.z - G.z - spot.z, h = Math.hypot(bx - ax, bz - az), n = Math.ceil(Math.min(h, left) / 0.15); for (let i = 1; i <= n; i++) { const k = Math.min(1, i * 0.15 / h); if (oilUnderLift(ax + (bx - ax) * k, az + (bz - az) * k, 0)) return 1; } left -= h; if (left <= 0) break; ax = bx; az = bz; }
+      return 0;
     }
+// (all but standing until he is down: he set off right beside the lift, and was under the runway in 0.3 s)
+function oilDuckPace() { return oilJob && oilDuck.k < 0.9 && oilDuckWanted() ? 0.1 : 1; }
+if (typeof indoorPace === 'function') { const oilBasePace = indoorPace; indoorPace = function () { return oilBasePace.apply(this, arguments) * oilDuckPace(); }; }
 if (typeof finishKeloPose === 'function') {
   const oilBasePose = finishKeloPose;
   finishKeloPose = function (t) {
-    if (oilJob || oilDuck.k > 0.002) {
-      oilDuck.k += (oilDuckWanted() - oilDuck.k) * 0.14;
-      if (oilDuck.k > 0.002 && keloBody) { keloBody.rotation.x += 1.0 * oilDuck.k; if (keloHead) keloHead.rotation.x -= 0.55 * oilDuck.k; }
+    if (oilJob || oilDuck.k > 0) {
+      const dt = Math.min(0.1, (typeof keloAnim !== 'undefined' && keloAnim.dt) || 1 / 60), want = oilDuckWanted(); oilDuck.k += Math.max(-dt / 0.4, Math.min(dt / 0.35, want - oilDuck.k));
+      if (oilDuck.k > 0 && keloBody) { const e = smoothstep(oilDuck.k), low = oilJob && oilJob.S && oilJob.S.mode === 'lift4', roll = low && oilJob.rolling; keloBody.rotation.x += (roll ? 1.2 : low ? 1.3 : 1) * e; if (keloHead) keloHead.rotation.x -= (roll ? 0.3 : low ? 0.25 : 0.55) * e; }   // (the runways are just over his shoulders: right down; with the pan before him not so far, its handle is there)
     }
     return oilBasePose(t);
   };

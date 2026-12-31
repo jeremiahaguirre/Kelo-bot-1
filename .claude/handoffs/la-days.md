@@ -1,16 +1,16 @@
 # fix/la-days7 (LA days #7), PART A for update 4: BUG-769, no going back and forth in LA. From fix/la-days6 74ae91c2c + fix/daily-life3 fb6b839cd, trial/update4c 22084030 merged in. No pull request, no AI lines
-Game code: 162c6e3be (js/lalife.js, js/lamotors.js, js/lashops.js, js/lastudio.js). Part B (the ten people) is on fix/la-people2, not begun.
+Game code: a51cda2d2 (the days were played on 162c6e3be; since then only the way out of the dealer's lounge in one walk) (js/lalife.js, js/lamotors.js, js/lashops.js, js/lastudio.js). Part B (the ten people) is on fix/la-people2, not begun.
 **The rule** (js/lalife.js): laNoteBeen / laPlaceRests: a place rests as a whole for 3 h of his day, whatever he did there. laMoreHere / laWantsToo: what else he wants there he does in the same visit (3 times in 4). laPickActivity: what rests is left alone; hungry he takes another stand; with all of it at rest first the places he has not found, then the two of longest ago, never within the hour (laElsewhere). Work, a stroll and his penthouse keep their own rules (LA_PLACE_FREE). At the car dealer lounge and shop without going out between (laMotorsLounge). Asked by chat he goes at once: played (onevisit.js).
 **Traps met:** resting alone emptied LA by ten in the morning and he went home six hours early (first version); then he went round the places he knew while others were not found (28 repeats); then a casting at rest was all that was left after a stroll, ten minutes after a paid part. sim.cjs shows such things in seconds, with guessed visit lengths: try it before a play.
 **The table** (scripts/day-table.mjs, line "in LA"): visits, back at a place within the hour, the same pastime there within 3 h. Film work left out.
 | LA only, one play each | 42 before / after / live | 7 before / after / live | 23 before / after / live |
 |---|---|---|---|
-| visits | 59 / 66 / 5 | 93 / 89 / 9 | 84 / 89 / LIVE23V |
-| back within the hour | 9 / 0 / 1 | 9 / 0 / 0 | 6 / 0 / LIVE23B |
-| same pastime within 3 h | 14 / 17 / 0 | 20 / 11 / 0 | 8 / 21 / LIVE23P |
+| visits | 59 / 66 / 5 | 93 / 89 / 9 | 84 / 89 / 5 |
+| back within the hour | 9 / 0 / 1 | 9 / 0 / 0 | 6 / 0 / 0 |
+| same pastime within 3 h | 14 / 17 / 0 | 20 / 11 / 0 | 8 / 21 / 0 |
 | shortest gap before a repeat, h of his day | 0:16 / 2:22 / - | 0:46 / 2:42 / - | 0:24 / 2:12 / - |
-| standing free, whole day, min | 28 / 26 / 63 | 12 / 11 / 73 | 12 / 13 / LIVE23F |
-| left LA | 15:58 / 16:05 / 7:53 | 20:16 / 20:16 / 8:48 | 20:28 / 20:19 / LIVE23L |
+| standing free, whole day, min | 28 / 26 / 63 | 12 / 11 / 73 | 12 / 13 / 56 |
+| left LA | 15:58 / 16:05 / 7:53 | 20:16 / 20:16 / 8:48 | 20:28 / 20:19 / 9:50 |
 before = trial/update4c 22084030. The three-hour count is NOT better on 42 and 23: he makes seven visits an hour among 25 places and has been everywhere before three hours are up. Live's Kelo is in LA under two hours, so its counts say little. Seed 42 starts with $60, 7 and 23 with $2400, the penthouse and every place found. Sums and rows of the days: la-days7/. Scene: la-days2/dayown.js, la-days7/run.sh (--diary).
 Not looked at: pictures of these days (played without). Short of money he goes from casting to casting within the hour, as before. Frame times not measured: only his choosing changed.
 

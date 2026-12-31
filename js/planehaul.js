@@ -408,7 +408,7 @@ function planeSite(H) {
 function planeBodyHall() { const t = planeTripNow(), v = planeTripV(); if (t.body === 'trailer') return 'trailer'; return v && v.z < -80 ? 'north' : 'ws'; }
 function planeHaulStep(to) {
       const t = planeTripNow(), at = planeBodyHall(), W = ['L', 'R'], how = planeHow(), w = n => t.wings[n], H = planeTrailerHall(), way = planeYardWay(H), s = planeYardS(H), v = planeTripV(), J = s === null ? planeYardJoin(H) : null, near = s !== null || Boolean(J), nearLine = s !== null || Boolean(J && J.line >= J.turned);
-      const on = p => s !== null && Math.abs(s - way[p]) < 0.6, step = (key, run) => ({ key, run }), go = (p, say) => step('yard-' + p, async () => (await planeYardGo(H, p, say)) && planeOut());
+      const on = p => s !== null && Math.abs(s - way[p]) < 0.6, step = (key, run) => ({ key, run }), go = (p, say) => step('yard-' + p, async () => (await planeLaneFree(H)) && (await planeYardGo(H, p, say)) && planeOut());   // (what stands on the lane now: out of the hangar the grader stood in it)
       const crane = async f => { const ok = await f(); await planeReturnCrane(); return ok; };
       if (at === to) {
         const off = W.filter(n => w(n) !== 'on');

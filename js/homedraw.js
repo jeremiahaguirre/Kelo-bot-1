@@ -1,13 +1,14 @@
 // Kelo-bot-1 — js/homedraw.js
 // Loaded after shaderkeys.js. The order in which home is drawn (BUG-795). What is drawn first hides what comes after it, and what is hidden is not worked
 // out. By itself three.js draws one material after the other: ground, floors and long walls were painted whole, and then the houses and machines over them.
-// Here the big things, which mostly lie behind, come after the small ones, the biggest last, then the roads, the ground, the sky (1e6, js/realism.js).
+// Here the big things, which mostly lie behind, come after the small ones, the biggest last, then the roads, the ground they hide, near to far, and the
+// sky (1e6, js/realism.js).
 // It is asked anew for every picture, on the list three.js has made of the solid things in view, by how wide a thing is just then: nothing on the things
 // themselves is changed. So what is loaded later, joined (js/chunks.js, js/picturebatch.js, js/twins.js), grows or fades needs nothing done to it: what
 // fades is not among the solid things while it does. A renderOrder of its own (not 0) holds as ever. In LA js/lamap.js laDrawOrder does this.
 // window.KELO_DRAW_ORDER_OFF = true turns it off (for comparisons).
 
-const HOME_DRAW = { WIDE: 20, FROM: 1e4, ROAD: 9e4, GROUND: 1e5, AGAIN: 90 };   // (WIDE: radius in units; AGAIN: pictures until a thing's width is asked anew)
+const HOME_DRAW = { WIDE: 20, FROM: 1e4, ROAD: 9e4, GROUND: 1e5, BARE: 5e5, AGAIN: 90 };   // (WIDE: radius in units; AGAIN: pictures until a thing's width is asked anew)
 const homeDraw = { renderer: null, on: true, pass: 0, roads: 'roadSurfaces' };
 
 // A thing's place: 0 for the small ones, by their material as three.js has them
@@ -21,6 +22,9 @@ function homeDrawPlace(q) {
       // (copies of one thing: as wide as all of them together; without a sphere yet they are asked again next time)
       const many = o.isInstancedMesh || o.isBatchedMesh, s = many ? o.boundingSphere : q.geometry.boundingSphere;
       if (!s) { c.until = 0; return c.place = 0; }
+      const m = q.material;
+      if (m.userData.keloTerrain) return c.place = HOME_DRAW.GROUND;   // (all the ground is of one material: js/scene.js, js/farmland.js)
+      if (!m.depthWrite) return c.place = HOME_DRAW.BARE;   // (it leaves no depth: what came after it would cover it)
       const r = s.radius * o.matrixWorld.getMaxScaleOnAxis();
       return c.place = r > HOME_DRAW.WIDE ? Math.min(HOME_DRAW.FROM + r, HOME_DRAW.ROAD - 1) : 0;
     }
@@ -29,6 +33,7 @@ function homeDrawSort(a, b) {
       if (a.groupOrder !== b.groupOrder) return a.groupOrder - b.groupOrder;
       const on = homeDraw.on, p = on ? homeDrawPlace(a) : a.renderOrder, q = on ? homeDrawPlace(b) : b.renderOrder;
       if (p !== q) return p - q;
+      if (on && p === HOME_DRAW.GROUND && a.z !== b.z) return a.z - b.z;
       if (a.material.id !== b.material.id) return a.material.id - b.material.id;
       if (a.materialVariant !== b.materialVariant) return a.materialVariant - b.materialVariant;
       return a.z !== b.z ? a.z - b.z : a.id - b.id;

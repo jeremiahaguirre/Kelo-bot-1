@@ -17,7 +17,7 @@ async function world() {
 it('small things first, wide ones after them, then roads, then the sky; an order of its own holds', async () => {
   const { run } = await world();
   run(`var ground = box('ground', 900), wall = box('wall', 100), chair = box('chair', 1), road = box('roadSurfaces', 700), sky = box('sky', 1), lens = box('lens', 300); road.renderOrder = -1; sky.renderOrder = 1e6; lens.renderOrder = -20; 0`);
-  assert.deepEqual(run('order([sky, ground, road, wall, chair, lens])'), ['lens', 'chair', 'wall', 'ground', 'roadSurfaces', 'sky']);
+  assert.deepEqual(run('order([sky, ground, road, wall, chair, lens])'), ['lens', 'chair', 'wall', 'ground', 'roadSurfaces', 'sky']);   // (a wide thing that is not the ground)
   assert.deepEqual(run('[ground, wall, chair, road, sky].map(o => o.renderOrder)'), [0, 0, 0, -1, 1e6]);
 });
 it('off, and in LA, it is the order three.js has', async () => {
@@ -38,4 +38,11 @@ it('a thing that grows wide is late after some pictures', async () => {
   run(`var grown = box('grown', 10), tree = box('tree', 1); 0`);
   assert.deepEqual(run('order([tree, grown])'), ['grown', 'tree']);
   assert.deepEqual(run('grown.scale.set(9, 9, 9); grown.updateMatrixWorld(); for (let i = 0; i < 181; i++) homeDrawFrame(); order([tree, grown])'), ['tree', 'grown']);
+});
+it('the ground after the roads, near to far, whatever its size; what leaves no depth after it', async () => {
+  const { run } = await world();
+  run(`var earth = new THREE.MeshStandardMaterial(); earth.userData.keloTerrain = true; var glow = new THREE.MeshBasicMaterial({ depthWrite: false });
+    var near = box('near', 300, earth), mid = box('mid', 5, earth), far = box('far', 900, earth), road = box('roadSurfaces', 700), bare = box('bare', 1, glow), wall = box('wall', 100), chair = box('chair', 1); road.renderOrder = -1;
+    var zs = new Map([[near, 0.2], [mid, 0.5], [far, 0.9]]); 0`);
+  assert.deepEqual(run('[bare, far, near, road, wall, mid, chair].map(o => Object.assign(item(o), { z: zs.get(o) || 0 })).sort(r0.sort).map(q => q.object.name)'), ['chair', 'wall', 'roadSurfaces', 'near', 'mid', 'far', 'bare']);
 });

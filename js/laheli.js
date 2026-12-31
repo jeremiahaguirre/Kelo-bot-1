@@ -219,7 +219,7 @@ const LA_HELI_ONE = {
   dark: ['one', 0x0c0e12, 0.62, 0.1], tyre: ['one', 0x2b2c2e, 0.82, 0], rubber: ['one', 0x141518, 0.8, 0], blade: ['one', 0x2a2d32, 0.44, 0.2], carbon: ['one', 0x141922, 0.30, 0.2], panel: ['one', 0x20242b, 0.62, 0.1], strap: ['one', 0xd7a02c, 0.62, 0.1],
   landing: ['one', 0xdfe6ee, 0.06, 0.3, 0xf4f7ff, 1, -1], field: ['one', 0x101c58, 0.35, 0, 0x1b35c8, 0.9, 0.2], headlamp: ['one', 0xd5dde6, 0.06, 0.3, 0xeaf2ff, 1.5, 0], glow: ['one', 0x7f98e8, 0.08, 0.3, 0x7f9dff, 2.0, 0.12], flood: ['one', 0xe9e6dc, 0.08, 0.3, 0xffeccb, 2.2, 0],
   navred: ['one', 0xb3261c, 0.35, 0, 0xff2413, 2.0, 0.25], navgreen: ['one', 0x1fae4a, 0.35, 0, 0x19ff5e, 1.6, 0.25], navwhite: ['one', 0xf4f4f4, 0.35, 0, 0xffffff, 1.6, 0.15], warm: ['one', 0xffe0ac, 0.35, 0, 0xffbf6a, 1.7, 1.35], spot: ['one', 0xfff4df, 0.35, 0, 0xffe2b4, 1.5, 0.6],
-  starline: ['one', 0xd9b36c, 0.5, 0.5], ceramic: ['one', 0xf1f0ec, 0.15, 0], lining: ['one', 0xe2cda8, 0.66, 0, 0xe8b066, 0.5, 0.26], soffit: ['one', 0x2e3d66, 0.85, 0, 0x2e3442, 0.4, 0.5],
+  starline: ['one', 0xd9b36c, 0.5, 0.5], ceramic: ['one', 0xf1f0ec, 0.15, 0], lining: ['hide', 0xe2cda8, 0.66, 0, 0xe8b066, 0.5, 0.26], soffit: ['one', 0x2e3d66, 0.85, 0, 0x2e3442, 0.4, 0.5],
   leather: ['hide', 0xecdcc0, 0.5, 0, 0xe6b472, 0.6, 0.5], navyleather: ['hide', 0x26345a, 0.45, 0, 0x262c3a, 0.4, 0.6]
 };
 // (these were joined first, and their tone, which everybody has seen, is the one that comes out when the shader makes it linear once more)

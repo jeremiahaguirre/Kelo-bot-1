@@ -90,6 +90,11 @@ def hull(sc):
         n = 'door '+k; m = bpy.data.materials.get(n) or bpy.data.materials.new(n); m.use_nodes = True; q = m.node_tree.nodes['Principled BSDF']; q.inputs['Base Color'].default_value = (*rgb(LOOKS['tints'][k]), 1); q.inputs['Metallic'].default_value = 0 if k == 'dark' else 1; q.inputs['Roughness'].default_value = .35; return m
     for o in new:
         if o.type != 'MESH': continue
+        # (the file holds two sets of triangles, lod.mjs: only the finer; the coarser lay within a millimetre of it and threw black on it)
+        E_ = o.data; near = E_.get('near')
+        if near:
+            a, b, c = int(near)//3, int(E_.get('drawn', 0))//3, int(E_.get('hid', 0))//3; bm = bmesh.new(); bm.from_mesh(E_); bm.faces.ensure_lookup_table(); bmesh.ops.delete(bm, geom=[f for f in bm.faces if not (f.index < a or b and b <= f.index < b+c)], context='FACES'); bm.to_mesh(E_); bm.free()
+        else: say('no two sets in', o.name)
         k = o.data.materials[0].name.split('.')[0]; part = o.parent.name.split('.')[0]; W = o.matrix_world.copy(); piv = o.parent.matrix_world.copy(); o.parent = None; o.data.transform(W); o.matrix_world = Matrix.Identity(4)
         if part == 'door' and k in ('navyleather', 'leather', 'lining'): lining.append((o, 'doorquilt' if k == 'leather' else k)); PIV[0] = piv; continue
         if part in ('rotor', 'shade') or part.startswith(('blade', 'tie', 'rings')): bpy.data.objects.remove(o); continue

@@ -574,6 +574,7 @@ function* laBuildPenthouse(g, W, tb, h) {
       const x0 = tb.x0 + 1, x1 = tb.x1 - 1, len = x1 - x0, half = len / 2, D = (tb.z1 - 1) - (tb.z0 + 1);
       const zS = tb.z1 - 1, Hm = half / U, Dm = D / U;
       const lift = laBuildCoreLift(g, W, lot, h, floorY, null, 'la-penthouse-lift', 'Tower B');
+      if (kit) { const m = laPhWarm(W, new THREE.MeshStandardMaterial({ color: 0x9c8262, roughness: 0.5, metalness: 0.3 })); Object.assign(m.userData, { finish: 'brass', keepLook: true, lookWeather: 'none (indoors)' }); lift.doors.top.forEach(o => { o.material = m; }); }   // (up there its doors are of brushed bronze, as sheet A-401 has the metal)
       yield;
       // the room's frame, like a shop's: origin in the middle of the south glass, local -z into the room (north)
       const frame = new THREE.Group();

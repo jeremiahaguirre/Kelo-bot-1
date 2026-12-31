@@ -115,7 +115,7 @@ def master():
     with Put(11.85, 0, 16.52, 0): linen.cabinet(.8, 2.25, seed=4)
     with Put(0, 0, 16.52, 0): linen.picture(13.65, 1.72, 1.1, 1.5, 'art1'); linen.picture(10.92, 1.72, .75, 1.05, 'art2')
     tree(10.62, 21.05, 1.75, .7, .22, 2600, 'c')
-    drapes('x', 21.56, 10.12, 10.75, .015, 3.34, seed=3); drapes('x', 21.56, 15.72, 16.5, .015, 3.34, seed=4); rail_curtain('x', 21.56, 10.1, 16.52, 3.355)
+    linen.drapes_in('x', 21.56, 10.12, 10.75, .015, 3.34, -1, seed=3); linen.drapes_in('x', 21.56, 15.72, 16.5, .015, 3.34, -1, seed=4); rail_curtain('x', 21.56, 10.1, 16.52, 3.355)
     rose(13.2, 19.0, 3.4, .12); ringlight_(13.2, 2.78, 19.0, .62, .10, .3, 3.4, 60); ringlight_(13.2, 2.66, 19.0, .38, -.14, 1.4, 3.4, 36)
 master(); lightline('roof', 10.55, 16.1, 17.05, 21.1, F + 3.4, .35, .04, 24); furn.S = W_
 # --- the dressing room: open wardrobes on both sides, an island, a tall mirror ---

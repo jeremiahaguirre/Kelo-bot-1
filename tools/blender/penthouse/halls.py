@@ -23,13 +23,16 @@ def plate(x, y, z, n, r=.13):
     P = []; [P.extend([(r * .62, y + i * .011 + .002), (r, y + i * .011 + .014)]) for i in range(n)]; P = [(.001, y)] + P + [(r * .62, y + (n - 1) * .011 + .006), (.001, y + (n - 1) * .011 + .005)]; turnedr(P, x, z, 'glazecream', 20)
 def bowls(x, y, z, n, r=.085):
     P = [(.001, y), (r * .4, y)]; [P.extend([(r * .8, y + i * .024 + .03), (r, y + i * .024 + .058), (r * .985, y + i * .024 + .059)]) for i in range(n)]; P += [(r * .75, y + (n - 1) * .024 + .030), (.001, y + (n - 1) * .024 + .012)]; turnedr(P, x, z, 'glazecream', 18)
-def glasses(x, y, z, r=.034, h=.105):
-    for a, b in ((-1, -1), (-1, 1), (1, -1), (1, 1)): turnedr(((.001, y), (r * .85, y), (r, y + h), (r * .94, y + h), (r * .8, y + .008), (.001, y + .007)), x + a * .042, z + b * .042, 'glass', 12)
+def cups(x, y, z, k='glazecream', r=.04, h=.075):
+    """Four cups with their handles, one of them on another."""
+    for a, b, u in ((-1, -1, 0), (-1, 1, 0), (1, -1, 0), (-1, -1, 1)):
+        cx, cz, cy = x + a * .05, z + b * .05, y + u * (h - .012); turnedr(((.001, cy), (r * .6, cy), (r * .92, cy + .02), (r, cy + h), (r * .94, cy + h), (r * .84, cy + .022), (.001, cy + .008)), cx, cz, k, 16)
+        real_tube(smoothpts([(cx - r * .9, cy + h * .82, cz), (cx - r * 1.55, cy + h * .74, cz), (cx - r * 1.5, cy + h * .4, cz), (cx - r * .86, cy + h * .3, cz)], 9), .0045, k, 6)
 def jar(x, y, z, k, h=.2, r=.055): turnedr(((.001, y), (r, y), (r, y + h), (r * .9, y + h + .006), (.001, y + h + .006)), x, z, k, 18); turnedr(((.001, y + h + .006), (r * .96, y + h + .006), (r * .96, y + h + .026), (.012, y + h + .028), (.014, y + h + .044), (.001, y + h + .046)), x, z, 'walnut', 18)
 def scullery():
     """Its counter along x 17.4 with the sink at z 19.35, three shelves of crockery over it with a line of light under each, tall cupboards opposite, a stone floor."""
     w = furn.S; rn = random.Random(3)
-    slab(w, 15.862, 17.4, .0004, .0078, 16.524, 21.6, 'castfloor')
+    slab(w, 15.862, 17.4, .0004, .0078, 16.524, 21.6, 'castfloor'); slab(w, 15.83, 15.861, 0, 3.4, 16.52, 21.6, 'plaster')   # (its own skin on the kitchen's wall)
     for i in range(9):   # (stone tiles of 0.8 x 0.6 with their joints)
         for j in range(2): rbox(15.862 + j * .80, 16.654 + j * .80 if j == 0 else 17.40, .0005, .0095, 16.524 + i * .5655, 16.524 + i * .5655 + .562, 'arabescato', .0015)
     slab(w, 16.93, 17.4, 0, .1, 17.6, 21.5, 'black'); solid(w, [(16.862, 17.4, .1, .878, 17.6, 21.5)], 'walnut', [(16.905, 17.315, .69, 1, 18.975, 19.725)])
@@ -40,20 +43,21 @@ def scullery():
             for q, r in ((.115, .366), (.369, .62), (.623, .868)): rbox(16.843, 16.861, q, r, a, a + .646, 'walnut', .002)
             for r in (.366, .62, .868): rbox(16.832, 16.844, r - .012, r - .004, a + .2, a + .446, 'bronze', .002)
     solid(w, [(16.815, 17.4, .88, .92, 17.58, 21.52)], 'arabescato', [(16.93, 17.29, .5, 1, 19.0, 19.7)])
-    solid(w, [(16.915, 17.305, .70, .915, 18.985, 19.715)], 'steel', [(16.93, 17.29, .715, 1, 19.0, 19.7)]); turnedr(((.001, .716), (.032, .716), (.034, .719), (.026, .7195), (.001, .717)), 17.11, 19.35, 'black', 20)
+    for q in ((16.93, 17.29, .708, .715, 19.0, 19.7), (16.93, 16.935, .715, .9185, 19.0, 19.7), (17.285, 17.29, .715, .9185, 19.0, 19.7), (16.935, 17.285, .715, .9185, 19.0, 19.005), (16.935, 17.285, .715, .9185, 19.695, 19.7)): slab(w, *q, 'plantgrey')   # (the sink, let in flush)
+    turnedr(((.001, .716), (.032, .716), (.034, .719), (.026, .7195), (.001, .717)), 17.11, 19.35, 'black', 20)
     real_tube(smoothpts([(17.345, .92, 19.35), (17.345, 1.24, 19.35), (17.33, 1.30, 19.35), (17.26, 1.325, 19.35), (17.18, 1.30, 19.35), (17.15, 1.235, 19.35)], 30), .012, 'steel', 14); turnedr(((.001, .92), (.026, .92), (.026, .926), (.014, .932)), 17.345, 19.35, 'steel', 24); real_tube([(17.345, 1.0, 19.35), (17.345, 1.0, 19.29), (17.345, 1.07, 19.27)], .006, 'steel', 8)
     slab(w, 17.385, 17.399, .92, 1.445, 17.58, 21.52, 'arabescato')
     for r in range(3):
         y = 1.45 + r * .4; rbox(17.11, 17.4, y, y + .024, 17.6, 21.5, 'walnut', .003)
         for z in (17.9, 19.55, 21.2): rbox(17.105, 17.4, y - .018, y - .001, z - .008, z + .008, 'bronze', .002)
         slab(w, 17.36, 17.374, y - .0045, y - .0005, 17.65, 21.45, 'striplight')
-        for q in range(13): glow(17.33, y - .02, 17.8 + q * .29, .7, .12, 'SPOT', 170)
+        for q in range(13): glow(17.33, y - .035, 17.8 + q * .29, .45, .02)
         z = 17.78
         while z < 21.36:
             t = rn.random(); y1 = y + .0245
             if t < .3: plate(17.26, y1, z + .06, rn.randrange(4, 9)); z += .30
             elif t < .52: bowls(17.25, y1, z, rn.randrange(2, 5)); z += .22
-            elif t < .74: glasses(17.25, y1, z); z += .20
+            elif t < .74: cups(17.26, y1, z, ('glazecream', 'sand')[r % 2]); z += .21
             elif t < .9: jar(17.26, y1, z, rn.choice(('glazecream', 'greyglass', 'sand')), rn.uniform(.13, .22)); z += .15
             else: prop('ceramic_vase_01', 17.26, y1, z, z, .55, 340); z += .2
             z += rn.uniform(.0, .05)

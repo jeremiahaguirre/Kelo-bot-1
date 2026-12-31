@@ -48,10 +48,12 @@ box(23.3, 23.54, 0, 3.4, 18.34, 21.7, 'plaster')
 # --- the lift lobby: a stone field in the oak, a console, a long bench, pictures, light from slots by the lift ---
 box(17.7, 21.3, .001, .008, 13.75, 16.2, 'arabescato'); [box(a, b, .008, .0095, c, d, 'viola') for a, b, c, d in ((17.8, 21.2, 13.85, 13.93), (17.8, 21.2, 16.02, 16.1), (17.8, 17.88, 13.93, 16.02), (21.12, 21.2, 13.93, 16.02))]
 import real, linen, halls
-from real import carpet, ringlamp, ringlight as ringlight_, rose, lightline, tree, glow
-halls.console(22.45, 13.406, 0, 1.5, seed=2); linen.bench(18.95, 16.15, math.pi, 1.5, seed=2); tree(15.4, 16.0, 1.7, .9, .22, 2400, 'c')
-with Put(0, 0, 13.406, 0): linen.picture(22.45, 1.85, 1.1, 1.2, 'art3')
-with Put(0, 0, 16.399, math.pi): linen.picture(-22.5, 1.7, 1.2, 1.0, 'art6'); linen.picture(-18.95, 1.75, 1.5, 1.05, 'art5')
+from real import carpet, ringlamp, ringlight as ringlight_, rose, lightline, tree, glow, rbox
+halls.console(18.95, 16.398, math.pi, 1.5, seed=2); tree(15.4, 16.0, 1.7, .9, .22, 2400, 'c'); tree(23.1, 13.72, 1.6, 2.1, .2, 1900, 'c')   # (the door to the fire stair, x 21.5 to 22.5, stays clear)
+for a in ((21.54, 21.58, 0, 2.14), (22.47, 22.51, 0, 2.14), (21.58, 22.47, 2.10, 2.14)): rbox(a[0], a[1], a[2], a[3], 13.36, 13.42, 'walnut', .002)   # (the fire stair's door, shut)
+rbox(21.584, 22.466, .006, 2.096, 13.372, 13.402, 'walnut', .003); rbox(21.64, 21.665, .95, 1.17, 13.402, 13.408, 'bronze', .002); halls.real_tube(halls.smoothpts([(21.652, 1.06, 13.405), (21.652, 1.06, 13.455), (21.67, 1.06, 13.462), (21.78, 1.06, 13.462)], 14), .008)
+with Put(0, 0, 13.406, 0): linen.picture(20.78, 1.7, .8, 1.1, 'art4')
+with Put(0, 0, 16.399, math.pi): linen.picture(-22.5, 1.7, 1.2, 1.0, 'art6'); linen.picture(-18.95, 1.85, 1.5, 1.05, 'art3')
 rose(19.9, 14.95, 3.4, .12); ringlight_(19.9, 2.72, 14.95, .62, .12, .5, 3.4, 40); ringlight_(19.9, 2.58, 14.95, .38, -.15, 1.8, 3.4, 24); lightline(N_, 18.0, 22.9, 13.95, 15.95, 3.4, .4, .04, 110)
 # the hall west of the core, and the corridor north of it
 solid(N_, [(18.325, 18.42, 0, 3.4, 8.36, 11.32), (18.325, 20.62, 0, 3.4, 8.36, 8.44), (18.325, 18.345, 0, 3.4, 11.32, 13.405), (18.325, 23.42, 0, 3.4, 13.385, 13.405)], 'plaster', [(19.031, 19.931, -1, 2.2, 13, 14), (21.54, 22.51, -1, 2.14, 13, 14)]);   # (one skin over the core's walls, which the game sets box by box)

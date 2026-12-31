@@ -5,7 +5,7 @@
 // One list for Blender and the game (bake.py reads it out of this file: plain JSON between the marks). scan: its pictures in assets/textures/scans,
 // wide: metres they fill; tint: colour over the picture, or the colour itself; whole: the picture is laid out piece by piece; night: it glows after dark
 const LA_PH_LOOKS = /*looks*/ {
-  "oak": { "scan": "oakboards", "blend": "oak", "wide": 1.83, "bump": 0.6, "weave": 0.22, "rough": 0.95, "shine": 0.22, "finish": "floor" },
+  "oak": { "scan": "oakboards", "blend": "oak", "wide": 1.83, "bump": 0.42, "weave": 0.16, "rough": 0.95, "shine": 0.22, "finish": "floor" },
   "plaster": { "scan": "plaster", "wide": 2.0, "weave": 0.35, "finish": "plaster" }, "plasterpot": { "scan": "plaster", "wide": 0.9, "tint": "#cfc6b6", "bump": 1.6, "finish": "plaster" },
   "walnut": { "scan": "walnut", "wide": 0.8, "shine": 0.14, "finish": "darkwood" }, "tread": { "scan": "oak", "wide": 1.83, "tint": "#fff4e2", "finish": "oak" }, "oakfront": { "scan": "oak", "wide": 1.83, "tint": "#e6d2b8", "finish": "oak" },
   "linen": { "scan": "linen", "wide": 0.42, "tint": "#ece6da", "bump": 1.8, "weave": 1.6, "finish": "canvas" }, "cushion": { "scan": "linen", "wide": 0.42, "finish": "canvas" }, "bedlinen": { "scan": "linen", "wide": 0.16, "tint": "#faf6ee", "bump": 0.5, "weave": 1.0, "finish": "canvas" }, "curtain": { "scan": "linen", "wide": 0.27, "tint": "#f4eee4", "finish": "canvas" }, "sheer": { "scan": "linen", "wide": 0.27, "opacity": 0.5, "finish": "canvas" },
@@ -15,7 +15,7 @@ const LA_PH_LOOKS = /*looks*/ {
   "boucle": { "scan": "boucle", "wide": 0.33, "finish": "wool" }, "sage": { "scan": "boucle", "wide": 0.30, "tint": "#666b45", "finish": "wool" }, "rustwool": { "scan": "boucle", "wide": 0.14, "tint": "#b86a40", "finish": "wool" }, "sagewool": { "scan": "boucle", "wide": 0.14, "tint": "#a0a785", "finish": "wool" },
   "viola": { "scan": "viola", "wide": 3.6, "finish": "marble", "place": true }, "arabescato": { "scan": "arabescato", "wide": 2.6, "finish": "marble" },
   "piano": { "tint": "#0b0a0a", "rough": 0.07, "shine": 0.4, "finish": "painted" }, "black": { "tint": "#1d1e20", "rough": 0.42, "metal": 0.7, "finish": "steel" }, "bronze": { "tint": "#71502f", "rough": 0.36, "metal": 1, "finish": "brass" }, "brass": { "tint": "#c9a160", "rough": 0.24, "metal": 1, "finish": "brass" },
-  "champagne": { "tint": "#b39a7a", "rough": 0.3, "metal": 1, "finish": "brass" }, "led": { "tint": "#fff8ee", "rough": 0.4, "night": "#ffe2c4", "on": 1.25, "double": true, "finish": "painted" },
+  "champagne": { "tint": "#b39a7a", "rough": 0.3, "metal": 1, "finish": "brass" }, "led": { "tint": "#fff8ee", "rough": 0.4, "night": "#ffcb92", "on": 1.25, "double": true, "finish": "painted" },
   "steel": { "tint": "#b9bcbe", "rough": 0.32, "metal": 1, "finish": "steel" }, "castgold": { "tint": "#a9813f", "rough": 0.42, "metal": 1, "finish": "brass" }, "zinc": { "tint": "#878178", "rough": 0.5, "metal": 0.0, "finish": "painted" }, "spandrel": { "tint": "#3f4f4a", "rough": 0.35, "metal": 0.4, "finish": "painted" },
   "props": { "scan": "props", "whole": true, "double": true, "finish": "painted" }, "books": { "scan": "books", "whole": true, "shine": 0.3, "finish": "books" },
   "shade": { "scan": "linen", "wide": 0.27, "tint": "#fff3dd", "night": "#ffc27a", "on": 1.1, "finish": "canvas" }, "bulb": { "tint": "#fff1d8", "rough": 0.4, "night": "#ffd6a0", "on": 1.4 }, "opal": { "tint": "#fff6ea", "rough": 0.25, "night": "#ffe0b4", "on": 1.1 }, "striplight": { "tint": "#fff1d8", "rough": 0.5, "night": "#ffcf94", "on": 0.9 }, "downlight": { "tint": "#fff6ea", "rough": 0.4, "night": "#ffe2ba", "on": 1.3 },
@@ -51,6 +51,7 @@ function laPhBoards(rects, y, lights) {
       const cut = (P, ax, at, s) => { const out = []; for (let i = 0; i < P.length; i++) { const p = P[i], q = P[(i + 1) % P.length], a = (p[ax] - at) * s, b = (q[ax] - at) * s; if (a >= 0) out.push(p); if ((a > 0 && b < 0) || (a < 0 && b > 0)) { const t = a / (a - b); out.push(p.map((v, k) => v + (q[k] - v) * t)); } } return out; };
       rects.forEach(([x0, x1, z0, z1], at) => {
         const light = lights && lights[at];
+        { const n = pos.length / 3; for (const [x, z] of [[x0, z0], [x1, z0], [x1, z1], [x0, z1]]) { pos.push(x, y - 0.004, z); uv.push(0.03 / 32, 0.12 / 32); if (light) li.push(light[0] * x + light[1] * z + light[2], 1 - (light[3] * x + light[4] * z + light[5])); else li.push(0, 0); } idx.push(n, n + 2, n + 1, n, n + 3, n + 2); }   // (one plain sheet under them: between two boards a point of what lies below shone through)
         const block = (a, b, along, seed) => {   // (a, b: its corner in the pattern; along: it lies along a)
           const w = along ? L : B, h = along ? B : L, cx = (a + w / 2 - b - h / 2) * R, cz = (a + w / 2 + b + h / 2) * R; if (cx < x0 - 0.35 || cx > x1 + 0.35 || cz < z0 - 0.35 || cz > z1 + 0.35) return;
           const s = Math.abs(Math.sin(seed * 12.9898) * 43758.5453), k = Math.floor((s % 1) * 64), turn = Math.floor(s * 7) % 2, u0 = (k % 16) / 16, v0 = Math.floor(k / 16) / 4;
@@ -72,8 +73,8 @@ function laPhBoards(rects, y, lights) {
 const LA_PH_ROOMS = {
   great: { inside: [[-0.2, -0.5, 0], [18.4, 7.2, 22]], up: /^library$/, roof: /^ceiling$/ },
   master: { inside: [[10.02, 3.5, 16.47], [16.66, 7.2, 22]], up: /^library$/, roof: /^ceiling$/ },
-  gallery: { inside: [[14.96, 3.5, 6.5], [30, 7.2, 15.45]], up: /^library$/, roof: /^ceiling$/ },
-  hall: { inside: [[18.36, -0.5, 7], [29.8, 3.42, 16.47]], up: /^library$/, roof: /^ceiling$/ },
+  gallery: { inside: [[14.96, 3.5, 6.5], [30, 7.2, 15.45]], up: /^library$/, roof: /^ceiling$/, light: { lamps: 1.5 } },   // (far from the glass: its lamps are on by day)
+  hall: { inside: [[18.36, -0.5, 7], [29.8, 3.42, 16.47]], up: /^library$/, roof: /^ceiling$/, light: { lamps: 1.5 } },
   kitchen: { inside: [[15.82, -0.5, 16.47], [17.46, 3.42, 22]], up: /^library$/, roof: /^ceiling$/ },
 };
 const laPhBakedKit = id => (LA_PH_KIT.rooms || {})[id];
@@ -116,7 +117,7 @@ function* laPhBakedOne(W, id, G, up, roof, nodes, floorY, wp) {
       for (const [w, on] of [['shade', LA_PH_LOOKS.shade.on], ['glow', 1]]) if (room.mats.has(w)) W.nightMats.push({ mat: room.mats.get(w), on, day: on * L_.lamps });
       // (after dark it throws no shadow: the moon's are not seen in it, and each was a drawing of its own)
       const cast = []; Object.values(groups).forEach(g => g.traverse(o => { if (o.castShadow) cast.push(o); })); let dark = false;
-      W.ticks.push(() => { laPhBakedHour(W, room); laBakedHim(room, typeof indoorTrip !== 'undefined' && indoorTrip.active && indoorTrip.pos.y > floorY - 1); const n = SKY_STATE.night > 0.98; if (n !== dark) { dark = n; for (const o of cast) o.castShadow = !n; } }); laPhBakedHour(W, room);
+      W.ticks.push(() => { if (room.mixed && G.name === 'la-ph-near' && !G.visible) return; laPhBakedHour(W, room);   /* (from the street nobody sees it: its pictures are not mixed anew there) */ laBakedHim(room, typeof indoorTrip !== 'undefined' && indoorTrip.active && indoorTrip.pos.y > floorY - 1); const n = SKY_STATE.night > 0.98; if (n !== dark) { dark = n; for (const o of cast) o.castShadow = !n; } }); laPhBakedHour(W, room);
       return room;
     }
 // (floor, walls and what is built into them: for the lens they are walls. Each is one shape, and with one shelf before the lens all of the library went like a ghost, its floor with it)

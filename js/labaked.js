@@ -9,7 +9,7 @@
 // each has one even point in its place: the middle colour of a room, a flat surface
 const laPictures = { on: false, waiting: [], left: 0, ready: null };
 function laPictureWhenNear(url, take) {
-      const go = () => { laPictures.left++; const end = () => { if (!--laPictures.left && laPictures.done) laPictures.done(); }; new THREE.ImageLoader().load(url, img => { take(img); end(); }, undefined, end); };
+      const go = () => { laPictures.left++; const end = () => { if (!--laPictures.left && laPictures.done) laPictures.done(); }; new THREE.ImageLoader().load(url, img => { const on = () => { take(img); end(); }; if (img.decode) img.decode().then(on, on); else on(); }, undefined, end); };   // (unpacked beside the game, not in the frame that first draws it)
       if (laPictures.on) go(); else laPictures.waiting.push(go);
     }
 function laPicturesOn() {
@@ -77,15 +77,15 @@ const LA_BAKED_MAPS = `{ vec3 a = texture2D( lbNow, lbAt ).rgb; irradiance = a *
 #endif`;
 // A surface out of the scans (tools/blender/bake/scans.py). S: { scan: name of its pictures (<scan>_c.webp colour, <scan>_n.webp: leaning in red and green, roughness in
 // blue), wide: metres they fill (or [across, along]), bump, finish } and what a MeshStandardMaterial takes. The same picture is loaded once and shared
-const LA_SCANS = new Map();
+const LA_SCANS = new Map();   // (each with its copies in lbCopies, not in userData: that is written out as text whenever a texture is copied, pictures and all: 15 s for the penthouse)
 // (cloth, wool and plaster mirror nothing: the plain matt material does, at half the work for each point)
 function laMattMat({ roughness, metalness, ...look }) { return new THREE.MeshLambertMaterial({ color: 0xffffff, ...look }); }
 function laScanMat(name, S) {
       const { scan, matt, wide = 1, bump = 1, finish = 'painted', shine, blend, rough, tint, weave, under, ...look } = S, m = matt ? laMattMat(look) : new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 1, metalness: 0, ...look }); m.name = 'scan:' + name;
       if (scan) {
         const w = Array.isArray(wide) ? wide : [wide, wide], one = (k, sRGB) => {
-          const id = `${scan}_${k}`; let img = LA_SCANS.get(id); if (!img) { img = new THREE.Texture(); img.userData.all = []; LA_SCANS.set(id, img); laPictureWhenNear(`assets/textures/scans/${id}.webp`, got => { img.image = got; for (const t of img.userData.all) { t.dispose(); t.source = img.source; t.needsUpdate = true; } }); }
-          const t = img.clone(); img.userData.all.push(t); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.flipY = false; t.anisotropy = 8; t.repeat.set(32 / w[0], 32 / w[1]); if (sRGB) keloPictureTexture(t); else t.colorSpace = THREE.NoColorSpace; if (img.image) t.needsUpdate = true; else t.source = k === 'c' ? laOnePoint(200, 190, 175) : laOnePoint(128, 128, 180), t.needsUpdate = true; return t;   // (places come as 16 bits over 32 m each way: tools/blender/penthouse/slim.mjs)
+          const id = `${scan}_${k}`; let img = LA_SCANS.get(id); if (!img) { img = new THREE.Texture(); img.lbCopies = []; LA_SCANS.set(id, img); laPictureWhenNear(`assets/textures/scans/${id}.webp`, got => { img.image = got; for (const t of img.lbCopies) { t.dispose(); t.source = img.source; t.needsUpdate = true; } }); }
+          const t = img.clone(); img.lbCopies.push(t); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.flipY = false; t.anisotropy = 8; t.repeat.set(32 / w[0], 32 / w[1]); if (sRGB) keloPictureTexture(t); else t.colorSpace = THREE.NoColorSpace; if (img.image) t.needsUpdate = true; else t.source = k === 'c' ? laOnePoint(200, 190, 175) : laOnePoint(128, 128, 180), t.needsUpdate = true; return t;   // (places come as 16 bits over 32 m each way: tools/blender/penthouse/slim.mjs)
         };
         m.map = one('c', true); m.normalMap = one('n', false); m.normalScale.set(bump, bump);
         m.onBeforeCompile = laScanShader; m.customProgramCacheKey = () => 'scan';

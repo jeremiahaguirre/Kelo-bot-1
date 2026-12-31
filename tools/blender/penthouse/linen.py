@@ -98,7 +98,7 @@ def cabinet(w=.8, h=2.25, deep=.34, seed=0):
             y = .09 + i * g; rbox(x, -.02, y, y + .026, -w / 2 + .012, w / 2 - .012, 'walnut', .003)
             if i: slab(S(), x + .03, x + .042, y - .004, y, -w / 2 + .03, w / 2 - .03, 'striplight'); glow(x + .06, y - .03, 0, 1.1, .05, 'SPOT', 150)
             if i < n: shelf_of_books(B, x + .05, y + .026, -w / 2 + .02, w / 2 - .02, g - .05, rn, .7) if i % 3 != 1 else THINGS.extend([(x + .15, y + .026, -.16, g), (x + .15, y + .026, .14, g)])
-        bookmesh(*B)
+        bookmesh(*B)['turned'] = 1   # (their light: bake.py Atlas 'front' is for spines that look to -x)
         for i, (tx, ty, tz, room) in enumerate(THINGS):
             s = min(.24, room * .72); q = i % 4
             if q == 0: prop('ceramic_vase_01', tx, ty, tz, i, s / .4, 420)
@@ -110,3 +110,8 @@ def flatwall(z0, z1, y0, y1, w=.64, deep=.03):
     """Walnut boards on a wall at x 0, facing -x: eased edges, a black shadow line between them."""
     n = max(1, round((z1 - z0) / w)); q = (z1 - z0) / n; slab(S(), -.006, -.001, y0, y1, z0, z1, 'black')
     for i in range(n): rbox(-deep, -.006, y0, y1, z0 + i * q + .003, z0 + (i + 1) * q - .003, 'walnut', .002)
+def drapes_in(ax, at, a, b, y0, y1, look, k='curtain', seed=0):
+    """Curtains whose shown side looks along `look` (+1, -1) of the axis across them."""
+    import real; o = real.drapes(ax, at, a, b, y0, y1, k, seed); n = sum((f.normal * f.area for f in o.data.polygons), Vector()); d = -n.y if ax == 'x' else n.x
+    if d * look < 0: o.data.flip_normals()
+    return o

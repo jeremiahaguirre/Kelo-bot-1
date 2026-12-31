@@ -83,14 +83,17 @@ def bury(objs):
     """Faces nobody can see (backs on walls, undersides on floors) are cut away: they would take a third of the picture."""
     from mathutils.bvhtree import BVHTree
     V, F, n = [], [], 0
-    for o in objs: V += [v.co.copy() for v in o.data.vertices]; F += [[i + n for i in f.vertices] for f in o.data.polygons]; n = len(V)
+    OAK = []
+    for o in objs: V += [v.co.copy() for v in o.data.vertices]; F += [[i + n for i in f.vertices] for f in o.data.polygons]; n = len(V); OAK += [o['k'] == 'oak'] * len(o.data.polygons)
     B = BVHTree.FromPolygons(V, F); cut = 0; rn = random.Random(1); D = [Vector((math.cos(a) * math.sqrt(1 - h * h), math.sin(a) * math.sqrt(1 - h * h), h)) for a, h in [(i * 2.4, (i + .5) / 14) for i in range(14)]]
     for o in objs:
         me = o.data; bad = []
         if o['k'] in ('books', 'props', 'glass', 'curtain', 'sheer', 'oak', 'linen', 'bedlinen', 'cognac', 'rustpillow', 'sagepillow', 'linenpillow', 'blackhide', 'boucle', 'sage', 'rustwool', 'sagewool'): continue
+        slab_ = ROOM != 'great' and o['k'] == 'plaster' and o.get('part') in ('upper', 'roof', 'base')   # (ceilings and what carries the boards: their upper sides are never seen)
         for f in me.polygons:
+            if (slab_ and f.normal.z > .9) or f.area < 1e-6: bad.append(f.index); continue
             nn = f.normal; s = nn.orthogonal().normalized(); t = nn.cross(s); pts = [f.center] + ([f.center.lerp(me.vertices[i].co, .8) for i in f.vertices] if f.area > .004 else [])
-            if all((h := B.ray_cast(q + nn * .0006, s * d.x + t * d.y + nn * d.z, .06))[0] is not None for q in pts for d in D): bad.append(f.index)
+            if all((h := B.ray_cast(q + nn * .0006, s * d.x + t * d.y + nn * d.z, .06))[0] is not None for q in pts for d in D) or (nn.z > .99 and f.area > .2 and any(o['k'] == 'oak' for o in objs) and all((h := B.ray_cast(q + nn * .0006, nn, .045))[0] is not None and OAK[h[2]] for q in pts)): bad.append(f.index)   # (... or it is the slab right under the boards)
         if bad:
             bm = bmesh.new(); bm.from_mesh(me); bm.faces.ensure_lookup_table(); bmesh.ops.delete(bm, geom=[bm.faces[i] for i in bad], context='FACES'); bm.to_mesh(me); bm.free(); cut += len(bad)
     say('unseen faces cut', cut, 'of', len(F))
@@ -101,13 +104,16 @@ while True:
     own, small, A, need = [], [], Atlas(SIZE, 3), {}
     for o in lit:
         k = o['k']; me = o.data; P_ = np.array([v.co for v in me.vertices]); d = np.sort(np.ptp(P_, axis=0)); r = FINE.get(k, .022) * fine; r = min(r, .017 * fine) if k == 'plaster' and d[1] < .85 else r   # (the gallery's edge, the piers, the stair's cheeks: lamps close by; at the walls' coarseness they were blotched)
-        if k in ('led', 'bulb', 'striplight', 'downlight', 'opal', 'castgold', 'sheet', 'glazed') or (k == 'brass' and d[2] < .6) or (o.get('own') != 'ivory' and (d[2] < .09 or d[1] < .022 or (d[1] < .05 and d[2] < .5))): small.append(o); continue
+        if k in ('led', 'bulb', 'striplight', 'downlight', 'opal', 'castgold', 'sheet', 'glazed') or (k == 'brass' and d[2] < .6) or (o.get('own') != 'ivory' and (d[2] < .09 or d[1] < .022 or (d[0] < .008 and k in ('champagne', 'black')) or (d[1] < .05 and d[2] < .5))): small.append(o); continue
         if me.name.startswith('cord'): small.append(o); continue   # (the piping of a cushion)
-        own.append(o); A.add(o, r, 'front' if k == 'books' else 'leaves' if o.get('leaves') else 'sheet' if o.get('sheet') and k not in ('lava', 'viola') else 'box')
+        own.append(o); A.add(o, r, 'front' if k == 'books' and not o.get('turned') else 'leaves' if o.get('leaves') else 'sheet' if o.get('sheet') and k not in ('lava', 'viola') else 'box')
     for r in A.R: need[r[2]['k']] = need.get(r[2]['k'], 0) + (r[0] + 6) * (r[1] + 6) / SIZE / SIZE
     q = A.pack(); say('fine %.2f' % fine, 'own light', len(own), 'borrowed', len(small), 'sides', len(A.R), 'needs %.2f' % sum(need.values()), 'used', q, sorted(((round(v, 3), k) for k, v in need.items()), reverse=True)[:9])
     if q: break
     fine *= 1.04
+if os.environ.get('BIG'):   # (what takes the most of the light picture)
+    for r in sorted(A.R, key=lambda r: -r[0] * r[1])[:9]: c = np.array([v.co for v in r[2].data.vertices]); say('BIG', round(r[0]), round(r[1]), r[2]['k'], r[2].get('part'), [round(float(q), 2) for a in range(3) for q in (c[:, a].min(), c[:, a].max())])
+    sys.exit(0)
 for o in own:   # (a key's front stands right before the black rail, no light reaches it there: it takes its top's)
     if o.get('own') != 'ivory': continue
     me = o.data; U = me.uv_layers['UVLight'].data; top = [f for f in me.polygons if f.normal.z > .9]; t = max(top, key=lambda f: f.area); c = sum((U[i].uv.copy() for i in t.loop_indices), Vector((0, 0))) / len(t.loop_indices)

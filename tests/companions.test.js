@@ -603,3 +603,15 @@ describe('js/companions.js: a lost treat reached just in time is eaten to the en
     assert.equal(r.target, null);
   });
 });
+
+it('the first meeting waits till the little robot is about: from across the valley it never came and he stood a minute meeting nobody', async () => {
+  const src = require('node:fs').readFileSync(require('node:path').join(__dirname, '..', 'js', 'companions.js'), 'utf8');
+  const a = src.indexOf('const COMPANION_MEET_U'), b = src.indexOf("        const n = companionName();", a), vm = require('node:vm');
+  const c = vm.createContext({ Math, state: { botPos: { x: 10, z: -170 }, unlockedFeatures: { friend: {} } }, companionBot: { pos: { x: 0, z: 0 } } });
+  vm.runInContext(src.slice(a, b) + ' return "begins"; } finally { state.isPracticing = false; } }', c);
+  assert.equal(await vm.runInContext('chatWithCompanion()', c), false);
+  assert.equal(vm.runInContext('state.isPracticing', c), undefined);
+  assert.equal(await vm.runInContext('state.botPos = { x: 10, z: -20 }; chatWithCompanion()', c), 'begins');
+  assert.equal(await vm.runInContext('state.botPos = { x: 10, z: -170 }; state.unlockedFeatures.friend.met = true; chatWithCompanion()', c), 'begins', 'a friend he knows he walks over to');
+  assert.match(src, /if \(chatBtn\)[\s\S]{0,260}if \(companionTooFarToMeet\(\)\) \{ callCompanions\(\); return; \}/, 'the button calls it over instead of doing nothing');
+});

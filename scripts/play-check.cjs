@@ -16,6 +16,8 @@
 // --diary: his day in lines (cards, what he picked and how it ended, minutes standing and walking: scripts/day-page.js); node scripts/day-table.mjs <dir> makes the table.
 // --answer 1 (with --diary): each letter of his is answered an hour of the game's day after he wrote it, by the game's own Send buttons.
 // --every as long as --game: no pictures but the first and the last, the fastest way to see a day.
+// --touch: the checker (scripts/solid-page.js) looks ten times a second whether he or a vehicle stands in something drawn: touch.json and TOUCH lines at the end.
+// --later s: the clock begins so much later, to go on from a save made with --keep (60 s of loading and the seconds played). --raw (with --big): the pictures only, no sheets.
 // Always: held.json and a HELD line for everything in his hands over 20 s that no running step wants (scripts/held-page.js, BUG-699).
 // Writes sheet-01.jpg... (each picture with its second, hour, place and what his card says) and log.txt: per picture and every jump of his body (over
 // 0.3 u in a frame and twice the frame before), standing still over 40 s, page errors. LOOK AT EVERY SHEET: the log finds only what it was told to look for.
@@ -80,7 +82,7 @@ const SIGHT = `(from) => {
   fs.writeFileSync(path.join(A.out, 'log.txt'), process.argv.slice(2).join(' ') + '\n');
   page.on('pageerror', e => say('PAGE ERROR ' + String(e.stack || e).slice(0, 400)));
   await page.route('**/*', r => (r.request().url().startsWith(base) ? r.continue() : r.fulfill({ status: 404, body: '' })));
-  await page.addInitScript(CLOCK, +A.seed);
+  if (A.later) { const src = CLOCK.toString(), was = "D0 = RD.UTC(2026, 11, 22, 17, 0)"; if (!src.includes(was)) throw new Error('clock changed'); await page.addInitScript('(' + src.replace(was, was + ' + ' + (+A.later * 1000)) + ')(' + (+A.seed) + ')'); } else await page.addInitScript(CLOCK, +A.seed);
   await page.addInitScript(({ level, store }) => {
     if (store) for (const k in store) localStorage.setItem(k, store[k]);
     localStorage.setItem('kelo-graphics', level); localStorage.setItem('kelo1_fps_cap', '0');
@@ -126,6 +128,7 @@ const SIGHT = `(from) => {
   await page.evaluate(() => { renderer.domElement.classList.add('the-game'); });
   await page.evaluate(fs.readFileSync(path.join(__dirname, 'held-page.js'), 'utf8')); if (A.blind) await page.evaluate(() => { window.__heldBlind = true; }); say(await page.evaluate(() => window.__held.prove()));   // (--blind: the proof has to stop the run)
   await page.evaluate(() => { window.__from = window.__clock.now; });
+  if (A.touch) { for (const f of ['solid-page.js', 'solid-page-out.js']) await page.evaluate(fs.readFileSync(path.join(__dirname, f), 'utf8')); await page.evaluate(() => { const C = window.__clock, S = window.__solid, go = C.go; S.real = C.real; C.go = async ms => { S.step = Math.round((C.now - window.__from) / 1000) + 's ' + String(state.moodTitle || '').slice(0, 50); await go(ms); if (++S.nth % 3 === 0) S.frame(ms * 3); }; S.nth = 0; }); }
   if (A.answer) await page.evaluate(h => { window.__answer = h; }, A.answer === true ? 1 : +A.answer);
   if (A.diary) await page.evaluate(fs.readFileSync(path.join(__dirname, 'day-page.js'), 'utf8'));
   if (A.sight) await page.evaluate('(' + SIGHT + ')(' + (+A.from) + ')');
@@ -156,11 +159,13 @@ const SIGHT = `(from) => {
     }, { to: next, stop: Boolean(A.catch) });
     r.notes.forEach(say); if (r.more) continue;
     const file = path.join(A.out, `p-${String(++n).padStart(4, '0')}.jpg`); await page.screenshot({ path: file, type: 'jpeg', quality: 88 }); say(r.text); pics.push({ file, text: r.text });
-    if (pics.length >= (W > H ? 16 : 14)) flush();
+    if (A.raw && A.touch && n % 60 === 0) fs.writeFileSync(path.join(A.out, 'touch.json'), JSON.stringify(await page.evaluate(() => window.__solid.report())));
+    if (A.raw) pics.length = 0; if (pics.length >= (W > H ? 16 : 14)) flush();
     if (!r.caught) next = Math.max(next + +A.every, r.t); if (next > end || r.over) break;
   }
   flush(); if (A.sight) { const r = await page.evaluate(() => window.__sight.sum()); fs.writeFileSync(path.join(A.out, 'sight.json'), JSON.stringify(r)); const { spells, ...short } = r; say('SIGHT ' + JSON.stringify(short)); console.log('SIGHT ' + JSON.stringify(short)); }
   { const H = await page.evaluate(() => ({ stray: window.__held.sum(), off: window.__held.sum('off'), vanished: window.__held.vanished, pops: window.__held.pops })); fs.writeFileSync(path.join(A.out, 'held.json'), JSON.stringify(H, null, 1)); for (const h of H.stray) { const l = `HELD ${h.name}: ${h.stray} s with no step that wants it, from ${h.since} on | ${h.cards.join(' | ')}`; say(l); console.log(l); } for (const v of H.vanished) { const l = `VANISHED ${v.name}${v.his ? ' (his own)' : ''} at ${v.at} s, ${v.hour}: ${v.how} | ${v.card}`; say(l); console.log(l); } for (const v of H.pops) say(`IN HIS HAND ${v.how} ${v.name} x${v.n} at ${v.at} s, ${v.hour} | ${v.card} | ${v.by}`); console.log(`${H.pops.length} kinds of thing gone from or there at his palm (held.json, pops)`); console.log(`${H.vanished.length} things vanished out of his hands`); console.log(`${H.stray.length} things held over 20 s that no running step names (held.json; ${H.off.length} held under a card that does not name them)`); }
+  if (A.touch) { const q = await page.evaluate(() => window.__solid.report()); fs.writeFileSync(path.join(A.out, 'touch.json'), JSON.stringify(q)); const sum = f => q.events.filter(f).reduce((n, e) => n + e.s, 0).toFixed(2); say(`TOUCH he ${sum(e => e.who === 'he')} s, vehicles ${sum(e => /^vehicle/.test(e.who))} s, walked ${q.walked} m`); q.events.filter(e => e.s > 0.05).sort((a, b) => b.s - a.s).slice(0, 40).forEach(e => say('TOUCH ' + [e.who, e.at.join(), e.s + ' s', e.cm + ' cm', e.step].join(' | '))); }
   if (A.keep) fs.writeFileSync(A.keep, JSON.stringify(await page.evaluate(() => { savePersistentBrainStateNow(); return { ...localStorage }; })));
   console.log(`${end - +A.from} s of the game's clock watched; loading ${Math.round((booted - t0) / 1000)} s, playing ${Math.round((Date.now() - booted) / 1000)} s; ${log.filter(l => /JUMP/.test(l)).length} jumps, ${log.filter(l => /STOOD/.test(l)).length} long stands, ${log.filter(l => /LET THROUGH/.test(l)).length} let through, ${log.filter(l => /PAGE ERROR/.test(l)).length} page errors`);
   console.log('real ms: game', ...(await page.evaluate(() => window.__ms.map(Math.round))).map((v, i) => ['', 'pictures ', 'n '][i] + v));

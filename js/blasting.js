@@ -335,8 +335,10 @@ async function blastRock(at, opts = {}) {
       // 3. back to where he fires from (the way he came when the ground allows), and the warning
       const dx = from.x - at.x, dz = from.z - at.z, L = Math.hypot(dx, dz) || 1;
       state.speechBubble = `Walking back ${Math.round(retreat.d / 1.6)} metres to the firing point. Nobody past the flags.`;
+      state.moodTitle = 'Walking back to the firing point';   // ("Charging the holes" stood over him all the way, 514 u)
       state.targetPos = { x: retreat.x, z: retreat.z };
       if (typeof waitForDriveArrival === 'function') await waitForDriveArrival(600000, 40000); else await waitForArrival(240000);
+      state.moodTitle = forQuarry ? 'Firing the quarry face' : 'Blasting rock for the road';
       const away = Math.hypot(state.botPos.x - at.x, state.botPos.z - at.z);
       if (away < Math.max(BLAST_MIN_SAFE, retreat.d * 0.85) || blastPeopleWithin(at, away)) {
         // (he walks back to the charge and takes it out again)

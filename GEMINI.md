@@ -308,6 +308,7 @@ Audit (get_session usage, 2026-12-15): almost all cost is cache reads, the whole
 ## 5. Current status
 
 - 2026-12-28 UPDATE 4: Jeremiah approved the look of the rock drill and the quarry shift and of the new blast dust ("Yes" to both; not going live).
+- 2027-01-01 02:35 UTC LA land READY (fix/la-land-cost 97de5036b, BUG-790): LA's new land draws as quickly as live or quicker; it is the base for all LA branches now. Its place went to Home drawing #1 (fix/home-draw, BUG-795): the same cure for home, for update 4.
 - 2027-01-01 02:20 UTC Jeremiah on LA Station (sheet 6, fix/la-station5 fc44245de): "Yes" (the look, not yet going live).
 - 2027-01-01 02:15 UTC LA station #10 handed off (c1f31126c), its sheet 6 waits for Jeremiah; its place went to Early count #2 (fix/early-count2, lists 10 to 7 of the every-job check).
 - 2027-01-01 01:15 UTC Watch #2 READY (fix/watch2, code 6fbb17ba3: BUG-787 balloon camera, BUG-788 free mornings) for round 18, together with Hands READY 15; it now watches the two whole home days.
@@ -355,7 +356,7 @@ Audit (get_session usage, 2026-12-15): almost all cost is cache reads, the whole
 - 2026-12-31 06:10 UTC LA helicopter #6 STARTED (fix/la-helicopter5 from fd4d9e0b): Jeremiah's words on the outside first. fix/hands-mind13 a0da83f5b READY for trial/update4c.
 - 2026-12-31 06:00 UTC JEREMIAH: LA's roofs, land, streets, shops, arcade and rain (LA surfaces sheet 5, ten places, fix/la-surfaces5 6f322c365) 2026-12-31, "Do LA's roofs, land and shops look right to you now?": "Yes, LA looks right". No picture question open for update 4.
 - 2026-12-31 05:55 UTC JEREMIAH: Five Follow camera views (lift, office desk, food stalls, climbing into the bulldozer, walking into NetNode; Camera-five-views, on trial/update4c) 2026-12-31: "Yes, the five camera views look right". LA surfaces sheet 5 is with him, answer open.
-- 2026-12-31 05:50 UTC fix/la-surfaces5 6f322c365 READY (base for all LA branches after update 4); LA station #6 STARTED (fix/la-station2). BUG-767 (clouds) new. Next free number: BUG-795.
+- 2026-12-31 05:50 UTC fix/la-surfaces5 6f322c365 READY (base for all LA branches after update 4); LA station #6 STARTED (fix/la-station2). BUG-767 (clouds) new. Next free number: BUG-796.
 - 2026-12-31 05:35 UTC JEREMIAH on the LA helicopter: "Make the textures and materials look better for the helicopter, specifically the exterior": LA helicopter #5 does it before everything else. Five camera views asked again, answer open.
 - 2026-12-31 05:25 UTC JEREMIAH: Costume and make-up room and casting offices (LA-studio-rooms, on trial/update4c) 2026-12-31, "can the costume room and casting offices go live as they are, and get the realistic materials in the LA update after it?": "Yes". Update 4 as a whole still needs his own yes.
 - 2026-12-31 05:15 UTC LA helicopter #5 STARTED (fix/la-helicopter4 from 2697a13e): lacquer, gold, turbine, cabin walls, sky edge, sheet 5. Costume room and casting offices asked again (go live with update 4 as they are, realism later?), answer open.

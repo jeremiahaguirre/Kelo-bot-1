@@ -73,6 +73,7 @@
  "orders.js: Packing: ${short}": "seen: a crate off the stack onto the table, both hands in it",
  "paintstudio.js: Reading up on ${m.title}": "seen: by his palm: a prop (6 s, empty 1 s)",
  "pastimes.js: Fishing at the lake": "seen: a prop (158 s, empty 0 s)",
+ "pastimes.js: Eating the ${fish.name} on the dock": "seen: the fish he caught, across him in both hands, up to his mouth and down again (8 s, empty 0 s); the rod in its stand",
  "pastimes.js: Cooking ${recipe.meal}": "seen: by his palm: Wood stove (182 s, empty 0 s)",
  "plantcare.js: Filling the watering can at the tap": "nothing: the can stands on the ground under the running tap, 4 s (seen)",
  "plantcare.js: Watering his plants": "seen: on the way; the can in both hands at every bed",

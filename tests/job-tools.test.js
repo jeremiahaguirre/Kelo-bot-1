@@ -100,3 +100,20 @@ test('BUG-699: the free queue and his free time wait until what is in his arms h
   assert.match(r('postoffice.js'), /state\.isCollectingMail = false;\n\s+if \(typeof jobKeptGo === 'function'\) jobKeptGo\(\);/);
   assert.match(r('storehouse.js'), /printerNotShelved\(i\.name\)/); assert.match(r('printer.js'), /delete p\.laid;\n\s+if \(typeof invalidateStoreCache/);
 });
+
+test('a tool for a job somewhere else: from the Storehouse straight on, not back to where he thought of it first (axe to the lookout, 400 u, then to the tree)', async () => {
+  run(`state.botPos = { x: -136, z: -304 }; carriedObject = null; jobLaid.length = 0; log = []; state.belongings = [{ name: 'An axe' }];`);
+  assert.equal(await run(`holdJobTool({ test: n => n === 'An axe' }, 'normal', { onward: true })`), 'An axe');
+  assert.deepEqual(json('log'), ['storehouse An axe', 'OUT OF NOWHERE']);   // (the stand-in Storehouse hands it over like that)
+  assert.match(fs.readFileSync(path.join(JS, 'landscape.js'), 'utf8'), /holdJobTool\(\{ test: n => n === axe \}, 'normal', \{ onward: true \}\)/);
+});
+
+test('gloves that hang out of doors: the card says the way till he is there; the quarry shift names the quarry', () => {
+  const g = fs.readFileSync(path.join(JS, 'leathergloves.js'), 'utf8'), a = g.indexOf('function glovePlaceCtx'), b = g.indexOf('const gloveHandsFull');
+  run(`var steps = []; keloStepAt = (t, p, at) => steps.push([t, p, at.x]);` + g.slice(a, b) + `; state.moodTitle = 'before';`);
+  run(`glovePlaceCtx({ gloves: 'leather', at: { x: 5, z: 6, ry: 0 } }).say('Pulling the leather work gloves on');`);
+  assert.deepEqual(json('[steps, state.moodTitle]'), [[['Pulling the leather work gloves on', 'my work gloves', 5]], 'before']);
+  run(`glovePlaceCtx({ gloves: 'leather', inside: {}, at: { x: 5, z: 6, ry: 0 } }).say('Pulling the leather work gloves on');`);
+  assert.deepEqual(json('[steps.length, state.moodTitle]'), [1, 'Pulling the leather work gloves on']);
+  assert.match(fs.readFileSync(path.join(JS, 'quarry.js'), 'utf8'), /quarryJobActive = true;\s*state\.currentLocKey = 'custom'; state\.customPlaceName = 'the Stone Quarry'/);
+});

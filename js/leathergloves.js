@@ -55,7 +55,8 @@ function glovePlaceCtx(p, walk) {
       return { place: p, def: { key: 'outdoor', name: p.gloves === 'cut' ? 'glass and sheet metal' : 'outdoor work', at: p.at }, walk,
         face: (x, z) => { const a = Math.atan2(x - state.botPos.x, z - state.botPos.z); state.botRotY = a; if (typeof indoorTrip !== 'undefined' && indoorTrip.active) indoorTrip.rotY = a; },
         wait: ms => sleep(ms),
-        say: (title, speech) => { state.moodTitle = title; if (speech) state.speechBubble = speech; if (typeof renderAllUI === 'function') renderAllUI(); } };
+        // (out of doors the pair hangs where the job is, a run away: the card says the way till he is there)
+        say: (title, speech) => { if (!p.inside && p.at && typeof keloStepAt === 'function') return keloStepAt(title, 'my work gloves', p.at, speech || '', 3); state.moodTitle = title; if (speech) state.speechBubble = speech; if (typeof renderAllUI === 'function') renderAllUI(); } };
     }
 const gloveHandsFull = () => typeof carriedObject !== 'undefined' && Boolean(carriedObject);
 function gloveHome(set) { return set && GLOVE_PLACES[set.key] || null; }   // (null: a pair of the Workshop's own)

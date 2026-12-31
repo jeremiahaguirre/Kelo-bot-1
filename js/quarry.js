@@ -896,6 +896,7 @@ async function quarryRunShift(t) {
       if (typeof laIsAway === 'function' && laIsAway()) return false;
       if (quarryBusy || state.isBusy || state.isBuilding || state.isPracticing || state.isSleeping || state.isCollectingMail) return false;
       quarryBusy = t.id; state.isPracticing = true; quarryJobActive = true;
+      state.currentLocKey = 'custom'; state.customPlaceName = 'the Stone Quarry';   // (the card said NetNode, where he had been before, all through the shift)
       try {
         const r = await quarryShift();
         if (r === true) { agendaDone(t.id, 'Shift done: the piles are full again.'); return true; }

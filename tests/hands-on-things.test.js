@@ -56,14 +56,14 @@ test('the slate in a crew member\'s hands: a palm on each edge after every step 
 
 test('what he carries in both hands stays as he held it while his right hand pays', async () => {
   const src = read('lashops.js'), keloGroup = new THREE.Group(), box = new THREE.Group(); keloGroup.add(box); box.position.set(0.1, 1.3, 0.5);
-  let reach = null;
-  const mk = o => new Function('THREE', 'keloGroup', 'carriedObject', 'indoorTrip', 'laWait', 'keloPalmLocal', 'keloLeftHand', 'setKeloReach', 'clearKeloReach', `${grab(src, 'laReachCarrying')}return laReachCarrying;`)(
-    THREE, keloGroup, o, { rotY: 0 }, async () => {}, (h, out) => out.set(-0.27, 1.3, 0.5), {}, f => { reach = f; }, f => { if (reach === f) reach = null; });
+  let reach = null; const waited = [];
+  const mk = o => new Function('THREE', 'keloGroup', 'carriedObject', 'indoorTrip', 'laWait', 'keloPalmLocal', 'keloLeftHand', 'keloRightHand', 'setKeloReach', 'clearKeloReach', `${grab(src, 'laReachCarrying')}return laReachCarrying;`)(
+    THREE, keloGroup, o, { rotY: 0 }, async () => { if (reach) waited.push(reach().r.clone()); }, (h, out) => out.set(h.x, 1.3, 0.5), { x: -0.27 }, { x: 0.27 }, f => { reach = f; }, f => { if (reach === f) reach = null; });
   const till = new THREE.Vector3(1, 1.3, 0.2), done = await mk(box)(till);
   assert.ok(box.userData.armHold && box.userData.armHold.p.distanceTo(box.position) < 1e-9, 'on his left arm');
   assert.ok(reach().r === till && Math.abs(reach().l.x + 0.27) < 1e-9);
   await done();
-  assert.ok(!box.userData.armHold && !reach, 'both hands on it again');
+  assert.ok(!box.userData.armHold && !reach, 'both hands on it again'); assert.ok(waited.some(r => r.distanceTo(new THREE.Vector3(0.27, 1.3, 0.5)) < 1e-9), 'his right hand first back to where it had it');
   // (a small thing in his right fist goes with it)
   box.userData.inFist = true; const d2 = await mk(box)(till); assert.ok(!box.userData.armHold && reach().l === null); await d2();
 });

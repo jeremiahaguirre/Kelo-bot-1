@@ -2,7 +2,7 @@
 # stairs, the farm's desk and the bedroom. Worn: boards of three tints, a scuffed path, patched quilts, things left where they are used.
 cream = M('paint', 'cream', 0xe9e1c8); sage = M('paint', 'sage', 0x9fb09a); duck = M('paint', 'duck', 0x8fa9ad); butter = M('paint', 'butter', 0xe3cf98); plaster = {'k': M('paint', 'plk', 0xeee5cf, 0, .9), 'l': M('paint', 'pll', 0xdcd9c6, 0, .9), 'b': M('paint', 'plb', 0xd5dfdc, 0, .9), 'r': M('paint', 'plr', 0xe4d6cc, 0, .9)}
 oaks = [M('oak', 'floor%d' % i, c) for i, c in enumerate((0xa87a4a, 0x9a6c40, 0xb58955))]; oak = M('oak', 'oak', 0xa3713f); pine = M('pine', 'pine', 0xcaa26a); dark = M('darkwood', 'dark', 0x5b3a24); enamel = M('paint', 'enamel', 0xf1ede0, .05, .25); black = M('paint', 'black', 0x222325, .1, .4)
-steel = M('steel', 'steel', 0xb9bec4, .9, .35); galv = M('steel', 'galv', 0xaeb4b8, .8, .4); jarglass = M('own', 'jar', 0xd6e4e2, 0, .06, alpha=.3); rubber = M('rubber', 'boot', 0x2f3b2f); leather = M('leather', 'leather', 0x7a4d2b); red = M('cotton', 'red', 0xb25c50); navy = M('cotton', 'navy', 0x586b87); wheat = M('cotton', 'wheat', 0xd9bf84); linen = M('cotton', 'linen', 0xefe9da); moss = M('cotton', 'moss', 0x6f8160); terry = M('terry', 'towel', 0xe7dfd0); wool = M('wool', 'wool', 0x6b5a48); rag = [M('carpet', 'rag%d' % i, c) for i, c in enumerate((0x8d4a3c, 0xcdbb95, 0x4f6173, 0x7c8765))]
+steel = M('steel', 'steel', 0xb9bec4, .9, .35); galv = M('steel', 'galv', 0xaeb4b8, .8, .4); jarglass = M('own', 'jar', 0xd6e4e2, 0, .06, alpha=.3); rubber = M('rubber', 'boot', 0x35503a, 0, .42); leather = M('leather', 'leather', 0x7a4d2b); red = M('cotton', 'red', 0xb25c50); navy = M('cotton', 'navy', 0x586b87); wheat = M('cotton', 'wheat', 0xd9bf84); linen = M('cotton', 'linen', 0xefe9da); moss = M('cotton', 'moss', 0x6f8160); terry = M('terry', 'towel', 0xe7dfd0); wool = M('wool', 'wool', 0x6b5a48); rag = [M('carpet', 'rag%d' % i, c) for i, c in enumerate((0x8d4a3c, 0xcdbb95, 0x4f6173, 0x7c8765))]
 paper = M('paper', 'paper', 0xf0ead8); wicker = M('wicker', 'wicker', 0xa8763f); log = M('oak', 'log', 0x8b6b48); tile = M('paint', 'hex', 0xe6e6df, 0, .35); grout = M('paint', 'slate', 0x4d565c, 0, .45); egg = M('paint', 'egg', 0xd9b48c, 0, .6); oilcloth = M('vinyl', 'oilcloth', 0xb9483f); check = M('vinyl', 'check', 0xf0e9dc); mirror = M('own', 'mirror', 0xc9d3d6, .95, .06); foods = [M('paint', 'food%d' % i, c, 0, .5) for i, c in enumerate((0xb5382c, 0xd98a2b, 0x6d8a3a, 0x7a2f45, 0xe3c15a))]; books = [M('kraft', 'book%d' % i, c) for i, c in enumerate((0x7a3b32, 0x3f5a4c, 0x8a7443, 0x37455f, 0xa56b3d))]
 RM = inkit.random.Random(11); pick = RM.choice
 N = 'fit__'
@@ -147,7 +147,7 @@ box('tool__hour', black, (.012, .085, .003), (0, .033, .0)); box('tool__minute',
 n = 'mud'; bx = -1.38
 B(n, oak, .4, .04, 1.5, bx, .44, 3.75); [B(n, oak, .36, .42, .035, bx, .21, 3.75 + d) for d in (-.72, 0, .72)]; B(n, oak, .36, .025, 1.44, bx, .1, 3.75); B(n, oak, .03, .16, 1.7, -1.59, 1.62, 3.72)
 def boot(x, z, a, m, h=.3):
-    q = Matrix.Rotation(a, 3, 'Y'); y = .1125 if x < -1 else .022; at = Vector((x, F(y), z)); lathe(N + 'boots', m, [(0, .03), (.045, .03), (.043, .1), (.05, h), (.044, h), (.038, .1), (0, .06)], at, 10); box(N + 'boots', m, (.075, .06, .2), at + q @ Vector((0, .045, .06)), mtx=q); box(N + 'boots', black, (.082, .018, .22), at + q @ Vector((0, .009, .058)), mtx=q)
+    q = Matrix.Rotation(a, 3, 'Y'); y = .1125 if x < -1 else .022; at = Vector((x, F(y), z)); wellington(N + 'boots', m, black, at, h, q, n=14)
 for i, (z, m, h) in enumerate(((3.18, rubber, .29), (3.55, leather, .22), (3.98, rubber, .24))): boot(-1.36, z, math.pi / 2, m, h); boot(-1.36, z + .11, math.pi / 2, m, h)
 for i in range(6):
     z = 3.05 + i * .27; pipe(N + 'mud', iron, [(-1.575, F(1.64), z), (-1.5, F(1.62), z), (-1.49, F(1.67), z)], .008, 6, .02)
@@ -309,7 +309,7 @@ lathe('tool__bowl', enamel, [(0, 0), (.05, 0), (.1, .05), (.115, .085), (.11, .0
 for k in range(5): lathe('tool__bowl', egg, [(0, 0), (.016, .008), (.021, .025), (.014, .045), (0, .054)], (math.cos(k * 1.26) * .05, .035, math.sin(k * 1.26) * .05), 9)
 lathe('tool__plate', enamel, [(0, 0), (.06, 0), (.12, .014), (.122, .019), (.062, .007), (0, .007)], O_, 20); lathe('tool__slice', bread, [(0, 0), (.045, .002), (.05, .008), (.045, .014), (0, .015)], (0, .008, 0), 12)
 pipe('tool__log', log, [(-.2, 0, 0), (.2, .004, 0)], .05, 9); lathe('tool__spatula', steel, [(0, 0), (.004, .02), (.004, .14)], O_, 6); box('tool__spatula', dark, (.018, .12, .012), (0, .2, 0)); box('tool__spatula', steel, (.06, .004, .07), (0, .002, .03))
-lathe('tool__boot', rubber, [(0, .02), (.047, .02), (.046, .1), (.054, .24), (.048, .24), (.04, .1), (0, .05)], O_, 14); cushion('tool__boot', rubber, (.088, .08, .235), (0, .05, .05), .035, .01); cushion('tool__boot', black, (.096, .02, .25), (0, .01, .05), .009)
+wellington('tool__boot', rubber, black)   # (the same boot as in the rack, inkit.wellington)
 # a book lying open as he holds it (its spine along z), and his pen, its tip at the origin
 for s_ in (-1, 1): box('tool__book', red, (.142, .004, .21), (s_ * .069, .012, 0), (0, 0, s_ * .18)); box('tool__book', paper, (.132, .014, .2), (s_ * .066, .021, 0), (0, 0, s_ * .18))
 lathe('tool__pen', navy, [(0, 0), (.002, .012), (.0045, .02), (.0045, .13), (0, .135)], O_, 8)

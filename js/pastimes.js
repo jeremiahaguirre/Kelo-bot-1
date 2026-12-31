@@ -1007,12 +1007,41 @@ async function goSwimming(originLabel = 'Going for a Swim') {
 // --- The campfire ------------------------------------------------------------------------------
 let pastimeFire = null;
 let pastimeFireSitting = false;
+// The logs he sits on, from the middle of the fire (units), and how thick and wide one is
+const PASTIME_LOGS = [[-1.94, 0.52], [1.14, -1.65]], PASTIME_LOG = { r: 0.32, w: 1.25, file: { file: 'items/campfire-log.glb', metres: 0.785 } };
+// Its bark: the furrows of js/materials.js run along the trunk (it lies along x), 40 cm a picture, the wrap closed at the back of each face. (js/surfaces.js has no
+// bark: it was one plain brown, smooth from the side)
+function pastimeLogBark(c) {
+      const own = typeof finishTexture === 'function' ? finishTexture('bark') : null; if (!own || !own.image) return;
+      // (softer than on a tree seen from afar, and mirrored from picture to picture: no seam)
+      let map = pastimeLogBark.map;
+      if (!map) { const k = document.createElement('canvas'); k.width = k.height = 128; const x = k.getContext('2d'); x.fillStyle = 'rgb(190,190,190)'; x.fillRect(0, 0, 128, 128); x.globalAlpha = 0.5; x.drawImage(own.image, 0, 0, 128, 128); map = pastimeLogBark.map = new THREE.CanvasTexture(k); map.wrapS = map.wrapT = THREE.MirroredRepeatWrapping; map.colorSpace = own.colorSpace; map.anisotropy = 4; }
+      const g = c.geometry.index ? c.geometry.toNonIndexed() : c.geometry.clone(), P = g.attributes.position, uv = new Float32Array(P.count * 2), box = new THREE.Box3().setFromBufferAttribute(P);
+      const cy = (box.min.y + box.max.y) / 2, cz = (box.min.z + box.max.z) / 2, round = 3, long = 1 / 0.4;   // (three pictures round it)
+      for (let i = 0; i < P.count; i += 3) { let a0 = 0; for (let j = 0; j < 3; j++) { let a = Math.atan2(P.getZ(i + j) - cz, P.getY(i + j) - cy) / (2 * Math.PI); if (!j) a0 = a; else a -= Math.round(a - a0); uv[(i + j) * 2] = a * round; uv[(i + j) * 2 + 1] = P.getX(i + j) * long + 0.37; } }
+      g.setAttribute('uv', new THREE.BufferAttribute(uv, 2)); c.geometry = g;
+      c.material = new THREE.MeshStandardMaterial({ name: 'bark', color: 0xb08a68, map, bumpMap: map, bumpScale: 1.2, roughness: 0.95 });
+    }
+function pastimeLogDress(m, y) {
+      const o = new THREE.Group(); o.name = 'campfire-log'; o.scale.setScalar(ITEM_LIFE_SCALE); o.add(copyRealModel(m)); o.position.y = y;
+      o.traverse(c => { if (!c.isMesh) return; c.receiveShadow = true; c.castShadow = /bark|worn/.test(c.material.name); const k = /bark/.test(c.material.name) ? 'bark' : null; if (k) pastimeLogBark(c); });
+      return o;
+    }
+// The nearer log: where he stands before it, his back to it, and where he sits on it
+function pastimeLogSeat() {
+      const s = PASTIME_SPOTS.campfire;
+      return PASTIME_LOGS.map(([x, z]) => { const d = Math.hypot(x, z), at = r => ({ x: s.x + x / d * r, z: s.z + z / d * r });
+        return { stand: at(d - 0.62), sit: at(d - 0.09), face: Math.atan2(-x, -z), y: getAnalyticalGroundHeight(s.x + x, s.z + z) + 2 * PASTIME_LOG.r - 0.02 }; })
+        .sort((a, b) => Math.hypot(a.stand.x - state.botPos.x, a.stand.z - state.botPos.z) - Math.hypot(b.stand.x - state.botPos.x, b.stand.z - state.botPos.z))[0];
+    }
 
 function buildCampfire3D() {
       if (pastimeFire || typeof scene === 'undefined' || !scene) return;
       const s = PASTIME_SPOTS.campfire;
       const g = new THREE.Group();
       g.name = 'Campfire';
+      // (drawn plainly till the real one is there: river stones, logs burnt black where they meet, ash and coals, tools/blender/items/models/campfire.py)
+      const bed = new THREE.Group(); g.add(bed);
       const stone = new THREE.MeshStandardMaterial({ color: 0x8b8680, roughness: 0.95, flatShading: true });
       for (let i = 0; i < 10; i++) {
         const a = (i / 10) * Math.PI * 2;
@@ -1021,7 +1050,7 @@ function buildCampfire3D() {
         r.scale.set(1, 0.75, 1.1);
         r.rotation.y = a;
         r.castShadow = true;
-        g.add(r);
+        bed.add(r);
       }
       const logMat = new THREE.MeshStandardMaterial({ color: 0x6b4423, roughness: 0.9 });
       for (let i = 0; i < 4; i++) {
@@ -1029,28 +1058,33 @@ function buildCampfire3D() {
         log.rotation.z = Math.PI / 2 - 0.35;
         log.rotation.y = (i / 4) * Math.PI * 2;
         log.position.y = 0.17;
-        g.add(log);
+        bed.add(log);
       }
       const ember = new THREE.Mesh(new THREE.CircleGeometry(0.3, 14), new THREE.MeshStandardMaterial({ color: 0x1c1917, emissive: 0xea580c, emissiveIntensity: 0 }));
       ember.rotation.x = -Math.PI / 2;
       ember.position.y = 0.04;
-      g.add(ember);
-      const flames = [[0xf97316, 0.26, 0.75], [0xfbbf24, 0.17, 0.6], [0xfef3c7, 0.09, 0.4]].map(([c, r, h], i) => {
-        const f = new THREE.Mesh(new THREE.ConeGeometry(r, h, 7), new THREE.MeshBasicMaterial({ color: c, transparent: true, opacity: 0.88 }));
-        f.position.y = 0.15 + h / 2;
-        f.userData.h = h;
-        f.userData.i = i;
-        g.add(f);
-        return f;
-      });
-      // Two log seats to sit on
-      [[-1.5, 0.4], [0.9, -1.3]].forEach(([x, z]) => {
-        const seat = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.22, 1.1, 10), logMat);
-        seat.rotation.z = Math.PI / 2;
-        seat.rotation.y = Math.atan2(x, z) + Math.PI / 2;
-        seat.position.set(x, 0.22, z);
-        seat.castShadow = true;
+      bed.add(ember);
+      const fire = realFire(0.2, 0.62);
+      fire.position.y = 0.03 * 1.6;
+      g.add(fire);
+      if (typeof loadRealModelFile === 'function') Promise.resolve(loadRealModelFile({ file: 'items/campfire.glb', metres: 0.894 })).then(m => {
+        if (!m || !m.isObject3D || bed.parent !== g) return;
+        const o = new THREE.Group(); o.name = 'campfire-bed'; o.scale.setScalar(ITEM_LIFE_SCALE); o.add(copyRealModel(m));
+        o.traverse(c => { if (!c.isMesh) return; c.receiveShadow = true; c.castShadow = /stone|bark|char/.test(c.material.name); if (/^glow/.test(c.material.name) && pastimeFire) pastimeFire.ember = c; });
+        g.remove(bed); g.add(o);
+      }).catch(() => {});
+      // Two logs to sit on, lying across the way to the fire (they pointed at it), as high as such a log is: 40 cm
+      const cut = new THREE.MeshStandardMaterial({ color: 0xc39a63, roughness: 0.85 });
+      PASTIME_LOGS.forEach(([x, z]) => {
+        const seat = new THREE.Mesh(new THREE.CylinderGeometry(PASTIME_LOG.r, PASTIME_LOG.r, PASTIME_LOG.w, 18), [logMat, cut, cut]);
+        seat.rotation.set(0, Math.atan2(x, z), Math.PI / 2);
+        seat.position.set(x, getAnalyticalGroundHeight(s.x + x, s.z + z) - getAnalyticalGroundHeight(s.x, s.z) + PASTIME_LOG.r - 0.02, z);
+        seat.castShadow = seat.receiveShadow = true;
         g.add(seat);
+        // (the real one: bark, rings, the top hewn flat and worn, tools/blender/items/models/campfire-log.py, flat below where it has settled)
+        if (typeof loadRealModelFile === 'function') Promise.resolve(loadRealModelFile(PASTIME_LOG.file)).then(m => { if (!m || !m.isObject3D || seat.parent !== g) return; const o = pastimeLogDress(m, seat.position.y - PASTIME_LOG.r + 0.02); o.position.x = x; o.position.z = z; o.rotation.y = seat.rotation.y; g.remove(seat); g.add(o); }).catch(() => {});
+        // (its whole length, not only its middle: his own bench was set down on its end)
+        for (const k of [-1, 0, 1]) { const d = Math.hypot(x, z), a = k * (PASTIME_LOG.w / 2 - PASTIME_LOG.r); worldObstacles.push({ x: s.x + x + z / d * a, z: s.z + z - x / d * a, r: PASTIME_LOG.r }); }
       });
       const light = new THREE.PointLight(0xff8a3d, 0, 9, 2);
       light.position.y = 0.9;
@@ -1058,24 +1092,26 @@ function buildCampfire3D() {
       g.position.set(s.x, getAnalyticalGroundHeight(s.x, s.z), s.z);
       scene.add(g);
       worldObstacles.push({ x: s.x, z: s.z, r: 0.85 });
-      pastimeFire = { group: g, flames, light, ember };
+      pastimeFire = { group: g, fire, k: 0, t0: 0, light, ember };
     }
 
 async function sitByCampfire(originLabel = 'By the Campfire') {
       if (pastimeBusy()) return false;
       if (!pastimeFire) buildCampfire3D();
       const night = pastimeIsNight();
+      let seat = null;
+      const log = pastimeLogSeat();
       state.isPracticing = true;
       try {
         const s = PASTIME_SPOTS.campfire;
         state.currentLocKey = 'custom';
         state.customPlaceName = 'the campfire by his house';
         state.microPose = 'normal';
-        state.targetPos = { x: s.x - 1.5, z: s.z + 1.3 };
+        state.targetPos = { ...log.stand };
         state.moodEmoji = '🔥';
         state.moodTitle = night ? 'Lighting the campfire' : 'Laying logs for tonight\'s fire';
         renderAllUI();
-        if (!(await walkThere({ x: s.x - 1.5, z: s.z + 1.3 }, 'the campfire'))) return false;
+        if (!(await walkThere({ ...log.stand }, 'the campfire'))) return false;
         pastimeFace(s.x, s.z);
         if (!night) {
           state.speechBubble = 'It\'s too bright for a fire now. The logs are ready for tonight.';
@@ -1085,7 +1121,9 @@ async function sitByCampfire(originLabel = 'By the Campfire') {
           return true;
         }
         pastimeFireSitting = true;
-        state.microPose = 'crouch_inspect';
+        // back to the log and down on it, his feet on the ground, his palms on his knees (he stood bent beside it, BUG-772)
+        seat = makerSit(log.sit, log.face, log.y);
+        await seat.move(0, 1);
         state.moodTitle = 'Sitting by the campfire';
         state.speechBubble = pick(['The fire crackles like it\'s telling a story.', 'Warm on the front, cold on the back. That\'s campfires, I read.', 'The sparks go up and become stars. Or that\'s what it looks like.']);
         renderAllUI();
@@ -1099,7 +1137,7 @@ async function sitByCampfire(originLabel = 'By the Campfire') {
         return true;
       } finally {
         pastimeFireSitting = false;
-        if (state.microPose === 'crouch_inspect') state.microPose = 'normal';
+        if (seat) { if (makerSeat === seat && !state.riding && Math.hypot(state.botPos.x - log.sit.x, state.botPos.z - log.sit.z) < 0.3) await seat.move(1, 0); seat.off(); if (makerSeat === seat) makerSeat = null; }
         state.isPracticing = false;
       }
     }
@@ -1234,17 +1272,11 @@ function updatePastimes(t) {
       }
       // Campfire: lit at night (or while he sits by it), cold ashes by day
       if (pastimeFire) {
-        const lit = pastimeIsNight() || pastimeFireSitting;
-        pastimeFire.flames.forEach(f => {
-          f.visible = lit;
-          if (!lit) return;
-          const fl = 0.85 + Math.sin(t * (9 + f.userData.i * 3)) * 0.1 + Math.sin(t * 23 + f.userData.i) * 0.06;
-          f.scale.set(1 - (fl - 0.85) * 0.5, fl, 1 - (fl - 0.85) * 0.5);
-          f.position.y = 0.15 + (f.userData.h * fl) / 2;
-          f.rotation.y = t * (0.6 + f.userData.i * 0.3);
-        });
-        if (!pastimeFire.away) pastimeFire.light.intensity = lit ? 2.2 + Math.sin(t * 17) * 0.35 + Math.sin(t * 7.3) * 0.25 : 0;
-        pastimeFire.ember.material.emissiveIntensity = lit ? 1.1 : 0.05;
+        const F = pastimeFire, want = pastimeIsNight() || pastimeFireSitting ? 1 : 0, dt = Math.min(0.1, Math.max(0, t - (F.t0 || t)));
+        F.t0 = t; F.k += Math.sign(want - F.k) * Math.min(Math.abs(want - F.k), dt / (want ? 4 : 9));   // (it catches and it burns down)
+        F.fire.userData.burn(F.k, t);
+        if (!F.away) F.light.intensity = F.k * 2.4 * realFireFlicker(t);
+        const m = F.ember.material; m.emissive.setRGB(1, 0.11, 0.012); m.emissiveIntensity = F.k * (0.62 + 0.18 * Math.sin(t * 1.9) * Math.sin(t * 0.7) + 0.1 * Math.sin(t * 6.1));
       }
       // Constellation fades after a while
       if (pastimeSky && Date.now() > pastimeSky.until) hideConstellation();

@@ -1871,7 +1871,7 @@ function farmFillWeeds(f) {
         if (farmStripLook(f, x, z) !== 'seeded' || farmHarvestedAt(f, x, z)) continue;
         q.setFromAxisAngle(up, j * 9);
         const k = (0.6 + j) * young;
-        m.compose(p.set(x + 0.5, y, z - 0.4), q, s.set(k, k, k));
+        m.compose(p.set(x + 0.5, y, z - 0.4), q, s.set(k, typeof scatPressedAt === 'function' ? scatPressedAt(p.x, p.z, k, SCAT_PRESS.weed) : k, k));   // (none stands up through a crate set down there)
         im.setMatrixAt(n++, m);
         box.expandByPoint(p);
       }

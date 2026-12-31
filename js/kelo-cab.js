@@ -481,6 +481,8 @@ function keloCabSlideSeat(C) {
         const p = C.wrap.worldToLocal(seat.getWorldPosition(_kcbV));
         p.addScaledVector(C.fwd, by);
         seat.position.copy(seat.parent.worldToLocal(C.wrap.localToWorld(p)));
+        // (and what else is of his seat: its shell, its belt's ends)
+        const more = C.model.getObjectByName('vglb:ctl_seat'); if (more && more.parent) { const q = C.wrap.worldToLocal(more.getWorldPosition(_kcbV)).addScaledVector(C.fwd, by); more.position.copy(more.parent.worldToLocal(C.wrap.localToWorld(q))); }
         seat.userData.keloSlid = by;
         C.slid = seat;
       }

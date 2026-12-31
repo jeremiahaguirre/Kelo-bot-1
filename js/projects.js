@@ -936,7 +936,7 @@ async function projectUnseat(v) {
 // truck drives out through first: { x, z, via }), with a straight run there clear by `clear` u of everything and a
 // little room round it. A random spot across the valley had the loaded truck give up turning in a gap west of the
 // Workshop yard ('no-room-to-turn', live), and the yard itself is off-limits. None found: buildSpot's
-function projectForkliftSpot(plan, from, clear = 1.8) {
+function projectForkliftSpots(plan, from, clear = 1.8) {
       const r = (plan && plan.r) || 1.2, found = [];
       const taken = (x, z) => state.projects.some(q => q.status === 'built' && Number.isFinite(q.x) && Math.hypot(q.x - x, q.z - z) < r + 1.5);
       const probe = typeof obstacleProbe === 'function' ? obstacleProbe : (o, x, z) => ({ d: Math.hypot(o.x - x, o.z - z) - (o.r || 0) });
@@ -954,11 +954,22 @@ function projectForkliftSpot(plan, from, clear = 1.8) {
         for (let t = 0.5; t < d && ok; t += 0.5) ok = !blocked(from.x + gx * t / d, from.z + gz * t / d, clear);
         if (ok) found.push({ x, z, d });
       }
+      return found.sort((a, b) => a.d - b.d);
+    }
+function projectForkliftSpot(plan, from, clear = 1.8) {
+      const found = projectForkliftSpots(plan, from, clear);
       if (!found.length) return buildSpot(plan);
       // (one of the nearer ones)
-      found.sort((a, b) => a.d - b.d);
       const sp = found[Math.floor(Math.random() * Math.min(6, found.length))];
       return { x: sp.x, z: sp.z, via: { x: from.x, z: from.z } };
+    }
+// The forklift stands somewhere out there with the load and has no room to turn for the spot it was going to: the nearest free one that lies ahead of it
+// (the picnic table was given up 4 u from its spot, in two of six plays: three times the same turn, BUG-745)
+function projectForkliftSpotAhead(plan, v) {
+      const f = flFwd(v.rotY || 0), off = q => Math.abs(Math.atan2(f.x * (q.z - v.z) - f.z * (q.x - v.x), f.x * (q.x - v.x) + f.z * (q.z - v.z)));
+      let best = null, cost = Infinity;
+      for (const q of projectForkliftSpots(plan, { x: v.x, z: v.z })) { const a = off(q), c = q.d + a * 12; if (q.d > FL_SIZE.load + 1 && a < 0.7 && c < cost) { cost = c; best = q; } }
+      return best && { x: best.x, z: best.z };
     }
 function projectTruckAt(c, ry, back = 0, sh = 0) {
       const f = flFwd(ry);
@@ -969,7 +980,7 @@ function projectTruckAt(c, ry, back = 0, sh = 0) {
 // Kelo drives (driveVehicle). True once it stands there; false when the drive failed or stopped() (the load stays
 // on the forks). Used by projectForkliftOut and for a pallet brought out of the Workshop (js/forklift.js
 // forkliftPalletPickPlan, then this, at projectForkliftSpot)
-async function projectForkliftCarryTo(v, load, to, name, stopped = () => false) {
+async function projectForkliftCarryTo(v, load, to, name, stopped = () => false, plan = null) {
       const wip = load;
       const say = (t, line) => { state.moodTitle = t.slice(0, 80); if (line) state.speechBubble = line; renderAllUI(); };
       // 3. out to its spot, the load's middle over it, coming in the way it drives there (a fixed heading had it
@@ -980,6 +991,13 @@ async function projectForkliftCarryTo(v, load, to, name, stopped = () => false) 
       const o1 = to.via || v, ry1 = Math.atan2(-(to.z - o1.z), to.x - o1.x), drop = projectTruckAt(to, ry1, 0, 0);
       let got = await driveVehicle(v, drop, `Carrying the ${name} on the forklift`, to.via ? { rotY: ry1, via: to.via } : { rotY: ry1 });
       if (got === false && !stopped()) got = await driveVehicle(v, drop, `Carrying the ${name} on the forklift`);
+      // (plan: what it is may stand on any free spot, a treehouse's sections may not)
+      for (let i = 0; i < 3 && got === false && plan && !stopped() && !v.broken; i++) {
+        const on = (i === 0 && projectForkliftSpotAhead(plan, v)) || buildSpot(plan);
+        state.speechBubble = `No room to turn there with the ${name} on the forks. I'll take it to another spot.`;
+        got = await driveVehicle(v, projectTruckAt(on, Math.atan2(-(on.z - v.z), on.x - v.x), 0, 0), `Carrying the ${name} on the forklift`);
+        if (typeof maintNote === 'function') maintNote('forklift-other-spot', { to: [on.x, on.z], got });
+      }
       if (got === false || stopped()) return false;
       const ry2 = Number.isFinite(v.rotY) ? v.rotY : ry1, f2 = flFwd(ry2);
       await projectSeat(v);
@@ -1056,7 +1074,7 @@ async function projectForkliftOut(p, plan, wip, to) {
         }
         if (stopped()) return false;
         // 3-4. out to its spot and set down (projectForkliftCarryTo)
-        if (!(await projectForkliftCarryTo(v, wip, to, name, stopped))) return false;
+        if (!(await projectForkliftCarryTo(v, wip, to, name, stopped, plan.inTree ? null : plan))) return false;
         if (typeof gainSkill === 'function') gainSkill('vehicle-forklift', 'Driving the forklift', 3);
         state.diaryEntries.unshift({ time: 'With the forklift', location: currentPlaceLabel(), mood: `🏗️ Forklifted the ${name} out`.slice(0, 80),
           vitals: typeof needsVitalsText === 'function' ? needsVitalsText() : '',

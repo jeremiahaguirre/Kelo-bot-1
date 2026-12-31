@@ -19,10 +19,10 @@ function hudTick() {
       const mode = String(state.cameraMode || 'follow');
       if (mode !== hudView.mode) {
         hudView.mode = mode;
-        body.setAttribute('data-cam', mode === 'follow' || mode === 'eyes' ? mode : 'explore');
+        body.setAttribute('data-cam', mode === 'follow' || mode === 'eyes' || mode === 'inside' ? mode : 'explore');
       }
-      // "Where is Kelo-1?" while exploring, or when following has lost him; never from his own eyes
-      const away = mode !== 'eyes' && (mode !== 'follow' || hudKeloOutOfView());
+      // "Where is Kelo-1?" while exploring, or when following has lost him; never from his own eyes or in the cabin with him
+      const away = mode !== 'eyes' && mode !== 'inside' && (mode !== 'follow' || hudKeloOutOfView());
       if (away !== hudView.away) {
         hudView.away = away;
         body.classList.toggle('hud-kelo-away', away);

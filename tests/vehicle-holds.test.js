@@ -14,9 +14,9 @@ function gap(group, S) {
   for (const [d, a, b] of group.flatMap(a => S.filter(b => !mine.has(b)).map(b => [off(a, b), a, b])).sort((x, y) => x[0] - y[0])) { if (d >= best) break; go(a, b); go(b, a); }
   return best;
 }
-// (the pier's carousel, with its painted pictures: tests/carousel.test.js)
+// (the pier's carousel, with its painted pictures: tests/carousel.test.js; the train's inside hangs on the car js/latrain.js draws: tests/train-inside.test.js)
 const YET = require('./vehicle-holds.json');
-for (const d of ['vehicles', 'la-vehicles', 'buildings']) for (const f of fs.readdirSync(path.join(DIR, d)).filter(f => f.endsWith('.glb') && f !== 'carousel.glb' && (d !== 'buildings' || /^chore-(mower|snowblower)/.test(f)))) {
+for (const d of ['vehicles', 'la-vehicles', 'buildings']) for (const f of fs.readdirSync(path.join(DIR, d)).filter(f => f.endsWith('.glb') && f !== 'carousel.glb' && f !== 'train-inside.glb' && (d !== 'buildings' || /^chore-(mower|snowblower)/.test(f)))) {
   const n = d + '/' + f.slice(0, -4);
   it(`${n}: every part holds on to the next`, () => {
     const L = loose(shapes(read(path.join(DIR, d, f))), s => (HELD[n] !== undefined && HELD[n].test(s.name)) || sheet(s)), say = L.map(l => `${l.name} x${l.n} at ${l.at} cm`).join('; ');

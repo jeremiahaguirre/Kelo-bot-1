@@ -23,6 +23,16 @@ describe('heavy pieces go out on the forklift', () => {
     assert.deepEqual(r.map(x => x[0]).sort(), ['doghouse', 'kayakrack', 'picnic', 'treehouse']);
     r.forEach(([k, kg, fl]) => { assert.ok(kg >= 30, k); assert.equal(fl, true, k); });
   });
+  it('no room to turn for its spot: it takes a free one that lies ahead, then another, and is not given up at the first (BUG-745)', async () => {
+    const out = JSON.parse(await run(`(async () => { const was = { projectForkliftSpots, driveVehicle: globalThis.driveVehicle, flFwd: globalThis.flFwd, buildSpot };
+      flFwd = r => ({ x: Math.cos(r), z: -Math.sin(r) }); const v = { x: 0, z: 0, rotY: 0 };
+      projectForkliftSpots = () => [{ x: -6, z: 0, d: 6 }, { x: 0, z: 7, d: 7 }, { x: 9, z: 1, d: 9.1 }, { x: 14, z: 0, d: 14 }]; const ahead = projectForkliftSpotAhead({ r: 1.2 }, v);
+      projectForkliftSpots = () => []; const none = projectForkliftSpotAhead({ r: 1.2 }, v); buildSpot = () => ({ x: 40, z: 5 });
+      const drives = []; driveVehicle = async (q, p) => { drives.push([Math.round(p.x), Math.round(p.z)]); return false; }; renderAllUI = () => {};
+      const given = await projectForkliftCarryTo(v, {}, { x: -1, z: -23 }, 'picnic table', () => false, { r: 1.2 }), n = drives.length, tree = await projectForkliftCarryTo(v, {}, { x: -1, z: -23 }, 'treehouse', () => false, null);
+      projectForkliftSpots = was.projectForkliftSpots; buildSpot = was.buildSpot; return JSON.stringify({ ahead, none, given, n, tree, m: drives.length - n }); })()`));
+    assert.deepEqual(out.ahead, { x: 9, z: 1 }); assert.equal(out.none, null); assert.equal(out.given, false); assert.equal(out.n, 5, 'twice at its own spot, three times at others'); assert.equal(out.m, 2, "a treehouse's sections belong at their tree");
+  });
   it('the forks fit under each heavy piece, at its real size, from the bay side', () => {
     const r = JSON.parse(run(`(() => JSON.stringify(BUILD_PLANS.filter(p => p.heavyKg).map(plan => {
       const wip = lifeSize(realSize(plan.build()), plan.inTree ? 2.8 : Infinity);   // (finishBuildModel only colours it)

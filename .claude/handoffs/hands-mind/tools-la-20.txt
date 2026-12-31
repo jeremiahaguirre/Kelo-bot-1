@@ -1,0 +1,19 @@
+48 cards with a thing, 7 with a miss
+| Bringing the beach cruiser back | la:coast:bikeRental | 2.25 s | la-garment-cruiser |  | HAND OFF 0.56 | NOT TOUCHED 25 cm |  |  | mid 25/0.85
+| Drinking a root beer float | la:coast:iceCream | 70 s | root beer float |  |  |  | OPEN 1 |  | mid 4/0.3
+| Waiting his turn at the casting office | la:studio:act | 22.75 s | la-notice-cafe_extra |  |  |  | OPEN 1 |  | mid 1/0.3
+| Waxing the surfboard | la:coast:pacificSurf | 10 s | Garment |  |  |  | OPEN 0.88 |  | mid 2/0.3
+| Leaving Bright Byte | la:shop:brightByte | 4.25 s | la-garment-watch |  |  | NOT TOUCHED 10 cm |  |  | mid 10/0.72
+| At Surfside Bike & Skate Rental | la:coast:bikeRental | 8.5 s | la-garment-cruiser |  |  | NOT TOUCHED 13 cm |  |  | mid 13/0.85
+| At Costume & Make-up | la:studio:act | 6.5 s | la-costume-bowtie |  |  | NOT TOUCHED 14 cm |  |  | mid 14/0.68
+IN HIS BODY: 1 cards
+| Giving the costume back | la:studio:act | la-costume-bowtie | 25 % of 4 | to 3.3 cm in his head | standing
+JUMPED INTO HIS HAND: 3 cards of 30 takings
+| At Costume & Make-up | la:studio:act | la-costume-bowtie | 39 cm
+| At Surfside Bike & Skate Rental | la:coast:bikeRental | la-garment-cruiser | 25 cm
+| Renting a surfboard | la:coast:pacificSurf | A surfboard | 15 cm
+--- la:motors:lounge, la:shop:pacificSurf (played after)
+1 cards with a thing, 0 with a miss
+IN HIS BODY: 0 cards
+JUMPED INTO HIS HAND: 1 cards of 1 takings
+| In Pacific Surf Co. | la:shop:pacificSurf | A surfboard | 19 cm

@@ -269,6 +269,15 @@ describe('maintenance: the tow truck', () => {
     add(ctx, { id: 't', name: 'A diesel dump truck', kind: 'truck', x: 9, z: 0 });
     assert.equal(runInCtx(ctx, `maintTowerFor(state.vehicles[0]).id`), 't');
     assert.match(runInCtx(ctx, `maintTowIn.toString()`), /Object\.assign\(\{ ownPower: true \}, maintTowRig\(/, 'with a load on the chain it never goes up on the low-loader');
+    assert.match(runInCtx(ctx, `maintTowIn.toString()`), /chain\.userData\.solidPass = true/, 'their own chain is nothing in their way');
+  });
+
+  it("while he works at the wheel-lift the arm that stands out of the parked tow truck does not shut the levers to him", () => {
+    const src = require('node:fs').readFileSync(require('node:path').join(__dirname, '../js/machinepark.js'), 'utf8'), i = src.indexOf('let parkObs = []'), j = src.indexOf('\nif (typeof', i), cut = src.slice(i, j > 0 ? j : undefined);
+    const vm = require('node:vm'), mesh = {}, ctx = vm.createContext({ Math, Number, Object, state: { vehicles: [{ id: 'w', kind: 'wrecker', x: 0, z: 0, rotY: 0 }], riding: null }, worldObstacles: [], obstacleVersion: 0, vehicleMeshes: { w: mesh }, PARK_HEAVY: new Set(['wrecker']),
+      parkLastRiding: null, parkBodies: {}, parkPoseKeys: {}, parkMoving: () => false, parkPoseKey: () => 'p', parkBody: () => ({ cx: 0, len: 10, half: 2 }), parkStandsOut: () => [{ x: -7, z: 0, a: 0, hl: 1, hw: 1.9 }], obstacleBox: (x, z, hl, hw, o) => ({ x, z, hl, hw, ...o }), addObstacle: l => ctx.worldObstacles.push(...[].concat(l)), maintLiftHold: null, invalidateParkBody: () => {} });
+    vm.runInContext(cut.slice(0, cut.indexOf('\n    }') + 7), ctx); const n = () => { vm.runInContext('parkObstaclesFrame()', ctx); return ctx.worldObstacles.filter(o => o.parkedMachine === 'w').length; };
+    assert.equal(n(), 2, 'its body and its arm'); ctx.maintLiftHold = { id: 'w', work: null }; assert.equal(n(), 1, 'its body alone while he hooks something on'); ctx.maintLiftHold = null; assert.equal(n(), 2, 'and both again');
   });
 
   it('the tow truck has its own parts and is serviced like the other machines', () => {

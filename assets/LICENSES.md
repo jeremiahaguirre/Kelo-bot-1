@@ -227,6 +227,9 @@ at real sizes, with plain PBR colours and no textures. Original work for this pr
 |---|---|---|---|---|
 | `items/claw-hammer.glb` | 10 KB | `claw-hammer.py` | CC0 1.0 (original work) | hammer, claw hammer |
 | `items/hanger-tee.glb` | 14 KB | `hanger-tee.py` (+ `garment_lib.py`) | CC0 1.0 (original work) | LA clothing store: a youth L tee on a 14 in hanger |
+| `items/coat-hook.glb` | 20 KB | `coat-hook.py` | CC0 1.0 (original work) | the brass hook in LA's fitting booths |
+| `items/campfire.glb` | 85 KB | `campfire.py` | CC0 1.0 (original work) | the campfire's stones, burnt logs, ash and coals |
+| `items/campfire-log.glb` | 56 KB | `campfire-log.py` | CC0 1.0 (original work) | the logs he sits on at the campfire |
 | `items/hanger-jacket.glb` | 19 KB | `hanger-jacket.py` (+ `garment_lib.py`) | CC0 1.0 (original work) | LA clothing store: a youth L jacket on a 14 in hanger |
 | `items/hanger-wetsuit.glb` | 12 KB | `hanger-wetsuit.py` (+ `garment_lib.py`) | CC0 1.0 (original work) | LA Pacific Surf Co.: a youth fullsuit on a 14 in hanger |
 | `items/shovel.glb` | 8 KB | `shovel.py` | CC0 1.0 (original work) | shovel, spade |
@@ -499,6 +502,7 @@ Original work made for Kelo-1 in Blender 4.0 by the scripts in `tools/blender/la
 | `la-vehicles/carousel-horse-far.glb` | 850 KB | CC0 1.0 (original work) | the same horses from further off: one skin with its carving on pictures baked from the carved one (`js/lacoast.js`) |
 | `la-vehicles/carousel.glb` | 1.9 MB | CC0 1.0 (original work) | the pier carousel's platform, drum with painted panels, ceiling, rounding boards, posts, canopy and dome (`js/lacoast.js`) |
 | `la-vehicles/coaster-car.glb` | 67 KB | CC0 1.0 (original work) | the pier's roller coaster cars, `tools/blender/la-vehicles/coaster_car.py` (`js/lacoast.js`) |
+| `la-vehicles/train-inside.glb` | 754 KB | CC0 1.0 (original work) | the inside of the LA train: seats, cabin, door leaves, `tools/blender/la-vehicles/train_inside.py` (`js/latrain.js`) |
 
 ## LA Studio Lot and film-set equipment (`assets/models/studio/`)
 Original work made for Kelo-1 in Blender 4.0 by `tools/blender/studio/build_all.py` (CC0 1.0: no rights reserved). Wired into `js/lastudio.js`.

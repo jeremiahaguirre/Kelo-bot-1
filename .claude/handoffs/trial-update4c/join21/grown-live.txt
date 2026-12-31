@@ -1,0 +1,16 @@
+do:visitLookSpot | true | 11.3 s | he 0 veh 0 | let None | Here I am. This is the spot you pointed at.
+do:flyBuiltAirplane | false | 638.2 s | he 3.89 veh 0 | let None | Over the pass to the north yard, wide in the bends. Under the bridge there is room: the wings are of
+do:tradeCounterVisit | true | 12.3 s | he 0 veh 0 | let None | Sold 20 × a small square bale of alfalfa-grass hay and 40 t crushed aggregate and more for $3312.00 
+do:mowTheLawn | {"ok":true,"reason":""} | 208.6 s | he 0.76 veh 0 | let None | All mown, and the battery is back on its charger. Look at those stripes!
+do:cleanTheSolarPanels | {"ok":true,"reason":""} | 217.1 s | he 9.51 veh 0 | let None | The solar panel shines again, and the ladder is back on its wall.
+do:solarBringHome | {"ok":true,"reason":""} | 143.9 s | he 2.1 veh 0 | let None | There. Ladder, brush and hose, all on the wall beside my house.
+do:forkliftMovePallet | true | 112.4 s | he 0 veh 0 | let None | Pallet of glass batch delivered. Forklift back on charge at 80%.
+do:forkliftNorthSetUp | false | 3 s | he 0 veh 0 | let None | The new forklift is here. Its charger goes on the big hangar's back wall, by parking 3.
+do:lineBringIn | false | 3 s | he 0 veh 0 | let None | The new forklift is here. Its charger goes on the big hangar's back wall, by parking 3.
+do:forkliftFetchPoCrate | false | 3 s | he 0 veh 0 | let None | The new forklift is here. Its charger goes on the big hangar's back wall, by parking 3.
+do:fuelDepotRefuel | true | 96.1 s | he 0.6 veh 0 | let None | Nozzle in: 280 L of diesel from the depot tank.
+do:loadingBayRun | true | 37.3 s | he 0.23 veh 0 | let None | Unloading the shop's goods.
+do:vorderDeliverAndFulfil | delivered | 140 s | he 0 veh 0 | let None | Fulfilled an online workshop order, "Workshop order: A hand-turned walnut bowl", and earned $28.00 C
+do:goFishing | true | 175.1 s | he 0 veh 0 | let None | I wasn't hungry, so I slipped it back into the water and watched it swim away.
+do:paveWithOwnAsphalt | nothing-to-pave | 0 s | he 0 veh 0 | let None | All my roads are paved or I have none. Making asphalt now would just cool and go to waste.
+do:runAsphaltPlant | true | 416.9 s | he 0.53 veh 0 | let None | Five tonnes of hot mix, 155 °C. Now it has to go down before it cools!

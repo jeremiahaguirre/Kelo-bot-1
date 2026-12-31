@@ -42,15 +42,96 @@ function laTrainMaterials() {
         doorGlass: new THREE.MeshStandardMaterial({ color: 0x23323f, roughness: 0.08, metalness: 0.2, transparent: true, opacity: 0.42, depthWrite: false, side: THREE.DoubleSide }),
         floor: floorMaterial('vinyl', { still: false, size: null, color: 0x8f969e, contrast: 0.55, rough: 0.55 }), floorLine: std(0xf2c230, 0.6), wall: std(0xdfe4ea, 0.6, 0.05), ceiling: std(0xf1f3f5, 0.7),
         lamp: new THREE.MeshStandardMaterial({ color: 0xffffff, emissive: 0xfff0d2, emissiveIntensity: 0.75, roughness: 0.4 }),
+        lampIn: new THREE.MeshStandardMaterial({ color: 0xffffff, emissive: 0xfff3dc, emissiveIntensity: 1.05, roughness: 0.5 }),   // (the strips' diffusers seen from inside: lit, a little lighter than the ceiling they light)
         seat: std(0x234a8c, 0.9, 0.0), seatTrim: std(0x3b3f46, 0.5, 0.4), pole: std(0xf2c230, 0.72, 0.05), rail: std(0xb8bec6, 0.3, 0.85),
         head: new THREE.MeshStandardMaterial({ color: 0xffffff, emissive: 0xfff3c4, emissiveIntensity: 2.2 }),
         tail: new THREE.MeshStandardMaterial({ color: 0x400000, emissive: 0xff2a2a, emissiveIntensity: 1.6 }),
         sign: new THREE.MeshStandardMaterial({ color: 0x111111, emissive: 0xffb020, emissiveIntensity: 1.2 }),
         proxy: new THREE.MeshBasicMaterial({ visible: false })
       };
+      // (the inside's model, below: moquette, and small things of any colour, each coloured at its corners; what they give back of the light is their own colour)
+      laTrainMats.cloth = new THREE.MeshLambertMaterial({ color: 0xffffff, map: laMoquette(), emissive: 0xffffff, emissiveIntensity: 0.55 });
+      laTrainMats.trim = new THREE.MeshLambertMaterial({ color: 0xffffff, vertexColors: true, emissive: 0xffffff, emissiveIntensity: LA_TRAIN_FILL.wall });
+      laTrainMats.trim.defines = { ...laTrainMats.trim.defines, KELO_LINEAR_COLORS: '' };   // (a loaded model's corner colours are linear: js/lighting.js)
+      for (const n of ['cloth', 'trim']) {
+        laTrainMats[n].onBeforeCompile = sh => { sh.fragmentShader = sh.fragmentShader.replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n\ttotalEmissiveRadiance *= diffuseColor.rgb;'); };
+        laTrainMats[n].customProgramCacheKey = () => 'la-train-fill';
+      }
       for (const n in LA_TRAIN_FILL) { const m = laTrainMats[n]; if (m.emissive) { m.emissive.copy(m.color); m.emissiveIntensity = LA_TRAIN_FILL[n]; } }
       return laTrainMats;
     }
+
+// The seats' cloth: a blue moquette with a small woven figure, LA_MOQUETTE units a tile
+const LA_MOQUETTE = 0.42;
+function laMoquette() {
+      const c = document.createElement('canvas'), n = c.width = c.height = 128, g = c.getContext('2d');
+      g.fillStyle = '#234a8c'; g.fillRect(0, 0, n, n);
+      // (the weave: rows of loops, every other one half a loop on)
+      for (let y = 0; y < n; y += 4) for (let x = (y / 4 % 2) * 2; x < n; x += 4) { g.fillStyle = (x * 7 + y * 13) % 5 < 2 ? '#1c3e78' : '#2a549c'; g.fillRect(x, y, 2, 2); }
+      const fig = (x, y, k, a) => { g.fillStyle = a; for (let i = 0; i < 5; i++) g.fillRect(x + i * 4, y + k * i * 4, 7, 4); };
+      fig(10, 14, 1, '#6f9bd8'); fig(74, 78, 1, '#6f9bd8'); fig(78, 34, -1, '#16315f'); fig(14, 98, -1, '#16315f');
+      for (const [x, y] of [[48, 52], [112, 116]]) { g.fillStyle = '#e2a13a'; g.fillRect(x, y, 6, 6); }
+      const tex = new THREE.CanvasTexture(c); tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+      return tex;
+    }
+
+// The inside of the cars (assets/models/la-vehicles/train-inside.glb, tools/blender/la-vehicles/train_inside.py): seat (a pair, drawn as often as there are),
+// cabin (all that stands still in a car with its cab at +x), leaf (of a door);
+// seat_far and cabin_far the same in few plain shapes (laInsideNear). It is fetched with LA's scripts and before a train is built (laTripStart),
+// its shapes are shared by both cars and every train; without it a car is furnished with the plain shapes drawn below
+const LA_INSIDE_MATS = { tr_cloth: 'cloth', tr_trim: 'trim', tr_metal: 'rail', tr_wall: 'wall', tr_lamp: 'lampIn', tr_pole: 'pole', tr_body: 'body', tr_glass: 'doorGlass' };
+let laInsideParts = null;
+function laTrainInsideLoad() {
+      if (laInsideParts || typeof laFetchVehicleGlb !== 'function') return Promise.resolve(laInsideParts);
+      return laFetchVehicleGlb('train-inside.glb').then(root => (laInsideParts = laInsideParts || (root && laInsideOpen(root))));
+    }
+// The parts in the game's units, each in its own frame: { seat, cabin, leaf: [{ geo, mat }] }
+function laInsideOpen(root) {
+      const out = {}, big = new THREE.Matrix4().makeScale(LA_U, LA_U, LA_U);
+      root.updateMatrixWorld(true);
+      for (const n of ['seat', 'cabin', 'leaf', 'seat_far', 'cabin_far']) {
+        const node = root.getObjectByName(n), inv = node && new THREE.Matrix4().copy(node.matrixWorld).invert(), list = out[n] = [];
+        if (!node) return null;
+        node.traverse(o => {
+          const mat = o.isMesh && LA_INSIDE_MATS[String(o.material.name).replace(/[._]\d{3}$/, '')]; if (!mat) return;
+          const geo = o.geometry.clone().applyMatrix4(new THREE.Matrix4().multiplyMatrices(big, new THREE.Matrix4().multiplyMatrices(inv, o.matrixWorld)));
+          if (mat === 'cloth') laTileUVs(geo, geo.attributes.position, geo.attributes.normal, LA_MOQUETTE);
+          geo.computeBoundingSphere(); geo.computeBoundingBox();
+          list.push({ geo, mat });
+        });
+      }
+      return out;
+    }
+// One part of it as meshes of this group; many: room for so many of them (instances, their places set later)
+const LA_INSIDE_CASTS = { cloth: true, pole: true };
+function laInsidePut(g, part, many = 0) {
+      const M = laTrainMaterials();
+      return laInsideParts[part].map(({ geo, mat }) => {
+        const m = many ? new THREE.InstancedMesh(geo, M[mat], many) : new THREE.Mesh(geo, M[mat]);
+        if (many) { m.count = 0; m.frustumCulled = false; }
+        m.name = 'la-train-' + part + '-' + mat;
+        m.userData.laKeep = true;
+        m.castShadow = Boolean(LA_INSIDE_CASTS[mat]) || (part === 'leaf' && mat === 'body'); m.receiveShadow = true;
+        g.add(m);
+        return m;
+      });
+    }
+// Which seats and which cabin are drawn in full: from outside none (through the windows, tens of units off, the plain ones look the same), in the car those
+// about the lens. All in full were 83000 triangles a car, and a train's frame a third slower without a graphics card. Asked each frame;
+// done again only when the lens is LA_INSIDE_STEP further along
+const LA_INSIDE_FULL = 7.5, LA_INSIDE_STEP = 1.2, laInsideAt = new THREE.Vector3();
+function laInsideNear(car, lens = typeof camera !== 'undefined' ? camera : null) {
+      const I = car.inside; if (!I) return;
+      const p = lens && car.group.worldToLocal(laInsideAt.copy(lens.position)), near = Boolean(p && Math.abs(p.x) < LA_CAR.len / 2 + 5 && Math.abs(p.z) < LA_CAR.w / 2 + 5 && p.y > -1 && p.y < 9);
+      if (near === I.near && (!near || Math.abs(p.x - I.x) < LA_INSIDE_STEP)) return;
+      I.near = near; I.x = near ? p.x : 0;
+      I.room.visible = near; I.roomFar.visible = !near;
+      let a = 0, b = 0;
+      I.pairs.forEach(q => { const full = near && Math.abs(q.elements[12] - p.x) < LA_INSIDE_FULL, k = full ? a++ : b++; (full ? I.seats : I.seatsFar).forEach(m => m.setMatrixAt(k, q)); });
+      I.seats.forEach(m => { m.count = a; m.instanceMatrix.needsUpdate = true; }); I.seatsFar.forEach(m => { m.count = b; m.instanceMatrix.needsUpdate = true; });
+      I.seats.forEach(m => { m.visible = a > 0; });
+    }
+if (typeof keloEveryFrame === 'function') keloEveryFrame(() => { if (typeof laTrip !== 'undefined' && laTrip.train) laTrip.train.cars.forEach(c => laInsideNear(c)); });
 
 // A box in a group (centre x, y, z)
 function laBox(g, w, h, d, mat, x, y, z, opts = {}) {
@@ -241,7 +322,7 @@ function laSignBack(m, words = false) {
 function laBuildCar(cab, label) { return laRunAll(laBuildCarSteps(cab, label)); }
 function* laBuildCarSteps(cab, label) {   // (piece by piece: both cars in one frame were 50 ms as he set off)
       const M = laTrainMaterials(), C = LA_CAR, L = C.len, W = C.w, F = C.floor, H = C.inside;
-      const g = new THREE.Group();
+      const g = new THREE.Group(), IN = laInsideParts;   // (IN: furnished by the model)
       g.name = 'la-train-car';
       const half = L / 2, hw = W / 2, top = F + H;
       const back = half - C.short, lo = cab < 0 ? -half : -back, hi = cab > 0 ? half : back, body = hi - lo, midX = (hi + lo) / 2;   // (from its cab to its coupled end)
@@ -281,11 +362,15 @@ function* laBuildCarSteps(cab, label) {   // (piece by piece: both cars in one f
           laBox(g, len, sill - 0.75, 0.12, M.body, mid, (sill + 0.75) / 2, z);
           laBox(g, len, 0.34, 0.13, M.stripe, mid, sill - 0.32, z + sd * 0.01);
           laBox(g, len, top - head, 0.12, M.body, mid, (head + top) / 2, z);
+          // (lined inside, js/insidecam.js: on the bare outside paint the ceiling's lamp stood as a white patch)
+          laBox(g, len, sill - F, 0.01, M.wall, mid, (F + sill) / 2, z - sd * 0.064, { shadow: false });
+          laBox(g, len, top - head, 0.01, M.wall, mid, (head + top) / 2, z - sd * 0.064, { shadow: false });
           // overhead luggage rack inside above windows
-          laBox(g, len - 0.3, 0.04, 0.42, M.rail, mid, head + 0.12, z - sd * 0.28, { shadow: false });
+          if (!IN) laBox(g, len - 0.3, 0.04, 0.42, M.rail, mid, head + 0.12, z - sd * 0.28, { shadow: false });
           // window piers and glass
           const nWin = Math.max(1, Math.round(len / 2.6)), step = len / nWin;
-          for (let k = 0; k <= nWin; k++) laBox(g, 0.26, head - sill, 0.12, M.body, a + k * step, (sill + head) / 2, z);
+          // (the piers beside a doorway end at it: they stood 13 cm into it, seen through the doors' panes)
+          for (let k = 0; k <= nWin; k++) { const c = a + k * step, p = doors.some(d => Math.abs(c - d) < C.doorW / 2 + 0.01) ? 0.065 * (k ? -1 : 1) : 0, w = p ? 0.13 : 0.26; laBox(g, w, head - sill, 0.12, M.body, c + p, (sill + head) / 2, z); laBox(g, w + 0.002, head - sill + 0.02, 0.01, M.wall, c + p, (sill + head) / 2, z - sd * 0.064, { shadow: false }); }
           const glass = new THREE.Mesh(new THREE.PlaneGeometry(len - 0.1, head - sill), M.glass);
           glass.position.set(mid, (sill + head) / 2, z + sd * 0.02);
           glass.rotation.y = sd > 0 ? 0 : Math.PI;
@@ -293,6 +378,7 @@ function* laBuildCarSteps(cab, label) {   // (piece by piece: both cars in one f
         }
         // above each door
         doors.forEach(d => laBox(g, C.doorW, top - (F + C.doorH), 0.12, M.body, d, (F + C.doorH + top) / 2, z));
+        doors.forEach(d => laBox(g, C.doorW + 0.02, top - (F + C.doorH), 0.01, M.wall, d, (F + C.doorH + top) / 2, z - sd * 0.064, { shadow: false }));
         doors.forEach(d => laBox(g, C.doorW + 0.3, 0.06, 0.02, M.accent, d, F + C.doorH + 0.08, z + sd * 0.07));
       });
       yield;
@@ -312,10 +398,10 @@ function* laBuildCarSteps(cab, label) {   // (piece by piece: both cars in one f
         laBox(g, 0.12, 0.06, 1.8, M.rail, -0.7, top + 1.24, 0);
       }
       laBox(g, body - 0.2, 0.05, W - 0.3, M.ceiling, midX, top - 0.02, 0, { shadow: false });
-      [-0.9, 0.9].forEach(z => laBox(g, L - 1.4, 0.04, 0.22, M.lamp, 0, top - 0.06, z, { shadow: false }));
+      if (!IN) [-0.9, 0.9].forEach(z => laBox(g, L - 1.4, 0.04, 0.22, M.lamp, 0, top - 0.06, z, { shadow: false }));
       // Grab rails along the ceiling and poles by the doors
-      [-1.0, 1.0].forEach(z => laCyl(g, 0.035, 0.035, L - 1.6, M.rail, 0, top - 0.5, z, 8, { rz: Math.PI / 2, shadow: false }));
-      doors.forEach(d => [-1, 1].forEach(ox => laCyl(g, 0.04, 0.04, H, M.pole, d + ox * 1.45, F + H / 2, 0.55 * ox, 10)));
+      if (!IN) [-1.0, 1.0].forEach(z => laCyl(g, 0.035, 0.035, L - 1.6, M.rail, 0, top - 0.5, z, 8, { rz: Math.PI / 2, shadow: false }));
+      if (!IN) doors.forEach(d => [-1, 1].forEach(ox => laCyl(g, 0.04, 0.04, H, M.pole, d + ox * 1.45, F + H / 2, 0.55 * ox, 10)));
       yield;
       // Ends: a plain end wall with a gangway door, or the driving cab with its sloped nose
       [-1, 1].forEach(sd => {
@@ -353,13 +439,14 @@ function* laBuildCarSteps(cab, label) {   // (piece by piece: both cars in one f
           g.add(nose);
         } else {
           laBox(g, 0.12, top - 0.75, W - 0.12, M.body, x, (top + 0.75) / 2, 0);
+          laBox(g, 0.01, H, W - 0.24, M.wall, x - sd * 0.064, F + H / 2, 0, { shadow: false });
           // gangway door (a window in it) inside
-          laBox(g, 0.05, 2.6, 1.3, M.doorGlass, x - sd * 0.07, F + 1.6, 0, { shadow: false });
+          if (!IN) laBox(g, 0.05, 2.6, 1.3, M.doorGlass, x - sd * 0.07, F + 1.6, 0, { shadow: false });
         }
       });
       yield;
       // Seats: bays of four facing four (two each side of the aisle, two rows facing each other)
-      const seats = [];
+      const seats = [], pairs = []; let inside = null;
       // (a bay runs to 1.4 either side of its middle: up to the cab wall at the cab end, the gangway at the other)
       const passCab = cab ? Math.min(Math.abs(cabEnd) - 0.3, half - 0.4) : half - 0.4;
       LA_BAYS.forEach(c => {
@@ -369,18 +456,26 @@ function* laBuildCarSteps(cab, label) {   // (piece by piece: both cars in one f
           const rx = c - dir * 0.8;
           [-1, 1].forEach(side => {
             const zc = side * (LA_SEAT_Z[0] + LA_SEAT_Z[1]) / 2;
+            LA_SEAT_Z.forEach(sz => seats.push({ x: rx, z: side * sz, dir, h: LA_SEAT_H, side, aisle: sz === LA_SEAT_Z[0], taken: false }));
+            if (IN) { pairs.push(new THREE.Matrix4().makeRotationY(dir > 0 ? 0 : Math.PI).setPosition(rx, F, zc)); return; }
             laBox(g, 0.66, 0.16, 1.5, M.seat, rx, F + LA_SEAT_H - 0.08, zc);
             laBox(g, 0.14, 0.86, 1.5, M.seat, rx - dir * 0.36, F + LA_SEAT_H + 0.38, zc, { rz: dir * 0.12 });
             laBox(g, 0.5, LA_SEAT_H - 0.16, 1.3, M.seatTrim, rx, F + (LA_SEAT_H - 0.16) / 2, zc);
             laBox(g, 0.12, 0.12, 1.5, M.seatTrim, rx - dir * 0.36, F + LA_SEAT_H + 0.86, zc);
-            LA_SEAT_Z.forEach(sz => seats.push({ x: rx, z: side * sz, dir, h: LA_SEAT_H, side, aisle: sz === LA_SEAT_Z[0], taken: false }));
           });
         });
         // a little table under the windows between facing rows
-        [-1, 1].forEach(side => laBox(g, 0.7, 0.06, 0.4, M.seatTrim, c, F + 0.9, side * (hw - 0.4)));
+        if (!IN) [-1, 1].forEach(side => laBox(g, 0.7, 0.06, 0.49, M.seatTrim, c, F + 0.9, side * (hw - 0.36)));
       });
+      if (IN) {
+        inside = { pairs, near: null, x: 0, seats: laInsidePut(g, 'seat', pairs.length), seatsFar: laInsidePut(g, 'seat_far', pairs.length) };
+        [['room', 'cabin'], ['roomFar', 'cabin_far']].forEach(([n, part]) => { const r = inside[n] = new THREE.Group(); r.position.y = F; r.rotation.y = cab < 0 ? Math.PI : 0; r.userData.laKeep = true; laInsidePut(r, part); g.add(r); });
+        laInsideNear({ group: g, inside }, null);
+      }
+      // The sill of each door, up to its shut leaves (without it one saw the ground go by under them)
+      doors.forEach(d => [-1, 1].forEach(sd => laBox(g, C.doorW, 0.04, 0.1, M.rail, d, F - 0.016, sd * (hw - 0.07), { shadow: false })));
       // Yellow lines on the floor at each door
-      doors.forEach(d => laBox(g, C.doorW, 0.012, 0.12, M.floorLine, d, F + 0.006, 0, { shadow: false }));
+      if (!IN) doors.forEach(d => [-1, 1].forEach(sd => laBox(g, C.doorW, 0.012, 0.12, M.floorLine, d, F + 0.006, sd * (hw - 0.34), { shadow: false })));
       yield;
       // Doors: two leaves each side of each doorway, sliding apart along the outside of the body
       const doorList = [];
@@ -389,9 +484,13 @@ function* laBuildCarSteps(cab, label) {   // (piece by piece: both cars in one f
           const leaf = new THREE.Group();
           leaf.userData.laKeep = true;
           const w = C.doorW / 2;
-          laBox(leaf, w - 0.02, C.doorH, 0.07, M.body, 0, C.doorH / 2, 0);
-          laBox(leaf, w - 0.3, 1.5, 0.08, M.doorGlass, 0, C.doorH * 0.62, 0, { shadow: false });
-          laBox(leaf, w - 0.02, 0.1, 0.08, M.stripe, 0, 0.95, 0);
+          if (IN) { laInsidePut(leaf, 'leaf'); leaf.rotation.y = side > 0 ? 0 : Math.PI; }
+          else {
+            laBox(leaf, w - 0.02, C.doorH, 0.07, M.body, 0, C.doorH / 2, 0);
+            laBox(leaf, w - 0.02, C.doorH, 0.01, M.wall, 0, C.doorH / 2, -side * 0.038, { shadow: false });
+            laBox(leaf, w - 0.3, 1.5, 0.08 + 0.02, M.doorGlass, 0, C.doorH * 0.62, 0, { shadow: false });
+            laBox(leaf, w - 0.02, 0.1, 0.08, M.stripe, 0, 0.95, 0);
+          }
           leaf.userData.closedX = d + lr * w / 2;
           leaf.userData.openX = d + lr * (w / 2 + w - 0.1);
           leaf.position.set(leaf.userData.closedX, F, side * (hw + 0.02));
@@ -419,7 +518,7 @@ function* laBuildCarSteps(cab, label) {   // (piece by piece: both cars in one f
       // doorway thresholds are floor too
       doors.forEach(d => [-1, 1].forEach(sd => { const t = laBox(g, C.doorW, 0.1, 0.4, M.proxy, d, F - 0.05, sd * (hw - 0.05), { shadow: false }); t.userData.laKeep = true; t.userData.laFloor = true; }));
       yield* laMergeStaticSteps(g);
-      return { group: g, seats, doors: doorList, cab, floor };
+      return { group: g, seats, doors: doorList, cab, floor, inside };
     }
 
 // The whole train: two cars, cabs at both ends. LA_TRAIN_LAMP: each car's light, LA_TRAIN_FALL: how fast it falls off (hardly: a row of lamps is even;
@@ -519,7 +618,8 @@ function laDisposeTrain(train) {
       if (train.group.parent) train.group.parent.remove(train.group);
       if (typeof shaderWarmForget === 'function') shaderWarmForget(train.group);
       train.group.traverse(o => {
-        if (o.geometry) o.geometry.dispose();
+        if (o.geometry) o.geometry.dispose();   // (the inside's shapes are shared: the next train sends them to the card again)
+        if (o.isInstancedMesh && o.dispose) o.dispose();
         if (o.material && o.material.map && !Object.values(laTrainMaterials()).includes(o.material)) { o.material.map.dispose(); o.material.dispose(); }
       });
     }

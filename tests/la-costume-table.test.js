@@ -40,7 +40,7 @@ describe('the studio costume shelves', () => {
     assert.ok(!/laSetStageCostume\(costume\.wear\)/.test(mk), 'not the whole costume at once');
     assert.ok(/await laCostumeReturn\(W2\)/.test(src), 'given back after the shoot');
     const on = src.slice(src.indexOf('async function laCostumeOn'), src.indexOf('async function laCostumeReturn'));
-    assert.ok(/from: p\.holder/.test(on) && /to: laCostumeHeadPoint\(p\)/.test(on), 'from the table to his head through his hands');
+    assert.ok(/laTake\(copy, p\.holder\.getWorldPosition/.test(on) && /p\.holder\.visible = false/.test(on) && /to: laCostumeHeadPoint\(p\)/.test(on), 'from the table to his head through his hands');
   });
 });
 

@@ -36,6 +36,10 @@ describe('What is solid near him in a big world', () => {
     for (let i = 0; i < 100 && c.ctx.kept().walk; i++) c.ctx.look(T, 6);
     assert.equal(c.ctx.kept().items.length, 4000);
   });
+  it('a wall 190 long in one of LA\'s joined meshes is met; the ground of a lot, a street, and what is as big as the town are not', () => {
+    const c = make(), long = (h, u, L = 190) => { const m = new THREE.Mesh(new THREE.BoxGeometry(L, h, 1), c.mat); m.position.copy(T); Object.assign(m.userData, u); c.town.add(m); return m; }, met = [long(4, { lotAt: [0, 36] }), long(4, { lotWall: true })], not = [long(0.1, { lotWall: true }), long(4, {}), long(4, { lotAt: [0, 36] }, 700)]; c.scene.updateMatrixWorld(true);
+    const l = Array.from(c.ctx.look(T, 6)); for (const m of met) assert.ok(l.includes(m)); for (const m of not) assert.ok(!l.includes(m));
+  });
   it('a small world is walked as before, and a world that is gone is let go of', () => {
     const s = make(200); assert.deepEqual(ids(s.ctx.look(T, 6)), ids(s.all(T, 3.2))); assert.equal(s.ctx.kept(), null);
     const c = make(); c.ctx.look(T, 6); c.scene.remove(c.town); c.clock.t += 600; assert.equal(c.ctx.look(T, 6).length, 0); assert.equal(c.ctx.kept(), null);

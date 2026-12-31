@@ -3,8 +3,8 @@
 // Every frame before it went through laRest as in play (scripts/la-rest-day.js), so the first picture is what a player would have got. Then the same with KELO_LA_REST_OFF, twice.
 // SETTLE=8: so many pictures drawn with it first (the far horizon comes to rest over some five pictures drawn, with it and without alike). ONLY=moving: only the words with that in them
 // Writes <scene>-<n>.jpg (left with it, right without) and prints: dots that differ by more than 2 of 255 with it against without, and without against without; `out`: how many parts sat out the drawing
-const fs = require('fs'), path = require('path'), { execFileSync } = require('child_process'), { chromium } = require('playwright'), { serve } = require('./perf-lib.cjs'), { CLOCK } = require('./solid-check.cjs');
-const [SITE, OUT, SCENE, LEVEL = 'high', HOUR = '12'] = process.argv.slice(2), D = path.join(__dirname, '../.claude/handoffs/la-check/lib.js');
+const fs = require('fs'), path = require('path'), { execFileSync } = require('child_process'), { chromium } = require('playwright'), { serve, levelOf } = require('./perf-lib.cjs'), { CLOCK } = require('./solid-check.cjs');
+const [SITE, OUT, SCENE, LEVEL = 'high', HOUR = '12'] = process.argv.slice(2), D = path.join(__dirname, '../.claude/handoffs/la-check/lib.js'); levelOf(LEVEL);
 // go: what he does; at: asked every third frame, a word when a picture is wanted (each word once)
 const SCENES = {
   door: { go: `await enter(false); await near('sunsetThreads'); laLifeNow.arrivedInAct = false; walletEarn(3000, 'test', 'test'); LA_ACTIVITIES.find(a => a.key === 'shop:sunsetThreads').run(laWorld);`, at: `(() => { const d = laWorld.shops.sunsetThreads.door, D = (laWorld.polDoors || []).filter(q => q.getOpen).sort((a, b) => away(a.group) - away(b.group))[0]; const k = D ? D.getOpen() : 0; const t = k > 0.95 ? 'open' : k > 0.35 && k < 0.7 ? 'half' : ''; return t; })()` },

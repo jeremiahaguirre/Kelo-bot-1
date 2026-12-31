@@ -96,6 +96,10 @@ function cabPace(T, key, at, full, dt) {
       return was === undefined || !(dt > 0) || !Number.isFinite(at) ? 0 : Math.max(-1, Math.min(1, (at - was) / dt / full));
     }
 // The forklift's two levers by the mast's own moves, and his hand over to the one that works (at rest on the lift lever; js/kelo-cab.js C.mast)
+// Which way what he holds there runs, in the world: the lever up through his fist, the rim round the wheel (js/kelo-clips.js keloClipRideReach, js/kelo-ik.js:
+// his fist turns to it and shuts on it. His fingers stood open beside both)
+function cabAlongLever(o, out) { return out.copy(o.position).normalize().transformDirection(o.parent.matrixWorld); }
+function cabAlongRim(o, out) { return out.crossVectors(o.userData.rimAxis, o.position).normalize().transformDirection(o.parent.matrixWorld); }
 function cabMastHand(T, u, dt, riding) {
       const M = T.C && T.C.mast; if (!M) return;
       const on = riding ? 1 : 0, up = u.carriage ? cabPace(T, 'mastLift', u.carriage.position.y, 0.28, dt) * on : 0, tip = u.mast ? cabPace(T, 'mastTilt', u.mast.rotation.z, 0.11, dt) * on : 0;
@@ -103,6 +107,7 @@ function cabMastHand(T, u, dt, riding) {
       const want = Math.abs(tip) > 0.08 && Math.abs(up) < 0.08 ? 1 : Math.abs(up) > 0.08 || !on ? 0 : M.want || 0; M.want = want;
       M.k = M.k === undefined ? want : M.k + Math.max(-dt / 0.3, Math.min(dt / 0.3, want - M.k));
       const h = T.C.hand.l, k = M.k * M.k * (3 - 2 * M.k); if (!h || h.parent !== T.ctl.lift) return;
+      h.userData.along = cabAlongLever; if (T.one) { T.one.o.userData.along = cabAlongRim; T.one.o.userData.rimAxis = T.on.ax; }
       h.position.copy(M.lift.position); if (k > 0) { T.ctl.lift.updateWorldMatrix(true, false); M.tilt.updateWorldMatrix(true, false); h.position.lerp(T.ctl.lift.worldToLocal(M.tilt.getWorldPosition(_cwV)), k); }
     }
 // Joysticks, levers and handlebars (x forward, y up, z to his right: +z tips one back, +x to his right)

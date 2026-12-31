@@ -263,7 +263,7 @@ function parkObstaclesFrame() {
         const pose = parkPoseKey(vehicleMeshes[v.id]);
         if (parkPoseKeys[v.id] !== pose) { delete parkBodies[v.id]; parkPoseKeys[v.id] = pose; }
         return `${v.id}:${v.x},${v.z},${v.rotY || 0}:${pose}${v.kind === 'lowloader' ? ':' + (Number(v.trailerYaw) || 0).toFixed(2) : ''}`;
-      }).join('|') + '|' + state.riding + '|' + (typeof maintLiftHold !== 'undefined' && maintLiftHold && maintLiftHold.work || ''), tools = !state.riding && typeof farmToolsStanding === 'function' ? farmToolsStanding() : null;   // (and the farm's tools in their row: he brushed 7.5 cm into the mower's wheel on his way to the tractor)
+      }).join('|') + '|' + state.riding + '|' + (typeof maintLiftHold !== 'undefined' && maintLiftHold && (maintLiftHold.work || '') + '/' + maintLiftHold.id || ''), tools = !state.riding && typeof farmToolsStanding === 'function' ? farmToolsStanding() : null;   // (and the farm's tools in their row: he brushed 7.5 cm into the mower's wheel on his way to the tractor)
       if (key === parkObsKey && tools === parkTools) return;
       parkObsKey = key; parkTools = tools;
       if (parkObs.length) { worldObstacles = worldObstacles.filter(o => !o.parkedMachine); parkObs = []; }
@@ -273,7 +273,9 @@ function parkObstaclesFrame() {
         const two = v.kind === 'lowloader' && typeof llTwoBoxes === 'function' ? llTwoBoxes(v, v.x, v.z, a, b.cx - b.len / 2, b.cx + b.len / 2) : null;
         if (two) for (const q of two) parkObs.push(obstacleBox(q.x, q.z, q.hl, b.half, { rot: q.a, parkedMachine: v.id }));
         else parkObs.push(obstacleBox(v.x + fx * b.cx, v.z + fz * b.cx, b.len / 2, b.half, { rot: a, parkedMachine: v.id }));
-        for (const q of parkStandsOut(v, vehicleMeshes[v.id], b)) parkObs.push(obstacleBox(v.x + Math.cos(a) * q.x + Math.sin(a) * q.z, v.z - Math.sin(a) * q.x + Math.cos(a) * q.z, q.hl, q.hw, { rot: a + q.a, parkedMachine: v.id }));
+        // (not the tow truck's wheel-lift while he works at it: its arm has a shape of its own then, js/maintenance.js maintLiftGround. This one shut the levers to him, 1.3 u off, and
+        // the pickup was never lifted)
+        if (!(typeof maintLiftHold !== 'undefined' && maintLiftHold && maintLiftHold.id === v.id)) for (const q of parkStandsOut(v, vehicleMeshes[v.id], b)) parkObs.push(obstacleBox(v.x + Math.cos(a) * q.x + Math.sin(a) * q.z, v.z - Math.sin(a) * q.x + Math.cos(a) * q.z, q.hl, q.hw, { rot: a + q.a, parkedMachine: v.id }));
         // (where its house has it: an excavator beside a truck it has loaded holds its arm over the dig, not ahead)
         const bm = b.bucket && vehicleMeshes[v.id], sw = a + (bm && bm.userData.house ? bm.userData.house.rotation.y : 0);
         if (b.bucket) parkObs.push({ x: v.x + Math.cos(sw) * b.bucket.lx, z: v.z - Math.sin(sw) * b.bucket.lx, r: b.bucket.r, parkedMachine: v.id });

@@ -1,0 +1,5 @@
+22 cards with a thing, 1 with a miss
+| Renting a surfboard | la:coast:pacificSurf | 7.5 s | A surfboard |  |  | NOT TOUCHED 8 cm |  |  | mid 8/0.85
+IN HIS BODY: 1 cards
+| Giving the costume back | la:studio:act | la-costume-cap | 17 % of 6 | to 4.1 cm in his head | standing
+JUMPED INTO HIS HAND: 0 cards of 14 takings

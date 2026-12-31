@@ -1542,6 +1542,42 @@ function makerSeatArm() {
       }
       A.copy(a0); E.copy(e0); return best;
     }
+// Onto a seat and off it again: from where he stands round and back to it first, then down (makerSeat.move(0, 1)), up the same way (move(1, 0)).
+// spot, face: where he sits and the way he looks there; y: how high the seat is (a seat he made, the logs at the fire: js/pastimes.js)
+function makerSit(spot, face, y, mesh = null) {
+      const ease = k => k * k * (3 - 2 * k), stood = { x: state.botPos.x, z: state.botPos.z, r: state.botRotY }, turn = Math.atan2(Math.sin(face - stood.r), Math.cos(face - stood.r));
+      // (first round to his place before it, his back to it, never through it; then his hips back and down, his feet where they are. plant: how far before the seat that is)
+      const before = 0.5, wa = Math.atan2(stood.x - spot.x, stood.z - spot.z), wr = Math.hypot(stood.x - spot.x, stood.z - spot.z), round = Math.atan2(Math.sin(face - wa), Math.cos(face - wa)), way = Math.abs(round) * Math.max(wr, before) + Math.abs(wr - before), walk = 300 + 900 * way, down = 2000;
+      makerSeat = { y, mesh, k: 0, spot, plant: before };
+      // (k: 0 beside it, standing; 1 on it)
+      const S = makerSeat, laps = makerLaps(), hands = on => { if (on) { if (typeof setKeloReach === 'function' && keloGroup) setKeloReach(laps, 60 * 60000, { held: true }); } else if (typeof clearKeloReach === 'function') clearKeloReach(laps); };
+      S.off = () => hands(false);
+      S.move = async (from, to) => { if (to < 1) hands(false); await keloTween(walk + down, t => {
+        const q = (from + (to - from) * t) * (walk + down), e = ease(Math.min(1, q / walk)), k = Math.max(0, (q - walk) / down), r = (wr + (before - wr) * e) * (1 - ease(Math.min(1, k / 0.85))), a = wa + round * e;
+        state.botPos = { x: spot.x + Math.sin(a) * r, z: spot.z + Math.cos(a) * r };
+        state.targetPos = { ...state.botPos };
+        state.botRotY = stood.r + turn * e;
+        S.k = ease(k);
+      }); if (to >= 1 && makerSeat === S) hands(true); };
+      return S;
+    }
+// His palms flat on his thighs, a hand behind the knee (his arms' own bend left them in the air beside them)
+function makerLaps() {
+      const V = () => new THREE.Vector3(), q = { l: V(), r: V(), nl: V(), nr: V(), held: true }, a = V(), b = V(), y = V();
+      const lay = (hip, knee, p, n) => { hip.getWorldPosition(a); knee.getWorldPosition(b); y.copy(b).sub(a).normalize(); n.set(0, 1, 0).addScaledVector(y, -y.y).normalize(); p.copy(b).lerp(a, 0.3).addScaledVector(n, KELO_THIGH_R); };
+      return () => { lay(keloLeftLeg, keloLeftKnee, q.l, q.nl); lay(keloRightLeg, keloRightKnee, q.r, q.nr); return q; };
+    }
+// How his legs go on a seat y high over the ground he stands on: his feet flat on it. On a low one (a log) his knees come up and his shins lean out before him
+function makerSitLegs(y, stand) {
+      const hip = y - stand + KELO_THIGH_R, drop = keloSitPose(0, 1.5);
+      if (hip < KELO_LEG_Y - KELO_THIGH + 0.04) { const a = -1.5 - Math.max(0, 0.9 - hip) * 0.8; keloLeftLeg.rotation.x = keloRightLeg.rotation.x = a; keloLeftKnee.rotation.x = keloRightKnee.rotation.x = keloSitKnee(a, hip); }
+      return drop;
+    }
+// His legs on the way down with his feet where they stood: his ankles so far before his hips (ahead) and so far under them (under). His thigh and his knee: { a, b }
+function makerPlantLegs(ahead, under) {
+      const T = KELO_THIGH, C = KELO_SHIN, d = Math.min(T + C - 1e-4, Math.max(Math.abs(T - C) + 1e-3, Math.hypot(ahead, under))), at = (p, q, r) => Math.acos(Math.max(-1, Math.min(1, (p * p + q * q - r * r) / (2 * p * q))));
+      return { a: -(Math.atan2(ahead, under) + at(T, d, C)), b: Math.PI - at(T, C, d) };
+    }
 async function sitOnMadeSeat(name, originLabel = 'Sitting Down') {
       if (!name || state.isBusy || state.isBuilding || state.isPracticing || state.isSleeping) return false;
       state.isPracticing = true;
@@ -1554,7 +1590,7 @@ async function sitOnMadeSeat(name, originLabel = 'Sitting Down') {
         // A spot beside the fire ring with room for the seat and him
         const angles = [0.75, 0.5, 1, 0.25, 1.25, 0, 1.5, 1.75].map(f => f * Math.PI * 2);
         const ring = [1.6, 1.9, 2.3].flatMap(r => angles.map(a => ({ x: fire.x + Math.cos(a) * r, z: fire.z + Math.sin(a) * r })));
-        const spot = ring.find(p => obstacleClearAt(p.x, p.z, 0.45) && getAnalyticalGroundHeight(p.x, p.z) > WATER_LEVEL + 0.1) || openGroundNear({ x: fire.x - 1.8, z: fire.z + 1.6 }, 0.7) || { x: fire.x - 1.8, z: fire.z + 1.6 };
+        const wide = /bench|settle|sofa|couch/i.test(name) ? 0.85 : 0.45, spot = ring.find(p => obstacleClearAt(p.x, p.z, wide) && getAnalyticalGroundHeight(p.x, p.z) > WATER_LEVEL + 0.1) || openGroundNear({ x: fire.x - 1.8, z: fire.z + 1.6 }, 0.7) || { x: fire.x - 1.8, z: fire.z + 1.6 };
         state.currentLocKey = 'custom';
         state.customPlaceName = Math.hypot(spot.x - fire.x, spot.z - fire.z) < 3 ? 'the fire ring by his house' : 'the meadow by his house';
         state.targetPos = { x: spot.x, z: spot.z + 0.6 };
@@ -1588,17 +1624,7 @@ async function sitOnMadeSeat(name, originLabel = 'Sitting Down') {
         show(null);
         const spin = Math.atan2(Math.sin(face - from.y), Math.cos(face - from.y));
         if (Math.hypot(from.p.x - spot.x, from.p.y - gy, from.p.z - spot.z) > 0.02 || Math.abs(spin) > 0.02) await keloTween(700, k => { seatMesh.position.set(from.p.x + (spot.x - from.p.x) * ease(k), from.p.y + (gy - from.p.y) * ease(k), from.p.z + (spot.z - from.p.z) * ease(k)); seatMesh.rotation.y = from.y + spin * ease(k); });
-        const stood = { x: state.botPos.x, z: state.botPos.z, r: state.botRotY };
-        const turn = Math.atan2(Math.sin(face - stood.r), Math.cos(face - stood.r));
-        makerSeat = { y: makerSeatTop(seatMesh, box, face), mesh: seatMesh, k: 0 };
-        // (k: 0 beside it, standing; 1 on it. Round and back to it first, then down; up the same way)
-        makerSeat.move = (from, to) => keloTween(2000, t => {
-          const k = from + (to - from) * t, e = ease(Math.min(1, k / 0.6));
-          state.botPos = { x: stood.x + (spot.x - stood.x) * e, z: stood.z + (spot.z - stood.z) * e };
-          state.targetPos = { ...state.botPos };
-          state.botRotY = stood.r + turn * e;
-          if (makerSeat) makerSeat.k = ease(Math.max(0, (k - 0.4) / 0.6));
-        });
+        makerSit(spot, face, makerSeatTop(seatMesh, box, face), seatMesh);
         await makerSeat.move(0, 1);
         state.moodTitle = `Sitting on the ${plain} he made`.slice(0, 80);
         state.speechBubble = pick([`I made this ${plain} myself, and it holds me. That's the best test there is.`, `Sitting on my own ${plain}. Steady as anything.`, `A seat I made with my own hands, by my own fire ring.`]);
@@ -1615,6 +1641,7 @@ async function sitOnMadeSeat(name, originLabel = 'Sitting Down') {
         await makerSeat.move(1, 0);
         return true;
       } finally {
+        if (makerSeat && makerSeat.off) makerSeat.off();
         makerSeat = null;
         if (seatMesh) {
           // (up again, the same one, from where it stands)
@@ -1636,14 +1663,21 @@ if (typeof poseKeloForWelding === 'function') {
     if (k <= 0) return;
     // (part of the way down: between how he stands and how he sits)
     const parts = [keloLeftLeg, keloRightLeg, keloLeftKnee, keloRightKnee], was = parts.map(o => o.rotation.x);
-    const drop = keloSitPose(0, 1.5), arm = (o, x, z) => { o.rotation.x += (x - o.rotation.x) * k; o.rotation.y *= 1 - k; o.rotation.z += (z - o.rotation.z) * k; };
+    const drop = makerSitLegs(makerSeat.y, stand), arm = (o, x, z) => { o.rotation.x += (x - o.rotation.x) * k; o.rotation.y *= 1 - k; o.rotation.z += (z - o.rotation.z) * k; };
+    const a1 = parts[0].rotation.x, b1 = parts[2].rotation.x;
     parts.forEach((o, i) => { o.rotation.x = was[i] + (o.rotation.x - was[i]) * k; });
     // (his height follows the bend of his legs: straight down at an even pace they folded 0.6 rad in the first frame)
     const down = (1 - Math.cos(k * 1.45)) / (1 - Math.cos(1.45));
     keloGroup.position.set(state.botPos.x, stand + (makerSeat.y - drop - stand) * down, state.botPos.z);
     keloGroup.rotation.set(0, state.botRotY, 0);
+    // (his feet stay before the seat as his hips go back over it and down: they were folded at an even pace instead, and his shins went 20 cm through the log)
+    if (makerSeat.plant && k < 1) {
+      const gone = Math.max(0, Math.min(1, 1 - Math.hypot(state.botPos.x - makerSeat.spot.x, state.botPos.z - makerSeat.spot.z) / makerSeat.plant)), T = KELO_THIGH, C = KELO_SHIN;
+      const ahead = (T * Math.sin(-a1) - C * Math.sin(a1 + b1)) * gone, hip = KELO_LEG_Y + (makerSeat.y - drop - stand) * down, foot = KELO_LEG_Y - T - C, last = KELO_LEG_Y + makerSeat.y - drop - stand - T * Math.cos(a1) - C * Math.cos(a1 + b1);
+      const L = makerPlantLegs(ahead, hip - foot - (last - foot) * down), on = Math.min(1, k / 0.12); parts.forEach((o, i) => { o.rotation.x = was[i] + ((i < 2 ? L.a : L.b) - was[i]) * on; });
+    }
     // (as his seat meets it: where his palms go once he is down)
-    if (!makerSeat.arm) { const y = parts.map(o => o.rotation.x); keloSitPose(0, 1.5); makerSeat.arm = makerSeatArm(); parts.forEach((o, i) => { o.rotation.x = y[i]; }); }
+    if (!makerSeat.arm) { const y = parts.map(o => o.rotation.x); makerSitLegs(makerSeat.y, stand); makerSeat.arm = makerSeatArm(); parts.forEach((o, i) => { o.rotation.x = y[i]; }); }
     const [a, e] = makerSeat.arm;
     arm(keloLeftArm, a, 0.32);
     arm(keloRightArm, a, -0.32);

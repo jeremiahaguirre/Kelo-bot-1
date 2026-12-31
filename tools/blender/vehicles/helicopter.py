@@ -218,8 +218,9 @@ with at(WX + .055, 1.60, 0):       # the passenger's headset: band, two cups, it
 with wall(WX + .020, 1.60, .28, 'x'): box(-.075, .075, -.050, .050, -.002, .002, 'decal_white', 0); [box(-.062, .062 - .03*(i % 2), .030 - i*.017, .036 - i*.017, .002, .003, 'bit_black', 0) for i in range(5)]
 with tag('console'):
     prism([(.76, FLOOR), (.92, FLOOR), (.93, 1.0), (.72, 1.0)], -.085, .085, 'console_grey', b=.015)
-    prism([(.665, .97), (.705, 1.27), (.735, 1.30), (.80, 1.29), (.94, 1.10), (.93, .97)], -.215, .215, B, b=.018)
-with at(.685, 1.12, 0, rz=-7.6), wall(-.0005, 0, 0, '-x'):
+    # (a low desk that slopes to him, as a pedestal's panel does: he reads it looking down, and so does the lens of the view inside, over it from the front)
+    prism([(.668, .965), (.655, 1.005), (.885, 1.205), (.925, 1.205), (.955, 1.15), (.945, .965)], -.215, .215, B, b=.014)
+with at(.7676, 1.1047, 0, rz=-49), wall(-.0005, -.010, 0, '-x'):
     # seven dials as an R22 has them (airspeed, rotor and engine, altimeter; climb, manifold pressure, compass card, engine gauges): a pale ring, black face, marks, the
     # green and yellow arcs and the red line, a white needle; the lamps' row over them, the radio, the switches
     for i, (u, v) in enumerate(((-.145, .085), (-.045, .085), (.055, .085), (.150, .085), (-.145, -.015), (-.045, -.015), (.055, -.015))):
@@ -235,14 +236,13 @@ with at(.685, 1.12, 0, rz=-7.6), wall(-.0005, 0, 0, '-x'):
     for i in range(6): box(-.17+i*.05-.008, -.17+i*.05+.008, -.112, -.084, -.004, .012, 'knob_red' if i == 0 else 'bit_steel', 0)
     for i in range(5): box(-.108+i*.05-.012, -.108+i*.05+.012, .1345, .1445, -.004, .005, ('lamp_red', 'lamp_amber', 'lamp_amber', 'bit_green', 'lamp_red')[i], 0)
 # the console's back, before the lens of the view inside: its cover with four screws and a vent, the wires and tubes that come out of it
-NX, NY = .19, .14; ln = math.hypot(NX, NY); BC = Vector((.87, 1.195, 0)) + Vector((NX/ln, NY/ln, 0))*.0015      # (the slope from (.80, 1.29) down to (.94, 1.10))
-with at(BC.x, BC.y, 0, rz=math.degrees(math.atan2(NY, NX))), wall(0, 0, 0, 'x'):
-    box(-.185, .185, -.095, .095, -.004, .010, 'console_grey', .006)
+with at(.9505, 1.06, 0, rz=-3), wall(0, 0, 0, 'x'):
+    box(-.185, .185, -.075, .070, -.010, .008, 'console_grey', .005)
     for u in (-.165, .165):
-        for v in (-.075, .075): lathe([(.009, .008), (.009, .013), (.004, .014), (0, .012)], 'bit_steel', x=u, y=v, seg=8, cap=False)
-    for k in range(6): box(-.115, .025, -.055 + k*.016, -.048 + k*.016, .0095, .0108, 'bit_black', 0)
-    box(.055, .150, -.045, .030, .0095, .0110, 'decal_white', 0); [box(.064, .140 - .02*(k % 3), .016 - k*.013, .021 - k*.013, .0108, .0116, 'bit_black', 0) for k in range(4)]
-for z, m, r0 in ((-.12, B, .010), (.03, 'bit_steel', .007), (.07, B, .012), (.13, 'knob_red', .005)): hose([(.925, 1.045, z), (.975, .98, z*.9), (.985, .86, z*.7), (.955, .75, z*.6), (.925, .70, z*.6)], r0, m, 5, 2)
+        for v in (-.058, .054): lathe([(.009, .006), (.009, .011), (.004, .012), (0, .010)], 'bit_steel', x=u, y=v, seg=8, cap=False)
+    for k in range(6): box(-.115, .025, -.050 + k*.016, -.043 + k*.016, .0075, .0088, 'bit_black', 0)
+    box(.055, .150, -.045, .030, .0075, .0090, 'decal_white', 0); [box(.064, .140 - .02*(k % 3), .016 - k*.013, .021 - k*.013, .0088, .0096, 'bit_black', 0) for k in range(4)]
+for z, m, r0 in ((-.12, B, .010), (.03, 'bit_steel', .007), (.07, B, .012), (.13, 'knob_red', .005)): hose([(.935, .985, z), (.975, .95, z*.9), (.985, .86, z*.7), (.955, .75, z*.6), (.925, .70, z*.6)], r0, m, 5, 2)
 for s, nm in ((1, 'L'), (1, 'R'), (-1, 'L'), (-1, 'R')):
     dz = -.08 if nm == 'L' else .08; e = empty('ctl_pedal_' + nm, (.88, FLOOR, SZP-.03+dz)) if s > 0 else None
     def ped():

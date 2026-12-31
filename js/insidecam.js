@@ -18,7 +18,6 @@
 //   out(c)      the way out after him, points
 //   order(o)    (if there is one) in which turn its parts are drawn, 0 first: what stands before the rest first, and what is dear and mostly hidden last
 //   shell(o)    (if there is one) parts nobody in there sees, the outside behind its lining: not drawn while the lens is in, but they throw their shadow
-//   aim         (if there is one) [x, y, z]: it looks so far from the middle of his head (else INSIDE_LOOK_UNDER under it)
 //   fill        (if there is one) { material's name: share }: the daylight the lining throws back into the cabin, only while the lens is in there (from outside
 //               it stays as it is); by the sky's light, so none at night
 //   fov         the picture's height in degrees, on a wide screen
@@ -35,7 +34,7 @@ const INSIDE_LOOK_UNDER = 0.42;  // it looks so far under the middle of his head
 const INSIDE_CABINS = [
   {
     // js/gearmodels.js helicopterModel: a Robinson R22, he flies from the right seat (+z)
-    id: 'helicopter', name: 'the helicopter', fov: 88,
+    id: 'helicopter', name: 'the helicopter', fov: 82,
     aboard() {
       if (!state.riding || typeof vehicleMeshes === 'undefined') return null;
       const v = (state.vehicles || []).find(o => o.id === state.riding), m = vehicleMeshes[state.riding];
@@ -48,13 +47,12 @@ const INSIDE_CABINS = [
     dome: { c: [0.32, 1.84, 0], r: [1.7, 1.46, 0.86] },
     solids: () => [[-0.6, 0.0, 0, 3.2, -0.9, 0.9]],
     glass: ['front', 'left', 'right'],
-    aim: [0.26, -0.5, 0],
     fill: { paint_lining: 0.30, seat: 0.34, seat_passenger: 0.34, seat_web: 0.3, console_grey: 0.3, black: 0.3, rubber: 0.25, frame_dark: 0.3 },
     // (seats and sticks, then the lining behind them. Nobody in there sees the outside's paint; and on Low its clear panes are left out: near nothing to see, a tenth of the frame)
     order: o => (o.material.name === 'paint_lining' ? 2 : 0),
     shell: o => (/^paint_(blue|white)$/.test(o.material.name) && !/otor/.test(o.parent.name + o.name)) || (o.material.name === 'glass' && typeof graphicsLevel === 'string' && graphicsLevel === 'fast'),
-    // (beside the panel's face, from the other seat: its dials show, and his hands on the sticks. Further off, over the panel, where it stood at first and saw his face)
-    spot: () => ({ near: [0.92, 2.72, -0.47], at: [0.95, 2.75, -0.55], far: [1.42, 2.52, -0.42] }),
+    // (Jeremiah on this place, 2026-12-31: "Yes". The panel slopes so that its dials show from here, tools/blender/vehicles/helicopter.py)
+    spot: () => ({ near: [1.1, 2.62, -0.3], at: [1.42, 2.52, -0.42], far: [1.56, 2.45, -0.44] }),
     // (by the windscreen and round to his door's side, under the rotor: there Follow stands as he climbs out. Off the other side it swung half round him in 0.8 s)
     out: () => [[2.7, 2.9, -0.5], [4.2, 3.3, 1.8], [3.6, 3.4, 4.6], [2.2, 3.4, 6.2]]
   },
@@ -114,9 +112,6 @@ function insideHead(cabin, frame, out) {
       const g = keloGroup.position; keloHead.localToWorld(out.set(0, 0.3, 0)); out.x += r.x - g.x; out.y += r.y - g.y; out.z += r.z - g.z;
       return frame.worldToLocal(out);
     }
-
-// Where it looks, from the middle of his head
-function insideAim(cabin, p) { const a = cabin.aim; if (a) { p.x += a[0]; p.y += a[1]; p.z += a[2]; } else p.y -= INSIDE_LOOK_UNDER; return p; }
 
 // The daylight that comes back from the lining: each material its own colour, by the sky's light now; put back when the frame changes or the view ends
 const insideFilled = [];
@@ -235,7 +230,7 @@ function insideCamFrame(dt) {
         const cut = !I.frame || I.frame !== now.at.frame, spot = insideSpotAt(now.cabin.spot(now.at), I.zoom, T.want);
         I.cabin = now.cabin; I.at = now.at; I.frame = now.at.frame; I.frame.updateWorldMatrix(true, false);
         insideHead(I.cabin, I.frame, T.him);
-        const look = insideAim(I.cabin, T.b.copy(T.him));
+        const look = T.b.copy(T.him); look.y -= INSIDE_LOOK_UNDER;
         // (another seat: over there softly; in its place it stands still in the cabin whatever the cabin does)
         insideFillNow();
         if (cut) { insideDrawFirst(I.cabin, I.frame); insideFill(I.cabin, I.frame); I.p.copy(spot); I.look.copy(look); I.key = now.at.key; I.slide = 0; }
@@ -258,7 +253,7 @@ function insideCamFrame(dt) {
         const p = T.want.copy(I.p), flat = q => Math.hypot(q.x - T.him.x, q.z - T.him.z); let i = L.i;
         for (let go = INSIDE_OUT_SPEED * Math.min(1, L.t / 0.5) * dt; i < L.way.length && go > 0;) { const w = T.a.fromArray(L.way[i]), d = p.distanceTo(w); if (d <= go) { p.copy(w); i++; go -= d; } else { p.lerp(w, go / d); go = 0; } }
         if (flat(p) >= Math.min(INSIDE_BEHIND, flat(I.p)) || L.t > INSIDE_OUT_S) { I.p.copy(p); L.i = i; }
-        const look = insideAim(I.cabin, T.b.copy(T.him)); I.look.lerp(look, 1 - Math.exp(-4 * dt));
+        const look = T.b.copy(T.him); look.y -= INSIDE_LOOK_UNDER; I.look.lerp(look, 1 - Math.exp(-4 * dt));
         I.yaw *= Math.exp(-4 * dt); I.pitch *= Math.exp(-4 * dt);
       }
 

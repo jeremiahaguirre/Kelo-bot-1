@@ -110,10 +110,11 @@ describe('Inside: the button and the view', () => {
       const a = drawn(); inTrain(SEAT); insideCamStart(); insideCamFrame(1 / 30); const b = drawn(); insideCam.leaving = { way: [], i: 0, t: 0 }; const c = drawn(); insideCam.leaving = null; insideCamToggle(); JSON.stringify([a, b, c, drawn(), o.visible])`));
     assert.deepEqual(r, [[true, true], [false, true], [true, true], [true, true], true]);
   });
-  it('the helicopter: the lens stands before the panel\'s face, so that its dials show, and further off it goes over the panel', async () => {
-    const ctx = await ctxInside(), src = read('tools/blender/vehicles/helicopter.py'), [, x, y, lean] = src.match(/with at\(([\d.]+), ([\d.]+), 0, rz=-([\d.]+)\), wall\(-\.0005, 0, 0, '-x'\)/).map(Number), a = lean * Math.PI / 180, U = 1.6;
-    const S = runInCtx(ctx, `INSIDE_CABINS.find(c => c.id === 'helicopter').spot({})`), over = p => (p[0] - x * U) * -Math.cos(a) + (p[1] - y * U) * Math.sin(a);   // (how far before the face: it looks back and a little up)
-    for (const k of ['near', 'at']) assert.ok(over(S[k]) > 0.2, k + ' ' + over(S[k])); assert.ok(over(S.far) < over(S.at));
+  it('the helicopter: the panel slopes to him, and its dials show from every place of the lens over it', async () => {
+    const ctx = await ctxInside(), src = read('tools/blender/vehicles/helicopter.py'), [, x, y, lean] = src.match(/with at\(([\d.]+), ([\d.]+), 0, rz=-([\d.]+)\), wall\(-\.0005, -\.010, 0, '-x'\)/).map(Number), a = lean * Math.PI / 180, U = 1.6;
+    const S = runInCtx(ctx, `INSIDE_CABINS.find(c => c.id === 'helicopter').spot({})`), seen = p => { const d = [p[0] - x * U, p[1] - y * U, p[2]]; return (d[0] * -Math.cos(a) + d[1] * Math.sin(a)) / Math.hypot(...d); };
+    for (const k of ['near', 'at', 'far']) assert.ok(seen(S[k]) > 0.3, k + ' ' + seen(S[k])); assert.ok(seen([0.55, 2.56, 0.42]) > 0.8, 'and he reads them ' + seen([0.55, 2.56, 0.42]));
+    assert.deepEqual([...S.at], [1.42, 2.52, -0.42]);   // (the place Jeremiah said yes to)
   });
   it('the lining gives daylight back only while the lens is in there: then every material is as it was', async () => {
     const ctx = await ctxInside();

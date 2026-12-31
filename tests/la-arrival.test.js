@@ -50,6 +50,7 @@ for (const id of ['wheel','arcade','foodStalls','pierPretzels','pierLemonade','p
       function laShowRoomOf() {}
       function walletCanAfford() {}
       function laSurferNo() { return ''; }   // (js/lasurfer.js: a sea to go out on)
+      async function laPhStands() { return true; }   // (js/lapenthouserooms.js: its rooms are built)
     `);
     for (const file of ['lalife','lacoast','ladowntown']) loadScript(ctx, 'js/' + file + '.js');
     for (const ok of [true, false]) {

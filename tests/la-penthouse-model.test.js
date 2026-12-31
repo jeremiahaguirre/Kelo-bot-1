@@ -127,7 +127,7 @@ describe('the LA penthouse: the great room in its own light', () => {
 // Its other rooms with baked light, and how they come (js/lapenthouserooms.js laPhComeNear)
 describe('the LA penthouse: the rooms that come when he is near', () => {
   const D = path.join(__dirname, '../assets/models/la-penthouse'), js = f => fs.readFileSync(path.join(__dirname, '../js', f), 'utf8'), looks = JSON.parse(/\/\*looks\*\/([\s\S]*?)\/\*end\*\//.exec(js('lapenthousebaked.js'))[1]);
-  const list = k => eval(new RegExp(k + ": (\\[[^\\]]*\\])").exec(/const LA_PH_KIT = .*/.exec(js('lapenthouserooms.js'))[0])[1]), rooms = [...js('lapenthousebaked.js').matchAll(/^  (\w+): \{ inside:/gm)].map(m => m[1]);
+  const list = k => eval(new RegExp(k + ": (\\[[^\\]]*\\])").exec(/const LA_PH_KIT = .*/.exec(js('lapenthouserooms.js'))[0])[1]), rooms = [...js('lapenthousebaked.js').matchAll(/^  (\w+): \{ .*inside:/gm)].map(m => m[1]);
   it('with the town comes only what the ground sees; every other model is on the list of what comes later', () => { assert.deepEqual(list('files'), ['far']); assert.deepEqual([...list('files'), ...list('inner')].sort(), fs.readdirSync(D).filter(f => f.endsWith('.glb')).map(f => f.slice(0, -4)).sort()); });
   for (const r of ['great', 'master', 'gallery', 'hall', 'kitchen']) it(r + ': its light pictures are there, every surface has its place in them and a look', () => {
     assert.ok(rooms.includes(r), 'named in LA_PH_ROOMS'); const b = fs.readFileSync(path.join(D, r + '.glb')), G = JSON.parse(b.subarray(20, 20 + b.readUInt32LE(12)).toString()), note = JSON.parse(G.scenes[0].extras.kelo);

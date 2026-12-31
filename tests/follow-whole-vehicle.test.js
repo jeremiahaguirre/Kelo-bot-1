@@ -4,7 +4,7 @@ const read = f => fs.readFileSync(path.join(__dirname, '../js', f), 'utf8'), src
 const world = () => {
   const scene = new THREE.Group(), box = (l, h, w, x = 0, y = h / 2) => { const m = new THREE.Mesh(new THREE.BoxGeometry(l, h, w), new THREE.MeshBasicMaterial()); m.position.set(x, y, 0); return m; };
   const ctx = vm.createContext({ THREE, scene, console, Math, performance: { now: () => ctx.t }, Date: { now: () => ctx.t }, t: 1e6, keloGroup: { position: new THREE.Vector3() }, keloHead: { getWorldPosition: v => v.set(0, 2.4, 0) }, state: { riding: 'v', vehicles: [{ id: 'v', kind: 'car' }], tripState: {} }, vehicleMeshes: {}, fcamFades: new Map(),
-    camera: { fov: 50, aspect: 1.6 }, exploreCam: { goal: { dist: 14, pitch: 0.3, yaw: 0, target: new THREE.Vector3() } }, fcamView: { fov: 0, s: { x: 0, y: 1, z: 0 } }, fcamState: { lastUserOrbitAt: 0 }, FCAM_ORBIT_MS: 3000, FCAM_ZOOM: [0.6, 2.4], fcamCast: () => Infinity, fcamSits: () => false, fcamDamp: (k, dt) => 1 - Math.exp(-k * dt), fcamWrapAngle: a => Math.atan2(Math.sin(a), Math.cos(a)) });
+    camera: { fov: 50, aspect: 1.6 }, exploreCam: { goal: { dist: 14, pitch: 0.3, yaw: 0, target: new THREE.Vector3() } }, fcamView: { fov: 0, s: { x: 0, y: 1, z: 0 } }, fcamState: { lastUserOrbitAt: 0 }, FCAM_ORBIT_MS: 3000, FCAM_ZOOM: [0.6, 2.4], fcamCast: () => Infinity, fcamClear: (cast, a, b) => { const x = b.x - a.x, y = b.y - a.y, z = b.z - a.z, L = Math.hypot(x, y, z); return L < 1e-4 || cast(a, { x: x / L, y: y / L, z: z / L }, 0, L + 0.35) >= L + 0.35; }, fcamSits: () => false, fcamDamp: (k, dt) => 1 - Math.exp(-k * dt), fcamWrapAngle: a => Math.atan2(Math.sin(a), Math.cos(a)) });
   vm.runInContext(src + '\nObject.assign(globalThis, { fcamRig, fcamRigPlace, fcamRigStep, fcamRigGoal, fcamRigOwns, fcamRigHold, FCAM_RIG });', ctx);
   const car = new THREE.Group(); car.add(box(5, 2, 2)); scene.add(car); ctx.vehicleMeshes.v = car; scene.updateMatrixWorld(true);
   const go = (s, each = () => {}) => { for (let i = 0; i < s * 30; i++) { ctx.t += 1000 / 30; each(i / 30); scene.updateMatrixWorld(true); if (ctx.fcamRigStep(1 / 30)) ctx.fcamRigGoal(ctx.exploreCam.goal, 1 / 30); } return ctx.exploreCam.goal; };
@@ -92,11 +92,43 @@ it('he sets off with a car in tow and turns away at once: never more than 0.8 u 
   assert.ok(n < 300, n + ' frames'); assert.ok(most > 0.3 && most <= 0.8, most.toFixed(2) + ' u in a frame');
 });
 
-it('he sets off beside a house: up over it from the first moment, the lens never goes out into the wall', () => {
+it('he sets off beside a house too high to see over: round to the side of it from the first moment, the lens never goes out into the wall', () => {
   const { ctx, scene, box, car, seen } = world(); car.clear(); car.add(box(15, 6, 5)); scene.updateMatrixWorld(true); const g = ctx.exploreCam.goal, a = -Math.PI / 2 + 1.7;
   // a wall 9 u behind it, 14 u high: how far a line gets
   const wall = (o, d, near, far) => { if (!(d.x < 0)) return far; const t = (-9 - o.x) / d.x; return t < far && o.y + d.y * t < 14 ? t : far; }; ctx.fcamCast = wall;
   ctx.fcamView.on = true; ctx.fcamView.p = new THREE.Vector3(Math.sin(a) * 8, 4, Math.cos(a) * 8); ctx.exploreCam.cur = { target: new THREE.Vector3(0, 2, 0), yaw: a, pitch: 0.2, dist: 8 };
   let was = null, most = 0, n = 0; do { ctx.t += 1000 / 30; if (ctx.fcamRigStep(1 / 30)) { ctx.fcamRigGoal(g, 1 / 30); const d = { x: Math.sin(g.yaw) * Math.cos(g.pitch), y: Math.sin(g.pitch), z: Math.cos(g.yaw) * Math.cos(g.pitch) }; assert.ok(wall(g.target, d, 0.1, g.dist) >= g.dist, `into the wall at ${(n / 30).toFixed(1)} s`); const p = new THREE.Vector3(d.x, d.y, d.z).multiplyScalar(g.dist).add(g.target); if (was) most = Math.max(most, p.distanceTo(was)); was = p; } n++; } while (n < 180);
-  assert.ok(!ctx.fcamRig.go && ctx.fcamRig.lift > 0.1, 'over it, and it stays there'); assert.ok(most <= 0.8, most.toFixed(2) + ' u in a frame'); assert.ok(seen(car) <= 1, 'whole in the picture');
+  assert.ok(!ctx.fcamRig.go && Math.abs(ctx.fcamRig.side) > 0.3 && Math.abs(ctx.fcamRig.side) < 1.25, 'beside it, and it stays there'); assert.ok(g.pitch < 0.86, 'looks down at ' + g.pitch); assert.ok(most <= 0.8, most.toFixed(2) + ' u in a frame'); assert.ok(seen(car) <= 1, 'whole in the picture');
+});
+
+// A shed is a box: how far a line gets before it (the vehicle's own is left out)
+const sheds = (...B) => (o, d, near, far) => { let best = far; for (const [x0, y0, z0, x1, y1, z1] of B) { let a = near, b = best; for (const [p, q, lo, hi] of [[o.x, d.x, x0, x1], [o.y, d.y, y0, y1], [o.z, d.z, z0, z1]]) { if (Math.abs(q) < 1e-9) { if (p < lo || p > hi) { a = 1; b = 0; } continue; } const u = (lo - p) / q, v = (hi - p) / q; a = Math.max(a, Math.min(u, v)); b = Math.min(b, Math.max(u, v)); } if (a <= b && a < best) best = a; } return best; };
+const lensOf = g => ({ x: g.target.x + Math.sin(g.yaw) * Math.cos(g.pitch) * g.dist, y: g.target.y + Math.sin(g.pitch) * g.dist, z: g.target.z + Math.cos(g.yaw) * Math.cos(g.pitch) * g.dist });
+it('a building behind tractor and mixer (BUG-793): never steeper than 49 degrees, at most 70 off, whole in the picture, nothing before it, chosen once', () => {
+  for (const [name, B] of [['a low shed', [[-30, 0, -9, -12, 5, 9]]], ['a high barn', [[-30, 0, -9, -12, 14, 9]]], ['a barn behind and a wall on one side', [[-30, 0, -20, -12, 14, 20], [-12, 0, 8, 12, 8, 12]]]]) {
+    const { ctx, scene, car, box, go, seen } = world(); car.clear(); car.add(box(6, 4, 3, 5), box(8, 4, 3.4, -4)); scene.updateMatrixWorld(true); ctx.fcamView.s = { x: 0, y: 2, z: 0 }; const cast = ctx.fcamCast = sheds(...B), g = go(8), at = [];
+    go(20, () => at.push([ctx.fcamRig.sideTo, ctx.fcamRig.liftTo, ctx.fcamRig.nearTo].join())); assert.equal(new Set(at).size, 1, name + ' wanders: ' + [...new Set(at)].join(' | '));
+    assert.ok(g.pitch < 0.86, name + ' looks down at ' + g.pitch); assert.ok(Math.abs(ctx.fcamWrapAngle(g.yaw + Math.PI / 2)) < 1.25, name + ' off by ' + ctx.fcamWrapAngle(g.yaw + Math.PI / 2)); assert.ok(seen(car) < 0.99, name + ' cut off: ' + seen(car));
+    const P = lensOf(g); let hid = 0; for (const x of [-7.5, 7.5]) for (const z of [-1.4, 1.4]) { const d = { x: x - P.x, y: 2 - P.y, z: z - P.z }, L = Math.hypot(d.x, d.y, d.z); if (cast(P, { x: d.x / L, y: d.y / L, z: d.z / L }, 0, L) < L - 0.2) hid++; } assert.equal(hid, 0, name + ' hides ' + hid);
+    ctx.fcamCast = (o, d, near, far) => far; const Y = []; let was = g.yaw; go(9, () => { Y.push(Math.abs(g.yaw - was) * 30 * g.dist); was = g.yaw; }); assert.ok(Math.abs(ctx.fcamWrapAngle(g.yaw + Math.PI / 2)) < 0.03 && g.pitch < 0.45, name + ': back behind once there is room'); assert.ok(Math.max(...Y) < 20, name + ' swings back at ' + Math.max(...Y));
+  }
+});
+it('it swings to the shorter side, and asks for a few places a frame only', () => {
+  for (const side of [1, -1]) { const { ctx, scene, car, box, go } = world(); car.clear(); car.add(box(14, 4, 3)); scene.updateMatrixWorld(true); ctx.fcamView.s = { x: 0, y: 2, z: 0 }; go(4); let n = 0, most = 0; const cast = sheds([-30, 0, side > 0 ? -30 : -8, -9, 20, side > 0 ? 8 : 30]); ctx.fcamCast = (...a) => { n++; return cast(...a); };
+    go(6, () => { most = Math.max(most, n); n = 0; }); assert.ok(ctx.fcamRig.sideTo !== 0, 'to the side'); assert.ok(most <= 24, most + ' rays in a frame'); }
+});
+
+it('a place whose way is shut is not taken: a silo on the arc to the nearest free one', () => {
+  for (const side of [1, -1]) { const { ctx, scene, car, box, go } = world(); car.clear(); car.add(box(14, 4, 3)); scene.updateMatrixWorld(true); ctx.fcamView.s = { x: 0, y: 2, z: 0 }; const g = go(4); ctx.fcamView.on = true; const R = ctx.fcamRig, behind = -Math.PI / 2, at = (a, r, y) => ({ x: Math.sin(behind + a) * r, y, z: Math.cos(behind + a) * r });
+    // (behind it a high wall further off than the lens is, which leaves no place straight behind; the lens stands close; the silo between it and the side it would try first)
+    const near = at(side * 0.05, 11, 6), post = at(side * 0.5, 16, 0); ctx.fcamCast = sheds([-60, 0, -6, -13, 40, 6], [post.x - 2.4, 0, post.z - 2.4, post.x + 2.4, 40, post.z + 2.4]);
+    g.yaw = behind + side * 0.05; go(3, () => { ctx.fcamView.p = near; g.yaw = behind + side * 0.05; }); ctx.fcamView.p = near; const S = { x: 0, y: 2, z: 0 }; assert.ok(R.sideTo, 'to a side'); assert.ok(ctx.fcamRigWay(S, behind, { side: R.sideTo, lift: R.liftTo, near: R.nearTo }), `the way to ${R.sideTo}/${R.liftTo} is shut`);
+    assert.equal(ctx.fcamRigWay(S, behind, { side: side * 0.8, lift: 0, near: 1 }), false); assert.equal(ctx.fcamRigWay(S, behind, { side: side * -0.8, lift: 0, near: 1 }), true); }
+});
+
+it('it does not come round to the place it chose: after a second that side is given up and it takes another; on the road again all is open', () => {
+  const { ctx, scene, car, box, go } = world(); car.clear(); car.add(box(14, 4, 3)); scene.updateMatrixWorld(true); const S = ctx.fcamView.s = { x: 0, y: 2, z: 0 }; go(4); ctx.fcamView.on = true; const R = ctx.fcamRig;
+  ctx.fcamCast = sheds([-60, 0, -6, -13, 40, 6]); const stuck = { x: -11, y: 6, z: 0 }; let first = 0; const seen = new Set(); go(9, () => { ctx.fcamView.p = stuck; if (R.sideTo && !first) first = R.sideTo; seen.add(Math.sign(R.sideTo)); });
+  assert.ok(first, 'to a side'); assert.ok(seen.has(-Math.sign(first)), 'the other side is tried too'); assert.ok(R.bad.length >= 1);
+  S.x += 4; go(2, () => { const a = -Math.PI / 2 + R.sideTo; ctx.fcamView.p = { x: S.x + Math.sin(a) * 16, y: 7, z: Math.cos(a) * 16 }; }); assert.equal(R.bad.length, 0, 'forgotten once it has driven on');
 });

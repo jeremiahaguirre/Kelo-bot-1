@@ -3295,7 +3295,7 @@ function runFamiliarRoutineTick() {
       if (!(typeof weldPlanOpen === 'function' && weldPlanOpen()) && Math.random() < (recentlyWelded() ? 0.05 : 0.4)) { synthesizeUnboundedExperience(null, 'Unscripted Invention'); return; }
       if (readyAllRest() && takeItEasy(true)) return;   // (he began the round again after an hour, one after another: seed 7, 11:08 to 11:24)
       const deeds = readyDeedsOpen().filter(d => !isRepeatDecision({ actionTitle: d.title }));
-      const deed = pick(deeds.length ? deeds : readyDeedsOpen());
+      const list = deeds.length ? deeds : readyDeedsOpen(), deed = typeof pbPickWeighted === 'function' ? pbPickWeighted(list.map(d => ({ d, w: readyDraw(d) }))).d : pick(list);
       noteDecision(deed.title);
       doReadyDeed(deed, 'Spontaneous Whim');
     }

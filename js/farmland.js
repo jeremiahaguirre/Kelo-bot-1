@@ -776,9 +776,12 @@ function farmDrivePath(from, to) {
       return (t && farmDriveWay(from, to, Math.abs(t.side) + t.half)) || farmDriveWay(from, to, 0);
     }
 // The animals' fenced ground and the orchard, but for one that either end lies in
+// (nor the orchard while he drives down one of its alleys at work: that begins and ends on the headland before the trees, outside it, and all of the orchard was a wall across
+// it. The sprayer went round and stood, "a clear run across the field", apples and cherries, live sprayed them, BUG-792)
 function farmPenGrounds(from, to) {
       const inR = (q, p) => p.x > q.x0 && p.x < q.x1 && p.z > q.z0 && p.z < q.z1, X = state.farm && state.farm.mixed;
-      return typeof farm2RectWorld === 'function' && X && X.laidOut ? [FARM2_LAYOUT.pen, FARM2_LAYOUT.run, FARM2_LAYOUT.orchard, ...(X.pasture && X.pasture.fenced > 0 ? [FARM2_LAYOUT.pasture] : [])].map(farm2RectWorld).filter(q => !inR(q, from) && !inR(q, to)) : [];
+      const W = typeof farmImplState !== 'undefined' && farmImplState.strip, alley = Boolean(W) && W.vehicle === state.riding && Math.hypot(to.x - W.end.x, to.z - W.end.z) < 2;
+      return typeof farm2RectWorld === 'function' && X && X.laidOut ? [FARM2_LAYOUT.pen, FARM2_LAYOUT.run, ...(alley ? [] : [FARM2_LAYOUT.orchard]), ...(X.pasture && X.pasture.fenced > 0 ? [FARM2_LAYOUT.pasture] : [])].map(farm2RectWorld).filter(q => !inR(q, from) && !inR(q, to)) : [];
     }
 // Behind the pasture there is only a strip, 2.5 m from its fence to the bank of the ditch: no way for what does not fit there with a hand to either side.
 // With the field road's corner shut to him once, the tractor and the baler went up beside the pasture and round there, into its corner post (BUG-672).

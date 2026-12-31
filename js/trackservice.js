@@ -56,7 +56,7 @@ function hydLineMake(g, S, side) {
       const J = oilJob, L = S.line;
       // (its port on the tank)
       if (side) mmBox(g, 0.03, 0.16, 0.16, 'dark', L.x + 0.005, L.y - 0.08, L.z);
-      else mmBox(g, 0.16, OIL_UNDER_Y + 0.03 - L.y - 0.05, 0.16, 'castIron', L.x, L.y + 0.05, L.z);
+      else mmBox(g, 0.16, OIL_UNDER_Y + (S.gap || 0) + 0.03 - L.y - 0.05, 0.16, 'castIron', L.x, L.y + 0.05, L.z);
       const nut = J.nut = oilGroup(g, side ? L.x - 0.06 : L.x, L.y, L.z);
       if (side) nut.rotation.z = -Math.PI / 2;
       const hex = J.hex = oilGroup(nut); mmCyl(hex, 0.034, 0.034, 'chrome', 0, 0, 0); mmCyl(hex, 0.018, 0.05, 'steel', 0, 0.034, 0);

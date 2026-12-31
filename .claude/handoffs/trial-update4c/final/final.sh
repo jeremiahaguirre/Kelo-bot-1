@@ -26,7 +26,9 @@ if run jobs; then
 fi
 # the grown game's entries (a player far on), in games of their own: results in jobs-grown-<who>, not mixed with the ordinary game's
 if run grown && [ -n "$GROWN" ]; then RG="^($(sed 's/[][().*+?^$|\\/{}]/\\&/g' $D/$GROWN | grep -v '^# ' | paste -sd'|'))\$"
-  for w in $WHO; do node $S/t4/all-jobs.cjs --site $S/b/$w --la 1 --grown 1 --touch 1 --jobs ${PAGES:-3} --group 1 --cap2 6000 --out $O/jobs-grown-$w --only "$RG" > $O/jobs-grown-$w.log 2>&1; tail -n 2 $O/jobs-grown-$w.log; done; fi
+  # (a page that broke, or was cut off, counts as not played: dropped before, and once more after)
+  drop() { [ -s $1 ] && node -e 'const fs=require("fs"),f=process.argv[1],R=JSON.parse(fs.readFileSync(f));let n=0;for(const k in R)if(!R[k].build||/^PAGE/.test(R[k].build.r)){delete R[k];n++}fs.writeFileSync(f,JSON.stringify(R,null,1));process.exit(n?0:1)' $1; }
+  for w in $WHO; do F=$O/jobs-grown-$w/results.json; drop $F; for again in 1 2; do node $S/t4/all-jobs.cjs --site $S/b/$w --la 1 --grown 1 --touch 1 --jobs ${PAGES:-3} --group 1 --cap2 6000 --out $O/jobs-grown-$w --only "$RG" > $O/jobs-grown-$w.log 2>&1; [ $again = 1 ] && drop $F || break; done; tail -n 2 $O/jobs-grown-$w.log; done; fi
 # the 80 trips' touches: 20 trips, live and new, without LA (machine 1) and with it (machine 2)
 if run trips && [ $P -le 2 ]; then for w in $WHO; do for t in ${T//,/ }; do echo $t; done | SITE=$S/b/$w JOBS=1 MAX=3000 LA=$([ $P = 2 ] && echo 1) xargs -P ${PAGES:-3} -I{} sh -c '[ -s '$O/trips-$w'-{}.json ] || node scripts/solid-check.cjs {} '$O/trips-$w'-{}.json > '$O/trips-$w'-{}.log 2>&1'; save $w; done; fi
 # live's saves in the new build

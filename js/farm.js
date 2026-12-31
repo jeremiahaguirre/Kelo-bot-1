@@ -1473,6 +1473,12 @@ async function farmFinishField(f, opKey, v, uses) {
       farmFieldOpDone(f, opKey);
       return true;
     }
+// Between two fields he ploughs there is something else first, whatever is open: the task waits so long and stays the farm's own (null: he may go on)
+const FARM_PLOUGH_REST_H = 2;
+function farmPloughRest(now = Date.now()) {
+      const until = (Number(state.farm.ploughedAt) || 0) + worldHoursMs(FARM_PLOUGH_REST_H) / farmFastK();
+      return now < until && until - now <= worldHoursMs(FARM_PLOUGH_REST_H) ? { type: 'time', label: 'the next field to plough, later today', until } : null;
+    }
 function farmWeatherWait(opKey) {
       const work = farmFieldWorkable(opKey);
       return work.ok ? null : { type: 'weather', label: 'field work (' + work.why + ')', until: Date.now() + 20 * 60000 / farmFastK() };
@@ -1481,6 +1487,7 @@ function farmWeatherWait(opKey) {
 // later he fetched it again and hitched the same plough (BUG-563). uses: what the field he is just finishing still takes from the store
 function farmNextSame(opKey, f, uses = []) {
       const did = farmImplState.did;   // (each field once in one go: one that still wants the work after it is not begun over and over, the game stood still)
+      if (opKey === 'plough') return null;   // (an hour of his day for one field: three on end were the same picture for three, BUG-799, farmPloughRest)
       if (farmFastK() > 1 || !farmFieldWorkable(opKey).ok || (typeof worldNow === 'function' && worldNow().isNight)) return null;
       return state.farm.fields.find(q => q !== f && !(did && did.has(q)) && farmOpWanted(q, opKey) && (opKey !== 'seed' || farmInWindow(q.planned)) &&
         farmOpUses(opKey === 'seed' ? { ...q, crop: q.planned } : q, opKey).every(([k, a]) => farmStock(k) >= a + uses.reduce((n, u) => n + (u[0] === k ? u[1] : 0), 0))) || null;
@@ -1980,6 +1987,7 @@ async function farmRunSeason(t) {
           // spring work starts two weeks before the planting window; seed only inside it
           const doy = farmDayInfo(farmDayNow()).doy, first = farmSpringFirst(key);
           if (doy < first - 15 || doy > 300) { agendaWait(t.id, { type: 'season', label: `spring (field work starts ${farmDateText(first - 15)}, seeding ${farmDateText(first)})`, test: 'farmSpringCheck' }); return 'waiting'; }
+          if (key === 'plough') { const rest = farmPloughRest(); if (rest) { agendaWait(t.id, rest); return 'waiting'; } }
           let f = due[0];
           if (key === 'seed') {
             f = due.find(x => farmInWindow(x.planned)) || null;
@@ -1999,6 +2007,7 @@ async function farmRunSeason(t) {
           const r = await farmWorkField(f, key);
           if (r !== true) { if (key === 'seed' && f.soil !== 'seeded') f.crop = null; agendaWait(t.id, { ...r, test: 'farmInputsCheck' }); return 'waiting'; }
           if (key === 'fertilize') f.fertYear = F.seasonYear;
+          if (key === 'plough') F.ploughedAt = Date.now();
           if (key === 'seed') farmDiary(`Seeded the ${f.name.toLowerCase()}`, '🌱', `The ${f.name.toLowerCase()} is in ${FARM_CROPS[f.crop].label.toLowerCase()} (${FARM_CROPS[f.crop].variety}), ${Math.round(farmFieldHa(f) * 100) / 100} ha. Soil moisture ${Math.round(f.m * 100)}%, nitrogen ${Math.round(f.n)} kg/ha. Now it is up to the sun and the rain.`);
           return true;
           });

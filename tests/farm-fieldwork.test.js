@@ -60,18 +60,24 @@ it('the weeds give way, and a field that is worked has no survey stakes in it', 
   assert.match(src('farmland.js'), /FARM_FIELDS_LAYOUT\.filter\(L => !worked\(/);
 });
 
-it('done ploughing one field with another due he goes straight on to it, the plough stays on; it is put away once, after the last (BUG-563)', async () => {
+it('done harrowing one field with another due he goes straight on to it, the harrow stays on; it is put away once, after the last (BUG-563)', async () => {
   const r = await J(`${FARM} const kept = [farmDrive, farmHitch, farmUnhitch, farmPark, farmFuelUp, farmApproachStrip, farmFieldWorkable, farmStripRoom, farmTurnTool, segmentClear, worldNow, farmFastK, savePersistentBrainState, farmSay, farmDiary, renderAllUI, farmRefreshFieldLook], log = [];
     farmSay = () => () => {}; farmDiary = renderAllUI = farmRefreshFieldLook = () => {};
-    try { state.vehicles = [{ id: 'tr', name: FARM_MACHINES.tractor.ask, kind: 'tractor', fuel: 99 }]; F.owned.plough = true; F.fields.forEach((f, i) => { f.soil = i < 3 ? 'stubble' : 'seeded'; f.crop = null; });
+    try { state.vehicles = [{ id: 'tr', name: FARM_MACHINES.tractor.ask, kind: 'tractor', fuel: 99 }]; F.owned.disc = true; F.fields.forEach((f, i) => { f.soil = i < 3 ? 'ploughed' : 'seeded'; f.crop = null; });
       worldNow = () => ({ hour: 10, isNight: false }); farmFastK = () => 1; savePersistentBrainState = () => {}; farmFuelUp = async () => true; farmFieldWorkable = () => ({ ok: true }); farmStripRoom = () => {}; farmTurnTool = () => null; segmentClear = () => true;
       farmHitch = async (v, k) => { if (F.hitch && F.hitch.impl === k) return true; log.push('hitch'); F.hitch = { vid: v.id, impl: k }; state.riding = v.id; return true; }; farmUnhitch = async () => { log.push('unhitch'); F.hitch = null; }; farmPark = async () => { log.push('park'); state.riding = null; return true; };
       farmApproachStrip = async (v, a) => { state.botPos = { ...a }; return true; }; farmDrive = async (v, b) => { state.botPos = { x: b.x, z: b.z }; return true; };
-      const r = await farmFieldsInTurn('plough', F.fields[0], f => { log.push(f.id); return farmWorkField(f, 'plough'); });
-      const soils = F.fields.slice(0, 3).map(f => f.soil); return { r, soils, log, n: F.fields.length, ids: F.fields.slice(0, 3).map(f => f.id), goOn: farmImplState.goOn, night: (worldNow = () => ({ isNight: true }), F.fields[1].soil = 'stubble', farmNextSame('plough', F.fields[0])) }; }
+      const r = await farmFieldsInTurn('disc', F.fields[0], f => { log.push(f.id); return farmWorkField(f, 'disc'); });
+      const soils = F.fields.slice(0, 3).map(f => f.soil); return { r, soils, log, n: F.fields.length, ids: F.fields.slice(0, 3).map(f => f.id), goOn: farmImplState.goOn, night: (worldNow = () => ({ isNight: true }), F.fields[1].soil = 'ploughed', farmNextSame('disc', F.fields[0])) }; }
     finally { [farmDrive, farmHitch, farmUnhitch, farmPark, farmFuelUp, farmApproachStrip, farmFieldWorkable, farmStripRoom, farmTurnTool, segmentClear, worldNow, farmFastK, savePersistentBrainState, farmSay, farmDiary, renderAllUI, farmRefreshFieldLook] = kept; state.riding = null; }`);
   assert.equal(r.r, true, JSON.stringify(r)); const due = r.n > 2 ? r.ids : r.ids.slice(0, r.n);
-  assert.deepEqual(r.log, [due[0], 'hitch', ...due.slice(1), 'unhitch', 'park']); assert.ok(r.soils.every(s => s === 'ploughed')); assert.equal(r.goOn, false); assert.equal(r.night, null);
+  assert.deepEqual(r.log, [due[0], 'hitch', ...due.slice(1), 'unhitch', 'park']); assert.ok(r.soils.every(s => s === 'harrowed')); assert.equal(r.goOn, false); assert.equal(r.night, null);
+});
+
+it('of three fields to plough he ploughs one, puts all away, and the next comes two hours of his day later; the task stays (BUG-799)', async () => {
+  const r = await J(`${FARM} const kept = [farmFieldWorkable, worldNow, farmFastK, Date.now], log = []; let now = 5e12; try { Date.now = () => now; F.fields.forEach(f => { f.soil = 'stubble'; }); farmFieldWorkable = () => ({ ok: true }); worldNow = () => ({ hour: 10, isNight: false }); farmFastK = () => 1; state.riding = null; F.hitch = null; F.ploughedAt = 0;
+      const before = farmPloughRest(); await farmFieldsInTurn('plough', F.fields[0], async f => { log.push(f.id); return true; }); F.ploughedAt = now; const w = farmPloughRest(), h = (w.until - now) / worldHoursMs(1); now += worldHoursMs(1.9); const still = Boolean(farmPloughRest()); now += worldHoursMs(0.2); const free = farmPloughRest(); now -= worldHoursMs(500); return { before, log, type: w.type, h, still, free, clockBack: farmPloughRest() }; } finally { [farmFieldWorkable, worldNow, farmFastK, Date.now] = kept; F.ploughedAt = 0; }`);
+  assert.equal(r.before, null); assert.equal(r.log.length, 1); assert.deepEqual([r.type, Math.round(r.h), r.still, r.free, r.clockBack], ['time', 2, true, null, null]);
 });
 
 it('from his first step on a farm job has its own card, not the one of what he did before; at the wheel and outside a farm job none is touched (BUG-566)', async () => {
@@ -82,7 +88,7 @@ it('from his first step on a farm job has its own card, not the one of what he d
 });
 
 it('a field that still wants the work after it was worked is not begun again in the same go: each once, then an end', async () => {
-  const r = await J(`${FARM} const kept = [farmFieldWorkable, worldNow, farmFastK], log = []; try { F.fields.forEach(f => { f.soil = 'stubble'; }); farmFieldWorkable = () => ({ ok: true }); worldNow = () => ({ hour: 10, isNight: false }); farmFastK = () => 1; state.riding = null; F.hitch = null;
-      const r = await farmFieldsInTurn('plough', F.fields[0], async f => { log.push(f.id); return log.length < 40; }); return { r, log, n: F.fields.length }; } finally { [farmFieldWorkable, worldNow, farmFastK] = kept; }`);
+  const r = await J(`${FARM} const kept = [farmFieldWorkable, worldNow, farmFastK], log = []; try { F.fields.forEach(f => { f.soil = 'ploughed'; }); farmFieldWorkable = () => ({ ok: true }); worldNow = () => ({ hour: 10, isNight: false }); farmFastK = () => 1; state.riding = null; F.hitch = null;
+      const r = await farmFieldsInTurn('disc', F.fields[0], async f => { log.push(f.id); return log.length < 40; }); return { r, log, n: F.fields.length }; } finally { [farmFieldWorkable, worldNow, farmFastK] = kept; }`);
   assert.equal(r.r, true); assert.equal(r.log.length, r.n); assert.equal(new Set(r.log).size, r.n);
 });

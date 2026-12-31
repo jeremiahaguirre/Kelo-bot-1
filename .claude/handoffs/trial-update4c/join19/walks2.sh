@@ -1,0 +1,1 @@
+S=SCRATCH; cd /home/user/Kelo-bot-1; export NODE_PATH=$(npm root -g); O=$S/walks2-$1; node scripts/play-check.cjs --size 480x300 --mode follow --day 200 --level fast --site $S/b/$1 --out $O --save .claude/handoffs/fresh-eyes3b/farm.json --do $S/walks2.x.js --hour 10 --seed 23 --game 2300 --every 6 > $O.out 2>&1; tail -2 $O.out | cut -c1-300; grep -E "SUM" $O/log.txt | cut -c1-300

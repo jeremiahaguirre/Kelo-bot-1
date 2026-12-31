@@ -10,7 +10,17 @@ const surfNormalByImage = new WeakMap();
 const surfNormalByTexture = new Map();
 
 // A normal map canvas from a texture's image (brightness = height)
-function surfNormalCanvas(img, strength) {
+// (surfNormalAhead: one that will be wanted, a little a frame)
+function surfNormalCanvas(img, strength) { const S = surfNormalJobs.get(img) || surfNormalSteps(img, strength); surfNormalJobs.delete(img); for (;;) { const r = S.next(); if (r.done) return r.value; } }
+const surfNormalJobs = new Map();
+function surfNormalAhead(tex, ms) {
+      const img = tex && tex.image; if (!img || surfNormalByImage.has(img)) return true;
+      let S = surfNormalJobs.get(img); if (!S) surfNormalJobs.set(img, S = surfNormalSteps(img, 1));
+      const t0 = performance.now();
+      do { const r = S.next(); if (r.done) { surfNormalByImage.set(img, r.value); surfNormalJobs.delete(img); return true; } } while (performance.now() - t0 < ms);
+      return false;
+    }
+function* surfNormalSteps(img, strength) {
       const w = img.width, h = img.height;
       const src = document.createElement('canvas');
       src.width = w; src.height = h;
@@ -18,10 +28,10 @@ function surfNormalCanvas(img, strength) {
       sctx.drawImage(img, 0, 0);
       const d = sctx.getImageData(0, 0, w, h).data;
       const H = new Float32Array(w * h);
-      for (let i = 0; i < w * h; i++) H[i] = (d[i * 4] * 0.3 + d[i * 4 + 1] * 0.59 + d[i * 4 + 2] * 0.11) / 255;
+      for (let i = 0; i < w * h; i++) { if (i % 32768 === 32767) yield; H[i] = (d[i * 4] * 0.3 + d[i * 4 + 1] * 0.59 + d[i * 4 + 2] * 0.11) / 255; }
       const out = sctx.createImageData(w, h), o = out.data;
       const k = strength * 4.0;
-      for (let y = 0; y < h; y++) for (let x = 0, U = ((y + h - 1) % h) * w, M = y * w, D = ((y + 1) % h) * w; x < w; x++) {   // (the rows above, here and below; it wraps: the texture tiles)
+      for (let y = 0; y < h; y++) { if (y % 16 === 0) yield; for (let x = 0, U = ((y + h - 1) % h) * w, M = y * w, D = ((y + 1) % h) * w; x < w; x++) {   // (the rows above, here and below; it wraps: the texture tiles)
         const L = x ? x - 1 : w - 1, R = x + 1 < w ? x + 1 : 0;
         const dx = (H[U + R] + 2 * H[M + R] + H[D + R]) - (H[U + L] + 2 * H[M + L] + H[D + L]);
         const dy = (H[D + L] + 2 * H[D + x] + H[D + R]) - (H[U + L] + 2 * H[U + x] + H[U + R]);
@@ -32,7 +42,7 @@ function surfNormalCanvas(img, strength) {
         o[i + 1] = Math.round((ny / l * 0.5 + 0.5) * 255);
         o[i + 2] = Math.round((nz / l * 0.5 + 0.5) * 255);
         o[i + 3] = 255;
-      }
+      } }
       sctx.putImageData(out, 0, 0);
       return src;
     }

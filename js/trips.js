@@ -202,7 +202,7 @@ function* tripGridSteps() {
 function tripCellsRound(p, r) {
       const cells = [];
       for (let x = p.x - r; x <= p.x + r; x += 2) for (let z = p.z - r; z <= p.z + r; z += 2) {
-        if (!(typeof pointBlocked === 'function' && pointBlocked(x, z, { x: 999, z: 999 }))) cells.push({ x, z, h: getAnalyticalGroundHeight(x, z), water: false });
+        if (!(typeof pointBlocked === 'function' && pointBlocked(x, z, { x: 999, z: 999 }))) { const h = getAnalyticalGroundHeight(x, z); cells.push({ x, z, h, water: h < WATER_LEVEL - 0.05 }); }
       }
       return cells;
     }
@@ -946,11 +946,14 @@ function* planTripSteps(v, to) {
       if (key === 'balloon') { plan.mode = 'balloon'; return plan; }
       if (key === 'helicopter') {
         // Somewhere flat and open to set down near where he wants to go
-        // (the mountain lies past the grid: looked at there itself)
-        const cells = dest.mountain ? tripCellsRound(dest, 12) : yield* tripGridSteps();
+        // (looked at round the place itself: the grid is the old island's, the farm, the pad and the mountain lie past it)
+        yield;
+        const cells = tripCellsRound(dest, dest.mountain ? 12 : 14);
         const flat = c => !c.water && !(c.x > TOWN.minX && c.x < TOWN.maxX && c.z > TOWN.minZ && c.z < TOWN.maxZ)
           && Math.abs(getAnalyticalGroundHeight(c.x + 2, c.z) - getAnalyticalGroundHeight(c.x - 2, c.z)) < 1.2 && Math.abs(getAnalyticalGroundHeight(c.x, c.z + 2) - getAnalyticalGroundHeight(c.x, c.z - 2)) < 1.2;
-        const spot = cells.filter(flat).sort((a, b) => Math.hypot(a.x - dest.x, a.z - dest.z) - Math.hypot(b.x - dest.x, b.z - dest.z))[0];
+        const near = cells.filter(flat).sort((a, b) => Math.hypot(a.x - dest.x, a.z - dest.z) - Math.hypot(b.x - dest.x, b.z - dest.z));
+        // (room for its rotor first, js/vehicles.js airLandingClear: no tree, road, rails, runway, vehicle or animal under it)
+        const spot = (typeof airLandingClear === 'function' && near.find(c => airLandingClear(c.x, c.z))) || near[0];
         if (!spot || Math.hypot(spot.x - dest.x, spot.z - dest.z) > 14) return { ...plan, ok: false, why: `There's nowhere flat and open to land the ${plain} near there.` };
         if (typeof safeToFly === 'function' && !safeToFly(v)) return { ...plan, ok: false, why: `It's too windy to fly the ${plain} right now.` };
         plan.mode = 'fly';

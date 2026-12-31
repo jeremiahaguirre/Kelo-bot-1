@@ -1246,6 +1246,16 @@ function farmPens(from) {
       const L = [FARM2_LAYOUT.pen, FARM2_LAYOUT.run]; if (!(state.farm.hitch && state.farm.hitch.impl === 'airblast')) L.push(FARM2_LAYOUT.orchard);   /* (with its own sprayer on it is where he works) */ if (X.pasture && X.pasture.fenced > 0) L.push(FARM2_LAYOUT.pasture);
       return L.map(R => ({ ...farm2RectWorld(R), air: R === FARM2_LAYOUT.pen && state.farm.hitch && state.farm.hitch.impl === 'sprayer' ? 0.4 * FARM_U : 0 })).filter(q => !(from.x > q.x0 && from.x < q.x1 && from.z > q.z0 && from.z < q.z1)).map(q => ({ x: (q.x0 + q.x1) / 2, z: (q.z0 + q.z1) / 2, a: 0, hl: (q.x1 - q.x0) / 2 + q.air, hw: (q.z1 - q.z0) / 2 + q.air }));   // (0.4 m clear of the cows' pen: the sprayer's folded booms reached over its rails)
     }
+// Of what stands round him (C.near), all that can be nearer than `reach` to p: gathered once for a square of 8 u, not for every short piece of a way anew. A search for the way with the
+// mower on asked some 200 things 30,000 times and more, and he stood waiting for it. Never one too few: from the middle of a square to its corner it is 5.7 u
+const FARM_NEAR_CELL = 8;
+function farmClearNear(C, p, reach) {
+      const S = FARM_NEAR_CELL, i = Math.floor(p.x / S), j = Math.floor(p.z / S), r = Math.ceil(reach / S), k = (i * 100003 + j) * 64 + Math.min(r, 63);
+      if (r > 62) return C.near;
+      let L = (C.cells = C.cells || new Map()).get(k);
+      if (!L) C.cells.set(k, L = C.near.filter(o => { const d = obstacleProbe(o, (i + 0.5) * S, (j + 0.5) * S).d; return d === Infinity || d < r * S + S * 0.7072; }));
+      return L;
+    }
 // Is a path of poses clear for the machine and the raised tool behind it, all the way?
 // (what stands round him is gathered once for all the paths looked at in one go; then every 16th pose of a path first, then those between:
 // a way that is shut is nearly always shut at one of those. A search that found nothing held the page for up to 10 s, 2026-12-23)
@@ -1271,7 +1281,7 @@ function farmClearAround(me) {
       if (tool && !tool.trail) for (const [a, b] of manFootprint(tool)) footprint.push([a, b - tool.side]);
       const T = tool && tool.trail; if (T) { T.foot = manFootprint(T.body); T.far = T.hinge + T.foot.reduce((r, [a, b]) => Math.max(r, Math.hypot(a, b)), 0); }
       const drawn = typeof vsPoseHits === 'function' && me.v && typeof THREE !== 'undefined' && vehicleMeshes[me.v.id], known = drawn ? vsKnown(me.v) : null;
-      return (farmClearCtx = { key, me, list: worldObstacles, at: t, tool, footprint, extent: footprint.reduce((r, [a, b]) => Math.max(r, Math.hypot(a, b)), T ? T.far : 0),
+      return (farmClearCtx = { cells: new Map(), key, me, list: worldObstacles, at: t, tool, footprint, extent: footprint.reduce((r, [a, b]) => Math.max(r, Math.hypot(a, b)), T ? T.far : 0),
         others: drvOtherVehicles(me).concat(typeof THREE !== 'undefined' && THREE.Box3 ? farmImplParked().filter(o => !tied || o.key !== tied.key) : []), known, tiedAt: tied && farmImplParkSpot(tied.key),
         x: state.botPos.x, z: state.botPos.z, near: worldObstacles.filter(o => obstacleProbe(o, state.botPos.x, state.botPos.z).d < FARM_CLEAR_FAR),
         tiedBox: tied && farmImplState.round && !(F.hitch && F.hitch.impl === tied.key) && !(tied.key === 'header' && F.headerOn) ? farmImplParked().find(o => o.key === tied.key) || null : null, tiedH: tied && farmImplFacing(tied.key), pin: tied && farmCouplingPoint(tied.key, me.v),
@@ -1290,7 +1300,7 @@ function farmPathClear(me, path, air = FARM_TRAIL.pad) {   // (air: units beside
       }
       const leaving = q => Math.hypot(q.x - state.botPos.x, q.z - state.botPos.z) < 4;   // (as near something as where he stands only as he leaves it: by the pump house he planned on into the first post of a row)
       const p = path[0], reach = path.reduce((r, q) => Math.max(r, Math.hypot(q.x - p.x, q.z - p.z)), 0) + extent + 0.25;
-      const nearby = (Math.hypot(p.x - C.x, p.z - C.z) + reach < FARM_CLEAR_FAR ? C.near : worldObstacles).filter(o => !(o.seen && known) && obstacleProbe(o, p.x, p.z).d < reach).map(o => (known && o.flush) || o);   // (o.seen: a thin thing by a wall, looked at below as it is drawn. With a wall's margin the foot of the shed's spout
+      const nearby = (Math.hypot(p.x - C.x, p.z - C.z) + reach < FARM_CLEAR_FAR ? farmClearNear(C, p, reach) : worldObstacles).filter(o => !(o.seen && known) && obstacleProbe(o, p.x, p.z).d < reach).map(o => (known && o.flush) || o);   // (o.seen: a thin thing by a wall, looked at below as it is drawn. With a wall's margin the foot of the shed's spout
       // shut the lane between it and the hens' run, and the small tractor came to the hay wagon through the wagon, 1.4 m deep, 2026-12-25)
       // (tied: in line with it, and no further back than where he hitches it, pin: a way that lined up behind that went 1.1 m into the square baler and out again)
       const shut = i => {
@@ -1873,7 +1883,7 @@ function farmFillWeeds(f) {
         if (farmStripLook(f, x, z) !== 'seeded' || farmHarvestedAt(f, x, z)) continue;
         q.setFromAxisAngle(up, j * 9);
         const k = (0.6 + j) * young;
-        m.compose(p.set(x + 0.5, y, z - 0.4), q, s.set(k, k, k));
+        m.compose(p.set(x + 0.5, y, z - 0.4), q, s.set(k, typeof scatPressedAt === 'function' ? scatPressedAt(p.x, p.z, k, SCAT_PRESS.weed) : k, k));   // (none stands up through a crate set down there)
         im.setMatrixAt(n++, m);
         box.expandByPoint(p);
       }

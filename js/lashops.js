@@ -525,15 +525,15 @@ async function laReachCarrying(at) {
       for (let i = 0; i < 60 && Math.cos(keloGroup.rotation.y - indoorTrip.rotY) < 0.99; i++) await laWait(16);
       const o = typeof carriedObject !== 'undefined' && carriedObject && carriedObject.parent === keloGroup ? carriedObject : null, u = o && o.userData;
       const both = o && !u.inFist && !u.hangAt && !u.armHold && typeof keloPalmLocal === 'function' && !(typeof keloLongKind === 'function' && keloLongKind(o)) && !(typeof softInOneHand === 'function' && softInOneHand(o));
-      const keep = both ? keloPalmLocal(keloLeftHand, new THREE.Vector3()).clone() : null, l = new THREE.Vector3();
+      const keep = both ? keloPalmLocal(keloLeftHand, new THREE.Vector3()).clone() : null, home = both ? keloPalmLocal(keloRightHand, new THREE.Vector3()).clone() : null, l = new THREE.Vector3(), q = new THREE.Vector3(); let back = false;
       if (both) u.armHold = { p: o.position.clone(), q: o.quaternion.clone() };
-      const fn = () => ({ l: keep ? keloGroup.localToWorld(l.copy(keep)) : null, r: at });
+      const fn = () => ({ l: keep ? keloGroup.localToWorld(l.copy(keep)) : null, r: back ? keloGroup.localToWorld(q.copy(home)) : at });
       if (typeof setKeloReach === 'function') setKeloReach(fn, 600000);
       return async () => {
+        // (his right hand back to where it had it, before both hold it again. Let go of at once, his left hand went down as well, 11 to 15 cm off it)
+        if (both) { back = true; await laWait(450); }
         if (typeof clearKeloReach === 'function') clearKeloReach(fn);
-        if (!both) return;
-        await laWait(450);   // (his hand is back at it before both hold it again)
-        delete u.armHold;
+        if (both) delete u.armHold;
       };
     }
 // Too big for his bag (over a metre: a surfboard, a rolled rug): paid, back on its stand with a sold tag on it, and the shop sends it on. It
@@ -576,7 +576,8 @@ function laSlotBox(sl) {
       const m = sl.m ? new THREE.Matrix4().fromArray(sl.m) : new THREE.Matrix4().compose(new THREE.Vector3(sl.x, sl.y, sl.z), new THREE.Quaternion().setFromEuler(new THREE.Euler(0, sl.ry || 0, sl.rz || 0, 'YXZ')), new THREE.Vector3(1, 1, 1));
       return b.applyMatrix4(m);
     }
-async function laShopVisit(shopId, wantId = null) {
+// (inside: he is in there already, at the end of its way in: js/lamotors.js laMotorsLounge)
+async function laShopVisit(shopId, wantId = null, inside = false) {
       const W = laWorld, shop = W && W.shops && W.shops[shopId];
       if (!shop) return false;
       const S = (x, z, y) => { const p = laShopToLocal(shop, x, z); return { x: p.x, z: p.z, y: y !== undefined ? y : LA_CURB + 0.05 }; };
@@ -584,10 +585,12 @@ async function laShopVisit(shopId, wantId = null) {
       if (shop.hanger) { if (shop.hanger.parent) shop.hanger.parent.remove(shop.hanger); shop.hanger = null; }   // (cleared away since)
       state.moodTitle = `In ${shop.name}`;
       // in through the door (open real door leaf if present, then close behind him)
-      await laWalkLocal([S(shop.door.x, shop.door.z + 1.2, LA_CURB)]);
-      await laAnimateDoor(shop, 1, 340);
+      if (!inside) {
+        await laWalkLocal([S(shop.door.x, shop.door.z + 1.2, LA_CURB)]);
+        await laAnimateDoor(shop, 1, 340);
+      }
       await laWalkLocal([S(shop.entryIn.x, shop.entryIn.z)]);
-      laAnimateDoor(shop, 0, 380).catch(() => {});   // (closes behind him; a trip aborted meanwhile just leaves it)
+      if (!inside) laAnimateDoor(shop, 0, 380).catch(() => {});   // (closes behind him; a trip aborted meanwhile just leaves it)
       if (laCalledHome()) return laShopLeave(shop, S, [], null);
       // look at a display or two
       const picks = laShopChoices(shop);
@@ -703,6 +706,14 @@ function laCurtainTo(booth, open, ms = 520) {
       const c = booth.curtain, a = c.scale.x, b = open ? 0.18 : 1, ran = keloClock();
       return (async () => { for (;;) { const u = Math.min(1, ran() / ms); c.scale.x = a + (b - a) * (u * u * (3 - 2 * u)); if (u >= 1) return; await laWait(16); } })();
     }
+// He draws it himself: his right hand goes along with its edge as far as his arm does, what he carries stays in his left (it closed by itself behind him,
+// and his left hand was 12 cm off the hanger as he drew it)
+async function laDrawCurtain(booth, open) {
+      const g = booth.curtain, at = new THREE.Vector3(), way = () => { g.parent.updateMatrixWorld(true); return at.copy(laInReach(g.parent.localToWorld(new THREE.Vector3(g.position.x + g.scale.x * laM(1.3) - laM(0.05), laM(1.2), g.position.z)))); };
+      const letGo = await laReachCarrying(way()); await laWait(450);
+      let on = true; const done = laCurtainTo(booth, open, 900).finally(() => { on = false; }); while (on) { way(); await laWait(16); }
+      await done; await letGo();
+    }
 // Which booth: a free one whose way in from the cross aisle passes clear of the round racks
 function laFittingBooth(shop) {
       const F = shop.fitting, racks = shop.racks || [];
@@ -715,32 +726,81 @@ function laFittingWayIn(shop, spot, booth) {
       const F = shop.fitting;
       return [{ x: spot.x, z: F.cross }, { x: booth.x, z: F.cross }, { x: booth.x, z: booth.front + laM(0.9) }];
     }
-// A garment moving between the hanger and his body, smoothly (no jump), in his two hands: turned to him and up against his chest, where he has
-// it on (on), or from before his chest back onto its hanger (off). Never into his chest: it went right through him
-async function laGarmentMove(node, hangerParent, on, ms = 1200) {
-      const chest = () => { const v = new THREE.Vector3(); keloBody.updateMatrixWorld(true); return keloBody.localToWorld(v.set(0, 0.32, 0.46)); };
-      const facing = () => keloBody.getWorldQuaternion(new THREE.Quaternion()), hangs = hangerParent.getWorldQuaternion(new THREE.Quaternion()).multiply((node.userData.home ? node.userData.home.q : node.quaternion).clone()), off = new THREE.Vector3();
-      const home = node.userData.home || (node.userData.home = { p: node.position.clone(), q: node.quaternion.clone(), s: node.scale.clone() });
-      if (on) { scene.attach(node); node.userData.from = node.position.clone(); }
-      else { node.visible = true; if (node.parent !== scene) scene.attach(node); }
-      hangerParent.updateMatrixWorld(true);
-      const onHanger = hangerParent.localToWorld(home.p.clone());
-      const a = on ? node.position.clone() : chest(), s0 = on ? 1 : 0.55, s1 = on ? 0.55 : 1, ran = keloClock();
-      if (!on) node.position.copy(a);
-      const hands = () => { const w = 0.2 * node.scale.x / home.s.x, y = keloGroup.rotation.y; off.set(Math.cos(y) * w, 0, -Math.sin(y) * w); return { l: node.position.clone().add(off), r: node.position.clone().sub(off) }; };
-      if (typeof setKeloReach === 'function') setKeloReach(hands, 4000);
-      for (;;) {
-        const u = Math.min(1, ran() / ms), e = u * u * (3 - 2 * u);
-        const b = on ? chest() : onHanger;
-        node.position.lerpVectors(a, b, e);
-        node.scale.copy(home.s).multiplyScalar(s0 + (s1 - s0) * e);
-        node.quaternion.copy(hangs).slerp(facing(), on ? Math.min(1, e * 1.6) : Math.min(1, (1 - e) * 1.6));
-        if (u >= 1) break;
-        await laWait(16);
+// Where the cloth of a hanging garment is taken hold of: on top of either shoulder, in its own frame
+function laGarmentShoulders(node) {
+      if (node.userData.shoulders) return node.userData.shoulders;
+      const P = [], box = new THREE.Box3(), inv = new THREE.Matrix4(), m = new THREE.Matrix4(), v = new THREE.Vector3(); node.updateWorldMatrix(true, true); inv.copy(node.matrixWorld).invert();
+      node.traverse(o => { if (!o.isMesh) return; m.multiplyMatrices(inv, o.matrixWorld); const Q = o.geometry.attributes.position; for (let i = 0; i < Q.count; i++) { v.fromBufferAttribute(Q, i).applyMatrix4(m); P.push(v.clone()); box.expandByPoint(v); } });
+      if (!P.length) return [new THREE.Vector3(-0.3, -0.25, 0), new THREE.Vector3(0.3, -0.25, 0)];
+      const s = box.getSize(new THREE.Vector3()), c = box.getCenter(new THREE.Vector3()), a = s.x > s.z ? 'x' : 'z', w = s[a] / 2;
+      return (node.userData.shoulders = [-1, 1].map(k => { let top = null; for (const p of P) if (Math.abs((p[a] - c[a]) * k - w * 0.6) < w * 0.15 && (!top || p.y > top.y)) top = p; top = (top || c).clone(); top.y -= 0.03; return top; }));
+    }
+// Smoothly over ms on his own clock: f(0 to 1)
+async function laEase(ms, f) { const ran = keloClock(); for (;;) { const u = Math.min(1, ran() / ms); f(u * u * (3 - 2 * u)); if (u >= 1) return; await laWait(16); } }
+// The top he has on, pulled down over him so far (0.12: gathered round his neck, 1: on), and its hem on either side before him, in the world
+function laTopPull(k) {
+      (laDressed.extra || []).forEach(([on, o]) => {
+        if (on === keloBody) { const g = o.userData, y = g.neckY || (g.neckY = new THREE.Box3().setFromObject(o.children[0].geometry ? new THREE.Mesh(o.children[0].geometry) : o).max.y); o.scale.set(1 + 0.12 * (1 - k), k, 1 + 0.12 * (1 - k)); o.position.y = y * (1 - k); }
+        else { const elbow = on === keloLeftElbow || on === keloRightElbow; o.visible = k > (elbow ? 0.55 : 0.2); if (!o.userData.cuff) o.scale.y = elbow ? Math.max(0.05, (k - 0.5) * 2) : k; }
+      });
+    }
+function laTopHem(out) {
+      const e = (laDressed.extra || []).find(([on]) => on === keloBody); if (!e || !e[1].children[0]) return null;
+      const g = e[1].children[0].geometry; if (!g.boundingBox) g.computeBoundingBox();
+      const B = g.boundingBox, m = e[1].children[0].scale; e[1].updateWorldMatrix(true, false);
+      [-1, 1].forEach((k, i) => e[1].localToWorld(out[i].set(k * B.max.x * m.x * 0.62, B.min.y + 0.03, B.max.z * m.z * 0.8)));
+      return out;
+    }
+// A garment between its hanger and his body, in his two fists all the way (on: from the hanger onto him; else back): slipped off the hanger, which stays
+// on the hook, held out before him by its shoulders, a step back from the hook, gathered at his neck and pulled down over him by its hem. (It shrank to
+// nothing before his chest and he stood bare for two seconds before he had it on)
+const LA_HELD_OUT = { y: 0.4, z: 0.62 }, LA_GATHER = 0.12;
+async function laGarmentMove(node, hangerParent, on, swap, step = null) {
+      const V = () => new THREE.Vector3(), Q = () => new THREE.Quaternion(), home = node.userData.home || (node.userData.home = { p: node.position.clone(), q: node.quaternion.clone(), s: node.scale.clone() });
+      const [sa, sb] = laGarmentShoulders(node), top = Math.max(sa.y, sb.y) + 0.05, H = { by: 'shoulders', l: V(), r: V(), al: V(), ar: V(), gl: 0.85, gr: 0.85 }, hem = [V(), V()], was = { l: V(), r: V(), k: 1 };
+      const hands = () => {
+        const right = V().set(Math.cos(keloGroup.rotation.y), 0, -Math.sin(keloGroup.rotation.y));
+        let a, b;
+        if (H.by === 'hem' && laTopHem(hem)) { [a, b] = [hem[0].clone(), hem[1].clone()]; H.al.copy(right); H.ar.copy(right); }
+        else { node.updateWorldMatrix(true, false); a = node.localToWorld(sa.clone()); b = node.localToWorld(sb.clone()); H.al.copy(b).sub(a).normalize(); H.ar.copy(H.al); }
+        if (V().copy(a).sub(b).dot(right) > 0) [a, b] = [b, a];
+        if (was.k < 1) { a.lerpVectors(was.l, a, was.k); b.lerpVectors(was.r, b, was.k); }
+        H.l.copy(a); H.r.copy(b); return H;
+      };
+      const over = by => { was.l.copy(H.l); was.r.copy(H.r); was.k = 0; H.by = by; };   // (his fists go over from the one hold to the other)
+      const inHis = m => { const M = new THREE.Matrix4().copy(keloGroup.matrixWorld).invert().multiply(m), p = V(), q = Q(), s = V(); M.decompose(p, q, s); return { p, q, s }; };
+      const hung = () => { hangerParent.updateWorldMatrix(true, false); keloGroup.updateMatrixWorld(true); return inHis(new THREE.Matrix4().copy(hangerParent.matrixWorld).multiply(new THREE.Matrix4().compose(home.p, home.q, home.s))); };
+      const neck = () => { keloGroup.updateMatrixWorld(true); return keloGroup.worldToLocal(keloBody.localToWorld(V().set(0, 0.55, 0.36))); }, chest = () => { const n = neck(); return V().set(0, n.y - 0.55 + LA_HELD_OUT.y - top, LA_HELD_OUT.z); };
+      // (before him it hangs square to him, whichever of its two sides he took it by; back to the hook the same way round: it turned right over in his hands)
+      const square = q => { const f = V().set(0, 0, 1).applyQuaternion(q); return Q().setFromAxisAngle(V().set(0, 1, 0), f.z < 0 ? Math.PI : 0); };
+      const lay = (A, B, e, dip = 0) => { node.position.lerpVectors(A.p, B.p, e); node.position.y -= dip * Math.sin(Math.PI * e); node.quaternion.copy(A.q).slerp(B.q, e); node.scale.lerpVectors(A.s, B.s, e); };
+      const gathered = q => { const n = neck(), s = V().set(0.8, LA_GATHER, 1); return { p: V().set(0, n.y - top * LA_GATHER, n.z), q, s }; };
+      if (typeof setKeloReach === 'function') { setKeloReach(hands, 120000, { held: true }); keloReach.walk = true; }
+      try {
+        if (on) {
+          await laWait(600);
+          const from = hung(); keloGroup.attach(node); const out = { p: chest(), q: (node.userData.square = square(from.q)), s: V().set(1, 1, 1) };
+          await laEase(1000, e => lay(from, out, e, 0.16));
+          if (step) await step();
+          const g = gathered(out.q); await laEase(800, e => lay({ ...out }, g, e));
+          swap(); laTopPull(LA_GATHER); node.visible = false; over('hem');
+          await laEase(1300, e => { was.k = Math.min(1, e * 4); laTopPull(LA_GATHER + (1 - LA_GATHER) * e); });
+          await laWait(250);
+        } else {
+          H.by = 'hem'; await laWait(700);
+          await laEase(1200, e => laTopPull(1 - (1 - LA_GATHER) * e));
+          const q = node.userData.square || square(hung().q), g = gathered(q), out = { p: chest(), q, s: V().set(1, 1, 1) };
+          keloGroup.add(node); lay(g, g, 0); node.visible = true; swap(); over('shoulders');
+          await laEase(900, e => { was.k = Math.min(1, e * 4); lay(g, out, e); });
+          if (step) await step();
+          const back = hung(), held = { p: node.position.clone(), q: node.quaternion.clone(), s: node.scale.clone() };
+          await laEase(1000, e => lay(held, back, e, 0.16));
+          hangerParent.attach(node); node.position.copy(home.p); node.quaternion.copy(home.q); node.scale.copy(home.s);
+        }
+      } finally {
+        if (typeof clearKeloReach === 'function') { clearKeloReach(hands); keloReach.walk = false; }
+        if (node.parent === keloGroup) { hangerParent.add(node); node.position.copy(home.p); node.quaternion.copy(home.q); node.scale.copy(home.s); if (on) node.visible = false; }   // (on him now, or called away in the middle of it)
       }
-      if (typeof clearKeloReach === 'function') clearKeloReach(hands);
-      if (on) node.visible = false;
-      else { hangerParent.attach(node); node.position.copy(home.p); node.quaternion.copy(home.q); node.scale.copy(home.s); }
     }
 async function laShopTryOn(shop, item, S) {
       const tryT0 = Date.now();
@@ -752,19 +812,13 @@ async function laShopTryOn(shop, item, S) {
       if (!slot || !booth || typeof setCarriedObject !== 'function') return null;
       const W = (x, y, z) => { inner.updateMatrixWorld(true); return inner.localToWorld(new THREE.Vector3(x, y, z)); };
       const H = LA_GARMENT_SIZE[slot.kind].h * LA_U, yawOf = ry => laShopYaw(shop, ry);
-      const focus = async (p, ms, reach) => {
-        const fn = () => p; if (typeof setKeloFocus === 'function') setKeloFocus(fn);
-        if (reach && typeof setKeloReach === 'function') setKeloReach(() => ({ l: null, r: p }));
-        await laWait(ms);
-        if (reach && typeof clearKeloReach === 'function') clearKeloReach();
-        if (typeof clearKeloFocus === 'function') clearKeloFocus(fn);
-      };
+      const focus = async (p, ms) => { const fn = () => p; if (typeof setKeloFocus === 'function') setKeloFocus(fn); await laWait(ms); if (typeof clearKeloFocus === 'function') clearKeloFocus(fn); };
       // to the rack, and a look at it
       const way = spot.via ? spot.via : laAisleWay(shop, spot);
       await laWalkLocal([...way.map(v => S(v.x, v.z)), S(spot.x, spot.z)]);
       laFace(yawOf(spot.faceY));
       const hook = W(slot.x, slot.y, slot.z);
-      await focus(hook, 900, false);
+      await focus(hook, 900);
       // (called away before he has it in his hands: another time)
       if (laCalledHome()) return { bought: null, back: way };
       // off the rail, on its hanger, into his hands
@@ -777,32 +831,27 @@ async function laShopTryOn(shop, item, S) {
         state.moodTitle = `Trying on a ${item.wear.kind} at ${shop.name}`;
         await laWalkLocal(laFittingWayIn(shop, spot, booth).map(v => S(v.x, v.z)));
         laFace(yawOf(Math.PI));
-        const edge = W(booth.x - laM(0.55), laM(1.2), booth.front + laM(0.1));
-        await Promise.all([focus(edge, 600, true), laCurtainTo(booth, true)]);
+        await laDrawCurtain(booth, true);
         await laWalkLocal([S(booth.x, booth.z)]);
         laFace(yawOf(0));
-        await laCurtainTo(booth, false);
+        await laDrawCurtain(booth, false);
         // the hanger on the hook (he faces the side wall)
         laFace(yawOf(-Math.PI / 2));
         await laWait(350);
         const hk = W(booth.hook.x, booth.hook.y, booth.hook.z), middle = [S(booth.x, booth.z)];
+        const roomAt = { ...indoorTrip.pos };
         await laStepNear(hk);   // (up to it, his hands get there: the hanger was 22 to 30 cm off them)
         setCarriedObject(null, 0, { to: new THREE.Vector3(hk.x, hk.y - H, hk.z), parent: inner, placed: () => {} });
         await laWait(1000);
         // the garment off the hanger and onto him
         const gn = obj.getObjectByName('Garment');
-        if (typeof setKeloReach === 'function') setKeloReach(() => ({ l: hk, r: hk }));
-        await laWait(450);
-        if (typeof clearKeloReach === 'function') clearKeloReach();
         gn.userData.popOk = 'on him now';
-        await laGarmentMove(gn, obj.getObjectByName('Hanger').parent, true);
-        await laWalkLocal(middle);
-        laTrying = { shopId: shop.id, id: item.id, wear: item.wear };
-        laDressKelo();
+        await laGarmentMove(gn, obj.getObjectByName('Hanger').parent, true, () => { laTrying = { shopId: shop.id, id: item.id, wear: item.wear }; laDressKelo(); },
+          async () => { await laStepBack(roomAt); laFace(yawOf(Math.PI)); await laWait(700); });
         // in the mirror
         laFace(yawOf(Math.PI));
         state.speechBubble = 'Let me see…';
-        await focus(W(booth.x, laM(1.2), booth.back), 1800, false);
+        await focus(W(booth.x, laM(1.2), booth.back), 1800);
         // a proper try-on (js/jobtimes.js la.shop.tryon): he turns this way and that in the mirror, checks the
         // fit at the shoulders and the back, until the job's time is used
         for (let k = 0; k < 40 && (typeof laJobLeft === 'function' ? laJobLeft('la.shop.tryon', tryT0) : 0) > 0; k++) {
@@ -814,21 +863,17 @@ async function laShopTryOn(shop, item, S) {
         const like = walletCanAfford(item.price) && Math.random() < 0.7;
         state.speechBubble = like ? `I like it. I'll keep it on.` : `Not quite me. It goes back.`;
         await laWait(900);
-        laFace(yawOf(-Math.PI / 2));
-        await laStepNear(hk);
-        await laWait(300);
-        if (!like) {
-          // off again and back on its hanger, the hanger off the hook
-          laTrying = null; laDressKelo();
-          await laGarmentMove(gn, obj.getObjectByName('Hanger').parent, false);
-        }
+        const toHook = async () => { laFace(yawOf(-Math.PI / 2)); await laWait(500); await laStepNear(hk); await laWait(300); };
+        // off again before the mirror, and back on its hanger; then the hanger off the hook
+        if (!like) await laGarmentMove(gn, obj.getObjectByName('Hanger').parent, false, () => { laTrying = null; laDressKelo(); }, toHook);
+        else await toHook();
         if (typeof keloHandoffForget === 'function') keloHandoffForget(obj);
         setCarriedObject(obj, 0, { from: new THREE.Vector3(hk.x, hk.y + (typeof keloHandoffMeasure === 'function' ? keloHandoffMeasure(obj).hoBottom * obj.scale.y : -H), hk.z) });
         await laWait(1100);
         // out of the booth
         await laWalkLocal(middle);
         laFace(yawOf(0));
-        await Promise.all([focus(W(booth.x - laM(0.55), laM(1.2), booth.front + laM(0.1)), 600, true), laCurtainTo(booth, true)]);
+        await laDrawCurtain(booth, true);
         await laWalkLocal([S(booth.x, booth.front + laM(0.9))]);
         laCurtainTo(booth, false).catch(() => {});
         state.moodTitle = `In ${shop.name}`;
@@ -838,7 +883,7 @@ async function laShopTryOn(shop, item, S) {
           await laWalkLocal([S(booth.x, F.cross), ...cv.map(v => S(v.x, v.z)), S(c.x, c.z)]);
           laFace(yawOf(c.faceY));
           const till = W(c.x, LA_CURB + 1.15, c.z + (c.faceY === 0 ? 1.1 : -1.1));
-          { await laStepNear(till, 0.62); const letGo = await laReachCarrying(laInReach(till)); await focus(till, 650, false); await letGo(); }
+          { await laStepNear(till, 0.62); const letGo = await laReachCarrying(laInReach(till)); await focus(till, 650); await letGo(); }
           if (walletSpend(item.price, `${item.name} (${shop.name})`, 'la-shop')) {
             laTillSound();
             const bought = { id: item.id, name: item.name, kind: item.kind, price: item.price, shop: shop.name, at: Date.now(), wear: item.wear, category: item.category || null };
@@ -1262,7 +1307,11 @@ function laShopActivity(id, weight = 1) {
       LA_ACTIVITIES.push({
         key: 'shop:' + id, place: id,
         weight: W => (typeof laFrOpen === 'function' && !laFrOpen(id) ? 0 : W.shops && W.shops[id] && laShopChoices(W.shops[id]).length && !(typeof keloInventoryCrowded === 'function' && keloInventoryCrowded()) ? weight : weight * 0.25),
-        async run(W) { if (await laGoTo(id, W)) await laShopVisit(id); }
+        async run(W) {
+          const sit = id === 'motors' && LA_ACTIVITIES.find(a => a.key === 'motors:lounge');   // (what he wants there in one visit, without going out between)
+          if (sit && laWantsToo(sit, W)) return laMotorsLounge(W, true);
+          if (await laGoTo(id, W)) await laShopVisit(id);
+        }
       });
     }
 

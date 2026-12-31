@@ -1182,8 +1182,9 @@ async function laVisitPierObs(W) {
       laFacePier(Math.PI);
       state.moodTitle = 'On the observation deck';
       state.speechBubble = 'You can see the whole beach from here, and the Tilt swinging away!';
-      await laWait(5000);
-      if (typeof laJobFill === 'function') await laJobFill('la.viewpoint', t0, async k => { laSayOnce(['Whales out there?', 'The whole bay.', 'Gulls riding the wind.'], k); await laWait(4000 + Math.random() * 4000); });
+      const c = laPierPt({ x: OB.x0 + 1.2, z: OB.z0 + 0.8 }), glass = new THREE.Vector3(c.x + LA_ORIGIN.x, LA_PIER_Y + 1.75, c.z + LA_ORIGIN.z); let n = 0;
+      await laCoinLook(glass, 0.3, 5000);
+      if (typeof laJobFill === 'function') await laJobFill('la.viewpoint', t0, async k => { laSayOnce(['Whales out there?', 'The whole bay.', 'Gulls riding the wind.'], k); const ms = 4000 + Math.random() * 4000; if (n++ % 2) await laCoinLook(glass, 0.3, ms); else await laWait(ms); });
       await laWalkPier([{ x: (OB.x0 + OB.x1) / 2, z: OB.z0 + 3.2, y: LA_PIER_Y }]);
     }
 
@@ -1505,6 +1506,13 @@ function laFloatSip(o, k) {
         m.scale.set(n === 'foam' ? 1 : s, s, n === 'foam' ? 1 : s); m.position.y = LA_FLOAT.full * (1 - s) - down;
       });
     }
+// By its handle, in his right hand (it hung between his two palms, and at the table one of them went up to his mouth beside it)
+function laMugByHandle(o) {
+      const q = o.quaternion.clone(), p = o.position.clone(); o.quaternion.identity(); o.position.set(0, 0, 0); o.updateMatrixWorld(true);
+      const b = new THREE.Box3().setFromObject(o), S = o.scale.x || 1; o.quaternion.copy(q); o.position.copy(p);
+      if (b.isEmpty() || b.max.x - b.min.x < 1.2 * (b.max.z - b.min.z)) return;   // (a stand-in without a handle)
+      o.userData.fist = { at: [(b.max.x - 0.006 * LA_U) / S, (b.min.y + 0.083 * LA_U) / S, (b.min.z + b.max.z) / 2 / S], thick: 0.01, tilt: [0, 0] };
+    }
 // The empty mug is the shop's: down on the table, and it stays there as he goes
 async function laMugDown(tb, reach) {
       if (typeof carriedObject === 'undefined' || !carriedObject || laTrip.abort) return;
@@ -1761,7 +1769,7 @@ async function laEatIceCream(W) {
       }
       // (the thing itself at its real size: a strawberry cone, a paper cup of mint chip, a root beer float in its mug)
       const treat = await laMeal(it);
-      if (it.id === 'bi-float') treat.userData.sip = k => laFloatSip(treat, k);
+      if (it.id === 'bi-float') { treat.userData.sip = k => laFloatSip(treat, k); await Promise.race([treat.userData.realModelPending, laWait(1500)]); laMugByHandle(treat); }   // (once its model is there)
       const win = P(-3.6, 0.3, 1.1);
       await laTake(treat, new THREE.Vector3(win.x + LA_ORIGIN.x, 1.1, win.z + LA_ORIGIN.z), { served: true });
       const tb = s.tables[Math.floor(Math.random() * s.tables.length)];
@@ -1877,7 +1885,7 @@ function laBeachBikes(W, fx, z, Wd, D) {
       // to rent on a floor rack outside (beach-cruiser.py), skateboards on the board wall (skateboard.py), youth helmets
       // on a shelf (bike-helmet.py)
       const U = LA_U, FL = LA_CURB + 0.05, rackSlots = [];
-      laBox(f, 5.2, 0.08, 0.5, M.steel, -7.53, 0.04, 2.6, { shadow: false });
+      laBox(f, 4.7, 0.08, 0.5, M.steel, -7.78, 0.04, 2.6, { shadow: false });   // (it ends beside the last bicycle: that one he takes, standing next to it)
       [0x0ea5e9, 0xf97316, 0x10b981, 0xf43f5e].forEach((c, i) => rackSlots.push({ kind: 'cruiser', id: 'sb-rental', color: c, x: -9.4 + i * 1.25, y: 0, z: 2.6, ry: Math.PI / 2, rack: 'bikes' }));
       const rackStock = laGarmentStock(f, rackSlots);
       const inner = laInteriorGroup(g, sh.F);
@@ -2206,6 +2214,38 @@ function laBikeForward(bike) {
       const f = F.getWorldPosition(new THREE.Vector3()).sub(R.getWorldPosition(new THREE.Vector3())); f.y = 0;
       return f.lengthSq() > 1e-9 ? f.normalize() : null;
     }
+// A bicycle at his hand: he walks beside it, one hand on its near grip and the other on its saddle, and it rolls on its wheels where he goes. (He carried it
+// before his face, both wheels in the air, 12 to 28 cm from either palm.) side: which side of it he is on (+1: its right, as its axle runs along its z)
+const LA_WHEEL = { off: 0.64, back: 0.26, rate: 1.2 };   // units: so far beside its line, and behind its middle, he walks; rate: how fast it comes to that as he goes
+function laWheelStand(mid, f, sd) { return { x: mid.x - f.z * sd * LA_WHEEL.off - f.x * LA_WHEEL.back, z: mid.z + f.x * sd * LA_WHEEL.off - f.z * LA_WHEEL.back }; }
+function laWheelBike(bike, sd) {
+      const V = () => new THREE.Vector3(), q0 = keloGroup.quaternion.clone().invert(), rel = bike.position.clone().sub(keloGroup.position).applyQuaternion(q0), want = V().set(0, 0, 0), qr = q0.clone().multiply(bike.quaternion), qn = V();
+      const spin = laBikeSpinner(bike), l = V(), r = V(), a = V(), was = keloGroup.position.clone(), end = { k: 0, near: null, left: V(), p: V(),   // (left: how far he still has to go: it comes on to the line of its place in the rack, no faster than he walks)
+        q: new THREE.Quaternion() }, e = new THREE.Euler();
+      // (as he faces the way it points: it beside him, its middle a little ahead)
+      const yaw0 = Math.PI / 2, qWant = new THREE.Quaternion().setFromEuler(e.set(0, -yaw0, 0)), other = keloLeftArm.position.x;
+      want.set(sd * LA_WHEEL.off, 0, LA_WHEEL.back);
+      const place = () => {
+        const go = Math.min(0.2, Math.hypot(keloGroup.position.x - was.x, keloGroup.position.z - was.z)); was.copy(keloGroup.position);
+        const k = 1 - Math.exp(-LA_WHEEL.rate * go * 2); rel.lerp(want, k); qr.slerp(qWant, k);
+        qn.copy(rel).applyQuaternion(keloGroup.quaternion).add(keloGroup.position); qn.y = Number.isFinite(state.botAltitudeY) ? state.botAltitudeY : indoorTrip.pos.y;
+        bike.position.copy(qn); bike.quaternion.copy(keloGroup.quaternion).multiply(qr);
+        if (end.near) end.k = end.near();
+        if (end.k > 0) { bike.position.lerp(qn.copy(end.p).add(end.left), end.k); bike.quaternion.slerp(end.q, end.k); }
+        spin(); bike.updateMatrixWorld(true);
+      };
+      const hold = () => {
+        place();
+        const grip = s => laCruisePoint(bike, 'Steer', [LA_CRUISE.grip[0], LA_CRUISE.grip[1], s * LA_CRUISE.grip[2]], V()), sg = grip(1).distanceTo(keloGroup.position) < grip(-1).distanceTo(keloGroup.position) ? 1 : -1, g = grip(sg);
+        // (the way that grip runs, swept back: his fist turns round it)
+        const run = laCruisePoint(bike, 'Steer', [LA_CRUISE.grip[0] - 0.09, LA_CRUISE.grip[1] + 0.01, sg * (LA_CRUISE.grip[2] + 0.02)], V()).sub(g).normalize();
+        const S = laCruisePoint(bike, bike.getObjectByName('SeatPost') ? 'SeatPost' : 'Frame', [LA_CRUISE.saddle[0] + 0.02, LA_CRUISE.saddle[1] + 0.01, 0], V());
+        const left = keloGroup.worldToLocal(a.copy(S)).x * other > 0;   // (the saddle for the hand on its side)
+        l.copy(left ? S : g); r.copy(left ? g : S);
+        return { l, r, own: true, gl: left ? 0.35 : 0.88, gr: left ? 0.88 : 0.35, al: left ? null : run, ar: left ? run : null };
+      };
+      return { bike, end, hold, async take() { setKeloReach(hold, 10 * 60000); await laWait(700); keloReach.held = keloReach.walk = true; }, let() { clearKeloReach(hold); keloReach.walk = false; } };
+    }
 async function laRentBike(W) {
       const s = W.shops.bikeRental;
       if (!walletCanAfford(12)) return;
@@ -2221,23 +2261,30 @@ async function laRentBike(W) {
         await laWalkLocal([P(4.5, -3.2, LA_CURB + 0.05), P(4.5, 2.2)]);
         return;
       }
-      // out to the rack: he stands behind the bike (street side) and lifts it out
-      const slot = laGarmentSlotFor(st, 'sb-rental', { x: -7.5, z: 2.6 }), U = LA_U, half = LA_GARMENT_SIZE.cruiser.d / 2 * U;
+      // out to the rack: he steps in beside the bike at its end, takes it by the grip and the saddle, and wheels it backwards out on to the plaza
+      const slot = laGarmentSlotFor(st, 'sb-rental', { x: -5.65, z: 2.6 }), U = LA_U, half = LA_GARMENT_SIZE.cruiser.d / 2 * U;
       if (!slot) return;
-      const rear = slot.z + half + 0.45;
-      await laWalkLocal([P(4.5, -3.2, LA_CURB + 0.05), P(4.5, rear), P(slot.x, rear)]);
-      laFace(laShopYaw(s, Math.PI));
-      const bike = await laStockTake(st, slot);
-      await laWait(1100);
-      // out onto the plaza, then set it down in front of him, along the way he faces
-      const out = P(slot.x, rear + 2.0);
-      await laWalkLocal([out]);
-      laFace(laShopYaw(s, Math.PI / 2));
-      await laWait(400);
+      const outZ = slot.z + half * 2 + 1.0, beside = laWheelStand(slot, { x: 0, z: -1 }, 1), aside = z => P(beside.x, z);
+      await laWalkLocal([P(4.5, -3.2, LA_CURB + 0.05), P(4.5, outZ), aside(outZ), aside(beside.z)]);
+      laFace(laShopYaw(s, Math.PI)); await laWait(500);
+      const bike = await laGarmentModel(slot.kind, slot.color), inner = st.group.parent, slotAt = new THREE.Matrix4();
+      const slotNow = () => { inner.updateMatrixWorld(true); return slotAt.multiplyMatrices(inner.matrixWorld, slot.m ? new THREE.Matrix4().fromArray(slot.m) : new THREE.Matrix4().compose(new THREE.Vector3(slot.x, slot.y, slot.z), new THREE.Quaternion().setFromEuler(new THREE.Euler(0, slot.ry || 0, 0)), new THREE.Vector3(1, 1, 1))); };
+      slotNow().decompose(bike.position, bike.quaternion, bike.scale); scene.add(bike); bike.userData.popOk = 'the very one off its rack'; bike.updateMatrixWorld(true);
+      laGarmentSlotShow(st, slot, false);
+      indoorTrip.into = bike;   // (js/solid.js: it goes with him)
+      const back = async (to, v) => { const yaw = indoorTrip.rotY, face = () => yaw; indoorTrip.back = true; indoorTrip.faceFn = face; try { await tripWalk([to], v); } finally { if (indoorTrip.faceFn === face) { indoorTrip.faceFn = null; indoorTrip.back = false; } } };
+      const inWorld = p => ({ x: p.x + LA_ORIGIN.x, y: p.y, z: p.z + LA_ORIGIN.z });
+      const turned = async () => { for (let i = 0; i < 60 && Math.cos(keloGroup.rotation.y - indoorTrip.rotY) < 0.999; i++) await laWait(50); };
+      let W1 = laWheelBike(bike, 1);
+      try {
+        await W1.take();
+        await back(inWorld(aside(outZ)), 1.6);
+        await laWait(300);
+        for (let i = 1; i <= 6; i++) { laFace(laShopYaw(s, Math.PI - Math.PI / 2 * i / 6)); await laWait(180); }   // (round to the way he rides off, a step at a time)
+        await turned(); await laWait(300);
+      } finally { W1.let(); }
+      delete bike.userData.popOk;
       const yaw = keloGroup.rotation.y, fwd = new THREE.Vector3(Math.sin(yaw), 0, Math.cos(yaw));
-      const at = keloGroup.position.clone().addScaledVector(fwd, half + 0.3);
-      at.y = indoorTrip.pos.y;   // (on the ground he stands on: his body dips as he moves, and the bike stood 0.2 deep in it)
-      await new Promise(done => { setCarriedObject(null, 0, { to: at, placed: () => done() }); setTimeout(done, 3000); });
       // on: he steps in over the frame to the saddle (0.25 m behind the bike's middle), turns to face the way its
       // front wheel points, and it rides with him (front first)
       if (bike.parent !== scene) scene.attach(bike);
@@ -2286,12 +2333,24 @@ async function laRentBike(W) {
       // (the saddle back up where the shop keeps it, so it goes back on the rack as it came off)
       state.moodTitle = 'Bringing the beach cruiser back';
       await laCruiseAdjust(bike, LA_CRUISE.postAt);
-      const bb = new THREE.Box3().setFromObject(bike), from = new THREE.Vector3((bb.min.x + bb.max.x) / 2, bb.min.y, (bb.min.z + bb.max.z) / 2);
-      setCarriedObject(bike, 0, { from });
-      await laWait(900);
-      await laWalkLocal([out, P(slot.x, rear)]);
-      laFace(laShopYaw(s, Math.PI));
-      await laStockReturn(st, slot);
+      // (beside it again, and back into the rack front wheel first, the way he took it out)
+      { const f = laBikeForward(bike), m = new THREE.Box3().setFromObject(bike).getCenter(new THREE.Vector3()), at = laWheelStand(m, f, -sd); indoorTrip.into = bike;
+        await laWalkLocal([{ x: at.x - LA_ORIGIN.x, z: at.z - LA_ORIGIN.z, y: LA_CURB }]); laFace(Math.atan2(f.x, f.z)); await turned(); }
+      W1 = laWheelBike(bike, -sd);
+      try {
+        await W1.take();
+        await laWalkLocal([aside(outZ)], 2);
+        laFace(laShopYaw(s, Math.PI)); await turned();
+        const far = Math.max(0.5, outZ - beside.z), E = W1.end; slotNow().decompose(E.p, E.q, new THREE.Vector3());
+        E.near = () => { const p = keloGroup.position, w = inWorld(aside(beside.z)); E.left.set(p.x - w.x, 0, p.z - w.z); return smoothstep(Math.max(0, Math.min(1, 1.15 - Math.hypot(p.x - w.x, p.z - w.z) / far))); };
+        await laWalkLocal([aside(beside.z)], 1.6);
+        await laWait(400);
+      } finally { W1.let(); indoorTrip.into = null; }
+      laGarmentSlotShow(st, slot, true);
+      if (bike.parent) bike.parent.remove(bike);
+      bike.traverse(c => { if (c.isMesh) { c.geometry.dispose(); if (c.material.dispose) c.material.dispose(); } });
+      await laWait(400);
+      await back(inWorld(aside(outZ)), 1.6);
       state.speechBubble = 'Back in one piece. Thank you!';
       await laWait(800);
     }
@@ -2399,7 +2458,7 @@ function laBoardBeside(b) {
 // and his right hand goes over the deck in small rings, from the one end he reaches to the other. Then it is in his hands again
 const LA_WAX = { secs: 9, ring: 0.09, turns: 1.5, half: 0.36, hold: 0.42 };   // (ring: how wide, u; turns a second; half: so far to either side of him; hold: his other palm)
 async function laWaxBoard() {
-      const hold = { l: new THREE.Vector3(), r: new THREE.Vector3() }; let wax = null, rub = 0, w = 0, last = 0, reach = null;
+      const hold = { l: new THREE.Vector3(), r: new THREE.Vector3(), gr: 0.55 }; let wax = null, rub = 0, w = 0, last = 0, reach = null;
       state.moodTitle = 'Waxing the surfboard';
       try {
         await laBoardOnSand(async (g, yaw) => {

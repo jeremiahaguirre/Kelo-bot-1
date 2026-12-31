@@ -126,7 +126,7 @@ function chunkConsider(o) {
       if (size > CHUNK_SIZE * 1.25) {
         // Too big for one chunk: its parts go in on their own; a big single mesh (terrain, the lake,
         // the outer lands) stays as it is
-        if (o.children.length) { chunkContainers.add(o); o.children.forEach(chunkConsider); }
+        if (o.children.length) { chunkContainers.add(o); }
         return;
       }
       const at = box.getCenter(new THREE.Vector3());
@@ -305,13 +305,18 @@ function chunkInScene(o) {
       return o === scene;
     }
 
-// New objects anywhere under the scene or a big group join their chunk
-function chunkScan() {
-      scene.children.forEach(chunkConsider);
-      chunkContainers.forEach(g => {
-        if (!chunkInScene(g)) { chunkContainers.delete(g); return; }
-        g.children.forEach(chunkConsider);
-      });
+// New objects anywhere under the scene or a big group join their chunk. ms: no longer than that; false: there is more, go on in the next frame (measuring the
+// whole valley at once took 20 ms in one frame, half a second after the first picture). What is in no chunk yet is drawn as any other thing
+const CHUNK_SCAN_MS = 3;
+let chunkScanMore = false;
+function chunkScan(ms = Infinity) {
+      const t0 = performance.now(), look = list => { for (let i = 0; i < list.length; i++) if (!chunkSeen.has(list[i])) { chunkConsider(list[i]); if (performance.now() - t0 >= ms) return false; } return true; };
+      if (!look(scene.children)) return false;
+      for (const g of chunkContainers) {   // (one that is found on the way comes at the end of the row)
+        if (!chunkInScene(g)) { chunkContainers.delete(g); continue; }
+        if (!look(g.children)) return false;
+      }
+      return true;
     }
 
 // --- Merged chunks ---------------------------------------------------------------------------------
@@ -454,12 +459,29 @@ function chunkDrawDistance() {
       return d;
     }
 
+// Whatever stands joined with others and was put elsewhere, or turned, in this frame goes out of the joined shape before the picture is drawn (js/matrixfast.js calls it when all that moves
+// has moved): the rolling check found it 2 to 8 frames later, and it was seen where it had been for as long
+function chunkMovedWatch() {
+      if (!chunkReady || window.KELO_CHUNKS_OFF) return;
+      chunkMap.forEach(c => {
+        if (!c.proxyOn || !c.proxy) return; let trim = false;
+        c.entries.forEach(e => {
+          const p = e.obj.position, q = e.obj.quaternion, J = e.joined;
+          if (!J || J.of !== c.proxy) { e.joined = { of: c.proxy, x: p.x, y: p.y, z: p.z, a: q.x, b: q.y, c: q.z }; return; }
+          if (Math.abs(J.x - p.x) + Math.abs(J.y - p.y) + Math.abs(J.z - p.z) < 0.02 && Math.abs(J.a - q.x) + Math.abs(J.b - q.y) + Math.abs(J.c - q.z) < 0.01) return;
+          J.x = p.x; J.y = p.y; J.z = p.z; J.a = q.x; J.b = q.y; J.c = q.z; e.obj.updateWorldMatrix(true, true); trim = true;
+        });
+        if (trim) chunkTrim(c);
+      });
+    }
+
 function chunkFrame(now) {
       if (typeof surfaceFitFrame === 'function') surfaceFitFrame();
+      if (!chunkReady && chunkProxyRoot) chunkInit(CHUNK_SCAN_MS);
       if (!chunkReady || window.KELO_CHUNKS_OFF) { if (chunkProxyRoot) chunkProxyRoot.visible = false; return; }
       const t0 = performance.now();
       chunkProxyRoot.visible = true;
-      if (now - chunkScanAt > 2000) { chunkScanAt = now; chunkScan(); }
+      if (chunkScanMore || now - chunkScanAt > 2000) { chunkScanAt = now; chunkScanMore = !chunkScan(typeof steadyLightsInTheDark === 'function' && steadyLightsInTheDark() ? Infinity : CHUNK_SCAN_MS); }
       chunkCheck(now);
       camera.updateMatrixWorld();
       const V = chunkView;
@@ -502,8 +524,9 @@ function chunkStats() {
       return { chunks: chunkMap.size, shown, shadow, proxies, mergedParts: parts, entries: chunkEntries.length, meshes: regs, ms: +chunkFrameMs.toFixed(2) };
     }
 
-function chunkInit() {
+function chunkInit(ms = Infinity) {
       if (chunkReady || typeof scene === 'undefined' || !scene || !renderer) return;
+      if (chunkProxyRoot) { if (chunkScan(ms)) chunkReady = true; return; }
       chunkProxyRoot = new THREE.Group();
       chunkProxyRoot.name = 'chunkProxies';
       chunkProxyRoot.matrixAutoUpdate = false;
@@ -512,8 +535,7 @@ function chunkInit() {
       // The shadow map asks the same layers test with the main camera: tell it which pass this is
       const sm = renderer.shadowMap, render = sm.render;
       sm.render = function (...args) { chunkShadowPhase = true; try { return render.apply(this, args); } finally { chunkShadowPhase = false; } };
-      chunkScan();
-      chunkReady = true;
+      if (chunkScan(ms)) chunkReady = true;   // (else js/chunks.js chunkFrame goes on with it)
     }
 
 window.addEventListener('DOMContentLoaded', () => {
@@ -521,7 +543,7 @@ window.addEventListener('DOMContentLoaded', () => {
   setTimeout(() => {
     if (typeof keloEveryFrame !== 'function') return;
     keloEveryFrame(chunkFrame);
-    const start = () => { if (typeof scene !== 'undefined' && scene && renderer) chunkInit(); else setTimeout(start, 500); };
+    const start = () => { if (typeof scene !== 'undefined' && scene && renderer) chunkInit(CHUNK_SCAN_MS); else setTimeout(start, 500); };
     setTimeout(start, 2500);
   }, 0);
 });

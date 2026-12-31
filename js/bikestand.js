@@ -112,7 +112,7 @@ function bikeStandStops(v, service, at, nitrile) {
         const mid = bikeStandMid(); await bikeStandStep(ctx, mid.x, mid.z - p[0] * 1.6, BIKE_STAND.him + GARAGE_MIG.fwd);
         await garageMigWeld(ctx, T, Object.assign(() => bikeStandPoint(...p), { still: true }), 'MIG welding the cracked frame', 4500, () => {
           if (u.tip) wsGlowSet(u.tip, Math.random());
-          if (typeof wsSpray === 'function') wsSpray(ctx.model, garageLocal(ctx.model, garageMigTip(T) || bikeStandPoint(...p)), { color: 0xffb74d, rate: 3, speed: 1.2, up: 0.9, size: 0.012, floor: 0.02, life: 0.45, max: 36 });
+          garageMigArc(ctx, T, bikeStandPoint(...p));
         }, hood ? 'Helmet down. A nice stack of dimes.' : 'A nice stack of dimes.');
         if (hood) await faceGearDown(false); await garageMigBack(ctx, T); await gloveDone(ctx);
         if (hood) await faceGearOff(ctx);

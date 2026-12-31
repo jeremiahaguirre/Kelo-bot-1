@@ -1,3 +1,30 @@
+# Smooth play #8 (2026-12-31), branch fix/smooth-play7 = trial/update4c 220840307 + this. For update 4, NOT live. No PR, no AI lines. STOPPED, context full; go on as Smooth play #9
+READY: TESTED SHA f58d92783 (after it only notes). 103 of 103 affected files (base 821ea62bc), both builds, smoke 175 models, 0 page errors, live's six saves nothing lost. NOT run: full npm test, the Windows app.
+Earlier READYs in it: 3c4bd69 (garments, toArray), 821ea62bc (js/homerest.js), f8af99728 (mowing).
+
+## 1. Home against live dd79b23dd: script time a frame, 21 min a run, BOTH orders averaged (the build that runs first is some 20 % slower here: one order alone says nothing)
+| | live ms | ours ms | | frames over 30/50/100 ms per 10,000, live, ours |
+|---|---|---|---|---|
+| Low farm / town / drives / evening | 7.17 / 6.84 / 10.80 / 7.24 | 6.99 / 6.29 / 8.66 / 6.36 | -3 / -8 / -20 / -12 % | 30/5/0, 27/5/0; 23/8/2, 19/4/1; 71/15/2, 27/5/0; 30/9/2, 18/4/1 |
+| High farm / town | 7.17 / 7.17 | 6.74 / 6.93 | -6 / -3 % | 92/16/2, 26/6/0; 28/8/1, 25/5/0 |
+| Mowing alone, Low (f8af99728) | 8.46 | 7.46 | -12 % | job 504 and 508 s, live 509 and 498 |
+All on 821ea62bc but the mowing. High drives: one order only (a run of live died), the older build -5 %. Slower in both orders, High town: plasma table +9 %, reading +11 %: NOT looked into. No graphics card here: drawing is not in any of it.
+The drive with him on the same spot and heading (rail.sh, five stretches): Low and High level to 5 % faster; triangles High +15 % at (65,-4), not looked into. He sets off later than live by 2.5 s: he opens and shuts the cab door by hand (js/cabdoors.js), on purpose.
+## 2. Cured
+a. js/homerest.js: what is out of the picture, out of the sun's box and 30 u from him is asked every tenth frame only whether it moved; brought up to date in the frame it comes near the picture. Off: window.KELO_HOME_REST_OFF. Whoever reads matrixWorld of a far thing may read one ten frames old. Proof: tests/home-rest.test.js; smooth-play8/home-rest.js (two stretches of 50 min, 0 wrong; MUST sees a fault); scripts/home-rest-turn.cjs (moved unseen, then the camera cut to it: 0 dots; the cafe's 150 dots are the first picture after a cut, FIRST=off shows them too).
+b. js/chunks.js chunkMovedWatch: a joined thing that is moved leaves the joined shape in the same frame (was 2 to 8).
+c. js/farmshunt.js: farmGoalOpen (can he stand at the end at all), one search where it gets stuck within 6 u of the end, farmClearNear (js/farm.js). Before: a minute and more of standing at the start of mowing and harvest.
+d. BUG-778, HARVEST HUNG for good (trial, not live): farmToolDrive sent the combine to "where the yard begins", which was the goal itself, again and again. Seen at game second 460 of 'farm:field harvest'. Test in tests/farm-field-to-field.test.js. Other self-calling drives searched: none like it.
+FIELD JOBS beside live on f58d92783 (all-jobs --only '^farm:field', one run): 16 of 16 true, harvest 1013 s (live 977), mowing 435 (428), let through 0; live broke off disc and plough ("reaching the implement"). That checker does not count standing to think; in honest time only mowing was played after the cure, HARVEST NOT.
+## 3. NOT DONE, in this order
+a. BUG-677 (white hairlines): detector written, NEVER RUN: la-check/lib.js + smooth-play8/hair.js + hair-wheel.js joined into one --do file; play-check --do it --game 2000 --every 60 --level high --hour 10 --seed 23 --day 200. My guess, not tested: single samples of 4x smoothing with very hot light, under the 60000 of js/look.js LOOK_SANITIZE.
+b. BUG-747 (Workshop at 53.8,0.2): solidPlanFrame is 0.06 to 0.09 ms on average in the Workshop's plays, so not a steady cost; the 20 s not caught. hitches.cjs --watch solidPlanFrame,solidYardFrame,solidFrame,solidArmRoom,solidExtras has never been run.
+c. Triangles at the studio lot +9 to 11 %, beach +2 to 3 %; Balanced in LA. d. The first seconds after the start. e. The LA day's picture sheets, parts 1 to 4. None begun.
+## 4. Tools (.claude/handoffs/smooth-play8)
+tab.sh (goes on where it stopped; X="--share 1"), both.mjs (both orders), share.mjs and top.mjs (each function's ms), routes.cjs <_site> 'farm:field mow' (every search, a line each 20 s, the stack when it hangs), rail.sh, scripts/drive-setoff.cjs.
+Traps: all-jobs has no limit for a page that hangs: give it `timeout` and look every ten minutes. solid-check's CLOCK does not count work within a frame: waiting shows only in hitches.cjs (clock-honest).
+
+# Below: Smooth play #7, older
 # Smooth play #7 (2026-12-30), branch fix/smooth-play6 = fix/smooth-play5 6df33fb6e + trial/update4c dbc9071 + this. For update 4, NOT live. No PR, no AI lines. STOPPED, context full; go on as Smooth play #8
 READY 1: TESTED SHA a0c6d67 (after it only notes). Affected tests 181 of 181 files (base trial/update4c dbc9071), both builds, smoke 174 models, 0 page errors, 0 local 4xx; live's six saves (plain, farm whole, farm half, quarry, made in LA, without LA) nothing lost, 0 page errors. NOT run: full npm test, the Windows app; the LA day and the pairs were played on the build BEFORE the set-off cure of point 2.
 

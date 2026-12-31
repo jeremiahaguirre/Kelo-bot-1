@@ -240,8 +240,13 @@ async function laStockTake(st, slot) {
       const box = new THREE.Box3().setFromObject(obj), from = new THREE.Vector3((box.min.x + box.max.x) / 2, box.min.y, (box.min.z + box.max.z) / 2);
       const p = obj.position.clone(), q = obj.quaternion.clone(), p0 = { ...indoorTrip.pos };
       // (a surfboard stands edge on to him, half a metre wide: no nearer than its rail lets him, and he takes it straight up as it stands)
-      const wide = slot.kind === 'surfboard'; if (wide) obj.userData.roomAbove = true;
-      await laTake(obj, from, { want: wide ? 1.2 + 0.4 * Math.max(0, keloLongFront().r - 0.37) : 0.55, put: () => { laGarmentSlotShow(st, slot, false); if (slot.leash) laSurfLeashOn(obj); obj.userData.popOk = 'the very one off its display'; if (obj.parent === scene) { obj.position.copy(p); obj.quaternion.copy(q); } } });
+      const wide = slot.kind === 'surfboard'; let near = null, reach = 0.55;
+      if (wide) {   // (edge on: up to its rail; the flat of it to him: up to the rail on his left, which both his hands take. From 1.2 u, wherever it stood, it came 13 to 19 cm to them)
+        obj.userData.roomAbove = true; const c = box.getCenter(new THREE.Vector3()), s = box.getSize(new THREE.Vector3()), yaw = indoorTrip.rotY, ex = Math.abs(Math.sin(yaw)) * s.x + Math.abs(Math.cos(yaw)) * s.z, across = Math.abs(Math.cos(yaw)) * s.x + Math.abs(Math.sin(yaw)) * s.z;
+        reach = 0.9; if (ex < across) { reach = 0.62; near = c.set(c.x - Math.cos(yaw) * across / 2, from.y, c.z + Math.sin(yaw) * across / 2); }
+        reach += 0.4 * Math.max(0, keloLongFront().r - 0.37);
+      }
+      await laTake(obj, from, { want: reach, near, put: () => { laGarmentSlotShow(st, slot, false); if (slot.leash) laSurfLeashOn(obj); obj.userData.popOk = 'the very one off its display'; if (obj.parent === scene) { obj.position.copy(p); obj.quaternion.copy(q); if (!wide) keloHandoffAskew(obj); } } });
       await laStepBack(p0);
       return obj;
     }
@@ -616,11 +621,14 @@ function* laBuildSunsetThreads(W, lot) {
         const k = B.k, cx = B.x, hook = B.hook;
         laBox(inner, laM(0.6), laM(1.6), laM(0.02), mirror, cx, laM(1.1), zb + laM(0.07), { shadow: false });
         laBox(inner, laM(0.66), laM(1.66), laM(0.015), gold, cx, laM(1.1), zb + laM(0.065), { shadow: false });
-        laBox(inner, laM(0.05), laM(0.015), laM(0.015), steel, hook.x - laM(0.02), hook.y - laM(0.008), hook.z, { shadow: false });
+// (a brass coat hook on its plate, its arm 5 cm out of the wall: it was a grey peg nobody could see, and his hanger seemed to hang in the air)
+        const peg = () => laBox(inner, laM(0.05), laM(0.015), laM(0.015), gold, hook.x - laM(0.025), hook.y - laM(0.008), hook.z, { shadow: false });
+        if (typeof laItemGlb !== 'function') peg();   // (it comes when the shop is built and its walls are joined into one: put in then, not in a stand-in's place)
+        else laItemGlb('coat-hook.glb').then(root => { if (!root) return peg(); const m = root.clone(true); m.name = 'booth-hook-' + k; m.scale.setScalar(LA_U); m.rotation.y = Math.PI / 2; m.position.set(hook.x, hook.y, hook.z); m.traverse(o => { if (o.isMesh) { o.material = gold; o.castShadow = true; o.layers.enable(LA_LAYER); } }); inner.add(m); });
         laBox(inner, laM(1.3), laM(0.02), laM(0.02), steel, cx, laM(2.08), zf + laM(0.1), { shadow: false });
         const cur = new THREE.Group(); cur.name = 'curtain-' + k; cur.userData.laKeep = true;
         cur.position.set(cx - laM(0.65), 0, zf + laM(0.1));
-        laBox(cur, laM(1.3), laM(2.0), laM(0.03), cl[1], laM(0.65), laM(1.05), 0, { shadow: false });
+        laBox(cur, laM(1.3), laM(2.0), laM(0.03), typeof surfaceMaterial === 'function' ? surfaceMaterial('cotton', 0xc9a14a) : cl[1], laM(0.65), laM(1.05), 0, { shadow: false });
         inner.add(cur);
         booths.push({ ...B, curtain: cur });
       });

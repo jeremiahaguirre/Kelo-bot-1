@@ -136,6 +136,7 @@ function paintMuralCanvas(m) {
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
       const word = String(text || 'KELO').toUpperCase().slice(0, 10);
+      const wide = ctx.measureText(word).width; if (wide > 440) ctx.scale(440 / wide, 440 / wide);   // (a long word ran off both ends of the canvas)
       ctx.lineJoin = 'round';
       ctx.lineWidth = 16;
       ctx.strokeStyle = '#111827';
@@ -180,7 +181,75 @@ function placeMural3D() {
     }
 
 // --- Temporary props while practising -------------------------------------------------
+// What he brought is what he plays with: out of his hands into the air while he is at it (the kite flew over him while he held a second one; the ball lay still between
+// his palms under "juggling"), and in his hands again when he is done
+let hobbyAway = null;   // { obj, stop }
+function hobbyTakeAway() {
+      const obj = typeof carriedObject !== 'undefined' ? carriedObject : null; hobbyAway = { obj, stop: null }; if (!obj) return null;
+      if (obj.parent) obj.parent.remove(obj); carriedObject = null; return obj;
+    }
+function hobbyGiveBack() {
+      const A = hobbyAway; if (!A) return; hobbyAway = null; if (A.stop) A.stop();
+      if (A.obj && !A.gone && typeof carriedObject !== 'undefined' && !carriedObject && keloGroup) { if (A.obj.parent) A.obj.parent.remove(A.obj); if (A.scale) A.obj.scale.copy(A.scale); carriedObject = A.obj; keloGroup.add(A.obj); }
+    }
+// One ball from hand to hand, or three in a cascade. Every ball rests `rest` s in a hand and is `air` s on its way to the other (thrown 0.44 m high: g is 15.7 u/s2), a throw every `beat`
+const HOBBY_JUGGLE = { rest: 0.32, air: 0.6, g: 15.7, inX: 0.17, outX: 0.36, y: 1.02, z: 0.5, dip: 0.07 };
+// Where hand h (0 his -x side, 1 his +x side) is at t, in his own frame: it takes a ball at the outside, scoops it inward and throws, and goes out for the next
+function hobbyJuggleHand(n, h, t, out) {
+      const J = HOBBY_JUGGLE, beat = (J.rest + J.air) / n, P = 2 * beat, s = ((t - h * beat) % P + P) % P, on = s < J.rest, k = on ? s / J.rest : (s - J.rest) / (P - J.rest), e = k * k * (3 - 2 * k), side = h ? 1 : -1;
+      return out.set(side * (on ? J.outX + (J.inX - J.outX) * e : J.inX + (J.outX - J.inX) * e), J.y - (on ? J.dip * Math.sin(Math.PI * k) : 0), J.z);
+    }
+// Ball i of n: { h: the hand it rests in, or null and how far it is on its way (k), from and to a hand }
+function hobbyJuggleBall(n, i, t) {
+      const J = HOBBY_JUGGLE, C = J.rest + J.air, beat = C / n, m = Math.floor((t - i * beat) / C), u = t - i * beat - m * C, h = (((i + n * m) % 2) + 2) % 2;
+      return u < J.rest ? { h, u, m } : { h: null, from: h, to: 1 - h, k: (u - J.rest) / J.air, m };
+    }
+function startJuggling(hobby) {
+      const kind = String(hobby.tool || hobby.name || '').toLowerCase(); if (!/ball|juggl/.test(kind) || /foot|basket|beach|soccer|volley|medicine|snow|crystal|bowling/.test(kind) || !keloLeftHand || typeof setKeloReach !== 'function') return false;
+      const n = /balls|juggling (set|kit)|set of/.test(kind) ? 3 : 1, held = hobbyTakeAway(), balls = [], from = [], ran = keloClock(), v = new THREE.Vector3(), l = new THREE.Vector3(), r = new THREE.Vector3(), down = new THREE.Vector3(0, -1, 0), radius = 0.035 * 1.6;
+      for (let i = 0; i < n; i++) {
+        const g = new THREE.Group();
+        if (n === 1 && held) { hobbyAway.scale = held.scale.clone(); held.rotation.set(0, 0, 0); held.position.set(0, 0, 0); held.updateMatrixWorld(true); new THREE.Box3().setFromObject(held).getCenter(v); held.position.copy(v).negate(); g.add(held); }
+        else { const b = new THREE.Mesh(new THREE.SphereGeometry(radius, 18, 12), new THREE.MeshStandardMaterial({ color: [0xef4444, 0x22c55e, 0x3b82f6][i], roughness: 0.6 })); b.castShadow = true; g.add(b); }
+        g.name = 'juggled ball'; hobbyProps.add(g); balls.push(g); from.push(null);
+      }
+      const swap = keloLeftArm.position.x > 0;
+      const time = () => ran() / 1000 - 1;   // (his hands are there first)
+      const reach = () => { const t = Math.max(0, time()), a = hobbyJuggleHand(n, 0, t, l), b = hobbyJuggleHand(n, 1, t, r); keloGroup.localToWorld(a); keloGroup.localToWorld(b); return { l: swap ? b : a, r: swap ? a : b, own: true, gl: 0.3, gr: 0.3, nl: down, nr: down }; };
+      if (state.proceduralMotion) state.proceduralMotion.bodyBounceAmp = 0.01;   // (he hopped under the balls)
+      setKeloReach(reach, 20 * 60000, { held: true });
+      const inHand = (h, out) => { hobbyJuggleHand(n, h, Math.max(0, time()), out).y += radius + 0.02; return keloGroup.localToWorld(out); };   // (where his palm is sent: this frame's arms are not set yet as the balls are)
+      hobbyAway.stop = () => { clearKeloReach(reach); if (held && held.parent) held.parent.remove(held); };
+      hobbyPropUpdate = () => {
+        const t = Math.max(0, time()), J = HOBBY_JUGGLE; keloGroup.updateMatrixWorld(true);
+        balls.forEach((b, i) => {
+          const B = hobbyJuggleBall(n, i, t);
+          // (before its first throw it lies in the hand it starts from)
+          if (B.h !== null || B.m < 0) { const h = B.h !== null && B.m >= 0 ? B.h : i % 2; inHand(h, v); if (B.m < 0 && i > 1) v.add(keloGroup.localToWorld(new THREE.Vector3(0.1, 0, 0.04)).sub(keloGroup.position)); if (from[i] && from[i].p && B.u < 0.1) v.lerpVectors(from[i].p, v, B.u / 0.1); b.position.copy(v); if (B.u >= 0.1 || !from[i]) from[i] = null; return; }
+          if (!from[i] || from[i].m !== B.m) from[i] = { m: B.m, a: inHand(B.from, new THREE.Vector3()), p: new THREE.Vector3() };
+          const to = keloGroup.localToWorld(new THREE.Vector3((B.to ? 1 : -1) * J.outX, J.y + radius + 0.02, J.z));
+          b.position.lerpVectors(from[i].a, to, B.k); b.position.y += J.g * J.air * J.air / 2 * B.k * (1 - B.k); b.rotation.x = B.k * 6; from[i].p.copy(b.position);
+        });
+      };
+      return true;
+    }
+// The kite he brought goes up from his hands, its line off a reel in his fist, and comes down to them again
+const HOBBY_KITE = { up: 4, down: 3.5 };   // s
+function startKite(held, kite, line, fly) {
+      const ran = keloClock(), at = new THREE.Vector3(), q = new THREE.Quaternion(), reel = new THREE.Group(), hand = keloRightHand; let down = null;
+      const wood = new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.02, 0.24, 10), new THREE.MeshStandardMaterial({ color: 0x9a6b3f, roughness: 0.7 })), wound = new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.045, 0.09, 14), new THREE.MeshStandardMaterial({ color: 0xf1f5f9, roughness: 0.9 }));
+      wood.rotation.x = wound.rotation.x = Math.PI / 2; wound.position.z = 0.1; reel.add(wood, wound); reel.name = 'kite line reel'; if (hand) { hand.add(reel); reel.position.set(0, -KELO_PALM - 0.02, 0.03); }
+      if (hobbyAway) hobbyAway.stop = () => { if (reel.parent) reel.parent.remove(reel); reel.traverse(o => { if (o.geometry) o.geometry.dispose(); }); };
+      hobbyProps.userData.land = () => { if (kiteSession && kiteSession.snapped) { if (hobbyAway) hobbyAway.gone = true; return Promise.resolve(); } down = keloClock(); return new Promise(r => setTimeout(r, HOBBY_KITE.down * 1000)); };
+      return t => {
+        fly(t); const s = ran() / 1000, e = k => { k = Math.max(0, Math.min(1, k)); return k * k * (3 - 2 * k); }, lost = kiteSession && kiteSession.snapped, k = lost ? 1 : Math.min(e(s / HOBBY_KITE.up), down ? 1 - e(down() / 1000 / HOBBY_KITE.down) : 1);
+        if (!keloGroup || !hand) return;
+        keloGroup.localToWorld(at.set(0, 1.15, 0.62)); if (k < 1) { kite.position.lerpVectors(at, kite.position.clone(), k); q.copy(keloGroup.quaternion).slerp(kite.quaternion, k); kite.quaternion.copy(q); }
+        if (lost) return; const h = wound.getWorldPosition(new THREE.Vector3()); setLineEnds(line, h, kite.position);
+      };
+    }
 function clearHobbyProps() {
+      hobbyGiveBack();
       if (hobbyProps && scene) {
         scene.remove(hobbyProps);
         hobbyProps.traverse(o => {
@@ -210,14 +279,14 @@ function noteSprite(symbol, color) {
       return sprite;
     }
 
-function startPracticeProps(hobby) {
+function startPracticeProps(hobby, mural = null, ms = 0, skate = null) {
       clearHobbyProps();
       if (!scene) return;
       hobbyProps = new THREE.Group();
       scene.add(hobbyProps);
       if (hobby.style === 'kite') {
         const kite = buildItemModel3D('kite', { label: false });
-        kite.scale.setScalar(2.2);
+        kite.scale.setScalar(1.6);   // (its own size, as he brought it)
         const line = new THREE.Line(new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(), new THREE.Vector3()]), new THREE.LineBasicMaterial({ color: 0xffffff }));
         hobbyProps.add(kite, line);
         hobbyPropUpdate = (t) => {
@@ -229,7 +298,13 @@ function startPracticeProps(hobby) {
         };
         // How it really flies depends on the wind (js/wind.js)
         if (typeof windKiteProps === 'function') hobbyPropUpdate = windKiteProps(kite, line);
+        if (typeof keloGroup !== 'undefined' && keloGroup && typeof keloClock === 'function') hobbyPropUpdate = startKite(hobbyTakeAway(), kite, line, hobbyPropUpdate);
+      } else if (hobby.style === 'tricks' && typeof keloGroup !== 'undefined' && keloGroup && typeof keloClock === 'function' && startJuggling(hobby)) {
+        // (his hands and the balls: startJuggling)
+      } else if (hobby.style === 'mural' && mural && typeof startSpraying === 'function' && startSpraying(mural, ms)) {
+        // (the canvas, the can and the painting: js/hobbyplay.js)
       } else if (hobby.style === 'music') {
+        if (typeof startHobbyPlay === 'function') startHobbyPlay(hobby);
         // Real sound once his human has switched music on (js/pastimes.js)
         if (typeof playHobbyMusic === 'function' && typeof featureOn === 'function' && featureOn('music')) playHobbyMusic(hobby);
         const notes = [];
@@ -239,11 +314,11 @@ function startPracticeProps(hobby) {
           notes.push(n);
           hobbyProps.add(n);
         }
-        hobbyPropUpdate = (t) => notes.forEach(n => {
+        const play = hobbyPropUpdate; hobbyPropUpdate = (t) => { if (play) play(t); notes.forEach(n => {
           const p = (t * 0.35 + n.userData.phase) % 1;
           n.position.set(state.botPos.x + Math.sin(p * 8 + n.userData.phase * 6) * 0.6, state.botAltitudeY + 2.6 + p * 2.5, state.botPos.z);
           n.material.opacity = 1 - p;
-        });
+        }); };
       } else if (hobby.style === 'easel') {
         const easel = new THREE.Group();
         const legMat = new THREE.MeshStandardMaterial({ color: 0x8a5a2b });
@@ -265,7 +340,9 @@ function startPracticeProps(hobby) {
         // A spray-paint can in his hand while he works
         const can = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.08, 0.3, 10), new THREE.MeshStandardMaterial({ color: 0xff3d7f, metalness: 0.6 }));
         if (typeof setCarriedObject === 'function') setCarriedObject(can);
-      }
+      } else if (skate && typeof startSkating === 'function' && startSkating(skate)) {
+        // (he rides it: js/hobbyplay.js)
+      } else if (typeof startHobbyPlay === 'function') startHobbyPlay(hobby);   // (yo-yo, frisbee, camera, binoculars...: js/hobbyplay.js)
     }
 
 // A quick landscape painting for the easel and the photo wall
@@ -303,6 +380,12 @@ function hobbyDryZ(x, z) {
       for (let k = 0; k < 40; k++, z -= 0.25) if ([-0.8, 0, 0.8].every(d => Math.min(getAnalyticalGroundHeight(x + d, z + 0.9), getAnalyticalGroundHeight(x + d, z)) > WATER_LEVEL + 0.12)) return z;
       return z;
     }
+// Open grass west of his house, so much room all round him (the meadow's old place is under a roof beside a path by now, the valley's was in a wall; a kite needs
+// more of it: no trees by its line)
+function hobbyOpenSpot(room = 1.6) {
+      const from = { x: -27, z: 2 }, off = { offLimits: true, pad: 1 }, at = typeof openGroundNear === 'function' ? openGroundNear(from, room, off) || openGroundNear(from, 1.6, off) || openGroundNear(from, 1.6) : null;   // (off the roads and paths too: the first open place was the street before the Museum)
+      return at || from;
+    }
 async function practiceHobby(hobby, originLabel = 'Practising a Hobby') {
       if (!hobby || state.isBusy || state.isBuilding || state.isPracticing) return false;
       // (it rests for a while now, however this goes; the telescope says so itself, js/knowhow.js)
@@ -333,19 +416,24 @@ async function practiceHobby(hobby, originLabel = 'Practising a Hobby') {
       state.isPracticing = true;
       try {
         const skillBefore = hobby.skill;
-        let spot = null, wall = null;
+        let spot = null, wall = null, skate = null;
         if (hobby.style === 'mural') {
           // He paints on canvas and hangs it in his Museum: the town's walls aren't his to change
           wall = { id: 'canvas-' + Date.now().toString(36), label: 'a canvas for his Museum' };
-          spot = { x: MUSEUM_DOOR.x + 1.5, z: MUSEUM_DOOR.z, label: 'his Museum' };
+          const m = { x: MUSEUM_DOOR.x + 4, z: MUSEUM_DOOR.z + 1 }, open = typeof openGroundNear === 'function' ? openGroundNear(m, 2.6, { offLimits: true, pad: 1 }) || openGroundNear(m, 1.6) : null;   // (room for the easel, off the road)
+          spot = { ...(open || { x: MUSEUM_DOOR.x + 1.5, z: MUSEUM_DOOR.z }), label: 'his Museum' };
+        } else if (hobby.style === 'tricks' && /skate ?board/i.test(String(hobby.tool)) && typeof hobbyPavedRun === 'function' && (skate = hobbyPavedRun())) {
+          spot = { x: skate.x - Math.sin(skate.yaw) * skate.L / 2, z: skate.z - Math.cos(skate.yaw) * skate.L / 2, label: 'the Shore Promenade' };
+        } else if (hobby.style === 'tricks' && /frisbee|flying disc/i.test(String(hobby.tool))) {
+          spot = { ...hobbyOpenSpot(6), label: 'the open grass' };   // (room for it to fly out and back)
         } else if (hobby.style === 'kite') {
-          spot = pick([{ x: -16, z: -1.5, label: 'the West Island Meadow' }, { x: 2, z: siteLakeZ(2, 8.6), label: 'the beach' }]);
+          spot = pick([{ ...hobbyOpenSpot(6), label: 'the open grass' }, { x: 2, z: siteLakeZ(2, 8.6), label: 'the beach' }]);
         } else if (hobby.style === 'plant') {
           spot = { x: -22 - Math.random() * 6, z: 3 + Math.random() * 3, label: 'the wildflower patch west of town' };
         } else if (hobby.style === 'easel') {
           spot = pick([{ x: 3, z: siteLakeZ(3, 8.4), label: 'the lakeshore' }, { x: -38, z: -17.5, label: 'the foot of the mountains' }]);
         } else {
-          spot = pick([{ x: -16, z: -1.5, label: 'the meadow' }, { x: 4.2, z: hobbyDryZ(4.2, siteLakeZ(4.2, 9.6)), label: 'the lake edge' }, { x: -4, z: -2, label: 'the valley' }]);
+          spot = pick([{ ...hobbyOpenSpot(), label: 'the grass' }, { x: 4.2, z: hobbyDryZ(4.2, siteLakeZ(4.2, 9.6)), label: 'the lake edge' }]);
         }
 
         // Fetch the gear for this hobby (paint, kite, instrument...) from the Storehouse first
@@ -368,20 +456,28 @@ async function practiceHobby(hobby, originLabel = 'Practising a Hobby') {
           // (hand-keyed clips, js/kelo-clips.js)
           clip: hobby.style === 'kite' ? 'kite' : hobby.style === 'easel' || hobby.style === 'mural' ? 'paint' : null
         };
-        state.moodTitle = `${hobby.name}${hobby.practiced ? '' : ' (first try!)'}`.slice(0, 80);
+        // (a canvas is not a mural: the card says what he does. The canvas turned to the sun, as far as there is one)
+        if (hobby.style === 'mural' && typeof sunLight !== 'undefined' && sunLight) state.botRotY = Math.atan2(-sunLight.position.x + (sunLight.target ? sunLight.target.position.x : 0), -sunLight.position.z + (sunLight.target ? sunLight.target.position.z : 0)) + 0.6;
+        state.moodTitle = `${hobby.style === 'mural' ? 'Spray painting a canvas' : hobby.name}${hobby.practiced ? '' : ' (first try!)'}`.slice(0, 80);
         renderAllUI();
-        startPracticeProps(hobby);
-        if (!(await keloStay(Math.max(9000, typeof jobMs === 'function' ? jobMs('hobby.practice') : 0) * (0.85 + Math.random() * 0.3)))) return false;   // js/jobtimes.js hobby.practice, his props going all the while
+        const ms = Math.max(9000, typeof jobMs === 'function' ? jobMs('hobby.practice') : 0) * (0.85 + Math.random() * 0.3);
+        // (what he sprays is thought of before he begins: it comes on the canvas as he goes, and that canvas hangs in the Museum)
+        let mural = null;
+        if (hobby.style === 'mural' && wall) {
+          const words = ['KELO', 'K1', 'OKANAGAN', 'HELLO', 'WONDER', 'SPARK', 'GROW', ...state.concepts.slice(0, 3).map(c => conceptKeyword(c.name))];
+          mural = { wallId: wall.id, text: pick(words), palette: [randomHex(), randomHex(), randomHex(), randomHex()], skill: hobby.skill, seed: `${wall.id}-${Date.now()}`, at: Date.now() };
+        }
+        startPracticeProps(hobby, mural, ms - 1200, skate);
+        if (!(await keloStay(ms, skate ? skate.L + 4 : 2))) return false;   // js/jobtimes.js hobby.practice, his props going all the while
+        if (hobbyProps && hobbyProps.userData && hobbyProps.userData.land) await hobbyProps.userData.land();
 
         // Results of practice
         hobby.practiced += 1;
         hobby.skill = Math.min(100, hobby.skill + 6 + Math.floor(Math.random() * 6));
         hobby.lastPracticed = Date.now();
         let result = '';
-        if (hobby.style === 'mural' && wall) {
-          const palette = [randomHex(), randomHex(), randomHex(), randomHex()];
-          const words = ['KELO', 'K1', 'OKANAGAN', 'HELLO', 'WONDER', 'SPARK', 'GROW', ...state.concepts.slice(0, 3).map(c => conceptKeyword(c.name))];
-          const mural = { wallId: wall.id, text: pick(words), palette, skill: hobby.skill, seed: `${wall.id}-${Date.now()}`, at: Date.now() };
+        if (mural) {
+          if (typeof sprayingOver === 'function') await sprayingOver();
           // He carries it into the Museum and hangs it (every painting is kept: the Museum has basements)
           if (typeof carryIntoMuseum === 'function') await carryIntoMuseum('painting', mural, `the "${mural.text}" painting`);
           state.murals = [mural, ...state.murals];
@@ -434,6 +530,7 @@ async function practiceHobby(hobby, originLabel = 'Practising a Hobby') {
         return true;
       } finally {
         clearHobbyProps();
+        if (hobby.style === 'mural' && typeof removePaintEasel === 'function') removePaintEasel();   // (he was called away)
         if (typeof setCarriedObject === 'function' && hobby.style === 'mural') setCarriedObject(null);
         state.isPracticing = false;
       }

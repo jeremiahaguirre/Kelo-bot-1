@@ -1019,10 +1019,8 @@ async function laVisitSkyLounge(W) {
         if (typeof laCaption === 'function') laCaption('Tower A Sky Lounge Observatory — panoramic view over Los Angeles', 2400);
         await laWalkLocal([P(1.8, -5.2), P(bino, -S.Dm + 1.3)], 1.2);
         laFace(0);
-        indoorTrip.pose = () => keloAction('inspect');
         state.speechBubble = 'You can see all the way to the ocean from up here!';
-        await laWait(4200);
-        indoorTrip.pose = null;
+        const glass = P(bino, -S.Dm + 0.62); await laCoinLook(new THREE.Vector3(glass.x + LA_ORIGIN.x, glass.y + laM(1.18), glass.z + LA_ORIGIN.z), laM(0.18), 4200);
         // a sit in the lounge chair at the west end, facing the view
         await laWalkLocal([P(bino, -6.6), P(seat.x + 0.75, -6.6), P(seat.x + 0.75, seat.z - 0.65), P(seat.x, seat.z - 0.65)], 1.2);   // (on and off it from the front: from beside it he went through its arm)
         laFace(0);

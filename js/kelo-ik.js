@@ -76,6 +76,15 @@ const keloFistWay = { '-1': 1, 1: 1 };
 // in the middle of a stroke, 5 cm off the handle)
 const KELO_WRIST_MAX = 1.15, KELO_ROLL_MORE = 0.8, _igT2 = new THREE.Vector3();
 // (flat: axis is the way a face looks, and his palm is laid on it: the same turn of the wrist, for the palm's own side)
+// A bar held as a crate's hand hole is: his hand down along the outside of it, his fingers through under the bar and up. How his hand is turned in his body's own
+// frame: `a` from straight in under it (0) to straight down (a quarter turn), the bar along A, his fingers side by side along it
+const _hkIn = new THREE.Vector3(), _hkX = new THREE.Vector3(), _hkY = new THREE.Vector3(), _hkZ = new THREE.Vector3(), _hkM = new THREE.Matrix4();
+function keloHookHand(a, u, T, A, out) {
+      _hkIn.set(-A.z, 0, A.x).normalize(); if (_hkIn.x * T.x > 0) _hkIn.negate();
+      _hkY.copy(_hkIn).multiplyScalar(-Math.cos(a)); _hkY.y += Math.sin(a);                        // (his fingers point along his hand's own -y)
+      _hkX.copy(_hkIn).multiplyScalar(Math.sin(a)); _hkX.y += Math.cos(a); _hkX.multiplyScalar(-u);   // (the palm looks along -u x: in under the bar and up)
+      _hkZ.crossVectors(_hkX, _hkY); return out.setFromRotationMatrix(_hkM.makeBasis(_hkX, _hkY.normalize(), _hkZ.normalize()));
+    }
 function keloFistRound(sh, el, hand, T, axis, w, flat = false) {
       const u = hand.userData.side || 1, palm = () => (flat ? _igP.set(-u * 0.022, -KELO_PALM, 0) : _igP.set(-u * 0.036, -KELO_PALM - 0.012, 0))   /* (the hollow of his fist, not the middle of his palm) */ .applyQuaternion(hand.quaternion).add(hand.position).applyQuaternion(el.quaternion).add(el.position).applyQuaternion(sh.quaternion).add(sh.position);
       _igA.copy(axis).applyQuaternion(_igB.setFromRotationMatrix(_ikMb).invert()).normalize(); hand.rotation.set(0, 0, 0); _igT.copy(T);
@@ -83,6 +92,7 @@ function keloFistRound(sh, el, hand, T, axis, w, flat = false) {
         _igQ.copy(sh.quaternion).multiply(el.quaternion); _igZ.set(flat ? u : 0, 0, flat ? 0 : 1).applyQuaternion(_igQ); if (axis.way && !i) keloFistWay[u] = axis.way; if (flat) keloFistWay[u] = 1; const dot = _igZ.dot(_igA) * keloFistWay[u]; if (!i && !axis.way && !flat && dot < (w < 0.3 ? 0 : -0.45)) keloFistWay[u] *= -1; if (keloFistWay[u] < 0 && !i) _igA.negate();   /* (a handle square to his fist: one way round, not to and fro; axis.way: the tool says which, his thumb up on a saw) */
         const turn = _igZ.angleTo(_igA) * w, max = Math.min(turn, KELO_WRIST_MAX + KELO_ROLL_MORE * Math.abs(_igS.crossVectors(_igZ, _igA).normalize().dot(_igT2.set(0, 1, 0).applyQuaternion(_igQ)))); _igD.setFromUnitVectors(_igZ, _igA); _igH.identity().slerp(_igD, turn > 1e-4 ? w * max / turn : 0);
         hand.quaternion.copy(_igQ).invert().multiply(_igH).multiply(_igQ);
+        if (axis.hook !== undefined) hand.quaternion.slerpQuaternions(_igD.identity(), keloHookHand(axis.hook, u, T, _igA, _igH).premultiply(_igQ.invert()), w);
         if (i === 3) break;   // (his hand last: turned for the arm as it is now)
         palm(); _igT.add(_igP.negate().add(T)); const ex = keloIkSolve(sh.position, _igT, KELO_UPPER_ARM, KELO_FOREARM + KELO_PALM, _ikPole, -1, sh.quaternion); el.rotation.set(Math.min(-0.08, ex), 0, 0);
       }
@@ -729,6 +739,22 @@ function keloIkHandTo(pos, target, rate, dt) {
       const d = _ikOwnDn.copy(target).sub(pos).multiplyScalar(1 - Math.exp(-rate * dt)), most = KELO_HAND_MAX * 1.2 * dt;
       pos.add(d.clampLength(0, Math.max(most, 1e-6)));
     }
+const KELO_TAKE_LEAN = 0.22;
+// How far he may lean over what he takes (H: the taking or setting down): as far as there is room before his chest. Into the side of the box the 3D printer lies in he
+// went 3 cm deeper than without it. Two rays, five times in a taking
+const _ikLeanRay = new THREE.Raycaster(), _ikLeanAt = new THREE.Vector3(), _ikLeanDir = new THREE.Vector3();
+function keloLeanRoom(H) {
+      if (H.leanMost !== undefined && H.t - H.leanSeen < 0.12) return H.leanMost;
+      H.leanSeen = H.t; H.leanMost = KELO_TAKE_LEAN; if (typeof scene === 'undefined' || !scene || !scene.children) return H.leanMost;
+      const y = keloGroup.rotation.y; _ikLeanDir.set(Math.sin(y), 0, Math.cos(y));
+      // (his chest: 0.3 u thick before its middle, 0.55 over his hips; his head: 0.5, and 1.1. A bicycle's handlebar was 11 cm in his face)
+      for (const [o, up, thick, arm] of [[keloBody, 0.4, 0.3, 0.55], [keloHead, 0.42, 0.5, 1.1]]) {
+        if (!o) continue; o.localToWorld(_ikLeanAt.set(0, up, 0)); _ikLeanRay.set(_ikLeanAt, _ikLeanDir); _ikLeanRay.near = 0; _ikLeanRay.far = thick + arm * 0.23;
+        const hit = _ikLeanRay.intersectObjects(scene.children, true).find(h => { if (!h.object.isMesh || !keloIkShown(h.object)) return false; for (let p = h.object; p; p = p.parent) if (p === keloGroup || p === H.obj) return false; return true; });
+        if (hit) H.leanMost = Math.max(0, Math.min(H.leanMost, Math.asin(Math.max(0, Math.min(1, (hit.distance - thick) / arm)))));
+      }
+      return H.leanMost;
+    }
 const _ikArmT = new THREE.Vector3(), _ikArmQ = new THREE.Quaternion(),
   _ikReachL = new THREE.Vector3(), _ikReachR = new THREE.Vector3();
 function keloApplyReach(t, dt, ctx) {
@@ -836,12 +862,15 @@ function keloApplyReach(t, dt, ctx) {
       // work a little beyond them (a push stick at the end of a rip): he leans in from the hips, eased, as a driver or
       // a woodworker does, instead of his hands stopping short of them
       let leanWant = 0;
-      if ((mode === 'ride' && !(rideTg && rideTg.upright)) || (mode === 'world' && keloReach.held)) {   // (upright: going in by a cab's steps with the door in his hand, js/cabdoors.js: leaning for the wheel from there put his chest in it)
+      // (taking a thing or setting it down as well, up to KELO_TAKE_LEAN: what he took stood 0.9 u from his shoulders, his arms are 0.7, and it came the rest of the way to him.
+      // A long tool has its own way down and up, js/longtools.js)
+      const has = mode === 'handoff' ? keloHand.up || keloHand.down : null, takes = Boolean(has) && !has.long && !has.flat && !has.lay && !state.isWalking && ho.w > 0.3 && !(typeof indoorTrip !== 'undefined' && indoorTrip.active && indoorTrip.pose && !indoorTrip.pose.leans);   // (a step with a pose of its own knows its room)
+      if ((mode === 'ride' && !(rideTg && rideTg.upright)) || (mode === 'world' && keloReach.held) || takes) {   // (upright: going in by a cab's steps with the door in his hand, js/cabdoors.js: leaning for the wheel from there put his chest in it)
         const sh = keloLeftArm.position, shY = Math.max(0.3, sh.y);
         for (const [W, p, arm] of [[K.reachWL, K.hasReachL ? K.reachPosL : null, keloLeftArm], [K.reachWR, K.hasReachR ? K.reachPosR : null, keloRightArm]]) {
           if (W < 0.002 || !p) continue;
           const T = _ikArmT.copy(p).applyMatrix4(_ikMi), over = T.distanceTo(arm.position) - maxArm * 0.99;
-          if (over > 0) leanWant = Math.max(leanWant, Math.min(0.3, Math.asin(Math.min(1, over / shY)) * 1.3 * W));
+          if (over > 0) leanWant = Math.max(leanWant, Math.min(takes ? keloLeanRoom(has) : 0.3, Math.asin(Math.min(1, over / shY)) * 1.3 * W));
         }
       }
       if (leanWant && !ctx.riding && typeof skinSits === 'object' && skinSits.size < 0.95) leanWant = Math.max(0, leanWant - 0.08);   // (a big head already in the machine's way, js/skins.js: his hands rather a little short)
@@ -908,6 +937,8 @@ function keloApplyReach(t, dt, ctx) {
         let gk = mode === 'world' && worldTg ? (s < 0 ? keloGripNow.l : keloGripNow.r) : mode === 'handoff' && typeof keloHandoffFist === 'function' ? keloHandoffFist() : ctx.inside && mode === 'ride' ? 0.85 : null, ga = gk !== null && mode === 'world' ? (s < 0 ? keloGripNow.al : keloGripNow.ar) : null, gw = W;
         const gn = mode === 'world' && worldTg && !isBoth ? (s < 0 ? keloGripNow.nl : keloGripNow.nr) : null; if (gn) { if (gk === null) gk = 0.08; ga = gn; }
         const rail = s > 0 && mode === 'handoff' && typeof keloLongFist === 'function' ? keloLongFist() : null; if (rail) { gk = 0.88; ga = rail; }   // (a ladder at his side, js/longtools.js)
+        // (the forklift's lever and rim, js/cabcontrols.js cabAlongLever; a crate's bars, js/kelo-handoff.js keloHandoffBar)
+        const run = mode === 'ride' ? (s < 0 ? rideTg.al : rideTg.ar) : mode === 'handoff' && !rail && typeof keloHandoffBar === 'function' ? keloHandoffBar() : null; if (run) { gk = mode === 'ride' ? 0.8 : 0.72; ga = run; } if (hand) hand.userData.thumbOver = run && mode === 'handoff' ? W : 0;
         // (no grip from the step: what his hand is at says it, js/kelo-grip.js)
         const own = gk === null && mode === 'world' && worldTg && !isBoth && typeof keloGrabFor === 'function' ? keloGrabFor(s < 0 ? 'L' : 'R', keloReach.fn, p, dt, W) : null;
         if (hand) hand.userData.palmShift = own && own.shift && own.w > 0.02 ? _igSh[s < 0 ? 0 : 1].copy(own.shift).multiplyScalar(own.w) : null;

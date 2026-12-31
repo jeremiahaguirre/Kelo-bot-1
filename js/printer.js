@@ -403,7 +403,7 @@ function buildPrinterStation3D(bare = false) {
       printerGroup.userData.itemName = bare ? 'A workbench' : printerName() || 'A 3D printer';
       if (bare) printerGroup.userData.printer.visible = false;
       scene.add(printerGroup);
-      worldObstacles.push({ x: PRINTER_SPOT.x, z: PRINTER_SPOT.z, r: 0.85 });
+      worldObstacles.push({ x: PRINTER_SPOT.x, z: PRINTER_SPOT.z, hw: 0.5 * PRINTER_SCALE, hd: 0.3 * PRINTER_SCALE });   // (the bench as it is: a round one of 0.85 kept him 60 cm off what lies on it)
       // Clipping lets a print appear layer by layer
       if (renderer) renderer.localClippingEnabled = true;
       refreshPrinterSpool();
@@ -755,15 +755,20 @@ async function printUnload() {
       const held = buildItemModel3D('A print scraper', { label: false }), at = lies.getWorldPosition(new THREE.Vector3());
       held.userData.fist = { at: [-0.055, 0.012, 0], thick: 0.012, tilt: [0, 0] };
       say('Popping the print off the plate');
+      // (a step along the bench to where it lies, and back to the plate: from before the printer it came 23 cm to his hand)
+      const home = { x: state.botPos.x, z: state.botPos.z }, face = printerGroup.position.z < home.z ? Math.PI : 0, to = { x: at.x - Math.sin(face) * 0.6, z: at.z - Math.cos(face) * 0.6 };   // (face: square to the bench)
+      const step = async p => { if (typeof indoorTrip !== 'undefined' && indoorTrip.active && indoorTrip.pos) { await tripWalk([{ x: p.x, y: indoorTrip.pos.y, z: p.z }], 1.6); indoorTrip.rotY = face; for (let i = 0; i < 30 && Math.cos(keloGroup.rotation.y - face) < 0.995; i++) await sleepFor(50); } else if (typeof choreStand === 'function') try { await choreStand(p.x, p.z, face, 0.12); } catch (e) { /* (from where he stands, then) */ } };
+      await step(to);
       setCarriedObject(held, 0, { from: lies });
-      await sleepFor(1800);
+      await sleepFor(1800); await step(home);
       if (typeof keloDoing === 'function') keloDoing('sand');
       await sleepFor(ms * 0.3);
       say('Scraping the plate clean');
       await sleepFor(ms * 0.2);
       if (typeof keloDoing === 'function') keloDoing(null);
       say('Putting the scraper back');
-      await sleepFor(500);
+      await step(to);
+      await sleepFor(300);
       let back = false;
       setCarriedObject(null, 0, { to: at, placed: o => { back = true; if (o && o.parent) o.parent.remove(o); lies.visible = true; } });
       for (let i = 0; i < 30 && !back; i++) await sleepFor(100);

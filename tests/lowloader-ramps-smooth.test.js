@@ -21,6 +21,19 @@ describe('the low-loader', () => {
     assert.ok(r.sunk < 1e-9 && r.rise < 0.02);
     assert.ok(Math.abs(r.end.a) < 1e-9, 'level on the deck');
   });
+  it('a long machine with low ends (the paver) bridges the foot of the ramps: none of it goes into the ground, the ramp or the deck, and it tips a little at a time', () => {
+    const { run } = loadBundle();
+    const r = JSON.parse(run(`(() => {
+      const top = LL_DECK_Y * HV_U, rl = Math.cos(LL_RAMP.down) * LL_RAMP_LEN * HV_U, pts = [{ x: 0, z: 0, y: 0 }, { x: 8, z: 0, y: 0 }, { x: 8 + rl, z: 0, y: top }, { x: 20 + rl, z: 0, y: top }], H = d => d < 8 ? 0 : d < 8 + rl ? (d - 8) / rl * top : top;
+      return JSON.stringify([[[-5, 0.1], [-3, 0], [-1.5, 0], [0, 0], [1.5, 0], [3, 0], [5, 0.4]], [[-2, 0], [-1, 0], [0, 0], [1, 0], [2, 0], [4, 1.5]]].map(list => {
+        const under = list.map(([t, y]) => ({ t, y })), P = lowloaderPoses(pts, under); let last = null, tip = 0, rise = 0, sunk = 0, old = 0, most = 0;
+        for (let d = 0; d <= 20 + rl; d += 0.4 * HV_U / 30) { const q = P(d), o = lowloaderRest(pts, d), a = Math.atan(q.slope); if (last) { tip = Math.max(tip, Math.abs(a - last.a)); rise = Math.max(rise, Math.abs(q.y - last.y)); } last = { a, y: q.y }; most = Math.max(most, a); for (const u of under) { sunk = Math.max(sunk, H(d + u.t) - (q.y + q.slope * u.t + u.y)); old = Math.max(old, H(d + u.t) - (o.y + o.slope * u.t + u.y)); } }
+        return { tip, rise, sunk, old, most, end: last, top };
+      }));
+    })()`));
+    assert.ok(r[0].old > 0.4, 'on two metres of track alone it did: ' + r[0].old);
+    for (const q of r) { assert.ok(q.sunk < 1e-6, 'sunk ' + q.sunk); assert.ok(q.tip < 0.01 && q.rise < 0.02, JSON.stringify(q)); assert.ok(Math.abs(q.end.a) < 1e-3 && Math.abs(q.end.y - q.top) < 1e-3, 'level on the deck'); assert.ok(q.most > 0.2, 'it does lie on the ramp'); }
+  });
   it('he is posed in the cab of the machine where it stands on the ramps, not where it would stand on the ground', () => {
     const { run } = loadBundle();
     const r = JSON.parse(run(`(() => {

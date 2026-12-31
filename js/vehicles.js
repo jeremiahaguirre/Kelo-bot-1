@@ -204,6 +204,24 @@ function airSpotClear(x, z) {
       }
       return typeof worldObstacles === 'undefined' || !worldObstacles.some(o => !o.parkedMachine && !o.drawn && Math.hypot(o.x - x, o.z - z) < R + (o.hw !== undefined ? Math.hypot(o.hw, o.hd) : Math.abs(o.r || 0)));
     }
+// A place off its pad where the helicopter may set down, anywhere in the valley as it is today: level and dry, no road, no rails, no runway, no field, nothing
+// solid or drawn under its rotor, no vehicle, no animal. (The old ground's edge at x 86 was the end of the world to it: from its pad at x 205 there was no
+// place for a practice round at all, and every landing further east was moved back into the old valley, BUG-774)
+const AIR_LANDING = { edge: 12, dry: 0.3, high: 0.6, rails: 6, short: 4.2 };   // (short: it comes down as far as that from the place it was sent to, its rotor stood in a tree beside it)
+function airLandingClear(x, z) {
+      const V = SITE.valley, L = AIR_LANDING, R = PAD_RADIUS + L.short, S = L.short;
+      if (x < V.minX + L.edge || x > V.maxX - L.edge || z < V.minZ + L.edge || z > V.maxZ - L.edge) return false;
+      if (getAnalyticalGroundHeight(x, z) < WATER_LEVEL + L.dry || ![[0, 0], [S, 0], [-S, 0], [0, S], [0, -S]].every(([a, b]) => airSpotClear(x + a, z + b))) return false;
+      if (typeof offLimits === 'function' && offLimits(x, z, R)) return false;
+      if (typeof onRunwayReserve === 'function' && onRunwayReserve(x, z, R)) return false;
+      if (typeof sitePolylineDistance === 'function' && SITE.railCorridor && sitePolylineDistance(SITE.railCorridor.pts, x, z) < R + L.rails) return false;
+      const F = typeof farmSite === 'function' ? farmSite() : null;
+      if (F && x > F.minX - R && x < F.maxX + R && z > F.minZ - R && z < F.maxZ + R) return false;
+      if ((state.vehicles || []).some(o => Math.hypot(o.x - x, o.z - z) < R + PAD_RADIUS)) return false;
+      if (typeof vsLivingNear === 'function') { const near = []; vsLivingNear(x, z, R + 2, near); if (near.length) return false; }
+      if (typeof flyTopAt === 'function') for (let dx = -R; dx <= R; dx += R / 4) for (let dz = -R; dz <= R; dz += R / 4) if (Math.hypot(dx, dz) <= R + 0.1 && flyTopAt(x + dx, z + dz) > getAnalyticalGroundHeight(x + dx, z + dz) + L.high) return false;
+      return true;
+    }
 // An overflow spot for a land vehicle (not a heavy machine, which has its own bays): room for a pickup,
 // the longest of them (7.47 by 2.8 units, facing +x, 3.95 behind its point), with 0.25 to spare, clear of
 // the yard's bays, of every other vehicle parked the same way and of every road (2026-12-15: with two
@@ -1251,7 +1269,7 @@ function vehicleRideFrame(now) {
         // Rotors and propellers: spool up in the air, wind down on the ground
         const u = m.userData;
         if (u.rotor || u.tailRotor || u.prop) {
-          const want = riding && (mode === 'air' || u.prop) ? (u.fixedWing && typeof planeThrottle === 'function' ? planeThrottle(u) : 1) : 0;
+          const want = riding && (mode === 'air' || u.prop) && (mode !== 'air' || typeof seatbeltReady !== 'function' || seatbeltReady(state.riding)) ? (u.fixedWing && typeof planeThrottle === 'function' ? planeThrottle(u) : 1) : 0;
           rs.rotor = dampTo(rs.rotor, want, want > rs.rotor ? 0.9 : 0.35, dt);
           if (rs.rotor < 0.002) rs.rotor = 0;
           if (u.rotor) u.rotor.rotation.y += rs.rotor * 14 * dt;
@@ -1479,6 +1497,7 @@ function vehicleDestination(v, type, target, posed = false) {
         if (pad) return { x: pad[0], z: pad[1] };
         // (none near: the nearest open ground back in the valley; never the runway field or the north yard)
         const r = /balloon/i.test(v.name) ? 2.2 : 3.0;
+        if (r === 3.0 && !openGroundAt(dest.x, dest.z, r) && airLandingClear(dest.x, dest.z)) return dest;   // (past the old ground's edge too)
         return openGroundNear(dest, r) || openGroundNear({ x: dest.x, z: Math.max(dest.z, WORLD_VALLEY_MIN_Z + 4) }, r) || dest;
       }
       if (type.mode === 'water') {
@@ -2171,6 +2190,7 @@ async function driveVehicleRun(v, target, label, opts = {}) {
         // Lift off first: climb most of the way up before heading anywhere. Not while he is still climbing into
         // the basket (js/kelo-cab.js keloCabBoarding)
         await vehWaitBoarded();
+        if (typeof seatbeltOn === 'function') await seatbeltOn(v.id);   // (buckled in before the rotor starts, js/seatbelt.js)
         mesh.userData.landing = false;
         mesh.rotation.z = 0;
         state.targetPos = (typeof takeoffRunFor === 'function' && takeoffRunFor(v)) || { ...state.botPos };
@@ -2461,6 +2481,7 @@ async function driveVehicleRun(v, target, label, opts = {}) {
       }
       // (stayIn: got there, and the caller drives it on from the seat and gets him off itself, js/forklift.js)
       if (reached && opts && opts.stayIn) return true;
+      if (air && typeof seatbeltOff === 'function') await seatbeltOff(v.id);
       state.riding = null;
       state.ridingSpeed = 1;
       state.ridingMode = null;

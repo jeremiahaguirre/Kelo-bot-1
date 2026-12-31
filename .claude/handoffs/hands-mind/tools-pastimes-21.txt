@@ -1,0 +1,24 @@
+86 cards with a thing, 3 with a miss
+| Carrying the hot air balloon pieces to the welding t | do:repairBalloon | 0.75 s | a prop |  |  |  |  | END 23 cm | mid 3/0.83
+| juggling (first try!) | do:practiceHobby | 133.5 s | A tennis ball |  |  |  | OPEN 0.99 |  | mid 2/0.3
+| Kite Flying (first try!) | do:useItemFor | 186.75 s | A kite |  |  | NOT TOUCHED 13 cm |  |  | mid 13/1
+IN HIS BODY: 11 cards
+| Carrying Mushroom Dome out into the valley | do:takeOutOfMuseum | a prop | 29 % of 7 | to 16.2 cm in his body | standing
+| Unwrapping 3D printer | do:pickUpMail | A 3D printer | 33 % of 3 | to 5.3 cm in his leg | standing
+| Measuring and squaring it | do:buildProject | a prop | 12 % of 129 | to 14 cm in his head | standing
+| Building a snowman | do:buildSnowmanActivity | rolled ball | 25 % of 8 | to 5.3 cm in his leg | standing
+| Sanding it smooth | do:buildProject | block | 11 % of 90 | to 11.4 cm in his body | standing
+| Driving the mixer truck to the pour | do:pourConcrete path | A shovel | 21 % of 19 | to 5.3 cm in his leg | walking
+| Filling the watering can at the tap | do:waterPlants | A watering can | 14 % of 7 | to 6.6 cm in his body | standing
+| A telescope arrived at pickup! | do:stargaze | A telescope | 14 % of 7 | to 5.4 cm in his body | standing
+| Heading out to dig | do:digAt | A shovel | 13 % of 8 | to 4.8 cm in his leg | walking
+| Filling the dump truck with diesel | do:refuelWith | A jerry can of diesel | 12 % of 34 | to 4.5 cm in his leg | walking
+| Carrying his new 3D printer to the Workshop | do:setUpPrinter | A 3D printer | 11 % of 19 | to 4.9 cm in his leg | walking
+JUMPED INTO HIS HAND: 7 cards of 69 takings
+| Popping the print off the plate | do:collectPrint | A print scraper | 23 cm
+| Picking up the pair of leather welding gloves | do:synthesizeUnboundedExpe | A pair of leather welding gloves | 17 cm
+| Unwrapping 3D printer | do:pickUpMail | a prop | 13 cm
+| A tennis ball arrived at pickup! | do:practiceHobby | A tennis ball | 12 cm
+| A telescope arrived at pickup! | do:stargaze | A telescope | 12 cm
+| Picking up the spool of ER70S-6 welding wire | do:synthesizeUnboundedExpe | A spool of ER70S-6 welding wire | 11 cm
+| Measuring and squaring it | do:buildProject | a prop | 9 cm

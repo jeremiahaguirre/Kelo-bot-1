@@ -308,7 +308,7 @@ function garageLeanMost(b) {
       const off = Math.hypot(k.x - Math.max(b.min.x, Math.min(b.max.x, k.x)), k.z - Math.max(b.min.z, Math.min(b.max.z, k.z)));
       return () => { let a = 0; for (; a < 1.2; a += 0.04) if (Math.hypot(Math.max(0, off - L * Math.sin(a)), Math.max(0, keloGroup.position.y + KELO_HIP_Y + L * Math.cos(a) - b.max.y)) < R + 0.04) break; return Math.max(0, a - 0.04); };
     }
-async function garageBendTo(at, size = null, ms = 600) {
+async function garageBendTo(at, size = null, ms = 600, squat = false) {   // (squat: down on his knees as far as his hands need, from where he stands now: before a shelf with others over it he can't lean in)
       if (typeof indoorTrip === 'undefined' || !indoorTrip.active || !indoorTrip.pos || typeof reachPose !== 'function' || typeof KELO_SHOULDER === 'undefined' || !at) return null;
       let top = null, c = null;
       if (at.isObject3D) {
@@ -323,10 +323,13 @@ async function garageBendTo(at, size = null, ms = 600) {
       if (top === null) return null;
       // (his hands go to its sides, a little under its middle: js/kelo-handoff.js keloHandoffSides)
       const h = top - indoorTrip.pos.y, out = Math.min(0.95, Math.hypot(c.x - indoorTrip.pos.x, c.z - indoorTrip.pos.z));   // (a long thing by its near part)
-      if (!(h < KELO_SHOULDER.y * 0.5) && out < 0.7) return null;
+      if (!(h < KELO_SHOULDER.y * 0.5) && out < 0.7 && !(squat && reachCrouch(h, out, 0, 0.9 * (KELO_UPPER_ARM + KELO_FOREARM + KELO_PALM)) > 0.02)) return null;
       const box = new THREE.Box3(); if (at.isObject3D) box.setFromObject(at); else if (size && size.isObject3D) { box.setFromObject(size); const m = box.getCenter(new THREE.Vector3()); box.translate(m.set(at.x - m.x, at.y - box.min.y, at.z - m.z)); }
       const most = garageLeanMost(box);
-      indoorTrip.pose = () => { reachPose(h, out); if (most) keloBody.rotation.x = Math.min(keloBody.rotation.x, most()); };
+      indoorTrip.pose = () => {
+        reachPose(h, out); if (most) keloBody.rotation.x = Math.min(keloBody.rotation.x, most());
+        if (squat) { const k = reachCrouch(h, Math.hypot(c.x - indoorTrip.pos.x, c.z - indoorTrip.pos.z), keloBody.rotation.x, 0.9 * (KELO_UPPER_ARM + KELO_FOREARM + KELO_PALM)); if (k > indoorTrip.crouchTarget) { indoorTrip.crouchTarget = k; keloSquat(indoorTrip.crouch); } }
+      };
       if (typeof tripPause === 'function') await tripPause(ms);
       const up = async () => {
         indoorTrip.pose = null; indoorTrip.crouchTarget = 0;
@@ -473,6 +476,8 @@ function garageFramePoint(ctx) {
       return best ? () => best : null;
     }
 // The weld itself at point() (world): his right palm a gun's length short of it
+// The arc at the crack while he welds it, as at the welding table (js/weldlook.js); p: the crack, the world
+function garageMigArc(ctx, T, p) { const tip = garageMigTip(T); weldLooseArc(p || tip, tip, (indoorTrip.pos ? indoorTrip.pos.y : ctx.site.group.position.y) + 0.02); }
 async function garageMigWeld(ctx, T, point, title, ms, anim, speech) {
       if (!T || carriedObject !== T.gun) return garageStep(ctx, point, title, ms, anim, speech);
       const p = point(); if (!p) return machineStep(ctx, title, ms, anim, speech);
@@ -767,7 +772,7 @@ registerWorkshopMachine({
         const T = await garageMigTake(ctx); if (hood || T) { ctx.say('Back to the cracked frame', 'The gun in my hand, its lead behind me.'); await ctx.walk(back.x, back.z); } if (hood) { faceGear.dark = true; await faceGearDown(true); }
         const crack = garageFramePoint(ctx) || low; await garageMigWeld(ctx, T, crack, 'MIG welding the cracked frame', 4500, (k, t) => {
           if (u.tip) wsGlowSet(u.tip, Math.random());
-          if (typeof wsSpray === 'function') wsSpray(ctx.model, garageLocal(ctx.model, garageMigTip(T) || garageCarSide()), { color: 0xffb74d, rate: 3, speed: 1.2, up: 0.9, size: 0.012, floor: 0.02, life: 0.45, max: 36 });
+          garageMigArc(ctx, T, crack());
         }, hood ? 'Helmet down. A nice stack of dimes.' : 'A nice stack of dimes.');
         if (hood) await faceGearDown(false); await garageMigBack(ctx, T);
         await gloveDone(ctx); if (hood) await faceGearOff(ctx);
@@ -1002,7 +1007,7 @@ async function plasmaCut(ctx, name) {
       // (the torch travels from its home to the first point, and back again after: it never jumps)
       const travel = async (x, z) => { const p = plasmaToolAt(u); await ctx.animate(1200, k => { const e = k * k * (3 - 2 * k); plasmaToolTo(u, p.x + (x - p.x) * e, p.z + (z - p.z) * e); }); };
       // (his eyes on the torch before the arc is lit, while it cuts and till it is home again: he looked at the screen, BUG-333)
-      const lookV = new THREE.Vector3(), look = () => u.torch.getWorldPosition(lookV), before = typeof keloFocus !== 'undefined' ? keloFocus.fn : null;
+      const cut = new THREE.Vector3(), bed = new THREE.Vector3(), lookV = new THREE.Vector3(), look = () => u.torch.getWorldPosition(lookV), before = typeof keloFocus !== 'undefined' ? keloFocus.fn : null;
       if (typeof setKeloFocus === 'function') setKeloFocus(look);
       try {
         await travel(PLASMA_CUT_X + pts[0].x, PLASMA_Z + pts[0].z);
@@ -1014,7 +1019,7 @@ async function plasmaCut(ctx, name) {
           u.arc.visible = b.down;
           wsGlowSet(u.arc, b.down ? 0.8 + Math.random() * 0.2 : 0);
           showKerf(f);
-          if (b.down) wsSpray(m, new THREE.Vector3(tx, PLASMA_ON_SLATS - 0.03, tz), { color: 0xffa94d, rate: 3, speed: 0.4, up: -0.2, size: 0.012, floor: 1.22, life: 0.4, max: 40 });
+          if (b.down) weldLooseSparks(m.localToWorld(cut.set(tx, PLASMA_ON_SLATS - 0.03, tz)), m.localToWorld(bed.set(tx, 1.22, tz)).y);   // (down through the slats onto the water, as the jet blows them)
         }, 'Shade 5 lenses down. The arc screams through the steel.');
         u.arc.visible = false;
         wsGlowSet(u.arc, 0);

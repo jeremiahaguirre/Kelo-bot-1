@@ -15,3 +15,10 @@ it('there he takes the planned way, then the road\'s edge on the fields\' side, 
     const got = await farmToolDrive(v, N); return JSON.stringify({ log, got, n: farmLocalOf(N.x, N.z).dm }); })()`));
   assert.deepEqual(r.log.slice(0, 2), ['plan', 'follow']); assert.ok(Math.abs(r.log[2].xm - 77.6) < 0.01 && Math.abs(r.log[2].dm - (r.n - 8)) < 0.01, JSON.stringify(r)); assert.equal(r.got, false);
 });
+it('from one headland to another by a way that never meets the yard: an ordinary drive, not the same leg to the same place without end', async () => {
+  const r = JSON.parse(await runInCtx(make(), `(async () => { ${setup} manState = { traj: null }; const v = { id: 't', kind: 'farmcombine' }; state.botPos = S; state.riding = 't'; drvRiding = () => ({ v, turnR: 8 }); farmToolOn = () => true;
+    // (the squares in one row from S to N, none of them in the yard or on its road)
+    const K = 60, mid = i => P(S.x + (N.x - S.x) * i / K, S.z + (N.z - S.z) * i / K); farmInYard = farmOnFieldRoad = () => false; farmGuide = async (a, b) => { const g = Math.round((b.z - S.z) / (N.z - S.z) * K); return { G: { cols: 1000 }, far: Object.assign([], Object.fromEntries(Array.from({ length: K + 1 }, (_, i) => [i, Math.abs(g - i)]))), at: q => Math.round((q.z - S.z) / (N.z - S.z) * K), mid }; };
+    let legs = 0; farmDrive = async (v, q, ...a) => { if (++legs > 5) return true; await farmToolDrive(v, q); return true; }; farmToolRoute = async () => false; const got = await farmToolDrive(v, N); return JSON.stringify({ got, legs }); })()`));
+  assert.equal(r.got, false); assert.ok(r.legs < 2, 'legs ' + r.legs);
+});

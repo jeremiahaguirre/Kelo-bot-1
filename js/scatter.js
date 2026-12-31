@@ -466,7 +466,32 @@ function scatCellsSign() {
       const L = state.farm && state.farm.land, g = terrainGroundMesh.geometry;
       return [grassState.key, g.uuid, g.attributes.position.version, (state.landFills || []).length, (state.digSites || []).length, typeof farmTorn !== 'undefined' ? farmTorn.set.size : 0, L ? Object.values(L).join() : '', typeof earthVersion !== 'undefined' ? earthVersion : 0].join('|');
     }
+// What he sets down on the grass (a crate, a bucket, a tool: js/kelo-handoff.js as it leaves his hands) presses the tufts under it flat: they stood up through
+// the crate of beans. They come up again with the next patch laid after it has gone
+const scatPressed = [], _scatBox = new THREE.Box3(), _scatInv = new THREE.Matrix4(), _scatV = new THREE.Vector3(), SCAT_PRESS = { rim: 0.16, weed: 0.3, most: 24, high: 0.15, wide: 3 };
+// (more: how much further round it, for a plant that spreads wide: a weed rooted beside it leaned in over its rim)
+function scatPressedAt(x, z, h, more = 0) {
+      for (const P of scatPressed) if ((x - P.x) ** 2 + (z - P.z) ** 2 < (Math.sqrt(P.r2) + more * 1.5) ** 2) { const dx = x - P.x, dz = z - P.z, a = dx * P.c - dz * P.s, b = dx * P.s + dz * P.c; if (Math.abs(a) < P.hx + more && Math.abs(b) < P.hz + more) return Math.min(h, 0.012); }
+      return h;
+    }
+function scatPressedStill(P) { if (!P.obj.parent) return false; P.obj.getWorldPosition(_scatV); return Math.hypot(_scatV.x - P.at.x, _scatV.y - P.at.y, _scatV.z - P.at.z) < 0.1; }
+function scatPressGrass(obj) {
+      if (!obj || !obj.parent || typeof grassTufts === 'undefined' || !grassTufts) return false;
+      for (let i = scatPressed.length - 1; i >= 0; i--) if (scatPressed[i].obj === obj || !scatPressedStill(scatPressed[i])) scatPressed.splice(i, 1);
+      // its own box, turned as it stands (only what is to be seen of it)
+      obj.updateWorldMatrix(true, true); const at = obj.getWorldPosition(new THREE.Vector3()), q = _scatV.set(0, 0, 1).transformDirection(obj.matrixWorld), yaw = Math.atan2(q.x, q.z), c = Math.cos(yaw), s = Math.sin(yaw);
+      _scatInv.makeRotationY(-yaw).multiply(new THREE.Matrix4().makeTranslation(-at.x, -at.y, -at.z)); const B = new THREE.Box3();
+      obj.traverseVisible(o => { if (!o.isMesh || !o.geometry || !o.geometry.attributes.position) return; if (!o.geometry.boundingBox) o.geometry.computeBoundingBox(); B.union(_scatBox.copy(o.geometry.boundingBox).applyMatrix4(new THREE.Matrix4().multiplyMatrices(_scatInv, o.matrixWorld))); });
+      if (B.isEmpty()) return false;
+      const w = B.max.x - B.min.x, d = B.max.z - B.min.z, mx = (B.min.x + B.max.x) / 2, mz = (B.min.z + B.max.z) / 2, x = at.x + mx * c + mz * s, z = at.z - mx * s + mz * c, hm = typeof terrainMeshHeightAt === 'function' ? terrainMeshHeightAt(x, z) : null, y = hm === null ? getAnalyticalGroundHeight(x, z) : hm;   // (the drawn island's mesh ends before the farm)
+      if (Math.max(w, d) > SCAT_PRESS.wide || at.y + B.min.y - y > SCAT_PRESS.high) return false;   // (on a bench, a floor over the ground)
+      const P = { obj, at, x, z, c, s, hx: w / 2 + SCAT_PRESS.rim, hz: d / 2 + SCAT_PRESS.rim }; P.r2 = P.hx ** 2 + P.hz ** 2; scatPressed.push(P); if (scatPressed.length > SCAT_PRESS.most) scatPressed.shift();
+      const weeds = typeof farmFieldMeshes !== 'undefined' ? Object.values(farmFieldMeshes).flatMap(M => (M ? [M.weeds, M.crop && M.crop.verge] : [])) : [];   // (js/farm.js, js/crops.js: a bed's weeds and what grows along its edge too)
+      for (const m of [grassTufts, scatFlowers, ...weeds]) { if (!m || !m.count) continue; const a = m.instanceMatrix.array, ox = m.matrixWorld.elements[12], oz = m.matrixWorld.elements[14]; let n = 0; for (let i = 0; i < m.count; i++) { const o = i * 16, tx = a[o + 12] + ox, tz = a[o + 14] + oz, more = m === grassTufts || m === scatFlowers ? 0 : SCAT_PRESS.weed; if ((tx - x) ** 2 + (tz - z) ** 2 >= P.r2 + 2) continue; const h = scatPressedAt(tx, tz, a[o + 5], more); if (h < a[o + 5]) { a[o + 5] = h; n++; } } if (n) m.instanceMatrix.needsUpdate = true; }
+      return true;
+    }
 function* scatGrassLay(tx, tz, R, q) {
+      for (let i = scatPressed.length - 1; i >= 0; i--) if (!scatPressedStill(scatPressed[i])) scatPressed.splice(i, 1);
       const sign = scatCellsSign(); if (sign !== scatCellsNow.sign) { scatCellsNow.sign = sign; scatCellsNow.id++; }
       const cellsId = scatCellsNow.id, laidAt = performance.now();
       const G = LOOK.grass, ci = G.innerCell, co = G.outerCell, Ri = Math.min(R, G.innerR), J = scatGrassJob, cap = grassTufts.userData.cap, fcap = scatFlowers.userData.cap, mesh = grassTufts;
@@ -502,7 +527,7 @@ function* scatGrassLay(tx, tz, R, q) {
             qq.setFromAxisAngle(up, grassHash(gi, gj, 5 + layer * 10) * Math.PI * 2);
             if (flowerChance && kf < fcap && !(typeof choreTuftHeight === 'function' && choreTuftHeight(x, z, 1) < 0.6) && grassHash(gi, gj, 8 + layer * 10) < flowerChance * (0.6 + 0.8 * Math.sin(x * 0.21 + z * 0.17) ** 2)) {
               const fs = (0.5 + hs * 0.3) * (0.4 + 0.6 * fade) * sizeK;
-              m.compose(p.set(x, y - 0.01, z), qq, sc.set(fs, fs * (0.8 + hs * 0.5), fs));
+              m.compose(p.set(x, y - 0.01, z), qq, sc.set(fs, scatPressedAt(x, z, fs * (0.8 + hs * 0.5)), fs));
               m.toArray(fmat, kf * 16);
               const pc = SCAT_PETALS[Math.floor(grassHash(Math.floor(x / 3), Math.floor(z / 3), 9) * SCAT_PETALS.length)];
               c.setRGB(pc[0], pc[1], pc[2]);
@@ -515,7 +540,7 @@ function* scatGrassLay(tx, tz, R, q) {
             let sh = s * (0.85 + 0.3 * grassHash(gi, gj, 6 + layer * 10));
             // (mown grass is shorter, js/chores.js)
             if (typeof choreTuftHeight === 'function' && !(sh = choreTuftHeight(x, z, sh))) continue;
-            m.compose(p.set(x, y - 0.01, z), qq, sc.set(s * 1.4, sh, s * 1.4));
+            m.compose(p.set(x, y - 0.01, z), qq, sc.set(s * 1.4, scatPressed.length ? scatPressedAt(x, z, sh) : sh, s * 1.4));
             m.toArray(mat, k * 16);
             c.multiplyScalar(0.82 + grassHash(gi, gj, 6) * 0.4);
             // drier, yellower tips here and there

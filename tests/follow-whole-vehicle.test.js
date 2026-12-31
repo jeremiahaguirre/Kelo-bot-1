@@ -24,6 +24,11 @@ it('the trailer on its hitch and what stands on it belong to it; one parked besi
   const trailer = put('t', box(8, 1, 3), -8, 0, 0), dozer = put('d', box(5, 4, 3), -8, 1, 0), other = put('o', box(5, 3, 2), 0, 0, 5); ctx.state.tripState.hitch = { tow: 'v', trailer: 't' }; scene.updateMatrixWorld(true);
   go(8); for (const o of [trailer, dozer]) { assert.ok(ctx.fcamRigOwns(o.children[0])); assert.ok(seen(o) <= 0.9); } assert.ok(!ctx.fcamRigOwns(other.children[0]));
 });
+it('what he tows on the chain or the wheel-lift belongs to it while he drives, and not another one\'s load', () => {
+  const { ctx, scene, box, go, seen } = world(), M = ctx.vehicleMeshes, g = new THREE.Group(); g.add(box(5, 2, 2)); g.position.set(-14, 0, 0); scene.add(g); M.p = g; scene.updateMatrixWorld(true);
+  ctx.maintTow = { tow: { id: 'v' }, v: { id: 'p' } }; go(8); assert.ok(ctx.fcamRigOwns(g.children[0])); assert.ok(seen(g) <= 0.9, 'whole in the picture');
+  ctx.maintTow = { tow: { id: 'x' }, v: { id: 'p' } }; go(8); assert.ok(!ctx.fcamRigOwns(g.children[0]));
+});
 it('a wagon he backs up to is in the picture with it, and from no further off than it stands now', () => {
   const run = coupling => { const { ctx, scene, box, go, seen } = world(), wagon = new THREE.Group(), g = ctx.exploreCam.goal; wagon.add(box(11, 3, 4)); wagon.position.set(-22, 0, 0); wagon.userData.vsVehicle = true; scene.add(wagon); ctx.farmImplMeshes = { wagon }; ctx.farmImplState = { coupling }; scene.updateMatrixWorld(true);
     go(6); assert.ok(seen(wagon) <= 0.95, 'in sight as he backs up'); go(4, t => { wagon.position.x = -22 + t * 3.4; }); const at = go(4).dist; assert.ok(seen(wagon) <= 0.9); return at; };
@@ -68,4 +73,21 @@ it('the forklift inside the Workshop, driven without state.riding: found by his 
   ctx.fcamCast = (o, d, near, far) => (Math.asin(d.y) < 1 ? 3 : far); const g = go(8); assert.ok(g.pitch < 0.85, 'with no room behind it: ' + g.pitch.toFixed(2));
   ctx.forkliftBusy = false; assert.equal(ctx.fcamRigStep(1 / 30), false);
   assert.equal(ctx.fcamRig.indoors, false, 'off it, the next ride (the train) is not framed as if in a room');
+});
+it('he sets off: out and round behind it at no more than 0.8 u a frame (1.8 before), a long rig entered from nearly behind too, and there in 5 s at most', () => {
+  for (const [l, from, dist] of [[26, 0.1, 4], [26, 2.4, 4], [26, 3, 6], [5, 1.2, 4], [36, 0.2, 3]]) {
+    const { ctx, scene, box, car } = world(); car.clear(); car.add(box(l, 4, 3)); scene.updateMatrixWorld(true); const g = ctx.exploreCam.goal, T = new THREE.Vector3(l / 2, 2, 0), behind = -Math.PI / 2, a = behind + from;
+    ctx.fcamView.on = true; ctx.fcamView.p = new THREE.Vector3(T.x + Math.sin(a) * dist, 3, T.z + Math.cos(a) * dist); ctx.exploreCam.cur = { target: T.clone(), yaw: a, pitch: 0.2, dist };
+    const lens = () => new THREE.Vector3(Math.sin(g.yaw) * Math.cos(g.pitch), Math.sin(g.pitch), Math.cos(g.yaw) * Math.cos(g.pitch)).multiplyScalar(g.dist).add(g.target);
+    let was = ctx.fcamView.p.clone(), most = 0, n = 0; do { ctx.t += 1000 / 30; if (ctx.fcamRigStep(1 / 30)) { ctx.fcamRigGoal(g, 1 / 30); const p = lens(); if (n) most = Math.max(most, p.distanceTo(was)); was = p; } n++; } while ((n < 3 || ctx.fcamRig.go) && n < 400);
+    assert.ok(n / 30 <= 5.2, `${[l, from]}: ${n / 30} s`); assert.ok(most <= 0.8, `${[l, from]}: ${most.toFixed(2)} u in a frame`);
+  }
+});
+
+it('he sets off with a car in tow and turns away at once: never more than 0.8 u a frame, the move takes longer instead', () => {
+  const { ctx, scene, box, car } = world(); car.clear(); car.add(box(12, 4, 3), box(16, 4, 3, -14, 2)); scene.updateMatrixWorld(true); const g = ctx.exploreCam.goal, a = -Math.PI / 2 + 1.7;
+  ctx.fcamView.on = true; ctx.fcamView.p = new THREE.Vector3(6 + Math.sin(a) * 6, 3, Math.cos(a) * 6); ctx.exploreCam.cur = { target: new THREE.Vector3(6, 2, 0), yaw: a, pitch: 0.2, dist: 6 };
+  const lens = () => new THREE.Vector3(Math.sin(g.yaw) * Math.cos(g.pitch), Math.sin(g.pitch), Math.cos(g.yaw) * Math.cos(g.pitch)).multiplyScalar(g.dist).add(g.target);
+  let was = null, most = 0, n = 0; do { if (n > 30) { car.rotation.y = -Math.min(1.4, (n - 30) / 60); car.position.x += 0.12; scene.updateMatrixWorld(true); } ctx.t += 1000 / 30; if (ctx.fcamRigStep(1 / 30)) { ctx.fcamRigGoal(g, 1 / 30); const p = lens(); if (was && ctx.fcamRig.go) most = Math.max(most, p.distanceTo(was)); was = p; } n++; } while ((n < 3 || ctx.fcamRig.go) && n < 400);
+  assert.ok(n < 300, n + ' frames'); assert.ok(most > 0.3 && most <= 0.8, most.toFixed(2) + ' u in a frame');
 });

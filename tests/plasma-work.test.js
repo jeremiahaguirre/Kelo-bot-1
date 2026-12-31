@@ -37,7 +37,7 @@ async function setup() {
     function useWorkshopSupply(k) { __supply.push(k); }
     function machineSkill() {}
     function wsGlowSet() {}
-    function wsSpray() {}
+    function wsSpray() {} const jets = []; function weldLooseSparks(at, floor) { jets.push([at.y, floor]); }
     function wsClearSpray() {}
     function wsWhat(n) { return 'the ' + n; }
     async function writeCam(ctx, def, name) { __said.push('CAM ' + name); }

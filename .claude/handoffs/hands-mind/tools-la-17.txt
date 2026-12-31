@@ -1,0 +1,11 @@
+30 cards with a thing, 4 with a miss
+| Waiting his turn at the casting office | la:studio:act | 23.5 s | la-notice-cafe_extra |  |  |  | OPEN 1 |  | mid 1/0.3
+| Leaving Surfside Bike & Skate Rental | la:shop:bikeRental | 3.5 s | la-garment-skate |  |  | NOT TOUCHED 11 cm |  |  | mid 11/0.4
+| Trying on a tee at Sunset Threads | la:shop:sunsetThreads | 25 s | la-top |  |  | NOT TOUCHED 15 cm |  |  | mid 15/0.3
+| In Sunset Threads | la:shop:sunsetThreads | 3 s | la-garment-tee |  |  | NOT TOUCHED 14 cm |  |  | mid 14/0.94
+IN HIS BODY: 1 cards
+| At the food trucks | la:city:parkTrucks | Garden salad | 25 % of 4 | to 5.9 cm in his body | standing
+JUMPED INTO HIS HAND: 3 cards of 16 takings
+| In Pacific Surf Co. | la:shop:pacificSurf | la-garment-tee | 19 cm
+| In Surfside Bike & Skate Rental | la:shop:bikeRental | la-garment-skate | 10 cm
+| Eating a garden salad | la:city:parkTrucks | Garden salad | 9 cm

@@ -1,3 +1,112 @@
+# Update 4 join #21 (2026-12-31), branch trial/update4c. No PR, no AI lines
+TESTED CODE 7a78394 (after it only notes, scenes). LIVE = main code dd79b23dd. Tools: trial-update4c/join21 (replace SCRATCH; tools run from a copy of scripts/ in SCRATCH/t4 made by patch.py, builds in SCRATCH/b/<name>)
+## Joined, each with its own round: both builds, site-smoke, smoke 175 models 0 page errors, live's six saves nothing lost, 0 page errors, 11 of 11 clear, checker 917c48a7ba
+| round | tested | content | affected files |
+|---|---|---|---|
+| 10 | f186c5c48 | hands-mind17 5a6b4f9dc (holds 16), camera-inside d250d0750, the helicopter's trips | 377 of 377 (base 9b8457dc0) |
+| 11 | bb4bc0a1c | hands-mind17 4de455505, smooth-play7 f8af99728, camera-inside2 46464f1b1, la-days7 e3cd428f2 | 225: one red, a script without a level check, mended, green when run again |
+| 12 | 7a78394 | smooth-play7 f58d92783 (BUG-778), hands-mind17 3ea8ed42e | 190 of 190 (base bb4bc0a1c) |
+MEASURED on 7a78394, alone: mowing on Low ours 7.59 and 7.11 ms a frame, live 8.00 and 7.59, job 526, 522 against 521, 513 s. Harvest in honest time (harv.sh, routes.cjs with clock-honest), one play each: stands 5 s at the start (live 1 s), at the crop 2 s after live, whole job 955 s, live 1042 s.
+LA day seed 42 on bb4bc0a1c, 7:00 to 2:58, no pictures: 60 visits, back within the hour 0, 0 let through, 0 page errors (join21/day42-sum.txt).
+js/matrixfast.js in round 11: both watches kept, the file is smooth-play's own to the letter.
+## 1. The tows: NO LOSS (join21/tows.txt)
+LA unlocked, 28 entries on both: live finishes 4 (pickup on the wheel-lift: haul road, beside East Road, farm lane, new tyres), ours those 4, pickup and snowmobile on the chain, grain truck on the wheel-lift; from beside East Road also the dump truck and the excavator (low-loader). LA locked: live finishes 5 pickups, ours the same 5.
+The old place, 100,-22, is on no road and faces the railway: the entries stand on the haul road now (65.3,-14, north). What neither build finishes (BUG-777, after update 4) is out of the list, the reason above it in scripts/all-jobs-list.cjs. List now 206, 139, 139, 133.
+A failed tow does no harm: mixer on the haul road, then his day, 2900 s: live leaves it and goes on, ours tows it in at the first try (the no of the list came with its full yard).
+## 3. A grown game: node scripts/all-jobs.cjs --grown 1 --la 1 (prepare in all-jobs-list.cjs): farm whole, 6 animals, fields, all machines (32 vehicles), quarry open, circuit board line, penthouse; asked of the game's own state: right. The entries it matters to: final/grown.txt, 125
+PLAYING on both (grown.sh live gr-live, grown.sh r14 gr-new); what is there stands in join21/grown-live.txt and grown-new.txt, compared by cmp.py (LOSS, slower, touches, let through).
+Found: in the grown game the self-built airplane towed on its trailer is stopped at the start of the haul road, (70,-1), on BOTH builds (in the ordinary game live finishes it): no loss; what stands there was not looked into.
+## 4. The helicopter's trips: done (js/trips.js: looked at round the place itself; js/vehicles.js airLandingClear first; test trip-heli-landing). Live had the same old ground, so it flew nowhere past x 86. Played to (250,-110): down 0.1 u off, home 0.2 u off, 0 touches, pictures looked at
+## 5. Played after the cures
+Jacket tried on, kept once, hung back once: right, palms 0 to 2.5 cm off. Campfire, beach fire to the end: true, no pictures taken. Plasma: kerf glows, sparks fall under the plate, nothing to be seen from above. Shut way (ring of parked machines, shut.x.js): he waits outside it, never through, gives up after 5 min, does the next job outside at once; the 12 s for the next job behind the SAME way is NOT proven (needs a kept job of the game's own): left for the watched days. Train with Follow, Inside, Eyes there and home: right; save made in Eyes opens in Follow. The evening's rests (fire, stove once): NOT played.
+## NEXT
+0. #21 stays on only to finish the grown game on both builds (it needs only waiting) and reports it.
+1. Round 13, base 7a78394, named by the coordinator: fix/smooth-play8 a44fe9e63530d6bcc3b896b51541bf311d47770d, fix/camera-inside3 3a915b08b52c3f628fa075b5b859196bcf59a84b, and hands READY 10 when named. NOT fix/hands-mind18 3e86eac95 (his chest in the 3D printer's box). Nothing of it is joined yet. In it play one helicopter trip: belt in, rotor, flight, belt out, out.
+2. Every LOSS of the grown game cured. 3. The evening with fire and stove (join19/x/eve.x.js, play20.sh): not played.
+4. Frame times on HIGH are Smooth play #9's (coordinator). 5. The full npm test, the final check, the whole days only on the coordinator's word.
+## Traps
+- NEVER freeze a running browser (kill -STOP): when it goes on its page is closed. hold.sh lets the long runs finish their entry and wait.
+- A pen of plain meshes is no shut way to him, parked machines are. Scenes from hands-mind need --hands 1 --looks 1 --grips 1 --tools 1.
+- In a booth in LA: CLIP=1.35 cuts the wall away before the lens.
+
+# Update 4 join #20 (2026-12-31), branch trial/update4c. No PR, no AI lines. HANDED OVER to #21 (context full), nothing of mine is running
+TESTED SHA 9b8457dc0 (after it only this handoff, scripts, the final check's list). LIVE = main code dd79b23dd (28719d5c6 has the same js/, assets/, scripts/).
+## Joined, each with its own round: both builds, site-smoke, smoke 175 models 0 page errors, live's six saves nothing lost, 11 of 11 clear
+| round | tested | content | affected files |
+|---|---|---|---|
+| 8 | d520c6750 | camera-out8 b1d2465de | 93 of 93 |
+| 9 | 9b8457dc0 | hands-mind15 c60036c9c, BUG-775, BUG-774 | 455 of 455 |
+## Cured here, each with a test
+- BUG-775, A LOSS AGAINST LIVE: with LA unlocked no wheel-lift tow of the heavy wrecker came in; the truck stood against the rail bridge's abutment over Pass Road (69.6, -86). js/driving.js drvReach (BUG-673) planned with 18 u at most and cut both ends: with the arm out (21 u) the nose was planned 1.6 u short. The tail is cut now, never the nose; and on the wheel-lift the truck is planned as long as it is with the arm folded (js/maintenance.js maintLiftHold.size), else there was no way in behind the hall and the load was left in the lane beside the train. Pickup from (100,-22), LA unlocked: live true 208 s, ours true 229 s, same place (107,-158.8), 0 touches. LA locked: live 175 s, ours 183 s. Both played once more on 9b8457dc0: the same, 0 touches. "Backs off and takes a new line when held" is NOT built: it was not needed for this one.
+- BUG-774: the helicopter could never practise from its pad (x 205): js/vehicles.js airLandingClear looks in today's whole valley (level, dry, no tree, road, rails, runway, field, vehicle, animal within the rotor and the 4.2 u it may come down short). Played on two seeds: 60 u out, landed, home, true, 120 s, 0 touches; pictures of seed 7 looked at: clear of the trees.
+- The snowmobile's practice, A LOSS AGAINST LIVE found by its new entry: its 60 u round ended on the strip by the shore, where it could not turn, and it stood there for good. Now from 42 u on and only where it has room to turn (js/skills.js practiceWaypoint): true on seeds 7 and 11.
+- WORLD_MAX_X elsewhere: read, not changed. Landings of any other flight (js/vehicles.js vehicleDestination) go past the old edge now too where airLandingClear says so. The helicopter's own trip (js/trips.js, tripGridSteps) still looks for its landing on the old ground only. Balloon: flyBalloon has its own way, not touched, not played by me.
+## THE FINAL CHECK'S LIST: 631 entries (was 553), parts 1 to 4 = 210, 143, 141, 137
+New 78: 30 tows (tow:..., from the game's own vehicles: wheel-lift, chain, each machine that can pull, low-loader on its winch cable and on its own power, two places, two with the repair), 7 hobbies, 7 paint media, 17 skills, two orders, parts carried to the shop, the scooter to its dock, the penthouse bought, the airplane over the pass on its trailer and home, two of his own; and 12 that were in all-jobs-list.cjs but in no part (no:..., machine to the end:..., takeItEasy, tradeCounterVisit). Found with join20/uncov.cjs <repo> (async functions no entry reaches) and the tables WAY_BEGIN, HOBBY_STYLES, PAINT_MEDIA. LA itself has no towing in js/la*.js.
+final.sh plays everything with LA UNLOCKED (--la 1), but the farm only where an entry has prep 'farm': the valley's jobs are NOT played beside a grown farm. Not done.
+## Tows with LA unlocked, live beside ours (31ea3ee56): join20/tows-la-unlocked.txt
+Not whole: the runs were stopped for the gates. So far live finishes 1 of those it played (the pickup on the wheel-lift). Ours finishes that one, the dump truck on the wheel-lift and the excavator on the winch cable. NO entry yet that live finishes and ours does not. Neither finishes: chain dump truck, chain pickup.
+## NEXT
+1. The tows: go on on 9b8457dc0 (command below), then all of them once more with LA LOCKED (without --la 1), live first. Then the other new entries (^(hobby|paint|skill|order|parts|scooter|haul:airplane|la trip:buys|own:(plantCare|tradeC))) on both. Only the helicopter and the snowmobile are played of them: whether the other entries themselves are written right is NOT proven.
+   node scripts/all-jobs.cjs --site <build> --la 1 --touch 1 --jobs 1 --group 1 --cap2 4000 --known <file per build> --out <dir> --only '^tow:'   (about 90 s each on live, the low-loader 5 min and more; it goes on where it stopped)
+2. fix/la-days7 when the coordinator names its sha.
+3. Points 3 and 4 of the order, NOTHING of it begun: play and look at the evening's rests (fire, stove once), the next job behind the same shut way, the jacket in the fitting room, the plasma table's sparks from over the bed; frame times on HIGH beside live (yard, farm, workshop inside, LA's street), both orders, alone.
+4. A grown farm for the valley's entries, or a list of those it matters to: the coordinator asked.
+5. The full npm test, the final check, the whole days only on the coordinator's word.
+NOT for update 4: fix/la-surfaces*, fix/la-station*, fix/la-studio2, fix/la-penthouse*, fix/la-helicopter*, fix/la-motors, fix/la-people2, fix/farm-implements.
+## Traps
+- A vehicle set down by a script needs updateMatrixWorld(true) at once, or the checker measures a torn shape: 4 s of "touches" with a roof 70 u off.
+- XJ=<file.x.js> plays your own pieces beside the list (join20/*.x.js); without --trace 1 the answer is cut at 900 letters.
+- Practice places are thrown by dice: play two seeds.
+
+# Update 4 join #19 (2026-12-31), branch trial/update4c. No PR, no AI lines. HANDED OVER to #20 (context full), nothing of mine is running
+TESTED SHA f3cfbf859 (after it only this handoff, scripts, notes). LIVE = main dd79b23dd. FULL npm test on 0a9eb1b47: 6248 of 6248, alone, 1025 s.
+## FIRST, round 8
+1. fix/camera-out8 b1d2465de67a1aa0ee03392cb4be3f809c928bc6 (coordinator: no conflict with 0a9eb1b47). It cures A LOSS AGAINST LIVE that is on the trial: the heavy wrecker's wheel-lift tow ends "tow-failed" (the arm's own box in js/machinepark.js); live 178 s, with it 185 s. Play that tow beside live.
+2. Then fix/la-days7 when the coordinator names its sha.
+3. THE FINAL CHECK'S LIST (553 entries, .claude/handoffs/trial-update4c/final) MUST HOLD EVERY WAY OF TOWING: chain, wheel-lift, low-loader, cable, each finished in live, so that a loss like this is seen. I looked: IT DOES NOT. Of its 553 only haul:paver and haul:paver far (low-loader) move a broken machine; no chain, no wheel-lift, no cable: those entries have to be written (scripts/all-jobs-list.cjs) and run on live first.
+4. The full npm test, the final check and the whole days only on the coordinator's word.
+NOT for update 4: fix/la-surfaces*, fix/la-station, fix/la-studio2, fix/la-penthouse, fix/la-helicopter*, fix/la-motors; fix/la-people after 08e9156c4.
+## Joined, each with its own round: both builds, site-smoke, smoke 0 page errors, live's six saves nothing lost, 0 page errors, 11 of 11 clear
+| round | tested | content | affected files |
+|---|---|---|---|
+| 1 | 6b0358d09 | daily-life3 4c3d49faa, driving-last6 76d330553, hands-mind11 121e34ebc | 682 of 682 |
+| 2 | 39580f736 | la-days4 c63275b0a, smooth-play6 a0c6d6765 | 539 of 539 |
+| 3 | 5a79d7a34 | la-people 08e9156c4, chat in LA | 121 of 121 |
+| 4 | 50a6c5b76 | camera-out7 8099b4948, hands-mind12 9f2b04566 | 165 of 165 |
+| 5 | 220840307 | hands-mind13 c1e978be0, camera-out8 a35945f9b, daily-life3 fb6b839cd, smooth-play7 3c4bd69af, la-days6 74ae91c2c, opening hours, BUG-771 | 304 of 304 |
+| 6 | 48ebd8b14 | BUG-771 part 2, camera at the studio's wall, the evening's rests | 154 of 154 |
+| - | 0a9eb1b47 | la-rest-pairs, affected-tests picks what reads all of scripts/, desktop/, tools/, tests/ | full: 6248 of 6248 |
+| 7 | f3cfbf859 | smooth-play7 821ea62bc, hands-mind14 0085019fc | 219 of 219 |
+## Mine, each with a test
+- Chat in LA (js/lalife.js LA_ASK_THINGS, laAskHere; js/conversation.js chatLaAsk): in LA or on the train there a sentence means LA. Closed places: one table of hours, js/lafronts.js laHours (rooms, and casting, offices, Pacific Motors 5:00 to 21:30); before it opens he says when and goes then; his own choice goes by it too. The surf shop opens at 7.
+- BUG-771 (live has it): at the corner of the farm's fence, (321, -5.7), he stood from 10:02 to 10:56 for every job. What his walks are planned round lacked the farm's fence and the shut gate, the pastures' rails, the plants' 155 u of barriers, the stockpile: js/farm2view.js farm2FenceAll, farm2FenceElse (on foot only). On foot outside the fence he is in the valley (js/farmland.js farmPathRegion).
+- scripts/planner-knows.cjs <site> [out.json], FULL=1 | BARE=1 | LA=1: everything solid and longer than he sees at once that his planner does not have; exit 1 for a new one; ALLOWED with reasons in planner-knows-lib.js. Run it when anything long is built. BARE was never run by me.
+- A job behind the same shut way is let go after 12 s, the first stays kept (js/findaway.js waySame). Unit test only, NOT played.
+- The lens left out every mesh over 60 u: LA's tall joined ones count now (js/explore.js exploreArmLong).
+- Cooking, fire, friend, music, pet: three hours' rest whoever picks them (js/wishfeatures.js WISH_RESTS). NOT played after the cure.
+- Fitting room: the jacket on him at once (js/lashops.js). NOT filmed after the cure.
+## Played, pictures looked at (scripts and scenes in trial-update4c/join19, replace SCRATCH)
+LA day seed 23 on 50a6c5b76 whole: 3 penthouse visits, 94 things begun, 0 let through. Chat: surf, swim, Sunset Threads, pretzel, go home right. Six walks round the farm's fence, eleven at barriers, rails, orchard: all there but one, which his own day broke off and which was right when played again. Rain in LA, garment hung back, farmhouse meal, fence post, evening 17:00 to 0:11.
+Round 7, on f3cfbf859: the bicycle stand's weld: fine orange sparks at the seam, the MIG gun in both gloves, right (the job itself ran past my limit of 300 s, let through 0). The plasma table: job done, let through 0, but in my pictures he stands at the end of the bed and the torch is out of view: THE SPARKS THERE ARE NOT SEEN YET (take a picture from over the bed while the card says "Cutting a steel bracket").
+## Frame times, alone
+f3cfbf859 on LOW, noon, both orders, 200 frames, 2 copies each; mean of a frame against the other build (full lines in join19/fr):
+| place | against live | against d5282188a |
+|---|---|---|
+| yard | 12 to 13 % faster | 0 to 3 % slower |
+| farm (play_farm) | 11 to 14 % faster | 6 to 7 % faster |
+| workshop inside | between 2 % faster and 8 % slower, scatter up to 9 % | between 9 % faster and 1 % slower, scatter up to 10 %: no loss shown, none ruled out |
+| drive | 20 to 30 % slower, 1090 draws against 337 | about the same |
+THE DRIVE IS NOT DECIDED: the two builds are not at the same spot at the same frame (up to 9 u apart with other areas before it, 19 u alone: ours was still by the start when live's had pulled out), so they look at different things. Alone, 600 frames: 2 % faster, 245 draws against 255. NEXT: measure it with him put on the same spot in both (as the rail does for by_<building>), and find out why ours sets off later.
+NOT MEASURED: HIGH, all of it (frames19.sh has the lines); LA's street, where the lens now asks the long walls too (js/explore.js exploreArmLong).
+## Open
+- "Sitting by the campfire": he stands bent beside the log seat (js/pastimes.js sitByCampfire); same code in live. Hands.
+- Leaving the farmhouse the card still says "Pulling his rubber boots on" outside (392 s of the meal play).
+## Traps
+- A wait loop with pgrep -f finds its own command line: use the pid. A stopped xargs leaves its children running.
+- `git checkout --ours GEMINI.md` at every join; js/chunks.js the trial's side. A Stop hook asks for another author: never.
+- Never edit the main working copy while a round runs (tests read it): git worktree, then merge --ff-only.
+
 # Update 4 join #18 (2026-12-30), branch trial/update4c. No PR, no AI lines. HANDED OVER to #19 (context full), nothing of mine is running
 TESTED SHA d5282188a (after it only notes and scripts). Before it 95e7dd8d5, fa9f3d0fb, d75444d57, e5887a161, 2bd6bef39. LIVE = main dd79b23dd.
 ## Joined, each with its own round: both builds, smoke 174 models 0 errors, live's six saves nothing lost, 0 page errors, 11 of 11 clear

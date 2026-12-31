@@ -167,7 +167,7 @@ function exploreTakeOver(kind) {
       // (someone moving the view keeps it, even while he is down a basement, js/basements.js)
       if (typeof tripCam !== 'undefined') tripCam.userAt = Date.now();
       exploreHideSpotMenu();
-      if (state.cameraMode === 'eyes' || state.cameraMode === 'visit') return;   // his eyes and a Workshop visit stay put
+      if (state.cameraMode === 'eyes' || state.cameraMode === 'inside' || state.cameraMode === 'visit') return;   // his eyes and a Workshop visit stay put
       const mode = state.cameraMode;
       if (exploreCam.fly) {
         exploreCam.fly = null;
@@ -293,6 +293,8 @@ function exploreCameraUpdate() {
       const mode = state.cameraMode;
       // Through his eyes (js/eyecam.js) places the camera itself
       if (typeof eyeCamFrame === 'function' && eyeCamFrame(dt)) { exploreCam.driving = false; return true; }
+      // In the cabin with him (js/insidecam.js) too
+      if (typeof insideCamFrame === 'function' && insideCamFrame(dt)) { exploreCam.driving = false; return true; }
       // Walking round the Workshop as a visitor (js/shopvisit.js) places it too
       if (typeof shopVisitFrame === 'function' && shopVisitFrame(dt)) { exploreCam.driving = false; return true; }
 
@@ -1077,13 +1079,20 @@ function exploreArmKeep(top) {
     }
 const EXPLORE_ARM_TOP_MS = 3000, EXPLORE_ARM_OFF_MS = 30000, EXPLORE_ARM_PARTS = 150;
 const exploreArmLate = { n: 0, ms: 0, i: 0, from: 0, stop: 0 };   // (walks of parts out of his reach in this look: 20 or half a millisecond of their own; the next look goes on where this one stopped, so each has its turn)
+// One of LA's joined meshes or walls (js/fadelots.js) that stands up, as long as a lot
+function exploreArmLong(o, r) {
+      const u = o.userData; if (r > 160 || !u.lotWall && !u.lotAt) return false;
+      if (u.armTall === undefined) { const g = o.geometry; if (!g.boundingBox) g.computeBoundingBox(); u.armTall = (g.boundingBox.max.y - g.boundingBox.min.y) * o.scale.y > 1; }
+      return u.armTall;
+    }
 function exploreArmPick(list, top, items, at, T, R, far) {
       const e = exploreArmSphere.center;
       for (let i = 0, k = 0; i < items.length; i++, k += 4) {
         const x = at[k] - T.x, y = at[k + 1] - T.y, z = at[k + 2] - T.z, m = at[k + 3] + R + far;
         if (x * x + y * y + z * z > m * m) continue;
         const o = items[i], r = exploreArmBall(o, e);
-        if (r > 60 || e.distanceToSquared(T) > (r + R) * (r + R)) continue;
+        // (over 60 it is ground, a street, a sky; not the wall round the studios' lot, one mesh 215 u long: he waited for a car with his back to it, the lens stood behind it and the picture was wall for twenty seconds)
+        if (r > 60 && !exploreArmLong(o, r) || e.distanceToSquared(T) > (r + R) * (r + R)) continue;
         // (still in this world, and not picked up by him since the walk)
         let p = o; while (p && p !== top && p !== keloGroup) p = p.parent;
         if (p === top) list.push(o);
@@ -1269,7 +1278,7 @@ function exploreBindPointer() {
       let pointLookMode = false;
       const pointBtn = document.getElementById('btnPointLook');
       const pointAvailable = () => !document.hidden && !state.isSleeping &&
-        state.cameraMode !== 'eyes' && state.cameraMode !== 'visit' &&
+        state.cameraMode !== 'eyes' && state.cameraMode !== 'inside' && state.cameraMode !== 'visit' &&
         !document.body.matches('.photo-mode, .menu-open, .shopvisit-on, .eyecam-on') &&
         pointBtn?.getClientRects().length > 0;
       const cancelPoint = () => {
@@ -1318,12 +1327,13 @@ function exploreBindPointer() {
         exploreTakeOver('zoom');
         const factor = Math.exp(exploreClamp(e.deltaY, -120, 120) * 0.0022);
         if (state.cameraMode === 'eyes' && typeof eyeCamZoom === 'function') return eyeCamZoom(factor);
+        if (state.cameraMode === 'inside' && typeof insideCamZoom === 'function') return insideCamZoom(factor);
         if (state.cameraMode === 'visit' && typeof shopVisitZoom === 'function') return shopVisitZoom(factor);
         exploreZoomAbout(exploreTerrainPoint(e.clientX, e.clientY), factor);
       }, { passive: false });
 
       el.addEventListener('dblclick', (e) => {
-        if (state.cameraMode === 'visit') return;
+        if (state.cameraMode === 'visit' || state.cameraMode === 'inside') return;
         clearTimeout(exploreSpotTimer);
         exploreHideSpotMenu();
         const p = exploreTerrainPoint(e.clientX, e.clientY);
@@ -1367,13 +1377,14 @@ function exploreMoveDrag(e, px, py) {
         if (d.kind !== 'pinch') shopVisitLook(e.clientX - px, e.clientY - py);
         return;
       }
-      if (state.cameraMode === 'eyes' && typeof eyeCamLook === 'function') {
-        // Through his eyes: a drag looks around, a pinch zooms
+      if ((state.cameraMode === 'eyes' && typeof eyeCamLook === 'function') || (state.cameraMode === 'inside' && typeof insideCamLook === 'function')) {
+        // Through his eyes, or in the cabin with him: a drag looks around, a pinch zooms
+        const inside = state.cameraMode === 'inside';
         if (d.kind === 'pinch' && pts.length >= 2) {
           const dist = Math.hypot(pts[0].x - pts[1].x, pts[0].y - pts[1].y);
-          if (dist > 10 && d.d > 10) eyeCamZoom(d.d / dist);
+          if (dist > 10 && d.d > 10) (inside ? insideCamZoom : eyeCamZoom)(d.d / dist);
           d.d = dist;
-        } else eyeCamLook(e.clientX - px, e.clientY - py);
+        } else (inside ? insideCamLook : eyeCamLook)(e.clientX - px, e.clientY - py);
         return;
       }
       const g = exploreCam.goal;
@@ -1469,6 +1480,7 @@ function exploreBindKeys() {
         if (e.code === 'Escape') { exploreHideSpotMenu(); exploreTogglePlaces(false); exploreShowHelp(false); return; }
         if (e.code === 'KeyK' || e.code === 'Home') { exploreFlyToKelo(); e.stopPropagation(); return; }
         if (e.code === 'KeyV' && typeof eyeCamToggle === 'function') { eyeCamToggle(); e.stopPropagation(); return; }
+        if (e.code === 'KeyI' && !e.repeat && typeof insideCamToggle === 'function' && insideCamToggle()) { e.stopPropagation(); return; }
         if (!EXPLORE_KEYS.has(e.code)) return;
         e.stopPropagation();
         if (e.code.startsWith('Arrow')) e.preventDefault();
@@ -1824,7 +1836,7 @@ function exploreShowHelp(show) {
 function exploreUpdateUI() {
       const mode = state.cameraMode;
       document.querySelectorAll('[data-explore-mode]').forEach(b => {
-        const on = b.getAttribute('data-explore-mode') === (mode === 'follow' || mode === 'eyes' ? mode : 'explore');
+        const on = b.getAttribute('data-explore-mode') === (mode === 'follow' || mode === 'eyes' || mode === 'inside' ? mode : 'explore');
         b.classList.toggle('explore-mode-on', on);
         b.setAttribute('aria-pressed', String(on));
       });
@@ -1836,6 +1848,7 @@ function exploreBindButtons() {
         const m = b.getAttribute('data-explore-mode');
         if (m === 'follow') exploreFlyToKelo();
         else if (m === 'eyes') eyeCamStart();
+        else if (m === 'inside') insideCamStart();
         else { exploreLetGo(); exploreTakeOver('pan'); exploreSetMode('explore'); }
       }));
       document.getElementById('btnPlaces')?.addEventListener('click', () => exploreTogglePlaces());

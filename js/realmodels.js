@@ -58,6 +58,7 @@ const REAL_MODELS = [
   { re: /^(?!.*(radio|space|toy|pocket|spyglass|lens|mount\b)).*telescope/, file: 'items/telescope.glb', metres: 1.4 },
   { re: /^(?!.*(bulb|lamp|light|\bled\b|tungsten)).*filament/, file: 'items/filament-spool.glb', metres: 0.2 },
   { re: /^(?!.*(surf|board|bird|red kite|black kite|string|line|reel|kit\b)).*\bkites?\b/, file: 'items/box-kite.glb', metres: 0.9 },
+  { re: /^(?!.*(ramp|park|helmet|rack|sticker|shoe)).*skate ?board/, file: 'items/skateboard.glb', metres: 0.8 },
   { re: /juggling balls?|set of juggling\b|juggling set/, file: 'items/juggling-balls.glb', metres: 0.14 },
   { re: /watering can|sprinkling can/, file: 'items/watering-can.glb', metres: 0.54 },
   { re: /snow ?shoes?/, file: 'items/snowshoes.glb', metres: 0.77 },

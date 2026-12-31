@@ -609,7 +609,7 @@ function keloLongFlat(obj) { if (keloLongKind(obj) !== 'bar') return false; cons
 function keloLongRail(obj, S, L) {
       const sc = obj.scale.x; if (!keloLongFlat(obj)) return L;
       _klW.set(1, 0, 0).applyQuaternion(_klQ.copy(S.toFrame).invert().premultiply(L.q));
-      L.rail = obj.userData.bySide && _klW.z > -0.1 ? S.wideAt(L.d / sc) * sc / 2 - KELO_SIDE_CARRY.on : (S.wideAt((L.d + L.sep / 2) / sc) * sc / 2 + KELO_PALM_HALF) * Math.sign(_klW.z);   // (a ladder: his fist round the rail itself, standing the one on that hand's side)
+      L.rail = obj.userData.bySide && _klW.z > -0.1 ? S.wideAt(L.d / sc) * sc / 2 - KELO_SIDE_CARRY.on : (S.wideAt((L.d + L.sep / 2) / sc) * sc / 2 + KELO_PALM_HALF) * Math.sign(Math.abs(_klW.z) < 0.35 && Math.abs(L.R.x) > 0.2 ? L.R.x * _klW.x : _klW.z);   // (a ladder: his fist round the rail itself, standing the one on that hand's side. A board whose flat is to him, its middle to one side of him: the rail that is before him, not the far one)
       L.R.addScaledVector(_klW, -L.rail);
       return L;
     }

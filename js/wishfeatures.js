@@ -256,12 +256,17 @@ function applyWishFeatureDecision(decision) {
     }
 
 // Called from the life tick: now and then he spends time on something that's been switched on
+const WISH_RESTS = { cooking: 'cook', campfire: 'fire', friend: 'friend', music: 'music', pet: 'pet' };   // (each once in three hours, whoever picks it)
 function wishFeatureActivity() {
       const on = WISH_FEATURES.filter(f => featureOn(f.key) && wishFeatureReady(f) && f.run);
       for (const f of on.sort(() => Math.random() - 0.5)) {
         let chance = 0;
+        // (the same rest as the evening's own list has, js/readydeeds.js EASY_HOME: his fire was lit five times between nine and midnight. And no walk to the stove with nothing to cook, eight of an evening)
+        const rest = WISH_RESTS[f.key], idle = f.key === 'cooking' && typeof pastimeRecipe === 'function' && !pastimeRecipe();
+        if (idle || (rest && typeof pursuitResting === 'function' && pursuitResting('easy:' + rest))) continue;
         try { chance = f.chance(); } catch (e) {}
         if (Math.random() < chance) {
+          if (rest && typeof pursuitDone === 'function') pursuitDone('easy:' + rest);
           try { Promise.resolve(f.run('Own Idea')).catch(e => console.warn('Activity failed:', e)); } catch (e) { console.warn(e); }
           return true;
         }

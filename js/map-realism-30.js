@@ -7,7 +7,6 @@
 
   let built = false;
   let porchGlow = null, espressoSteam = null, hangarStrobe = null;
-  let bonfireEmbers = null, emberData = [];
   let laSpotBeam = null;
 
   function ensureBuilt() {
@@ -57,16 +56,7 @@
       scene.add(hangarStrobe);
     }
 
-    // 12. Rising ember sparks over his campfire (js/pastimes.js), while it burns
-    const emCount = 14;
-    const emPos = new Float32Array(emCount * 3);
-    for (let i = 0; i < emCount; i++) emberData.push({ phase: i / emCount, ang: i * 2.1 });
-    const emGeo = new THREE.BufferGeometry();
-    emGeo.setAttribute('position', new THREE.BufferAttribute(emPos, 3));
-    bonfireEmbers = new THREE.Points(emGeo, new THREE.PointsMaterial({ color: 0xf97316, size: 0.11, transparent: true, opacity: 0.85, depthWrite: false }));
-    bonfireEmbers.visible = false;
-    bonfireEmbers.frustumCulled = false;   // (its points move to the campfire after the bounds were taken)
-    scene.add(bonfireEmbers);
+    // 12. (the sparks over his campfire are the fire's own, js/realfire.js)
   }
 
   // LA (16-30): Sound Stage 2's door already has its red ON AIR lamp, the Hollywood shops their neon, the
@@ -130,21 +120,6 @@
       hangarStrobe.visible = !inLA;
       const heavyBusy = !inLA && typeof workshopJobRunning !== 'undefined' && Boolean(workshopJobRunning);
       hangarStrobe.userData.lamp.material.opacity = heavyBusy && Math.sin(t * 7) > 0 ? 0.95 : 0.15;
-    }
-
-    if (bonfireEmbers) {
-      const fire = typeof pastimeFire !== 'undefined' && pastimeFire ? pastimeFire : null;
-      bonfireEmbers.visible = Boolean(fire) && !inLA && !reduced && fire.light.intensity > 0.5;
-      if (bonfireEmbers.visible) {
-        const fx = fire.group.position.x, fy = fire.group.position.y, fz = fire.group.position.z;
-        const pos = bonfireEmbers.geometry.attributes.position;
-        for (let i = 0; i < emberData.length; i++) {
-          const d = emberData[i];
-          const u = (t * 0.55 + d.phase) % 1;
-          pos.setXYZ(i, fx + Math.cos(d.ang + u * 4) * (0.18 + u * 0.3), fy + 0.6 + u * 2.2, fz + Math.sin(d.ang + u * 4) * (0.18 + u * 0.3));
-        }
-        pos.needsUpdate = true;
-      }
     }
 
     // LA updates: the searchlight sweeps the sky at night (not while he is inside the stage, whose

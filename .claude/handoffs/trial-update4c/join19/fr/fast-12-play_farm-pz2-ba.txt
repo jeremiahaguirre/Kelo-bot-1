@@ -1,0 +1,2 @@
+fast play_farm: B against A 5.8 % (+/- 5.0); median 19.68 / 20.51 ms, mean 26.36 / 27.46, worst 110 / 109; solid.js mean 0.617 / 0.578, worst 4.3 / 3.3; camera mean 0.264 / 0.237, worst 1.8 / 2.2; draws 377 / 370, triangles 688k / 688k; he at most 0.00 u apart
+page errors 0; 118 s

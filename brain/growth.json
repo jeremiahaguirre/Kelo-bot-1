@@ -1,10 +1,10 @@
 {
   "format": "kelo1-growth",
   "version": 1,
-  "updatedAt": "2026-12-31T06:50:46.123Z",
-  "runs": 111,
+  "updatedAt": "2026-12-31T19:59:09.863Z",
+  "runs": 112,
   "curiosities": [
-    "Archaeoglobi"
+    "Global biodiversity"
   ],
   "entries": [
     {
@@ -3884,6 +3884,46 @@
       "shapeFrom": "Hodarchaeum",
       "nextCuriosity": "Archaeoglobi",
       "coreMemory": null
+    },
+    {
+      "id": "dream-1798747149862",
+      "at": 1798747149862,
+      "brain": "procedural",
+      "topic": "Archaeoglobi",
+      "title": "Dreaming of Informatics",
+      "text": "Dear Diary, while nobody was around I looked up \"Archaeoglobi\" and drifted from Archaeoglobaceae to Global Biodiversity Information Facility to Informatics. Informatics is the study of computational systems. I keep turning it over in my head.",
+      "read": [
+        {
+          "title": "Archaeoglobaceae",
+          "url": "https://en.wikipedia.org/wiki/Archaeoglobaceae",
+          "extract": "Archaeoglobaceae are a family of the Archaeoglobales. All known genera within the Archaeoglobaceae are hyperthermophilic and can be found near undersea hydrothermal vents. Archaeoglobaceae are the only family in the order Archaeoglobales, which is the only order in the class Arch"
+        },
+        {
+          "title": "Global Biodiversity Information Facility",
+          "url": "https://en.wikipedia.org/wiki/Global_Biodiversity_Information_Facility",
+          "extract": "The Global Biodiversity Information Facility (GBIF) is an international organisation that focuses on making scientific data on biodiversity available via the Internet using web services. The data are provided by many institutions from around the world; GBIF's information architec"
+        },
+        {
+          "title": "Informatics",
+          "url": "https://en.wikipedia.org/wiki/Informatics",
+          "extract": "Informatics is the study of computational systems. According to the ACM Europe Council and Informatics Europe, informatics is synonymous with computer science and computing as a profession, in which the central notion is the transformation of information. In some cases, the term "
+        }
+      ],
+      "concept": {
+        "name": "Archaeoglobaceae Informatics Principle",
+        "emoji": "🧩",
+        "definition": "The idea that archaeoglobaceae and informatics share a hidden pattern.",
+        "builtFrom": [
+          "Archaeoglobaceae",
+          "Informatics"
+        ]
+      },
+      "shapeFrom": "Informatics",
+      "nextCuriosity": "Global biodiversity",
+      "coreMemory": {
+        "text": "I remember a quiet night dreaming about Blossomcrown. The two blossomcrowns comprise the genus Anthocephala. It still makes me curious.",
+        "emoji": "🌙"
+      }
     }
   ]
 }

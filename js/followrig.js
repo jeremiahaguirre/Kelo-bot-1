@@ -19,7 +19,7 @@ const FCAM_RIG = {
   swing: 2.6, turn: 1.4, // how briskly it comes round behind, and at most how fast (radians a second)
   pull: 2.2,         // how fast the distance follows
   most: 110,         // never further off than that
-  go: [1.2, 2.8], goTurn: 1, goOut: 0.45, goTop: 19, goMost: 5,   // the way from his door to behind it: seconds (least, most), radians a second on the average, and the share of it in which it is far enough off to see all of it; the lens's top speed on it (units a second), for which it takes up to so many seconds
+  go: [1.2, 2.8], goTurn: 1, goOut: 0.45, goTop: 19, goMost: 5, goCap: 22,   // the way from his door to behind it: seconds (least, most), radians a second on the average, and the share of it in which it is far enough off to see all of it; the lens's top speed on it (units a second), for which it takes up to so many seconds; and never faster than goCap, also when what it goes round grows or drives off meanwhile: then it takes longer
   slack: 0.05        // what it looks at stays this near its middle, as a share of the distance: braking hard it ran on 2 u past a scooter, in and out again
 };
 const fcamRig = {
@@ -180,18 +180,26 @@ function fcamRigGoTime(G, turn, dist, pitch) {
   }
 }
 function fcamRigGoing(g, behind, q, dt) {
-  const R = fcamRig, G = R.go, c = exploreCam.cur; G.t += dt;
+  const R = fcamRig, G = R.go, c = exploreCam.cur;
   // (a long rig is seen from further off: the same second for twice the way, and with a pickup on the chain the lens shot off at 50 units a second)
   if (!G.far) { G.far = Math.max(1, Math.min(2, 1 + (fcamRigPlace((R.hi[0] - R.lo[0]) / 2, (R.hi[1] - R.lo[1]) / 2, (R.hi[2] - R.lo[2]) / 2, FCAM_RIG.off, fcamView.fov || camera.fov, camera.aspect, fcamRigWant).dist - 19.5) / 7.5)); G.s *= G.far; G.s = Math.max(G.s, fcamRigGoTime(G, fcamWrapAngle(behind - G.yaw), fcamRigWant.dist, fcamRigWant.pitch)); }
-  const u = fcamRigEase(G.t / G.s), o = fcamRigEase(G.t / (G.s * G.out));
-  // (the way round it began with is kept, also when it turns off meanwhile)
-  let turn = fcamWrapAngle(behind - G.yaw); if (Math.abs(turn - G.turn) > Math.PI) turn += Math.sign(G.turn - turn) * Math.PI * 2; G.turn = turn;
-  const yaw = G.yaw + turn * u, off = Math.max(FCAM_RIG.off, Math.abs(turn) * (1 - u)); R.off = off; R.yawV = 0;
-  const p = fcamRigPlace((R.hi[0] - R.lo[0]) / 2, (R.hi[1] - R.lo[1]) / 2, (R.hi[2] - R.lo[2]) / 2, off, fcamView.fov || camera.fov, camera.aspect, fcamRigWant);
-  R.base = G.dist + (p.dist - G.dist) * o; R.pitch = G.pitch + (p.pitch - G.pitch) * u; R.lift = 0;
-  g.target.x += G.x * (1 - o); g.target.y += G.y * (1 - o); g.target.z += G.z * (1 - o);
-  g.yaw = c.yaw = yaw; g.pitch = c.pitch = R.pitch; g.dist = c.dist = R.wrote = R.base; c.target.copy(g.target); if (exploreCam.goalWas) exploreCam.goalWas.copy(g.target);
+  const mid = { x: g.target.x, y: g.target.y, z: g.target.z }, t0 = G.t, was = G.at; let on = dt, at = null;
+  // (a towed car swung round as the wrecker turned off: planned at 19 units a second, the lens went at 28)
+  for (let n = 0; n < 6; n++) { G.t = t0 + on; at = fcamRigGoAt(G, behind, mid); if (!was) break; const l = Math.hypot(at.x - was.x, at.y - was.y, at.z - was.z), most = FCAM_RIG.goCap * dt; if (l <= most * 1.01) break; on *= Math.max(0.3, most / l); }
+  G.at = { x: at.x, y: at.y, z: at.z }; G.turn = at.turn; R.off = at.off; R.yawV = 0; R.base = at.dist; R.pitch = at.pitch; R.lift = 0;
+  g.target.x = at.tx; g.target.y = at.ty; g.target.z = at.tz;
+  g.yaw = c.yaw = at.yaw; g.pitch = c.pitch = R.pitch; g.dist = c.dist = R.wrote = R.base; c.target.copy(g.target); if (exploreCam.goalWas) exploreCam.goalWas.copy(g.target);
   if (G.t >= G.s) R.go = null;
+}
+// Where the lens and what it looks at are at G.t of that move, round the middle as it is now
+function fcamRigGoAt(G, behind, mid) {
+  const R = fcamRig, u = fcamRigEase(G.t / G.s), o = fcamRigEase(G.t / (G.s * G.out));
+  // (the way round it began with is kept, also when it turns off meanwhile)
+  let turn = fcamWrapAngle(behind - G.yaw); if (Math.abs(turn - G.turn) > Math.PI) turn += Math.sign(G.turn - turn) * Math.PI * 2;
+  const yaw = G.yaw + turn * u, off = Math.max(FCAM_RIG.off, Math.abs(turn) * (1 - u));
+  const p = fcamRigPlace((R.hi[0] - R.lo[0]) / 2, (R.hi[1] - R.lo[1]) / 2, (R.hi[2] - R.lo[2]) / 2, off, fcamView.fov || camera.fov, camera.aspect, fcamRigWant);
+  const dist = G.dist + (p.dist - G.dist) * o, pitch = G.pitch + (p.pitch - G.pitch) * u, tx = mid.x + G.x * (1 - o), ty = mid.y + G.y * (1 - o), tz = mid.z + G.z * (1 - o), c = Math.cos(pitch) * dist;
+  return { turn, yaw, off, dist, pitch, tx, ty, tz, x: tx + Math.sin(yaw) * c, y: ty + Math.sin(pitch) * dist, z: tz + Math.cos(yaw) * c };
 }
 // (js/explore.js, after its spring: how far what it looks at may be off the middle)
 function fcamRigHold(t, goal, v, speed) {

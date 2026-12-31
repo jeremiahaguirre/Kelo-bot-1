@@ -83,3 +83,11 @@ it('he sets off: out and round behind it at no more than 0.8 u a frame (1.8 befo
     assert.ok(n / 30 <= 5.2, `${[l, from]}: ${n / 30} s`); assert.ok(most <= 0.8, `${[l, from]}: ${most.toFixed(2)} u in a frame`);
   }
 });
+
+it('he sets off with a car in tow and turns away at once: never more than 0.8 u a frame, the move takes longer instead', () => {
+  const { ctx, scene, box, car } = world(); car.clear(); car.add(box(12, 4, 3), box(16, 4, 3, -14, 2)); scene.updateMatrixWorld(true); const g = ctx.exploreCam.goal, a = -Math.PI / 2 + 1.7;
+  ctx.fcamView.on = true; ctx.fcamView.p = new THREE.Vector3(6 + Math.sin(a) * 6, 3, Math.cos(a) * 6); ctx.exploreCam.cur = { target: new THREE.Vector3(6, 2, 0), yaw: a, pitch: 0.2, dist: 6 };
+  const lens = () => new THREE.Vector3(Math.sin(g.yaw) * Math.cos(g.pitch), Math.sin(g.pitch), Math.cos(g.yaw) * Math.cos(g.pitch)).multiplyScalar(g.dist).add(g.target);
+  let was = null, most = 0, n = 0; do { if (n > 30) { car.rotation.y = -Math.min(1.4, (n - 30) / 60); car.position.x += 0.12; scene.updateMatrixWorld(true); } ctx.t += 1000 / 30; if (ctx.fcamRigStep(1 / 30)) { ctx.fcamRigGoal(g, 1 / 30); const p = lens(); if (was && ctx.fcamRig.go) most = Math.max(most, p.distanceTo(was)); was = p; } n++; } while ((n < 3 || ctx.fcamRig.go) && n < 400);
+  assert.ok(n < 300, n + ' frames'); assert.ok(most > 0.3 && most <= 0.8, most.toFixed(2) + ' u in a frame');
+});

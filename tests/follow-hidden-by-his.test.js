@@ -44,3 +44,12 @@ test("a gate's pillar in LA's joined mesh stops the lens's look at him on foot, 
   const pillar = box(1, 6, 1, 0, 3, 2), post = box(0.2, 6, 0.2, 0, 3, 3); pillar.userData.lotWall = true; const c = play([pillar, post], { x: 0, y: 2, z: 6 }); c.look(); const d = c.R.walls({ x: 0, y: 2, z: 6 }, { x: 0, y: 0, z: -1 }, 0, 9); assert.ok(Math.abs(d - 3.5) < 0.01, String(d));
   assert.match(cut('function fcamLensStep(', '\n}'), /V\.rideT > 0 \|\| \(V\.inside && !fcamWallsStay\(S\)\) \? fcamBoxCast : fcamWallsCast/);
 });
+test('a vehicle he walks round fades once it has hidden his head itself, not the point beside his shoulder; one that hides nothing of him stays', () => {
+  const hides = cut('function fcamBeside(o)', '// A chair or a stool'), run = (truck, lens) => {
+    const c = play([truck], lens, { fcamRide: () => false, vehicleMeshes: { t: truck }, FCAM_BESIDE: 3, FCAM_BESIDE_S: 0.4, fcamBesideAt: new WeakMap() });
+    c.state.isWalking = true; c.look(); return vm.runInContext(`(() => { ${hides}; return fcamBesideHides(fcamView.p); })()`, c); };
+  // (the nose ends right beside his head: the line to 0.75 u beside him is free)
+  const nose = box(1.6, 3, 2, -0.6, 1.5, 2); assert.equal(run(nose, { x: 0, y: 2.4, z: 6 }), nose);
+  assert.equal(run(box(1.6, 3, 2, -1.6, 1.5, 2), { x: 0, y: 2.4, z: 6 }), null); assert.equal(run(box(1.6, 1, 2, 0, 0.5, 2), { x: 0, y: 2.4, z: 6 }), null, 'lower than the line');
+  assert.match(cut('function fcamFadeStep(', 'function fcamFadeRest('), /fcamBesideHides\(V\.p\)/);
+});

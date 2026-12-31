@@ -37,3 +37,4 @@ trip:pickup to lake
 trip:pickup to anywhere
 trip:excavator to lake
 trip:excavator to anywhere
+scooter:to its dock

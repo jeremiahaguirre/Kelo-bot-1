@@ -1951,7 +1951,7 @@ function laCostumePieces(ci) {
       const out = [];
       [...seen.values()].forEach((w, i) => {
         const n = T.levels.length, z = T.z0 - 0.5 - Math.floor(i / n) * T.step, y = T.levels[i % n];
-        const p = { w, key: laCostumeKey(w), x: T.x, y, z, holder: null };
+        const p = { w, key: laCostumeKey(w), x: T.x, y, z, holder: null };   // (x: its middle, at the front edge of the shelf, where his hands come to it)
         if (z < T.z1 + 0.3) return;
         const scarf = typeof laIsScarf === 'function' && laIsScarf(w), m = scarf ? laNeckScarf(w, true) : typeof laWearableMesh === 'function' ? laWearableMesh(w) : null;   // (a scarf lies folded)
         if (m) {
@@ -1960,7 +1960,7 @@ function laCostumePieces(ci) {
           const b = new THREE.Box3().setFromObject(m), c = b.getCenter(new THREE.Vector3());
           p.local = scarf ? LA_SCARF.neck : { x: c.x, y: b.min.y, z: c.z };
           m.position.set(-c.x, -b.min.y, -c.z);
-          const h = new THREE.Group(); h.name = 'la-costume-' + w.kind; h.userData.laKeep = true; if (scarf) h.userData.soft = true; h.add(m); h.position.set(p.x, y, z); h.rotation.y = Math.PI / 2; ci.add(h); p.holder = h;
+          const h = new THREE.Group(); h.name = 'la-costume-' + w.kind; h.userData.laKeep = true; if (scarf) h.userData.soft = true; h.add(m); p.x = T.x + Math.max(0, T.d / 2 - 0.03 - (b.max.z - b.min.z) / 2); h.position.set(p.x, y, z); h.rotation.y = Math.PI / 2; ci.add(h); p.holder = h;
         }
         out.push(p);
       });
@@ -1971,6 +1971,7 @@ async function laCostumeStepTo(cs, p) {
       const T = LA_COSTUME_TABLE, at = laShopToLocal(cs, T.x + T.d / 2 + 0.9, p.z);
       await laWalkLocal([{ x: at.x, z: at.z, y: LA_CURB + 0.05 }]);
       laFace(laShopYaw(cs, -Math.PI / 2));
+      for (let i = 0; i < 40 && Math.cos(keloGroup.rotation.y - indoorTrip.rotY) < 0.995; i++) await laWait(50);   // (turned to it first: the bow tie came off his neck 17 cm beside him)
     }
 // where a worn piece sits on his head: the bottom middle of it, world
 function laCostumeHeadPoint(p) {
@@ -1984,9 +1985,11 @@ async function laCostumeOn(W, wear) {
         const p = pieces.find(q => q.key === laCostumeKey(w) && q.holder && q.holder.visible);
         if (!p || typeof keloHead === 'undefined' || !keloHead) continue;
         await laCostumeStepTo(cs, p);
-        const copy = p.holder.clone(true); copy.scale.set(1.0001, 1, 1);
-        setCarriedObject(copy, 0, { from: p.holder });
-        await laWait(1300);
+        const copy = p.holder.clone(true), p0 = { ...indoorTrip.pos }; copy.visible = true; copy.scale.set(1.0001, 1, 1);
+        // (up to the shelf for it: from where he had stopped, 81 cm off, it jumped 39 cm into his hands)
+        await laTake(copy, p.holder.getWorldPosition(new THREE.Vector3()), { squat: true, put: () => { p.holder.visible = false; copy.userData.popOk = 'the very one off its shelf'; } });
+        await laStepBack(p0);
+        await laWait(300);
         // on: from his hands to where it sits on his head, then it is part of what he wears
         await laCostumeWait(fin => setCarriedObject(null, 0, { to: laCostumeHeadPoint(p), placed: o => { if (o.parent) o.parent.remove(o); worn.push(w); laSetStageCostume(worn.slice()); fin(); } }), 3000);
         p.on = true;
@@ -2205,12 +2208,17 @@ async function laCostumeReturn(W) {
           // off: lifted from his head into his hands, and laid back where it was
           const copy = p.holder.clone(true); copy.visible = true; copy.scale.set(1.0001, 1, 1);
           const at = laCostumeHeadPoint(p);
+          if (/^(scarf|bandana|bowtie)$/.test(p.w.kind)) at.add(new THREE.Vector3(Math.sin(keloGroup.rotation.y), 0, Math.cos(keloGroup.rotation.y)).multiplyScalar(0.1));   // (off his neck to the front: 6 cm in his chest)
           laSetStageCostume((laStageCostume || []).filter(w => laCostumeKey(w) !== p.key));
           setCarriedObject(copy, 0, { from: at });
           await laWait(1300);
           cs.g.updateMatrixWorld(true);
-          const spot = p.holder.parent.localToWorld(new THREE.Vector3(p.x, p.y, p.z));
+          const spot = p.holder.parent.localToWorld(new THREE.Vector3(p.x, p.y, p.z)), p0 = { ...indoorTrip.pos };
+          await laStepNear(spot);
+          const rise = typeof garageBendTo === 'function' ? await garageBendTo(spot, copy, 600, true) : null;
           await laCostumeWait(fin => setCarriedObject(null, 0, { to: spot, placed: o => { if (o.parent) o.parent.remove(o); p.holder.visible = true; fin(); } }), 3000);
+          if (rise) await rise();
+          await laStepBack(p0);
           p.on = false;
         }
         laLeaving(W, 'costume');

@@ -308,7 +308,7 @@ function garageLeanMost(b) {
       const off = Math.hypot(k.x - Math.max(b.min.x, Math.min(b.max.x, k.x)), k.z - Math.max(b.min.z, Math.min(b.max.z, k.z)));
       return () => { let a = 0; for (; a < 1.2; a += 0.04) if (Math.hypot(Math.max(0, off - L * Math.sin(a)), Math.max(0, keloGroup.position.y + KELO_HIP_Y + L * Math.cos(a) - b.max.y)) < R + 0.04) break; return Math.max(0, a - 0.04); };
     }
-async function garageBendTo(at, size = null, ms = 600) {
+async function garageBendTo(at, size = null, ms = 600, squat = false) {   // (squat: down on his knees as far as his hands need, from where he stands now: before a shelf with others over it he can't lean in)
       if (typeof indoorTrip === 'undefined' || !indoorTrip.active || !indoorTrip.pos || typeof reachPose !== 'function' || typeof KELO_SHOULDER === 'undefined' || !at) return null;
       let top = null, c = null;
       if (at.isObject3D) {
@@ -323,10 +323,13 @@ async function garageBendTo(at, size = null, ms = 600) {
       if (top === null) return null;
       // (his hands go to its sides, a little under its middle: js/kelo-handoff.js keloHandoffSides)
       const h = top - indoorTrip.pos.y, out = Math.min(0.95, Math.hypot(c.x - indoorTrip.pos.x, c.z - indoorTrip.pos.z));   // (a long thing by its near part)
-      if (!(h < KELO_SHOULDER.y * 0.5) && out < 0.7) return null;
+      if (!(h < KELO_SHOULDER.y * 0.5) && out < 0.7 && !(squat && reachCrouch(h, out, 0, 0.9 * (KELO_UPPER_ARM + KELO_FOREARM + KELO_PALM)) > 0.02)) return null;
       const box = new THREE.Box3(); if (at.isObject3D) box.setFromObject(at); else if (size && size.isObject3D) { box.setFromObject(size); const m = box.getCenter(new THREE.Vector3()); box.translate(m.set(at.x - m.x, at.y - box.min.y, at.z - m.z)); }
       const most = garageLeanMost(box);
-      indoorTrip.pose = () => { reachPose(h, out); if (most) keloBody.rotation.x = Math.min(keloBody.rotation.x, most()); };
+      indoorTrip.pose = () => {
+        reachPose(h, out); if (most) keloBody.rotation.x = Math.min(keloBody.rotation.x, most());
+        if (squat) { const k = reachCrouch(h, Math.hypot(c.x - indoorTrip.pos.x, c.z - indoorTrip.pos.z), keloBody.rotation.x, 0.9 * (KELO_UPPER_ARM + KELO_FOREARM + KELO_PALM)); if (k > indoorTrip.crouchTarget) { indoorTrip.crouchTarget = k; keloSquat(indoorTrip.crouch); } }
+      };
       if (typeof tripPause === 'function') await tripPause(ms);
       const up = async () => {
         indoorTrip.pose = null; indoorTrip.crouchTarget = 0;

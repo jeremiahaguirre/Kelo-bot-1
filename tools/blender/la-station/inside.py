@@ -305,4 +305,5 @@ bpy.ops.object.select_all(action='DESELECT'); O.select_set(True); bpy.context.vi
 sc['kelo'] = json.dumps({'day': round(RD, 4), 'night': round(RN, 4), 'round': [round(r, 4) for r in R], 'eye': EYE})
 bpy.ops.export_scene.gltf(filepath=OUT + '/inside.glb', export_format='GLB', use_selection=True, export_yup=True, export_extras=True, export_cameras=False, export_lights=False, export_image_format='NONE')
 subprocess.run(['node', os.path.join(HERE, 'slim.mjs'), OUT + '/inside.glb'], check=True, env=_clean_env())
+subprocess.run(['python3', '-I', os.path.join(HERE, 'after.py'), tempfile.gettempdir()], check=True, env=_clean_env())   # (specks on narrow bronze, the rails' ends)
 say('done', 'triangles', sum(len(p.vertices) - 2 for o in bpy.context.selected_objects for p in o.data.polygons), 'note', sc['kelo'])

@@ -56,10 +56,11 @@ const LA_STATION_IN_MAP = `int stK = int( stLay + 0.5 ); vec4 stL = stLook[ stK 
 const LA_STATION_IN_NORMAL = `
 #ifdef ST_RELIEF
 { vec3 a = dFdx( - vViewPosition ), b = dFdy( - vViewPosition ); vec2 s = dFdx( stAt ), t = dFdy( stAt ); vec3 p = cross( b, normal ), q = cross( normal, a ), T = p * s.x + q * t.x, B = p * s.y + q * t.y;
-	float d = max( dot( T, T ), dot( B, B ) ); vec2 n = ( stS.xy * 2.0 - 1.0 ) * stOn; if ( d > 0.0 ) normal = normalize( ( T * n.x + B * n.y ) * inversesqrt( d ) + normal * sqrt( max( 0.0, 1.0 - dot( n, n ) ) ) ); }
+	float d = max( dot( T, T ), dot( B, B ) ); vec2 n = ( stS.xy * 2.0 - 1.0 ) * stOn * ( stL.y > 0.0 ? 0.25 : 1.0 ); if ( d > 0.0 ) normal = normalize( ( T * n.x + B * n.y ) * inversesqrt( d ) + normal * sqrt( max( 0.0, 1.0 - dot( n, n ) ) ) ); }
 #endif
 `;
 // (a lamp after dark, `stK == 7`: only what shines itself, warm; the light it borrows from the wall right beside it made it white)
+// (brushed plate is all but flat: with the scan's full relief the line where it mirrors floor and wall fell apart into little blocks)
 // (honed stone, wood, plaster and paving show no picture in them, only the light round them: that is there already, the round picture is not looked up)
 function laStationInMatt(maps) { const a = '{ vec3 r = reflect(', i = maps.indexOf(a), e = maps.lastIndexOf('}\n#endif'); return i < 0 || e < 0 ? maps : maps.slice(0, i) + `if ( stMatt[ stK ] > 0.5 ) radiance += irradiance * RECIPROCAL_PI; else ` + maps.slice(i, e) + maps.slice(e); }
 function laStationInMat(room) {

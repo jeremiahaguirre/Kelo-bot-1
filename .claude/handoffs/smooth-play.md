@@ -1,3 +1,29 @@
+# Smooth play #9 (2026-12-31), branch fix/smooth-play8 = fix/smooth-play7 e1bf160a2 + trial/update4c 98548d8a9 + this. For update 4, NOT live. No PR, no AI lines. STOPPED, context full; go on as Smooth play #10
+READY 2: TESTED SHA f12d68b87b905b26f66c76512f9084d94c8d0a25 (after it only notes and tools). 1108 of 1108 affected tests (122 files, base trial/update4c), both builds, smoke 175 models, 0 page errors, 0 local 4xx, live's six saves nothing lost. READY 1 was a44fe9e63 (all of it but the pet). NOT run: full npm test, the Windows app.
+
+## 1. Against live dd79b23dd, High, script time a frame, 21 min a run, both orders (no graphics card here: drawing is not in it)
+| | live ms | ours ms | | frames over 30/50/100 ms per 10,000, live, ours |
+|---|---|---|---|---|
+| Town, new game (before the cures below) | 5.67 | 4.77 | -16 % | 24/6/1, 14/3/0 |
+| Drives (on a44fe9e63) | 8.85 | 7.57 | -14 %, every play | 86/20/3, 23/5/1 |
+| Town, GROWN game (on f12d68b87) | 6.03 | 5.66 | -6 % | 25/6/2, 20/5/0 |
+Plasma table and reading (+9, +11 % of #8): did not come back, -13 and -6 % in the new game, +1 and -13 % played alone. Low was not measured again in long runs.
+SLOWER IN BOTH ORDERS, not cured: the plasma table on the GROWN game +6 % (6.39 / 6.75, why not looked at); the walk to the Workshop +25 to 36 % (some 220 frames against 420: a shorter walk, the outdoor camera arm and his yard's plan at work: not the same thing compared).
+## 2. Cured
+a. The house mirror (js/house.js), LIVE HAS IT TOO: on Low his first look at it built 43 shaders in one frame, 4.5 s here (0.7 s with the draws left out). The glass asked for a linear picture, the screen on Low takes the finished colour; now it takes that too (isXRRenderTarget): 9 ms, no new shader; same instant drawn both ways 3.6 of 255 apart on the mean. High 202 -> 9 ms (live's page had another beside it): shapes, pictures and shaders of what it shows go ahead, half a second at most with the model's bright glass.
+b. js/shaderwarm.js shaderWarmMany: an instanced shape whose material was built for a single thing had its shader made at its first draw (the meadow's rocks). Asked for ahead.
+c. 3 ms a frame instead of one go: chunkScan (20 ms), machine looks mlApplySteps (14), gmShapesSteps (22), surfaceDrawnSteps and surfNormalSteps (10 to 30). The 20 drawn surfaces are bit for bit those of the trial. tests/start-over-frames.test.js.
+d. js/companions.js: pet and robot friend asked all things in the world (2,090 in a grown game) at every step: companionThings, those near. A way-out search 59.6 -> 1.7 ms at worst; 4,000 steps and 417 searches, the same answers (pet-same.cjs).
+After the start on Low 3 and 3 frames over 50 ms, live 10 and 2; High scattered too much to say. Left, live alike: the signs' sheet 2048 x 2048, some 40 ms to send.
+## 3. Looked into
+BUG-747: the 20 slow seconds NOT caught. What was: solidPlanFrame (js/solid.js) makes a floor's plan at 1.5 ms a frame, a plan for each quarter unit of his foot's height; at the printer bench the floor goes from 0.1 to 0.2, so it is made twice, some 5 s. Bounded, no long frame, as in live. If wanted: one plan a floor.
+Triangles at (65,-4): the same as live at rest (0.0 %), so the +15 % is of the drive itself, of what was not looked at (drives are 14 % faster). LA's lot: at rest 7 % FEWER; in a shoot +17 %, all of it the new diner and saloon sets, in plain view (approved), frames there 13 to 16 % shorter. Not cured, on purpose.
+BUG-677: NOT FOUND. hair.js repaired (its notes were used up in ten seconds by ordinary edges; now only a line of one picture with the lens nearly still). Wheel, its first 75 s or so, and the whole ride home, day 200, 10 h, High: every one of the 28 pictures kept is a real thin thing (railings, a table, road paint). The rest of the wheel was not run.
+## 4. Next
+a. Plasma table on a grown game (tab.sh with X="--share 1 --grown 1 --only machine:plasma"). b. LA studio's monitor (js/lastudio.js laHallView) asks for a linear picture on Low as the mirror did: read only, not measured. c. The welding gloves' first bend, 30 ms of a 97 ms frame. d. LA's picture sheets, parts 1 to 4.
+Tools new: tri.cjs (whose triangles, two builds), mirror-first.cjs, pet-same.cjs, hitches.cjs --grown 1. Trap: live-old-save.cjs wants the _site folders. A play alone and the same play in a row can say different things: both.
+
+# Below: Smooth play #8, older
 # Smooth play #8 (2026-12-31), branch fix/smooth-play7 = trial/update4c 220840307 + this. For update 4, NOT live. No PR, no AI lines. STOPPED, context full; go on as Smooth play #9
 READY: TESTED SHA f58d92783 (after it only notes). 103 of 103 affected files (base 821ea62bc), both builds, smoke 175 models, 0 page errors, live's six saves nothing lost. NOT run: full npm test, the Windows app.
 Earlier READYs in it: 3c4bd69 (garments, toArray), 821ea62bc (js/homerest.js), f8af99728 (mowing).

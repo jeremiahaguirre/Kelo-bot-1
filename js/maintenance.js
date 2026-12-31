@@ -918,9 +918,12 @@ async function maintTowWhole(T, to, goals, load, from, asked = null) {   // (ask
 if (typeof drvSize === 'function') {
   const maintBaseSize = drvSize;
   drvSize = function (v, m) {
-      const d = maintBaseSize(v, m), T = maintTow;
+      let d = maintBaseSize(v, m); const T = maintTow;
       if (!T || !T.following || !T.tow || T.tow.id !== v.id || d.artic || typeof rigPlanTo !== 'function') return d;
       if (!T.dims) {
+        // (as long as it is with the arm folded: the arm lies in the room of what hangs on it, which is kept clear by itself. Counted twice, there was no way in
+        // behind the hall with LA and the load was left in the lane beside the train, BUG-775)
+        if (T.lift && maintLiftHold && maintLiftHold.size) d = Object.assign({}, d, maintLiftHold.size);
         const w = parkBody(T.v, vehicleMeshes[T.v.id]), half = maintBaseSize(T.v, vehicleMeshes[T.v.id]).half;
         T.dims = Object.assign({}, d, { artic: { turnR: d.turnR, planWidth: d.wid + 0.8,
           corners: (o, p, h) => {
@@ -1144,7 +1147,7 @@ function maintLiftTruckBoxes(v, tow, rear) {
       const cut = Math.max(x0 + 0.5, Math.min(x1 - 0.5, P[0].x + (rear ? 1 : -1) * 1.4)), slim = Math.max(0.4, Math.min(wide, ...P.map(p => Math.abs(p.z) - KELO_RADIUS - 0.12)));
       return rear ? [box(x0, cut, slim), box(cut, x1, wide)] : [box(x0, cut, wide), box(cut, x1, slim)];
     }
-let maintLiftHold = null;   // { id, body, work }
+let maintLiftHold = null;   // { id, body, work, size: { len, cx } with the arm folded }
 if (typeof parkBody === 'function') {
   const maintBaseBody = parkBody;
   parkBody = function (v, m) { return maintLiftHold && v && maintLiftHold.id === v.id ? maintLiftHold.body : maintBaseBody(v, m); };
@@ -1161,7 +1164,7 @@ function maintLiftGround(on, tow, v, rear) {
     }
 async function maintLiftTow(v, tow, ...rest) {
       const m = vehicleMeshes[tow.id];
-      if (m && m.traverse) maintLiftHold = { id: tow.id, body: Object.assign({}, parkBody(tow, m)), work: MAINT_LIFT_TRUCK.has(v.kind) ? v.id : null };
+      if (m && m.traverse) { const s = typeof drvSize === 'function' ? drvSize(tow, m) : null; maintLiftHold = { id: tow.id, body: Object.assign({}, parkBody(tow, m)), work: MAINT_LIFT_TRUCK.has(v.kind) ? v.id : null, size: s && { len: s.len, cx: s.cx } }; }
       try { return await maintLiftTowRun(v, tow, ...rest); } finally { maintLiftHold = null; maintLiftGround(false); }
     }
 async function maintLiftTowRun(v, tow, to, controls, front, hitchOff, rear = false) {

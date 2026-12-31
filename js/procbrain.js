@@ -53,6 +53,7 @@ function pbChooseSubject() {
       const cands = pbSubjects().map(s => {
         let w = s.w || 0.5;
         if (typeof brainRelevance === 'function') w += brainRelevance(s.text, sit) * 0.8;
+        if (s.deed && typeof readyDraw === 'function') w *= readyDraw(s.deed);   // (near by rather than across the valley, BUG-788)
         const key = s.text.toLowerCase().replace(/^(the idea of |my |the )/, '').slice(0, 24);
         if (recent.includes(key)) w *= 0.08;            // not what he just did
         else if (recentDiary.includes(key)) w *= 0.4;   // nor what he just wrote about

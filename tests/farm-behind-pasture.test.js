@@ -10,6 +10,14 @@ const make = () => { const ctx = createGameContext(FILES, { parkingSlotsFor: () 
   runInCtx(ctx, `state.farm = farmDefaultState(); state.farm.site = { ...FARM_SITE_CANDIDATES[0], y: 0 }; Object.assign(state.farm.land, { cleared: 1, graded: 1, drained: 1, fenced: 1 }); state.farm.mixed = { laidOut: true, pasture: { fenced: 1 } };`); return ctx; };
 const ask = (ctx, s) => JSON.parse(runInCtx(ctx, `JSON.stringify(${s})`));
 
+describe('the orchard for whoever plans a way', () => {
+  // BUG-792: an alley begins and ends on the headland outside the orchard, and the sprayer at work in it had the whole orchard for a wall across it
+  it('a wall for every way past it; none for the one who works down its alley, to the end of that alley only', () => {
+    const r = ask(make(), `(() => { const Q = farm2RectWorld(FARM2_LAYOUT.orchard), z = (Q.z0 + Q.z1) / 2, a = { x: Q.x0 - 6, z }, b = { x: Q.x1 + 6, z }, has = to => farmPenGrounds(a, to).some(q => Math.abs(q.x0 - Q.x0) < 0.01 && Math.abs(q.z0 - Q.z0) < 0.01), out = [];
+      farmImplState.strip = null; state.riding = 't'; out.push(has(b)); farmImplState.strip = { end: b, vehicle: 't' }; out.push(has(b), has({ x: b.x + 30, z })); const n = farmPenGrounds(a, b).length; state.riding = 'other'; out.push(has(b), farmPenGrounds(a, b).length - n); farmImplState.strip = null; return out; })()`);
+    assert.deepEqual(r, [true, false, true, true, 1]);
+  });
+});
 describe('behind the pasture', () => {
   it('shut to every tractor and tool, open to what fits with a hand to either side', () => {
     const r = ask(make(), '[1.99, 1.6, 2.23, 5.3, 0.52].map(h => farmPastureBack(h))');

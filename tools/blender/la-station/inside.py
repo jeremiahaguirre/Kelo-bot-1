@@ -2,7 +2,7 @@
 #   PYTHONPATH=<numpy 1.26> OIDN=<pyoidn/oidn/lib> [LOOK=<dir> VIEWS=a,b@n SPP=24] [SIZE=2048 SPP=64] blender -b --python-use-system-env --python tools/blender/la-station/inside.py
 # Out: assets/models/la-station/inside.glb (one mesh a surface, js/lastationin.js joins them into one), inside-day.webp, -night.webp, -round-day.webp, -round-night.webp
 # Measures in game units as in hall.py (1.6 = 1 m; x from the glass front, y up from the street, z from the hall's middle, south +); the meshes are in metres. Original work, CC0.
-import bpy, bmesh, json, math, os, random, sys, tempfile
+import bpy, bmesh, json, math, os, random, re, sys, tempfile
 HERE = os.path.dirname(os.path.abspath(__file__)); ROOT = os.path.abspath(os.path.join(HERE, '..', '..', '..')); sys.path[:0] = [HERE, os.path.join(HERE, '..', 'bake')]
 import numpy as np
 from mathutils import Vector, Matrix
@@ -192,7 +192,7 @@ say('pieces', len(T))
 
 # --- around it: the hall itself (glass that lets the light through in its own shade, frames, roof, chandeliers), the ground, the platform
 around = []
-for f in ('hall', 'line'): bpy.ops.import_scene.gltf(filepath=os.path.join(OUT, f + '.glb')); around += [o for o in bpy.context.selected_objects if o.type == 'MESH']
+for f in ('hall', 'line'): bpy.ops.import_scene.gltf(filepath=os.path.join(OUT, f + '.glb')); around += [o for o in bpy.context.selected_objects if o.type == 'MESH' and not re.match('cab|leaf', o.name) or (o.type == 'MESH' and bpy.data.objects.remove(o))]   # (the lifts' cars and doors lie at the model's middle, the game sets them in their shafts: here a car stood inside the front door and shaded the floor)
 def clear(m, c): m.use_nodes = True; N = m.node_tree; N.nodes.clear(); t, e = N.nodes.new('ShaderNodeBsdfTransparent'), N.nodes.new('ShaderNodeOutputMaterial'); t.inputs[0].default_value = (*c, 1); N.links.new(t.outputs[0], e.inputs[0]); m.blend_method = 'BLEND'
 def solid(m, h, r=.6, metal=0): m.use_nodes = True; p = m.node_tree.nodes.get('Principled BSDF'); p.inputs['Base Color'].default_value = (*hexa(h), 1); p.inputs['Roughness'].default_value = r; p.inputs['Metallic'].default_value = metal; return p
 GL = {'glass': (.93, .80, .58), 'bronzeglass': (.5, .4, .3), 'pane': (.62, .53, .50), 'paneunder': (.62, .53, .50)}; shades = []

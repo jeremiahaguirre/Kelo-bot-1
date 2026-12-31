@@ -69,7 +69,7 @@ async function farmPickSwing(G, ps, qs, u, yaw, ms, stand) {
 async function farmPickLean(G, S, leg, on) {
       const u = new THREE.Vector3(S.x, S.y, S.z), yaw = Math.atan2(S.nx, S.nz), q = new THREE.Quaternion(), E = new THREE.Euler(0, yaw, 0, 'YXZ'), c = keloClock(), at = G.spot(on ? FARM_PICK.near : FARM_PICK.off), off = Math.max(-0.2, Math.min(0.2, (state.botPos.x - S.x) * S.nz - (state.botPos.z - S.z) * S.nx)), step = farmPickStep({ ...at, x: at.x + off * S.nz, z: at.z - off * S.nx }); let k = 0;   // (straight in and out: to its middle he turned on the way)
       G.both = true; keloReach.walk = true;
-      while (k < 1) { k = Math.min(1, c() / 900); const t = farmLifeSmooth(on ? k : 1 - k); E.x = -FARM_PICK.lean * t; G.at = 1.12 - 0.12 * t; farmPickPlace(G, u, q.setFromEuler(E)); G.leg.rotation.x = leg * t; if (k < 1) await keloNextFrame(); }
+      while (k < 1) { k = Math.min(1, c() / 650); const t = farmLifeSmooth(on ? k : 1 - k); E.x = -FARM_PICK.lean * t; G.at = 1.12 - 0.12 * t; farmPickPlace(G, u, q.setFromEuler(E)); G.leg.rotation.x = leg * t; if (k < 1) await keloNextFrame(); }
       await step; keloReach.walk = false;
     }
 // Out of his hands and up before the tree S.t: S is where its foot comes to stand
@@ -77,14 +77,14 @@ async function farmPickSetUp(G, S) {
       const o = G.o, hold = farmPickHold(G), a = FARM_PICK.lean, p = new THREE.Vector3(), q = new THREE.Quaternion(); keloGroup.updateMatrixWorld(true); const y = x => G.ladder.localToWorld(farmPickT.v.set(x, 1.12, 0).divideScalar(G.k)).y; G.side = y(0.2) > y(-0.2) ? 1 : -1; G.both = false; G.at = 1.12; G.held = { p: o.position.clone(), q: o.quaternion.clone(), u: { ...o.userData } };
       setKeloReach(hold, 60000, { held: true }); carriedObject = null; carriedUntil = 0; scene.attach(o); o.userData.solidPass = 'he works round his own ladder'; o.userData.hoStand = { x: state.botPos.x, z: state.botPos.z }; o.userData.hoYaw = keloGroup.rotation.y; farmPickRel(G); farmPickFoot(G, p, q);
       G.legOut = a + Math.acos(Math.min(1, (FARM_PICK.hinge * Math.cos(a) + (S.y - S.legY) / FARM_U) / FARM_PICK.hinge));
-      await farmPickSwing(G, p, q, new THREE.Vector3(S.x, S.y, S.z), Math.atan2(S.nx, S.nz), 1400, true); await farmPickLean(G, S, G.legOut, true); clearKeloReach(hold);
+      await farmPickSwing(G, p, q, new THREE.Vector3(S.x, S.y, S.z), Math.atan2(S.nx, S.nz), 1250, true); await farmPickLean(G, S, G.legOut, true); clearKeloReach(hold);
     }
 async function farmPickTakeUp(G, S) {
-      const o = G.o, H = G.held, hold = farmPickHold(G); G.both = true; G.at = 1.0; setKeloReach(hold, 60000, { held: true }); await farmPause(400); await farmPickLean(G, S, G.legOut, false);
+      const o = G.o, H = G.held, hold = farmPickHold(G); G.both = true; G.at = 1.0; setKeloReach(hold, 60000, { held: true }); await farmPause(200); await farmPickLean(G, S, G.legOut, false);
       // (back to where he carries it, worked out from where he stands now)
       const M = new THREE.Matrix4().compose(H.p, H.q, o.scale), foot = new THREE.Matrix4().compose(G.rp, G.rq, new THREE.Vector3(1, 1, 1)), p = new THREE.Vector3(), q = new THREE.Quaternion(), s = new THREE.Vector3(); keloGroup.updateMatrixWorld(true);
-      new THREE.Matrix4().multiplyMatrices(keloGroup.matrixWorld, M).multiply(foot).decompose(p, q, s); await farmPickSwing(G, p, q, new THREE.Vector3(S.x, S.y, S.z), Math.atan2(S.nx, S.nz), 1200, false);
-      keloGroup.attach(o); Object.assign(o.userData, H.u); carriedObject = o; carriedUntil = 0; if (typeof keloLong !== 'undefined') Object.assign(keloLong, { lie: null, fresh: false }); clearKeloReach(hold); await farmPause(300);
+      new THREE.Matrix4().multiplyMatrices(keloGroup.matrixWorld, M).multiply(foot).decompose(p, q, s); await farmPickSwing(G, p, q, new THREE.Vector3(S.x, S.y, S.z), Math.atan2(S.nx, S.nz), 1100, false);
+      keloGroup.attach(o); Object.assign(o.userData, H.u); carriedObject = o; carriedUntil = 0; if (typeof keloLong !== 'undefined') Object.assign(keloLong, { lie: null, fresh: false }); clearKeloReach(hold); await farmPause(100);
     }
 // The bag off the ladder's step, opened, and on: straight from where it hung to before his chest, both hands on its rim
 async function farmPickBagOn(G) {

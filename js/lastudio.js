@@ -1337,17 +1337,36 @@ function laHallMade(W, st) {
     }
 // What the camera on its track sees, on both monitors: the set and Kelo alone, small, a few times a second
 function laHallView(st, g) {
-      const V = { rt: new THREE.WebGLRenderTarget(320, 180), cam: new THREE.PerspectiveCamera(34, 16 / 9, 0.3, 60), at: 0, scene: null };
+      const V = { rt: null, cam: new THREE.PerspectiveCamera(34, 16 / 9, 0.3, 60), at: 0, scene: null, screens: [], shown: null };
       V.cam.layers.set(LA_LAYER);
-      const m = new THREE.MeshBasicMaterial({ map: V.rt.texture }); m.userData.laNoShare = true; m.toneMapped = false;
-      if (typeof matchRendererEncoding === 'function') matchRendererEncoding(m);
-      for (const [x, y, z, t] of LA_HALL.screens) { const q = new THREE.Mesh(new THREE.PlaneGeometry(LA_HALL.size[0] * LA_U, LA_HALL.size[1] * LA_U), m); q.position.set(x, y, z).multiplyScalar(LA_U); q.rotation.y = t; q.userData.laKeep = true; g.add(q); }
+      for (const [x, y, z, t] of LA_HALL.screens) { const q = new THREE.Mesh(new THREE.PlaneGeometry(LA_HALL.size[0] * LA_U, LA_HALL.size[1] * LA_U)); q.position.set(x, y, z).multiplyScalar(LA_U); q.rotation.y = t; q.userData.laKeep = true; V.screens.push(q); g.add(q); }
+      laHallViewKind(V);
       return V;
+    }
+// The monitors' picture and what shows it. Without the post chain, on Low, the world's shaders write the finished colour: asked for a linear picture every one of
+// the set's was made anew, in one frame. So there it takes the finished colour as well (as the house mirror does, js/house.js) and is shown as it is (BUG-752)
+function laHallViewKind(V) {
+      const plain = !(typeof postComposer !== 'undefined' && postComposer);
+      if (V.shown === plain) return;
+      const old = V.rt, was = V.screens.length && V.shown !== null ? V.screens[0].material : null;
+      V.shown = plain; V.rt = plain ? new THREE.WebGLRenderTarget(320, 180, { type: THREE.HalfFloatType }) : new THREE.WebGLRenderTarget(320, 180);
+      let m;
+      if (plain) {
+        V.rt.isXRRenderTarget = true; V.rt.texture.colorSpace = typeof renderer !== 'undefined' && renderer ? renderer.outputColorSpace : THREE.SRGBColorSpace;
+        m = new THREE.ShaderMaterial({ uniforms: { map: { value: V.rt.texture } }, vertexShader: 'varying vec2 vUv; void main() { vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4( position, 1.0 ); }',
+          fragmentShader: 'uniform sampler2D map; varying vec2 vUv; void main() { gl_FragColor = vec4( texture2D( map, vUv ).rgb, 1.0 ); }' });
+      } else {
+        m = new THREE.MeshBasicMaterial({ map: V.rt.texture }); m.toneMapped = false;
+        if (typeof matchRendererEncoding === 'function') matchRendererEncoding(m);
+      }
+      m.userData.laNoShare = true;
+      for (const q of V.screens) { if (q.material !== was) q.material.dispose(); q.material = m; }
+      if (was) was.dispose(); if (old) old.dispose();
     }
 function laHallViewDraw(W, st, now) {
       const V = st.hall.view, every = typeof graphicsLevel === 'string' && graphicsLevel === 'fast' ? 1000 : 200;
       if (now - V.at < every || typeof renderer === 'undefined' || !renderer || !renderer.render || !st.film) return;
-      V.at = now;
+      V.at = now; laHallViewKind(V);
       if (!V.scene) {
         // (a scene of its own that borrows the set, him and every lamp, so that all of LA is not gone through for it; with other lamps the shaders would be others)
         const lamps = []; (function find(o) { if (o.isLight && o.visible) lamps.push(o); for (const c of o.children) if (c.visible || c.isLight) find(c); })(scene);

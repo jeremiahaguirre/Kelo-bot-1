@@ -195,7 +195,9 @@ function laHeliMat(name, W) {
       const make = {
         // (smoked: from outside one dark tint, by night a little of the cabin's warm light comes through; from inside, its back, only a light tint)
         smoked: () => { const m = std({ color: 0x0d131b, metalness: 0.1, roughness: 0.04, side: THREE.DoubleSide, forceSinglePass: true, transparent: true, opacity: 0.95, depthWrite: false, envMapIntensity: 1.5 }); if (W) (W.nightMats = W.nightMats || []).push({ mat: m, on: 0.84, day: 0.95, prop: 'opacity' }); laHeliLit(m, false, false, 'glass'); return m; },
-        clear: () => std({ color: 0xe6eff3, roughness: 0.03, transparent: true, opacity: 0.2, depthWrite: false }), wine: () => std({ color: 0xe8bb52, roughness: 0.08, transparent: true, opacity: 0.8 }),
+        // (crystal: hardly there where one looks through it, bright at its edges, so the thin stem shows on dark marble too)
+        clear: () => { const m = std({ color: 0xe6eff3, roughness: 0.03, transparent: true, opacity: 0.2, depthWrite: false }); m.onBeforeCompile = sh => { sh.fragmentShader = sh.fragmentShader.replace('#include <opaque_fragment>', '{ float e = 1. - abs(dot(normalize(vNormal), normalize(vViewPosition))); outgoingLight *= 1. + 2.5 * e * e; diffuseColor.a += .7 * e * e; }\n#include <opaque_fragment>'); }; m.customProgramCacheKey = () => 'heliClear'; return m; },
+        wine: () => std({ color: 0xe8bb52, roughness: 0.08, transparent: true, opacity: 0.8 }),
         // (never seen: it throws the shadow of the belly, the sills and their many small parts)
         shade: () => { const m = new THREE.MeshBasicMaterial({ colorWrite: false, depthWrite: false, side: THREE.DoubleSide }); m.userData = { finish: 'heli', keepLook: true }; return m; },
         case: () => dress('leather', 0x5a3a24, 0.5),
@@ -315,13 +317,16 @@ function laHeliDress(root, W) {
 // The cabin's surfaces in the cabin's own light, worked out beforehand (js/labaked.js; tools/blender/la-helicopter/cabinbake.py). That was made for rooms that stand still:
 // here every place and every mirrored ray is first turned into the machine's own frame (H.to), so the light and what is mirrored go with it
 const LA_HELI_LIGHT = { day: 4.8, night: 1.7, lamps: 0.95 };   // (how strong each picture shines; by day some of its lamps burn too)
+// (no glare: what the bright windows throw on the reveals beside them, what of them stands in the marble and the sun's or the moon's point on gold is held back softly from `t` on and never passes twice that)
+const LA_HELI_SOFT = `vec3 heliSoft( vec3 c, float t ) { float l = max( c.r, max( c.g, c.b ) ); return l > t ? c * ( t + t * ( l - t ) / ( l ) ) / l : c; }
+`;
 function laHeliCabin(root, W) {
       const note = JSON.parse(root.userData.kelo), L = LA_HELI_LOOKS, to = { value: new THREE.Matrix4() }, room = laBakedRoom(W, { id: 'cabin', dir: LA_HELI_KIT.dir, day: note.day, night: note.night, round: note.round, box: note.box, eye: note.eye }), own = {};
       const baked = k => {
-        const q = L[k], m = laBakedMat(W, room, k, { scan: q.scan, wide: q.wide, bump: q.bump, finish: q.finish, roughness: q.rough ?? 1, metalness: q.metal || 0, vertexColors: true }), was = m.onBeforeCompile, key = 'heli' + m.customProgramCacheKey();
+        const q = L[k], m = laBakedMat(W, room, k, { scan: q.scan, wide: q.wide, bump: q.bump, finish: q.finish, roughness: q.rough ?? 1, metalness: q.metal || 0, vertexColors: true }), was = m.onBeforeCompile, key = 'heli' + m.customProgramCacheKey(); const top = m.userData.lbTop = { value: new THREE.Vector2(2, k === 'portoro' ? 0.9 : 4) };
         m.onBeforeCompile = sh => {
-          was(sh); sh.uniforms.lbTo = to; const v = sh.vertexShader, f = sh.fragmentShader;
-          sh.vertexShader = 'uniform mat4 lbTo;\n' + v.replace('lbPos = ( modelMatrix *', 'lbPos = ( lbTo * modelMatrix *'); sh.fragmentShader = 'uniform mat4 lbTo;\n' + f.replace('r = transformDirectionByInverseViewMatrix( r, viewMatrix );', '$& r = normalize( mat3( lbTo ) * r );');
+          was(sh); sh.uniforms.lbTo = to; sh.uniforms.lbTop = top; const v = sh.vertexShader, f = sh.fragmentShader;
+          sh.vertexShader = 'uniform mat4 lbTo;\n' + v.replace('lbPos = ( modelMatrix *', 'lbPos = ( lbTo * modelMatrix *'); sh.fragmentShader = 'uniform mat4 lbTo; uniform vec2 lbTop;\n' + LA_HELI_SOFT + f.replace('iblIrradiance = vec3( 0.0 ); }', 'iblIrradiance = vec3( 0.0 ); irradiance = heliSoft( irradiance, lbTop.x ); }').replace('smoothstep( 0.0, 0.22, lit / max( envMapIntensity, 0.02 ) );', '$& radiance = heliSoft( radiance, lbTop.y ); reflectedLight.directSpecular = heliSoft( reflectedLight.directSpecular, 0.04 );').replace('r = transformDirectionByInverseViewMatrix( r, viewMatrix );', '$& r = normalize( mat3( lbTo ) * r );').replace('envMapRotation * normalize( r )', 'envMapRotation * ( normalize( r ).zyx * vec3( - 1.0, 1.0, 1.0 ) )');   // (the middle of the cabin's round picture is its door, where three takes it for the nose)
         };
         m.customProgramCacheKey = () => key; return m;
       };

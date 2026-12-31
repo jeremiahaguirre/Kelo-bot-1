@@ -85,6 +85,14 @@ describe('Kelo fits (1.62 m tall, 0.64 m across his arms)', () => {
 
 describe('the cabin in its own light', () => {
   const glb = n => { const d = fs.readFileSync(path.join(root, 'assets/models/la-helicopter', n)), k = d.readUInt32LE(12), J = JSON.parse(d.subarray(20, 20 + k)); return { J, B: d.subarray(28 + k) }; }, { J, B } = glb('cabin.glb'), looks = JSON.parse(/\/\*looks\*\/([\s\S]*?)\/\*end\*\//.exec(js('laheli.js'))[1]);
+  it('its cabin finds every place it changes in the shared room shader, once: the round picture turned to its door, no glare', () => {
+    const baked = fs.readFileSync(path.join(root, 'js/labaked.js'), 'utf8'), maps = baked.slice(baked.indexOf('const LA_BAKED_MAPS'), baked.indexOf('#endif`', baked.indexOf('const LA_BAKED_MAPS'))), heli = fs.readFileSync(path.join(root, 'js/laheli.js'), 'utf8');
+    for (const t of ['iblIrradiance = vec3( 0.0 ); }', 'smoothstep( 0.0, 0.22, lit / max( envMapIntensity, 0.02 ) );', 'r = transformDirectionByInverseViewMatrix( r, viewMatrix );', 'envMapRotation * normalize( r )']) { assert.equal(maps.split(t).length, 2, t); assert.ok(heli.includes(`replace('${t}'`), t); }
+    // three looks a direction up at u = atan(z, x) / 2 pi + 0.5; the picture (cabinbake.py) has the door, -z, in its middle and the nose, +x, a quarter to its right
+    const turn = heli.match(/normalize\( r \)\.zyx \* vec3\( - 1\.0, 1\.0, 1\.0 \)/); assert.ok(turn);
+    const u = ([x, , z]) => { const d = [-z, 0, x]; return Math.atan2(d[2], d[0]) / (2 * Math.PI) + 0.5; }; assert.ok(Math.abs(u([0, 0, -1]) - 0.5) < 1e-9); assert.ok(Math.abs(u([1, 0, 0]) - 0.75) < 1e-9);
+  });
+
   it('its note, its pictures and its scans are there, and every surface is known to the game', () => {
     const note = JSON.parse(J.scenes[0].extras.kelo); for (const k of ['day', 'night', 'round', 'box', 'eye']) assert.ok(note[k], k);
     for (const n of ['day', 'night', 'round-day', 'round-night']) assert.ok(fs.statSync(path.join(root, `assets/models/la-helicopter/cabin-${n}.webp`)).size > 4000, n);

@@ -483,6 +483,8 @@ function keloCabSlideSeat(C) {
         const p = C.wrap.worldToLocal(seat.getWorldPosition(_kcbV));
         p.addScaledVector(C.fwd, by);
         seat.position.copy(seat.parent.worldToLocal(C.wrap.localToWorld(p)));
+        // (and what else is of his seat: its shell, its belt's ends)
+        const more = C.model.getObjectByName('vglb:ctl_seat'); if (more && more.parent) { const q = C.wrap.worldToLocal(more.getWorldPosition(_kcbV)).addScaledVector(C.fwd, by); more.position.copy(more.parent.worldToLocal(C.wrap.localToWorld(q))); }
         seat.userData.keloSlid = by;
         C.slid = seat;
       }
@@ -751,7 +753,8 @@ if (typeof updateVehicles === 'function') {
       keloCabWorld(C, _kcbV.set(local.x, local.y + KELO_LEG_Y, local.z), P).sub(hipUp);
       // hands on the grips (they move with the controls), through the drive clip's ride reach (js/kelo-clips.js)
       const push = typeof boatPush !== 'undefined' && boatPush && boatPush.id === state.riding ? boatPush : null;   // (the oar he shoves off with, js/vehicles.js)
-      keloAction('drive', { wheel: typeof keloSteeringWheelOf === 'function' ? keloSteeringWheelOf(m) : null, gripL: push ? push.l : C.hand.l, gripR: push ? push.r || (boatShipped ? null : C.hand.r) : C.hand.r });
+      const belt = h => (typeof seatbeltGrip === 'function' ? seatbeltGrip(C, h) : null);   // (his belt in hand, js/seatbelt.js)
+      keloAction('drive', { wheel: typeof keloSteeringWheelOf === 'function' ? keloSteeringWheelOf(m) : null, gripL: push ? push.l : belt('l') || C.hand.l, gripR: push ? push.r || (boatShipped ? null : C.hand.r) : belt('r') || C.hand.r });
       // remembered for climbing out (the parked vehicle may be rebuilt once he is out): world points
       const W = n => keloCabWorld(C, n, new THREE.Vector3());
       keloCab.last = {

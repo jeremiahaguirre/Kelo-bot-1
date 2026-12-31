@@ -1,0 +1,4 @@
+fast workshop: B against A 8.7 % (+/- 8.1); median 14.47 / 15.80 ms, mean 15.22 / 16.65, worst 44 / 39; solid.js mean 0.260 / 1.329, worst 4.5 / 7.1; camera mean 0.029 / 0.026, worst 0.9 / 0.2; draws 591 / 591, triangles 555k / 555k; he at most 8.05 u apart
+fast yard: B against A 0.2 % (+/- 0.9); median 21.67 / 21.91 ms, mean 22.40 / 22.47, worst 49 / 36; solid.js mean 0.204 / 0.243, worst 2.8 / 6.1; camera mean 1.641 / 1.591, worst 5.9 / 5.3; draws 803 / 803, triangles 600k / 600k; he at most 8.82 u apart
+fast drive: B against A 6.1 % (+/- 6.4); median 24.17 / 24.90 ms, mean 23.00 / 24.58, worst 47 / 47; solid.js mean 0.103 / 0.098, worst 2.4 / 2.5; camera mean 3.371 / 3.454, worst 8.7 / 9.6; draws 1080 / 1086, triangles 1006k / 903k; he at most 8.72 u apart
+page errors 0; 202 s

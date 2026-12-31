@@ -19,7 +19,7 @@ const FCAM_RIG = {
   swing: 2.6, turn: 1.4, // how briskly it comes round behind, and at most how fast (radians a second)
   pull: 2.2,         // how fast the distance follows
   most: 110,         // never further off than that
-  go: [1.2, 2.8], goTurn: 1, goOut: 0.45,   // the way from his door to behind it: seconds (least, most), radians a second on the average, and the share of it in which it is far enough off to see all of it
+  go: [1.2, 2.8], goTurn: 1, goOut: 0.45, goTop: 19, goMost: 5, goCap: 22,   // the way from his door to behind it: seconds (least, most), radians a second on the average, and the share of it in which it is far enough off to see all of it; the lens's top speed on it (units a second), for which it takes up to so many seconds; and never faster than goCap, also when what it goes round grows or drives off meanwhile: then it takes longer
   slack: 0.05        // what it looks at stays this near its middle, as a share of the distance: braking hard it ran on 2 u past a scooter, in and out again
 };
 const fcamRig = {
@@ -46,6 +46,7 @@ function fcamRigRoots(root, out) {
   out.length = 0; out.push(root);
   const M = typeof vehicleMeshes !== 'undefined' ? vehicleMeshes : {}, add = m => { if (m && m.isObject3D && m.visible !== false && m.parent && !out.includes(m)) out.push(m); };
   const h = state.tripState && state.tripState.hitch; if (h && h.tow === state.riding) add(M[h.trailer]);
+  if (typeof maintTow !== 'undefined' && maintTow && maintTow.tow && maintTow.tow.id === state.riding) add(M[maintTow.v.id]);   // (what he tows, on the chain or the wheel-lift: only its roof was in the picture, at the lower edge)
   if (typeof farmImplMeshes !== 'undefined') for (const k in farmImplMeshes) if (farmImplMeshes[k].userData.vsVehicle) add(farmImplMeshes[k]);
   if (typeof workshopTrip !== 'undefined' && workshopTrip.trailer) add(workshopTrip.trailer.mesh);
   if (typeof planeCrane !== 'undefined' && planeCrane.slings && planeCrane.rig && planeCrane.rig === root) add(planeCrane.slings);
@@ -168,17 +169,52 @@ function fcamRigSetOff(g, behind) {
   const yaw = h > 0.2 ? Math.atan2(x, z) : g.yaw, turn = fcamWrapAngle(behind - yaw);
   R.go = { t: 0, s: Math.max(FCAM_RIG.go[0], Math.min(FCAM_RIG.go[1], Math.abs(turn) / FCAM_RIG.goTurn)), yaw, turn, pitch: Math.atan2(y, h), dist: d, x: T.x - g.target.x, y: T.y - g.target.y, z: T.z - g.target.z };
 }
+// (beside a house: up first, over it, before it is far out. It went out into the wall, was drawn in to 6 u and let out again to 26: the mixer beside the museum)
+const fcamRigGoUp = (G, k) => fcamRigEase(G.lift ? k / G.out / 0.6 : k);
+// How high it has to be behind there to stand back all the way from the very first: 0, or one of FCAM_RIG_LIFTS (none free: the one with clearly the most room)
+function fcamRigLiftFor(mid, yaw, pitch, dist) {
+  const room = l => { const p = pitch + l, c = Math.cos(p); return fcamCast(mid, { x: Math.sin(yaw) * c, y: Math.sin(p), z: Math.cos(yaw) * c }, 0.1, dist + 1); };
+  let up = 0, most = 0; for (const l of [0, ...FCAM_RIG_LIFTS]) { if (fcamRig.indoors && l > FCAM_RIG_IN_LIFT) break; const r = room(l); if (r > dist + 0.6) return l; if (r > most + 0.1 * dist) { most = r; up = l; } } return up;
+}
+// How far off for the box seen from so much higher up
+function fcamRigFar(dist, lift) {
+  const R = fcamRig, th = Math.tan((fcamView.fov || camera.fov) * Math.PI / 360) * (R.indoors ? FCAM_RIG.inRoom : FCAM_RIG.room);
+  return Math.min(FCAM_RIG.most, Math.max(dist, fcamRigDist((R.hi[0] - R.lo[0]) / 2, (R.hi[1] - R.lo[1]) / 2, (R.hi[2] - R.lo[2]) / 2, R.pitch + lift, R.indoors ? FCAM_RIG.inOff : FCAM_RIG.off, th, th * camera.aspect)));
+}
+// The time that move needs, so that the lens is never faster than FCAM_RIG.goTop: by its way, out and round, not by the turn alone (a long rig entered from nearly behind took the
+// short time for a turn of nothing and the long way out: 1.2 units a frame)
+function fcamRigGoTime(G, turn, dist, pitch) {
+  const N = 40, p = k => { const u = fcamRigEase(k / N), o = fcamRigEase(k / N / G.out), d = G.dist + (dist - G.dist) * o, a = G.yaw + turn * u, q = G.pitch + (pitch - G.pitch) * fcamRigGoUp(G, k / N), c = Math.cos(q) * d; return [G.x * (1 - o) + Math.sin(a) * c, G.y * (1 - o) + Math.sin(q) * d, G.z * (1 - o) + Math.cos(a) * c]; };
+  // (the very longest: more of the move for the way out, rather than faster)
+  for (G.out = FCAM_RIG.goOut; ; G.out += 0.05) {
+    let most = 0, was = p(0); for (let k = 1; k <= N; k++) { const at = p(k); most = Math.max(most, Math.hypot(at[0] - was[0], at[1] - was[1], at[2] - was[2])); was = at; }
+    const s = most * N / FCAM_RIG.goTop; if (s <= FCAM_RIG.goMost || G.out >= 0.8) return Math.min(FCAM_RIG.goMost, s);
+  }
+}
 function fcamRigGoing(g, behind, q, dt) {
-  const R = fcamRig, G = R.go, c = exploreCam.cur; G.t += dt;
-  const u = fcamRigEase(G.t / G.s), o = fcamRigEase(G.t / (G.s * FCAM_RIG.goOut));
-  // (the way round it began with is kept, also when it turns off meanwhile)
-  let turn = fcamWrapAngle(behind - G.yaw); if (Math.abs(turn - G.turn) > Math.PI) turn += Math.sign(G.turn - turn) * Math.PI * 2; G.turn = turn;
-  const yaw = G.yaw + turn * u, off = Math.max(FCAM_RIG.off, Math.abs(turn) * (1 - u)); R.off = off; R.yawV = 0;
-  const p = fcamRigPlace((R.hi[0] - R.lo[0]) / 2, (R.hi[1] - R.lo[1]) / 2, (R.hi[2] - R.lo[2]) / 2, off, fcamView.fov || camera.fov, camera.aspect, fcamRigWant);
-  R.base = G.dist + (p.dist - G.dist) * o; R.pitch = G.pitch + (p.pitch - G.pitch) * u; R.lift = 0;
-  g.target.x += G.x * (1 - o); g.target.y += G.y * (1 - o); g.target.z += G.z * (1 - o);
-  g.yaw = c.yaw = yaw; g.pitch = c.pitch = R.pitch; g.dist = c.dist = R.wrote = R.base; c.target.copy(g.target); if (exploreCam.goalWas) exploreCam.goalWas.copy(g.target);
+  const R = fcamRig, G = R.go, c = exploreCam.cur;
+  // (a long rig is seen from further off: the same second for twice the way, and with a pickup on the chain the lens shot off at 50 units a second)
+  if (!G.far) { G.far = Math.max(1, Math.min(2, 1 + (fcamRigPlace((R.hi[0] - R.lo[0]) / 2, (R.hi[1] - R.lo[1]) / 2, (R.hi[2] - R.lo[2]) / 2, FCAM_RIG.off, fcamView.fov || camera.fov, camera.aspect, fcamRigWant).dist - 19.5) / 7.5)); G.s *= G.far;
+    R.pitch = fcamRigWant.pitch; G.lift = fcamRigLiftFor(g.target, behind, fcamRigWant.pitch, fcamRigWant.dist);
+    G.s = Math.max(G.s, fcamRigGoTime(G, fcamWrapAngle(behind - G.yaw), G.lift ? fcamRigFar(fcamRigWant.dist, G.lift) : fcamRigWant.dist, fcamRigWant.pitch + G.lift)); }
+  const mid = { x: g.target.x, y: g.target.y, z: g.target.z }, t0 = G.t, was = G.at; let on = dt, at = null;
+  // (a towed car swung round as the wrecker turned off: planned at 19 units a second, the lens went at 28)
+  for (let n = 0; n < 6; n++) { G.t = t0 + on; at = fcamRigGoAt(G, behind, mid); if (!was) break; const l = Math.hypot(at.x - was.x, at.y - was.y, at.z - was.z), most = FCAM_RIG.goCap * dt; if (l <= most * 1.01) break; on *= Math.max(0.3, most / l); }
+  G.at = { x: at.x, y: at.y, z: at.z }; G.turn = at.turn; R.off = at.off; R.yawV = 0; R.base = at.dist; R.pitch = at.low; R.lift = at.lift; R.liftTo = G.lift; R.lowT = R.shutT = 0;
+  g.target.x = at.tx; g.target.y = at.ty; g.target.z = at.tz;
+  g.yaw = c.yaw = at.yaw; g.pitch = c.pitch = at.pitch; g.dist = c.dist = R.wrote = R.base; c.target.copy(g.target); if (exploreCam.goalWas) exploreCam.goalWas.copy(g.target);
   if (G.t >= G.s) R.go = null;
+}
+// Where the lens and what it looks at are at G.t of that move, round the middle as it is now
+function fcamRigGoAt(G, behind, mid) {
+  const R = fcamRig, u = fcamRigEase(G.t / G.s), o = fcamRigEase(G.t / (G.s * G.out));
+  // (the way round it began with is kept, also when it turns off meanwhile)
+  let turn = fcamWrapAngle(behind - G.yaw); if (Math.abs(turn - G.turn) > Math.PI) turn += Math.sign(G.turn - turn) * Math.PI * 2;
+  const yaw = G.yaw + turn * u, off = Math.max(FCAM_RIG.off, Math.abs(turn) * (1 - u));
+  const p = fcamRigPlace((R.hi[0] - R.lo[0]) / 2, (R.hi[1] - R.lo[1]) / 2, (R.hi[2] - R.lo[2]) / 2, off, fcamView.fov || camera.fov, camera.aspect, fcamRigWant);
+  const v = fcamRigGoUp(G, G.t / G.s); if (G.lift) { R.pitch = p.pitch; p.dist = fcamRigFar(p.dist, G.lift); }
+  const dist = G.dist + (p.dist - G.dist) * o, pitch = G.pitch + (p.pitch + (G.lift || 0) - G.pitch) * v, tx = mid.x + G.x * (1 - o), ty = mid.y + G.y * (1 - o), tz = mid.z + G.z * (1 - o), c = Math.cos(pitch) * dist;
+  return { turn, yaw, off, dist, pitch, lift: (G.lift || 0) * v, low: pitch - (G.lift || 0) * v, tx, ty, tz, x: tx + Math.sin(yaw) * c, y: ty + Math.sin(pitch) * dist, z: tz + Math.cos(yaw) * c };
 }
 // (js/explore.js, after its spring: how far what it looks at may be off the middle)
 function fcamRigHold(t, goal, v, speed) {
@@ -200,7 +236,7 @@ function fcamRigGoal(g, dt) {
   if (R.wrote !== null && since < 400 && Math.abs(g.dist - R.wrote) > 1e-4) R.zoom = Math.max(FCAM_ZOOM[0], Math.min(FCAM_ZOOM[1], g.dist / R.base));
   const q = fcamRigPlace((R.hi[0] - R.lo[0]) / 2, (R.hi[1] - R.lo[1]) / 2, (R.hi[2] - R.lo[2]) / 2, R.off, fcamView.fov || camera.fov, camera.aspect, fcamRigWant);
   // (up over a wall it sees more of its top: as far off as that takes)
-  if (R.lift > 0.02) { const th = Math.tan((fcamView.fov || camera.fov) * Math.PI / 360) * (R.indoors ? FCAM_RIG.inRoom : FCAM_RIG.room); q.dist = Math.min(FCAM_RIG.most, Math.max(q.dist, fcamRigDist((R.hi[0] - R.lo[0]) / 2, (R.hi[1] - R.lo[1]) / 2, (R.hi[2] - R.lo[2]) / 2, R.pitch + R.lift, R.indoors ? FCAM_RIG.inOff : FCAM_RIG.off, th, th * camera.aspect))); }
+  if (R.lift > 0.02) q.dist = fcamRigFar(q.dist, R.lift);
   if (!R.begun) { R.begun = true; if (!mine) fcamRigSetOff(g, behind); }
   if (R.go && mine) { R.go = null; R.base = g.dist; }
   if (R.go) { fcamRigGoing(g, behind, q, dt); return; }

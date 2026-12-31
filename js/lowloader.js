@@ -1160,9 +1160,35 @@ function lowloaderRest(pts, d) {
       const a = H(d - half), b = H(d + half);
       return { y: Math.max((a + b) / 2, H(d)), slope: (b - a) / (2 * half) };
     }
+// The underside of a machine: the lowest point of each 0.4 units of its length, over the ground it stands on (x along its nose)
+function llUnderside(cm) {
+      const low = new Map(), v = new THREE.Vector3(), inv = new THREE.Matrix4(), M = new THREE.Matrix4(); cm.updateMatrixWorld(true); inv.copy(cm.matrixWorld).invert();
+      cm.traverseVisible(o => {
+        const P = o.isMesh && !o.isBatchedMesh && !o.isSkinnedMesh && !o.isInstancedMesh && o.geometry && o.geometry.attributes.position; if (!P) return;
+        M.multiplyMatrices(inv, o.matrixWorld);
+        for (let i = 0; i < P.count; i++) { v.fromBufferAttribute(P, i).applyMatrix4(M); const k = Math.round(v.x / 0.4), was = low.get(k); if (!was || v.y < was.y) low.set(k, { x: v.x, y: v.y }); }
+      });
+      const out = [...low.values()], floor = out.reduce((m, q) => Math.min(m, q.y), Infinity);
+      return out.map(q => ({ x: q.x, y: q.y - floor }));
+    }
+// How it lies on the way over the ramps with that underside (under: [{ t: along the path from its middle, y }]): as low as it can, none of it in the ground, a ramp or the
+// deck's edge, and it tips over a corner within the length of its tracks. On lowloaderRest's two metres of track alone the paver's end went 40 cm into the ground
+// as it came off the ramps, seen on the plant's yard. Worked out once for the whole way; then asked for `d`, as lowloaderRest
+function lowloaderPoses(pts, under) {
+      const at = [0]; for (let i = 1; i < pts.length; i++) at.push(at[i - 1] + Math.hypot(pts[i].x - pts[i - 1].x, pts[i].z - pts[i - 1].z));
+      const all = at[at.length - 1], H = t => { if (t <= 0) return pts[0].y; for (let i = 1; i < pts.length; i++) if (t < at[i]) return pts[i - 1].y + (pts[i].y - pts[i - 1].y) * (t - at[i - 1]) / (at[i] - at[i - 1]); return pts[pts.length - 1].y; };
+      const low = under.filter(u => u.y < 0.1), mid = low.reduce((n, u) => n + u.t, 0) / (low.length || 1);   // (its weight: over the middle of what it stands on)
+      const STEP = 0.2, n = Math.ceil(all / STEP) + 1, h = new Float64Array(under.length), high = s => { let m = -Infinity; for (let i = 0; i < h.length; i++) { const y = h[i] - s * under[i].t; if (y > m) m = y; } return m; };
+      const over = d => { for (let i = 0; i < h.length; i++) h[i] = H(d + under[i].t) - under[i].y; };
+      const lies = d => { over(d); let a = -0.7, b = 0.7; for (let i = 0; i < 18; i++) { const p = a + (b - a) / 3, q = b - (b - a) / 3; if (high(p) + p * mid < high(q) + q * mid) b = q; else a = p; } return (a + b) / 2; };
+      const raw = Array.from({ length: n }, (_, i) => lies(i * STEP)), w = Math.round(LL_TRACK_HALF * HV_U / STEP);
+      const slopes = raw.map((_, i) => { let sum = 0; for (let k = -w; k <= w; k++) sum += raw[Math.max(0, Math.min(n - 1, i + k))]; return sum / (2 * w + 1); });
+      return d => { const i = Math.max(0, Math.min(n - 1, d / STEP)), k = Math.floor(i), slope = slopes[k] + (slopes[Math.min(n - 1, k + 1)] - slopes[k]) * (i - k); over(d); return { y: high(slope), slope }; };
+    }
 async function lowloaderMove(ll, cargo, pts, speed, rotY, winch) {
       const cm = vehicleMeshes[cargo.id], u = vehicleMeshes[ll.id].userData;
       if (!cm) return;
+      const under = cm.isObject3D && cm.traverseVisible ? llUnderside(cm) : []; let poses = null;
       llAnim[ll.id] = true;
       let total = 0;
       for (let i = 1; i < pts.length; i++) total += Math.hypot(pts[i].x - pts[i - 1].x, pts[i].z - pts[i - 1].z);
@@ -1192,8 +1218,10 @@ async function lowloaderMove(ll, cargo, pts, speed, rotY, winch) {
           const p = pts[i - 1], q = pts[i], seg = Math.hypot(q.x - p.x, q.z - p.z) || 1, f = Math.min(1, s / seg);
           const yaw = rotY - dr * (1 - Math.min(1, kk * total / easeL));
           // (nose up or down by the slope along its own facing)
-          const rest = lowloaderRest(pts, kk * total);
-          const pitch = Math.atan(rest.slope) * (Math.cos(yaw) * (q.x - p.x) - Math.sin(yaw) * (q.z - p.z) < 0 ? -1 : 1);
+          const way = Math.cos(yaw) * (q.x - p.x) - Math.sin(yaw) * (q.z - p.z) < 0 ? -1 : 1;
+          if (under.length > 1 && !poses) poses = lowloaderPoses(pts, under.map(w => ({ t: w.x * way, y: w.y })));
+          const rest = poses ? poses(kk * total) : lowloaderRest(pts, kk * total);
+          const pitch = Math.atan(rest.slope) * way;
           // (set again each frame after the ride's own drawing, lowloaderFrame: with him in the cab js/vehicles.js put it on
           // the ground under it, facing as he climbed in, so it crawled through the trailer and stood on the deck in one frame)
           const put = llAnim[ll.id] = () => { cm.position.set(p.x + (q.x - p.x) * f, rest.y, p.z + (q.z - p.z) * f); cm.rotation.set(0, yaw, pitch); };

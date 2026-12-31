@@ -136,54 +136,65 @@ function surfaceOfPart(mat, itemName, real) {
 // --- The pictures ------------------------------------------------------------------------------------------
 // Small drawn textures, near white, 256 px, made once: all of Low, and what has no free photo
 const surfaceDrawnTex = {};
+// (made ahead a little a frame, js/shaderwarm.js shaderWarmSurfaceAhead: 10 to 30 ms each in one go; asked for before that, the rest of it at once)
+const surfaceDrawnJobs = {};
 function surfaceDrawn(kind) {
-      if (surfaceDrawnTex[kind]) return surfaceDrawnTex[kind];
+      if (!surfaceDrawnTex[kind]) while (!surfaceDrawnWork(kind, Infinity));
+      return surfaceDrawnTex[kind];
+    }
+function surfaceDrawnWork(kind, ms) {
+      if (surfaceDrawnTex[kind]) return true;
+      const J = surfaceDrawnJobs[kind] || (surfaceDrawnJobs[kind] = surfaceDrawnSteps(kind)), t0 = performance.now();
+      do { const r = J.next(); if (r.done) { surfaceDrawnTex[kind] = r.value; delete surfaceDrawnJobs[kind]; return true; } } while (performance.now() - t0 < ms);
+      return false;
+    }
+function* surfaceDrawnSteps(kind) {
       const N = kind === 'brushed' ? 512 : 256, cv = document.createElement('canvas');   // (brushed metal: 512, its lines a quarter of a millimetre; at 256 they were half a millimetre wide and read as scratches close up)
       cv.width = cv.height = N;
       const g = cv.getContext('2d'), img = g.createImageData(N, N), H = new Float32Array(N * N).fill(0.86);
       let seed = 17 + kind.length * 131 + kind.charCodeAt(0);
       const r = () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647; };
       const T = Math.PI * 2 / N, add = (x, y, a) => { H[((y | 0) + N) % N * N + ((x | 0) + N) % N] += a; };
-      const each = f => { for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) H[y * N + x] += f(x, y); };
+      const each = function* (f) { for (let y = 0; y < N; y++) { if (y % 16 === 15) yield; for (let x = 0; x < N; x++) H[y * N + x] += f(x, y); } };
       // round dents or bumps that wrap at the edges
-      const blobs = (n, lo, hi, a) => { for (let k = 0; k < n; k++) { const cx = r() * N, cy = r() * N, R = lo + r() * (hi - lo), q = a * (0.5 + r() * 0.5), c = Math.ceil(R);
+      const blobs = function* (n, lo, hi, a) { for (let k = 0; k < n; k++) { if (k % 128 === 127) yield; const cx = r() * N, cy = r() * N, R = lo + r() * (hi - lo), q = a * (0.5 + r() * 0.5), c = Math.ceil(R);
         for (let y = -c; y <= c; y++) for (let x = -c; x <= c; x++) { const d = (x * x + y * y) / (R * R); if (d < 1) add(cx + x + N, cy + y + N, q * (1 - d) * (1 - d)); } } };
-      const streaks = (n, a, len) => { for (let k = 0; k < n; k++) { const y = r() * N, x0 = r() * N, L = len * (0.4 + r()), q = (r() - 0.5) * a; const row = ((y | 0) + N) % N * N; for (let x = 0; x < L; x++) H[row + (((x0 + x) | 0) + N) % N] += q * Math.sin(Math.PI * x / L); } };
+      const streaks = function* (n, a, len) { for (let k = 0; k < n; k++) { if (k % 256 === 255) yield; const y = r() * N, x0 = r() * N, L = len * (0.4 + r()), q = (r() - 0.5) * a; const row = ((y | 0) + N) % N * N; for (let x = 0; x < L; x++) H[row + (((x0 + x) | 0) + N) % N] += q * Math.sin(Math.PI * x / L); } };
       const noise = a => each(() => (r() - 0.5) * a);
-      if (kind === 'pebble') { blobs(5200, 2, 4, -0.16); noise(0.05); }
-      else if (kind === 'nap') { blobs(160, 10, 26, 0.035); blobs(160, 10, 26, -0.035); streaks(9000, 0.10, 4); noise(0.09); }   // split leather: short fine fibres, a little darker where it was rubbed
-      else if (kind === 'cloth') { each((x, y) => ((x >> 2) + (y >> 2)) % 2 ? 0.05 * Math.sin((x % 4 + 0.5) * Math.PI / 4) : 0.05 * Math.sin((y % 4 + 0.5) * Math.PI / 4) - 0.03); noise(0.07); }
-      else if (kind === 'twill') { each((x, y) => 0.07 * Math.sin((x + y) * T * 64)); noise(0.08); }
-      else if (kind === 'knit') { each((x, y) => { const c = (x % 8) / 8; return 0.13 * Math.abs(Math.sin(c * Math.PI)) * (0.6 + 0.4 * Math.sin((y + Math.abs(c - 0.5) * 7) * T * 64)) - 0.08; }); noise(0.05); }
-      else if (kind === 'twist') { each((x, y) => { const s = ((x + y) * 3 / N) % 1; return 0.2 * Math.sin(Math.PI * s) - 0.16 + 0.03 * Math.sin((x * 3 - y) * T * 12); }); noise(0.06); }
-      else if (kind === 'straw') { H.fill(0.42); for (let k = 0; k < 2600; k++) { const a = r() * Math.PI, c = Math.cos(a), s = Math.sin(a), x0 = r() * N, y0 = r() * N, L = 24 + r() * 70, v = 0.5 + 0.5 * (k / 2600) * (0.55 + 0.45 * r()); for (let t = 0; t < L; t += 0.7) for (let w = -1; w <= 1; w++) H[((y0 + s * t + c * w + 2 * N) | 0) % N * N + ((x0 + c * t - s * w + 2 * N) | 0) % N] = v * (w ? 0.78 : 1); } }
-      else if (kind === 'fibre') { streaks(900, 0.1, 14); noise(0.035); }
-      else if (kind === 'flute') { each((x, y) => 0.014 * Math.sin(y * T * 14)); streaks(700, 0.09, 12); noise(0.03); }
-      else if (kind === 'brushed') { streaks(7000, 0.05, 260); streaks(500, 0.05, 90); noise(0.01); }
-      else if (kind === 'cast') { blobs(2200, 1.5, 4, 0.08); blobs(1200, 1.5, 4, -0.09); noise(0.03); }
-      else if (kind === 'grit') { blobs(40, 14, 40, 0.03); blobs(40, 14, 40, -0.03); noise(0.1); }
-      else if (kind === 'peel') { blobs(900, 5, 10, 0.02); blobs(900, 5, 10, -0.02); }
+      if (kind === 'pebble') { yield* blobs(5200, 2, 4, -0.16); yield* noise(0.05); }
+      else if (kind === 'nap') { yield* blobs(160, 10, 26, 0.035); yield* blobs(160, 10, 26, -0.035); yield* streaks(9000, 0.10, 4); yield* noise(0.09); }   // split leather: short fine fibres, a little darker where it was rubbed
+      else if (kind === 'cloth') { yield* each((x, y) => ((x >> 2) + (y >> 2)) % 2 ? 0.05 * Math.sin((x % 4 + 0.5) * Math.PI / 4) : 0.05 * Math.sin((y % 4 + 0.5) * Math.PI / 4) - 0.03); yield* noise(0.07); }
+      else if (kind === 'twill') { yield* each((x, y) => 0.07 * Math.sin((x + y) * T * 64)); yield* noise(0.08); }
+      else if (kind === 'knit') { yield* each((x, y) => { const c = (x % 8) / 8; return 0.13 * Math.abs(Math.sin(c * Math.PI)) * (0.6 + 0.4 * Math.sin((y + Math.abs(c - 0.5) * 7) * T * 64)) - 0.08; }); yield* noise(0.05); }
+      else if (kind === 'twist') { yield* each((x, y) => { const s = ((x + y) * 3 / N) % 1; return 0.2 * Math.sin(Math.PI * s) - 0.16 + 0.03 * Math.sin((x * 3 - y) * T * 12); }); yield* noise(0.06); }
+      else if (kind === 'straw') { H.fill(0.42); for (let k = 0; k < 2600; k++) { if (k % 64 === 63) yield; const a = r() * Math.PI, c = Math.cos(a), s = Math.sin(a), x0 = r() * N, y0 = r() * N, L = 24 + r() * 70, v = 0.5 + 0.5 * (k / 2600) * (0.55 + 0.45 * r()); for (let t = 0; t < L; t += 0.7) for (let w = -1; w <= 1; w++) H[((y0 + s * t + c * w + 2 * N) | 0) % N * N + ((x0 + c * t - s * w + 2 * N) | 0) % N] = v * (w ? 0.78 : 1); } }
+      else if (kind === 'fibre') { yield* streaks(900, 0.1, 14); yield* noise(0.035); }
+      else if (kind === 'flute') { yield* each((x, y) => 0.014 * Math.sin(y * T * 14)); yield* streaks(700, 0.09, 12); yield* noise(0.03); }
+      else if (kind === 'brushed') { yield* streaks(7000, 0.05, 260); yield* streaks(500, 0.05, 90); yield* noise(0.01); }
+      else if (kind === 'cast') { yield* blobs(2200, 1.5, 4, 0.08); yield* blobs(1200, 1.5, 4, -0.09); yield* noise(0.03); }
+      else if (kind === 'grit') { yield* blobs(40, 14, 40, 0.03); yield* blobs(40, 14, 40, -0.03); yield* noise(0.1); }
+      else if (kind === 'peel') { yield* blobs(900, 5, 10, 0.02); yield* blobs(900, 5, 10, -0.02); }
       else if (kind === 'spangle') { // zinc crystals: flat patches, each its own shade
         const P = []; for (let k = 0; k < 90; k++) P.push([r() * N, r() * N, (r() - 0.5) * 0.17]);
-        each((x, y) => { let b = 1e9, v = 0; for (const p of P) { let dx = Math.abs(x - p[0]), dy = Math.abs(y - p[1]); if (dx > N / 2) dx = N - dx; if (dy > N / 2) dy = N - dy; const d = dx * dx + dy * dy; if (d < b) { b = d; v = p[2]; } } return v; });
+        yield* each((x, y) => { let b = 1e9, v = 0; for (const p of P) { let dx = Math.abs(x - p[0]), dy = Math.abs(y - p[1]); if (dx > N / 2) dx = N - dx; if (dy > N / 2) dy = N - dy; const d = dx * dx + dy * dy; if (d < b) { b = d; v = p[2]; } } return v; });
       } else if (kind === 'veneer') { // a peeled sheet: fine close grain (2 mm a point at half a metre), no bands a hand wide
-        each((x, y) => 0.016 * Math.sin((y + 3 * Math.sin(x * T)) * T * 41) + 0.012 * Math.sin((y + 2 * Math.sin(x * T * 2)) * T * 73)); streaks(3000, 0.11, 46); noise(0.03);
+        yield* each((x, y) => 0.016 * Math.sin((y + 3 * Math.sin(x * T)) * T * 41) + 0.012 * Math.sin((y + 2 * Math.sin(x * T * 2)) * T * 73)); yield* streaks(3000, 0.11, 46); yield* noise(0.03);
       } else if (kind === 'wood') { // straight grain along x, a few darker late-wood lines and pores
         const w = []; for (let y = 0; y < N; y++) w.push(0.05 * Math.sin(y * T * 9 + 2 * Math.sin(y * T * 3)) + 0.03 * Math.sin(y * T * 31));
-        each((x, y) => w[((y + 5 * Math.sin(x * T) + N) | 0) % N]); streaks(900, 0.14, 60);
+        yield* each((x, y) => w[((y + 5 * Math.sin(x * T) + N) | 0) % N]); yield* streaks(900, 0.14, 60);
       } else if (kind === 'tread') { // raised lozenges, every other one turned
-        each((x, y) => { const c = 64, i = x / c | 0, j = y / c | 0, dx = x % c - c / 2, dy = y % c - c / 2, s = (i + j) % 2 ? 1 : -1, u = (dx + s * dy) / 1.414, v = (dx - s * dy) / 1.414; return 0.16 * Math.max(0, Math.min(1, (1 - (u * u / 720 + v * v / 62)) * 3)) - 0.06; }); streaks(500, 0.05, 40); noise(0.03);
+        yield* each((x, y) => { const c = 64, i = x / c | 0, j = y / c | 0, dx = x % c - c / 2, dy = y % c - c / 2, s = (i + j) % 2 ? 1 : -1, u = (dx + s * dy) / 1.414, v = (dx - s * dy) / 1.414; return 0.16 * Math.max(0, Math.min(1, (1 - (u * u / 720 + v * v / 62)) * 3)) - 0.06; }); yield* streaks(500, 0.05, 40); yield* noise(0.03);
       } else if (kind === 'weave') { // withies before one stake and behind the next, each row the other way round
-        each((x, y) => { const row = y >> 3, d = (y % 8 + 0.5) / 4 - 1; return 0.36 * Math.sqrt(1 - d * d) * (0.66 + 0.34 * Math.cos((x / 32 + row) * Math.PI)) - 0.36; }); noise(0.05);
+        yield* each((x, y) => { const row = y >> 3, d = (y % 8 + 0.5) / 4 - 1; return 0.36 * Math.sqrt(1 - d * d) * (0.66 + 0.34 * Math.cos((x / 32 + row) * Math.PI)) - 0.36; }); yield* noise(0.05);
       } else if (kind === 'boards') { // planed floorboards: fine straight grain, no wide waves (those read as stripes on a whole floor)
-        each((x, y) => 0.012 * Math.sin(y * T * 5 + 0.5 * Math.sin(x * T))); streaks(2600, 0.13, 170); streaks(1200, -0.07, 24); noise(0.03);
-      } else { blobs(700, 2, 5, 0.03); noise(0.04); } // 'fine'
+        yield* each((x, y) => 0.012 * Math.sin(y * T * 5 + 0.5 * Math.sin(x * T))); yield* streaks(2600, 0.13, 170); yield* streaks(1200, -0.07, 24); yield* noise(0.03);
+      } else { yield* blobs(700, 2, 5, 0.03); yield* noise(0.04); } // 'fine'
       let sum = 0;
-      for (let i = 0; i < N * N; i++) { const v = Math.max(0, Math.min(1, H[i])); sum += v <= 0.04045 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4); const q = Math.round(v * 255); img.data[i * 4] = img.data[i * 4 + 1] = img.data[i * 4 + 2] = q; img.data[i * 4 + 3] = 255; }
+      for (let i = 0; i < N * N; i++) { if (i % 4096 === 4095) yield; const v = Math.max(0, Math.min(1, H[i])); sum += v <= 0.04045 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4); const q = Math.round(v * 255); img.data[i * 4] = img.data[i * 4 + 1] = img.data[i * 4 + 2] = q; img.data[i * 4 + 3] = 255; }
       g.putImageData(img, 0, 0);
       const tex = new THREE.CanvasTexture(cv);
       tex.wrapS = tex.wrapT = THREE.RepeatWrapping; tex.anisotropy = 4;
-      return surfaceDrawnTex[kind] = { map: tex, mean: sum / (N * N) };
+      return { map: tex, mean: sum / (N * N) };
     }
 
 // A photo set, loaded once, late: whoever asks before it is there is called when it is

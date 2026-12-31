@@ -1,0 +1,8 @@
+runAutonomousLifeTick = () => {}; const N = window.__notes, C = window.__clock, T = () => ((C.now - window.__from) / 1000).toFixed(1); await wait(3000);
+for (let i = 0; i < 600 && !(typeof keloIsFree !== 'function' || keloIsFree()); i++) await wait(200);
+put(401.9, -5.3); await wait(9000); state.moodTitle = 'Walking to the balloon field'; const g = { x: BALLOON_SLOTS[0][0] + 12, z: BALLOON_SLOTS[0][1] + 12 };
+state.targetPos = { ...g }; state.isWalking = true; N.push('SUM goal ' + JSON.stringify(g) + ' solid pass ' + (typeof solid !== 'undefined' ? solid.pass : 'none') + ' at ' + T());
+let shut = 0, said = 0; for (let i = 0; i < 170 && !(Math.hypot(state.botPos.x - g.x, state.botPos.z - g.z) < 3); i++) { await wait(500); if (/shut/.test(state.moodTitle)) shut++; const p = state.botPos; if (i % 6 === 0 || (/shut/.test(state.moodTitle) && said++ < 25)) { let near = '';
+  if (p.x < 326 && typeof solidAround === 'function') { const y = keloFloorAt(p.x, p.z), l = solidAround(p.x, p.z, y, 1.5); near = l.slice(0, 8).map(r => { let o = r.o, n = []; while (o && n.length < 4) { if (o.name) n.push(o.name); o = o.parent; } return n.join('<') + JSON.stringify([r.x0, r.x1, r.z0, r.z1, r.y0, r.y1].map(v => typeof v === 'number' ? +v.toFixed(2) : '?')); }).join(' ; '); }
+  N.push(`W ${T()} ${p.x.toFixed(2)},${p.z.toFixed(2)} ${state.moodTitle} path ${JSON.stringify((typeof currentPath !== 'undefined' && currentPath || []).slice(0, 4).map(q => [+q.x.toFixed(1), +q.z.toFixed(1)]))} ${near.slice(0, 700)}`); } }
+N.push('SUM end ' + state.botPos.x.toFixed(1) + ',' + state.botPos.z.toFixed(1) + ' half seconds shut ' + shut + ' at ' + T()); window.__over = true; return 'done';

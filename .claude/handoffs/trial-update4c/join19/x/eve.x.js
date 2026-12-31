@@ -1,0 +1,5 @@
+await ensureLaLoaded(); laSetUnlocked(true, 'test');
+for (const k of ['cooking', 'pet', 'friend', 'campfire', 'music']) state.unlockedFeatures[k] = state.unlockedFeatures[k] || { at: Date.now() };
+if (!findVehicle('boat')) { state.belongings.push({ name: 'A rowboat', category: 'vehicle', at: Date.now() }); registerVehicle('A rowboat'); if (typeof renderVehicles3D === 'function') renderVehicles3D(); }
+state.fishLog = [...(state.fishLog || []), { fish: 'trout', fate: 'kept', at: Date.now() }]; state.fullness = 60;
+let last = ''; setInterval(() => { for (const f of ['cookAMeal', 'petCompanion', 'chatWithCompanion', 'sitByCampfire', 'playSomeMusic', 'goBoating']) if (typeof window[f] === 'function' && !window[f].seen20) { const o = window[f]; const n = async (...a) => { window.__notes.push('BEGINS ' + f + ' ' + worldNow().hour.toFixed(2)); const r = await o(...a); window.__notes.push('ENDS ' + f + ' ' + JSON.stringify(r) + ' ' + worldNow().hour.toFixed(2)); return r; }; n.seen20 = 1; window[f] = n; } }, 1000); return 'on';

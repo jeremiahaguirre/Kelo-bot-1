@@ -1,0 +1,20 @@
+entry | live dd79b23dd | ours (31ea3ee56: BUG-775 cured) | end, s, his touches s, vehicles touches s
+tow:wheel-lift pickup truck | true "towed" by the wrecker, stands at 107.0,-158.8, 49.0 u from the spot, 208 s ; 209.7 s, he 0.46, veh 0 | true "towed" by the wrecker, stands at 107.0,-158.8, 49.0 u from the spot, 229 s ; 231 s, he 0, veh 0
+tow:wheel-lift dump truck | false "tow-failed" by the wrecker, stands at 60.5,-93.3, 54.1 u from the spot, 166 s; tow-failed {"id":"veh-17 ; 168 s, he 0.46, veh 0 | true "towed" by the wrecker, stands at 70.2,-172.5, 4.5 u from the spot, 205 s ; 206.7 s, he 0, veh 0
+tow:chain dump truck | false "tow-failed" by the dozer, stands at 100.0,-22.0, 88.8 u from the spot, 134 s; tow-failed {"id":"veh-179 ; 136.4 s, he 1.16, veh 0 | false "tow-failed" by the grader, stands at 100.0,-22.0, 149.1 u from the spot, 102 s; tow-failed {"id":"veh-1 ; 104.4 s, he 0.06, veh 0
+tow:chain pickup truck | false "tow-failed" by the dozer, stands at 100.0,-22.0, 88.8 u from the spot, 135 s; tow-failed {"id":"veh-179 ; 136.8 s, he 1.2, veh 0 | false "tow-failed" by the truck, stands at 100.0,-22.0, 88.8 u from the spot, 154 s; tow-failed {"id":"veh-179 ; 155.6 s, he 0.44, veh 0
+tow:low-loader, winch cable, KX308 excavator | false "tow-failed" by the lowloader, stands at 100.0,-22.0, 88.8 u from the spot, 89 s ; 90.9 s, he 1.16, veh 0 | true "towed" by the lowloader, stands at 56.8,-148.5, 23.5 u from the spot, 641 s ; 643.2 s, he 0, veh 0
+tow:low-loader, its own power, KX308 excavator | false "tow-failed" by the lowloader, stands at 100.0,-22.0, 88.8 u from the spot, 89 s ; 90.9 s, he 1.16, veh 0 | PAGE page.evaluate: Target page, context or browser has been closed ; 0 s, he undefined, veh undefined
+tow:wheel-lift concrete mixer truck | false "tow-failed" by the wrecker, stands at 100.0,-22.0, 88.8 u from the spot, 112 s; tow-failed {"id":"veh-1 ; 114.2 s, he 0.3, veh 0 | not played
+tow:chain concrete mixer truck | false "tow-failed" by the dozer, stands at 100.0,-22.0, 88.8 u from the spot, 134 s; tow-failed {"id":"veh-179 ; 136.3 s, he 1.19, veh 0 | not played
+tow:wheel-lift motor grader with a 14 f | false "tow-failed" by the wrecker, stands at 59.8,-90.2, 55.9 u from the spot, 156 s; tow-failed {"id":"veh-17 ; 158.5 s, he 0.5, veh 0 | not played
+tow:chain motor grader with a 14 f | false "tow-failed" by the dozer, stands at 100.0,-22.0, 88.8 u from the spot, 137 s; tow-failed {"id":"veh-179 ; 138.8 s, he 1.2, veh 0 | not played
+tow:chain heavy wrecker tow truck | false "tow-failed" by the dozer, stands at 100.0,-22.0, 88.8 u from the spot, 134 s; tow-failed {"id":"veh-179 ; 136.3 s, he 1.19, veh 0 | not played
+tow:low-loader, winch cable, bulldozer | false "tow-failed" by the lowloader, stands at 122.7,-22.1, 88.6 u from the spot, 302 s; tow-failed {"id":"veh ; 303.8 s, he 3.36, veh 0 | not played
+tow:low-loader, its own power, bulldozer | false "tow-failed" by the lowloader, stands at 122.7,-22.1, 88.6 u from the spot, 300 s; tow-failed {"id":"veh ; 302 s, he 4.53, veh 0 | not played
+tow:chain pickup by dozer | false "tow-failed" by the dozer, stands at 100.0,-22.0, 88.8 u from the spot, 83 s; tow-failed {"id":"veh-1797 ; 86.4 s, he 3.2, veh 0 | not played
+tow:chain pickup by excavator | false "tow-failed" by the excavator, stands at 100.0,-22.0, 88.8 u from the spot, 67 s; tow-failed {"id":"veh- ; 70.1 s, he 4.85, veh 0 | not played
+tow:chain pickup by grader | false "tow-failed" by the grader, stands at 100.0,-22.0, 88.8 u from the spot, 89 s; tow-failed {"id":"veh-179 ; 90.6 s, he 3, veh 0 | not played
+tow:chain pickup by mixer | false "tow-failed" by the mixer, stands at 100.0,-22.0, 88.8 u from the spot, 185 s; tow-failed {"id":"veh-179 ; 186.6 s, he 7.37, veh 0 | not played
+tow:wheel-lift pickup from behind the town | false "tow-failed" by the wrecker, stands at 20.0,-30.0, 121.9 u from the spot, 103 s; tow-failed {"id":"veh-1 ; 105.5 s, he 0.3, veh 0 | not played
+tow:wheel-lift pickup and its new tyres | PAGE page.evaluate: Target page, context or browser has been closed ; 0 s, he undefined, veh undefined | not played

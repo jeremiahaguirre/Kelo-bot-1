@@ -219,8 +219,10 @@ function companionNoGo(x, z) {
       return null;
     }
 
-function companionPosBlocked(x, z, goal) {
+// (among: only these are asked, what stands near it, companionThings. Asked of every thing in the world its walk cost 0.35 to 0.55 ms a frame in a grown game, live 0.15)
+function companionPosBlocked(x, z, goal, among) {
       if (companionNoGo(x, z)) return true;
+      if (among) { const tgt = goal || COMPANION_NOWHERE; for (const o of among) if (!obstacleHoldsTarget(o, tgt) && obstacleProbe(o, x, z).d < KELO_RADIUS) return true; return false; }
       if (typeof pointBlocked === 'function' && pointBlocked(x, z, goal || COMPANION_NOWHERE)) return true;
       return false;
     }
@@ -239,11 +241,13 @@ function companionSafeSpot(x, z, goal) {
       return { x, z: cz };
     }
 
-function companionMinObstacleDist(x, z, goal) {
+// What stands within some 12 units of it, kept while it walks about there (js/scene.js obstaclesNear); undefined: all there is
+function companionThings(c) { return typeof obstaclesNear === 'function' && typeof obstacleHoldsTarget === 'function' ? obstaclesNear(c.pos.x, c.pos.z, c.nearThings || (c.nearThings = { of: null })) : undefined; }
+function companionMinObstacleDist(x, z, goal, among = typeof worldObstacles === 'undefined' ? [] : worldObstacles) {
       if (typeof worldObstacles === 'undefined' || typeof obstacleProbe !== 'function') return Infinity;
       const tgt = goal || COMPANION_NOWHERE;
       let minD = Infinity;
-      for (const o of worldObstacles) {
+      for (const o of among) {
         if (typeof obstacleHoldsTarget === 'function' && obstacleHoldsTarget(o, tgt)) continue;
         const d = obstacleProbe(o, x, z).d;
         if (d < minD) minD = d;
@@ -253,14 +257,14 @@ function companionMinObstacleDist(x, z, goal) {
 
 // Already in a blocked spot (built there, or a wall went up round it): a step that gets it further
 // from the nearest obstacle is allowed, so it can always work its way out
-function companionEscapesBlock(cx, cz, tx, tz, goal) {
-      if (!companionPosBlocked(tx, tz, goal)) return true;
+function companionEscapesBlock(cx, cz, tx, tz, goal, among) {
+      if (!companionPosBlocked(tx, tz, goal, among)) return true;
       const maxZ = companionLakeMaxZ(cx);
       if (cz > maxZ && tz < cz) return true;
       // Inside a keep-out area (a save from before, or a works site marked round it): it may walk out
       if (companionNoGo(cx, cz)) return true;
-      const curD = companionMinObstacleDist(cx, cz, goal);
-      const nextD = companionMinObstacleDist(tx, tz, goal);
+      const curD = companionMinObstacleDist(cx, cz, goal, among);
+      const nextD = companionMinObstacleDist(tx, tz, goal, among);
       if (curD < (typeof KELO_RADIUS === 'number' ? KELO_RADIUS : 0.55) && nextD > curD + 1e-4) return true;
       return false;
     }
@@ -269,12 +273,16 @@ function companionEscapesBlock(cx, cz, tx, tz, goal) {
 // for as long as that lasted, a planned way before it whose first step was not allowed (11 of 26 balls round the yard, 20 s and more behind the house). The nearest
 // free spot it gets to without coming nearer to anything on the way; null when there is none
 function companionWayOut(c, goal) {
-      const x = c.pos.x, z = c.pos.z, near = companionMinObstacleDist(x, z, goal), maxZ = companionLakeMaxZ(x);
-      for (let r = 0.2; r <= 3.01; r += 0.2) for (let i = 0; i < 16; i++) {
-        const a = i * Math.PI / 8, sx = Math.cos(a), sz = Math.sin(a), tx = x + sx * r, tz = z + sz * r;
-        if (tz > maxZ || companionPosBlocked(tx, tz, goal)) continue;
-        let ok = true; for (let q = 0.1; q < r && ok; q += 0.1) ok = companionMinObstacleDist(x + sx * q, z + sz * q, goal) >= near - 0.03;
-        if (ok) return { x: tx, z: tz };
+      // (near: at most 8, further off nothing is known of here. Of the things near it only those that can come so close on the 3 units it looks round)
+      const x = c.pos.x, z = c.pos.z, tgt = goal || COMPANION_NOWHERE, all = companionThings(c), near = Math.min(8, companionMinObstacleDist(x, z, goal, all)), maxZ = companionLakeMaxZ(x);
+      const among = (all || (typeof worldObstacles === 'undefined' ? [] : worldObstacles)).filter(o => !(Math.hypot(o.x - x, o.z - z) - (o.hw !== undefined ? Math.hypot(o.hw, o.hd || 0) : o.r || 0) > Math.max(near, 0.6) + 3.1));
+      const been = new Array(16).fill(0);   // (how far each way has been walked, tenths of a unit; -1: it comes nearer to something, there and all further on)
+      for (let n = 1; n <= 15; n++) for (let i = 0; i < 16; i++) {
+        if (been[i] < 0) continue;
+        const a = i * Math.PI / 8, sx = Math.cos(a), sz = Math.sin(a), tx = x + sx * n * 0.2, tz = z + sz * n * 0.2;
+        if (tz > maxZ || companionPosBlocked(tx, tz, tgt, typeof obstacleHoldsTarget === 'function' ? among : undefined)) continue;
+        while (been[i] >= 0 && been[i] < n * 2 - 1) { const q = (been[i] + 1) * 0.1; been[i] = companionMinObstacleDist(x + sx * q, z + sz * q, goal, among) >= near - 0.03 ? been[i] + 1 : -1; }
+        if (been[i] >= 0) return { x: tx, z: tz };
       }
       return null;
     }
@@ -406,6 +414,7 @@ function companionSeparation(c, keep, out) {
 // slows down to stop at the goal, and it slides along walls. Returns the distance moved.
 const _companionWp = { x: 0, z: 0 };
 function companionStep(c, goal, speed, dt, opts) {
+      const among = companionThings(c);
       const t = companionGameClock;
       const accel = (opts && opts.accel) || 6;
       const turn = (opts && opts.turn) || 4;
@@ -414,7 +423,7 @@ function companionStep(c, goal, speed, dt, opts) {
       const dg = Math.hypot(goal.x - c.pos.x, goal.z - c.pos.z);
       let wp = dg > arrive ? companionWaypoint(c, goal.x, goal.z, t, _companionWp) : null;
       if (c.wayOut && (Math.hypot(c.wayOut.x - c.pos.x, c.wayOut.z - c.pos.z) < 0.08 || t > c.wayOut.until)) { c.wayOut = null; c.stuckTime = 0; const N = companionNavState(c); N.gx = NaN; N.nextPlanAt = t; }   // (free: the way anew from here)
-      else if (!c.wayOut && wp && c.stuckTime > 0.7 && !(t < (c.wayOutNext || 0)) && companionPosBlocked(c.pos.x, c.pos.z, goal)) { c.wayOutNext = t + 1; c.wayOut = companionWayOut(c, goal); if (c.wayOut) c.wayOut.until = t + 4; else c.wayOutNext = t + 5; }
+      else if (!c.wayOut && wp && c.stuckTime > 0.7 && !(t < (c.wayOutNext || 0)) && companionPosBlocked(c.pos.x, c.pos.z, goal, among)) { c.wayOutNext = t + 1; c.wayOut = companionWayOut(c, goal); if (c.wayOut) c.wayOut.until = t + 4; else c.wayOutNext = t + 5; }
       if (c.wayOut && wp) { wp = _companionWp; wp.x = c.wayOut.x; wp.z = c.wayOut.z; }
       const sep = keep ? companionSeparation(c, keep, _companionSep) : null;
       let dirX = 0, dirZ = 0;
@@ -445,15 +454,15 @@ function companionStep(c, goal, speed, dt, opts) {
       const nx = c.pos.x + Math.sin(c.heading) * step;
       const nz = c.pos.z + Math.cos(c.heading) * step;
       let fx = nx, fz = nz;
-      if (companionPosBlocked(nx, nz, goal)) {
-        const wasBlocked = companionPosBlocked(c.pos.x, c.pos.z, goal);
+      if (companionPosBlocked(nx, nz, goal, among)) {
+        const wasBlocked = companionPosBlocked(c.pos.x, c.pos.z, goal, among);
         if (wasBlocked && c.wayOut && wp && Math.hypot(nx - wp.x, nz - wp.z) < Math.hypot(c.pos.x - wp.x, c.pos.z - wp.z)) {
           fx = nx; fz = nz;
-        } else if (wasBlocked && companionEscapesBlock(c.pos.x, c.pos.z, nx, nz, goal)) {
+        } else if (wasBlocked && companionEscapesBlock(c.pos.x, c.pos.z, nx, nz, goal, among)) {
           fx = nx; fz = nz;
-        } else if (!companionPosBlocked(nx, c.pos.z, goal)) {
+        } else if (!companionPosBlocked(nx, c.pos.z, goal, among)) {
           fz = c.pos.z;
-        } else if (!companionPosBlocked(c.pos.x, nz, goal)) {
+        } else if (!companionPosBlocked(c.pos.x, nz, goal, among)) {
           fx = c.pos.x;
         } else {
           fx = c.pos.x; fz = c.pos.z;

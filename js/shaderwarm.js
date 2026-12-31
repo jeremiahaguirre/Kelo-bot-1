@@ -44,6 +44,7 @@ const SHADER_WARM = {
 };
 const shaderWarm = { building: false, stack: [], queue: [], queued: new WeakSet(), failed: new WeakSet(), walkDoneAt: -1e9, built: 0, walks: 0, started: false, perFrame: 3, found: 1, calm: false,
   away: 0, asking: false };   // (the trip prepares everything itself behind the black, js/latrip.js laPrepareInFrames);
+const shaderWarmMany = new WeakSet();   // instanced shapes whose own kind of shader has been asked for
 const shaderWarmLinked = new WeakSet();   // programs whose link has been waited for
 
 // A stand-in for an object: all it has (geometry, instancing, skinning, shadows) but its children, so preparing it touches only
@@ -80,6 +81,8 @@ function shaderWarmWalk(now) {
         if (!(o.isMesh || o.isPoints || o.isLine || o.isSprite)) continue;
         if (o.isMesh && o.geometry && !o.layers.chunk) shaderWarmShapeNear(o);
         const m = o.material;
+        // (one shape many times over has a shader of its own though its material was built for a single thing: the meadow's rocks, first drawn in the house's mirror. Asked for once)
+        if (o.isInstancedMesh && m && !Array.isArray(m) && !shaderWarmMany.has(o) && !shaderWarmFirst.hold && !shaderWarmNeedsBuild(m)) { shaderWarmMany.add(o); if (!S.queued.has(o)) { S.queued.add(o); S.queue.push(o); S.found++; S.calm = false; } continue; }
         // (nothing to do for nearly all of them: a material is noted here only once its shader is made and its pictures are sent, and
         // for that version of it; three looks into tables for every thing in the world were most of this walk)
         if (m && shaderWarmPictures.seen.get(m) === m.version) continue;
@@ -428,7 +431,7 @@ function shaderWarmBuild() {
         S.queued.delete(o);
         if (!shaderWarmInScene(o)) continue;
         const list = Array.isArray(o.material) ? o.material : [o.material];
-        const todo = list.filter(shaderWarmNeedsBuild);
+        const todo = shaderWarmMany.has(o) ? list : list.filter(shaderWarmNeedsBuild);
         if (!todo.length) continue;
         todo.forEach(m => mats.add(m));
         if (todo.filter(m => shaderWarmOnce(seen, o, m)).length) group.children.push(shaderWarmProxy(o));
@@ -980,18 +983,21 @@ function shaderWarmFrame(now) {
 if (typeof keloEveryFrame === 'function') { keloEveryFrame(shaderWarmFrame); keloEveryFrame(shaderWarmShapesFrame); }
 
 // The drawn surfaces (js/surfaces.js) and their relief are worked out on their first use, 10 to 30 ms each, and a new model may
-// need several in one frame. While he plays, those nobody needed yet are made one at a time, one a second.
-const shaderWarmSurfaces = { left: null, at: 0 };
+// need several in one frame. While he plays, those nobody needed yet are made ahead, one a second.
+const shaderWarmSurfaces = { left: null, at: 0, now: null, MS: 3 };
 function shaderWarmSurfaceAhead(now) {
       const A = shaderWarmSurfaces;
-      if ((A.left && !A.left.length) || now - A.at < 1000 || typeof surfaceDrawn !== 'function' || !shaderWarmPlaying() || steadyLightsInTheDark()) return;
-      A.at = now;
-      if (!A.left) A.left = [...new Set(Object.values(SURFACES).map(s => s.drawn).filter(Boolean))].flatMap(k => [[k, false], [k, true]]);
-      while (A.left.length) {
-        const [kind, relief] = A.left.shift();
-        if (relief ? graphics().normalDetail === false || typeof surfNormalFor !== 'function' : surfaceDrawnTex[kind]) continue;
-        if (relief) surfNormalFor(surfaceDrawn(kind).map); else surfaceDrawn(kind);
-        return;
+      if (!A.now) {
+        if ((A.left && !A.left.length) || now - A.at < 1000 || typeof surfaceDrawn !== 'function' || !shaderWarmPlaying() || steadyLightsInTheDark()) return;
+        A.at = now;
+        if (!A.left) A.left = [...new Set(Object.values(SURFACES).map(s => s.drawn).filter(Boolean))].flatMap(k => [[k, false], [k, true]]);
+        while (A.left.length && !A.now) { const [kind, relief] = A.left.shift(); if (relief ? graphics().normalDetail !== false && typeof surfNormalFor === 'function' : !surfaceDrawnTex[kind]) A.now = [kind, relief]; }
+        if (!A.now) return;
       }
+      // (3 ms a frame till it is there)
+      const [kind, relief] = A.now;
+      if (!surfaceDrawnWork(kind, A.MS)) return;
+      if (relief) { if (!surfNormalAhead(surfaceDrawn(kind).map, A.MS)) return; surfNormalFor(surfaceDrawn(kind).map); }
+      A.now = null;
     }
 if (typeof keloEveryFrame === 'function') keloEveryFrame(shaderWarmSurfaceAhead);

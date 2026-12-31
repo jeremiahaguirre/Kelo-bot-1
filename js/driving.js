@@ -91,7 +91,10 @@ function drvReach(v, m, d) {
       const back = E.x0 - was.x0, nose = E.x1 - was.x1;
       if (Math.abs(back) <= DRV_REACH && Math.abs(nose) <= DRV_REACH) return d;
       // (a new one: a plan that is being made keeps the size it began with)
-      return drvDims[v.id] = { ...d, len: Math.max(1.2, Math.min(18, d.len + nose - back)), cx: d.cx + (nose + back) / 2, ends: E };
+      // (planned 18 u long at most: what is cut off is its tail, never its nose. With the wheel-lift's arm out the tow truck is 21 u, both ends were cut, and its nose, 1.6 u
+      // further on than the plan knew, came up against the rail bridge's abutment on Pass Road: with LA no tow by it ever came in, live did it, BUG-775)
+      const x1 = d.cx + d.len / 2 + nose, len = Math.max(1.2, Math.min(18, d.len + nose - back));
+      return drvDims[v.id] = { ...d, len, cx: x1 - len / 2, ends: E };
     }
 
 // --- Grids -------------------------------------------------------------------------------------------

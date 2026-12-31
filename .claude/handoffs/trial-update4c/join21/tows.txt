@@ -1,0 +1,80 @@
+TOWS, live dd79b23dd beside ours (LA unlocked: the round 10 code before hands-mind16/17; the driving is the same). Haul road = 65.3,-14 facing north
+
+## LA UNLOCKED, haul road
+tow:wheel-lift dump truck | false "tow-failed" by the wrecker, stands at 65.3,-14.0, 106.8 u from the spot, 140 s ; 142 s, he 0.37 veh 0 | false "tow-failed" by the wrecker, stands at 64.8,-111.3, 56.9 u from the spot, 227 s ; 229.1 s, he 0.2 veh 0
+tow:chain dump truck | false "tow-failed" by the dozer, stands at 65.3,-14.0, 106.8 u from the spot, 135 s ; 137.2 s, he 1.23 veh 0 | false "tow-failed" by the grader, stands at 62.0,-18.3, 149.9 u from the spot, 180 s ; 181.8 s, he 0.22 veh 0.07
+tow:wheel-lift pickup truck | true "towed" by the wrecker, stands at 106.7,-159.0, 49.2 u from the spot, 213 s ; 215.3 s, he 0.44 veh 0 | true "towed" by the wrecker, stands at 106.7,-159.0, 49.2 u from the spot, 232 s ; 233.8 s, he 0 veh 0
+tow:chain pickup truck | false "tow-failed" by the dozer, stands at 65.3,-14.0, 106.8 u from the spot, 145 s ; 146.9 s, he 1.3 veh 0 | true "towed" by the truck, stands at 109.4,-133.9, 24.0 u from the spot, 173 s ; 174.7 s, he 0.5 veh 0.1
+tow:low-loader, winch cable, KX308 excavator | false "tow-failed" by the lowloader, stands at 65.3,-14.0, 106.8 u from the spot, 73 s ; 74.5 s, he 1.16 veh 0 | false "tow-failed" by the lowloader, stands at 65.3,-14.0, 154.1 u from the spot, 2 s ; 3.8 s, he 0 veh 0
+tow:low-loader, its own power, KX308 excavator | false "tow-failed" by the lowloader, stands at 65.3,-14.0, 106.8 u from the spot, 73 s ; 74.5 s, he 1.16 veh 0 | false "tow-failed" by the lowloader, stands at 65.3,-14.0, 154.1 u from the spot, 11 s ; 12.9 s, he 0 veh 0
+tow:wheel-lift concrete mixer truck | false "tow-failed" by the wrecker, stands at 65.3,-14.0, 106.8 u from the spot, 143 s ; 144.9 s, he 0.4 veh 0 | false "tow-failed" by the wrecker, stands at 66.3,-139.0, 29.3 u from the spot, 208 s ; 209.7 s, he 0 veh 0
+tow:chain concrete mixer truck | false "tow-failed" by the dozer, stands at 65.3,-14.0, 106.8 u from the spot, 42 s ; 44.1 s, he 0 veh 0 | false "tow-failed" by the truck, stands at 67.2,-95.4, 72.7 u from the spot, 170 s ; 172.2 s, he 0.4 veh 0.56
+tow:wheel-lift motor grader with a 14 f | false "tow-failed" by the wrecker, stands at 65.3,-14.0, 106.8 u from the spot, 119 s ; 121.4 s, he 0.3 veh 0 | false "tow-failed" by the wrecker, stands at 66.2,-138.1, 30.1 u from the spot, 205 s ; 207.4 s, he 0 veh 0
+tow:chain motor grader with a 14 f | false "tow-failed" by the dozer, stands at 65.3,-14.0, 106.8 u from the spot, 44 s ; 45.9 s, he 0 veh 0 | false "tow-failed" by the truck, stands at 63.1,-18.0, 150.2 u from the spot, 156 s ; 158.2 s, he 0.4 veh 0.13
+tow:chain heavy wrecker tow truck | false "tow-failed" by the dozer, stands at 65.3,-14.0, 106.8 u from the spot, 42 s ; 44.4 s, he 0 veh 0 | false "tow-failed" by the truck, stands at 68.5,-93.3, 74.7 u from the spot, 170 s ; 172.4 s, he 0.44 veh 0.4
+tow:low-loader, winch cable, bulldozer | false "tow-failed" by the lowloader, stands at 65.3,-14.0, 106.8 u from the spot, 73 s ; 74.7 s, he 1.16 veh 0 | false "tow-failed" by the lowloader, stands at 65.3,-14.0, 106.8 u from the spot, 2 s ; 3.9 s, he 0 veh 0
+tow:low-loader, its own power, bulldozer | false "tow-failed" by the lowloader, stands at 65.3,-14.0, 106.8 u from the spot, 73 s ; 74.7 s, he 1.16 veh 0 | false "tow-failed" by the lowloader, stands at 65.3,-14.0, 106.8 u from the spot, 11 s ; 13.2 s, he 0 veh 0
+tow:chain pickup by dozer | false "tow-failed" by the dozer, stands at 65.3,-14.0, 106.8 u from the spot, 79 s ; 82.1 s, he 5.46 veh 0 | false "tow-failed" by the dozer, stands at 65.3,-14.0, 106.8 u from the spot, 40 s ; 43.2 s, he 0.17 veh 0
+tow:chain pickup by excavator | false "tow-failed" by the excavator, stands at 65.3,-14.0, 106.8 u from the spot, 98 s ; 101.2 s, he 7.3 veh 0 | false "tow-failed" by the excavator, stands at 65.3,-14.0, 106.8 u from the spot, 398 s ; 401.4 s, he 0.1 veh 0
+tow:chain pickup by grader | false "tow-failed" by the grader, stands at 65.3,-14.0, 106.8 u from the spot, 133 s ; 135.3 s, he 6.66 veh 0 | false "tow-failed" by the grader, stands at 58.1,-99.7, 54.9 u from the spot, 220 s ; 221.6 s, he 0.33 veh 2.24
+tow:chain pickup by mixer | false "tow-failed" by the mixer, stands at 65.3,-14.0, 106.8 u from the spot, 184 s ; 186.3 s, he 2.3 veh 0 | false "tow-failed" by the mixer, stands at 82.1,-110.1, 29.9 u from the spot, 228 s ; 230.1 s, he 0.4 veh 0.03
+tow:wheel-lift pickup from beside East Road | true "towed" by the wrecker, stands at 107.0,-158.8, 49.0 u from the spot, 208 s ; 209.7 s, he 0.46 veh 0 | true "towed" by the wrecker, stands at 107.0,-158.8, 49.0 u from the spot, 229 s ; 231 s, he 0 veh 0
+tow:wheel-lift pickup from behind the town | false "tow-failed" by the wrecker, stands at 0.0,-28.0, 138.8 u from the spot, 46 s ; 47.6 s, he 0.4 veh 0 | false "tow-failed" by the wrecker, stands at -0.0,-28.0, 138.8 u from the spot, 194 s ; 195.8 s, he 0 veh 0
+tow:wheel-lift pickup and its new tyres | true true by the wrecker, stands at 106.9,-158.7, 49.0 u from the spot, 1859 s ; 1861 s, he 6.12 veh 0 | true true by the wrecker, stands at 107.1,-158.9, 49.1 u from the spot, 847 s ; 848.7 s, he 0.63 veh 0
+tow:low-loader excavator and its new battery | false false by the lowloader, stands at 65.3,-14.0, 106.8 u from the spot, 73 s ; 74.5 s, he 1.16 veh 0 | false false by the lowloader, stands at 65.3,-14.0, 154.1 u from the spot, 11 s ; 12.9 s, he 0 veh 0
+tow:wheel-lift snowmobile | false "tow-failed" by the wrecker, stands at 65.3,-14.0, 106.8 u from the spot, 128 s ; 130 s, he 0.27 veh 0 | false "tow-failed" by the wrecker, stands at 65.3,-14.0, 106.8 u from the spot, 122 s ; 124.4 s, he 0 veh 0
+tow:chain snowmobile | false "tow-failed" by the dozer, stands at 65.3,-14.0, 106.8 u from the spot, 146 s ; 148 s, he 1.2 veh 0 | true "towed" by the truck, stands at 108.2,-157.2, 47.3 u from the spot, 179 s ; 180.6 s, he 0.8 veh 0
+tow:wheel-lift tandem-axle grain truck  | false "tow-failed" by the wrecker, stands at 65.3,-14.0, 106.8 u from the spot, 175 s ; 176.6 s, he 0.27 veh 0 | true "towed" by the wrecker, stands at 71.4,-175.0, 7.1 u from the spot, 302 s ; 303.8 s, he 0 veh 0
+tow:chain tandem-axle grain truck  | false "tow-failed" by the dozer, stands at 65.3,-14.0, 106.8 u from the spot, 180 s ; 182.2 s, he 1.16 veh 0 | false "tow-failed" by the truck, stands at 62.2,-18.2, 150.0 u from the spot, 198 s ; 200 s, he 0.4 veh 0.1
+tow:chain pickup by farmbigtractor | false "tow-failed" by the farmbigtractor, stands at 65.3,-14.0, 106.8 u from the spot, 55 s ; 56.8 s, he 0.53 veh 0 | false "tow-failed" by the farmbigtractor, stands at 65.3,-14.0, 106.8 u from the spot, 78 s ; 79.9 s, he 1.3 veh 0
+tow:chain pickup by farmtractor | false "tow-failed" by the farmtractor, stands at 65.3,-14.0, 106.8 u from the spot, 39 s ; 40.7 s, he 4.53 veh 1.17 | false "tow-failed" by the farmtractor, stands at 65.3,-14.0, 106.8 u from the spot, 53 s ; 55.3 s, he 0.07 veh 1.33
+tow:wheel-lift pickup from the farm lane | true "towed" by the wrecker, stands at 91.3,-103.0, 21.9 u from the spot, 410 s ; 412.5 s, he 0.48 veh 0 | true "towed" by the wrecker, stands at 110.0,-132.0, 22.1 u from the spot, 433 s ; 435 s, he 0 veh 0
+
+## LA UNLOCKED, open ground beside East Road 100,-22 (stopped, the place was wrong for most)
+tow:wheel-lift dump truck | false "tow-failed" by the wrecker, stands at 60.5,-93.3, 54.1 u from the spot, 166 s ; 168 s, he 0.46 veh 0 | true "towed" by the wrecker, stands at 70.2,-172.5, 4.5 u from the spot, 205 s ; 206.7 s, he 0 veh 0
+tow:chain dump truck | false "tow-failed" by the dozer, stands at 100.0,-22.0, 88.8 u from the spot, 134 s ; 136.4 s, he 1.16 veh 0 | false "tow-failed" by the grader, stands at 100.0,-22.0, 149.1 u from the spot, 102 s ; 104.4 s, he 0.06 veh 0
+tow:wheel-lift pickup truck | true "towed" by the wrecker, stands at 107.0,-158.8, 49.0 u from the spot, 208 s ; 209.7 s, he 0.46 veh 0 | true "towed" by the wrecker, stands at 107.0,-158.8, 49.0 u from the spot, 229 s ; 231 s, he 0 veh 0
+tow:chain pickup truck | false "tow-failed" by the dozer, stands at 100.0,-22.0, 88.8 u from the spot, 135 s ; 136.8 s, he 1.2 veh 0 | false "tow-failed" by the truck, stands at 100.0,-22.0, 88.8 u from the spot, 154 s ; 155.6 s, he 0.44 veh 0
+tow:low-loader, winch cable, KX308 excavator | false "tow-failed" by the lowloader, stands at 100.0,-22.0, 88.8 u from the spot, 89 s ; 90.9 s, he 1.16 veh 0 | true "towed" by the lowloader, stands at 56.8,-148.5, 23.5 u from the spot, 641 s ; 643.2 s, he 0 veh 0
+tow:low-loader, its own power, KX308 excavator | false "tow-failed" by the lowloader, stands at 100.0,-22.0, 88.8 u from the spot, 89 s ; 90.9 s, he 1.16 veh 0 | true "towed" by the lowloader, stands at 57.4,-148.5, 23.2 u from the spot, 624 s ; 626.3 s, he 0 veh 0
+tow:wheel-lift concrete mixer truck | false "tow-failed" by the wrecker, stands at 100.0,-22.0, 88.8 u from the spot, 112 s ; 114.2 s, he 0.3 veh 0 | false "tow-failed" by the wrecker, stands at 64.6,-68.8, 99.3 u from the spot, 222 s ; 224.2 s, he 0.03 veh 0
+tow:chain concrete mixer truck | false "tow-failed" by the dozer, stands at 100.0,-22.0, 88.8 u from the spot, 134 s ; 136.3 s, he 1.19 veh 0 | false "tow-failed" by the truck, stands at 100.0,-22.0, 149.1 u from the spot, 415 s ; 416.9 s, he 1.47 veh 0
+tow:wheel-lift motor grader with a 14 f | false "tow-failed" by the wrecker, stands at 59.8,-90.2, 55.9 u from the spot, 156 s ; 158.5 s, he 0.5 veh 0 | PAGE page.evaluate: Target page, context or browser has been closed ; 0 s, he None veh None
+tow:chain motor grader with a 14 f | false "tow-failed" by the dozer, stands at 100.0,-22.0, 88.8 u from the spot, 137 s ; 138.8 s, he 1.2 veh 0 | not played
+tow:chain heavy wrecker tow truck | false "tow-failed" by the dozer, stands at 100.0,-22.0, 88.8 u from the spot, 134 s ; 136.3 s, he 1.19 veh 0 | not played
+tow:low-loader, winch cable, bulldozer | false "tow-failed" by the lowloader, stands at 122.7,-22.1, 88.6 u from the spot, 302 s ; 303.8 s, he 3.36 veh 0 | not played
+tow:low-loader, its own power, bulldozer | false "tow-failed" by the lowloader, stands at 122.7,-22.1, 88.6 u from the spot, 300 s ; 302 s, he 4.53 veh 0 | not played
+tow:chain pickup by dozer | false "tow-failed" by the dozer, stands at 100.0,-22.0, 88.8 u from the spot, 83 s ; 86.4 s, he 3.2 veh 0 | not played
+tow:chain pickup by excavator | false "tow-failed" by the excavator, stands at 100.0,-22.0, 88.8 u from the spot, 67 s ; 70.1 s, he 4.85 veh 0 | not played
+tow:chain pickup by grader | false "tow-failed" by the grader, stands at 100.0,-22.0, 88.8 u from the spot, 89 s ; 90.6 s, he 3 veh 0 | not played
+tow:chain pickup by mixer | false "tow-failed" by the mixer, stands at 100.0,-22.0, 88.8 u from the spot, 185 s ; 186.6 s, he 7.37 veh 0 | not played
+tow:wheel-lift pickup from behind the town | PAGE page.evaluate: Target page, context or browser has been closed ; 0 s, he None veh None | not played
+
+## LA LOCKED, live only
+tow:wheel-lift dump truck | false "tow-failed" by the wrecker, stands at 65.3,-14.0, 86.8 u from the spot, 126 s
+tow:chain dump truck | false "tow-failed" by the dozer, stands at 65.3,-14.0, 90.2 u from the spot, 60 s
+tow:wheel-lift pickup truck | true "towed" by the wrecker, stands at 102.7,-96.2, 2.3 u from the spot, 173 s
+tow:chain pickup truck | false "tow-failed" by the dozer, stands at 65.3,-14.0, 95.2 u from the spot, 60 s
+tow:low-loader, winch cable, KX308 excavator | false "tow-failed" by the lowloader, stands at 65.3,-14.0, 91.4 u from the spot, 95 s
+tow:low-loader, its own power, KX308 excavator | false "tow-failed" by the lowloader, stands at 65.3,-14.0, 91.4 u from the spot, 95 s
+tow:wheel-lift concrete mixer truck | false "tow-failed" by the wrecker, stands at 65.3,-14.0, 86.8 u from the spot, 128 s
+tow:chain concrete mixer truck | false "tow-failed" by the dozer, stands at 65.3,-14.0, 90.2 u from the spot, 60 s
+tow:wheel-lift motor grader with a 14 f | false "tow-failed" by the wrecker, stands at 65.3,-14.0, 86.8 u from the spot, 106 s
+tow:chain motor grader with a 14 f | false "tow-failed" by the dozer, stands at 65.3,-14.0, 90.2 u from the spot, 60 s
+tow:chain heavy wrecker tow truck | false "tow-failed" by the dozer, stands at 65.3,-14.0, 90.2 u from the spot, 60 s
+tow:low-loader, winch cable, bulldozer | false "tow-failed" by the lowloader, stands at 65.3,-14.0, 91.4 u from the spot, 96 s
+tow:low-loader, its own power, bulldozer | false "tow-failed" by the lowloader, stands at 65.3,-14.0, 91.4 u from the spot, 96 s
+tow:chain pickup by dozer | false "tow-failed" by the dozer, stands at 65.3,-14.0, 95.2 u from the spot, 70 s
+tow:chain pickup by excavator | false "tow-failed" by the excavator, stands at 65.3,-14.0, 91.3 u from the spot, 72 s
+tow:chain pickup by grader | false "tow-failed" by the grader, stands at 65.3,-14.0, 93.0 u from the spot, 129 s
+tow:chain pickup by mixer | false "tow-failed" by the mixer, stands at 65.3,-14.0, 94.2 u from the spot, 173 s
+tow:wheel-lift pickup from beside East Road | true "towed" by the wrecker, stands at 102.0,-97.9, 0.4 u from the spot, 175 s
+tow:wheel-lift pickup from behind the town | true "towed" by the wrecker, stands at 102.0,-98.2, 0.2 u from the spot, 236 s
+tow:wheel-lift pickup and its new tyres | true true by the wrecker, stands at 102.5,-96.2, 2.2 u from the spot, 1805 s
+tow:low-loader excavator and its new battery | false false by the lowloader, stands at 65.3,-14.0, 91.4 u from the spot, 95 s
+tow:wheel-lift snowmobile | false "tow-failed" by the wrecker, stands at 65.3,-14.0, 91.9 u from the spot, 127 s
+tow:chain snowmobile | false "tow-failed" by the dozer, stands at 65.3,-14.0, 95.2 u from the spot, 65 s
+tow:wheel-lift tandem-axle grain truck  | false "tow-failed" by the wrecker, stands at 65.3,-14.0, 86.8 u from the spot, 173 s
+tow:chain tandem-axle grain truck  | false "tow-failed" by the dozer, stands at 65.3,-14.0, 90.2 u from the spot, 120 s
+tow:chain pickup by farmbigtractor | false "tow-failed" by the farmbigtractor, stands at 65.3,-14.0, 93.1 u from the spot, 55 s
+tow:wheel-lift pickup from the farm lane | true "towed" by the wrecker, stands at 102.7,-96.2, 2.3 u from the spot, 310 s

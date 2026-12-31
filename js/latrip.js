@@ -620,8 +620,8 @@ function laCamFrame(dt) {
       const at = laCamTmp.him || (laCamTmp.him = new THREE.Vector3());
       laTrip.train.cars[laTrip.camAt.car].group.updateMatrixWorld(true);
       laTrip.train.cars[laTrip.camAt.car].group.worldToLocal(at.set(indoorTrip.pos.x, indoorTrip.pos.y, indoorTrip.pos.z));
-      // (he is off the train and on his way, the lens out of the door after him: the follow view goes on from here)
-      if (laTrip.cam === 'alight' && laAlongPlatform(at) > (laTrip.rideCur && laTrip.rideCur.p.z * laTrip.camAt.side < 3.1 ? 5 : 2.6)) { laRideCamOff(); return false; }
+      // (he is off the train and on his way, the lens out of the door after him: the follow view goes on from here. The view inside, js/insidecam.js, says so itself once it is out)
+      if (laTrip.cam === 'alight' && !(typeof insideCam !== 'undefined' && insideCam.on) && laAlongPlatform(at) > (laTrip.rideCur && laTrip.rideCur.p.z * laTrip.camAt.side < 3.1 ? 5 : 2.6)) { laRideCamOff(); return false; }
       if (state.cameraMode !== 'follow') return false;
       return laRideCamFrame(dt, at);
     }
@@ -1332,6 +1332,7 @@ async function laTripStart(reason = 'Off to LA') {
         walking.catch(() => {});   // (broken off while the train is made: said below, once)
         // (the train is made now, a few ms a frame while he walks, and drawn when it comes; its lights are prepared for on the way)
         if (!document.hidden) { await keloNextFrame(); await keloNextFrame(); if (laTrip.abort) throw new Error('aborted'); }   // (not in the frame he sets off in: his way is looked for in that one)
+        if (typeof laTrainInsideLoad === 'function') await laTrainInsideLoad();   // (its inside's model; here already as a rule)
         laTrip.train = await laInFrames(laBuildTrainSteps(), LA_SLICE_SEEN_MS);
         const trainReady = laPrepareForTrain(laTrip.train).catch(e => { if (String(e && e.message) !== 'aborted') console.warn('LA train', e); });
         // (the station's own shapes and the train's go to the graphics card on the way too, a few a frame: js/shaderwarm.js)
@@ -1529,6 +1530,7 @@ async function laTripReturn() {
         const W = laWorld, L = W.station;
         // (no train in the station yet: one is waiting on platform 1)
         if (!laTrip.train) {
+          if (typeof laTrainInsideLoad === 'function') await laTrainInsideLoad();
           laTrip.train = laBuildTrain();
           laTrip.walkRoot.add(laTrip.train.group);
           laOnLayers(laTrip.train.group);

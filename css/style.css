@@ -407,9 +407,9 @@ body[data-cam="explore"] .hud-pad { display: grid; }
 .explore-pad-btn:hover { background: var(--hud-accent-soft); }
 .explore-pad-btn:active { background: rgb(var(--hud-a-500) / 0.45); }
 .hud-keys { display: none; flex-direction: column; align-items: flex-end; gap: 4px; padding: 7px 10px; border-radius: var(--hud-r-md); font-size: var(--hud-fs-2xs); color: var(--hud-muted); opacity: 0.85; }
-body[data-cam="follow"] .hud-keys, body[data-cam="eyes"] .hud-keys { display: flex; }
+body[data-cam="follow"] .hud-keys, body[data-cam="eyes"] .hud-keys, body[data-cam="inside"] .hud-keys { display: flex; }
 .hud-keys > span { display: none; align-items: center; gap: 3px; white-space: nowrap; }
-body[data-cam="follow"] .hud-keys-follow, body[data-cam="eyes"] .hud-keys-eyes { display: flex; }
+body[data-cam="follow"] .hud-keys-follow, body[data-cam="eyes"] .hud-keys-eyes, body[data-cam="inside"] .hud-keys-inside { display: flex; }
 .hud-keys kbd { min-width: 18px; height: 18px; padding: 0 4px; border-radius: var(--hud-r-xs); background: rgb(var(--hud-n-400) / 0.14); border: 1px solid rgb(var(--hud-n-400) / 0.24); border-bottom-width: 2px; color: var(--hud-text); font: 600 10px/1 'Inter', sans-serif; display: inline-flex; align-items: center; justify-content: center; }
 .hud-keys kbd + kbd { margin-left: -1px; }
 
@@ -467,7 +467,7 @@ body.hud-kelo-away #exploreTouchColumn .explore-touch-where { display: flex; }
 .hud-actions button:hover { background: var(--hud-fill-hover); }
 .hud-actions button:focus-visible { outline: 2px solid var(--hud-accent); }
 .hud-actions button[aria-pressed="true"] { background: var(--hud-accent); color: var(--hud-on-accent); }
-body.menu-open #contextActionPill, body[data-cam="eyes"] #contextActionPill { display: none; }
+body.menu-open #contextActionPill, body[data-cam="eyes"] #contextActionPill, body[data-cam="inside"] #contextActionPill { display: none; }
 @media (pointer: coarse) { .hud-actions button:not(.hidden) { min-height: 44px; } }
 
 /* A single top row when the camera tools fit beside the vitals. */

@@ -1,0 +1,61 @@
+neither | do:flyBuiltAirplane | live false 638.2 3.89 0 | ours false 690.2 2.3 0
+slower | do:tradeCounterVisit | live true 12.3 0 0 | ours true 41.5 0 0
+neither | do:forkliftNorthSetUp | live false 3 0 0 | ours false 3 0 0
+neither | do:lineBringIn | live false 3 0 0 | ours false 3 0 0
+neither | do:forkliftFetchPoCrate | live false 3 0 0 | ours false 3 0 0
+neither | do:paveWithOwnAsphalt | live nothing-to-pave 0 0 0 | ours nothing-to-pave 0 0 0
+slower | do:goBoating | live true 62 0.07 0 | ours true 106.8 0.03 0
+neither | do:returnVehicleHome | live false 2 0 0 | ours false 2 0 0
+neither | trip:excavator | live cannot 0 0 0 | ours cannot 0 0 0
+slower | trip:rowboat | live true 62 0.07 0 | ours true 112.9 0 0
+slower | trip:canoe | live true 64.4 0 0 | ours true 106.3 0 0
+slower | trip:kayak | live true 57.9 0 0 | ours true 116.6 0 0
+better | trip:dump truck | live turned-back 38.1 0.7 0 | ours true 199.7 0.1 0
+neither | trip:airplane | live cannot 0 0 0 | ours cannot 0 0 0
+better | haul:paver | live false out false 67.4 u off, on the deck 0 s of 57; home false 0.0 u of 57.1 2.97 0 | ours true out true 3.4 u off, on the deck 0 s of 64; home true 0.4 u off, on the deck 0 s of 53 117.8 0.2 0
+better | haul:paver far | live false out false 166.7 u off, on the deck 0 s of 61; home false 0.0 u o 61.1 2.97 0 | ours true out true 0.5 u off, on the deck 0 s of 118; home true 0.5 u off, on the deck 0 s of 8 199.5 0.3 0
+better | round:KX308 excavator | live false there false 137.6 u off 376 s, home false 71.4 u off 56 s 432.2 6.65 0 | ours true there true 0.5 u off 95 s, home true 0.4 u off 77 s 172.1 0 0
+better | round:tracked asphalt paver wi | live false there false 166.7 u off 61 s, home false 0.0 u off 0 s 61.1 2.97 0 | ours true there true 0.5 u off 118 s, home true 0.5 u off 81 s 199.5 0.3 0
+better | round:low-loader: a heavy-haul | live false there false 88.1 u off 79 s, home false 114.7 u off 52 s 132 2.26 0 | ours true there true 0.5 u off 112 s, home true 0.5 u off 200 s 312.1 0.03 0
+better | round:bulldozer | live false there false 134.1 u off 442 s, home false 76.7 u off 64 s 505.3 5.45 0 | ours true there true 0.4 u off 92 s, home true 0.4 u off 90 s 181.3 0.13 0
+neither | trip:bike to lake | live cannot 0 0 0 | ours cannot 0 0 0
+better | trip:bike to anywhere | live turned-back 50.1 0 0 | ours true 83.7 0 0
+neither | trip:pickup to lake | live cannot 0 0 0 | ours cannot 0 0 0
+neither | trip:excavator to lake | live turned-back 41 0 0 | ours turned-back 8.5 0 0
+neither | trip:excavator to anywhere | live turned-back 17 0 0 | ours turned-back 2.4 0 0
+better | trip:dump truck to mountain | live turned-back 102 1.36 0 | ours true 268.2 0.16 0
+neither | trip:dump truck to lake | live cannot 0 0 0 | ours cannot 0 0 0
+neither | trip:scooter to mountain | live turned-back 50 0 0 | ours turned-back 39.9 0 0
+neither | trip:scooter to lake | live cannot 0 0 0 | ours cannot 0 0 0
+neither | trip:helicopter to lake | live cannot 0 0 0 | ours cannot 0 0 0
+neither | trip:mixer to lake | live cannot 0 0 0 | ours cannot 0 0 0
+slower | trip:mixer to anywhere | live true 223.4 1.44 0 | ours true 371.3 0.1 0
+neither | trip:grader to lake | live cannot 0 0 0 | ours cannot 0 0 0
+better | trip:grader to anywhere | live turned-back 39.3 2.97 0 | ours true 229.1 0.13 0
+neither | trip:paver to mountain | live cannot 0 0 0 | ours cannot 0 0 0
+neither | trip:paver to lake | live cannot 0 0 0 | ours cannot 0 0 0
+neither | trip:paver to anywhere | live cannot 0 0 0 | ours cannot 0 0 0
+neither | trip:tow truck to lake | live cannot 0 0 0 | ours cannot 0 0 0
+better | trip:tow truck to anywhere | live turned-back 39.8 0.13 0 | ours true 162.4 0 0
+neither | trip:bulldozer to mountain | live cannot 0 0 0 | ours cannot 0 0 0
+neither | trip:bulldozer to lake | live cannot 0 0 0 | ours cannot 0 0 0
+neither | trip:bulldozer to anywhere | live cannot 0 0 0 | ours cannot 0 0 0
+better | trip:low-loader to mountain | live turned-back 44.4 1.3 0 | ours true 197.5 0.07 0
+neither | trip:low-loader to lake | live cannot 0 0 0 | ours cannot 0 0 0
+better | trip:low-loader to anywhere | live turned-back 40.1 1.3 0 | ours true 193 0 0
+slower | trip:rowboat to mountain | live true 62 0.07 0 | ours true 112.9 0 0
+neither | trip:forklift to lake | live cannot 0 0 0 | ours cannot 0 0 0
+neither | trip:forklift to anywhere | live cannot 0 0 0 | ours cannot 0 0 0
+better | fuel:pickup truck | live false 46.6 2.46 0 | ours true 118.7 0.63 0
+better | fuel:low-loader: a heavy-haul | live false 65.7 2.43 0 | ours true 95.1 0 0
+better | fuel:bulldozer | live false 208 3.44 0 | ours true 272.9 0.47 0
+neither | tow:wheel-lift pickup truck | live false "tow-failed" by the wrecker, stands at 65.3,-14.0, 106.8 u from  2 0 0 | ours false "tow-failed" by the wrecker, stands at 65.3,-14.0, 106.8 u from the spot, 5 s; tow-f 7 0 0
+neither | tow:low-loader, winch cable, KX308 excavator | live false "tow-failed" by the lowloader, stands at 65.3,-14.0, 106.8 u fro 2 0 0 | ours false "tow-failed" by the lowloader, stands at 100.0,-22.0, 149.1 u from the spot, 20 s 22.2 0 0
+neither | tow:wheel-lift pickup from beside East Road | live false "tow-failed" by the wrecker, stands at 100.0,-22.0, 88.8 u from  2 0 0 | ours false "tow-failed" by the wrecker, stands at 100.0,-22.0, 88.8 u from the spot, 0 s; tow-f 2.1 0 0
+neither | parts:to the shop | live false false 7.8 0 0 | ours false false 8.3 0 0
+neither | scooter:to its dock | live false 41.5 u from the dock 1 0 0 | ours false 41.5 u from the dock 1 0 0
+neither | haul:airplane on its trailer | live false there false in trailer, home "not begun" in trailer | Over the p 786.6 4.42 0 | ours false there false in trailer, home "not begun" in trailer | Over the pass to the north yar 790.5 2.62 0
+better | own:shapeTheValleyOnMyOwn | live needs-materials 0 0 0 | ours true 345.1 0 0
+better | own:plantActivity | live false 274 0.7 0 | ours true 1289.3 0.2 0
+better | quarry:shift | live machine out of reach 781.6 2.79 0 | ours true 2155.4 0.2 0
+both played 125 live 125 ours 125

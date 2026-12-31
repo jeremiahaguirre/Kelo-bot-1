@@ -1,0 +1,1 @@
+const [,,d,a,b,st=0.3]=process.argv,r=JSON.parse(require('fs').readFileSync(__dirname+'/'+d+'/rig.json'))[0];let l=-9;for(const q of r.log)if(q.t>a&&q.t<b&&q.t-l>=st-.02){l=q.t;console.log(q.t,'d',q.d,'v',q.v,'all',q.all,'off',q.off,'cab',q.cab,'at',q.at+'',String(q.V||'').replace(/fades (\d+).*lens/,'f$1 lens').slice(0,190))}

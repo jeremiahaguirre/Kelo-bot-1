@@ -9,6 +9,8 @@
 //   - it names a changed source file (e.g. 'look.js' or path.join(..., 'look.js'));
 //   - it uses a top-level name (function/const/let/class) that a changed js/ game script declares (they share one global scope);
 //   - it reads through the whole js folder (a guard over all scripts) and any js/ script changed;
+//   - it reads through a whole other folder (scripts/, desktop/, tools/, tests/) and anything in that one changed: a script that set the graphics level by itself was
+//     seen by no round, 2026-12-31;
 //   - a changed js/ script puts a machine in the Workshop (registerWorkshopMachine) and it asks what stands there: a post moved in one file stood across the
 //     pallet truck's way, which only tests/line-floor1 knew, 2026-12-29;
 //   - it reads a whole folder of models and a model in that folder changed, or the script in tools/blender/ that makes it (BUG-555);
@@ -73,6 +75,8 @@ for (const t of tests) {
   if (/^tests\/(bundle-load|guard-names)\.test\.js$/.test(t) && (anyBundleChange || anyJsChange)) { picked.set(t, 'bundle changed'); continue; }
   const text = fs.readFileSync(path.join(ROOT, t), 'utf8');
   if (anyJsChange && /readdirSync\(/.test(text) && /['"`]js['"`]/.test(text)) { picked.set(t, 'reads all of js/'); continue; }
+  const folder = /readdirSync\(/.test(text) && ['scripts', 'desktop', 'tools', 'tests'].find(d => [...changed].some(c => c.startsWith(d + '/')) && new RegExp(`['"\`/]${d}['"\`/]`).test(text));
+  if (folder) { picked.set(t, `reads all of ${folder}/`); continue; }
   if (putsMachine && /workshopMachinesOn|WORKSHOP_MACHINES|machineStand/.test(text)) { picked.set(t, 'what stands in the Workshop'); continue; }
   const ids = new Set(text.match(/[A-Za-z_$][\w$]*/g) || []);
   const whole = /readdirSync\(/.test(text) && /\.glb/.test(text) && [...modelDirs].find(d => new RegExp(`['"\`/]${d}['"\`/]`).test(text));

@@ -53,3 +53,11 @@ it('a join is not called off for ever by a thing that never stands still', () =>
     w.off.n = 0; for (let i = 0; i < 900; i++) { g.rotation.y += 0.1; w.go(1, 16); } assert.equal(w.off.n, 0, 'called off ' + w.off.n + ' times');
   } finally { w.done(); }
 });
+it('put elsewhere or turned: out of the joined shape in the same frame, before it is drawn (chunkMovedWatch)', () => {
+  const w = world(200, '; this.off = () => chunkMovedWatch();'); w.watch = w.off; try {
+    const all = w.joined(); w.watch(); let n = 0; const now = what => { n++; w.scene.updateMatrixWorld(); w.watch(); w.same(what); assert.equal(w.joined(), all - n, what); };
+    w.things[2].position.x += 3; now('put elsewhere'); w.things[3].rotation.y += 1; now('turned'); w.things[4].position.y += 0.1; now('lifted a little');
+    w.watch(); assert.equal(w.joined(), all - n, 'nothing moved, nothing goes');
+    const inShed = w.shed.children.length; w.shed.position.x += 2; n += inShed - 1; now('a whole shed'); w.go(60); w.same('and later');
+  } finally { w.done(); }
+});

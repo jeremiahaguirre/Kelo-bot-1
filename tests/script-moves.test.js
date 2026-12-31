@@ -76,3 +76,17 @@ it('a tree it pushes over goes over about its foot and on before the blade, neve
   tree.updateMatrixWorld(true); box.setFromObject(tree);
   assert.ok(on > 0.5, `shoved on by ${on}`); assert.ok(box.min.x > 1.9 + 3.5, `its foot ahead of the blade: ${box.min.x}`);
 });
+
+it('BUG-780: what he drives out of the way goes beside the roads; onto one only where there is nothing else', async () => {
+  const play = async onRoad => {
+    const w = world(), v = w.car('a', 0, 0), went = [];
+    Object.assign(w, { WATER_LEVEL: -5, onKeloRoad: onRoad, vsInDrawn: () => ({ max: 0 }), driveVehicle: async (q, to) => { went.push({ x: to.x, z: to.z }); q.x = to.x; q.z = to.z; w.put('a', to.x, to.z); return true; } });
+    const ok = await w.ask("smMakeWay(() => (Math.hypot(v.x, v.z) < 5 ? ['a'] : []), (x, z, r) => Math.hypot(x, z) > 5 + r, 'my airplane')", { v });
+    return { ok, at: went[went.length - 1], n: went.length };
+  };
+  const free = await play(() => false); assert.ok(free.ok); assert.ok(Math.abs(free.at.z) < 0.1, 'no road: straight on or back, the nearest');
+  const road = (x, z, pad = 0) => Math.abs(z) < 4 + pad || Math.abs(x) < 4 + pad;   // (a crossing: straight on and to the side is road)
+  const off = await play(road); assert.ok(off.ok); assert.equal(off.n, 1); assert.equal(road(off.at.x, off.at.z), false, JSON.stringify(off.at));
+  const past = await play((x, z, pad = 0) => Math.hypot(x, z) < 18 + pad); assert.ok(past.ok); assert.ok(Math.hypot(past.at.x, past.at.z) > 18, 'past it on the same line');
+  const all = await play(() => true); assert.ok(all.ok, 'nothing but road: there all the same'); assert.equal(all.n, 1);
+});

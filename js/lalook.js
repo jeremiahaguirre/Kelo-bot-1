@@ -66,6 +66,14 @@ function laLookTerrainMaterial(W) {
           // (Low lays one picture once: its rows showed all the way to the hills. There the grain is gone sooner, the wide patches stay)
           .replace('smoothstep( 22.0, 120.0, length( vViewPosition ) ) * 0.75', '( KELO_DETAIL > 0 ? smoothstep( 22.0, 120.0, length( vViewPosition ) ) * 0.75 : smoothstep( 5.0, 34.0, length( vViewPosition ) ) * 0.96 )')
           .replace('float kShore = ( 1.0 - smoothstep(', 'float kShore = 0.0 * ( 1.0 - smoothstep(')
+          // (what is never seen here is not worked out, BUG-790; the picture is the same to the last bit: no forest of home's lies here; without grass the
+          // noise that breaks it up decides nothing; the relief has faded to nothing 60 and 110 off; no moss lies on flat stone or under a ledge)
+          .replace('if ( kSnowy || wDirt > 0.0 ) for ( int i', 'if ( kSnowy ) for ( int i')
+          .replace(/\n\treflectedLight\.indirectDiffuse \*= 1\.0 \+ [^\n]*kWood[^\n]*;/, '')
+          .replace('{\n\t\tfloat kN = keloFbm(', 'if ( wGrass > 0.0 ) {\n\t\tfloat kN = keloFbm(')
+          .replace('if ( kGd > 0.01 ) {', 'if ( kGd > 0.01 && length( vViewPosition ) < 60.0 ) {')
+          .replace('if ( kSd > 0.01 ) {', 'if ( kSd > 0.01 && length( vViewPosition ) < 110.0 ) {')
+          .replace('smoothstep( 0.35, 0.7, keloFbm( vKeloW.xz * 0.2 ) )', '( kFlat < 1.0 && normalize( vKeloN ).y > 0.5 ? smoothstep( 0.35, 0.7, keloFbm( vKeloW.xz * 0.2 ) ) : 0.0 )')
           // the dry land (js/laland.js): bare earth breaks into patches of straw-coloured grass, wide and ragged, with greyer stretches
           // (dry, earth and dry grass never shine; the rain, js/matterstate.js, darkens them, and they soak it up: no mirror toward the sun)
           .replace('roughnessFactor = kRough;', 'roughnessFactor = kRough; float kEarth = 1.0 - wSand / max( kSum, 0.001 ); roughnessFactor = max( kRough, 0.94 * kEarth );')
@@ -75,14 +83,16 @@ function laLookTerrainMaterial(W) {
 		diffuseColor.rgb *= 1.0 + 0.4 * wDirt;
 		float kDry = keloFbm( vKeloW.xz * 0.034 ) * 0.72 + keloNoise( vKeloW.xz * 0.41 ) * 0.28;
 		kDry = smoothstep( 0.4, 0.58, kDry ) * wDirt;
+		if ( kDry > 0.0 ) {
 		vec3 kStraw = mix( vec3( 0.49, 0.38, 0.18 ), vec3( 0.33, 0.29, 0.155 ), smoothstep( 0.42, 0.7, keloNoise( vKeloW.xz * 0.011 + 5.0 ) ) );
 		diffuseColor.rgb = mix( diffuseColor.rgb, kStraw, kDry * 0.8 );
+		}
 		wGrass += kDry * 0.9; wDirt -= kDry * 0.9;
 	}
 	float kSum = wSnow + wGrass + wSand + wDirt + wRock;`);
       };
       // (its own compiled program: the home ground's shader text is different)
-      mat.customProgramCacheKey = () => 'la-terrain3|' + (mat.defines.KELO_BLEND || 0) + '|' + (mat.defines.KELO_DETAIL || 0);
+      mat.customProgramCacheKey = () => 'la-terrain4|' + (mat.defines.KELO_BLEND || 0) + '|' + (mat.defines.KELO_DETAIL || 0);
       mat.userData.laLook = 'terrain';
       return mat;
     }

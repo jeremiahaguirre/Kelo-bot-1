@@ -113,8 +113,10 @@ function practiceWaypoint(v, kind, level, i) {
       const reach = /^(air|snowmobile)$/.test(kind) ? Math.min(160, 60 + level * 8 + i * 10) : 10 + level * 3 + i * 2;
       if (!/^(air|balloon|boat|snowmobile)$/.test(kind)) return null;   // (on wheels and tracks: a real place, practicePlace, or no practice)
       for (let n = 0; n < 60; n++) {
-        const a = Math.random() * Math.PI * 2;
-        const x = v.x + Math.cos(a) * reach, z = v.z + Math.sin(a) * reach;
+        const a = Math.random() * Math.PI * 2, far = reach + (kind === 'air' ? Math.floor(n / 6) * 6 : 0);
+        const x = v.x + Math.cos(a) * far, z = v.z + Math.sin(a) * far;
+        // (by air: today's whole valley, and only where it can set down. Its pad stands at x 205, past the old ground's edge: every try failed, BUG-774)
+        if (kind === 'air' && typeof airLandingClear === 'function') { if (z <= 8.6 && airLandingClear(x, z)) return { x: Math.round(x * 10) / 10, z: Math.round(z * 10) / 10 }; continue; }
         if (x < WORLD_MIN_X + 3 || x > WORLD_MAX_X - 3 || z < WORLD_VALLEY_MIN_Z + 3) continue;
         if (kind === 'boat') { if (z > 11 && z > siteShoreZ(x) + 4 && z < WORLD_MAX_Z + 30) return { x, z: Math.max(12, z) }; continue; }
         if (z > 8.6) continue; // land and air practice stays over land

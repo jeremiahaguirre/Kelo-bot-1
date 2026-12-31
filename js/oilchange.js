@@ -620,6 +620,9 @@ function oilDuckWanted() {
       if (x < R.in - R.half) return p && Math.abs(dx + Math.sin(indoorTrip.rotY) * R.head) + 0.28 > R.in ? 1 : 0;
       return x < R.out + R.half || (x < R.out + R.half + R.ahead && to * Math.sign(dx) < x - 0.05) ? 1 : 0;
     }
+// (all but standing until he is down: he set off right beside the lift, and was under the runway in 0.3 s)
+function oilDuckPace() { return oilJob && oilDuck.k < 0.9 && oilDuckWanted() ? 0.1 : 1; }
+if (typeof indoorPace === 'function') { const oilBasePace = indoorPace; indoorPace = function () { return oilBasePace.apply(this, arguments) * oilDuckPace(); }; }
 if (typeof finishKeloPose === 'function') {
   const oilBasePose = finishKeloPose;
   finishKeloPose = function (t) {

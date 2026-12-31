@@ -23,18 +23,18 @@ def linkage(tx, ty, px, py, long, zp, hx, m='frame_dark', zb=.4825):
     ctl_link_top, the top link from its bracket (tx, ty), drawn as long as from there to the mast's pin at the hitch hx, its turnbuckle's handle out to the left, where he takes it (FARM_GRIPS.link)."""
     ly = ty + .12; a = long*.5
     with same(steel=m):
-        box(tx-.03, tx+.06, ty-.07, ly+.05, -.05, .05, m, 0); cyl((px-long*.12, ly, -zp-.05), (px-long*.12, ly, zp+.05), .040, m, seg=10)
-        for s in both(): box(px-.05, px+.09, py-.07, py+.08, zp-.045, zp+.030, m, .008)
+        box(tx-.03, tx+.06, ty-.07, ly+.05, -.05, .05, m, 0); cyl((px-long*.12, ly, -zp-.05), (px-long*.12, ly, zp+.05), .040, m, seg=8)
+        for s in both(): box(px-.05, px+.09, py-.07, py+.08, zp-.045, zp+.030, m, 0)
         with on(empty('ctl_link_low', (px, py, 0))):
             for s in both():
                 loft([[(x, y-h, z-.016), (x, y-h, z+.016), (x, y+h, z+.016), (x, y+h, z-.016)] for x, y, z, h in ((.02, 0, zp, .035), (-long*.5, .01, (zp+zb)/2, .050), (-long+.03, 0, zb, .036))], m)
-                cyl((-long, 0, zb-.030), (-long, 0, zb+.030), .055, 'steel', seg=12); cyl((0, 0, zp-.04), (0, 0, zp+.04), .032, 'steel', seg=8)
+                cyl((-long, 0, zb-.030), (-long, 0, zb+.030), .055, 'steel', seg=10); cyl((0, 0, zp-.04), (0, 0, zp+.04), .032, 'steel', seg=6)
         with on(empty('ctl_link_lift', (px-long*.12, ly, 0))):
             for s in both(): loft([[(x, -.034*k, zp-.02), (x, -.034*k, zp+.02), (x, .034*k, zp+.02), (x, .034*k, zp-.02)] for x, k in ((.05, 1.5), (-a*.7, 1), (-long*.38-.03, .8))], m)
         with on(empty('ctl_link_rod', (px-long*.5, py, 0))):
             h = ly - py; z = (zp+zb)/2
-            for s in both(): cyl((0, 0, z), (0, h, zp), .016, 'steel', seg=8); cyl((0, h*.35, z), (0, h*.66, zp), .030, m, seg=8); cyl((0, 0, z-.03), (0, 0, z+.03), .028, 'steel', seg=8); cyl((0, h, zp-.03), (0, h, zp+.03), .026, 'steel', seg=8)
+            for s in both(): cyl((0, 0, z), (0, h, zp), .016, 'steel', seg=6); cyl((0, h*.35, z), (0, h*.66, zp), .030, m, seg=6); cyl((0, 0, z-.03), (0, 0, z+.03), .028, 'steel', seg=6); cyl((0, h, zp-.03), (0, h, zp+.03), .026, 'steel', seg=6)
         d = math.hypot(tx - hx, .15)
         with on(empty('ctl_link_top', (tx, ty, 0))):
-            cyl((0, 0, 0), (-d, 0, 0), .019, 'steel', seg=8); cyl((-d*.27, 0, 0), (-d*.73, 0, 0), .032, m, seg=10); rail([(-d*.5, 0, -.02), (-d*.5, -.02, -.09), (-d*.5, -.055, -.21)], .008, 'steel', .03); cyl((-d*.5, -.040, -.155), (-d*.5, -.058, -.222), .013, m, seg=8); cyl((-d*.5-.022, 0, 0), (-d*.5+.022, 0, 0), .040, m, seg=6)
-            for x in (0, -d): cyl((x, 0, -.028), (x, 0, .028), .040, 'steel', seg=10)
+            cyl((0, 0, 0), (-d, 0, 0), .019, 'steel', seg=6); cyl((-d*.27, 0, 0), (-d*.73, 0, 0), .032, m, seg=8); rail([(-d*.5, 0, -.02), (-d*.5, -.02, -.09), (-d*.5, -.055, -.21)], .008, 'steel', 0, 4); cyl((-d*.5, -.040, -.155), (-d*.5, -.058, -.222), .013, m, seg=6); cyl((-d*.5-.022, 0, 0), (-d*.5+.022, 0, 0), .040, m, seg=6)
+            for x in (0, -d): cyl((x, 0, -.028), (x, 0, .028), .040, 'steel', seg=8)

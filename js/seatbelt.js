@@ -197,4 +197,4 @@ function seatbeltFrame(dt) {
       const H2 = seatbeltLay(S.at, S.low, b, inv, S.cut[1], fresh); seatbeltDraw(SEATBELT.steps + 1, S.at, H2, [null, null]);
       S.mesh.geometry.attributes.position.needsUpdate = S.mesh.geometry.attributes.normal.needsUpdate = true;
     }
-if (typeof keloEveryFrame === 'function') { let was = null; keloEveryFrame(() => { const now = performance.now(), dt = was === null ? 0 : Math.max(0, Math.min(0.1, (now - was) / 1000)); was = now; seatbeltFrame(dt); }); }
+if (typeof keloEveryFrame === 'function') { let ran = null, was = 0; keloEveryFrame(() => { ran = ran || keloClock(); const last = was; was = ran(); seatbeltFrame((was - last) / 1000); }); }

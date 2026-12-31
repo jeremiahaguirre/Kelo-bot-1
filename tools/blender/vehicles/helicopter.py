@@ -181,15 +181,15 @@ def cabin_seat(m):
         pad_([(-.312, .470), (-.304, .50), (-.308, .56), (-.328, .588), (-.366, .582), (-.370, .470)], -.098, .098, m, .035)       # (narrow enough for his belt to go by)
     # (all of his seat but its cushions is a part of its own: it goes ahead on the rail with them, js/kelo-cab.js keloCabSlideSeat)
     with on(empty('ctl_seat')) if m == 'seat' else nullcontext(), at(.15, CUSH, SZP):
-        prism([(-.29, -.06), (-.345, .46), (-.361, .455), (-.315, -.06)], -.195, .195, 'console_grey', b=.006)       # (its shell; narrow behind the head cushion, the belts go by it)
-        prism([(-.335, .40), (-.368, .56), (-.386, .56), (-.357, .40)], -.090, .090, 'console_grey', b=.006)
+        prism([(-.29, -.06), (-.345, .46), (-.361, .455), (-.315, -.06)], -.195, .195, 'console_grey', b=0)       # (its shell; narrow behind the head cushion, the belts go by it)
+        prism([(-.335, .40), (-.368, .56), (-.386, .56), (-.357, .40)], -.090, .090, 'console_grey', b=0)
         for z in (-.09, .09): cyl((-.318, .42, z), (-.325, .52, z), .008, 'bit_steel', seg=4)
         # the lap belt: from the frame up both sides of the cushion; his is worn low over his lap by him, the empty seat's lies shut across the cushion
         for z in (-.206, .206) if m != 'seat' else (): prism([(-.235, -.10), (-.19, -.10), (-.12, .045), (-.165, .045)], z - .005, z + .005, 'seat_web', b=0)
         if m != 'seat':
             plate([(-.165, .027, -.208), (-.120, .027, -.208), (-.120, .024, .208), (-.165, .024, .208)], .003, 'seat_web'); box(-.175, -.110, .022, .042, .03, .10, 'bit_steel', .004); box(-.160, -.125, .042, .046, .045, .085, 'knob_red', 0)
         else:       # his buckle, on its stalk at the inner side of the cushion (the tongue goes in from above)
-            prism([(-.200, -.10), (-.168, -.10), (-.118, .040), (-.150, .040)], -.226, -.206, 'bit_black', b=.002); box(-.160, -.110, .035, .105, -.236, -.216, 'bit_black', .004); box(-.152, -.118, .080, .1055, -.238, -.234, 'knob_red', 0)
+            prism([(-.200, -.10), (-.168, -.10), (-.118, .040), (-.150, .040)], -.226, -.206, 'bit_black', b=0); box(-.160, -.110, .035, .105, -.236, -.216, 'bit_black', .004); box(-.152, -.118, .080, .1055, -.238, -.234, 'knob_red', 0)
     # the shoulder strap from its reel on the wall: over the empty seat's back down to the lap belt
     y, z = (1.552, SZP + .135) if m != 'seat' else BELT_REEL[1:]; box(-.535, -.475, y-.052, y+.048, z-.035, z+.035, 'console_grey', .010); box(-.480, -.470, y-.017, y+.013, z-.026, z+.026, 'bit_black', 0)
     if m != 'seat':
@@ -198,14 +198,14 @@ def cabin_seat(m):
         return
     # his: one strap from the reel through its tongue to a bolt low on the seat's outer side. Not worn it hangs beside the seat (ctl_belt); worn it is drawn over
     # his body by js/seatbelt.js, from the same three places (mark_belt_*), and only the tongue (ctl_tongue) is this one still
-    cyl((BELT_LOW[0], BELT_LOW[1], SZP + .190), (BELT_LOW[0], BELT_LOW[1], BELT_LOW[2] + .006), .014, 'bit_steel', seg=8)
+    cyl((BELT_LOW[0], BELT_LOW[1], SZP + .190), (BELT_LOW[0], BELT_LOW[1], BELT_LOW[2] + .006), .014, 'bit_steel', seg=6)
     with on(empty('ctl_belt')):
         Q = [BELT_REEL, (-.27, 1.21, .487), BELT_HANG, BELT_LOW]
         W = [Vector((0, 0, .023)), Vector((.010, .014, .006)).normalized()*.023, Vector((.014, .012, .002)).normalized()*.023, Vector((.023, 0, 0))]
         Q = [Vector(q) for q in Q]
         for a, b, u, v in zip(Q, Q[1:], W, W[1:]): plate([a - u, a + u, b + v, b - v], .003, 'seat_web')
     with on(empty('ctl_tongue', BELT_HANG)):       # (its plate points down along -y, into the buckle; the strap goes through the slot in its head, along x)
-        box(-.030, .030, -.004, .018, -.0035, .0035, 'bit_black', .003); box(-.011, .011, -.040, -.004, -.0015, .0015, 'bit_steel', 0)
+        box(-.030, .030, -.004, .018, -.0035, .0035, 'bit_black', 0); box(-.011, .011, -.040, -.004, -.0015, .0015, 'bit_steel', 0)
     empty('mark_belt_reel', BELT_REEL); empty('mark_belt_low', BELT_LOW); empty('mark_belt_buckle', (.15 - .135, CUSH + .105, SZP - .226))
 
 # --- The cockpit: floor, seats on their boxes, console with the instruments, pedals, the two flying controls

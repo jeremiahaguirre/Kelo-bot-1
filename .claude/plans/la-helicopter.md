@@ -58,3 +58,6 @@ Then: "And tint the windows better": dark smoked glass on all windows (canopy, s
 On his blue circle round the canopy (to LA helicopter #2, as it reports, 2026-12-31): "That is to mache up the sleek windshield design": the windshield as drawn, one dark smoked sweep from the hood over the roof with long soft light streaks and a slim dark edge, no upright bars showing through, no folds; the gold plate flush.
 On the new intake and the tinted windows (5e766dfdf, 2026-12-31), "Do the engine intake and the tinted windows look right to you now?": "Yes but make the intake instead of chrome colorful titanium": lip and duct in heat-coloured titanium (straw gold, violet, blue, shifting with the angle, satin), exhaust rings to match.
 On the titanium intake and exhaust (3abdcd2f2, titanium-7.jpg, 2026-12-31): "Yes": keep it.
+
+## View "Inside" (BUG-773)
+Jeremiah 2026-12-31: "For the helicopters and train allow for a another camera view inside with Kelo as well as the others". Camera out #8 builds one shared view (fix/camera-inside, one table: vehicle, cabin box, lens spots, glass walls). This helicopter's machine: cabin closed and right from every side, two or three lens spots named in metres from the cabin's middle; culling of outside trim must hold for this view and Eyes.

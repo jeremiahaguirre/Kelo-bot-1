@@ -1,7 +1,7 @@
 # Kelo-1
 
 ## Working preferences
-- Address the owner as "Jeremiah" in every reply, without exception.
+- Address the owner as "Jeremiah" in every reply, without exception. The coordinator: in every message he can see, the short lines while working too, and spoken to him, never about him as "he" (Jeremiah 2026-12-31: "You have stopped saying Jeremiah every time you talk to me").
 - State only what has been verified (read in the code, run, measured or seen); never guess or invent results. Say plainly when something is unverified.
 - Always keep `GEMINI.md` updated so Gemini knows the procedures and process set up here: the review process, the testing process and the level of thoroughness (section 4), plus the current status. Update it whenever the state or a procedure changes.
 

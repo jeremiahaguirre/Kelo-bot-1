@@ -1543,7 +1543,14 @@ function llRunOpen(ll, v, q) {
 // place (llWayOut); with a shorter run-in where the long one leaves none. North of the park at (72, -60) it let the excavator down facing a lane that is shut
 // to it: BUG-471. K.drops: none there, then the nearest place it can, no farther than K.reach, the machine goes on from there by itself. K.turns: where it only
 // gets in or out by turning back and on, that too (a broken-down machine, and no other place). null: nowhere
+// (from LL_FAR_PLACE.from units off on a place was taken with no look at whether the rig gets into it: home from the quarry with the excavator on it was sent to one with
+// no way in, stood 109 s at the quarry's edge and four times 20 to 65 s on the way, and let it down 78 u off. A short look each, ms in all; none by then: the first, as before)
+const LL_FAR_PLACE = { from: 260, looks: 12000, ms: 20000 };
 async function llPlaceFor(ll, v, K, foot, gl, here) {
+      const far = { first: null, at: performance.now() };
+      return (await llPlaceForRun(ll, v, K, foot, gl, here, far)) || far.first;
+    }
+async function llPlaceForRun(ll, v, K, foot, gl, here, far) {
       const rampFoot = (llDeckRear(ll) - Math.cos(LL_RAMP.down) * LL_RAMP_LEN) * HV_U, heads = llHeadsAt(foot, K.heads);
       const poses = (list, run, at = foot) => llUnloadPoses(ll, at, gl, list, run, true, v);
       // (easy: with LL_EASY to spare on both sides all the way. A place it only gets to by a hair is the last choice: the paver's haul to a road by the
@@ -1553,7 +1560,9 @@ async function llPlaceFor(ll, v, K, foot, gl, here) {
           if (!(await llWayOut(ll, q.d, q.h, how === 'turns'))) continue;
           const to = { x: q.w.x, z: q.w.z, h: q.h + Math.PI / 2 };
           const route = how === 'turns' ? await llRouteTo(ll, here, to) : [to]; if (how === 'turns') to.shunt = true;
-          if (Math.hypot(to.x - here.x, to.z - here.z) < 260 && !(await articWayLooked(() => how === 'easy' ? articWayJob(ll, LL_ARTIC.sized(ll), here, to, [to], articRoom(ll, here, [to], LL_ROUND + LL_EASY, llHighWith(ll, v)), undefined, LL_WAY_LOOKS) : articWayJob(ll, LL_ARTIC.sized(ll), here, to, route), how === 'turns' ? ARTIC_SEEK.back : undefined)).length) continue;
+          const off = Math.hypot(to.x - here.x, to.z - here.z) >= LL_FAR_PLACE.from, looks = off ? LL_FAR_PLACE.looks : undefined;
+          if (off) { far.first = far.first || Object.assign(q, { how }); if (performance.now() - far.at > LL_FAR_PLACE.ms) return far.first; }
+          if (!(await articWayLooked(() => how === 'easy' ? articWayJob(ll, LL_ARTIC.sized(ll), here, to, [to], articRoom(ll, here, [to], LL_ROUND + LL_EASY, llHighWith(ll, v)), undefined, looks || LL_WAY_LOOKS) : articWayJob(ll, LL_ARTIC.sized(ll), here, to, route, undefined, undefined, looks), how === 'turns' ? ARTIC_SEEK.back : undefined)).length) continue;
           return q;
         }
         return null;

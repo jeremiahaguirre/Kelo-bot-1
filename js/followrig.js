@@ -97,7 +97,7 @@ function fcamRigStep(dt) {
   if (!root) { fcamRigLetGo(); return false; }
   R.indoors = !state.riding && !(typeof laTrip !== 'undefined' && laTrip.kuber);
   if (R.root !== root) {
-    R.root = root; R.raw = null; R.a = R.b = null; R.yawV = 0; R.off = 0; R.zoom = 1; R.go = null; R.begun = false; R.along = new Map(); R.wrote = null; R.base = exploreCam.goal.dist; R.pitch = exploreCam.goal.pitch; R.turnAt = now; R.seen = R.lift = R.liftTo = R.lowT = R.shutT = R.side = R.sideTo = R.backT = 0; R.near = R.nearTo = 1; R.pick = null;
+    R.root = root; R.raw = null; R.a = R.b = null; R.yawV = 0; R.off = 0; R.zoom = 1; R.go = null; R.begun = false; R.along = new Map(); R.wrote = null; R.base = exploreCam.goal.dist; R.pitch = exploreCam.goal.pitch; R.turnAt = now; R.seen = R.lift = R.liftTo = R.lowT = R.shutT = R.side = R.sideTo = R.backT = R.swingT = 0; R.near = R.nearTo = 1; R.pick = null;
     root.updateWorldMatrix(true, true); fcamRigList(); R.listAt = now; R.at = 0; R.run = fcamRigNone();
     for (const o of R.meshes) fcamRigAdd(o, R.run); fcamRigDone(now);
     if (R.raw) for (let i = 0; i < 3; i++) { R.lo[i] = R.raw[i]; R.hi[i] = R.raw[i + 3]; }
@@ -184,8 +184,11 @@ function fcamRigTry(S, behind, c) {
   return c.hid < 2;   // (a post before one of them is nothing)
 }
 const fcamRigLow = { side: 0, lift: 0, near: 1 };
+// How fast it goes round to the side (rad a second): no faster than the lens may go; and is it on its way there now?
+const fcamRigPace = () => Math.min(0.9, 15 / Math.max(8, fcamRig.base || 8));
+const fcamRigSwings = () => Boolean(fcamRig.root) && !fcamRig.indoors && fcamRig.swingT > 0;
 const fcamRigWorth = c => c.room - c.hid * 0.1 - Math.abs(c.side) * 0.05;
-function fcamRigTake(c) { const R = fcamRig; R.sideTo = c.side; R.liftTo = c.lift; R.nearTo = c.near; R.shutT = R.backT = R.lowT = 0; }
+function fcamRigTake(c) { const R = fcamRig, turn = Math.abs(c.side - (R.side || 0)); if (turn > 0.06) R.swingT = 0.8 + turn / (fcamRigPace() * (c.side ? 1 : 0.5)); R.sideTo = c.side; R.liftTo = c.lift; R.nearTo = c.near; R.shutT = R.backT = R.lowT = 0; }
 function fcamRigLift(yaw, behind, dt) {
   const R = fcamRig; if (R.indoors) { R.sideTo = 0; R.nearTo = 1; fcamRigLiftIn(yaw, R.base * R.zoom, dt); return; }
   const S = fcamView.s;
@@ -282,7 +285,7 @@ function fcamRigGoal(g, dt) {
   fcamRigMid(g.target);
   const behind = R.root.rotation.y - Math.PI / 2;
   // (round to the side no faster than the lens may go, and back at half that)
-  { const to = (R.sideTo || 0) - (R.side || 0), most = Math.min(0.9, 15 / Math.max(8, R.base || 8)) * (R.sideTo ? 1 : 0.5) * dt; if (!R.go) R.side = (R.side || 0) + Math.max(-most, Math.min(most, to)); }
+  { const to = (R.sideTo || 0) - (R.side || 0), most = fcamRigPace() * (R.sideTo ? 1 : 0.5) * dt; R.swingT = Math.max(0, (R.swingT || 0) - dt); if (!R.go) R.side = (R.side || 0) + Math.max(-most, Math.min(most, to)); }
   const d = fcamWrapAngle(behind + (R.side || 0) - g.yaw);
   if (mine) R.yawV = 0; else {
     // (a spring with no overshoot: a small correction at the wheel and back is over before the view has moved)

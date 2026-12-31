@@ -15,7 +15,7 @@ const LA_PH_LOOKS = /*looks*/ {
   "boucle": { "scan": "boucle", "wide": 0.33, "finish": "wool" }, "sage": { "scan": "boucle", "wide": 0.30, "tint": "#666b45", "finish": "wool" }, "rustwool": { "scan": "boucle", "wide": 0.14, "tint": "#b86a40", "finish": "wool" }, "sagewool": { "scan": "boucle", "wide": 0.14, "tint": "#a0a785", "finish": "wool" },
   "viola": { "scan": "viola", "wide": 3.6, "finish": "marble", "place": true }, "arabescato": { "scan": "arabescato", "wide": 2.6, "finish": "marble" },
   "piano": { "tint": "#0b0a0a", "rough": 0.07, "shine": 0.4, "finish": "painted" }, "black": { "tint": "#1d1e20", "rough": 0.42, "metal": 0.7, "finish": "steel" }, "bronze": { "tint": "#71502f", "rough": 0.36, "metal": 1, "finish": "brass" }, "brass": { "tint": "#c9a160", "rough": 0.24, "metal": 1, "finish": "brass" },
-  "champagne": { "tint": "#b39a7a", "rough": 0.3, "metal": 1, "finish": "brass" }, "led": { "tint": "#fff8ee", "rough": 0.4, "night": "#ffcb92", "on": 1.25, "double": true, "finish": "painted" },
+  "champagne": { "tint": "#b39a7a", "rough": 0.3, "metal": 1, "finish": "brass" }, "led": { "tint": "#fff8ee", "rough": 0.4, "night": "#ffd8ac", "on": 1.25, "double": true, "finish": "painted" },
   "steel": { "tint": "#b9bcbe", "rough": 0.32, "metal": 1, "finish": "steel" }, "castgold": { "tint": "#a9813f", "rough": 0.42, "metal": 1, "finish": "brass" }, "zinc": { "tint": "#878178", "rough": 0.5, "metal": 0.0, "finish": "painted" }, "spandrel": { "tint": "#3f4f4a", "rough": 0.35, "metal": 0.4, "finish": "painted" },
   "props": { "scan": "props", "whole": true, "double": true, "finish": "painted" }, "books": { "scan": "books", "whole": true, "shine": 0.3, "finish": "books" },
   "shade": { "scan": "linen", "wide": 0.27, "tint": "#fff3dd", "night": "#ffc27a", "on": 1.1, "finish": "canvas" }, "bulb": { "tint": "#fff1d8", "rough": 0.4, "night": "#ffd6a0", "on": 1.4 }, "opal": { "tint": "#fff6ea", "rough": 0.25, "night": "#ffe0b4", "on": 1.1 }, "striplight": { "tint": "#fff1d8", "rough": 0.5, "night": "#ffcf94", "on": 0.9 }, "downlight": { "tint": "#fff6ea", "rough": 0.4, "night": "#ffe2ba", "on": 1.3 },
@@ -69,25 +69,30 @@ function laPhBoards(rects, y, lights) {
     }
 
 // The rooms with their own light, by the name of their model. inside: metres, the lens in there draws the room's own walls first (x, y, z from and to); up, roof: which parts hide with the
-// upper floor and with the ceiling, the others with the main floor; light: what is different from LA_PH_LIGHT
+// upper floor and with the ceiling, the others with the main floor; light: what is different from LA_PH_LIGHT;
+// hides: what cannot be seen from in there (measured lines over the void's edges; below: all rooms of the main floor but the great one): it is not drawn
 const LA_PH_ROOMS = {
   great: { inside: [[-0.2, -0.5, 0], [18.4, 7.2, 22]], up: /^library$/, roof: /^ceiling$/ },
-  master: { inside: [[10.02, 3.5, 16.47], [16.66, 7.2, 22]], up: /^library$/, roof: /^ceiling$/ },
-  gallery: { inside: [[14.96, 3.5, 6.5], [30, 7.2, 15.45]], up: /^library$/, roof: /^ceiling$/, light: { lamps: 1.5 } },   // (far from the glass: its lamps are on by day)
-  hall: { inside: [[18.36, -0.5, 7], [29.8, 3.42, 16.47]], up: /^library$/, roof: /^ceiling$/, light: { lamps: 1.5 } },
-  kitchen: { inside: [[15.82, -0.5, 16.47], [17.46, 3.42, 22]], up: /^library$/, roof: /^ceiling$/ },
+  master: { hides: ['hall', 'kitchen', 'below'], inside: [[10.02, 3.5, 16.47], [16.66, 7.2, 22]], up: /^library$/, roof: /^ceiling$/ },
+  gallery: { hides: ['hall', 'kitchen', 'below'], inside: [[14.96, 3.5, 6.5], [30, 7.2, 15.45]], up: /^library$/, roof: /^ceiling$/, light: { lamps: 1.5 } },   // (far from the glass: its lamps are on by day)
+  hall: { hides: ['master', 'gallery'], inside: [[18.36, -0.5, 7], [29.8, 3.42, 16.47]], up: /^library$/, roof: /^ceiling$/, light: { lamps: 1.5 } },
+  kitchen: { hides: ['master', 'gallery'], inside: [[15.82, -0.5, 16.47], [17.46, 3.42, 22]], up: /^library$/, roof: /^ceiling$/ },
 };
 const laPhBakedKit = id => (LA_PH_KIT.rooms || {})[id];
 // All of them, and what they share: the boards beyond them, the pictures' coming, who is drawn first
 function* laPhBakedRooms(W, G, up, roof, nodes, floorY) {
-      const mats = laPhMaterials(W), ids = Object.keys(LA_PH_ROOMS).filter(laPhBakedKit); W.phRooms = {}; if (!ids.length) return;
+      const mats = laPhMaterials(W), ids = Object.keys(LA_PH_ROOMS).filter(laPhBakedKit).reverse();   // (the great room last: its box goes round the bedroom's)
+      W.phRooms = {}; if (!ids.length) return;
       const wp = (x, y, z) => { const q = laPhXZ(x, z); return [q.x + LA_ORIGIN.x, floorY + laM(y) + (LA_ORIGIN.y || 0), q.z + LA_ORIGIN.z]; };
       for (const id of ids) W.phRooms[id] = yield* laPhBakedOne(W, id, G, up, roof, nodes, floorY, wp);
       // (while the lens is in one of them, its own walls and floor are drawn first, then its things, then the rooms round it: what they hide of the town is not worked out; what one sees through keeps its place)
-      const boxes = ids.map(id => LA_PH_ROOMS[id].inside.map(c => new THREE.Vector3(...wp(...c)))), all = []; let inside = null;
+      const boxes = ids.map(id => LA_PH_ROOMS[id].inside.map(c => new THREE.Vector3(...wp(...c)))), all = [], sets = {}, groupsOf = id => sets[id] || (sets[id] = (() => { const L = [], n = new RegExp(`^la-ph-${id}-[a-z]+$`); G.traverse(o => { if (!o.isMesh && n.test(o.name)) L.push(o); }); G.children.forEach(o => { if (o.isMesh && o.name.startsWith(`la-ph-${id}-boards`)) L.push(o); }); return L; })()); let inside = null;
       W.ticks.push(() => {
         const c = camera.position, i = boxes.findIndex(([a, b]) => c.x > a.x && c.x < b.x && c.y > a.y && c.y < b.y && c.z > a.z && c.z < b.z), now = ids[i] || ''; if (now === inside) return; inside = now;
         if (!all.length) { const near = W.group.getObjectByName('la-ph-near'); if (near) near.traverse(o => { if (o.isMesh && !o.renderOrder && !o.material.transparent) all.push(o); }); }
+        const no = (LA_PH_ROOMS[now] || {}).hides || [], show = (o, on) => { if (o.visible !== on) { o.visible = on; o.userData.solidKept = !on; } };   // (solidKept: in his way all the same)
+        for (const id of ids) for (const g of groupsOf(id)) show(g, !no.includes(id));
+        const low = W.phLate && W.phLate.parts.room; if (low) for (const o of low.children) show(o, !no.includes('below'));
         for (const o of all) o.renderOrder = !now ? 0 : !o.name.startsWith(`la-ph-${now}-`) ? -1 : /-(plaster|floor|library|curtain|walnut)$/.test(o.name) ? -3 : -2;
       });
       // (beyond them the same boards in the old light)

@@ -3,7 +3,7 @@
 //   node .claude/handoffs/la-penthouse/cost.cjs <siteA> <siteB> <fast|balanced|high> [N rounds]     SPOTS=pool-13,fire-21   WIDE=640   VARS=<json file> { name: [on, off] }: js for the second build alone (siteA is then not opened), each against it as it is
 const path = require('path'), { serve, boot } = require('../../../scripts/perf-lib.cjs');
 const [A, B, LEVEL = 'balanced', N = 8] = process.argv.slice(2), WIDE = +(process.env.WIDE || 640);
-const V = { pool: [[-4.3, 1.6, 8.6], [-6.8, -1.4, 7.6]], steps: [[-4.2, 2.5, 7.6], [-6.6, -0.9, 4.6]], fire: [[1.9, 0.95, 24.6], [-0.4, 0.1, 25.75]], flames: [[0.5, 0.6, 25.2], [-0.3, 0.1, 25.7]], hearth: [[4.7, 1.3, 3.0], [4.55, 0.8, 0.5]], salon: [[8.6, 2.2, 12.2], [4.6, 2.3, 1]], glass: [[8.5, 1.65, 8], [-8, 1.6, 11]], deck: [[-0.7, 1.65, 6.5], [-13, 0.35, 15]] };
+const V = { bed: [[11.0, 5.45, 17.0], [15.6, 4.6, 19.7]], gallery: [[16.9, 5.4, 14.9], [17.1, 4.9, 6.6]], lobby: [[18.45, 1.6, 15.9], [22.9, 1.1, 13.9]], pool: [[-4.3, 1.6, 8.6], [-6.8, -1.4, 7.6]], steps: [[-4.2, 2.5, 7.6], [-6.6, -0.9, 4.6]], fire: [[1.9, 0.95, 24.6], [-0.4, 0.1, 25.75]], flames: [[0.5, 0.6, 25.2], [-0.3, 0.1, 25.7]], hearth: [[4.7, 1.3, 3.0], [4.55, 0.8, 0.5]], salon: [[8.6, 2.2, 12.2], [4.6, 2.3, 1]], glass: [[8.5, 1.65, 8], [-8, 1.6, 11]], deck: [[-0.7, 1.65, 6.5], [-13, 0.35, 15]] };
 const X = { plaza: [[150, 3, -10], [215, 34, -95]], street: [[184, 3, 2], [222, 31, -99]] };
 const SPOTS = (process.env.SPOTS || 'pool-13,steps-13,hearth-13,salon-13,glass-13,street-13,plaza-13,pool-21,fire-21,flames-21,salon-21,street-21').split(',');
 const at = p => [191.6 + 1.6 * p[0], 51.164 + 1.6 * p[1], -118.98 + 1.6 * p[2]], view = n => (X[n] || V[n].map(at));
@@ -14,6 +14,7 @@ const VARS = process.env.VARS ? JSON.parse(require('fs').readFileSync(process.en
     const wait = ms => new Promise(r => setTimeout(r, ms));
     window.__warp = true; decideNextAction = async () => {}; await ensureLaLoaded(); await laKitsReady(); laLife = async () => {}; laSetUnlocked(true, 'test');
     for (let i = 0; i < 1500 && !(laWorld && indoorTrip.pos); i++) { if (!laTrip.inLA) laTripTeleport(); await wait(100); }
+    if (typeof laPhComeNear === 'function') await laPhComeNear(laWorld);
     window.__h = 13; const wn = worldNow; worldNow = function () { return { ...wn.apply(this, arguments), hour: __h, isNight: __h > 19, season: __h > 19 ? 'Winter' : 'Summer', dayOfYear: __h > 19 ? 355 : 200 }; };
     exploreCameraUpdate = () => { if (window.__at) { camera.position.fromArray(__at[0]); controls.target.fromArray(__at[1]); camera.lookAt(...__at[1]); if (camera.fov !== 55) { camera.fov = 55; camera.updateProjectionMatrix(); } } return true; };
     controls.maxPolarAngle = Math.PI; controls.minPolarAngle = 0; controls.minDistance = 0; controls.maxDistance = 1e6;   // (else the lens is lifted: 'street' was seen from 34 u up)

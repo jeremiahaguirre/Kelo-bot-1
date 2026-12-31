@@ -456,7 +456,7 @@ function ltrStairCore(W, p, K, h, w = 2.8, d = 5.0, opts = {}) {
       const r = h / n, z0 = -t - 1.2;                    // the floor landing inside the door is 1.2 m deep
       ltrB(p, iw, 0.02, 1.2, K.concrete, 0, 0.01, -t - 0.6, { shadow: false });
       for (let i = 0; i < per; i++) ltrB(p, fw, r * (i + 1), tread, K.concrete, -iw / 2 + fw / 2, r * (i + 1) / 2, z0 - tread * (i + 0.5));
-      const zl = z0 - tread * per, land = Math.max(1.2, (d - t) + zl);
+      const zl = z0 - tread * per, land = Math.max(0.3, (d - t) + zl);   // (up to the back wall: 1.2 m at least stood out through it, in the penthouse's corridor as a bar in the air)
       ltrB(p, iw, 0.2, land, K.concrete, 0, r * per - 0.1, zl - land / 2);
       for (let i = 0; i < n - per; i++) ltrB(p, fw, 0.2, tread, K.concrete, iw / 2 - fw / 2, r * (per + i + 1) - 0.1, zl + tread * (i + 0.5));
       // handrails at 0.9 m above the nosings, on the walls and round the inside

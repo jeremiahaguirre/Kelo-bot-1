@@ -46,6 +46,11 @@ describe('where it is let down', () => {
     const r = await ask(`${FAR} let n = 0; LL_FAR_PLACE.ms = -1; articWayJob = function* () { n++; return []; }; const a = await llPlaceFor(L, x, K, { x: 70, z: -162 }, 0, here); return [a.d.x, n];`);
     assert.deepEqual(r, [70, 0]);
   });
+  it('with LA the row in the north yard has its own places, the nearest first, each with its heading; without LA, and elsewhere, none', async () => {
+    const r = await ask(`const at = { x: 80.65, z: -164 }, names = l => l.map(q => [q.x, q.z]); laExpansionOn = () => true; const a = llDropsKnown(at), far = llDropsKnown({ x: 80, z: 40 }), h = llHeadsAt(a[0], [Math.PI, 0]); laExpansionOn = () => false; const b = llDropsKnown(at);
+      return [names(a), a.every((q, i) => Number.isFinite(q.h) && (!i || q.r >= a[i - 1].r)), h, names(far).some(q => q[1] < -120), names(b).some(q => q[1] < -120)];`);
+    assert.deepEqual(r, [[[45, -148], [-30, -128]], true, [0, Math.PI], false, false]);
+  });
   it('not where the rig does not get out again', async () => {
     const r = await ask(`${PLACE} llWayOut = async (l, d) => d.x === 90; articWayJob = function* () { return [1]; }; return (await llPlaceFor(L, x, K, { x: 70, z: -162 }, 0, here)).d.x;`);
     assert.equal(r, 90);

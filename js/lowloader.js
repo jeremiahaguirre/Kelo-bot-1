@@ -1495,14 +1495,18 @@ function llUnloadRoom(ll, v, foot) {
 // KNOWN: open ground it was let down on (played), the first of all: that there is no way to a place takes the search seconds to find out. LA's
 // railway cuts the west field off from the yard: there only those east of it. Third: the rig's heading there, worked out for all eight: the
 // one it gets in and home again from, so that he need not try them all while he waits
-const LL_DROP = { NEAR: 60, STEP: 8, APART: 20, TRIES: 8, KNOWN: [[-3.7, -62, Math.PI], [-48, -31, Math.PI], [72, -35, Math.PI / 2], [88, -35.5, Math.PI / 2], [72, -53, Math.PI / 2]], EAST: 60 };
+const LL_DROP = { NEAR: 60, STEP: 8, APART: 20, TRIES: 8, KNOWN: [[-3.7, -62, Math.PI], [-48, -31, Math.PI], [72, -35, Math.PI / 2], [88, -35.5, Math.PI / 2], [72, -53, Math.PI / 2]], EAST: 60,
+      // with LA, for the row of machines in the north yard: the railway on its east side, his runway along the south, and at the row itself no place where the rig gets in and
+      // out again (looked for at 60 places round it): the lane behind the row, else the field west of it, and on from there on its own tracks (BUG-786)
+      YARD: { x: [0, 112], z: [-180, -140], at: [[45, -148, 0], [-30, -128, Math.PI / 2]] } };
+function llYardDrops(at) { const Y = LL_DROP.YARD; return typeof laExpansionOn === 'function' && laExpansionOn() && at.x > Y.x[0] && at.x < Y.x[1] && at.z > Y.z[0] && at.z < Y.z[1] ? Y.at.map(([x, z, h]) => ({ x, z, h, r: Math.hypot(x - at.x, z - at.z) })) : []; }
 function llDropsKnown(at, near = LL_DROP.NEAR) {
       const la = typeof laExpansionOn === 'function' && laExpansionOn();
-      return LL_DROP.KNOWN.filter(([x]) => !la || x > LL_DROP.EAST).map(([x, z, h]) => ({ x, z, h, r: Math.hypot(x - at.x, z - at.z) })).filter(p => p.r <= near).sort((p, q) => p.r - q.r);
+      return LL_DROP.KNOWN.filter(([x]) => !la || x > LL_DROP.EAST).map(([x, z, h]) => ({ x, z, h, r: Math.hypot(x - at.x, z - at.z) })).filter(p => p.r <= near).concat(llYardDrops(at)).sort((p, q) => p.r - q.r);
     }
 // The headings to try at a place: the known one first
 function llHeadsAt(at, heads) {
-      const k = LL_DROP.KNOWN.find(([x, z]) => Math.hypot(x - at.x, z - at.z) < 0.5);
+      const k = [...LL_DROP.KNOWN, ...LL_DROP.YARD.at].find(([x, z]) => Math.hypot(x - at.x, z - at.z) < 0.5);
       return k ? [k[2], ...heads.filter(h => Math.abs(h - k[2]) > 0.01)] : heads;
     }
 function llDropsNear(ll, v, at, from = 0) { return articAtOnce(llDropsSteps(ll, v, at, from)); }

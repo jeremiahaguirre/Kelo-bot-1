@@ -44,12 +44,12 @@ function biteFood(food) {
 // How long he takes over one of them: a bite and its chewing, times the bites
 function biteFoodMs(food) { const F = BITE_FOODS[food]; return F ? (F.states - 1) * F.s * 1000 : 0; }
 // --- What he buys to eat at a stall (tools/blender/items/models/la-food-bites.py): the same models, whole and after every bite -------------------------------
-// dish: it stands on the table before him and "piece" goes from it to his mouth (len: how far that sticks out of his fingers, metres). The others are in his
+// dish: it stands on the table before him and "piece" goes from it to his mouth (len: how far that sticks out of his fingers, metres; side: how high up the bowl's own side his palms are). The others are in his
 // right fist: fist, thick, tilt as above, tips: how far along `up` its end is after each bite (metres), which is what goes to his mouth
 const EAT_OUT = [
   { re: /\btacos?\b/i, file: 'items/fish-tacos-bites.glb', metres: 0.2, dish: true, len: 0.03, high: 0.05 },
   { re: /\bfunnel cakes?\b/i, file: 'items/funnel-cake-bites.glb', metres: 0.229, dish: true, len: 0.03, high: 0.035 },
-  { re: /\bsalad\b/i, file: 'items/salad-bowl-bites.glb', metres: 0.185, dish: true, len: 0.105, high: 0.075 },
+  { re: /\bsalad\b/i, file: 'items/salad-bowl-bites.glb', metres: 0.185, dish: true, len: 0.105, high: 0.075, side: 0.04 },
   { re: /\bcorn ?dogs?\b/i, file: 'items/corn-dog-bites.glb', metres: 0.216, fist: [-0.078, 0.022, 0], thick: 0.01, tilt: [-0.95, Math.PI / 2], up: [1, 0.022], tips: [0.108, 0.085, 0.06, 0.035, 0.01, -0.012] },
   { re: /\bpretzels?\b/i, file: 'items/soft-pretzel-bites.glb', metres: 0.155, fist: [0, 0.012, 0.048], thick: 0.012, tilt: [Math.PI / 2, 0] },
   { re: /\bcrepes?\b/i, file: 'items/crepe-cone-bites.glb', metres: 0.197, fist: [0, 0.06, 0], thick: 0.016, tilt: [-0.75, 0], up: [0, 0], tips: [0.197, 0.178, 0.158, 0.135, 0.11, 0.085] },
@@ -66,6 +66,8 @@ async function eatOutMeal(name) {
       if (piece) piece.visible = false;
       Object.assign(g.userData, { itemName: name, realModelFile: F.file, biteStates: 7, eatOut: F, piece });
       if (F.fist) g.userData.fist = { at: F.fist.slice(), thick: F.thick, tilt: F.tilt };
+      // (by the bowl itself, js/kelo-handoff.js keloGrips: its box holds the fork that is not to be seen yet as well, and he held it by the leaves)
+      if (F.side) { g.updateMatrixWorld(true); const b = new THREE.Box3(); g.traverse(o => { if (o.name === 'dish') b.expandByObject(o); }); if (!b.isEmpty()) g.userData.sideGrip = { x: (b.max.x - b.min.x) * 0.46 / g.scale.x, y: b.min.y / g.scale.y + F.side }; }
       return biteShow(g, 0);
     }
 // Where the end he bites is, in the world: from his palm as it is at this moment. (Asked for while his arms are being worked out, they are still in the pose

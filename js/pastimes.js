@@ -1007,6 +1007,15 @@ async function goSwimming(originLabel = 'Going for a Swim') {
 // --- The campfire ------------------------------------------------------------------------------
 let pastimeFire = null;
 let pastimeFireSitting = false;
+// The logs he sits on, from the middle of the fire (units), and how thick and wide one is
+const PASTIME_LOGS = [[-1.94, 0.52], [1.14, -1.65]], PASTIME_LOG = { r: 0.32, w: 1.25 };
+// The nearer log: where he stands before it, his back to it, and where he sits on it
+function pastimeLogSeat() {
+      const s = PASTIME_SPOTS.campfire;
+      return PASTIME_LOGS.map(([x, z]) => { const d = Math.hypot(x, z), at = r => ({ x: s.x + x / d * r, z: s.z + z / d * r });
+        return { stand: at(d - 0.62), sit: at(d + 0.04), face: Math.atan2(-x, -z), y: getAnalyticalGroundHeight(s.x + x, s.z + z) + 2 * PASTIME_LOG.r - 0.02 }; })
+        .sort((a, b) => Math.hypot(a.stand.x - state.botPos.x, a.stand.z - state.botPos.z) - Math.hypot(b.stand.x - state.botPos.x, b.stand.z - state.botPos.z))[0];
+    }
 
 function buildCampfire3D() {
       if (pastimeFire || typeof scene === 'undefined' || !scene) return;
@@ -1043,14 +1052,15 @@ function buildCampfire3D() {
         g.add(f);
         return f;
       });
-      // Two log seats to sit on
-      [[-1.5, 0.4], [0.9, -1.3]].forEach(([x, z]) => {
-        const seat = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.22, 1.1, 10), logMat);
-        seat.rotation.z = Math.PI / 2;
-        seat.rotation.y = Math.atan2(x, z) + Math.PI / 2;
-        seat.position.set(x, 0.22, z);
-        seat.castShadow = true;
+      // Two logs to sit on, lying across the way to the fire (they pointed at it), as high as such a log is: 40 cm
+      const cut = new THREE.MeshStandardMaterial({ color: 0xc39a63, roughness: 0.85 });
+      PASTIME_LOGS.forEach(([x, z]) => {
+        const seat = new THREE.Mesh(new THREE.CylinderGeometry(PASTIME_LOG.r, PASTIME_LOG.r, PASTIME_LOG.w, 18), [logMat, cut, cut]);
+        seat.rotation.set(0, Math.atan2(x, z), Math.PI / 2);
+        seat.position.set(x, getAnalyticalGroundHeight(s.x + x, s.z + z) - getAnalyticalGroundHeight(s.x, s.z) + PASTIME_LOG.r - 0.02, z);
+        seat.castShadow = seat.receiveShadow = true;
         g.add(seat);
+        worldObstacles.push({ x: s.x + x, z: s.z + z, r: PASTIME_LOG.r });
       });
       const light = new THREE.PointLight(0xff8a3d, 0, 9, 2);
       light.position.y = 0.9;
@@ -1065,17 +1075,19 @@ async function sitByCampfire(originLabel = 'By the Campfire') {
       if (pastimeBusy()) return false;
       if (!pastimeFire) buildCampfire3D();
       const night = pastimeIsNight();
+      let seat = null;
+      const log = pastimeLogSeat();
       state.isPracticing = true;
       try {
         const s = PASTIME_SPOTS.campfire;
         state.currentLocKey = 'custom';
         state.customPlaceName = 'the campfire by his house';
         state.microPose = 'normal';
-        state.targetPos = { x: s.x - 1.5, z: s.z + 1.3 };
+        state.targetPos = { ...log.stand };
         state.moodEmoji = '🔥';
         state.moodTitle = night ? 'Lighting the campfire' : 'Laying logs for tonight\'s fire';
         renderAllUI();
-        if (!(await walkThere({ x: s.x - 1.5, z: s.z + 1.3 }, 'the campfire'))) return false;
+        if (!(await walkThere({ ...log.stand }, 'the campfire'))) return false;
         pastimeFace(s.x, s.z);
         if (!night) {
           state.speechBubble = 'It\'s too bright for a fire now. The logs are ready for tonight.';
@@ -1085,7 +1097,9 @@ async function sitByCampfire(originLabel = 'By the Campfire') {
           return true;
         }
         pastimeFireSitting = true;
-        state.microPose = 'crouch_inspect';
+        // back to the log and down on it, his feet on the ground, his palms on his knees (he stood bent beside it, BUG-772)
+        seat = makerSit(log.sit, log.face, log.y);
+        await seat.move(0, 1);
         state.moodTitle = 'Sitting by the campfire';
         state.speechBubble = pick(['The fire crackles like it\'s telling a story.', 'Warm on the front, cold on the back. That\'s campfires, I read.', 'The sparks go up and become stars. Or that\'s what it looks like.']);
         renderAllUI();
@@ -1099,7 +1113,7 @@ async function sitByCampfire(originLabel = 'By the Campfire') {
         return true;
       } finally {
         pastimeFireSitting = false;
-        if (state.microPose === 'crouch_inspect') state.microPose = 'normal';
+        if (seat) { if (makerSeat === seat && !state.riding && Math.hypot(state.botPos.x - log.sit.x, state.botPos.z - log.sit.z) < 0.3) await seat.move(1, 0); seat.off(); if (makerSeat === seat) makerSeat = null; }
         state.isPracticing = false;
       }
     }

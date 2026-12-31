@@ -550,7 +550,8 @@ function finishKeloPose(t) {
       out.headX += 0.012 * b;
 
       // --- Standing around: looking about now and then, and shifting his weight
-      const idle = a.mode === 'idle' && !walking && !(typeof keloClipActive === 'function' && keloClipActive());
+      const onSeat = typeof makerSeat !== 'undefined' && Boolean(makerSeat);   // (sitting down on a log or a stool of his own, on it, getting up: js/shopmaker.js makerSit. No stretch, no fidget: his arms flew out sideways)
+      const idle = a.mode === 'idle' && !walking && !onSeat && !(typeof keloClipActive === 'function' && keloClipActive());
       a.idleW = dampTo(a.idleW, idle ? 1 : 0, 3, dt);
       // (climbing in or out he minds where he puts his head: he looked about at random, up to half a radian aside, and by luck a hat was in the door's
       // post or clear of it, 15 cm or 3 for the same bow, BUG-667)
@@ -586,7 +587,7 @@ function finishKeloPose(t) {
       // A long time standing still: sometimes he stretches or stops to think
       // (never while he picks something up or puts it down: his back straightened halfway, his hands 52 cm short of it; nor
       // with a thing in his hands: a rake went 13 cm into the ground)
-      const handing = typeof keloHandoffBusy === 'function' && keloHandoffBusy();
+      const handing = onSeat || (typeof keloHandoffBusy === 'function' && keloHandoffBusy());
       if (handing && keloEmote) keloEmote.dur = Math.min(keloEmote.dur, Math.max(0, t - keloEmote.start));
       if (idle && !keloEmote && !handing && !(typeof carriedObject !== 'undefined' && carriedObject)) {
         if (!a.idleSince) a.idleSince = t;
@@ -718,6 +719,12 @@ function keloCarryCentre(obj) {
 
 // How far his palms are out with what he carries as he walks (js/kelo-handoff.js keloHandoffKeep): it hangs between them, and is not to run off before them
 const keloHeldShift = () => (typeof keloHand !== 'undefined' && keloHand.keep && keloHand.keep.on ? keloHand.keep.shift || 0 : 0);
+// Getting up from a seat or down on it he leans over what he has between his palms: his chest comes that much further out at its height (an empty salad bowl
+// went 7 cm into it)
+function keloSeatLean(y) {
+      const w = typeof keloHand !== 'undefined' ? smoothstep(Math.max(keloHand.seatW || 0, keloHand.seat || 0)) : 0;
+      return w > 0 && keloBody ? w * Math.max(0, Math.sin(keloBody.rotation.x)) * Math.max(0, y + 0.1 - KELO_HIP_Y) : 0;
+    }
 function keloHoldInHands(mode) {
       const obj = carriedObject;
       // A long tool at its real length: both hands on its handle, its head on the work (js/longtools.js)
@@ -824,7 +831,7 @@ function keloHoldInHands(mode) {
         // (its own middle between his palms, wherever the model's origin is, and its back clear of his chest)
         const c = keloCarryCentre(obj), turn = obj.userData.carryTurn || 0, band = keloCarryBand(obj), cx = band.x, cz = band.z;
         obj.rotation.y = turn;
-        obj.position.set(_keloHandL.x - cx, _keloHandL.y - keloCarryGripY(h, obj) - (c.y - h / 2), Math.max(_keloHandL.z - keloHeldShift(), KELO_CHEST + size.z / 2) - cz);
+        obj.position.set(_keloHandL.x - cx, _keloHandL.y - keloCarryGripY(h, obj) - (c.y - h / 2), Math.max(_keloHandL.z - keloHeldShift(), KELO_CHEST + size.z / 2 + keloSeatLean(_keloHandL.y)) - cz);
         // (what hangs down before his thighs is held a little further off as he walks, eased: his knees went 5 cm into a printer, a cello, a bundle of logs)
         const low = state.isWalking && obj.position.y + c.y - h / 2 < KELO_STRIDE_Y ? 1 : 0; u.stride = u.stride === undefined ? low : dampTo(u.stride, low, 5, keloAnim.dt || 0); obj.position.z += 0.1 * u.stride;
       }

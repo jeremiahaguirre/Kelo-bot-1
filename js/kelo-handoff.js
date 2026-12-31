@@ -528,6 +528,8 @@ const _hoY = [0, 0, 0], _hoTo1 = new THREE.Vector3(), _hoTo2 = new THREE.Vector3
 // { hold: as he carries it, take: as something tall stands before him (KELO_HANDOFF.tall): there he takes it higher up }, or null
 function keloGrips(obj) {
       const u = obj.userData; if (u.handGrips !== undefined) return u.handGrips;
+      // (sideGrip { x, y }: where its sides are in its own frame, told by who made it: a bowl with leaves and a fork standing out of it was held over its rim)
+      if (u.sideGrip) { const b = u.sideGrip, c = keloCarryCentre(obj); return (u.handGrips = { hold: { y: b.y * obj.scale.y - (c.y - keloCarrySize(obj).y / 2), l: new THREE.Vector3(-b.x, b.y, 0), r: new THREE.Vector3(b.x, b.y, 0) }, take: null }); }
       if (u.handBars) { const b = u.handBars, y = keloCarryCentre(obj), k = obj.scale.y; return (u.handGrips = { hold: { y: b.y * k - (y.y - keloCarrySize(obj).y / 2), l: new THREE.Vector3(-b.x, b.y, 0), r: new THREE.Vector3(b.x, b.y, 0) }, take: null }); }
       if (u.realModelPending) { u.gripLate = true; return null; }
       if (typeof KELO_SHOULDER === 'undefined' || typeof keloCarrySize !== 'function') return null;
@@ -607,10 +609,26 @@ function keloHandoffDownFrame(D, dt) {
       }
     }
 
+// It lies, hangs or stands there turned some way of its own (a tee edge on along a rail, a skateboard on its end: js/lahollywood.js laStockTake sets it so
+// after it was asked for): his palms go to how wide it is across him as it is now and follow it as it turns in his hands. They went to its longest side,
+// 10 to 19 cm wide of it, and it jumped the rest
+function keloHandoffAskew(obj) {
+      const U = keloHand.up; if (!U || U.obj !== obj || U.long || U.flat || U.attached) return;
+      const p = obj.position.clone(), q = obj.quaternion.clone(); obj.position.set(0, 0, 0); obj.quaternion.identity(); obj.updateMatrixWorld(true);
+      _hoBox.setFromObject(obj); U.askew = _hoBox.isEmpty() ? null : _hoBox.getSize(new THREE.Vector3()).multiplyScalar(0.5); obj.position.copy(p); obj.quaternion.copy(q); obj.updateMatrixWorld(true);
+    }
+// From its middle out to its side along his own left and right
+const _hoAcross = new THREE.Vector3(), keloHandoffHalf = (now, full, k) => now + (full - now) * smoothstep(Math.max(0, Math.min(1, k)));
+function keloHandoffAcross(obj, h, rx, rz) {
+      const d = _hoAcross.set(rx, 0, rz).applyQuaternion(obj.getWorldQuaternion(_hoQ).invert()); let r = 0.32;
+      for (const a of ['x', 'y', 'z']) if (Math.abs(d[a]) > 1e-4) r = Math.min(r, h[a] / Math.abs(d[a]));
+      return Math.max(0.02, r);
+    }
+
 // Reach targets for both hands at the thing's sides, weighted up to the contact frame
 function keloHandoffSides(obj, contact, t, to, u, lift = null) {
       u = u || keloHandoffMeasure(obj);
-      const U = keloHand.up, yaw = keloGroup.rotation.y, rx = Math.cos(yaw), rz = -Math.sin(yaw), full = Math.min(0.32, Math.max(0.06, u.hoW / 2)), half = U && U.obj === obj && U.half ? U.half + (full - U.half) * smoothstep(U.k) : full;
+      const U = keloHand.up, yaw = keloGroup.rotation.y, rx = Math.cos(yaw), rz = -Math.sin(yaw), full = Math.min(0.32, Math.max(0.06, u.hoW / 2)), half = U && U.obj === obj && U.askew ? keloHandoffHalf(keloHandoffAcross(obj, U.askew, rx, rz), full, (U.k - 0.6) / 0.4) : U && U.obj === obj && U.half ? keloHandoffHalf(U.half, full, U.k) : full;
       const tallH = u.hoH * obj.scale.y, up = keloHandoffUpAt(tallH), G = keloGrips(obj);
       if (to) _hoW.set(to.x, to.y + tallH * up, to.z);
       else {

@@ -3,9 +3,16 @@
 // beside him, the post stood up in its hole, the driver over its top and down it goes, stroke by stroke, then the wires drawn from the post before and made fast to it, one after the
 // other. What he has done stands there at once; the whole fence is drawn by farmBuildFence and farm2BuildFences.
 // All in units. over: how far the post still stands above its height when the driver goes on; stand: he from the post; back: how much further as he lifts the driver over it. The driver (tools/blender/items/models/post-driver.py), from the ends
-// of its handles up: low, up: the middles of its lower and upper grips; mouth: its tube's lower rim; cap: from that to what strikes the post; half, near: its handles to the sides and to him
-const FARM_POST = { over: 0.34, stand: 0.8, back: 0.16, low: 0.09 * FARM_U, up: 0.815 * FARM_U, mouth: 0.35 * FARM_U, cap: 0.3 * FARM_U, half: 0.213 * FARM_U, near: -0.01 * FARM_U, wire: 0.035 };
+// of its handles up: low, up: the middles of its lower and upper grips; mouth: its tube's lower rim; cap: from that to what strikes the post; half: its handles to the sides
+const FARM_POST = { over: 0.34, stand: 0.8, back: 0.16, low: 0.09 * FARM_U, up: 0.815 * FARM_U, mouth: 0.35 * FARM_U, cap: 0.3 * FARM_U, half: 0.213 * FARM_U,  wire: 0.035 };
 const farmPostNow = { group: null };
+// How far ahead of the driver's own origin its tube and handles are as it is drawn (its own units): a model is placed by the middle of its box, and its engine stands out. Taken for
+// 0, the tube stood 5 cm beside the post it goes over
+function farmPostTube(o) {
+      if (o.userData.tubeZ !== undefined) return o.userData.tubeZ; const v = new THREE.Vector3(), k = FARM_U / o.scale.x; let a = 1e9, b = -1e9; o.updateMatrixWorld(true);
+      o.traverse(m => { const P = m.isMesh && m.geometry && m.geometry.attributes.position; if (P) for (let i = 0; i < P.count; i++) { o.worldToLocal(v.fromBufferAttribute(P, i).applyMatrix4(m.matrixWorld)).divideScalar(k); if (v.y > 0.351 && v.y < 0.6 && Math.abs(v.x) < 0.08) { a = Math.min(a, v.z); b = Math.max(b, v.z); } } });
+      const z = b > a ? (a + b) / 2 * k : 0; if (!o.userData.realModelPending) o.userData.tubeZ = z; return z;
+    }
 function farmPostDrop() { const g = farmPostNow.group; farmPostNow.group = null; if (g) { if (g.parent) g.parent.remove(g); g.traverse(o => { if (o.geometry) o.geometry.dispose(); }); } }
 // Can it be shown: the driver itself in his hands (not its stand-in, not in the tests' fast mode), he on his feet by the post
 function farmPostSeen(q) {
@@ -39,13 +46,13 @@ async function farmPostWork(q, ms) {
         post.position.y = base; post.quaternion.identity(); keloDoing(null);
         // 2. the driver over its top, and down
         if (!(await take())) return false;
-        const own = carriedObject, u = own.userData, top0 = y + q.h + P.over, H = u.armHold = { p: own.position.clone(), q: own.quaternion.clone() }, p0 = H.p.clone(), q0 = H.q.clone(), quat = new THREE.Quaternion(), foot = V(), al = V().set(0, 1, 0);
+        const own = carriedObject, u = own.userData, tubeZ = farmPostTube(own), top0 = y + q.h + P.over, H = u.armHold = { p: own.position.clone(), q: own.quaternion.clone() }, p0 = H.p.clone(), q0 = H.q.clone(), quat = new THREE.Quaternion(), foot = V(), al = V().set(0, 1, 0);
         // The driver with the ends of its handles at (x, yy, z), upright, its engine away from him; ga, gb: how high on them his left and his right hand are. k: how far it is his step's (0: as he carries it)
         const put = (x, yy, z, ga, gb, k = 1) => {
-          keloGroup.updateWorldMatrix(true, false); foot.set(x, yy, z); keloGroup.worldToLocal(foot); H.p.lerpVectors(p0, foot, k); H.q.copy(q0).slerp(quat, k); own.position.copy(H.p); own.quaternion.copy(H.q); own.updateMatrixWorld(true);
-          const sc = own.scale.x; own.localToWorld(l.set(P.half / sc, ga / sc, P.near / sc)); own.localToWorld(r.set(-P.half / sc, gb / sc, P.near / sc)); al.set(0, 1, 0).transformDirection(own.matrixWorld); return { l, r, al, ar: al, gl: 0.88, gr: 0.88 };
+          keloGroup.updateWorldMatrix(true, false); foot.set(x, yy, z); keloGroup.worldToLocal(foot); foot.z -= tubeZ * own.scale.x; H.p.lerpVectors(p0, foot, k); H.q.copy(q0).slerp(quat, k); own.position.copy(H.p); own.quaternion.copy(H.q); own.updateMatrixWorld(true);
+          const sc = own.scale.x; own.localToWorld(l.set(P.half / sc, ga / sc, tubeZ)); own.localToWorld(r.set(-P.half / sc, gb / sc, tubeZ)); al.set(0, 1, 0).transformDirection(own.matrixWorld); return { l, r, al, ar: al, gl: 0.88, gr: 0.88 };
         };
-        const near = { x: q.x + q.nx * 0.24, z: q.z + q.nz * 0.24 }, hang = y + 0.55 * FARM_U, over = t => t - P.mouth + 0.04, on1 = t => t - P.mouth - P.cap, low = P.low + Math.max(0, 2.1 - q.h), slide = k => P.up + (low - P.up) * E(k);   // (a lower post: his hands higher on the grips, so he does not bend down with his face to the tube)
+        const near = { x: q.x + q.nx * 0.30, z: q.z + q.nz * 0.30 }, hang = y + 0.55 * FARM_U, over = t => t - P.mouth + 0.04, on1 = t => t - P.mouth - P.cap, low = P.low + Math.max(0, 2.1 - q.h), slide = k => P.up + (low - P.up) * E(k);   // (a lower post: his hands higher on the grips, so he does not bend down with his face to the tube)
         // (half a step back with it: as close as he works its tube went through his face on the way up. Up a little, first his left and then his right hand down to the lower grips, then up over the post with it and down on it; back: the same the other way round)
         let stands = P.stand; const lift = (k, top) => { const a = E(k / 0.12), h = E((k - 0.42) / 0.24), i = E((k - 0.62) / 0.22), b = E((k - 0.84) / 0.16), far = P.stand + (k > 0.06 && k < 0.75 ? P.back : 0); if (far !== stands) { stands = far; farmStepIn({ x: q.x + q.nx * far, z: q.z + q.nz * far }); } return put(near.x + (q.x - near.x) * i, hang + (over(top) - hang) * h + (on1(top) - over(top)) * b, near.z + (q.z - near.z) * i, slide((k - 0.12) / 0.15), slide((k - 0.27) / 0.15), a); };
         if (!(await farmPackWork(5200, t => lift(t / 5200, top0)))) return false;

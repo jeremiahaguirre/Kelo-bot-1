@@ -717,7 +717,7 @@ function fcamLensStep(V, S, yaw, pitch, dist, dt, cast, floorAt) {
     P.x += d.x * go; P.y += d.y * go; P.z += d.z * go;
   }
   // (off what came up to it on top of its way: 0.9 u in a frame beside the museum. No more than the same top speed in all, as long as it is clear there too)
-  if (V.rideT > 0 && Date.now() - fcamState.lastUserOrbitAt > 500) { const l = Math.hypot(P.x - x0, P.y - y0, P.z - z0), top = fcamRideTop(V) * dt; if (l > top + 1e-4) { const k1 = top / l, a = { x: x0 + (P.x - x0) * k1, y: y0 + (P.y - y0) * k1, z: z0 + (P.z - z0) * k1 }; if (exploreArmLensClear(cast, a.x, a.y, a.z)) { P.x = a.x; P.y = a.y; P.z = a.z; } } }
+  if (V.rideT > 0 && Date.now() - fcamState.lastUserOrbitAt > 500) { const l = Math.hypot(P.x - x0, P.y - y0, P.z - z0), top = fcamRideTop(V) * dt; if (l > top + 1e-4) { for (const f of [1, 0.85, 0.7, 0.5]) { const k1 = f * top / l, a = { x: x0 + (P.x - x0) * k1, y: y0 + (P.y - y0) * k1, z: z0 + (P.z - z0) * k1 }; if (exploreArmLensClear(cast, a.x, a.y, a.z)) { P.x = a.x; P.y = a.y; P.z = a.z; break; } } } }
   if (floorAt) { const f = floorAt(P.x, P.z) - 0.5; if (P.y < f) P.y = f; }
   V.halt = Math.hypot(P.x - x0, P.y - y0, P.z - z0) < 0.3 * dt ? (V.halt || 0) + dt : 0;
   return P;

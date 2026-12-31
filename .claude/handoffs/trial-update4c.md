@@ -3,6 +3,7 @@ FULL npm test on ca0a77d4b: 6377 of 6377, 0 failed, 0 skipped, alone, 821 s
 ## NEXT, in this order (coordinator)
 1. BUG-786 (Watch #1, a home day): the loaded low-loader (KX308 to the quarry) stands twice 72 s on the open grass behind the hangar, (-39,-140), "Looking for a way to turn the low-loader", then drives on. On open grass he has the turn within some seconds or plans it while rolling; no long search in one frame (no new freeze); played there and back beside live. A save from just before is on fix/watch. NOTHING of it begun: not read, not played.
 2. Round 16: fix/hands-mind19 5356e88c45ff803dd763ec53bc21d959ca490e44 (READY 13, the bike's front wheel; named, NOT joined) and fix/watch when the coordinator names it. Base for affected-tests: ca0a77d4b.
+   With fix/watch come two lines in prepare() of scripts/all-jobs-list.cjs (a built farm also starts its year's work: farmStartSeason, farm2StartYear). By Watch #1's own word NOT run: play one farm entry before and after the join. This branch changed the same file (FORKLIFT_NORTH_NAME out of the grown state): keep both.
 3. The final check of all 631 entries and the whole days only on the coordinator's word.
 LIVE = main code dd79b23dd. Tools: trial-update4c/join22 (replace SCRATCH; copy ALL of scripts/*.cjs and *.js to SCRATCH/t4, then patch.py of join21; NODE_PATH=$(npm root -g))
 ## Joined, each with its own round: both builds, site-smoke, smoke 176 models 0 page errors, live's six saves nothing lost, 0 page errors, 11 of 11 clear, checker 917c48a7ba

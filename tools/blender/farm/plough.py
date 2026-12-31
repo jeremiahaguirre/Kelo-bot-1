@@ -4,7 +4,7 @@
 # over by the cylinder on the headstock and swung out again, so that the soil always falls the same way (est. from pictures of reversible ploughs; no maker's badge).
 # Origin on the ground under the hitch pins, shares and stand on the ground (parked, the set that throws to the right down). Nodes: stand, pin_L, pin_R, pin_top,
 # roll (about x) > arm_in (about y) > beam (about y) > arm_wheel > wheel_land, coulter_R, coulter_L; roll > cyl_in, cyl_in_rod, rod_in; cyl_barrel, cyl_rod: the roll cylinder.
-# js/farmhitch.js FARM_ROLL has the same places: change both.
+# js/farmhitch.js FARM_ROLLS has the same places: change both.
 import os, sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from farmtoolkit import *
@@ -96,9 +96,9 @@ with on(beam):
         for s in (-1, 1): box(X(x)-.40, X(x)-.12, -.155, .155, Z(z)+.0175+s*.092-.009, Z(z)+.0175+s*.092+.009, P2, .004)
         for y in (-.105, .105):
             with wall(X(x)-.26, y, Z(z)+.119): bolts([(-.09, 0), (.09, 0)], .014, S, .012)
-    for x, s, r in ((-2.85, 1, 0), (-2.85, -1, 180)):      # the name, upright whichever set is down
-        with at(X(x), 0, Z(zb(x)), ry=T34+(180 if s < 0 else 0)), wall(0, .0, .066), at(rz=r): text('KELO', .085, 'decal_white')
-    for x in (-1.88, -3.9):
+    for x, s, r in ((-2.40, 1, 0), (-2.40, -1, 180)):      # the name, upright whichever set is down
+        with at(X(x), 0, Z(zb(x)), ry=T34+(180 if s < 0 else 0)), wall(0, .0, .066), at(rz=r): text('KELO', .075, 'decal_white')
+    for x in (-3.06, -4.38):
         for y in (-.05, .05):
             with at(X(x), y, Z(zb(x)), ry=T34), wall(0, 0, .0665): box(-.05, .05, -.018, .018, -.002, .007, 'bit_amber', 0)
     coulter('coulter_R', 1); coulter('coulter_L', -1)

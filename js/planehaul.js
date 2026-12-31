@@ -285,7 +285,10 @@ async function planeLaneFree(H) {
       const Y = PLANE_YARD[H], X = PLANE_HALLS[H].lane(), own = new Set([planeTripV(), (planeTrailer() || {}).v, planeTow()].filter(Boolean).map(o => o.id)), o = PLANE_HALLS[H].out;
       const z0 = Y.bay - o * 7, z1 = Y.line + o * 16, lane = [{ x: X, z: (z0 + z1) / 2, ux: 0, uz: 1, hl: Math.abs(z1 - z0) / 2, hw: 2.9, y0: -50, y1: 50 }];
       const inWay = () => { const near = []; vsVehiclesNear(lane[0].x, lane[0].z, lane[0].hl + 3, own, near); return [...vsTouches(lane, near, 0).keys()].map(w => w.id).filter(id => (state.vehicles || []).some(q => q.id === id)); };
-      return smMakeWay(inWay, (x, z, r) => Math.abs(x - X) > 9 + r || (z - z1) * o > 6 + r, 'my airplane');
+      const off = (x, z, r) => Math.abs(x - X) > 9 + r || (z - z1) * o > 6 + r;
+      // (nor where the rig goes next in the north yard, the gap in the row of machines and the ground behind it, planeRoad: the grader stood in the gap. There only when there is no other place)
+      const way = (x, z, r) => H === 'north' && x > 10 - r && x < 72 + r && z < -148 + r;
+      return (await smMakeWay(inWay, (x, z, r) => off(x, z, r) && !way(x, z, r), 'my airplane')) || smMakeWay(inWay, off, 'my airplane');
     }
 async function planeHitched() {
       const T = planeTrailer(), tow = planeTow(), h = tripStateNow().hitch; const L = PLANE_TRAILER.tongue * 1.6, a = T.v.rotY || 0, c = tow.rotY || 0, hx = tripHitchX(tow), at = state.riding === tow.id ? state.botPos : tow;

@@ -1,5 +1,6 @@
 # fix/watch (Watch #1, 2026-12-31), from trial/update4c 2999f5e70. READ FIRST. No pull request, no AI lines
-Tested for round 16: 94cb86773c1c93818adc94aa485fda9187eb9ca5. For round 17 (BUG-788): the sha in the coordinator's message; gates below.
+Tested for round 16: 94cb86773c1c93818adc94aa485fda9187eb9ca5. For round 17 (BUG-788): TESTED SHA c50f5c3f46874d89c089038496c2b1ab86228179 (after it only notes). Watch #1 STOPPED here, context full, nothing of it is running.
+Gates on it: affected 531 of 783 files picked (base 2999f5e70): two red at first; tests/rest-rule.test.js, its scene lacked the places, mended and run alone 9 of 9; tests/hands-cards.test.js red on the base too (the trial's newer scripts/hands-cards.json has the line). build:site and build:web ok, smoke 176 models 0 page errors 0 local 4xx, live's six saves nothing lost, 0 page errors, 11 of 11 clear (the save made in LA broke off once under a two minute limit, alone it passed). Full npm test NOT run. No picture of any cure looked at.
 ## NEXT, in this order
 1. BUG-787, the balloon (mine): SCRATCH/x: `node scn.cjs balloon > balloon.x.js`, play it with --do on fix/camera-inside4's code, round 14 and live; it notes lens distance, angle and faded parts each half second. Seen once each (finds-balloon.jpg, 2nd row): 8:05 landed at (-24,-33), the lens straight above, looking down through the half-faded envelope in shards; 8:07 out at (-98,-62), 3 to 4 s later the lens still far above. Rule: the whole balloon from behind, never from above, the envelope whole; out of it the lens is over his shoulder within 1.5 s.
 2. BUG-785: 2.16 u in height in one frame, NOT traced (w4w5.sh jump, --watch of the rig's height; way to play it below). BUG-786 is with Join #23.
@@ -11,8 +12,8 @@ Tested for round 16: 94cb86773c1c93818adc94aa485fda9187eb9ca5. For round 17 (BUG
 |---|---|---|
 | seed 7 | 18 / 22 / 5 (to 9:47) | 0 / 62 / 69 |
 | seed 23 | 15 / 20 / 5 (to 9:48) | 0 / 85 / 87 |
-| seed 42 | - / 21 / see message | - / 44 / 74 (to 9:07) |
-Letters answered after an hour, seed 7: cure 2 outings, 4 min rest, he builds a road; live 8 outings, 0 rest. Truly standing free: cure 6 to 8 min, live 33 to 38. Grown game with the farm's year: 0 outings on live and ours. The first cure (an hour and two between outings) was too strong: 3 outings, 99 to 116 min rest.
+| seed 42 | 24 / 20 / 4 | - / 44 / 104 |
+Seed 42 is the weak one: an unanswered player's Kelo rests 104 min of a morning there. Letters answered after an hour, seed 7: cure 2 outings, 4 min rest, he builds a road; live 8 outings, 0 rest. Truly standing free: cure 6 to 8 min, live 33 to 38. Grown game with the farm's year: 0 outings on live and ours; the cure plays it to the minute as before (farm 130, Workshop 36, 6:00 to 9:07). The first cure (an hour and two between outings) was too strong: 3 outings, 99 to 116 min rest.
 In it: js/readydeeds.js (readyOutingOpen, readyDraw, easyBook by day, easySitMs), js/procbrain.js, js/agent.js.
 ## Traps
 - A save made with prepare() before 2026-12-31 has a farm without its year's work: no farm job all day. My first "no farm work" was that.

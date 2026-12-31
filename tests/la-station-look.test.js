@@ -127,3 +127,12 @@ it('the floors of the hall and of the landing face up: every sheet of terrazzo i
     for (let i = 0; i < j.accessors[p.attributes.POSITION].count; i++) { const y = P(i)[1] * 1.6, n = N(i)[1]; if (Math.abs(n) > 0.9 && (Math.abs(y - 0.302) < 0.001 || Math.abs(y - 9.002) < 0.001)) { if (n > 0) up++; else down++; } } }
   assert.ok(up > 60, `${up} corners`); assert.equal(down, 0);
 });
+it('one way up shut: he goes back only to where the ways part, and down by the stair from beyond the escalator', async () => {
+  const w = rd('js/lastationway.js'), q = (x, ride) => ({ x, y: 0, z: 0, ...(ride ? { ride } : {}) }), went = [], c = { Math, indoorTrip: { pos: q(0) }, laWorld: { station: { stairDown: [q(100), q(101)] } }, shut: 0,
+    laWalk: async pts => { for (const p of pts) { if (p.x === c.shut) throw Object.assign(new Error('shut'), { solid: true }); c.indoorTrip.pos = p; went.push(p.x); } },
+    wayTry: async (L, f) => { for (const k of L) try { return await f(k); } catch (e) { if (!e.solid) throw e; } } };
+  vm.runInNewContext(w.slice(w.indexOf('async function laStationWays')) + ';this.f = laStationWays;', c);
+  const A = { pts: [q(1), q(2), q(3), q(4), q(5, true), q(6), q(7)] }, B = { pts: [q(1), q(2), q(3), q(20), q(21)] };
+  c.shut = 4; await c.f([A, B]); assert.deepEqual(went.splice(0), [1, 2, 3, 20, 21]);
+  c.shut = 7; assert.equal(await c.f([A, B]), B); assert.deepEqual(went.splice(0), [1, 2, 3, 4, 5, 6, 6, 100, 101, 3, 20, 21]);
+});

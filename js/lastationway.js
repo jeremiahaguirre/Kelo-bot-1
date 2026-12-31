@@ -83,14 +83,18 @@ async function laEscRide() {
     }
 // One of several ways, best first ([{ pts, speed }]): the one that is shut he goes back along, to where they part, and takes the next (js/findaway.js wayTry)
 async function laStationWays(ways) {
-      let back = [];
+      let last = null, i = -1; const plain = q => ({ x: q.x, y: q.y, z: q.z }), same = (a, b) => a && b && !a.ride === !b.ride && Math.hypot(a.x - b.x, a.y - b.y, a.z - b.z) < 0.01;
       return wayTry(ways, async w => {
-        if (back.length) { const b = back; back = []; await laWalk(b); }
-        try { await laWalk(w.pts, w.speed); return w; } catch (e) {
+        let pts = w.pts;
+        if (last) {   // (c: as far as the way he stands on and this one are the same; he is at about its point i)
+          const L = last, r = L.findIndex(q => q.ride); let c = 0; while (same(L[c], w.pts[c])) c++;
+          if (i >= c) await laWalk((r >= c && i > r ? [...L.slice(r + 1, i + 1).reverse(), ...laWorld.station.stairDown, ...L.slice(Math.max(0, c - 1), r - 1).reverse()] : L.slice(Math.max(0, c - 1), i + 1).reverse()).map(plain));
+          pts = w.pts.slice(Math.min(i + 1, c));
+        }
+        try { await laWalk(pts, w.speed); return w; } catch (e) {
           if (e && e.solid) {
-            const p = indoorTrip.pos, L = w.pts, plain = q => ({ x: q.x, y: q.y, z: q.z }); let i = 0, best = Infinity;
-            L.forEach((q, k) => { const d = Math.hypot(q.x - p.x, (q.y - p.y) * 2, q.z - p.z); if (d < best) { best = d; i = k; } });
-            const r = L.findIndex(q => q.ride); back = r >= 0 && i > r ? [...L.slice(r + 1, i + 1).reverse(), ...laWorld.station.stairDown, ...L.slice(0, r - 1).reverse()].map(plain) : L.slice(0, i + 1).reverse().map(plain);
+            const p = indoorTrip.pos; let best = Infinity; last = w.pts;
+            last.forEach((q, k) => { const d = Math.hypot(q.x - p.x, (q.y - p.y) * 2, q.z - p.z); if (d < best) { best = d; i = k; } });
           }
           throw e;
         }

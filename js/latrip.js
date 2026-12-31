@@ -341,7 +341,9 @@ async function laTableSeat(q) {
       // (the table he eats at never fades before the lens: his food was over nothing. js/followcam.js)
       const row = q.table && q.table.row, keep = on => { if (row) row.userData.fcamKeep = on; }, letGo = () => { keep(false); clearKeloReach(reach); };
       keep(true); laFace(yaw - (q.turn || 0));
-      setKeloReach(reach, 20 * 60000, { held: true });
+      // (with a dish in his hands they stay on it till it stands on the table: sent to the table's edge already, his palms were 5 to 6 cm off his bowl as he turned round on the bench)
+      const has = typeof carriedObject !== 'undefined' && carriedObject && carriedObject.userData.eatOut && carriedObject.userData.eatOut.dish;
+      if (!has) setKeloReach(reach, 20 * 60000, { held: true });
       try { await laTakeSeat({ ...q, x: q.x + Math.sin(from0) * out, z: q.z + Math.cos(from0) * out }); await turnTo(from0, yaw, true); } catch (e) { letGo(); throw e; }
       return {
         reach,

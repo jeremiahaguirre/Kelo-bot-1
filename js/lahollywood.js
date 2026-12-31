@@ -623,7 +623,7 @@ function* laBuildSunsetThreads(W, lot) {
         laBox(inner, laM(1.3), laM(0.02), laM(0.02), steel, cx, laM(2.08), zf + laM(0.1), { shadow: false });
         const cur = new THREE.Group(); cur.name = 'curtain-' + k; cur.userData.laKeep = true;
         cur.position.set(cx - laM(0.65), 0, zf + laM(0.1));
-        laBox(cur, laM(1.3), laM(2.0), laM(0.03), cl[1], laM(0.65), laM(1.05), 0, { shadow: false });
+        laBox(cur, laM(1.3), laM(2.0), laM(0.03), typeof surfaceMaterial === 'function' ? surfaceMaterial('cotton', 0xc9a14a) : cl[1], laM(0.65), laM(1.05), 0, { shadow: false });
         inner.add(cur);
         booths.push({ ...B, curtain: cur });
       });

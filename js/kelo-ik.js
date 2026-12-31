@@ -76,6 +76,15 @@ const keloFistWay = { '-1': 1, 1: 1 };
 // in the middle of a stroke, 5 cm off the handle)
 const KELO_WRIST_MAX = 1.15, KELO_ROLL_MORE = 0.8, _igT2 = new THREE.Vector3();
 // (flat: axis is the way a face looks, and his palm is laid on it: the same turn of the wrist, for the palm's own side)
+// A bar held as a crate's hand hole is: his hand down along the outside of it, his fingers through under the bar and up. How his hand is turned in his body's own
+// frame: `a` from straight in under it (0) to straight down (a quarter turn), the bar along A, his fingers side by side along it
+const _hkIn = new THREE.Vector3(), _hkX = new THREE.Vector3(), _hkY = new THREE.Vector3(), _hkZ = new THREE.Vector3(), _hkM = new THREE.Matrix4();
+function keloHookHand(a, u, T, A, out) {
+      _hkIn.set(-A.z, 0, A.x).normalize(); if (_hkIn.x * T.x > 0) _hkIn.negate();
+      _hkY.copy(_hkIn).multiplyScalar(-Math.cos(a)); _hkY.y += Math.sin(a);                        // (his fingers point along his hand's own -y)
+      _hkX.copy(_hkIn).multiplyScalar(Math.sin(a)); _hkX.y += Math.cos(a); _hkX.multiplyScalar(-u);   // (the palm looks along -u x: in under the bar and up)
+      _hkZ.crossVectors(_hkX, _hkY); return out.setFromRotationMatrix(_hkM.makeBasis(_hkX, _hkY.normalize(), _hkZ.normalize()));
+    }
 function keloFistRound(sh, el, hand, T, axis, w, flat = false) {
       const u = hand.userData.side || 1, palm = () => (flat ? _igP.set(-u * 0.022, -KELO_PALM, 0) : _igP.set(-u * 0.036, -KELO_PALM - 0.012, 0))   /* (the hollow of his fist, not the middle of his palm) */ .applyQuaternion(hand.quaternion).add(hand.position).applyQuaternion(el.quaternion).add(el.position).applyQuaternion(sh.quaternion).add(sh.position);
       _igA.copy(axis).applyQuaternion(_igB.setFromRotationMatrix(_ikMb).invert()).normalize(); hand.rotation.set(0, 0, 0); _igT.copy(T);
@@ -83,6 +92,7 @@ function keloFistRound(sh, el, hand, T, axis, w, flat = false) {
         _igQ.copy(sh.quaternion).multiply(el.quaternion); _igZ.set(flat ? u : 0, 0, flat ? 0 : 1).applyQuaternion(_igQ); if (axis.way && !i) keloFistWay[u] = axis.way; if (flat) keloFistWay[u] = 1; const dot = _igZ.dot(_igA) * keloFistWay[u]; if (!i && !axis.way && !flat && dot < (w < 0.3 ? 0 : -0.45)) keloFistWay[u] *= -1; if (keloFistWay[u] < 0 && !i) _igA.negate();   /* (a handle square to his fist: one way round, not to and fro; axis.way: the tool says which, his thumb up on a saw) */
         const turn = _igZ.angleTo(_igA) * w, max = Math.min(turn, KELO_WRIST_MAX + KELO_ROLL_MORE * Math.abs(_igS.crossVectors(_igZ, _igA).normalize().dot(_igT2.set(0, 1, 0).applyQuaternion(_igQ)))); _igD.setFromUnitVectors(_igZ, _igA); _igH.identity().slerp(_igD, turn > 1e-4 ? w * max / turn : 0);
         hand.quaternion.copy(_igQ).invert().multiply(_igH).multiply(_igQ);
+        if (axis.hook !== undefined) hand.quaternion.slerpQuaternions(_igD.identity(), keloHookHand(axis.hook, u, T, _igA, _igH).premultiply(_igQ.invert()), w);
         if (i === 3) break;   // (his hand last: turned for the arm as it is now)
         palm(); _igT.add(_igP.negate().add(T)); const ex = keloIkSolve(sh.position, _igT, KELO_UPPER_ARM, KELO_FOREARM + KELO_PALM, _ikPole, -1, sh.quaternion); el.rotation.set(Math.min(-0.08, ex), 0, 0);
       }

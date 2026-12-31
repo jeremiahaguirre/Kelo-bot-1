@@ -1008,17 +1008,17 @@ async function goSwimming(originLabel = 'Going for a Swim') {
 let pastimeFire = null;
 let pastimeFireSitting = false;
 // The logs he sits on, from the middle of the fire (units), and how thick and wide one is
-const PASTIME_LOGS = [[-1.94, 0.52], [1.14, -1.65]], PASTIME_LOG = { r: 0.32, w: 1.25, file: { file: 'items/campfire-log.glb', metres: 0.786 } };
+const PASTIME_LOGS = [[-1.94, 0.52], [1.14, -1.65]], PASTIME_LOG = { r: 0.32, w: 1.25, file: { file: 'items/campfire-log.glb', metres: 0.785 } };
 function pastimeLogDress(m, y) {
       const o = new THREE.Group(); o.name = 'campfire-log'; o.scale.setScalar(ITEM_LIFE_SCALE); o.add(copyRealModel(m)); o.position.y = y;
-      o.traverse(c => { if (!c.isMesh) return; c.castShadow = c.receiveShadow = true; const k = /bark/.test(c.material.name) ? 'bark' : null; if (k && typeof surfaceMaterial === 'function') { c.material = surfaceMaterial(k, 0x8a6a4e); c.geometry = surfaceUVs(c.geometry.clone(), k, { x: 1, y: 1, z: 1 }, 1); } });
+      o.traverse(c => { if (!c.isMesh) return; c.receiveShadow = true; c.castShadow = /bark|worn/.test(c.material.name); const k = /bark/.test(c.material.name) ? 'bark' : null; if (k && typeof surfaceMaterial === 'function') { c.material = surfaceMaterial(k, 0x8a6a4e); c.geometry = surfaceUVs(c.geometry.clone(), k, { x: 1, y: 1, z: 1 }, 1); } });
       return o;
     }
 // The nearer log: where he stands before it, his back to it, and where he sits on it
 function pastimeLogSeat() {
       const s = PASTIME_SPOTS.campfire;
       return PASTIME_LOGS.map(([x, z]) => { const d = Math.hypot(x, z), at = r => ({ x: s.x + x / d * r, z: s.z + z / d * r });
-        return { stand: at(d - 0.62), sit: at(d + 0.04), face: Math.atan2(-x, -z), y: getAnalyticalGroundHeight(s.x + x, s.z + z) + 2 * PASTIME_LOG.r - 0.02 }; })
+        return { stand: at(d - 0.62), sit: at(d - 0.09), face: Math.atan2(-x, -z), y: getAnalyticalGroundHeight(s.x + x, s.z + z) + 2 * PASTIME_LOG.r - 0.02 }; })
         .sort((a, b) => Math.hypot(a.stand.x - state.botPos.x, a.stand.z - state.botPos.z) - Math.hypot(b.stand.x - state.botPos.x, b.stand.z - state.botPos.z))[0];
     }
 
@@ -1027,6 +1027,8 @@ function buildCampfire3D() {
       const s = PASTIME_SPOTS.campfire;
       const g = new THREE.Group();
       g.name = 'Campfire';
+      // (drawn plainly till the real one is there: river stones, logs burnt black where they meet, ash and coals, tools/blender/items/models/campfire.py)
+      const bed = new THREE.Group(); g.add(bed);
       const stone = new THREE.MeshStandardMaterial({ color: 0x8b8680, roughness: 0.95, flatShading: true });
       for (let i = 0; i < 10; i++) {
         const a = (i / 10) * Math.PI * 2;
@@ -1035,7 +1037,7 @@ function buildCampfire3D() {
         r.scale.set(1, 0.75, 1.1);
         r.rotation.y = a;
         r.castShadow = true;
-        g.add(r);
+        bed.add(r);
       }
       const logMat = new THREE.MeshStandardMaterial({ color: 0x6b4423, roughness: 0.9 });
       for (let i = 0; i < 4; i++) {
@@ -1043,20 +1045,21 @@ function buildCampfire3D() {
         log.rotation.z = Math.PI / 2 - 0.35;
         log.rotation.y = (i / 4) * Math.PI * 2;
         log.position.y = 0.17;
-        g.add(log);
+        bed.add(log);
       }
       const ember = new THREE.Mesh(new THREE.CircleGeometry(0.3, 14), new THREE.MeshStandardMaterial({ color: 0x1c1917, emissive: 0xea580c, emissiveIntensity: 0 }));
       ember.rotation.x = -Math.PI / 2;
       ember.position.y = 0.04;
-      g.add(ember);
-      const flames = [[0xf97316, 0.26, 0.75], [0xfbbf24, 0.17, 0.6], [0xfef3c7, 0.09, 0.4]].map(([c, r, h], i) => {
-        const f = new THREE.Mesh(new THREE.ConeGeometry(r, h, 7), new THREE.MeshBasicMaterial({ color: c, transparent: true, opacity: 0.88 }));
-        f.position.y = 0.15 + h / 2;
-        f.userData.h = h;
-        f.userData.i = i;
-        g.add(f);
-        return f;
-      });
+      bed.add(ember);
+      const fire = realFire(0.2, 0.62);
+      fire.position.y = 0.03 * 1.6;
+      g.add(fire);
+      if (typeof loadRealModelFile === 'function') Promise.resolve(loadRealModelFile({ file: 'items/campfire.glb', metres: 0.894 })).then(m => {
+        if (!m || !m.isObject3D || bed.parent !== g) return;
+        const o = new THREE.Group(); o.name = 'campfire-bed'; o.scale.setScalar(ITEM_LIFE_SCALE); o.add(copyRealModel(m));
+        o.traverse(c => { if (!c.isMesh) return; c.receiveShadow = true; c.castShadow = /stone|bark|char/.test(c.material.name); if (/^glow/.test(c.material.name) && pastimeFire) pastimeFire.ember = c; });
+        g.remove(bed); g.add(o);
+      }).catch(() => {});
       // Two logs to sit on, lying across the way to the fire (they pointed at it), as high as such a log is: 40 cm
       const cut = new THREE.MeshStandardMaterial({ color: 0xc39a63, roughness: 0.85 });
       PASTIME_LOGS.forEach(([x, z]) => {
@@ -1075,7 +1078,7 @@ function buildCampfire3D() {
       g.position.set(s.x, getAnalyticalGroundHeight(s.x, s.z), s.z);
       scene.add(g);
       worldObstacles.push({ x: s.x, z: s.z, r: 0.85 });
-      pastimeFire = { group: g, flames, light, ember };
+      pastimeFire = { group: g, fire, k: 0, t0: 0, light, ember };
     }
 
 async function sitByCampfire(originLabel = 'By the Campfire') {
@@ -1255,17 +1258,11 @@ function updatePastimes(t) {
       }
       // Campfire: lit at night (or while he sits by it), cold ashes by day
       if (pastimeFire) {
-        const lit = pastimeIsNight() || pastimeFireSitting;
-        pastimeFire.flames.forEach(f => {
-          f.visible = lit;
-          if (!lit) return;
-          const fl = 0.85 + Math.sin(t * (9 + f.userData.i * 3)) * 0.1 + Math.sin(t * 23 + f.userData.i) * 0.06;
-          f.scale.set(1 - (fl - 0.85) * 0.5, fl, 1 - (fl - 0.85) * 0.5);
-          f.position.y = 0.15 + (f.userData.h * fl) / 2;
-          f.rotation.y = t * (0.6 + f.userData.i * 0.3);
-        });
-        if (!pastimeFire.away) pastimeFire.light.intensity = lit ? 2.2 + Math.sin(t * 17) * 0.35 + Math.sin(t * 7.3) * 0.25 : 0;
-        pastimeFire.ember.material.emissiveIntensity = lit ? 1.1 : 0.05;
+        const F = pastimeFire, want = pastimeIsNight() || pastimeFireSitting ? 1 : 0, dt = Math.min(0.1, Math.max(0, t - (F.t0 || t)));
+        F.t0 = t; F.k += Math.sign(want - F.k) * Math.min(Math.abs(want - F.k), dt / (want ? 4 : 9));   // (it catches and it burns down)
+        F.fire.userData.burn(F.k, t);
+        if (!F.away) F.light.intensity = F.k * 2.4 * realFireFlicker(t);
+        const m = F.ember.material; m.emissive.setRGB(1, 0.11, 0.012); m.emissiveIntensity = F.k * (0.62 + 0.18 * Math.sin(t * 1.9) * Math.sin(t * 0.7) + 0.1 * Math.sin(t * 6.1));
       }
       // Constellation fades after a while
       if (pastimeSky && Date.now() > pastimeSky.until) hideConstellation();

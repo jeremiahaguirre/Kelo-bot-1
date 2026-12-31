@@ -876,6 +876,7 @@ function buildKeloHand(hand, s, M) {
       setKeloGrip(hand, KELO_REST_GRIP);
     }
 
+const KELO_THUMB_OVER = [0, -2.2, 1.4];
 // Curl a hand's fingers: 0 open and spread, 1 a closed fist around a handle
 function setKeloGrip(hand, grip) {
       const u = hand && hand.userData;
@@ -887,8 +888,8 @@ function setKeloGrip(hand, grip) {
       });
       u.thumb.rotation.set(-0.5 + g * 0.75, 0, -s * (0.35 + g * 0.55));
       u.thumbTip.rotation.z = -s * (0.15 + g * 0.6);
-      // (thumbOver, 0 to 1: a rim between them. His fingers come up under it, his thumb lies over its top and hooks down behind it)
-      const o = u.thumbOver || 0; if (o > 0.001) { u.thumb.rotation.x += (0.05 - u.thumb.rotation.x) * o; u.thumb.rotation.z += (-s * 1.45 - u.thumb.rotation.z) * o; u.thumbTip.rotation.z += (-s * 0.75 - u.thumbTip.rotation.z) * o; }
+      // (thumbOver, 0 to 1: a rim between them. His fingers come up under it, his thumb goes up outside it and lies over its top)
+const o = u.thumbOver || 0, TH = KELO_THUMB_OVER; if (o > 0.001) { u.thumb.rotation.x += (TH[0] - u.thumb.rotation.x) * o; u.thumb.rotation.z += (s * TH[1] - u.thumb.rotation.z) * o; u.thumbTip.rotation.z += (s * TH[2] - u.thumbTip.rotation.z) * o; }
     }
 
 // The middle of a palm (or of a fist) in keloGroup's own coordinates, so carried things sit in his hands

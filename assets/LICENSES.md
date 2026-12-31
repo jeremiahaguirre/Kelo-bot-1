@@ -228,7 +228,8 @@ at real sizes, with plain PBR colours and no textures. Original work for this pr
 | `items/claw-hammer.glb` | 10 KB | `claw-hammer.py` | CC0 1.0 (original work) | hammer, claw hammer |
 | `items/hanger-tee.glb` | 14 KB | `hanger-tee.py` (+ `garment_lib.py`) | CC0 1.0 (original work) | LA clothing store: a youth L tee on a 14 in hanger |
 | `items/coat-hook.glb` | 20 KB | `coat-hook.py` | CC0 1.0 (original work) | the brass hook in LA's fitting booths |
-| `items/campfire-log.glb` | 125 KB | `campfire-log.py` | CC0 1.0 (original work) | the logs he sits on at the campfire |
+| `items/campfire.glb` | 85 KB | `campfire.py` | CC0 1.0 (original work) | the campfire's stones, burnt logs, ash and coals |
+| `items/campfire-log.glb` | 56 KB | `campfire-log.py` | CC0 1.0 (original work) | the logs he sits on at the campfire |
 | `items/hanger-jacket.glb` | 19 KB | `hanger-jacket.py` (+ `garment_lib.py`) | CC0 1.0 (original work) | LA clothing store: a youth L jacket on a 14 in hanger |
 | `items/hanger-wetsuit.glb` | 12 KB | `hanger-wetsuit.py` (+ `garment_lib.py`) | CC0 1.0 (original work) | LA Pacific Surf Co.: a youth fullsuit on a 14 in hanger |
 | `items/shovel.glb` | 8 KB | `shovel.py` | CC0 1.0 (original work) | shovel, spade |

@@ -1,3 +1,29 @@
+# Update 4 join #21 (2026-12-31), branch trial/update4c. No PR, no AI lines
+TESTED CODE bb4bc0a1c (after it only a checking script, notes, scenes). LIVE = main code dd79b23dd. Tools: trial-update4c/join21 (replace SCRATCH; tools run from a copy of scripts/ in SCRATCH/t4 made by patch.py, builds in SCRATCH/b/<name>)
+## Joined, each with its own round: both builds, site-smoke, smoke 175 models 0 page errors, live's six saves nothing lost, 0 page errors, 11 of 11 clear, checker 917c48a7ba
+| round | tested | content | affected files |
+|---|---|---|---|
+| 10 | f186c5c48 | hands-mind17 5a6b4f9dc (holds 16), camera-inside d250d0750, the helicopter's trips | 377 of 377 (base 9b8457dc0) |
+| 11 | bb4bc0a1c | hands-mind17 4de455505, smooth-play7 f8af99728, camera-inside2 46464f1b1, la-days7 e3cd428f2 | 225: one red, a script without a level check, mended, green when run again |
+js/matrixfast.js in round 11: both watches kept, the file is smooth-play's own to the letter.
+## 1. The tows: NO LOSS (join21/tows.txt)
+LA unlocked, 28 entries on both: live finishes 4 (pickup on the wheel-lift: haul road, beside East Road, farm lane, new tyres), ours those 4, pickup and snowmobile on the chain, grain truck on the wheel-lift; from beside East Road also the dump truck and the excavator (low-loader). LA locked: live finishes 5 pickups, ours the same 5.
+The old place, 100,-22, is on no road and faces the railway: the entries stand on the haul road now (65.3,-14, north). What neither build finishes (BUG-777, after update 4) is out of the list, the reason above it in scripts/all-jobs-list.cjs. List now 206, 139, 139, 133.
+A failed tow does no harm: mixer on the haul road, then his day, 2900 s: live leaves it and goes on, ours tows it in at the first try (the no of the list came with its full yard).
+## 3. A grown game: node scripts/all-jobs.cjs --grown 1 --la 1 (prepare in all-jobs-list.cjs): farm whole, 6 animals, fields, all machines (32 vehicles), quarry open, circuit board line, penthouse; asked of the game's own state: right. The entries it matters to: final/grown.txt, 125
+BEGUN on live only (join21/grown.sh live gr-live), about 90 s an entry. OURS NOT: after the BUG-778 sha. RESULTS SO FAR ARE LOST WITH THIS MACHINE unless listed in join21/grown-live.txt.
+## 4. The helicopter's trips: done (js/trips.js: looked at round the place itself; js/vehicles.js airLandingClear first; test trip-heli-landing). Live had the same old ground, so it flew nowhere past x 86. Played to (250,-110): down 0.1 u off, home 0.2 u off, 0 touches, pictures looked at
+## 5. Played after the cures
+Jacket tried on, kept once, hung back once: right, palms 0 to 2.5 cm off. Campfire, beach fire to the end: true, no pictures taken. Plasma: kerf glows, sparks fall under the plate, nothing to be seen from above. Shut way (ring of parked machines, shut.x.js): he waits outside it, never through, gives up after 5 min, does the next job outside at once; the 12 s for the next job behind the SAME way is NOT proven (needs a kept job of the game's own): left for the watched days. Train with Follow, Inside, Eyes there and home: right; save made in Eyes opens in Follow. The evening's rests (fire, stove once): NOT played.
+## NEXT
+1. The sha for BUG-778 (Smooth play #8, js/farmshunt.js farmToolDrive), a small round, base bb4bc0a1c. Then measure once, alone, that mowing on Low still has Smooth play's numbers (7.5 ms, job about 505 s).
+2. The grown game on ours, then beside live's. 3. The evening (join19/x/eve.x.js, play20.sh). 4. Frame times on HIGH beside live: yard, farm, workshop inside, LA's street, both orders, alone (join19/frames19.sh): NOT begun.
+5. The full npm test, the final check, the whole days only on the coordinator's word.
+## Traps
+- NEVER freeze a running browser (kill -STOP): when it goes on its page is closed. hold.sh lets the long runs finish their entry and wait.
+- A pen of plain meshes is no shut way to him, parked machines are. Scenes from hands-mind need --hands 1 --looks 1 --grips 1 --tools 1.
+- In a booth in LA: CLIP=1.35 cuts the wall away before the lens.
+
 # Update 4 join #20 (2026-12-31), branch trial/update4c. No PR, no AI lines. HANDED OVER to #21 (context full), nothing of mine is running
 TESTED SHA 9b8457dc0 (after it only this handoff, scripts, the final check's list). LIVE = main code dd79b23dd (28719d5c6 has the same js/, assets/, scripts/).
 ## Joined, each with its own round: both builds, site-smoke, smoke 175 models 0 page errors, live's six saves nothing lost, 11 of 11 clear

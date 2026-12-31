@@ -79,9 +79,6 @@ async function hallDriveUp(v, bay, title) {
         if ((await driveVehicle(v, W.at, title, W.back ? { rotY: Math.PI / 2, oneOf: true } : undefined)) === false || state.riding || Math.hypot(v.x - W.at.x, v.z - W.at.z) > 4) continue;
         // (askew it would turn on the spot before it backs in: round by the front then)
         if (W.back && Math.abs(Math.atan2(Math.sin(v.rotY - Math.PI / 2), Math.cos(v.rotY - Math.PI / 2))) > 0.2) continue;
-        // (out of the cab he may come to stand a step or two from its door, with another machine close by: up to it again, while he is still outside. The wrecker's jobs all ended
-        // there, 1.4 u from the door, before they had begun: a walk is not asked for any more once the hall's own steps are on, BUG-789)
-        if (typeof keloWalkUpTo === 'function' && !keloAtVehicle(v) && !(await keloWalkUpTo(v, 20000))) continue;
         return W;
       }
       return null;

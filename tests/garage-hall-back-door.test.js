@@ -39,15 +39,9 @@ describe('the garage hall\'s back door on bay 2', () => {
   it('a long one lines up behind the hall, nose away; a short one, or a long one that does not get there, before the front door', async () => {
     const r = JSON.parse(await run(`(async () => { const keep = [driveVehicle, vehicleSizeOf], bay = garageHallBays().find(b => b.key === 'g2'), out = []; let far = false; const V = { id: 'long' }; vehicleMeshes.long = { rotation: { y: 0 } };
       driveVehicle = async (v, p, t, o) => { out.push([Math.round(p.z), o ? +o.rotY.toFixed(2) : null]); if (far && o) return false; Object.assign(v, { x: p.x, z: p.z, rotY: o ? o.rotY : 1 }); return true; };
-      keep.push(keloAtVehicle); keloAtVehicle = () => true; const go = async L => { vehicleSizeOf = () => ({ x: L, y: 5, z: 5 }); out.length = 0; const w = await hallDriveUp(V, bay, ''); return [w && w.back, out.slice()]; };
-      const a = [await go(12.8), await go(9.4)]; far = true; a.push(await go(12.8)); [driveVehicle, vehicleSizeOf, keloAtVehicle] = keep; return JSON.stringify(a); })()`));
+      const go = async L => { vehicleSizeOf = () => ({ x: L, y: 5, z: 5 }); out.length = 0; const w = await hallDriveUp(V, bay, ''); return [w && w.back, out.slice()]; };
+      const a = [await go(12.8), await go(9.4)]; far = true; a.push(await go(12.8)); [driveVehicle, vehicleSizeOf] = keep; return JSON.stringify(a); })()`));
     assert.deepEqual(r, [[true, [[-149, 1.57]]], [false, [[-104, null]]], [false, [[-149, 1.57], [-103, null]]]]);
-  });
-  it('out of the cab a step or two from its door he goes up to it again before the hall\'s steps begin; where he can\'t, the other way (BUG-789)', async () => {
-    const r = JSON.parse(await run(`(async () => { const keep = [driveVehicle, vehicleSizeOf, keloAtVehicle, keloWalkUpTo], bay = garageHallBays().find(b => b.key === 'g2'), V = { id: 'long' }, a = []; let at = false, ups = 0, can = true; vehicleMeshes.long = { rotation: { y: 0 } }; vehicleSizeOf = () => ({ x: 12.8, y: 5, z: 5 });
-      driveVehicle = async (v, p, t, o) => { at = !o; Object.assign(v, { x: p.x, z: p.z, rotY: o ? o.rotY : 1 }); return true; }; keloAtVehicle = () => at; keloWalkUpTo = async () => { ups++; at = can; return can; };
-      const go = async () => { ups = 0; const w = await hallDriveUp(V, bay, ''); return [w && w.back, ups, at]; }; a.push(await go()); can = false; a.push(await go()); [driveVehicle, vehicleSizeOf, keloAtVehicle, keloWalkUpTo] = keep; return JSON.stringify(a); })()`));
-    assert.deepEqual(r, [[true, 1, true], [false, 1, true]]);
   });
   it('an old save: a truck left on the column lifts in bay 3 is on them in bay 2', () => {
     const r = J(`const keep = [state.vehicles, state.workshop]; state.vehicles = [{ id: 't', kind: 'truck', name: 'A dump truck', x: GARAGE_HALL.x + 4, z: GARAGE_HALL.z + 1.2, hallStay: { x: 1, z: 1, rotY: 0 } }];

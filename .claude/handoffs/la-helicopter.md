@@ -1,4 +1,28 @@
-# LA helicopter handoff (now fix/la-helicopter5)
+# LA helicopter handoff (now fix/la-helicopter6)
+
+## State after LA helicopter #7 (2026-12-31, fix/la-helicopter6 from fix/la-helicopter5 d1794bee). NOT READY, NOT live, goes live only on Jeremiah's yes
+**His words 2026-12-31 (passed on by the coordinator):** paint: "Yes but fix the engine intake in the front it looks like it goes into the frame"; "And tint the windows better"; windshield: "That is to mache up the sleek windshield design"; on intake and tint: "Yes but make the intake instead of chrome colorful titanium". The titanium (`la-helicopter/titanium-7.jpg`) he has NOT answered yet; `intake-7.jpg`, `glass-7.jpg` are older.
+### Done, looked at in the game (High; Low too, before the titanium; Medium NOT looked at)
+- Paint in shade: `LA_HELI_FILL` (sky above, deck below, sun's side; colours set in `laHeliFill`), lit edges `LA_HELI_EDGE`. Night: the pad's four lamps have a direction (`heliAim`) and fall off.
+- `LA_HELI_STUFF`: stuffs known by their share of metal in `LA_HELI_ONE`: .2 bare carbon with twill, .3 a lamp (lens, reflector, dark when off), .5 titanium coloured by heat (place on the machine and angle; the numbers for intake and nozzle stand in the shader: change them with outside.py).
+- Intake: round duct `lip` in outside.py, fairing draws in (`give`), shoulder runs out flat, pod on its foot. Glass: material `smoked`, one side dark, its back a light tint (`forceSinglePass`, or both sides turn dark); `sleek` gives the windshield a round pane's shine; `cab` = where the cabin's glow shows. Gear, tyres, hub bolts, stencils (`LA_HELI_WORDS`), far model in the same colours (`laHeliAfar`).
+- Triangles inside all limits: outside 54,725 / 33,792, cabin 39,694 / 15,939, far 10,643. lod.mjs: `SMALL` for small parts, `AGAIN=1` for a file done before.
+### Speed (cost2.py, against the helicopter away; all BEFORE the titanium)
+- Medium, 6 rounds: pad +2.9, near -8.0, street +1.0, beach +0.3, flight +2.3, cabin -8.4 %. High: pad +8.4 (-3.0 to +25.4: not usable), near -5.8, street +1.0, beach +1.2, flight +2.1, cabin -7.4 %. Both before the three savings of fe9e4b42.
+- Low after them, 14 rounds: pad +6.6, near +3.0, street +1.5, beach +0.9, flight +5.4, cabin +8.0 %: **pad, flight and cabin NOT met.** In the cabin on Low the inside itself is 7.4 %, the metal trim outside 7.0, skin 1.7, glass and shadow about nothing. Idea, not tried: hide gear, wheels, hub while the lens is inside; the pad's parts were not measured.
+### Seen wrong or not verified
+- A thin dark edge under the pod's foot from three quarters. By day in shade the seats can be guessed through the windshield.
+- From afar small parts lie up to about 10 mm off (aim 8; the test only asks skin and gold); in the cabin a few pieces far more (aftdoor's metal 250 mm, chair back 75 mm), so since #5 or before: `node .claude/handoffs/la-helicopter/worst.mjs <glb>`.
+- No photograph of burnt titanium beside it (site blocked here). The far model's titanium not looked at. The weave seen only on one sill edge. The savings of fe9e4b42 not compared picture against picture. skin.webp NOT made anew after the new intake (its soft shade still has the old shape).
+- NOT done: carbon on the intake lip (now titanium), hatches and rivets clearer.
+### Run
+la-helicopter tests 26 of 26; build:site on fe9e4b42 (not on the titanium). NOT run: affected tests, build:web, smoke, saves, flights.
+### NEXT
+1. His word on the titanium. 2. skinmap.py (both steps). 3. Low on pad, in flight, in the cabin; then all three levels again, High's pad with more rounds. 4. Medium's look. 5. Sheet 5 at 2x (day, 19:12 with `dayOfYear` 172, night, beside the drawing). 6. The cabin's rest, the sky at home, the penthouse's join, BUG-728, affected tests, both builds, smoke, saves, two flights: #5 and #6 below, none begun.
+### Tools and traps
+- numpy: `pip install --target <dir> --only-binary=:all: --python-version 3.12 --no-deps numpy==1.26.4`, then PYTHONPATH; outside.py takes 8 s, then again with FAR=1. RAW=<file> keeps the model before lod.mjs.
+- up.sh > hot.py > pic.py (new views in0 to in3, in1r, noser, flank, swap, lens, legs, below, words). **The first picture after a change of hour still has the old hour: take one to throw away.** Large pictures: `renderer.setPixelRatio(2);renderer.setSize(960,540,false)` in the open game; starting it large timed out.
+- hot.py puts consts into its own scope: change uniforms through `renderer.properties.get(material).uniforms`, not by their names.
 
 ## State after LA helicopter #6 (2026-12-31, fix/la-helicopter5 from fix/la-helicopter4 fd4d9e0b). NOT READY, NOT live, goes live only on Jeremiah's yes
 His words lead: "Make the textures and materials look better for the helicopter, specifically the exterior". Pictures: `la-helicopter/progress-6.jpg` (drawing, 15:00, nose, door side, intake, exhaust, rotor head, gear, 21:00 twice). **He has not seen it.**

@@ -1,0 +1,8 @@
+// per mesh: furthest a finer corner lies from the coarser set
+import fs from 'node:fs'; const b=fs.readFileSync(process.argv[2]),n=b.readUInt32LE(12),G=JSON.parse(b.slice(20,20+n)),at=28+n,R=[];
+for(const m of G.meshes)for(const p of m.primitives){const f=i=>{const a=G.accessors[i],v=G.bufferViews[a.bufferView];return[a,at+(v.byteOffset||0)+(a.byteOffset||0),v.byteStride]};const[A,o,st]=f(p.attributes.POSITION),[X,xo]=f(p.indices),w=X.componentType===5125?4:2,near=m.extras?.near;if(!near)continue;
+const ix=i=>w===4?b.readUInt32LE(xo+i*4):b.readUInt16LE(xo+i*2),q=i=>[0,1,2].map(k=>b.readFloatLE(o+i*(st||12)+k*4)),T=[];for(let i=near;i<X.count;i+=3)T.push([q(ix(i)),q(ix(i+1)),q(ix(i+2))]);
+const sub=(a,b)=>[a[0]-b[0],a[1]-b[1],a[2]-b[2]],dot=(a,b)=>a[0]*b[0]+a[1]*b[1]+a[2]*b[2];let worst=0,over=0,c=0;const step=Math.max(1,Math.floor(near/900));
+for(let i=0;i<near;i+=step){const P=q(ix(i));let best=1;for(const[a,b_,c_]of T){const ab=sub(b_,a),ac=sub(c_,a),ap=sub(P,a),d1=dot(ab,ap),d2=dot(ac,ap),bp=sub(P,b_),d3=dot(ab,bp),d4=dot(ac,bp),cp=sub(P,c_),d5=dot(ab,cp),d6=dot(ac,cp),vc=d1*d4-d3*d2,vb=d5*d2-d1*d6,va=d3*d6-d5*d4;let v,w;if(d1<=0&&d2<=0)v=w=0;else if(d3>=0&&d4<=d3){v=1;w=0}else if(vc<=0&&d1>=0&&d3<=0){v=d1/(d1-d3);w=0}else if(d6>=0&&d5<=d6){v=0;w=1}else if(vb<=0&&d2>=0&&d6<=0){v=0;w=d2/(d2-d6)}else if(va<=0&&d4-d3>=0&&d5-d6>=0){w=(d4-d3)/(d4-d3+d5-d6);v=1-w}else{const k=1/(va+vb+vc);v=vb*k;w=vc*k}
+best=Math.min(best,Math.hypot(ap[0]-ab[0]*v-ac[0]*w,ap[1]-ab[1]*v-ac[1]*w,ap[2]-ab[2]*v-ac[2]*w));}c++;if(best>.008)over++;worst=Math.max(worst,best);}R.push([m.name,(worst*1000).toFixed(1),over,c]);}
+R.sort((a,b)=>b[1]-a[1]);console.log(R.slice(0,14).map(r=>r.join(' ')).join('\n'));

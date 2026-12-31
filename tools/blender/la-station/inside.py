@@ -15,7 +15,8 @@ H2, FY, PL, B = P['len'] / 2, P['floor'], P['platform'], P['bow']; CX = B['cx']
 hexa = lambda h: [((c + .055) / 1.055) ** 2.4 if c > .04045 else c / 12.92 for c in ((h >> s & 255) / 255 for s in (16, 8, 0))]
 # what: (place in the stack of pictures or None, metres they fill, colour, roughness, metal)
 W = {'terrazzo': (0, .75, 0xffffff, .3, 0), 'dark': (1, .75, 0xffffff, .3, 0), 'travertine': (2, 2.0, 0xffffff, .42, 0), 'oak': (3, 1.2, 0xffffff, .5, 0),
-     'bronze': (None, 1, 0x9a7a52, .38, .5), 'brass': (None, 1, 0xcfa45c, .28, .55), 'black': (None, 1, 0x1d1b1a, .5, 0), 'lamp': (None, 1, 0xffe2b8, .5, 0)}
+     'bronze': (4, 1.1, 0xa88c68, .36, .5), 'brass': (None, 1, 0xcfa45c, .28, .55), 'black': (None, 1, 0x1d1b1a, .5, 0), 'lamp': (None, 1, 0xffe2b8, .5, 0),
+     'steel': (4, 1.1, 0xa6a8aa, .36, .4), 'plaster': (None, 1, 0xe9e4da, .85, 0), 'paving': (5, 2.4, 0xffffff, .62, 0), 'tactile': (6, .6, 0xffffff, .6, 0)}; STACK = 7
 T = []
 def mesh(what, v, f, soft=False, light='box', uv=True):
     """v in game units -> Blender's metres (x, -z, y)."""
@@ -48,7 +49,7 @@ def flat(what, y, rows):   # rows: [(z, x0, x1)], one sheet
 zs = lambda a, b, n: [a + (b - a) * i / n for i in range(n + 1)]
 arc = [B['z'] + (B['b'] - IN) * math.sin(math.pi / 2 * i / 30) for i in range(31)]
 inn = lambda z: max(0, half(z, IN + BD)) if z <= B['z'] + B['b'] - IN - BD else 0
-import way, insideup; EH = way.E['half'] + .01; e0, e1 = way.COMB - 1.25, way.COMB   # (the escalator's steps run level with the floor there: no terrazzo over them)
+import way, insideup, mezz, laplatform; EH = way.E['half'] + .01; e0, e1 = way.COMB - 1.25, way.COMB   # (the escalator's steps run level with the floor there: no terrazzo over them)
 rows = sorted({round(z, 5) for z in [Z0 + BD, B['z'], e0, e1] + [B['z'] + (B['b'] - IN - BD) * math.sin(math.pi / 2 * i / 30) for i in range(1, 31)]}); ex = way.E['x']; keep = lambda q: [z for z in rows if q(z)]
 flat('terrazzo', FY + .002, [(z, CX - inn(z), CX + inn(z)) for z in keep(lambda z: z <= e0 + 1e-4)]); flat('terrazzo', FY + .002, [(z, CX - inn(z), CX + inn(z)) for z in keep(lambda z: z >= e1 - 1e-4)])
 for s in (-1, 1): flat('terrazzo', FY + .002, [(z, *sorted((ex + s * EH, CX + s * inn(z)))) for z in keep(lambda z: e0 - 1e-4 <= z <= e1 + 1e-4)])
@@ -70,13 +71,16 @@ SW, J, TK = 1.72, .016, .05; COURSE = (.94, .62, .78, .62)   # (courses of 0.59,
 def courses(y0, y1):
     r = 0
     while y0 < y1 - .05: yield y0, y0 + COURSE[r % 4]; y0 += COURSE[r % 4]; r += 1
+def hide(o, away):   # what lies against the wall or up in the ceiling nobody sees: it takes no place in the light's picture (turned away: more than 0.9)
+    bm = bmesh.new(); bm.from_mesh(o.data); bmesh.ops.delete(bm, geom=[f for f in bm.faces if away(f.normal) > .9], context='FACES_ONLY'); bm.to_mesh(o.data); bm.free(); return o
+def slat(*q): o = hide(box('oak', *q, .012), lambda n: n.z); o['fine'] = .06; return o   # (of a ceiling)
 def clad(axis, at, face, a0, a1, y0, ytop, skip=lambda a, b, c, d: False):
     n = round((a1 - a0) / SW); w = (a1 - a0) / n
     for r, (lo, hi) in enumerate(courses(y0, max(ytop(a0), ytop(a1)))):
         for i in range(-1 if r % 2 else 0, n):
             a, b = max(a0, a0 + (i + .5 * (r % 2)) * w) + J / 2, min(a1, a0 + (i + 1 + .5 * (r % 2)) * w) - J / 2; c, d = lo + J / 2, min(hi, ytop(a), ytop(b)) - J / 2
             if b - a < .1 or d - c < .08 or skip(a, b, c, d): continue
-            q = sorted((at, at + face * TK)); o = box('travertine', *((a, b, c, d, *q) if axis == 'x' else (*q, c, d, a, b)), r=.008); o['slab'] = 1
+            q = sorted((at, at + face * TK)); o = box('travertine', *((a, b, c, d, *q) if axis == 'x' else (*q, c, d, a, b)), r=.008); o['slab'] = 1; hide(o, ((lambda n: n.y * face) if axis == 'x' else (lambda n: -n.x * face)))
 wallz, wallx = -H2 + .36, P['deep'] - .36
 clad('x', wallz, 1, .45, P['deep'] - .45, FY + .3, lambda x: top(wallz) - 1.2, lambda a, b, c, d: False)
 clad('z', wallx, -1, wallz + .1, B['z'] - .1, FY + .3, lambda z: PL - .42 if z > -17.3 else PL - .62)
@@ -86,7 +90,7 @@ box('bronze', wallx - .1, wallx + .02, PL - .42, PL - .02, -17.2, B['z'] - .1, .
 # --- under the gallery: a ceiling of oak slats with round lamps, a bronze edge, the two posts in bronze sleeves
 GX0, GX1, GZ0, GZ1 = 6.5, wallx - .06, wallz + .06, -17.36
 n = 66
-for i in range(n): z = GZ0 + (GZ1 - GZ0) * (i + .5) / n; box('oak', GX0, GX1, PL - .56, PL - .44, z - .043, z + .043, .012)
+for i in range(n): z = GZ0 + (GZ1 - GZ0) * (i + .5) / n; slat(GX0, GX1, PL - .56, PL - .44, z - .043, z + .043)
 box('black', GX0, GX1, PL - .43, PL - .41, GZ0, GZ1, 0)
 box('bronze', GX0, GX1, PL - .6, PL + .03, GZ1 + .02, GZ1 + .1, .02)
 DOWN = [(x, z) for x in (9.2, 13.4, 17.6, 21.8, 26.6) for z in (-23.6, -20.0)]
@@ -129,11 +133,12 @@ for r in range(3):
     turned('bronze', CX + 2.9 * U_, zc, [(.30, FY), (.32, FY + .06), (.32, FY + 1.18), (.34, FY + 1.2), (.34, FY + 1.28), (.2, FY + 1.3), (.2, FY + 1.1)], 28)
 # --- the timetable's pillar
 x, z = CX - 4.6 * U_, 4.6 * U_; box('bronze', x - .88, x + .88, FY + .1, FY + 3.4, z - .128, z + .128, .05, 3); box('travertine', x - 1.05, x + 1.05, FY, FY + .16, z - .4, z + .4, .03, 2)
-UPL = insideup.build(globals())   # --- the way up to the platform
+UPL = insideup.build(globals()) + mezz.build(globals()); PLL = laplatform.build(globals())   # --- the way up to the platform, the mezzanine's corner, the platforms
 say('pieces', len(T))
 
 # --- around it: the hall itself (glass that lets the light through in its own shade, frames, roof, chandeliers), the ground, the platform
-bpy.ops.import_scene.gltf(filepath=os.path.join(OUT, 'hall.glb')); around = [o for o in bpy.context.selected_objects if o.type == 'MESH']
+around = []
+for f in ('hall', 'line'): bpy.ops.import_scene.gltf(filepath=os.path.join(OUT, f + '.glb')); around += [o for o in bpy.context.selected_objects if o.type == 'MESH']
 def clear(m, c): m.use_nodes = True; N = m.node_tree; N.nodes.clear(); t, e = N.nodes.new('ShaderNodeBsdfTransparent'), N.nodes.new('ShaderNodeOutputMaterial'); t.inputs[0].default_value = (*c, 1); N.links.new(t.outputs[0], e.inputs[0]); m.blend_method = 'BLEND'
 def solid(m, h, r=.6, metal=0): m.use_nodes = True; p = m.node_tree.nodes.get('Principled BSDF'); p.inputs['Base Color'].default_value = (*hexa(h), 1); p.inputs['Roughness'].default_value = r; p.inputs['Metallic'].default_value = metal; return p
 GL = {'glass': (.93, .80, .58), 'bronzeglass': (.5, .4, .3), 'pane': (.62, .53, .50), 'paneunder': (.62, .53, .50)}; shades = []
@@ -143,7 +148,7 @@ for m in {s.material for o in around for s in o.material_slots}:
     elif n in ('shade', 'lamp'): p = solid(m, 0xffe4bd); p.inputs['Emission Color'].default_value = (1, .66, .34, 1); shades.append(p)
     else: solid(m, {'steel': 0x827f94, 'mullion': 0x5d5969, 'frame': 0x4c4a4f, 'white': 0xeeeae2, 'stone': 0xaea99d}.get(n, 0x9a958c))
 def plain(h, x0, x1, y, z0, z1): me = bpy.data.meshes.new('g'); me.from_pydata([(x0 * U, -z0 * U, y * U), (x1 * U, -z0 * U, y * U), (x1 * U, -z1 * U, y * U), (x0 * U, -z1 * U, y * U)], [], [(0, 1, 2, 3)]); o = bpy.data.objects.new('g', me); sc.collection.objects.link(o); m = bpy.data.materials.new('g'); solid(m, h, .9); me.materials.append(m)
-plain(0x8d877d, -90, 140, 0, -140, 140); plain(0xaaa69d, 30.9, 60, PL, -48, 62); plain(0xb9b0a0, GX0 - .1, GX1, PL - .01, wallz, GZ1); plain(0xb9b0a0, .3, 6.4, PL - .01, wallz, -13.6)
+plain(0x8d877d, -90, 140, 0, -140, 140); plain(0xb9b0a0, GX0 - .1, GX1, PL - .01, wallz, GZ1); plain(0xb9b0a0, .3, 6.4, PL - .01, wallz, -13.6)
 
 # --- its materials (for the light: colour, and how rough)
 SC = bpy.data.images.load(os.path.join(ROOT, 'assets/textures/scans/lastation_c.webp')); mats = {}
@@ -152,8 +157,8 @@ for k, (at, wide, c, rough, metal) in W.items():
     if k == 'lamp': p.inputs['Emission Color'].default_value = (1, .78, .5, 1); shades.append(p)
     if at is None: continue
     uv, sp, fu, fv, cb, im = (N.nodes.new('ShaderNode' + t) for t in ('UVMap', 'SeparateXYZ', 'Math', 'Math', 'CombineXYZ', 'TexImage')); uv.uv_map = 'UVMap'; im.image = SC; N.links.new(uv.outputs[0], sp.inputs[0])
-    d1, d2 = N.nodes.new('ShaderNodeMath'), N.nodes.new('ShaderNodeMath'); d1.operation = d2.operation = 'MULTIPLY'; d1.inputs[1].default_value = d2.inputs[1].default_value = 1 / wide; fu.operation = fv.operation = 'FRACT'; mx = N.nodes.new('ShaderNodeMapRange'); mx.inputs[3].default_value = (3 - at) / 4 + .0005; mx.inputs[4].default_value = (4 - at) / 4 - .0005
-    N.links.new(sp.outputs[0], d1.inputs[0]); N.links.new(sp.outputs[1], d2.inputs[0]); N.links.new(d1.outputs[0], fu.inputs[0]); N.links.new(d2.outputs[0], fv.inputs[0]); N.links.new(fv.outputs[0], mx.inputs[0]); N.links.new(fu.outputs[0], cb.inputs[0]); N.links.new(mx.outputs[0], cb.inputs[1]); N.links.new(cb.outputs[0], im.inputs[0]); N.links.new(im.outputs[0], p.inputs['Base Color'])
+    d1, d2 = N.nodes.new('ShaderNodeMath'), N.nodes.new('ShaderNodeMath'); d1.operation = d2.operation = 'MULTIPLY'; d1.inputs[1].default_value = d2.inputs[1].default_value = 1 / wide; fu.operation = fv.operation = 'FRACT'; mx = N.nodes.new('ShaderNodeMapRange'); mx.inputs[3].default_value = (STACK - 1 - at) / STACK + .0005; mx.inputs[4].default_value = (STACK - at) / STACK - .0005
+    N.links.new(sp.outputs[0], d1.inputs[0]); N.links.new(sp.outputs[1], d2.inputs[0]); N.links.new(d1.outputs[0], fu.inputs[0]); N.links.new(d2.outputs[0], fv.inputs[0]); N.links.new(fv.outputs[0], mx.inputs[0]); N.links.new(fu.outputs[0], cb.inputs[0]); N.links.new(mx.outputs[0], cb.inputs[1]); N.links.new(cb.outputs[0], im.inputs[0]); tn = N.nodes.new('ShaderNodeMixRGB'); tn.blend_type = 'MULTIPLY'; tn.inputs[0].default_value = 1; tn.inputs[2].default_value = (*hexa(c), 1); N.links.new(im.outputs[0], tn.inputs[1]); N.links.new(tn.outputs[0], p.inputs['Base Color'])
 for i, o in enumerate(T):
     if o['k'] == 'travertine' and o.get('slab'):   # (the bands lie level, whatever way the slab is laid)
         me = o.data; L = me.uv_layers.new(name='UVMap').data; a, b = rn.uniform(0, 9), rn.uniform(0, 9)
@@ -175,6 +180,7 @@ for z, y, k in zip(CH['z'], CH['y'], CH['k']):   # (the chandeliers: their glass
 for x, z in DOWN: lamp((x, PL - .64, z), 42, (1, .78, .54), .06, 'SPOT', 110)
 for i in range(3): lamp((X0 + .37 + (X1 - X0 - .6) * (i + .5) / 3, TOP + 2.1, ZF - .3), 9, (1, .8, .56), .08, 'SPOT', 130)
 for q, w in UPL: lamp(q, w, (1, .80, .56), .06, 'SPOT', 120)
+for q in PLL: lamp(q, 46, (1, .84, .64), .5, 'SPOT', 150)
 def shine(day=0, sunny=0, night=0, matt=False):
     for k, m in mats.items(): m.node_tree.nodes['Principled BSDF'].inputs['Metallic'].default_value = 0 if matt else W[k][4]
     bg.inputs[1].default_value = day; sun.data.energy = sunny
@@ -194,17 +200,17 @@ def jpg(a, path, ex):
     v = a[::-1] * ex; v = (v * (2.51 * v + .03)) / (v * (2.43 * v + .59) + .14); b = (np.clip(v, 0, 1) ** (1 / 2.2) * 255).astype('u1'); f = tempfile.mktemp('.raw'); b.tofile(f)
     subprocess.run(['python3', '-I', '-c', 'import sys;from PIL import Image;f,w,h,p=sys.argv[1:];Image.frombytes("RGB",(int(w),int(h)),open(f,"rb").read()).save(p,quality=90)', f, str(a.shape[1]), str(a.shape[0]), path], check=True, env=_clean_env()); os.remove(f); say('picture', path)
 if LOOKDIR:
-    os.makedirs(LOOKDIR, exist_ok=True); V = {'in': ((24, 3.0, 21), (12, 4.6, -20), 20), 'desk': ((21, 2.9, -14.6), (24.5, 3, -25), 20), 'bench': ((9.5, 2.9, 13.5), (17, 1.0, 7), 24), 'up': ((13, 3.2, 21.5), (26, 5.2, 1), 20), 'upside': ((9, 3.2, -3), (26, 4.6, 5), 22), 'upunder': ((21, 3, -16), (27, 5, -2), 22), 'uptop': ((29.5, 12, -11.3), (23, 9, 6), 18), 'south': ((20, 2.9, -13), (12, 6, 20), 18)}
+    os.makedirs(LOOKDIR, exist_ok=True); V = {'corner': ((17.5, 3.0, -6), (8, 5.2, -22), 20), 'tvm': ((14.2, 2.9, -19.6), (15.4, 1.9, -25), 26), 'high': ((9, 4.5, 15), (20, 15, -6), 18), 'plat': ((40, 11.6, 6), (33.5, 10.6, -20), 20), 'gallery': ((3, 11.6, -14.6), (20, 9.4, -20), 20), 'in': ((24, 3.0, 21), (12, 4.6, -20), 20), 'desk': ((21, 2.9, -14.6), (24.5, 3, -25), 20), 'bench': ((9.5, 2.9, 13.5), (17, 1.0, 7), 24), 'up': ((13, 3.2, 21.5), (26, 5.2, 1), 20), 'upside': ((9, 3.2, -3), (26, 4.6, 5), 22), 'upunder': ((21, 3, -16), (27, 5, -2), 22), 'uptop': ((29.5, 12, -11.3), (23, 9, 6), 18), 'south': ((20, 2.9, -13), (12, 6, 20), 18)}
     for n in os.environ.get('VIEWS', 'in,in@n').split(','): night = n.endswith('@n'); a, b, l = V[n.split('@')[0]]; shine(0 if night else SKY * .55, 0 if night else SUN * .55, 1 if night else 0); camera(a, b, l); jpg(picture(SPP), f"{LOOKDIR}/{n.replace('@', '-')}.jpg", .5 if not night else .8)
     sys.exit(0)
 
 # --- the bake: every piece its place in one picture; small things take the light of what is beside them
-FINE = {'terrazzo': .026, 'dark': .03, 'travertine': .03, 'oak': .024, 'bronze': .03}; fine = 2048 / SIZE
+FINE = {'paving': .13, 'tactile': .13, 'plaster': .06, 'steel': .03, 'terrazzo': .026, 'dark': .03, 'travertine': .03, 'oak': .024, 'bronze': .03}; fine = 2048 / SIZE
 while True:
     own, small, A = [], [], Atlas(SIZE, 2)
     for o in T:
         d = np.sort(np.array(o.dimensions)); (small if o['k'] in ('brass', 'black', 'lamp') or o['how'] == 'small' or d[2] < .16 or (d[1] < .06 and d[2] < .5) or (o['k'] == 'oak' and d[1] < .03) else own).append(o)
-    for o in own: A.add(o, FINE.get(o['k'], .03) * fine)
+    for o in own: A.add(o, o.get('fine', FINE.get(o['k'], .03)) * fine)
     q = A.pack(); say('fine %.2f' % fine, 'own', len(own), 'small', len(small), 'sides', len(A.R), 'used', q)
     if q: break
     fine *= 1.06
@@ -219,4 +225,5 @@ for n, s in (('day', dict(day=SKY)), ('night', dict(night=1))): shine(**s); came
 bpy.ops.object.select_all(action='DESELECT'); O.select_set(True); bpy.context.view_layer.objects.active = O; O.name = 'inside'; bpy.ops.object.mode_set(mode='EDIT'); bpy.ops.mesh.select_all(action='SELECT'); bpy.ops.mesh.separate(type='MATERIAL'); bpy.ops.object.mode_set(mode='OBJECT')
 sc['kelo'] = json.dumps({'day': round(RD, 4), 'night': round(RN, 4), 'round': [round(r, 4) for r in R], 'eye': EYE})
 bpy.ops.export_scene.gltf(filepath=OUT + '/inside.glb', export_format='GLB', use_selection=True, export_yup=True, export_extras=True, export_cameras=False, export_lights=False, export_image_format='NONE')
+subprocess.run(['node', os.path.join(HERE, 'slim.mjs'), OUT + '/inside.glb'], check=True, env=_clean_env()); subprocess.run(['python3', '-I', os.path.join(HERE, 'joints.py'), OUT], check=True, env=_clean_env())
 say('done', 'triangles', sum(len(p.vertices) - 2 for o in bpy.context.selected_objects for p in o.data.polygons), 'note', sc['kelo'])

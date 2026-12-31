@@ -12,10 +12,10 @@ const LA_STATION_HALL = {
   chandeliers: { x: 14.96, z: [-4.5, 7.2, 18.85], k: [0.9, 1, 1.15], y: [15.999, 17.719, 20.432] },
   // the way from the hall up to platform 1: stair and escalator along the east wall, their landing, its door (js/lastationway.js)
   up: { x0: 25.5, x1: 30.2, foot: 9.192, head: -6.2, n1: 16, rest: 2.4, tread: 0.448, risers: 31, base: 0, esc: { x: 24.05, half: 0.8, flat: 1.28, step: 0.64, bend: 1.6, side: 1.24, plate: 1.95 },
-    land: { x0: 22.6, z0: -12.2 }, door: { z: -10.1, w: 3.84, h: 3.9 }, sign: { z: 14, x0: 22.35, x1: 29.95, y0: 4.75, y1: 5.85 } },
+    land: { x0: 22.6, z0: -12.2 }, door: { z: -10.1, w: 3.84, h: 3.9 }, sign: { z: 14, x0: 22.35, x1: 29.95, y0: 4.95, y1: 5.71 } },
   upperDoor: { z0: 2.18, z1: 6.02 }, wing: { z0: -23, z1: 0, x0: -3.6, x1: 14, glassX: 0.6 },
   canopy: { px: -6.4, posts: [-11.6, -4.2, 3.2, 9.8, 16.2] }, lean: { x: -2, z0: 26 }, back: { x: 23.5, z: 27.5 },
-  z0: -48.9, z1: 62.8, north: -72, sideNarrow: 37.4, narrowAt: 14, portal: 153.28, portalX: 72.39,
+  z0: -48.9, z1: 62.8, island: [46.96, 59.97], north: -72, sideNarrow: 37.4, narrowAt: 14, portal: 153.28, portalX: 72.39,
   tread: 0.448, risers: 32, ground: 0.15, landing: 2.4,
   stairA: { x0: 31.2, x1: 34.8, z: 14 }, stairB: { x0: 6.2, x1: 9.8, z: 59.2 }, stairC: { x0: 26.6, x1: 30.2, z: -31.5, from: -28 },
   lift: { x0: 22.8, x1: 26.2, z0: -31.5, z1: -28.1 }, lift2: { x0: 51.9, x1: 55.1, z0: -5, z1: -1.8 },
@@ -141,8 +141,8 @@ function laStationMaterials(W) {
     }
 // How much of the light the roof's panes let through, red, green and blue (grey violet to bronze). On Low the picture goes straight to the
 // screen, already in the screen's own measure: the same shade is another number there
-const LA_PANE_TINT = [0.36, 0.28, 0.275];
-function laStationPaneTint(r, s, c, geo, mat) { const k = typeof postComposer !== 'undefined' && postComposer ? 1 : 1 / 2.2; mat.blendColor.setRGB(...LA_PANE_TINT.map(v => v ** k), THREE.LinearSRGBColorSpace); }
+const LA_PANE_TINT = [0.36, 0.28, 0.275], LA_PANE_CLEAR = [0.9, 0.85, 0.8];   // (the second: by day, seen from inside)
+function laStationPaneTint(r, s, c, geo, mat) { const k = typeof postComposer !== 'undefined' && postComposer ? 1 : 1 / 2.2; const l = laStationLens.k * (1 - laStationLens.dark); mat.blendColor.setRGB(...LA_PANE_TINT.map((v, i) => (v + (LA_PANE_CLEAR[i] - v) * l) ** k), THREE.LinearSRGBColorSpace); }
 // The roof's skin as sheet A-105 has it, one picture over the whole rectangle (js laStationPartAt lays it on): smoked glass, bronze to amber, with thin joints,
 // two broad strips of blue solar glass with their cells, and where the clear strips and the trellis are, clearer glass. How dense each is stands in its alpha
 function laStationSkinPicture() {
@@ -199,14 +199,17 @@ function laStationSignSheet(signs) {
     }
 // The front's glass after dark: from the street it stands golden with the hall's lamps in it, as drawn. From inside that glow lay before the night as a flat
 // brown sheet: there the pane is darker and clearer, one looks out through it. (By day, and from outside, it stays as it is)
-const LA_GLASS_IN = { on: 0.05, opacity: 0.2 };
+// (by day too, Jeremiah 2026-12-31 by the coordinator: from inside, and from the platforms behind it, the gold lay on everything seen through it: there it is nearly clear glass, and the roof's panes let more of the sky in: laStationPaneTint)
+const LA_GLASS_IN = { on: 0.02, day: 0.02, opacity: 0.12, clear: 0.13 }, laStationLens = { k: 0, dark: 0 };
 function laStationGlassFrame(W, at) {
       const m = laStationMaterials(W).glass, n = (W.nightMats || []).find(q => q.mat === m); if (!n) return;
-      const on = n.on, clear = m.opacity; let k = 0, set = -1;
+      const on = n.on, day = n.day || 0, thick = m.opacity, L = laStationLens; L.k = 0; let set = '';
       W.ticks.push((t, dt) => {
-        const O = LA_ORIGIN, c = camera.position, x = c.x - O.x - at.x0, z = c.z - O.z - at.cz, dark = typeof skyDarkness === 'function' ? Math.max(0, Math.min(1, (skyDarkness() - 0.1) / 0.4)) : 0;
-        const goal = z > -LA_STATION_HALL.len / 2 && Math.abs(x - LA_STATION_HALL.bow.cx) < laHallHalf(z) && c.y < 24 ? dark : 0; k += (goal - k) * (1 - Math.exp(-6 * (dt || 1 / 60))); if (Math.abs(goal - k) < 0.004) k = goal;
-        if (k === set) return; set = k; n.on = on + (LA_GLASS_IN.on - on) * k; m.opacity = clear + (LA_GLASS_IN.opacity - clear) * k; if (dark > 0) m.emissiveIntensity = Math.min(m.emissiveIntensity, on) * (1 - k) + n.on * k;
+        const O = LA_ORIGIN, H = LA_STATION_HALL, c = camera.position, x = c.x - O.x - at.x0, z = c.z - O.z - at.cz, dark = L.dark = typeof skyDarkness === 'function' ? Math.max(0, Math.min(1, (skyDarkness() - 0.1) / 0.4)) : 0;
+        const hall = z > -H.len / 2 && Math.abs(x - H.bow.cx) < laHallHalf(z) && c.y < 24, up = x > H.bow.cx + H.bow.a && x < H.island[1] && c.y > 9 && c.y < 14.6 && z > H.z0 && z < H.z1;
+        const goal = hall || up ? 1 : 0; L.k += (goal - L.k) * (1 - Math.exp(-6 * (dt || 1 / 60))); if (Math.abs(goal - L.k) < 0.004) L.k = goal;
+        const k = L.k, key = k + ',' + (k ? dark : 0); if (key === set) return; set = key; const G = LA_GLASS_IN;
+        n.on = on + (G.on - on) * k; n.day = day + (G.day - day) * k; m.opacity = thick + (G.clear + (G.opacity - G.clear) * dark - thick) * k; m.emissiveIntensity = n.day + (n.on - n.day) * dark;
       });
     }
 // The three taxis on the rank are one car three times: as soon as their model is there they are drawn as a row, a draw a material. The cars themselves stay
@@ -278,7 +281,19 @@ function laStationPartAt(q, at) {
 
 // Whatever has one even colour and no picture (steel, rails, sleepers, yellow lines, cloth, bins) goes into the painted steel's mesh, with its colour, roughness
 // and metal on its corners: by itself each was a draw, some 20 millionths of a second a frame, together 0.4 ms of the hall's
+// Under the hall's roof and the platforms' the live light knows only sun and lamps: posts and beams stood there nearly black in full daylight. What the floor and
+// walls beside them send back is one even light in each of the two rooms (how much: laStationInHour, by the same hour as the baked pictures)
+const laStationRoomLight = { stHall: { value: null }, stPlat: { value: null }, stAt: { value: null } };
+function laStationRoomLit(sh) {
+      Object.assign(sh.uniforms, laStationRoomLight); const H = LA_STATION_HALL, f = v => v.toFixed(2);
+      sh.vertexShader = 'uniform vec3 stAt; varying vec3 vStAt;\n' + sh.vertexShader.replace('#include <project_vertex>', '#include <project_vertex>\n\tvec4 stP = vec4( transformed, 1.0 );\n#ifdef USE_INSTANCING\n\tstP = instanceMatrix * stP;\n#endif\n\tvStAt = ( modelMatrix * stP ).xyz - stAt;');
+      sh.fragmentShader = 'uniform vec3 stHall; uniform vec3 stPlat; varying vec3 vStAt;\n' + sh.fragmentShader.replace('#include <lights_fragment_end>', `{ vec3 p = vStAt; float up = 0.8 - 0.2 * dot( normal, normalize( viewMatrix[ 1 ].xyz ) );
+	float hall = step( 0.02, p.x ) * step( p.x, 30.7 ) * step( -25.5, p.z ) * step( p.z, 25.4 ), plat = step( 30.7, p.x ) * step( p.x, ${f(H.island[1] + 0.6)} ) * step( ${f(H.z0)}, p.z ) * step( p.z, ${f(H.z1)} ) * step( 8.9, p.y ) * step( p.y, 14.42 );
+	irradiance += ( stHall * hall + stPlat * plat ) * up; }
+#include <lights_fragment_end>`);
+    }
 function laStationCoatShader(sh) {
+      laStationRoomLit(sh);
       sh.vertexShader = 'attribute vec2 rm; varying vec2 vRm;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n\tvRm = rm;');
       sh.fragmentShader = 'varying vec2 vRm;\n' + sh.fragmentShader.replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\n\troughnessFactor *= vRm.x;').replace('#include <metalnessmap_fragment>', '#include <metalnessmap_fragment>\n\tmetalnessFactor *= vRm.y;');
     }
@@ -297,6 +312,7 @@ function* laStationOneCoat(g, coat) {
         }
       }
       const geo = new THREE.BufferGeometry(); for (const [name, a, z] of [['position', P, 3], ['normal', N, 3], ['color', C, 3], ['uv', UV, 2], ['rm', R, 2]]) geo.setAttribute(name, new THREE.BufferAttribute(a, z)); geo.computeBoundingSphere();
+      laStationRoomLight.stAt.value = new THREE.Vector3(laHallAt().x0 + LA_ORIGIN.x, LA_ORIGIN.y || 0, laHallAt().cz + LA_ORIGIN.z); for (const k of ['stHall', 'stPlat']) laStationRoomLight[k].value = laStationRoomLight[k].value || new THREE.Vector3();
       coat.roughness = coat.metalness = 1; coat.onBeforeCompile = laStationCoatShader; coat.customProgramCacheKey = () => 'la-st-coat'; coat.needsUpdate = true;
       const mesh = new THREE.Mesh(geo, coat); mesh.name = 'la-st-coat'; mesh.castShadow = mesh.receiveShadow = true; laNoteLots(mesh, lots, n); Object.assign(mesh.userData, { laKeep: base.userData.laKeep });
       for (const o of L) { g.remove(o); o.geometry.dispose(); } g.add(mesh);
@@ -309,10 +325,14 @@ function* laStationShadow(g, more = []) {
       const n = L.reduce((t, o) => t + (o.geometry.index ? o.geometry.index.count : o.geometry.attributes.position.count), 0), P = new Float32Array(n * 3); let k = 0, much = 0;
       for (const o of L) {
         o.updateMatrix(); const A = o.geometry.attributes.position, I = o.geometry.index, m = I ? I.count : A.count;
-        for (let i = 0; i < m; i++) { v.fromBufferAttribute(A, I ? I.getX(i) : i).applyMatrix4(o.matrix).toArray(P, k); k += 3; if (++much > 24000) { much = 0; yield; } }
+        for (let i = 0; i < m; i++) {
+          v.fromBufferAttribute(A, I ? I.getX(i) : i).applyMatrix4(o.matrix).toArray(P, k); k += 3; if (++much > 24000) { much = 0; yield; }
+          // (what he walks on up there throws no shadow of its own: in the open sun it lay in fine stripes on itself. The girders beneath throw theirs)
+          if (i % 3 === 2 && [k - 2, k - 5, k - 8].every(q => P[q] > LA_PLATFORM_Y - 0.01 && P[q] < LA_PLATFORM_Y + 0.02)) k -= 9;
+        }
       }
       for (const o of L) { o.castShadow = false; o.userData.castLocked = true; }
-      const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.BufferAttribute(P, 3)); geo.computeBoundingSphere();
+      const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.BufferAttribute(P.slice(0, k), 3)); geo.computeBoundingSphere();
       const s = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ transparent: true, opacity: 0, colorWrite: false, depthWrite: false, side: THREE.DoubleSide }));
       s.name = 'shadow'; s.castShadow = true; s.receiveShadow = false; s.raycast = () => {}; s.layers = new KeloVehicleShadowLayers(s);
       Object.assign(s.userData, { laKeep: true, castLocked: true, realModel: true, solidPass: true }); g.add(s);
@@ -374,7 +394,7 @@ function* laBuildStation(W) {
       if (G.hall && G.line) { yield* laStationPlace(W, g, G.hall, at, /^bentlight$/, coat); laStationChandeliers(W, g, G.hall, at); yield; yield* laStationPlace(W, g, G.line, at, /^(cab|leaf)$/, coat); } else laStationPlain(W, g, at);
       if (G.hall && typeof laRoofUnits === 'function') laRoofUnits(g, H.wing.x1 - H.wing.x0, H.wing.z1 - H.wing.z0, 11.4, { cx: X((H.wing.x0 + H.wing.x1) / 2), cz: Z(-H.len / 2 + (H.wing.z0 + H.wing.z1) / 2) }, 1);
       if (G.line) laStationLifts(W, G.line, at);
-      if (G.way) { yield* laStationPlace(W, g, G.way, at, /^(step|belt|slide)$/, coat); laStationWay(W, g, G.way, at); }
+      if (G.way) { G.way.forEach(q => { if (q.part === 'sides') q.mat = 'clear'; });   /* (indoors: clear glass, not the blue of the stairs outside) */ yield* laStationPlace(W, g, G.way, at, /^(step|belt|slide)$/, coat); laStationWay(W, g, G.way, at); }
       yield;
       yield* laStationCourt(W, g, at, coat);
       if (coat.length) yield* laStationCoats(W, g, coat);
@@ -394,6 +414,7 @@ function* laBuildStation(W) {
       const side = { x0: at.x1, x1: ax - LA_CAR.w / 2 - 0.12 }, island = { x0: ax + LA_CAR.w / 2 + 0.12, x1: bx - LA_CAR.w / 2 - 0.12 }, tc = Z(H.stop);
       const n = { x: X(34.2), i: (island.x0 + island.x1) / 2 };
       [[n.x, -40.6], [n.x, -2.4], [n.x, -30.2], [n.i, -34], [n.i, -10], [n.i, 14], [n.i, 38], [n.i, 54]].forEach(([x, z]) => {
+        if (laStationIn.note) return;   // (baked with the hall: tools/blender/la-station/laplatform.py)
         laBox(g, 0.6, 0.08, 2.4, M.steel, x, PY + 0.69, Z(z)); laBox(g, 0.5, 0.65, 0.12, M.steel, x, PY + 0.33, Z(z)); laCyl(g, 0.4, 0.36, 1.5, M.steel, x, PY + 0.75, Z(z) + 2.2, 10);
       });
       [[n.x, -12], [n.x, 7.2], [n.i, -18], [n.i, 8], [n.i, 32], [n.i, 47]].forEach(([x, z]) => sign('LA STATION', 4.4, 0.7, x, PY + 3.6, Z(z), Math.PI / 2, { bg: '#4b3a72' }));
@@ -407,18 +428,18 @@ function* laBuildStation(W) {
       floor(at.x0, at.x1, at.z0, Z(H.bow.z), HY);
       for (let z = H.bow.z; z < H.bow.z + H.bow.b - 0.1; z += 1) { const w = laHallHalf(z + 0.5, 0.1); if (w > 0.3) floor(X(H.bow.cx - w), X(H.bow.cx + w), Z(z), Z(Math.min(z + 1, H.bow.z + H.bow.b)), HY); }
       laBox(g, 1.3, HY, 6.2, laFloor('concrete', { size: null, color: 0xaaa69d }), at.x0 - 0.65, HY / 2, at.cz); floor(at.x0 - 1.3, at.x0, at.cz - 3.1, at.cz + 3.1, HY);
-      const gz1 = at.z0 + 8.3, gx0 = at.x0 + 6.4, ud = at.z0 + (H.upperDoor.z0 + H.upperDoor.z1) / 2, stone = laFloor('marble', {}, gx0, at.z0);
+      const gz1 = at.z0 + 8.3, gx0 = at.x0 + 6.4, ud = at.z0 + (H.upperDoor.z0 + H.upperDoor.z1) / 2, stone = laFloor('marble', {}, gx0, at.z0), own = !W.stationIn;   // (own: without the hall's model, which has all this baked with the room: tools/blender/la-station/mezz.py)
       laBox(g, at.x1 - gx0, 0.4, gz1 - at.z0 - 0.35, stone, (gx0 + at.x1) / 2, PY - 0.2, (gz1 + at.z0 + 0.35) / 2); floor(gx0, at.x1 + 0.1, at.z0, gz1, PY);
-      laBox(g, at.x1 - gx0 - 0.3, 1.71, 0.06, M.glass, (gx0 + at.x1) / 2, PY + 0.855, gz1 - 0.06, { shadow: false }); laBox(g, at.x1 - gx0 - 0.3, 0.08, 0.1, M.steel, (gx0 + at.x1) / 2, PY + 1.71, gz1 - 0.06, { shadow: false });
-      [at.x0 + 12.5, at.x0 + 24.6].forEach(x => laBox(g, 0.4, PY - 0.4 - HY, 0.4, laStationMaterials(W).steel, x, (PY - 0.4 + HY) / 2, gz1 - 0.4));
+      if (own) laBox(g, at.x1 - gx0 - 0.3, 1.71, 0.06, M.glass, (gx0 + at.x1) / 2, PY + 0.855, gz1 - 0.06, { shadow: false }); if (own) laBox(g, at.x1 - gx0 - 0.3, 0.08, 0.1, M.steel, (gx0 + at.x1) / 2, PY + 1.71, gz1 - 0.06, { shadow: false });
+      if (own) [at.x0 + 12.5, at.x0 + 24.6].forEach(x => laBox(g, 0.4, PY - 0.4 - HY, 0.4, laStationMaterials(W).steel, x, (PY - 0.4 + HY) / 2, gz1 - 0.4));
       const tm = { x: at.cx + 1.5, z: at.z0 + 1.2, rotY: 0 };
-      laBuildTicketMachine(g, { ...tm, y: HY }); laBuildTicketMachine(g, { ...tm, x: at.cx - 1.5, y: HY });
-      sign('VALLEY  ·  PLATFORM 1  ·  ON TIME', 5, 1.4, at.cx + 6, PY - 1.3, gz1 + 0.02, 0, { bg: '#0a0a0a', fg: '#ffb020', w: 1024, h: 192, font: 'bold 64px Inter, Arial, sans-serif' }, false);
-      sign('TICKETS', 3, 0.6, at.cx, HY + 5.2, at.z0 + (W.stationIn ? 0.46 : 0.4), 0, { bg: '#4b3a72' }, false);
+      for (const x of [at.cx + 1.5, at.cx - 1.5]) if (own) laBuildTicketMachine(g, { ...tm, x, y: HY }); else laStationScreen(g, x, HY + 1.96, tm.z + 0.3);
+      sign('VALLEY  ·  PLATFORM 1  ·  ON TIME', 4.95, 1.3, at.cx + 6, PY - 1.3, gz1 + 0.02, 0, { bg: '#0a0a0a', fg: '#ffb020', w: 1024, h: 270, font: 'bold 60px Inter, Arial, sans-serif' }, false);
+      if (own) sign('TICKETS', 3, 0.6, at.cx, HY + 5.2, at.z0 + 0.4, 0, { bg: '#4b3a72' }, false); else sign('TICKETS', 2.9, 0.58, at.cx, HY + 5.2, at.z0 + 0.525, 0, { bg: '#241a12', fg: '#ffe0a8', w: 640, h: 128, font: 'bold 80px Inter, Arial, sans-serif' }, false);
       // (the way up to the trains: over its foot, along the escalator's side for all who come in at the front, and at its head the way back)
       { const T = H.up.sign, y = (T.y0 + T.y1) / 2, o = { bg: '#241a12', fg: '#ffe0a8', w: 1024, h: 144, font: 'bold 92px Inter, Arial, sans-serif' }, x = X((T.x0 + T.x1) / 2), up = 'TRAINS  ↑  PLATFORM 1';
-        sign(up, 7, 0.98, x, y, Z(T.z) + 0.165, 0, o, false); sign(up, 7, 0.98, x, y, Z(T.z) - 0.165, Math.PI, o, false);
-        const b = { ...o, w: 448, h: 144 }; sign('TRAINS', 3.05, 0.98, X(T.x0) - 0.165, y, Z(T.z - 1.72), -Math.PI / 2, b, false); sign('TRAINS', 3.05, 0.98, X(T.x0) + 0.145, y, Z(T.z - 1.72), Math.PI / 2, b, false);
+        sign(up, 4.8, 0.675, x, y, Z(T.z) + 0.065, 0, o, false); sign(up, 4.8, 0.675, x, y, Z(T.z) - 0.065, Math.PI, o, false);
+        const b = { ...o, w: 448, h: 144 }; sign('TRAINS', 2.1, 0.675, X(T.x0) - 0.065, y, Z(T.z - 1.4), -Math.PI / 2, b, false); sign('TRAINS', 2.1, 0.675, X(T.x0) + 0.065, y, Z(T.z - 1.4), Math.PI / 2, b, false);
         sign('EXIT  ·  TAXIS  ↓', 4.4, 0.7, X(27.8), PY + 4.3, Z(H.up.head - 0.45) - 0.115, Math.PI, { ...o, w: 906 }, false); }
       yield;
       // --- what he walks on: platforms, stairs step by step, landings

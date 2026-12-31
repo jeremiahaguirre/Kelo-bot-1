@@ -4,10 +4,11 @@
 // its four scanned pictures lie in a stack and each corner says which is its own, so the whole room is one drawing (ten small materials took longer than it does).
 // what: [place in the stack or -1, metres its picture fills, colour, roughness (without a picture), metal]; the same as W in inside.py
 const LA_STATION_IN = {
-  dir: 'assets/models/la-station/', order: ['terrazzo', 'dark', 'travertine', 'oak', 'bronze', 'brass', 'black', 'lamp'],
-  look: { terrazzo: [0, 0.75, 0xffffff, 0.3, 0], dark: [1, 0.75, 0xffffff, 0.3, 0], travertine: [2, 2.0, 0xffffff, 0.42, 0], oak: [3, 1.2, 0xffffff, 0.5, 0], bronze: [-1, 1, 0x9a7a52, 0.38, 0.5], brass: [-1, 1, 0xcfa45c, 0.28, 0.55], black: [-1, 1, 0x1d1b1a, 0.5, 0], lamp: [-1, 1, 0xffe2b8, 0.5, 0] },
+  dir: 'assets/models/la-station/', order: ['terrazzo', 'dark', 'travertine', 'oak', 'bronze', 'brass', 'black', 'lamp', 'steel', 'plaster', 'paving', 'tactile'],
+  look: { terrazzo: [0, 0.75, 0xffffff, 0.3, 0], dark: [1, 0.75, 0xffffff, 0.3, 0], travertine: [2, 2.0, 0xffffff, 0.42, 0], oak: [3, 1.2, 0xffffff, 0.5, 0], bronze: [4, 1.1, 0xa88c68, 0.36, 0.5], brass: [-1, 1, 0xcfa45c, 0.28, 0.55], black: [-1, 1, 0x1d1b1a, 0.5, 0], lamp: [-1, 1, 0xffe2b8, 0.5, 0],
+    steel: [4, 1.1, 0xa6a8aa, 0.36, 0.4], plaster: [-1, 1, 0xe9e4da, 0.85, 0], paving: [5, 2.4, 0xffffff, 0.62, 0], tactile: [6, 0.6, 0xffffff, 0.6, 0] },
   // how much of the two light pictures shines: by day (less as the sun goes), the lamps by day and after dark; sun: what the tinted glass lets through; tone: js/labaked.js
-  light: { day: 0.72, lamps: 0.12, night: 1.7, sun: 0.55, tone: [0.75, 1.4, 0.95] }
+  light: { day: 1.05, lamps: 0.45, night: 1.6, sun: 0.75, tone: [0.8, 1.45, 0.95], hall: [1.3, 0.55], plat: [0.9, 0.4] }   // (hall, plat: what posts and beams get of it by day and after dark)
 };
 const laStationIn = { list: null, note: null, geo: null };
 // (called with the station's other models, js/lastation.js laStationModels)
@@ -22,10 +23,10 @@ function laStationInLoad(L) {
 // One shape of all its surfaces, in game units, in the hall's place: worked out once, kept between visits
 function* laStationInShape(at) {
       if (laStationIn.geo) return laStationIn.geo;
-      const L = laStationIn.list, n = L.reduce((t, q) => t + q.geo.attributes.position.count, 0), t = L.reduce((s, q) => s + q.geo.index.count, 0), P = new Float32Array(n * 3), N = new Float32Array(n * 3), A = new Float32Array(n * 2), B = new Float32Array(n * 2), W_ = new Float32Array(n), I = new Uint32Array(t), v = new THREE.Vector3(), nm = new THREE.Matrix3(); let k = 0, i = 0;
+      const L = laStationIn.list, wide = laStationIn.note.uv || 1 /* (metres the 16 bits of a place stand for: tools/blender/la-station/slim.mjs) */, n = L.reduce((t, q) => t + q.geo.attributes.position.count, 0), t = L.reduce((s, q) => s + q.geo.index.count, 0), P = new Float32Array(n * 3), N = new Float32Array(n * 3), A = new Float32Array(n * 2), B = new Float32Array(n * 2), W_ = new Float32Array(n), I = new Uint32Array(t), v = new THREE.Vector3(), nm = new THREE.Matrix3(); let k = 0, i = 0;
       for (const q of L) {
         const a = q.geo.attributes, m = a.position.count, w = LA_STATION_IN.order.indexOf(q.what); nm.getNormalMatrix(q.m);
-        for (let j = 0; j < m; j++) { v.fromBufferAttribute(a.position, j).applyMatrix4(q.m).multiplyScalar(LA_U); P[(k + j) * 3] = v.x + at.x0; P[(k + j) * 3 + 1] = v.y; P[(k + j) * 3 + 2] = v.z + at.cz; v.fromBufferAttribute(a.normal, j).applyMatrix3(nm).normalize().toArray(N, (k + j) * 3); A[(k + j) * 2] = a.uv.getX(j); A[(k + j) * 2 + 1] = a.uv.getY(j); B[(k + j) * 2] = a.uv1.getX(j); B[(k + j) * 2 + 1] = a.uv1.getY(j); W_[k + j] = w; if (j % 9000 === 8999) yield; }
+        for (let j = 0; j < m; j++) { v.fromBufferAttribute(a.position, j).applyMatrix4(q.m).multiplyScalar(LA_U); P[(k + j) * 3] = v.x + at.x0; P[(k + j) * 3 + 1] = v.y; P[(k + j) * 3 + 2] = v.z + at.cz; v.fromBufferAttribute(a.normal, j).applyMatrix3(nm).normalize().toArray(N, (k + j) * 3); A[(k + j) * 2] = a.uv.getX(j) * wide; A[(k + j) * 2 + 1] = a.uv.getY(j) * wide; B[(k + j) * 2] = a.uv1.getX(j); B[(k + j) * 2 + 1] = a.uv1.getY(j); W_[k + j] = w; if (j % 9000 === 8999) yield; }
         for (let j = 0; j < q.geo.index.count; j++) I[i++] = k + q.geo.index.getX(j); k += m; q.geo.dispose(); yield;
       }
       const g = new THREE.BufferGeometry(); for (const [name, a, z] of [['position', P, 3], ['normal', N, 3], ['uv', A, 2], ['uv1', B, 2], ['lay', W_, 1]]) g.setAttribute(name, new THREE.BufferAttribute(a, z)); g.setIndex(new THREE.BufferAttribute(I, 1)); laStationIn.list = [];
@@ -49,16 +50,16 @@ const LA_STATION_IN_NORMAL = `{ vec3 a = dFdx( - vViewPosition ), b = dFdy( - vV
 	float d = max( dot( T, T ), dot( B, B ) ); vec2 n = ( stS.xy * 2.0 - 1.0 ) * stOn; if ( d > 0.0 ) normal = normalize( ( T * n.x + B * n.y ) * inversesqrt( d ) + normal * sqrt( max( 0.0, 1.0 - dot( n, n ) ) ) ); }`;
 function laStationInMat(room) {
       const S = LA_STATION_IN, lin = h => { const c = new THREE.Color(h).convertSRGBToLinear(); return new THREE.Vector3(c.r, c.g, c.b); }, m = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 1, metalness: 0 }); m.name = 'la-st-inside';
-      const U = room.U; Object.assign(U, { stCol: laStationInStack('c', [[210, 200, 186, 255], [74, 68, 64, 255], [216, 201, 177, 255], [165, 130, 86, 255]]), stNor: laStationInStack('n', [[128, 128, 61, 255], [128, 128, 56, 255], [128, 128, 107, 255], [128, 128, 122, 255]]),
-        stLook: { value: S.order.map(k => { const q = S.look[k]; return new THREE.Vector4(q[3], q[4], q[1], q[0]); }) }, stTint: { value: S.order.map(k => lin(S.look[k][2])) }, stGlow: { value: 0 } });
+      const U = room.U; Object.assign(U, { stCol: laStationInStack('c', [[210, 200, 186, 255], [74, 68, 64, 255], [216, 201, 177, 255], [165, 130, 86, 255], [230, 230, 230, 255], [178, 172, 160, 255], [190, 146, 44, 255]]), stNor: laStationInStack('n', [[128, 128, 61, 255], [128, 128, 56, 255], [128, 128, 107, 255], [128, 128, 122, 255], [128, 128, 92, 255], [128, 128, 158, 255], [128, 128, 153, 255]]),
+        stLook: { value: S.order.map(k => { const q = S.look[k]; return new THREE.Vector4(q[3], q[4], q[1], q[0]); }) }, stTint: { value: S.order.map(k => lin(S.look[k][2])) }, stGlow: { value: 0 }, stWarm: { value: new THREE.Vector3(1, 1, 1) } });
       m.onBeforeCompile = sh => {
         Object.assign(sh.uniforms, U);
         sh.vertexShader = 'varying vec2 lbAt; varying vec3 lbPos; varying vec2 stAt; varying float stLay; attribute float lay;\n#ifndef USE_UV1\nattribute vec2 uv1;\n#endif\n' + sh.vertexShader.replace('#include <project_vertex>', LA_BAKED_VERT + '\n\tstAt = uv; stLay = lay;');
-        const begin = laBakedSun(THREE.ShaderChunk.lights_fragment_begin).replace('( NUM_POINT_LIGHTS > 0 ) && defined( RE_Direct )', '0').replace('( NUM_SPOT_LIGHTS > 0 ) && defined( RE_Direct )', '0');
-        sh.fragmentShader = LA_BAKED_HEAD + 'precision highp sampler2DArray; uniform sampler2DArray stCol; uniform sampler2DArray stNor; uniform vec4 stLook[ 8 ]; uniform vec3 stTint[ 8 ]; uniform float stGlow; varying vec2 stAt; varying float stLay;\n' + sh.fragmentShader
+        const begin = laBakedSun(THREE.ShaderChunk.lights_fragment_begin).replace('directLight.color *= lbSun;', 'directLight.color *= stK > 9 ? 1.0 : lbSun;').replace('( NUM_POINT_LIGHTS > 0 ) && defined( RE_Direct )', '0').replace('( NUM_SPOT_LIGHTS > 0 ) && defined( RE_Direct )', '0');
+        sh.fragmentShader = LA_BAKED_HEAD + `precision highp sampler2DArray; uniform sampler2DArray stCol; uniform sampler2DArray stNor; uniform vec4 stLook[ ${S.order.length} ]; uniform vec3 stTint[ ${S.order.length} ]; uniform float stGlow; uniform vec3 stWarm; varying vec2 stAt; varying float stLay;\n` + sh.fragmentShader
           .replace('#include <map_fragment>', LA_STATION_IN_MAP).replace('#include <roughnessmap_fragment>', 'float roughnessFactor = mix( stL.x, stS.b, stOn );').replace('#include <metalnessmap_fragment>', 'float metalnessFactor = stL.y;')
           .replace('#include <normal_fragment_maps>', LA_STATION_IN_NORMAL).replace('#include <emissivemap_fragment>', 'if ( stK == 7 ) totalEmissiveRadiance += vec3( 1.0, 0.72, 0.42 ) * stGlow;')
-          .replace('#include <lights_fragment_begin>', begin).replace('#include <lights_fragment_maps>', LA_BAKED_MAPS);
+          .replace('#include <lights_fragment_begin>', begin).replace('#include <lights_fragment_maps>', LA_BAKED_MAPS.replace('irradiance = a * a * lbNowK;', 'irradiance = a * a * lbNowK * stWarm;'));
       };
       m.customProgramCacheKey = () => 'la-st-inside'; Object.assign(m.userData, { finish: 'painted', keepLook: true, laNoShare: true, lookWear: true, lookWeather: 'none (indoors)' });
       room.mats.set('all', m); return m;
@@ -66,7 +67,10 @@ function laStationInMat(room) {
 // The light of the hour: the sky's by day, warm as the sun goes; the chandeliers' as they come on (js/lashops.js laHallLightFrame, the same measure)
 function laStationInHour(room) {
       const S = SKY_STATE, L = LA_STATION_IN.light, on = typeof skyDarkness === 'function' ? Math.max(0, Math.min(1, (skyDarkness() - 0.1) / 0.4)) : S.night, n = L.lamps + (L.night - L.lamps) * on, d = L.day * (0.03 + 0.97 * Math.min(1, S.day)) * (1 - 0.95 * S.night), k = S.dusk * (1 - S.night);
-      room.U.stGlow.value = 0.25 + 0.75 * on; laBakedLight(room, [d * (1 + 0.1 * k), d * (1 - 0.1 * k), d * (1 - 0.28 * k)], [n, n, n], S.night > 0.98 ? 0 : L.sun);
+      room.U.lbTone.value.z = L.tone[2] + (0.3 - L.tone[2]) * on;   // (after dark little of the picture's own colour, which lay in red and green patches where it is dim, and an even warm lamplight)
+      room.U.stWarm.value.set(1 + 0.12 * on, 1 - 0.05 * on, 1 - 0.36 * on);
+      room.U.stGlow.value = 0.25 + 0.6 * on; const R = typeof laStationRoomLight !== 'undefined' && laStationRoomLight;
+      if (R && R.stHall.value) for (const [q, [a, b]] of [[R.stHall.value, L.hall], [R.stPlat.value, L.plat]]) { const u = a * d / L.day, w = b * on; q.set(u + w, u * 0.96 + w * 0.74, u * 0.9 + w * 0.48); } laBakedLight(room, [d * (1.04 + 0.1 * k), d * (1 - 0.1 * k), d * (0.88 - 0.18 * k)], [n, n, n], S.night > 0.98 ? 0 : L.sun);
     }
 // Builds it; gives back its mesh, or null where the model is not there (js/lamap.js laHallInside then lays the plain floor and seats)
 function* laStationInside(W, g, at) {
@@ -78,4 +82,16 @@ function* laStationInside(W, g, at) {
       const root = new THREE.Group(), m = new THREE.Mesh(geo, laStationInMat(room)); root.name = 'la-st-inside'; root.userData.laKeep = true; m.name = 'la-st-inside-all'; m.receiveShadow = true; m.castShadow = false; Object.assign(m.userData, { laKeep: true, castLocked: true, sharedGeometry: true }); root.add(m); g.add(root);
       if (typeof fcamLotsPieced === 'function') fcamLotsPieced(root);
       W.ticks.push(() => laStationInHour(room)); laStationInHour(room); yield; return m;
+    }
+// A ticket machine's screen: what it sells, as the machine at the real station shows it (its body is baked with the hall: tools/blender/la-station/mezz.py)
+let laStationScreenAt = null;
+function laStationScreen(g, x, y, z) {
+      if (!laStationScreenAt) {
+        const c = document.createElement('canvas'); c.width = 384; c.height = 256; const q = c.getContext('2d'), t = (s, x, y, f, k = '#eef3f8') => { q.font = `${f}px Inter, Arial, sans-serif`; q.fillStyle = k; q.fillText(s, x, y); };
+        q.fillStyle = '#2f6096'; q.fillRect(0, 0, 384, 256); q.fillStyle = '#1d4473'; q.fillRect(0, 0, 384, 46); t('Tickets', 16, 33, 'bold 26', '#ffffff'); t('LA Station', 268, 31, '18', '#b9cbe0');
+        [['Valley', 'one way'], ['Valley', 'day return']].forEach(([a, b], i) => { const x0 = 16 + i * 180; q.fillStyle = '#f0cf8a'; q.fillRect(x0, 64, 168, 104); t(a, x0 + 14, 106, 'bold 30', '#1a1a1a'); t(b, x0 + 14, 140, '22', '#1a1a1a'); });
+        q.fillStyle = '#1d4473'; q.fillRect(16, 186, 348, 52); t('Touch a ticket to begin', 74, 219, '22');
+        const m = new THREE.CanvasTexture(c); m.colorSpace = THREE.SRGBColorSpace; m.anisotropy = 4; laStationScreenAt = new THREE.MeshBasicMaterial({ map: m });
+      }
+      const s = new THREE.Mesh(new THREE.PlaneGeometry(0.9, 0.6), laStationScreenAt); s.position.set(x, y, z - 0.004); s.name = 'la-st-screen'; g.add(s); return s;
     }

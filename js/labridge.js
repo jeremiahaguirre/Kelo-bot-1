@@ -115,22 +115,24 @@ function laBuildStationBridge(W) {
       // two steel columns by the hall, to the ground (the tower carries the west end)
       [D.z0 + 0.4, D.z1 - 0.4].forEach(z => laBox(g, 0.6, Yd, 0.6, steel, D.x1 - 0.8, Yd / 2, z));
       // --- in the hall: the mezzanine on four columns, its railing, the stair down, the lift ---
-      const Mz = B.M;
-      laBox(g, Mz.x1 - Mz.x0, 0.4, Mz.z1 - Mz.z0, mezz, (Mz.x0 + Mz.x1) / 2, Yd - 0.2, (Mz.z0 + Mz.z1) / 2);
+      // (with the hall's model it is baked with the room, tools/blender/la-station/mezz.py: only what he walks on is laid here. That one has no second lift: the station's own runs, js/lastation.js)
+      const Mz = B.M, own = !W.stationIn;
+      if (own) laBox(g, Mz.x1 - Mz.x0, 0.4, Mz.z1 - Mz.z0, mezz, (Mz.x0 + Mz.x1) / 2, Yd - 0.2, (Mz.z0 + Mz.z1) / 2);
       floor(Mz.x1 - Mz.x0, Mz.z1 - Mz.z0, (Mz.x0 + Mz.x1) / 2, Yd, (Mz.z0 + Mz.z1) / 2);
-      [[Mz.x0 + 0.4, Mz.z0 + 0.4], [Mz.x1 - 0.4, Mz.z0 + 0.4], [Mz.x0 + 0.4, Mz.z1 - 0.4], [Mz.x1 - 0.4, Mz.z1 - 0.4]].forEach(([x, z]) => laBox(g, 0.4, Yd - PY, 0.4, steel, x, (Yd + PY) / 2, z));
+      if (own) [[Mz.x0 + 0.4, Mz.z0 + 0.4], [Mz.x1 - 0.4, Mz.z0 + 0.4], [Mz.x0 + 0.4, Mz.z1 - 0.4], [Mz.x1 - 0.4, Mz.z1 - 0.4]].forEach(([x, z]) => laBox(g, 0.4, Yd - PY, 0.4, steel, x, (Yd + PY) / 2, z));
       // railing round its open edges (east, but the stair's top, and south), 1.07 m
-      const rail = (x0, z0, x1, z1) => { const l = Math.hypot(x1 - x0, z1 - z0); if (l < 0.1) return; laBox(g, Math.abs(x1 - x0) || 0.06, 1.71, Math.abs(z1 - z0) || 0.06, glass, (x0 + x1) / 2, Yd + 0.855, (z0 + z1) / 2, { shadow: false }); laBox(g, Math.abs(x1 - x0) || 0.08, 0.08, Math.abs(z1 - z0) || 0.08, steel, (x0 + x1) / 2, Yd + 1.71, (z0 + z1) / 2, { shadow: false }); };
+      const rail = (x0, z0, x1, z1) => { const l = Math.hypot(x1 - x0, z1 - z0); if (l < 0.1 || !own) return; laBox(g, Math.abs(x1 - x0) || 0.06, 1.71, Math.abs(z1 - z0) || 0.06, glass, (x0 + x1) / 2, Yd + 0.855, (z0 + z1) / 2, { shadow: false }); laBox(g, Math.abs(x1 - x0) || 0.08, 0.08, Math.abs(z1 - z0) || 0.08, steel, (x0 + x1) / 2, Yd + 1.71, (z0 + z1) / 2, { shadow: false }); };
       // (its north part is open to the gallery that goes on to the platform: js/lastation.js)
       rail(Mz.x1, hall.z0 + 8.3, Mz.x1, S2.z - stairW / 2); rail(Mz.x1, S2.z + stairW / 2, Mz.x1, Mz.z1); rail(Mz.x0 + 2.9, Mz.z1, Mz.x1, Mz.z1);
       for (let i = 1; i <= S2.n1 + S2.n2; i++) {
         const top = i <= S2.n1, x = top ? S2.xTop + (i - 0.5) * tread : S2.xLand1 + (i - S2.n1 - 0.5) * tread, y = top ? Yd - i * S2.rise : S2.yLand - (i - S2.n1) * S2.rise;
+        if (!own) { floor(tread, stairW, x, y, S2.z); continue; }
         step(x, S2.z, y, tread, stairW);
         laBox(g, 0.04, S2.rise, stairW, conc, x - tread / 2, y + S2.rise / 2, S2.z);
       }
-      laBox(g, S2.land, 0.3, stairW, conc, (S2.xLand0 + S2.xLand1) / 2, S2.yLand - 0.15, S2.z); floor(S2.land, stairW, (S2.xLand0 + S2.xLand1) / 2, S2.yLand, S2.z);
-      laBox(g, 0.3, S2.yLand - PY, 0.3, steel, (S2.xLand0 + S2.xLand1) / 2, (S2.yLand + PY) / 2, S2.z);
-      [[S2.xTop, S2.xLand0, Yd, S2.yLand], [S2.xLand1, S2.xFoot, S2.yLand, PY]].forEach(([xa, xb, ya, yb]) => {
+      if (own) laBox(g, S2.land, 0.3, stairW, conc, (S2.xLand0 + S2.xLand1) / 2, S2.yLand - 0.15, S2.z); floor(S2.land, stairW, (S2.xLand0 + S2.xLand1) / 2, S2.yLand, S2.z);
+      if (own) laBox(g, 0.3, S2.yLand - PY, 0.3, steel, (S2.xLand0 + S2.xLand1) / 2, (S2.yLand + PY) / 2, S2.z);
+      if (own) [[S2.xTop, S2.xLand0, Yd, S2.yLand], [S2.xLand1, S2.xFoot, S2.yLand, PY]].forEach(([xa, xb, ya, yb]) => {
         const l = Math.hypot(xb - xa, ya - yb), pitch = -Math.atan2(ya - yb, xb - xa);
         [-1, 1].forEach(sd => {
           laBox(g, l, 0.45, 0.12, steel, (xa + xb) / 2, (ya + yb) / 2 - 0.2, S2.z + sd * (stairW / 2 + 0.06), { rz: pitch });
@@ -138,9 +140,11 @@ function laBuildStationBridge(W) {
         });
       });
       const L2 = B.lift2;
+      if (own) {
       [L2.z0, L2.z1].forEach(z => laBox(g, L2.x1 - L2.x0, Yd + 3.0 - PY, 0.08, glass, (L2.x0 + L2.x1) / 2, (Yd + 3.0 + PY) / 2, z, { shadow: false }));
       [L2.x0, L2.x1].forEach(x => laBox(g, 0.08, Yd + 3.0 - PY, L2.z1 - L2.z0, glass, x, (Yd + 3.0 + PY) / 2, (L2.z0 + L2.z1) / 2, { shadow: false }));
       laBox(g, L2.x1 - L2.x0 - 0.3, 3.7, L2.z1 - L2.z0 - 0.3, tile, (L2.x0 + L2.x1) / 2, PY + 1.85, (L2.z0 + L2.z1) / 2);
+      }
       const sgn = laSignPlane('STATION ↔ DOWNTOWN', 3.6, 0.5, { bg: '#1e3a5f' }); laSignBack(sgn, true); sgn.position.set(T.x1 + 0.1, 3.2, B.zb); sgn.rotation.y = Math.PI / 2; g.add(sgn);
       laMergeStatic(g);
       W.group.add(g);

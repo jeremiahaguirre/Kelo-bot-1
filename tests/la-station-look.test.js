@@ -53,11 +53,11 @@ describe('LA Station', () => {
     const bars = at(13.5).filter((z, i, a) => !i || z - a[i - 1] > 0.6); assert.ok(bars.length >= 10 && bars.length <= 14, `bars and posts in front: ${bars}`); bars.slice(1).forEach((z, i) => assert.ok(z - bars[i] < 5 && z - bars[i] > 1.9, `a pane from ${bars[i]} to ${z}`));
     const long = T.filter(({ t }) => t.every(p => p[1] > 9.5 && p[1] < 15.4) && Math.max(...t.map(p => p[2])) - Math.min(...t.map(p => p[2])) > 1 && t.every(p => p[0] < 1 && p[2] > 0)); assert.equal(long.length, 0, 'no third cross bar');
   });
-  it('the glass is clear from inside after dark, golden from the street, and as it was by day', () => {
+  it('the glass is clear from inside and from the platforms, by day and after dark, and golden from the street', () => {
     const m = { opacity: 0.44, emissiveIntensity: 0.34 }, n = { mat: m, on: 0.34 }, W = { nightMats: [n], ticks: [] }, c = { LA_STATION_HALL: H, laStationMaterials: () => ({ glass: m }), LA_ORIGIN: { x: 12000, z: 0 }, camera: { position: { x: 0, y: 3, z: 0 } }, dark: 1, skyDarkness: () => c.dark, Math };
     vm.createContext(c); vm.runInContext(src.match(/function laHallHalf.*/)[0] + src.match(/const LA_GLASS_IN[\s\S]*?\n    \}\n/)[0] + ';this.f = laStationGlassFrame;', c); c.f(W, { x0: 300, cz: 130 });
     const at = (x, z, dark) => { Object.assign(c.camera.position, { x: 12300 + x, z: 130 + z }); c.dark = dark; for (let i = 0; i < 200; i++) W.ticks[0](0, 1 / 60); return [+m.opacity.toFixed(3), +n.on.toFixed(3)]; };
-    assert.deepEqual(at(15, 0, 1), [0.2, 0.05]); assert.deepEqual(at(-20, 0, 1), [0.44, 0.34]); assert.deepEqual(at(15, 0, 0), [0.44, 0.34]); assert.deepEqual(at(2, 24, 1), [0.44, 0.34], 'outside the bend');
+    assert.deepEqual(at(15, 0, 1), [0.12, 0.02]); assert.deepEqual(at(-20, 0, 1), [0.44, 0.34]); assert.deepEqual(at(15, 0, 0), [0.13, 0.02]); assert.deepEqual(at(-20, 0, 0), [0.44, 0.34]); c.camera.position.y = 11; assert.deepEqual(at(35, -10, 0), [0.13, 0.02], 'the platform'); c.camera.position.y = 3; assert.deepEqual(at(35, -10, 0), [0.44, 0.34], 'the street beneath it'); assert.deepEqual(at(2, 24, 1), [0.44, 0.34], 'outside the bend');
   });
   it('the game and the models share their numbers', () => {
     const L = plan.line, same = (a, b, at) => { for (const k of Object.keys(a)) { const p = b[k]; if (p === undefined) continue; if (typeof a[k] === 'object') same(a[k], p, at + k + '.'); else assert.equal(a[k], p, at + k); } };
@@ -122,9 +122,9 @@ describe('LA Station', () => {
 });
 it('the floors of the hall and of the landing face up: every sheet of terrazzo is seen from above', () => {
   const raw = fs.readFileSync(path.join(ROOT, 'assets/models/la-station/inside.glb')), jl = raw.readUInt32LE(12), j = JSON.parse(raw.subarray(20, 20 + jl).toString()), bin = raw.subarray(28 + jl); let up = 0, down = 0;
-  for (const m of j.meshes) for (const p of m.primitives) { if (!/terrazzo/.test(j.materials[p.material].name)) continue;
-    const g = (k, n) => { const a = j.accessors[k], v = j.bufferViews[a.bufferView], o = (v.byteOffset || 0) + (a.byteOffset || 0); return i => Array.from({ length: n }, (_, c) => bin.readFloatLE(o + i * (v.byteStride || n * 4) + c * 4)); }, P = g(p.attributes.POSITION, 3), N = g(p.attributes.NORMAL, 3);
-    for (let i = 0; i < j.accessors[p.attributes.POSITION].count; i++) { const y = P(i)[1] * 1.6, n = N(i)[1]; if (Math.abs(n) > 0.9 && (Math.abs(y - 0.302) < 0.001 || Math.abs(y - 9.002) < 0.001)) { if (n > 0) up++; else down++; } } }
+  for (const m of j.meshes) for (const p of m.primitives) { if (!/terrazzo|paving|tactile/.test(j.materials[p.material].name)) continue;
+    const g = (k, n) => { const a = j.accessors[k], v = j.bufferViews[a.bufferView], o = (v.byteOffset || 0) + (a.byteOffset || 0); return i => Array.from({ length: n }, (_, c) => (a.componentType === 5120 ? bin.readInt8(o + i * (v.byteStride || n) + c) / 127 : bin.readFloatLE(o + i * (v.byteStride || n * 4) + c * 4))); }, P = g(p.attributes.POSITION, 3), N = g(p.attributes.NORMAL, 3);
+    for (let i = 0; i < j.accessors[p.attributes.POSITION].count; i++) { const y = P(i)[1] * 1.6, n = N(i)[1]; if (Math.abs(n) > 0.9 && (Math.abs(y - 0.302) < 0.001 || Math.abs(y - 9.002) < 0.001 || Math.abs(y - 9.004) < 0.001)) { if (n > 0) up++; else down++; } } }
   assert.ok(up > 60, `${up} corners`); assert.equal(down, 0);
 });
 it('one way up shut: he goes back only to where the ways part, and down by the stair from beyond the escalator', async () => {
@@ -140,4 +140,17 @@ it('the moving parts go by the names the game asks for: step, belt, leaf and gla
   const b = fs.readFileSync(path.join(ROOT, 'assets/models/la-station/way.glb')), j = JSON.parse(b.subarray(20, 20 + b.readUInt32LE(12)).toString()), top = j.scenes[0].nodes.map(i => j.nodes[i]);
   assert.deepEqual(top.map(n => n.name).sort(), ['belt', 'sides', 'slide', 'step']); top.forEach(n => assert.ok(n.children.every(i => j.nodes[i].mesh !== undefined)));
   const w = rd('js/lastationway.js'); ['step', 'belt', 'slide'].forEach(k => assert.ok(w.includes(`make('${k}'`), k)); assert.ok(src.includes('/^(step|belt|slide)$/'), 'they are not laid out as things that stand still');
+});
+it('no post, bench or bin before the hall\'s two doors to platform 1', () => {
+  const U = plan.up, h = plan.len / 2, doors = [[U.door.z - U.door.w / 2, U.door.z + U.door.w / 2], [plan.upperDoor.z0 - h, plan.upperDoor.z1 - h]], free = 1.2;
+  const lit = fs.readFileSync(path.join(ROOT, 'tools/blender/la-station/laplatform.py'), 'utf8'), bench = [...lit.match(/BENCH = \[(.*?)\] \+/)[1].matchAll(/\(34\.2, (-?[\d.]+)\)/g)].map(m => +m[1]); assert.equal(bench.length, 3);
+  const js = src.match(/\[\[n\.x, -40\.6\][^\n]*?\]\.forEach/)[0], own = [...js.matchAll(/\[n\.x, (-?[\d.]+)\]/g)].map(m => +m[1]); assert.deepEqual([...own].sort(), [...bench].sort(), 'the baked benches stand where the plain ones do');
+  for (const [a, b] of doors) { for (const z of plan.line.postsSide) assert.ok(z + 0.21 < a - free || z - 0.21 > b + free, `post ${z} before ${a} to ${b}`); for (const z of bench) assert.ok(z + 2.6 < a - free || z - 1.2 > b + free, `bench ${z}`); }
+  const posts = tris('line').filter(q => q.part === 'roofs' && q.t.every(p => Math.abs(p[0] - 34.2) < 0.22) && Math.min(...q.t.map(p => p[1])) < 9.1); assert.ok(posts.length > 20);
+  for (const { t } of posts) for (const p of t) assert.ok(doors.every(([a, b]) => p[2] < a - free || p[2] > b + free), `the model's post at ${p[2]}`);
+});
+it('the old stair as it is baked lies where he walks: its steps and landing are js/labridge.js laBridgePlan\'s', () => {
+  const py = fs.readFileSync(path.join(ROOT, 'tools/blender/la-station/mezz.py'), 'utf8'), n = k => +py.match(new RegExp(k))[1], br = fs.readFileSync(path.join(ROOT, 'js/labridge.js'), 'utf8');
+  assert.equal(n('SZ, SW2, TR, NA, NB_, REST = (-?[\\d.]+)'), +(-plan.len / 2 + +br.match(/z2 = hall\.z0 \+ ([\d.]+)/)[1]).toFixed(3)); const q = br.match(/n1: (\d+), n2: (\d+), rise: r2, land: ([\d.]+)/).slice(1).map(Number);
+  assert.deepEqual(py.match(/= -16\.1, 1\.92 \/ 2, ([\d.]+), (\d+), (\d+), ([\d.]+)/).slice(1).map(Number), [0.448, q[0], q[1], q[2]]);
 });

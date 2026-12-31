@@ -23,9 +23,16 @@ def build(K):
             else: box('bronze', x - .02, W - .05, y + 1.38, y + 1.42, z - .02, z + .02, .006)
     # --- the escalator's body: skirts beside the steps, decks, bronze sides, comb plates
     L = [line(s) for s in stops(-.95, LEN + .95)]
+    def cladding(s):   # brushed bronze plates of 1.2 m with a dark joint between, in three rows along the slope
+        n = round((LEN + 1.9) / 1.92); a = [-.95 + (LEN + 1.9) * i / n for i in range(n + 1)]; knots = stops(-.95, LEN + .95)
+        for u, w in zip(a, a[1:]):
+            pts = [line(k) for k in [u + .012] + [k for k in knots if u + .05 < k < w - .05] + [w - .012]]
+            for lo, hi in ((-1.55, -.99), (-.965, .19), (.215, .46)):
+                if max(p[1] for p in pts) + hi > FY + .06: band('bronze', *sorted((EX + s * (E['side'] - .012), EX + s * E['side'])), pts, lo, hi, FY)
     for s in (-1, 1):
-        q = lambda a, b: sorted((EX + s * a, EX + s * b)); band('bronze', *q(E['half'] + .015, E['half'] + .05), L, -.42, .46, FY - .02); band('bronze', *q(E['half'] + .015, E['side']), L, .46, .52); band('bronze', *q(E['side'] - .05, E['side']), L, -1.55, .46, FY)
+        q = lambda a, b: sorted((EX + s * a, EX + s * b)); band('bronze', *q(E['half'] + .015, E['half'] + .05), L, -.42, .46, FY - .02); band('bronze', *q(E['half'] + .015, E['side']), L, .46, .52); band('black', *q(E['side'] - .05, E['side'] - .012), L, -1.55, .46, FY); cladding(s)
         for o in (.2, -.98): band('brass', *q(E['side'] - .01, E['side'] + .012), [p for p in L if p[1] + o > FY + .05], o, o + .05)
+        for (z, y), d in ((L[0], 1), (L[-1], -1)): box('bronze', *q(E['half'] + .016, E['side']), max(FY, y - 1.55), y + .52, *sorted((z + d * .002, z + d * .02)), .004)   # (its ends closed)
     band('bronze', EX - E['side'] + .06, EX + E['side'] - .06, [p for p in L if p[1] - 1.55 > FY + .1], -1.55, -1.5)
     for y, a, d in ((FY, COMB, 1), (PL, HEAD, -1)):
         h = E['half'] + .01; box('bronze', EX - h, EX + h, y - .02, y + .014, *sorted((a + d * .26, a + d * E['plate'])), .004); box('brass', EX - h, EX + h, y - .02, y + .012, *sorted((a, a + d * .25)), .004)
@@ -57,7 +64,7 @@ def build(K):
     # --- the landing: terrazzo, oak slats with lamps beneath, bronze edges and rails, one post
     flat('terrazzo', PL + .002, [(LZ, LX, W + .3), (HEAD - .2, LX, W + .3)])
     z0, z1 = LZ + .1, HEAD - .22; n = round((z1 - z0) / .123)
-    for i in range(n): z = z0 + (z1 - z0) * (i + .5) / n; box('oak', LX + .1, W - .06, PL - .56, PL - .44, z - .043, z + .043, .012)
+    for i in range(n): z = z0 + (z1 - z0) * (i + .5) / n; K['slat'](LX + .1, W - .06, PL - .56, PL - .44, z - .043, z + .043)
     box('black', LX + .1, W - .06, PL - .43, PL - .41, z0, z1, 0)
     box('bronze', LX, W - .06, PL - .6, PL + .03, LZ, LZ + .08, .02); box('bronze', LX, LX + .08, PL - .6, PL + .03, LZ + .09, HEAD - .1, .02); box('bronze', X0, W - .06, PL - .6, PL - R - .01, HEAD - .2, HEAD - .13, .01)
     box('bronze', LX, W - .1, PL + 1.67, PL + 1.75, LZ, LZ + .09, .02); box('bronze', LX, LX + .09, PL + 1.67, PL + 1.75, LZ + .1, HEAD - .1, .02)
@@ -67,9 +74,9 @@ def build(K):
     for x, z in lamps: turned('bronze', x, z, [(.2, PL - .6), (.2, PL - .5)], 20); turned('lamp', x, z, [(.16, PL - .604), (.16, PL - .59)], 20)
     # --- the frames of the signs, each with a line of light: TRAINS over the foot (and along the escalator's side), the way out at the head
     S = UP['sign']; ym = (S['y0'] + S['y1']) / 2
-    for x in (S['x0'], S['x1']): box('bronze', x - .13, x + .13, FY, S['y1'], S['z'] - .13, S['z'] + .13, .03); box('travertine', x - .26, x + .26, FY, FY + .2, S['z'] - .26, S['z'] + .26, .02)
-    box('bronze', S['x0'] + .13, S['x1'] - .13, S['y0'], S['y1'], S['z'] - .15, S['z'] + .15, .03); box('lamp', S['x0'] + .3, S['x1'] - .3, S['y0'] - .03, S['y0'] + .01, S['z'] - .07, S['z'] + .07, .01)
-    box('bronze', S['x0'] - .15, S['x0'] + .13, S['y0'], S['y1'], S['z'] - 3.3, S['z'] - .13, .03)
+    for x in (S['x0'], S['x1']): turned('bronze', x, S['z'], [(.2, FY), (.2, FY + .06), (.085, FY + .09), (.085, S['y1'] + .1), (.05, S['y1'] + .14)], 20)
+    box('bronze', S['x0'] + .08, S['x1'] - .08, S['y0'], S['y1'], S['z'] - .06, S['z'] + .06, .02); box('lamp', S['x0'] + .3, S['x1'] - .3, S['y0'] - .015, S['y0'] + .01, S['z'] - .025, S['z'] + .025, .004)
+    box('bronze', S['x0'] - .06, S['x0'] + .06, S['y0'], S['y1'], S['z'] - 2.7, S['z'] - .07, .02)
     y0 = PL + 3.9; zs = HEAD - .45
     for x in (X0 - .06, W - .19): box('bronze', x - .06, x + .06, PL, y0 + .8, zs - .06, zs + .06, .02)
     box('bronze', X0, W - .25, y0, y0 + .8, zs - .1, zs + .1, .03); box('lamp', X0 + .3, W - .55, y0 - .03, y0 + .01, zs - .05, zs + .05, .01)

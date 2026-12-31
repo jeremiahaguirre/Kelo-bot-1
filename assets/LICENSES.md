@@ -546,4 +546,4 @@ Original work for this project, CC0 1.0: marble_slab (2.4 m), terrazzo_fine (0.6
 
 ## LA Station's hall inside (`textures/scans/lastation_*.webp`, `textures/scans/oak_*.webp`, `models/la-station/inside*`)
 
-ambientCG (https://ambientcg.com), CC0 1.0: Terrazzo005, Terrazzo003, Travertine009. Poly Haven (https://polyhaven.com), CC0 1.0: oak_veneer_01. Put in one stack by tools/blender/la-station/surfaces.py. Shapes and light: original work, CC0, tools/blender/la-station/inside.py.
+ambientCG (https://ambientcg.com), CC0 1.0: Terrazzo005, Terrazzo003, Travertine009, Metal011, Concrete034. Poly Haven (https://polyhaven.com), CC0 1.0: oak_veneer_01. Put in one stack by tools/blender/la-station/surfaces.py. Shapes and light: original work, CC0, tools/blender/la-station/inside.py.

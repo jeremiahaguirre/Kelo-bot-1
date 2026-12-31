@@ -43,6 +43,10 @@ for s in (-1, 1): pane([line(q) for q in stops(-NB - .1, LEN + NB + .1, 8)], .5,
 pane([(UP['foot'] + .4, FY + R)] + STAIR + [(UP['head'] - .4, PL)], .16, 1.4, UP['x0'] - .06)
 W, LX, LZ = P['deep'] - .36, UP['land']['x0'] + .045, UP['land']['z0'] + .045
 mesh('sides', 'balustrade', [(LX, PL + .06, LZ), (W - .14, PL + .06, LZ), (W - .14, PL + 1.67, LZ), (LX, PL + 1.67, LZ)], [(0, 1, 2, 3)]); mesh('sides', 'balustrade', [(LX, PL + .06, LZ), (LX, PL + .06, UP['head'] - .16), (LX, PL + 1.67, UP['head'] - .16), (LX, PL + 1.67, LZ)], [(0, 1, 2, 3)])
+# --- the mezzanine's stair and the rails up there (mezz.py)
+import mezz
+for z in (mezz.SZ - mezz.SW2 - .055, mezz.SZ + mezz.SW2 + .055): q = mezz.stairline(); mesh('sides', 'balustrade', [c for x, y in q for c in ((x, y + .16, z), (x, y + 1.4, z))], [(2 * i, 2 * i + 2, 2 * i + 3, 2 * i + 1) for i in range(3)])
+for (xa, za), (xb, zb) in mezz.edges(): mesh('sides', 'balustrade', [(xa, PL + .06, za), (xb, PL + .06, zb), (xb, PL + 1.67, zb), (xa, PL + 1.67, za)], [(0, 1, 2, 3)])
 # --- a leaf of the sliding doors, 1.2 x 2.4 m, its middle at the origin's foot, flat across x
 w, H = UP['door']['w'] / 4 + .02, UP['door']['h'] - .03; b = .07
 boxes('slide', 'bronze', [(-.035, .035, .02, H, -w, -w + b), (-.035, .035, .02, H, w - b, w), (-.035, .035, .02, .2, -w + b, w - b), (-.035, .035, H - .12, H, -w + b, w - b)] + [(x - .02, x + .02, 1.3, 2.3, s * (w - .16) - .02, s * (w - .16) + .02) for x in (-.09, .09) for s in (1,)] + [(-.1, .1, y, y + .04, w - .175, w - .145) for y in (1.34, 2.22)])

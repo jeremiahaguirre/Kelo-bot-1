@@ -29,6 +29,8 @@ function laEscGone(t) { const E = LA_ESC, a = E.V / E.UP_S; return t < E.UP_S ? 
 
 function laStationWay(W, g, parts, at) {
       const H = LA_STATION_HALL, U = H.up, N = laEscLine(), O = LA_ORIGIN, M = laStationMaterials(W), X = at.x0 + U.esc.x, m4 = new THREE.Matrix4(), mid = new THREE.Vector3(X, 5, at.cz + 2);
+      // (what moves stands in the hall's own light too; keepLook: the plain steel's joints of the game lay as a dark groove down the middle of every step)
+      const own = o => { const m = new THREE.MeshStandardMaterial(o); m.onBeforeCompile = laStationRoomLit; m.customProgramCacheKey = () => 'la-st-room'; Object.assign(m.userData, { finish: 'painted', keepLook: true, laNoShare: true, lookWear: true, lookWeather: 'none (indoors)' }); return m; };
       const make = (part, colours, mat, n) => {
         const L = parts.filter(q => q.part === part && colours[q.mat]), len = L.reduce((t, q) => t + q.P.length, 0); if (!len) return null;
         const P = new Float32Array(len), Q = new Float32Array(len), C = new Float32Array(len), UV = new Float32Array(len / 3 * 2), c = new THREE.Color(); let k = 0;
@@ -37,12 +39,12 @@ function laStationWay(W, g, parts, at) {
         const o = n ? new THREE.InstancedMesh(geo, mat, n) : new THREE.Mesh(geo, mat); o.name = 'la-st-way-' + part; o.receiveShadow = true; o.castShadow = false; Object.assign(o.userData, { laKeep: true, castLocked: true });
         if (n) { o.instanceMatrix.setUsage(THREE.DynamicDrawUsage); o.boundingSphere = new THREE.Sphere(mid, 30); } W.group.add(o); return o;
       };
-      const n = Math.ceil(N.len / U.esc.step) + 2, steps = make('step', { grey: 0x6f7072, yellow: 0xe8b51f }, new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.5, metalness: 0.25, vertexColors: true }), n);
+      const n = Math.ceil(N.len / U.esc.step) + 2, steps = make('step', { grey: 0x6f7072, yellow: 0xe8b51f }, own({ color: 0xffffff, roughness: 0.5, metalness: 0.25, vertexColors: true }), n);
       // the hand belts: black rubber, a small mark every metre that runs along with the steps
       const c = document.createElement('canvas'); c.width = 128; c.height = 16; const x = c.getContext('2d'); x.fillStyle = '#17171a'; x.fillRect(0, 0, 128, 16); x.fillStyle = '#26262a'; for (let i = 0; i < 128; i += 9) x.fillRect(i, 0, 3, 16); x.fillStyle = '#b9a272'; x.fillRect(60, 8, 7, 3);
       const run = new THREE.CanvasTexture(c); run.wrapS = run.wrapT = THREE.RepeatWrapping; run.colorSpace = THREE.SRGBColorSpace; run.anisotropy = 4;
-      const belt = make('belt', { belt: 0xffffff }, new THREE.MeshStandardMaterial({ map: run, roughness: 0.55, metalness: 0 })); if (belt) belt.position.set(at.x0, 0, at.cz);
-      const leaves = [make('slide', { bronze: 0x7a6040 }, new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.42, metalness: 0.45, vertexColors: true }), 4), make('slide', { balustrade: 0xffffff }, M.balustrade, 4)].filter(Boolean);
+      const belt = make('belt', { belt: 0xffffff }, own({ map: run, roughness: 0.55, metalness: 0 })); if (belt) belt.position.set(at.x0, 0, at.cz);
+      const leaves = [make('slide', { bronze: 0x7a6040 }, own({ color: 0xffffff, roughness: 0.42, metalness: 0.45, vertexColors: true }), 4), make('slide', { balustrade: 0xffffff }, M.balustrade, 4)].filter(Boolean);
       if (steps) steps.userData.solidPass = 'the escalator\'s steps: he stands on them and they carry him; its sides are solid';
       leaves.forEach(o => { o.userData.solidDoor = true; o.boundingSphere = new THREE.Sphere(new THREE.Vector3(at.x0 + LA_SLIDE.x, 11, at.cz - 15.8), 12); });
       const E = W.stationEsc = { s: 0, v: 0, on: 0, riding: false }, doors = W.stationDoors = [U.door.z, -H.len / 2 + (H.upperDoor.z0 + H.upperDoor.z1) / 2].map(z => ({ z, open: 0 }));

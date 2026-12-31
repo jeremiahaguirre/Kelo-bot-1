@@ -547,7 +547,7 @@ const OIL_HEAD_FRONT = 0.46;   // (from its middle to his face, looking down, an
 // (h: how high over his feet his hands go. Under a lift the sump comes down right before his forehead: with his hands up he keeps upright, and to the pan's grate under it
 // he goes down in his knees first and leans in then, or his head went through it on the way down and up again)
 const OIL_UP = { room: 0.08, h: 1.5, most: 0.7, down: 0.45 };
-const oilUnderIt = () => Boolean(oilJob && oilJob.S && oilJob.S.mode !== 'floor' && indoorTrip.active && indoorTrip.pos && Math.hypot(indoorTrip.pos.x - wnBuilt.hall.position.x - oilJob.S.stand.x, indoorTrip.pos.z - wnBuilt.hall.position.z - oilJob.S.stand.z) < 0.3);
+const oilUnderIt = () => Boolean(oilJob && oilJob.S && oilJob.S.mode !== 'floor' && indoorTrip.active && indoorTrip.pos && Math.hypot(indoorTrip.pos.x - wnBuilt.hall.position.x - oilJob.S.stand.x, indoorTrip.pos.z - wnBuilt.hall.position.z - oilJob.S.stand.z) < 0.7);
 const oilHeadRoom = (h = 0) => (oilUnderIt() ? OIL_UP.room + Math.max(0, Math.min(OIL_UP.most, OIL_UP.h - h)) : oilRoom('x', OIL_HEAD_FRONT)), oilKneeRoom = () => oilRoom('low', 0);
 const oilKneesFirst = h => (oilUnderIt() ? Math.max(0, Math.min(OIL_UP.down, (OIL_UP.h - h) * 1.2)) : 0);
 function oilRoom(at, front) {
@@ -746,6 +746,8 @@ async function oilToStand(ctx) {
       await garageTurnTo(oilAhead(S, 0.55));
     }
 const oilWorld = p => new THREE.Vector3(wnBuilt.hall.position.x + p.x, wnBuilt.hall.position.y + HALL_FLOOR_Y + (p.y || 0), wnBuilt.hall.position.z + p.z);
+// Back to it when he has given way to something meanwhile (js/solid.js): a hand's width further off each time, he leaned in for the rest and his head was in the sump
+async function oilBackTo(ctx, z = oilJob.S.stand.z) { const S = oilJob.S, G = wnBuilt.hall.position, k = indoorTrip.pos; if (Math.hypot(k.x - G.x - S.stand.x, k.z - G.z - z) > 0.08) await tripWalk([ctx.world(S.stand.x, z)], 1.6); }
 const oilBolt = side => side ? new THREE.Vector3(1, 0, 0) : new THREE.Vector3(0, 1, 0);   // (the way a bolt goes in)
 // The wrench on the plug: q turns done, in strokes of a third of a circle, the jaw off the hexagon on the way back
 function oilWrenchAt(q, stroke, side, C, len, along) {
@@ -799,7 +801,7 @@ async function oilFilterSwap(ctx) {
       const J = oilJob, S = J.S, v = J.v, P = oilJobParts(), side = S.mode === 'floor', can = J.can, up = new THREE.Vector3(0, 1, 0), K = oilKit, hgt = 0.3 * can.scale.y, mid = new THREE.Vector3();
       const axis = () => { can.updateWorldMatrix(true, false); return can.localToWorld(mid.set(0, 0.18, 0)); };   // (its middle, a hand's height up it)
       const face = () => oilWorld(S.filter), to = () => oilAhead(S), a0 = side ? 0.6 : 0.55;   // (beside it the wrench's handle goes out to his right: straight toward him it was in his chest, BUG-468)
-      await garageTurnTo(to());
+      await oilBackTo(ctx); await garageTurnTo(to());
       const spin = k => { can.quaternion.copy(J.can0.q).multiply(new THREE.Quaternion().setFromAxisAngle(up, k * 7)); can.position.copy(J.can0.p); can.position.y -= 0.03 * k; };
       await oilWithTool(ctx, 'filterWrench', [0, 0.29, 0], to, async g => {
         const at = q => { const n = q * 4, f = n % 1, e = f < 0.6 ? f / 0.6 : 1 - (f - 0.6) / 0.4, a = a0 + (e - 0.5) * 0.6, F = new THREE.Vector3(Math.sin(indoorTrip.rotY), 0, Math.cos(indoorTrip.rotY)), X = new THREE.Vector3(F.z, 0, -F.x), d = F.multiplyScalar(-Math.cos(a)).addScaledVector(X, Math.sin(a)); return { p: axis().clone().addScaledVector(d, -0.062 * OIL_U), q: oilAxes(d, up) }; };
@@ -810,7 +812,7 @@ async function oilFilterSwap(ctx) {
       // the old one off by hand and onto the grate; the new one from there up to its place
       const slotAt = n => () => { n.updateWorldMatrix(true, false); return { p: n.getWorldPosition(new THREE.Vector3()), q: n.getWorldQuaternion(new THREE.Quaternion()) }; };
       const hold = o => oilCanHold(o, 0.25, OIL_CAN_R);
-      await garageTurnTo(to());   // (back round from the grate, where he laid the wrench)
+      await oilBackTo(ctx); await garageTurnTo(to());   // (back round from the grate, where he laid the wrench)
       let get = hold(can), free = await oilReach(get);
       try {
         await oilHandsThere(null, get);
@@ -821,6 +823,7 @@ async function oilFilterSwap(ctx) {
         await ctx.wait(200);
       } finally { free(); }
       const nw = K.filterNew;
+      await oilBackTo(ctx);
       await oilLook(slotAt(nw)().p);
       get = hold(nw); free = await oilReach(get);
       try {
@@ -832,7 +835,7 @@ async function oilFilterSwap(ctx) {
         get = hold(can); free = await oilReach(get, () => { if (!smear) return null; const a = ran() / 400; can.updateWorldMatrix(true, false); return can.localToWorld(tip.set(0.04 * Math.cos(a), -0.02, 0.04 * Math.sin(a))); });
         await oilTurnWith(can, to(), [0, 0.2, 0]);
         // (its gasket up and toward him)
-        const front = () => { const k = indoorTrip.pos, Fx = Math.sin(indoorTrip.rotY), Fz = Math.cos(indoorTrip.rotY); return { p: new THREE.Vector3(k.x + Fx * 0.5 + Fz * 0.12, k.y + (side ? 1.35 : 1.52), k.z + Fz * 0.5 - Fx * 0.12), q: new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(-Fz, 0, Fx), Math.PI + 0.55) }; };
+        const front = () => { const k = indoorTrip.pos, Fx = Math.sin(indoorTrip.rotY), Fz = Math.cos(indoorTrip.rotY); return { p: new THREE.Vector3(k.x + Fx * 0.5 + Fz * 0.12, k.y + (side ? 1.2 : 1.52), k.z + Fz * 0.5 - Fx * 0.12), q: new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(-Fz, 0, Fx), Math.PI + 0.55) }; };
         await oilEase(can, front, 1200, 0);
         smear = true;
         await oilStep(ctx, `A smear of fresh oil on the new gasket (${P.oilFilter.replace(/^An? /, '')})`, 0.4, null, 'Fresh oil on the gasket so it seals and comes off next time.');

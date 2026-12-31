@@ -82,7 +82,8 @@ async function hydSeals(ctx) {
         await oilEase(g, () => w(0), 1100);
         await oilStep(ctx, title, min * f, k => { const T = w(k * 0.999); oilSet(g, T.p, T.q); if (!turned) at(0.2 * k, T.turned * 4); }, say);
       }, left);
-      if (side && S.wall) await tripWalk([ctx.world(S.stand.x, S.line.z + 0.2)], 1.6);   // (a step along to it)
+      const z = side ? S.line.z + 0.2 : S.stand.z;   // (at a side a step along to it)
+      await oilBackTo(ctx, z);
       await garageTurnTo(to());
       await wrench('Wrench on the leaking fitting', 0.6, 5, false, 'No pressure left in the line. This is the one that weeps.');
       await garageTurnTo(to());
@@ -95,7 +96,7 @@ async function hydSeals(ctx) {
         K.ringOld.visible = true; ring.visible = false;
         await ctx.wait(150);
       });
-      await oilLook(lies(K.ringNew)().p);
+      await oilBackTo(ctx, z); await oilLook(lies(K.ringNew)().p);
       const home = { p: new THREE.Vector3(0, 0.086, 0), q: new THREE.Quaternion() }, seat = () => { nut.updateWorldMatrix(true, false); return { p: nut.localToWorld(home.p.clone()), q: nut.getWorldQuaternion(new THREE.Quaternion()) }; };
       const tinAt = () => K.ringNew.getWorldPosition(up);
       let free = await reach(tinAt);
@@ -111,6 +112,7 @@ async function hydSeals(ctx) {
       } finally { free(); }
       await hand(hexAt, () => oilStep(ctx, 'The fitting together again by hand', 1.6, k => at(1 - k, 12 * (1 - k)), 'By hand till it seats: no thread crossed.'));
       ring.visible = false;
+      await oilBackTo(ctx, z); await garageTurnTo(to());
       await wrench('The fitting tight', 0.9, 4, true, 'Tight, then a wipe with the rag: the next drop would show.');
       oilMark(J.v, 'seals');
     }

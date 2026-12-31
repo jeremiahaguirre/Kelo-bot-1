@@ -35,10 +35,10 @@ describe('the oil change', () => {
       for (const [name, over] of [['flat', 0], ['cab over it', 0.14], ['far over it', 1.4]]) {
         const v = { id: 'side-' + name, kind: 'excavator', name: 'Excavator' }, m = new THREE.Group(), box = (w, h, y) => { const b = new THREE.Mesh(new THREE.BoxGeometry(w, h, 6), new THREE.MeshBasicMaterial()); b.position.y = y; m.add(b); };
         box(3, 1.2, 0.6); box(3 + 2 * over, 1.6, 2.2); m.position.set(G.x + spot.x, F, G.z + spot.z); scene.add(m); vehicleMeshes[v.id] = m; oilJob = { v, hyd: true, done: {} };
-        try { const S = oilSpec(v); out[name] = { hand: S.plug.x - S.stand.x, head: spot.x - 1.5 - over - S.stand.x, same: Math.abs(S.stand.z - S.plug.z) }; } finally { oilJob = was; scene.remove(m); delete vehicleMeshes[v.id]; }
+        try { const S = oilSpec(v); out[name] = { hand: S.plug.x - S.stand.x, head: spot.x - 1.5 - over - S.stand.x, arm: Math.hypot(S.plug.x - S.stand.x - KELO_SHOULDER.x * Math.cos(OIL_SIDE_ON), S.plug.z - S.stand.z + KELO_SHOULDER.x * Math.sin(OIL_SIDE_ON)) }; } finally { oilJob = was; scene.remove(m); delete vehicleMeshes[v.id]; }
       } return out; })()`);
-    assert.ok(Math.abs(r.flat.hand - 0.55) < 0.06, JSON.stringify(r)); assert.ok(r['cab over it'].head > 0.46 && r['cab over it'].hand < 0.65, JSON.stringify(r));   // (0.54 and 0.75 while he leaned over it; he bends his knees now and his head stays back, tests/oil-head-room.test.js, BUG-467)
-    assert.ok(r['far over it'].hand < 0.91, 'never out of reach: ' + JSON.stringify(r)); for (const q of Object.values(r)) assert.ok(q.same < 1e-6);
+    assert.ok(Math.abs(r.flat.hand - 0.55) < 0.06, JSON.stringify(r)); assert.ok(r['cab over it'].head > 0.58 && r['cab over it'].arm < 0.62, JSON.stringify(r));   // (0.54 and 0.75 while he leaned over it; he bends his knees now and his head stays back, tests/oil-head-room.test.js, BUG-467; and he is half side-on, that shoulder toward it, OIL_SIDE_ON: arm, from there to the plug, over the floor)
+    assert.ok(r['far over it'].hand < 0.91, 'never out of reach: ' + JSON.stringify(r));
   });
   it('the column lifts go to the wheels and back by his hands, one at a time, his side first (BUG-406)', async () => {
     const r = JSON.parse(await run(`(async () => { const U = wnBuilt.hall.userData.parts, L = HALL_LIFT_BAY.x, was = [oilRoll, indoorTrip.active, indoorTrip.pos], G = wnBuilt.hall.position, log = [], walks = []; let near = 9, step = 0, bar = 0;
@@ -167,8 +167,8 @@ describe('the oil change', () => {
   });
   it('the new O-ring lies in its tin and the worn one goes with the old filter; the wrench\'s hand reaches the fitting', () => {
     const r = J(`(() => { const K = oilKit, W = o => { o.updateWorldMatrix(true, false); return o.getWorldPosition(new THREE.Vector3()); }, keep = { ...indoorTrip }; Object.assign(indoorTrip, { rotY: Math.PI });
-      const C = new THREE.Vector3(0.42, OIL_PLUG_Y, -0.52), sh = new THREE.Vector3(-KELO_SHOULDER.x, KELO_SHOULDER.y, 0); let far = 0;
-      for (let i = 0; i <= 200; i++) { const T = oilWrenchAt(i / 200 * 0.999, 5, false, C, 0.30 * OIL_U, 0.5); far = Math.max(far, new THREE.Vector3(0, 0.05 * OIL_U, 0).applyQuaternion(T.q).add(T.p).distanceTo(new THREE.Vector3(KELO_SHOULDER.x, KELO_SHOULDER.y, 0))); }
+      const C = new THREE.Vector3(0.42, OIL_PLUG_Y, -0.5); let far = 0;
+      for (let i = 0; i <= 200; i++) { const T = oilWrenchAt(i / 200 * 0.999, 5, false, C, 0.30 * OIL_U, -0.5); far = Math.max(far, new THREE.Vector3(0, 0.05 * OIL_U, 0).applyQuaternion(T.q).add(T.p).distanceTo(new THREE.Vector3(KELO_SHOULDER.x, KELO_SHOULDER.y, 0))); }
       Object.assign(indoorTrip, keep); return { with: K.ringOld.parent === K.filterOld, seen: K.ringOld.visible, up: W(K.ringNew).y - W(K.pan.g).y, far, reach: KELO_UPPER_ARM + KELO_FOREARM + KELO_PALM }; })()`);
     assert.ok(r.with && !r.seen && Math.abs(r.up - (0.142 + 0.018) * 1.6) < 0.01, JSON.stringify(r));
     assert.ok(r.far < r.reach + 0.15, JSON.stringify(r));
@@ -180,5 +180,12 @@ describe('the oil change', () => {
     const w = J(`(() => { const was = [oilJob, oilKit]; oilJob = { rolling: null }; const R = { ...OIL_ROLL.dolly, ...OIL_HOME.dolly }, walls = [...OIL_HOME.drums.map(d => ({ ...d, r: 0.47 })), { x: -15.62, z: 4.4, r: 0.36 }, { x: -15.62, z: 5.4, r: 0.36 }, { x: -13.3, z: 7.3, r: 0.12 }, { x: -12.5, z: 7.1, r: 0.12 }], keep = routeInsideWith; routeInsideWith = (s, a, b) => [{ x: b.x, z: b.z }];
       try { const P = oilWay({ site: { ...wnBuilt, group: wnBuilt.hall, obstacles: () => walls, key: 'none' } }, R, { x: -8.3, z: 0.08, h: -Math.PI / 2 }); return Math.min(...P.map(p => { const h = oilHimAt(R, p); return Math.min(...walls.map(o => Math.hypot(o.x - h.x, o.z - h.z) - o.r)); })); } finally { [oilJob, oilKit] = was; routeInsideWith = keep; } })()`);
     assert.ok(w >= 0.33, 'his middle ' + w + ' from what stands there');
+  });
+  it('under a lift what is beside his head is before that shoulder: near enough for the arm on that side, never across his face; and his palm lies on the filter\'s side', () => {
+    const r = J(`(() => { const G = wnBuilt.hall.position, spot = hallLiftSpot('lift4'), keep = { ...indoorTrip }, was = oilJob, v = { id: 'up', kind: 'pickup', name: 'Pickup' }, m = new THREE.Group(), b = new THREE.Mesh(new THREE.BoxGeometry(3, 1, 8), new THREE.MeshBasicMaterial()); b.position.y = 1.2; m.add(b); m.position.set(G.x + spot.x, G.y + HALL_FLOOR_Y, G.z + spot.z); scene.add(m); vehicleMeshes[v.id] = m; oilJob = { v, done: {} };
+      try { const S = oilSpec(v), T = oilAhead(S), rot = Math.atan2(T.x - G.x - S.stand.x, T.z - G.z - S.stand.z), own = q => { const dx = q.x - S.stand.x, dz = q.z - S.stand.z; return [dx * Math.cos(rot) - dz * Math.sin(rot), dx * Math.sin(rot) + dz * Math.cos(rot)]; };
+        Object.assign(indoorTrip, { active: true, pos: { x: G.x + S.stand.x, y: 0, z: G.z + S.stand.z }, rotY: rot }); const o = new THREE.Group(); o.position.set(0, 2, 0); o.scale.setScalar(OIL_U); const p = oilCanHold(o, 0.25, OIL_CAN_R)();
+        return { filter: own(S.filter), line: own(S.line), sh: KELO_SHOULDER.x, palm: Math.hypot(p.x, p.z), rad: OIL_CAN_R * OIL_U }; } finally { Object.assign(indoorTrip, keep); oilJob = was; scene.remove(m); delete vehicleMeshes[v.id]; } })()`);
+    assert.ok(Math.abs(r.filter[0] - r.sh) < 0.1 && r.filter[1] < 0.55, JSON.stringify(r)); assert.ok(Math.abs(r.line[0] + r.sh) < 0.12 && r.line[1] < 0.55, JSON.stringify(r)); assert.ok(Math.abs(r.palm - r.rad) < 1e-6, JSON.stringify(r));
   });
 });

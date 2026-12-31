@@ -636,8 +636,8 @@ function keloHandoffEdges(obj, U, rx, rz) {
       if (U.edges === undefined) {
         obj.updateMatrixWorld(true); const b = _hoBox.setFromObject(obj), R = b.getSize(new THREE.Vector3()).length() / 2 + 0.05, m = _hoW.clone(), find = s => {
           let best = null, far = 0;
-          for (let k = -8; k <= 8; k++) {
-            _hoDir.set(-rx * s, 0, -rz * s); _hoRay.set(_hoEdge.set(m.x + rx * s * R - rz * k * 0.04, m.y, m.z + rz * s * R + rx * k * 0.04), _hoDir); _hoRay.near = 0; _hoRay.far = R; _hoRay.layers.mask = -1;
+          for (let k = -22; k <= 22; k++) {   // (1 cm apart: a skateboard is thicker than that, 2.5 cm apart they went past a thin one)
+            _hoDir.set(-rx * s, 0, -rz * s); _hoRay.set(_hoEdge.set(m.x + rx * s * R - rz * k * 0.016, m.y, m.z + rz * s * R + rx * k * 0.016), _hoDir); _hoRay.near = 0; _hoRay.far = R; _hoRay.layers.mask = -1;
             const h = _hoRay.intersectObject(obj, true).find(q => q.object.visible); if (!h) continue; const out = R - h.distance; if (out > far + 0.004) { far = out; best = h.point.clone(); }
           }
           return best; };

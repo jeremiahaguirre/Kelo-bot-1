@@ -1,0 +1,77 @@
+| 7:00-20:37 | begin | Going to the station > Buying a ticket > Waiting for the train > On the train to LA > Arriving in Los Angeles > Calling a Kuber to Pacific Surf Co. > +1839 | - | 114 | 9391 | 14975 | 0 |
+| 20:37-20:39 | project | Putting away Mini clapperboard > Checking in Mini clapperboard for storage (BA > Placing Mini clapperboard on intake conveyor  > Scanning & routing Mini clapperboard on conve > Stored Mini clapperboard in BAY A-08 > Putting away Smartwatch > +4 | false 0s | 40 | 17 | 14 | 0 |
+| 20:39-20:42 | skill | Practising riding the e-scooter > Going to the e-scooter > Unplugging the e-scooter > Walking to the e-scooter > Wheeling the e-scooter off its dock > Practising riding the e-scooter > +6 | ok 59s | 1 | 17 | 26 | 34 |
+| 20:42-20:44 | browse | Going to NetNode > NetNode Internet Cafe > Putting away Charcoal fedora with a maroon ba > Checking in Charcoal fedora with a maroon ban > Placing Charcoal fedora with a maroon band on > Scanning & routing Charcoal fedora with a mar > +1 | ok 14s | 2 | 18 | 28 | 0 |
+| 20:44-20:46 | explore | Going to Disposal Pit > Putting away Pier captain's cap > Checking in Pier captain's cap for storage (B > Placing Pier captain's cap on intake conveyor > Scanning & routing Pier captain's cap on conv > Stored Pier captain's cap in BAY A-12 > +5 | ok 0s | 34 | 16 | 25 | 0 |
+| 20:46-20:48 | project | Putting away Noise-cancelling headphones > Checking in Noise-cancelling headphones for s > Placing Noise-cancelling headphones on intake > Scanning & routing Noise-cancelling headphone > Stored Noise-cancelling headphones in BAY A-1 > Putting away Hand-painted tile vase > +4 | false 0s | 40 | 16 | 14 | 0 |
+| 20:48-20:54 | skill | Putting away Youth bike helmet > Checking in Youth bike helmet for storage (BA > Placing Youth bike helmet on intake conveyor  > Scanning & routing Youth bike helmet on conve > Stored Youth bike helmet in BAY A-16 > Putting away Pacific Surf Co. T-shirt > +19 | not-ready 0s | 100 | 41 | 35 | 0 |
+| 20:54-21:01 | project | Putting away Cream cotton tee > Checking in Cream cotton tee for storage (BAY > Placing Cream cotton tee on intake conveyor - > Scanning & routing Cream cotton tee on convey > Stored Cream cotton tee in BAY A-21 > Putting away Hand-loomed throw blanket > +24 | false 0s | 120 | 48 | 42 | 0 |
+| 21:01-21:08 | workshop | Going to NetNode > Researching the Elegoo Saturn (MSLA/LCD) > Learned how the Elegoo Saturn (MSLA/LCD) work > Looking up how to use a bicycle > Learned how to use a bicycle > Putting away Wrought-iron lantern > +4 | ok 164s | 0 | 166 | 28 | 0 |
+| 21:08-21:10 | explore | Going to Mountain Overlook > Mountain Overlook | ok 0s | 8 | 1 | 56 | 0 |
+| 21:10-21:10 | project |  | false 0s | 0 | 0 | 0 | 0 |
+| 21:10-21:13 | wade | Off to the lake > Wading into the lake > At the edge of the lake | ok 61s | 16 | 1 | 61 | 0 |
+| 21:13-21:13 | workshop |  | false 0s | 0 | 0 | 0 | 0 |
+| 21:13-21:13 | mail | Going to Post Office > Post Office | ok 31s | 7 | 1 | 3 | 0 |
+| 21:13-21:16 | own idea: Welding "Football Echo No. 2" | Setting the Boogie board down for now > Planning to weld "Football Echo No. 2" (needs > Unwrapping 3D printer > Carrying his new 3D printer to the Workshop > Carrying his new 3D printer to a bench > Set up his 3D printer > +6 | - | 1 | 26 | 49 | 0 |
+| 21:16-21:18 | own idea: Thinking about the idea of "Owlet-nightjar Apodinae Craft" | Lost in thought > Walking to a quiet spot > Thinking about the idea of "Owlet-nightjar Ap > At a quiet spot | - | 14 | 61 | 8 | 0 |
+| 21:18-21:20 | own idea: Sitting out under the night sky | Off to the lakeshore > Sitting out under the night sky | - | 2 | 0 | 0 | 0 |
+| 21:20-21:23 | campfirestory | Off to the fire ring by the lake > Telling a story out loud > At the lakeside campfire | ok 69s | 5 | 120 | 8 | 0 |
+| 21:23-21:23 | project |  | false 0s | 0 | 0 | 0 | 0 |
+| 21:23-21:25 | explore | Going to Alpine Gold Vein Ridge > Alpine Gold Vein Ridge | ok 0s | 25 | 0 | 48 | 0 |
+| 21:25-21:35 | own idea: Watching the wind sock | Off to the wind sock > Walking to the wind sock > Watching the wind sock > Heading to bed > Asleep > Woke up rested | - | 1 | 213 | 80 | 0 |
+| 21:35-21:35 | project |  | false 0s | 0 | 0 | 0 | 0 |
+| 21:35-21:36 | dispose | Retrieving the Brass pier lure souvenir from  > Ordering Brass pier lure souvenir on AS/RS (B > Retrieving Brass pier lure souvenir from BAY  > Brass pier lure souvenir arriving on conveyor > Brass pier lure souvenir arrived at pickup! > Taking the Brass pier lure souvenir to the Di > +2 | ok 25s | 11 | 5 | 20 | 0 |
+| 21:36-21:37 | dispose | Retrieving the Brass pier lure souvenir from  > Ordering Brass pier lure souvenir on AS/RS (B > Retrieving Brass pier lure souvenir from BAY  > Brass pier lure souvenir arriving on conveyor > Brass pier lure souvenir arrived at pickup! > Taking the Brass pier lure souvenir to the Di > +2 | ok 26s | 3 | 6 | 21 | 0 |
+| 21:37-21:37 | workshop |  | false 0s | 0 | 0 | 0 | 0 |
+| 21:37-21:40 | own idea: Working the soil in the garden beds | Off to the garden > Walking to the garden > Working the soil in the garden beds > At the garden | - | 9 | 62 | 16 | 0 |
+| 21:40-21:41 | explore | Going to Concrete & Asphalt Plant > Concrete & Asphalt Plant | ok 0s | 2 | 0 | 22 | 0 |
+| 21:41-21:42 | dispose | Retrieving the Brass pier lure souvenir from  > Ordering Brass pier lure souvenir on AS/RS (B > Retrieving Brass pier lure souvenir from BAY  > Brass pier lure souvenir arriving on conveyor > Brass pier lure souvenir arrived at pickup! > Taking the Brass pier lure souvenir to the Di > +2 | ok 39s | 3 | 6 | 37 | 0 |
+| 21:42-21:46 | own idea: Looking round the east fields | Off to the east fields > Walking to the east fields > Looking round the east fields > At the east fields | - | 5 | 61 | 39 | 0 |
+| 21:46-21:46 | project |  | false 0s | 0 | 0 | 0 | 0 |
+| 21:46-21:46 | workshop |  | false 0s | 0 | 0 | 0 | 0 |
+| 21:46-21:50 | own idea: Walking along the shore | Walking to the shore of the lake > Walking along the shore > At the shore of the lake | - | 10 | 60 | 58 | 0 |
+| 21:50-21:51 | own idea: A visit to Bean & Byte | Going to Bean & Byte Cafe > Bean & Byte Cafe | - | 2 | 0 | 14 | 0 |
+| 21:51-21:54 | own idea: Seeing that his doors are shut for the night | Off to the doors of his buildings > Walking to the doors of his buildings > Seeing that his doors are shut for the night | - | 0 | 9 | 24 | 0 |
+| 21:54-21:54 | project |  | false 0s | 0 | 0 | 0 | 0 |
+| 21:54-21:58 | own idea: Looking out over the valley | Off to the mountain overlook > Walking to the mountain overlook > Looking out over the valley > At the mountain overlook | - | 10 | 121 | 63 | 0 |
+| 21:58-22:01 | own idea: Looking up at the quarry | Off to the foot of the quarry > Walking to the foot of the quarry > Looking up at the quarry > At the foot of the quarry > Evolving His Worldview > At the foot of the quarry | - | 7 | 60 | 21 | 0 |
+| 22:01-22:04 | own idea: Looking down the runway field | Off to the south end of the runway field > Walking to the south end of the runway field > Looking down the runway field > At the south end of the runway field | - | 11 | 60 | 27 | 0 |
+| 22:04-22:08 | own idea: A close look at the gold vein | Walking to the gold vein in the north-west fo > A close look at the gold vein > At the gold vein in the north-west foothills | - | 4 | 59 | 38 | 0 |
+| 22:08-22:11 | own idea: Looking round the edge of the west woods | Off to the edge of the west woods > Walking to the edge of the west woods > Looking round the edge of the west woods > At the edge of the west woods | - | 3 | 60 | 35 | 0 |
+| 22:11-22:11 | project | Tidy-up time: going through his things > At the edge of the west woods | false 0s | 6 | 0 | 0 | 0 |
+| 22:11-22:14 | own idea: Looking up at the sky over the balloon field | Walking to the balloon field > Looking up at the sky over the balloon field > At the balloon field | - | 10 | 60 | 18 | 0 |
+| 22:14-22:17 | own idea: Looking up at the silos of the plant | Walking to the gate of the plant > Looking up at the silos of the plant > At the gate of the plant | - | 5 | 60 | 26 | 0 |
+| 22:17-22:22 | own idea: Thinking about precision workshop jigs and fixtures | Off to the garden for something to eat > Trying Okanagan Peaches > Discovery: Food clears the fog > Thinking about precision workshop jigs and fi > At Raised Cedar Planters | - | 3 | 111 | 21 | 0 |
+| 22:22-22:22 | project |  | false 0s | 0 | 0 | 0 | 0 |
+| 22:22-22:24 | own idea: Looking closely at the wildflowers | Walking to the wildflowers west of the cafe > Looking closely at the wildflowers > At the wildflowers west of the cafe | - | 10 | 62 | 7 | 0 |
+| 22:24-22:27 | own idea: Looking round Pass Road behind the Workshop | Off to Pass Road behind the Workshop > Walking to Pass Road behind the Workshop > Looking round Pass Road behind the Workshop > At Pass Road behind the Workshop | - | 3 | 61 | 18 | 0 |
+| 22:27-22:28 | plant |  | researching 0s | 0 | 0 | 0 | 0 |
+| 22:28-22:31 | own idea: Watching the line at Valley Station | Walking to Valley Station > Watching the line at Valley Station > At Valley Station | - | 37 | 59 | 8 | 0 |
+| 22:31-22:31 | project |  | false 0s | 0 | 0 | 0 | 0 |
+| 22:31-22:31 | workshop |  | false 0s | 0 | 0 | 0 | 0 |
+| 22:31-22:33 | own idea: Looking down into the Disposal Pit | Walking to the edge of the Disposal Pit > Looking down into the Disposal Pit > At the edge of the Disposal Pit | - | 10 | 59 | 16 | 0 |
+| 22:33-22:36 | own idea: Looking round the west meadow | Off to the west meadow > Walking to the west meadow > Looking round the west meadow > At the west meadow | - | 3 | 60 | 9 | 0 |
+| 22:36-22:38 | own idea: Looking over the garden | Off to the garden > Walking to the garden > Looking over the garden > At the garden | - | 2 | 61 | 7 | 0 |
+| 22:38-22:59 | read | Off to read a book > Reading on the couch > Read a book | ok 613s | 2 | 593 | 20 | 0 |
+| 22:59-22:59 | project |  | false 0s | 0 | 0 | 0 | 0 |
+| 22:59-23:25 | workshop | Going to NetNode > Researching the Trotec laser cutter / marker > Learned how the Trotec laser cutter / marker  > Researching the Prusa FDM printer > Learned how the Prusa FDM printer works > Researching MIG welding steel > +8 | false 0s | 10 | 767 | 14 | 0 |
+| 23:25-23:25 | project |  | false 0s | 0 | 0 | 0 | 0 |
+| 23:25-23:26 | workshop |  | needs-materials 0s | 0 | 0 | 0 | 0 |
+| 23:26-23:26 | browse | NetNode Internet Cafe | ok 0s | 0 | 33 | 0 | 0 |
+| 23:26-23:28 | own idea: Thinking about the plan for building a real birdhouse | Lost in thought > Thinking about the plan for building a real b > Sitting in NetNode | - | 0 | 63 | 0 | 0 |
+| 23:28-23:29 | upgrade | Coding a world upgrade at NetNode > Sitting in NetNode | needs-materials 7s | 0 | 10 | 0 | 0 |
+| 23:29-23:32 | landscape |  | false 0s | 0 | 0 | 0 | 0 |
+| 23:32-23:33 | browse | NetNode Internet Cafe | ok 0s | 0 | 102 | 0 | 0 |
+| 23:33-23:34 | project |  | false 0s | 0 | 0 | 0 | 0 |
+| 23:34-23:34 | plant |  | getting-ready 0s | 0 | 0 | 0 | 0 |
+| 23:34-23:36 | own idea: Sitting by the lake | Walking to the lakeshore > Sitting by the lake | - | 8 | 50 | 9 | 0 |
+| 23:36-23:39 | own idea: Watching the wind sock | Walking to the wind sock > Watching the wind sock > At the wind sock | - | 4 | 120 | 8 | 0 |
+| 23:39-23:41 | own idea: Working the soil in the garden beds | Walking to the garden > Working the soil in the garden beds > At the garden | - | 4 | 61 | 16 | 0 |
+| 23:41-23:44 | skill | Walking to the e-scooter > Wheeling the e-scooter off its dock > Practising riding the e-scooter > Bringing the e-scooter home > Wheeling the e-scooter home to its dock > Plugging the e-scooter in > +1 | false 48s | 3 | 11 | 21 | 31 |
+| 23:44-23:44 | project |  | false 0s | 0 | 0 | 0 | 0 |
+| 23:44-23:47 | own idea: Walking along the shore | Walking to the shore of the lake > Walking along the shore > At the shore of the lake | - | 23 | 61 | 24 | 0 |
+| 23:47-23:51 | own idea: A visit to Bean & Byte | Going to Bean & Byte Cafe > Bean & Byte Cafe | - | 3 | 0 | 14 | 0 |
+| 23:51-23:53 | skill | Walking to the Surfside skateboard > Practising riding the surfside skateboard > Bringing the surfside skateboard home > At a practice run on the surfside skateboard | ok 58s | 2 | 92 | 25 | 38 |
+| 23:53-23:53 | project |  | false 0s | 0 | 0 | 0 | 0 |
+| 23:53-23:56 | own idea: Seeing that his doors are shut for the night | Walking to the doors of his buildings > Seeing that his doors are shut for the night | - | 6 | 0 | 4 | 0 |
+| 23:56-0:12 | own idea: Looking out over the valley | Walking to the mountain overlook > Looking out over the valley > At the mountain overlook > Going to NetNode > Researching the Haas VS-3 > Learned how the Haas VS-3 works > +3 | - | 7 | 424 | 126 | 0 |

@@ -1,0 +1,53 @@
+| 7:00-20:26 | begin | Going to the station > Buying a ticket > Waiting for the train > On the train to LA > Arriving in Los Angeles > Calling a Kuber to the roller coaster > +1830 | - | 13 | 9210 | 14942 | 0 |
+| 20:26-20:30 | project | Going to NetNode > Reading how to build a wind chime > Planning a wind chime > Sitting in NetNode > Putting away Brass pier lure souvenir > Checking in Brass pier lure souvenir for stor > +13 | ok 18s | 40 | 35 | 43 | 0 |
+| 20:30-20:47 | browse | Going to NetNode > NetNode Internet Cafe > Putting away Brass pier lure souvenir > Checking in Brass pier lure souvenir for stor > Placing Brass pier lure souvenir on intake co > Scanning & routing Brass pier lure souvenir o > +68 | ok 14s | 262 | 124 | 120 | 0 |
+| 20:47-20:56 | codewish | Going to NetNode > Going to NetNode to write a letter > Writing to the person who codes his world > Researching MIG welding steel > Learned how MIG welding steel is done > Putting away Mini clapperboard > +14 | ok 0s | 44 | 187 | 43 | 0 |
+| 20:56-20:59 | own idea: Thinking about the idea of "Hummingbird Blossomcrown Craft" | Lost in thought > Walking to a quiet spot > Thinking about the idea of "Hummingbird Bloss > Putting away Hand-painted tile vase > Checking in Hand-painted tile vase for storag > Placing Hand-painted tile vase on intake conv > +2 | - | 5 | 68 | 17 | 0 |
+| 20:59-21:08 | workshop | Going to NetNode > Researching the Anycubic DLP printer > Learned how the Anycubic DLP printer works > Putting away Walk of Fame star magnet > Checking in Walk of Fame star magnet for stor > Placing Walk of Fame star magnet on intake co > +12 | ok 164s | 41 | 180 | 43 | 0 |
+| 21:08-21:10 | skill | Putting away Maroon ball cap > Checking in Maroon ball cap for storage (BAY  > Placing Maroon ball cap on intake conveyor -> > Scanning & routing Maroon ball cap on conveyo > Stored Maroon ball cap in BAY A-26 > Putting away Terracotta planter > +4 | not-ready 0s | 40 | 17 | 14 | 0 |
+| 21:10-21:11 | explore | Going to Disposal Pit > Discovered something under the ground | ok 0s | 1 | 1 | 7 | 0 |
+| 21:11-21:13 | own idea: Seeing that his doors are shut for the night | Walking to the doors of his buildings > Seeing that his doors are shut for the night | - | 15 | 1 | 7 | 0 |
+| 21:13-21:16 | explore | Going to Alpine Gold Vein Ridge > Alpine Gold Vein Ridge | ok 0s | 4 | 60 | 74 | 0 |
+| 21:16-21:19 | own idea: Looking out over the valley | Walking to the mountain overlook > Looking out over the valley > At the mountain overlook | - | 7 | 59 | 16 | 0 |
+| 21:19-21:19 | upgrade |  | false 0s | 0 | 0 | 0 | 0 |
+| 21:19-21:19 | workshop |  | needs-materials 0s | 0 | 0 | 0 | 0 |
+| 21:19-21:21 | explore | Going to Concrete & Asphalt Plant > Concrete & Asphalt Plant | ok 0s | 14 | 0 | 58 | 0 |
+| 21:21-21:22 | mail | Going to Post Office > Post Office | ok 43s | 7 | 1 | 20 | 0 |
+| 21:22-21:27 | own idea: Thinking about the Pacific Surf Co. longboard | Lost in thought > Unwrapping 3D printer > Carrying his new 3D printer to the Workshop > Carrying his new 3D printer to a bench > Set up his 3D printer > At the printer bench in his Workshop > +8 | - | 3 | 78 | 54 | 0 |
+| 21:27-21:29 | own idea: Watching the wind sock | Walking to the wind sock > Watching the wind sock > At the wind sock | - | 12 | 61 | 8 | 0 |
+| 21:29-21:31 | own idea: Watching the lake ripples | Walking to the edge of the lake > Watching the lake ripples > At the edge of the lake | - | 2 | 61 | 7 | 0 |
+| 21:31-21:34 | own idea: Looking down into the Disposal Pit | Walking to the edge of the Disposal Pit > Looking down into the Disposal Pit > At the edge of the Disposal Pit | - | 4 | 60 | 8 | 0 |
+| 21:34-21:37 | own idea: Working the soil in the garden beds | Walking to the garden > Working the soil in the garden beds > At the garden > Retrieving the Brass pier lure souvenir from  > Ordering Brass pier lure souvenir on AS/RS (B > Retrieving Brass pier lure souvenir from BAY  > +5 | - | 7 | 67 | 37 | 0 |
+| 21:37-21:40 | own idea: Looking round the edge of the west woods | Off to the edge of the west woods > Walking to the edge of the west woods > Looking round the edge of the west woods > At the edge of the west woods | - | 2 | 60 | 27 | 0 |
+| 21:40-21:49 | own idea: Looking over the garden | Walking to the garden > Looking over the garden > Heading to bed > Asleep > Woke up rested | - | 3 | 215 | 42 | 0 |
+| 21:49-21:52 | own idea: Looking round Pass Road behind the Workshop | Off to Pass Road behind the Workshop > Walking to Pass Road behind the Workshop > Looking round Pass Road behind the Workshop > At Pass Road behind the Workshop | - | 14 | 61 | 16 | 0 |
+| 21:52-21:55 | skill | Going to the e-scooter > Unplugging the e-scooter > Walking to the e-scooter > Wheeling the e-scooter off its dock > Practising riding the e-scooter > Bringing the e-scooter home > +2 | ok 75s | 5 | 18 | 27 | 30 |
+| 21:55-21:56 | dispose | Retrieving the Brass pier lure souvenir from  > Ordering Brass pier lure souvenir on AS/RS (B > Retrieving Brass pier lure souvenir from BAY  > Brass pier lure souvenir arriving on conveyor > Brass pier lure souvenir arrived at pickup! > Taking the Brass pier lure souvenir to the Di > +2 | ok 25s | 3 | 7 | 20 | 0 |
+| 21:56-22:00 | own idea: A close look at the gold vein | Walking to the gold vein in the north-west fo > A close look at the gold vein > At the gold vein in the north-west foothills | - | 5 | 61 | 66 | 0 |
+| 22:00-22:03 | own idea: Looking down the runway field | Walking to the south end of the runway field > Looking down the runway field > At the south end of the runway field | - | 4 | 59 | 38 | 0 |
+| 22:03-22:07 | own idea: Looking up at the silos of the plant | Off to the gate of the plant > Walking to the gate of the plant > Looking up at the silos of the plant > At the gate of the plant | - | 3 | 62 | 30 | 0 |
+| 22:07-22:10 | own idea: Looking closely at the wildflowers | Walking to the wildflowers west of the cafe > Looking closely at the wildflowers > At the wildflowers west of the cafe | - | 3 | 62 | 24 | 0 |
+| 22:10-22:10 | wade | Off to the lake > Wading into the lake > Can't breathe! | ok 6s | 1 | 0 | 7 | 0 |
+| 22:10-22:13 | own idea: Looking round the east fields | Off to the east fields > Walking to the east fields > Looking round the east fields > At the east fields | - | 3 | 59 | 44 | 0 |
+| 22:13-22:17 | campfirestory | Off to the fire ring by the lake > Telling a story out loud > At the lakeside campfire | ok 104s | 4 | 61 | 43 | 0 |
+| 22:17-22:19 | own idea: Looking up at the sky over the balloon field | Off to the balloon field > Walking to the balloon field > Looking up at the sky over the balloon field > At the balloon field | - | 2 | 59 | 9 | 0 |
+| 22:19-22:22 | own idea: Watching the line at Valley Station | Walking to Valley Station > Watching the line at Valley Station > At Valley Station | - | 5 | 59 | 24 | 0 |
+| 22:22-22:23 | workshop |  | needs-materials 0s | 0 | 0 | 0 | 0 |
+| 22:23-22:25 | own idea: Looking round the west meadow | Off to the west meadow > Walking to the west meadow > Looking round the west meadow > At the west meadow | - | 7 | 60 | 22 | 0 |
+| 22:25-22:28 | own idea: Thinking about the plan for building a real wind chime | Lost in thought > Thinking about the plan for building a real w > At the west meadow | - | 3 | 60 | 0 | 0 |
+| 22:28-22:32 | own idea: Looking up at the quarry | Off to the foot of the quarry > Walking to the foot of the quarry > Looking up at the quarry > At the foot of the quarry | - | 5 | 61 | 60 | 0 |
+| 22:32-22:32 | upgrade |  | false 0s | 0 | 0 | 0 | 0 |
+| 22:32-22:36 | own idea: Walking along the shore | Off to the shore of the lake > Walking to the shore of the lake > Walking along the shore > At the shore of the lake | - | 6 | 60 | 75 | 0 |
+| 22:36-22:42 | own idea: A visit to Bean & Byte | Going to Bean & Byte Cafe > Bean & Byte Cafe > Taking the Brass pier lure souvenir to the Di > Retrieving the Brass pier lure souvenir from  > Ordering Brass pier lure souvenir on AS/RS (B > Retrieving Brass pier lure souvenir from BAY  > +9 | - | 4 | 90 | 61 | 0 |
+| 22:42-23:28 | read | Off to read a book > Reading on the couch > Read a book > Going to NetNode > Researching the Trotec laser cutter / marker > Learned how the Trotec laser cutter / marker  > +12 | ok 608s | 3 | 1365 | 27 | 0 |
+| 23:28-23:31 | own idea: Thinking about the idea of "Longboard Rockefeller Geometry" | Lost in thought > Thinking about the idea of "Longboard Rockefe > Sitting in NetNode | - | 0 | 62 | 0 | 0 |
+| 23:31-23:36 | plant | Researching pouring a concrete path or pad > Learned how pouring a concrete path or pad is > Sitting in NetNode | researching 0s | 0 | 188 | 0 | 0 |
+| 23:36-23:43 | landscape | Researching building a gravel road > Learned how building a gravel road is done > Sitting in NetNode > Tidy-up time: going through his things > Sitting in NetNode | getting-ready 0s | 0 | 166 | 0 | 0 |
+| 23:43-23:44 | browse | NetNode Internet Cafe | ok 0s | 0 | 27 | 0 | 0 |
+| 23:44-23:45 | assembly | Researching how to build an ultralight airpla > Writing the bill of materials > Planned an ultralight airplane: 140 parts lin | ok 8s | 0 | 50 | 0 | 0 |
+| 23:45-23:49 | workshop | Something about the water is calling me > Trying the lake water > Discovery: Water stops the creaking > At the lake shore | needs-materials 0s | 2 | 108 | 7 | 0 |
+| 23:49-23:51 | own idea: Seeing that his doors are shut for the night | Walking to the doors of his buildings > Seeing that his doors are shut for the night | - | 8 | 1 | 5 | 0 |
+| 23:51-23:55 | own idea: Looking out over the valley | Walking to the mountain overlook > Looking out over the valley > At the mountain overlook | - | 7 | 121 | 64 | 0 |
+| 23:55-23:59 | own idea: Watching the wind sock | Walking to the wind sock > Watching the wind sock > At the wind sock | - | 4 | 61 | 59 | 0 |
+| 23:59-0:02 | own idea: Sitting by the lake | Walking to the lakeshore > Sitting by the lake > At the lakeshore | - | 4 | 61 | 7 | 0 |
+| 0:02-0:12 | workshop | Going to NetNode > Researching the Avid CNC PRO4896 > Researching the ShopSaber IS 510 > Learned how the ShopSaber IS 510 works > Researching the Glass blowing studio | needs-materials 0s | 6 | 305 | 7 | 0 |

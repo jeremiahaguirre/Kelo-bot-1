@@ -953,8 +953,8 @@ function* laBuildMotors(W) {
       // sitting in the showroom waiting lounge, admiring the cars
       laAddActivity('motors:lounge', 'motors', 0.5, laMotorsLounge);
     }
-// Sitting in the showroom's waiting lounge
-async function laMotorsLounge(W2) {
+// Sitting in the showroom's waiting lounge, and, if he wants that too, a look at what is for sale before he goes out again (shop: he came for that and sits down first)
+async function laMotorsLounge(W2, shop = false) {
       if (!(await laGoTo('motors', W2))) return;
       const s = W2 && W2.shops && W2.shops.motors;
       if (!s) return;
@@ -983,7 +983,9 @@ async function laMotorsLounge(W2) {
         if (state.speechBubble === line) state.speechBubble = '';
         laLeaving(laWorld, 'motors');
         await laWait(800);
-        await laWalkLocal([P(46, 13), P(46, 4.5), P(46, -0.4, LA_CURB)]);
+        const other = LA_ACTIVITIES.find(a => a.key === 'shop:motors'), more = (shop || (other && laWantsToo(other, W2))) && !laCalledHome() && !laLifeNow.errand;
+        await laWalkLocal([P(46, 13), P(46, 4.5), ...(more ? [] : [P(46, -0.4, LA_CURB)])]);
+        if (more) { laNoteDid(shop ? 'motors:lounge' : 'shop:motors'); await laShopVisit('motors', null, true); }
       } finally {
         if (typeof indoorTrip !== 'undefined' && indoorTrip) indoorTrip.pose = null;
         if (typeof state !== 'undefined' && state && state.speechBubble === line) state.speechBubble = '';

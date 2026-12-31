@@ -4,7 +4,7 @@ const read = f => fs.readFileSync(path.join(__dirname, '../js', f), 'utf8'), src
 const world = () => {
   const scene = new THREE.Group(), box = (l, h, w, x = 0, y = h / 2) => { const m = new THREE.Mesh(new THREE.BoxGeometry(l, h, w), new THREE.MeshBasicMaterial()); m.position.set(x, y, 0); return m; };
   const ctx = vm.createContext({ THREE, scene, console, Math, performance: { now: () => ctx.t }, Date: { now: () => ctx.t }, t: 1e6, keloGroup: { position: new THREE.Vector3() }, keloHead: { getWorldPosition: v => v.set(0, 2.4, 0) }, state: { riding: 'v', vehicles: [{ id: 'v', kind: 'car' }], tripState: {} }, vehicleMeshes: {}, fcamFades: new Map(),
-    camera: { fov: 50, aspect: 1.6 }, exploreCam: { goal: { dist: 14, pitch: 0.3, yaw: 0, target: new THREE.Vector3() } }, fcamView: { fov: 0, s: { x: 0, y: 1, z: 0 } }, fcamState: { lastUserOrbitAt: 0 }, FCAM_ORBIT_MS: 3000, FCAM_ZOOM: [0.6, 2.4], fcamCast: () => Infinity, fcamSits: () => false, fcamDamp: (k, dt) => 1 - Math.exp(-k * dt), fcamWrapAngle: a => Math.atan2(Math.sin(a), Math.cos(a)) });
+    camera: { fov: 50, aspect: 1.6 }, exploreCam: { goal: { dist: 14, pitch: 0.3, yaw: 0, target: new THREE.Vector3() } }, fcamView: { fov: 0, s: { x: 0, y: 1, z: 0 } }, fcamState: { lastUserOrbitAt: 0 }, FCAM_ORBIT_MS: 3000, FCAM_ZOOM: [0.6, 2.4], fcamCast: () => Infinity, fcamClear: (cast, a, b) => { const x = b.x - a.x, y = b.y - a.y, z = b.z - a.z, L = Math.hypot(x, y, z); return L < 1e-4 || cast(a, { x: x / L, y: y / L, z: z / L }, 0, L + 0.35) >= L + 0.35; }, fcamSits: () => false, fcamDamp: (k, dt) => 1 - Math.exp(-k * dt), fcamWrapAngle: a => Math.atan2(Math.sin(a), Math.cos(a)) });
   vm.runInContext(src + '\nObject.assign(globalThis, { fcamRig, fcamRigPlace, fcamRigStep, fcamRigGoal, fcamRigOwns, fcamRigHold, FCAM_RIG });', ctx);
   const car = new THREE.Group(); car.add(box(5, 2, 2)); scene.add(car); ctx.vehicleMeshes.v = car; scene.updateMatrixWorld(true);
   const go = (s, each = () => {}) => { for (let i = 0; i < s * 30; i++) { ctx.t += 1000 / 30; each(i / 30); scene.updateMatrixWorld(true); if (ctx.fcamRigStep(1 / 30)) ctx.fcamRigGoal(ctx.exploreCam.goal, 1 / 30); } return ctx.exploreCam.goal; };
@@ -116,4 +116,12 @@ it('a building behind tractor and mixer (BUG-793): never steeper than 49 degrees
 it('it swings to the shorter side, and asks for a few places a frame only', () => {
   for (const side of [1, -1]) { const { ctx, scene, car, box, go } = world(); car.clear(); car.add(box(14, 4, 3)); scene.updateMatrixWorld(true); ctx.fcamView.s = { x: 0, y: 2, z: 0 }; go(4); let n = 0, most = 0; const cast = sheds([-30, 0, side > 0 ? -30 : -8, -9, 20, side > 0 ? 8 : 30]); ctx.fcamCast = (...a) => { n++; return cast(...a); };
     go(6, () => { most = Math.max(most, n); n = 0; }); assert.ok(ctx.fcamRig.sideTo !== 0, 'to the side'); assert.ok(most <= 24, most + ' rays in a frame'); }
+});
+
+it('a place whose way is shut is not taken: a silo on the arc to the nearest free one', () => {
+  for (const side of [1, -1]) { const { ctx, scene, car, box, go } = world(); car.clear(); car.add(box(14, 4, 3)); scene.updateMatrixWorld(true); ctx.fcamView.s = { x: 0, y: 2, z: 0 }; const g = go(4); ctx.fcamView.on = true; const R = ctx.fcamRig, behind = -Math.PI / 2, at = (a, r, y) => ({ x: Math.sin(behind + a) * r, y, z: Math.cos(behind + a) * r });
+    // (behind it a high wall further off than the lens is, which leaves no place straight behind; the lens stands close; the silo between it and the side it would try first)
+    const near = at(side * 0.05, 11, 6), post = at(side * 0.5, 16, 0); ctx.fcamCast = sheds([-60, 0, -6, -13, 40, 6], [post.x - 2.4, 0, post.z - 2.4, post.x + 2.4, 40, post.z + 2.4]);
+    g.yaw = behind + side * 0.05; go(3, () => { ctx.fcamView.p = near; g.yaw = behind + side * 0.05; }); ctx.fcamView.p = near; const S = { x: 0, y: 2, z: 0 }; assert.ok(R.sideTo, 'to a side'); assert.ok(ctx.fcamRigWay(S, behind, { side: R.sideTo, lift: R.liftTo, near: R.nearTo }), `the way to ${R.sideTo}/${R.liftTo} is shut`);
+    assert.equal(ctx.fcamRigWay(S, behind, { side: side * 0.8, lift: 0, near: 1 }), false); assert.equal(ctx.fcamRigWay(S, behind, { side: side * -0.8, lift: 0, near: 1 }), true); }
 });

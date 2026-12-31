@@ -188,14 +188,23 @@ const fcamRigLow = { side: 0, lift: 0, near: 1 };
 const fcamRigPace = () => Math.min(0.9, 15 / Math.max(8, fcamRig.base || 8));
 const fcamRigSwings = () => Boolean(fcamRig.root) && !fcamRig.indoors && fcamRig.swingT > 0;
 const fcamRigWorth = c => c.room - c.hid * 0.1 - Math.abs(c.side) * 0.05;
+// Can the lens get there, round the vehicle from where it is? (At the farm's hay shed the place at the side was free and something stood on the way to it: it waited there, half a turn short)
+const fcamRigA = { x: 0, y: 0, z: 0 }, fcamRigB = { x: 0, y: 0, z: 0 };
+function fcamRigWay(S, behind, c) {
+  const V = fcamView, P = V.p; if (!V.on || !P) return true;
+  const q = fcamRigNeed(c.side, c.lift), r1 = q.dist * c.near, p1 = q.pitch + c.lift, x = P.x - S.x, y = P.y - S.y, z = P.z - S.z, h = Math.hypot(x, z), r0 = Math.hypot(h, y); if (!(r0 > 1) || r0 > r1 * 2.5) return true;
+  const a0 = Math.atan2(x, z), p0 = Math.atan2(y, h), d = fcamWrapAngle(behind + c.side - a0), n = Math.max(1, Math.ceil(Math.abs(d) / 0.35)), A = fcamRigA, B = fcamRigB; A.x = P.x; A.y = P.y; A.z = P.z;
+  for (let i = 1; i <= n; i++) { const t = i / n, a = a0 + d * t, p = p0 + (p1 - p0) * t, r = r0 + (r1 - r0) * t, cp = Math.cos(p) * r; B.x = S.x + Math.sin(a) * cp; B.y = S.y + Math.sin(p) * r; B.z = S.z + Math.cos(a) * cp; if (!fcamClear(fcamCast, A, B)) return false; A.x = B.x; A.y = B.y; A.z = B.z; }
+  return true;
+}
 function fcamRigTake(c) { const R = fcamRig, turn = Math.abs(c.side - (R.side || 0)); if (turn > 0.06) R.swingT = 0.8 + turn / (fcamRigPace() * (c.side ? 1 : 0.5)); R.sideTo = c.side; R.liftTo = c.lift; R.nearTo = c.near; R.shutT = R.backT = R.lowT = 0; }
 function fcamRigLift(yaw, behind, dt) {
   const R = fcamRig; if (R.indoors) { R.sideTo = 0; R.nearTo = 1; fcamRigLiftIn(yaw, R.base * R.zoom, dt); return; }
   const S = fcamView.s;
   // (looking for one, a few a frame: none good all the way, the one with the most of it to be seen)
   if (R.pick) {
-    const P = R.pick; for (let n = 0; n < FCAM_RIG_TRIES && P.at < P.list.length; n++) { const c = P.list[P.at++]; if (fcamRigTry(S, behind, c)) { fcamRigTake(c); R.pick = null; return; } if (!P.best || fcamRigWorth(c) > fcamRigWorth(P.best) + 0.05) P.best = c; }
-    if (P.at >= P.list.length) { fcamRigTake(P.best); R.pick = null; R.wait = 1.5; } return;
+    const P = R.pick; for (let n = 0; n < FCAM_RIG_TRIES && P.at < P.list.length; n++) { const c = P.list[P.at++]; if (fcamRigTry(S, behind, c)) { if (fcamRigWay(S, behind, c)) { fcamRigTake(c); R.pick = null; return; } P.shut = P.shut || c; continue; } if (!P.best || fcamRigWorth(c) > fcamRigWorth(P.best) + 0.05) P.best = c; }
+    if (P.at >= P.list.length) { fcamRigTake(P.shut || P.best); R.pick = null; R.wait = 1.5; } return;
   }
   R.wait = (R.wait || 0) - dt; R.liftAt = (R.liftAt || 0) - dt; if (R.liftAt > 0) return; R.liftAt = 0.15;
   // (behind it, low: now, and where it will be in a moment)

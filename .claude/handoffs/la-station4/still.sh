@@ -1,0 +1,10 @@
+#!/bin/bash
+# still.sh out level hour(s) views.. : stills of the hall by name
+S=/tmp/claude-0/s/110264689191/scratchpad; cd /home/user/Kelo-bot-1; O=$1; L=$2; H=$3; shift 3
+python3 - "$@" <<'P' > $S/views.json
+import json,sys
+x0,cz=294.528,131.264
+V={'hall':(9,3.4,16.4,18.5,4.6,-23,58),'escalator':(15.2,3.1,14.6,27,5.4,-6,54),'doors':(23.6,11.9,-4.6,33.5,10.6,-12.5,60),'platform':(36.6,12.1,8.5,34.6,11.2,-22,58),'corner':(18.5,3.3,-4.5,8,5.6,-24,58),'front':(25,3.4,-14,3,5.4,15,60),'foot':(26.5,11.9,-7.4,24.6,8.9,-13.6,54),'steel':(37.4,11.4,2.2,33.4,12.6,-6,50),'desk':(20,3,-10,24.5,3,-25,50)}
+print(json.dumps([[n,V[n][0]+x0,V[n][1],V[n][2]+cz,V[n][3]+x0,V[n][4],V[n][5]+cz,V[n][6]] for n in sys.argv[1:]]))
+P
+VIEWS="$(cat $S/views.json)" TRAIN=1 VW=${VW:-1120} VH=${VH:-630} DPR=${DPR:-1} timeout ${T:-115} node scripts/la-still.cjs ${SITE:-_site} $L $S/$O $H all 2>&1 | tail -2 | cut -c1-300

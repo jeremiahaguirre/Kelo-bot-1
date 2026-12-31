@@ -97,7 +97,7 @@ function fcamRigStep(dt) {
   if (!root) { fcamRigLetGo(); return false; }
   R.indoors = !state.riding && !(typeof laTrip !== 'undefined' && laTrip.kuber);
   if (R.root !== root) {
-    R.root = root; R.raw = null; R.a = R.b = null; R.yawV = 0; R.off = 0; R.zoom = 1; R.go = null; R.begun = false; R.along = new Map(); R.wrote = null; R.base = exploreCam.goal.dist; R.pitch = exploreCam.goal.pitch; R.turnAt = now; R.seen = R.lift = R.liftTo = R.lowT = R.shutT = R.side = R.sideTo = R.backT = R.swingT = 0; R.near = R.nearTo = 1; R.pick = null;
+    R.root = root; R.raw = null; R.a = R.b = null; R.yawV = 0; R.off = 0; R.zoom = 1; R.go = null; R.begun = false; R.along = new Map(); R.wrote = null; R.base = exploreCam.goal.dist; R.pitch = exploreCam.goal.pitch; R.turnAt = now; R.seen = R.lift = R.liftTo = R.lowT = R.shutT = R.side = R.sideTo = R.backT = R.swingT = R.lateT = 0; R.bad = []; R.badAt = null; R.near = R.nearTo = 1; R.pick = null;
     root.updateWorldMatrix(true, true); fcamRigList(); R.listAt = now; R.at = 0; R.run = fcamRigNone();
     for (const o of R.meshes) fcamRigAdd(o, R.run); fcamRigDone(now);
     if (R.raw) for (let i = 0; i < 3; i++) { R.lo[i] = R.raw[i]; R.hi[i] = R.raw[i + 3]; }
@@ -172,7 +172,7 @@ function fcamRigNeed(side, lift, out = {}) {
 function fcamRigPlaces(first) {
   const L = [], p = fcamRigNeed(0, 0).pitch, up = [0, ...FCAM_RIG_LIFTS].filter(l => p + l <= FCAM_RIG_TOP), top = FCAM_RIG_TOP - p; if (top - up[up.length - 1] > 0.08) up.push(top);
   for (const near of [1, FCAM_RIG_NEAR]) for (const a of FCAM_RIG_SIDES) for (const s of a ? [a * first, -a * first] : [0]) for (const lift of up) if (a || lift || near < 1) L.push({ side: s, lift, near });
-  return L;
+  return fcamRig.bad && fcamRig.bad.length ? L.filter(c => !fcamRig.bad.some(b => Math.sign(b) === Math.sign(c.side) && Math.abs(c.side) >= Math.abs(b) - 0.01)) : L;
 }
 const fcamRigEnds = [[0, 0], [-0.92, 0.7], [-0.92, -0.7], [0.92, 0.7], [0.92, -0.7]], fcamRigO = { x: 0, y: 0, z: 0 }, fcamRigD = { x: 0, y: 0, z: 0 };
 // What is there of that place: 1 all the way free, less the share there is; and how many of the five points of the vehicle are hidden from it
@@ -216,6 +216,10 @@ function fcamRigLift(yaw, behind, dt) {
   const off = R.sideTo || R.liftTo || R.nearTo < 1;
   if (low) { R.shutT = 0; R.lowT = (R.lowT || 0) + 0.15; if (off && R.lowT > FCAM_RIG_DOWN_S) fcamRigTake({ side: 0, lift: 0, near: 1 }); return; }
   R.lowT = 0;
+  // (it stands somewhere on the way and does not come round: that side is given up, until it has driven on. It stood behind the farm's shed for good, half a turn short)
+  if (R.badAt && Math.hypot(S.x - R.badAt.x, S.z - R.badAt.z) > 3) { R.bad = []; R.badAt = null; }
+  const P = fcamView.p, late = R.sideTo && !moves && !(R.swingT > 0) && fcamView.on && P && Math.abs(fcamWrapAngle(behind + R.sideTo - Math.atan2(P.x - S.x, P.z - S.z))) > 0.3; R.lateT = late ? (R.lateT || 0) + 0.15 : 0;
+  if (R.lateT > 1) { R.lateT = 0; (R.bad = R.bad || []).push(R.sideTo); R.badAt = { x: S.x, z: S.z }; R.pick = { list: fcamRigPlaces(-Math.sign(R.sideTo)), at: 0, best: null }; return; }
   if (off && fcamRigTry(S, behind, { side: R.sideTo, lift: R.liftTo, near: R.nearTo })) {
     R.shutT = 0; if (!R.sideTo && R.nearTo === 1) return;
     // (off to the side it looks whether a little higher would do straight behind)

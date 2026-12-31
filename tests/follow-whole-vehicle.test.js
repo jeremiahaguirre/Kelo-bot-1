@@ -125,3 +125,10 @@ it('a place whose way is shut is not taken: a silo on the arc to the nearest fre
     g.yaw = behind + side * 0.05; go(3, () => { ctx.fcamView.p = near; g.yaw = behind + side * 0.05; }); ctx.fcamView.p = near; const S = { x: 0, y: 2, z: 0 }; assert.ok(R.sideTo, 'to a side'); assert.ok(ctx.fcamRigWay(S, behind, { side: R.sideTo, lift: R.liftTo, near: R.nearTo }), `the way to ${R.sideTo}/${R.liftTo} is shut`);
     assert.equal(ctx.fcamRigWay(S, behind, { side: side * 0.8, lift: 0, near: 1 }), false); assert.equal(ctx.fcamRigWay(S, behind, { side: side * -0.8, lift: 0, near: 1 }), true); }
 });
+
+it('it does not come round to the place it chose: after a second that side is given up and it takes another; on the road again all is open', () => {
+  const { ctx, scene, car, box, go } = world(); car.clear(); car.add(box(14, 4, 3)); scene.updateMatrixWorld(true); const S = ctx.fcamView.s = { x: 0, y: 2, z: 0 }; go(4); ctx.fcamView.on = true; const R = ctx.fcamRig;
+  ctx.fcamCast = sheds([-60, 0, -6, -13, 40, 6]); const stuck = { x: -11, y: 6, z: 0 }; let first = 0; const seen = new Set(); go(9, () => { ctx.fcamView.p = stuck; if (R.sideTo && !first) first = R.sideTo; seen.add(Math.sign(R.sideTo)); });
+  assert.ok(first, 'to a side'); assert.ok(seen.has(-Math.sign(first)), 'the other side is tried too'); assert.ok(R.bad.length >= 1);
+  S.x += 4; go(0.4); assert.equal(R.bad.length, 0, 'forgotten once it has driven on');
+});

@@ -308,6 +308,7 @@ Audit (get_session usage, 2026-12-15): almost all cost is cache reads, the whole
 ## 5. Current status
 
 - 2026-12-28 UPDATE 4: Jeremiah approved the look of the rock drill and the quarry shift and of the new blast dust ("Yes" to both; not going live).
+- 2027-01-01 04:15 UTC ROUND 18 named to Join #24: fix/watch2 ef820802c + Hands READY 15 (34efd476d) + BUG-792. Hands #26 does the rest on fix/hands-mind22; round 19 takes the camera, garage, low-loader, LA and drawing cures.
 - 2027-01-01 03:15 UTC Home drawing #1 handed off (fix/home-draw e3be03a9e, NOT ready): update 4 draws level with live within about 2 % at five home places; Home drawing #2 times the other five and puts the ground in order.
 - 2027-01-01 02:50 UTC Join #23 handed off (trial/update4c 9356a59f2; round 17 c9f8b821 tested, BUG-792 after it), Join #24 goes on with the grown list and round 18.
 - 2027-01-01 02:35 UTC LA land READY (fix/la-land-cost 97de5036b, BUG-790): LA's new land draws as quickly as live or quicker; it is the base for all LA branches now. Its place went to Home drawing #1 (fix/home-draw, BUG-795): the same cure for home, for update 4.

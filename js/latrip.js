@@ -244,12 +244,12 @@ async function laStepNear(at, want = 0.55) {
 // A thing into his hands from where it stands: he goes up to it, leans in to it, takes it, stands up. (Taken from where he looked at it, it flew
 // to him over a metre and more.) served: handed to him over a counter, on its near edge; back: a step back to where he stood; put: its own way
 // to lie there
-async function laTake(obj, from, { served = false, back = false, put = null, want = 0.55 } = {}) {
+async function laTake(obj, from, { served = false, back = false, put = null, want = 0.55, squat = false, near = null } = {}) {
       if (typeof setCarriedObject !== 'function') return;
-      const p0 = { x: indoorTrip.pos.x, y: indoorTrip.pos.y, z: indoorTrip.pos.z }, d = await laStepNear(from, want), at = from.clone();
+      const p0 = { x: indoorTrip.pos.x, y: indoorTrip.pos.y, z: indoorTrip.pos.z }, d = await laStepNear(near || from, want), at = from.clone();
       if (served && d > 0.62) { const k = 0.6 / d, q = indoorTrip.pos; at.x = q.x + (from.x - q.x) * k; at.z = q.z + (from.z - q.z) * k; }
       if (served) obj.userData.popOk = 'handed to him over the counter';
-      const down = !served && typeof garageBendTo === 'function' ? await garageBendTo(at, obj) : null;
+      const down = !served && typeof garageBendTo === 'function' ? await garageBendTo(at, obj, 600, squat) : null;
       setCarriedObject(obj, 0, { from: at });
       if (put) put();
       if (typeof keloHandoffSettled === 'function') await keloHandoffSettled();
@@ -323,12 +323,15 @@ async function laTableSeat(q) {
         if (from !== null) {
           const t = ((clock() - from) / 1000) % LA_BITE.every, up = ease((t - 0.5) / (LA_BITE.up - 0.5)) * (1 - ease((t - LA_BITE.there) / (LA_BITE.down - LA_BITE.there)));
           keloMouth.getWorldPosition(M); M.x += fx * 0.13 + fz * 0.05; M.z += fz * 0.13 - fx * 0.05; M.y -= 0.1;
+          // (a mug by its handle, that hand's side of it: its rim comes to his mouth, and it tips as he drinks)
+          const mug = typeof carriedObject !== 'undefined' && carriedObject && !dish && !food && carriedObject.userData.sip && carriedObject.userData.fist;
+          if (mug && mug.tilt) { keloMouth.getWorldPosition(M); M.x += fx * 0.14 + fz * 0.13; M.z += fz * 0.14 - fx * 0.13; M.y -= 0.1; mug.tilt[0] = -0.45 * ease((t - LA_BITE.up) / 0.4) * (1 - ease((t - LA_BITE.there + 0.3) / 0.4)); }
           // (what goes to his mouth is the end of it, not his fist)
           if (food) { keloMouth.getWorldPosition(P); P.x += fx * 0.05; P.z += fz * 0.05; eatOutTip(food, M); keloRightHand.localToWorld(T.set(0, -KELO_PALM, 0)); M.sub(T); M.x = P.x - M.x; M.y = P.y - M.y; M.z = P.z - M.z; }
           else if (dish) { const l = dish.len * 1.6; keloMouth.getWorldPosition(P); M.set(P.x + fx * (0.05 + l * 0.8) + fz * l * 0.5, P.y - l * 0.35, P.z + fz * (0.05 + l * 0.8) - fx * l * 0.5); T.lerp(P, up); }
           R.lerp(M, up); R.x += fx * 0.05 * Math.sin(Math.PI * up); R.z += fz * 0.05 * Math.sin(Math.PI * up);
         }
-        return { l: L, r: R };
+        return { l: L, r: R, gr: !dish && typeof carriedObject !== 'undefined' && carriedObject ? 0.75 : undefined };   // (his fingers round the mug he drinks from: his hand was open on it)
       };
       // (the piece in his fingers, pointing at what it goes to: laid there after his arm is where it goes)
       const lay = () => {

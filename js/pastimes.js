@@ -1009,9 +1009,22 @@ let pastimeFire = null;
 let pastimeFireSitting = false;
 // The logs he sits on, from the middle of the fire (units), and how thick and wide one is
 const PASTIME_LOGS = [[-1.94, 0.52], [1.14, -1.65]], PASTIME_LOG = { r: 0.32, w: 1.25, file: { file: 'items/campfire-log.glb', metres: 0.785 } };
+// Its bark: the furrows of js/materials.js run along the trunk (it lies along x), 40 cm a picture, the wrap closed at the back of each face. (js/surfaces.js has no
+// bark: it was one plain brown, smooth from the side)
+function pastimeLogBark(c) {
+      const own = typeof finishTexture === 'function' ? finishTexture('bark') : null; if (!own || !own.image) return;
+      // (softer than on a tree seen from afar, and mirrored from picture to picture: no seam)
+      let map = pastimeLogBark.map;
+      if (!map) { const k = document.createElement('canvas'); k.width = k.height = 128; const x = k.getContext('2d'); x.fillStyle = 'rgb(190,190,190)'; x.fillRect(0, 0, 128, 128); x.globalAlpha = 0.5; x.drawImage(own.image, 0, 0, 128, 128); map = pastimeLogBark.map = new THREE.CanvasTexture(k); map.wrapS = map.wrapT = THREE.MirroredRepeatWrapping; map.colorSpace = own.colorSpace; map.anisotropy = 4; }
+      const g = c.geometry.index ? c.geometry.toNonIndexed() : c.geometry.clone(), P = g.attributes.position, uv = new Float32Array(P.count * 2), box = new THREE.Box3().setFromBufferAttribute(P);
+      const cy = (box.min.y + box.max.y) / 2, cz = (box.min.z + box.max.z) / 2, round = 3, long = 1 / 0.4;   // (three pictures round it)
+      for (let i = 0; i < P.count; i += 3) { let a0 = 0; for (let j = 0; j < 3; j++) { let a = Math.atan2(P.getZ(i + j) - cz, P.getY(i + j) - cy) / (2 * Math.PI); if (!j) a0 = a; else a -= Math.round(a - a0); uv[(i + j) * 2] = a * round; uv[(i + j) * 2 + 1] = P.getX(i + j) * long + 0.37; } }
+      g.setAttribute('uv', new THREE.BufferAttribute(uv, 2)); c.geometry = g;
+      c.material = new THREE.MeshStandardMaterial({ name: 'bark', color: 0xb08a68, map, bumpMap: map, bumpScale: 1.2, roughness: 0.95 });
+    }
 function pastimeLogDress(m, y) {
       const o = new THREE.Group(); o.name = 'campfire-log'; o.scale.setScalar(ITEM_LIFE_SCALE); o.add(copyRealModel(m)); o.position.y = y;
-      o.traverse(c => { if (!c.isMesh) return; c.receiveShadow = true; c.castShadow = /bark|worn/.test(c.material.name); const k = /bark/.test(c.material.name) ? 'bark' : null; if (k && typeof surfaceMaterial === 'function') { c.material = surfaceMaterial(k, 0x8a6a4e); c.geometry = surfaceUVs(c.geometry.clone(), k, { x: 1, y: 1, z: 1 }, 1); } });
+      o.traverse(c => { if (!c.isMesh) return; c.receiveShadow = true; c.castShadow = /bark|worn/.test(c.material.name); const k = /bark/.test(c.material.name) ? 'bark' : null; if (k) pastimeLogBark(c); });
       return o;
     }
 // The nearer log: where he stands before it, his back to it, and where he sits on it
@@ -1070,7 +1083,8 @@ function buildCampfire3D() {
         g.add(seat);
         // (the real one: bark, rings, the top hewn flat and worn, tools/blender/items/models/campfire-log.py, flat below where it has settled)
         if (typeof loadRealModelFile === 'function') Promise.resolve(loadRealModelFile(PASTIME_LOG.file)).then(m => { if (!m || !m.isObject3D || seat.parent !== g) return; const o = pastimeLogDress(m, seat.position.y - PASTIME_LOG.r + 0.02); o.position.x = x; o.position.z = z; o.rotation.y = seat.rotation.y; g.remove(seat); g.add(o); }).catch(() => {});
-        worldObstacles.push({ x: s.x + x, z: s.z + z, r: PASTIME_LOG.r });
+        // (its whole length, not only its middle: his own bench was set down on its end)
+        for (const k of [-1, 0, 1]) { const d = Math.hypot(x, z), a = k * (PASTIME_LOG.w / 2 - PASTIME_LOG.r); worldObstacles.push({ x: s.x + x + z / d * a, z: s.z + z - x / d * a, r: PASTIME_LOG.r }); }
       });
       const light = new THREE.PointLight(0xff8a3d, 0, 9, 2);
       light.position.y = 0.9;

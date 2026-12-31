@@ -1590,7 +1590,7 @@ async function sitOnMadeSeat(name, originLabel = 'Sitting Down') {
         // A spot beside the fire ring with room for the seat and him
         const angles = [0.75, 0.5, 1, 0.25, 1.25, 0, 1.5, 1.75].map(f => f * Math.PI * 2);
         const ring = [1.6, 1.9, 2.3].flatMap(r => angles.map(a => ({ x: fire.x + Math.cos(a) * r, z: fire.z + Math.sin(a) * r })));
-        const spot = ring.find(p => obstacleClearAt(p.x, p.z, 0.45) && getAnalyticalGroundHeight(p.x, p.z) > WATER_LEVEL + 0.1) || openGroundNear({ x: fire.x - 1.8, z: fire.z + 1.6 }, 0.7) || { x: fire.x - 1.8, z: fire.z + 1.6 };
+        const wide = /bench|settle|sofa|couch/i.test(name) ? 0.85 : 0.45, spot = ring.find(p => obstacleClearAt(p.x, p.z, wide) && getAnalyticalGroundHeight(p.x, p.z) > WATER_LEVEL + 0.1) || openGroundNear({ x: fire.x - 1.8, z: fire.z + 1.6 }, 0.7) || { x: fire.x - 1.8, z: fire.z + 1.6 };
         state.currentLocKey = 'custom';
         state.customPlaceName = Math.hypot(spot.x - fire.x, spot.z - fire.z) < 3 ? 'the fire ring by his house' : 'the meadow by his house';
         state.targetPos = { x: spot.x, z: spot.z + 0.6 };

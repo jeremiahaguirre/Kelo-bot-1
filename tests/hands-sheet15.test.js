@@ -87,3 +87,11 @@ test('he sits down with his feet where they stand: his ankles stay put, his shin
   const mk = new Function('state', 'keloTween', 'makerLaps', 'setKeloReach', 'clearKeloReach', 'keloGroup', 'let makerSeat; ' + fn(src, 'makerSit') + '; return makerSit;')(state, async (ms, g) => { for (let i = 0; i <= ms / 33; i++) { g(Math.min(1, i / (ms / 33))); at.push([Math.hypot(state.botPos.x, state.botPos.z), seat.k]); } g(1); at.push([Math.hypot(state.botPos.x, state.botPos.z), seat.k]); }, () => null, () => {}, () => {}, null);
   seat = mk(spot, 0, 0.62); return seat.move(0, 1).then(() => { assert.ok(at.filter(q => q[1] === 0).every(q => q[0] > 0.45), 'not through the seat'); assert.ok(at[at.length - 1][0] < 1e-9 && at[at.length - 1][1] === 1); });
 });
+test('the log keeps its whole length clear, and a bench asks for more room than a stool', () => {
+  const src = read('js/pastimes.js'), line = src.match(/for \(const k of \[-1, 0, 1\]\) \{ const d = Math\.hypot\(x, z\).*/)[0], L = JSON.parse(src.match(/PASTIME_LOGS = (\[\[.*?\]\]), /)[1]);
+  for (const [x, z] of L) {
+    const got = new Function('x', 'z', 's', 'PASTIME_LOG', 'const worldObstacles = []; ' + line + '; return worldObstacles;')(x, z, { x: 0, z: 0 }, { r: 0.32, w: 1.25 }); assert.equal(got.length, 3);
+    const d = Math.hypot(x, z); for (const q of got) assert.ok(Math.abs((q.x * x + q.z * z) / d - d) < 1e-9, 'in the line of the log, never nearer to the fire'); assert.ok(Math.hypot(got[0].x - got[2].x, got[0].z - got[2].z) + 0.64 > 1.24, 'from end to end');
+  }
+  assert.match(read('js/shopmaker.js'), /bench\|settle\|sofa\|couch\/i\.test\(name\) \? 0\.85 : 0\.45/);
+});

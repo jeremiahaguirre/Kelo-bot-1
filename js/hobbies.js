@@ -377,7 +377,7 @@ function hobbyDryZ(x, z) {
 // Open grass west of his house, so much room all round him (the meadow's old place is under a roof beside a path by now, the valley's was in a wall; a kite needs
 // more of it: no trees by its line)
 function hobbyOpenSpot(room = 1.6) {
-      const from = { x: -27, z: 2 }, at = typeof openGroundNear === 'function' ? openGroundNear(from, room) || openGroundNear(from, 1.6) : null;
+      const from = { x: -27, z: 2 }, off = { offLimits: true, pad: 1 }, at = typeof openGroundNear === 'function' ? openGroundNear(from, room, off) || openGroundNear(from, 1.6, off) || openGroundNear(from, 1.6) : null;   // (off the roads and paths too: the first open place was the street before the Museum)
       return at || from;
     }
 async function practiceHobby(hobby, originLabel = 'Practising a Hobby') {
@@ -416,13 +416,13 @@ async function practiceHobby(hobby, originLabel = 'Practising a Hobby') {
           wall = { id: 'canvas-' + Date.now().toString(36), label: 'a canvas for his Museum' };
           spot = { x: MUSEUM_DOOR.x + 1.5, z: MUSEUM_DOOR.z, label: 'his Museum' };
         } else if (hobby.style === 'kite') {
-          spot = pick([{ ...hobbyOpenSpot(6), label: 'the open meadow' }, { x: 2, z: siteLakeZ(2, 8.6), label: 'the beach' }]);
+          spot = pick([{ ...hobbyOpenSpot(6), label: 'the open grass' }, { x: 2, z: siteLakeZ(2, 8.6), label: 'the beach' }]);
         } else if (hobby.style === 'plant') {
           spot = { x: -22 - Math.random() * 6, z: 3 + Math.random() * 3, label: 'the wildflower patch west of town' };
         } else if (hobby.style === 'easel') {
           spot = pick([{ x: 3, z: siteLakeZ(3, 8.4), label: 'the lakeshore' }, { x: -38, z: -17.5, label: 'the foot of the mountains' }]);
         } else {
-          spot = pick([{ ...hobbyOpenSpot(), label: 'the meadow' }, { x: 4.2, z: hobbyDryZ(4.2, siteLakeZ(4.2, 9.6)), label: 'the lake edge' }]);
+          spot = pick([{ ...hobbyOpenSpot(), label: 'the grass' }, { x: 4.2, z: hobbyDryZ(4.2, siteLakeZ(4.2, 9.6)), label: 'the lake edge' }]);
         }
 
         // Fetch the gear for this hobby (paint, kite, instrument...) from the Storehouse first

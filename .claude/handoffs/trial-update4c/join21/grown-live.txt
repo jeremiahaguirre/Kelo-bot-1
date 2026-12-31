@@ -78,3 +78,48 @@ trip:scooter to mountain | turned-back | 50 s | he 0 veh 0 | let None | I got st
 trip:scooter to lake | cannot | 0 s | he 0 veh 0 | let None | I'd like to go out on the lake, but the Stand-up electric scooter can't get there: it's for fast on 
 trip:helicopter to mountain | true | 160.9 s | he 0 veh 0 | let None | Lifting off!
 trip:helicopter to lake | cannot | 0 s | he 0 veh 0 | let None | There's nowhere flat and open to land the helicopter near there.
+trip:mixer to mountain | true | 371.2 s | he 1.47 veh 0 | let None | What a view. The yards look like toys from here.
+trip:mixer to lake | cannot | 0 s | he 0 veh 0 | let None | I'd like to go out on the lake, but the concrete mixer truck can't get there: it's for other ground.
+trip:mixer to anywhere | true | 223.4 s | he 1.44 veh 0 | let None | This is as near as the concrete mixer truck goes. Good enough for a look round.
+trip:grader to mountain | true | 265.7 s | he 6.1 veh 0 | let None | The way is blocked. I will wait here rather than drive off the road.
+trip:grader to lake | cannot | 0 s | he 0 veh 0 | let None | I'd like to go out on the lake, but the motor grader with a 14 ft moldboard can't get there: it's fo
+trip:grader to anywhere | turned-back | 39.3 s | he 2.97 veh 0 | let None | I can't get over to the motor grader with a 14 ft moldboard from here, so the trip waits.
+trip:paver to mountain | cannot | 0 s | he 0 veh 0 | let None | I'd like to go up the mountain, but the tracked asphalt paver with a heated screed can't get there: 
+trip:paver to lake | cannot | 0 s | he 0 veh 0 | let None | I'd like to go out on the lake, but the tracked asphalt paver with a heated screed can't get there: 
+trip:paver to anywhere | cannot | 0 s | he 0 veh 0 | let None | I'd like to go the meadow, but the tracked asphalt paver with a heated screed can't get there: it's 
+trip:tow truck to mountain | true | 244.4 s | he 0.47 veh 0 | let None | The way is blocked. I will wait here rather than drive off the road.
+trip:tow truck to lake | cannot | 0 s | he 0 veh 0 | let None | I'd like to go out on the lake, but the heavy wrecker tow truck can't get there: it's for other grou
+trip:tow truck to anywhere | turned-back | 39.8 s | he 0.13 veh 0 | let None | I can't get over to the heavy wrecker tow truck from here, so the trip waits.
+trip:bulldozer to mountain | cannot | 0 s | he 0 veh 0 | let None | I'd like to go up the mountain, but the bulldozer can't get there: it's for other ground.
+trip:bulldozer to lake | cannot | 0 s | he 0 veh 0 | let None | I'd like to go out on the lake, but the bulldozer can't get there: it's for other ground.
+trip:bulldozer to anywhere | cannot | 0 s | he 0 veh 0 | let None | I'd like to go the meadow, but the bulldozer can't get there: it's for other ground.
+trip:low-loader to mountain | turned-back | 44.4 s | he 1.3 veh 0 | let None | I can't get over to the low-loader: a heavy-haul tractor unit with a detachable-gooseneck lowboy tra
+trip:low-loader to lake | cannot | 0 s | he 0 veh 0 | let None | I'd like to go out on the lake, but the low-loader: a heavy-haul tractor unit with a detachable-goos
+trip:low-loader to anywhere | turned-back | 40.1 s | he 1.3 veh 0 | let None | I can't get over to the low-loader: a heavy-haul tractor unit with a detachable-gooseneck lowboy tra
+trip:rowboat to mountain | true | 62 s | he 0.07 veh 0 | let None | The water is so calm today.
+trip:forklift to mountain | true | 245.5 s | he 2.89 veh 0 | let None | What a view. The yards look like toys from here.
+trip:forklift to lake | cannot | 0 s | he 0 veh 0 | let None | I'd like to go out on the lake, but the electric forklift can't get there: it's for indoor floors an
+trip:forklift to anywhere | cannot | 0 s | he 0 veh 0 | let None | I'd like to go the meadow, but the electric forklift can't get there: it's for indoor floors and pav
+fuel:pickup truck | false | 46.6 s | he 2.46 veh 0 | let None | While you were away I dreamt 20 times, about Archaeodromus, Brown nightjar, Blossomcrown.
+fuel:KX308 excavator | true | 300 s | he 4.31 veh 0 | let None | Hose over from the trailer: 320 L of diesel.
+fuel:concrete mixer truck | true | 228.1 s | he 1.1 veh 0 | let None | Nozzle in: 240 L of diesel from the depot tank.
+fuel:motor grader with a 14 f | true | 154.9 s | he 2.97 veh 0 | let None | Nozzle in: 240 L of diesel from the depot tank.
+fuel:tracked asphalt paver wi | true | 283.9 s | he 4.58 veh 0 | let None | Hose over from the trailer: 240 L of diesel.
+fuel:heavy wrecker tow truck | true | 91.8 s | he 0.23 veh 0 | let None | Nozzle in: 480 L of diesel from the depot tank.
+fuel:low-loader: a heavy-haul | false | 65.7 s | he 2.43 veh 0 | let None | While you were away I dreamt 20 times, about Archaeodromus, Brown nightjar, Blossomcrown.
+fuel:bulldozer | false | 208 s | he 3.44 veh 0 | let None | The fuel trailer's hose doesn't reach the bulldozer from there.
+tow:wheel-lift pickup truck | false "tow-failed" by the wrecker, stands at 65.3,-14.0, 106.8 u from the spot, 0 s; tow-failed {"id":"veh-1797958818001 | 2 s | he 0 veh 0 | let None | I couldn't get the heavy wrecker tow truck up to the pickup truck to tow it. I'll try again later.
+tow:low-loader, winch cable, KX308 excavator | false "tow-failed" by the lowloader, stands at 65.3,-14.0, 106.8 u from the spot, 0 s | 2 s | he 0 veh 0 | let None | The new forklift is here. Its charger goes on the big hangar's back wall, by parking 3.
+tow:wheel-lift pickup from beside East Road | false "tow-failed" by the wrecker, stands at 100.0,-22.0, 88.8 u from the spot, 0 s; tow-failed {"id":"veh-1797958818001 | 2 s | he 0 veh 0 | let None | I couldn't get the heavy wrecker tow truck up to the pickup truck to tow it. I'll try again later.
+parts:to the shop | false false | 7.8 s | he 0 veh 0 | let None | The new forklift is here. Its charger goes on the big hangar's back wall, by parking 3.
+scooter:to its dock | false 41.5 u from the dock | 1 s | he 0 veh 0 | let None | The new forklift is here. Its charger goes on the big hangar's back wall, by parking 3.
+haul:airplane on its trailer | false there false in trailer, home "not begun" in trailer | Over the pass to the north yard, wide in the bends. Under th | 786.6 s | he 4.42 veh 0 | let None | Over the pass to the north yard, wide in the bends. Under the bridge there is room: the wings are of
+own:shapeTheValleyOnMyOwn | needs-materials | 0 s | he 0 veh 0 | let None | To build a road I need a load of gravel. I asked for it.
+own:plantActivity | false | 274 s | he 0.7 veh 0 | let None | I couldn't get the mixer truck to the spot, so the pour waits for now.
+do:clearTheSnow | {"ok":true,"reason":""} | 87.4 s | he 0 veh 0 | let None | My front path is clear.
+trip:snowmobile | true | 127.7 s | he 0.1 veh 0 | let None | Woohoo! This is what it was made for.
+trip:snowmobile to lake | waiting-for-gear | 45.3 s | he 0.1 veh 0 | let None | Haul it on a snowmobile trailer behind a pickup with a hitch: ride it slowly up the ramp, strap it d
+trip:snowmobile to anywhere | true | 127.7 s | he 0.1 veh 0 | let None | Woohoo! This is what it was made for.
+do:flyBalloon | true | 84.4 s | he 2 veh 0 | let None | Ow. The hot air balloon is in pieces: the envelope is torn, the burner frame is bent and the basket 
+trip:balloon to anywhere | true | 84.4 s | he 2 veh 0 | let None | Ow. The hot air balloon is in pieces: the envelope is torn, the burner frame is bent and the basket 
+quarry:shift | machine out of reach | 781.6 s | he 2.79 veh 0 | let None | I can't find a way through there, so I'll stop here.

@@ -24,7 +24,7 @@ test('out of the pasture he goes by its gate, however far off that is, and the p
     let through = 0, byGate = false; for (let i = 1; i < way.length; i++) { const a = way[i - 1], b = way[i], n = Math.ceil(Math.hypot(b.x - a.x, b.z - a.z) / 0.1); for (let k = 0; k <= n; k++) { const x = a.x + (b.x - a.x) * k / n, z = a.z + (b.z - a.z) * k / n; if (obs.some(o => probe(o, x, z).d < 0.3)) through++; if (Math.hypot(x - gate.x, z - gate.z) < 6) byGate = true; } }
     assert.equal(through, 0, 'nowhere nearer the wire than his body'); assert.ok(byGate, 'by the gate');
   }
-  const view = JS('farm2view.js'); assert.match(view, /for \(const \[ax, az, bx, bz\] of o\.userData\.lines \|\| \[\]\) farm2FenceBoxes\.push/); assert.match(view, /keloEveryFrame\(farm2FenceSolidFrame\)/);
+  const view = JS('farm2view.js'); assert.match(view, /farm2FenceBoxes\.push\(\.\.\.\(o\.userData\.lines \|\| \[\]\)\.map\(farm2FenceBox\)\)/); assert.match(view, /keloEveryFrame\(farm2FenceSolidFrame\)/);
 });
 test('from a pocket whose own square is free but whose way out is narrow he finds the way', () => {
   const obs = [], F = farm(obs), p = F.at(40, 30);
@@ -47,5 +47,21 @@ test('to a spot against the far side of a truck, or just under its tail, he walk
     for (let x = -4; x <= 4; x += 0.25) for (let z = -1.75; z <= 1.75; z += 0.25) obs.push({ x: p.x + x, z: p.z + z, r: -0.25, drawn: true });   // (js/solid.js: a drawn thing as small circles)
     const from = { x: p.x - 4.7, z: p.z }, to = { x: p.x + 4.15 - deep, z: p.z }, way = [from, ...F.way(from, to)];
     for (let i = 1; i < way.length; i++) for (let k = 0; k <= 20; k++) { const x = way[i - 1].x + (way[i].x - way[i - 1].x) * k / 20 - p.x, z = way[i - 1].z + (way[i].z - way[i - 1].z) * k / 20 - p.z; assert.ok(x > 2.4 || Math.max(Math.abs(x) - 4, Math.abs(z) - 1.75) > 0.1, `through it at ${x}, ${z}, squares ${off}`); }
+  }
+});
+test('the fence round the whole farm is in the list too, as far as it stands, and open at the gate; not at the wheel, not away in LA', () => {
+  const view = JS('farm2view.js'), a = view.indexOf('const farm2FenceBoxes'), frame = view.slice(a, view.indexOf("if (typeof keloEveryFrame", a));
+  for (const site of [0, 1]) {
+    const { ctx } = farm([]);
+    runInCtx(ctx, `globalThis.THREE = null; worldObstacles = [{ x: 1, z: 1, r: 2 }]; var obstacleVersion = 0, away = false, farm2V = { fences: null }; laIsAway = () => away; farmInstancedBounds = () => {}; farmGlbLoad = () => null; state.riding = null;
+      state.farm.site = { ...FARM_SITE_CANDIDATES[${site}] }; state.farm.land.fenced = 0.5;`);
+    ctx.THREE = THREE; runInCtx(ctx, 'farmGroup = new THREE.Group();\n' + frame);
+    const near = (x, z) => runInCtx(ctx, `Math.min(...worldObstacles.filter(o => o.farmFence).map(o => obstacleProbe(o, ${x}, ${z}).d))`), go = js => { runInCtx(ctx, js); runInCtx(ctx, 'farm2FenceSolidFrame()'); };
+    const S = JSON.parse(runInCtx(ctx, 'JSON.stringify(state.farm.site)')), mid = (S.minX + S.maxX) / 2;
+    go('farmBuildFence()'); assert.ok(near(S.minX, S.minZ + 30) < 0, 'what stands'); assert.ok(near(S.minX + 40, S.maxZ) > 5, 'and nothing where there is none yet');
+    go('state.farm.land.fenced = 1; farmBuildFence()'); for (const [x, z] of [[S.minX, S.minZ + 30], [S.maxX, S.minZ + 30], [mid, S.minZ], [mid, S.maxZ]]) assert.ok(near(x, z) < 0, `${x}, ${z}`);
+    const g = JSON.parse(runInCtx(ctx, 'JSON.stringify(farmGatePoint())')); assert.ok(near(g.x, g.z) > 1.5, 'through the gate');
+    const n = runInCtx(ctx, 'worldObstacles.length'), v = runInCtx(ctx, 'obstacleVersion'); go(''); assert.equal(runInCtx(ctx, 'obstacleVersion'), v, 'once'); assert.ok(n >= 5);
+    go("state.riding = 'x'"); assert.equal(runInCtx(ctx, 'worldObstacles.length'), 1); go('state.riding = null'); assert.equal(runInCtx(ctx, 'worldObstacles.length'), n); go('away = true'); assert.equal(runInCtx(ctx, 'worldObstacles.length'), 1);
   }
 });

@@ -1480,11 +1480,12 @@ function farmBuildFence() {
       farmFenceGroup = new THREE.Group();
       farmFenceGroup.name = 'farmFence';
       const runs = farmFenceRun(), total = runs.reduce((s, r) => s + Math.hypot(r[2] - r[0], r[3] - r[1]), 0), upto = F.fenced * total, step = 5 * FARM_U;
-      const posts = [], wire = [];
+      const posts = [], wire = [], lines = farmFenceGroup.userData.lines = [];   // (lines: the wire as it stands, a stretch a side, for his walks: js/farm2view.js farm2FenceSolidFrame)
       let run = 0;
       runs.forEach(([ax, az, bx, bz]) => {
         const len = Math.hypot(bx - ax, bz - az);
-        const n = Math.ceil(len / step - 1e-6);
+        const n = Math.ceil(len / step - 1e-6), stands = Math.floor(Math.min(1, (upto + 1e-3 - run) / len) * n + 1e-9) / n;
+        if (stands > 0) lines.push([ax, az, ax + (bx - ax) * stands, az + (bz - az) * stands]);
         for (let k = 0; k <= n; k++) {
           const d = run + len * k / n;
           if (d > upto + 1e-3) break;

@@ -2138,8 +2138,11 @@ async function driveVehicleRun(v, target, label, opts = {}) {
       // (already driving something else: not two at once)
       if (state.riding && state.riding !== v.id) return false;
       await vehWaitClimbedOut();
-      // (seated: he is in the seat already, left there by a drive with stayIn: no walking up to it, no climbing in)
-      const seated = Boolean(opts && opts.seated && state.riding === v.id);
+      // (seated: he is in the seat already, whoever left him there: no walking up to it, no climbing in. Asked for without a word that he is,
+      // it was sent off to the spot beside its own door while he climbed in a second time, and as that climb let go of it it was put 2.5 u on
+      // in one frame, BUG-781)
+      if (state.riding === v.id && vehClimb && vehClimb.id === v.id && vehClimb.dir === 'in') await vehWaitClimb();
+      const seated = state.riding === v.id;
       if (type.kind === 'scooter' && !seated && !state.riding && v.plugged && typeof scooterCableTo === 'function') {
         keloStepAt('Unplugging the e-scooter', 'the e-scooter', SCOOTER_DOCK);
         if (!(await scooterCableTo(v, false))) return keloCantReach(v);

@@ -304,7 +304,7 @@ async function tradeCounterVisit(why = 'Selling at the Trade Counter', own = fal
             text: `Dear Diary, I took my surplus to the Trade Counter: ${sold.join(', ')}. The buyers paid ${walletMoney(total)}, and my balance is ${walletMoney(walletBalance())}.` });
         }
         if (typeof renderAllUI === 'function') renderAllUI();
-        if (sold.length) await new Promise(res => setTimeout(res, 2500));
+        if (sold.length) await new Promise(res => setTimeout(res, 1200));
         return sold.length > 0;
       } finally {
         if (reach && typeof clearKeloReach === 'function') clearKeloReach(reach);

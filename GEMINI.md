@@ -308,6 +308,7 @@ Audit (get_session usage, 2026-12-15): almost all cost is cache reads, the whole
 ## 5. Current status
 
 - 2026-12-28 UPDATE 4: Jeremiah approved the look of the rock drill and the quarry shift and of the new blast dust ("Yes" to both; not going live).
+- 2026-12-31 05:25 UTC JEREMIAH: Costume and make-up room and casting offices (LA-studio-rooms, on trial/update4c) 2026-12-31, "can the costume room and casting offices go live as they are, and get the realistic materials in the LA update after it?": "Yes". Update 4 as a whole still needs his own yes.
 - 2026-12-31 05:15 UTC LA helicopter #5 STARTED (fix/la-helicopter4 from 2697a13e): lacquer, gold, turbine, cabin walls, sky edge, sheet 5. Costume room and casting offices asked again (go live with update 4 as they are, realism later?), answer open.
 - 2026-12-31 05:05 UTC JEREMIAH on LA's first two realistic people: "Yes" (the look, not yet going live); the ten others follow (BUG-755, fix/la-people2).
 - 2026-12-31 05:00 UTC LA penthouse #8 STARTED (fix/la-penthouse2 from b48448de): the great room's last look faults and speed, then its pictures for Jeremiah.

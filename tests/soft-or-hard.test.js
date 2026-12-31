@@ -21,8 +21,10 @@ test('the watering can: its fist point is on the handle of the drawn can', () =>
 });
 test('at the belt he bends to the height his hands go to, and out to where the thing lies', () => {
   const src = read('basements.js'), a = src.indexOf('const ASRS_TALL'), f = src.slice(a, src.indexOf('// Animate a value from a to b', a)), seen = [];
-  const pose = new Function('THREE', 'indoorTrip', 'reachPose', f + '; return asrsBeltPose;')(THREE, { pos: { x: 0, y: 0, z: 0 } }, (h, out) => seen.push([+h.toFixed(3), +out.toFixed(3)]));
+  const trip = { pos: { x: 0, y: 0, z: 0 }, crouch: 0.1, crouchTarget: 0 }, squats = [];
+  const pose = new Function('THREE', 'indoorTrip', 'reachPose', 'reachCrouch', 'keloBody', 'keloSquat', 'KELO_UPPER_ARM', 'KELO_FOREARM', 'KELO_PALM', f + '; return asrsBeltPose;')(THREE, trip, (h, out) => seen.push([+h.toFixed(3), +out.toFixed(3)]), () => 0.3, { rotation: { x: 0 } }, k => squats.push(k), 0.36, 0.32, 0.055);
   pose({ x: 0, y: 0.9, z: 0.8 }, new THREE.Mesh(new THREE.BoxGeometry(0.5, 1, 0.3)))(); pose({ x: 0, y: 0.9, z: 0.8 }, new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.1, 0.1)))(); assert.deepEqual(seen, [[1.35, 0.65], [0.9, 0.8]]);
+  assert.equal(trip.crouchTarget, 0.3, 'down as far as his hands need, for the small one'); assert.deepEqual(squats, [0.1]);
 });
 test('a birdhouse on its post is made lying on the bench, over the same spot; a box stands', () => {
   const src = read('projects.js'), a = src.indexOf('const PROJECT_LIES'), f = src.slice(a, src.indexOf('// Where the forks go in under', a)), lay = new Function('THREE', f + '; return projectLayOnBench;')(THREE);

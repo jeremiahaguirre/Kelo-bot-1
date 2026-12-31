@@ -308,6 +308,7 @@ Audit (get_session usage, 2026-12-15): almost all cost is cache reads, the whole
 ## 5. Current status
 
 - 2026-12-28 UPDATE 4: Jeremiah approved the look of the rock drill and the quarry shift and of the new blast dust ("Yes" to both; not going live).
+- 2027-01-01 00:50 UTC Jeremiah on campfire, fitting room and bean picking: "Yes" (the look, not yet going live; update 4). No sheet is waiting for him now.
 - 2027-01-01 00:45 UTC Jeremiah on Kelo's six pastimes at home (sheet 20): "Yes" (the look, not yet going live; update 4).
 - 2027-01-01 00:40 UTC Jeremiah on Kelo's pastimes in LA (sheet 21): "Yes" (the look, not yet going live; update 4).
 - 2027-01-01 00:35 UTC Jeremiah on the penthouse helicopter's new cabin: "Yes" (the look, not yet going live; LA update).

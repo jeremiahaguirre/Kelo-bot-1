@@ -739,6 +739,7 @@ function keloIkHandTo(pos, target, rate, dt) {
       const d = _ikOwnDn.copy(target).sub(pos).multiplyScalar(1 - Math.exp(-rate * dt)), most = KELO_HAND_MAX * 1.2 * dt;
       pos.add(d.clampLength(0, Math.max(most, 1e-6)));
     }
+const KELO_TAKE_LEAN = 0.22;
 const _ikArmT = new THREE.Vector3(), _ikArmQ = new THREE.Quaternion(),
   _ikReachL = new THREE.Vector3(), _ikReachR = new THREE.Vector3();
 function keloApplyReach(t, dt, ctx) {
@@ -846,12 +847,15 @@ function keloApplyReach(t, dt, ctx) {
       // work a little beyond them (a push stick at the end of a rip): he leans in from the hips, eased, as a driver or
       // a woodworker does, instead of his hands stopping short of them
       let leanWant = 0;
-      if ((mode === 'ride' && !(rideTg && rideTg.upright)) || (mode === 'world' && keloReach.held)) {   // (upright: going in by a cab's steps with the door in his hand, js/cabdoors.js: leaning for the wheel from there put his chest in it)
+      // (taking a thing or setting it down as well, up to KELO_TAKE_LEAN: what he took stood 0.9 u from his shoulders, his arms are 0.7, and it came the rest of the way to him.
+      // A long tool has its own way down and up, js/longtools.js)
+      const has = mode === 'handoff' ? keloHand.up || keloHand.down : null, takes = Boolean(has) && !has.long && !has.flat && !has.lay && !state.isWalking && ho.w > 0.3;
+      if ((mode === 'ride' && !(rideTg && rideTg.upright)) || (mode === 'world' && keloReach.held) || takes) {   // (upright: going in by a cab's steps with the door in his hand, js/cabdoors.js: leaning for the wheel from there put his chest in it)
         const sh = keloLeftArm.position, shY = Math.max(0.3, sh.y);
         for (const [W, p, arm] of [[K.reachWL, K.hasReachL ? K.reachPosL : null, keloLeftArm], [K.reachWR, K.hasReachR ? K.reachPosR : null, keloRightArm]]) {
           if (W < 0.002 || !p) continue;
           const T = _ikArmT.copy(p).applyMatrix4(_ikMi), over = T.distanceTo(arm.position) - maxArm * 0.99;
-          if (over > 0) leanWant = Math.max(leanWant, Math.min(0.3, Math.asin(Math.min(1, over / shY)) * 1.3 * W));
+          if (over > 0) leanWant = Math.max(leanWant, Math.min(takes ? KELO_TAKE_LEAN : 0.3, Math.asin(Math.min(1, over / shY)) * 1.3 * W));
         }
       }
       if (leanWant && !ctx.riding && typeof skinSits === 'object' && skinSits.size < 0.95) leanWant = Math.max(0, leanWant - 0.08);   // (a big head already in the machine's way, js/skins.js: his hands rather a little short)

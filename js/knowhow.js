@@ -349,7 +349,7 @@ function scopeStand(o, k, from = null) {
       o.position.set(x, getIslandGroundHeight(x, z), z); o.rotation.set(0, a - Math.PI / 2 * k + (from ? from.turn * (1 - k) : 0), 0); o.updateMatrixWorld(true);
     }
 async function scopeSetUp() {
-      const o = typeof carriedObject !== 'undefined' ? carriedObject : null; if (!o || !keloGroup || typeof keloHandoffSettled !== 'function' || typeof keloTween !== 'function') return null;
+      const o = typeof carriedObject !== 'undefined' ? carriedObject : null; if (!o || typeof keloGroup === 'undefined' || !keloGroup || typeof keloHandoffSettled !== 'function' || typeof keloTween !== 'function') return null;
       const a = keloGroup.rotation.y = state.botRotY, x = keloGroup.position.x + Math.sin(a) * SCOPE.at, z = keloGroup.position.z + Math.cos(a) * SCOPE.at; let down = null;
       await new Promise(done => { setCarriedObject(null, 0, { to: new THREE.Vector3(x, getIslandGroundHeight(x, z), z), placed: q => { down = q || o; done(); } }); setTimeout(done, 4000); }); await keloHandoffSettled();
       if (!down) return null; if (down.parent !== scene) scene.attach(down);
@@ -386,7 +386,7 @@ async function stargaze(originLabel = 'Looking Up') {
         state.currentLocKey = 'custom'; state.customPlaceName = 'the meadow'; state.microPose = 'normal';   // (the place alone, "meadow", had him crouch down and look at the grass: js/scene.js)
         state.botRotY = Math.PI / 2;
         placed = await scopeSetUp();
-        if (!placed) { placed = lifeSize(buildItemModel3D(scope, { label: false })); scene.add(placed); placed.userData.made = true; scopeStand(placed, 1); }
+        if (!placed) { placed = lifeSize(buildItemModel3D(scope, { label: false })); scene.add(placed); placed.userData.made = true; if (typeof keloGroup !== 'undefined' && keloGroup) scopeStand(placed, 1); }
         look = scopeLookThrough(placed);
         await new Promise(r => setTimeout(r, 1600));
         if (night) {

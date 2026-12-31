@@ -54,7 +54,7 @@ describe('Inside: the table of cabins', () => {
       for (const k of ['aboard', 'root', 'solids', 'spot', 'out']) assert.equal(typeof c[k], 'function', c.id + ' ' + k);
       assert.ok(c.id && c.name && c.box.length === 6 && c.fov > 40 && c.fov < 100 && c.glass.length, c.id);
       const way = c.out({ seat: { x: 12.7, z: 1.06, dir: 1, side: 1 }, door: 10.4, side: 1 }), e = way[way.length - 1], b = c.box;
-      assert.ok(e[0] > b[1] || e[2] > b[5] + 0.35, c.id + ' ends outside');
+      assert.ok(e[0] > b[1] + 0.35 || e[2] > b[5] + 0.35, c.id + ' ends outside');
     });
   });
 });
@@ -93,6 +93,12 @@ describe('Inside: the button and the view', () => {
         JSON.stringify([inn, state.cameraMode, n < 120, most, camera.fov, camera.near, camera.up.y, controls.minDistance, insideDry.half.value.x])`));
       assert.deepEqual([r[0], r[1], r[2]], ['inside', before, true]); assert.ok(r[3] < 0.3, 'no jump: ' + r[3]); assert.deepEqual(r.slice(4), [60, 0.2, 1, 4, 0]);
     }
+  });
+  it('the trip is broken off and he is somewhere else: the view before at once, not a lens left behind', async () => {
+    const ctx = await ctxInside();
+    const r = JSON.parse(runInCtx(ctx, `inTrain(SEAT); insideCamStart(); insideCamFrame(1 / 30); laTrip.train = laTrip.cam = laTrip.camAt = laTrip.seat = null; indoorTrip.active = false; indoorTrip.pos = { x: 0, y: 0, z: 0 }; keloGroup.position.set(0, 0, 0); keloGroup.updateMatrixWorld(true);
+      const a = insideCamFrame(1 / 30); JSON.stringify([a, state.cameraMode, insideCam.on])`));
+    assert.deepEqual(r, [false, 'follow', false]);
   });
   it('another seat in the same car: over there softly; the key again: back at once; not aboard: it does not start', async () => {
     const ctx = await ctxInside();

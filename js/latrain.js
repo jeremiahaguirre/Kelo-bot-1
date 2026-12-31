@@ -384,6 +384,8 @@ function* laBuildCarSteps(cab, label) {   // (piece by piece: both cars in one f
         // a little table under the windows between facing rows
         [-1, 1].forEach(side => laBox(g, 0.7, 0.06, 0.49, M.seatTrim, c, F + 0.9, side * (hw - 0.36)));
       });
+      // The sill of each door, up to its shut leaves (without it one saw the ground go by under them)
+      doors.forEach(d => [-1, 1].forEach(sd => laBox(g, C.doorW, 0.04, 0.1, M.rail, d, F - 0.016, sd * (hw - 0.07), { shadow: false })));
       // Yellow lines on the floor at each door
       doors.forEach(d => laBox(g, C.doorW, 0.012, 0.12, M.floorLine, d, F + 0.006, 0, { shadow: false }));
       yield;

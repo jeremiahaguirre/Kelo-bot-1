@@ -24,6 +24,7 @@ const INSIDE_HEAD = 0.95;        // never nearer to the middle of his head
 const INSIDE_OUT_SPEED = 6.5;    // units a second at most, to another seat and on its way out after him
 const INSIDE_BEHIND = 1.9;       // so far behind him, over the ground, on that way
 const INSIDE_OUT_S = 5;       // but for so long at most: then the view before has him anyway
+const INSIDE_GONE = 45;          // farther than this from the middle of what he was in: no way out after him, the view before at once
 const INSIDE_LOOK_UNDER = 0.42;  // it looks so far under the middle of his head: head, hands and window in the picture
 
 const INSIDE_CABINS = [
@@ -43,7 +44,8 @@ const INSIDE_CABINS = [
     solids: () => [[-0.6, 0.0, 0, 3.2, -0.9, 0.9]],
     glass: ['front', 'left', 'right'],
     spot: () => ({ near: [1.1, 2.62, -0.3], at: [1.42, 2.52, -0.42], far: [1.56, 2.45, -0.44] }),
-    out: () => [[2.6, 2.9, -0.7], [4.2, 3.4, -1.4]]
+    // (by the windscreen and round to his door's side, under the rotor: there Follow stands as he climbs out. Off the other side it swung half round him in 0.8 s)
+    out: () => [[2.7, 2.9, -0.5], [4.2, 3.3, 1.8], [3.6, 3.4, 4.6], [2.2, 3.4, 6.2]]
   },
   {
     // js/latrain.js laBuildCar: the car's frame, y = 0 the top of the rail. He sits by the aisle; the lens stands across it, over the seats on the other side
@@ -115,7 +117,8 @@ function insideCamToggle() {
     }
 // To the view before (the button or key while he is still aboard, or he is out and the lens is out after him)
 function insideCamBack() {
-      const to = insideCam.before; insideCamLeave();
+      const to = insideCam.before, onTrain = insideCam.cabin && insideCam.cabin.id === 'train'; insideCamLeave();
+      if (to === 'follow' && !onTrain && typeof exploreFlyToKelo === 'function' && typeof exploreCam !== 'undefined' && exploreCam.ready) return exploreFlyToKelo();   // (a short flight that eases in and out: let go at once it swung round him at 20 u a second)
       if (to === 'eyes' && typeof eyeCamStart === 'function') return eyeCamStart();
       state.cameraMode = to;
       if (typeof exploreUpdateUI === 'function') exploreUpdateUI();
@@ -201,6 +204,7 @@ function insideCamFrame(dt) {
         const L = I.leaving || (I.leaving = { way: I.cabin.out(I.at), i: 0, t: 0 }); L.t += dt;
         I.frame.updateWorldMatrix(true, false);
         insideHead(I.cabin, I.frame, T.him);
+        if (!I.frame.parent || T.him.length() > INSIDE_GONE) { insideCamBack(); return false; }   // (the trip was broken off, or he was put somewhere else)
         // (behind him, not on his heels: he had stopped before the door and his back filled the picture)
         const p = T.want.copy(I.p), flat = q => Math.hypot(q.x - T.him.x, q.z - T.him.z); let i = L.i;
         for (let go = INSIDE_OUT_SPEED * Math.min(1, L.t / 0.5) * dt; i < L.way.length && go > 0;) { const w = T.a.fromArray(L.way[i]), d = p.distanceTo(w); if (d <= go) { p.copy(w); i++; go -= d; } else { p.lerp(w, go / d); go = 0; } }

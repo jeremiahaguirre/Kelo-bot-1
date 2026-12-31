@@ -54,3 +54,4 @@ Measure: photographs of real lacquered VIP helicopters and his drawing. The outl
 
 ## Jeremiah 2026-12-31 on the new outside
 On its new outside (progress-6, fix/la-helicopter5 d1794bee) 2026-12-31, "Is the new blue paint going the way you want?": "Yes but fix the engine intake in the front it looks like it goes into the frame". The paint stays. The mouth of both engines is to be whole: a closed round lip, the full fan free in a short duct, no roof fairing in front of it, the pod held off the roof by a splitter lip or foot.
+Then: "And tint the windows better": dark smoked glass on all windows (canopy, side windows, doors, small ones), one even tint, sky and horizon mirrored, dark edge and seal; from inside he still sees out well; same tint on Low and Medium.

@@ -393,7 +393,7 @@ function* laBuildStation(W) {
       // --- up on the platforms: benches, bins, the station's name, which track
       const side = { x0: at.x1, x1: ax - LA_CAR.w / 2 - 0.12 }, island = { x0: ax + LA_CAR.w / 2 + 0.12, x1: bx - LA_CAR.w / 2 - 0.12 }, tc = Z(H.stop);
       const n = { x: X(34.2), i: (island.x0 + island.x1) / 2 };
-      [[n.x, -40.6], [n.x, -2.4], [n.x, -21.6], [n.i, -34], [n.i, -10], [n.i, 14], [n.i, 38], [n.i, 54]].forEach(([x, z]) => {
+      [[n.x, -40.6], [n.x, -2.4], [n.x, -30.2], [n.i, -34], [n.i, -10], [n.i, 14], [n.i, 38], [n.i, 54]].forEach(([x, z]) => {
         laBox(g, 0.6, 0.08, 2.4, M.steel, x, PY + 0.69, Z(z)); laBox(g, 0.5, 0.65, 0.12, M.steel, x, PY + 0.33, Z(z)); laCyl(g, 0.4, 0.36, 1.5, M.steel, x, PY + 0.75, Z(z) + 2.2, 10);
       });
       [[n.x, -12], [n.x, 7.2], [n.i, -18], [n.i, 8], [n.i, 32], [n.i, 47]].forEach(([x, z]) => sign('LA STATION', 4.4, 0.7, x, PY + 3.6, Z(z), Math.PI / 2, { bg: '#4b3a72' }));

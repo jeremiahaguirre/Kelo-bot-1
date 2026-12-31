@@ -162,22 +162,21 @@ raw('bank', v, f, cast, True)
 
 # --- the platforms' roofs: violet, on a row of posts with arms, long lamps under them ---------------------------------
 RY = T['roof']
-def canopy(x0, x1, z0, z1, px, RY=RY):
+def canopy(x0, x1, z0, z1, px, RY=RY, posts=None):   # posts: where they stand, or evenly
     B('roofs', x0, x1, RY, RY + 0.28, z0, z1, steel)
     B('roofs', x0 + 0.1, x1 - 0.1, RY + 0.28, RY + 0.34, z0 + 0.1, z1 - 0.1, roofm)
     for x in (x0 + 0.2, x1 - 0.2):
         B('roofs', x - 0.2, x + 0.2, RY - 0.3, RY + 0.4, z0, z1, steel)
-    n = max(1, round((z1 - z0 - 6) / 9))
-    for i in range(n + 1):
-        z = z0 + 3 + (z1 - z0 - 6) * i / n
+    n = max(1, round((z1 - z0 - 6) / 9)); posts = posts or [z0 + 3 + (z1 - z0 - 6) * i / n for i in range(n + 1)]; n = len(posts) - 1
+    for i, z in enumerate(posts):
         kb.box('roofs', 0.42, RY - PL, 0.42, px, (RY + PL) / 2, z, steel)
         for x in (x0 + 0.4, x1 - 0.4):
             bar('roofs', (px, RY - 1.1, z), (x, RY - 0.1, z), 0.26, 0.3, steel)
         if i < n:
-            zl = z + (z1 - z0 - 6) / n / 2
+            zl = (z + posts[i + 1]) / 2
             for dx in ((-0.25, 0.25) if x1 - x0 < 13 else (-0.27, 0.27)):
                 kb.box('lamps', 0.3, 0.08, 4.6, px + (x1 - x0) * dx, RY - 0.05, zl, lampm)
-canopy(31.3, SX1 + 0.5, Z0 + 0.5, T['roofTo'], 34.2, T['roofSide'])         # (it passes under the hall's roof)
+canopy(31.3, SX1 + 0.5, Z0 + 0.5, T['roofTo'], 34.2, T['roofSide'], T['postsSide'])         # (it passes under the hall's roof; no post before the hall's two doors)
 canopy(IX0 - 0.5, IX1 + 0.5, Z0 + 0.5, Z1 - 1.0, (IX0 + IX1) / 2)
 
 # --- glass sides 1.1 m high with a steel hand rail -------------------------------------------------------------------

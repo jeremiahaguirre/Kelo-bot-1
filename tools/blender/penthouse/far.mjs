@@ -21,7 +21,7 @@ function read() {   // every face: its three corners, their normals, its surface
         const what = G.materials[p.material].name.replace(/^ph:/, '').replace(/\.\d+$/, ''); if (LIT.test(f) ? !SHELL.test(what) : DRAPES.includes(node) ? !ONLY.test(what) : NOT.test(what)) continue;
         const acc = i => { const A = G.accessors[i], B = G.bufferViews[A.bufferView]; return { A, o: at + (B.byteOffset || 0) + (A.byteOffset || 0), s: B.byteStride }; }, P = acc(p.attributes.POSITION), N = acc(p.attributes.NORMAL), I = acc(p.indices), big = I.A.componentType === 5125, nb = N.A.componentType === 5120;
         const ix = i => (big ? b.readUInt32LE(I.o + i * 4) : b.readUInt16LE(I.o + i * 2)), v = i => [0, 1, 2].map(k => b.readFloatLE(P.o + i * (P.s || 12) + k * 4) + t[k]), nn = i => [0, 1, 2].map(k => (nb ? b.readInt8(N.o + i * (N.s || 4) + k) / 127 : b.readFloatLE(N.o + i * (N.s || 12) + k * 4)));
-        for (let i = 0; i < I.A.count; i += 3) { const j = [0, 1, 2].map(k => ix(i + k)); const t3 = { what, p: j.map(v), n: j.map(nn) }; t3.area = area(t3); T.push(t3); }
+        for (let i = 0; i < I.A.count; i += 3) { const j = [0, 1, 2].map(k => ix(i + k)); const t3 = { what, p: j.map(v), n: j.map(nn) }; t3.area = area(t3); if (LIT.test(f) && what === 'plaster' && t3.area < 0.4) continue; T.push(t3); }
       }
     });
   }

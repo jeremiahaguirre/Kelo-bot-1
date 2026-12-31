@@ -51,7 +51,7 @@ def gallery():
     with Put(0, 0, 13.921, 0): linen.picture(27.3, 1.7, 1.5, 1.0, 'art5')
     with Put(0, 0, 15.389, math.pi): linen.picture(-19.55, 1.7, 1.3, .9, 'art4'); linen.picture(-22.6, 1.7, 1.5, 1.0, 'art3')
     linen.bench(29.3, 14.65, R(-90), 1.0, 'linen', 4); tree(28.75, 14.2, 1.5, .4, .2, 1900, 'c'); tree(15.45, 13.75, 1.7, 2.2, .22, 2400, 'c')
-    real.club(15.62, 11.2, R(75), seed=1); real.club(15.62, 12.7, R(105), seed=6); linen.sidetable(15.5, 11.95); real.pile(15.46, .5, 11.9, .4, (3, 60), .15, .21); ringlamp(15.3, 0, 10.45, 1.6, .22, 1.2)
+    real.club(15.62, 11.2, R(75), seed=1); real.club(15.62, 12.7, R(105), seed=6); linen.sidetable(15.5, 11.95); real.pile(15.46, .5, 11.9, .4, (3, 60), .15, .21); ringlamp(15.1, 0, 11.95, 1.6, .22, 1.5)
 gallery()
 lightline('roof', 15.75, 17.95, 7.0, 14.95, F + 3.4, .5, .04, 230); lightline('roof', 18.6, 23.7, 7.2, 7.8, F + 3.4, .28, .04, 200); lightline('roof', 18.7, 29.2, 14.3, 14.9, F + 3.4, .28, .04, 200); furn.S = W_
 glow(19.45, F + 3.35, 9.9, 30, .05, 'SPOT', 70); furn.cyl(W_, .062, F + 3.394, F + 3.399, 19.45, 9.9, 'champagne', 24); furn.cyl(W_, .045, F + 3.390, F + 3.3935, 19.45, 9.9, 'led', 24)

@@ -8,7 +8,9 @@
 - **Cabin:** door upholstered (quilted panel, padded armrest, map pocket), light down the walls, air outlets, loudspeakers, reading lamps, screens, wells for glasses, a blind, front windows cut as the outer ones lean, the washroom a real room (its door does not open in the game: he cannot go in), his book.
 - **Flights played whole** (Medium, pad to pad): downtown from outside, beach from a lens in the cabin; 0 page errors, the only jump is the script's own. A third, to 200 s: he takes his book, opens it, turns leaves, puts it back, drinks; hands within 2 mm of the book at rest. The short tour downtown has no time for the book. The way up through the house (wish.js) NOT played again.
 - **Run:** affected tests 22 files (base d8f58d34, so only what #9 changed), la-helicopter 30 of 30, build:site, build:web, smoke 174 models 0 errors. Live's six saves (live = main 64157b9e): nothing lost, 0 page errors, run before the rotor's resting angle changed. A save with the penthouse his was not loaded.
-- **NEXT:** Low in flight; his word on sheet 5; then the joins when named (penthouse, LA surfaces, "Inside"); a new outside.glb needs cabin.py and unseen.mjs after it.
+- **The penthouse to join (named by the coordinator, NOT begun):** fix/la-penthouse4 58f81dc418fb97b576dcd4cf009cd47191413f76. Its rooms come late: `await laPhStands(laWorld)` before he walks in from the pad; the const LA_PH_ROOMS stands twice once js/lapenthousevisit.js comes.
+- Pictures and questions for Jeremiah go to the coordinator, never straight to him.
+- **NEXT:** Low in flight; his word on sheet 5; then the joins (penthouse above; LA surfaces and "Inside" when named); a new outside.glb needs cabin.py and unseen.mjs after it.
 - **Traps:** models: outside.py (6 s), cabin.py (7 min), unseen.mjs (2 min), always in that order. cabin.py: `OIDN=<pyoidn wheel unpacked>/pyoidn/oidn/lib`. LOOK=<dir> VIEWS=gull,foot,shelf,wash SPP=6: a quick look before the long bake. After up.sh wait for "ready"; the first view of twin.py after a start is worth nothing. A test run does not build the helicopter in the game: look at one picture before a push.
 
 

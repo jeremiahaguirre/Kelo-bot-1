@@ -4,7 +4,6 @@ garage:hydraulics excavator
 garage:oil pickup
 garage:brakes truck
 garage:body pickup
-road:new
 garage:body KX308 excavator
 garage:hydraulics heavy wrecker tow truck
 garage:battery heavy wrecker tow truck

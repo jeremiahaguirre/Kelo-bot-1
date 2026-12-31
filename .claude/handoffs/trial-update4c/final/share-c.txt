@@ -1,3 +1,5 @@
+farm2:SellSurplus
+farm2:ship cattle
 tow:wheel-lift pickup truck
 tow:low-loader, winch cable, KX308 excavator
 tow:wheel-lift pickup from beside East Road

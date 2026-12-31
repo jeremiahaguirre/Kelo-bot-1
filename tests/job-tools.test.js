@@ -104,7 +104,7 @@ test('BUG-699: the free queue and his free time wait until what is in his arms h
 test('a tool for a job somewhere else: from the Storehouse straight on, not back to where he thought of it first (axe to the lookout, 400 u, then to the tree)', async () => {
   run(`state.botPos = { x: -136, z: -304 }; carriedObject = null; jobLaid.length = 0; log = []; state.belongings = [{ name: 'An axe' }];`);
   assert.equal(await run(`holdJobTool({ test: n => n === 'An axe' }, 'normal', { onward: true })`), 'An axe');
-  assert.deepEqual(json('log'), ['storehouse An axe', 'OUT OF NOWHERE']);   // (the stand-in Storehouse hands it over like that)
+  assert.deepEqual(json('log'), ['storehouse An axe']);
   assert.match(fs.readFileSync(path.join(JS, 'landscape.js'), 'utf8'), /holdJobTool\(\{ test: n => n === axe \}, 'normal', \{ onward: true \}\)/);
 });
 

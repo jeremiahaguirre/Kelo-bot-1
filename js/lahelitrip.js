@@ -81,9 +81,9 @@ async function laHeliCabinLife(H, Q, clock) {
       await until(Q.T * 0.3); await turn(0);
       if (left() > 34) {
         state.moodTitle = 'Leaning back in his helicopter'; const a = H.lean; await laTween(1500 * LA_TIME_SCALE, k => { H.lean = a + 0.2 * laHeliEase(k); R.back = H.lean * 0.9; });
-        await until(Math.min(Q.T * 0.45, clock.t + 9));
+        await until(Math.min(Q.T * 0.45, clock.t + 6));
         await laTween(1200 * LA_TIME_SCALE, k => { H.lean = 0.2 * (1 - laHeliEase(k)); R.back = H.lean * 0.9; });
-        if (left() > 72) await laHeliRead(H, () => left() > 58);
+        if (left() > 48) await laHeliRead(H, () => left() > 43);
         if (left() > 24) await laHeliDrink(H, () => left() > 26);
       }
       await turn(0.62); state.moodTitle = 'Flying home over LA';

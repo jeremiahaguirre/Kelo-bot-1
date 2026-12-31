@@ -1,3 +1,36 @@
+# Hands and mind #15 (2026-12-30), on fix/hands-mind11 (from #14's 37ec178). READ FIRST; #14's to #1's handoffs follow below. READY 1: 6badbfe5 (with Join #18). READY 2: 121e34eb
+
+STOPPED at the context limit. Points 1 and 2 done but for the shovel in his leg; BUG-760 done; the sweep: 104 jobs of the farm and building part played, LA, cooking, pastimes and #12's 117 again NOT.
+
+## 1. Cured, each seen in pictures or measured in the game
+| what was seen | cause | now |
+|---|---|---|
+| the water beside the can (sheet 12, pair 6) | the can's own origin lies 26 cm ahead of its drum | set down by its drum (js/plantcare.js PC_UNDER_TAP); he stands beside the stream; the can is open at its top (watering-can.py); the water one clear rope (pcStreamDraw, a source's `stream`) |
+| free hand over the birdhouse beam (pair 8) | no way to lay a palm flat; and the post itself hung 30 cm over the bench | nl, nr beside gl, gr in a step's fn(): the way the face looks, his palm lies on it (js/kelo-ik.js keloFistRound flat); projectRestOn |
+| truck weld (pair 2) | the point was on the fuel tank; one fist closed on air (it asked the gun as drawn, which is laid straight again before the hands are asked) | the frame's own plate, looked for finely (garageFramePoint); both fists from the sum, not from the drawn gun. ANY step that asks carriedObject's matrix in its reach fn and tips it by fist.tilt has this fault |
+| old filters 21 cm into his hand | he stood 84 cm off; his arm reaches 45 cm from the shoulder | OIL_FILTER_STEP, feet out of the pan |
+| his head in the glued side table | bent over it from the end where the clamps stand | garageLeanMost: no lean puts his head in what he bends to (every garageBendTo); taken from the table's front |
+| forklift, BUG-760 | indoors nobody told his hands where wheel and levers are | wsDrivePose: C.mast, one hand on the mast's lever, one on the wheel, which turns there too (js/cabcontrols.js cabMastHand). 0.6 to 3 cm, shut 0.85 |
+| shovel, axe at the belt 14, 12 cm | 60 cm off | they come to the belt's edge, 8 cm now (asrsSlim) |
+| hens' drinker: he poured on the floor a metre beside it | #13's can in one fist turned round what the step held itself | ownHands, spout ahead, upright |
+
+## 2. The sweep (scripts/tool-table.cjs, 104 jobs, before the last three lines above)
+30 cards with a thing in his hands. Worst first, NOT cured:
+1. Fencing (js/farmfence.js farmPostWork): the post stands in his face and the driver beside the post, his fists 12 cm off its handles. Cause: the driver over a standing post means handles at 2.9 u, he reaches 2.1. Way out: the driver onto the post's top while the post still lies, then both up together.
+2. Orchard ladder 6 cm in his leg as he walks (before him 7 cm further off did not help: tried, taken out).
+3. Muddy boots off (farm2:house:desk) palm 9 cm off; squash crate 18 cm into his hand; squash and beans picked with half open hands; loppers' far end 23 cm from a limb.
+4. Pickup, planks and shears: half open for under 1 s.
+Says NOTHING yet: farm:field spray and plough (page lost), farmbuild:* (all wait for a delivery at once), mega:* ("interrupted" after 6 to 35 s), road:new (survey kit), and what was "still at it" after 240 s.
+
+## 3. Gates
+READY 1: affected against 37ec178, 168 files, 2111 tests, 1 failed, cured; the 767 tests of the files that name "garage" then passed. READY 2, against 6badbfe5: 435 files, 4010 tests, 1 failed (a plain clock in wsDrivePose), cured; the 426 tests of the files that name workshopbuilding passed, NOT the whole 435 again. build:site, build:web, smoke (174 models, 0 page errors, 0 missing) on both. Forklift and drinker played again after that cure. NOT run: live's six saves, frame time High and Low (Join #18 has them for READY 1; nothing has them for READY 2), full npm test, job times against the build before.
+
+## 4. OPEN, in this order
+1. The list under 2, fencing first. 2. farmbuild, mega, road with their things delivered. 3. --la 1, then cooking and pastimes. 4. #12's 117 again. 5. Shovel to 6 cm in his leg (js/kelo-clips.js dig, 3 % of looks), "Sawing to the line" chin 4 cm.
+Probes: scenes/probe-take.xj.js (JOB=, WORDS=: every frame of a taking), forklift-hands.xj.js, probe-tap, probe-weld; sheet12.xj.js with EYE='turn,far,up;...'. affected-tests needs a base by sha here (shallow clone).
+
+---
+
 # Hands and mind #14 (2026-12-30), on fix/hands-mind10 (from #13's 4652dec5). READ FIRST; #13's to #1's handoffs follow below. READY 1: 2e7a8a00
 
 STOPPED at the context limit. Points 1 to 4 of the brief done, point 5 (the sweep) NOT begun.

@@ -9,7 +9,8 @@
 const jobLaid = [];                         // { name, obj }: lying in the world where he put them
 
 // (a job that asks for "a shovel" means one to dig with: he oiled a form and dug earth with the snow shovel in his hands, BUG-689)
-const jobSnowTool = (re, n) => /\bsnow (shovel|scoop|pusher)\b/i.test(n) && re.test('A shovel');
+// (nor the toy one from the beach shop: he dug his holes at home with the sand bucket and spade, BUG-749)
+const jobSnowTool = (re, n) => /\bsnow (shovel|scoop|pusher)\b|\btoy\b|\b(sand|beach) (bucket|pail|spade|shovel)\b|\b(bucket|pail) and (an? )?(spade|shovel)\b/i.test(n) && re.test('A shovel');
 function jobToolName(re) {
       return ownedItemNames().find(n => re.test(n) && !jobSnowTool(re, n) && !(typeof vehicleTypeFor === 'function' && vehicleTypeFor(n))
         && !(typeof keptOnItsWheels === 'function' && keptOnItsWheels(n))) || null;

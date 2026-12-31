@@ -3656,6 +3656,24 @@ function pathSqueezeOut(from, to) {
       return null;
     }
 
+// On foot he goes round the holes he has dug and their heaps of earth (js/mining.js digWayRounds). They were in nobody's way: he walked through the middle of
+// a hole 1.6 deep, down and up its side by 0.4 u in a frame, over and over on the way to the east fields. Only while his own way is looked for, so nothing else
+// that asks what stands about hears of them; the one he stands in or goes to does not count, and with no way round he goes through as before
+function digsOnFoot(from) {
+      if (state.riding || typeof digWayRounds !== 'function' || (typeof laIsAway === 'function' && laIsAway())) return null;
+      const L = digWayRounds().filter(o => Math.hypot(from.x - o.x, from.z - o.z) > o.r + KELO_RADIUS);
+      return L.length ? L : null;
+    }
+function roundDigs(digs, look) {
+      const keep = worldObstacles;
+      worldObstacles = keep.concat(digs);
+      try { return look(); } finally { worldObstacles = keep; }
+    }
+function digsCross(ax, az, bx, bz, goal) {
+      const digs = digsOnFoot({ x: ax, z: az }), steps = Math.ceil(Math.hypot(bx - ax, bz - az) / 0.3);
+      return Boolean(digs) && steps >= 1 && digs.some(o => !obstacleHoldsTarget(o, goal) && segmentTouches(o, ax, az, bx, bz, steps, 1));
+    }
+
 // His way being looked for (nextPathDirection): from where, to where, and whether he walks on by the old one meanwhile
 const pathWait = { on: false, there: '', from: null, key: '', walk: false, n: 0, last: '', shut: null }, PATH_WAIT_FAR = 3, PATH_STAND = Object.freeze([0, 0]);
 // Direction toward the next waypoint, recomputing the path when the target or the world changes
@@ -3682,25 +3700,29 @@ function nextPathDirection(px, pz, target, dt = 0) {
           const W = pathWait, there = `${goal.x.toFixed(2)},${goal.z.toFixed(2)}`;
           if (!W.on || W.there !== there || moved || Math.hypot(px - W.from.x, pz - W.from.z) > PATH_WAIT_FAR) {
             const same = currentPathKey && !moved && !currentPathPartial && !walkSqueezeTo && currentPath.length > 0 && W.last === there;
-            Object.assign(W, { on: true, there, from: at, key, walk: same && !(W.on && W.walk), n: W.n + 1 });
+            Object.assign(W, { on: true, there, from: at, key, walk: same && !(W.on && W.walk), n: W.n + 1, over: false });
           }
-          const got = pathSoon('way ' + W.n, () => findPath(W.from, goal), W.walk ? PATH_SLICE_MS : PATH_STAND_MS);
+          const ask = () => pathSoon(`way ${W.n}${W.over ? ' over' : ''}`, () => findPath(W.from, goal), W.walk ? PATH_SLICE_MS : PATH_STAND_MS), digs = !W.over && digsOnFoot(W.from);
+          let got = digs ? roundDigs(digs, ask) : ask();
+          if (got && got.partial && digs) { W.over = true; got = null; }   // (no way round his own holes: through them, as he used to go)
           if (!got) { if (!W.walk) { currentPath = []; currentPathPartial = false; return PATH_STAND; } }
           else {
             W.on = false;
-            const way = got.r, off = Math.hypot(px - W.from.x, pz - W.from.z), on = q => segmentClear(px, pz, q.x, q.z, goal);
+            const way = got.r, off = Math.hypot(px - W.from.x, pz - W.from.z), on = q => segmentClear(px, pz, q.x, q.z, goal) && !digsCross(px, pz, q.x, q.z, goal);
             // (he has gone on a little since: into the way where he is now, else once more from here, standing)
             if (off > 0.05 && !got.partial) while (way.length > 1 && !way[0].door && on(way[1])) way.shift();
             // (or by the place it was looked for from, a step or two back)
             if (off > 0.05 && way.length && !on(way[0]) && off < PATH_WAIT_FAR && on(W.from)) way.unshift({ x: W.from.x, z: W.from.z });
-            if (off > 0.05 && way.length && !on(way[0])) { Object.assign(W, { on: true, from: at, key, walk: false, n: W.n + 1 }); currentPath = []; currentPathPartial = false; return PATH_STAND; }
+            if (off > 0.05 && way.length && !on(way[0])) { Object.assign(W, { on: true, from: at, key, walk: false, n: W.n + 1, over: false }); currentPath = []; currentPathPartial = false; return PATH_STAND; }
             currentPath = way; currentPathPartial = got.partial; currentPathKey = W.key; W.last = there;
             pathDetourNote(at, goal, currentPath);
             Object.assign(walkStuck, { key: '', wp: null, fails: 0, secs: 0 });
           }
         } else {
           pathWait.on = false;
-          currentPath = findPath(at, goal);
+          const digs = digsOnFoot(at);
+          currentPath = digs ? roundDigs(digs, () => findPath(at, goal)) : findPath(at, goal);
+          if (digs && currentPathPartial) currentPath = findPath(at, goal);
           currentPathKey = key;
           pathDetourNote(at, goal, currentPath);
           Object.assign(walkStuck, { key: '', wp: null, fails: 0, secs: 0 });
@@ -3710,7 +3732,7 @@ function nextPathDirection(px, pz, target, dt = 0) {
       while (currentPath.length > 1 && Math.hypot(currentPath[0].x - px, currentPath[0].z - pz) < (walkSqueezeTo ? 0.12 : 0.45)) currentPath.shift();
       // Near a corner of the path and the one after it is in plain view: on to that one (at speed he
       // swings wide of a corner and would otherwise loop back to touch it; not one round an open door, js/boarding.js boardRoundDoor)
-      while (!walkSqueezeTo && currentPath.length > 1 && !currentPath[0].door && Math.hypot(currentPath[0].x - px, currentPath[0].z - pz) < 2.2 && segmentClear(px, pz, currentPath[1].x, currentPath[1].z, goal)) currentPath.shift();
+      while (!walkSqueezeTo && currentPath.length > 1 && !currentPath[0].door && Math.hypot(currentPath[0].x - px, currentPath[0].z - pz) < 2.2 && segmentClear(px, pz, currentPath[1].x, currentPath[1].z, goal) && !digsCross(px, pz, currentPath[1].x, currentPath[1].z, goal)) currentPath.shift();
       // The way is shut: he got as close as he can
       if (currentPathPartial && currentPath.length <= 1) {
         const end = currentPath[0];

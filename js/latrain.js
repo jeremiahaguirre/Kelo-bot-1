@@ -347,6 +347,7 @@ function* laBuildCarSteps(cab, label) {   // (piece by piece: both cars in one f
           const sign = new THREE.Mesh(new THREE.PlaneGeometry(2.4, 0.42), new THREE.MeshBasicMaterial({ map: laSignTexture(label || 'VALLEY – LA', { bg: '#0a0a0a', fg: '#ffb020', font: 'bold 70px Inter, Arial, sans-serif' }) }));
           sign.position.set(1.4, top - 0.35, 0);
           sign.rotation.y = Math.PI / 2;
+          sign.scale.x = sd;   // (the rear nose is the front one mirrored: its sign read back to front)
           sign.userData.laKeep = true;
           nose.add(sign);
           g.add(nose);

@@ -434,7 +434,8 @@ function farm2EggTrayFrame() {
 // In his hands, in a group that tips forward
 function farm2InHands(name, from = null) {
       const item = lifeSize(buildItemModel3D(name, { label: false }), Infinity), tilt = new THREE.Group(), obj = new THREE.Group(); tilt.add(item); obj.add(tilt);
-      Object.assign(obj.userData, { itemName: name, ownSize: true, jobTool: true }); if (!from && typeof keloHandoffFront === 'function' && !(typeof indoorTrip !== 'undefined' && indoorTrip.active)) from = keloHandoffFront(new THREE.Vector3());   // (still on his last step there it was in his arms at once: he stops and takes it up)
+      Object.assign(obj.userData, { itemName: name, ownSize: true, jobTool: true, ownHands: true });   // (ownHands: its step tips it and puts his hands on it. Turned round into one fist as a watering can is elsewhere, it poured on the floor a metre beside the hens' drinker)
+      if (!from && typeof keloHandoffFront === 'function' && !(typeof indoorTrip !== 'undefined' && indoorTrip.active)) from = keloHandoffFront(new THREE.Vector3());   // (still on his last step there it was in his arms at once: he stops and takes it up)
       setCarriedObject(obj, 0, from ? { from } : null);
       return { obj, tilt, item };
     }
@@ -957,12 +958,13 @@ async function farmPickBed(p, crop, crate, k0, k1, ms, right) {
       if (one) { one.scale.setScalar((crop === 'bean' ? 0.35 : 1.6) / (keloRightHand.getWorldScale(new THREE.Vector3()).x || 1)); one.position.set(0, -KELO_PALM - 0.03, 0.03); one.visible = false; one.name = 'picked'; keloRightHand.add(one); }
       const t0 = clock(), hands = () => {
         const t = clock() - t0, n = Math.floor(t / CYC), u = (t % CYC) / CYC, go = soft((u - 0.3) / 0.25) * (1 - soft((u - 0.7) / 0.25)), w = 0.08 * Math.sin(n * 2.4);   // (a little further along each time)
-        L.copy(at(0.62 + w, -0.2, 0.34)); R.copy(at(0.66 + w, 0.08, 0.3)).lerp(at(0.5, 0.55, 0.62), go); if (one) one.visible = u > 0.27 && u < 0.64; return { own: true, l: L, r: R };
+        L.copy(at(0.62 + w, -0.2, 0.34)); R.copy(at(0.66 + w, 0.08, 0.3)).lerp(at(0.5, 0.55, 0.62), go); if (one) one.visible = u > 0.27 && u < 0.64; return { own: true, l: L, r: R, gl: 0.55, gr: u < 0.2 ? 0.1 : u < 0.27 ? 0.1 + 0.5 * soft((u - 0.2) / 0.07) : u < 0.62 ? (crop === 'bean' ? 0.7 : 0.45) : 0.1 };   // (his left holds the plant, his right shuts on what it picks and opens over the crate)
       };
       setKeloReach(hands, ms + 60000, { held: true });
       try { const e = clock() + ms / farmFastK(); while (clock() < e) { if (crate.userData.fill) crate.userData.fill(k0 + (k1 - k0) * (1 - (e - clock()) * farmFastK() / ms)); await farmPause(400); } }
       finally { clearKeloReach(hands); keloDoing(null); if (one && one.parent) one.parent.remove(one); }
-      await farmPause(1100); if (crate.parent && !carriedObject) { setCarriedObject(crate, 0, { lies: true }); await keloHandoffSettled(); }
+      await farmPause(1100); if (crate.parent && !carriedObject) { await farmFaceTo(Math.atan2(C0.x - state.botPos.x, C0.z - state.botPos.z));   // (it stands at his side: taken over his shoulder it jumped 18 cm into his hands)
+        setCarriedObject(crate, 0, { lies: true }); await keloHandoffSettled(); }
     }
 async function farm2HarvestPlot(p) {
       if (p.toPack) return farm2PackPlot(p);

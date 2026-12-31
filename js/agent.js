@@ -1947,12 +1947,12 @@ async function jobPhase(work, phase, ms, wait, station = null) {
 
 let _busyStuckSince = 0;
 
-function scheduleNextOrganicImpulse() {
+function scheduleNextOrganicImpulse(soon = false) {
       if (organicTimeoutId) clearTimeout(organicTimeoutId);
 
       // If someone left him a note in his mailbox, he'll organically notice and read it after a natural pause (4.5-8.5s)
       const hasWaitingNote = state.unopenedNotesQueue.length > 0;
-      const organicDelayMs = hasWaitingNote
+      const organicDelayMs = soon ? 2000 + Math.random() * 3000 : hasWaitingNote
         ? (4500 + Math.random() * 4000)
         : (6000 + Math.random() * 8000 + (state.calmLevel * 30));
 
@@ -3007,24 +3007,27 @@ async function receiveItem(name, category, from, note = '', extra = {}) {
       // How much is in it, and (for something he doesn't recognise) what it's for, looked up once
       if (typeof noteSupplyArrived === 'function') noteSupplyArrived(item);
       if (typeof lookUpItemUse === 'function') lookUpItemUse(item).catch(() => null);
-      if (typeof bumpLifeStat === 'function') bumpLifeStat('gifts');
-      recordVisitorMemory(giver, `Gave me ${item}${entry.note ? ` ("${entry.note.slice(0, 60)}")` : ''}.`);
-      state.chatLog.push({ sender: giver, text: `🎁 Gave Kelo-1: ${item}${entry.note ? ` — "${entry.note}"` : ''}`, time: 'Just now', isBot: false });
+      // (what he bought himself comes from the shop, and is nobody's gift: the log said Jeremiah's side had given it to him)
+      const his = extra.bought === true;
+      if (!his && typeof bumpLifeStat === 'function') bumpLifeStat('gifts');
+      if (!his) recordVisitorMemory(giver, `Gave me ${item}${entry.note ? ` ("${entry.note.slice(0, 60)}")` : ''}.`);
+      if (his) state.chatLog.push({ sender: 'Kelo-1', text: `📦 My ${item} is here: I bought it at ${giver}, and the shop sent it on.`, time: 'Just now', isBot: true });
+      else state.chatLog.push({ sender: giver, text: `🎁 Gave Kelo-1: ${item}${entry.note ? ` — "${entry.note}"` : ''}`, time: 'Just now', isBot: false });
 
       const leftover = typeof supplyNote === 'function' ? supplyNote(item) : '';
       const whatFor = typeof intendedUseOf === 'function' ? ` It is ${intendedUseOf(item)}${leftover ? ` (${leftover})` : ''}: only use it for that.` : '';
       const howFood = cat === 'food' ? ` You just ate some of it, so you feel fuller${leftover ? ` and put the rest away (${leftover})` : ''}.${taste ? ` It tasted ${taste.flavour.note} (you ${taste.liked === 'neutral' ? 'felt neutral about' : taste.liked === 'likes' ? 'liked' : 'disliked'} it); describe that real taste.` : ''}` : '';
       // (a new printer is on its way to its bench already: nothing to decide, and nothing that leads him elsewhere with it in his arms)
       if (!(typeof jobKept === 'function' && jobKept())) await decideNextAction(
-        `${giver} just gave you ${item} (${cat}).${entry.note ? ` Their note: "${entry.note}".` : ''}${howFood}${whatFor} Decide for yourself what to do with it: use it for what it's for, share it, save it for later, or ignore it for now.`,
-        `Gift from ${giver}`,
+        `${his ? `Your ${item} (${cat}) has come: you bought it yourself at ${giver} with your own money, and the shop sent it on.` : `${giver} just gave you ${item} (${cat}).${entry.note ? ` Their note: "${entry.note}".` : ''}`}${howFood}${whatFor} Decide for yourself what to do with it: use it for what it's for, share it, save it for later, or ignore it for now.`,
+        his ? `Bought at ${giver}` : `Gift from ${giver}`,
         { focus: item }
       );
       entry.reaction = state.speechBubble;
       state.chatLog.push({ sender: 'Kelo-1', text: state.speechBubble, time: 'Just now', isBot: true });
       // Digging equipment arrived? He may head back to the dig he had to pause
-      if (typeof digAt === 'function' && /shovel|spade|pick ?axe|mattock|jack ?hammer|dump ?truck|excavator|digger|backhoe/i.test(item)) {
-        if (!state.knowsDigging && typeof discoverDigging === 'function') discoverDigging(`${giver} gave me ${item}. It's made for digging!`);
+      if (typeof digAt === 'function' && /shovel|spade|pick ?axe|mattock|jack ?hammer|dump ?truck|excavator|digger|backhoe/i.test(item) && !(typeof jobSnowTool === 'function' && jobSnowTool(/shovel/i, item))) {
+        if (!state.knowsDigging && typeof discoverDigging === 'function') discoverDigging(`${his ? `I bought ${item} at ${giver}` : `${giver} gave me ${item}`}. It's made for digging!`);
         const site = state.digSites[0];
         const spot = site || chooseDigSpot();
         if (spot) doWhenFree(() => digAt(spot.x, spot.z, `Back to Digging with the ${item}`), { key: `dig:${spot.x},${spot.z}` });

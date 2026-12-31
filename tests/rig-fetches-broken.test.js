@@ -35,6 +35,17 @@ describe('where it is let down', () => {
       const a = await llPlaceFor(L, x, K, { x: 70, z: -162 }, 0, here), n = asked.length; articWayJob = function* (l, A, f, to) { asked.push([Math.round(to.x)]); return []; }; const b = await llPlaceFor(L, x, K, { x: 70, z: -162 }, 0, here); return [a.d.x, a.how, b, asked.some(q => q[0] === -14)];`);
     assert.deepEqual(r, [70, 'turns', null, false]);
   });
+  // BUG-786: home from the quarry the first place was 263 u off, was not looked at, and had no way in
+  const FAR = `${PLACE} here.x = 400; K.turns = false; delete K.reach; llWayOut = async () => true; const looks = [];`;
+  it('far off too only where it gets in; with no way to any of them the first, as before', async () => {
+    const r = await ask(`${FAR} articWayJob = function* (l, A, f, to, r, room, B, n) { looks.push(n); return to.x < 0 ? [1] : []; };
+      const a = await llPlaceFor(L, x, K, { x: 70, z: -162 }, 0, here), most = Math.max(...looks); articWayJob = function* () { return []; }; const b = await llPlaceFor(L, x, K, { x: 70, z: -162 }, 0, here); return [a.d.x, most <= 12000, b.d.x];`);
+    assert.deepEqual(r, [10, true, 70]);
+  });
+  it('far off he does not look for ever: past his time the first', async () => {
+    const r = await ask(`${FAR} let n = 0; LL_FAR_PLACE.ms = -1; articWayJob = function* () { n++; return []; }; const a = await llPlaceFor(L, x, K, { x: 70, z: -162 }, 0, here); return [a.d.x, n];`);
+    assert.deepEqual(r, [70, 0]);
+  });
   it('not where the rig does not get out again', async () => {
     const r = await ask(`${PLACE} llWayOut = async (l, d) => d.x === 90; articWayJob = function* () { return [1]; }; return (await llPlaceFor(L, x, K, { x: 70, z: -162 }, 0, here)).d.x;`);
     assert.equal(r, 90);

@@ -1621,6 +1621,10 @@ function keloAtVehicle(v) {
       // (by distance: a door spot inside a building counts as reached at the building's door, arrivalRadius, far away)
       const off = Math.hypot(state.botPos.x - b.x, state.botPos.z - b.z);
       if (off <= 0.9) return true;
+      // (where it set him down, up to 1.6 u from its door spot to stand clear of its body (BUG-684), he is at it still, as long as neither has moved. The heavy wrecker's garage
+      // jobs asked it there, got no, and were given up before they began, BUG-789)
+      const S = vehSetDown;
+      if (S && S.id === v.id && Math.hypot(state.botPos.x - S.x, state.botPos.z - S.z) < 0.4 && Math.hypot(S.x - b.x, S.z - b.z) < 1.8 && Math.hypot(v.x - S.vx, v.z - S.vz) < 0.2 && Math.abs(Math.sin(((v.rotY || 0) - S.rotY) / 2)) < 0.03) return true;
       // (a boat's shore spot with its own hull lying over it: as near as his body gets to that is there, js/solid.js. He stopped 1.7 u
       // from it, walked up three times and gave the boat trip up)
       if (vehicleTypeFor(v.name)?.mode === 'water' && typeof arrivalNear === 'function' && off <= Math.min(2.8, arrivalNear(b))) return true;
@@ -1855,9 +1859,10 @@ var vehDriveRunning = null;
 // seat is 4.6 u ahead of its middle: put there at once he moved 5.1-5.6 u in a frame, both ways (soak SEED 42).
 // It follows the 'drive' clip's in/out phase (js/kelo-clips.js), or VEH_CLIMB_MS of game time without one.
 const VEH_CLIMB_MS = 3000;
+var vehSetDown = null;   // where he was last set down out of a vehicle, clear of its body (vehOutSpot), and where that stood (keloAtVehicle)
 var vehClimb = null;   // { id, dir: 'in' | 'out', from, to, t0 }
 function vehClimbStart(v, dir, from, to) {
-      if (dir === 'out') to = vehOutSpot(v, from, to);
+      if (dir === 'out') { to = vehOutSpot(v, from, to); vehSetDown = { id: v.id, x: to.x, z: to.z, vx: v.x, vz: v.z, rotY: v.rotY || 0 }; }
       vehClimb = { id: v.id, dir, from: { x: from.x, z: from.z }, to: { x: to.x, z: to.z }, t0: driveGameMs(), seen: false };
       state.targetPos = { x: from.x, z: from.z };
     }

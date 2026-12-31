@@ -591,6 +591,8 @@ function fcamLensStep(V, S, yaw, pitch, dist, dt, cast, floorAt) {
   // Can it get to where it belongs, at the full distance?
   const full = at(dist), free = fcamClear(cast, P, full) && exploreArmLensClear(cast, full.x, full.y, full.z);
   if (free) { V.clearT += dt; V.blockT = 0; } else { V.blockT += dt; V.clearT = 0; }
+  // (on its way round to a place beside the vehicle it grazes the corner of what stood behind: not drawn in for that, nor held there after it. It hung 1.6 u from a pickup for seconds, BUG-793)
+  const swings = V.rideT > 0 && fcamRigSwings(); if (swings) V.blockT = 0;
   if (!V.short && V.blockT > (V.rideT > 0 && fcamRigRises() ? FCAM_RISE_S : FCAM_BLOCK_S)) { V.short = true; V.reach = Math.min(dist, Math.hypot(P.x - S.x, P.y - S.y, P.z - S.z)); }
   if (V.short) {
     // The furthest spot on its line that has room and that it can get to from where it is (something thin in
@@ -602,14 +604,15 @@ function fcamLensStep(V, S, yaw, pitch, dist, dt, cast, floorAt) {
       for (let r = dist; r >= FCAM_MIN; r -= 0.6) { const g = at(r); if (fcamClear(cast, P, g) && exploreArmLensClear(cast, g.x, g.y, g.z)) { V.room = r; break; } }
       if (!V.room) V.room = Math.max(FCAM_MIN, Math.min(dist, cast(S, dir, 0.1, dist + 1) - EXPLORE_ARM_KEEP - 0.1));
     }
-    const room = Math.min(dist, V.room), calm = !(V.rideT > 0) && !V.boxed, more = calm ? Math.min(room, fcamLately(V.roomSeen || (V.roomSeen = {}), room, dt)) : room;
+    const room = swings ? Math.max(Math.min(dist, V.room), V.reach) : Math.min(dist, V.room), calm = !(V.rideT > 0) && !V.boxed, more = calm ? Math.min(room, fcamLately(V.roomSeen || (V.roomSeen = {}), room, dt)) : room;
     // (too near him indoors, in a doorway he went through: out again as soon as there is room, while he walks)
     // (out of doors too: round the Workshop's corner it had room for 4 u and hung 1.6 u behind his head for as long as the wait below had grown, five seconds)
     const near = V.reach < FCAM_NEED && !(V.rideT > 0) && (V.still < 0.9 || Boolean(V.boxed) || Math.abs(V.yawV) > 0.3);
     // (drawn in again soon after it was let out: while he stands there it waits twice as long each time before it
     // tries again; forgotten as he walks on)
     // (a vehicle too: it moves on all the time, so there it is forgotten at a fifth of that pace; what was on foot does not count)
-    V.pumps = V.rideT > 0 && V.rideT < 1 ? 0 : Math.max(0, (V.pumps || 0) - (V.rideT > 0 ? dt / 5 : V.still > 0.4 ? 0 : dt));
+    if (swings) V.hold = 0;
+    V.pumps = swings || V.rideT > 0 && V.rideT < 1 ? 0 : Math.max(0, (V.pumps || 0) - (V.rideT > 0 ? dt / 5 : V.still > 0.4 ? 0 : dt));
     V.outFor = V.letOut ? 0 : Math.min(9, (V.outFor === undefined ? 9 : V.outFor) + dt);   // (s since it was last let out)
     if (room < V.reach - 0.05) { if (!V.drawing && V.outFor < 5) V.pumps = Math.min(V.rideT > 0 ? 3 : 5, V.pumps + 1); V.drawing = true; V.letOut = false; } else V.drawing = false;
     if (room < V.reach - 0.05) { V.reach = Math.max(room, V.reach - FCAM_IN_SPEED * dt); V.hold = (near ? 0.15 : V.rideT > 0 ? FCAM_RIDE_CLEAR_S : V.reach < dist * 0.5 ? FCAM_CLEAR_S * 0.4 : FCAM_CLEAR_S) * 2 ** Math.ceil(V.pumps); }
@@ -1337,6 +1340,16 @@ function fcamPassing(V, T, roof) {
   if (way < FCAM_PASS[0]) for (let o = fcamCast.hit; o; o = o.parent) if (o.userData && o.userData.solidDoor) { way = Infinity; break; }
   return FCAM_PASS.some(far => far < way + 0.5 && fcamCast({ x: T.x + x / L * far, y: T.y, z: T.z + z / L * far }, { x: 0, y: 1, z: 0 }, 0.6, FCAM_ROOF, true) >= FCAM_ROOF);
 }
+// Down a stair the lens behind him rode so low over the upper steps that they hid his legs, on a wide one to the chest (BUG-794). As steep as his last steps went down, by his
+// trail, it looks so much steeper that the line to his feet stays clear of the edges. Not for a slope of the ground, not for steps up
+const FCAM_STAIR = { from: 0.42, full: 0.54, over: 0.32, most: 0.42, back: 0.8 };
+function fcamDownStairs(V, spot, dist) {
+  const t = V.trail; let q = null, h = 0; for (let i = t.length - 1; i >= 0 && h < FCAM_STAIR.back; i--) { q = t[i]; h = Math.hypot(q.x - spot.x, q.z - spot.z); }
+  if (!q || h < 0.45 || !Number.isFinite(q.y)) return 0;
+  const slope = (q.y - spot.y) / h, k = Math.max(0, Math.min(1, (slope - FCAM_STAIR.from) / (FCAM_STAIR.full - FCAM_STAIR.from))); if (!k || slope > 1.4) return 0;
+  const H = V.s.y - keloGroup.position.y, d = Math.max(1.5, dist); let e = 0; for (; e < FCAM_STAIR.most; e += 0.03) { const p = V.basePitch + e; if ((H + d * Math.sin(p)) / (d * Math.cos(p)) >= slope + FCAM_STAIR.over) break; }
+  return e * k;
+}
 function fcamWalkGoal(dt) {
   const V = fcamView, g = exploreCam.goal, spot = g.target, now = performance.now();
   // under a roof? (looked at a few times a second, and believed once it has stayed so for a moment)
@@ -1378,7 +1391,8 @@ function fcamWalkGoal(dt) {
       if (Math.abs(d) < 0.02 && Math.abs(V.yawV) < 0.05 && !(V.wayT > 0)) { V.turnTo = null; V.yawV = 0; }
     }
     V.tip = V.boxed && V.inside ? fcamTip(V) : 0;
-    g.pitch += (V.basePitch + Math.max(V.lift, V.tip) - g.pitch) * fcamDamp(V.tip > V.lift ? 8 : 2.5, dt);
+    V.down = (V.down || 0) + (fcamDownStairs(V, spot, g.dist) - (V.down || 0)) * fcamDamp(6, dt);
+    g.pitch += (V.basePitch + Math.max(V.lift, V.tip, V.down) - g.pitch) * fcamDamp(V.tip > V.lift ? 8 : V.down > 0.05 ? 6 : 2.5, dt);
   }
   g.dist = V.base * V.zoom;
   V.wrote = g.dist;

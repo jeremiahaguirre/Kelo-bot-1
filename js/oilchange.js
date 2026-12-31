@@ -606,23 +606,29 @@ function oilRigGone() { const J = oilJob; if (!J) return; [J.rig, J.stream].forE
 
 // Under a lift's runways and beams he goes bent over
 const oilDuck = { k: 0, at: 0 };
-// The four-post's runways, from its middle line: inner and outer edge (0.48 and 0.99 m); head: how far his head is before him bent, and its half
-const OIL_RUNWAY = { in: 0.77, out: 1.58, head: 1.08, half: 0.44, ahead: 0.9 };
+// The four-post's runways, from its middle: inner and outer edge (0.48 and 0.99 m) and how far they go, their ramps at one end; its two beams from post to post; head: how far his head is
+// before him bent, half: half its width
+const OIL_RUNWAY = { in: 0.77, out: 1.58, back: -4.02, front: 5.78, beam: 3.94, post: 2.4, head: 1.08, half: 0.44, ahead: 0.9 };
+function oilUnderLift(x, z, r) {
+      const R = OIL_RUNWAY, d = WORKSHOP_MACHINES.lift4, f = d && d.at && Math.abs(d.at.ry || 0) > 1.6 ? -1 : 1, a = Math.abs(x), b = z * f;
+      return (a > R.in - r && a < R.out + r && b > R.back - r && b < R.front + r) || (a < R.post + r && Math.abs(Math.abs(z) - R.beam) < 0.16 + r);
+    }
 function oilDuckWanted() {
       const J = oilJob; if (!J || !J.S || J.S.mode === 'floor' || !(wnTrip.liftH > 0.3) || !indoorTrip.active || !indoorTrip.pos) return 0;
-      const spot = hallLiftSpot(J.S.mode), dx = indoorTrip.pos.x - wnBuilt.hall.position.x - spot.x, x = Math.abs(dx), z = Math.abs(indoorTrip.pos.z - wnBuilt.hall.position.z - spot.z);
-      if (z > 5.5) return 0;
-      if (J.S.mode !== 'lift4') return x > 0.55 && x < 2.3 ? 1 : 0;
+      const spot = hallLiftSpot(J.S.mode), G = wnBuilt.hall.position, dx = indoorTrip.pos.x - G.x - spot.x, dz = indoorTrip.pos.z - G.z - spot.z, x = Math.abs(dx), z = Math.abs(dz);
+      if (J.S.mode !== 'lift4') return z < 5.5 && x > 0.55 && x < 2.3 ? 1 : 0;
       // (down before his head comes to it, up again when all of him is out from under it. He went down as he was under it already: 25 cm of runway in his head)
-      const R = OIL_RUNWAY, P = indoorTrip.path, p = P && P[0], to = p ? p.x - wnBuilt.hall.position.x - spot.x : dx;
-      if (!p && x < R.in) {   // (at work between them; come there bent, he turns to his work first: up at once, his head went up through the runway across from where he came in. A second and a half at most)
-        if (!(oilDuck.k > 0.3 && Math.abs(dx + Math.sin(indoorTrip.rotY) * R.head) + 0.28 > R.in)) { oilDuck.at = 0; return 0; }
+      const R = OIL_RUNWAY, P = indoorTrip.path, y = indoorTrip.rotY, over = oilDuck.k > 0.3 && oilUnderLift(dx + Math.sin(y) * R.head, dz + Math.cos(y) * R.head, 0.28);
+      if (!P || !P.length) {   // (at work between them; come there bent, he turns to his work first: up at once, his head went up through the runway across from where he came in. A second and a half at most)
+        if (x > R.in && oilUnderLift(dx, dz, 0)) return 1;
+        if (!over) { oilDuck.at = 0; return 0; }
         const now = performance.now(); if (!oilDuck.at) oilDuck.at = now; return now - oilDuck.at < 1500 ? 1 : 0;
       }
-      oilDuck.at = 0;
-      if (p && P.slice(0, 4).some(q => Math.abs(q.x - wnBuilt.hall.position.x - spot.x) < R.out + R.half && Math.hypot(q.x - indoorTrip.pos.x, q.z - indoorTrip.pos.z) < 1.5) && x >= R.out) return 1;
-      if (x < R.in - R.half) return p && Math.abs(dx + Math.sin(indoorTrip.rotY) * R.head) + 0.28 > R.in ? 1 : 0;
-      return x < R.out + R.half || (x < R.out + R.half + R.ahead && to * Math.sign(dx) < x - 0.05) ? 1 : 0;
+      oilDuck.at = 0; if (over || oilUnderLift(dx, dz, 0.3)) return 1;
+      // (along his way, as far as he needs to get down)
+      let ax = dx, az = dz, left = R.ahead + R.half;
+      for (const q of P) { const bx = q.x - G.x - spot.x, bz = q.z - G.z - spot.z, h = Math.hypot(bx - ax, bz - az), n = Math.ceil(Math.min(h, left) / 0.15); for (let i = 1; i <= n; i++) { const k = Math.min(1, i * 0.15 / h); if (oilUnderLift(ax + (bx - ax) * k, az + (bz - az) * k, 0)) return 1; } left -= h; if (left <= 0) break; ax = bx; az = bz; }
+      return 0;
     }
 // (all but standing until he is down: he set off right beside the lift, and was under the runway in 0.3 s)
 function oilDuckPace() { return oilJob && oilDuck.k < 0.9 && oilDuckWanted() ? 0.1 : 1; }

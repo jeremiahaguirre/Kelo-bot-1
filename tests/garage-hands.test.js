@@ -14,16 +14,15 @@ it('the press: its lever is a part of its own, its grip at a height he reaches; 
   let turns = 0; for (let i = 2; i < r.L.length; i++) if (r.L[i - 1].lever > r.L[i].lever && r.L[i - 1].lever >= r.L[i - 2].lever && r.L[i - 1].lever > 0.2) turns++; assert.equal(turns, 9);
 });
 it('the board on the bench: at the place meant for it, whatever stands on the bench', () => {
-  const r = J(`const at = []; setCarriedObject = (o, h, q) => at.push(q.to); const m = new THREE.Group(), mark = new THREE.Object3D(); mark.position.set(0.1, 0.9, 0.02); m.add(mark);
-    const plane = new THREE.Mesh(new THREE.BoxGeometry(0.3, 0.13, 0.06), new THREE.MeshBasicMaterial()); plane.position.set(-0.4, 0.965, 0.17); m.add(plane); m.userData.workMark = mark; m.updateMatrixWorld(true);
-    const board = new THREE.Group(); carriedObject = board; woodBoardLayDown({ B: { board } }, { model: m }); return at[0];`);
+  const r = J(`const at = []; setCarriedObject = (o, h, q) => at.push(q.to); const mark = { getWorldPosition: () => ({ x: 0.1, y: 0.9, z: 0.02 }) }, board = {}; carriedObject = board;
+    woodBoardLayDown({ B: { board } }, { model: { userData: { workMark: mark } } }); return at[0];`);
   assert.ok(Math.abs(r.y - 0.9) < 1e-6, 'laid at ' + r.y);
 });
 it('under the four-post: down before his head is at the runway, up between them at work and when he goes away from it', () => {
   const r = J(`wnBuilt.hall = { position: { x: 0, y: 0, z: 0 }, userData: {} }; hallLiftSpot = () => ({ x: 0, z: 0 }); wnTrip.liftH = 1.8; oilJob = { S: { mode: 'lift4' } }; Object.assign(indoorTrip, { active: true, rotY: Math.PI });
     const ask = (x, to, z = 0) => { indoorTrip.pos = { x, y: 0, z }; indoorTrip.path = to === null ? null : [{ x: to, z }]; return oilDuckWanted(); };
-    return { far: ask(4, 0), near: ask(-2.4, 0), away: ask(-2.4, -5), by: ask(-2.4, -2.4), under: ask(1.2, 0), work: ask(-0.4, null), down: (wnTrip.liftH = 0, ask(1.2, 0)) };`);
-  assert.deepEqual(r, { far: 0, near: 1, away: 0, by: 0, under: 1, work: 0, down: 0 });
+    return { far: ask(4, 0), near: ask(-2.4, 0), away: ask(-2.4, -5), by: ask(-2.4, -2.4), under: ask(1.2, 0), work: ask(-0.4, null), end: (indoorTrip.pos = { x: 1.2, y: 0, z: 6.6 }, indoorTrip.path = [{ x: 1.2, z: 0 }], WORKSHOP_MACHINES.lift4.at = { x: 0, z: 0, ry: 0 }, oilDuckWanted()), down: (wnTrip.liftH = 0, ask(1.2, 0)) };`);
+  assert.deepEqual(r, { far: 0, near: 1, away: 0, by: 0, under: 1, work: 0, end: 1, down: 0 });
 });
 it('a lid opens further than his hands take it, and is shut all the way', async () => {
   const r = JSON.parse(await run(`(async () => { const K = []; wshHands = () => () => {}; await smtOpen({ model: { userData: { lid: {} } }, wait: async () => {}, animate: async (ms, f) => { f(0); f(1); } }, k => K.push(k), 0, 1); indoorTrip.active = true; keloBody = keloBody || new THREE.Group(); keloHead = keloHead || new THREE.Group();

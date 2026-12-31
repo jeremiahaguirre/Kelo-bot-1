@@ -308,6 +308,7 @@ Audit (get_session usage, 2026-12-15): almost all cost is cache reads, the whole
 ## 5. Current status
 
 - 2026-12-28 UPDATE 4: Jeremiah approved the look of the rock drill and the quarry shift and of the new blast dust ("Yes" to both; not going live).
+- 2026-12-31 19:30 UTC round 15 READY: trial/update4c aa5e8a404 (tested code ca0a77d4b, 608 of 608 affected files, builds, smoke, six saves, 11 of 11 clear, mark 917c48a7ba): camera, hands, drive-last, the kept job, the airplane on its trailer there and home. Next: the full npm test on it, BUG-786, round 16 with the watched days' cures and hands READY 13.
 - 2026-12-31 18:55 UTC Driving #40 done (fix/drive-last ab9e0ec53, for round 15 with camera-inside4 3f23b0bc4 and hands-mind19 2fe5d9c61). In its place Watch #1 (fix/watch): whole days at home and in LA watched, Jeremiah's old complaint scenes replayed. Before Jeremiah also: Kelo's pastimes in LA (sheet 21), no answer yet.
 - 2026-12-31 17:45 UTC the six: Join #22 (trial/update4c, round 14), Driving #40 (fix/drive-last), Hands #23 (fix/hands-mind19), LA penthouse #11 (fix/la-penthouse5), LA station #8 (fix/la-station3), Farm implements #3 (fix/farm-implements2). The grown game was played whole on both builds: no loss. Next free place: LA people, then studio lot, dealership.
 - 2026-12-31 17:15 UTC round 13 READY: trial/update4c 8e3e03f01 (510 of 510 affected files, builds, smoke, six saves, 11 of 11 clear, mark 917c48a7ba; helicopter trip, an evening with fire and stove, skateboard played). Round 14: hands-mind19 7837b68ad, BUG-780, BUG-782.

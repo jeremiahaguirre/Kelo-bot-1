@@ -49,6 +49,9 @@ THE LEAN, 34 takings in 22 jobs, #21's build against this one (lean-22.txt, scen
 6. #12's 117: NOT swept. Of its kinds (garage 41, machine 32, farm2) 9 were played for the lean, for their takings only. Run: all-jobs.cjs --only '^(garage|garage to the end|machine|machine to the end):' --hands 1 --tools 1 --group 4 --jobs 2 --cap 240 --cap2 240 --known <file>, then tool-table.cjs.
 LEARNED: a page load costs more than a job, --group 12 plays 23 pastimes in 3 min. The place "meadow" makes him crouch (js/scene.js), whatever he does there. weldRig.face holds him in the welding corner. Look at feet and soles enlarged before a sheet goes out. A job's end waits for keloStay: one that travels must give it the distance.
 
+## 6. Gates of READY 10
+CODE = bdff2e308124b5eeff9172e7c05e918a9e70c964 (after it only papers and tests/solid.test.js). Affected against 3ea8ed42e190b7e8dd72a27acc198260cc13b262: 291 files, 3286 of 3287; the one (tests/solid: a new file that moves him, the skateboard) listed there with its reason, the file run again and passed, the 291 not run again. build:site, build:web, smoke (176 models, 0 page errors, 0 missing), live's six saves (0eccd60e599fae5b194e0d899fdaa61b93a3148c) 0 page errors, farms differ: nothing. NOT run: full npm test, frame times.
+
 ---
 
 # Hands and mind #21 (2026-12-31), on fix/hands-mind17 (from #20's 654b0b3a). READ FIRST; #20's to #1's handoffs follow below. READY 7: 4de45550; READY 8: see section 3

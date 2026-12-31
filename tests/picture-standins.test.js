@@ -48,6 +48,13 @@ describe('a picture that is not there yet', () => {
   });
 });
 
+it('a see-through picture (LA\'s brush) is nothing until it comes, waited for and asked for again too', () => {
+  const run = game(), leaf = 'assets/textures/blender/la_scrub_leaves.webp';
+  run(`var later = []; setTimeout = f => { later.push(f); }; var t = new THREE.TextureLoader().load('${leaf}'); files['${leaf}'].no();`);
+  assert.deepEqual([...run('[Boolean(t.image), pictureOnItsWay(t), later.length]')], [false, true, 1]);
+  assert.match(src('laland.js'), /K\.map = new THREE\.TextureLoader\(\)\.load\(K\.leaves/, 'the brush has its picture in the material from the start');
+});
+
 it('every opaque picture in assets/textures/ has its colour (python3 scripts/picture-means.py)', () => {
   const all = [], walk = d => fs.readdirSync(path.join(root, d), { withFileTypes: true }).forEach(e => (e.isDirectory() ? walk(d + '/' + e.name) : all.push(d + '/' + e.name)));
   walk('assets/textures');

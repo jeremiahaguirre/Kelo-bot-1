@@ -53,6 +53,7 @@ const SURFACES = {
   asphalt:    { set: 'worn_asphalt', nor: '512', tile: 2, relief: 0.8, rough: 0.94, drawn: 'grit', mean: [0.239, 0.23, 0.222], colour: 0x5a5a58 },
   // (floors and ground, js/floors.js; nor: its relief picture's size, or none)
   floorconcrete: { set: 'brushed_concrete', nor: '512', tile: 2.5, relief: 0.6, rough: 0.8, drawn: 'grit', mean: [0.395, 0.388, 0.375], colour: 0xb4b2ab },
+  castconcrete: { set: 'cast_concrete', dir: 'blender', tile: 2.4, relief: 0.8, rough: 0.9, drawn: 'cast', mean: [0.625, 0.619, 0.603], colour: 0xb0aca2 },   // (our own picture, tools/blender/buildings/bridge_concrete_textures.py)
   marble:     { set: 'marble_slab', nor: false, tile: 2.4, relief: 0, rough: 0.18, drawn: 'fine', mean: [0.89, 0.888, 0.897], colour: 0xe9e6df },
   terrazzo:   { set: 'terrazzo_fine', nor: false, tile: 0.6, relief: 0, rough: 0.26, drawn: 'cast', mean: [0.798, 0.793, 0.783], colour: 0xc9c5bc },
   wicker:     { tile: 0.26, relief: 1.6, rough: 0.92, drawn: 'weave', colour: 0xa8763f },                       // a basket's withies round their stakes (32 mm apart)
@@ -481,6 +482,9 @@ function surfaceFitFrame() {
       do {
         if (!surfaceFitList.length) { const [r, still] = surfaceFitQueue.shift(); r.traverse(o => { if (o.isMesh) surfaceFitList.push([o, still]); }); surfaceFitList.reverse(); continue; }
         const [o, still] = surfaceFitList.pop();
+        // (where and how big it stands, now: what was hung up since the last picture still says size 1, and the stone of his house, in metres
+        // under a scale of 1.6, came out 1.6 times too coarse from one start to the next, BUG-748)
+        o.updateWorldMatrix(true, false);
         if (still) surfaceFlatMesh(o);
         surfaceFitMesh(o, still);
       } while (surfaceFitWaits() && performance.now() < until);

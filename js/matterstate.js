@@ -6,7 +6,7 @@
 //     thing, and while it is dry the shader skips it. Low has none of it (as before).
 //   - HOT: hotThing(mesh, { heat, secs }) glows by its temperature (yellow, orange, dull red) and cools to its own look.
 //   - HUNG: craneSwayAdd(rig, ...) lets a crane's hook swing on its rope as it starts and stops; clothSway(material, ...) lets cloth hang and stir a little in the wind, on the graphics card.
-const MATTER = { darken: 0.5, shine: 0.55, epsilon: 0.004 };
+const MATTER = { darken: 0.5, shine: 0.55, soaked: 0.22, epsilon: 0.004 };   // (shine: how much smoother rain makes paint, metal, polished floors; soaked: asphalt, earth, brick, cloth, which only darken)
 
 // --- Wet ------------------------------------------------------------------------------------------------------
 // Shared by every material: three.js copies a uniform's value by reference when it is a typed array
@@ -110,12 +110,15 @@ const MATTER_WET_OK = (function matterPatchWet() {
 		float kWet = keloWet.x * ( 1.0 - keloDry( vKeloWorld ) ) * smoothstep( -0.55, 0.65, kUp );
 		float kSoaks = smoothstep( 0.42, 0.85, roughnessFactor ) * ( 1.0 - metalnessFactor ); // (what soaks it up darkens)
 		diffuseColor.rgb *= 1.0 - ${f(MATTER.darken)} * kWet * kSoaks;
-		roughnessFactor = max( 0.04, roughnessFactor * ( 1.0 - ${f(MATTER.shine)} * kWet ) );
+		// (a mirror is only what the water stands on: puddles and smooth floors. Asphalt and earth at less than half their roughness threw the low sun back like glass, BUG-732)
+		roughnessFactor = max( 0.04, roughnessFactor * ( 1.0 - mix( ${f(MATTER.shine)}, ${f(MATTER.soaked)}, kSoaks ) * kWet ) );
 	}
 #endif`;
       ['standard', 'physical'].forEach(k => { if (L[k]) { L[k].uniforms.keloWet = { value: matterWet }; L[k].uniforms.keloFarm = { value: matterFarm }; } });
       return true;
     })();
+// Do the shaders wet things by themselves (not on Low)? Then nobody else makes a street smoother in the rain, or it is wetted twice
+function matterWets() { return MATTER_WET_OK && typeof graphics === 'function' && graphics().normalDetail !== false; }
 function matterWetFrame() {
       const w = typeof wetShown === 'number' && typeof graphics === 'function' && graphics().normalDetail !== false ? wetShown : 0;
       matterWet[0] = w < MATTER.epsilon * 5 ? 0 : w;

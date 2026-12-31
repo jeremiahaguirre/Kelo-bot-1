@@ -14,7 +14,7 @@ it('every surface has a real size, and its pictures are in the repo, credited', 
     assert.ok(s.tile > 0 && s.tile <= 3 && s.rough > 0 && s.rough <= 1 && s.drawn, k);
     if (!s.set) continue;
     if (s.pic) { assert.ok(fs.existsSync(path.join(ROOT, s.pic)) && lic.includes(path.basename(s.pic)), `${k}: ${s.pic}`); continue; }
-    for (const n of ['diff', ...(s.nor === false ? [] : ['nor_gl']), ...(s.roughMap ? ['rough'] : [])]) assert.ok(fs.existsSync(path.join(ROOT, `assets/textures/cc0/${s.set}_${n}_${(n === 'nor_gl' && s.nor) || s.px || '1k'}.webp`)), `${k}: ${s.set}_${n}`);
+    for (const n of ['diff', ...(s.nor === false ? [] : ['nor_gl']), ...(s.roughMap ? ['rough'] : [])]) assert.ok(fs.existsSync(path.join(ROOT, `assets/textures/${s.dir || 'cc0'}/${s.set}_${n}_${(n === 'nor_gl' && s.nor) || s.px || '1k'}.webp`)), `${k}: ${s.set}_${n}`);
     assert.ok(lic.includes(s.set) || cred.includes(s.set), `${s.set} is credited`);
   }
   assert.ok(json('Object.values(SURFACE_OF_MATERIAL)').every(k => S[k]) && json('SURFACE_THINGS.map(x => x[1])').every(k => S[k]) && json('SURFACE_PART_NAMES.map(x => x[1])').every(k => k === null || S[k]));
@@ -76,4 +76,11 @@ it('glove and wallet hide has a finer grain than furniture leather, from the sam
   assert.deepEqual(json(`['Baseball glove', 'Leather wallet', "Catcher's mitt", 'A leather apron', 'Leather work gloves'].map(n => surfaceOfThing(n.toLowerCase()))`), ['fineleather', 'fineleather', 'fineleather', 'leather', 'leather']);
   assert.equal(run(`surfaceOfPart(Object.assign(new THREE.MeshStandardMaterial(), { name: 'leather_tan' }), 'baseball glove', true)`), 'fineleather');
   assert.ok(run('SURFACES.fineleather.set === SURFACES.leather.set && SURFACES.fineleather.tile < SURFACES.leather.tile / 2.5'));
+});
+
+it('what is measured before the first picture has its size all the same: the stone of his house, in metres under a scale of 1.6 (BUG-748)', () => {
+  const r = json(`[false, true].map(seen => { const top = new THREE.Group(), m = new THREE.Mesh(new THREE.BoxGeometry(5, 5, 5), new THREE.MeshStandardMaterial()); top.scale.setScalar(1.6); top.add(m); surfaceDress(m.material, 'masonry');
+    if (seen) top.updateMatrixWorld(true); surfaceFitQueue.length = 0; surfaceFitTree(top); for (let i = 0; i < 50 && surfaceFitWaits(); i++) surfaceFitFrame();
+    const u = m.geometry.attributes.uv; let lo = 1e9, hi = -1e9; for (let i = 0; i < u.count; i++) { lo = Math.min(lo, u.getX(i)); hi = Math.max(hi, u.getX(i)); } return hi - lo; })`);
+  assert.ok(Math.abs(r[0] - 4) < 0.01 && Math.abs(r[1] - 4) < 0.01, r.join());   // (5 m of it, 1.25 m a picture)
 });

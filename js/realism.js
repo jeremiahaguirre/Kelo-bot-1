@@ -395,20 +395,28 @@ function buildEnvScene() {
           dayMap: { value: blank }, duskMap: { value: blank }, nightMap: { value: blank },
           weights: { value: new THREE.Vector3(1, 0, 0) },
           gains: { value: new THREE.Vector3(1, 1, 1) },
-          spin: { value: 0 }, nightTop: { value: 1e4 }
+          spin: { value: 0 }
         },
         vertexShader: 'varying vec3 vDir; void main() { vDir = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
         fragmentShader: `
           #include <common>
           uniform sampler2D dayMap; uniform sampler2D duskMap; uniform sampler2D nightMap;
-          uniform vec3 weights; uniform vec3 gains; uniform float spin; uniform float nightTop;
+          uniform vec3 weights; uniform vec3 gains; uniform float spin;
           varying vec3 vDir;
+          // The night photo was taken by a golf course: the street lamps on its horizon (up to 10880 over a sky of 0.02 to 0.4) stood in every
+          // smooth pane as a round yellow or white spot, with no lamp there. They are cut down to the sky's own glow and lose their
+          // colour; the last line gives the light they shed back to the whole sky, so a wall by night is as bright as before.
+          vec3 nightSky( vec3 c ) {
+            float k = min( 1.0, 0.5 / max( max( c.r, c.g ), max( c.b, 1e-6 ) ) ); c *= k;
+            c = mix( vec3( dot( c, vec3( 0.2126, 0.7152, 0.0722 ) ) ), c, k );
+            return c * vec3( 1.515, 1.413, 1.205 );
+          }
           void main() {
             vec3 d = normalize( vDir );
             vec2 uv = vec2( atan( d.z, d.x ) * RECIPROCAL_PI2 + 0.5 + spin, asin( clamp( d.y, -1.0, 1.0 ) ) * RECIPROCAL_PI + 0.5 );
             vec3 c = texture2D( dayMap, uv ).rgb * weights.x * gains.x
                    + texture2D( duskMap, uv ).rgb * weights.y * gains.y
-                   + min( texture2D( nightMap, uv ).rgb, vec3( nightTop ) ) * weights.z * gains.z;
+                   + nightSky( texture2D( nightMap, uv ).rgb ) * weights.z * gains.z;
             gl_FragColor = linearToOutputTexel( vec4( min( c, vec3( 60.0 ) ), 1.0 ) );
           }`
       }));
@@ -461,14 +469,11 @@ function envSettle() {
       try { if (skyMesh && typeof applyTimeOfDay === 'function') applyTimeOfDay(); updateEnvironment(); } finally { envHidden.settling = false; }
     }
 
-// The night photo has street lamps of its own, yellow-green ones: the glass of LA's cafe and arcade showed them as balls of light where no lamp stands (BUG-754).
-// In LA nothing in it is brighter than its lit sky
-function envNightTop(s) { return s.night > 0 && typeof laTrip !== 'undefined' && laTrip && laTrip.inLA ? 1 : 1e4; }
 // Re-render the lighting environment when the light has changed enough to notice
 function updateEnvironment() {
       if (!pmremGenerator || !skyEnvScene || envWaits()) return;
       const s = SKY_STATE, weight = { day: s.day * (1 - s.dusk), dusk: s.dusk, night: s.night };   // (a photo without any weight at this hour changes nothing)
-      const key = [s.day, s.dusk, s.night, s.sinElev].map(v => Math.round(v * 30)).join(',') + ',' + Math.round((s.overcast || 0) * 4) + '|' + Object.keys(envPhotoTextures).filter(k => envPhotoTextures[k] && weight[k] > 0).join('+') + envPhotosReady(s) + (envNightTop(s) < 1e4 ? 'LA' : '');
+      const key = [s.day, s.dusk, s.night, s.sinElev].map(v => Math.round(v * 30)).join(',') + ',' + Math.round((s.overcast || 0) * 4) + '|' + Object.keys(envPhotoTextures).filter(k => envPhotoTextures[k] && weight[k] > 0).join('+') + envPhotosReady(s);
       if (key === s.envKey) return;
       s.envKey = key;
       // The sky alone, for the lake's reflections (only when the light itself has changed)
@@ -490,7 +495,7 @@ function updateEnvironment() {
         u.weights.value.set(s.day * (1 - s.dusk), s.dusk, s.night);
         // Measured: the photos' skies average about 1.16 (day), 0.82 (sunset) and 0.28 (night). These
         // gains make the sky light about a fifth of direct sun by day, and starlight dim at night.
-        u.gains.value.fromArray(KELO_LIGHTING.envGains); if (u.nightTop) u.nightTop.value = envNightTop(s);
+        u.gains.value.fromArray(KELO_LIGHTING.envGains);
       }
       // (the same texture either way: the sky is drawn into it until the photos are in)
       envTarget = envDrawInto(envTarget, havePhotos ? envScene : skyEnvScene);
@@ -568,6 +573,27 @@ function applySkyForHour(hour, dayOfYear) {
       updateCloudLight();
       updateEnvironment();
     }
+
+// LA's shade by day. A wall or a porch out of the sun is lit by the blue sky and by what the sunlit paving, sand and house fronts throw back, a fifth
+// to a quarter of the sun's own light; here the shade had a tenth of it, and awnings, arcades and fronts that look north stood nearly black at noon
+// (BUG-732). Both go into the one light from all round that every shader reads already: the sky's share from above, the ground's from below, so
+// there is nothing more to draw. (sky: the picture of the sky the shade is lit by already is far too blue for it, this evens it out: measured with a grey card,
+// scripts/la-shade.cjs, 9/16/23 % of the full sun before, 20/25/30 now) None by night, less in rain, and none while he or the lens is in a room, which has its own lamps.
+const LA_SHADE = { give: 0.16, sky: [0.78, 0.74, 0.66], light: 0.2, on: false, base: new THREE.Color(), ground: new THREE.Color(), addSky: new THREE.Color(), addGround: new THREE.Color(), room: 0, was: -1 };
+function laShadeSet(s) {
+      const S = LA_SHADE; S.on = Boolean(typeof laTrip !== 'undefined' && laTrip && laTrip.inLA && s.day > 0.01); S.was = -1;
+      S.base.copy(hemiLight.color); S.ground.copy(hemiLight.groundColor);
+      if (!S.on) return;
+      const E = sunLight.intensity * Math.max(0, s.lightDir.y) * (1 - s.night) * (1 - 0.6 * s.overcast) / hemiLight.intensity;   // (what falls on level ground; the light's own strength is taken out again, rain dims that afterwards)
+      S.addGround.copy(sunLight.color).multiplyScalar(E * S.give); S.addSky.fromArray(S.sky).multiplyScalar(E * S.light);
+      laShadeMix();
+    }
+function laShadeMix(dt = 0) {   // (every frame: it goes and comes with the room he is in, slowly, as the eye gets used to a room: the street outside is seen through the door)
+      const S = LA_SHADE, to = shadowIndoors() ? 1 : 0; S.room += Math.max(-dt * 0.6, Math.min(dt * 0.6, to - S.room)); if (!S.on || S.was === S.room) return;
+      S.was = S.room; const k = 1 - S.room;
+      hemiLight.color.copy(S.base).add(_laShade.copy(S.addSky).multiplyScalar(k)); hemiLight.groundColor.copy(S.ground).add(_laShade.copy(S.addGround).multiplyScalar(k));
+    }
+const _laShade = new THREE.Color();
 
 // How dark it is outside (0 day, 1 night): used for lamps
 function skyDarkness() {
@@ -765,12 +791,35 @@ function updateRealism(t, dt) {
       shadowSnapC.copy(shadowSnapX).multiplyScalar(su).addScaledVector(shadowSnapY, sv).addScaledVector(L, sw);
       sunLight.target.position.copy(shadowSnapC);
       sunLight.position.copy(shadowSnapC).addScaledVector(L, 150);
+      // (in a room the walls keep all of it out, as ever: a paler shadow would let the evening in through them)
+      shadowRoom += Math.max(-dt * 2, Math.min(dt * 2, (shadowIndoors() ? 1 : 0) - shadowRoom));
+      laShadeMix(dt);
+      const soft = shadowSoftness(L.y, SKY_STATE.night, shadowRoom, typeof rainShown === 'number' ? rainShown : 0);
+      if (sunLight.shadow.kindness === undefined || sunLight.shadow.radius !== sunLight.shadow.kindness) sunLight.shadow.sharp = sunLight.shadow.radius;   // (the graphics level's own number, js/look.js, set anew with every change of level)
+      sunLight.shadow.intensity = soft.k; sunLight.shadow.radius = sunLight.shadow.kindness = sunLight.shadow.sharp * soft.wide;
       updateGrassTufts();
       if (typeof updateRealisticWater === 'function') updateRealisticWater(t);
       if (typeof updateWeldingStudio === 'function') updateWeldingStudio(t);
       trackFrameRate(dt);
     }
 
+// How dark and how sharp the world's one great shadow is. With the sun low its light comes through far more air and most of what
+// throws a shadow is far away: paler and wider at the edge (palm crowns 100 units off lay as hard blue patches on the station's
+// steel, BUG-735). The moon's shadows are faint. Two numbers the shaders read anyway: no cost. up: the light's height, 0 to 1
+const _shadowSoft = { k: 1, wide: 1 };
+let shadowRoom = 0;
+// (in the rain the light comes from the whole cloud: a palm throws no black palm on the ground, only a dim one with no edge)
+function shadowSoftness(up, night, room = 0, rain = 0) {
+      const t = Math.min(1, Math.max(0, (up - 0.06) / 0.26)), s = t * t * (3 - 2 * t), n = Math.min(1, Math.max(0, night || 0));
+      _shadowSoft.k = (0.6 + 0.4 * s) * (1 - n) + 0.38 * n; _shadowSoft.k *= 1 - 0.78 * rain; _shadowSoft.k += (1 - _shadowSoft.k) * room;
+      _shadowSoft.wide = (2.4 - 1.4 * s) * (1 - n) + 2.6 * n; _shadowSoft.wide += (3 - _shadowSoft.wide) * rain;
+      return _shadowSoft;
+    }
+const shadowLens = { at: 0, in: false };
+function shadowIndoors() {   // he, or the lens without him, in a room (looked at five times a second)
+      const now = performance.now(); if (now - shadowLens.at < 200) return shadowLens.in; shadowLens.at = now;
+      return shadowLens.in = Boolean(typeof skinIndoors === 'function' && skinIndoors() || typeof fcamRoomAt === 'function' && fcamRoomAt(camera.position));
+    }
 // Half-width of the sun's shadow box for a camera this far from what it looks at (steps of 6 units)
 function shadowRangeFor(q, dist) {
       const want = Math.max(24, Math.min(q.shadowRange, dist * 0.95 + 10));
@@ -1250,6 +1299,7 @@ function resizePostProcessing() {
     }
 
 function renderWorld() {
+      if (typeof laTownJoinFrame === 'function') laTownJoinFrame();   // (LA's houses drawn together, js/latrain.js)
       if (postComposer) postComposer.render();
       else renderer.render(scene, camera);
     }
@@ -1827,6 +1877,7 @@ function fireflyPlace(i) {
     // 5. Rain puddles along Main Street (open street, clear of every building; js/weather.js scatters the rest)
     puddleGroup = new THREE.Group();
     const pudMat = new THREE.MeshStandardMaterial({ color: 0x64748b, roughness: 0.06, metalness: 0.35, envMapIntensity: 1.4, transparent: true, opacity: 0, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
+    if (typeof puddleOutline === 'function') puddleOutline(pudMat);
     if (typeof materialReflections === 'function') pudMat.envMap = materialReflections();
     const pudGeo = new THREE.CircleGeometry(1, 14).rotateX(-Math.PI / 2);
     [[0, -10, 1.3], [-10, -6.5, 1.6], [10, -7, 1.2], [-18, -7, 1.4], [-14, -8.5, 1.2]].forEach(([px, pz, r]) => {
@@ -1917,13 +1968,16 @@ function fireflyPlace(i) {
 
     // Rain puddles & wet sheen
     if (puddleGroup) {
-      const wantPud = raining ? 0.48 : 0;
-      puddleGroup.userData.mat.opacity += (wantPud - puddleGroup.userData.mat.opacity) * 0.04;
+      // (they fill and dry with the ground, js/weather.js: they went as soon as the rain stopped)
+      const wetNow = typeof wetShown === 'number' ? wetShown : raining ? 1 : 0;
+      puddleGroup.userData.mat.opacity = Math.min(1, wetNow * 1.4) * 0.6; if (puddleGroup.userData.mat.userData.fill) puddleGroup.userData.mat.userData.fill.value = wetNow;
       puddleGroup.visible = puddleGroup.userData.mat.opacity > 0.01;
     }
     roadMats.forEach(r => {
-      const targetR = raining ? Math.min(r.baseR, 0.22) : r.baseR;
-      const targetEnv = raining ? Math.max(r.baseEnv, 1.35) : r.baseEnv;
+      // (the shaders wet the road by themselves, js/matterstate.js; at 0.22 with that on top it threw the sun back like glass. Low has only this)
+      const wetHere = raining && !(typeof matterWets === 'function' && matterWets());
+      const targetR = wetHere ? Math.min(r.baseR, 0.7) : r.baseR;
+      const targetEnv = wetHere ? Math.max(r.baseEnv, 1.1) : r.baseEnv;
       r.m.roughness += (targetR - r.m.roughness) * 0.05;
       r.m.envMapIntensity += (targetEnv - (r.m.envMapIntensity || 1)) * 0.05;
     });

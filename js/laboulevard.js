@@ -6,7 +6,7 @@
 // short of a street's end. Traffic keeps to its inner lane (LA_LANE_INNER 2.8 units from the centre line): the
 // widest car (the pickup, 2.03 m) passes 0.14 m clear of the kerb.
 
-const LA_MEDIAN = { half: 0.95, palmEvery: 19.2, shrubEvery: 3.2, streets: ['Beachfront Boulevard', 'Ocean Avenue'] };
+const LA_MEDIAN = { half: 0.95, palmEvery: 19.2, streets: ['Beachfront Boulevard', 'Ocean Avenue'] };
 
 // The medians' pieces, LA-local: [{ z, x0, x1 }] along each boulevard, between its crossings
 function laMedianPlan(W) {
@@ -27,14 +27,13 @@ function* laBuildMedians(W) {
       if (!plan.length) return;
       const M = laMaterials(), g = new THREE.Group(), C = LA_CURB, w = LA_MEDIAN.half * 2;
       g.name = 'la-medians';
-      const grass = new THREE.MeshStandardMaterial({ color: 0x5f8a3c, roughness: 0.95 }), shrub = new THREE.MeshStandardMaterial({ color: 0x3f6b2e, roughness: 0.9 });
+      const stone = laFloor('gravel', { color: 0xb09a78 });   // (crushed stone; its plants: js/lapaving.js laPlantMedians)
       const palms = [];
       for (const p of plan) {
         yield;
         const l = p.x1 - p.x0, cx = (p.x0 + p.x1) / 2;
         laBox(g, l, C, w, laFloor('concrete', { size: null, color: 0xaaa69d }), cx, C / 2, p.z);                          // the kerb
-        laBox(g, l - 0.3, 0.04, w - 0.3, grass, cx, C + 0.02, p.z, { shadow: false });
-        for (let x = p.x0 + 1.6; x < p.x1 - 1.0; x += LA_MEDIAN.shrubEvery) laBox(g, 0.9, 0.55, 0.9, shrub, x, C + 0.28, p.z);
+        laBox(g, l - 0.3, 0.04, w - 0.3, stone, cx, C + 0.02, p.z, { shadow: false });
         const n = Math.max(1, Math.floor(l / LA_MEDIAN.palmEvery));
         for (let i = 0; i < n; i++) palms.push({ x: p.x0 + (i + 0.5) * l / n, z: p.z });
       }
@@ -62,7 +61,7 @@ function* laBuildBikePath(W) {
       const red = typeof surfaceMaterial === 'function' ? surfaceMaterial('asphalt', 0x9b5648) : new THREE.MeshStandardMaterial({ color: 0x9b5648, roughness: 0.94 }), M = laMaterials();
       laBox(g, B.x1 - B.x0, 0.02, l, red, B.mid, y + 0.01, cz, { shadow: false });
       [B.x0 + 0.12, B.x1 - 0.12].forEach(x => laBox(g, 0.12, 0.012, l, M.paint, x, y + 0.026, cz, { shadow: false }));
-      for (let z = B.z0 + 1; z < B.z1 - 2; z += 4.8) laBox(g, 0.12, 0.012, 2.4, M.yellow, B.mid, y + 0.026, z + 1.2, { shadow: false });
+      for (let z = B.z0 + 1; z < B.z1 - 2; z += 4.8) laBox(g, 0.12, 0.012, 2.4, M.lineYellow, B.mid, y + 0.026, z + 1.2, { shadow: false });
       yield;
       // the bike symbols, one in each lane facing its way
       const icon = (x, z, dir) => {

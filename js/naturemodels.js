@@ -403,7 +403,7 @@ if (typeof buildDistantForest === 'function') {
 // LA loads later (js/laloader.js), so its world is looked for once a second. The palms keep their spots, heights,
 // leans, tints, materials and GPU sway; the trunk takes the Blender trunk's section (flared foot, leaf-base rings)
 // and the crown the Blender fan-leaf crown with its skirt of dead leaves. No winter in LA: nothing seasonal here.
-const NATURE_PALM_GREEN = 0x3f6e2a, NATURE_PALM_TIP = 0x9aa84a, NATURE_PALM_DEAD = 0x7a5a34;   // js/lacity.js's own
+const NATURE_PALM_GREEN = 0x465c33, NATURE_PALM_TIP = 0x8c935c, NATURE_PALM_DEAD = 0x6e695f, NATURE_PALM_PALE = 0x99938a;   // (a fan palm's dusty green; its dead leaves grey-brown, bleached at the ends: they were rust red)
 function naturePalmGeometries(parts) {
       const U = NATURE_UPM, src = parts.get('palm_trunk'), fans = parts.get('palm_fans'), skirt = parts.get('palm_skirt');
       if (!src || !fans || !skirt || typeof farmJoinGeos !== 'function') return null;
@@ -429,13 +429,21 @@ function naturePalmGeometries(parts) {
         ['uv', 'keloSway'].forEach(k => { if (q.attributes[k]) q.deleteAttribute(k); });
         return q;
       };
-      const crown = farmJoinGeos([colour(fans, NATURE_PALM_GREEN, NATURE_PALM_TIP), colour(skirt, NATURE_PALM_DEAD, NATURE_PALM_DEAD)]);
+      const crown = farmJoinGeos([colour(fans, NATURE_PALM_GREEN, NATURE_PALM_TIP), colour(skirt, NATURE_PALM_DEAD, NATURE_PALM_PALE)]);
       const cp = crown.attributes.position, sw = new Float32Array(cp.count);
       let far = 0; for (let i = 0; i < cp.count; i++) far = Math.max(far, Math.hypot(cp.getX(i), cp.getZ(i)));
       for (let i = 0; i < cp.count; i++) sw[i] = Math.pow(Math.min(1, Math.hypot(cp.getX(i), cp.getZ(i)) / (far || 1)), 1.4) * 2.4;
       crown.setAttribute('keloSway', new THREE.BufferAttribute(sw, 1));
+      natureRoundUV(trunk);
       [trunk, crown].forEach(g => { g.computeBoundingSphere(); g.userData.natureShared = true; });
       return { trunk, crown };
+    }
+// The picture goes once round a trunk: on its last side from 0.94 on to 1.06, not back to 0.06, or the whole bark lies on that one side again,
+// squeezed and the wrong way round (it read as a seam). For triangles with corners of their own
+function natureRoundUV(g) {
+      const U = g.attributes.uv; if (!U || g.index) return g;
+      for (let t = 0; t + 2 < U.count; t += 3) { const u = [0, 1, 2].map(k => U.getX(t + k)); if (Math.max(...u) - Math.min(...u) > 0.5) u.forEach((v, k) => { if (v < 0.5) U.setX(t + k, v + 1); }); }
+      U.needsUpdate = true; return g;
     }
 // Every planting laPalms (js/lacity.js) made: the streets', and the ones other builders asked for (js/lalook.js
 // laLookExtraPalms: the beach shops' plaza, the display lot). Each is a trunk mesh with its crown right after it.
@@ -448,8 +456,9 @@ function natureLaPalms() {
       if (!pairs.length) return;
       laWorld.natureDone = true;
       natureWhenLoaded('palm', parts => {
-        const G = naturePalmGeometries(parts);
+        const G = naturePalmGeometries(parts), far = parts.get && parts.get('palm_fans_far') ? naturePalmGeometries(new Map(['trunk', 'fans', 'skirt'].map(k => ['palm_' + k, parts.get('palm_' + k + '_far')]))) : null;
         if (!G) return;
+        if (far) pairs.forEach(([t, c]) => { t.userData.farGeo = far.trunk; c.userData.farGeo = far.crown; });
         pairs.forEach(([trunks, crowns]) => {
           // (the drawn ones are let go of: nothing else uses them, BUG-221)
           for (const [m, g] of [[trunks, G.trunk], [crowns, G.crown]]) { const was = m.geometry; m.geometry = g; if (was !== g && was && was.dispose) was.dispose(); }
@@ -535,9 +544,9 @@ function natureLaPlanters(root) {
         else if (o.geometry.type === 'CylinderGeometry' && p.radiusTop === 7.5 && p.height === 0.5) found.push([o, 'round', 15, 0.5]);
       });
       if (!found.length) return 0;
-      if (!natureLaPlanterMats) natureLaPlanterMats = { concrete: new THREE.MeshStandardMaterial({ color: 0xb9b2a6, roughness: 0.85 }), soil: new THREE.MeshStandardMaterial({ color: 0x4a3a2a, roughness: 1 }) };
+      if (!natureLaPlanterMats) natureLaPlanterMats = { concrete: laFloor('cast', { color: 0xb3ada1 }), soil: laFloor('soil', { color: 0x6b5744 }), shrub: new THREE.MeshStandardMaterial({ color: 0x51653d, roughness: 0.95 }) };
       found.forEach(([m, kind, size, h]) => {
-        const hedgeMat = m.material, top = m.position.y + h / 2;
+        const top = m.position.y + h / 2;
         m.material = natureLaPlanterMats.concrete;           // the planter's wall
         m.userData.naturePlanter = true;
         const soil = new THREE.Mesh(kind === 'box' ? new THREE.BoxGeometry(size - 0.5, 0.04, size - 0.5) : new THREE.CylinderGeometry(size / 2 - 0.25, size / 2 - 0.25, 0.04, 24), natureLaPlanterMats.soil);
@@ -548,7 +557,7 @@ function natureLaPlanters(root) {
         if (kind === 'box') { const e = size / 2 - 0.75; [[-1, -1], [0, -1], [1, -1], [1, 0], [1, 1], [0, 1], [-1, 1], [-1, 0]].forEach(([a, b]) => spots.push([a * e, b * e])); }
         else for (let k = 0; k < 18; k++) { const a = k / 18 * Math.PI * 2; spots.push([Math.cos(a) * (size / 2 - 0.8), Math.sin(a) * (size / 2 - 0.8)]); }
         spots.forEach(([dx, dz], k) => {
-          const s = new THREE.Mesh(shrub, hedgeMat);
+          const s = new THREE.Mesh(shrub, natureLaPlanterMats.shrub);
           s.position.set(m.position.x + dx, top, m.position.z + dz);
           s.rotation.y = k * 1.7;
           s.scale.set(1, 0.62, 1);

@@ -1879,7 +1879,7 @@ function fcamRowKeep(c, now) {
     const g = new THREE.InstancedMesh(q.geometry, q.material, 1);
     q.getMatrixAt(c.i, fcamRowM); g.setMatrixAt(0, fcamRowM);
     if (q.instanceColor) { const col = new THREE.Color(); q.getColorAt(c.i, col); g.setColorAt(0, col); }
-    g.castShadow = q.castShadow; g.receiveShadow = q.receiveShadow; g.layers.mask = q.layers.mask; g.renderOrder = q.renderOrder; g.frustumCulled = false;
+    g.castShadow = q.castShadow || Boolean(q.userData.rowCasts); g.receiveShadow = q.receiveShadow; g.layers.mask = q.layers.mask; g.renderOrder = q.renderOrder; g.frustumCulled = false;
     g.position.copy(q.position); g.userData.keloStandIn = true; g.userData.castLocked = true;
     q.parent.add(g); g.updateMatrixWorld(true);
     return g;

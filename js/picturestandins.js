@@ -12,9 +12,8 @@ const PICTURE_MEANS = {
   'blender/precast_panel_diff_1k.webp': 0x9c9894,
   'blender/precast_panel_nor_gl_1k.webp': 0x8080fd,
   'blender/precast_panel_rough_1k.webp': 0xadadad,
-  'cc0/beige_wall_001_diff_1k.webp': 0x9e8d78,
-  'cc0/beige_wall_001_nor_gl_1k.webp': 0x8080fd,
-  'cc0/beige_wall_001_rough_1k.webp': 0x9e9e9e,
+  'cc0/beige_wall_002_diff_1k.webp': 0x836f56,
+  'cc0/beige_wall_002_nor_gl_1k.webp': 0x8080f9,
   'cc0/brown_leather_diff_1k.webp': 0xcac8bd,
   'cc0/brown_leather_nor_gl_1k.webp': 0x7e7dfa,
   'cc0/brown_leather_rough_1k.webp': 0xa9a9a9,
@@ -81,6 +80,19 @@ const PICTURE_MEANS = {
   'cc0/wood_table_worn_rough_1k.webp': 0xb9b9b9,
   'cc0/worn_asphalt_diff_1k.webp': 0x3c3a37,
   'cc0/worn_asphalt_nor_gl_512.webp': 0x8080e3,
+  'farm/crop_bean.webp': 0x6d0245,
+  'farm/crop_canola_flower.webp': 0xafabae,
+  'farm/crop_canola_leafy.webp': 0xbe03ba,
+  'farm/crop_canola_pod.webp': 0x777972,
+  'farm/crop_carrot.webp': 0x74075b,
+  'farm/crop_corn_leafy.webp': 0x910577,
+  'farm/crop_corn_top.webp': 0xc309b7,
+  'farm/crop_ground.webp': 0xb7deb3,
+  'farm/crop_hay.webp': 0xb5049d,
+  'farm/crop_potato.webp': 0x9d0c7f,
+  'farm/crop_squash.webp': 0xaf08a4,
+  'farm/crop_wheat_ear.webp': 0x7d7986,
+  'farm/crop_wheat_leafy.webp': 0x96066d,
   'terrain/crushed.jpg': 0x7c7c78,
   'terrain/dirt.jpg': 0x6c543e,
   'terrain/grass.jpg': 0x465725,
@@ -92,13 +104,15 @@ const PICTURE_MEANS = {
   'terrain/snow.jpg': 0xe9ecf3,
   'waternormals.jpg': 0x7f7ffa
 };
-const pictureStandIns = new WeakSet(), pictureLost = new WeakSet(), pictureDots = new Map();
+const pictureStandIns = new WeakSet(), pictureComing = new WeakSet(), pictureLost = new WeakSet(), pictureDots = new Map();
 // Is there a picture, and is it the real one?
 const pictureIsHere = t => Boolean(t && t.image) && !pictureStandIns.has(t);
 // Still to come? (not one whose file failed: that one keeps its plain colour)
-const pictureOnItsWay = t => pictureStandIns.has(t) && !pictureLost.has(t);
+const pictureOnItsWay = t => pictureComing.has(t) && !pictureLost.has(t);
 function pictureStandIn(texture, url) {
-      const at = url.indexOf('assets/textures/'), mean = at < 0 ? undefined : PICTURE_MEANS[url.slice(at + 16)];
+      const at = url.indexOf('assets/textures/'); if (at < 0) return;
+      pictureComing.add(texture);
+      const mean = PICTURE_MEANS[url.slice(at + 16)];
       if (mean === undefined || typeof document === 'undefined') return;
       let dot = pictureDots.get(mean);
       if (!dot) {
@@ -116,12 +130,12 @@ const PICTURE_AGAIN_MS = [1500, 6000, 20000, 60000];
 function pictureAsk(texture, load, onError, tried = 0) {
       load(e => {
         if (tried) pictureLost.add(texture);
-        if (tried < PICTURE_AGAIN_MS.length && pictureStandIns.has(texture)) setTimeout(() => pictureAsk(texture, load, onError, tried + 1), PICTURE_AGAIN_MS[tried]);
+        if (tried < PICTURE_AGAIN_MS.length && pictureComing.has(texture)) setTimeout(() => pictureAsk(texture, load, onError, tried + 1), PICTURE_AGAIN_MS[tried]);
         else if (onError) onError(e);
       });
     }
 // The real one is here. (its place on the graphics card was made for one point: that goes first)
-function pictureArrived(texture) { if (pictureStandIns.delete(texture)) texture.dispose(); }
+function pictureArrived(texture) { pictureComing.delete(texture); if (pictureStandIns.delete(texture)) texture.dispose(); }
 // Those a material still waits for, its own and what its dressing added (known once its shader is made), into `into`
 function picturesOnTheirWay(m, into) {
       const look = t => { if (t && t.isTexture && pictureOnItsWay(t)) into.add(t); };

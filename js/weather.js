@@ -22,6 +22,23 @@ let puddleGroup = null;
 let iceSheet = null;
 let iceHoleMesh = null;
 let rainShown = 0;   // eased 0..1: how hard it is raining on screen
+// A puddle lies as the ground lets it: a round patch cut to an uneven, soft-edged pool, each its own, that draws in as it dries
+// (material.userData.fill: how wet it is, 0..1). For flat circles of radius 1, instanced or one by one.
+function puddleOutline(mat) {
+      const fill = mat.userData.fill = { value: 1 };
+      mat.onBeforeCompile = sh => {
+        sh.uniforms.puddleFill = fill;
+        sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec2 vPool; varying vec2 vPoolAt;')
+          .replace('#include <project_vertex>', '#include <project_vertex>\n\tvPool = uv * 2.0 - 1.0;\n\t{ vec4 c = vec4( 0.0, 0.0, 0.0, 1.0 );\n\t#ifdef USE_INSTANCING\n\tc = instanceMatrix * c;\n\t#endif\n\tvPoolAt = ( modelMatrix * c ).xz; }');
+        sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nuniform float puddleFill; varying vec2 vPool; varying vec2 vPoolAt;')
+          .replace('#include <color_fragment>', `#include <color_fragment>
+	{ float a = atan( vPool.y, vPool.x ), s = dot( floor( vPoolAt + 0.25 ), vec2( 1.7, 2.3 ) );
+	float edge = ( 0.66 + 0.13 * sin( a * 2.0 + s ) + 0.09 * sin( a * 3.0 + s * 2.1 ) + 0.05 * sin( a * 7.0 + s * 0.7 ) + 0.025 * sin( a * 13.0 + s ) ) * ( 0.45 + 0.55 * puddleFill );
+	diffuseColor.a *= 1.0 - smoothstep( edge - 0.1, edge, length( vPool ) ); }`);
+      };
+      mat.customProgramCacheKey = () => 'puddle';
+      return mat;
+    }
 let wetShown = 0;    // eased 0..1: how wet the ground looks (dries slower than the rain stops)
 let iceTesting = false;
 let lastRainReaction = 0;
@@ -128,6 +145,7 @@ function buildPuddles() {
       puddleGroup = new THREE.Group();
       const rng = typeof makeRng === 'function' ? makeRng('kelo1-puddles') : Math.random;
       const mat = new THREE.MeshStandardMaterial({ color: 0x51677d, roughness: 0.04, metalness: 0.35, transparent: true, opacity: 0, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2 });
+      puddleOutline(mat);
       if (typeof materialReflections === 'function') { mat.envMap = materialReflections(); mat.envMapIntensity = 1.1; }
       let placed = 0;
       for (let i = 0; i < 900 && placed < 48; i++) {
@@ -348,10 +366,10 @@ function updateWeatherLook(t, dt) {
           p.needsUpdate = true;
         }
       }
-      // Wet ground: darker and glossier, with puddles that fill and shrink away
+      // Wet ground: darker, a little smoother, with puddles that fill and shrink away
       if (typeof terrainGroundMesh !== 'undefined' && terrainGroundMesh) {
         const m = terrainGroundMesh.material;
-        m.roughness = 0.95 - 0.4 * wetShown;
+        m.roughness = 0.95 - 0.12 * wetShown;
         m.color.setScalar(1 - 0.22 * wetShown);
       }
       if (puddleGroup) {

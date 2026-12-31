@@ -184,13 +184,22 @@ const LOOK_BUMP_OK = (function lookPatchBump() {
       C.bumpmap_pars_fragment = C.bumpmap_pars_fragment.replace(line, 'vec3 keloN = abs( fDet ) * surf_norm - vGrad;\n\t\treturn dot( keloN, keloN ) > 0.0 ? normalize( keloN ) : surf_norm;');
       return true;
     })();
+// A pale shadow (js/realism.js shadowSoftness: a low sun, the moon) is pale only where it is thrown from far off, 24 to 60 units: a palm's
+// across the square, a hill's. A room's own roof and walls keep all of it out, wherever the lens stands (paled everywhere, the moon shone
+// into every dark room looked into). The light's depth goes over 319 units (its camera's near 1, far 320). Asked only in such a shadow
+const LOOK_SHADOW_FAR = `if ( shadowIntensity < 1.0 && shadow < 1.0 ) {
+				float off = 3.0 - textureLod( shadowMap, vec3( shadowCoord.xy, shadowCoord.z - 0.075 ), 0.0 ) - textureLod( shadowMap, vec3( shadowCoord.xy, shadowCoord.z - 0.125 ), 0.0 ) - textureLod( shadowMap, vec3( shadowCoord.xy, shadowCoord.z - 0.19 ), 0.0 );
+				shadowIntensity = mix( 1.0, shadowIntensity, off / 3.0 );
+			}
+			`;
 // The sun's shadow edge: three.js turns its five samples by chance from pixel to pixel. Where the sun only grazes a side the edge is
 // stretched over many pixels, and that showed as a grainy, ragged border (BUG-339). The same five for every pixel: each is already
 // the mean of four texels, and they lie close enough together to run into one another.
 const LOOK_SHADOW_OK = (function lookPatchShadowGrain() {
       const C = THREE.ShaderChunk, line = 'float phi = interleavedGradientNoise( gl_FragCoord.xy ) * PI2;', S = C.shadowmap_pars_fragment || '', i = S.indexOf('float getShadow('), j = S.indexOf(line, i);
       if (i < 0 || j < 0) return false;
-      C.shadowmap_pars_fragment = S.slice(0, j) + 'const float phi = 0.45;' + S.slice(j + line.length);
+      const end = 'return mix( 1.0, shadow, shadowIntensity );', k = S.indexOf(end, j);
+      C.shadowmap_pars_fragment = S.slice(0, j) + 'const float phi = 0.45;' + (k < 0 ? S.slice(j + line.length) : S.slice(j + line.length, k) + LOOK_SHADOW_FAR + S.slice(k));
       return true;
     })();
 let lookMistShown = 0;
@@ -226,6 +235,7 @@ function lookSyncFog(dt) {
         // (between the last of the dusk and a moon well up nothing lit the valley: at 21:30 he was a black shape on black grass)
         const dark = !(typeof laTrip !== 'undefined' && laTrip && laTrip.inLA) && s.sinElev < -0.03 ? Math.min(1, (-0.03 - s.sinElev) / 0.05) * (1 - Math.min(1, Math.max(0, (MOON_DIR.y - 0.08) / 0.4)) * s.night) : 0;
         if (dark > 0) { hemiLight.intensity += LOOK.dark.hemi * dark; renderer.toneMappingExposure += LOOK.dark.exposure * dark; }
+        if (typeof laShadeSet === 'function') laShadeSet(s);
       };
       const origApply = applyGraphicsLevel;
       applyGraphicsLevel = function () {
@@ -637,7 +647,7 @@ vec3 keloTex( sampler2D m, vec2 uv )`)
 	#endif`)
             .replace('roughnessFactor = kRough;', `roughnessFactor = kRough;
 	#if KELO_BLEND > 0
-	roughnessFactor = mix( roughnessFactor, 0.35, kWet * 0.8 );
+	roughnessFactor = mix( roughnessFactor, 0.78, kWet * 0.8 );   // (earth and grass soak it up; the puddles mirror)
 	#endif`);
         };
         return mat;
@@ -861,19 +871,24 @@ const LOOK_KELO_U = { lookRimCol: { value: new THREE.Color(0, 0, 0) } };
 // Building finishes (js/materials.js finishMaterial: siding, brick, plaster, cladding, painted wood,
 // stone, concrete...) get the wear real walls have: darker and rougher splash and grime near the ground,
 // faint rain streaks running down, a little colour variation board to board. Shader only, all levels.
+// What is laid in boards or sheets varies by the board, with an edge between two; render, stone, brick and concrete have none:
+// there the shade drifts softly and the rain's marks have no straight sides (square patches stood on every shaded wall of LA).
+const LOOK_WEATHER_BOARDS = new Set(['siding', 'cladding', 'paintedwood', 'shingles', 'metalroof']);
+const LOOK_WEATHER_NOISE = 'float lookWHash( vec2 p ) { vec3 q = fract( p.xyx * 0.1031 ); q += dot( q, q.yzx + 33.33 ); return fract( ( q.x + q.y ) * q.z ); }\nfloat lookWNoise( vec2 p ) { vec2 i = floor( p ), f = fract( p ); f = f * f * ( 3.0 - 2.0 * f ); return mix( mix( lookWHash( i ), lookWHash( i + vec2( 1.0, 0.0 ) ), f.x ), mix( lookWHash( i + vec2( 0.0, 1.0 ) ), lookWHash( i + vec2( 1.0, 1.0 ) ), f.x ), f.y ); }\n';
 const LOOK_WEATHER_KEYS = new Set(['siding', 'brick', 'plaster', 'cladding', 'paintedwood', 'stone', 'riverstone', 'concrete', 'shingles', 'metalroof']);
 function lookWeatherMaterial(m, key) {
       if (!m || !m.isMeshStandardMaterial || m.userData.lookWeather || !LOOK_WEATHER_KEYS.has(key)) return;
       m.userData.lookWeather = true;
-      const prev = m.onBeforeCompile, W = LOOK.weather, roof = key === 'metalroof' || key === 'shingles';
+      const prev = m.onBeforeCompile, W = LOOK.weather, roof = key === 'metalroof' || key === 'shingles', soft = !LOOK_WEATHER_BOARDS.has(key);
       m.onBeforeCompile = function (shader, r) {
         if (prev && prev !== THREE.Material.prototype.onBeforeCompile) prev.call(this, shader, r);
         shader.vertexShader = 'varying vec3 vLookObj;\nvarying vec3 vLookW;\nvarying float vLookUp;\n' + shader.vertexShader.replace('#include <project_vertex>', '#include <project_vertex>\n\tvLookObj = transformed;\n\t\n#ifdef USE_BATCHING\n\tvLookW = ( modelMatrix * batchingMatrix * vec4( transformed, 1.0 ) ).xyz;\n#else\n\tvLookW = ( modelMatrix * vec4( transformed, 1.0 ) ).xyz;\n#endif\n\tvLookUp = abs( normalize( objectNormal ).y );');
-        shader.fragmentShader = 'varying vec3 vLookObj;\nvarying vec3 vLookW;\nvarying float vLookUp;\n' + shader.fragmentShader
+        shader.fragmentShader = 'varying vec3 vLookObj;\nvarying vec3 vLookW;\nvarying float vLookUp;\n' + (soft ? LOOK_WEATHER_NOISE : '') + shader.fragmentShader
           .replace('#include <color_fragment>', `#include <color_fragment>
 	{
-		float lh = fract( sin( dot( floor( vLookW.xz * 3.1 ) + floor( vLookW.y * 0.7 ), vec2( 12.9898, 78.233 ) ) ) * 43758.5453 );
-		float streak = fract( sin( floor( ( vLookW.x + vLookW.z ) * 9.0 ) * 91.7 ) * 4375.85 );
+		${soft ? `vec2 lw = vec2( mod( vLookW.x + vLookW.z, 4096.0 ), vLookW.y );
+		float lh = lookWNoise( lw * vec2( 0.55, 0.4 ) ), streak = lookWNoise( vec2( lw.x * 2.6, lw.y * 0.16 ) );` : `float lh = fract( sin( dot( floor( vLookW.xz * 3.1 ) + floor( vLookW.y * 0.7 ), vec2( 12.9898, 78.233 ) ) ) * 43758.5453 );
+		float streak = fract( sin( floor( ( vLookW.x + vLookW.z ) * 9.0 ) * 91.7 ) * 4375.85 );`}
 		${roof ? `diffuseColor.rgb *= 0.94 + 0.08 * lh;` : `
 		float grime = ( 1.0 - smoothstep( 0.0, ${W.grimeH.toFixed(2)}, vLookObj.y ) ) * ( 1.0 - smoothstep( 0.5, 0.8, vLookUp ) ); // walls, not floors
 		diffuseColor.rgb *= 1.0 - ${W.grime.toFixed(2)} * grime * ( 0.75 + 0.25 * lh );
@@ -886,7 +901,7 @@ function lookWeatherMaterial(m, key) {
       // (measured on the thing itself, or it knows a batch: js/twins.js)
       if (prev === THREE.Material.prototype.onBeforeCompile) m.userData.batchOwn = m.onBeforeCompile;
       const key0 = m.customProgramCacheKey;
-      m.customProgramCacheKey = function () { return (key0 ? key0.call(this) : '') + '|lookWeather' + (roof ? 'R' : 'W'); };
+      m.customProgramCacheKey = function () { return (key0 ? key0.call(this) : '') + '|lookWeather' + (roof ? 'R' : soft ? 'S' : 'W'); };
       m.needsUpdate = true;
     }
 // --- 6f2. Real photo-scanned surfaces (Poly Haven, CC0) for the building finishes (Medium, High) ----
@@ -1169,7 +1184,7 @@ function lookFrame(now) {
       const s = SKY_STATE, q = graphics();
       LOOK_GROUND_U.keloTime.value = lookTime;
       lookUpdateWindows(now);
-      if (hemiLight) LOOK_KELO_U.lookRimCol.value.copy(hemiLight.color).multiplyScalar(LOOK.kelo.rim * (0.25 + 0.75 * s.day) * (q.grade ? 1 : 0.6));
+      if (hemiLight) LOOK_KELO_U.lookRimCol.value.copy(typeof LA_SHADE !== 'undefined' && LA_SHADE.on ? LA_SHADE.base : hemiLight.color).multiplyScalar(LOOK.kelo.rim * (0.25 + 0.75 * s.day) * (q.grade ? 1 : 0.6));
       LOOK_GROUND_U.keloSunW.value.copy(s.sunDir);
       LOOK_GROUND_U.keloHShadow.value = LOOK_GROUND_U.keloHMap.value && q.groundBlend > 0 ? 1 : 0;
       // Clouds painted into the sky dome (three's Sky, lit by its own sun): Medium and High

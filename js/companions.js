@@ -1457,7 +1457,7 @@ function onCompanionVisitorEvent(kind, visitor, text) {
 // Lying on its rug or parked by his bed it stays where it is while he sleeps or stands about; as he comes walking by it gets up and makes
 // way, and goes back when he is past. (Its rug lies in the only way out from beside his bed: it slept there at night and in the rain, and
 // he was shut in for good, BUG-512)
-function companionMakesWay(c) { return companionInWay(c) || Boolean(state.isWalking) && !state.riding && Math.hypot(state.botPos.x - c.pos.x, state.botPos.z - c.pos.z) < 3; }
+function companionMakesWay(c) { return companionInWay(c) || Boolean(state.isWalking || (typeof hobbyRolls !== 'undefined' && hobbyRolls)) && !state.riding && Math.hypot(state.botPos.x - c.pos.x, state.botPos.z - c.pos.z) < 3; }
 // Lying or sitting where something on wheels is coming: it gets up and goes to the side as well (BUG-710: asleep in the road the mixer went over it)
 const _companionWay = { x: 0, z: 0 };
 function companionInWay(c) { if (!state.riding) return false; _companionWay.x = _companionWay.z = 0; companionFromVehicles(c, _companionWay); return Math.hypot(_companionWay.x, _companionWay.z) > 0.05; }

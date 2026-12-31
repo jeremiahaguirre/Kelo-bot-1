@@ -218,14 +218,58 @@ function startHobbyPlay(hobby) {
 
 const _hpS = new THREE.Vector3(), _hpS2 = new THREE.Vector3();
 // --- The skateboard, ridden: on a paved place, pushed twice, knees bent as it rolls, braked, turned round under him, and back --------------------------------------------
-const HP_SKATE = { push: 1.8, top: 2.5, brake: 1.1, turn: 1.1, deck: 0.17, half: 0.62 };
-// Where he is on a run of length L, t s into it: d (u from its start), v, and what he does
-function hpSkateRun(L, t) {
-      const S = HP_SKATE, a = S.top / S.push, d1 = a * S.push * S.push / 2, d3 = S.top * S.brake / 2, T2 = Math.max(0, (L - d1 - d3) / S.top);
-      if (t < S.push) return { d: a * t * t / 2, does: t < 1.5 ? 'skatePush' : 'skateRide' };   // (his foot is up from the second push then)
-      if (t < S.push + T2) return { d: d1 + S.top * (t - S.push), does: 'skateRide' };
-      const u = Math.min(S.brake, t - S.push - T2); if (t < S.push + T2 + S.brake) return { d: L - d3 + S.top * u - S.top * u * u / (2 * S.brake), does: 'skateRide' };
-      const w = (t - S.push - T2 - S.brake) / S.turn; return { d: L, does: 'skateRide', turn: Math.min(1, w), over: w >= 1 };
+// He looks where he rolls: whoever or whatever comes onto his way (his dog, a ball, a scooter, somebody) he brakes for, steps off beside the board and waits;
+// is it still there after a while he turns round and rolls the other way.
+const HP_SKATE = { push: 1.8, top: 2.5, slow: 2.27, hard: 6.8, turn: 1.1, half: 0.62, low: 0.25, wide: 0.5, wideMover: 0.9, calm: 0.8, patience: 6 };
+// One step of it. S: L, how long his run is; d, how far along it he is; v; does: 'wait' (off the board), 'go', 'brake', 'turn'; t: how long he has done that.
+// room: how far he may roll before he must stand, because of what is on his way (Infinity: nothing is)
+function hpSkateNew(L) { return { L, d: 0, v: 0, does: 'wait', t: HP_SKATE.calm, dir: 1, idle: 0 }; }
+function hpSkateStep(S, dt, room) {
+      const K = HP_SKATE, end = S.L - S.d, left = Math.max(0, Math.min(end, room)), say = w => { S.does = w; S.t = 0; }; S.t += dt;
+      if (S.does === 'wait') {
+        S.v = 0; if (room < 1.2 && end > 1.2) { S.calm = 0; if (S.t > K.patience && S.idle < 1 && S.d > 1.2) { S.idle++; say('turn'); } return S; }
+        S.calm = (S.calm === undefined ? K.calm : S.calm) + dt; if (S.calm >= K.calm) say(end > 1.2 ? 'go' : 'turn'); return S;
+      }
+      if (S.does === 'turn') { if (S.t >= K.turn) { S.dir = -S.dir; S.d = S.L - S.d; S.calm = K.calm; say('wait'); } return S; }
+      const v = S.v; if (S.does === 'go') { S.v = Math.min(K.top, v + K.top / K.push * dt); if (S.v * S.v / (2 * K.slow) + S.v * dt >= left) S.does = 'brake'; }
+      if (S.does === 'brake') S.v = Math.max(0, v - Math.min(K.hard, Math.max(K.slow, left > 1e-3 ? v * v / (2 * left) : K.hard)) * dt);
+      const go = Math.min((v + S.v) / 2 * dt, end); S.d += go; if (go > 0) S.idle = Math.max(0, S.idle - go);
+      if (S.does === 'brake' && S.v < 0.06) { S.v = 0; if (S.L - S.d < 0.3) say('turn'); else { S.calm = 0; say('wait'); } }
+      return S;
+    }
+// What is on his way from p along yaw, up to `far` u: how far he may roll, and what it is. Everything drawn that is not his own, and who has no still shape: his dog, his robot friend, the ball
+const _hpWay = { room: Infinity, what: null };
+// What was only just put down here, or a vehicle that came a moment ago, is not in the index before its round comes by (js/solid.js, seconds): too late for one who rolls. They are looked at at once
+const _hpNews = { last: null, n: 0, at: new Map() };
+function hobbySkateNews(p) {
+      const N = _hpNews, kids = scene.children, look = o => o.traverseVisible(q => { if (q.isMesh && !q.isInstancedMesh && solidThing(q)) { q.updateWorldMatrix(true, false); solidLookAll(q); } });
+      if (N.last !== kids[kids.length - 1] || N.n !== kids.length) { for (let i = kids.length - 1; i >= Math.max(0, kids.length - 12); i--) { const o = kids[i]; if (o !== keloGroup && !o.userData.solidLiving && Math.hypot(o.position.x - p.x, o.position.z - p.z) < 8) look(o); } N.last = kids[kids.length - 1]; N.n = kids.length; }
+      if (typeof vehicleMeshes !== 'undefined') for (const id in vehicleMeshes) {
+        const m = vehicleMeshes[id]; if (!m || !m.parent || Math.hypot(m.position.x - p.x, m.position.z - p.z) > 12) { N.at.delete(id); continue; }
+        const w = N.at.get(id), k = m.position.x + 1e4 * m.position.z + m.rotation.y; if (w !== k) { N.at.set(id, k); look(m); }
+      }
+    }
+function hobbySkateRoom(p, yaw, far, own) {
+      const K = HP_SKATE, W = _hpWay; W.room = Infinity; W.what = null; if (typeof solidNear !== 'function' || typeof solidRoom !== 'function') return W; hobbySkateNews(p);
+      const sx = Math.sin(yaw), sz = Math.cos(yaw), y = keloFloorAt(p.x, p.z), r = K.wideMover, ex = p.x + sx * far, ez = p.z + sz * far, mx = (p.x + ex) / 2, mz = (p.z + ez) / 2, reach = far / 2 + r;
+      const all = solidNear(Math.min(p.x, ex) - r, y + 0.1, Math.min(p.z, ez) - r, Math.max(p.x, ex) + r, y + SOLID.TOP, Math.max(p.z, ez) + r, [...solidOwn(), ...own]), still = [], movers = [];
+      for (const q of all) (solid.frames - q.moved < 90 || solidVehicle(q.o) ? movers : still).push(q);
+      const put = (o, x, z, k, y0, y1, to = movers) => { if (Math.hypot(x - mx, z - mz) < reach + k && y0 < y + SOLID.TOP && y1 > y + 0.1) to.push({ o, i: -1, round: k, x, z, b: [x - k, y0, z - k, x + k, y1, z + k], moved: solid.frames }); };
+      for (const give of solid.living) give(mx, mz, reach, put);
+      // (his dog and his robot friend: one that stands beside his way is passed, one that runs is given room)
+      for (const c of [typeof companionPet !== 'undefined' && companionPet, typeof companionBot !== 'undefined' && companionBot]) if (c && c.pos && c.group && c.group.visible) {
+        const w = _hpNews.at.get(c) || { x: c.pos.x, z: c.pos.z, f: -1e9 }; if (Math.hypot(c.pos.x - w.x, c.pos.z - w.z) > 0.08) { w.x = c.pos.x; w.z = c.pos.z; w.f = solid.frames; } _hpNews.at.set(c, w);
+        put(c.group, c.pos.x, c.pos.z, 0.32, y, y + 1, solid.frames - w.f < 30 ? movers : still);
+      }
+      const F = typeof companionFetch !== 'undefined' && companionFetch, b = F && F.ball; if (b && b.state !== 'kelo') put(companionPet && companionPet.ball, b.x, b.z, 0.12, b.y - 0.12, b.y + 0.12);
+      if (!still.length && !movers.length) return W;
+      // (a kerb or a shop's step beside him is in the way of the board only, what is higher than that of his body as well)
+      const foot = solid.foot, looks = [[still, K.low, 0.1], [still, K.wide, SOLID.FOOT], [movers, r, 0.1]].filter(q => q[0].length);
+      for (let s = 0.2; s <= far && W.room === Infinity; s += 0.2) {
+        const x = p.x + sx * s, z = p.z + sz * s, h = keloFloorAt(x, z);
+        for (const [list, w, low] of looks) { solid.foot = low; const H = solidRoom(list, x, z, h, w); if (H.r) { W.room = Math.max(0, s - K.half - 0.1); W.what = H.r.o; break; } }
+      }
+      solid.foot = foot; return W;
     }
 // The longest free stretch of the Shore Promenade, a paved footpath no vehicle comes on: { x, z, yaw, L } from its middle, or null
 function hobbyPavedRun() {
@@ -237,30 +281,38 @@ function hobbyPavedRun() {
       }
       if (best) best.L = Math.min(best.L, 10); return best;
     }
+let hobbyRolls = false;   // (he is on the skateboard: his dog and his robot friend make way for him as they do when he walks, js/companions.js)
+// Off the board: to the side where there is more room (the shop's wall is close on one)
+function hobbySkateSide(p, yaw) {
+      const room = s => { const x = p.x + Math.cos(yaw) * s, z = p.z - Math.sin(yaw) * s, y = keloFloorAt(x, z); return typeof solidRoom === 'function' ? solidRoom(solidStill(x, z, y, 0.8), x, z, y, 0.7).d : 0.7; };
+      return room(-0.62) > room(0.62) + 0.02 ? -0.62 : 0.62;
+    }
 function startSkating(run) {
       const board = typeof carriedObject !== 'undefined' ? carriedObject : null; if (!run || !board || typeof keloHandoffSettled !== 'function') return false;
-      const at0 = { x: state.botPos.x, z: state.botPos.z }, step = { x: Math.sin(run.yaw), z: Math.cos(run.yaw) }, q = new THREE.Quaternion(), ax = hpV(); let ran = null, dir = 1, t0 = 0, here = null, end = null, ended = false;
+      const at0 = { x: state.botPos.x, z: state.botPos.z }, step = { x: Math.sin(run.yaw), z: Math.cos(run.yaw) }, q = new THREE.Quaternion(), ax = hpV(); S = hpSkateNew(run.L); let ran = null, was = 0, here = null, end = null, ended = false, side = 0, said = false, by = 0;
       const start = d => ({ x: run.x + step.x * d, z: run.z + step.z * d }), put = (p, yaw, up) => { const y = keloFloorAt(p.x, p.z); hpTurn(q, 'x', ax.set(Math.sin(yaw), up, Math.cos(yaw)), 'y', hpV(0, 1, 0)); board.quaternion.copy(q); board.position.set(p.x, y + Math.abs(up) * 0.3, p.z); };
       const does = c => { state.proceduralMotion = c ? { clip: c } : { headPitch: 0.1, headYawSpeed: 0.4, headTiltAmp: 0.05, armWaveAmp: 0, armRaiseOffset: 0, bodyBounceAmp: 0, spinSpeed: 0, crouchOffset: 0, sparkBurst: false, clip: null }; };
       // (set down right before him along the way he will go; he steps onto it)
       const lay = async () => {
         state.botRotY = run.yaw; await new Promise(r => setTimeout(r, 500)); const f = 0.75, x = at0.x + step.x * f, z = at0.z + step.z * f;
         await new Promise(done => { setCarriedObject(null, 0, { to: new THREE.Vector3(x, keloFloorAt(x, z), z), placed: () => done() }); setTimeout(done, 4000); }); await keloHandoffSettled(); if (ended) return;
-        if (board.parent !== scene) scene.attach(board); const p0 = board.position.clone(), q0 = board.quaternion.clone(); hobbyAway = { obj: board, stop: () => { ended = true; does(null); if (board.parent) board.parent.remove(board); } };
+        if (board.parent !== scene) scene.attach(board); const p0 = board.position.clone(), q0 = board.quaternion.clone(); hobbyAway = { obj: board, stop: () => { ended = true; hobbyRolls = false; does(null); if (board.parent) board.parent.remove(board); } };
         const c = keloClock(), from = { x: state.botPos.x, z: state.botPos.z }, to = start(-run.L / 2); for (let k = 0; k < 1 && !ended;) { k = Math.min(1, c() / 900); const e = hpEase(k); put({ x: p0.x + (to.x - p0.x) * e, z: p0.z + (to.z - p0.z) * e }, run.yaw, 0); q.copy(q0).slerp(board.quaternion, e); board.quaternion.copy(q); if (k > 0.5) { const g = hpEase((k - 0.5) * 2); state.botPos = { x: from.x + (to.x - from.x) * g, z: from.z + (to.z - from.z) * g }; state.targetPos = { ...state.botPos }; does('skateRide'); } await keloNextFrame(); }
-        ran = keloClock(); t0 = 0; };
+        ran = keloClock(); was = 0; };
       lay();
       hobbyPropUpdate = () => {
         if (!ran || ended) return; if (here) put(here.p, here.yaw, here.up);   // (the board where he is drawn this frame)
-        const t = ran() / 1000 - t0, R = hpSkateRun(run.L, t), d = dir * (R.d - run.L / 2), p = start(d), w = R.turn === undefined ? 0 : R.turn, yaw = run.yaw + (dir < 0 ? Math.PI : 0) + Math.PI * hpEase(w), up = w > 0 && w < 1 ? 0.22 * Math.sin(Math.PI * w) : 0;
-        const side = 0.13 * hpEase(t / 0.25) * (1 - hpEase((t - 1.6) / 0.35));   // (one foot on the middle of it: he stands so far beside it)
-        does(R.does); here = { p, yaw, up }; state.botRotY = yaw; state.botPos = { x: p.x + Math.cos(yaw) * side, z: p.z - Math.sin(yaw) * side }; state.targetPos = { ...state.botPos };
-        if (R.over) { if (end) { ended = true; end(); return; } dir = -dir; t0 = ran() / 1000; }
+        const now = ran() / 1000, dt = Math.min(0.1, now - was); was = now; const face = run.yaw + (S.dir < 0 ? Math.PI : 0), at = () => start(S.dir * (S.d - run.L / 2)), W = S.does === 'turn' ? null : hobbySkateRoom(at(), face, Math.min(4, S.L - S.d + 1), [board]);
+        hpSkateStep(S, dt, W ? W.room : Infinity); if (S.does === 'wait' && end) { ended = true; end(); return; }
+        const p = at(), w = S.does === 'turn' ? Math.min(1, S.t / HP_SKATE.turn) : 0, yaw = run.yaw + (S.dir < 0 ? Math.PI : 0) + Math.PI * hpEase(w), up = w > 0 && w < 1 ? 0.22 * Math.sin(Math.PI * w) : 0, off = S.does === 'wait' && S.t > 0.15 && S.d > 0 && W && W.room < 1.2;
+        if (off && !said) { said = true; state.speechBubble = 'Something is in my way. I wait until it is past.'; renderAllUI(); } if (said && (S.does === 'go' || S.does === 'turn')) { said = false; state.speechBubble = S.does === 'go' ? 'My way is free again.' : 'It is still there. I roll the other way.'; renderAllUI(); }
+        const pushes = S.does === 'go' && S.t < 1.6, to = off ? (by = by || hobbySkateSide(p, yaw)) : pushes ? 0.13 : 0; side += (to - side) * Math.min(1, dt * (off ? 5 : 9));   // (one foot on the middle of it: he stands so far beside it; and off it, both feet on the ground)
+        if (!off) by = 0; hobbyRolls = true; does(Math.abs(side) > 0.3 ? null : pushes && S.t < 1.5 ? 'skatePush' : 'skateRide'); here = { p, yaw, up }; state.botRotY = yaw; state.botPos = { x: p.x + Math.cos(yaw) * side, z: p.z - Math.sin(yaw) * side }; state.targetPos = { ...state.botPos };
       };
       // (the run under way to its end, off it, and the board up from the ground again)
       hobbyProps.userData.land = async () => {
-        if (ran && !ended) await Promise.race([new Promise(r => { end = r; }), new Promise(r => setTimeout(r, 12000))]); ended = true; hobbyPropUpdate = null; does(null); if (!board.parent) return;
-        const c = keloClock(), a = { ...state.botPos }, y = state.botRotY, b = { x: a.x - Math.sin(y) * 0.8, z: a.z - Math.cos(y) * 0.8 }; for (let k = 0; k < 1;) { k = Math.min(1, c() / 700); const e = hpEase(k); state.botPos = { x: a.x + (b.x - a.x) * e, z: a.z + (b.z - a.z) * e }; state.targetPos = { ...state.botPos }; await keloNextFrame(); }
+        if (ran && !ended) await Promise.race([new Promise(r => { end = r; }), new Promise(r => setTimeout(r, 12000))]); ended = true; hobbyRolls = false; hobbyPropUpdate = null; does(null); if (!board.parent) return;
+        const c = keloClock(), a = { ...state.botPos }, y = state.botRotY, o = here ? here.p : a, b = { x: o.x - Math.sin(y) * 0.8, z: o.z - Math.cos(y) * 0.8 }; for (let k = 0; k < 1;) { k = Math.min(1, c() / 700); const e = hpEase(k); state.botPos = { x: a.x + (b.x - a.x) * e, z: a.z + (b.z - a.z) * e }; state.targetPos = { ...state.botPos }; await keloNextFrame(); }
         hobbyAway = null; if (!carriedObject) { setCarriedObject(board, 0, { lies: true }); await keloHandoffSettled(); }
       };
       return true;

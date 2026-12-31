@@ -2,6 +2,29 @@
 
 Brief: `git show origin/main:.claude/plans/la-penthouse.md` (its last part: the height). Sizes: `.claude/plans/la-penthouse-sizes.md`. Drawing: `docs/design/la/la-penthouse-A401.jpg` on design/map-plan.
 
+## State after LA penthouse #11 (2026-12-31, fix/la-penthouse5): points 0 to 3 of the brief done but for the short list below; NOT live, NOT shown to Jeremiah
+Sheets (large pictures, labels under them): `la-penthouse/sheet-5.jpg` (upstairs), `sheet-6.jpg` (downstairs, round room), `sheet-7.jpg` (terraces).
+- **Point 0:** the lobby's ring lamp black by day: what mirrors now has the lamps that burn by day in it too (js/labaked.js). The blue panel was the fire stair's steel door: now walnut with wired glass (halls.py `firedoor`; the game leaves its own leaf away, `opts.leaf`). The hairline: the seam between two rooms' light now lies behind a walnut jamb (x 17.46). Found besides: console and painting hung in the wine hall's open mouth, there is a wall now. The second wall of books stands on the gallery side (upper.py `gallery`).
+- **New rooms with baked light:** dressing, bath, lounge, media, guest, guesttwo, bar, family, spa, study, wine (hall, washroom too), drum (round room and its stair). Furniture: `suites.py`; terraces `outdoor.py`, `terrace.py`, `roof.py`. upper.glb and main.glb are nearly empty now.
+- **Mirrors** were a quarter turn off in every room of the penthouse (north is the middle of the round pictures, three.js looks for east there): cured for rooms that have `lamps` in their look, that is the penthouse only. **The station's rooms may have the same fault: not looked at.**
+- **Size 19.8 MB of 20** (models 8.7, pictures 11.1) after a lossless packing of the models (scripts/build-lib.mjs `planes`, js/lapenthouserooms.js `laPhUnpack`): there is NO room for more pictures without making others smaller.
+- **Him:** new uses `cook` and `soak` (he runs the bath, lies in it, gets out); all others played. `indoorTrip.into` lets him over the tub's rim. js/followcam.js: what is to stay (`fcamKeep`) no longer fades along with a thing it stands on (a mat faded, and tub, basins and taps went with it).
+- **Terrace:** lines of light in the paving (js/lapenthouselook.js `LA_PH_LINES`, terrace.py), new cushions, loungers, stools. The pool's mosaic, steps, ladder and the gas flames are #8's and older, unchanged. js/realfire.js is not on this branch and not used.
+- **Run on 5c0e2d9b:** affected tests against 58f81dc4 (78 files), both builds, smoke 174 models, 0 page errors, 0 local 4xx; live 442d054e: six saves (plain, in LA, without LA, whole farm, parked machines, roads) and his own: 0 errors, what each compares is kept. The full npm test was NOT run.
+- **Frame times** against 58f81dc4 (software GL, compare only, Low, Medium, High, both orders): most of the new rooms 10 to 30 % quicker, some within the scatter; street and plaza no difference to be proven; terrace in the evening within this machine's scatter (two browsers -5 to +13 %; inside one page the lines of light show no cost).
+
+### Open (for the next machine)
+1. The way to the pad: while he goes through the pad stair's door, up and down, the Follow lens stands behind the wall for a moment (seen by the helicopter's machine). Not begun.
+2. Kelo in the round room and on the shaded deck was not looked at after they were made anew (tests of the ways pass; `board` was not reached in the played time).
+3. Small: between lobby and great room the floor is a little lighter on the lobby's side; mirrors bend what stands near them (one picture from the room's middle); the round room's wall plan is a blank sheet.
+4. When joining: his part "When joining" of #10 below still holds (`LA_PH_ROOMS` name, `laPhStands`).
+
+### Traps, new
+- **After moving a room's borders run shell.py too** (then salon, upper, main, way, roof): its old cuts stay in RAW, and rooms come out without ceilings or with dark floors. No error tells it.
+- New cloths must be named in bake.py `bury`'s list, or faces are cut out of them. Many narrow boards: one body with grooves drawn on, or each is blotched. A ring made as a body: black patches, use a sheet.
+- A texture place over 32 m stops slim.mjs, the bake goes on and the room looks scrambled: read the log for `rror`. After a run grep every log for `done`: Blender died once in the middle of a room.
+- Look first: `look.sh <name> <samples> room:view,view@n ...`; in the game: `roomgrid.sh <name> <hours> b_<view>,... b_<view>,...` (S set, srv.sh running). 48 samples: 5 to 10 minutes a room, great 21, all sixteen 2 h 15.
+
 ## State after LA penthouse #10 (2026-12-31, fix/la-penthouse4): points 1, 2, 3 of the brief done, READY 1; point 4 NOT begun; NOT live, NOT shown to Jeremiah
 Sheet: `la-penthouse/sheet-4.jpg` (`sheet4.py`): bedroom, gallery, lift lobby, scullery, before and now, 13:00 and 20:00, High.
 - **Rooms:** `master`, `gallery`, `hall` (lift lobby and corridor), `kitchen` (it is the scullery behind the run; the kitchen itself is the great room's). Furniture: `linen.py` (bed with sheets let fall by Blender's cloth, bench, rods, pictures, cabinet), `halls.py` (console, bronze, crockery, scullery). The great room was baked again (its two chairs and console on the lobby's side, the landing's glass, oak calmer, light lines warmer). Kelo sleeps in the new bed, washes up, reads, looks at pictures: seen.

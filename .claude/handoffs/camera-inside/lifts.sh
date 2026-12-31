@@ -1,0 +1,4 @@
+export S=SCRATCH; cd SCRATCH
+WA='laTrip.room||laTrip.cabCur?JSON.stringify([laTrip.room&&laTrip.room.id,laTrip.cabCur?1:0,(()=>{const L=/penthouse/.test(String(window.__w))?laWorld.penthouse.lift:laWorld.skyLift;const p=L.cab.worldToLocal(new THREE.Vector3(indoorTrip.pos.x,indoorTrip.pos.y,indoorTrip.pos.z));return [p.x,p.y,p.z].map(v=>+v.toFixed(1))})()]):null' LV=balanced bash SCRATCH/laj.sh n7 sky a 420 - 0-420 "return await laVisitSkyLounge(W);" > SCRATCH/sky.o 2>&1 &
+WA='laTrip.room||laTrip.cabCur?JSON.stringify([laTrip.room&&laTrip.room.id,laTrip.cabCur?1:0,(()=>{const L=/penthouse/.test("penthouse")?laWorld.penthouse.lift:laWorld.skyLift;const p=L.cab.worldToLocal(new THREE.Vector3(indoorTrip.pos.x,indoorTrip.pos.y,indoorTrip.pos.z));return [p.x,p.y,p.z].map(v=>+v.toFixed(1))})()]):null' LV=balanced bash SCRATCH/laj.sh n7 pent a 420 - 0-420 "laPenthouseOwned = () => true; return await laVisitPenthouse(W);" > SCRATCH/pent.o 2>&1 &
+wait

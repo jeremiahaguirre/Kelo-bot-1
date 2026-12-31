@@ -100,7 +100,27 @@ describe('Inside: the button and the view', () => {
     const r = JSON.parse(runInCtx(ctx, `const part = (g, m, o) => { const q = new THREE.Mesh(new THREE.BoxGeometry(), m); q.renderOrder = o; g.add(q); return q; }, B = THREE.MeshBasicMaterial;
       const P = [part(keloHead, new B(), 0), part(car.group, new B(), 3), part(car.group, laFloor, 0), part(car.group, new B({ transparent: true }), 5), part(scene, new B(), 0)], now = () => P.map(p => p.renderOrder);
       inTrain(SEAT); insideCamStart(); insideCamFrame(1 / 30); const a = now(); insideCamToggle(); JSON.stringify([a, now()])`));
-    assert.deepEqual(r, [[-30, -20, -10, 5, 0], [0, 3, 0, 5, 0]]);
+    const [him, wall, floor, glass, land] = r[0];
+    assert.ok(him < wall && wall < floor && floor < land, String(r[0])); assert.equal(glass, 5); assert.deepEqual(r[1], [0, 3, 0, 5, 0]);
+  });
+  it('the shell behind the lining is not drawn while the lens is in there, but throws its shadow still, and is drawn again once it goes out', async () => {
+    const ctx = await ctxInside();
+    const r = JSON.parse(runInCtx(ctx, `const M = laTrainMaterials(), paint = new THREE.MeshBasicMaterial(); laTrainMaterials = () => ({ ...M, body: paint }); const o = new THREE.Mesh(new THREE.BoxGeometry(), paint); car.group.add(o);
+      const drawn = () => { const was = o.geometry.drawRange.count; o.onBeforeRender(); const n = o.geometry.drawRange.count; o.onAfterRender(); return [n > 0, o.geometry.drawRange.count === was]; };
+      const a = drawn(); inTrain(SEAT); insideCamStart(); insideCamFrame(1 / 30); const b = drawn(); insideCam.leaving = { way: [], i: 0, t: 0 }; const c = drawn(); insideCam.leaving = null; insideCamToggle(); JSON.stringify([a, b, c, drawn(), o.visible])`));
+    assert.deepEqual(r, [[true, true], [false, true], [true, true], [true, true], true]);
+  });
+  it('the helicopter: the panel slopes to him, and its dials show from every place of the lens over it', async () => {
+    const ctx = await ctxInside(), src = read('tools/blender/vehicles/helicopter.py'), [, x, y, lean] = src.match(/with at\(([\d.]+), ([\d.]+), 0, rz=-([\d.]+)\), wall\(-\.0005, -\.010, 0, '-x'\)/).map(Number), a = lean * Math.PI / 180, U = 1.6;
+    const S = runInCtx(ctx, `INSIDE_CABINS.find(c => c.id === 'helicopter').spot({})`), seen = p => { const d = [p[0] - x * U, p[1] - y * U, p[2]]; return (d[0] * -Math.cos(a) + d[1] * Math.sin(a)) / Math.hypot(...d); };
+    for (const k of ['near', 'at', 'far']) assert.ok(seen(S[k]) > 0.3, k + ' ' + seen(S[k])); assert.ok(seen([0.55, 2.56, 0.42]) > 0.8, 'and he reads them ' + seen([0.55, 2.56, 0.42]));
+    assert.deepEqual([...S.at], [1.42, 2.52, -0.42]);   // (the place Jeremiah said yes to)
+  });
+  it('the lining gives daylight back only while the lens is in there: then every material is as it was', async () => {
+    const ctx = await ctxInside();
+    const r = JSON.parse(runInCtx(ctx, `var hemiLight = { intensity: 0.5 }; const L = new THREE.MeshStandardMaterial({ name: 'paint_lining', color: 0xcccccc }), P = new THREE.MeshStandardMaterial({ name: 'alu', color: 0xcccccc }); for (const m of [L, L, P]) heli.add(new THREE.Mesh(new THREE.BoxGeometry(), m));
+      const now = () => [L, P].map(m => +(m.emissive.r * m.emissiveIntensity).toFixed(4)), a = now(); inHeli(); insideCamStart(); insideCamFrame(1 / 30); const b = now(); hemiLight.intensity = 0; insideCamFrame(1 / 30); const c = now(); insideCamToggle(); JSON.stringify([a, b, c, now(), L.emissiveIntensity])`));
+    assert.deepEqual([r[0], r[2], r[3], r[4]], [[0, 0], [0, 0], [0, 0], 1]); assert.ok(r[1][0] > 0.02 && r[1][1] === 0, String(r[1]));
   });
   it('the trip is broken off and he is somewhere else: the view before at once, not a lens left behind', async () => {
     const ctx = await ctxInside();

@@ -1,4 +1,5 @@
 // What a frame costs by the penthouse's pool and fires, in its rooms and from the street: two builds in turns at the same places, nothing else running (software GL: compare only).
+// Two browsers differ by up to 7 % with the SAME build in both (LA penthouse #8, 2026-12-31): believe a difference only if it stays with the two sites swapped, or measure inside one page with VARS.
 //   node .claude/handoffs/la-penthouse/cost.cjs <siteA> <siteB> <fast|balanced|high> [N rounds]     SPOTS=pool-13,fire-21   WIDE=640   VARS=<json file> { name: [on, off] }: js for the second build alone (siteA is then not opened), each against it as it is
 const path = require('path'), { serve, boot } = require('../../../scripts/perf-lib.cjs');
 const [A, B, LEVEL = 'balanced', N = 8] = process.argv.slice(2), WIDE = +(process.env.WIDE || 640);

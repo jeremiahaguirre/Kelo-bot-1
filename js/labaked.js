@@ -22,7 +22,7 @@ function laOnePoint(r, g, b) { const c = document.createElement('canvas'); c.wid
 function laBakedRoom(W, R) {
       const tex = n => { const t = new THREE.Texture(); laPictureWhenNear(R.dir + n, img => { t.image = img; t.needsUpdate = true; }); t.colorSpace = THREE.NoColorSpace; t.flipY = false; t.generateMipmaps = false; t.minFilter = THREE.LinearFilter; return t; };   // (soft everywhere: no smaller copies, which would run into each other)
       const V = a => ({ value: new THREE.Vector3(...a) });
-      const U = { lbDay: { value: tex(R.id + '-day.webp') }, lbNight: { value: tex(R.id + '-night.webp') }, lbDayK: V([0, 0, 0]), lbNightK: V([0, 0, 0]), lbNow: { value: laEvenLight() }, lbNowK: { value: 1 }, lbMin: V(R.box[0]), lbMax: V(R.box[1]), lbEye: V(R.eye), lbSun: { value: 1 }, lbHim: { value: [0, 1, 2].map(() => new THREE.Vector4(0, -1e4, 0, 1)) }, lbTone: { value: new THREE.Vector3(...(R.tone || [1, 1, 1])) } };
+      const U = { lbDay: { value: tex(R.id + '-day.webp') }, lbNight: { value: tex(R.id + '-night.webp') }, lbDayK: V([0, 0, 0]), lbNightK: V([0, 0, 0]), lbNow: { value: laEvenLight() }, lbNowK: { value: 1 }, lbMin: V(R.box[0]), lbMax: V(R.box[1]), lbEye: V(R.eye), lbSun: { value: 1 }, lbHim: { value: [0, 1, 2].map(() => new THREE.Vector4(0, -1e4, 0, 1)) }, lbTone: { value: new THREE.Vector3(...(R.tone || [1, 1, 1])) }, lbTint: { value: new THREE.Vector3(1, 1, 1) } };
       const room = { ...R, U, mats: new Map(), env: [null, null], now: -1 };
       [R.id + '-round-day.webp', R.id + '-round-night.webp'].forEach((n, i) => laBakedRound(R.dir + n, R.round[i]).then(t => { room.env[i] = t; room.now = -1; }));
       return room;
@@ -40,13 +40,13 @@ function laBakedRound(url, range) {
 // Day and night mixed into one picture, made anew only when the hour has moved them (each surface then looks up one instead of two at every point)
 function laBakedMix(room) {
       const U = room.U, a = U.lbDay.value.image, b = U.lbNight.value.image, d = U.lbDayK.value, n = U.lbNightK.value; if (!a || !b || !a.width || !b.width || typeof renderer === 'undefined' || !renderer) return;
-      const key = [d.x, d.y, d.z, n.x, n.y, n.z, U.lbTone.value.z].map(v => Math.round(v * 40)).join(); if (key === room.mixed) return; room.mixed = key;
+      const key = [d.x, d.y, d.z, n.x, n.y, n.z, U.lbTone.value.z, U.lbTint.value.x, U.lbTint.value.z].map(v => Math.round(v * 40)).join(); if (key === room.mixed) return; room.mixed = key;
       if (!room.mix) {
         const t = room.mix = new THREE.WebGLRenderTarget(a.width, a.height, { depthBuffer: false, generateMipmaps: false }); t.texture.colorSpace = THREE.NoColorSpace; U.lbNow.value = t.texture;
-        const m = new THREE.ShaderMaterial({ uniforms: U, depthTest: false, depthWrite: false, toneMapped: false, vertexShader: 'varying vec2 at; void main() { at = uv; gl_Position = vec4( position.xy, 0.0, 1.0 ); }', fragmentShader: 'varying vec2 at; uniform sampler2D lbDay; uniform sampler2D lbNight; uniform vec3 lbDayK; uniform vec3 lbNightK; uniform float lbNowK; uniform vec3 lbTone;\nvoid main() { vec3 a = texture2D( lbDay, at ).rgb, b = texture2D( lbNight, at ).rgb, c = a * a * lbDayK + b * b * lbNightK; float l = max( dot( c, vec3( 0.3, 0.6, 0.1 ) ), 1e-4 ); c = mix( vec3( l ), c, lbTone.z ) * pow( l / lbTone.y, lbTone.x - 1.0 ); gl_FragColor = vec4( sqrt( c / lbNowK ), 1.0 ); }' });
+        const m = new THREE.ShaderMaterial({ uniforms: U, depthTest: false, depthWrite: false, toneMapped: false, vertexShader: 'varying vec2 at; void main() { at = uv; gl_Position = vec4( position.xy, 0.0, 1.0 ); }', fragmentShader: 'varying vec2 at; uniform sampler2D lbDay; uniform sampler2D lbNight; uniform vec3 lbDayK; uniform vec3 lbNightK; uniform float lbNowK; uniform vec3 lbTone; uniform vec3 lbTint;\nvoid main() { vec3 a = texture2D( lbDay, at ).rgb, b = texture2D( lbNight, at ).rgb, c = a * a * lbDayK + b * b * lbNightK; float l = max( dot( c, vec3( 0.3, 0.6, 0.1 ) ), 1e-4 ); c = mix( vec3( l ), c, lbTone.z ) * lbTint * pow( l / lbTone.y, lbTone.x - 1.0 ); gl_FragColor = vec4( sqrt( c / lbNowK ), 1.0 ); }' });
         room.quad = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), m); room.quad.frustumCulled = false; room.scene = new THREE.Scene(); room.scene.add(room.quad); room.lens = new THREE.Camera();
       }
-      const top = Math.max(d.x + n.x, d.y + n.y, d.z + n.z, 0.01), T = U.lbTone.value; U.lbNowK.value = top * Math.max(1e-3, (top / T.y) ** (T.x - 1));
+      const top = Math.max(d.x + n.x, d.y + n.y, d.z + n.z, 0.01), T = U.lbTone.value; U.lbNowK.value = Math.max(U.lbTint.value.x, 1) * top * Math.max(1e-3, (top / T.y) ** (T.x - 1));
       const was = renderer.getRenderTarget(), auto = renderer.shadowMap.autoUpdate; renderer.shadowMap.autoUpdate = false; renderer.setRenderTarget(room.mix); renderer.render(room.scene, room.lens); renderer.setRenderTarget(was); renderer.shadowMap.autoUpdate = auto;
     }
 // How much of each picture shines now: day and night 0 to 1 and more, each [r, g, b]; sun: what the glass lets through of the live sun (0: it is not looked up at all)

@@ -308,7 +308,8 @@ Audit (get_session usage, 2026-12-15): almost all cost is cache reads, the whole
 ## 5. Current status
 
 - 2026-12-28 UPDATE 4: Jeremiah approved the look of the rock drill and the quarry shift and of the new blast dust ("Yes" to both; not going live).
-- 2026-12-31 07:25 UTC JOIN #19: five branches joined on trial/update4c (43c8dde82, gates running, not pushed yet); BUG-771 found and cured (he stood 48 minutes at the farm's fence: his planner did not know it; live too).
+- 2026-12-31 07:40 UTC trial/update4c = 22084030758a1400e7552e8d5665f4ad6358a5b9 pushed (camera-out8 a35945f9b, daily-life3 fb6b839cd, smooth-play7 3c4bd69af, la-days6 74ae91c2c, hands-mind13 c1e978be0, opening hours, BUG-771): 304 of 304 affected files, both builds, smoke, live's six saves.
+- 2026-12-31 07:25 UTC JOIN #19: five branches joined on trial/update4c (43c8dde82); BUG-771 found and cured (he stood 48 minutes at the farm's fence: his planner did not know it; live too).
 - 2026-12-31 07:10 UTC JEREMIAH: "The la train station, Kelo should be able to access the train platform from inside too" (LA station #6, first point); asked how the farm implements look: poor, BUG-770, `.claude/plans/farm-implements.md`, Farm implements #1 STARTED; windshield of the LA helicopter "sleek" as drawn (LA helicopter #7). fix/la-days6 74ae91c2c and fix/smooth-play7 3c4bd69af READY for trial/update4c.
 - 2026-12-31 06:45 UTC JEREMIAH on the LA helicopter: On its new outside (progress-6, fix/la-helicopter5 d1794bee) 2026-12-31, "Is the new blue paint going the way you want?": "Yes but fix the engine intake in the front it looks like it goes into the frame". Then: "And tint the windows better". Passed to LA helicopter #7 as its first two points.
 - 2026-12-31 06:30 UTC LA helicopter #7 STARTED (fix/la-helicopter6 from d1794bee); progress picture of the outside with Jeremiah. fix/camera-out8 a35945f9b READY for trial/update4c.

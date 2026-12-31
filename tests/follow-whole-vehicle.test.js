@@ -91,3 +91,12 @@ it('he sets off with a car in tow and turns away at once: never more than 0.8 u 
   let was = null, most = 0, n = 0; do { if (n > 30) { car.rotation.y = -Math.min(1.4, (n - 30) / 60); car.position.x += 0.12; scene.updateMatrixWorld(true); } ctx.t += 1000 / 30; if (ctx.fcamRigStep(1 / 30)) { ctx.fcamRigGoal(g, 1 / 30); const p = lens(); if (was && ctx.fcamRig.go) most = Math.max(most, p.distanceTo(was)); was = p; } n++; } while ((n < 3 || ctx.fcamRig.go) && n < 400);
   assert.ok(n < 300, n + ' frames'); assert.ok(most > 0.3 && most <= 0.8, most.toFixed(2) + ' u in a frame');
 });
+
+it('he sets off beside a house: up over it from the first moment, the lens never goes out into the wall', () => {
+  const { ctx, scene, box, car, seen } = world(); car.clear(); car.add(box(15, 6, 5)); scene.updateMatrixWorld(true); const g = ctx.exploreCam.goal, a = -Math.PI / 2 + 1.7;
+  // a wall 9 u behind it, 14 u high: how far a line gets
+  const wall = (o, d, near, far) => { if (!(d.x < 0)) return far; const t = (-9 - o.x) / d.x; return t < far && o.y + d.y * t < 14 ? t : far; }; ctx.fcamCast = wall;
+  ctx.fcamView.on = true; ctx.fcamView.p = new THREE.Vector3(Math.sin(a) * 8, 4, Math.cos(a) * 8); ctx.exploreCam.cur = { target: new THREE.Vector3(0, 2, 0), yaw: a, pitch: 0.2, dist: 8 };
+  let was = null, most = 0, n = 0; do { ctx.t += 1000 / 30; if (ctx.fcamRigStep(1 / 30)) { ctx.fcamRigGoal(g, 1 / 30); const d = { x: Math.sin(g.yaw) * Math.cos(g.pitch), y: Math.sin(g.pitch), z: Math.cos(g.yaw) * Math.cos(g.pitch) }; assert.ok(wall(g.target, d, 0.1, g.dist) >= g.dist, `into the wall at ${(n / 30).toFixed(1)} s`); const p = new THREE.Vector3(d.x, d.y, d.z).multiplyScalar(g.dist).add(g.target); if (was) most = Math.max(most, p.distanceTo(was)); was = p; } n++; } while (n < 180);
+  assert.ok(!ctx.fcamRig.go && ctx.fcamRig.lift > 0.1, 'over it, and it stays there'); assert.ok(most <= 0.8, most.toFixed(2) + ' u in a frame'); assert.ok(seen(car) <= 1, 'whole in the picture');
+});

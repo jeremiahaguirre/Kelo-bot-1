@@ -151,7 +151,7 @@ C1 = Skin(cw, [3.05, 3.2, 3.4, 3.6, 3.8, 3.95, 4.1, 4.25, 4.4, 4.6, 4.9, 5.3, 5.
 AFT = [(3.28, 2.90), (3.45, 3.06), (4.70, 3.55), (5.35, 3.76), (7.3, 3.83), (7.5, 3.6), (7.5, 2.9)]
 C1.cut(AFT, m='sapphire', up=.004, g='aft', wall='sapphire', where=lambda P, t: t['k'] == 0)
 C1.cut([(3.84, 3.20), (3.98, 3.30), (4.32, 3.60), (4.17, 3.40)], m='dark', up=-.07, g='in', wall='carbon')
-C1.cut([(4.86, 3.12), (5.80, 3.60), (6.24, 3.665), (6.30, 3.575), (5.95, 3.515), (5.06, 3.12)], **{**GOLD, 'up': .008, 'g': 'swoosh'})
+C1.band([(4.90, 3.10), (5.12, 3.235), (5.34, 3.365), (5.54, 3.475), (5.72, 3.56), (5.90, 3.625), (6.10, 3.672), (6.32, 3.70), (6.60, 3.715), (6.95, 3.722)], [.045, .080, .094, .098, .098, .094, .088, .080, .064, .036], **{**GOLD, 'up': .008, 'g': 'swoosh'})      # (one sweep that bends without a corner and thins out towards the engine, above where the fairing draws in: seen from ahead it stays one line)
 def ramp(v, a, b): t = max(0, min(1, (v-a)/(b-a))); return t*t*(3-2*t)
 def give(X, y, z, t): return -.15*ramp(X, 5.55, 6.25)*(1-ramp(X, 6.95, 7.3))*ramp(y, 2.82, 3.22)*(1-ramp(y, 3.50, 3.68))      # (before the engine's mouth the fairing draws in, so that air gets there and one sees the whole round of it)
 C1.build(1, give); C1.build(-1, give)
@@ -175,13 +175,13 @@ for s in (1, -1):
     sec = lambda X, o, r=.07, l=0: [Vector((MAST-X-(3.60-y)*.30*l, y, z)) for y, z in soften(o, r, CORN)]      # (the mouth leans: its upper lip in front)
     # (the shoulder beside the door rises a little and runs out flat into the roof well before the mouth)
     hull_([sec(4.90, [(3.06, .60), (3.08, .66), (3.06, .70), (2.95, .70), (2.92, .60)], .02), sec(5.20, [(3.20, .52), (3.21, .62), (3.12, .69), (2.93, .695), (2.90, .50)], .05), sec(5.50, [(3.18, .45), (3.19, .57), (3.08, .68), (2.90, .69), (2.88, .42)], .07), sec(5.85, [(3.03, .42), (3.04, .56), (2.98, .66), (2.86, .68), (2.84, .40)], .05), sec(6.20, [(2.90, .42), (2.90, .54), (2.87, .62), (2.80, .64), (2.78, .40)], .03)], tone, s)
-    # (the mouth: a round duct that stands free of roof and fairing, a rolled polished lip all the way round, painted outside; behind it the pod grows its foot down to the roof)
+    # (the mouth: a round duct that stands free of roof and fairing, a rolled polished lip all the way round, painted outside; behind it the pod grows its foot down to the roof, and through it: its round lower corner lies under the paint, or it is a dark edge)
     CY, CZ = 3.30, .765; ring_ = lambda X, k, l=.45, sq=0: [Vector((MAST-X-(CY-y)*.30*l, y, z)) for y, z in ((CY+k*math.sin(a), CZ+k*math.cos(a)) for a in (math.radians(145-60*i+20-j*60/CORN) for i in range(6) for j in range(CORN)))]
     lip = lambda X, k, l=.45: [Vector((MAST-X-(CY-y)*.30*l, y, z)) for y, z in ((CY+k*math.sin(a), CZ+k*math.cos(a)) for a in (2*math.pi*i/(14 if FAR else 36) for i in range(14 if FAR else 36)))]
     # (all of it titanium that the heat has coloured, js/laheli.js: the colour for afar goes by its rings)
     for m, L in (('titan3', [(6.80, .222, 0), (6.60, .232, .2)]), ('titan2', [(6.60, .232, .2), (6.47, .246), (6.425, .256)])): hull_([lip(*q) for q in L], m, s, True)
     hull_([lip(6.425, .256), lip(6.402, .264), lip(6.394, .275), lip(6.402, .287), lip(6.440, .297)], 'titan1', s, deg=80, core=lambda i, C=lip(6.45, .275): C[int(i)].lerp(C[(int(i)+1) % len(C)], .5))      # (a rolled edge: outwards is away from the middle of its own round)
-    N1 = [(3.63, .44), (3.655, .69), (3.38, .955), (3.10, 1.00), (2.66, .97), (2.66, .44)]; N2 = [(3.66, .36), (3.735, .73), (3.36, .93), (3.10, .96), (2.66, .92), (2.70, .40)]; N3 = [(3.36, .34), (3.40, .62), (3.24, .84), (3.08, .88), (2.74, .79), (2.74, .36)]
+    N1 = [(3.63, .44), (3.655, .69), (3.38, .955), (3.10, 1.00), (2.48, .97), (2.48, .44)]; N2 = [(3.66, .36), (3.735, .73), (3.36, .93), (3.10, .96), (2.42, .91), (2.42, .40)]; N3 = [(3.36, .34), (3.40, .62), (3.24, .84), (3.08, .88), (2.54, .79), (2.54, .36)]
     mix = lambda A, B, t, y=0: [(a[0]+(b[0]-a[0])*t+y, a[1]+(b[1]-a[1])*t) for a, b in zip(A, B)]
     O_ = ring_(6.432, .293); O2 = ring_(6.56, .305, .3); N_ = sec(7.04, N1, .20); bl = lambda X, t, b: [Vector((MAST-X, p.y+(q.y-p.y)*(t if p.y > 3.2 else b), p.z+(q.z-p.z)*t)) for p, q in zip(O2, N_)]
     hull_([O_, O2, bl(6.68, .20, .12), bl(6.80, .46, .38), bl(6.92, .76, .76), N_, sec(7.4, mix(N1, N2, .5, -.008), .18), sec(7.74, N2, .09)], tone, s)

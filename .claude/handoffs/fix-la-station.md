@@ -8,6 +8,23 @@ Base fix/la-station3 cfc3ce56 (f5c343f and its handoff). The parts below are old
 - **The bake** (inside.py `ON`, `lie`, `strip_on`, `stone`, `slat`): what lies in one plane is baked as ONE sheet without joints, the pieces take their place on it afterwards; brass and rings throw no shade on the floor; round bodies are laid round; 5 points between islands. joints.py is not called any more. Model 103,000 -> 59,000 triangles, 5.3 -> 2.7 MB.
 - Oak boards under the platforms' roofs; posts and arms of rolled steel with plates and bolts; lamps with a housing (line.py canopy, inside.py `tube`); a steel sill from the glass wall to the paving; light with a direction on posts and beams (laStationRoomLit); gold after dark (LA_STATION_IN.light: night, gold, warm).
 
+## NOW, on the good bake (b6a78d9c): against live's code, 6 pictures each in turn, median (least)
+| | Low | Balanced | High |
+|---|---|---|---|
+| hall | +7 % (+14) | -2 % (-2) | +19 % (+18) |
+| hall from the south | +11 % (+10) | -9 % (-16) | -10 % (-14) |
+| platform | **+47 % (+44)** | +2 % (+10) | +8 % (+14) |
+| forecourt | +58 % (+57) | +34 % (+31) | +35 % (+35) |
+Forecourt against the LAND alone (its aim: within 10 %), Low: **+47 % (+37), NOT reached**. An earlier estimate from two separate runs, some +20 %, was wrong.
+
+## FIRST for #10
+1. **Flaws seen in the good bake's pictures** (.claude/handoffs/la-station4/, 1120 wide, High, NOT the sheet): a) the black line at the glass balustrade's foot round gallery and landing is still there (cause not found; between the terrazzo's sheet and the bronze edge, mezz.py and insideup.py); b) an open slit, blue by day, in the hall's north-east corner: the stones and `felt` of both walls end 0.1 short of it (inside.py clad, felt); c) a bright round spot on the boards at every platform lamp, by day too: probably the lamp's light in the bake, a ball of radius .5 at y - .42 that reaches the boards (laplatform.py `lamps`, inside.py `for q in PLL`): smaller and lower; d) the tubes under the signs are white in the evening, not warm (`lamp`: they borrow the bright light beside them, js/lastationin.js stGlow). a) to c) want a new bake: 47 minutes at SIZE=2560 SPP=160, all three in ONE.
+   Looked at again after that: post plates bluish by day, small pale teeth on the floor under the mezzanine stair's string.
+2. **Drawn cost left:** platform on Low, hall on High, forecourt on all. Take things away one at a time there (perf-drawn CUTS or REPL). What does not depend on the picture's size is mostly triangles: about 0.17 ms a thousand in software GL. Ideas, not tried: a plainer hall seen from the street, fewer triangles in chandeliers (approved: must not be seen) and escalator steps. The hall's shader: normals 48 ms, mirror 25, pictures at a slant 28 of 530 (hall, Low).
+3. The sheet: six pictures anew, evening first, 1600 wide; then Low and Balanced by eye (NOT done).
+4. **No gate has run on this branch**: only tests/la-spread.test.js and tests/la-station-look.test.js (both passed; the second before the good bake). Not run: affected tests, build:web, smoke, live's saves, the four checker walks (NEW: base plates 4 cm high round the posts, he could brush them), LA's entry time, the way down filmed, rain. The Follow camera thinning out a bench or rail with laDepthFirst (js/fadelots.js) is NOT seen in play: look at it. GEMINI.md and tasks.md have nothing of #9 yet.
+Tools: .claude/handoffs/la-station4/bl.sh (the bake) and still.sh (named views); set S in them to your own folder with numpy and oidn (see Tools below), and `$S/npy`, `$S/oidn`. line.py wants PYTHONPATH and --python-use-system-env too. Shared bake files (tools/blender/bake) are unchanged.
+
 ## Measured against live (dd79b23dd's code) BEFORE the lighter model, the quicker of the pictures
 | | Low, ours before #9 | Low, after the first cuts | High, after the first cuts |
 |---|---|---|---|
@@ -15,7 +32,7 @@ Base fix/la-station3 cfc3ce56 (f5c343f and its handoff). The parts below are old
 | hall from the south | +101 % | +21 % | +21 % |
 | platform | +116 % | +47 % | +13 % |
 | forecourt | +80 % | +67 % | +40 % |
-The forecourt: LA's new land without the station (fix/la-surfaces5 6f322c36) is +32 to +39 % over live there by itself on Low. NOT yet measured: with the plants' cut and the lighter model, Balanced.
+The forecourt: LA's new land without the station (fix/la-surfaces5 6f322c36) is +32 to +39 % over live there by itself on Low. (The plants' cut and the lighter model are in the table NOW above.)
 
 ## The land's own cost (BUG-790, NOT the station's: a machine of its own). For whoever takes it
 - **Aim for the station in the forecourt since then (coordinator, 31 December):** within 10 % of the land alone; hall and platform within 10 % of live.

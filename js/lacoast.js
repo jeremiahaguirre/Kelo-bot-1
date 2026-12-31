@@ -564,10 +564,11 @@ function* laBuildPier(W) {
         }
       });
       yield;
-      // The tilting-arm ride (A-105's green ride): a tower 6 m tall on the square's north side, an arm 9 m across on
+      // The tilting-arm ride (A-105's green ride): a tower 7.7 m tall (at 6 m its cars came down to 0.6 m over the deck, and his way back from the
+      // pier's end runs under them: 2.3 m clear now) on the square's north side, an arm 9 m across on
       // a pivot at its top swinging up and over, a four-seat car at each end that stays level; turning slowly on its
       // base. It runs for show (he watches it).
-      const tc = { x: (sq.a.x + sq.b.x) / 2, z: wc.z - 22 }, tH = 9.6, green = new THREE.MeshStandardMaterial({ color: 0x16a34a, roughness: 0.45, metalness: 0.3 });
+      const tc = { x: (sq.a.x + sq.b.x) / 2, z: wc.z - 22 }, tH = 12.3, green = new THREE.MeshStandardMaterial({ color: 0x16a34a, roughness: 0.45, metalness: 0.3 });
       laCyl(g, 3.2, 3.6, 0.5, M.steel, tc.x, Y + 0.25, tc.z, 16);
       const tilt = new THREE.Group(); tilt.position.set(tc.x, Y + 0.5, tc.z); tilt.userData.laKeep = true;
       laCyl(tilt, 0.6, 0.85, tH, green, 0, tH / 2, 0, 12);
@@ -1113,7 +1114,7 @@ function laHorseStep(cr, dir) {
         grips: () => [-1, 1].map(s => H.localToWorld(new THREE.Vector3(s * 0.03, 0.78 + s * 0.12, 0.4))), off: () => laTrip.abort || !indoorTrip.active });
     }
 
-// Ride the pier carousel: walk to the edge, mount horse 0, ride ~9 seconds, dismount cleanly
+// Ride the pier carousel: walk to the edge, mount horse 0, ride for as long as js/jobtimes.js gives it (it was 9 seconds, all it was paid for), dismount cleanly
 async function laRideCarousel(W) {
       const cr = W && W.carousel;
       if (!cr || !walletCanAfford(4)) return;
@@ -1122,6 +1123,7 @@ async function laRideCarousel(W) {
         await laWalkPier([{ x: cr.c.x, z: cr.c.z + 9.6, y: cr.Y }]);   // (before its round platform, 7.2 out and 0.4 high)
         laFacePier(Math.PI);
         state.speechBubble = 'One ride on the carousel, please!';
+        const t0 = Date.now();
         if (!walletSpend(4, 'Carousel ride (pier)', 'la-fun')) {
           await laWalkPier([{ x: cr.c.x, z: cr.c.z + 9.8, y: cr.Y }]);
           return;
@@ -1141,6 +1143,7 @@ async function laRideCarousel(W) {
         state.moodTitle = 'Riding the carousel';
         state.speechBubble = 'Up and down! This is so relaxing.';
         await laWait(9000);
+        if (typeof laJobFill === 'function') await laJobFill('la.ride.carousel', t0, async k => { laSayOnce(['Round we go again.', 'There goes the sea… and the wheel… and the sea.', 'Good horse.'], k); await laWait(6000 + Math.random() * 5000); });
         // round to the gate again, stop, and down he gets
         cr.wantStop = true;
         await laCarouselAtGate(cr);   // (within a turn it stops at the gate)
@@ -1180,7 +1183,7 @@ async function laVisitPierObs(W) {
       state.moodTitle = 'On the observation deck';
       state.speechBubble = 'You can see the whole beach from here, and the Tilt swinging away!';
       await laWait(5000);
-      if (typeof laJobFill === 'function') await laJobFill('la.viewpoint', t0, async k => { state.speechBubble = ['Whales out there?', 'The whole bay.', 'Gulls riding the wind.'][k % 3]; await laWait(4000 + Math.random() * 4000); });
+      if (typeof laJobFill === 'function') await laJobFill('la.viewpoint', t0, async k => { laSayOnce(['Whales out there?', 'The whole bay.', 'Gulls riding the wind.'], k); await laWait(4000 + Math.random() * 4000); });
       await laWalkPier([{ x: (OB.x0 + OB.x1) / 2, z: OB.z0 + 3.2, y: LA_PIER_Y }]);
     }
 
@@ -1408,7 +1411,7 @@ async function laPlayArcade(W) {
       state.moodTitle = 'Playing an arcade game';
       state.speechBubble = 'Come on, come on… yes!';
       await laWait(9000);
-      if (typeof laJobFill === 'function') await laJobFill('la.arcade', t0, async k => { state.speechBubble = ['Another round!', 'High score…', 'One more go.'][k % 3]; await laWait(4000 + Math.random() * 4000); });
+      if (typeof laJobFill === 'function') await laJobFill('la.arcade', t0, async k => { laSayOnce(['Another round!', 'High score…', 'One more go.'], k); await laWait(4000 + Math.random() * 4000); });
       if (typeof clearKeloReach === 'function') clearKeloReach(reach);
       if (typeof clearKeloFocus === 'function') clearKeloFocus();
       tilt.x = tilt.z = 0; setStick();   // (let go, the stick springs upright)
@@ -2899,8 +2902,8 @@ LA_BUILDERS.push(function* laCoast(W) {
         });
       }
       [['wheel', 0.8, laRideWheel], ['coaster', 0.65, laRideCoaster], ['carousel', 0.55, laRideCarousel], ['arcade', 0.7, laPlayArcade], ['foodStalls', 0.6, laSnack], ['pierPretzels', 0.55, laPierPretzels], ['pierLemonade', 0.6, laPierLemonade], ['pierTackle', 0.5, laPierTackle], ['iceCream', 1.0, laEatIceCream], ['bikeRental', 0.6, laRentBike], ['pacificSurf', 0.6, laRentSurfboard], ['beach', 0.75, laGoSurfing]].forEach(([place, w, fn]) => {
-        const can = LA_COAST_CAN[place];
-        laAddActivity('coast:' + place, place, can ? () => (can() ? (place === 'pacificSurf' ? laSurfWish() : w) : 0) : w, fn, place === 'pacificSurf' ? laSurfBig : null);
+        const can = LA_COAST_CAN[place], hours = typeof laHours === 'function' && laHours(place);   // (hours: with its lights out nobody plays, buys an ice cream or rents there)
+        laAddActivity('coast:' + place, place, can || hours ? () => ((!can || can()) && laFrOpen(place) ? (place === 'pacificSurf' ? laSurfWish() : w) : 0) : w, fn, place === 'pacificSurf' ? laSurfBig : null);
       });
     });
 

@@ -90,3 +90,18 @@ it('LA train: the cars keep clear of each other where the line turns 21 degrees 
   }
   assert.ok(least > 0.2, `the nearest corner is ${least.toFixed(2)} from the other car's end`);
 });
+
+// LA days #5: the sign over the rear windscreen read back to front (the rear nose is the front one mirrored)
+it('LA train: the destination sign reads the right way round at both ends', async () => {
+  const THREE = await import('three');
+  const lines = latrain.match(/const sign = new THREE\.Mesh[\s\S]*?nose\.add\(sign\);/)[0].replace(/laSignTexture\((?:[^()]|\([^()]*\))*\)/, 'null');
+  for (const sd of [1, -1]) {
+    const nose = new THREE.Group(); nose.scale.x = sd;
+    Function('THREE', 'nose', 'sd', 'top', 'label', lines)(THREE, nose, sd, 7, '');
+    nose.updateMatrixWorld(true);
+    const sign = nose.children[0], at = (x, y) => new THREE.Vector3(x, y, 0).applyMatrix4(sign.matrixWorld), o = at(0, 0);
+    const reads = at(1, 0).sub(o), up = at(0, 1).sub(o), out = new THREE.Vector3(sd, 0, 0);   // (seen from outside, along -out)
+    assert.ok(reads.dot(up.clone().cross(out)) > 0.9, `end ${sd}: the words run to the reader's right`);
+    assert.ok(sign.matrixWorld.determinant() > 0, `end ${sd}: its face looks out`);
+  }
+});

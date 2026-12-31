@@ -874,7 +874,7 @@ async function laShopTryOn(shop, item, S) {
             // its rail slot takes it as it was left (no jump), and the copy in the world goes
             o.updateMatrixWorld(true);
             const m = new THREE.Matrix4().copy(inner.matrixWorld).invert().multiply(o.matrixWorld);
-            slot.m = m.toArray(); laGarmentSlotShow(st, slot, true);
+            slot.m = m.elements.slice(); laGarmentSlotShow(st, slot, true);
             if (o.parent) o.parent.remove(o);
             o.traverse(c => { if (c.isMesh) { c.geometry.dispose(); if (c.material.dispose) c.material.dispose(); } });
             done();

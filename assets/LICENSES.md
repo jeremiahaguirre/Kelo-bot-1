@@ -231,7 +231,8 @@ at real sizes, with plain PBR colours and no textures. Original work for this pr
 | `items/hanger-wetsuit.glb` | 12 KB | `hanger-wetsuit.py` (+ `garment_lib.py`) | CC0 1.0 (original work) | LA Pacific Surf Co.: a youth fullsuit on a 14 in hanger |
 | `items/shovel.glb` | 8 KB | `shovel.py` | CC0 1.0 (original work) | shovel, spade |
 | `items/landscape-rake.glb` | 13 KB | `landscape-rake.py` | CC0 1.0 (original work) | landscape rake, 0.61 m head |
-| `items/post-driver.glb` | 47 KB | `post-driver.py` | CC0 1.0 (original work) | gas-powered fence post driver |
+| `items/loppers.glb` | 25 KB | `loppers.py` | CC0 1.0 (original work) | bypass loppers, 71 cm, two arms on one bolt |
+| `items/post-driver.glb` | 47 KB | `post-driver.py` | CC0 1.0 (original work) | gas-powered fence post driver with long handles |
 | `items/asphalt-rake.glb` | 11 KB | `asphalt-rake.py` | CC0 1.0 (original work) | asphalt rake |
 | `items/garden-rake.glb` | 16 KB | `garden-rake.py` | CC0 1.0 (original work) | garden rake |
 | `items/garden-hoe.glb` | 6 KB | `garden-hoe.py` | CC0 1.0 (original work) | hoe |

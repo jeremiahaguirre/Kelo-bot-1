@@ -1,0 +1,7 @@
+// (play-check --do) What js/matrixfast.js goes through in every frame, by where it hangs: counted by its own rules, at home by the farm, in the Workshop and in the yard.
+// asked: objects looked at; moved: of them, those whose place was worked out anew between two frames
+const count = () => { const by = {}, seen = [], go = (o, up, ku) => { for (const c of o.children) { const k = ku || (c.name || c.type) + '#' + (c.userData.kind || c.userData.key || ''), v = up && c.visible; const B = by[k] = by[k] || [0, 0, 0]; B[0]++; if (c.userData.still) { B[2]++; continue; } seen.push([c, k, c.matrixWorld.elements.slice()]); if (!c.visible && c.userData.solidKept !== true) continue; go(c, v, k); } }; go(scene, true, ''); return { by, seen }; };
+const say = async at => { const C = count(); await new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r))); const mv = {}; for (const [o, k, e] of C.seen) { const f = o.matrixWorld.elements; for (let i = 0; i < 16; i++) if (e[i] !== f[i]) { mv[k] = (mv[k] || 0) + 1; break; } }
+  const T = Object.entries(C.by).sort((a, b) => b[1][0] - a[1][0]); N(at, 'asked', C.seen.length, 'moved', Object.values(mv).reduce((a, b) => a + b, 0)); for (const [k, v] of T.slice(0, 45)) N('  ', k, 'asked', v[0], 'moved', mv[k] || 0, 'still', v[2]); };
+put(4, -9); await wait(4000); await say('YARD'); const f = farmWorld(40, 20); put(f.x, f.z); await wait(9000); await say('FARM');
+return 'done';

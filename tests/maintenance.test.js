@@ -257,7 +257,7 @@ describe('garage: which job the words name', () => {
 });
 
 describe('maintenance: the tow truck', () => {
-  it('maintTowerFor prefers the tow truck over the dozer and the dump truck; without it they still tow', () => {
+  it('maintTowerFor prefers the tow truck over the dozer and the dump truck; without it they still tow, the one on tracks last (BUG-745)', () => {
     const ctx = setup();
     add(ctx, { id: 'c', name: 'A diesel dump truck', kind: 'truck', x: 0, z: 0, broken: { why: 'a flat battery', part: 'battery' } });
     add(ctx, { id: 'd', name: 'A bulldozer', kind: 'dozer', x: 5, z: 0 });
@@ -266,6 +266,9 @@ describe('maintenance: the tow truck', () => {
     assert.equal(runInCtx(ctx, `maintTowerFor(state.vehicles[0]).id`), 'w');
     runInCtx(ctx, `state.vehicles.pop()`);
     assert.equal(runInCtx(ctx, `maintTowerFor(state.vehicles[0]).id`), 'd');
+    add(ctx, { id: 't', name: 'A diesel dump truck', kind: 'truck', x: 9, z: 0 });
+    assert.equal(runInCtx(ctx, `maintTowerFor(state.vehicles[0]).id`), 't');
+    assert.match(runInCtx(ctx, `maintTowIn.toString()`), /Object\.assign\(\{ ownPower: true \}, maintTowRig\(/, 'with a load on the chain it never goes up on the low-loader');
   });
 
   it('the tow truck has its own parts and is serviced like the other machines', () => {

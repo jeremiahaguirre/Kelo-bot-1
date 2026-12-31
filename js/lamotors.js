@@ -978,7 +978,7 @@ async function laMotorsLounge(W2, shop = false) {
         // a good sit in the car (js/jobtimes.js la.dealer.lounge): the seat, the dash, the view out
         const tSeat = Date.now();
         await laWait(6000);
-        if (typeof laJobFill === 'function') await laJobFill('la.dealer.lounge', tSeat, async k => { state.speechBubble = ['What a shine on that one.', 'Comfy chair.', 'I could look at these all day.'][k % 3]; await laWait(5000 + Math.random() * 3000); });
+        if (typeof laJobFill === 'function') await laJobFill('la.dealer.lounge', tSeat, async k => { laSayOnce(['What a shine on that one.', 'Comfy chair.', 'I could look at these all day.'], k); await laWait(5000 + Math.random() * 3000); });
         await laLeaveSeat({ x: sx, y: sy, z: sz });
         if (state.speechBubble === line) state.speechBubble = '';
         laLeaving(laWorld, 'motors');

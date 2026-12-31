@@ -15,3 +15,13 @@ it('nothing between: straight there by the pavement, not past it to the network'
 it('not looked over yet: by the network', async () => assert.equal((await walk(DOOR, { wall: false, looked: 0 })).gate, true));
 it('to the kerb, on the pavement itself: straight there', async () => assert.equal((await walk({ x: -60, z: 26 }, { looked: 0 })).gate, false));
 it('both ends of a walk are looked for from the pavement side: the kerb too, not the nearest point behind a wall', async () => assert.deepEqual((await walk(DOOR)).asked, [[-70, 25], [-80, 20.5]]));
+// LA days #5 (13:00 of the day of seed 23): from Tower A's forecourt he came to the kerb by the network and went straight over the avenue to the Kuber on its other side
+it('from a forecourt to a Kuber on the far kerb: by the crossing, never straight over the road', async () => {
+  const { run } = loadBundle();
+  const pts = JSON.parse(await run(`(async () => { const G = globalThis; G.LA_ORIGIN = { x: 12000, z: 0 }; G.LA_CURB = 0.15; G.LA_GAIT = 5; ${cut};
+    const here = { x: 40, z: 0, y: 0.15 }, kerb = { x: 10, z: 0, y: 0.15 }, far = { x: -10, z: -2, y: 0.15 }; let pts = null; G.laHere = () => here; G.laNavFrom = (W, x) => (x === 40 ? here : kerb); G.laNavNearest = G.laNavFrom;
+    G.laNavPath = (W, a, b) => (a === b ? [a] : [a, b]); G.laWalkKind = (W, x, z) => (Math.abs(x) > 6 && Math.abs(x) < 13 ? 1 : 0); G.laWalkRouteGen = (W, ax, az, bx, bz) => ({ ax, az, bx, bz });
+    G.laWalkRunAsync = async g => [{ x: g.ax, z: g.az }, { x: 10, z: -70 }, { x: -10, z: -70 }, { x: g.bx, z: g.bz }]; G.laWalkWayAsync = async (W, h, way) => way.slice(); G.laWalkLocal = async p => { pts = p; }; G.laAtWalkPoint = () => true;
+    await laKuberWalkTo({ walkMap: {}, streets: {} }, far); return JSON.stringify(pts); })()`));
+  const over = pts.slice(1).filter((p, i) => Math.sign(p.x) !== Math.sign(pts[i].x)); assert.deepEqual(over.map(p => p.z), [-70], JSON.stringify(pts)); assert.equal(pts[pts.length - 1].x, -10);
+});

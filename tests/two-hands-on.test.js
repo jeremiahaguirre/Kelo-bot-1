@@ -15,10 +15,10 @@ run(`Object.assign(keloHandlesHeld, { l: new THREE.Vector3(), r: new THREE.Vecto
   function held(name, w, h, d, scale) { const o = new THREE.Group(), m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d)); m.position.y = h / 2; o.add(m); o.scale.setScalar(scale); o.userData = { itemName: name, realSize: true }; return o; }`);
 
 test('the post driver: a target on each handle while he walks, moving with him; none at work, standing or in a cab', () => {
-  run(`carriedObject = held('A post driver', 0.426, 0.7, 0.12, 1.6); keloGroup.add(carriedObject); carriedObject.position.set(0.1, 1, 0.5); keloAnim.mode = 'walk'; keloHandlesHeld.had = false; keloIK.hasReachL = keloIK.hasReachR = false;`);
+  run(`carriedObject = held('A post driver', 0.426, 1.099, 0.12, 1.6); keloGroup.add(carriedObject); carriedObject.position.set(0.1, 1, 0.5); keloAnim.mode = 'walk'; keloHandlesHeld.had = false; keloIK.hasReachL = keloIK.hasReachR = false;`);
   const off = () => json(`(() => { const G = keloHandoffReach(); if (!G) return null; const l = carriedObject.worldToLocal(G.l.clone()), r = carriedObject.worldToLocal(G.r.clone()); return { l: [l.x, l.y, l.z], r: [r.x, r.y, r.z], w: G.w }; })()`);
   const a = off();
-  assert.ok(Math.abs(a.l[0] + 0.213) < 1e-6 && Math.abs(a.r[0] - 0.213) < 1e-6 && Math.abs(a.l[1] - 0.45) < 1e-6 && a.w === 1, JSON.stringify(a));
+  assert.ok(Math.abs(a.l[0] + 0.213) < 1e-6 && Math.abs(a.r[0] - 0.213) < 1e-6 && Math.abs(a.l[1] - 0.815) < 1e-6 && a.w === 1, JSON.stringify(a));
   // (what his hand still had to go stays the same beside him, however fast he goes)
   run(`keloIK.hasReachL = true; keloIK.reachPosL = keloHandlesHeld.l.clone().add(new THREE.Vector3(0.05, 0, 0)); keloGroup.position.x += 0.6;`);
   off();

@@ -1,0 +1,5 @@
+// Which functions take more a frame in ours than in live: node share.mjs <live.json> <ours.json> [play regex] [n]   (hitches.cjs --share 1)
+import fs from 'fs'; const [a, b, re = '.', n = 40] = process.argv.slice(2), L = JSON.parse(fs.readFileSync(a)), O = JSON.parse(fs.readFileSync(b)), R = new RegExp(re);
+const sum = J => { const o = {}; let f = 0; for (const k in J.share) if (R.test(k)) { f += J.by[k][0]; for (const q in J.share[k]) o[q] = (o[q] || 0) + J.share[k][q]; } for (const q in o) o[q] /= f; return [o, f]; };
+const [l, fl] = sum(L), [o, fo] = sum(O); console.log(`${re}: frames ${fl} | ${fo}; ms a frame live, ours, more`);
+for (const T of [q => !q.startsWith('self:'), q => q.startsWith('self:')]) { console.log(''); const D = [...new Set([...Object.keys(l), ...Object.keys(o)])].filter(T).map(q => [q, l[q] || 0, o[q] || 0]).sort((x, y) => (y[2] - y[1]) - (x[2] - x[1])); for (const [q, x, y] of [...D.slice(0, +n), ...D.slice(-8)]) console.log(q.padEnd(42), x.toFixed(2).padStart(6), y.toFixed(2).padStart(6), (y - x).toFixed(2).padStart(6)); }

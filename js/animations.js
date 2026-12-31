@@ -236,7 +236,7 @@ const KELO_CHEST = 0.3;            // how far his chest comes out in front of hi
 // its leaves' reach (BUG-126). In his frame, turned the way he carries it.
 const _keloBandA = new THREE.Vector3(), _keloBandB = new THREE.Vector3();
 // Held by its own two handles: how high they are and how far apart (metres, middle of the grips; js/realmodels.js)
-const KELO_HANDLES = [{ re: /\bpost ?(driver|pounder)\b/i, y: 0.45, w: 0.426 }];
+const KELO_HANDLES = [{ re: /\bpost ?(driver|pounder)\b/i, y: 0.815, w: 0.426 }];
 function keloHandlesOf(obj) {
       const u = obj.userData;
       if (u.handles === undefined) u.handles = u.realSize && KELO_HANDLES.find(e => e.re.test(u.itemName || '')) || null;
@@ -345,6 +345,7 @@ function finishKeloPose(t) {
       if (holding && !riding && (a.mode === 'walk' || a.mode === 'idle')) {
         const size = keloCarrySize(carriedObject);
         const reach = Math.max(-0.35, Math.min(0.12, (Math.min(keloCarryBand(carriedObject).w, 0.9) / 2 + (keloCarrySoft(carriedObject) ? -0.05 : 0.03) - KELO_SHOULDER.x) / ((KELO_UPPER_ARM + KELO_FOREARM) * 0.75)));
+        const free = Boolean(carriedObject.userData.bySide), was = free && [keloLeftArm, keloLeftElbow, keloLeftHand].map(o => o.rotation.clone()), wasGrip = keloLeftHand.userData.grip;   // (a ladder at his side: this arm swings free)
         keloLeftArm.rotation.set(-0.38, 0, -Math.asin(reach));
         keloRightArm.rotation.set(-0.38, 0, Math.asin(reach));
         keloLeftElbow.rotation.x = keloRightElbow.rotation.x = -1.05;
@@ -352,6 +353,7 @@ function finishKeloPose(t) {
         keloRightHand.rotation.set(0.08, 0.18, 0);
         const grip = typeof keloLongFlat === 'function' && keloLongFlat(carriedObject) ? 0.04 : size.x > 0.45 ? 0.65 : 0.8;   // (a surfboard lies on his open palms: no fist closes into it)
         keloLeftHand.userData.grip = keloRightHand.userData.grip = grip;
+        if (free) { [keloLeftArm, keloLeftElbow, keloLeftHand].forEach((o, i) => o.rotation.copy(was[i])); keloLeftHand.userData.grip = wasGrip; }
       }
 
       // Read what was written as the target and ease toward it

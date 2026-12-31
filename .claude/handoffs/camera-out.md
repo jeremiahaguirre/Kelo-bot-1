@@ -1,4 +1,31 @@
-# Camera inside #2 (2026-12-31), on fix/camera-inside2 (from fix/camera-inside 2ad33e5fe). READ FIRST. READY 2: TESTED SHA 46464f1b13518c92f7a6389a5d3b8066dbc5d74b (after it only notes)
+# Camera inside #3 (2026-12-31), on fix/camera-inside3 (from fix/camera-inside2 2a09acdbb). READ FIRST. READY 3: TESTED SHA 3a915b08b52c3f628fa075b5b859196bcf59a84b (after it only notes and the picture)
+Gates on it: affected tests 398 of 398 files (base 0a9eb1b47), build:site, build:web, smoke 175 models 0 page errors 0 local 4xx, live's six saves nothing lost, 0 page errors, 11 of 11 machines clear. Live = main's code dd79b23dd. Full npm test NOT run.
+Picture: camera-inside/belt.jpg (him belted in; not yet shown to Jeremiah). The lens's place in both cabins is untouched.
+## 1. The rest for update 4 (js/followcam.js fcamBesideHides, js/followrig.js fcamRigGoAt; tests/follow-hidden-by-his, follow-whole-vehicle)
+One play each beside live, High, seed 7 (scatters between plays):
+| point | live | before | now |
+|---|---|---|---|
+| wrecker's nose, head hidden | 0 s there | 1.9 s | 0.9 s: the line to beside his shoulder went past the nose, now his head itself is asked, and the see-through shaders are made while it waits. 0.4 s of it is the rule that a vehicle he walks round stays solid (BUG-687) |
+| long rig sets off, most a frame | 0.76 to 0.78 (does not show the rig) | 0.95 / 0.94 | 0.77 / 0.79 by the trace (0.84 once by play-check, uneven frames) ; goCap 22 u a second |
+| the 0.99 u as the wrecker sets off (38.4 s) | 0.78 | 0.99 | the same: one frame of 50 ms of the test's clock at 19 u a second, no jump of the lens. Nothing to cure |
+| "out of the picture" 1.8 s hooking up the chain | 1.4 to 1.6 s, three times | 1.9 s | 1.9 s: play-check's `gone` is not he, it is the truck made see-through because it hides his head till the lens is round (BUG-761's rule). Left |
+| museum, first 110 s, head | 0.6 s | 1.0 | 0.3 s |
+| oil change, first 700 s, head / hands | 2.6 / 1.7 s | - | 2.2 / 2.5 s (hands: no spell over 0.5 s). For the list |
+The five vehicles (driving-last3.md: mixer, dump truck, pickup, grader, wrecker), camera-out6/drive.cjs, in, off, stop, out, whole vehicle in the picture while it drives, live / now: pickup 98.7 / 100 %, dump truck 0 / 97.5, mixer 0 / 85.6, wrecker 0 / 94.3, grader 0 / 99.8 (from its own place, --home 1; from the tool's spot it does not set off, in live neither). Mixer: 5 pumps (1 not by the door), live 1. For the list.
+## 2. The train on Low, ms a frame, two runs each, both orders (Follow / Inside)
+READY 1: 285 / 279 and 277 / 268, again 284 / 276 and 285 / 278. READY 2's code: 295 / 283 and 283 / 277. So 2 to 3 % slower, about as much as two runs of the same build differ. Its seats are one drawing already and its racks and tables cast nothing already. In one run: plain seats and plain cabin together -12 %, the cabin's fittings are nearly all of that; seats' shadows 0, seats in full only near by 0, cabin cut in pieces culled behind the lens 0 (tried, thrown away). What is left is plainer fittings on Low, which one sees: NOT done.
+## 3. His belt (js/seatbelt.js, its head says how; tools/blender/vehicles/helicopter.py; tests/seatbelt.test.js)
+- No other vehicle had a worn belt: look.py `seat(belt=True)` and the trucks' seats only have a strap lying on the cushion. Another cab gets this one by the marks belt_reel / belt_low / belt_buckle and the parts ctl_belt / ctl_tongue in its model, and the two calls seatbeltOn / seatbeltOff (js/vehicles.js, now only for what flies). The balloon and the airplane have none.
+- 3.1 s on, 2.6 s off. Right hand fetches the tongue, left hand takes it over (his arm is 0.46 m) and buckles. Rotor 0.00 turns till it is in; opened with the rotor still running down. Most in a frame: hand 6.9 cm, tongue 6.3 cm.
+- Changed in the model: his reel is at 1.36 m (from 1.55 the strap went through his head), the buckle on the inner side, both seats' head cushions 4.4 cm narrower, the shell narrow behind them.
+- All 30 skins looked at in one picture each, from the front, belted in: the strap lies on the outside of chest and lap. belt-check.js on the same: 3 with nothing inside (Tuxedo carbon_stealth, venice_pastel, cyber_synth), 13 skins at most 2.6 cm. NOT clean by the numbers:
+  - under the chin, 2.7 to 7.0 cm into the head's underside: Spark, Ember, Glacial Frost, Solar Flare, Autumn Maple, Explorer, Arctic Rescue, Kuber VIP. Those heads rest on the shoulders, there is no gap for a strap.
+  - open cloth, feathers, skirts (Twirl, Hollywood, Nebula Violet, Solar Flare, Aegis, Nebula, Autumn Maple, Sunflower, Obsidian, Aurora): 4 to 7 cm named. The check goes by the nearest surface's side, which says little at an open sheet; in the pictures nothing is seen going through, from behind NOT looked at.
+- Frame on Low, one run each, before / with belt: Follow 279 / 283, Inside 312 / 312 ms. A whole flight in the view Inside on the tested sha: 0 page errors, 0 jumps.
+- Not done: LA helicopter (not mine). Practice flights other than driveVehicle: belted at 1 u up without the hands.
+Tools (camera-inside/): buckle.cjs <site> <out> [skin] films both; JS="$(cat belt-check.js)" node cabin.cjs <site> heli <out> 11 fast = the skins.
+
+# Camera inside #2 (2026-12-31), on fix/camera-inside2 (from fix/camera-inside 2ad33e5fe). READY 2: TESTED SHA 46464f1b13518c92f7a6389a5d3b8066dbc5d74b (after it only notes)
 Gates on it: affected tests 235 of 235 files (base 0a9eb1b47), build:site, build:web, smoke 175 models 0 page errors 0 local 4xx, live's six saves nothing lost, 0 page errors, 11 of 11 machines clear. Live = origin/main 10f29a7. Full npm test NOT run.
 Sheet: camera-inside/inside-sheet2.jpg (three pictures, not yet shown to Jeremiah). The lens's places are the ones he said "Yes" to (2026-12-31); do not move them without asking.
 ## Train's inside (assets/models/la-vehicles/train-inside.glb, tools/blender/la-vehicles/train_inside.py; js/latrain.js laInside*; tests/train-inside.test.js)

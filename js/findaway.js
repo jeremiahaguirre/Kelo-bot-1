@@ -61,9 +61,11 @@ function wayClock(H, d, now) {
 // --- Outside -----------------------------------------------------------------------------------------
 // A job is kept because its way is shut, and from the same spot (or a few steps off it, with no way at all) the next one is as shut: no other five minutes there. At the
 // corner of the farm's fence he stood through six jobs, one after the other, till the evening (BUG-771)
-function waySame(p, none) {
-      const K = state.wayKept, F = K && typeof K === 'object' && K.from;
-      return Boolean(F) && Math.hypot(F.x - p.x, F.z - p.z) < (none ? WAY.SAME_NONE : WAY.SAME);
+// (to: with no way at all, a place beside the kept one is behind the same shut way from whichever side he comes: round a ring of parked machines he
+// stood another five minutes on its far side)
+function waySame(p, none, to = null) {
+      const K = state.wayKept, F = K && typeof K === 'object' && K.from, near = (a, b, r) => Boolean(a && b) && Math.hypot(a.x - b.x, a.z - b.z) < r;
+      return near(F, p, none ? WAY.SAME_NONE : WAY.SAME) || Boolean(F) && none && near(K.to, to, WAY.SAME);
     }
 function wayAtWork() { return Boolean(state.isBusy || state.isPracticing || state.isBuilding || state.isCollectingMail || wayJob); }
 function wayWaiting() { return wayOut.on && !state.riding; }   // (whoever waits for him to arrive waits for this too: js/holds.js keloSeeingTo)
@@ -77,7 +79,7 @@ function wayHold(why, now = performance.now()) {
       if (!H.since || Math.hypot(H.x - t.x, H.z - t.z) > 0.3) Object.assign(H, { x: t.x, z: t.z, since: now, last: now, n: 0, bare: null, best: d, turns: 0 });
       wayClock(H, d, now);
       // (let go: the same walk begun again at once is told at once, not after another five minutes)
-      const same = waySame(p, why === 'no-path');
+      const same = waySame(p, why === 'no-path', t);
       if (now - H.since > (same ? WAY.SAME_MS : WAY.LONG_MS)) { if (!same) wayKeep(t); H.skip = { x: t.x, z: t.z, at: now }; wayLetGo(); return false; }
       H.on = true; H.n++; if (H.bare) wayCard(H, 'wait', t); H.until = now + (why === 'stuck' && H.n < 3 ? 500 : H.n < 6 ? WAY.AGAIN_MS : WAY.SLOW_MS);
       return true;

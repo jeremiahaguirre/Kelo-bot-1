@@ -149,20 +149,24 @@ async function smMakeWay(inWay, clear, who, go) {
       for (let n = 0; n < 4; n++) {
         const ids = inWay(); if (!ids.length) return true;
         const v = (state.vehicles || []).find(o => o.id === ids[0]), m = v && vsMeshOf(v.id); if (!m || state.riding || v.broken || typeof driveVehicle !== 'function') return false;
-        const label = `Making way for ${who}`, bx = vsBoxes(v.id, m), tos = [];
+        const label = `Making way for ${who}`, bx = vsBoxes(v.id, m), tos = [], road = (x, z) => typeof onKeloRoad === 'function' && onKeloRoad(x, z, bx.r);
         state.moodTitle = label; state.speechBubble = `The ${String(v.name).replace(/^(an?|the)\s+/i, '').replace(/[:,(].*$/, '').toLowerCase()} stands in the way of ${who}: I'll move it over first.`;
         if (typeof renderAllUI === 'function') renderAllUI();
         // (straight on or straight back before anything to the side: between rails or walls it has no room to turn)
         const turn = q => { const e = Math.abs(Math.sin(q * Math.PI / 6 + (v.rotY || 0))); return Math.round(e * 4); };
-        for (const q of [...Array(12).keys()].sort((a, b) => turn(a) - turn(b))) for (let r = 7; r <= 40; r += 3) {
+        // (and beside the roads, on one only where there is nothing else: his snowmobile, off the hangar's lane, stood in the mouth of the road the airplane had to come by next, BUG-780)
+        for (const q of [...Array(12).keys()].sort((a, b) => turn(a) - turn(b))) for (let r = 7, had = false; r <= 40; r += 3) {
           const x = v.x + Math.cos(q * Math.PI / 6) * r, z = v.z + Math.sin(q * Math.PI / 6) * r, y = getIslandGroundHeight(x, z), body = vsPlace(bx.out, x, y, z, v.rotY || 0), near = [];
           if (Math.abs(y - getIslandGroundHeight(v.x, v.z)) > 1.5 || y < WATER_LEVEL + 0.1 || !clear(x, z, bx.r) || vsInDrawn(body, 0.6).max > 0) continue;
-          vsVehiclesNear(x, z, 12, new Set([v.id]), near); if (!vsTouches(body, near, 1).size) { tos.push({ x, z }); break; }
+          vsVehiclesNear(x, z, 12, new Set([v.id]), near); if (vsTouches(body, near, 1).size) continue;
+          const on = road(x, z); if (on && had) continue;
+          tos.push({ x, z, on }); if (!on) break; had = true;
         }
+        tos.sort((a, b) => a.on - b.on);
         let gone = false;
-        for (const to of tos.slice(0, 4)) {
+        for (const { x, z } of tos.slice(0, 4)) {
           if (go) await go(boardingSpot(v), 120000);
-          await driveVehicle(v, to, label);
+          await driveVehicle(v, { x, z }, label);
           if (v.broken || state.riding) break;
           if (!inWay().includes(v.id)) { gone = true; break; }
         }

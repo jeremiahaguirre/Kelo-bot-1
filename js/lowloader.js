@@ -803,11 +803,10 @@ async function articShunt(v, before) {
         return true;
       } finally { delete u.llBack; }
     }
-// (set: how long he looks, standing, for all of a far way or for the turn at its end, where he can set off by the roads and plan the rest from near it)
 // How long he looks for a way back out before he looks for one to turn on, how long from one place, and how long in all for one place to go to while nothing has
 // moved (`none`: then he may look again): he sat in it for a quarter of an hour, and his card said "Parking the low-loader"
 const ARTIC_NIGH = { from: 70, near: [45, 70], least: 20 };   // units: so far off and more it goes near the place first; how near; and at least so far on the way
-const ARTIC_SEEK = { set: 3000, ahead: 45000, back: 20000, turn: 100000, all: 60000, sum: 120000, none: 300000 };   // ms
+const ARTIC_SEEK = { ahead: 45000, back: 20000, turn: 100000, all: 60000, sum: 120000, none: 300000 };   // ms
 let articSought = null;
 function articSoughtFor(v, goal) {
       const key = [v.id, ...[goal.x, goal.z, goal.h || 0].map(q => Math.round(q * 4)), typeof obstacleSignature === 'function' ? obstacleSignature() : '', (state.vehicles || []).map(q => (q.id === v.id ? '' : `${Math.round(q.x)},${Math.round(q.z)}`)).join('|')].join(), now = performance.now();
@@ -874,10 +873,7 @@ async function articWholeWayRun(v, A, to, rotY, whole = false, on = 0) {
         const said = state.moodTitle; state.moodTitle = 'Turning the low-loader round'; state.speechBubble = 'There is no way on ahead. Back, forward and back again: I\'ll turn the rig round.';
         try { return state.riding === v.id && (await articShunt(v, w.before)); } finally { if (state.moodTitle === 'Turning the low-loader round') state.moodTitle = said; }
       };
-      // (sets: far off and a route there by the roads: he does not stand and search for all of it. Home from the quarry with the excavator on he stood 109 s at it,
-      // found nothing, and then drove off by the roads all the same, BUG-786)
-      const sets = far && ok && !whole; let roll = null;
-      let way = await articWayLooked(() => articWayJob(v, A, from, goal, route, room0()), sets ? ARTIC_SEEK.set : far ? ARTIC_SEEK.ahead : undefined);
+      let way = await articWayLooked(() => articWayJob(v, A, from, goal, route, room0()), far ? ARTIC_SEEK.ahead : undefined);
       if (way.length) return way;
       // (into its pose only back and on, and that far off: first to near it, if it can turn in from there. Searched from here such a turn is not found.
       // turns: it has to turn round to get near it at all, looked at only where backing out finds nothing)
@@ -886,8 +882,7 @@ async function articWholeWayRun(v, A, to, rotY, whole = false, on = 0) {
           if (near > D - ARTIC_NIGH.least) break;
           const to = await articWayLooked(() => articWayJob(v, A, from, { x: goal.x, z: goal.z, near, shunt: turns }, route, room0()), ARTIC_SEEK.back), e = to.dense && to.dense[to.dense.length - 1];
           if (!e || !Number.isFinite(e.ax)) continue;
-          const in_ = await articInSlices(articWayJob(v, A, e, { ...goal, shunt: true }, [goal], articRoom(v, e, [goal]), Object.assign(articBody(v, { ...e, straight: true }), { bx: e.ax, bz: e.az })), sets && !turns ? ARTIC_SEEK.set : ARTIC_SEEK.back);
-          if (!in_.length && !turns && !roll) roll = to;
+          const in_ = await articInSlices(articWayJob(v, A, e, { ...goal, shunt: true }, [goal], articRoom(v, e, [goal]), Object.assign(articBody(v, { ...e, straight: true }), { bx: e.ax, bz: e.az })), ARTIC_SEEK.back);
           if (in_.length) { if (typeof maintNote === 'function') maintNote('artic-nigh', { near, at: [Math.round(e.x), Math.round(e.z)], legs: in_.before ? 'turns' : 'ahead' }); return Object.assign(to, { gate: true }); }
         }
         return null;
@@ -895,7 +890,6 @@ async function articWholeWayRun(v, A, to, rotY, whole = false, on = 0) {
       const cutOff = way.joined && !way.joined(from);
       if (far && !cutOff) {
         const on = await nigh(false); if (on) return on;
-        if (sets && roll) { if (typeof maintNote === 'function') maintNote('artic-sets-off', { len: roll.length }); return Object.assign(roll, { gate: true }); }
         if (way.cut) { way = await articWayLooked(() => articWayJob(v, A, from, goal, route, room0())); if (way.length) return way; }
       }
       // (a place past the planner's grid that nothing here reaches: then the whole way to where the route leaves the grid, `gate`, and on from there as

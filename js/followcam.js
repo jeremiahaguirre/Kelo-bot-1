@@ -2035,7 +2035,7 @@ function fcamFadeStep(T, dt) {
     }
     const hid = T && fcamBesideHides(V.p);
     if (hid) { beside = true; if (V.besideT > FCAM_BESIDE_S) { if (begun < 2) begun += fcamFadeKeep(hid, now); } else fcamBesideWarm(hid); }
-    if (T) fcamBesideReady();
+    if (T && typeof fcamBesideReady === 'function') fcamBesideReady();
     if (typeof fcamFolkLook === 'function') fcamFolkLook(T);
     V.besideT = beside ? (V.besideT || 0) + Math.min(gone, 0.2) : 0;
   } else if (T && fcamKinLeft) fcamFadeKinStep(fcamKinLeft, 6);

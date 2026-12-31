@@ -96,8 +96,6 @@ with on(beam):
         for s in (-1, 1): box(X(x)-.40, X(x)-.12, -.155, .155, Z(z)+.0175+s*.092-.009, Z(z)+.0175+s*.092+.009, P2, .004)
         for y in (-.105, .105):
             with wall(X(x)-.26, y, Z(z)+.119): bolts([(-.09, 0), (.09, 0)], .014, S, .012)
-    for x, s, r in ((-2.40, 1, 0), (-2.40, -1, 180)):      # the name, upright whichever set is down
-        with at(X(x), 0, Z(zb(x)), ry=T34+(180 if s < 0 else 0)), wall(0, .0, .066), at(rz=r): text('KELO', .075, 'decal_white')
     for x in (-3.06, -4.38):
         for y in (-.05, .05):
             with at(X(x), y, Z(zb(x)), ry=T34), wall(0, 0, .0665): box(-.05, .05, -.018, .018, -.002, .007, 'bit_amber', 0)
@@ -118,4 +116,6 @@ with on(wh): ag_wheel(R, .20, .20, 14, 24, side=-1, nuts=5, dish=.2, hub='rim_cr
 # --- The hose pair from the holder's sockets to the roll shaft
 for k in (0, 1): hose([(-.28, .84, -.25-.10*k+.10), (-.36, .90, -.24+.05*k), (-.40, 1.02, -.16+.05*k), (-.42, AY+.40-.18*k, -.06+.04*k)], .011, D, n=5)
 with wall(-.16, PIN_Y+.33, .175, 'x'): sign(.07)
+for z in (-.46, .46):
+    with wall(-.2855, PIN_Y, z, '-x'): text('KELO', .075, 'decal_white')      # (the name on the headstock, it does not roll over: on the beam it stood on its head half the time)
 finish('plough', folder='farm')

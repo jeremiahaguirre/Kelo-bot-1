@@ -112,10 +112,18 @@ function farmHoses(g, ends, key) {
         const A = _fkP.set(FARM_PINS.hoses[0] * u, FARM_PINS.hoses[1] * u, (FARM_PINS.hoses[2] - 0.05 + h * 0.1) * u), B = w[h], at = t => { const m = 4 * t * (1 - t); return [A.x + (B.x - A.x) * t - 0.1 * u * m, A.y + (B.y - A.y) * t + (key ? 0.16 : 0.05) * u * m, A.z + (B.z - A.z) * t - 0.05 * u * m]; };
         for (let i = 0; i <= S; i++) {
           const p = at(i / S), q = at(Math.min(1, i / S + 0.02)), o = at(Math.max(0, i / S - 0.02)), d = _fkR.set(q[0] - o[0], q[1] - o[1], q[2] - o[2]).normalize(), nx = -d.y, ny = d.x, l = Math.hypot(nx, ny) || 1;
-          for (let j = 0; j < R; j++) { const a = j / R * Math.PI * 2, c = Math.cos(a), s = Math.sin(a), X = nx / l * c - d.z * ny / l * -s * -1, Y = ny / l * c + d.z * nx / l * -s * -1, Z = s * (d.x * ny / l - d.y * nx / l), n = (h * (S + 1) + i) * R + j; V.setXYZ(n, X, Y, Z); P.setXYZ(n, p[0] + X * 0.012 * u, p[1] + Y * 0.012 * u, p[2] + Z * 0.012 * u); }
+          for (let j = 0; j < R; j++) { const a = j / R * Math.PI * 2, c = Math.cos(a), s = Math.sin(a), X = nx / l * c - d.z * ny / l * -s * -1, Y = ny / l * c + d.z * nx / l * -s * -1, Z = s * (d.x * ny / l - d.y * nx / l), n = (h * (S + 1) + i) * R + j; V.setXYZ(n, X, Y, Z); const rr = (i >= S - 1 ? 0.02 : 0.012) * u; P.setXYZ(n, p[0] + X * rr, p[1] + Y * rr, p[2] + Z * rr); }   // (its coupling at the end, thicker: that is what he takes)
         }
       }
       P.needsUpdate = V.needsUpdate = true;
+    }
+// Carried, its tail keeps off the ground behind him: it leans as the ground under its wheel does, and where that is a dip its end stood 6 cm in the far side
+// of it as it rolled over at the field's end, 28 cm swung in. It is held up by as much as that takes, eased (rolling, its bottoms reach 27 cm under its shaft's place)
+const FARM_TAIL = [1.2, 2.2, 3.2, 4.4, 5.2, 6];
+function farmToolNose(m, R, up, dt) {
+      const U = m.userData, lie = m.rotation.z, low = up - (U.swing || (U.roll && U.roll !== 1) ? 0.27 : 0) - 0.06; let most = lie;
+      if (up > 0.1) { const a = m.rotation.y, g = getAnalyticalGroundHeight(m.position.x, m.position.z); for (const b of FARM_TAIL) { if (b > -R.back + (U.swing ? 1.6 : 0.8)) break; const u = b * FARM_U, h = (g - getAnalyticalGroundHeight(m.position.x - Math.cos(a) * u, m.position.z + Math.sin(a) * u)) / FARM_U; most = Math.min(most, Math.asin(Math.max(-0.4, Math.min(0.4, (h + low) / b)))); } }
+      const want = most - lie, now = U.nose || 0; U.nose = now + Math.max(-0.0004 * dt, Math.min(0.0004 * dt, want - now)); if (U.nose) m.rotation.z += U.nose;
     }
 // Is the plough in the ground at p, its headstock there? Its bottoms are between the ends of the strip he is on
 function farmToolIn(key, p, h) {
@@ -126,7 +134,7 @@ function farmToolIn(key, p, h) {
 let farmHitchAt = 0;
 function farmHitchFrame(key, vid, m, vm, p, work) {
       const v = state.vehicles.find(o => o.id === vid), L = v && FARM_LINKS[v.kind], R = FARM_RAISE[key], t = Date.now(), dt = Math.min(200, Math.max(0, t - farmHitchAt)); farmHitchAt = t; if (!L) return;
-      if (R) { const U = m.userData, over = farmRollOn(m, key, farmImplState.side, dt), want = farmImplState.down ? 0 : over ? R.over : work && farmToolIn(key, p, vm.rotation.y + Math.PI / 2) ? R.work : R.up, d = want - (U.rise || 0), up = (U.rise || 0) + Math.sign(d) * Math.min(Math.abs(d), R.mms * dt); farmToolRise(m, key, up, 1); m.position.y += up * FARM_U; }
+      if (R) { const U = m.userData, over = farmRollOn(m, key, farmImplState.side, dt), want = farmImplState.down ? 0 : over ? R.over : work && farmToolIn(key, p, vm.rotation.y + Math.PI / 2) ? R.work : R.up, d = want - (U.rise || 0), up = (U.rise || 0) + Math.sign(d) * Math.min(Math.abs(d), R.mms * dt); farmToolRise(m, key, up, 1); farmToolNose(m, R, up, dt); m.position.y += up * FARM_U; }
       const C = farmLinkParts(vm); if (!C) return;
       m.updateMatrixWorld(true); const at = (x, y, z) => m.localToWorld(new THREE.Vector3(x * FARM_U, y * FARM_U, z * FARM_U)), framed = R && m.userData.nodes;
       farmLinksAt(C, L, framed ? at(0, FARM_PINS.y, 0) : null, framed ? at(0, FARM_PINS.y + FARM_PINS.mast, 0) : null);

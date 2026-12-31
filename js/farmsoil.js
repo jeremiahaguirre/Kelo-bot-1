@@ -10,19 +10,20 @@ function farmSoilMap() {
       const t = new THREE.CanvasTexture(c); t.wrapS = t.wrapT = THREE.RepeatWrapping; if (THREE.SRGBColorSpace) t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; return t;
     }
 // One slice from its cut to where it lies: its cross-section goes up the board and over about its outer lower edge
-function farmSoilSlice() {
+// (left: the same for the set that throws the other way, a shape of its own: turned over by its size it was lit from behind, black)
+function farmSoilSlice(left) {
       const nu = 15, sec = [[0, 0], [0, 0.11], [0.02, 0.2], [0.12, 0.23], [0.24, 0.21], [0.36, 0.235], [0.43, 0.2], [0.45, 0.1], [0.45, 0]], nv = sec.length, P = [], N = [], T = [], I = [];
       for (let i = 0; i <= nu; i++) {
         const u = i / nu, x = 0.03 - u * 1.75, k = Math.max(0, Math.min(1, (u - 0.06) / 0.6)), a = -2.25 * k * k * (3 - 2 * k), lift = 0.10 * Math.sin(Math.PI * Math.min(1, u * 1.5)), out = 0.10 * k, sink = u > 0.72 ? (u - 0.72) / 0.28 : 0, thin = u < 0.12 ? 0.55 + u * 3.75 : 1;
-        sec.forEach(([z, y], j) => { const r = farmSoilRand(i * 31 + j) - 0.5, dz = z - 0.45, dy = y * thin, w = 1 + 0.16 * r * (i > 1 ? 1 : 0); P.push(x + r * 0.05, Math.max(0.03, (dy * Math.cos(a) - dz * Math.sin(-a) * -1 * -1) * w + lift) * (1 - 0.8 * sink) - 0.12 * sink, 0.45 + out + (dz * Math.cos(a) + dy * Math.sin(-a)) * w); T.push(u * 3.2, j / (nv - 1) * 1.1); });
+        sec.forEach(([z, y], j) => { const r = farmSoilRand(i * 31 + j) - 0.5, dz = z - 0.45, dy = y * thin, w = 1 + 0.16 * r * (i > 1 ? 1 : 0); P.push(x + r * 0.05, Math.max(0.03, (dy * Math.cos(a) - dz * Math.sin(-a) * -1 * -1) * w + lift) * (1 - 0.8 * sink) - 0.12 * sink, (left ? -1 : 1) * (0.45 + out + (dz * Math.cos(a) + dy * Math.sin(-a)) * w)); T.push(u * 3.2, j / (nv - 1) * 1.1); });
       }
-      for (let i = 0; i < nu; i++) for (let j = 0; j < nv - 1; j++) { const p = i * nv + j; I.push(p, p + nv, p + 1, p + 1, p + nv, p + nv + 1); }
+      for (let i = 0; i < nu; i++) for (let j = 0; j < nv - 1; j++) { const p = i * nv + j; if (left) I.push(p, p + 1, p + nv, p + 1, p + nv + 1, p + nv); else I.push(p, p + nv, p + 1, p + 1, p + nv, p + nv + 1); }
       const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(T, 2)); g.setIndex(I); g.computeVertexNormals(); return g;
     }
 function farmSoilMeshes() {
       const S = FARM_SOIL; if (S.sheet) return S;
       S.map = farmSoilMap(); const earth = new THREE.MeshStandardMaterial({ color: 0x8a6347, map: S.map, roughness: 0.96, side: THREE.DoubleSide }), mk = (g, mat, n, name) => { const m = new THREE.InstancedMesh(g, mat, n); m.name = name; m.count = 0; m.frustumCulled = false; m.castShadow = m.receiveShadow = true; m.raycast = () => {}; m.userData.solidPass = 'loose earth'; if (typeof chunkDynamic !== 'undefined') chunkDynamic.add(m); return m; };
-      S.sheet = mk(farmSoilSlice(), earth, 6, 'farmSoilTurning');
+      S.slices = [farmSoilSlice(), farmSoilSlice(true)]; S.sheet = mk(S.slices[0], earth, 6, 'farmSoilTurning');
       const c = new THREE.IcosahedronGeometry(1, 1), p = c.attributes.position; for (let i = 0; i < p.count; i++) { const k = 0.78 + 0.4 * farmSoilRand(Math.round(p.getX(i) * 9) + Math.round(p.getY(i) * 9) * 7 + Math.round(p.getZ(i) * 9) * 31); p.setXYZ(i, p.getX(i) * k, p.getY(i) * k * 0.72, p.getZ(i) * k); } c.computeVertexNormals();
       S.bits = mk(c, new THREE.MeshStandardMaterial({ color: 0x684a34, roughness: 1 }), S.clods, 'farmSoilClods'); S.bits.castShadow = false;
       const t = new THREE.PlaneGeometry(0.5 * FARM_U, 0.52 * FARM_U); t.rotateX(-Math.PI / 2);
@@ -35,9 +36,9 @@ function farmSoilDry() { const w = typeof wetShown === 'number' ? wetShown : 0; 
 function farmSoilFrame(m, vm, d, dt) {
       const U = m.userData, R = FARM_RAISE.plough, down = (U.rise || 0) < -0.05 && U.nodes, S = down || FARM_SOIL.sheet ? farmSoilMeshes() : null; if (!S) return;
       for (const o of [S.bits, S.tracks]) if (o.parent !== farmGroup) farmGroup.add(o); if (S.sheet.parent !== m) m.add(S.sheet);
-      const left = U.roll === 1, deep = Math.min(1, -(U.rise || 0) / 0.22), sy = left ? -1 : 1; S.sheet.visible = Boolean(down);
+      const left = U.roll === 1, deep = Math.min(1, -(U.rise || 0) / 0.22), sy = left ? -1 : 1; S.sheet.visible = Boolean(down); if (down) S.sheet.geometry = S.slices[left ? 1 : 0];
       if (down) {
-        for (let i = 0; i < 6; i++) { const x = R.front - i * 0.66, z = (R.half - 0.45 * (i + 1)) * sy; S.sheet.setMatrixAt(i, _fsM.makeScale(FARM_U, FARM_U * deep, FARM_U * sy).setPosition(x * FARM_U, 0, z * FARM_U)); }
+        for (let i = 0; i < 6; i++) { const x = R.front - i * 0.66, z = (R.half - 0.45 * (i + 1)) * sy; S.sheet.setMatrixAt(i, _fsM.makeScale(FARM_U, FARM_U * deep, FARM_U).setPosition(x * FARM_U, 0, z * FARM_U)); }
         S.sheet.count = 6; S.sheet.instanceMatrix.needsUpdate = true; S.map.offset.x = (S.map.offset.x + d / FARM_U * 0.9) % 1;
         S.way += Math.min(d, 2); m.updateMatrixWorld(true);
         while (S.way > S.step * FARM_U / 6) {
@@ -47,7 +48,7 @@ function farmSoilFrame(m, vm, d, dt) {
         if (Math.hypot(vm.position.x - S.tx, vm.position.z - S.tz) > 0.5 * FARM_U) {      // (the rear tyres' prints; the plough takes them in again before the ring comes round)
           S.tx = vm.position.x; S.tz = vm.position.z; const h = vm.rotation.y; for (const s of [-1, 1]) { const p = vm.localToWorld(_fsV.set(-1.35 * FARM_U, 0, s * S.side * FARM_U)); _fsM.makeRotationY(h + Math.PI / 2).setPosition(p.x, getAnalyticalGroundHeight(p.x, p.z) + 0.05, p.z); S.tracks.setMatrixAt(S.tn++ % S.prints, _fsM); } S.tracks.count = Math.min(S.tn, S.prints); S.tracks.instanceMatrix.needsUpdate = true;
         }
-        const dry = farmSoilDry(); if (dry > 0.15 && d > 0) { S.dustWay = (S.dustWay || 0) + d; if (S.dustWay > 0.55 * FARM_U) { S.dustWay = 0; const n = S.n, r = k => farmSoilRand(n * 3 + k), i = Math.floor(r(1) * 6), p = farmToolAt(m, R.front - i * 0.66 - 0.9, 0.2, (R.half - 0.45 * i) * sy); S.puffs.push({ x: p.x, y: p.y, z: p.z, t: 0, turn: r(2) * 6, a: dry * (0.16 + 0.12 * r(3)), dx: (r(4) - 0.5) * 0.5, dz: (r(5) - 0.5) * 0.5 + 0.25 }); if (S.puffs.length > S.dust) S.puffs.shift(); } }
+        const dry = farmSoilDry(); if (dry > 0.15 && d > 0) { S.dustWay = (S.dustWay || 0) + d; if (S.dustWay > 0.55 * FARM_U) { S.dustWay = 0; const n = S.n, r = k => farmSoilRand(n * 3 + k), i = Math.floor(r(1) * 6), p = farmToolAt(m, R.front - i * 0.66 - 0.9, 0.5 - (U.rise || 0), (R.half - 0.45 * i) * sy); S.puffs.push({ x: p.x, y: p.y, z: p.z, t: 0, turn: r(2) * 6, a: dry * (0.34 + 0.2 * r(3)), dx: (r(4) - 0.5) * 0.5, dz: (r(5) - 0.5) * 0.5 + 0.25 }); if (S.puffs.length > S.dust) S.puffs.shift(); } }
       } else if (S.tracks.count) { S.tracks.count = S.tn = 0; }
       if (S.live && S.live.length) {
         for (const q of S.live) { q.t = Math.min(1, q.t + dt / 520); _fsV.copy(q.at).lerp(q.to, q.t); _fsV.y = q.at.y + (q.to.y - q.at.y) * q.t * q.t + 0.09 * FARM_U * 4 * q.t * (1 - q.t) * (q.spin / 6); S.bits.setMatrixAt(q.n, _fsM.compose(_fsV, _fsQ.setFromEuler(_fsE.set(q.spin + q.t * 5, q.spin * 2, q.t * 3)), _fsS.setScalar(q.size))); }

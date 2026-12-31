@@ -29,7 +29,7 @@ function laPhBakedNote(gltf) { const k = gltf.scene.userData && gltf.scene.userD
 // sun: what three panes with their thin metal film let through of it. tone: labaked.js
 const LA_PH_LIGHT = { day: 1.5, night: 0.55, lamps: 0.75, sun: 0.5, tone: [0.66, 1.7, 0.42], evening: 0.3, white: [1.05, 1, 0.93], lamplight: [1.12, 1, 0.76] };
 function laPhBakedHour(W, room) {
-      const S = SKY_STATE, L = room.look, n = Math.max(L.lamps, W.phU.phNight.value) * L.night, d = L.day * (0.05 + 0.95 * Math.min(1, S.day)) * (1 - 0.92 * S.night), k = S.dusk * (1 - S.night);
+      const S = SKY_STATE, L = room.look, n = (L.after ? L.lamps + (L.after - L.lamps) * W.phU.phNight.value : Math.max(L.lamps, W.phU.phNight.value)) * L.night, d = L.day * (0.05 + 0.95 * Math.min(1, S.day)) * (1 - 0.92 * S.night), k = S.dusk * (1 - S.night);
       const w = L.white, e = W.phU.phNight.value; room.U.lbTone.value.z = L.tone[2] + (L.evening - L.tone[2]) * e; room.U.lbTint.value.set(...L.lamplight.map(q => 1 + (q - 1) * e)); laBakedLight(room, [d * w[0] * (1 + 0.10 * k), d * w[1] * (1 - 0.10 * k), d * w[2] * (1 - 0.28 * k)], [n, n, n], S.night > 0.98 ? 0 : L.sun);
     }
 
@@ -74,9 +74,9 @@ function laPhBoards(rects, y, lights) {
 const LA_PH_ROOMS = {
   great: { inside: [[-0.2, -0.5, 0], [18.4, 7.2, 22]], up: /^library$/, roof: /^ceiling$/ },
   master: { hides: ['hall', 'kitchen', 'below'], inside: [[10.02, 3.5, 16.47], [16.66, 7.2, 22]], up: /^library$/, roof: /^ceiling$/ },
-  gallery: { hides: ['hall', 'kitchen', 'below'], inside: [[14.96, 3.5, 6.5], [30, 7.2, 15.45]], up: /^library$/, roof: /^ceiling$/, light: { lamps: 1.5 } },   // (far from the glass: its lamps are on by day)
-  hall: { hides: ['master', 'gallery'], inside: [[18.36, -0.5, 7], [29.8, 3.42, 16.47]], up: /^library$/, roof: /^ceiling$/, light: { lamps: 1.5 } },
-  kitchen: { hides: ['master', 'gallery'], inside: [[15.82, -0.5, 16.47], [17.46, 3.42, 22]], up: /^library$/, roof: /^ceiling$/ },
+  gallery: { hides: ['hall', 'kitchen', 'below'], inside: [[14.96, 3.5, 6.5], [30, 7.2, 15.45]], up: /^library$/, roof: /^ceiling$/, light: { lamps: 2.5, after: 1.5 } },   // (far from the glass: its lamps are on by day, and the eye is used to it; after: how bright they are by night)
+  hall: { hides: ['master', 'gallery'], inside: [[18.36, -0.5, 7], [29.8, 3.42, 16.47]], up: /^library$/, roof: /^ceiling$/, light: { lamps: 2.4, after: 1.3 } },
+  kitchen: { hides: ['master', 'gallery'], inside: [[15.82, -0.5, 16.47], [17.46, 3.42, 22]], up: /^library$/, roof: /^ceiling$/, light: { lamps: 1.9, after: 1.1, day: 1.8 } },
 };
 const laPhBakedKit = id => (LA_PH_KIT.rooms || {})[id];
 // All of them, and what they share: the boards beyond them, the pictures' coming, who is drawn first
@@ -119,7 +119,7 @@ function* laPhBakedOne(W, id, G, up, roof, nodes, floorY, wp) {
       }
       for (const [k, list] of even) { const [part, set] = k.split('|'), o = new THREE.Mesh(laPhEven(list, set), laPhEvenMat(W, room, set)); o.name = `la-ph-${id}-${part}-${set}`; o.receiveShadow = set === 'solid'; o.userData.laKeep = o.userData.fcamKeep = true; group(part).add(o); yield; }
       for (const part of new Set(note.floors.map(f => f.part))) { const mine = note.floors.filter(f => f.part === part); laPhLay(laPhBoards(mine.map(f => f.rect), mine[0].y, mine.map(f => f.light)), laPhLook(W, room, 'oak'), `la-ph-${id}-boards-${part}`, C.up.test(part) ? up : G); yield; }
-      for (const [w, on] of [['shade', LA_PH_LOOKS.shade.on], ['glow', 1]]) if (room.mats.has(w)) W.nightMats.push({ mat: room.mats.get(w), on, day: on * L_.lamps });
+      for (const [w, on] of [['shade', LA_PH_LOOKS.shade.on], ['glow', 1]]) if (room.mats.has(w)) W.nightMats.push({ mat: room.mats.get(w), on, day: on * Math.min(1, L_.lamps) });
       // (after dark it throws no shadow: the moon's are not seen in it, and each was a drawing of its own)
       const cast = []; Object.values(groups).forEach(g => g.traverse(o => { if (o.castShadow) cast.push(o); })); let dark = false;
       W.ticks.push(() => { if (room.mixed && G.name === 'la-ph-near' && !G.visible) return; laPhBakedHour(W, room);   /* (from the street nobody sees it: its pictures are not mixed anew there) */ laBakedHim(room, typeof indoorTrip !== 'undefined' && indoorTrip.active && indoorTrip.pos.y > floorY - 1); const n = SKY_STATE.night > 0.98; if (n !== dark) { dark = n; for (const o of cast) o.castShadow = !n; } }); laPhBakedHour(W, room);

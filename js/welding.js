@@ -1174,9 +1174,9 @@ async function weldFetch(name, spotKey) {
         if (f) await weldWalkTo(f.stand);
         const m = w && weldGearModel(name);
         if (m && typeof setCarriedObject === 'function') {
-          // (turned to where it lies first: the gloves lie behind him as he comes to the panel, and came 17 cm to his hands)
-          if (typeof indoorTrip !== 'undefined' && indoorTrip.active && indoorTrip.pos && typeof tripFace === 'function') { tripFace(weldGearFloorAt(name)); for (let i = 0; i < 30 && Math.cos(keloGroup.rotation.y - indoorTrip.rotY) < 0.995; i++) await tripPause(50); }
-          else if (typeof keloGroup !== 'undefined' && keloGroup) { const at = weldGearFloorAt(name), yaw = Math.atan2(at.x - state.botPos.x, at.z - state.botPos.z); state.botRotY = yaw; if (typeof keloMotion !== 'undefined' && keloMotion) keloMotion.heading = yaw; for (let i = 0; i < 30 && Math.cos(keloGroup.rotation.y - yaw) < 0.995; i++) await new Promise(q => setTimeout(q, 50)); }
+          // (turned to where it lies first, by the turn of the welding corner itself: it holds him the way he faces, weldRig.face, and any other turn was undone in the
+          // same frame. The gloves lay at his side and came 17 cm to his hands)
+          if (typeof keloGroup !== 'undefined' && keloGroup) { const at = weldGearFloorAt(name); await weldTurnTo(Math.atan2(at.x - keloGroup.position.x, at.z - keloGroup.position.z)); await weldWait(600); }   // (his feet round too before he bends)
           setCarriedObject(m, 0, { from: w });
           if (typeof keloHandoffSettled === 'function') await keloHandoffSettled();
           weldTakeOver(w);

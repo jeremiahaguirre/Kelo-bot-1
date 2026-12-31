@@ -1,3 +1,59 @@
+# Hands and mind #22 (2026-12-31), on fix/hands-mind18 (from #21's 3ea8ed42). READ FIRST; #21's to #1's handoffs follow below. READY 9: section 3; READY 10: section 6
+
+## 1. Pastimes, every one looked at (three moments each)
+Cure: js/hobbyplay.js, one small play for each kind of thing (HOBBY_PLAYS): where it is in his own frame, where his hands go; it leaves his carry smoothly and comes back to it. Once a frame, only while he is at it; frame time NOT measured.
+| pastime | before | now |
+|---|---|---|
+| yo-yo, frisbee, beach ball, football, spinning top, wind-up frog, puzzle cube | held between his palms or hanging at his belt while an arm waved | runs down its string and climbs back; thrown up spinning and caught; spun on his open palm; the frog hops there; turned over |
+| ukulele, guitar, violin | held out flat or upright, not touched | across him, strummed, his other hand going up and down the neck (the violin is plucked like that too: no bow) |
+| harmonica, flute, recorder | at his belly | at his mouth, following his head |
+| drum, bongos, keyboard | held out | on a strap round his neck, patted or played ("A keyboard" is drawn as a computer's: the model, not cured) |
+| camera (it is the old plate camera, 1.6 m high) | hugged in his arms | on its legs before him, a hand on either side |
+| binoculars, kaleidoscope, hand camera, microphone | at his belly, arm waving | at his eyes for a while, down, up again; held out to listen |
+| skateboard | held like a tray | on the ground, rolled under one foot |
+| mural | a pink cylinder that was not his can, NO canvas | his own can, cap off, an easel; the painting comes where he sprays and that very one hangs in the Museum; the can goes into his pack |
+| stargazing | TWO telescopes, one through his head, he looked through neither; crouched at the grass (the place "meadow" always did that, js/scene.js) | the one he carried, turned to the sky, his eye at the eyepiece, taken along again |
+| fishing, the catch | in the air, on no line and in no hand | by its lip in his free hand; let go over the water. Kept, it is gone with the rod put back (not cured) |
+| kite, tennis ball, juggling balls | cured by #21 | seen again, right |
+| fetch with Biscuit, mule deer, humming, photos at NetNode, campfire, beach fire, swimming, snowman, ice | right as far as the pictures show | nothing done |
+
+## 2. Left by #21, cured
+| what | cause | now |
+|---|---|---|
+| welding gloves 17 cm, wire spool 11 | the welding corner holds him the way he faces (weldRig.face) and undid #21's turn in the same frame: they lay at his side | weldTurnTo: 5 and 3 cm |
+| 3D printer 13 to 15, telescope 12, parcels 9 to 10 | 0.9 u from his shoulders, his arms are 0.7: he did not lean as he does with a held tool | js/kelo-ik.js KELO_TAKE_LEAN (not for long tools: they have their own way); knee-high things by their upper half (js/kelo-handoff.js keloHandoffUpper): 3, 8, 5 to 6 |
+| Mushroom Dome 11 cm in his head | bent right down over it | half squat, by its upper half: hands 3 cm; depth in his head measured again in section 4 |
+
+## 3. Gates of READY 9
+CODE = 3e86eac951a97c44675733fa881162146951fea9. Affected against 3ea8ed42e190b7e8dd72a27acc198260cc13b262: 196 files, 2194 of 2194. build:site, build:web, smoke (175 models, 0 page errors, 0 missing), live's six saves (0eccd60e599fae5b194e0d899fdaa61b93a3148c) 0 page errors, farms differ: nothing. NOT run: full npm test, frame times. New: tests/hobby-play.test.js.
+Probes: scenes/pastime-strip.xj.js (pt:*, any thing), spray-scope.xj.js, take-probe.xj.js (JOB, WHAT: asked against palms for any taking).
+
+
+## 4. After READY 9
+| what | cause | now |
+|---|---|---|
+| skateboard on the lawn | no paved place, no ride | js/hobbyplay.js startSkating, hobbyPavedRun: the Shore Promenade; two pushes, glide, brake, the board turned, back. Its feet are the clip's own (KELO_ACTS legs: 1). The Blender board, js/realmodels.js |
+| frisbee, big balls hovered over his hands | a toss of 0.5 u | hpDisc: 4.9 u out, round, back into both hands; balls 1.8 u up |
+| mural | in the shade; not mural size | canvas turned to the sun; the card says "Spray painting a canvas"; long words fit |
+| LA: he told what he saw through the coin binoculars, arms hanging | nothing was asked of his hands | js/latrip.js laCoinLook, at the pier's deck, its end and the Sky Lounge; all three played and seen |
+| the lean (KELO_TAKE_LEAN) put him into things | no look at what stands before him | js/kelo-ik.js keloLeanRoom: two rays, chest and head; not in a step with a pose of its own (pose.leans says yes: the belt) |
+| watering can 16.8, vase 10.8 cm in his head at the belt | folded over what stands there | asrsBeltPose: by its middle, his back straight: 5.8 and 0 |
+THE LEAN, 34 takings in 22 jobs, #21's build against this one (lean-22.txt, scene lean.xj.js, cm): palm mean 3.8 to 2.7, worst 18 to 15; body in what is round him 1.2 to 0.5, worst 15.0 to 11.4; the thing in him 2.4 to 1.9, worst 16.8 to 15.6; feet 4.3 and 4.3. One worse by over 2 cm: the wire spool 1.8 to 4.8 cm in him (his palms 11 to 2). Six of the jobs were stopped at 420 s, the same on both.
+
+## 5. STILL WRONG, in this order
+1. "Lifting the wheel off the hub" (garage:tires pickup): the wheel 15.6 cm in him (#21's build 14.5). The Mushroom Dome set down outside: 10 cm in his head (12.2): keloHandoffDown still bends right down (keloHandoffDeep) for what is knee-high; give it the taking's rule (keloHandoffUpper) WITH its grips.
+2. The 3D printer out of its box: his chest 11.4 cm in the box's side (10.9).
+3. Mountain bike, front wheel: palms 15 and 13 cm, his head 4.7 in the handlebar: the same as before.
+4. A fish he keeps is gone when the rod is put back; "A keyboard" is drawn as a computer's; the violin is plucked.
+5. LA's pastimes in pictures: seen are stroll, penthouse, Ferris wheel, both pier views, Sky Lounge. NOT seen: coaster ride, carousel, arcade, beach, bike rental, park.
+6. #12's 117: NOT swept. Of its kinds (garage 41, machine 32, farm2) 9 were played for the lean, for their takings only. Run: all-jobs.cjs --only '^(garage|garage to the end|machine|machine to the end):' --hands 1 --tools 1 --group 4 --jobs 2 --cap 240 --cap2 240 --known <file>, then tool-table.cjs.
+LEARNED: a page load costs more than a job, --group 12 plays 23 pastimes in 3 min. The place "meadow" makes him crouch (js/scene.js), whatever he does there. weldRig.face holds him in the welding corner. Look at feet and soles enlarged before a sheet goes out. A job's end waits for keloStay: one that travels must give it the distance.
+
+## 6. Gates of READY 10
+CODE = bdff2e308124b5eeff9172e7c05e918a9e70c964 (after it only papers and tests/solid.test.js). Affected against 3ea8ed42e190b7e8dd72a27acc198260cc13b262: 291 files, 3286 of 3287; the one (tests/solid: a new file that moves him, the skateboard) listed there with its reason, the file run again and passed, the 291 not run again. build:site, build:web, smoke (176 models, 0 page errors, 0 missing), live's six saves (0eccd60e599fae5b194e0d899fdaa61b93a3148c) 0 page errors, farms differ: nothing. NOT run: full npm test, frame times.
+
+---
+
 # Hands and mind #21 (2026-12-31), on fix/hands-mind17 (from #20's 654b0b3a). READ FIRST; #20's to #1's handoffs follow below. READY 7: 4de45550; READY 8: see section 3
 
 STOPPED at the context limit. Point 1 done. Point 2: the 115 cooking and pastime jobs played to their end, the worst cured; #12's 117 NOT played.

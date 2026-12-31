@@ -227,6 +227,18 @@ function laGaitStep(dt) {
       indoorTrip.speed = Math.max(LA_GAIT_MIN, laGait.v);
     }
 function laFace(yaw) { indoorTrip.rotY = yaw; }
+// A look through the coin binoculars of a viewpoint: up to them, a hand on either side, his eyes behind them, and up again. at: the middle of their head (world),
+// half: half its width. (He said what he saw through them, and wrote it in his diary, with his arms hanging beside them)
+async function laCoinLook(at, half, ms) {
+      await laStepNear(at, 0.8); if (laTrip.abort) return;
+      const l = new THREE.Vector3(), r = new THREE.Vector3(), nl = new THREE.Vector3(), nr = new THREE.Vector3(), reach = () => {
+        const y = keloGroup.rotation.y, cx = Math.cos(y), sz = -Math.sin(y), w = half + 0.03, b = 0.08;   // (his own x in the world; a little to his side of the middle)
+        nl.set(-cx, 0, -sz); nr.set(cx, 0, sz); l.set(at.x - cx * w + sz * b, at.y - 0.02, at.z - sz * w - cx * b); r.set(at.x + cx * w + sz * b, at.y - 0.02, at.z + sz * w - cx * b);
+        return { l, r, own: true, nl, nr, gl: 0.3, gr: 0.3 }; };
+      setKeloReach(reach, 20 * 60000, { held: true }); const pose = () => keloAction('coinLook'); indoorTrip.pose = pose;
+      try { await laWait(ms); } finally { clearKeloReach(reach); if (indoorTrip.pose === pose) indoorTrip.pose = null; }
+      await laWait(600);
+    }
 // A step or two up to a point (world), till it is `want` in front of him or something stands before it. How far it is then
 async function laStepNear(at, want = 0.55) {
       const p = indoorTrip.pos, x = p.x, z = p.z, dx = at.x - x, dz = at.z - z, d = Math.hypot(dx, dz);

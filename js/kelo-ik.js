@@ -739,6 +739,22 @@ function keloIkHandTo(pos, target, rate, dt) {
       const d = _ikOwnDn.copy(target).sub(pos).multiplyScalar(1 - Math.exp(-rate * dt)), most = KELO_HAND_MAX * 1.2 * dt;
       pos.add(d.clampLength(0, Math.max(most, 1e-6)));
     }
+const KELO_TAKE_LEAN = 0.22;
+// How far he may lean over what he takes (H: the taking or setting down): as far as there is room before his chest. Into the side of the box the 3D printer lies in he
+// went 3 cm deeper than without it. Two rays, five times in a taking
+const _ikLeanRay = new THREE.Raycaster(), _ikLeanAt = new THREE.Vector3(), _ikLeanDir = new THREE.Vector3();
+function keloLeanRoom(H) {
+      if (H.leanMost !== undefined && H.t - H.leanSeen < 0.12) return H.leanMost;
+      H.leanSeen = H.t; H.leanMost = KELO_TAKE_LEAN; if (typeof scene === 'undefined' || !scene || !scene.children) return H.leanMost;
+      const y = keloGroup.rotation.y; _ikLeanDir.set(Math.sin(y), 0, Math.cos(y));
+      // (his chest: 0.3 u thick before its middle, 0.55 over his hips; his head: 0.5, and 1.1. A bicycle's handlebar was 11 cm in his face)
+      for (const [o, up, thick, arm] of [[keloBody, 0.4, 0.3, 0.55], [keloHead, 0.42, 0.5, 1.1]]) {
+        if (!o) continue; o.localToWorld(_ikLeanAt.set(0, up, 0)); _ikLeanRay.set(_ikLeanAt, _ikLeanDir); _ikLeanRay.near = 0; _ikLeanRay.far = thick + arm * 0.23;
+        const hit = _ikLeanRay.intersectObjects(scene.children, true).find(h => { if (!h.object.isMesh || !keloIkShown(h.object)) return false; for (let p = h.object; p; p = p.parent) if (p === keloGroup || p === H.obj) return false; return true; });
+        if (hit) H.leanMost = Math.max(0, Math.min(H.leanMost, Math.asin(Math.max(0, Math.min(1, (hit.distance - thick) / arm)))));
+      }
+      return H.leanMost;
+    }
 const _ikArmT = new THREE.Vector3(), _ikArmQ = new THREE.Quaternion(),
   _ikReachL = new THREE.Vector3(), _ikReachR = new THREE.Vector3();
 function keloApplyReach(t, dt, ctx) {
@@ -846,12 +862,15 @@ function keloApplyReach(t, dt, ctx) {
       // work a little beyond them (a push stick at the end of a rip): he leans in from the hips, eased, as a driver or
       // a woodworker does, instead of his hands stopping short of them
       let leanWant = 0;
-      if ((mode === 'ride' && !(rideTg && rideTg.upright)) || (mode === 'world' && keloReach.held)) {   // (upright: going in by a cab's steps with the door in his hand, js/cabdoors.js: leaning for the wheel from there put his chest in it)
+      // (taking a thing or setting it down as well, up to KELO_TAKE_LEAN: what he took stood 0.9 u from his shoulders, his arms are 0.7, and it came the rest of the way to him.
+      // A long tool has its own way down and up, js/longtools.js)
+      const has = mode === 'handoff' ? keloHand.up || keloHand.down : null, takes = Boolean(has) && !has.long && !has.flat && !has.lay && !state.isWalking && ho.w > 0.3 && !(typeof indoorTrip !== 'undefined' && indoorTrip.active && indoorTrip.pose && !indoorTrip.pose.leans);   // (a step with a pose of its own knows its room)
+      if ((mode === 'ride' && !(rideTg && rideTg.upright)) || (mode === 'world' && keloReach.held) || takes) {   // (upright: going in by a cab's steps with the door in his hand, js/cabdoors.js: leaning for the wheel from there put his chest in it)
         const sh = keloLeftArm.position, shY = Math.max(0.3, sh.y);
         for (const [W, p, arm] of [[K.reachWL, K.hasReachL ? K.reachPosL : null, keloLeftArm], [K.reachWR, K.hasReachR ? K.reachPosR : null, keloRightArm]]) {
           if (W < 0.002 || !p) continue;
           const T = _ikArmT.copy(p).applyMatrix4(_ikMi), over = T.distanceTo(arm.position) - maxArm * 0.99;
-          if (over > 0) leanWant = Math.max(leanWant, Math.min(0.3, Math.asin(Math.min(1, over / shY)) * 1.3 * W));
+          if (over > 0) leanWant = Math.max(leanWant, Math.min(takes ? keloLeanRoom(has) : 0.3, Math.asin(Math.min(1, over / shY)) * 1.3 * W));
         }
       }
       if (leanWant && !ctx.riding && typeof skinSits === 'object' && skinSits.size < 0.95) leanWant = Math.max(0, leanWant - 0.08);   // (a big head already in the machine's way, js/skins.js: his hands rather a little short)

@@ -217,7 +217,9 @@ async function goFishing(originLabel = 'Gone Fishing') {
         const stand = buildRodStand3D();
         rod = stand ? stand.userData.rod : pastimeRod();
         const rodHands = { l: new THREE.Vector3(), r: new THREE.Vector3() };
-        fishReach = () => (rod.parent ? { r: rod.localToWorld(rodHands.r.set(0, 0.1, 0)), l: rod.localToWorld(rodHands.l.set(0, 0.34, 0)) } : null);
+        // (the fish by its lip in the hand at his -x side, the rod in the other: it hung in the air before him, on no line and in no hand)
+        let lip = null; const lipAt = new THREE.Vector3(), lipHold = out => keloGroup.localToWorld(out.set(-0.4, 1.46, 0.5));
+        fishReach = () => (!rod.parent ? null : lip ? { r: rod.localToWorld(rodHands.r.set(0, 0.1, 0)), l: lipAt.copy(lip), own: true, gl: 0.75 } : { r: rod.localToWorld(rodHands.r.set(0, 0.1, 0)), l: rod.localToWorld(rodHands.l.set(0, 0.34, 0)) });
         if (typeof setKeloReach === 'function') setKeloReach(fishReach);
         const rodBack = async () => {   // (back in its stand; the line in, the clips let go of it first)
           if (!stand || rod.parent !== keloGroup) return;
@@ -363,22 +365,22 @@ async function goFishing(originLabel = 'Gone Fishing') {
         const fishMesh = pastimeFishMesh(fish, kg);
         const lenM = Math.round(fishMesh.userData.lengthM * 100);
         fishMesh.position.copy(bobPos);
-        fishMesh.rotation.set(0, state.botRotY + Math.PI / 2, Math.PI / 2.4);
+        // (hung by its lip: head up, its side to him; its middle half its length under the lip)
+        const hung = 0.48 * fishMesh.scale.x, mouth = new THREE.Vector3(), hold = new THREE.Vector3(); fishMesh.rotation.set(0, state.botRotY, Math.PI / 2, 'YXZ');
         props.add(fishMesh);
         bobber.visible = false;
         phase = 'landing';
         const liftFrom = bobPos.clone();
-        const handAt = new THREE.Vector3(state.botPos.x + Math.sin(state.botRotY) * 0.8, state.botAltitudeY + 1.7, state.botPos.z + Math.cos(state.botRotY) * 0.8);
         await pastimeAnimate(1100, u => {
           if (!props.parent) return;
           const e = u * u * (3 - 2 * u);
-          fishMesh.position.lerpVectors(liftFrom, handAt, e);
-          fishMesh.position.y += Math.sin(u * Math.PI) * 0.25;
+          mouth.lerpVectors(liftFrom, lipHold(hold), e); mouth.y += Math.sin(u * Math.PI) * 0.25;
+          fishMesh.position.copy(mouth); fishMesh.position.y -= hung; if (u > 0.45) lip = mouth;
           fishMesh.rotation.x = Math.sin(u * 1100 / 60) * 0.25 * (1 - u); // it thrashes on the line
           rod.userData.tipAnchor.getWorldPosition(tipScratch);
-          pastimeUpdateFishingLine(line, tipScratch, fishMesh.position, 0.01);
+          pastimeUpdateFishingLine(line, tipScratch, mouth, 0.01);
         });
-        fishMesh.rotation.set(0, state.botRotY + Math.PI / 2, 0);
+        fishMesh.rotation.x = 0;
         line.visible = false;
         phase = 'done';
         state.moodEmoji = '🐟';
@@ -405,7 +407,7 @@ async function goFishing(originLabel = 'Gone Fishing') {
           // He lowers it to the water at the dock edge and it swims off, down out of sight
           const from = fishMesh.position.clone(), edge = new THREE.Vector3(spot.x, WATER_LEVEL - 0.02, spot.z + 1.1);
           await pastimeAnimate(2600, u => {
-            if (u < 0.4) fishMesh.position.lerpVectors(from, edge, u / 0.4);
+            if (u < 0.4) { const k = u / 0.4; fishMesh.position.lerpVectors(from, edge, k * k * (3 - 2 * k)); fishMesh.rotation.z = Math.PI / 2 * (1 - Math.max(0, (k - 0.5) * 2)); if (k < 0.3) { mouth.copy(fishMesh.position); mouth.y += hung; } else lip = null; }   // (let go over the water)
             else {
               const k = (u - 0.4) / 0.6;
               fishMesh.position.set(edge.x + Math.sin(k * 4) * 0.1, WATER_LEVEL - 0.02 - k * 0.9, edge.z + k * 3.2);

@@ -1174,6 +1174,8 @@ async function weldFetch(name, spotKey) {
         if (f) await weldWalkTo(f.stand);
         const m = w && weldGearModel(name);
         if (m && typeof setCarriedObject === 'function') {
+          // (turned to where it lies first: the gloves lie behind him as he comes to the panel, and came 17 cm to his hands)
+          if (typeof indoorTrip !== 'undefined' && indoorTrip.active && indoorTrip.pos && typeof tripFace === 'function') { tripFace(weldGearFloorAt(name)); for (let i = 0; i < 30 && Math.cos(keloGroup.rotation.y - indoorTrip.rotY) < 0.995; i++) await tripPause(50); }
           setCarriedObject(m, 0, { from: w });
           if (typeof keloHandoffSettled === 'function') await keloHandoffSettled();
           weldTakeOver(w);

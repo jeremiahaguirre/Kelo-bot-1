@@ -1141,7 +1141,7 @@ function asrsSlim(b, name) { return !b.isEmpty() && b.max.y - b.min.y > 1 && /sh
 function asrsBeltPose(at, obj, slim = false) {
       const b = obj && new THREE.Box3().setFromObject(obj), h = at.y - indoorTrip.pos.y, tall = b && !b.isEmpty() ? b.max.y - b.min.y : 0;
       // (out to where it lies: a ball came to his hand over the last 13 cm)
-      return () => { const out = Math.max(0.45, Math.min(0.95, Math.hypot(at.x - indoorTrip.pos.x, at.z - indoorTrip.pos.z))); if (h + tall > ASRS_TALL) reachPose(Math.min(1.45, h + Math.max(0.25, 0.45 * tall)), slim ? out + 0.1 : out - 0.15); else reachPose(h, out); };
+      return () => { const out = Math.max(0.45, Math.min(0.95, Math.hypot(at.x - indoorTrip.pos.x, at.z - indoorTrip.pos.z))); if (h + tall > ASRS_TALL) reachPose(Math.min(1.45, h + Math.max(0.25, 0.45 * tall)), slim ? out + 0.1 : out - 0.15); else { reachPose(h, out); const k = reachCrouch(h, out, keloBody.rotation.x, 0.9 * (KELO_UPPER_ARM + KELO_FOREARM + KELO_PALM)); if (k > indoorTrip.crouchTarget) { indoorTrip.crouchTarget = k; keloSquat(indoorTrip.crouch); } } };   // (down as far as his hands need: a ball on the belt was 12 cm below them)
     }
 
 // Animate a value from a to b over ms using smoothstep easing

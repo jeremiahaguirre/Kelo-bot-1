@@ -6,8 +6,8 @@ Play: WHO=new STEP=jobs LIST=../../early-count/l10.txt PAGES=2 bash .claude/hand
 |---|---|---|---|
 | l10 | 55 | 0 | played 21:06 UTC, 56 min: 0 lost, 0 more touches, 18 slower (17 in LA, garage:body heavy wrecker), 5 low-loader tows false (no live count; played again beside live) |
 | l09 | 80 | 0 | played 22:19 UTC, 52 min: 0 lost, 0 false without a live count, 38 slower (all LA), more touches: own:shopMakerOnMyOwn (1.17 s, 5 to 7 cm into the seat of his own bench as he sits down on it: named, not cured) |
-| l08 | 80 | | playing on 3b7bdf56 (round 18 merged) |
-| l07 | 80 | | |
+| l08 | 80 | 0 | played 23:45 UTC on 3b7bdf56 (round 18 merged), 50 min: 0 lost; false without a live count 2: do:takeItEasy, order:a part for his own build; false on both 3; slower 5 |
+| l07 | 80 | | playing on 3b7bdf56 |
 Low-loader tows from (100,-22): the excavator is hauled to (52.5,-149.6) and does not come off, step "down the ramps" (js/lowloader.js lowloaderMove, vsClock: something without a name stands in its way for 15 s). join21/tows.txt (round 10): towed, true, at (56.8,-148.5); live tow-failed after 89 s. Cause NOT found yet. Bulldozer: "no way for the low-loader", 60 s.
 ## BUG-801 low-loader tows from (100,-22)
 - Excavator, 3 entries (trace: "script-held, A KX308 excavator, by Kelo"): the trailer stood bent, its load at z -149.7, the tractor at -148.0; the spots beside the rig were reckoned on the tractor's line, so he stood before the ramps and the machine waited for him 15 s. Cure in js/lowloader.js llDeckLine (spots and the machine's heading as it comes off go by the trailer's line), test in tests/rig-turns-round.test.js. Test passes; replayed on ddeef0c1: all three true, towed, 537, 520 and (battery put in too) 1155 s, touches 0.
@@ -18,3 +18,6 @@ Cure for BUG-800 (coordinator's word): js/lalife.js laKuberSeconds / laKuberWort
 ## READY for round 19: 3b7bdf56 (BUG-800, BUG-801; round 18 merged in)
 Gates on ddeef0c1, before the merge: affected tests against c9f8b821, 79 files, all pass; both builds; smoke 176 models, 0 page errors, 0 local 4xx; checker 917c48a7ba. After the merge: site build only, l08 plays on it; affected tests on the merge NOT run (no file changed on both sides).
 Replayed, 42 entries (39 slow LA ones not "by Kuber", 3 tows): all true, let through 0, touches 0. 29 of the 39 within 10 % of live or quicker. Slower still, 10: backlot 115 against 93 s (a Kuber of his own wish, within the 1.2 as reckoned); starLane, motors, lounge, pier:obs, pretzels, lemonade, tackle, ice cream, carousel by what he does there (eats 75 s, drinks 73, sits 95, rides 107, looks 84 to 92): js/jobtimes.js, stays.
+## l08, the two false ones
+- do:takeItEasy: he chose to mow the lawn (js/readydeeds.js easyWork, a machine's work first), the entry only takes sitting down for true. The entry's wording, not his fault as far as read; js/readydeeds.js is Watch #2's.
+- order:a part for his own build: false after 22.5 s, on the way to weld a part of aluminium; js/shopmaker.js makerWeldRun gives up without a word. Guess, NOT proven: weldBringGearAhead, the gas cylinder changed first (js/welding.js weldGasReady). To play with the trace, live beside. Seen too: the card says "Welding a aluminium flaperon frames", "from steel stock".

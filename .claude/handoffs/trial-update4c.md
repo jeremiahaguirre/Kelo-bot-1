@@ -8,7 +8,10 @@ Whole round trip now 733 s, 0 touches, 0 let through, 0 page errors.
 - Why: from there every long search fails; the short one by the road's points (articOver) finds a way from 16 u further back and came last. It comes first now, from each place behind it.
 - Back: an unloading place over 260 u off was taken unlooked at, and with LA no place by the yard's machine row lets the rig in and out again (railway east, runway south). Two known places now (LL_DROP.YARD), and a far one is looked at too (LL_FAR_PLACE).
 - Tried and taken back: setting off at once and planning from near the place (6fa4e4e6): it ended without unloading.
-- Not cured, seen: 26 s of looking for an unloading place before he sets out to the quarry (the same on live). Frames over 400 ms at 607 to 645 s, he parking the excavator in its row on its tracks; not looked into.
+- The 26 s of looking for an unloading place before he sets out: cured (ac6ff531), 1 s; round trip 713 s. The frames over 400 ms were the checker's own: alone (scripts/hitches.cjs, three runs) longest 122 ms, live 85.
+## ROUND 16 GOOD on 8af3acde (hands-mind19 5356e88c4, fix/watch 94cb86773, BUG-786), base ca0a77d4b: 129 of 129 files, both builds, site-smoke, smoke 176 models 0 page errors, six saves nothing lost, 11 of 11 clear, checker 917c48a7ba
+## BUG-789 cured after it (cc466dc2): the heavy wrecker's garage jobs ended before they began, he stood 1.36 u from its door behind the hall; he goes up to it again (js/workshopnorth.js hallDriveUp). Battery played whole: true, 623 s
+## Final check: final/split.cjs <machines> shares all entries out, none twice
 # Update 4 join #22 (2026-12-31), branch trial/update4c. No PR, no AI lines. HANDED OVER to #23 (context full), nothing of mine is running
 FULL npm test on ca0a77d4b: 6377 of 6377, 0 failed, 0 skipped, alone, 821 s
 ## NEXT, in this order (coordinator)

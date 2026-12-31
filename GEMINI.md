@@ -308,6 +308,7 @@ Audit (get_session usage, 2026-12-15): almost all cost is cache reads, the whole
 ## 5. Current status
 
 - 2026-12-28 UPDATE 4: Jeremiah approved the look of the rock drill and the quarry shift and of the new blast dust ("Yes" to both; not going live).
+- 2027-01-01 00:35 UTC Jeremiah on the penthouse helicopter's new cabin: "Yes" (the look, not yet going live; LA update).
 - 2027-01-01 00:30 UTC Jeremiah on all other penthouse rooms and the terraces: "Yes" (the look, not yet going live; LA update). Still to do there: roller blinds, round room, Follow lens at the pad stair, joining the helicopter (LA penthouse #12, waits for a place).
 - 2026-12-31 23:45 UTC ROUND 17 GOOD: trial/update4c c9f8b821ed (355 of 355 affected files, builds, smoke 176 models, six saves, 11 of 11, checker 917c48a7ba; all seven wrecker jobs, 0 let through; full npm test last on ca0a77d4b). Round 18: fix/watch 35932af84 and Hands READY 15. Grown list now 281 entries, playing on it.
 - 2026-12-31 23:30 UTC LA penthouse #11 handed over (fix/la-penthouse5 dc94ea9bf3): all rooms and terraces, three sheets sent to Jeremiah. LA land #1 (fix/la-land-cost, BUG-790) measures and cuts what LA's new land costs to draw. Penthouse #12 waits for a place.

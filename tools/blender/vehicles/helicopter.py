@@ -110,10 +110,10 @@ for s in both():
     with wall(-.74, 1.52, .482): door(.27, .36, P, hinge=0, t=.008, latch=False); louvre(.17, .16, 4, 'frame_dark')
     with at(-.72, 1.945, .33, rx=48): lathe([(.05, -.02), (.05, .012), (.04, .02), (0, .02)], S, 'y', seg=14, cap=False); lathe([(.066, -.02), (.066, .004), (.05, .005)], 'decal_red', 'y', seg=14, cap=False)
 def foil(y, x0, x1, w):   # a teardrop, round in front
-    return [(x1 - (x1-x0)*t, y, w*z) for t, z in ((0, 0), (.04, .55), (.14, .9), (.30, 1), (.60, .68), (1, .03), (1, -.03), (.60, -.68), (.30, -1), (.14, -.9), (.04, -.55))]
+    return [(x1 - (x1-x0)*t, y, w*z) for t, z in ((0, 0), (.04, .55), (.14, .9), (.30, 1), (.60, .68), (.64, .615), (1, .03), (1, -.03), (.64, -.615), (.60, -.68), (.30, -1), (.14, -.9), (.04, -.55))]
 # (its foot stands on the roof and goes down behind the cabin only: it hung 20 cm into the cabin over the seats)
-loft([[(x, y if x < -.56 else 1.074 + 1.04*(1 - (abs(z)/.58)**2.4)**(1/2.4), z) for x, y, z in foil(1.90, -.98, .20, .17)]] + [foil(*q) for q in ((2.13, -.80, .19, .155), (2.24, -.56, .15, .12), (2.38, -.32, .11, .085), (2.45, -.24, .08, .06))], P)
-box(-.40, -.30, 2.05, 2.30, -.012, .012, P, 0)
+loft([[(x, y if x < -.60 else 1.074 + 1.04*(1 - (abs(z)/.58)**2.4)**(1/2.4), z) for x, y, z in foil(1.90, -.98, .20, .17)]] + [foil(*q) for q in ((2.13, -.80, .19, .155), (2.24, -.56, .15, .12), (2.38, -.32, .11, .085), (2.45, -.24, .08, .06))], P)
+box(-.40, -.30, 2.112, 2.30, -.012, .012, P, 0)
 cyl((0, 2.38, 0), (0, HUB-.035, 0), .030, S, seg=12); lathe([(.05, 0), (.115, .005), (.115, .03), (.05, .035)], A, 'y', 0, 2.415, 0, 18)
 
 # --- The boom: a cone with its riveted joints, the gearbox, fins, the stabiliser on the left, the tail's guard, lamps

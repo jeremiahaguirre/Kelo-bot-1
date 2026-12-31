@@ -66,7 +66,8 @@ const INSIDE_CABINS = [
       return out;
     },
     glass: ['left', 'right'],
-    spot(c) { const s = c.seat, y = LA_CAR.floor + 2.15, X = d => s.x + s.dir * d; return { near: [X(0.95), y, -s.side * 0.3], at: [X(1.3), y, -s.side * 1.45], far: [X(1.95), y + 0.1, -s.side * 1.75] }; },
+    // (1.7 aside: at 1.45 the pole by the door stood right before his head as he waited in the doorway)
+    spot(c) { const s = c.seat, y = LA_CAR.floor + 2.15, X = d => s.x + s.dir * d; return { near: [X(0.95), y, -s.side * 0.3], at: [X(1.3), y, -s.side * 1.7], far: [X(1.95), y + 0.1, -s.side * 1.85] }; },
     out(c) { const y = LA_CAR.floor + 2.3, d = c.door, to = Math.sign(c.seat.x - d) || 1; return [[d + to * 1.45, y, 0], [d, y, c.side * 0.7], [d, y, c.side * (LA_CAR.w / 2 + 1.6)]]; }
   }
 ];

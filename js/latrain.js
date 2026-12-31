@@ -288,7 +288,7 @@ function* laBuildCarSteps(cab, label) {   // (piece by piece: both cars in one f
           laBox(g, len - 0.3, 0.04, 0.42, M.rail, mid, head + 0.12, z - sd * 0.28, { shadow: false });
           // window piers and glass
           const nWin = Math.max(1, Math.round(len / 2.6)), step = len / nWin;
-          for (let k = 0; k <= nWin; k++) { laBox(g, 0.26, head - sill, 0.12, M.body, a + k * step, (sill + head) / 2, z); laBox(g, 0.262, head - sill, 0.01, M.wall, a + k * step, (sill + head) / 2, z - sd * 0.064, { shadow: false }); }
+          for (let k = 0; k <= nWin; k++) { laBox(g, 0.26, head - sill, 0.12, M.body, a + k * step, (sill + head) / 2, z); laBox(g, 0.262, head - sill + 0.02, 0.01, M.wall, a + k * step, (sill + head) / 2, z - sd * 0.064, { shadow: false }); }
           const glass = new THREE.Mesh(new THREE.PlaneGeometry(len - 0.1, head - sill), M.glass);
           glass.position.set(mid, (sill + head) / 2, z + sd * 0.02);
           glass.rotation.y = sd > 0 ? 0 : Math.PI;
@@ -296,7 +296,7 @@ function* laBuildCarSteps(cab, label) {   // (piece by piece: both cars in one f
         }
         // above each door
         doors.forEach(d => laBox(g, C.doorW, top - (F + C.doorH), 0.12, M.body, d, (F + C.doorH + top) / 2, z));
-        doors.forEach(d => laBox(g, C.doorW, top - (F + C.doorH), 0.01, M.wall, d, (F + C.doorH + top) / 2, z - sd * 0.064, { shadow: false }));
+        doors.forEach(d => laBox(g, C.doorW + 0.02, top - (F + C.doorH), 0.01, M.wall, d, (F + C.doorH + top) / 2, z - sd * 0.064, { shadow: false }));
         doors.forEach(d => laBox(g, C.doorW + 0.3, 0.06, 0.02, M.accent, d, F + C.doorH + 0.08, z + sd * 0.07));
       });
       yield;

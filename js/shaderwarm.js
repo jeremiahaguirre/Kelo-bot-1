@@ -44,6 +44,7 @@ const SHADER_WARM = {
 };
 const shaderWarm = { building: false, stack: [], queue: [], queued: new WeakSet(), failed: new WeakSet(), walkDoneAt: -1e9, built: 0, walks: 0, started: false, perFrame: 3, found: 1, calm: false,
   away: 0, asking: false };   // (the trip prepares everything itself behind the black, js/latrip.js laPrepareInFrames);
+const shaderWarmMany = new WeakSet();   // instanced shapes whose own kind of shader has been asked for
 const shaderWarmLinked = new WeakSet();   // programs whose link has been waited for
 
 // A stand-in for an object: all it has (geometry, instancing, skinning, shadows) but its children, so preparing it touches only
@@ -80,6 +81,8 @@ function shaderWarmWalk(now) {
         if (!(o.isMesh || o.isPoints || o.isLine || o.isSprite)) continue;
         if (o.isMesh && o.geometry && !o.layers.chunk) shaderWarmShapeNear(o);
         const m = o.material;
+        // (one shape many times over has a shader of its own though its material was built for a single thing: the meadow's rocks, first drawn in the house's mirror. Asked for once)
+        if (o.isInstancedMesh && m && !Array.isArray(m) && !shaderWarmMany.has(o) && !shaderWarmFirst.hold && !shaderWarmNeedsBuild(m)) { shaderWarmMany.add(o); if (!S.queued.has(o)) { S.queued.add(o); S.queue.push(o); S.found++; S.calm = false; } continue; }
         // (nothing to do for nearly all of them: a material is noted here only once its shader is made and its pictures are sent, and
         // for that version of it; three looks into tables for every thing in the world were most of this walk)
         if (m && shaderWarmPictures.seen.get(m) === m.version) continue;
@@ -428,7 +431,7 @@ function shaderWarmBuild() {
         S.queued.delete(o);
         if (!shaderWarmInScene(o)) continue;
         const list = Array.isArray(o.material) ? o.material : [o.material];
-        const todo = list.filter(shaderWarmNeedsBuild);
+        const todo = shaderWarmMany.has(o) ? list : list.filter(shaderWarmNeedsBuild);
         if (!todo.length) continue;
         todo.forEach(m => mats.add(m));
         if (todo.filter(m => shaderWarmOnce(seen, o, m)).length) group.children.push(shaderWarmProxy(o));

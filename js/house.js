@@ -863,10 +863,11 @@ function houseMirrorAhead(c) {
       const H = houseMirror; if (H.ahead === true) return true;
       if (typeof shaderWarmShapeOf !== 'function' || window.KELO_SHADER_WARM_OFF || !shaderWarmPlaying() || steadyLightsInTheDark()) return true;
       if (!H.ahead) {
-        H.ahead = { n: 0 };
-        for (const o of houseMirrorThings(c)) o.traverseVisible(q => { if (!q.isMesh) return; shaderWarmShapeOf(q, true); if (Array.isArray(q.material)) q.material.forEach(m => shaderWarmTexturesOf(m)); else shaderWarmTexturesOf(q.material); });
+        const first = [], S = shaderWarm; H.ahead = { n: 0, first };
+        for (const o of houseMirrorThings(c)) o.traverseVisible(q => { if (!q.isMesh) return; if (S.queued.has(q)) first.push(q); shaderWarmShapeOf(q, true); if (Array.isArray(q.material)) q.material.forEach(m => shaderWarmTexturesOf(m)); else shaderWarmTexturesOf(q.material); });
+        if (first.length) { const F = new Set(first); S.queue = [...first, ...S.queue.filter(q => !F.has(q))]; }   // (their shaders before all others)
       }
-      if (++H.ahead.n < 30 && (H.ahead.n < 3 || shaderWarmShapes.queue.length || shaderWarmPictures.queue.length || renderer.info.programs.some(p => !shaderWarmLinked.has(p)))) return false;
+      if (++H.ahead.n < 30 && (H.ahead.n < 3 || shaderWarmShapes.queue.length || shaderWarmPictures.queue.length || H.ahead.first.some(q => shaderWarm.queued.has(q)) || renderer.info.programs.some(p => !shaderWarmLinked.has(p)))) return false;
       return H.ahead = true;
     }
 function houseMirrorFrame() {

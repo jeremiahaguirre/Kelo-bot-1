@@ -174,8 +174,8 @@ describe('LA Station, the flaws found on its sheet stay cured', () => {
   it('no buried side of a bronze edge lies along a floor up there (it was black in the light)', () => {
     const L = T.filter(q => q.what === 'bronze' && all(p => Math.abs(p[2] + 17.34) < 0.003, q.t) && Math.min(...q.t.map(p => p[1])) < 8.9 && Math.max(...q.t.map(p => p[1])) > 8.95); assert.equal(L.length, 0);
   });
-  it('rolled steel is a neutral dark grey, and the benches have a wood of their own', () => {
-    for (const k of ['steel', 'mullion']) { const h = parseInt(src.match(new RegExp(`${k}: \\['coat', 0x([0-9a-f]{6})\\]`))[1], 16), c = [h >> 16, h >> 8 & 255, h & 255]; assert.ok(Math.max(...c) - Math.min(...c) < 18 && Math.max(...c) < 135 && c[2] <= c[0], `${k} ${c}`); }
+  it('the steel keeps the approved violet-grey outside, is darker painted steel inside, and the benches have a wood of their own', () => {
+    assert.match(src, /steel: \['coat', 0x827f94\], mullion: \['coat', 0x5d5969\]/); assert.match(src, /diffuseColor\.rgb \*= mix\( vec3\( 1\.0 \), vec3\( 0\.49, 0\.46, 0\.41 \), in3 \)/);
     assert.ok(T.filter(q => q.what === 'seat').length > 500);
   });
 });

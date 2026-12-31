@@ -85,16 +85,16 @@ function laStationParts(root) {
 // What is painted, each in its colour, is one mesh for the whole station with the colour on its corners: posts, bars, girders, the roof's edge and its frame
 // (dark grey, as sheet A-105 has it) were a draw each and another each in the shadows
 // (pale: the white wing and the plain light grey beneath the roof, which the lamps light a little after dark; soft: the umbrellas' cloth, the beds' earth)
-const LA_STATION_COAT = { frame: ['coat', 0x4c4a4f], steel: ['coat', 0x78716a], mullion: ['coat', 0x534e49], girder: ['coat', 0x5d5791], roof: ['coat', 0xeee9e1], joint: ['coat', 0xb3aea6], white: ['pale', 0xeeeae2], soffit: ['pale', 0xd6d4d9], cloth: ['soft', 0xefdcb6], soil: ['soft', 0x4c3a2a] };
+const LA_STATION_COAT = { frame: ['coat', 0x4c4a4f], steel: ['coat', 0x827f94], mullion: ['coat', 0x5d5969], girder: ['coat', 0x5d5791], roof: ['coat', 0xeee9e1], joint: ['coat', 0xb3aea6], white: ['pale', 0xeeeae2], soffit: ['pale', 0xd6d4d9], cloth: ['soft', 0xefdcb6], soil: ['soft', 0x4c3a2a] };
 function* laStationCoats(W, g, all) { for (const k of ['coat', 'pale', 'soft']) { const l = all.filter(q => LA_STATION_COAT[q.mat][0] === k); if (l.length) yield* laStationCoat(W, g, l, k); } }
 function* laStationCoat(W, g, list, kind) {
-      const total = list.reduce((n, q) => n + q.at.length, 0), P = new Float32Array(total), N = new Float32Array(total), C = new Float32Array(total), uv = new Float32Array(total / 3 * 2), lots = [], c = new THREE.Color(); let k = 0, much = 0;
+      const total = list.reduce((n, q) => n + q.at.length, 0), P = new Float32Array(total), N = new Float32Array(total), C = new Float32Array(total), uv = new Float32Array(total / 3 * 2), S = new Float32Array(total / 3), lots = [], c = new THREE.Color(); let k = 0, much = 0;
       for (const q of list) {
-        P.set(q.at, k); N.set(q.N, k); uv.set(q.uv, k / 3 * 2); c.setHex(LA_STATION_COAT[q.mat][1]); q.lots.forEach(l => lots.push(k / 3 + l));
+        P.set(q.at, k); N.set(q.N, k); uv.set(q.uv, k / 3 * 2); c.setHex(LA_STATION_COAT[q.mat][1]); q.lots.forEach(l => lots.push(k / 3 + l)); if (q.mat === 'steel' || q.mat === 'mullion') S.fill(1, k / 3, (k + q.at.length) / 3);
         for (let i = k; i < k + q.at.length; i += 3) { C[i] = c.r; C[i + 1] = c.g; C[i + 2] = c.b; }
         k += q.at.length; if ((much += q.at.length) > 60000) { much = 0; yield; }
       }
-      const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.BufferAttribute(P, 3)); geo.setAttribute('normal', new THREE.BufferAttribute(N, 3)); geo.setAttribute('uv', new THREE.BufferAttribute(uv, 2)); geo.setAttribute('color', new THREE.BufferAttribute(C, 3));
+      const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.BufferAttribute(P, 3)); geo.setAttribute('normal', new THREE.BufferAttribute(N, 3)); geo.setAttribute('uv', new THREE.BufferAttribute(uv, 2)); geo.setAttribute('color', new THREE.BufferAttribute(C, 3)); if (kind === 'coat') geo.setAttribute('st', new THREE.BufferAttribute(S, 1));
       const mesh = new THREE.Mesh(geo, laStationMaterials(W)[kind]); mesh.castShadow = mesh.receiveShadow = true; mesh.name = 'la-st-' + kind; laNoteLots(mesh, lots, total / 3); g.add(mesh); yield;
     }
 let laStationMatsAt = null;
@@ -128,7 +128,7 @@ function laStationMaterials(W) {
       // (the hall's one light goes along in their row: a glass right beside it burnt out white)
       for (const q of [shade, chand]) { q.onBeforeCompile = sh => { sh.fragmentShader = sh.fragmentShader.replace('#include <lights_fragment_end>', '#include <lights_fragment_end>\n\treflectedLight.directDiffuse = min( reflectedLight.directDiffuse, vec3( 0.3, 0.2, 0.1 ) );\n\treflectedLight.directSpecular = min( reflectedLight.directSpecular, vec3( 0.25, 0.18, 0.1 ) );'); }; q.customProgramCacheKey = () => 'la-st-lit'; }
       const m = {
-        coat: std(0xffffff, 0.5, 0.1, { vertexColors: true }), steel: std(0x78716a, 0.5, 0.12),   // (LA_STATION_COAT; the lifts' doors are of the second)
+        coat: std(0xffffff, 0.5, 0.1, { vertexColors: true }), steel: std(0x827f94, 0.5, 0.12),   // (LA_STATION_COAT; the lifts' doors are of the second)
         balustrade: std(0xa9d2d6, 0.05, 0.3, { transparent: true, opacity: 0.3, depthWrite: false, side: THREE.DoubleSide, forceSinglePass: true }),
         clear: std(0xcfe0e4, 0.05, 0.1, { transparent: true, opacity: 0.16, depthWrite: false, side: THREE.DoubleSide, forceSinglePass: true }),   // (the footbridge's panes: the white wing is seen through them)
         shade, chand,
@@ -294,25 +294,29 @@ function laStationRoomLit(sh) {
 #include <lights_fragment_end>`);
     }
 function laStationCoatShader(sh) {
-      laStationRoomLit(sh);
-      sh.vertexShader = 'attribute vec2 rm; varying vec2 vRm;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n\tvRm = rm;');
-      sh.fragmentShader = 'varying vec2 vRm;\n' + sh.fragmentShader.replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\n\troughnessFactor *= vRm.x;').replace('#include <metalnessmap_fragment>', '#include <metalnessmap_fragment>\n\tmetalnessFactor *= vRm.y;');
+      laStationRoomLit(sh); const H = LA_STATION_HALL, f = v => v.toFixed(2);
+      sh.vertexShader = 'attribute vec3 rm; varying vec3 vRm;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n\tvRm = rm;');
+      // (the structural steel is the drawing's violet-grey. Out in the sky's light it has its own colour; in the hall and under the platforms' roofs the same paint is darker, less blue and a little glossier: there it stood pale and blue. A post in the glass front has both, one on either side)
+      sh.fragmentShader = 'varying vec3 vRm;\n' + sh.fragmentShader.replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>
+	roughnessFactor *= vRm.x;
+	{ vec3 p = vStAt; float in1 = step( 0.02, p.x ) * step( p.x, 30.9 ) * step( -25.5, p.z ) * step( p.z, 25.4 ), in2 = step( 30.6, p.x ) * step( p.x, ${f(H.island[1] + 0.6)} ) * step( ${f(H.z0)}, p.z ) * step( p.z, ${f(H.z1)} ) * step( 8.9, p.y ) * step( p.y, 14.42 ), in3 = vRm.z * max( in1, in2 );
+	diffuseColor.rgb *= mix( vec3( 1.0 ), vec3( 0.49, 0.46, 0.41 ), in3 ); roughnessFactor *= 1.0 - 0.24 * in3; }`).replace('#include <metalnessmap_fragment>', '#include <metalnessmap_fragment>\n\tmetalnessFactor *= vRm.y;');
     }
 function* laStationOneCoat(g, coat) {
       const own = THREE.Material.prototype.onBeforeCompile, bare = m => m && m.isMeshStandardMaterial && !m.isMeshPhysicalMaterial && !m.transparent && m.visible && m.side === THREE.FrontSide && !m.map && !m.normalMap && !m.roughnessMap && !m.metalnessMap && !m.emissiveMap && !m.alphaMap && !m.envMap && !(m.emissive && m.emissive.getHex()) && m.onBeforeCompile === own;
       const base = g.children.find(o => o.name === 'la-st-coat'), T = laMaterials(), known = new Set(['steel', 'yellow', 'dark', 'white', 'sleeper', 'rail', 'canopy'].map(k => T[k] && laCanonMaterial(T[k])).filter(Boolean)); if (!base) return;   // (LA's own plain ones: their fine grain was already laid on)
       const L = [base, ...g.children.filter(o => o !== base && o.isMesh && !o.isInstancedMesh && !o.isSkinnedMesh && !o.userData.laKeep && !o.userData.solidDoor && o.visible && !Array.isArray(o.material) && (bare(o.material) || known.has(o.material) || o.name === 'la-st-soft'))]; if (L.length < 2) return;
-      const len = o => (o.geometry.index ? o.geometry.index.count : o.geometry.attributes.position.count), n = L.reduce((t, o) => t + len(o), 0), P = new Float32Array(n * 3), N = new Float32Array(n * 3), C = new Float32Array(n * 3), UV = new Float32Array(n * 2), R = new Float32Array(n * 2), lots = [], v = new THREE.Vector3(), c = new THREE.Color(), nm = new THREE.Matrix3(); let k = 0, much = 0;
+      const len = o => (o.geometry.index ? o.geometry.index.count : o.geometry.attributes.position.count), n = L.reduce((t, o) => t + len(o), 0), P = new Float32Array(n * 3), N = new Float32Array(n * 3), C = new Float32Array(n * 3), UV = new Float32Array(n * 2), R = new Float32Array(n * 3), lots = [], v = new THREE.Vector3(), c = new THREE.Color(), nm = new THREE.Matrix3(); let k = 0, much = 0;
       for (const o of L) {
         o.updateMatrix(); nm.getNormalMatrix(o.matrix); const A = o.geometry.attributes, I = o.geometry.index, m = len(o), at = o.userData.lotAt; if (at) for (let i = 0; i + 1 < at.length; i++) lots.push(k + at[i]); else lots.push(k);
         for (let i = 0; i < m; i++, k++) {
           const j = I ? I.getX(i) : i; v.fromBufferAttribute(A.position, j).applyMatrix4(o.matrix).toArray(P, k * 3); v.fromBufferAttribute(A.normal, j).applyMatrix3(nm).normalize().toArray(N, k * 3);
           if (A.color) c.fromBufferAttribute(A.color, j); else c.setRGB(1, 1, 1); C[k * 3] = c.r * o.material.color.r; C[k * 3 + 1] = c.g * o.material.color.g; C[k * 3 + 2] = c.b * o.material.color.b;
           const x = Math.abs(N[k * 3]), y = Math.abs(N[k * 3 + 1]), z = Math.abs(N[k * 3 + 2]), up = y >= x && y >= z; UV[k * 2] = (up || x < z ? P[k * 3] : P[k * 3 + 2]) / LA_U; UV[k * 2 + 1] = (up ? P[k * 3 + 2] : P[k * 3 + 1]) / LA_U;
-          R[k * 2] = o.material.roughness; R[k * 2 + 1] = o.material.metalness; if (++much > 16000) { much = 0; yield; }
+          R[k * 3] = o.material.roughness; R[k * 3 + 1] = o.material.metalness; R[k * 3 + 2] = A.st ? A.st.getX(j) : 0; if (++much > 16000) { much = 0; yield; }
         }
       }
-      const geo = new THREE.BufferGeometry(); for (const [name, a, z] of [['position', P, 3], ['normal', N, 3], ['color', C, 3], ['uv', UV, 2], ['rm', R, 2]]) geo.setAttribute(name, new THREE.BufferAttribute(a, z)); geo.computeBoundingSphere();
+      const geo = new THREE.BufferGeometry(); for (const [name, a, z] of [['position', P, 3], ['normal', N, 3], ['color', C, 3], ['uv', UV, 2], ['rm', R, 3]]) geo.setAttribute(name, new THREE.BufferAttribute(a, z)); geo.computeBoundingSphere();
       laStationRoomLight.stAt.value = new THREE.Vector3(laHallAt().x0 + LA_ORIGIN.x, LA_ORIGIN.y || 0, laHallAt().cz + LA_ORIGIN.z); for (const k of ['stHall', 'stPlat']) laStationRoomLight[k].value = laStationRoomLight[k].value || new THREE.Vector3();
       coat.roughness = coat.metalness = 1; coat.onBeforeCompile = laStationCoatShader; coat.customProgramCacheKey = () => 'la-st-coat'; coat.needsUpdate = true;
       const mesh = new THREE.Mesh(geo, coat); mesh.name = 'la-st-coat'; mesh.castShadow = mesh.receiveShadow = true; laNoteLots(mesh, lots, n); Object.assign(mesh.userData, { laKeep: base.userData.laKeep });

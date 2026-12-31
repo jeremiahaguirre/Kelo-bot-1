@@ -1,5 +1,5 @@
 # Smooth play #8 (2026-12-31), branch fix/smooth-play7 = trial/update4c 220840307 + this. For update 4, NOT live. No PR, no AI lines. STOPPED, context full; go on as Smooth play #9
-CODE f58d92783 (READY once the field jobs below are in) (after it only notes). 103 of 103 affected files (base 821ea62bc), both builds, smoke 175 models, 0 page errors, live's six saves nothing lost. NOT run: full npm test, the Windows app.
+READY: TESTED SHA f58d92783 (after it only notes). 103 of 103 affected files (base 821ea62bc), both builds, smoke 175 models, 0 page errors, live's six saves nothing lost. NOT run: full npm test, the Windows app.
 Earlier READYs in it: 3c4bd69 (garments, toArray), 821ea62bc (js/homerest.js), f8af99728 (mowing).
 
 ## 1. Home against live dd79b23dd: script time a frame, 21 min a run, BOTH orders averaged (the build that runs first is some 20 % slower here: one order alone says nothing)
@@ -15,7 +15,7 @@ a. js/homerest.js: what is out of the picture, out of the sun's box and 30 u fro
 b. js/chunks.js chunkMovedWatch: a joined thing that is moved leaves the joined shape in the same frame (was 2 to 8).
 c. js/farmshunt.js: farmGoalOpen (can he stand at the end at all), one search where it gets stuck within 6 u of the end, farmClearNear (js/farm.js). Before: a minute and more of standing at the start of mowing and harvest.
 d. BUG-778, HARVEST HUNG for good (trial, not live): farmToolDrive sent the combine to "where the yard begins", which was the goal itself, again and again. Seen at game second 460 of 'farm:field harvest'. Test in tests/farm-field-to-field.test.js. Other self-calling drives searched: none like it.
-FIELD JOBS beside live on f58d92783: running as this is written.
+FIELD JOBS beside live on f58d92783 (all-jobs --only '^farm:field', one run): 16 of 16 true, harvest 1013 s (live 977), mowing 435 (428), let through 0; live broke off disc and plough ("reaching the implement"). That checker does not count standing to think; in honest time only mowing was played after the cure, HARVEST NOT.
 ## 3. NOT DONE, in this order
 a. BUG-677 (white hairlines): detector written, NEVER RUN: la-check/lib.js + smooth-play8/hair.js + hair-wheel.js joined into one --do file; play-check --do it --game 2000 --every 60 --level high --hour 10 --seed 23 --day 200. My guess, not tested: single samples of 4x smoothing with very hot light, under the 60000 of js/look.js LOOK_SANITIZE.
 b. BUG-747 (Workshop at 53.8,0.2): solidPlanFrame is 0.06 to 0.09 ms on average in the Workshop's plays, so not a steady cost; the 20 s not caught. hitches.cjs --watch solidPlanFrame,solidYardFrame,solidFrame,solidArmRoom,solidExtras has never been run.

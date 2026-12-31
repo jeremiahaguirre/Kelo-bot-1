@@ -11,6 +11,8 @@ const way = JSON.parse(JSON.stringify(ctx.laPhWayUp())), rails = JSON.parse(JSON
 const tris = [], kept = [];
 for (const f of fs.readdirSync(path.join(__dirname, '../assets/models/la-penthouse')).filter(f => f.endsWith('.glb') && f !== 'far.glb')) {
   const b = fs.readFileSync(path.join(__dirname, '../assets/models/la-penthouse', f)), n = b.readUInt32LE(12), G = JSON.parse(b.subarray(20, 20 + n).toString()), at = 28 + n;
+  // (the floors of the rooms with baked light: their boards are laid by the game, js/lapenthousebaked.js, from what the model's note says)
+  for (const F of (G.scenes[0].extras?.kelo ? JSON.parse(G.scenes[0].extras.kelo).floors : null) || []) { const [x0, x1, z0, z1] = F.rect, y = F.y; for (const T of [[[x0, y, z0], [x1, y, z0], [x1, y, z1]], [[x0, y, z0], [x1, y, z1], [x0, y, z1]]]) { T.what = 'boards'; tris.push(T); } }
   for (const q of G.nodes) {
     if (q.mesh === undefined || /^(door_|pool_|spa_)/.test(q.name)) continue;
     for (const p of G.meshes[q.mesh].primitives) {

@@ -1,0 +1,7 @@
+// The half-done land work of a live save (half.js h:make, h:makedrain; STORE=), asked for again after every stop as the game does, until it is done: where it stood at each stop, whether it ever went back
+const go = (step, k, n) => `(async () => { const L = farmState().land, T = window.__clock, t0 = T.now, at = []; let r, back = 0, was = L.${k}; const I = setInterval(() => { if (L.${k} < was - 1e-9) back++; was = L.${k}; }, 500); state.isPracticing = true;
+  for (let i = 0; i < ${n}; i++) { farmBusy = 'farmland'; const a = Math.round((T.now - t0) / 1000), p = L.${k}; try { r = await farmLandStep('${step}'); } finally { farmBusy = null; }
+    const v = state.vehicles.filter(q => Math.hypot(q.x - state.botPos.x, q.z - state.botPos.z) < 6).map(q => q.name.slice(0, 20) + ' ' + q.x.toFixed(2) + ',' + q.z.toFixed(2)); at.push(a + '-' + Math.round((T.now - t0) / 1000) + ' s: ' + p.toFixed(3) + ' > ' + L.${k}.toFixed(3) + ' ' + JSON.stringify(r) + ' ' + v.join(' '));
+    if (r === true || L.${k} >= 1) break; state.isPracticing = false; await wait(r && r.retry ? Math.max(1000, Math.min(1800000, r.until - Date.now())) : 60000); state.isPracticing = true; }
+  clearInterval(I); return (L.${k} >= 1) + ' BACK ' + back + ' ;;; ' + at.join(' ;;; '); })()`;
+module.exports = { 'h:draintries': { day: 200, run: go('drain', 'drained', 1) }, 'h:fencetries': { day: 290, run: go('fence', 'fenced', 5) } };

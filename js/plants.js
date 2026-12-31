@@ -1179,7 +1179,7 @@ async function pourConcrete(kind = 'path', x = null, z = null, toX = null, toZ =
         }
         const len = Math.hypot(p.toX - p.x, p.toZ - p.z);
         const stages = [
-          { stage: 'forms', tool: /concrete forms?|form boards?|formwork|shovel|spade/i, pose: 'digging', say: 'First dig out and level the ground, lay a gravel base and set the form boards on their stakes.', title: 'Setting the forms' },
+          { stage: 'forms', tool: /concrete forms?|form boards?|formwork|shovel|spade/i, pose: 'digging', say: 'First dig out and level the ground, lay a gravel base and set the form boards on their stakes.', title: 'Digging out for the forms' },
           { stage: 'pouring', tool: /shovel|spade/i, pose: 'digging', say: 'Now the concrete: down the chute and spread with the shovel, right into the corners.', title: 'Pouring the concrete' },
           { stage: 'screeded', tool: /screed|bull float|concrete float/i, pose: 'digging', say: 'Screed it off level with the straight board, then float it smooth and cut the joints.', title: 'Screeding and floating' }
         ];

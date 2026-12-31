@@ -1,0 +1,7 @@
+// (after la-check/lib.js; before it: const VIEW = { side: 0.5 } or {}) He rides in a Kuber to the bank: how many of his looks the head is hidden, by what, and how often something stands within 3 u of the lens right before it
+window._laWantActivity = 'city:bank'; await enter(); Object.assign(LA_KUBER_VIEW, VIEW); await until(() => /Walking to/.test(state.moodTitle), 60); await wait(2000); await say('call an Uber to get there faster');
+await until(() => laTrip.kuber && laLifeNow.kuberRiding, 100); const W = {}; let n = 0, hid = 0, wide = 0; const R = new THREE.Raycaster(), P = new THREE.Vector3(), H = new THREE.Vector3(), Q = new THREE.Vector3();
+const t = setInterval(() => { if (!laTrip.kuber) return; n++; P.copy(camera.position); keloHead.getWorldPosition(H); fcamGather(H, 14); let o = null; const cast = (to, far) => { Q.copy(to).sub(P); const L = Q.length(); Q.divideScalar(L); fcamCast.hit = null; const h = fcamCast(P, Q, 0.3, Math.min(far, L - 0.4)); return h < Math.min(far, L - 0.4) ? fcamCast.hit : null; };
+  o = cast(H, 99); if (o) { hid++; const k = (o.parent && o.parent.name) + '/' + o.name; W[k] = (W[k] || 0) + 1; }
+  let m = 0; for (let i = -4; i <= 4; i++) { Q.set(i / 4.2, 0, 0.5).unproject(camera); const q = Q.clone(); if (cast(q.sub(P).setLength(20).add(P), 6)) m++; } if (m >= 3) wide++; }, 100);
+await rode('bank'); clearInterval(t); N('SUM kview', JSON.stringify(VIEW), 'seconds', n / 10, 'head hidden', hid / 10, JSON.stringify(W), 'a third of the picture filled by something near', wide / 10); window.__over = true;

@@ -30,6 +30,8 @@ function laWants(a) { const need = LA_FILLS[a.key]; return need && state[need] <
 function laNightNow() { const h = typeof worldNow === 'function' ? worldNow().hour : 12; return h >= 21.5 || h < 5; }
 function laTimeForHome() { return !(typeof laPenthouseOwned === 'function' && laPenthouseOwned()) && (state.health < 30 || laNightNow()); }
 function laFresh(a, now = Date.now()) {
+      // (a part played: the next one three hours of his day later, sooner only when he is short of money. In a full day he was back at casting every 45 minutes, ten times)
+      if (a.key === 'studio:act' && !laShortOfMoney() && now - (Number(laLastOf()[a.key]) || -Infinity) < LA_REST_MS) return 0.02;
       if (LA_NO_REST.test(a.key)) return 1;
       if (laWants(a) > 1) return 1;
       const since = now - (Number(laLastOf()[a.key]) || -Infinity), rest = since < 0 || since >= LA_SAME_DAY_MS ? 1 : since < LA_REST_MS ? 0.02 : 0.2;
@@ -136,7 +138,8 @@ async function laGoToOnce(id, W = laWorld, opts = null) {
       // (js/labridge.js), not across the street
       const SB = W.stationBridge;
       // (held up on one of the two ways, he takes the other: laLifeStop)
-      const bridge = id === 'station' && SB && here.x < SB.plan.sx - LA_ROAD_HALF && W.places.stationBridge && (laLifeNow.bridge !== undefined ? laLifeNow.bridge : Math.random() < 0.7);
+      // (asked for a Kuber, he takes one, to the street door: 7 times in 10 he walked over the bridge instead)
+      const bridge = id === 'station' && SB && here.x < SB.plan.sx - LA_ROAD_HALF && W.places.stationBridge && (laLifeNow.bridge !== undefined ? laLifeNow.bridge : !(opts && opts.kuber) && Math.random() < 0.7);
       if (id === 'station') laLifeNow.bridgeTried = Boolean(bridge);
       if (bridge) {
         if (!await laGoTo('stationBridge', W, { walkOnly: true })) return false;
@@ -203,6 +206,10 @@ function laOneFood(food) { const f = String(food).toLowerCase(); return /s$/.tes
 // (laLifeNow.kept) and comes first again. Never through the thing: only shut in on every side, twice looked at, is he let out (BUG-650)
 const LA_SHUT_MS = 2 * 60000;
 function laShutNow(id) { const t = id && laLifeNow.shut && laLifeNow.shut[id]; return Boolean(t && Date.now() - t < LA_SHUT_MS); }
+// What came to nothing before he had set out (no money for it): left alone for ten minutes of the clock while there is anything else, a stroll too. With no money and the food stalls the only place he knew
+// he picked a snack there again every second and a half and stood beside them for ten hours of his day, for a stroll was what he had done last (BUG-749)
+const LA_NOTHING_MS = 10 * 60000;
+function laCameToNothing(a, now = Date.now()) { const t = laLifeNow.nothing && laLifeNow.nothing[a.key]; return Boolean(t && now >= t && now - t < LA_NOTHING_MS); }
 function laActShut(a) { return laShutNow(a.key) || laShutNow(a.place) || laShutNow(String(a.key).split(':')[1]); }
 async function laTurnBack(e, ...ids) {
       if (!e || !e.solid) return false;
@@ -241,22 +248,26 @@ async function laLife(resume = false) {
       if (laLifeNow.running) return;
       laLifeNow.running = true;
       laLifeNow.stop = false;
+      if (typeof penthouseRegisterActivity === 'function') penthouseRegisterActivity();
       // (where he came out: the station's door, or over the footbridge at the foot of its tower across the street)
       if (!resume) laLifeNow.at = laTrip.overBridge ? 'stationBridge' : 'station';
       laTrip.overBridge = false;
       if (!resume && typeof laWorld !== 'undefined' && laWorld && typeof keloDiscover === 'function' && !(typeof keloHasDiscovered === 'function' && keloHasDiscovered('la', 'station'))) keloDiscover('la', 'station', 'LA Station', false);   // (he came out of it: half an hour later he "found" it)
-      // (nothing waited for him at home: he makes a full day of it. Seven things and home in an hour, then he sat by the lake till evening)
-      const goHomeAfter = laLifeNow.longDay ? 14 + Math.floor(Math.random() * 6) : 6 + Math.floor(Math.random() * 4);
+      // (nothing waited for him at home: he makes a full day of it, home between half past seven and nine in the evening. Seven things and home in an hour, and with
+      // fourteen in two and a half, he sat by the lake till night. What comes in the post meanwhile, or nothing new left to do here, ends it earlier)
+      const goHomeAfter = 6 + Math.floor(Math.random() * 4), homeAt = laLifeNow.longDay ? 19.5 + Math.random() * 1.5 : 0;
       laLifeNow.longDay = false;
       let done = 0;
+      const dayOver = () => done >= goHomeAfter && !(homeAt && worldNow().hour < homeAt && worldNow().hour > 5 && !(typeof agendaMailWaiting === 'function' && agendaMailWaiting())
+        && LA_ACTIVITIES.some(a => laFresh(a) >= 0.2 && !LA_NO_REST.test(a.key) && !laActShut(a) && (a.weight ? a.weight(laWorld) : 1) > 0));
       try {
         while (!laLifeNow.stop && laTrip.phase === 'la' && laWorld) {
           // somewhere he was asked to go (a Kuber, the Places list): first, before anything else
           if (laLifeNow.errand) { await laErrandRunOne(); await laWait(1500); continue; }
           // a full day out: after a handful of things he takes the train home by himself
-          if ((done >= goHomeAfter || laTimeForHome()) && laLifeNow.autoHome !== false) {
+          if ((dayOver() || laTimeForHome()) && laLifeNow.autoHome !== false) {
             laLifeNow.running = false;
-            state.speechBubble = done >= goHomeAfter ? 'What a day. Time to catch the train home.' : state.health < 30 ? 'I can hardly keep my eyes open. Home, to bed.' : 'It got late. Time to catch the train home.';
+            state.speechBubble = dayOver() ? 'What a day. Time to catch the train home.' : state.health < 30 ? 'I can hardly keep my eyes open. Home, to bed.' : 'It got late. Time to catch the train home.';
             setTimeout(() => { if (typeof laTripReturn === 'function') laTripReturn(); }, 0);
             return;
           }
@@ -279,7 +290,7 @@ async function laLife(resume = false) {
             if (laLifeNow.arrivedInAct && outcome !== false) {
               done++;
               if (outcome !== 'noted') laNoteDid(act.key);
-            }
+            } else if (!laLifeNow.arrivedInAct && !laLifeNow.errand && !laLifeNow.stop && act.key !== 'stroll') (laLifeNow.nothing = laLifeNow.nothing || {})[act.key] = Date.now();
           } catch (e) {
             if (e && e.laRedirect) { laLifeNow.redirect = false; laLifeNow.meant = act.key; }
             else { console.warn('LA activity', act.key, e); if (e && e.solid) laLifeNow.kept = act; await laTurnBack(e, act.key, act.place || (laLifeNow.at !== 'station' && laLifeNow.at)); }
@@ -347,6 +358,7 @@ function laPickActivity(W) {
       const short = laShortOfMoney();   // (work first)
       const list = LA_ACTIVITIES.map(a => ({ a, w: Math.max(0, (a.weight ? a.weight(W) : 1)) * laFresh(a) * laWants(a) * (short && /^(studio:act|city:officeTower)$/.test(a.key) ? 6 : 1) * (laLifeNow.did.slice(0, 3).includes(a.key) ? 0.1 : 1) }))
         .filter(x => x.w > 0 && !laActShut(x.a) && (!x.a.place || (W.places && W.places[x.a.place] && (hasLa(x.a.place) || (x.a.seek && x.a.seek())))));
+      const goes = list.filter(x => !laCameToNothing(x.a)); if (goes.length) list.splice(0, list.length, ...goes);
       // (never the same thing twice running while there is anything else, nor another thing at the same place)
       const last = LA_ACTIVITIES.find(a => a.key === laLifeNow.did[0]), other = last ? list.filter(x => x.a !== last && (!last.place || x.a.place !== last.place)) : list;
       if (other.length) list.splice(0, list.length, ...other);
@@ -745,12 +757,21 @@ async function laKuberSeatClip(phase) {
       for (let i = 0; i < 60 && typeof keloClip !== 'undefined' && keloClip.cur && keloClip.cur.phase === phase; i++) await laWait(100);
     }
 // Walk along the sidewalks (the walking network) from where he is to a spot beside the street, then to it
+// Nothing solid between two spots of LA close together? (not known yet: no)
+// (the casting office's door stands 3.4 u from the street's pavement, the studio's wall between: he was sent along the pavement and straight at the wall, three
+// rides round the town one after the other, and then he gave up, BUG-750. By the network he goes in at the gate)
+function laPlainWay(W, a, b) {
+      if (typeof solidClear !== 'function' || typeof solid === 'undefined' || !W.solidFrom || solid.pass < W.solidFrom + 2) return false;
+      const y = b.y !== undefined ? b.y : LA_CURB, O = LA_ORIGIN, p = { x: a.x + O.x, z: a.z + O.z }, q = { x: b.x + O.x, z: b.z + O.z };
+      return solidClear(solidStill((p.x + q.x) / 2, (p.z + q.z) / 2, y, Math.hypot(p.x - q.x, p.z - q.z) / 2 + 1).filter(r => !solidDoor(r.o)), p, q, y);
+    }
 async function laKuberWalkTo(W, spot) {
-      const here = laHere(), a = (typeof laNavFrom === 'function' ? laNavFrom : laNavNearest)(W, here.x, here.z), b = laNavNearest(W, spot.x, spot.z);
+      const near = typeof laNavFrom === 'function' ? laNavFrom : laNavNearest, here = laHere(), a = near(W, here.x, here.z), b = near(W, spot.x, spot.z);
+      // (to the kerb too: from the pier to the Kuber's kerb before the Arcade Hall the nearest point lay in the studio lot, behind its wall, BUG-750)
       // (both on the sidewalks: straight there. By the network's node nearest the spot he went past it to the pavement's end, and 40 m back)
       let pts = null;
       if (typeof laWalkKind === 'function' && W.walkMap && laWalkKind(W, here.x, here.z) === 1) {
-        let q = null; for (let r = 0; r <= 4 && !q; r += 0.5) for (let k = 0; k < 8 && !q; k++) { const x = spot.x + Math.cos(k * Math.PI / 4) * r, z = spot.z + Math.sin(k * Math.PI / 4) * r; if (laWalkKind(W, x, z) === 1) q = { x, z }; }
+        let q = null; for (let r = 0; r <= 4 && !q; r += 0.5) for (let k = 0; k < 8 && !q; k++) { const x = spot.x + Math.cos(k * Math.PI / 4) * r, z = spot.z + Math.sin(k * Math.PI / 4) * r; if (laWalkKind(W, x, z) === 1 && (!r || laPlainWay(W, { x, z }, spot))) q = { x, z }; }
         const r = q && await laWalkRunAsync(laWalkRouteGen(W, here.x, here.z, q.x, q.z)); if (r && r.length) pts = r.map(n => ({ x: n.x, z: n.z, y: n.y !== undefined ? n.y : LA_CURB }));
       }
       const way = !pts && a && b ? laNavPath(W, a, b) : null;
@@ -891,7 +912,7 @@ async function laKuberRide(id, W = laWorld) {
 // The Kuber's headlamps light the road like the town's cars (a real SpotLight, no solid beam). The light is made
 // once with the town and parked dark, so the number of lights (and so the shaders) never changes when a Kuber
 // comes; it rides on the Kuber at its headlamps while it drives, fading in at dusk and out when it goes.
-const LA_KUBER_SPOT = { color: 0xfff1d6, power: 900, range: 64, angle: 0.5, penumbra: 0.65, decay: 2, fade: 0.4 };
+const LA_KUBER_SPOT = { color: 0xfff1d6, power: 900, range: 64, angle: 0.5, penumbra: 0.65, decay: 2, fade: 0.4, ahead: 0.25 };
 function laKuberSpotMake(W) {
       const C = LA_KUBER_SPOT, sp = new THREE.SpotLight(C.color, 0, C.range, C.angle, C.penumbra, C.decay);
       sp.name = 'la-kuber-headlamps';
@@ -914,7 +935,7 @@ function laKuberSpotMount(W, car) {
       const K = W.kuberSpot; if (!K || !car) return;
       const S = LA_CAR_SPECS.coupe, y = (S.belt + S.cl) / 2 + 0.25;
       K.car = car; K.level = 0; K.light.intensity = 0;
-      car.add(K.light); K.light.position.set(S.L / 2 - 0.1, y, 0);
+      car.add(K.light); K.light.position.set(S.L / 2 + LA_KUBER_SPOT.ahead, y, 0);
       if (K.light.target) { car.add(K.light.target); K.light.target.position.set(S.L / 2 + 22, 0, 0); }
     }
 function laKuberSpotTick(W, dt, dark) {

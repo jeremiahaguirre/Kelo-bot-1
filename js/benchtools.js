@@ -179,7 +179,7 @@ async function benchToolGo(J, p0, q0, set, ms) {
       step();
     }
 async function benchHandsOn(J, ms = 2600) {
-      const v = new THREE.Vector3(), off = (h, p) => (h && p ? h.localToWorld(v.set(0, -KELO_PALM, 0)).distanceTo(p) : 0), t0 = performance.now();
+      const off = keloPalmOff, t0 = performance.now();
       while (performance.now() - t0 < ms) {
         const p = J.hands(), a = p && off(keloLeftHand, p.l), b = p && off(keloRightHand, p.r), x = p && off(keloLeftHand, p.r), y = p && off(keloRightHand, p.l);
         if (!p || Math.min(Math.max(a, b), Math.max(x, y)) < 0.05) return;

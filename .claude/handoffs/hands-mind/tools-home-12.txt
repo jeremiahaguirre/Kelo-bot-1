@@ -1,0 +1,105 @@
+103 cards with a thing, 36 with a miss
+| Front wheel: axle open, brake clear | garage:tires mountain bike | 4.75 s | a prop |  |  |  |  | END 33 cm | mid 7/0.15
+| A new track shoe off the shelf | garage:tires excavator | 2 s | a prop |  |  |  |  | END 40 cm | mid 1/0.72
+| Taking it to the next station | machine:laser | 1 s | a prop |  | HAND OFF 0.75 | NOT TOUCHED 24 cm |  |  | mid 24/0.72
+| Taking an acrylic offcut from the bench | machine:laser | 1 s | a prop |  | HAND OFF 0.75 | NOT TOUCHED 37 cm |  |  | mid 37/0.53
+| Planing to thickness | machine:woodshop | 5.25 s | A maple board |  |  |  |  | END 57 cm | mid -
+| Checking in laser-cut acrylic sign for storage (BAY  | machine:laser | 0.75 s | A laser-cut acrylic si |  | HAND OFF 0.67 | NOT TOUCHED 19 cm |  |  | mid 19/0.72
+| Digging | do:digAt | 106 s | A shovel |  |  |  |  | END 50 cm | mid 0/1
+| A shovel arrived at pickup! | do:digAt | 2.25 s | A shovel |  |  |  | OPEN 0.56 | END 56 cm | mid 1/0.15
+| Taking a sheet of plate off the stack | machine:plasma | 3 s | a prop |  | HAND OFF 0.58 | NOT TOUCHED 32 cm |  |  | mid 32/0.71
+| Planing them to thickness for the | do:buildProject | 19.75 s | A maple board |  |  |  |  | END 53 cm | mid -
+| An asphalt rake arrived at pickup! | do:paveRoad | 2.75 s | An asphalt rake |  |  |  | OPEN 0.45 |  | mid 0/0.15
+| Lifting an acrylic sign out of the sheet | machine:laser | 2.25 s | a prop |  | HAND OFF 0.44 | NOT TOUCHED 23 cm |  |  | mid 23/0.15
+| [Step 4/11] Ripping to width on the table saw | machine:woodshop | 2.75 s | A maple board |  |  |  |  | END 22 cm | mid 0/0.85
+| juggling (first try!) | do:practiceHobby | 140 s | A tennis ball |  |  |  | OPEN 1 |  | mid 1/0.3
+| Picking boards and checking the moisture | machine:woodshop | 2 s | A maple board |  |  |  | OPEN 1 |  | mid 0/0.41
+| Crosscutting to length on the mitre saw | machine:woodshop | 1 s | A maple board |  |  |  | OPEN 1 |  | mid 1/0.4
+| Pulling the laptop over | machine:pcbline | 2 s | a prop |  |  |  | OPEN 1 |  | mid 5/0.1
+| [Step 2/2] Lifting an acrylic sign out of the sheet | machine:laser | 0.75 s | A laser-cut acrylic si |  |  | NOT TOUCHED 11 cm |  |  | mid 11/0.72
+| Ripping to width on the table saw | machine:woodshop | 3.5 s | push stick |  |  |  | OPEN 0.93 |  | mid 1/0.3
+| Lifting the skeleton off the slats | machine:plasma | 3.25 s | a prop |  |  | NOT TOUCHED 28 cm |  |  | mid 28/0.71
+| Picking flowers for the glass vase | do:arrangeFlowersIn | 2.75 s | A glass vase |  |  |  | OPEN 0.91 |  | mid 2/0.14
+| Writing the firmware | machine:pcbline | 42.25 s | a prop |  |  |  | OPEN 0.91 |  | mid 5/0.3
+| Designing the schematic and board layout | machine:pcbline | 140.5 s | a prop |  |  |  | OPEN 0.74 |  | mid 5/0.4
+| Taking a copper-clad blank from the bench | machine:pcbmill | 1.75 s | a prop |  |  | NOT TOUCHED 248 cm |  |  | mid 248/0.1
+| Taking the stairs to floor 1 | machine:laser | 1.25 s | A laser-cut acrylic si |  |  | NOT TOUCHED 25 cm |  |  | mid 25/0.72
+| A tennis ball arrived at pickup! | do:practiceHobby | 2 s | A tennis ball |  |  |  | OPEN 0.5 |  | mid 2/0.73
+| A set of silo dust-collector filter cartridges arriv | do:servicePlant | 2 s | A set of silo dust-col |  |  |  | OPEN 0.38 |  | mid 2/0.64
+| A glass vase arrived at pickup! | do:arrangeFlowersIn | 2 s | A glass vase |  |  |  | OPEN 0.38 |  | mid 2/0.64
+| Taking the rotor off the hub | garage:brakes truck | 0.75 s | a prop |  |  | NOT TOUCHED 12 cm |  |  | mid 12/0.91
+| Putting the blank in the chuck | machine:woodturning | 5 s | A cherry bowl blank |  |  | NOT TOUCHED 8 cm |  |  | mid 8/0.72
+| [Step 3/7] Taking the rotor off the hub | garage:brakes pickup | 3.25 s | a prop |  |  | NOT TOUCHED 9 cm |  |  | mid 9/0.72
+| Watering the tomatoes | do:waterPlants | 16 s | A watering can |  |  | NOT TOUCHED 9 cm |  |  | mid 9/0.85
+| Watering the carrots | do:waterPlants | 15.5 s | A watering can |  |  | NOT TOUCHED 8 cm |  |  | mid 8/0.85
+| A 3D printer arrived at pickup! | do:setUpPrinter | 2 s | A 3D printer |  |  | NOT TOUCHED 8 cm |  |  | mid 8/0.63
+| Carrying his new 3D printer to the Workshop | do:setUpPrinter | 0.75 s | A 3D printer |  |  | NOT TOUCHED 8 cm |  |  | mid 8/0.85
+| [Step 2/7] Starting the compressor | garage:tires pickup | 4 s | a prop |  |  | NOT TOUCHED 11 cm |  |  | mid 11/0.72
+IN HIS BODY: 16 cards
+| MIG welding the cracked frame | garage:body KX308 excavato | the MIG gun | 100 % of 10 | to 13.3 cm in his body | standing
+| Shoe bolts off with the impact wrench | garage:tires excavator | a prop | 97 % of 73 | to 5.3 cm in his head | walking
+| Fetching the 3D printer for its bench | do:setUpPrinter | A 3D printer | 100 % of 3 | to 4.9 cm in his leg | walking
+| Going to feed the hens | farm2:FeedHens | A bag of layer ration | 65 % of 23 | to 5.8 cm in his leg | walking
+| Carrying his new 3D printer to the Workshop | do:setUpPrinter | A 3D printer | 72 % of 18 | to 5.1 cm in his leg | walking
+| Lug nuts off with the impact wrench | garage:brakes truck | a prop | 74 % of 27 | to 4.7 cm in his head | walking
+| A 3D printer arrived at pickup! | do:setUpPrinter | A 3D printer | 67 % of 6 | to 4.1 cm in his leg | walking
+| A bag of all-purpose fertilizer arrived at pickup! | do:feedPlants | A bag of all-purpose fertilizer | 17 % of 6 | to 14.7 cm in his head | standing
+| Setting the form and levelling it | do:makerCastRun | A form side | 17 % of 12 | to 10.7 cm in his body | standing
+| A shovel arrived at pickup! | do:digAt | A shovel | 25 % of 8 | to 7.1 cm in his head | standing
+| Laying the blank in the mill | machine:pcbmill | a prop | 33 % of 3 | to 4.6 cm in his head | standing
+| Building a snowman | do:buildSnowmanActivity | rolled ball | 33 % of 6 | to 4.4 cm in his leg | standing
+| Watering his plants | do:waterPlants | A watering can | 33 % of 3 | to 4.1 cm in his leg | walking
+| Taking the eggs to the packing shed | farm2:CollectEggs | farmCoop:basket | 27 % of 15 | to 4.6 cm in his leg | walking
+| Filling the watering can at the tap | do:waterPlants | A watering can | 14 % of 7 | to 5.2 cm in his leg | standing
+| Collecting eggs | farm2:CollectEggs | farmCoop:basket | 14 % of 138 | to 5.1 cm in his body | standing
+
+NOT PLAYED YET of this part (49):
+farm2:Pick apple
+farm2:Prune cherry
+farm2:SprayOrchard cherry
+farm2:Pick cherry
+farm2:sow hay
+farm2:mow
+farm2:ted
+farm2:rake
+farm2:bale round
+farm2:bale square
+farm2:haul round bales
+farm2:haul square bales
+farm2:till
+farm2:plant
+farm2:cultivate
+farm2:open the drip
+farm2:close the drip
+farm2:harvest potato
+farm2:harvest carrot
+farm2:harvest squash
+farm2:harvest bean
+farm2:pack fruit
+farm2:bed the stalls
+farm2:dead hens
+farm2:treat
+farm2:year order
+farm2:move herd in
+farm2:calving pen
+farm2:sell at the stand
+farm2:sell a calf
+farm2:ship cattle
+farm2:receive cattle
+farm2:scout
+farm2:unload, dry and mill
+farm2:haul grain to sell
+farm2:house:meal
+farm2:house:stove
+farm2:house:shower
+farm2:house:desk
+farm2:house:rest
+farm2:coop:muck
+farm2:coop:tend
+farm2:milk:wash
+farm2:milk:check
+farm2:pack:rotate
+farm2:hay:probe
+farm2:shed:sweep
+farm2:shed:sharpen
+farm2:shed:grease

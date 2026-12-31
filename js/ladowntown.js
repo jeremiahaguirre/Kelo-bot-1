@@ -476,6 +476,7 @@ function laBuildCoreLift(g, W, T, h, yTop, glowMat, name, towerName = 'the tower
       cab.name = name;
       const panel = new THREE.MeshStandardMaterial({ color: 0xb9bec6, roughness: 0.35, metalness: 0.6 });
       laBox(cab, cabW + 0.2, 0.3, cabD + 0.2, M.steel, 0, -0.15, 0);
+      laBox(cab, cabW, 0.06, cabD, laFloor('carpettile', { color: 0x4d5258 }, cx, cz), 0, 0.005, 0, { shadow: false });   // (the bare polished steel mirrored the lamp as a white ball before his feet, BUG-754)
       laBox(cab, cabW + 0.2, 0.3, cabD + 0.2, M.steel, 0, cabH + 0.15, 0);
       [-1, 1].forEach(k => laBox(cab, 0.1, cabH, cabD, panel, k * (cabW / 2 + 0.05), cabH / 2, 0));
       laBox(cab, cabW, cabH, 0.1, panel, 0, cabH / 2, -cabD / 2 - 0.05);
@@ -573,6 +574,7 @@ function* laBuildPenthouse(g, W, tb, h) {
       const x0 = tb.x0 + 1, x1 = tb.x1 - 1, len = x1 - x0, half = len / 2, D = (tb.z1 - 1) - (tb.z0 + 1);
       const zS = tb.z1 - 1, Hm = half / U, Dm = D / U;
       const lift = laBuildCoreLift(g, W, lot, h, floorY, null, 'la-penthouse-lift', 'Tower B');
+      if (kit) { const m = laPhWarm(W, new THREE.MeshStandardMaterial({ color: 0x9c8262, roughness: 0.5, metalness: 0.3 })); Object.assign(m.userData, { finish: 'brass', keepLook: true, lookWeather: 'none (indoors)' }); lift.doors.top.forEach(o => { o.material = m; }); }   // (up there its doors are of brushed bronze, as sheet A-401 has the metal)
       yield;
       // the room's frame, like a shop's: origin in the middle of the south glass, local -z into the room (north)
       const frame = new THREE.Group();
@@ -750,7 +752,8 @@ function* laBuildPenthouse(g, W, tb, h) {
       // (the room's light in front of the lift door, not in the middle of the floor plate, which is the core)
       const ph = { id: 'penthouse', name: 'the Tower B Penthouse', g: frame, H: floorY + roomH, camH: 11, camOut: 10, cutIn: true, viewBox: kit ? laPhViewBox(floorY) : laViewBox(x0, x1, tb.z0 + 1, zS, floorY, floorY + roomH), lightAt: { x: 0, z: laM(zf + 2.5), y: kit ? floorY + laM(2.6) : floorY + roomH - 0.8 }, lightPower: kit ? 8 : 30,
         sofa: { x: laM(sofa.x), z: laM(sofa.z) }, bed: { x: laM(bedX), z: laM(bedZ) }, half, D, coreZ, coreFront: laM(zf + 1.2), lift, terrace: kit, signs: { sale, banner, plate }, lampMat, spots };
-      if (kit) { ph.spots = laPhSpots(spots); ph.padWay = () => laPhPadWay(ph); const a = laPhXZ(0, 0), b = laPhXZ(30, 24.6); ph.camBox = new THREE.Box3(new THREE.Vector3(a.x + LA_ORIGIN.x, floorY, a.z + LA_ORIGIN.z), new THREE.Vector3(b.x + LA_ORIGIN.x, floorY + laM(7.2), b.z + LA_ORIGIN.z)); }   // (both floors: the lens is in the room with him upstairs too)
+      if (kit) { if (lift.cabRoom) lift.cabRoom.camGone = 3.2;   // (4.2 u out of it he turns off behind the wall: the lens stood in the cab for four seconds, then jumped)
+        ph.spots = laPhSpots(spots); ph.padWay = () => laPhPadWay(ph); const a = laPhXZ(0, 0), b = laPhXZ(30, 24.6); ph.camBox = new THREE.Box3(new THREE.Vector3(a.x + LA_ORIGIN.x, floorY, a.z + LA_ORIGIN.z), new THREE.Vector3(b.x + LA_ORIGIN.x, floorY + laM(7.2), b.z + LA_ORIGIN.z)); }   // (both floors: the lens is in the room with him upstairs too)
       if (kit && typeof laHeliBuild === 'function') laHeliBuild(W, floorY);   // (his helicopter on the pad: js/laheli.js)
       W.penthouse = ph;
       laGlassRoom(W, 'penthouse', ph.viewBox, frame, [], [laLiftWell(lift)]);
@@ -864,6 +867,7 @@ async function laVisitPenthouse(W) {
       if (!ph || !laPenthouseOwned()) return;
       const L = ph.lift, S = ph.spots, A = p => laPhAt(ph, p);
       if (!(await laGoTo('penthouse', W))) return;
+      if (!(await laPhStands(W))) return;   // (its rooms are built when he comes near: js/lapenthouserooms.js)
       const t0 = Date.now();   // js/jobtimes.js la.penthouse.visit
       try {
         state.moodEmoji = '🏙️';
@@ -924,6 +928,7 @@ async function laPenthouseViewing(W, pay) {
         state.moodEmoji = '🏙️';
         state.moodTitle = 'Going up to see the penthouse';
         laTowerSays('🏙️ Tower B: the penthouse for sale is the top floor');
+        if (!(await laPhStands(W))) return { up: false, paid: false };
         laKitchenCup(ph);
         await laPenthouseUp(ph);
         up = true;
@@ -1039,30 +1044,44 @@ async function laVisitSkyLounge(W) {
       if (typeof awardScrapbookStamp === 'function') awardScrapbookStamp('la_skylounge', 'LA Sky Lounge Observatory', '🏙️', 'Rode the lift up Tower A to the rooftop lounge.');
     }
 
-// A bank: pale stone, columns and steps across the front, a pediment, an ATM beside the doors
+// A bank as Los Angeles has them from between the wars: panels of cast stone, a portico of six fluted columns under a cornice with dentils,
+// tall bronze windows, and a cash machine on the sidewalk. The columns, cornice, windows and machine are the street kit's (js/lapatio.js)
 function laBuildBank(g, W, L, front) {
-      const M = laMaterials(), stone = new THREE.MeshStandardMaterial({ color: 0xe7dfd1, roughness: 0.75 });
+      const M = laMaterials(), stone = laFloor('cast', { color: 0xddd4c3 }), wall = laFloor('castforms', { color: 0xcfc6b5, own: true }), foot = laFloor('cast', { color: 0xc4bcad });
       const h = 12, x = L.cx, z = L.cz;
       // the front faces west (onto the plaza); the portico and steps stay inside the lot, off the sidewalk
-      laBox(g, L.w - 4, h, L.d - 1, stone, x + 1.5, h / 2, z);
-      const fx = L.x0 + 3.5;
-      for (let k = 0; k < 6; k++) laCyl(g, 0.45, 0.5, h - 2.4, stone, fx - 1.4, (h - 2.4) / 2 + 1.0, L.z0 + 2.5 + k * (L.d - 5) / 5, 14);
-      laBox(g, 2.6, 0.5, L.d - 1, stone, fx - 1.3, h - 1.2, z);
+      laBox(g, L.w - 4, h, L.d - 1, wall, x + 1.5, h / 2, z);
+      const fx = L.x0 + 3.5, z0 = L.z0 + 0.5, z1 = L.z1 - 0.5;
+      laBox(g, L.w - 3.8, 1.1, L.d - 0.8, foot, x + 1.5, 0.55, z); laBox(g, L.w - 3.7, 0.1, L.d - 0.7, stone, x + 1.5, 1.15, z);   // (its foot, a dark course with a pale one over it)
+      const bankWin = laPolNightMat(W, { color: 0x455a6e, emissive: 0xffe4a8, on: 0.85, day: 0, roughness: 0.15 }), kit = laPatioSet(g, 'bank-' + (front ? 'north' : 'south'), { stone }), bay = (L.d - 5) / 5, wEnd = -Math.PI / 2;
+      for (let k = 0; k < 6; k++) kit.piece('column', fx - 1.4, 1.0, L.z0 + 2.5 + k * bay, wEnd);
+      // what they carry: an architrave in two steps, the frieze with the bank's name, and the cornice round its three sides
+      const top = h + 0.55, foot0 = top - 0.62 * LA_U; laBox(g, 2.1, 0.5, z1 - z0 - 0.1, stone, fx - 1.05, 10.85, z); laBox(g, 2.2, top - 11.0, z1 - z0, stone, fx - 1.1, (top + 11.0) / 2, z);
+      const crown = (x0, za, x1, zb, ry) => { const l = Math.hypot(x1 - x0, zb - za), n = Math.max(1, Math.round(l / LA_U)), c = l / n; for (let i = 0; i < n; i++) kit.piece('cornice', x0 + (x1 - x0) * (i + 0.5) / n, foot0, za + (zb - za) * (i + 0.5) / n, ry, {}, [c, LA_U, LA_U]); };
+      crown(fx - 2.2, z0, fx - 2.2, z1, wEnd); crown(fx - 2.2, z1, fx, z1, 0); crown(fx - 2.2, z0, fx, z0, Math.PI);
+      [[z0, -1], [z1, 1]].forEach(([q, sd]) => laBox(g, 0.86, 0.3, 0.86, stone, fx - 2.63, top - 0.15, q + sd * 0.43, { shadow: false }));   // (the corners between them)
+      // tall windows in bronze, one to a bay beside the door, three down either side
+      const pane = (px, pz, ry, sill) => { kit.piece('bankwin', px, sill, pz, ry); laBox(g, ry === wEnd ? 0.1 : 3.3, 4.75, ry === wEnd ? 3.3 : 0.1, bankWin, px, sill + 1.9 + 2.375, pz, { shadow: false }); };
+      [0, 1, 3, 4].forEach(k => pane(fx - 0.01, L.z0 + 2.5 + (k + 0.5) * bay, wEnd, 2.0));
+      [-1, 1].forEach(sd => { for (let k = -1; k <= 1; k++) pane(x + 2 + k * 8.4, z + sd * (L.d / 2 - 0.49), sd > 0 ? 0 : Math.PI, 2.0); });
+      kit.piece('doorcase', fx - 0.01, 1.0, z, wEnd);
       laBox(g, L.w - 3.6, 0.55, L.d - 0.5, stone, x + 1.5, h + 0.275, z);
       laFlatRoof(g, { x0: x + 1.5 - L.w / 2 + 1.8, x1: x + 1.5 + L.w / 2 - 1.8, z0: z - L.d / 2 + 0.25, z1: z + L.d / 2 - 0.25, y: h + 0.55, wall: stone, up: 0.6 });
       laPolRooftopUnits(g, L.w - 5, L.d - 3, h + 0.55, { cx: x + 1.5, cz: z, count: 1 });
-      for (let i = 0; i < 3; i++) laBox(g, 3.2 - i * 0.8, 0.33, L.d - 2, stone, fx - 1.6 + i * 0.4, 0.17 + i * 0.33, z);
-      const sg = laPolSignNight(W, 'PACIFIC SAVINGS BANK', 9.6, 1.15, { bg: '#16382f', fg: '#ffe7ab', family: 'Georgia, serif', on: 1.1, day: 0.9 }); sg.position.set(fx - 2.65, h - 1.2, z); sg.rotation.y = -Math.PI / 2; g.add(sg);
-      laBox(g, 0.2, 4.2, 3.4, M.dark, fx - 0.1, 3.1, z, { shadow: false });
-      [-2.4, 2.4].forEach(dz => laPolSconce(W, g, fx - 0.15, 3.4, z + dz, -Math.PI / 2));
-      const bankWin = laPolNightMat(W, { color: 0x455a6e, emissive: 0xffe4a8, on: 0.85, day: 0, roughness: 0.15 });
-      [-1, 1].forEach(sd => { for (let k = -1; k <= 1; k++) laBox(g, 3.2, 4.2, 0.12, bankWin, x + 2 + k * 5.2, 6.2, z + sd * (L.d / 2 - 0.45), { shadow: false }); });
-      // the ATM: a kiosk on the paving in front of the steps
+      // the porch: a floor for the columns to stand on whole, and two steps down to the sidewalk (28 cm deep, 21 cm high)
+      [[2.55, 0.665, 1.0], [3.0, 0.33, 0.665], [3.45, 0, 0.33]].forEach(([d, y0, y1], i) => laBox(g, d, y1 - y0, z1 - z0 - 0.4 + i * 0.2, foot, fx - d / 2, (y0 + y1) / 2, z));
+      const sg = laPolSignNight(W, 'PACIFIC SAVINGS BANK', 9.6, 0.82, { bg: '#16382f', fg: '#ffe7ab', family: 'Georgia, serif', on: 1.1, day: 0.9 }); sg.position.set(fx - 2.24, 11.28, z); sg.rotation.y = -Math.PI / 2; g.add(sg);
+      // its doors: two leaves of tinted glass in bronze under a transom, with long pulls (it was a black board)
+      const bronze = new THREE.MeshStandardMaterial({ color: 0x86705a, roughness: 0.42, metalness: 0.4 }), tint = new THREE.MeshStandardMaterial({ color: 0xa3b0b4, roughness: 0.07, metalness: 0.75 }); bronze.userData.finish = 'paint'; tint.userData.finish = 'windowglass';
+      const dx = fx - 0.06, one = (w, h0, h1, dz, m, out = 0) => laBox(g, 0.1, h1 - h0, w, m, dx - out, (h0 + h1) / 2, z + dz, { shadow: false });
+      one(3.2, 1.0, 5.1, 0, tint, -0.03); [-1.62, 1.62].forEach(o => one(0.16, 1.0, 5.2, o, bronze)); one(0.14, 1.0, 4.36, 0, bronze); [[5.04, 5.2], [4.3, 4.42], [1.0, 1.34]].forEach(([p, q]) => one(3.4, p, q, 0, bronze)); [-0.17, 0.17].forEach(o => one(0.05, 2.0, 3.6, o, M.steel, 0.09));
+      [-2.75, 2.75].forEach(dz => laPolSconce(W, g, fx - 0.15, 3.4, z + dz, -Math.PI / 2));
+      // the cash machine, on the sidewalk before the steps: its keys at 0.92 m where his hand goes (laAtm)
       const atmZ = z + 5.5, ax = fx - 4.4;
-      laBox(g, 0.6, 2.0, 1.1, M.steel, ax, 1.0, atmZ);
-      laBox(g, 0.05, 0.5, 0.6, new THREE.MeshStandardMaterial({ color: 0x0b1220, emissive: 0x22c55e, emissiveIntensity: 0.8 }), ax - 0.31, 1.55, atmZ, { shadow: false });
+      kit.piece(['atm', 'atmscreen'], ax - 0.44, LA_CURB, atmZ, wEnd);
+      kit.done();
       laWallDetail(W, g, { x: x + 1.5 + (L.w - 4) / 2, z, ry: Math.PI / 2, len: L.d - 1, h, service: true });
-      return { door: { x: ax - 2.4, z: atmZ }, atm: { x: ax - 0.31, y: 1.5, z: atmZ } };
+      return { door: { x: ax - 2.4, z: atmZ }, atm: { x: ax - 0.31, y: LA_CURB + 0.925 * LA_U, z: atmZ } };
     }
 
 // The cafe's bar: a hatch 2.6 m wide on the patio with its ledge at 1 m, the machine, cups and the board behind it, somebody serving, a lamp over it. The
@@ -1105,22 +1124,23 @@ function* laBuildCafe(W) {
       // (deep timber eaves, mineral roofing on them and a low metal edge: a cafe's roof, no parapet)
       laFlatRoof(g, { x0: L.cx + 3 - (L.w - 5) / 2, x1: L.cx + 3 + (L.w - 5) / 2, z0: L.cz - (L.d - 1) / 2, z1: L.cz + (L.d - 1) / 2, y: h + 0.4, up: 0.1, wall: wood, deck: M.roofCap });
       laPolRooftopUnits(g, L.w - 7, L.d - 3, h + 0.4, { cx: L.cx + 3, cz: L.cz, count: 1 });
-      const awMat = new THREE.MeshStandardMaterial({ color: 0xb5562e, roughness: 0.8, side: THREE.DoubleSide });
-      laBox(g, 2.2, 0.1, L.d - 4, awMat, L.x0 + 4.9, 4.3, L.cz, { rz: 0.35 });
+      const patio = laPatioSet(g, 'cafe'); patio.awning(F - 0.02, 4.75, L.cz, -Math.PI / 2, L.d - 4, 2.0, 0.85, [0xa8492a]);
       const sg = laPolSignNight(W, 'CAFÉ SOLANA', 6.6, 1.05, { bg: '#4a2412', fg: '#ffedb0', family: 'Georgia, serif', on: 1.3, day: 0.9 }); sg.position.set(L.x0 + 5.8, h - 0.9, L.cz); sg.rotation.y = -Math.PI / 2; g.add(sg);
       [-L.d / 2 + 2.5, L.d / 2 - 2.5].forEach(dz => laPolSconce(W, g, L.x0 + 5.85, 3.2, L.cz + dz, -Math.PI / 2));
       yield;
       // the patio on its west side
-      const tables = [], shade = new THREE.MeshStandardMaterial({ color: 0xf5f5f4, roughness: 0.9, side: THREE.DoubleSide }); shade.userData.finish = 'canvas';   // (cloth: without a finish of its own it was given stone, spotted like a cow)
+      const tables = [];
       for (let i = 0; i < 4; i++) {
         const x = L.x0 + 1.8 + (i % 2) * 0.0, z = L.z0 + 3 + i * ((L.d - 6) / 3);
-        laCyl(g, 0.04, 0.04, 3.0, M.steel, x, 1.75, z, 6);
-        const um = new THREE.Mesh(new THREE.ConeGeometry(1.6, 0.5, 10), shade); um.position.set(x, 3.3, z); um.castShadow = true; g.add(um);
-        intChairLA(g, x, z - LA_TABLE.cafe.at, 0);
+        patio.parasol(x, LA_CURB + 0.06, z, 0xf0ece2, i * 0.9); patio.chair(x, LA_CURB + 0.06, z - LA_TABLE.cafe.at, 0);
         tables.push({ x, y: LA_CURB + 0.06, z });
       }
+      patio.done();
       laMergeStatic(g);
       laTables(g, 'cafe', tables);
+      // (string lights over the tables, from a post at either end of the patio: he sat there in the dark)
+      const ends = [L.z0 + 0.7, L.z1 - 0.7].map(z => ({ x: L.x0 + 0.5, y: LA_CURB, z }));
+      if (typeof laStringLights === 'function') { laStringLights(W, ends, 4.7, 0.6); (W.postSpots = W.postSpots || []).push(...ends); }
       W.group.add(g);
       W.done.cafe = true;
       W.cafe = { tables, counter: { x: F + 0.1, y: bar.ledge + 0.12, z: L.cz }, order: { x: F - 1.05, z: L.cz }, door: { x: L.x0 - 1.2, z: L.cz } };

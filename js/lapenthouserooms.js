@@ -4,22 +4,37 @@
 // frame, the P-frame: x 0 to 30 from the salon's great window to the back, z 0 to 22.1 from the chimney's wall to the corner by
 // the fire pit, y up from the main floor. Here it is stood on Tower B, and every surface gets its real material at real size.
 
-const LA_PH_KIT = { dir: 'assets/models/la-penthouse/', files: ['shell', 'terrace', 'salon', 'way', 'upper', 'main', 'roof', 'far'], parts: null, loading: null };
-// (fetched with the other kits and waited for before the town is built, js/laland.js laKitsReady; all of them or the old rooms stay)
+const LA_PH_KIT = { dir: 'assets/models/la-penthouse/', files: ['far'], inner: ['shell', 'terrace', 'salon', 'great', 'master', 'gallery', 'hall', 'kitchen', 'way', 'upper', 'main', 'roof'], parts: null, rooms: null, loading: null, rest: null };
+// (files: fetched with the other kits and waited for before the town is built, js/laland.js laKitsReady; without it the old rooms stay)
 function laPhKitLoad() {
       const K = LA_PH_KIT;
       if (K.loading) return K.loading;
       if (typeof window === 'undefined' || typeof THREE.GLTFLoader !== 'function') return (K.loading = Promise.resolve(null));
-      const parts = {}, one = f => new Promise((done, fail) => new THREE.GLTFLoader().load(K.dir + f + '.glb', gltf => {
-        gltf.scene.updateMatrixWorld(true);
+      return (K.loading = laPhKitFetch(K.files).then(parts => (K.parts = parts), () => { K.loading = null; return null; }));
+    }
+// (all but far.glb: what stands on the tower as he sees it from up there, fetched when somebody comes near it: laPhComeNear)
+function laPhKitRest() {
+      const K = LA_PH_KIT;
+      return K.rest || (K.rest = laPhKitFetch(K.inner).then(parts => { Object.assign(K.parts, parts); return true; }, () => { K.rest = null; return false; }));
+    }
+function laPhKitFetch(files) {
+      const K = LA_PH_KIT, parts = {}, one = f => new Promise((done, fail) => laPhModel(K.dir + f + '.glb', gltf => {
+        gltf.scene.updateMatrixWorld(true); const note = laPhBakedNote(gltf); const mine = note && ((K.rooms = K.rooms || {})[f] = { note, pieces: [] });
         gltf.scene.traverse(o => {
           const q = o.isMesh && /^(\w+?)__ph_(\w+)$/.exec(o.name.replace(/:/g, '_'));
-          if (!q) return; const g = o.geometry, n = g.attributes.normal, c = n.count, f = new Float32Array(c * 3); for (let i = 0; i < c; i++) { f[i * 3] = n.getX(i); f[i * 3 + 1] = n.getY(i); f[i * 3 + 2] = n.getZ(i); } g.setAttribute('normal', new THREE.BufferAttribute(f, 3)); if (!g.attributes.uv) g.setAttribute('uv', new THREE.BufferAttribute(new Float32Array(c * 2), 2));   // (kept small in the file: tools/blender/penthouse/slim.mjs)
+          if (!q) return; if (mine) { mine.pieces.push({ part: q[1], what: q[2], geo: o.geometry, at: o.matrixWorld.clone() }); return; }   // (a room with its own light: js/lapenthousebaked.js)
+          const g = o.geometry, n = g.attributes.normal, c = n.count, f = new Float32Array(c * 3); for (let i = 0; i < c; i++) { f[i * 3] = n.getX(i); f[i * 3 + 1] = n.getY(i); f[i * 3 + 2] = n.getZ(i); } g.setAttribute('normal', new THREE.BufferAttribute(f, 3)); if (!g.attributes.uv) g.setAttribute('uv', new THREE.BufferAttribute(new Float32Array(c * 2), 2));   // (kept small in the file: tools/blender/penthouse/slim.mjs)
           (parts[q[1]] = parts[q[1]] || []).push({ what: q[2], geo: o.geometry, at: o.matrixWorld.clone() });
         });
         done();
-      }, undefined, fail));
-      return (K.loading = Promise.all(K.files.map(one)).then(() => (K.parts = parts), () => { K.loading = null; return null; }));
+      }, fail));
+      return Promise.all(files.map(one)).then(() => parts);
+    }
+// (the published game has them packed, a third of their size, under the same names: scripts/build-lib.mjs packModels)
+function laPhModel(url, done, fail) {
+      fetch(url).then(r => { if (!r.ok) throw new Error(url + ' ' + r.status); return r.arrayBuffer(); })
+        .then(b => { const h = new Uint8Array(b, 0, 2); return h[0] === 0x1f && h[1] === 0x8b ? new Response(new Blob([b]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer() : b; })
+        .then(b => new THREE.GLTFLoader().parse(b, '', done, fail)).catch(fail);
     }
 if (typeof laOnReady === 'function') laOnReady(() => { laPhKitLoad(); });
 function laPhReady() { return Boolean(LA_PH_KIT.parts); }
@@ -94,7 +109,7 @@ function laPhMaterials(W) {
         screed: laFloor('cast', { color: 0x8d8c88, own: true }, o.x, o.z), plaster: own('venetian', 0xefe9dc), gravel: laFloor('gravel', { color: 0xa39d92 }, o.x, o.z), glass: K.glass, steel: K.steel, black: K.black, soil: K.soil, downlight: K.downlight, acrylic, water: laPhWater(W), padlight,
         concrete: warm(laPhTies(W, laFloor('castforms', { color: 0xbdb9ae, own: true }, o.x, o.z))), books: laPhBooks(W), oak: warm(laFloor('herringbone', { turn: 45, own: true, color: 0xb08d63 }, o.x, o.z)), paving: stone({ color: 0xdfd3bd, size: [0.9, 0.9], joint: 0.005, tint: 0.16, contrast: 0.75, rough: 0.68 }),
         travertine: stone({ color: 0xd9c9aa, size: [1.2, 0.6], tint: 0.12, contrast: 0.85 }), deck: laDeckMaterial(false),
-        zinc: std(0x8493a1, 'painted', 0, { roughness: 0.5, metalness: 0.2 }), bronze: warm(std(0x80603c, 'brass', 0, { roughness: 0.4, metalness: 0.8 })),
+        zinc: std(0x8b857b, 'painted', 0, { roughness: 0.5, metalness: 0.1 }), bronze: warm(std(0x9a7c56, 'brass', 0, { roughness: 0.38, metalness: 0.8 })),
         spandrel: std(0x3f4f4a, 'painted', 0, { roughness: 0.3, metalness: 0.4 }), cushion: cloth('canvas', 0xe4dccd), rustpillow: cloth('canvas', 0xa86a42),
         paint: std(0xffffff, null, 0, { vertexColors: true, roughness: 0.7 }), walnut: own('darkwood', 0x6a4429), tread: own('oak', 0xc9a878), oakfront: own('oak', 0xb98f5e),
         linen: cloth('canvas', 0xe6dfd2), cognac: cloth('leather', 0x94603c), curtain: own('canvas', 0xd9cdb8), rug: cloth('wool', 0xd5c8b0), rugleaf: own('wool', 0xd9c9a8),
@@ -121,17 +136,20 @@ const LA_PH_PAINT2 = { moss: 0x8c9176, navy: 0x3b4f6b, sand: 0xd9c7a2, tan: 0xa0
 const LA_PH_NO_SHADOW = /^(oak|paving|rug|rugleaf|glass|acrylic|water|lava|net|downlight|padlight|gravel|sedum|soil|padred|padwhite|padyellow)$/;
 // (indoors only what is big enough to be seen in the sun's patches throws one, and no door leaf: each is a drawing of its own in the shadows, 48 of them made the pool's frame a sixth longer at night)
 const LA_PH_ROOM_SHADOW = /^(plaster|walnut|linen|cognac|piano|tread)$/, LA_PH_IN = new Set(['salon', 'stair', 'library', 'core', 'drum', 'wing', 'rooms']);
-function laPhNode(W, parent, name, off = null) {
-      const mats = laPhMaterials(W), g = new THREE.Group(), U = LA_U, o0 = off || { x: 0, z: 0 }, painted = { paint: [], books: [] }; g.name = 'la-ph-' + name;
+function laPhNode(W, parent, name, off = null) { const g = new THREE.Group(); g.name = 'la-ph-' + name; laRunAll(laPhFill(W, g, name, off)); parent.add(g); return g; }
+// (its surfaces, a few at a time: laPhInside)
+function* laPhFill(W, g, name, off = null) {
+      const mats = laPhMaterials(W), U = LA_U, o0 = off || { x: 0, z: 0 }, painted = { paint: [], books: [] };
       const at = new THREE.Matrix4().set(U, 0, 0, LA_PH_AT.x - o0.x, 0, U, 0, 0, 0, 0, U, LA_PH_AT.z - o0.z, 0, 0, 0, 1), m = new THREE.Matrix4();
       for (const q of LA_PH_KIT.parts[name] || []) {
+        if (q.what === 'oak' && LA_PH_KIT.rooms && /^(base|upper)$/.test(name)) continue;   // (its boards: js/lapenthousebaked.js)
         const mat = (name === 'roof' && q.what === 'glass' ? mats.roofglass : mats[q.what]) || (LA_PH_PAINT[q.what] || LA_PH_PAINT2[q.what] ? mats.paint : mats.plaster), geo = q.geo.clone();
         geo.applyMatrix4(m.multiplyMatrices(at, q.at));
         const n = geo.attributes.normal; for (let i = 0; i < n.count; i++) { const l = Math.hypot(n.getX(i), n.getY(i), n.getZ(i)) || 1; n.setXYZ(i, n.getX(i) / l, n.getY(i) / l, n.getZ(i) / l); }
         if (mat.userData.laTile) laTileUVs(geo, geo.attributes.position, geo.attributes.normal, mat.userData.laTile);
         if (mat === mats.paint) { const all = painted[/^book/.test(q.what) ? 'books' : 'paint']; const c = LA_PH_PAINT2[q.what] ? new THREE.Color(LA_PH_PAINT2[q.what]) : new THREE.Color(LA_PH_PAINT[q.what]).convertSRGBToLinear(), a = new Float32Array(n.count * 3); for (let i = 0; i < n.count; i++) c.toArray(a, i * 3); geo.setAttribute('color', new THREE.BufferAttribute(a, 3)); all.push(geo); continue; }
         const o = new THREE.Mesh(geo, mat); o.name = g.name + '-' + q.what; o.castShadow = LA_PH_IN.has(name) ? LA_PH_ROOM_SHADOW.test(q.what) : !LA_PH_NO_SHADOW.test(q.what) && !/^door_/.test(name); o.receiveShadow = true;
-        g.add(o);
+        g.add(o); yield;
       }
       // (paintings, keys and the like, each one even colour: one drawing; the books another)
       for (const [kind, list] of Object.entries(painted)) {
@@ -139,10 +157,8 @@ function laPhNode(W, parent, name, off = null) {
         const all = new THREE.BufferGeometry(), cnt = list.reduce((s, q) => s + q.index.count, 0);
         ['position', 'normal', 'color'].forEach(k => { const a = new Float32Array(cnt * 3); let i = 0; for (const q of list) { const from = q.attributes[k], I = q.index; for (let j = 0; j < I.count; j++, i += 3) { const v = I.getX(j); a[i] = from.getX(v); a[i + 1] = from.getY(v); a[i + 2] = from.getZ(v); } } all.setAttribute(k, new THREE.BufferAttribute(a, 3)); });
         list.forEach(q => q.dispose());
-        const o = new THREE.Mesh(all, mats[kind]); o.name = g.name + '-' + kind; o.receiveShadow = true; o.userData.laKeep = true; g.add(o);
+        const o = new THREE.Mesh(all, mats[kind]); o.name = g.name + '-' + kind; o.receiveShadow = true; o.userData.laKeep = true; g.add(o); yield;
       }
-      parent.add(g);
-      return g;
     }
 // The sliding doors: the middle leaf of a pair slides over the one beside it, 1.5 m, and back behind him: [node, along the P-frame's x, z; the opening's middle]
 const LA_PH_DOORS = { w: { leaves: [['door_w2', 0, -1.46], ['door_w3', 0, 1.46]], at: [0, 8.2] }, s: { leaves: [['door_s2', -1.46, 0]], at: [5.55, 21.9] }, k: { leaves: [['door_k2', -1.46, 0]], at: [14.85, 21.9] } };
@@ -205,28 +221,81 @@ function laPhFar(W, G, floorY, room) {
       const near = G.children.filter(o => o !== far); let was = null, next = 0;
       // (a visible of its own on each part would fight with the floors' (laPhLevels) and the room's: near and far hang in the layers nobody else touches)
       const close = new THREE.Group(); close.name = 'la-ph-near'; close.userData.laKeep = true; near.forEach(o => close.add(o)); G.add(close);
-      W.ticks.push(t => { if (t < next && was !== null) return; next = t + 0.2; const y = camera.position.y - (LA_ORIGIN.y || 0), below = y < floorY - LA_PH_FAR.below - (was ? 0 : 1) && !(typeof laTrip !== 'undefined' && laTrip.room && laTrip.room === W.penthouse); if (below !== was) { was = below; far.visible = below; close.visible = !below; } });
+      W.ticks.push(t => { if (t < next && was !== null) return; next = t + 0.2; const y = camera.position.y - (LA_ORIGIN.y || 0), below = (W.phLate && !W.phLate.done) || y < floorY - LA_PH_FAR.below - (was ? 0 : 1) && !(typeof laTrip !== 'undefined' && laTrip.room && laTrip.room === W.penthouse); if (below !== was) { was = below; far.visible = below; close.visible = !below; } });
       return far;
     }
 
-// The shell on the tower. It gives back what the rest needs: the parts that move, and what hides while he is in it
+// The shell on the tower. It gives back what the rest needs: the parts that move, and what hides while he is in it. With the town only what is seen from
+// the ground is built (far.glb), and everything that works up there; its rooms, terraces and roof stand empty until somebody comes near: laPhInside
 function* laPhShell(W, floorY) {
       const G = new THREE.Group(), fixed = new THREE.Group(), deck = new THREE.Group(), roof = new THREE.Group(), up = new THREE.Group(), nodes = {};
-      laPhUniforms(W, floorY); G.name = 'la-penthouse-shell'; G.position.y = floorY; W.group.add(G);
-      ['base', 'front'].forEach(n => { nodes[n] = laPhNode(W, fixed, n); }); nodes.terrace = laPhNode(W, deck, 'terrace');
-      yield;
+      laPhUniforms(W, floorY); G.name = 'la-penthouse-shell'; G.position.y = floorY; W.group.add(G); laPhMaterials(W);
       // (inside: merged and shown when near, like every room in LA; the library hides with the roof when he is looked in on from above)
       const c = laPhXZ(13, 11), room = laInteriorGroup(G, 0); room.position.set(c.x, 0, c.z); room.userData.far = 150; room.name = 'la-ph-room';
-      ['salon', 'stair', 'rooms'].forEach(n => { nodes[n] = laPhNode(W, room, n, c); });
-      yield;
-      ['upper', 'library', 'core', 'wing'].forEach(n => { nodes[n] = laPhNode(W, up, n); }); ['roof', 'pad', 'drum', 'plant', 'shade'].forEach(n => { nodes[n] = laPhNode(W, roof, n); });
-      yield;
-      laMergeStatic(fixed); laMergeStatic(deck); yield; laMergeStatic(up); yield; laMergeStatic(roof); G.add(fixed); G.add(deck); G.add(up); G.add(roof);
+      [fixed, deck, up, roof].forEach(g => G.add(g)); yield;
       const hinges = laPhHinges(W, up, roof, floorY); hinges.forEach(h => { nodes[h.n] = h.g; }); laPhLevels(W, up, roof, floorY); laPhHands(W, hinges, floorY);
-      for (const n of Object.keys(LA_PH_KIT.parts)) if (!nodes[n] && n !== 'far') { nodes[n] = laPhNode(W, G, n); nodes[n].userData.laKeep = true; }
-      laPhFlames(W, G); laPhDoorsRun(W, nodes, floorY); laPhPlants(W, floorY);
+      for (const d of Object.values(LA_PH_DOORS)) for (const [n] of d.leaves) { nodes[n] = laPhNode(W, G, n); nodes[n].userData.laKeep = true; }
+      laPhFlames(W, G); laPhDoorsRun(W, nodes, floorY); laPhPlants(W, floorY); yield;
       laPhFar(W, G, floorY, room);
+      laPhWatch(W, { G, fixed, deck, roof, up, room, c, nodes, hinges, floorY });
       return { G, fixed, up, roof, nodes };
+    }
+// All that stands up there, in steps of a few milliseconds each, not drawn before it is whole (laPhFar: near)
+function* laPhInside(W, { G, fixed, deck, roof, up, room, c, nodes, hinges, floorY }) {
+      const near = G.getObjectByName('la-ph-near'), into = function* (parent, name, off = null) { const g = nodes[name] = new THREE.Group(); g.name = 'la-ph-' + name; yield* laPhFill(W, g, name, off); parent.add(g); };
+      for (const n of ['base', 'front']) yield* into(fixed, n);
+      yield* into(deck, 'terrace');
+      for (const n of ['salon', 'stair', 'rooms']) yield* into(room, n, c);
+      for (const n of ['upper', 'library', 'core', 'wing']) yield* into(up, n);
+      for (const n of ['roof', 'pad', 'drum', 'plant', 'shade']) yield* into(roof, n);
+      room.traverse(o => { if (o.isMesh) o.castShadow = false; });   // (js/lashops.js laFinishInteriors)
+      for (const g of [fixed, deck, up, roof, room]) { yield* laMergeStaticSteps(g); yield; }
+      for (const h of hinges) yield* laPhFill(W, h.g, h.n, h.at);
+      const had = { ...nodes }; yield* laPhBakedRooms(W, near, up, roof, nodes, floorY);
+      for (const n of Object.keys(LA_PH_KIT.parts)) {
+        if (n === 'far' || hinges.some(h => h.n === n) || nodes[n] !== had[n]) continue;
+        if (!nodes[n]) { nodes[n] = new THREE.Group(); nodes[n].name = 'la-ph-' + n; nodes[n].userData.laKeep = true; near.add(nodes[n]); }
+        if (nodes[n].parent === near) yield* laPhFill(W, nodes[n], n);
+      }
+      yield* laDressAllSteps({ group: near });
+      near.traverse(o => { if (o.isMesh) o.userData.castLocked = true; }); laOnLayers(near);   // (js/latrip.js laWorldIntoScene)
+    }
+// Somebody comes near: he, or the lens (within a few streets, or high over the town). Everything is fetched, built between the frames, its shaders and pictures
+// made ready, and then it stands there from one frame to the next; from the ground nothing changes (laPhFar draws the same shape as before)
+const LA_PH_NEAR = { far: 210, high: 14, wide: 900, ms: 5 };
+function laPhWatch(W, parts) {
+      const L = W.phLate = { parts, done: false, going: null }, mid = laPhXZ(12, 11), x = mid.x + LA_ORIGIN.x, z = mid.z + LA_ORIGIN.z; let look = 0;
+      W.ticks.push(t => {
+        if (L.going || t < look) return; look = t + 0.5;
+        const c = camera.position, p = typeof indoorTrip !== 'undefined' && indoorTrip.active ? indoorTrip.pos : null, d = Math.hypot(c.x - x, c.z - z);
+        if (d < LA_PH_NEAR.far || (d < LA_PH_NEAR.wide && c.y - (LA_ORIGIN.y || 0) > LA_PH_NEAR.high) || (p && Math.hypot(p.x - x, p.z - z) < LA_PH_NEAR.far)) laPhComeNear(W);
+      });
+    }
+function laPhComeNear(W) {
+      const L = W.phLate; if (!L) return Promise.resolve(true); if (L.going) return L.going;
+      const gone = () => laWorld !== W, frame = () => (document.hidden ? new Promise(ok => setTimeout(ok, 0)) : keloNextFrame());
+      return (L.going = (async () => {
+        const at = performance.now(), pictures = laPicturesOn();
+        if (!(await laPhKitRest()) || gone()) { L.going = null; return false; }
+        const steps = laPhInside(W, L.parts); L.longest = 0;
+        for (let r = {}; !r.done;) { const t0 = performance.now(); do { const t1 = performance.now(); r = steps.next(); L.longest = Math.max(L.longest, performance.now() - t1); } while (!r.done && performance.now() - t0 < LA_PH_NEAR.ms); await frame(); if (gone()) return false; }
+        L.built = performance.now() - at;
+        await Promise.race([pictures, new Promise(ok => setTimeout(ok, 15000))]); if (gone()) return false;
+        const near = L.parts.G.getObjectByName('la-ph-near');
+        if (typeof shaderWarmModel === 'function') {
+          await shaderWarmModel(near); if (gone()) return false;
+          near.traverse(o => { if (o.isMesh) { laMaterialsOf(o).forEach(shaderWarmTexturesOf); shaderWarmShapeOf(o); } });
+          for (const until = performance.now() + 8000; shaderWarmPictures.queue.length && performance.now() < until;) await frame();
+          while (!shaderWarmShapeSend(LA_PH_NEAR.ms, 6)) { await frame(); if (gone()) return false; }
+        }
+        L.done = true; if (typeof exploreArmKeep === 'function' && laTrip.inLA) exploreArmKeep(W.group);
+        L.took = performance.now() - at; return true;
+      })().catch(e => { console.warn('LA penthouse', e); return false; }));
+    }
+// (the lift does not leave before it all stands up there; false: it could not be fetched, he comes back another time)
+async function laPhStands(W) {
+      if (!W || !W.phLate) return true;
+      return W.phLate.done || laPhComeNear(W);
     }
 
 // Where he goes in the great room, as the old rooms' frame tells it (js/ladowntown.js laPhAt: metres from the old south glass's middle)
@@ -234,7 +303,7 @@ function laPhOld(px, pz) { return { x: px - 19.48125, z: pz - 24.0775 }; }
 function laPhSpots(S) {
       const P = laPhOld;
       return { ...S, out: P(19.48, 15.0), hall: P(14.0, 14.8), kitchen: P(14.42, 18.14), spout: 0.7, lift: 0.02, kitchenYaw: laPhYaw(1, 0), sofaYaw: laPhYaw(-1, 0),
-        toBed: laPhUpstairs().map(q => ({ ...P(q[0], q[1]), y: q[2] })).concat([[15.8, 15.0], [15.8, 17.2]].map(q => ({ ...P(...q), y: 3.8 }))), byBed: { ...P(15.3, 18.03), y: 3.8 }, inBed: { ...P(16.04, 19.08), y: 3.8 }, bedView: { ...P(12.9, 17.1), y: 3.8 }, bedYaw: laPhYaw(-1, 0),
+        toBed: laPhUpstairs().map(q => ({ ...P(q[0], q[1]), y: q[2] })).concat([[15.8, 15.0], [15.8, 17.2]].map(q => ({ ...P(...q), y: 3.8 }))), byBed: { ...P(15.3, 18.15), y: 3.8 }, inBed: { ...P(16.06, 19.20), y: 3.8 }, bedView: { ...P(12.9, 17.1), y: 3.8 }, bedYaw: laPhYaw(-1, 0),
         living: P(7.35, 15.95), sofaFront: P(7.35, 18.0), seat: P(8.22, 18.0), glass: P(1.4, 16.0) };
     }
 

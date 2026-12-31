@@ -1,0 +1,122 @@
+| 7:00-13:14 | begin | Bringing the ladder home > Put up the roof washing kit > Walking to the mountain bike > Parking the mountain bike at its bay > Getting feed for the cows > Opening the gate > +86 | - | 102 | 1448 | 467 | 9185 |
+| 13:14-14:51 | penthouse | Going to the station > Opening the gate > Going to the station > Shutting the gate > Going to the station > Buying a ticket > +160 | ok 435s | 60 | 1089 | 1788 | 0 |
+| 14:51-14:52 | browse | Going to NetNode > NetNode Internet Cafe | ok 14s | 6 | 1 | 7 | 0 |
+| 14:52-14:56 | explore | Going to Alpine Gold Vein Ridge > Something about the water is calling me > Trying the lake water > Discovery: Water stops the creaking > At the lake shore | ok 0s | 4 | 42 | 90 | 0 |
+| 14:56-15:03 | vorder | Going to the farm > Opening the gate > Going to the farm > Shutting the gate > Going to the farm > Packing: Farm produce box (eggs & milk) > +8 | ok 0s | 11 | 31 | 148 | 0 |
+| 15:03-15:03 | plant |  | researching 0s | 0 | 0 | 0 | 0 |
+| 15:03-15:07 | skill | Walking to the bulldozer > Practising driving the bulldozer > Bringing the bulldozer home > At a practice run in the bulldozer | ok 90s | 29 | 2 | 42 | 47 |
+| 15:07-15:07 | ask |  | waiting-for-gear 0s | 0 | 0 | 0 | 0 |
+| 15:07-15:13 | workshop | Walking over to the north building > Taking the stair to floor 2 > Pulling on nitrile gloves > Changing the resin cartridges > Peeling the gloves off > Changing the resin cartridges > +6 | running 163s | 35 | 36 | 135 | 0 |
+| 15:13-15:27 | dig | Retrieving the shovel from the Storehouse > Pulling the leather work gloves on > Ordering A shovel on AS/RS (BAY A-08) > Retrieving A shovel from BAY A-08... > A shovel arriving on conveyor belt (BAY A-08) > A shovel arrived at pickup! > +26 | dug 199s | 18 | 314 | 71 | 0 |
+| 15:27-15:28 | trade | Walking to the Trade Counter > Selling at the Trade Counter > At his Storehouse | ok 42s | 3 | 33 | 12 | 0 |
+| 15:28-15:29 | mail | Going to Post Office > Post Office | ok 40s | 3 | 0 | 11 | 0 |
+| 15:29-15:30 | own idea: Welding "Street Echo No. 2" | Setting the Boogie board down for now > Planning to weld "Street Echo No. 2" (needs t > Unwrapping 3D printer | - | 0 | 7 | 18 | 0 |
+| 15:30-15:33 | own idea: Thinking about the 3D printer | Lost in thought > Setting the 3D printer down for now > Thinking about the 3D printer > Putting away Boogie board > Checking in Boogie board for storage (BAY A-3 > Placing Boogie board on intake conveyor -> BA > +4 | - | 4 | 77 | 16 | 0 |
+| 15:33-15:36 | skill | Walking to the rowboat > Rowing the rowboat out onto the lake > Rowing the rowboat back to the dock > Bringing the rowboat in at the dock > Back from the lake | ok 74s | 2 | 1 | 11 | 61 |
+| 15:36-15:37 | explore | Going to Mountain Overlook > Mountain Overlook | ok 0s | 7 | 0 | 55 | 0 |
+| 15:37-15:42 | own idea: Watching the lake ripples | Off to the edge of the lake > Walking to the edge of the lake > Watching the lake ripples > Walking in the rain under his umbrella > At the edge of the lake | - | 2 | 65 | 58 | 0 |
+| 15:42-15:44 | skill | Walking to the pickup truck > Practising driving the pickup truck > Bringing the pickup truck home > At a practice run in the pickup truck | ok 62s | 11 | 6 | 14 | 43 |
+| 15:44-15:48 | workshop | Going to the e-scooter > Unplugging the e-scooter > Walking to the e-scooter > Wheeling the e-scooter off its dock > Heading to the Workshop > Pulling on nitrile gloves > +8 | running 70s | 4 | 35 | 36 | 20 |
+| 15:48-15:51 | skill | Walking to the tracked asphalt paver with a h > Practising running the asphalt paver > Bringing the asphalt paver home > Walking in the rain under his umbrella > At a practice run in the asphalt paver | ok 88s | 18 | 6 | 39 | 47 |
+| 15:51-15:55 | own idea: Looking round the west meadow | Off to the west meadow > Walking to the west meadow > Looking round the west meadow | - | 13 | 1 | 38 | 0 |
+| 15:55-16:45 | skill | Going to the hot air balloon > Preflight walk-around > Walking to the hot air balloon > Flying the hot air balloon over the valley > Out of the basket for a moment by the hot air > Flying the hot air balloon home to the balloo > +24 | ok 150s | 40 | 93 | 177 | 1254 |
+| 16:45-16:53 | own idea: Looking up at the sky over the balloon field | Walking to the balloon field > Looking up at the sky over the balloon field > At the balloon field > Retrieving the loaf of bread from the Storeho > Ordering A loaf of bread on AS/RS (BAY A-27) > Retrieving A loaf of bread from BAY A-27... > +9 | - | 11 | 184 | 35 | 0 |
+| 16:53-16:53 | dig |  | needs-rock 0s | 0 | 0 | 0 | 0 |
+| 16:53-16:58 | skill | Walking to the KX308 excavator > Practising operating the excavator > Bringing the excavator home > Parking the KX308 excavator at its bay > At a practice run in the excavator | ok 136s | 21 | 9 | 45 | 99 |
+| 16:58-17:14 | skill | Walking to the concrete mixer truck > Practising driving the concrete mixer truck > Bringing the concrete mixer truck home > At a practice run in the concrete mixer truck > Parking the concrete mixer truck at its bay > At a practice run in the concrete mixer truck > +3 | ok 248s | 17 | 29 | 70 | 362 |
+| 17:14-17:14 | landscape |  | getting-ready 0s | 0 | 0 | 0 | 0 |
+| 17:14-17:15 | skill | Out and about | no-room 0s | 11 | 0 | 0 | 0 |
+| 17:15-17:19 | own idea: Looking round the mountain slope | Off to the mountain slope > Walking to the mountain slope > Looking round the mountain slope > At the mountain slope | - | 16 | 61 | 57 | 0 |
+| 17:19-17:22 | own idea: A close look at the gold vein | Off to the gold vein in the north-west foothi > Walking to the gold vein in the north-west fo > A close look at the gold vein > At the gold vein in the north-west foothills | - | 12 | 60 | 15 | 0 |
+| 17:22-17:25 | own idea: A visit to Bean & Byte | Going to Bean & Byte Cafe > Bean & Byte Cafe | - | 1 | 0 | 70 | 0 |
+| 17:25-17:25 | chore |  | false 0s | 0 | 0 | 0 | 0 |
+| 17:25-17:50 | assembly | Going to NetNode > Researching how to build an ultralight airpla > Planned an ultralight airplane: 135 parts lin > Researching pouring a concrete path or pad > Learned how pouring a concrete path or pad is > Researching MIG welding steel > +16 | ok 25s | 59 | 656 | 62 | 0 |
+| 17:50-17:51 | skill | Out and about | no-room 0s | 13 | 0 | 0 | 0 |
+| 17:51-17:51 | dig |  | needs-rock 0s | 0 | 0 | 0 | 0 |
+| 17:51-17:54 | own idea: Watching the wind sock | Walking to the wind sock > Watching the wind sock | - | 21 | 0 | 14 | 0 |
+| 17:54-17:54 | upgrade | At the wind sock | false 0s | 2 | 60 | 0 | 0 |
+| 17:54-17:56 | own idea: Thinking about the plan for taking a scenic coastal unwind | Lost in thought > Thinking about the plan for taking a scenic c > At the wind sock | - | 12 | 60 | 0 | 0 |
+| 17:56-18:05 | vorder | Going to the farm > Opening the gate > Going to the farm > Shutting the gate > Going to the farm > Packing: 6× milk > +14 | ok 0s | 23 | 56 | 178 | 0 |
+| 18:05-18:08 | own idea: Looking down into the Disposal Pit | Off to the edge of the Disposal Pit > Walking to the edge of the Disposal Pit > Looking down into the Disposal Pit > At the edge of the Disposal Pit | - | 17 | 60 | 16 | 0 |
+| 18:08-18:11 | own idea: Looking round the edge of the west woods | Off to the edge of the west woods > Walking to the edge of the west woods > Looking round the edge of the west woods > Walking in the rain under his umbrella > At the edge of the west woods | - | 3 | 65 | 27 | 0 |
+| 18:11-18:15 | own idea: Working the soil in the garden beds | Off to the garden > Walking to the garden > Working the soil in the garden beds > At the garden | - | 11 | 63 | 40 | 0 |
+| 18:15-18:16 | workshop | Heading to the Workshop > Lifting the lid > Laying the paper over the bed > Shutting the lid > Gluing and cutting sheet after sheet > [Step 1/2] Left the LOM printer running > +1 | running 32s | 7 | 13 | 20 | 0 |
+| 18:16-18:19 | own idea: Looking closely at the wildflowers | Walking to the wildflowers west of the cafe > Looking closely at the wildflowers > Walking in the rain under his umbrella > At the wildflowers west of the cafe | - | 11 | 66 | 14 | 0 |
+| 18:19-18:22 | own idea: Looking over the garden | Off to the garden > Walking to the garden > Looking over the garden > At the garden | - | 8 | 59 | 5 | 0 |
+| 18:22-18:25 | own idea: Walking along the shore | Off to the shore of the lake > Walking to the shore of the lake > Walking along the shore > At the shore of the lake | - | 6 | 59 | 24 | 0 |
+| 18:25-18:32 | own idea: Looking round Pass Road behind the Workshop | Off to Pass Road behind the Workshop > Walking to Pass Road behind the Workshop > Looking round Pass Road behind the Workshop > Walking in the rain under his umbrella > At a puddle > Retrieving the loaf of bread from the Storeho > +11 | - | 14 | 179 | 37 | 0 |
+| 18:32-18:38 | own idea: Looking round the east fields | Off to the east fields > Walking to the east fields > Looking round the east fields > Going to collect from the cure station > Taking the parts off the turntable > [Step 3/4] Taking the parts off the turntable > +7 | - | 8 | 74 | 101 | 0 |
+| 18:38-18:42 | vorder | Retrieving the DLP-printed resin ring from th > Ordering A DLP-printed resin ring on AS/RS (B > Retrieving A DLP-printed resin ring from BAY  > A DLP-printed resin ring arriving on conveyor > A DLP-printed resin ring arrived at pickup! > Delivering: Custom 3D print build: A DLP-prin > +3 | ok 0s | 12 | 60 | 43 | 0 |
+| 18:42-18:50 | skill | Practising driving the tandem-axle grain truc > Walking to the tandem-axle grain truck with a > Opening the gate > Walking to the tandem-axle grain truck with a > Shutting the gate > Walking to the tandem-axle grain truck with a > +7 | ok 200s | 7 | 18 | 73 | 122 |
+| 18:50-18:54 | own idea: Watching the lake ripples | Walking to the edge of the lake > Opening the gate > Walking to the edge of the lake > Shutting the gate > Walking to the edge of the lake > Watching the lake ripples > +1 | - | 13 | 68 | 62 | 0 |
+| 18:54-19:00 | skill | Walking to the bulldozer > Practising driving the bulldozer > Bringing the bulldozer home > At a practice run in the bulldozer > Walking in the rain under his umbrella > At a practice run in the bulldozer > +2 | ok 126s | 23 | 7 | 45 | 78 |
+| 19:00-19:03 | shopmaker | Retrieving the handmade oak bench from the St > Ordering A handmade oak bench on AS/RS (BAY A > Retrieving A handmade oak bench from BAY A-03 > A handmade oak bench arriving on conveyor bel > A handmade oak bench arrived at pickup! > Carrying the handmade oak bench out to sit on > +7 | ok 67s | 12 | 28 | 56 | 0 |
+| 19:03-19:09 | skill | Walking to the motor grader with a 14 ft mold > Practising driving the motor grader > Bringing the motor grader home > Parking the motor grader with a 14 ft moldboa > At a practice run in the motor grader | ok 145s | 4 | 4 | 46 | 140 |
+| 19:09-19:13 | skill | Walking to the pickup truck > Practising driving the pickup truck > Bringing the pickup truck home > At a practice run in the pickup truck | ok 94s | 15 | 8 | 41 | 45 |
+| 19:13-19:17 | boat | Walking to the rowboat > Rowing the rowboat out onto the lake > Rowing the rowboat back to the dock > Bringing the rowboat in at the dock > Back from the lake | ok 122s | 7 | 2 | 12 | 107 |
+| 19:17-19:17 | workshop |  | false 0s | 0 | 0 | 0 | 0 |
+| 19:17-19:23 | skill | Walking to the heavy wrecker tow truck > Practising driving the tow truck > Walking to the heavy wrecker tow truck > Bringing the tow truck home > Walking to the heavy wrecker tow truck > Parking the heavy wrecker tow truck at its ba > +1 | ok 130s | 17 | 7 | 44 | 110 |
+| 19:23-19:23 | plant |  | getting-ready 0s | 0 | 0 | 0 | 0 |
+| 19:23-19:26 | own idea: Thinking about the idea of "Buried Treasure Theory" | Lost in thought > Thinking about the idea of "Buried Treasure T > At a practice run in the tow truck | - | 23 | 60 | 0 | 0 |
+| 19:26-19:26 | workshop |  | false 0s | 0 | 0 | 0 | 0 |
+| 19:26-19:30 | skill | Walking to the e-scooter > Wheeling the e-scooter off its dock > Practising riding the e-scooter > Bringing the e-scooter home > Plugging the e-scooter in > At a practice run on the e-scooter | ok 90s | 28 | 11 | 46 | 33 |
+| 19:30-19:32 | skill | Going to the hot air balloon > Preflight walk-around > Walking to the hot air balloon > Flying the hot air balloon over the beach > Lifting off in the hot air balloon > Blown off course in the hot air balloon! > +3 | ok 66s | 15 | 8 | 27 | 32 |
+| 19:32-19:35 | own idea: Looking round the west meadow | Off to the west meadow > Walking to the west meadow > Looking round the west meadow > At the west meadow | - | 10 | 60 | 8 | 0 |
+| 19:35-19:35 | workshop |  | false 0s | 0 | 0 | 0 | 0 |
+| 19:35-19:37 | repair | Gathering up the pieces of the hot air balloo > Carrying the hot air balloon pieces to the we > Repairing the hot air balloon > Fixed the hot air balloon | ok 34s | 13 | 11 | 23 | 0 |
+| 19:37-19:42 | skill | Walking to the mountain bike > Practising riding the bike > Bringing the bike home > At a practice run on the bike | ok 172s | 9 | 0 | 18 | 152 |
+| 19:42-19:45 | skill | Walking to the Home-built ultralight airplane > Practising flying the airplane > Bringing the airplane home > At a practice run in the airplane | ok 76s | 5 | 1 | 47 | 27 |
+| 19:45-19:45 | workshop |  | false 0s | 0 | 0 | 0 | 0 |
+| 19:45-19:49 | own idea: Looking up at the sky over the balloon field | Off to the balloon field > Walking to the balloon field > Looking up at the sky over the balloon field | - | 11 | 1 | 47 | 0 |
+| 19:49-19:53 | skill | Walking to the tracked asphalt paver with a h > Practising running the asphalt paver > Bringing the asphalt paver home > At a practice run in the asphalt paver | ok 112s | 3 | 62 | 47 | 62 |
+| 19:53-19:58 | skill | Practising driving the dump truck > Walking to the dump truck > Practising driving the dump truck > Bringing the dump truck home > Parking the dump truck at its bay > At a practice run in the dump truck | ok 82s | 6 | 7 | 19 | 107 |
+| 19:58-19:58 | dig |  | needs-rock 0s | 0 | 0 | 0 | 0 |
+| 19:58-20:01 | skill | Walking to the KX308 excavator > Practising operating the excavator > Bringing the excavator home > Walking in the rain under his umbrella > Tidy-up time: going through his things > At a practice run in the excavator | ok 84s | 17 | 8 | 26 | 53 |
+| 20:01-20:04 | workshop | Meeting a new robot friend > At a practice run in the excavator | false 0s | 23 | 56 | 14 | 0 |
+| 20:04-20:20 | skill | Practising driving the concrete mixer truck > Walking to the concrete mixer truck > Practising driving the concrete mixer truck > Bringing the concrete mixer truck home > Parking the concrete mixer truck at its bay > Walking in the rain under his umbrella > +1 | ok 293s | 5 | 16 | 33 | 413 |
+| 20:20-20:20 | skill | Out and about | no-room 0s | 11 | 0 | 0 | 0 |
+| 20:20-20:24 | own idea: Looking out over the valley | Off to the mountain overlook > Walking to the mountain overlook > Looking out over the valley > At the mountain overlook | - | 15 | 59 | 58 | 0 |
+| 20:24-20:33 | own idea: Thinking about how to do building a paved runway | Lost in thought > Walking to a quiet spot > Thinking about how to do building a paved run > Walking in the rain under his umbrella > At a quiet spot > Retrieving the loaf of bread from the Storeho > +6 | - | 6 | 175 | 67 | 0 |
+| 20:33-20:39 | workshop | Going for his first swimming lesson > Learning to float in the shallows > Swimming in the lake > Walking in the rain under his umbrella > At the beach | false 0s | 27 | 155 | 17 | 0 |
+| 20:39-20:41 | own idea: A visit to Bean & Byte | Going to Bean & Byte Cafe > Bean & Byte Cafe > Going for a swim > Swimming in the lake | - | 2 | 4 | 22 | 0 |
+| 20:41-20:50 | own idea: A close look at the gold vein | Off to the gold vein in the north-west foothi > Walking to the gold vein in the north-west fo > A close look at the gold vein > At the gold vein in the north-west foothills > Playing fetch with Biscuit > Played with Biscuit > +4 | - | 5 | 131 | 166 | 0 |
+| 20:50-20:51 | skill | Out and about > Walking in the rain under his umbrella | no-room 0s | 0 | 7 | 0 | 0 |
+| 20:51-20:52 | workshop |  | false 0s | 0 | 0 | 0 | 0 |
+| 20:52-20:52 | plant |  | getting-ready 0s | 0 | 0 | 0 | 0 |
+| 20:52-20:55 | own idea: Watching the wind sock | Walking to the wind sock > Watching the wind sock > At the wind sock | - | 35 | 62 | 17 | 0 |
+| 20:55-20:57 | shopmaker | Retrieving the dovetailed walnut box from the > Ordering A dovetailed walnut box on AS/RS (BA > Retrieving A dovetailed walnut box from BAY A > A dovetailed walnut box arriving on conveyor  > A dovetailed walnut box arrived at pickup! > Filling the dovetailed walnut box he made > +8 | ok 25s | 12 | 18 | 28 | 0 |
+| 20:57-21:03 | vorder | Going to the farm > Opening the gate > Going to the farm > Shutting the gate > Going to the farm > Packing: 6× milk > +8 | ok 0s | 17 | 29 | 145 | 0 |
+| 21:03-21:05 | workshop | Heading to the Workshop > Pulling on nitrile gloves > Shaking the resin, filling the tank > Printing a resin micro gear layer by layer > Peeling the gloves off > [Step 1/4] Left the DLP printer running > +4 | running 49s | 7 | 24 | 34 | 0 |
+| 21:05-21:07 | stargaze | Retrieving the telescope from the Storehouse > Ordering A telescope on AS/RS (BAY A-25) > Retrieving A telescope from BAY A-25... > A telescope arriving on conveyor belt (BAY A- > A telescope arrived at pickup! > Setting up the telescope in the meadow > +7 | ok 30s | 8 | 17 | 30 | 0 |
+| 21:07-21:10 | own idea: Looking down into the Disposal Pit | Off to the edge of the Disposal Pit > Walking to the edge of the Disposal Pit > Looking down into the Disposal Pit > Walking to his sofa > Taking it easy on his sofa | - | 8 | 61 | 17 | 0 |
+| 21:10-21:49 | landscape | Evolving His Worldview > Taking it easy on his sofa > Walking over to the north building > Taking the stair to floor 2 > Pulling on nitrile gloves > Lifting the lid > +47 | getting-ready 0s | 44 | 948 | 174 | 0 |
+| 21:49-22:09 | skill | Practising driving the tandem-axle grain truc > Walking to the tandem-axle grain truck with a > Opening the gate > Walking to the tandem-axle grain truck with a > Shutting the gate > Walking to the tandem-axle grain truck with a > +19 | ok 199s | 27 | 340 | 112 | 129 |
+| 22:09-22:13 | vorder | Retrieving the PolyJet-printed photopolymer c > Opening the gate > Retrieving the PolyJet-printed photopolymer c > Shutting the gate > Retrieving the PolyJet-printed photopolymer c > Ordering A PolyJet-printed photopolymer clear > +5 | ok 0s | 19 | 14 | 79 | 0 |
+| 22:13-22:16 | skill | Walking to the bulldozer > Practising driving the bulldozer > Bringing the bulldozer home > Walking in the rain under his umbrella > At a practice run in the bulldozer | ok 91s | 9 | 8 | 45 | 50 |
+| 22:16-22:17 | workshop |  | false 0s | 0 | 0 | 0 | 0 |
+| 22:17-22:20 | own idea: Watching the lake ripples | Walking to the edge of the lake > Watching the lake ripples > At the edge of the lake | - | 19 | 61 | 29 | 0 |
+| 22:20-22:22 | own idea: Looking closely at the wildflowers | Walking to the wildflowers west of the cafe > Looking closely at the wildflowers > At the wildflowers west of the cafe | - | 5 | 62 | 9 | 0 |
+| 22:22-22:27 | boat | Walking to the rowboat > Rowing the rowboat out onto the lake > Rowing the rowboat back to the dock > Bringing the rowboat in at the dock > Back from the lake > Walking in the rain under his umbrella > +3 | ok 107s | 18 | 5 | 14 | 92 |
+| 22:27-22:29 | own idea: Thinking about the plan for taking a scenic coastal unwind | Lost in thought > Thinking about the plan for taking a scenic c > At the wildflowers west of the cafe | - | 11 | 60 | 0 | 0 |
+| 22:29-22:33 | workshop | Off to the garden for something to eat > Eating Carrots > At Raised Cedar Planters > Getting a drink at the lake > Drinking from the lake | false 0s | 12 | 72 | 9 | 0 |
+| 22:33-22:37 | skill | Practising driving the tow truck > Walking to the heavy wrecker tow truck > Practising driving the tow truck > Walking to the heavy wrecker tow truck > Bringing the tow truck home > At a practice run in the tow truck > +2 | ok 103s | 4 | 33 | 41 | 57 |
+| 22:37-22:41 | own idea: Looking over the garden | Walking to the garden > Looking over the garden > At the garden > Looking for constellations > Found Ursa Major | - | 9 | 60 | 43 | 0 |
+| 22:41-22:43 | own idea: Looking round the west meadow | Off to the west meadow > Walking to the west meadow > Looking round the west meadow > At the west meadow | - | 9 | 72 | 4 | 0 |
+| 22:43-22:44 | workshop |  | false 0s | 0 | 0 | 0 | 0 |
+| 22:44-22:46 | own idea: Looking round Pass Road behind the Workshop | Off to Pass Road behind the Workshop > Walking to Pass Road behind the Workshop > Looking round Pass Road behind the Workshop | - | 16 | 1 | 19 | 0 |
+| 22:46-22:50 | own idea: Looking round the east fields | Off to the east fields > Walking to the east fields > Looking round the east fields > At the east fields > Walking in the rain under his umbrella > At the east fields | - | 5 | 124 | 32 | 0 |
+| 22:50-22:54 | own idea: Looking round the edge of the west woods | Off to the edge of the west woods > Walking to the edge of the west woods > Looking round the edge of the west woods > At the edge of the west woods | - | 3 | 60 | 64 | 0 |
+| 22:54-22:58 | own idea: Working the soil in the garden beds | Off to the garden > Walking to the garden > Working the soil in the garden beds > At the garden > Walking in the rain under his umbrella > At the garden | - | 11 | 66 | 40 | 0 |
+| 22:58-23:01 | own idea: Walking along the shore | Walking to the shore of the lake > Walking along the shore > At the shore of the lake | - | 3 | 60 | 24 | 0 |
+| 23:01-23:01 | workshop |  | false 0s | 0 | 0 | 0 | 0 |
+| 23:01-23:07 | skill | Practising flying the airplane > Walking to the Home-built ultralight airplane > Practising flying the airplane > Bringing the airplane home > At a practice run in the airplane > Going to collect from the DLP printer > +5 | ok 66s | 34 | 21 | 90 | 29 |
+| 23:07-23:07 | skill |  | too-windy 0s | 0 | 0 | 0 | 0 |
+| 23:07-23:11 | own idea: Looking up at the sky over the balloon field | Walking to the balloon field > Looking up at the sky over the balloon field > At the balloon field > Tidy-up time: going through his things > At the balloon field > Walking to the lakeshore > +2 | - | 40 | 62 | 42 | 0 |
+| 23:11-23:12 | workshop | Walking to his sofa > Taking it easy on his sofa | false 0s | 18 | 1 | 7 | 0 |
+| 23:12-23:26 | dig | Retrieving the shovel from the Storehouse > Pulling the leather work gloves on > Ordering A shovel on AS/RS (BAY A-08) > Retrieving A shovel from BAY A-08... > A shovel arriving on conveyor belt (BAY A-08) > A shovel arrived at pickup! > +37 | dug 198s | 10 | 233 | 125 | 20 |
+| 23:26-23:28 | vorder | Retrieving the LOM-built paper architectural  > Ordering An LOM-built paper architectural mod > Retrieving An LOM-built paper architectural m > An LOM-built paper architectural model arrivi > An LOM-built paper architectural model arrive > Delivering: Custom 3D print build: An LOM-bui > +4 | ok 0s | 23 | 17 | 45 | 0 |
+| 23:28-23:30 | own idea: Thinking about the plan for growing something of my own | Lost in thought > Thinking about the plan for growing something > At his Storehouse | - | 8 | 60 | 0 | 0 |
+| 23:30-23:31 | workshop |  | false 0s | 0 | 0 | 0 | 0 |
+| 23:31-23:37 | own idea: Looking round the mountain slope | Off to the mountain slope > Walking to the mountain slope > Looking round the mountain slope > At the mountain slope > Walking to the lakeshore > Taking it easy by the lake > +1 | - | 28 | 62 | 113 | 0 |
+| 23:37-23:38 | skill | Out and about > Walking to his sofa > Taking it easy on his sofa | no-room 0s | 17 | 1 | 7 | 0 |
+| 23:38-23:40 | landscape | Retrieving the axe from the Storehouse > Pulling the leather work gloves on > Ordering An axe on AS/RS (BAY A-04) > Retrieving An axe from BAY A-04... > An axe arriving on conveyor belt (BAY A-04) > An axe arrived at pickup! > +3 | - | 8 | 16 | 30 | 0 |

@@ -556,9 +556,16 @@ async function farmGateBack(v, to) {
       if (off(state.botPos) > L - 3) return false;
       return await ownSideRoll(v, q => off(q) > L - 2.5 && Math.hypot(q.x - at.x, q.z - at.z) < 2.9);
     }
+// The leaf where it hangs now, on the map of what is drawn as a thing that stands still. Only what has not moved for 8 s is (js/vehiclesolid.js vsStill), and from the latch
+// to the seat takes him about as long: a blink sooner, and the tractor with the cart drove its way out through the open leaf, 1.6 m deep, and stood in the gate for two minutes
+function farmGateRest() {
+      const leaf = farmGateRt.k <= 0 || farmGateOpen() ? farmGateLeaf() : null; if (!leaf || typeof solidLookAll !== 'function' || typeof VS_STILL === 'undefined') return;
+      leaf.updateWorldMatrix(true, true);
+      leaf.traverse(o => { if (!solid.recs.has(o)) return; solidLookAll(o); const K = solid.recs.get(o), at = solid.frames - VS_STILL - 1; if (K) for (const q of [K, ...K.list]) q.moved = Math.min(q.moved, at); });
+    }
 async function farmGateThrough(v, far) {
       // (the leaf hung shut on the map of what is drawn while it stood open: no way through was found, and the planner's own took the grain truck into the stand's roof, BUG-602)
-      const G = farmGatePoint(), r = 2 * FARM_GATE_HALF_W + 1; if (typeof vsLandAgain === 'function') await vsLandAgain(G.x - r, G.z - r, G.x + r, G.z + r);
+      farmGateRest(); const G = farmGatePoint(), r = 2 * FARM_GATE_HALF_W + 1; if (typeof vsLandAgain === 'function') await vsLandAgain(G.x - r, G.z - r, G.x + r, G.z + r);
       const traj = farmGateWay(v, far) || (await farmGateShunt(v, far)); if (!traj || state.riding !== v.id) return;
       const end = traj[traj.length - 1]; state.targetPos = { x: end.x, z: end.z };
       Object.assign(manState, { traj, i: 0, s: 0, v: 0, pause: 0, goal: { x: end.x, z: end.z }, rider: v.id });

@@ -20,7 +20,7 @@ def uv0(o, seed=None):
     off = np.array([rn.uniform(0, 7), rn.uniform(0, 7)])
     m = len(me.polygons); no = np.empty(m * 3, 'f'); me.polygons.foreach_get('normal', no); ax = np.abs(no.reshape(-1, 3)).argmax(1)
     tot = np.empty(m, 'i'); me.polygons.foreach_get('loop_total', tot); la = np.repeat(ax, tot); vi = np.empty(len(me.loops), 'i'); me.loops.foreach_get('vertex_index', vi)
-    P = co[vi]; uv = np.empty((len(vi), 2), 'f')
+    P = co[vi]; uv = np.empty((len(vi), 2), 'f'); P = P - np.floor(P.min(0)) if np.abs(P).max() > 24 else P   # (places over 32 m do not fit into the game's file)
     for a in range(3):
         s = la == a; r = [i for i in range(3) if i != a]; v = g if g in r else r[1]; u = r[0] if r[0] != v else r[1]
         uv[s, 0] = P[s, u]; uv[s, 1] = P[s, v]
@@ -43,7 +43,8 @@ class Atlas:
     def add(s, o, fine, how='box'):
         me = o.data; vi, co = s._loops(me); n = len(vi); tot = np.empty(len(me.polygons), 'i'); me.polygons.foreach_get('loop_total', tot); face = np.repeat(np.arange(len(tot)), tot)
         if 'UVLight' not in me.uv_layers: me.uv_layers.new(name='UVLight', do_init=False)
-        if how == 'front': s.rect(o, np.arange(n), np.stack([-co[vi, 1], co[vi, 2]], 1), fine); return
+        if how == 'front':   # (seen from -x; what looks elsewhere takes one point each, or the dark backs are painted over the spines)
+            uv = np.stack([-co[vi, 1], co[vi, 2]], 1); no = np.empty(len(tot) * 3, 'f'); me.polygons.foreach_get('normal', no); mean = np.stack([np.bincount(face, uv[:, i]) / tot for i in (0, 1)], 1); back = (no.reshape(-1, 3)[:, 0] > -.3)[face]; uv[back] = mean[face][back]; s.rect(o, np.arange(n), uv, fine); return
         if how == 'sheet': uv = np.empty(n * 2, 'f'); me.uv_layers['UVMap'].data.foreach_get('uv', uv); s.rect(o, np.arange(n), uv.reshape(-1, 2), fine, 3); return
         if how == 'leaves':
             lab, lo, hi = pieces(me); ax = np.argsort(hi - lo, 1); l = lab[face]; uv = np.stack([co[vi, ax[l, 2]], co[vi, ax[l, 1]]], 1); order = np.argsort(l, kind='stable'); cut = np.flatnonzero(np.diff(l[order])) + 1
@@ -91,6 +92,13 @@ def pieces(me):
         L = K
     co = np.empty(n * 3, 'f'); me.vertices.foreach_get('co', co); co = co.reshape(-1, 3); u, inv = np.unique(L, return_inverse=True); lo = np.full((len(u), 3), 1e9); hi = -lo; np.minimum.at(lo, inv, co); np.maximum.at(hi, inv, co)
     first = np.empty(len(me.polygons), 'i'); st = np.empty(len(me.polygons), 'i'); me.polygons.foreach_get('loop_start', st); vi = np.empty(len(me.loops), 'i'); me.loops.foreach_get('vertex_index', vi); return inv[vi[st]], lo, hi
+def outward(o):
+    """Bodies that came out inside out are turned: they would be black in the light picture. Flat sheets stay as they are."""
+    me = o.data; lab, lo, hi = pieces(me); mid = (lo + hi) / 2; vol = np.zeros(len(lo))
+    for f in me.polygons: vol[lab[f.index]] += f.area * float(np.dot(np.array(f.normal), np.array(f.center) - mid[lab[f.index]]))
+    d = np.sort(hi - lo, 1); bad = (vol < 0) & (d[:, 0] > .001); idx = [f.index for f in me.polygons if bad[lab[f.index]]]
+    if idx: bm = bmesh.new(); bm.from_mesh(me); bm.faces.ensure_lookup_table(); bmesh.ops.reverse_faces(bm, faces=[bm.faces[i] for i in idx]); bm.to_mesh(me); bm.free()
+    return len(idx)
 def split(o, mask, name):
     """Those faces of o as a thing of their own."""
     out = []
@@ -109,11 +117,16 @@ def borrow(small, big):
         n = len(V)
     B = BVHTree.FromPolygons(V, F)
     for o in small:
-        me = o.data; L = (me.uv_layers.get('UVLight') or me.uv_layers.new(name='UVLight', do_init=False)).data; got = []
-        for v in me.vertices:
-            p, _, i, _ = B.find_nearest(v.co); a, b, c = (V[j] for j in F[i]); e0, e1, e2 = b - a, c - a, p - a; d00, d01, d11, d20, d21 = e0.dot(e0), e0.dot(e1), e1.dot(e1), e2.dot(e0), e2.dot(e1); q = d00 * d11 - d01 * d01
-            y, z = ((d11 * d20 - d01 * d21) / q, (d00 * d21 - d01 * d20) / q) if q > 1e-14 else (0, 0); y, z = min(.96, max(.02, y)), min(.96, max(.02, z)); got.append(U[i][0] * (1 - y - z) + U[i][1] * y + U[i][2] * z)
-        for l in me.loops: L[l.index].uv = got[l.vertex_index]
+        me = o.data; L = (me.uv_layers.get('UVLight') or me.uv_layers.new(name='UVLight', do_init=False)).data
+        for f in me.polygons:   # (one point for a whole face: corner by corner it stretched over the picture and was painted over everything)
+            p, _, i, _ = B.find_nearest(f.center + f.normal * .004); a, b, c = (V[j] for j in F[i]); e0, e1, e2 = b - a, c - a, p - a; d00, d01, d11, d20, d21 = e0.dot(e0), e0.dot(e1), e1.dot(e1), e2.dot(e0), e2.dot(e1); q = d00 * d11 - d01 * d01
+            y, z = ((d11 * d20 - d01 * d21) / q, (d00 * d21 - d01 * d20) / q) if q > 1e-14 else (0, 0); y, z = min(.96, max(.02, y)), min(.96, max(.02, z)); t = U[i][0] * (1 - y - z) + U[i][1] * y + U[i][2] * z
+            for l in f.loop_indices: L[l].uv = t
+def sound(o, size, fine):
+    """Stops the bake if a face takes more of the light picture than it can (it would paint over others)."""
+    me = o.data; n = len(me.loops); uv = np.empty(n * 2, 'f'); me.uv_layers['UVLight'].data.foreach_get('uv', uv); uv = uv.reshape(-1, 2); vi = np.empty(n, 'i'); me.loops.foreach_get('vertex_index', vi); co = np.empty(len(me.vertices) * 3, 'f'); me.vertices.foreach_get('co', co); co = co.reshape(-1, 3)[vi]
+    st = np.empty(len(me.polygons), 'i'); me.polygons.foreach_get('loop_start', st); d = lambda a: np.linalg.norm(np.maximum.reduceat(a, st) - np.minimum.reduceat(a, st), axis=1); bad = d(uv) * size > d(co) / fine * 1.6 + 24
+    if bad.any(): i = int(np.argmax(bad)); print('BAD', [(o.material_slots[me.polygons[j].material_index].name, [round(v, 2) for v in me.polygons[j].center], round(float(d(uv)[j] * size)), round(float(d(co)[j]), 3)) for j in np.flatnonzero(bad)[:14]]); raise SystemExit(f'{bad.sum()} faces too large in the light picture, first {o.material_slots[me.polygons[i].material_index].name}')
 def used(objs):
     a = 0
     for o in objs:
@@ -168,7 +181,9 @@ def parts_out(o, path, root, meta=None):
     for p in [q for q in bpy.context.selected_objects if q.type == 'MESH' and q.data.polygons]:
         part, what = p.data.materials[0].name.split('|'); p.name = p.data.name = part + '__ph_' + what
         if part not in E: E[part] = bpy.data.objects.new(part, None); bpy.context.scene.collection.objects.link(E[part])
-        p.parent = E[part]; m = new.get(what) or bpy.data.materials.new('ph:' + what); new[what] = m; p.data.materials[0] = m
+        p.parent = E[part]; C = p.data.color_attributes; i = C.find('Col')
+        if i >= 0 and what == 'paint': C.active_color_index = C.render_color_index = i   # (only the one in use is written)
+        m = new.get(what) or bpy.data.materials.new('ph:' + what); new[what] = m; p.data.materials[0] = m
     bpy.ops.object.select_all(action='DESELECT')
     for e in E.values():
         e.select_set(True)

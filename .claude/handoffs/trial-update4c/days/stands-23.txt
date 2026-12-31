@@ -1,0 +1,49 @@
+7:40 46 s at 12216.2,-86.2 | Relaxing in his penthouse (46 busy)
+8:12 46 s at 12216.2,-86.2 | Relaxing in his penthouse (46 busy)
+8:54 95 s at -101.8,-61.1 | Thinking about the plan for spending a craft day in the workshop (62 busy) > At the balloon field (28 free) > At the balloon field (3 free)
+9:02 150 s at -17.4,-23.1 | Digging (150 busy)
+9:07 65 s at -19.4,-23.0 | Thinking about the 3D printer (62 busy) > Fetching the shovel back in (2 busy)
+9:15 50 s at 41.0,-76.8 | Homing, tool lengths, work offset (46 busy) > Tool change: face mill in (3 busy)
+9:20 150 s at -3.0,11.0 | Learning to float in the shallows (150 busy)
+9:26 61 s at -3.2,-34.8 | Looking down into the Disposal Pit (61 busy)
+9:31 60 s at 41.1,-76.8 | Measuring it with the calipers (53 busy) > Unclamping the vise (4 busy) > Deburring the edges (2 busy)
+9:42 62 s at 18.0,8.7 | Thinking about the claw hammer (62 busy)
+9:45 140 s at 4.2,11.3 | Thinking about the 1,530 bags of concrete mix (80 lb) (61 busy) > Thinking about the 1,750 concrete blocks (60 busy) > At a quiet spot (17 free)
+10:01 40 s at 20.6,4.3 | At his Workshop (35 free) > Plugging the e-scooter in (6 busy)
+10:14 64 s at 16.1,8.7 | Thinking about the jackhammer (63 busy)
+10:18 451 s at -17.4,-23.1 | Jackhammering through rock (451 busy)
+10:35 64 s at 15.7,8.7 | Thinking about the block of 6061 aluminium (63 busy)
+10:44 101 s at 8.4,-10.5 | Eating some of the loaf of bread (95 busy) > Putting the loaf of bread back (3 busy) > Discovery: Food clears the fog (2 free)
+10:49 85 s at 299.8,-36.0 | Looking round the east fields (61 busy) > At the east fields (15 free) > At the east fields (7 free)
+10:54 451 s at -17.3,-23.1 | Jackhammering through rock (451 busy)
+18 stands, 36 min
+  902 s in 2  busy: Jackhammering through rock
+  150 s in 1  busy: Digging
+  150 s in 1  busy: Learning to float in the shallows
+  95 s in 1  busy: Eating some of the loaf of bread
+  92 s in 2  busy: Relaxing in his penthouse
+  63 s in 1  busy: Thinking about the jackhammer
+  63 s in 1  busy: Thinking about the block of 6061 aluminium
+  62 s in 1  busy: Thinking about the plan for spending a craft day in the workshop
+  62 s in 1  busy: Thinking about the 3D printer
+  62 s in 1  busy: Thinking about the claw hammer
+  61 s in 1  busy: Looking down into the Disposal Pit
+  61 s in 1  busy: Thinking about the 1,530 bags of concrete mix (80 lb)
+  61 s in 1  busy: Looking round the east fields
+  60 s in 1  busy: Thinking about the 1,750 concrete blocks
+  53 s in 1  busy: Measuring it with the calipers
+  46 s in 1  busy: Homing, tool lengths, work offset
+  35 s in 1  free: At his Workshop
+  31 s in 2  free: At the balloon field
+  22 s in 2  free: At the east fields
+  17 s in 1  free: At a quiet spot
+  6 s in 1  busy: Plugging the e-scooter in
+  4 s in 1  busy: Unclamping the vise
+  3 s in 1  busy: Tool change: face mill in
+  3 s in 1  busy: Putting the loaf of bread back
+  2 s in 1  free: Flying the hot air balloon home to the balloon field
+  2 s in 1  busy: Fetching the shovel back in
+  2 s in 1  busy: Deburring the edges
+  2 s in 1  free: Discovery: Food clears the fog
+  2 s in 1  free: Tidy-up time: going through his things
+  1 s in 1  busy: [Step 2/2] Measuring it with the calipers

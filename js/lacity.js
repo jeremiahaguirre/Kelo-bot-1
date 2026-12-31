@@ -229,20 +229,22 @@ function laBuildStreetTrees(W) {
       const spots = [], lamps = [];
       const H = LA_ROAD_HALF, SW = LA_WALK_W, C = LA_CURB;
       const { hs, vs } = W.streets;
-      // (palms ~12 m apart, every third spot a street light; none in front of a Hollywood shop's centre bay, so its
+      // (palms ~12 m apart, every third spot a street light, its arm out over the road; none in front of a Hollywood shop's centre bay, so its
       // sign is in sight from across the boulevard)
       // (nor before the studio's gate and the office tower's door: BUG-161)
       const ot = laLot('officeTower'), sn = laLot('studioNorth');
       const doors = [sn && { x: laSheet(965, 0).x, z: sn.z1 }, ot && { x: ot.cx, z: ot.z0 }].filter(Boolean);
       const sight = ['sunsetThreads', 'brightByte', 'casaLuz', 'starLane'].map(k => laLot(k)).filter(Boolean);
       const clear = (x, z) => !W.streets.crossings.some(c => Math.abs(c.x - x) < H + SW + 2.5 && Math.abs(c.z - z) < H + SW + 2.5) && !sight.some(l => Math.abs(x - l.cx) < laM(9) && z > l.z1 && z < l.z1 + laM(40)) && !doors.some(d => Math.abs(x - d.x) < (d.ew ? laM(12) : laM(5)) && Math.abs(z - d.z) < (d.ew ? laM(3) : laM(12)));
-      const step = laM(12);
-      hs.forEach(s => [-1, 1].forEach(sd => { for (let x = s.a + 6; x < s.b - 3; x += step) { const z = s.z + sd * (H + 0.9); if (clear(x, z)) (Math.round(x / step) % 3 === 1 ? lamps : spots).push({ x, z, r: sd > 0 ? 0 : Math.PI }); } }));
-      vs.forEach(s => [-1, 1].forEach(sd => { for (let z = s.a + 6; z < s.b - 3; z += step) { const x = s.x + sd * (H + 0.9); if (clear(x, z)) (Math.round(z / step) % 3 === 1 ? lamps : spots).push({ x, z, r: sd > 0 ? -Math.PI / 2 : Math.PI / 2 }); } }));
-      // the tall palms of Sunset Boulevard
+      // (every third by its place, west of the town's middle as well: a remainder below nothing is never 1, so the west half of every boulevard had no light)
+      const step = laM(12), third = v => ((Math.round(v / step) % 3) + 3) % 3 === 1;
+      hs.forEach(s => [-1, 1].forEach(sd => { for (let x = s.a + 6; x < s.b - 3; x += step) { const z = s.z + sd * (H + 0.9); if (clear(x, z)) if (third(x)) lamps.push({ x, z, r: sd * Math.PI / 2 }); else spots.push({ x, z, r: sd > 0 ? 0 : Math.PI }); } }));
+      vs.forEach(s => [-1, 1].forEach(sd => { for (let z = s.a + 6; z < s.b - 3; z += step) { const x = s.x + sd * (H + 0.9); if (clear(x, z)) if (third(z)) lamps.push({ x, z, r: sd > 0 ? Math.PI : 0 }); else spots.push({ x, z, r: sd > 0 ? -Math.PI / 2 : Math.PI / 2 }); } }));
+      // the tall palms of Sunset Boulevard, and its street lights between them, one side and the other in turn (it had none: nearly black at night)
       LA_STREETS.diag.forEach(d => {
         const a = laSheet(...d.a), b = laSheet(...d.b), l = Math.hypot(b.x - a.x, b.z - a.z), nx = -(b.z - a.z) / l, nz = (b.x - a.x) / l;
         for (let s = 8; s < l - 6; s += laM(10)) [-1, 1].forEach(sd => spots.push({ x: a.x + (b.x - a.x) * s / l + nx * sd * (H + 1.6), z: a.z + (b.z - a.z) * s / l + nz * sd * (H + 1.6), tall: 1.25 }));
+        for (let s = 8 + laM(5), k = 0; s < l - 8; s += laM(20), k++) { const sd = k % 2 ? 1 : -1, x = a.x + (b.x - a.x) * s / l + nx * sd * (H + 0.9), z = a.z + (b.z - a.z) * s / l + nz * sd * (H + 0.9); if (clear(x, z)) lamps.push({ x, z, r: Math.atan2(nz * sd, -nx * sd) }); }
       });
       W.palmSpots = spots;
       W.lampSpots = lamps;
@@ -318,6 +320,13 @@ function laPalms(W, spots) {
       trunkGeo.computeVertexNormals();
       const [palmTex, palmRelief] = laPalmTrunkTexture(); if (typeof keloPictureTexture === 'function') keloPictureTexture(palmTex);
       const trunkMat = new THREE.MeshStandardMaterial({ color: 0xffffff, map: palmTex, bumpMap: palmRelief, bumpScale: 1.1, roughness: 0.95 });
+      // (a trunk right before the lens is seen through, as everything else that comes between: from a Kuber the palms of the middle strip went by 2 u off and filled the
+      // picture. They are one mesh, so it is done where they are drawn: thinned out from 4.5 u in, all but gone at 2)
+      trunkMat.onBeforeCompile = sh => {
+        sh.fragmentShader = sh.fragmentShader.replace('#include <clipping_planes_fragment>', `#include <clipping_planes_fragment>
+          { float near = length(vViewPosition); if (near < 4.5 && fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715)))) >= smoothstep(1.8, 4.5, near)) discard; }`);
+      };
+      trunkMat.customProgramCacheKey = () => 'la-palm-near';
       const leafMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.72, side: THREE.DoubleSide });
       // the fronds sway in the wind on the GPU like the home trees (realism.js foliageSwayShader, js/wind.js), on
       // every graphics level: more toward the tips (keloSway), the crown's heart still
@@ -1020,7 +1029,7 @@ function* laWalkRouteGen(W, ax, az, bx, bz, opts = {}) {
           if (ni < 0 || nk < 0 || ni >= nx || nk >= M.nz) continue;
           const n = nk * nx + ni;
           if (!g[n] || (n !== t && !laWalkFree(M, n))) continue;
-          if (M.asked > 40) { M.asked = 0; yield; }
+          if (M.asked > 8) { M.asked = 0; yield; }   // (each a look at all that stands round it: forty were 10 ms and more)
           // no cutting a corner past a blocked cell, and on to a crosswalk or off it only straight (never diagonally)
           if (q >= 4 && (!g[ck * nx + ni] || !g[nk * nx + ci] || g[n] !== g[c])) continue;
           const ng = gc + N8[q][2] * cost(n) + dear(n);
@@ -1094,11 +1103,27 @@ async function laWalkRunAsync(gen) {
     }
 function laWalkWay(W, here, path, opts = {}) { return laWalkRun(laWalkWayGen(W, here, path, opts)); }
 function laWalkWayAsync(W, here, path, opts = {}) { return laWalkRunAsync(laWalkWayGen(W, here, path, opts)); }
+// He stands off the pavements (a yard, a car park, behind a shop) and the first point of his way is not in plain view: to the nearest pavement his own body can come to
+// first, or to the nearest point of the walking network (inside the studio's wall there is no pavement), and on from there. The way began with a straight line to that point, through whatever stood there: behind the car showroom he went to and fro along its back wall for good, its
+// front door his goal (BUG-737, the rule in js/findaway.js). null: in plain view, on another level, or no pavement he can come to; as ever then
+const LA_OFF_STREET = { FAR: 170, MOST: 600000 };   // (from the middle of the studio lot it is 93 u to the first point of the network)
+function* laWalkOffStreet(W, here, path) {
+      const to = path[0], y = here.y !== undefined ? here.y : LA_CURB, O = LA_ORIGIN, a = { x: here.x + O.x, z: here.z + O.z }, b = { x: to.x + O.x, z: to.z + O.z }, M = W.walkMap;
+      if (!M || typeof wayBodyKnows !== 'function' || !wayBodyKnows() || !W.solidFrom || solid.pass < W.solidFrom + 2 || Math.abs(y - LA_CURB) > 0.4 || Math.abs((to.y !== undefined ? to.y : LA_CURB) - y) > 0.4) return null;
+      const far = Math.hypot(b.x - a.x, b.z - a.z); if (far < 2 || solidClear(solidStill((a.x + b.x) / 2, (a.z + b.z) / 2, y, far / 2 + 1).filter(r => !solidDoor(r.o)), a, b, y)) return null;
+      const paved = p => { const x = p.x - O.x, z = p.z - O.z; return laWalkKind(W, x, z) === 1 && laWalkFree(M, laWalkCellAt(M, x, z)); }, goal = path[path.length - 1];
+      const near = W.nav && W.nav.nodes ? W.nav.nodes.filter(n => Math.abs((n.y !== undefined ? n.y : LA_CURB) - y) < 0.3 && Math.hypot(n.x - here.x, n.z - here.z) < LA_OFF_STREET.FAR) : []; let on = null;
+      const stop = p => { if (paved(p)) return 1; const n = near.find(q => Math.hypot(q.x + O.x - p.x, q.z + O.z - p.z) < 0.5); if (!n) return 0; near.splice(near.indexOf(n), 1); on = laNavPath(W, n, goal); return on ? 1 : 0; };
+      stop.far = LA_OFF_STREET.FAR; stop.most = LA_OFF_STREET.MOST;
+      const r = yield* solidWayOutSteps(a, y, [], stop), way = r && !r.through && r.way;
+      return way && way.length && (on || paved(way[way.length - 1])) ? { way: way.map(q => ({ x: q.x - O.x, z: q.z - O.z, y: LA_CURB })), path: on } : null;
+    }
 function* laWalkWayGen(W, here, path, opts = {}) {
       if (!W.walkMap && W.streets) laWalkMapBuild(W);
       const onGround = n => Math.abs((n.y !== undefined ? n.y : LA_CURB) - LA_CURB) < 0.06 && laWalkKind(W, n.x, n.z) === 1;
       const pts = [];
       let runStart = laWalkKind(W, here.x, here.z) === 1 ? { x: here.x, z: here.z } : null;
+      if (!runStart && path.length) { const off = yield* laWalkOffStreet(W, here, path); if (off) { pts.push(...off.way); const e = off.way[off.way.length - 1]; if (off.path) path = off.path; else runStart = { x: e.x, z: e.z }; } }
       function* flush(endNode) {
         if (!runStart) return true;
         const r = yield* laWalkRouteGen(W, runStart.x, runStart.z, endNode.x, endNode.z, opts);
@@ -1148,23 +1173,13 @@ function laBuildStreetFurniture(W) {
         (W.walkBlocks = W.walkBlocks || []).push({ x0: p.x + Math.min(...xs) - m, x1: p.x + Math.max(...xs) + m, z0: p.z + Math.min(...zs) - m, z1: p.z + Math.max(...zs) + m }); };
       spots.forEach(p => keep(p, -1.6, -0.4, 3.01, 0.4));
       (W.postSpots = W.postSpots || []).push(...hydrants);
-      // real park-bench sizes: seat top 0.47 m, back to 0.9 m, armrests 0.64 m (benches were 0.66 m to the seat)
-      const seat = new THREE.BoxGeometry(2.0, 0.08, 0.5).translate(0, 0.43, 0), back = new THREE.BoxGeometry(2.0, 0.4, 0.06).translate(0, 0.7, -0.22);
-      const legs = laMergeGeos([
-        new THREE.BoxGeometry(0.12, 0.39, 0.44).translate(-0.82, 0.195, 0),
-        new THREE.BoxGeometry(0.12, 0.39, 0.44).translate(0.82, 0.195, 0),
-        new THREE.BoxGeometry(0.08, 0.08, 0.46).translate(-0.82, 0.6, 0),
-        new THREE.BoxGeometry(0.08, 0.08, 0.46).translate(0.82, 0.6, 0)
-      ]);
-      const bin = laMergeGeos([
-        new THREE.CylinderGeometry(0.28, 0.24, 0.75, 10).translate(1.6, 0.375, 0),   // a litter bin about 1 m tall
-        new THREE.SphereGeometry(0.28, 10, 6, 0, Math.PI * 2, 0, Math.PI / 2).translate(1.6, 0.75, 0)
-      ]);
-      const wood = M.boardwalk, metal = new THREE.MeshStandardMaterial({ color: 0x2f3b36, roughness: 0.6, metalness: 0.4 });
-      const parts = [[seat, wood], [back, wood], [legs, metal], [bin, metal]].map(([geo, mat]) => new THREE.InstancedMesh(geo, mat, spots.length));
+      // bench and litter bin of the street's kit (js/lapatio.js): seat 0.45 m, back 0.84 m; the bin 1.6 m beside its middle; two drawings for all
+      const kit = q => laPatioSet(null, 'street', { one: true }).piece('bench' + q, 0, 0, 0, 0, {}, [1, 1, 1]).piece('bin' + q, 1.6, 0, 0, 0, {}, [1, 1, 1]).shapes().metal, far = kit('_far');
+      const all = new THREE.InstancedMesh(kit('').geo, laPatioMaterials().metal, spots.length), parts = [all]; all.name = 'la-street-metal'; all.userData.laKeep = true; if (far) all.userData.farGeo = far.geo;
       const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), v = new THREE.Vector3(), sc = new THREE.Vector3(LA_U, LA_U, LA_U), up = new THREE.Vector3(0, 1, 0);
       spots.forEach((p, i) => { q.setFromAxisAngle(up, p.r); m4.compose(v.set(p.x, LA_CURB, p.z), q, sc); parts.forEach(m => m.setMatrixAt(i, m4)); });
       parts.forEach(m => { m.castShadow = true; m.receiveShadow = true; W.group.add(m); });
+      if (far) laSpread(W, W.group, all, { near: 46, keep: true });   // (whole only where they are looked at, a few faces from 30 m off: js/laland.js)
       // fire hydrants (instanced: 1 draw call)
       if (hydrants.length) {
         const hydGeo = laMergeGeos([

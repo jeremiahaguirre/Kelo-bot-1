@@ -49,7 +49,7 @@ function* laLandGeometry(ext) {
         for (let i = 0; i < nx; i++, k++) {
           const x = xs[i], z = zs[j], y = laGroundLocal(x, z) - (under(x, z) || (x < X1 && z > Z0 && z < Z1) ? 0.6 : 0);
           P[k * 3] = x; P[k * 3 + 1] = y; P[k * 3 + 2] = z;
-          if (x < laSheet(LA_PLAN.sandEnd, 0).x && y < 1.5) c.setHex(0xe2cfa4); else laLandColour(c, x, y, z);
+          if (x < laSheet(LA_PLAN.sandEnd, 0).x && y < 1.5) c.setHex(0xe3ccb0); else laLandColour(c, x, y, z);
           C[k * 3] = c.r; C[k * 3 + 1] = c.g; C[k * 3 + 2] = c.b;
         }
       }
@@ -73,19 +73,24 @@ function laVertexColoursAsHere(g) { const a = g.attributes.color; if (!a) return
 // (a bush takes the light as one round thing, not leaf by leaf: half its leaves were black)
 function laLeafNormals(g) { g.computeBoundingBox(); const h = g.boundingBox.max.y, p = g.attributes.position, n = g.attributes.normal, v = new THREE.Vector3(); for (let i = 0; i < p.count; i++) { v.set(p.getX(i), Math.max(0.1 * h, p.getY(i) - h * 0.25) + h * 0.55, p.getZ(i)).normalize(); n.setXYZ(i, v.x, v.y, v.z); } }
 const LA_SCRUB_KIT = { file: 'assets/models/la-kit/scrub.glb', leaves: 'assets/textures/blender/la_scrub_leaves.webp', geo: null, map: null, loading: null };
-function laScrubLoad() {
-      const K = LA_SCRUB_KIT;
+// The boulevard's planters: agave, lavender, dusty miller and pittosporum, as LA plants its streets to live on little water
+// (assets/models/la-kit/garden.glb, tools/blender/nature/la_garden.py; the sprigs la_garden_leaves.py)
+const LA_GARDEN_KIT = { file: 'assets/models/la-kit/garden.glb', leaves: 'assets/textures/blender/la_garden_leaves.webp', geo: null, map: null, loading: null, own: /^agave/ };
+function laScrubLoad(K = LA_SCRUB_KIT) {
       if (K.loading) return K.loading;
       if (typeof window === 'undefined' || typeof THREE.GLTFLoader !== 'function') return (K.loading = Promise.resolve(null));
       // (the sprigs' picture: kept between visits, js/latrip.js throws away only what is LA's own)
       const pic = new Promise(done => { const t = K.map = new THREE.TextureLoader().load(K.leaves, () => done(), undefined, () => done()); t.anisotropy = 4; if (typeof keloPictureTexture === 'function') keloPictureTexture(t); });   // (in the material from the start: late, the brush is not there until it comes; taken only once it was there, a slow line left white cards for good)
       return (K.loading = new Promise(ok => { const done = r => pic.then(() => ok(r));
-        try { new THREE.GLTFLoader().load(K.file, g => { const geo = {}; g.scene.updateMatrixWorld(true); g.scene.traverse(o => { if (o.isMesh) { o.geometry.applyMatrix4(o.matrixWorld); laVertexColoursAsHere(o.geometry); const uv = o.geometry.attributes.uv; if (uv) for (let i = 0; i < uv.count; i++) uv.setY(i, 1 - uv.getY(i)); /* (a picture runs up here, a glTF's down) */ const name = o.name.replace(/[._]\d+$/, ''); if (name !== 'rock') laLeafNormals(o.geometry); geo[name] = o.geometry; } }); K.geo = geo; done(geo); }, undefined, () => { K.loading = null; done(null); }); } catch (e) { K.loading = null; done(null); }
+        try { new THREE.GLTFLoader().load(K.file, g => { const geo = {}; g.scene.updateMatrixWorld(true); g.scene.traverse(o => { if (o.isMesh) { o.geometry.applyMatrix4(o.matrixWorld); laVertexColoursAsHere(o.geometry); const uv = o.geometry.attributes.uv; if (uv) for (let i = 0; i < uv.count; i++) uv.setY(i, 1 - uv.getY(i)); /* (a picture runs up here, a glTF's down) */ const name = o.name.replace(/[._]\d+$/, ''); if (!(K.own || /^rock$/).test(name)) laLeafNormals(o.geometry); geo[name] = o.geometry; } }); K.geo = geo; done(geo); }, undefined, () => { K.loading = null; done(null); }); } catch (e) { K.loading = null; done(null); }
       }));
     }
-if (typeof laOnReady === 'function') laOnReady(() => { laScrubLoad(); });
+if (typeof laOnReady === 'function') laOnReady(() => { laScrubLoad(); laScrubLoad(LA_GARDEN_KIT); });
 // The kits in, or 12 s gone by (a slow line: the town is then built without them)
-function laKitsReady() { return Promise.race([Promise.all([laRoofKitLoad(), laScrubLoad(), typeof laSetFrontsLoad === 'function' ? laSetFrontsLoad() : null, typeof laPhKitLoad === 'function' ? laPhKitLoad() : null, typeof laHeliKitLoad === 'function' ? laHeliKitLoad() : null]), new Promise(r => setTimeout(r, 12000))]); }
+function laKitsReady() { return Promise.race([Promise.all([laRoofKitLoad(), laPatioKitLoad(), laScrubLoad(), laScrubLoad(LA_GARDEN_KIT), typeof laSetFrontsLoad === 'function' ? laSetFrontsLoad() : null, typeof laPhKitLoad === 'function' ? laPhKitLoad() : null, typeof laHeliKitLoad === 'function' ? laHeliKitLoad() : null]), laPatience(12)]); }
+// (seconds in which the game runs: while it stands still for seconds, shaders being built, what has come cannot be taken in either, and a plain clock ran out
+// first: the penthouse's models were there and the old glass room stood on the tower)
+async function laPatience(s) { for (let i = 0; i < s * 4; i++) await new Promise(r => setTimeout(r, 250)); }
 
 // (after the rain's own part, js/matterstate.js: what soaks the water up is dark, never a mirror)
 const LA_SOAKS = '#include <emissivemap_fragment>\n\troughnessFactor = max( roughnessFactor, 0.8 );';
@@ -97,6 +102,7 @@ const LA_SCRUB_SQUARE = { grass: 260 };
 // them or looks for them (js/solid.js), drawn with nobody in it; its geometry and userData.farGeo are what is drawn.
 class LaUndrawn extends THREE.Layers { test(l) { return l !== camera.layers && super.test(l); } }   // (there for rays and for js/solid.js, passed over by the picture: a drawing of nobody still cost its share)
 const LA_SPREAD = { STEP: 5, SPARE: 14 };
+// (was.v: one palm taken out of the row while it fades before the lens, js/followcam.js fcamRowKeep, goes from what is drawn as well)
 function laSpread(W, g, im, { near, seen = Infinity, keep = false }) {
       const n = im.count, at = im.instanceMatrix.array, tone = im.instanceColor && im.instanceColor.array, cast = im.castShadow;
       const show = [0, 1].map(k => {
@@ -107,14 +113,14 @@ function laSpread(W, g, im, { near, seen = Infinity, keep = false }) {
         m.count = 0; g.add(m); return m;
       });
       if (keep && typeof camera !== 'undefined') { const L = new LaUndrawn(); L.mask = im.layers.mask; im.layers = L; }
-      if (keep) { let c = 0; im.castShadow = false; im.onBeforeRender = () => { c = im.count; im.count = 0; }; im.onAfterRender = () => { im.count = c; }; }
-      const kind = new Uint8Array(n), was = { x: 1e9, z: 1e9, sx: 1e9, sz: 1e9, r: 0, l: new THREE.Vector3() }, L = new THREE.Vector3(), X = new THREE.Vector3(), Y = new THREE.Vector3();
+      if (keep) { let c = 0; im.userData.rowCasts = cast; im.castShadow = false; im.onBeforeRender = () => { c = im.count; im.count = 0; }; im.onAfterRender = () => { im.count = c; }; }
+      const kind = new Uint8Array(n), was = { x: 1e9, z: 1e9, sx: 1e9, sz: 1e9, r: 0, v: -1, l: new THREE.Vector3() }, L = new THREE.Vector3(), X = new THREE.Vector3(), Y = new THREE.Vector3();
       const sort = () => {
         const cx = camera.position.x - W.group.position.x, cz = camera.position.z - W.group.position.z, sun = typeof sunLight !== 'undefined' && sunLight && sunLight.shadow ? sunLight : null, T = sun && sun.target.position, r = sun ? sun.shadow.camera.right : 0;
         if (sun) L.subVectors(sun.position, T).normalize();
         const moved = Math.hypot(cx - was.x, cz - was.z) > LA_SPREAD.STEP, sunMoved = sun && (Math.hypot(T.x - was.sx, T.z - was.sz) > LA_SPREAD.STEP || r !== was.r || L.dot(was.l) < 0.9996);
-        if (!moved && !sunMoved && show[0].geometry === im.geometry && show[1].geometry === (im.userData.farGeo || im.geometry)) return;
-        was.x = cx; was.z = cz; if (sun) { was.sx = T.x; was.sz = T.z; was.r = r; was.l.copy(L); }
+        if (!moved && !sunMoved && was.v === im.instanceMatrix.version && show[0].geometry === im.geometry && show[1].geometry === (im.userData.farGeo || im.geometry)) return;
+        was.x = cx; was.z = cz; was.v = im.instanceMatrix.version; if (sun) { was.sx = T.x; was.sz = T.z; was.r = r; was.l.copy(L); }
         show[0].geometry = im.geometry; show[1].geometry = im.userData.farGeo || im.geometry;
         if (!im.boundingSphere) im.computeBoundingSphere(); show.forEach(m => { m.boundingSphere = im.boundingSphere; });
         if (!im.geometry.boundingSphere) im.geometry.computeBoundingSphere();
@@ -144,17 +150,36 @@ function laSpread(W, g, im, { near, seen = Infinity, keep = false }) {
     }
 // How far off the whole plant is still drawn, in units
 const LA_SPREAD_NEAR = { sage: 100, buck: 90, oak: 140, palm: 130 };
-// list: { kind, x, z, s, a, y }
-function laScrubPlant(W, g, list) {
-      const K = LA_SCRUB_KIT.geo; if (!K) return;
-      if (W.plantLater) { list.forEach(p => W.plantLater.brush.push(p)); return; }
-      const mat = new THREE.MeshStandardMaterial({ vertexColors: true, map: LA_SCRUB_KIT.map, alphaTest: LA_SCRUB_KIT.map ? 0.36 : 0, roughness: 0.96, side: THREE.DoubleSide }), sets = new Map(), near = [];
+// Leaves on cards, their light and their rain
+function laLeafMaterial(map) {
+      const mat = new THREE.MeshStandardMaterial({ vertexColors: true, map, alphaTest: map ? 0.36 : 0, roughness: 0.96, side: THREE.DoubleSide });
       mat.onBeforeCompile = sh => { sh.fragmentShader = sh.fragmentShader.replace('#include <normal_fragment_begin>', '#include <normal_fragment_begin>\n\tnormal = normalize( vNormal ); nonPerturbedNormal = normal; // (both sides of a leaf alike)')
         .replace('#include <emissivemap_fragment>', LA_SOAKS)
         // (thin leaves let light through and pass it on among themselves: the side away from the sun is dimmer, never black)
         .replace('#include <lights_fragment_end>', '#include <lights_fragment_end>\n\treflectedLight.indirectDiffuse *= 1.35;'); };
       mat.customProgramCacheKey = () => 'la-scrub3';
       mat.userData.finish = 'leaf'; mat.userData.lookWeather = 'none (plants)';
+      return mat;
+    }
+// The planters' plants, all of a street in one drawing. list: { kind, x, y, z, s, a }; false where the kit did not come
+function laGardenPlants(g, list) {
+      const K = LA_GARDEN_KIT.geo; if (!K || !list.length || list.some(p => !K[p.kind])) return false;
+      const shapes = list.map(p => laPlainShape(K[p.kind])), count = q => (q.index ? q.index.count : q.attributes.position.count), total = shapes.reduce((t, q) => t + count(q), 0), size = { position: 3, normal: 3, uv: 2 };
+      const into = Object.fromEntries(Object.entries(size).map(([k, n]) => [k, new Float32Array(total * n)])), col = new Float32Array(total * 3), m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), v = new THREE.Vector3(), up = new THREE.Vector3(0, 1, 0), geo = new THREE.BufferGeometry(); let from = 0;
+      list.forEach((p, i) => {
+        const S = shapes[i], n = count(S), s = p.s * LA_U, C = S.attributes.color, ix = S.index, l = 0.9 + (p.a * 7 % 1) * 0.2; m4.compose(v.set(p.x, p.y, p.z), q.setFromAxisAngle(up, p.a), new THREE.Vector3(s, s, s)); laWriteShape(into, from, S, n, m4);
+        for (let k = 0; k < n; k++) { const c = ix ? ix.getX(k) : k; col[(from + k) * 3] = C.getX(c) * l; col[(from + k) * 3 + 1] = C.getY(c) * l; col[(from + k) * 3 + 2] = C.getZ(c) * l; }
+        from += n;
+      });
+      for (const k in into) geo.setAttribute(k, new THREE.BufferAttribute(into[k], size[k])); geo.setAttribute('color', new THREE.BufferAttribute(col, 3)); geo.computeBoundingSphere();
+      const mesh = new THREE.Mesh(geo, laLeafMaterial(LA_GARDEN_KIT.map)); mesh.name = 'la-garden'; mesh.castShadow = true; mesh.receiveShadow = false; mesh.layers.enable(LA_LAYER); mesh.raycast = () => {};
+      Object.assign(mesh.userData, { laKeep: true, solidPass: 'leaves over a planter\'s edge: they give way' }); g.add(mesh); return true;
+    }
+// list: { kind, x, z, s, a, y }
+function laScrubPlant(W, g, list) {
+      const K = LA_SCRUB_KIT.geo; if (!K) return;
+      if (W.plantLater) { list.forEach(p => W.plantLater.brush.push(p)); return; }
+      const mat = laLeafMaterial(LA_SCRUB_KIT.map), sets = new Map(), near = [];
       list.forEach(p => { if (!K[p.kind]) return; const w = LA_SCRUB_SQUARE[p.kind] || 1040, k = LA_SPREAD_NEAR[p.kind] ? p.kind : p.kind + Math.floor(p.x / w + 0.5) + ',' + Math.floor(p.z / w + 0.5);   /* (the town lies in the middle of one, not on the corner of four) */ if (!sets.has(k)) sets.set(k, []); sets.get(k).push(p); });
       const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), v = new THREE.Vector3(), sc = new THREE.Vector3(), up = new THREE.Vector3(0, 1, 0), tint = new THREE.Color();
       for (const ps of sets.values()) {

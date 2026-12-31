@@ -523,7 +523,7 @@ function parseChatActionRequest(message) {
         return {
           label: 'Digging a new spot',
           reply: 'Grabbing my gear to go dig!',
-          run: () => { const spot = chooseDigSpot(); return digAt(spot.x, spot.z, 'Asked in Chat'); }
+          run: () => { const spot = chooseDigSpot(); if (!spot) { state.speechBubble = 'There is no free place to dig right now.'; renderAllUI(); return false; } return digAt(spot.x, spot.z, 'Asked in Chat'); }
         };
       }
       if (/\b(audition|casting|studio lot|acting|act in|(be|star) in an? (movie|film))\b/.test(s)) {

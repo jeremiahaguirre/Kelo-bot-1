@@ -345,14 +345,37 @@ const envPhotoTextures = { day: null, dusk: null, night: null };
 
 // (loading: the photo the hour needs comes first; the other two follow a few seconds after it, so a first
 // visit downloads about 0.3 MB of sky before playing instead of 0.95 MB)
+// (a photo that comes while he plays is unpacked a few rows at a time by three.js's own reader: each piece is given to it as a small photo of its own. The whole
+// was 33 to 38 ms in one frame. A file made otherwise is read whole, as before)
+function* envPhotoSteps(loader, buffer) {
+      const b = new Uint8Array(buffer), text = String.fromCharCode(...b.subarray(0, 512)), size = text.match(/-Y (\d+) \+X (\d+)\n/); if (!size) return loader.parse(buffer);
+      const h = +size[1], w = +size[2], ROWS = 16, bad = () => loader.parse(buffer); let pos = size.index + size[0].length, out = null, first = null;
+      for (let y = 0; y < h; y += ROWS) {
+        const n = Math.min(ROWS, h - y), from = pos;
+        for (let k = 0; k < n; k++) { if (b[pos] !== 2 || b[pos + 1] !== 2 || (b[pos + 2] << 8 | b[pos + 3]) !== w) return bad(); pos += 4; for (let at = 0; at < 4 * w;) { const c = b[pos++]; if (!c || pos > b.length) return bad(); if (c > 128) { at += c - 128; pos++; } else { at += c; pos += c; } } }
+        const head = text.slice(0, size.index) + `-Y ${n} +X ${w}\n`, piece = new Uint8Array(head.length + pos - from); for (let i = 0; i < head.length; i++) piece[i] = head.charCodeAt(i); piece.set(b.subarray(from, pos), head.length);
+        const part = loader.parse(piece.buffer); if (!out) { first = part; out = new part.data.constructor(w * h * 4); } out.set(part.data, y * w * 4);
+        yield;
+      }
+      return { ...first, width: w, height: h, data: out };
+    }
+function envPhotoLoad(url, then, failed) {
+      const loader = new THREE.HDRLoader().setDataType(THREE.HalfFloatType), files = new THREE.FileLoader(); files.setResponseType('arraybuffer');
+      files.load(url, async buffer => {
+        try {
+          const steps = envPhotoSteps(loader, buffer); let r = null, t0 = performance.now();
+          while (!(r = steps.next()).done) if (performance.now() - t0 > 2 && typeof shaderWarmPlaying === 'function' && shaderWarmPlaying()) { await shaderWarmPause(); t0 = performance.now(); }
+          const made = r.value; loader.parse = () => made; then(loader.createDataTexture(buffer));
+        } catch (e) { failed(e); }
+      }, undefined, failed);
+    }
 function loadEnvironmentPhotos() {
       if (!THREE.HDRLoader) return;
-      const loader = new THREE.HDRLoader().setDataType(THREE.HalfFloatType);
-      const load = key => loader.load(ENV_PHOTOS[key], tex => {
+      const load = key => envPhotoLoad(ENV_PHOTOS[key], tex => {
         envPhotoTextures[key] = tex;
         // rebuild the lighting as soon as the photos the hour needs are in
         updateEnvironment();
-      }, undefined, () => { /* the sky alone still lights the world */ });
+      }, () => { /* the sky alone still lights the world */ });
       const s = SKY_STATE, first = s.night > 0.5 ? 'night' : s.dusk > 0.3 ? 'dusk' : 'day';
       load(first);
       setTimeout(() => Object.keys(ENV_PHOTOS).filter(k => k !== first).forEach(load), 5000);
@@ -554,6 +577,27 @@ function applySkyForHour(hour, dayOfYear) {
       updateEnvironment();
     }
 
+// LA's shade by day. A wall or a porch out of the sun is lit by the blue sky and by what the sunlit paving, sand and house fronts throw back, a fifth
+// to a quarter of the sun's own light; here the shade had a tenth of it, and awnings, arcades and fronts that look north stood nearly black at noon
+// (BUG-732). Both go into the one light from all round that every shader reads already: the sky's share from above, the ground's from below, so
+// there is nothing more to draw. (sky: the picture of the sky the shade is lit by already is far too blue for it, this evens it out: measured with a grey card,
+// scripts/la-shade.cjs, 9/16/23 % of the full sun before, 20/25/30 now) None by night, less in rain, and none while he or the lens is in a room, which has its own lamps.
+const LA_SHADE = { give: 0.16, sky: [0.78, 0.74, 0.66], light: 0.2, on: false, base: new THREE.Color(), ground: new THREE.Color(), addSky: new THREE.Color(), addGround: new THREE.Color(), room: 0, was: -1 };
+function laShadeSet(s) {
+      const S = LA_SHADE; S.on = Boolean(typeof laTrip !== 'undefined' && laTrip && laTrip.inLA && s.day > 0.01); S.was = -1;
+      S.base.copy(hemiLight.color); S.ground.copy(hemiLight.groundColor);
+      if (!S.on) return;
+      const E = sunLight.intensity * Math.max(0, s.lightDir.y) * (1 - s.night) * (1 - 0.6 * s.overcast) / hemiLight.intensity;   // (what falls on level ground; the light's own strength is taken out again, rain dims that afterwards)
+      S.addGround.copy(sunLight.color).multiplyScalar(E * S.give); S.addSky.fromArray(S.sky).multiplyScalar(E * S.light);
+      laShadeMix();
+    }
+function laShadeMix(dt = 0) {   // (every frame: it goes and comes with the room he is in, slowly, as the eye gets used to a room: the street outside is seen through the door)
+      const S = LA_SHADE, to = shadowIndoors() ? 1 : 0; S.room += Math.max(-dt * 0.6, Math.min(dt * 0.6, to - S.room)); if (!S.on || S.was === S.room) return;
+      S.was = S.room; const k = 1 - S.room;
+      hemiLight.color.copy(S.base).add(_laShade.copy(S.addSky).multiplyScalar(k)); hemiLight.groundColor.copy(S.ground).add(_laShade.copy(S.addGround).multiplyScalar(k));
+    }
+const _laShade = new THREE.Color();
+
 // How dark it is outside (0 day, 1 night): used for lamps
 function skyDarkness() {
       return Math.max(SKY_STATE.night, 1 - SKY_STATE.day);
@@ -723,7 +767,8 @@ function updateRealism(t, dt) {
       // The shadow box fits the view: close up it shrinks (crisp shadows), zoomed out it covers the
       // level's full range. It changes in steps, so the texels don't swim while the camera eases.
       const q = graphics();
-      const range = shadowRangeFor(q, camera.position.distanceTo(controls.target));
+      const room = typeof laShadowRoom === 'function' ? laShadowRoom() : null;   // (a big shop in LA: all of it, or the sun lies on what is beyond the box, under a closed roof)
+      const range = room ? room.r : shadowRangeFor(q, camera.position.distanceTo(controls.target));
       const scam = sunLight.shadow.camera;
       if (scam.right !== range) {
         scam.left = scam.bottom = -range;
@@ -736,7 +781,7 @@ function updateRealism(t, dt) {
       const snap = (range * 2) / q.shadowSize;
       // Centred a little beyond the target, where more of the visible ground is (camForward is the
       // flat view direction worked out above every few frames)
-      const ahead = range < q.shadowRange ? range * 0.3 : 0;
+      const ahead = !room && range < q.shadowRange ? range * 0.3 : 0;
       // The texels are square in the light's own view, not on the ground, so the centre is snapped
       // along the shadow camera's right and up axes (snapping world x/z leaves the shadow edges, the
       // building corners' among them, shimmering by part of a texel as the camera moves)
@@ -744,14 +789,16 @@ function updateRealism(t, dt) {
       shadowSnapX.set(0, 1, 0).cross(L);
       if (shadowSnapX.lengthSq() < 1e-6) shadowSnapX.set(1, 0, 0); else shadowSnapX.normalize();
       shadowSnapY.crossVectors(L, shadowSnapX);
-      shadowSnapC.set(controls.target.x + camForward.x * ahead, typeof laShadowHeight === 'function' ? laShadowHeight(controls.target.y) : 0, controls.target.z + camForward.z * ahead);
+      const high = typeof laShadowHeight === 'function' ? laShadowHeight(controls.target.y) : 0;
+      if (room) shadowSnapC.set(room.x, high, room.z); else shadowSnapC.set(controls.target.x + camForward.x * ahead, high, controls.target.z + camForward.z * ahead);
       const su = Math.round(shadowSnapC.dot(shadowSnapX) / snap) * snap, sv = Math.round(shadowSnapC.dot(shadowSnapY) / snap) * snap, sw = shadowSnapC.dot(L);
       shadowSnapC.copy(shadowSnapX).multiplyScalar(su).addScaledVector(shadowSnapY, sv).addScaledVector(L, sw);
       sunLight.target.position.copy(shadowSnapC);
       sunLight.position.copy(shadowSnapC).addScaledVector(L, 150);
       // (in a room the walls keep all of it out, as ever: a paler shadow would let the evening in through them)
       shadowRoom += Math.max(-dt * 2, Math.min(dt * 2, (shadowIndoors() ? 1 : 0) - shadowRoom));
-      const soft = shadowSoftness(L.y, SKY_STATE.night, shadowRoom);
+      laShadeMix(dt);
+      const soft = shadowSoftness(L.y, SKY_STATE.night, shadowRoom, typeof rainShown === 'number' ? rainShown : 0);
       if (sunLight.shadow.kindness === undefined || sunLight.shadow.radius !== sunLight.shadow.kindness) sunLight.shadow.sharp = sunLight.shadow.radius;   // (the graphics level's own number, js/look.js, set anew with every change of level)
       sunLight.shadow.intensity = soft.k; sunLight.shadow.radius = sunLight.shadow.kindness = sunLight.shadow.sharp * soft.wide;
       updateGrassTufts();
@@ -765,10 +812,11 @@ function updateRealism(t, dt) {
 // steel, BUG-735). The moon's shadows are faint. Two numbers the shaders read anyway: no cost. up: the light's height, 0 to 1
 const _shadowSoft = { k: 1, wide: 1 };
 let shadowRoom = 0;
-function shadowSoftness(up, night, room = 0) {
+// (in the rain the light comes from the whole cloud: a palm throws no black palm on the ground, only a dim one with no edge)
+function shadowSoftness(up, night, room = 0, rain = 0) {
       const t = Math.min(1, Math.max(0, (up - 0.06) / 0.26)), s = t * t * (3 - 2 * t), n = Math.min(1, Math.max(0, night || 0));
-      _shadowSoft.k = (0.6 + 0.4 * s) * (1 - n) + 0.38 * n; _shadowSoft.k += (1 - _shadowSoft.k) * room;
-      _shadowSoft.wide = (2.4 - 1.4 * s) * (1 - n) + 2.6 * n;
+      _shadowSoft.k = (0.6 + 0.4 * s) * (1 - n) + 0.38 * n; _shadowSoft.k *= 1 - 0.78 * rain; _shadowSoft.k += (1 - _shadowSoft.k) * room;
+      _shadowSoft.wide = (2.4 - 1.4 * s) * (1 - n) + 2.6 * n; _shadowSoft.wide += (3 - _shadowSoft.wide) * rain;
       return _shadowSoft;
     }
 const shadowLens = { at: 0, in: false };

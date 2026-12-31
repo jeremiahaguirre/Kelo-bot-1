@@ -117,7 +117,7 @@ const TOWN_LOCATIONS = {
     "name": "Okanagan Bio-Garden",
     "building": "Raised Cedar Planters",
     "icon": "🍑",
-    "x": MAP_LAYOUT.garden.x + 1.2,
+    "x": MAP_LAYOUT.garden.x + 2.2,
     "z": 5.0,
     "showPin": true,
     "pinColor": "from-lime-500/90 to-emerald-600/90",
@@ -1665,6 +1665,13 @@ function brainPartExactSignature(fields) {
       return JSON.stringify(data, (k, v) => (typeof v === 'string' && v.length > 1024 ? `\u0001${v.length}:${v.slice(0, 48)}${v.slice(-48)}` : v));
     }
 
+// A text's sum from its letter `from` on: its length and 64 bits of it
+function brainTextSum(text, from = 0) {
+      let a = 0x9E3779B1, b = 0x5F356495;
+      for (let i = Math.max(0, from), n = text.length; i < n; i++) { const c = text.charCodeAt(i); a = Math.imul(a ^ c, 0x01000193); b = Math.imul((b << 5 | b >>> 27) ^ c, 0x85EBCA6B); }
+      return `${text.length - from}:${a >>> 0}:${b >>> 0}`;
+    }
+
 function writeBrainKey(key, text) {
       if (brainWritten[key] === text) return;
       keloStore.setItem(key, text);
@@ -1792,10 +1799,12 @@ function savePersistentBrainStateNow() {
         // The main brain last, so the parts it relies on are already there (stamped with when it was saved,
         // but only written at all when something in it changed)
         tryKey(BRAIN_KEY, () => {
-          const body = JSON.stringify(snapshot);
-          if (brainWritten[BRAIN_KEY] !== body) {
-            keloStore.setItem(BRAIN_KEY, `{"savedAt":${Date.now()}${body.length > 2 ? ',' : ''}${body.slice(1)}`);
-            brainWritten[BRAIN_KEY] = body;
+          // (one text with its stamp in front, let go of at once: only its sum is kept to know it by. The text itself kept from save to save, 140 kB and
+          // more every 3 seconds, was the most that outlived the small garbage collections, and those bring the big ones that stop the game)
+          const text = JSON.stringify({ savedAt: Date.now(), ...snapshot }), sum = brainTextSum(text, text.indexOf(','));
+          if (brainWritten[BRAIN_KEY] !== sum) {
+            keloStore.setItem(BRAIN_KEY, text);
+            brainWritten[BRAIN_KEY] = sum;
           }
         });
       } catch (e) {
@@ -1851,6 +1860,7 @@ async function walkThere(spot, what, still = () => true) {
         state.targetPos = { ...goal };
         if ((await waitForArrival(Math.max(60000, 30000 + far * 1000))) !== false) return true;
         if (!still()) return false;
+        if (waitForArrival.need) break;   // (thirst, hunger or his bed comes first)
       }
       state.targetPos = { x: state.botPos.x, z: state.botPos.z };
       state.microPose = 'normal';
@@ -2873,7 +2883,7 @@ function freeJobInChair(j) {
       const v = typeof interiorVisitNow !== 'undefined' ? interiorVisitNow : null;
       return Boolean(v && v.readyAt && !v.leaving && (/^deed:think:/.test(j.key) || (v.key === 'cyber' && /^(learn:|research-|photo-browse)/.test(j.key))));
     }
-function freeJobElsewhere(now = Date.now()) { if (typeof netList !== 'undefined' && netList.length && netSitting()) return false; return freeQueue.some(j => j.notBefore <= now && j.expires >= now && !freeJobInChair(j)) && !freeQueue.some(j => j.notBefore <= now && freeJobInChair(j)); }
+function freeJobElsewhere(now = Date.now()) { if (typeof netList !== 'undefined' && netList.length && netSitting() && !netSatLong()) return false; return freeQueue.some(j => j.notBefore <= now && j.expires >= now && !freeJobInChair(j)) && !freeQueue.some(j => j.notBefore <= now && freeJobInChair(j)); }
 
 function runFreeQueue() {
       const now = Date.now();
@@ -3017,7 +3027,7 @@ async function receiveItem(name, category, from, note = '', extra = {}) {
         if (!state.knowsDigging && typeof discoverDigging === 'function') discoverDigging(`${giver} gave me ${item}. It's made for digging!`);
         const site = state.digSites[0];
         const spot = site || chooseDigSpot();
-        doWhenFree(() => digAt(spot.x, spot.z, `Back to Digging with the ${item}`), { key: `dig:${spot.x},${spot.z}` });
+        if (spot) doWhenFree(() => digAt(spot.x, spot.z, `Back to Digging with the ${item}`), { key: `dig:${spot.x},${spot.z}` });
       }
       // Some things spark a lasting hobby (spray paint, a kite, an instrument, seeds...)
       if (cat !== 'food' && typeof maybeStartHobbyFromItem === 'function') maybeStartHobbyFromItem(item, giver);
@@ -3128,8 +3138,7 @@ function runAutonomousLifeTick() {
       // Sometimes he feels like digging (and asks for tools if he doesn't have them)
       if (typeof digAt === 'function' && canTryKey('dig') && Math.random() < diggingChance()) {
         const spot = chooseDigSpot();
-        tryKey('dig', () => digAt(spot.x, spot.z, 'Felt Like Digging'));
-        return;
+        if (spot) { tryKey('dig', () => digAt(spot.x, spot.z, 'Felt Like Digging')); return; }
       }
       // Curious exploration: if there are undiscovered places in the valley, wander out to see what's there
       if (typeof keloExploreToDiscover === 'function' && typeof keloUndiscoveredPlaces === 'function' && keloUndiscoveredPlaces().length && canTryKey('explore') && Math.random() < 0.22) {
@@ -3148,7 +3157,7 @@ function runAutonomousLifeTick() {
       if (typeof assemblyActivity === 'function' && canTryKey('assembly') && assemblyActivity()) return;
       if (disc('plant') && typeof plantActivity === 'function' && canTryKey('plant') && Math.random() < plantRunChance()) { tryKey('plant', () => plantActivity()); return; }
       // Now and then he puts something in his shop, checks digital orders, or wishes his world could do something new
-      if (disc('vorders') && typeof vorderAutonomousTick === 'function' && canTryKey('vorder')) { if (tryKey('vorder', () => vorderAutonomousTick())) return; }
+      if (disc('vorders') && typeof vorderAutonomousTick === 'function' && canTryKey('vorder') && vorderToDo()) { if (tryKey('vorder', () => vorderAutonomousTick())) return; }
       if (disc('shop') && typeof tendShop === 'function' && canTryKey('shop') && Math.random() < shopChance()) { tryKey('shop', () => tendShop()); return; }
       if (disc('printer') && typeof printOnMyOwn === 'function' && canTryKey('print') && Math.random() < printChance()) { tryKey('print', () => printOnMyOwn()); return; }
       // His Workshop: learn a machine, ask for what it needs, make something, service a vehicle (js/machines.js)

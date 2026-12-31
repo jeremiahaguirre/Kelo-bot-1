@@ -537,6 +537,12 @@ function fruitPiece(kind, color, radius) {
         const stem = rod([0, radius * 0.8, 0], [radius * 0.6, radius * 3.2, 0], 0.0009, 0x4d7c2a);
         return group(body, stem);
       }
+      if (kind === 'citrus' || kind === 'pear' || kind === 'root') {   // (lemons and limes with their two points, pears, potatoes and onions: in their own colour)
+        const body = mesh(new THREE.SphereGeometry(radius, 16, 12), color, { roughness: kind === 'root' ? 0.85 : 0.45 });
+        if (kind === 'citrus') { const tip = x => at(mesh(new THREE.SphereGeometry(radius * 0.42, 10, 8), color, { roughness: 0.45 }), x, 0, 0); body.scale.set(1.16, 0.94, 0.94); return group(body, tip(radius * 0.98), tip(-radius * 0.98)); }
+        if (kind === 'pear') return group(body, at(mesh(new THREE.SphereGeometry(radius * 0.62, 12, 8), color, { roughness: 0.45 }), 0, radius * 0.95, 0));
+        body.scale.set(1.1, 0.88, 0.95); return body;
+      }
       // Blueberries and grapes: a dusty bloom on the skin
       const berry = mesh(new THREE.SphereGeometry(radius, 12, 8), color, { roughness: 0.7 });
       if (radius < 0.012) berry.add(at(mesh(new THREE.CylinderGeometry(radius * 0.35, radius * 0.25, radius * 0.2, 5), 0x1e1b3a), 0, radius * 0.95, 0));

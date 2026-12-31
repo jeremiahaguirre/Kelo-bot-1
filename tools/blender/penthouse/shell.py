@@ -105,7 +105,7 @@ for ax, at, a, b in (('x', SZ - .16, EX + .25, IW - .1), ('z', IW - .16, .1, SZ 
 # (the north side: plastered at the salon, two tall windows each side of the chimney, then the curtain wall)
 fr = kb.Frame(5.3, .15, 0); win = [dict(x=x - 5.3, w=1.7, y0=.1, y1=7.0) for x in (1.75, 7.35)]
 kb.wall(G, 10.6, RF + .4, .3, win, M('plaster'), fr=fr)
-for x in (1.75, 7.35): wall_glass(G, 'x', .15, x - .85, x + .85, .1, 7.0, (3.2, 4.0, 6.1), bay=.85); slab(G, x - .85, x + .85, 3.2, 4.0, .13, .19, 'plaster')
+for x in (1.75, 7.35): wall_glass(G, 'x', .15, x - .85, x + .85, .1, 7.0, (3.2, 4.0, 6.1), bay=.85); slab(G, x - .85, x + .85, 3.2, 4.0, .13, .19, 'zinc')
 wall_glass(G, 'x', .1, 10.6, IW - .1, 0, RF + .4, (3.4, 3.8, 7.2))
 # --- the upper floor: its slab, the mezzanine's edge (the rooms' own files bring the rest) ---
 U = 'upper'
@@ -116,7 +116,7 @@ R = 'roof'
 ST = (18.5, 23.4, 8.4, 13.7)                                     # the lift and the fire stair come up here, inside the drum
 deck(R, H + .02, RF - .02, 'concrete', ST, (-.1, IW, -.1, 22.1), (EX, IW, 22.1, SZ))
 deck(R, H, H + .02, 'plaster', ST, (.2, IW - .2, .3, 21.7), (EX + .2, IW - .2, 21.7, SZ - .2)); deck(R, RF - .02, RF, 'gravel', ST, (.2, IW - .2, .2, 21.8))
-for i in range(4):
+for i in ():   # (the great room is lit by lines of light and chandeliers, salon.py)
     for j in range(8): kb.cyl(R, .06, .012, 1.6 + i * 2.4, H - .006, 1.6 + j * 2.6, M('downlight'), verts=12)
 for a in ((-.25, .15, -.25, 22.35), (.15, IW + .1, -.25, .15), (.15, EX + .25, 21.95, 22.35)): slab(R, a[0], a[1], H + .02, 8.6, a[2], a[3], 'plaster')
 slab(R, -.28, .18, 8.6, 8.64, -.28, 22.38, 'zinc'); slab(R, .18, IW + .1, 8.6, 8.64, -.28, .18, 'zinc'); slab(R, .18, EX + .25, 8.6, 8.64, 21.92, 22.38, 'zinc')

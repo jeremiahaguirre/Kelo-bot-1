@@ -12,12 +12,16 @@ COL = {'screentwo': 0x0c1016, 'plantgrey': 0xc9ccca, 'grate': 0x7f858a, 'lampon'
        'arabescato': 0xe8e8e6, 'zinc': 0x5d666e, 'bronze': 0x7a5a38, 'steel': 0xb8bec4, 'black': 0x1d2024, 'glass': 0x9fc0cc, 'acrylic': 0xa9dcea, 'water': 0x3aa6cf,
        'pooltile': 0x7cc4dc, 'deck': 0x9b7a55, 'sedum': 0x7d8f4e, 'soil': 0x4a3526, 'gravel': 0x9a958c, 'padwhite': 0xe6e3dc, 'padred': 0xc2412d, 'padyellow': 0xd9b23a,
        'net': 0xb9c4c8, 'padlight': 0x8fe0a0, 'downlight': 0xfff4de, 'cushion': 0xe9e3d7, 'cushionrust': 0xc27a3a, 'leather': 0xb5602f, 'lava': 0x2a2826, 'fire': 0xffa640, 'log': 0x4b3626,
-       'curtain': 0xd9cdb8, 'sheer': 0xf1ece2, 'linen': 0xe6dfd2, 'cognac': 0xb0602f, 'rug': 0xd5c8b0, 'rugline': 0x8f7d5e, 'rugleaf': 0xd9c9a8, 'sagepillow': 0x7d8560, 'linenpillow': 0xe2c9ae, 'sage': 0x8c9176, 'greyglass': 0x9fb0ac, 'leafglass': 0x7ea27a, 'shade': 0xfde9bd, 'bulb': 0xfff1d0, 'piano': 0x14110f, 'ivory': 0xf1ecdf, 'brass': 0xb98f45, 'tread': 0xc9a878, 'oakfront': 0xb98f5e, 'bottle': 0x23402c, 'bookred': 0x7a2a22, 'bookblue': 0x2c3f5e, 'bookgreen': 0x33513a, 'booktan': 0x8a5e36, 'bookgrey': 0x4a4a4c, 'bookcream': 0xcdbb98, 'art1': 0xc98a4b, 'art2': 0xb7795a, 'poollamp': 0xe8f6ff, 'teak': 0x9a6b43, 'rustpillow': 0xc27a3a, 'wicker': 0xa8763f, 'pot': 0xcfc4b2, 'potgrey': 0x9a9a98, 'rust': 0xb0592c, 'agave': 0x6f8f5c, 'palmleaf': 0x5c7f3c, 'bark': 0x7a6248, 'spandrel': 0x3f4f4a}
+       'glazecream': 0xd8cdb9, 'glazedark': 0x3b3733, 'glazegreen': 0x6d775c, 'glazerust': 0x9a5a38, 'curtain': 0xd9cdb8, 'sheer': 0xf1ece2, 'linen': 0xe6dfd2, 'cognac': 0xb0602f, 'rug': 0xd5c8b0, 'rugline': 0x8f7d5e, 'rugleaf': 0xd9c9a8, 'sagepillow': 0x7d8560, 'linenpillow': 0xe2c9ae, 'sage': 0x8c9176, 'greyglass': 0x9fb0ac, 'leafglass': 0x7ea27a, 'shade': 0xfde9bd, 'bulb': 0xfff1d0, 'piano': 0x14110f, 'ivory': 0xf1ecdf, 'brass': 0xb98f45, 'tread': 0xc9a878, 'oakfront': 0xb98f5e, 'bottle': 0x23402c, 'bookred': 0x7a2a22, 'bookblue': 0x2c3f5e, 'bookgreen': 0x33513a, 'booktan': 0x8a5e36, 'bookgrey': 0x4a4a4c, 'bookcream': 0xcdbb98, 'art1': 0xc98a4b, 'art2': 0xb7795a, 'poollamp': 0xe8f6ff, 'teak': 0x9a6b43, 'rustpillow': 0xc27a3a, 'wicker': 0xa8763f, 'pot': 0xcfc4b2, 'potgrey': 0x9a9a98, 'rust': 0xb0592c, 'agave': 0x6f8f5c, 'palmleaf': 0x5c7f3c, 'bark': 0x7a6248, 'spandrel': 0x3f4f4a}
+COL.update({'champagne': 0xb9a183, 'led': 0xfff6e8, 'firebrick': 0x2a2724, 'photo': 0xb9ad9a, 'canvas': 0xe8e2d4, 'striplight': 0xffd9a0, 'plasterpot': 0xcfc8bb, 'props': 0xffffff, 'books': 0xffffff, 'castgold': 0xb08a48, 'soundboard': 0xb5884f, 'sheet': 0xf2eee4, 'bedlinen': 0xf4f0e8, 'rugred': 0x7a1f1c, 'blackhide': 0x17150f,
+            'boucle': 0xe0d6c5, 'glazed': 0x5d6f63, 'opal': 0xfff3e0, 'lemon': 0xe2b93a, 'lime': 0x7f9a3c, 'rustwool': 0xa5532c, 'sagewool': 0x868c70})
 CLEAR = {'greyglass': .55, 'leafglass': .6, 'sheer': .7, 'glass': .25, 'acrylic': .3, 'water': .7, 'net': .4}
 def M(k): return kb.mat('ph:' + k, COL[k], .5, 0, alpha=CLEAR.get(k))
 def slab(P, x0, x1, y0, y1, z0, z1, k, **o):
     """A box by its sides (metres)."""
-    return kb.box(P, x1 - x0, y1 - y0, z1 - z0, (x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2, M(k), **o)
+    o = kb.box(P, x1 - x0, y1 - y0, z1 - z0, (x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2, M(k), **o)
+    if o and o.data.uv_layers: o.data.uv_layers.remove(o.data.uv_layers[0])   # (laid out at real size later: tools/blender/bake/roombake.py uv0, or by the game)
+    return o
 def solid(P, boxes, k, holes=()):
     """Boxes (x0, x1, y0, y1, z0, z1) that touch, less the holes, as one closed body on a common grid: where separate boxes meet, light came through in hairlines."""
     G = [sorted({round(v, 5) for b in (*boxes, *holes) for v in b[2 * a:2 * a + 2]}) for a in range(3)]; N = [len(g) - 1 for g in G]
@@ -126,16 +130,61 @@ def lava(P, x0, x1, z0, z1, y, n, inside=lambda x, z: True, k='lava'):
             for j in range(m): t = math.tau * (j + .3 * a) / m; q = rn.uniform(.8, 1.15); V.append((x + math.cos(t) * r * b * q, y + r * .6 + a * r * .75 * q, z + math.sin(t) * r * b * q))
         for j in range(6): h = (j + 1) % 6; F += [(0, 1 + j, 1 + h), (1 + j, 1 + h, 7 + h, 7 + j), (7 + j, 7 + h, 13)]
         mesh(P, V, F, k)
+LAY = []   # (real.py: uv0, each piece laid out along its own grain before it is turned)
 class Put:
     """Everything made inside is turned by yaw (radians about y) and moved to x, y, z: with Put(x, y, z, yaw): ..."""
     def __init__(s, x, y, z, yaw=0): s.a = (x, y, z, yaw)
-    def __enter__(s): s.was = set(bpy.data.objects)
+    def __enter__(s): s.was = set(bpy.data.objects); s.lit = len(getattr(sys.modules.get('real'), 'GLOWS', ()))
     def __exit__(s, *e):
         from mathutils import Matrix
-        x, y, z, w = s.a; T = Matrix.Translation(kb._g2b(x, y, z)) @ Matrix.Rotation(w, 4, 'Z'); bpy.context.view_layer.update()
+        x, y, z, w = s.a
+        for g in getattr(sys.modules.get('real'), 'GLOWS', ())[s.lit:]: a, b, c = g[0]; g[0] = [x + a * math.cos(w) + c * math.sin(w), y + b, z - a * math.sin(w) + c * math.cos(w)]   # (a lamp's light goes where the lamp goes)
+        T = Matrix.Translation(kb._g2b(x, y, z)) @ Matrix.Rotation(w, 4, 'Z'); bpy.context.view_layer.update()
         for o in bpy.data.objects:
+            if o not in s.was and o.type == 'MESH' and LAY and len(o.data.polygons) and not o.data.uv_layers: LAY[0](o)
             if o not in s.was and o.type == 'MESH': o.data.transform(T @ o.matrix_world); o.matrix_world = Matrix.Identity(4)
+# The rooms whose light is baked (bakedrooms.py, bake.py ROOM=<name>): what lies in one, of whichever model, is taken out of that model by out() and handed on in
+# RAW=<folder>/<model>.<room>.blend; without RAW everything stays where it was made. (floors' boards are laid by the game)
+from bakedrooms import ROOMS
+GREAT = ROOMS['great']['boxes']
+def _rooms(name):
+    for room, R in ROOMS.items(): _take(name, room, R['boxes'])
+    import json; g = getattr(sys.modules.get('real'), 'GLOWS', []); f = os.path.join(os.environ['RAW'], f'glows-{name}.json')
+    if g: json.dump(g, open(f, 'w'))
+    elif os.path.exists(f): os.remove(f)
+def _take(name, room, BOXES):
+    """Split what lies in the room from the rest, piece by piece."""
+    from mathutils import Matrix
+    bpy.context.view_layer.update(); mine = []
+    for part, objs in kb._parts.items():
+        stay = []
+        for o in objs:
+            M4 = o.matrix_world.copy(); P = [M4 @ v.co for v in o.data.vertices]; lo = [min(p[i] for p in P) for i in range(3)]; hi = [max(p[i] for p in P) for i in range(3)]; box = (lo[0], hi[0], lo[2], hi[2], -hi[1], -lo[1]); e = 1e-4
+            hit = [b for b in BOXES if box[0] < b[1] - e and box[1] > b[0] + e and box[2] < b[3] - e and box[3] > b[2] + e and box[4] < b[5] - e and box[5] > b[4] + e]
+            if box[2] == box[3] or box[0] == box[1] or box[4] == box[5]: hit = hit or [b for b in BOXES if all(b[2 * i] - e <= (box[2 * i] + box[2 * i + 1]) / 2 <= b[2 * i + 1] + e for i in range(3))]
+            if not hit or part in KEEP: stay.append(o); continue
+            if any(all(b[2 * i] - e <= box[2 * i] and box[2 * i + 1] <= b[2 * i + 1] + e for i in range(3)) for b in hit): o['part'] = part; mine.append(o); continue
+            bm = bmesh.new(); bm.from_mesh(o.data); bm.transform(M4)
+            for b in hit:
+                for ax, at in ((0, b[0]), (0, b[1]), (2, b[2]), (2, b[3]), (1, -b[4]), (1, -b[5])): co, no = [0, 0, 0], [0, 0, 0]; co[ax] = at; no[ax] = 1; bmesh.ops.bisect_plane(bm, geom=bm.verts[:] + bm.edges[:] + bm.faces[:], plane_co=co, plane_no=no)
+            inside = [f for f in bm.faces if any(b[0] - e <= c.x <= b[1] + e and b[2] - e <= c.z <= b[3] + e and b[4] - e <= -c.y <= b[5] + e for c in (f.calc_center_median(),) for b in hit)]; ids = {f.index for f in inside}
+            if not ids: stay.append(o); bm.free(); continue
+            for take in (True, False):
+                q = bm.copy(); q.faces.ensure_lookup_table(); bmesh.ops.delete(q, geom=[f for f in q.faces if (f.index in ids) != take], context='FACES')
+                if q.faces: me = bpy.data.meshes.new('cut'); q.to_mesh(me); n = bpy.data.objects.new('cut', me); n.data.materials.append(o.data.materials[0]); bpy.context.scene.collection.objects.link(n); n['part'] = part; n.__setitem__('laid', 1) if o.get('laid') and not take else None; [me.uv_layers.remove(u) for u in list(me.uv_layers) if not o.get('laid') and take]; (mine if take else stay).append(n)
+                q.free()
+            bm.free(); bpy.data.objects.remove(o)
+        kb._parts[part] = stay
+    bpy.context.view_layer.update(); data = set(mine); f = os.path.join(os.environ['RAW'], f'{name}.{room}.blend'); os.makedirs(os.environ['RAW'], exist_ok=True)
+    for o in mine: o.name = 'G'
+    if data: bpy.data.libraries.write(f, data, fake_user=True)
+    elif os.path.exists(f): os.remove(f)
+    for o in mine: bpy.data.objects.remove(o)
+    print('great room' if room == 'great' else room, len(data), 'pieces from', name) if data else None
+KEEP = ('pool_water', 'spa_water')
 def out(name, smooth=None, **meta):
+    if os.environ.get('RAW'): _rooms(name)
+    for part in [p for p, o in kb._parts.items() if not o]: del kb._parts[part]
     p = os.path.join(ROOT, 'assets', 'models', 'la-penthouse', name + '.glb'); r = kb.finish(p, meta={'prop': 'la_penthouse_' + name, 'units_per_model': 1.0, **meta}, render=None, smooth=smooth)
     f = p.replace('.glb', '.footprint.json')
     if os.path.exists(f): os.remove(f)

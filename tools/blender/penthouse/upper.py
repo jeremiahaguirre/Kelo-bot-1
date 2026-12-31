@@ -19,8 +19,8 @@ wall('x', 16.46, 10.0, 16.6, [(15.3, 16.3)]); wall('z', 16.66, 15.51, 21.6, [(16
 wall('z', 20.46, 15.51, 21.6, [(20.2, 21.1)]); wall('z', 25.06, 15.51, 24.5)
 box(24.0, 25.0, 0, 3.4, 21.6, 21.72, 'plaster')
 # the bedroom's west side over the salon: privacy glass between bronze posts, a rail before it
-for i in range(5): u = 16.56 + i * 1.24; box(10.02, 10.08, 0, 3.4, u, u + .05, 'bronze')
-box(10.045, 10.055, .06, 3.34, 16.6, 21.55, 'glass'); [box(10.02, 10.08, y, y + .06, 16.56, 21.57, 'bronze') for y in (0, 3.34, 2.3)]
+for i in range(5): u = 16.56 + i * 1.24; box(10.035, 10.065, 0, 3.4, u + .012, u + .037, 'bronze')
+box(10.045, 10.055, .06, 3.34, 16.6, 21.55, 'glass'); [box(10.035, 10.065, y, y + .025, 16.572, 21.557, 'bronze') for y in (.035, 3.34, 2.32)]
 @stands
 def drape(ax, at, a, b, k='curtain'): curtain(W_, ax, at, a, b, .03, 3.34, k)
 @stands
@@ -30,19 +30,31 @@ def shade(ax, at, a, b, y): side_ = furn.side; side_(ax, at, a, b, y, 3.3, -.004
 @stands
 def runner(x0, x1, z0, z1, k='rug'): slab(W_, x0, x1, .001, .01, z0, z1, k); [slab(W_, a, b, .0105, .012, c, d, 'tan') for a, b, c, d in ((x0 + .07, x1 - .07, z0 + .07, z0 + .1), (x0 + .07, x1 - .07, z1 - .1, z1 - .07), (x0 + .07, x0 + .1, z0 + .07, z1 - .07), (x1 - .1, x1 - .07, z0 + .07, z1 - .07))]
 # --- the library's own corner on the mezzanine: two chairs to read in, a low table, a lamp, a ladder at the shelves ---
-rug(10.5, 13.3, 1.7, 5.1, 'rug'); club(11.5, 3.4, R(-90)); club(11.5, 1.95, R(-70)); stoolround(11.75, 2.7, .2, .5); lampstand(12.3, 2.6); plant(10.6, .95, 1.2); table(12.6, 4.5, 0, .7, .7, .45); [slab(W_, 12.45, 12.75, F + .45 + i * .03, F + .478 + i * .03, 4.35, 4.6, k) for i, k in enumerate(('bookgreen', 'booktan', 'bookcream'))]
+# (its chairs, table, lamp and rug are in salon.py: seen from the great room and lit with it)
 for z in (6.05, 6.5): bar(W_, (14.2, F, z), (14.5, F + 2.7, z), .035, 'walnut')
 for i in range(8): u = (i + 1) / 9; slab(W_, 14.18 + .3 * u, 14.24 + .3 * u, F + 2.7 * u - .012, F + 2.7 * u + .012, 6.05, 6.5, 'walnut')
 # --- the gallery, the bridge and the corridor round the core ---
-runner(15.6, 23.6, 6.95, 7.95); runner(15.6, 24.6, 14.15, 15.05); runner(16.0, 17.2, 9.0, 13.4)
-for x, w, h, k in ((15.72, .8, 1.1, 'art4'), (18.7, 1.5, 1.0, 'art3'), (20.95, 1.0, 1.3, 'art5')): art(x, 6.57, 0, w, h, k, 1.7)
-box(15.05, 15.09, .2, 3.2, 8.42, 9.26, 'viola')                                            # the marble slab seen from the salon
-art(18.33, 9.9, R(-90), 1.6, 1.1, 'art6', 1.7)
-bench(18.05, 12.35, R(-90), 1.5); art(18.39, 12.35, R(-90), 1.2, 1.5, 'art1', 1.75); console(22.0, 8.35, math.pi, 1.6)
-console(24.04, 10.9, R(-90), 1.2); art(21.4, 13.83, 0, .7, 1.0, 'art2', 1.65); art(19.2, 15.39, math.pi, 1.3, .9, 'art4', 1.65); art(22.6, 15.39, math.pi, 1.5, 1.0, 'art3', 1.65)
-bench(29.2, 14.65, R(-90), 1.0, 'linen'); plant(28.6, 14.25, 1.3); plant(15.5, 13.6, 1.4)
-club(15.65, 11.3, R(75)); club(15.65, 12.5, R(105)); stoolround(15.55, 11.9, .2, .5)
-spots([(15.6 + i * 1.6, 7.45) for i in range(6)] + [(15.8 + i * 1.7, 14.6) for i in range(8)] + [(16.6, 9.4), (16.6, 11.2), (16.6, 12.9), (23.7, 9.6), (23.7, 11.8)])
+import real, linen, halls
+from real import carpet, ringlamp, ringlight as ringlight_, rose, lightline, tree, drapes, rail_curtain, glow, rbox
+@stands
+def gallery():
+    """Pictures under their own lamps, a cast bronze in the bay beside the core, two chairs over the salon, lines of light in the ceiling."""
+    furn.S = W_
+    carpet(15.95, 17.75, 8.7, 13.9, 'rug', 'rugline', 1); carpet(18.7, 23.8, 7.02, 7.96, 'rug', 'rugline', 2); carpet(18.9, 28.6, 14.12, 15.06, 'rug', 'rugline', 3)
+    with Put(0, 0, 6.561, 0): linen.picture(15.72, 1.7, .8, 1.1, 'art4'); linen.picture(18.7, 1.7, 1.5, 1.0, 'art3'); linen.picture(20.95, 1.7, 1.0, 1.3, 'art5')
+    with Put(20.429, 0, 9.9, R(-90)): linen.picture(0, 1.7, 2.1, 1.45, 'art6')
+    halls.ribbonknot(19.45, 9.9); linen.bench(18.12, 12.35, R(-90), 1.5, seed=1)
+    with Put(18.399, 0, 12.35, R(-90)): linen.picture(0, 1.8, 1.2, 1.5, 'art1')
+    rbox(15.05, 15.09, .2, 3.2, 8.42, 9.26, 'viola', .004); halls.console(21.9, 8.428, math.pi, 1.6, seed=1)
+    with Put(23.371, 0, 11.0, R(90)): linen.picture(0, 1.7, 1.0, 1.3, 'art2')
+    with Put(0, 0, 13.771, 0): linen.picture(21.25, 1.7, .8, 1.1, 'art2')
+    with Put(0, 0, 13.921, 0): linen.picture(27.3, 1.7, 1.5, 1.0, 'art5')
+    with Put(0, 0, 15.389, math.pi): linen.picture(-19.55, 1.7, 1.3, .9, 'art4'); linen.picture(-22.6, 1.7, 1.5, 1.0, 'art3')
+    linen.bench(29.3, 14.65, R(-90), 1.0, 'linen', 4); tree(28.75, 14.2, 1.5, .4, .2, 1900, 'c'); tree(15.45, 13.75, 1.7, 2.2, .22, 2400, 'c')
+    real.club(15.62, 11.2, R(75), seed=1); real.club(15.62, 12.7, R(105), seed=6); linen.sidetable(15.5, 11.95); real.pile(15.46, .5, 11.9, .4, (3, 60), .15, .21); ringlamp(15.1, 0, 11.95, 1.6, .22, 1.5)
+gallery()
+lightline('roof', 15.75, 17.95, 7.0, 14.95, F + 3.4, .5, .04, 230); lightline('roof', 18.6, 23.7, 7.2, 7.8, F + 3.4, .28, .04, 200); lightline('roof', 18.7, 29.2, 14.3, 14.9, F + 3.4, .28, .04, 200); furn.S = W_
+glow(19.45, F + 3.35, 9.9, 30, .05, 'SPOT', 70); furn.cyl(W_, .062, F + 3.394, F + 3.399, 19.45, 9.9, 'champagne', 24); furn.cyl(W_, .045, F + 3.390, F + 3.3935, 19.45, 9.9, 'led', 24)
 def popcorn(x, z, y=.87):
     """A small popcorn machine, 0.42 wide and 0.62 high: red base and roof, brass posts, glass all round, the kettle on its bar, popcorn in the tray."""
     box(x - .21, x + .21, y, y + .1, z - .17, z + .17, 'padred'); box(x - .21, x + .21, y + .5, y + .58, z - .17, z + .17, 'padred'); box(x - .17, x + .17, y + .58, y + .62, z - .13, z + .13, 'padred')
@@ -89,15 +101,23 @@ wardrobe(25.5, 11.22, math.pi, 1.9, 2.4, False); club(28.6, 8.3, R(-60)); club(2
 drape('z', 29.5, 6.7, 7.4); drape('z', 29.5, 10.5, 11.2); spots([(25.0, 7.6), (28.0, 7.6), (25.4, 9.9), (28.0, 9.9)])
 bathroom(24.16, 29.7, 11.36, 13.8); basin(25.6, 13.79, math.pi, 1.2, 1); toilet(24.8, 11.37, 0); shower(27.9, 29.6, 12.5, 13.8, ('x0', 'z0'), ('z0', 28.1, 28.9)); showerhead(29.0, 13.8, math.pi); box(24.16, 29.7, .012, 2.4, 13.785, 13.8, 'viola'); towels(26.5, 11.37, 0, .5); spots([(25.4, 12.6), (27.2, 12.4), (28.8, 13.0)]); shade('z', 29.6, 11.4, 13.8, 1.3)
 # --- the master bedroom over the kitchen: walnut wall, the bed looking west over the salon to the sea ---
-for i in range(6): box(16.56, 16.6, .1, 3.3, 17.72 + i * .645, 17.72 + i * .645 + .635, 'walnut')
-box(16.57, 16.6, 0, 3.4, 17.7, 21.6, 'black')
-bed(16.54, 19.5, R(-90)); nightstand(16.54, 18.12, R(-90)); nightstand(16.54, 20.88, R(-90)); art(16.55, 19.5, R(-90), 1.6, .95, 'art3', 1.95, False)
-for z in (18.12, 20.88): cyl(W_, .005, F + 2.3, F + 3.4, 16.3, z, 'bronze', 6); [kb.cyl(W_, .022, .62, 16.3 + a * .025, F + 1.98 + a * .06, z + b * .02, M('bulb' if a else 'bronze'), verts=8) for a, b in ((-1, 0), (0, 1), (1, 0))]
-rug(12.6, 15.9, 17.9, 21.1, 'rug'); bench(13.95, 19.5, R(90), 1.5, 'linen')
-shelves(12.0, 16.53, 0, .62, 2.05); art(13.3, 16.52, 0, .95, 1.35, 'art1'); art(10.95, 16.52, 0, .7, 1.1, 'art2')
-club(10.95, 18.1, R(70)); club(10.95, 20.4, R(110)); stoolround(10.75, 19.25, .24, .5); lampstand(10.5, 17.15); plant(10.6, 21.2, 1.3)
-for a, b in ((10.15, 10.7), (16.0, 16.5)): drape('x', 21.6, a, b)
-pole('x', 21.6, 10.1, 16.55); spots([(11.4, 17.6), (13.2, 17.4), (15.2, 17.2), (11.4, 20.8), (13.6, 21.0)])
+furn.floor(W_, F)
+@stands
+def master():
+    """Walnut behind the bed with a painting, a rod of light on each side, two chairs at the glass over the salon, a small sofa at the south window, as sheet A-401 shows it."""
+    furn.S = W_
+    with Put(16.6, 0, 0, 0): linen.flatwall(17.72, 21.58, .0, 3.4); linen.flatwall(16.53, 17.72, 2.3, 3.4)
+    with Put(16.566, 0, 19.62, R(-90)): linen.bed(0, 0, 0, wide=2.62, seed=2); linen.picture(0, 1.98, 1.7, .95, 'art3')
+    for z, q in ((18.02, 1), (21.22, -1)): linen.nightstand(16.566, z, R(-90), seed=int(z), side=q); linen.rod(16.3, 1.25, 1.85, z, 3.4)
+    carpet(11.9, 15.6, 17.75, 21.0, 'rug', 'rugline', 9); linen.bench(14.12, 19.62, R(90), 1.45, seed=3)
+    real.club(10.98, 17.95, R(62), seed=2); real.club(10.98, 19.75, R(112), seed=5); linen.sidetable(10.78, 18.85); real.pile(10.74, .5, 18.8, .5, (33, 8), .15, .21); ringlamp(10.42, 0, 17.05, 1.6, .22, 1.0)
+    real.sofa(12.55, 20.98, R(180), 1.95, ((-.62, 'rustpillow'), (.62, 'linenpillow')), None, 'linen', 7)
+    with Put(11.85, 0, 16.52, 0): linen.cabinet(.8, 2.25, seed=4)
+    with Put(0, 0, 16.52, 0): linen.picture(13.65, 1.72, 1.1, 1.5, 'art1'); linen.picture(10.92, 1.72, .75, 1.05, 'art2')
+    tree(10.62, 21.05, 1.75, .7, .22, 2600, 'c')
+    linen.drapes_in('x', 21.56, 10.12, 10.75, .015, 3.34, -1, seed=3); linen.drapes_in('x', 21.56, 15.72, 16.5, .015, 3.34, -1, seed=4); rail_curtain('x', 21.56, 10.1, 16.52, 3.355)
+    rose(13.2, 19.0, 3.4, .12); ringlight_(13.2, 2.78, 19.0, .62, .10, .3, 3.4, 60); ringlight_(13.2, 2.66, 19.0, .38, -.14, 1.4, 3.4, 36)
+master(); lightline('roof', 10.55, 16.1, 17.05, 21.1, F + 3.4, .35, .04, 24); furn.S = W_
 # --- the dressing room: open wardrobes on both sides, an island, a tall mirror ---
 wardrobe(16.72, 19.75, R(90), 3.6); wardrobe(20.4, 17.85, R(-90), 4.3); box(18.0, 18.95, .08, .92, 17.7, 19.9, 'walnut'); box(18.05, 18.9, 0, .08, 17.75, 19.85, 'black'); box(17.97, 18.98, .92, .95, 17.67, 19.93, 'viola')
 for s, x in ((-1, 18.0), (1, 18.95)):

@@ -34,16 +34,23 @@ const solid = { recs: new Map(), grid: new Map(), scan: null, pass: 0, at: null,
 // --- The index -----------------------------------------------------------------------------------
 // (asked of every thing in every round: the answer is kept while its material, name and shape stay the same)
 const solidSaid = new WeakMap();
+// What a thing is made of, not how it looks at the moment: the see-through copy the follow camera puts on a wall it looks past (js/followcam.js)
+// and the Workshop's faded front leave no depth, as mist does. As long as the copy was on it the wall was in no
+// list, and he went through the computer shop's cladding, waiting beside it, and stood shut in there all morning (BUG-734)
+function solidOwnMat(o) {
+      const f = typeof fcamFades !== 'undefined' && fcamFades.get(o), own = f && o.material === f.copy ? f.own : o.material, m = Array.isArray(own) ? own[0] : own;   // (a faded lot: its own material is the first)
+      return m && m.userData && m.userData.wsBase ? Object.assign(Object.create(m), m.userData.wsBase) : m;
+    }
 function solidThing(o) {
       const S = solidSaid.get(o), u = o.userData, p = o.parent;
-      if (S && S.mat === o.material && S.name === o.name && S.geo === o.geometry && S.up === p && S.see === (o.material && o.material.visible) && S.model === u.natureModel && S.pass === u.solidPass) return S.yes;
+      if (S && S.worn === o.material && S.name === o.name && S.geo === o.geometry && S.up === p && S.see === (o.material && o.material.visible) && S.model === u.natureModel && S.pass === u.solidPass) return S.yes;
       const yes = solidThingLook(o);
-      solidSaid.set(o, { mat: o.material, name: o.name, geo: o.geometry, up: p, see: o.material && o.material.visible, model: u.natureModel, pass: u.solidPass, yes });
+      solidSaid.set(o, { worn: o.material, name: o.name, geo: o.geometry, up: p, see: o.material && o.material.visible, model: u.natureModel, pass: u.solidPass, yes });
       return yes;
     }
 function solidThingLook(o) {
       if (!o.isMesh || o.isSkinnedMesh || o.isBatchedMesh || !o.geometry || !o.geometry.attributes || !o.geometry.attributes.position) return false;
-      const m = Array.isArray(o.material) ? o.material[0] : o.material;
+      const m = solidOwnMat(o);
       if (!m || m.visible === false || m.blending === THREE.AdditiveBlending || solidPaint(m) || solidMist(m, o.geometry) || m.side === THREE.BackSide || SOLID_AIR.test(solidWords(o.name || ''))) return false;
       if (m.userData && (m.userData.seasonal || m.userData.solidPass)) return false;   // (a tree's crown: twigs and needles give way, its trunk does not)
       if (o.userData.gravity !== undefined && o.userData.life !== undefined) return false;   // (drops and splinters in the air)
@@ -196,13 +203,15 @@ function solidTree(g) {
       if (!T) { for (const s = solidTreeSteps(g); !s.next().done;); T = solidTreeOf(g); }
       return T;
     }
+// (from the world into a thing's own numbers: worked out once for as long as it stands there. Asked eight to ten times for every step he takes)
+function solidBack(r) { if (r.i === undefined || !Array.isArray(r.m)) return _solidInv.fromArray(r.m).invert(); return r.back || (r.back = new THREE.Matrix4().fromArray(r.m).invert()); }
 // Every triangle of a thing that may come within a box of the world: fn(nine numbers, in the world)
 const SOLID_WHOLE = { start: 0, count: Infinity };
 const _solidTri = new Float64Array(9), _solidRuns = [];
 function solidTriangles(r, x0, y0, z0, x1, y1, z1, fn) {
       const T = solidTree(r.geo), R = RAY_FAST.ROW, m = r.m, range = r.geo.userData.solidWhole ? SOLID_WHOLE : r.geo.drawRange;   // (solidWhole: a part of it is left out of the picture only, js/farmhouse.js)
       if (!T.levels.length) return;
-      _solidM.fromArray(m); _solidBox.min.set(x0, y0, z0); _solidBox.max.set(x1, y1, z1); _solidBox.applyMatrix4(_solidInv.copy(_solidM).invert());
+      _solidBox.min.set(x0, y0, z0); _solidBox.max.set(x1, y1, z1); _solidBox.applyMatrix4(solidBack(r));
       const a = _solidBox.min, b = _solidBox.max, lx0 = a.x, ly0 = a.y, lz0 = a.z, lx1 = b.x, ly1 = b.y, lz1 = b.z, st = _solidRuns, t = _solidTri, from = Math.floor(range.start / 3), to = Math.min(T.tris, range.count === Infinity ? T.tris : Math.floor((range.start + range.count) / 3));
       st.length = 0;
       const top = T.levels.length - 1;
@@ -298,7 +307,10 @@ function solidRoom(list, x, z, y, most) {
       for (const r of list) {
         if (r.b[0] > x + H.d || r.b[3] < x - H.d || r.b[2] > z + H.d || r.b[5] < z - H.d || r.b[1] > y1 || r.b[4] < y0) continue;
         if (r.round) { const D = Math.hypot(x - r.x, z - r.z), d = Math.max(0, D - r.round); if (d < H.d) { const k = D > 1e-6 ? r.round / D : 0; H.d = d; H.x = r.x + (x - r.x) * k; H.z = r.z + (z - r.z) * k; H.r = r; } continue; }
-        solidTriangles(r, x - H.d, y0, z - H.d, x + H.d, y1, z + H.d, t => { const N = solidNearest(t, x, z, y0, y1); if (N && N.d < H.d) { H.d = N.d; H.x = N.x; H.z = N.z; H.r = r; } });
+        solidTriangles(r, x - H.d, y0, z - H.d, x + H.d, y1, z + H.d, t => {
+          // (seen from above its box is no nearer than what is found already: nor is it)
+          const ax = Math.max(Math.min(t[0], t[3], t[6]) - x, 0, x - Math.max(t[0], t[3], t[6])), az = Math.max(Math.min(t[2], t[5], t[8]) - z, 0, z - Math.max(t[2], t[5], t[8])); if (ax * ax + az * az > H.d * H.d * 1.000001) return;
+          const N = solidNearest(t, x, z, y0, y1); if (N && N.d < H.d) { H.d = N.d; H.x = N.x; H.z = N.z; H.r = r; } });
       }
       return H;
     }
@@ -738,7 +750,7 @@ function solidExtras(site, circles) {
 // (R: the walkers' rules keep KELO_RADIUS, 0.55, and a margin from a circle; so much less than that is what his body needs from the
 // middle of a square, SOLID.R and half the square. With more, his own front door, 1.75 between the posts, was no way for the planner)
 const SOLID_YARD = { R: -0.25, TILE: 8, NEAR: 18, FAR: 34, AGAIN_MS: 4000, STILL: 240 };
-const solidYard = { tiles: new Map(), job: null, at: 0, put: 0, known: new WeakSet(), doors: new Map() };
+const solidYard = { tiles: new Map(), job: null, at: 0, put: 0, known: new WeakSet(), doors: new Map(), goal: null };
 function solidDoorLets(r) {   // (one that is no obstacle to his planner: true)
       const door = solidDoorOf(r.o), D = door && solidYard.doors.get(door);
       return Boolean(door) && !(D && D.on && solid.frames - r.moved >= 12 && performance.now() - D.at < 6000);
@@ -863,21 +875,26 @@ function solidLookAnew(x, z) {
 // Is there a free way from a to one of `nodes`, or FAR off? All the ground he can reach is gone over (a door opens for him and is no wall).
 // { way } if so. If not he is shut in on every side: { inside, through, way }, to the thinnest place, the spot behind it, and on from there. null: not even that
 const SOLID_OUT = { CELL: 0.25, FAR: 40, MOST: 60000, DEEP: 40 };
-function* solidWayOutSteps(a, y, nodes) {
+// (stop(p), if given, is asked of every spot he can get to, nearest first: 1, that is the one; -1, no use looking on; null, not by that spot; 2, not known yet, ask again; 3, as 0, but it took a while. stop.floor(x, z): the ground there. At
+// one height all over, on a bank, it looked over the top of a wall that stood lower down and found a way through it)
+function* solidWayOutSteps(a, y, nodes, stop = null) {
       const C = SOLID_OUT.CELL, R = SOLID.R + SOLID_WAY.ROOM, T = 4, tiles = new Map(), known = new Map(), K = (i, j) => (i + 2000) * 4001 + j + 2000, at = k => ({ x: a.x + (Math.floor(k / 4001) - 2000) * C, z: a.z + (k % 4001 - 2000) * C });
-      const SIDES = [4001, -4001, 1, -1];
-      const tile = (x, z) => { const i = Math.floor(x / T), j = Math.floor(z / T), k = i + ',' + j; let l = tiles.get(k); if (!l) tiles.set(k, l = solidAround((i + 0.5) * T, (j + 0.5) * T, y, T / 2 + R + 0.1).filter(r => !solidDoor(r.o))); return l; };
-      const clear = (x, z, room) => { const l = tile(x, z); return solidRoom(l, x, z, y, room).d >= room - 1e-3 && !solidWithin(l, x, z, y); };
-      const open = k => { let f = known.get(k); if (f === undefined) { const p = at(k); known.set(k, f = clear(p.x, p.z, R)); } return f; };
+      const SIDES = [4001, -4001, 1, -1], FAR = stop && stop.far || SOLID_OUT.FAR, MOST = stop && stop.most || SOLID_OUT.MOST;
+      const levels = new Map(), level = (k, p) => { let h = levels.get(k); if (h === undefined) levels.set(k, h = floor(p.x, p.z)); return h; }, floor = stop && stop.floor || null, H = 0.5, W = T / 2 + R + 0.1;
+      const tile = (x, z, h) => { const i = Math.floor(x / T), j = Math.floor(z / T), v = floor ? Math.round(h / H) : 0, k = i + ',' + j + ',' + v; let l = tiles.get(k); if (!l) { const cx = (i + 0.5) * T, cz = (j + 0.5) * T;
+        tiles.set(k, l = (floor ? solidNear(cx - W, (v - 0.5) * H + solid.foot, cz - W, cx + W, (v + 0.5) * H + SOLID.TOP, cz + W, solidOwn()).filter(r => solid.frames - r.moved >= 40 && solid.frames - r.hand >= 1200 || solidVehicle(r.o)) : solidAround(cx, cz, y, W)).filter(r => !solidDoor(r.o))); } return l; };
+      const clear = (x, z, room, h = floor ? floor(x, z) : y) => { const l = tile(x, z, h); return solidRoom(l, x, z, h, room).d >= room - 1e-3 && !solidWithin(l, x, z, h); };
+      const open = k => { let f = known.get(k); if (f === undefined) { const p = at(k); known.set(k, f = clear(p.x, p.z, R, floor ? level(k, p) : y)); } return f; };
       function* flood(k0, from, soft) {
         const q = [k0]; from.set(k0, null);
-        for (let n = 0; n < q.length && n < SOLID_OUT.MOST; n++) {
+        for (let n = 0; n < q.length && n < MOST; n++) {
           const k = q[n], p = at(k);
-          if (Math.hypot(p.x - a.x, p.z - a.z) > SOLID_OUT.FAR || nodes.some(o => Math.hypot(o.x - p.x, o.z - p.z) < 0.5)) return k;
-          for (const d of SIDES) { const m = k + d; if (from.has(m)) continue; const P = at(m); if (!open(m) && !(soft && Math.hypot(P.x - a.x, P.z - a.z) < 0.4 && clear(P.x, P.z, SOLID.R - 0.06))) continue; from.set(m, k); q.push(m); }   // (he may stand close to the thing)
+          let s = 0; if (soft && stop) while ((s = stop(p)) === 2) yield; if (s === 3) { s = 0; yield; } if (s) return s > 0 ? k : -1; if (s === null) continue;
+          if (Math.hypot(p.x - a.x, p.z - a.z) > FAR || nodes.some(o => Math.hypot(o.x - p.x, o.z - p.z) < 0.5)) return k;
+          for (const d of SIDES) { const m = k + d; if (from.has(m)) continue; const P = at(m); if (floor && soft && Math.abs(level(m, P) - level(k, p)) > SOLID.FOOT) continue; if (!open(m) && !(soft && Math.hypot(P.x - a.x, P.z - a.z) < 0.4 && clear(P.x, P.z, SOLID.R - 0.06))) continue; from.set(m, k); q.push(m); }   // (he may stand close to the thing)
           if (n % 30 === 29) yield;
         }
-        return q.length > SOLID_OUT.MOST ? q[q.length - 1] : null;   // (so much room is not shut in)
+        return q.length > MOST ? q[q.length - 1] : null;   // (so much room is not shut in)
       }
       const straight = (from, k) => {   // (the squares back to the beginning, pulled straight)
         const c = []; for (; k !== null && k !== undefined; k = from.get(k)) c.unshift(at(k));
@@ -886,6 +903,7 @@ function* solidWayOutSteps(a, y, nodes) {
         return out;
       };
       const mine = new Map(), hit = yield* flood(K(0, 0), mine, true);
+      if (hit === -1) return null;
       if (hit !== null) return { way: straight(mine, hit) };
       const back = new Map(), dead = new Set(); let edge = [...mine.keys()]; edge.forEach(k => back.set(k, null));
       for (let deep = 0; deep < SOLID_OUT.DEEP && edge.length; deep++) {
@@ -916,12 +934,22 @@ function solidLooseFrame() {
       if (Math.hypot(p.x - L.x, p.z - L.z) < SOLID_SHUT.NEAR && performance.now() - L.at < SOLID_SHUT.LOOSE_MS) return;
       solid.loose = null; solid.put = true;
     }
+// How far off he still knows what is drawn there. On a walk that brings him no nearer to the same place for a while, all he has seen on it: with the one gap
+// 40 u from the other he had forgotten that this was shut by the time he found that shut, and he went to and fro between them for good, 972 u in 200 s by the railway
+const SOLID_KEEP = { MS: 15000, FAR: 160 };
+function solidYardFar(p, now = performance.now()) {
+      const t = state.targetPos; if (!t) return SOLID_YARD.FAR;
+      const d = Math.hypot(t.x - p.x, t.z - p.z); let G = solidYard.goal;
+      if (!G || Math.hypot(G.x - t.x, G.z - t.z) > 0.3) G = solidYard.goal = { x: t.x, z: t.z, best: d, at: now };
+      if (d < G.best - 1) { G.best = d; G.at = now; }
+      return now - G.at > SOLID_KEEP.MS && d > 3 ? SOLID_KEEP.FAR : SOLID_YARD.FAR;
+    }
 function* solidYardSteps(p) {
       const T = SOLID_YARD.TILE, Y = solidYard, own = solidOwn();
       if (Y.push) own.push(Y.push);
       if (typeof vehicleMeshes !== 'undefined') { const boxed = new Set(worldObstacles.map(o => o.parkedMachine)); for (const id in vehicleMeshes) if (vehicleMeshes[id] && boxed.has(id)) own.push(vehicleMeshes[id]); }   // (parked heavy machines have boxes of their own, js/machinepark.js; a farm tractor, a car or a bicycle has none and is drawn in here)
       let changed = false; const next = new Map();
-      for (const [k, t] of Y.tiles) { if (Math.hypot((t.i + 0.5) * T - p.x, (t.j + 0.5) * T - p.z) < SOLID_YARD.FAR) next.set(k, t); else if (t.list.length) changed = true; }
+      for (const [k, t] of Y.tiles) { if (Math.hypot((t.i + 0.5) * T - p.x, (t.j + 0.5) * T - p.z) < solidYardFar(p)) next.set(k, t); else if (t.list.length) changed = true; }
       for (let i = Math.floor((p.x - SOLID_YARD.NEAR) / T); i <= Math.floor((p.x + SOLID_YARD.NEAR) / T); i++) for (let j = Math.floor((p.z - SOLID_YARD.NEAR) / T); j <= Math.floor((p.z + SOLID_YARD.NEAR) / T); j++) {
         if (Math.hypot((i + 0.5) * T - p.x, (j + 0.5) * T - p.z) > SOLID_YARD.NEAR + 3) continue;
         const what = solidTileWhat(i, j, own), k = i * 100003 + j, had = next.get(k);

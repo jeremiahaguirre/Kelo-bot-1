@@ -75,6 +75,10 @@ the game gives them its own drawn finishes when they load (js/buildingmodels.js)
 | `models/buildings/chore-hosereel.glb` | Hose hanger with its hose, and the outdoor tap | CC0 1.0 (original work) |
 | `models/buildings/town-lamppost.glb` | Town lamppost (post-top acorn lamp, Main Street and the promenade) | CC0 1.0 (original work) |
 | `models/buildings/buffer-stop.glb` | Buffer stop at the end of the LA line | CC0 1.0 (original work) |
+| `models/la-kit/patio.glb` | What stands before LA's cafes and beach shops: parasol, bistro chair, fabric awning (`tools/blender/buildings/la_patio_kit.py`) | CC0 1.0 (original work) |
+| `models/la-kit/street.glb` | What stands along LA's streets, before its bank and in its arcade: cash machine, posts, bulbs, lamps, bench, bin, bicycle stand, column, cornice, windows, crane machine, air hockey, rolling lane, towel (`tools/blender/buildings/la_street_kit.py`) | CC0 1.0 (original work) |
+| `models/la-kit/garden.glb` | The boulevard's planters: agave, lavender, dusty miller, pittosporum (`tools/blender/nature/la_garden.py`) | CC0 1.0 (original work) |
+| `textures/blender/la_garden_leaves.webp` | the sprigs on their leaf cards (`tools/blender/nature/la_garden_leaves.py`) | CC0 1.0 (original work) |
 | `models/la-kit/roof.glb` | What stands on LA's flat roofs: packaged unit, fan, hatch, drain, vents, skylight, dish, duct (`tools/blender/buildings/la_roof_kit.py`) | CC0 1.0 (original work) |
 | `textures/blender/la_scrub_leaves.webp` | the sprigs on their leaf cards: sage, buckwheat, live oak (`tools/blender/nature/la_scrub_leaves.py`) | CC0 1.0 (original work) |
 | `models/la-kit/setfronts.glb` | The backlot's street sets: saloon, diner, hotel, general store, bank, theatre, post office, bakery (`tools/blender/buildings/la_set_fronts.py`) | CC0 1.0 (original work) |
@@ -336,6 +340,8 @@ at real sizes, with plain PBR colours and no textures. Original work for this pr
 | `items/pier-lure.glb` | 10 KB | `pier-lure.py` | CC0 1.0 (original work) | pier lure souvenir (LA) |
 | `items/fedora.glb` | 9 KB | `fedora.py` | CC0 1.0 (original work) | fedora and brimmed hats (LA) |
 | `items/sun-visor.glb` | 5 KB | `sun-visor.py` | CC0 1.0 (original work) | sun visor (LA) |
+| `items/neck-scarf.glb` | 30 KB | `neck-scarf.py` | CC0 1.0 (original work) | costume scarf and bandana, folded |
+| `items/neck-scarf-worn.glb` | 54 KB | `neck-scarf.py` | CC0 1.0 (original work) | the same round his neck |
 | `items/scarf.glb` | 9 KB | `scarf.py` | CC0 1.0 (original work) | scarves |
 | `items/headphones.glb` | 17 KB | `headphones.py` | CC0 1.0 (original work) | headphones, headset (LA) |
 | `items/smartwatch.glb` | 9 KB | `smartwatch.py` | CC0 1.0 (original work) | smartwatch, watches (LA) |
@@ -550,3 +556,18 @@ All CC0 1.0: Poly Haven (https://polyhaven.com), ambientCG (https://ambientcg.co
 | `pile` | ambientCG Carpet012 | 0.5 m (est.) |
 | `portoro` | ambientCG Marble002, its veins turned gold | 0.9 m (est.) |
 | `walnut` | Poly Haven black_walnut_veneer_02 (tools/blender/bake/scans.py) | 0.8 m |
+## Scanned surfaces and small things for rooms with baked light (`textures/scans/`, used by js/labaked.js, js/lapenthousebaked.js and the bake in tools/blender/bake/)
+
+Poly Haven (https://polyhaven.com), CC0 1.0, by Jenelle van Heerden, Rob Tuytel, Rico Cilliers, colormass and Amal Kumar. Made ready by tools/blender/bake/scans.py, spines.py and props.py: seams cut out, slow light and dark taken out, moved to the colour wanted, leaning and roughness on one picture, WebP.
+
+| Picture | From | Real size |
+|---|---|---|
+| `oakboards`, `oak` | oak_veneer_01 | 64 boards of 0.6 x 0.1 m; 1.83 m |
+| `walnut` | black_walnut_veneer_02 | 1.0 m |
+| `cognac` | fabric_leather_02 | 0.21 x 0.5 m |
+| `linen`, `boucle`, `velvet` | rough_linen, curly_teddy_natural, velour_velvet | 0.27, 0.33, 0.28 m |
+| `plaster` | clay_plaster | 2.0 m |
+| `books` | book_pattern, fabric_leather_02; titles, bands and layout are original work, CC0 1.0 | 84 spines |
+| `props` | models pachira_aquatica_01, potted_plant_04 (their shapes, thinned, are in `models/la-penthouse/great.glb`, with brass_vase_02); the picture also holds ceramic_vase_01, 03, 04 and wooden_bowl_01, whose shapes are no longer used (the vases and bowls are original work, turned) | as modelled |
+| `viola` | ambientCG (https://ambientcg.com, CC0 1.0) Marble001 (stone, polish) and Marble012 (what fills the vein); the vein's course is original work, CC0 1.0 (tools/blender/penthouse/textures.py) | 3.6 m |
+| `arabescato` | ambientCG Marble005, CC0 1.0 | 2.6 m |

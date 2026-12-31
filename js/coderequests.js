@@ -203,6 +203,18 @@ function pickCodeWish(list) {
       return list[list.length - 1] || null;
     }
 
+// Written at a computer at NetNode, both hands on the keys (he said "Writing" at his porch and waved). say: his card there; done: once it is sent
+async function wishWriteAt(say, done) {
+      if (typeof TOWN_LOCATIONS === 'undefined' || typeof keloGroup === 'undefined' || !keloGroup || state.isBusy || state.isPracticing || state.isBuilding || state.isSleeping) { say(); done(); return; }
+      state.isBusy = true; state.isBrowsing = true;
+      try {
+        const cafe = TOWN_LOCATIONS.cyber; state.currentLocKey = 'cyber'; state.customPlaceName = null; state.microPose = 'normal';
+        state.moodEmoji = '💻'; state.moodTitle = 'Going to NetNode to write a letter'; state.targetPos = { x: cafe.x, z: cafe.z }; renderAllUI();
+        if (await walkThere(cafe, 'NetNode')) { say(); await sleep(9000); }
+      } finally { state.isBrowsing = false; state.isBusy = false; }
+      done();
+    }
+
 // He sits down and writes the letter: a little moment, a diary entry, and the request itself
 function wishForCode(originLabel = 'Wished for Something New') {
       if ((typeof keloInventoryCrowded === 'function' && keloInventoryCrowded()) || (typeof keloRequestsCapped === 'function' && keloRequestsCapped(true))) return false;
@@ -211,9 +223,10 @@ function wishForCode(originLabel = 'Wished for Something New') {
       const req = addCodeRequest(wish.feature, wish.why, wish.context, wish.source === 'builtin' ? wish.key : null, { source: wish.source, where: wish.where });
       if (!req) return false;
       const lower = wish.feature.charAt(0).toLowerCase() + wish.feature.slice(1);
-      state.moodEmoji = '💻';
+      wishWriteAt(() => { state.moodEmoji = '💻';
       state.moodTitle = 'Writing to the person who codes his world';
       state.speechBubble = `I can't do this yet, so I asked: could you code in ${lower}?`;
+      renderAllUI(); }, () => {
       state.diaryEntries.unshift({
         time: originLabel, location: currentPlaceLabel(), mood: '💻 Asking for something new',
         vitals: typeof needsVitalsText === 'function' ? needsVitalsText() : '',
@@ -221,7 +234,7 @@ function wishForCode(originLabel = 'Wished for Something New') {
       });
       showToast(`💻 Kelo-1 wrote a code request: ${wish.feature}`);
       savePersistentBrainState();
-      renderAllUI();
+      renderAllUI(); });
       return true;
     }
 

@@ -13,6 +13,7 @@ import { cpSync, existsSync, mkdirSync, readFileSync, readdirSync, rmSync, write
 import { dirname, join, relative } from 'node:path';
 import { execFileSync } from 'node:child_process';
 import { createRequire } from 'node:module';
+import { gzipSync } from 'node:zlib';
 
 const require = createRequire(import.meta.url);
 
@@ -67,6 +68,7 @@ export const LA_BUNDLE_FILES = [
   'js/lacity.js',
   'js/lalife.js',
   'js/laroofs.js',
+  'js/lapatio.js',
   'js/lafacade.js',
   'js/lasetfronts.js',
   'js/laland.js',
@@ -80,6 +82,7 @@ export const LA_BUNDLE_FILES = [
   'js/latowerrooms.js',
   'js/labaked.js',
   'js/lapenthouselook.js',
+  'js/lapenthousebaked.js',
   'js/lapenthouseway.js',
   'js/lapenthouseuse.js',
   'js/lapenthouserooms.js',
@@ -347,4 +350,12 @@ export function shrinkHdrFolder(dir, maxWidth = 512) {
   let a = 0, b = 0, n = 0;
   for (const f of readdirSync(dir)) if (f.endsWith('.hdr')) { const [x, y] = shrinkHdr(join(dir, f), maxWidth); a += x; b += y; n++; }
   return `shrank ${n} HDR skies from ${(a / 1048576).toFixed(2)} MB to ${(b / 1048576).toFixed(2)} MB`;
+}
+
+// The models of one folder packed (gzip), under their own names: whoever loads them looks at the first two bytes (js/lapenthouserooms.js laPhModel)
+export function packModels(dir) {
+  if (!existsSync(dir)) return 'no models to pack';
+  let was = 0, now = 0;
+  for (const f of readdirSync(dir).filter(n => n.endsWith('.glb'))) { const b = readFileSync(join(dir, f)), z = gzipSync(b, { level: 9 }); was += b.length; now += z.length; writeFileSync(join(dir, f), z); }
+  return `packed ${dir.split(/[\\/]/).pop()}: ${(was / 1048576).toFixed(1)} -> ${(now / 1048576).toFixed(1)} MB`;
 }

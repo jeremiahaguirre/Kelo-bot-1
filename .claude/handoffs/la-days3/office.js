@@ -1,0 +1,2 @@
+// The office tower: a short shift at each desk, by his own camera (white spot on a desk, BUG-754)
+if (!await enter(false)) return 'never in LA'; LA_OFFICE_JOBS.forEach(j => { j.minutes = [0.02, 0.02, 0.02]; }); await near('officeTower'); for (const j of JOBS) { laState().officeDay = -9; laState().shift = { job: j, step: 0, done: 0 }; const r = await laOfficeShift(laWorld); N('SUM office', j, String(r)); } window.__over = true; return 'done';

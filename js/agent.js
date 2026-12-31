@@ -3185,7 +3185,7 @@ function runAutonomousLifeTick() {
       if (typeof stargaze === 'function' && canTryKey('stargaze') && Math.random() < stargazeChance()) { tryKey('stargaze', () => stargaze()); return; }
       // With a boat he likes going out on the lake; without one he may wade in and learn the hard way
       if (typeof goBoating === 'function' && canTryKey('boat') && findVehicle('boat') && Math.random() < 0.1) { tryKey('boat', () => goBoating()); return; }
-      if (typeof wadeIntoLake === 'function' && canTryKey('wade') && !state.knowsLakeDanger && Math.random() < 0.04) { tryKey('wade', () => wadeIntoLake()); return; }
+      if (typeof wadeIntoLake === 'function' && canTryKey('wade') && wadeOpen() && Math.random() < 0.04) { tryKey('wade', () => wadeIntoLake()); return; }
       // In winter the frozen lake draws him: look, read up, test the ice, then walk on it (js/weather.js)
       if (typeof iceOuting === 'function' && canTryKey('ice') && Math.random() < iceChance()) { tryKey('ice', () => iceOuting()); return; }
       if (typeof buildSnowmanActivity === 'function' && typeof currentSeason === 'function' && currentSeason() === 'Winter' && canTryKey('snowman') && Math.random() < 0.08) { tryKey('snowman', () => buildSnowmanActivity()); return; }

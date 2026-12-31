@@ -3094,6 +3094,8 @@ function nearlyDrown() {
       renderAllUI();
     }
 
+// Is it something to pick by himself now? With a boat it is the boat he takes, so that has to have had its rest: he rowed out at 20:54, and once more at 21:10 by way of this
+function wadeOpen() { return !state.knowsLakeDanger && !(findVehicle('boat') && typeof pursuitResting === 'function' && pursuitResting('ride:boat')); }
 // Without a boat he wades in... and finds out the hard way that he can't breathe underwater
 async function wadeIntoLake(originLabel = 'Curious About the Water') {
       if (state.isBusy || state.isBuilding || state.isPracticing || state.isSleeping) return false;

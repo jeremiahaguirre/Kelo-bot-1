@@ -409,8 +409,9 @@ function keloMotionSpeed(t) {
 // collapsing all slide smoothly. Steady motion (walking, terrain, an aircraft climbing) is untouched.
 // Riding an elevator car (js/basements.js tripRide) his height follows the car exactly: that is
 // steady motion, however fast it looks in one slow frame, never a pop to smooth over
+// (indoorTrip.carries: so on the roller coaster, js/lacoast.js: from 15 u/s on he was eased after it, 1.3 m behind his seat)
 function keloOnMovingPlatform() {
-      return typeof indoorTrip !== 'undefined' && Boolean(indoorTrip.ride || indoorTrip.rideTail > 0 || (typeof laTrip !== 'undefined' && laTrip.kuber));
+      return typeof indoorTrip !== 'undefined' && Boolean(indoorTrip.ride || indoorTrip.rideTail > 0 || indoorTrip.carries || (typeof laTrip !== 'undefined' && laTrip.kuber));
     }
 
 function keloSmoothRoot(dt) {

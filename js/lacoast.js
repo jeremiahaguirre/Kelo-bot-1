@@ -486,7 +486,7 @@ function* laBuildPier(W) {
       if ((stPt.x - cx) * stSide.x + (stPt.z - cz) * stSide.z < 0) stSide.negate();
       // Keep local +X aligned with stTan and local +Z aligned with stSide (away from track)
       const stYaw = Math.atan2(-stTan.z, stTan.x);
-      const stationY = stPt.y + 0.15;
+      const stationY = stPt.y + 0.5;   // (level with the cars' floor, 0.54 over the rail: from 0.15 he had 53 cm to climb over their side)
       const stDeck = { x: stPt.x + stSide.x * 2.4, z: stPt.z + stSide.z * 2.4, y: stationY };
       const stRampTop = { x: stDeck.x + stTan.x * 2.6, z: stDeck.z + stTan.z * 2.6, y: stationY };
       const stFoot = { x: stDeck.x + stTan.x * 9.4, z: stDeck.z + stTan.z * 9.4, y: Y };
@@ -500,10 +500,10 @@ function* laBuildPier(W) {
       laBox(stGrp, 5.2, 0.08, 0.08, M.white, 0, stH + 1.0, 1.32 * zs);
       [-2.5, -1.2, 0, 1.2, 2.5].forEach(px => laBox(stGrp, 0.08, 1.0, 0.08, M.white, px, stH + 0.5, 1.32 * zs, { shadow: false }));
       laBox(stGrp, 0.08, 0.08, 2.6, M.white, -2.5, stH + 1.0, 0);
-      [-1.4, 1.4].forEach(px => laBox(stGrp, 0.16, 2.4, 0.16, M.white, px, stH + 1.2, -1.25 * zs));
-      laBox(stGrp, 3.0, 0.24, 0.18, M.canopy, 0, stH + 2.4, -1.25 * zs);
+      [-1.4, 1.4].forEach(px => laBox(stGrp, 0.16, 2.9, 0.16, M.white, px, stH + 1.45, -1.25 * zs));
+      laBox(stGrp, 3.0, 0.24, 0.18, M.canopy, 0, stH + 2.9, -1.25 * zs);
       const cSign = laPolSignNight(W, 'COASTER', 2.8, 0.65, { bg: '#991b1b', fg: '#fde68a', on: 1.6, day: 0.25, family: 'Arial Black, Arial, sans-serif' });
-      cSign.position.set(0, stH + 2.4, -1.14 * zs);
+      cSign.position.set(0, stH + 2.9, -1.14 * zs);
       if (zs < 0) cSign.rotation.y = Math.PI;
       stGrp.add(cSign);
       // A stair along +X from the platform's edge (x = 2.6) down to the pier's deck (x = 9.1): 13 rises of 17 cm, treads 34 cm deep. (It was
@@ -521,7 +521,7 @@ function* laBuildPier(W) {
       // hill's chain takes it up at 2 m/s)
       let topY = -Infinity; for (let i = 0; i < 400; i++) topY = Math.max(topY, curve.getPointAt(i / 400).y);
       W.coaster = { curve, len: coasterLen, cars, u: 0, v: 0, topY, stationU, stationPos: stPt, stationSide: stSide, stationDeck: stDeck, stationRampTop: stRampTop, stationFoot: stFoot, rider: false, hold: false, wantStop: false, lapDist: 0, boardK: 1 };
-      const _cp0 = new THREE.Vector3(), _cp1 = new THREE.Vector3(), _cp = new THREE.Vector3(), _cq = new THREE.Vector3();
+      const _cp0 = new THREE.Vector3(), _cp1 = new THREE.Vector3(), _cp = new THREE.Vector3(), _cq = new THREE.Vector3(), _cm = new THREE.Matrix4(), _cu = new THREE.Vector3(0, 1, 0);
       // Real speeds (units/s, LA_U 1.6 a metre): g 9.81 m/s², 2 m/s on the lift, 15 m/s at most; away from the
       // station at 1.5 m/s², braking into it at 3 m/s² to a stand at the platform
       const CG = 9.81 * LA_U, CLIFT = 2 * LA_U, CMAX = 15 * LA_U, CGO = 1.5 * LA_U, CBRAKE = 3 * LA_U;
@@ -547,19 +547,25 @@ function* laBuildPier(W) {
           if (C.braking && (ds >= toStation || v === 0)) { C.u = C.stationU; C.v = 0; C.hold = true; C.wantStop = false; C.braking = false; }
           else C.u = (C.u + ds / len) % 1;
         }
+        // (he is drawn before this runs, where he was put a frame ago: the cars stand where they were then too, and he is put where they come to. At 10 m/s he sat half a metre behind his seat)
+        const shown = C.shown === undefined ? C.u : C.shown; C.shown = C.u;
         for (let i = 0; i < C.cars.length; i++) {
           const c = C.cars[i];
-          const u = (C.u - i * 2.6 / len + 1) % 1;
+          const u = (shown - i * 2.6 / len + 1) % 1;
           C.curve.getPointAt(u, _cp);
           C.curve.getPointAt((u + 0.003) % 1, _cq);
           c.position.copy(_cp);
-          c.lookAt(_cq);
-          c.rotateY(-Math.PI / 2);
+          // (turned in the pier's own frame. Object3D.lookAt takes a point of the world: every car looked at one far spot all the way round, level on the lift hill
+          // and in the drops, and he sat askew in his, up to straight across it)
+          c.quaternion.setFromRotationMatrix(_cm.lookAt(_cq, _cp, _cu)); c.rotateY(-Math.PI / 2);
           if (i === 0 && C.rider) {
+            C.curve.getPointAt(C.u, _cp); C.curve.getPointAt((C.u + 0.003) % 1, _cq);
             // in his seat; while boarding or getting off (boardK 0..1) he steps between the deck and it
             const dx = _cq.x - _cp.x, dz = _cq.z - _cp.z, hLen = Math.hypot(dx, dz) || 1, k = C.boardK, D = C.stationDeck;
-            const sx = _cp.x + (dx / hLen) * 0.15, sz = _cp.z + (dz / hLen) * 0.15, sy = _cp.y + 1.05 - (KELO_LEG_Y - KELO_THIGH_R);
+            // (his seat in the car's own frame: it climbs and drops with him in it)
+            const seat = laCoasterSeat(_cq.sub(_cp).normalize(), LA_COASTER_SEAT.on, LA_COASTER_SEAT.up - (KELO_LEG_Y - KELO_THIGH_R)), sx = _cp.x + seat.x, sy = _cp.y + seat.y, sz = _cp.z + seat.z;
             laPierSetHim(D.x + (sx - D.x) * k, D.z + (sz - D.z) * k, D.y + (sy - D.y) * k + Math.sin(k * Math.PI) * 0.25, Math.atan2(dx, dz));
+            indoorTrip.lean = seat.lean * k;
           }
         }
       });
@@ -798,10 +804,31 @@ async function laRideWheel(W) {
     }
 
 // Ride the pier roller coaster: walk up to the boarding station, wait for the train, ride one full lap
+// A point in a coaster car that goes the way f (a unit vector): `on` ahead of its middle and `up` over the rail, from the rail; and how far he leans with it (nose down: ahead)
+const _csOut = { x: 0, y: 0, z: 0, lean: 0 };
+function laCoasterSeat(f, on, up) {
+      const h = Math.hypot(f.x, f.z) || 1e-6, ux = -f.x / h * f.y, uz = -f.z / h * f.y; _csOut.x = f.x * on + ux * up; _csOut.y = f.y * on + h * up; _csOut.z = f.z * on + uz * up; _csOut.lean = -Math.asin(Math.max(-1, Math.min(1, f.y))); return _csOut;
+    }
+// His hands on the lap bar of the front car (coaster_car.py: the bar across, metres .33 ahead, .885 over the rail; u here), told in his own frame: he and the car go together
+const LA_LAPBAR = { x: 0.528, y: 1.416, z: 0.36 }, LA_COASTER_SEAT = { on: 0.15, up: 1.05 };
+function laCoasterHands() {
+      const l = new THREE.Vector3(), r = new THREE.Vector3(), al = new THREE.Vector3(), out = { l, r, al, ar: al, gl: 0.75, gr: 0.75, own: true }, B = LA_LAPBAR, y = B.y + 0.03 - (LA_COASTER_SEAT.up - (KELO_LEG_Y - KELO_THIGH_R));
+      return () => { keloGroup.updateWorldMatrix(true, false); keloGroup.localToWorld(l.set(-B.z, y, B.x - LA_COASTER_SEAT.on)); keloGroup.localToWorld(r.set(B.z, y, B.x - LA_COASTER_SEAT.on)); al.set(1, 0, 0).transformDirection(keloGroup.matrixWorld); return out; };
+    }
+// Over the car's low side on to the bench, and back (js/boarding.js): one foot in, down on the seat, the other after it. He went in through its side and stood through its floor
+function laCoasterStep(C, dir) {
+      if (typeof keloStepOverStart !== 'function') return null;
+      const c = C.cars[0], w = new THREE.Vector3(), f = new THREE.Vector3(), deck = C.stationDeck.y, D = laPierV3(C.stationDeck.x, deck, C.stationDeck.z), U = 1.6;
+      const frame = () => { c.updateWorldMatrix(true, false); c.getWorldPosition(w); f.set(1, 0, 0).transformDirection(c.matrixWorld); return { x: w.x, y: deck, z: w.z, yaw: Math.atan2(f.x, f.z) }; }, F = frame(), rail = w.y;
+      const at = dir === 'in' ? { x: indoorTrip.pos.x, z: indoorTrip.pos.z, yaw: keloGroup.rotation.y } : { x: D.x, z: D.z, yaw: F.yaw };
+      const seat = () => ({ hips: [LA_COASTER_SEAT.on / U, (rail + LA_COASTER_SEAT.up + KELO_THIGH_R - deck) / U, 0], out: [0.4, 0.17, 0.12], in: [0.4, 0.17, -0.12], lean: 0.04 });
+      return keloStepOverStart({ id: 'coaster', kind: 'coaster', dir, frame, seat, at, floor: () => deck, grips: () => [-1, 1].map(s => c.localToWorld(new THREE.Vector3(LA_LAPBAR.x, LA_LAPBAR.y + 0.03, s * LA_LAPBAR.z))), off: () => laTrip.abort || !indoorTrip.active });
+    }
 async function laRideCoaster(W) {
       const C = W && W.coaster;
       if (!C || !walletCanAfford(7)) return;
       if (!await laGoTo('coaster', W)) return;
+      let hands = null;
       try {
         await laWalkPier([C.stationRampTop, C.stationDeck]);
         laFacePier(Math.atan2(-C.stationSide.x, -C.stationSide.z));
@@ -820,11 +847,15 @@ async function laRideCoaster(W) {
         C.boardK = 0;
         C.rider = true;
         indoorTrip.into = C.cars[0].isObject3D ? C.cars[0] : C.cars[0].g || C.cars[0].group;
-        await laTween(900, k => { C.boardK = k; });
         indoorTrip.pose = () => keloAction('sit');
-        C.hold = false;
+        const up = laCoasterStep(C, 'in');
+        await laTween(up ? up.T * 1000 : 900, k => { C.boardK = k; });
+        // (both hands on the bar before it goes: he said "hold on" with his arms hanging)
+        if (typeof setKeloReach === 'function') setKeloReach(hands = laCoasterHands(), 10 * 60000, { held: true });
         state.moodTitle = 'Riding the roller coaster';
         state.speechBubble = 'Hold on — here we go!';
+        await laWait(900);
+        C.hold = false; indoorTrip.carries = true;
         let cheered = false;
         for (let i = 0; i < 400 && C.lapDist < 0.85; i++) {
           if (!cheered && C.lapDist >= 0.35) {
@@ -836,9 +867,11 @@ async function laRideCoaster(W) {
         C.wantStop = true;
         await laCoasterInStation(C);
         // stand up and step back out on to the station deck
+        indoorTrip.carries = false; if (hands) clearKeloReach(hands); hands = null; await laWait(300);
+        const down = laCoasterStep(C, 'out');
+        await laTween(down ? down.T * 1000 : 900, k => { C.boardK = 1 - k; });
         indoorTrip.pose = null;
-        await laTween(900, k => { C.boardK = 1 - k; });
-        C.rider = false; indoorTrip.into = null;
+        C.rider = false; indoorTrip.into = null; indoorTrip.lean = 0;
         C.boardK = 1;
         await laWait(800);
         C.hold = false; laLeaving(W, 'coaster');
@@ -853,7 +886,8 @@ async function laRideCoaster(W) {
         });
         await laWalkPier([C.stationRampTop, C.stationFoot]);
       } finally {
-        C.rider = false; indoorTrip.into = null;
+        if (hands) clearKeloReach(hands); indoorTrip.carries = false;
+        C.rider = false; indoorTrip.into = null; indoorTrip.lean = 0;
         C.boardK = 1;
         C.hold = false;
         C.wantStop = false;

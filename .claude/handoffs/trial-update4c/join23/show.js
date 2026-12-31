@@ -1,0 +1,1 @@
+const R=JSON.parse(require('fs').readFileSync(process.argv[2]+'/results.json'));for(const k in R){const b=R[k].build;console.log('=',k,b.s,'let',b.let||0,JSON.stringify(b.touch&&b.touch.ev),JSON.stringify(b.errs||''));console.log(String(b.r).slice(0,+process.argv[3]||9000))}

@@ -983,10 +983,9 @@ async function laMotorsLounge(W2, shop = false) {
         if (state.speechBubble === line) state.speechBubble = '';
         laLeaving(laWorld, 'motors');
         await laWait(800);
-        const other = LA_ACTIVITIES.find(a => a.key === 'shop:motors'), more = shop || (other && laWantsToo(other, W2));
-        await laWalkLocal([P(46, 13), P(46, 4.5)]);
-        if (more && !laCalledHome() && !laLifeNow.errand) { laNoteDid(shop ? 'motors:lounge' : 'shop:motors'); await laShopVisit('motors', null, true); }
-        else await laWalkLocal([P(46, -0.4, LA_CURB)]);
+        const other = LA_ACTIVITIES.find(a => a.key === 'shop:motors'), more = (shop || (other && laWantsToo(other, W2))) && !laCalledHome() && !laLifeNow.errand;
+        await laWalkLocal([P(46, 13), P(46, 4.5), ...(more ? [] : [P(46, -0.4, LA_CURB)])]);
+        if (more) { laNoteDid(shop ? 'motors:lounge' : 'shop:motors'); await laShopVisit('motors', null, true); }
       } finally {
         if (typeof indoorTrip !== 'undefined' && indoorTrip) indoorTrip.pose = null;
         if (typeof state !== 'undefined' && state && state.speechBubble === line) state.speechBubble = '';

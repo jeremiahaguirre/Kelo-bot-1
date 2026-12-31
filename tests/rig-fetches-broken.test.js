@@ -42,6 +42,10 @@ describe('where it is let down', () => {
       const a = await llPlaceFor(L, x, K, { x: 70, z: -162 }, 0, here), most = Math.max(...looks); articWayJob = function* () { return []; }; const b = await llPlaceFor(L, x, K, { x: 70, z: -162 }, 0, here); return [a.d.x, most <= 12000, b.d.x];`);
     assert.deepEqual(r, [10, true, 70]);
   });
+  it('no way on from where it stands to anywhere near there: one look, not one a place; then the first it gets out of again', async () => {
+    const r = await ask(`${FAR} here.x = 250; let n = 0; llWayOut = async (l, d) => d.x < 60; articWayJob = function* (l, A, f, to) { n++; return []; }; const a = await llPlaceFor(L, x, K, { x: 70, z: -162 }, 0, here); return [a.d.x, n];`);
+    assert.deepEqual(r, [10, 1]);
+  });
   it('far off he does not look for ever: past his time the first', async () => {
     const r = await ask(`${FAR} let n = 0; LL_FAR_PLACE.ms = -1; articWayJob = function* () { n++; return []; }; const a = await llPlaceFor(L, x, K, { x: 70, z: -162 }, 0, here); return [a.d.x, n];`);
     assert.deepEqual(r, [70, 0]);

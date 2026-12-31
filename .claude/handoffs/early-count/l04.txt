@@ -1,0 +1,29 @@
+farmland:fence
+quarry:shift
+quarry:from the start
+do:raiseHill
+deed:vein
+do:forkliftFetchPoCrate
+do:fuelDepotRefuel
+do:runBatchPlant
+do:returnVehicleHome
+farmland:drain
+shape:chop a tree
+do:pourConcrete pad
+do:paveRoad
+farmland:drain with later tries
+do:mowTheLawn
+do:refuelWith
+do:loadingBayRun
+do:runAsphaltPlant
+do:goBoating
+farmland:clear
+farmland:lane
+shape:plant seeds
+do:pourConcrete path
+haul:airplane on its trailer
+farm:field plough
+farm:field fertilize
+farm:field seed
+farm:field cultivate
+farm2:FeedCattle

@@ -1,0 +1,80 @@
+walk:disposal_pit
+walk:aggregate_plant
+own:shopMakerOnMyOwn
+own:startTidyUp
+do:undoEdit
+deed:stars
+hobby:music
+no:a fire without wood
+no:home-built airplane before it is built
+order:a steel bracket for a visitor
+paint:charcoal
+paint:pastel
+la place:station by Kuber
+la place:brightByte by Kuber
+la place:starLane by Kuber
+la place:arcade by Kuber
+la place:pacificSurf by Kuber
+la place:beachGear by Kuber
+la place:wheel by Kuber
+la place:coaster by Kuber
+la place:pierPretzels by Kuber
+la place:pierLemonade by Kuber
+la place:studioGate by Kuber
+la place:costume by Kuber
+la place:stage2 by Kuber
+la place:cafe by Kuber
+la place:skyLounge by Kuber
+la place:penthouse by Kuber
+la place:parkTrucks by Kuber
+la:shop:motors
+la:coast:coaster
+la:coast:foodStalls
+la:coast:pierPretzels
+la:coast:pierTackle
+la:coast:bikeRental
+la:studio:star
+la:downtown:skyLounge
+la:city:park
+la place:station
+la place:brightByte
+la place:starLane
+la place:arcade
+la place:pacificSurf
+la place:beachGear
+la place:wheel
+la place:coaster
+la place:pierPretzels
+la place:pierLemonade
+la place:studioGate
+la place:costume
+la place:stage2
+la place:cafe
+la place:skyLounge
+la place:penthouse
+la place:parkTrucks
+la:stroll
+la:motors:lounge
+la:shop:beachGear
+la:pier:obs
+la:coast:carousel
+la:coast:arcade
+la:coast:pierLemonade
+la:coast:pacificSurf
+la:coast:beach
+la:studio:act
+la:city:parkTrucks
+la:pier:end
+la place:sunsetThreads
+la place:casaLuz
+la place:motors
+la place:foodStalls
+la place:iceCream
+la place:bikeRental
+la place:carousel
+la place:pierObs
+la place:pierTackle
+la place:beach
+la place:casting
+la place:backlot
+la place:officeTower

@@ -1,4 +1,30 @@
-# Camera #24 = Camera inside #1 (2026-12-31), on fix/camera-inside (from fix/camera-out8 d1c072745 with trial/update4c 0a9eb1b47). READ FIRST. READY 1: TESTED SHA d250d075066a2955735bc438335ca2998119e76e (after it only notes and the sheet)
+# Camera inside #2 (2026-12-31), on fix/camera-inside2 (from fix/camera-inside 2ad33e5fe). READ FIRST. READY 2: TESTED SHA 46464f1b13518c92f7a6389a5d3b8066dbc5d74b (after it only notes)
+Gates on it: affected tests 235 of 235 files (base 0a9eb1b47), build:site, build:web, smoke 175 models 0 page errors 0 local 4xx, live's six saves nothing lost, 0 page errors, 11 of 11 machines clear. Live = origin/main 10f29a7. Full npm test NOT run.
+Sheet: camera-inside/inside-sheet2.jpg (three pictures, not yet shown to Jeremiah). The lens's places are the ones he said "Yes" to (2026-12-31); do not move them without asking.
+## Train's inside (assets/models/la-vehicles/train-inside.glb, tools/blender/la-vehicles/train_inside.py; js/latrain.js laInside*; tests/train-inside.test.js)
+- Coach seats (his backpack is clear of the back), folding tables on brackets, racks, rails with brackets, lamp strips with their own material (lampIn 1.05: 1.7 glowed), door leaves with real panes, yellow line at the sills. Seats' places, doors and poles unchanged. Fetched before the train is built (2 ms to read, 4 ms to open once); a train is built in about 10 ms (about 20 to 57 before).
+- Full shapes only near the lens (laInsideNear, 7.5 u), plain ones (seat_far, cabin_far) else. insideCam: `order`, `shell` (parts nobody in there sees: not drawn, shadow kept).
+- Outside, changed: one looks through the door panes into the car; black rubber round leaves and panes; the piers beside a doorway end at it.
+## Helicopter's inside (tools/blender/vehicles/helicopter.py)
+- Light lining, tan seats with belts, padded wall, headset, rubber beads (no blue at the windows). The panel is a low desk that slopes to him, so its dials show from the approved place. His seat's shell and belt ends are the part ctl_seat: it slides with his seat (js/kelo-cab.js keloCabSlideSeat).
+- Seen from outside through the glass: lighter lining, tan seats, the lower panel. Paint, skids, rotor unchanged in the script, but the mast fairing's lid under the roof, which came through it, is gone.
+- `fill` (js/insidecam.js): daylight given back by the lining only while the lens is in there. On Low its glass is not drawn in the view.
+| ms a frame on Low, no graphics card | before | now |
+|---|---|---|
+| helicopter Follow / Inside | 231 / 269 | 227 / 254 |
+| train Follow / Inside | 223 / 220 | 236 / 224 |
+The helicopter's Inside stays 12 % over Follow with the town in its picture: taking the whole cabin out makes it slower (+36), it is the town outside that costs. The other way round was not measured again. High not measured again.
+Played whole on 46464f1: train to LA and back, 171 s in the view, head hidden 1.4 s in all (READY 1: 1.3), by pole or door frame as he goes in or out; home flight, 50 s, 0.1 s hidden; 0 page errors in both. play-check counts 4 jumps on the train's play, 0 on the flight; whether READY 1 had the same 4 was not compared (it noted 5 frames of quick turn on the way out). ride.sh: EVERY must be shorter than the game's seconds, or nothing is played. Skins looked at in both: Dragon, Park Ranger, Furnace: heads and backs fit; the Dragon's tail lies in the train's armrest.
+Tool: camera-inside/cabin.cjs <site> heli|train <out> [hour] [level] [skin] [shots]: pictures in the cabin in half a minute.
+## Left (READY 3): begun, only measured (on 46464f1, nothing changed for it yet)
+Plays: camera-inside/mk4.py makes job-wr and job-near in SCRATCH (first put there: mkjob.py, q.cjs, one.sh with SCRATCH filled in, why.js, job-oil.x.js); then `one.sh <build> wr a 260 - 10`, `one.sh <build> near a 230 - 10`, `q.cjs wr-<build>-a 0`. Both end "towed".
+- Long rig setting off, played: at most 0.95 u a frame (wrecker with the pickup, 150.0 s) and 0.94 (dump truck with the pickup on its chain, 64.3 s). It was 1.2. The unit test's 0.8 is the lens's own way; the rest is not looked into (the truck's own speed may be it: unverified).
+- The wrecker's nose is NOT cured: head hidden once, 1.8 s (140.0 to 141.8 s, "Walking to the heavy wrecker tow truck"), by its body (paint, chrome, black). He was at 119.6,-25.3, the lens at 123.3,3.5,-20.2, the wrecker's box 107.3 to 122.5 by -24.0 to -20.0: he goes along one side, the lens is off the corner of the other. In sight.json the cause has faded: null, works: false, his: false. (The handoff before had twice 0.8 s there, in an earlier play.)
+- One more in the wrecker's play: a jump of 0.99 u at 38.4 s ("Bringing the heavy wrecker"), not looked into.
+- Seen in the near play: head 0.8 s behind the dump truck's bed at 44.7 s, and he is out of the picture for 1.8 s at 45.7 s, both "Hooking up the tow chain". Live not played beside it.
+- Not begun: museum's head, oil change, the five vehicles (their list: "find a way #3", not found by name in the handoffs by me).
+
+# Camera #24 = Camera inside #1 (2026-12-31), on fix/camera-inside (from fix/camera-out8 d1c072745 with trial/update4c 0a9eb1b47). READY 1: TESTED SHA d250d075066a2955735bc438335ca2998119e76e (after it only notes and the sheet)
 Gates on it: affected tests 218 of 218 files (base 0a9eb1b47), build:site, build:web, smoke 175 models 0 page errors 0 local 4xx, live's six saves nothing lost, 0 page errors, 11 of 11 machines clear. Live = origin/main 73dd0b2fd. Full npm test NOT run. Sheet: camera-inside/inside-sheet.jpg (not yet shown to Jeremiah).
 ## BUG-773, the view "Inside" (js/insidecam.js, tests/inside-view.test.js)
 - Fourth button and key I, only while he is aboard INSIDE_CABINS (helicopter, train). Another vehicle = one more line there (LA helicopter); the head of the file says what a line needs. The lens stands in the cabin's own frame; a drag turns it on its spot, wheel and pinch move it along near / at / far (all tested clear). Out after him by `out`, then the view before. A save keeps followCam, so it opens on Follow or Explore.

@@ -1672,6 +1672,20 @@ function fcamBeside(o) {
   if (!q || now - q.at > 400) { fcamMachineBox.setFromObject(v); const m = fcamMachineBox.min, n = fcamMachineBox.max; fcamBesideAt.set(v, q = { at: now, b: [m.x, m.y, m.z, n.x, n.y, n.z] }); }
   return fcamGap(q.b, k.x, null, k.z) < FCAM_BESIDE;
 }
+// Which of them hides his head itself, where it is drawn: the line to beside his shoulder went past the wrecker's nose while his head was behind it, 1.8 s
+function fcamBesideHides(P) {
+  if (fcamRide() || typeof keloHead === 'undefined' || !keloHead) return null;
+  const w = keloHead.getWorldPosition(fcamSightW), D = fcamSightD, x = w.x - P.x, y = w.y - P.y, z = w.z - P.z, L = Math.hypot(x, y, z), far = L - 0.5; if (!(far > 0.1)) return null;
+  D.x = x / L; D.y = y / L; D.z = z / L;
+  for (const c of fcamNear) if (c.o && (c.solid || fcamFades.has(c.o)) && fcamMeets(c.box, 0, P.x, P.y, P.z, D.x, D.y, D.z, 0, far) && fcamBeside(c.o) && fcamMeshHit(c, P, D, 0, far) < Infinity) return c.o;
+  return null;
+}
+// (its see-through shaders are made while it is waited for, not after: 98 meshes took a quarter of a second more)
+const fcamBesideWarmed = new WeakSet();
+function fcamBesideWarm(o) {
+  const v = fcamVehicleOf(o); if (!v || fcamBesideWarmed.has(v)) return; fcamBesideWarmed.add(v);
+  v.traverseVisible(q => { if (q.isMesh && !q.isSkinnedMesh && q.material && q.geometry && q.geometry.attributes.position) fcamFadeWarm(q, q.material, () => {}); });
+}
 // A chair or a stool he steps up to hides his legs and back, no more: the seat was a ghost as he sat down on it
 function fcamLowBeside(c) { const k = keloGroup.position; return !c.parts && c.box[4] < k.y + 1.9 && fcamGap(c.box, k.x, null, k.z) < 1.2; }
 // Another vehicle between the lens and him at his work (a trailer beside the diesel pump: he stood there behind its orange ghost) is a wall too, unless the lens
@@ -2004,6 +2018,8 @@ function fcamFadeStep(T, dt) {
         begun += fcamFadeKeep(c.o, now);
       }
     }
+    const hid = T && fcamBesideHides(V.p);
+    if (hid) { beside = true; if (V.besideT > FCAM_BESIDE_S) { if (begun < 2) begun += fcamFadeKeep(hid, now); } else fcamBesideWarm(hid); }
     if (typeof fcamFolkLook === 'function') fcamFolkLook(T);
     V.besideT = beside ? (V.besideT || 0) + Math.min(gone, 0.2) : 0;
   } else if (T && fcamKinLeft) fcamFadeKinStep(fcamKinLeft, 6);

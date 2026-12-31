@@ -41,6 +41,7 @@ Tried, no gain: things from 12 to 40 units late as well. Lamps out of reach were
 | forecourt, 19:30 | +1 (+1) | +6 (+6) | +5 (+4) |
 | shopping street, rain | -26 (-25) | -19 (-21) | -19 (-18) |
 | forecourt, rain | -6 (-3) | +1 (+1) | +0 (+0) |
+Behind a car, 11:00 (standing lens): boulevard 0 / -4 / -7, street among the towers -6 / -9 / -8.
 One number is off by some 5 %. The page opened second is about 5 % slower by itself: always both orders. Not measured on a real graphics card.
 Before (step 1 alone, ours second): Low arcade +28, forecourt +15, high up +7; Balanced forecourt +15, high up +17; High forecourt +29, arcade +17, studio +14.
 
@@ -50,5 +51,10 @@ Page standing still, every dot compared with and without (518,400): the sun marc
 ## Tools
 scripts/perf-drawn.cjs: `REPL=<folder>` keeps both pages open, `"at"` adds places. .claude/handoffs/la-land-cost/: ab.py (both orders in one table), hook.js + cuts.py (leave out draws by name), top.js (time of each draw; Low only), cmp.js (dot by dot), turn.js (quick turns).
 
-## Gates (not READY yet)
-build:site and build:web good. Affected tests against 6f322c36 (108 files) running. NOT run yet: smoke, live's six saves, entry time into LA, Follow in a car.
+## Gates: READY (game code 699647c99)
+Affected tests against 6f322c36: 108 of 108 files. build:site, build:web, smoke (174 models, 0 errors). Live's six saves (plain, in LA, without LA, farm whole, farm half, quarry): 0 page errors, nothing lost.
+Entry into LA (la-entry-probe, High, --nodraw, two each in turn), from home to standing in LA: 33.5 and 34.4 s, live 36.9 and 37.2.
+**Open:** forecourt in the evening +6 % on Balanced, +5 on High (the brush, some 110 ms of 670). Follow was timed as a standing lens where it hangs behind a car, not on a real drive. Rain and Medium/Low not looked at by eye beyond the pictures named above. No real graphics card.
+
+## Home, only measured (nothing changed there)
+Town on Low, live's build, the big things (over 20 units) late or not, in turn in one page, 60 pictures a place (home.cjs): -10 %, -13 %, from above -4 %. The look was NOT compared there; what fades, chunks and twins (js/chunks.js, js/twins.js leave out what has a renderOrder) would have to be looked at first.

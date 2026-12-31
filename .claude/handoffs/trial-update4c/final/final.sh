@@ -25,7 +25,7 @@ if run jobs; then
   [ -s $O/jobs-new/results.json ] && { python3 $D/let.py $O/jobs-new/results.json $D/$LIST | tee $O/let.txt; [ ${PIPESTATUS[0]} = 0 ] || echo 'NOT PASSED: he was let through something, or the count could not be read'; }
 fi
 # the grown game's entries (a player far on), in games of their own: results in jobs-grown-<who>, not mixed with the ordinary game's
-if run grown && [ -n "$GROWN" ]; then RG="^($(sed 's/[][().*+?^$|\\/{}]/\\&/g' $D/$GROWN | paste -sd'|'))\$"
+if run grown && [ -n "$GROWN" ]; then RG="^($(sed 's/[][().*+?^$|\\/{}]/\\&/g' $D/$GROWN | grep -v '^# ' | paste -sd'|'))\$"
   for w in $WHO; do node $S/t4/all-jobs.cjs --site $S/b/$w --la 1 --grown 1 --touch 1 --jobs ${PAGES:-3} --group 1 --cap2 6000 --out $O/jobs-grown-$w --only "$RG" > $O/jobs-grown-$w.log 2>&1; tail -n 2 $O/jobs-grown-$w.log; done; fi
 # the 80 trips' touches: 20 trips, live and new, without LA (machine 1) and with it (machine 2)
 if run trips && [ $P -le 2 ]; then for w in $WHO; do for t in ${T//,/ }; do echo $t; done | SITE=$S/b/$w JOBS=1 MAX=3000 LA=$([ $P = 2 ] && echo 1) xargs -P ${PAGES:-3} -I{} sh -c '[ -s '$O/trips-$w'-{}.json ] || node scripts/solid-check.cjs {} '$O/trips-$w'-{}.json > '$O/trips-$w'-{}.log 2>&1'; save $w; done; fi

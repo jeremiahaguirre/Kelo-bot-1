@@ -87,8 +87,9 @@ const MATTER_LA = [
 // ... and its round ones [x, z, r, height]: the two carousels, the parasols of the cafe, the ice cream shop and the food stalls
 const MATTER_LA_DISCS = [[-309, -4.4, 8, 8.2], [-453.6, -89.2, 7.4, 6.4], ...[142.3, 151.3, 160.3, 169.3].map(z => [207.5, z, 1.75, 3]), [-244.6, 93.6, 1.65, 3], [-244.6, 105.6, 1.65, 3], ...[-265.5, -252.5, -239.5].flatMap(x => [[x, -53.3, 1.75, 3.4], [x, -45.7, 1.75, 3.4]])];
 // The nine of them nearest to the lens, for the shader, three to a matrix: a box [x0, z0, x1, z1] to a column, their heights in the last (minus: open sides;
-// 100 more: a round one). Matrices, for three.js sends one only when it has changed; a list of numbers it sent again for every material, 2 to 4 % of a frame.
-// (all of the roofs written into every material made each one ten times as long to get ready)
+// 100 more: a round one). Only the drops and flakes have them: in
+// every material's shader they cost Low some 4 % of a frame, and all of the roofs written into it made each one ten times as long to get ready. So the things in
+// a room there are dry while he is in it (matterWetFrame), and outside only what is out of doors looks right
 const matterRoofs = [0, 1, 2].map(() => new Float32Array(16)), MATTER_LA_NEAR = matterRoofs.length * 3;
 function matterLaNow(x, z) {
       if (!(x > MATTER_LA_FROM)) { if (matterRoofs[0][0]) matterRoofs.forEach(m => m.fill(0)); return; }
@@ -107,22 +108,22 @@ function matterUnderRoof(x, y, z) {
       const fx = (x - matterFarm[0]) * s, fz = z - matterFarm[1], fy = y - matterFarm[2];
       return MATTER_FARM_ROOFS.some(r => (bits & r.bit) && fx - r.cx > r.x0 && fx - r.cx < r.x1 && (fz - r.cz) * s > r.z0 && (fz - r.cz) * s < r.z1 && fy < r.h);
     }
-function matterDryGLSL() {
+function matterDryGLSL(la = false) {   // (la: with LA's roofs)
       const f = v => Number(v).toFixed(2), R = MATTER_FARM_ROOFS, far = R.length ? { x: Math.max(...R.map(r => r.cx + r.x1)), z: Math.min(...R.map(r => r.cz + Math.min(r.z0, -r.z1))) } : null;
       const v4 = (x0, x1, z0, z1) => `vec4( ${f(x0)}, ${f(z0)}, ${f(x1)}, ${f(z1)} )`;
       return `
 uniform vec4 keloFarm;
-uniform mat4 keloRoofA; uniform mat4 keloRoofB; uniform mat4 keloRoofC;
+${la ? 'uniform mat4 keloRoofA; uniform mat4 keloRoofB; uniform mat4 keloRoofC;' : ''}
 float keloSoft( vec2 p, vec4 b ) { vec2 k = smoothstep( b.xy - 0.2, b.xy + 0.2, p ) * smoothstep( -b.zw - 0.2, -b.zw + 0.2, -p ); return k.x * k.y; }
 bool keloIn( vec2 p, vec4 b ) { return all( greaterThan( p, b.xy ) ) && all( lessThan( p, b.zw ) ); }
-float keloUnder( vec3 p, vec4 b, float h ) {
+${la ? `float keloUnder( vec3 p, vec4 b, float h ) {
 	if ( h > 100.0 ) return p.y < h - 100.0 ? 1.0 - smoothstep( -0.2, 0.2, distance( p.xz, 0.5 * ( b.xy + b.zw ) ) - 0.5 * ( b.z - b.x ) ) : 0.0;
 	return p.y < abs( h ) ? ( h < 0.0 ? keloSoft( p.xz, b ) : keloIn( p.xz, b ) ? 1.0 : 0.0 ) : 0.0;
 }
-float keloUnder3( vec3 p, mat4 m ) { return max( keloUnder( p, m[ 0 ], m[ 3 ].x ), max( keloUnder( p, m[ 1 ], m[ 3 ].y ), keloUnder( p, m[ 2 ], m[ 3 ].z ) ) ); }
+float keloUnder3( vec3 p, mat4 m ) { return max( keloUnder( p, m[ 0 ], m[ 3 ].x ), max( keloUnder( p, m[ 1 ], m[ 3 ].y ), keloUnder( p, m[ 2 ], m[ 3 ].z ) ) ); }` : ''}
 float keloDry( vec3 p ) { // 1 under a roof (js/matterstate.js)
 	float k = 0.0;
-	if ( p.x > ${f(MATTER_LA_FROM)} ) return max( keloUnder3( p, keloRoofA ), max( keloUnder3( p, keloRoofB ), keloUnder3( p, keloRoofC ) ) );
+${la ? `	if ( p.x > ${f(MATTER_LA_FROM)} ) return max( keloUnder3( p, keloRoofA ), max( keloUnder3( p, keloRoofB ), keloUnder3( p, keloRoofC ) ) );` : ''}
 ${MATTER_DRY.map(b => `	if ( p.y < ${f(b[4])} ) ${b[5] ? `k = max( k, keloSoft( p.xz, ${v4(b[0], b[1], b[2], b[3])} ) );` : `if ( keloIn( p.xz, ${v4(b[0], b[1], b[2], b[3])} ) ) return 1.0;`}`).join('\n')}
 ${MATTER_DISCS.map(d => `	if ( p.y < ${f(d[3])} ) k = max( k, 1.0 - smoothstep( ${f(d[2] - 0.2)}, ${f(d[2] + 0.2)}, distance( p.xz, vec2( ${f(d[0])}, ${f(d[1])} ) ) ) );`).join('\n')}
 ${far ? `	if ( keloFarm.w != 0.0 ) {
@@ -151,12 +152,17 @@ const MATTER_WET_OK = (function matterPatchWet() {
 		roughnessFactor = max( 0.04, roughnessFactor * ( 1.0 - ${f(MATTER.shine)} * kWet ) );
 	}
 #endif`;
-      ['standard', 'physical'].forEach(k => { if (L[k]) { L[k].uniforms.keloWet = { value: matterWet }; L[k].uniforms.keloFarm = { value: matterFarm }; Object.assign(L[k].uniforms, matterRoofUniforms()); } });
+      ['standard', 'physical'].forEach(k => { if (L[k]) { L[k].uniforms.keloWet = { value: matterWet }; L[k].uniforms.keloFarm = { value: matterFarm }; } });
       return true;
     })();
+let matterRoom = 0;   // 0 out of doors .. 1 in a closed room in LA
 function matterWetFrame() {
       const w = typeof wetShown === 'number' && typeof graphics === 'function' && graphics().normalDetail !== false ? wetShown : 0;
-      matterWet[0] = w < MATTER.epsilon * 5 ? 0 : w;
+      // (in LA: in a closed room he and all round him is dry)
+      const p = typeof keloGroup !== 'undefined' && keloGroup ? keloGroup.position : null, x = p && p.x > MATTER_LA_FROM ? p.x - MATTER_LA_X : null, inside = x !== null && w > 0 && MATTER_LA.some(b => !b[5] && x > b[0] && x < b[1] && p.z > b[2] && p.z < b[3] && p.y < b[4]) ? 1 : 0;
+      matterRoom += (inside - matterRoom) * 0.06; if (Math.abs(inside - matterRoom) < 0.01) matterRoom = inside;
+      const k = w * (1 - matterRoom);
+      matterWet[0] = k < MATTER.epsilon * 5 ? 0 : k;
     }
 // The drops and flakes themselves (js/weather.js, js/seasons.js): none are drawn under a roof
 function matterFallStops(o) {
@@ -166,7 +172,7 @@ function matterFallStops(o) {
         // (up under the big barn's own roof too, over its lofts: MATTER_FARM_ROOFS ends at the eaves, or the roof itself would never be wet)
         const barn = typeof snowDry !== 'undefined'; if (barn) { sh.uniforms.dryAt = snowDry.at; sh.uniforms.drySize = snowDry.size; }
         sh.vertexShader = 'varying vec3 vKeloFall;\n' + sh.vertexShader.replace('#include <project_vertex>', '#include <project_vertex>\n\tvKeloFall = ( modelMatrix * vec4( transformed, 1.0 ) ).xyz;');
-        sh.fragmentShader = 'varying vec3 vKeloFall;\n' + matterDryGLSL() + (barn ? '\nuniform vec3 dryAt; uniform vec3 drySize;\nbool barnDry( vec3 p ) { if ( drySize.x <= 0.0 ) return false; vec3 q = abs( p - dryAt ) / drySize; return q.x < 1.0 && q.z < 1.0 && p.y - dryAt.y < drySize.y * min( 1.0 - 0.2434 * q.x, 1.2253 - 0.6897 * q.x ); }' : '') + '\n' + sh.fragmentShader.replace('#include <clipping_planes_fragment>', 'if ( keloDry( vKeloFall ) > 0.5' + (barn ? ' || barnDry( vKeloFall )' : '') + ' ) discard;\n\t#include <clipping_planes_fragment>');
+        sh.fragmentShader = 'varying vec3 vKeloFall;\n' + matterDryGLSL(true) + (barn ? '\nuniform vec3 dryAt; uniform vec3 drySize;\nbool barnDry( vec3 p ) { if ( drySize.x <= 0.0 ) return false; vec3 q = abs( p - dryAt ) / drySize; return q.x < 1.0 && q.z < 1.0 && p.y - dryAt.y < drySize.y * min( 1.0 - 0.2434 * q.x, 1.2253 - 0.6897 * q.x ); }' : '') + '\n' + sh.fragmentShader.replace('#include <clipping_planes_fragment>', 'if ( keloDry( vKeloFall ) > 0.5' + (barn ? ' || barnDry( vKeloFall )' : '') + ' ) discard;\n\t#include <clipping_planes_fragment>');
       };
       o.material.customProgramCacheKey = () => 'keloFall'; o.material.needsUpdate = true;
     }

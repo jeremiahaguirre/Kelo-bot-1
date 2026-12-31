@@ -47,7 +47,7 @@ function ambBuildAir(n) {
       geo.boundingSphere = new THREE.Sphere(new THREE.Vector3(), 1e5);
       const R = LOOK.air.radius, H = LOOK.air.height;
       const mat = new THREE.ShaderMaterial({
-        uniforms: Object.assign({ keloFarm: { value: matterFarm }, ...matterRoofUniforms(), airColor: { value: new THREE.Vector3(1, 1, 1) }, airSize: { value: 0.06 }, airOpacity: { value: 0 }, airFall: { value: 0 }, airGlow: { value: 0 }, airLight: { value: 1 }, map: { value: ambSoftDot() } }, AMB_U),
+        uniforms: Object.assign({ keloFarm: { value: matterFarm }, airColor: { value: new THREE.Vector3(1, 1, 1) }, airSize: { value: 0.06 }, airOpacity: { value: 0 }, airFall: { value: 0 }, airGlow: { value: 0 }, airLight: { value: 1 }, map: { value: ambSoftDot() } }, AMB_U),
         vertexShader: `attribute vec4 seed;
 varying vec3 vAirAt;
 uniform float ambTime; uniform vec2 ambWind; uniform vec3 ambCentre; uniform float ambPixel;

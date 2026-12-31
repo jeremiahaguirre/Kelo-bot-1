@@ -4,13 +4,13 @@ Played, every picture looked at: evening with the penthouse from 19:00 and 20:18
 Scenes in la-days6: evening.js (RICH, RAIN = [from, to] moves on to a spring day with rain then; give --day 90), roofmap.js (heights of all LA from above, UP = 1.5: from below), dry.js (the shader's roofs against the table's), motorsnight.js. Picture: before-after.jpg.
 | found, cured | on live too |
 |---|---|
-| it rained in every room of LA: penthouse, shops, casting, station hall, footbridge, under awnings and parasols, and floors there turned wet. MATTER_LA (js/matterstate.js), measured; the nine roofs nearest the lens go to the shader as three matrices. WHOEVER MOVES A BUILDING IN LA MEASURES AGAIN | same table without LA |
+| it rained in every room of LA: penthouse, shops, casting, station hall, footbridge, under awnings and parasols, and floors there turned wet. MATTER_LA (js/matterstate.js), measured; the drops know the nine roofs nearest the lens, and nothing looks wet while he is in a closed room there (through a shop's glass its floor still does, as on live). WHOEVER MOVES A BUILDING IN LA MEASURES AGAIN | same table without LA |
 | from high over the train the shower stood round it like a cloud: it keeps round the lens now, at home too (js/weather.js) | same code |
 | in the rain he stood on the observation deck looking out: open-air fun a tenth as likely then (laOpenNow, js/lalife.js). Asked, he goes | same |
 | from his bed at 22:15 to a casting, then the dealer's lounge: studio, offices, dealer shut to his own choice from 21:30 to 5:00 | live worked there till 21:33 |
 | Hollywood's wide pavement nearly black at night beside its lamps: one more place for the lamp light (laNightPlaces, js/lashops.js) | as dark |
 | Pacific Motors' white floor burnt out at night: its lamp 65 -> 28 after dark, by day as before | same |
-Trap: the whole table written into every material's shader made the first picture take 53 s instead of 5 here. Never do that.
+Trap: the whole table written into every material's shader made the first picture take 53 s instead of 5 here. And the nine as numbers in every material looked some 4 % slower on Low (seven runs, standard error 1.9). So only the drops have them.
 Not mine, handed on: stair and deck of the footbridge nearly black at night (station); a brown wall over the picture at the studio gate, 10:07 and 585 s (camera); he sleeps in his jacket (penthouse); nobody in LA has an umbrella, they stroll and stand on the beach in the rain; hard sun shadows while it pours, at home too; after his five minutes in bed at 21:00 he goes out again, by the rule of short sleep.
 Nothing found: people in each other, hands full or empty against the card, the last train, a shop that shut with him inside (none did in these plays).
 # fix/la-people, PART B (BUG-755, LA's people from near), LA days #5 stopped for context; go on as LA days #6. After update 4, never in it. No pull request, no AI lines

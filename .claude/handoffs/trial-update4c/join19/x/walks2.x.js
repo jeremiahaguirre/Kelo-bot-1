@@ -1,0 +1,7 @@
+runAutonomousLifeTick = () => {}; const N = window.__notes, C = window.__clock, T = () => (C.now - window.__from) / 1000; await wait(3000);
+for (let i = 0; i < 600 && !keloIsFree(); i++) await wait(200);
+const W = [[215, -8, 215, -20, 'lake side of the barriers to the plants'], [190, -20, 250, -8, 'plants to the lake side'], [208, -74, 188, -74, 'round the stockpile'], [-50, -150, -62, -150, 'over the pasture corner in the town grid'], [-62, -112, -48, -112, 'into town past the rails'], [221, -304, 221, -294, 'over the far pasture rail'], [355, -179, 355, -190, 'orchard: two rows on'], [355, -218, 355, -201, 'orchard: three rows on']];
+for (const [ax, az, bx, bz, w] of W) { state.targetPos = { ...state.botPos }; await wait(300); put(ax, az); await wait(2500); state.moodTitle = 'Walking to a test spot'; state.targetPos = { x: bx, z: bz }; state.isWalking = true; const t0 = T(); let shut = 0, len = 0, q = { ...state.botPos }, best = 1e9;
+  while (T() - t0 < 230) { await wait(500); const p = state.botPos; len += Math.hypot(p.x - q.x, p.z - q.z); q = { x: p.x, z: p.z }; if (/shut/.test(state.moodTitle)) shut += 0.5; best = Math.hypot(p.x - bx, p.z - bz); if (best < 1.5) break; if (window.__walkSlow === undefined) window.__walkSlow = 0; }
+  N.push(`SUM ${best < 1.5 ? 'THERE' : 'NOT THERE'} ${w}: ${(T() - t0).toFixed(0)} s, ${len.toFixed(0)} u, straight ${Math.hypot(ax - bx, az - bz).toFixed(0)}, shut ${shut} s, at ${q.x.toFixed(1)},${q.z.toFixed(1)}`); }
+window.__over = true; return 'done';

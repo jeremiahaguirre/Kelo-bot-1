@@ -4,7 +4,7 @@
 // frame, the P-frame: x 0 to 30 from the salon's great window to the back, z 0 to 22.1 from the chimney's wall to the corner by
 // the fire pit, y up from the main floor. Here it is stood on Tower B, and every surface gets its real material at real size.
 
-const LA_PH_KIT = { dir: 'assets/models/la-penthouse/', files: ['far'], inner: ['shell', 'terrace', 'salon', 'great', 'master', 'gallery', 'hall', 'kitchen', 'dressing', 'bath', 'lounge', 'media', 'guest', 'guesttwo', 'bar', 'family', 'spa', 'study', 'wine', 'way', 'upper', 'main', 'roof'], parts: null, rooms: null, loading: null, rest: null };
+const LA_PH_KIT = { dir: 'assets/models/la-penthouse/', files: ['far'], inner: ['shell', 'terrace', 'salon', 'great', 'master', 'gallery', 'hall', 'kitchen', 'dressing', 'bath', 'lounge', 'media', 'guest', 'guesttwo', 'bar', 'family', 'spa', 'study', 'wine', 'drum', 'way', 'upper', 'main', 'roof'], parts: null, rooms: null, loading: null, rest: null };
 // (files: fetched with the other kits and waited for before the town is built, js/laland.js laKitsReady; without it the old rooms stay)
 function laPhKitLoad() {
       const K = LA_PH_KIT;

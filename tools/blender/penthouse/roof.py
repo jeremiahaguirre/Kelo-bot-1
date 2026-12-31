@@ -57,20 +57,11 @@ box(D, 26.35, 29.7, 0, .03, 4.6, 14.4, 'deck')
 def arc(r0, r1, y0, y1, k, a0, a1): ring(D, r0, r1, Y + y0, Y + y1, HX, HZ, k, a0, a1, n=20)
 arc(5.02, 5.5, .36, .42, 'teak', -26, 34); arc(4.93, 5.0, .55, .95, 'teak', -26, 34)
 for i in range(6): a = -24 + i * 11.2; arc(5.05, 5.45, .03, .36, 'concrete', a, a + 3)
-for i in range(4): a = -25 + i * 14.8; arc(5.03, 5.48, .42, .5, 'cushion', a, a + 14)
-def armchair(x, z, yaw):
-    with Put(x, Y + .03, z, yaw):
-        for sx in (-1, 1):
-            for sz, h in ((-.34, .5), (.34, .6)): slab(D, sx * .35 - .03, sx * .35 + .03, 0, h, sz - .03, sz + .03, 'teak')
-            slab(D, sx * .35 - .045, sx * .35 + .045, .6, .635, -.36, .4, 'teak'); slab(D, sx * .35 - .02, sx * .35 + .02, .24, .31, -.33, .33, 'teak')
-        for sz in (-.34, .34): slab(D, -.34, .34, .24, .31, sz - .02, sz + .02, 'teak')
-        for i in range(6): slab(D, -.33, .33, .3, .315, -.31 + i * .11, -.24 + i * .11, 'teak')
-        pad(D, -.32, .32, .315, .44, -.26, .37, 'cushion', .05)
-        for i in range(4): bar(D, (-.33, .46 + i * .125, -.345 - i * .034), (.33, .46 + i * .125, -.345 - i * .034), .04, 'teak')
-        pad(D, -.31, .31, .45, .88, -.33, -.2, 'cushion', .05)
-armchair(28.1, 7.4, math.radians(75)); armchair(28.1, 9.0, math.radians(105)); armchair(28.1, 11.3, math.radians(80))
-for x, z in ((28.2, 8.2), (28.2, 10.4)): turned(D, ((.17, Y + .03), (.18, Y + .05), (.12, Y + .22), (.2, Y + .45), (.21, Y + .48), (.001, Y + .48)), x, z, 'teak', 22)
-turned(D, ((.03, Y + .48), (.06, Y + .5), (.07, Y + .6), (.055, Y + .68), (.05, Y + .68), (.001, Y + .52)), 28.2, 8.2, 'greyglass', 16)
+for i in range(4): a = -25 + i * 14.8; arc(5.03, 5.48, .42, .5, 'cushion', a, a + 14)   # (bent to the wall)
+import furn, outdoor
+import suites as su
+furn.S = D
+with Put(0, Y + .03, 0): [outdoor.armchair(x, z, math.radians(w), i) for i, (x, z, w) in enumerate(((28.1, 7.4, 75), (28.1, 9.0, 105), (28.1, 11.3, 80)))]; [outdoor.sidestool(x, z) for x, z in ((28.2, 8.2), (28.2, 10.4))]; su.tumbler(28.24, .46, 8.24); su.tumbler(28.14, .46, 8.12); outdoor.pile(28.22, .46, 10.4, .4, (7, 30), .15, .21)
 PL = ((26.6, 29.4, 4.8, 5.7), (28.7, 29.55, 12.5, 14.1), (16.35, 17.1, 11.9, 14.5))
 for x0, x1, z0, z1 in PL: box(D, x0, x1, 0, .5, z0, z1, 'travertine'); box(D, x0 + .07, x1 - .07, .5, .52, z0 + .07, z1 - .07, 'soil')
 # west of the drum's door: a broad bench at the green roof's edge, for the evening sun

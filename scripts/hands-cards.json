@@ -122,6 +122,8 @@
  "shopmaker.js: Mixing ${o.dish}: water into the jug": "seen: the bottle over the jug",
  "shopmaker.js: Stirring the ${o.dish}": "seen: a hand on the long spoon, the other on the jug or the pan",
  "lapenthouseuse.js: Playing his grand piano": "seen: both hands on the keys (median 3.4 cm from them, LA penthouse #8)",
+ "lapenthouseuse.js: Cooking at the range in his kitchen": "a wooden spoon in one hand going round in the pan, the other on its handle",
+ "lapenthouseuse.js: Having a bath in his marble bathroom": "no work of the hands: he lies in the tub",
  "lapenthouseuse.js: Reading in his library": "seen: his book, off the shelf and open on his lap (5.6 cm, LA penthouse #8)",
  "lapenthouseuse.js: Wiping down his bar": "a cloth under his right palm, the other hand on the marble (3.4 cm, measured by LA penthouse #5)",
  "lapenthouseuse.js: Writing at the desk in his study": "both hands on the laptop (6 to 7 cm, measured by LA penthouse #5)",

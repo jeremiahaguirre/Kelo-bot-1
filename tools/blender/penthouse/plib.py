@@ -148,16 +148,17 @@ class Put:
 from bakedrooms import ROOMS
 GREAT = ROOMS['great']['boxes']
 def _rooms(name):
-    for room, R in ROOMS.items(): _take(name, room, R['boxes'])
+    for room, R in ROOMS.items(): _take(name, room, R['boxes'], R.get('only'))
     import json; g = getattr(sys.modules.get('real'), 'GLOWS', []); f = os.path.join(os.environ['RAW'], f'glows-{name}.json')
     if g: json.dump(g, open(f, 'w'))
     elif os.path.exists(f): os.remove(f)
-def _take(name, room, BOXES):
+def _take(name, room, BOXES, only=None):
     """Split what lies in the room from the rest, piece by piece."""
     from mathutils import Matrix
     bpy.context.view_layer.update(); mine = []
     for part, objs in kb._parts.items():
         stay = []
+        if only and part not in only: continue
         for o in objs:
             M4 = o.matrix_world.copy(); P = [M4 @ v.co for v in o.data.vertices]; lo = [min(p[i] for p in P) for i in range(3)]; hi = [max(p[i] for p in P) for i in range(3)]; box = (lo[0], hi[0], lo[2], hi[2], -hi[1], -lo[1]); e = 1e-4
             hit = [b for b in BOXES if box[0] < b[1] - e and box[1] > b[0] + e and box[2] < b[3] - e and box[3] > b[2] + e and box[4] < b[5] - e and box[5] > b[4] + e]

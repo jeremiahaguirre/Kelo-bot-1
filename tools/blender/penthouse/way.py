@@ -6,6 +6,16 @@ import os, sys, math
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from plib import *
 C, D = 'core', 'drum'
+import real, furn
+from real import glow
+_slab, _turned = slab, turned
+def slab(P, x0, x1, y0, y1, z0, z1, k, **o):
+    """What stands in the drum has eased edges, walls and floors stay sharp."""
+    if P != D or k in ('plaster', 'screed', 'concrete') or min(x1 - x0, y1 - y0, z1 - z0) < .014: return _slab(P, x0, x1, y0, y1, z0, z1, k, **o)
+    was = furn.S; furn.S = P
+    try: return real.rbox(x0, x1, y0, y1, z0, z1, k, .006, 2)
+    finally: furn.S = was
+def turned(P, prof, x, z, k, n=20): return _turned(P, prof, x, z, k, max(n, 36))
 F2, F3, CE = 3.8, 7.9, 7.2                                       # upper floor, roof, the ceiling between them
 # --- the lift's shaft and the stair's room on the upper floor ---
 LX0, LX1, LZ0, LZ1 = 18.4, 20.55, 11.35, 13.35                   # outside of the shaft
@@ -67,7 +77,7 @@ for x, s, a, b, y0, y1 in ((X1 - .07, -1, FZ, FZ - GO * N, F2 + RISE, HY2), (X0 
     handrail(C, x, a, b, y0, y1, posts=False)
     for i in range(4): t = (i + .5) / 4; z, y = a + (b - a) * t, y0 + (y1 - y0) * t + .87; slab(C, *sorted((x, X1 if s < 0 else X0)), y - .02, y, z - .01, z + .01, 'steel')
 for z in (8.75, 12.9):                                           # lamps on its walls
-    slab(C, X1 - .05, X1, F2 + 2.35, F2 + 2.6, z - .13, z + .13, 'black'); slab(C, X1 - .07, X1 - .05, F2 + 2.37, F2 + 2.58, z - .11, z + .11, 'lampon')
+    slab(C, X1 - .05, X1, F2 + 2.35, F2 + 2.6, z - .13, z + .13, 'black'); slab(C, X1 - .07, X1 - .05, F2 + 2.37, F2 + 2.58, z - .11, z + .11, 'opal'); glow(X1 - .16, F2 + 2.47, z, 26, .10)
 # --- the drum: its floor over the roof's opening (x 18.5 to 23.4, z 8.4 to 13.7), the stair's hole left free ---
 MX, MZ, R = 21.3, 9.4, 4.6
 # (3 cm over the opening's edges and 1 mm lower than the ceiling round it: edge to edge, the day came through)
@@ -104,7 +114,7 @@ for i, a in enumerate((19, 25.2, 31.4, 37.6)):                   # four lockers,
         for k in range(4): slab(D, -.12, .12, 1.6 + k * .05, 1.615 + k * .05, .246, .25, 'black')
         slab(D, -.06, .06, 1.44, 1.52, .246, .249, 'ivory')
 with on(28.3, .95):
-    for k in range(3): slab(D, -.75, .75, .42, .46, -.18 + k * .125, -.07 + k * .125, 'teak')
+    for k in range(3): slab(D, -.75, .75, .42, .46, -.18 + k * .125, -.07 + k * .125, 'tread')
     for x in (-.55, .55): slab(D, x - .02, x + .02, 0, .42, -.16, .16, 'steel')
 for i in range(5):                                               # fire suppression: five foam bottles in their rack, a manifold over them, the pump and its motor
     with on(158 + i * 6.2, .24):
@@ -118,9 +128,15 @@ with on(204, .62):
 with on(228, .2):                                                # a hose reel
     slab(D, -.38, .38, .75, 1.55, -.18, -.02, 'padred'); kb.cyl(D, .3, .1, 0, 1.15, .05, M('black'), verts=24, axis='z'); kb.cyl(D, .33, .015, 0, 1.15, .11, M('padred'), verts=24, axis='z'); kb.cyl(D, .05, .03, 0, 1.15, .125, M('steel'), verts=12, axis='z')
 with on(120, .16): turned(D, ((.08, .35), (.085, .37), (.085, .82), (.05, .9), (.02, .95)), 0, 0, 'padred', 16); slab(D, -.03, .03, .95, 1.0, -.03, .08, 'black'); slab(D, -.1, .1, .5, .56, -.13, -.05, 'steel')
-with on(262, .3): slab(D, -.6, .6, .74, .78, -.28, .28, 'teak'); slab(D, -.56, .56, .1, .14, -.24, .24, 'steel'); [slab(D, a * .56 - .02, a * .56 + .02, 0, .74, b * .24 - .02, b * .24 + .02, 'steel') for a in (-1, 1) for b in (-1, 1)]; slab(D, -.4, -.05, .78, 1.02, -.2, .05, 'padyellow'); slab(D, .1, .45, .78, .83, -.15, .1, 'booktan'); slab(D, -.45, .45, 1.35, 1.95, -.29, -.27, 'ivory')   # a table with the pad's log, chocks in their box, the plan of the pad over it
+with on(262, .3): slab(D, -.6, .6, .74, .78, -.28, .28, 'tread'); slab(D, -.56, .56, .1, .14, -.24, .24, 'steel'); [slab(D, a * .56 - .02, a * .56 + .02, 0, .74, b * .24 - .02, b * .24 + .02, 'steel') for a in (-1, 1) for b in (-1, 1)]; slab(D, -.4, -.05, .78, 1.02, -.2, .05, 'padyellow'); slab(D, .1, .45, .78, .83, -.15, .1, 'booktan'); slab(D, -.45, .45, 1.35, 1.95, -.29, -.27, 'ivory')   # a table with the pad's log, chocks in their box, the plan of the pad over it
 for a in (45, 135, 225, 315):                                    # lamps under the pad
-    c, s = math.cos(math.radians(a)), math.sin(math.radians(a)); cyl(D, .16, 10.79, 10.85, MX + c * 2.9, MZ + s * 2.9, 'black', 20); cyl(D, .135, 10.775, 10.79, MX + c * 2.9, MZ + s * 2.9, 'lampon', 20)
+    c, s = math.cos(math.radians(a)), math.sin(math.radians(a)); cyl(D, .16, 10.79, 10.85, MX + c * 2.9, MZ + s * 2.9, 'black', 20); cyl(D, .135, 10.775, 10.79, MX + c * 2.9, MZ + s * 2.9, 'opal', 20); glow(MX + c * 2.9, 10.68, MZ + s * 2.9, 34, .12)
+# its own skin on the round wall and under the pad, lit with it (shell.py's ring is the outside's), and a floating ring of light over the middle
+_A = math.degrees(.55 / 4.75); ring(D, 4.585, 4.598, F3, 11.1, MX, MZ, 'plaster', 90 + _A, 450 - _A, n=60); ring(D, 4.585, 4.598, F3 + 2.15, 11.1, MX, MZ, 'plaster', 90 - _A, 90 + _A, n=4); cyl(D, 4.59, 10.849, 10.86, MX, MZ, 'concrete', 60)
+furn.S = D; real.ringlight(MX, 10.38, MZ - 1.6, 1.25, .10, .4, 10.849, 110); real.ringlight(MX, 10.22, MZ - 1.6, .80, -.12, 1.7, 10.849, 70)
+# a line of light under the two inner rails of the stair
+for x, z0, z1, y0, y1 in ((HX - .06, FZ, FZ - GO * N, F2 + RISE, HY2), (X0 + 1.16, FZ - GO * N, FZ, HY2 + RISE, F3 + .02)):
+    bar(C, (x, y0 + .872, z0), (x, y1 + .872, z1), .010, 'striplight'); [glow(x, y0 + .80 + (y1 - y0) * (i + .5) / 9, z0 + (z1 - z0) * (i + .5) / 9, 2.2, .05) for i in range(9)]
 out('way', smooth=38, source='sheet A-401')
 if os.environ.get('LOOK'):
     d = os.environ['LOOK']; z = (900, 640)

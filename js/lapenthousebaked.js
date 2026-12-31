@@ -14,7 +14,8 @@ const LA_PH_LOOKS = /*looks*/ {
   "rug": { "scan": "boucle", "wide": 0.20, "tint": "#e6dccb", "bump": 1.4, "finish": "wool" }, "rugleaf": { "scan": "boucle", "wide": 0.20, "tint": "#ddd0b6", "bump": 1.4, "finish": "wool" }, "rugline": { "scan": "boucle", "wide": 0.16, "tint": "#8d7d64", "finish": "wool" },
   "boucle": { "scan": "boucle", "wide": 0.33, "finish": "wool" }, "sage": { "scan": "boucle", "wide": 0.30, "tint": "#666b45", "finish": "wool" }, "rustwool": { "scan": "boucle", "wide": 0.14, "tint": "#b86a40", "finish": "wool" }, "sagewool": { "scan": "boucle", "wide": 0.14, "tint": "#a0a785", "finish": "wool" },
   "towel": { "scan": "linen", "wide": 0.11, "tint": "#fdf8ef", "bump": 2.2, "weave": 1.5, "finish": "wool" }, "navywool": { "scan": "boucle", "wide": 0.12, "tint": "#36455f", "finish": "wool" }, "charcoal": { "scan": "linen", "wide": 0.22, "tint": "#4a4a4c", "finish": "canvas" }, "feltwool": { "scan": "boucle", "wide": 0.16, "tint": "#a3988a", "bump": 0.9, "finish": "wool" },
-  "porcelain": { "tint": "#f6f4ee", "rough": 0.10, "metal": 0, "finish": "painted" }, "mirror": { "tint": "#e9ecec", "rough": 0.0, "metal": 1, "finish": "steel" },
+  "porcelain": { "tint": "#f6f4ee", "rough": 0.10, "metal": 0, "finish": "painted" }, "concrete": { "scan": "plaster", "wide": 1.5, "tint": "#b7b2a8", "bump": 1.3, "weave": 0.4, "finish": "plaster" }, "screed": { "scan": "plaster", "wide": 2.6, "tint": "#a5a29a", "bump": 0.8, "weave": 0.3, "finish": "plaster" }, "padlight": { "tint": "#8fe0a0", "rough": 0.4, "night": "#4dff88", "on": 1.0 },
+  "mirror": { "tint": "#e9ecec", "rough": 0.0, "metal": 1, "finish": "steel" },
   "viola": { "scan": "viola", "wide": 3.6, "finish": "marble", "place": true }, "arabescato": { "scan": "arabescato", "wide": 2.6, "finish": "marble" },
   "piano": { "tint": "#0b0a0a", "rough": 0.07, "shine": 0.4, "finish": "painted" }, "black": { "tint": "#1d1e20", "rough": 0.42, "metal": 0.7, "finish": "steel" }, "bronze": { "tint": "#71502f", "rough": 0.36, "metal": 1, "finish": "brass" }, "brass": { "tint": "#c9a160", "rough": 0.24, "metal": 1, "finish": "brass" },
   "champagne": { "tint": "#b39a7a", "rough": 0.3, "metal": 1, "finish": "brass" }, "led": { "tint": "#fff8ee", "rough": 0.4, "night": "#ffd8ac", "on": 1.25, "double": true, "finish": "painted" },
@@ -83,6 +84,7 @@ const LA_PH_ROOMS = {
   family: { hides: LA_PH_UPSTAIRS, inside: [[20.46, -0.5, 0], [30, 3.42, 7]], up: /^library$/, roof: /^ceiling$/, light: { lamps: 1.2, after: 0.9 } },
   spa: { hides: LA_PH_UPSTAIRS, inside: [[23.48, -0.5, 8.43], [30, 3.42, 15.45]], up: /^library$/, roof: /^ceiling$/, light: { lamps: 1.2, after: 0.9 } },
   study: { hides: LA_PH_UPSTAIRS, inside: [[23.48, -0.5, 15.45], [30, 3.42, 24.8]], up: /^library$/, roof: /^ceiling$/ },
+  drum: { hides: ['hall', 'kitchen', 'below', 'master', 'dressing', 'bath', 'lounge', 'media', 'guest', 'guesttwo', 'bar', 'family', 'spa', 'study', 'wine'], inside: [[16.7, 7.3, 4.8], [25.9, 11.2, 14.0]], up: /^library$/, roof: /^ceiling$/, light: { lamps: 1.8, after: 1.2 } },
   wine: { hides: LA_PH_UPSTAIRS, inside: [[17.46, -0.5, 16.47], [23.48, 3.42, 22]], up: /^library$/, roof: /^ceiling$/, light: { lamps: 2.2, after: 1.4 } },
   kitchen: { hides: LA_PH_UPSTAIRS, inside: [[15.82, -0.5, 16.47], [17.46, 3.42, 22]], up: /^library$/, roof: /^ceiling$/, light: { lamps: 1.9, after: 1.1, day: 1.8 } },
   dressing: { hides: ['hall', 'kitchen', 'below', 'lounge', 'media', 'guest', 'guesttwo'], inside: [[16.66, 3.5, 15.45], [20.46, 7.2, 22]], up: /^library$/, roof: /^ceiling$/, light: { lamps: 1.8, after: 1.0 } },
@@ -141,7 +143,7 @@ function* laPhBakedOne(W, id, G, up, roof, nodes, floorY, wp) {
     }
 // (floor, walls and what is built into them: for the lens they are walls. Each is one shape, and with one shelf before the lens all of the library went like a ghost, its floor with it)
 const LA_PH_LINING = /^(plaster|viola|art\d|rug|rugleaf|rugline|walnut|books)$/;
-const LA_PH_EVEN = /^(paint|porcelain|black|bronze|brass|steel|champagne|castgold|spandrel)$/, LA_PH_GLOWS = /^(led|bulb|opal|striplight|downlight)$/;
+const LA_PH_EVEN = /^(paint|porcelain|black|bronze|brass|steel|champagne|castgold|spandrel)$/, LA_PH_GLOWS = /^(led|bulb|opal|striplight|downlight|padlight)$/;
 // Several even surfaces as one shape: colour, and roughness and metal, on every point
 function laPhEven(list, set) {
       const n = list.reduce((t, [, g]) => t + g.attributes.position.count, 0), c = list.reduce((t, [, g]) => t + g.index.count, 0), P = new Float32Array(n * 3), N = new Float32Array(n * 3), L = new Float32Array(n * 2), C = new Float32Array(n * 3), R = new Float32Array(n * 2), I = new Uint32Array(c), v = new THREE.Color(); let at = 0, w = 0;

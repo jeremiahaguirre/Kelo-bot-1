@@ -8,6 +8,7 @@
 #   fires, arts: a flame's light, a picture's lamp (where, watts). eye: where the picture for all that mirrors is taken. box: the walls that picture lies on
 #   (guest suites and the wine room: eye and box are their bath's, where the mirrors hang)
 #   views: LOOK=<dir> VIEWS=<name> or <name>@n
+import math
 _G = ((-.12, 10.02, -.015, 7.215, .14, 22.0), (10.02, 14.96, -.015, 7.215, .14, 16.47), (10.02, 15.82, -.015, 3.42, 16.47, 22.0), (14.96, 18.325, -.015, 3.42, 8.35, 13.405), (14.96, 17.46, -.015, 3.42, 13.405, 16.47))   # (its edge in the lobby lies behind the wine hall's walnut jamb: two light pictures in one even wall showed as a line)
 # What stands round a room of the upper floor as plain bodies: roof, floors, terraces, and the boxes given
 def _up(*walls): return ((-.4, 30, 7.23, 7.9, -.3, 22.3, 'wall'), (-.1, 30, -1, -.03, 0, 22, 'wall'), (-4.6, 0, -1, -.04, 0, 29, 'deck'), (0, 24, -1, -.04, 22.1, 29, 'deck'), (14.96, 29.9, 3.45, 3.75, .1, 21.6, 'wall'), *((x0, x1, 3.5, 7.2, z0, z1, 'wall') for x0, x1, z0, z1 in walls))
@@ -70,6 +71,11 @@ ROOMS = {
         views={'study': ((29.2, 1.6, 22.6), (24.6, 1.0, 17.6), 20), 'study2': ((25.0, 1.6, 16.2), (28.4, .9, 21.8), 20), 'sdesk': ((25.6, 1.55, 18.0), (27.2, .8, 19.5), 26), 'globe': ((26.4, 1.4, 21.6), (25.0, .8, 23.5), 28)}),
     'wine': dict(_LOW, boxes=((17.46, 23.48, -.015, 3.42, 16.47, 22.0),), floors={'floor': (0.0, [(17.52, 20.2, 16.47, 18.4), (17.52, 23.3, 18.4, 21.7)])}, near=('hall',), around=_low((23.6, 29.9, 15.5, 24.4), (15.9, 17.4, 16.6, 21.6)), eye=(21.9, 1.65, 17.3), box=[[20.32, 0, 16.52], [23.3, 3.4, 18.28]],
         views={'winehall': ((18.4, 1.6, 16.8), (20.4, 1.1, 21.0), 20), 'wine': ((19.9, 1.6, 21.2), (22.6, 1.1, 18.8), 20), 'whall2': ((19.2, 1.6, 21.3), (18.6, 1.2, 16.6), 20), 'wash': ((22.9, 1.6, 16.8), (21.0, 1.0, 18.2), 20)}),
+    # the stair in the core and the round room under the helipad (its things only: the ring's outside, the disc and the roof stay in the open air's light)
+    'drum': dict(boxes=((20.5, 23.26, 3.42, 7.215, 8.54, 13.66), (16.6, 26.0, 7.19, 11.2, 4.7, 14.4)), only=('core', 'drum'), models=('way',), part={'core': 'library', 'drum': 'ceiling'}, other='ceiling', floors={}, near=('gallery',),
+        around=((16.0, 27.0, 11.12, 11.5, 4.2, 14.8, 'wall'), (-.1, 30, 3.4, 3.76, 0, 22, 'wall'), (23.45, 26.4, 7.2, 7.88, 4.5, 14.3, 'wall'), (16.4, 18.45, 7.2, 7.88, 4.5, 14.3, 'wall'), (18.45, 23.45, 7.2, 7.88, 4.5, 8.36, 'wall'), (18.45, 23.45, 7.2, 7.88, 13.74, 14.3, 'wall'), *((21.3 + math.cos(a) * 5.25 - .35, 21.3 + math.cos(a) * 5.25 + .35, 7.9, 11.1, 9.4 + math.sin(a) * 5.25 - .35, 9.4 + math.sin(a) * 5.25 + .35, 'wall') for a in [math.tau * i / 48 for i in range(48)] if abs(a - math.pi / 2) > .13)),
+        eye=(21.6, 9.5, 7.4), box=[[17.4, 7.92, 5.5], [25.2, 10.85, 13.3]],
+        views={'drum': ((21.4, 9.6, 13.4), (22.4, 8.9, 6.0), 18), 'drum2': ((18.0, 9.6, 8.2), (25.0, 8.8, 9.6), 18), 'cstair': ((22.7, 5.5, 13.2), (21.8, 6.0, 9.0), 18)}),
 }
 def beside(R, x, y, z):
     """How far a place lies outside a room's boxes (0: in it)."""

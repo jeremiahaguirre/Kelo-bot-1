@@ -308,6 +308,7 @@ Audit (get_session usage, 2026-12-15): almost all cost is cache reads, the whole
 ## 5. Current status
 
 - 2026-12-28 UPDATE 4: Jeremiah approved the look of the rock drill and the quarry shift and of the new blast dust ("Yes" to both; not going live).
+- 2026-12-31 13:10 UTC JEREMIAH on the new insides of helicopter and train (BUG-773, 46464f1b1): "Yes" (the look, not yet going live). Round 11 gating: hands-mind17 4de455505, smooth-play7 f8af99728, camera-inside2 46464f1b1, la-days7 e3cd428f2.
 - 2026-12-31 12:35 UTC round 10 = f186c5c48 on trial/update4c (hands-mind17 5a6b4f9dc, camera-inside d250d0750, helicopter's own trips on today's ground, all-jobs --grown 1; 377 of 377 affected files, builds, smoke, live's six saves). Next round: hands-mind17 4de455505, smooth-play7 f8af99728 (mowing), la-days7 when READY. Blockers: BUG-778 (harvest), BUG-769, the final checks.
 - 2026-12-31 11:20 UTC JEREMIAH on the view "Inside" (BUG-773, d250d0750), the camera's place in helicopter and train: "Yes" (not yet going live). The insides themselves are rebuilt by Camera inside #2 (fix/camera-inside2) and shown again.
 - 2026-12-31 11:00 UTC round 9 = 9b8457dc0 on trial/update4c, tip 18c11cb06 (hands-mind15, BUG-774, BUG-775; 455 of 455 affected files, builds, smoke, live's six saves). The final check's list has 631 entries now (30 tows), most new ones not yet played. Join #21 goes on: tows, new entries, hands-mind16, a GROWN game (farm grown, LA open) as a second way to play the list, High frame times.

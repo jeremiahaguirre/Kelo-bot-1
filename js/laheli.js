@@ -268,7 +268,7 @@ function laHeliJoin(root, inside) {
     }
 // The far one as it stands on the pad, its blades hanging a little
 function laHeliFar(root) {
-      root.traverse(o => { if (/^blade_/.test(o.name) && !o.isMesh) { o.rotation.reorder('YZX'); o.rotation.z = -0.022; } if (o.name === 'rotor' && !o.isMesh) o.rotation.y = 0.66; });
+      root.traverse(o => { if (/^blade_/.test(o.name) && !o.isMesh) { o.rotation.reorder('YZX'); o.rotation.z = -0.022; } if (o.name === 'rotor' && !o.isMesh) o.rotation.y = 1.288; });
       root.updateMatrixWorld(true); const back = root.matrixWorld.clone().invert(), L = []; root.traverse(o => { if (o.isMesh) L.push([o, new THREE.Matrix4().multiplyMatrices(back, o.matrixWorld)]); });
       const g = new THREE.Group(), m = laHeliMerge(L, 'afar', laHeliAfar); m.name = 'far__afar'; if (m.userData.near) m.geometry.setDrawRange(m.userData.near, m.geometry.index.count - m.userData.near); g.add(m); return g;
     }
@@ -384,7 +384,7 @@ function laHeliBuild(W, floorY) {
       const N = laHeliNodes(outside), C = C_, home = { x: at.x, y: floorY + laM(P.y), z: at.z, yaw: P.yaw };
       if (C_.book) for (const k of ['book_cover', 'book_leaf']) { C_[k].position.sub(C_.book.position); C_.book.add(C_[k]); }      // (his book opens about its back)
       const small = []; cabin.traverse(o => { if (o.isMesh && LA_HELI_SMALL.test(o.name)) small.push(o); });
-      const H = { words, small, in: within, g, body, near, far, outside, cabin, N, C, home, at: { ...home, pitch: 0, roll: 0 }, door: 0, gear: 1, rpm: 0, spin: 0.66, lean: 0, belted: false, tied: 1, flying: false, aboard: false, blades: [], blur: laHeliLit(Object.assign(laHeliOne('one').clone(), { userData: laHeliOne('one').userData }), true) };
+      const H = { words, small, in: within, g, body, near, far, outside, cabin, N, C, home, at: { ...home, pitch: 0, roll: 0 }, door: 0, gear: 1, rpm: 0, spin: 1.288, lean: 0, belted: false, tied: 1, flying: false, aboard: false, blades: [], blur: laHeliLit(Object.assign(laHeliOne('one').clone(), { userData: laHeliOne('one').userData }), true) };
       // (the rings are the deck's: they stay when it flies)
       const rings = new THREE.Group(); rings.name = 'la-heli-rings'; rings.scale.setScalar(LA_U); rings.position.set(home.x, home.y, home.z); rings.rotation.y = home.yaw; rings.add(N.rings); for (let i = 1; i < 5; i++) rings.add(N['tie_' + i]); W.group.add(rings); H.rings = rings;
       // the turning blades: they thin out as they get fast, and the swept disc shows

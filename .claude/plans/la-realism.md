@@ -19,6 +19,7 @@
 
 **Numbers that made it right** (start here, then look): sun through the glass 0.5; day 1.5, tone [0.66, 1.7, 0.42]; night 0.55, colour kept 0.3, lamplight [1.12, 1, 0.76]; lamps by day 0.75; `shine` oak 0.22, walnut 0.14, leather 0.5, lacquer 0.4; `weave` cloth 1.6, plaster 0.35, floor 0.22. Fineness of the light, metres a point: small plaster 0.017, cloth 0.016, wood 0.028, walls 0.034, floor 0.022.
 
+**Doors to other rooms, halls (LA penthouse #10):** rooms far from the glass need their lamps by day: `light: { lamps: 2.4, after: 1.3 }`; what a room cannot see goes into `hides`; cloth: `linen.py lay`.
 **Any room** (since LA penthouse #9): describe it in tools/blender/penthouse/bakedrooms.py, bake with `ROOM=<name>`, name it in `LA_PH_ROOMS` (js/lapenthousebaked.js). js/labaked.js takes any room of LA. A new machine: `.claude/handoffs/la-penthouse/setup.sh`. Where two baked rooms see each other, what stands in the wall between them belongs to one of them only, or both light it.
 **Same list for every room:** nothing mirrored that has a big pattern; one oak in one light; whites white by day; no light without a lamp; every thing that is a wall for the eye is `fcamKeep`; `under` on what he stands and sits on.
 

@@ -5,4 +5,4 @@ set -e; export S=${S:-/tmp/ph}; cd "$(dirname "$0")/../../.."; H=$PWD/.claude/ha
 [ -d $S/npy/numpy ] || (cd $S/dl; python3 -m pip download numpy==1.26.4 --python-version 3.12 --only-binary=:all: --no-deps -q; python3 -m pip download pyoidn --no-deps -q; python3 -m zipfile -e numpy*.whl $S/npy; python3 -m zipfile -e pyoidn*.whl $S/oidn/w)
 [ -d $S/scans/ph/wooden_bowl_01 ] || (cd $S/scans; python3 -I $H/phget.py m 1k brass_vase_02 ceramic_vase_01 ceramic_vase_03 ceramic_vase_04 pachira_aquatica_01 potted_plant_04 wooden_bowl_01)
 export RAW=${RAW:-$S/raw} SCANS=$S/scans/ph; mkdir -p $RAW; rm -f $RAW/*.blend $RAW/glows-*.json
-bash $H/bl.sh tools/blender/penthouse/salon.py | grep pieces; for f in shell upper main roof; do bash $H/bl.sh tools/blender/penthouse/$f.py | grep pieces & done; wait; git status --short assets
+bash $H/bl.sh tools/blender/penthouse/salon.py | grep pieces; for f in shell upper main roof way; do bash $H/bl.sh tools/blender/penthouse/$f.py | grep pieces & done; wait; git status --short assets

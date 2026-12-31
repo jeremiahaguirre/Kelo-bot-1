@@ -40,7 +40,8 @@ test('called away in the middle of it nothing stays in the air', async () => {
 });
 test('the booth hook: its arm ends where the hanger rests, 5 cm out of the wall, in brass', () => {
   const g = glb('coat-hook.glb'); assert.ok(Math.abs(g.lo[2] + 0.05) < 0.001, 'the plate on the wall, 5 cm behind: ' + g.lo[2]); assert.ok(g.hi[1] > 0.02, 'turned up, the hanger cannot slide off');
-  assert.match(read('js/lahollywood.js'), /laItemGlb\('coat-hook\.glb'\)[\s\S]{0,400}m\.position\.set\(hook\.x, hook\.y, hook\.z\)/);
+  assert.match(read('js/lahollywood.js'), /laItemGlb\('coat-hook\.glb'\)[\s\S]{0,400}m\.position\.set\(hook\.x, hook\.y, hook\.z\)[\s\S]{0,300}inner\.add\(m\)/);
+  assert.doesNotMatch(read('js/lahollywood.js'), /peg\.parent !== inner/, 'the walls are joined before it comes: a stand-in is no longer there to be changed for it');
 });
 test('the campfire log: real size, bark, rings and a worn top as high as he sits', () => {
   const g = glb('campfire-log.glb'), src = read('js/pastimes.js'), r = +src.match(/PASTIME_LOG = \{ r: ([\d.]+)/)[1], top = (g.hi[1] - g.lo[1]) * 1.6;

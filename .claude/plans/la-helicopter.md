@@ -47,3 +47,7 @@ Not tied to update 4. Going live only on his own yes.
 3. marked-3.jpg (lamp cluster enlarged): "Orange is lights, red is the light housing" (orange: the long lens and both round ones; red: the gold and black round them).
 4. No picture: "Match the shape of the nose".
 All built and shown on sheet 2 (4ebfa6404); his answer to it is open.
+
+## Jeremiah, 2026-12-31
+"Make the textures and materials look better for the helicopter, specifically the exterior"
+Measure: photographs of real lacquered VIP helicopters and his drawing. The outline and the eight circles stay.

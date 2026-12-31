@@ -165,7 +165,7 @@ function glassToolRackModel() {
       // (the jacks on the first hook and the paddle on the second are the real tools he works with, glassParkTools)
       [0, 1, 2, 3, 4, 5].forEach(i => {
         const x = -0.4 + i * 0.16;
-        mmBox(g, 0.008, 0.008, i < 2 ? 0.16 : 0.06, 'steel', x, 1.0, i < 2 ? -0.05 : -0.1);   // (his own two on longer hooks: he takes them without his face in the board)
+        mmBox(g, 0.008, 0.008, 0.06, 'steel', x, 1.0, -0.1);
         if (i < 2) return;
         if (i === 5) { mmCyl(g, 0.025, 0.3, 'blue', x, 0.8, -0.1); mmCyl(g, 0.012, 0.1, 'brass', x, 0.6, -0.1); }
         else { [-1, 1].forEach(s => mmBox(g, 0.012, 0.36, 0.01, 'steel', x + s * 0.015, 0.62, -0.1, { rz: s * 0.08 })); mmCyl(g, 0.015, 0.02, 'steel', x, 0.97, -0.1, { axis: 'z' }); }
@@ -281,7 +281,7 @@ g3({ key: 'glassbench', name: "Glassblower's bench", short: "glassblower's bench
 g3({ key: 'pipewarmer', name: 'Pipe warmer (blowpipes and punties)', short: 'pipe warmer', at: { x: -6.9, z: -0.4, ry: Math.PI / 2 }, size: { w: 0.8, h: 1.31, d: 2.08 }, model: pipeWarmerModel,
   // (he stands clear of the pipes' ends, which stick out toward him)
   stand: { x: -5.56, z: -0.12 }, onBuilt: m => glassParkTools(m, 'pipewarmer') });
-g3({ key: 'glasstools', name: 'Glass tools: jacks, shears, tweezers, paddles, blocks, torch', short: 'glass tools', at: { x: -1.35, z: -2.9, ry: 0 }, size: { w: 1.6, h: 2.08, d: 0.69 }, model: glassToolRackModel, stand: { x: -1.8, z: -2.26 }, onBuilt: m => glassParkTools(m, 'glasstools') });
+g3({ key: 'glasstools', name: 'Glass tools: jacks, shears, tweezers, paddles, blocks, torch', short: 'glass tools', at: { x: -1.35, z: -2.9, ry: 0 }, size: { w: 1.6, h: 2.08, d: 0.69 }, model: glassToolRackModel, stand: { x: -1.75, z: -2.4 }, onBuilt: m => glassParkTools(m, 'glasstools') });
 g3({ key: 'glassbins', name: 'Cullet, frit and colour rod bins', short: 'glass bins', at: { x: -3.8, z: 1.6, ry: Math.PI }, size: { w: 2.56, h: 1.09, d: 0.74 }, model: glassBinsModel });
 g3({ key: 'glasssafety', name: 'Fire extinguisher, gas meter and safety gear', short: 'glass safety', at: { x: -7.7, z: 1.0, ry: Math.PI / 2 }, size: { w: 1.66, h: 2.32, d: 0.35 }, model: glassSafetyModel });
 g3({ key: 'fumehood', name: 'Fume extraction hood', short: 'fume hood', at: { x: -5.5, z: -6.3, ry: 0 }, size: { w: 0.2, h: 0.2, d: 0.2 }, stand: { x: -5.5, z: -4.4 },
@@ -313,8 +313,8 @@ const GLASS_PARKS = {
   blowpipe: { at: 'pipewarmer', butt: [-0.15, 0.8, 0.65], dir: [0, 0, -1], roll: 0 },
   punty: { at: 'pipewarmer', butt: [-0.05, 0.8, 0.65], dir: [0, 0, -1], roll: 0 },
   // (hung on the tool rack's hooks, handle up; the block stands in its bucket of water, handle up)
-  jacks: { at: 'glasstools', butt: [-0.4, 1.0, 0.02], dir: [0, -1, 0], roll: Math.PI / 2 },
-  paddle: { at: 'glasstools', butt: [-0.24, 1.02, 0.02], dir: [0, -1, 0], roll: Math.PI / 2 },
+  jacks: { at: 'glasstools', butt: [-0.4, 1.0, -0.07], dir: [0, -1, 0], roll: Math.PI / 2 },
+  paddle: { at: 'glasstools', butt: [-0.24, 1.02, -0.07], dir: [0, -1, 0], roll: Math.PI / 2 },
   block: { at: 'glasstools', butt: [0.3, 0.92, 0.05], dir: [0, -1, 0], roll: 0 }
 };
 

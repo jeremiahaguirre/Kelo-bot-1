@@ -24,6 +24,11 @@ it('the trailer on its hitch and what stands on it belong to it; one parked besi
   const trailer = put('t', box(8, 1, 3), -8, 0, 0), dozer = put('d', box(5, 4, 3), -8, 1, 0), other = put('o', box(5, 3, 2), 0, 0, 5); ctx.state.tripState.hitch = { tow: 'v', trailer: 't' }; scene.updateMatrixWorld(true);
   go(8); for (const o of [trailer, dozer]) { assert.ok(ctx.fcamRigOwns(o.children[0])); assert.ok(seen(o) <= 0.9); } assert.ok(!ctx.fcamRigOwns(other.children[0]));
 });
+it('what he tows on the chain or the wheel-lift belongs to it while he drives, and not another one\'s load', () => {
+  const { ctx, scene, box, go, seen } = world(), M = ctx.vehicleMeshes, g = new THREE.Group(); g.add(box(5, 2, 2)); g.position.set(-14, 0, 0); scene.add(g); M.p = g; scene.updateMatrixWorld(true);
+  ctx.maintTow = { tow: { id: 'v' }, v: { id: 'p' } }; go(8); assert.ok(ctx.fcamRigOwns(g.children[0])); assert.ok(seen(g) <= 0.9, 'whole in the picture');
+  ctx.maintTow = { tow: { id: 'x' }, v: { id: 'p' } }; go(8); assert.ok(!ctx.fcamRigOwns(g.children[0]));
+});
 it('a wagon he backs up to is in the picture with it, and from no further off than it stands now', () => {
   const run = coupling => { const { ctx, scene, box, go, seen } = world(), wagon = new THREE.Group(), g = ctx.exploreCam.goal; wagon.add(box(11, 3, 4)); wagon.position.set(-22, 0, 0); wagon.userData.vsVehicle = true; scene.add(wagon); ctx.farmImplMeshes = { wagon }; ctx.farmImplState = { coupling }; scene.updateMatrixWorld(true);
     go(6); assert.ok(seen(wagon) <= 0.95, 'in sight as he backs up'); go(4, t => { wagon.position.x = -22 + t * 3.4; }); const at = go(4).dist; assert.ok(seen(wagon) <= 0.9); return at; };

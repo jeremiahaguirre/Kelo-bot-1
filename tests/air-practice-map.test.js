@@ -3,7 +3,8 @@
 const { test } = require('node:test'), assert = require('node:assert/strict'), fs = require('node:fs'), path = require('node:path'), vm = require('node:vm');
 const read = f => fs.readFileSync(path.join(__dirname, '../js', f), 'utf8');
 const world = (o = {}) => { const src = read('vehicles.js'), sk = read('skills.js');
-  const c = vm.createContext(Object.assign({ Math, WORLD_MIN_X: -60, WORLD_MAX_X: 86, WORLD_VALLEY_MIN_Z: -44, WORLD_MAX_Z: 10, WATER_LEVEL: -1, PAD_RADIUS: 4.8, state: { vehicles: [] }, SITE: { valley: { minX: -360, maxX: 680, minZ: -1500, maxZ: 40 }, railCorridor: { pts: [[122, -100], [122, 0]] } },
+  let r = 7; const M = Object.create(Math); M.random = () => (r = (r * 16807) % 2147483647) / 2147483647;   // (the same dice every time)
+  const c = vm.createContext(Object.assign({ Math: M, WORLD_MIN_X: -60, WORLD_MAX_X: 86, WORLD_VALLEY_MIN_Z: -44, WORLD_MAX_Z: 10, WATER_LEVEL: -1, PAD_RADIUS: 4.8, state: { vehicles: [] }, SITE: { valley: { minX: -360, maxX: 680, minZ: -1500, maxZ: 40 }, railCorridor: { pts: [[122, -100], [122, 0]] } },
     getAnalyticalGroundHeight: () => 0.1, worldObstacles: [], flyTopAt: () => 0.1, sitePolylineDistance: (p, x) => Math.abs(x - 122), offLimits: () => null, vsLivingNear: () => {},
     AIR_SLOTS: [[205, -182]], BALLOON_SLOTS: [[-70, 0]], openGroundAt: () => false, openGroundNear: () => ({ x: 60, z: -40 }) }, o));
   const cut = (s, a, b) => { const i = s.indexOf(a), j = s.indexOf(b, i); assert.ok(i >= 0 && j > i, a); return s.slice(i, j); };

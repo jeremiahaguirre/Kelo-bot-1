@@ -83,18 +83,20 @@ def lend(small, big):
             for f in me.polygons:
                 u = place(f.center)[1] if d > .25 else whole
                 for i in f.loop_indices: L[i].uv = u
+def finer(f):
+    """The same file with only the finer of its two sets of triangles (lod.mjs): the coarser lay within a millimetre of it and threw black on it."""
+    b = open(f, 'rb').read(); n = int.from_bytes(b[12:16], 'little'); G = json.loads(b[20:20+n]); cut = 0
+    for m in G['meshes']:
+        near = (m.get('extras') or {}).get('near')
+        if near: G['accessors'][m['primitives'][0]['indices']]['count'] = near; cut += 1
+    j = json.dumps(G).encode(); j += b' '*(-len(j) % 4); rest = b[20+n:]; t = tempfile.mktemp('.glb'); open(t, 'wb').write(b[:8]+(20+len(j)+len(rest)).to_bytes(4, 'little')+len(j).to_bytes(4, 'little')+b[16:20]+j+rest); say('only the finer triangles of', cut, 'of', len(G['meshes'])); return t
 def hull(sc):
     """The machine round it: it keeps the sky out but for its windows. Its door's inner lining comes in here too: [(object, its material)]."""
-    old = set(bpy.data.objects); bpy.ops.import_scene.gltf(filepath=os.path.join(OUT, 'outside.glb')); new = [o for o in bpy.data.objects if o not in old]; bpy.context.view_layer.update(); lining = []; glass = surface('glasspane'); hullm = bpy.data.materials.new('hull'); hullm.use_nodes = True; hullm.node_tree.nodes['Principled BSDF'].inputs['Base Color'].default_value = (.02, .03, .05, 1)
+    old = set(bpy.data.objects); bpy.ops.import_scene.gltf(filepath=finer(os.path.join(OUT, 'outside.glb'))); new = [o for o in bpy.data.objects if o not in old]; bpy.context.view_layer.update(); lining = []; glass = surface('glasspane'); hullm = bpy.data.materials.new('hull'); hullm.use_nodes = True; hullm.node_tree.nodes['Principled BSDF'].inputs['Base Color'].default_value = (.02, .03, .05, 1)
     def own(k):
         n = 'door '+k; m = bpy.data.materials.get(n) or bpy.data.materials.new(n); m.use_nodes = True; q = m.node_tree.nodes['Principled BSDF']; q.inputs['Base Color'].default_value = (*rgb(LOOKS['tints'][k]), 1); q.inputs['Metallic'].default_value = 0 if k == 'dark' else 1; q.inputs['Roughness'].default_value = .35; return m
     for o in new:
         if o.type != 'MESH': continue
-        # (the file holds two sets of triangles, lod.mjs: only the finer; the coarser lay within a millimetre of it and threw black on it)
-        E_ = o.data; near = E_.get('near')
-        if near:
-            a, b, c = int(near)//3, int(E_.get('drawn', 0))//3, int(E_.get('hid', 0))//3; bm = bmesh.new(); bm.from_mesh(E_); bm.faces.ensure_lookup_table(); bmesh.ops.delete(bm, geom=[f for f in bm.faces if not (f.index < a or b and b <= f.index < b+c)], context='FACES'); bm.to_mesh(E_); bm.free()
-        else: say('no two sets in', o.name)
         k = o.data.materials[0].name.split('.')[0]; part = o.parent.name.split('.')[0]; W = o.matrix_world.copy(); piv = o.parent.matrix_world.copy(); o.parent = None; o.data.transform(W); o.matrix_world = Matrix.Identity(4)
         if part == 'door' and k in ('navyleather', 'leather', 'lining'): lining.append((o, 'doorquilt' if k == 'leather' else k)); PIV[0] = piv; continue
         if part in ('rotor', 'shade') or part.startswith(('blade', 'tie', 'rings')): bpy.data.objects.remove(o); continue
@@ -154,7 +156,7 @@ def run(cab):
     SKY, SUN = 3.2, 3.0
     if LOOK:
         for q in P: q.hide_render = q['part'] == 'belt'; q.data.use_auto_smooth = True; q.data.auto_smooth_angle = math.radians(48); q.data.polygons.foreach_set('use_smooth', [True]*len(q.data.polygons))
-        V = {"chair": ((1.05, 1.95, .1), (-.35, 1.55, -.68), 32), 'aft': ((2.38, 2.12, .02), (-1, 1.45, 0), 17), 'fwd': ((-.62, 2.12, 0), (3, 1.55, 0), 17), 'seat': ((1.55, 2.15, .72), (-.35, 1.5, -.68), 24), 'low': ((1.2, 1.75, -.62), (-.2, 1.25, .72), 28), 'door': ((2.0, 1.95, .75), (-.1, 1.7, -1.0), 20), 'his': ((-.36, 2.10, -.60), (1.7, 1.5, .1), 18), 'gull': ((.9, 1.95, .75), (.62, 1.75, -1.2), 17), 'wash': ((-1.05, 2.45, -.45), (-1.7, 1.55, .75), 15), 'ledge': ((.2, 2.0, .1), (-.1, 1.62, 1.1), 24), 'shelf': ((.35, 2.1, -.45), (-.45, 1.62, -1.1), 26)}
+        V = {"chair": ((1.05, 1.95, .1), (-.35, 1.55, -.68), 32), 'aft': ((2.38, 2.12, .02), (-1, 1.45, 0), 17), 'fwd': ((-.62, 2.12, 0), (3, 1.55, 0), 17), 'seat': ((1.55, 2.15, .72), (-.35, 1.5, -.68), 24), 'low': ((1.2, 1.75, -.62), (-.2, 1.25, .72), 28), 'door': ((2.0, 1.95, .75), (-.1, 1.7, -1.0), 20), 'his': ((-.36, 2.10, -.60), (1.7, 1.5, .1), 18), 'gull': ((.9, 1.95, .75), (.62, 1.75, -1.2), 17), 'foot': ((.75, 1.75, -.35), (.9, 1.2, -1.2), 17), 'wash': ((-1.05, 2.45, -.45), (-1.7, 1.55, .75), 15), 'ledge': ((.2, 2.0, .1), (-.1, 1.62, 1.1), 24), 'shelf': ((.35, 2.1, -.45), (-.45, 1.62, -1.1), 26)}
         for n in os.environ.get('VIEWS', 'aft,aft@n').split(','):
             a, b, l = V[n.split('@')[0]]; night = n.endswith('@n'); shine(0 if night else SKY, 0 if night else SUN, 1 if night else .3); jpg(cam_picture(a, b, l, (1000, 580), SPP), f"{LOOK}/{n.replace('@', '-')}.jpg", .9 if night else 1.7); say(n)
         return

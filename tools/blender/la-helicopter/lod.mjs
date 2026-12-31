@@ -13,6 +13,18 @@ const SMALL = .0063;
 const [NEAR, OFF] = process.argv.slice(2, 4).map(Number);
 // (is it small? asked of a mesh of the file at hand)
 let G; const small = (m, p) => NEAR < OFF && !/lacquer|sapphire|steelblue|smoked|^k:/.test(G.materials[p.material].name) && !/^(body|door|fan)__gold/.test(m.name), pad4 = b => Buffer.concat([b, Buffer.alloc((4 - b.length % 4) % 4)]);
+// (the measure is a mean one: a corner that would lie more than WORST off the coarser triangles is kept, and it is done again)
+const WORST = .0075, off1 = (q, a, b, c) => { const s = (u, v) => [u[0] - v[0], u[1] - v[1], u[2] - v[2]], d = (u, v) => u[0] * v[0] + u[1] * v[1] + u[2] * v[2], ab = s(b, a), ac = s(c, a), ap = s(q, a), d1 = d(ab, ap), d2 = d(ac, ap), bp = s(q, b), d3 = d(ab, bp), d4 = d(ac, bp), cp = s(q, c), d5 = d(ab, cp), d6 = d(ac, cp), vc = d1 * d4 - d3 * d2, vb = d5 * d2 - d1 * d6, va = d3 * d6 - d5 * d4; let v, w;
+  if (d1 <= 0 && d2 <= 0) v = w = 0; else if (d3 >= 0 && d4 <= d3) { v = 1; w = 0; } else if (vc <= 0 && d1 >= 0 && d3 <= 0) { v = d1 / (d1 - d3); w = 0; } else if (d6 >= 0 && d5 <= d6) { v = 0; w = 1; } else if (vb <= 0 && d2 >= 0 && d6 <= 0) { v = 0; w = d2 / (d2 - d6); } else if (va <= 0 && d4 - d3 >= 0 && d5 - d6 >= 0) { w = (d4 - d3) / (d4 - d3 + d5 - d6); v = 1 - w; } else { const k = 1 / (va + vb + vc); v = vb * k; w = vc * k; }
+  return Math.hypot(...ap.map((x, i) => x - ab[i] * v - ac[i] * w)); };
+function held(A, make, pos, c) {
+  const lock = new Uint8Array(c), at = i => [pos[i * 3], pos[i * 3 + 1], pos[i * 3 + 2]], key = i => at(i).map(v => Math.round(v * 1e5)).join(); let B = make(null);
+  for (let n = 0; n < 6; n++) {
+    const T = []; for (let i = 0; i < B.length; i += 3) T.push([at(B[i]), at(B[i + 1]), at(B[i + 2])]); const bad = new Set();
+    for (const i of new Set(A)) { const q = at(i); let best = 1; for (const t of T) { let skip = false; for (let k = 0; k < 3 && !skip; k++) skip = Math.min(t[0][k], t[1][k], t[2][k]) - q[k] > best || q[k] - Math.max(t[0][k], t[1][k], t[2][k]) > best; if (!skip) best = Math.min(best, off1(q, ...t)); if (best < WORST) break; } if (best >= WORST) bad.add(key(i)); }
+    if (!bad.size) break; for (let i = 0; i < c; i++) if (bad.has(key(i))) lock[i] = 1; B = make(lock); console.log('kept', bad.size, 'corners more');
+  } return B;
+}
 for (const f of process.argv.slice(4)) {
   const b = fs.readFileSync(f), n = b.readUInt32LE(12); G = JSON.parse(b.subarray(20, 20 + n).toString()); const at = 28 + n;
   const again = G.asset.extras && G.asset.extras.lod; if (again && !process.env.AGAIN) continue;
@@ -23,8 +35,8 @@ for (const f of process.argv.slice(4)) {
     const P = bytes(p.attributes.POSITION), N = bytes(p.attributes.NORMAL), X = bytes(p.indices), c = P.a.count, I = new Uint32Array(again && m.extras && m.extras.near || X.a.count), pos = new Float32Array(c * 3), nor = new Float32Array(c * 3);
     for (let i = 0; i < I.length; i++) I[i] = X.w === 4 ? X.buf.readUInt32LE(i * 4) : X.buf.readUInt16LE(i * 2);
     for (let i = 0; i < c * 3; i++) { pos[i] = P.buf.readFloatLE(i * 4); nor[i] = N.buf.readInt8((i / 3 | 0) * N.w + i % 3) / 127; }
-    const less = (from, far, slope, how) => { const [r] = S.simplifyWithAttributes(from, pos, 3, nor, 3, [slope, slope, slope], null, 0, far, ['ErrorAbsolute', ...how]); return r.length ? r : from; };
-    const A = less(I, NEAR, NEAR * 4, []), B = small(m, p) ? less(A, SMALL, SMALL * .4, ['Permissive', 'LockBorder']) : less(A, OFF * (/body__gold/.test(m.name) ? .62 : /body__lacquer/.test(m.name) ? .85 : 1), OFF * 1.2, ['Permissive', 'LockBorder']); was += I.length / 3; near += A.length / 3; off += B.length / 3;
+    const less = (from, far, slope, how, lock = null) => { const [r] = S.simplifyWithAttributes(from, pos, 3, nor, 3, [slope, slope, slope], lock, 0, far, ['ErrorAbsolute', ...how]); return r.length ? r : from; };
+    const A = less(I, NEAR, NEAR * 4, []), B = /^body__(lacquer|sapphire|gold)$/.test(m.name) && NEAR < OFF ? held(A, l => less(A, OFF * (/gold/.test(m.name) ? .62 : 1), OFF * 1.2, ['Permissive', 'LockBorder'], l), pos, c) : small(m, p) ? less(A, SMALL, SMALL * .4, ['Permissive', 'LockBorder']) : less(A, OFF, OFF * 1.2, ['Permissive', 'LockBorder']); was += I.length / 3; near += A.length / 3; off += B.length / 3;
     const one = NEAR >= OFF, id = new Map(), keep = [], J = (one ? [...B] : [...A, ...B]).map(i => { if (!id.has(i)) { id.set(i, keep.length); keep.push(i); } return id.get(i); }), wide = keep.length > 65535;
     for (const k in p.attributes) { const q = bytes(p.attributes[k]); if (k === 'COLOR_0' && q.a.componentType === 5123) { const c8 = Buffer.alloc(q.a.count * 4); for (let i = 0; i < q.a.count * 4; i++) { const v = q.buf.readUInt16LE((i >> 2) * q.w + (i & 3) * 2) / 65535; c8[i] = Math.round(255 * (i % 4 === 3 ? v : v <= 0.0031308 ? v * 12.92 : 1.055 * v ** (1 / 2.4) - 0.055)); } q.buf = c8; q.w = 4; q.a = { ...q.a, componentType: 5121, normalized: true, type: 'VEC4' }; q.v = { ...q.v, byteStride: 4 }; } p.attributes[k] = add(Buffer.concat(keep.map(i => q.buf.subarray(i * q.w, (i + 1) * q.w))), { ...q.a, count: keep.length, ...(k === 'POSITION' ? { min: [0, 1, 2].map(j => keep.reduce((s, i) => Math.min(s, pos[i * 3 + j]), 1e9)), max: [0, 1, 2].map(j => keep.reduce((s, i) => Math.max(s, pos[i * 3 + j]), -1e9)) } : {}) }, q.v); }
     const x = Buffer.alloc(J.length * (wide ? 4 : 2)); J.forEach((v, i) => (wide ? x.writeUInt32LE(v, i * 4) : x.writeUInt16LE(v, i * 2)));

@@ -202,7 +202,10 @@ function smtMove(o, dx = 0, dy = 0, dz = 0) { if (!o) return; const h = o.userDa
 // Something opened or shut by its grip, his hands on it all the way: set(k) poses it, k 0 shut to 1 open
 async function smtOpen(ctx, set, from, to, ms = 1100) {
       const free = wshHands(() => { const l = smtMark(ctx.model, 'handle', -0.09), r = smtMark(ctx.model, 'handle', 0.09); return l && r ? wshPair(l, r) : null; });
-      try { await ctx.wait(450); await ctx.animate(ms, k => set(from + (to - from) * k * k * (3 - 2 * k))); set(to); } finally { free(); }
+      // (a lid that swings up on its hinge comes up right before his face: he leans back from it; its edge went 14 cm into his head at the laser, 3 at the mill)
+      const u = ctx.model.userData, T = typeof indoorTrip !== 'undefined' && indoorTrip.active && (u.lid || u.travel) ? indoorTrip : null, was = T && T.pose, back = T && (() => { keloBody.rotation.x = -0.16; keloHead.rotation.x = -0.05; });
+      if (T) T.pose = back;
+      try { await ctx.wait(450); await ctx.animate(ms, k => set(from + (to - from) * k * k * (3 - 2 * k))); set(to); } finally { free(); if (T && T.pose === back) T.pose = was || null; }
     }
 const SMT_SET = {
   paste: u => k => smtMove(u.hood, 0, k * 0.34 * SMT_U, 0),            // the shutter, straight up

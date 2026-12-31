@@ -1993,6 +1993,7 @@ function scheduleNextOrganicImpulse(soon = false) {
             || (typeof choreRunning !== 'undefined' && Boolean(choreRunning))   // (a chore, or sitting with his book: js/chores.js, js/reading.js)
             // (a drive from the walk up to it to the climb out: standing beside the low-loader while its way was planned, the caller's flags went)
             || (typeof vehDriveRunning !== 'undefined' && Boolean(vehDriveRunning)) || (typeof keloDrivesUnderWay !== 'undefined' && Boolean(keloDrivesUnderWay))
+            || (typeof wayWaiting === 'function' && wayWaiting())   // (standing by a way that is shut, js/findaway.js: he is still at that job. After 45 s of it the flags went and he took up something else)
             || Boolean(state.riding);   // (at the wheel: not free, and no flag is stale for it)
           if (!keloIsFree() && !state.isWalking && !state.isSleeping && !onLATrip && !realJob) {
             if (!_busyStuckSince) _busyStuckSince = Date.now();

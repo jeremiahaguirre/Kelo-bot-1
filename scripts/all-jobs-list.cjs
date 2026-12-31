@@ -52,7 +52,7 @@ async function prepare(prep, wait, put, opts) {
   const own = n => { if (!ownedItemNames().includes(n)) state.belongings.push({ name: n, category: 'vehicle', at: Date.now() }); if (!state.vehicles.some(v => v.name === n)) registerVehicle(n); };
   ['A dump truck', 'A pickup truck', 'A KX308 excavator', 'A concrete mixer truck', 'A motor grader with a 14 ft moldboard', 'A tracked asphalt paver with a heated screed', 'A heavy wrecker tow truck', 'A rowboat', 'A canoe', 'A kayak', 'A boat trailer', 'A snowmobile', 'A mountain bike', 'An electric forklift', 'Home-built ultralight airplane',
     'A helicopter', 'A hot air balloon', 'A low-loader: a heavy-haul tractor unit with a detachable-gooseneck lowboy trailer', 'A bulldozer'].forEach(own); if (quarry) ['A jaw crusher', 'A screening plant'].forEach(own);   // (these two stand on the ground beside Workshop Road and shut it to the trucks)
-  if (grown) { [...TRAILER_KINDS.filter(k => k.key !== 'lowboy').map(k => k.ask), FORKLIFT_NORTH_NAME, SCOOTER_NAME].forEach(own);   // (the lowboy trailer is what he ordered before there was a low-loader)
+  if (grown) { [...TRAILER_KINDS.filter(k => k.key !== 'lowboy').map(k => k.ask), SCOOTER_NAME].forEach(own);   // (the lowboy trailer is what he ordered before there was a low-loader)
     for (const k in RW_GEAR) { const g = RW_GEAR[k]; if (g.kind === 'vehicle' && !state.vehicles.some(v => g.re.test(v.name))) own(g.ask); }
     const api = globalThis.keloLongTermApi, lt = api.loadLongTerm(window.localStorage); lt.laLoftUnlocked = true; api.saveLongTerm(lt, window.localStorage); }
   walletEarn(200000, 'test', 'test');

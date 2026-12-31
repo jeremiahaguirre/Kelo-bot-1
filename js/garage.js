@@ -79,7 +79,8 @@ gh({ key: 'press', name: 'Hydraulic shop press (20 t)', short: 'shop press', at:
 gh({ key: 'partswasher', name: 'Spray-cabinet parts washer', short: 'parts washer', at: { x: 13.0, z: -11.4, ry: 0 }, size: { w: 1.6, h: 2.4, d: 1.5 }, skill: 'Cleaning parts', model: partsWasherModel });
 gh({ key: 'compressor', name: '80-gallon air compressor', short: 'air compressor', at: { x: -14.6, z: -7.5, ry: Math.PI / 2 }, size: { w: 3, h: 2, d: 1 }, skill: 'Running the air system', model: compressorModel });
 gh({ key: 'airtools', name: 'Air tools: impact wrench, air jack, sandblaster', short: 'air tools', at: { x: 14.95, z: 10.9, ry: -Math.PI / 2 }, size: { w: 1.4, h: 1.7, d: 0.8 }, skill: 'Using air tools', model: airToolsModel });
-gh({ key: 'hallmig', name: 'MIG welder on its cart', short: 'MIG welder', at: { x: 8.1, z: -7.4, ry: Math.PI / 2 }, size: { w: 0.8, h: 1.6, d: 1.6 }, skill: 'MIG and TIG welding', model: migTigModel });
+// (it faces the aisle: turned to the four-post lift his place before it lay in the lift's own footprint, and from the gloves two steps off he went 27 m round to it, BUG-791)
+gh({ key: 'hallmig', name: 'MIG welder on its cart', short: 'MIG welder', at: { x: 8.1, z: -7.4, ry: -Math.PI / 2 }, size: { w: 0.8, h: 1.6, d: 1.6 }, skill: 'MIG and TIG welding', model: migTigModel });
 // The bicycle's stand, in bay 3 before the cabinets (js/bikestand.js): posts: its foot plate, and the arm at his chest
 gh({ key: 'bikestand', name: 'Bicycle repair stand', short: 'repair stand', at: { x: 1.5, z: -5.6, ry: 0 }, size: { w: 1.5, h: 1.95, d: 0.98 }, posts: [{ x: 0.23, z: 0, r: 0.55 }, { x: 0.8, z: 0, r: 0.2 }], skill: 'Working on bicycles', model: () => bikeStandDrawn(), stand: { x: 4.1, z: -5.6 } });
 // The garage itself: what the AI or a visitor asks for ("change the truck's oil")

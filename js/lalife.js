@@ -441,7 +441,7 @@ LA_ACTIVITIES.push({
     // (nothing new left: rather where there is something he has not had just now)
     const fresh = unseen.length ? [] : ids.filter(id => !laPlaceRests(id) && LA_ACTIVITIES.some(a => a.place === id && laFresh(a) >= 0.2 && a.weight(W) > 0));
     // (nor that: where he has not been for hours, or where he was longest ago)
-    const other = ids.filter(id => !laPlaceRests(id)), pool = unseen.length ? unseen : fresh.length ? fresh : other.length ? other : ids.sort((a, b) => laBeenAt(a) - laBeenAt(b)).slice(0, 3);
+    const other = ids.filter(id => !laPlaceRests(id) && (typeof laFrOpen !== 'function' || laFrOpen(id))), pool = unseen.length ? unseen : fresh.length ? fresh : other.length ? other : ids.sort((a, b) => laBeenAt(a) - laBeenAt(b)).slice(0, 3);
     const id = pool[Math.floor(Math.random() * pool.length)];
     if (!(await laGoTo(id, W))) return;
     laDiscoverHere(id, W);

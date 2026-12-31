@@ -91,8 +91,6 @@ function laKitsReady() { return Promise.race([Promise.all([laRoofKitLoad(), laPa
 
 // (after the rain's own part, js/matterstate.js: what soaks the water up is dark, never a mirror)
 const LA_SOAKS = '#include <emissivemap_fragment>\n\troughnessFactor = max( roughnessFactor, 0.8 );';
-// Instanced plants in squares, so what is behind the viewer costs nothing: each square and kind is a draw, so the few and the far ones lie in large squares.
-const LA_SCRUB_SQUARE = { grass: 260, lump: 520 };
 // Many plants of one kind, drawn by how far each one is: near ones whole, far ones in the same plant's plain shape
 // (tools/blender/nature, *_far), those out of sight not at all; and in the sun's shadow picture only those whose shadow can fall in
 // it (its box is 46 units each way, js/realism.js). `im` holds them all: with keep it stays in the scene for whoever walks into
@@ -126,7 +124,7 @@ function laSpread(W, g, im, { near, seen = Infinity, keep = false }) {
         X.set(0, 1, 0).cross(L); if (X.lengthSq() < 1e-6) X.set(1, 0, 0); else X.normalize(); Y.crossVectors(L, X);
         const ball = im.geometry.boundingSphere, ox = sun ? W.group.position.x - T.x : 0, oz = sun ? W.group.position.z - T.z : 0, oy = sun ? W.group.position.y - T.y : 0;
         for (let i = 0; i < n; i++) {
-          const k = i * 16, x = at[k + 12], z = at[k + 14], d = Math.hypot(x - cx, z - cz); let v = d < near ? 1 : d < seen ? 2 : 0;
+          const k = i * 16, x = at[k + 12], z = at[k + 14], d = Math.hypot(x - cx, z - cz); let v = d >= seen ? 0 : d < near ? 1 : 2;
           if (v && cast && sun) {
             const tall = Math.hypot(at[k + 4], at[k + 5], at[k + 6]), big = ball.radius * Math.max(tall, Math.hypot(at[k], at[k + 1], at[k + 2])) + r + LA_SPREAD.SPARE, px = x + ox, py = at[k + 13] + ball.center.y * tall + oy, pz = z + oz;
             if (Math.abs(px * X.x + py * X.y + pz * X.z) < big && Math.abs(px * Y.x + py * Y.y + pz * Y.z) < big) v += 2;
@@ -141,7 +139,7 @@ function laSpread(W, g, im, { near, seen = Infinity, keep = false }) {
             for (let i = 0; i < n; i++) if (kind[i] === want) { for (let j = 0, k = i * 16, o = c * 16; j < 16; j++) A[o + j] = at[k + j]; if (C) for (let j = 0; j < 3; j++) C[c * 3 + j] = tone[i * 3 + j]; c++; }
             if (!pass) m.userData.lane = c;
           }
-          m.count = c; m.instanceMatrix.clearUpdateRanges(); m.instanceMatrix.addUpdateRange(0, c * 16); m.instanceMatrix.needsUpdate = true;
+          m.count = c; m.visible = c > 0; m.instanceMatrix.clearUpdateRanges(); m.instanceMatrix.addUpdateRange(0, c * 16); m.instanceMatrix.needsUpdate = true;
           if (C) { m.instanceColor.clearUpdateRanges(); m.instanceColor.addUpdateRange(0, c * 3); m.instanceColor.needsUpdate = true; }
         }
       };
@@ -179,8 +177,8 @@ function laGardenPlants(g, list) {
 function laScrubPlant(W, g, list) {
       const K = LA_SCRUB_KIT.geo; if (!K) return;
       if (W.plantLater) { list.forEach(p => W.plantLater.brush.push(p)); return; }
-      const mat = laLeafMaterial(LA_SCRUB_KIT.map), sets = new Map(), near = [];
-      list.forEach(p => { if (!K[p.kind]) return; const w = LA_SCRUB_SQUARE[p.kind] || 1040, k = LA_SPREAD_NEAR[p.kind] ? p.kind : p.kind + Math.floor(p.x / w + 0.5) + ',' + Math.floor(p.z / w + 0.5);   /* (the town lies in the middle of one, not on the corner of four) */ if (!sets.has(k)) sets.set(k, []); sets.get(k).push(p); });
+      const mat = laLeafMaterial(LA_SCRUB_KIT.map), sets = new Map();
+      list.forEach(p => { if (!K[p.kind]) return; if (!sets.has(p.kind)) sets.set(p.kind, []); sets.get(p.kind).push(p); });
       const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), v = new THREE.Vector3(), sc = new THREE.Vector3(), up = new THREE.Vector3(0, 1, 0), tint = new THREE.Color();
       for (const ps of sets.values()) {
         const kind = ps[0].kind, im = new THREE.InstancedMesh(K[kind].clone(), mat, ps.length);
@@ -189,13 +187,10 @@ function laScrubPlant(W, g, list) {
         if (kind !== 'oak' && kind !== 'rock') im.userData.solidPass = 'dry brush out on the land: it gives way';
         if (kind !== 'oak') im.raycast = () => {};   // (no ray asks for brush: one through thousands of leaves took as long as through the town)
         im.computeBoundingSphere();
-        if (LA_SPREAD_NEAR[kind]) { im.userData.farGeo = K[kind + '_far']; if (kind === 'oak') g.add(im); laSpread(W, g, im, { near: LA_SPREAD_NEAR[kind], seen: LA_SCRUB_SEEN[kind], keep: kind === 'oak' }); continue; }
-        g.add(im); if (LA_SCRUB_SEEN[kind]) near.push({ im, c: im.boundingSphere.center, r: LA_SCRUB_SEEN[kind] + im.boundingSphere.radius });
+        const far = LA_SPREAD_NEAR[kind], solid = kind === 'oak' || kind === 'rock'; if (far) im.userData.farGeo = K[kind + '_far']; if (solid) g.add(im);
+        // (drawn after the houses and walls, before the ground: brush behind them is not worked out)
+        laSpread(W, g, im, { near: far || Infinity, seen: LA_SCRUB_SEEN[kind], keep: solid }).forEach(m => { m.renderOrder = 5e4; });
       }
-      // (looked at four times a second: out of sight it is not drawn at all)
-      let next = 0;
-      const look = t => { if (t < next && next - t < 1) return; next = t + 0.25; const c = camera.position, o = W.group.position; for (const q of near) q.im.visible = Math.hypot(c.x - o.x - q.c.x, c.z - o.z - q.c.z) < q.r; };
-      if (near.length) W.ticks.push(look);
     }
 // Hills, land and medians, three plantings of palms: all of a kind is one drawing, made when the last of them has said where
 function laPlantAll(W) {
@@ -204,7 +199,7 @@ function laPlantAll(W) {
       if (L.brush.length) laScrubPlant(W, W.group, L.brush);
     }
 // How far off a plant is still seen, in units: a tuft of 0.5 m there is under two pixels high, a bush under four
-const LA_SCRUB_SEEN = { grass: 260, sage: 460, buck: 460 };
+const LA_SCRUB_SEEN = { grass: 400, sage: 460, buck: 460 };
 // Groups, not dots: a bush stands where the land's own noise says a thicket is, with one to four of its kind close by and dry
 // grass round their feet; grass alone, in twos and threes, where it is open.
 // box: LA-local x0, x1, z0, z1; tries: how many places are asked; free(x, z): may one stand there; scale by distance

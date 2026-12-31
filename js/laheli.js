@@ -73,10 +73,10 @@ function laHeliScreens() {
       });
     }
 // The cabin's surfaces, one list for Blender and the game (tools/blender/la-helicopter/cabinbake.py reads it out of this file: plain JSON between the marks).
-// scan: its pictures in assets/textures/scans, wide: the metres they fill; tints: the colour of what the scripts call so, over the picture or by itself
+// scan: its pictures in assets/textures/scans, wide: the metres they fill; tone: laid over them in the game (the penthouse's walnut is lighter); tints: the colour of what the scripts call so, over the picture or by itself
 const LA_HELI_LOOKS = /*looks*/ {
   "hide": { "scan": "hide", "wide": 0.3, "rough": 0.95, "finish": "leather" }, "quilt": { "scan": "quilt", "wide": [0.3, 0.32], "rough": 0.95, "finish": "leather" }, "suede": { "scan": "suede", "wide": 0.285, "finish": "canvas" },
-  "walnut": { "scan": "walnut", "wide": 0.8, "rough": 0.62, "finish": "darkwood" }, "pile": { "scan": "pile", "wide": 0.5, "bump": 1.3, "finish": "carpet" }, "portoro": { "scan": "portoro", "wide": 0.9, "finish": "marble" },
+  "walnut": { "scan": "walnut", "tone": "#bcbdbf", "wide": 0.8, "rough": 0.62, "finish": "darkwood" }, "pile": { "scan": "pile", "wide": 0.5, "bump": 1.3, "finish": "carpet" }, "portoro": { "scan": "portoro", "wide": 0.9, "finish": "marble" },
   "metal": { "rough": 0.27, "metal": 1, "finish": "brass" }, "paint": { "rough": 0.5, "finish": "painted" },
   "tints": { "leather": "#fbf3e6", "navyleather": "#3d4f82", "case": "#9a6a44", "lining": "#f6ead2", "soffit": "#44558c", "gold": "#d9b06a", "bronze": "#b0834a", "steel": "#c3c7cb", "starline": "#d9b06a", "dark": "#17181b", "panel": "#23262c", "ceramic": "#f1f0ec", "warm": "#ffd9a0", "spot": "#ffe6c0", "starlight": "#1c2c5e", "display": "#3b7fd0", "wine": "#e8bb52", "clear": "#ffffff" }
 } /*end*/;
@@ -323,7 +323,7 @@ const LA_HELI_SOFT = `vec3 heliSoft( vec3 c, float t ) { float l = max( c.r, max
 function laHeliCabin(root, W) {
       const note = JSON.parse(root.userData.kelo), L = LA_HELI_LOOKS, to = { value: new THREE.Matrix4() }, room = laBakedRoom(W, { id: 'cabin', dir: LA_HELI_KIT.dir, day: note.day, night: note.night, round: note.round, box: note.box, eye: note.eye }), own = {};
       const baked = k => {
-        const q = L[k], m = laBakedMat(W, room, k, { scan: q.scan, wide: q.wide, bump: q.bump, finish: q.finish, roughness: q.rough ?? 1, metalness: q.metal || 0, vertexColors: true }), was = m.onBeforeCompile, key = 'heli' + m.customProgramCacheKey(); const top = m.userData.lbTop = { value: new THREE.Vector2(2, k === 'portoro' ? 0.9 : 4) };
+        const q = L[k], m = laBakedMat(W, room, k, { scan: q.scan, wide: q.wide, bump: q.bump, finish: q.finish, color: q.tone || '#ffffff', roughness: q.rough ?? 1, metalness: q.metal || 0, vertexColors: true }), was = m.onBeforeCompile, key = 'heli' + m.customProgramCacheKey(); const top = m.userData.lbTop = { value: new THREE.Vector2(2, k === 'portoro' ? 0.9 : 4) };
         m.onBeforeCompile = sh => {
           was(sh); sh.uniforms.lbTo = to; sh.uniforms.lbTop = top; const v = sh.vertexShader, f = sh.fragmentShader;
           sh.vertexShader = 'uniform mat4 lbTo;\n' + v.replace('lbPos = ( modelMatrix *', 'lbPos = ( lbTo * modelMatrix *'); sh.fragmentShader = 'uniform mat4 lbTo; uniform vec2 lbTop;\n' + LA_HELI_SOFT + f.replace('#ifdef LB_MATT', 'irradiance = heliSoft( irradiance, lbTop.x );\n$&').replace('smoothstep( 0.0, 0.22, lit / max( envMapIntensity, 0.02 ) );', '$& radiance = heliSoft( radiance, lbTop.y ); reflectedLight.directSpecular = heliSoft( reflectedLight.directSpecular, 0.04 );').replace('r = transformDirectionByInverseViewMatrix( r, viewMatrix );', '$& r = normalize( mat3( lbTo ) * r );').replace('envMapRotation * normalize( r )', 'envMapRotation * ( normalize( r ).zyx * vec3( - 1.0, 1.0, 1.0 ) )');   // (the middle of the cabin's round picture is its door, where three takes it for the nose)

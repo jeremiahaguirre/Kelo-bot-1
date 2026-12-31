@@ -876,8 +876,8 @@ async function makerWeldRun(job, label = 'Welding Something Real') {
         state.currentLocKey = 'custom';
         state.customPlaceName = bench.building;
         state.moodEmoji = '👨‍🏭';
-        state.moodTitle = `Welding ${wsWhat(job.product).replace(/\bwelded /, '')}`.slice(0, 80);
-        state.speechBubble = `Off to my Welding Studio: ${wsWhat(job.product)}, cut, fitted and welded from steel stock.`;
+        state.moodTitle = `Welding ${wsWhat(plainItem(job.product).replace(/\bwelded /i, ''))}`.slice(0, 80);
+        state.speechBubble = `Off to my Welding Studio: ${wsWhat(job.product)}, cut, fitted and welded from ${typeof weldMetalFor === 'function' ? weldMetalFor(creation) : 'steel'} stock.`;
         renderAllUI();
         // Gear still on a Storehouse shelf goes to the table first (js/welding.js weldBringGearAhead)
         if (!(await weldBringGearAhead(creation))) return false;

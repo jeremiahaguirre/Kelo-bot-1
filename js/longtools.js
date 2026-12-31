@@ -25,8 +25,8 @@ const KELO_LONG_NOT = /^(parts kit|tools for|set of|kit of|box of|bundle of|bag 
 // hands down the handle)
 const KELO_LONG_WORK = {
   dig: [
-    [0, 0, 0.06, 1.5, 0.44, -0.1, 0, 0], [0.3, 0.3, 0.06, 1.56, 0.44, -0.05, 0, 0], [0.48, -0.16, 0.05, 1.38, 0.62, 0, 0, 0],
-    [0.62, -0.16, 0.05, 1.34, 0.6, 0, 0, 0], [1.05, 0.42, 0.02, 1.36, 0.44, 0.05, 0, 0], [1.35, 0.5, 0.08, 1.4, 0.44, 0.15, 0, 0],
+    [0, 0, 0.06, 1.5, 0.44, -0.1, 0, 0], [0.3, 0.3, 0.06, 1.56, 0.44, -0.05, 0, 0], [0.36, 0.05, 0.055, 1.46, 0.56, -0.02, 0, 0], [0.48, -0.16, 0.05, 1.37, 0.69, 0, 0, 0],
+    [0.62, -0.16, 0.05, 1.33, 0.67, 0, 0, 0], [1.05, 0.42, 0.02, 1.36, 0.44, 0.05, 0, 0], [1.35, 0.5, 0.08, 1.4, 0.44, 0.15, 0, 0],
     [1.55, 0.85, -0.02, 1.42, 0.48, -0.75, -0.9, 0], [1.8, 0.7, -0.04, 1.42, 0.48, -0.85, -1.3, 0], [2.3, 0, 0.06, 1.5, 0.44, -0.1, 0, 0]],
   digRest: [
     [0, 0, 0.06, 1.5, 0.44, -0.1, 0, 0], [0.6, 0, 0.06, 1.52, 0.48, 0, 0, 0], [1.7, 0, 0.06, 1.52, 0.48, 0, 0, 0], [2.4, 0, 0.06, 1.5, 0.44, -0.1, 0, 0]],
@@ -58,7 +58,7 @@ function keloLongKind(obj) {
       const n = String(u.itemName || '').toLowerCase(), pair = /skis and (ski )?poles/.test(n);
       let k = null;
       if (n && !KELO_LONG_NOT.test(n) && (pair || !/,|&|\band\b/.test(n))) k = KELO_LONG_KINDS.find(e => e.re.test(n)) || null;
-      if (/^(?!.*toy).*\btripod ladder\b/.test(n)) return (u.longKind = 'bar');   // (wider than a bar, and he takes it by its two rails: js/farmpick.js)
+      if (/^(?!.*toy).*\btripod ladder\b/.test(n)) { u.bySide = true; return (u.longKind = 'bar'); }   // (wider than a bar, and he takes it by its two rails: js/farmpick.js)
       if (!k && u.realModelPending) return null;                       // (its shape is not known yet)
       return (u.longKind = k ? k.kind : keloLongBar(obj) ? 'bar' : null);
     }
@@ -121,6 +121,7 @@ function keloLongShape(obj) {
       const kind = keloLongKind(obj);
       if (kind === 'rod') head = 1 - head;                       // (the reel is at the thick end, the tip is the work end)
       if (kind === 'bar' && /flag ?(pole|staff)/i.test(u.itemName || '')) head = 1 - head;   // (its ball goes up)
+      if (u.bySide) head = 1 - head;                             // (a ladder's top)
       if (kind === 'jack') head = 0;                             // (its handlebar is the wide end)
       const fromHead = c => head ? 1 - c.f : c.f;
       // the handle: the two slimmest cuts well apart, away from the head
@@ -216,6 +217,10 @@ const KELO_ARM_CARRY = { rail: 0.27, hand: -0.22, gap: 0.05, nose: 0.05, fade: 1
 // upper rail and on to the deck, and it swims along beside him. dry, wet: so deep (u) it begins and is done; rate: at the most so much of it a second; side, ahead: where it
 // swims, its near rail so far from his ribs and its middle so far ahead of him; on: how far in from the near rail his palm lies then
 const KELO_WADE = { dry: 0.42, wet: 0.84, rate: 0.75, side: 0.12, ahead: 0.35, on: 0.33, draft: 0.07 };
+// A ladder (obj.userData.bySide): level along his side on its edge, his fist shut round its upper rail at its middle, its top ahead and its
+// steps toward him (so it stands up before him the right way round, js/farmpick.js), his other arm free. Upright before him his knee went 6 cm into its rail at every step. y: how high his fist is, on = its rail so far in from
+// its edge (half a rail); gap: from his ribs
+const KELO_SIDE_CARRY = { y: 1.12, gap: 0.05, on: 0.021, z: 0.06, fade: 1.3 };
 const KELO_PALM_HALF = 0.045;   // (his hand is so thick to either side of the middle of his palm, u: what he holds between his palms begins there)
 const keloLongRibsOf = { skin: null, n: 0, x: 0.3, left: 0, at: 0 };   // (left: a dragon's wings move as he goes: looked at so many times more, the widest counts)
 // How far his face and chest stand out ahead of him in the skin he has on, and how far his head reaches round its middle (a dragon's snout)
@@ -322,13 +327,13 @@ function keloLongPose(obj, dt) {
       if (!obj.userData.carrySize) obj.userData.carrySize = new THREE.Vector3(0.3, 0.9, 0.2);   // (it hangs in his two hands: no leaning back as under a crate)
       const sc = obj.scale.x, len = S.len * sc, B = KELO_SHOULDER.y / 1.66, st = G.lie ? 'lie' : keloLongState(kind);
       const hw = S.headW * sc / 2, wide = hw > KELO_LONG_WIDE;
-      const headUp = st === 'carry' && (kind === 'rod' || wide && len > 2 && kind !== 'axe' && kind !== 'jack' && kind !== 'skis'), arm = kind === 'bar' && st === 'carry' && Boolean(obj.userData.underArm), now = arm ? 'arm' : headUp ? 'up' : st;
+      const headUp = st === 'carry' && (kind === 'rod' || wide && len > 2 && kind !== 'axe' && kind !== 'jack' && kind !== 'skis'), arm = kind === 'bar' && st === 'carry' && Boolean(obj.userData.underArm), atSide = !arm && st === 'carry' && Boolean(obj.userData.bySide) && kind === 'bar', now = arm ? 'arm' : atSide ? 'side' : headUp ? 'up' : st;
       if (G.obj !== obj) { G.obj = obj; G.half = G.inward = NaN; G.state = null; G.fade = 1; G.ground = 0; G.y0 = 1e9; }
       if (G.state !== now) {
         const work = s => Boolean(KELO_LONG_WORK[s]);
         // (from one digging clip to the next the keys meet, so nothing is faded)
         if (G.state && !(work(G.state) && work(now))) {
-          G.fadeS = now === 'arm' || G.state === 'arm' ? KELO_ARM_CARRY.fade : st === 'lie' ? 0.6 : G.state === 'lie' ? 0.75 : (G.state === 'up') !== headUp ? 0.8 : 0.35;   // (turned over end for end: slower)
+          G.fadeS = now === 'arm' || G.state === 'arm' ? KELO_ARM_CARRY.fade : now === 'side' || G.state === 'side' ? KELO_SIDE_CARRY.fade : st === 'lie' ? 0.6 : G.state === 'lie' ? 0.75 : (G.state === 'up') !== headUp ? 0.8 : 0.35;   // (turned over end for end: slower)
           G.was = G.state; G.R0.copy(G.R); G.q0.copy(G.q); G.L0.copy(G.L); G.A0.copy(G.A); G.d0 = G.d; G.fade = 0; }
         G.state = now;
       }
@@ -407,6 +412,11 @@ function keloLongPose(obj, dt) {
         _klA.set(0, -C.nose, -1).normalize(); sep = 0.3; G.ribs = G.obj === obj && !first && G.was !== null && G.ribs ? dampTo(G.ribs, keloLongRibs(), 3, dt) : keloLongRibs(); inward = keloLongPalmAt(G.ribs); G.d = len * 0.48; G.inside = 0;
         G.R.set(G.ribs + C.gap + 0.35 * Math.max(0, G.ribs - 0.3) + S.thick * sc / 2, KELO_SHOULDER.y - C.rail - w / 2 - inward, 0.04);
         keloLongTurn(_klA, _klN.set(-1, 0, 0), S, G.q);   // (turned as before him: only its nose goes over)
+      } else if (atSide) {
+        const C = KELO_SIDE_CARRY; G.ribs = G.obj === obj && !first && G.ribs ? dampTo(G.ribs, keloLongRibs(), 3, dt) : keloLongRibs();
+        _klA.set(0, 0, 1); sep = -0.3; G.inside = 0; G.d = len * 0.54; inward = S.wideAt(G.d / sc) * sc / 2 - C.on;
+        G.R.set(G.ribs + C.gap + S.thick * sc / 2, C.y * B, C.z);
+        keloLongTurn(_klA, _klN.set(-1, 0, 0), S, G.q);
       } else if (kind === 'bar') {
         // two fists on it in front of him, its low end by his leg, its top leaning out ahead: as slim as he is, and as far
         // over as it takes to go under a door's head
@@ -451,8 +461,8 @@ function keloLongPose(obj, dt) {
       if (kind === 'jack') { G.sep = 0.6 * sc; _klT.set(-0.3 * sc, 0, 0).applyQuaternion(G.q); G.L.copy(G.R).sub(_klT); G.R.add(_klT); }
       // something thick (a pair of skis) is held between his palms, not through them
       // (so is a rolled rug or a surfboard; from the ground, where he takes it by its edge, his palms come round it in time)
-      const ease = (was, to) => (!Number.isFinite(was) ? to : dampTo(was, to, 5, dt)), fat = kind === 'bar' && S.thick * sc > 0.1 && st !== 'lie' ? S.thick * sc / 2 - 0.01 : 0;
-      const board = keloLongFlat(obj), go = (was, to, v) => (!Number.isFinite(was) ? to : was + Math.max(-v * dt, Math.min(v * dt, to - was)));
+      const ease = (was, to) => (!Number.isFinite(was) ? to : dampTo(was, to, 5, dt)), fat = kind === 'bar' && !atSide && S.thick * sc > 0.1 && st !== 'lie' ? S.thick * sc / 2 - 0.01 : 0;
+      const board = keloLongFlat(obj) && !atSide, go = (was, to, v) => (!Number.isFinite(was) ? to : was + Math.max(-v * dt, Math.min(v * dt, to - was)));
       // (a surfboard: from its rail his palms part first, then come in over its two faces; and out to the rail before they meet: never through it)
       const face = board ? -1 : 1, rail = board ? S.wideAt(Math.max(0, G.d + sep / 2) / sc) * sc / 2 : 0, flat = board && Math.abs(G.inward) < rail - 0.005 || board && fat ? S.thick * sc / 2 + KELO_PALM_HALF + 0.012 + (G.was === 'lie' && G.fade < 1 ? 0.03 : 0) + keloLongCuff() * keloLongCuffed(arm, G) : fat;
       const half = board ? go(G.half, flat, 0.9) : kind === 'skis' ? Math.max(0, S.thick * sc / 2 - 0.01) : kind === 'bar' ? ease(G.half, fat) : 0;
@@ -461,17 +471,18 @@ function keloLongPose(obj, dt) {
         else _klN.set(0, 0, 1).applyQuaternion(_klQ.copy(S.toFrame).invert()).applyQuaternion(G.q);
         G.R.addScaledVector(_klN, half * face); G.L.addScaledVector(_klN, -half * face - (board ? 0.035 * face : 0));   // (his left comes to a surfboard at a slant: its fingertips are on the face, not in it)
       }
-      G.bow = board ? S.bowAt(G.d / sc) * sc : 0;
+      G.bow = board ? S.bowAt(G.d / sc) * sc : atSide ? keloLongRailUp(obj, S, G.d) : 0;
       if (board) G.L.addScaledVector(_klN.set(0, 0, 1).applyQuaternion(_klQ.copy(S.toFrame).invert()).applyQuaternion(G.q), S.bowAt((G.d + sep) / sc) * sc - G.bow);
       G.half = half; G.face = face; G.inward = board ? (st !== 'lie' && Math.abs(G.inward) > rail - 0.005 && (half < flat - 0.01 || G.was === 'lie' && G.fade < 0.72) ? G.inward : go(G.inward, inward, 1.1)) : ease(G.inward, inward);
       G.fade = Math.min(1, G.fade + dt / G.fadeS);
       if (G.fade < 1) {
         const k = smoothstep(G.fade), R1 = _klR1.copy(G.R), q1 = _klQ4.copy(G.q), d1 = G.d;
-        const tuck = now === 'arm' || G.was === 'arm';   // (out to his side while it stands, over beside him, then back into his armpit; and the other way round)
-        const part = (a, b) => smoothstep((G.fade - a) / (b - a)), kx = !tuck ? k : arm ? part(0, 0.4) : part(0.62, 1), ky = !tuck ? k : arm ? part(0.36, 0.82) : part(0.18, 0.64), kz = !tuck ? k : arm ? part(0.7, 1) : part(0, 0.38);
+        const tuck = now === 'arm' || G.was === 'arm' || atSide || G.was === 'side', into = arm || atSide;   // (out to his side while it stands, over beside him, then back into his armpit; and the other way round)
+        const part = (a, b) => smoothstep((G.fade - a) / (b - a)), kx = !tuck ? k : into ? part(0, 0.4) : part(0.62, 1), ky = !tuck ? k : into ? part(0.36, 0.82) : part(0.18, 0.64), kz = !tuck ? k : into ? part(0.7, 1) : part(0, 0.38);
         G.R.lerpVectors(G.R0, G.R, k);
         G.L.lerpVectors(G.L0, G.L, k);
         if (tuck) G.R.set(G.R0.x + (R1.x - G.R0.x) * kx, G.R0.y + (R1.y - G.R0.y) * ky, G.R0.z + (R1.z - G.R0.z) * kz);
+        if (atSide || G.was === 'side') G.R.x += 0.17 * Math.sin(Math.PI * ky);   // (its foot swings by outside his legs)
         const clear = tuck ? 0 : (st === 'lie' ? 0.05 : 0.14) * B * Math.sin(Math.PI * k); G.R.z += clear; G.L.z += clear;   // (out in front, past his helmet)
         // (its head goes the shortest way round, and it rolls about its own handle on the way: turned as one, a rod swung out to his side)
         _klW.copy(G.A0); _klQ.setFromUnitVectors(_klW, _klA);
@@ -508,10 +519,10 @@ function keloLongPose(obj, dt) {
       }
       // (his elbow out round it, js/kelo-ik.js; his other hand lets go of it as it goes to his side, and is back on it as it stands before him)
       G.arm = arm ? Math.min(1, G.fade * 3) : G.was === 'arm' && G.fade < 1 ? 1 - smoothstep((G.fade - 0.6) / 0.4) : 0;
-      G.oneHand = arm || G.was === 'arm' && G.fade < 0.7;
+      G.oneHand = arm || atSide && (G.fade > 0.3 || Math.abs(G.A0.y) > 0.7) || st === 'lie' && obj.userData.bySide && Math.abs(G.A.y) > 0.7 || (G.was === 'arm' || G.was === 'side') && G.fade < 0.7;
       G.A.copy(keloLongPoint(obj, 0, _klT)).sub(keloLongPoint(obj, 1, _klW)).normalize().applyQuaternion(G.q);
       // the drawn ground under its head, next to the ground he stands on (he sinks into snow, the drawn ground doesn't)
-      if (arm) G.ground = dampTo(G.ground, 0, 8, dt);
+      if (arm || atSide) G.ground = dampTo(G.ground, 0, 8, dt);
       else if (st !== 'swing' || pick) {
         keloLongPoint(obj, headUp ? len : 0, _klP).applyQuaternion(G.q);
         _klP.add(G.R).sub(keloLongPoint(obj, G.d, _klPl).applyQuaternion(G.q));
@@ -523,6 +534,14 @@ function keloLongPose(obj, dt) {
       } else G.ground = dampTo(G.ground, 0, 8, dt);
       return true;
     }
+// How far a ladder's rails lie off the line through its middle, toward its steps (its bag and its shut leg make it thicker on either side): its own part says where
+function keloLongRailUp(obj, S, d) {
+      if (S.railUp === undefined) { const n = obj.getObjectByName('ladder'); if (!n) return 0; obj.updateMatrixWorld(true); const p = obj.worldToLocal(n.getWorldPosition(new THREE.Vector3())); S.railUp = p.sub(S.pt(d / obj.scale.x)).applyQuaternion(S.toFrame).z; }
+      return S.railUp * obj.scale.x;
+    }
+// The rail his one fist is shut round, the way it runs in the world, or null (js/kelo-ik.js)
+const _klRailAx = new THREE.Vector3();
+function keloLongFist() { const G = keloLong; return G.obj && G.state === 'side' && G.fade > 0.5 ? _klRailAx.copy(G.A).transformDirection(keloGroup.matrixWorld) : null; }
 // How far out ahead a wide board must go from where it is just now to be clear of him: his feet, knees, hips, chest and helmet as balls, the board a slab
 const _klBalls = [[() => keloHead, 0.3, 0.37], [() => keloLeftKnee, 0, 0.14], [() => keloRightKnee, 0, 0.14], [() => keloLeftKnee, -0.22, 0.14], [() => keloRightKnee, -0.22, 0.14], [() => keloLeftFoot, 0, 0.15], [() => keloRightFoot, 0, 0.15], [() => keloBody, 0.05, 0.2], [() => keloBody, 0.5, 0.24], [() => keloLeftArm, 0, 0.12], [() => keloRightArm, 0, 0.12]];
 function keloLongRoom(obj, S, half) {
@@ -557,7 +576,7 @@ function keloLongLie(obj, ahead, y) {
       const sc = obj.scale.x, len = S.len * sc, wide = S.headW * sc / 2 > KELO_LONG_WIDE, up = kind === 'rod' || wide && len > 2 && kind !== 'axe', side = up ? 1 : -1;
       const A = new THREE.Vector3(side, 0, 0), q = new THREE.Quaternion(), thick = S.thick * sc / 2, tilt = kind === 'axe' || kind === 'rod' ? 0 : Math.atan2(Math.max(0, S.under * sc - thick), len);
       A.set(side * Math.cos(tilt), Math.sin(tilt), 0);
-      keloLongTurn(A, new THREE.Vector3(0, 1, 0), S, q);
+      keloLongTurn(A, new THREE.Vector3(0, obj.userData.bySide ? -1 : 1, 0), S, q);   // (a ladder on its steps: its rail by him is the upper one at his side)
       keloGroup.updateMatrixWorld(true);
       const L = { A, q, y, M: keloGroup.matrixWorld.clone(), d: len / 2 - side * 0.15, sep: -side * 0.3, R: new THREE.Vector3(0.15, 0, ahead) };
       // (its lowest point on the ground)
@@ -590,7 +609,7 @@ function keloLongFlat(obj) { if (keloLongKind(obj) !== 'bar') return false; cons
 function keloLongRail(obj, S, L) {
       const sc = obj.scale.x; if (!keloLongFlat(obj)) return L;
       _klW.set(1, 0, 0).applyQuaternion(_klQ.copy(S.toFrame).invert().premultiply(L.q));
-      L.rail = (S.wideAt((L.d + L.sep / 2) / sc) * sc / 2 + KELO_PALM_HALF) * Math.sign(_klW.z);
+      L.rail = obj.userData.bySide && _klW.z > -0.1 ? S.wideAt(L.d / sc) * sc / 2 - KELO_SIDE_CARRY.on : (S.wideAt((L.d + L.sep / 2) / sc) * sc / 2 + KELO_PALM_HALF) * Math.sign(_klW.z);   // (a ladder: his fist round the rail itself, standing the one on that hand's side)
       L.R.addScaledVector(_klW, -L.rail);
       return L;
     }
@@ -605,11 +624,11 @@ function keloLongUpright(obj) {
 // Which way up he carries it: true with its head up (a rod, a wide rake)
 function keloLongHeadUp(obj) {
       const S = keloLongShape(obj), kind = keloLongKind(obj);
-      return kind === 'rod' || S.headW * obj.scale.x / 2 > KELO_LONG_WIDE && S.len * obj.scale.x > 2 && kind !== 'axe';
+      return Boolean(obj.userData.bySide) || kind === 'rod' || S.headW * obj.scale.x / 2 > KELO_LONG_WIDE && S.len * obj.scale.x > 2 && kind !== 'axe';
     }
 // (as: or turned so, in his own frame)
 function keloLongStood(obj, S, up, as) {
-      const q = as ? as.clone() : keloLongTurn(new THREE.Vector3(0, up ? 1 : -1, 0), new THREE.Vector3(up ? -1 : 0, 0, up ? 0 : 1), S, new THREE.Quaternion());
+      const q = as ? as.clone() : keloLongTurn(new THREE.Vector3(0, up ? 1 : -1, 0), obj.userData.bySide ? new THREE.Vector3(0, 0, -1) : new THREE.Vector3(up ? -1 : 0, 0, up ? 0 : 1), S,   /* (a ladder: its steps to him) */ new THREE.Quaternion());
       const p0 = obj.position.clone(), q0 = obj.quaternion.clone(), parent = obj.parent;
       if (parent) parent.remove(obj);
       obj.position.set(0, 0, 0); obj.quaternion.copy(q); obj.updateMatrixWorld(true);
@@ -736,13 +755,14 @@ function keloLongHold(riding) {
         }
         _klP.copy(_klR1);
       }
+      if (G.state === 'side') { const s = keloRightHand.userData.side || 1; _klP.lerp(keloGroup.worldToLocal(keloRightHand.localToWorld(_klT.set(-s * 0.036, -KELO_PALM - 0.012, 0))), smoothstep((G.fade - 0.5) * 2)); }   // (in the hollow of his fist)
       // the grip point on the tool that belongs in his right palm
       _klT.copy(G.R);
-      const jack = keloLongKind(obj) === 'jack';
+      const jack = keloLongKind(obj) === 'jack', bow = Boolean(G.bow);
       keloLongPoint(obj, G.d, _klW);
       if (jack) _klW.x -= 0.3 * obj.scale.x;
       _klW.applyQuaternion(obj.quaternion);
-      if (G.half > 0.03 || G.inward) _klW.add(_klN.set(-G.inward, 0, (G.half > 0.03 ? G.half * (G.face || 1) : 0) + (G.bow || 0)).applyQuaternion(_klQ.copy(keloLongShape(obj).toFrame).invert()).applyQuaternion(obj.quaternion));
+      if (G.half > 0.03 || G.inward || bow) _klW.add(_klN.set(-G.inward, 0, (G.half > 0.03 ? G.half * (G.face || 1) : 0) + (G.bow || 0)).applyQuaternion(_klQ.copy(keloLongShape(obj).toFrame).invert()).applyQuaternion(obj.quaternion));
       obj.position.copy(_klP).sub(_klW);
       if (wet) { obj.position.lerp(G.wade.P, wet); obj.quaternion.slerp(G.wade.q, wet); }
       return true;

@@ -345,6 +345,7 @@ function finishKeloPose(t) {
       if (holding && !riding && (a.mode === 'walk' || a.mode === 'idle')) {
         const size = keloCarrySize(carriedObject);
         const reach = Math.max(-0.35, Math.min(0.12, (Math.min(keloCarryBand(carriedObject).w, 0.9) / 2 + (keloCarrySoft(carriedObject) ? -0.05 : 0.03) - KELO_SHOULDER.x) / ((KELO_UPPER_ARM + KELO_FOREARM) * 0.75)));
+        const free = Boolean(carriedObject.userData.bySide), was = free && [keloLeftArm, keloLeftElbow, keloLeftHand].map(o => o.rotation.clone()), wasGrip = keloLeftHand.userData.grip;   // (a ladder at his side: this arm swings free)
         keloLeftArm.rotation.set(-0.38, 0, -Math.asin(reach));
         keloRightArm.rotation.set(-0.38, 0, Math.asin(reach));
         keloLeftElbow.rotation.x = keloRightElbow.rotation.x = -1.05;
@@ -352,6 +353,7 @@ function finishKeloPose(t) {
         keloRightHand.rotation.set(0.08, 0.18, 0);
         const grip = typeof keloLongFlat === 'function' && keloLongFlat(carriedObject) ? 0.04 : size.x > 0.45 ? 0.65 : 0.8;   // (a surfboard lies on his open palms: no fist closes into it)
         keloLeftHand.userData.grip = keloRightHand.userData.grip = grip;
+        if (free) { [keloLeftArm, keloLeftElbow, keloLeftHand].forEach((o, i) => o.rotation.copy(was[i])); keloLeftHand.userData.grip = wasGrip; }
       }
 
       // Read what was written as the target and ease toward it

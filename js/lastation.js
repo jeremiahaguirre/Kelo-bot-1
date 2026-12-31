@@ -273,6 +273,48 @@ function laStationPartAt(q, at) {
       }
     }
 
+// Whatever has one even colour and no picture (steel, rails, sleepers, yellow lines, cloth, bins) goes into the painted steel's mesh, with its colour, roughness
+// and metal on its corners: by itself each was a draw, some 20 millionths of a second a frame, together 0.4 ms of the hall's
+function laStationCoatShader(sh) {
+      sh.vertexShader = 'attribute vec2 rm; varying vec2 vRm;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n\tvRm = rm;');
+      sh.fragmentShader = 'varying vec2 vRm;\n' + sh.fragmentShader.replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\n\troughnessFactor *= vRm.x;').replace('#include <metalnessmap_fragment>', '#include <metalnessmap_fragment>\n\tmetalnessFactor *= vRm.y;');
+    }
+function* laStationOneCoat(g, coat) {
+      const own = THREE.Material.prototype.onBeforeCompile, bare = m => m && m.isMeshStandardMaterial && !m.isMeshPhysicalMaterial && !m.transparent && m.visible && m.side === THREE.FrontSide && !m.map && !m.normalMap && !m.roughnessMap && !m.metalnessMap && !m.emissiveMap && !m.alphaMap && !m.envMap && !(m.emissive && m.emissive.getHex()) && m.onBeforeCompile === own;
+      const base = g.children.find(o => o.name === 'la-st-coat'), T = laMaterials(), known = new Set(['steel', 'yellow', 'dark', 'white', 'sleeper', 'rail', 'canopy'].map(k => T[k] && laCanonMaterial(T[k])).filter(Boolean)); if (!base) return;   // (LA's own plain ones: their fine grain was already laid on)
+      const L = [base, ...g.children.filter(o => o !== base && o.isMesh && !o.isInstancedMesh && !o.isSkinnedMesh && !o.userData.laKeep && !o.userData.solidDoor && o.visible && !Array.isArray(o.material) && (bare(o.material) || known.has(o.material) || o.name === 'la-st-soft'))]; if (L.length < 2) return;
+      const len = o => (o.geometry.index ? o.geometry.index.count : o.geometry.attributes.position.count), n = L.reduce((t, o) => t + len(o), 0), P = new Float32Array(n * 3), N = new Float32Array(n * 3), C = new Float32Array(n * 3), UV = new Float32Array(n * 2), R = new Float32Array(n * 2), lots = [], v = new THREE.Vector3(), c = new THREE.Color(), nm = new THREE.Matrix3(); let k = 0, much = 0;
+      for (const o of L) {
+        o.updateMatrix(); nm.getNormalMatrix(o.matrix); const A = o.geometry.attributes, I = o.geometry.index, m = len(o), at = o.userData.lotAt; if (at) for (let i = 0; i + 1 < at.length; i++) lots.push(k + at[i]); else lots.push(k);
+        for (let i = 0; i < m; i++, k++) {
+          const j = I ? I.getX(i) : i; v.fromBufferAttribute(A.position, j).applyMatrix4(o.matrix).toArray(P, k * 3); v.fromBufferAttribute(A.normal, j).applyMatrix3(nm).normalize().toArray(N, k * 3);
+          if (A.color) c.fromBufferAttribute(A.color, j); else c.setRGB(1, 1, 1); C[k * 3] = c.r * o.material.color.r; C[k * 3 + 1] = c.g * o.material.color.g; C[k * 3 + 2] = c.b * o.material.color.b;
+          const x = Math.abs(N[k * 3]), y = Math.abs(N[k * 3 + 1]), z = Math.abs(N[k * 3 + 2]), up = y >= x && y >= z; UV[k * 2] = (up || x < z ? P[k * 3] : P[k * 3 + 2]) / LA_U; UV[k * 2 + 1] = (up ? P[k * 3 + 2] : P[k * 3 + 1]) / LA_U;
+          R[k * 2] = o.material.roughness; R[k * 2 + 1] = o.material.metalness; if (++much > 16000) { much = 0; yield; }
+        }
+      }
+      const geo = new THREE.BufferGeometry(); for (const [name, a, z] of [['position', P, 3], ['normal', N, 3], ['color', C, 3], ['uv', UV, 2], ['rm', R, 2]]) geo.setAttribute(name, new THREE.BufferAttribute(a, z)); geo.computeBoundingSphere();
+      coat.roughness = coat.metalness = 1; coat.onBeforeCompile = laStationCoatShader; coat.customProgramCacheKey = () => 'la-st-coat'; coat.needsUpdate = true;
+      const mesh = new THREE.Mesh(geo, coat); mesh.name = 'la-st-coat'; mesh.castShadow = mesh.receiveShadow = true; laNoteLots(mesh, lots, n); Object.assign(mesh.userData, { laKeep: base.userData.laKeep });
+      for (const o of L) { g.remove(o); o.geometry.dispose(); } g.add(mesh);
+      if (typeof fcamLotsNote === 'function') fcamLotsNote(g);
+    }
+// All that stands still throws one shadow: a mesh of its own that only the sun's pass sees. Each material by itself was a draw more there, 18 of them
+// (js/vehiclebudget.js KeloVehicleShadowLayers; what moves, the taxis, tables and seats keep theirs)
+function* laStationShadow(g) {
+      const L = g.children.filter(o => o.isMesh && !o.isInstancedMesh && !o.isSkinnedMesh && o.castShadow && o.visible && o.geometry.attributes.position), v = new THREE.Vector3(); if (L.length < 2) return;
+      const n = L.reduce((t, o) => t + (o.geometry.index ? o.geometry.index.count : o.geometry.attributes.position.count), 0), P = new Float32Array(n * 3); let k = 0, much = 0;
+      for (const o of L) {
+        o.updateMatrix(); const A = o.geometry.attributes.position, I = o.geometry.index, m = I ? I.count : A.count;
+        for (let i = 0; i < m; i++) { v.fromBufferAttribute(A, I ? I.getX(i) : i).applyMatrix4(o.matrix).toArray(P, k); k += 3; if (++much > 24000) { much = 0; yield; } }
+      }
+      for (const o of L) { o.castShadow = false; o.userData.castLocked = true; }
+      const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.BufferAttribute(P, 3)); geo.computeBoundingSphere();
+      const s = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ transparent: true, opacity: 0, colorWrite: false, depthWrite: false, side: THREE.DoubleSide }));
+      s.name = 'shadow'; s.castShadow = true; s.receiveShadow = false; s.raycast = () => {}; s.layers = new KeloVehicleShadowLayers(s);
+      Object.assign(s.userData, { laKeep: true, castLocked: true, realModel: true, solidPass: true }); g.add(s);
+    }
+
 // --- The hill the tunnel comes out of: its own mesh over the bore, up from the head wall and down to the plain ------------------
 function laTunnelHill(dx, d) {
       const a = Math.abs(dx), side = Math.max(0, 1 - Math.max(0, a - 12) / 66), wall = a < 15 ? 11.96 : a < 33 ? 11.96 - (a - 15) / 18 * 10.86 : Math.max(-0.3, 1.1 - (a - 33) * 0.12);
@@ -285,7 +327,7 @@ function laBuildTunnelHill(W, g, at) {
       for (let j = 0; j <= nz; j++) for (let i = 0; i <= nx; i++) {
         const dx = (i / nx * 2 - 1) * w, a = Math.abs(dx), d = 235 * (j / nz) ** 1.3, f = 0.7 + Math.max(0, Math.min(1, (a - 15) / 18)) * 7;
         const y = laTunnelHill(dx, d); P.push(at.x0 + LA_STATION_HALL.portalX + dx, y, at.cz + LA_STATION_HALL.portal + f + d);
-        c.setHex(y > 9 ? 0x8f7f52 : 0x7c8f4b); const n = Math.sin(dx * 0.4 + d * 0.3) * 0.03; c.offsetHSL(0, n, n); C.push(c.r, c.g, c.b);
+        if (typeof laLandColour === 'function') laLandColour(c, P[P.length - 3], y, P[P.length - 1]); else c.setHex(0x8f7f52); const n = Math.sin(dx * 0.4 + d * 0.3) * 0.03; c.offsetHSL(0, n, n); C.push(c.r, c.g, c.b);
       }
       for (let j = 0; j < nz; j++) for (let i = 0; i < nx; i++) { const a = j * (nx + 1) + i, b = a + 1, d = a + nx + 1; I.push(a, d, b, b, d, d + 1); }
       const geo = new THREE.BufferGeometry();
@@ -343,7 +385,7 @@ function* laBuildStation(W) {
       // --- paving: the plaza before and beside the hall, and the floor under the line
       const pave = (x0, x1, z0, z1, mat, y) => laBox(g, x1 - x0, y, z1 - z0, mat, (x0 + x1) / 2, y / 2, (z0 + z1) / 2, { shadow: false });
       pave(X(H.court.back), X(31), Z(-H.len / 2 - 23.4), Z(H.court.z1), M.paving, H.ground);
-      pave(X(31), X(82), Z(H.north), Z(H.court.z1), laFloor('concrete', { size: null, color: 0xa29d94, stains: 0.4 }), 0.12);
+      pave(X(31), X(82), Z(H.north), Z(H.court.z1), laFloor('concrete', { size: null, color: 0xaaa69d }), 0.12);
       // --- up on the platforms: benches, bins, the station's name, which track
       const side = { x0: at.x1, x1: ax - LA_CAR.w / 2 - 0.12 }, island = { x0: ax + LA_CAR.w / 2 + 0.12, x1: bx - LA_CAR.w / 2 - 0.12 }, tc = Z(H.stop);
       const n = { x: X(34.2), i: (island.x0 + island.x1) / 2 };
@@ -386,6 +428,8 @@ function* laBuildStation(W) {
       { const c = laHallBow(40); c.slice(1).forEach((p, i) => { const q = c[i]; B(Math.min(p.x, q.x) - 0.3, Math.max(p.x, q.x) + 0.3, Math.min(p.z, q.z) - 0.3, Math.max(p.z, q.z) + 0.3); }); B(H.back.x - 1, H.back.x + 1, H.back.z - 1, H.back.z + 1); }
       laStationSignSheet([...signs.values()]);
       yield* laMergeStaticSteps(g);
+      yield* laStationOneCoat(g, laStationMaterials(W).coat);
+      yield* laStationShadow(g);
       W.group.add(g);
       // --- what the trip needs (world points)
       const O = LA_ORIGIN, tmW = laW(tm.x, tm.z, HY);

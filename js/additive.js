@@ -622,7 +622,9 @@ async function amDoor(ctx, u, open) {
         if (moving && !gone && arm < Infinity) gone = keloGroup.localToWorld(S.set(open ? KELO_SHOULDER.x : -KELO_SHOULDER.x, KELO_SHOULDER.y, 0)).distanceTo(q) > arm * keloGroup.scale.x;
         return { [mine]: gone ? null : q, [other]: keep ? keloGroup.localToWorld(K.copy(keep)) : null };
       });
+      const chin = g.up && !off && typeof smtChinUp !== 'undefined';   // (his face back from a lid's edge as it goes by)
       try {
+        if (chin) smtChinUp.on = true;
         await ctx.wait(550);
         moving = true;
         let step = null;
@@ -632,7 +634,7 @@ async function amDoor(ctx, u, open) {
         go();
         amDoorSet(u, to);
         if (step) await step;
-      } finally { free(); }
+      } finally { free(); if (chin) smtChinUp.on = false; }
       await ctx.wait(300);
       if (obj) delete obj.userData.armHold;
       if (off) await wshToStand(ctx, off.key);

@@ -1263,7 +1263,7 @@ function fcamCabStep(dt) {
     if (!known) fcamCabAsk(v, out ? c.from : c.to, out ? c.to : c.from, c.dir);
     C.x = out ? c.to.x : c.from.x; C.z = out ? c.to.z : c.from.z; C.on = true; C.climb = c; C.t = 0; C.since = 0; if (!there) { C.spot = null; C.v = 0; }
   }
-  if (!C.on && !c && !ride && V.rodeIn) { V.rodeIn = false; if (!V.inside && Math.hypot(V.p.x - k.x, V.p.y - k.y, V.p.z - k.z) > FCAM_CAB.far) fcamCabFetch(); }
+  if (!C.on && !c && !ride && V.rodeIn) { V.rodeIn = false; if (Math.hypot(V.p.x - k.x, V.p.y - k.y, V.p.z - k.z) > FCAM_CAB.far) fcamCabFetch(); }
   if (C.on) {
     const climbs = !fcamSitsDown(C, ride) && (Boolean(c) || Boolean(fcamClimbsOut()) || (C.dir === 'in' && Boolean(ride) && keloCabBoarding())); C.t += dt; C.since = climbs ? 0 : C.since + dt;
     // (wherever he is now, it is not at that door: the lens does not stand there looking after him)
@@ -1280,7 +1280,7 @@ function fcamCabStep(dt) {
   return C.on && (Boolean(C.spot) || C.wait);
 }
 // Out of what he has no climb from and the lens as far off as all of it needs: the balloon, whole or wrecked under him (BUG-787). The walk's view fetched it straight, over the
-// envelope, 13 s, or eight from a wreck. A place at walking distance from which he is seen, on the side the lens is or as near to it as goes, and there by fcamCabWay; none: as before
+// envelope, 13 s, or eight from a wreck. (Not asked of V.inside: the envelope over him had been his roof.) A place at walking distance from which he is seen, on the side the lens is or as near to it as goes, and there by fcamCabWay; none: as before
 function fcamCabFetch() {
   const C = fcamCab, k = keloGroup.position, V = fcamView, H = { x: k.x, y: k.y + 1.6, z: k.z }, a0 = Math.atan2(V.p.x - k.x, V.p.z - k.z), cp = Math.cos(FCAM_CAB.pitch[0]) * FCAM_CAB.dist[0];
   C.low = -Infinity; C.own = []; C.box = null; C.todo = C.hunt = null;

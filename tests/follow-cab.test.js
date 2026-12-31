@@ -71,7 +71,7 @@ test('out of the balloon, the lens 90 u off and its envelope over him: down befo
 test('out of the balloon without a climb, or its wreck gone from under him: the same (BUG-787)', () => {
   for (const wrecked of [false, true]) for (const turn of [0, 1.7, -2.5]) {
     const w = world([], { x: Math.sin(turn) * 75, y: 53, z: 4 + Math.cos(turn) * 75 }), ball = new THREE.Mesh(new THREE.SphereGeometry(9, 24, 16), new THREE.MeshBasicMaterial()); ball.position.set(0, 16, 0); if (!wrecked) w.scene.add(ball); w.scene.remove(w.truck); w.scene.updateMatrixWorld(true);
-    const k = w.ctx.keloGroup.position, HEAD = V(0, 1.7, 2.6); w.ctx.look(); w.ctx.state.riding = 'v1'; k.set(0, 1, 0); w.view.rodeIn = true; w.ctx.R.C.on = false; w.ctx.state.riding = null; k.set(0, 0, 2.6); let there = null, steep = 0;
+    const k = w.ctx.keloGroup.position, HEAD = V(0, 1.7, 2.6); w.ctx.look(); w.ctx.state.riding = 'v1'; k.set(0, 1, 0); w.view.rodeIn = true; w.view.inside = true; w.ctx.R.C.on = false; w.ctx.state.riding = null; k.set(0, 0, 2.6); let there = null, steep = 0;
     for (let t = 0; t < 3; t += 1 / 30) { w.ctx.T += 1000 / 30; if (w.ctx.R.step(1 / 30)) w.ctx.R.lens(w.view, { x: 0, y: 1.6, z: 2.6 }, 1 / 30); const p = w.view.p, h = Math.hypot(p.x, p.z - 2.6); steep = Math.max(steep, Math.atan2(p.y - 1.6, h)); if (!wrecked) assert.ok(Math.hypot(p.x, p.y - 16, p.z) > 9, 'in the envelope'); if (there === null && Math.hypot(h, p.y - 1.6) < 8) there = t; }
     assert.ok(there !== null && there < 1.5, `${wrecked} ${turn}: there after ${there}`); assert.ok(steep < 1, 'steepest ' + steep); assert.ok(!hidden(w, HEAD));
   }

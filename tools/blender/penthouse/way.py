@@ -81,13 +81,13 @@ for z in (8.75, 12.9):                                           # lamps on its 
 # --- the drum: its floor over the roof's opening (x 18.5 to 23.4, z 8.4 to 13.7), the stair's hole left free ---
 MX, MZ, R = 21.3, 9.4, 4.6
 # (3 cm over the opening's edges and 1 mm lower than the ceiling round it: edge to edge, the day came through)
-solid(D, [(a, b, CE - .001, F3, c, d) for a, b, c, d in ((18.47, 20.55, 8.37, LZ0), (X0, 23.43, FZ, 13.73), (X1, 23.43, 8.37, FZ), (18.47, X1, 8.37, Z0), (18.47, X0, LZ1, 13.73))], 'plaster')
+for a, b, c, d in ((18.47, 20.55, 8.37, LZ0), (X0, 23.43, FZ, 13.73), (X1, 23.43, 8.37, FZ), (18.47, X1, 8.37, Z0), (18.47, X0, LZ1, 13.73)): _slab(D, a, b, CE - .001, F3, c, d, 'plaster')   # (each a body of its own: in one body two sides that look the same way share a place in the light picture)
 def cut(o, x0, x1, z0, z1, y0, y1):
     q = slab(D, x0, x1, y0, y1, z0, z1, 'concrete'); m = o.modifiers.new('c', 'BOOLEAN'); m.operation = 'DIFFERENCE'; m.solver = 'EXACT'; m.object = q
     bpy.context.view_layer.objects.active = o; bpy.ops.object.modifier_apply(modifier='c'); kb._parts[D].remove(q); bpy.data.objects.remove(q)
 fl = cyl(D, R + .02, F3, F3 + .02, MX, MZ, 'screed', 64); cut(fl, X0, X1, Z0, FZ, 7, 9)
 slab(D, 20.8, 21.8, F3, F3 + .02, 13.95, 14.36, 'screed')
-for a in ((LX0, LX0 + .15, LZ0, LZ1), (LX1 - .15, LX1, LZ0, LZ1), (LX0, LX1, LZ0, LZ0 + .15), (LX0, LX1, LZ1 - .15, LZ1), (LX0, LX1, LZ0, LZ1)): slab(D, a[0], a[1], F3 + (2.1 if a == (LX0, LX1, LZ0, LZ1) else 0), F3 + 2.25, a[2], a[3], 'plaster')   # the lift's head
+for a in ((LX0, LX0 + .15, LZ0 + .15, LZ1 - .15), (LX1 - .15, LX1, LZ0 + .15, LZ1 - .15), (LX0, LX1, LZ0, LZ0 + .15), (LX0, LX1, LZ1 - .15, LZ1), (LX0, LX1, LZ0, LZ1)): slab(D, a[0], a[1], F3 + (2.1 if a == (LX0, LX1, LZ0, LZ1) else 0), F3 + (2.25 if a == (LX0, LX1, LZ0, LZ1) else 2.1), a[2], a[3], 'plaster')   # the lift's head
 slab(D, LX0 - .03, LX1 + .03, F3 + 2.25, F3 + 2.29, LZ0 - .03, LZ1 + .03, 'zinc')
 slab(D, 19.0, 19.8, F3 + .3, F3 + 1.9, LZ0 - .03, LZ0, 'zinc'); slab(D, 19.68, 19.72, F3 + 1.0, F3 + 1.16, LZ0 - .07, LZ0 - .03, 'black')   # its machine's hatch
 def guard(P, pts, y, h=1.1):
@@ -132,7 +132,10 @@ with on(262, .3): slab(D, -.6, .6, .74, .78, -.28, .28, 'tread'); slab(D, -.56, 
 for a in (45, 135, 225, 315):                                    # lamps under the pad
     c, s = math.cos(math.radians(a)), math.sin(math.radians(a)); cyl(D, .16, 10.79, 10.85, MX + c * 2.9, MZ + s * 2.9, 'black', 20); cyl(D, .135, 10.775, 10.79, MX + c * 2.9, MZ + s * 2.9, 'opal', 20); glow(MX + c * 2.9, 10.68, MZ + s * 2.9, 34, .12)
 # its own skin on the round wall and under the pad, lit with it (shell.py's ring is the outside's), and a floating ring of light over the middle
-_A = math.degrees(.55 / 4.75); ring(D, 4.585, 4.598, F3, 11.1, MX, MZ, 'plaster', 90 + _A, 450 - _A, n=60); ring(D, 4.585, 4.598, F3 + 2.15, 11.1, MX, MZ, 'plaster', 90 - _A, 90 + _A, n=4); cyl(D, 4.59, 10.849, 10.86, MX, MZ, 'concrete', 60)
+_A = math.degrees(.55 / 4.75); furn.S = D
+for a0, a1, y0 in ((90 + _A, 270, F3), (270, 450 - _A, F3), (90 - _A, 90 + _A, F3 + 2.15)):   # (sheets: a ring made as a body has two faces for every direction, and they shared one place in the light picture)
+    n = 40; P_ = [[(MX + math.cos(math.radians(a0 + (a1 - a0) * i / n)) * 4.597, y, MZ + math.sin(math.radians(a0 + (a1 - a0) * i / n)) * 4.597) for y in (y0, (y0 + 11.1) / 2, 11.1)] for i in range(n + 1)]; o = real.grid(P_, 'plaster'); f = o.data.polygons[0]; o.data.flip_normals() if f.normal.dot(f.center - real.Vector(kb._g2b(MX, f.center.z, MZ))) > 0 else None
+cyl(D, 4.59, 10.849, 10.86, MX, MZ, 'concrete', 60)
 furn.S = D; real.ringlight(MX, 10.38, MZ - 1.6, 1.25, .10, .4, 10.849, 110); real.ringlight(MX, 10.22, MZ - 1.6, .80, -.12, 1.7, 10.849, 70)
 # a line of light under the two inner rails of the stair
 for x, z0, z1, y0, y1 in ((HX - .06, FZ, FZ - GO * N, F2 + RISE, HY2), (X0 + 1.16, FZ - GO * N, FZ, HY2 + RISE, F3 + .02)):

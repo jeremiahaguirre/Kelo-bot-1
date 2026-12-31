@@ -44,6 +44,8 @@ def look_nodes(m, k):
         c, n = img('c', False), img('n', True); mx.data_type = 'RGBA'; mx.blend_type = 'MULTIPLY'; mx.inputs[0].default_value = 1; mx.inputs[7].default_value = (*tint, 1); N.links.new(c.outputs[0], mx.inputs[6]); N.links.new(mx.outputs[2], p.inputs['Base Color'])
         s = N.nodes.new('ShaderNodeSeparateColor'); N.links.new(n.outputs[0], s.inputs[0]); N.links.new(s.outputs[2], p.inputs['Roughness'])
         if os.environ.get('LOOK'): b, q = N.nodes.new('ShaderNodeCombineColor'), N.nodes.new('ShaderNodeNormalMap'); N.links.new(s.outputs[0], b.inputs[0]); N.links.new(s.outputs[1], b.inputs[1]); b.inputs[2].default_value = 1; q.uv_map = 'UVMap'; q.inputs[0].default_value = L.get('bump', 1); N.links.new(b.outputs[0], q.inputs['Color']); N.links.new(q.outputs[0], p.inputs['Normal'])
+    if k == 'curtain':   # (linen before a window: some of the day comes through it, or its side to the room was brown)
+        q, h = N.nodes.new('ShaderNodeBsdfTranslucent'), N.nodes.new('ShaderNodeMixShader'); h.inputs[0].default_value = .35; c_ = p.inputs['Base Color'].links; N.links.new(c_[0].from_socket, q.inputs[0]) if c_ else None; N.links.new(p.outputs[0], h.inputs[1]); N.links.new(q.outputs[0], h.inputs[2]); N.links.new(h.outputs[0], N.nodes['Material Output'].inputs[0])
     if k == 'sheer': p.inputs['Alpha'].default_value = L['opacity']
     if 'night' in L: p.inputs['Emission Color'].default_value = (*rgb(L['night']), 1); p.inputs['Emission Strength'].default_value = 0
 def mat(part, k):

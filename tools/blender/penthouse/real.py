@@ -140,7 +140,8 @@ def drape(k, x, w=.46):
     P = []; n = 22; path = smoothpts([(-.17, .20, 0), (-.155, .42, 0), (-.13, .585, 0), (-.075, .635, 0), (0, .642, 0), (.075, .636, 0), (.125, .595, 0), (.135, .50, 0)], 26)
     for i in range(n + 1):
         t = i / n; s = -w / 2 + w * t; f = .008 * math.sin(t * 19) + .005 * math.sin(t * 41 + 1); P.append([(x + p[0] + (f * (1 if p[0] > 0 else -1) if abs(p[0]) > .09 else 0), p[1] + .006 + abs(f) * .4 + .012 * math.sin(t * 5 + p[0] * 9) * (p[1] < .4), .12 + s * (1 + .05 * (.6 - p[1])) + .01 * math.sin(p[1] * 9)) for p in path])
-    grid(P, k, thick=.012)
+    o = grid(P, k); s = sum(f.normal.z * f.area for f in o.data.polygons if f.center.z > .6)   # (one sheet: made into a body its two sides shared one place in the light picture)
+    if s < 0: o.data.flip_normals()
 def club(x, z, yaw, k='cognac', seed=0):
     """A low leather armchair 0.82 wide: arms and back one bent piece, loose seat and back cushion, walnut feet. Seat 0.45."""
     with Put(x, 0, z, yaw):
@@ -218,7 +219,16 @@ def tree(x, z, h=1.9, yaw=0, r=.24, tris=9000, kind='d'):
     for p in ('leaves', 'bark'): prop('pachira_aquatica_01', x, .38, z, yaw, q, tris if p == 'leaves' else 600, f'{p}_{kind}')
 def turnedr(prof, x, z, k, n=36):
     """A turned body with a soft outline: prof as in turned()."""
-    P = [[(x + math.cos(a) * r, y, z + math.sin(a) * r) for r, y in prof] for a in [math.tau * i / n for i in range(n)]]; return grid(P, k, True)
+    P = [[(x + math.cos(a) * r, y, z + math.sin(a) * r) for r, y in prof] for a in [math.tau * i / n for i in range(n)]]; o = grid(P, k, True); return flattop(o, x, z, k) if k in ('walnut', 'tread', 'cedar', 'viola') and max(p[0] for p in prof) > .15 else o
+def flattop(o, x, z, k):
+    """The flat top of a turned table as a sheet of its own, its grain running straight across (turned with the rest it ran out like sun rays)."""
+    top = max(v.co.z for v in o.data.vertices); bm = bmesh.new(); bm.from_mesh(o.data); up = [f for f in bm.faces if abs(f.normal.z) > .98 and abs(f.calc_center_median().z - top) < .003]; r = max((((v.co.x - x) ** 2 + (v.co.y + z) ** 2) ** .5 for f in up for v in f.verts), default=0)
+    if r < .12: bm.free(); return o
+    bmesh.ops.delete(bm, geom=up, context='FACES'); bm.to_mesh(o.data); bm.free(); n = 48; me = bpy.data.meshes.new('top'); me.from_pydata([(x + math.cos(math.tau * i / n) * r, -z + math.sin(math.tau * i / n) * r, top) for i in range(n)], [], [tuple(range(n))]); me.update(); q = _new(me, k); L = me.uv_layers.new(name='UVMap').data; off = random.Random(int(x * 91 + z * 37)).uniform(0, 5)
+    for l in me.loops: v = me.vertices[l.vertex_index].co; L[l.index].uv = (v.x - x + off, v.y + z + off)
+    q['sheet'] = 1
+    if not o.data.polygons: kb._parts[S()].remove(o); bpy.data.objects.remove(o); return q   # (it was a disc and nothing else)
+    return o
 
 # --- books ---
 def _book(V, F, UV, x, y, z, w, h, d, cell, lean=0.0, lie=False):

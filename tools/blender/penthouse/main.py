@@ -114,6 +114,8 @@ from halls import cups
 from real import ball
 barroom()
 # --- the family lounge: two sofas round low tables before the screen, a round table for cards, books under the long picture ---
+def card(P, V, F, k):
+    o = mesh(P, V, F, k); o.data.flip_normals() if o.data.polygons[0].normal.z < 0 else None
 def family():
     with Put(20.523, 0, 3.4, R(90)): [rbox(-2.55 + i * .51 + .002, -2.55 + (i + 1) * .51 - .002, 0, 3.4, .0, .04, 'walnut', .003) for i in range(10)]
     rbox(20.60, 20.635, .98, 2.36, 2.16, 4.64, 'black', .004, 2); slab(N_, 20.6352, 20.637, .988, 2.352, 2.168, 4.632, 'screentwo'); [slab(N_, 20.566, 20.574, 1.02, 2.32, z - .01, z + .01, 'striplight') for z in (2.20, 4.60)]; [glow(20.63, 1.08 + i * .15, z, .8, .06) for i in range(9) for z in (2.10, 4.70)]
@@ -127,7 +129,7 @@ def family():
     rn = __import__('random').Random(5)
     for i in range(4):
         a = i * math.tau / 4 + .5
-        for j in range(5): b = a + (j - 2) * .07; cx, cz = x + math.sin(b) * .33, z + math.cos(b) * .33; real.mesh(N_, [(cx + u * math.cos(b) * .031 + v * math.sin(b) * .044, .7522 + j * .0004, cz - u * math.sin(b) * .031 + v * math.cos(b) * .044) for u, v in ((-1, -1), (1, -1), (1, 1), (-1, 1))], [(0, 1, 2, 3)], 'bedlinen')
+        for j in range(5): b = a + (j - 2) * .07; cx, cz = x + math.sin(b) * .33, z + math.cos(b) * .33; card(N_, [(cx + u * math.cos(b) * .031 + v * math.sin(b) * .044, .7522 + j * .0004, cz - u * math.sin(b) * .031 + v * math.cos(b) * .044) for u, v in ((-1, -1), (1, -1), (1, 1), (-1, 1))], [(0, 1, 2, 3)], 'bedlinen')
     for j in range(6): rbox(x - .032, x + .032, .752 + j * .002, .7538 + j * .002, z - .045, z + .045, 'bookred', .0004)
     [turnedr(((.001, .752), (.019, .752), (.019, .752 + .004 * n), (.001, .752 + .004 * n)), x + a, z + b, k, 18) for a, b, n, k in ((.12, .05, 6, 'bookred'), (.16, .02, 4, 'bookblue'), (.13, -.03, 7, 'bedlinen'), (-.12, -.06, 5, 'black'))]; su.tumbler(x + .36, .75, z + .05); su.tumbler(x - .30, .75, z - .24)
     rose(x, z, 3.4, .11); ringlight_(x, 2.15, z, .42, .08, .3, 3.4, 60); ringlight_(x, 2.28, z, .26, -.14, 1.6, 3.4, 36)

@@ -40,6 +40,8 @@ def terrace_things():
     sidestool(-2.25, 6.75); su.folded(-2.28, .46, 6.72, 'cushion', .22, .30, .045, 2); su.folded(-2.27, .506, 6.73, 'cushion', .21, .29, .04, 3)
     sidestool(-2.25, 9.52); su.tumbler(-2.30, .46, 9.48); su.tumbler(-2.18, .46, 9.56); sidestool(-2.72, 20.95); su.tumbler(-2.72, .46, 20.92)
 terrace_things()
+# lines of light let flush into the paving (js/lapenthouselook.js LA_PH_LINES throws their light): along the great glass, the pool, the south front, the long bed
+for x0, z0, x1, z1 in ((-.42, .5, -.42, 21.2), (-4.42, 5.2, -4.42, 14.1), (.8, 22.42, 9.0, 22.42), (3.3, 25.3, 3.3, 28.8)): slab(T, x0 - .016, x1 + .016, .0008, .0035, z0 - .016, z1 + .016, 'bulb')
 tub(-3.35, 2.45, math.radians(150)); tub(-1.75, 1.05, math.radians(20)); tub(-1.0, 2.75, math.radians(-75))
 turnedr(((.001, .02), (.26, .02), (.305, .06), (.325, .13), (.327, .20), (.31, .29), (.27, .345), (.18, .37), (.001, .375)), -2.15, 2.75, 'rust', 48)
 armchair(-2.35, 20.0, math.radians(-62), 3); armchair(-1.75, 21.3, math.radians(-62), 5)

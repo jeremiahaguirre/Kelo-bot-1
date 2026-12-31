@@ -45,7 +45,11 @@ function laPhPatch(W, mat, id, head, put) {
 
 // --- The light of the flames on what stands round them ---
 // (straight from the flames, out of the hearth only through its opening; and a little back from the floor and seats they light: no side of a thing by the fire is black)
-const LA_PH_WARM_HEAD = 'uniform vec4 phFires[ 3 ]; uniform float phNight;\n';
+// (and after dark the lines of light let into the terrace's paving, tools/blender/penthouse/terrace.py LINES: [x, z] to [x, z], low over the stone)
+const LA_PH_LINES = [[-0.42, 0.5, -0.42, 21.2], [-4.42, 3.3, -4.42, 18.8], [0.8, 22.42, 9.0, 22.42], [3.3, 25.3, 3.3, 28.8]];
+const LA_PH_WARM_HEAD = `uniform vec4 phFires[ 3 ]; uniform float phNight;
+float phLine( vec3 n, vec2 a, vec2 b ) { vec2 ab = b - a; vec2 q = a + ab * clamp( dot( vPh.xz - a, ab ) / dot( ab, ab ), 0.0, 1.0 ); vec3 l = vec3( q.x, 0.22, q.y ) - vPh; float d = dot( l, l ); return ( 0.35 + 0.65 * max( 0.0, dot( n, l ) / sqrt( d ) ) ) / ( 0.12 + d ) * ( 1.0 - smoothstep( 4.0, 9.0, d ) ); }
+`;
 const LA_PH_WARM = `#include <lights_fragment_end>
 	{ vec3 phN = normalize( vPhN ); for ( int i = 0; i < 3; i ++ ) { vec3 l = phFires[ i ].xyz - vPh; float d = length( l ); if ( d < 6.0 ) { float seen = 1.0;
 		if ( i == 2 && vPh.z > 0.72 ) { vec3 h = phFires[ i ].xyz - l * ( 0.72 - phFires[ i ].z ) / ( vPh.z - phFires[ i ].z ); seen = smoothstep( 0.62, 0.3, abs( h.x - 4.55 ) ) * smoothstep( 1.36, 1.2, h.y ); }
@@ -57,6 +61,7 @@ const LA_PH_WARM = `#include <lights_fragment_end>
 		totalEmissiveRadiance += diffuseColor.rgb * ( 1.0 - phNight ) * ( vec3( 0.50, 0.53, 0.56 ) * ( day.x + day.y + day.z + day.w ) + vec3( 1.0, 0.92, 0.79 ) * ( 0.36 + 0.30 * max( 0.0, - phN.y ) + 0.05 * max( 0.0, phN.y ) ) ); }
 	// (the core's stair and the drum under the helipad have no window: their lamps are always on)
 	if ( ( vPh.y > 7.23 && vPh.y < 10.87 && length( vPh.xz - vec2( 21.3, 9.4 ) ) < 4.66 ) || ( vPh.y > 3.81 && vPh.y < 7.24 && vPh.x > 20.54 && vPh.x < 23.26 && vPh.z > 8.54 && vPh.z < 13.66 ) ) totalEmissiveRadiance += diffuseColor.rgb * vec3( 1.0, 0.90, 0.74 ) * ( 0.20 + 0.12 * max( 0.0, phN.y ) - 0.05 * max( 0.0, - phN.y ) );
+	if ( phNight > 0.0 && vPh.y > -0.6 && vPh.y < 2.6 && ( vPh.x < 0.0 || vPh.z > 22.0 ) && vPh.x < 11.5 ) totalEmissiveRadiance += diffuseColor.rgb * phNight * vec3( 1.0, 0.78, 0.52 ) * 0.085 * ( ${LA_PH_LINES.map(l => `phLine( phN, vec2( ${l[0].toFixed(2)}, ${l[1].toFixed(2)} ), vec2( ${l[2].toFixed(2)}, ${l[3].toFixed(2)} ) )`).join(' + ')} );
 	// (after dark the ceiling's downlights, evenly: most of it on what lies flat, a little back up to the ceiling from the floor)
 	if ( phNight > 0.0 && vPh.x > 0.02 && vPh.x < 29.88 && vPh.z > 0.2 && vPh.z < 24.6 && vPh.y > -0.01 && vPh.y < 7.21 ) totalEmissiveRadiance += diffuseColor.rgb * phNight * vec3( 1.0, 0.80, 0.57 ) * ( 0.13 + 0.10 * max( 0.0, phN.y ) - 0.035 * max( 0.0, - phN.y ) ); }`;
 function laPhWarm(W, mat) { return laPhPatch(W, mat, 'warm', LA_PH_WARM_HEAD, [['#include <lights_fragment_end>', LA_PH_WARM]]); }

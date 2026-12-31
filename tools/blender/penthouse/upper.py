@@ -188,7 +188,7 @@ bath(); lightline('roof', 20.95, 24.6, 15.9, 21.2, F + 3.4, .5, .04, 100); furn.
 def lounge():
     furn.S = W_
     real.sofa(25.72, 19.6, R(90), 2.6, ((-.85, 'sagepillow'), (.8, 'rustpillow'), (.42, 'linenpillow')), 'sagewool', seed=61); carpet(25.65, 29.2, 17.75, 21.55, 'rug', 'rugline', 51); su.nested(27.05, 19.45); pile(26.95, .42, 19.55, .5, (17, 46, 8), .22, .3); prop('ceramic_vase_03', 27.2, .42, 19.3, 2, .8, 520); su.candles(27.42, .33, 19.68)
-    real.club(28.9, 18.45, R(-72), seed=6); real.club(28.9, 20.8, R(-108), seed=3); linen.sidetable(29.1, 19.62); ringlamp(25.45, 0, 21.45, 1.6, .22, .6)
+    real.club(28.9, 18.45, R(-72), seed=6); real.club(28.9, 20.8, R(-108), seed=3); linen.sidetable(29.1, 19.62); ringlamp(25.62, 0, 21.5, 1.6, .22, .6, 12)
     with Put(25.121, 0, 0, R(90)): linen.picture(-19.6, 1.85, 1.7, 1.1, 'art6'); linen.picture(-22.9, 1.7, .9, 1.2, 'art5')
     su.sideboardbar(28.38, 15.512, 0, 2.3, seed=4)
     su.telescope(28.9, 23.6, R(50)); real.club(26.25, 23.55, R(48), seed=8); linen.sidetable(27.0, 23.95); pile(27.0, .5, 23.93, .7, (35, 21), .15, .21); tree(25.55, 24.1, 1.9, .5, .24, 2800, 'c')

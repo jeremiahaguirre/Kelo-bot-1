@@ -62,3 +62,8 @@ test('with every place at rest he still goes somewhere: a stroll to where he was
     ['a', 'b', 'c', 'd', 'e'].forEach((k, i) => { st.last = st.last || {}; st.last[k] = Date.now() - (50 - i * 10) * 60000; }); for (let i = 0; i < 100; i++) await STROLL.run(W); return JSON.stringify([count(100), went]); })()`.replace(/^/, 'var STROLL = LA_ACTIVITIES.find(a => a.key === "stroll") || STROLL;')));
   assert.deepEqual(Object.keys(r[1]).sort(), ['a', 'b', 'c']); assert.equal(r[0].stroll, 100);
 });
+test('everywhere been to, his day goes on: to the three places of longest ago, not back within the hour; with none left he may go home', () => {
+  const r = JSON.parse(runInCtx(placeCtx(), `(() => { const P = ['a', 'b', 'c', 'd', 'e']; fill(...P.map(p => [p, p])); const ago = (...m) => { st.last = {}; P.forEach((k, i) => { st.last[k] = Date.now() - m[i] * 60000; }); };
+    ago(80, 70, 60, 50, 10); const now = count(), left = LA_ACTIVITIES.some(a => laElsewhere(a)); ago(20, 15, 10, 8, 5); return JSON.stringify([now, left, LA_ACTIVITIES.some(a => laElsewhere(a))]); })()`));
+  assert.deepEqual(Object.keys(r[0]).sort(), ['a', 'b', 'c']); assert.deepEqual(r.slice(1), [true, false]);
+});

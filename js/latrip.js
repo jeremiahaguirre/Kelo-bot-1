@@ -743,12 +743,13 @@ function laCamClose() {
 function laRoomFollows(r) { return Boolean(r) && !r.camSnap && typeof fcamFrame === 'function' && typeof fcamLensInRoom === 'function'; }
 // In a lift's cab with him: in the corner beside the door, high, with a wide view. In front of the cab, where it was, its own shut
 // doors and the shaft's wall were all there was to see for the whole way up (BUG-668)
+// (gone: how far out he is before the lens follows him; a lift's own, camGone, where he turns off sooner)
 const LA_CAB_CAM = { x: 1.02, y: 2.95, z: 0.86, door: 1.3, back: -0.9, gone: 4.3, fov: 76, near: 0.07 };
 function laCabCamAfter(dt, r) {
       const him = laCamTmp.him || (laCamTmp.him = new THREE.Vector3()), k = indoorTrip.pos;
       if (!r.g || !k) return false;
       r.g.updateMatrixWorld(true); r.g.worldToLocal(him.set(k.x, k.y, k.z));
-      return him.z < LA_CAB_CAM.gone && Math.abs(him.x) < 1.5 && Math.abs(him.y) < 1 && laCabCamFrame(dt, r, r.g, true);
+      return him.z < (r.camGone || LA_CAB_CAM.gone) && Math.abs(him.x) < 1.5 && Math.abs(him.y) < 1 && laCabCamFrame(dt, r, r.g, true);
     }
 function laCabCamFrame(dt, r, g, after) {
       const C = LA_CAB_CAM, him = laCamTmp.him || (laCamTmp.him = new THREE.Vector3()), k = indoorTrip.pos;

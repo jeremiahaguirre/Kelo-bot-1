@@ -751,7 +751,8 @@ function* laBuildPenthouse(g, W, tb, h) {
       // (the room's light in front of the lift door, not in the middle of the floor plate, which is the core)
       const ph = { id: 'penthouse', name: 'the Tower B Penthouse', g: frame, H: floorY + roomH, camH: 11, camOut: 10, cutIn: true, viewBox: kit ? laPhViewBox(floorY) : laViewBox(x0, x1, tb.z0 + 1, zS, floorY, floorY + roomH), lightAt: { x: 0, z: laM(zf + 2.5), y: kit ? floorY + laM(2.6) : floorY + roomH - 0.8 }, lightPower: kit ? 8 : 30,
         sofa: { x: laM(sofa.x), z: laM(sofa.z) }, bed: { x: laM(bedX), z: laM(bedZ) }, half, D, coreZ, coreFront: laM(zf + 1.2), lift, terrace: kit, signs: { sale, banner, plate }, lampMat, spots };
-      if (kit) { ph.spots = laPhSpots(spots); ph.padWay = () => laPhPadWay(ph); const a = laPhXZ(0, 0), b = laPhXZ(30, 24.6); ph.camBox = new THREE.Box3(new THREE.Vector3(a.x + LA_ORIGIN.x, floorY, a.z + LA_ORIGIN.z), new THREE.Vector3(b.x + LA_ORIGIN.x, floorY + laM(7.2), b.z + LA_ORIGIN.z)); }   // (both floors: the lens is in the room with him upstairs too)
+      if (kit) { if (lift.cabRoom) lift.cabRoom.camGone = 3.2;   // (4.2 u out of it he turns off behind the wall: the lens stood in the cab for four seconds, then jumped)
+        ph.spots = laPhSpots(spots); ph.padWay = () => laPhPadWay(ph); const a = laPhXZ(0, 0), b = laPhXZ(30, 24.6); ph.camBox = new THREE.Box3(new THREE.Vector3(a.x + LA_ORIGIN.x, floorY, a.z + LA_ORIGIN.z), new THREE.Vector3(b.x + LA_ORIGIN.x, floorY + laM(7.2), b.z + LA_ORIGIN.z)); }   // (both floors: the lens is in the room with him upstairs too)
       W.penthouse = ph;
       laGlassRoom(W, 'penthouse', ph.viewBox, frame, [], [laLiftWell(lift)]);
       let owned = null, next = 0;

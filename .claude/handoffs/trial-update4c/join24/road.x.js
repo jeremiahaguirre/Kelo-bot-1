@@ -1,0 +1,5 @@
+// road:new with the steps and the clock: which step runs when (to lay beside touch.on, whose times are the play's). The entry's own code, the steps written down beside it
+module.exports = { 'try:road': { day: 200, hour: 9, run: `(async () => { const T = window.__clock, t0 = T.now, P = [], s = () => Math.round((T.now - t0) / 1000); let c0 = '', k0 = '';
+ const I = setInterval(() => { const t = (typeof agendaOpenTasks === 'function' ? agendaOpenTasks() : []).find(q => q.kind === 'roadwork'), k = t ? rwStepKey(t) : '-', c = String(state.moodTitle || ''), p = state.botPos; if (k !== k0) { k0 = k; P.push(s() + ' STEP ' + k); } if (c !== c0) { c0 = c; P.push(s() + ' ' + c.slice(0, 70) + ' ' + [Math.round(p.x), Math.round(p.z)] + (state.riding ? ' riding' : '')); } }, 500);
+ window.__planMost = 400; for (const k in RW_GEAR) if (!rwGearOwned(k)) state.toolInventory.push(RW_GEAR[k].ask); for (const k in RW_SUPPLIES) rwState().stock[k] = 5000;
+ const r = await plan(() => startRoadworks(null, null, 'test'), t => ((T.now - t0) > 4500e3 ? 'enough of the road' : rwRunTask(t))); clearInterval(I); return s() + ' ' + r + '\\n' + P.join('\\n'); })()` } };

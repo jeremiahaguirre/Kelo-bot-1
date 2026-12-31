@@ -9,6 +9,9 @@
 // face: what he turns to. when(now): only then (season, night, ice). about: what it is about, in words for his ideas
 // The four beds from the outside of each row, and what lies before him there (js/needs.js gardenBedOf stands the same way)
 const gardenStands = () => [0, 1, 3, 2].map(i => ({ x: MAP_LAYOUT.garden.x + (i % 2) * 2.4, z: MAP_LAYOUT.garden.z + (i < 2 ? -1.2 : 3) }));
+// (his round of them begins at another bed each time, the far end or this one: it comes round again of a morning, BUG-788)
+let gardenRound = 0;
+const gardenRoundStands = () => { const g = gardenStands(), n = gardenRound % 4; return n < 2 ? (n ? g.reverse() : g) : n === 2 ? [g[1], g[0], g[3], g[2]] : [g[2], g[3], g[0], g[1]]; };
 const gardenFace = s => ({ x: s.x, z: s.z + (s.z < MAP_LAYOUT.garden.z ? 1.2 : -1.2) });
 // His round of an evening: the doors of the Storehouse and the Museum, from before each
 const roundStands = () => ['storehouse', 'museum'].map(k => TOWN_LOCATIONS[k]).filter(Boolean).map(p => ({ x: p.x, z: p.z }));
@@ -47,7 +50,7 @@ const READY_DEEDS = [
     about: 'gold', wonder: 'Why do people value gold because it is scarce, when I like it because it never corrodes?', say: 'There it is: threads of gold, thinner than my wiring, in white quartz.',
     diary: 'I went all the way up to the gold vein, crouched down and had a close look at the rock. A band of white quartz runs through it, with threads and grains of gold in it. I left them where they are.' },
   // (what goes with empty hands and nothing asked for: with only the eleven above he had been round them all in an hour and sat by the lake for the next two)
-  { key: 'beds', title: 'Working the soil in the garden beds', emoji: '🌱', place: 'the garden', spot: () => gardenStands()[0], face: gardenFace, stops: () => gardenStands().slice(1), act: 'workMid',
+  { key: 'beds', title: 'Working the soil in the garden beds', emoji: '🌱', place: 'the garden', spot: () => gardenRoundStands()[0], face: gardenFace, stops: () => gardenRoundStands().slice(1), act: 'workMid',
     when: now => now.season !== 'Winter', about: 'the soil in his garden', wonder: 'How many things live in one handful of soil?', say: 'The top of the soil has gone hard. I can loosen that with my hands.',
     diary: 'I went from bed to bed in the garden and loosened the top of the soil with my hands. It smelled of rain.' },
   { key: 'lake-walk', title: 'Walking along the shore', emoji: '👣', place: 'the shore of the lake', spot: () => shoreStands()[0], face: s => ({ x: s.x, z: s.z + 10 }), stops: () => shoreStands().slice(1), act: 'look',
@@ -272,7 +275,7 @@ const easyRide = () => (typeof skillCandidates === 'function' && typeof practise
 // [the name it rests under, after how many hours of his day it may come again, can he, do it]
 const EASY_AGAIN = [
   [() => (easyRide() || {}).p, 0.75, () => Boolean(easyRide()) && canTryKey('skill'), () => tryKey('skill', () => practiseSkill(easyRide().c))],
-  [() => 'deed:beds', 0.75, () => { const d = readyDeed('beds'); return Boolean(d) && d.when(readyNow()) && !isRaining(); }, () => { const d = readyDeed('beds'); noteDecision(d.title); doReadyDeed(d, 'Spontaneous Whim'); }],
+  [() => 'deed:beds', 0.75, () => { const d = readyDeed('beds'); return Boolean(d) && d.when(readyNow()) && !isRaining(); }, () => { const d = readyDeed('beds'); gardenRound++; noteDecision(d.title); doReadyDeed(d, 'Spontaneous Whim'); }],
   [() => 'easy:book', 1, () => typeof readABook === 'function' && canTryKey('read'), () => easyBook(true)],
   [() => 'deed:cafe', 1.25, () => Boolean(readyDeed('cafe')), () => { const d = readyDeed('cafe'); noteDecision(d.title); doReadyDeed(d, 'Spontaneous Whim'); }],
   [() => 'easy:study', 1.25, () => !netSitting(), () => { if (!easyRead(true)) return false; pursuitDone('easy:study'); }]

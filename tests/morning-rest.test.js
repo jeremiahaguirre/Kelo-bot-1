@@ -25,3 +25,7 @@ test('nothing he does comes round again within a quarter of an hour of his day',
 test('after noon as before: no second round', () => {
   const did = morning(13, 170); assert.equal(did.filter(d => d[0] === 'ride' || d[0] === 'beds').length, 0, JSON.stringify(did));
 });
+test('the garden beds: another one first each round, all four each time', () => {
+  const r = JSON.parse(loadBundle().run(`JSON.stringify([0, 1, 2, 3].map(n => { gardenRound = n; const d = readyDeed('beds'); return [d.spot(), ...d.stops()].map(p => p.x + ',' + p.z); }))`));
+  assert.equal(new Set(r.map(q => q[0])).size, 4); r.forEach(q => assert.equal(new Set(q).size, 4));
+});

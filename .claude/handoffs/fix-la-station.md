@@ -1,3 +1,33 @@
+# fix/la-station2: LA Station (LA station #7 -> #8), NOT READY, NOT live. PAUSED by the coordinator on 31 December (six machines)
+Code state 0678d540 (this handoff and pictures come after it). The parts below are older; where they differ, this holds.
+
+## Done: the way up to platform 1 inside the hall (Jeremiah 31 December)
+Along the east wall a stair 3 m wide (31 risers, landing half way) and beside it an escalator (1.0 m steps, 30 degrees, 0.5 m/s, stands until he steps on, belts run with it), both to a landing at y 9; there sliding glass doors to platform 1, the same doors at the gallery's end. Signs TRAINS over the foot and on the side to the front door, EXIT - TAXIS at the head.
+- Numbers: plan.json "up" = LA_STATION_HALL.up. Baked: tools/blender/la-station/insideup.py (called by inside.py). Moving parts and glass: escalator.py -> way.glb. Their line: way.py = laEscLine. Game: js/lastationway.js (escalator, doors, laStationWays: one way shut, back to where the ways part, then the next). A point marked `ride` in laWalk is the escalator.
+- js/latrip.js: arriving 70 % hall, 20 % footbridge, 10 % outside stair; leaving: escalator, else stair, else gallery. Down always by the stair.
+- Also: terrazzo 0.75 m a picture (chips smaller), travertine courses of 0.59, 0.39 and 0.49 m, bronze and brass half metal (no longer black in the evening), a plant moved from the east wall to the front.
+
+## Played with the checker on 0678d540 (4 walks, Low, 0 page errors, all steps done). NOT 0 touches
+- **A REAL FAULT, first to do:** crossing the platform between the new doors and the train he runs into something of la-st-coat at hall x 34.5, z -9.3 (6.9 cm, 0.5 to 0.67 s, in D, E, F). By the picture it is the platform roof's post before the doors; its place was not measured. His way is `off` in js/lastation.js: (32.4, z -10.1) -> (38.6, z -6.1). Lead it round the post. In C, on the old way from the gallery, 3.3 cm at x 34.3, z -20.1.
+- E (crate at the escalator's foot) and F (crate before both feet): he brushes the crates (to 6.9 cm). Which way he took was seen on an EARLIER build only: E went up by the stair. **F over the gallery is NOT proven**: in the run with his positions he found a gap; since the crate is larger only touches were counted, not his way.
+- D earlier in Follow (way-follow-sheet.jpg): down by the stair, out to the lane; in, ticket, up the escalator, doors opened. That build had NO real doors or steps (the game did not know their names; one leaf stood in the front entrance, seen in the sheet). To be played again in Follow and Eyes: does he stand well on the steps, do the doors open in time.
+- C's "MARK 1 x WRONG" is on 309d18a0 too, not from here. One passer-by touched street metal at (12275.7, 131.8), 9.3 cm (known).
+- The checker prints 4967460ae0, not 917c48a7ba: solid-check, solid-page, solid-page-out, solid-parts are the same as trial/update4c's; solid-parts-out has our station walks (E, F new).
+
+## Pictures (.claude/handoffs/la-station2/, 2560 x 1440), not shown to Jeremiah
+way-hall-day.jpg (10:00), way-hall-evening.jpg (19:30), way-doors-platform.jpg (10:00). Not yet held beside a photograph of a real hall. Wrong in them:
+- the post stands close before the new doors; the platform's roof underside is black, its floor dark;
+- the signs' boards are heavy, the lamp strip under them white and not warm; the mezzanine's stair and posts, ticket machines and black ceiling field are still the old ones;
+- Follow: near the escalator's side the wall fades and a black backing shows (sheet, 255 s).
+
+## NOT run
+Affected tests (`npm run test:affected -- 309d18a0`), build:web, smoke, live's saves, an old save on platform, stair or train, frame times, Medium, Low by eye. Run: tests/la-station-look.test.js 18 of 18 (before the last step of 1 cm to the steps' height), build:site.
+
+## Next
+1. The post (above), then D, E, F, C again to 0; positions for F. 2. Pictures to the coordinator. 3. inside.glb is 5.8 MB: small. inside.py has the floor's hole for the steps longer (COMB - 1.25) than the bake that is in: comes with the next bake (9 minutes). 4. The lift by the mezzanine still stands still: make it work or take it away. 5. js/lamap.js, board on the plaza says "Trains: up the stairs". GEMINI.md and tasks.md have nothing of this yet. 6. Then the coordinator's list 2 to 5 (old mezzanine stair, ticket machines, ceiling, plants; the hall's frame time; train's nose, mountains and the rest below; the sheet; gates).
+Tools: inside.py LOOK views up, upside, upunder, uptop. way.glb: every mesh must hang on an empty with its part's name.
+
+---
 # fix/la-station2: LA Station (LA station #6 -> #7), NOT READY, NOT live
 Base: fix/la-station 35f753fa with fix/la-surfaces5 6f322c36 joined (44a06f11). The parts below are older; where they differ, this holds.
 

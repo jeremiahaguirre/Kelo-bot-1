@@ -1,3 +1,23 @@
+# fix/la-station4: LA Station (LA station #9 -> #10), NOT READY, NOT live
+Base fix/la-station3 cfc3ce56 (f5c343f and its handoff). The parts below are older; where they differ, this holds.
+
+## Done
+- **scripts/perf-drawn.cjs**: times really drawn pictures of two builds, A B B A in turn, the page that waits stands still. The lens stands at the same place OF THE BUILDING (live's hall is 16.64 west of ours, its platform 8.7 lower; at one spot live's lens looked at a blank wall or the sky). `CUTS` and `REPL` take one thing away at a time. The host's speed drifts by up to half: only pictures taken in turn say anything, and the least of several, not one.
+- **Cuts, each by itself (Low):** the hall's and the steel's depth drawn first (laDepthFirst): hall -38 %, hall from the south -40 %, platform -32 %, forecourt -8 % (with no mirror looked up on matt stone and wood). Only its large triangles, the shadow in fields and at its own fineness: 1 to 4 %. No plant, palm or street metal behind the lens (js/laland.js laSpread, all of LA): 10 to 21 % of what does not depend on the picture's size. Pictures before and after: only palms, clouds and cars differ (moving).
+- **Tried, no gain, taken out:** corners shared by an index; opaque things sorted by distance.
+- **The bake** (inside.py `ON`, `lie`, `strip_on`, `stone`, `slat`): what lies in one plane is baked as ONE sheet without joints, the pieces take their place on it afterwards; brass and rings throw no shade on the floor; round bodies are laid round; 5 points between islands. joints.py is not called any more. Model 103,000 -> 59,000 triangles, 5.3 -> 2.7 MB.
+- Oak boards under the platforms' roofs; posts and arms of rolled steel with plates and bolts; lamps with a housing (line.py canopy, inside.py `tube`); a steel sill from the glass wall to the paving; light with a direction on posts and beams (laStationRoomLit); gold after dark (LA_STATION_IN.light: night, gold, warm).
+
+## Measured against live (dd79b23dd's code) BEFORE the lighter model, the quicker of the pictures
+| | Low, ours before #9 | Low, after the first cuts | High, after the first cuts |
+|---|---|---|---|
+| hall | +94 % | +25 % | +25 % |
+| hall from the south | +101 % | +21 % | +21 % |
+| platform | +116 % | +47 % | +13 % |
+| forecourt | +80 % | +67 % | +40 % |
+The forecourt: LA's new land without the station (fix/la-surfaces5 6f322c36) is +32 to +39 % over live there by itself on Low. NOT yet measured: with the plants' cut and the lighter model, Balanced.
+
+---
 # fix/la-station3: LA Station (LA station #8), NOT live. READY 2 with one point open: drawn frames cost more than live's (Speed)
 Base fix/la-station2 0df7c14b. The parts below are older; where they differ, this holds.
 

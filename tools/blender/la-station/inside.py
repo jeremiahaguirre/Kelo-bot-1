@@ -51,7 +51,7 @@ def turned(what, x, z, prof, n=24):
     uv = o.data.uv_layers.new(name='UVMap').data; me = o.data
     for q in me.polygons:
         k = [me.loops[l].vertex_index for l in q.loop_indices]; wrap = len(k) == 4 and {i % n for i in k} == {0, n - 1}
-        for l, i in zip(q.loop_indices, k): uv[l].uv = (2 * math.pi * R * U * ((i % n or n) if wrap else i % n) / n, L[i // n] * U)
+        for l, i in zip(q.loop_indices, k): uv[l].uv = (2 * math.pi * R * U * (((i % n or n) if wrap else i % n) / n if len(k) == 4 else .5), L[i // n] * U)   # (an end: one point for the whole of it)
     return o
 half = lambda z, less=0: B['a'] - less if z <= B['z'] else (B['a'] - less) * math.sqrt(max(0, 1 - ((z - B['z']) / (B['b'] - less)) ** 2))
 def top(z):

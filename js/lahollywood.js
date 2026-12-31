@@ -154,9 +154,20 @@ function laGarmentParts(root) {
       });
       return out;
     }
+// A bicycle chain's links: one outer and one inner pair of plates, 25.4 mm, side by side along u; the lower half of the picture is the side, the upper the top with its
+// rollers. The model's uv runs round the chain in whole pairs (tools/blender/items/models/beach-cruiser.py); its offset moves it (js/lacoast.js laBikeSpinner)
+function laChainTexture() {
+      const cv = document.createElement('canvas'); cv.width = 128; cv.height = 64; const c = cv.getContext('2d'); if (!c) return null;
+      c.fillStyle = '#15161a'; c.fillRect(0, 0, 128, 64);
+      const plate = (x, col, r) => { c.fillStyle = col; c.beginPath(); c.arc(x, 48, r, 0, 7); c.arc(x + 64, 48, r, 0, 7); c.fill(); c.fillRect(x, 48 - r * 0.62, 64, r * 1.24); }, pin = x => { c.fillStyle = '#5b6068'; c.beginPath(); c.arc(x, 48, 5, 0, 7); c.fill(); };
+      plate(32, '#8d939c', 11); plate(-32, '#c9ced6', 14); plate(96, '#c9ced6', 14); [32, 96].forEach(pin);
+      c.fillStyle = '#c9ced6'; [[96, 32], [0, 32]].forEach(([x, w]) => { c.fillRect(x, 1, w, 6); c.fillRect(x, 25, w, 6); }); c.fillStyle = '#8d939c'; c.fillRect(32, 7, 64, 5); c.fillRect(32, 20, 64, 5); c.fillStyle = '#aab0b8'; [32, 96].forEach(x => c.fillRect(x - 8, 8, 16, 16));
+      const t = new THREE.CanvasTexture(cv); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.flipY = false; t.anisotropy = 4; if (THREE.SRGBColorSpace) t.colorSpace = THREE.SRGBColorSpace; return t;
+    }
 // The material a part is drawn in: the cloth (and its rib) take each garment's own colour
 function laGarmentMat(mat, color) {
       const m = mat.clone(); m.userData = { laNoShare: true };
+      if (mat.name === 'chain') m.map = laChainTexture();
       if (/^(cloth|cotton|board|deck|shell|paint)/.test(mat.name)) m.color.setHex(color);
       else if (/^(rib|hem)/.test(mat.name)) m.color.setHex(color).multiplyScalar(0.8);
       return m;

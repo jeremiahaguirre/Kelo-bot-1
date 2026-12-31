@@ -135,3 +135,4 @@ tow:chain tandem-axle grain truck
 tow:low-loader, winch cable, KX308 excavator
 tow:wheel-lift motor grader with a 14 f
 tow:wheel-lift pickup truck
+tow:wheel-lift pickup from beside East Road

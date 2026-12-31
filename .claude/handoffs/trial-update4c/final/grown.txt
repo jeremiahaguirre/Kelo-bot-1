@@ -1,0 +1,126 @@
+do:visitLookSpot
+do:flyBuiltAirplane
+do:tradeCounterVisit
+do:mowTheLawn
+do:cleanTheSolarPanels
+do:solarBringHome
+do:forkliftMovePallet
+do:forkliftNorthSetUp
+do:lineBringIn
+do:forkliftFetchPoCrate
+do:fuelDepotRefuel
+do:loadingBayRun
+do:vorderDeliverAndFulfil
+do:goFishing
+do:paveWithOwnAsphalt
+do:runAsphaltPlant
+do:runBatchPlant
+do:servicePlant
+do:pickUpMail
+do:clearTheSnow
+do:goBoating
+do:returnVehicleHome
+do:studyWildlife
+do:flyBalloon
+garage:tires pickup
+garage:tires truck
+trip:bike
+trip:snowmobile
+trip:pickup
+trip:excavator
+trip:rowboat
+trip:canoe
+trip:kayak
+trip:dump truck
+trip:scooter
+trip:helicopter
+trip:airplane
+round:dump truck
+haul:paver
+haul:paver far
+shape:chop a tree
+shape:plant seeds
+shape:gravel road
+own:keloExploreToDiscover
+walk:storehouse
+walk:post_office
+walk:bed
+walk:couch
+walk:weld
+walk:garden
+walk:cafe
+walk:cyber
+walk:shoreline
+walk:meadow
+walk:mountain_peak
+walk:disposal_pit
+walk:museum
+walk:east_cliff
+walk:workshop
+walk:aggregate_plant
+round:Stand-up electric scoote
+round:pickup truck
+round:KX308 excavator
+round:concrete mixer truck
+round:motor grader with a 14 f
+round:tracked asphalt paver wi
+round:heavy wrecker tow truck
+round:mountain bike
+round:electric forklift
+round:low-loader: a heavy-haul
+round:bulldozer
+trip:bike to lake
+trip:bike to anywhere
+trip:snowmobile to lake
+trip:snowmobile to anywhere
+trip:pickup to lake
+trip:pickup to anywhere
+trip:excavator to lake
+trip:excavator to anywhere
+trip:dump truck to mountain
+trip:dump truck to lake
+trip:scooter to mountain
+trip:scooter to lake
+trip:helicopter to mountain
+trip:helicopter to lake
+trip:mixer to mountain
+trip:mixer to lake
+trip:mixer to anywhere
+trip:grader to mountain
+trip:grader to lake
+trip:grader to anywhere
+trip:paver to mountain
+trip:paver to lake
+trip:paver to anywhere
+trip:tow truck to mountain
+trip:tow truck to lake
+trip:tow truck to anywhere
+trip:bulldozer to mountain
+trip:bulldozer to lake
+trip:bulldozer to anywhere
+trip:low-loader to mountain
+trip:low-loader to lake
+trip:low-loader to anywhere
+trip:rowboat to mountain
+trip:balloon to anywhere
+trip:forklift to mountain
+trip:forklift to lake
+trip:forklift to anywhere
+fuel:pickup truck
+fuel:KX308 excavator
+fuel:concrete mixer truck
+fuel:motor grader with a 14 f
+fuel:tracked asphalt paver wi
+fuel:heavy wrecker tow truck
+fuel:low-loader: a heavy-haul
+fuel:bulldozer
+tow:wheel-lift pickup truck
+tow:low-loader, winch cable, KX308 excavator
+tow:wheel-lift pickup from beside East Road
+tow:wheel-lift pickup from behind the town
+parts:to the shop
+scooter:to its dock
+haul:airplane on its trailer
+own:shapeTheValleyOnMyOwn
+own:plantActivity
+quarry:shift

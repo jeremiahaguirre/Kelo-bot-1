@@ -39,7 +39,7 @@ const LA_PH_HINGED = [['door_core', 23.055, 13.7325, 1.6, 3.8, [22.6, 13.71], -0
 function laPhHinges(W, up, roof, floorY) {
       const list = LA_PH_HINGED.map(([n, x, z, turn, y, mid, lever]) => {
         const at = laPhXZ(x, z), g = laPhNode(W, n === 'door_pad' ? roof : up, n, at); g.position.set(at.x, 0, at.z); g.userData.laKeep = true;
-        return { n, g, turn, y: floorY + laM(y), c: laPhXZ(...mid), open: 0, lever };
+        return { n, g, at, turn, y: floorY + laM(y), c: laPhXZ(...mid), open: 0, lever };
       });
       W.phHinges = list;
       W.ticks.push((t, dt) => {

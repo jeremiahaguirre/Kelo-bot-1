@@ -72,13 +72,16 @@ function laPhBoards(rects, y, lights) {
 const LA_PH_ROOMS = {
   great: { inside: [[-0.2, -0.5, 0], [18.4, 7.2, 22]], up: /^library$/, roof: /^ceiling$/ },
   master: { inside: [[10.02, 3.5, 16.47], [16.66, 7.2, 22]], up: /^library$/, roof: /^ceiling$/ },
+  gallery: { inside: [[14.96, 3.5, 6.5], [30, 7.2, 15.45]], up: /^library$/, roof: /^ceiling$/ },
+  hall: { inside: [[18.36, -0.5, 7], [29.8, 3.42, 16.47]], up: /^library$/, roof: /^ceiling$/ },
+  kitchen: { inside: [[15.82, -0.5, 16.47], [17.46, 3.42, 22]], up: /^library$/, roof: /^ceiling$/ },
 };
 const laPhBakedKit = id => (LA_PH_KIT.rooms || {})[id];
 // All of them, and what they share: the boards beyond them, the pictures' coming, who is drawn first
-function laPhBakedRooms(W, G, up, roof, nodes, floorY) {
+function* laPhBakedRooms(W, G, up, roof, nodes, floorY) {
       const mats = laPhMaterials(W), ids = Object.keys(LA_PH_ROOMS).filter(laPhBakedKit); W.phRooms = {}; if (!ids.length) return;
       const wp = (x, y, z) => { const q = laPhXZ(x, z); return [q.x + LA_ORIGIN.x, floorY + laM(y) + (LA_ORIGIN.y || 0), q.z + LA_ORIGIN.z]; };
-      for (const id of ids) W.phRooms[id] = laPhBakedOne(W, id, G, up, roof, nodes, floorY, wp);
+      for (const id of ids) W.phRooms[id] = yield* laPhBakedOne(W, id, G, up, roof, nodes, floorY, wp);
       // (while the lens is in one of them, its own walls and floor are drawn first, then its things, then the rooms round it: what they hide of the town is not worked out; what one sees through keeps its place)
       const boxes = ids.map(id => LA_PH_ROOMS[id].inside.map(c => new THREE.Vector3(...wp(...c)))), all = []; let inside = null;
       W.ticks.push(() => {
@@ -86,33 +89,30 @@ function laPhBakedRooms(W, G, up, roof, nodes, floorY) {
         if (!all.length) { const near = W.group.getObjectByName('la-ph-near'); if (near) near.traverse(o => { if (o.isMesh && !o.renderOrder && !o.material.transparent) all.push(o); }); }
         for (const o of all) o.renderOrder = !now ? 0 : !o.name.startsWith(`la-ph-${now}-`) ? -1 : /-(plaster|floor|library|curtain|walnut)$/.test(o.name) ? -3 : -2;
       });
-      // (their pictures, 6 MB, are fetched when it is his, or when he or the lens comes near the tower)
-      const mid = wp(12, 0, 11), far = 190; let look = 0;
-      if (laPenthouseOwned()) laPicturesOn(); else W.ticks.push(t => { if (laPictures.on || t < look) return; look = t + 0.5; const c = camera.position, p = typeof indoorTrip !== 'undefined' && indoorTrip.active ? indoorTrip.pos : null; if (Math.hypot(c.x - mid[0], c.z - mid[2]) < far || (p && Math.hypot(p.x - mid[0], p.z - mid[2]) < far)) laPicturesOn(); });
       // (beyond them the same boards in the old light)
       for (const part of ['floor', 'library']) {
         const had = ids.flatMap(id => laPhBakedKit(id).note.floors.filter(f => LA_PH_ROOMS[id].up.test(f.part) === (part === 'library')).map(f => f.rect));
-        laPhLay(laPhBoards(laPhRectsLess(LA_PH_FLOOR_ALL[part], [...had, LA_PH_SHAFT]), part === 'library' ? 3.8 : 0, null), mats.boards || (mats.boards = laPhWarm(W, laScanMat('boards', laPhLookOf(LA_PH_LOOKS.oak)))), 'la-ph-boards-' + part, part === 'library' ? up : G);
+        laPhLay(laPhBoards(laPhRectsLess(LA_PH_FLOOR_ALL[part], [...had, LA_PH_SHAFT]), part === 'library' ? 3.8 : 0, null), mats.boards || (mats.boards = laPhWarm(W, laScanMat('boards', laPhLookOf(LA_PH_LOOKS.oak)))), 'la-ph-boards-' + part, part === 'library' ? up : G); yield;
       }
     }
 function laPhLay(geo, mat, name, to) { const U = LA_U, o = new THREE.Mesh(geo.applyMatrix4(new THREE.Matrix4().set(U, 0, 0, LA_PH_AT.x, 0, U, 0, 0, 0, 0, U, LA_PH_AT.z, 0, 0, 0, 1)), mat); o.name = name; o.receiveShadow = true; o.userData.laKeep = o.userData.fcamKeep = true; to.add(o); return o; }
 // One of them in the game: every surface one drawing, each part where it hides with its floor. nodes: the moving parts (door leaves) by name
-function laPhBakedOne(W, id, G, up, roof, nodes, floorY, wp) {
+function* laPhBakedOne(W, id, G, up, roof, nodes, floorY, wp) {
       const { note, pieces } = laPhBakedKit(id), C = LA_PH_ROOMS[id], L_ = { ...LA_PH_LIGHT, ...C.light };
       const b = note.box;
       const room = laBakedRoom(W, { id, dir: LA_PH_KIT.dir, day: note.day, night: note.night, round: note.round, tone: L_.tone, look: L_, box: [wp(...b[0]), wp(...b[1])], eye: wp(...note.eye) });
       const U = LA_U, at = new THREE.Matrix4().set(U, 0, 0, LA_PH_AT.x, 0, U, 0, 0, 0, 0, U, LA_PH_AT.z, 0, 0, 0, 1), m = new THREE.Matrix4(), groups = {};
-      const group = p => { if (!groups[p]) { const g = groups[p] = new THREE.Group(); g.name = `la-ph-${id}-${p}`; g.userData.laKeep = true; (C.up.test(p) ? up : C.roof.test(p) ? roof : G).add(g); if (/^door_/.test(p)) nodes[p] = g; } return groups[p]; };
+      const group = p => { if (!groups[p]) { const g = groups[p] = new THREE.Group(); g.name = `la-ph-${id}-${p}`; g.userData.laKeep = true; const h = (W.phHinges || []).find(q => q.n === p); (h ? h.g : C.up.test(p) ? up : C.roof.test(p) ? roof : G).add(g); if (h) g.position.set(-h.at.x, 0, -h.at.z); else if (/^door_/.test(p)) nodes[p] = g; } return groups[p]; };
       // (what has one even colour, metals too, is one drawing for each part, and so is all that glows: their colours, roughness and metal lie on their points)
       const even = new Map();
       for (const q of pieces) {
         const geo = q.geo.clone(); geo.applyMatrix4(m.multiplyMatrices(at, q.at)); geo.normalizeNormals();
         const set = LA_PH_EVEN.test(q.what) ? 'solid' : LA_PH_GLOWS.test(q.what) ? 'glow' : null;
         if (set) { const k = q.part + '|' + set; if (!even.has(k)) even.set(k, []); even.get(k).push([q.what, geo]); continue; }
-        const o = new THREE.Mesh(geo, laPhLook(W, room, q.what)); o.name = `la-ph-${id}-${q.part}-${q.what}`; o.receiveShadow = q.what !== 'glass'; o.castShadow = LA_PH_GREAT_SHADOW.test(q.what) && !C.roof.test(q.part); o.userData.laKeep = true; o.userData.fcamKeep = LA_PH_LINING.test(q.what) || C.roof.test(q.part) || (C.up.test(q.part) && /^(walnut|books|props)$/.test(q.what)); group(q.part).add(o);
+        const o = new THREE.Mesh(geo, laPhLook(W, room, q.what)); o.name = `la-ph-${id}-${q.part}-${q.what}`; o.receiveShadow = q.what !== 'glass'; o.castShadow = LA_PH_GREAT_SHADOW.test(q.what) && !C.roof.test(q.part); o.userData.laKeep = true; o.userData.fcamKeep = LA_PH_LINING.test(q.what) || C.roof.test(q.part) || (C.up.test(q.part) && /^(walnut|books|props)$/.test(q.what)); group(q.part).add(o); yield;
       }
-      for (const [k, list] of even) { const [part, set] = k.split('|'), o = new THREE.Mesh(laPhEven(list, set), laPhEvenMat(W, room, set)); o.name = `la-ph-${id}-${part}-${set}`; o.receiveShadow = set === 'solid'; o.userData.laKeep = o.userData.fcamKeep = true; group(part).add(o); }
-      for (const part of new Set(note.floors.map(f => f.part))) { const mine = note.floors.filter(f => f.part === part); laPhLay(laPhBoards(mine.map(f => f.rect), mine[0].y, mine.map(f => f.light)), laPhLook(W, room, 'oak'), `la-ph-${id}-boards-${part}`, C.up.test(part) ? up : G); }
+      for (const [k, list] of even) { const [part, set] = k.split('|'), o = new THREE.Mesh(laPhEven(list, set), laPhEvenMat(W, room, set)); o.name = `la-ph-${id}-${part}-${set}`; o.receiveShadow = set === 'solid'; o.userData.laKeep = o.userData.fcamKeep = true; group(part).add(o); yield; }
+      for (const part of new Set(note.floors.map(f => f.part))) { const mine = note.floors.filter(f => f.part === part); laPhLay(laPhBoards(mine.map(f => f.rect), mine[0].y, mine.map(f => f.light)), laPhLook(W, room, 'oak'), `la-ph-${id}-boards-${part}`, C.up.test(part) ? up : G); yield; }
       for (const [w, on] of [['shade', LA_PH_LOOKS.shade.on], ['glow', 1]]) if (room.mats.has(w)) W.nightMats.push({ mat: room.mats.get(w), on, day: on * L_.lamps });
       // (after dark it throws no shadow: the moon's are not seen in it, and each was a drawing of its own)
       const cast = []; Object.values(groups).forEach(g => g.traverse(o => { if (o.castShadow) cast.push(o); })); let dark = false;

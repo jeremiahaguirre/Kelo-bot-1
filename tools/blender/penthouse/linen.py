@@ -63,7 +63,7 @@ def nightstand(x, z, yaw, seed=0, side=1):
     with Put(x, 0, z, yaw):
         rbox(-.29, .29, .24, .52, .005, .42, 'walnut', .004); rbox(-.295, .295, .52, .54, .002, .43, 'arabescato', .004, 2)
         for a, b in ((.247, .373), (.381, .513)): rbox(-.284, .284, a, b, .42, .438, 'walnut', .003); rbox(-.07, .07, b - .016, b - .010, .438, .452, 'bronze', .002)
-        pile(-.12 * side, .54, .2, math.pi / 2 + .1 * side, (22, 47, 5)[seed % 2:], .15, .21); prop('ceramic_vase_04', .15 * side, .54, .15, .4, .42, 340); turnedr(((.001, .54), (.03, .54), (.032, .55), (.032, .63), (.0305, .63), (.030, .552), (.001, .551)), .1 * side, .31, 'greyglass', 24)
+        pile(-.12 * side, .54, .2, math.pi / 2 + .1 * side, (22, 47, 5)[seed % 2:], .15, .21); prop('ceramic_vase_04', .15 * side, .54, .15, .4, .42, 340); turnedr(((.001, .54), (.03, .54), (.032, .55), (.032, .63), (.0305, .63), (.030, .552), (.001, .551)), .1 * side, .31, 'glass', 20)
 def bench(x, z, yaw, l=1.4, k='cognac', seed=0):
     """A bench at the foot of a bed: one long leather cushion on a frame of bronze bars."""
     with Put(x, 0, z, yaw):

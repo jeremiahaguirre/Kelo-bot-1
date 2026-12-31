@@ -20,7 +20,7 @@ def uv0(o, seed=None):
     off = np.array([rn.uniform(0, 7), rn.uniform(0, 7)])
     m = len(me.polygons); no = np.empty(m * 3, 'f'); me.polygons.foreach_get('normal', no); ax = np.abs(no.reshape(-1, 3)).argmax(1)
     tot = np.empty(m, 'i'); me.polygons.foreach_get('loop_total', tot); la = np.repeat(ax, tot); vi = np.empty(len(me.loops), 'i'); me.loops.foreach_get('vertex_index', vi)
-    P = co[vi]; uv = np.empty((len(vi), 2), 'f')
+    P = co[vi]; uv = np.empty((len(vi), 2), 'f'); P = P - np.floor(P.min(0)) if np.abs(P).max() > 24 else P   # (places over 32 m do not fit into the game's file)
     for a in range(3):
         s = la == a; r = [i for i in range(3) if i != a]; v = g if g in r else r[1]; u = r[0] if r[0] != v else r[1]
         uv[s, 0] = P[s, u]; uv[s, 1] = P[s, v]

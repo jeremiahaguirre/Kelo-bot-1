@@ -15,6 +15,7 @@ for n in names.split(','):
     else: a,b,f=V[n]; a,b=L(a),L(b)
     d=math.dist(a,b); k=30/d; vs.append([n,*a,*[p+(q-p)*k for p,q in zip(a,b)],f])
 q=lambda d:u.urlopen(u.Request(f'http://localhost:{port}',json.dumps(d).encode()),timeout=300).read().decode().strip()
+q({"eval":"typeof laPhComeNear==='function'?laPhComeNear(laWorld).then(()=>JSON.stringify({longest:laWorld.phLate.longest,built:laWorld.phLate.built,took:laWorld.phLate.took})):1"})
 q({"eval":"laWorld.penthouse.signs.banner.visible=false;controls.maxPolarAngle=Math.PI;controls.minDistance=0;controls.maxDistance=1e6;1"})
 CUT='''(()=>{const on=%s,G=laWorld.group.getObjectByName('la-ph-near'),m=laWorld.phMats;for(const c of G.children)if(c.children.some(q=>q.name==='la-ph-roof'))c.visible=on;G.traverse(o=>{if(o.isMesh&&(o.material===m.glass||o.material===m.zinc||o.material===m.spandrel)&&!/room/.test(o.parent.name))o.visible=on;});laWorld.group.traverse(o=>{if(/^la-scrub/.test(o.name))o.visible=true});if(!on){const M=new THREE.Matrix4(),v=new THREE.Vector3();laWorld.group.traverse(q=>{if(q.isInstancedMesh&&/^la-scrub/.test(q.name)){for(let i=0;i<q.count;i++){q.getMatrixAt(i,M);v.setFromMatrixPosition(M).applyMatrix4(q.matrixWorld);if(v.y>62&&v.y<75&&Math.abs(v.x-LA_ORIGIN.x-215)<40&&Math.abs(v.z-LA_ORIGIN.z+98)<40)q.setMatrixAt(i,M.makeScale(0,0,0))}q.instanceMatrix.needsUpdate=true}})}
 return G.children.map(c=>c.name+c.children.length)})()'''%('false' if 'cut' in sys.argv[6:] else 'true')

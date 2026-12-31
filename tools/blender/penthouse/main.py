@@ -47,13 +47,22 @@ wall('x', 16.46, 15.8, 17.46, [(16.2, 17.1)]); wall('z', 17.46, 16.52, 21.6, ski
 box(23.3, 23.54, 0, 3.4, 18.34, 21.7, 'plaster')
 # --- the lift lobby: a stone field in the oak, a console, a long bench, pictures, light from slots by the lift ---
 box(17.7, 21.3, .001, .008, 13.75, 16.2, 'arabescato'); [box(a, b, .008, .0095, c, d, 'viola') for a, b, c, d in ((17.8, 21.2, 13.85, 13.93), (17.8, 21.2, 16.02, 16.1), (17.8, 17.88, 13.93, 16.02), (21.12, 21.2, 13.93, 16.02))]
-console(22.45, 13.45, 0, 1.5, .82); art(22.45, 13.43, 0, 1.1, 1.2, 'art3', 1.75); bench(18.9, 16.2, math.pi, 1.4) ; art(22.5, 16.39, math.pi, 1.2, 1.0, 'art6', 1.7)
-plant(15.4, 16.05, 1.3); spots([(17.9, 14.4), (19.5, 14.4), (21.1, 14.4), (22.7, 14.6), (18.7, 15.7), (20.3, 15.7)])
+import real, linen, halls
+from real import carpet, ringlamp, ringlight as ringlight_, rose, lightline, tree, glow
+halls.console(22.45, 13.406, 0, 1.5, seed=2); linen.bench(18.95, 16.15, math.pi, 1.5, seed=2); tree(15.4, 16.0, 1.7, .9, .22, 2400, 'c')
+with Put(0, 0, 13.406, 0): linen.picture(22.45, 1.85, 1.1, 1.2, 'art3')
+with Put(0, 0, 16.399, math.pi): linen.picture(-22.5, 1.7, 1.2, 1.0, 'art6'); linen.picture(-18.95, 1.75, 1.5, 1.05, 'art5')
+rose(19.9, 14.95, 3.4, .12); ringlight_(19.9, 2.72, 14.95, .62, .12, .5, 3.4, 40); ringlight_(19.9, 2.58, 14.95, .38, -.15, 1.8, 3.4, 24); lightline(N_, 18.0, 22.9, 13.95, 15.95, 3.4, .4, .04, 110)
 # the hall west of the core, and the corridor north of it
-art(18.33, 9.9, R(-90), 1.6, 1.1, 'art4', 1.65) ; solid(N_, [(18.325, 18.42, 0, 3.4, 8.36, 11.32), (18.325, 20.62, 0, 3.4, 8.36, 8.44), (18.325, 18.345, 0, 3.4, 11.32, 13.405), (18.325, 23.42, 0, 3.4, 13.385, 13.405)], 'plaster', [(19.031, 19.931, -1, 2.2, 13, 14), (21.54, 22.51, -1, 2.14, 13, 14)]);   # (one skin over the core's walls, which the game sets box by box)
-console(18.33, 9.9, R(-90), 1.5)
-runner(16.0, 17.3, 8.9, 13.3); club(15.55, 9.9, R(90)); club(15.55, 11.2, R(90)) ; stoolround(15.5, 10.55, .2, .5); art(15.06, 7.5, R(90), 1.1, 1.3, 'art5', 1.65); runner(19.2, 28.6, 7.25, 8.15)
-bench(29.25, 7.7, R(-90), .9, 'linen'); art(27.0, 7.07, 0, 1.2, .9, 'art2'); art(24.5, 7.07, 0, 1.2, .9, 'art1'); art(21.7, 8.35, math.pi, 1.6, .9, 'art6'); spots([(16.6, 8.0), (16.6, 9.8), (16.6, 11.6), *[(19.0 + i * 1.8, 7.7) for i in range(6)]])
+solid(N_, [(18.325, 18.42, 0, 3.4, 8.36, 11.32), (18.325, 20.62, 0, 3.4, 8.36, 8.44), (18.325, 18.345, 0, 3.4, 11.32, 13.405), (18.325, 23.42, 0, 3.4, 13.385, 13.405)], 'plaster', [(19.031, 19.931, -1, 2.2, 13, 14), (21.54, 22.51, -1, 2.14, 13, 14)]);   # (one skin over the core's walls, which the game sets box by box)
+halls.console(18.324, 9.9, R(-90), 1.6, seed=3)
+with Put(18.324, 0, 9.9, R(-90)): linen.picture(0, 1.75, 1.6, 1.1, 'art4')
+with Put(15.051, 0, 7.5, R(90)): linen.picture(0, 1.65, 1.1, 1.3, 'art5')
+carpet(16.0, 17.4, 8.8, 13.3, 'rug', 'rugline', 4); carpet(19.2, 28.6, 7.24, 8.18, 'rug', 'rugline', 5); real.club(15.55, 9.85, R(82), seed=3); real.club(15.55, 11.3, R(98), seed=2); linen.sidetable(15.45, 10.57); real.pile(15.4, .5, 10.55, .3, (19, 41), .15, .21)
+linen.bench(29.4, 7.7, R(-90), .9, 'linen', 6)
+with Put(0, 0, 7.061, 0): linen.picture(27.0, 1.65, 1.2, .9, 'art2'); linen.picture(24.0, 1.65, 1.2, .9, 'art1')
+with Put(0, 0, 8.359, math.pi): linen.picture(-21.7, 1.65, 1.6, .9, 'art6')
+lightline(N_, 15.9, 17.9, 6.95, 13.0, 3.4, .5, .04, 200); lightline(N_, 19.0, 29.2, 7.4, 8.0, 3.4, .28, .04, 200)
 # --- the second bar: its counter with four stools, the run at the window, bottles on lit shelves, two chairs ---
 flutes('z', 20.4, .32, 6.4, -1); box(16.3, 19.4, .1, 1.02, 3.0, 3.6, 'walnut'); box(16.35, 19.35, 0, .1, 3.05, 3.55, 'black'); box(16.2, 19.5, 1.02, 1.07, 2.9, 3.85, 'viola')
 flutes('x', 3.6, 16.32, 19.38, 1, 1.0)
@@ -78,7 +87,7 @@ for r in range(2): box(24.9, 27.1, .05 + r * .4, .08 + r * .4, 6.6, 6.92, 'walnu
 box(24.88, 27.12, .85, .88, 6.58, 6.93, 'walnut'); [box(x, x + .03, 0, .85, 6.6, 6.93, 'walnut') for x in (24.88, 27.09)]; vase(25.3, .88, 6.75, 'leafglass', .08, .26); turned(N_, ((.07, .88), (.09, .92), (.03, .97), (.06, 1.06), (.04, 1.14), (.001, 1.15)), 26.6, 6.75, 'bronze', 14); art(26.0, 6.93, math.pi, 1.5, 1.0, 'art3', 1.8)
 plant(29.2, .95, 1.4); plant(21.0, .75, 1.2); [drape('x', .42, a, a + .6) for a in (20.62, 24.2, 28.95)]; drape('z', 29.5, .5, 1.0); drape('z', 29.5, 6.3, 6.85); spots([(21.6, 1.6), (24.6, 1.6), (21.6, 5.0), (24.8, 5.0), (27.6, 4.6), (28.8, 1.4)])
 # --- the spa room: a sauna of cedar behind glass, a cold shower, two warm couches at the east glass, basins, towels ---
-box(23.54, 29.7, .001, .012, 8.48, 15.39, 'castfloor'); box(23.42, 23.54, 0, 3.4, 8.42, 13.46, 'plaster')
+box(23.54, 29.7, .001, .012, 8.48, 15.39, 'castfloor'); box(23.42, 23.54, 0, 3.4, 8.42, 13.4, 'plaster')
 AX0, AX1, AZ0, AZ1 = 23.56, 26.0, 10.3, 12.9
 for x0, x1, z0, z1 in ((AX0, AX0 + .06, AZ0, AZ1), (AX0, AX1, AZ0, AZ0 + .06), (AX0, AX1, AZ1 - .06, AZ1)):
     for i in range(18): box(x0, x1, .02 + i * .13, .145 + i * .13, z0, z1, 'teakin')
@@ -99,13 +108,7 @@ stoolround(27.3, 12.55, .2, .45, 'teakin'); [cyl(N_, .035, .45, .56, 27.3 + a * 
 turned(N_, ((.45, .012), (.52, .1), (.55, .7), (.53, .85), (.49, .85), (.47, .2), (.001, .18)), 28.9, 14.2, 'teakin', 28); cyl(N_, .485, .7, .72, 28.9, 14.2, 'water', 28); [box(28.1, 28.35, .012, .2 + i * .2, 14.0 + 0 * i, 14.4, 'teakin') if i == 0 else None for i in range(1)]
 spots([(24.6, 9.2), (26.8, 9.2), (28.6, 9.4), (27.2, 12.0), (25.0, 14.4), (27.4, 14.2)])
 # --- the scullery behind the kitchen, and the wine room's hall in fluted walnut ---
-box(15.8, 17.4, .001, .008, 16.52, 21.6, 'castfloor'); box(16.85, 17.4, .1, .88, 17.6, 21.5, 'oakfront'); box(16.9, 17.4, 0, .1, 17.6, 21.5, 'black'); box(16.82, 17.4, .88, .92, 17.58, 21.52, 'arabescato')
-for i in range(6): (box(16.835, 16.85, .12, .86, 17.61 + i * .65, 18.25 + i * .65, 'steel' if i in (1, 4) else 'oakfront'), box(16.81, 16.835, .78, .795, 17.75 + i * .65, 18.1 + i * .65, 'bronze'))
-box(16.95, 17.3, .915, .923, 19.0, 19.7, 'steel'); tube(N_, [(17.33, .92, 19.35), (17.33, 1.25, 19.35), (17.28, 1.3, 19.35), (17.15, 1.22, 19.35)], .012, 'steel', 8)
-for r in range(3):
-    box(17.1, 17.4, 1.45 + r * .4, 1.47 + r * .4, 17.6, 21.5, 'walnut')
-    for i in range(12): z = 17.8 + i * .31; kind = (i + r) % 3; [cyl(N_, .11 - .0 * j, 1.47 + r * .4 + j * .018, 1.483 + r * .4 + j * .018, 17.25, z, 'white', 18) for j in range(6)] if kind == 0 else [cyl(N_, .036, 1.47 + r * .4, 1.58 + r * .4, 17.2 + a * .08, z + b * .06, 'greyglass', 10) for a in (0, 1) for b in (-1, 1)] if kind == 1 else turned(N_, ((.05, 1.47 + r * .4), (.11, 1.55 + r * .4), (.12, 1.6 + r * .4), (.105, 1.6 + r * .4), (.001, 1.49 + r * .4)), 17.25, z, 'white', 18)
-box(15.82, 16.12, .1, 2.3, 18.4, 21.4, 'oakfront'); [box(16.12, 16.135, .12, 2.28, 18.42 + i * .6, 18.98 + i * .6, 'oakfront') for i in range(5)]; [box(16.135, 16.155, 1.0, 1.25, 18.9 + i * .6, 18.915 + i * .6, 'bronze') for i in range(5)]; turned(N_, ((.14, .008), (.16, .1), (.17, .5), (.15, .5), (.001, .05)), 16.0, 17.6, 'steel', 20); spots([(16.5, 17.4), (16.5, 19.0), (16.5, 20.6)])
+furn.S = N_; halls.scullery(); lightline(N_, 16.25, 16.75, 16.9, 21.3, 3.4, .22, .04, 260)
 flutes('z', 17.52, 16.52, 21.6, 1); runner(18.0, 19.0, 16.9, 21.3); art(17.57, 18.0, R(90), .9, 1.2, 'art5', 1.7); art(17.57, 20.4, R(90), .9, 1.2, 'art2', 1.7); spots([(18.5, 17.2), (18.5, 19.0), (18.5, 20.8)]); plant(18.0, 21.3, 1.2)
 box(20.06, 20.2, 0, 3.4, 16.4, 18.38, 'plaster'); console(20.05, 17.4, R(-90), 1.1)
 # --- the washroom ---

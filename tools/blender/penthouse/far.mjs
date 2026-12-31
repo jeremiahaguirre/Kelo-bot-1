@@ -4,7 +4,8 @@
 // How: the faces are drawn into a depth picture from 240 places on the ground and in the air under its floor; a face stays when a pixel of it, its middle or a corner shows there.
 import fs from 'node:fs'; import path from 'node:path'; import crypto from 'node:crypto'; import { fileURLToPath } from 'node:url'; import { Worker, isMainThread, parentPort, workerData } from 'node:worker_threads';
 const DIR = path.join(path.dirname(fileURLToPath(import.meta.url)), '../../../assets/models/la-penthouse');
-export const FILES = ['main', 'roof', 'salon', 'shell', 'terrace', 'upper', 'way'];
+export const FILES = ['main', 'roof', 'salon', 'shell', 'terrace', 'upper', 'way', 'great', 'master', 'gallery', 'hall', 'kitchen'];
+const LIT = /^(great|master|gallery|hall|kitchen)$/, SHELL = /^(zinc|glass|plaster|spandrel|curtain|sheer)$/;   // (the rooms with baked light: what of them stands in the glass or right behind it)
 export const stamp = () => { const h = crypto.createHash('sha1'); for (const f of FILES) h.update(fs.readFileSync(path.join(DIR, f + '.glb'))); return h.digest('hex').slice(0, 12); };
 const NODES = ['base', 'pool_water', 'spa_water', 'front', 'upper', 'roof', 'pad', 'shade', 'terrace', 'door_w1', 'door_w2', 'door_w3', 'door_w4', 'door_s1', 'door_s2', 'door_k1', 'door_k2', 'door_pad'], DRAPES = ['salon', 'library', 'rooms', 'wing'];
 const NOT = /^(lava|soil|sedum|gravel|poollamp|net|cushion|oak)$/, ONLY = /^(curtain|sheer|downlight|bulb)$/, CLEAR = /^(glass|acrylic)$/;
@@ -14,10 +15,10 @@ function read() {   // every face: its three corners, their normals, its surface
   for (const f of FILES) {
     const b = fs.readFileSync(path.join(DIR, f + '.glb')), n = b.readUInt32LE(12), G = JSON.parse(b.subarray(20, 20 + n)), at = 28 + n;
     G.nodes.forEach((q, qi) => {
-      if (q.mesh === undefined) return; const up = G.nodes.find(p => (p.children || []).includes(qi)), names = [q.name, up && up.name].filter(Boolean), node = NODES.concat(DRAPES).find(k => names.some(s => s === k || s.startsWith(k + '__'))); if (!node) return;
+      if (q.mesh === undefined) return; const up = G.nodes.find(p => (p.children || []).includes(qi)), names = [q.name, up && up.name].filter(Boolean), node = NODES.concat(DRAPES).find(k => names.some(s => s === k || s.startsWith(k + '__'))); if (!node && !LIT.test(f)) return;
       const t = [0, 1, 2].map(k => ((q.translation || [])[k] || 0) + ((up && up.translation || [])[k] || 0));
       for (const p of G.meshes[q.mesh].primitives) {
-        const what = G.materials[p.material].name.replace(/^ph:/, '').replace(/\.\d+$/, ''); if (DRAPES.includes(node) ? !ONLY.test(what) : NOT.test(what)) continue;
+        const what = G.materials[p.material].name.replace(/^ph:/, '').replace(/\.\d+$/, ''); if (LIT.test(f) ? !SHELL.test(what) : DRAPES.includes(node) ? !ONLY.test(what) : NOT.test(what)) continue;
         const acc = i => { const A = G.accessors[i], B = G.bufferViews[A.bufferView]; return { A, o: at + (B.byteOffset || 0) + (A.byteOffset || 0), s: B.byteStride }; }, P = acc(p.attributes.POSITION), N = acc(p.attributes.NORMAL), I = acc(p.indices), big = I.A.componentType === 5125, nb = N.A.componentType === 5120;
         const ix = i => (big ? b.readUInt32LE(I.o + i * 4) : b.readUInt16LE(I.o + i * 2)), v = i => [0, 1, 2].map(k => b.readFloatLE(P.o + i * (P.s || 12) + k * 4) + t[k]), nn = i => [0, 1, 2].map(k => (nb ? b.readInt8(N.o + i * (N.s || 4) + k) / 127 : b.readFloatLE(N.o + i * (N.s || 12) + k * 4)));
         for (let i = 0; i < I.A.count; i += 3) { const j = [0, 1, 2].map(k => ix(i + k)); const t3 = { what, p: j.map(v), n: j.map(nn) }; t3.area = area(t3); T.push(t3); }

@@ -122,7 +122,7 @@ def wall(ax, at, a, b, doors=(), h=3.4, t=.12, k='plaster', skirt=True, base=0):
     mesh(S, V, F_, k)
     for d in D:
         for e in (d[0], d[1] - .04): side(ax, at, e, e + .04, 0, 2.2, -t / 2 - .015, t / 2 + .015, 'walnut')
-        side(ax, at, d[0], d[1], 2.16, 2.2, -t / 2 - .015, t / 2 + .015, 'walnut')
+        side(ax, at, d[0] + .04, d[1] - .04, 2.16, 2.2, -t / 2 - .015, t / 2 + .015, 'walnut')
         if len(d) < 3: side(ax, at, d[0] + .04, d[0] + .13, .005, 2.155, -.02, .02, 'walnut'); [side(ax, at, d[0] + .085, d[0] + .11, .98, 1.12, *sorted((q * .02, q * .023)), 'bronze') for q in (-1, 1)]
     if skirt:
         u = a

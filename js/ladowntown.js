@@ -865,6 +865,7 @@ async function laVisitPenthouse(W) {
       if (!ph || !laPenthouseOwned()) return;
       const L = ph.lift, S = ph.spots, A = p => laPhAt(ph, p);
       if (!(await laGoTo('penthouse', W))) return;
+      if (!(await laPhStands(W))) return;   // (its rooms are built when he comes near: js/lapenthouserooms.js)
       const t0 = Date.now();   // js/jobtimes.js la.penthouse.visit
       try {
         state.moodEmoji = '🏙️';
@@ -925,6 +926,7 @@ async function laPenthouseViewing(W, pay) {
         state.moodEmoji = '🏙️';
         state.moodTitle = 'Going up to see the penthouse';
         laTowerSays('🏙️ Tower B: the penthouse for sale is the top floor');
+        if (!(await laPhStands(W))) return { up: false, paid: false };
         laKitchenCup(ph);
         await laPenthouseUp(ph);
         up = true;

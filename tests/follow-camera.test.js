@@ -347,3 +347,12 @@ describe('down a wide stair (BUG-794)', { skip: !has }, () => {
   });
   it('up the same stair nothing is different', () => { const r = go(false); assert.ok(r.most <= 0.241, JSON.stringify(r)); });
 });
+describe('down a stair into one of LA\'s buildings (BUG-794)', { skip: !has }, () => {
+  it('its box no longer stands between them as he comes down through its roof; it does while he is on it, or beside it', () => {
+    const r = JSON.parse(run(`(() => { const keep = [exploreArmMeshes, fcamLook, fcamView.on];
+      globalThis.laInLaArea = () => true; globalThis.laCamBuildingBoxes = () => [{ x: 0, z: 0, hw: 15, hd: 20, roof: 7.8 }]; exploreArmMeshes = () => []; fcamLook = () => {}; fcamView.on = false;
+      const n = (x, y) => { fcamGather({ x, y, z: 0 }, 8); return fcamBoxes.length; }; try { return JSON.stringify([n(0, 7.8 + 1.8), n(0, 8.2), n(0, 7), n(17, 8.2)]); }
+      finally { [exploreArmMeshes, fcamLook, fcamView.on] = keep; delete globalThis.laInLaArea; delete globalThis.laCamBuildingBoxes; fcamBoxes = []; } })()`));
+    assert.deepEqual(r, [1, 0, 0, 1]);
+  });
+});

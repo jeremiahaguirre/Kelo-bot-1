@@ -423,6 +423,7 @@ fcamCast.open = (a, b) => {
 };
 // Los Angeles's buildings are whole blocks in one mesh, too big for the list: their boxes stand for them
 let fcamBoxes = [];
+const FCAM_ROOF_DOWN = 0.9;   // what the lens looks at is 1.8 over the floor he stands on: nearer to a roof than this he goes down through it, he does not stand on it
 function fcamBoxCast(o, d, near, far) {
   let best = Infinity;
   for (const b of fcamBoxes) {
@@ -454,7 +455,8 @@ function fcamGather(T, reach) {
   const L = fcamView.on ? fcamView.p : null;
   if (typeof laInLaArea === 'function' && laInLaArea(T.x, T.z) && typeof laCamBuildingBoxes === 'function') {
     fcamBoxes = laCamBuildingBoxes().filter(b => Math.abs(b.x - T.x) < b.hw + reach + 2 && Math.abs(b.z - T.z) < b.hd + reach + 2
-      && !(Math.abs(b.x - T.x) < b.hw && Math.abs(b.z - T.z) < b.hd && T.y < b.roof)
+      && !(Math.abs(b.x - T.x) < b.hw && Math.abs(b.z - T.z) < b.hd && T.y < b.roof + FCAM_ROOF_DOWN)
+      // (FCAM_ROOF_DOWN: down the footbridge's stairs into the station the box stood between them till the list was made again, and the lens shot in from 3.9 u to 1.7 and out, BUG-794)
       // (nor the one the lens is still in, coming out after him: it was held there and then cut across to him)
       && !(L && Math.abs(b.x - L.x) < b.hw + 0.4 && Math.abs(b.z - L.z) < b.hd + 0.4 && L.y < b.roof));
   }

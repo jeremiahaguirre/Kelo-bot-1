@@ -308,6 +308,7 @@ Audit (get_session usage, 2026-12-15): almost all cost is cache reads, the whole
 ## 5. Current status
 
 - 2026-12-28 UPDATE 4: Jeremiah approved the look of the rock drill and the quarry shift and of the new blast dust ("Yes" to both; not going live).
+- 2026-12-31 23:30 UTC LA penthouse #11 handed over (fix/la-penthouse5 dc94ea9bf3): all rooms and terraces, three sheets sent to Jeremiah. LA land #1 (fix/la-land-cost, BUG-790) measures and cuts what LA's new land costs to draw. Penthouse #12 waits for a place.
 - 2026-12-31 23:20 UTC Watch #1 handed over (outings cured, 35932af84, round 18); Watch #2 (fix/watch2): free mornings, balloon camera, then the whole days, the LA day and Jeremiah's old complaint scenes, none of which is played yet.
 - 2026-12-31 22:55 UTC LA station #9 handed over (fix/la-station4 813e96f416, not ready); #10 (fix/la-station5): last flaws in one bake, drawn cost of platform and square, sheet for Jeremiah, gates.
 - 2026-12-31 22:45 UTC Hands READY 14 (55c95c641) goes into round 17; Hands #25 (fix/hands-mind21) cures tools and doors that go through his head (glass studio, Haas VS-3). The grown list of the final check gets the farm, the garage and the tows it lacked.

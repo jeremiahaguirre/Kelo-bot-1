@@ -1,3 +1,22 @@
+# Hands and mind #17 (2026-12-31), on fix/hands-mind13 (from #16's 9f2b0456, trial/update4c 5a79d7a3 joined). READ FIRST; #16's to #1's handoffs follow below. READY 1: a0da83f5b
+
+## 1. Cured, each seen in pictures and measured in the game
+| what | cause | now |
+|---|---|---|
+| orchard ladder in his leg | upright before him, his knee swings into its rail | level at his side, top ahead, his fist round the upper rail, other arm free (js/longtools.js KELO_SIDE_CARRY, userData.bySide: any ladder that sets it). At the tree tipped up BESIDE him and only then round before him, then he steps in as it leans (js/farmpick.js farmPickSwing, farmPickLean): his hands were 32 cm off the rails there, now 0 to 5. In him 1 % of looks (was 26); a whole pick 749 s (751) |
+| muddy boots | a pose and nothing else; the boots changed place by themselves | down on one knee, the other leg out, the boot drawn off by its rim and into the tray, then the other; on is the same clip backwards (js/kelo-clips.js KELO_BOOT_KEYS, js/farmhouselife.js farmLifeBootsShift). An action with `legs: 1` keeps its feet as drawn: the leg IK put the raised foot on the floor. His foot is not drawn inside a boot (its toes stood out through the rubber) |
+| loppers | two broken strips, hands before his chest, no limb | a real pair (tools/blender/items/models/loppers.py, nodes right, left, bolt), a fist on each grip, open, round a young shoot, shut, it falls (js/farm2year.js farm2Lop, farm2LopShoots). Blades to the shoot 0 cm. Cherry 345 s (357), apple 708 (702) |
+| shovel | handle's end 5.6 cm in his chest as he drives it in | 7 cm further off there, 1.8 cm, 0 % |
+LEARNED: keloClock counts at most a step between two askings: for a time over a whole stop use Date.now(). `apply()` in kelo_lib.py clears the selection.
+
+## 2. Gates of READY 1
+Affected against trial/update4c 5a79d7a3: 168 files, 2388 of 2388, on the commit before the last; the last changed four times in js/farmpick.js: its 23 files 174 of 174. Both builds, smoke (175 models, 0 page errors, 0 missing). Live's six saves (dd79b23dd): 0 page errors, farms differ: nothing. Played to the end: the pick, both prunings, house desk 283.5 (284.1), meal 388.4 (388.8), rest 290.2 (290.6). Checker 917c48a7ba. NOT run: frame times, full npm test.
+
+## 3. Probes
+scenes/orchard, boots, prune, dig (.xj.js), sheet13.xj.js (big pictures from places given in his frame).
+
+---
+
 # Hands and mind #16 (2026-12-30), on fix/hands-mind12 (from #15's 121e34eb). READ FIRST; #15's to #1's handoffs follow below. READY 1: 9f2b0456
 
 STOPPED at the context limit. Point 1 (fencing) done, of point 2 the squash and the beans. Points 3 and 4 NOT begun.

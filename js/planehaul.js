@@ -208,7 +208,8 @@ async function planeTailTie(on) {
       planeHaulNow.deck = planeTrailer(); planeHaulNow.climb = null;
       await planeWalk([planeTSpot(-3.62, -0.45)]);
       await planeTWork(-3.58, -0.42, () => planeT(-2.97, 0.76, -0.28), 2000, on ? 'And one over the tail spring.' : 'Tail strap off.', true); how.straps.tail = on; planeSaved({});
-      await planeWalk([planeTSpot(-6.0, -0.55)]); planeHaulNow.deck = null; return true;
+      // (and round the ramp's corner: everything he does next is along that side. Straight across it he stood at the ramp's edge, in the north yard with no way on)
+      await planeWalk([planeTSpot(-6.0, -0.55)]); planeHaulNow.deck = null; await planeWalk([planeTSpot(-6.1, -1.85)]); return true;
     }
 // Both straps over a wing in its racks. He climbs up beside it between the rack posts (up: he is there already; stay: he does not come down)
 async function planeWingTie(n, on, up = false, stay = false) {

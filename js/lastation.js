@@ -315,7 +315,7 @@ function* laStationOneCoat(g, coat) {
       laStationRoomLight.stAt.value = new THREE.Vector3(laHallAt().x0 + LA_ORIGIN.x, LA_ORIGIN.y || 0, laHallAt().cz + LA_ORIGIN.z); for (const k of ['stHall', 'stPlat']) laStationRoomLight[k].value = laStationRoomLight[k].value || new THREE.Vector3();
       coat.roughness = coat.metalness = 1; coat.onBeforeCompile = laStationCoatShader; coat.customProgramCacheKey = () => 'la-st-coat'; coat.needsUpdate = true;
       const mesh = new THREE.Mesh(geo, coat); mesh.name = 'la-st-coat'; mesh.castShadow = mesh.receiveShadow = true; laNoteLots(mesh, lots, n); Object.assign(mesh.userData, { laKeep: base.userData.laKeep });
-      for (const o of L) { g.remove(o); o.geometry.dispose(); } g.add(mesh);
+      for (const o of L) { g.remove(o); o.geometry.dispose(); } g.add(mesh); if (typeof laDepthFirst === 'function') laDepthFirst(mesh);
       if (typeof fcamLotsNote === 'function') fcamLotsNote(g);
     }
 // All that stands still throws one shadow: a mesh of its own that only the sun's pass sees. Each material by itself was a draw more there, 18 of them

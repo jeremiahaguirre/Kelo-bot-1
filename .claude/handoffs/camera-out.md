@@ -1,4 +1,21 @@
-# Camera #23 = Camera out #8 (2026-12-31), on fix/camera-out8 (from fix/camera-out7). READ FIRST. READY 1: TESTED SHA a35945f9b (after it only notes and tools)
+# Camera #23 = Camera out #8 (2026-12-31), on fix/camera-out8 (from fix/camera-out7). READ FIRST. READY 2 below. READY 1: TESTED SHA a35945f9b (after it only notes and tools)
+## READY 2 (part B, the last driving bits): TESTED SHA b1d2465de (after it only notes and tools)
+Gates on it: affected tests 148 of 148 files (base 39580f73), build:site, build:web, smoke 174 models 0 page errors 0 local 4xx, live's six saves nothing lost, 0 page errors, 11 of 11 machines clear. Checker 917c48a7ba. Full npm test NOT run. The newer trial not merged in, not tested with it. READY 1's plays were not all played again on it (farmhouse, Pacific Motors and the lamp post: on READY 1's code).
+**A LOSS OF UPDATE 4 AGAINST LIVE, found and cured:** the heavy wrecker's wheel-lift. On live the pickup is towed in (178 s); on trial 39580f73 "tow-failed", he never reached the levers: the arm's own box, new in js/machinepark.js (parkStandsOut), shut them. Now 185 s, vehicles 0.00 s in anything, looked at. Whoever ships the trial without this branch ships that loss.
+| point | live | now |
+|---|---|---|
+| BUG-745 tow on the chain (p2:tow, the bulldozer 713 s and "stopped short" before) | "tow-failed", 61 s | towed in, 141 s, vehicles 0.00 s in anything. Cause: his own tow chain counted as a solid thing in the way (js/maintenance.js, userData.solidPass), so no curve was ever found with a load on a chain. Also: wheels tow before tracks, and with a load a tracked one never goes up on the low-loader. The bulldozer alone, from the open side: towed too, 119 s |
+| Follow while towing | - | truck and pickup whole in the picture (js/followrig.js fcamRigRoots; a long rig gets up to twice the time for the lens's way out) |
+| BUG-745 picnic table on the forklift | not played | seed 7 failed (no room to turn 112 degrees, 4 u from its spot, the same turn three times): it takes another free spot now (js/projects.js projectForkliftSpotAhead, then buildSpot). True on seeds 7 and 13 with it; 3, 5, 11, 23, 31 true, on builds before it was in or where it was not needed |
+| paver off the ramps at (268,-59.5) | never gets there: the haul fails both ways | 39.6 cm for 2.67 s in the plant's yard -> 0.00 s, looked at from the side. It lay on two metres of track whatever its length; now by its own underside (js/lowloader.js lowloaderPoses, worked out once a move, 3 ms). Excavator hauled there and home: 0.00 s |
+| (386,136.7) in LA | away in 33.5 s | away in 35.3 s, to the cafe; nothing walks there by itself: nothing to cure |
+| the mixer's wheel over the fresh slab | 0.00 s | 0.00 s in this play: not seen again |
+| the tractor's cart in the farm fence | not played again (1.76 s in #3's list) | 0.43 s, and that is the scene: the script hitches the cart inside the bay, where it stands in the fence from the first frame. In the round where he hitches it himself: 0.00 s |
+Not done: farm day beside live, two other seeds, the five vehicles (find a way #3's list).
+Left for the next one: walking round the wrecker's nose he is hidden twice for 0.8 s; the lens moves up to 1.2 u a frame as he sets off with a long rig (the other rigs under 0.75); museum's head and the oil change as in READY 1.
+Plays (camera-out8/): `XJ=<file> node scripts/all-jobs.cjs --site <_site> --out <dir> --only '^...' --group 1 --jobs 1 --touch 1 --trace 1` (without --trace what a play returns is cut at 900 letters): tow.xj.js (p2:near, p2:wdoz, p2:west), wr2.xj.js (the wrecker), pic2.xj.js (picnic table, --seed 7), pav.xj.js (the paver to the haul road and home, 20 minutes of the game), cart.xj.js.
+
+## READY 1 (part A, the camera)
 Trial it was made on: 39580f73 (50a6c5b7 merges without conflict, not merged in, not tested with it). Live = dd79b23dd. Gates: affected tests 98 of 98 files (base 39580f73), build:site, build:web, smoke 174 models 0 page errors 0 local 4xx, live's six saves nothing lost, 0 page errors, 11 machines clear. Checker still 917c48a7ba. Full npm test NOT run.
 | found | cause and cure | before -> now |
 |---|---|---|

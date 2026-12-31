@@ -603,8 +603,8 @@ function laCamFrame(dt) {
       const at = laCamTmp.him || (laCamTmp.him = new THREE.Vector3());
       laTrip.train.cars[laTrip.camAt.car].group.updateMatrixWorld(true);
       laTrip.train.cars[laTrip.camAt.car].group.worldToLocal(at.set(indoorTrip.pos.x, indoorTrip.pos.y, indoorTrip.pos.z));
-      // (he is off the train and on his way, the lens out of the door after him: the follow view goes on from here)
-      if (laTrip.cam === 'alight' && laAlongPlatform(at) > (laTrip.rideCur && laTrip.rideCur.p.z * laTrip.camAt.side < 3.1 ? 5 : 2.6)) { laRideCamOff(); return false; }
+      // (he is off the train and on his way, the lens out of the door after him: the follow view goes on from here. The view inside, js/insidecam.js, says so itself once it is out)
+      if (laTrip.cam === 'alight' && !(typeof insideCam !== 'undefined' && insideCam.on) && laAlongPlatform(at) > (laTrip.rideCur && laTrip.rideCur.p.z * laTrip.camAt.side < 3.1 ? 5 : 2.6)) { laRideCamOff(); return false; }
       if (state.cameraMode !== 'follow') return false;
       return laRideCamFrame(dt, at);
     }

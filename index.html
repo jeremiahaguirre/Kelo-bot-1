@@ -44,12 +44,13 @@
           </div>
         </div>
 
-        <!-- The camera (js/explore.js): Follow Kelo-1, Explore freely or see through his Eyes; Places and help -->
+        <!-- The camera (js/explore.js): Follow Kelo-1, Explore freely or see through his Eyes, and Inside while he is aboard (js/insidecam.js); Places and help -->
         <div id="exploreBar" class="absolute z-20 hud-panel hud-camera" role="toolbar" aria-label="Camera">
           <div class="hud-seg" role="group" aria-label="Camera mode">
             <button type="button" data-explore-mode="follow" aria-label="Follow" class="explore-mode-btn" aria-pressed="true" title="The camera stays with Kelo-1 (K)"><i class="ph-bold ph-crosshair-simple" data-hud-emoji="🎯" aria-hidden="true"></i><span>Follow</span></button>
             <button type="button" data-explore-mode="explore" aria-label="Explore" class="explore-mode-btn" aria-pressed="false" title="Move the camera yourself (W A S D)"><i class="ph-bold ph-compass" data-hud-emoji="🧭" aria-hidden="true"></i><span>Explore</span></button>
             <button type="button" data-explore-mode="eyes" aria-label="Eyes" class="explore-mode-btn" aria-pressed="false" title="See through his eyes (V)"><i class="ph-bold ph-eye" data-hud-emoji="👀" aria-hidden="true"></i><span>Eyes</span></button>
+            <button type="button" data-explore-mode="inside" aria-label="Inside" class="explore-mode-btn hidden" aria-pressed="false" title="In the cabin with him (I)"><i class="ph-bold ph-seat" data-hud-emoji="💺" aria-hidden="true"></i><span>Inside</span></button>
           </div>
           <div class="hud-divider" aria-hidden="true"></div>
           <button type="button" id="btnActiveJob" class="explore-bar-btn" aria-label="Jump to Active Job" title="Jump to current job site"><i class="ph-bold ph-briefcase" data-hud-emoji="🛠️" aria-hidden="true"></i><span class="hud-bar-label">Active Job</span></button>
@@ -122,6 +123,8 @@
             <span class="hud-keys-follow"><kbd>V</kbd> eyes <kbd>?</kbd> help</span>
             <span class="hud-keys-eyes">Drag or <kbd>←</kbd><kbd>→</kbd> look</span>
             <span class="hud-keys-eyes">Scroll zoom <kbd>V</kbd> leave</span>
+            <span class="hud-keys-inside">Drag or <kbd>←</kbd><kbd>→</kbd> look</span>
+            <span class="hud-keys-inside">Scroll nearer <kbd>I</kbd> leave</span>
           </div>
         </div>
 
@@ -1034,6 +1037,7 @@
             <li><kbd>R</kbd> and <kbd>F</kbd> to tilt</li>
             <li><kbd>+</kbd> and <kbd>−</kbd> to zoom</li>
             <li><kbd>K</kbd> to fly back to Kelo-1</li>
+            <li><kbd>I</kbd> to sit in the cabin with him, in the helicopter or the train</li>
             <li><kbd>?</kbd> opens this card</li>
           </ul>
         </div>
@@ -1518,6 +1522,7 @@
   <script src="./js/hud.js"></script>
   <script src="./js/followcam.js"></script>
   <script src="./js/followrig.js"></script>
+  <script src="./js/insidecam.js"></script>
   <script src="./js/fadelots.js"></script>
   <script src="./js/roomsight.js"></script>
   <script src="./js/menuui.js"></script>

@@ -5,7 +5,8 @@ const { describe, it } = require('node:test');
 const assert = require('node:assert/strict');
 const { createGameContext, runInCtx } = require('./harness');
 
-const c = createGameContext(['js/sitedata.js', 'js/siteterrain.js', 'js/agent.js', 'js/loopguard.js', 'js/readydeeds.js', 'js/needs.js', 'js/workshop.js']);
+const c = createGameContext(['js/sitedata.js', 'js/siteterrain.js', 'js/agent.js', 'js/loopguard.js', 'js/disposal.js', 'js/goaltemplates.js', 'js/readydeeds.js', 'js/goldvein.js', 'js/needs.js', 'js/workshop.js']);
+runInCtx(c, 'globalThis.WIND_SOCK_SPOT = { x: MAP_LAYOUT.windSock.x, z: MAP_LAYOUT.windSock.z };');   // (js/wind.js; how far a place is counts now, BUG-788)
 runInCtx(c, `globalThis.__at = Date.UTC(2026, 6, 1); Date.now = () => __at; globalThis.__w = { isNight: false, hour: 12, season: 'Summer' }; globalThis.worldNow = () => __w;
   setInterval = () => 0; renderAllUI = () => {}; savePersistentBrainState = () => {}; globalThis.agendaWorking = null; globalThis.__went = [];
   globalThis.interiorVisitNow = null;

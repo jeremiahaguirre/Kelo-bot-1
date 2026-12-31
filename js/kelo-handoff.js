@@ -334,6 +334,7 @@ function keloHandoffFinishDown(D, early) {
         obj.position.copy(parent === scene ? w : parent.worldToLocal(w));
       }
       H.down = null;
+      if (!D.real && typeof scatPressGrass === 'function') scatPressGrass(obj);   // (js/scatter.js: no grass stands up through it)
       if (D.real) keloHandoffDispose(obj);
       else if (typeof D.placed === 'function') { try { D.placed(obj); } catch (e) { console.warn('placed', e); } }
       else if (typeof trolleyToteStays === 'function' && trolleyToteStays(obj)) { /* the supply tote: it stands there until he comes for it, js/loadingbays.js */ }
@@ -462,10 +463,12 @@ const KELO_KEEP = { wide: 0.62, on: 0.25, off: 0.3, slack: 0.12 };
 // Taken from high up or low down, it comes to where he carries things, his forearms out level before him: his palms stayed where
 // they had taken it, and he walked about with the casting notice held up over his eyes (BUG-740)
 function keloKeepSettle(K, obj, dt) {
-      const bars = Boolean(obj.userData.handBars), up = bars ? 0.3 : 0.38, out = up + (bars ? 0.62 : 1.05), L = KELO_FOREARM + KELO_PALM * 0.5, y = KELO_SHOULDER.y - KELO_UPPER_ARM * Math.cos(up) - L * Math.cos(out), z = KELO_UPPER_ARM * Math.sin(up) + L * Math.sin(out);
-      if (K.to !== obj) { K.to = obj; K.off = Math.abs((K.l.y + K.r.y) / 2 - y) > KELO_KEEP.slack; }
+      // (a crate by its hand holes: against his belly, his elbows bent, its foot about as high as his knee comes up. Lower down it was 5 cm in his thigh, and held off that his
+      // arms were too short: his hands lay 9 cm behind the holes)
+      const G = keloGrips(obj), bars = Boolean(obj.userData.handBars && G), up = 0.38, out = up + 1.05, L = KELO_FOREARM + KELO_PALM * 0.5, y = bars ? KELO_STRIDE_Y - 0.19 + G.hold.y : KELO_SHOULDER.y - KELO_UPPER_ARM * Math.cos(up) - L * Math.cos(out), z = KELO_UPPER_ARM * Math.sin(up) + L * Math.sin(out);
+      if (K.to !== obj) { K.to = obj; K.off = bars || Math.abs((K.l.y + K.r.y) / 2 - y) > KELO_KEEP.slack; }
       if (!K.off) return;
-      const goal = Math.max(z, KELO_CHEST + keloCarrySize(obj).z / 2), G = keloGrips(obj);   // (by the faces he found, keloGrips: they are where they are, only its height comes)
+      const goal = Math.max(z, KELO_CHEST + keloCarrySize(obj).z / 2);   // (by the faces he found, keloGrips: they are where they are, only its height comes)
       for (const p of [K.l, K.r]) { p.y = dampTo(p.y, y, 4, dt); if (!G) p.z = dampTo(p.z, goal, 4, dt); }
     }
 const keloKeepPoint = (K, p, out) => { out.copy(p); out.z += K.shift || 0; return keloGroup.localToWorld(out); };
@@ -528,6 +531,8 @@ const _hoY = [0, 0, 0], _hoTo1 = new THREE.Vector3(), _hoTo2 = new THREE.Vector3
 // { hold: as he carries it, take: as something tall stands before him (KELO_HANDOFF.tall): there he takes it higher up }, or null
 function keloGrips(obj) {
       const u = obj.userData; if (u.handGrips !== undefined) return u.handGrips;
+      // (sideGrip { x, y }: where its sides are in its own frame, told by who made it: a bowl with leaves and a fork standing out of it was held over its rim)
+      if (u.sideGrip) { const b = u.sideGrip, c = keloCarryCentre(obj); return (u.handGrips = { hold: { y: b.y * obj.scale.y - (c.y - keloCarrySize(obj).y / 2), l: new THREE.Vector3(-b.x, b.y, 0), r: new THREE.Vector3(b.x, b.y, 0) }, take: null }); }
       if (u.handBars) { const b = u.handBars, y = keloCarryCentre(obj), k = obj.scale.y; return (u.handGrips = { hold: { y: b.y * k - (y.y - keloCarrySize(obj).y / 2), l: new THREE.Vector3(-b.x, b.y, 0), r: new THREE.Vector3(b.x, b.y, 0) }, take: null }); }
       if (u.realModelPending) { u.gripLate = true; return null; }
       if (typeof KELO_SHOULDER === 'undefined' || typeof keloCarrySize !== 'function') return null;
@@ -607,10 +612,26 @@ function keloHandoffDownFrame(D, dt) {
       }
     }
 
+// It lies, hangs or stands there turned some way of its own (a tee edge on along a rail, a skateboard on its end: js/lahollywood.js laStockTake sets it so
+// after it was asked for): his palms go to how wide it is across him as it is now and follow it as it turns in his hands. They went to its longest side,
+// 10 to 19 cm wide of it, and it jumped the rest
+function keloHandoffAskew(obj) {
+      const U = keloHand.up; if (!U || U.obj !== obj || U.long || U.flat || U.attached) return;
+      const p = obj.position.clone(), q = obj.quaternion.clone(); obj.position.set(0, 0, 0); obj.quaternion.identity(); obj.updateMatrixWorld(true);
+      _hoBox.setFromObject(obj); U.askew = _hoBox.isEmpty() ? null : _hoBox.getSize(new THREE.Vector3()).multiplyScalar(0.5); obj.position.copy(p); obj.quaternion.copy(q); obj.updateMatrixWorld(true);
+    }
+// From its middle out to its side along his own left and right
+const _hoAcross = new THREE.Vector3(), keloHandoffHalf = (now, full, k) => now + (full - now) * smoothstep(Math.max(0, Math.min(1, k)));
+function keloHandoffAcross(obj, h, rx, rz) {
+      const d = _hoAcross.set(rx, 0, rz).applyQuaternion(obj.getWorldQuaternion(_hoQ).invert()); let r = 0.32;
+      for (const a of ['x', 'y', 'z']) if (Math.abs(d[a]) > 1e-4) r = Math.min(r, h[a] / Math.abs(d[a]));
+      return Math.max(0.02, r);
+    }
+
 // Reach targets for both hands at the thing's sides, weighted up to the contact frame
 function keloHandoffSides(obj, contact, t, to, u, lift = null) {
       u = u || keloHandoffMeasure(obj);
-      const U = keloHand.up, yaw = keloGroup.rotation.y, rx = Math.cos(yaw), rz = -Math.sin(yaw), full = Math.min(0.32, Math.max(0.06, u.hoW / 2)), half = U && U.obj === obj && U.half ? U.half + (full - U.half) * smoothstep(U.k) : full;
+      const U = keloHand.up, yaw = keloGroup.rotation.y, rx = Math.cos(yaw), rz = -Math.sin(yaw), full = Math.min(0.32, Math.max(0.06, u.hoW / 2)), half = U && U.obj === obj && U.askew ? keloHandoffHalf(keloHandoffAcross(obj, U.askew, rx, rz), full, (U.k - 0.6) / 0.4) : U && U.obj === obj && U.half ? keloHandoffHalf(U.half, full, U.k) : full;
       const tallH = u.hoH * obj.scale.y, up = keloHandoffUpAt(tallH), G = keloGrips(obj);
       if (to) _hoW.set(to.x, to.y + tallH * up, to.z);
       else {

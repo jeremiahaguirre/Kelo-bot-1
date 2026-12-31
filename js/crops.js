@@ -400,7 +400,7 @@ function cropVergeFill(f, K, reach) {
         if (o >= max) break;
         let y = Y.get(k); if (y === undefined) Y.set(k, y = getAnalyticalGroundHeight(x, z));
         const w = o * 16, m = (j * 17) % 1 < 0.5 ? -1 : 1, b = 0.85 + 0.3 * ((j * 5) % 1);
-        a.fill(0, w, w + 16); if (flat) { a[w] = m; a[w + 10] = 1; } else { a[w + 2] = m; a[w + 8] = 1; } a[w + 5] = 1 + 0.8 * ((j * 13) % 1); a[w + 12] = x; a[w + 13] = y; a[w + 14] = z; a[w + 15] = 1;
+        a.fill(0, w, w + 16); if (flat) { a[w] = m; a[w + 10] = 1; } else { a[w + 2] = m; a[w + 8] = 1; } a[w + 5] = 1 + 0.8 * ((j * 13) % 1); if (typeof scatPressedAt === 'function') a[w + 5] = scatPressedAt(x, z, a[w + 5], SCAT_PRESS.weed); a[w + 12] = x; a[w + 13] = y; a[w + 14] = z; a[w + 15] = 1;
         c[o * 3] = b * 1.75; c[o * 3 + 1] = b * 1.5; c[o * 3 + 2] = b * 1.3;
         lo = Math.min(lo, y); hi = Math.max(hi, y); o++;
       }

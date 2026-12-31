@@ -11,7 +11,7 @@ const FARM_PACK = {
   scale: { at: [-1.1, -2.42], x: -1.14, y: 0.79 }, stack: { at: [-2.62, -2.19], y: 0.586, z: -2.72 }, old: { at: [-4.0, -2.19], y: 0.586, z: -2.72 },
   egg: { at: [-3.86, 1.55], basket: [-4.36, 0.762, 1.17], take: [-4.31, 0.96, 1.2], lamp: [-4.4, 0.98, 1.46], box: [-4.32, 0.762, 1.73], drop: [-4.29, 0.86, 1.65], rest: [-4.25, 0.81, 1.86], empty: [-4.36, 0.762, 0.93], full: [-4.32, 0.762, 2.06], lift: [-3.86, 1.98], shelf: { at: [-2.85, -0.57], y: 1.062, z: -0.14 }, tall: 0.07, stock: 18 }, days: { rotate: 4 }
 };
-const FARM_PACK_LOOK = { potato: 0xb0895a, carrot: 0xd6702a, squash: 0xd9ab66, bean: 0x7fae45, apple: 0xb5322c, cherry: 0x7d1424 };
+const FARM_PACK_LOOK = { potato: 0xb0895a, carrot: 0xd6702a, squash: 0xd9ab66, bean: 0xc6dc78, apple: 0xb5322c, cherry: 0x7d1424 };
 const farmPack = { t: 0, door: 0, cool: 0, k: 0, spin: 0, turn: 0, taken: 0, lens: [], p: {}, l: {}, h: {}, bags: null };
 const farmPackAt = (x, z) => farmInAt('packshed', x, z), farmPackV = (x, y, z, o = new THREE.Vector3()) => { const q = farmInAt('packshed', x, z); return o.set(q.x, farmBuildingMeshes.packshed.position.y + FARM_PACK.floor + y * FARM_U, q.z); };
 const farmPackSpot = (x, z, dx, dz) => ({ ...farmPackAt(x, z), face: Math.atan2(farmInFlip('packshed') * dx, farmInFlip('packshed') * dz) });

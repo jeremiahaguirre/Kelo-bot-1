@@ -1,3 +1,60 @@
+# Hands and mind #19 (2026-12-31), on fix/hands-mind15 (from #18's 1d1dd0cb, trial/update4c 22084030 in it). READ FIRST; #18's to #1's handoffs follow below. READY 3: see section 3
+
+STOPPED at the context limit. Points 1 to 3 of the brief done but for what section 2 names; point 4 (the sweep) NOT begun.
+
+## 1. Cured
+| what | cause | now |
+|---|---|---|
+| a tee jumps 19 cm into his hand (Pacific Surf), skates 10, a helmet 6 | his palms went to the thing's longest side, not to its width across him as it hangs or stands there | js/kelo-handoff.js keloHandoffAskew (called by laStockTake) and keloHandoffAcross: tee 2 to 4 cm, skateboard 4 to 9 (was 10 to 15), Sunset tee 0. The helmet NOT played again. ANY thing put in place after setCarriedObject, turned its own way, can call it |
+| tee 14 cm off his palms as he puts it on | hands sent beside the hanger's hook, over the cloth | js/lashops.js laGarmentShoulders: on the cloth's two shoulders. Taking it off, his hands go there first while he still wears it |
+| "la-top, 15 cm" | the check's own mistake: the tee on his body counted as held | scripts/tool-page.js worn() |
+| the salad 4 to 7 cm in him | getting up from the bench he leans over the bowl | js/animations.js keloSeatLean: 0; and held by the bowl's own side (js/bites.js side, userData.sideGrip), it was by the leaves: 0 to 6 cm (was to 9) |
+| campfire: bent beside the log | the crouch as a stand-in; and the logs pointed at the fire | the logs lie across, 40 cm high; js/shopmaker.js makerSit (cut out of sitOnMadeSeat): back to it, down, feet flat, palms on his thighs (makerLaps), up again. His own stools have the palms too: NOT played |
+| crate 5 cm in his thigh (24 of 50 looks) | hung where his knee comes up | keloKeepSettle: higher, against him, 0 of 32, palms 0 to 1 cm from the bars |
+| grass through the crate | nothing pressed it | js/scatter.js scatPressGrass: called for EVERYTHING he sets down (keloHandoffFinishDown), grass, flowers and the farm's weeds |
+| bean pods unseen | the leaves' green | lighter, 15 to 19 cm long, thicker (packshed.py, FARM_PACK_LOOK.bean) |
+OTHER CARDS THAT SAY SIT with that stand-in pose: none (tests/hands-sheet14 asks every js file). By the lake, under the stars, the story at the fire ring: sitGround, the lounge and the park in LA: sit.
+THE FORKLIFT'S KNOB: nothing changed. Measured in his fist's own frame it is in the middle (0.0 cm along, 2.3 and 4.2 the hollow of his fist; scenes/lever-close.xj.js); it is as wide as his fist, so its lower edge is to be seen where the stalk comes out.
+
+## 2. STILL WRONG
+- Crate: he takes the bars from above, his fingers over the rim and into the hole, not up through it with the thumb over the rim. Up through it needs his palms turned up and his elbows out (keloFistRound leaves the turn round the bar to the arm).
+- The bowl's palms 5 to 6 cm off while he turns on the bench; the skateboard's left palm 9 cm at the taking.
+- Garments are drawn smaller (to 0.55) as they go onto him: as before.
+
+@@GATES@@
+---
+
+# Hands and mind #18 (2026-12-31), on fix/hands-mind14 (from #17's 55118ebd, trial/update4c 220840307 joined). READ FIRST; #17's to #1's handoffs follow below. READY 2: see section 3
+
+STOPPED at the context limit. Points 1 and 3 of the brief done but for what section 2 names; point 2 (LA) looked into, NOT cured; point 4 (the sweep) NOT begun.
+
+## 1. The five cures of sheet 13
+| what | cause | now |
+|---|---|---|
+| squash crate | palms on a face, no hand hole known | userData.handBars { x, y } on the crate (js/farmpack.js): keloGrips holds it there, keloHandoffBar turns and shuts the fist under the bar (js/kelo-handoff.js, kelo-ik.js), arms lower. ANY thing with hand holes can set it |
+| boots | a tube on a block | inkit.wellington (tools/blender/farm/inkit.py): shaped shaft, open top, heel, barred tread; tool__boot and the rack's pairs are the same one (farmhouse_in.py, run through farmhouse.py; Blender needs python3-numpy) |
+| beans | potato at 0.35 as "bean" | tool__beans (nine pods in his fist), they fall into the crate, tool__beanheap rises in it (packshed.py). He kneels before a row at its end, the crate on the headland: it stood on the plants. farmGo counts 0.7 as there, so farmStepIn after it |
+| forklift | no axis for a fist in a ride | grip.userData.along (js/cabcontrols.js cabAlongLever, cabAlongRim) read by keloClipRideReach: fist round lever and rim. Only the forklift (C.mast) has it; other cabs' hands are as before |
+| truck weld | NOT weldingSparks (nothing makes that visible any more): js/cnc.js wsSpray, solid chips | weldLooseArc, weldLooseSparks (js/weldlook.js): the bench's arc, light, smoke, streaks. weldRig.sparks hangs on the arc's group now |
+PLACES THAT HAD SQUARES, by reading every wsSpray call: the garage hall's frame weld (every vehicle), the bicycle stand's frame weld, the plasma table. All three changed; only the garage's was SEEN in the game. machines.js has a grinder's points too, but nothing sets worktopY: never drawn.
+
+## 2. STILL WRONG on the sheet, seen enlarged
+- Crate: his fingers are through the hole; his thumb is not to be seen over the rim.
+- Forklift: the fist is shut hard by the knob's top, the knob stands out at its heel rather than in its middle.
+- Beans: tufts of the headland's grass stand up through the crate. In the packing shed the crates that stand there still show round pieces for beans (one drawing for all crops).
+- The before pictures are #17's own of live dd79b23dd (boots: the update until then), not taken again.
+
+## 3. Gates of READY 2
+CODE = 0085019fc6d927f0d5b542fa796662113aa10d25 (what follows it is papers and pictures). Affected against trial/update4c 220840307: 197 files on 55020664, two files failed (tests/plasma-work: a set-up without the new helper; tests/unlisted-things: the pods, put with the loose crop beside heap and potato); both cured and passed. After the last change (js/farm2year.js only) the 49 files that name farm2year, farmpack, garage, welding or weldlook: 583 of 583, NOT the 197 again. build:site, build:web, smoke (175 models, 0 page errors, 0 missing). Live's six saves (dd79b23dd): 0 page errors each, farms differ: nothing. New: tests/hands-sheet13.test.js. NOT run: full npm test, frame times, job times (a bean or squash harvest walks a little further to its places), --tools on the changed jobs.
+
+## 4. OPEN, in this order
+1. Section 2, then LA: js/lashops.js laShopTryOn and laGarmentMove (hands sent to the node's place +/- 0.2, the tee's own cloth is narrower: 14, 15 cm; as he tries it on nothing should count as held, "la-top" is on his body: maybe the check's own mistake, NOT looked at); a tee 19 cm and skates 10 cm at the taking (laStockTake); the salad 6 cm in him (food trucks, js/ladowntown.js LA_TRUCK_FOOD).
+2. The sweep, as #17's 2b point 7.
+3. Look at the plasma table and the bicycle stand in the game.
+Run: scenes/sheet13.xj.js as before; the weld (s13:7) needs --cap 420.
+
+---
+
 # Hands and mind #17 (2026-12-31), on fix/hands-mind13 (from #16's 9f2b0456, trial/update4c 5a79d7a3 joined). READ FIRST; #16's to #1's handoffs follow below. READY 1: a0da83f5b
 
 ## 1. Cured, each seen in pictures and measured in the game

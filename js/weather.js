@@ -447,6 +447,13 @@ function rainWatersPlants(ms) {
 
 // --- Rain: finding out about it, then enjoying it or heading indoors ---------------------------
 const RAIN_SHELTERS = ['couch', 'cafe', 'cyber', 'post_office'];
+// Shelter is worth it only near by: all four stand in the town, and from the farm he ran 320 u to the cafe through that very rain, sat down for a moment and ran all the way
+// back to his hens, twice in a quarter of an hour
+const RAIN_SHELTER_NEAR = 80;
+function rainShelterNear() {
+      const far = p => Math.hypot(p.x - state.botPos.x, p.z - state.botPos.z), p = RAIN_SHELTERS.map(k => TOWN_LOCATIONS[k]).filter(Boolean).sort((a, b) => far(a) - far(b))[0];
+      return p && far(p) < RAIN_SHELTER_NEAR ? p : null;
+    }
 
 function rainReactionTick() {
       if (typeof laIsAway === 'function' && laIsAway()) return;
@@ -498,7 +505,7 @@ async function reactToRain(originLabel = 'Rain!') {
         // Enjoy it, or get out of it: calm and well he likes it; tired, jumpy or fed up he heads in
         const likes = state.rainLikes || 0;
         const umbrella = rainUmbrella();
-        const shelter = !umbrella && (state.calmLevel < 35 || state.health < 30 || Math.random() < 0.45 - likes * 0.08);
+        const shelter = !umbrella && Boolean(rainShelterNear()) && (state.calmLevel < 35 || state.health < 30 || Math.random() < 0.45 - likes * 0.08);
         if (shelter) await seekShelterFromRain(firstTime, originLabel);
         else await enjoyTheRain(firstTime, umbrella, originLabel);
         savePersistentBrainState();
@@ -512,8 +519,7 @@ async function reactToRain(originLabel = 'Rain!') {
     }
 
 async function seekShelterFromRain(firstTime, originLabel) {
-      const spot = RAIN_SHELTERS.map(k => TOWN_LOCATIONS[k]).filter(Boolean)
-        .sort((a, b) => Math.hypot(a.x - state.botPos.x, a.z - state.botPos.z) - Math.hypot(b.x - state.botPos.x, b.z - state.botPos.z))[0];
+      const spot = rainShelterNear(); if (!spot) return;
       state.currentLocKey = spot.id;
       state.customPlaceName = null;
       state.targetPos = { x: spot.x, z: spot.z };

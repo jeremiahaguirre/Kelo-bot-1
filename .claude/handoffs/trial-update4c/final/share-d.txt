@@ -1,0 +1,60 @@
+round:dump truck
+round:Stand-up electric scoote
+round:pickup truck
+round:KX308 excavator
+round:concrete mixer truck
+round:motor grader with a 14 f
+round:tracked asphalt paver wi
+round:heavy wrecker tow truck
+round:mountain bike
+round:electric forklift
+round:low-loader: a heavy-haul
+round:bulldozer
+fuel:pickup truck
+fuel:KX308 excavator
+fuel:concrete mixer truck
+fuel:motor grader with a 14 f
+fuel:tracked asphalt paver wi
+fuel:heavy wrecker tow truck
+fuel:low-loader: a heavy-haul
+fuel:bulldozer
+trip:bike
+trip:snowmobile
+trip:pickup
+trip:excavator
+trip:rowboat
+trip:canoe
+trip:kayak
+trip:dump truck
+trip:scooter
+trip:helicopter
+trip:airplane
+trip:bike to lake
+trip:bike to anywhere
+trip:snowmobile to lake
+trip:snowmobile to anywhere
+trip:pickup to lake
+trip:pickup to anywhere
+trip:excavator to lake
+trip:excavator to anywhere
+trip:dump truck to mountain
+trip:dump truck to lake
+trip:scooter to mountain
+trip:scooter to lake
+trip:helicopter to mountain
+trip:helicopter to lake
+trip:mixer to mountain
+trip:mixer to lake
+trip:mixer to anywhere
+trip:grader to mountain
+trip:grader to lake
+trip:grader to anywhere
+trip:paver to mountain
+trip:paver to lake
+trip:paver to anywhere
+trip:tow truck to mountain
+trip:tow truck to lake
+trip:tow truck to anywhere
+trip:bulldozer to mountain
+trip:bulldozer to lake
+trip:bulldozer to anywhere

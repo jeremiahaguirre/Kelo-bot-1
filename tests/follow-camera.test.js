@@ -333,3 +333,17 @@ it('the machine he climbs out of stays his, solid and at the ride\'s distance, u
   assert.ok(o.dist > 9 && o.dist < 13, 'stands ' + o.dist + ' off');
   assert.ok(Math.abs(Math.abs(o.turn) - 0.65) < 0.03, 'turned ' + o.turn + ' to his side');
 });
+
+describe('down a wide stair (BUG-794)', { skip: !has }, () => {
+  // sixteen steps of 0.3 by 0.42, 6 u wide, and the lens as high over him as the game had it on LA's stairs (2.2 u), down from 4.8 to 0 along x; the floors before and after it
+  const go = down => JSON.parse(run(`(() => { ${SETUP}
+    const n = 16, r = 0.3, t = 0.42, top = n * r, B = [{ x0: -14, x1: 0, y0: -1, y1: top, z0: -3, z1: 3 }, { x0: n * t, x1: 24, y0: -1, y1: 0, z0: -3, z1: 3 }]; for (let i = 0; i < n; i++) B.push({ x0: i * t, x1: (i + 1) * t, y0: -1, y1: top - (i + 1) * r, z0: -3, z1: 3 });
+    const clock1 = () => performance.now(); const at = x => x < 0 ? top : x > n * t ? 0 : top - x / t * r; let hid = 0, looks = 0, most = 0; const P0 = [];
+    const r1 = __walk(${down} ? [[-8, 0], [16, 0]] : [[16, 0], [-8, 0]], B, { speed: 2.4, each: (out, solid, pos) => { const y = at(pos.x); keloGroup.position.y = y; fcamView.roofNow = fcamView.inside = true; fcamView.roofAt = clock1(); fcamView.insideT = 0; exploreCam.goal.target.y = y + 1.3; if (out.frames < 2) { exploreCam.cur.target.y = y + 1.3; if (!P0.length) { fcamView.p.y += y; fcamView.s.y += y; P0.push(1); } }
+      most = Math.max(most, exploreCam.goal.pitch); if (pos.x < 0.4 || pos.x > n * t + 1) return; looks++; const L = fcamView.p, d = { x: pos.x - L.x, y: y + 0.15 - L.y, z: pos.z - L.z }, l = Math.hypot(d.x, d.y, d.z); if (solid.some(b => __hit(b, L, { x: d.x / l, y: d.y / l, z: d.z / l }, 0, l) < l - 0.2)) hid++; } });
+    return JSON.stringify({ hid: hid / looks, looks, most, end: exploreCam.goal.pitch, out: FCAM_IN.pitch, inside: r1.inside, move: r1.maxMove }); })()`));
+  it('his feet are seen over the edges of the steps, the view no jump, and level again after it', () => {
+    const r = go(true); assert.ok(r.looks > 50, JSON.stringify(r)); assert.ok(r.hid < 0.1, 'feet hidden ' + JSON.stringify(r)); assert.equal(r.inside, 0); assert.ok(r.move < 0.95, 'moves ' + r.move + ' (0.94 as the scene is set up, the same without)'); assert.ok(Math.abs(r.end - r.out) < 0.03, 'level again: ' + r.end);
+  });
+  it('up the same stair nothing is different', () => { const r = go(false); assert.ok(r.most <= 0.241, JSON.stringify(r)); });
+});

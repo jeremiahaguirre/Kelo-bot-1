@@ -591,6 +591,8 @@ function fcamLensStep(V, S, yaw, pitch, dist, dt, cast, floorAt) {
   // Can it get to where it belongs, at the full distance?
   const full = at(dist), free = fcamClear(cast, P, full) && exploreArmLensClear(cast, full.x, full.y, full.z);
   if (free) { V.clearT += dt; V.blockT = 0; } else { V.blockT += dt; V.clearT = 0; }
+  // (on its way round to a place beside the vehicle it grazes the corner of what stood behind: not drawn in for that, nor held there after it. It hung 1.6 u from a pickup for seconds, BUG-793)
+  const swings = V.rideT > 0 && fcamRigSwings(); if (swings) V.blockT = 0;
   if (!V.short && V.blockT > (V.rideT > 0 && fcamRigRises() ? FCAM_RISE_S : FCAM_BLOCK_S)) { V.short = true; V.reach = Math.min(dist, Math.hypot(P.x - S.x, P.y - S.y, P.z - S.z)); }
   if (V.short) {
     // The furthest spot on its line that has room and that it can get to from where it is (something thin in
@@ -602,14 +604,15 @@ function fcamLensStep(V, S, yaw, pitch, dist, dt, cast, floorAt) {
       for (let r = dist; r >= FCAM_MIN; r -= 0.6) { const g = at(r); if (fcamClear(cast, P, g) && exploreArmLensClear(cast, g.x, g.y, g.z)) { V.room = r; break; } }
       if (!V.room) V.room = Math.max(FCAM_MIN, Math.min(dist, cast(S, dir, 0.1, dist + 1) - EXPLORE_ARM_KEEP - 0.1));
     }
-    const room = Math.min(dist, V.room), calm = !(V.rideT > 0) && !V.boxed, more = calm ? Math.min(room, fcamLately(V.roomSeen || (V.roomSeen = {}), room, dt)) : room;
+    const room = swings ? Math.max(Math.min(dist, V.room), V.reach) : Math.min(dist, V.room), calm = !(V.rideT > 0) && !V.boxed, more = calm ? Math.min(room, fcamLately(V.roomSeen || (V.roomSeen = {}), room, dt)) : room;
     // (too near him indoors, in a doorway he went through: out again as soon as there is room, while he walks)
     // (out of doors too: round the Workshop's corner it had room for 4 u and hung 1.6 u behind his head for as long as the wait below had grown, five seconds)
     const near = V.reach < FCAM_NEED && !(V.rideT > 0) && (V.still < 0.9 || Boolean(V.boxed) || Math.abs(V.yawV) > 0.3);
     // (drawn in again soon after it was let out: while he stands there it waits twice as long each time before it
     // tries again; forgotten as he walks on)
     // (a vehicle too: it moves on all the time, so there it is forgotten at a fifth of that pace; what was on foot does not count)
-    V.pumps = V.rideT > 0 && V.rideT < 1 ? 0 : Math.max(0, (V.pumps || 0) - (V.rideT > 0 ? dt / 5 : V.still > 0.4 ? 0 : dt));
+    if (swings) V.hold = 0;
+    V.pumps = swings || V.rideT > 0 && V.rideT < 1 ? 0 : Math.max(0, (V.pumps || 0) - (V.rideT > 0 ? dt / 5 : V.still > 0.4 ? 0 : dt));
     V.outFor = V.letOut ? 0 : Math.min(9, (V.outFor === undefined ? 9 : V.outFor) + dt);   // (s since it was last let out)
     if (room < V.reach - 0.05) { if (!V.drawing && V.outFor < 5) V.pumps = Math.min(V.rideT > 0 ? 3 : 5, V.pumps + 1); V.drawing = true; V.letOut = false; } else V.drawing = false;
     if (room < V.reach - 0.05) { V.reach = Math.max(room, V.reach - FCAM_IN_SPEED * dt); V.hold = (near ? 0.15 : V.rideT > 0 ? FCAM_RIDE_CLEAR_S : V.reach < dist * 0.5 ? FCAM_CLEAR_S * 0.4 : FCAM_CLEAR_S) * 2 ** Math.ceil(V.pumps); }
@@ -904,7 +907,7 @@ function fcamFrame(dt) {
     V.dir = null;
   }
   // (beside a machine that stands still, he climbing in or out, no faster than on foot: at the ride's own speed it leapt 1.4 u in a frame)
-  V.rideT = state.riding || fcamRig.root ? (V.rideT || 0) + dt : 0;
+  V.rideT = state.riding || fcamRig.root ? (V.rideT || 0) + dt : 0; if (state.riding) V.rodeIn = true;
   V.quick = exploreCam.drag && exploreCam.drag.moved ? 5 : fcamRig.go ? 6 : Math.max(1 + 2 * Math.max(0, Math.min(1, (V.rideT - 2) / 3)), fcamRig.root ? Math.min(3.5, Math.max(2, fcamRig.base / 8)) : 0);
   // (driving he leaves a trail too, for the lens to come round a corner by; on foot fcamBehind keeps it)
   if (riding) {
@@ -1117,7 +1120,7 @@ function fcamToolSide(dt = 0) {
 // his way down, the door and where he will stand are all seen, with a free way there for the lens; it goes there softly, stands still while he climbs, and takes up
 // its walk behind him once he has gone off a few steps. It is looked for while the vehicle still rolls out, so it is known before the door opens. The place it has
 // already is as good as any if he is seen from there; and the player's own hand on the view ends it.
-const FCAM_CAB = { pitch: [0.3, 0.62, 0.88, 0.95], dist: [6.4, 8.6, 5, 11], turns: 16, look: 10, off: 2.6, stay: 5, top: 20, pull: 80, good: 0.5, steep: 0.93, round: 5, lost: 14, roll: 3 };
+const FCAM_CAB = { pitch: [0.3, 0.62, 0.88, 0.95], dist: [6.4, 8.6, 5, 11], turns: 16, look: 10, off: 2.6, stay: 5, top: 20, pull: 80, good: 0.5, steep: 0.93, round: 5, lost: 14, roll: 3, far: 25, farS: 1.1 };
 const fcamCab = { on: false, id: null, dir: '', todo: null, at: 0, low: -Infinity, outX: 0, outZ: 0, best: null, cost: Infinity, spot: null, way: [], v: 0, seen: [], own: [], box: null, wait: false, hunt: null, x: 0, z: 0, t: 0, since: 0, stillT: 0, wasX: 0, wasZ: 0, done: '' };
 const fcamCabD = { x: 0, y: 0, z: 0 }, fcamCabP = { x: 0, y: 0, z: 0 };
 // The first solid thing that way, the vehicle he climbs out of too
@@ -1150,11 +1153,18 @@ function fcamCabCost(P, most) {
 }
 // A free way for the lens to there: straight, round him by either side, or up and over what stands between; null: none, then one is hunted for (fcamCabHunt).
 // (up and over led above his head, and the picture was the top of it: the first way that never looks down on him steeper than FCAM_CAB.steep, else the least steep one)
+const fcamCabFloor = q => Math.max(fcamCab.low, exploreSolidGroundAt(q.x, q.z) + 0.85);
 function fcamCabWay(P) {
   const L = fcamView.p, k = keloGroup.position, H = { x: k.x, y: k.y + 1.2, z: k.z }, clear = w => { let a = L; for (const b of w) { if (!fcamClear(fcamCabCast, a, b)) return false; a = b; } return true; };
   let best = null, least = Infinity;
   const look = w => { const s = fcamCabSteep(L, w, H); if (s >= least || !clear(w)) return false; best = w; least = s; return s <= FCAM_CAB.steep; };
   if (look([P])) return best;
+  // (from as far off as the whole balloon needs, BUG-787: the way went up over the envelope, 73 degrees above him, and stood there for six seconds. Down before it first, where
+  // it still sees all of it, then in under it)
+  { const x = L.x - H.x, z = L.z - H.z, h = Math.hypot(x, z); if (h > FCAM_CAB.far) for (const r of [14, 20, 28, 40]) { if (r > h * 0.8) break;
+    const q = { x: H.x + x / h * r, z: H.z + z / h * r }; q.y = Math.max(fcamCabFloor(q), H.y + 2.4); const e = Math.atan2(P.x - H.x, P.z - H.z), a = Math.atan2(x, z), t = fcamWrapAngle(e - a);
+    if (look([q, P])) return best;
+    const w = [q], n = Math.ceil(Math.abs(t) / 0.7); for (let i = 1; i < n; i++) { const b = a + t * i / n, m = { x: H.x + Math.sin(b) * 7, z: H.z + Math.cos(b) * 7 }; m.y = Math.max(fcamCabFloor(m), P.y); w.push(m); } w.push(P); if (look(w)) return best; } }
   const a = Math.atan2(L.x - H.x, L.z - H.z), d = fcamWrapAngle(Math.atan2(P.x - H.x, P.z - H.z) - a), r0 = Math.hypot(L.x - H.x, L.z - H.z), r1 = Math.hypot(P.x - H.x, P.z - H.z);
   // (the shorter side first; a nearly full circle is no way)
   if (Math.abs(d) > 0.5) for (const turn of [d, d - Math.sign(d) * Math.PI * 2]) { if (Math.abs(turn) > 4.4) continue;
@@ -1244,10 +1254,10 @@ function fcamCabStep(dt) {
   const go = Math.hypot(k.x - C.wasX, k.z - C.wasZ); C.stillT = ride && go < 0.4 * dt ? C.stillT + dt : 0; C.wasX = k.x; C.wasZ = k.z;
   if (!V.on || mine) { if (C.on) fcamCabEnd(); C.todo = null; C.id = null; return false; }
   // (or rolls the last half metre into its own bay: he gets out as soon as it stands, and the lens was still up behind it then)
-  if (!C.on && !c && ride && (C.stillT > 0.25 || go < FCAM_CAB.roll * dt && fcamCabHome(of(ride), k) && C.homeD < 0.5) && !(C.id === ride && Math.hypot(k.x - C.sx, k.z - C.sz) < 0.5)) { const v = of(ride); if (v && vehicleMeshes[ride]) { C.sx = k.x; C.sz = k.z; fcamCabAsk({ id: ride }, k, boardingSpot({ ...v, x: k.x, z: k.z, rotY: (state.botRotY || 0) - Math.PI / 2 }), 'out'); } }
+  if (!C.on && !c && ride && !fcamCabAloft(ride, k) && (C.stillT > 0.25 || go < FCAM_CAB.roll * dt && fcamCabHome(of(ride), k) && C.homeD < 0.5) && !(C.id === ride && Math.hypot(k.x - C.sx, k.z - C.sz) < 0.5)) { const v = of(ride); if (v && vehicleMeshes[ride]) { C.sx = k.x; C.sz = k.z; fcamCabAsk({ id: ride }, k, boardingSpot({ ...v, x: k.x, z: k.z, rotY: (state.botRotY || 0) - Math.PI / 2 }), 'out'); } }
   // (stood in its own bay, the drive over: he gets out next, so it goes there now, and he is seen in his seat)
   if (C.satIn && (C.satIn !== ride || Math.hypot(k.x - C.satX, k.z - C.satZ) > 1)) C.satIn = null;   // (he has only just got in, and has not driven yet)
-  if (!C.on && !c && ride && !C.satIn && C.stillT > 0.3 && C.id === ride && C.dir === 'out' && !(typeof vehDriveRunning !== 'undefined' && vehDriveRunning) && fcamCabHome(of(ride), k)) { C.on = true; C.climb = null; C.spot = null; C.v = 0; C.t = 0; C.since = 0; }
+  if (!C.on && !c && ride && !C.satIn && !fcamCabAloft(ride, k) && C.stillT > 0.3 && C.id === ride && C.dir === 'out' && !(typeof vehDriveRunning !== 'undefined' && vehDriveRunning) && fcamCabHome(of(ride), k)) { C.on = true; C.climb = null; C.spot = null; C.v = 0; C.t = 0; C.since = 0; }
   if (c && !(C.on && C.climb === c) && C.satBy !== c) {
     const v = of(c.id), out = c.dir === 'out'; if (!v) return false;
     // (known already, unless he gets out at another place than was thought; asked before it is looked for anew: that writes the way he goes, and the place he had got in
@@ -1256,6 +1266,7 @@ function fcamCabStep(dt) {
     if (!known) fcamCabAsk(v, out ? c.from : c.to, out ? c.to : c.from, c.dir);
     C.x = out ? c.to.x : c.from.x; C.z = out ? c.to.z : c.from.z; C.on = true; C.climb = c; C.t = 0; C.since = 0; if (!there) { C.spot = null; C.v = 0; }
   }
+  if (!C.on && !c && !ride && V.rodeIn) { V.rodeIn = false; if (Math.hypot(V.p.x - k.x, V.p.y - k.y, V.p.z - k.z) > FCAM_CAB.far) fcamCabFetch(); }
   if (C.on) {
     const climbs = !fcamSitsDown(C, ride) && (Boolean(c) || Boolean(fcamClimbsOut()) || (C.dir === 'in' && Boolean(ride) && keloCabBoarding())); C.t += dt; C.since = climbs ? 0 : C.since + dt;
     // (wherever he is now, it is not at that door: the lens does not stand there looking after him)
@@ -1271,6 +1282,22 @@ function fcamCabStep(dt) {
   C.wait = C.on && !C.spot && Boolean(C.todo || C.hunt); if (C.wait) { C.way = []; C.v = 0; }
   return C.on && (Boolean(C.spot) || C.wait);
 }
+// Out of what he has no climb from and the lens as far off as all of it needs: the balloon, whole or wrecked under him (BUG-787). The walk's view fetched it straight, over the
+// envelope, 13 s, or eight from a wreck. (Not asked of V.inside: the envelope over him had been his roof.) A place at walking distance from which he is seen, on the side the lens is or as near to it as goes, and there by fcamCabWay; none: as before
+function fcamCabFetch() {
+  const C = fcamCab, k = keloGroup.position, V = fcamView, H = { x: k.x, y: k.y + 1.6, z: k.z }, a0 = Math.atan2(V.p.x - k.x, V.p.z - k.z), cp = Math.cos(FCAM_CAB.pitch[0]) * FCAM_CAB.dist[0];
+  C.low = -Infinity; C.own = []; C.box = null; C.todo = C.hunt = null;
+  for (const t of [0, 0.4, -0.4, 0.8, -0.8, 1.3, -1.3, 1.9, -1.9, 2.6, -2.6]) {
+    const P = { x: H.x + Math.sin(a0 + t) * cp, y: H.y + Math.sin(FCAM_CAB.pitch[0]) * FCAM_CAB.dist[0], z: H.z + Math.cos(a0 + t) * cp }; P.y = Math.max(P.y, fcamCabFloor(P));
+    if (!exploreArmLensClear(fcamCabCast, P.x, P.y, P.z) || !fcamCabSees(P, H, 0.5) || !fcamCabSees(P, { x: k.x, y: k.y + 0.7, z: k.z }, 0.5)) continue;
+    const w = fcamCabWay(P); if (!w || fcamCabSteep(V.p, w, H) > FCAM_CAB.steep) continue;
+    Object.assign(C, { on: true, id: null, dir: 'out', climb: null, spot: P, best: P, way: w, v: 0, t: 0, since: 0, x: k.x, z: k.z, long: 0, wait: false }); return true;
+  }
+  return false;
+}
+// Still up in the air above where it comes down: no place is looked for yet. The balloon stood still over its spot first, he was "in his seat" 17 and 27 u up, the lens was let no
+// lower than that (C.low), and hung there, 73 degrees above him, once he was down (BUG-787)
+function fcamCabAloft(ride, k) { const m = vehicleMeshes[ride]; return state.ridingMode === 'air' && Boolean(m) && m.position.y - exploreGroundAt(k.x, k.z) > 1; }
 // Is it in one of its own parking places?
 function fcamCabHome(v, k) {
   const C = fcamCab; if (!v || typeof parkingSlotsFor !== 'function') return false;
@@ -1284,7 +1311,9 @@ function fcamCabEnd() { const C = fcamCab; if (C.on && state.riding) fcamView.ri
 function fcamCabLens(V, S, dt) {
   const C = fcamCab, P = V.p; let left = dt;
   let rest = 0, a = P; for (const w of C.way) { rest += Math.hypot(w.x - a.x, w.y - a.y, w.z - a.z); a = w; }
-  C.v = Math.min(C.v + FCAM_CAB.pull * dt, FCAM_CAB.top, Math.sqrt(2 * FCAM_CAB.pull * 0.5 * rest) + 0.05);
+  // (from far off, out of the balloon, it is there in little more than a second too: at 20 u a second it took five)
+  C.long = rest > FCAM_CAB.far ? Math.max(C.long || 0, rest) : rest > 0.05 ? C.long || 0 : 0; const far = Math.max(1, C.long / FCAM_CAB.farS * 1.5 / FCAM_CAB.top), pull = FCAM_CAB.pull * far * (far > 1 ? 1.6 : 1);
+  C.v = Math.min(C.v + pull * dt, FCAM_CAB.top * far, Math.sqrt(2 * pull * 0.5 * rest) + 0.05);
   for (let go = C.v * left; C.way.length && go > 0;) { const w = C.way[0], L = Math.hypot(w.x - P.x, w.y - P.y, w.z - P.z), m = L > 1e-6 ? Math.min(1, go / L) : 1; P.x += (w.x - P.x) * m; P.y += (w.y - P.y) * m; P.z += (w.z - P.z) * m; go -= L; if (m >= 1) C.way.shift(); else break; }
   V.s.x = S.x; V.s.y = S.y; V.s.z = S.z; V.stepYaw = exploreCam.cur.yaw; V.reach = exploreCam.cur.dist; V.short = false; V.round = false; V.blockT = V.clearT = V.stuckT = V.lostT = 0; V.leave = null;
 }
@@ -1310,6 +1339,16 @@ function fcamPassing(V, T, roof) {
   fcamCast.hit = null; let way = fcamCast(T, { x: x / L, y: 0, z: z / L }, 0.4, FCAM_PASS[0]);
   if (way < FCAM_PASS[0]) for (let o = fcamCast.hit; o; o = o.parent) if (o.userData && o.userData.solidDoor) { way = Infinity; break; }
   return FCAM_PASS.some(far => far < way + 0.5 && fcamCast({ x: T.x + x / L * far, y: T.y, z: T.z + z / L * far }, { x: 0, y: 1, z: 0 }, 0.6, FCAM_ROOF, true) >= FCAM_ROOF);
+}
+// Down a stair the lens behind him rode so low over the upper steps that they hid his legs, on a wide one to the chest (BUG-794). As steep as his last steps went down, by his
+// trail, it looks so much steeper that the line to his feet stays clear of the edges. Not for a slope of the ground, not for steps up
+const FCAM_STAIR = { from: 0.42, full: 0.54, over: 0.32, most: 0.42, back: 0.8 };
+function fcamDownStairs(V, spot, dist) {
+  const t = V.trail; let q = null, h = 0; for (let i = t.length - 1; i >= 0 && h < FCAM_STAIR.back; i--) { q = t[i]; h = Math.hypot(q.x - spot.x, q.z - spot.z); }
+  if (!q || h < 0.45 || !Number.isFinite(q.y)) return 0;
+  const slope = (q.y - spot.y) / h, k = Math.max(0, Math.min(1, (slope - FCAM_STAIR.from) / (FCAM_STAIR.full - FCAM_STAIR.from))); if (!k || slope > 1.4) return 0;
+  const H = V.s.y - keloGroup.position.y, d = Math.max(1.5, dist); let e = 0; for (; e < FCAM_STAIR.most; e += 0.03) { const p = V.basePitch + e; if ((H + d * Math.sin(p)) / (d * Math.cos(p)) >= slope + FCAM_STAIR.over) break; }
+  return e * k;
 }
 function fcamWalkGoal(dt) {
   const V = fcamView, g = exploreCam.goal, spot = g.target, now = performance.now();
@@ -1352,7 +1391,8 @@ function fcamWalkGoal(dt) {
       if (Math.abs(d) < 0.02 && Math.abs(V.yawV) < 0.05 && !(V.wayT > 0)) { V.turnTo = null; V.yawV = 0; }
     }
     V.tip = V.boxed && V.inside ? fcamTip(V) : 0;
-    g.pitch += (V.basePitch + Math.max(V.lift, V.tip) - g.pitch) * fcamDamp(V.tip > V.lift ? 8 : 2.5, dt);
+    V.down = (V.down || 0) + (fcamDownStairs(V, spot, g.dist) - (V.down || 0)) * fcamDamp(6, dt);
+    g.pitch += (V.basePitch + Math.max(V.lift, V.tip, V.down) - g.pitch) * fcamDamp(V.tip > V.lift ? 8 : V.down > 0.05 ? 6 : 2.5, dt);
   }
   g.dist = V.base * V.zoom;
   V.wrote = g.dist;

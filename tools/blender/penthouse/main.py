@@ -117,9 +117,7 @@ for z, a in ((18.4, -75), (20.1, -105)): club(28.5, z, R(a))
 turned(N_, ((.2, 0), (.22, .03), (.04, .08), (.04, .42)), 25.2, 23.2, 'walnut', 18); globe(25.2, .72, 23.2); ring(N_, .26, .285, .71, .725, 25.2, 23.2, 'brass', n=32)
 sofa(27.3, 23.65, math.pi, 2.6, ((-.8, 'rustpillow'), (.8, 'moss'))); lampstand(29.1, 23.9); plant(29.2, 16.1, 1.45); shelves(25.6, 15.52, 0, .8, 2.1); art(27.4, 15.52, 0, 1.5, 1.0, 'art6', 1.7)
 drape('z', 29.5, 21.9, 22.5); drape('z', 29.5, 15.6, 16.0); drape('x', 24.35, 24.4, 24.9); drape('x', 24.35, 28.9, 29.4); spots([(25.4, 16.6), (28.0, 16.8), (25.4, 19.2), (28.2, 21.4), (25.6, 22.2)])
-# --- the great room: a bronze on the low table, the sun's shades let down a little at the top of the glass ---
-turned(N_, ((.07, .4), (.075, .415), (.02, .43)), 5.35, 5.2, 'walnut', 16); tube(N_, [(5.35 + math.sin(t * 2.2) * .07, .43 + t * .055, 5.2 + math.cos(t * 1.7) * .05) for t in range(8)], .021, 'bronze', 10)
-turned(N_, ((.1, .42), (.11, .435), (.03, .45), (.028, .5)), 5.35, 17.55, 'walnut', 16); tube(N_, [(5.35 + math.cos(i * math.tau / 24) * .13, .64 + math.sin(i * math.tau / 24) * .14, 17.55 + math.sin(i * math.tau / 12) * .05) for i in range(25)], .024, 'brass', 10)
+# --- the great room: the sun's shades let down a little at the top of the glass ---
 for a, b in ((.5, 5.1), (5.25, 11.15), (11.3, 13.0), (14.0, 21.3)): shade('z', .16, a, b, 6.2, 7.08)
 shade('x', 21.74, .5, 9.1, 6.2, 7.08); shade('x', 21.74, 10.2, 20.3, 2.75, 3.3)
 out('main', smooth=38, source='sheet A-401')

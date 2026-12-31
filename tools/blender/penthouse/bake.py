@@ -203,8 +203,8 @@ if os.environ.get('SKIP'):
     if os.environ.get('SKIP') == '2':   # (what is worked over after the bake, once more on the pictures as they lie there)
         for n, R in (('day', RD), ('night', RN)): im = bpy.data.images.load(f'{OUT}/great-{n}.webp'); im.colorspace_settings.name = 'Non-Color'; w = im.size[0]; a = np.empty(w * w * 4, 'f'); im.pixels.foreach_get(a); write(through(a.reshape(w, w, 4)[..., :3] ** 2 * R), f'{OUT}/great-{n}.webp', R)
 else:
-    shine(day=SKY, matt=True); day = bake(B, SIZE, SPP); shine(sunny=SUN, matt=True); day = denoise(day + bake(B, SIZE, SPP, ('INDIRECT',))); RD = rng(day); write(through(day), OUT + '/great-day.webp', RD)
-    shine(night=1, matt=True); night = denoise(bake(B, SIZE, SPP)); RN = rng(night); night = through(night); write(half(night) if SIZE % 3 == 0 else half2(night), OUT + '/great-night.webp', RN); json.dump([RD, RN], open(NOTE, 'w'))
+    shine(day=SKY, matt=True); day = bake(B, SIZE, SPP); shine(sunny=SUN, matt=True); day = denoise(day + bake(B, SIZE, SPP, ('INDIRECT',))); RD = rng(day); np.save(os.path.join(RAW, 'day.npy'), day.astype('f2')); write(through(day), OUT + '/great-day.webp', RD)
+    shine(night=1, matt=True); night = denoise(bake(B, SIZE, SPP)); RN = rng(night); np.save(os.path.join(RAW, 'night.npy'), night.astype('f2')); night = through(night); write(half(night) if SIZE % 3 == 0 else half2(night), OUT + '/great-night.webp', RN); json.dump([RD, RN], open(NOTE, 'w'))
 EYE = (5.2, 1.7, 10.6); rounds = []
 for n, s in (('day', dict(day=SKY, sunny=0)), ('night', dict(night=1))) if not os.environ.get('SKIP') else ():
     shine(**s); camera(EYE, (5, 1.7, 0), size=(1024, 512), pano=True); a = picture(48 if SPP > 40 else 16); R = min(24.0, float(np.quantile(a, .999))); rounds.append(R); write(a, OUT + f'/great-round-{n}.webp', R, 90)

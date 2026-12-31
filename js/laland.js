@@ -85,7 +85,10 @@ function laScrubLoad() {
     }
 if (typeof laOnReady === 'function') laOnReady(() => { laScrubLoad(); });
 // The kits in, or 12 s gone by (a slow line: the town is then built without them)
-function laKitsReady() { return Promise.race([Promise.all([laRoofKitLoad(), laScrubLoad(), typeof laSetFrontsLoad === 'function' ? laSetFrontsLoad() : null, typeof laPhKitLoad === 'function' ? laPhKitLoad() : null]), new Promise(r => setTimeout(r, 12000))]); }
+function laKitsReady() { return Promise.race([Promise.all([laRoofKitLoad(), laScrubLoad(), typeof laSetFrontsLoad === 'function' ? laSetFrontsLoad() : null, typeof laPhKitLoad === 'function' ? laPhKitLoad() : null]), laPatience(12)]); }
+// (seconds in which the game runs: while it stands still for seconds, shaders being built, what has come cannot be taken in either, and a plain clock ran out
+// first: the penthouse's models were there and the old glass room stood on the tower)
+async function laPatience(s) { for (let i = 0; i < s * 4; i++) await new Promise(r => setTimeout(r, 250)); }
 
 // (after the rain's own part, js/matterstate.js: what soaks the water up is dark, never a mirror)
 const LA_SOAKS = '#include <emissivemap_fragment>\n\troughnessFactor = max( roughnessFactor, 0.8 );';

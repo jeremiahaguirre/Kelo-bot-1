@@ -187,8 +187,15 @@ def diner(x, z, yaw, k='cognac', seed=0):
 # --- scanned small things (tools/blender/bake/props.py lays their pictures out) ---
 PROPS = {'leaves': (0, 0, .5, 1024 / 1536), 'bark': (.5, 0, .25, 1 / 3), 'ceramic_vase_01': (.75, 0, .25, 1 / 3), 'ceramic_vase_03': (.5, 1 / 3, .25, 1 / 3), 'ceramic_vase_04': (.75, 1 / 3, .25, 1 / 3), 'wooden_bowl_01': (0, 2 / 3, .25, 1 / 3), 'potted_plant_04': (.25, 2 / 3, .25, 1 / 3)}
 _got = {}
+TURNED = {   # (surfaces, [radius, height] in metres)
+  'ceramic_vase_01': (('glazecream', 'glazedark', 'glazegreen'), ((.001, 0), (.062, 0), (.068, .006), (.098, .07), (.108, .14), (.098, .20), (.066, .262), (.038, .305), (.030, .345), (.031, .375), (.040, .398), (.037, .400), (.026, .372), (.025, .33), (.001, .32))),
+  'ceramic_vase_03': (('glazegreen', 'glazecream', 'glazerust'), ((.001, 0), (.055, 0), (.062, .005), (.105, .045), (.128, .10), (.122, .15), (.088, .192), (.052, .21), (.046, .222), (.052, .234), (.048, .235), (.040, .22), (.001, .205))),
+  'ceramic_vase_04': (('glazedark', 'glazerust', 'glazecream'), ((.001, 0), (.044, 0), (.050, .005), (.062, .08), (.068, .18), (.066, .25), (.052, .30), (.038, .322), (.037, .335), (.042, .342), (.038, .342), (.031, .325), (.001, .31))),
+  'wooden_bowl_01': ('walnut', ((.001, 0), (.062, 0), (.068, .006), (.112, .034), (.150, .072), (.163, .100), (.158, .102), (.143, .076), (.104, .042), (.055, .020), (.001, .017)))}
 def prop(name, x, y, z, yaw=0, size=1.0, tris=900, part=None, k='props'):
     """One of Poly Haven's CC0 models (SCANS=<folder>), thinned to about tris triangles, its foot at x, y, z."""
+    if name in TURNED:   # (scans of thin vases fell to splinters when thinned: these are turned)
+        c, prof = TURNED[name]; n = 36 if tris > 330 else 16; return turnedr([(q * size, y + v * size) for q, v in prof], x, z, c[int(abs(x * 7.3 + z * 13.7 + y * 5.1) * 10) % len(c)] if isinstance(c, tuple) else c, n)
     key = (name, tris, part)
     if key not in _got:
         was = set(bpy.data.objects); bpy.ops.import_scene.gltf(filepath=f"{os.environ['SCANS']}/{name}/{name}.gltf"); new = [o for o in bpy.data.objects if o not in was]; bpy.context.view_layer.update(); L = [o for o in new if o.type == 'MESH' and (not part or o.name.split('.')[0].endswith(part)) and 'dirt' not in o.name]; out = []

@@ -27,10 +27,10 @@ function laPhBakedNote(gltf) { const k = gltf.scene.userData && gltf.scene.userD
 // How much of the daylight's picture shines at this hour, and its colour: white at noon, warm when the sun is low, blue as it goes. By day some of its lamps burn too
 // (dimmed: the depth of the room is far from the glass)
 // sun: what three panes with their thin metal film let through of it. tone: labaked.js
-const LA_PH_LIGHT = { day: 0.95, night: 0.55, lamps: 0.75, sun: 0.5, tone: [0.70, 1.6, 0.6], evening: 0.82, white: [1.05, 1, 0.93] };
+const LA_PH_LIGHT = { day: 0.95, night: 0.55, lamps: 0.75, sun: 0.5, tone: [0.70, 1.6, 0.6], evening: 0.3, white: [1.05, 1, 0.93], lamplight: [1.10, 1, 0.80] };
 function laPhBakedHour(W, room) {
       const S = SKY_STATE, L = LA_PH_LIGHT, n = Math.max(L.lamps, W.phU.phNight.value) * L.night, d = L.day * (0.05 + 0.95 * Math.min(1, S.day)) * (1 - 0.92 * S.night), k = S.dusk * (1 - S.night);
-      const w = L.white; room.U.lbTone.value.z = L.tone[2] + (L.evening - L.tone[2]) * W.phU.phNight.value; laBakedLight(room, [d * w[0] * (1 + 0.10 * k), d * w[1] * (1 - 0.10 * k), d * w[2] * (1 - 0.28 * k)], [n, n, n], S.night > 0.98 ? 0 : L.sun);
+      const w = L.white; room.U.lbTone.value.z = L.tone[2] + (L.evening - L.tone[2]) * W.phU.phNight.value; laBakedLight(room, [d * w[0] * (1 + 0.10 * k), d * w[1] * (1 - 0.10 * k), d * w[2] * (1 - 0.28 * k)], L.lamplight.map(q => q * n), S.night > 0.98 ? 0 : L.sun);
     }
 
 // --- The floors: oak boards of 0.6 x 0.1 m in herringbone, turned 45 degrees, each block one of 64 boards of the scan (tools/blender/bake/scans.py boards) ---

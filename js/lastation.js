@@ -135,7 +135,7 @@ function laStationMaterials(W) {
         lamp, letters, pale, pane, paneunder, bronzeglass, white, glass, stone: M.concrete, concrete: M.concrete, castwall: M.castWall, deck: M.roofDeck, platform: laFloor('concrete', { size: null, color: 0xaaa69d }), yellow: M.yellow, rail: M.steel, wood: M.boardwalk, dark: M.dark,
         asphalt: M.asphalt, paint: M.paint, paving: M.paving, kerb: M.concrete, soft: std(0xffffff, 0.96, 0, { vertexColors: true })
       };
-      m.soft.userData.finish = 'canvas';
+      m.soft.userData.finish = 'canvas'; m.coat.userData.finish = m.steel.userData.finish = 'painted';   // (painted posts and beams: taken for bare steel, they had its brushed grain, like wood)
       laStationMatsAt = { W, M: m };
       return m;
     }
@@ -418,7 +418,7 @@ function* laBuildStation(W) {
         laBox(g, 0.6, 0.08, 2.4, M.steel, x, PY + 0.69, Z(z)); laBox(g, 0.5, 0.65, 0.12, M.steel, x, PY + 0.33, Z(z)); laCyl(g, 0.4, 0.36, 1.5, M.steel, x, PY + 0.75, Z(z) + 2.2, 10);
       });
       [[n.x, -12], [n.x, 7.2], [n.i, -18], [n.i, 8], [n.i, 32], [n.i, 47]].forEach(([x, z]) => sign('LA STATION', 4.4, 0.7, x, PY + 3.6, Z(z), Math.PI / 2, { bg: '#4b3a72' }));
-      sign('TRACK 1 · VALLEY', 4.2, 0.65, n.x + 0.6, PY + 4.1, Z(-2.4), Math.PI / 2, { bg: '#0f172a', fg: '#fbbf24' });
+      sign('TRACK 1 · VALLEY', 4.2, 0.65, n.x + 0.6, PY + 4.1, Z(-2.4), Math.PI / 2, { bg: '#0f172a', fg: '#fbbf24', w: 832 });
       yield;
       // --- the hall inside: its floor, the gallery along the north wall from the mezzanine to the platform, the furniture
       const R = { x0: at.x0, x1: at.x1, z0: at.z0, z1: at.z1, cx: at.cx, cz: at.cz, H: 12.4 };

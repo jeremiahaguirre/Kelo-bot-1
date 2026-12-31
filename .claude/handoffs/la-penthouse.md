@@ -2,7 +2,27 @@
 
 Brief: `git show origin/main:.claude/plans/la-penthouse.md` (its last part: the height). Sizes: `.claude/plans/la-penthouse-sizes.md`. Drawing: `docs/design/la/la-penthouse-A401.jpg` on design/map-plan.
 
-## NEXT (for LA penthouse #9; #8 stops here, its context was full)
+## State after LA penthouse #9 (2026-12-31, fix/la-penthouse3): step 1 of the brief is done; step 2 is NOT begun; NOT live
+**Done, commit c0e874dea112f630fc7af367de75bf4c8cb5385e:** tool and game take a room's name.
+- `tools/blender/penthouse/bakedrooms.py`: one list of rooms, plain data (boxes, floors, what shades it, lamps' reach, fires, eye, views). `out()` in plib.py hands each model's pieces on as `RAW/<model>.<room>.blend`, any model's lamps as `RAW/glows-<model>.json`. `ROOM=<name>` for bake.py.
+- `js/lapenthousebaked.js`: `LA_PH_ROOMS` (inside, up, roof, light), `laPhBakedRooms` for all, `laPhBakedOne` for one; `W.phRooms.<name>` (was `W.phGreat`). js/labaked.js is unchanged. A new model's name goes into `LA_PH_KIT.files` too.
+- **Proof:** old and new bake.py on the same pieces (2560 points, 1 sample): all five files the same byte for byte. The committed great room files were not touched. In the game (High, 13:00 and 20:00, four views, old site beside new): the great room looks the same; what differs is trees in the windows, flicker at edges and a tone under 8 % in the hall behind the stair (old light; cause not looked for).
+- **A trap it caught:** a part not named in `part` must keep its own name. The first try folded door leaves and stair into the room: the doors would have stood still after the next bake.
+- **Run:** affected tests against d601278a: 23 files passed; build:site; smoke 174 models, 0 page errors, 0 local 4xx. NOT run: build:web, old saves, frame times, Medium and Low, the full npm test.
+- NOT tried: `near` in bakedrooms.py (a neighbour's pieces as plain bodies round a room). It is written, no room uses it yet.
+
+### NEXT (for LA penthouse #10): the brief of #9 from step 2 on
+0. `S=<folder> bash .claude/handoffs/la-penthouse/setup.sh` (43 s here; its downloads were already there, that part was run by hand only), then the lines at its top.
+1. **First group.** One entry each in ROOMS and LA_PH_ROOMS. Boxes proposed from the scripts' walls, NOT tried (x, y, z from and to):
+   - `master` (upper.py): 10.02 16.66, 3.42 7.215, 16.47 22.0; `near`: great; floor library 10.0 16.6, 16.52 21.6; all parts hide with the upper floor. What is wrong there now, seen from the great room: the sofa shows a flat boxy back, the wall lamp and shelves are plain, no baked light.
+   - `gallery` (upper.py): 14.96 24.1, 3.42 7.215, 6.5 15.45 without the core (18.4 to 20.5, 11.3 to 13.4). The upper library itself (x to 14.96) is already the great room's.
+   - `hall` (main.py, lift lobby and bar's side): from x 18.36, z 7 to 16.5, and the strip x 14.96 to 20.4, z 6.5 to 8.35, y to 3.42.
+   - `kitchen` behind the run: x 15.82 to 17.46, z 16.47 to 22; the island and its run are the great room's.
+   Furniture there is still furn.py's plain kind: use real.py's (`cushion`, `padded`, `rbox`, `drapes`, `ringlamp`, `halo`), the bed and its linen are to be made new. `LOOK` first, then a draft bake.
+2. Then steps 3 (late loading, plan below), 4, READY 1, 5 of the brief as in "NEXT (for #9)" below.
+3. GEMINI.md, CLAUDE.md, tasks.md were NOT changed on this branch (the coordinator's).
+
+## NEXT as #8 wrote it for #9 (its bake.py point is done)
 **Jeremiah on the great room, new sheet, 2026-12-31 (told by the coordinator): "Yes"** (the look, not going live). The other rooms begin, same way and level. HOW: top of `.claude/plans/la-realism.md`.
 1. **First group, seen from the great room:** bedroom behind the upper glass, gallery and upper library, hall behind the stair, kitchen (the island and its run are already in the great room's light; what lies behind them is not). Sheet to the coordinator after it. 2. The rest upstairs, scullery, bath, the rooms under the pad. 3. Terraces with pool, fire, plants, the way up to the pad.
 2. **With the first group: the models' late loading** (plan below): built when he owns it or comes near, over several frames, never seen to pop in; LA's build time and memory before and after. The game may not get slower.

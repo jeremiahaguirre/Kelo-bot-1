@@ -9,7 +9,7 @@
 # (2026-12-24, BUG-541: the cab 0.50 m further forward, its driver ahead of the rear axle as in the 6R, the hood that much shorter: the doorway beside
 # the mudguard was 15 cm wide at the floor, now 0.50 m, its door on a hinge at the back that swings clear of the mudguard)
 # weights to the PTO stub (it was 5.81 m: the hood, weights and 3-point hitch were 0.9 m too long); the hitch
-# (drawbar pin) moved from x -2.65 to -2.30 with the drawn model. Cab floor 1.50 m (est.).
+# (drawbar pin) at x -2.72, 1.42 m behind the rear axle (est.: 0.42 m clear of the tyres for the tool and whoever hitches it, BUG-770). Cab floor 1.50 m (est.).
 import os, sys
 # What it is made of (looks: look.py, farmkit.py; shapes est. from pictures of the 6R): cast front frame and engine under a falling hood with its side
 # screens and lamps in the nose, suitcase weights, the steered axle with its rams, tank and tool box, curved mudguards with a lip, the glass cab with
@@ -22,6 +22,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from farmkit import *
 
 colour('paint_teal', 0x1d6a86, .15, .32); colour('paint_teal_dark', 0x154d62, .15, .4); colour('rim_cream', 0xe7dcc0, .2, .4); colour('chassis_dark', 0x262b30, 0, .65)
+HITCH = -2.72      # the pins of the tool behind it (js/farmhitch.js FARM_LINKS, js/farmmodels.js have it too)
 body = begin(); glass(0x9fc4d8, .30)
 P, P2, C_, D, B, S, I = 'paint_teal', 'paint_teal_dark', 'rim_cream', 'chassis_dark', 'black', 'steel', 'console_grey'
 SAME['frame_dark'] = D
@@ -82,12 +83,14 @@ for s in both():
     loft([[(RX+q*math.cos(math.radians(a)), RR+q*math.sin(math.radians(a)), z) for q, z in ((.62, .628), (1.02, .628), (1.02, .695), (.62, .640))] for a in range(31, 161, 13)], D)
     with wall(RX+.10, 1.944, 1.10, 'y'): box(-.07, .07, -.05, .05, -.004, .02, B, 0); box(-.055, .055, -.035, .035, .018, .055, 'lamp_amber', .008)
     with at(RX+1.015*math.cos(math.radians(150)), RR+1.015*math.sin(math.radians(150)), 1.02), wall(0, 0, 0, '-x'): box(-.13, .13, -.055, .055, -.03, .030, B, 0); box(-.12, -.01, -.042, .042, .028, .040, 'lamp_red', 0); box(.01, .12, -.042, .042, .028, .040, 'lamp_amber', 0)
-linkage(-1.98, 1.26, -1.55, .66, .75, .40, -2.30, D)
+# (the lower links 1.17 m long, their balls 0.42 m behind the tyres: at 0.75 m they ended level with the tyres, ISO 730 wants 0.1 m at the least, and nobody could get in to the pins, BUG-770)
+linkage(-1.98, 1.26, -1.55, .66, 1.17, .40, HITCH, D)
 box(-1.98, -1.84, .74, 1.36, -.26, .26, D, .015)
 for i in range(4):
-    for y in (1.02, 1.10): cyl((-1.97, y, -.12+i*.08+.0), (-2.02, y, -.12+i*.08), .022, ('knob_red', 'bit_steel', 'bit_green', 'lever_yellow')[i], seg=8)
+    for y in (1.02, 1.10): cyl((-2.26, y, -.12+i*.08+.0), (-2.32, y, -.12+i*.08), .022, ('knob_red', 'bit_steel', 'bit_green', 'lever_yellow')[i], seg=8)
 cyl((-1.96, .85, 0), (-2.20, .85, 0), .024, S, seg=8); prism([(-.13, .80), (-.13, .97), (.13, .97), (.13, .80), (.115, .80), (.115, .955), (-.115, .955), (-.115, .80)], -2.21, -1.95, 'lever_yellow', 'x', b=0)
-box(-2.30, -1.60, .565, .605, -.055, .055, D, 0); box(-1.80, -1.62, .55, .66, -.10, .10, D, 0); cyl((-2.274, .53, 0), (-2.274, .72, 0), .016, S); cyl((-2.274, .715, 0), (-2.274, .73, 0), .026, S)
+box(-2.27, -1.97, .985, 1.135, -.155, .155, D, .008)
+box(HITCH, -1.60, .565, .605, -.055, .055, D, 0); box(-1.80, -1.62, .55, .66, -.10, .10, D, 0); cyl((HITCH+.026, .53, 0), (HITCH+.026, .72, 0), .016, S); cyl((HITCH+.026, .715, 0), (HITCH+.026, .73, 0), .026, S)      # (the drawbar's pin half a metre behind the PTO stub, as ISO 500 has it)
 
 # --- The cab: floor, housings over the axle, posts, glass, doors, back window, roof with its lamps, mirrors, wipers
 with at(K):
@@ -169,6 +172,6 @@ tp = empty('ctl_throttle', (HX+1.02, FLOOR+.02, .24), rz=-.4)
 with on(tp): box(-.2, 0, .0, .020, -.03, .03, 'rubber', 0); [box(-.18+k*.05, -.165+k*.05, .019, .024, -.026, .026, 'rubber', 0) for k in range(4)]; box(-.03, .02, -.035, .006, -.025, .025, D, 0)
 empty('mark_pedal_throttle', (-.1, .03, 0), parent=tp)
 empty('mark_hpoint', (HX, HY, 0)); empty('mark_eye', (HX+.07, HY+.72, 0)); empty('mark_floor_heel', (HX+.55, FLOOR, 0)); empty('mark_step_1', (-.04, .775, -.84)); empty('mark_step_2', (-.04, 1.155, -.76)); empty('mark_grab_L', (-.33+K, FLOOR+.65, -.757)); empty('mark_door', (DH+DW-.07, 1.74, -.784))
-empty('hitch', (-2.30, .6, 0)); empty('seat', (-1.3+K, CY + .38 - .3/1.6, 0))
+empty('hitch', (HITCH, .6, 0)); empty('seat', (-1.3+K, CY + .38 - .3/1.6, 0))
 apart('wheel and console', 'wheel', 'console'); apart('wheel and dash', 'wheel', 'dash'); apart('wheel and seat', 'wheel', 'seat'); apart('seat and console', 'seat', 'console')
 finish('tractor')

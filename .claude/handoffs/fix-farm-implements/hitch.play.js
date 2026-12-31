@@ -2,7 +2,7 @@ H.hold(); H.free = false; farmFieldWorkable = () => ({ ok: true }); const F = fa
 let n = 0; const shot = async (name, c, t) => { window.__draw = true; SKY_STATE.envKey = ''; updateEnvironment(); if (renderer.shadowMap) renderer.shadowMap.needsUpdate = true;
   const old = [camera.position.clone(), camera.quaternion.clone()], set = () => { camera.position.set(...c); camera.lookAt(...t); camera.updateMatrixWorld(true); }; for (let i = 0; i < 2; i++) { set(); renderer.render(scene, camera); } await __save(String(++n).padStart(2, '0') + name + '.jpg', renderer.domElement.toDataURL('image/jpeg', 0.9)); window.__draw = false; camera.position.copy(old[0]); camera.quaternion.copy(old[1]); };
 { const cal = ensureCalendar(); cal.startDayOfYear = 172; cal.epoch = Date.now() - ((11 - cal.startHour + 24) % 24) / 24 * WORLD_DAY_MS; applyTimeOfDay(); }
-const key = 'plough', v = farmMachineOf('bigtractor') || farmMachineOf('tractor'); F.hitch = null;
+const key = 'plough', v = farmMachineOf(arg.k || 'bigtractor'); F.hitch = null;
 await H.until(() => farmImplMeshes[key] && farmImplMeshes[key].userData.nodes && farmLinkParts(vehicleMeshes[v.id]), 60000); const m = farmImplMeshes[key], cp = farmCouplingPoint(key, v), h = farmImplFacing(key);
 v.x = cp.x + (arg.off || 0); v.z = cp.z; v.rotY = h - Math.PI / 2; const type = vehicleTypeFor(v.name); state.riding = v.id; state.ridingSpeed = type.speed; state.ridingMode = type.mode; state.botPos = { x: v.x, z: v.z }; state.targetPos = { ...state.botPos }; state.botRotY = h; renderVehicles3D(); await H.go(1500);
 const P = (x, y, z) => { const q = farmToolAt(m, x, y, z); return [q.x, q.y, q.z]; }, seen = {}, times = {}; let last = '', t0 = C.now, inside = 0;

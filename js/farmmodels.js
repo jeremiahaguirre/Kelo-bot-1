@@ -138,7 +138,7 @@ function farmTractorModel(big = false) {
       fCyl(0.045 * U, 0.045 * U, 0.16 * U, 10, steel, -2.22 * U, 0.85 * U, 0, b, 'z');
       fCyl(0.11 * U, 0.13 * U, 0.14 * U, 10, yellow, -2.16 * U, 0.85 * U, 0, b, 'z');
       fBox(0.16 * U, 0.06 * U, 0.24 * U, yellow, -2.18 * U, 0.94 * U, 0, b);
-      const hitch = new THREE.Object3D(); hitch.position.set(-2.3 * U, 0.6 * U, 0); b.add(hitch);
+      const hitch = new THREE.Object3D(); hitch.position.set(-2.72 * U, 0.6 * U, 0); b.add(hitch);
       const seat = { x: -0.8 * U, y: cy + 0.38 * U - KELO_SIT_OFFSET, z: 0 };
       const door = new THREE.Group(); door.position.set(-0.42 * U, 0, -0.722 * U); b.add(door);   // (hinged at its back edge, in front of the mudguard)
       const root = miniature(farmJoin(b), { seat, hitch, fronts, door, doorOpen: 1.6, boardX: -0.2 * U, farm: 'tractor' });

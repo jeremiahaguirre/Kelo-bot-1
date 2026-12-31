@@ -11,7 +11,7 @@ test('the plough has its pins at the category 3 places the game reaches for', ()
 });
 // (the compact one never carries the plough: its small tools go up 15 cm, its short links reach no further)
 test('each tractor has the four links, and the lower ones reach their pins from the parked tool to the carried one', () => {
-  for (const [f, k, hook, most] of [['tractor4wd', 'farmbigtractor', -4.08, 0.3], ['tractor', 'farmtractor', -2.3, 0.3], ['compact', 'farmcompact', -1.65, 0.15]]) {
+  for (const [f, k, hook, most] of [['tractor4wd', 'farmbigtractor', -4.08, 0.3], ['tractor', 'farmtractor', -2.72, 0.3], ['compact', 'farmcompact', -1.65, 0.15]]) {
     const g = read('vehicles/' + f + '.glb'), p = node(g, 'ctl_link_low').translation, long = +js.match(new RegExp(k + ': \\{ long: ([\\d.]+)'))[1]; for (const n of ['lift', 'rod', 'top']) node(g, 'ctl_link_' + n);
     for (const up of [-0.22, 0, most]) { const d = Math.hypot(p[0] - hook, p[1] - 0.62 - up) / long; assert.ok(d > 0.88 && d < 1.12, `${f} at ${up} m: ${d.toFixed(3)} of its length`); }
   }
@@ -20,7 +20,7 @@ test('each tractor has the four links, and the lower ones reach their pins from 
 test('the plough rolls over about its own shaft, arm and beam, high enough for the links', () => {
   const g = read('farm/plough.glb'), K = eval('(' + js.match(/FARM_ROLLS = \{ plough: (\{.*?\]) \} \};/)[1] + '})'), E = node(g, 'beam').translation, C = node(g, 'cyl_rod').translation, B = node(g, 'cyl_barrel').translation, over = +js.match(/over: ([\d.]+)/)[1];
   close(Math.hypot(E[0], E[2]), K.arm, 0.002, 'the arm'); close(Math.atan2(E[2], -E[0]), K.at, 0.002, 'where it points at work'); close(-C[2], K.crank, 0.001, 'the crank'); close(B[1] - C[1], K.high, 0.001, 'the roll cylinder over it');
-  for (const [f, k, hook] of [['tractor4wd', 'farmbigtractor', -4.08], ['tractor', 'farmtractor', -2.3]]) { const p = node(read('vehicles/' + f + '.glb'), 'ctl_link_low').translation, long = +js.match(new RegExp(k + ': \\{ long: ([\\d.]+)'))[1]; assert.ok(Math.hypot(p[0] - hook, p[1] - 0.62 - over) / long < 1.125, f); }
+  for (const [f, k, hook] of [['tractor4wd', 'farmbigtractor', -4.08], ['tractor', 'farmtractor', -2.72]]) { const p = node(read('vehicles/' + f + '.glb'), 'ctl_link_low').translation, long = +js.match(new RegExp(k + ': \\{ long: ([\\d.]+)'))[1]; assert.ok(Math.hypot(p[0] - hook, p[1] - 0.62 - over) / long < 1.125, f); }
 });
 // A strip turns where each bottom is, the last one furthest back, whichever way he drives
 test('a strip is worked at the bottoms, the furrow by the last one first', () => {

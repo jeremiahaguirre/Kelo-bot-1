@@ -134,13 +134,14 @@ const MODELS = {
     pivots: {
       wheel_RL: [-1.3, 0.93, -0.95], wheel_RR: [-1.3, 0.93, 0.95],
       wheel_FL: [1.465, 0.66, -0.82], wheel_FR: [1.465, 0.66, 0.82],
-      seat: [-0.8, 1.55 + 0.38 - 0.3 / U, 0], hitch: [-2.3, 0.6, 0], steeringWheel: [-0.41, 1.55 + 0.88, 0], door: [-0.42, 0, -0.722]
+      seat: [-0.8, 1.55 + 0.38 - 0.3 / U, 0], hitch: [-2.72, 0.6, 0], steeringWheel: [-0.41, 1.55 + 0.88, 0], door: [-0.42, 0, -0.722]
     },
     // the GLB wheel's rest rotation is the drawn one's (three.js Euler XYZ (-pi/2, -0.6, 0)), so it turns about its column
     rotations: { steeringWheel: [-0.5 * Math.cos(0.3) * Math.SQRT2, -0.5 * Math.sin(0.3) * Math.SQRT2, 0.5 * Math.sin(0.3) * Math.SQRT2, 0.5 * Math.cos(0.3) * Math.SQRT2] },
     // 6R 155 MFWD (deere.com): 4946 mm long, wheelbase 2.765 m, 480/80R42 rear tyres (1.84 m), 3026 mm high (to the cab
     // roof here 3.08 m, the beacon 3.19 m); 2.54 m over the fender lamps (2.49 m listed for the 6155R)
-    size: { len: [4.85, 5.0], height: [3.0, 3.25], width: [2.4, 2.6] },
+    // (links: the lower links and the drawbar reach that much further back since BUG-770, a tyre's clearance to the tool; what the listed 4946 mm ends at is not said: est.)
+    size: { len: [4.85, 5.0], height: [3.0, 3.25], width: [2.4, 2.6] }, links: 0.42,
     wheelbase: 2.765
   },
   'compact.glb': {
@@ -257,7 +258,7 @@ const MODELS = {
     },
     // John Deere 9R 490: 8.427 m long with the hitch, 3.912 m wheelbase; 9R 540 (same frame): 3.74 m to the cab top,
     // 4.40 m over the tyres
-    size: { len: [8.4, 8.45], height: [3.7, 3.78], width: [4.38, 4.42] },
+    size: { len: [8.4, 8.45], height: [3.7, 3.78], width: [4.38, 4.42] }, links: 0.055,   // (the length to the pins; the links' balls go round them)
     wheelbase: 3.912, frontWheel: 'wheel_FL1', rearWheel: 'wheel_RL1',
     headroom: { cushion: 2.55, cabTop: 3.63 }
   },
@@ -470,6 +471,7 @@ describe('Blender vehicle models (assets/models/vehicles)', () => {
         const sc = sceneOf(json);
         let [len, height, width] = sc.size;
         if (spec.ladder) { const out = -sc.lo[2] - spec.ladder.side; assert.ok(out > 0.1 && out <= spec.ladder.out, `ladder ${out.toFixed(2)} m out`); width -= out; }
+        len -= spec.links || 0;
         assert.ok(len >= spec.size.len[0] && len <= spec.size.len[1], `length ${len.toFixed(2)} m`);
         assert.ok(height >= spec.size.height[0] && height <= spec.size.height[1], `height ${height.toFixed(2)} m`);
         assert.ok(width >= spec.size.width[0] && width <= spec.size.width[1], `width ${width.toFixed(2)} m`);

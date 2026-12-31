@@ -20,7 +20,7 @@ def arc_fender(cx, cy, r, a0, a1, z0, z1, m, n=12, lip=.055, t=.022, brace=None)
 def linkage(tx, ty, px, py, long, zp, hx, m='frame_dark', zb=.4825):
     """The three-point linkage behind, its parts on pivots of their own (js/farmhitch.js moves them): ctl_link_low, the two lower links from (px, py, +-zp) to
     their balls `long` behind it, +-zb apart (the pins of every tool: farmtoolkit.py); ctl_link_lift, the lift arms over them; ctl_link_rod, the rods between;
-    ctl_link_top, the top link from its bracket (tx, ty), drawn as long as from there to the mast's pin at the hitch hx."""
+    ctl_link_top, the top link from its bracket (tx, ty), drawn as long as from there to the mast's pin at the hitch hx, its turnbuckle's handle out to the left, where he takes it (FARM_GRIPS.link)."""
     ly = ty + .12; a = long*.5
     with same(steel=m):
         box(tx-.03, tx+.06, ty-.07, ly+.05, -.05, .05, m, 0); cyl((px-long*.12, ly, -zp-.05), (px-long*.12, ly, zp+.05), .040, m, seg=10)
@@ -36,5 +36,5 @@ def linkage(tx, ty, px, py, long, zp, hx, m='frame_dark', zb=.4825):
             for s in both(): cyl((0, 0, z), (0, h, zp), .016, 'steel', seg=8); cyl((0, h*.35, z), (0, h*.66, zp), .030, m, seg=8); cyl((0, 0, z-.03), (0, 0, z+.03), .028, 'steel', seg=8); cyl((0, h, zp-.03), (0, h, zp+.03), .026, 'steel', seg=8)
         d = math.hypot(tx - hx, .15)
         with on(empty('ctl_link_top', (tx, ty, 0))):
-            cyl((0, 0, 0), (-d, 0, 0), .019, 'steel', seg=8); cyl((-d*.27, 0, 0), (-d*.73, 0, 0), .032, m, seg=10); cyl((-d*.5, 0, 0), (-d*.5, .10, 0), .008, 'steel', seg=6)
+            cyl((0, 0, 0), (-d, 0, 0), .019, 'steel', seg=8); cyl((-d*.27, 0, 0), (-d*.73, 0, 0), .032, m, seg=10); rail([(-d*.5, 0, -.02), (-d*.5, -.02, -.09), (-d*.5, -.055, -.21)], .008, 'steel', .03); cyl((-d*.5, -.040, -.155), (-d*.5, -.058, -.222), .013, m, seg=8); cyl((-d*.5-.022, 0, 0), (-d*.5+.022, 0, 0), .040, m, seg=6)
             for x in (0, -d): cyl((x, 0, -.028), (x, 0, .028), .040, 'steel', seg=10)

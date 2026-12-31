@@ -486,7 +486,7 @@ function* laBuildPier(W) {
       if ((stPt.x - cx) * stSide.x + (stPt.z - cz) * stSide.z < 0) stSide.negate();
       // Keep local +X aligned with stTan and local +Z aligned with stSide (away from track)
       const stYaw = Math.atan2(-stTan.z, stTan.x);
-      const stationY = stPt.y + 0.15;
+      const stationY = stPt.y + 0.5;   // (level with the cars' floor, 0.54 over the rail: from 0.15 he had 53 cm to climb over their side)
       const stDeck = { x: stPt.x + stSide.x * 2.4, z: stPt.z + stSide.z * 2.4, y: stationY };
       const stRampTop = { x: stDeck.x + stTan.x * 2.6, z: stDeck.z + stTan.z * 2.6, y: stationY };
       const stFoot = { x: stDeck.x + stTan.x * 9.4, z: stDeck.z + stTan.z * 9.4, y: Y };
@@ -500,10 +500,10 @@ function* laBuildPier(W) {
       laBox(stGrp, 5.2, 0.08, 0.08, M.white, 0, stH + 1.0, 1.32 * zs);
       [-2.5, -1.2, 0, 1.2, 2.5].forEach(px => laBox(stGrp, 0.08, 1.0, 0.08, M.white, px, stH + 0.5, 1.32 * zs, { shadow: false }));
       laBox(stGrp, 0.08, 0.08, 2.6, M.white, -2.5, stH + 1.0, 0);
-      [-1.4, 1.4].forEach(px => laBox(stGrp, 0.16, 2.4, 0.16, M.white, px, stH + 1.2, -1.25 * zs));
-      laBox(stGrp, 3.0, 0.24, 0.18, M.canopy, 0, stH + 2.4, -1.25 * zs);
+      [-1.4, 1.4].forEach(px => laBox(stGrp, 0.16, 2.9, 0.16, M.white, px, stH + 1.45, -1.25 * zs));
+      laBox(stGrp, 3.0, 0.24, 0.18, M.canopy, 0, stH + 2.9, -1.25 * zs);
       const cSign = laPolSignNight(W, 'COASTER', 2.8, 0.65, { bg: '#991b1b', fg: '#fde68a', on: 1.6, day: 0.25, family: 'Arial Black, Arial, sans-serif' });
-      cSign.position.set(0, stH + 2.4, -1.14 * zs);
+      cSign.position.set(0, stH + 2.9, -1.14 * zs);
       if (zs < 0) cSign.rotation.y = Math.PI;
       stGrp.add(cSign);
       // A stair along +X from the platform's edge (x = 2.6) down to the pier's deck (x = 9.1): 13 rises of 17 cm, treads 34 cm deep. (It was
@@ -521,7 +521,7 @@ function* laBuildPier(W) {
       // hill's chain takes it up at 2 m/s)
       let topY = -Infinity; for (let i = 0; i < 400; i++) topY = Math.max(topY, curve.getPointAt(i / 400).y);
       W.coaster = { curve, len: coasterLen, cars, u: 0, v: 0, topY, stationU, stationPos: stPt, stationSide: stSide, stationDeck: stDeck, stationRampTop: stRampTop, stationFoot: stFoot, rider: false, hold: false, wantStop: false, lapDist: 0, boardK: 1 };
-      const _cp0 = new THREE.Vector3(), _cp1 = new THREE.Vector3(), _cp = new THREE.Vector3(), _cq = new THREE.Vector3();
+      const _cp0 = new THREE.Vector3(), _cp1 = new THREE.Vector3(), _cp = new THREE.Vector3(), _cq = new THREE.Vector3(), _cm = new THREE.Matrix4(), _cu = new THREE.Vector3(0, 1, 0);
       // Real speeds (units/s, LA_U 1.6 a metre): g 9.81 m/s², 2 m/s on the lift, 15 m/s at most; away from the
       // station at 1.5 m/s², braking into it at 3 m/s² to a stand at the platform
       const CG = 9.81 * LA_U, CLIFT = 2 * LA_U, CMAX = 15 * LA_U, CGO = 1.5 * LA_U, CBRAKE = 3 * LA_U;
@@ -547,19 +547,25 @@ function* laBuildPier(W) {
           if (C.braking && (ds >= toStation || v === 0)) { C.u = C.stationU; C.v = 0; C.hold = true; C.wantStop = false; C.braking = false; }
           else C.u = (C.u + ds / len) % 1;
         }
+        // (he is drawn before this runs, where he was put a frame ago: the cars stand where they were then too, and he is put where they come to. At 10 m/s he sat half a metre behind his seat)
+        const shown = C.shown === undefined ? C.u : C.shown; C.shown = C.u;
         for (let i = 0; i < C.cars.length; i++) {
           const c = C.cars[i];
-          const u = (C.u - i * 2.6 / len + 1) % 1;
+          const u = (shown - i * 2.6 / len + 1) % 1;
           C.curve.getPointAt(u, _cp);
           C.curve.getPointAt((u + 0.003) % 1, _cq);
           c.position.copy(_cp);
-          c.lookAt(_cq);
-          c.rotateY(-Math.PI / 2);
+          // (turned in the pier's own frame. Object3D.lookAt takes a point of the world: every car looked at one far spot all the way round, level on the lift hill
+          // and in the drops, and he sat askew in his, up to straight across it)
+          c.quaternion.setFromRotationMatrix(_cm.lookAt(_cq, _cp, _cu)); c.rotateY(-Math.PI / 2);
           if (i === 0 && C.rider) {
+            C.curve.getPointAt(C.u, _cp); C.curve.getPointAt((C.u + 0.003) % 1, _cq);
             // in his seat; while boarding or getting off (boardK 0..1) he steps between the deck and it
             const dx = _cq.x - _cp.x, dz = _cq.z - _cp.z, hLen = Math.hypot(dx, dz) || 1, k = C.boardK, D = C.stationDeck;
-            const sx = _cp.x + (dx / hLen) * 0.15, sz = _cp.z + (dz / hLen) * 0.15, sy = _cp.y + 1.05 - (KELO_LEG_Y - KELO_THIGH_R);
+            // (his seat in the car's own frame: it climbs and drops with him in it)
+            const seat = laCoasterSeat(_cq.sub(_cp).normalize(), LA_COASTER_SEAT.on, LA_COASTER_SEAT.up - (KELO_LEG_Y - KELO_THIGH_R)), sx = _cp.x + seat.x, sy = _cp.y + seat.y, sz = _cp.z + seat.z;
             laPierSetHim(D.x + (sx - D.x) * k, D.z + (sz - D.z) * k, D.y + (sy - D.y) * k + Math.sin(k * Math.PI) * 0.25, Math.atan2(dx, dz));
+            indoorTrip.lean = seat.lean * k;
           }
         }
       });
@@ -798,10 +804,31 @@ async function laRideWheel(W) {
     }
 
 // Ride the pier roller coaster: walk up to the boarding station, wait for the train, ride one full lap
+// A point in a coaster car that goes the way f (a unit vector): `on` ahead of its middle and `up` over the rail, from the rail; and how far he leans with it (nose down: ahead)
+const _csOut = { x: 0, y: 0, z: 0, lean: 0 };
+function laCoasterSeat(f, on, up) {
+      const h = Math.hypot(f.x, f.z) || 1e-6, ux = -f.x / h * f.y, uz = -f.z / h * f.y; _csOut.x = f.x * on + ux * up; _csOut.y = f.y * on + h * up; _csOut.z = f.z * on + uz * up; _csOut.lean = -Math.asin(Math.max(-1, Math.min(1, f.y))); return _csOut;
+    }
+// His hands on the lap bar of the front car (coaster_car.py: the bar across, metres .33 ahead, .885 over the rail; u here), told in his own frame: he and the car go together
+const LA_LAPBAR = { x: 0.528, y: 1.416, z: 0.36 }, LA_COASTER_SEAT = { on: 0.15, up: 1.05 };
+function laCoasterHands() {
+      const l = new THREE.Vector3(), r = new THREE.Vector3(), al = new THREE.Vector3(), out = { l, r, al, ar: al, gl: 0.75, gr: 0.75, own: true }, B = LA_LAPBAR, y = B.y + 0.03 - (LA_COASTER_SEAT.up - (KELO_LEG_Y - KELO_THIGH_R));
+      return () => { keloGroup.updateWorldMatrix(true, false); keloGroup.localToWorld(l.set(-B.z, y, B.x - LA_COASTER_SEAT.on)); keloGroup.localToWorld(r.set(B.z, y, B.x - LA_COASTER_SEAT.on)); al.set(1, 0, 0).transformDirection(keloGroup.matrixWorld); return out; };
+    }
+// Over the car's low side on to the bench, and back (js/boarding.js): one foot in, down on the seat, the other after it. He went in through its side and stood through its floor
+function laCoasterStep(C, dir) {
+      if (typeof keloStepOverStart !== 'function') return null;
+      const c = C.cars[0], w = new THREE.Vector3(), f = new THREE.Vector3(), deck = C.stationDeck.y, D = laPierV3(C.stationDeck.x, deck, C.stationDeck.z), U = 1.6;
+      const frame = () => { c.updateWorldMatrix(true, false); c.getWorldPosition(w); f.set(1, 0, 0).transformDirection(c.matrixWorld); return { x: w.x, y: deck, z: w.z, yaw: Math.atan2(f.x, f.z) }; }, F = frame(), rail = w.y;
+      const at = dir === 'in' ? { x: indoorTrip.pos.x, z: indoorTrip.pos.z, yaw: keloGroup.rotation.y } : { x: D.x, z: D.z, yaw: F.yaw };
+      const seat = () => ({ hips: [LA_COASTER_SEAT.on / U, (rail + LA_COASTER_SEAT.up + KELO_THIGH_R - deck) / U, 0], out: [0.4, 0.17, 0.12], in: [0.4, 0.17, -0.12], lean: 0.04 });
+      return keloStepOverStart({ id: 'coaster', kind: 'coaster', dir, frame, seat, at, floor: () => deck, grips: () => [-1, 1].map(s => c.localToWorld(new THREE.Vector3(LA_LAPBAR.x, LA_LAPBAR.y + 0.03, s * LA_LAPBAR.z))), off: () => laTrip.abort || !indoorTrip.active });
+    }
 async function laRideCoaster(W) {
       const C = W && W.coaster;
       if (!C || !walletCanAfford(7)) return;
       if (!await laGoTo('coaster', W)) return;
+      let hands = null;
       try {
         await laWalkPier([C.stationRampTop, C.stationDeck]);
         laFacePier(Math.atan2(-C.stationSide.x, -C.stationSide.z));
@@ -820,11 +847,15 @@ async function laRideCoaster(W) {
         C.boardK = 0;
         C.rider = true;
         indoorTrip.into = C.cars[0].isObject3D ? C.cars[0] : C.cars[0].g || C.cars[0].group;
-        await laTween(900, k => { C.boardK = k; });
         indoorTrip.pose = () => keloAction('sit');
-        C.hold = false;
+        const up = laCoasterStep(C, 'in');
+        await laTween(up ? up.T * 1000 : 900, k => { C.boardK = k; });
+        // (both hands on the bar before it goes: he said "hold on" with his arms hanging)
+        if (typeof setKeloReach === 'function') setKeloReach(hands = laCoasterHands(), 10 * 60000, { held: true });
         state.moodTitle = 'Riding the roller coaster';
         state.speechBubble = 'Hold on — here we go!';
+        await laWait(900);
+        C.hold = false; indoorTrip.carries = true;
         let cheered = false;
         for (let i = 0; i < 400 && C.lapDist < 0.85; i++) {
           if (!cheered && C.lapDist >= 0.35) {
@@ -836,9 +867,11 @@ async function laRideCoaster(W) {
         C.wantStop = true;
         await laCoasterInStation(C);
         // stand up and step back out on to the station deck
+        indoorTrip.carries = false; if (hands) clearKeloReach(hands); hands = null; await laWait(300);
+        const down = laCoasterStep(C, 'out');
+        await laTween(down ? down.T * 1000 : 900, k => { C.boardK = 1 - k; });
         indoorTrip.pose = null;
-        await laTween(900, k => { C.boardK = 1 - k; });
-        C.rider = false; indoorTrip.into = null;
+        C.rider = false; indoorTrip.into = null; indoorTrip.lean = 0;
         C.boardK = 1;
         await laWait(800);
         C.hold = false; laLeaving(W, 'coaster');
@@ -853,7 +886,8 @@ async function laRideCoaster(W) {
         });
         await laWalkPier([C.stationRampTop, C.stationFoot]);
       } finally {
-        C.rider = false; indoorTrip.into = null;
+        if (hands) clearKeloReach(hands); indoorTrip.carries = false;
+        C.rider = false; indoorTrip.into = null; indoorTrip.lean = 0;
         C.boardK = 1;
         C.hold = false;
         C.wantStop = false;
@@ -1367,6 +1401,34 @@ function laStands(W, g, list, lamp) {
 // The arcade cabinet's controls, metres in its own frame (tools/blender/items/models/arcade-cabinet.py): the stick's pivot,
 // its ball over that, the first of the front row of buttons; and how far from the cabinet's middle he stands
 const LA_ARCADE = { stick: [-0.17, 0.97, 0.42], ball: 0.07, button: [0.08, 0.977, 0.45], stand: 0.86 };
+// What he plays: a ship at the foot of the screen goes the way his stick leans and shoots when he presses, stars and saucers come down. (He played before a blank yellow
+// screen.) step(dt, lean, fire): lean -1 to 1; hits count, one that comes through costs a life, three lost and it begins anew
+function laArcadeGame(rnd = Math.random) {
+      const G = { x: 0.5, shots: [], foes: [], score: 0, lives: 3, next: 0.6, t: 0, boom: [], best: 0 };
+      G.step = (dt, lean, fire) => {
+        G.t += dt; G.x = Math.max(0.07, Math.min(0.93, G.x + lean * 0.75 * dt)); if (fire) G.shots.push({ x: G.x, y: 0.86 });
+        for (const q of G.shots) q.y -= 1.1 * dt; for (const f of G.foes) { f.y += f.v * dt; f.x = Math.max(0.08, Math.min(0.92, f.x + Math.sin(G.t * 2 + f.w) * 0.12 * dt)); } for (const b of G.boom) b.t += dt;
+        for (const f of G.foes) for (const q of G.shots) if (!f.gone && !q.gone && Math.abs(f.x - q.x) < 0.075 && Math.abs(f.y - q.y) < 0.05) { f.gone = q.gone = true; G.score += 10; G.best = Math.max(G.best, G.score); G.boom.push({ x: f.x, y: f.y, t: 0 }); }
+        for (const f of G.foes) if (!f.gone && f.y > 0.95) { f.gone = true; if (--G.lives < 1) { G.lives = 3; G.score = 0; G.foes.length = 0; } }
+        if ((G.next -= dt) < 0) { G.next = 0.55 + rnd() * 0.5; G.foes.push({ x: 0.1 + rnd() * 0.8, y: 0.12, v: 0.16 + 0.08 * rnd(), w: rnd() * 6 }); }
+        G.shots = G.shots.filter(q => !q.gone && q.y > 0.08); G.foes = G.foes.filter(f => !f.gone); G.boom = G.boom.filter(b => b.t < 0.3); return G;
+      };
+      G.draw = (c, w, h) => {
+        c.fillStyle = '#050816'; c.fillRect(0, 0, w, h); c.fillStyle = '#64748b'; for (let i = 0; i < 26; i++) c.fillRect((i * 53) % w, (i * 37 + G.t * (8 + i % 5 * 5)) % h, 2, 2);
+        const px = (x, y, a, b, col) => { c.fillStyle = col; c.fillRect(x * w - a / 2, y * h - b / 2, a, b); }, sx = G.x;
+        px(sx, 0.92, 34, 8, '#22d3ee'); px(sx, 0.89, 14, 10, '#22d3ee'); px(sx, 0.86, 4, 10, '#e0f2fe'); for (const q of G.shots) px(q.x, q.y, 4, 14, '#fde047');
+        for (const f of G.foes) { px(f.x, f.y, 34, 10, '#f472b6'); px(f.x, f.y - 0.03, 18, 8, '#fbcfe8'); px(f.x - 0.05, f.y + 0.035, 5, 7, '#f472b6'); px(f.x + 0.05, f.y + 0.035, 5, 7, '#f472b6'); } for (const b of G.boom) { const r = 14 + b.t * 90; px(b.x, b.y, r, 4, '#fb923c'); px(b.x, b.y, 4, r, '#fb923c'); }
+        c.fillStyle = '#f8fafc'; c.font = 'bold 20px monospace'; c.fillText(String(G.score).padStart(4, '0'), 8, 22); for (let i = 0; i < G.lives; i++) { c.fillStyle = '#22d3ee'; c.fillRect(w - 18 - i * 18, 10, 12, 8); }
+      };
+      return G;
+    }
+// ...on the screen of machine m, over its glow, as long as he plays (js/lacoast.js laBuildCoast: the screen, 1.0 by 0.9, leaning back 0.15)
+function laArcadeScreen(a, m) {
+      const G = laArcadeGame(), cv = document.createElement('canvas'); cv.width = 256; cv.height = 230; const c = cv.getContext('2d'), tex = new THREE.CanvasTexture(cv); tex.colorSpace = THREE.SRGBColorSpace;
+      const p = new THREE.Mesh(new THREE.PlaneGeometry(0.98, 0.88), new THREE.MeshBasicMaterial({ map: tex })); p.name = 'arcade game screen'; p.userData.popOk = 'the picture on a screen'; p.rotation.x = -0.15; p.position.set(m.x, 2.1 + 0.036 * Math.sin(0.15), m.z + 0.3 + 0.036 * Math.cos(0.15));
+      G.draw(c, cv.width, cv.height); a.cabStock.group.parent.add(p); if (typeof laOnLayers === 'function') laOnLayers(p); let since = 0;
+      return { G, step(dt, lean, fire) { G.step(dt, lean, fire); if ((since += dt) > 0.06) { since = 0; G.draw(c, cv.width, cv.height); tex.needsUpdate = true; } }, off() { if (p.parent) p.parent.remove(p); p.geometry.dispose(); p.material.dispose(); tex.dispose(); } };
+    }
 async function laPlayArcade(W) {
       const a = W.arcade;
       if (!walletCanAfford(2)) return;
@@ -1391,6 +1453,7 @@ async function laPlayArcade(W) {
       const at = (x, y, z, v) => { const p = laShopToLocal(a, m.x + x * U, m.z + z * U); return v.set(p.x + LA_ORIGIN.x, Fy + y * U, p.z + LA_ORIGIN.z); };
       const tilt = { x: 0, z: 0, tx: 0, tz: 0, next: 0, b: 0, last: performance.now() }, L = new THREE.Vector3(), R = new THREE.Vector3(), out = { l: L, r: R };
       const m0 = new THREE.Matrix4(), m1 = new THREE.Matrix4(), eul = new THREE.Euler();
+      const game = a.cabStock && a.cabStock.group && a.cabStock.group.parent ? laArcadeScreen(a, m) : null; let down = false;
       const setStick = () => sticks.forEach(im => {
         const pv = im.userData.pivot;
         m0.makeRotationFromEuler(eul.set(tilt.x, 0, tilt.z)).setPosition(m.x + pv.x, pv.y, m.z + pv.z).multiply(m1.makeTranslation(-pv.x, -pv.y, -pv.z));
@@ -1401,7 +1464,7 @@ async function laPlayArcade(W) {
         if (t > tilt.next) { tilt.next = t + 220 + Math.random() * 500; const d = Math.floor(Math.random() * 5); tilt.tx = d === 1 ? 0.2 : d === 2 ? -0.2 : 0; tilt.tz = d === 3 ? 0.2 : d === 4 ? -0.2 : 0; tilt.b = Math.floor(Math.random() * 3); }
         tilt.x += (tilt.tx - tilt.x) * e; tilt.z += (tilt.tz - tilt.z) * e;
         setStick();
-        const A = LA_ARCADE;
+        const A = LA_ARCADE, press = Math.sin(t * 0.013) < 0; if (game && dt > 0) game.step(dt, -tilt.z / 0.2, press && !down); down = press;
         at(A.stick[0] - Math.sin(tilt.z) * A.ball, A.stick[1] + A.ball, A.stick[2] + Math.sin(tilt.x) * A.ball, L);
         at(A.button[0] + tilt.b * 0.065, A.button[1] + Math.max(0, Math.sin(t * 0.013)) * 0.02, A.button[2], R);
         return out;
@@ -1411,13 +1474,18 @@ async function laPlayArcade(W) {
       if (typeof setKeloReach === 'function') setKeloReach(reach);
       state.moodTitle = 'Playing an arcade game';
       state.speechBubble = 'Come on, come on… yes!';
-      await laWait(9000);
-      if (typeof laJobFill === 'function') await laJobFill('la.arcade', t0, async k => { laSayOnce(['Another round!', 'High score…', 'One more go.'], k); await laWait(4000 + Math.random() * 4000); });
-      if (typeof clearKeloReach === 'function') clearKeloReach(reach);
+      try {
+        await laWait(9000);
+        if (typeof laJobFill === 'function') await laJobFill('la.arcade', t0, async k => { laSayOnce(['Another round!', 'One more go.', 'Left, left… got it!'], k); await laWait(4000 + Math.random() * 4000); });
+      } finally {
+        if (typeof clearKeloReach === 'function') clearKeloReach(reach);
+        if (game) game.off();
+      }
       if (typeof clearKeloFocus === 'function') clearKeloFocus();
       tilt.x = tilt.z = 0; setStick();   // (let go, the stick springs upright)
       state.happiness = Math.min(100, (state.happiness || 0) + 6);
-      state.speechBubble = ['High score!', 'So close. One more time next visit.', 'I beat level three!'][Math.floor(Math.random() * 3)]; laLeaving(W, 'arcade');
+      const best = game ? game.G.best : 0, high = best > (a.best || 0); if (high) a.best = best;
+      state.speechBubble = high ? `High score! ${best} points.` : 'So close. One more time next visit.'; laLeaving(W, 'arcade');
       await laWalkLocal([S(0, m.z + 2.0), S(0, -2.5), S(0, 1.8, LA_CURB)]);
       laShowRoomOf(a, false);
     }
@@ -1925,11 +1993,12 @@ function laCruiser(col) {
 // rack outside (s.rackStock): he lifts it off the rack, sets it down on the plaza, gets on where it stands, rides,
 // gets off, and puts it back in its place on the rack.
 // The cruiser's wheels roll with the ground it covers (turned by the distance along the bike over the wheel's
-// radius, measured from the model) and the crank turns with them at the gear ratio (single speed, est. 36/18 = 2.0)
-const LA_CRUISER_GEAR = 2.0;
+// radius, measured from the model) and the crank turns with them at the gear ratio (single speed, 44 teeth to 22 = 2.0)
+const LA_CRUISER_GEAR = 2.0, LA_CHAIN = { pair: 0.0254, sprocket: 22 * 0.0127 / (2 * Math.PI) };   // (44 teeth to 22; metres: two links, and the sprocket to the chain's pins)
 function laBikeSpinner(bike) {
       const F = bike.getObjectByName('FrontWheel'), R = bike.getObjectByName('RearWheel'), C = bike.getObjectByName('Crank');
       if (!F || !R) return () => {};
+      let chain = null; bike.traverse(o => { if (o.isMesh && o.material && o.material.name === 'chain' && o.material.map) chain = o.material.map; });
       const last = new THREE.Vector3(), now = new THREE.Vector3(), fw = new THREE.Vector3(), rw = new THREE.Vector3();
       bike.updateMatrixWorld(true);
       const box = new THREE.Box3().setFromObject(F), r = (box.max.y - box.min.y) / 2;
@@ -1941,7 +2010,8 @@ function laBikeSpinner(bike) {
         const d = now.clone().sub(last).dot(f.normalize()); last.copy(now);
         if (!(r > 0) || Math.abs(d) > 5 * r) return;   // (a jump, not a roll)
         // (the model's front is +x, axles along z: rolling forward turns them clockwise about z)
-        const a = d / r; F.rotation.z -= a; R.rotation.z -= a; if (C) C.rotation.z -= a / LA_CRUISER_GEAR;
+        const a = d / r; F.rotation.z -= a; R.rotation.z -= a; if (chain) chain.offset.x = (chain.offset.x - a * LA_CHAIN.sprocket / LA_CHAIN.pair) % 1;   // (it runs with the teeth of the rear wheel, so with the chainwheel's)
+        if (C) { C.rotation.z -= a / LA_CRUISER_GEAR; if (typeof bikePedalsLevel === 'function') bikePedalsLevel(C, C.rotation.z); }
         tick.turned = (tick.turned || 0) + a; tick.dist = (tick.dist || 0) + d;
       };
       tick.radius = r;
@@ -2023,8 +2093,10 @@ async function laCruiseAdjust(bike, top, ms = 1400) {
 // A pedal's top (sd +1 or -1: the crank arm toward the front or the back at rest), world. LA_CRUISE.pedal is from the
 // bottom bracket (LA_CRUISE.bb, the Crank node's pivot)
 function laCruisePedal(bike, sd, out) {
-      const B = LA_CRUISE.bb, P = LA_CRUISE.pedal;
-      return laCruisePoint(bike, 'Crank', [B[0] + sd * P[0], B[1] + P[1], sd * P[2]], out);
+      const B = LA_CRUISE.bb, P = LA_CRUISE.pedal, C = bike.getObjectByName('Crank');
+      if (C && typeof bikePedals === 'function') bikePedals(C, LA_CRUISE.pedal[2] + 0.04, 0.0795, [[P[0], 0, -P[2]], [-P[0], 0, P[2]]]);
+      // (the model's pedal on the arm ahead is on its left, -z: told on the other side his feet went round with the crank straight across from their pedals. The top of it, level)
+      laCruisePoint(bike, 'Crank', [B[0] + sd * P[0], B[1], -sd * P[2]], out); out.y += P[1] * 1.6; if (C && typeof bikePedalsLevel === 'function') bikePedalsLevel(C, C.rotation.z); return out;
     }
 // His seat: the bottom of his upper body (not his arms or what they hold) and its middle, keloGroup's space, leaning
 function laCruisePelvis(lean) {
@@ -2069,9 +2141,9 @@ function laCruiseMount(bike, seated = false) {
 // The crank turned until the pedal on his side (sd as in js/boarding.js) is down, over ms: with his foot on it, or before it
 async function laCruiseCrank(bike, sd, ms) {
       const C = bike.getObjectByName('Crank'); if (!C) return;
-      const a = C.rotation.z, to = sd * Math.PI / 2, d = Math.atan2(Math.sin(to - a), Math.cos(to - a));
-      if (!ms) { C.rotation.z = a + d; bike.updateMatrixWorld(true); return; }
-      await laTween(ms, k => { C.rotation.z = a + d * k * k * (3 - 2 * k); });
+      const a = C.rotation.z, to = -sd * Math.PI / 2, d = Math.atan2(Math.sin(to - a), Math.cos(to - a));
+      const set = z => { C.rotation.z = z; if (typeof bikePedalsLevel === 'function') bikePedalsLevel(C, z); }; if (!ms) { set(a + d); bike.updateMatrixWorld(true); return; }
+      await laTween(ms, k => set(a + d * k * k * (3 - 2 * k)));
     }
 // A leg over it (js/boarding.js): from beside it into the saddle, or back; the bike stands. to: where his place is after it
 async function laCruiseStep(bike, dir, to) {

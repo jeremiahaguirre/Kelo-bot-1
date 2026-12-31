@@ -78,6 +78,25 @@ describe('in the seat', () => {
     const r = await seat(`ARTIC_THINKS.after = 20; let during = ''; articWayLooked = async () => { await new Promise(f => setTimeout(f, 60)); during = state.moodTitle; return [{ x: 0, z: 0 }]; }; await articWholeWay(V, LL_ARTIC, { x: -80, z: 0 }, Math.PI); return [during, state.moodTitle];`, true);
     assert.deepEqual(r, ['Working out a way for the low-loader', 'Parking the low-loader at its bay']);
   });
+  // BUG-786: on open grass, sent to the quarry past the planner's grid, he stood twice 72 s: every long search from there and from each place behind it came
+  // first, and the short one, by a point of the quarry's road, only once he had backed out
+  const OVER = `pathOffGrid = () => true; const T = [], seen = [], jobs = []; for (let i = 0; i <= 40; i++) T.push({ x: 45 - 40 + i, z: 0, h: Math.PI / 2, ax: U.llAxle.x - 40 + i, az: 0 }); drvState.articTrail = Object.assign(T, { id: 'rig' });
+    const j = articWayJob; articWayJob = function* (v, A, f, g, ...a) { jobs.push([f.x, Boolean(g.shunt)]); return []; }; let by = null; articBackOut = async (v, d) => { by = [d, state.moodTitle]; return true; };`;
+  it('past the grid: the short look by the road from each place behind it, before any long one', async () => {
+    const r = await seat(`${OVER} articOver = async (v, A, from, goal, ons, easy) => { if (!easy) return []; seen.push(45 - from.x); return 45 - from.x >= 15 ? [{ x: -100, z: 0 }] : []; };
+      const w = await articWholeWay(V, LL_ARTIC, { x: -200, z: 0 }, Math.PI); return [Boolean(w && w.length), by, seen, jobs.filter(q => q[0] !== 45 || q[1]).length, state.moodTitle];`);
+    assert.equal(r[0], true); assert.ok(r[1][0] >= 15 && r[1][0] < 20, `${r[1][0]} u back`); assert.equal(r[1][1], 'Turning the low-loader round');
+    assert.ok(r[2].length >= 2 && r[2].length <= 3, `${r[2]}`); assert.equal(r[3], 0, 'a long search from further back, or for turning, came first'); assert.equal(r[4], 'Parking the low-loader at its bay');
+  });
+  it('none from any of them: the long searches as before', async () => {
+    const r = await seat(`${OVER} articOver = async () => []; const w = await articWholeWay(V, LL_ARTIC, { x: -200, z: 0 }, Math.PI); return [w, by, jobs.some(q => q[1]), jobs.some(q => q[0] < 45)];`);
+    assert.deepEqual(r, [null, null, true, true]);
+  });
+  it('the second curve from a point of the road is looked for once, from however many places he sets off', async () => {
+    const r = await seat(`pathOffGrid = () => true; const legs = []; SITE.roads = [{ pts: [[-40, 0], [-60, 0], [-80, 0]] }]; articRouteSlow = async (v, A, a, b) => { legs.push([a.x, b.x]); return b.x === -200 ? [{ x: -200, z: 0 }] : a.x > 30 ? [] : [{ x: b.x, z: 0 }]; };
+      const ons = new Map(), g = { x: -200, z: 0, h: -Math.PI / 2 }, W = []; for (const x of [45, 20, 10]) W.push((await articOver(V, LL_ARTIC, { x, z: 0, h: Math.PI / 2 }, g, ons, true)).length); return [W, legs.filter(l => l[1] === -200).length];`);
+    assert.deepEqual(r, [[0, 2, 2], 1]);
+  });
   it('a look that takes too long is let go of', async () => {
     const r = await seat(`let n = 0; const w = await articInSlices((function* () { for (;;) { n++; yield; } })(), 80); return [w.length, n > 0];`, true);
     assert.deepEqual(r, [0, true]);

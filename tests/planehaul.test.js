@@ -53,4 +53,27 @@ describe('the airplane\'s trip on its trailer', () => {
     assert.equal(run('planeParkAsk("please keep your airplane in the north yard")'), 'north'); assert.equal(run('planeParkAsk("bring the plane back to the workshop")'), 'ws'); assert.equal(run('planeParkAsk("fly your plane")'), null);
     assert.equal(run('planeApart()'), false);
   });
+  it('BUG-780: in the north yard it goes through the gap in the row of machines and round behind it, both ways, and backs in from where it stops', async () => {
+    const W = get('planeWayFrom("north", { x: 34.4, z: -175.8, b: -Math.PI + 0.02 }, -Math.PI / 2)'); assert.ok(W && W.line >= W.turned, 'no way back onto the lane from there');
+    const ways = JSON.parse(await run(`(async () => { const K = { planeTow, planeHitched, rigTow, tripHitchX, renderAllUI }, was = state.riding, at = state.botPos, out = {};
+      const tow = { id: 'tow', name: 'A pickup truck' }; planeTow = () => tow; planeHitched = async () => true; tripHitchX = () => -2.6; renderAllUI = () => {};
+      try { for (const [H, x, z] of [['north', 54, 23], ['ws', 22, -176]]) { state.riding = 'tow'; state.botPos = { x, z }; const L = out[H] = []; rigTow = async (v, goals) => { L.push([goals[0].x, goals[0].z]); state.botPos = { x: goals[0].x, z: goals[0].z }; return true; }; out[H + 'ok'] = await planeRoad(H); } return JSON.stringify(out); }
+      finally { planeTow = K.planeTow; planeHitched = K.planeHitched; rigTow = K.rigTow; tripHitchX = K.tripHitchX; renderAllUI = K.renderAllUI; state.riding = was; state.botPos = at; } })()`));
+    assert.ok(ways.northok && ways.wsok);
+    const own = get('MACHINE_PARK_OWN'), between = x => x > own.dozer + 4 && x < own.truck - 4;
+    for (const H of ['north', 'ws']) { const gap = ways[H].filter(([, z]) => z < -155 && z > -170); assert.equal(gap.length, 1, H + ' ' + JSON.stringify(ways[H])); assert.ok(between(gap[0][0]), `${H}: at ${gap[0]}`); }
+    assert.ok(ways.north[ways.north.length - 1][1] < -172, 'along behind the grader\'s tail'); assert.ok(ways.ws.findIndex(q => q[1] < -180) < ways.ws.findIndex(q => q[1] > -140), 'home: round behind the row first');
+  });
+  it('what he drives off the hangar\'s lane is not put down in that gap or behind the row while there is another place', async () => {
+    const r = JSON.parse(await run(`(async () => { const K = [smMakeWay, planeTrailer, planeTow, planeTripV], asked = []; smMakeWay = async (i, clear) => { asked.push(clear); return asked.length > 1; }; planeTrailer = () => null; planeTow = () => null; planeTripV = () => null;
+      try { const ok = await planeLaneFree('north'), X = PLANE_HALLS.north.lane(); return JSON.stringify([ok, asked.length, ...asked.map(f => [f(66, -166, 8), f(22, -180, 8), f(83, -178, 8), f(X, -150, 8)])]); } finally { [smMakeWay, planeTrailer, planeTow, planeTripV] = K; } })()`));
+    assert.deepEqual(r, [true, 2, [false, false, true, false], [true, true, true, false]]);
+  });
+  it('still in the pickup from the road he gets out before he drives something off the lane; with the lane free he stays in', async () => {
+    const r = JSON.parse(await run(`(async () => { const K = [smMakeWay, planeTrailer, planeTow, planeTripV, vsVehiclesNear, vsTouches, tripExitVehicle, renderVehicles3D], v = { id: 'grader-t', name: 'A motor grader', x: 0, z: 0 }, was = state.riding, tow = { id: 'tow-t', name: 'A pickup truck' }; let there = true; const said = [];
+      smMakeWay = async i => { said.push('drives, sits in ' + state.riding); there = false; return true; }; planeTrailer = () => null; planeTow = () => tow; planeTripV = () => null; vsVehiclesNear = () => {}; vsTouches = () => new Map(there ? [[v, 1]] : []); renderVehicles3D = () => {}; tripExitVehicle = async () => { said.push('out'); state.riding = null; }; state.vehicles.push(v);
+      try { state.riding = tow.id; await planeLaneFree('north'); state.riding = tow.id; await planeLaneFree('north'); said.push('sits in ' + state.riding); return JSON.stringify(said); }
+      finally { [smMakeWay, planeTrailer, planeTow, planeTripV, vsVehiclesNear, vsTouches, tripExitVehicle, renderVehicles3D] = K; state.vehicles = state.vehicles.filter(q => q !== v); state.riding = was; } })()`));
+    assert.deepEqual(r, ['out', 'drives, sits in null', 'drives, sits in tow-t', 'sits in tow-t']);
+  });
 });

@@ -208,7 +208,8 @@ async function planeTailTie(on) {
       planeHaulNow.deck = planeTrailer(); planeHaulNow.climb = null;
       await planeWalk([planeTSpot(-3.62, -0.45)]);
       await planeTWork(-3.58, -0.42, () => planeT(-2.97, 0.76, -0.28), 2000, on ? 'And one over the tail spring.' : 'Tail strap off.', true); how.straps.tail = on; planeSaved({});
-      await planeWalk([planeTSpot(-6.0, -0.55)]); planeHaulNow.deck = null; return true;
+      // (and round the ramp's corner: everything he does next is along that side. Straight across it he stood at the ramp's edge, in the north yard with no way on)
+      await planeWalk([planeTSpot(-6.0, -0.55)]); planeHaulNow.deck = null; await planeWalk([planeTSpot(-6.1, -1.85)]); return true;
     }
 // Both straps over a wing in its racks. He climbs up beside it between the rack posts (up: he is there already; stay: he does not come down)
 async function planeWingTie(n, on, up = false, stay = false) {
@@ -285,7 +286,12 @@ async function planeLaneFree(H) {
       const Y = PLANE_YARD[H], X = PLANE_HALLS[H].lane(), own = new Set([planeTripV(), (planeTrailer() || {}).v, planeTow()].filter(Boolean).map(o => o.id)), o = PLANE_HALLS[H].out;
       const z0 = Y.bay - o * 7, z1 = Y.line + o * 16, lane = [{ x: X, z: (z0 + z1) / 2, ux: 0, uz: 1, hl: Math.abs(z1 - z0) / 2, hw: 2.9, y0: -50, y1: 50 }];
       const inWay = () => { const near = []; vsVehiclesNear(lane[0].x, lane[0].z, lane[0].hl + 3, own, near); return [...vsTouches(lane, near, 0).keys()].map(w => w.id).filter(id => (state.vehicles || []).some(q => q.id === id)); };
-      return smMakeWay(inWay, (x, z, r) => Math.abs(x - X) > 9 + r || (z - z1) * o > 6 + r, 'my airplane');
+      const off = (x, z, r) => Math.abs(x - X) > 9 + r || (z - z1) * o > 6 + r;
+      // (nor where the rig goes next in the north yard, the gap in the row of machines and the ground behind it, planeRoad: the grader stood in the gap. There only when there is no other place)
+      const way = (x, z, r) => H === 'north' && x > 10 - r && x < 72 + r && z < -148 + r;
+      // (from the road he still sits in the pickup: out of it first, he cannot drive the other one off from there, and the tow ended here, the grader on the lane)
+      if (state.riding && inWay().length) await planeOut();
+      return (await smMakeWay(inWay, (x, z, r) => off(x, z, r) && !way(x, z, r), 'my airplane')) || smMakeWay(inWay, off, 'my airplane');
     }
 async function planeHitched() {
       const T = planeTrailer(), tow = planeTow(), h = tripStateNow().hitch; const L = PLANE_TRAILER.tongue * 1.6, a = T.v.rotY || 0, c = tow.rotY || 0, hx = tripHitchX(tow), at = state.riding === tow.id ? state.botPos : tow;
@@ -336,11 +342,14 @@ async function planeRoad(H, load = false) {
       if (state.riding === tow.id) tripSetRiding(tow, 0.8);   // (still in the seat from the yard, he went on at the yard's crawl)
       planeSay('Towing his airplane', H === 'north' ? 'Over the pass to the north yard, wide in the bends. Under the bridge there is room: the wings are off.' : 'Home over the pass, wide in the bends.');
       // (leg by leg, so that each bend is one planned curve for the long trailer: on the road's own middle it cut the corner by the plant)
+      // (in the north yard through the gap Pass Road comes down to in the row of machines, js/machinepark.js, and round behind the row: round its west end there is no
+      // room to turn along behind it, and the grader's tail stands in that line; he stood there for good, BUG-780.
+      // Home the same way: round behind the row and out through the gap, straight on up Pass Road)
       const up = H === 'north', runs = (list, x, z, h) => list.flatMap((run, j) => [0, 1, -1].map(d => ({ x: x + d, z, h, run, cost: j * 3 + Math.abs(d) }))), here = () => ({ x: state.riding === tow.id ? state.botPos.x : tow.x, z: state.riding === tow.id ? state.botPos.z : tow.z });
-      const legs = up ? [[66, -14, Math.PI, [26, 20, 14]], [68, -136, Math.PI, [12, 8]], [44, -168, -Math.PI / 2, [9, 6, 3]]] : [[68, -134, 0, [14, 10]], [62.2, -84, 0, [12, 8, 5]], [66, -20, 0, [12, 8]]];
-      for (const [lx, lz, lh, run] of legs) { const past = up ? here().z < lz + 14 && (lh === Math.PI || here().x < lx + 4) : here().z > lz - 14; if (!past && !(await rigTow(tow, runs(run, lx, lz, lh), 'Towing his airplane over the pass', PLANE_HAUL.road))) return false; }
-// (the end: crosswise in front of the lane with the trailer nearly straight behind; at the Workshop on Workshop Road, looking east, from a round over the shore)
-      const ends = up ? [0, 2, 4, 6].flatMap((d, i) => [25, 21, 17].map((run, j) => ({ x: 36.4 - L + hx - d, z: -168, h: -Math.PI / 2, run, cost: i * 2 + j * 3 })))
+      const legs = up ? [[66, -14, Math.PI, [26, 20, 14]], [68, -136, Math.PI, [12, 8]], [66.4, -163, Math.PI, [10, 6]], [48, -176, -Math.PI / 2, [8, 5, 3]]] : [[48, -192, Math.PI / 2, [6, 3]], [66.4, -164, 0, [10, 6, 3]], [68, -134, 0, [14, 10]], [62.2, -84, 0, [12, 8, 5]], [66, -20, 0, [12, 8]]];
+      for (const [lx, lz, lh, run] of legs) { const past = up ? here().z < lz + 14 && (lh === Math.PI || here().x < lx + 4) : lz < -150 ? here().z > -152 || here().x > lx + 4 : here().z > lz - 14; if (!past && !(await rigTow(tow, runs(run, lx, lz, lh), 'Towing his airplane over the pass', PLANE_HAUL.road))) return false; }
+// (the end: crosswise in front of the lane with the trailer nearly straight behind, in the north a little further out too, planeYardJoin backs in from there; at the Workshop on Workshop Road, looking east, from a round over the shore)
+      const ends = up ? [0, 2, 4, 6].flatMap((d, i) => [8, 6, 4, 2, 0].flatMap((e, k) => [25, 21, 17, 13].map((run, j) => ({ x: 36.4 - L + hx - d, z: -168 - e, h: -Math.PI / 2, run, cost: i * 2 + k + j * 3 }))))
         : (load ? [56, 58.5, 61] : [58, 61, 55]).flatMap((x, i) => (load ? [PLANE_YARD.ws.park[1], 21.9, 20.9] : [7.6, 8.6, 6.6]).flatMap((z, k) => [18, 14, 11].map((run, j) => ({ x, z, h: Math.PI / 2, run, cost: i * 2 + k + j * 3 }))));
       return rigTow(tow, ends, 'Towing his airplane over the pass', PLANE_HAUL.road);
     }
@@ -405,7 +414,7 @@ function planeSite(H) {
 function planeBodyHall() { const t = planeTripNow(), v = planeTripV(); if (t.body === 'trailer') return 'trailer'; return v && v.z < -80 ? 'north' : 'ws'; }
 function planeHaulStep(to) {
       const t = planeTripNow(), at = planeBodyHall(), W = ['L', 'R'], how = planeHow(), w = n => t.wings[n], H = planeTrailerHall(), way = planeYardWay(H), s = planeYardS(H), v = planeTripV(), J = s === null ? planeYardJoin(H) : null, near = s !== null || Boolean(J), nearLine = s !== null || Boolean(J && J.line >= J.turned);
-      const on = p => s !== null && Math.abs(s - way[p]) < 0.6, step = (key, run) => ({ key, run }), go = (p, say) => step('yard-' + p, async () => (await planeYardGo(H, p, say)) && planeOut());
+      const on = p => s !== null && Math.abs(s - way[p]) < 0.6, step = (key, run) => ({ key, run }), go = (p, say) => step('yard-' + p, async () => (await planeLaneFree(H)) && (await planeYardGo(H, p, say)) && planeOut());   // (what stands on the lane now: out of the hangar the grader stood in it)
       const crane = async f => { const ok = await f(); await planeReturnCrane(); return ok; };
       if (at === to) {
         const off = W.filter(n => w(n) !== 'on');

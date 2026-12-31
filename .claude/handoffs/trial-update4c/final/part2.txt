@@ -72,7 +72,6 @@ garage:body concrete mixer truck
 garage:tires heavy wrecker tow truck
 garage:brakes heavy wrecker tow truck
 garage:engine heavy wrecker tow truck
-garage:engine mountain bike
 own:iceOuting
 own:useGadgetOnMyOwn
 own:plantActivity
@@ -137,3 +136,7 @@ skill:running the asphalt paver
 tow:chain pickup truck
 tow:low-loader, its own power, KX308 excavator
 tow:wheel-lift tandem-axle grain truck 
+farm:his own year
+farm2:his own year
+la trip:a job there and home
+la trip:a place there and home

@@ -9,3 +9,8 @@ test('each of the five once in three hours, whoever picked it; no walk to the st
       state.activityCooldowns = {}; pursuitDone('easy:fire'); food = null; out.push(turn(5)); state.unlockedFeatures = { stars: {} }; out.push(turn(3)); return JSON.stringify(out); } finally { Date.now = D; Math.random = R; } })()`));
   assert.deepEqual(r, ['campfire', 'cooking', '', 'campfire,cooking', '', 'stars,stars,stars']);
 });
+test('his boat rests three hours whichever way he came to it: off to wade with a boat of his own is a row on the lake too', () => {
+  const r = JSON.parse(B.run(`(() => { const D = Date.now, F = findVehicle; let t = D(), boat = { name: 'A rowboat' }; Date.now = () => t; findVehicle = k => (k === 'boat' ? boat : null); state.activityCooldowns = {}; state.knowsLakeDanger = false;
+    try { const out = [wadeOpen()]; pursuitDone('ride:boat'); out.push(wadeOpen()); boat = null; out.push(wadeOpen()); boat = {}; t += PURSUIT_REST_MS + 1000; out.push(wadeOpen()); state.knowsLakeDanger = true; out.push(wadeOpen()); return JSON.stringify(out); } finally { Date.now = D; findVehicle = F; } })()`));
+  assert.deepEqual(r, [true, false, true, true, false]);
+});

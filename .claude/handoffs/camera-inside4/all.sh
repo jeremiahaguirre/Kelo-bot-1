@@ -1,0 +1,3 @@
+# all.sh <build> <tag> [filter]: every vehicle once, 180 s driven; two browsers at a time
+S=SCRATCH; L='[[57,-28],[46,3.87],[100,6],[268,-59.5]]'; cd $S; b=$1 t=$2; f=${3:-.}
+printf '%s\n' pickup combine '180 hp' '450 hp' '55 hp' 'grain truck' 'dump truck' 'concrete mixer' wrecker 'A low-loader' KX308 bulldozer grader paver 'single-drum' tandem helicopter snowmobile 'mountain bike' scooter 'go-kart' 'jaw crusher' screening 'A forklift' rowboat | grep -E "$f" | while read -r n; do h=; case "$n" in *low-loader|grader|screening) h="--home 1";; esac; d=$(echo "$n" | tr -cd a-zA-Z0-9); echo "NOBUILD=1 timeout 420 bash $S/one.sh $b $t-$d --only '$n' --drive 180 --legs '$L' $h > /dev/null 2>&1; echo $t-$d done \$?"; done | xargs -P2 -d '\n' -I{} bash -c '{}'

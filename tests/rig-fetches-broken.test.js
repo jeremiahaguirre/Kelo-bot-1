@@ -35,6 +35,26 @@ describe('where it is let down', () => {
       const a = await llPlaceFor(L, x, K, { x: 70, z: -162 }, 0, here), n = asked.length; articWayJob = function* (l, A, f, to) { asked.push([Math.round(to.x)]); return []; }; const b = await llPlaceFor(L, x, K, { x: 70, z: -162 }, 0, here); return [a.d.x, a.how, b, asked.some(q => q[0] === -14)];`);
     assert.deepEqual(r, [70, 'turns', null, false]);
   });
+  // BUG-786: home from the quarry the first place was 263 u off, was not looked at, and had no way in
+  const FAR = `${PLACE} here.x = 400; K.turns = false; delete K.reach; llWayOut = async () => true; const looks = [];`;
+  it('far off too only where it gets in; with no way to any of them the first, as before', async () => {
+    const r = await ask(`${FAR} articWayJob = function* (l, A, f, to, r, room, B, n) { if (to.near) return [1]; looks.push(n); return to.x < 0 ? [1] : []; };
+      const a = await llPlaceFor(L, x, K, { x: 70, z: -162 }, 0, here), most = Math.max(...looks); articWayJob = function* (l, A, f, to) { return to.near ? [1] : []; }; const b = await llPlaceFor(L, x, K, { x: 70, z: -162 }, 0, here); return [a.d.x, most <= 12000, b.d.x];`);
+    assert.deepEqual(r, [10, true, 70]);
+  });
+  it('no way on from where it stands to anywhere near there: one look, not one a place; then the first it gets out of again', async () => {
+    const r = await ask(`${FAR} here.x = 250; let n = 0; llWayOut = async (l, d) => d.x < 60; articWayJob = function* (l, A, f, to) { n++; return []; }; const a = await llPlaceFor(L, x, K, { x: 70, z: -162 }, 0, here); return [a.d.x, n];`);
+    assert.deepEqual(r, [10, 1]);
+  });
+  it('far off he does not look for ever: past his time the first', async () => {
+    const r = await ask(`${FAR} let n = 0; LL_FAR_PLACE.ms = -1; articWayJob = function* (l, A, f, to) { if (to.near) return [1]; n++; return []; }; const a = await llPlaceFor(L, x, K, { x: 70, z: -162 }, 0, here); return [a.d.x, n];`);
+    assert.deepEqual(r, [70, 0]);
+  });
+  it('with LA the row in the north yard has its own places, the nearest first, each with its heading; without LA, and elsewhere, none', async () => {
+    const r = await ask(`const at = { x: 80.65, z: -164 }, names = l => l.map(q => [q.x, q.z]); laExpansionOn = () => true; const a = llDropsKnown(at), far = llDropsKnown({ x: 80, z: 40 }), h = llHeadsAt(a[0], [Math.PI, 0]); laExpansionOn = () => false; const b = llDropsKnown(at);
+      return [names(a), a.every((q, i) => Number.isFinite(q.h) && (!i || q.r >= a[i - 1].r)), h, names(far).some(q => q[1] < -120), names(b).some(q => q[1] < -120)];`);
+    assert.deepEqual(r, [[[45, -148], [-30, -128]], true, [0, Math.PI], false, false]);
+  });
   it('not where the rig does not get out again', async () => {
     const r = await ask(`${PLACE} llWayOut = async (l, d) => d.x === 90; articWayJob = function* () { return [1]; }; return (await llPlaceFor(L, x, K, { x: 70, z: -162 }, 0, here)).d.x;`);
     assert.equal(r, 90);

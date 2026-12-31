@@ -204,7 +204,10 @@ def press():
     t((0,.85,0), (0,.95,0), .055, 'machined_iron')
     t((0,1.42,0), (0,H-.06,0), .06, 'shop_dark')
     r = e('ram', 0, 1.42, 0); t((0,1.10,0), (0,1.60,0), .03, 'chrome', r)
-    b(.32, .42, 1.15, 1.35, -.06, .06, 'shop_dark'); t((.38,1.30,.05), (.38,1.45,.33), .012, 'steel'); t((.12,1.62,.075), (.12,1.62,.10), .05, 'shop_dark'); t((.03,1.62,0), (.12,1.62,.08), .012, 'brass', seg=8)
+    # the hand pump on its column at a hand's height (its grip 1.12 m up: at 1.46 it was out of his reach), its hose up to the cylinder; the lever turns on its pin (js/garage.js garagePressWork)
+    b(.32, .42, .76, .96, -.06, .06, 'shop_dark'); t((.38,.96,-.03), (.38,1.76,-.03), .009, 'shop_dark', seg=8); t((.38,1.76,-.03), (.05,1.76,-.02), .009, 'shop_dark', seg=8)
+    v = e('lever', .38, .93, .05); t((.355,.93,.05), (.405,.93,.05), .016, 'steel', v, seg=12); t((.38,.93,.05), (.38,1.075,.263), .011, 'steel', v, seg=12); t((.38,1.045,.219), (.38,1.12,.325), .016, 'black_plastic', v, seg=14)
+    t((.12,1.62,.075), (.12,1.62,.10), .05, 'shop_dark'); t((.03,1.62,0), (.12,1.62,.08), .012, 'brass', seg=8)
     e('mark_stand', 0, 0, D/2+.28)
 
 def partswasher():

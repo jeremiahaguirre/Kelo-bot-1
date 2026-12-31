@@ -1096,6 +1096,7 @@ function vehicleRideFrame(now) {
         const moving = Math.abs(rs.speed) > 0.05;
         // Wheels roll; front ones steer into turns and smoothly center when stopped
         if (rs.wheels.length && along) rs.wheels.forEach(w => { if (w.userData.wheelAxis === 'y') w.rotation.y -= along / w.userData.wheelRadius; else w.rotation.z -= along / w.userData.wheelRadius; });
+        if (riding && type && type.kind === 'bike' && typeof bikeCranksRoll === 'function') bikeCranksRoll(m, along, rs.speed, rs.acc, dt);   // (js/boarding.js)
         const inside = !riding && rs.insideAt > 0 && now - rs.insideAt < 300;   // (he drives it indoors, js/workshopbuilding.js wsDrivePose: how fast it turns is asked of the vehicle)
         if (inside) { const da = a - (rs.insideYaw === undefined ? a : rs.insideYaw); rs.insideYaw = a; rs.insideV = dampTo(rs.insideV || 0, jump ? 0 : Math.atan2(Math.sin(da), Math.cos(da)) / dt, 10, dt); } else rs.insideYaw = undefined;
         const yawRate = inside ? rs.insideV : riding && typeof keloMotion !== 'undefined' && moving ? keloMotion.yawRate : 0;
@@ -1620,6 +1621,10 @@ function keloAtVehicle(v) {
       // (by distance: a door spot inside a building counts as reached at the building's door, arrivalRadius, far away)
       const off = Math.hypot(state.botPos.x - b.x, state.botPos.z - b.z);
       if (off <= 0.9) return true;
+      // (where it set him down, up to 1.6 u from its door spot to stand clear of its body (BUG-684), he is at it still, as long as neither has moved. The heavy wrecker's garage
+      // jobs asked it there, got no, and were given up before they began, BUG-789)
+      const S = vehSetDown;
+      if (S && S.id === v.id && Math.hypot(state.botPos.x - S.x, state.botPos.z - S.z) < 0.4 && Math.hypot(S.x - b.x, S.z - b.z) < 1.8 && Math.hypot(v.x - S.vx, v.z - S.vz) < 0.2 && Math.abs(Math.sin(((v.rotY || 0) - S.rotY) / 2)) < 0.03) return true;
       // (a boat's shore spot with its own hull lying over it: as near as his body gets to that is there, js/solid.js. He stopped 1.7 u
       // from it, walked up three times and gave the boat trip up)
       if (vehicleTypeFor(v.name)?.mode === 'water' && typeof arrivalNear === 'function' && off <= Math.min(2.8, arrivalNear(b))) return true;
@@ -1854,9 +1859,10 @@ var vehDriveRunning = null;
 // seat is 4.6 u ahead of its middle: put there at once he moved 5.1-5.6 u in a frame, both ways (soak SEED 42).
 // It follows the 'drive' clip's in/out phase (js/kelo-clips.js), or VEH_CLIMB_MS of game time without one.
 const VEH_CLIMB_MS = 3000;
+var vehSetDown = null;   // where he was last set down out of a vehicle, clear of its body (vehOutSpot), and where that stood (keloAtVehicle)
 var vehClimb = null;   // { id, dir: 'in' | 'out', from, to, t0 }
 function vehClimbStart(v, dir, from, to) {
-      if (dir === 'out') to = vehOutSpot(v, from, to);
+      if (dir === 'out') { to = vehOutSpot(v, from, to); vehSetDown = { id: v.id, x: to.x, z: to.z, vx: v.x, vz: v.z, rotY: v.rotY || 0 }; }
       vehClimb = { id: v.id, dir, from: { x: from.x, z: from.z }, to: { x: to.x, z: to.z }, t0: driveGameMs(), seen: false };
       state.targetPos = { x: from.x, z: from.z };
     }
@@ -2138,8 +2144,11 @@ async function driveVehicleRun(v, target, label, opts = {}) {
       // (already driving something else: not two at once)
       if (state.riding && state.riding !== v.id) return false;
       await vehWaitClimbedOut();
-      // (seated: he is in the seat already, left there by a drive with stayIn: no walking up to it, no climbing in)
-      const seated = Boolean(opts && opts.seated && state.riding === v.id);
+      // (seated: he is in the seat already, whoever left him there: no walking up to it, no climbing in. Asked for without a word that he is,
+      // it was sent off to the spot beside its own door while he climbed in a second time, and as that climb let go of it it was put 2.5 u on
+      // in one frame, BUG-781)
+      if (state.riding === v.id && vehClimb && vehClimb.id === v.id && vehClimb.dir === 'in') await vehWaitClimb();
+      const seated = state.riding === v.id;
       if (type.kind === 'scooter' && !seated && !state.riding && v.plugged && typeof scooterCableTo === 'function') {
         keloStepAt('Unplugging the e-scooter', 'the e-scooter', SCOOTER_DOCK);
         if (!(await scooterCableTo(v, false))) return keloCantReach(v);
@@ -3094,6 +3103,8 @@ function nearlyDrown() {
       renderAllUI();
     }
 
+// Is it something to pick by himself now? With a boat it is the boat he takes, so that has to have had its rest: he rowed out at 20:54, and once more at 21:10 by way of this
+function wadeOpen() { return !state.knowsLakeDanger && !(findVehicle('boat') && typeof pursuitResting === 'function' && pursuitResting('ride:boat')); }
 // Without a boat he wades in... and finds out the hard way that he can't breathe underwater
 async function wadeIntoLake(originLabel = 'Curious About the Water') {
       if (state.isBusy || state.isBuilding || state.isPracticing || state.isSleeping) return false;

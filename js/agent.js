@@ -1993,6 +1993,7 @@ function scheduleNextOrganicImpulse(soon = false) {
             || (typeof choreRunning !== 'undefined' && Boolean(choreRunning))   // (a chore, or sitting with his book: js/chores.js, js/reading.js)
             // (a drive from the walk up to it to the climb out: standing beside the low-loader while its way was planned, the caller's flags went)
             || (typeof vehDriveRunning !== 'undefined' && Boolean(vehDriveRunning)) || (typeof keloDrivesUnderWay !== 'undefined' && Boolean(keloDrivesUnderWay))
+            || (typeof wayWaiting === 'function' && wayWaiting())   // (standing by a way that is shut, js/findaway.js: he is still at that job. After 45 s of it the flags went and he took up something else)
             || Boolean(state.riding);   // (at the wheel: not free, and no flag is stale for it)
           if (!keloIsFree() && !state.isWalking && !state.isSleeping && !onLATrip && !realJob) {
             if (!_busyStuckSince) _busyStuckSince = Date.now();
@@ -3185,7 +3186,7 @@ function runAutonomousLifeTick() {
       if (typeof stargaze === 'function' && canTryKey('stargaze') && Math.random() < stargazeChance()) { tryKey('stargaze', () => stargaze()); return; }
       // With a boat he likes going out on the lake; without one he may wade in and learn the hard way
       if (typeof goBoating === 'function' && canTryKey('boat') && findVehicle('boat') && Math.random() < 0.1) { tryKey('boat', () => goBoating()); return; }
-      if (typeof wadeIntoLake === 'function' && canTryKey('wade') && !state.knowsLakeDanger && Math.random() < 0.04) { tryKey('wade', () => wadeIntoLake()); return; }
+      if (typeof wadeIntoLake === 'function' && canTryKey('wade') && wadeOpen() && Math.random() < 0.04) { tryKey('wade', () => wadeIntoLake()); return; }
       // In winter the frozen lake draws him: look, read up, test the ice, then walk on it (js/weather.js)
       if (typeof iceOuting === 'function' && canTryKey('ice') && Math.random() < iceChance()) { tryKey('ice', () => iceOuting()); return; }
       if (typeof buildSnowmanActivity === 'function' && typeof currentSeason === 'function' && currentSeason() === 'Winter' && canTryKey('snowman') && Math.random() < 0.08) { tryKey('snowman', () => buildSnowmanActivity()); return; }

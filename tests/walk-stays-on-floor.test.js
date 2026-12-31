@@ -13,6 +13,8 @@ it('every place of work is on its floor, 0,0 of the map and the ground outside a
     workshopTrip.floor = 1; const s = workshopSite(); WORKSHOP_HANGAR_BAYS.forEach(b => look(s, 'hangar ' + b.key, { x: WORKSHOP_HANGAR.x + b.x - WORKSHOP_SITE.x, z: WORKSHOP_HANGAR.z + b.z - WORKSHOP_SITE.z }, true));
     for (let f = 1; f <= NORTH_BUILDING.floors.length; f++) { wnJobTrip.floor = f; const n = northBuildingSite(); northMachinesOn(f).forEach(d => look(n, 'north' + f + ' ' + d.key, machineStand(d), true)); look(n, 'north' + f + ' 0,0', { x: -NORTH_BUILDING.x, z: -NORTH_BUILDING.z }, false); }
     const h = garageHallSite(); garageHallMachineKeys().forEach(d => look(h, 'hall ' + d.key, machineStand(d), true)); look(h, 'hall 0,0', { x: -GARAGE_HALL.x, z: -GARAGE_HALL.z }, false);
+    // (the spot inside each building's own door: refused in the garage hall, he never walked out of it while a machine ran)
+    for (const q of [s, h, northBuildingSite()]) if (q.walkIn) { const d = q.walkIn[q.walkIn.length - 1]; look(q, q.key + ' inside its door', { x: d.x, z: d.z }, true); look(q, q.key + ' far before its door', { x: d.x, z: d.z + 3 }, false); }
     return JSON.stringify({ off, on: on.length }); })()`));
   assert.deepEqual(r.off, []); assert.ok(r.on > 40, r.on + ' places asked');
   const e = await run(`wsWalkTo(workshopSite(), { x: 0, z: 0 }, { x: -WORKSHOP_SITE.x, z: -WORKSHOP_SITE.z }).then(() => 'walked', e => String(e.solid) + ' ' + e.message)`);

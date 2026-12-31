@@ -111,4 +111,11 @@ describe('the busy watchdog and a drive', () => {
     })()`);
     assert.deepEqual(JSON.parse(r), [true, false]);
   });
+  it('and while he stands waiting by a shut way: he is still at that job', async () => {
+    const r = await runInCtx(setup(), `(async () => {
+      const tick = async () => { state.isPracticing = true; state.isWalking = false; state.riding = null; _busyStuckSince = Date.now() - 60000; timers.length = 0; scheduleNextOrganicImpulse(); await timers[0](); return state.isPracticing; };
+      globalThis.wayWaiting = () => true; const during = await tick(); globalThis.wayWaiting = () => false; return JSON.stringify([during, await tick()]);
+    })()`);
+    assert.deepEqual(JSON.parse(r), [true, false]);
+  });
 });

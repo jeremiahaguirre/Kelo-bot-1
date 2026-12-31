@@ -68,6 +68,11 @@ test('BUG-771: the next job from there is behind the same shut way: he sees it i
   await run(`go('chore', -28.5, 20)`); await end(); assert.ok(run('Math.hypot(state.botPos.x + 28.5, state.botPos.z - 20) < 0.4'), 'one he can get to is done');
   assert.equal(run('wayKeptGo(Date.now() + 60000)'), false); run('worldObstacles = []; obstacleVersion++;'); assert.equal(run('wayKeptGo(Date.now() + 120000)'), true); await end(); assert.equal(run('did.join()'), 'garden,mail,chore,garden'); assert.ok(run('Math.hypot(state.botPos.x + 30, state.botPos.z - 34) < 0.4'), 'and it is done');
 });
+test('a place beside the kept one is behind the same shut way from its far side too: seconds, not another five minutes; one far off, or one he is only stuck before, is not', () => {
+  const held = (to, why = 'no-path') => outside()(`(() => { state.wayKept = { key: 'garden', from: { x: -30, z: 20 }, to: { x: -30, z: 34 } }; state.botPos = { x: -30, z: 48 }; state.targetPos = ${JSON.stringify(to)}; const t0 = T; while (wayHold('${why}', T) && T - t0 < 600000) T += 1000; return [(T - t0) / 1000, state.wayKept.key]; })()`);
+  const [s, key] = held({ x: -31, z: 35 }); assert.ok(s < 20, `${s} s`); assert.equal(key, 'garden');
+  assert.ok(held({ x: -10, z: 35 })[0] > 290); assert.ok(held({ x: -31, z: 35 }, 'stuck')[0] > 290);
+});
 test('at the wheel nothing of this comes in: a drive given up ends as before, whatever the reason (Driving, BUG-657)', () => {
   for (const why of ['no-path', 'stuck', 'stuck-at-edge', 'no-room-to-turn', 'no-room-for-the-rig', 'out-of-fuel']) {
     const run = outside(); run(`state.riding = 'v1'; state.ridingMode = 'land'; state.speechBubble = 'driving'; state.activityCooldowns = {}; currentActivityKey = 'haul'; var back = walkGiveUp('${why}');`);

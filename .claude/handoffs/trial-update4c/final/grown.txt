@@ -1,3 +1,7 @@
+# THE GROWN GAME'S LIST, NOT "ALL": 282 entries, for a player far on (all-jobs.cjs --grown 1). Lines that begin with "# " are no entries
+# In it: what a full yard, a built farm and LA can make go wrong: farm, rounds, trips, walks, garage, road, tows, hauls, fuel, the quarry's shift, the train to LA and a day there
+# Left out on purpose: the Workshop's machines, hobbies, skills, paint, projects, mega builds (the grown state changes nothing around them); farmland and farmbuild and the plans from the start (they need bare land);
+# la: and la place: (they begin in LA, in a new game: the grown state is not made there)
 do:visitLookSpot
 do:flyBuiltAirplane
 do:tradeCounterVisit
@@ -123,3 +127,160 @@ haul:airplane on its trailer
 own:shapeTheValleyOnMyOwn
 own:plantActivity
 quarry:shift
+farm:his own year
+farm2:his own year
+farm:field plough
+farm:field fertilize
+farm:field seed
+farm:field cultivate
+farm2:FeedCattle
+farm2:BottleMilk
+farm2:Prune apple
+farm2:SprayOrchard apple
+farm2:Pick apple
+farm2:Prune cherry
+round:farm combine
+round:farm combine with header
+round:farm compact with planter
+round:farm compact with balewagon
+trip:farm tractor to lake
+trip:farm bigtractor to lake
+trip:farm combine to lake
+trip:farm truck to lake
+trip:farm compact to lake
+farm2:ted
+farm2:haul round bales
+farm2:harvest potato
+farm2:harvest carrot
+farm2:year order
+farm2:sell at the stand
+farm2:house:meal
+farm:field harvest
+farm:field ted
+farm:field balesq
+farm2:FeedHens
+farm2:CollectEggs
+farm2:SellSurplus
+farm2:FeedReview
+farm2:SprayOrchard cherry
+farm2:Pick cherry
+round:farm tractor with drill
+round:farm tractor with sprayer
+round:farm tractor with cart
+round:farm tractor with mower
+round:farm tractor with rake
+trip:farm bigtractor to anywhere
+trip:farm combine to anywhere
+trip:farm truck to anywhere
+farm2:till
+farm2:plant
+farm2:close the drip
+farm2:harvest bean
+farm2:pack fruit
+farm2:scout
+farm2:house:stove
+farm2:house:shower
+farm2:house:desk
+farm2:coop:muck
+farm2:milk:wash
+farm2:hay:probe
+farm2:shed:grease
+farm:field till
+farm:field orchardspray
+farm:field mow
+farm:field bale
+round:farm bigtractor
+round:farm tractor with spreader
+round:farm compact with tiller
+round:farm compact with digger
+round:farm compact with airblast
+round:farm tractor with baler
+trip:farm tractor to anywhere
+farm2:rake
+farm2:bale round
+farm2:bale square
+farm2:cultivate
+farm2:open the drip
+farm2:bed the stalls
+farm2:dead hens
+farm2:calving pen
+farm2:unload, dry and mill
+farm2:haul grain to sell
+farm2:coop:tend
+farm2:shed:sharpen
+farm:field disc
+farm:field spray
+farm:field plant
+farm:field dig
+farm:field rake
+farm2:HealthCheck
+farm2:MoveHerd out
+round:farm compact
+round:farm tractor with plough
+round:farm tractor with disc
+round:farm compact with cultivator
+round:farm tractor with tedder
+round:farm tractor with squarebaler
+trip:farm compact to anywhere
+farm2:sow hay
+farm2:mow
+farm2:haul square bales
+farm2:harvest squash
+farm2:treat
+farm2:move herd in
+farm2:sell a calf
+farm2:ship cattle
+farm2:receive cattle
+farm2:house:rest
+farm2:milk:check
+farm2:pack:rotate
+farm2:shed:sweep
+la trip:a job there and home
+la trip:a place there and home
+la trip:there and home
+la trip:buys the penthouse
+garage:hydraulics excavator
+garage:oil pickup
+garage:brakes truck
+garage:body pickup
+road:new
+garage:body KX308 excavator
+garage:hydraulics heavy wrecker tow truck
+garage:battery heavy wrecker tow truck
+garage:body heavy wrecker tow truck
+garage:tires mountain bike
+garage:oil truck
+garage:battery pickup
+garage:hydraulics dump truck
+garage:brakes concrete mixer truck
+garage:body concrete mixer truck
+garage:tires heavy wrecker tow truck
+garage:brakes heavy wrecker tow truck
+garage:engine heavy wrecker tow truck
+garage:tires mixer
+garage:oil excavator
+garage:engine pickup
+garage:battery dump truck
+garage:battery KX308 excavator
+garage:engine KX308 excavator
+garage:oil concrete mixer truck
+garage:battery concrete mixer truck
+garage:engine concrete mixer truck
+garage:brakes mountain bike
+garage:tires excavator
+garage:brakes pickup
+garage:engine dump truck
+garage:body dump truck
+garage:brakes KX308 excavator
+garage:oil heavy wrecker tow truck
+garage:body mountain bike
+tow:low-loader excavator and its new battery
+tow:low-loader, winch cable, bulldozer
+tow:wheel-lift pickup and its new tyres
+tow:chain pickup truck
+tow:low-loader, its own power, KX308 excavator
+tow:wheel-lift tandem-axle grain truck 
+tow:chain snowmobile
+tow:low-loader, its own power, bulldozer
+tow:wheel-lift dump truck
+tow:wheel-lift pickup from the farm lane

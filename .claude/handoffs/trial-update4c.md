@@ -1,3 +1,48 @@
+# Update 4 join #23 (2026-12-31), branch trial/update4c. No PR, no AI lines. AT WORK
+## BUG-786 CURED (d44cf4411d7944b5b09cedc071bc65b2ee1633e6), js/lowloader.js, played there and back in one run (join23/rt.x.js, STORE = watch/bug786-before-turn.json, xj.sh)
+| | before (47975bf2) | now | live |
+|---|---|---|---|
+| hall to quarry, excavator on | stands 88.5 and 72.5 s, there at 390 s | stands 5 s, there at 229 s | gives up after 28 s, the excavator stays on the rig |
+| quarry to the yard | stands 109.5, 20, 61.5, 64.5 s; let down 107 u off; rig NOT home | no stand over 6 s; let down 39 u off, on its own tracks to its bay; rig home | let down 16 u off, rig NOT home (143 u off) |
+Whole round trip now 733 s, 0 touches, 0 let through, 0 page errors.
+- Why: from there every long search fails; the short one by the road's points (articOver) finds a way from 16 u further back and came last. It comes first now, from each place behind it.
+- Back: an unloading place over 260 u off was taken unlooked at, and with LA no place by the yard's machine row lets the rig in and out again (railway east, runway south). Two known places now (LL_DROP.YARD), and a far one is looked at too (LL_FAR_PLACE).
+- Tried and taken back: setting off at once and planning from near the place (6fa4e4e6): it ended without unloading.
+- The 26 s of looking for an unloading place before he sets out: cured (ac6ff531), 1 s; round trip 713 s. The frames over 400 ms were the checker's own: alone (scripts/hitches.cjs, three runs) longest 122 ms, live 85.
+## ROUND 16 GOOD on 8af3acde (hands-mind19 5356e88c4, fix/watch 94cb86773, BUG-786), base ca0a77d4b: 129 of 129 files, both builds, site-smoke, smoke 176 models 0 page errors, six saves nothing lost, 11 of 11 clear, checker 917c48a7ba
+## BUG-789 CURED at the root (8c05cdb1), js/vehicles.js keloAtVehicle: where a vehicle has just set him down (up to 1.6 u from its door, BUG-684's 0165efee) he is at it, for every step that asks. All seven garage jobs of the heavy wrecker finish (live 4 of 7), played on cc466dc2; on 8c05cdb1 battery alone, true 615 s
+## The farm's year in prepare() (fix/watch): 11 farm entries played with it and without it on 8c05cdb1 (build t7), ordinary game: the same to the tenth of a second (field seed, fertilize; FeedCattle, HealthCheck, FeedReview; six rounds, round:farm bigtractor to tractor with drill). The run was stopped by its time limit at the twelfth of 26. NOT played: the other 15 and the grown game, where his own farm plan starts from it
+## Final check, shared out (final/split.cjs <machines>, then LIST=share-<i>.txt GROWN=share-grown-<i>.txt WHO=new PAGES=2 bash final.sh <i> <scratchpad>): 614 entries + 125 grown, none twice; pace of seven garage jobs (0.28 s real for one of the clock; ten farm entries: 0.33), two pages at a time: 14.3 h on one machine, 7.2 on two, 4.8 on three. The 80 trips, frame times and whole days come on top, not timed. The grown step's pattern picks exactly its list; the step itself has not been run
+# Update 4 join #22 (2026-12-31), branch trial/update4c. No PR, no AI lines. HANDED OVER to #23 (context full), nothing of mine is running
+FULL npm test on ca0a77d4b: 6377 of 6377, 0 failed, 0 skipped, alone, 821 s
+## NEXT, in this order (coordinator)
+1. BUG-786 (Watch #1, a home day): the loaded low-loader (KX308 to the quarry) stands twice 72 s on the open grass behind the hangar, (-39,-140), "Looking for a way to turn the low-loader", then drives on. On open grass he has the turn within some seconds or plans it while rolling; no long search in one frame (no new freeze); played there and back beside live. A save from just before is on fix/watch. NOTHING of it begun: not read, not played.
+2. Round 16: fix/hands-mind19 5356e88c45ff803dd763ec53bc21d959ca490e44 (READY 13, the bike's front wheel; named, NOT joined) and fix/watch when the coordinator names it. Base for affected-tests: ca0a77d4b.
+   With fix/watch come two lines in prepare() of scripts/all-jobs-list.cjs (a built farm also starts its year's work: farmStartSeason, farm2StartYear). By Watch #1's own word NOT run: play one farm entry before and after the join. This branch changed the same file (FORKLIFT_NORTH_NAME out of the grown state): keep both.
+3. The final check of all 631 entries and the whole days only on the coordinator's word.
+LIVE = main code dd79b23dd. Tools: trial-update4c/join22 (replace SCRATCH; copy ALL of scripts/*.cjs and *.js to SCRATCH/t4, then patch.py of join21; NODE_PATH=$(npm root -g))
+## Joined, each with its own round: both builds, site-smoke, smoke 176 models 0 page errors, live's six saves nothing lost, 0 page errors, 11 of 11 clear, checker 917c48a7ba
+| round | tested | content | affected files |
+|---|---|---|---|
+| 13 | 8e3e03f01 | smooth-play8 f12d68b87, camera-inside3 3a915b08b, hands-mind18 387275bd2 | 510 of 510 (base 7a78394) |
+| 14 | 256cf988f | hands-mind19 7837b68ad | 333 of 333 |
+| 15 | ca0a77d4b | camera-inside4 3f23b0bc4, drive-last ab9e0ec53, hands-mind19 2fe5d9c61, and the cures below | 608 of 608 (base 256cf988f) |
+## Played on round 13
+Helicopter to (250,-110) and home: belt on, up, down, belt off, out, both ways, 0 touches. Evening 17:00 to 0:18: stove 17:51 and 20:57, one fire 21:14, 0 page errors. Takings: screwdrivers, 3D printer, watering can. Skateboard ride.
+## Cured here, each with a test
+- THE KEPT JOB (Jeremiah's top rule). Standing by a shut way his busy watchdog took the flags away after 45 s and he took up something else, unless the game holds that job by name (js/holds.js): js/agent.js realJob asks wayWaiting() now. Played with his real brain (join22/keep.x.js): waits 5 min, kept; the way opens while he carries a printer, he finishes that, goes back to the kept job 12 s later before anything new, done.
+- 12 s for the next job behind the same shut way: played, 18.5 s and 14.3 s; from the far side of the same ring too (js/findaway.js waySame looks at the place as well): it was five minutes more.
+- His boat's rest: "off to wade" with a boat of his own is a row; it asks the boat's rest now (js/vehicles.js wadeOpen). The rest of the pastimes is pursuitResting in js/loopguard.js; js/homerest.js is about drawing.
+- BUG-780, the airplane on its trailer over the pass. With LA unlocked live never got it into the north yard, in the grown and in the ordinary game. What stopped it, one after the other: his snowmobile put down in the haul road's mouth (js/scriptmoves.js smMakeWay: beside the roads now); the last bend round the west end of the machine row (js/planehaul.js planeRoad: through the gap Pass Road comes down to, round behind the row, home the same way, and parking a little further out); still in the pickup he could not drive the grader off the lane (out first); the lane is looked at again before he pulls out; what he drives off it keeps clear of that gap; at the ramp's foot he cut the corner and stood (round it now). Played whole in one run in the grown game on ca0a77d4b: there true, home true, 2654 s, 0 let through; the way home alone in the ordinary game too: true. He brushes the trailer and what stands by it for 0.5 to 1 s at a time (7 to 12 cm), as in the Workshop's yard before; not cured
+## Looked into, no fault of ours
+- "He in something" while watering: the rim of the carrot bed at (-10.7,3.4), not the storehouse. Live walks the same line, 0.32 from the rim: 5 cm of his shin, ours 7 cm of his thigh, as his step falls.
+## Not done
+The final check, the whole days, frame times (only on the coordinator's word). Next rounds as he names them; BUG-783 is Driving's.
+## Traps
+- all-jobs.cjs empties runAutonomousLifeTick: what his own mind does next is played with play-check.cjs --do.
+- A shortcut for the airplane on its trailer needs tripStateNow().loads[trailer] = airplane, or it stands in its own way.
+- git worktrees have each their own FETCH_HEAD: merge by commit id.
+
 # Update 4 join #21 (2026-12-31), branch trial/update4c. No PR, no AI lines
 TESTED CODE 7a78394 (after it only notes, scenes). LIVE = main code dd79b23dd. Tools: trial-update4c/join21 (replace SCRATCH; tools run from a copy of scripts/ in SCRATCH/t4 made by patch.py, builds in SCRATCH/b/<name>)
 ## Joined, each with its own round: both builds, site-smoke, smoke 175 models 0 page errors, live's six saves nothing lost, 0 page errors, 11 of 11 clear, checker 917c48a7ba

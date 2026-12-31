@@ -768,7 +768,8 @@ const houseMirror = { mesh: null, rt: null, cam: null, n: 0, rest: 0, all: false
 function houseMirrorBuild(house, at) {
       const mat = new THREE.ShaderMaterial({ uniforms: { map: { value: null } },
         vertexShader: 'varying vec2 vUv; void main() { vUv = vec2( 1.0 - uv.x, uv.y ); gl_Position = projectionMatrix * modelViewMatrix * vec4( position, 1.0 ); }',
-        fragmentShader: 'uniform sampler2D map; varying vec2 vUv; void main() { gl_FragColor = vec4( texture2D( map, vUv ).rgb * vec3( 0.93, 0.95, 0.94 ), 1.0 );\n#include <tonemapping_fragment>\n#include <colorspace_fragment>\n}' });
+        fragmentShader: 'uniform sampler2D map; varying vec2 vUv; void main() { gl_FragColor = vec4( texture2D( map, vUv ).rgb * HOUSE_MIRROR_TINT, 1.0 );\n#ifndef HOUSE_MIRROR_SHOWN\n#include <tonemapping_fragment>\n#include <colorspace_fragment>\n#endif\n}',
+        defines: { HOUSE_MIRROR_TINT: 'vec3( 0.93, 0.95, 0.94 )' } });
       const m = houseMirror.mesh = new THREE.Mesh(new THREE.PlaneGeometry(HOUSE_MIRROR.w, HOUSE_MIRROR.h), mat);
       m.position.set(at.x, at.y, at.z - HOUSE_MIRROR.out - 0.004); m.rotation.y = Math.PI;
       m.name = 'house mirror'; m.visible = false; m.castShadow = m.receiveShadow = false;
@@ -856,15 +857,34 @@ function houseMirrorBehindWall() {
       H.mesh.getWorldPosition(H.at);
       H.frame.visible = !(camera.position.z > H.at.z + 1 && camera.position.distanceToSquared(H.at) > 144 && houseFrontWall && houseFrontWall.mat.opacity > 0.995);
     }
+// The first time: the shapes and pictures of what it is about to show go to the graphics card first, a few a frame, and shaders on their way are taken up (60 shapes
+// and all of it in one frame, 80 ms). Till then, half a second at most, the model's own bright glass hangs there, as it does from afar
+function houseMirrorAhead(c) {
+      const H = houseMirror; if (H.ahead === true) return true;
+      if (typeof shaderWarmShapeOf !== 'function' || window.KELO_SHADER_WARM_OFF || !shaderWarmPlaying() || steadyLightsInTheDark()) return true;
+      if (!H.ahead) {
+        const first = [], S = shaderWarm; H.ahead = { n: 0, first };
+        for (const o of houseMirrorThings(c)) o.traverseVisible(q => { if (!q.isMesh) return; if (S.queued.has(q)) first.push(q); shaderWarmShapeOf(q, true); if (Array.isArray(q.material)) q.material.forEach(m => shaderWarmTexturesOf(m)); else shaderWarmTexturesOf(q.material); });
+        if (first.length) { const F = new Set(first); S.queue = [...first, ...S.queue.filter(q => !F.has(q))]; }   // (their shaders before all others)
+      }
+      if (++H.ahead.n < 30 && (H.ahead.n < 3 || shaderWarmShapes.queue.length || shaderWarmPictures.queue.length || H.ahead.first.some(q => shaderWarm.queued.has(q)) || renderer.info.programs.some(p => !shaderWarmLinked.has(p)))) return false;
+      return H.ahead = true;
+    }
 function houseMirrorFrame() {
       const H = houseMirror, m = H.mesh;
       if (!m || typeof renderer === 'undefined' || !renderer) return;
       houseMirrorBehindWall();
       if (!houseMirrorSeen()) { m.visible = false; H.n = 0; return; }   // (from afar: the model's own bright glass)
       const L = HOUSE_MIRROR_LEVELS[typeof graphicsLevel !== 'undefined' && graphicsLevel] || HOUSE_MIRROR_LEVELS.balanced;
-      if (!H.rt || H.rt.height !== L.px) {
+      // (without the post chain, on Low, the world's shaders write the finished colour: asked for a linear picture every one in the room was made anew, 43 of them
+      // in the frame of his first look. So the glass takes the finished colour there too, isXRRenderTarget is three.js's word for that, and shows it as it is)
+      const plain = !(typeof postComposer !== 'undefined' && postComposer);
+      if (!H.rt || H.rt.height !== L.px || H.shown !== plain) {
         if (H.rt) H.rt.dispose();
         H.rt = new THREE.WebGLRenderTarget(Math.round(L.px / 3), L.px, { type: THREE.HalfFloatType, samples: L.px > 400 ? 4 : 0 });
+        if (plain) { H.rt.isXRRenderTarget = true; H.rt.texture.colorSpace = renderer.outputColorSpace; }
+        if (H.shown !== plain) { m.material.defines = { HOUSE_MIRROR_TINT: plain ? 'vec3( 0.968, 0.977, 0.973 )' : 'vec3( 0.93, 0.95, 0.94 )', ...(plain ? { HOUSE_MIRROR_SHOWN: '' } : {}) }; m.material.needsUpdate = true; }
+        H.shown = plain; H.ahead = null;
         if (!H.cam) H.cam = new THREE.PerspectiveCamera();
         H.n = 0;
       }
@@ -878,6 +898,7 @@ function houseMirrorFrame() {
       c.projectionMatrix.makePerspective(-w - ex, w - ex, h - ey, -h - ey, d, d + HOUSE_MIRROR.far, c.coordinateSystem);
       c.projectionMatrixInverse.copy(c.projectionMatrix).invert();
       c.updateMatrixWorld(true);
+      if (!houseMirrorAhead(c)) { m.visible = false; H.n = 0; return; }
       if (houseMirrorStill(c) && settled && ++H.rest % 8) return; else H.rest = 0;
       const prev = renderer.getRenderTarget(), auto = renderer.shadowMap.autoUpdate, info = renderer.info.autoReset, head = typeof keloHead !== 'undefined' && keloHead, shown = head && head.visible;
       m.visible = false; if (head) head.visible = true;   // (through his own eyes his head is not drawn; in the mirror it is)

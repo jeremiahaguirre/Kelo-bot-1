@@ -126,7 +126,7 @@ function chunkConsider(o) {
       if (size > CHUNK_SIZE * 1.25) {
         // Too big for one chunk: its parts go in on their own; a big single mesh (terrain, the lake,
         // the outer lands) stays as it is
-        if (o.children.length) { chunkContainers.add(o); o.children.forEach(chunkConsider); }
+        if (o.children.length) { chunkContainers.add(o); }
         return;
       }
       const at = box.getCenter(new THREE.Vector3());
@@ -305,13 +305,18 @@ function chunkInScene(o) {
       return o === scene;
     }
 
-// New objects anywhere under the scene or a big group join their chunk
-function chunkScan() {
-      scene.children.forEach(chunkConsider);
-      chunkContainers.forEach(g => {
-        if (!chunkInScene(g)) { chunkContainers.delete(g); return; }
-        g.children.forEach(chunkConsider);
-      });
+// New objects anywhere under the scene or a big group join their chunk. ms: no longer than that; false: there is more, go on in the next frame (measuring the
+// whole valley at once took 20 ms in one frame, half a second after the first picture). What is in no chunk yet is drawn as any other thing
+const CHUNK_SCAN_MS = 3;
+let chunkScanMore = false;
+function chunkScan(ms = Infinity) {
+      const t0 = performance.now(), look = list => { for (let i = 0; i < list.length; i++) if (!chunkSeen.has(list[i])) { chunkConsider(list[i]); if (performance.now() - t0 >= ms) return false; } return true; };
+      if (!look(scene.children)) return false;
+      for (const g of chunkContainers) {   // (one that is found on the way comes at the end of the row)
+        if (!chunkInScene(g)) { chunkContainers.delete(g); continue; }
+        if (!look(g.children)) return false;
+      }
+      return true;
     }
 
 // --- Merged chunks ---------------------------------------------------------------------------------
@@ -472,10 +477,11 @@ function chunkMovedWatch() {
 
 function chunkFrame(now) {
       if (typeof surfaceFitFrame === 'function') surfaceFitFrame();
+      if (!chunkReady && chunkProxyRoot) chunkInit(CHUNK_SCAN_MS);
       if (!chunkReady || window.KELO_CHUNKS_OFF) { if (chunkProxyRoot) chunkProxyRoot.visible = false; return; }
       const t0 = performance.now();
       chunkProxyRoot.visible = true;
-      if (now - chunkScanAt > 2000) { chunkScanAt = now; chunkScan(); }
+      if (chunkScanMore || now - chunkScanAt > 2000) { chunkScanAt = now; chunkScanMore = !chunkScan(typeof steadyLightsInTheDark === 'function' && steadyLightsInTheDark() ? Infinity : CHUNK_SCAN_MS); }
       chunkCheck(now);
       camera.updateMatrixWorld();
       const V = chunkView;
@@ -518,8 +524,9 @@ function chunkStats() {
       return { chunks: chunkMap.size, shown, shadow, proxies, mergedParts: parts, entries: chunkEntries.length, meshes: regs, ms: +chunkFrameMs.toFixed(2) };
     }
 
-function chunkInit() {
+function chunkInit(ms = Infinity) {
       if (chunkReady || typeof scene === 'undefined' || !scene || !renderer) return;
+      if (chunkProxyRoot) { if (chunkScan(ms)) chunkReady = true; return; }
       chunkProxyRoot = new THREE.Group();
       chunkProxyRoot.name = 'chunkProxies';
       chunkProxyRoot.matrixAutoUpdate = false;
@@ -528,8 +535,7 @@ function chunkInit() {
       // The shadow map asks the same layers test with the main camera: tell it which pass this is
       const sm = renderer.shadowMap, render = sm.render;
       sm.render = function (...args) { chunkShadowPhase = true; try { return render.apply(this, args); } finally { chunkShadowPhase = false; } };
-      chunkScan();
-      chunkReady = true;
+      if (chunkScan(ms)) chunkReady = true;   // (else js/chunks.js chunkFrame goes on with it)
     }
 
 window.addEventListener('DOMContentLoaded', () => {
@@ -537,7 +543,7 @@ window.addEventListener('DOMContentLoaded', () => {
   setTimeout(() => {
     if (typeof keloEveryFrame !== 'function') return;
     keloEveryFrame(chunkFrame);
-    const start = () => { if (typeof scene !== 'undefined' && scene && renderer) chunkInit(); else setTimeout(start, 500); };
+    const start = () => { if (typeof scene !== 'undefined' && scene && renderer) chunkInit(CHUNK_SCAN_MS); else setTimeout(start, 500); };
     setTimeout(start, 2500);
   }, 0);
 });

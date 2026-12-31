@@ -49,10 +49,12 @@ function gmKey(x, z, form) {
       const C = GM_CASTING, lane = Math.max(0, Math.min(GM_LANES - 1, Math.round((z / (C.d - 0.16) + 0.5) * (GM_LANES - 1)))), a = Math.max(0, Math.min(0.999, x / gmWide(form) + 0.5));
       return (lane + (lane % 2 ? 0.999 - a : a)) / GM_LANES;
     }
-function gmShapes(scene) {
-      const by = {};
-      scene.updateMatrixWorld(true);
-      scene.traverse(o => { if (!o.isMesh) return; const n = mlSplit(o.name), g = o.geometry.clone(); g.applyMatrix4(o.matrixWorld); (by[n.part] = by[n.part] || []).push({ g, mat: o.material.name || n.mat }); });
+function gmShapes(scene) { for (const _ of gmShapesSteps(scene)); return GM_SHAPES; }
+// (as the file comes, half a second into play or three: 22 ms in one go)
+function* gmShapesSteps(scene) {
+      const by = {}, files = [];
+      scene.updateMatrixWorld(true); scene.traverse(o => { if (o.isMesh) files.push(o); });
+      for (const o of files) { yield; const n = mlSplit(o.name), g = o.geometry.clone(); g.applyMatrix4(o.matrixWorld); (by[n.part] = by[n.part] || []).push({ g, mat: o.material.name || n.mat }); }
       const top = (q, form) => {
         const P = q.g.attributes.position, I = q.g.index.array, n = I.length / 3, k = new Float32Array(n), ord = [], uv = new Float32Array(P.count * 2);
         for (let i = 0; i < n; i++) { let x = 0, z = 0; for (let j = 0; j < 3; j++) { x += P.getX(I[i * 3 + j]) / 3; z += P.getZ(I[i * 3 + j]) / 3; } k[i] = gmKey(x, z, form); ord.push(i); }
@@ -62,10 +64,12 @@ function gmShapes(scene) {
         q.g.setIndex(new THREE.BufferAttribute(J, 1));
         return { ...q, keys, uv };
       };
-      ['propeller', 'bar'].forEach(form => {
-        if (!by[form + '_skin'] || !by[form + '_raw'] || !by[form + '_cut']) return;
-        const S = GM_SHAPES[form] = { skin: by[form + '_skin'], raw: top(by[form + '_raw'][0], form), cut: top(by[form + '_cut'][0], form) };
-        [...S.skin, S.raw].forEach(q => { const s = mmMat(q.mat).userData.surfaceKey; if (!q.g.attributes.uv) q.g.setAttribute('uv', new THREE.BufferAttribute(new Float32Array(q.g.attributes.position.count * 2), 2)); if (s && typeof surfaceUVs === 'function') q.g = surfaceUVs(q.g, s, { x: 1, y: 1, z: 1 }, 1); });
+      const done = {};
+      for (const form of ['propeller', 'bar']) {
+        if (!by[form + '_skin'] || !by[form + '_raw'] || !by[form + '_cut']) continue;
+        yield; const raw = top(by[form + '_raw'][0], form); yield; const S = done[form] = { skin: by[form + '_skin'], raw, cut: top(by[form + '_cut'][0], form) };
+        for (const q of [...S.skin, S.raw]) { yield; const s = mmMat(q.mat).userData.surfaceKey; if (!q.g.attributes.uv) q.g.setAttribute('uv', new THREE.BufferAttribute(new Float32Array(q.g.attributes.position.count * 2), 2)); if (s && typeof surfaceUVs === 'function') q.g = surfaceUVs(q.g, s, { x: 1, y: 1, z: 1 }, 1); }
+        yield;
         // (the marks lie along the lanes, one repeat to a lane)
         const P = S.cut.g.attributes.position, C = GM_CASTING, w = (C.d - 0.16) / (GM_LANES - 1), N = 40, H = new Float32Array(N * N).fill(-1);
         for (let i = 0; i < P.count; i++) { S.cut.uv[i * 2] = P.getX(i) / w; S.cut.uv[i * 2 + 1] = P.getZ(i) / w; }
@@ -79,14 +83,23 @@ function gmShapes(scene) {
         D = pass(pass(D, 1, false), 1, true);
         S.top = (x, z) => { const u = Math.max(0, Math.min(N - 1.001, (x / C.w + 0.5) * N - 0.5)), v = Math.max(0, Math.min(N - 1.001, (z / C.d + 0.5) * N - 0.5)), i = Math.floor(u), j = Math.floor(v), a = u - i, b = v - j;
           return (at(D, i, j) * (1 - a) + at(D, i + 1, j) * a) * (1 - b) + (at(D, i, j + 1) * (1 - a) + at(D, i + 1, j + 1) * a) * b; };
-      });
-      GM_SHAPES.eye = by.eye;
-      return GM_SHAPES;
+      }
+      Object.assign(GM_SHAPES, done, { eye: by.eye });   // (only once all of it is there)
     }
+const gmWaits = [];   // (who waits for the shapes while they are made)
 function gmFile(then) {
       if (GM_SHAPES.propeller) return then();
       const rec = typeof mlFile === 'function' ? mlFile('castings') : null;
-      if (rec) rec.promise.then(sc => { if (!sc) return; if (!GM_SHAPES.propeller) gmShapes(sc); then(); }).catch(e => console.warn('casting', e));
+      if (rec) rec.promise.then(sc => {
+        if (!sc) return; if (GM_SHAPES.propeller) return then();
+        if (gmWaits.push(then) > 1) return;
+        const S = gmShapesSteps(sc), go = () => {
+          const t0 = performance.now(); let done = false;
+          try { do done = S.next().done; while (!done && performance.now() - t0 < 3); } catch (e) { gmWaits.length = 0; console.warn('casting', e); return; }
+          if (done) gmWaits.splice(0).forEach(f => f()); else setTimeout(go, 16);
+        };
+        go();
+      }).catch(e => console.warn('casting', e));
     }
 // (each its own share of the same corners: only how many faces are drawn is its own)
 function gmShare(g) { const o = new THREE.BufferGeometry(); Object.keys(g.attributes).forEach(k => o.setAttribute(k, g.attributes[k])); o.setIndex(g.index); if (!g.boundingSphere) g.computeBoundingSphere(); o.boundingSphere = g.boundingSphere; return o; }

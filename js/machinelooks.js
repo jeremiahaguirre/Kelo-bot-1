@@ -144,10 +144,37 @@ function machineLook(m, key, def) {
       if (!rec.failed) ML_WAITING.push(job);
       return false;
     }
-function mlApply(job, src) {
+function mlApply(job, src) { const S = mlApplySteps(job, src); for (;;) { const r = S.next(); if (r.done) return r.value; } }
+// (a piece at a time, as the game runs: 14 ms a machine in one go, a dozen of them in the first seconds. 'ready': all is made, the next step changes what is seen)
+function* mlApplySteps(job, src) {
       const { m, key, rest, P } = job, parts = new Set(Object.values(P)), lit = new Set(), seen = new Set(), old = [];
       src.traverse(o => { if (o.isMesh) { const n = mlSplit(o.name); seen.add(n.part); if (n.mat === 'glow') lit.add(n.part); } });
       if (!seen.has('body')) return false;
+      const joined = new Map(), lights = [], files = []; src.traverse(o => { if (o.isMesh) files.push(o); });
+      for (const o of files) {
+        const n = mlSplit(o.name), mat = o.material.name || n.mat, host = n.part === 'body' ? m : P[n.part];
+        if (!host) continue;
+        let g = o.geometry.clone(); g.userData = {};
+        if (mat.startsWith('label:')) {
+          const q = ML_CELLS[mat.slice(6)] || ML_CELLS.text, uv = g.attributes.uv, a = 2 / 1024;
+          for (let i = 0; i < uv.count; i++) uv.setXY(i, q[0] / 8 + a + uv.getX(i) * (q[2] / 8 - 2 * a), 1 - (q[1] + q[3]) / ML_ROWS + a + (1 - uv.getY(i)) * (q[3] / ML_ROWS - 2 * a));
+        } else if (mat !== 'hmi') {
+          if (!g.attributes.uv) g.setAttribute('uv', new THREE.BufferAttribute(new Float32Array(g.attributes.position.count * 2), 2));
+          const s = mat !== 'glow' && mmMat(mat).userData.surfaceKey;
+          if (s && typeof surfaceUVs === 'function') g = surfaceUVs(g, s, { x: 1, y: 1, z: 1 }, 1);
+        } else { const uv = g.attributes.uv; for (let i = 0; i < uv.count; i++) uv.setY(i, 1 - uv.getY(i)); }
+        g.applyMatrix4(rest[n.part]);
+        if (mat === 'glow' && host.isMesh) { lights.push([host, g, n]); yield; continue; }
+        const label = mat.startsWith('label:'), paint = label ? null : mlPaint(mat);
+        n.flat = label || mat === 'hmi';
+        const M = paint ? paint.P.mat : mlMat(mat), k = n.part + '|' + M.uuid;   // (two names can be one material)
+        if (!joined.has(k)) joined.set(k, { host, n, mat: M, name: n.part + '__' + (label ? 'labels' : paint ? 'paint' + ML_PAINTS.indexOf(paint.P) : mat), list: [] });
+        if (!n.fine) joined.get(k).n = n;   // (its small pieces go along with the rest of it)
+        joined.get(k).list.push({ g, color: paint && paint.color });
+        yield;
+      }
+      const made = []; for (const q of joined.values()) { made.push([q, mlJoined(q.list)]); yield; }
+      yield 'ready';
       // what was drawn goes: the body, and each part the file has (a light keeps its own mesh and material, its shape is exchanged)
       let casts = false;
       m.traverse(o => {
@@ -170,33 +197,13 @@ function mlApply(job, src) {
         x.name = name; x.castShadow = casts && !n.fine && !n.flat && !mat.transparent; x.receiveShadow = true; x.matrixAutoUpdate = false;
         Object.assign(x.userData, { mlLook: true, mlNear: true, still: true, noShadow: n.fine || n.flat || !casts });
         host.add(x);
-      }, joined = new Map();
-      src.traverse(o => {
-        if (!o.isMesh) return;
-        const n = mlSplit(o.name), mat = o.material.name || n.mat, host = n.part === 'body' ? m : P[n.part];
-        if (!host) return;
-        let g = o.geometry.clone(); g.userData = {};
-        if (mat.startsWith('label:')) {
-          const q = ML_CELLS[mat.slice(6)] || ML_CELLS.text, uv = g.attributes.uv, a = 2 / 1024;
-          for (let i = 0; i < uv.count; i++) uv.setXY(i, q[0] / 8 + a + uv.getX(i) * (q[2] / 8 - 2 * a), 1 - (q[1] + q[3]) / ML_ROWS + a + (1 - uv.getY(i)) * (q[3] / ML_ROWS - 2 * a));
-        } else if (mat !== 'hmi') {
-          if (!g.attributes.uv) g.setAttribute('uv', new THREE.BufferAttribute(new Float32Array(g.attributes.position.count * 2), 2));
-          const s = mat !== 'glow' && mmMat(mat).userData.surfaceKey;
-          if (s && typeof surfaceUVs === 'function') g = surfaceUVs(g, s, { x: 1, y: 1, z: 1 }, 1);
-        } else { const uv = g.attributes.uv; for (let i = 0; i < uv.count; i++) uv.setY(i, 1 - uv.getY(i)); }
-        g.applyMatrix4(rest[n.part]);
-        if (mat === 'glow' && host.isMesh) { host.geometry = g; host.userData.sharedGeometry = false; host.userData.mlLook = true;
-          // (a chamber's window: dark glass, the chamber behind it seen through it)
-          if (n.part === 'window' && ML_SEE.has(key)) Object.assign(host.material, { transparent: true, opacity: 0.5, depthWrite: false, roughness: 0.08 });
-          return; }
-        const label = mat.startsWith('label:'), paint = label ? null : mlPaint(mat);
-        n.flat = label || mat === 'hmi';
-        const M = paint ? paint.P.mat : mlMat(mat), k = n.part + '|' + M.uuid;   // (two names can be one material)
-        if (!joined.has(k)) joined.set(k, { host, n, mat: M, name: n.part + '__' + (label ? 'labels' : paint ? 'paint' + ML_PAINTS.indexOf(paint.P) : mat), list: [] });
-        if (!n.fine) joined.get(k).n = n;   // (its small pieces go along with the rest of it)
-        joined.get(k).list.push({ g, color: paint && paint.color });
-      });
-      joined.forEach(q => stand(q.host, q.n, mlJoined(q.list), q.mat, q.name));
+      };
+      for (const [host, g, n] of lights) {
+        host.geometry = g; host.userData.sharedGeometry = false; host.userData.mlLook = true;
+        // (a chamber's window: dark glass, the chamber behind it seen through it)
+        if (n.part === 'window' && ML_SEE.has(key)) Object.assign(host.material, { transparent: true, opacity: 0.5, depthWrite: false, roughness: 0.08 });
+      }
+      made.forEach(([q, g]) => stand(q.host, q.n, g, q.mat, q.name));
       ML_TURNS.forEach(k => {
         const o = P[k]; if (!o || !seen.has(k)) return;
         const h = new THREE.Group(), s = m.scale; h.position.copy(o.position); h.scale.set(1 / s.x, 1 / s.y, 1 / s.z);
@@ -297,6 +304,20 @@ function mlInSight(m) {
       m.getWorldPosition(mlBall.center); mlBall.center.y += 1.6; mlBall.radius = 3.4;
       return mlBall.center.distanceTo(camera.position) < 60 && mlSight.intersectsSphere(mlBall);
     }
+// (looked at or worked at: not now)
+const mlBusy = j => mlInSight(j.m) || (typeof workshopTrip !== 'undefined' && workshopTrip.stop && workshopTrip.stop.key === j.key);
+const ML_WORK_MS = 3; let mlWork = null;
+function mlWorkFrame() {
+      const j = mlWork; if (!j) return;
+      const over = () => { const i = ML_WAITING.indexOf(j); if (i >= 0) ML_WAITING.splice(i, 1); mlWork = null; };
+      if (!j.m.parent) return over();
+      if (j.ready && mlBusy(j)) { mlWork = null; return; }   // (it waits, made; mlTick asks again)
+      const t0 = performance.now();
+      try {
+        if (!j.steps) j.steps = mlApplySteps(j, ML_FILES[j.key].scene);
+        do { const r = j.steps.next(); if (r.done) return over(); if (r.value === 'ready') { j.ready = true; return; } } while (performance.now() - t0 < ML_WORK_MS);
+      } catch (e) { console.warn('machine look', j.key, e); over(); }
+    }
 let mlSheetAsked = false;
 function mlTick() {
       if (!mlLabel && !(mlSheet && mlSheet.done) && ML_WAITING.some(j => ML_FILES[j.key].scene)) { mlSheetAsked = true; if (typeof keloEveryFrame === 'function') return; }   // (their labels first, a little a frame)
@@ -304,14 +325,14 @@ function mlTick() {
       for (let i = 0; i < ML_WAITING.length; i++) {
         const j = ML_WAITING[i], rec = ML_FILES[j.key];
         if (rec.failed || !j.m.parent) { ML_WAITING.splice(i--, 1); continue; }
-        if (!rec.scene || mlInSight(j.m) || (typeof workshopTrip !== 'undefined' && workshopTrip.stop && workshopTrip.stop.key === j.key)) continue;
-        ML_WAITING.splice(i, 1);
-        try { mlApply(j, rec.scene); } catch (e) { console.warn('machine look', j.key, e); }
+        if (!rec.scene || mlBusy(j)) continue;
+        if (typeof keloEveryFrame !== 'function') { ML_WAITING.splice(i, 1); try { mlApply(j, rec.scene); } catch (e) { console.warn('machine look', j.key, e); } break; }
+        if (!mlWork) mlWork = j;   // (the frames after this one make it)
         break;
       }
     }
 if (typeof window !== 'undefined' && typeof document !== 'undefined') {
   ML_KEYS.forEach(mlFile); mlFile('routerkit');
-  if (typeof keloEveryFrame === 'function') keloEveryFrame(now => { if (mlSheetAsked && mlSheetWork(2)) mlSheetAsked = false; const t = typeof now === 'number' ? now : performance.now(); if (t - mlFarView.at > 150 || t < mlFarView.at) { mlFarView.at = t; mlFarTick(); } });
+  if (typeof keloEveryFrame === 'function') keloEveryFrame(now => { mlWorkFrame(); if (mlSheetAsked && mlSheetWork(2)) mlSheetAsked = false; const t = typeof now === 'number' ? now : performance.now(); if (t - mlFarView.at > 150 || t < mlFarView.at) { mlFarView.at = t; mlFarTick(); } });
   if (typeof perfEvery === 'function') perfEvery(200, mlTick); else setInterval(mlTick, 200);
 }

@@ -1034,7 +1034,7 @@ async function laDoHere(id, W, say = true) {
       if (id === 'station' || laTrip.phase !== 'la' || laLifeNow.errand || laLifeNow.stop) return false;
       const list = LA_ACTIVITIES.filter(a => a.place === id && !laActShut(a) && a.weight(W) > 0 && (say || a.key === meant || laFresh(a) >= 0.2));
       const act = list.find(a => a.key === meant) || list[Math.floor(Math.random() * list.length)];
-      if (!act) { if (!say) return false; state.speechBubble = `Here I am, at ${laPlaceSaid(W, id)}!`; await laWait(4000); return true; }
+      if (!act) { if (!say) return false; const shut = typeof laFrOpen === 'function' && !laFrOpen(id), at = laPlaceSaid(W, id); state.speechBubble = shut ? `${at.replace(/^./, c => c.toUpperCase())} is shut. It opens at ${LA_FR_ROOMS[id].hours[0]} in the morning.` : `Here I am, at ${at}!`; await laWait(4000); return true; }
       laLifeNow.arrivedInAct = false; laLifeNow.inAct = true;
       try {
         const r = await act.run(W);
@@ -1151,7 +1151,7 @@ function laAskHere(s, raw) {
       const wet = T.act === 'coast:pacificSurf' || T.act === 'coast:beach', no = wet && ph === 'la' && typeof laSurferNo === 'function' ? laSurferNo() : '';
       if (no) return { label, reply: T.id === 'beach' ? no.replace('to surf', 'to swim').replace('No surfing.', 'There are no waves to swim out to.') : no, run: () => 'not now' };
       // (a shop that is shut: he stood at its door, said "Here I am" and left. Before it opens he says when, goes on with his day and goes there then; after it has shut he says so)
-      const R = /^shop:/.test(T.act || '') && typeof laFrOpen === 'function' && !laFrOpen(T.id) ? LA_FR_ROOMS[T.id].hours : null, Say = say.replace(/^./, c => c.toUpperCase());
+      const R = typeof laFrOpen === 'function' && !laFrOpen(T.id) ? LA_FR_ROOMS[T.id].hours : null, Say = say.replace(/^./, c => c.toUpperCase());
       if (R && laFrHour() >= R[1]) return { label, reply: `${Say} is shut for today. It opens at ${R[0]} in the morning.`, run: () => 'shut' };
       if (R) return { label, reply: `${Say} doesn't open until ${R[0]}. I'll go as soon as it does.`, run: () => { laAskWhenOpen(T.id, go); return 'when it opens'; } };
       return { label, reply: where === 'arrival' ? `I'm still coming in on the train. I'll go to ${say} as soon as I'm out of the station.` : where === 'riding' ? `I'm in a Kuber right now. I'll go to ${say} when I get out.`

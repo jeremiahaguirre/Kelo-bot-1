@@ -2902,8 +2902,8 @@ LA_BUILDERS.push(function* laCoast(W) {
         });
       }
       [['wheel', 0.8, laRideWheel], ['coaster', 0.65, laRideCoaster], ['carousel', 0.55, laRideCarousel], ['arcade', 0.7, laPlayArcade], ['foodStalls', 0.6, laSnack], ['pierPretzels', 0.55, laPierPretzels], ['pierLemonade', 0.6, laPierLemonade], ['pierTackle', 0.5, laPierTackle], ['iceCream', 1.0, laEatIceCream], ['bikeRental', 0.6, laRentBike], ['pacificSurf', 0.6, laRentSurfboard], ['beach', 0.75, laGoSurfing]].forEach(([place, w, fn]) => {
-        const can = LA_COAST_CAN[place];
-        laAddActivity('coast:' + place, place, can ? () => (can() ? (place === 'pacificSurf' ? laSurfWish() : w) : 0) : w, fn, place === 'pacificSurf' ? laSurfBig : null);
+        const can = LA_COAST_CAN[place], hours = typeof LA_FR_ROOMS === 'object' && LA_FR_ROOMS[place];   // (hours: with its lights out nobody plays, buys an ice cream or rents there)
+        laAddActivity('coast:' + place, place, can || hours ? () => ((!can || can()) && laFrOpen(place) ? (place === 'pacificSurf' ? laSurfWish() : w) : 0) : w, fn, place === 'pacificSurf' ? laSurfBig : null);
       });
     });
 

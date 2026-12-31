@@ -97,6 +97,13 @@ test('a shop that is shut: he says when it opens and goes then; after closing he
     runInCtx(ctx, `hour = 10; laTrip.phase = 'la'; laWorld = laWorld || { places: {} };`); await new Promise(q => setTimeout(q, 1200)); assert.deepEqual([...runInCtx(ctx, 'went')], ['brightByte', 'shop:brightByte'], phase);
     r = ask(ctx, 'go to bright byte'); assert.ok(r.went); assert.doesNotMatch(r.reply, /open/);
     runInCtx(ctx, 'hour = 21.5'); r = ask(ctx, 'go to the surf shop'); assert.equal(r.went, null); assert.match(r.reply, /^The surf shop is shut for today/); assert.ok(ask(ctx, 'get a pretzel').went);
+    // every place with opening hours, a minute before it opens and a minute after it shuts
+    const by = new Map(ASKS.filter(a => runInCtx(ctx, `Boolean(LA_FR_ROOMS['${a[1]}'])`)).map(a => [a[2], a])); assert.equal(new Set([...by.values()].map(a => a[1])).size, runInCtx(ctx, 'Object.keys(LA_FR_ROOMS).length'));
+    for (const [m, id] of by.values()) {
+      const [from, to] = runInCtx(ctx, `LA_FR_ROOMS['${id}'].hours`); runInCtx(ctx, `hour = ${from} - 0.02`); r = ask(ctx, m); assert.equal(r.went, null, m); assert.match(r.reply, new RegExp(`doesn't open until ${from}\\.`), m);
+      if (to < 24) { runInCtx(ctx, `hour = ${to} + 0.02`); r = ask(ctx, m); assert.equal(r.went, null, m); assert.match(r.reply, /shut for today/, m); }
+      runInCtx(ctx, `hour = ${from} + 0.02; laLifeNow.whenOpen = null`); assert.ok(ask(ctx, m).went, m);
+    }
   }
 });
 test('two shops asked for before they open: the last one counts; gone home by then, nothing is left of it', async () => {

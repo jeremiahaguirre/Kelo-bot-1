@@ -260,7 +260,7 @@ function laFrDone(W, front) { laFrJoinGlass(front); return laFrPoolsDone(W, fron
 const LA_FR_ROOMS = {
   sunsetThreads: { a: 0xffcb94, power: 2.4, hours: [10, 22] }, brightByte: { a: 0xcfe3ff, power: 1.9, hours: [10, 22] },
   casaLuz: { a: 0xffc48a, power: 2.6, hours: [10, 22] }, starLane: { a: 0xff9ad0, b: 0x9ab8ff, power: 2.6, hours: [9, 23] },
-  arcade: { a: 0xb48cff, b: 0x7fd8ff, power: 1.6, hours: [10, 24] }, pacificSurf: { a: 0xffdcb4, power: 2.4, hours: [9, 21] },
+  arcade: { a: 0xb48cff, b: 0x7fd8ff, power: 1.6, hours: [10, 24] }, pacificSurf: { a: 0xffdcb4, power: 2.4, hours: [7, 21] },
   iceCream: { a: 0xffe6d8, power: 2.4, hours: [10, 23] }, beachGear: { a: 0xffdcb4, power: 2.4, hours: [9, 21] }, bikeRental: { a: 0xe6eeff, power: 2.4, hours: [8, 20] }
 };
 const LA_FR_NIGHT = 0.42;   // the night light's strength beside the room's own

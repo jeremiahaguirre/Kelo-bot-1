@@ -141,7 +141,9 @@ async function practicePlace(v, kind, level) {
         for (let i = 1; i < r.pts.length; i++) { const [ax, az] = r.pts[i - 1], [bx, bz] = r.pts[i], n = Math.max(1, Math.round(Math.hypot(bx - ax, bz - az) / 12)); for (let k = 1; k <= n; k++) add(ax + (bx - ax) * k / n, az + (bz - az) * k / n, false); } }
       if (typeof farmSite === 'function' && farmSite() && typeof FARM_FIELD_ROAD_XM === 'number') for (let dm = 15; dm <= 150; dm += 15) { const p = farmWorld(FARM_FIELD_ROAD_XM, dm); add(p.x, p.z, true); }
       out.sort((a, b) => a.w - b.w);
-      for (const p of out.slice(0, R.asks)) { let way = null; try { way = await drvPlanFor(v, p); } catch (e) { way = null; } if (Array.isArray(way) && way.length) return { x: p.x, z: p.z }; }
+      // (a rig that bends is only answered by the roads, js/driving.js drvPlanFor: asked as the others it was always told nothing, and the low-loader never practised)
+      const rig = typeof drvSize === 'function' && typeof vehicleMeshes !== 'undefined' && vehicleMeshes[v.id] && drvSize(v, vehicleMeshes[v.id]).artic;
+      for (const p of out.slice(0, R.asks)) { let way = null; try { way = await drvPlanFor(v, p, rig ? { grid: true } : {}); } catch (e) { way = null; } if (Array.isArray(way) && way.length) return { x: p.x, z: p.z }; }
       return null;
     }
 

@@ -21,6 +21,9 @@ test('a practice round: a pad or a road 30 to 90 units off that the planner can 
   for (let n = 0; n < 20; n++) { const p = await c.place(v, 'truck', 0); assert.ok(far(p) >= 30 && far(p) <= 90, JSON.stringify(p)); assert.ok(p.z === -58 || p.z === -106, 'on a road or a pad, never on a garden path'); }
   const slow = await c.place({ ...v, name: 'A bulldozer' }, 'truck', 9); assert.ok(far(slow) <= 45); assert.equal(await c.place(v, 'air', 3), null);
   ways = () => null; asked.length = 0; assert.equal(await c.place(v, 'truck', 0), null); assert.ok(asked.length <= 4); ways = () => undefined; assert.equal(await c.place(v, 'truck', 0), null);
+  // (the low-loader bends: the planner answers for it by the roads only and else says nothing, so it was told "no room" everywhere)
+  c.vehicleMeshes = { ll: {}, dt: {} }; c.drvSize = v => ({ artic: v.id === 'll' }); c.drvPlanFor = async (v, p, o = {}) => (v.id === 'll' && !o.grid ? undefined : o.grid && v.id !== 'll' ? null : [{ x: 0, z: 0 }]);
+  assert.ok(await c.place({ ...v, id: 'll', name: 'A low-loader' }, 'lowloader', 0), 'the low-loader has a round'); assert.ok(await c.place({ ...v, id: 'dt' }, 'truck', 0));
   assert.match(src, /await practicePlace\(v, c\.kind, level\) \|\| practiceWaypoint/); assert.doesNotMatch(src, /of \$\{laps \+ 1\}/);
 });
 test('a practice in the air is a real round, 60 units off at least; on wheels with no place to go there is none', () => {

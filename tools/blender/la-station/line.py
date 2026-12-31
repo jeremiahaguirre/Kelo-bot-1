@@ -169,13 +169,22 @@ def canopy(x0, x1, z0, z1, px, RY=RY, posts=None):   # posts: where they stand, 
         B('roofs', x - 0.2, x + 0.2, RY - 0.3, RY + 0.4, z0, z1, steel)
     n = max(1, round((z1 - z0 - 6) / 9)); posts = posts or [z0 + 3 + (z1 - z0 - 6) * i / n for i in range(n + 1)]; n = len(posts) - 1
     for i, z in enumerate(posts):
-        kb.box('roofs', 0.42, RY - PL, 0.42, px, (RY + PL) / 2, z, steel)
+        # (rolled steel, 26 cm each way: two flanges and a web, on a plate held by four bolts, a plate under the roof)
+        for s in (-1, 1): kb.box('roofs', 0.05, RY - PL - 0.1, 0.42, px + s * 0.185, (RY + PL) / 2, z, steel)
+        kb.box('roofs', 0.32, RY - PL - 0.1, 0.036, px, (RY + PL) / 2, z, steel)
+        kb.box('roofs', 0.64, 0.05, 0.64, px, PL + 0.025, z, steel); kb.box('roofs', 0.6, 0.05, 0.5, px, RY - 0.025, z, steel)
+        for a in (-1, 1):
+            for b in (-1, 1): kb.cyl('roofs', 0.042, 0.045, px + a * 0.26, PL + 0.07, z + b * 0.26, steel, verts=6); kb.cyl('roofs', 0.02, 0.09, px + a * 0.26, PL + 0.09, z + b * 0.26, steel, verts=6)
         for x in (x0 + 0.4, x1 - 0.4):
-            bar('roofs', (px, RY - 1.1, z), (x, RY - 0.1, z), 0.26, 0.3, steel)
+            a, b = (px + math.copysign(0.2, x - px), RY - 1.03, z), (x, RY - 0.1, z); up = lambda q, d: (q[0], q[1] + d, q[2])   # (its web and two flanges, and the plate it is bolted to the post with)
+            bar('roofs', a, b, 0.036, 0.3, steel); bar('roofs', up(a, 0.14), up(b, 0.14), 0.26, 0.036, steel); bar('roofs', up(a, -0.14), up(b, -0.14), 0.26, 0.036, steel); kb.box('roofs', 0.04, 0.5, 0.34, px + math.copysign(0.225, x - px), RY - 1.0, z, steel)
         if i < n:
             zl = (z + posts[i + 1]) / 2
             for dx in ((-0.25, 0.25) if x1 - x0 < 13 else (-0.27, 0.27)):
-                kb.box('lamps', 0.3, 0.08, 4.6, px + (x1 - x0) * dx, RY - 0.05, zl, lampm)
+                # (a housing of painted steel with its two ends, in it a rounded shade of milk glass that stands a little out)
+                x = px + (x1 - x0) * dx; kb.box('roofs', 0.34, 0.1, 4.7, x, RY - 0.09, zl, steel); q = [(-0.12, 0), (-0.1, -0.045), (-0.05, -0.075), (0.05, -0.075), (0.1, -0.045), (0.12, 0)]
+                raw('lamps', [(x + a, RY - 0.139 + b, zl + e) for e in (-2.24, 2.24) for a, b in q], [(i, i + 1, i + 7, i + 6) for i in range(5)] + [tuple(range(6)), tuple(range(6, 12))[::-1]], lampm, True)
+                for e in (-1, 1): kb.box('roofs', 0.3, 0.1, 0.06, x, RY - 0.18, zl + e * 2.27, steel)
 canopy(31.3, SX1 + 0.5, Z0 + 0.5, T['roofTo'], 34.2, T['roofSide'], T['postsSide'])         # (it passes under the hall's roof; no post before the hall's two doors)
 canopy(IX0 - 0.5, IX1 + 0.5, Z0 + 0.5, Z1 - 1.0, (IX0 + IX1) / 2)
 

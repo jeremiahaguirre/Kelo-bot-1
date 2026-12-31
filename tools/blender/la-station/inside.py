@@ -15,13 +15,25 @@ H2, FY, PL, B = P['len'] / 2, P['floor'], P['platform'], P['bow']; CX = B['cx']
 hexa = lambda h: [((c + .055) / 1.055) ** 2.4 if c > .04045 else c / 12.92 for c in ((h >> s & 255) / 255 for s in (16, 8, 0))]
 # what: (place in the stack of pictures or None, metres they fill, colour, roughness, metal)
 W = {'terrazzo': (0, .75, 0xffffff, .3, 0), 'dark': (1, .75, 0xffffff, .3, 0), 'travertine': (2, 2.0, 0xffffff, .42, 0), 'oak': (3, 1.2, 0xffffff, .5, 0),
-     'bronze': (4, 1.1, 0xa88c68, .36, .5), 'brass': (None, 1, 0xcfa45c, .28, .55), 'black': (None, 1, 0x1d1b1a, .5, 0), 'lamp': (None, 1, 0xffe2b8, .5, 0),
-     'steel': (4, 1.1, 0xa6a8aa, .36, .4), 'plaster': (None, 1, 0xe9e4da, .85, 0), 'paving': (5, 2.4, 0xffffff, .62, 0), 'tactile': (6, .6, 0xffffff, .6, 0)}; STACK = 7
+     'bronze': (4, 1.1, 0xa88c68, .36, .5), 'brass': (None, 1, 0xcfa45c, .28, .55), 'black': (None, 1, 0x1d1b1a, .5, 0), 'lamp': (None, 1, 0x9c7a55, .5, 0),
+     'steel': (4, 1.1, 0xa6a8aa, .36, .4), 'plaster': (None, 1, 0xe9e4da, .85, 0), 'paving': (5, 2.4, 0xffffff, .62, 0), 'tactile': (6, .6, 0xffffff, .6, 0),
+     'joint': (2, 2.0, 0x6a655e, .6, 0), 'oakside': (3, 1.2, 0x6e6860, .6, 0), 'board': (3, 1.2, 0xf4ece0, .55, 0)}; STACK = 7   # (joint, oakside: the narrow sides of stones and slats, which lie in each other's shade)
 T = []
 def mesh(what, v, f, soft=False, light='box', uv=True):
     """v in game units -> Blender's metres (x, -z, y)."""
     me = bpy.data.meshes.new(what); me.from_pydata([(x * U, -z * U, y * U) for x, y, z in v], [], f); o = bpy.data.objects.new(what, me); sc.collection.objects.link(o); o['k'] = what; o['soft'] = soft; o['how'] = light; T.append(o)
     bm = bmesh.new(); bm.from_mesh(me); bmesh.ops.recalc_face_normals(bm, faces=bm.faces); bm.to_mesh(me); bm.free(); return o
+# What lies in one plane is one sheet in the light's picture (ON), whatever pieces it is laid of: a stone of 36 points by 13 with black all round it, or a slat two points wide, came out
+# of the bake and its denoiser speckled. Only the sheet is baked, without joints; the pieces take their place on it afterwards (`lie`), and what lies thin on a floor (brass, rings) throws no shade there
+ON = {}
+def lie(o, name, polys=(), look=None):
+    '''o lies on the sheet `name`; polys: [(what, corners in game units)] it adds to that sheet; look: the way the sheet faces (game axes).'''
+    q = ON.setdefault(name, {'polys': [], 'look': look}); q['polys'] += polys; q['look'] = q['look'] or look
+    if o: o['on'] = name
+    return o
+def strip_on(name, what, line, x0, x1, look):   # a sheet through the middles of a row of slats: line = [(y, z), ...]
+    line = sorted(line, key=lambda q: (q[1], q[0])); ends = [tuple(2 * a - b for a, b in zip(line[0], line[1]))] + line + [tuple(2 * a - b for a, b in zip(line[-1], line[-2]))]; mid = [tuple((a + b) / 2 for a, b in zip(p, q)) for p, q in zip(ends, ends[1:])]
+    lie(None, name, [(what, [(x0, a[0], a[1]), (x1, a[0], a[1]), (x1, b[0], b[1]), (x0, b[0], b[1])]) for a, b in zip(mid, mid[1:])], look)
 def box(what, x0, x1, y0, y1, z0, z1, r=.03, seg=1, m=None):
     """A box with eased edges (r in game units)."""
     o = mesh(what, [(x, y, z) for x in (x0, x1) for y in (y0, y1) for z in (z0, z1)], [(0, 1, 3, 2), (4, 6, 7, 5), (0, 4, 5, 1), (2, 3, 7, 6), (0, 2, 6, 4), (1, 5, 7, 3)])
@@ -33,7 +45,14 @@ def box(what, x0, x1, y0, y1, z0, z1, r=.03, seg=1, m=None):
 def turned(what, x, z, prof, n=24):
     """A turned body: prof = [(radius, y), ...]."""
     v = [(x + r * math.cos(2 * math.pi * i / n), y, z + r * math.sin(2 * math.pi * i / n)) for r, y in prof for i in range(n)]
-    f = [(j * n + i, j * n + (i + 1) % n, (j + 1) * n + (i + 1) % n, (j + 1) * n + i) for j in range(len(prof) - 1) for i in range(n)] + [tuple(range(n)), tuple(range((len(prof) - 1) * n, len(prof) * n))[::-1]]; return mesh(what, v, f, True)
+    f = [(j * n + i, j * n + (i + 1) % n, (j + 1) * n + (i + 1) % n, (j + 1) * n + i) for j in range(len(prof) - 1) for i in range(n)] + [tuple(range(n)), tuple(range((len(prof) - 1) * n, len(prof) * n))[::-1]]; o = mesh(what, v, f, True, 'round')
+    R = max(r for r, _ in prof); L = [0.]   # (laid out as one sheet, round it and along it: in four flat sides each side had its own light, and the seams ran down a column as streaks)
+    for a, b in zip(prof, prof[1:]): L.append(L[-1] + math.dist(a, b))
+    uv = o.data.uv_layers.new(name='UVMap').data; me = o.data
+    for q in me.polygons:
+        k = [me.loops[l].vertex_index for l in q.loop_indices]; wrap = len(k) == 4 and {i % n for i in k} == {0, n - 1}
+        for l, i in zip(q.loop_indices, k): uv[l].uv = (2 * math.pi * R * U * ((i % n or n) if wrap else i % n) / n, L[i // n] * U)
+    return o
 half = lambda z, less=0: B['a'] - less if z <= B['z'] else (B['a'] - less) * math.sqrt(max(0, 1 - ((z - B['z']) / (B['b'] - less)) ** 2))
 def top(z):
     d, lo, n = P['roofDip'], P['roofLow'], -H2 - P['roofNorth']; s = H2 + P['roofSouth']
@@ -44,6 +63,7 @@ rn = random.Random(7)
 G, IN, BD = 3.84, .25, 1.5; Z0, Z1 = -H2 + .36, B['z'] + B['b'] - IN
 def flat(what, y, rows):   # rows: [(z, x0, x1)], one sheet
     v = [q for z, a, b in rows for q in ((a, y, z), (b, y, z))]; o = mesh(what, v, [(2 * i, 2 * i + 1, 2 * i + 3, 2 * i + 2) for i in range(len(rows) - 1)], light='flat')
+    if what in ('terrazzo', 'dark', 'paving', 'tactile'): lie(o, ('floor' if y < PL - 1 else 'floorup') if what in ('terrazzo', 'dark') else 'side' if v[0][0] < 40 else 'isle', [(what, [v[2 * i], v[2 * i + 1], v[2 * i + 3], v[2 * i + 2]]) for i in range(len(rows) - 1)], (0, 1, 0))
     if o.data.polygons[0].normal.z < 0: o.data.flip_normals()   # (a loose sheet has no outside: Blender turned some of them face down, and the game drew nothing there)
     return o
 zs = lambda a, b, n: [a + (b - a) * i / n for i in range(n + 1)]
@@ -55,7 +75,7 @@ flat('terrazzo', FY + .002, [(z, CX - inn(z), CX + inn(z)) for z in keep(lambda 
 for s in (-1, 1): flat('terrazzo', FY + .002, [(z, *sorted((ex + s * EH, CX + s * inn(z)))) for z in keep(lambda z: e0 - 1e-4 <= z <= e1 + 1e-4)])
 for s in (-1, 1): flat('dark', FY + .002, [(z, *sorted((CX + s * inn(z), CX + s * half(z, IN)))) for z in [Z0, B['z']] + arc[1:]])
 flat('dark', FY + .0025, [(Z0, CX - B['a'] + IN + BD, CX + B['a'] - IN - BD), (Z0 + BD, CX - B['a'] + IN + BD, CX + B['a'] - IN - BD)])
-def strip(x0, x1, z0, z1): mesh('brass', [(x0, FY + .006, z0), (x1, FY + .006, z0), (x1, FY + .006, z1), (x0, FY + .006, z1)], [(0, 1, 2, 3)], light='small')
+def strip(x0, x1, z0, z1): mesh('brass', [(x0, FY + .006, z0), (x1, FY + .006, z0), (x1, FY + .006, z1), (x0, FY + .006, z1)], [(0, 1, 2, 3)], light='small')['on'] = 'floor'
 def zend(x): d = abs(x - CX) / (B['a'] - IN - BD); return B['z'] + (B['b'] - IN - BD) * math.sqrt(max(0, 1 - d * d))
 for i in range(-3, 4): x = CX + i * G; strip(x - .012, x + .012, Z0 + BD, zend(x))
 z = Z0 + BD
@@ -64,7 +84,7 @@ CH = P['chandeliers']
 for zc, k in zip(CH['z'], CH['k']):   # (a dark ring let into the floor beneath each)
     for r0, r1, w in ((2.6 * k, 3.0 * k, 'dark'), (2.57 * k, 2.6 * k, 'brass'), (3.0 * k, 3.03 * k, 'brass')):
         n = 48; v = [(CH['x'] + r * math.cos(2 * math.pi * i / n), FY + (.0085 if w == 'brass' else .008), zc + r * math.sin(2 * math.pi * i / n)) for r in (r0, r1) for i in range(n)]
-        mesh(w, v, [(i, (i + 1) % n, n + (i + 1) % n, n + i) for i in range(n)], light='flat' if w == 'dark' else 'small')
+        mesh(w, v, [(i, (i + 1) % n, n + (i + 1) % n, n + i) for i in range(n)], light='flat' if w == 'dark' else 'small')['on'] = 'floor'
 
 # --- walls: slabs of travertine 1.2 x 0.6 m with open joints, a bronze foot; each from another place of the quarry
 SW, J, TK = 1.72, .016, .05; COURSE = (.94, .62, .78, .62)   # (courses of 0.59, 0.39 and 0.49 m in turn, stones of a metre or so)
@@ -73,15 +93,44 @@ def courses(y0, y1):
     while y0 < y1 - .05: yield y0, y0 + COURSE[r % 4]; y0 += COURSE[r % 4]; r += 1
 def hide(o, away):   # what lies against the wall or up in the ceiling nobody sees: it takes no place in the light's picture (turned away: more than 0.9)
     bm = bmesh.new(); bm.from_mesh(o.data); bmesh.ops.delete(bm, geom=[f for f in bm.faces if away(f.normal) > .9], context='FACES_ONLY'); bm.to_mesh(o.data); bm.free(); return o
-def slat(*q): o = hide(box('oak', *q, .012), lambda n: n.z); o['fine'] = .06; return o   # (of a ceiling)
+def tube(x0, x1, y, z, r):   # a lamp under a sign: a channel of bronze with its two ends, in it half a tube of milk glass
+    box('bronze', x0 - .05, x1 + .05, y - .02, y + .01, z - r - .025, z + r + .025, .006); [box('bronze', *sorted((e, e + d * .04)), y - r - .022, y, z - r - .02, z + r + .02, .006) for e, d in ((x0 - .045, 1), (x1 + .045, -1))]
+    n = 7; mesh('lamp', [(x, y - .018 - r * math.sin(math.pi * i / n), z + r * math.cos(math.pi * i / n)) for x in (x0, x1) for i in range(n + 1)], [(i, i + 1, i + n + 2, i + n + 1) for i in range(n)], True, 'small')
+ROWS = {}
+def slat(x0, x1, y0, y1, z0, z1):   # (of a ceiling: its face, two eased edges, two sides; its back nobody sees)
+    e = .012; v = [(x, y, z) for x in (x0, x1) for y, z in ((y1, z0), (y0 + e, z0), (y0, z0 + e), (y0, z1 - e), (y0 + e, z1), (y1, z1))]; ROWS.setdefault((round(x0, 3), round(x1, 3)), []).append((y0, (z0 + z1) / 2))
+    out = [mesh('oak', v, [(i, i + 1, i + 7, i + 6) for i in (1, 2, 3)]), mesh('oakside', v, [(i, i + 1, i + 7, i + 6) for i in (0, 4)])]
+    for o, want in zip(out, (lambda n: -n.z, None)):
+        me = o.data; m = sum((Vector(q.center) for q in me.polygons), Vector()) / len(me.polygons)
+        for q in me.polygons:
+            if (q.normal.z > .1 if want else q.normal.dot(q.center - m) < 0): q.flip()
+        o['on'] = 'slats%.2f,%.2f' % (x0, x1)
+        if not want: o.data.update()
+    return out[0]
+def stone(axis, at, face, poly):
+    '''One stone of a wall: poly = [(along, y), ...]; its face, and round it one slanting side down into the joint.'''
+    m = len(poly); ca, cy = (sum(q[i] for q in poly) / m for i in (0, 1)); lo, hi = [min(q[i] for q in poly) for i in (0, 1)], [max(q[i] for q in poly) for i in (0, 1)]
+    P3 = lambda a, y, o: (a, y, at + o) if axis == 'x' else (at + o, y, a); inn = [(a + math.copysign(min(.008, abs(ca - a)), ca - a), y + math.copysign(min(.008, abs(cy - y)), cy - y)) for a, y in poly]
+    v = [P3(a, y, face * TK) for a, y in inn] + [P3(a, y, 0) for a, y in poly]; want = Vector((0, -face, 0)) if axis == 'x' else Vector((face, 0, 0)); c = Vector(P3(ca, cy, 0)); c = Vector((c.x * U, -c.z * U, c.y * U)); name = 'wall%s%.2f' % (axis, at)
+    f, r = mesh('travertine', v, [tuple(range(m))]), mesh('joint', v, [(i, (i + 1) % m, m + (i + 1) % m, m + i) for i in range(m)]); f['slab'] = r['slab'] = 1
+    for o in (f, r):
+        for q in o.data.polygons:
+            if (q.normal.dot(want) if o is f else q.normal.dot(q.center - c)) < 0: q.flip()
+        o['on'] = name
+    grow = [(a + J / 2 * ((a > hi[0] - 1e-4) - (a < lo[0] + 1e-4)), y + J / 2 * ((y > hi[1] - 1e-4) - (y < lo[1] + 1e-4))) for a, y in poly]; lie(None, name, [('travertine', [P3(a, y, face * TK) for a, y in grow])], (0, 0, face) if axis == 'x' else (face, 0, 0))
+def felt(axis, at, face, a0, a1, y0, y1):   # what is seen in the joints
+    P3 = lambda a, y: (a, y, at + face * .004) if axis == 'x' else (at + face * .004, y, a); o = mesh('joint', [P3(a0, y0), P3(a1, y0), P3(a1, y1), P3(a0, y1)], [(0, 1, 2, 3)]); n = o.data.polygons[0].normal
+    if (-n.y if axis == 'x' else n.x) * face < 0: o.data.flip_normals()
+    o['on'] = 'wall%s%.2f' % (axis, at)
 def clad(axis, at, face, a0, a1, y0, ytop, skip=lambda a, b, c, d: False):
     n = round((a1 - a0) / SW); w = (a1 - a0) / n
     for r, (lo, hi) in enumerate(courses(y0, max(ytop(a0), ytop(a1)))):
         for i in range(-1 if r % 2 else 0, n):
             a, b = max(a0, a0 + (i + .5 * (r % 2)) * w) + J / 2, min(a1, a0 + (i + 1 + .5 * (r % 2)) * w) - J / 2; c, d = lo + J / 2, min(hi, ytop(a), ytop(b)) - J / 2
             if b - a < .1 or d - c < .08 or skip(a, b, c, d): continue
-            q = sorted((at, at + face * TK)); o = box('travertine', *((a, b, c, d, *q) if axis == 'x' else (*q, c, d, a, b)), r=.008); o['slab'] = 1; hide(o, ((lambda n: n.y * face) if axis == 'x' else (lambda n: -n.x * face)))
+            stone(axis, at, face, [(a, c), (b, c), (b, d), (a, d)])
 wallz, wallx = -H2 + .36, P['deep'] - .36
+felt('x', wallz, 1, .45, P['deep'] - .45, FY + .3, top(wallz) - 1.22); felt('z', wallx, -1, wallz + .1, -17.3, FY + .3, PL - .64); felt('z', wallx, -1, -17.3, B['z'] - .1, FY + .3, PL - .44)
 clad('x', wallz, 1, .45, P['deep'] - .45, FY + .3, lambda x: top(wallz) - 1.2, lambda a, b, c, d: False)
 clad('z', wallx, -1, wallz + .1, B['z'] - .1, FY + .3, lambda z: PL - .42 if z > -17.3 else PL - .62)
 box('bronze', .4, P['deep'] - .4, FY, FY + .3, wallz, wallz + .08, .02); box('bronze', wallx - .08, wallx, FY, FY + .3, wallz + .08, B['z'] - .1, .02)
@@ -122,14 +171,15 @@ for r in range(3):
     zc = (4.6 + r * 3.4) * U_; L = 2.4 * U_
     for s in (-1, 1):
         at = lambda d: zc + s * (.07 + d) * U_   # (d: metres from the bench's back outwards)
-        for d, y in SEAT: box('oak', CX - L, CX + L, FY + (y - .024) * U_, FY + y * U_, at(d) - .03 * U_, at(d) + .03 * U_, .012, 2)
+        n_ = 'bench%d%d' % (r, s); strip_on(n_ + 'a', 'oak', [(FY + y * U_, at(d)) for d, y in SEAT], CX - L, CX + L, (0, 1, 0)); strip_on(n_ + 'b', 'oak', [(FY + y * U_, at(d) + s * .012) for d, y, a in BACK], CX - L, CX + L, (0, 0, s))
+        for d, y in SEAT: lie(box('oak', CX - L, CX + L, FY + (y - .024) * U_, FY + y * U_, at(d) - .03 * U_, at(d) + .03 * U_, .012), n_ + 'a')
         for d, y, a in BACK:
-            o = box('oak', -L, L, -.032 * U_, .032 * U_, -.012 * U_, .012 * U_, .012, 2); o.data.transform(Matrix.Translation((CX * U, -at(d) * U, FY * U + y)) @ Matrix.Rotation(math.radians((90 - a) * s), 4, 'X'))
+            o = box('oak', -L, L, -.032 * U_, .032 * U_, -.012 * U_, .012 * U_, .012); o['on'] = n_ + 'b'; o.data.transform(Matrix.Translation((CX * U, -at(d) * U, FY * U + y)) @ Matrix.Rotation(math.radians((90 - a) * s), 4, 'X'))
         for i in range(5):
             x = CX - L + .12 + (2 * L - .24) * i / 4
             for a, b, c, d in ((.0, .05, 0, .42), (.36, .41, 0, .40), (.0, .46, .375, .41), (-.03, .02, .4, .84)): box('bronze', x - .025 * U_, x + .025 * U_, FY + c * U_, FY + d * U_, *sorted((at(a), at(b))), .014)
             if i: pass
-            box('bronze', x - .018 * U_, x + .018 * U_, FY + .43 * U_, FY + .63 * U_, *sorted((at(.37), at(.40))), .01); box('oak', x - .03 * U_, x + .03 * U_, FY + .63 * U_, FY + .655 * U_, *sorted((at(-.02), at(.44))), .012, 2)
+            box('bronze', x - .018 * U_, x + .018 * U_, FY + .43 * U_, FY + .63 * U_, *sorted((at(.37), at(.40))), .01); box('oak', x - .03 * U_, x + .03 * U_, FY + .63 * U_, FY + .655 * U_, *sorted((at(-.02), at(.44))), .012)
     turned('bronze', CX + 2.9 * U_, zc, [(.30, FY), (.32, FY + .06), (.32, FY + 1.18), (.34, FY + 1.2), (.34, FY + 1.28), (.2, FY + 1.3), (.2, FY + 1.1)], 28)
 # --- the timetable's pillar
 x, z = CX - 4.6 * U_, 4.6 * U_; box('bronze', x - .88, x + .88, FY + .1, FY + 3.4, z - .128, z + .128, .05, 3); box('travertine', x - 1.05, x + 1.05, FY, FY + .16, z - .4, z + .4, .03, 2)
@@ -154,13 +204,13 @@ plain(0x8d877d, -90, 140, 0, -140, 140); plain(0xb9b0a0, GX0 - .1, GX1, PL - .01
 SC = bpy.data.images.load(os.path.join(ROOT, 'assets/textures/scans/lastation_c.webp')); mats = {}
 for k, (at, wide, c, rough, metal) in W.items():
     m = mats[k] = bpy.data.materials.new('st:' + k); p = solid(m, c, rough, metal); N = m.node_tree
-    if k == 'lamp': p.inputs['Emission Color'].default_value = (1, .78, .5, 1); shades.append(p)
+    if k == 'lamp': p.inputs['Emission Color'].default_value = (1, .72, .42, 1); shades.append(p)
     if at is None: continue
     uv, sp, fu, fv, cb, im = (N.nodes.new('ShaderNode' + t) for t in ('UVMap', 'SeparateXYZ', 'Math', 'Math', 'CombineXYZ', 'TexImage')); uv.uv_map = 'UVMap'; im.image = SC; N.links.new(uv.outputs[0], sp.inputs[0])
     d1, d2 = N.nodes.new('ShaderNodeMath'), N.nodes.new('ShaderNodeMath'); d1.operation = d2.operation = 'MULTIPLY'; d1.inputs[1].default_value = d2.inputs[1].default_value = 1 / wide; fu.operation = fv.operation = 'FRACT'; mx = N.nodes.new('ShaderNodeMapRange'); mx.inputs[3].default_value = (STACK - 1 - at) / STACK + .0005; mx.inputs[4].default_value = (STACK - at) / STACK - .0005
     N.links.new(sp.outputs[0], d1.inputs[0]); N.links.new(sp.outputs[1], d2.inputs[0]); N.links.new(d1.outputs[0], fu.inputs[0]); N.links.new(d2.outputs[0], fv.inputs[0]); N.links.new(fv.outputs[0], mx.inputs[0]); N.links.new(fu.outputs[0], cb.inputs[0]); N.links.new(mx.outputs[0], cb.inputs[1]); N.links.new(cb.outputs[0], im.inputs[0]); tn = N.nodes.new('ShaderNodeMixRGB'); tn.blend_type = 'MULTIPLY'; tn.inputs[0].default_value = 1; tn.inputs[2].default_value = (*hexa(c), 1); N.links.new(im.outputs[0], tn.inputs[1]); N.links.new(tn.outputs[0], p.inputs['Base Color'])
 for i, o in enumerate(T):
-    if o['k'] == 'travertine' and o.get('slab'):   # (the bands lie level, whatever way the slab is laid)
+    if o.get('slab'):   # (the bands lie level, whatever way the slab is laid)
         me = o.data; L = me.uv_layers.new(name='UVMap').data; a, b = rn.uniform(0, 9), rn.uniform(0, 9)
         for f in me.polygons:
             for l in f.loop_indices: q = me.vertices[me.loops[l].vertex_index].co; n = f.normal; L[l].uv = ((q.x if abs(n.y) > .6 else q.y if abs(n.x) > .6 else q.x + q.y) + a, q.z + b)
@@ -205,25 +255,47 @@ if LOOKDIR:
     sys.exit(0)
 
 # --- the bake: every piece its place in one picture; small things take the light of what is beside them
-FINE = {'paving': .13, 'tactile': .13, 'plaster': .06, 'steel': .03, 'terrazzo': .026, 'dark': .03, 'travertine': .03, 'oak': .024, 'bronze': .03}; fine = 2048 / SIZE
+FINE = {'paving': .11, 'tactile': .11, 'plaster': .06, 'steel': .03, 'terrazzo': .03, 'dark': .03, 'travertine': .036, 'oak': .024, 'bronze': .036, 'board': .08}; fine = 2048 / SIZE
+for (x0, x1), L in ROWS.items(): strip_on('slats%.2f,%.2f' % (x0, x1), 'oak', L, x0, x1, (0, -1, 0))
+SH, px = {}, {k: m.copy() for k, m in mats.items()}
+for name, q in ON.items():
+    V, F, K_ = [], [], []
+    for k, c in q['polys']: F.append(tuple(range(len(V), len(V) + len(c)))); V += [(x * U, -z * U, y * U) for x, y, z in c]; K_.append(k)
+    if not F: continue
+    me = bpy.data.meshes.new(name); me.from_pydata(V, [], F); o = bpy.data.objects.new(name, me); sc.collection.objects.link(o); lk = Vector((q['look'][0], -q['look'][2], q['look'][1])); kinds = sorted(set(K_)); ax = max(range(3), key=lambda i: abs(lk[i])); two = [i for i in range(3) if i != ax]
+    for k in kinds: px[k].name = 'px:' + k; me.materials.append(px[k])
+    for f, k in zip(me.polygons, K_): f.material_index = kinds.index(k); f.normal.dot(lk) < 0 and f.flip()
+    me.update(); uv = me.uv_layers.new(name='UVMap').data
+    for l in me.loops: c = me.vertices[l.vertex_index].co; uv[l.index].uv = (c[two[0]], c[two[1]])
+    o['k'] = kinds[0]; o['fine'] = max(FINE[k] for k in kinds) if name != 'floor' else FINE['terrazzo']; SH[name] = (o, two)
+    if name.startswith('slats'): o['fine'] = .045
+    if name.startswith('bench'): o['fine'] = .028
+lost = {o['on'] for o in T if o.get('on')} - set(SH); assert not lost, lost
+LYING, FREE = [o for o in T if o.get('on')], [o for o in T if not o.get('on')]
 while True:
-    own, small, A = [], [], Atlas(SIZE, 2)
-    for o in T:
+    own, small, A = [], [], Atlas(SIZE, 5)
+    for o in FREE:
         d = np.sort(np.array(o.dimensions)); (small if o['k'] in ('brass', 'black', 'lamp') or o['how'] == 'small' or d[2] < .16 or (d[1] < .06 and d[2] < .5) or (o['k'] == 'oak' and d[1] < .03) else own).append(o)
-    for o in own: A.add(o, o.get('fine', FINE.get(o['k'], .03)) * fine)
-    q = A.pack(); say('fine %.2f' % fine, 'own', len(own), 'small', len(small), 'sides', len(A.R), 'used', q)
+    for o in own + [o for o, _ in SH.values()]: A.add(o, o.get('fine', FINE.get(o['k'], .03)) * fine, 'sheet' if o.get('how') == 'round' else 'box')
+    q = A.pack(); say('fine %.2f' % fine, 'own', len(own), 'sheets', len(SH), 'small', len(small), 'sides', len(A.R), 'used', q)
     if q: break
-    fine *= 1.06
-borrow(small, own)
+    fine *= 1.05
+borrow(small, own + [o for o, _ in SH.values()])
+for o in LYING:   # (its place on the sheet: the sheet's own, along its two sides)
+    S_, two = SH[o['on']]; me = S_.data; a = np.array([[me.vertices[l.vertex_index].co[i] for i in two] + [1] for l in me.loops]); b = np.array([l.uv[:] for l in me.uv_layers['UVLight'].data]); M_ = S_.get('M'); M_ = np.array(M_).reshape(3, 2) if M_ is not None else np.linalg.lstsq(a, b, rcond=None)[0]; S_['M'] = M_.ravel().tolist()
+    lo, hi = b.min(0), b.max(0); m2 = o.data; w = np.array([[m2.vertices[l.vertex_index].co[i] for i in two] + [1] for l in m2.loops]); m2.uv_layers.new(name='UVLight', do_init=False).data.foreach_set('uv', np.clip(w @ M_, lo, hi).ravel().astype('f'))
 for o in T: o.data.shade_smooth() if o['soft'] else None
-bpy.ops.object.select_all(action='DESELECT'); [o.select_set(True) for o in T]; bpy.context.view_layer.objects.active = T[0]; bpy.ops.object.join(); O = bpy.context.view_layer.objects.active; sound(O, SIZE, .026 * fine)
+def one(objs): bpy.ops.object.select_all(action='DESELECT'); [o.select_set(True) for o in objs]; bpy.context.view_layer.objects.active = objs[0]; bpy.ops.object.join(); return bpy.context.view_layer.objects.active
+TOP_ = one(LYING); TOP_.hide_render = True; O = one(FREE + [o for o, _ in SH.values()]); sound(O, SIZE, .026 * fine)
 rng = lambda a: float(np.quantile(a, .9985)) * 1.05
-shine(day=SKY, matt=True); day = bake(O, SIZE, SPP); shine(sunny=SUN, matt=True); day = denoise(day + bake(O, SIZE, SPP, ('INDIRECT',))); RD = rng(day); write(day, OUT + '/inside-day.webp', RD, 90)
-shine(night=1, matt=True); night = denoise(bake(O, SIZE, SPP)); RN = rng(night); write(night, OUT + '/inside-night.webp', RN, 90)
+shine(day=SKY, matt=True); day = bake(O, SIZE, SPP); shine(sunny=SUN, matt=True); day = denoise(day + bake(O, SIZE, SPP, ('INDIRECT',))); RD = rng(day); write(day, OUT + '/inside-day.webp', RD, 95)
+shine(night=1, matt=True); night = denoise(bake(O, SIZE, SPP)); RN = rng(night); write(night, OUT + '/inside-night.webp', RN, 95)
 EYE, R = (CX, 4.4, 3), []
 for n, s in (('day', dict(day=SKY)), ('night', dict(night=1))): shine(**s); camera(EYE, (CX, 4.4, -9), size=(1024, 512), pano=True); a = picture(32); r = min(24, float(np.quantile(a, .999))); R.append(r); write(a, OUT + f'/inside-round-{n}.webp', r, 88)
+np.save(os.path.join(tempfile.gettempdir(), 'station-day.npy'), day); np.save(os.path.join(tempfile.gettempdir(), 'station-night.npy'), night)
+bm = bmesh.new(); bm.from_mesh(O.data); gone = {i for i, m in enumerate(O.material_slots) if m.material.name.startswith('px:')}; bmesh.ops.delete(bm, geom=[f for f in bm.faces if f.material_index in gone], context='FACES'); bm.to_mesh(O.data); bm.free(); TOP_.hide_render = False; O = one([O, TOP_]); bpy.ops.object.material_slot_remove_unused()
 bpy.ops.object.select_all(action='DESELECT'); O.select_set(True); bpy.context.view_layer.objects.active = O; O.name = 'inside'; bpy.ops.object.mode_set(mode='EDIT'); bpy.ops.mesh.select_all(action='SELECT'); bpy.ops.mesh.separate(type='MATERIAL'); bpy.ops.object.mode_set(mode='OBJECT')
 sc['kelo'] = json.dumps({'day': round(RD, 4), 'night': round(RN, 4), 'round': [round(r, 4) for r in R], 'eye': EYE})
 bpy.ops.export_scene.gltf(filepath=OUT + '/inside.glb', export_format='GLB', use_selection=True, export_yup=True, export_extras=True, export_cameras=False, export_lights=False, export_image_format='NONE')
-subprocess.run(['node', os.path.join(HERE, 'slim.mjs'), OUT + '/inside.glb'], check=True, env=_clean_env()); subprocess.run(['python3', '-I', os.path.join(HERE, 'joints.py'), OUT], check=True, env=_clean_env())
+subprocess.run(['node', os.path.join(HERE, 'slim.mjs'), OUT + '/inside.glb'], check=True, env=_clean_env())
 say('done', 'triangles', sum(len(p.vertices) - 2 for o in bpy.context.selected_objects for p in o.data.polygons), 'note', sc['kelo'])

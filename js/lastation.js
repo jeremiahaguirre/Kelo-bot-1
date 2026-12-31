@@ -287,7 +287,8 @@ const laStationRoomLight = { stHall: { value: null }, stPlat: { value: null }, s
 function laStationRoomLit(sh) {
       Object.assign(sh.uniforms, laStationRoomLight); const H = LA_STATION_HALL, f = v => v.toFixed(2);
       sh.vertexShader = 'uniform vec3 stAt; varying vec3 vStAt;\n' + sh.vertexShader.replace('#include <project_vertex>', '#include <project_vertex>\n\tvec4 stP = vec4( transformed, 1.0 );\n#ifdef USE_INSTANCING\n\tstP = instanceMatrix * stP;\n#endif\n\tvStAt = ( modelMatrix * stP ).xyz - stAt;');
-      sh.fragmentShader = 'uniform vec3 stHall; uniform vec3 stPlat; varying vec3 vStAt;\n' + sh.fragmentShader.replace('#include <lights_fragment_end>', `{ vec3 p = vStAt; float up = 0.8 - 0.2 * dot( normal, normalize( viewMatrix[ 1 ].xyz ) );
+      sh.fragmentShader = 'uniform vec3 stHall; uniform vec3 stPlat; varying vec3 vStAt;\n' + sh.fragmentShader.replace('#include <lights_fragment_end>', `{ vec3 p = vStAt; // (the light comes in from the side that is open, less from behind, and back up from the floor: each side of a post has its own shade)
+	float side = dot( normal, viewMatrix[ 0 ].xyz ), up = 0.8 - 0.2 * dot( normal, viewMatrix[ 1 ].xyz ) + 0.3 * side * ( step( 30.7, p.x ) * 2.0 - 1.0 ) + 0.12 * dot( normal, viewMatrix[ 2 ].xyz );
 	float hall = step( 0.02, p.x ) * step( p.x, 30.7 ) * step( -25.5, p.z ) * step( p.z, 25.4 ), plat = step( 30.7, p.x ) * step( p.x, ${f(H.island[1] + 0.6)} ) * step( ${f(H.z0)}, p.z ) * step( p.z, ${f(H.z1)} ) * step( 8.9, p.y ) * step( p.y, 14.42 );
 	irradiance += ( stHall * hall + stPlat * plat ) * up; }
 #include <lights_fragment_end>`);

@@ -57,12 +57,13 @@ def build(K):
                 if b - a < .1: continue
                 q = cut(a, b, c + j, d - j, f); m = len(q)
                 if m < 3 or max(p[1] for p in q) - c < .06: continue
-                v = [(p[0], p[1], at + o) if axis == 'x' else (at + o, p[1], p[0]) for o in (0, face * TK) for p in q]; o = mesh('travertine', v, [tuple(range(m)), tuple(range(m, 2 * m))] + [(i, (i + 1) % m, m + (i + 1) % m, m + i) for i in range(m)]); o['slab'] = 1
+                K['stone'](axis, at, face, q)
     wall('z', XW, -1, B0, zend, low); wall('x', B0, -1, XW, W - .055, lambda x: 4.62 if x < EX + E['side'] else MID - .94)
     mesh('black', [(XW + .01, FY, B0 + .01), (XW + .01, FY, zend), (XW + .01, low(B0), B0 + .01)], [(0, 1, 2)], light='small'); mesh('black', [(XW, FY, B0 + .01), (W, FY, B0 + .01), (W, MID - .6, B0 + .01), (XW, MID - .2, B0 + .01)], [(0, 1, 2, 3)], light='small')
     box('bronze', XW - .08, XW, FY, FY + .3, B0 - .08, zend + .6, .02); box('bronze', XW, W - .055, FY, FY + .3, B0 - .08, B0, .02)
     # --- the landing: terrazzo, oak slats with lamps beneath, bronze edges and rails, one post
     flat('terrazzo', PL + .002, [(LZ, LX, W + .3), (HEAD - .2, LX, W + .3)])
+    box('steel', P['deep'] - .06, P['line']['side'][0] + .16, PL - .02, PL + .012, -P['len'] / 2 + .3, P['bow']['z'], .01)   # (the sill the glass wall stands on, out to the paving: there the bare deck lay open as a blue line)
     z0, z1 = LZ + .1, HEAD - .22; n = round((z1 - z0) / .123)
     for i in range(n): z = z0 + (z1 - z0) * (i + .5) / n; K['slat'](LX + .1, W - .06, PL - .56, PL - .44, z - .043, z + .043)
     box('black', LX + .1, W - .06, PL - .43, PL - .41, z0, z1, 0)
@@ -75,9 +76,9 @@ def build(K):
     # --- the frames of the signs, each with a line of light: TRAINS over the foot (and along the escalator's side), the way out at the head
     S = UP['sign']; ym = (S['y0'] + S['y1']) / 2
     for x in (S['x0'], S['x1']): turned('bronze', x, S['z'], [(.2, FY), (.2, FY + .06), (.085, FY + .09), (.085, S['y1'] + .1), (.05, S['y1'] + .14)], 20)
-    box('bronze', S['x0'] + .08, S['x1'] - .08, S['y0'], S['y1'], S['z'] - .06, S['z'] + .06, .02); box('lamp', S['x0'] + .3, S['x1'] - .3, S['y0'] - .015, S['y0'] + .01, S['z'] - .025, S['z'] + .025, .004)
+    box('bronze', S['x0'] + .08, S['x1'] - .08, S['y0'], S['y1'], S['z'] - .06, S['z'] + .06, .02); K['tube'](S['x0'] + .3, S['x1'] - .3, S['y0'], S['z'], .042)
     box('bronze', S['x0'] - .06, S['x0'] + .06, S['y0'], S['y1'], S['z'] - 2.7, S['z'] - .07, .02)
     y0 = PL + 3.9; zs = HEAD - .45
     for x in (X0 - .06, W - .19): box('bronze', x - .06, x + .06, PL, y0 + .8, zs - .06, zs + .06, .02)
-    box('bronze', X0, W - .25, y0, y0 + .8, zs - .1, zs + .1, .03); box('lamp', X0 + .3, W - .55, y0 - .03, y0 + .01, zs - .05, zs + .05, .01)
+    box('bronze', X0, W - .25, y0, y0 + .8, zs - .1, zs + .1, .03); K['tube'](X0 + .3, W - .55, y0, zs, .06)
     return [((x, PL - .64, z), 26) for x, z in lamps] + [((x, S['y0'] - .1, S['z']), 38) for x in (24.05, 27.85)] + [((x, y0 - .1, zs), 26) for x in (26.6, 29.1)]

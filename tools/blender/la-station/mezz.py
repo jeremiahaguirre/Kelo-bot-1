@@ -52,7 +52,7 @@ def build(K):
         for a, b, c, d in ((x + .08, x + .28, 1.06, 1.1), (x - .4, x - .2, 1.06, 1.1), (x - .3, x + .3, .6, .82)): box('brass', a - .02, b + .02, FY + c - .02, FY + d + .02, F - .03, F - .002, .006); box('black', a, b, FY + c, FY + d, F - .012, F, .003)
         for i in range(12): u, w = x - .07 + .07 * (i % 3), FY + 1.2 + .08 * (i // 3); box('steel', u - .025, u + .025, w - .028, w + .028, F - .012, F + .004, .006)
     # --- the board of the next train beneath the gallery's edge, and the one over the machines
-    box('bronze', 18.72, 23.88, PL - 2.05, PL - .55, GZ - .13, GZ + .005, .03); box('bronze', 13.75, 16.85, FY + 4.85, FY + 5.55, b0, b0 + .1, .02); box('lamp', 14.0, 16.6, FY + 4.82, FY + 4.85, b0 + .01, b0 + .06, .004)
+    box('bronze', 18.72, 23.88, PL - 2.05, PL - .55, GZ - .13, GZ + .005, .03); box('bronze', 13.75, 16.85, FY + 4.85, FY + 5.55, b0, b0 + .1, .02); K['tube'](14.0, 16.6, FY + 4.85, b0 + .05, .04)
     # --- beneath the service bay the roof has no glass: a ceiling of oak slats along the slope, dark felt behind, a bronze frame round it
     x0, x1, z0, z1 = 15.38, 26.96, -9.66, 11.36; n = 58; D = 1.47
     for i in range(n): z = z0 + (z1 - z0) * (i + .5) / n; y = top(z) - D; K['slat'](x0, x1, y - .14, y, z - .085, z + .085)

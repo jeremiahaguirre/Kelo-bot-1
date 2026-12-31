@@ -4,12 +4,12 @@
 // its four scanned pictures lie in a stack and each corner says which is its own, so the whole room is one drawing (ten small materials took longer than it does).
 // what: [place in the stack or -1, metres its picture fills, colour, roughness (without a picture), metal]; the same as W in inside.py
 const LA_STATION_IN = {
-  dir: 'assets/models/la-station/', order: ['terrazzo', 'dark', 'travertine', 'oak', 'bronze', 'brass', 'black', 'lamp', 'steel', 'plaster', 'paving', 'tactile'],
-  look: { terrazzo: [0, 0.75, 0xffffff, 0.3, 0], dark: [1, 0.75, 0xffffff, 0.3, 0], travertine: [2, 2.0, 0xffffff, 0.42, 0], oak: [3, 1.2, 0xffffff, 0.5, 0], bronze: [4, 1.1, 0xa88c68, 0.36, 0.5], brass: [-1, 1, 0xcfa45c, 0.28, 0.55], black: [-1, 1, 0x1d1b1a, 0.5, 0], lamp: [-1, 1, 0xffe2b8, 0.5, 0],
-    steel: [4, 1.1, 0xa6a8aa, 0.36, 0.4], plaster: [-1, 1, 0xe9e4da, 0.85, 0], paving: [5, 2.4, 0xffffff, 0.62, 0], tactile: [6, 0.6, 0xffffff, 0.6, 0] },
-  matt: ['travertine', 'oak', 'black', 'lamp', 'plaster', 'paving', 'tactile'],
+  dir: 'assets/models/la-station/', order: ['terrazzo', 'dark', 'travertine', 'oak', 'bronze', 'brass', 'black', 'lamp', 'steel', 'plaster', 'paving', 'tactile', 'joint', 'oakside', 'board'],
+  look: { terrazzo: [0, 0.75, 0xffffff, 0.3, 0], dark: [1, 0.75, 0xffffff, 0.3, 0], travertine: [2, 2.0, 0xffffff, 0.42, 0], oak: [3, 1.2, 0xffffff, 0.5, 0], bronze: [4, 1.1, 0xa88c68, 0.36, 0.5], brass: [-1, 1, 0xcfa45c, 0.28, 0.55], black: [-1, 1, 0x1d1b1a, 0.5, 0], lamp: [-1, 1, 0x9c7a55, 0.5, 0],
+    steel: [4, 1.1, 0xa6a8aa, 0.36, 0.4], plaster: [-1, 1, 0xe9e4da, 0.85, 0], paving: [5, 2.4, 0xffffff, 0.62, 0], tactile: [6, 0.6, 0xffffff, 0.6, 0], joint: [2, 2.0, 0x6a655e, 0.6, 0], oakside: [3, 1.2, 0x6e6860, 0.6, 0], board: [3, 1.2, 0xf4ece0, 0.55, 0] },   // (joint, oakside: the narrow sides of stones and slats)
+  matt: ['travertine', 'oak', 'black', 'lamp', 'plaster', 'paving', 'tactile', 'joint', 'oakside', 'board'], open: ['paving', 'tactile', 'board'],   // (matt: no picture in them; open: out on the platforms, where the sun comes through no glass)
   // how much of the two light pictures shines: by day (less as the sun goes), the lamps by day and after dark; sun: what the tinted glass lets through; tone: js/labaked.js
-  light: { day: 1.05, lamps: 0.45, night: 1.6, sun: 0.75, tone: [0.8, 1.45, 0.95], hall: [1.3, 0.55], plat: [0.9, 0.4] }   // (hall, plat: what posts and beams get of it by day and after dark)
+  light: { day: 1.05, lamps: 0.45, night: 2.5, sun: 0.75, tone: [0.8, 1.45, 0.95], gold: 0.8, warm: [1.06, 1.0, 0.76], hall: [1.3, 2.0], plat: [0.9, 1.2] }   // (hall, plat: what posts and beams get of it by day and after dark)
 };
 const laStationIn = { list: null, note: null, geo: null };
 // (called with the station's other models, js/lastation.js laStationModels)
@@ -54,12 +54,12 @@ function laStationInMatt(maps) { const a = '{ vec3 r = reflect(', i = maps.index
 function laStationInMat(room) {
       const S = LA_STATION_IN, lin = h => { const c = new THREE.Color(h).convertSRGBToLinear(); return new THREE.Vector3(c.r, c.g, c.b); }, m = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 1, metalness: 0 }); m.name = 'la-st-inside';
       const U = room.U; Object.assign(U, { stCol: laStationInStack('c', [[210, 200, 186, 255], [74, 68, 64, 255], [216, 201, 177, 255], [165, 130, 86, 255], [230, 230, 230, 255], [178, 172, 160, 255], [190, 146, 44, 255]]), stNor: laStationInStack('n', [[128, 128, 61, 255], [128, 128, 56, 255], [128, 128, 107, 255], [128, 128, 122, 255], [128, 128, 92, 255], [128, 128, 158, 255], [128, 128, 153, 255]]),
-        stLook: { value: S.order.map(k => { const q = S.look[k]; return new THREE.Vector4(q[3], q[4], q[1], q[0]); }) }, stTint: { value: S.order.map(k => lin(S.look[k][2])) }, stMatt: { value: S.order.map(k => (S.matt.includes(k) ? 1 : 0)) }, stGlow: { value: 0 }, stWarm: { value: new THREE.Vector3(1, 1, 1) } });
+        stLook: { value: S.order.map(k => { const q = S.look[k]; return new THREE.Vector4(q[3], q[4], q[1], q[0]); }) }, stTint: { value: S.order.map(k => lin(S.look[k][2])) }, stMatt: { value: S.order.map(k => (S.matt.includes(k) ? 1 : 0)) }, stOpen: { value: S.order.map(k => (S.open.includes(k) ? 1 : 0)) }, stGlow: { value: 0 }, stWarm: { value: new THREE.Vector3(1, 1, 1) } });
       m.onBeforeCompile = sh => {
         Object.assign(sh.uniforms, U);
         sh.vertexShader = 'varying vec2 lbAt; varying vec3 lbPos; varying vec2 stAt; varying float stLay; attribute float lay;\n#ifndef USE_UV1\nattribute vec2 uv1;\n#endif\n' + sh.vertexShader.replace('#include <project_vertex>', LA_BAKED_VERT + '\n\tstAt = uv; stLay = lay;');
-        const begin = laBakedSun(THREE.ShaderChunk.lights_fragment_begin).replace('directLight.color *= lbSun;', 'directLight.color *= stK > 9 ? 1.0 : lbSun;').replace('( NUM_POINT_LIGHTS > 0 ) && defined( RE_Direct )', '0').replace('( NUM_SPOT_LIGHTS > 0 ) && defined( RE_Direct )', '0');
-        sh.fragmentShader = LA_BAKED_HEAD + `precision highp sampler2DArray; uniform sampler2DArray stCol; uniform sampler2DArray stNor; uniform vec4 stLook[ ${S.order.length} ]; uniform vec3 stTint[ ${S.order.length} ]; uniform float stMatt[ ${S.order.length} ]; uniform float stGlow; uniform vec3 stWarm; varying vec2 stAt; varying float stLay;\n` + sh.fragmentShader
+        const begin = laBakedSun(THREE.ShaderChunk.lights_fragment_begin).replace('directLight.color *= lbSun;', 'directLight.color *= stOpen[ stK ] > 0.5 ? 1.0 : lbSun;').replace('( NUM_POINT_LIGHTS > 0 ) && defined( RE_Direct )', '0').replace('( NUM_SPOT_LIGHTS > 0 ) && defined( RE_Direct )', '0');
+        sh.fragmentShader = LA_BAKED_HEAD + `precision highp sampler2DArray; uniform sampler2DArray stCol; uniform sampler2DArray stNor; uniform vec4 stLook[ ${S.order.length} ]; uniform vec3 stTint[ ${S.order.length} ]; uniform float stMatt[ ${S.order.length} ]; uniform float stOpen[ ${S.order.length} ]; uniform float stGlow; uniform vec3 stWarm; varying vec2 stAt; varying float stLay;\n` + sh.fragmentShader
           .replace('#include <map_fragment>', LA_STATION_IN_MAP).replace('#include <roughnessmap_fragment>', 'float roughnessFactor = mix( stL.x, stS.b, stOn );').replace('#include <metalnessmap_fragment>', 'float metalnessFactor = stL.y;')
           .replace('#include <normal_fragment_maps>', LA_STATION_IN_NORMAL).replace('#include <emissivemap_fragment>', 'if ( stK == 7 ) totalEmissiveRadiance += vec3( 1.0, 0.72, 0.42 ) * stGlow;')
           .replace('#include <lights_fragment_begin>', begin).replace('#include <lights_fragment_maps>', laStationInMatt(LA_BAKED_MAPS).replace('irradiance = a * a * lbNowK;', 'irradiance = a * a * lbNowK * stWarm;'));
@@ -88,8 +88,8 @@ function* laDepthFirst(mesh, least) {
 // The light of the hour: the sky's by day, warm as the sun goes; the chandeliers' as they come on (js/lashops.js laHallLightFrame, the same measure)
 function laStationInHour(room) {
       const S = SKY_STATE, L = LA_STATION_IN.light, on = typeof skyDarkness === 'function' ? Math.max(0, Math.min(1, (skyDarkness() - 0.1) / 0.4)) : S.night, n = L.lamps + (L.night - L.lamps) * on, d = L.day * (0.03 + 0.97 * Math.min(1, S.day)) * (1 - 0.95 * S.night), k = S.dusk * (1 - S.night);
-      room.U.lbTone.value.z = L.tone[2] + (0.3 - L.tone[2]) * on;   // (after dark little of the picture's own colour, which lay in red and green patches where it is dim, and an even warm lamplight)
-      room.U.stWarm.value.set(1 + 0.12 * on, 1 - 0.05 * on, 1 - 0.36 * on);
+      room.U.lbTone.value.z = L.tone[2] + (L.gold - L.tone[2]) * on;   // (after dark the lamps' own gold, as the bake has it: it is clean now that walls, ceilings and floors are baked in whole sheets)
+      room.U.stWarm.value.set(...L.warm.map(v => 1 + (v - 1) * on));
       room.U.stGlow.value = 0.25 + 0.6 * on; const R = typeof laStationRoomLight !== 'undefined' && laStationRoomLight;
       if (R && R.stHall.value) for (const [q, [a, b]] of [[R.stHall.value, L.hall], [R.stPlat.value, L.plat]]) { const u = a * d / L.day, w = b * on; q.set(u + w, u * 0.96 + w * 0.74, u * 0.9 + w * 0.48); } laBakedLight(room, [d * (1.04 + 0.1 * k), d * (1 - 0.1 * k), d * (0.88 - 0.18 * k)], [n, n, n], S.night > 0.98 ? 0 : L.sun);
     }

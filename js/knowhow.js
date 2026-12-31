@@ -342,6 +342,28 @@ async function refuelWith(item, originLabel = 'Filling Up') {
 const NIGHT_SKY = ['Orion and his belt of three stars', 'the Big Dipper', 'Cassiopeia, like a crooked W', 'the Pleiades, a tiny cluster',
   'the craters along the edge of the Moon', 'Jupiter and four little moons beside it', 'the Milky Way, a river of faint light', 'Saturn and its rings'];
 
+// The telescope before him, its low end, the eyepiece, to his face (model: assets/models/items/telescope.glb, the tube along x, metres; side: before one eye). k: from across him (0) to turned to the sky (1)
+const SCOPE = { eye: [-0.5, 0.9], ahead: 0.9, side: 0.12, at: 0.95 };
+function scopeStand(o, k, from = null) {
+      const S = o.scale.x || 1.6, a = keloGroup.rotation.y, near = SCOPE.ahead - SCOPE.eye[0] * S * k, d = from ? from.d + (near - from.d) * k : near, s = SCOPE.side * k, x = keloGroup.position.x + Math.sin(a) * d + Math.cos(a) * s, z = keloGroup.position.z + Math.cos(a) * d - Math.sin(a) * s;
+      o.position.set(x, getIslandGroundHeight(x, z), z); o.rotation.set(0, a - Math.PI / 2 * k + (from ? from.turn * (1 - k) : 0), 0); o.updateMatrixWorld(true);
+    }
+async function scopeSetUp() {
+      const o = typeof carriedObject !== 'undefined' ? carriedObject : null; if (!o || !keloGroup || typeof keloHandoffSettled !== 'function' || typeof keloTween !== 'function') return null;
+      const a = keloGroup.rotation.y = state.botRotY, x = keloGroup.position.x + Math.sin(a) * SCOPE.at, z = keloGroup.position.z + Math.cos(a) * SCOPE.at; let down = null;
+      await new Promise(done => { setCarriedObject(null, 0, { to: new THREE.Vector3(x, getIslandGroundHeight(x, z), z), placed: q => { down = q || o; done(); } }); setTimeout(done, 4000); }); await keloHandoffSettled();
+      if (!down) return null; if (down.parent !== scene) scene.attach(down);
+      const l = new THREE.Vector3(), r = new THREE.Vector3(), hold = () => { l.set(-0.12, 0.98, 0); r.set(0.12, 1.08, 0); return { l: down.localToWorld(l), r: down.localToWorld(r), gl: 0.4, gr: 0.4 }; };
+      setKeloReach(hold, 60000, { held: true }); await keloTween(1100, () => {}); const from = { d: Math.hypot(down.position.x - keloGroup.position.x, down.position.z - keloGroup.position.z), turn: Math.atan2(Math.sin(down.rotation.y - a), Math.cos(down.rotation.y - a)) };
+      await keloTween(1300, k => scopeStand(down, k * k * (3 - 2 * k), from)); clearKeloReach(hold); return down;
+    }
+// Bent to it, one hand at the focus, the other on its tube. Gives what lets him up again
+function scopeLookThrough(o) {
+      const l = new THREE.Vector3(), r = new THREE.Vector3(), pose = state.microPose, reach = () => { o.updateMatrixWorld(true); l.set(-0.36, 0.93, 0.04); r.set(-0.44, 0.9, -0.04 + 0.006 * Math.sin(keloPoseTime() * 2)); return { l: o.localToWorld(l), r: o.localToWorld(r), gl: 0.35, gr: 0.55 }; };
+      state.microPose = 'procedural_custom'; state.proceduralMotion = { clip: 'scope' }; if (typeof setKeloReach === 'function') setKeloReach(reach, 5 * 60000, { held: true });
+      return () => { if (typeof clearKeloReach === 'function') clearKeloReach(reach); state.microPose = pose; };
+    }
+
 async function stargaze(originLabel = 'Looking Up') {
       const scope = [...state.toolInventory, ...state.belongings.map(b => b.name), ...state.toys.map(t => t.name)].find(n => /telescope/i.test(n));
       if (!scope || state.isBusy || state.isBuilding || state.isPracticing || state.isSleeping) return false;
@@ -349,7 +371,7 @@ async function stargaze(originLabel = 'Looking Up') {
       const night = typeof worldNow === 'function' ? worldNow().isNight : false;
       if (typeof pursuitDone === 'function') pursuitDone('stargaze');   // js/loopguard.js: not again at once, whichever way he comes to it
       state.isPracticing = true;
-      let placed = null;
+      let placed = null, look = null;
       try {
         if (typeof fetchFromStorehouse === 'function') await fetchFromStorehouse(scope);
         const spot = { x: TOWN_LOCATIONS.meadow.x + randRange(-2, 2), z: TOWN_LOCATIONS.meadow.z + randRange(-2, 2) };
@@ -360,13 +382,13 @@ async function stargaze(originLabel = 'Looking Up') {
         state.moodTitle = 'Setting up the telescope in the meadow';
         renderAllUI();
         if (!(await walkThere(spot, 'the meadow'))) { if (typeof setCarriedObject === 'function') setCarriedObject(null); return false; }
-        // Set it up on its tripod beside him and look through it
-        if (typeof setCarriedObject === 'function') setCarriedObject(null);
-        placed = lifeSize(buildItemModel3D(scope, { label: false }));
-        placed.position.set(spot.x + 0.9, getIslandGroundHeight(spot.x + 0.9, spot.z), spot.z);
-        scene.add(placed);
+        // The one he carried goes down on its legs before him, is turned to the sky, and he bends to its eyepiece (a second one was built beside it, and he looked through neither)
+        state.currentLocKey = 'custom'; state.customPlaceName = 'the meadow'; state.microPose = 'normal';   // (the place alone, "meadow", had him crouch down and look at the grass: js/scene.js)
         state.botRotY = Math.PI / 2;
-        await new Promise(r => setTimeout(r, 3000));
+        placed = await scopeSetUp();
+        if (!placed) { placed = lifeSize(buildItemModel3D(scope, { label: false })); scene.add(placed); placed.userData.made = true; scopeStand(placed, 1); }
+        look = scopeLookThrough(placed);
+        await new Promise(r => setTimeout(r, 1600));
         if (night) {
           // With constellations switched on (js/pastimes.js) he finds a named one and sees it drawn
           const seen = (typeof constellationForStargaze === 'function' && constellationForStargaze()) || pick(NIGHT_SKY);
@@ -392,9 +414,13 @@ async function stargaze(originLabel = 'Looking Up') {
         await new Promise(r => setTimeout(r, 3500));
         savePersistentBrainState();
         renderAllUI();
+        // (up from it, and it is taken along again)
+        if (look) { look(); look = null; }
+        if (!placed.userData.made && !carriedObject) { const o = placed; placed = null; await new Promise(r => setTimeout(r, 900)); setCarriedObject(o, 0, { lies: true }); if (typeof keloHandoffSettled === 'function') await keloHandoffSettled(); }
         return true;
       } finally {
-        if (placed) scene.remove(placed);
+        if (look) look();
+        if (placed && placed.parent) placed.parent.remove(placed);
         state.isPracticing = false;
       }
     }

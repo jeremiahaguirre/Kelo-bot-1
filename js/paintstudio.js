@@ -363,7 +363,8 @@ function buildPaintEasel(medium) {
       const tray = new THREE.Mesh(new THREE.BoxGeometry(1.0, 0.05, 0.16), wood);
       tray.position.set(0, 0.86, 0.16);
       g.add(tray);
-      // Paint box & water/solvent jar sitting on the easel tray
+      // Paint box & water/solvent jar sitting on the easel tray (none for spray paint, js/hobbyplay.js)
+      const box0 = g.children.length;
       const dry = medium === 'pastel' || medium === 'charcoal';
       const boxMesh = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.05, 0.12), new THREE.MeshStandardMaterial({ color: dry ? 0x3f2e21 : 0x5c3a21, roughness: 0.7 }));
       boxMesh.position.set(-0.30, 0.91, 0.16);
@@ -380,8 +381,9 @@ function buildPaintEasel(medium) {
       const liquid = new THREE.Mesh(new THREE.CylinderGeometry(0.036, 0.033, 0.06, 10), new THREE.MeshStandardMaterial({ color: dry ? 0x334155 : 0x7dd3fc, transparent: !dry, opacity: dry ? 1 : 0.65, roughness: 0.3 }));
       liquid.position.set(0.32, 0.92, 0.16);
       g.add(liquid);
+      if (medium === 'spray') g.children.slice(box0).forEach(o => { g.remove(o); o.geometry.dispose(); o.material.dispose(); });
       // the support: a stretched canvas has a deep wooden edge, paper sits on a drawing board
-      const paper = !['oil', 'acrylic'].includes(medium);
+      const paper = !['oil', 'acrylic', 'spray'].includes(medium);
       const board = new THREE.Mesh(new THREE.BoxGeometry(paper ? 1.1 : 0.96, paper ? 0.84 : 0.72, paper ? 0.03 : 0.07), new THREE.MeshStandardMaterial({ color: paper ? 0x8a6a48 : 0xe9e4d8, roughness: 0.8 }));
       board.position.set(0, 1.28, 0.2);
       board.rotation.x = -0.08;

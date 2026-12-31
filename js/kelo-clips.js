@@ -635,6 +635,11 @@ const KELO_CLIP_DEFS = {
     [0.5, { rod: 0.3, bodyX: -0.1, headX: -0.3, headZ: 0.15, lift: 0.03 }, 'b'],
     [1.2, { rod: 0.3, bodyX: -0.08, headX: -0.28, headZ: -0.12, lift: 0 }, 's'],
     [1.8, {}, 's']], base: 'first' },
+  // His eye to the eyepiece of a telescope on its legs (js/knowhow.js stargaze)
+  scopeLook: { k: [
+    [0, keloClipSquat(0.4, { bodyX: 0.6, headX: -0.84 })],
+    [1.6, keloClipSquat(0.4, { bodyX: 0.61, headX: -0.85, headZ: 0.02 }), 's'],
+    [3.2, {}, 's']], base: 'first' },
   // Flying the kite: hands up holding the line, tugging it in, letting it run
   kiteHold: { k: [
     [0, kpm(KP.stance, { lArmX: -1.3, rArmX: -1.35, lArmZ: 0.1, rArmZ: -0.05, lElbowX: -0.6, rElbowX: -0.5, lGrip: 1, rGrip: 1, headX: -0.4, bodyX: -0.06 })],
@@ -842,6 +847,7 @@ const KELO_ACTS = {
   surf: { loop: ['surfRide'], bi: 0.35 },
   paddle: { loop: ['paddle'], bi: 0.4 },   // (on his front on a surfboard, his arms in turn through the water: js/lacoast.js)
   fishShow: { loop: ['fishShow'] },
+  scope: { loop: ['scopeLook'], bi: 0.9 },
   kite: { loop: ['kiteHold', 'kiteHold', 'kiteTug'] },
   drive: { in: 'getIn', loop: ['drive', 'drive', 'driveLook'], out: 'getOut', ride: 1, hold: 1, bi: 0.1 },
   scoot: { in: 'stepOnScooter', loop: ['scoot', 'scootLook'], out: 'stepOffScooter', ride: 1, hold: 1, bi: 0.1 },

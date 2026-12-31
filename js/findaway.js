@@ -273,6 +273,8 @@ async function wayPlan(plan, what) {
 const WAY_FLOOR = 1;
 function wayOnFloor(site, to) {
       if (!site || !site.nodes || !site.nodes.length || !site.group) return true;
+      // (the spot inside its own door is on it: in the garage hall the last row of spots ends 1.9 before the front wall, and his walk out to the door was refused each time)
+      const door = site.walkIn && site.walkIn[site.walkIn.length - 1]; if (door && Math.hypot(door.x - to.x, door.z - to.z) < 0.05) return true;
       const rooms = {}, m = WAY_FLOOR / (siteScale(site) || 1);
       for (const n of site.nodes) { const k = n.hangar ? 'hangar' : n.bay ? 'bay' : n.wing ? 'wing' : 'room', b = rooms[k] || (rooms[k] = [n.x, n.x, n.z, n.z]); if (n.x < b[0]) b[0] = n.x; if (n.x > b[1]) b[1] = n.x; if (n.z < b[2]) b[2] = n.z; if (n.z > b[3]) b[3] = n.z; }
       return Object.values(rooms).some(b => to.x >= b[0] - m && to.x <= b[1] + m && to.z >= b[2] - m && to.z <= b[3] + m);

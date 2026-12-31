@@ -11,7 +11,7 @@ Base fix/la-station2 0df7c14b. The parts below are older; where they differ, thi
 ## Measured
 - **Checker**, Low: C, D, A 0 touches, 0 page errors (on ff2bffbd); F touches only its own crates (6.9 cm) and gets home; over the gallery was logged on the build of d2d88069. E only on that one: its crate, 5 cm. C "MARK 1 x WRONG" is old.
 - **Follow and Eyes**, up, High 11:00 (scripts/la-station-walk.cjs): good. That script draws nothing between pictures, so what is drawn once has to be asked for again in it. NOT filmed: the way down.
-- **Speed, processor side** (scripts/perf-same.cjs, it draws NOTHING; 160 frames, one browser each, both orders), against origin/main 5f5ed25e: Low 12 to 24 % quicker, High 17 to 21 % quicker in hall, platform, forecourt. Against 546d2c51 (before the way inside): -3 to +7 %.
+- **Speed, processor side** (scripts/perf-same.cjs, it draws NOTHING; 160 frames, one browser each, both orders), against origin/main 5f5ed25e: Low 12 to 24 % quicker, High 17 to 21 % quicker in hall, platform, forecourt. Against 546d2c51 (before the way inside): -3 to +7 % (forecourt on High +1 % in one order, +11 % in the other).
 - **Speed, really drawn** (software GL, 960 x 540, ms a picture, median of 9; compare only): hall / hall from the south / platform / forecourt
   | | Low | High |
   |---|---|---|

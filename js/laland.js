@@ -154,8 +154,8 @@ function laLeafMaterial(map) {
       mat.onBeforeCompile = sh => { sh.fragmentShader = sh.fragmentShader.replace('#include <normal_fragment_begin>', '#include <normal_fragment_begin>\n\tnormal = normalize( vNormal ); nonPerturbedNormal = normal; // (both sides of a leaf alike)')
         .replace('#include <emissivemap_fragment>', LA_SOAKS)
         // (thin leaves let light through and pass it on among themselves: the side away from the sun is dimmer, never black)
-        .replace('#include <lights_fragment_end>', '#include <lights_fragment_end>\n\treflectedLight.indirectDiffuse *= 1.35;'); };
-      mat.customProgramCacheKey = () => 'la-scrub3';
+        .replace('#include <lights_fragment_end>', '#include <lights_fragment_end>\n\treflectedLight.indirectDiffuse *= 1.35;'); if (typeof laMattPaint === 'function') laMattPaint(sh); };   // (leaves are matt, BUG-790)
+      mat.customProgramCacheKey = () => 'la-scrub4';
       mat.userData.finish = 'leaf'; mat.userData.lookWeather = 'none (plants)';
       return mat;
     }

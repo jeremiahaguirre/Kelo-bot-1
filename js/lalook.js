@@ -90,9 +90,12 @@ function laLookTerrainMaterial(W) {
 		wGrass += kDry * 0.9; wDirt -= kDry * 0.9;
 	}
 	float kSum = wSnow + wGrass + wSand + wDirt + wRock;`);
+        if (typeof laDarkLightsOut === 'function') {   // (dry earth is matt: its faint shine is the sky's even light, not looked up once more; wet it is looked up)
+          laDarkLightsOut(shader); shader.fragmentShader = shader.fragmentShader.replace('#include <lights_fragment_maps>', () => THREE.ShaderChunk.lights_fragment_maps.replace('getIBLRadiance( geometryViewDir, geometryNormal, material.roughness )', '( material.roughness > 0.9 ? iblIrradiance * RECIPROCAL_PI : getIBLRadiance( geometryViewDir, geometryNormal, material.roughness ) )'));
+        }
       };
       // (its own compiled program: the home ground's shader text is different)
-      mat.customProgramCacheKey = () => 'la-terrain4|' + (mat.defines.KELO_BLEND || 0) + '|' + (mat.defines.KELO_DETAIL || 0);
+      mat.customProgramCacheKey = () => 'la-terrain5|' + (mat.defines.KELO_BLEND || 0) + '|' + (mat.defines.KELO_DETAIL || 0);
       mat.userData.laLook = 'terrain';
       return mat;
     }

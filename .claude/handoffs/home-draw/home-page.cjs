@@ -21,7 +21,7 @@ async function open(site, LEVEL) {
     window.__h = h; ensureCalendar().startDayOfYear = doy; const wn = worldNow; worldNow = function () { return { ...wn.apply(this, arguments), hour: window.__h, isNight: window.__h < 6 || window.__h > 20.5 }; }; rainOverride = rain;
     window.__rw = renderWorld; renderWorld = () => { window.__nodraw = window.__settling; try { window.__rw(); } finally { window.__nodraw = false; } }; window.__ecu = exploreCameraUpdate; window.__eye = null;
     exploreCameraUpdate = function () { const e = window.__eye; if (!e) return window.__ecu.apply(this, arguments); camera.fov = 50; camera.position.set(e[0], e[1], e[2]); controls.target.set(e[3], e[4], e[5]); camera.lookAt(controls.target); camera.updateProjectionMatrix(); return true; };
-    window.eye = (x, y, z, a, b, c) => { if (shopVisit.on) shopVisitEnd(); state.cameraMode = 'explore'; const g = (u, v) => getAnalyticalGroundHeight(u, v); window.__eye = [x, g(x, z) + y, z, a, g(a, c) + b, c]; };
+    window.eye = (x, y, z, a, b, c) => { if (shopVisit.on) shopVisitExit(); state.cameraMode = 'explore'; const g = (u, v) => getAnalyticalGroundHeight(u, v); window.__eye = [x, g(x, z) + y, z, a, g(a, c) + b, c]; };
     window.floor = k => { window.__eye = null; shopVisitStart(k); };
     window.__shoot = () => { camera.updateMatrixWorld(true); const g = renderer.getContext(), b = new Uint8Array(4), t = performance.now(); __rw(); renderer.setRenderTarget(null); g.readPixels(0, 0, 1, 1, g.RGBA, g.UNSIGNED_BYTE, b); return performance.now() - t; };
   }, [+(process.env.HOUR || 11), +(process.env.DOY || 180), process.env.RAIN ? true : false]);

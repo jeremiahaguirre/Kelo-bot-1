@@ -37,8 +37,8 @@ function* laStationInShape(at) {
     }
 // The stack of pictures: one even point each until the file is there
 function laStationInStack(k, points) {
-      const make = (d, w, h, n) => { const t = new THREE.DataArrayTexture(d, w, h, n); t.format = THREE.RGBAFormat; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.magFilter = THREE.LinearFilter; t.minFilter = THREE.LinearMipmapLinearFilter; t.generateMipmaps = true; t.anisotropy = 8; if (k === 'c') keloPictureTexture(t); else t.colorSpace = THREE.NoColorSpace; t.needsUpdate = true; return t; };
-      const u = { value: make(new Uint8Array(points.flat()), 1, 1, points.length) };
+      let u = null; const make = (d, w, h, n) => { const t = new THREE.DataArrayTexture(d, w, h, n); t.format = THREE.RGBAFormat; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.magFilter = THREE.LinearFilter; t.minFilter = THREE.LinearMipmapLinearFilter; t.generateMipmaps = true; t.anisotropy = u ? u.value.anisotropy : 8; if (k === 'c') keloPictureTexture(t); else t.colorSpace = THREE.NoColorSpace; t.needsUpdate = true; return t; };
+      u = { value: make(new Uint8Array(points.flat()), 1, 1, points.length) };
       new THREE.ImageLoader().load(`assets/textures/scans/lastation_${k}.webp`, img => {
         const w = img.width, n = points.length, h = img.height / n, c = document.createElement('canvas'); c.width = w; c.height = img.height; const x = c.getContext('2d', { willReadFrequently: true }); x.drawImage(img, 0, 0);
         const was = u.value; u.value = make(new Uint8Array(x.getImageData(0, 0, w, img.height).data.buffer), w, h, n); was.dispose();
@@ -46,9 +46,19 @@ function laStationInStack(k, points) {
       return u;
     }
 const LA_STATION_IN_MAP = `int stK = int( stLay + 0.5 ); vec4 stL = stLook[ stK ]; float stOn = step( 0.0, stL.w ); vec3 stQ = vec3( stAt / stL.z, max( stL.w, 0.0 ) );
-	vec3 stS = texture( stNor, stQ ).rgb; diffuseColor.rgb *= stTint[ stK ] * mix( vec3( 1.0 ), texture( stCol, stQ ).rgb, stOn );`;
-const LA_STATION_IN_NORMAL = `{ vec3 a = dFdx( - vViewPosition ), b = dFdy( - vViewPosition ); vec2 s = dFdx( stAt ), t = dFdy( stAt ); vec3 p = cross( b, normal ), q = cross( normal, a ), T = p * s.x + q * t.x, B = p * s.y + q * t.y;
-	float d = max( dot( T, T ), dot( B, B ) ); vec2 n = ( stS.xy * 2.0 - 1.0 ) * stOn; if ( d > 0.0 ) normal = normalize( ( T * n.x + B * n.y ) * inversesqrt( d ) + normal * sqrt( max( 0.0, 1.0 - dot( n, n ) ) ) ); }`;
+	
+#ifdef ST_RELIEF
+	vec3 stS = texture( stNor, stQ ).rgb;
+#else
+	vec3 stS = vec3( 0.5, 0.5, stL.x );
+#endif
+	 diffuseColor.rgb *= stTint[ stK ] * mix( vec3( 1.0 ), texture( stCol, stQ ).rgb, stOn );`;
+const LA_STATION_IN_NORMAL = `
+#ifdef ST_RELIEF
+{ vec3 a = dFdx( - vViewPosition ), b = dFdy( - vViewPosition ); vec2 s = dFdx( stAt ), t = dFdy( stAt ); vec3 p = cross( b, normal ), q = cross( normal, a ), T = p * s.x + q * t.x, B = p * s.y + q * t.y;
+	float d = max( dot( T, T ), dot( B, B ) ); vec2 n = ( stS.xy * 2.0 - 1.0 ) * stOn; if ( d > 0.0 ) normal = normalize( ( T * n.x + B * n.y ) * inversesqrt( d ) + normal * sqrt( max( 0.0, 1.0 - dot( n, n ) ) ) ); }
+#endif
+`;
 // (a lamp after dark, `stK == 7`: only what shines itself, warm; the light it borrows from the wall right beside it made it white)
 // (honed stone, wood, plaster and paving show no picture in them, only the light round them: that is there already, the round picture is not looked up)
 function laStationInMatt(maps) { const a = '{ vec3 r = reflect(', i = maps.indexOf(a), e = maps.lastIndexOf('}\n#endif'); return i < 0 || e < 0 ? maps : maps.slice(0, i) + `if ( stMatt[ stK ] > 0.5 ) radiance += irradiance * RECIPROCAL_PI; else ` + maps.slice(i, e) + maps.slice(e); }
@@ -60,12 +70,12 @@ function laStationInMat(room) {
         Object.assign(sh.uniforms, U);
         sh.vertexShader = 'varying vec2 lbAt; varying vec3 lbPos; varying vec2 stAt; varying float stLay; attribute float lay;\n#ifndef USE_UV1\nattribute vec2 uv1;\n#endif\n' + sh.vertexShader.replace('#include <project_vertex>', LA_BAKED_VERT + '\n\tstAt = uv; stLay = lay;');
         const begin = laBakedSun(THREE.ShaderChunk.lights_fragment_begin).replace('directLight.color *= lbSun;', 'directLight.color *= stOpen[ stK ] > 0.5 ? 1.0 : lbSun;').replace('( NUM_POINT_LIGHTS > 0 ) && defined( RE_Direct )', '0').replace('( NUM_SPOT_LIGHTS > 0 ) && defined( RE_Direct )', '0');
-        sh.fragmentShader = LA_BAKED_HEAD + `precision highp sampler2DArray; uniform sampler2DArray stCol; uniform sampler2DArray stNor; uniform vec4 stLook[ ${S.order.length} ]; uniform vec3 stTint[ ${S.order.length} ]; uniform float stMatt[ ${S.order.length} ]; uniform float stOpen[ ${S.order.length} ]; uniform float stGlow; uniform vec3 stWarm; varying vec2 stAt; varying float stLay;\n` + sh.fragmentShader
+        sh.fragmentShader = LA_BAKED_HEAD + `${room.stPlain ? '' : '#define ST_RELIEF\n'}precision highp sampler2DArray; uniform sampler2DArray stCol; uniform sampler2DArray stNor; uniform vec4 stLook[ ${S.order.length} ]; uniform vec3 stTint[ ${S.order.length} ]; uniform float stMatt[ ${S.order.length} ]; uniform float stOpen[ ${S.order.length} ]; uniform float stGlow; uniform vec3 stWarm; varying vec2 stAt; varying float stLay;\n` + sh.fragmentShader
           .replace('#include <map_fragment>', LA_STATION_IN_MAP).replace('#include <roughnessmap_fragment>', 'float roughnessFactor = mix( stL.x, stS.b, stOn );').replace('#include <metalnessmap_fragment>', 'float metalnessFactor = stL.y;')
           .replace('#include <normal_fragment_maps>', LA_STATION_IN_NORMAL).replace('#include <emissivemap_fragment>', 'if ( stK == 7 ) totalEmissiveRadiance += vec3( 1.0, 0.63, 0.3 ) * stGlow;')
           .replace('#include <lights_fragment_begin>', begin).replace('#include <lights_fragment_maps>', laStationInMatt(LA_BAKED_MAPS).replace('irradiance = a * a * lbNowK;', 'irradiance = a * a * lbNowK * stWarm; if ( stK == 7 ) irradiance *= max( 0.0, 1.0 - 1.15 * stGlow );'));
       };
-      m.customProgramCacheKey = () => 'la-st-inside'; Object.assign(m.userData, { finish: 'painted', keepLook: true, laNoShare: true, lookWear: true, lookWeather: 'none (indoors)' });
+      m.customProgramCacheKey = () => 'la-st-inside' + (room.stPlain ? '-plain' : ''); laStationInLevel(room, m); Object.assign(m.userData, { finish: 'painted', keepLook: true, laNoShare: true, lookWear: true, lookWeather: 'none (indoors)' });
       room.mats.set('all', m); return m;
     }
 // Its depth first, by itself: a room in one mesh is drawn in the order it was put together, floor over wall over bench, and what stands behind it in LA before or after it by its
@@ -86,6 +96,11 @@ function* laDepthFirst(mesh, least) {
       mesh.userData.depthFirst = out => { d.clearGroups(); if (!out) { q.material = laFirstMat; return; } let n = 0; for (const r of out.slice().sort((a, b) => a.a - b.a)) { const a = from(r.a), e = from(r.e); if (a > n) d.addGroup(n, a - n, 0); n = Math.max(n, e); } if (n < I.length) d.addGroup(n, I.length - n, 0); q.material = [laFirstMat]; };
       mesh.parent.add(q); return q;
     }
+// The graphics level's own rule for surfaces (js/realism.js), as LA's ground keeps it: how sharp a picture stays at a slant, and on Low no relief. Looked at again when the level is changed
+function laStationInLevel(room, m) {
+      const G = typeof graphics === 'function' ? graphics() : { anisotropy: 8, normalDetail: true }, a = Math.max(2, Math.min(8, G.anisotropy || 1)), plain = !G.normalDetail; if (room.stSlant === a && room.stPlain === plain) return;
+      room.stSlant = a; room.stPlain = plain; for (const k of ['stCol', 'stNor']) { const t = room.U[k].value; t.anisotropy = a; t.needsUpdate = true; } m.needsUpdate = true;
+    }
 // The light of the hour: the sky's by day, warm as the sun goes; the chandeliers' as they come on (js/lashops.js laHallLightFrame, the same measure)
 function laStationInHour(room) {
       const S = SKY_STATE, L = LA_STATION_IN.light, on = typeof skyDarkness === 'function' ? Math.max(0, Math.min(1, (skyDarkness() - 0.1) / 0.4)) : S.night, n = L.lamps + (L.night - L.lamps) * on, d = L.day * (0.03 + 0.97 * Math.min(1, S.day)) * (1 - 0.95 * S.night), k = S.dusk * (1 - S.night);
@@ -103,7 +118,7 @@ function* laStationInside(W, g, at) {
       laPictures.on = was;
       const root = new THREE.Group(), m = new THREE.Mesh(geo, laStationInMat(room)); root.name = 'la-st-inside'; root.userData.laKeep = true; m.name = 'la-st-inside-all'; m.receiveShadow = true; m.castShadow = false; Object.assign(m.userData, { laKeep: true, castLocked: true, sharedGeometry: true }); root.add(m); g.add(root); yield* laDepthFirst(m, 0.06);
       if (typeof fcamLotsPieced === 'function') fcamLotsPieced(root);
-      W.ticks.push(() => laStationInHour(room)); laStationInHour(room); yield; return m;
+      W.ticks.push(() => { laStationInLevel(room, m.material); laStationInHour(room); }); laStationInHour(room); yield; return m;
     }
 // A ticket machine's screen: what it sells, as the machine at the real station shows it (its body is baked with the hall: tools/blender/la-station/mezz.py)
 let laStationScreenAt = null;

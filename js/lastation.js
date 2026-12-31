@@ -105,7 +105,7 @@ function laStationMaterials(W) {
       const letters = laPolNightMat(W, { color: 0xfaf6ee, emissive: 0xfff0d6, on: 0.95, day: 0.4 });   // (one-sided: each of the two rows is seen from its own side)
       const pale = laPolNightMat(W, { color: 0xffffff, emissive: 0xffd9a8, on: 0.11, day: 0, roughness: 0.6, metalness: 0 }); pale.vertexColors = true;
       // (the bright spot of the night sky stood in a flat pane as a glaring patch of yellow green: what a pane mirrors of sun and moon is never more than a part of their own light)
-      const calm = q => { q.onBeforeCompile = sh => { sh.fragmentShader = sh.fragmentShader.replace('#include <lights_fragment_end>', '#include <lights_fragment_end>\n#if NUM_DIR_LIGHTS > 0\n\treflectedLight.directSpecular = min( reflectedLight.directSpecular, directionalLights[ 0 ].color * 0.4 );\n\treflectedLight.indirectSpecular = min( reflectedLight.indirectSpecular, directionalLights[ 0 ].color * 0.3 );\n#endif'); }; q.customProgramCacheKey = () => 'la-st-glass'; };
+      const calm = q => { q.onBeforeCompile = sh => { laDarkLightsOut(sh); sh.fragmentShader = sh.fragmentShader.replace('#include <lights_fragment_end>', '#include <lights_fragment_end>\n#if NUM_DIR_LIGHTS > 0\n\treflectedLight.directSpecular = min( reflectedLight.directSpecular, directionalLights[ 0 ].color * 0.4 );\n\treflectedLight.indirectSpecular = min( reflectedLight.indirectSpecular, directionalLights[ 0 ].color * 0.3 );\n#endif'); }; q.customProgramCacheKey = () => 'la-st-glass'; };
       // the roof's panes: tinted glass as it is, a filter. What is behind it (the sky, by night the hall's lamps) comes through in the glass's
       // own shade, and only its shine is laid on top; mixed in as a colour of its own, it did not show at all before a bright sky. One sheet is
       // seen from above, drawn after all other glass, one from beneath, drawn before it (laStationPlace): glass behind glass from either side
@@ -126,7 +126,7 @@ function laStationMaterials(W) {
       // (their metal stands in the glow of the glass beside it: the light itself is inside, behind it)
       const chand = laPolNightMat(W, { color: 0xffffff, emissive: 0x99521a, on: 0.43, day: 0.08, roughness: 0.55, metalness: 0.4 }); chand.vertexColors = true;
       // (the hall's one light goes along in their row: a glass right beside it burnt out white)
-      for (const q of [shade, chand]) { q.onBeforeCompile = sh => { sh.fragmentShader = sh.fragmentShader.replace('#include <lights_fragment_end>', '#include <lights_fragment_end>\n\treflectedLight.directDiffuse = min( reflectedLight.directDiffuse, vec3( 0.3, 0.2, 0.1 ) );\n\treflectedLight.directSpecular = min( reflectedLight.directSpecular, vec3( 0.25, 0.18, 0.1 ) );'); }; q.customProgramCacheKey = () => 'la-st-lit'; }
+      for (const q of [shade, chand]) { q.onBeforeCompile = sh => { laDarkLightsOut(sh); sh.fragmentShader = sh.fragmentShader.replace('#include <lights_fragment_end>', '#include <lights_fragment_end>\n\treflectedLight.directDiffuse = min( reflectedLight.directDiffuse, vec3( 0.3, 0.2, 0.1 ) );\n\treflectedLight.directSpecular = min( reflectedLight.directSpecular, vec3( 0.25, 0.18, 0.1 ) );'); }; q.customProgramCacheKey = () => 'la-st-lit'; }
       const m = {
         coat: std(0xffffff, 0.5, 0.1, { vertexColors: true }), steel: std(0x827f94, 0.5, 0.12),   // (LA_STATION_COAT; the lifts' doors are of the second)
         balustrade: std(0xa9d2d6, 0.05, 0.3, { transparent: true, opacity: 0.3, depthWrite: false, side: THREE.DoubleSide, forceSinglePass: true }),
@@ -135,6 +135,10 @@ function laStationMaterials(W) {
         lamp, letters, pale, pane, paneunder, bronzeglass, white, glass, stone: M.concrete, concrete: M.concrete, castwall: M.castWall, deck: M.roofDeck, platform: laFloor('concrete', { size: null, color: 0xaaa69d }), yellow: M.yellow, rail: M.steel, wood: M.boardwalk, dark: M.dark,
         asphalt: M.asphalt, paint: M.paint, paving: M.paving, kerb: M.concrete, soft: std(0xffffff, 0.96, 0, { vertexColors: true })
       };
+      // (LA has 17 lamps, by day nearly all of them dark, and each dot of a pane worked out every one: what gives it no light is left out, js/lacoast.js)
+      for (const k of ['pane', 'paneunder', 'balustrade', 'clear', 'lamp', 'letters', 'pale', 'white', 'soft']) if (m[k].onBeforeCompile === THREE.Material.prototype.onBeforeCompile) m[k].onBeforeCompile = laDarkLightsOut;
+      // (black glass gives nothing back of the even light round it: that is not looked up, only what it mirrors)
+      paneunder.onBeforeCompile = sh => { laDarkLightsOut(sh); sh.fragmentShader = sh.fragmentShader.replace('#include <lights_fragment_maps>', () => THREE.ShaderChunk.lights_fragment_maps.replace('iblIrradiance += getIBLIrradiance( geometryNormal );', '')); };
       m.soft.userData.finish = 'canvas'; m.coat.userData.finish = m.steel.userData.finish = 'painted';   // (painted posts and beams: taken for bare steel, they had its brushed grain, like wood)
       laStationMatsAt = { W, M: m };
       return m;
@@ -294,7 +298,7 @@ function laStationRoomLit(sh) {
 #include <lights_fragment_end>`);
     }
 function laStationCoatShader(sh) {
-      laStationRoomLit(sh); const H = LA_STATION_HALL, f = v => v.toFixed(2);
+      laDarkLightsOut(sh); laStationRoomLit(sh); const H = LA_STATION_HALL, f = v => v.toFixed(2);
       sh.vertexShader = 'attribute vec3 rm; varying vec3 vRm;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n\tvRm = rm;');
       // (the structural steel is the drawing's violet-grey. Out in the sky's light it has its own colour; in the hall and under the platforms' roofs the same paint is darker, less blue and a little glossier: there it stood pale and blue. A post in the glass front has both, one on either side)
       sh.fragmentShader = 'varying vec3 vRm;\n' + sh.fragmentShader.replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>
@@ -325,13 +329,18 @@ function* laStationOneCoat(g, coat) {
     }
 // All that stands still throws one shadow: a mesh of its own that only the sun's pass sees. Each material by itself was a draw more there, 18 of them
 // (js/vehiclebudget.js KeloVehicleShadowLayers; what moves, the taxis, tables and seats keep theirs)
-const LA_STATION_SHADE = { grid: 0.03, field: 32 };
+// (none: what of the baked inside throws no shadow of its own that could be seen, for it lies flat on or under something solid that throws the same: stones and joints on the walls, brass in the floor,
+// slats and boards beneath the ceilings' black felt and the roofs' plates, lamps. small: loose pieces below this size, the posts' bolts)
+const LA_STATION_SHADE = { grid: 0.03, field: 32, none: ['travertine', 'joint', 'brass', 'oak', 'oakside', 'board', 'lamp', 'dark', 'paving', 'tactile'], small: 0.15 };
 function* laStationShadow(g, more = []) {
       const L = more.concat(g.children).filter(o => o.isMesh && !o.isInstancedMesh && !o.isSkinnedMesh && (o.castShadow || more.includes(o)) && o.visible && o.geometry.attributes.position), v = new THREE.Vector3(); if (L.length < 2) return;
       const n = L.reduce((t, o) => t + (o.geometry.index ? o.geometry.index.count : o.geometry.attributes.position.count), 0), P = new Float32Array(n * 3); let k = 0, much = 0;
       for (const o of L) {
-        o.updateMatrix(); const A = o.geometry.attributes.position, I = o.geometry.index, m = I ? I.count : A.count;
+        o.updateMatrix(); const A = o.geometry.attributes.position, I = o.geometry.index, m = I ? I.count : A.count, lay = o.geometry.attributes.lay, off = lay && LA_STATION_SHADE.none.map(q => LA_STATION_IN.order.indexOf(q)), lots = !lay && !I && o.userData.lotAt;
+        let lot = 0;
         for (let i = 0; i < m; i++) {
+          if (lay && i % 3 === 0 && off.includes(lay.getX(I ? I.getX(i) : i))) { i += 2; continue; }
+          if (lots) { while (lot + 1 < lots.length && lots[lot + 1] <= i) lot++; if (lots[lot] === i && lot + 1 < lots.length && lots[lot + 1] - i < 200 && [0, 1, 2].every(c => o.userData.lotBox[lot * 6 + 3 + c] - o.userData.lotBox[lot * 6 + c] < LA_STATION_SHADE.small)) { i = lots[lot + 1] - 1; continue; } }
           v.fromBufferAttribute(A, I ? I.getX(i) : i).applyMatrix4(o.matrix).toArray(P, k); k += 3; if (++much > 24000) { much = 0; yield; }
           // (what he walks on up there throws no shadow of its own: in the open sun it lay in fine stripes on itself. The girders beneath throw theirs)
           if (i % 3 === 2 && [k - 2, k - 5, k - 8].every(q => P[q] > LA_PLATFORM_Y - 0.01 && P[q] < LA_PLATFORM_Y + 0.02)) k -= 9;

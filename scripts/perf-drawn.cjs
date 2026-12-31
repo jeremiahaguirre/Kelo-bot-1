@@ -5,6 +5,9 @@
 // SAME=1: both are builds with the new station, one place for both. OUT=<folder>: a picture of each spot from each build
 // CUTS='{"glass":["js that takes it away","js that brings it back"]}': page B, with and without in turn. REPL=<folder>: the pages stay open after that; <name>.json put there
 //   {"onA"?: cuts on page A, "spots"?: [...], "rounds"?, "cuts"?: {...}, "js"?: "run on both", "jsB"?: "on B", "shots"?: "folder"} is run, the answer stands in <name>.out; end.json ends it
+// CPU=1: not the clock but the processor time the drawing process itself used, all its threads together (Linux): a restless host moves the clock by a half, this by a few in a hundred
+const CPU = !!process.env.CPU, gpus = () => require('fs').readdirSync('/proc').filter(q => { try { return /^\d+$/.test(q) && /--type=gpu-process/.test(require('fs').readFileSync(`/proc/${q}/cmdline`, 'utf8')); } catch (e) { return false; } });
+const used = pid => { const v = require('fs').readFileSync(`/proc/${pid}/stat`, 'utf8').split(') ')[1].split(' '); return (+v[11] + +v[12]) * 10; };
 const path = require('path'), fs = require('fs'), { chromium } = require('playwright'), { serve, levelOf } = require('./perf-lib.cjs');
 const [A, B, LEVEL = 'high', WHICH = 'hall,hallsouth,platform,forecourt', ROUNDS = '3'] = process.argv.slice(2); levelOf(LEVEL);
 // (live's hall stands 16.64 west of the new one and its platform 8.7 lower: the lens stands in each at the same place of the building)
@@ -12,7 +15,7 @@ const IN = (x, y, z, tx, ty, tz, f, up = 0) => ({ A: [277.9 + x, y, z, 277.9 + t
 const SPOTS = { hall: IN(25, 3, 114, 6, 4, 150, 56), hallsouth: IN(9, 3.2, 147, 19, 4.4, 108, 56), platform: IN(35, 3, 112, 35.6, 2.6, 160, 50, 8.7), forecourt: [239, 9, 195, 317, 9, 133, 40], ...JSON.parse(process.env.SPOTS || '{}') };
 const med = v => { v = v.slice().sort((a, b) => a - b); return v.length % 2 ? v[v.length >> 1] : (v[v.length / 2 - 1] + v[v.length / 2]) / 2; }, wait = ms => new Promise(r => setTimeout(r, ms)), pc = q => `${q >= 1 ? '+' : ''}${((q - 1) * 100).toFixed(1)} %`;
 async function open(site) {
-  const srv = await serve(path.resolve(site)), base = `http://127.0.0.1:${srv.address().port}`, browser = await chromium.launch(), page = await browser.newPage({ viewport: { width: +(process.env.W || 960), height: +(process.env.H || 540) } }), errors = [];
+  const srv = await serve(path.resolve(site)), base = `http://127.0.0.1:${srv.address().port}`, had = CPU ? gpus() : [], browser = await chromium.launch(), page = await browser.newPage({ viewport: { width: +(process.env.W || 960), height: +(process.env.H || 540) } }), errors = [];
   page.on('pageerror', e => errors.push(e.message)); await page.route('**/*', r => (r.request().url().startsWith(base) ? r.continue() : r.fulfill({ status: 404, body: '' })));
   await page.addInitScript(g => {
     localStorage.setItem('kelo-graphics', g); const raf = window.requestAnimationFrame.bind(window); let kept = []; window.__still = false;
@@ -25,7 +28,7 @@ async function open(site) {
     const wn = worldNow; worldNow = function () { return { ...wn.apply(this, arguments), hour: window.__h, isNight: window.__h < 6 || window.__h > 20 }; };
     window.__rw = renderWorld; renderWorld = () => {}; laSceneEnter(); laShowLayers(true);
   }, +(process.env.HOUR || 11));
-  await wait(7000); return { site, srv, browser, page, errors };
+  await wait(7000); return { site, srv, browser, page, errors, gpu: CPU ? gpus().find(q => !had.includes(q)) : null };
 }
 // The lens goes to a spot; the game runs on a moment (what is far or behind is left out by its own rules), then stands still
 async function to(p, spot) {
@@ -36,7 +39,7 @@ async function to(p, spot) {
   }, spot);
   await wait(1200); await p.page.evaluate(() => { __stand(true); for (let i = 0; i < 3; i++) __shoot(); });
 }
-const shoot = p => p.page.evaluate(() => __shoot());
+const shoot = async p => { if (!CPU) return p.page.evaluate(() => __shoot()); await p.page.evaluate(() => __shoot()); const a = used(p.gpu); await p.page.evaluate(() => { __shoot(); __shoot(); }); return (used(p.gpu) - a) / 2; };
 async function round(pages, job) {
   const lines = [], say = s => { lines.push(s); console.log(s); }, [a, b] = pages;
   for (const name of job.spots) {
@@ -44,13 +47,13 @@ async function round(pages, job) {
     if (a && b && job.rounds && !job.cutsOnly) { const T = { a: [], b: [] }; for (let i = 0; i < job.rounds; i++) for (const k of i % 2 ? 'baab' : 'abba') T[k].push(await shoot(k === 'a' ? a : b)); const x = med(T.a), y = med(T.b); say(`${name}: A ${x.toFixed(0)} B ${y.toFixed(0)} ms, ${pc(y / x)}   (the least ${Math.min(...T.a).toFixed(0)} / ${Math.min(...T.b).toFixed(0)}, ${pc(Math.min(...T.b) / Math.min(...T.a))})`); }
     for (const [cut, [off, on]] of Object.entries(job.cuts || {})) {
       let now = 'w'; const T = { w: [], o: [] }, p = job.onA ? a : b || a; for (let i = 0; i < job.rounds; i++) for (const k of i % 2 ? 'woow' : 'owwo') { if (k !== now) { await p.page.evaluate(k === 'o' ? off : on); await shoot(p); now = k; }   /* (never away twice: what it was would be lost) */ T[k].push(await shoot(p)); } if (now === 'o') await p.page.evaluate(on);
-      const w = Math.min(...T.w), o = Math.min(...T.o); say(`${name}: ${cut}, the least: with ${w.toFixed(0)} without ${o.toFixed(0)} ms, costs ${(w - o).toFixed(0)}`);
+      const w = CPU ? med(T.w) : Math.min(...T.w), o = CPU ? med(T.o) : Math.min(...T.o); say(`${name}: ${cut}, ${CPU ? 'processor time' : 'the least'}: with ${w.toFixed(0)} without ${o.toFixed(0)} ms, costs ${(w - o).toFixed(0)}`);
     }
   }
   return lines.join('\n');
 }
 (async () => {
-  const pages = (await Promise.all([process.env.ONLY === 'B' ? null : A, B].map(s => s && open(s)))); pages.forEach((p, i) => { if (p) p.name = 'AB'[i]; }); const both = pages.filter(Boolean);
+  const list = [process.env.ONLY === 'B' ? null : A, B], pages = []; if (CPU) for (const s of list) pages.push(s && await open(s)); else pages.push(...await Promise.all(list.map(s => s && open(s)))); pages.forEach((p, i) => { if (p) p.name = 'AB'[i]; }); const both = pages.filter(Boolean);
   await round(both.length === 2 ? both : [both[0]], { spots: WHICH.split(',').filter(Boolean), rounds: +ROUNDS, cuts: JSON.parse(process.env.CUTS || '{}'), shots: process.env.OUT });
   const R = process.env.REPL; if (R) { fs.mkdirSync(R, { recursive: true }); console.log('open'); for (;;) {
     const f = fs.readdirSync(R).find(n => /\.json$/.test(n)); if (!f) { await wait(300); continue; } let job; try { job = JSON.parse(fs.readFileSync(path.join(R, f), 'utf8')); } catch (e) { await wait(200); continue; } fs.unlinkSync(path.join(R, f)); if (f === 'end.json') break;

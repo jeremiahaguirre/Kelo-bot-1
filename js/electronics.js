@@ -836,7 +836,7 @@ async function elMillTake(ctx, b) {
       await smtOpen(ctx, hood, 0, 1);
       await elTake(ctx, b);
       // (the hood comes down by itself on its dampers behind his hands: he has the board in them)
-      await ctx.animate(900, k => hood(1 - k));
+      await ctx.animate(900, k => hood(SMT_LID_FAR * (1 - k)));
     }
 
 // The laser: the offcut laid on the honeycomb bed with the lid up, the lid shut, the beam traces the part's outline

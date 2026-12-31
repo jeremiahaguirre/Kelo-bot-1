@@ -1,4 +1,23 @@
-# LA helicopter handoff (now fix/la-helicopter4)
+# LA helicopter handoff (now fix/la-helicopter5)
+
+## State after LA helicopter #6 (2026-12-31, fix/la-helicopter5 from fix/la-helicopter4 fd4d9e0b). NOT READY, NOT live, goes live only on Jeremiah's yes
+His words lead: "Make the textures and materials look better for the helicopter, specifically the exterior". Pictures: `la-helicopter/progress-6.jpg` (drawing, 15:00, nose, door side, intake, exhaust, rotor head, gear, 21:00 twice). **He has not seen it.**
+### Done on the outside, looked at in the game at 15:00 and 21:00
+- **Paint** (js/laheli.js): `LA_HELI_PAINT` (deep sapphire, metal flake, no weave), `LA_HELI_COAT` (polished clear coat worked out from the one look at the surroundings: sky, a sharp horizon, dark ground, the sun as a small hard point; tinted blue, or the flat-on flanks went grey; the same on the smoked glass, `coat` 'skin' or 'glass'). Fin and tailplane no longer burn out.
+- **Joints, flush rivets, hatches with latches, fuel cap, soft shade in the joints, thin soot**: one grey picture seen from the side, `skin.webp` (34 KB, 4096 x 1024, one channel on the card), by `tools/blender/la-helicopter/skinmap.py` (two steps, in its head; again after a change of shape, 5 s). `LA_HELI_SKIN` says where it lies; parts that move away (rotor, lids, gear) read its empty corner; the door has it.
+- **Saw-tooth below the exhaust**: it was the shadow map's steps. `LA_HELI_SHADOW`: nine looks instead of five, on paint and glass only.
+- Intake: its lip runs into the roof, no torn corner; the cowl's corners rounder; gold brushed finer; fan hub a gold dome on both sides; bright guard along the blades' leading edge; blades and tyres matt.
+### Still wrong, seen or not done
+- The cowl still shows a few flat facets in the intake view. Blades nearly black from below by day. The dark chin has little form. Hatches and rivets are faint from more than a few steps.
+- NOT done: carbon weave on blades, sills and intake lip (they are plain dark or paint); tyre side wall and tread, gear legs' polish and hoses, lamps' lens and reflector, bolts on the rotor head: only looked at in the views above, not worked on; small stencils in our own words. 18:30 is already night on the date in the kept-open game: evening sun NOT seen on the new paint.
+- far.glb and `LA_HELI_AFAR` still have the OLD, greyer blue: the change from far to near NOT looked at.
+### Tests: 25 of 26 (limits not touched)
+Fails: triangles. Outside 58,175 (limit 56,000), cabin 44,393 (40,000), standing off 44,354 (34,000) and 16,260 (16,000). The coarser set is within 8 mm again (OFF .0035; at .0042 it is 10.7 mm off), which made the standing-off count go UP from 37,758: both limits together need fewer triangles in the shape itself (compressor and vent blades, SOFT on hidden plates, hub, the cabin frames' 44 rays), not another number for lod.mjs. NEAR is .8 mm now, was .4.
+### Run
+build:site; smoke 174 models, 0 page errors, 0 local 4xx (home only). NOT run: build:web, affected tests, saves, flights, any other hour or level than High.
+### NEXT, in this order
+1. The list above, then sheet 5 at 2x for Jeremiah. 2. The triangles. 3. SPEED: NOTHING measured, on any level; new costs: nine shadow looks, one picture as before, the coat's sums on paint and glass. 4. The cabin's rest, the sky at home, the penthouse's join, BUG-728, affected tests, builds, saves, two flights: see #5 below, none of it begun.
+Tools: pictures into the open game: hot.py (takes skin.webp too), pic.py. New shader text needs a new number `heliFlood..`.
 
 ## State after LA helicopter #5 (2026-12-31, fix/la-helicopter4 from fix/la-helicopter3 2697a13e). NOT READY, NOT live, goes live only on Jeremiah's yes
 Pictures so far: `la-helicopter/progress-5.jpg` (small, NOT sheet 5). **His answer to sheets 2, 3 and 4 is not there.** From the coordinator's list on sheet 4:

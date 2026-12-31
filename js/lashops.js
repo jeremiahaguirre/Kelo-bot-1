@@ -69,7 +69,7 @@ function laShopShell(W, opts) {
       g.rotation.y = ry;
       g.name = 'la-shop-' + (opts.id || name);
       const F = LA_CURB + 0.05;
-      laBox(g, Wd, F, D, floor, 0, F / 2, -D / 2, { shadow: false });
+      laBox(g, Wd - 0.04, F, D - 0.04, floor, 0, F / 2, -D / 2, { shadow: false });   // (2 cm inside the walls: in one plane with them it shone through at their foot)
       const inMat = opts.inner || M.white, plain = opts.plain || wall;   // plain: the side and back walls outside
       if (opts.inner) inMat.userData.lookWeather = 'none (indoors)';   // (no rain streaks and splashed dirt on a room's own walls)
       // side and back walls (outside colour outside, a lighter lining in) + architectural base plinth & corner pilasters
@@ -907,7 +907,27 @@ function laEatTreat(item) {
 
 // The roof of the building he is in is hidden so the camera sees him inside; back on as he leaves
 // (off for the lens only: roof and front are as solid as before, js/solid.js)
-function laShellShow(r, on) { for (const o of [r.roof, r.frontExtra]) if (o) { o.visible = on; o.userData.solidKept = !on; } }
+// Off for the lens it still keeps the sun out: a copy that is not seen and only throws its shadow stands in for it (the sun
+// lay in hard patches on the floor of a closed room, BUG-740)
+function laShellShade(o) {
+      if (o.userData.shade !== undefined || !o.parent || typeof o.updateWorldMatrix !== 'function') return o.userData.shade ? o.parent.getObjectByName(o.userData.shade) : null;
+      const pos = [], P = new THREE.Vector3(), M = new THREE.Matrix4(), back = new THREE.Matrix4();
+      o.updateWorldMatrix(true, true); back.copy(o.parent.matrixWorld).invert();
+      o.traverse(q => {
+        const m = q.isMesh && !q.isInstancedMesh && [].concat(q.material)[0], p = m && q.geometry.attributes.position;
+        if (!p || (m.transparent && m.opacity < 0.9)) return;
+        const x = q.geometry.index, n = x ? x.count : p.count; M.multiplyMatrices(back, q.matrixWorld);
+        for (let k = 0; k < n; k++) { P.fromBufferAttribute(p, x ? x.getX(k) : k).applyMatrix4(M); pos.push(P.x, P.y, P.z); }
+      });
+      if (!pos.length) { o.userData.shade = ''; return null; }
+      const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+      const s = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ colorWrite: false, depthWrite: false }));
+      s.name = o.userData.shade = 'la-shell-shade-' + o.id; s.castShadow = true; s.visible = false; s.raycast = () => {};
+      Object.assign(s.userData, { laKeep: true, castLocked: true, solidPass: 'only a shadow', keloStandIn: true });
+      if (typeof LA_LAYER !== 'undefined') s.layers.enable(LA_LAYER);
+      o.parent.add(s); return s;
+    }
+function laShellShow(r, on) { for (const o of [r.roof, r.frontExtra]) if (o) { const s = on && !o.userData.shade ? null : laShellShade(o); if (s) s.visible = !on; o.visible = on; o.userData.solidKept = !on; } }
 function laShowRoomOf(shop, inside) {
       const r = (laWorld.roofs || []).find(x => x.group === (shop.g || shop.frame));
       if (r) laShellShow(r, !inside);
@@ -916,6 +936,15 @@ function laShowRoomOf(shop, inside) {
       laTrip.room = inside ? shop : null; shop.shellKept = false;
       if (!inside) { laTrip.camCur = null; if (typeof exploreSyncFromCamera === 'function' && typeof exploreCam !== 'undefined' && exploreCam.ready) try { exploreSyncFromCamera(); } catch (e) {} }
       if (typeof laInteriorLight === 'function') laInteriorLight(inside ? shop : null);
+    }
+
+// The room he is in, for the sun's shadow box (js/realism.js): its middle and how far its corners are from it. A shop is up to 90 units
+// wide, the box round him 48 to 92: beyond it nothing throws a shadow, and the sun lay in slanted patches on the walls under a closed roof
+function laShadowRoom() {
+      const s = typeof laTrip !== 'undefined' && laTrip.phase === 'la' ? laTrip.room : null, g = s && (s.g || s.frame);
+      if (!g || !(s.sunAt || (laWorld && laWorld.roofs || []).some(r => r.group === g && r.D))) return null;   // (sunAt: the room's own box, where its group is a whole lot: Pacific Motors)
+      const R = s.sunBox || (s.sunBox = (() => { const b = s.sunAt || s.camBox || (s.camBox = new THREE.Box3().setFromObject(g)), c = b.getCenter(new THREE.Vector3()), v = b.getSize(new THREE.Vector3()); return { x: c.x, z: c.z, r: Math.min(90, Math.ceil((Math.hypot(v.x, v.z) / 2 + 4) / 6) * 6) }; })());
+      return R;
     }
 
 // Following him over his shoulder, the roof and the front are on again as soon as the lens is in the room with him, and stay
@@ -1160,6 +1189,23 @@ function laTopMeshes(w) {
       out.forEach(([, o]) => o.traverse(c => { if (c.isMesh) { c.castShadow = true; if (typeof LA_LAYER !== 'undefined') c.layers.enable(LA_LAYER); } }));
       return out;
     }
+// A scarf or a bandana of soft cotton in its own colour (tools/blender/items/models/neck-scarf.py): folded to a band as it lies on the shelf
+// and hangs over his hands (js/softness.js), or round his neck, knotted in front (it was a stiff disc in his hands, BUG-740)
+const LA_SCARF = { folded: 'neck-scarf.glb', worn: 'neck-scarf-worn.glb', size: [0.5, 0.013, 0.101], neck: { x: 0, y: -0.03, z: 0.1 } };
+const laIsScarf = w => w.kind === 'scarf' || w.kind === 'bandana';
+function laNeckScarf(w, folded) {
+      const g = new THREE.Group(), S = LA_SCARF.size, U = LA_U, mat = typeof surfaceMaterial === 'function' ? surfaceMaterial('cotton', w.color || 0x222222) : new THREE.MeshStandardMaterial({ color: w.color || 0x222222, roughness: 0.95 });
+      const dress = o => { if (o.isMesh) { o.material = mat; o.castShadow = true; o.layers.enable(LA_LAYER); } };
+      const box = folded ? laBox(g, S[0] * U, S[1] * U, S[2] * U, mat, 0, S[1] * U / 2, 0) : laCyl(g, 0.2, 0.22, 0.1, mat, 0, 0.02, 0, 16);
+      dress(box);
+      if (typeof laItemGlb === 'function') laItemGlb(LA_SCARF[folded ? 'folded' : 'worn']).then(root => {
+        if (!root || box.parent !== g) return;
+        const m = root.clone(true); m.scale.setScalar(U); m.updateMatrixWorld(true);
+        m.traverse(o => { if (o.isMesh && typeof surfaceUVs === 'function') o.geometry = surfaceUVs(o.geometry, 'cotton', { x: 1, y: 1, z: 1 }, 1); dress(o); });
+        g.remove(box); box.geometry.dispose(); g.add(m);
+      });
+      return g;
+    }
 // Simple, readable shapes sized to his head (head top about 0.62 above the neck joint, face +z)
 function laWearableMesh(w) {
       const col = new THREE.MeshStandardMaterial({ color: w.color || 0x222222, roughness: 0.55, metalness: w.metal ? 0.6 : 0.05 });
@@ -1190,7 +1236,7 @@ function laWearableMesh(w) {
         const vmat = new THREE.MeshStandardMaterial({ color: w.color || 0x38bdf8, emissive: w.color || 0x38bdf8, emissiveIntensity: 0.45, roughness: 0.15, metalness: 0.6, transparent: true, opacity: 0.85 });
         laBox(g, 0.38, 0.1, 0.04, vmat, 0, 0.35, 0.31, { shadow: false });
       } else if (w.kind === 'bandana' || w.kind === 'scarf') {
-        laCyl(g, 0.2, 0.22, 0.1, col, 0, 0.02, 0, 16);
+        g.add(laNeckScarf(w, false));
       } else if (w.kind === 'bowtie') {
         laBox(g, 0.11, 0.07, 0.03, col, -0.07, 0.03, 0.22, { rz: 0.22 });
         laBox(g, 0.11, 0.07, 0.03, col, 0.07, 0.03, 0.22, { rz: -0.22 });

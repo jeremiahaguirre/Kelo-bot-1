@@ -150,7 +150,11 @@ function poCrateShow() {
         poCrateUseModel(g, PO_CRATE_FILE, 'crate');
         poCrateObstacles = poCrateFootprintObstacles(PO_CRATE_FILE, S.x, S.z, 0, { poCrate: true });
         if (poCrateObstacles.length && typeof addObstacle === 'function') addObstacle(poCrateObstacles);
-      } else if (!want && poCrateGroup) {
+      } else if (want) {
+        poCrateGroup.userData.emptied = false;   // (the next delivery set down while the emptied one still stood there: a full crate again, gone from the pad when the forks take it)
+      } else if (poCrateGroup) {
+        // (he has just emptied it by hand: it stands there until he is well away, and is not gone from under his hands)
+        if (poCrateGroup.userData.emptied && !line && Math.hypot(state.botPos.x - poCrateGroup.position.x, state.botPos.z - poCrateGroup.position.z) < 24) { setTimeout(poCrateShow, 1500); return poCrateGroup; }
         scene.remove(poCrateGroup);
         poCrateGroup = null;
         if (poCrateObstacles.length && typeof worldObstacles !== 'undefined') {
@@ -234,6 +238,17 @@ if (typeof wsFetchSupplies === 'function') {
       return crateBaseFetch(def, job);
     };
 }
+// Up to the crate, both hands along the edge of its lid while he works it open (he stood a step off with hanging arms and the crate was gone)
+async function poCrateOpenByHand(c) {
+      const g = poCrateGroup; if (!g || typeof setKeloReach !== 'function' || typeof keloGroup === 'undefined' || !keloGroup) return;
+      const b = new THREE.Box3().setFromObject(g), p = state.botPos, m = b.getCenter(new THREE.Vector3()), side = Math.abs(p.x - m.x) / (b.max.x - b.min.x) > Math.abs(p.z - m.z) / (b.max.z - b.min.z), sx = Math.sign(p.x - m.x) || 1, sz = Math.sign(p.z - m.z) || 1;
+      await keloGoTo(side ? { x: (sx > 0 ? b.max.x : b.min.x) + sx * 0.5, z: m.z } : { x: m.x, z: (sz > 0 ? b.max.z : b.min.z) + sz * 0.5 }, 8000, 0.2);
+      state.botRotY = Math.atan2(side ? -sx : 0, side ? 0 : -sz); const l = new THREE.Vector3(), r = new THREE.Vector3(), t0 = Date.now(), y = Math.min(b.max.y + 0.03, keloGroup.position.y + 1.75);
+      const at = (o, k, t) => { const h = keloGroup.rotation.y, a = k * (0.22 + 0.1 * Math.sin(t / 1300)); o.set(side ? (sx > 0 ? b.max.x : b.min.x) : keloGroup.position.x + Math.cos(h) * a, y + 0.03 * Math.max(0, Math.sin(t / 380 + k)), side ? keloGroup.position.z - Math.sin(h) * a : (sz > 0 ? b.max.z : b.min.z)); return o; };
+      const fn = () => { const t = Date.now() - t0; return { l: at(l, 1, t), r: at(r, -1, t) }; };
+      setKeloReach(fn, 9000, { held: true }); try { await sleep(7000); } finally { clearKeloReach(fn); }
+      g.userData.emptied = true;
+    }
 // The forklift can't get to it three times running: he fetches it himself, as he would any parcel
 const PO_CRATE_TRIES = 3;
 async function poCrateCarryByHand() {
@@ -250,6 +265,8 @@ async function poCrateCarryByHand() {
         state.targetPos = { x: S.x + 1.6, z: S.z };
         renderAllUI();
         if ((await waitForArrival(90000)) === false || Math.hypot(state.botPos.x - S.x, state.botPos.z - S.z) > 3 || state.poCrate !== c) return false;
+        await poCrateOpenByHand(c);
+        if (state.poCrate !== c) return false;
         const w = workshopState(), k = c.name.toLowerCase();
         if (w.kept && w.kept[k] > 1) w.kept[k] -= 1; else if (w.kept) delete w.kept[k];
         state.poCrate = null;

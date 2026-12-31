@@ -372,26 +372,28 @@ function surfaceRealModel(root, file) {
 
 const _surfScale = new THREE.Vector3(), _surfQ = new THREE.Quaternion(), _surfP = new THREE.Vector3();
 // Every part of an item gets its real surface at its real size. The item stands alone here (not in the world yet).
-function surfaceItem(model, itemName) {
+function surfaceItem(model, itemName) { const S = surfaceItemSteps(model, itemName); let r; do r = S.next(); while (!r.done); return r.value; }
+function* surfaceItemSteps(model, itemName) {   // (part by part)
       if (!model) return model;
       if (typeof inferMaterials === 'function' && inferMaterials(itemName).includes('food')) return model;
       model.updateMatrixWorld(true);
       let seed = 0;
-      model.traverse(o => {
-        const m = o.isMesh && o.material;
-        if (!m || Array.isArray(m) || !m.isMeshStandardMaterial || (o.userData && o.userData.isLabel) || (o.userData && o.userData.realModel)) return;
+      const parts = []; model.traverse(o => { if (o.isMesh) parts.push(o); });
+      for (const o of parts) {
+        const m = o.material;
+        if (!m || Array.isArray(m) || !m.isMeshStandardMaterial || (o.userData && o.userData.isLabel) || (o.userData && o.userData.realModel)) continue;
         if (!m.userData.surfaceKey) {
-          if ((m.map && !m.userData.material) || m.normalMap) return; // it has its own picture
+          if ((m.map && !m.userData.material) || m.normalMap) continue; // it has its own picture
           const key = surfaceOfPart(m, itemName, false);
-          if (!key || !SURFACES[key]) return;
+          if (!key || !SURFACES[key]) continue;
           surfaceDress(m, key);
         }
         if (SURFACES[m.userData.surfaceKey].soft) model.userData.soft = true;
-        if (m.userData.ownUVs) return; // a printed page keeps its print
+        if (m.userData.ownUVs) continue; // a printed page keeps its print
         o.matrixWorld.decompose(_surfP, _surfQ, _surfScale);
         const g = surfaceUVs(o.geometry, m.userData.surfaceKey, _surfScale, ++seed);
-        if (g !== o.geometry) { if (!o.userData.sharedGeometry) o.geometry.dispose(); o.geometry = g; }
-      });
+        if (g !== o.geometry) { if (!o.userData.sharedGeometry) o.geometry.dispose(); o.geometry = g; yield; }
+      }
       return model;
     }
 

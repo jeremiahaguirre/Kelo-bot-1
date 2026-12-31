@@ -1,4 +1,41 @@
-## START HERE: open work for the successor (coordinator, 2026-12-30)
+## START HERE: LA surfaces #7 (2026-12-30), branch fix/la-surfaces5 (from fix/la-surfaces4 e5b6b31f4)
+**Done** (sheet 5's list)
+- **Walls** (js/look.js lookWeatherMaterial): render, stone, brick and concrete weather by a soft noise, no square patches and no straight streaks; boards keep theirs by the board. Home compared at 13 h (town, farm, house, north 1): brightness 91.6/92.5, 207.8/207.6, the other two the same. Stucco picture laid 1 x 6.
+- **Street kit**: `tools/blender/buildings/la_street_kit.py` -> la-kit/street.glb (294 KB), put out by `laPatioSet` in js/lapatio.js (`piece`, `pieces`, `shapes`, `done`): cash machine (keys where laAtm puts his hand), string lights' posts and bulbs, boulevard lamps, benches, bins, bicycle stands, bank columns, cornice, windows, towels, the arcade's crane machines, air hockey, rolling lanes. kb.finish has `smooth` and `uvs` now.
+- **Bank**: portico, dentils, tall bronze windows, panels of cast stone, steps he can stand on whole.
+- **Surf shop and beach**: real boards (laBoardUp) and tees on hangers from laGarmentStock, front in weathered cedar; parasols of the kit on the sand; sand less yellow-green.
+- **Planters**: `la_garden.py`, `la_garden_leaves.py` -> garden.glb (42 KB), la_garden_leaves.webp (154 KB): agave, lavender, dusty miller, pittosporum, one drawing (laGardenPlants, js/laland.js).
+- **Arcade** (`laArcadeRest`, js/lacoast.js): 90 cabinets with game pictures, carpet, light tubes, prizes. His aisles are kept clear (test).
+- **Rain**: palms throw only a dim shadow in it (shadowSoftness, js/realism.js); at home too.
+- `laSeenNear` (js/lacoast.js): small goods are drawn only from near.
+- **Trap found**: `matrix.toArray()` without a list, once, makes three.js's own toArray (every bone, every frame) some 0.4 ms a frame slower. Use `matrix.elements.slice()`.
+- `scripts/la-sheet.py` makes the sheet from two open la-live.cjs.
+- **Frames** against trial/update4c 50a6c5b76 (perf-same, 200 frames, one browser of each, both orders, mean; one run is good to some 3 %; drawing on the card left out): High street +0.3 %, beach 0; Medium street +1.6 %, beach -2.2 %; Low street +0.3 %, beach -0.4 %. Triangles High level, Low 1051k -> 938k (street). After these runs only two colours of the kit were changed.
+- **Loading**: three new files, 492 KB. Saves from main 5a82af394, at home and in LA: 0 page errors, the compared state the same. Smoke 174 models, 0 page errors, both builds made.
+- **Used live** (`scripts/la-use.cjs`, he is set down a few metres off): his palm comes within 10 cm of the cash machine's keys (6 cm to the old screen on live); in the arcade he walks to a cabinet and plays. The arcade visit's end was not waited for.
+- **Seen**: High all; Medium and Low by day; both in falling rain. Rain on Low and Medium was seen before the dim shadows went in; the panes in the rain only in passing.
+- **Not looked at**: painted metal very close, the arcade by night, the new things at night.
+**Still wrong**: on High the bank's step fronts are dark and veined in the shade; the people's plain bodies stand out more now (LA days'); planters on the boulevard are small from afar.
+**Not mine**: the grey clouds with a dark core are the home's sky (js/realism.js buildRealisticClouds, updateCloudLight: undersides at 0.78 and shade colour over a bright sky): not touched.
+
+## LA surfaces #6 (2026-12-30), branch fix/la-surfaces4 (fix/la-surfaces3 aca1c9bf6 + trial/update4c 238318227)
+**Done**
+- **Join** 178b36848. The night photo's lamps: `nightSky` (js/realism.js) stays, the trial's envNightTop is gone. A palm that fades before the lens leaves the row drawn by distance too (`laSpread` watches the row's version). Not seen in play: that fading palm.
+- **Shade** (`LA_SHADE`, js/realism.js): added to the one hemisphere light by day in LA, so it costs nothing; none by night, none while he or the lens is in a room (fades over 1.7 s). Grey card, level, part of the full sun (`scripts/la-shade.cjs`, needs la-live): 13:00 winter 9/16/23 % -> 20/25/30 %; summer 9:03 7/14/21 -> 19/23/28 %, 13:00 0/9/13 -> 16/20/23 %. At 9:00 and 17:00 in winter the shade already had 60 to 90 % of the low sun. fix/la-studio2's `laBounceLit` adds the ground's light a second time on the lot's walls: at that join take it out or set its LA_BOUNCE_GROUND to 0, then look.
+- **Lime band**: the whole foot of the hills up to 8 u was lawn green (js/lamap.js laGroundGeometrySteps); now dry land.
+- **Patio kit**: `js/lapatio.js`, `tools/blender/buildings/la_patio_kit.py` -> la-kit/patio.glb (78 KB): parasols, bistro chairs, awnings at ice cream, stalls, surf shop, cafe. Two drawings a place, colours on the corners, sun shines through the cloth.
+- **Painted walls**: `laPaintWall`, `laWallUVs` (js/lamap.js): fine stucco beige_wall_002 (a 4:1 strip, repeat 1 x 4) at real size; they had the home's rough plaster at twice its size. Small things are plain paint, gloss or matt only: another roughness is another draw (js/twins.js), that cost 4 % on High until it was cured.
+- The bank's doors; shop floors 2 cm inside their walls (they shone through at the foot).
+- Loading: +78 KB kit, +69 KB stucco, -79 KB (beige_wall_001 is gone).
+**Still wrong, seen on sheet 5** (`.claude/handoffs/la-surfaces-sheet-5.jpg`)
+1. Near by, the stucco's grain is drawn out upwards, like rain on the wall (its relief is about 1.6 times longer in height: try repeat 1 x 6), and faint square streaks stand on shaded walls (the weathering in js/look.js lookWeatherMaterial).
+2. The ATM is a black block with a green square; the string lights' posts are thick black poles; the bulbs have corners when near.
+3. The three foam boards before the surf shop are capsules, its rail of tees a row of flat boards.
+4. Sand under the pier is greenish. Sand umbrellas on the beach (js/lacoast.js) are still cones: the kit's parasol fits.
+5. White columns and trims of the bank are quite plain.
+**Not looked at**: Medium at all; wet on Low and Medium and in falling rain; arcade inside; painted metal close. Low: looked at by day only, timed before the last change (the roughness classes).
+
+## Older list (coordinator, before LA surfaces #6)
 1. The studio lot's outsides (stage walls, pipes, lamps, casting offices, gate) are LA studio #6's (fix/la-studio2, merges 7bb357b5a). The stages' painted names (`laWallPaint`, js/lastudio.js) were done here after 7bb357b5a: theirs to take or replace.
 2. Go on with point 7 outside the lot (list under "After READY 3", NOT looked at close), then the wet on Low and Medium and in falling rain.
 3. Then the join with fix/la-station 75174352 (conflicts js/lacity.js, .gitignore; and `LA_TRACKS` and the plants' keep-out beside its hill), looking at fix/la-days2 fd8b875's shadow lines (Sunset Threads, Bright Byte at 10:00). `laTownJoin` joins `castWall` too: look at the new tunnel with it.

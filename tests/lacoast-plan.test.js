@@ -295,3 +295,9 @@ describe('LA coaster station', () => {
     assert.deepEqual(r.between, [], 'nothing across his way into the car');
   });
 });
+
+// He eats what a stall on the pier sold him right by the rail: never where a bench stands (the pretzel stall's shut him out, pretzel in hand)
+it('by the rail opposite every stall on the pier there is room for him beside the benches', () => {
+  const out = runInCtx(laCtx(), `(() => { const PL = laPierPlan(), W = { pier: PL }; return JSON.stringify(laPierRidesPlan(PL).stalls.map(s => { const r = laPierRail(W, s.x); return [s.id, r.x - s.x, Math.min(...LA_PIER_BENCH.at.map(b => Math.abs(PL.walk.a.x + b - r.x) - LA_PIER_BENCH.half)), r.z < PL.walk.b.z - 1]; })); })()`);
+  for (const [id, off, gap, on] of JSON.parse(out)) { assert.ok(Math.abs(off) < 2.4, id + ' ' + off); assert.ok(gap > 0.85, id + ' ' + gap); assert.ok(on, id); }
+});

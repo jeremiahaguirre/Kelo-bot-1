@@ -420,7 +420,7 @@ describe('Kuber headlamps: a real light, not a cone', () => {
     const o = JSON.parse(r);
     assert.equal(o.made, true, 'the light is made dark with the town');
     assert.equal(o.onCar, true, 'it rides on the Kuber');
-    assert.ok(Math.abs(o.front - 3.5) < 1e-9, 'at the front of the car');
+    assert.ok(o.front > 3.6 && o.front < 4, 'just before the nose of the car, not inside it: ' + o.front);
     assert.ok(Math.abs(o.y - 1.2) < 1e-9, 'at headlamp height');
     assert.equal(o.day, 0, 'dark in daylight');
     assert.ok(o.fading > 0 && o.fading < 900, 'fades in, no pop');
@@ -628,6 +628,21 @@ it('a short footbridge walk cannot set a hall arrival, and a retry can finish', 
     return [...blocked, await laLifeStop(), laTrip.inHall, laLifeNow.at];
   })()`);
   assert.deepEqual(Array.from(result), [false, false, 'stationBridge', true, true, 'station']);
+});
+
+it('asked for a Kuber to the station he takes one, not the footbridge; the street way shut, he still has the bridge', async () => {
+  const ctx = setup();
+  const result = await runInCtx(ctx, `(async () => {
+    Math.random = () => 0; indoorTrip.pos.x = 12060;
+    laWorld.places.stationBridge = laWorld.places.cafe;
+    const foot = { x: 5, z: 0, y: 1 };
+    laWorld.stationBridge = { plan: { sx: 100, foot }, up: [foot] };
+    laWalk = async pts => Object.assign(indoorTrip.pos, pts.at(-1));
+    const asked = [await laGoTo('station', laWorld, { kuber: true }), rides.join(), Boolean(laTrip.inHall)];
+    indoorTrip.pos.x = 12060; laLifeNow.at = null; laLifeNow.bridge = true;
+    return [...asked, await laGoTo('station', laWorld, { kuber: true }), rides.join(), laTrip.inHall];
+  })()`);
+  assert.deepEqual(Array.from(result), [true, 'station', false, true, 'station', true]);
 });
 
 it('does not count a studio gate arrival when the casting office is unreachable', async () => {

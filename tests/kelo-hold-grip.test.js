@@ -104,3 +104,24 @@ describe('Two-handed things: clear of his chest, between his palms, not lifted b
     assert.ok(wave.high < still.high + 0.05, `${wave.high} m against ${still.high} m`);
   });
 });
+
+describe('a sheet of paper unpinned high up on a board (the casting notice, BUG-740)', () => {
+  it('comes down to where he carries things, his palms on it all the way, not held over his eyes', () => {
+    const r = JSON.parse(runInCtx(kelo(), `(() => {
+      const obj = new THREE.Group(), m = new THREE.Mesh(new THREE.BoxGeometry(0.216 * PU, 0.279 * PU, 0.002 * PU), new THREE.MeshBasicMaterial());
+      m.position.y = 0.14 * PU; obj.add(m); obj.userData.inFist = false; carriedObject = obj; let z = 0, gap = 0, before = 0, step = 0, was = null; const b = new THREE.Box3(), v = new THREE.Vector3();
+      // (both hands: his arms are apart as he leans in to the board, js/garage.js garageBendTo)
+      keloHandoffSwap(null, obj, { from: new THREE.Vector3(0, 1.45 * PU, 0.35 * PU) });
+      for (let i = 0; i < 480; i++) {
+        T += 1 / 60; const walking = i > 150; if (walking) z += 2 / 60;
+        state.isWalking = walking; state.riding = null; state.botPos = { x: 0, z }; keloGroup.position.set(0, 0, z); keloGroup.rotation.set(0, 0, 0);
+        beginKeloPose(T); keloAnim.mode = walking ? 'walk' : 'idle'; finishKeloPose(T); keloGroup.updateMatrixWorld(true);
+        b.setFromObject(obj, true); if (i === 60) before = b.max.y; if (i > 60) { if (was !== null) step = Math.max(step, Math.abs(b.max.y - was)); was = b.max.y; }
+        if (i > 200) for (const h of [keloLeftHand, keloRightHand]) gap = Math.max(gap, b.distanceToPoint(keloGroup.localToWorld(keloPalmLocal(h, v))) / PU * 100);
+      }
+      return JSON.stringify({ top: b.max.y, eyes: keloHead.getWorldPosition(v).y, shoulder: KELO_SHOULDER.y, before, gap, step }); })()`));
+    assert.ok(r.top < r.shoulder + 0.02, 'its top is no higher than his shoulders: ' + JSON.stringify(r));
+    assert.ok(r.top > r.shoulder - 0.5, 'and not down at his knees: ' + JSON.stringify(r));
+    assert.ok(r.gap < 7, 'his palms stay on it: ' + JSON.stringify(r)); assert.ok(r.step < 0.05, 'and it comes down smoothly: ' + JSON.stringify(r));
+  });
+});

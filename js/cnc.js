@@ -427,7 +427,7 @@ function routerLean(pt) {
 // or he let go of it
 async function routerHandsOn(ctx, reach, ms = 2600) {
       if (!reach || typeof keloLeftHand === 'undefined' || typeof KELO_PALM !== 'number') { await ctx.wait(700); return false; }
-      const v = new THREE.Vector3(), off = (h, p) => (p ? h.localToWorld(v.set(0, -KELO_PALM, 0)).distanceTo(p) : 0);
+      const off = keloPalmOff;
       for (let i = 0; i * 60 < ms; i++) {
         const p = reach.goal ? reach.goal() : reach();
         if (p && off(keloLeftHand, p.l) < 0.04 && off(keloRightHand, p.r) < 0.04) return true;

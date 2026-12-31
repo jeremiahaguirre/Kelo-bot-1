@@ -1,0 +1,12 @@
+// node pumps.cjs <out dir> [min share, 0.2] [list]: from trace.js's lines, each time the lens goes in and out again (or out and in) within 4 s, by the tester's own rule (0.8 u from his feet)
+// and by what the eye sees: his size in the picture (distance and field of view) changed by more than that share and back
+const fs=require('fs'),[d,sh='0.2',list]=process.argv.slice(2),R=[];
+for(const l of fs.readFileSync(d+'/log.txt','utf8').split('\n')){const i=l.indexOf('WATCH T ');if(i<0)continue;const [a,card]=l.slice(i+8).split(' | '),q=a.split(' ').map(x=>isNaN(x)?x:+x),o={t:q[0],d:q[1],fov:q[2],k:q.slice(3,6),c:q.slice(6,9),card};o.f=a.slice(a.indexOf(' on')+1);const g=n=>{const m=o.f.match(new RegExp('(?:^| )'+n+' (\\S+)'));return m?m[1]:null;};o.g=g;const h=[o.k[0],o.k[1]+1.1,o.k[2]];o.h=Math.hypot(o.c[0]-h[0],o.c[1]-h[1],o.c[2]-h[2]);o.s=Math.log(o.h*Math.tan(o.fov*Math.PI/360));R.push(o);}
+function turns(val,lim){const E=[];let hi=null,lo,dir=0,a;for(const r of R){const v=val(r);if(hi===null){hi=lo=r;a=r;continue;}if(v>val(hi))hi=r;if(v<val(lo))lo=r;
+ if(dir>=0&&v<val(hi)-lim){if(dir>0&&r.t-a.t<4)E.push({from:p,mid:hi,to:r,way:'out-in'});p=lo;dir=-1;a=r;p=hi;hi=lo=r;}else if(dir<=0&&v>val(lo)+lim){if(dir<0&&r.t-a.t<4)E.push({from:p,mid:lo,to:r,way:'in-out'});p=lo;dir=1;a=r;hi=lo=r;}}return E;}
+let p=null;const A=turns(r=>r.d,0.8);p=null;const B=turns(r=>r.s,+sh);
+const what=e=>{const m=e.mid;return [m.g('ride')!=='0'?'rides '+m.g('ride'):m.g('trip')==='1'?'inside trip':m.g('la')!=='0'?'la-'+m.g('la'):m.g('in')==='1'?'indoors':m.g('on')==='0'||m.f.startsWith('on0')?'own view':'on foot'][0];};
+const by=E=>{const m={};for(const e of E){const w=what(e);m[w]=(m[w]||0)+1;}return Object.entries(m).sort((a,b)=>b[1]-a[1]).map(([k,v])=>k+' '+v).join(', ');};
+let foot=0,ride=0;for(let i=1;i<R.length;i++){const m=Math.hypot(R[i].k[0]-R[i-1].k[0],R[i].k[2]-R[i-1].k[2]);if(m<2)R[i].g('ride')!=='0'?ride+=m:foot+=m;}
+console.log(d.split('/').pop(),'seconds',R.length/10|0,'| u on foot',foot|0,'driven',ride|0,'| tester rule',A.length,'('+by(A)+')\n   | his size by',sh,':',B.length,'('+by(B)+')');
+if(list)for(const e of (list==='a'?A:B)){const f=e.from||e.mid;console.log(f.t.toFixed(1),e.mid.t.toFixed(1),e.to.t.toFixed(1),e.way,'d',f.h.toFixed(1),e.mid.h.toFixed(1),e.to.h.toFixed(1),'size',((Math.exp(-(e.mid.s-f.s))-1)*100).toFixed(0)+'%',((Math.exp(-(e.to.s-e.mid.s))-1)*100).toFixed(0)+'%','|',what(e),'|',e.mid.k.map(v=>v.toFixed(1)).join(','),'|',(e.mid.card||'').slice(0,40));}

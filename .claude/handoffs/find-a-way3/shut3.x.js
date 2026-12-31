@@ -1,0 +1,12 @@
+const say = (k, o) => window.__notes.push('SHUT ' + k + ' ' + JSON.stringify(o)); await wait(4000);
+const f = v => +v.toFixed(2); WAY.LONG_MS = 60000;
+let was = null; const lg = wayLetGo; wayLetGo = function () { if (wayOut.since) say('letgo', [Math.round((performance.now() - wayOut.since) / 1000), wayOut.n, f(state.botPos.x), f(state.botPos.z), (new Error().stack || '').split('\n').slice(2, 4).map(s => s.trim().replace(/\(.*/, ''))]); return lg(); };
+const wk = wayKeep; wayKeep = function (t) { const r = wk(t); say('KEEP', [r, Math.round((performance.now() - wayOut.since) / 1000)]); return r; };
+let holds = 0; const wh = wayHold; wayHold = function (why, now) { const r = wh(why, now), T = state.targetPos; holds++; if (holds < 4 || holds % 10 === 0) say('hold', [why, r, wayOut.n, Math.round((performance.now() - wayOut.since) / 1000), f(state.botPos.x), f(state.botPos.z), f(Math.hypot(state.botPos.x - T.x, state.botPos.z - T.z))]); return r; };
+const mat = new THREE.MeshStandardMaterial(), box = (x, z, w, d) => { const m = new THREE.Mesh(new THREE.BoxGeometry(w, 1.6, d), mat); m.name = 'shutbox'; m.position.set(x, keloFloorAt(x, z) + 0.8, z); scene.add(m); m.updateMatrixWorld(true); return m; };
+const C = window.__at || [-25, 14], K = { cover: () => [box(C[0], C[1], 1.8, 1.8)], ring: () => [box(C[0] - 2, C[1], 0.2, 4.2), box(C[0] + 2, C[1], 0.2, 4.2), box(C[0], C[1] - 2, 4.2, 0.2), box(C[0], C[1] + 2, 4.2, 0.2)], small: () => [box(C[0] - .6, C[1], 0.15, 1.35), box(C[0] + .6, C[1], 0.15, 1.35), box(C[0], C[1] - .6, 1.35, 0.15), box(C[0], C[1] + .6, 1.35, 0.15)], post: () => [box(C[0] + 0.35, C[1], 0.2, 0.2)], pair: () => [box(C[0] + 0.45, C[1], 0.2, 2.2), box(C[0] - 0.45, C[1], 0.2, 2.2)] };
+put(C[0], C[1] - 4.5); const L = K.ring(); await wait(9000); state.isBusy = true; state.moodTitle = 'Walking to the spot'; const t0 = Date.now(); let end = null; walkThere({ x: C[0], z: C[1] }, 'the spot').then(r => end = r); while (!wayOut.on && Date.now() - t0 < 30000) await wait(200);
+const info = w => say(w, [f(state.botPos.x), f(state.botPos.z), 'd', f(Math.hypot(state.botPos.x - C[0], state.botPos.z - C[1])), 'radius', f(arrivalRadius(state.targetPos)), 'on', wayOut.on, 'since', Math.round((performance.now() - wayOut.since) / 1000), 'n', wayOut.n, end, state.moodTitle]);
+info('waits'); L.forEach(m => scene.remove(m)); const B = box(C[0], state.botPos.z > C[1] ? C[1] + 0.3 : C[1] - 0.3, 3.6, 3.9); solidLookAnew(C[0], C[1]);
+for (let i = 0; i < 9 && end === null; i++) { await wait(30000); info('later'); }
+return 1;

@@ -48,7 +48,8 @@ let chunkFrameMs = 0;
 // and again for the shadow map (with the same camera), so a chunk decides both here.
 // (busyAt, changedAt: never yet. With 0 there everything counted as just changed until the page was 15 s old, and nothing was joined till then)
 class KeloChunkLayers extends THREE.Layers {
-  constructor(chunk, mask) { super(); this.mask = mask; this.chunk = chunk; this.gen = -1; this.sig = NaN; this.sigMask = mask; this.sigCast = null; this.busyAt = this.changedAt = -Infinity; this.nofog = false; this.shadowPart = null; this.shadowLeftAt = 0; this.shadowLone = 0; this.picturePart = null; this.pictureLone = 0; this.pictureLeftAt = 0; this.twin = null; }
+  constructor(chunk, mask) { super(); this.mask = mask; this.chunk = chunk; this.gen = -1; this.sig = NaN; this.sigMask = mask; this.sigCast = null; this.busyAt = this.changedAt = -Infinity; this.nofog = false; this.shadowPart = null; this.shadowLeftAt = 0; this.shadowLone = 0; this.picturePart = null; this.pictureLone = 0; this.pictureLeftAt = 0; this.twin = null;
+    this.joinMesh = null; this.joinAt = this.joinN = this.joinFirst = 0; this.joinSig = NaN; this.joinCast = false; }   // (where its triangles lie in the joined shape: chunkTrim)
   test(layers) {
     if ((this.mask & layers.mask) === 0) return false;
     const c = this.chunk;
@@ -76,7 +77,7 @@ function chunkGet(key) {
       let c = chunkMap.get(key);
       if (!c) {
         c = { key, entries: [], box: new THREE.Box3(), viewBox: new THREE.Box3(), inView: true, inRange: true, shadow: true, dist: 0,
-          gen: 0, proxy: null, proxyOn: false, changedAt: performance.now(), mergeable: true, shadowJoined: null, shadowTriedAt: 0, shadowBuiltAt: 0, pictureJoined: null, pictureTriedAt: 0, pictureBuiltAt: 0 };
+          gen: 0, proxy: null, proxyOn: false, changedAt: performance.now(), mergeable: true, wanted: false, loose: 0, joinedAtFirst: 0, shadowJoined: null, shadowTriedAt: 0, shadowBuiltAt: 0, pictureJoined: null, pictureTriedAt: 0, pictureBuiltAt: 0 };
         chunkMap.set(key, c);
       }
       return c;
@@ -135,12 +136,17 @@ function chunkConsider(o) {
     }
 
 function chunkPlace(e, c) {
-      if (e.chunk) { const i = e.chunk.entries.indexOf(e); if (i >= 0) e.chunk.entries.splice(i, 1); chunkDirty(e.chunk); chunkRefreshBox(e.chunk); }
+      if (e.chunk) { const i = e.chunk.entries.indexOf(e); if (i >= 0) e.chunk.entries.splice(i, 1); }
+      const was = e.chunk;
       e.chunk = c;
-      if (!c) { e.obj.traverse(o => { if (o.layers instanceof KeloChunkLayers) o.layers.chunk = null; }); return; }
+      if (was) e.obj.traverse(o => { if (o.layers instanceof KeloChunkLayers) o.layers.chunk = null; });
+      if (was) { if (was.proxy) chunkTrim(was); else chunkDirty(was); chunkRefreshBox(was); }
+      if (!c) return;
       c.entries.push(e);
       chunkRefreshBox(c);
-      chunkDirty(c);
+      // (joined already: what comes draws itself, until so many have come that joining anew is worth it)
+      let n = 0; if (c.proxy) e.obj.traverse(o => { if (chunkDrawable(o)) n++; });
+      if (c.proxy && (c.loose += n) <= CHUNK_LOOSE) c.shapesOf = -1; else chunkDirty(c);
       e.obj.traverse(o => chunkTag(o, c));
     }
 
@@ -170,10 +176,32 @@ function chunkDirty(c) {
       c.gen++;
     }
 
+// One thing of a joined chunk moved, turned, was hidden or taken away: only its own triangles go out of the joined shape (drawn together to a point), and it
+// draws itself from now on. The whole chunk used to fall apart for that, for the 4 seconds of quiet and the joining after it: 3000 draws a frame for 400, 45 ms for
+// 14, by the packing shed every 13 seconds. After CHUNK_LOOSE of them it is joined anew
+const CHUNK_LOOSE = 60;
+function chunkTrim(c) {
+      const seen = new Map([[scene, true]]), shown = o => { if (!o) return false; let s = seen.get(o); if (s === undefined) seen.set(o, s = o.visible && shown(o.parent)); return s; };
+      const keep = [], out = [];
+      for (const o of c.proxySources) { const L = o.layers; (L.chunk === c && L.gen === c.gen && L.mask === 1 && o.castShadow === L.joinCast && chunkMeshSig(o) === L.joinSig && shown(o) ? keep : out).push(o); }
+      c.entries.forEach(e => { e.merged = undefined; });   // (counted anew)
+      if (!out.length) return;
+      // (what is gone or out of sight is no draw more. Joined anew too when little of it is left: its emptied triangles are still gone through)
+      for (const o of out) if (shown(o)) c.loose++;
+      if (c.loose > CHUNK_LOOSE || keep.length < c.joinedAtFirst / 4) { chunkDirty(c); return; }
+      for (const o of out) {
+        const L = o.layers, I = L.joinMesh.geometry.index;
+        I.array.fill(L.joinFirst, L.joinAt, L.joinAt + L.joinN); I.addUpdateRange(L.joinAt, L.joinN); I.needsUpdate = true;
+        L.gen = -1; L.joinMesh = null;
+      }
+      c.proxySources = keep; c.proxyParts = keep.length;
+    }
+
 function chunkDropProxy(c) {
       if (!c.proxy) return;
       c.proxy.children.forEach(m => m.geometry.dispose());
       chunkProxyRoot.remove(c.proxy);
+      c.proxySources.forEach(o => { if (o.layers.joinMesh && o.layers.gen === c.gen) o.layers.joinMesh = null; });
       c.proxy = null;
       c.proxySources = null;
       c.proxyOn = false;
@@ -248,16 +276,16 @@ function chunkCheck(now) {
           if (s !== L.sig) {
             // (a leafy top swaying in the wind, wind.js: kept out of merges, but its few tenths of a unit
             // don't need the box measured again; CHUNK_MARGIN covers them)
-            if (L.sig === L.sig) { L.busyAt = L.changedAt = L.changedAt === -Infinity ? now - CHUNK_BUSY_MS + CHUNK_ONCE_MS : now; if (chunkJob && chunkJob.c === c) chunkJobDrop(); if (!m.userData.windBase) moved = true; if (inProxy) stale = true; }
+            if (L.sig === L.sig) { L.busyAt = L.changedAt = L.changedAt === -Infinity ? now - CHUNK_BUSY_MS + CHUNK_ONCE_MS : now; if (chunkJob && chunkJob.group.userData.joining?.has(m)) chunkJobDrop(); if (!m.userData.windBase) moved = true; if (inProxy) stale = true; }
             L.sig = s;
           }
           // (its shadow switched on or off, as the small things' is by how near the lens is (js/realism.js): nothing to the picture)
           if (m.castShadow !== L.sigCast) {
-            if (L.sigCast !== null) { L.busyAt = now; if (inProxy) stale = true; if (chunkJob && chunkJob.c === c) chunkJobDrop(); }
+            if (L.sigCast !== null) { L.busyAt = now; if (inProxy) stale = true; if (chunkJob && chunkJob.group.userData.joining?.has(m)) chunkJobDrop(); }
             L.sigCast = m.castShadow;
           }
           // (put on another layer: only hidden, or shown again, as it was. A merge it is in would still show it)
-          if (L.mask !== L.sigMask) { L.sigMask = L.mask; if (inProxy) stale = true; if (chunkJob && chunkJob.c === c) chunkJobDrop(); }
+          if (L.mask !== L.sigMask) { L.sigMask = L.mask; if (inProxy) stale = true; if (chunkJob && chunkJob.group.userData.joining?.has(m)) chunkJobDrop(); }
         });
         // A merged part that is hidden now (it, or a group above it) would still show in the merge
         if (c.proxy && e.merged !== undefined && e.mergedGen === c.gen && merged < e.merged) stale = true;
@@ -268,7 +296,7 @@ function chunkCheck(now) {
           if (e.box.isEmpty()) e.box.setFromCenterAndSize(e.home, chunkView.v.set(0.01, 0.01, 0.01));
           chunkRefreshBox(c);
         }
-        if (stale) chunkDirty(c);
+        if (stale) { if (c.proxy) chunkTrim(c); else chunkDirty(c); }
       }
     }
 
@@ -320,8 +348,9 @@ function chunkMergeable(o, c, now) {
       return true;
     }
 
-// (over frames, CHUNK_BUILD_MS each: a full chunk took 40 to 95 ms in one. Its real meshes are drawn until it is whole; anything
-// in it that changes meanwhile calls it off)
+// (over frames, CHUNK_BUILD_MS each: a full chunk took 40 to 95 ms in one. Its real meshes are drawn until it is whole; a mesh being joined
+// that changes meanwhile calls it off. One that is not joined does not: something always turning in the town did, so the town, seen from the
+// farm, was never joined and kept the chunks behind it waiting, 1000 to 3000 draws a frame each time he turned that way, 2026-12-30)
 const CHUNK_BUILD_MS = 2;
 let chunkJob = null;
 function chunkBuildProxy(c, now) { const steps = chunkProxySteps(c, now); let r; do r = steps.next(); while (!r.done); return r.value; }
@@ -331,7 +360,7 @@ function chunkJobDrop() {
       chunkJob = null;
     }
 function chunkJobWork() {
-      if (typeof frameFull === 'function' && frameFull('chunks')) return;   // (joining can wait for a frame with room, js/scene.js: with the others in the first seconds it made 30 to 45 ms)
+      if (typeof frameJoinWaits === 'function' && frameJoinWaits('chunks')) return;   // (joining can wait for a frame with room, js/scene.js: with the others in the first seconds it made 30 to 45 ms)
       const J = chunkJob, until = performance.now() + CHUNK_BUILD_MS;
       if (J.c.gen !== J.gen || J.c.proxy) return chunkJobDrop();
       do if (J.steps.next().done) { chunkJob = null; return; } while (performance.now() < until);
@@ -345,9 +374,9 @@ function* chunkProxySteps(c, now, group = new THREE.Group()) {
         if (!sets.has(key)) sets.set(key, []);
         sets.get(key).push(o);
       }));
-      group.matrixAutoUpdate = false; group.userData.still = true;
+      group.matrixAutoUpdate = false; group.userData.still = true; group.userData.joining = new Set([...sets.values()].filter(l => l.length > 1).flat());
       const nm = new THREE.Matrix3(), v = new THREE.Vector3();
-      const sources = [];
+      const sources = [], spots = [];
       let joined = 0;
       yield;
       for (const list of sets.values()) {
@@ -362,7 +391,7 @@ function* chunkProxySteps(c, now, group = new THREE.Group()) {
         names.forEach(n => { const a = g0.attributes[n]; arrays[n] = new a.array.constructor(verts * a.itemSize); });
         const root = sway ? new Float32Array(verts * 3) : null;
         const index = verts > 65535 ? new Uint32Array(idx) : new Uint16Array(idx);
-        let vo = 0, io = 0;
+        let vo = 0, io = 0; const places = [];
         for (const o of list) {
           const g = o.geometry, mw = o.matrixWorld, cnt = g.attributes.position.count;
           nm.getNormalMatrix(mw);
@@ -373,13 +402,14 @@ function* chunkProxySteps(c, now, group = new THREE.Group()) {
             else dst.set(src.length === cnt * s ? src : src.subarray(0, cnt * s), (vo) * s);
           });
           if (root) { const x = mw.elements[12], y = mw.elements[13], z = mw.elements[14]; for (let i = 0; i < cnt; i++) { root[(vo + i) * 3] = x; root[(vo + i) * 3 + 1] = y; root[(vo + i) * 3 + 2] = z; } }
-          const flip = mw.determinant() < 0;
+          const flip = mw.determinant() < 0, at = io;
           if (g.index) {
             const src = g.index.array, ic = g.index.count;
             for (let i = 0; i < ic; i += 3) { index[io++] = src[i] + vo; index[io++] = src[flip ? i + 2 : i + 1] + vo; index[io++] = src[flip ? i + 1 : i + 2] + vo; }
           } else {
             for (let i = 0; i < cnt; i += 3) { index[io++] = vo + i; index[io++] = vo + (flip ? i + 2 : i + 1); index[io++] = vo + (flip ? i + 1 : i + 2); }
           }
+          places.push([o, at, io - at, vo, chunkMeshSig(o)]);
           vo += cnt;
           yield;
         }
@@ -396,16 +426,21 @@ function* chunkProxySteps(c, now, group = new THREE.Group()) {
         mesh.userData.noShadow = mesh.userData.still = true;   // (still: made where it stands, js/matrixfast.js)
         if (typeof KeloProxyLayers !== 'undefined') mesh.layers = new KeloProxyLayers(c);
         group.add(mesh);
+        spots.push([mesh, places]);
         sources.push(...list);
         joined += list.length;
         yield;
       }
       if (!group.children.length) { c.mergeable = false; return false; }
       sources.forEach(o => { o.layers.gen = c.gen; });
+      for (const [mesh, places] of spots) for (const [o, at, n, first, sig] of places) { const L = o.layers; L.joinMesh = mesh; L.joinAt = at; L.joinN = n; L.joinFirst = first; L.joinSig = sig; L.joinCast = mesh.castShadow; }
+      c.loose = 0; c.joinedAtFirst = joined;
       chunkProxyRoot.add(group);
       c.proxy = group;
       c.proxyParts = joined;
       c.proxySources = sources;
+      group.userData.joining = null;
+      chunkTrim(c);   // (moved or hidden while the others were being joined, and not looked at since: out again)
       return true;
     }
 
@@ -434,7 +469,7 @@ function chunkFrame(now) {
       if (V.shadowOk) V.shadow.setFromProjectionMatrix(V.m.multiplyMatrices(sc.projectionMatrix, sc.matrixWorldInverse));
       if (typeof sightFrame === 'function') sightFrame(camera, V.frustum, now);   // (what the walls round the lens hide: js/roomsight.js)
       const far = chunkDrawDistance(), cam = camera.position, walled = typeof sight !== 'undefined' && sight.on;
-      let build = null;
+      let build = null, later = null;
       chunkMap.forEach(c => {
         if (c.box.isEmpty()) { c.inView = false; c.shadow = false; c.proxyOn = false; return; }
         c.dist = c.box.distanceToPoint(cam);
@@ -442,14 +477,18 @@ function chunkFrame(now) {
         c.inRange = c.dist < far;
         c.shadow = !V.shadowOk || V.shadow.intersectsBox(V.box.copy(c.box).expandByScalar(CHUNK_SHADOW_MARGIN));
         const wantProxy = c.dist > CHUNK_PROXY_NEAR && now - c.changedAt > CHUNK_QUIET_MS;
-        if (wantProxy && !c.proxy && c.mergeable && c.inView && c.inRange && (!build || c.dist < build.dist)) build = c;
+        if (wantProxy && !c.proxy && c.mergeable && c.inRange) {
+          if (c.inView) { c.wanted = true; if (!build || c.dist < build.dist) build = c; }
+          else if (c.wanted && (!later || c.dist < later.dist)) later = c;
+        }
         c.proxyOn = Boolean(wantProxy && c.proxy);
         // (on for the shadow pass too: a merged chunk off screen can still throw a shadow into view)
         if (c.proxy) c.proxy.visible = c.proxyOn && ((c.inView && c.inRange) || c.shadow);
       });
-      // One merge every few frames, nearest first
+      // One merge every few frames, nearest first; what he looked away from before it was joined after that, once, so that it is ready when he looks back
+      if (!build) build = later;
       if (chunkJob) chunkJobWork();
-      else if (build && --chunkBuildWait <= 0) { chunkBuildWait = 3; const group = new THREE.Group(); chunkJob = { c: build, gen: build.gen, group, steps: chunkProxySteps(build, now, group) }; }
+      else if (build && --chunkBuildWait <= 0) { chunkBuildWait = 3; build.wanted = false; const group = new THREE.Group(); chunkJob = { c: build, gen: build.gen, group, steps: chunkProxySteps(build, now, group) }; }
       // The merged trees follow their materials (seasons recolour, leaves fall)
       chunkSwayClones.forEach((m, src) => { m.color.copy(src.color); m.visible = src.visible; m.opacity = src.opacity; });
       chunkFrameMs = performance.now() - t0;

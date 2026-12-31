@@ -67,7 +67,7 @@ function waitForArrival(timeoutMs = 15000) {
       const goal = { x: state.targetPos.x, z: state.targetPos.z };
       timeoutMs = keloWalkTime(goal, timeoutMs);
       return new Promise(resolve => {
-        let last = Date.now(), spent = 0;
+        let last = Date.now(), spent = 0, shut = 0; waitForArrival.need = false;
         // (a walk something waits for is not turned back in the snow: js/seasons.js)
         const awaited = n => { if (typeof snowWalkAwaited === 'function') snowWalkAwaited(n); };
         const done = there => { awaited(-1); resolve(there); };
@@ -76,6 +76,11 @@ function waitForArrival(timeoutMs = 15000) {
           const now = Date.now();
           // (through deep snow he is slower, and so is the clock: js/seasons.js)
           // (seeing to his snowshoes or the farm's gate, he walks to and fro on his own account: js/holds.js)
+          // (a shut way: a minute of it at the most when he is thirsty, hungry or due in bed, js/needs.js. The job is tried again like any that could not be done)
+          if (typeof wayWaiting === 'function' && wayWaiting()) {
+            shut += now - last;
+            if (shut > NEED_WAIT_MS && needOverWaiting(now)) { waitForArrival.need = true; state.targetPos = { x: state.botPos.x, z: state.botPos.z }; done(false); return; }
+          }
           if (typeof keloSeeingTo === 'function' && keloSeeingTo()) { last = now; setTimeout(check, 250); return; }
           spent += (now - last) * (typeof snowWalkClock === 'function' ? snowWalkClock() : 1);
           last = now;

@@ -4,6 +4,7 @@
 
 // (out of town, just north of the vehicle yard: SITE.scooterDock, js/sitedata.js)
 const SCOOTER_DOCK = SITE.scooterDock;
+const SCOOTER_PLUG_UNDER = 50;   // (% of its battery: under that it goes on the cable when he brings it home)
 const SCOOTER_NAME = 'Stand-up electric scooter';
 
 function scooterDockSlots() {
@@ -363,7 +364,7 @@ async function scooterToDock(v, label = 'Returning e-scooter to house dock') {
       if (typeof returnVehicleHome === 'function') {
         const ok = await returnVehicleHome(sc);
         if (ok) {
-          sc.plugged = true;
+          if (scooterCharge(sc) < SCOOTER_PLUG_UNDER) sc.plugged = true;
           scooterDockShow(sc);
           return true;
         }

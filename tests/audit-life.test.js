@@ -289,6 +289,7 @@ const BUILD = `
 `;
 test('BUG-90: a build is only made at the bench and set down where he got to; the materials stay his', async () => {
   const r = await scene(`${BUILD}
+    projectLayOnBench = () => false;   // (its measuring needs the real shapes: tests/soft-or-hard.test.js)
     const mats = state.belongings.length;
     blockWalks();
     const noBench = [await buildProject('p1'), state.projects[0].status, state.belongings.length === mats];

@@ -231,6 +231,8 @@ function keloLocomote(dist, dt, t) {
         return [Math.sin(m.heading), Math.cos(m.heading), 0];
       }
       let wantX = dx, wantZ = dz;
+      // (on a way his own body found, js/findaway.js wayBody, he keeps as near to things as that way does: with all his room he was held between two of them)
+      const onBodyWay = !state.riding && typeof walkSqueezeTo !== 'undefined' && Boolean(walkSqueezeTo && walkSqueezeTo.body);
       const straight = state.riding && (state.ridingMode === 'water' || state.ridingMode === 'air');
       if (!straight) {
         const look = gait && gait.lookahead ? gait.lookahead : KELO_GAIT.lookahead;
@@ -243,7 +245,7 @@ function keloLocomote(dist, dt, t) {
       }
       // Looking ahead: if where he will be in a moment is too close to something solid, ease away from it
       // (not in the last few units: there he brakes onto the spot, often right beside a wall)
-      if (!straight && typeof worldObstacles !== 'undefined' && m.speed > 0.8 && dist > 4) {
+      if (!straight && typeof worldObstacles !== 'undefined' && m.speed > 0.8 && dist > 4 && !onBodyWay) {
         const ahead = Math.min(2.2, m.speed * 0.32);
         const fx = p.x + Math.sin(m.heading) * ahead, fz = p.z + Math.cos(m.heading) * ahead;
         const goal = walkGoalFor(state.targetPos);
@@ -251,7 +253,7 @@ function keloLocomote(dist, dt, t) {
         const wide = Math.max(KELO_RADIUS + 0.25, typeof pathLoadNeed === 'function' ? pathLoadNeed() : 0);
         const things = typeof obstaclesNear === 'function' ? obstaclesNear(fx, fz) : worldObstacles, cows = !state.riding && typeof farm2CowsAt === 'function' ? farm2CowsAt(fx, fz, 4) : null;   // (a cow that stands in his way: round her, no way is planned by where they stand)
         for (const o of cows ? things.concat(cows) : things) {
-          if (typeof obstacleHoldsTarget === 'function' && obstacleHoldsTarget(o, state.targetPos)) continue;
+          if (typeof obstacleHoldsTarget === 'function' && obstacleHoldsTarget(o, state.targetPos) || typeof walkRoomUnder === 'function' && walkRoomUnder(o)) continue;
           // Not the thing he is walking up to (a building whose door is his goal)
           if (obstacleProbe(o, goal.x, goal.z).d < KELO_RADIUS + 0.4) continue;
           // Distance from its edge (boxes and circles alike, js/scene.js obstacleProbe)
@@ -358,7 +360,7 @@ function keloLocomote(dist, dt, t) {
       const x0 = p.x, z0 = p.z, pieces = Math.max(1, Math.ceil(step / KELO_SUBSTEP)), piece = step / pieces;
       // (the small circles of drawn things are for his planner: the things themselves stop him, js/solid.js)
       // (only what this step can come to: every piece of it asked all 505 of them, three times over)
-      const reach = step + 1.6, obstacles = (typeof obstaclesNear === 'function' ? obstaclesNear(x0, z0) : typeof worldObstacles !== 'undefined' ? worldObstacles : []).filter(o => { if (o.drawn) return false; const r = reach + (o.hw !== undefined ? Math.hypot(o.hw, o.hd) : Math.max(0, o.r || 0)); return Math.abs(o.x - x0) < r && Math.abs(o.z - z0) < r; });
+      const reach = step + 1.6, obstacles = (typeof obstaclesNear === 'function' ? obstaclesNear(x0, z0) : typeof worldObstacles !== 'undefined' ? worldObstacles : []).filter(o => { if (o.drawn || typeof walkRoomUnder === 'function' && walkRoomUnder(o)) return false; const r = reach + (o.hw !== undefined ? Math.hypot(o.hw, o.hd) : Math.max(0, o.r || 0)); return Math.abs(o.x - x0) < r && Math.abs(o.z - z0) < r; });
       // (flying: buildings, trees and walls are below him, js/flight.js keeps the height over them)
       const aloft = typeof flyAloft === 'function' && flyAloft();
       for (let k = 0; k < pieces; k++) {
@@ -366,7 +368,7 @@ function keloLocomote(dist, dt, t) {
         if (!aloft) for (const o of obstacles) {
           if (typeof obstacleHoldsTarget === 'function' && obstacleHoldsTarget(o, state.targetPos)) continue;
           const P = obstacleProbe(o, p.x + sx * piece, p.z + sz * piece);
-          if (P.d < KELO_RADIUS + 0.02) {
+          if (P.d < (onBodyWay ? SQUEEZE_RADIUS : KELO_RADIUS) + 0.02) {
             const ux = P.nx, uz = P.nz, inward = sx * ux + sz * uz;
             if (inward < 0) { sx -= inward * ux; sz -= inward * uz; const l = Math.hypot(sx, sz) || 1; sx /= l; sz /= l; }
           }

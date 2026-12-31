@@ -1022,6 +1022,8 @@ const RW_STEP_RUN = {
       let dug;
       try { dug = await rwDrive(ex, rwAlong(e, d1, off), 'Digging the side ditches'); } finally { stop(dug === true); }
       if (!dug) return 'unreachable';
+      // (out of the cab beside it for what is left of the time: up to 100 s with the card still saying he digs)
+      state.moodTitle = 'Looking the side ditches over'; state.speechBubble = 'Even sides, and falling the way the water should go.'; if (typeof renderAllUI === 'function') renderAllUI();
       await rwWorkMinutes(rwSectionMinutes(e, d0, d1, 4), started);
       e.ditches = true;
       // (a road's own drain is dug, laid and shut next, js/roaddrain.js: its pipe lies there beside where the trench goes, brought with the excavator)

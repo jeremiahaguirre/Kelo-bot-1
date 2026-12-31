@@ -1437,9 +1437,9 @@ function haasDef(spec) {
                 await atDoor(ctx);
                 useWorkshopSupply(steel ? 'steelStock' : 'aluStock', 1, `${this.short} job`);
                 // (the set-up comes to CNC_JOB_MIN.setup: homing and probing take what is left of it, less the tool change,
-                // the doors and Cycle Start after it, about 6 s)
+                // the doors, the way round them and Cycle Start after it, about 15 s)
                 if (u.liftStop) { u.liftStop(); u.liftStop = null; }
-                const up0 = u.head.position.y - u.headY, home = Math.max(2000, cncFill(CNC_JOB_MIN.setup, t0, 0) - 6000), down = Math.min(1, 1800 / home);
+                const up0 = u.head.position.y - u.headY, home = Math.max(2000, cncFill(CNC_JOB_MIN.setup, t0, 0) - 15000), down = Math.min(1, 1800 / home);
                 await machineStep(ctx, 'Homing, tool lengths, work offset', home, k => { const q = Math.min(1, k / down); u.head.position.y = u.headY + up0 * (1 - q * q * (3 - 2 * q)) - Math.sin(k * Math.PI) * 0.15; }, 'G54 set from the probe. Tool lengths measured.');
                 await machineStep(ctx, 'Tool change: face mill in', 2200, (k, t) => {
                   if (u.carousel) u.carousel.rotation.y = k * Math.PI * 0.67;

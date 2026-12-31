@@ -1,0 +1,5 @@
+const J = JSON.parse(require('fs').readFileSync(process.env.KNOWN))['haul:airplane on its trailer'];
+module.exports = { 'air:tow': { ...J, run: `(async () => { const out = window.__pr = [];
+ const T = () => planeTrailer(), tow = planeTow(), near = r => state.vehicles.filter(q => q !== tow && q.id !== T().v.id && Math.hypot(q.x - state.botPos.x, q.z - state.botPos.z) < r).map(q => q.name.slice(0, 26) + ' ' + q.x.toFixed(1) + ',' + q.z.toFixed(1) + ' turn ' + (q.rotY || 0).toFixed(2)).join(' ; ');
+ const d0 = rigDrive; rigDrive = async function (v, g, o) { const r = await d0.apply(this, arguments); out.push('RIG to ' + g.x.toFixed(0) + ',' + g.z.toFixed(0) + ' -> ' + JSON.stringify(r) + ' at ' + state.botPos.x.toFixed(1) + ',' + state.botPos.z.toFixed(1) + ' h ' + state.botRotY.toFixed(2) + ' trailer ' + T().v.x.toFixed(1) + ',' + T().v.z.toFixed(1) + (r ? '' : ' NEAR ' + near(26) + ' LOG ' + drvLog.slice(-5).map(e => String(JSON.stringify(e)).slice(0, 200)).join(' '))); return r; };
+ const r = await ${J.run}; return r + '\\n' + out.join('\\n'); })()` } };

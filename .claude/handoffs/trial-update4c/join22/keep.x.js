@@ -1,0 +1,11 @@
+const note = s => window.__notes.push('KEEP ' + s), T0 = performance.now(), at = () => ((performance.now() - T0) / 1000).toFixed(0) + ' s [' + state.botPos.x.toFixed(1) + ',' + state.botPos.z.toFixed(1) + '] ';
+for (const n of ['A dump truck', 'A heavy wrecker tow truck', 'A concrete mixer truck', 'A motor grader with a 14 ft moldboard', 'A low-loader: a heavy-haul tractor unit with a detachable-gooseneck lowboy trailer', 'A tracked asphalt paver with a heated screed', 'A bulldozer', 'A KX308 excavator']) if (!state.vehicles.some(v => v.name === n)) { state.belongings.push({ name: n, category: 'vehicle', at: Date.now() }); registerVehicle(n); }
+renderVehicles3D(); await wait(6000);
+const c = { x: -60, z: -31 };
+const R = 9, H = Math.PI / 2, set = (re, x, z, a) => { const v = state.vehicles.find(q => re.test(q.name)); Object.assign(v, { x, z, rotY: a }); const m = vehicleMeshes[v.id]; if (m) { m.position.set(x, getAnalyticalGroundHeight(x, z), z); m.rotation.y = a; m.updateMatrixWorld(true); } };
+set(/dump truck/i, c.x - 4.5, c.z + R, 0); set(/wrecker/i, c.x + 5.5, c.z + R, 0); set(/concrete mixer/i, c.x - 4.5, c.z - R, 0); set(/motor grader/i, c.x + 5.5, c.z - R, 0); set(/low-loader/i, c.x - R - 1, c.z, H); set(/paver/i, c.x + R + 0.5, c.z - 5, H); set(/bulldozer/i, c.x + R + 0.5, c.z + 4, H); set(/excavator/i, c.x + R + 2, c.z, H); renderVehicles3D(); await wait(3000);
+let runs = 0, last = '', opened = false;
+const job = async () => { const n = ++runs; note(at() + 'job begins, time ' + n); state.isPracticing = true; let r; try { state.moodTitle = 'Measuring the clearing'; r = await walkThere({ x: c.x, z: c.z }, 'the clearing'); if (r !== false) await wait(8000); } finally { state.isPracticing = false; } note(at() + 'job ends, time ' + n + ': ' + r); return r; };
+setInterval(() => { const k = (state.wayKept ? 'kept ' + state.wayKept.key : 'nothing kept') + ' | ' + state.moodTitle; if (k !== last) { last = k; note(at() + k); }
+  if (!opened && state.wayKept) { opened = true; setTimeout(() => { for (const [re, z] of [[/excavator/i, -20], [/bulldozer/i, -8], [/paver/i, -30]]) set(re, -110, z, 0); renderVehicles3D(); note(at() + 'THE WAY IS OPEN, free ' + keloIsFree()); }, 90000); } }, 500);
+tryActivity('clearing', job); return 'on';

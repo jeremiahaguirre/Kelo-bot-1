@@ -223,7 +223,8 @@ async function jobToolPickTwo(a, b) {
     }
 // Out of the Storehouse and back to where he was. (One taken out before and not lying anywhere, after a reload say, or
 // one never shelved, is on its shelf as far as anyone can see: he takes it from there.)
-async function jobToolFetch(name, also = null) {
+// onward: the job is somewhere else and he goes there next, so not back first (an axe was carried 400 u to the lookout and then 470 u to the tree)
+async function jobToolFetch(name, also = null, onward = false) {
       if (typeof interiorVisitOver === 'function') await interiorVisitOver();
       if (typeof fetchFromStorehouse !== 'function' || (typeof indoorTrip !== 'undefined' && indoorTrip.active)) return false;
       const was = { x: state.botPos.x, z: state.botPos.z }, said = {};
@@ -238,6 +239,7 @@ async function jobToolFetch(name, also = null) {
       renderAllUI();
       if (!got || !jobSameName(jobToolInHand(), name)) return false;
       carriedObject.userData.jobTool = true;
+      if (onward) return true;
       const far = Math.hypot(was.x - state.botPos.x, was.z - state.botPos.z);
       return far < 0.6 || choreGo(was.x, was.z, 0.35, 60000 + far * 1000);
     }
@@ -263,7 +265,7 @@ async function holdJobTool(re, pose = 'digging', opts = {}) {
         if (held && laid) await jobToolDown();
         // (opts.also: another one this job wants later comes along in the same visit)
         if (pair && pair[0] === name) { if (!(await jobToolFetch(name, other))) return null; }
-        else if (!(laid && await jobToolPick(laid)) && !(await jobToolFetch(name))) return null;
+        else if (!(laid && await jobToolPick(laid)) && !(await jobToolFetch(name, null, opts.onward))) return null;
       }
       state.microPose = pose;
       return name;

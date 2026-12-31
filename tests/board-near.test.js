@@ -31,6 +31,16 @@ describe('boarding: never from afar', () => {
     assert.ok(Math.hypot(r.bot.x - 10, r.bot.z + 10) < 0.01, 'left where his walk stopped, no jump: ' + JSON.stringify(r.bot));
     assert.match(String(r.say), /can't get over to the pickup truck/, 'he says why');
   });
+  // BUG-789: set down up to 1.6 u from the door spot, clear of its body, he was not "at" the vehicle he had just got out of
+  it('where it has just set him down he is at it, whatever is asked next; not once it or he has moved, nor at another one', async () => {
+    const { run } = loadBundle();
+    const r = JSON.parse(await run(`(async () => { ${SETUP}
+      const v = state.vehicles[0], o = { ...v, id: 'other' }, off = { x: 40.4, z: -33.6 }, out = []; boardingSpot = () => ({ x: 40, z: -34.9 }); vehOutSpot = () => ({ ...off }); state.botPos = { ...off };
+      out.push(keloAtVehicle(v)); vehClimbStart(v, 'out', { x: 40, z: -30 }, boardingSpot(v)); vehClimb = null; out.push(keloAtVehicle(v), keloAtVehicle(o));
+      state.botPos = { x: 41.2, z: -33.6 }; out.push(keloAtVehicle(v)); state.botPos = { ...off }; v.x = 41; out.push(keloAtVehicle(v)); v.x = 40; v.rotY = 0.5; out.push(keloAtVehicle(v)); v.rotY = 0; out.push(keloAtVehicle(v));
+      return JSON.stringify(out); })()`));
+    assert.deepEqual(r, [false, true, false, false, false, false, true]);
+  });
   it('a walk that gets to the door boards, beside the vehicle', async () => {
     const { run } = loadBundle();
     const r = JSON.parse(await run(`(async () => { ${SETUP}

@@ -70,8 +70,6 @@ garage:body dump truck
 garage:brakes KX308 excavator
 fuel:tracked asphalt paver wi
 garage:oil heavy wrecker tow truck
-garage:oil mountain bike
-garage:battery mountain bike
 garage:body mountain bike
 own:shopMakerOnMyOwn
 own:startTidyUp

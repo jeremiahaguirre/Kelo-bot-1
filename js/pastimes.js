@@ -1070,7 +1070,8 @@ function buildCampfire3D() {
         g.add(seat);
         // (the real one: bark, rings, the top hewn flat and worn, tools/blender/items/models/campfire-log.py, flat below where it has settled)
         if (typeof loadRealModelFile === 'function') Promise.resolve(loadRealModelFile(PASTIME_LOG.file)).then(m => { if (!m || !m.isObject3D || seat.parent !== g) return; const o = pastimeLogDress(m, seat.position.y - PASTIME_LOG.r + 0.02); o.position.x = x; o.position.z = z; o.rotation.y = seat.rotation.y; g.remove(seat); g.add(o); }).catch(() => {});
-        worldObstacles.push({ x: s.x + x, z: s.z + z, r: PASTIME_LOG.r });
+        // (its whole length, not only its middle: his own bench was set down on its end)
+        for (const k of [-1, 0, 1]) { const d = Math.hypot(x, z), a = k * (PASTIME_LOG.w / 2 - PASTIME_LOG.r); worldObstacles.push({ x: s.x + x + z / d * a, z: s.z + z - x / d * a, r: PASTIME_LOG.r }); }
       });
       const light = new THREE.PointLight(0xff8a3d, 0, 9, 2);
       light.position.y = 0.9;

@@ -91,7 +91,16 @@ if not FAR:
     # a broad shell: a dark rim 13 cm wide and 11 cm deep all round, the lining set back in it with its ribs, the window's reveal, two gas struts
     from helikit import _stitch
     T, TL = .11, .055; into = lambda v, d: Vector((MAST-v[0], v[1], v[2])) - Vector((-v[3], v[4], v[5]))*d
-    raw('door', 'navyleather', [([into(v, TL) for v in p], [-Vector((-v[3], v[4], v[5])) for v in p]) for p, t in left.F if t.get('part') == 'door' and t.get('g') != 'doorglass'], -1)
+    # (upholstered as the walls are: cream over the armrest, dark leather under it; cut along the armrest's middle)
+    def half(p, up, y=1.795):
+        o = []
+        for a, b in zip(p, list(p[1:])+[p[0]]):
+            ia, ib = (a[1] >= y) == up, (b[1] >= y) == up
+            if ia: o.append(a)
+            if ia != ib: t = (y-a[1])/(b[1]-a[1]); o.append(tuple(u+(w-u)*t for u, w in zip(a, b)))
+        return o
+    inner = [p for p, t in left.F if t.get('part') == 'door' and t.get('g') != 'doorglass']
+    for m, up in (('lining', True), ('navyleather', False)): raw('door', m, [([into(v, TL) for v in q], [-Vector((-v[3], v[4], v[5])) for v in q]) for q in (half([tuple(v) for v in p], up) for p in inner) if len(q) > 2], -1)
     lay = lambda P, d: [Vector((MAST-X, y, on_skin(LINES, X, y)-d)) for X, y in P]
     def edge(o, d0, d1): P = denser(o); return lay(P, d0), lay(P, d1)
     A, B = edge(grow(DOOR, -.004), .0, T); strip('door', A, B, 'lacquer', -1); A, B = edge(DOORW, .0, TL+.02); strip('door', A, B, 'gold', -1, inward=True)
@@ -106,8 +115,12 @@ if not FAR:
     dl = lambda X, y, d, w=0: (MAST-X-HINGE[0]+w, y-HINGE[1], -(on_skin(LINES, X, y)-d)-HINGE[2])
     with on(door):
         for x in (-.45, .45): cyl((x-.10, .0, .03), (x+.10, .0, .03), .022, 'gold'); box(x-.05, x+.05, -.10, .0, -.10, .02, 'carbon', .01)
-        for X, w, ys in ((5.12, .028, (1.10, 1.3, 1.5, 1.66, 1.80)), (5.60, .028, (1.10, 1.3, 1.5, 1.66, 1.80))): loft([[dl(X, y, TL-.01, -w), dl(X, y, TL+.035, -w*.7), dl(X, y, TL+.035, w*.7), dl(X, y, TL-.01, w)] for y in ys], 'carbon', b=0)      # its ribs
-        loft([[dl(X, 1.775, TL-.01), dl(X, 1.78, TL+.04), dl(X, 1.815, TL+.04), dl(X, 1.82, TL-.01)] for X in (4.78, 5.4, 6.0)], 'carbon', b=0)
+        # (its lower half: a quilted cream panel with a piped edge, a padded armrest over it with a slim gold line, a pocket for maps at the foot)
+        def pad_(X0_, X1_, y0, y1, out, m, n=7, lip=.012): loft([[dl(X, y0, TL-.01), dl(X, y0, TL+lip*k), dl(X, y0+.018, TL+out*k), dl(X, (y0+y1)/2, TL+(out+.006)*k), dl(X, y1-.018, TL+out*k), dl(X, y1, TL+lip*k), dl(X, y1, TL-.01)] for X, k in [(X0_+(X1_-X0_)*i/n, .45 if i in (0, n) else 1) for i in range(n+1)]], m, b=0)
+        pad_(4.88, 5.88, 1.445, 1.735, .026, 'leather'); pad_(4.90, 5.60, 1.12, 1.285, .020, 'navyleather', 5)
+        rail([dl(4.91, 1.292, TL+.012), dl(5.25, 1.292, TL+.022), dl(5.59, 1.292, TL+.012)], .0045, 'gold')
+        loft([[dl(X, 1.765, TL-.01), dl(X, 1.770, TL+.050*k), dl(X, 1.785, TL+.064*k), dl(X, 1.808, TL+.064*k), dl(X, 1.822, TL+.048*k), dl(X, 1.826, TL-.01)] for X, k in ((4.79, .5), (4.83, 1), (5.4, 1), (5.96, 1), (6.0, .5))], 'leather', b=0)
+        rail([dl(4.84, 1.757, TL+.030), dl(5.4, 1.757, TL+.030), dl(5.95, 1.757, TL+.030)], .004, 'gold')
         rail([dl(5.0, 1.36, TL-.01), dl(5.0, 1.36, TL+.09), dl(5.42, 1.36, TL+.09), dl(5.42, 1.36, TL-.01)], .014, 'gold')      # (the handle inside)
         for X in (4.79, 5.96): ball(MAST-X-HINGE[0], -1.225, -.46, .013, 'steel', 10); cyl((MAST-X-HINGE[0], -1.225, -.46), (MAST-X-HINGE[0], -1.225, -.405), .007, 'steel', None, 8)      # (two small chromed ball joints)
     # (LA_HELI.strut has the same two points: on the frame, on the door)

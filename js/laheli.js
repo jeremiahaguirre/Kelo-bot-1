@@ -361,7 +361,7 @@ function laHeliThrow(root) {
       root.traverse(o => { const U = o.userData; if (!o.isMesh || !o.castShadow || !U.near) return; const d = o.geometry.drawRange; let a, c; o.onBeforeShadow = () => { a = d.start; c = d.count; d.start = U.near; d.count = (U.drawn ?? o.geometry.index.count) - U.near; }; o.onAfterShadow = () => { d.start = a; d.count = c; }; });
     }
 // (glasses, belts, screens, the bits of metal on a chair: each a drawing of its own; behind the shut dark glass, from a few steps off, nobody can make them out)
-const LA_HELI_SMALL = /^(belt|belt_open|flute)__|^cabin__(display|clear|wine)$|^(chair_back|aftdoor)__metal$/;
+const LA_HELI_SMALL = /^(belt|belt_open|flute|book|book_cover|book_leaf)__|^cabin__(display|clear|wine)$|^(chair_back|aftdoor)__metal$/;
 const LA_HELI_ROOM = [[-0.92, 1.0, -1.05], [3.6, 2.72, 1.05]];   // (where the lens counts as in the cabin, metres of its own; a little inside of unseen.mjs ROOM)
 function laHeliInside(H) { if (H.door > 0) return false; const q = H.near.worldToLocal((H.lens || (H.lens = new THREE.Vector3())).copy(camera.position)), [a, b] = LA_HELI_ROOM; return q.x > a[0] && q.x < b[0] && q.y > a[1] && q.y < b[1] && q.z > a[2] && q.z < b[2]; }
 // The parts that move, by their names in the models: near ones and the far model's
@@ -380,7 +380,9 @@ function laHeliBuild(W, floorY) {
       // (chosen here, and told so: updateShadowCasters, js/realism.js, otherwise lets every part of it throw one again, the whole cabin and all the trim a second time in each frame. The dark glass throws one too, and the door's lining for the door)
       for (const r of [outside, cabin, far]) r.traverse(o => { if (!o.isMesh) return; if (/smoked/.test(o.name) || /^door_in/.test(o.parent.name)) o.castShadow = true; o.userData.castLocked = true; });
       near.add(outside, cabin); near.scale.setScalar(LA_U); far.scale.setScalar(LA_U); body.add(near, far); g.add(body); W.group.add(g);
-      const N = laHeliNodes(outside), C = laHeliNodes(cabin), home = { x: at.x, y: floorY + laM(P.y), z: at.z, yaw: P.yaw };
+      const C_ = laHeliNodes(cabin);
+      const N = laHeliNodes(outside), C = C_, home = { x: at.x, y: floorY + laM(P.y), z: at.z, yaw: P.yaw };
+      if (C_.book) for (const k of ['book_cover', 'book_leaf']) { C_[k].position.sub(C_.book.position); C_.book.add(C_[k]); }      // (his book opens about its back)
       const small = []; cabin.traverse(o => { if (o.isMesh && LA_HELI_SMALL.test(o.name)) small.push(o); });
       const H = { words, small, in: within, g, body, near, far, outside, cabin, N, C, home, at: { ...home, pitch: 0, roll: 0 }, door: 0, gear: 1, rpm: 0, spin: 0.66, lean: 0, belted: false, tied: 1, flying: false, aboard: false, blades: [], blur: laHeliLit(Object.assign(laHeliOne('one').clone(), { userData: laHeliOne('one').userData }), true) };
       // (the rings are the deck's: they stay when it flies)

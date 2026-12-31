@@ -1,7 +1,7 @@
 # The penthouse's helicopter, inside: cockpit, cabin for four, washroom, wardrobe and luggage, after Jeremiah's drawing A-402. CC0, own work.
 #   PYTHONPATH=<numpy> OIDN=<pyoidn's lib> blender -b --python tools/blender/la-helicopter/cabin.py      (LOOK=<dir>: pictures out of Blender first; cabinbake.py has the rest)
 # Real sizes: floor 0.95 m over the pad, 1.80 m clear in the aisle, chairs 0.70 m wide with the seat 0.44 m up; the cabin 3.4 m long, 2.3 m wide.
-# Parts: cabin; chair_back (his chair's back, leans), belt (his lap belt, shown when shut), flute (the glass he takes), aftdoor.
+# Parts: cabin; chair_back (his chair's back, leans), belt (his lap belt, shown when shut), flute (the glass he takes), book > book_cover (what he reads), aftdoor.
 import sys, os
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from helikit import *
@@ -77,6 +77,23 @@ for side in both():
         for P in ([(4.66, 2.60), (4.69, 2.60), (4.69, 2.70), (4.77, 2.93), (4.66, 2.93)], [(6.12, 2.60), (6.12, 2.93), (5.92, 2.93), (6.09, 2.73), (6.09, 2.60)]): loft([[(x(X), y, .55) for X, y in P], [(x(X), y, on_skin(LINES, X, y)-.03) for X, y in P]], 'soffit', b=0)
     box(x(X1), x(X0), 2.655, 2.735, .50, .58, 'walnut', .012, 2); box(x(X1), x(X0), 2.735, 2.745, .486, .506, 'warm', 0); box(x(X1), x(X0), 2.652, 2.657, .535, .545, 'gold', 0)
 raw_('starlight', [([Vector((x(X0), 2.80, -.60)), Vector((x(X1), 2.80, -.60)), Vector((x(X1), 2.80, .60)), Vector((x(X0), 2.80, .60))], [Vector((0, -1, 0))]*4)])
+# (a line of warm light behind a walnut lip over each wall: it washes down the cream; as on the drawing)
+for side in both():
+    for a, b in ([(X0, X1)] if side > 0 else [(X0, 4.67), (6.11, X1)]):
+        loft([[(x(X), 2.596, .842), (x(X), 2.642, .842), (x(X), 2.642, .852), (x(X), 2.596, .852)] for X in (a, b)], 'walnut', b=.002); loft([[(x(X), 2.592, .841), (x(X), 2.596, .841), (x(X), 2.596, .853), (x(X), 2.592, .853)] for X in (a, b)], 'gold', b=0)
+        loft([[(x(X), 2.620, .856), (x(X), 2.628, .856), (x(X), 2.628, .892), (x(X), 2.620, .892)] for X in (a+.01, b-.01)], 'warm', b=0)
+# (in the soffits, between the lamps: air outlets in gold rings, two for every pair of chairs, a loudspeaker, a long slot for the air, seams between its panels)
+def on_soffit(X): return at(x(X), 2.659, .75, rx=103)
+for side in both():
+    for X in ((3.86, 4.62, 5.02, 5.52, 5.98, 6.72) if side > 0 else (3.86, 6.72)):
+        with on_soffit(X):
+            for dx in (-.035, .035): lathe([(.018, -.004), (.026, -.004), (.028, .004), (.018, .007)], 'gold', 'z', dx, .01, 0, 12, cap=False); lathe([(.017, .003), (.010, -.002), (0, -.004)], 'dark', 'z', dx, .01, 0, 10, cap=False)
+    for X in ((4.32, 6.18) if side > 0 else (4.36, 6.52)):
+        with on_soffit(X): lathe([(.040, -.003), (.046, -.003), (.047, .004), (.040, .005)], 'gold', 'z', 0, .01, 0, 16, cap=False); lathe([(.040, .002), (.030, .0005), (0, -.001)], 'dark', 'z', 0, .01, 0, 14, cap=False)
+    for a, b in ((3.62, 4.40), (4.80, 5.72), (6.16, 6.88)) if side > 0 else ((3.62, 4.40), (6.24, 6.88)):
+        with on_soffit((a+b)/2): box(-(b-a)/2, (b-a)/2, -.128, -.116, -.004, .003, 'dark', 0); box(-(b-a)/2-.004, (b-a)/2+.004, -.1325, -.128, -.004, .004, 'gold', 0)
+    for X in ((4.70, 5.80) if side > 0 else ()):
+        with on_soffit(X): box(-.002, .002, -.17, .17, -.004, .0015, 'dark', 0)
 # --- the floor: navy carpet with thin gold lines, as on the plan ---
 raw_('carpet', [([Vector((x(X0), FLOOR, -1.04)), Vector((x(X0), FLOOR, 1.04)), Vector((x(X1), FLOOR, 1.04)), Vector((x(X1), FLOOR, -1.04))], [Vector((0, 1, 0))]*4)])
 def line(a, b, w=.012): A, B = Vector(a), Vector(b); d = (B-A).normalized(); n = Vector((-d.y, d.x))*w/2; raw_('starline', [([Vector((x(p.x), FLOOR+.002, p.y)) for p in (A-n, A+n, B+n, B-n)], [Vector((0, 1, 0))]*4)])
@@ -162,6 +179,20 @@ with on(empty('belt', (x(HIS[0]), FLOOR+.44, HIS[1]))):
 with on(empty('belt_open', (x(HIS[0]), FLOOR+.44, HIS[1]))):
     for s in both(): hose([(-.15, -.02, .235), (-.12, .012, .20), (.02, .008, .17), (.12, .008, .15)], .012, 'navyleather', 6, 3); 
     box(.10, .16, .002, .02, .125, .175, 'gold', .005); box(.10, .15, .002, .014, -.17, -.13, 'gold', .004)
+# (at the chairs: a well for a glass, gold rimmed, and a small screen in the ledge; a reading lamp on its arm, on the wall)
+for Xl, s, Xs, L in ((4.27, 1, 4.52, 4.57), (4.34, -1, None, 4.54), (6.17, 1, 5.94, 5.98), (6.72, -1, None, 6.185)):
+        f = 1 if Xl > 5 else -1; q = -s; zw = s*(wall_z(L, 2.02)-.001)
+        lathe([(.034, 1.6155), (.044, 1.6155), (.043, 1.621), (.035, 1.621)], 'gold', 'y', x(Xl), 0, s*1.085, 16, cap=False); lathe([(.035, 1.6185), (.031, 1.6165), (0, 1.6162)], 'dark', 'y', x(Xl), 0, s*1.085, 14, cap=False)
+        if Xs: box(x(Xs)-.075, x(Xs)+.075, 1.6155, 1.6205, 1.045, 1.135, 'dark', .002); box(x(Xs)-.069, x(Xs)+.069, 1.6205, 1.6212, 1.052, 1.128, 'display', 0)
+        with at(x(L), 2.02, zw): box(-.016, .016, -.028, .028, min(0, q*.010), max(0, q*.010), 'gold', .003); hose([(0, 0, q*.008), (0, .012, q*.045), (-f*.012, .020, q*.075), (-f*.030, .012, q*.090)], .0045, 'gold', 6, 3); cyl((-f*.026, .014, q*.088), (-f*.050, -.012, q*.104), .013, 'gold', None, 10); cyl((-f*.050, -.012, q*.104), (-f*.051, -.0131, q*.1047), .010, 'spot', None, 10)
+# (his book, shut on the ledge behind his elbow; its upper half opens about its back: js/lahelitrip.js laHeliRead)
+BOOK = (x(6.24), 1.6155, -1.155)
+with on(empty('book', BOOK)): box(-.105, .105, 0, .003, .0, .140, 'navyleather', .001); box(-.101, .101, .003, .010, .002, .134, 'ceramic', 0); box(-.105, .105, 0, .020, -.004, .0, 'navyleather', .001)
+with on(empty('book_cover', (BOOK[0], BOOK[1]+.010, BOOK[2]))): box(-.105, .105, .007, .010, .0, .140, 'navyleather', .001); box(-.101, .101, .0002, .007, .002, .134, 'ceramic', 0); box(-.070, .070, .010, .0104, .045, .049, 'gold', 0); box(-.070, .070, .010, .0104, .091, .095, 'gold', 0)
+with on(empty('book_leaf', (BOOK[0], BOOK[1]+.010, BOOK[2]))): box(-.100, .100, -.0001, .0001, .002, .133, 'ceramic', 0)      # (the leaf he turns)
+# (a pleated blind at the head of the large window, drawn up)
+for k in range(5): y = 2.545-.014*k; zb = wall_z(5.29, y)+.016; loft([[(x(X), y+.007, zb+.004), (x(X), y, zb-.006), (x(X), y-.007, zb+.004), (x(X), y, zb+.008)] for X in (4.88, 5.70)], 'lining', b=0)
+loft([[(x(X), 2.480, zb-.008), (x(X), 2.480, zb+.010), (x(X), 2.468, zb+.010), (x(X), 2.468, zb-.008)] for X in (4.88, 5.70)], 'gold', b=.002)
 # --- the marble table, black with gold veins, a gold band under its top and round its foot; two flutes on gold coasters ---
 def slab_(hx, hz, y0, y1, m, r=.09): o = rounded(-hx, hx, -hz, hz, r, 5); loft([[(u, y, v) for u, v in o] for y in (y0, y1)], m, b=.006)
 with at(x(C), FLOOR, 0):

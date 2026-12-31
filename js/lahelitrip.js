@@ -4,7 +4,7 @@
 // out, leans back and has a drink from the marble table. He stays belted until the rotor stands. Nobody sits in the cockpit.
 
 const LA_HELI_TIMES = { straps: 2600, door: 3400, start: 11000, stop: 12000, belt: 1300 };
-const laHeliRide = { on: false, look: 0, back: 0, sip: null, glass: 0, hands: null, tour: null, asked: null, turned: false };
+const laHeliRide = { on: false, look: 0, back: 0, sip: null, glass: 0, hands: null, nod: 0, tour: null, asked: null, turned: false };
 const _lhV = new THREE.Vector3(), _lhW = new THREE.Vector3(), _lhQ = new THREE.Quaternion(), _lhE = new THREE.Euler(0, 0, 0, 'YZX'), _lhM = new THREE.Vector3(), _lhL = new THREE.Vector3(), _lhR = new THREE.Vector3();
 
 // A place of the machine (its own metres) in the world, as it stands now
@@ -27,6 +27,7 @@ function laHeliBody() {
       keloGroup.position.copy(p).add(_lhV.set(0, -(KELO_LEG_Y - KELO_THIGH_R), 0).applyQuaternion(_lhQ));
       if (R.back) keloBody.rotation.x -= R.back;
       if (R.look) keloHead.rotation.y += R.look;
+      if (R.nod) keloHead.rotation.x += R.nod;
       keloGroup.updateMatrixWorld(true);
     }
 // The glass he holds stands upright in his hand, wherever that is now (after his arms are posed)
@@ -61,7 +62,7 @@ function laHeliCamFrame(dt) {
 async function laHeliTween(H, what, to, ms) { const from = H[what]; await laTween(ms * LA_TIME_SCALE, k => { H[what] = from + (to - from) * k; laHeliPose(H); }); }
 function laHeliParked(H) {
       Object.assign(H.at, H.home, { pitch: 0, roll: 0 }); Object.assign(H, { door: 0, gear: 1, rpm: 0, lean: 0, belted: false, tied: 1, flying: false, aboard: false, view: 'board', cam: null });
-      Object.assign(laHeliRide, { on: false, look: 0, back: 0, glass: 0, tip: 0, tour: null }); if (H.fluteHome) { H.C.flute.position.copy(H.fluteHome); H.C.flute.rotation.z = 0; }
+      Object.assign(laHeliRide, { on: false, look: 0, back: 0, nod: 0, glass: 0, tip: 0, tour: null }); if (H.fluteHome) { H.C.flute.position.copy(H.fluteHome); H.C.flute.rotation.z = 0; } laHeliBook(H, 0, 0);
       laHeliPose(H);
     }
 // Both hands to a point of the cabin (metres), or one of them; and down again
@@ -82,10 +83,37 @@ async function laHeliCabinLife(H, Q, clock) {
         state.moodTitle = 'Leaning back in his helicopter'; const a = H.lean; await laTween(1500 * LA_TIME_SCALE, k => { H.lean = a + 0.2 * laHeliEase(k); R.back = H.lean * 0.9; });
         await until(Math.min(Q.T * 0.45, clock.t + 9));
         await laTween(1200 * LA_TIME_SCALE, k => { H.lean = 0.2 * (1 - laHeliEase(k)); R.back = H.lean * 0.9; });
-        await laHeliDrink(H, () => left() > 26);
+        if (left() > 72) await laHeliRead(H, () => left() > 58);
+        if (left() > 24) await laHeliDrink(H, () => left() > 26);
       }
       await turn(0.62); state.moodTitle = 'Flying home over LA';
       await until(Q.T1 - 5); await turn(0); state.moodTitle = 'Coming in to land on his own roof'; state.speechBubble = 'And there is my pad again.';
+    }
+// His book: shut on the ledge at his left (k 0), open before him (k 1, open 1). It leads and his hands follow it, so they never part
+function laHeliBook(H, k, open, leaf = 0) {
+      const b = H.C.book; if (!b) return; const h = H.bookHome || (H.bookHome = b.position.clone()), S = LA_HELI.seat;
+      b.position.set(h.x + (S.x + 0.34 - h.x) * k, h.y + (LA_HELI.floor + 0.79 - h.y) * k + 0.24 * Math.sin(Math.PI * k), h.z + (S.z - h.z) * k); b.rotation.z = 0.8 * k;
+      H.C.book_cover.rotation.x = -Math.PI * 0.95 * open; H.C.book_leaf.rotation.x = -Math.PI * 0.95 * leaf;
+    }
+async function laHeliRead(H, more) {
+      const R = laHeliRide, C = H.C, S = LA_HELI.seat; if (!C.book) return;
+      const at = (n, p) => { const v = new THREE.Vector3(...p); C.book.updateMatrix(); if (n !== C.book) { n.updateMatrix(); v.applyMatrix4(n.matrix); } v.applyMatrix4(C.book.matrix); return [v.x, v.y, v.z]; }, mix = (a, b, k) => a.map((v, i) => v + (b[i] - v) * k);
+      const back = () => at(C.book, [0.01, 0.012, -0.03]), lid = () => at(C.book_cover, [-0.03, 0.02, 0.150]), side = () => at(C.book, [-0.03, -0.01, 0.155]), page = () => at(C.book_leaf, [-0.03, 0.012, 0.150]), rest = z => [S.x + 0.2, LA_HELI.floor + 0.62, S.z + z];
+      let l = null, r = () => rest(-0.24); laHeliHands(H, () => (l ? l() : null), () => r());
+      const go = (which, to, ms) => { const a = (which === 'l' ? l || (() => rest(0.24)) : r)(); let k = 0; const f = () => mix(a, to(), k); if (which === 'l') l = f; else r = f; return laTween(ms * LA_TIME_SCALE, e => { k = laHeliEase(e); }).then(() => { if (which === 'l') l = to; else r = to; }); };
+      const nod = (to, ms) => { const a = R.nod; return laTween(ms * LA_TIME_SCALE, e => { R.nod = a + (to - a) * laHeliEase(e); }); };
+      try {
+        state.moodTitle = 'Taking his book from the ledge'; const a = R.look; await Promise.all([go('r', back, 1000), laTween(900 * LA_TIME_SCALE, e => { R.look = a + (0.7 - a) * laHeliEase(e); })]);
+        await Promise.all([laTween(1500 * LA_TIME_SCALE, e => { laHeliBook(H, laHeliEase(e), 0); R.look = 0.7 * (1 - laHeliEase(e)); }), nod(0.32, 1500)]);
+        await go('l', side, 700); await go('r', lid, 500); await laTween(900 * LA_TIME_SCALE, e => { laHeliBook(H, 1, laHeliEase(e)); });
+        state.moodTitle = 'Reading in his helicopter'; state.speechBubble = 'A chapter up here, and nobody rings.';
+        for (let i = 0; i < 4 && (i < 1 || more()) && !laTrip.abort; i++) {
+          await laWait(3600); await go('l', page, 350); await laTween(800 * LA_TIME_SCALE, e => { laHeliBook(H, 1, 1, laHeliEase(e)); }); await go('l', side, 450); laHeliBook(H, 1, 1, 0);
+        }
+        await laWait(1200); await laTween(800 * LA_TIME_SCALE, e => { laHeliBook(H, 1, 1 - laHeliEase(e)); });
+        state.moodTitle = 'Putting his book back'; await go('r', back, 500); go('l', () => rest(0.24), 600).then(() => { l = null; });
+        await Promise.all([laTween(1500 * LA_TIME_SCALE, e => { laHeliBook(H, 1 - laHeliEase(e), 0); }), nod(0, 1200)]); await go('r', () => rest(-0.24), 700);
+      } finally { R.nod = 0; laHeliBook(H, 0, 0); laHeliHandsOff(); }
     }
 async function laHeliDrink(H, more) {
       const R = laHeliRide, h = H.fluteHome, at = [h.x, h.y + 0.08, h.z], mouth = () => { const M = keloMouth.getWorldPosition(new THREE.Vector3()); H.cabin.worldToLocal(M); return [M.x + 0.10, M.y - 0.10, M.z + 0.015]; }, lap = [LA_HELI.seat.x + 0.30, LA_HELI.floor + 0.80, LA_HELI.seat.z + 0.20], wine = H.C.flute.children.filter(o => o.material === laHeliMat('wine'));

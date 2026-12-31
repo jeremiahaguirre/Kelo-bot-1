@@ -54,7 +54,7 @@ def bury(objs):
     for o in objs: V += [v.co.copy() for v in o.data.vertices]; F += [[i+n for i in f.vertices] for f in o.data.polygons]; n = len(V)
     B = BVHTree.FromPolygons(V, F); cut = 0; D = [Vector((math.cos(a)*math.sqrt(1-h*h), math.sin(a)*math.sqrt(1-h*h), h)) for a, h in [(i*2.4, (i+.5)/14) for i in range(14)]]
     for o in objs:
-        if o['k'] in ('pile', 'quilt') or o['own'] == 'leather': continue      # (nor from the cushions: between them the eye still looks in)
+        if o['k'] in ('pile', 'quilt') or o['own'] == 'leather' or o['part'].startswith('book'): continue      # (nor from the cushions: between them the eye still looks in)
         me = o.data; bad = []
         for f in me.polygons:
             nn = f.normal; s = nn.orthogonal().normalized(); t = nn.cross(s); pts = [f.center]+([f.center.lerp(me.vertices[i].co, .8) for i in f.vertices] if f.area > .004 else [])
@@ -91,20 +91,20 @@ def hull(sc):
     for o in new:
         if o.type != 'MESH': continue
         k = o.data.materials[0].name.split('.')[0]; part = o.parent.name.split('.')[0]; W = o.matrix_world.copy(); piv = o.parent.matrix_world.copy(); o.parent = None; o.data.transform(W); o.matrix_world = Matrix.Identity(4)
-        if part == 'door' and k == 'navyleather': lining.append(o); PIV[0] = piv; continue
+        if part == 'door' and k in ('navyleather', 'leather', 'lining'): lining.append((o, 'doorquilt' if k == 'leather' else k)); PIV[0] = piv; continue
         if part in ('rotor', 'shade') or part.startswith(('blade', 'tie', 'rings')): bpy.data.objects.remove(o); continue
         o.data.materials.clear(); o.data.materials.append(glass if k == 'smoked' else own(k) if part == 'door' and k in ('gold', 'dark', 'steel') else hullm); o['hull'] = 1
     return lining
 def run(cab):
     from helikit import gather, MAST
     sc = bpy.context.scene; bpy.context.view_layer.update(); G = gather(); bpy.context.view_layer.update(); E = {p: bpy.data.objects[p].matrix_world.copy() for p, _, _ in G}; mats, P = {}, []
-    door = hull(sc); E['door_in'] = PIV[0]; G += [('door_in', 'navyleather', o) for o in door]; EMIT = []
+    door = hull(sc); E['door_in'] = PIV[0]; G += [('door_in', k, o) for o, k in door]; EMIT = []
     for p, k, o in G:
         me = o.data
         if p != 'door_in': me.transform(E[p])
-        s = {'leather': 'hide', 'navyleather': 'hide', 'case': 'hide', 'lining': 'suede', 'soffit': 'suede', 'carpet': 'pile', 'marble': 'portoro', 'gold': 'metal', 'bronze': 'metal', 'steel': 'metal', 'starline': 'metal', 'warm': 'glow', 'spot': 'glow'}.get(k, k if k in LOOKS or k in NOLIGHT else 'paint')
+        s = {'doorquilt': 'hide', 'leather': 'hide', 'navyleather': 'hide', 'case': 'hide', 'lining': 'suede', 'soffit': 'suede', 'carpet': 'pile', 'marble': 'portoro', 'gold': 'metal', 'bronze': 'metal', 'steel': 'metal', 'starline': 'metal', 'warm': 'glow', 'spot': 'glow'}.get(k, k if k in LOOKS or k in NOLIGHT else 'paint')
         if s not in mats: mats[s] = surface(s)
-        c = rgb(LOOKS['tints'].get(k) or PAL[k][0]) if k in LOOKS['tints'] or s in ('metal', 'paint', 'glow') else [1, 1, 1]
+        k = 'leather' if k == 'doorquilt' else k; c = rgb(LOOKS['tints'].get(k) or PAL[k][0]) if k in LOOKS['tints'] or s in ('metal', 'paint', 'glow') else [1, 1, 1]
         me.materials.clear(); me.materials.append(mats[s])
         for a in list(me.color_attributes): me.color_attributes.remove(a)
         for u in list(me.uv_layers): me.uv_layers.remove(u)
@@ -138,6 +138,7 @@ def run(cab):
         if any(math.dist(at, s) < .16 for s in seen): continue
         seen.append(at); lamp(at, 7.5, cone=88, to=(0, -1, -.42*math.copysign(1, at[2])))
     for s in (1, -1): strip(-.95, 2.45, 2.752, s*.50, 9, (0, .28, -s)); strip(-.95, 2.45, 1.552, s*1.005, 3.2, (0, -1, -s*.28)) if s > 0 else (strip(1.58, 2.45, 1.552, -1.005, .9, (0, -1, .28)), strip(-.95, -.12, 1.552, -1.005, .9, (0, -1, .28)))
+    for a, b, s in ((-.95, 2.45, 1), (1.33, 2.45, -1), (-.95, -.11, -1)): strip(a, b, 2.612, s*.868, 3.4*abs(b-a)/3.4, (0, -1, s*.42))      # (the lines of light over the walls)
     lamp((.73, 2.70, 0), 5, cone=62); lamp((3.6, 1.62, 0), .5, 'POINT', c=(.45, .66, 1), r=.2); lamp((-1.6, 2.7, .2), 6, 'POINT', r=.05); lamp((-2.6, 2.6, 0), 2, 'POINT', r=.05); lamp((.73, 2.79, 0), 1.0, 'POINT', c=(.40, .52, 1), r=.3)
     def shine(day=0, sunny=0, night=0):
         bg.inputs[1].default_value = day
@@ -148,7 +149,7 @@ def run(cab):
     SKY, SUN = 3.2, 3.0
     if LOOK:
         for q in P: q.hide_render = q['part'] == 'belt'; q.data.use_auto_smooth = True; q.data.auto_smooth_angle = math.radians(48); q.data.polygons.foreach_set('use_smooth', [True]*len(q.data.polygons))
-        V = {"chair": ((1.05, 1.95, .1), (-.35, 1.55, -.68), 32), 'aft': ((2.38, 2.12, .02), (-1, 1.45, 0), 17), 'fwd': ((-.62, 2.12, 0), (3, 1.55, 0), 17), 'seat': ((1.55, 2.15, .72), (-.35, 1.5, -.68), 24), 'low': ((1.2, 1.75, -.62), (-.2, 1.25, .72), 28), 'door': ((2.0, 1.95, .75), (-.1, 1.7, -1.0), 20), 'his': ((-.36, 2.10, -.60), (1.7, 1.5, .1), 18)}
+        V = {"chair": ((1.05, 1.95, .1), (-.35, 1.55, -.68), 32), 'aft': ((2.38, 2.12, .02), (-1, 1.45, 0), 17), 'fwd': ((-.62, 2.12, 0), (3, 1.55, 0), 17), 'seat': ((1.55, 2.15, .72), (-.35, 1.5, -.68), 24), 'low': ((1.2, 1.75, -.62), (-.2, 1.25, .72), 28), 'door': ((2.0, 1.95, .75), (-.1, 1.7, -1.0), 20), 'his': ((-.36, 2.10, -.60), (1.7, 1.5, .1), 18), 'gull': ((.9, 1.95, .75), (.62, 1.75, -1.2), 17), 'wash': ((-1.05, 2.45, -.45), (-1.7, 1.55, .75), 15), 'ledge': ((.2, 2.0, .1), (-.1, 1.62, 1.1), 24), 'shelf': ((.35, 2.1, -.45), (-.45, 1.62, -1.1), 26)}
         for n in os.environ.get('VIEWS', 'aft,aft@n').split(','):
             a, b, l = V[n.split('@')[0]]; night = n.endswith('@n'); shine(0 if night else SKY, 0 if night else SUN, 1 if night else .3); jpg(cam_picture(a, b, l, (1000, 580), SPP), f"{LOOK}/{n.replace('@', '-')}.jpg", .9 if night else 1.7); say(n)
         return
@@ -160,7 +161,7 @@ def run(cab):
         for o in lit:
             Q = np.array([v.co for v in o.data.vertices]); d = np.sort(np.ptp(Q, axis=0)); X = Q[:, 0].mean(); r = {'hide': .009, 'quilt': .010, 'pile': .009, 'suede': .014, 'walnut': .012, 'portoro': .010}.get(o['k'], .014)*fine*(1 if -1.02 < X < 2.5 else 2.6)
             cord = o['own'] == 'leather' and len(o.data.vertices)-len(o.data.edges)+len(o.data.polygons) == 0      # (a ring: the cord in a seam)
-            if cord or d[2] < .10 or d[1] < .022 or (d[1] < .05 and d[2] < .5) or o['own'] in ('gold', 'starline') or o['part'] in ('belt', 'belt_open', 'flute', 'bezel'): small.append(o); continue
+            if cord or d[2] < .10 or d[1] < .022 or (d[1] < .05 and d[2] < .5) or o['own'] in ('gold', 'starline') or o['part'] in ('belt', 'belt_open', 'flute', 'bezel', 'book', 'book_cover', 'book_leaf'): small.append(o); continue
             own.append(o)
             if o['k'] == 'walnut' and len(o.data.polygons) > 60:      # (staves side by side: laid flat as one sheet, or their flanks would all lie in one place)
                 me = o.data; vi, co = A._loops(me); lay = [i for i in range(3) if i != int(np.argmin(np.ptp(co, axis=0)))]
@@ -173,7 +174,7 @@ def run(cab):
     lend(small, own); keep = own+small
     for o in keep+NL: o['me'] = o.name
     B = join([(lambda q: (sc.collection.objects.link(q), q)[1])(bpy.data.objects.new('b', o.data.copy())) for o in own])
-    for o in own+[o for o in small if o['part'] in ('belt', 'belt_open', 'flute', 'bezel')]: o.hide_render = True      # (the little things stay as they are: they throw their shadows)
+    for o in own+[o for o in small if o['part'] in ('belt', 'belt_open', 'flute', 'bezel', 'book', 'book_cover', 'book_leaf')]: o.hide_render = True      # (the little things stay as they are: they throw their shadows)
     rng = lambda a: float(np.quantile(a, .9985))*1.05
     shine(day=SKY); day = bake(B, SIZE, SPP); shine(sunny=SUN); day = denoise(day+bake(B, SIZE, SPP, ('INDIRECT',))); RD = rng(day); write(day, OUT+'/cabin-day.webp', RD, 88)
     shine(night=1); night = denoise(bake(B, SIZE, SPP)); RN = rng(night); write(night, OUT+'/cabin-night.webp', RN, 88)

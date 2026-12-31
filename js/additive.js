@@ -725,7 +725,9 @@ async function amBigCollect(ctx, title, key, name, size = 0.14) {
       // (it comes up out of the powder in the unit, not onto it from nowhere)
       if (key === 'mjf') { const y1 = piece.position.y, y0 = y1 - 0.45 * (parked ? 1.6 : 0.6); piece.userData.popOk = 'dug up out of its powder'; await ctx.animate(900, k => { piece.position.y = y0 + (y1 - y0) * k * k * (3 - 2 * k); }); }
       await ctx.wait(400);
+      if (typeof smtChinUp !== 'undefined') smtChinUp.on = true;   // (in through a door or under a lid)
       await wshTake(piece);
+      if (typeof smtChinUp !== 'undefined') smtChinUp.on = false;
       if (piece.parent) piece.parent.remove(piece);
       if (amDoorIsOpen(u)) { ctx.say(u.doorGrip.up ? 'Shutting the lid' : 'Shutting the chamber door'); await amDoor(ctx, u, false); ctx.say('Taking it to the next station'); }
       if (key === 'mjf' && u.unit && !parked && u.unit.parent === inner) {
@@ -1490,6 +1492,7 @@ const DESK_ROW = [[-1.11, 0.76, 0.72], [-0.305, 0.63, 0.63], [0.44, 0.64, 0.63],
 const DESK_WORK = [0, DESK.top, 0.1];   // (where the print lies, in the bench's space: +z its front)
 // (he stands close to the bench's front edge, 0.26 units off it; closer stands inside the walk circles round it, tests/workshop-access.test.js)
 const DESK_STAND = DESK.d / 2 + 0.34;   // (at 0.26 his chest was up to 5 cm in the DLP printer as he filled its tank)
+const DESK_STAND_TALL = DESK_STAND + 0.12;   // (before a resin printer or the cure: their covers are as high as his face, 10 cm of them in it)
 // (each to the bench's front edge, where he reaches it)
 function deskSpot(i) { return { x: DESK.x - DESK.d / 2 + 0.02 + DESK_ROW[i][2] / 2, z: DESK_ROW[i][0] }; }
 // (a machine on it, in its own metres)
@@ -1519,7 +1522,7 @@ function deskPrinterDef(key, name, short, modelFn, i, extra) {
       const at = deskSpot(i);
       return registerWorkshopMachine({
         key, name, short, kind: 'printer', floor: 1, at: { x: at.x, z: at.z, ry: -Math.PI / 2 }, size: { w: DESK_ROW[i][1], h: 1.1, d: DESK_ROW[i][2] }, color: 0xf26b1d,
-        stand: { x: DESK.x - DESK_STAND, z: at.z }, model: () => deskMachine(modelFn()),
+        stand: { x: DESK.x - (AM_RESIN.includes(key) ? DESK_STAND_TALL : DESK_STAND), z: at.z }, model: () => deskMachine(modelFn()),
         ...extra
       });
     }
@@ -1675,7 +1678,7 @@ registerWorkshopMachine({
 });
 registerWorkshopMachine({
   key: 'cure', name: 'Form Cure (UV)', short: 'cure station', kind: 'post', floor: 1, at: { x: deskSpot(5).x, z: deskSpot(5).z, ry: -Math.PI / 2 }, size: { w: DESK_ROW[5][1], h: 0.7, d: DESK_ROW[5][2] },
-  stand: { x: DESK.x - DESK_STAND, z: deskSpot(5).z }, learnAs: 'cure', skill: 'UV curing',
+  stand: { x: DESK.x - DESK_STAND_TALL, z: deskSpot(5).z }, learnAs: 'cure', skill: 'UV curing',
   model: () => deskMachine(cureStationModel())
 });
 

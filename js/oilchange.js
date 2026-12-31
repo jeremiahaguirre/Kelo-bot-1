@@ -85,9 +85,9 @@ async function oilKitMake() {
       M.pan.traverse(o => { if (o.name === 'oil') pan.oil = o; });
       const gx = -OIL_ROLL.pan.len / OIL_U, gy = OIL_ROLL.pan.gy / OIL_U;
       // (pushed in to a shorter handle as he goes bent under the four-post's runways, oilPanBar: at its full height it stood 13 cm in his chest)
-      const bar = pan.bar = oilGroup(pm, -0.43, 0.09, 0);
-      [-0.05, 0.05].forEach(z => mmRod(bar, [0, 0, z], [gx + 0.43, gy - 0.09, z * 0.6], 0.009, 'steel'));
-      mmRod(bar, [gx + 0.43, gy - 0.09, -0.13], [gx + 0.43, gy - 0.09, 0.13], 0.014, 'black');
+      const bar = pan.bar = oilGroup(pm, -0.43, 0.09, 0), long = pan.barL = Math.hypot(gx + 0.43, gy - 0.09);   // (its rods along its own x)
+      [-0.05, 0.05].forEach(z => mmRod(bar, [0, 0, z], [long, 0, z * 0.6], 0.009, 'steel'));
+      mmRod(bar, [long, 0, -0.13], [long, 0, 0.13], 0.014, 'black'); bar.rotation.z = Math.atan2(gy - 0.09, gx + 0.43);
       // (a wrench lies along the pan, the end he takes it by toward his middle)
       const tool = (key, model, slot, lie) => { const g = oilGroup(pm, slot[0], OIL_GRATE, slot[1]); g.add(model); if (lie) g.quaternion.copy(oilAxes(new THREE.Vector3(lie, 0, 0), new THREE.Vector3(0, 1, 0))); K.tools[key] = { g, p: g.position.clone(), q: g.quaternion.clone(), parent: pm }; return g; };
       tool('wrench', M.wrench, OIL_SLOT.wrench, -1);
@@ -607,7 +607,7 @@ if (typeof hallVehicleParts === 'function') { const oilBaseParts = hallVehiclePa
 function oilRigGone() { const J = oilJob; if (!J) return; [J.rig, J.stream].forEach(o => { if (o && o.parent) o.parent.remove(o); if (o) o.traverse(c => { if (c.geometry && !c.userData.sharedGeometry) c.geometry.dispose(); }); }); J.rig = J.stream = null; }
 
 // The pan's handle: how far it is pushed in, 0 to 1 (k)
-function oilPanBar(k) { const R = oilKit && oilKit.pan; if (!R || !R.bar || R.barK === k) return; R.barK = k; const s = 1 - 0.55 * k, y0 = 0.09 * OIL_U; R.bar.scale.y = s; R.gy = y0 + (OIL_ROLL.pan.gy - y0) * s; }
+function oilPanBar(k) { const R = oilKit && oilKit.pan; if (!R || !R.bar || R.barK === k) return; R.barK = k; const x = -OIL_ROLL.pan.len / OIL_U + 0.43, y = (OIL_ROLL.pan.gy / OIL_U - 0.09) * (1 - 0.55 * k); R.bar.rotation.z = Math.atan2(y, x); R.bar.scale.x = Math.hypot(x, y) / R.barL; R.gy = (y + 0.09) * OIL_U; }
 // Under a lift's runways and beams he goes bent over
 const oilDuck = { k: 0, at: 0 };
 // The four-post's runways, from its middle: inner and outer edge (0.48 and 0.99 m) and how far they go, their ramps at one end; its two beams from post to post; head: how far his head is

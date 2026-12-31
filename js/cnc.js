@@ -1067,7 +1067,8 @@ registerWorkshopMachine({
 async function haasCycle(ctx, u, title, ms, name) {
       const m = ctx.model;
       const w = u.w - 0.6;
-      // Close the doors
+      // Close the doors (he out of their way first: they shut through his head, 12 cm)
+      if (ctx.walk && ctx.def && ctx.def.at) { const r = ctx.def.at.ry || 0, f = u.d / 2 + 0.12 + HAAS_CLEAR; await ctx.walk(ctx.def.at.x + Math.sin(r) * f, ctx.def.at.z + Math.cos(r) * f); ctx.face(ctx.def.at.x, ctx.def.at.z); }
       await ctx.animate(900, k => u.doors.forEach((d, i) => { const s = i ? 1 : -1; d.position.x = d.userData.closedX + s * (w / 4) * 0.85 * (1 - k); }));
       mmSetTower(u.tower, 'run');
       if (u.workLight === undefined) {

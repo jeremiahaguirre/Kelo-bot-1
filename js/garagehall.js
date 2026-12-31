@@ -431,7 +431,7 @@ async function garageStep(ctx, point, title, ms, anim = null, speech = null) {
       ctx.face(p.x - G.x, p.z - G.z);
       garageWall = p.side ? garageWallAt(pos) : null;
       // (what comes out over it at the height of his head, an excavator's house over its track: a little back from that)
-      if (garageWall && !point.still && garageWall.x < Infinity) { const s = garageWall.s, x = s * (pos.x - G.x), room = garageWall.x - x; if (room < 0.68 && room > -0.4) { try { await ctx.walk(s * (garageWall.x - 0.68), pos.z - G.z); } catch (e) { /* (no room behind him) */ } ctx.face(p.x - G.x, p.z - G.z); } }
+      if (garageWall && !point.still && garageWall.x < Infinity) { const s = garageWall.s, x = s * (pos.x - G.x), room = garageWall.x - x; if (room < 0.72 && room > -0.4) { try { await ctx.walk(s * (garageWall.x - 0.74), pos.z - G.z); } catch (e) { /* (no room behind him) */ } ctx.face(p.x - G.x, p.z - G.z); } }
       const pose = () => { const q = point() || p; reachPose(q.y - pos.y, Math.hypot(q.x - pos.x, q.z - pos.z)); };
       const ran = keloClock(), l = new THREE.Vector3(), r = new THREE.Vector3();
       // (something low or well out in front: he bends to it first, then his hands go out; sent at once they stopped 25-33 cm

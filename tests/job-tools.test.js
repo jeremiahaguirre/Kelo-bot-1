@@ -117,3 +117,8 @@ test('gloves that hang out of doors: the card says the way till he is there; the
   assert.deepEqual(json('[steps.length, state.moodTitle]'), [1, 'Pulling the leather work gloves on']);
   assert.match(fs.readFileSync(path.join(JS, 'quarry.js'), 'utf8'), /quarryJobActive = true;\s*state\.currentLocKey = 'custom'; state\.customPlaceName = 'the Stone Quarry'/);
 });
+
+test('the way back from the charge is said as a way, and the card names the shot again once he stands there', () => {
+  const b = fs.readFileSync(path.join(JS, 'blasting.js'), 'utf8'), way = b.indexOf("state.moodTitle = 'Walking back to the firing point'"), there = b.indexOf("state.moodTitle = forQuarry ?", way);
+  assert.ok(way > 0 && b.indexOf('waitForDriveArrival(', way) < there, 'way, walk, then the shot');
+});

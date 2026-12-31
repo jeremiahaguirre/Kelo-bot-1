@@ -7,6 +7,40 @@
 - Umbrella (js/weather.js): it came into his hand out of the air, broken ("A broken umbrella" is not in isBrokenItem's words) or not, and shrank away after. Now a whole one, off its shelf within 45 u and back by hand; the rain rests 3 h once enjoyed. rain.x.js: nothing vanished.
 - Farm, free time: 12.3 s after each of 40 "own ideas" (live: 8 ideas), the life timer runs 6 to 17 s whatever he has just finished. js/agent.js scheduleNextOrganicImpulse(true) after an idea: 2 to 5 s.
 **Evening 20:54 to 23:40 from the save (seed 7, eve.sh):** book 21:10, NetNode, sofa 22:16, bed 22:55, same pastime within 3 h 1, 0 page errors.
+**READY 25d32853 (joined by #18), then READY 4c3d49fa** (evening; gates since: 74 of 74 test files, both builds, smoke; live's six saves on f5cddc0c). Author stays jeremiahaguirre whatever a hook asks (GEMINI.md 4.4).
+- LA: short of money he makes a full day of it and looks for work where he has not been (js/lalife.js laPickActivity, longDay); his own penthouse rests 3 h (laFresh). pent.x.js: 2 visits by 14:03.
+- Evening: easyHome (cook, pet, friend, fire, music, if his), easyBook 48 leaves, on with it after an hour when everything rests; READY_DEEDS "round"; js/loopguard.js: he thinks on 2 to 5 s after any job.
+| new game, seed 7, 17:00 to 0:55 (ev17.sh) | V3 aeb04293 | V4 28268d3e (0d91eeff) | live (Join #18) |
+|---|---|---|---|
+| free / busy, min | 34 / 163 | 32 / 157 | 39 / 138 |
+| same pastime within 3 h, reading and sitting counted | 13 | 18 | 38 |
+| NetNode / bed | 9 / 21:13 | 7 / 21:30 | 44 / none |
+| stale cards | 17 s | 26 s | 1829 s |
+V4 reads twice (V3 six times). Of its 18: 7 sits (four are one sit by the lake in pieces, 19:27 to 19:40), 7 small places after bed (pit, vein, wind sock, garden, flowers), once more after 44 to 58 min. The table counts reading and sitting since 0d91eeff; the 2 repeats first told for V3 were wrong.
+| whole day, seed 7, unanswered, 7:00 to 23:40 | N7 28268d3e | L7 live dd79b23dd |
+|---|---|---|
+| standing free, min | 20 | 70 |
+| same pastime within 3 h / NetNode | 10 / 5 | 103 / 101 |
+| money at the end / stale cards | $586 / 4, 13 s | $0 / 310, 3266 s |
+N7: slept 2, 0 page errors, 0 let through; longest sit 349 s of the clock (lake, 20:46).
+| farm day 110, seed 23, 7:00 to 23:31 (cut by the 2 h limit, nine minutes before its end) | N23 28268d3e | L23 live dd79b23dd |
+|---|---|---|
+| standing free, min | 19 (never 40 s at a time) | 17 |
+| same pastime within 3 h / NetNode | 1 / 6 | 11 / 15 |
+| money at the end (from 200000) / stale cards | $199899 / 5, 21 s | $199266 / 58, 506 s |
+N23: all three fields ploughed and disced, two seeded; 0 page errors up to there.
+1eef7f76: up again after bed (or every seat rested, from 19:00) he learns a new machine at NetNode, 30 min of the clock from one sitting to the next (js/readydeeds.js easyStudy), before the places of longest ago; day-table.mjs: back on the same seat within 3 min is one sit (V4 14, N7 9 by it).
+| on 1eef7f76 | V5 evening 17:00 to 0:51 | live | N42 seed 42, 7:00 to 23:40 | L42 live |
+|---|---|---|---|---|
+| standing free / busy, min | 20 / 172 | 39 / 138 | 15 / 225 | 66 / 302 |
+| same pastime within 3 h / NetNode | 6 / 12 | 38 / 44 | 7 / 5 | 115 / 98 |
+| same job begun again / on foot, min | not noted / 42 | not noted | 5 / 258 | 58 / 122 |
+| money at the end / bed | $0 / 21:24 | bed: none | $340 / 21:34 | $0 / none |
+| stale cards | 7, 21 s | 1829 s | 5, 16 s | 313, 3216 s |
+Both 0 page errors. N42: LA from 8:46 to 20:41 (most of the walking; studio gate 10 times, not looked into); all 7 repeats after 22:50, 46 to 59 min after the first; one stand of 131 s on his sofa.
+**Gates on 1eef7f76:** affected tests 27 of 27 files (since 0d91eeff; the steps before it 27/27 and 74/74), both builds, smoke 0 errors, live's six saves nothing lost, 0 page errors, 11 of 11 machines clear. Full npm test NOT run.
+**Frame times High, 12 h, summer, script time, new build against (both orders; minus = quicker):** live: town -5.1 and -6.2 %, farm -1.4 and -1.1 %; ca5edf551: town -1.4 and -1.1 %, farm -2.4 and +1.4 %. His brain is off in that measure.
+**Not done / open:** easyHome (cook, pet, friend, fire, music) and the dock with a boat: tested, not played; the hour before midnight still repeats small places once.
 seed7-evening-now.json is seed7-evening.json with its times moved to the player's clock (they lay 7 h ahead: every rest and his last sleep in the future; the old one proves nothing about rests).
 
 ## Before (Daily life #5, 2026-12-30, branch fix/daily-life2 from trial cfc8b6c)

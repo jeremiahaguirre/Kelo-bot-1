@@ -621,8 +621,8 @@ if (typeof garageHallVisit === 'function') {
 
 // --- Towing a broken-down machine to the shop --------------------------------------------------------------
 // A machine that has broken down where it stands cannot drive to the shop. He brings a machine strong enough to
-// move it (MAINT_TOWERS: the tow truck first, js/towtruck.js; without one the dozer, the dump truck, the
-// excavator, the grader...) and parks it in front, facing away.
+// move it (MAINT_TOWERS: the tow truck first, js/towtruck.js; without one the dump truck, the
+// grader...; one on tracks last) and parks it in front, facing away.
 // - The tow truck lifts a wheeled machine: he lowers the wheel-lift, sets its cradles under the front tyres,
 //   straps them, and lifts the front wheels clear; it rolls on its back wheels close behind the truck.
 //   It lifts whichever end lets it set off toward the shop (the front wheels, or the back ones when the shop is
@@ -635,7 +635,8 @@ if (typeof garageHallVisit === 'function') {
 //   slack if the tow machine backs up: the towed one is never pushed.
 // He drives to the shop by the road rules (js/driving.js), the broken machine following in its tracks (it only
 // ever goes where the tow machine has just been), unhooks there and leaves it for the repair.
-const MAINT_TOWERS = ['wrecker', 'dozer', 'truck', 'excavator', 'grader', 'mixer', 'farmbigtractor', 'farmtractor'];
+// (one on tracks last: it has to be brought there on the low-loader itself, four minutes of loading, and goes the way back with its load at a walk, BUG-745)
+const MAINT_TOWERS = ['wrecker', 'truck', 'grader', 'mixer', 'farmbigtractor', 'farmtractor', 'dozer', 'excavator'];
 const MAINT_CHAIN = 3;   // units of chain between the two
 const MAINT_LIFT_ASKEW = [0.1, -0.1, 0.18, -0.18];   // radians: how far off its line the tow truck may stand where there is no room straight behind it (maintTowEnds)
 const MAINT_REACH = 1.5, MAINT_REACH_TURN = 0.2;   // how close (units) and how straight (radians) the tow machine must stop to hook up
@@ -1023,7 +1024,7 @@ async function maintTowIn(v, service) {
         // 3. to the shop: the tow machine stops so the towed one ends at the shop spot
         const dest = to ? { x: to.x, z: to.z } : null;
         if (dest) {
-          there = (await driveVehicle(tow, dest, `Towing the ${plain(v)} to ${to.name}`, maintTowRig(maintTow, to))) !== false;
+          there = (await driveVehicle(tow, dest, `Towing the ${plain(v)} to ${to.name}`, Object.assign({ ownPower: true }, maintTowRig(maintTow, to)))) !== false;   // (on its own tracks: with the pickup on its chain the bulldozer was to go up on the low-loader, and hung in the chain, BUG-745)
           maintNote('tow-arrive', { id: v.id, towOff: +Math.hypot(tow.x - dest.x, tow.z - dest.z).toFixed(2), vOff: +Math.hypot(v.x - dest.x, v.z - dest.z).toFixed(2) });
         }
       } finally {

@@ -194,11 +194,20 @@ async function farmToolRoute(me, to, near, face = null) {   // (face: the headin
       for (let n = 0; n <= K.others; n++) {
         const T = await farmToolRouteBy(me, to, near, face, farmRouteShut.at, K.stall), y = farmToolRoute.why;
         if (T || state.riding !== id) return T;
+        if (y && y.goal) { farmRouteShut.at = had; return false; }   // (he cannot stand there at all: no other way about helps)
         if (!y || !y.at || farmRouteShut.at.some(q => Math.hypot(q.x - y.at.x, q.z - y.at.z) < 1)) break;
         farmRouteShut.at.push(y.at);
       }
       farmRouteShut.at = had;   // (none of them helped)
       return farmToolRouteBy(me, to, near, face, [], K.most);
+    }
+// Can he stand at all where the way is to end, as he is, with what he has on: anywhere within `near` of it, in any heading (or the one he is to have)? To the first strip of the south field
+// there was none: 57,000 places were looked at for a way there, three searches one after the other, while he stood in the yard for over a minute, and then he drove there as ever
+async function farmGoalOpen(me, to, near, face) {
+      const id = state.riding, step = Math.max(0.25, near / 5), n = Math.ceil(near / step), H = face === null ? Array.from({ length: 48 }, (_, i) => i * Math.PI / 24) : [0, -1, 1, -2, 2, -3, 3, -4, 4].map(i => face + i * 0.0875); let t0 = performance.now();
+      const P = []; for (let i = -n; i <= n; i++) for (let j = -n; j <= n; j++) { const d = Math.hypot(i, j) * step; if (d <= near) P.push([d, to.x + i * step, to.z + j * step]); } P.sort((a, b) => a[0] - b[0]);
+      for (const [, x, z] of P) { for (const h of H) if (farmPathClear(me, [{ x, z, h, rev: false }, { x, z, h, rev: false }])) return true; if (performance.now() - t0 > FARM_ROUTE.ms) { await keloNextFrame(); if (state.riding !== id) return true; t0 = performance.now(); } }
+      return false;
     }
 async function farmToolRouteBy(me, to, near, face, shut, stall) {   // (stall: so many places looked at and none nearer: enough)
       farmToolRoute.why = null;
@@ -223,6 +232,8 @@ async function farmToolRouteBy(me, to, near, face, shut, stall) {   // (stall: s
       const known = me.v && typeof vsKnown === 'function' && vsReady() ? vsKnown(me.v) : null, now = known ? vsPoseHits(me.v, p.x, p.z, p.h, me, 0, known) : 0, tight = !farmPathClear(me, [{ ...p }, { ...p }]);
       const off = path => tight && known && path.every(a => Math.hypot(a.x - p.x, a.z - p.z) < FARM_SHUNT.off && farmInSite(a.x, a.z) && vsPoseHits(me.v, a.x, a.z, a.h, me, 0, known) <= now);
       const clear = path => (farmPathClear(me, path) || off(path)) && !path.some((a, i) => i % 4 === 0 && W.crop(at(a)) && !brim(a));
+      if (!leave && !tight && !(await farmGoalOpen(me, to, near, face))) { if (state.riding === id) farmToolRoute.why = { seen: 0, tight, at: null, goal: true }; return false; }
+      if (state.riding !== id) return false;
       const key = a => (Math.round(a.x / K.cell) * 4001 + Math.round(a.z / K.cell)) * 64 + (Math.round(manWrap(a.h) / (2 * Math.PI) * K.bins) + K.bins) % K.bins;
       const heap = [], best = new Map(), push = n => { let i = heap.push(n) - 1; while (i) { const u = (i - 1) >> 1; if (heap[u].f <= n.f) break; heap[i] = heap[u]; i = u; } heap[i] = n; };
       const pop = () => { const top = heap[0], n = heap.pop(); if (heap.length) { let i = 0; for (;;) { let c = 2 * i + 1; if (c >= heap.length) break; if (c + 1 < heap.length && heap[c + 1].f < heap[c].f) c++; if (heap[c].f >= n.f) break; heap[i] = heap[c]; i = c; } heap[i] = n; } return top; };
@@ -290,7 +301,7 @@ async function farmToolDrive(v, target, near = 0, face = null) {
         const l = farmLocalOf(state.botPos.x, state.botPos.z);
         if (l.dm > FARM_YARD.d1 + 12 && l.xm > 64 && l.xm < 110 && (await farmDrive(v, farmWorld(77.2, l.dm - 9), 1, 90000, 3)) && state.riding === v.id) T = await farmToolRoute(drvRiding(), to, Math.max(1, near), face);
       }
-      if (!T && state.riding === v.id && (farmToolRoute.why || {}).seen > 4000) farmToolDrive.no = { id: v.id, at: Date.now(), x: p0.x, z: p0.z, to };
+      if (!T && state.riding === v.id && ((farmToolRoute.why || {}).seen > 4000 || (farmToolRoute.why || {}).goal)) farmToolDrive.no = { id: v.id, at: Date.now(), x: p0.x, z: p0.z, to };
       if (!T || state.riding !== v.id) return false;
       const along = !farmInYard(to) && farmAlongYard(state.botPos, to), e = T[T.length - 1], ok = await farmFollow(v, { x: e.x, z: e.z }, T);
       // (and on by the road's edge on the fields' side till he turns in: straight from where the yard ends the drill came against the pasture's corner post, 35 s)

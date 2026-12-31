@@ -74,6 +74,7 @@
   P.updateMatrixWorld = function (force) {
     if (plain()) return wholeWorld.call(this, force);
     if (this.isScene === true && this.parent === null && force !== true && typeof keloParkedWatch === 'function') keloParkedWatch();   // (js/vehicleparked.js: what of a parked vehicle has moved in this frame)
+    if (this.isScene === true && this === (typeof scene !== 'undefined' ? scene : null) && force !== true && typeof chunkMovedWatch === 'function') chunkMovedWatch();   // (js/chunks.js: what was moved goes out of the shape it is joined in)
     if (this.isScene === true && this === (typeof scene !== 'undefined' ? scene : null) && force !== true && typeof homeRestFrame === 'function') homeRestFrame();   // (js/homerest.js: what nobody sees is not gone through)
     const K = know(this), was = whole; hang(K, this.parent === null ? null : know(this.parent));
     K.children = this.children;   // (in Los Angeles the scene is given a shorter list while it is drawn, js/homeaway.js: with the first one kept, all of home was gone through for nothing)

@@ -89,6 +89,17 @@ async function begin(page, area) {
     if (!window.__walk0) window.__walk0 = keloWalkStep; window.__rail = q => { k = q; state.botPos = { x: 0, z: 0 }; put(); }; __rail(0);
     keloWalkStep = function (h, st) { state.isBusy = true; __walk0(h, st); k++; put(); }; return 'townrail'; }); }
   if (area === 'town') { await holdArea(page, 'town'); return page.evaluate(() => { const E = [{ x: -14, z: 4 }, { x: 17, z: 5 }]; let i = 0; state.isBusy = true; state.currentLocKey = 'custom'; state.botPos = { ...E[1] }; state.targetPos = { ...E[0] }; window.__iv = setInterval(() => { if (Math.hypot(state.targetPos.x - state.botPos.x, state.targetPos.z - state.botPos.z) < 1.5) { i = 1 - i; state.targetPos = { ...E[i] }; } }, 200); }); }
+  // (rail1 to rail5: he sits at the wheel of WHAT and is put, frame by frame, where RAILFILE has him (scripts/drive-setoff.cjs), 1.5 s to and fro at a tenth, three, five, seven and nine tenths of the
+  // whole way; one lens behind and over him: the same spot, heading and picture in both builds)
+  if (/^rail[1-5]$/.test(area)) { if (!page.__railed) { page.__railed = true; await holdArea(page, 'town'); } return page.evaluate(async ([area, what, P]) => {
+    const n = +area[4] - 1, W = P.filter(q => q[4]), i0 = Math.floor(W.length * (0.1 + 0.2 * n)), S = W.slice(i0, i0 + 90); let v = window.__railCar;
+    if (!v) { state.belongings.push({ name: what, category: 'vehicle' }); v = window.__railCar = registerVehicle(what); renderVehicles3D(); for (let i = 0; i < 40 && (i < 12 || vglbPending.length); i++) await __frames(10, 50); }
+    let k = 0; clearInterval(window.__iv); window.__hold = null; state.riding = v.id; state.ridingMode = vehicleTypeFor(v.name).mode; state.isBusy = true; if (!window.__walk0) window.__walk0 = keloWalkStep;
+    const put = () => { const m = Math.floor(k / 2) % (2 * S.length - 2), q = S[m < S.length ? m : 2 * S.length - 2 - m]; state.botPos.x = q[0]; state.botPos.z = q[1]; state.botRotY = q[2]; state.targetPos = { x: q[0], z: q[1] }; state.isBusy = true; };
+    window.__rail = q => { k = q; put(); }; __rail(0); keloWalkStep = () => { k++; put(); };
+    window.__lens = 0.25; controls.update = () => {}; exploreCameraUpdate = () => { const h = state.botRotY, x = state.botPos.x, z = state.botPos.z, y = getAnalyticalGroundHeight(x, z); camera.position.set(x - Math.sin(h) * 14, y + 6, z - Math.cos(h) * 14); controls.target.set(x, y + 1.5, z); camera.lookAt(x, y + 1.5, z); return true; };
+    return area + ' at ' + S[0].slice(0, 2).join(',');
+  }, [area, process.env.WHAT || 'A pickup truck', JSON.parse(require('fs').readFileSync(process.env.RAILFILE)).path]); }
   // (he drives his pickup round by the north and the south road, the camera behind and over it)
   if (area === 'drive') { await holdArea(page, 'town'); return page.evaluate(async () => {
     state.belongings.push({ name: 'A pickup truck', category: 'vehicle' }); const v = registerVehicle('A pickup truck'); renderVehicles3D(); for (let i = 0; i < 40 && (i < 12 || vglbPending.length); i++) await __frames(10, 50);

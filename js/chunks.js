@@ -454,6 +454,22 @@ function chunkDrawDistance() {
       return d;
     }
 
+// Whatever stands joined with others and was put elsewhere, or turned, in this frame goes out of the joined shape before the picture is drawn (js/matrixfast.js calls it when all that moves
+// has moved): the rolling check found it 2 to 8 frames later, and it was seen where it had been for as long
+function chunkMovedWatch() {
+      if (!chunkReady || window.KELO_CHUNKS_OFF) return;
+      chunkMap.forEach(c => {
+        if (!c.proxyOn || !c.proxy) return; let trim = false;
+        c.entries.forEach(e => {
+          const p = e.obj.position, q = e.obj.quaternion, J = e.joined;
+          if (!J || J.of !== c.proxy) { e.joined = { of: c.proxy, x: p.x, y: p.y, z: p.z, a: q.x, b: q.y, c: q.z }; return; }
+          if (Math.abs(J.x - p.x) + Math.abs(J.y - p.y) + Math.abs(J.z - p.z) < 0.02 && Math.abs(J.a - q.x) + Math.abs(J.b - q.y) + Math.abs(J.c - q.z) < 0.01) return;
+          J.x = p.x; J.y = p.y; J.z = p.z; J.a = q.x; J.b = q.y; J.c = q.z; e.obj.updateWorldMatrix(true, true); trim = true;
+        });
+        if (trim) chunkTrim(c);
+      });
+    }
+
 function chunkFrame(now) {
       if (typeof surfaceFitFrame === 'function') surfaceFitFrame();
       if (!chunkReady || window.KELO_CHUNKS_OFF) { if (chunkProxyRoot) chunkProxyRoot.visible = false; return; }

@@ -1,4 +1,39 @@
-# Hands and mind #23 (2026-12-31), on fix/hands-mind19 (from #22's 387275bd). READ FIRST; #22's to #1's handoffs follow below. READY 11: 7837b68a; READY 12: section 4
+# Hands and mind #24 (2026-12-31), on fix/hands-mind20 (from #23's 5356e88c, trial/update4c ca0a77d4b joined). READ FIRST; #23's to #1's handoffs follow below. READY 14: section 4
+
+## 1. The 73 garage and machine jobs to their end (all-jobs --hands 1 --tools 1 --looks 1 --at 7 --group 1: each alone, so --cap2 counts, 3600 and more)
+65 of 73 run to their end (what "running" gives back is a machine left at work: that IS the job's end; the jobs "to the end" played the rest: four engines about 6500 s each, the circuit board line 6700, the propeller 1490, the mill 1520). The other 8 are the heavy wrecker's: it never gets into the garage hall (BUG-789, Join #23).
+No hand over 20 cm. Over 8 cm as he takes a thing: brake rotor off the lathe 17, bicycle's wheels 14, track shoe 13, air filter 10.
+| what | cause | now |
+|---|---|---|
+| walking out of the garage hall while a machine runs (washer) was refused: "12.0, 12.4 is not on this floor"; the visit broke off there and he stood on the hall's floor as if outdoors. In the list's jobs no job ended false by it and the engine jobs went on. NOT in live | BUG-734's check: the hall's last row of spots ends 1.9 u before the wall | js/findaway.js wayOnFloor: the spot inside its own door counts; js/garagehall.js hallWalkOut: past what stands before the door (his own bicycle: he waited a minute behind it) |
+| "Pressing new bearings in" (42 minutes of play): both hands in the air before his face | the point was 1.9 u up, the pump's handle at 1.46 m | new pump and lever on garage-press.glb (garage.py), js/garage.js garagePressWork: fist on the lever, the other hand on the plate, the ram down stroke by stroke |
+| woodshop: the board hung 12 cm over the bench through all of its hand work | laid on the highest thing of the bench: the plane | on the bench's own mark |
+| drying rack: middle shelf 11 cm in his head | bent in under it | low pieces on the middle shelf, tall ones near the edge |
+| laser and circuit board mill: the lid 17 cm in his head | half open he bent in under it; he looked down at his hands as it went by | it goes on up by itself (SMT_LID_FAR), chin up (smtChinUp): 2 cm at most; further back while it cuts: 0 |
+| excavator's brakes: head 13 cm in the track for the whole step | only the oil job knew how far out a machine's side comes | garageWallAt: any garageStep at a side squats to it: 0; also shutting the hood (17), "Start it, check for leaks" (13) |
+| a truck's calipers cleaned at the lift's column | the nearest side was behind it; a truck's wheels are one part with their axle | hallWheelFree, hallLugPoint: hands on the wheel, 0 to 6 cm |
+| four-post, pickup's oil: the runway 25 cm in his head as he goes under it | bent down too late and not far enough | oilDuckWanted, oilUnderLift, oilDuckPace: single looks to 12 left |
+| tire changer, the pickup's wheel (5 to 7 cm in his leg) | 0.4 u from it | 0.62 to 0.8: 0 to 3 cm |
+
+## 2. Played
+Skateboard, his robot friend rolling across the way (sw:friend): brakes, nearest 1.3 u, steps off, waits. Bikes (bo:home, bo:la): on and off, foot from the ground to the pedal (3 to 6 cm from its axle), no thigh, shin or foot through the frame (the check proves first that its lines meet the bike).
+
+## 3. STILL WRONG
+1. Glass studio (body-in, half the wider round, seen late, NOT cured): blowpipe 17 cm through his head at "Shaping at the bench with the jacks" (10 looks of half a second) and "Flattening the base with the paddle" (6), punty 11 to 13 in head or belly at reheating and gathering. tool-table says nothing of it.
+2. Haas VS-3, "Tool change: face mill in": its doors go through his head, to 16 cm, about 2 s; vise 8.
+3. Never asked by body-in: pcbline, all printers but fdm and dmls, routers but the AltMill (6 cm, its far shape), Haas VS-1, and in the garage everything but the pickup's oil and the brakes of the dump truck and the excavator. JOBS='^machine:(glassstudio|haasvs)' first.
+4. Pickup's oil: the pan's handle 13 cm in his chest as he rolls it bent under the runway; single looks of runway to 12, "Service counter reset" 7 cm in the body for 10 s.
+5. Single looks (tool-table): impact wrench 8.6 cm in him at the pickup's wheels, MIG gun 5 to 6 as he walks with it, maple board 5 to 8 at [Step 8/11].
+6. Engines of the big machines ("Heads off, pistons and liners out") are worked on at the side of the frame or the track: BUG-206's choice, card and place do not fit well.
+7. Getting in and out of the cab: door 13 to 17 cm in his head at the pickup (driving's).
+Whether 1 to 7 are so in live too: not played.
+Scenes: body-in (what stands in HIM, any job: JOBS, SEE, SEEAT, PIC; JOBS='^x:press$' the press alone), lid, bike-on, skate-way sw:friend. body-in finds what tool-table cannot: it was made late, the jobs below were never asked that way.
+
+## 4. Gates
+CODE = 32e8606a20541969076046284f728dc6a17c4dc5 (after it only papers). Affected against ca0a77d4b0cbbc8ef66450c5d01b27150dfbc680: 122 files, all passed. build:site, build:web, smoke (176 models, 0 page errors, 0 missing), live's six saves (bebb8a67bc12b71aea19f2ec4414c9dd44fe65e3): 0 page errors, farms differ: nothing. Played on it: the pickup's oil change, the laser. NOT run: full npm test, frame times, the whole sweep again on the final code (the plays named above were each on the build of their change).
+New tests: tests/garage-hands.test.js, the doors in tests/walk-stays-on-floor.test.js.
+
+# Hands and mind #23 (2026-12-31), on fix/hands-mind19 (from #22's 387275bd). #22's to #1's handoffs follow below. READY 11: 7837b68a; READY 12: section 4
 
 ## 1. Skateboard and #22's section 5
 | what | cause | now |

@@ -836,7 +836,7 @@ async function elMillTake(ctx, b) {
       await smtOpen(ctx, hood, 0, 1);
       await elTake(ctx, b);
       // (the hood comes down by itself on its dampers behind his hands: he has the board in them)
-      await ctx.animate(900, k => hood(1 - k));
+      await ctx.animate(900, k => hood(SMT_LID_FAR * (1 - k)));
     }
 
 // The laser: the offcut laid on the honeycomb bed with the lid up, the lid shut, the beam traces the part's outline
@@ -865,7 +865,7 @@ async function laserStep(ctx, name, { w = 0.19, d = 0.06 } = {}) {
         return { seg, full, x0, z0, x1, z1 };
       });
       // (a small step back first: right at the machine the grip is above his shoulders, his elbows were up at his ears)
-      await elStepBack(ctx, m, smtSize('laser').d / 2 + SMT_STAND + 0.2);
+      await elStepBack(ctx, m, smtSize('laser').d / 2 + SMT_STAND + 0.32);   // (at 0.2 the shut lid's edge was 6 cm in his chin)
       // while it cuts: his hands on the shut lid's grip, watching through it. About 4 game min (JOB_TIMES 'laser.cut'; the
       // laser job's own WS_CYCLES.laser cycle takes over there)
       const watch = wshHands(() => { const l = smtMark(m, 'handle', -0.09), r = smtMark(m, 'handle', 0.09); return l && r ? wshPair(l, r) : null; });

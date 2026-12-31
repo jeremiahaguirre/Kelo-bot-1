@@ -200,9 +200,26 @@ function smtLaserModel() { return smtMachine('laser', 'smt-laser', ['lid', 'gant
 // A moving part's place, off its home, in the machine's units
 function smtMove(o, dx = 0, dy = 0, dz = 0) { if (!o) return; const h = o.userData.home; o.position.set(h.x + dx / SMT_U, h.y + dy / SMT_U, h.z + dz / SMT_U); }
 // Something opened or shut by its grip, his hands on it all the way: set(k) poses it, k 0 shut to 1 open
+// (and his chin up from it: he looks at his hands, that brought his forehead 13 cm forward, right where the lid's edge goes by)
+const smtChinUp = { on: false, k: 0 };
+if (typeof finishKeloPose === 'function') {
+  const smtBasePose = finishKeloPose;
+  finishKeloPose = function () {
+    const r = smtBasePose.apply(this, arguments), C = smtChinUp;
+    if (C.on || C.k > 0) { const dt = Math.min(0.1, (typeof keloAnim !== 'undefined' && keloAnim.dt) || 1 / 60); C.k = C.on ? Math.min(1, C.k + dt / 0.3) : Math.max(0, C.k - dt / 0.3); if (keloHead) { keloHead.rotation.x += (-0.22 - keloHead.rotation.x) * smoothstep(C.k); keloHead.updateMatrixWorld(true); } }
+    return r;
+  };
+}
+const SMT_LID_FAR = 1.8;   // (how far it stands open, of the way his hands take it)
 async function smtOpen(ctx, set, from, to, ms = 1100) {
       const free = wshHands(() => { const l = smtMark(ctx.model, 'handle', -0.09), r = smtMark(ctx.model, 'handle', 0.09); return l && r ? wshPair(l, r) : null; });
-      try { await ctx.wait(450); await ctx.animate(ms, k => set(from + (to - from) * k * k * (3 - 2 * k))); set(to); } finally { free(); }
+      // (a lid that swings up on its hinge comes up right before his face: he leans back from it; its edge went 14 cm into his head at the laser, 3 at the mill)
+      const u = ctx.model.userData, T = typeof indoorTrip !== 'undefined' && indoorTrip.active && (u.lid || u.travel) ? indoorTrip : null, was = T && T.pose, back = T && (() => { keloBody.rotation.x = -0.16; keloHead.rotation.x = -0.05; });
+      if (T) { T.pose = back; smtChinUp.on = true; }
+      // (over his reach it goes on by itself on its gas springs, and comes down on them as far again: left where his hands stop, he bent in under its edge, 15 cm in his head)
+      const far = T ? SMT_LID_FAR : 1, own = (a, b) => ctx.animate(550, k => set(a + (b - a) * k * k * (3 - 2 * k)));
+      try { if (from === 1 && far > 1) await own(far, 1); await ctx.wait(from === 1 && far > 1 ? 150 : 450); await ctx.animate(ms, k => set(from + (to - from) * k * k * (3 - 2 * k))); set(to); } finally { free(); smtChinUp.on = false; if (T && T.pose === back) T.pose = was || null; }
+      if (to === 1 && far > 1) { await own(1, far); set(far); }
     }
 const SMT_SET = {
   paste: u => k => smtMove(u.hood, 0, k * 0.34 * SMT_U, 0),            // the shutter, straight up

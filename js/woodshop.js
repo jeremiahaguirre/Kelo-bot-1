@@ -1098,8 +1098,9 @@ async function woodMillStop(ctx, shared, key, title, ms, speech) {
 function woodBoardLayDown(shared, ctx) {
       const B = shared.B;
       if (!B || typeof carriedObject === 'undefined' || carriedObject !== B.board) return;
-      const m = ctx.model, box = new THREE.Box3().setFromObject(m);
-      setCarriedObject(null, 0, { to: { x: (box.min.x + box.max.x) / 2, y: box.max.y, z: (box.min.z + box.max.z) / 2 } });
+      // (on its top, at the place meant for it: the highest thing of the whole bench is the plane that stands on it, and the board hung 12 cm in the air)
+      const m = ctx.model, mark = m.userData.workMark, box = mark ? null : new THREE.Box3().setFromObject(m);
+      setCarriedObject(null, 0, { to: mark ? mark.getWorldPosition(new THREE.Vector3()) : { x: (box.min.x + box.max.x) / 2, y: box.max.y, z: (box.min.z + box.max.z) / 2 } });
     }
 // The push stick's heel on the board's end nearest him, its sole on the board, pointing along the pass
 function woodPushOn(B, stage, P) {
@@ -1519,6 +1520,8 @@ async function woodPieceUp(piece, ctx = null) {
 async function woodPieceDown(ctx, piece, on = null) {
       const at = ctx.model.userData.workMark && ctx.model.userData.workMark.getWorldPosition(new THREE.Vector3());
       if (!piece || !at || typeof carriedObject === 'undefined' || carriedObject !== piece) return false;
+      // (the drying rack: what is low goes on its middle shelf, at his chest, what is taller on the lowest one, near its edge: bent in under the middle shelf his head was 11 cm in it)
+      if (ctx.def && ctx.def.key === 'dryingrack' && ctx.model.userData.glb) { const b = new THREE.Box3().setFromObject(piece), h = (b.max.y - b.min.y) / WOOD_U; ctx.model.userData.glb.localToWorld(h < 0.4 ? at.set(0, 1.133, 0.07) : at.set(0, 0.389, 0.12)); }
       await woodBend({ x: at.x, y: at.y, z: at.z }, piece, () => setCarriedObject(null, 0, { to: { x: at.x, y: at.y, z: at.z }, placed: o => { if (on) on.attach(o); } }));
       return true;
     }

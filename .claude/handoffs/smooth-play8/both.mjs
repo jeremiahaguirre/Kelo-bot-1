@@ -1,0 +1,8 @@
+// node both.mjs <out of tab.sh> [least frames 150]: both orders together (the build that runs first is some 20 % slower on this machine: one order alone says nothing).
+// The mean of the two orders' means, frames over 30 / 50 / 100 ms per 10,000, per play too; "!": ours slower in BOTH orders
+import fs from 'fs'; const O = process.argv[2], least = +process.argv[3] || 150, G = {};
+for (const d of fs.readdirSync(O)) { const [l, order, s, h] = d.split('-'); for (const n of ['live', 'ours']) { const f = `${O}/${d}/${s}-${n}.json`; if (fs.existsSync(f) && fs.existsSync(`${O}/${d}/${n}.done`)) ((G[`${l}-${s}-${h}`] = G[`${l}-${s}-${h}`] || {})[order] = G[`${l}-${s}-${h}`][order] || {})[n] = JSON.parse(fs.readFileSync(f)).by; } }
+const add = Y => Object.values(Y).reduce((a, b) => a.map((v, i) => v + b[i]), [0, 0, 0, 0, 0]);
+for (const g of Object.keys(G).sort()) { const { ab, ba } = G[g]; if (!ab || !ba || !ab.live || !ab.ours || !ba.live || !ba.ours) { console.log(g + ': one order only'); continue; }
+  const line = (name, q) => { if (q.some(v => !v || v[0] < least)) return; const m = q.map(v => v[1] / v[0]), rate = (a, b) => [2, 3, 4].map(i => ((a[i] + b[i]) / (a[0] + b[0]) * 1e4).toFixed(0)).join('/'), L = (m[0] + m[2]) / 2, U = (m[1] + m[3]) / 2; console.log(`${name.slice(0, 34).padEnd(36)} live ${L.toFixed(2).padStart(6)} ours ${U.toFixed(2).padStart(6)} ${((U / L - 1) * 100).toFixed(0).padStart(4)} %  ${rate(q[0], q[2]).padStart(11)} | ${rate(q[1], q[3]).padStart(11)} ${m[1] > m[0] && m[3] > m[2] ? '!' : ''}`); };
+  const Q = [ab.live, ab.ours, ba.live, ba.ours]; line(g, Q.map(add)); for (const p of new Set(Q.flatMap(Object.keys))) line('   ' + p, Q.map(Y => Y[p])); }

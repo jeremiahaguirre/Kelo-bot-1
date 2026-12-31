@@ -265,7 +265,7 @@ function laStockReturn(st, slot) {
         const stands = (slot.kind === 'boogie' || slot.kind === 'surfboard') && !slot.m, held = carriedObject;
         setCarriedObject(null, 0, { to, parent: inner, placed: o => {
           o.updateMatrixWorld(true);
-          if (!stands) slot.m = new THREE.Matrix4().copy(inner.matrixWorld).invert().multiply(o.matrixWorld).toArray();
+          if (!stands) slot.m = new THREE.Matrix4().copy(inner.matrixWorld).invert().multiply(o.matrixWorld).elements.slice();   // (not toArray() without a list: once is enough to make three.js's own, asked for every bone in every frame, slower for good)
           laGarmentSlotShow(st, slot, true);
           if (o.parent) o.parent.remove(o);
           o.traverse(c => { if (c.isMesh) { c.geometry.dispose(); if (c.material.dispose) c.material.dispose(); } });

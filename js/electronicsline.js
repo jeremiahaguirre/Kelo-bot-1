@@ -214,9 +214,9 @@ const SMT_LID_FAR = 1.8;   // (how far it stands open, of the way his hands take
 async function smtOpen(ctx, set, from, to, ms = 1100) {
       const free = wshHands(() => { const l = smtMark(ctx.model, 'handle', -0.09), r = smtMark(ctx.model, 'handle', 0.09); return l && r ? wshPair(l, r) : null; });
       // (a lid that swings up on its hinge comes up right before his face: he leans back from it; its edge went 14 cm into his head at the laser, 3 at the mill)
-      const u = ctx.model.userData, T = typeof indoorTrip !== 'undefined' && indoorTrip.active && (u.lid || u.travel) ? indoorTrip : null, was = T && T.pose, back = T && (() => { keloBody.rotation.x = -0.16; keloHead.rotation.x = -0.05; });
+      const u = ctx.model.userData, T = typeof indoorTrip !== 'undefined' && indoorTrip.active && (u.lid || u.travel || u.hood || u.door) ? indoorTrip : null, was = T && T.pose, back = T && (() => { keloBody.rotation.x = -0.16; keloHead.rotation.x = -0.05; });
       if (T) { T.pose = back; smtChinUp.on = true; }
-      // (over his reach it goes on by itself on its gas springs, and comes down on them as far again: left where his hands stop, he bent in under its edge, 15 cm in his head)
+      // (over his reach it goes on by itself on its gas springs, and comes down on them as far again: left where his hands stop, he bent in under its edge, 15 cm in his head. The paste printer's shutter and the AOI's door too: straight up, they stopped before his face, 15 and 11 cm in it)
       const far = T ? SMT_LID_FAR : 1, own = (a, b) => ctx.animate(550, k => set(a + (b - a) * k * k * (3 - 2 * k)));
       try { if (from === 1 && far > 1) await own(far, 1); await ctx.wait(from === 1 && far > 1 ? 150 : 450); await ctx.animate(ms, k => set(from + (to - from) * k * k * (3 - 2 * k))); set(to); } finally { free(); smtChinUp.on = false; if (T && T.pose === back) T.pose = was || null; }
       if (to === 1 && far > 1) { await own(1, far); set(far); }

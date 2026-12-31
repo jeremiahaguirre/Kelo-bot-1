@@ -415,13 +415,14 @@ async function hallHoodTo(ctx, k1) {
 // One step of a job with both hands on a point (point() in the world, read every frame): he steps up to it, squats or
 // leans to it, and his hands work round it. Without a point: the step as it is.
 // What he works at the side of: how far out it comes at the height of his head (x) and before his knees (low), so that he squats to it and does not lean over it
-// (js/oilchange.js oilRoom: his head was 13 cm in the excavator's track all through its brakes). From where he stands toward the lift's middle,
-// from either side of it (s: 1 looking along +x, -1 along -x; x and low are s times the hall's own x: at the pickup's far side nothing was asked, his head was 12 cm in its fender)
+// (js/oilchange.js oilRoom: his head was 13 cm in the excavator's track all through its brakes). From where he stands (o) the way he works
+// at it (d): x and low are how far along that. (Asked along the hall's own x only, nothing was seen from the pickup's nose or its far side, his head 12 cm in its fender)
 let garageWall = null;
-function garageWallAt(pos) {
-      const v = garageTripVehicle(), m = v && vehicleMeshes[v.id], G = wnBuilt.hall && wnBuilt.hall.position; if (!m || !G || typeof oilRay !== 'function') return null;
-      const s = pos.x <= m.position.x ? 1 : -1, side = (y0, y1) => { let x = Infinity; for (const a of [-0.4, 0, 0.4]) for (let y = y0; y < y1; y += 0.2) { const h = oilRay(m, new THREE.Vector3(pos.x - 0.3 * s, pos.y + y, pos.z + a), new THREE.Vector3(s, 0, 0), 3); if (h) x = Math.min(x, s * (h.point.x - G.x)); } return x; };
-      return { s, z: pos.z - G.z, x: side(1.25, 2.7) - 0.12, low: side(0.3, 1.2) };   // (0.12: he looks down at his hands, that takes his forehead further forward than js/oilchange.js OIL_HEAD_FRONT has it)
+function garageWallAt(pos, to) {
+      const v = garageTripVehicle(), m = v && vehicleMeshes[v.id], G = wnBuilt.hall && wnBuilt.hall.position, L = Math.hypot(to.x - pos.x, to.z - pos.z); if (!m || !G || !(L > 0.05) || typeof oilRay !== 'function') return null;
+      const d = { x: (to.x - pos.x) / L, z: (to.z - pos.z) / L }, dir = new THREE.Vector3(d.x, 0, d.z);
+      const side = (y0, y1) => { let x = Infinity; for (const a of [-0.4, 0, 0.4]) for (let y = y0; y < y1; y += 0.2) { const h = oilRay(m, new THREE.Vector3(pos.x - 0.3 * d.x - a * d.z, pos.y + y, pos.z - 0.3 * d.z + a * d.x), dir, 3); if (h) x = Math.min(x, h.distance - 0.3); } return x; };
+      return { o: { x: pos.x, z: pos.z }, d, x: side(1.25, 2.7) - 0.12, low: side(0.3, 1.2) };   // (0.12: he looks down at his hands, that takes his forehead further forward than js/oilchange.js OIL_HEAD_FRONT has it)
     }
 async function garageStep(ctx, point, title, ms, anim = null, speech = null) {
       const p = typeof point === 'function' ? point() : null;
@@ -429,9 +430,9 @@ async function garageStep(ctx, point, title, ms, anim = null, speech = null) {
       if (!point.still) await garageStepTo(ctx, p);
       const G = ctx.site.group.position, pos = indoorTrip.pos;
       ctx.face(p.x - G.x, p.z - G.z);
-      garageWall = p.side ? garageWallAt(pos) : null;
+      garageWall = p.side ? garageWallAt(pos, p) : null;
       // (what comes out over it at the height of his head, an excavator's house over its track: a little back from that)
-      if (garageWall && !point.still && garageWall.x < Infinity) { const s = garageWall.s, x = s * (pos.x - G.x), room = garageWall.x - x; if (room < 0.72 && room > -0.4) { try { await ctx.walk(s * (garageWall.x - 0.74), pos.z - G.z); } catch (e) { /* (no room behind him) */ } ctx.face(p.x - G.x, p.z - G.z); } }
+      if (garageWall && !point.still && garageWall.x < 0.72 && garageWall.x > -0.4) { const w = garageWall, k = w.x - 0.74; try { await ctx.walk(w.o.x + w.d.x * k - G.x, w.o.z + w.d.z * k - G.z); } catch (e) { /* (no room behind him) */ } ctx.face(p.x - G.x, p.z - G.z); }
       const pose = () => { const q = point() || p; reachPose(q.y - pos.y, Math.hypot(q.x - pos.x, q.z - pos.z)); };
       const ran = keloClock(), l = new THREE.Vector3(), r = new THREE.Vector3();
       // (something low or well out in front: he bends to it first, then his hands go out; sent at once they stopped 25-33 cm

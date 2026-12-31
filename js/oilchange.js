@@ -136,8 +136,9 @@ async function oilKitMake() {
       await rest();
       // (what never moves by itself on each thing drawn as one piece a material)
       const J = (g, ...keep) => wsMergeStatic(g, new Set(), keep, 2);
-      J(pan.g, pan.oil, ...Object.values(K.tools).filter(t => t.parent === pm).map(t => t.g), K.filterNew, K.filterOld, K.airNew, K.airOld, K.ringNew);
+      J(pan.g, pan.oil, pan.bar, ...Object.values(K.tools).filter(t => t.parent === pm).map(t => t.g), K.filterNew, K.filterOld, K.airNew, K.airOld, K.ringNew);
       await rest();
+      J(pan.bar);
       [K.dolly, K.hyd].forEach(d => { J(d.g, d.lever, d.nozzle.g); J(d.nozzle.g); });
       await rest();
       J(pump.pipe); J(pump.g, pump.lever, pump.pipe); J(jug, K.funnel);
@@ -527,9 +528,13 @@ function oilRay(mesh, from, dir, far) { const r = new THREE.Raycaster(from, dir,
 const OIL_HEAD_FRONT = 0.46;   // (from its middle to his face, looking down, and a little air)
 const oilHeadRoom = () => oilRoom('x', OIL_HEAD_FRONT), oilKneeRoom = () => oilRoom('low', 0);
 function oilRoom(at, front) {
-      const J = oilJob && oilJob.S, S = J && J.wall ? J : typeof garageWall !== 'undefined' && garageWall ? { wall: [garageWall] } : null, k = indoorTrip.pos;   // (garageWall: the side of what he works at in any other job, js/garagehall.js garageStep)
+      const J = oilJob && oilJob.S, S = J && J.wall ? J : null, k = indoorTrip.pos, W = !S && typeof garageWall !== 'undefined' && garageWall;   // (garageWall: the side of what he works at in any other job, js/garagehall.js garageStep)
+      if (W && indoorTrip.active && k) {
+        const s = Math.sin(indoorTrip.rotY) * W.d.x + Math.cos(indoorTrip.rotY) * W.d.z, dx = k.x - W.o.x, dz = k.z - W.o.z, x = dx * W.d.x + dz * W.d.z;
+        return Math.abs(dx * W.d.z - dz * W.d.x) > 1 || s < 0.35 || !(W[at] < Infinity) || W[at] - x > 2 ? Infinity : (W[at] - x - front) / s;
+      }
       if (!S || !S.wall || !indoorTrip.active || !k) return Infinity;
-      const z = k.z - wnBuilt.hall.position.z, w = S.wall.find(q => Math.abs(q.z - z) < 1), way = w && w.s || 1, s = way * Math.sin(indoorTrip.rotY), x = way * (k.x - wnBuilt.hall.position.x);
+      const z = k.z - wnBuilt.hall.position.z, w = S.wall.find(q => Math.abs(q.z - z) < 1), s = Math.sin(indoorTrip.rotY), x = k.x - wnBuilt.hall.position.x;
       return !w || s < 0.35 || !(w[at] < Infinity) || w[at] - x > 2 ? Infinity : (w[at] - x - front) / s;
     }
 // How far from its side he stands: from what he takes hold of, from what comes out over his head, and at the most

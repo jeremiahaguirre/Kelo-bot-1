@@ -131,7 +131,7 @@ function practiceWaypoint(v, kind, level, i) {
 
 // A real place for a round on wheels or tracks: a turning pad, a road or the farm's field road, 30 to 90 units off, that the planner which drives him says it
 // can get to (js/driving.js drvPlanFor). The old spot, 10 units off in any direction, was 5 for the grain truck: he got in, rolled on and said he had done it
-const PRACTICE_ROUND = { near: 30, far: 90, slow: 45, asks: 4 };
+const PRACTICE_ROUND = { near: 30, far: 90, slow: 45, asks: 4, rigAsks: 16 };
 async function practicePlace(v, kind, level) {
       if (/^(air|balloon|boat|snowmobile)$/.test(kind) || typeof drvPlanFor !== 'function' || typeof KELO_ROADS === 'undefined') return null;
       const R = PRACTICE_ROUND, small = /^(bike|scooter)$/.test(kind), far = /^(excavator|bulldozer|dozer|roller|paver)$/.test(kind) || /excavator|bulldozer|roller|paver/i.test(v.name) ? R.slow : R.far, out = [];
@@ -143,7 +143,16 @@ async function practicePlace(v, kind, level) {
       out.sort((a, b) => a.w - b.w);
       // (a rig that bends is only answered by the roads, js/driving.js drvPlanFor: asked as the others it was always told nothing, and the low-loader never practised)
       const rig = typeof drvSize === 'function' && typeof vehicleMeshes !== 'undefined' && vehicleMeshes[v.id] && drvSize(v, vehicleMeshes[v.id]).artic;
-      for (const p of out.slice(0, R.asks)) { let way = null; try { way = await drvPlanFor(v, p, rig ? { grid: true } : {}); } catch (e) { way = null; } if (Array.isArray(way) && way.length) return { x: p.x, z: p.z }; }
+      let any = null;   // (a rig: rather a place it gets home from on ahead. On Yard Street it stood across the road looking for a way to turn, backed the whole way home and stopped 6 u off its bay, BUG-796)
+      for (const p of out.slice(0, rig ? R.rigAsks : R.asks)) {
+        let way = null; try { way = await drvPlanFor(v, p, rig ? { grid: true } : {}); } catch (e) { way = null; }
+        if (!Array.isArray(way) || !way.length) continue;
+        if (!rig || typeof llWayOut !== 'function') return { x: p.x, z: p.z };
+        const a = [{ x: v.x, z: v.z }, ...way].filter(q => Math.hypot(q.x - p.x, q.z - p.z) > 3).pop() || v;
+        if (await llWayOut(v, p, Math.atan2(p.x - a.x, p.z - a.z) - Math.PI / 2)) return { x: p.x, z: p.z };
+        any = any || { x: p.x, z: p.z };
+      }
+      if (any) return any;
       return null;
     }
 

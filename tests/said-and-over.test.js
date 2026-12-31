@@ -24,6 +24,8 @@ test('a practice round: a pad or a road 30 to 90 units off that the planner can 
   // (the low-loader bends: the planner answers for it by the roads only and else says nothing, so it was told "no room" everywhere)
   c.vehicleMeshes = { ll: {}, dt: {} }; c.drvSize = v => ({ artic: v.id === 'll' }); c.drvPlanFor = async (v, p, o = {}) => (v.id === 'll' && !o.grid ? undefined : o.grid && v.id !== 'll' ? null : [{ x: 0, z: 0 }]);
   assert.ok(await c.place({ ...v, id: 'll', name: 'A low-loader' }, 'lowloader', 0), 'the low-loader has a round'); assert.ok(await c.place({ ...v, id: 'dt' }, 'truck', 0));
+  // (and rather a place it gets home from on ahead; with none, still the first it can reach)
+  c.llWayOut = async (r, p) => p.x > 100; for (let n = 0; n < 5; n++) assert.ok((await c.place({ ...v, id: 'll' }, 'lowloader', 0)).x > 100); c.llWayOut = async () => false; assert.ok(await c.place({ ...v, id: 'll' }, 'lowloader', 0));
   assert.match(src, /await practicePlace\(v, c\.kind, level\) \|\| practiceWaypoint/); assert.doesNotMatch(src, /of \$\{laps \+ 1\}/);
 });
 test('a practice in the air is a real round, 60 units off at least; on wheels with no place to go there is none', () => {

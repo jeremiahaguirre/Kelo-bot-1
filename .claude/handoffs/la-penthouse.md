@@ -2,6 +2,21 @@
 
 Brief: `git show origin/main:.claude/plans/la-penthouse.md` (its last part: the height). Sizes: `.claude/plans/la-penthouse-sizes.md`. Drawing: `docs/design/la/la-penthouse-A401.jpg` on design/map-plan.
 
+## State after LA penthouse #8 (2026-12-31, fix/la-penthouse2): the great room is done in the new way; NOT live, shown to the coordinator, NOT yet to Jeremiah
+Sheet: `la-penthouse/sheet-3.jpg` (`sheet3.py`). Method and everything learned: `.claude/plans/la-realism.md`, last part. #7's part below is history; its speed numbers do not count (see cost.cjs).
+- **Done, seen on High by day and at 20:00:** the coordinator's nine points; cushions, vases and bowls made anew; baked twice with 64 samples (about 25 min). Low and Medium were timed, their final look was NOT looked at. Kelo in the room: by day only.
+- **Joined:** fix/la-surfaces5 6f322c36 as ad7f075d.
+- **Speed** against 6b7e3f17 (software GL, compare only): not slower at any spot measured. Two browsers differ by up to 7 % with the same build in both: swap the two sites, or VARS inside one page.
+- **Loading:** pictures when owned or within 190 u of the tower (`laPicturesOn`), models packed in the site; all under 20 MB (test). The models still load with LA for everybody. To change that the shell must be built later with him in town: near group, hinges, doors, solid index, shaders; not begun.
+
+### Open, in this order
+1. Jeremiah's yes to the great room. Then the other rooms the same way (the bedroom behind the upper glass and the hall behind the stair are seen from it first).
+2. Still not perfect: the shaded oak a little cooler than the sunlit by day; soft patches on the sofas' seat fronts at 20:00; cognac leather redder than drawn; each kind of furniture is one shape, so if one sofa is before the lens all fade.
+3. #6's list below (doors' lens, whole visit, room list BUG-728).
+
+### To run it again on a new machine
+Tools as in la-realism.md; `RAW=<dir> SCANS=<models>` for shell, salon, upper, main, roof (about 1 min, side by side), then `SIZE=2560 FINE=1.0 SPP=64 bl.sh bake.py`, far.mjs, build:site. RAW and the arrays day.npy, night.npy are gone with this machine. `LOOK=<dir> VIEWS=close,sofa,lib@n SPP=20` first: 30 to 90 s a picture. One picture server at a time at 1920x1080; the first picture after a change of hour is thrown away.
+
 ## State after LA penthouse #7 (2026-12-31): the great room is rebuilt in scanned materials and baked light; NOT live, NOT shown to Jeremiah, still too SLOW
 Method and traps: `.claude/plans/la-realism.md` (read it first). Draft picture, before (left, High) and now (right, Low), day and 20:00: `la-penthouse/great-draft.jpg`.
 **Jeremiah, to #7 directly, 2026-12-30: "Use futuristic chandeliers and lighting for the penthouse".** Great room done so: two ring chandeliers, a ribbon of light over the dining table, rods down the stair, light under the treads, halos in the kitchen, two loops in the ceiling, ring lamps (`real.py`, end). Coordinator: one family of shapes on BOTH floors, bodies, suspension and canopies, no glare, no light without a lamp; where A-401 shows a lamp keep its place and size; pictures of three spots by day AND evening with them lit, beside the drawing; path to the coordinator before he sees them.

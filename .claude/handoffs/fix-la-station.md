@@ -1,3 +1,36 @@
+# fix/la-station5: LA Station (LA station #10 -> #11), NOT live. Sheet 6 sent to the coordinator; gates of READY 3 half done
+Base fix/la-station4 813e96f. The parts below are older; where they differ, this holds.
+
+## Done
+- **The good bake** (SIZE=2560 SPP=160, 42 minutes) with every cure: bronze edges without a buried side (`rim`; rails and posts take the floor's light a step in, o['by']), walls that meet in the north-east corner, platform lamps as strips of light (AREA), the mezzanine stair's string down to the floor (mezz.py `band`), benches of a wood of their own (`seat`), softer stone joints. Held by tests/la-station-look.test.js.
+- **After the bake** tools/blender/la-station/after.py (inside.py runs it last; by hand `python3 -I tools/blender/la-station/after.py /tmp [--car]`, needs /tmp/station-day.npy and -night.npy of the bake, which die with the machine): specks on narrow bronze, the handrails' ends, the benches' backs, and (`--car`, ONLY for this bake) black lines on the floor by the front door: the lift's car stood there in the bake. inside.py now leaves car and leaves out. The round mirror pictures still show that car, small (not cured).
+- **Steel**: outside exactly the approved colours; in the hall and under the platforms' roofs darker by the shader (js/lastation.js laStationCoatShader, attribute rm.z). Coordinator, after Jeremiah's drawing: violet-grey, never neutral grey.
+- **Mirrors**: the penthouse's cure (dc94ea9bf3) in js/labaked.js: laBakedSeen, laBakedRound and the lines that call them, word for word; `look` handed over in js/lastationin.js.
+- **Speed**: laStationInLevel (the level's own rule for slant, at least 2, and no relief on Low), laDarkLightsOut on glass and steel, LA_STATION_SHADE.none/small. Tried, no gain: dark lamps left out on ALL materials (0 to 2 %), shadows drawn highest first.
+
+## Drawn time against live, processor time (perf-drawn.cjs CPU=1), median (least), one run each: rough
+| | Low (ed81f95c) | Balanced (9206abd9) | High (9206abd9) |
+|---|---|---|---|
+| hall | -5 % (-6) | -3 % (+7) | -14 % (-14) |
+| platform | **+14 % (+15)** | **+21 % (+24)** | +2 % (-5) |
+An earlier High run gave the platform +57 %: not explained. Forecourt: +12 % over the OLD land alone, Low (land of 6f322c36). A lesson: never two timing runs at once, and end.json is only read when the job before it is done.
+
+## Gates
+On 56f81342 (after it only handoff, GEMINI.md, tasks.md). Run:
+- Affected tests against cfc3ce56: 32 files of 32 passed. Syntax, build:site, build:web, smoke (174 models, 0 page errors, 0 local 4xx).
+- Live's six saves (origin/main d4182e58) and one made on the platform: 0 page errors each, wallet, LA, vehicles, farm, quarry kept.
+- Checker, Low, C D E F: 0 page errors, all steps done. C and D 0 touches: he does not brush the posts' base plates. E and F only their own crates (to 6.9 cm, as before). C's "MARK 1 x WRONG" is old. One passer-by at street metal (12275.8, 131.9), 8.8 cm (known).
+- The way down in Follow, Balanced, 19:36 (la-station5/down-follow.jpg): he gets down and out to the street, doors open in time. The way up was not filmed again.
+- Time into LA (la-entry-probe, Low, --there-only --nodraw), two runs each: NO verdict. Longest block while boarding: ours 3130 and 1145 ms, live 1087 and 2661 (ours' first run overlapped with a save); the six longest blocks there together: ours 7060 and 5089, live 3339 and 4437. Run it more often.
+NOT run: rain; a quick turn of the camera in play (by the numbers no pop: plants are sorted anew after 0.17 rad, the margin is 0.45, js/laland.js LA_SPREAD); the Follow camera thinning out a bench.
+**Two flaws seen in the film, NOT cured:** 1) down the stair the lens rides so low behind him that the steps hide him (pictures 6, 7, 9, 10; once a black step end fills the lower half): the camera's own code, not looked into. 2) beside the escalator (picture 19; lens at hall 21.8, 3.7, 6.6) the stone wall is thinned out and its black backing stands there: insideup.py's `black` triangle is a piece of its own that stays; not cured.
+la-still.cjs crashed two or three times, each time just after a build or beside another browser; the message was not caught. The same picture came out the next time.
+
+## FIRST for #11
+1. The two flaws in the film and what is NOT run, above. 2. When the coordinator names fix/la-land-cost READY: merge it, put the station's pieces into laDrawOrder (js/lamap.js) beside laDepthFirst, time the forecourt again. 3. The coordinator's and Jeremiah's word on sheet 6 (.claude/handoffs/la-station-sheet-6.jpg). 4. GEMINI.md and tasks.md have nothing of #9 and #10 yet.
+Tools: .claude/handoffs/la-station5/ (bl.sh the bake, still.sh named views; set S to your own folder with npy and oidn). DOWN=1 scripts/la-station-walk.cjs films the way down.
+
+---
 # fix/la-station4: LA Station (LA station #9 -> #10), NOT READY, NOT live
 Base fix/la-station3 cfc3ce56 (f5c343f and its handoff). The parts below are older; where they differ, this holds.
 

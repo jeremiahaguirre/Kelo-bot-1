@@ -112,8 +112,8 @@ function practiceWaypoint(v, kind, level, i) {
       // (a round in the air is one: 10 u off, 6 m, the helicopter hopped over its own pad and he said he had practised)
       const reach = /^(air|snowmobile)$/.test(kind) ? Math.min(160, (kind === 'air' ? 60 : 42) + level * 8 + i * 10) : 10 + level * 3 + i * 2;
       if (!/^(air|balloon|boat|snowmobile)$/.test(kind)) return null;   // (on wheels and tracks: a real place, practicePlace, or no practice)
-      for (let n = 0; n < 60; n++) {
-        const a = Math.random() * Math.PI * 2, far = reach + (kind === 'air' || kind === 'snowmobile' ? Math.floor(n / 6) * 6 : 0);
+      for (let n = 0; n < (/^(air|snowmobile)$/.test(kind) ? 240 : 60); n++) {   // (these two look closely at each place and turn most of them down: 60 were too few)
+        const a = Math.random() * Math.PI * 2, far = reach + (kind === 'air' || kind === 'snowmobile' ? Math.floor(n / 6) % 10 * 6 : 0);
         const x = v.x + Math.cos(a) * far, z = v.z + Math.sin(a) * far;
         // (by air: today's whole valley, and only where it can set down. Its pad stands at x 205, past the old ground's edge: every try failed, BUG-774)
         if (kind === 'air' && typeof airLandingClear === 'function') { if (z <= 8.6 && airLandingClear(x, z)) return { x: Math.round(x * 10) / 10, z: Math.round(z * 10) / 10 }; continue; }

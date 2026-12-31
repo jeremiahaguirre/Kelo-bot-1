@@ -59,3 +59,6 @@ Sheet 5: this drawing beside the game from the drawing's own viewpoint (high, fr
 - NEW 1: fancy chandeliers in the hall, in Blender: large, tiered, bronze, brass, amber and milk glass, hung from real beams; they give the hall's warm light, without glare; seen from outside too.
 - NEW 2: fewer thin bars in the windows (read so by the coordinator and told to him): large panes, about three to a bay instead of seven, strong posts and cross beams stay, the bent end stays bent. His word leads over the drawing.
 - He sees a sheet of both.
+
+## Jeremiah 2026-12-31
+"The la train station, Kelo should be able to access the train platform from inside too": a real, signed way from the hall to the platform and back, stairs and lift, used by him when he comes and goes; the way outside stays as the second one.

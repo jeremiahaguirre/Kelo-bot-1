@@ -3,7 +3,7 @@
 # Written on the sheet: rotor 15.3 m, length 15.9 m, five blades, twin nose wheels. The rest is measured off its side view (73.5 px a metre) and its big view.
 # Parts: body, door (gull-wing, left), strut_1/2 > rod_1/2 (its gas struts), step (slides out under it), rotor > blade_1..5, fan, gear_nose, gear_left, gear_right (swing up), ties (straps on the pad),
 #        clearglass is the material `smoked`. FAR=1: the far model (no inside, few faces).
-import sys, os
+import bisect, sys, os
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from helikit import *
 from lines import *
@@ -17,7 +17,23 @@ GOLD = dict(m='gold', up=.012, g='gold'); SLIM = dict(m='gold', up=.010, g='gold
 both_ = lambda f: [f(k) for k in (skin,)]
 # --- the canopy: one smoked glass from the hood over the roof, a slim rib along its middle, slim gold round it ---
 skin.frame(WIND, .030, m='carbon', up=.008, g='edge'); skin.cut(WIND, m='smoked', up=-.010, g='glass', wall='carbon')
-skin.cut([(.5, -.022), (3.6, -.022), (3.6, .022), (.5, .022)], top=True, m='carbon', up=.004, g='rib', where=lambda P, t: t['k'] == 6 and t['m'] == 'smoked')
+rim_ = lambda k, o, w=.026, **t: k.frame(grow(o, -w/2), w, m='dark', up=-.009, g='seal', where=lambda P, q: q.get('m') == 'smoked', **t)      # (the ceramic edge of a pane, black, on the glass itself)
+if not FAR: rim_(skin, WIND, .034)
+# (one smooth sweep: its shine is that of a round pane, not of the hull's flat strips under it)
+def ring_at(X):
+    P = [Vector((X, l[0](X), l[1](X))) for l in LINES[4:]]; Q = P[:-1]+[Vector((X, P[-1].y, 0))]+[Vector((X, p.y, -p.z)) for p in P[:-1][::-1]]; D = [0]
+    for a, b in zip(Q, Q[1:]): D.append(D[-1]+(b-a).length)
+    return Q, D
+def on_ring(R, d):
+    Q, D = R; d = max(0, min(D[-1], d)); i = min(len(Q)-2, max(0, bisect.bisect_right(D, d)-1)); return Q[i].lerp(Q[i+1], (d-D[i])/max(1e-9, D[i+1]-D[i]))
+_rings = {}
+def sleek(v):
+    X = round(v[0], 4); g = lambda x: _rings.get(x) or _rings.setdefault(x, ring_at(x)); R = g(X); p = Vector((X, v[1], v[2])); L = R[1][-1]
+    f = min((i/160 for i in range(161)), key=lambda t: (on_ring(R, t*L)-p).length); T = Vector()
+    for w in (.12, .24, .36, .48): T += (on_ring(R, f*L+w)-on_ring(R, f*L-w)).normalized()
+    A, B = g(round(X-.12, 4)), g(round(X+.12, 4)); n = (on_ring(B, f*B[1][-1])-on_ring(A, f*A[1][-1])).cross(T).normalized(); n = -n if n.y < 0 else n; return list(v[:3])+list(n)
+for q in skin.F:
+    if q[1].get('m') == 'smoked' or q[1].get('g') == 'seal': q[0] = [sleek(v) for v in q[0]]
 # --- its broad gold frame: from the lamps up between canopy and side window, round the window and slim down its back ---
 # (the hood's fold: from the slot lamp up to the canopy's peak; the plane under it is the lighter one and stands a little proud)
 skin.cut([(1.19, 1.42), (1.52, 1.645), (1.94, 1.895), (2.12, 1.775), (1.225, 1.20), (1.175, 1.25), (1.165, 1.33)], m='sapphire', up=.012, g='hood', wall='sapphire')
@@ -26,6 +42,7 @@ skin.cut([(1.98, 1.45), (2.44, 1.53), (2.56, 1.50), (1.95, 1.38)], m='dark', up=
 skin.cut(GF, m='gold', up=.024, g='goldframe', wall='gold')
 skin.band([(2.56, 1.95), (2.98, 2.51), (3.40, 2.69)], .012, m='dark', up=.012, g='groove', where=lambda P, t: t.get('g') == 'goldframe')
 skin.cut(COCK, m='smoked', up=-.012, g='glass', wall='gold')
+if not FAR: rim_(skin, COCK)
 # the main lamp: a deep black housing, a bright line along its upper edge, a polished floor, six slanted lens blocks over it
 LAMP = [(1.535, 1.408), (2.44, 1.882), (2.285, 1.648), (2.02, 1.508)]; INNER = [(1.62, 1.432), (2.375, 1.822), (2.255, 1.665), (2.01, 1.532)]
 skin.cut(LAMP, m='dark', up=-.012, g='lampbed', wall='dark'); skin.cut(INNER, m='rim', up=-.055, g='lampfloor', wall='dark')
@@ -58,7 +75,7 @@ skin.band([(6.12, 2.30), (6.9, 2.37), (8.1, 2.36), (9.3, 2.33), (10.4, 2.30), (1
 skin.cut([(6.74, 2.06), (7.02, 2.20), (7.10, 2.03)], m='bronze', up=.008, g='emblem', wall='gold')
 left = Skin.__new__(Skin); left.L = skin.L; left.F = [[list(p), dict(t)] for p, t in skin.F]
 for k, side in ((skin, 1), (left, -1)):
-    k.cut(grow(SECOND, .03), m=None, deep=0, g='hole'); k.frame(REARW, .035, **SLIM); k.cut(REARW, m='smoked', up=-.012, g='glass', wall='carbon')
+    k.cut(grow(SECOND, .03), m=None, deep=0, g='hole'); k.frame(REARW, .035, **SLIM); k.cut(REARW, m='smoked', up=-.012, g='glass', wall='carbon'); FAR or rim_(k, REARW)
     p = 'door' if side < 0 and not FAR else None
     k.frame(grow(DOOR, .004), .012, m='dark', up=-.02, g='gap', wall='dark')
     k.cut(DOOR, part=p, g='door', up=0)
@@ -66,7 +83,7 @@ for k, side in ((skin, 1), (left, -1)):
         if q[1].get('g') == 'door' and q[1]['k'] in (4, 5): q[1]['m'] = 'sapphire'
     k.band([(4.68, 2.02), (5.2, 2.09), (6.12, 2.05)], .062, part=p, **{**GOLD, 'g': 'doorgold'}, where=lambda P, t: t.get('g') == 'door')
     k.band([(4.55, 1.13), (6.12, 1.70)], .085, part=p, **{**GOLD, 'g': 'doorgold'}, where=lambda P, t: t.get('g') == 'door')      # (the gold band across its lower face: on the open door it runs over the end that hangs down, as drawn)
-    k.frame(DOORW, .05, part=p, **{**GOLD, 'g': 'doorgold'}); k.cut(DOORW, part=p, m='smoked', up=-.012, g='doorglass', wall='gold')
+    k.frame(DOORW, .05, part=p, **{**GOLD, 'g': 'doorgold'}); k.cut(DOORW, part=p, m='smoked', up=-.012, g='doorglass', wall='gold'); FAR or rim_(k, DOORW, part=p)
 
 HINGE = (MAST - 5.3, 2.975, -.69)
 if not FAR:
@@ -398,7 +415,7 @@ for s in both():
 
 raw('body', 'lacquer', [([Vector((MAST-.1, l[0](.1), k_*l[1](.1))) for k_, L in ((1, LINES), (-1, LINES[::-1])) for l in L], [Vector((1, 0, 0))]*(2*len(LINES)))])      # (the blunt tip)
 # (the nose: gold plate before the glass, lamps under the chin, the landing light)
-with at(MAST-1.12, crown(1.12)+.004, 0, rz=-35.5): box(-.17, .15, -.020, .014, -.115, .115, 'gold', .008); box(-.10, .08, .012, .018, -.065, .065, 'bronze', .004)
+with at(MAST-1.12, crown(1.12)+.004, 0, rz=-35.5): box(-.17, .15, -.030, .003, -.115, .115, 'gold', .003); box(-.10, .08, -.01, .0045, -.065, .065, 'bronze', 0)
 if not FAR:
     for s in both():
         SIDE[0] = s

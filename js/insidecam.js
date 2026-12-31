@@ -16,6 +16,7 @@
 //   glass       which sides one looks out through, and only through which the lens may leave
 //   spot(c)     { near, at, far }: the lens's line, nearest to him first
 //   out(c)      the way out after him, points
+//   late(o)     (if there is one) parts drawn after the rest of the cabin
 //   fov         the picture's height in degrees, on a wide screen
 
 const INSIDE_FOV_WIDE = 52;      // on a tall narrow screen the picture is at least so many degrees wide
@@ -58,6 +59,7 @@ const INSIDE_CABINS = [
       return { key: 'train:' + laTrip.camAt.car + ':' + seat.x + ':' + seat.z, frame: car.group, seat, door: laTrip.camAt.door, side: laTrip.camAt.side };
     },
     root: () => indoorTrip.pos,
+    late: o => o.material === laTrainMaterials().floor,   // (its shade costs the most: after what stands on it)
     get box() { const C = LA_CAR; return [-C.len / 2 + 0.6, C.len / 2 - 0.6, C.floor + 1.0, C.floor + C.inside - 0.75, -C.w / 2 + 0.35, C.w / 2 - 0.35]; },
     solids(c) {
       const C = LA_CAR, F = C.floor, out = [];
@@ -101,6 +103,15 @@ function insideHead(cabin, frame, out) {
       return frame.worldToLocal(out);
     }
 
+// He and his cabin are drawn first, near to far: what lies behind the walls is then never painted (the train on Low: 330 ms a frame -> 219, the same picture;
+// all its parts have the car's middle for theirs, so by itself the land came first). Put back when the frame changes or the view ends
+const insideFirst = [];
+function insideDrawFirst(cabin, frame) {
+      insideFirst.forEach(([o, was]) => { o.renderOrder = was; }); insideFirst.length = 0; if (!frame) return;
+      const go = (root, k) => root.traverse(o => { if (!o.isMesh || !o.material || [].concat(o.material).some(m => m.transparent)) return; insideFirst.push([o, o.renderOrder]); o.renderOrder = k(o); });
+      go(frame, o => (cabin.late && cabin.late(o) ? -10 : -20)); go(keloGroup, () => -30);
+    }
+
 function insideCamStart() {
       const now = insideAboard(); if (!now) return false;
       if (state.cameraMode === 'inside') return true;
@@ -137,7 +148,7 @@ function insideCamLeave() {
       I.on = false; I.leaving = null; I.cabin = I.at = I.frame = null; I.key = '';
       camera.fov = S.fov; camera.near = S.near; camera.up.set(0, 1, 0); camera.updateProjectionMatrix();
       controls.maxPolarAngle = S.maxPolar; controls.minDistance = S.minDist;
-      insideDry.half.value.set(0, 0, 0);
+      insideDry.half.value.set(0, 0, 0); insideDrawFirst(null, null);
       if (train) insideTrainBack();
       if (typeof exploreCam !== 'undefined' && exploreCam.ready) { exploreCam.driving = false; exploreCam.goalWas = null; exploreCam.arm = null; if (typeof exploreSyncFromCamera === 'function') exploreSyncFromCamera(); }
       if (typeof fcamLetGo === 'function') fcamLetGo();
@@ -190,7 +201,7 @@ function insideCamFrame(dt) {
         insideHead(I.cabin, I.frame, T.him);
         const look = T.b.copy(T.him); look.y -= INSIDE_LOOK_UNDER;
         // (another seat: over there softly; in its place it stands still in the cabin whatever the cabin does)
-        if (cut) { I.p.copy(spot); I.look.copy(look); I.key = now.at.key; I.slide = 0; }
+        if (cut) { insideDrawFirst(I.cabin, I.frame); I.p.copy(spot); I.look.copy(look); I.key = now.at.key; I.slide = 0; }
         else {
           if (I.key !== now.at.key) { I.key = now.at.key; I.slide = 1; }
           if (I.slide) { const far = I.p.distanceTo(spot); I.p.lerp(spot, Math.min(1 - Math.exp(-3 * dt), INSIDE_OUT_SPEED * dt / Math.max(far, 1e-6))); if (far < 0.01) I.slide = 0; } else I.p.copy(spot);

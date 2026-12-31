@@ -22,6 +22,7 @@ async function ctxInside() {
     function cabdKind(v) { return v.kind !== 'air' ? v.kind : /balloon|glider/i.test(v.name) ? null : 'helicopter'; }
     var boarding = false; function keloCabBoarding() { return boarding; }
     function keloEveryFrame(f) { hooks.push(f); }
+    var laFloor = new THREE.MeshBasicMaterial(); function laTrainMaterials() { return { floor: laFloor }; }
     var btn = { cls: new Set(['hidden']), classList: { toggle(c, on) { on ? btn.cls.add(c) : btn.cls.delete(c); } } };
     var document = { querySelectorAll: q => q.includes('inside') ? [btn] : [] };
     function exploreUpdateUI() {}
@@ -93,6 +94,13 @@ describe('Inside: the button and the view', () => {
         JSON.stringify([inn, state.cameraMode, n < 120, most, camera.fov, camera.near, camera.up.y, controls.minDistance, insideDry.half.value.x])`));
       assert.deepEqual([r[0], r[1], r[2]], ['inside', before, true]); assert.ok(r[3] < 0.3, 'no jump: ' + r[3]); assert.deepEqual(r.slice(4), [60, 0.2, 1, 4, 0]);
     }
+  });
+  it('he is drawn first, then the cabin, its floor last, before the land behind it; glass keeps its place, and all is put back', async () => {
+    const ctx = await ctxInside();
+    const r = JSON.parse(runInCtx(ctx, `const part = (g, m, o) => { const q = new THREE.Mesh(new THREE.BoxGeometry(), m); q.renderOrder = o; g.add(q); return q; }, B = THREE.MeshBasicMaterial;
+      const P = [part(keloHead, new B(), 0), part(car.group, new B(), 3), part(car.group, laFloor, 0), part(car.group, new B({ transparent: true }), 5), part(scene, new B(), 0)], now = () => P.map(p => p.renderOrder);
+      inTrain(SEAT); insideCamStart(); insideCamFrame(1 / 30); const a = now(); insideCamToggle(); JSON.stringify([a, now()])`));
+    assert.deepEqual(r, [[-30, -20, -10, 5, 0], [0, 3, 0, 5, 0]]);
   });
   it('the trip is broken off and he is somewhere else: the view before at once, not a lens left behind', async () => {
     const ctx = await ctxInside();

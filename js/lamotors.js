@@ -930,7 +930,8 @@ function* laBuildMotors(W) {
       const shop = {
         id: 'motors', name: 'Pacific Motors', g, frame: g, H,
         sunAt: new THREE.Box3(new THREE.Vector3(LA_ORIGIN.x + Fr.x0 + B.x0, 0, LA_ORIGIN.z + Fr.z0 + B.z0), new THREE.Vector3(LA_ORIGIN.x + Fr.x0 + B.x1, H, LA_ORIGIN.z + Fr.z0 + B.z1)),   // (the sun lay on its floor under the closed roof, beyond the shadow box round him, BUG-754)
-        lightAt: { x: 46, z: 15.5, y: 6.2 }, lightPower: 65, camH: 18, camOut: -10,
+        lightAt: { x: 46, z: 15.5, y: 6.2 }, get lightPower() { return 65 - 37 * Math.min(1, typeof skyDarkness === 'function' ? skyDarkness() * 1.6 : 0); },   // (by night, the glass dark, what is right by day burnt the white floor out)
+        camH: 18, camOut: -10,
         door: { x: 46, z: -0.4 }, entryIn: { x: 46, z: 4.5 },
         counter: { x: 68.8, z: B.z0 + 6.5, faceY: Math.PI, via: [{ x: 46, z: 14.5 }, { x: 68.8, z: 14.5 }] },
         browse: [

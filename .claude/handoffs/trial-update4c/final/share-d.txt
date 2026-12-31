@@ -37,24 +37,3 @@ trip:pickup to lake
 trip:pickup to anywhere
 trip:excavator to lake
 trip:excavator to anywhere
-trip:dump truck to mountain
-trip:dump truck to lake
-trip:scooter to mountain
-trip:scooter to lake
-trip:helicopter to mountain
-trip:helicopter to lake
-trip:mixer to mountain
-trip:mixer to lake
-trip:mixer to anywhere
-trip:grader to mountain
-trip:grader to lake
-trip:grader to anywhere
-trip:paver to mountain
-trip:paver to lake
-trip:paver to anywhere
-trip:tow truck to mountain
-trip:tow truck to lake
-trip:tow truck to anywhere
-trip:bulldozer to mountain
-trip:bulldozer to lake
-trip:bulldozer to anywhere

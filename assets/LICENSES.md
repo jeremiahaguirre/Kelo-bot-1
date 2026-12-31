@@ -118,9 +118,9 @@ The game textures the materials named `tex:<set>` with Poly Haven's `concrete_fl
 | `models/plant/asphalt.glb`, `asphalt-far.glb` | the asphalt plant (close-up; far version made from the same model) | CC0 1.0 (original work) |
 | `models/plant/*.solids.json` | each model's collider pieces and marks (written by the scripts) | CC0 1.0 (original work) |
 
-## Farm implements (`assets/models/farm/plough.glb`)
+## Farm implements (`assets/models/farm/plough.glb`, `disc.glb`)
 
-Own work, CC0, made by `tools/blender/farm/plough.py` with `farmtoolkit.py`. No maker's badge.
+Own work, CC0, made by `tools/blender/farm/plough.py` and `disc.py` with `farmtoolkit.py`. No maker's badge.
 
 ## Farm buildings and gate (`assets/models/farm/`)
 

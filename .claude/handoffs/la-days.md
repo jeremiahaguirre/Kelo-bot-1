@@ -12,6 +12,7 @@ Game code: a51cda2d2 (the days were played on 162c6e3be; since then only the way
 | standing free, whole day, min | 28 / 26 / 63 | 12 / 11 / 73 | 12 / 13 / 56 |
 | left LA | 15:58 / 16:05 / 7:53 | 20:16 / 20:16 / 8:48 | 20:28 / 20:19 / 9:50 |
 before = trial/update4c 22084030. The three-hour count is NOT better on 42 and 23: he makes seven visits an hour among 25 places and has been everywhere before three hours are up. Live's Kelo is in LA under two hours, so its counts say little. Seed 42 starts with $60, 7 and 23 with $2400, the penthouse and every place found. Sums and rows of the days: la-days7/. Scene: la-days2/dayown.js, la-days7/run.sh (--diary).
+**Gates on a51cda2d2** (base trial 22084030): affected 64 of 64 files, both builds, smoke 175 models 0 page errors 0 local 4xx, live's six saves nothing lost, 0 page errors, the dealer's scene again. Full npm test NOT run. The trial has moved on since (18c11cb), not merged here.
 Not looked at: pictures of these days (played without). Short of money he goes from casting to casting within the hour, as before. Frame times not measured: only his choosing changed.
 
 # fix/la-days6 (LA days #6), PART A for update 4: the late evening and rain in LA. From trial/update4c 39580f736. No pull request, no AI lines

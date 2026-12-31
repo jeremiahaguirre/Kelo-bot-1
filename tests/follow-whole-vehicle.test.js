@@ -74,3 +74,12 @@ it('the forklift inside the Workshop, driven without state.riding: found by his 
   ctx.forkliftBusy = false; assert.equal(ctx.fcamRigStep(1 / 30), false);
   assert.equal(ctx.fcamRig.indoors, false, 'off it, the next ride (the train) is not framed as if in a room');
 });
+it('he sets off: out and round behind it at no more than 0.8 u a frame (1.8 before), a long rig entered from nearly behind too, and there in 5 s at most', () => {
+  for (const [l, from, dist] of [[26, 0.1, 4], [26, 2.4, 4], [26, 3, 6], [5, 1.2, 4], [36, 0.2, 3]]) {
+    const { ctx, scene, box, car } = world(); car.clear(); car.add(box(l, 4, 3)); scene.updateMatrixWorld(true); const g = ctx.exploreCam.goal, T = new THREE.Vector3(l / 2, 2, 0), behind = -Math.PI / 2, a = behind + from;
+    ctx.fcamView.on = true; ctx.fcamView.p = new THREE.Vector3(T.x + Math.sin(a) * dist, 3, T.z + Math.cos(a) * dist); ctx.exploreCam.cur = { target: T.clone(), yaw: a, pitch: 0.2, dist };
+    const lens = () => new THREE.Vector3(Math.sin(g.yaw) * Math.cos(g.pitch), Math.sin(g.pitch), Math.cos(g.yaw) * Math.cos(g.pitch)).multiplyScalar(g.dist).add(g.target);
+    let was = ctx.fcamView.p.clone(), most = 0, n = 0; do { ctx.t += 1000 / 30; if (ctx.fcamRigStep(1 / 30)) { ctx.fcamRigGoal(g, 1 / 30); const p = lens(); if (n) most = Math.max(most, p.distanceTo(was)); was = p; } n++; } while ((n < 3 || ctx.fcamRig.go) && n < 400);
+    assert.ok(n / 30 <= 5.2, `${[l, from]}: ${n / 30} s`); assert.ok(most <= 0.8, `${[l, from]}: ${most.toFixed(2)} u in a frame`);
+  }
+});

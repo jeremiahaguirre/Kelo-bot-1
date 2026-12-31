@@ -504,7 +504,7 @@ function farmImplFrame(now) {
         const yaw = vm.rotation.y;
         m.position.set(p.x, getAnalyticalGroundHeight(p.x, p.z), p.z);
         m.rotation.set(0, key === FARM_TRAIL.impl ? farmTrailYaw(m, yaw + Math.PI / 2, p) - Math.PI / 2 : yaw, 0);
-        if (anchorKey === 'hitch') farmToolPitch(m, p);
+        if (anchorKey === 'hitch') { farmToolPitch(m, p); farmHitchFrame(key, vid, m, vm, p, farmImplState.working === key); }
         const last = farmImplState.lastPos, d = last ? Math.hypot(p.x - last.x, p.z - last.z) : 0;
         farmImplState.lastPos = { x: p.x, z: p.z };
         // (the sprayer blows while it is between the trees itself, not as he turns before them)
@@ -521,6 +521,8 @@ function farmImplFrame(now) {
         if (U.mist) U.mist.visible = work;
       };
       if (F.hitch) place(F.hitch.impl, F.hitch.vid, 'hitch');
+      farmLinksRest(F.hitch && F.hitch.vid);
+      if (farmImplMeshes.plough && !(F.hitch && F.hitch.impl === 'plough') && farmImplMeshes.plough.userData.shut !== 0) farmToolStands(farmImplMeshes.plough, 'plough');
       if (F.headerOn) { const c = farmMachineOf('combine'); if (c) place('header', c.id, 'front'); }
       // the combine's unloading auger swings out while it unloads
       const c = farmMachineOf('combine'), cm = c && typeof vehicleMeshes !== 'undefined' ? vehicleMeshes[c.id] : null;
@@ -1566,7 +1568,7 @@ async function farmWorkField(f, opKey) {
             if (typeof segmentClear === 'function' && !segmentClear(a.x, a.z, b.x, b.z, b)) return farmRouteWait('clearing the strip');
             const afterTurn = farmWeatherWait(opKey);
             if (afterTurn) return afterTurn;
-            farmImplState.strip = { end: b, vehicle: v.id };
+            farmImplState.strip = { end: b, vehicle: v.id, x0: f.x0, x1: f.x1 };
             farmImplState.working = O.impl;
             const watch = setInterval(() => farmStripWatch(f, opKey, i, a, b), 600);
             try {
@@ -1605,6 +1607,7 @@ async function farmWorkField(f, opKey) {
 // While a strip is being worked: the done part grows behind him
 function farmStripWatch(f, opKey, i, a, b) {
       const len = Math.abs(b.x - a.x) || 1, t = Math.max(0, Math.min(1, Math.abs(state.botPos.x - a.x) / len));
+      const R = FARM_RAISE[opKey], vm = R && vehicleMeshes[state.riding], hook = vm && vm.userData.hitch; f.op.lag = hook ? (Math.hypot(hook.getWorldPosition(new THREE.Vector3()).x - vm.position.x) - (R.front + R.back) / 2 * FARM_U) : 0;   // (the ground turns where its bottoms are, not where he sits)
       f.op.cur = i; f.op.prog = t; f.op.dir = Math.sign(b.x - a.x);
       farmRefreshFieldLook(f, true);
     }
@@ -1806,7 +1809,7 @@ function farmStripLook(f, x, z) {
     }
 function farmStripPartDone(f, op, i, x) {
       const t = op.dir > 0 ? (x - f.x0) / (f.x1 - f.x0) : (f.x1 - x) / (f.x1 - f.x0);
-      return t <= (op.prog || 0);
+      return t <= (op.prog || 0) - (op.lag || 0) / (f.x1 - f.x0);
     }
 function farmHarvestedAt(f, x, z) {
       const op = f.op;

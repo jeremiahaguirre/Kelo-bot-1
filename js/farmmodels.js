@@ -256,15 +256,15 @@ function farmImplementModel(key) {
       if (key === 'plough') {
         // six bottoms on a diagonal beam, a land wheel, the headstock on the hitch
         fBox(0.4 * U, 0.6 * U, 0.8 * U, paint, -0.2 * U, 0.6 * U, 0, g);
-        fRod([-0.3 * U, 0.7 * U, 0], [-4.6 * U, 0.7 * U, 2.2 * U], 0.09 * U, paint, g);
+        fRod([-0.95 * U, 0.8 * U, 1.26 * U], [-4.95 * U, 0.8 * U, -1.47 * U], 0.08 * U, paint, g); fRod([-0.22 * U, 0.7 * U, 0.5 * U], [-1.05 * U, 0.8 * U, 1.19 * U], 0.07 * U, paint, g); fRod([-0.22 * U, 0.7 * U, -0.4 * U], [-2.75 * U, 0.8 * U, 0.03 * U], 0.06 * U, paint, g);
         for (let i = 0; i < 6; i++) {
-          const x = -0.8 * U - i * 0.68 * U, z = 0.35 * U + i * 0.36 * U;
+          const x = (-1.15 - i * 0.66) * U, z = (1.0 - i * 0.45) * U;
           fRod([x, 0.7 * U, z], [x - 0.2 * U, 0.15 * U, z], 0.05 * U, paint, g);
           const board = fBox(0.6 * U, 0.35 * U, 0.05 * U, steel, x - 0.35 * U, 0.12 * U, z + 0.12 * U, g);
           board.rotation.y = -0.6; board.rotation.x = 0.3;
         }
-        const lw = fWheel(0.35 * U, 0.2 * U, false); lw.position.set(-4.5 * U, 0.35 * U, 2.5 * U); g.add(lw); parts.wheels = [lw];
-        parts.len = 4.8 * U;
+        const lw = fWheel(0.35 * U, 0.2 * U, false); lw.position.set(-3.89 * U, 0.35 * U, -1.13 * U); g.add(lw); parts.wheels = [lw];
+        parts.len = 5.1 * U;
       } else if (key === 'disc') {
         fBox(1.0 * U, 0.3 * U, 0.3 * U, paint, -0.5 * U, 0.7 * U, 0, g);
         fBox(0.3 * U, 0.25 * U, W, paint, -1.2 * U, 0.75 * U, 0, g);
@@ -382,7 +382,8 @@ function farmImplementModel(key) {
       const moving = []; g.traverse(o => { if (o !== g && o.isGroup && Object.keys(o.userData).length) moving.push(o); });
       moving.forEach(farmJoin);
       moving.forEach(o => o.children.filter(q => q.isGroup && !q.children.length).forEach(q => o.remove(q)));   // (what the joined parts hung in)
-      return farmJoin(g);
+      farmJoin(g); if (typeof farmToolGlb === 'function') farmToolGlb(g, key);
+      return g;
     }
 
 // --- Buildings ---------------------------------------------------------------------------------------

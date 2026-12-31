@@ -12,9 +12,16 @@ Sheet: `la-penthouse/sheet-3.jpg` (`sheet3.py`). Method and everything learned: 
 - **Speed** against 6b7e3f17 (software GL, compare only): not slower at any spot measured. Two browsers differ by up to 7 % with the same build in both: swap the two sites, or VARS inside one page.
 - **Loading:** pictures when owned or within 190 u of the tower (`laPicturesOn`), models packed in the site; all under 20 MB (test). The models still load with LA for everybody. To change that the shell must be built later with him in town: near group, hinges, doors, solid index, shaders; not begun.
 
+- **After the coordinator's look (six points, all seen on High by day and at 20:00):** whites whiter by day (`day` 1.5, tone), the chimney one large slab with nothing mirrored, flatter boards, an even line of light, cognac as drawn, calm seat fronts. Low and Medium looked at too. Kelo played at 20:00 (piano, hearth, table): head never hidden, no jump. The hour before evening NOT looked at again since the day is brighter. The dark smudge of cloud in the window is BUG-767, not ours.
+
+### Plan: the models only when he owns it or comes near (after Jeremiah's yes)
+1. With LA only far.glb (0.5 MB): the tower's top as seen from the ground; the logic (`W.penthouse`, lift, spots, doors' places) needs no model and is built as today.
+2. `laPicturesOn` is the signal (owned, or within 190 u): fetch the other eight, then build `laPhShell`'s groups in steps over frames (`laInFrames`), off the scene; merge; warm the shaders (`compileAsync`); then into the scene in one frame, far.glb out when the lens is up there.
+3. To be proven: no frame over the worst of today while he walks the plaza, what is solid (js/solid.js) known before he can be there, the lift waits if it is not ready, a save that loads up in the penthouse, leaving and coming back to LA.
+
 ### Open, in this order
 1. Jeremiah's yes to the great room. Then the other rooms the same way (the bedroom behind the upper glass and the hall behind the stair are seen from it first).
-2. Still not perfect: the shaded oak a little cooler than the sunlit by day; soft patches on the sofas' seat fronts at 20:00; cognac leather redder than drawn; each kind of furniture is one shape, so if one sofa is before the lens all fade.
+2. Still not perfect: the shaded oak a little cooler than the sunlit by day; each kind of furniture is one shape, so if one sofa is before the lens all fade.
 3. #6's list below (doors' lens, whole visit, room list BUG-728).
 
 ### To run it again on a new machine

@@ -111,7 +111,7 @@ const LA_PH_EVEN = /^(paint|black|bronze|brass|steel|champagne|castgold|spandrel
 function laPhEven(list, set) {
       const n = list.reduce((t, [, g]) => t + g.attributes.position.count, 0), c = list.reduce((t, [, g]) => t + g.index.count, 0), P = new Float32Array(n * 3), N = new Float32Array(n * 3), L = new Float32Array(n * 2), C = new Float32Array(n * 3), R = new Float32Array(n * 2), I = new Uint32Array(c), v = new THREE.Color(); let at = 0, w = 0;
       for (const [what, g] of list) {
-        const K = LA_PH_LOOKS[what], A = g.attributes; if (set === 'glow') v.setStyle(K.night).multiplyScalar(K.on); else v.setStyle(K.tint || '#ffffff');
+        const K = LA_PH_LOOKS[what], A = g.attributes; if (K.colours && A.color) laVertexColoursAsHere(g); if (set === 'glow') v.setStyle(K.night).multiplyScalar(K.on); else v.setStyle(K.tint || '#ffffff');
         for (let i = 0; i < A.position.count; i++) { const k = at + i; for (let a = 0; a < 3; a++) { P[k * 3 + a] = A.position.getComponent(i, a); N[k * 3 + a] = A.normal.getComponent(i, a); C[k * 3 + a] = K.colours && A.color ? A.color.getComponent(i, a) : a === 0 ? v.r : a === 1 ? v.g : v.b; } L[k * 2] = A.uv1.getX(i); L[k * 2 + 1] = A.uv1.getY(i); R[k * 2] = K.rough ?? 0.6; R[k * 2 + 1] = K.metal || 0; }
         for (let i = 0; i < g.index.count; i++) I[w++] = g.index.getX(i) + at; at += A.position.count; g.dispose();
       }

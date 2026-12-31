@@ -269,6 +269,7 @@ describe('maintenance: the tow truck', () => {
     add(ctx, { id: 't', name: 'A diesel dump truck', kind: 'truck', x: 9, z: 0 });
     assert.equal(runInCtx(ctx, `maintTowerFor(state.vehicles[0]).id`), 't');
     assert.match(runInCtx(ctx, `maintTowIn.toString()`), /Object\.assign\(\{ ownPower: true \}, maintTowRig\(/, 'with a load on the chain it never goes up on the low-loader');
+    assert.match(runInCtx(ctx, `maintTowIn.toString()`), /chain\.userData\.solidPass = true/, 'their own chain is nothing in their way');
   });
 
   it('the tow truck has its own parts and is serviced like the other machines', () => {

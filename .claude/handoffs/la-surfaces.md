@@ -10,7 +10,13 @@
 - `laSeenNear` (js/lacoast.js): small goods are drawn only from near.
 - **Trap found**: `matrix.toArray()` without a list, once, makes three.js's own toArray (every bone, every frame) some 0.4 ms a frame slower. Use `matrix.elements.slice()`.
 - `scripts/la-sheet.py` makes the sheet from two open la-live.cjs.
-**Still wrong / not mine**: the grey clouds with a dark core are the home's sky (js/realism.js buildRealisticClouds, updateCloudLight: undersides at 0.78 and shade colour over a bright sky): not touched.
+- **Frames** against trial/update4c 50a6c5b76 (perf-same, 200 frames, one browser of each, both orders, mean; one run is good to some 3 %; drawing on the card left out): High street +0.3 %, beach 0; Medium street +1.6 %, beach -2.2 %; Low street +0.3 %, beach -0.4 %. Triangles High level, Low 1051k -> 938k (street). After these runs only two colours of the kit were changed.
+- **Loading**: three new files, 492 KB. Saves from main 5a82af394, at home and in LA: 0 page errors, the compared state the same. Smoke 174 models, 0 page errors, both builds made.
+- **Used live** (`scripts/la-use.cjs`, he is set down a few metres off): his palm comes within 10 cm of the cash machine's keys (6 cm to the old screen on live); in the arcade he walks to a cabinet and plays. The arcade visit's end was not waited for.
+- **Seen**: High all; Medium and Low by day; both in falling rain. Rain on Low and Medium was seen before the dim shadows went in; the panes in the rain only in passing.
+- **Not looked at**: painted metal very close, the arcade by night, the new things at night.
+**Still wrong**: on High the bank's step fronts are dark and veined in the shade; the people's plain bodies stand out more now (LA days'); planters on the boulevard are small from afar.
+**Not mine**: the grey clouds with a dark core are the home's sky (js/realism.js buildRealisticClouds, updateCloudLight: undersides at 0.78 and shade colour over a bright sky): not touched.
 
 ## LA surfaces #6 (2026-12-30), branch fix/la-surfaces4 (fix/la-surfaces3 aca1c9bf6 + trial/update4c 238318227)
 **Done**

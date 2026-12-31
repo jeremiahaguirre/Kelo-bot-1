@@ -68,3 +68,22 @@ test('what hangs with its thick side to him is taken by its own edges, as deep a
 test('a bowl in his hands stays in them till it stands on the table', () => {
   const src = fn(read('js/latrip.js'), 'laTableSeat'); assert.match(src, /const has = [^\n]*eatOut\.dish;\n\s*if \(!has\) setKeloReach\(reach/); assert.match(src, /placed: done[\s\S]*setKeloReach\(reach/, 'then to the table');
 });
+test('the campfire: one fire for campfire and beach, two draws, nothing drawn while it is out, no lamp of its own', () => {
+  const src = read('js/realfire.js'), T = new Proxy(THREE, {}), f = new Function('THREE', 'graphics', 'floorSpots', src + '; return { realFire, realFireFlicker };'), make = detail => f(T, () => ({ normalDetail: detail }), () => null);
+  const F = make(true), g = F.realFire(0.2, 0.62), kids = []; g.traverse(o => { if (o.isMesh) kids.push(o); assert.ok(!o.isLight, 'a lamp more has every shader made anew'); });
+  assert.equal(kids.length, 2); assert.equal(g.visible, false, 'out till it is lit'); g.userData.burn(1, 10); assert.equal(g.visible, true); assert.equal(kids[0].material.uniforms.steps.value, 14); g.userData.burn(0, 11); assert.equal(g.visible, false);
+  const low = make(false).realFire(); low.userData.burn(1, 1); assert.equal(low.children[0].material.uniforms.steps.value, 6, 'fewer looks on Low');
+  for (let t = 0; t < 60; t += 0.05) { const b = F.realFireFlicker(t); assert.ok(b > 0.65 && b < 1.25, `never off, never a flash: ${b}`); }
+  for (const p of ['js/pastimes.js', 'js/itemuse.js']) { assert.match(read(p), /realFire\(/); assert.doesNotMatch(read(p), /\[0xf97316, 0\.2/, 'the orange cones'); }
+  assert.doesNotMatch(read('js/map-realism-30.js'), /bonfireEmbers/, 'its sparks are its own');
+  const b = glb('campfire.glb'); for (const m of ['char', 'glow', 'coal', 'ash', 'bark']) assert.ok(b.mats.includes(m), m); assert.ok((b.hi[0] - b.lo[0]) / 2 * 1.6 < 0.85, 'inside the ring he keeps clear of');
+});
+test('he sits down with his feet where they stand: his ankles stay put, his shins clear of the log', () => {
+  const src = read('js/shopmaker.js'), B = read('js/kelo-body.js'), T = +B.match(/KELO_THIGH = KELO_ADULT \? [\d.]+ : ([\d.]+)/)[1], C = +B.match(/KELO_SHIN = KELO_ADULT \? [\d.]+ : ([\d.]+)/)[1];
+  const f = new Function('KELO_THIGH', 'KELO_SHIN', fn(src, 'makerPlantLegs') + '; return makerPlantLegs;')(T, C);
+  for (const [ahead, under] of [[0, 0.88], [0.1, 0.85], [0.3, 0.7], [0.44, 0.45]]) { const { a, b } = f(ahead, under); assert.ok(Math.abs(T * Math.sin(-a) - C * Math.sin(a + b) - ahead) < 0.01 && Math.abs(T * Math.cos(a) + C * Math.cos(a + b) - under) < 0.01, `${ahead}, ${under}`); assert.ok(b >= -1e-6, 'his knee bends the right way'); }
+  // beside it or behind it: round to his place first, never over the seat
+  const at = [], state = { botPos: { x: 0.1, z: -0.9 }, botRotY: 0 }, spot = { x: 0, z: 0 }; let seat;
+  const mk = new Function('state', 'keloTween', 'makerLaps', 'setKeloReach', 'clearKeloReach', 'keloGroup', 'let makerSeat; ' + fn(src, 'makerSit') + '; return makerSit;')(state, async (ms, g) => { for (let i = 0; i <= ms / 33; i++) { g(Math.min(1, i / (ms / 33))); at.push([Math.hypot(state.botPos.x, state.botPos.z), seat.k]); } g(1); at.push([Math.hypot(state.botPos.x, state.botPos.z), seat.k]); }, () => null, () => {}, () => {}, null);
+  seat = mk(spot, 0, 0.62); return seat.move(0, 1).then(() => { assert.ok(at.filter(q => q[1] === 0).every(q => q[0] > 0.45), 'not through the seat'); assert.ok(at[at.length - 1][0] < 1e-9 && at[at.length - 1][1] === 1); });
+});

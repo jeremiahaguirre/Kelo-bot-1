@@ -4,8 +4,8 @@ import sys, os, math, random; sys.path.insert(0, os.path.join(os.path.dirname(__
 from kelo_lib import *
 from mathutils import noise, Vector
 reset(); random.seed(5)
-R, L, TOP, N, S = 0.21, 0.78, 0.39, 84, 20
-bark = mat('bark', (0.30, 0.21, 0.15), rough=0.95); worn = mat('worn', (0.62, 0.47, 0.31), rough=0.7); end = mat('end', (0.72, 0.55, 0.36), rough=0.9); ring = mat('ring', (0.50, 0.34, 0.20), rough=0.9); crack = mat('crack', (0.16, 0.10, 0.06), rough=1.0)
+R, L, TOP, N, S = 0.21, 0.78, 0.39, 48, 10
+bark = mat('bark', (0.30, 0.21, 0.15), rough=0.95); worn = mat('worn', (0.62, 0.47, 0.31), rough=0.7); end = mat('end', (0.72, 0.55, 0.36), rough=0.9); ring = mat('ring', (0.50, 0.34, 0.20), rough=0.9)
 flat = TOP - R; KN = [(-0.2, 2.45, 0.05), (0.17, 0.35, 0.045)]
 def rad(x, a):
     n = noise.noise(Vector((x * 3.0, math.cos(a) * 9, math.sin(a) * 9)))            # plates of bark, long along the trunk
@@ -33,12 +33,17 @@ for p, m in zip(me.polygons, ms): p.material_index = m
 bm = bmesh.new(); bm.from_mesh(me); bmesh.ops.recalc_face_normals(bm, faces=bm.faces); bm.to_mesh(me); bm.free()
 shade_smooth(o)
 hy, hz = 0.012, R - 0.008                                                              # the heart, a little off the middle
+rv, rf = [], []
+def flat_ring(X, e, p, q):   # (a line of a ring, drawn flat on the end, 2.5 mm wide)
+    d = Vector((q[0] - p[0], q[1] - p[1])).normalized() * 0.00125; n = (-d.y, d.x); k = len(rv)
+    rv.extend([(X, p[0] - n[0], p[1] - n[1]), (X, q[0] - n[0], q[1] - n[1]), (X, q[0] + n[0], q[1] + n[1]), (X, p[0] + n[0], p[1] + n[1])]); rf.append((k, k + 1, k + 2, k + 3) if e > 0 else (k + 3, k + 2, k + 1, k))
 for e in (-1, 1):
     X = e * (L / 2 + 0.0006)
     for f in (0.13, 0.27, 0.4, 0.53, 0.66, 0.79, 0.91):
         q = [(hy + ((R - 0.012) * math.cos(a) - hy) * f, hz + ((R - 0.012) * math.sin(a) + R - hz) * f) for a in [2 * math.pi * i / 20 for i in range(20)]]
         for (a, b), (c, d) in zip(q, q[1:] + q[:1]):
-            if max(b, d) < TOP - 0.004 and min(b, d) > 0.014: strut((X, a, b), (X, c, d), 0.0012, ring, verts=3)
+            if max(b, d) < TOP - 0.004 and min(b, d) > 0.014: flat_ring(X, e, (a, b), (c, d))
     for a, l in ((0.7, 0.13), (2.6, 0.10), (4.1, 0.15), (5.4, 0.08)):
-        strut((X, hy, hz), (X, hy + l * math.cos(a), hz + l * math.sin(a)), 0.0022, crack, verts=4, r2=0.0004)
+        strut((X, hy, hz), (X, hy + l * math.cos(a), hz + l * math.sin(a)), 0.0022, ring, verts=3, r2=0.0004)
+rm = bpy.data.meshes.new('rings'); rm.from_pydata(rv, [], rf); rm.materials.append(ring); bpy.context.collection.objects.link(bpy.data.objects.new('rings', rm))
 export('campfire-log')

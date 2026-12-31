@@ -980,18 +980,21 @@ function shaderWarmFrame(now) {
 if (typeof keloEveryFrame === 'function') { keloEveryFrame(shaderWarmFrame); keloEveryFrame(shaderWarmShapesFrame); }
 
 // The drawn surfaces (js/surfaces.js) and their relief are worked out on their first use, 10 to 30 ms each, and a new model may
-// need several in one frame. While he plays, those nobody needed yet are made one at a time, one a second.
-const shaderWarmSurfaces = { left: null, at: 0 };
+// need several in one frame. While he plays, those nobody needed yet are made ahead, one a second.
+const shaderWarmSurfaces = { left: null, at: 0, now: null, MS: 3 };
 function shaderWarmSurfaceAhead(now) {
       const A = shaderWarmSurfaces;
-      if ((A.left && !A.left.length) || now - A.at < 1000 || typeof surfaceDrawn !== 'function' || !shaderWarmPlaying() || steadyLightsInTheDark()) return;
-      A.at = now;
-      if (!A.left) A.left = [...new Set(Object.values(SURFACES).map(s => s.drawn).filter(Boolean))].flatMap(k => [[k, false], [k, true]]);
-      while (A.left.length) {
-        const [kind, relief] = A.left.shift();
-        if (relief ? graphics().normalDetail === false || typeof surfNormalFor !== 'function' : surfaceDrawnTex[kind]) continue;
-        if (relief) surfNormalFor(surfaceDrawn(kind).map); else surfaceDrawn(kind);
-        return;
+      if (!A.now) {
+        if ((A.left && !A.left.length) || now - A.at < 1000 || typeof surfaceDrawn !== 'function' || !shaderWarmPlaying() || steadyLightsInTheDark()) return;
+        A.at = now;
+        if (!A.left) A.left = [...new Set(Object.values(SURFACES).map(s => s.drawn).filter(Boolean))].flatMap(k => [[k, false], [k, true]]);
+        while (A.left.length && !A.now) { const [kind, relief] = A.left.shift(); if (relief ? graphics().normalDetail !== false && typeof surfNormalFor === 'function' : !surfaceDrawnTex[kind]) A.now = [kind, relief]; }
+        if (!A.now) return;
       }
+      // (3 ms a frame till it is there)
+      const [kind, relief] = A.now;
+      if (!surfaceDrawnWork(kind, A.MS)) return;
+      if (relief) { if (!surfNormalAhead(surfaceDrawn(kind).map, A.MS)) return; surfNormalFor(surfaceDrawn(kind).map); }
+      A.now = null;
     }
 if (typeof keloEveryFrame === 'function') keloEveryFrame(shaderWarmSurfaceAhead);

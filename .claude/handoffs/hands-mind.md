@@ -1,3 +1,38 @@
+# Hands and mind #20 (2026-12-31), on fix/hands-mind16 (from #19's 7249ab5d). READ FIRST; #19's to #1's handoffs follow below. READY 5b: 767be7b1, see section 3
+
+STOPPED at the context limit. Point 1 of the brief and BUG-776 done, of point 2 all but the pods and the bark; point 3 (the sweep) begun: section 4.
+
+## 1. Cured
+| what | cause | now |
+|---|---|---|
+| fitting room: the hanger hangs in the air, the tee shrinks to nothing, he stands bare 2 s | it WAS on a hook, a grey 5 cm peg nobody saw; the cloth was scaled away before his chest | brass hook (coat-hook.py). js/lashops.js laGarmentMove: slipped off by its shoulders, a step back, round to the mirror, gathered at his neck, pulled down by the hem (laTopPull, laTopHem); back the same way round. Fists 0 to 4 cm. The hanger goes on the hook WITH the garment and stays there |
+| curtain drew itself, his left hand 12 cm off | reach without carrying | laDrawCurtain; laReachCarrying sends his right hand back to its hold before both hold again (all tills in LA have it) |
+| curtain full of spots like mould | plain colours in LA get the wall finish and its grime (js/lamap.js laDressAllSteps) | surfaceMaterial('cotton'). LA's plain walls and ceilings still have them |
+| campfire (BUG-776) | orange cones | js/realfire.js realFire(wide, tall).userData.burn(k, t): one box looked through in 6 (Low) or 14 steps, one drawing of sparks and smoke, no lamp of its own; the beach fire has it too. Bed: campfire.py; its material "glow" is driven (pastimeFire.ember). Log: campfire-log.py |
+| his shins 20 cm through the log sitting down, 8 cm seated | glided back over it with straight legs | js/shopmaker.js makerSit: round to his place, feet planted (makerPlantLegs), sits on the log's front: 0 cm. His own bench played too |
+| beach fire: hands in the flames | sent 52 cm ahead | 24 to 34 cm from its middle |
+| crate taken from above | the turn round the bar was left to the arm | js/kelo-ik.js keloHookHand (axis.hook): hand down the outside, fingers in and up, thumb at the rim. ANY bar can ask for it |
+| skateboard 10 cm at the taking | palms as deep as its wheels | js/kelo-handoff.js keloHandoffEdges: rays to its own edges, 1 cm apart: 3 cm. Helmet 1 |
+| bean crate 5 cm in his shin | too near | 2.4 cm |
+| salad bowl 5 to 6 cm off as he turns | hands sent to the table already (js/latrip.js laTableSeat) | 0 to 3, two looks at 4 and 5 |
+
+## 2. STILL WRONG
+- The log's bark is smooth from the side (coordinator, "only if it costs nothing"). CAUSE: js/surfaces.js SURFACES has no `bark`, so surfaceMaterial('bark') in js/pastimes.js pastimeLogDress is a plain colour. LEAD: js/materials.js materialTexture('bark') with surfNormalFor (js/surfacedetail.js), laid along the trunk (it lies along x).
+- 9175e412 (after READY 5b): the log keeps its whole length clear and a bench asks 85 cm, because his bench stood against the log's end. NOT played, its tests NOT run.
+- Bean pods IN HIS FIST not looked at from close by.
+- When the Follow camera fades a booth wall, hook and hanger are seen without it.
+- Two fires' cost on a real graphics card: not measured (software renderer, Low: 353 -> 375 ms with the campfire in view, live 369 -> 376).
+
+## 3. Gates of READY 5b
+CODE = 767be7b16950a1385dafde6ca7cf64bd104272cc. Affected against 7249ab5d2ab31e2f54ff5d8c654280510c62ebba: 247 files on 3f24274eb381d36cf8f8bc66715d4021a76164de, 3113 of 3114; the one (tests/unlisted-things: a new name) cured and passed, the 247 not run again. build:site, build:web, smoke (175 models, 0 page errors, 0 missing), live's six saves (c16fd629941753d7970eb67756b58c4dc6bcae07) 0 page errors, farms differ: nothing. NOT run: full npm test, job times. New: tests/hands-sheet15.test.js. Pictures: hands-sheet-15.jpg, hands-campfire-15.jpg.
+
+## 4. The sweep
+SWEEP_LA
+Not played: cooking and pastimes (^(do|own):, 115), #12's 117. Run: scripts/all-jobs.cjs --only '^la:' --la 1 --group 1 --jobs 2 --cap 1500 --hands 1 --tools 1 --known <file>, then tool-table.cjs; about a minute a job; it goes on where it stopped with the same --out.
+LEARNED: look at the whole picture, not at the hands: shins in the log, hands in the flames and the spots were all seen that way. tool-page's "in his body" said 0 with a shin 20 cm in the log: it only knows what he carries. laItemGlb comes after LA's walls are joined: put it in, never in a stand-in's place. A picture at 2.2 times the light hides what a flame looks like (LIGHT=1.35).
+Probes: la-clothes (NEAR=1 at the shop's door, BOOTH, GAMECAM, JOB='<name>'), campfire (HOUR, LIGHT, AIM, STOP; shins in the log), beach-fire, fire-cost (.xj.js).
+---
+
 # Hands and mind #19 (2026-12-31), on fix/hands-mind15 (from #18's 1d1dd0cb, trial/update4c 22084030 in it). READ FIRST; #18's to #1's handoffs follow below. READY 3: see section 3
 
 STOPPED at the context limit. Points 1 to 3 of the brief done but for what section 2 names; point 4 (the sweep) NOT begun.

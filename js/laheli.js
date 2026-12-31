@@ -91,6 +91,8 @@ const LA_HELI_NOW = { night: { value: 0 }, landing: { value: 0 }, gold: { value:
 // Metal is brushed: fine lines along the machine, a hair's breadth apart, gone where they would be thinner than a pixel
 const LA_HELI_BRUSH = `
  if (vHeliMR.y > .6) { vec2 bp = vec2((vHeliP.y * .83 + vHeliP.z * .56) * 3200., vHeliP.x * 5.); float bk = 1. - smoothstep(.35, 1.1, fwidth(bp.x)); if (bk > 0.) { vec2 bi = floor(bp), bf = fract(bp); vec4 bh = fract(sin(vec4(bi.x, bi.x + 1., bi.x, bi.x + 1.) * 12.9898 + vec4(bi.y, bi.y, bi.y + 1., bi.y + 1.) * 78.233) * 43758.5453); float bn = mix(mix(bh.x, bh.y, bf.x), mix(bh.z, bh.w, bf.x), bf.y) - .5; roughnessFactor += bn * .20 * bk; diffuseColor.rgb *= 1. + bn * .05 * bk; } }`;
+// Titanium that heat has coloured (.5; rougher: the fan's dark blades): straw, bronze, magenta, violet, deep blue and a touch of teal run into each other from the lip down the duct and along the nozzle,
+// uneven round the ring, a step further the flatter one looks at it; a satin grain round the ring.
 // Two stuffs known by their share of metal: .2 is bare carbon under clear resin, a 2 x 2 twill of 3 mm tows close by, an even dark grey from where it is finer than a pixel;
 // .3 is a lamp: a clear lens over a fluted reflector, dark glass and bright facets that change as one walks past; it is white only when it burns
 const LA_HELI_STUFF = `
@@ -99,7 +101,14 @@ const LA_HELI_STUFF = `
   float ck = 1. - smoothstep(.25, .8, max(fwidth(cp.x), fwidth(cp.y))); vec2 ci = floor(cp), cf = fract(cp) - .5; float co = step(mod(ci.x + ci.y, 4.), 1.5), ct = co > .5 ? cf.y : cf.x;
   float cv = mix(.5, (co > .5 ? .78 : .30) * (1. - 1.6 * ct * ct), ck); diffuseColor.rgb = vec3(.020, .023, .029) + vec3(.052, .057, .068) * cv; metalnessFactor = .1; }
  if (abs(vHeliMR.y - .3) < .02) { heliLens = 1.; metalnessFactor = 0.; vec3 lw = normalize(vViewPosition); float la = dot(vHeliP, vec3(230., 30., 230.)) + lw.x * 9., lk = 1. - smoothstep(.8, 2.4, fwidth(la)), lu = (vec4(normalize(vNormal), 0.) * viewMatrix).y;
-  float lf = (.42 + .58 * smoothstep(-.3, 1., sin(la)) * lk) * (.30 + .70 * smoothstep(-.35, .75, lu + .55 * sin(dot(vHeliP, vec3(60., 140., 0.)) + lw.y * 8.))); diffuseColor.rgb = vec3(.012, .014, .018) + diffuseColor.rgb * .62 * lf; }`;
+  float lf = (.42 + .58 * smoothstep(-.3, 1., sin(la)) * lk) * (.30 + .70 * smoothstep(-.35, .75, lu + .55 * sin(dot(vHeliP, vec3(60., 140., 0.)) + lw.y * 8.))); diffuseColor.rgb = vec3(.012, .014, .018) + diffuseColor.rgb * .62 * lf; }
+ if (abs(vHeliMR.y - .5) < .02) { vec3 tq = vec3(vHeliP.xy, abs(vHeliP.z)); float tp, tg, ta;
+  if (tq.x > -1.3) { vec2 tc = tq.yz - vec2(3.30, .765); float tr = length(tc), tx = -tq.x - tc.x * -.135; ta = atan(tc.x, tc.y); tp = .02 + 1.05 * clamp((tx - .40) / .40, 0., 1.) + max(tr - .262, 0.) * 12. * step(tx, .46); tg = (tx + tr) * 1500.; }
+  else { float tx = (-1.86 - tq.x) / .845; vec2 tc = tq.yz - vec2(3.18 - .015 * tx, .57 + .17 * tx); ta = atan(tc.x, tc.y); tp = (tx - .74) * 3.5; tg = tx * 1300.; }
+  tp += .085 * sin(ta * 2. + .7) + .045 * sin(ta * 5. + tp * 7.) + .15 * (1. - saturate(dot(normalize(vNormal), normalize(vViewPosition))));
+  float tn = fract(sin(floor(tg) * 12.9898 + floor(ta * 6. + sin(floor(tg)) * 9.) * 78.233) * 43758.5453) - .5; tn *= 1. - smoothstep(.35, 1.1, fwidth(tg)); tp = clamp(tp + tn * .03, 0., 1.2) * 5.;
+  vec3 tk = mix(vec3(.74, .54, .27), vec3(.58, .29, .12), smoothstep(0., 1., tp)); tk = mix(tk, vec3(.38, .115, .235), smoothstep(1., 2., tp)); tk = mix(tk, vec3(.185, .10, .40), smoothstep(2., 3., tp)); tk = mix(tk, vec3(.045, .145, .48), smoothstep(3., 4., tp)); tk = mix(tk, vec3(.10, .35, .42), smoothstep(4., 5.2, tp));
+  metalnessFactor = .92; diffuseColor.rgb = (vHeliMR.x > .36 ? mix(vec3(.12, .115, .13), tk, .22) * .62 : tk) * (1. + tn * .30); roughnessFactor = .36 + tn * .20; }`;
 // What mirrors shows sky above and the dark ground below, with a clear line between them (the scene's own picture of its surroundings is only sky, soft all round)
 const LA_HELI_ROUND = `
  #if defined( USE_ENVMAP ) && defined( RE_IndirectSpecular )
@@ -173,7 +182,7 @@ function laHeliLit(m, own = false, shine = own, coat = false) {
 #include <opaque_fragment>`);
         sh.fragmentShader = f.replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n totalEmissiveRadiance += diffuseColor.rgb * vec3(1., .93, .8) * vHeliFlood' + (shine ? ' * mix(1., .55, vHeliMR.y)' : '') + ';' + (own ? '\n totalEmissiveRadiance += keloToLinear(vHeliGlow * (vHeliOn.y < 0. ? vHeliOn.x * heliLanding : mix(vHeliOn.y, vHeliOn.x, heliNight)));' : ''));
       };
-      m.customProgramCacheKey = () => 'heliFlood30' + own + shine + coat; return m;
+      m.customProgramCacheKey = () => 'heliFlood32' + own + shine + coat; return m;
     }
 // name (as the scripts name it) -> material. W: LA's world, for the lamps that light by night
 function laHeliMat(name, W) {
@@ -205,6 +214,7 @@ const laHeliLamplit = c => new THREE.Color(c).multiply(new THREE.Color(0xffd9a4)
 const LA_HELI_ONE = {
   lacquer: ['skin', 0x182c54], sapphire: ['skin', 0x345888], steelblue: ['skin', 0x5a80ae],
   gold: ['one', 0xeadabd, 0.30, 0.9], bronze: ['one', 0xd6c3a4, 0.34, 0.9], steel: ['one', 0xb6bcc3, 0.30, 0.9], rim: ['one', 0x7c838c, 0.36, 0.72], heat1: ['one', 0xdccbaa, 0.32, 0.9], heat2: ['one', 0xc2aab0, 0.32, 0.9], heat3: ['one', 0xa4aeca, 0.32, 0.9],
+  titan1: ['one', 0xd9a860, 0.32, 0.5], titan2: ['one', 0x8a4d72, 0.32, 0.5], titan3: ['one', 0x3f52a8, 0.32, 0.5], titan4: ['one', 0x4f9fb0, 0.32, 0.5], titanfan: ['one', 0x4b4a55, 0.4, 0.5],
   chrome: ['one', 0xe9edf1, 0.10, 1], alloy: ['one', 0xa9b0b8, 0.34, 0.85], drl: ['one', 0xdfe6ee, 0.3, 0, 0xeaf2ff, 1.5, 0.55],
   dark: ['one', 0x0c0e12, 0.62, 0.1], tyre: ['one', 0x2b2c2e, 0.82, 0], rubber: ['one', 0x141518, 0.8, 0], blade: ['one', 0x2a2d32, 0.44, 0.2], carbon: ['one', 0x141922, 0.30, 0.2], panel: ['one', 0x20242b, 0.62, 0.1], strap: ['one', 0xd7a02c, 0.62, 0.1],
   landing: ['one', 0xdfe6ee, 0.06, 0.3, 0xf4f7ff, 1, -1], field: ['one', 0x101c58, 0.35, 0, 0x1b35c8, 0.9, 0.2], headlamp: ['one', 0xd5dde6, 0.06, 0.3, 0xeaf2ff, 1.5, 0], glow: ['one', 0x7f98e8, 0.08, 0.3, 0x7f9dff, 2.0, 0.12], flood: ['one', 0xe9e6dc, 0.08, 0.3, 0xffeccb, 2.2, 0],

@@ -1150,8 +1150,22 @@ function laAskHere(s, raw) {
       // (dark, a storm, a flat sea: he says so, and does not walk there for nothing)
       const wet = T.act === 'coast:pacificSurf' || T.act === 'coast:beach', no = wet && ph === 'la' && typeof laSurferNo === 'function' ? laSurferNo() : '';
       if (no) return { label, reply: T.id === 'beach' ? no.replace('to surf', 'to swim').replace('No surfing.', 'There are no waves to swim out to.') : no, run: () => 'not now' };
+      // (a shop that is shut: he stood at its door, said "Here I am" and left. Before it opens he says when, goes on with his day and goes there then; after it has shut he says so)
+      const R = /^shop:/.test(T.act || '') && typeof laFrOpen === 'function' && !laFrOpen(T.id) ? LA_FR_ROOMS[T.id].hours : null, Say = say.replace(/^./, c => c.toUpperCase());
+      if (R && laFrHour() >= R[1]) return { label, reply: `${Say} is shut for today. It opens at ${R[0]} in the morning.`, run: () => 'shut' };
+      if (R) return { label, reply: `${Say} doesn't open until ${R[0]}. I'll go as soon as it does.`, run: () => { laAskWhenOpen(T.id, go); return 'when it opens'; } };
       return { label, reply: where === 'arrival' ? `I'm still coming in on the train. I'll go to ${say} as soon as I'm out of the station.` : where === 'riding' ? `I'm in a Kuber right now. I'll go to ${say} when I get out.`
         : where === 'after' ? `${laDoingNow()} I'll go to ${say} right after.` : `On my way to ${say}!`, run: go };
+    }
+
+// As soon as the shop he was asked to go to opens, if he is still in LA (the last one asked for counts)
+function laAskWhenOpen(id, go) {
+      const T = laLifeNow.whenOpen = { id }, look = () => {
+        if (laLifeNow.whenOpen !== T || (laTrip.phase !== 'la' && !LA_INBOUND_PHASES.includes(laTrip.phase))) return;
+        if (laTrip.phase === 'la' && laWorld && laFrOpen(id)) { laLifeNow.whenOpen = null; go(); return; }
+        setTimeout(look, 1000);
+      };
+      look();
     }
 
 // What he is at, for an answer: "I'm on the observation deck." or "I'm in the middle of reading the casting notices."

@@ -89,3 +89,18 @@ test('asked in LA, the bike there is meant and not the one at home', async () =>
   await runInCtx(ctx, `respondToVisitor('v', 'ride a bike')`);
   assert.deepEqual([...runInCtx(ctx, 'went')], ['bikeRental', 'coast:bikeRental']); assert.equal(runInCtx(ctx, 'used'), 0);
 });
+test('a shop that is shut: he says when it opens and goes then; after closing he says so and does not go', async () => {
+  const rooms = src('lafronts.js').match(/const LA_FR_ROOMS = \{[\s\S]*?\n\};/)[0], open = src('lafronts.js').match(/function laFrOpen\(.*\n/)[0];
+  for (const phase of ['la', 'riding-out']) {
+    const ctx = game(phase); runInCtx(ctx, `var hour = 9.1; function laFrHour() { return hour; } ${rooms}\n${open}`);
+    let r = ask(ctx, 'go to bright byte please'); assert.equal(r.went, null, phase); assert.match(r.reply, /^Bright Byte doesn't open until 10\. I'll go/);
+    runInCtx(ctx, `hour = 10; laTrip.phase = 'la'; laWorld = laWorld || { places: {} };`); await new Promise(q => setTimeout(q, 1200)); assert.deepEqual([...runInCtx(ctx, 'went')], ['brightByte', 'shop:brightByte'], phase);
+    r = ask(ctx, 'go to bright byte'); assert.ok(r.went); assert.doesNotMatch(r.reply, /open/);
+    runInCtx(ctx, 'hour = 21.5'); r = ask(ctx, 'go to the surf shop'); assert.equal(r.went, null); assert.match(r.reply, /^The surf shop is shut for today/); assert.ok(ask(ctx, 'get a pretzel').went);
+  }
+});
+test('two shops asked for before they open: the last one counts; gone home by then, nothing is left of it', async () => {
+  const ctx = game('la'); runInCtx(ctx, `var open = false; function laFrHour() { return 8; } function laFrOpen() { return open; } var LA_FR_ROOMS = { brightByte: { hours: [10, 22] }, casaLuz: { hours: [10, 22] } };`);
+  ask(ctx, 'go to bright byte'); ask(ctx, 'go to casa luz'); runInCtx(ctx, 'open = true'); await new Promise(q => setTimeout(q, 1200)); assert.equal(runInCtx(ctx, 'went')[0], 'casaLuz');
+  runInCtx(ctx, 'open = false; went = null'); ask(ctx, 'go to bright byte'); runInCtx(ctx, `laTrip.phase = 'home'; open = true`); await new Promise(q => setTimeout(q, 1200)); assert.equal(runInCtx(ctx, 'went'), null);
+});

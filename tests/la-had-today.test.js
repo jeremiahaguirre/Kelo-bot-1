@@ -60,10 +60,15 @@ test('hungry he goes to another stand than the one he has just been at; with no 
 test('with every place at rest he still goes somewhere: a stroll to where he was longest ago', async () => {
   const ctx = placeCtx(), r = JSON.parse(await runInCtx(ctx, `(async () => { fill(['a', 'a'], ['b', 'b'], ['c', 'c'], ['d', 'd'], ['e', 'e']); LA_ACTIVITIES.push(STROLL); const went = {}; laGoTo = async id => { went[id] = (went[id] || 0) + 1; return false; };
     ['a', 'b', 'c', 'd', 'e'].forEach((k, i) => { st.last = st.last || {}; st.last[k] = Date.now() - (50 - i * 10) * 60000; }); for (let i = 0; i < 100; i++) await STROLL.run(W); return JSON.stringify([count(100), went]); })()`.replace(/^/, 'var STROLL = LA_ACTIVITIES.find(a => a.key === "stroll") || STROLL;')));
-  assert.deepEqual(Object.keys(r[1]).sort(), ['a', 'b', 'c']); assert.deepEqual(Object.keys(r[0]).sort(), ['a', 'b', 'c', 'stroll']);
+  assert.deepEqual(Object.keys(r[1]).sort(), ['a', 'b', 'c']); assert.deepEqual(Object.keys(r[0]).sort(), ['a', 'b', 'stroll']);
 });
-test('everywhere been to, his day goes on: to the three places of longest ago, not back within the hour; with none left he may go home', () => {
+test('everywhere been to, his day goes on: to the two places of longest ago, not back within the hour; with none left he may go home', () => {
   const r = JSON.parse(runInCtx(placeCtx(), `(() => { const P = ['a', 'b', 'c', 'd', 'e']; fill(...P.map(p => [p, p])); const ago = (...m) => { st.last = {}; P.forEach((k, i) => { st.last[k] = Date.now() - m[i] * 60000; }); };
     ago(80, 70, 60, 50, 10); const now = count(), left = LA_ACTIVITIES.some(a => laElsewhere(a)); ago(20, 15, 10, 8, 5); return JSON.stringify([now, left, LA_ACTIVITIES.some(a => laElsewhere(a))]); })()`));
-  assert.deepEqual(Object.keys(r[0]).sort(), ['a', 'b', 'c']); assert.deepEqual(r.slice(1), [true, false]);
+  assert.deepEqual(Object.keys(r[0]).sort(), ['a', 'b']); assert.deepEqual(r.slice(1), [true, false]);
+});
+test('while there are places he has not found he looks for those before he goes round the old ones again; full he is not sent to eat', () => {
+  const r = JSON.parse(runInCtx(placeCtx(), `(() => { let found = ['a', 'iceCream']; keloHasDiscovered = (k, id) => found.includes(id); fill(['a', 'a'], ['coast:iceCream', 'iceCream'], ['new', 'new']); LA_ACTIVITIES.push({ key: 'stroll', weight: () => 1, run() {} }); state.fullness = 90;
+    st.last = { a: Date.now() - 50 * 60000, 'coast:iceCream': Date.now() - 80 * 60000 }; const one = count(100); found.push('new'); st.last.new = Date.now(); return JSON.stringify([one, count(100)]); })()`));
+  assert.deepEqual(r[0], { stroll: 100 }); assert.deepEqual(Object.keys(r[1]).sort(), ['a', 'stroll']);
 });

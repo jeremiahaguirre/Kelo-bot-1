@@ -47,8 +47,8 @@ function laFresh(a, now = Date.now()) {
       return own > 0.02 && a.place && !LA_PLACE_FREE.test(a.key) && laWants(a) <= 1 && laPlaceRests(a.place, now) ? 0.02 : own;
     }
 // There is something for him there and he has not been there for an hour of his day
-const LA_ELSE_MS = 30 * 60000;
-function laElsewhere(a, now = Date.now()) { const d = now - Math.max(laBeenAt(a.place), Number(laLastOf()[a.key]) || -Infinity); return !LA_PLACE_FREE.test(a.key) && !laActShut(a) && !laCameToNothing(a, now) && (d < 0 || d >= LA_ELSE_MS); }
+const LA_ELSE_MS = 30 * 60000, LA_ELSE_OF = 2;
+function laElsewhere(a, now = Date.now()) { const d = now - Math.max(laBeenAt(a.place), Number(laLastOf()[a.key]) || -Infinity); return !LA_PLACE_FREE.test(a.key) && !laActShut(a) && !laCameToNothing(a, now) && !(LA_FILLS[a.key] && state[LA_FILLS[a.key]] > 75) && (d < 0 || d >= LA_ELSE_MS); }
 // What else he would like where he is, before he goes on: he does it now, for after this visit the place rests. null: nothing more
 const LA_MORE = 0.75;
 function laWantsToo(a, W = laWorld) {
@@ -406,7 +406,9 @@ function laPickActivity(W) {
       const free = x => LA_NO_REST.test(x.a.key), rested = list.filter(x => laFresh(x.a) >= 0.2);
       if (rested.some(x => !free(x))) list.splice(0, list.length, ...rested);
       else {
-        const old = list.filter(x => !free(x) && laElsewhere(x.a)).sort((p, q) => laBeenAt(p.a.place) - laBeenAt(q.a.place)).slice(0, 3).map(x => ({ a: x.a, w: x.w / laFresh(x.a) })), work = list.filter(free);
+        // (while there are places he has not found yet he goes looking for those instead)
+        const finds = typeof keloHasDiscovered === 'function' && Object.keys(W.places || {}).some(id => !keloHasDiscovered('la', id) && !laShutNow(id));
+        const old = list.filter(x => !free(x) && !finds && laElsewhere(x.a)).sort((p, q) => laBeenAt(p.a.place) - laBeenAt(q.a.place)).slice(0, LA_ELSE_OF).map(x => ({ a: x.a, w: x.w / laFresh(x.a) })), work = list.filter(free);
         if (old.length || work.length) list.splice(0, list.length, ...work, ...old);
       }
       // (never the same thing twice running while there is anything else, nor another thing at the same place)
@@ -1074,7 +1076,7 @@ async function laErrandRunOne() {
 async function laDoHere(id, W, say = true) {
       const meant = laLifeNow.meant; laLifeNow.meant = null;
       if (id === 'station' || laTrip.phase !== 'la' || laLifeNow.errand || laLifeNow.stop) return false;
-      const list = LA_ACTIVITIES.filter(a => a.place === id && !laActShut(a) && a.weight(W) > 0 && (say || a.key === meant || laFresh(a) >= 0.2));
+      const list = LA_ACTIVITIES.filter(a => a.place === id && !laActShut(a) && a.weight(W) > 0 && (say || a.key === meant || laFresh(a) >= 0.2 || laElsewhere(a)));
       const act = list.find(a => a.key === meant) || list[Math.floor(Math.random() * list.length)];
       if (!act) { if (!say) return false; const shut = typeof laFrOpen === 'function' && !laFrOpen(id), at = laPlaceSaid(W, id); state.speechBubble = shut ? `${at.replace(/^./, c => c.toUpperCase())} is shut. It opens at ${laHours(id)[0]} in the morning.` : `Here I am, at ${at}!`; await laWait(4000); return true; }
       laLifeNow.arrivedInAct = false; laLifeNow.inAct = true;

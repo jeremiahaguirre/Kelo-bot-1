@@ -543,3 +543,7 @@ Poly Haven (https://polyhaven.com), CC0 1.0: brushed_concrete (2.5 m), worn_asph
 Original work for this project, CC0 1.0: marble_slab (2.4 m), terrazzo_fine (0.6 m), carpet_loop (0.5 m).
 
 - `assets/models/la-station/hall.glb`, `line.glb`: own work, CC0, made by `tools/blender/la-station/hall.py` (with `chandelier.py`, a design of its own) and `line.py`. The letters' outlines come from the Inter typeface (SIL Open Font License 1.1).
+
+## LA Station's hall inside (`textures/scans/lastation_*.webp`, `textures/scans/oak_*.webp`, `models/la-station/inside*`)
+
+ambientCG (https://ambientcg.com), CC0 1.0: Terrazzo005, Terrazzo003, Travertine009. Poly Haven (https://polyhaven.com), CC0 1.0: oak_veneer_01. Put in one stack by tools/blender/la-station/surfaces.py. Shapes and light: original work, CC0, tools/blender/la-station/inside.py.

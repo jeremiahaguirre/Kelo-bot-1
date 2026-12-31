@@ -805,18 +805,22 @@ function* laHallInside(W, g, R, PY) {
       const M = laMaterials(), K = ltrKit(W), slab = 1.2 * LA_U, plan = laHallPlan(R);
       // (the south end is one great curve: the floor and its strips stop at the glass, js/lastation.js)
       const B = LA_STATION_HALL.bow, bx = R.x0 + B.cx, bz = R.cz + B.z, cut = z => laHallHalf(z - R.cz, 0.25);
+      // (the room as a model with its own light, js/lastationin.js: floor, walls, counter, benches, bins, pillar; else the plain ones below)
+      const model = W.stationIn = typeof laStationInside === 'function' ? yield* laStationInside(W, g, laHallAt()) : null;
+      if (!model) {
       const round = new THREE.Shape(); round.moveTo(R.x0 + 0.2, -R.z0 - 0.2); laHallBow(48, 0.2).forEach(p => round.lineTo(R.x0 + p.x, -(R.cz + p.z))); round.lineTo(bx + B.a - 0.2, -R.z0 - 0.2);
       const fl = new THREE.Mesh(new THREE.ShapeGeometry(round, 4).rotateX(-Math.PI / 2), K.lobbyFloor); fl.position.y = PY; fl.receiveShadow = true; g.add(fl);
       for (let x = R.x0 + slab; x < R.x1 - 0.3; x += slab) { const d = bz + (B.b - 0.25) * Math.sqrt(Math.max(0, 1 - ((x - bx) / (B.a - 0.25)) ** 2)); laBox(g, 0.02, 0.004, d - R.z0 - 0.4, M.steel, x, PY + 0.002, (R.z0 + d) / 2, { shadow: false }); }
       for (let z = R.z0 + slab; z < R.z1 - 0.3; z += slab) laBox(g, cut(z) * 2, 0.004, 0.02, M.steel, bx, PY + 0.002, z, { shadow: false });
+      }
       yield;
       // the timetable pillar: both faces of it
       const p = plan.pillar, U = LA_U;
-      laBox(g, 1.1 * U, 2.1 * U, 0.16 * U, M.steel, p.x, PY + 1.05 * U, p.z, { shadow: false });
+      if (!model) laBox(g, 1.1 * U, 2.1 * U, 0.16 * U, M.steel, p.x, PY + 1.05 * U, p.z, { shadow: false });
       const face = new THREE.MeshBasicMaterial({ map: laTimesMap(W) });
       [1, -1].forEach(s => { const q = new THREE.Mesh(new THREE.PlaneGeometry(0.95 * U, 1.42 * U), face); q.position.set(p.x, PY + 1.25 * U, p.z + s * 0.085 * U); if (s < 0) q.rotation.y = Math.PI; g.add(q); });
       plan.plants.forEach((q, i) => ltrPlant(ltrIn(g, q.x, q.z, i * 1.3, PY), K, 1.8));
-      laGarmentStock(g, plan.seats.map(s => ({ kind: 'seat', color: 0x1f2937, x: s.x, y: PY, z: s.z, ry: s.ry })).concat(plan.bins.map(b => ({ kind: 'bin', color: 0xb8bec6, x: b.x, y: PY, z: b.z, ry: 0 }))));
+      if (!model) laGarmentStock(g, plan.seats.map(s => ({ kind: 'seat', color: 0x1f2937, x: s.x, y: PY, z: s.z, ry: s.ry })).concat(plan.bins.map(b => ({ kind: 'bin', color: 0xb8bec6, x: b.x, y: PY, z: b.z, ry: 0 }))));
     }
 
 // More of LA registers its builders here (each gets the world W while it is built)

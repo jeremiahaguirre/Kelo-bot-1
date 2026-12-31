@@ -1,3 +1,29 @@
+# fix/la-station2: LA Station (LA station #6 -> #7), NOT READY, NOT live
+Base: fix/la-station 35f753fa with fix/la-surfaces5 6f322c36 joined (44a06f11). The parts below are older; where they differ, this holds.
+
+## Done by #6 (31 December)
+1. **Join** 44a06f11: conflicts in GEMINI.md, js/lacity.js (street lamps: theirs, with our rule for the station's front), scripts/perf-same.cjs (areas station, stationwest, stationhall, stationplatform), kb.py. Looked at: hall, front, forecourt, platform, from above, High, 10:00 and 20:00: nothing missing. Affected tests on it NOT run.
+2. **Speed** d4138e9e. Found with one page, things on and off in turn (perf-same REPL, time.js): 22 small plain materials cost 0.4 to 0.5 ms a frame, about 20 microseconds a draw; shadow draws next to nothing. So `laStationOneCoat` (all plain painted and metal things in one mesh, colour, roughness and metal on the corners) and `laStationShadow` (one shadow for all that stands still). The tunnel hill has the dry land's colour.
+   Against 6f322c36 (LA without the new station), one browser each, 200 frames, good to some 3 %:
+   | | High before | High now | Low before | Low now | Medium before |
+   |---|---|---|---|---|---|
+   | forecourt (station) | +4.8 | -2.5 | +5.5 | +0.6 | +3.7 |
+   | hall | +8.5 | +3.5 | +6.0 | +1.4 | +8.3 |
+   | platform | +6.1 | +5.4 | +10.3 | +4.5 | +3.9 |
+   Before the new hall inside (which takes away 8 to 12 more draws and adds 1). STILL TO DO: measure again with it; the platform is the slowest place. A run cut off by a time limit prints nothing: background, no limit.
+3. **The hall's inside**: tools/blender/la-station/inside.py (shapes and bake), surfaces.py (the stack of four scans: ambientCG Terrazzo005, Terrazzo003, Travertine009, oak from Poly Haven), js/lastationin.js (one mesh, one material: a stack of pictures, `lay` on the corners says which). js/labaked.js and tools/blender/bake are the penthouse's, unchanged, from fix/la-penthouse2 dd11e90f (they come together with that branch without a conflict as long as neither side changes them here). New: ticket counter with three windows, oak benches where the seats stood, travertine walls, oak ceiling under the gallery, bronze sleeves on its posts, terrazzo with brass strips. Roof, chandeliers, panes and plan untouched. STATE: see "The hall's inside, state" below.
+
+## Tools
+- numpy and oidn: `pip download numpy==1.26.4 --python-version 3.12 --only-binary=:all:` and `pip download pyoidn --no-deps`, unzip each; PYTHONPATH=<np> OIDN=<oidn>/pyoidn/oidn/lib PYTHONDONTWRITEBYTECODE=1.
+- Look first: LOOK=<dir> VIEWS=in,desk,bench,south@n SPP=14 with inside.py: 10 s a picture. The bake (SIZE 2048, SPP 64) takes about 8 minutes on 4 cores.
+- la-still with ONE hour names its pictures without the hour.
+- ambientCG's sets: https://ambientcg.com/get?file=<Name>_1K-JPG.zip, unzipped in <folder>/<Name>/.
+
+## Left (the coordinator's list, in order)
+- The hall in the game by day and evening on High, Medium, Low; frame times; Follow in the hall; his ways round the counter (x 18.4 to 29.2, hall z -25.6 to -23) with the checker.
+- 4) nothing begun: the train's slanted nose (home too), rugged mountains, glass and shrubs at the front stair, the footbridge's two lifts, flag, rain, the passer-by at (12275.7, 131), LA's entry time (new files: see sizes of inside.glb, inside-*.webp, lastation_*.webp).
+- 5) the sheet. Gates: NONE run yet (affected tests, build:web, smoke, live's saves, checker).
+
 # fix/la-station: LA Station (LA station #5 -> #6), NOT live
 **Approved by Jeremiah on sheet 6** (30 December, told by the coordinator): "Chandeliers look good". Leave them. On the windows he said nothing against them: they stay. The roof: approved on sheet 5. The parts below (#4 to #1) are older; where they differ, this holds.
 

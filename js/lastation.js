@@ -52,7 +52,7 @@ function laStationModels() {
       if (typeof window === 'undefined' || typeof THREE.GLTFLoader !== 'function') return Promise.resolve(null);
       const L = new THREE.GLTFLoader();
       const one = k => new Promise(done => L.load(`assets/models/la-station/${k}.glb`, g => { try { laStationGlb[k] = laStationParts(g.scene); } catch (e) { console.warn('LA station', k, e); } done(); }, undefined, () => done()));
-      return laStationGlb.promise = Promise.all([one('hall'), one('line'), one('court')]).then(() => { if (!laStationGlb.hall || !laStationGlb.line || !laStationGlb.court) laStationGlb.promise = null; return laStationGlb; });
+      return laStationGlb.promise = Promise.all([one('hall'), one('line'), one('court'), typeof laStationInLoad === 'function' ? laStationInLoad(L) : null]).then(() => { if (!laStationGlb.hall || !laStationGlb.line || !laStationGlb.court) laStationGlb.promise = null; return laStationGlb; });
     }
 // A model's meshes as plain lists of triangles in game units, sorted into cells of 9 (so that the follow view fades the bit of
 // the hall before the lens and not the whole of it: js/fadelots.js): [{ part, mat, P, N, lots }]
@@ -301,8 +301,8 @@ function* laStationOneCoat(g, coat) {
     }
 // All that stands still throws one shadow: a mesh of its own that only the sun's pass sees. Each material by itself was a draw more there, 18 of them
 // (js/vehiclebudget.js KeloVehicleShadowLayers; what moves, the taxis, tables and seats keep theirs)
-function* laStationShadow(g) {
-      const L = g.children.filter(o => o.isMesh && !o.isInstancedMesh && !o.isSkinnedMesh && o.castShadow && o.visible && o.geometry.attributes.position), v = new THREE.Vector3(); if (L.length < 2) return;
+function* laStationShadow(g, more = []) {
+      const L = more.concat(g.children).filter(o => o.isMesh && !o.isInstancedMesh && !o.isSkinnedMesh && (o.castShadow || more.includes(o)) && o.visible && o.geometry.attributes.position), v = new THREE.Vector3(); if (L.length < 2) return;
       const n = L.reduce((t, o) => t + (o.geometry.index ? o.geometry.index.count : o.geometry.attributes.position.count), 0), P = new Float32Array(n * 3); let k = 0, much = 0;
       for (const o of L) {
         o.updateMatrix(); const A = o.geometry.attributes.position, I = o.geometry.index, m = I ? I.count : A.count;
@@ -410,7 +410,7 @@ function* laBuildStation(W) {
       const tm = { x: at.cx + 1.5, z: at.z0 + 1.2, rotY: 0 };
       laBuildTicketMachine(g, { ...tm, y: HY }); laBuildTicketMachine(g, { ...tm, x: at.cx - 1.5, y: HY });
       sign('VALLEY  ·  PLATFORM 1  ·  ON TIME', 5, 1.4, at.cx + 6, PY - 1.3, gz1 + 0.02, 0, { bg: '#0a0a0a', fg: '#ffb020', w: 1024, h: 192, font: 'bold 64px Inter, Arial, sans-serif' }, false);
-      sign('TICKETS', 3, 0.6, at.cx, HY + 5.2, at.z0 + 0.4, 0, { bg: '#4b3a72' }, false);
+      sign('TICKETS', 3, 0.6, at.cx, HY + 5.2, at.z0 + (W.stationIn ? 0.46 : 0.4), 0, { bg: '#4b3a72' }, false);
       yield;
       // --- what he walks on: platforms, stairs step by step, landings
       const Y = PY, zW = Z(H.narrowAt), zN = Z(H.z0), zS = Z(H.z1);
@@ -424,12 +424,13 @@ function* laBuildStation(W) {
       // (no way for the walk map through what stands on the plaza: js/lacity.js)
       const B = (x0, x1, z0, z1) => (W.walkBlocks = W.walkBlocks || []).push({ x0: X(x0), x1: X(x1), z0: Z(z0), z1: Z(z1) });
       B(H.wing.x0, H.wing.x1, -H.len / 2 - 23, -H.len / 2); B(H.stairB.x0, H.stairB.x1, 43.2, H.z1); B(H.stairA.x0, H.stairA.x1, H.narrowAt, 29.9); B(H.lean.x - 1.2, H.lean.x + 1.2, H.lean.z0 - 1.2, H.lean.z0 + 2); H.canopy.posts.forEach(z => B(H.canopy.px - 1, H.canopy.px + 1, z - 0.8, z + 0.8));
+      if (W.stationIn) B(18.4, 29.2, -25.6, -23);   // (the ticket counter, js/lastationin.js)
       // (the bent glass and its foot: a block for every bit of the curve, its two ends and the back column too)
       { const c = laHallBow(40); c.slice(1).forEach((p, i) => { const q = c[i]; B(Math.min(p.x, q.x) - 0.3, Math.max(p.x, q.x) + 0.3, Math.min(p.z, q.z) - 0.3, Math.max(p.z, q.z) + 0.3); }); B(H.back.x - 1, H.back.x + 1, H.back.z - 1, H.back.z + 1); }
       laStationSignSheet([...signs.values()]);
       yield* laMergeStaticSteps(g);
       yield* laStationOneCoat(g, laStationMaterials(W).coat);
-      yield* laStationShadow(g);
+      yield* laStationShadow(g, W.stationIn ? [W.stationIn] : []);
       W.group.add(g);
       // --- what the trip needs (world points)
       const O = LA_ORIGIN, tmW = laW(tm.x, tm.z, HY);

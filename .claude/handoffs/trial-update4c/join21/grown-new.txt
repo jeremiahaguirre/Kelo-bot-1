@@ -1,0 +1,3 @@
+do:visitLookSpot | true | 11.3 s | he 0 veh 0 | let None | Here I am. This is the spot you pointed at.
+do:flyBuiltAirplane | false | 690.2 s | he 2.3 veh 0 | let None | Over the pass to the north yard, wide in the bends. Under the bridge there is room: the wings are of
+do:tradeCounterVisit | true | 41.5 s | he 0 veh 0 | let None | Sold 20 × a small square bale of alfalfa-grass hay and 40 t crushed aggregate and more for $3312.00 

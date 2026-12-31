@@ -14,3 +14,65 @@ do:vorderDeliverAndFulfil | delivered | 140 s | he 0 veh 0 | let None | Fulfille
 do:goFishing | true | 175.1 s | he 0 veh 0 | let None | I wasn't hungry, so I slipped it back into the water and watched it swim away.
 do:paveWithOwnAsphalt | nothing-to-pave | 0 s | he 0 veh 0 | let None | All my roads are paved or I have none. Making asphalt now would just cool and go to waste.
 do:runAsphaltPlant | true | 416.9 s | he 0.53 veh 0 | let None | Five tonnes of hot mix, 155 °C. Now it has to go down before it cools!
+do:runBatchPlant | true | 189.6 s | he 0 veh 0 | let None | Two cubic metres of fresh concrete in the drum. Slump 110 mm: right where it should be. It has to be
+do:servicePlant | true | 334.9 s | he 0 veh 0 | let None | New set of silo dust-collector filter cartridges fitted. The silo dust collectors runs like new.
+do:pickUpMail | true | 30.7 s | he 0.03 veh 0 | let None | Off to the post office: a 3d printer and 1 more waiting for me.
+do:goBoating | true | 62 s | he 0.07 veh 0 | let None | The water is so calm today.
+do:returnVehicleHome | false | 2 s | he 0 veh 0 | let None | The new forklift is here. Its charger goes on the big hangar's back wall, by parking 3.
+do:studyWildlife | true | 74.3 s | he 0 veh 0 | let None | I studied a mule deer. Mule deer are named for their big, mule-like ears, which turn separately to c
+garage:tires pickup | true | 1645.4 s | he 4.18 veh 0 | let None | All done: the pickup truck is at 69% now.
+garage:tires truck | true | 1918 s | he 3.75 veh 0 | let None | All done: the dump truck is at 77% now.
+trip:bike | true | 146.6 s | he 0 veh 0 | let None | What a view. The yards look like toys from here.
+trip:pickup | true | 194.2 s | he 2.5 veh 0 | let None | What a view. The yards look like toys from here.
+trip:excavator | cannot | 0 s | he 0 veh 0 | let None | There is no road up the mountain for the KX308 excavator, and it is much too far to crawl.
+trip:rowboat | true | 62 s | he 0.07 veh 0 | let None | The water is so calm today.
+trip:canoe | true | 64.4 s | he 0 veh 0 | let None | The water is so calm today.
+trip:kayak | true | 57.9 s | he 0 veh 0 | let None | The water is so calm today.
+trip:dump truck | turned-back | 38.1 s | he 0.7 veh 0 | let None | I can't get over to the dump truck from here, so the trip waits.
+trip:scooter | true | 55 s | he 0 veh 0 | let None | Made it, all on the right ground for the stand-up electric scooter.
+trip:helicopter | true | 181.7 s | he 0 veh 0 | let None | Lifting off!
+trip:airplane | cannot | 0 s | he 0 veh 0 | let None | I'd like to go the meadow, but the Home-built ultralight airplane can't get there: it's for other gr
+round:dump truck | true there true 0.4 u off 77 s, home true 0.2 u off 49 s | 126.4 s | he 1.11 veh 0 | let None | While you were away I dreamt 20 times, about Archaeodromus, Brown nightjar, Blossomcrown.
+haul:paver | false out false 67.4 u off, on the deck 0 s of 57; home false 0.0 u off, on the deck 0 s of 0; low-loader there 0.0 u of | 57.1 s | he 2.97 veh 0 | let None | The way is blocked. I will wait here rather than drive off the road.
+haul:paver far | false out false 166.7 u off, on the deck 0 s of 61; home false 0.0 u off, on the deck 0 s of 0; low-loader there 0.0 u o | 61.1 s | he 2.97 veh 0 | let None | The way is blocked. I will wait here rather than drive off the road.
+shape:chop a tree | true | 346.3 s | he 0 veh 0 | let None | Down it came: 1 load of firewood, and the stump can stay as a seat.
+shape:plant seeds | true | 158.8 s | he 0 veh 0 | let None | Flowers, right here. They should be up in no time.
+shape:gravel road | true | 903.3 s | he 0 veh 0 | let None | A real road! Now nobody has to walk through the mud here.
+own:keloExploreToDiscover | true | 0 s | he 0 veh 0 | let None | I wonder what's over by NetNode Internet & GitHub Hub… Let's go see!
+walk:storehouse | true | 4.5 s | he 0 veh 0 | let None | While you were away I dreamt 20 times, about Archaeodromus, Brown nightjar, Blossomcrown.
+walk:post_office | true | 14 s | he 0 veh 0 | let None | While you were away I dreamt 20 times, about Archaeodromus, Brown nightjar, Blossomcrown.
+walk:bed | true | 4 s | he 0 veh 0 | let None | While you were away I dreamt 20 times, about Archaeodromus, Brown nightjar, Blossomcrown.
+walk:couch | true | 3.5 s | he 0 veh 0 | let None | While you were away I dreamt 20 times, about Archaeodromus, Brown nightjar, Blossomcrown.
+walk:weld | true | 14.8 s | he 0 veh 0 | let None | While you were away I dreamt 20 times, about Archaeodromus, Brown nightjar, Blossomcrown.
+walk:garden | true | 6 s | he 0 veh 0 | let None | While you were away I dreamt 20 times, about Archaeodromus, Brown nightjar, Blossomcrown.
+walk:cafe | true | 15.3 s | he 0 veh 0 | let None | While you were away I dreamt 20 times, about Archaeodromus, Brown nightjar, Blossomcrown.
+walk:cyber | true | 16.1 s | he 0 veh 0 | let None | While you were away I dreamt 20 times, about Archaeodromus, Brown nightjar, Blossomcrown.
+walk:shoreline | true | 7 s | he 0 veh 0 | let None | While you were away I dreamt 20 times, about Archaeodromus, Brown nightjar, Blossomcrown.
+walk:meadow | true | 4.8 s | he 0 veh 0 | let None | While you were away I dreamt 20 times, about Archaeodromus, Brown nightjar, Blossomcrown.
+walk:mountain_peak | true | 68.8 s | he 0 veh 0 | let None | While you were away I dreamt 20 times, about Archaeodromus, Brown nightjar, Blossomcrown.
+walk:disposal_pit | true | 6 s | he 0 veh 0 | let None | While you were away I dreamt 20 times, about Archaeodromus, Brown nightjar, Blossomcrown.
+walk:museum | true | 4 s | he 0 veh 0 | let None | While you were away I dreamt 20 times, about Archaeodromus, Brown nightjar, Blossomcrown.
+walk:east_cliff | true | 57 s | he 0 veh 0 | let None | While you were away I dreamt 20 times, about Archaeodromus, Brown nightjar, Blossomcrown.
+walk:workshop | true | 11.3 s | he 0 veh 0 | let None | While you were away I dreamt 20 times, about Archaeodromus, Brown nightjar, Blossomcrown.
+walk:aggregate_plant | true | 23 s | he 0 veh 0 | let None | While you were away I dreamt 20 times, about Archaeodromus, Brown nightjar, Blossomcrown.
+round:Stand-up electric scoote | true there true 0.2 u off 40 s, home true 0.0 u off 41 s | 80.8 s | he 0 veh 0 | let None | While you were away I dreamt 20 times, about Archaeodromus, Brown nightjar, Blossomcrown.
+round:pickup truck | true there true 0.3 u off 35 s, home true 0.3 u off 28 s | 62.8 s | he 2.46 veh 0 | let None | While you were away I dreamt 20 times, about Archaeodromus, Brown nightjar, Blossomcrown.
+round:KX308 excavator | false there false 137.6 u off 376 s, home false 71.4 u off 56 s | 432.2 s | he 6.65 veh 0 | let None | There's no straight open run for the low-loader by the new site. The kx308 excavator stays where it 
+round:concrete mixer truck | true there true 0.5 u off 120 s, home true 3.3 u off 86 s | 205.5 s | he 1.24 veh 0 | let None | While you were away I dreamt 20 times, about Archaeodromus, Brown nightjar, Blossomcrown.
+round:motor grader with a 14 f | true there true 0.2 u off 83 s, home true 0.4 u off 69 s | 151.6 s | he 6.17 veh 0 | let None | While you were away I dreamt 20 times, about Archaeodromus, Brown nightjar, Blossomcrown.
+round:tracked asphalt paver wi | false there false 166.7 u off 61 s, home false 0.0 u off 0 s | 61.1 s | he 2.97 veh 0 | let None | The way is blocked. I will wait here rather than drive off the road.
+round:heavy wrecker tow truck | true there true 0.5 u off 102 s, home true 0.2 u off 70 s | 172.5 s | he 0.4 veh 0 | let None | While you were away I dreamt 20 times, about Archaeodromus, Brown nightjar, Blossomcrown.
+round:mountain bike | true there true 0.2 u off 49 s, home true 0.4 u off 42 s | 90.7 s | he 0 veh 0 | let None | While I was exploring, something glinted between the rocks and then disappeared. I think things are 
+round:electric forklift | true there true 0.2 u off 52 s, home true 0.5 u off 36 s | 87.6 s | he 2.83 veh 0 | let None | While you were away I dreamt 20 times, about Archaeodromus, Brown nightjar, Blossomcrown.
+round:low-loader: a heavy-haul | false there false 88.1 u off 79 s, home false 114.7 u off 52 s | 132 s | he 2.26 veh 0 | let None | While you were away I dreamt 20 times, about Archaeodromus, Brown nightjar, Blossomcrown.
+round:bulldozer | false there false 134.1 u off 442 s, home false 76.7 u off 64 s | 505.3 s | he 5.45 veh 0 | let None | There's no straight open run for the low-loader by the new site. The bulldozer stays where it is.
+trip:bike to lake | cannot | 0 s | he 0 veh 0 | let None | I'd like to ride my bike out on the lake, but the mountain bike can't get there: it's for roads, pat
+trip:bike to anywhere | turned-back | 50.1 s | he 0 veh 0 | let None | I couldn't get the mountain bike all the way home. I'll fetch it later.
+trip:pickup to lake | cannot | 0 s | he 0 veh 0 | let None | I'd like to drive the pickup out on the lake, but the pickup truck can't get there: it's for roads a
+trip:pickup to anywhere | true | 90.8 s | he 1.23 veh 0 | let None | Made it, all on the right ground for the pickup truck.
+trip:excavator to lake | turned-back | 41 s | he 0 veh 0 | let None | There's no room near there for the low-loader to turn. The kx308 excavator stays where it is.
+trip:excavator to anywhere | turned-back | 17 s | he 0 veh 0 | let None | There's no room near there for the low-loader to turn. The kx308 excavator stays where it is.
+trip:dump truck to mountain | turned-back | 102 s | he 1.36 veh 0 | let None | I got stuck on the way to the mountain with the dump truck, so I turned back.
+trip:dump truck to lake | cannot | 0 s | he 0 veh 0 | let None | I'd like to drive the dump truck out on the lake, but the dump truck can't get there: it's for roads
+trip:scooter to mountain | turned-back | 50 s | he 0 veh 0 | let None | I got stuck on the way to the mountain with the stand-up electric scooter, so I turned back.
+trip:scooter to lake | cannot | 0 s | he 0 veh 0 | let None | I'd like to go out on the lake, but the Stand-up electric scooter can't get there: it's for fast on 

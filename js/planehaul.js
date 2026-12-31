@@ -288,6 +288,8 @@ async function planeLaneFree(H) {
       const off = (x, z, r) => Math.abs(x - X) > 9 + r || (z - z1) * o > 6 + r;
       // (nor where the rig goes next in the north yard, the gap in the row of machines and the ground behind it, planeRoad: the grader stood in the gap. There only when there is no other place)
       const way = (x, z, r) => H === 'north' && x > 10 - r && x < 72 + r && z < -148 + r;
+      // (from the road he still sits in the pickup: out of it first, he cannot drive the other one off from there, and the tow ended here, the grader on the lane)
+      if (state.riding && inWay().length) await planeOut();
       return (await smMakeWay(inWay, (x, z, r) => off(x, z, r) && !way(x, z, r), 'my airplane')) || smMakeWay(inWay, off, 'my airplane');
     }
 async function planeHitched() {

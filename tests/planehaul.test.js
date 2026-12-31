@@ -69,4 +69,11 @@ describe('the airplane\'s trip on its trailer', () => {
       try { const ok = await planeLaneFree('north'), X = PLANE_HALLS.north.lane(); return JSON.stringify([ok, asked.length, ...asked.map(f => [f(66, -166, 8), f(22, -180, 8), f(83, -178, 8), f(X, -150, 8)])]); } finally { [smMakeWay, planeTrailer, planeTow, planeTripV] = K; } })()`));
     assert.deepEqual(r, [true, 2, [false, false, true, false], [true, true, true, false]]);
   });
+  it('still in the pickup from the road he gets out before he drives something off the lane; with the lane free he stays in', async () => {
+    const r = JSON.parse(await run(`(async () => { const K = [smMakeWay, planeTrailer, planeTow, planeTripV, vsVehiclesNear, vsTouches, tripExitVehicle, renderVehicles3D], v = { id: 'grader-t', name: 'A motor grader', x: 0, z: 0 }, was = state.riding, tow = { id: 'tow-t', name: 'A pickup truck' }; let there = true; const said = [];
+      smMakeWay = async i => { said.push('drives, sits in ' + state.riding); there = false; return true; }; planeTrailer = () => null; planeTow = () => tow; planeTripV = () => null; vsVehiclesNear = () => {}; vsTouches = () => new Map(there ? [[v, 1]] : []); renderVehicles3D = () => {}; tripExitVehicle = async () => { said.push('out'); state.riding = null; }; state.vehicles.push(v);
+      try { state.riding = tow.id; await planeLaneFree('north'); state.riding = tow.id; await planeLaneFree('north'); said.push('sits in ' + state.riding); return JSON.stringify(said); }
+      finally { [smMakeWay, planeTrailer, planeTow, planeTripV, vsVehiclesNear, vsTouches, tripExitVehicle, renderVehicles3D] = K; state.vehicles = state.vehicles.filter(q => q !== v); state.riding = was; } })()`));
+    assert.deepEqual(r, ['out', 'drives, sits in null', 'drives, sits in tow-t', 'sits in tow-t']);
+  });
 });

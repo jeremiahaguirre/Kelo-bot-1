@@ -315,11 +315,12 @@ function* laStationOneCoat(g, coat) {
       laStationRoomLight.stAt.value = new THREE.Vector3(laHallAt().x0 + LA_ORIGIN.x, LA_ORIGIN.y || 0, laHallAt().cz + LA_ORIGIN.z); for (const k of ['stHall', 'stPlat']) laStationRoomLight[k].value = laStationRoomLight[k].value || new THREE.Vector3();
       coat.roughness = coat.metalness = 1; coat.onBeforeCompile = laStationCoatShader; coat.customProgramCacheKey = () => 'la-st-coat'; coat.needsUpdate = true;
       const mesh = new THREE.Mesh(geo, coat); mesh.name = 'la-st-coat'; mesh.castShadow = mesh.receiveShadow = true; laNoteLots(mesh, lots, n); Object.assign(mesh.userData, { laKeep: base.userData.laKeep });
-      for (const o of L) { g.remove(o); o.geometry.dispose(); } g.add(mesh); if (typeof laDepthFirst === 'function') laDepthFirst(mesh);
+      for (const o of L) { g.remove(o); o.geometry.dispose(); } g.add(mesh); if (typeof laDepthFirst === 'function') yield* laDepthFirst(mesh, 0.2);
       if (typeof fcamLotsNote === 'function') fcamLotsNote(g);
     }
 // All that stands still throws one shadow: a mesh of its own that only the sun's pass sees. Each material by itself was a draw more there, 18 of them
 // (js/vehiclebudget.js KeloVehicleShadowLayers; what moves, the taxis, tables and seats keep theirs)
+const LA_STATION_SHADE = { grid: 0.03, field: 32 };
 function* laStationShadow(g, more = []) {
       const L = more.concat(g.children).filter(o => o.isMesh && !o.isInstancedMesh && !o.isSkinnedMesh && (o.castShadow || more.includes(o)) && o.visible && o.geometry.attributes.position), v = new THREE.Vector3(); if (L.length < 2) return;
       const n = L.reduce((t, o) => t + (o.geometry.index ? o.geometry.index.count : o.geometry.attributes.position.count), 0), P = new Float32Array(n * 3); let k = 0, much = 0;
@@ -332,10 +333,21 @@ function* laStationShadow(g, more = []) {
         }
       }
       for (const o of L) { o.castShadow = false; o.userData.castLocked = true; }
-      const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.BufferAttribute(P.slice(0, k), 3)); geo.computeBoundingSphere();
-      const s = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ transparent: true, opacity: 0, colorWrite: false, depthWrite: false, side: THREE.DoubleSide }));
-      s.name = 'shadow'; s.castShadow = true; s.receiveShadow = false; s.raycast = () => {}; s.layers = new KeloVehicleShadowLayers(s);
-      Object.assign(s.userData, { laKeep: true, castLocked: true, realModel: true, solidPass: true }); g.add(s);
+      // (the sun's picture has points of 2 to 6 hundredths of a unit: corners closer than 0.03 are one there, and what has no width left is gone, a quarter of it. In fields 32 wide, so
+      // that only those are drawn that lie in the sun's picture, which is 64 wide: the station is 190 long)
+      const Q = LA_STATION_SHADE, fields = new Map(), snap = v => Math.round(v / Q.grid) * Q.grid;
+      for (let i = 0; i < k; i++) { P[i] = snap(P[i]); if (i % 90000 === 89999) yield; }
+      const same = (a, b) => P[a] === P[b] && P[a + 1] === P[b + 1] && P[a + 2] === P[b + 2];
+      for (let i = 0; i < k; i += 9) {
+        if (same(i, i + 3) || same(i + 3, i + 6) || same(i, i + 6)) continue;
+        const f = Math.floor((P[i] + P[i + 3] + P[i + 6]) / 3 / Q.field) * 4096 + Math.floor((P[i + 2] + P[i + 5] + P[i + 8]) / 3 / Q.field); if (!fields.has(f)) fields.set(f, []); fields.get(f).push(i); if (i % 90000 < 9) yield;
+      }
+      const mat = new THREE.MeshBasicMaterial({ transparent: true, opacity: 0, colorWrite: false, depthWrite: false, side: THREE.DoubleSide });
+      for (const at of fields.values()) {
+        const A = new Float32Array(at.length * 9); at.forEach((i, n) => A.set(P.subarray(i, i + 9), n * 9)); const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.BufferAttribute(A, 3)); geo.computeBoundingSphere();
+        const s = new THREE.Mesh(geo, mat); s.name = 'shadow'; s.castShadow = true; s.receiveShadow = false; s.raycast = () => {}; s.layers = new KeloVehicleShadowLayers(s);
+        Object.assign(s.userData, { laKeep: true, castLocked: true, realModel: true, solidPass: true }); g.add(s); yield;
+      }
     }
 
 // --- The hill the tunnel comes out of: its own mesh over the bore, up from the head wall and down to the plain ------------------

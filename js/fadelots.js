@@ -193,10 +193,10 @@ function fcamLotDress(mesh) {
   const at = []; const mats = [fcamLotOwn(mesh)], G = mesh.geometry;
   for (const l of fcamLotsOut) { const f = l.on && l.k > 0 && l.on.get(mesh); if (f) { mats.push(f.copy); f.at.forEach(r => at.push([r, mats.length - 1])); } }
   G.clearGroups();
-  if (!at.length) { mesh.material = mats[0]; delete mesh.userData.lotOwn; delete mesh.userData.lotOut; if (mesh.userData.depthFirst) mesh.userData.depthFirst(1); return; }
+  if (!at.length) { mesh.material = mats[0]; delete mesh.userData.lotOwn; delete mesh.userData.lotOut; if (mesh.userData.depthFirst) mesh.userData.depthFirst(null); return; }
   mesh.userData.lotOwn = mats[0]; mesh.userData.lotOut = at.map(q => q[0]); at.sort((p, q) => p[0].a - q[0].a); let n = 0; const end = G.attributes.position.count;
   for (const [r, i] of at) { if (r.a > n) G.addGroup(n, r.a - n, 0); G.addGroup(r.a, r.e - r.a, i); n = r.e; }
-  if (n < end) G.addGroup(n, end - n, 0); mesh.material = mats; if (mesh.userData.depthFirst) mesh.userData.depthFirst(mats.length);   // (js/lastationin.js laDepthFirst)
+  if (n < end) G.addGroup(n, end - n, 0); mesh.material = mats; if (mesh.userData.depthFirst) mesh.userData.depthFirst(mesh.userData.lotOut);   // (js/lastationin.js laDepthFirst)
 }
 function fcamLotEnd(l) { const on = l.on; l.k = 0; l.on = null; l.open = 0; if (on) for (const [mesh, f] of on) { fcamLotDress(mesh); f.copy.dispose(); } }
 // Each frame (fcamFadeStep). T null: the view is not over his shoulder, everything comes back

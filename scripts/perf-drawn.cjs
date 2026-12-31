@@ -10,7 +10,7 @@ const [A, B, LEVEL = 'high', WHICH = 'hall,hallsouth,platform,forecourt', ROUNDS
 // (live's hall stands 16.64 west of the new one and its platform 8.7 lower: the lens stands in each at the same place of the building)
 const IN = (x, y, z, tx, ty, tz, f, up = 0) => ({ A: [277.9 + x, y, z, 277.9 + tx, ty, tz, f], B: [294.54 + x, y + up, z, 294.54 + tx, ty + up, tz, f] });
 const SPOTS = { hall: IN(25, 3, 114, 6, 4, 150, 56), hallsouth: IN(9, 3.2, 147, 19, 4.4, 108, 56), platform: IN(35, 3, 112, 35.6, 2.6, 160, 50, 8.7), forecourt: [239, 9, 195, 317, 9, 133, 40], ...JSON.parse(process.env.SPOTS || '{}') };
-const low = v => { v = v.slice().sort((a, b) => a - b).slice(0, Math.ceil(v.length / 2)); return v.reduce((a, q) => a + q, 0) / v.length; }, med = v => { v = v.slice().sort((a, b) => a - b); return v.length % 2 ? v[v.length >> 1] : (v[v.length / 2 - 1] + v[v.length / 2]) / 2; }, wait = ms => new Promise(r => setTimeout(r, ms)), pc = q => `${q >= 1 ? '+' : ''}${((q - 1) * 100).toFixed(1)} %`;
+const med = v => { v = v.slice().sort((a, b) => a - b); return v.length % 2 ? v[v.length >> 1] : (v[v.length / 2 - 1] + v[v.length / 2]) / 2; }, wait = ms => new Promise(r => setTimeout(r, ms)), pc = q => `${q >= 1 ? '+' : ''}${((q - 1) * 100).toFixed(1)} %`;
 async function open(site) {
   const srv = await serve(path.resolve(site)), base = `http://127.0.0.1:${srv.address().port}`, browser = await chromium.launch(), page = await browser.newPage({ viewport: { width: +(process.env.W || 960), height: +(process.env.H || 540) } }), errors = [];
   page.on('pageerror', e => errors.push(e.message)); await page.route('**/*', r => (r.request().url().startsWith(base) ? r.continue() : r.fulfill({ status: 404, body: '' })));
@@ -41,10 +41,10 @@ async function round(pages, job) {
   const lines = [], say = s => { lines.push(s); console.log(s); }, [a, b] = pages;
   for (const name of job.spots) {
     await Promise.all(pages.map(p => to(p, SPOTS[name][process.env.SAME ? 'B' : p.name] || SPOTS[name]))); for (const p of pages) { if (job.shots) { fs.mkdirSync(job.shots, { recursive: true }); fs.writeFileSync(`${job.shots}/${name}-${p.name}.jpg`, Buffer.from((await p.page.evaluate(() => { __shoot(); __rw(); return renderer.domElement.toDataURL('image/jpeg', 0.92); })).split(',')[1], 'base64')); } }
-    if (a && b && job.rounds && !job.cutsOnly) { const T = { a: [], b: [] }; for (let i = 0; i < job.rounds; i++) for (const k of i % 2 ? 'baab' : 'abba') T[k].push(await shoot(k === 'a' ? a : b)); const x = med(T.a), y = med(T.b); say(`${name}: A ${x.toFixed(0)} B ${y.toFixed(0)} ms, ${pc(y / x)}   (the quicker half ${low(T.a).toFixed(0)} / ${low(T.b).toFixed(0)}, ${pc(low(T.b) / low(T.a))})`); }
+    if (a && b && job.rounds && !job.cutsOnly) { const T = { a: [], b: [] }; for (let i = 0; i < job.rounds; i++) for (const k of i % 2 ? 'baab' : 'abba') T[k].push(await shoot(k === 'a' ? a : b)); const x = med(T.a), y = med(T.b); say(`${name}: A ${x.toFixed(0)} B ${y.toFixed(0)} ms, ${pc(y / x)}   (the least ${Math.min(...T.a).toFixed(0)} / ${Math.min(...T.b).toFixed(0)}, ${pc(Math.min(...T.b) / Math.min(...T.a))})`); }
     for (const [cut, [off, on]] of Object.entries(job.cuts || {})) {
-      const T = { w: [], o: [] }, p = job.onA ? a : b || a; for (let i = 0; i < job.rounds; i++) for (const k of i % 2 ? 'woow' : 'owwo') { await p.page.evaluate(k === 'o' ? off : on); await shoot(p); T[k].push(await shoot(p)); } await p.page.evaluate(on);
-      const w = low(T.w), o = low(T.o); say(`${name}: ${cut}, the quicker half: with ${w.toFixed(0)} without ${o.toFixed(0)} ms, costs ${(w - o).toFixed(0)}`);
+      let now = 'w'; const T = { w: [], o: [] }, p = job.onA ? a : b || a; for (let i = 0; i < job.rounds; i++) for (const k of i % 2 ? 'woow' : 'owwo') { if (k !== now) { await p.page.evaluate(k === 'o' ? off : on); await shoot(p); now = k; }   /* (never away twice: what it was would be lost) */ T[k].push(await shoot(p)); } if (now === 'o') await p.page.evaluate(on);
+      const w = Math.min(...T.w), o = Math.min(...T.o); say(`${name}: ${cut}, the least: with ${w.toFixed(0)} without ${o.toFixed(0)} ms, costs ${(w - o).toFixed(0)}`);
     }
   }
   return lines.join('\n');

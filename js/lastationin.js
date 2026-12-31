@@ -69,13 +69,20 @@ function laStationInMat(room) {
     }
 // Its depth first, by itself: a room in one mesh is drawn in the order it was put together, floor over wall over bench, and what stands behind it in LA before or after it by its
 // material's number, so many points were worked out twice and more and then covered. With the nearest depth there already each is worked out once: the same picture, in the hall in
-// about half the time on Low (scripts/perf-drawn.cjs). A lot the Follow camera has thinned out is left out of it (js/fadelots.js fcamLotDress)
-const laFirstMats = {};
-function laDepthFirst(mesh) {
-      const M = laFirstMats, plain = o => Object.assign(new THREE.MeshBasicMaterial({ colorWrite: false, fog: false, polygonOffset: true, polygonOffsetFactor: 0.5, polygonOffsetUnits: 1, ...o }), { name: 'la-first' }); if (!M.solid) { M.solid = plain({}); M.none = plain({ visible: false }); for (const m of [M.solid, M.none]) Object.assign(m.userData, { finish: 'painted', keepLook: true, laNoShare: true }); }
-      const q = new THREE.Mesh(mesh.geometry, M.solid); q.name = 'la-st-first'; q.renderOrder = -50; q.castShadow = q.receiveShadow = false; q.raycast = () => {}; q.position.copy(mesh.position); q.quaternion.copy(mesh.quaternion); q.scale.copy(mesh.scale);
+// little over half the time on Low (scripts/perf-drawn.cjs). Only its large triangles (over `least`, square units): a tenth of them hold 95 % of the surface.
+// A lot the Follow camera has thinned out is left out of it (js/fadelots.js fcamLotDress)
+let laFirstMat = null;
+function* laDepthFirst(mesh, least) {
+      const G = mesh.geometry; if (!laFirstMat) { laFirstMat = new THREE.MeshBasicMaterial({ colorWrite: false, fog: false, polygonOffset: true, polygonOffsetFactor: 0.5, polygonOffsetUnits: 1 }); laFirstMat.name = 'la-first'; Object.assign(laFirstMat.userData, { finish: 'painted', keepLook: true, laNoShare: true }); }
+      if (!G.userData.large) {
+        const P = G.attributes.position.array, I = []; for (let i = 0; i < P.length; i += 9) { const a = P[i + 3] - P[i], b = P[i + 4] - P[i + 1], c = P[i + 5] - P[i + 2], d = P[i + 6] - P[i], e = P[i + 7] - P[i + 1], f = P[i + 8] - P[i + 2]; if (Math.hypot(b * f - c * e, c * d - a * f, a * e - b * d) > 2 * least) I.push(i / 3, i / 3 + 1, i / 3 + 2); if (i % 270000 === 269991) yield; }
+        const d = G.userData.large = new THREE.BufferGeometry(); d.setAttribute('position', G.attributes.position); d.setIndex(new THREE.BufferAttribute(new Uint32Array(I), 1)); d.boundingSphere = G.boundingSphere; d.boundingBox = G.boundingBox;
+      }
+      const d = G.userData.large, I = d.index.array, q = new THREE.Mesh(d, laFirstMat); q.name = 'la-st-first'; q.renderOrder = -50; q.castShadow = q.receiveShadow = false; q.raycast = () => {}; q.position.copy(mesh.position); q.quaternion.copy(mesh.quaternion); q.scale.copy(mesh.scale);
       Object.assign(q.userData, { laKeep: true, castLocked: true, noShadow: true, sharedGeometry: true, realModel: true, solidPass: 'the depth of the mesh beside it, drawn first' });
-      mesh.userData.depthFirst = n => { q.material = n > 1 ? Array.from({ length: n }, (_, i) => (i ? M.none : M.solid)) : M.solid; };
+      const from = c => { let a = 0, b = I.length; while (a < b) { const m = (a + b) >> 1; if (I[m] < c) a = m + 1; else b = m; } return a; };
+      // (out: the ranges of the mesh's corners that are thinned out now, or none)
+      mesh.userData.depthFirst = out => { d.clearGroups(); if (!out) { q.material = laFirstMat; return; } let n = 0; for (const r of out.slice().sort((a, b) => a.a - b.a)) { const a = from(r.a), e = from(r.e); if (a > n) d.addGroup(n, a - n, 0); n = Math.max(n, e); } if (n < I.length) d.addGroup(n, I.length - n, 0); q.material = [laFirstMat]; };
       mesh.parent.add(q); return q;
     }
 // The light of the hour: the sky's by day, warm as the sun goes; the chandeliers' as they come on (js/lashops.js laHallLightFrame, the same measure)
@@ -93,7 +100,7 @@ function* laStationInside(W, g, at) {
       laPictures.on = true;   // (fetched at once: here every visit begins; the penthouse's own wait until somebody is near)
       const room = W.stationRoom = laBakedRoom(W, { id: 'inside', dir: LA_STATION_IN.dir, day: K.day, night: K.night, round: K.round, tone: LA_STATION_IN.light.tone, box: [[at.x0 + O.x, LA_HALL_Y + oy, at.z0 + O.z], [at.x0 + B.cx + B.a + O.x, 17 + oy, at.cz + B.z + B.b + O.z]], eye: [at.x0 + K.eye[0] + O.x, K.eye[1] + oy, at.cz + K.eye[2] + O.z] });
       laPictures.on = was;
-      const root = new THREE.Group(), m = new THREE.Mesh(geo, laStationInMat(room)); root.name = 'la-st-inside'; root.userData.laKeep = true; m.name = 'la-st-inside-all'; m.receiveShadow = true; m.castShadow = false; Object.assign(m.userData, { laKeep: true, castLocked: true, sharedGeometry: true }); root.add(m); g.add(root); laDepthFirst(m);
+      const root = new THREE.Group(), m = new THREE.Mesh(geo, laStationInMat(room)); root.name = 'la-st-inside'; root.userData.laKeep = true; m.name = 'la-st-inside-all'; m.receiveShadow = true; m.castShadow = false; Object.assign(m.userData, { laKeep: true, castLocked: true, sharedGeometry: true }); root.add(m); g.add(root); yield* laDepthFirst(m, 0.06);
       if (typeof fcamLotsPieced === 'function') fcamLotsPieced(root);
       W.ticks.push(() => laStationInHour(room)); laStationInHour(room); yield; return m;
     }

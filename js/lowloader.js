@@ -1300,9 +1300,16 @@ function llSideOff(ll) {
 // 3.6 u. Loaded, the rig's footprint is the machine's too: live, the first chain spot was against it and his walk
 // ended 11.7 u away.
 // Beside the deck, level with a machine on it, on its door's side, at the rig's working distance (llSideOff)
+// The line of its deck: the trailer's, not the tractor's. Bent by 0.1 rad where it stopped, the deck's end is 1.7 u off the tractor's line: at the levers
+// beside that he stood before the ramps, and the excavator stayed on the deck, waiting for him (BUG-801). at(along): the point of it, along in units from the rig's origin
+function llDeckLine(ll) {
+      const m = typeof vehicleMeshes !== 'undefined' ? vehicleMeshes[ll.id] : null, a = ll.rotY || 0, h = a + ((m && m.userData && m.userData.llArtic) || 0), K = LL_KINGPIN * HV_U;
+      const fx = Math.cos(h), fz = -Math.sin(h), kx = ll.x + Math.cos(a) * K, kz = ll.z - Math.sin(a) * K;
+      return { h, fx, fz, at: along => ({ x: kx + fx * (along - K), z: kz + fz * (along - K) }) };
+    }
 function llDeckSideSpot(ll, v) {
       const cm = vehicleMeshes[v.id], c = cm ? { x: cm.position.x, z: cm.position.z } : { x: v.x, z: v.z };
-      const fx = Math.cos(ll.rotY || 0), fz = -Math.sin(ll.rotY || 0), b = boardingSpot(v);
+      const { fx, fz } = llDeckLine(ll), b = boardingSpot(v);
       const s = (b.x - c.x) * fz - (b.z - c.z) * fx < 0 ? -1 : 1, off = llSideOff(ll);
       return llClearSide({ x: c.x + fz * s * off, z: c.z - fx * s * off }, fz * s, -fx * s);
     }
@@ -1405,9 +1412,9 @@ async function llTelescope(ll, to, plain) {
 // then the other side: the chain goes over the deck. (Between the rig and the end of the track there was no way for him: the excavator stayed on it unchained)
 const LL_CHAIN_STEPS = [0, 2.5, -2.5, 5, -5];
 function llBesideSpots(ll, along, side) {
-      const fx = Math.cos(ll.rotY || 0), fz = -Math.sin(ll.rotY || 0), out = [];
+      const { fx, fz, at } = llDeckLine(ll), out = [];
       for (const s of [side, -side]) for (const d of LL_CHAIN_STEPS) {
-        const a = along + d, w = s * llSideOff(ll), q = llClearSide({ x: ll.x + fx * a + fz * w, z: ll.z + fz * a - fx * w }, fz * s, -fx * s);
+        const p = at(along + d), w = s * llSideOff(ll), q = llClearSide({ x: p.x + fz * w, z: p.z - fx * w }, fz * s, -fx * s);
         out.push({ ...q, over: s !== side });
       }
       return out;
@@ -1834,7 +1841,7 @@ async function llCarryRun(v, ll, K) {
         return K.fail();
       }
       // 6. off again, backwards: ramps down, chains off, down the ramps (on the winch's brake, or crawling)
-      const f2x = Math.cos(ll.rotY || 0), f2z = -Math.sin(ll.rotY || 0);
+      const { h: deckH, fx: f2x, fz: f2z } = llDeckLine(ll);
       const rear = (llDeckRear(ll) - 0.8) * HV_U;
       state.moodTitle = `Unloading the ${plain(v)} at ${to.name}`;
       if (!(await llGoBeside(ll, rear, 1))) { maintNote('lowloader-not-there', { id: v.id, step: 'unload ramps down', off: +llGoOff.toFixed(2), at: [+state.botPos.x.toFixed(1), +state.botPos.z.toFixed(1)] }); return K.fail(); }
@@ -1845,7 +1852,7 @@ async function llCarryRun(v, ll, K) {
       if (m.userData.chains) m.userData.chains.visible = false;
       delete R.tied;
       const ramp = lowloaderRampPath(ll, v), path = [{ x: cm.position.x, z: cm.position.z, y: cm.position.y }, ramp[1], ramp[0], lowloaderGroundEnd(ll, v, ramp)];
-      const rotY = (ll.rotY || 0) + (R.loadedBack ? Math.PI : 0);
+      const rotY = deckH + (R.loadedBack ? Math.PI : 0);
       const crawl = K.crawl;
       state.speechBubble = crawl ? `Down the ramps under its own power, slowly.` : `Easing the ${plain(v)} down the ramps on the winch brake.`;
       // (marked in the save: a reload part way down puts it on the ground at the foot of the ramps)

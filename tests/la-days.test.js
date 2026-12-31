@@ -23,15 +23,21 @@ describe('LA pavements and roads', () => {
   it('every corner is paved to the kerb, and so is the side of a T without a road', () => { assert.deepEqual(r.bare, []); assert.ok(r.tees.length >= 2, JSON.stringify(r.tees)); assert.deepEqual(r.gap, []); });
 });
 describe('a Kuber of his own wish', () => {
-  const ctx = city();
+  const ctx = createGameContext([]); runInCtx(ctx, 'function laOnReady() {}'); for (const f of ['latrain', 'lamap', 'latraffic', 'lalife', 'lacity']) loadScript(ctx, `js/${f}.js`);
   runInCtx(ctx, `var LA_ORIGIN = { x: 12000, z: 0 }, S0 = laStreetsPlan(), W = { streets: S0, bounds: { minX: 11500, maxX: 12416, minZ: -400, maxZ: 310.8 } };`);
   it('the shortest ride of the four, never round the town for a place up the same street', () => {
     const r = J(ctx, `const a = { x: -166, z: 124 }, b = { x: -168, z: -57 }, q = laKuberPlan(W, a, b); return { len: q && q.len };`);
     assert.ok(r.len > 60 && r.len < 260, JSON.stringify(r));   // (it was over 900)
   });
-  it('not for a short way, now and then for a long one', () => {
-    const r = J(ctx, `Math.random = () => 0.1; const a = { x: -166, z: 124 }; const short = laKuberWorth(W, a, { x: -168, z: 20 }, 110), long = laKuberWorth(W, a, { x: 275, z: 129 }, 520); Math.random = () => 0.9; return { short, long, no: laKuberWorth(W, a, { x: 275, z: 129 }, 520) };`);
-    assert.deepEqual(r, { short: false, long: true, no: false });
+  // (the park: list 10 of the early count)
+  it('reckoned as long as it was played, a third off at most', () => {
+    const r = J(ctx, `return laKuberSeconds(W, { x: 274.6, z: 128.5 }, { x: -53, z: 209 }, laKuberPlan(W, { x: 274.6, z: 128.5 }, { x: -53, z: 209 }));`);
+    assert.ok(r > 142 * 0.67 && r < 142 * 1.33, `${r} s for the park, played 142 s`);
+  });
+  it('not for a way he is quicker on foot, now and then for a far one', () => {
+    const r = J(ctx, `Math.random = () => 0.1; const a = { x: 274.6, z: 128.5 }, park = laKuberWorth(W, a, { x: -53, z: 209 }, 402), short = laKuberWorth(W, a, { x: 270, z: 20 }, 110), b = { x: -166, z: 124 }, c = { x: 275, z: 129 }, q = laKuberPlan(W, b, c), s = laKuberSeconds(W, b, c, q) * LA_KUBER_WISH.feet / LA_KUBER_WISH.slower;
+      const far = laKuberWorth(W, b, c, s + 5), near = laKuberWorth(W, b, c, s - 5); Math.random = () => 0.9; return { park, short, far, near, no: laKuberWorth(W, b, c, s + 5) };`);
+    assert.deepEqual(r, { park: false, short: false, far: true, near: false, no: false });
   });
 });
 describe('what he says about his food', () => {

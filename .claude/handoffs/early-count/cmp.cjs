@@ -1,0 +1,13 @@
+// node cmp.cjs <results.json> [list.txt]: ours beside live's stored counts (../live-count); prints only what needs a second play; writes new.json (small) here
+const fs = require('fs'), path = require('path'), D = __dirname, R = JSON.parse(fs.readFileSync(process.argv[2])), L = {}, n2 = v => +(+v || 0).toFixed(2);
+for (const i of [1, 2, 3, 4]) Object.assign(L, JSON.parse(fs.readFileSync(path.join(D, `../live-count/live-${i}.json`))).entries);
+const good = new Function(fs.readFileSync(path.join(D, '../../../scripts/all-jobs.cjs'), 'utf8').match(/^const good = .*;$/m)[0] + ' return good;')();
+const only = process.argv[3] && fs.readFileSync(process.argv[3], 'utf8').split('\n').filter(Boolean), N = {}, O = []; let n = 0, ok = 0, missing = [];
+for (const [k, e] of Object.entries(R)) { const q = e.build; if (!q) continue; const t = q.touch || {}; N[k] = { k: q.no ? 'no' : /^still/.test(q.r) ? 'still' : good(q) ? 'good' : 'bad', r: String(q.r).slice(0, 120), s: q.s, he: n2(t.he), veh: n2(t.veh), town: t.town, on: (t.on || []).slice(0, 4), ...(q.free ? {} : { after: 'never free again' }), ...(q.errs ? { errs: q.errs.map(x => x.slice(0, 160)) } : {}), ...(q.let ? { let: q.let } : {}), says: String(q.says || '').slice(0, 100) }; }
+for (const k of only || Object.keys(N)) { const b = N[k], a = L[k]; if (!b) { missing.push(k); continue; } n++; const f = [];
+  if (!a || a.k === 'absent') { f.push('live does not have it'); if (b.k === 'good' || b.k === 'no') { ok++; continue; } }
+  else { if ((a.k === 'good' || a.k === 'no') && b.k !== a.k) f.push('LOSS?'); else if (b.k !== 'good' && b.k !== 'no') { f.push('false on both'); } if (b.s > a.s * 1.1 && b.s - a.s > 5 && a.k === 'good') f.push('SLOWER ' + Math.round((b.s / a.s - 1) * 100) + ' %'); if (b.he > a.he + 0.5) f.push('HE TOUCHES'); if (b.veh > a.veh + 0.5) f.push('VEH TOUCHES'); if (b.after && !a.after) f.push('NEVER FREE AGAIN'); }
+  if (b.errs) f.push('ERRORS ' + b.errs[0]); if (b.let) f.push('LET THROUGH ' + b.let);
+  if (!f.length) { ok++; continue; } O.push(`${k}: ${f.join(', ')} | live ${a ? `${a.k} ${a.s} s ${a.he}/${a.veh} ${a.k === 'good' ? '' : a.r}` : '-'} | ours ${b.k} ${b.s} s ${b.he}/${b.veh} ${b.k === 'good' ? '' : `${b.r} (${b.says})`} ${/TOUCH/.test(f.join()) ? b.on.slice(0, 2).join(' ; ') : ''}`); }
+fs.writeFileSync(path.join(D, process.env.OUT || 'new.json'), '{\n' + Object.entries(N).map(([k, v]) => JSON.stringify(k) + ':' + JSON.stringify(v)).join(',\n') + '\n}\n');
+console.log(`${n} played, ${ok} without a word, ${missing.length} of the list not played${missing.length ? ': ' + missing.join('; ').slice(0, 400) : ''}`); console.log(O.join('\n'));

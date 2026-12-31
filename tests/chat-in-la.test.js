@@ -90,7 +90,7 @@ test('asked in LA, the bike there is meant and not the one at home', async () =>
   assert.deepEqual([...runInCtx(ctx, 'went')], ['bikeRental', 'coast:bikeRental']); assert.equal(runInCtx(ctx, 'used'), 0);
 });
 test('a shop that is shut: he says when it opens and goes then; after closing he says so and does not go', async () => {
-  const rooms = src('lafronts.js').match(/const LA_FR_ROOMS = \{[\s\S]*?\n\};/)[0], open = src('lafronts.js').match(/function laFrOpen\(.*\n/)[0];
+  const rooms = src('lafronts.js').match(/const LA_FR_ROOMS = \{[\s\S]*?\n\};/)[0], open = src('lafronts.js').match(/const LA_WORK_HOURS = [\s\S]*?function laFrOpen\(.*\n/)[0];
   for (const phase of ['la', 'riding-out']) {
     const ctx = game(phase); runInCtx(ctx, `var hour = 9.1; function laFrHour() { return hour; } ${rooms}\n${open}`);
     let r = ask(ctx, 'go to bright byte please'); assert.equal(r.went, null, phase); assert.match(r.reply, /^Bright Byte doesn't open until 10\. I'll go/);
@@ -98,16 +98,18 @@ test('a shop that is shut: he says when it opens and goes then; after closing he
     r = ask(ctx, 'go to bright byte'); assert.ok(r.went); assert.doesNotMatch(r.reply, /open/);
     runInCtx(ctx, 'hour = 21.5'); r = ask(ctx, 'go to the surf shop'); assert.equal(r.went, null); assert.match(r.reply, /^The surf shop is shut for today/); assert.ok(ask(ctx, 'get a pretzel').went);
     // every place with opening hours, a minute before it opens and a minute after it shuts
-    const by = new Map(ASKS.filter(a => runInCtx(ctx, `Boolean(LA_FR_ROOMS['${a[1]}'])`)).map(a => [a[2], a])); assert.equal(new Set([...by.values()].map(a => a[1])).size, runInCtx(ctx, 'Object.keys(LA_FR_ROOMS).length'));
+    const by = new Map(ASKS.filter(a => runInCtx(ctx, `Boolean(laHours('${a[1]}'))`)).map(a => [a[2], a])); assert.equal(new Set([...by.values()].map(a => a[1])).size, runInCtx(ctx, 'Object.keys({ ...LA_FR_ROOMS, ...LA_WORK_HOURS }).length'));
     for (const [m, id] of by.values()) {
-      const [from, to] = runInCtx(ctx, `LA_FR_ROOMS['${id}'].hours`); runInCtx(ctx, `hour = ${from} - 0.02`); r = ask(ctx, m); assert.equal(r.went, null, m); assert.match(r.reply, new RegExp(`doesn't open until ${from}\\.`), m);
+      const [from, to] = runInCtx(ctx, `laHours('${id}')`); runInCtx(ctx, `hour = ${from} - 0.02`); r = ask(ctx, m); assert.equal(r.went, null, m); assert.match(r.reply, new RegExp(`doesn't open until ${from}\\.`), m);
       if (to < 24) { runInCtx(ctx, `hour = ${to} + 0.02`); r = ask(ctx, m); assert.equal(r.went, null, m); assert.match(r.reply, /shut for today/, m); }
       runInCtx(ctx, `hour = ${from} + 0.02; laLifeNow.whenOpen = null`); assert.ok(ask(ctx, m).went, m);
     }
+    // his own choice goes by the same table: no casting, office or car dealer at night
+    runInCtx(ctx, 'hour = 22'); for (const place of ['casting', 'officeTower', 'motors', 'arcade']) { const v = h => runInCtx(ctx, `hour = ${h}; laOpenNow({ key: 'x:${place}', place: '${place}' })`); assert.equal(v(place === 'arcade' ? 9.9 : 22), 0, place); assert.equal(v(12), 1, place); }
   }
 });
 test('two shops asked for before they open: the last one counts; gone home by then, nothing is left of it', async () => {
-  const ctx = game('la'); runInCtx(ctx, `var open = false; function laFrHour() { return 8; } function laFrOpen() { return open; } var LA_FR_ROOMS = { brightByte: { hours: [10, 22] }, casaLuz: { hours: [10, 22] } };`);
+  const ctx = game('la'); runInCtx(ctx, `var open = false; function laFrHour() { return 8; } function laFrOpen() { return open; } function laHours() { return [10, 22]; }`);
   ask(ctx, 'go to bright byte'); ask(ctx, 'go to casa luz'); runInCtx(ctx, 'open = true'); await new Promise(q => setTimeout(q, 1200)); assert.equal(runInCtx(ctx, 'went')[0], 'casaLuz');
   runInCtx(ctx, 'open = false; went = null'); ask(ctx, 'go to bright byte'); runInCtx(ctx, `laTrip.phase = 'home'; open = true`); await new Promise(q => setTimeout(q, 1200)); assert.equal(runInCtx(ctx, 'went'), null);
 });

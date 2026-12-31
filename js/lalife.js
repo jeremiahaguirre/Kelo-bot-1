@@ -32,9 +32,8 @@ function laNightNow() { const h = typeof worldNow === 'function' ? worldNow().ho
 function laTimeForHome() { return !(typeof laPenthouseOwned === 'function' && laPenthouseOwned()) && (state.health < 30 || laNightNow()); }
 // In the rain he does not go for what is only fun under an open sky (he stood on the observation deck looking out while it poured): what has a roof first. Asked to, he goes
 const LA_OPEN_AIR = /^(stroll$|pier:|city:park$|shop:bikeRental$|coast:(wheel|coaster|bikeRental|pierPretzels|pierLemonade)$)/;   // (surfing he likes in the wet too)
-// Late at night the casting office, the offices and the car dealer are shut (up from his bed at a quarter past ten he went to a casting and filmed till eleven)
-const LA_DAY_WORK = /^(studio:|city:officeTower$|motors:|shop:motors$)/;
-function laOpenNow(a) { return LA_DAY_WORK.test(a.key) && laNightNow() ? 0 : typeof isRaining === 'function' && isRaining() && LA_OPEN_AIR.test(a.key) ? 0.1 : 1; }
+// (shut: the table of opening hours, js/lafronts.js laHours; the same he goes by when he is asked)
+function laOpenNow(a) { return typeof laFrOpen === 'function' && !laFrOpen(a.place) ? 0 : typeof isRaining === 'function' && isRaining() && LA_OPEN_AIR.test(a.key) ? 0.1 : 1; }
 function laFresh(a, now = Date.now()) {
       // (a part played: the next one three hours of his day later, sooner only when he is short of money. In a full day he was back at casting every 45 minutes, ten times)
       if (a.key === 'studio:act' && !laShortOfMoney() && now - (Number(laLastOf()[a.key]) || -Infinity) < LA_REST_MS) return 0.02;
@@ -1039,7 +1038,7 @@ async function laDoHere(id, W, say = true) {
       if (id === 'station' || laTrip.phase !== 'la' || laLifeNow.errand || laLifeNow.stop) return false;
       const list = LA_ACTIVITIES.filter(a => a.place === id && !laActShut(a) && a.weight(W) > 0 && (say || a.key === meant || laFresh(a) >= 0.2));
       const act = list.find(a => a.key === meant) || list[Math.floor(Math.random() * list.length)];
-      if (!act) { if (!say) return false; const shut = typeof laFrOpen === 'function' && !laFrOpen(id), at = laPlaceSaid(W, id); state.speechBubble = shut ? `${at.replace(/^./, c => c.toUpperCase())} is shut. It opens at ${LA_FR_ROOMS[id].hours[0]} in the morning.` : `Here I am, at ${at}!`; await laWait(4000); return true; }
+      if (!act) { if (!say) return false; const shut = typeof laFrOpen === 'function' && !laFrOpen(id), at = laPlaceSaid(W, id); state.speechBubble = shut ? `${at.replace(/^./, c => c.toUpperCase())} is shut. It opens at ${laHours(id)[0]} in the morning.` : `Here I am, at ${at}!`; await laWait(4000); return true; }
       laLifeNow.arrivedInAct = false; laLifeNow.inAct = true;
       try {
         const r = await act.run(W);
@@ -1156,7 +1155,7 @@ function laAskHere(s, raw) {
       const wet = T.act === 'coast:pacificSurf' || T.act === 'coast:beach', no = wet && ph === 'la' && typeof laSurferNo === 'function' ? laSurferNo() : '';
       if (no) return { label, reply: T.id === 'beach' ? no.replace('to surf', 'to swim').replace('No surfing.', 'There are no waves to swim out to.') : no, run: () => 'not now' };
       // (a shop that is shut: he stood at its door, said "Here I am" and left. Before it opens he says when, goes on with his day and goes there then; after it has shut he says so)
-      const R = typeof laFrOpen === 'function' && !laFrOpen(T.id) ? LA_FR_ROOMS[T.id].hours : null, Say = say.replace(/^./, c => c.toUpperCase());
+      const R = typeof laFrOpen === 'function' && !laFrOpen(T.id) ? laHours(T.id) : null, Say = say.replace(/^./, c => c.toUpperCase());
       if (R && laFrHour() >= R[1]) return { label, reply: `${Say} is shut for today. It opens at ${R[0]} in the morning.`, run: () => 'shut' };
       if (R) return { label, reply: `${Say} doesn't open until ${R[0]}. I'll go as soon as it does.`, run: () => { laAskWhenOpen(T.id, go); return 'when it opens'; } };
       return { label, reply: where === 'arrival' ? `I'm still coming in on the train. I'll go to ${say} as soon as I'm out of the station.` : where === 'riding' ? `I'm in a Kuber right now. I'll go to ${say} when I get out.`

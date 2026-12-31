@@ -28,8 +28,9 @@ test('while it rains he seldom goes for what is only fun under an open sky', () 
 });
 test('late at night the casting office, the offices and the car dealer are shut; by day and early in the evening they are not', () => {
   const ctx = createGameContext([]); runInCtx(ctx, 'function laOnReady() {} var indoorTrip = {}, LA_BUILDERS = [];'); for (const f of ['latrain', 'latrip', 'lalife']) loadScript(ctx, `js/${f}.js`);
-  const r = JSON.parse(runInCtx(ctx, `(() => { let hour = 14; var st = {}; laState = () => st; worldNow = () => ({ hour }); keloHasDiscovered = () => true; state = { fullness: 60, hydration: 60 }; laActShut = () => false; LA_ACTIVITIES.length = 0;
-    ['studio:act', 'city:officeTower', 'motors:lounge', 'coast:arcade', 'coast:iceCream'].forEach(k => laAddActivity(k, k, 1, () => {})); const W = { places: Object.fromEntries(LA_ACTIVITIES.map(a => [a.key, {}])) };
+  const fronts = require('fs').readFileSync(require('path').join(__dirname, '..', 'js', 'lafronts.js'), 'utf8'); runInCtx(ctx, fronts.match(/const LA_FR_ROOMS = \{[\s\S]*?\n\};/)[0] + '\n' + fronts.match(/const LA_WORK_HOURS = [\s\S]*?function laFrOpen\(.*\n/)[0]);
+  const r = JSON.parse(runInCtx(ctx, `(() => { let hour = 14; laFrHour = () => hour; var st = {}; laState = () => st; worldNow = () => ({ hour }); keloHasDiscovered = () => true; state = { fullness: 60, hydration: 60 }; laActShut = () => false; LA_ACTIVITIES.length = 0;
+    [['studio:act', 'casting'], ['city:officeTower', 'officeTower'], ['motors:lounge', 'motors'], ['coast:foodStalls', 'foodStalls'], ['coast:wheel', 'wheel']].forEach(([k, place]) => laAddActivity(k, place, 1, () => {})); const W = { places: Object.fromEntries(LA_ACTIVITIES.map(a => [a.place, {}])) };
     const work = h => { hour = h; let n = 0; for (let i = 0; i < 1000; i++) if (!/^coast/.test(laPickActivity(W).key)) n++; return n; }; return JSON.stringify([work(14), work(20.9), work(22), work(3)]); })()`));
   assert.ok(r[0] > 300 && r[1] > 300, JSON.stringify(r)); assert.deepEqual(r.slice(2), [0, 0]);
 });

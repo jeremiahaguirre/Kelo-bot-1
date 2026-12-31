@@ -245,6 +245,9 @@ function sunDirection(hour, dayOfYear, out) {
 
 function buildRealisticSky() {
       skyMesh = new THREE.Sky();
+      // (each side in 6 by 6 squares: its shader puts every corner at the far plane, so a side that reaches behind the lens is cut off where w is 0, and there its direction breaks
+      // down: in some headings a whole side had one flat colour and a hard upright edge beside the next. Small squares are only cut far outside the picture)
+      skyMesh.geometry = new THREE.BoxGeometry(1, 1, 1, 6, 6, 6);
       skyMesh.scale.setScalar(800);
       const u = skyMesh.material.uniforms;
       u.cloudCoverage.value = 0; // the game draws its own clouds (section 6)

@@ -57,7 +57,7 @@ function laHeliMarble() {
 function laHeliStars() {
       return laHeliCanvas(1024, 384, (x, w, h) => {
         let s = 7; const r = () => (s = (s * 16807) % 2147483647) / 2147483647;
-        x.fillStyle = '#050914'; x.fillRect(0, 0, w, h);
+        x.fillStyle = '#111b3e'; x.fillRect(0, 0, w, h);
         for (let i = 0; i < 520; i++) { const k = r(), R = k > 0.96 ? 2.6 : k > 0.75 ? 1.6 : 0.9; x.fillStyle = `rgba(${225 + r() * 30 | 0},${232 + r() * 20 | 0},255,${0.45 + r() * 0.55})`; x.beginPath(); x.arc(r() * w, r() * h, R, 0, 7); x.fill(); }
       });
     }
@@ -134,7 +134,7 @@ function laHeliMat(name, W) {
         case: () => dress('leather', 0x5a3a24, 0.5),
         quilt: () => { const m = lit(std({ color: 0xe8d8ba, roughness: 0.55 }, 0.11), 0xe6d3b2); m.normalMap = laHeliRelief(128, 9, (u, v) => { const a = Math.abs(((u + v) % 1 + 1) % 1 - 0.5) * 2, b = Math.abs(((u - v) % 1 + 1) % 1 - 0.5) * 2, q = Math.min(1 - a, 1 - b); return 1 - Math.pow(1 - Math.min(1, q * 1.6), 3); }); return m; },
         walnut: () => lit(dress('darkwood', 0x6e4c34, 0.4), 0x8a5c3a, 0.6, 0.6), marble: () => std({ color: 0xffffff, map: laHeliMarble(), roughness: 0.22 }, 0.8), carpet: () => lit(dress('carpet', 0x2b395e), 0x2b395e, 0.4, 0.4),
-        starlight: () => { const t = laHeliStars(), m = std({ color: 0x1c2c5e, emissive: 0xffffff, emissiveIntensity: 1.1, emissiveMap: t, roughness: 0.9 }, 0, { stars: true }); t.repeat.set(1 / 3.4, 1 / 1.2); if (W) (W.nightMats = W.nightMats || []).push({ mat: m, on: 1.8, day: 1.1, prop: 'emissiveIntensity' }); return m; },
+        starlight: () => { const t = laHeliStars(), m = std({ color: 0x1c2c5e, emissive: 0xffffff, emissiveIntensity: 1.1, emissiveMap: t, roughness: 0.9 }, 0, { stars: true }); t.repeat.set(1 / 3.4, 1 / 1.2); if (W) (W.nightMats = W.nightMats || []).push({ mat: m, on: 0.5, day: 1.1, prop: 'emissiveIntensity' }); return m; },
         display: () => { const t = laHeliScreens(); t.repeat.set(1 / 0.7, 1 / 0.2); return std({ color: 0x0a0f16, emissive: 0xffffff, emissiveMap: t, emissiveIntensity: 0.9, roughness: 0.2 }); },
       };
       return (A[name] = (make[name] || (() => std({ color: 0x0c0e12, roughness: 0.85 })))());
@@ -222,7 +222,7 @@ function laHeliDress(root, W) {
 
 // The cabin's surfaces in the cabin's own light, worked out beforehand (js/labaked.js; tools/blender/la-helicopter/cabinbake.py). That was made for rooms that stand still:
 // here every place and every mirrored ray is first turned into the machine's own frame (H.to), so the light and what is mirrored go with it
-const LA_HELI_LIGHT = { day: 4.2, night: 1.7, lamps: 0.45 };   // (how strong each picture shines; by day some of its lamps burn too)
+const LA_HELI_LIGHT = { day: 4.8, night: 1.7, lamps: 0.95 };   // (how strong each picture shines; by day some of its lamps burn too)
 function laHeliCabin(root, W) {
       const note = JSON.parse(root.userData.kelo), L = LA_HELI_LOOKS, to = { value: new THREE.Matrix4() }, room = laBakedRoom(W, { id: 'cabin', dir: LA_HELI_KIT.dir, day: note.day, night: note.night, round: note.round, box: note.box, eye: note.eye }), own = {};
       const baked = k => {
@@ -243,7 +243,7 @@ function laHeliCabin(root, W) {
     }
 function laHeliCabinLight(H, dark) {
       const L = LA_HELI_LIGHT, S = SKY_STATE, k = S.dusk * (1 - S.night), d = L.day * (0.05 + 0.95 * Math.min(1, S.day)) * (1 - 0.92 * S.night), n = L.night * Math.max(L.lamps, dark);
-      H.in.to.value.copy(H.cabin.matrixWorld).invert(); laBakedLight(H.in.room, [d * (1 + 0.10 * k), d * (1 - 0.10 * k), d * (1 - 0.28 * k)], [n, n, n]); if (H.in.glow) H.in.glow.color.set(0xffd9a6).multiplyScalar(0.9 + 0.7 * dark);
+      H.in.to.value.copy(H.cabin.matrixWorld).invert(); laBakedLight(H.in.room, [d * (1 + 0.10 * k), d * (1 - 0.10 * k), d * (1 - 0.28 * k)], [n, n, n]); if (H.in.glow) H.in.glow.color.set(0xffd9a6).multiplyScalar(0.9 + 0.1 * dark);
     }
 
 // Light that a lamp throws on what is beside it: soft pictures laid over the surface (no light of its own in the scene, so nothing is slower).

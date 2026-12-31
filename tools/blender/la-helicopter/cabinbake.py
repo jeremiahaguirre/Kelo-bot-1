@@ -160,7 +160,7 @@ def run(cab):
         for o in lit:
             Q = np.array([v.co for v in o.data.vertices]); d = np.sort(np.ptp(Q, axis=0)); X = Q[:, 0].mean(); r = {'hide': .009, 'quilt': .010, 'pile': .009, 'suede': .014, 'walnut': .012, 'portoro': .010}.get(o['k'], .014)*fine*(1 if -1.02 < X < 2.5 else 2.6)
             cord = o['own'] == 'leather' and len(o.data.vertices)-len(o.data.edges)+len(o.data.polygons) == 0      # (a ring: the cord in a seam)
-            if cord or d[2] < .10 or d[1] < .022 or (d[1] < .05 and d[2] < .5) or o['own'] in ('gold', 'starline') or o['part'] in ('belt', 'belt_open', 'flute'): small.append(o); continue
+            if cord or d[2] < .10 or d[1] < .022 or (d[1] < .05 and d[2] < .5) or o['own'] in ('gold', 'starline') or o['part'] in ('belt', 'belt_open', 'flute', 'bezel'): small.append(o); continue
             own.append(o)
             if o['k'] == 'walnut' and len(o.data.polygons) > 60:      # (staves side by side: laid flat as one sheet, or their flanks would all lie in one place)
                 me = o.data; vi, co = A._loops(me); lay = [i for i in range(3) if i != int(np.argmin(np.ptp(co, axis=0)))]
@@ -173,7 +173,7 @@ def run(cab):
     lend(small, own); keep = own+small
     for o in keep+NL: o['me'] = o.name
     B = join([(lambda q: (sc.collection.objects.link(q), q)[1])(bpy.data.objects.new('b', o.data.copy())) for o in own])
-    for o in own+[o for o in small if o['part'] in ('belt', 'belt_open', 'flute')]: o.hide_render = True      # (the little things stay as they are: they throw their shadows)
+    for o in own+[o for o in small if o['part'] in ('belt', 'belt_open', 'flute', 'bezel')]: o.hide_render = True      # (the little things stay as they are: they throw their shadows)
     rng = lambda a: float(np.quantile(a, .9985))*1.05
     shine(day=SKY); day = bake(B, SIZE, SPP); shine(sunny=SUN); day = denoise(day+bake(B, SIZE, SPP, ('INDIRECT',))); RD = rng(day); write(day, OUT+'/cabin-day.webp', RD, 88)
     shine(night=1); night = denoise(bake(B, SIZE, SPP)); RN = rng(night); write(night, OUT+'/cabin-night.webp', RN, 88)

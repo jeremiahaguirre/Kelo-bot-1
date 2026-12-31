@@ -92,12 +92,12 @@ if not FAR:
         for X, w, ys in ((5.12, .028, (1.10, 1.3, 1.5, 1.66, 1.80)), (5.60, .028, (1.10, 1.3, 1.5, 1.66, 1.80))): loft([[dl(X, y, TL-.01, -w), dl(X, y, TL+.035, -w*.7), dl(X, y, TL+.035, w*.7), dl(X, y, TL-.01, w)] for y in ys], 'carbon', b=0)      # its ribs
         loft([[dl(X, 1.775, TL-.01), dl(X, 1.78, TL+.04), dl(X, 1.815, TL+.04), dl(X, 1.82, TL-.01)] for X in (4.78, 5.4, 6.0)], 'carbon', b=0)
         rail([dl(5.0, 1.36, TL-.01), dl(5.0, 1.36, TL+.09), dl(5.42, 1.36, TL+.09), dl(5.42, 1.36, TL-.01)], .014, 'gold')      # (the handle inside)
-        for X in (4.79, 5.96): box(MAST-X-HINGE[0]-.02, MAST-X-HINGE[0]+.02, -1.255, -1.195, -.49, -.40, 'steel', .006)
+        for X in (4.79, 5.96): ball(MAST-X-HINGE[0], -1.225, -.46, .013, 'steel', 10); cyl((MAST-X-HINGE[0], -1.225, -.46), (MAST-X-HINGE[0], -1.225, -.405), .007, 'steel', None, 8)      # (two small chromed ball joints)
     # (LA_HELI.strut has the same two points: on the frame, on the door)
     for i, X in ((1, 4.79), (2, 5.96)):
-        box(MAST-X-.02, MAST-X+.02, 2.39, 2.45, -1.03, -.905, 'steel', .006); e = -1 if i == 1 else 1; box(*sorted((MAST-X, MAST-X-e*.12)), 2.395, 2.445, -1.03, -1.00, 'steel', .004)
-        with on(empty('strut_%d' % i, (MAST-X, 2.42, -.93))): cyl((-.022, 0, 0), (.022, 0, 0), .018, 'rim', None, 10); cyl((0, 0, 0), (0, -.62, 0), .015, 'dark', None, 10); cyl((0, -.60, 0), (0, -.625, 0), .018, 'gold', None, 10)
-        with on(empty('rod_%d' % i, (0, -.705, 0), bpy.data.objects['strut_%d' % i])): cyl((0, .60, 0), (0, 0, 0), .008, 'steel', None, 8); cyl((-.022, 0, 0), (.022, 0, 0), .016, 'rim', None, 10)
+        e = -1 if i == 1 else 1; ball(MAST-X, 2.42, -.93, .013, 'steel', 10); cyl((MAST-X, 2.42, -.93), (MAST-X-e*.05, 2.42, -1.0), .007, 'steel', None, 8)
+        with on(empty('strut_%d' % i, (MAST-X, 2.42, -.93))): cyl((0, 0, 0), (0, -.62, 0), .0095, 'steel', None, 10); cyl((0, -.605, 0), (0, -.625, 0), .0115, 'gold', None, 10)
+        with on(empty('rod_%d' % i, (0, -.705, 0), bpy.data.objects['strut_%d' % i])): cyl((0, .60, 0), (0, 0, 0), .0050, 'steel', None, 8)
     for x in (.25, 1.15): box(x-.05, x+.05, 2.86, 2.955, -.70, -.56, 'carbon', .01)
 GL = 'farglass' if FAR else 'smoked'
 for k in (skin, left):

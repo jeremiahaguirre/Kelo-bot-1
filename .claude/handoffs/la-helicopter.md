@@ -1,4 +1,24 @@
-# LA helicopter handoff (now fix/la-helicopter2; fix/la-helicopter was its beginning)
+# LA helicopter handoff (now fix/la-helicopter4)
+
+## State after LA helicopter #5 (2026-12-31, fix/la-helicopter4 from fix/la-helicopter3 2697a13e). NOT READY, NOT live, goes live only on Jeremiah's yes
+Pictures so far: `la-helicopter/progress-5.jpg` (small, NOT sheet 5). **His answer to sheets 2, 3 and 4 is not there.** From the coordinator's list on sheet 4:
+1. Hull DONE, looked at from draw, nose, weave, engine, rear, by day and 21:00. 2. Gold DONE (brushed lines close up looked a little like wood grain at first; made finer, last picture not judged close by). 3. Turbine DONE (intake, vent, exhaust looked at close).
+4. Cabin DONE and baked twice: frames, struts, star ceiling, lighter day. Left: thin dark edges still in the reveals of the small windows, best seen towards the front; stars faint by night since the ceiling was turned down (`starlight` on: 0.5, try 0.8); the door's inside plain and large; walls without the drawing's sills. 5. Chairs left as they are. 6. Crew seats: built in the armchairs' leather; seen only small through the canopy.
+7. **The sky's hard edge: cured** in js/realism.js (sky box of 6 x 6 squares a side). Its shader puts every corner at the far plane; the likely reason (from reading the shader, not proven) is that a side reaching behind the lens was cut where w is 0 and its direction broke down. Seen: view `rear` with the edge before, without it after. Compared old against new in LA (`sky.py <hour>`), four headings at 15 and 19, three at 22: only clouds, stars and moving things differ. **NOT compared at home.**
+
+### Fails now: tests/la-helicopter.test.js 24 of 26 (limits not touched)
+- Triangles: outside 60,567 (limit 56,000), cabin 44,393 (40,000), standing off 37,758 (34,000) and 16,260 (16,000); far 10,289 is in.
+- The coarser set lies 16.8 mm off at worst (limit 8). First try: OFF .0035 in helikit.py's call of lod.mjs; fewer triangles: frames' 44 rays, vent and compressor blades, SOFT on hidden plates.
+
+### NEXT
+1. The two tests. 2. **Speed: NOTHING measured since these changes** (cost2.py, Low, Medium, High; pad, near, street, beach, flight, cabin); the rounded edges, brushed metal and coat all cost something. 3. The sky at home. 4. Sheet 5 at 2x beside the drawing, nose, lamps and turbine large beside his circles. 5. The join with the penthouse (sha from the coordinator), BUG-728, affected tests, both builds, smoke, saves, one flight by day, one by night. None of 5 was done; only build:site ran.
+
+### How it is made now
+- **Rounded edges** (helikit.py): a line in lines.py may have a 4th number: how wide its edge is rounded (`section`, `_edge`; `on_skin` follows it). `plates` rounds the edges between its facets and along its rim by `SOFT` (11 mm; plates under 55 cm stay sharp), and its normals lean to their neighbours. `soften` + `hull_` (outside.py) make the engine's cowl smooth.
+- **Turbine** (outside.py): rolled intake lip, throat, 18 twisted blades, spinner; the round vent as a hood that stands out; nozzle with `heat1` to `heat3`, liner and cone.
+- **Lacquer, gold** (js/laheli.js): one layer still; `LA_HELI_ROUND` (sky above, dark ground below in what mirrors), `LA_HELI_COAT` (clear coat out of the same one look at the surroundings, no second one), `LA_HELI_BRUSH` (brushed metal), weave 2 mm (tile .016). New shader text needs a new number in `customProgramCacheKey`, or hot.py shows the old one.
+- **Cabin** (cabin.py): `band` in `window` = padded frame with a slim gold line; `backrest` shared by armchairs and crew seats; struts and their joints slim and chromed (outside.py).
+- pic.py has new views: `weave`, `mouth`, `pipe`.
 
 ## State after LA helicopter #4 (2026-12-30, fix/la-helicopter3; penthouse joined up to 7f5671fa). NOT READY, NOT live, goes live only on Jeremiah's yes
 Sheet 4: `la-helicopter/sheet-4.jpg` (sheet4.sh, sheet4.py). **His answer to sheets 2, 3 and 4 is not there.**

@@ -347,8 +347,15 @@ function hallWheelNear() {
       return best;
     }
 // A lug nut of the wheel before him: a little over its middle, on the rim's own metal as he sees it (world); null: no wheel near (the wrench hammered at the tire's tread)
-function hallLugPoint() {
-      const w = hallWheelNear(); if (!w) return null;
+// The wheel on his side that stands clearest of the column lifts, or null
+function hallWheelFree() {
+      const mesh = wnTrip.vehicle && vehicleMeshes[wnTrip.vehicle.id], S = wnBuilt.hall && wnBuilt.hall.userData.parts && wnBuilt.hall.userData.parts.stands, p = new THREE.Vector3(); let best = null, bd = 1.2; if (!mesh || !S) return null;
+      const g = wnBuilt.hall.position, near = Math.sign(keloGroup.position.x - mesh.position.x);
+      mesh.traverse(o => { if (!/^vglb:wheel_/.test(o.name)) return; new THREE.Box3().setFromObject(o).getCenter(p); if (Math.abs(p.x - mesh.position.x) > 0.3 && Math.sign(p.x - mesh.position.x) !== near) return; const d = Math.min(...S.map(q => Math.abs(q.position.z + g.z - p.z))); if (d > bd) { bd = d; best = o; } });
+      return best;
+    }
+function hallLugPoint(w = hallWheelNear()) {
+      if (!w) return null;
       const b = new THREE.Box3().setFromObject(w), c = b.getCenter(new THREE.Vector3()), k = keloGroup.position, thin = b.max.x - b.min.x < b.max.z - b.min.z ? 'x' : 'z', s = Math.sign(k[thin] - c[thin]) || 1, from = c.clone(); from.y += 0.1; from[thin] = c[thin] + s * ((b.max[thin] - b.min[thin]) / 2 + 0.4);
       const d = new THREE.Vector3(); d[thin] = -s; const h = new THREE.Raycaster(from, d, 0, 2).intersectObject(w, true).find(q => q.object.visible); return h ? h.point.clone() : null;
     }
@@ -407,12 +414,21 @@ async function hallHoodTo(ctx, k1) {
 // --- His hands on the work ------------------------------------------------------------------------------
 // One step of a job with both hands on a point (point() in the world, read every frame): he steps up to it, squats or
 // leans to it, and his hands work round it. Without a point: the step as it is.
+// What he works at the side of: how far out it comes at the height of his head (x) and before his knees (low), so that he squats to it and does not lean over it
+// (js/oilchange.js oilRoom: his head was 13 cm in the excavator's track all through its brakes). From where he stands toward the lift's middle
+let garageWall = null;
+function garageWallAt(pos) {
+      const v = garageTripVehicle(), m = v && vehicleMeshes[v.id], G = wnBuilt.hall && wnBuilt.hall.position; if (!m || !G || typeof oilRay !== 'function') return null;
+      const side = (y0, y1) => { let x = Infinity; for (const a of [-0.4, 0, 0.4]) for (let y = y0; y < y1; y += 0.2) { const h = oilRay(m, new THREE.Vector3(pos.x - 0.3, pos.y + y, pos.z + a), new THREE.Vector3(1, 0, 0), 3); if (h) x = Math.min(x, h.point.x - G.x); } return x; };
+      return { z: pos.z - G.z, x: side(1.25, 2.7), low: side(0.3, 1.2) };
+    }
 async function garageStep(ctx, point, title, ms, anim = null, speech = null) {
       const p = typeof point === 'function' ? point() : null;
       if (!p || typeof wshHands !== 'function' || !indoorTrip.active) return machineStep(ctx, title, ms, anim, speech);
       if (!point.still) await garageStepTo(ctx, p);
       const G = ctx.site.group.position, pos = indoorTrip.pos;
       ctx.face(p.x - G.x, p.z - G.z);
+      garageWall = p.side ? garageWallAt(pos) : null;
       const pose = () => { const q = point() || p; reachPose(q.y - pos.y, Math.hypot(q.x - pos.x, q.z - pos.z)); };
       const ran = keloClock(), l = new THREE.Vector3(), r = new THREE.Vector3();
       // (something low or well out in front: he bends to it first, then his hands go out; sent at once they stopped 25-33 cm
@@ -426,7 +442,7 @@ async function garageStep(ctx, point, title, ms, anim = null, speech = null) {
       });
       try {
         await machineStep({ ...ctx, work: () => { indoorTrip.pose = pose; } }, title, ms, anim, speech);
-      } finally { free(); indoorTrip.pose = null; indoorTrip.crouchTarget = 0; }
+      } finally { free(); garageWall = null; indoorTrip.pose = null; indoorTrip.crouchTarget = 0; }
     }
 // The near face of a machine at a height over the floor (units)
 function garageNear(model, h = 1.7) {

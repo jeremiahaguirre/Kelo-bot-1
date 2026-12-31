@@ -154,9 +154,9 @@ const LA_HELI_SHADOW = `
 function laHeliLit(m, own = false, shine = own, coat = false) {
       m.onBeforeCompile = sh => {
         Object.assign(sh.uniforms, { heliFlood: LA_HELI_FLOOD.at, heliAim: LA_HELI_FLOOD.aim, heliFloodK: LA_HELI_FLOOD.k, heliNight: LA_HELI_NOW.night, heliLanding: LA_HELI_NOW.landing, heliGold: LA_HELI_NOW.gold, heliSky: LA_HELI_NOW.sky, heliPad: LA_HELI_NOW.pad, heliSun: LA_HELI_NOW.sun, heliSide: LA_HELI_NOW.side });
-        const vary = 'varying float vHeliFlood;' + (own ? ' varying vec3 vHeliGlow; varying vec2 vHeliOn;' : '') + (shine ? ' varying vec2 vHeliMR;' : '') + (shine || coat === 'skin' ? ' varying vec3 vHeliP;' : '');
+        const vary = 'varying float vHeliFlood;' + (own ? ' varying vec3 vHeliGlow; varying vec2 vHeliOn;' : '') + (shine ? ' varying vec2 vHeliMR;' : '') + (shine || coat ? ' varying vec3 vHeliP;' : '');
         sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nuniform vec4 heliFlood[8]; uniform vec3 heliAim[4]; uniform float heliFloodK; ' + vary + (own ? ' attribute vec3 heliGlow; attribute vec2 heliOn;' : '') + (shine ? ' attribute vec2 heliMR;' : '')).replace('#include <project_vertex>', `#include <project_vertex>
-          ${own ? 'vHeliGlow = heliGlow; vHeliOn = heliOn;' : ''} ${shine ? 'vHeliMR = heliMR;' : ''} ${shine || coat === 'skin' ? 'vHeliP = position;' : ''}
+          ${own ? 'vHeliGlow = heliGlow; vHeliOn = heliOn;' : ''} ${shine ? 'vHeliMR = heliMR;' : ''} ${shine || coat ? 'vHeliP = position;' : ''}
           vHeliFlood = 0.; if (heliFloodK > 0.${own ? ' && heliOn.x >= 0. && heliOn.y == 0.' : ''}) { vec3 hp = (modelMatrix * vec4(transformed, 1.)).xyz, hn = normalize(mat3(modelMatrix) * objectNormal);
             for (int i = 0; i < 8; i++) { vec3 l = heliFlood[i].xyz - hp; float d = dot(l, l); float q = sqrt(d), c = i < 4 ? 0.02 + .98 * smoothstep(.72, .97, dot(heliAim[i % 4], l) / -q) : 1.; vHeliFlood += heliFlood[i].w * c * max(dot(hn, l), 0.) / q * 12. / (d + 4.); } vHeliFlood = heliFloodK * vHeliFlood / (1. + .6 * vHeliFlood)${own ? '' : ' * (abs(position.z) > .3 ? smoothstep(-.4, 0., sign(position.z) * normal.z) : 1.)'}; }`);
         let f = sh.fragmentShader.replace('#include <common>', '#include <common>\nuniform float heliNight, heliLanding; uniform vec3 heliGold, heliSky, heliPad, heliSun, heliSide; ' + vary);
@@ -167,13 +167,13 @@ function laHeliLit(m, own = false, shine = own, coat = false) {
         f = f.replace('#include <lights_fragment_maps>', '#include <lights_fragment_maps>' + (coat ? LA_HELI_COAT : LA_HELI_ROUND) + (coat === 'skin' ? LA_HELI_FILL.replace('HELI_EDGE', LA_HELI_EDGE) : own && shine ? LA_HELI_FILL.replace('HELI_EDGE', '* (vHeliOn.x < 0. ? 0. : mix(1., .45, vHeliMR.y))') : own === 'afar' ? LA_HELI_FILL.replace('HELI_EDGE', '') : ''));
         // (glass: what it mirrors is not seen through; long soft streaks of sky run along it, as over a round pane; from inside it is a light tint and nothing else)
         if (coat === 'glass') f = f.replace('#include <opaque_fragment>', `
- if (gl_FrontFacing) { vec3 gr = (vec4(reflect(-geometryViewDir, geometryNormal), 0.) * viewMatrix).xyz; float ga = atan(dot(gr, heliSide), gr.y), gs = exp(-pow((abs(ga) - .62) * 9., 2.)) + .55 * exp(-pow((abs(ga) - .92) * 16., 2.));
-  outgoingLight = outgoingLight * mix(1., .35, heliNight) + (heliSky * .55 + vec3(.004)) * gs * smoothstep(-.1, .4, gr.y) + (vec3(.010, .014, .020) * (1. - .8 * heliNight) + heliSky * .035) + vec3(1., .62, .30) * .019 * heliNight; diffuseColor.a = mix(diffuseColor.a, 1., saturate(hf * 1.3 - .05 + dot(reflectedLight.directSpecular, vec3(.33)) + gs * .5)); }
+ if (gl_FrontFacing) { vec3 gr = (vec4(reflect(-geometryViewDir, geometryNormal), 0.) * viewMatrix).xyz; float cab = 1. - smoothstep(1.7, 2.5, vHeliP.x), ga = atan(dot(gr, heliSide), gr.y), gs = exp(-pow((abs(ga) - .62) * 9., 2.)) + .55 * exp(-pow((abs(ga) - .92) * 16., 2.));
+  outgoingLight = outgoingLight * mix(1., .22, heliNight) + (heliSky * .55 + vec3(.004)) * gs * smoothstep(-.1, .4, gr.y) + (vec3(.010, .014, .020) * (1. - .8 * heliNight) + heliSky * .035) + (vec3(1., .62, .30) * .016 * cab + vec3(.055, .036, .020) * exp(-pow((gr.y - .02) * 14., 2.))) * heliNight; diffuseColor.a = mix(mix(diffuseColor.a, .985, heliNight * (1. - cab)), 1., saturate(hf * 1.3 - .05 + dot(reflectedLight.directSpecular, vec3(.33)) + gs * .5)); }
  else { outgoingLight = heliSky * vec3(.10, .12, .15); diffuseColor.a = .20 - .10 * heliNight; }
 #include <opaque_fragment>`);
         sh.fragmentShader = f.replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n totalEmissiveRadiance += diffuseColor.rgb * vec3(1., .93, .8) * vHeliFlood' + (shine ? ' * mix(1., .55, vHeliMR.y)' : '') + ';' + (own ? '\n totalEmissiveRadiance += keloToLinear(vHeliGlow * (vHeliOn.y < 0. ? vHeliOn.x * heliLanding : mix(vHeliOn.y, vHeliOn.x, heliNight)));' : ''));
       };
-      m.customProgramCacheKey = () => 'heliFlood28' + own + shine + coat; return m;
+      m.customProgramCacheKey = () => 'heliFlood29' + own + shine + coat; return m;
     }
 // name (as the scripts name it) -> material. W: LA's world, for the lamps that light by night
 function laHeliMat(name, W) {
@@ -277,7 +277,7 @@ function laHeliRest(into, parts) {
       return on => { for (const o of all) o.visible = !on; for (const m of made) m.visible = on; };
     }
 // Small stencils on the paint, in our own words: [what it says, X metres back from the nose, y up, how high its letters are], on both sides, each corner laid on the skin under it; gone from a few steps off
-const LA_HELI_WORDS = [['FUEL  JET A-1', 7.56, 2.06, 0.028], ['OPEN HERE', 0.92, 1.075, 0.020], ['HOT WHEN RUNNING', 9.18, 2.80, 0.030], ['NO STEP', 6.60, 2.72, 0.032], ['KEEP CLEAR', 12.05, 2.52, 0.040], ['OIL', 8.84, 2.68, 0.024], ['TAIL FAN  STAND BACK', 14.6, 1.56, 0.032], ['BATTERY', 7.64, 2.72, 0.022]];
+const LA_HELI_WORDS = [['FUEL  JET A-1', 7.56, 2.06, 0.028], ['OPEN HERE', 0.92, 1.075, 0.020], ['HOT WHEN RUNNING', 9.18, 2.80, 0.030], ['NO STEP', 6.60, 2.72, 0.032], ['KEEP CLEAR', 12.05, 2.52, 0.040], ['OIL', 8.84, 2.68, 0.024], ['TAIL FAN  STAND BACK', 14.6, 1.56, 0.032], ['BATTERY', 7.64, 2.425, 0.022]];
 function laHeliWords(outside) {
       const b = outside.getObjectByName('body__skin'); if (!b || typeof document === 'undefined') return null;
       const p = b.geometry.attributes.position, I = b.geometry.index, n = b.userData.near ?? I.count, P = [], U = [], N = [], X = [], H = 64, tall = LA_HELI_WORDS.length * H;

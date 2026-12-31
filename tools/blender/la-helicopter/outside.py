@@ -149,11 +149,11 @@ cw = [(lambda X: crown(X)-.12, curve((3.05, .05), (3.35, .42), (3.9, .72), (4.6,
       (lambda X: rim_y(X)-neck(X), lambda X: max(.01, rim_z(X)-.045), -.012, .03), (rim_y, rim_z, .0, .03), (lambda X: rim_y(X)+.045, zero, 0)]
 C1 = Skin(cw, [3.05, 3.2, 3.4, 3.6, 3.8, 3.95, 4.1, 4.25, 4.4, 4.6, 4.9, 5.3, 5.8, 6.05, 6.3, 6.55, 6.8, 7.1, 7.3, 7.42, 7.6, 7.8, 8.3, 9, 9.6, 10.3], 2 if FAR else 4)
 AFT = [(3.28, 2.90), (3.45, 3.06), (4.70, 3.55), (5.35, 3.76), (7.3, 3.83), (7.5, 3.6), (7.5, 2.9)]
-C1.cut(AFT, m='sapphire', up=.016, g='aft', wall='sapphire', where=lambda P, t: t['k'] == 0)
+C1.cut(AFT, m='sapphire', up=.004, g='aft', wall='sapphire', where=lambda P, t: t['k'] == 0)
 C1.cut([(3.84, 3.20), (3.98, 3.30), (4.32, 3.60), (4.17, 3.40)], m='dark', up=-.07, g='in', wall='carbon')
-C1.cut([(4.86, 3.12), (5.80, 3.60), (6.40, 3.69), (7.02, 3.64), (6.45, 3.575), (5.95, 3.515), (5.06, 3.12)], **{**GOLD, 'up': .034, 'g': 'swoosh'})
+C1.cut([(4.86, 3.12), (5.80, 3.60), (6.24, 3.665), (6.30, 3.575), (5.95, 3.515), (5.06, 3.12)], **{**GOLD, 'up': .008, 'g': 'swoosh'})
 def ramp(v, a, b): t = max(0, min(1, (v-a)/(b-a))); return t*t*(3-2*t)
-def give(X, y, z, t): return -.15*ramp(X, 5.55, 6.25)*(1-ramp(X, 6.95, 7.3))*ramp(y, 2.86, 3.02)*(1-ramp(y, 3.50, 3.68))      # (before the engine's mouth the fairing draws in, so that air gets there and one sees the whole round of it)
+def give(X, y, z, t): return -.15*ramp(X, 5.55, 6.25)*(1-ramp(X, 6.95, 7.3))*ramp(y, 2.82, 3.22)*(1-ramp(y, 3.50, 3.68))      # (before the engine's mouth the fairing draws in, so that air gets there and one sees the whole round of it)
 C1.build(1, give); C1.build(-1, give)
 SEG = 14 if FAR else 26
 def hull_(secs, m, side, inside=False, deg=72):
@@ -180,16 +180,16 @@ for s in (1, -1):
     lip = lambda X, k, l=.45: [Vector((MAST-X-(CY-y)*.30*l, y, z)) for y, z in ((CY+k*math.sin(a), CZ+k*math.cos(a)) for a in (2*math.pi*i/(14 if FAR else 36) for i in range(14 if FAR else 36)))]
     hull_([lip(6.80, .222, 0), lip(6.60, .232, .2), lip(6.47, .246), lip(6.425, .256)], 'alloy', s, True)
     hull_([lip(6.425, .256), lip(6.402, .264), lip(6.394, .275), lip(6.402, .287), lip(6.440, .297)], 'chrome', s, deg=80)
-    N1 = [(3.63, .44), (3.655, .69), (3.38, .955), (3.10, 1.00), (2.66, .91), (2.66, .44)]; N2 = [(3.66, .36), (3.735, .73), (3.36, .93), (3.10, .96), (2.70, .85), (2.70, .40)]; N3 = [(3.36, .34), (3.40, .62), (3.24, .84), (3.08, .88), (2.74, .79), (2.74, .36)]
+    N1 = [(3.63, .44), (3.655, .69), (3.38, .955), (3.10, 1.00), (2.66, .97), (2.66, .44)]; N2 = [(3.66, .36), (3.735, .73), (3.36, .93), (3.10, .96), (2.66, .92), (2.70, .40)]; N3 = [(3.36, .34), (3.40, .62), (3.24, .84), (3.08, .88), (2.74, .79), (2.74, .36)]
     mix = lambda A, B, t, y=0: [(a[0]+(b[0]-a[0])*t+y, a[1]+(b[1]-a[1])*t) for a, b in zip(A, B)]
-    O_ = ring_(6.432, .293); O2 = ring_(6.56, .305, .3); N_ = sec(7.04, N1, .14); bl = lambda X, t, b: [Vector((MAST-X, p.y+(q.y-p.y)*(t if p.y > 3.2 else b), p.z+(q.z-p.z)*t)) for p, q in zip(O2, N_)]
-    hull_([O_, O2, bl(6.72, .30, .16), bl(6.88, .68, .55), N_, sec(7.4, mix(N1, N2, .5, -.008), .12), sec(7.74, N2, .09)], tone, s)
+    O_ = ring_(6.432, .293); O2 = ring_(6.56, .305, .3); N_ = sec(7.04, N1, .20); bl = lambda X, t, b: [Vector((MAST-X, p.y+(q.y-p.y)*(t if p.y > 3.2 else b), p.z+(q.z-p.z)*t)) for p, q in zip(O2, N_)]
+    hull_([O_, O2, bl(6.68, .20, .12), bl(6.80, .46, .38), bl(6.92, .76, .76), N_, sec(7.4, mix(N1, N2, .5, -.008), .18), sec(7.74, N2, .09)], tone, s)
     E_ = sec(7.98, N3, .09); hull_([sec(7.74, N2, .09), sec(7.775, mix(N2, N3, .06), .09), E_], tone, s, deg=40)
     raw('body', 'carbon', [(E_, [Vector((-1, 0, 0))]*len(E_))], s)
 for s in both():
     # the compressor's face deep in the mouth: its casing, twisted blades one behind the other, a polished spinner
     with at(MAST-6.735, 3.30, .765):
-        lathe([(.226, -.055), (0, -.055)], 'dark', 'x', 0, 0, 0, SEG, cap=False)
+        cyl((-.075, 0, 0), (-.055, 0, 0), .236, 'dark', None, 20)
         if not FAR:
             for i in range(18):
                 with at(rx=i*20): loft([[(u*k+d, r, u*w) for u, d in ((-1, 0), (1, 0), (1, .005), (-1, .005))] for r, k, w in ((.045, .030, .007), (.13, .024, .020), (.221, .013, .036))], 'steel')

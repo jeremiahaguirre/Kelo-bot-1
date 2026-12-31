@@ -89,7 +89,7 @@ function hpBlow(C) {
           P.p.copy(on(L / 2)); hpTurn(P.q, 'x', A, 'y', F); P.l = on(0.32 * L).addScaledVector(X, -0.02); P.r = on(Math.min(0.62 * L, 0.45)).addScaledVector(X, 0.02); P.al = P.ar = A; P.gl = 0.62 + 0.1 * play; P.gr = 0.62 - 0.1 * play;
         } else {
           const side = 0.03 * play, w = C.h.x + 0.012, z = C.h.z + 0.012;
-          P.p.copy(M).addScaledVector(F, z).addScaledVector(X, side); hpTurn(P.q, 'z', F.clone().negate(), 'y', Y);
+          P.p.copy(M).addScaledVector(F, z).addScaledVector(X, side).addScaledVector(Y, -0.03); hpTurn(P.q, 'z', F.clone().negate(), 'y', Y);
           P.l = P.p.clone().addScaledVector(X, -w).addScaledVector(F, 0.03).addScaledVector(Y, -0.01); P.r = P.p.clone().addScaledVector(X, w).addScaledVector(F, 0.03).addScaledVector(Y, -0.01); P.nl = X.clone().negate().addScaledVector(F, 0.5).normalize(); P.nr = X.clone().addScaledVector(F, 0.5).normalize(); P.gl = P.gr = 0.45;
         }
       };

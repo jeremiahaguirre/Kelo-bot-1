@@ -21,8 +21,8 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import kb
 kb.reset(1.0)
 S = lambda n, c, r=.5, k=0: kb.mat('street:' + n, c, r, k)
-galv, bronze, black, green = S('galv', 0x9aa0a2), S('bronze', 0x5c4a38), S('black', 0x24282b), S('green', 0x2d3f38)
-wood, stone, face, trim = S('wood', 0x7d573b, .8), S('stone', 0xe7dfd1, .8), S('face', 0xc9ccce), S('trim', 0x3b4046)
+galv, bronze, black, green = S('galv', 0x9aa0a2), S('bronze', 0x5c4a38), S('black', 0x15181a), S('green', 0x2d3f38)
+wood, stone, face, trim = S('wood', 0x5a3a26, .8), S('stone', 0xe7dfd1, .8), S('face', 0xc9ccce), S('trim', 0x3b4046)
 key, keyR, keyG, keyY, glass, socket, dark = S('key', 0xd8dadb), S('keyr', 0xb8322c), S('keyg', 0x2f8f4e), S('keyy', 0xd8b13a), S('glass', 0xfff1c2, .3), S('socket', 0x26241f), S('dark', 0x101214)
 screen, cloth, cloth2 = S('screen', 0xffffff), S('cloth', 0xe9e4d8, .9), S('stripe', 0xffffff, .9)
 

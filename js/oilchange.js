@@ -605,7 +605,7 @@ if (typeof hallVehicleParts === 'function') { const oilBaseParts = hallVehiclePa
 function oilRigGone() { const J = oilJob; if (!J) return; [J.rig, J.stream].forEach(o => { if (o && o.parent) o.parent.remove(o); if (o) o.traverse(c => { if (c.geometry && !c.userData.sharedGeometry) c.geometry.dispose(); }); }); J.rig = J.stream = null; }
 
 // Under a lift's runways and beams he goes bent over
-const oilDuck = { k: 0 };
+const oilDuck = { k: 0, at: 0 };
 // The four-post's runways, from its middle line: inner and outer edge (0.48 and 0.99 m); head: how far his head is before him bent, and its half
 const OIL_RUNWAY = { in: 0.77, out: 1.58, head: 1.08, half: 0.44, ahead: 0.9 };
 function oilDuckWanted() {
@@ -615,7 +615,11 @@ function oilDuckWanted() {
       if (J.S.mode !== 'lift4') return x > 0.55 && x < 2.3 ? 1 : 0;
       // (down before his head comes to it, up again when all of him is out from under it. He went down as he was under it already: 25 cm of runway in his head)
       const R = OIL_RUNWAY, P = indoorTrip.path, p = P && P[0], to = p ? p.x - wnBuilt.hall.position.x - spot.x : dx;
-      if (!p && x < R.in) return 0;   // (at work between them)
+      if (!p && x < R.in) {   // (at work between them; come there bent, he turns to his work first: up at once, his head went up through the runway across from where he came in. A second and a half at most)
+        if (!(oilDuck.k > 0.3 && Math.abs(dx + Math.sin(indoorTrip.rotY) * R.head) + 0.28 > R.in)) { oilDuck.at = 0; return 0; }
+        const now = performance.now(); if (!oilDuck.at) oilDuck.at = now; return now - oilDuck.at < 1500 ? 1 : 0;
+      }
+      oilDuck.at = 0;
       if (p && P.slice(0, 4).some(q => Math.abs(q.x - wnBuilt.hall.position.x - spot.x) < R.out + R.half && Math.hypot(q.x - indoorTrip.pos.x, q.z - indoorTrip.pos.z) < 1.5) && x >= R.out) return 1;
       if (x < R.in - R.half) return p && Math.abs(dx + Math.sin(indoorTrip.rotY) * R.head) + 0.28 > R.in ? 1 : 0;
       return x < R.out + R.half || (x < R.out + R.half + R.ahead && to * Math.sign(dx) < x - 0.05) ? 1 : 0;

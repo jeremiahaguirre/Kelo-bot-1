@@ -407,7 +407,7 @@ async function hallHoodTo(ctx, k1) {
       const S = hallHoodSpec(mesh());
       // (by its side edge, half way along: up with it as far as his arms go)
       const edge = () => { const h = mesh().userData.hood, L = S.x0 - S.x1; const z = mesh().worldToLocal(keloGroup.position.clone()).z < 0 ? -1.12 : 1.12; if (!h) return mesh().localToWorld(new THREE.Vector3(S.nose * (S.x1 + L * 0.45), S.y, z)); h.lid.updateMatrixWorld(true); return h.lid.localToWorld(new THREE.Vector3(S.nose * L * 0.45, 0, z)); };
-      await garageStep(ctx, Object.assign(() => { const p = edge(), top = indoorTrip.pos.y + KELO_SHOULDER.y + 0.3; if (p.y > top) p.y = top; return p; }, { still: true }), k1 ? 'Opening the hood' : 'Shutting the hood', 1600, k => { wnTrip.hoodK = Math.max(0.0011, k0 + (k1 - k0) * k * k * (3 - 2 * k)); hallHood(mesh(), wnTrip.hoodK); });
+      await garageStep(ctx, Object.assign(() => { const p = edge(), top = indoorTrip.pos.y + KELO_SHOULDER.y + 0.3; if (p.y > top) p.y = top; p.side = true; return p; }, { still: true }), k1 ? 'Opening the hood' : 'Shutting the hood', 1600, k => { wnTrip.hoodK = Math.max(0.0011, k0 + (k1 - k0) * k * k * (3 - 2 * k)); hallHood(mesh(), wnTrip.hoodK); });
       wnTrip.hoodK = k1; hallHood(mesh(), k1);
     }
 
@@ -420,7 +420,7 @@ let garageWall = null;
 function garageWallAt(pos) {
       const v = garageTripVehicle(), m = v && vehicleMeshes[v.id], G = wnBuilt.hall && wnBuilt.hall.position; if (!m || !G || typeof oilRay !== 'function') return null;
       const side = (y0, y1) => { let x = Infinity; for (const a of [-0.4, 0, 0.4]) for (let y = y0; y < y1; y += 0.2) { const h = oilRay(m, new THREE.Vector3(pos.x - 0.3, pos.y + y, pos.z + a), new THREE.Vector3(1, 0, 0), 3); if (h) x = Math.min(x, h.point.x - G.x); } return x; };
-      return { z: pos.z - G.z, x: side(1.25, 2.7), low: side(0.3, 1.2) };
+      return { z: pos.z - G.z, x: side(1.25, 2.7) - 0.12, low: side(0.3, 1.2) };   // (0.12: he looks down at his hands, that takes his forehead further forward than js/oilchange.js OIL_HEAD_FRONT has it)
     }
 async function garageStep(ctx, point, title, ms, anim = null, speech = null) {
       const p = typeof point === 'function' ? point() : null;

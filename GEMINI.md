@@ -308,6 +308,7 @@ Audit (get_session usage, 2026-12-15): almost all cost is cache reads, the whole
 ## 5. Current status
 
 - 2026-12-28 UPDATE 4: Jeremiah approved the look of the rock drill and the quarry shift and of the new blast dust ("Yes" to both; not going live).
+- 2026-12-31 22:55 UTC LA station #9 handed over (fix/la-station4 813e96f416, not ready); #10 (fix/la-station5): last flaws in one bake, drawn cost of platform and square, sheet for Jeremiah, gates.
 - 2026-12-31 22:45 UTC Hands READY 14 (55c95c641) goes into round 17; Hands #25 (fix/hands-mind21) cures tools and doors that go through his head (glass studio, Haas VS-3). The grown list of the final check gets the farm, the garage and the tows it lacked.
 - 2026-12-31 22:35 UTC Farm implements #3 handed over (e93a06e753); its place goes to Early count #1 (fix/early-count), which begins update 4's every-job check now. Waiting for places, in this order: the final check (three machines, after round 17), Farm implements #4, BUG-790, LA people, studio lot, dealership.
 - 2026-12-31 22:10 UTC Jeremiah on the new plough: "Yes" (the look, not yet going live): the measure for the other farm tools (BUG-770). Heavy wrecker cured at the root (trial/update4c 8c05cdb11). Next: round 17, then the final check of update 4 on three machines (614 + 125 entries, about 5 to 6 h).

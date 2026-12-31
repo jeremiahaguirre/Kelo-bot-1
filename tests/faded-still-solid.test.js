@@ -7,7 +7,7 @@ const read = f => fs.readFileSync(path.join(__dirname, '..', f), 'utf8');
 
 function game() {
   const ctx = vm.createContext({ THREE, Math, Map, Set, console, performance: { now: () => 0 }, window: { KELO_SOLID_OFF: true }, state: { vehicles: [], riding: null }, vehicleMeshes: {} });
-  const driving = read('js/driving.js'), size = driving.slice(driving.indexOf('function drvSize('), driving.indexOf('// --- Grids')), farm = read('js/farm.js'), i = farm.indexOf('const farmToolShapes = {};'), tool = farm.slice(i, farm.indexOf('\n    }\n', i) + 6);
+  const driving = read('js/driving.js'), size = driving.slice(driving.indexOf('function drvSize('), driving.indexOf('// --- Grids')), farm = read('js/farm.js'), i = farm.indexOf('const farmToolShapes = {};'), k = farm.indexOf('function farmHook('), tool = farm.slice(k, farm.indexOf('\n', k) + 1) + farm.slice(i, farm.indexOf('\n    }\n', i) + 6);
   vm.runInContext(`var fcamFades = new Map(), farmGroup = {}, farmImplMeshes = {}, farmImplState = {};\n${read('js/vehiclesolid.js')}\nconst drvDims = {}, DRV_BOAT_BEAM_M = [], DRV_WIDTH_M = {}, DRV_TRACKED = new Set();\n${size}\n${tool}\nObject.assign(this, { vsBoxes, vsExtent, drvSize, farmToolOn, fades: fcamFades, farmImplMeshes });`, ctx);
   return ctx;
 }

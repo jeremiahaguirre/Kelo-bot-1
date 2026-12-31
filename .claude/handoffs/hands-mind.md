@@ -1,4 +1,17 @@
-# Hands and mind #25 (2026-12-31), on fix/hands-mind21 (from #24's 55c95c64, round 17 c9f8b821e joined). READ FIRST; #24's to #1's handoffs follow below. READY 15: section 4
+# Hands and mind #26 (2026-12-31), on fix/hands-mind22 (from #25's 2063679d). READ FIRST; #25's to #1's handoffs follow below. READY 16: section 4
+
+## 1. Cured (cm in him, looks of half a second; live's from #25)
+@@TABLE@@
+
+## 2. How it is done
+- What is up beside his head under a lift (filter, leaking line) is before that shoulder: he keeps looking straight on (js/oilchange.js oilAhead), the hand on that side takes it, his palm on the can's side (oilCanHold, n = the way the side looks). Turned to it, as before, the far arm went across his eyes.
+- Under a lift he bends his knees first and leans after that (OIL_UP, oilKneesFirst), hands up he stays upright. js/solid.js moves him off when something is near his head; he steps back to his place before each part (oilBackTo).
+- Beside a machine on the floor he crouches half side-on, that shoulder toward it (OIL_SIDE_ON). The second lean of his arms' reach (js/kelo-ik.js, 0.3 on top of the pose's) asks oilHeadRoom now too: that was the whole of the KX308's cab.
+- The filler and the sight glass of a truck: where its side comes out furthest (the tank), not at the bare frame under the bed.
+- Big router: the drawn frame is 1.2 m from its middle, his arm 0.44 m: clamps with longer straps, their blocks 0.24 m in from the rail (routerClampLong). The drawn model hangs beside userData.frame, not in it: ask the model.
+- body-in now also finds an arm across his own face (ARM; both hands forward at a hood count too, that is no fault: look), and with SEE the side of the machine.
+
+# Hands and mind #25 (2026-12-31), on fix/hands-mind21 (from #24's 55c95c64, round 17 c9f8b821e joined). #24's to #1's handoffs follow below. READY 15: section 4
 
 ## 1. body-in over all garage and machine jobs (machines fetched again too: collecting was never asked before)
 cm in him, live (dd79b23dd) / now, looks of half a second. "-" not asked there.

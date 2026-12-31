@@ -546,10 +546,10 @@ function oilRay(mesh, from, dir, far) { const r = new THREE.Raycaster(from, dir,
 const OIL_HEAD_FRONT = 0.46;   // (from its middle to his face, looking down, and a little air)
 // (h: how high over his feet his hands go. Under a lift the sump comes down right before his forehead: with his hands up he keeps upright, and to the pan's grate under it
 // he goes down in his knees first and leans in then, or his head went through it on the way down and up again)
-const OIL_UP = { room: 0.08, h: 1.5, most: 0.7, down: 0.45 };
+const OIL_UP = { room: 0.08, h: 0.9, most: 0.7, knees: 1.1, down: 0.45 };   // (h: only lower than that he leans; knees: from there down he bends them, not while he holds something before his face yet)
 const oilUnderIt = () => Boolean(oilJob && oilJob.S && oilJob.S.mode !== 'floor' && indoorTrip.active && indoorTrip.pos && Math.hypot(indoorTrip.pos.x - wnBuilt.hall.position.x - oilJob.S.stand.x, indoorTrip.pos.z - wnBuilt.hall.position.z - oilJob.S.stand.z) < 0.7);
-const oilHeadRoom = (h = 0) => (oilUnderIt() ? OIL_UP.room + Math.max(0, Math.min(OIL_UP.most, OIL_UP.h - h)) : oilRoom('x', OIL_HEAD_FRONT)), oilKneeRoom = () => oilRoom('low', 0);
-const oilKneesFirst = h => (oilUnderIt() ? Math.max(0, Math.min(OIL_UP.down, (OIL_UP.h - h) * 1.2)) : 0);
+const oilHeadRoom = (h = 0) => (oilUnderIt() ? OIL_UP.room + Math.max(0, Math.min(OIL_UP.most, (OIL_UP.h - h) * 1.5)) : oilRoom('x', OIL_HEAD_FRONT)), oilKneeRoom = () => oilRoom('low', 0);
+const oilKneesFirst = h => (oilUnderIt() ? Math.max(0, Math.min(OIL_UP.down, (OIL_UP.knees - h) * 2)) : null);
 function oilRoom(at, front) {
       const J = oilJob && oilJob.S, S = J && J.wall ? J : typeof garageWall !== 'undefined' && garageWall ? { wall: [garageWall] } : null, k = indoorTrip.pos;   // (garageWall: the side of what he works at in any other job, js/garagehall.js garageStep)
       if (!S || !S.wall || !indoorTrip.active || !k) return Infinity;
@@ -606,6 +606,11 @@ function oilSpec(v) {
         const at = [0, 0.2, -0.2, 0.4, -0.4, 0.7, -0.7, 1.05, -1.05, 1.4, -1.4].map(dz => ({ x: side(z0 + dz, 1.35), z: z0 + dz, least: out(z0 + dz, 0.6) })).filter(q => q.x < Infinity), most = out(z0, 1.4), q = at.find(k => k.x - k.least < 0.15 && k.x - most < 0.6) || [...at].sort((a, b) => a.x - b.x)[0];
         // (dolly: how far out the oil dolly beside him has to stay, oilDollyFill)
         if (q) S.fill = { x: q.least - 0.62, z: q.z, dolly: out(q.z + OIL_DOLLY_BY, 0.45) - 0.45 };
+        // (the sight glass, on the tank's side at his chest, and how far what is over it, the dump bed, comes out at the height of his head)
+        if (q && oilJob.hyd) {
+          const g = side(q.z, 1.2), over = Math.min(...[-0.4, 0, 0.4].flatMap(a => [1.7, 1.9, 2.1, 2.3, 2.6].map(y => side(q.z + a, y))));
+          if (g < Infinity) { S.glass = { x: g, y: 1.2, z: q.z }; S.wall = [{ z: q.z, x: Math.min(over, g + 0.6) - 0.12, low: g }]; S.look = { x: Math.max(g - 0.8, Math.min(g - 0.55, over - 0.56)), z: q.z + 0.2 }; }
+        }
       }
       S.out = { x: S.pan.x - (mode === 'floor' ? 1.3 : 3.7), z: S.pan.z, h: -Math.PI / 2 };
       return S;

@@ -421,7 +421,9 @@ let garageWall = null;
 function garageWallAt(pos) {
       const v = garageTripVehicle(), m = v && vehicleMeshes[v.id], G = wnBuilt.hall && wnBuilt.hall.position; if (!m || !G || typeof oilRay !== 'function') return null;
       const s = pos.x <= m.position.x ? 1 : -1, side = (y0, y1) => { let x = Infinity; for (const a of [-0.4, 0, 0.4]) for (let y = y0; y < y1; y += 0.2) { const h = oilRay(m, new THREE.Vector3(pos.x - 0.3 * s, pos.y + y, pos.z + a), new THREE.Vector3(s, 0, 0), 3); if (h) x = Math.min(x, s * (h.point.x - G.x)); } return x; };
-      return { s, z: pos.z - G.z, x: side(1.25, 2.7) - 0.12, low: side(0.3, 1.2) };   // (0.12: he looks down at his hands, that takes his forehead further forward than js/oilchange.js OIL_HEAD_FRONT has it)
+      // (and what stands out from it edge on, between two of those looks: the plate of the steps before a truck's tank, 13 cm in his head. Along the side, past his head)
+      const edge = x => { for (const d of [0.4, 0.3, 0.2, 0.1]) for (const y of [1.3, 1.5, 1.75, 2]) if (oilRay(m, new THREE.Vector3(s * (x - d) + G.x, pos.y + y, pos.z - 0.45), new THREE.Vector3(0, 0, 1), 0.9)) return x - d - 0.05; return x; }, x0 = side(1.25, 2.7);
+      return { s, z: pos.z - G.z, x: (x0 < Infinity ? edge(x0) : x0) - 0.12, low: side(0.3, 1.2) };   // (0.12: he looks down at his hands, that takes his forehead further forward than js/oilchange.js OIL_HEAD_FRONT has it)
     }
 async function garageStep(ctx, point, title, ms, anim = null, speech = null) {
       const p = typeof point === 'function' ? point() : null;

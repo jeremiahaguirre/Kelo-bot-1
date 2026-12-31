@@ -38,8 +38,8 @@ describe('where it is let down', () => {
   // BUG-786: home from the quarry the first place was 263 u off, was not looked at, and had no way in
   const FAR = `${PLACE} here.x = 400; K.turns = false; delete K.reach; llWayOut = async () => true; const looks = [];`;
   it('far off too only where it gets in; with no way to any of them the first, as before', async () => {
-    const r = await ask(`${FAR} articWayJob = function* (l, A, f, to, r, room, B, n) { looks.push(n); return to.x < 0 ? [1] : []; };
-      const a = await llPlaceFor(L, x, K, { x: 70, z: -162 }, 0, here), most = Math.max(...looks); articWayJob = function* () { return []; }; const b = await llPlaceFor(L, x, K, { x: 70, z: -162 }, 0, here); return [a.d.x, most <= 12000, b.d.x];`);
+    const r = await ask(`${FAR} articWayJob = function* (l, A, f, to, r, room, B, n) { if (to.near) return [1]; looks.push(n); return to.x < 0 ? [1] : []; };
+      const a = await llPlaceFor(L, x, K, { x: 70, z: -162 }, 0, here), most = Math.max(...looks); articWayJob = function* (l, A, f, to) { return to.near ? [1] : []; }; const b = await llPlaceFor(L, x, K, { x: 70, z: -162 }, 0, here); return [a.d.x, most <= 12000, b.d.x];`);
     assert.deepEqual(r, [10, true, 70]);
   });
   it('no way on from where it stands to anywhere near there: one look, not one a place; then the first it gets out of again', async () => {
@@ -47,7 +47,7 @@ describe('where it is let down', () => {
     assert.deepEqual(r, [10, 1]);
   });
   it('far off he does not look for ever: past his time the first', async () => {
-    const r = await ask(`${FAR} let n = 0; LL_FAR_PLACE.ms = -1; articWayJob = function* () { n++; return []; }; const a = await llPlaceFor(L, x, K, { x: 70, z: -162 }, 0, here); return [a.d.x, n];`);
+    const r = await ask(`${FAR} let n = 0; LL_FAR_PLACE.ms = -1; articWayJob = function* (l, A, f, to) { if (to.near) return [1]; n++; return []; }; const a = await llPlaceFor(L, x, K, { x: 70, z: -162 }, 0, here); return [a.d.x, n];`);
     assert.deepEqual(r, [70, 0]);
   });
   it('with LA the row in the north yard has its own places, the nearest first, each with its heading; without LA, and elsewhere, none', async () => {

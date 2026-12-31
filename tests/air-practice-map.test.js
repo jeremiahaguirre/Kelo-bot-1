@@ -14,9 +14,13 @@ test('from its pad there is a place 60 u off or a little more, and it lands righ
 });
 test('never on a tree, a road, a field, the rails, beside a vehicle or an animal, nor in the lake', () => {
   const at = (o, x = 260, z = -200) => world(o).G.airLandingClear(x, z);
-  assert.equal(at({}), true); assert.equal(at({ flyTopAt: x => (x > 262 ? 6 : 0.1) }), false); assert.equal(at({ keloRoadAt: x => x > 263 }), false); assert.equal(at({ farmSite: () => ({ minX: 200, maxX: 300, minZ: -300, maxZ: -100 }) }), false);
+  assert.equal(at({}), true); assert.equal(at({ flyTopAt: x => (x > 268 ? 6 : 0.1) }), false); assert.equal(at({ keloRoadAt: x => x > 268 }), false); assert.equal(at({ farmSite: () => ({ minX: 200, maxX: 300, minZ: -300, maxZ: -100 }) }), false);
   assert.equal(at({}, 125, -50), false); assert.equal(at({ state: { vehicles: [{ x: 265, z: -200 }] } }), false); assert.equal(at({ vsLivingNear: (x, z, r, out) => out.push({}) }), false); assert.equal(at({ getAnalyticalGroundHeight: () => -1 }), false);
   assert.equal(at({ getAnalyticalGroundHeight: x => x * 0.2 }), false); assert.equal(at({ onRunwayReserve: () => true }), false); assert.equal(at({}, 678, -200), false);
+});
+test('the snowmobile goes where it has room to turn round for the way home, further off when there is none near', () => {
+  const c = world({ openGroundAt: (x, z, r) => r >= 8 && x < -45 && z < 0, inTown: x => x > -36 && x < 43 }), sled = { x: 32, z: -4.6, name: 'A snowmobile' }; let n = 0;
+  for (let k = 0; k < 40; k++) { const p = c.G.practiceWaypoint(sled, 'snowmobile', 0, 0); if (p) { n++; assert.ok(p.x < -45 && p.z < 0, JSON.stringify(p)); } } assert.ok(n > 5, String(n));
 });
 test('no such place anywhere: no round; the balloon and the old valley as before', () => {
   assert.equal(world({ flyTopAt: () => 9 }).G.practiceWaypoint(pad, 'air', 0, 0), null);

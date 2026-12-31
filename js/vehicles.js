@@ -207,19 +207,19 @@ function airSpotClear(x, z) {
 // A place off its pad where the helicopter may set down, anywhere in the valley as it is today: level and dry, no road, no rails, no runway, no field, nothing
 // solid or drawn under its rotor, no vehicle, no animal. (The old ground's edge at x 86 was the end of the world to it: from its pad at x 205 there was no
 // place for a practice round at all, and every landing further east was moved back into the old valley, BUG-774)
-const AIR_LANDING = { edge: 12, dry: 0.3, high: 0.6, rails: 6 };
+const AIR_LANDING = { edge: 12, dry: 0.3, high: 0.6, rails: 6, short: 4.2 };   // (short: it comes down as far as that from the place it was sent to, its rotor stood in a tree beside it)
 function airLandingClear(x, z) {
-      const V = SITE.valley, L = AIR_LANDING, R = PAD_RADIUS;
+      const V = SITE.valley, L = AIR_LANDING, R = PAD_RADIUS + L.short, S = L.short;
       if (x < V.minX + L.edge || x > V.maxX - L.edge || z < V.minZ + L.edge || z > V.maxZ - L.edge) return false;
-      if (getAnalyticalGroundHeight(x, z) < WATER_LEVEL + L.dry || !airSpotClear(x, z)) return false;
+      if (getAnalyticalGroundHeight(x, z) < WATER_LEVEL + L.dry || ![[0, 0], [S, 0], [-S, 0], [0, S], [0, -S]].every(([a, b]) => airSpotClear(x + a, z + b))) return false;
       if (typeof offLimits === 'function' && offLimits(x, z, R)) return false;
       if (typeof onRunwayReserve === 'function' && onRunwayReserve(x, z, R)) return false;
       if (typeof sitePolylineDistance === 'function' && SITE.railCorridor && sitePolylineDistance(SITE.railCorridor.pts, x, z) < R + L.rails) return false;
       const F = typeof farmSite === 'function' ? farmSite() : null;
       if (F && x > F.minX - R && x < F.maxX + R && z > F.minZ - R && z < F.maxZ + R) return false;
-      if ((state.vehicles || []).some(o => Math.hypot(o.x - x, o.z - z) < 2 * R)) return false;
+      if ((state.vehicles || []).some(o => Math.hypot(o.x - x, o.z - z) < R + PAD_RADIUS)) return false;
       if (typeof vsLivingNear === 'function') { const near = []; vsLivingNear(x, z, R + 2, near); if (near.length) return false; }
-      if (typeof flyTopAt === 'function') for (let dx = -R; dx <= R; dx += R / 2) for (let dz = -R; dz <= R; dz += R / 2) if (Math.hypot(dx, dz) <= R + 0.1 && flyTopAt(x + dx, z + dz) > getAnalyticalGroundHeight(x + dx, z + dz) + L.high) return false;
+      if (typeof flyTopAt === 'function') for (let dx = -R; dx <= R; dx += R / 4) for (let dz = -R; dz <= R; dz += R / 4) if (Math.hypot(dx, dz) <= R + 0.1 && flyTopAt(x + dx, z + dz) > getAnalyticalGroundHeight(x + dx, z + dz) + L.high) return false;
       return true;
     }
 // An overflow spot for a land vehicle (not a heavy machine, which has its own bays): room for a pickup,

@@ -92,7 +92,7 @@ module.exports = {
   lastationA: { play: laTrain, arg: { way: 'stairA', home: true }, game: 1500 }, lastationB: { play: laTrain, arg: { way: 'stairB', home: true, hour: 22 }, game: 1500 }, lastationC: { play: laTrain, arg: { way: 'bridge', home: true, hour: 22 }, game: 1500 },
   lastationD: { play: laTrain, arg: { way: 'hall', home: true, noTicket: true }, game: 1700 },
   // (up inside with a crate at the escalator's foot: the stair beside it; with one before the foot of both: over the gallery)
-  lastationE: { play: laTrain, arg: { way: 'hall', home: true, shut: [24.05, 0.3, 12.4, 2.4, 2, 1.4] }, game: 1700 }, lastationF: { play: laTrain, arg: { way: 'hall', home: true, hour: 22, shut: [26.4, 0.3, 13.4, 8.6, 2, 4.4] }, game: 1900 }, lakuber2: K('station', 'starLane', 'station'), lakuber3: K('cafe', 'station', 'park'),
+  lastationE: { play: laTrain, arg: { way: 'hall', home: true, shut: [24.05, 0.3, 12.4, 2.4, 2, 1.4] }, game: 1700 }, lastationF: { play: laTrain, arg: { way: 'hall', home: true, hour: 22, shut: [26.75, 0.3, 13.4, 7.9, 2, 4.4] }, game: 1900 }, lakuber2: K('station', 'starLane', 'station'), lakuber3: K('cafe', 'station', 'park'),
   latown1: { play: laTown, arg: { ms: 130000 }, game: 1300 }, latown2: { play: laTown, arg: { ms: 130000 }, seed: 23, game: 1300 }, latown3: { play: laTown, arg: { ms: 130000 }, seed: 61, game: 1300 }, lakuber: K('station', 'starLane'),
   ...Object.fromEntries(acts.map(a => ['lado-' + a.replace(':', '-'), { play: laActs, arg: { acts: [a] }, game: 1300 }])),
   ...Object.fromEntries([1, 2, 3].map(j => ['lado-office-desk' + (j + 1), { play: laActs, arg: { acts: ['city:officeTower'], job: j }, game: 1300 }])),   // (a shift's last task at each of the four desks: the whole of it is two hours of game time)

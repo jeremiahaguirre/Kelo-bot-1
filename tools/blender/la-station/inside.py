@@ -48,7 +48,7 @@ def flat(what, y, rows):   # rows: [(z, x0, x1)], one sheet
 zs = lambda a, b, n: [a + (b - a) * i / n for i in range(n + 1)]
 arc = [B['z'] + (B['b'] - IN) * math.sin(math.pi / 2 * i / 30) for i in range(31)]
 inn = lambda z: max(0, half(z, IN + BD)) if z <= B['z'] + B['b'] - IN - BD else 0
-import way, insideup; EH = way.E['half'] + .01; e0, e1 = way.COMB - .85, way.COMB   # (the escalator's steps run level with the floor there: no terrazzo over them)
+import way, insideup; EH = way.E['half'] + .01; e0, e1 = way.COMB - 1.25, way.COMB   # (the escalator's steps run level with the floor there: no terrazzo over them)
 rows = sorted({round(z, 5) for z in [Z0 + BD, B['z'], e0, e1] + [B['z'] + (B['b'] - IN - BD) * math.sin(math.pi / 2 * i / 30) for i in range(1, 31)]}); ex = way.E['x']; keep = lambda q: [z for z in rows if q(z)]
 flat('terrazzo', FY + .002, [(z, CX - inn(z), CX + inn(z)) for z in keep(lambda z: z <= e0 + 1e-4)]); flat('terrazzo', FY + .002, [(z, CX - inn(z), CX + inn(z)) for z in keep(lambda z: z >= e1 - 1e-4)])
 for s in (-1, 1): flat('terrazzo', FY + .002, [(z, *sorted((ex + s * EH, CX + s * inn(z)))) for z in keep(lambda z: e0 - 1e-4 <= z <= e1 + 1e-4)])

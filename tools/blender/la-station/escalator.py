@@ -6,7 +6,10 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from way import *
 bpy.ops.wm.read_factory_settings(use_empty=True); U = 1 / 1.6; M = {}
 def mesh(part, mat, v, f, uv=None, soft=False):
-    me = bpy.data.meshes.new(part); me.from_pydata([(x * U, -z * U, y * U) for x, y, z in v], [], f); o = bpy.data.objects.new(f'{part}__{mat}', me); bpy.context.scene.collection.objects.link(o); me.materials.append(M.setdefault(mat, bpy.data.materials.new('st:' + mat)))
+    me = bpy.data.meshes.new(part); me.from_pydata([(x * U, -z * U, y * U) for x, y, z in v], [], f); o = bpy.data.objects.new(f'{part}__{mat}', me); bpy.context.scene.collection.objects.link(o)
+    q = bpy.data.objects.get(part) or bpy.data.objects.new(part, None); o.parent = q   # (the game knows a part by the name of what its meshes hang on)
+    if not q.users_collection: bpy.context.scene.collection.objects.link(q)
+    me.materials.append(M.setdefault(mat, bpy.data.materials.new('st:' + mat)))
     if uv: L = me.uv_layers.new(name='UVMap').data; [setattr(L[l.index], 'uv', uv[l.vertex_index]) for l in me.loops]
     if soft: me.shade_smooth()
     return o
@@ -45,4 +48,4 @@ w, H = UP['door']['w'] / 4 + .02, UP['door']['h'] - .03; b = .07
 boxes('slide', 'bronze', [(-.035, .035, .02, H, -w, -w + b), (-.035, .035, .02, H, w - b, w), (-.035, .035, .02, .2, -w + b, w - b), (-.035, .035, H - .12, H, -w + b, w - b)] + [(x - .02, x + .02, 1.3, 2.3, s * (w - .16) - .02, s * (w - .16) + .02) for x in (-.09, .09) for s in (1,)] + [(-.1, .1, y, y + .04, w - .175, w - .145) for y in (1.34, 2.22)])
 mesh('slide', 'balustrade', [(0, .2, -w + b), (0, .2, w - b), (0, H - .12, w - b), (0, H - .12, -w + b)], [(0, 1, 2, 3)])
 bpy.ops.export_scene.gltf(filepath=os.path.join(os.path.dirname(os.path.abspath(__file__)), '../../../assets/models/la-station/way.glb'), export_format='GLB', export_yup=True)
-print('way.glb', sum(len(q.vertices) - 2 for o in bpy.data.objects for q in o.data.polygons), 'triangles')
+print('way.glb', sum(len(q.vertices) - 2 for o in bpy.data.objects if o.data for q in o.data.polygons), 'triangles')

@@ -3,7 +3,7 @@
 // Along the east wall a stair 3 m wide with a landing half way, beside it an escalator that stands until he steps on, both to a landing at the platform's
 // height; there, and at the gallery's end, sliding glass doors that open for him. What stands still is baked with the hall (tools/blender/la-station/
 // insideup.py), what moves comes from way.glb (escalator.py). Numbers: LA_STATION_HALL.up; hall measures as there (x from the glass front, z from its middle).
-const LA_ESC = { V: 0.8, UP_S: 1.6, ON_S: 6, STAND: 0.96, OFF: 0.5, SINK: 0.015 };   // (0.5 m/s, up to it in 1.6 s, runs on 6 s behind him; he stands on the second step from the comb)
+const LA_ESC = { V: 0.8, UP_S: 1.6, ON_S: 6, STAND: 0.96, OFF: 0.5, SINK: -0.005 };   // (the steps stand 3 mm over the floor's level: lower, the terrazzo lay over the second one; 0.5 m/s, up to it in 1.6 s, runs on 6 s behind him; he stands on the second step from the comb)
 const LA_SLIDE = { x: 30.3, go: 1.45, s: 1.1, near: [4.6, 3.4] };                     // (the leaves' line, how far each goes, in how long; how near he is when they open)
 let laEscLineAt = null;
 // The line of the steps, the same as way.py line(s): s along it from the lower comb -> { z, y }

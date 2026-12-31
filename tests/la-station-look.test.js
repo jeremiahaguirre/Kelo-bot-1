@@ -136,3 +136,8 @@ it('one way up shut: he goes back only to where the ways part, and down by the s
   c.shut = 4; await c.f([A, B]); assert.deepEqual(went.splice(0), [1, 2, 3, 20, 21]);
   c.shut = 7; assert.equal(await c.f([A, B]), B); assert.deepEqual(went.splice(0), [1, 2, 3, 4, 5, 6, 6, 100, 101, 3, 20, 21]);
 });
+it('the moving parts go by the names the game asks for: step, belt, leaf and glass sides, each mesh under its part', () => {
+  const b = fs.readFileSync(path.join(ROOT, 'assets/models/la-station/way.glb')), j = JSON.parse(b.subarray(20, 20 + b.readUInt32LE(12)).toString()), top = j.scenes[0].nodes.map(i => j.nodes[i]);
+  assert.deepEqual(top.map(n => n.name).sort(), ['belt', 'sides', 'slide', 'step']); top.forEach(n => assert.ok(n.children.every(i => j.nodes[i].mesh !== undefined)));
+  const w = rd('js/lastationway.js'); ['step', 'belt', 'slide'].forEach(k => assert.ok(w.includes(`make('${k}'`), k)); assert.ok(src.includes('/^(step|belt|slide)$/'), 'they are not laid out as things that stand still');
+});

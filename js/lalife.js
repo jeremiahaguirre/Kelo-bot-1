@@ -30,6 +30,10 @@ function laWants(a) { const need = LA_FILLS[a.key]; return need && state[need] <
 // Worn out, or late in the evening, he takes the train home; with the penthouse his he sleeps there (js/ladowntown.js laPenthouseWeight)
 function laNightNow() { const h = typeof worldNow === 'function' ? worldNow().hour : 12; return h >= 21.5 || h < 5; }
 function laTimeForHome() { return !(typeof laPenthouseOwned === 'function' && laPenthouseOwned()) && (state.health < 30 || laNightNow()); }
+// In the rain he does not go for what is only fun under an open sky (he stood on the observation deck looking out while it poured): what has a roof first. Asked to, he goes
+const LA_OPEN_AIR = /^(stroll$|pier:|city:park$|shop:bikeRental$|coast:(wheel|coaster|bikeRental|pierPretzels|pierLemonade)$)/;   // (surfing he likes in the wet too)
+// (shut: the table of opening hours, js/lafronts.js laHours; the same he goes by when he is asked)
+function laOpenNow(a) { return typeof laFrOpen === 'function' && !laFrOpen(a.place) ? 0 : typeof isRaining === 'function' && isRaining() && LA_OPEN_AIR.test(a.key) ? 0.1 : 1; }
 function laFresh(a, now = Date.now()) {
       // (a part played: the next one three hours of his day later, sooner only when he is short of money. In a full day he was back at casting every 45 minutes, ten times)
       if (a.key === 'studio:act' && !laShortOfMoney() && now - (Number(laLastOf()[a.key]) || -Infinity) < LA_REST_MS) return 0.02;
@@ -367,7 +371,7 @@ function laPickActivity(W) {
       }
       const hasLa = id => !id || typeof keloHasDiscovered !== 'function' || keloHasDiscovered('la', id);
       const short = laShortOfMoney(), work = a => /^(studio:act|city:officeTower)$/.test(a.key);   // (work first, and he goes and looks for it where he has not been yet)
-      const list = LA_ACTIVITIES.map(a => ({ a, w: Math.max(0, (a.weight ? a.weight(W) : 1)) * laFresh(a) * laWants(a) * (short && work(a) ? 6 : 1) * (laLifeNow.did.slice(0, 3).includes(a.key) ? 0.1 : 1) }))
+      const list = LA_ACTIVITIES.map(a => ({ a, w: Math.max(0, (a.weight ? a.weight(W) : 1)) * laFresh(a) * laWants(a) * laOpenNow(a) * (short && work(a) ? 6 : 1) * (laLifeNow.did.slice(0, 3).includes(a.key) ? 0.1 : 1) }))
         .filter(x => x.w > 0 && !laActShut(x.a) && (!x.a.place || (W.places && W.places[x.a.place] && (hasLa(x.a.place) || (short && work(x.a)) || (x.a.seek && x.a.seek())))));
       const goes = list.filter(x => !laCameToNothing(x.a)); if (goes.length) list.splice(0, list.length, ...goes);
       // (never the same thing twice running while there is anything else, nor another thing at the same place)
@@ -1034,7 +1038,7 @@ async function laDoHere(id, W, say = true) {
       if (id === 'station' || laTrip.phase !== 'la' || laLifeNow.errand || laLifeNow.stop) return false;
       const list = LA_ACTIVITIES.filter(a => a.place === id && !laActShut(a) && a.weight(W) > 0 && (say || a.key === meant || laFresh(a) >= 0.2));
       const act = list.find(a => a.key === meant) || list[Math.floor(Math.random() * list.length)];
-      if (!act) { if (!say) return false; state.speechBubble = `Here I am, at ${laPlaceSaid(W, id)}!`; await laWait(4000); return true; }
+      if (!act) { if (!say) return false; const shut = typeof laFrOpen === 'function' && !laFrOpen(id), at = laPlaceSaid(W, id); state.speechBubble = shut ? `${at.replace(/^./, c => c.toUpperCase())} is shut. It opens at ${laHours(id)[0]} in the morning.` : `Here I am, at ${at}!`; await laWait(4000); return true; }
       laLifeNow.arrivedInAct = false; laLifeNow.inAct = true;
       try {
         const r = await act.run(W);
@@ -1150,8 +1154,22 @@ function laAskHere(s, raw) {
       // (dark, a storm, a flat sea: he says so, and does not walk there for nothing)
       const wet = T.act === 'coast:pacificSurf' || T.act === 'coast:beach', no = wet && ph === 'la' && typeof laSurferNo === 'function' ? laSurferNo() : '';
       if (no) return { label, reply: T.id === 'beach' ? no.replace('to surf', 'to swim').replace('No surfing.', 'There are no waves to swim out to.') : no, run: () => 'not now' };
+      // (a shop that is shut: he stood at its door, said "Here I am" and left. Before it opens he says when, goes on with his day and goes there then; after it has shut he says so)
+      const R = typeof laFrOpen === 'function' && !laFrOpen(T.id) ? laHours(T.id) : null, Say = say.replace(/^./, c => c.toUpperCase());
+      if (R && laFrHour() >= R[1]) return { label, reply: `${Say} is shut for today. It opens at ${R[0]} in the morning.`, run: () => 'shut' };
+      if (R) return { label, reply: `${Say} doesn't open until ${R[0]}. I'll go as soon as it does.`, run: () => { laAskWhenOpen(T.id, go); return 'when it opens'; } };
       return { label, reply: where === 'arrival' ? `I'm still coming in on the train. I'll go to ${say} as soon as I'm out of the station.` : where === 'riding' ? `I'm in a Kuber right now. I'll go to ${say} when I get out.`
         : where === 'after' ? `${laDoingNow()} I'll go to ${say} right after.` : `On my way to ${say}!`, run: go };
+    }
+
+// As soon as the shop he was asked to go to opens, if he is still in LA (the last one asked for counts)
+function laAskWhenOpen(id, go) {
+      const T = laLifeNow.whenOpen = { id }, look = () => {
+        if (laLifeNow.whenOpen !== T || (laTrip.phase !== 'la' && !LA_INBOUND_PHASES.includes(laTrip.phase))) return;
+        if (laTrip.phase === 'la' && laWorld && laFrOpen(id)) { laLifeNow.whenOpen = null; go(); return; }
+        setTimeout(look, 1000);
+      };
+      look();
     }
 
 // What he is at, for an answer: "I'm on the observation deck." or "I'm in the middle of reading the casting notices."

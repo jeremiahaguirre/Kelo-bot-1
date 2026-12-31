@@ -1,3 +1,49 @@
+# Camera #22 = Camera out #7 (2026-12-30), on fix/camera-out7. READ FIRST. READY 1: TESTED SHA 8099b4950 (after it only notes and tools)
+In it: trial/update4c 39580f7. Live = dd79b23dd. On 8099b49: affected tests 53 of 53 files (base 39580f7), build:site, build:web, smoke 174 models 0 page errors 0 local 4xx, live's six saves nothing lost, 0 page errors, 11 of 11 clear. Checker still 917c48a7ba. Full npm test NOT run.
+
+## Cured (js/followcam.js only; new test tests/follow-hidden-by-his.test.js)
+- What he works at fades, whole, where it covers his head (0.1 s) or, a machine or vehicle, both his hands (0.2 s), until the lens has come round (fcamHisHides). To the lens it is a wall still, so the swing goes on. Never his seat or what carries him.
+- LA gate: the walls and pillars in LA's joined meshes, and the farm's houses (fcamKeep), count as a corner on foot: along his steps, no cut (fcamWallsCast).
+- Setting off: from step to step at most FCAM_STEP_QUICK, not 30 u/s.
+- A vehicle of 60 parts begins to fade in the frames between two looks too (fcamKinLeft). Hands that no side of him shows are seen through what stands beside him.
+- FOUND, older than this branch (in trial 2383182 too): in the farmhouse all that is painted, walls included, faded for a cup on the table; bare orange boards on and off all through the meal. Cured (fcamFadeOnIt asks fcamFadeable). Looked at.
+
+## Table: one play each, High, seed 7. Seconds hidden, head / both hands
+| job | live | now | jumps live / now |
+|---|---|---|---|
+| glass studio | 2.9 / 0.5 | 2.1 / 0.7 | 4 / 0 |
+| garage, battery | 4.3 / 2.4 | 3.3 / 1.7 | 7 / 3 |
+| oil change, first 700 s (neither done by then) | 2.6 / 1.7 | 1.7 / 2.3 | 13 / 0 |
+| LA, costume to pier | 0 / 0 | 0 / 0 | 0 / 0 |
+| metal | 1.4 (#18), 0.8 (mine) / 0 | 1.7 / 0.4 | 0 / 0 |
+| woodshop | 1.8 (#18) | 1.0 / 0.5 | - / 0 |
+| electronics | 1.8 (#18) | 0.6 / 0 | - / 0 |
+| 3D printing | 1.0 (#18) | 0.1 / 0 | - / 0 |
+| museum, first 108 s | 0.6 / 0.5 | 1.0 / 0.4 (n7) | 0 / 0 |
+| post office | 0.2 / 0 (80 s) | 0.8 / 0 (150 s; 0.5 of it after the job; n5) | 0 / 2 |
+| arcade | 0.1 / 0 (108 s) | 0.1 / 0.2 (400 s; n6) | 0 / 0 |
+| casting office | 0 / 15.3 (108 s, a chair) | 0.8 / 0 (400 s; n6) | 0 / 0 |
+| two LA shops | not played | 0.1 / 0 (n6) | - / 0 |
+| hen house | not in live | 0.2 / 0 (n7) | start only |
+| milk house, 108 s | not in live | 1.1 / 0 (n7) | start only |
+| farmhouse meal, 400 s | not in live | 2.8 / 110 (n6) | start only |
+n5 to n7: builds of this branch before the last ones, not played again on 8099b49.
+- OVER LIVE STILL: hands in the oil change (0.6 s; behind his own back 12 s against live's 83); metal's head; museum's head 0.4 s (the marble front of 45 parts as he comes out).
+- Metal: the difference is the walk round the Workshop's corner; live took another way in that play. The same walk on both (job-corner.x.js): 0.9 and 0.9.
+- Farmhouse, the 110 s: his hands dip behind the table's edge while he eats; he and the plate are well seen. Tried: another side when hidden long; no better one there, taken out again.
+- scripts/play-check.cjs: a glow (additive light, the furnace's beam) no longer counts as hiding him. That is stricter for nobody: live's 2.9 was counted WITH it (0.6 s of it), so live's glass studio is 2.3 by the new count, ours 2.1. The numbers of live above are by the old count, except metal 0.8, the museum, arcade, casting and corner.
+
+## Frame time (cost.cjs, on foot in the farm yard, High, 5 rounds): camera live 0.245, trial 39580f7 0.342, this 0.356 ms (rounds scatter by 0.1); whole frame 15.86 / 15.85 / 15.76. Worst camera frame 2.0 to 3.9 ms, trial 1.4 to 2.8. LA and Low NOT timed.
+
+## Open
+- Boathouse: NOT played (goBoating is ready in mk.py: job "boat"). LA shops on live.
+- NOT begun: the place (386,136.7) in LA; BUG-745 (tow by the bulldozer, picnic table on the forklift); the mixer's wheel over the fresh slab; the tractor's cart in the farm fence (driving-last3.md, "Open").
+- Garage: three jumps of 0.8 u at the Workshop's north-east corner on the way home at 18 u/s, as in live.
+- Farmhouse: 1 s of the picture full of the mudroom's wall as he washes his hands, and 1 s as he gets up from the table.
+- Balloon over the town: the lens swings round it 60 u off, 490 "jumps" by the count; not looked into.
+## Tools (camera-out7/, put your scratch folder in for SCRATCH)
+one.sh <build> <job> <suffix> <s> <from-to|-> <watch-at>: a play with the cause of every hidden moment (why.js); hid1.py <log.txt> head|hands: the spells; tab.py <build>:<job>:<suffix>...; tabone.sh <build> <job>...: as table.sh, one build; part.sh for a part of solid-check; mk.py makes the plays of the farmhouse, hen house, milk house, post, museum, boat, casting, arcade, shops. "sol 0" in why.js means not drawn: ignore it.
+
 # Camera #14 (2026-12-29), on fix/camera-out. READ FIRST. For Camera #15. READY A given (getting in and out + frame times), item 4 begun, 5 to 8 not begun
 
 trial/update4c 4a44fc980 is merged in. Tables: camera-out/tables.txt (the last part is #14's). For Jeremiah: camera-out/sheet-1.jpg (six vehicles, live beside new, all twelve the same moment: 2 s after he starts to leave the seat).

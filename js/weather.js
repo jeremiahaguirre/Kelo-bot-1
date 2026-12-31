@@ -330,8 +330,9 @@ function updateWeatherLook(t, dt) {
         rainfall.visible = rainShown > 0.02;
         rainfall.material.opacity = 0.6 * rainShown;
         if (rainfall.visible) {
-          const c = controls ? controls.target : { x: 0, y: 0, z: 0 };
-          rainfall.position.set(c.x, c.y - 4, c.z);
+          // (round what he looks at, but never further off than its own size: from high over the train the shower hung round it like a cloud, the sky round the lens dry)
+          const c = controls ? controls.target : { x: 0, y: 0, z: 0 }, q = camera.position, far = Math.hypot(c.x - q.x, c.y - q.y, c.z - q.z), k = far > 18 ? 18 / far : 1;
+          rainfall.position.set(q.x + (c.x - q.x) * k, q.y + (c.y - q.y) * k - 4, q.z + (c.z - q.z) * k);
           // Drops fall fast and slant with the wind
           const w = typeof windNow === 'function' ? windNow() : { dx: 0, dz: 0, strength: 0 };
           const fall = 20 * dt, sx = w.dx * w.strength * 6 * dt, sz = w.dz * w.strength * 6 * dt;

@@ -81,6 +81,13 @@ const kpm = (...poses) => Object.assign({}, ...poses);
 
 // --- The clips --------------------------------------------------------------------------------------
 // [time s, pose, ease]; `z` adds a buzz between two times: [from, to, Hz, {channel: amplitude}]
+// (his boots, seconds: out: the first leg out ahead of him, off: its boot off that foot, laid: in the tray; the second leg `next` later)
+const KELO_BOOT_T = { out: 0.75, off: 1.4, laid: 2.0, next: 1.75, end: 4.4 };
+const KELO_BOOT_KEYS = (() => {
+  const T = KELO_BOOT_T, arms = { bodyX: 0.95, headX: 0.05, lArmX: -1.2, rArmX: -1.2, lArmZ: -0.1, rArmZ: 0.1, lElbowX: -0.5, rElbowX: -0.5, lift: 0.5 - KELO_LEG_Y };
+  const leg = (f, b, z, foot) => ({ ...arms, [f + 'LegX']: -1.72, [f + 'LegZ']: z, [f + 'KneeX']: 0.3, [f + 'FootX']: foot, [b + 'LegX']: 0.12, [b + 'KneeX']: 1.62, [b + 'FootX']: 1.2 }), low = keloClipSquat(0.42, { bodyX: 0.7, headX: 0.1, lArmX: -0.9, rArmX: -0.9 });
+  return [[0, {}, 's'], [0.4, low, 's'], [T.out, leg('l', 'r', -0.04, -0.75), 's'], [T.laid - 0.1, leg('l', 'r', -0.04, -0.75), 's'], [T.next + 0.5, low, 's'], [T.next + T.out, leg('r', 'l', 0.04, -0.75), 's'], [T.next + T.laid - 0.1, leg('r', 'l', 0.04, -0.75), 's'], [4.05, low, 's'], [T.end, {}, 's']];
+})();
 const KELO_CLIP_DEFS = {
   // Sitting on a chair or seat: lean forward over his feet, reach back, lower himself, settle
   sitDown: { k: [
@@ -704,6 +711,11 @@ const KELO_CLIP_DEFS = {
     [0.55, keloClipSquat(0.42, { bodyX: 0.42, headX: 0.3, lArmX: -0.5, rArmX: -0.5, lElbowX: -0.25, rElbowX: -0.25, lGrip: 1, rGrip: 1 }), 'o'],
     [1.1, keloClipSquat(0.22, { bodyX: 0.2, headX: -0.1, lGrip: 1, rGrip: 1 }), 's'],   // the effort of lifting it
     [1.45, { bodyX: -0.12, headX: -0.05, bodyLift: 0.02 }, 's'], [1.75, {}, 'b']] },
+  // Rubber boots off and on (js/farmhouselife.js farmLifeBootsTo): down on one knee, the other leg out ahead of him, the boot drawn off that foot by its rim; then the
+  // other. His arms are too short to get at a boot any other way. On is the same the other way round
+  bootsOff: { k: KELO_BOOT_KEYS.map(([t, p, e]) => [t, p, e]) },
+  bootsOn: { k: KELO_BOOT_KEYS.map(([t, p]) => [+(KELO_BOOT_T.end - t).toFixed(2), p, 's']).reverse() },
+  bootsDone: { k: [[0, {}], [1, {}, 's']], base: 'first' },
   // Down at his snowshoes' bindings, on his haunches, both hands to the ground (js/snowgear.js)
   strapDown: { k: [
     [0, {}],
@@ -812,6 +824,7 @@ const KELO_ACTS = {
   greet: { loop: ['wave'] },
   think: { loop: ['think'] },
   celebrate: { loop: ['celebrate'] },
+  bootsOff: { in: 'bootsOff', loop: ['bootsDone'], legs: 1 }, bootsOn: { in: 'bootsOn', loop: ['bootsDone'], legs: 1 },
   strap: { in: 'strapDown', loop: ['strapDo'], out: 'strapUp', hold: 1 },   // (down at his bindings, his hands on them: js/snowgear.js)
   kneelOver: { in: 'kneelOverDown', loop: ['kneelOver'], out: 'kneelOverUp', hold: 1 },
   strapAnkle: { in: 'strapAnkleDown', loop: ['strapAnkle'], out: 'strapAnkleUp', hold: 1, steps: 1 },

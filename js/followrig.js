@@ -213,11 +213,11 @@ function fcamRigLift(yaw, behind, dt) {
   // (its ends hidden from there though its middle is not, over a low shed: that only counts where it stands, and after a second. Past a tree by the road it stays as it is)
   const ends = !moves && fcamRigTry(S, behind, fcamRigLow) === false && fcamRigLow.room === 1; R.hidT = ends ? (R.hidT || 0) + 0.15 : 0;
   const low = !(R.hidT > (R.sideTo || R.liftTo ? 0 : 0.9)) && free(S, behind) && (!moves || free({ x: S.x + (v ? v.x : 0) * FCAM_RIG_AHEAD_S, y: S.y, z: S.z + (v ? v.z : 0) * FCAM_RIG_AHEAD_S }, behind + turn));
+  if (R.badAt && Math.hypot(S.x - R.badAt.x, S.z - R.badAt.z) > 3) { R.bad = []; R.badAt = null; }
   const off = R.sideTo || R.liftTo || R.nearTo < 1;
   if (low) { R.shutT = 0; R.lowT = (R.lowT || 0) + 0.15; if (off && R.lowT > FCAM_RIG_DOWN_S) fcamRigTake({ side: 0, lift: 0, near: 1 }); return; }
   R.lowT = 0;
   // (it stands somewhere on the way and does not come round: that side is given up, until it has driven on. It stood behind the farm's shed for good, half a turn short)
-  if (R.badAt && Math.hypot(S.x - R.badAt.x, S.z - R.badAt.z) > 3) { R.bad = []; R.badAt = null; }
   const P = fcamView.p, late = R.sideTo && !moves && !(R.swingT > 0) && fcamView.on && P && Math.abs(fcamWrapAngle(behind + R.sideTo - Math.atan2(P.x - S.x, P.z - S.z))) > 0.3; R.lateT = late ? (R.lateT || 0) + 0.15 : 0;
   if (R.lateT > 1) { R.lateT = 0; (R.bad = R.bad || []).push(R.sideTo); R.badAt = { x: S.x, z: S.z }; R.pick = { list: fcamRigPlaces(-Math.sign(R.sideTo)), at: 0, best: null }; return; }
   if (off && fcamRigTry(S, behind, { side: R.sideTo, lift: R.liftTo, near: R.nearTo })) {

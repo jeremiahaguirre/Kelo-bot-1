@@ -130,5 +130,5 @@ it('it does not come round to the place it chose: after a second that side is gi
   const { ctx, scene, car, box, go } = world(); car.clear(); car.add(box(14, 4, 3)); scene.updateMatrixWorld(true); const S = ctx.fcamView.s = { x: 0, y: 2, z: 0 }; go(4); ctx.fcamView.on = true; const R = ctx.fcamRig;
   ctx.fcamCast = sheds([-60, 0, -6, -13, 40, 6]); const stuck = { x: -11, y: 6, z: 0 }; let first = 0; const seen = new Set(); go(9, () => { ctx.fcamView.p = stuck; if (R.sideTo && !first) first = R.sideTo; seen.add(Math.sign(R.sideTo)); });
   assert.ok(first, 'to a side'); assert.ok(seen.has(-Math.sign(first)), 'the other side is tried too'); assert.ok(R.bad.length >= 1);
-  S.x += 4; go(0.4); assert.equal(R.bad.length, 0, 'forgotten once it has driven on');
+  S.x += 4; go(2, () => { const a = -Math.PI / 2 + R.sideTo; ctx.fcamView.p = { x: S.x + Math.sin(a) * 16, y: 7, z: Math.cos(a) * 16 }; }); assert.equal(R.bad.length, 0, 'forgotten once it has driven on');
 });

@@ -532,6 +532,9 @@ function quarryMachine(re) { return (state.vehicles || []).find(v => re.test(v.n
 const QUARRY_EXCAVATOR_RE = /excavator|digger/i, QUARRY_TRUCK_RE = /dump truck|haul truck|tipper/i;
 // Walk (or drive) to a spot, then do the work there for a while
 async function quarryWorkAt(spot, ms, pose, mood, work = null) {
+      // (the way there is said as a way, and where it is: "At Okanagan Post Office" stood on the card for the 400 u to the crusher)
+      state.currentLocKey = 'custom'; state.customPlaceName = 'the Stone Quarry';
+      if (typeof keloStepAt === 'function') keloStepAt(mood.slice(0, 80), 'the quarry', spot);
       if (typeof farmGo === 'function') { if (!(await farmGo(spot, 300000))) return false; }
       else {
         state.targetPos = { x: spot.x, z: spot.z };

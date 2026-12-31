@@ -122,3 +122,10 @@ test('the way back from the charge is said as a way, and the card names the shot
   const b = fs.readFileSync(path.join(JS, 'blasting.js'), 'utf8'), way = b.indexOf("state.moodTitle = 'Walking back to the firing point'"), there = b.indexOf("state.moodTitle = forQuarry ?", way);
   assert.ok(way > 0 && b.indexOf('waitForDriveArrival(', way) < there, 'way, walk, then the shot');
 });
+
+test('each step of the quarry says the way to it first, and the place', async () => {
+  const q = fs.readFileSync(path.join(JS, 'quarry.js'), 'utf8'), a = q.indexOf('async function quarryWorkAt'), b = q.indexOf('// What is still missing for the next step');
+  run(`var order = []; keloStepAt = (t, p) => order.push('way ' + t + ' / ' + p); farmGo = async () => { order.push('goes, place ' + state.customPlaceName); return true; }; jobPhase = async () => {}; state.customPlaceName = 'Okanagan Post Office';` + q.slice(a, b));
+  assert.equal(await run(`quarryWorkAt({ x: 1, z: 2 }, 0, 'working', 'Shutting down the crusher')`), true);
+  assert.deepEqual(json('order'), ['way Shutting down the crusher / the quarry', 'goes, place the Stone Quarry']);
+});

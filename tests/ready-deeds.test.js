@@ -60,7 +60,7 @@ describe('his own ready-made activities', () => {
   it('after an outing only to look the next one waits, longer for a far place; what he does with his hands does not (BUG-788)', () => {
     runInCtx(c, `state.activityCooldowns = {}; state.botPos = { x: 0, z: 0 }; globalThis.__t0 = Date.now(); readyDone(readyDeed('garden'));`);
     const at = (key, h) => runInCtx(c, `readyOutingOpen(readyDeed('${key}'), __t0 + readyHoursMs(${h}))`);
-    assert.deepEqual([at('pit', 0.3), at('pit', 0.7), at('vein', 0.7), at('vein', 1.2), at('vein', 1.26)], [false, true, false, false, true]);
+    assert.deepEqual([at('pit', 0.2), at('pit', 0.6), at('vein', 0.6), at('vein', 0.75), at('vein', 0.81)], [false, true, false, false, true]);
     assert.equal(at('beds', 0), true); assert.equal(at('shore-sit', 0), true); assert.equal(at('cafe', 0), true); assert.equal(at('round', 0), true);
     assert.ok(!get('pbSubjects().map(s => s.deed && s.deed.key)').some(k => ['pit', 'vein', 'overlook', 'quarry'].includes(k) || /^look:/.test(k)), 'nothing to look at comes up right after one');
     assert.ok(get('pbSubjects().map(s => s.deed && s.deed.key)').includes('beds'));

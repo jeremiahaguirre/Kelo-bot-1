@@ -107,9 +107,9 @@ function readyDeedsNow() {
 const READY_REST = { 'shore-sit': 'shore', 'shore-ripples': 'shore', 'shore-ice': 'shore', stars: 'shore', 'look:the lakeshore': 'shore', 'look:the mountain slope': 'overlook' };
 function readyRestName(deed) { return 'deed:' + (READY_REST[deed.key] || (deed.key === 'think' ? 'think:' + String(deed.about).toLowerCase() : deed.key)); }
 // An outing only to stand and look (BUG-788): in a young game he made about twenty in four hours of his day, one after the other, back and forth across the whole valley.
-// After one the next waits: 24 minutes of his day for a place near by, an hour and a quarter for one across the valley (READY_FAR_U and more). (With an hour and two he made
+// After one the next waits: a quarter of an hour of his day for a place near by, 48 minutes for one across the valley (READY_FAR_U and more): eight in a morning at the most. (With an hour and two he made
 // three in four hours, and lay on his sofa instead.) What he does with his hands, sits down to or visits is none
-const READY_FAR_U = 200, READY_OUTING_H = 1.25, READY_OUTING_NEAR_H = 0.4;
+const READY_FAR_U = 200, READY_OUTING_H = 0.8, READY_OUTING_NEAR_H = 0.25;
 const readyHoursMs = h => (typeof worldHoursMs === 'function' ? worldHoursMs(h) : h * 30 * 60000);
 function readyIsOuting(deed) { return Boolean(deed && deed.spot) && !deed.visit && (deed.act === 'look' || deed.act === 'inspect') && deed.key !== 'round'; }
 function readyFar(deed) { const p = state.botPos, q = deed.spot && deed.spot(); return p && q ? Math.hypot(q.x - p.x, q.z - p.z) : 0; }
@@ -204,6 +204,7 @@ function easyRead(goes = false) {
       if (takingEasy.read >= 6 || netSatLong()) return false;
       const list = Object.values(WORKSHOP_MACHINES).filter(d => d.plan && !d.noSolo && !machineKnown(d.key));
       if (!list.length) return false;
+      if (easyMorning()) { const day = Math.floor(readyNow().day || 0); if (takingEasy.readDay !== day) { takingEasy.readDay = day; takingEasy.reads = 0; } if (takingEasy.reads >= EASY_READS) return false; takingEasy.reads++; }
       takingEasy.read++;
       const key = list[Math.floor(Math.random() * list.length)].key, go = () => researchMachine(key, 'Reading Up With Time on My Hands');
       if (goes) netAtOnce(go); else go();
@@ -264,9 +265,9 @@ function easyHome() {
 function easySitMs(seat) { return easyEvening() ? (seat === 'home' ? EASY_SOFA_MS : EASY_SIT_MS) : readyNow().hour < 12 ? (takingEasy.brief ? EASY_BRIEF_MS : EASY_MORNING_MS) : EASY_SIT_MS; }
 function easySat() { return Date.now() - takingEasy.since + takingEasy.spent; }
 // The morning (BUG-788): a new game owns an e-scooter, a book and a garden, no tool, no hobby (those come with his letters), and each of these rested three hours after
-// one go: he sat 87 and 104 minutes of four hours. So from half past five to noon he sits down once and then not again for EASY_APART_H of his day; what he can do with what
-// he has comes round again sooner in between, longest ago first. No more outings: they keep their own rest (readyOutingOpen)
-const EASY_APART_H = 2.5;
+// one go: he sat 87 and 104 minutes of four hours. (Reading up came round too at first: two hours of the four at a screen. Now three things of a morning, EASY_READS.) So from half past five to noon he sits down once and then not again for EASY_APART_H of his day; what he can do with what
+// he has comes round again sooner in between, in an order that is another one each day. No more outings: they keep their own rest (readyOutingOpen)
+const EASY_APART_H = 1.25, EASY_READS = 3;
 function easyMorning() { const h = readyNow().hour; return h >= 5.5 && h < 12; }
 // How long ago he did it, by the rest it still has (nothing on record: longest ago of all)
 function easyAgo(p) { const left = ((state.activityCooldowns || {})['did:' + p] || 0) - Date.now(); return left > 0 ? PURSUIT_REST_MS - left : Infinity; }
@@ -277,14 +278,16 @@ const EASY_AGAIN = [
   [() => (easyRide() || {}).p, 0.75, () => Boolean(easyRide()) && canTryKey('skill'), () => tryKey('skill', () => practiseSkill(easyRide().c))],
   [() => 'deed:beds', 0.75, () => { const d = readyDeed('beds'); return Boolean(d) && d.when(readyNow()) && !isRaining(); }, () => { const d = readyDeed('beds'); gardenRound++; noteDecision(d.title); doReadyDeed(d, 'Spontaneous Whim'); }],
   [() => 'easy:book', 1, () => typeof readABook === 'function' && canTryKey('read'), () => easyBook(true)],
-  [() => 'deed:cafe', 1.25, () => Boolean(readyDeed('cafe')), () => { const d = readyDeed('cafe'); noteDecision(d.title); doReadyDeed(d, 'Spontaneous Whim'); }],
-  [() => 'easy:study', 1.25, () => !netSitting(), () => { if (!easyRead(true)) return false; pursuitDone('easy:study'); }]
+  [() => 'deed:cafe', 1.25, () => Boolean(readyDeed('cafe')), () => { const d = readyDeed('cafe'); noteDecision(d.title); doReadyDeed(d, 'Spontaneous Whim'); }]
 ];
 // (k: with nothing else and straight from one seat, sooner still, rather than on to the next seat)
+const easyRound = { n: 0, last: '', next: {} };
 function easyAgain(k = 1) {
       if (typeof interiorVisitNow !== 'undefined' && interiorVisitNow) return false;
-      const open = EASY_AGAIN.map(([name, h, can, run]) => ({ p: name(), h, can, run })).filter(e => e.p && easyAgo(e.p) >= readyHoursMs(e.h) * k && e.can()).sort((a, b) => (easyAgo(b.p) > easyAgo(a.p) ? 1 : easyAgo(b.p) < easyAgo(a.p) ? -1 : 0));
-      return open.some(e => e.run() !== false);
+      const open = EASY_AGAIN.map(([name, h, can, run]) => ({ p: name(), h, can, run })).filter(e => e.p && easyAgo(e.p) >= readyHoursMs(e.h) * k && e.can());
+      // (the day's own order, and not again what followed the same thing the last time: scooter, beds, book came three times over in just that order)
+      const R = easyRound, n = ++R.n, of = e => { let q = (Math.floor(readyNow().day || 0) + 1) * 7919 + n * 104729; for (const c of e.p) q = Math.imul(q ^ c.charCodeAt(0), 16777619) >>> 0; return q % 1000 + (R.next[R.last] === e.p ? 1000 : 0); };
+      return open.map(e => [of(e), e]).sort((a, b) => a[0] - b[0]).some(([, e]) => { if (e.run() === false) return false; R.next[R.last] = e.p; R.last = e.p; return true; });
     }
 const EASY_IDEAS = 3, EASY_BACK_MS = 3 * 60000;
 function easyBed() {

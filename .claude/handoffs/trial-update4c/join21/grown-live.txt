@@ -76,3 +76,5 @@ trip:dump truck to mountain | turned-back | 102 s | he 1.36 veh 0 | let None | I
 trip:dump truck to lake | cannot | 0 s | he 0 veh 0 | let None | I'd like to drive the dump truck out on the lake, but the dump truck can't get there: it's for roads
 trip:scooter to mountain | turned-back | 50 s | he 0 veh 0 | let None | I got stuck on the way to the mountain with the stand-up electric scooter, so I turned back.
 trip:scooter to lake | cannot | 0 s | he 0 veh 0 | let None | I'd like to go out on the lake, but the Stand-up electric scooter can't get there: it's for fast on 
+trip:helicopter to mountain | true | 160.9 s | he 0 veh 0 | let None | Lifting off!
+trip:helicopter to lake | cannot | 0 s | he 0 veh 0 | let None | There's nowhere flat and open to land the helicopter near there.

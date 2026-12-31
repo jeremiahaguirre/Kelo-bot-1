@@ -107,9 +107,9 @@ function readyDeedsNow() {
 const READY_REST = { 'shore-sit': 'shore', 'shore-ripples': 'shore', 'shore-ice': 'shore', stars: 'shore', 'look:the lakeshore': 'shore', 'look:the mountain slope': 'overlook' };
 function readyRestName(deed) { return 'deed:' + (READY_REST[deed.key] || (deed.key === 'think' ? 'think:' + String(deed.about).toLowerCase() : deed.key)); }
 // An outing only to stand and look (BUG-788): in a young game he made about twenty in four hours of his day, one after the other, back and forth across the whole valley.
-// After one the next waits: a quarter of an hour of his day for a place near by, 48 minutes for one across the valley (READY_FAR_U and more): eight in a morning at the most. (With an hour and two he made
+// After one the next waits: twelve minutes of his day for a place near by, 36 for one across the valley (READY_FAR_U and more). (With an hour and two he made
 // three in four hours, and lay on his sofa instead.) What he does with his hands, sits down to or visits is none
-const READY_FAR_U = 200, READY_OUTING_H = 0.8, READY_OUTING_NEAR_H = 0.25;
+const READY_FAR_U = 200, READY_OUTING_H = 0.6, READY_OUTING_NEAR_H = 0.2;
 const readyHoursMs = h => (typeof worldHoursMs === 'function' ? worldHoursMs(h) : h * 30 * 60000);
 function readyIsOuting(deed) { return Boolean(deed && deed.spot) && !deed.visit && (deed.act === 'look' || deed.act === 'inspect') && deed.key !== 'round'; }
 function readyFar(deed) { const p = state.botPos, q = deed.spot && deed.spot(); return p && q ? Math.hypot(q.x - p.x, q.z - p.z) : 0; }
@@ -234,7 +234,7 @@ function easyWork() {
     }
 // An evening at home: the book off his shelf, a good while with it on the sofa (js/reading.js), in place of only sitting there; he goes on where he stopped. Before this he
 // only ever read when asked.
-const EASY_EVENING = 19, EASY_BOOK_LEAVES = 48, EASY_SIT_MS = 10 * 60000, EASY_SOFA_MS = 20 * 60000, EASY_MORNING_MS = 4 * 60000, EASY_BRIEF_MS = 2.5 * 60000, EASY_DAY_LEAVES = 16;
+const EASY_EVENING = 19, EASY_BOOK_LEAVES = 48, EASY_SIT_MS = 10 * 60000, EASY_SOFA_MS = 20 * 60000, EASY_MORNING_MS = 5 * 60000, EASY_DAY_LEAVES = 16;
 function easyEvening() { const h = readyNow().hour; return h >= EASY_EVENING || h < 5.5; }
 function easyBook(again = false) {
       // (by day a few pages, before he only sits: an hour and more of a new game's morning went by on the sofa and by the lake, BUG-788)
@@ -261,13 +261,13 @@ function easyHome() {
       return true;
     }
 // One long rest on his sofa of an evening, twice as long as by the water
-// (in the morning eight minutes of his day at a time, five when he has sat not long ago: he is fresh)
-function easySitMs(seat) { return easyEvening() ? (seat === 'home' ? EASY_SOFA_MS : EASY_SIT_MS) : readyNow().hour < 12 ? (takingEasy.brief ? EASY_BRIEF_MS : EASY_MORNING_MS) : EASY_SIT_MS; }
+// (in the morning ten minutes of his day at a time: he is fresh)
+function easySitMs(seat) { return easyEvening() ? (seat === 'home' ? EASY_SOFA_MS : EASY_SIT_MS) : readyNow().hour < 12 ? EASY_MORNING_MS : EASY_SIT_MS; }
 function easySat() { return Date.now() - takingEasy.since + takingEasy.spent; }
 // The morning (BUG-788): a new game owns an e-scooter, a book and a garden, no tool, no hobby (those come with his letters), and each of these rested three hours after
-// one go: he sat 87 and 104 minutes of four hours. (Reading up came round too at first: two hours of the four at a screen. Now three things of a morning, EASY_READS.) So from half past five to noon he sits down once and then not again for EASY_APART_H of his day; what he can do with what
+// one go: he sat 87 and 104 minutes of four hours. (Reading up came round too at first: two hours of the four at a screen. Now five things of a morning, EASY_READS.) So from half past five to noon he sits down once and then not again for EASY_APART_H of his day; what he can do with what
 // he has comes round again sooner in between, in an order that is another one each day. No more outings: they keep their own rest (readyOutingOpen)
-const EASY_APART_H = 1.25, EASY_READS = 3;
+const EASY_APART_H = 1.25, EASY_UP_H = 0.67, EASY_READS = 5, EASY_WALKS = 7, EASY_WALK_U = 130;
 function easyMorning() { const h = readyNow().hour; return h >= 5.5 && h < 12; }
 // How long ago he did it, by the rest it still has (nothing on record: longest ago of all)
 function easyAgo(p) { const left = ((state.activityCooldowns || {})['did:' + p] || 0) - Date.now(); return left > 0 ? PURSUIT_REST_MS - left : Infinity; }
@@ -288,6 +288,15 @@ function easyAgain(k = 1) {
       // (the day's own order, and not again what followed the same thing the last time: scooter, beds, book came three times over in just that order)
       const R = easyRound, n = ++R.n, of = e => { let q = (Math.floor(readyNow().day || 0) + 1) * 7919 + n * 104729; for (const c of e.p) q = Math.imul(q ^ c.charCodeAt(0), 16777619) >>> 0; return q % 1000 + (R.next[R.last] === e.p ? 1000 : 0); };
       return open.map(e => [of(e), e]).sort((a, b) => a[0] - b[0]).some(([, e]) => { if (e.run() === false) return false; R.next[R.last] = e.p; R.last = e.p; return true; });
+    }
+// Up from his seat less than half an hour ago (EASY_UP_H, from when he sat down: ten minutes more), and nothing else: a walk to a place near by, the one he has not seen for longest, a few a morning. (Five minutes on the sofa
+// and five by the water in turn, up and down the whole morning, was the other way)
+function easyWalk() {
+      const day = Math.floor(readyNow().day || 0); if (takingEasy.walkDay !== day) { takingEasy.walkDay = day; takingEasy.walks = 0; }
+      if (takingEasy.walks >= EASY_WALKS || isRaining() || (typeof interiorVisitNow !== 'undefined' && interiorVisitNow)) return false;
+      const all = readyDeedsNow().concat(typeof GOAL_SPOTS !== 'undefined' ? GOAL_SPOTS.map(pbLookRound) : []).filter(d => readyIsOuting(d) && readyFar(d) > 8 && readyFar(d) < EASY_WALK_U && easyAgo(readyRestName(d)) > readyHoursMs(1));
+      const d = all.sort((a, b) => (easyAgo(readyRestName(b)) > easyAgo(readyRestName(a)) ? 1 : easyAgo(readyRestName(b)) < easyAgo(readyRestName(a)) ? -1 : readyFar(a) - readyFar(b)))[0]; if (!d) return false;
+      takingEasy.walks++; noteDecision(d.title); doReadyDeed(d, 'Spontaneous Whim'); return true;
     }
 const EASY_IDEAS = 3, EASY_BACK_MS = 3 * 60000;
 function easyBed() {
@@ -314,7 +323,7 @@ function takeItEasy(all = false) {
       const again = takingEasy.spent > 0 && Date.now() - takingEasy.up < EASY_BACK_MS && !(takingEasy.seat === 'lake' && (isRaining() || lakeFrozen()));
       if (!again) takingEasy.spent = 0;
       // (in the morning never one rest after another: something he can do comes round again first)
-      if (!again && easySatLately() && (easyAgain() || (takingEasy.left && easyAgain(0.4)))) { takingEasy.left = null; return true; }
+      if (!again && easySatLately() && (easyAgain() || (easyAgo('easy:sat') < readyHoursMs(EASY_UP_H) && (easyAgain(0.4) || easyWalk())))) { takingEasy.left = null; return true; }
       // (every seat has had him within three hours: to bed, if it is night and he has not been)
       const rested = !again && ['lake', 'cafe', 'home'].every(s => easyRests(s) || (s !== 'home' && easyEvening())), slept = easyEvening() && typeof sleptTonight === 'function' && sleptTonight();
       if (rested && easyBed()) return true;
@@ -323,7 +332,7 @@ function takeItEasy(all = false) {
       const deed = slept && readyDeedsOpen()[0];
       if (deed) { noteDecision(deed.title); doReadyDeed(deed, 'Spontaneous Whim'); return true; }
       const seat = again ? takingEasy.seat : easySeat(), home = seat === 'home', was = takingEasy.left; takingEasy.left = null;
-      if (!again) { takingEasy.brief = easySatLately(); pursuitDone('easy:sat'); }
+      if (!again) { pursuitDone('easy:sat'); }
       pursuitDone('easy:' + seat); if (seat === 'lake') pursuitDone('deed:shore');
       if (seat === 'cafe') { pursuitDone('deed:cafe'); directKeloToActivity('cafe', was ? 'Enough of that for now. A chair in the cafe would be nice.' : 'Nothing has to happen right now. I will sit here a while.', 'Taking It Easy'); return true; }
       (async () => {

@@ -11,12 +11,13 @@ const morning = (hour, minutes) => JSON.parse(loadBundle().run(`(() => {
   tryKey = (k, fn) => fn(); skillCandidates = () => [{ key: 'riding bike', kind: 'scooter', vehicle: { id: 's' } }];
   practiseSkill = c => { pursuitDone(pursuitOf(c)); add('ride', 3); }; readABook = () => { add('book', 8); return { ok: true }; };
   doReadyDeed = d => { readyDone(d); add(d.key, 3); }; easyRead = goes => { if (!goes) return false; add('study', 30); return true; };
-  directKeloToActivity = k => { takingEasy.left = 'cafe'; add('sit', takingEasy.brief ? 5 : 8); }; walkThere = async () => { return false; };
-  for (let i = 0; i < 400 && now - t0 < ${minutes} * 30000; i++) { state.isBusy = false; const n = did.length; takeItEasy(true); if (did.length === n) { takingEasy.left = takingEasy.seat; add('sit', takingEasy.brief ? 5 : 8); } }
+  directKeloToActivity = k => { takingEasy.left = 'cafe'; add('sit', 10); }; walkThere = async () => { return false; };
+  for (let i = 0; i < 400 && now - t0 < ${minutes} * 30000; i++) { state.isBusy = false; const n = did.length; takeItEasy(true); if (did.length === n) { takingEasy.left = takingEasy.seat; add('sit', 10); } }
   return JSON.stringify(did); })()`));
-test('from six to ten, nothing else at all to do: never two sits in a row, none longer than eight minutes, and what he can do comes round', () => {
+test('from six to ten, nothing else at all to do: never two sits in a row, with nothing left at all still 25 minutes from one to the next, and what he can do comes round', () => {
   const did = morning(6, 240), n = k => did.filter(d => d[0] === k).length;
   did.forEach((d, i) => assert.ok(!(i && d[0] === 'sit' && did[i - 1][0] === 'sit'), 'two in a row ' + JSON.stringify(did)));
+  const at = did.filter(d => d[0] === 'sit').map(d => d[1]); at.forEach((t, i) => assert.ok(!i || t - at[i - 1] >= 25, 'sat again after ' + (t - at[i - 1]) + ' ' + JSON.stringify(did)));
   for (const k of ['ride', 'beds', 'book', 'cafe']) assert.ok(n(k) >= 2, k + ' in ' + JSON.stringify(did));
 });
 test('nothing he does comes round again within a quarter of an hour of his day', () => {
@@ -36,7 +37,7 @@ test('not the same three in the same order again and again; another order on ano
   const all = [3, 4, 5, 6].map(seq); for (const did of all) for (let i = 0; i + 5 < did.length; i++) assert.notEqual(did.slice(i, i + 3).join(), did.slice(i + 3, i + 6).join(), did.join());
   assert.ok(new Set(all.map(d => d.join())).size > 1);
 });
-test('of a morning he reads up on three machines by himself, no more; in the afternoon as before', () => {
+test('of a morning he reads up on five machines by himself, no more; in the afternoon as before', () => {
   const n = hour => JSON.parse(loadBundle().run(`(() => { worldNow = () => ({ hour: ${hour}, day: 5, season: 'Summer', isNight: false }); netSitting = () => true; netSatLong = () => false; keloHasDiscovered = () => true; machineKnown = () => false; interiorVisitNow = { key: 'cyber' }; let n = 0; researchMachine = () => { n++; }; for (let i = 0; i < 9; i++) easyRead(); return n; })()`));
-  assert.equal(n(8), 3); assert.equal(n(15), 6);
+  assert.equal(n(8), 5); assert.equal(n(15), 6);
 });

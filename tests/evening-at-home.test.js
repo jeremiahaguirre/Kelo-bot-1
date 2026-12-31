@@ -28,10 +28,10 @@ test('early to bed when everything rests: not by day, not twice a night, not two
     return { day: due(20, 12), evening: due(21.5, 12), nap: due(21.5, 2.3), justUp: due(21.2, 1), twice: due(23.7, 2.5), small: due(1, 3) };`);
   assert.deepEqual(r, { day: false, evening: true, nap: true, justUp: false, twice: false, small: false });
 });
-test('of an evening he reads his book once, then sits on his sofa for one long rest; by day neither', async () => {
-  const r = await js(`let read = 0; readABook = async (l, o) => { read++; return { ok: true }; }; canTryKey = () => true; tryKey = (k, f) => f(); const at = hour => { worldNow = () => ({ hour, isNight: hour >= 21, season: 'Summer' }); };
-    state.activityCooldowns = {}; const o = []; at(15); o.push(easyBook(), easySitMs('home')); at(20); o.push(easyBook(), easyBook(), easySitMs('home'), easySitMs('lake')); return [o, read];`);
-  assert.deepEqual(r, [[false, 600000, true, false, 1200000, 600000], 1]);
+test('of an evening he reads his book once, then sits on his sofa for one long rest; by day a few pages, and in the morning a quarter of an hour at a time (BUG-788)', async () => {
+  const r = await js(`const read = []; readABook = async (l, o) => { read.push(o.turns); return { ok: true }; }; canTryKey = () => true; tryKey = (k, f) => f(); const at = hour => { worldNow = () => ({ hour, isNight: hour >= 21, season: 'Summer' }); };
+    state.activityCooldowns = {}; const o = []; at(9); o.push(easySitMs('home'), easySitMs('lake')); at(15); o.push(easyBook(), easyBook(), easySitMs('home')); state.activityCooldowns = {}; at(20); o.push(easyBook(), easyBook(), easySitMs('home'), easySitMs('lake')); return [o, read];`);
+  assert.deepEqual(r, [[450000, 450000, true, false, 600000, true, false, 1200000, 600000], [16, 48]]);
 });
 test('the book rests three hours, and it was the sofa too', async () => {
   const r = await js(`const D = Date.now; let t = D(); Date.now = () => t; readABook = async () => ({ ok: true }); canTryKey = () => true; tryKey = (k, f) => f(); worldNow = () => ({ hour: 22, isNight: true, season: 'Summer' }); state.activityCooldowns = {};

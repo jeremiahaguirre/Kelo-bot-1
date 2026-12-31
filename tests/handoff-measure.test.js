@@ -39,3 +39,9 @@ test('a cello and a guitar lie on their back; a flag pole as before', () => {
   assert.ok(up('A cello') > 0.99 && up('An acoustic guitar') > 0.99);
   assert.ok(up('A flag pole') < -0.99);
 });
+
+test('something as high as his knee, set down on the ground: in a half squat by its upper half, its near side clear of him (his head was in the Mushroom Dome)', () => {
+  const o = new THREE.Group(), m = new THREE.Mesh(new THREE.BoxGeometry(1, 0.9, 1)); m.position.y = 0.45; o.add(m); keloGroup.add(o); o.position.set(0, 1, 0.8);
+  H.keloHand.down = null; H.keloHandoffDown(o, {}); const D = H.keloHand.down; assert.ok(D.upper); assert.ok(D.to.z - 0.5 > 0.3, 'its near side at ' + (D.to.z - 0.5));
+  D.t = D.contact; H.keloHandoffSides(o, D.contact, D.t, D.to, o.userData); assert.ok(H._hoL.y > 0.5, 'his hands at ' + H._hoL.y); D.t = 0; H.keloHandoffSides(o, D.contact, 0, D.to, o.userData); assert.ok(Math.abs(H._hoL.y - 0.9 * 0.45) < 1e-6); H.keloHand.down = null; keloGroup.remove(o);
+});

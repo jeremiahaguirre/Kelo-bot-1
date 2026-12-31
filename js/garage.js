@@ -569,7 +569,7 @@ registerWorkshopMachine({
         // (a wheel off the hub into his hands, to the tire changer; a rotor for the brake lathe)
         const tc = hallMachineModel(service === 'tires' ? 'tirechanger' : 'brakelathe'), tu = tc && tc.userData;
         const part = tu && (service === 'tires' ? tu.sideWheel || tu.wheel : tu.rotor);
-        if (part) { ctx.say(service === 'tires' ? 'Lifting the wheel off the hub' : 'Taking the rotor off the hub'); const w = service === 'tires' ? hallWheelNear() : null, hub = w ? null : hallLugPoint(); if (hub) hub.y -= 0.3; /* (the rotor's foot: it comes off the hub itself, not off the fender) */ await garageTake(part, w || hub || garageCarSide(), ctx, w ? { step: 0.85, way: new THREE.Vector3(-0.75, 0, 0) } : null); if (w && carriedObject) { wnTrip.wheelOff = w.name; hallVehicleParts(vehicleMeshes[v.id]); } }
+        if (part) { ctx.say(service === 'tires' ? 'Lifting the wheel off the hub' : 'Taking the rotor off the hub'); const w = service === 'tires' ? hallWheelNear() : null, hub = w ? null : hallLugPoint(); if (hub) hub.y -= 0.3; /* (the rotor's foot: it comes off the hub itself, not off the fender) */ await garageTake(part, w || hub || garageCarSide(), ctx, w ? { step: 0.85, way: new THREE.Vector3(-0.3, 0, 0) } : null); if (w && carriedObject) { wnTrip.wheelOff = w.name; hallVehicleParts(vehicleMeshes[v.id]); } }
         return true;
       });
     }

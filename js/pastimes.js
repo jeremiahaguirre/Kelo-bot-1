@@ -199,7 +199,7 @@ async function goFishing(originLabel = 'Gone Fishing') {
       }
       state.isPracticing = true;
       const props = new THREE.Group();
-      let rod = null, fishReach = null;
+      let rod = null, fishReach = null, caught = '';
       try {
         const spot = PASTIME_SPOTS.dock;
         state.currentLocKey = 'custom';
@@ -219,7 +219,7 @@ async function goFishing(originLabel = 'Gone Fishing') {
         const rodHands = { l: new THREE.Vector3(), r: new THREE.Vector3() };
         // (the fish by its lip in the hand at his -x side, the rod in the other: it hung in the air before him, on no line and in no hand)
         let lip = null; const lipAt = new THREE.Vector3(), lipHold = out => keloGroup.localToWorld(out.set(-0.4, 1.46, 0.5));
-        fishReach = () => (!rod.parent ? null : lip ? { r: rod.localToWorld(rodHands.r.set(0, 0.1, 0)), l: lipAt.copy(lip), own: true, gl: 0.75 } : { r: rod.localToWorld(rodHands.r.set(0, 0.1, 0)), l: rod.localToWorld(rodHands.l.set(0, 0.34, 0)) });
+        let both = null; fishReach = () => (!rod.parent ? null : both ? both : lip ? { r: rod.localToWorld(rodHands.r.set(0, 0.1, 0)), l: lipAt.copy(lip), own: true, gl: 0.75 } : { r: rod.localToWorld(rodHands.r.set(0, 0.1, 0)), l: rod.localToWorld(rodHands.l.set(0, 0.34, 0)) });
         if (typeof setKeloReach === 'function') setKeloReach(fishReach);
         const rodBack = async () => {   // (back in its stand; the line in, the clips let go of it first)
           if (!stand || rod.parent !== keloGroup) return;
@@ -396,10 +396,10 @@ async function goFishing(originLabel = 'Gone Fishing') {
         if (keep && hungry && !featureOn('cooking')) {
           const taste = typeof tasteFood === 'function' ? tasteFood(fish.name) : { text: `The ${fish.name} tastes rich and flaky.` };
           state.fullness = Math.min(100, state.fullness + 25);
-          what = `I was hungry, so I cooked it over a little flame on the shore and ate it. ${taste.text}`;
+          what = `I was hungry, so I ate some of it right there on the dock. The rest is in my pack. ${taste.text}`;
           state.fishLog.unshift({ fish: fish.name, kg, at: Date.now(), fate: 'eaten' });
         } else if (keep) {
-          what = 'I kept it for the stove, to cook a proper meal.';
+          what = 'I kept it for the stove, to cook a proper meal. Into my pack with it.';
           state.fishLog.unshift({ fish: fish.name, kg, at: Date.now(), fate: 'kept' });
         } else {
           what = 'I wasn\'t hungry, so I slipped it back into the water and watched it swim away.';
@@ -417,7 +417,7 @@ async function goFishing(originLabel = 'Gone Fishing') {
           });
         }
         if (state.fishLog.length > 30) state.fishLog.length = 30;
-        state.speechBubble = what;
+        state.speechBubble = keep && hungry && !featureOn('cooking') ? 'I am hungry. This one is my dinner.' : what;
         state.happiness = Math.min(100, state.happiness + 8);
         state.wonderLevel = Math.min(100, state.wonderLevel + 6);
         wishDiary(originLabel, `🎣 Caught a ${fish.name}`, `Dear Diary, I went fishing at the lake and caught a ${fish.name}, about ${kg} kilograms and ${lenM} centimetres long. ${fish.fact} ${what}`, 'the lake edge');
@@ -426,7 +426,27 @@ async function goFishing(originLabel = 'Gone Fishing') {
         savePersistentBrainState();
         renderAllUI();
         await pastimeWait(2500);
+        // (kept, it hangs from his free hand while the other puts the rod back, then he takes it in both and it goes into his pack, or he eats it: it was gone with the rod)
+        const mine = keep && fishMesh.visible && typeof setCarriedObject === 'function';
         await rodBack();
+        if (mine) {
+          const eats = hungry && !featureOn('cooking');
+          if (eats) {   // (across him in both hands, up to his mouth for a bite and down again, three times)
+            state.moodTitle = `Eating the ${fish.name} on the dock`.slice(0, 80); renderAllUI();
+            const p0 = fishMesh.position.clone(), q0 = fishMesh.quaternion.clone(), q1 = new THREE.Quaternion().setFromEuler(new THREE.Euler(0, state.botRotY, 0)), at = new THREE.Vector3(), up = new THREE.Vector3(), axis = new THREE.Vector3(Math.cos(state.botRotY), 0, -Math.sin(state.botRotY)), l = new THREE.Vector3(), r = new THREE.Vector3(), S = 7200;
+            await pastimeAnimate(S, u => {
+              const t = u * S / 1000, e = smoothstep(t / 0.9), bite = t < 1 ? 0 : 0.5 - 0.5 * Math.cos((t - 1) / 2 * Math.PI * 2);
+              keloGroup.localToWorld(at.set(0, 1.3, 0.55)); keloMouth.getWorldPosition(up); up.x += Math.sin(state.botRotY) * 0.05; up.z += Math.cos(state.botRotY) * 0.05; up.y -= 0.04;
+              fishMesh.position.lerpVectors(p0, at.lerp(up, bite), e); fishMesh.quaternion.copy(q0).slerp(q1, e);
+              l.copy(fishMesh.position).addScaledVector(axis, -0.55 * hung); r.copy(fishMesh.position).addScaledVector(axis, 0.55 * hung); if (t < 0.6) l.lerp(mouth, 1 - smoothstep(t / 0.6)); both = { l, r, gl: 0.5, gr: 0.5, al: axis, ar: axis, own: true };
+            });
+            state.speechBubble = what; renderAllUI();
+          }
+          fishMesh.userData.itemName = caught = `A ${fish.name}`; if (typeof clearKeloReach === 'function') clearKeloReach(fishReach); lip = both = null;
+          setCarriedObject(fishMesh, 0, { lies: true }); await keloHandoffSettled();
+          state.moodTitle = `The ${eats ? 'rest of the ' : ''}${fish.name} into his pack`.slice(0, 80); renderAllUI(); setCarriedObject(null, 0, { pack: true });
+          await keloHandoffSettled();
+        }
         return true;
       } finally {
         // (broken off: the rod is back in its stand all the same)
@@ -438,6 +458,7 @@ async function goFishing(originLabel = 'Gone Fishing') {
         } else if (rod) { if (rod.parent) rod.parent.remove(rod); pastimeDisposeGroup(rod); }
         if (typeof keloDoing === 'function') keloDoing(null);
         if (fishReach && typeof clearKeloReach === 'function') clearKeloReach(fishReach);
+        if (typeof carriedObject !== 'undefined' && carriedObject && carriedObject.userData.itemName === caught) setCarriedObject(null, 0, { stow: true });   // (called away with the fish in his hands)
         scene.remove(props);
         pastimeDisposeGroup(props);
         state.isPracticing = false;

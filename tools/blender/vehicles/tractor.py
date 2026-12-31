@@ -82,7 +82,7 @@ for s in both():
     loft([[(RX+q*math.cos(math.radians(a)), RR+q*math.sin(math.radians(a)), z) for q, z in ((.62, .628), (1.02, .628), (1.02, .695), (.62, .640))] for a in range(31, 161, 13)], D)
     with wall(RX+.10, 1.944, 1.10, 'y'): box(-.07, .07, -.05, .05, -.004, .02, B, 0); box(-.055, .055, -.035, .035, .018, .055, 'lamp_amber', .008)
     with at(RX+1.015*math.cos(math.radians(150)), RR+1.015*math.sin(math.radians(150)), 1.02), wall(0, 0, 0, '-x'): box(-.13, .13, -.055, .055, -.03, .030, B, 0); box(-.12, -.01, -.042, .042, .028, .040, 'lamp_red', 0); box(.01, .12, -.042, .042, .028, .040, 'lamp_amber', 0)
-linkage(-1.86, -2.28, .70, .24, .42, 1.22, D)
+linkage(-1.98, 1.26, -1.55, .66, .75, .40, -2.30, D)
 box(-1.98, -1.84, .74, 1.36, -.26, .26, D, .015)
 for i in range(4):
     for y in (1.02, 1.10): cyl((-1.97, y, -.12+i*.08+.0), (-2.02, y, -.12+i*.08), .022, ('knob_red', 'bit_steel', 'bit_green', 'lever_yellow')[i], seg=8)

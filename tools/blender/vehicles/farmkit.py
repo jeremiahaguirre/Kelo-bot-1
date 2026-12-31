@@ -17,9 +17,24 @@ def arc_fender(cx, cy, r, a0, a1, z0, z1, m, n=12, lip=.055, t=.022, brace=None)
     """A mudguard round a wheel from a0 to a1 degrees, z0 its inner edge, a lip turned down at the outer one; brace: arms in to that z."""
     f = lambda a: [(cx + q*math.cos(a), cy + q*math.sin(a), z) for q, z in ((r, z0), (r+t, z0), (r+t, z1-.012), (r+t-.012, z1), (r-lip, z1), (r-lip, z1-.012), (r, z1-.016))]
     loft([f(math.radians(a0 + (a1-a0)*i/n)) for i in range(n+1)], m)
-def linkage(x0, x1, y_low, z0, z1, y_top, m='frame_dark'):
-    """The three-point linkage behind: two lower links with ball ends, lift arms and rods over them, the top link in its bracket."""
-    for s in both():
-        loft([[(x, y-.040, z-.016), (x, y-.040, z+.016), (x, y+.040, z+.016), (x, y+.040, z-.016)] for x, y, z in ((x0, y_low+.10, z0), ((x0+x1)/2, y_low+.04, (z0+z1)/2), (x1+.05, y_low, z1))], m); cyl((x1+.05, y_low, z1-.030), (x1+.05, y_low, z1+.030), .050, 'steel', seg=10); cyl((x0+.02, y_low+.10, z0-.04), (x0+.02, y_low+.10, z0+.04), .035, 'steel', seg=8)
-        h = y_top + .16; loft([[(x, y-.03, z0-.022), (x, y-.03, z0+.022), (x, y+.03, z0+.022), (x, y+.03, z0-.022)] for x, y in ((x0+.08, h), ((x0+x1)/2, h+.03))], m); cyl(((x0+x1)/2, h+.02, z0), ((x0+x1)/2, y_low+.04, (z0+z1)/2), .018, 'steel', seg=8); cyl(((x0+x1)/2, (h+y_low)/2-.07, (3*z0+z1)/4), ((x0+x1)/2, (h+y_low)/2+.09, (3*z0+z1)/4), .030, m, seg=8)
-    cyl((x0+.02, y_top, 0), (x1+.10, y_top-.10, 0), .020, 'steel', seg=8); cyl(((x0*2+x1)/3, y_top-.033, 0), ((x0+x1*2)/3, y_top-.066, 0), .032, m, seg=10); cyl((x1+.10, y_top-.10, -.03), (x1+.10, y_top-.10, .03), .038, 'steel', seg=10); box(x0-.03, x0+.06, y_top-.06, y_top+.06, -.05, .05, m, 0)
+def linkage(tx, ty, px, py, long, zp, hx, m='frame_dark', zb=.4825):
+    """The three-point linkage behind, its parts on pivots of their own (js/farmhitch.js moves them): ctl_link_low, the two lower links from (px, py, +-zp) to
+    their balls `long` behind it, +-zb apart (the pins of every tool: farmtoolkit.py); ctl_link_lift, the lift arms over them; ctl_link_rod, the rods between;
+    ctl_link_top, the top link from its bracket (tx, ty), drawn as long as from there to the mast's pin at the hitch hx."""
+    ly = ty + .12; a = long*.5
+    with same(steel=m):
+        box(tx-.03, tx+.06, ty-.07, ly+.05, -.05, .05, m, 0); cyl((px-long*.12, ly, -zp-.05), (px-long*.12, ly, zp+.05), .040, m, seg=10)
+        for s in both(): box(px-.05, px+.09, py-.07, py+.08, zp-.045, zp+.030, m, .008)
+        with on(empty('ctl_link_low', (px, py, 0))):
+            for s in both():
+                loft([[(x, y-h, z-.016), (x, y-h, z+.016), (x, y+h, z+.016), (x, y+h, z-.016)] for x, y, z, h in ((.02, 0, zp, .035), (-long*.5, .01, (zp+zb)/2, .050), (-long+.03, 0, zb, .036))], m)
+                cyl((-long, 0, zb-.030), (-long, 0, zb+.030), .055, 'steel', seg=12); cyl((0, 0, zp-.04), (0, 0, zp+.04), .032, 'steel', seg=8)
+        with on(empty('ctl_link_lift', (px-long*.12, ly, 0))):
+            for s in both(): loft([[(x, -.034*k, zp-.02), (x, -.034*k, zp+.02), (x, .034*k, zp+.02), (x, .034*k, zp-.02)] for x, k in ((.05, 1.5), (-a*.7, 1), (-long*.38-.03, .8))], m)
+        with on(empty('ctl_link_rod', (px-long*.5, py, 0))):
+            h = ly - py; z = (zp+zb)/2
+            for s in both(): cyl((0, 0, z), (0, h, zp), .016, 'steel', seg=8); cyl((0, h*.35, z), (0, h*.66, zp), .030, m, seg=8); cyl((0, 0, z-.03), (0, 0, z+.03), .028, 'steel', seg=8); cyl((0, h, zp-.03), (0, h, zp+.03), .026, 'steel', seg=8)
+        d = math.hypot(tx - hx, .15)
+        with on(empty('ctl_link_top', (tx, ty, 0))):
+            cyl((0, 0, 0), (-d, 0, 0), .019, 'steel', seg=8); cyl((-d*.27, 0, 0), (-d*.73, 0, 0), .032, m, seg=10); cyl((-d*.5, 0, 0), (-d*.5, .10, 0), .008, 'steel', seg=6)
+            for x in (0, -d): cyl((x, 0, -.028), (x, 0, .028), .040, 'steel', seg=10)

@@ -334,6 +334,7 @@ function keloHandoffFinishDown(D, early) {
         obj.position.copy(parent === scene ? w : parent.worldToLocal(w));
       }
       H.down = null;
+      if (!D.real && typeof scatPressGrass === 'function') scatPressGrass(obj);   // (js/scatter.js: no grass stands up through it)
       if (D.real) keloHandoffDispose(obj);
       else if (typeof D.placed === 'function') { try { D.placed(obj); } catch (e) { console.warn('placed', e); } }
       else if (typeof trolleyToteStays === 'function' && trolleyToteStays(obj)) { /* the supply tote: it stands there until he comes for it, js/loadingbays.js */ }
@@ -462,10 +463,12 @@ const KELO_KEEP = { wide: 0.62, on: 0.25, off: 0.3, slack: 0.12 };
 // Taken from high up or low down, it comes to where he carries things, his forearms out level before him: his palms stayed where
 // they had taken it, and he walked about with the casting notice held up over his eyes (BUG-740)
 function keloKeepSettle(K, obj, dt) {
-      const bars = Boolean(obj.userData.handBars), up = bars ? 0.3 : 0.38, out = up + (bars ? 0.62 : 1.05), L = KELO_FOREARM + KELO_PALM * 0.5, y = KELO_SHOULDER.y - KELO_UPPER_ARM * Math.cos(up) - L * Math.cos(out), z = KELO_UPPER_ARM * Math.sin(up) + L * Math.sin(out);
-      if (K.to !== obj) { K.to = obj; K.off = Math.abs((K.l.y + K.r.y) / 2 - y) > KELO_KEEP.slack; }
+      // (a crate by its hand holes: against his belly, his elbows bent, its foot about as high as his knee comes up. Lower down it was 5 cm in his thigh, and held off that his
+      // arms were too short: his hands lay 9 cm behind the holes)
+      const G = keloGrips(obj), bars = Boolean(obj.userData.handBars && G), up = 0.38, out = up + 1.05, L = KELO_FOREARM + KELO_PALM * 0.5, y = bars ? KELO_STRIDE_Y - 0.19 + G.hold.y : KELO_SHOULDER.y - KELO_UPPER_ARM * Math.cos(up) - L * Math.cos(out), z = KELO_UPPER_ARM * Math.sin(up) + L * Math.sin(out);
+      if (K.to !== obj) { K.to = obj; K.off = bars || Math.abs((K.l.y + K.r.y) / 2 - y) > KELO_KEEP.slack; }
       if (!K.off) return;
-      const goal = Math.max(z, KELO_CHEST + keloCarrySize(obj).z / 2), G = keloGrips(obj);   // (by the faces he found, keloGrips: they are where they are, only its height comes)
+      const goal = Math.max(z, KELO_CHEST + keloCarrySize(obj).z / 2);   // (by the faces he found, keloGrips: they are where they are, only its height comes)
       for (const p of [K.l, K.r]) { p.y = dampTo(p.y, y, 4, dt); if (!G) p.z = dampTo(p.z, goal, 4, dt); }
     }
 const keloKeepPoint = (K, p, out) => { out.copy(p); out.z += K.shift || 0; return keloGroup.localToWorld(out); };

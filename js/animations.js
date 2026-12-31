@@ -718,7 +718,8 @@ function keloCarryCentre(obj) {
     }
 
 // How far his palms are out with what he carries as he walks (js/kelo-handoff.js keloHandoffKeep): it hangs between them, and is not to run off before them
-const keloHeldShift = () => (typeof keloHand !== 'undefined' && keloHand.keep && keloHand.keep.on ? keloHand.keep.shift || 0 : 0);
+// (s0: as far out as it was when his palms' places on it were taken. Left out, a crate he took walking ran 6 cm on before them)
+const keloHeldShift = () => { const K = typeof keloHand !== 'undefined' && keloHand.keep; return K && K.on ? (K.shift || 0) + 0.1 * (K.s0 || 0) : 0; };
 // Getting up from a seat or down on it he leans over what he has between his palms: his chest comes that much further out at its height (an empty salad bowl
 // went 7 cm into it)
 function keloSeatLean(y) {

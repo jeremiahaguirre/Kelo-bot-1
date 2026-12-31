@@ -909,7 +909,7 @@ function keloApplyReach(t, dt, ctx) {
         const gn = mode === 'world' && worldTg && !isBoth ? (s < 0 ? keloGripNow.nl : keloGripNow.nr) : null; if (gn) { if (gk === null) gk = 0.08; ga = gn; }
         const rail = s > 0 && mode === 'handoff' && typeof keloLongFist === 'function' ? keloLongFist() : null; if (rail) { gk = 0.88; ga = rail; }   // (a ladder at his side, js/longtools.js)
         // (the forklift's lever and rim, js/cabcontrols.js cabAlongLever; a crate's bars, js/kelo-handoff.js keloHandoffBar)
-        const run = mode === 'ride' ? (s < 0 ? rideTg.al : rideTg.ar) : mode === 'handoff' && !rail && typeof keloHandoffBar === 'function' ? keloHandoffBar() : null; if (run) { gk = mode === 'ride' ? 0.8 : 0.72; ga = run; }
+        const run = mode === 'ride' ? (s < 0 ? rideTg.al : rideTg.ar) : mode === 'handoff' && !rail && typeof keloHandoffBar === 'function' ? keloHandoffBar() : null; if (run) { gk = mode === 'ride' ? 0.8 : 0.72; ga = run; } if (hand) hand.userData.thumbOver = run && mode === 'handoff' ? W : 0;
         // (no grip from the step: what his hand is at says it, js/kelo-grip.js)
         const own = gk === null && mode === 'world' && worldTg && !isBoth && typeof keloGrabFor === 'function' ? keloGrabFor(s < 0 ? 'L' : 'R', keloReach.fn, p, dt, W) : null;
         if (hand) hand.userData.palmShift = own && own.shift && own.w > 0.02 ? _igSh[s < 0 ? 0 : 1].copy(own.shift).multiplyScalar(own.w) : null;

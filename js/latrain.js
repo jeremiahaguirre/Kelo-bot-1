@@ -281,11 +281,14 @@ function* laBuildCarSteps(cab, label) {   // (piece by piece: both cars in one f
           laBox(g, len, sill - 0.75, 0.12, M.body, mid, (sill + 0.75) / 2, z);
           laBox(g, len, 0.34, 0.13, M.stripe, mid, sill - 0.32, z + sd * 0.01);
           laBox(g, len, top - head, 0.12, M.body, mid, (head + top) / 2, z);
+          // (lined inside, js/insidecam.js: on the bare outside paint the ceiling's lamp stood as a white patch)
+          laBox(g, len, sill - F, 0.01, M.wall, mid, (F + sill) / 2, z - sd * 0.064, { shadow: false });
+          laBox(g, len, top - head, 0.01, M.wall, mid, (head + top) / 2, z - sd * 0.064, { shadow: false });
           // overhead luggage rack inside above windows
           laBox(g, len - 0.3, 0.04, 0.42, M.rail, mid, head + 0.12, z - sd * 0.28, { shadow: false });
           // window piers and glass
           const nWin = Math.max(1, Math.round(len / 2.6)), step = len / nWin;
-          for (let k = 0; k <= nWin; k++) laBox(g, 0.26, head - sill, 0.12, M.body, a + k * step, (sill + head) / 2, z);
+          for (let k = 0; k <= nWin; k++) { laBox(g, 0.26, head - sill, 0.12, M.body, a + k * step, (sill + head) / 2, z); laBox(g, 0.262, head - sill, 0.01, M.wall, a + k * step, (sill + head) / 2, z - sd * 0.064, { shadow: false }); }
           const glass = new THREE.Mesh(new THREE.PlaneGeometry(len - 0.1, head - sill), M.glass);
           glass.position.set(mid, (sill + head) / 2, z + sd * 0.02);
           glass.rotation.y = sd > 0 ? 0 : Math.PI;
@@ -293,6 +296,7 @@ function* laBuildCarSteps(cab, label) {   // (piece by piece: both cars in one f
         }
         // above each door
         doors.forEach(d => laBox(g, C.doorW, top - (F + C.doorH), 0.12, M.body, d, (F + C.doorH + top) / 2, z));
+        doors.forEach(d => laBox(g, C.doorW, top - (F + C.doorH), 0.01, M.wall, d, (F + C.doorH + top) / 2, z - sd * 0.064, { shadow: false }));
         doors.forEach(d => laBox(g, C.doorW + 0.3, 0.06, 0.02, M.accent, d, F + C.doorH + 0.08, z + sd * 0.07));
       });
       yield;
@@ -353,6 +357,7 @@ function* laBuildCarSteps(cab, label) {   // (piece by piece: both cars in one f
           g.add(nose);
         } else {
           laBox(g, 0.12, top - 0.75, W - 0.12, M.body, x, (top + 0.75) / 2, 0);
+          laBox(g, 0.01, H, W - 0.24, M.wall, x - sd * 0.064, F + H / 2, 0, { shadow: false });
           // gangway door (a window in it) inside
           laBox(g, 0.05, 2.6, 1.3, M.doorGlass, x - sd * 0.07, F + 1.6, 0, { shadow: false });
         }
@@ -377,7 +382,7 @@ function* laBuildCarSteps(cab, label) {   // (piece by piece: both cars in one f
           });
         });
         // a little table under the windows between facing rows
-        [-1, 1].forEach(side => laBox(g, 0.7, 0.06, 0.4, M.seatTrim, c, F + 0.9, side * (hw - 0.4)));
+        [-1, 1].forEach(side => laBox(g, 0.7, 0.06, 0.49, M.seatTrim, c, F + 0.9, side * (hw - 0.36)));
       });
       // Yellow lines on the floor at each door
       doors.forEach(d => laBox(g, C.doorW, 0.012, 0.12, M.floorLine, d, F + 0.006, 0, { shadow: false }));
@@ -390,7 +395,8 @@ function* laBuildCarSteps(cab, label) {   // (piece by piece: both cars in one f
           leaf.userData.laKeep = true;
           const w = C.doorW / 2;
           laBox(leaf, w - 0.02, C.doorH, 0.07, M.body, 0, C.doorH / 2, 0);
-          laBox(leaf, w - 0.3, 1.5, 0.08, M.doorGlass, 0, C.doorH * 0.62, 0, { shadow: false });
+          laBox(leaf, w - 0.02, C.doorH, 0.01, M.wall, 0, C.doorH / 2, -side * 0.038, { shadow: false });
+          laBox(leaf, w - 0.3, 1.5, 0.08 + 0.02, M.doorGlass, 0, C.doorH * 0.62, 0, { shadow: false });
           laBox(leaf, w - 0.02, 0.1, 0.08, M.stripe, 0, 0.95, 0);
           leaf.userData.closedX = d + lr * w / 2;
           leaf.userData.openX = d + lr * (w / 2 + w - 0.1);

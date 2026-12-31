@@ -18,7 +18,7 @@ body = begin(); glass(0xa9c4d8, .26)
 U = 1.6
 HUB, RR, TX, TY, TR, TZ, SZ = 2.62, 3.835, -4.39, 1.55, .535, .22, .95
 P, W, B, S, A = 'paint_blue', 'paint_white', 'black', 'steel', 'alu'
-colour('paint_blue', 0x1f55d6, .3, .3); colour('lamp_green', 0x16a34a, 0, .3); colour('lamp_red', 0xd81e1e, 0, .3)
+colour('paint_blue', 0x1f55d6, .3, .3); colour('lining', 0x9aa0a6, 0, .85); colour('lamp_green', 0x16a34a, 0, .3); colour('lamp_red', 0xd81e1e, 0, .3)
 R = math.radians; D = 'frame_dark'
 
 # --- The cabin: one skin over cross sections along x, its cells painted or glass; lines between them are the doors' joints and frames
@@ -67,7 +67,7 @@ def leaf(real):
     # the pitot side's step, and the navigation lamp on the belly's edge
     x, y, z = pt(.2, -30); box(x-.05, x+.04, y-.018, y+.018, z-.01, z+.018, B, .006); box(x-.03, x+.03, y-.012, y+.012, z+.012, z+.032, 'lamp_green' if real else 'lamp_red', .006)
     if real:
-        skin(XS, TH, (lambda *q: leafs(*q) and kind(*q) != 'glass', 'console_grey'), -THK, True); rim(0, -THK, P, True)
+        skin(XS, TH, (lambda *q: leafs(*q) and kind(*q) != 'glass', 'lining'), -THK, True); rim(0, -THK, P, True)
         look_sweep([Vector(pt(*q, -THK)) for q in ((-.29, 8), (0, 8), (.25, 8), (.50, 8), (.50, 20), (.50, 33), (.50, 46), (.50, 58), (.25, 58), (0, 58), (-.29, 58), (-.29, 46), (-.29, 33), (-.29, 20), (-.29, 8))], .006, 'rubber', 4)
         # the pull rail under the window, on two feet
         rail([(PULL[0], PULL[2], PULL[3]+.055), (PULL[0], PULL[2], PULL[3]), (PULL[1], PULL[2], PULL[3]), (PULL[1], PULL[2], PULL[3]+.055)], .010, B, .02)
@@ -82,7 +82,9 @@ for z0 in (-.075, .075):      # the landing lamps in the chin
     with at(1.312, .845, z0, rz=-24):
         with wall(0, 0, 0, 'x'): lathe([(.052, -.03), (.052, .010), (.044, .012)], B, seg=14, cap=False); lathe([(.044, .006), (0, .012)], 'lamp_white', seg=12, cap=False)
 rail([(1.30, .90, 0), (1.31, .86, 0), (1.345, .86, 0)], .007, S, .01)
-bulk = [pt(-.55, a) for a in (-90, -66, -50, -27, -7, 8, 33, 58, 78, 90)]; plate(bulk + [(x, y, -z) for x, y, z in bulk[-2:0:-1]], .012, 'console_grey')
+# (from inside, js/insidecam.js: the shell is lined, and the wall behind the seats meets it all round; its few corners left slits of sky)
+for s in both(): skin(XS, TH, (lambda *q: kind(*q) != 'glass' and not (s > 0 and leafs(*q)), 'lining'), -.012, True)
+bulk = [pt(-.55, a) for a in TH]; plate(bulk + [(x, y, -z) for x, y, z in bulk[-2:0:-1]], .012, 'lining')
 
 # --- The engine under the cowling: crankcase, four finned cylinders, exhaust, the fan in its shroud, the belts, the frame of tubes
 box(-1.13, -.60, .80, 1.10, -.13, .13, A, .03); box(-1.05, -.66, .70, .81, -.10, .10, D, .02)
@@ -109,7 +111,8 @@ for s in both():
     with at(-.72, 1.945, .33, rx=48): lathe([(.05, -.02), (.05, .012), (.04, .02), (0, .02)], S, 'y', seg=14, cap=False); lathe([(.066, -.02), (.066, .004), (.05, .005)], 'decal_red', 'y', seg=14, cap=False)
 def foil(y, x0, x1, w):   # a teardrop, round in front
     return [(x1 - (x1-x0)*t, y, w*z) for t, z in ((0, 0), (.04, .55), (.14, .9), (.30, 1), (.60, .68), (1, .03), (1, -.03), (.60, -.68), (.30, -1), (.14, -.9), (.04, -.55))]
-loft([foil(*q) for q in ((1.90, -.98, .20, .17), (2.10, -.80, .19, .155), (2.24, -.56, .15, .12), (2.38, -.32, .11, .085), (2.45, -.24, .08, .06))], P)
+# (its foot stands on the roof and goes down behind the cabin only: it hung 20 cm into the cabin over the seats)
+loft([[(x, y if x < -.56 else 1.074 + 1.04*(1 - (abs(z)/.58)**2.4)**(1/2.4), z) for x, y, z in foil(1.90, -.98, .20, .17)]] + [foil(*q) for q in ((2.13, -.80, .19, .155), (2.24, -.56, .15, .12), (2.38, -.32, .11, .085), (2.45, -.24, .08, .06))], P)
 box(-.40, -.30, 2.05, 2.30, -.012, .012, P, 0)
 cyl((0, 2.38, 0), (0, HUB-.035, 0), .030, S, seg=12); lathe([(.05, 0), (.115, .005), (.115, .03), (.05, .035)], A, 'y', 0, 2.415, 0, 18)
 

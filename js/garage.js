@@ -37,7 +37,7 @@ function garageGlbSize(scene) {
       return { w: +(s.x * WOOD_U).toFixed(3), h: +(s.y * WOOD_U).toFixed(3), d: +(s.z * WOOD_U).toFixed(3) };
     }
 // The loaded model with its moving parts by name in userData (the drawn stand-in only if the file did not load)
-const GARAGE_MODEL_PARTS = ['turntable', 'wheel', 'sideWheel', 'column', 'mountHead', 'breaker', 'gauge', 'shaft', 'hood', 'arbor', 'rotor', 'bits', 'boom', 'hook', 'engine', 'ram', 'door', 'basket', 'fan', 'jack', 'pot', 'impact', 'gun', 'tip', 'head', 'jaw', 'crank'];
+const GARAGE_MODEL_PARTS = ['turntable', 'wheel', 'sideWheel', 'column', 'mountHead', 'breaker', 'gauge', 'shaft', 'hood', 'arbor', 'rotor', 'bits', 'boom', 'hook', 'engine', 'ram', 'door', 'basket', 'fan', 'jack', 'pot', 'impact', 'gun', 'tip', 'head', 'jaw', 'crank', 'lever'];
 function garageModel(key, drawn) {
       const rec = typeof garageGlb === 'function' ? garageGlb(`garage-${key}.glb`) : { scene: null };
       if (!rec.scene) return drawn();
@@ -290,6 +290,24 @@ const GARAGE_REACH_STEP = 0.4, GARAGE_SIDE_STEP = 0.7, GARAGE_SIDE_LEAST = 0.62;
 async function garageStepBack(ctx, p, room) {
       const g = ctx.site.group.position, k = keloGroup.position, dx = k.x - p.x, dz = k.z - p.z, d = Math.hypot(dx, dz); if (!(d > 0.05 && d < room - 0.05) || typeof ctx.walk !== 'function') return;
       try { await ctx.walk(p.x + dx / d * room - g.x, p.z + dz / d * room - g.z); } catch (e) { /* (no room behind him either) */ }
+    }
+// At the shop press: one hand on the pump's lever, stroke by stroke, the other on the plate beside the bearing; the ram comes down a little with each stroke and goes
+// up again when it is home. (He held both hands before his face for the whole step, the press worked by itself.) lever: the pin, grip: its grip's middle, metres from the pin
+const PRESS_PUMP = { grip: [0, 0.153, 0.222], rest: -0.1, swing: 0.34, stroke: 1.4, down: 9, up: 1.6, travel: 0.15, plate: [-0.13, 0.855, 0.075] };
+function garagePressAt(t) {
+      const P = PRESS_PUMP, all = P.stroke * P.down + P.up, c = t % all, n = c / P.stroke, up = c > P.stroke * P.down ? smoothstep((c - P.stroke * P.down) / P.up) : 0, i = Math.min(P.down, Math.floor(n)), f = i < P.down ? n - i : 0;
+      const push = f < 0.45 ? smoothstep(f / 0.45) : 1 - smoothstep((f - 0.45) / 0.55);
+      return { lever: P.rest + P.swing * push, ram: -P.travel * (i + (f < 0.45 ? push : f ? 1 : 0)) / P.down * (1 - up) };
+    }
+async function garagePressWork(ctx, u) {
+      const title = 'Pressing new bearings in', say = 'A bit of oil, square in its seat, and stroke by stroke until it stops.', m = u.glb, L = u.lever, P = PRESS_PUMP;
+      if (!m || !L || typeof wshHands !== 'function') return garageStep(ctx, () => garageNear(ctx.model, 1.3), title, 3000, k => garageMove(u.ram, 'y', -Math.sin(k * Math.PI) * 0.15 * 3 / (u.unit || 1)), say);
+      const l = new THREE.Vector3(), r = new THREE.Vector3(), ax = new THREE.Vector3(), up = new THREE.Vector3(0, 1, 0), ran = keloClock();
+      const grip = () => { L.updateWorldMatrix(true, false); L.localToWorld(l.fromArray(P.grip)); return l; }, pose = () => { const g = grip(), p = indoorTrip.pos; reachPose(g.y - p.y, Math.hypot(g.x - p.x, g.z - p.z) * 0.8); };
+      const free = wshHands(() => { grip(); ax.fromArray(P.grip).transformDirection(L.matrixWorld); m.localToWorld(r.fromArray(P.plate)); return { l, r, gl: 0.88, al: ax, gr: 0.2, nr: up }; });
+      indoorTrip.pose = pose;
+      try { await machineStep({ ...ctx, work: () => { indoorTrip.pose = pose; } }, title, 3000, () => { const q = garagePressAt(ran() / 1000); L.rotation.x = q.lever; garageMove(u.ram, 'y', q.ram); }, say); }
+      finally { free(); indoorTrip.pose = null; indoorTrip.crouchTarget = 0; L.rotation.x = 0; garageMove(u.ram, 'y', 0); }
     }
 // He turns to a point in the world where he stands, over a moment
 async function garageTurnTo(p) {
@@ -591,7 +609,7 @@ registerWorkshopMachine({
           if (u.sideWheel) u.sideWheel.scale.x = 1 - 0.08 * push;
         }, 'Valve core out, wheel against the pad, step on the bead breaker. Both sides.');
         // 2. Lifted off the pad onto the turntable: jaws clamp the rim, the column tilts in, the head comes down, it turns
-        if (u.sideWheel && await garageTake(u.sideWheel, u.sideWheel, ctx)) await garageSetDown(u.wheel, ctx);
+        if (u.sideWheel && await garageTake(u.sideWheel, u.sideWheel, ctx, { step: 0.62 })) await garageSetDown(u.wheel, ctx, { step: 0.55 });   // (at 0.4 it was 5 and 4 cm in his leg)
         else { if (u.sideWheel) u.sideWheel.visible = false; u.wheel.visible = true; }
         await machineStep(ctx, 'Demounting the old tire, new one on', 4500, (k, t) => {
           const clamp = Math.min(1, k * 5);
@@ -730,7 +748,7 @@ registerWorkshopMachine({
       at('press', null, async ctx => {
         const u = ctx.model.userData;
         useWorkshopSupply('gasketSet', 1, 'Engine rebuild');
-        await garageStep(ctx, () => garageNear(ctx.model, 1.9), 'Pressing new bearings in', 3000, k => { garageMove(u.ram, 'y', -Math.sin(k * Math.PI) * 0.15 / (u.unit || 1) * (u.unit ? 1.6 : 3)); });
+        await garagePressWork(ctx, u);
         machineSkill('press', 3);
         return true;
       });

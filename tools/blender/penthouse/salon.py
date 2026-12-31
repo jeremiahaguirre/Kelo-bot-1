@@ -164,7 +164,6 @@ for i in range(N - 1):
     y = (i + 1) * H / N - .0585; c = ang(i) - step * .1; furn.S = R; P = [[at(c - j * .9, r, y) for r in (RI + .12, RO - .12)] for j in (0, 1)]; o = grid(P, 'led'); o.data.flip_normals() if o.data.polygons[0].normal.z > 0 else None; furn.S = S
     glow(*at(c, 1.2, y - .03), 2.2, .1)
 lightline('roof', .95, 9.1, 1.5, 11.3, 7.2); lightline('roof', .95, 9.1, 12.7, 20.9, 7.2)
-if os.environ.get('RAW'): import json; json.dump(GLOWS, open(os.path.join(os.environ['RAW'], 'glows.json'), 'w'))
 out('salon', smooth=38, source='sheet A-401')
 if os.environ.get('LOOK'):
     d = os.environ['LOOK']; z = (1100, 760)

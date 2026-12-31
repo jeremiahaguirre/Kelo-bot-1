@@ -141,19 +141,25 @@ class Put:
         for o in bpy.data.objects:
             if o not in s.was and o.type == 'MESH' and LAY and len(o.data.polygons) and not o.data.uv_layers: LAY[0](o)
             if o not in s.was and o.type == 'MESH': o.data.transform(T @ o.matrix_world); o.matrix_world = Matrix.Identity(4)
-# The rooms whose light is baked (tools/blender/penthouse/bake.py): boxes x0, x1, y0, y1, z0, z1 that do not overlap. What lies in them, of whichever model,
-# is taken out of that model by out() and handed on in RAW=<folder>; without RAW everything stays where it was made. (floors' boards are laid by the game)
-GREAT = ((-.12, 10.02, -.015, 7.215, .14, 22.0), (10.02, 14.96, -.015, 7.215, .14, 16.47), (10.02, 15.82, -.015, 3.42, 16.47, 22.0), (14.96, 18.36, -.015, 3.42, 8.35, 16.47))
-def _great(name):
-    """Split what lies in GREAT from the rest: it goes into RAW/<name>.blend, piece by piece."""
+# The rooms whose light is baked (bakedrooms.py, bake.py ROOM=<name>): what lies in one, of whichever model, is taken out of that model by out() and handed on in
+# RAW=<folder>/<model>.<room>.blend; without RAW everything stays where it was made. (floors' boards are laid by the game)
+from bakedrooms import ROOMS
+GREAT = ROOMS['great']['boxes']
+def _rooms(name):
+    for room, R in ROOMS.items(): _take(name, room, R['boxes'])
+    import json; g = getattr(sys.modules.get('real'), 'GLOWS', []); f = os.path.join(os.environ['RAW'], f'glows-{name}.json')
+    if g: json.dump(g, open(f, 'w'))
+    elif os.path.exists(f): os.remove(f)
+def _take(name, room, BOXES):
+    """Split what lies in the room from the rest, piece by piece."""
     from mathutils import Matrix
     bpy.context.view_layer.update(); mine = []
     for part, objs in kb._parts.items():
         stay = []
         for o in objs:
             M4 = o.matrix_world.copy(); P = [M4 @ v.co for v in o.data.vertices]; lo = [min(p[i] for p in P) for i in range(3)]; hi = [max(p[i] for p in P) for i in range(3)]; box = (lo[0], hi[0], lo[2], hi[2], -hi[1], -lo[1]); e = 1e-4
-            hit = [b for b in GREAT if box[0] < b[1] - e and box[1] > b[0] + e and box[2] < b[3] - e and box[3] > b[2] + e and box[4] < b[5] - e and box[5] > b[4] + e]
-            if box[2] == box[3] or box[0] == box[1] or box[4] == box[5]: hit = hit or [b for b in GREAT if all(b[2 * i] - e <= (box[2 * i] + box[2 * i + 1]) / 2 <= b[2 * i + 1] + e for i in range(3))]
+            hit = [b for b in BOXES if box[0] < b[1] - e and box[1] > b[0] + e and box[2] < b[3] - e and box[3] > b[2] + e and box[4] < b[5] - e and box[5] > b[4] + e]
+            if box[2] == box[3] or box[0] == box[1] or box[4] == box[5]: hit = hit or [b for b in BOXES if all(b[2 * i] - e <= (box[2 * i] + box[2 * i + 1]) / 2 <= b[2 * i + 1] + e for i in range(3))]
             if not hit or part in KEEP: stay.append(o); continue
             if any(all(b[2 * i] - e <= box[2 * i] and box[2 * i + 1] <= b[2 * i + 1] + e for i in range(3)) for b in hit): o['part'] = part; mine.append(o); continue
             bm = bmesh.new(); bm.from_mesh(o.data); bm.transform(M4)
@@ -163,19 +169,19 @@ def _great(name):
             if not ids: stay.append(o); bm.free(); continue
             for take in (True, False):
                 q = bm.copy(); q.faces.ensure_lookup_table(); bmesh.ops.delete(q, geom=[f for f in q.faces if (f.index in ids) != take], context='FACES')
-                if q.faces: me = bpy.data.meshes.new('cut'); q.to_mesh(me); n = bpy.data.objects.new('cut', me); n.data.materials.append(o.data.materials[0]); bpy.context.scene.collection.objects.link(n); n['part'] = part; [me.uv_layers.remove(u) for u in list(me.uv_layers) if not o.get('laid') and take]; (mine if take else stay).append(n)
+                if q.faces: me = bpy.data.meshes.new('cut'); q.to_mesh(me); n = bpy.data.objects.new('cut', me); n.data.materials.append(o.data.materials[0]); bpy.context.scene.collection.objects.link(n); n['part'] = part; n.update({'laid': 1}) if o.get('laid') and not take else None; [me.uv_layers.remove(u) for u in list(me.uv_layers) if not o.get('laid') and take]; (mine if take else stay).append(n)
                 q.free()
             bm.free(); bpy.data.objects.remove(o)
         kb._parts[part] = stay
-    bpy.context.view_layer.update(); data = set(mine); f = os.path.join(os.environ['RAW'], name + '.blend'); os.makedirs(os.environ['RAW'], exist_ok=True)
+    bpy.context.view_layer.update(); data = set(mine); f = os.path.join(os.environ['RAW'], f'{name}.{room}.blend'); os.makedirs(os.environ['RAW'], exist_ok=True)
     for o in mine: o.name = 'G'
     if data: bpy.data.libraries.write(f, data, fake_user=True)
     elif os.path.exists(f): os.remove(f)
     for o in mine: bpy.data.objects.remove(o)
-    print('great room:', len(data), 'pieces from', name)
+    print('great room' if room == 'great' else room, len(data), 'pieces from', name) if data else None
 KEEP = ('pool_water', 'spa_water')
 def out(name, smooth=None, **meta):
-    if os.environ.get('RAW'): _great(name)
+    if os.environ.get('RAW'): _rooms(name)
     for part in [p for p, o in kb._parts.items() if not o]: del kb._parts[part]
     p = os.path.join(ROOT, 'assets', 'models', 'la-penthouse', name + '.glb'); r = kb.finish(p, meta={'prop': 'la_penthouse_' + name, 'units_per_model': 1.0, **meta}, render=None, smooth=smooth)
     f = p.replace('.glb', '.footprint.json')

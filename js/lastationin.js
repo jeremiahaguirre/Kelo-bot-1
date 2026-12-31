@@ -99,7 +99,7 @@ function* laStationInside(W, g, at) {
       const K = laStationIn.note; if (!K || !(laStationIn.geo || laStationIn.list.length)) return null;
       const O = LA_ORIGIN, oy = O.y || 0, geo = yield* laStationInShape(at), was = laPictures.on, B = LA_STATION_HALL.bow;
       laPictures.on = true;   // (fetched at once: here every visit begins; the penthouse's own wait until somebody is near)
-      const room = W.stationRoom = laBakedRoom(W, { id: 'inside', dir: LA_STATION_IN.dir, day: K.day, night: K.night, round: K.round, tone: LA_STATION_IN.light.tone, box: [[at.x0 + O.x, LA_HALL_Y + oy, at.z0 + O.z], [at.x0 + B.cx + B.a + O.x, 17 + oy, at.cz + B.z + B.b + O.z]], eye: [at.x0 + K.eye[0] + O.x, K.eye[1] + oy, at.cz + K.eye[2] + O.z] });
+      const room = W.stationRoom = laBakedRoom(W, { id: 'inside', dir: LA_STATION_IN.dir, day: K.day, night: K.night, round: K.round, tone: LA_STATION_IN.light.tone, look: { day: LA_STATION_IN.light.day, lamps: LA_STATION_IN.light.lamps, night: 1 } /* (its round pictures: north in their middle, and by day the lamps in them: js/labaked.js) */, box: [[at.x0 + O.x, LA_HALL_Y + oy, at.z0 + O.z], [at.x0 + B.cx + B.a + O.x, 17 + oy, at.cz + B.z + B.b + O.z]], eye: [at.x0 + K.eye[0] + O.x, K.eye[1] + oy, at.cz + K.eye[2] + O.z] });
       laPictures.on = was;
       const root = new THREE.Group(), m = new THREE.Mesh(geo, laStationInMat(room)); root.name = 'la-st-inside'; root.userData.laKeep = true; m.name = 'la-st-inside-all'; m.receiveShadow = true; m.castShadow = false; Object.assign(m.userData, { laKeep: true, castLocked: true, sharedGeometry: true }); root.add(m); g.add(root); yield* laDepthFirst(m, 0.06);
       if (typeof fcamLotsPieced === 'function') fcamLotsPieced(root);

@@ -179,3 +179,9 @@ describe('LA Station, the flaws found on its sheet stay cured', () => {
     assert.ok(T.filter(q => q.what === 'seat').length > 500);
   });
 });
+it('what the hall mirrors is on its right side: the picture has north in its middle, three.js looks for east there', () => {
+  const s = rd('js/labaked.js'), c = { Uint16Array, Float32Array, Math, THREE: { DataUtils: { toHalfFloat: v => Math.round(v * 100) }, DataTexture: function (d, w, h) { Object.assign(this, { d, w, h }); } } }; vm.runInNewContext(s.match(/function laBakedRound\(L[\s\S]*?\n    \}/)[0] + ';this.f = laBakedRound;', c);
+  const w = 8, p = new Uint8ClampedArray(w * 4 * 4); for (let y = 0; y < 4; y++) p[(y * w + 4) * 4] = 255;   // (red in the middle: north)
+  const at = (x, z) => Math.floor(((Math.atan2(z, x) / (2 * Math.PI) + 0.5) % 1) * w), t = c.f([[{ w, h: 4, s: p }, 1]], w / 4); assert.equal(t.d[at(0, -1) * 4], 100, 'north'); assert.equal(t.d[at(1, 0) * 4], 0, 'east');
+  assert.match(rd('js/lastationin.js'), /look: \{ day: LA_STATION_IN\.light\.day, lamps: LA_STATION_IN\.light\.lamps/);
+});

@@ -24,17 +24,18 @@ function laBakedRoom(W, R) {
       const V = a => ({ value: new THREE.Vector3(...a) });
       const U = { lbDay: { value: tex(R.id + '-day.webp') }, lbNight: { value: tex(R.id + '-night.webp') }, lbDayK: V([0, 0, 0]), lbNightK: V([0, 0, 0]), lbNow: { value: laEvenLight() }, lbNowK: { value: 1 }, lbMin: V(R.box[0]), lbMax: V(R.box[1]), lbEye: V(R.eye), lbSun: { value: 1 }, lbTone: { value: new THREE.Vector3(...(R.tone || [1, 1, 1])) } };
       const room = { ...R, U, mats: new Map(), env: [null, null], now: -1 };
-      [R.id + '-round-day.webp', R.id + '-round-night.webp'].forEach((n, i) => laBakedRound(R.dir + n, R.round[i]).then(t => { room.env[i] = t; room.now = -1; }));
+// (by day the lamps that burn then are in it too, as bright beside the daylight as in the light pictures: a lobby without a window mirrored black)
+      const L = R.look || {}, both = L.lamps > 0 ? L.lamps * L.night / L.day : 0, day = laBakedSeen(R.dir + R.id + '-round-day.webp'), night = laBakedSeen(R.dir + R.id + '-round-night.webp'), set = (i, t) => { room.env[i] = t; room.now = -1; };
+      Promise.all([day, both ? night : null]).then(([d, n]) => set(0, laBakedRound([[d, R.round[0]], ...(n ? [[n, R.round[1] * both]] : [])], both ? d.w / 4 : 0))); night.then(n => set(1, laBakedRound([[n, R.round[1]]], both ? n.w / 4 : 0)));
       return room;
     }
-// The room as seen from its middle all round (twice as wide as high, sqrt of the light), as light again
-function laBakedRound(url, range) {
-      return new Promise(done => laPictureWhenNear(url, img => {
-        const w = img.width, h = img.height, c = document.createElement('canvas'); c.width = w; c.height = h; const x = c.getContext('2d', { willReadFrequently: true }); x.drawImage(img, 0, 0);
-        const s = x.getImageData(0, 0, w, h).data, d = new Uint16Array(w * h * 4), F = new Uint16Array(256); for (let i = 0; i < 256; i++) F[i] = THREE.DataUtils.toHalfFloat((i / 255) ** 2 * range);
-        const one = THREE.DataUtils.toHalfFloat(1); for (let y = 0; y < h; y++) for (let i = 0; i < w; i++) { const a = ((h - 1 - y) * w + i) * 4, b = (y * w + i) * 4; d[a] = F[s[b]]; d[a + 1] = F[s[b + 1]]; d[a + 2] = F[s[b + 2]]; d[a + 3] = one; }
-        const t = new THREE.DataTexture(d, w, h, THREE.RGBAFormat, THREE.HalfFloatType); t.mapping = THREE.EquirectangularReflectionMapping; t.magFilter = t.minFilter = THREE.LinearFilter; t.colorSpace = THREE.LinearSRGBColorSpace; t.needsUpdate = true; done(t);
-      }));
+// The room as seen from its middle all round (twice as wide as high, sqrt of the light): its picture's bytes; and one or two of them, each as bright as said, as light
+function laBakedSeen(url) { return new Promise(done => laPictureWhenNear(url, img => { const w = img.width, h = img.height, c = document.createElement('canvas'); c.width = w; c.height = h; const x = c.getContext('2d', { willReadFrequently: true }); x.drawImage(img, 0, 0); done({ w, h, s: x.getImageData(0, 0, w, h).data }); })); }
+// (turn: the penthouse's pictures have north in their middle, three.js looks for east there: a mirror showed the wall beside it)
+function laBakedRound(L, turn = 0) {
+      const { w, h } = L[0][0], d = new Uint16Array(w * h * 4), F = L.map(([, range]) => Float32Array.from({ length: 256 }, (_, i) => (i / 255) ** 2 * range)), H = THREE.DataUtils.toHalfFloat, one = H(1), P = L.map(([p]) => p.s);
+      const half = L.length < 2 ? Uint16Array.from(F[0], v => H(v)) : null; for (let y = 0; y < h; y++) for (let i = 0; i < w; i++) { const a = ((h - 1 - y) * w + (i + w - turn) % w) * 4, b = (y * w + i) * 4; for (let k = 0; k < 3; k++) d[a + k] = half ? half[P[0][b + k]] : H(F[0][P[0][b + k]] + F[1][P[1][b + k]]); d[a + 3] = one; }
+      const t = new THREE.DataTexture(d, w, h, THREE.RGBAFormat, THREE.HalfFloatType); t.mapping = THREE.EquirectangularReflectionMapping; t.magFilter = t.minFilter = THREE.LinearFilter; t.colorSpace = THREE.LinearSRGBColorSpace; t.needsUpdate = true; return t;
     }
 // (R.tone: [power, middle, colour]: as an eye or a camera's film does it, what is darker than the middle is lifted and what is brighter held back, and it gets used to a coloured light; it costs nothing at the surfaces)
 // Day and night mixed into one picture, made anew only when the hour has moved them (each surface then looks up one instead of two at every point)

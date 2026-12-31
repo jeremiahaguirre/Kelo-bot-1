@@ -104,6 +104,21 @@ while True:
     q = A.pack(); say('fine %.2f' % fine, 'own light', len(own), 'borrowed', len(small), 'sides', len(A.R), 'needs %.2f' % sum(need.values()), 'used', q, sorted(((round(v, 3), k) for k, v in need.items()), reverse=True)[:9])
     if q: break
     fine *= 1.04
+for o in own:   # (a key's front stands right before the black rail, no light reaches it there: it takes its top's)
+    if o.get('own') != 'ivory': continue
+    me = o.data; U = me.uv_layers['UVLight'].data; top = [f for f in me.polygons if f.normal.z > .9]; t = max(top, key=lambda f: f.area); c = sum((U[i].uv.copy() for i in t.loop_indices), Vector((0, 0))) / len(t.loop_indices)
+    for f in me.polygons:
+        if f.normal.z <= .9:
+            for i in f.loop_indices: U[i].uv = c
+THIN = []   # (sheer cloth, each its place in the picture: light goes through it, so its folds have no dark side; the bake knows one side only)
+for o in own:
+    if o['k'] == 'sheer' and o.get('sheet'): q = np.empty(len(o.data.loops) * 2, 'f'); o.data.uv_layers['UVLight'].data.foreach_get('uv', q); q = q.reshape(-1, 2); THIN.append((q.min(0), q.max(0)))
+def through(a):
+    n = len(a)
+    for lo, hi in THIN:
+        x0, y0 = np.floor(lo * n).astype(int) - 2; x1, y1 = np.ceil(hi * n).astype(int) + 2; b = a[y0:y1, x0:x1]; ax = 1 if y1 - y0 > x1 - x0 else 0; v = np.quantile(b[2:-2, 2:-2], .85, axis=ax, keepdims=True); v = np.concatenate([v.take([0, 0], 1 - ax), v, v.take([-1, -1], 1 - ax)], 1 - ax)
+        k = 9; pad = [(0, 0)] * 3; pad[1 - ax] = (k, k); w = np.pad(v, pad, mode='edge'); v = np.stack([w.take(range(i, i + v.shape[1 - ax]), 1 - ax) for i in range(2 * k + 1)]).mean(0); a[y0:y1, x0:x1] = np.broadcast_to(v, b.shape)
+    return a
 borrow(small, [o for o in own if o['k'] not in ('books', 'props', 'sheer')]); say('borrowed'); P = own + small + NL
 def affine(o):
     U = o.data.uv_layers['UVLight'].data; A, b = [], []
@@ -174,16 +189,21 @@ def rng(a): return float(np.quantile(a, .9985)) * 1.05
 def half(a): q = SIZE // 3; t = a.reshape(q, 3, q, 3, 3); k = np.array([[1, .5, 0], [0, .5, 1]]); return (np.einsum('aibjc,pi,qj->apbqc', t, k, k) / 2.25).reshape(q * 2, q * 2, 3)   # (the lamps' light is softer: two points for three)
 def half2(a): q = SIZE // 4; t = a.reshape(q, 4, q, 4, 3); k = np.array([[1, 1 / 3, 0, 0], [0, 2 / 3, 2 / 3, 0], [0, 0, 1 / 3, 1]]); return (np.einsum('aibjc,pi,qj->apbqc', t, k, k) / (16 / 9)).reshape(q * 3, q * 3, 3)
 NOTE = os.path.join(RAW, 'note.json')   # (SKIP=1: the light pictures stay as they are, only the rest is made again; good as long as no piece was moved or changed)
-if os.environ.get('SKIP'): RD, RN = json.load(open(NOTE))
+if os.environ.get('SKIP'):
+    RD, RN = json.load(open(NOTE))
+    if os.environ.get('SKIP') == '2':   # (what is worked over after the bake, once more on the pictures as they lie there)
+        for n, R in (('day', RD), ('night', RN)): im = bpy.data.images.load(f'{OUT}/great-{n}.webp'); im.colorspace_settings.name = 'Non-Color'; w = im.size[0]; a = np.empty(w * w * 4, 'f'); im.pixels.foreach_get(a); write(through(a.reshape(w, w, 4)[..., :3] ** 2 * R), f'{OUT}/great-{n}.webp', R)
 else:
-    shine(day=SKY, matt=True); day = bake(B, SIZE, SPP); shine(sunny=SUN, matt=True); day = denoise(day + bake(B, SIZE, SPP, ('INDIRECT',))); RD = rng(day); write(day, OUT + '/great-day.webp', RD)
-    shine(night=1, matt=True); night = denoise(bake(B, SIZE, SPP)); RN = rng(night); write(half(night) if SIZE % 3 == 0 else half2(night), OUT + '/great-night.webp', RN); json.dump([RD, RN], open(NOTE, 'w'))
+    shine(day=SKY, matt=True); day = bake(B, SIZE, SPP); shine(sunny=SUN, matt=True); day = denoise(day + bake(B, SIZE, SPP, ('INDIRECT',))); RD = rng(day); write(through(day), OUT + '/great-day.webp', RD)
+    shine(night=1, matt=True); night = denoise(bake(B, SIZE, SPP)); RN = rng(night); night = through(night); write(half(night) if SIZE % 3 == 0 else half2(night), OUT + '/great-night.webp', RN); json.dump([RD, RN], open(NOTE, 'w'))
 EYE = (5.2, 1.7, 10.6); rounds = []
-for n, s in (('day', dict(day=SKY, sunny=0)), ('night', dict(night=1))):
+for n, s in (('day', dict(day=SKY, sunny=0)), ('night', dict(night=1))) if not os.environ.get('SKIP') else ():
     shine(**s); camera(EYE, (5, 1.7, 0), size=(1024, 512), pano=True); a = picture(48 if SPP > 40 else 16); R = min(24.0, float(np.quantile(a, .999))); rounds.append(R); write(a, OUT + f'/great-round-{n}.webp', R, 90)
 B.data.uv_layers.active = B.data.uv_layers['UVMap']
 bm = bmesh.new(); bm.from_mesh(B.data); ids = {i for i, s in enumerate(B.material_slots) if s.material.name.endswith('|oak')}; bmesh.ops.delete(bm, geom=[f for f in bm.faces if f.material_index in ids], context='FACES'); bm.to_mesh(B.data); bm.free()
 for o in NL: o.data.uv_layers.new(name='UVLight') if 'UVLight' not in o.data.uv_layers else None
 B = join([B] + NL)
+if os.environ.get('SKIP'): rounds = json.load(open(os.path.join(RAW, 'rounds.json')))
+else: json.dump(rounds, open(os.path.join(RAW, 'rounds.json'), 'w'))
 parts_out(B, OUT + '/great.glb', ROOT, {'prop': 'la_penthouse_great', 'units_per_model': 1.0, 'floors': FL, 'day': round(RD, 4), 'night': round(RN, 4), 'round': [round(q, 4) for q in rounds], 'eye': EYE, 'box': [[0, 0, .3], [14.6, 7.2, 21.9]]})
 say('done')

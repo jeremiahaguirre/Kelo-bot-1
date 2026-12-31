@@ -6,7 +6,7 @@
 // wide: metres they fill; tint: colour over the picture, or the colour itself; whole: the picture is laid out piece by piece; night: it glows after dark
 const LA_PH_LOOKS = /*looks*/ {
   "oak": { "scan": "oakboards", "blend": "oak", "wide": 1.83, "rough": 0.95, "shine": 0.22, "finish": "floor" },
-  "plaster": { "scan": "plaster", "wide": 2.0, "finish": "plaster" }, "plasterpot": { "scan": "plaster", "wide": 0.9, "tint": "#cfc6b6", "bump": 1.6, "finish": "plaster" },
+  "plaster": { "scan": "plaster", "wide": 2.0, "weave": 0.35, "finish": "plaster" }, "plasterpot": { "scan": "plaster", "wide": 0.9, "tint": "#cfc6b6", "bump": 1.6, "finish": "plaster" },
   "walnut": { "scan": "walnut", "wide": 0.8, "shine": 0.14, "finish": "darkwood" }, "tread": { "scan": "oak", "wide": 1.83, "tint": "#fff4e2", "finish": "oak" }, "oakfront": { "scan": "oak", "wide": 1.83, "tint": "#e6d2b8", "finish": "oak" },
   "linen": { "scan": "linen", "wide": 0.42, "tint": "#ece6da", "bump": 1.8, "weave": 1.6, "finish": "canvas" }, "cushion": { "scan": "linen", "wide": 0.42, "finish": "canvas" }, "curtain": { "scan": "linen", "wide": 0.27, "tint": "#f4eee4", "finish": "canvas" }, "sheer": { "scan": "linen", "wide": 0.27, "opacity": 0.5, "finish": "canvas" },
   "rustpillow": { "scan": "velvet", "wide": 0.28, "tint": "#b0602f", "finish": "canvas" }, "sagepillow": { "scan": "velvet", "wide": 0.28, "tint": "#8f9a72", "finish": "canvas" }, "linenpillow": { "scan": "boucle", "wide": 0.30, "tint": "#fff6e8", "finish": "wool" },
@@ -27,7 +27,7 @@ function laPhBakedNote(gltf) { const k = gltf.scene.userData && gltf.scene.userD
 // How much of the daylight's picture shines at this hour, and its colour: white at noon, warm when the sun is low, blue as it goes. By day some of its lamps burn too
 // (dimmed: the depth of the room is far from the glass)
 // sun: what three panes with their thin metal film let through of it. tone: labaked.js
-const LA_PH_LIGHT = { day: 0.95, night: 0.55, lamps: 0.6, sun: 0.5, tone: [0.70, 1.6, 0.6], evening: 0.95, white: [1.05, 1, 0.93] };
+const LA_PH_LIGHT = { day: 0.95, night: 0.55, lamps: 0.6, sun: 0.5, tone: [0.70, 1.6, 0.6], evening: 0.82, white: [1.05, 1, 0.93] };
 function laPhBakedHour(W, room) {
       const S = SKY_STATE, L = LA_PH_LIGHT, n = Math.max(L.lamps, W.phU.phNight.value) * L.night, d = L.day * (0.05 + 0.95 * Math.min(1, S.day)) * (1 - 0.92 * S.night), k = S.dusk * (1 - S.night);
       const w = L.white; room.U.lbTone.value.z = L.tone[2] + (L.evening - L.tone[2]) * W.phU.phNight.value; laBakedLight(room, [d * w[0] * (1 + 0.10 * k), d * w[1] * (1 - 0.10 * k), d * w[2] * (1 - 0.28 * k)], [n, n, n], S.night > 0.98 ? 0 : L.sun);

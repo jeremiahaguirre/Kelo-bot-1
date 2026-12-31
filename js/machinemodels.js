@@ -1011,7 +1011,7 @@ function mjfStationModel() {
       mmBox(g, 0.7, 0.45, 0.004, 'black', 0, 0.15, 0.376);
       mmHandle(g, 0.3, 0, 0.5, 0.375, { axis: 'x', mat: 'steel' });
       mmVents(g, 0.3, 0.2, 0.501, 0.4, 0, { ry: Math.PI / 2, n: 6 });
-      return mmFinish(g, 'mjfstation', { brush, gloves, w: 1.0, d: 0.75 });
+      return mmFinish(g, 'mjfstation', { brush, gloves, plate: { x: -0.12, y: 0.64, z: 0.2 }, w: 1.0, d: 0.75 });   // (plate: on the grate behind its window; without one the part went down inside the base, he after it, his head 26 cm in the station)
     }
 
 // Stratasys J850 PolyJet: a big white printer with a grey lid; the print block sweeps over the tray

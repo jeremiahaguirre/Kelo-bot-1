@@ -300,6 +300,7 @@ function wshHolding() {
     }
 // A job stopped part way with its piece in his hands: set down on the floor in front of him, where it stays
 async function wshLetGo() {
+      if (typeof smtChinUp !== 'undefined') smtChinUp.on = false;
       if (!wshHolding() || typeof keloGroup === 'undefined') return false;
       const f = keloGroup.rotation.y, k = keloGroup.position;
       setCarriedObject(null, 0, { to: { x: k.x + Math.sin(f) * 0.45, y: k.y, z: k.z + Math.cos(f) * 0.45 } });
@@ -332,7 +333,7 @@ const AM_PORTS = {
 // His arms in the long rubber gloves of a closed station, in through its ports: right up to it, his hands to the rings, the gloves that hung in from
 // them on his hands, on in to the piece (left) and to the gun over it (right); a sleeve from each ring to the glove's cuff. (He stood 45 cm off,
 // his bare fingertips at the rims, for as long as it took.) Returns { out(): his arms out again, the gloves hang there }, or null
-const AM_ARMS = { near: 0.34, deep: 0.21, inMs: 1100, wrist: 0.2 };   // (near: his middle that far before the rings, units; wrist: the sleeve ends that far up his forearm, under the cuff)
+const AM_ARMS = { near: 0.46, deep: 0.21, inMs: 1100, wrist: 0.2 };   // (near: his middle that far before the rings, units: at 0.34 his face was 7 to 13 cm in the window; wrist: the sleeve ends that far up his forearm, under the cuff)
 async function amPortArms(ctx, m, key, part) {
       const u = (m.userData.inner || m).userData, ports = AM_PORTS[key], set = typeof workGloves !== 'undefined' ? workGloves.port : null;
       if (!u.gloves || !ports || !set || typeof keloGroup === 'undefined' || !keloGroup || !(await workGloveLoad(set))) return null;
@@ -373,8 +374,8 @@ async function amPortArms(ctx, m, key, part) {
       if (P0) await go({ x: to.x, y: P0.y, z: to.z });
       await ctx.wait(500);
       u.gloves.visible = false; set.st = m; set.key = key; set.busy = true; ['left', 'right'].forEach(k => { Object.assign(set[k], { at: 'on', by: null, key: '' }); set[k].group.userData.solidPass = 'on his hands'; }); if (tool) tool.userData.solidPass = 'in his hand';   // (they pushed him back from it, 32 to 50 cm)
-      frame(); await glide(1, AM_ARMS.inMs); await ctx.wait(700); if (typeof skinAway !== 'undefined') skinAway.still = true;
-      return { out: async () => { if (typeof skinAway !== 'undefined') skinAway.still = false; if (gun) { tool.position.copy(gun); delete tool.userData.solidPass; } await glide(0, AM_ARMS.inMs); on = false; sleeves.forEach(o => { scene.remove(o); o.geometry.dispose(); }); set.busy = false; workGloveSettle(set); u.gloves.visible = true; free(); if (P0) await go(P0); } };
+      if (typeof smtChinUp !== 'undefined') smtChinUp.on = true; frame(); await glide(1, AM_ARMS.inMs); await ctx.wait(700); if (typeof skinAway !== 'undefined') skinAway.still = true;
+      return { out: async () => { if (typeof smtChinUp !== 'undefined') smtChinUp.on = false; if (typeof skinAway !== 'undefined') skinAway.still = false; if (gun) { tool.position.copy(gun); delete tool.userData.solidPass; } await glide(0, AM_ARMS.inMs); on = false; sleeves.forEach(o => { scene.remove(o); o.geometry.dispose(); }); set.busy = false; workGloveSettle(set); u.gloves.visible = true; free(); if (P0) await go(P0); } };
     }
 function postStop(key, title, ms, anim, opts = {}) {
       return {

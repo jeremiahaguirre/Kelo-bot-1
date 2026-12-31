@@ -73,7 +73,11 @@ def plant(x, z, h=1.3):
             for k in range(3): F.append((j * 3 + k, j * 3 + (k + 1) % 3, j * 3 + 3 + (k + 1) % 3, j * 3 + 3 + k))
         mesh(S, V, F + [(0, 1, 2), (n * 3, n * 3 + 1, n * 3 + 2)], 'palmleaf')
 @stands
-def lampstand(x, z): cyl(S, .15, 0, .02, x, z, 'bronze', 20); cyl(S, .012, .02, 1.35, x, z, 'bronze', 8); cyl(S, .2, 1.3, 1.6, x, z, 'shade', 24, r2=.15)
+def ringlight(x, z, y, h, r):
+    """The lamps' one family (real.py ringlamp) for the rooms without baked light: a ring of light on edge, a slim stem, a stone foot. y: what it stands on."""
+    cy = y + h - r; P = lambda q: [(x + math.cos(math.tau * i / 36) * q, cy + math.sin(math.tau * i / 36) * q, z) for i in range(37)]
+    cyl(S, r * .62, y, y + .024, x, z, 'viola', 28); cyl(S, .008, y + .02, cy - r, x, z, 'bronze', 8); tube(S, P(r), .013, 'bronze', 8); tube(S, P(r - .009), .0105, 'bulb', 8)
+def lampstand(x, z): ringlight(x, z, 0, 1.65, .24)
 def curtain(P, ax, at, a, b, y0, y1, k='curtain'):
     n = max(6, round((b - a) / .045)); V, F = [], []
     for i in range(n + 1):
@@ -173,7 +177,7 @@ def nightstand(x, z, yaw, lamp=True):
         slab(S, -.27, .27, .12, .52, .02, .44, 'walnut'); slab(S, -.255, .255, .325, .505, .44, .452, 'oakfront'); slab(S, -.255, .255, .135, .315, .44, .452, 'oakfront')
         for y in (.22, .41): slab(S, -.05, .05, y, y + .012, .452, .468, 'bronze')
         for a in (-1, 1): slab(S, a * .24 - .015, a * .24 + .015, 0, .12, .06, .09, 'bronze'); slab(S, a * .24 - .015, a * .24 + .015, 0, .12, .38, .41, 'bronze')
-        if lamp: turned(S, ((.07, .52), (.075, .535), (.02, .56), (.03, .62), (.045, .68), (.012, .74), (.012, .8)), -.06, .2, 'bronze', 16); cyl(S, .13, .8, .98, -.06, .2, 'shade', 20, r2=.1)
+        if lamp: ringlight(-.06, .2, .52, .44, .13)
         slab(S, .06, .22, .52, .545, .16, .38, 'bookblue'); slab(S, .07, .21, .545, .565, .17, .37, 'bookcream')
 @stands
 def bench(x, z, yaw, l=1.3, k='cognac'):

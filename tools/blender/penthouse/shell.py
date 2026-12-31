@@ -105,7 +105,7 @@ for ax, at, a, b in (('x', SZ - .16, EX + .25, IW - .1), ('z', IW - .16, .1, SZ 
 # (the north side: plastered at the salon, two tall windows each side of the chimney, then the curtain wall)
 fr = kb.Frame(5.3, .15, 0); win = [dict(x=x - 5.3, w=1.7, y0=.1, y1=7.0) for x in (1.75, 7.35)]
 kb.wall(G, 10.6, RF + .4, .3, win, M('plaster'), fr=fr)
-for x in (1.75, 7.35): wall_glass(G, 'x', .15, x - .85, x + .85, .1, 7.0, (3.2, 4.0, 6.1), bay=.85); slab(G, x - .85, x + .85, 3.2, 4.0, .13, .19, 'plaster')
+for x in (1.75, 7.35): wall_glass(G, 'x', .15, x - .85, x + .85, .1, 7.0, (3.2, 4.0, 6.1), bay=.85); slab(G, x - .85, x + .85, 3.2, 4.0, .13, .19, 'zinc')
 wall_glass(G, 'x', .1, 10.6, IW - .1, 0, RF + .4, (3.4, 3.8, 7.2))
 # --- the upper floor: its slab, the mezzanine's edge (the rooms' own files bring the rest) ---
 U = 'upper'

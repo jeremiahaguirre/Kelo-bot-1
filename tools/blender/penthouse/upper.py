@@ -19,8 +19,8 @@ wall('x', 16.46, 10.0, 16.6, [(15.3, 16.3)]); wall('z', 16.66, 15.51, 21.6, [(16
 wall('z', 20.46, 15.51, 21.6, [(20.2, 21.1)]); wall('z', 25.06, 15.51, 24.5)
 box(24.0, 25.0, 0, 3.4, 21.6, 21.72, 'plaster')
 # the bedroom's west side over the salon: privacy glass between bronze posts, a rail before it
-for i in range(5): u = 16.56 + i * 1.24; box(10.02, 10.08, 0, 3.4, u, u + .05, 'bronze')
-box(10.045, 10.055, .06, 3.34, 16.6, 21.55, 'glass'); [box(10.02, 10.08, y, y + .06, 16.56, 21.57, 'bronze') for y in (0, 3.34, 2.3)]
+for i in range(5): u = 16.56 + i * 1.24; box(10.035, 10.065, 0, 3.4, u + .012, u + .037, 'bronze')
+box(10.045, 10.055, .06, 3.34, 16.6, 21.55, 'glass'); [box(10.035, 10.065, y, y + .025, 16.572, 21.557, 'bronze') for y in (.035, 3.34, 2.32)]
 @stands
 def drape(ax, at, a, b, k='curtain'): curtain(W_, ax, at, a, b, .03, 3.34, k)
 @stands

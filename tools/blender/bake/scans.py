@@ -50,7 +50,7 @@ def viola():
     a = tone(stone, 0xece7e0, .9, .8); col = hexa(0x7d6670) * np.clip(f, .35, 1.6)[..., None]; a[..., :3] = a[..., :3] * (1 - m[..., None]) + col * m[..., None]; a[..., 3:5] *= .25; a[..., 5] = .10 + .10 * m + .5 * (a[..., 5] - a[..., 5].mean()); a[..., 5] = np.clip(a[..., 5], .06, .4); save('viola', a)
 def arabescato(): a = size(even(load('Marble005'), .5), 1024); a = tone(a, 0xe6e5e1, .95, .25); a[..., 3:5] *= .3; save('arabescato', a, (.30, .6))   # (honed)
 ALL = {'viola': viola, 'arabescato': arabescato,
-  'oak': lambda: fold('oak', 'oak_veneer_01', 1024, 0xb08a5c, 1, .9, (.48, 1)), 'walnut': lambda: fold('walnut', 'black_walnut_veneer_02', 1024, 0x5a3c28, 1.15, .9, (.42, 1), .8, True),
+  'oak': lambda: fold('oak', 'oak_veneer_01', 1024, 0xb08a5c, 1, .9, (.48, 1)), 'walnut': lambda: fold('walnut', 'black_walnut_veneer_02', 1024, 0x7c5338, 1.15, .9, (.42, 1), .8, True),
   'linen': lambda: fold('linen', 'rough_linen', 512, 0xe2dacb, 1.5, .5, (.92, .6), 1.3), 'boucle': lambda: fold('boucle', 'curly_teddy_natural', 512, 0xe0d6c5, 1.0, .8, (.95, .4), 1.0), 'velvet': lambda: fold('velvet', 'velour_velvet', 512, 0xc8c8c8, 1.2, .1, (.78, 1)),
   'plaster': lambda: fold('plaster', 'clay_plaster', 1024, 0xeee9df, .28, .5, (.72, .7), .6), 'bookcloth': lambda: fold('bookcloth', 'book_pattern', 512, 0xc0c0c0, .8, .25, (.70, .8))}
 for n in WANT or ALL: ALL[n]()

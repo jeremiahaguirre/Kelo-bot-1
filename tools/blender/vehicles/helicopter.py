@@ -83,7 +83,7 @@ for s in both():
 with on(empty('door', (HINGE[0], 0, HINGE[1]))), at(-HINGE[0], 0, -HINGE[1]): leaf(True)
 for z0 in (-.075, .075):      # the landing lamps in the chin
     with at(1.312, .845, z0, rz=-24):
-        with wall(0, 0, 0, 'x'): lathe([(.052, -.03), (.052, .010), (.044, .012)], B, seg=14, cap=False); lathe([(.044, .006), (0, .012)], 'lamp_white', seg=12, cap=False); lathe([(0, -.058), (.040, -.056), (.057, -.040), (.059, -.010)], 'console_grey', seg=14, cap=False)
+        with wall(0, 0, 0, 'x'): lathe([(.052, -.03), (.052, .010), (.044, .012)], B, seg=14, cap=False); lathe([(.044, .006), (0, .012)], 'lamp_white', seg=12, cap=False); lathe([(0, -.058), (.040, -.056), (.057, -.040), (.059, -.010)], 'paint_lining', seg=14, cap=False)
 rail([(1.30, .90, 0), (1.31, .86, 0), (1.345, .86, 0)], .007, S, .01)
 # (from inside, js/insidecam.js: the shell is lined, and the wall behind the seats meets it all round; its few corners left slits of sky)
 for s in both(): skin(XS, TH, (lambda *q: kind(*q) != 'glass' and not (s > 0 and leafs(*q)), 'paint_lining'), -.012, True)

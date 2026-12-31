@@ -369,7 +369,8 @@ function* laBuildCarSteps(cab, label) {   // (piece by piece: both cars in one f
           if (!IN) laBox(g, len - 0.3, 0.04, 0.42, M.rail, mid, head + 0.12, z - sd * 0.28, { shadow: false });
           // window piers and glass
           const nWin = Math.max(1, Math.round(len / 2.6)), step = len / nWin;
-          for (let k = 0; k <= nWin; k++) { laBox(g, 0.26, head - sill, 0.12, M.body, a + k * step, (sill + head) / 2, z); laBox(g, 0.262, head - sill + 0.02, 0.01, M.wall, a + k * step, (sill + head) / 2, z - sd * 0.064, { shadow: false }); }
+          // (the piers beside a doorway end at it: they stood 13 cm into it, seen through the doors' panes)
+          for (let k = 0; k <= nWin; k++) { const c = a + k * step, p = doors.some(d => Math.abs(c - d) < C.doorW / 2 + 0.01) ? 0.065 * (k ? -1 : 1) : 0, w = p ? 0.13 : 0.26; laBox(g, w, head - sill, 0.12, M.body, c + p, (sill + head) / 2, z); laBox(g, w + 0.002, head - sill + 0.02, 0.01, M.wall, c + p, (sill + head) / 2, z - sd * 0.064, { shadow: false }); }
           const glass = new THREE.Mesh(new THREE.PlaneGeometry(len - 0.1, head - sill), M.glass);
           glass.position.set(mid, (sill + head) / 2, z + sd * 0.02);
           glass.rotation.y = sd > 0 ? 0 : Math.PI;

@@ -115,7 +115,8 @@ describe('the LA penthouse: the great room in its own light', () => {
     const { packModels } = await import('../scripts/build-lib.mjs'), os = require('node:os'), zlib = require('node:zlib'), t = fs.mkdtempSync(path.join(os.tmpdir(), 'ph-'));
     try {
       let sum = 0; for (const f of fs.readdirSync(D)) if (f.endsWith('.glb')) fs.copyFileSync(path.join(D, f), path.join(t, f)); else sum += fs.statSync(path.join(D, f)).size;
-      packModels(t); for (const f of fs.readdirSync(t)) { const z = fs.readFileSync(path.join(t, f)); sum += z.length; assert.deepEqual([z[0], z[1]], [0x1f, 0x8b]); assert.ok(zlib.gunzipSync(z).equals(fs.readFileSync(path.join(D, f))), f); }
+      const js = fs.readFileSync(path.join(__dirname, '../js/lapenthouserooms.js'), 'utf8'), fn = n => { const a = js.indexOf('function ' + n + '('); return js.slice(a, js.indexOf('\n    }\n', a) + 6); }, unpack = new Function(fn('laPhBlocks') + fn('laPhUnpack') + '; return laPhUnpack;')();
+      packModels(t); for (const f of fs.readdirSync(t)) { const z = fs.readFileSync(path.join(t, f)); sum += z.length; assert.deepEqual([z[0], z[1]], [0x1f, 0x8b]); assert.ok(Buffer.from(unpack(new Uint8Array(zlib.gunzipSync(z)).buffer)).equals(fs.readFileSync(path.join(D, f))), f); }
       const S = path.join(__dirname, '../assets/textures/scans'); for (const f of fs.readdirSync(S)) sum += fs.statSync(path.join(S, f)).size; assert.ok(sum < 20 * 1048576, (sum / 1048576).toFixed(1) + ' MB');
     } finally { fs.rmSync(t, { recursive: true, force: true }); }
   });
@@ -129,10 +130,10 @@ describe('the LA penthouse: the rooms that come when he is near', () => {
   const D = path.join(__dirname, '../assets/models/la-penthouse'), js = f => fs.readFileSync(path.join(__dirname, '../js', f), 'utf8'), looks = JSON.parse(/\/\*looks\*\/([\s\S]*?)\/\*end\*\//.exec(js('lapenthousebaked.js'))[1]);
   const list = k => eval(new RegExp(k + ": (\\[[^\\]]*\\])").exec(/const LA_PH_KIT = .*/.exec(js('lapenthouserooms.js'))[0])[1]), rooms = [...js('lapenthousebaked.js').matchAll(/^  (\w+): \{ .*inside:/gm)].map(m => m[1]);
   it('with the town comes only what the ground sees; every other model is on the list of what comes later', () => { assert.deepEqual(list('files'), ['far']); assert.deepEqual([...list('files'), ...list('inner')].sort(), fs.readdirSync(D).filter(f => f.endsWith('.glb')).map(f => f.slice(0, -4)).sort()); });
-  for (const r of ['great', 'master', 'gallery', 'hall', 'kitchen']) it(r + ': its light pictures are there, every surface has its place in them and a look', () => {
+  for (const r of ['great', 'master', 'gallery', 'hall', 'kitchen', 'dressing', 'bath', 'lounge', 'media', 'guest', 'guesttwo', 'bar', 'family', 'spa', 'study', 'wine']) it(r + ': its light pictures are there, every surface has its place in them and a look', () => {
     assert.ok(rooms.includes(r), 'named in LA_PH_ROOMS'); const b = fs.readFileSync(path.join(D, r + '.glb')), G = JSON.parse(b.subarray(20, 20 + b.readUInt32LE(12)).toString()), note = JSON.parse(G.scenes[0].extras.kelo);
     for (const k of ['day', 'night', 'round-day', 'round-night']) assert.ok(fs.statSync(path.join(D, `${r}-${k}.webp`)).size > 4000, k); for (const k of ['day', 'night']) assert.ok(note[k] > 0.05 && note[k] < 30, k + note[k]);
-    for (const m of G.meshes) for (const p of m.primitives) assert.ok(p.attributes.TEXCOORD_1 !== undefined, m.name); for (const m of G.materials) { const k = m.name.slice(3); assert.ok(looks[k] || /^(art\d|glass|lava)$/.test(k), k); }
+    for (const m of G.meshes) for (const p of m.primitives) assert.ok(p.attributes.TEXCOORD_1 !== undefined, m.name); for (const m of G.materials) { const k = m.name.slice(3); assert.ok(looks[k] || /^(art\d|glass|lava|screen|screentwo|water|crystal)$/.test(k), k); }
   });
   it('a scan\'s copies are not kept in userData: three writes that out as text for every copy of a texture, pictures and all (15 s for the penthouse)', () => { assert.ok(!/userData\.all/.test(js('labaked.js'))); assert.match(js('labaked.js'), /lbCopies\.push/); });
   it('the lift waits until its rooms stand, on a visit and when he looks at it before he buys it', () => { const s = js('ladowntown.js'); for (const f of ['async function laVisitPenthouse', 'async function laPenthouseViewing']) { const a = s.indexOf(f), b = s.indexOf('await laPenthouseUp(ph)', a), c = s.indexOf('await laPhStands(W)', a); assert.ok(a > 0 && c > a && c < b, f); } });

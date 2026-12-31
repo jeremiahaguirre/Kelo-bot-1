@@ -4,7 +4,7 @@
 // frame, the P-frame: x 0 to 30 from the salon's great window to the back, z 0 to 22.1 from the chimney's wall to the corner by
 // the fire pit, y up from the main floor. Here it is stood on Tower B, and every surface gets its real material at real size.
 
-const LA_PH_KIT = { dir: 'assets/models/la-penthouse/', files: ['far'], inner: ['shell', 'terrace', 'salon', 'great', 'master', 'gallery', 'hall', 'kitchen', 'way', 'upper', 'main', 'roof'], parts: null, rooms: null, loading: null, rest: null };
+const LA_PH_KIT = { dir: 'assets/models/la-penthouse/', files: ['far'], inner: ['shell', 'terrace', 'salon', 'great', 'master', 'gallery', 'hall', 'kitchen', 'dressing', 'bath', 'lounge', 'media', 'guest', 'guesttwo', 'bar', 'family', 'spa', 'study', 'wine', 'way', 'upper', 'main', 'roof'], parts: null, rooms: null, loading: null, rest: null };
 // (files: fetched with the other kits and waited for before the town is built, js/laland.js laKitsReady; without it the old rooms stay)
 function laPhKitLoad() {
       const K = LA_PH_KIT;
@@ -30,10 +30,30 @@ function laPhKitFetch(files) {
       }, fail));
       return Promise.all(files.map(one)).then(() => parts);
     }
-// (the published game has them packed, a third of their size, under the same names: scripts/build-lib.mjs packModels)
+// (the published game has them packed, a quarter of their size, under the same names: scripts/build-lib.mjs packModels. Before it was pressed each block of numbers was
+// written as the steps from one point to the next, all their low bytes first: here that is taken back, byte for byte)
+function laPhUnpack(buffer) {
+      const b = new Uint8Array(buffer); if (b[0] !== 0x4b || b[1] !== 0x50) return buffer;   // ("KP", not "gl")
+      b[0] = 0x67; b[1] = 0x6c; const n = new DataView(b.buffer, b.byteOffset).getUint32(12, true), G = JSON.parse(new TextDecoder().decode(b.subarray(20, 20 + n))), at = 28 + n;
+      for (const [o, w, st, m] of laPhBlocks(G)) {
+        const d = b.slice(at + o, at + o + m * st), p = b.subarray(at + o, at + o + m * st), k = st / w, V = w === 2 ? Uint16Array : w === 4 ? Uint32Array : Uint8Array, out = new V(m * k);
+        for (let c = 0; c < k; c++) {
+          let last = 0; for (let i = 0; i < m; i++) { let z = 0; for (let q = 0; q < w; q++) z |= d[(c * w + q) * m + i] << (8 * q); if (w > 1) z = (z >>> 1) ^ -(z & 1); last = (last + z) | 0; out[i * k + c] = last; }
+        }
+        p.set(new Uint8Array(out.buffer));
+      }
+      return b.buffer;
+    }
+// The blocks of numbers in such a file: [where, bytes of one number, bytes of one point, points]
+function laPhBlocks(G) {
+      const by = {}, W = { 5120: 1, 5121: 1, 5122: 2, 5123: 2, 5125: 4, 5126: 4 }, C = { SCALAR: 1, VEC2: 2, VEC3: 3, VEC4: 4 }, out = [];
+      for (const a of G.accessors) if (!(a.bufferView in by)) by[a.bufferView] = a;
+      (G.bufferViews || []).forEach((v, i) => { const a = by[i]; if (!a) return; const w = W[a.componentType], st = v.byteStride || w * (C[a.type] || 1); if (st % w) return; out.push([v.byteOffset || 0, w, st, Math.floor(v.byteLength / st)]); });
+      return out;
+    }
 function laPhModel(url, done, fail) {
       fetch(url).then(r => { if (!r.ok) throw new Error(url + ' ' + r.status); return r.arrayBuffer(); })
-        .then(b => { const h = new Uint8Array(b, 0, 2); return h[0] === 0x1f && h[1] === 0x8b ? new Response(new Blob([b]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer() : b; })
+        .then(b => { const h = new Uint8Array(b, 0, 2); return h[0] === 0x1f && h[1] === 0x8b ? new Response(new Blob([b]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer() : b; }).then(laPhUnpack)
         .then(b => new THREE.GLTFLoader().parse(b, '', done, fail)).catch(fail);
     }
 if (typeof laOnReady === 'function') laOnReady(() => { laPhKitLoad(); });
@@ -114,7 +134,7 @@ function laPhMaterials(W) {
         paint: std(0xffffff, null, 0, { vertexColors: true, roughness: 0.7 }), walnut: own('darkwood', 0x6a4429), tread: own('oak', 0xc9a878), oakfront: own('oak', 0xb98f5e),
         linen: cloth('canvas', 0xe6dfd2), cognac: cloth('leather', 0x94603c), curtain: own('canvas', 0xd9cdb8), rug: cloth('wool', 0xd5c8b0), rugleaf: own('wool', 0xd9c9a8),
         viola: laPhMarble('viola'), arabescato: laPhMarble('arabescato'), art1: laPhArt(1), art2: laPhArt(2), art3: laPhArt(3), art4: laPhArt(4), art5: laPhArt(5), art6: laPhArt(6), globe: laPhGlobe(), mirror: K.mirror, screen: std(0x07090c, null, 0, { roughness: 0.12, metalness: 0.2 }), screentwo: std(0x07090c, null, 0, { roughness: 0.12, metalness: 0.2 }), brass: K.brass, bulb: K.bulb, shade: K.shade,
-        piano: std(0x100e0c, 'painted', 0, { roughness: 0.08, metalness: 0.1 }), greyglass: K.bottleClear, leafglass: std(0x7ea27a, null, 0, { roughness: 0.08, transparent: true, opacity: 0.6 }),
+        piano: std(0x100e0c, 'painted', 0, { roughness: 0.08, metalness: 0.1 }), greyglass: K.bottleClear, crystal: std(0xf4f8f8, null, 0, { roughness: 0.03, transparent: true, opacity: 0.22, depthWrite: false }), leafglass: std(0x7ea27a, null, 0, { roughness: 0.08, transparent: true, opacity: 0.6 }),
         sheer: std(0xf1ece2, null, 0, { roughness: 0.95, transparent: true, opacity: 0.55, depthWrite: false }),
         teak: laFrMat(W, 'oak', 0x9a6b43), wicker: laFrMat(W, 'wicker', 0xa8763f), rust: laFrMat(W, 'leather', 0xb0592c), pot: laFrMat(W, 'terracotta', 0xcfc4b2), potgrey: own('terracotta', 0x9a9a98),
         agave: std(0x6b8a5a, 'leaf', 0, { roughness: 0.75 }), palmleaf: std(0x587a3a, 'leaf', 0, { roughness: 0.75 }), bark: std(0x7a6248, 'bark', 0.4, { roughness: 0.95 }),

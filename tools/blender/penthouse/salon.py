@@ -150,13 +150,7 @@ slab(S, WX0 - .01, WX0 + .01, 2.2, 3.35, 19.4, 20.3, 'glass'); slab(S, WX0, WX1,
 for y in (0, 3.35): slab(S, WX0 - .03, WX0 + .03, y, y + .05, WZ0, WZ1, 'black'); slab(S, WX0, WX1, y, y + .05, WZ0 - .03, WZ0 + .03, 'black')
 for z in (WZ0, 19.4, 20.3, WZ1 - .03): slab(S, WX0 - .025, WX0 + .025, 0, 3.4, z - .02, z + .02, 'black')
 slab(S, WX1, WX1 + .1, 0, 3.4, WZ0, WZ1, 'plaster')
-for i in range(8): slab(S, WX1 - .36, WX1, 0, 3.1, WZ0 + .1 + i * .42, WZ0 + .13 + i * .42, 'walnut')
-for r in range(11): slab(S, WX1 - .36, WX1, .1 + r * .28, .115 + r * .28, WZ0 + .1, WZ0 + 3.07, 'walnut')
-for i in range(7):
-    for r in range(10):
-        for k in range(3):
-            if (i * 5 + r * 3 + k) % 6: kb.cyl(S, .038, .22, WX1 - .16, .155 + r * .28, WZ0 + .2 + i * .42 + k * .11, M('bottle'), verts=8, axis='x'); kb.cyl(S, .014, .09, WX1 - .31, .155 + r * .28, WZ0 + .2 + i * .42 + k * .11, M('bookred' if k else 'bronze'), verts=6, axis='x')
-table(21.0, 20.0, 0, .9, .6, .92, 'walnut', 'bronze')
+# (its racks, table and light: main.py winehall)
 # --- its light: two chandeliers of floating rings in the void, rods of light down the stair, a line under every tread, two loops of light in the ceiling ---
 orbit(5.0, 5.7, 4.75, 7.2); orbit(5.2, 17.4, 4.7, 7.2, .92, 1.7)
 cascade(SX, SZ, 1.35, 6.75, 7.2)

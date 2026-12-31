@@ -444,11 +444,13 @@ function ltrStairCore(W, p, K, h, w = 2.8, d = 5.0, opts = {}) {
       // the door: a frame, the leaf (closed), a vision panel, a push bar, a closer, the sign
       [-1, 1].forEach(s => ltrB(p, 0.06, dh + 0.06, t + 0.04, K.frame, dx + s * (dw / 2 + 0.03), (dh + 0.06) / 2, -t / 2));
       ltrB(p, dw + 0.12, 0.06, t + 0.04, K.frame, dx, dh + 0.03, -t / 2);
-      ltrB(p, dw - 0.01, dh - 0.01, 0.045, K.doorSteel, dx, dh / 2, 0.005);
-      ltrB(p, 0.18, 0.6, 0.05, K.glass, dx - 0.2, 1.45, 0.01, { shadow: false });
-      ltrB(p, 0.7, 0.04, 0.06, K.chrome, dx, 1.0, 0.06);
-      [-1, 1].forEach(s => ltrB(p, 0.03, 0.06, 0.06, K.chrome, dx + s * 0.34, 1.0, 0.04));
-      ltrB(p, 0.3, 0.06, 0.07, K.black, dx + 0.2, dh - 0.08, 0.05);
+      if (opts.leaf !== false) {   // (false: the house's own model brings the leaf, js/lapenthouse.js)
+        ltrB(p, dw - 0.01, dh - 0.01, 0.045, K.doorSteel, dx, dh / 2, 0.005);
+        ltrB(p, 0.18, 0.6, 0.05, K.glass, dx - 0.2, 1.45, 0.01, { shadow: false });
+        ltrB(p, 0.7, 0.04, 0.06, K.chrome, dx, 1.0, 0.06);
+        [-1, 1].forEach(s => ltrB(p, 0.03, 0.06, 0.06, K.chrome, dx + s * 0.34, 1.0, 0.04));
+        ltrB(p, 0.3, 0.06, 0.07, K.black, dx + 0.2, dh - 0.08, 0.05);
+      }
       ltrExitSign(W, p, K, dx, dh + 0.25, 0.02);
       if (opts.flights === false) return;
       // two flights to the next level: up northwards on the west half, the half landing, up south on the east

@@ -350,9 +350,20 @@ export function shrinkHdrFolder(dir, maxWidth = 512) {
 }
 
 // The models of one folder packed (gzip), under their own names: whoever loads them looks at the first two bytes (js/lapenthouserooms.js laPhModel)
+// (first each block of numbers as steps from point to point, low bytes together: it presses to two thirds of what it did; js/lapenthouserooms.js laPhUnpack takes it back)
+function planes(b, blocksOf) {
+  const out = Buffer.from(b), n = b.readUInt32LE(12), at = 28 + n;
+  if (b.toString('latin1', 0, 4) !== 'glTF') return b;
+  for (const [o, w, st, m] of blocksOf(JSON.parse(b.subarray(20, 20 + n).toString()))) {
+    const k = st / w, V = w === 2 ? Uint16Array : w === 4 ? Uint32Array : Uint8Array, d = new V(new Uint8Array(b.subarray(at + o, at + o + m * st)).buffer);
+    for (let c = 0; c < k; c++) { let last = 0; for (let i = 0; i < m; i++) { const v = d[i * k + c]; let z = v - last; last = v; if (w === 2) { z = (z << 16) >> 16; z = (z << 1) ^ (z >> 15); } else if (w === 4) { z |= 0; z = (z << 1) ^ (z >> 31); } for (let q = 0; q < w; q++) out[at + o + (c * w + q) * m + i] = (z >>> (8 * q)) & 255; } }
+  }
+  out[0] = 0x4b; out[1] = 0x50; return out;
+}
 export function packModels(dir) {
   if (!existsSync(dir)) return 'no models to pack';
+  const src = readFileSync(new URL('../js/lapenthouserooms.js', import.meta.url), 'utf8'), a = src.indexOf('function laPhBlocks('), blocksOf = new Function(src.slice(a, src.indexOf('\n    }\n', a) + 6) + '; return laPhBlocks;')();
   let was = 0, now = 0;
-  for (const f of readdirSync(dir).filter(n => n.endsWith('.glb'))) { const b = readFileSync(join(dir, f)), z = gzipSync(b, { level: 9 }); was += b.length; now += z.length; writeFileSync(join(dir, f), z); }
+  for (const f of readdirSync(dir).filter(n => n.endsWith('.glb'))) { const b = readFileSync(join(dir, f)), z = gzipSync(planes(b, blocksOf), { level: 9 }); was += b.length; now += z.length; writeFileSync(join(dir, f), z); }
   return `packed ${dir.split(/[\\/]/).pop()}: ${(was / 1048576).toFixed(1)} -> ${(now / 1048576).toFixed(1)} MB`;
 }

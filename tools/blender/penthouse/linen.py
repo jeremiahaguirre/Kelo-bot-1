@@ -41,7 +41,7 @@ def lay(on, x0, x1, z0, z1, y, k, n, m, loose=.03, stiff=1.5, heavy=.5, frames=7
     U = [(q[0], q[2], -q[1]) for q in G.reshape(-1, 3)]; M_ = m + 3; out = grid([U[i * M_:(i + 1) * M_] for i in range(n + 3)], k)
     if out.data.polygons[(n // 2) * (m + 2) + m // 2].normal.z < 0: out.data.flip_normals()
     b = out.copy(); b.data = out.data.copy(); return b
-def bed(x, z, yaw, w=1.93, l=2.03, throw='rustwool', head='boucle', seed=0, wide=None):
+def bed(x, z, yaw, w=1.93, l=2.03, throw='rustwool', head='boucle', seed=0, wide=None, up=0):
     """A walnut platform with a stuffed headboard in five panels, a mattress, a duvet folded back, a wool throw over its foot, six pillows. wide: the headboard's own width."""
     H = wide or w + .5
     with Put(x, 0, z, yaw):
@@ -53,7 +53,7 @@ def bed(x, z, yaw, w=1.93, l=2.03, throw='rustwool', head='boucle', seed=0, wide
         base = _body([(-h, h, .2, .575, .12, l + .06, .05), (-h - .05, h + .05, .1, .30, .07, l + .11, .01)])
         d = lay(base, -h - .34, h + .34, .66, l + .31, .592, 'bedlinen', 62, 46, loose=.035, stiff=2.5, heavy=.45, puff=.030, hem=.03, wave=.009, seed=seed + 1, held=lambda u, v: abs(u) < h - .08 and v < .72)
         t = lay([d], -h - .36, h + .36, .62, .98, .665, 'bedlinen', 58, 10, loose=.02, stiff=2, heavy=.4, puff=.012, hem=.034, wave=.004, seed=seed + 2, gap=.010, held=lambda u, v: abs(u) < h - .08 and v < .67)
-        r = lay([d], -h - .30, h + .30, l - .66, l - .10, .672, throw, 60, 18, loose=.03, stiff=.8, heavy=.4, puff=.004, hem=.008, wave=.008, seed=seed + 3, turn=2.5, gap=.022, held=lambda u, v: abs(u) < .1)
+        r = lay([d], -h - .30, h + .30, l - .66, l - .10, .672, throw, 60, 18, loose=.03, stiff=.8, heavy=.4, puff=.004 + up, hem=.008, wave=.008, seed=seed + 3, turn=2.5, gap=.022, held=lambda u, v: abs(u) < .1)
         for a in (-1, 1):
             u = a * w / 4; cushion((u, .81, .235), .68, .52, .25, 'bedlinen', 17, yaw=-2 * a, roll=1.5 * a, seed=seed + 2 + a, fill=5, keep=.3); cushion((u + .02 * a, .755, .44), .72, .48, .25, 'bedlinen', 38, yaw=3 * a, roll=-2 * a, seed=seed + 4 + a, fill=5, keep=.3)
         cushion((.03, .77, .64), .62, .34, .17, head if head != 'boucle' else 'linenpillow', 36, yaw=3, seed=seed + 7, fill=4.6, keep=.2)

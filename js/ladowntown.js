@@ -611,7 +611,7 @@ function* laBuildPenthouse(g, W, tb, h) {
       ltrB(s, dW, RH - dH, t, SK.wallStone, 0, dH + (RH - dH) / 2, zf - t / 2);
       [-1, 1].forEach(k => ltrB(s, 0.06, dH, t + 0.04, K.steel, k * dW / 2, dH / 2, zf - t / 2));
       ltrB(s, 0.3, 0.12, 0.04, K.black, 0, dH + 0.18, zf + 0.02); ltrB(s, 0.26, 0.08, 0.01, K.screen, 0, dH + 0.18, zf + 0.045, { shadow: false });
-      ltrStairCore(W, ltrInM(s, lh + stW / 2, zf), SK, RH, stW, stD, { noSide: -1 });
+      ltrStairCore(W, ltrInM(s, lh + stW / 2, zf), SK, RH, stW, stD, { noSide: -1, leaf: !kit });
       yield;
       // the plaster walls of the private rooms (doors 0.9 m, standing open): along the bedroom and bathroom
       // fronts, between them, and between the bathroom and the study; the kitchen wall west of the core

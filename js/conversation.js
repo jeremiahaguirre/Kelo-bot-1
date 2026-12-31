@@ -398,8 +398,8 @@ function chatLifeAsk(s) {
     }
 // "play the piano in your penthouse", "can you watch a film in the penthouse?", "go up to your helipad": the next time he is up there he does that first
 // (js/lapenthouseuse.js laPhWish). A question about it, or a remark, is not an ask.
-const CHAT_PENTHOUSE_DO = /^(go|play|sit|eat|dine|have|wipe|clean|watch|lie|relax|rest|write|work|wash|do|turn|get|read|look|smooth|make|check|use|take|enjoy|visit|try|see)\b/;
-const CHAT_PENTHOUSE_WHAT = /\b(piano|hearth|fireplace|dine|dining|dinner|bar|family lounge|spa|sauna|study|desk|scullery|dishes|wash(ing)? up|wine|library|read|gallery|paintings?|media room|cinema|movie|film|guest|wardrobe|dressing|bath|bathroom|telescope|switchboard|shade|helipad)\b/;
+const CHAT_PENTHOUSE_DO = /^(cook|soak|run|go|play|sit|eat|dine|have|wipe|clean|watch|lie|relax|rest|write|work|wash|do|turn|get|read|look|smooth|make|check|use|take|enjoy|visit|try|see)\b/;
+const CHAT_PENTHOUSE_WHAT = /\b(cook(ing)?|kitchen|soak|bathtub|tub|piano|hearth|fireplace|dine|dining|dinner|bar|family lounge|spa|sauna|study|desk|scullery|dishes|wash(ing)? up|wine|library|read|gallery|paintings?|media room|cinema|movie|film|guest|wardrobe|dressing|bath|bathroom|telescope|switchboard|shade|helipad)\b/;
 function chatPenthouseAsk(raw) {
       const t = String(raw || '').trim().toLowerCase().replace(/^(hey|hi|ok(ay)?|so|now)[,!.]?\s+/, '').replace(/^kelo(-?1)?[,:!]?\s+/, ''), q = t.endsWith('?');
       if (!/\b(penthouse|helipad)\b/.test(t) || !CHAT_PENTHOUSE_WHAT.test(t) || CHAT_NEGATION.test(t) || CHAT_NOT_NOW.test(t)) return null;

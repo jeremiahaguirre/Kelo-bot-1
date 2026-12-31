@@ -13,7 +13,7 @@ from plib import COL   # (resets the scene)
 lin1 = lambda c: c / 12.92 if c <= .04045 else ((c + .055) / 1.055) ** 2.4
 rgb = lambda h: [lin1((int(h[1:], 16) >> s & 255) / 255) for s in (16, 8, 0)] if isinstance(h, str) else [lin1((h >> s & 255) / 255) for s in (16, 8, 0)]
 sc = bpy.context.scene
-GLOW, NOLIGHT = ('led', 'shade', 'bulb', 'opal', 'striplight', 'downlight'), ('glass', 'lava')
+GLOW, NOLIGHT = ('led', 'shade', 'bulb', 'opal', 'striplight', 'downlight'), ('glass', 'lava', 'screen', 'screentwo', 'water', 'crystal')
 def paints(k): return k not in LOOKS and k not in NOLIGHT and not k.startswith('art')
 
 # --- gather the pieces ---
@@ -32,7 +32,7 @@ SCANS = os.path.join(ROOT, 'assets/textures/scans'); mats = {}
 def look_nodes(m, k):
     """The surface as the light sees it: its picture's colour, its tint, its roughness."""
     m.use_nodes = True; N = m.node_tree; p = N.nodes['Principled BSDF']; L = LOOKS.get(k)
-    if k == 'glass': N.nodes.remove(p); t = N.nodes.new('ShaderNodeBsdfTransparent'); t.inputs[0].default_value = (.86, .89, .88, 1); N.links.new(t.outputs[0], N.nodes['Material Output'].inputs[0]); return
+    if k in ('glass', 'crystal'): N.nodes.remove(p); t = N.nodes.new('ShaderNodeBsdfTransparent'); t.inputs[0].default_value = (.86, .89, .88, 1); N.links.new(t.outputs[0], N.nodes['Material Output'].inputs[0]); return
     if not L or k == 'paint': p.inputs['Base Color'].default_value = (*rgb(COL.get(k, 0xc8bfae)), 1); p.inputs['Roughness'].default_value = .55; return
     tint = rgb(L.get('tint', '#ffffff')); p.inputs['Roughness'].default_value = L.get('rough', .6); p.inputs['Metallic'].default_value = L.get('metal', 0); p.inputs['Base Color'].default_value = (*tint, 1)
     if 'scan' in L:
@@ -66,7 +66,7 @@ for o in P:
         high = R_.get('chimney') and min(w.co.z for w in me.vertices) > 1.6 and max(w.co.y for w in me.vertices) > -.8   # (the chimney over its mantel)
         for f in me.polygons:
             a = max(range(3), key=lambda i: abs(f.normal[i]))
-            for i in f.loop_indices: x, y, z = me.vertices[me.loops[i].vertex_index].co; u, v = ((x, z) if a == 1 else (-y + .9, z) if a == 0 else (x, -y)); u = u - 4.55; L[i].uv = ((u * .62 + 2.5, z * .62 - .93) if high else (u + 7.7, v))
+            for i in f.loop_indices: x, y, z = me.vertices[me.loops[i].vertex_index].co; u, v = ((x, z) if a == 1 else (-y + .9, z) if a == 0 else (x, -y)); u = u - 4.55; L[i].uv = ((u * .62 + 2.5, z * .62 - .93) if high else (u - 3.1, v))   # (three pictures of 3.6 m less than 7.7: over 32 m does not fit into the file)
     elif not (k.startswith('art')): uv0(o)
     me.materials.clear(); me.materials.append(mat(part, k)); o['k'] = k; J.setdefault(part, []).append(o)
 
@@ -89,7 +89,7 @@ def bury(objs):
     for o in objs:
         me = o.data; bad = []
         if o.get('keep'): continue
-        if o['k'] in ('books', 'props', 'glass', 'curtain', 'sheer', 'oak', 'linen', 'bedlinen', 'cognac', 'rustpillow', 'sagepillow', 'linenpillow', 'blackhide', 'boucle', 'sage', 'rustwool', 'sagewool'): continue
+        if o['k'] in ('books', 'props', 'glass', 'curtain', 'sheer', 'oak', 'linen', 'bedlinen', 'cognac', 'rustpillow', 'sagepillow', 'linenpillow', 'blackhide', 'boucle', 'sage', 'rustwool', 'sagewool', 'towel', 'navywool', 'charcoal', 'feltwool', 'tobacco', 'cushion'): continue
         slab_ = ROOM != 'great' and o['k'] == 'plaster' and o.get('part') in ('upper', 'roof', 'base')   # (ceilings and what carries the boards: their upper sides are never seen)
         for f in me.polygons:
             if (slab_ and f.normal.z > .9) or f.area < 1e-6: bad.append(f.index); continue
@@ -98,7 +98,7 @@ def bury(objs):
         if bad:
             bm = bmesh.new(); bm.from_mesh(me); bm.faces.ensure_lookup_table(); bmesh.ops.delete(bm, geom=[bm.faces[i] for i in bad], context='FACES'); bm.to_mesh(me); bm.free(); cut += len(bad)
     say('unseen faces cut', cut, 'of', len(F))
-FINE = {'oak': .022, 'plaster': .034, 'viola': .03, 'arabescato': .02, 'curtain': .035, 'sheer': .05, 'zinc': .045, 'walnut': .028, 'oakfront': .028, 'linen': .016, 'bedlinen': .014, 'cognac': .018, 'rug': .016, 'rugleaf': .016, 'piano': .02, 'props': .025}
+FINE = {'oak': .022, 'plaster': .034, 'viola': .03, 'arabescato': .02, 'curtain': .035, 'sheer': .05, 'zinc': .045, 'walnut': .028, 'oakfront': .028, 'linen': .016, 'bedlinen': .014, 'cognac': .018, 'tobacco': .018, 'cedar': .02, 'towel': .009, 'navywool': .02, 'sagewool': .02, 'rustwool': .02, 'charcoal': .02, 'feltwool': .03, 'mirror': .2, 'rug': .016, 'rugleaf': .016, 'piano': .02, 'props': .025}
 NL = [o for o in P if o['k'] in NOLIGHT]; lit = [o for o in P if o['k'] not in NOLIGHT]; bury(lit); lit = [o for o in lit if len(o.data.polygons)]
 fine = float(os.environ.get('FINE', 1)) * 2048 / SIZE
 while True:
@@ -124,7 +124,7 @@ for o in own:   # (a key's front stands right before the black rail, no light re
 THIN = []   # (sheer cloth, each its place in the picture: light goes through it, so its folds have no dark side; the bake knows one side only)
 for o in own:
     if o['k'] == 'sheer' and o.get('sheet'): q = np.empty(len(o.data.loops) * 2, 'f'); o.data.uv_layers['UVLight'].data.foreach_get('uv', q); q = q.reshape(-1, 2); THIN.append((q.min(0), q.max(0)))
-CLOTH = [(r[5], r[0], r[1]) for r in A.R if r[2]['k'] in ('linen', 'bedlinen', 'cognac', 'rustpillow', 'sagepillow', 'linenpillow')]
+CLOTH = [(r[5], r[0], r[1]) for r in A.R if r[2]['k'] in ('linen', 'bedlinen', 'cognac', 'tobacco', 'towel', 'navywool', 'sagewool', 'curtain', 'rustpillow', 'sagepillow', 'linenpillow')]
 CEIL = [(r[5], r[0], r[1]) for r in A.R if r[2]['k'] == 'plaster' and r[2].data.materials[0].name.startswith('ceiling')]
 def lines(a):
     """Bright spots smaller than 35 cm go from the ceiling: every lamp of the line of light touched it and left a bead there. Broad glows stay."""

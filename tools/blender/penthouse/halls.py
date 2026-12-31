@@ -18,6 +18,14 @@ def ribbonknot(x, z, h=.95, r=.27, k='castgold'):
         t = math.tau * i / n; p = C(t); d = (C(t + .01) - C(t - .01)).normalized(); u = (p - Vector((x, h + .335, z))); u = (u - d * u.dot(d)).normalized(); s = d.cross(u); a = t * 1.0; A = u * math.cos(a) + s * math.sin(a); B = s * math.cos(a) - u * math.sin(a)
         P.append([tuple(p + A * (.043 * math.cos(q)) + B * (.017 * math.sin(q))) for q in [math.tau * j / 12 for j in range(13)]])
     o = grid(P, k, True); return o
+def firedoor():
+    """The fire stair's door in the lobby, x 21.58 to 22.47 in the wall at z 13.405: a walnut leaf with a slim pane of wired glass, a bronze bar to push, its closer (the game leaves its own steel leaf away, js/latowerrooms.js leaf)."""
+    solid(furn.S, [(21.584, 22.466, .008, 2.097, 13.372, 13.412)], 'walnut', [(21.70, 21.86, .98, 1.86, 13, 14)]); slab(furn.S, 21.70, 21.86, .98, 1.86, 13.386, 13.392, 'plantgrey')
+    for i in range(1, 4): slab(furn.S, 21.70 + i * .04 - .0007, 21.70 + i * .04 + .0007, .98, 1.86, 13.392, 13.3932, 'black')
+    for i in range(1, 22): slab(furn.S, 21.70, 21.86, .98 + i * .04 - .0007, .98 + i * .04 + .0007, 13.392, 13.3932, 'black')
+    for a in ((21.692, 21.708, .972, 1.868), (21.852, 21.868, .972, 1.868), (21.708, 21.852, .972, .988), (21.708, 21.852, 1.852, 1.868)): rbox(*a, 13.41, 13.417, 'bronze', .002)
+    for u in (21.92, 22.40): rbox(u - .02, u + .02, .97, 1.05, 13.412, 13.452, 'bronze', .004)
+    real_tube([(21.90, 1.01, 13.468), (22.42, 1.01, 13.468)], .014); rbox(22.02, 22.40, 2.02, 2.075, 13.412, 13.462, 'bronze', .006, 2); rbox(21.584, 22.466, .02, .16, 13.412, 13.414, 'bronze', .0006)
 def plate(x, y, z, n, r=.13):
     """n plates one on the other."""
     P = []; [P.extend([(r * .62, y + i * .011 + .002), (r, y + i * .011 + .014)]) for i in range(n)]; P = [(.001, y)] + P + [(r * .62, y + (n - 1) * .011 + .006), (.001, y + (n - 1) * .011 + .005)]; turnedr(P, x, z, 'glazecream', 20)

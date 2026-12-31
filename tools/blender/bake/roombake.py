@@ -45,7 +45,7 @@ class Atlas:
         if 'UVLight' not in me.uv_layers: me.uv_layers.new(name='UVLight', do_init=False)
         if how == 'front':   # (seen from -x; what looks elsewhere takes one point each, or the dark backs are painted over the spines)
             uv = np.stack([-co[vi, 1], co[vi, 2]], 1); no = np.empty(len(tot) * 3, 'f'); me.polygons.foreach_get('normal', no); mean = np.stack([np.bincount(face, uv[:, i]) / tot for i in (0, 1)], 1); back = (no.reshape(-1, 3)[:, 0] > -.3)[face]; uv[back] = mean[face][back]; s.rect(o, np.arange(n), uv, fine); return
-        if how == 'sheet': uv = np.empty(n * 2, 'f'); me.uv_layers['UVMap'].data.foreach_get('uv', uv); s.rect(o, np.arange(n), uv.reshape(-1, 2), fine, 3); return
+        if how == 'sheet': uv = np.empty(n * 2, 'f'); me.uv_layers['UVMap'].data.foreach_get('uv', uv); s.rect(o, np.arange(n), uv.reshape(-1, 2) * (o.get('across', 1), 1), fine, 3); return   # (across: how much finer over its folds than along them)
         if how == 'leaves':
             lab, lo, hi = pieces(me); ax = np.argsort(hi - lo, 1); l = lab[face]; uv = np.stack([co[vi, ax[l, 2]], co[vi, ax[l, 1]]], 1); order = np.argsort(l, kind='stable'); cut = np.flatnonzero(np.diff(l[order])) + 1
             for g in np.split(order, cut): s.rect(o, g, uv[g], fine, 2)

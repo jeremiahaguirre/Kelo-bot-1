@@ -7,12 +7,14 @@
 const LA_PH_LOOKS = /*looks*/ {
   "oak": { "scan": "oakboards", "blend": "oak", "wide": 1.83, "bump": 0.42, "weave": 0.16, "rough": 0.95, "shine": 0.22, "finish": "floor" },
   "plaster": { "scan": "plaster", "wide": 2.0, "weave": 0.35, "finish": "plaster" }, "plasterpot": { "scan": "plaster", "wide": 0.9, "tint": "#cfc6b6", "bump": 1.6, "finish": "plaster" },
-  "walnut": { "scan": "walnut", "wide": 0.8, "shine": 0.14, "finish": "darkwood" }, "tread": { "scan": "oak", "wide": 1.83, "tint": "#fff4e2", "finish": "oak" }, "oakfront": { "scan": "oak", "wide": 1.83, "tint": "#e6d2b8", "finish": "oak" },
+  "walnut": { "scan": "walnut", "wide": 0.8, "shine": 0.14, "finish": "darkwood" }, "tread": { "scan": "oak", "wide": 1.83, "tint": "#fff4e2", "finish": "oak" }, "oakfront": { "scan": "oak", "wide": 1.83, "tint": "#e6d2b8", "finish": "oak" }, "cedar": { "scan": "oak", "wide": 1.4, "tint": "#e6cdb0", "shine": 0.12, "finish": "oak" },
   "linen": { "scan": "linen", "wide": 0.42, "tint": "#ece6da", "bump": 1.8, "weave": 1.6, "finish": "canvas" }, "cushion": { "scan": "linen", "wide": 0.42, "finish": "canvas" }, "bedlinen": { "scan": "linen", "wide": 0.16, "tint": "#faf6ee", "bump": 0.5, "weave": 1.0, "finish": "canvas" }, "curtain": { "scan": "linen", "wide": 0.27, "tint": "#f4eee4", "finish": "canvas" }, "sheer": { "scan": "linen", "wide": 0.27, "opacity": 0.5, "finish": "canvas" },
   "rustpillow": { "scan": "velvet", "wide": 0.28, "tint": "#b0602f", "finish": "canvas" }, "sagepillow": { "scan": "velvet", "wide": 0.28, "tint": "#8f9a72", "finish": "canvas" }, "linenpillow": { "scan": "boucle", "wide": 0.30, "tint": "#fff6e8", "finish": "wool" },
-  "cognac": { "scan": "cognac", "wide": [0.21, 0.5], "shine": 0.5, "finish": "leather" }, "blackhide": { "scan": "cognac", "wide": [0.21, 0.5], "tint": "#2f3438", "finish": "leather" },
+  "cognac": { "scan": "cognac", "wide": [0.21, 0.5], "shine": 0.5, "finish": "leather" }, "tobacco": { "scan": "cognac", "wide": [0.21, 0.5], "tint": "#bd957c", "shine": 0.4, "finish": "leather" }, "blackhide": { "scan": "cognac", "wide": [0.21, 0.5], "tint": "#2f3438", "finish": "leather" },
   "rug": { "scan": "boucle", "wide": 0.20, "tint": "#e6dccb", "bump": 1.4, "finish": "wool" }, "rugleaf": { "scan": "boucle", "wide": 0.20, "tint": "#ddd0b6", "bump": 1.4, "finish": "wool" }, "rugline": { "scan": "boucle", "wide": 0.16, "tint": "#8d7d64", "finish": "wool" },
   "boucle": { "scan": "boucle", "wide": 0.33, "finish": "wool" }, "sage": { "scan": "boucle", "wide": 0.30, "tint": "#666b45", "finish": "wool" }, "rustwool": { "scan": "boucle", "wide": 0.14, "tint": "#b86a40", "finish": "wool" }, "sagewool": { "scan": "boucle", "wide": 0.14, "tint": "#a0a785", "finish": "wool" },
+  "towel": { "scan": "linen", "wide": 0.11, "tint": "#fdf8ef", "bump": 2.2, "weave": 1.5, "finish": "wool" }, "navywool": { "scan": "boucle", "wide": 0.12, "tint": "#36455f", "finish": "wool" }, "charcoal": { "scan": "linen", "wide": 0.22, "tint": "#4a4a4c", "finish": "canvas" }, "feltwool": { "scan": "boucle", "wide": 0.16, "tint": "#a3988a", "bump": 0.9, "finish": "wool" },
+  "porcelain": { "tint": "#f6f4ee", "rough": 0.10, "metal": 0, "finish": "painted" }, "mirror": { "tint": "#e9ecec", "rough": 0.0, "metal": 1, "finish": "steel" },
   "viola": { "scan": "viola", "wide": 3.6, "finish": "marble", "place": true }, "arabescato": { "scan": "arabescato", "wide": 2.6, "finish": "marble" },
   "piano": { "tint": "#0b0a0a", "rough": 0.07, "shine": 0.4, "finish": "painted" }, "black": { "tint": "#1d1e20", "rough": 0.42, "metal": 0.7, "finish": "steel" }, "bronze": { "tint": "#71502f", "rough": 0.36, "metal": 1, "finish": "brass" }, "brass": { "tint": "#c9a160", "rough": 0.24, "metal": 1, "finish": "brass" },
   "champagne": { "tint": "#b39a7a", "rough": 0.3, "metal": 1, "finish": "brass" }, "led": { "tint": "#fff8ee", "rough": 0.4, "night": "#ffd8ac", "on": 1.25, "double": true, "finish": "painted" },
@@ -71,12 +73,24 @@ function laPhBoards(rects, y, lights) {
 // The rooms with their own light, by the name of their model. inside: metres, the lens in there draws the room's own walls first (x, y, z from and to); up, roof: which parts hide with the
 // upper floor and with the ceiling, the others with the main floor; light: what is different from LA_PH_LIGHT;
 // hides: what cannot be seen from in there (measured lines over the void's edges; below: all rooms of the main floor but the great one): it is not drawn
+const LA_PH_UPSTAIRS = ['master', 'gallery', 'dressing', 'bath', 'lounge', 'media', 'guest', 'guesttwo'];
 const LA_PH_ROOMS = {
-  great: { inside: [[-0.2, -0.5, 0], [18.4, 7.2, 22]], up: /^library$/, roof: /^ceiling$/ },
-  master: { hides: ['hall', 'kitchen', 'below'], inside: [[10.02, 3.5, 16.47], [16.66, 7.2, 22]], up: /^library$/, roof: /^ceiling$/ },
+  great: { hides: ['bath', 'lounge', 'guest', 'guesttwo', 'family', 'spa', 'study', 'wine'], inside: [[-0.2, -0.5, 0], [18.4, 7.2, 22]], up: /^library$/, roof: /^ceiling$/ },
+  master: { hides: ['hall', 'kitchen', 'below', 'bath', 'lounge', 'media', 'guest', 'guesttwo'], inside: [[10.02, 3.5, 16.47], [16.66, 7.2, 22]], up: /^library$/, roof: /^ceiling$/ },
   gallery: { hides: ['hall', 'kitchen', 'below'], inside: [[14.96, 3.5, 6.5], [30, 7.2, 15.45]], up: /^library$/, roof: /^ceiling$/, light: { lamps: 2.5, after: 1.5 } },   // (far from the glass: its lamps are on by day, and the eye is used to it; after: how bright they are by night)
-  hall: { hides: ['master', 'gallery'], inside: [[18.36, -0.5, 7], [29.8, 3.42, 16.47]], up: /^library$/, roof: /^ceiling$/, light: { lamps: 2.4, after: 1.3 } },
-  kitchen: { hides: ['master', 'gallery'], inside: [[15.82, -0.5, 16.47], [17.46, 3.42, 22]], up: /^library$/, roof: /^ceiling$/, light: { lamps: 1.9, after: 1.1, day: 1.8 } },
+  hall: { hides: LA_PH_UPSTAIRS, inside: [[17.46, -0.5, 7], [29.8, 3.42, 16.47]], up: /^library$/, roof: /^ceiling$/, light: { lamps: 2.4, after: 1.3 } },
+  bar: { hides: LA_PH_UPSTAIRS, inside: [[14.96, -0.5, 0], [20.46, 3.42, 6.5]], up: /^library$/, roof: /^ceiling$/, light: { lamps: 2.0, after: 1.2 } },
+  family: { hides: LA_PH_UPSTAIRS, inside: [[20.46, -0.5, 0], [30, 3.42, 7]], up: /^library$/, roof: /^ceiling$/, light: { lamps: 1.2, after: 0.9 } },
+  spa: { hides: LA_PH_UPSTAIRS, inside: [[23.48, -0.5, 8.43], [30, 3.42, 15.45]], up: /^library$/, roof: /^ceiling$/, light: { lamps: 1.2, after: 0.9 } },
+  study: { hides: LA_PH_UPSTAIRS, inside: [[23.48, -0.5, 15.45], [30, 3.42, 24.8]], up: /^library$/, roof: /^ceiling$/ },
+  wine: { hides: LA_PH_UPSTAIRS, inside: [[17.46, -0.5, 16.47], [23.48, 3.42, 22]], up: /^library$/, roof: /^ceiling$/, light: { lamps: 2.2, after: 1.4 } },
+  kitchen: { hides: LA_PH_UPSTAIRS, inside: [[15.82, -0.5, 16.47], [17.46, 3.42, 22]], up: /^library$/, roof: /^ceiling$/, light: { lamps: 1.9, after: 1.1, day: 1.8 } },
+  dressing: { hides: ['hall', 'kitchen', 'below', 'lounge', 'media', 'guest', 'guesttwo'], inside: [[16.66, 3.5, 15.45], [20.46, 7.2, 22]], up: /^library$/, roof: /^ceiling$/, light: { lamps: 1.8, after: 1.0 } },
+  bath: { hides: ['hall', 'kitchen', 'below', 'lounge', 'media', 'guest', 'guesttwo'], inside: [[20.46, 3.5, 15.45], [25.06, 7.2, 22]], up: /^library$/, roof: /^ceiling$/, light: { lamps: 1.2, after: 0.8 } },
+  lounge: { hides: ['hall', 'kitchen', 'below', 'master', 'dressing', 'bath', 'media', 'guest', 'guesttwo'], inside: [[25.06, 3.5, 15.45], [30, 7.2, 24.8]], up: /^library$/, roof: /^ceiling$/ },
+  media: { hides: ['hall', 'kitchen', 'below', 'bath', 'lounge', 'guest', 'guesttwo'], inside: [[14.96, 3.5, 0], [20.46, 7.2, 6.5]], up: /^library$/, roof: /^ceiling$/, light: { lamps: 2.8, after: 1.8, day: 1.9 } },
+  guest: { hides: ['hall', 'kitchen', 'below', 'master', 'dressing', 'bath', 'lounge', 'media'], inside: [[20.46, 3.5, 0], [30, 7.2, 6.5]], up: /^library$/, roof: /^ceiling$/, light: { lamps: 1.2, after: 0.9 } },
+  guesttwo: { hides: ['hall', 'kitchen', 'below', 'master', 'dressing', 'bath', 'lounge', 'media'], inside: [[24.1, 3.5, 6.5], [30, 7.2, 13.86]], up: /^library$/, roof: /^ceiling$/, light: { lamps: 1.2, after: 0.9 } },
 };
 const laPhBakedKit = id => (LA_PH_KIT.rooms || {})[id];
 // All of them, and what they share: the boards beyond them, the pictures' coming, who is drawn first
@@ -127,7 +141,7 @@ function* laPhBakedOne(W, id, G, up, roof, nodes, floorY, wp) {
     }
 // (floor, walls and what is built into them: for the lens they are walls. Each is one shape, and with one shelf before the lens all of the library went like a ghost, its floor with it)
 const LA_PH_LINING = /^(plaster|viola|art\d|rug|rugleaf|rugline|walnut|books)$/;
-const LA_PH_EVEN = /^(paint|black|bronze|brass|steel|champagne|castgold|spandrel)$/, LA_PH_GLOWS = /^(led|bulb|opal|striplight|downlight)$/;
+const LA_PH_EVEN = /^(paint|porcelain|black|bronze|brass|steel|champagne|castgold|spandrel)$/, LA_PH_GLOWS = /^(led|bulb|opal|striplight|downlight)$/;
 // Several even surfaces as one shape: colour, and roughness and metal, on every point
 function laPhEven(list, set) {
       const n = list.reduce((t, [, g]) => t + g.attributes.position.count, 0), c = list.reduce((t, [, g]) => t + g.index.count, 0), P = new Float32Array(n * 3), N = new Float32Array(n * 3), L = new Float32Array(n * 2), C = new Float32Array(n * 3), R = new Float32Array(n * 2), I = new Uint32Array(c), v = new THREE.Color(); let at = 0, w = 0;
@@ -148,13 +162,13 @@ function laPhEvenMat(W, room, set) {
       };
       m.customProgramCacheKey = () => 'baked-' + set; return m;
     }
-const LA_PH_UNDER = /^(oak|tread|oakfront|rug|rugleaf|rugline|linen|bedlinen|cognac|blackhide)$/;   // (what he stands and sits on)
+const LA_PH_UNDER = /^(oak|tread|oakfront|towel|arabescato|porcelain|tobacco|rug|rugleaf|rugline|linen|bedlinen|cognac|blackhide)$/;   // (what he stands and sits on)
 const LA_PH_GREAT_SHADOW = /^(walnut|linen|cognac|piano|tread|plaster|zinc|props|rustpillow)$/;
 // The material for one surface of it
 function laPhLook(W, room, what) {
-      if (what === 'glass' || what === 'lava') return laPhMaterials(W)[what];
+      if (/^(glass|lava|screen|screentwo|water|crystal)$/.test(what)) return laPhMaterials(W)[what];
       if (/^art\d$/.test(what)) { const t = laPhMaterials(W)[what].map.clone(); t.repeat.setScalar(32); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.needsUpdate = true; return laBakedMat(W, room, what, { map: t, roughness: 0.75, finish: 'painting' }); }
-      return laBakedMat(W, room, what, { ...laPhLookOf(LA_PH_LOOKS[what] || LA_PH_LOOKS.paint), under: LA_PH_UNDER.test(what) });
+      return laBakedMat(W, room, what, { ...laPhLookOf(LA_PH_LOOKS[what] || LA_PH_LOOKS.paint), under: LA_PH_UNDER.test(what), mirror: what === 'mirror' });
     }
 function laPhLookOf(L) {
       const c = h => new THREE.Color().setStyle(h), o = { scan: L.scan, wide: L.whole ? 16 : L.scan === 'oakboards' ? 1 : L.wide, bump: L.bump, shine: L.shine, weave: L.weave, matt: /^(canvas|wool|plaster|books)$/.test(L.finish), finish: L.finish || 'painted', roughness: L.scan ? 1 : L.rough ?? 0.6, metalness: L.metal || 0 };

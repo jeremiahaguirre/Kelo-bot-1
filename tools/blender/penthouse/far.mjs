@@ -4,8 +4,8 @@
 // How: the faces are drawn into a depth picture from 240 places on the ground and in the air under its floor; a face stays when a pixel of it, its middle or a corner shows there.
 import fs from 'node:fs'; import path from 'node:path'; import crypto from 'node:crypto'; import { fileURLToPath } from 'node:url'; import { Worker, isMainThread, parentPort, workerData } from 'node:worker_threads';
 const DIR = path.join(path.dirname(fileURLToPath(import.meta.url)), '../../../assets/models/la-penthouse');
-export const FILES = ['main', 'roof', 'salon', 'shell', 'terrace', 'upper', 'way', 'great', 'master', 'gallery', 'hall', 'kitchen'];
-const LIT = /^(great|master|gallery|hall|kitchen)$/, SHELL = /^(zinc|glass|plaster|spandrel|curtain|sheer)$/;   // (the rooms with baked light: what of them stands in the glass or right behind it)
+export const FILES = ['main', 'roof', 'salon', 'shell', 'terrace', 'upper', 'way', 'great', 'master', 'gallery', 'hall', 'kitchen', 'dressing', 'bath', 'lounge', 'media', 'guest', 'guesttwo', 'bar', 'family', 'spa', 'study', 'wine'];
+const LIT = /^(great|master|gallery|hall|kitchen|dressing|bath|lounge|media|guest|guesttwo|bar|family|spa|study|wine)$/, SHELL = /^(zinc|glass|plaster|spandrel|curtain|sheer)$/;   // (the rooms with baked light: what of them stands in the glass or right behind it)
 export const stamp = () => { const h = crypto.createHash('sha1'); for (const f of FILES) h.update(fs.readFileSync(path.join(DIR, f + '.glb'))); return h.digest('hex').slice(0, 12); };
 const NODES = ['base', 'pool_water', 'spa_water', 'front', 'upper', 'roof', 'pad', 'shade', 'terrace', 'door_w1', 'door_w2', 'door_w3', 'door_w4', 'door_s1', 'door_s2', 'door_k1', 'door_k2', 'door_pad'], DRAPES = ['salon', 'library', 'rooms', 'wing'];
 const NOT = /^(lava|soil|sedum|gravel|poollamp|net|cushion|oak)$/, ONLY = /^(curtain|sheer|downlight|bulb)$/, CLEAR = /^(glass|acrylic)$/;

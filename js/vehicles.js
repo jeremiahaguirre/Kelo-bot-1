@@ -1078,6 +1078,7 @@ function vehicleRideFrame(now) {
         const moving = Math.abs(rs.speed) > 0.05;
         // Wheels roll; front ones steer into turns and smoothly center when stopped
         if (rs.wheels.length && along) rs.wheels.forEach(w => { if (w.userData.wheelAxis === 'y') w.rotation.y -= along / w.userData.wheelRadius; else w.rotation.z -= along / w.userData.wheelRadius; });
+        if (riding && type && type.kind === 'bike' && typeof bikeCranksRoll === 'function') bikeCranksRoll(m, along, rs.speed, rs.acc, dt);   // (js/boarding.js)
         const inside = !riding && rs.insideAt > 0 && now - rs.insideAt < 300;   // (he drives it indoors, js/workshopbuilding.js wsDrivePose: how fast it turns is asked of the vehicle)
         if (inside) { const da = a - (rs.insideYaw === undefined ? a : rs.insideYaw); rs.insideYaw = a; rs.insideV = dampTo(rs.insideV || 0, jump ? 0 : Math.atan2(Math.sin(da), Math.cos(da)) / dt, 10, dt); } else rs.insideYaw = undefined;
         const yawRate = inside ? rs.insideV : riding && typeof keloMotion !== 'undefined' && moving ? keloMotion.yawRate : 0;

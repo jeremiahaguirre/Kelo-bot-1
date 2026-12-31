@@ -603,7 +603,7 @@ function keloApplyPedals(dt, ctx, legs, toLocal) {
       // out (they used to be dropped in one frame: his legs jumped off the pedals)
       const T = K.pedalT || (K.pedalT = { L: new THREE.Vector3(), R: new THREE.Vector3(), tilt: { L: 0, R: 0 }, level: false, maxR: 0.96 });
       if (feet) {
-        T.L.copy(feet.L); T.R.copy(feet.R); T.tilt.L = T.tilt.R = 0; T.level = true; T.maxR = feet.maxR || 0.985;   // (standing on a step: his leg straight)
+        T.L.copy(feet.L); T.R.copy(feet.R); T.tilt.L = feet.tilt ? feet.tilt.L : 0; T.tilt.R = feet.tilt ? feet.tilt.R : 0; T.level = true; T.maxR = feet.maxR || 0.985;   // (standing on a step: his leg straight)
         K.pedalHas = true;
       } else if (peds) {
         peds[0].updateMatrixWorld(true);
@@ -636,7 +636,7 @@ function keloApplyPedals(dt, ctx, legs, toLocal) {
         knee.rotation.set(knee.rotation.x + (kneeX - knee.rotation.x) * K.pedalW, knee.rotation.y, knee.rotation.z);
         // the sole: level on the cab floor and pedal, or tipped with the old pedals
         let want;
-        if (T.level) want = _ikQs.identity().slerp(animFoot, 1 - K.pedalW);
+        if (T.level) want = _ikQs.setFromEuler(_ikEu.set(T.tilt[side], 0, 0)).slerp(animFoot, 1 - K.pedalW);   // (tilt: a bicycle's low pedal, js/kelo-cab.js keloCabPedalToes)
         else { _ikEu.set(T.tilt[side] * K.pedalW, 0, 0); want = _ikQs.setFromEuler(_ikEu).multiply(animFoot); }
         _ikQk.copy(hip.quaternion).multiply(knee.quaternion).invert();
         foot.quaternion.copy(_ikQk.multiply(want));
@@ -861,6 +861,7 @@ function keloApplyReach(t, dt, ctx) {
       // Holding a wheel or grips a little beyond his arms (a real cab's grips, js/kelo-cab.js), or a held tool or
       // work a little beyond them (a push stick at the end of a rip): he leans in from the hips, eased, as a driver or
       // a woodworker does, instead of his hands stopping short of them
+      // (on a bicycle as far down to its bar as a rider goes: from the saddle 0.3 left his palms up to 13 cm short)
       let leanWant = 0;
       // (taking a thing or setting it down as well, up to KELO_TAKE_LEAN: what he took stood 0.9 u from his shoulders, his arms are 0.7, and it came the rest of the way to him.
       // A long tool has its own way down and up, js/longtools.js)
@@ -870,7 +871,7 @@ function keloApplyReach(t, dt, ctx) {
         for (const [W, p, arm] of [[K.reachWL, K.hasReachL ? K.reachPosL : null, keloLeftArm], [K.reachWR, K.hasReachR ? K.reachPosR : null, keloRightArm]]) {
           if (W < 0.002 || !p) continue;
           const T = _ikArmT.copy(p).applyMatrix4(_ikMi), over = T.distanceTo(arm.position) - maxArm * 0.99;
-          if (over > 0) leanWant = Math.max(leanWant, Math.min(takes ? keloLeanRoom(has) : 0.3, Math.asin(Math.min(1, over / shY)) * 1.3 * W));
+          if (over > 0) leanWant = Math.max(leanWant, Math.min(takes ? keloLeanRoom(has) : mode === 'ride' && typeof _kcbFeet !== 'undefined' && _kcbFeet.tilt ? 0.6 : 0.3, Math.asin(Math.min(1, over / shY)) * 1.3 * W));
         }
       }
       if (leanWant && !ctx.riding && typeof skinSits === 'object' && skinSits.size < 0.95) leanWant = Math.max(0, leanWant - 0.08);   // (a big head already in the machine's way, js/skins.js: his hands rather a little short)

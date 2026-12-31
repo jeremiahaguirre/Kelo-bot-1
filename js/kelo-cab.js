@@ -459,6 +459,8 @@ function keloCabAnkleTargets(C, out) {
 // his hip joints and the seat move together, his limbs keep their length
 function keloCabSlideSeat(C) {
       if (!C.hp || C.hp.parent !== C.wrap || C.stand) return;        // (a seat on a moving part stays where it is built)
+      // (a bicycle: on its saddle, 3 cm towards its nose; the low pedal he reaches with his toes, keloCabPedalToes. For flat feet he sat 15 cm before it, in the air)
+      if (C.model.userData.controls && C.model.userData.controls.cranks) { C.slide = 0.05; C.seatBy = 0; C.hp.position.addScaledVector(C.fwd, C.slide); return; }
       const T = keloCabAnkleTargets(C, {}), H = C.H, leg = (KELO_THIGH + KELO_SHIN) * 0.985;
       let need = 0;
       // (along his own forward and right: a seat facing the stern reaches back along the boat)
@@ -1060,12 +1062,25 @@ function keloCabRiding() { return state.riding && typeof vehicleMeshes !== 'unde
 // Feet while he drives (js/kelo-ik.js keloApplyPedals): world ankle targets for keloLeftLeg (L, the driver's
 // right) and keloRightLeg (R, the driver's left), or null for the old pedals
 const _kcbStand = { L: new THREE.Vector3(), R: new THREE.Vector3(), maxR: 0.998 };
+// On a bicycle's pedals: the ball of each foot stays on its pedal, and he points his toes as far as his leg needs to reach it at the bottom of the turn (flat, his
+// soles hung 6.7 cm over it there)
+const _kcbTilt = { L: 0, R: 0 }, _kcbToe = new THREE.Vector3(), _kcbPed = new THREE.Vector3(), _kcbTry = new THREE.Vector3();
+function keloCabPedalToes(C, fwd, up) {
+      const a = KELO_IK.ankle, b = 0.75 * KELO_IK.toe, most = (KELO_THIGH + KELO_SHIN) * 0.995; _kcbFeet.maxR = 0.998;
+      for (const [side, leg, pad] of [['L', keloLeftLeg, C.pad.right], ['R', keloRightLeg, C.pad.left]]) {
+        leg.getWorldPosition(_kcbToe); pad.getWorldPosition(_kcbPed); const at = th => _kcbTry.copy(_kcbPed).addScaledVector(up, a * Math.cos(th) + b * Math.sin(th)).addScaledVector(fwd, a * Math.sin(th) - b * Math.cos(th));
+        let lo = 0, hi = 1; if (at(0).distanceTo(_kcbToe) <= most) hi = 0; else for (let i = 0; i < 10; i++) { const m = (lo + hi) / 2; if (at(m).distanceTo(_kcbToe) <= most) hi = m; else lo = m; }
+        _kcbTilt[side] = hi; _kcbFeet[side].copy(at(hi));
+      }
+      _kcbFeet.tilt = _kcbTilt;
+    }
 function keloCabFeetTargets() {
       const cur = keloClip.cur;
       if (!cur || cur.A.name !== 'drive') return null;
       if (!state.riding) return cur.phase === 'out' && keloCab.out && keloCab.out.pts ? keloCabClimbFeet('out') : null;
       const C = keloCabOf(typeof vehicleMeshes !== 'undefined' ? vehicleMeshes[state.riding] : null);
       if (!C || !(C.pad.heel || C.pad.stand || (C.pad.right && C.pad.left))) return null;
+      if (typeof bikeCranksDue === 'function') bikeCranksDue(C);
       if (cur.phase === 'in') return C.inPts ? keloCabClimbFeet('in', C) : null;
       if (cur.phase !== 'loop') return null;
       // (standing in a basket: both soles on the floor mark, each under its own hip joint)
@@ -1087,6 +1102,7 @@ function keloCabFeetTargets() {
       C.brakeW = dampTo(C.brakeW || 0, braking && C.pad.brake ? 1 : 0, 7, keloAnim.dt || 1 / 60);
       if (C.pad.brake && C.brakeW > 1e-4) R.lerp(pad(C.pad.brake, _kcbBrk), C.brakeW).addScaledVector(up, 0.06 * Math.sin(Math.PI * C.brakeW));
       if (C.pad.left) pad(C.pad.left, _kcbFeet.R); else heel(-C.hipX, _kcbFeet.R);
+      _kcbFeet.tilt = null; _kcbFeet.maxR = 0.985; if (C.model.userData.controls && C.model.userData.controls.cranks && C.pad.right && C.pad.left) keloCabPedalToes(C, fwd, up);
       // (where they were, for the way out)
       if (keloCab.last) { const F = keloCab.last.feet || (keloCab.last.feet = { L: new THREE.Vector3(), R: new THREE.Vector3() }); F.L.copy(_kcbFeet.L); F.R.copy(_kcbFeet.R); }
       return _kcbFeet;

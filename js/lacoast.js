@@ -2009,7 +2009,7 @@ function laBikeSpinner(bike) {
         const d = now.clone().sub(last).dot(f.normalize()); last.copy(now);
         if (!(r > 0) || Math.abs(d) > 5 * r) return;   // (a jump, not a roll)
         // (the model's front is +x, axles along z: rolling forward turns them clockwise about z)
-        const a = d / r; F.rotation.z -= a; R.rotation.z -= a; if (C) C.rotation.z -= a / LA_CRUISER_GEAR;
+        const a = d / r; F.rotation.z -= a; R.rotation.z -= a; if (C) { C.rotation.z -= a / LA_CRUISER_GEAR; if (typeof bikePedalsLevel === 'function') bikePedalsLevel(C, C.rotation.z); }
         tick.turned = (tick.turned || 0) + a; tick.dist = (tick.dist || 0) + d;
       };
       tick.radius = r;
@@ -2091,8 +2091,10 @@ async function laCruiseAdjust(bike, top, ms = 1400) {
 // A pedal's top (sd +1 or -1: the crank arm toward the front or the back at rest), world. LA_CRUISE.pedal is from the
 // bottom bracket (LA_CRUISE.bb, the Crank node's pivot)
 function laCruisePedal(bike, sd, out) {
-      const B = LA_CRUISE.bb, P = LA_CRUISE.pedal;
-      return laCruisePoint(bike, 'Crank', [B[0] + sd * P[0], B[1] + P[1], sd * P[2]], out);
+      const B = LA_CRUISE.bb, P = LA_CRUISE.pedal, C = bike.getObjectByName('Crank');
+      if (C && typeof bikePedals === 'function') bikePedals(C, LA_CRUISE.pedal[2] + 0.04, 0.0795, [[P[0], 0, -P[2]], [-P[0], 0, P[2]]]);
+      // (the model's pedal on the arm ahead is on its left, -z: told on the other side his feet went round with the crank straight across from their pedals. The top of it, level)
+      laCruisePoint(bike, 'Crank', [B[0] + sd * P[0], B[1], -sd * P[2]], out); out.y += P[1] * 1.6; if (C && typeof bikePedalsLevel === 'function') bikePedalsLevel(C, C.rotation.z); return out;
     }
 // His seat: the bottom of his upper body (not his arms or what they hold) and its middle, keloGroup's space, leaning
 function laCruisePelvis(lean) {
@@ -2137,9 +2139,9 @@ function laCruiseMount(bike, seated = false) {
 // The crank turned until the pedal on his side (sd as in js/boarding.js) is down, over ms: with his foot on it, or before it
 async function laCruiseCrank(bike, sd, ms) {
       const C = bike.getObjectByName('Crank'); if (!C) return;
-      const a = C.rotation.z, to = sd * Math.PI / 2, d = Math.atan2(Math.sin(to - a), Math.cos(to - a));
-      if (!ms) { C.rotation.z = a + d; bike.updateMatrixWorld(true); return; }
-      await laTween(ms, k => { C.rotation.z = a + d * k * k * (3 - 2 * k); });
+      const a = C.rotation.z, to = -sd * Math.PI / 2, d = Math.atan2(Math.sin(to - a), Math.cos(to - a));
+      const set = z => { C.rotation.z = z; if (typeof bikePedalsLevel === 'function') bikePedalsLevel(C, z); }; if (!ms) { set(a + d); bike.updateMatrixWorld(true); return; }
+      await laTween(ms, k => set(a + d * k * k * (3 - 2 * k)));
     }
 // A leg over it (js/boarding.js): from beside it into the saddle, or back; the bike stands. to: where his place is after it
 async function laCruiseStep(bike, dir, to) {

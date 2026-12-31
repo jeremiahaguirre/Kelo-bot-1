@@ -279,14 +279,47 @@ function stepOverClip() {
       c.t = c.clip.d * Math.min(1, S.t / S.T);
     }
 function stepOverU(c) { return keloStepOver && keloStepOver.climb === c ? Math.min(1, keloStepOver.t / keloStepOver.T) : null; }
-// The bike's cranks with the pedal on his side down (it is up when the bike comes: he boards on the left): half a turn, its flat side up again
+// --- A bicycle's cranks and pedals -----------------------------------------------------------------------------------------------------
+// The model has its pedals in one piece with the cranks: they turned over with them. Here each becomes a part of its own on its axle, which stays level as the
+// cranks go round. o: the cranks' node; far: how far out a pedal's end is (m), from: where it begins; axles: [x, y, z] of each in the node's own frame (m)
+function bikePedals(o, far, from, axles) {
+      if (o.userData.pedals) return o.userData.pedals;
+      o.updateWorldMatrix(true, true); const inv = o.matrixWorld.clone().invert(), M = new THREE.Matrix4(), v = new THREE.Vector3(), list = []; o.traverse(q => { if (q.isMesh && !q.isInstancedMesh && q.geometry && q.geometry.attributes.position) list.push(q); });
+      const own = list.map(q => { const P = q.geometry.attributes.position, m = M.clone().multiplyMatrices(inv, q.matrixWorld), at = []; for (let i = 0; i < P.count; i++) at.push(v.fromBufferAttribute(P, i).applyMatrix4(m).clone()); return { q, m, at }; });
+      let most = 0; for (const w of own) for (const p of w.at) most = Math.max(most, Math.abs(p.z)); const unit = (most || far) / far, G = axles.map(e => { const g = new THREE.Group(); g.name = 'bike pedal'; g.position.set(...e).multiplyScalar(unit); o.add(g); return g; });
+      for (const { q, m, at } of own) {
+        const I = q.geometry.index, n = I ? I.count : at.length, sets = [[], [], []];
+        for (let i = 0; i < n; i += 3) { const t = [0, 1, 2].map(k => (I ? I.getX(i + k) : i + k)), z = t.map(k => at[k].z); sets[z.every(e => Math.abs(e) > from * unit) ? (Math.sign(z[0]) === Math.sign(axles[0][2]) ? 1 : 2) : 0].push(...t); }
+        if (!sets[1].length && !sets[2].length) continue;
+        const part = ix => { const g = new THREE.BufferGeometry(); for (const k in q.geometry.attributes) g.setAttribute(k, q.geometry.attributes[k]); g.setIndex(ix); return g; };
+        [1, 2].forEach(k => { if (!sets[k].length) return; const w = new THREE.Mesh(part(sets[k]), q.material); w.castShadow = q.castShadow; w.receiveShadow = q.receiveShadow; w.layers.mask = q.layers.mask; w.name = q.name; const l = m.clone(); l.elements[12] -= G[k - 1].position.x; l.elements[13] -= G[k - 1].position.y; l.elements[14] -= G[k - 1].position.z; l.decompose(w.position, w.quaternion, w.scale); G[k - 1].add(w); });
+        q.geometry = part(sets[0]);
+      }
+      G.unit = unit; return (o.userData.pedals = G);
+    }
+function bikePedalsLevel(o, turned) { const G = o.userData.pedals; if (G) for (const g of G) g.rotation.z = -turned; }
+// His own bikes (assets/models/vehicles/bike.glb): the cranks go round with the wheels as he pedals, his feet on the pedals; he lets them come round to where he gets
+// off as he stops. k: half a turn for the side he boards on (the pedal there down); a: how far he has pedalled since
+const BIKE_GEAR = 2.6, BIKE_CRANK = 0.17;
+function bikeRig(C) {
+      const o = C && C.model.userData.controls && C.model.userData.controls.cranks, L = C && C.pad.left, R = C && C.pad.right; if (!o || !L || !R) return null;
+      const u = o.userData; if (u.bikeRig) return u.bikeRig;
+      const c = BIKE_CRANK, G = bikePedals(o, 0.175, 0.083, [[0.6 * c, -0.8 * c, 0.13], [-0.6 * c, 0.8 * c, -0.13]]);
+      [[R, G[0]], [L, G[1]]].forEach(([pad, g]) => { g.add(pad); pad.position.set(0, 0.011 * G.unit, 0); pad.quaternion.identity(); });   // (his feet go with the pedals)
+      return (u.bikeRig = { o, q: o.quaternion.clone(), k: 0, a: 0 });
+    }
+function bikeCranksSet(S) { const th = Math.PI * S.k - S.a; S.o.quaternion.copy(S.q).multiply(_ovrQ.setFromAxisAngle(_ovrV.set(0, 0, 1), th)); bikePedalsLevel(S.o, th); S.o.updateMatrixWorld(true); }
+// (js/vehicles.js, every frame he rides it: along, how far it rolled)
+function bikeCranksRoll(m, along, speed, acc, dt) {
+      const C = m.userData.keloCab; if (!C || !C.model.userData.controls || !C.model.userData.controls.cranks) return; const S = bikeRig(C); if (!S) return;
+      if (speed < 0.35 || (speed < 1.6 && acc < -0.4)) { const off = Math.atan2(Math.sin(S.a), Math.cos(S.a)); S.a = Math.abs(off) < 1e-4 ? 0 : off - Math.sign(off) * Math.min(Math.abs(off), 5 * dt); }
+      else if (along > 0) S.a += along / BIKE_R / BIKE_GEAR;
+      S.due = true;   // (turned right before his feet go to them, js/kelo-cab.js: turned here they were a frame ahead of his feet, 6 cm)
+    }
+function bikeCranksDue(C) { const c = C && C.model.userData.controls, S = c && c.cranks && c.cranks.userData.bikeRig; if (S && S.due) { S.due = false; bikeCranksSet(S); } }
+// The pedal on his side down (it is up when the bike comes: he boards on the left): half a turn
 function stepOverCranks(C, near) {
-      const o = C.model.userData.controls && C.model.userData.controls.cranks, L = C.pad.left, R = C.pad.right; if (!o || !L || !R) return;
-      if (L.parent !== o) { o.attach(L); o.attach(R); }   // (his feet go with the pedals)
-      const u = o.userData; if (!u.stepRest) u.stepRest = { q: o.quaternion.clone(), L: L.position.clone(), R: R.position.clone(), k: 0 };
-      const S = u.stepRest, e = near > 0 ? 1 : 0; if (S.k === e) return; S.k = e;
-      o.quaternion.copy(S.q).multiply(_ovrQ.setFromAxisAngle(_ovrV.set(0, 0, 1), Math.PI * e));
-      const flat = 0.022 * 1.6 / (o.getWorldScale(_ovrV).x || 1) * e; L.position.copy(S.L); L.position.y -= flat; R.position.copy(S.R); R.position.y -= flat; o.updateMatrixWorld(true);
+      const S = bikeRig(C); if (!S) return; const e = near > 0 ? 1 : 0; if (S.k === e && !S.a) return; S.k = e; S.a = 0; bikeCranksSet(S);
     }
 // What he can step over of his vehicles, and how it is held and sat on: null for the rest (they have a cab, a basket, a deck of their own)
 function stepOverOf(v) {

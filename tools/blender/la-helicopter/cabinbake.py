@@ -102,14 +102,14 @@ def run(cab):
     for p, k, o in G:
         me = o.data
         if p != 'door_in': me.transform(E[p])
-        s = {'doorquilt': 'hide', 'leather': 'hide', 'navyleather': 'hide', 'case': 'hide', 'lining': 'suede', 'soffit': 'suede', 'carpet': 'pile', 'marble': 'portoro', 'gold': 'metal', 'bronze': 'metal', 'steel': 'metal', 'starline': 'metal', 'warm': 'glow', 'spot': 'glow'}.get(k, k if k in LOOKS or k in NOLIGHT else 'paint')
+        s = {'doorquilt': 'quilt', 'leather': 'hide', 'navyleather': 'hide', 'case': 'hide', 'lining': 'suede', 'soffit': 'suede', 'carpet': 'pile', 'marble': 'portoro', 'gold': 'metal', 'bronze': 'metal', 'steel': 'metal', 'starline': 'metal', 'warm': 'glow', 'spot': 'glow'}.get(k, k if k in LOOKS or k in NOLIGHT else 'paint')
         if s not in mats: mats[s] = surface(s)
         k = 'leather' if k == 'doorquilt' else k; c = rgb(LOOKS['tints'].get(k) or PAL[k][0]) if k in LOOKS['tints'] or s in ('metal', 'paint', 'glow') else [1, 1, 1]
         me.materials.clear(); me.materials.append(mats[s])
         for a in list(me.color_attributes): me.color_attributes.remove(a)
         for u in list(me.uv_layers): me.uv_layers.remove(u)
         me.color_attributes.new('Color', 'BYTE_COLOR', 'CORNER').data.foreach_set('color', [*c, 1]*len(me.loops))
-        for q in loose(o): q['k'] = s; q['part'] = p; q['own'] = k; P.append(q)
+        for q in loose(o): q['k'] = s; q['part'] = p; q['own'] = k; P.append(q); arm = p == 'door_in' and s == 'quilt' and q.dimensions.z < .14; q['k'] = 'hide' if arm else s; q.data.materials[0] = mats[q['k']]      # (the door's armrest is plain hide)
     turned = 0
     for q in P:   # (a closed piece that is inside out is turned: the game draws no backs)
         bm = bmesh.new(); bm.from_mesh(q.data)
@@ -139,7 +139,7 @@ def run(cab):
         seen.append(at); lamp(at, 7.5, cone=88, to=(0, -1, -.42*math.copysign(1, at[2])))
     for s in (1, -1): strip(-.95, 2.45, 2.752, s*.50, 9, (0, .28, -s)); strip(-.95, 2.45, 1.552, s*1.005, 3.2, (0, -1, -s*.28)) if s > 0 else (strip(1.58, 2.45, 1.552, -1.005, .9, (0, -1, .28)), strip(-.95, -.12, 1.552, -1.005, .9, (0, -1, .28)))
     for a, b, s in ((-.95, 2.45, 1), (1.33, 2.45, -1), (-.95, -.11, -1)): strip(a, b, 2.612, s*.868, 3.4*abs(b-a)/3.4, (0, -1, s*.42))      # (the lines of light over the walls)
-    lamp((.73, 2.70, 0), 5, cone=62); lamp((3.6, 1.62, 0), .5, 'POINT', c=(.45, .66, 1), r=.2); lamp((-1.6, 2.7, .2), 6, 'POINT', r=.05); lamp((-2.6, 2.6, 0), 2, 'POINT', r=.05); lamp((.73, 2.79, 0), 1.0, 'POINT', c=(.40, .52, 1), r=.3)
+    lamp((.73, 2.70, 0), 5, cone=62); lamp((3.6, 1.62, 0), .5, 'POINT', c=(.45, .66, 1), r=.2); lamp((-1.55, 2.72, .1), 9, 'POINT', r=.10); lamp((-1.12, 2.15, .64), 2.5, 'POINT', r=.12); lamp((-2.6, 2.6, 0), 2, 'POINT', r=.05); lamp((.73, 2.79, 0), 1.0, 'POINT', c=(.40, .52, 1), r=.3)
     def shine(day=0, sunny=0, night=0):
         bg.inputs[1].default_value = day
         for s in suns: s.data.energy = sunny

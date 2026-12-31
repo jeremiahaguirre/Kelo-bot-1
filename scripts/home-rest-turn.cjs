@@ -5,7 +5,7 @@
 // FIRST=off: the first picture without the rest too (what differs then is the first picture after a cut, not the rest). ONLY=regex: of the cases
 // Writes <case>.jpg (left with it, right without) and a line a case: dots of 400,000 more than 2 of 255 apart, with it against without | without against without
 const fs = require('fs'), path = require('path'), { execFileSync } = require('child_process'), { chromium } = require('playwright'), { serve } = require('./perf-lib.cjs'), { CLOCK } = require('./solid-check.cjs'), J = require('./all-jobs-list.cjs');
-const [SITE, OUT, LEVEL = 'high', MODE = 'follow', HOUR = '10'] = process.argv.slice(2); fs.mkdirSync(OUT, { recursive: true }); process.argv = [...process.argv.slice(0, 2), '--out', OUT]; const { PAGE } = require('./all-jobs.cjs');
+const [SITE, OUT, LEVEL = 'high', MODE = 'follow', HOUR = '10'] = process.argv.slice(2);  require('./perf-lib.cjs').levelOf(LEVEL); fs.mkdirSync(OUT, { recursive: true }); process.argv = [...process.argv.slice(0, 2), '--out', OUT]; const { PAGE } = require('./all-jobs.cjs');
 (async () => {
   fs.mkdirSync(OUT, { recursive: true }); const srv = await serve(path.resolve(SITE)), base = `http://127.0.0.1:${srv.address().port}`, b = await chromium.launch(), page = await (await b.newContext({ viewport: { width: 800, height: 500 }, serviceWorkers: 'block' })).newPage(), errs = [];
   page.on('pageerror', e => errs.push(String(e.stack || e).slice(0, 300))); await page.route('**/*', r => (r.request().url().startsWith(base) ? r.continue() : r.fulfill({ status: 404, body: '' })));

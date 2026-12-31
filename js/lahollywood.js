@@ -240,8 +240,13 @@ async function laStockTake(st, slot) {
       const box = new THREE.Box3().setFromObject(obj), from = new THREE.Vector3((box.min.x + box.max.x) / 2, box.min.y, (box.min.z + box.max.z) / 2);
       const p = obj.position.clone(), q = obj.quaternion.clone(), p0 = { ...indoorTrip.pos };
       // (a surfboard stands edge on to him, half a metre wide: no nearer than its rail lets him, and he takes it straight up as it stands)
-      const wide = slot.kind === 'surfboard'; if (wide) obj.userData.roomAbove = true;
-      await laTake(obj, from, { want: wide ? 1.2 + 0.4 * Math.max(0, keloLongFront().r - 0.37) : 0.55, put: () => { laGarmentSlotShow(st, slot, false); if (slot.leash) laSurfLeashOn(obj); obj.userData.popOk = 'the very one off its display'; if (obj.parent === scene) { obj.position.copy(p); obj.quaternion.copy(q); if (!wide) keloHandoffAskew(obj); } } });
+      const wide = slot.kind === 'surfboard'; let near = null, reach = 0.55;
+      if (wide) {   // (edge on: up to its rail; the flat of it to him: up to the rail on his left, which both his hands take. From 1.2 u, wherever it stood, it came 13 to 19 cm to them)
+        obj.userData.roomAbove = true; const c = box.getCenter(new THREE.Vector3()), s = box.getSize(new THREE.Vector3()), yaw = indoorTrip.rotY, ex = Math.abs(Math.sin(yaw)) * s.x + Math.abs(Math.cos(yaw)) * s.z, across = Math.abs(Math.cos(yaw)) * s.x + Math.abs(Math.sin(yaw)) * s.z;
+        reach = 0.9; if (ex < across) { reach = 0.62; near = c.set(c.x - Math.cos(yaw) * across / 2, from.y, c.z + Math.sin(yaw) * across / 2); }
+        reach += 0.4 * Math.max(0, keloLongFront().r - 0.37);
+      }
+      await laTake(obj, from, { want: reach, near, put: () => { laGarmentSlotShow(st, slot, false); if (slot.leash) laSurfLeashOn(obj); obj.userData.popOk = 'the very one off its display'; if (obj.parent === scene) { obj.position.copy(p); obj.quaternion.copy(q); if (!wide) keloHandoffAskew(obj); } } });
       await laStepBack(p0);
       return obj;
     }

@@ -5,7 +5,7 @@ Play: WHO=new STEP=jobs LIST=../../early-count/l10.txt PAGES=2 bash .claude/hand
 | list | entries | let through | state |
 |---|---|---|---|
 | l10 | 55 | 0 | played 21:06 UTC, 56 min: 0 lost, 0 more touches, 18 slower (17 in LA, garage:body heavy wrecker), 5 low-loader tows false (no live count; played again beside live) |
-| l09 | 80 | | playing |
+| l09 | 80 | 0 | played 22:19 UTC, 52 min: 0 lost, 0 false without a live count, 38 slower (all LA), more touches: own:shopMakerOnMyOwn (1.17 s, 5 to 7 cm into the seat of his own bench as he sits down on it: named, not cured) |
 | l08 | 80 | | |
 | l07 | 80 | | |
 Low-loader tows from (100,-22): the excavator is hauled to (52.5,-149.6) and does not come off, step "down the ramps" (js/lowloader.js lowloaderMove, vsClock: something without a name stands in its way for 15 s). join21/tows.txt (round 10): towed, true, at (56.8,-148.5); live tow-failed after 89 s. Cause NOT found yet. Bulldozer: "no way for the low-loader", 60 s.

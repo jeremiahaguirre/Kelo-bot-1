@@ -1,3 +1,29 @@
+# Hands and mind #19 (2026-12-31), on fix/hands-mind15 (from #18's 1d1dd0cb, trial/update4c 22084030 in it). READ FIRST; #18's to #1's handoffs follow below. READY 3: see section 3
+
+STOPPED at the context limit. Points 1 to 3 of the brief done but for what section 2 names; point 4 (the sweep) NOT begun.
+
+## 1. Cured
+| what | cause | now |
+|---|---|---|
+| a tee jumps 19 cm into his hand (Pacific Surf), skates 10, a helmet 6 | his palms went to the thing's longest side, not to its width across him as it hangs or stands there | js/kelo-handoff.js keloHandoffAskew (called by laStockTake) and keloHandoffAcross: tee 2 to 4 cm, skateboard 4 to 9 (was 10 to 15), Sunset tee 0. The helmet NOT played again. ANY thing put in place after setCarriedObject, turned its own way, can call it |
+| tee 14 cm off his palms as he puts it on | hands sent beside the hanger's hook, over the cloth | js/lashops.js laGarmentShoulders: on the cloth's two shoulders. Taking it off, his hands go there first while he still wears it |
+| "la-top, 15 cm" | the check's own mistake: the tee on his body counted as held | scripts/tool-page.js worn() |
+| the salad 4 to 7 cm in him | getting up from the bench he leans over the bowl | js/animations.js keloSeatLean: 0; and held by the bowl's own side (js/bites.js side, userData.sideGrip), it was by the leaves: 0 to 6 cm (was to 9) |
+| campfire: bent beside the log | the crouch as a stand-in; and the logs pointed at the fire | the logs lie across, 40 cm high; js/shopmaker.js makerSit (cut out of sitOnMadeSeat): back to it, down, feet flat, palms on his thighs (makerLaps), up again. His own stools have the palms too: NOT played |
+| crate 5 cm in his thigh (24 of 50 looks) | hung where his knee comes up | keloKeepSettle: higher, against him, 0 of 32, palms 0 to 1 cm from the bars |
+| grass through the crate | nothing pressed it | js/scatter.js scatPressGrass: called for EVERYTHING he sets down (keloHandoffFinishDown), grass, flowers and the farm's weeds |
+| bean pods unseen | the leaves' green | lighter, 15 to 19 cm long, thicker (packshed.py, FARM_PACK_LOOK.bean) |
+OTHER CARDS THAT SAY SIT with that stand-in pose: none (tests/hands-sheet14 asks every js file). By the lake, under the stars, the story at the fire ring: sitGround, the lounge and the park in LA: sit.
+THE FORKLIFT'S KNOB: nothing changed. Measured in his fist's own frame it is in the middle (0.0 cm along, 2.3 and 4.2 the hollow of his fist; scenes/lever-close.xj.js); it is as wide as his fist, so its lower edge is to be seen where the stalk comes out.
+
+## 2. STILL WRONG
+- Crate: he takes the bars from above, his fingers over the rim and into the hole, not up through it with the thumb over the rim. Up through it needs his palms turned up and his elbows out (keloFistRound leaves the turn round the bar to the arm).
+- The bowl's palms 5 to 6 cm off while he turns on the bench; the skateboard's left palm 9 cm at the taking.
+- Garments are drawn smaller (to 0.55) as they go onto him: as before.
+
+@@GATES@@
+---
+
 # Hands and mind #18 (2026-12-31), on fix/hands-mind14 (from #17's 55118ebd, trial/update4c 220840307 joined). READ FIRST; #17's to #1's handoffs follow below. READY 2: see section 3
 
 STOPPED at the context limit. Points 1 and 3 of the brief done but for what section 2 names; point 2 (LA) looked into, NOT cured; point 4 (the sweep) NOT begun.

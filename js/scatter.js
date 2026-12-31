@@ -468,9 +468,10 @@ function scatCellsSign() {
     }
 // What he sets down on the grass (a crate, a bucket, a tool: js/kelo-handoff.js as it leaves his hands) presses the tufts under it flat: they stood up through
 // the crate of beans. They come up again with the next patch laid after it has gone
-const scatPressed = [], _scatBox = new THREE.Box3(), _scatInv = new THREE.Matrix4(), _scatV = new THREE.Vector3(), SCAT_PRESS = { rim: 0.16, most: 24, high: 0.15, wide: 3 };
-function scatPressedAt(x, z, h) {
-      for (const P of scatPressed) if ((x - P.x) ** 2 + (z - P.z) ** 2 < P.r2) { const dx = x - P.x, dz = z - P.z, a = dx * P.c - dz * P.s, b = dx * P.s + dz * P.c; if (Math.abs(a) < P.hx && Math.abs(b) < P.hz) return Math.min(h, 0.012); }
+const scatPressed = [], _scatBox = new THREE.Box3(), _scatInv = new THREE.Matrix4(), _scatV = new THREE.Vector3(), SCAT_PRESS = { rim: 0.16, weed: 0.3, most: 24, high: 0.15, wide: 3 };
+// (more: how much further round it, for a plant that spreads wide: a weed rooted beside it leaned in over its rim)
+function scatPressedAt(x, z, h, more = 0) {
+      for (const P of scatPressed) if ((x - P.x) ** 2 + (z - P.z) ** 2 < (Math.sqrt(P.r2) + more * 1.5) ** 2) { const dx = x - P.x, dz = z - P.z, a = dx * P.c - dz * P.s, b = dx * P.s + dz * P.c; if (Math.abs(a) < P.hx + more && Math.abs(b) < P.hz + more) return Math.min(h, 0.012); }
       return h;
     }
 function scatPressedStill(P) { if (!P.obj.parent) return false; P.obj.getWorldPosition(_scatV); return Math.hypot(_scatV.x - P.at.x, _scatV.y - P.at.y, _scatV.z - P.at.z) < 0.1; }
@@ -482,11 +483,11 @@ function scatPressGrass(obj) {
       _scatInv.makeRotationY(-yaw).multiply(new THREE.Matrix4().makeTranslation(-at.x, -at.y, -at.z)); const B = new THREE.Box3();
       obj.traverseVisible(o => { if (!o.isMesh || !o.geometry || !o.geometry.attributes.position) return; if (!o.geometry.boundingBox) o.geometry.computeBoundingBox(); B.union(_scatBox.copy(o.geometry.boundingBox).applyMatrix4(new THREE.Matrix4().multiplyMatrices(_scatInv, o.matrixWorld))); });
       if (B.isEmpty()) return false;
-      const w = B.max.x - B.min.x, d = B.max.z - B.min.z, mx = (B.min.x + B.max.x) / 2, mz = (B.min.z + B.max.z) / 2, x = at.x + mx * c + mz * s, z = at.z - mx * s + mz * c, y = typeof terrainMeshHeightAt === 'function' ? terrainMeshHeightAt(x, z) : null;
-      if (y === null || Math.max(w, d) > SCAT_PRESS.wide || at.y + B.min.y - y > SCAT_PRESS.high) return false;   // (on a bench, a floor over the ground)
+      const w = B.max.x - B.min.x, d = B.max.z - B.min.z, mx = (B.min.x + B.max.x) / 2, mz = (B.min.z + B.max.z) / 2, x = at.x + mx * c + mz * s, z = at.z - mx * s + mz * c, hm = typeof terrainMeshHeightAt === 'function' ? terrainMeshHeightAt(x, z) : null, y = hm === null ? getAnalyticalGroundHeight(x, z) : hm;   // (the drawn island's mesh ends before the farm)
+      if (Math.max(w, d) > SCAT_PRESS.wide || at.y + B.min.y - y > SCAT_PRESS.high) return false;   // (on a bench, a floor over the ground)
       const P = { obj, at, x, z, c, s, hx: w / 2 + SCAT_PRESS.rim, hz: d / 2 + SCAT_PRESS.rim }; P.r2 = P.hx ** 2 + P.hz ** 2; scatPressed.push(P); if (scatPressed.length > SCAT_PRESS.most) scatPressed.shift();
-      const weeds = typeof farmFieldMeshes !== 'undefined' ? Object.values(farmFieldMeshes).map(M => M && M.weeds) : [];   // (js/farm.js: the weeds along a bed too)
-      for (const m of [grassTufts, scatFlowers, ...weeds]) { if (!m || !m.count) continue; const a = m.instanceMatrix.array, ox = m.matrixWorld.elements[12], oz = m.matrixWorld.elements[14]; let n = 0; for (let i = 0; i < m.count; i++) { const o = i * 16, tx = a[o + 12] + ox, tz = a[o + 14] + oz; if ((tx - x) ** 2 + (tz - z) ** 2 >= P.r2) continue; const h = scatPressedAt(tx, tz, a[o + 5]); if (h < a[o + 5]) { a[o + 5] = h; n++; } } if (n) m.instanceMatrix.needsUpdate = true; }
+      const weeds = typeof farmFieldMeshes !== 'undefined' ? Object.values(farmFieldMeshes).flatMap(M => (M ? [M.weeds, M.crop && M.crop.verge] : [])) : [];   // (js/farm.js, js/crops.js: a bed's weeds and what grows along its edge too)
+      for (const m of [grassTufts, scatFlowers, ...weeds]) { if (!m || !m.count) continue; const a = m.instanceMatrix.array, ox = m.matrixWorld.elements[12], oz = m.matrixWorld.elements[14]; let n = 0; for (let i = 0; i < m.count; i++) { const o = i * 16, tx = a[o + 12] + ox, tz = a[o + 14] + oz, more = m === grassTufts || m === scatFlowers ? 0 : SCAT_PRESS.weed; if ((tx - x) ** 2 + (tz - z) ** 2 >= P.r2 + 2) continue; const h = scatPressedAt(tx, tz, a[o + 5], more); if (h < a[o + 5]) { a[o + 5] = h; n++; } } if (n) m.instanceMatrix.needsUpdate = true; }
       return true;
     }
 function* scatGrassLay(tx, tz, R, q) {

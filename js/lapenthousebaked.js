@@ -27,7 +27,7 @@ function laPhBakedNote(gltf) { const k = gltf.scene.userData && gltf.scene.userD
 // How much of the daylight's picture shines at this hour, and its colour: white at noon, warm when the sun is low, blue as it goes. By day some of its lamps burn too
 // (dimmed: the depth of the room is far from the glass)
 // sun: what three panes with their thin metal film let through of it. tone: labaked.js
-const LA_PH_LIGHT = { day: 0.95, night: 0.55, lamps: 0.6, sun: 0.5, tone: [0.70, 1.6, 0.6], evening: 0.82, white: [1.05, 1, 0.93] };
+const LA_PH_LIGHT = { day: 0.95, night: 0.55, lamps: 0.75, sun: 0.5, tone: [0.70, 1.6, 0.6], evening: 0.82, white: [1.05, 1, 0.93] };
 function laPhBakedHour(W, room) {
       const S = SKY_STATE, L = LA_PH_LIGHT, n = Math.max(L.lamps, W.phU.phNight.value) * L.night, d = L.day * (0.05 + 0.95 * Math.min(1, S.day)) * (1 - 0.92 * S.night), k = S.dusk * (1 - S.night);
       const w = L.white; room.U.lbTone.value.z = L.tone[2] + (L.evening - L.tone[2]) * W.phU.phNight.value; laBakedLight(room, [d * w[0] * (1 + 0.10 * k), d * w[1] * (1 - 0.10 * k), d * w[2] * (1 - 0.28 * k)], [n, n, n], S.night > 0.98 ? 0 : L.sun);
@@ -80,9 +80,9 @@ function laPhGreat(W, G, up, roof, nodes, floorY) {
         const geo = q.geo.clone(); geo.applyMatrix4(m.multiplyMatrices(at, q.at)); geo.normalizeNormals();
         const set = LA_PH_EVEN.test(q.what) ? 'solid' : LA_PH_GLOWS.test(q.what) ? 'glow' : null;
         if (set) { const k = q.part + '|' + set; if (!even.has(k)) even.set(k, []); even.get(k).push([q.what, geo]); continue; }
-        const o = new THREE.Mesh(geo, laPhLook(W, room, q.what)); o.name = `la-ph-great-${q.part}-${q.what}`; o.receiveShadow = q.what !== 'glass'; o.castShadow = LA_PH_GREAT_SHADOW.test(q.what) && q.part !== 'ceiling'; o.userData.laKeep = true; group(q.part).add(o);
+        const o = new THREE.Mesh(geo, laPhLook(W, room, q.what)); o.name = `la-ph-great-${q.part}-${q.what}`; o.receiveShadow = q.what !== 'glass'; o.castShadow = LA_PH_GREAT_SHADOW.test(q.what) && q.part !== 'ceiling'; o.userData.laKeep = true; o.userData.fcamKeep = LA_PH_LINING.test(q.what) || q.part === 'ceiling' || (q.part === 'library' && /^(walnut|books|props)$/.test(q.what)); group(q.part).add(o);
       }
-      for (const [k, list] of even) { const [part, set] = k.split('|'), o = new THREE.Mesh(laPhEven(list, set), laPhEvenMat(W, room, set)); o.name = `la-ph-great-${part}-${set}`; o.receiveShadow = set === 'solid'; o.userData.laKeep = true; group(part).add(o); }
+      for (const [k, list] of even) { const [part, set] = k.split('|'), o = new THREE.Mesh(laPhEven(list, set), laPhEvenMat(W, room, set)); o.name = `la-ph-great-${part}-${set}`; o.receiveShadow = set === 'solid'; o.userData.laKeep = o.userData.fcamKeep = true; group(part).add(o); }
       // (while the lens is in it, its own walls and floor are drawn first, then its things, then the rooms round it: what they hide of the town is not worked out; what one sees through keeps its place)
       const lo = new THREE.Vector3(...wp(-0.2, -0.5, 0)), hi = new THREE.Vector3(...wp(18.4, 7.2, 22)), order = []; let inside = null;
       W.ticks.push(() => {
@@ -94,7 +94,7 @@ function laPhGreat(W, G, up, roof, nodes, floorY) {
       const mid = wp(12, 0, 11), far = 190; let look = 0;
       if (laPenthouseOwned()) laPicturesOn(); else W.ticks.push(t => { if (laPictures.on || t < look) return; look = t + 0.5; const c = camera.position, p = typeof indoorTrip !== 'undefined' && indoorTrip.active ? indoorTrip.pos : null; if (Math.hypot(c.x - mid[0], c.z - mid[2]) < far || (p && Math.hypot(p.x - mid[0], p.z - mid[2]) < far)) laPicturesOn(); });
       // (its boards; beyond the room the same boards in the old light)
-      const lay = (part, geo, mat, name, to) => { const o = new THREE.Mesh(geo.applyMatrix4(at), mat); o.name = name + part; o.receiveShadow = true; o.userData.laKeep = true; to.add(o); };
+      const lay = (part, geo, mat, name, to) => { const o = new THREE.Mesh(geo.applyMatrix4(at), mat); o.name = name + part; o.receiveShadow = true; o.userData.laKeep = o.userData.fcamKeep = true; to.add(o); };
       for (const part of ['floor', 'library']) {
         const mine = note.floors.filter(f => f.part === part), to = part === 'library' ? up : G; if (!mine.length) continue;
         lay(part, laPhBoards(mine.map(f => f.rect), mine[0].y, mine.map(f => f.light)), laPhLook(W, room, 'oak'), 'la-ph-great-boards-', to);
@@ -103,9 +103,11 @@ function laPhGreat(W, G, up, roof, nodes, floorY) {
       for (const [w, on] of [['shade', LA_PH_LOOKS.shade.on], ['glow', 1]]) if (room.mats.has(w)) W.nightMats.push({ mat: room.mats.get(w), on, day: on * LA_PH_LIGHT.lamps });
       // (after dark it throws no shadow: the moon's are not seen in it, and each was a drawing of its own)
       const cast = []; Object.values(groups).forEach(g => g.traverse(o => { if (o.castShadow) cast.push(o); })); let dark = false;
-      W.ticks.push(() => { laPhBakedHour(W, room); const n = SKY_STATE.night > 0.98; if (n !== dark) { dark = n; for (const o of cast) o.castShadow = !n; } }); laPhBakedHour(W, room);
+      W.ticks.push(() => { laPhBakedHour(W, room); laBakedHim(room, typeof indoorTrip !== 'undefined' && indoorTrip.active && indoorTrip.pos.y > floorY - 1); const n = SKY_STATE.night > 0.98; if (n !== dark) { dark = n; for (const o of cast) o.castShadow = !n; } }); laPhBakedHour(W, room);
       return room;
     }
+// (floor, walls and what is built into them: for the lens they are walls. Each is one shape, and with one shelf before the lens all of the library went like a ghost, its floor with it)
+const LA_PH_LINING = /^(plaster|viola|art\d|rug|rugleaf|rugline|walnut|books)$/;
 const LA_PH_EVEN = /^(paint|black|bronze|brass|steel|champagne|castgold|spandrel)$/, LA_PH_GLOWS = /^(led|bulb|opal|striplight|downlight)$/;
 // Several even surfaces as one shape: colour, and roughness and metal, on every point
 function laPhEven(list, set) {
@@ -127,12 +129,13 @@ function laPhEvenMat(W, room, set) {
       };
       m.customProgramCacheKey = () => 'baked-' + set; return m;
     }
+const LA_PH_UNDER = /^(oak|tread|oakfront|rug|rugleaf|rugline|linen|cognac|blackhide)$/;   // (what he stands and sits on)
 const LA_PH_GREAT_SHADOW = /^(walnut|linen|cognac|piano|tread|plaster|zinc|props|rustpillow)$/;
 // The material for one surface of it
 function laPhLook(W, room, what) {
       if (what === 'glass' || what === 'lava') return laPhMaterials(W)[what];
       if (/^art\d$/.test(what)) { const t = laPhMaterials(W)[what].map.clone(); t.repeat.setScalar(32); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.needsUpdate = true; return laBakedMat(W, room, what, { map: t, roughness: 0.75, finish: 'painting' }); }
-      return laBakedMat(W, room, what, laPhLookOf(LA_PH_LOOKS[what] || LA_PH_LOOKS.paint));
+      return laBakedMat(W, room, what, { ...laPhLookOf(LA_PH_LOOKS[what] || LA_PH_LOOKS.paint), under: LA_PH_UNDER.test(what) });
     }
 function laPhLookOf(L) {
       const c = h => new THREE.Color().setStyle(h), o = { scan: L.scan, wide: L.whole ? 16 : L.scan === 'oakboards' ? 1 : L.wide, bump: L.bump, shine: L.shine, weave: L.weave, matt: /^(canvas|wool|plaster|books)$/.test(L.finish), finish: L.finish || 'painted', roughness: L.scan ? 1 : L.rough ?? 0.6, metalness: L.metal || 0 };

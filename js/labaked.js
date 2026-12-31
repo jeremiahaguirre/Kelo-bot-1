@@ -22,7 +22,7 @@ function laOnePoint(r, g, b) { const c = document.createElement('canvas'); c.wid
 function laBakedRoom(W, R) {
       const tex = n => { const t = new THREE.Texture(); laPictureWhenNear(R.dir + n, img => { t.image = img; t.needsUpdate = true; }); t.colorSpace = THREE.NoColorSpace; t.flipY = false; t.generateMipmaps = false; t.minFilter = THREE.LinearFilter; return t; };   // (soft everywhere: no smaller copies, which would run into each other)
       const V = a => ({ value: new THREE.Vector3(...a) });
-      const U = { lbDay: { value: tex(R.id + '-day.webp') }, lbNight: { value: tex(R.id + '-night.webp') }, lbDayK: V([0, 0, 0]), lbNightK: V([0, 0, 0]), lbNow: { value: laEvenLight() }, lbNowK: { value: 1 }, lbMin: V(R.box[0]), lbMax: V(R.box[1]), lbEye: V(R.eye), lbSun: { value: 1 }, lbTone: { value: new THREE.Vector3(...(R.tone || [1, 1, 1])) } };
+      const U = { lbDay: { value: tex(R.id + '-day.webp') }, lbNight: { value: tex(R.id + '-night.webp') }, lbDayK: V([0, 0, 0]), lbNightK: V([0, 0, 0]), lbNow: { value: laEvenLight() }, lbNowK: { value: 1 }, lbMin: V(R.box[0]), lbMax: V(R.box[1]), lbEye: V(R.eye), lbSun: { value: 1 }, lbHim: { value: [0, 1, 2].map(() => new THREE.Vector4(0, -1e4, 0, 1)) }, lbTone: { value: new THREE.Vector3(...(R.tone || [1, 1, 1])) } };
       const room = { ...R, U, mats: new Map(), env: [null, null], now: -1 };
       [R.id + '-round-day.webp', R.id + '-round-night.webp'].forEach((n, i) => laBakedRound(R.dir + n, R.round[i]).then(t => { room.env[i] = t; room.now = -1; }));
       return room;
@@ -56,13 +56,16 @@ function laBakedLight(room, day, night, sun = 1) {
       if (room.env[i]) for (const m of room.mats.values()) { if (!m.isMeshStandardMaterial) continue; if (m.envMap !== room.env[i]) { m.envMap = room.env[i]; m.needsUpdate = m.userData.lbHad !== true; m.userData.lbHad = true; } m.envMapIntensity = room.k * (m.userData.lbShine ?? 1); }
     }
 const LA_BAKED_VERT = '#include <project_vertex>\n\tlbAt = uv1; lbPos = ( modelMatrix * vec4( transformed, 1.0 ) ).xyz;';
-const LA_BAKED_HEAD = `varying vec2 lbAt; varying vec3 lbPos; uniform sampler2D lbNow; uniform float lbNowK; uniform vec3 lbMin; uniform vec3 lbMax; uniform vec3 lbEye; uniform float lbSun;
+const LA_BAKED_HEAD = `varying vec2 lbAt; varying vec3 lbPos; uniform sampler2D lbNow; uniform float lbNowK; uniform vec3 lbMin; uniform vec3 lbMax; uniform vec3 lbEye; uniform float lbSun; uniform vec4 lbHim[ 3 ];
 `;
 // (the pictures know the flat surface only: weave, pile, grain and joints get their light and dark sides here, as if most light came from above and from the great window)
 // (what is mirrored: the ray goes on to the room's wall, and there it is looked up from the picture's middle; dark corners mirror less, and what is mirrored takes on the colour of the light there: one picture from the middle would lay the blue of the sky on all the wood)
 const LA_BAKED_MAPS = `{ vec3 a = texture2D( lbNow, lbAt ).rgb; irradiance = a * a * lbNowK; iblIrradiance = vec3( 0.0 );
 #ifdef USE_NORMALMAP_TANGENTSPACE
 	irradiance *= clamp( 1.0 + LB_WEAVE * dot( normal - nonPerturbedNormal, normalize( viewMatrix[ 1 ].xyz - 0.8 * viewMatrix[ 0 ].xyz ) ), 0.35, 1.7 );
+#endif
+#ifdef LB_UNDER
+	{ float s = 0.0; for ( int i = 0; i < 3; i ++ ) { vec3 d = lbPos - lbHim[ i ].xyz; s += exp( - dot( d, d ) * lbHim[ i ].w ); } irradiance *= 1.0 - min( 0.7 * s, 0.75 ); }
 #endif
 	}
 #ifdef LB_MATT
@@ -78,7 +81,7 @@ const LA_SCANS = new Map();
 // (cloth, wool and plaster mirror nothing: the plain matt material does, at half the work for each point)
 function laMattMat({ roughness, metalness, ...look }) { return new THREE.MeshLambertMaterial({ color: 0xffffff, ...look }); }
 function laScanMat(name, S) {
-      const { scan, matt, wide = 1, bump = 1, finish = 'painted', shine, blend, rough, tint, weave, ...look } = S, m = matt ? laMattMat(look) : new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 1, metalness: 0, ...look }); m.name = 'scan:' + name;
+      const { scan, matt, wide = 1, bump = 1, finish = 'painted', shine, blend, rough, tint, weave, under, ...look } = S, m = matt ? laMattMat(look) : new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 1, metalness: 0, ...look }); m.name = 'scan:' + name;
       if (scan) {
         const w = Array.isArray(wide) ? wide : [wide, wide], one = (k, sRGB) => {
           const id = `${scan}_${k}`; let img = LA_SCANS.get(id); if (!img) { img = new THREE.Texture(); img.userData.all = []; LA_SCANS.set(id, img); laPictureWhenNear(`assets/textures/scans/${id}.webp`, got => { img.image = got; for (const t of img.userData.all) { t.dispose(); t.source = img.source; t.needsUpdate = true; } }); }
@@ -94,6 +97,11 @@ function laScanShader(sh) {
       sh.fragmentShader = sh.fragmentShader.replace('#include <roughnessmap_fragment>', 'vec4 lbN = texture2D( normalMap, vNormalMapUv ); float roughnessFactor = roughness * lbN.b;')
         .replace('#include <normal_fragment_maps>', (/roughnessmap_fragment/.test(sh.fragmentShader) ? '' : 'vec4 lbN = texture2D( normalMap, vNormalMapUv );\n') + '{ vec3 n = vec3( lbN.xy * 2.0 - 1.0, 0.0 ); n.z = sqrt( saturate( 1.0 - dot( n.xy, n.xy ) ) ); n.xy *= normalScale; normal = normalize( tbn * n ); }');
     }
+// What the sun does not reach has no shadow of its own under him: he darkens the floor and the seat round his feet and hips, softly, as he takes the room's light away
+function laBakedHim(room, here) {
+      const H = room.U.lbHim.value, B = [keloLeftFoot, keloRightFoot, keloLeftLeg]; if (!here || !B.every(Boolean)) { H.forEach(v => { v.y = -1e4; }); return; }
+      B.forEach((b, i) => { const e = b.matrixWorld.elements; H[i].set(e[12], e[13], e[14], i < 2 ? 9 : 1.1); }); const e = keloRightLeg.matrixWorld.elements; H[2].x = (H[2].x + e[12]) / 2; H[2].y = (H[2].y + e[13]) / 2; H[2].z = (H[2].z + e[14]) / 2;
+    }
 // The live sun, weaker by what the glass keeps out; where it cannot fall (turned away, or it is down) neither its shadow nor its light is worked out
 function laBakedSun(begin) {
       const at = begin.indexOf('( NUM_DIR_LIGHTS > 0 ) && defined( RE_Direct )'), a = 'getDirectionalLightInfo( directionalLight, directLight );', i = begin.indexOf(a, at), e = begin.indexOf('RE_Direct(', i), z = begin.indexOf(';', e) + 1; if (at < 0 || i < 0 || e < 0) return begin;
@@ -102,7 +110,7 @@ function laBakedSun(begin) {
 // A material of the room: a scanned or an even surface in the room's own light
 function laBakedMat(W, room, what, S) {
       if (room.mats.has(what)) return room.mats.get(what);
-      const m = laScanMat(room.id + ':' + what, S), scan = S.scan; m.userData.lbShine = S.shine ?? 1; if (S.matt) m.defines = { ...m.defines, LB_MATT: '' }; if (scan) m.defines = { ...m.defines, LB_WEAVE: (S.weave ?? 0.8).toFixed(2) };   // (cloth and plaster: what they mirror is only the light round them)
+      const m = laScanMat(room.id + ':' + what, S), scan = S.scan; m.userData.lbShine = S.shine ?? 1; if (S.matt) m.defines = { ...m.defines, LB_MATT: '' }; if (S.under) m.defines = { ...m.defines, LB_UNDER: '' }; if (scan) m.defines = { ...m.defines, LB_WEAVE: (S.weave ?? 0.8).toFixed(2) };   // (cloth and plaster: what they mirror is only the light round them)
       m.onBeforeCompile = sh => {
         Object.assign(sh.uniforms, room.U); if (scan) laScanShader(sh);
         sh.vertexShader = 'varying vec2 lbAt; varying vec3 lbPos;\n#ifndef USE_UV1\nattribute vec2 uv1;\n#endif\n' + sh.vertexShader.replace('#include <project_vertex>', LA_BAKED_VERT);
@@ -110,6 +118,6 @@ function laBakedMat(W, room, what, S) {
         const begin = laBakedSun(THREE.ShaderChunk.lights_fragment_begin).replace('( NUM_POINT_LIGHTS > 0 ) && defined( RE_Direct )', '0').replace('( NUM_SPOT_LIGHTS > 0 ) && defined( RE_Direct )', '0');
         sh.fragmentShader = LA_BAKED_HEAD + sh.fragmentShader.replace('#include <lights_fragment_begin>', begin).replace('#include <lights_fragment_maps>', LA_BAKED_MAPS);
       };
-      m.customProgramCacheKey = () => 'baked' + (scan ? 1 : 0) + (S.matt ? 'm' : '');
+      m.customProgramCacheKey = () => 'baked' + (scan ? 1 : 0) + (S.matt ? 'm' : '') + (S.under ? 'u' : '');
       room.mats.set(what, m); room.now = -1; return m;
     }

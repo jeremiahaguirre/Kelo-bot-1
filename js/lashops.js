@@ -796,9 +796,10 @@ async function laShopTryOn(shop, item, S) {
         if (typeof clearKeloReach === 'function') clearKeloReach();
         gn.userData.popOk = 'on him now';
         await laGarmentMove(gn, obj.getObjectByName('Hanger').parent, true);
-        await laWalkLocal(middle);
+        // (on him the moment it is off his hands: he walked back to the middle first, with the jacket nowhere)
         laTrying = { shopId: shop.id, id: item.id, wear: item.wear };
         laDressKelo();
+        await laWalkLocal(middle);
         // in the mirror
         laFace(yawOf(Math.PI));
         state.speechBubble = 'Let me see…';

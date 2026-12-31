@@ -6,5 +6,7 @@ function join(cells, least) {
     let x0 = Infinity, x1 = -Infinity, z0 = Infinity, z1 = -Infinity; for (const [x, z] of squares) { x0 = Math.min(x0, x); x1 = Math.max(x1, x); z0 = Math.min(z0, z); z1 = Math.max(z1, z); } const long = Math.hypot(x1 - x0, z1 - z0); if (long >= least) out.push({ long, box: [x0, x1, z0, z1], squares }); }
   return out.sort((a, b) => b.long - a.long);
 }
-const ALLOWED = [];
+const ALLOWED = [   // [what it is made of, why his planner may do without it]
+  [/^(farm2(Canopy|Trunks|Orchard)( < farm2\w*)*( < farm)?( \| )?)+$/, 'the orchard\'s rows, 40 u: from alley to alley he goes round their end, played 2026-12-31: two and three rows on in 9 and 10 s, as on live']
+];
 module.exports = { LONG, join, ALLOWED };

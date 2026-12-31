@@ -5,7 +5,7 @@
 // what: [place in the stack or -1, metres its picture fills, colour, roughness (without a picture), metal]; the same as W in inside.py
 const LA_STATION_IN = {
   dir: 'assets/models/la-station/', order: ['terrazzo', 'dark', 'travertine', 'oak', 'bronze', 'brass', 'black', 'lamp'],
-  look: { terrazzo: [0, 1.2, 0xffffff, 0.3, 0], dark: [1, 1.2, 0xffffff, 0.3, 0], travertine: [2, 2.0, 0xffffff, 0.42, 0], oak: [3, 1.2, 0xffffff, 0.5, 0], bronze: [-1, 1, 0x80674a, 0.38, 1], brass: [-1, 1, 0xc79a52, 0.28, 1], black: [-1, 1, 0x1d1b1a, 0.5, 0], lamp: [-1, 1, 0xffe2b8, 0.5, 0] },
+  look: { terrazzo: [0, 0.75, 0xffffff, 0.3, 0], dark: [1, 0.75, 0xffffff, 0.3, 0], travertine: [2, 2.0, 0xffffff, 0.42, 0], oak: [3, 1.2, 0xffffff, 0.5, 0], bronze: [-1, 1, 0x9a7a52, 0.38, 0.5], brass: [-1, 1, 0xcfa45c, 0.28, 0.55], black: [-1, 1, 0x1d1b1a, 0.5, 0], lamp: [-1, 1, 0xffe2b8, 0.5, 0] },
   // how much of the two light pictures shines: by day (less as the sun goes), the lamps by day and after dark; sun: what the tinted glass lets through; tone: js/labaked.js
   light: { day: 0.72, lamps: 0.12, night: 1.7, sun: 0.55, tone: [0.75, 1.4, 0.95] }
 };

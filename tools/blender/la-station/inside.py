@@ -42,7 +42,9 @@ rn = random.Random(7)
 # --- the floor: terrazzo cast in fields of 2.4 m between brass strips, a dark border along walls and glass and dark bands where the chandeliers hang
 G, IN, BD = 3.84, .25, 1.5; Z0, Z1 = -H2 + .36, B['z'] + B['b'] - IN
 def flat(what, y, rows):   # rows: [(z, x0, x1)], one sheet
-    v = [q for z, a, b in rows for q in ((a, y, z), (b, y, z))]; return mesh(what, v, [(2 * i, 2 * i + 1, 2 * i + 3, 2 * i + 2) for i in range(len(rows) - 1)], light='flat')
+    v = [q for z, a, b in rows for q in ((a, y, z), (b, y, z))]; o = mesh(what, v, [(2 * i, 2 * i + 1, 2 * i + 3, 2 * i + 2) for i in range(len(rows) - 1)], light='flat')
+    if o.data.polygons[0].normal.z < 0: o.data.flip_normals()   # (a loose sheet has no outside: Blender turned some of them face down, and the game drew nothing there)
+    return o
 zs = lambda a, b, n: [a + (b - a) * i / n for i in range(n + 1)]
 arc = [B['z'] + (B['b'] - IN) * math.sin(math.pi / 2 * i / 30) for i in range(31)]
 inn = lambda z: max(0, half(z, IN + BD)) if z <= B['z'] + B['b'] - IN - BD else 0

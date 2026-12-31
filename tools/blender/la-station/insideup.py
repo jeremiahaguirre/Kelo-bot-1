@@ -63,7 +63,7 @@ def build(K):
     box('bronze', LX, W - .1, PL + 1.67, PL + 1.75, LZ, LZ + .09, .02); box('bronze', LX, LX + .09, PL + 1.67, PL + 1.75, LZ + .1, HEAD - .1, .02)
     for x, z in [(LX + (W - .14 - LX) * i / 5, LZ + .045) for i in range(6)] + [(LX + .045, LZ + (HEAD - .16 - LZ) * i / 4) for i in range(1, 5)]: box('bronze', x - .03, x + .03, PL, PL + 1.68, z - .03, z + .03, .008)
     turned('bronze', LX + .45, LZ + .45, [(.46, FY), (.46, FY + .2), (.36, FY + .26), (.36, PL - .75), (.44, PL - .7), (.44, PL - .58)], 28)
-    lamps = [(x, z) for x in (26.9, 29.2) for z in (-11.0, -8.0)]
+    lamps = [(x, z) for x in (25.9, 28.2) for z in (-11.0, -8.0)]
     for x, z in lamps: turned('bronze', x, z, [(.2, PL - .6), (.2, PL - .5)], 20); turned('lamp', x, z, [(.16, PL - .604), (.16, PL - .59)], 20)
     # --- the frames of the signs, each with a line of light: TRAINS over the foot (and along the escalator's side), the way out at the head
     S = UP['sign']; ym = (S['y0'] + S['y1']) / 2
@@ -73,4 +73,4 @@ def build(K):
     y0 = PL + 3.9; zs = HEAD - .45
     for x in (X0 - .06, W - .19): box('bronze', x - .06, x + .06, PL, y0 + .8, zs - .06, zs + .06, .02)
     box('bronze', X0, W - .25, y0, y0 + .8, zs - .1, zs + .1, .03); box('lamp', X0 + .3, W - .55, y0 - .03, y0 + .01, zs - .05, zs + .05, .01)
-    return [((x, PL - .64, z), 42) for x, z in lamps] + [((x, S['y0'] - .1, S['z']), 38) for x in (24.05, 27.85)] + [((x, y0 - .1, zs), 26) for x in (26.6, 29.1)]
+    return [((x, PL - .64, z), 26) for x, z in lamps] + [((x, S['y0'] - .1, S['z']), 38) for x in (24.05, 27.85)] + [((x, y0 - .1, zs), 26) for x in (26.6, 29.1)]

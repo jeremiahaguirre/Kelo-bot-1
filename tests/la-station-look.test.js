@@ -120,3 +120,10 @@ describe('LA Station', () => {
     assert.ok(H.up.door.z + W / 4 + D.go + half < H.up.head - 0.45 + 0.02, 'open, they stand clear of the stair\'s rail');
   });
 });
+it('the floors of the hall and of the landing face up: every sheet of terrazzo is seen from above', () => {
+  const raw = fs.readFileSync(path.join(ROOT, 'assets/models/la-station/inside.glb')), jl = raw.readUInt32LE(12), j = JSON.parse(raw.subarray(20, 20 + jl).toString()), bin = raw.subarray(28 + jl); let up = 0, down = 0;
+  for (const m of j.meshes) for (const p of m.primitives) { if (!/terrazzo/.test(j.materials[p.material].name)) continue;
+    const g = (k, n) => { const a = j.accessors[k], v = j.bufferViews[a.bufferView], o = (v.byteOffset || 0) + (a.byteOffset || 0); return i => Array.from({ length: n }, (_, c) => bin.readFloatLE(o + i * (v.byteStride || n * 4) + c * 4)); }, P = g(p.attributes.POSITION, 3), N = g(p.attributes.NORMAL, 3);
+    for (let i = 0; i < j.accessors[p.attributes.POSITION].count; i++) { const y = P(i)[1] * 1.6, n = N(i)[1]; if (Math.abs(n) > 0.9 && (Math.abs(y - 0.302) < 0.001 || Math.abs(y - 9.002) < 0.001)) { if (n > 0) up++; else down++; } } }
+  assert.ok(up > 60, `${up} corners`); assert.equal(down, 0);
+});

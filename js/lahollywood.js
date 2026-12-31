@@ -620,7 +620,6 @@ function* laBuildSunsetThreads(W, lot) {
         const peg = () => laBox(inner, laM(0.05), laM(0.015), laM(0.015), gold, hook.x - laM(0.025), hook.y - laM(0.008), hook.z, { shadow: false });
         if (typeof laItemGlb !== 'function') peg();   // (it comes when the shop is built and its walls are joined into one: put in then, not in a stand-in's place)
         else laItemGlb('coat-hook.glb').then(root => { if (!root) return peg(); const m = root.clone(true); m.name = 'booth-hook-' + k; m.scale.setScalar(LA_U); m.rotation.y = Math.PI / 2; m.position.set(hook.x, hook.y, hook.z); m.traverse(o => { if (o.isMesh) { o.material = gold; o.castShadow = true; o.layers.enable(LA_LAYER); } }); inner.add(m); });
-        if (typeof laItemGlb === 'function') laItemGlb('coat-hook.glb').then(root => { if (!root || peg.parent !== inner) return; const m = root.clone(true); m.name = 'booth-hook-' + k; m.scale.setScalar(LA_U); m.rotation.y = Math.PI / 2; m.position.set(hook.x, hook.y, hook.z); m.traverse(o => { if (o.isMesh) { o.material = gold; o.castShadow = true; o.layers.enable(LA_LAYER); } }); inner.remove(peg); inner.add(m); });
         laBox(inner, laM(1.3), laM(0.02), laM(0.02), steel, cx, laM(2.08), zf + laM(0.1), { shadow: false });
         const cur = new THREE.Group(); cur.name = 'curtain-' + k; cur.userData.laKeep = true;
         cur.position.set(cx - laM(0.65), 0, zf + laM(0.1));

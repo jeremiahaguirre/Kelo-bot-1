@@ -532,8 +532,8 @@ function buildWeldingRig3D() {
       };
       weldRig.cables.gun.way = weldLeadWay;
       // (the arc, its light and the sparks: js/weldlook.js)
-      weldRig.sparks = weldSparksMake(g);
       weldArcParts(); weldLensMake();
+      weldRig.sparks = weldSparksMake(weldArcLook.group);   // (beside the arc, not in this room: he welds elsewhere too, js/weldlook.js weldLooseArc)
       // Fumes rising to the extractor hood
       weldRig.fumes = Array.from({ length: 18 }, () => {
         const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: weldGlowTexture('rgba(200,200,200,0.5)', 'rgba(170,170,170,0.25)', 'rgba(150,150,150,0)'), transparent: true, depthWrite: false, opacity: 0 }));
@@ -2314,7 +2314,7 @@ function updateWeldArc(dt) {
       weldRig.loose = null;
       if (own || loose) {
         const kind = own ? weldProcessNowOn() : loose.kind || 'mig', K = WELD_ARC[kind], d = _weldD2.set(1, 0, 0), out = _weldD, pool = own ? weldSeamAt(weldRig.pose && weldRig.pose.kind === 'weld' ? weldRig.pose.u : 0, _weldV2) : _weldV2.copy(loose.at);
-        keloWeldTipGlow.getWorldPosition(_weldV); if (loose) pool.y -= K.gap;
+        keloWeldTipGlow.getWorldPosition(_weldV); if (loose) { if (loose.on) _weldV.copy(loose.tip); else { pool.y -= K.gap; if (loose.at !== _weldV) _weldV.copy(loose.at); } }
         if (own) weldSeamDir(weldRig.pose && weldRig.pose.u || 0, d, out); else out.set(0, 0, 1);
         weldRig.arcAt.copy(pool);
         weldArcTable(...(own ? weldRig.away ? weldRig.away.table : [WELD_STUDIO.x - 1.2, WELD_STUDIO.x + 1.2, WELD_STUDIO.z - 0.7, WELD_STUDIO.z + 0.7, tableY] : [0, 0, 0, 0, -99]));
@@ -2335,7 +2335,7 @@ function updateWeldArc(dt) {
         if (weldRig.smokeDue >= 1) {
           weldRig.smokeDue--;
           const f = weldRig.fumes.find(s => s.userData.life >= 1);
-          if (f) { f.userData.life = 0; f.position.copy(pool); f.position.y += 0.03; f.visible = true; f.userData.vx = (Math.random() - 0.5) * 0.02; }
+          if (f) { f.userData.loose = Boolean(loose); f.userData.life = 0; f.position.copy(pool); f.position.y += 0.03; f.visible = true; f.userData.vx = (Math.random() - 0.5) * 0.02; }
         }
       } else if (weldRig.active) {
         // Grinding: a stream of sparks thrown off the disc, away from his face: along his facing, spread a little
@@ -2348,14 +2348,17 @@ function updateWeldArc(dt) {
         }
         if (typeof forgeArcLight !== 'undefined' && forgeArcLight) forgeArcLight.intensity = 0;
       }
+      const jet = weldRig.jet && weldRig.jet.on ? weldRig.jet : null;
+      if (jet) { jet.on = false; weldRig.sparkFloor = jet.floor; weldSparksThrow(sparks, jet.rate, dt, p => { const a = Math.random() * Math.PI * 2, sp = jet.out * (0.3 + Math.random()); p.x = jet.at.x; p.y = jet.at.y; p.z = jet.at.z; p.vx = Math.cos(a) * sp; p.vz = Math.sin(a) * sp; p.vy = jet.up * (0.4 + Math.random()); p.max = jet.life * (0.5 + Math.random()); }); }
+      else if (own || weldRig.active) weldRig.sparkFloor = null; else if (loose) weldRig.sparkFloor = loose.floor;   // (kept till they are all out: they fell through the hall's floor the moment his arc went out)
       weldArcRest(dt);
-      weldSparksFrame(sparks, dt, weldRig.away ? weldRig.away.under : (x, z) => (Math.abs(x - WELD_STUDIO.x) < 1.2 && Math.abs(z - WELD_STUDIO.z) < 0.7 ? tableY : loose ? loose.floor : weldStudio.gy + 0.06));
+      weldSparksFrame(sparks, dt, weldRig.away ? weldRig.away.under : (x, z) => (Math.abs(x - WELD_STUDIO.x) < 1.2 && Math.abs(z - WELD_STUDIO.z) < 0.7 ? tableY : Number.isFinite(weldRig.sparkFloor) ? weldRig.sparkFloor : weldStudio.gy + 0.06));
       weldRig.fumes.forEach(f => {
         if (f.userData.life >= 1) { f.visible = false; return; }
         // (up off the pool, then faster and faster into the mouth of the extractor over the table)
         const L = f.userData.life += dt / 2.2, m = weldLocal(WELD_FUME_MOUTH.x, WELD_FUME_MOUTH.y, WELD_FUME_MOUTH.z, _weldV).sub(f.position), far = m.length(), go = (0.45 + 0.9 * L) * dt, k = Math.min(1, L * 1.6);
-        if (far < 0.12) { f.userData.life = 1; f.visible = false; return; }
-        m.multiplyScalar(k * go / far); f.position.add(m); f.position.y += (1 - k) * go; f.position.x += f.userData.vx * (1 - k) * dt + Math.sin(L * 9 + f.userData.vx * 200) * 0.05 * dt;
+        if (far < 0.12 && !f.userData.loose) { f.userData.life = 1; f.visible = false; return; }
+        if (f.userData.loose) f.position.y += go; else { m.multiplyScalar(k * go / far); f.position.add(m); f.position.y += (1 - k) * go; } f.position.x += f.userData.vx * (1 - k) * dt + Math.sin(L * 9 + f.userData.vx * 200) * 0.05 * dt;
         f.scale.set(0.05 + Math.min(L, 0.6) * 0.24, 0.16 + Math.min(L, 0.6) * 0.26, 1);
         f.material.opacity = 0.26 * Math.sin(Math.PI * Math.min(1, L)); f.material.color.setScalar(2.2 - 1.2 * L);   // (lit by the arc it comes from, or it is grey before a grey wall)
       });

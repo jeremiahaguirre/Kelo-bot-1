@@ -949,20 +949,30 @@ async function farm2Irrigate(p, on) {
 // Beans and squash by hand: a green crate from the packing shed down beside him at the plants, he on his knee, one hand holding the plant, the other from it to
 // the crate and back, the crate fuller each time; up with it and on to the next place. (He stood at the end of the bed for minutes, both arms hanging)
 function farmPickCrate(crop, k = 0) { try { return typeof farmPackCrate === 'function' && farmGlbScene('packshed') ? farmPackCrate(crop, k) : null; } catch (e) { return null; } }
+// The handful he lets go of over the crate: down into it, turning a little (k: how far into its round since he opened his fingers, cyc: how long a round is, ms)
+function farmPodsFall(o, one, k, cyc, crate) {
+      const t = k * cyc / 1000; if (k < 0) { o.userData.y0 = null; o.visible = false; return; }
+      if (o.userData.y0 === null || o.userData.y0 === undefined) { one.updateWorldMatrix(true, false); one.matrixWorld.decompose(o.position, o.quaternion, o.scale); o.userData.y0 = o.position.y; }
+      o.position.x += (crate.position.x - o.position.x) * 0.06; o.position.z += (crate.position.z - o.position.z) * 0.06; const y = o.userData.y0 - 7.85 * t * t, low = crate.position.y + 0.09 * FARM_U; o.position.y = Math.max(low, y); o.visible = t < 0.5; if (y > low) o.rotation.x += 0.02;
+    }
+// The bare lane between two rows nearest to z (js/crops.js cropKit: the rows run along x, one a patch): there he kneels, a row before him and the crate beside him
+function farmPickLane(p, z) { const n = Math.max(1, Math.round((p.z1 - p.z0) / CROP_PATCH_Z)), d = (p.z1 - p.z0) / n; return p.z0 + Math.max(1, Math.min(n - 1, Math.round((z - p.z0) / d))) * d; }
 async function farmPickBed(p, crop, crate, k0, k1, ms, right) {
-      state.botRotY = right ? -Math.PI / 2 : Math.PI / 2; state.targetPos = { ...state.botPos }; await farmPause(700);
+      state.targetPos = { ...state.botPos }; await farmFaceTo(right ? Math.PI : 0); await farmPause(300);
       const at = (ahead, side, h) => { const g = keloGroup.position, a = keloGroup.rotation.y, x = g.x + Math.sin(a) * ahead + Math.cos(a) * side, z = g.z + Math.cos(a) * ahead - Math.sin(a) * side; return new THREE.Vector3(x, keloFloorAt(x, z) + h, z); };
-      const C0 = at(0.5, 0.62, 0); if (carriedObject === crate) { let there = false; setCarriedObject(null, 0, { to: C0, placed: () => { there = true; } }); await farmUntil(() => there, 4000); await keloHandoffSettled(); }
-      const one = farmPackPiece('potato', crop), L = new THREE.Vector3(), R = new THREE.Vector3(), CYC = 2600, clock = keloClock(), soft = v => { v = Math.max(0, Math.min(1, v)); return v * v * (3 - 2 * v); };
+      const C0 = at(0.03, -0.76, 0);   // (in the bare lane beside him, not on the plants, which grew up through it, and on the side his leg is not stretched out to)
+       if (carriedObject === crate) { let there = false; setCarriedObject(null, 0, { to: C0, placed: () => { there = true; } }); await farmUntil(() => there, 4000); await keloHandoffSettled(); }
+      const pods = crop === 'bean', one = farmPackPiece(pods ? 'beans' : 'potato', crop), fall = pods && one ? one.clone() : null, L = new THREE.Vector3(), R = new THREE.Vector3(), CYC = 2600, clock = keloClock(), over = at(0, -0.72, 0.66), soft = v => { v = Math.max(0, Math.min(1, v)); return v * v * (3 - 2 * v); };
       keloDoing('kneelOver'); await farmPause(1100);
-      if (one) { one.scale.setScalar((crop === 'bean' ? 0.35 : 1.6) / (keloRightHand.getWorldScale(new THREE.Vector3()).x || 1)); one.position.set(0, -KELO_PALM - 0.03, 0.03); one.visible = false; one.name = 'picked'; keloRightHand.add(one); }
+      if (one) { one.scale.setScalar((pods ? FARM_U : 1.6) / (keloLeftHand.getWorldScale(new THREE.Vector3()).x || 1)); if (pods) one.position.set(-(keloLeftHand.userData.side || -1) * 0.036, -KELO_PALM - 0.012, 0); else one.position.set(0, -KELO_PALM - 0.03, 0.03); one.visible = false; one.name = 'picked'; keloLeftHand.add(one); }
+      if (fall) { fall.visible = false; fall.name = 'falling'; scene.add(fall); }
       const t0 = clock(), hands = () => {
-        const t = clock() - t0, n = Math.floor(t / CYC), u = (t % CYC) / CYC, go = soft((u - 0.3) / 0.25) * (1 - soft((u - 0.7) / 0.25)), w = 0.08 * Math.sin(n * 2.4);   // (a little further along each time)
-        L.copy(at(0.62 + w, -0.2, 0.34)); R.copy(at(0.66 + w, 0.08, 0.3)).lerp(at(0.5, 0.55, 0.62), go); if (one) one.visible = u > 0.27 && u < 0.64; return { own: true, l: L, r: R, gl: 0.55, gr: u < 0.2 ? 0.1 : u < 0.27 ? 0.1 + 0.5 * soft((u - 0.2) / 0.07) : u < 0.62 ? (crop === 'bean' ? 0.7 : 0.45) : 0.1 };   // (his left holds the plant, his right shuts on what it picks and opens over the crate)
+        const t = clock() - t0, n = Math.floor(t / CYC), u = (t % CYC) / CYC, go = soft((u - 0.3) / 0.25) * (1 - soft((u - 0.74) / 0.22)), w = 0.08 * Math.sin(n * 2.4);   // (a little further along each time)
+        L.copy(at(0.62 + w, 0.2, 0.34)); R.copy(at(0.66 + w, -0.08, 0.3)).lerp(over, go); if (one) one.visible = u > 0.27 && u < 0.64; if (fall) farmPodsFall(fall, one, u - 0.64, CYC, crate); return { own: true, l: R, r: L, gr: 0.55, gl: u < 0.2 ? 0.1 : u < 0.27 ? 0.1 + 0.5 * soft((u - 0.2) / 0.07) : u < 0.62 ? (pods ? 0.75 : 0.45) : 0.1 };   // (one hand holds the plant, the other shuts on what it picks and opens over the crate)
       };
       setKeloReach(hands, ms + 60000, { held: true });
       try { const e = clock() + ms / farmFastK(); while (clock() < e) { if (crate.userData.fill) crate.userData.fill(k0 + (k1 - k0) * (1 - (e - clock()) * farmFastK() / ms)); await farmPause(400); } }
-      finally { clearKeloReach(hands); keloDoing(null); if (one && one.parent) one.parent.remove(one); }
+      finally { clearKeloReach(hands); keloDoing(null); if (one && one.parent) one.parent.remove(one); if (fall) scene.remove(fall); }
       await farmPause(1100); if (crate.parent && !carriedObject) { await farmFaceTo(Math.atan2(C0.x - state.botPos.x, C0.z - state.botPos.z));   // (it stands at his side: taken over his shoulder it jumped 18 cm into his hands)
         setCarriedObject(crate, 0, { lies: true }); await keloHandoffSettled(); }
     }
@@ -980,9 +990,9 @@ async function farm2HarvestPlot(p) {
         farmSay(`Picking the ${C.label.toLowerCase()}`, C.emoji, crop === 'squash' ? 'Cutting each butternut with a bit of stem, into crates, to cure in the sun a few days.' : 'Down every bed picking beans into a crate: the long straight pods, the small ones left for next week.');
         for (let i = 0; i < n; i++) {
           if (k > 1 && i % k !== 0 && i !== n - 1) continue;
-          const z = p.z1 - (i + 0.5) * (p.z1 - p.z0) / n;
+          const z = farmPickLane(p, p.z1 - (i + 0.5) * (p.z1 - p.z0) / n);
           if (!(await farmGo({ x: i % 2 ? p.x1 - 1 : p.x0 + 1, z }, 120000))) { crateOff(); return farmRouteWait('reaching the vegetable bed'); }
-          const ms = jobMinutesMs(crop === 'bean' ? 3 : 2); if (crate) await farmPickBed(p, crop, crate, i / n, (i + 1) / n, Math.max(4000, ms - 6000), Boolean(i % 2)); else await farmPause(ms);
+          const ms = jobMinutesMs(crop === 'bean' ? 3 : 2); if (crate) await farmStepIn({ x: i % 2 ? p.x1 - 1 : p.x0 + 1, z }); if (crate) await farmPickBed(p, crop, crate, i / n, (i + 1) / n, Math.max(4000, ms - 6000), Boolean(i % 2)); else await farmPause(ms);
         }
         if (crate) { farmSay(`Taking the ${C.label.toLowerCase()} to the packing shed`, '📦'); await farmGo(farm2Spot('packshed'), 240000); crateOff(); await keloHandoffSettled(); }
         farm2OpDone(p, 'dig');

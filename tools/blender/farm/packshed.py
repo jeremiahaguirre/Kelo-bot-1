@@ -188,6 +188,19 @@ def heap(n, r, rx, seed):
     q = random.Random(seed)
     for i in range(n): x, z = q.uniform(-.165, .165), q.uniform(-.115, .115); rr = r * q.uniform(.85, 1.12); y = .19 - rr * .55 + .035 * (1 - (x / .18) ** 2) * (1 - (z / .13) ** 2); p = [(rr * math.sin(a), -rr * rx * math.cos(a)) for a in [math.pi * k / 6 for k in range(7)]]; lathe('tool__heap', crop, p, (x, y, z), 9, 'y', True, Matrix.Rotation(q.uniform(0, 3), 3, 'Y') @ Matrix.Rotation(q.uniform(.6, 1.6), 3, 'X'))
 heap(44, .034, 1.25, 3); box('tool__heap', crop, (.37, .012, .27), (0, .165, 0))
+# beans: one long pod, its seeds showing in it, bent a little; a handful of them as he holds it (across his fist, along z), and a crate's worth lying anyhow
+def pod(node, at, l, bend, mtx, k=7, n=6):
+    P = [(-l / 2 + l * i / k) for i in range(k + 1)]; r = [.0012, .0048, .0056, .0050, .0057, .0050, .0045, .0008] if k == 7 else [.001, .0050, .0055, .0054, .0048, .0008]; at = Vector(at); V, F_, U = [], [], []
+    for i, z in enumerate(P):
+        for j in range(n): a = math.tau * j / n; V.append(mtx @ Vector((math.cos(a) * r[i] * .8, math.sin(a) * r[i] + bend * (1 - (2 * z / l) ** 2), z)) + at)
+    for i in range(k):
+        for j in range(n): e = (j + 1) % n; F_.append([i * n + j, i * n + e, (i + 1) * n + e, (i + 1) * n + j]); U.append([(0, 0), (0, .01), (.02, .01), (.02, 0)])
+    add(node, crop, V, F_, U, True)
+def euler(x, y, z): return Matrix.Rotation(y, 3, 'Y') @ Matrix.Rotation(x, 3, 'X') @ Matrix.Rotation(z, 3, 'Z')
+qb = random.Random(8)
+for i in range(9): a = i / 9 * math.tau; r_ = .010 if i else 0; pod('tool__beans', (math.cos(a) * r_, math.sin(a) * r_, qb.uniform(-.018, .018)), qb.uniform(.125, .155), .008, euler(qb.uniform(-.16, .16), qb.uniform(-.16, .16), a))
+for i in range(110): x, z = qb.uniform(-.13, .13), qb.uniform(-.085, .085); pod('tool__beanheap', (x, .166 + .034 * (1 - (x / .18) ** 2) * (1 - (z / .13) ** 2) * qb.uniform(.5, 1.05), z), qb.uniform(.11, .15), .009, euler(qb.uniform(-.13, .13), qb.uniform(0, math.pi), qb.uniform(0, 6)), 5, 5)
+box('tool__beanheap', crop, (.36, .012, .26), (0, .158, 0))
 lathe('tool__potato', crop, [(.032 * math.sin(a), -.042 * math.cos(a)) for a in [math.pi * k / 7 for k in range(8)]], (0, 0, 0), 12); lathe('tool__egg', egg, [(.022 * math.sin(a), -.028 * math.cos(a) * (1.12 if math.cos(a) < 0 else 1)) for a in [math.pi * k / 7 for k in range(8)]], (0, 0, 0), 12)
 box('tool__carton', pulp, (.3, .035, .1), (0, .0175, 0)); [box('tool__carton', pulp, (.004, .012, .09), (-.125 + i * .05, .04, 0)) for i in range(6)]; [lathe('tool__carton', egg, [(0, .012), (.019, .024), (.02, .036), (.013, .052), (0, .058)], (-.125 + i * .05 + (.025 if i < 5 else -.0) * 0, .0, s * .024), 9) for i in range(6) for s in (-1, 1)]
 carton('tool__box', 0, 0, 0); box('tool__lid', pulp, (.1, .032, .3), (.05, .016, 0))   # (a full one, shut; the lid turns on its back edge)

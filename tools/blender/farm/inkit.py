@@ -234,6 +234,37 @@ def pack(path, solid=()):
 #   "<surface>.<tag>~i"   not seen from out there: frame, inner boards, the backs and edges of the boards; drawn with the inside only
 # A face is seen when a straight line from it gets away over the ground without meeting another one (glass counts as shut: the game
 # puts a dark pane there while the inside is not drawn). js/farminside.js farmInSplit takes them apart.
+def wellington(node, m, sole, at=(0, 0, 0), h=.24, q=None, inside=None, n=18):
+    """A rubber boot, its foot along z (0.25 long, 0.09 wide, after a real short farm boot), its leg over the origin, open at the top, a heel and a barred tread under it"""
+    q = q if q is not None else Matrix.Identity(3); at = Vector(at)
+    def ring(y, zb, zf, w, foot, grow=0.0):
+        """one outline round it at height y: zb to zf along the foot, w half its width; foot 0 the leg (an oval), 1 the foot (wide at the ball, narrow at the heel)"""
+        c, l, P = (zb + zf) / 2, (zf - zb) / 2 + grow, []
+        for i in range(n):
+            a = i / n * math.tau; sz, sx = math.cos(a), math.sin(a); e = 1 - .22 * foot; z = math.copysign(abs(sz) ** e, sz); x = math.copysign(abs(sx) ** e, sx); u = (z + 1) / 2
+            P.append(q @ Vector((x * (w * (1 - foot * (.22 * (1 - u) ** 1.5 - .06 * math.sin(math.pi * min(1, u * 1.15)) * u)) + grow), y, c + z * l)) + at)
+        return P
+    def skin(mat, R, cap0=False, cap1=False):
+        V = [p for r in R for p in r]; F, U, ln = [], [], 0
+        for k in range(len(R) - 1):
+            l2 = ln + (R[k + 1][0] - R[k][0]).length
+            for j in range(n): e = (j + 1) % n; F.append([k * n + j, k * n + e, (k + 1) * n + e, (k + 1) * n + j]); U.append([(j / n * .3, ln), ((j + 1) / n * .3, ln), ((j + 1) / n * .3, l2), (j / n * .3, l2)])
+            ln = l2
+        for on, k in ((cap0, 0), (cap1, len(R) - 1)):
+            if on: f = [k * n + j for j in range(n)]; f = f if k else f[::-1]; F.append(f); U.append([(V[i].x, V[i].z) for i in f])
+        add(node, mat, V, F, U, True)
+    H = h - .15
+    # out from the sole, over the toe and the instep, up the leg to a rolled rim, over it and down inside
+    O = [(.018, -.070, .172, .043, 1), (.030, -.073, .175, .0445, 1), (.043, -.073, .172, .0440, 1), (.055, -.072, .163, .0425, .95), (.066, -.071, .146, .0405, .85), (.076, -.069, .122, .0385, .7), (.087, -.067, .096, .0370, .5), (.100, -.064, .074, .0360, .3), (.118, -.060, .060, .0360, .12), (.15, -.056, .053, .0375, 0),
+         (.15 + H * .5, -.057, .054, .0420, 0), (h - .013, -.059, .056, .0455, 0), (h - .011, -.062, .059, .0485, 0), (h - .003, -.062, .059, .0485, 0), (h, -.059, .056, .0455, 0), (h - .003, -.055, .052, .0415, 0), (.15 + H * .4, -.052, .049, .0375, 0), (.125, -.050, .050, .0320, 0), (.085, -.055, .080, .0320, .4)]
+    skin(m, [ring(*r) for r in O])
+    skin(inside or sole, [ring(.086, -.056, .082, .0325, .4), ring(.0855, -.03, .05, .015, .4)], cap1=True)
+    skin(sole, [ring(.0215, -.071, .173, .0435, 1, .0035), ring(.0105, -.071, .173, .0435, 1, .0035)], True, True)   # the welt all round
+    skin(sole, [ring(.0110, -.072, -.012, .0350, .0, .002), ring(0, -.071, -.014, .0340, .0, .001)], True, True)      # the heel's block
+    skin(sole, [ring(.0110, .030, .172, .0405, .5, .002), ring(.0045, .032, .170, .0395, .5, .001)], True, True)       # the ball of it, off the ground by its bars
+    for k in range(5): w = (.062, .074, .078, .074, .056)[k]; box(node, sole, (w, .0046, .012), at + q @ Vector((0, .0023, .048 + k * .025)), mtx=q)
+
+
 def outside(rays=72, small=.07, extra=0, skip=('fit__shade',), near=('castiron',), never=('pine', 'paint.', 'stone.floor'), eaves={'pine.timber': 'paintedwood.purlin', 'paint.under': 'paintedwood.soffit'}):   # near: always a small thing, never: a glimpse of it through a crack is no part of the outside, eaves: what shows under the roof's edge, in the one paint
     from mathutils.bvhtree import BVHTree
     r = random.Random(3); V, F, own = [], [], []

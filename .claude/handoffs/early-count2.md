@@ -1,34 +1,30 @@
-# Early count #2, branch fix/early-count2 (from fix/early-count 1dd69cc). No PR, no AI lines
-Lists l10, l09, l08, l07 of early-count/ (in this order), checker 917c48a7ba, build c9f8b821e, two pages at a time. Small results in early-count/new2.json (OUT=new2.json node cmp.cjs <results.json> <list>).
-Set up: npm ci; npm run build:site, _site to S/b/new; live the same from a worktree of origin/main (2e3d6eb5: no change in js, css, assets, scripts or index.html against dd79b23dd) to S/b/live.
-Play: WHO=new STEP=jobs LIST=../../early-count/l10.txt PAGES=2 bash .claude/handoffs/trial-update4c/final/final.sh 10 S (results in S/final10/jobs-new/results.json; goes on where it stopped).
-| list | entries | let through | state |
-|---|---|---|---|
-| l10 | 55 | 0 | played 21:06 UTC, 56 min: 0 lost, 0 more touches, 18 slower (17 in LA, garage:body heavy wrecker), 5 low-loader tows false (no live count; played again beside live) |
-| l09 | 80 | 0 | played 22:19 UTC, 52 min: 0 lost, 0 false without a live count, 38 slower (all LA), more touches: own:shopMakerOnMyOwn (1.17 s, 5 to 7 cm into the seat of his own bench as he sits down on it: named, not cured) |
-| l08 | 80 | 0 | played 23:45 UTC on 3b7bdf56 (round 18 merged), 50 min: 0 lost; false without a live count 2: do:takeItEasy, order:a part for his own build; false on both 3; slower 5 |
-| l07 | 80 | 0 | played 00:47 UTC on 3b7bdf56, 62 min: 0 lost; false on both 9 (listForSale, cookFoodOrder, disposeUnwanted, useGadgetOnMyOwn, the mega builds without material); without a live count: hobby:other false (no film), machine to the end:pcbline still at it after 6000 s; slower 8; more touches: machine:woodshop 54.5 s (live 8.5) |
-| l06 | 84 | | playing on a2da3913 |
-| l05 | 61 | 0 | played on b4d9862d, 79 min: 0 lost; false on both 1 (farm2:from the start); slower 4 (farm2:SellSurplus 362 to 948 s); he touches more in farm2:house:desk (0.63 s, live false) |
-Low-loader tows from (100,-22): the excavator is hauled to (52.5,-149.6) and does not come off, step "down the ramps" (js/lowloader.js lowloaderMove, vsClock: something without a name stands in its way for 15 s). join21/tows.txt (round 10): towed, true, at (56.8,-148.5); live tow-failed after 89 s. Cause NOT found yet. Bulldozer: "no way for the low-loader", 60 s.
-## BUG-801 low-loader tows from (100,-22)
-- Excavator, 3 entries (trace: "script-held, A KX308 excavator, by Kelo"): the trailer stood bent, its load at z -149.7, the tractor at -148.0; the spots beside the rig were reckoned on the tractor's line, so he stood before the ramps and the machine waited for him 15 s. Cure in js/lowloader.js llDeckLine (spots and the machine's heading as it comes off go by the trailer's line), test in tests/rig-turns-round.test.js. Test passes; replayed on ddeef0c1: all three true, towed, 537, 520 and (battery put in too) 1155 s, touches 0.
-- Bulldozer, 2 entries: he finds no way and stays at home, on purpose since BUG-757 (driving-last3.md). Live, played beside: 300 s, false too, rig and bulldozer left on the road at (122.7,-22.1). No loss: BUG-777's kind.
-## BUG-800 slower LA entries, 7 played with the trace beside live
-He takes a free Kuber where live walked (js/lalife.js laKuberWorth, 320 u and more, 6 of 10; with "by Kuber" live walked too, ours rides). iceCream by Kuber: call 26.5 s (22 of it standing), red lights about 11 + 17 s, ride about 40 s, out 5 s, walk 22 s; live 81 s on foot. la:coast:iceCream: the same + 75 s eating the cone. park: 62 s for the call (81 m to the car, 41 s standing), ride 45, out 5, walk 28; live 66 on foot. starLane: 103 s at the shelves (live 43). (la:coast:wheel was one too: walking again it takes live's time, 318.4 s.)
-Cure for BUG-800 (coordinator's word): js/lalife.js laKuberSeconds / laKuberWorth: by his own wish a Kuber only where it takes at most 1.2 times his walk, in seconds; asked for, always. Tests pass; replayed on ddeef0c1. starLane's shelves: he walks from display to display (80 s walking, 50 s looking), nothing idle: stays.
-## READY for round 19: 3b7bdf56 (BUG-800, BUG-801; round 18 merged in)
-Gates on ddeef0c1, before the merge: affected tests against c9f8b821, 79 files, all pass; both builds; smoke 176 models, 0 page errors, 0 local 4xx; checker 917c48a7ba. After the merge: site build only, l08 plays on it; affected tests on the merge NOT run (no file changed on both sides).
-Replayed, 42 entries (39 slow LA ones not "by Kuber", 3 tows): all true, let through 0, touches 0. 29 of the 39 within 10 % of live or quicker. Slower still, 10: backlot 115 against 93 s (a Kuber of his own wish, within the 1.2 as reckoned); starLane, motors, lounge, pier:obs, pretzels, lemonade, tackle, ice cream, carousel by what he does there (eats 75 s, drinks 73, sits 95, rides 107, looks 84 to 92): js/jobtimes.js, stays.
-## l08, the two false ones
-- do:takeItEasy: he chose to mow the lawn (js/readydeeds.js easyWork, a machine's work first), the entry only takes sitting down for true. The entry's wording, not his fault as far as read; js/readydeeds.js is Watch #2's.
-- order:a part for his own build = BUG-803, live the same (17.5 s; traced on both): his two argon cylinders stand at other machines (state.workshop.kept), weldHeavyReady found none to fetch. Cure: js/welding.js weldGasOwned (m.has of the gas), js/groundwork.js missingForJob, js/shopmaker.js asks for a build's missing things and says why a weld waits. Entry: a cylinder and wire of his own.
-## BUG-806, machine:woodshop
-Trunk 4.2 cm in the edge of the woodworking bench (34.61,-38.22), 53 s, "Paring the joint with a chisel" (live 7.4 cm, 6 s). He stood 0.45 m from its middle: now 0.50 (WOOD_TOOL_STAND, WOOD_FLOOR.woodbench.st, mark_stand in wood-bench.glb and wood_shop.py). Tool: the entry 'dbg:woodshop' printed window.__solid.hits (part, doing, ms).
-BUG-806, second and third play: the chisel clean at 0.50; 25 s stayed where he takes a tool and lays it back (woodToolTake stood at 0.47, and his trunk is 0.2 m deep, the edge at 0.306): WOOD_TOOL_TAKE 0.52. Replay open.
-## The slower ones of l07 and l08, traced beside live: nothing waited for or walked round for nothing
-useItemFor / takeOutToUse 19 s more kite flying; eatSomething / eatStoredFood 36 s more eating; pickUpMail 7 s in the Post Office; arrangeFlowersIn picks each flower (15 s); studyWildlife the deer stood 57 m further; wishForCode goes to NetNode and writes (24 s; live: at once); stargaze 7 s; summerCampfireStory tells it out (60 s); ded: welding helmet on and off (25 s); woodturning: face shield on and off (24 s), and 17 s more on the scooter: a parked pickup stands in its way (20,7), he turns and goes round by the road.
-BUG-806 measured (entry dbg:pose, his pose at the bench every 0.1 s while his trunk touches; on 762034b4): 23.8 of 24.6 s are the chisel, standing at (34.60,-38.17), crouch 0, lean 0.46 to 0.51 (the most routerLean gives), hips 1.03 to 1.06 u: the small body, the bench comes to his chest. Both grips of the chisel lie to one side of the board's middle, before which he stood. The note above ("the chisel clean at 0.50") was WRONG. CURED, a2da3913: js/woodtools.js woodToolHandsX, he stands before his hands; played 2.1 s in the whole job (0.77 at the bench, the saw laid back).
-762034b4 is named for round 20 (BUG-803 cured, BUG-806 halved).
-READY a2da3913 (on 762034b4): affected tests 25 files, both builds, smoke 176 models 0 errors, checker 917c48a7ba. Full npm test NOT run.
-farm2:SellSurplus is BUG-802, cured on trial/update4c (coordinator): not traced here.
+Follow GEMINI.md section 3 Blender rules and 4.5 owners. No PR, no AI lines. Early count #2, HANDED OFF 2027-01-01.
+Branch fix/early-count2, game code a2da3913 (after it only notes). Round 18 (3dff1833) merged in; main not merged. Live = dd79b23dd (2e3d6eb5 has the same game code).
+## Done: the every-job check, 440 entries, lost 0, let through 0, page errors 0. Small results: early-count/new2.json
+| list | entries | on | false on both | slower than live by over 10 % |
+|---|---|---|---|---|
+| l10 | 55 | c9f8b821e | 0 (5 low-loader tows false, no live count) | 18 |
+| l09 | 80 | c9f8b821e | 0 | 38, all LA |
+| l08 | 80 | 3b7bdf56 | 3 | 5 |
+| l07 | 80 | 3b7bdf56 | 9 | 8 |
+| l05 | 61 | b4d9862d | 1 | 4 |
+| l06 | 84 | a2da3913 | 27, all trips: 24 cannot go there, 3 turn back, each the same as on live | 12 |
+## Cured (each with a test and played)
+- BUG-800, round 19: js/lalife.js laKuberSeconds, laKuberWorth. A Kuber by his own wish only up to 1.2 times his walk, in seconds; asked for, always. 29 of 39 slow LA entries back within 10 % of live; the other 10: backlot by Kuber (115 s, live 93), nine by what he does there (js/jobtimes.js).
+- BUG-801, round 19: js/lowloader.js llDeckLine. He stands by the trailer's line, not the tractor's: he stood before the ramps himself. 3 excavator tows true, 520, 537, 1155 s. The 2 bulldozer tows stay false (no way, on purpose): BUG-777.
+- BUG-803, round 20 (762034b4): js/welding.js weldGasOwned, js/groundwork.js, js/shopmaker.js. A gas cylinder another machine holds is not his welding gas; he asks, and the card says why a weld waits. True, 456 s. Live false too.
+- BUG-806, round 20 (a2da3913): js/woodtools.js woodToolHandsX, WOOD_TOOL_STAND, WOOD_TOOL_TAKE; js/woodshop.js; mark_stand in wood-bench.glb and wood_shop.py. At the chisel he stands before his hands. 54.5 to 2.1 s (live 8.5).
+- Three slips in what he says ("left left", "North Star.!", "a aluminium ... from steel stock"); entry do:takeItEasy takes whatever he takes up and ends.
+Gates on a2da3913: affected tests (180 files on c4d0fca6, 25 each after the three small changes) pass, both builds, smoke 176 models 0 errors, checker 917c48a7ba. Full npm test NOT run.
+## Open, NOT looked at
+1. l06 slower, causes not traced: trip:kayak 58 to 117 s, rowboat (and rowboat to mountain) 63 to 113, canoe 65 to 106, farm compact 221 to 417, farm combine 389 to 602, mixer 258 to 361, farm truck 265 to 346, tow truck to mountain 228 to 255, do:playFetch 35 to 61. On live the combine, farm truck, compact and mixer trips had him 1 to 36 s in things, ours 0 to 0.1.
+2. farm2: sell a calf and ship cattle 947 s (live 356, 362): most likely BUG-802 as SellSurplus, cured on trial/update4c; NOT played with that cure here.
+3. More touches: do:synthesizeUnboundedExperience 5.8 s (live 5.1 and false; the weld pallet 12.5 cm for 1.3 s), do:cleanTheSolarPanels 9.8 s (live 8.8, the ladder), farm2:house:desk 0.63 s, own:shopMakerOnMyOwn / do:sitOnMadeSeat 1.5 s (5 to 7 cm into his own bench as he sits down), the bench as he lays the saw back 0.77 s, chore:mower 0.7 s as he puts it away.
+4. machine to the end:pcbline still at it after 6000 s of the clock ("about 2 h to go"): says nothing.
+## Next
+1. Trace 1 above beside live: node scripts/all-jobs.cjs --site <build> --la 1 --touch 1 --trace 1 --jobs 1 --group 1 --cap2 6000 --out <dir> --only '^trip:(kayak|rowboat|canoe)$' (one page for each build; results.json holds trace.by, seconds by card).
+2. The two farm2 entries once on the round that has BUG-802.
+## Commands
+- A list: WHO=new STEP=jobs LIST=../../early-count/l06.txt PAGES=2 bash .claude/handoffs/trial-update4c/final/final.sh 06 <S> (build in <S>/b/new). Its last lines show an error for part06.txt: only the saving of counts, the plays are whole.
+- Beside live: OUT=new2.json node .claude/handoffs/early-count/cmp.cjs <results.json> <list>.
+- The checker joins touches near each other and names only the deepest: to know the step, sample window.__solid.hits by card (that is how BUG-806 was found).

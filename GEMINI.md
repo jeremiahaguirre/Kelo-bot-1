@@ -308,6 +308,7 @@ Audit (get_session usage, 2026-12-15): almost all cost is cache reads, the whole
 ## 5. Current status
 
 - 2026-12-28 UPDATE 4: Jeremiah approved the look of the rock drill and the quarry shift and of the new blast dust ("Yes" to both; not going live).
+- 2027-01-01 07:45 UTC Hands READY 16 (fix/hands-mind22 37fc73dc7) named for round 19; Hands #27 (fix/hands-mind23): a real sight glass on the dump truck's tank, last touches.
 - 2027-01-01 07:30 UTC Watch #3 READY 3 (fix/watch3 d1f9e17a2: BUG-785, 794 rest, 809 to 812) named for round 19; both home days watched to midnight, good. Still to come for round 19: fix/early-count (BUG-805, 791, 796), fix/early-count2 second READY (803, 806), BUG-807 and 808 (Join #24), Hands #26 if in time.
 - 2027-01-01 07:10 UTC GROWN LIST played (280 entries but for road:new's paving): 0 let through, nothing worse than live; ordinary list 473 of 618. Cures on the way to round 19: BUG-805 (gloves counted as a thing in the way of what he pushes), 803, 806, 791, 796 (fix/early-count, fix/early-count2), 785 (fix/watch3).
 - 2027-01-01 06:35 UTC BUG-805, update 4 waits for it: paving the road is given up with the asphalt barrow in hand (3 of 4 plays on round 18; live paves it). Early count #1; round 19 waits.

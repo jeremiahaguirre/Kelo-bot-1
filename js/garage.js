@@ -453,7 +453,7 @@ async function garageMigTake(ctx) {
       gun.userData.itemName = 'the MIG gun'; gun.userData.garagePart = true; gun.userData.ownSize = true; gun.userData.fist = { at: [0, 0, 0], thick: 0.02, tilt: [0, 0] };
       gun.userData.popOk = 'off the holder on the cart'; const hung = ctx.model.userData.gun; if (hung) hung.visible = false; setCarriedObject(gun, 0, { from: at(GARAGE_MIG.holder) }); await keloHandoffSettled(); if (carriedObject !== gun) { if (hung) hung.visible = true; return null; }
       // (the lead: from the socket down to the floor, along it, and up to the gun, drawn anew as he moves)
-      const lead = { mesh: new THREE.Mesh(new THREE.BufferGeometry(), weldMat(0x1b1d20, 0.75)), radius: 0.016 }, A = new THREE.Vector3(), B = new THREE.Vector3(), W = new THREE.Vector3(); lead.mesh.name = 'MIG gun lead'; lead.mesh.frustumCulled = false; scene.add(lead.mesh);
+      const lead = { mesh: new THREE.Mesh(new THREE.BufferGeometry(), weldMat(0x1b1d20, 0.75)), radius: 0.016 }, A = new THREE.Vector3(), B = new THREE.Vector3(), W = new THREE.Vector3(); lead.mesh.name = 'MIG gun lead'; lead.mesh.userData.solidPass = true; lead.mesh.frustumCulled = false; scene.add(lead.mesh);
       const T = { gun, on: true, at, done() { T.on = false; if (hung) hung.visible = true; if (lead.mesh.parent) lead.mesh.parent.remove(lead.mesh); if (lead.tube) lead.tube.dispose(); } };
       (async () => {
         while (T.on && gun.parent) {

@@ -263,8 +263,17 @@ function solidNearest(t, x, z, y0, y1) {
 // way never hangs on where somebody looks from; a stand-in painted for a camera far away has userData.solidPass
 function solidThere(o) { return o.visible || o.userData.solidKept === true; }
 function solidShown(o) { while (o) { if (!solidThere(o)) return false; o = o.parent; } return true; }
+// The gloves he has on, each pair an object of its own laid on his hands every frame (js/weldgloves.js, js/workgloves.js, js/nitrilegloves.js): his, as his hands are. A pair that
+// lies somewhere is a thing. (the last check on what he pushes took them for something in the barrow's way, BUG-805; so did the excavator's, BUG-547)
+function solidWorn() {
+      const out = [], sets = [typeof weldGloves !== 'undefined' ? weldGloves : null, typeof nitrileGloves !== 'undefined' ? nitrileGloves : null, ...(typeof wgMore !== 'undefined' ? wgMore : [])];
+      for (const q of sets) if (q) for (const k of ['left', 'right']) if (q[k] && q[k].at === 'on' && q[k].group) out.push(q[k].group);
+      // (and his snowshoes or skis with their poles, on his feet or his back, js/snowgear.js)
+      const snow = typeof gearWorn === 'function' && typeof gearParts !== 'undefined' ? gearWorn() || (typeof gearCarried === 'function' && gearCarried()) : null; if (snow && gearParts[snow]) out.push(...gearParts[snow]);
+      return out;
+    }
 function solidOwn() {   // (what is his: in his hands, under him, or the thing he is climbing into or pushing)
-      const own = [keloGroup];
+      const own = [keloGroup, ...solidWorn()];
       if (typeof carriedObject !== 'undefined' && carriedObject) own.push(carriedObject);
       if (typeof keloHeldTool !== 'undefined' && keloHeldTool.obj) own.push(keloHeldTool.obj);
       if (typeof jobToolGoing !== 'undefined' && jobToolGoing) own.push(jobToolGoing);

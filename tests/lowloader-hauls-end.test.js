@@ -30,6 +30,14 @@ describe('hauls on the low-loader', () => {
     // (c: wanted there on its own tracks, it is let down first all the same, BUG-817; d: the haul's own short drives, up the ramps and off them)
     assert.deepEqual(r, [false, true, true, false, false]);
   });
+  it('BUG-818: no place to unload whose last straight leads past the fuel trailer by a hair: it is in no list of obstacles; one clear of it is as good as ever', async () => {
+    const { run } = loadBundle();
+    const r = JSON.parse(await run(`(async () => { worldObstacles.length = 0; openGroundAt = () => true; llOffRunway = () => true; llRunLevel = () => true; llRunClear = () => true; llHighWith = () => 3; inTownNoVehicles = () => false; obstacleClearAt = () => true; state.vehicles = [];
+      const ll = { id: 'L', kind: 'lowloader', name: 'A low-loader', x: 0, z: 0, rotY: 0 }, foot = { x: -40, z: -150 }, n = () => llUnloadPoses(ll, foot, 5, [0], 24, true, null).length, o = [];
+      fuelDepotBowser = null; o.push(n()); const q = llUnloadPoses(ll, foot, 5, [0], 24, true, null)[0], at = (k, side) => ({ position: { x: q.w.x + (q.d.x - q.w.x) * k, z: q.w.z + side }, rotation: { y: 0 } });
+      for (const [k, side] of [[0.5, 0], [0.5, 3.4], [0.5, 9], [-2, 0]]) { fuelDepotBowser = at(k, side); o.push(n()); } return JSON.stringify(o); })()`));
+    assert.deepEqual(r, [1, 0, 0, 1, 1]);
+  });
   it('no way twice as wide as the rig: one that its whole body fits along is taken', async () => {
     const { run } = loadBundle();
     const r = JSON.parse(await run(`(async () => { worldObstacles.length = 0; const widths = []; openGroundAt = () => true; llOffRunway = () => true; drvBadGround = () => false; llRunClear = () => true; keloNextFrame = async () => {};

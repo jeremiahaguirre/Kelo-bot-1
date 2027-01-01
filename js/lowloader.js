@@ -1497,10 +1497,13 @@ function llUnloadPoses(ll, foot, gl, heads, run, look, v) {
       // (nor in the town or within half its width of it: the drive moves such a goal off, and it stood across its run-in, BUG-496)
       const inTown = (x, z) => typeof inTownNoVehicles === 'function' && inTownNoVehicles(x, z, LL_DRAWN);
       const openAt = (x, z) => llOffRunway(x, z) && !inTown(x, z) && (list ? !list(x, z).some(o => obstacleProbe(o, x, z).d < 2.2 && !me(o)) : typeof obstacleClearAt !== 'function' || obstacleClearAt(x, z, 2.2));
+      // (the fuel trailer is in no list of obstacles, the drive alone knew it: on the last straight to a place by the depot the loaded rig was held by it four times, and the bulldozer stayed on the deck, BUG-818)
+      const bowser = look && typeof DRV_BOWSER !== 'undefined' && typeof drvOtherVehicles === 'function' ? drvOtherVehicles(null).find(o => o.v === DRV_BOWSER) : null;
+      const byBowser = (p, h, n) => { if (!bowser) return false; for (let k = 0; k <= n; k += 1.2) if (drvInBox(bowser, p.x + Math.cos(h) * k, p.z - Math.sin(h) * k, LL_DRAWN + 0.2)) return true; return false; };
       for (const h of heads) {
         const fx2 = Math.cos(h), fz2 = -Math.sin(h), ft = { x: foot.x + fx2 * gl, z: foot.z + fz2 * gl };
         const d = { x: ft.x - fx2 * rampFoot, z: ft.z - fz2 * rampFoot }, w = { x: d.x - fx2 * run, z: d.z - fz2 * run };
-        if ([0, 0.25, 0.5, 0.75, 1].every(k => openAt(d.x + (w.x - d.x) * k, d.z + (w.z - d.z) * k)) && [LL_NOSE / 2, LL_NOSE].every(k => openAt(d.x + fx2 * k, d.z + fz2 * k)) && llRunLevel(w, h, Math.hypot(d.x - w.x, d.z - w.z) + LL_NOSE) && (!look || llRunClear(ll, w, h, Math.hypot(d.x - w.x, d.z - w.z) + LL_NOSE, high))) out.push({ d, w, h });
+        if ([0, 0.25, 0.5, 0.75, 1].every(k => openAt(d.x + (w.x - d.x) * k, d.z + (w.z - d.z) * k)) && [LL_NOSE / 2, LL_NOSE].every(k => openAt(d.x + fx2 * k, d.z + fz2 * k)) && llRunLevel(w, h, Math.hypot(d.x - w.x, d.z - w.z) + LL_NOSE) && !byBowser(w, h, Math.hypot(d.x - w.x, d.z - w.z) + LL_NOSE) && (!look || llRunClear(ll, w, h, Math.hypot(d.x - w.x, d.z - w.z) + LL_NOSE, high))) out.push({ d, w, h });
       }
       return out;
     }

@@ -322,13 +322,16 @@ async function hallLiftTo(ctx, h, ms = 2500) {
     }
 // (held where it is on the lift when something re-places the parked vehicles, renderVehicles3D)
 // (y: its height over the floor; on the four-post its wheels stand on the runways also with the lift down)
-function hallHoldVehicle(mesh, y) { if (wnTrip.lift === 'stand') return bikeStandHold(mesh); mesh.position.y = WORKSHOP_PAD_Y + HALL_FLOOR_Y + (wnTrip.lift === 'lift4' ? Math.max(HALL_RUNWAY.up, y) : y); }
+function hallHoldVehicle(mesh, y) { if (wnTrip.lift === 'stand') return bikeStandHold(mesh); const up = wnTrip.lift === 'lift4' ? Math.max(HALL_RUNWAY.up, y) : y; mesh.position.y = WORKSHOP_PAD_Y + HALL_FLOOR_Y + up;
+      // (the soft shadow under it stays on the floor: it went up with the truck, a dark sheet in the air through his head)
+      const sh = mesh.userData.contactShadow; if (sh) { const u = sh.userData; if (u.floorY === undefined) u.floorY = sh.position.y; sh.position.y = u.floorY - up / (mesh.scale.y || 1); } }
 if (typeof renderVehicles3D === 'function') {
   const hallBaseRenderVehicles = renderVehicles3D;
   renderVehicles3D = function () {
     hallBaseRenderVehicles();
     const v = wnTrip.active && wnTrip.lift && wnTrip.vehicle, mesh = v && vehicleMeshes[v.id];
     if (mesh && state.riding !== v.id) hallHoldVehicle(mesh, wnTrip.liftH || 0);
+    for (const id in vehicleMeshes) { const m = vehicleMeshes[id], sh = m && m.userData.contactShadow; if (sh && sh.userData.floorY !== undefined && (m !== mesh || state.riding === v.id)) sh.position.y = sh.userData.floorY; }   // (off the lift again)
     if (mesh) hallVehicleParts(mesh);
   };
 }

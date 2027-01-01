@@ -880,7 +880,11 @@ async function makerWeldRun(job, label = 'Welding Something Real') {
         state.speechBubble = `Off to my Welding Studio: ${wsWhat(job.product)}, cut, fitted and welded from ${typeof weldMetalFor === 'function' ? weldMetalFor(creation) : 'steel'} stock.`;
         renderAllUI();
         // Gear still on a Storehouse shelf goes to the table first (js/welding.js weldBringGearAhead)
-        if (!(await weldBringGearAhead(creation))) return false;
+        const off = state.speechBubble;
+        if (!(await weldBringGearAhead(creation))) {
+          if (state.speechBubble === off) state.speechBubble = `I couldn't get everything for ${wsWhat(job.product)} to the welding table, so it waits. I'll try again later.`;
+          return false;
+        }
         // The product's parts are cut and laid on the steel stock before he goes in (js/workshop.js
         // weldPieceOnTable), at their real size; he welds them together one by one (weldPieceParts)
         if (typeof weldPieceOnTable === 'function' && typeof buildItemModel3D === 'function') {
@@ -2417,6 +2421,7 @@ function makerTick() {
         const miss = makerShopMissing(l.make, { make: l.name });
         if (miss === null || !makerShopKnown(l.make, { make: l.name })) makerShopLearn(l.make, { make: l.name }, 'Learning a Shop for a Build');
         else if (!miss.length) doWhenFree(() => makerMakeBuildPart(p.id, l.id), { key: `part:${p.id}:${l.id}` });
+        else if (MAKER_OUTSIDE_SHOPS[l.make] && miss.some(m => !makerShopAwaited(m))) makerShopAsk(l.make, { make: l.name }, miss, `Making a part for the ${p.bom.name.toLowerCase()}`);
       }
       makerCastingTick();
       foodTick();

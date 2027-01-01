@@ -169,7 +169,7 @@ tube('front_handle', (-0.86, T - 0.06, 0.398), (-0.58, T - 0.06, 0.398), 0.013, 
 for i in range(7):
     tube('dog_hole_%d' % i, (-0.60 + i * 0.2, T - 0.004, 0.235), (-0.60 + i * 0.2, T + 0.0006, 0.235), 0.0127, m=M['black'])
 empty('mark_work', 0.10, T, 0.02)
-empty('mark_stand', 0.10, 0, 0.45)
+empty('mark_stand', 0.10, 0, 0.50)   # (js/woodtools.js WOOD_TOOL_STAND: bent over the board from 0.45 his chest was in the bench's edge, BUG-806)
 export('wood-bench')
 
 # --- Low assembly table: furniture is glued up on it, its top within his reach (on the bench a table's top is over it) ---

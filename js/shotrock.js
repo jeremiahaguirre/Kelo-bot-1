@@ -29,7 +29,7 @@ function shotRockPile(w, d, h, n, r0, r1, name) {
 function shotRockInTray(v, m) {
       const u = m.userData, on = Boolean(v.rock && v.load > 0 && u.loadMesh);
       if (on && !u.rockLoad) {
-        const l = u.loadMesh, s = l.scale;   // (as wide as the earth would lie there, up to the tray's rim)
+        const l = u.loadMesh, s = l.userData.rockSize || l.scale;   // (as wide as the earth would lie there, up to the tray's rim)
         const g = new THREE.Group(); g.name = 'shot rock in the tray'; g.position.copy(l.position); g.add(shotRockPile(s.x * 2, s.z * 2, s.y * 1.25, 70, 0.12, 0.42, 'shot rock')); l.parent.add(g); u.rockLoad = g;
       }
       if (u.rockLoad) { u.rockLoad.visible = on; if (on) { const k = Math.min(1, v.load / SHOT_ROCK.buckets); u.rockLoad.scale.set(0.55 + 0.45 * k, 0.35 + 0.65 * k, 0.7 + 0.3 * k); } }

@@ -455,12 +455,13 @@ function hvDumpTruckModel() {
       D.add(hvDecalGeo(0.8, 0.08, 'hazard'), 'atlas', -0.085, 0.95, 0, 0, -Math.PI / 2, 0);
       D.build(bed);
       // the load: a heap of earth (its own material, recoloured for gravel by js/roadworks.js)
-      const heap = new THREE.SphereGeometry(1, low ? 14 : 28, low ? 6 : 10, 0, Math.PI * 2, 0, Math.PI / 2), hp = heap.attributes.position;
-      for (let i = 0; i < hp.count; i++) { const x = hp.getX(i), y = hp.getY(i), z = hp.getZ(i), n = 1 + (Math.sin(x * 9.1 + z * 4.3) + Math.sin(z * 11.7 - x * 3.1)) * 0.035 * y; hp.setXYZ(i, x * n, y * n, z * n); }
+      // (poured: it lies against the box's four sides, highest in the middle)
+      const heap = new THREE.PlaneGeometry(2, 2, low ? 12 : 24, low ? 8 : 14), hp = heap.attributes.position; heap.rotateX(-Math.PI / 2);
+      for (let i = 0; i < hp.count; i++) { const x = hp.getX(i), z = hp.getZ(i), top = Math.max(0, 1 - Math.hypot(x * 0.98, z * 0.8) ** 1.25); hp.setY(i, 0.34 + 0.66 * top + (Math.sin(x * 9.1 + z * 4.3) + Math.sin(z * 11.7 - x * 3.1)) * 0.022); }
       heap.computeVertexNormals();
       const load = new THREE.Mesh(heap, hvGrime(new THREE.MeshStandardMaterial({ color: 0x7a4b2a, roughness: 1 }), { top: 0.1, dirt: 0, wear: 0, mottle: 0.5, scale: 1.4 }));
-      load.scale.set(1.85 * HV_U, 0.62 * HV_U, 1.12 * HV_U);
-      load.position.set(1.95 * HV_U, 0.12 * HV_U, 0);
+      load.scale.set(1.93 * HV_U, 0.72 * HV_U, 1.165 * HV_U);
+      load.position.set(1.95 * HV_U, 0.12 * HV_U, 0); load.userData.rockSize = { x: 1.85 * HV_U, y: 0.62 * HV_U, z: 1.12 * HV_U };   // (js/shotrock.js)
       load.castShadow = load.receiveShadow = true;
       load.visible = false;
       bed.add(load);

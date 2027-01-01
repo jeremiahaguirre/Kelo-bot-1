@@ -151,9 +151,9 @@ async function dumpIntoLake(truck, amount) {
         renderVehicles3D();
         // A splash of dirt into the water, then the bed settles
         if (tMesh) {
-          const clump = new THREE.Mesh(new THREE.DodecahedronGeometry(0.9, 0), new THREE.MeshStandardMaterial({ color: 0x7a4b2a, roughness: 1, flatShading: true }));
-          if (typeof finishMaterial === 'function') finishMaterial(clump.material, 'soil');
-          clump.scale.set(1.4, 0.7, 1.0);
+          const clump = (typeof truckLoose === 'function' && truckLoose('earth')) || new THREE.Mesh(new THREE.DodecahedronGeometry(0.9, 0), new THREE.MeshStandardMaterial({ color: 0x7a4b2a, roughness: 1, flatShading: true }));   // (loose lumps, js/roadworks.js)
+          if (typeof finishMaterial === 'function') clump.name !== 'loose load falling' && finishMaterial(clump.material, 'soil');
+          if (clump.name !== 'loose load falling') clump.scale.set(1.4, 0.7, 1.0); else { clump.scale.set(1.6, 0.9, 1); clump.rotation.y = tMesh.rotation.y; }
           clump.position.set(tMesh.position.x - Math.cos(tMesh.rotation.y) * 3.6, tMesh.position.y + 1.4, tMesh.position.z + Math.sin(tMesh.rotation.y) * 3.6);
           scene.add(clump);
           // Eases into the water (0.18 of the way every 50 ms, as a curve of time)

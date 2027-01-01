@@ -400,21 +400,21 @@ async function truckTip(v, vol = 2.2, opts = {}) {
       u.bed.rotation.z = 0.85;                                            // the hoist lifts the box
       await earthWait(1800);
       // the load slides back and out over the tailgate as it goes (base: crushed stone, seen falling, and its heap grows under it: js/roadworks.js)
-      const stone = opts.stone, dust = opts.rock || stone ? 0xa9a7a2 : opts.noPile ? 0x334155 : 0x7d5a38;
+      const stone = opts.stone, kind = opts.rock ? null : stone ? 'stone' : opts.noPile ? 'hot' : 'earth', dust = kind ? TRUCK_LOOSE[kind].dust : 0xa9a7a2, tail = new THREE.Vector3();
       const a = m.rotation.y, back = { x: m.position.x - Math.cos(a) * 4.0 * HV_U, z: m.position.z + Math.sin(a) * 4.0 * HV_U };
       for (let i = 1; i <= 12 && load; i++) {
-        load.position.x = start.x - i * 0.32;
-        load.position.y = start.y - i * 0.02;
-        load.scale.multiplyScalar(0.93);
+        if (!kind) { load.position.x = start.x - i * 0.32; load.position.y = start.y - i * 0.02; load.scale.multiplyScalar(0.93); }
+        else {
+          // (it runs down to the tail and gets less there, inside the box: what is out of it falls stone by stone)
+          const k = i / 12; load.scale.set(size.x * (1 - 0.6 * k), size.y * (1 - 0.85 * k * k), size.z); load.position.x = start.x - size.x * 0.6 * k;
+          u.bed.getWorldPosition(tail); truckPour(kind, tail, back, m.rotation.y); setTimeout(() => truckPour(kind, tail, back, m.rotation.y), 60);
+        }
         if (opts.each) { const lip = u.bed.getWorldPosition(new THREE.Vector3()); opts.each(i / 12, lip); }   // (into the crusher's hopper, js/quarryramp.js: lip is the box's hinge)
         else if (typeof _vehEmitPuff === 'function' && i % 2 === 0) {
           const gy = typeof getIslandGroundHeight === 'function' ? getIslandGroundHeight(back.x, back.z) + 0.35 : 0.35;
           _vehEmitPuff(back.x + (Math.random() - 0.5) * 0.8, gy, back.z + (Math.random() - 0.5) * 0.8, dust, 1.0, 0.8, (Math.random() - 0.5) * 0.6, 0.55, (Math.random() - 0.5) * 0.6);
         }
-        if (stone && typeof rwStoneFall === 'function') {
-          if (i % 2) rwStoneFall(u.bed.getWorldPosition(new THREE.Vector3()), back, m.rotation.y);
-          if (i % 3 === 0) { rwHeapAdd(stone.road, back, 2.2, vol / 4); earthFlush(true); }
-        }
+        if (stone && i % 3 === 0) { rwHeapAdd(stone.road, back, 2.2, vol / 4); earthFlush(true); }
         await earthWait(120);
       }
       m.updateMatrixWorld(true);

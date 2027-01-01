@@ -1340,7 +1340,7 @@ agendaRegisterKind('roadwork', {
 // --- The crushed base he tips (BUG-820) --------------------------------------------------------------------
 // It is the same stone everywhere: in the box, falling out of it, as the heap and spread (RW_STAGE_LOOK.loose). It was brown earth till the grader came
 // (still: false, the picture goes with the truck)
-function rwStoneMat(hot = false) { const o = hot ? { color: 0x1b1b1e, rough: 0.6 } : { color: RW_STAGE_LOOK.loose.color }; return typeof floorMaterial === 'function' ? floorMaterial('gravel', { ...o, still: false }) : new THREE.MeshStandardMaterial({ color: o.color, roughness: o.rough || 1 }); }
+function rwStoneMat(hot = false) { const o = hot ? { color: 0x1b1b1e, rough: 0.6, scale: 1.6 } : { color: RW_STAGE_LOOK.loose.color, ...RW_STONE }; return typeof floorMaterial === 'function' ? floorMaterial(hot ? 'gravel' : 'ballast', { ...o, still: false }) : new THREE.MeshStandardMaterial({ color: o.color, roughness: o.rough || 1 }); }
 function rwStoneIn(truck) { truck.load = 1; truck.stone = true; delete truck.rock; if (typeof renderVehicles3D === 'function') renderVehicles3D(); }
 function rwStoneOut(truck) { truck.load = 0; delete truck.stone; if (typeof renderVehicles3D === 'function') renderVehicles3D(); }
 // The load in the box is stone, hot mix ('hot': black, the dust on the earth's material made it a light grey) or, null, earth again (js/plants.js asks every frame)
@@ -1349,13 +1349,25 @@ function rwStoneLoad(mesh, kind) {
       if (!D.earthMat) D.earthMat = mesh.material;
       mesh.material = kind ? rwStoneMat(kind === 'hot') : D.earthMat; D.loadKind = kind; if (!kind) D.earthMat = null;
     }
-// A shovelful of it falling from the box's tail to the heap
-let rwStones = null;
-function rwStoneFall(from, to, turn) {
-      if (typeof scene === 'undefined' || !scene || typeof keloTween !== 'function' || typeof shotRockMesh !== 'function') return;
-      if (!rwStones) { const at = []; for (let i = 0; i < 46; i++) { const r = k => { const s = Math.sin(i * 12.9898 + k * 78.233) * 43758.5; return s - Math.floor(s); }; at.push([(r(1) - 0.5) * 0.7, (r(2) - 0.5) * 1.1, (r(3) - 0.5) * 2.6, 0.03 + r(4) * 0.06]); } rwStones = shotRockMesh(at, 'crushed stone falling'); rwStones.castShadow = false; }
-      const s = rwStones.clone(), y1 = getIslandGroundHeight(to.x, to.z) + 0.15, drop = Math.max(0.2, from.y - y1); s.rotation.y = turn; s.position.copy(from); scene.add(s);
-      keloTween(Math.sqrt(2 * drop / 16) * 1000, k => { s.position.set(from.x + (to.x - from.x) * k, from.y - drop * k * k, from.z + (to.z - from.z) * k); s.scale.y = 0.6 + 0.9 * k; }).then(() => scene.remove(s));
+// What falls from the box's tail: loose stones or lumps of its own kind, each on its own, never one lump. One mesh a kind, used again for every shovelful
+const TRUCK_LOOSE = { stone: { color: 0x9a948a, dust: 0xa9a7a2, n: 110, r: [0.022, 0.05] }, earth: { color: 0x7a4b2a, dust: 0x7d5a38, n: 90, r: [0.025, 0.11] }, hot: { color: 0x1d1d20, dust: 0x3a3a3e, n: 110, r: [0.022, 0.055] } };
+const truckLooseMade = {};
+const rwDice = (i, k) => { const s = Math.sin(i * 12.9898 + k * 78.233) * 43758.5; return s - Math.floor(s); };
+function rwStonesAt(at, color, name) {
+      const m = shotRockMesh(at, name), C = m.geometry.attributes.color, c = new THREE.Color(color), k = [c.r, c.g, c.b].map((v, j) => v / SHOT_ROCK_RGB[j]);
+      for (let i = 0; i < C.count; i++) { const t = 0.72 + 0.56 * rwDice(Math.floor(i / 60), 9); C.setXYZ(i, C.getX(i) * k[0] * t, C.getY(i) * k[1] * t, C.getZ(i) * k[2] * t); }   // (60: the corners of one stone; some light, some dark)
+      m.castShadow = false; m.userData.castLocked = true; return m;
+    }
+function truckLoose(kind) {
+      const K = TRUCK_LOOSE[kind]; if (typeof shotRockMesh !== 'function') return null;
+      if (!truckLooseMade[kind]) truckLooseMade[kind] = rwStonesAt(Array.from({ length: K.n }, (_, i) => [(rwDice(i, 1) - 0.5) * 0.45, (rwDice(i, 2) - 0.5) * 0.9, (rwDice(i, 3) - 0.5) * 2.9, K.r[0] + (K.r[1] - K.r[0]) * rwDice(i, 4) ** 2]), K.color, 'loose load falling');
+      return truckLooseMade[kind].clone();
+    }
+function truckPour(kind, from, to, turn) {
+      if (typeof scene === 'undefined' || !scene || typeof keloTween !== 'function') return;
+      const s = truckLoose(kind); if (!s) return;
+      const y1 = getIslandGroundHeight(to.x, to.z) + 0.1, drop = Math.max(0.2, from.y - y1), side = Math.random() < 0.5 ? Math.PI : 0, off = (Math.random() - 0.5) * 0.3; s.rotation.y = turn + side; s.position.copy(from); scene.add(s);
+      keloTween(Math.sqrt(2 * drop / 16) * 1000, k => { s.position.set(from.x + (to.x - from.x) * k + off * k, from.y - drop * k * k, from.z + (to.z - from.z) * k + off * k); s.scale.set(1 + 0.8 * k, 0.7 + 0.9 * k, 1 + 0.12 * k); }).then(() => scene.remove(s));
     }
 // Its heap: the ground is raised there (js/earthworks.js) and the road remembers by how much, cell by cell (c: x, z, hundredths of a unit in turn), so that the
 // grader takes it down again to the very ground there was. k: how much of it still lies there
@@ -1384,6 +1396,16 @@ function rwHeapsSpread(e, f, done = false) {
       }
       if (moved) { e.heaps = e.heaps.filter(L => L.k > 0); if (!e.heaps.length) delete e.heaps; }
     }
+// Single stones on it, at its foot and a little way round it: it ends as poured stone does, not at a line
+function rwHeapStones(L) {
+      if (typeof shotRockMesh !== 'function') return null;
+      const at = [];
+      for (let i = 0; i < 300; i++) {
+        const a = rwDice(i, 5) * Math.PI * 2, u = rwDice(i, 6), d = L.r * (i < 90 ? Math.sqrt(u) * 0.95 : 0.9 + 0.42 * u * u), x = L.x + Math.cos(a) * d, z = L.z + Math.sin(a) * d, r = (0.024 + 0.045 * rwDice(i, 7) ** 2) * (d > L.r * 1.15 ? 0.8 : 1);
+        at.push([x - L.x, getIslandGroundHeight(x, z) + (d < L.r * 1.02 ? 0.085 : 0.03) + r * 0.35, z - L.z, r]);
+      }
+      const m = rwStonesAt(at, TRUCK_LOOSE.stone.color, 'road bed'); m.position.set(L.x, 0, L.z); m.userData.solidPass = 'loose stones'; return m;
+    }
 // The stone over the raised ground, its rim a little uneven and down in the ground round it
 function rwHeapGeo(L) {
       const rings = 9, n = 28, pos = [L.x, getIslandGroundHeight(L.x, L.z) + 0.09, L.z], idx = [];
@@ -1399,13 +1421,15 @@ function rwHeapGeo(L) {
 // --- Drawing his road at each stage ------------------------------------------------------------------------
 // floor: which ground it is (js/floors.js: real size, wet in the rain, snow on it in winter)
 const RW_SHOULDER = 0.6;                     // the gravel past the asphalt on each side, 37 cm: the base is laid that much wider
+// (crushed stone of 20 to 40 mm: every stone seen, light and dark ones)
+const RW_STONE = { scale: 2.2, contrast: 1.35, relief: 2.4, stains: 0.15 };
 const RW_STAGE_LOOK = {
   staked: null,
   cleared: { color: 0x6b4a2b, lift: 0.01, wide: 1.2, floor: 'soil' },
   graded: { color: 0x8a6a45, lift: 0.015, wide: 1.2, floor: 'soil' },
   subgrade: { color: 0x7a5c3c, rough: 0.92, lift: 0.02, wide: 1.2, floor: 'soil' },
-  loose: { color: 0xa8a29e, lift: 0.05, wide: 1.2, floor: 'gravel', bumpy: true },
-  raked: { color: 0xa8a29e, lift: 0.04, wide: 1.2, floor: 'gravel' },
+  loose: { color: 0x938d84, lift: 0.05, wide: 1.2, floor: 'ballast', more: RW_STONE, bumpy: true },
+  raked: { color: 0x938d84, lift: 0.04, wide: 1.2, floor: 'ballast', more: RW_STONE },
   basecompact: { color: 0x9a948e, rough: 0.92, lift: 0.04, wide: 1.2, floor: 'gravel' },
   primed: { color: 0x3a2a1c, rough: 0.35, lift: 0.045, wide: 0, floor: 'asphalt' },
   hot: { color: 0x161618, rough: 0.55, lift: 0.07, wide: 0, floor: 'asphalt' },
@@ -1438,7 +1462,7 @@ function rwEarthMat(surface, drifted = false, color = 0xffffff) {
 function rwMat(key, look) {
       if (rwMatCache[key]) return rwMatCache[key];
       // (new asphalt has no cracks, stains or patches yet)
-      const m = look.earth ? rwEarthMat(look.earth, look.drifted, look.color) : look.floor && typeof floorMaterial === 'function' ? floorMaterial(look.floor, { color: look.color, snow: true, ...(look.rough ? { rough: look.rough } : {}), ...(look.floor === 'asphalt' ? { wear: 0.15, stains: 0, cracks: 0 } : {}), ...(look.plain ? { size: null } : {}), ...(look.drifted ? { drifted: true } : {}), ...(look.extra ? { extra: look.extra } : {}) })
+      const m = look.earth ? rwEarthMat(look.earth, look.drifted, look.color) : look.floor && typeof floorMaterial === 'function' ? floorMaterial(look.floor, { color: look.color, snow: true, ...look.more, ...(look.rough ? { rough: look.rough } : {}), ...(look.floor === 'asphalt' ? { wear: 0.15, stains: 0, cracks: 0 } : {}), ...(look.plain ? { size: null } : {}), ...(look.drifted ? { drifted: true } : {}), ...(look.extra ? { extra: look.extra } : {}) })
         : new THREE.MeshStandardMaterial({ color: look.color, roughness: look.rough || 1, ...look.extra });
       rwMatCache[key] = m;
       return m;
@@ -1590,7 +1614,7 @@ function proRoadMesh(e) {
       };
       strip(cur, 0, prog);
       if (prev) strip(prev, prog, 1);
-      for (const L of e.heaps || []) { const m = new THREE.Mesh(rwHeapGeo(L), rwMat('loose', RW_STAGE_LOOK.loose)); m.name = 'road bed'; m.receiveShadow = true; g.add(m); }   // (the base he has tipped: stone)
+      for (const L of e.heaps || []) { const m = new THREE.Mesh(rwHeapGeo(L), rwMat('loose', RW_STAGE_LOOK.loose)); m.name = 'road bed'; m.receiveShadow = true; g.add(m); const q = rwHeapStones(L); if (q) g.add(q); }   // (the base he has tipped: stone)
       // The gravel shoulders beside the asphalt, down to the ground (before it the base lies as wide, RW_STAGE_LOOK)
       const paved = ['primed', 'hot', 'asphalt'].includes(cur) || ['primed', 'hot', 'asphalt'].includes(prev), side = (geo, key, look, name) => { if (geo) g.add(Object.assign(new THREE.Mesh(geo, rwMat(key, look)), { name, receiveShadow: true, renderOrder: -2, userData: { castLocked: true, noShadow: true } })); };   // (drawn before the ground (js/roads.js: -1) and solid, its edge a grain, not a haze: the ground under it is not worked out as well. As a layer over it, it cost 7 to 12 % of a frame)
       if (paved && !e.runway) side(rwVergeGeo(e, W, [[-0.12, 0.036, 0xa59a86, 1], [0.05, 0.05, 0xa59a86, 1], [0.4, 0.034, 0x9a8f7c, 1], [RW_SHOULDER + 0.06, 0.004, 0x877c69, 1]], 1.1, (s, d) => ({ out: rwWaver(d * 2.1, s) * 0.07, up: 1, on: 1 })), 'shoulder', { floor: 'gravel', color: 0xffffff, extra: { vertexColors: true } }, 'road shoulder');

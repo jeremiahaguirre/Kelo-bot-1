@@ -587,7 +587,8 @@ function oilSpec(v) {
         // (how far out its side comes at the height of his head, bent knees or straight, where he works at it and at its filler: oilHeadRoom)
         const wall = (z, y0, y1) => { let x = Infinity; for (let a = -0.6; a < 0.7; a += 0.3) for (let y = y0; y < y1; y += 0.2) x = Math.min(x, side(z + a, y)); return x; };
         S.wall = [best.z, spot.z - 2.2].map(z => ({ z, x: wall(z, 1.25, 2.7) - 0.12, low: wall(z, 0.3, 1.2) }));   // (low: before his knees; 0.12: js/garagehall.js garageWallAt)
-        Object.assign(S, { plug: best, filter: { x: best.x, y: Math.max(best.y + 0.1, 1.24), z: best.z + 0.3 }, line: { x: best.x, y: best.y, z: best.z - 0.28 }, stand: { x: stand, z: best.z + 0.2 }, pan: { x: best.x - 0.72, z: best.z - 0.72, h: -Math.PI / 2 } });
+        // (a low drain, the bulldozer's at 47 cm: he goes down to it; the filter further along then, it was beside his head, 16 cm in it)
+        Object.assign(S, { plug: best, filter: { x: best.x, y: Math.max(best.y + 0.1, 1.24), z: best.z + (best.y < 0.9 ? 0.85 : 0.3) }, line: { x: best.x, y: best.y, z: best.z - 0.28 }, stand: { x: stand, z: best.z + 0.2 }, pan: { x: best.x - 0.72, z: best.z - 0.72, h: -Math.PI / 2 } });
       } else {
         const hyd = oilJob.hyd, mid = /grader|combine/.test(v.kind), dz = mode === 'lift4' ? -1.25 : mid ? 1 : hyd ? -1.5 : -3, own = hyd && hydAt(v, 'hydplug'), z   /* (the hydraulic tank: behind the cab, or under its own where it is a part of the model) */ = own ? own.z - G.z : spot.z + dz, x0 = own ? own.x - G.x : spot.x, b = own ? 0.32 : 0.4;
         const low = (x, z) => { const h = oilRay(mesh, new THREE.Vector3(G.x + x0 + x, mesh.position.y - 2, G.z + z), new THREE.Vector3(0, 1, 0), 9); return h ? h.point.y - mesh.position.y : null; }, h = low(0, z), under = h === null ? 0.6 : h;
@@ -626,7 +627,7 @@ function oilRigMake() {
       const J = oilJob, S = J.S, g = J.rig = new THREE.Group(), G = wnBuilt.hall.position, F = G.y + HALL_FLOOR_Y, side = S.mode === 'floor';
       g.userData.oilRig = true; g.position.set(G.x, F, G.z);
       const P = S.plug, Q = S.filter, s = S.heavy ? 1 : 0.42;
-      if (side) { mmCyl(g, 0.06, 0.05, 'steel', P.x - 0.02, P.y, P.z, { axis: 'x' }); mmBox(g, 0.03, 0.2, 0.2, 'dark', Q.x + 0.01, Q.y + 0.5, Q.z); }
+      if (side) { mmCyl(g, 0.06, 0.05, 'steel', P.x - 0.02, P.y, P.z, { axis: 'x' }); mmBox(g, 0.03, 0.2, 0.2, 'dark', Q.x + 0.01, Q.y + 0.5, Q.z); if (P.y < 0.9) { mmBox(g, 0.05, Q.y + 0.6 - P.y, 0.1, 'dark', Q.x + 0.05, P.y, Q.z); mmBox(g, 0.44, 0.06, 0.14, 'dark', Q.x + 0.24, P.y, Q.z); } }   // (a low one: on a post from the frame, its plate hung in the air)
       // (own: the drain in the tank's own underside, a stub of pipe with its cock)
       else { const top = OIL_UNDER_Y + (S.gap || 0) + 0.03; if (S.own) { mmCyl(g, 0.045, top - P.y - 0.02, 'steel', P.x, P.y + 0.02, P.z - 0.02); mmCyl(g, 0.075, 0.03, 'steel', P.x, top - 0.05, P.z - 0.02); mmBox(g, 0.1, 0.1, 0.1, 'chrome', P.x, P.y + 0.16, P.z - 0.02); } else mmBox(g, 0.62, top - P.y - 0.02, 0.82, 'castIron', P.x, P.y + 0.02, P.z - 0.36); mmBox(g, 0.2, top - Q.y - 0.48 * s, 0.2, 'castIron', Q.x, Q.y + 0.48 * s, Q.z); }
       const plug = J.plug = oilGroup(g, side ? P.x - 0.06 : P.x, P.y, side ? P.z : P.z - 0.02);
@@ -734,8 +735,6 @@ async function oilBringPan(ctx) {
       if (!D.filter) stock.push([K.shelfFilter, K.filterNew, J.hyd ? 'The new return filter onto the pan' : 'The new oil filter onto the pan']);
       if (!D.air && oilJobParts().airFilter) stock.push([K.shelfAir, K.airNew, 'The new air filter with it']);
       oilFilterSize(S.heavy);
-      // (a low drain, the bulldozer's at 47 cm: he goes down to it, and the new filter stood beside his head on the grate, 16 cm in it: at its far side)
-      { const [x, z] = S.mode === 'floor' && S.plug.y < 0.9 ? [0.2, -0.13] : OIL_SLOT.filterNew; K.filterNew.position.x = x; K.filterNew.position.z = z; }
       for (const [from, to, title] of stock) {
         await ctx.walk(H.shelf.x + 0.85, from === K.shelfAir ? H.shelf.z + 0.5 : H.shelf.z + 0.12);
         ctx.say(title);

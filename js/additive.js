@@ -412,8 +412,9 @@ function postStop(key, title, ms, anim, opts = {}) {
           const P = new THREE.Vector3(), ports = m && AM_PORTS[key];
           let tt = 0;
           const arms = ports && part ? await amPortArms(ctx, m, key, part) : null;
+          // (the cure's hood is shut on it: his hands on its base before it, they went through the hood to the part, and his head after them)
           // (held: a waiting or checking clip no longer folds his arms away from it)
-          const free = arms ? () => {} : oven && oven.temp ? wshHands(() => ({ l: null, r: oven.temp.getWorldPosition(P) })) : ports ? wshHands(() => wshPair(wshWorld(m, ports[0][0] + Math.sin(tt * 2.1) * 0.015, ports[0][1], ports[0][2] - 0.02 - Math.abs(Math.sin(tt * 1.3)) * 0.02), wshWorld(m, ports[1][0] + Math.cos(tt * 1.7) * 0.015, ports[1][1], ports[1][2] - 0.02 - Math.abs(Math.cos(tt * 1.1)) * 0.02)))
+          const free = arms ? () => {} : hood ? wshHands(() => wshPair(wshWorld(host, -0.13, 0.03, 0.16), wshWorld(host, 0.13, 0.03, 0.16))) : oven && oven.temp ? wshHands(() => ({ l: null, r: oven.temp.getWorldPosition(P) })) : ports ? wshHands(() => wshPair(wshWorld(m, ports[0][0] + Math.sin(tt * 2.1) * 0.015, ports[0][1], ports[0][2] - 0.02 - Math.abs(Math.sin(tt * 1.3)) * 0.02), wshWorld(m, ports[1][0] + Math.cos(tt * 1.7) * 0.015, ports[1][1], ports[1][2] - 0.02 - Math.abs(Math.cos(tt * 1.1)) * 0.02)))
             : part ? wshHands(() => { part.updateMatrixWorld(true); const c = new THREE.Box3().setFromObject(part).getCenter(P); const y = typeof keloGroup !== 'undefined' && keloGroup ? keloGroup.rotation.y : Math.PI, ax = Math.cos(y) * 0.06, az = -Math.sin(y) * 0.06; return { l: c.clone().add(new THREE.Vector3(-ax, 0.02, -az)), r: c.clone().add(new THREE.Vector3(ax, 0.02, az)) }; }) : () => {};
           const offFoot = u.pedal ? wshFootOn(u.pedal) : () => {};   // (the jet runs while his foot is on its switch)
           const cake = part && opts.decake ? part.getObjectByName('amCake') : null, full = cake && cake.scale.clone();

@@ -405,6 +405,7 @@ function exploreCameraUpdate() {
       const v = exploreCopy(c);
       const adj = exploreCam.adj || (exploreCam.adj = { lift: 0, bld: 0, laPull: 1 });
       const blds = exploreNearBuildings(v.target, v.dist);
+      if (adj.visit) for (let i = blds.length - 1; i >= 0; i--) if (exploreOfVisit(adj.visit, blds[i].b)) blds.splice(i, 1);   // (the house he looks round in does not tip the view up over itself)
       // (over the roofs in its way, the whole view: exploreRiseStep)
       v.pitch = Math.min(1.5, c.pitch + adj.lift);
       const lens = exploreOffset(v, exploreRiseLens).add(c.target); v.pitch = c.pitch;
@@ -467,9 +468,11 @@ function exploreCameraUpdate() {
       // (in and near the Workshop the spring arm below keeps the lens out of its walls, so the pull is eased
       // there too, at most EXPLORE_ARM_SPEED a second: no jump in)
       // (and after it, until the lens is back where it would be without it: dropping it there jumped it 21 u)
-      // (Explore flown or looked round outside goes over the roofs: the arm is for the inside, and until it has let go)
-      const armHere = exploreArmHere(shown.target.x, shown.target.z) && (state.cameraMode !== 'explore' || Boolean(exploreCam.fly || adj.visit)) || Boolean(exploreCam.arm && !exploreCam.arm.settled);
-      const hardPull = exploreHardPull(shown, state.cameraMode === 'explore' && !adj.visit ? adj : null);
+      // (Explore flown or looked round outside goes over the roofs: the arm is for the inside. On the way to a place from in there it stayed on, crept after the view at 12 u a
+      // second and hung at the Workshop's wall for good, "valley" seen from 49 u and not 82; the next flight then leapt 6 to 12 u. What it has left the lens short of is glided off)
+      const roams = state.cameraMode === 'explore' && !(exploreCam.fly && exploreCam.fly.follow);
+      const armHere = roams ? Boolean(adj.visit && !exploreCam.fly && exploreArmHere(shown.target.x, shown.target.z)) : exploreArmHere(shown.target.x, shown.target.z) || Boolean(exploreCam.arm && !exploreCam.arm.settled);
+      const hardPull = exploreHardPull(shown, state.cameraMode === 'explore' ? adj : null);
       // (and on the flight back to him, which comes in by an open side of him: it cut 12 u at the cafe's door)
       // (and looked round or flown in Explore: it glides, no cut of 6 to 8 u in one frame)
       const hardEased = armHere || state.cameraMode === 'explore' || Boolean(exploreCam.fly && exploreCam.fly.follow);
@@ -484,6 +487,12 @@ function exploreCameraUpdate() {
 
       controls.target.copy(shown.target);
       camera.position.copy(shown.target).add(exploreOffset(shown, exploreOffsetTmp));
+      if (armHere || !roams) adj.short = null;
+      else {
+        const P = exploreCam.arm && exploreCam.arm.p; if (P) adj.short = new THREE.Vector3(P.x - camera.position.x, P.y - camera.position.y, P.z - camera.position.z);
+        const L = adj.short ? adj.short.length() : 0, go = Math.min(Math.max(EXPLORE_GLIDE - (exploreCam.fly ? 0 : Math.min(24, adj.riseBy)), 2 * L), 6 + 5 * L) * dt;
+        if (L > go + 0.01) camera.position.add(adj.short.multiplyScalar(1 - go / L)); else adj.short = null;
+      }
       if (adj.blocks && !armHere) exploreRiseHold(adj, camera.position, controls.target, dt); else adj.p = adj.e = null;
       // ...nor below the ground as drawn or the lake's surface (a hump between him and a drawn-in lens)
       const floorY = exploreSolidGroundAt(camera.position.x, camera.position.z) + EXPLORE_LENS_FLOOR;
@@ -492,7 +501,7 @@ function exploreCameraUpdate() {
       if (armHere) {
         if (!exploreArmBehind(shown.target, camera.position, dt)) exploreArm(exploreCam.arm || (exploreCam.arm = {}), shown.target, camera.position, dt, camera.position);
         // (flown on inside, a wall or a machine let go of it and it leapt 3 to 5 u)
-        if (adj.flown && adj.shown && exploreCam.arm && exploreCam.arm.p) { const P = exploreCam.arm.p, x = camera.position.x - adj.shown.x, y = camera.position.y - adj.shown.y, z = camera.position.z - adj.shown.z, L = Math.hypot(x, y, z), most = EXPLORE_GLIDE * dt + adj.way;
+        if (roams && adj.shown && exploreCam.arm && exploreCam.arm.p) { const P = exploreCam.arm.p, x = camera.position.x - adj.shown.x, y = camera.position.y - adj.shown.y, z = camera.position.z - adj.shown.z, L = Math.hypot(x, y, z), most = EXPLORE_GLIDE * dt + adj.way;
           if (L > most) { camera.position.copy(adj.shown); camera.position.x += x / L * most; camera.position.y += y / L * most; camera.position.z += z / L * most; P.x = camera.position.x; P.y = camera.position.y; P.z = camera.position.z; } }
         controls.minDistance = Math.min(controls.minDistance, camera.position.distanceTo(shown.target) * 0.98);
       } else exploreCam.arm = null;
@@ -908,12 +917,14 @@ function exploreBlocksNear(x, z, reach) {
       }
       return out;
     }
+// Does a box belong to the house he looks round in? (the farm's stand under two: the house's and its yard's or porch's)
+function exploreOfVisit(V, b) { return Boolean(V) && (b === V || Boolean(V.parts && V.parts.includes(b)) || exploreOverBlock(V, b.x, b.z, 0.5) || exploreOverBlock(b, V.x, V.z, 0)); }
 // How far the view has to rise: p the lens as it would be, v its way over the ground a second, blocks [{ b, roof }]
 function exploreRiseWant(p, v, blocks, visit) {
       const sp = Math.hypot(v.x, v.z); let want = 0;
       for (const { b, roof } of blocks) {
         const need = roof + EXPLORE_RISE_ROOM - p.y;
-        if (b === visit || need <= want) continue;
+        if (need <= want || exploreOfVisit(visit, b)) continue;
         if (!exploreOverBlock(b, p.x, p.z, EXPLORE_RISE_SIDE)) {
           if (sp < 0.5) continue;
           const far = sp * (need / EXPLORE_RISE * 1.15 + 0.45), c = Math.cos(b.rot || 0), n = Math.sin(b.rot || 0), dx = p.x - b.x, dz = p.z - b.z, ux = v.x / sp * far, uz = v.z / sp * far;
@@ -942,11 +953,16 @@ function exploreRiseStep(R, p, T, dt, near, arm) {
         R.blocks = blocks;
         // looked into from the start, or zoomed into: he looks round in it until the lens is out of it again
         const at = R.was && R.shown || p;   // (the lens as it was shown: the arm holds it at a wall, zoomed out)
-        if (R.visit && !exploreOverBlock(R.visit, at.x, at.z, 0)) R.visit = null;
+        // (on the way in by zooming, below: it counts from when the lens is in; zoomed out again or looked away before that he stays outside)
+        if (R.enter && exploreOverBlock(R.enter, at.x, at.z, -0.3) && at.y < exploreBlockRoof(R.enter)) R.enter = null;
+        else if (R.enter && (exploreCam.goal.dist > 7.5 || !exploreOverBlock(R.enter, T.x, T.z, 0))) R.enter = R.visit = null;
+        if (R.visit && !R.enter && !exploreOverBlock(R.visit, at.x, at.z, EXPLORE_RISE_SIDE + 0.2)) R.visit = null;   // (well clear of its wall: it was sent up over the roof it had just come out from under)
         if (!R.visit && !(R.rise > 0.3) && (!R.was || !R.flown)) { const q = blocks.find(q => at.y < q.roof && exploreOverBlock(q.b, at.x, at.z, 0)); if (q) R.visit = q.b; }
+        // the way in from outside: stopped before a house with what he looks at in it, and zoomed in close. Flown on from there the view stays in the room
+        if (!R.visit && !R.flown && !(R.rise > 0.3) && exploreCam.goal.dist < 6 && performance.now() - (exploreCam.zoomedIn || -1e9) < 300) { const q = blocks.find(q => exploreOverBlock(q.b, T.x, T.z, 0)); if (q) { R.visit = R.enter = q.b; } }
         // (turned on the spot over a house he is tipped up or drawn in, as ever; only what was flown over it stays up there. Inside, the arm has the lens)
         if (!arm && (R.flown || R.rise > 0.3)) want = exploreRiseWant(p, V, blocks, R.visit);
-      } else { R.visit = null; R.blocks = null; }
+      } else { R.visit = R.enter = null; R.blocks = null; }
       R.was = flown;
       const rise = R.rise || 0, by = (want - rise) * (1 - Math.exp(-(want > rise ? 9 : 2.5) * dt));
       R.rise = Math.max(0, rise + Math.max(-EXPLORE_GLIDE * 0.6 * dt, Math.min(EXPLORE_RISE * dt, by)));
@@ -961,7 +977,7 @@ function exploreRiseHold(R, out, T, dt) {
       if (l > 0) { const go = Math.min(l, Math.min(R.riseBy > 10 ? 3 : EXPLORE_GLIDE, 6 + 5 * l) * dt); e.x -= e.x / l * go; e.z -= e.z / l * go; }
       else e.x = e.z = 0;
       let x = out.x + e.x, z = out.z + e.z;
-      const inside = (X, Y, Z) => R.blocks.some(q => q.b !== R.visit && Y < q.roof + 0.4 && exploreOverBlock(q.b, X, Z, EXPLORE_WALL_ROOM));
+      const inside = (X, Y, Z) => R.blocks.some(q => !exploreOfVisit(R.visit, q.b) && Y < q.roof + 0.4 && exploreOverBlock(q.b, X, Z, EXPLORE_WALL_ROOM));
       if (R.flown && P && R.blocks && inside(x, out.y, z) && !inside(P.x, out.y, P.z) && Math.hypot(P.x - out.x, P.z - out.z) < EXPLORE_RISE_LAG) { x = P.x; z = P.z; e.x = x - out.x; e.z = z - out.z; }
       R.p = { x, z };
       if (!e.x && !e.z) return;
@@ -1396,6 +1412,7 @@ function exploreApplyHeldInput(dt) {
       g.target.x += (-sy * fwd + cy * side) * speed;
       g.target.z += (-cy * fwd - sy * side) * speed;
       g.yaw += turn * 1.7 * dt;
+      if (zoom > 0) exploreCam.zoomedIn = performance.now();
       g.dist *= Math.exp(-zoom * 1.4 * dt);
       g.pitch += tilt * 0.9 * dt;
     }
@@ -1403,6 +1420,7 @@ function exploreApplyHeldInput(dt) {
 // Zoom about a point on the ground, so whatever is under the cursor stays under it
 function exploreZoomAbout(p, factor) {
       const g = exploreCam.goal;
+      if (factor < 1) exploreCam.zoomedIn = performance.now();
       const nd = exploreClamp(g.dist * factor, EXPLORE_LIMITS.minDist, EXPLORE_LIMITS.maxDist);
       const f = nd / g.dist;
       g.dist = nd;

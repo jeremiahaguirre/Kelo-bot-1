@@ -481,7 +481,7 @@ function exploreCameraUpdate() {
       if (camera.position.y < floorY) camera.position.y = floorY;
       // In and near the Workshop: in front of the walls, decks, machines and pillars inside it (the spring arm)
       if (armHere) {
-        exploreArm(exploreCam.arm || (exploreCam.arm = {}), shown.target, camera.position, dt, camera.position);
+        if (!exploreArmBehind(shown.target, camera.position, dt)) exploreArm(exploreCam.arm || (exploreCam.arm = {}), shown.target, camera.position, dt, camera.position);
         controls.minDistance = Math.min(controls.minDistance, camera.position.distanceTo(shown.target) * 0.98);
       } else exploreCam.arm = null;
       exploreCam.driving = true;
@@ -895,7 +895,8 @@ function exploreArmStep(arm, T, want, dt, cast, out) {
       let dx = want.x - T.x, dy = want.y - T.y, dz = want.z - T.z;
       const D = Math.hypot(dx, dy, dz);
       arm.hard = false;
-      if (!(D > EXPLORE_ARM_MIN)) { arm.k = 1; arm.lift = 0; arm.d = D; out.x = want.x; out.y = want.y; out.z = want.z; return out; }
+      // (and it has its place from here on: an arm that began this close in went on from the middle of the map, 0, 0)
+      if (!(D > EXPLORE_ARM_MIN)) { arm.p = { x: want.x, y: want.y, z: want.z }; arm.t = { x: T.x, y: T.y, z: T.z }; arm.k = 1; arm.lift = 0; arm.d = D; out.x = want.x; out.y = want.y; out.z = want.z; return out; }
       // the line, tipped up by the lift
       const h = Math.hypot(dx, dz), lift = arm.lift || 0;
       if (h > 1e-4 && lift > 0) {
@@ -1207,6 +1208,19 @@ function exploreArm(arm, T, want, dt, out) {
       // (settled: the lens is where it was asked to be, so the arm can be let go of without a jump)
       arm.settled = Math.hypot(exploreArmP.x - want.x, exploreArmP.y - want.y, exploreArmP.z - want.z) < 0.03;
       return out.set(exploreArmP.x, exploreArmP.y, exploreArmP.z);
+    }
+
+// The player flies on through a building: the lens stood at its wall and the view went on without it, up to 69 u, the picture all wall, and then it caught up in one leap of
+// 17 u. More than EXPLORE_ARM_LAG behind where it belongs it comes after the view, through whatever stands there, and the arm begins anew once it is there.
+// want: where it belongs, and where the lens goes (written into it). True while it is on that way
+const EXPLORE_ARM_LAG = 2.5;
+function exploreArmBehind(T, want, dt) {
+      const arm = exploreCam.arm, P = arm && arm.p; if (!P || !(arm.d >= 0) && !arm.after || state.cameraMode !== 'explore' || exploreCam.fly) { if (arm) arm.after = false; return false; }
+      const off = Math.hypot(P.x - T.x, P.y - T.y, P.z - T.z) - Math.hypot(want.x - T.x, want.y - T.y, want.z - T.z);
+      if (!arm.after && !(off > EXPLORE_ARM_LAG)) return false;
+      const x = want.x - P.x, y = want.y - P.y, z = want.z - P.z, L = Math.hypot(x, y, z), go = (EXPLORE_ARM_SPEED + 6 * L) * Math.min(dt, 1 / 30);
+      if (L <= go + 0.05) { exploreCam.arm = null; return false; }
+      arm.after = true; P.x += x / L * go; P.y += y / L * go; P.z += z / L * go; want.set(P.x, P.y, P.z); return true;
     }
 
 // Is the camera's work near the Workshop (where the arm is used)?

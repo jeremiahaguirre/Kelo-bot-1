@@ -589,13 +589,13 @@ function oilSpec(v) {
         S.wall = [best.z, spot.z - 2.2].map(z => ({ z, x: wall(z, 1.25, 2.7) - 0.12, low: wall(z, 0.3, 1.2) }));   // (low: before his knees; 0.12: js/garagehall.js garageWallAt)
         Object.assign(S, { plug: best, filter: { x: best.x, y: Math.max(best.y + 0.1, 1.24), z: best.z + 0.3 }, line: { x: best.x, y: best.y, z: best.z - 0.28 }, stand: { x: stand, z: best.z + 0.2 }, pan: { x: best.x - 0.72, z: best.z - 0.72, h: -Math.PI / 2 } });
       } else {
-        const hyd = oilJob.hyd, mid = /grader|combine/.test(v.kind), dz = mode === 'lift4' ? -1.25 : mid ? 1 : hyd ? -1.5 : -3, z   /* (the hydraulic tank: behind the cab) */ = spot.z + dz;
-        const low = (x, z) => { const h = oilRay(mesh, new THREE.Vector3(G.x + spot.x + x, mesh.position.y - 2, G.z + z), new THREE.Vector3(0, 1, 0), 9); return h ? h.point.y - mesh.position.y : null; }, h = low(0, z), under = h === null ? 0.6 : h;
+        const hyd = oilJob.hyd, mid = /grader|combine/.test(v.kind), dz = mode === 'lift4' ? -1.25 : mid ? 1 : hyd ? -1.5 : -3, own = hyd && hydAt(v, 'hydplug'), z   /* (the hydraulic tank: behind the cab, or under its own where it is a part of the model) */ = own ? own.z - G.z : spot.z + dz, x0 = own ? own.x - G.x : spot.x, b = own ? 0.32 : 0.4;
+        const low = (x, z) => { const h = oilRay(mesh, new THREE.Vector3(G.x + x0 + x, mesh.position.y - 2, G.z + z), new THREE.Vector3(0, 1, 0), 9); return h ? h.point.y - mesh.position.y : null; }, h = low(0, z), under = h === null ? 0.6 : h;
         // (and what hangs lower over his head where he stands, the dump truck's tank: that high up then, the pan and the filter's block reach up as much further, gap)
         let least = under; for (const x of [-0.4, 0, 0.4]) for (const dz of [0.1, 0.5, 0.9]) { const q = low(x, z + dz); if (q !== null) least = Math.min(least, q); }
         S.gap = Math.min(0.6, under - least);
         S.under = under - S.gap; S.up = Math.max(0, +(OIL_UNDER_Y - S.under).toFixed(2));
-        Object.assign(S, { plug: { x: spot.x, y: OIL_PLUG_Y, z }, filter: { x: spot.x - 0.4, y: OIL_PLUG_Y, z: z + 0.1 }, line: { x: spot.x + 0.42, y: OIL_PLUG_Y, z: z + 0.1 }, stand: { x: spot.x, z: z + 0.6 }, pan: { x: spot.x, z: z - 0.14, h: -Math.PI / 2 } });
+        Object.assign(S, { own: Boolean(own), plug: { x: x0, y: OIL_PLUG_Y, z }, filter: { x: x0 - b, y: OIL_PLUG_Y, z: z + 0.1 }, line: { x: x0 + (own ? b : 0.42), y: OIL_PLUG_Y, z: z + 0.1 }, stand: { x: x0, z: z + 0.6 }, pan: { x: x0, z: z - 0.14, h: -Math.PI / 2 } });
       }
       // (its filler at the side, he close to it: the hydraulic tank's, or a grader's engine cover, behind its blade: the nozzle was 1.5 m
       // out of his hand there)
@@ -617,7 +617,8 @@ function oilSpec(v) {
           if (g < Infinity) { S.glass = { x: g, y: 1.2, z: q.z }; S.wall = [{ z: q.z, x: Math.min(over, g + 0.6) - 0.12, low: g }]; S.look = { x: Math.max(g - 0.8, Math.min(g - 0.55, over - 0.56)), z: q.z + 0.2 }; }
         }
       }
-      S.out = { x: S.pan.x - (mode === 'floor' ? 1.3 : 3.7), z: S.pan.z, h: -Math.PI / 2 };
+      S.out = { x: mode === 'floor' ? S.pan.x - 1.3 : spot.x - 3.7, z: S.pan.z, h: -Math.PI / 2 };
+      if (oilJob.hyd) hydPlaces(v, S);
       return S;
     }
 // On the machine: the engine's oil pan under it (or the drain valve at its side), the plug and the old filter
@@ -626,7 +627,8 @@ function oilRigMake() {
       g.userData.oilRig = true; g.position.set(G.x, F, G.z);
       const P = S.plug, Q = S.filter, s = S.heavy ? 1 : 0.42;
       if (side) { mmCyl(g, 0.06, 0.05, 'steel', P.x - 0.02, P.y, P.z, { axis: 'x' }); mmBox(g, 0.03, 0.2, 0.2, 'dark', Q.x + 0.01, Q.y + 0.5, Q.z); }
-      else { const top = OIL_UNDER_Y + (S.gap || 0) + 0.03; mmBox(g, 0.62, top - P.y - 0.02, 0.82, 'castIron', P.x, P.y + 0.02, P.z - 0.36); mmBox(g, 0.2, top - Q.y - 0.48 * s, 0.2, 'castIron', Q.x, Q.y + 0.48 * s, Q.z); }
+      // (own: the drain in the tank's own underside, a stub of pipe with its cock)
+      else { const top = OIL_UNDER_Y + (S.gap || 0) + 0.03; if (S.own) { mmCyl(g, 0.045, top - P.y - 0.02, 'steel', P.x, P.y + 0.02, P.z - 0.02); mmCyl(g, 0.075, 0.03, 'steel', P.x, top - 0.05, P.z - 0.02); mmBox(g, 0.1, 0.1, 0.1, 'chrome', P.x, P.y + 0.16, P.z - 0.02); } else mmBox(g, 0.62, top - P.y - 0.02, 0.82, 'castIron', P.x, P.y + 0.02, P.z - 0.36); mmBox(g, 0.2, top - Q.y - 0.48 * s, 0.2, 'castIron', Q.x, Q.y + 0.48 * s, Q.z); }
       const plug = J.plug = oilGroup(g, side ? P.x - 0.06 : P.x, P.y, side ? P.z : P.z - 0.02);
       const head = mmCyl(plug, 0.032, 0.03, 'chrome', 0, 0, 0); mmCyl(plug, 0.018, 0.06, 'chrome', 0, 0.03, 0); head.name = 'plug';
       if (side) plug.rotation.z = -Math.PI / 2;
@@ -657,6 +659,7 @@ function oilUnderLift(x, z, r) {
 function oilDuckWanted() {
       const J = oilJob; if (!J || !J.S || J.S.mode === 'floor' || !(wnTrip.liftH > 0.3) || !indoorTrip.active || !indoorTrip.pos) return 0;
       const spot = hallLiftSpot(J.S.mode), G = wnBuilt.hall.position, dx = indoorTrip.pos.x - G.x - spot.x, dz = indoorTrip.pos.z - G.z - spot.z, x = Math.abs(dx), z = Math.abs(dz);
+      if (J.S.own && oilUnderIt()) return 0;   // (at his place under the tank it is high enough)
       if (J.S.mode !== 'lift4') return z < 5.5 && x > 0.55 && x < 2.3 ? 1 : 0;
       // (down before his head comes to it, up again when all of him is out from under it. He went down as he was under it already: 25 cm of runway in his head)
       const R = OIL_RUNWAY, P = indoorTrip.path, y = indoorTrip.rotY, over = oilDuck.k > 0.3 && oilUnderLift(dx + Math.sin(y) * R.head, dz + Math.cos(y) * R.head, 0.28);
@@ -988,7 +991,7 @@ async function oilJugFill(ctx, bay, stand) {
 function oilFunnelRest(jug) { jug.updateWorldMatrix(true, false); return { p: jug.localToWorld(new THREE.Vector3(...OIL_FUNNEL)), q: jug.getWorldQuaternion(new THREE.Quaternion()) }; }
 const OIL_DOLLY_BY = 1.08;   // (so far beside him, middle to middle: at 0.95 its lever's grip was in his belly as he leaned over to put the nozzle in)
 async function oilDollyFill(ctx, bay, stand) {
-      const K = oilKit, J = oilJob, v = J.v, P = oilJobParts(), s = maintService(v), lk = oilLevelKey(), home = J.hyd ? OIL_HOME.hyd : OIL_HOME.dolly, R = J.hyd ? K.hyd : K.dolly, at = { x: Math.min(stand.x - 0.15, Number.isFinite(stand.dolly) ? stand.dolly : Infinity), z: stand.z + OIL_DOLLY_BY, h: -Math.PI / 2 }, near = { x: at.x - 1.2, z: at.z, h: -Math.PI / 2 };
+      const K = oilKit, J = oilJob, v = J.v, P = oilJobParts(), s = maintService(v), lk = oilLevelKey(), home = J.hyd ? OIL_HOME.hyd : OIL_HOME.dolly, R = J.hyd ? K.hyd : K.dolly, at = stand.by || { x: Math.min(stand.x - 0.15, Number.isFinite(stand.dolly) ? stand.dolly : Infinity), z: stand.z + OIL_DOLLY_BY, h: -Math.PI / 2 }, near = { x: at.x + 1.2 * Math.sin(at.h), z: at.z + 1.2 * Math.cos(at.h), h: at.h };   // (by: js/trackservice.js hydPlaces)
       const him = oilHimAt(R); await ctx.walk(him.x, him.z);
       // (come from the side: turned toward the machine on the spot first, or it swung round faster than he walked)
       const way = oilWay(ctx, R, near), turned = way && Math.abs(oilTurn(way[way.length - 1].h, at.h)) > 0.9;
@@ -1062,8 +1065,8 @@ async function oilChange(ctx, H) {
       if (!D.air) await oilAir(ctx, H.bay, H.nose);
       if ((oilKit.pan.level || 0) > 0 || Math.hypot(oilKit.pan.x - OIL_HOME.pan.x, oilKit.pan.z - OIL_HOME.pan.z) > 0.2) { if (!(await oilEmpty(ctx))) return false; }
       if (!indoorTrip.active) return false;
-      if (!D.filled) { if (!J.hyd && !D.poured) { useWorkshopSupply('engineOil', 1, 'Oil change'); oilMark(v, 'poured'); } if (!(await (S.litres > OIL_JUG_L ? oilDollyFill : oilJugFill)(ctx, H.bay, H.nose))) return false; }
-      if (J.hyd) await hydCheck(ctx, H.nose); else await oilCheck(ctx, H.bay, H.nose);
+      if (!D.filled) { if (!J.hyd && !D.poured) { useWorkshopSupply('engineOil', 1, 'Oil change'); oilMark(v, 'poured'); } if (!(await (S.litres > OIL_JUG_L ? oilDollyFill : oilJugFill)(ctx, H.bay, S.tank || H.nose))) return false; }
+      if (J.hyd) await hydCheck(ctx, S.look ? null : H.nose); else await oilCheck(ctx, H.bay, H.nose);
       const back = J.jugBack || J.dollyBack;
       if (back) await back();
       await ctx.walk(H.nose.x, H.nose.z);

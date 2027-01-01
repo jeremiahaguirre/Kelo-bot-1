@@ -100,7 +100,8 @@ for s in both():
     lathe([(.072, 0), (.066, .09), (.034, .125), (0, .128)], 'glow_amber', 'y', FRONT-.04, 2.935, .82, 10, cap=False)
     prism([(FRONT, .66), (FRONT, TOP), (REAR, TOP), (REAR, 1.27), (-.42, 1.27), (-.42, .66)], .74, 1.21, W, b=.012)
     for i in range(2):      # the tall lockers ahead of the wheels, then the row over them
-        with wall(.315 - i*.485, 1.335, 1.208): door(.455, 1.23, W, hinge=1 if i else -1, b=0)
+        # (left, the lower half of the second is the hydraulic tank's own side)
+        with wall(.315 - i*.485, 1.335 if s > 0 or not i else 1.67, 1.208): door(.455, 1.23 if s > 0 or not i else .56, W, hinge=1 if i else -1, b=0)
     for i in range(6):
         with wall(-.745 - i*.641, 1.645, 1.208): door(.60, .61, W, hinge=0, b=0)
     box(REAR+.02, FRONT-.02, 1.975, 2.14, 1.205, 1.219, P, 0)      # the red band with his name on it
@@ -122,6 +123,8 @@ for s in both():
     # the wheel-lift's bracket under the tail
     prism([(-4.645, .70), (-4.60, .60), (-4.32, .60), (-4.32, 1.14), (-4.50, 1.14), (-4.645, .84)], .182, .235, D, b=0); box(-4.46, -4.32, .86, 1.10, .22, .41, D, 0)
 box(-4.40, -4.32, .62, .74, -.20, .20, D, 0); cyl((-4.60, .75, -.262), (-4.60, .75, .262), .040, S, seg=8)
+
+box(-.395, .055, .735, 1.365, -1.224, -1.20, D, .006); hyd_tank('-z', (-.27, 1.02, -1.224), (-.07, 1.06, -1.224))      # the hydraulic tank low in the left side, its level gauge and filler (est.)
 
 # --- The mast the boom stands on, its lift rams' feet
 box(-1.80, -1.20, DECK-.01, 2.12, -.235, .235, P, .02); box(-2.05, -.95, DECK-.01, DECK+.035, -.44, .44, D, 0)

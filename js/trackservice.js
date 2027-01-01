@@ -125,6 +125,18 @@ function hydTank(v) {
       return (mesh.userData.hydTank = r);
     }
 function hydAt(v, name, out = new THREE.Vector3()) { const r = hydTank(v); if (!r) return null; r.updateWorldMatrix(true, false); return r.localToWorld(out.copy(r.userData.anchors[name])); }
+// Where he stands to fill a tank with a filler and a gauge of its own and to read it, whichever side of the machine they are on (mark_hydout: a metre out from the glass; the dump truck's has none, its
+// places are js/oilchange.js oilSpec's): the excavator's and the grader's right side, the bulldozer's back, the tow truck's left. n: the way out, t: along it, as -x and +z are at the west side
+function hydPlaces(v, S) {
+      const mesh = vehicleMeshes[v.id], g = hydAt(v, 'hydglass'), o = hydAt(v, 'hydout'), f = hydAt(v, 'hydfill'); if (!mesh || !g || !o || !f) return;
+      const G = wnBuilt.hall.position, n = o.sub(g).setY(0).normalize(), t = new THREE.Vector3(n.z, 0, -n.x), back = n.clone().negate();
+      // (how far out from p its side comes, a along it, at these heights)
+      const out = (p, along, ys) => Math.max(...along.flatMap(a => ys.map(y => { const h = oilRay(mesh, new THREE.Vector3(p.x + n.x * 4 + t.x * a, mesh.position.y + y, p.z + n.z * 4 + t.z * a), back, 6); return h ? 4 - h.distance : -Infinity; })));
+      const at = (p, d, a) => ({ x: p.x - G.x + n.x * d + t.x * a, z: p.z - G.z + n.z * d + t.z * a }), head = [1.5, 1.7, 1.9, 2.1, 2.3, 2.6], low = [0.3, 0.6, 0.9, 1.2], near = [-0.4, 0, 0.4];
+      const over = out(g, near, head), d = Math.max(0.55, Math.min(0.9, over + 0.62), out(g, near, low) + 0.36), e = Math.max(out(f, near, [0.3, 0.6, 1, 1.35, 1.7]) + 0.62, 0.55), by = Math.max(e + 0.15, out(f, [OIL_DOLLY_BY - 0.45, OIL_DOLLY_BY, OIL_DOLLY_BY + 0.45], [0.2, 0.5, 1, 1.35]) + 0.45);
+      S.look = { ...at(g, d, 0.2), n, t }; S.lookWall = { from: { x: S.look.x + G.x, z: S.look.z + G.z }, d: back, ahead: d - over - 0.06, low: Infinity };
+      S.tank = { ...at(f, e, 0), by: { ...at(f, by, OIL_DOLLY_BY), h: Math.atan2(n.x, n.z) } };
+    }
 // How full the tank is: what the job has drained and filled, and between jobs lower with every litre the leaking line has lost (an oil check at 80 % wear: six tenths)
 function hydLevelOf(v) {
       const s = maintService(v), had = Number.isFinite(s.hydLevel) ? s.hydLevel : 1, D = v.hydDone;
@@ -137,8 +149,9 @@ function hydGlassSet(v) {
       const o = r.userData.controls.hydoil, k = hydGlassAt(hydLevelOf(v)); if (o.userData.hydAt === k) return;
       o.userData.hydAt = k; o.visible = k > 0.004; o.scale.y = o.scale.x * Math.max(0.004, k);
     }
+const HYD_GAUGES = new Set(['truck', 'excavator', 'dozer', 'grader', 'wrecker']);
 let hydGlassNext = 0;   // (twice a second)
-function hydGlassTick() { const now = performance.now(); if (now < hydGlassNext) return; hydGlassNext = now + 500; for (const v of state.vehicles || []) if (v && v.kind === 'truck' && vehicleMeshes[v.id]) hydGlassSet(v); }
+function hydGlassTick() { const now = performance.now(); if (now < hydGlassNext) return; hydGlassNext = now + 500; for (const v of state.vehicles || []) if (v && HYD_GAUGES.has(v.kind) && vehicleMeshes[v.id]) hydGlassSet(v); }
 if (typeof updateVehicles === 'function') { const hydBaseFrame = updateVehicles; updateVehicles = function (t) { hydBaseFrame(t); hydGlassTick(); }; }
 // Its filler cap up on its hinge or down again, by his hand
 async function hydCap(ctx, v, open, hand) {
@@ -150,17 +163,19 @@ async function hydCap(ctx, v, open, hand) {
 const _hydQ = new THREE.Quaternion(), _hydX = new THREE.Vector3(1, 0, 0);
 async function hydCheck(ctx, stand) {
       const v = oilJob.v, s = maintService(v);
-      await ctx.walk(stand.x, stand.z);
+      if (stand) await ctx.walk(stand.x, stand.z);
       const S = oilJob.S, G = wnBuilt.hall.position, gauge = hydAt(v, 'hydglass'), glass = gauge || S.glass && new THREE.Vector3(G.x + S.glass.x, G.y + HALL_FLOOR_Y + S.glass.y, G.z + S.glass.z);
       const say = TRACK_POSE[v.kind] ? 'Oil up to the middle of the glass. The air comes out when I run the cylinders.' : 'Oil up to the middle of the glass, and no foam in it.';
       if (S.look && glass) {
         // (half side-on beside the tank, the glass wiped with the hand on that side: square to it he stood off for the bed over it, both hands in the air)
-        await ctx.walk(S.look.x, S.look.z); await garageTurnTo(new THREE.Vector3(indoorTrip.pos.x + Math.sin(OIL_SIDE_ON), 0, indoorTrip.pos.z + Math.cos(OIL_SIDE_ON)));
-        const t = keloClock(), w = new THREE.Vector3(), get = () => w.set(glass.x - 0.03, glass.y + 0.05 * Math.sin(t() / 350), glass.z); get.n = () => new THREE.Vector3(-1, 0, 0);
+        const n = S.look.n || new THREE.Vector3(-1, 0, 0), a = S.look.t || new THREE.Vector3(0, 0, 1), c = Math.sin(OIL_SIDE_ON), b = Math.cos(OIL_SIDE_ON);   // (n: out from the glass, a: along its side)
+        await ctx.walk(S.look.x, S.look.z); await garageTurnTo(new THREE.Vector3(indoorTrip.pos.x - n.x * c + a.x * b, 0, indoorTrip.pos.z - n.z * c + a.z * b));
+        const t = keloClock(), w = new THREE.Vector3(), get = () => w.set(glass.x + 0.03 * n.x, glass.y + 0.05 * Math.sin(t() / 350), glass.z + 0.03 * n.z); get.n = () => n.clone();
         // (wiped up and down, then his hand lies on the tank beside it and he reads it: under his palm it was not to be seen; his face to the glass all the while)
-        let aside = 0; const rub = get, lie = gauge ? Object.assign(() => { rub(); w.y += -0.1 * aside + (1 - aside) * 0.07 * Math.sin(t() / 350); w.z -= 0.28 * aside; return w; }, { n: get.n }) : get;
+        let aside = 0; const rub = get, lie = gauge ? Object.assign(() => { rub(); w.y += -0.1 * aside + (1 - aside) * 0.07 * Math.sin(t() / 350); w.addScaledVector(a, -0.28 * aside); return w; }, { n: get.n }) : get;
+        if (S.lookWall) garageWall = S.lookWall;
         const free = await oilReach(lie), pose = indoorTrip.pose; if (gauge) indoorTrip.pose = () => { pose(); hydEyes(glass); };
-        try { await oilHandsThere(null, lie); await oilStep(ctx, 'Reading the sight glass', 1, k => { aside = smoothstep(Math.max(0, Math.min(1, (k - 0.35) / 0.12))); }, say); } finally { free(); }
+        try { await oilHandsThere(null, lie); await oilStep(ctx, 'Reading the sight glass', 1, k => { aside = smoothstep(Math.max(0, Math.min(1, (k - 0.35) / 0.12))); }, say); } finally { free(); if (S.lookWall) garageWall = null; }
       } else await garageStep(ctx, () => glass || garageCarSide(1.3), 'Reading the sight glass', jobMinutesMs(oilJob.S.mode === 'floor' ? 0.5 : 1), null, say);
       s.hydLevel = 1;
       maintNote('hydraulic-service', { id: v.id, litres: OIL_HYD_L });

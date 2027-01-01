@@ -70,7 +70,7 @@ with wall(GX, GY, HZO, '-z'):
     for i in range(9): y = -.08 + i*.02; quad(-.0135, -.0135+(.008 if i % 2 == 0 else .005), y-.0008, y+.0008, .0236, 'decal_black')
     quad(.0070, .0100, -.090, .088, .0232, 'decal_white'); quad(.0076, .0094, -.090, .010, .0236, 'decal_red'); quad(.0062, .0108, -.096, -.088, .0238, 'decal_red')      # (its thermometer)
     box(-.015, .015, -.104, .104, .0125, .0265, 'glass', .002)
-empty('mark_hydglass', (GX, GY, HZO-.0265))
+empty('mark_hydglass', (GX, GY, HZO-.0265)); empty('mark_hydplug', ((HX0+HX1)/2, HY0, (HZI+HZO)/2))      # (hydplug: the middle of its underside, the drain, the filter and the leaking line are there: js/oilchange.js)
 # (the oil in it: as high as js/trackservice.js hydGlass sets it, from its foot up, 0.20 m when the glass is full)
 with on(empty('ctl_hydoil', (GX, GY-.100, HZO))): box(-.0143, .0143, 0, .200, -.0222, -.0118, 'bit_oil', 0)
 # (and its cap, turned up on its hinge as he fills it)

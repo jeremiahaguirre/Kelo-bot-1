@@ -90,6 +90,7 @@ box(-.99, -.86, .87, 1.37, -.40, .40, D, .012); cyl((PIV, .85, 0), (PIV, 1.39, 0
 for s in both(): ram((-.90, 1.02, .46), (.30, 1.02, .27), .042, .55); box(-.98, -.86, .96, 1.08, .38, .50, D, 0)
 box(-.88, -.20, .62, 1.36, .56, .90, D, .05, 2); cyl((-.30, 1.34, .82), (-.30, 1.43, .82), .045, S); box(-.80, -.28, 1.35, 1.41, .60, .80, D, 0)
 for x in (-.75, -.33): box(x-.022, x+.022, .60, 1.41, .552, .908, S, 0)
+hyd_tank('z', (-.64, .95, .90), (-.48, 1.02, .90))      # (the hydraulic tank's level gauge and filler, est.)
 for k in (0, 2): hose([(-.92, 1.20, -.16+k*.05), (-.6, 1.26, -.22+k*.05), (-.36, 1.19+k*.03, -.27+k*.04), (-.05, 1.22, -.215)], .014, n=2)
 
 LX, DE = -1.02, -.90      # the ladder's middle, under the door's free rear edge; that edge (hinged at the front, the pane behind it fixed)

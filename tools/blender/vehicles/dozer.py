@@ -89,6 +89,8 @@ prism([(-1.68, .98), (-2.04, .98), (-2.10, 1.06), (-2.10, 1.68), (-2.02, 1.78), 
 for z in (-.55, .55): box(-2.112, -1.70, .965, 1.0, z-.03, z+.03, D, 0); box(-2.112, -2.095, .97, 1.72, z-.03, z+.03, D, 0)
 lathe([(.075, 0), (.075, .03), (.06, .045), (0, .045)], S, 'y', -1.90, 1.778, -.70, 12, cap=False)
 with wall(-2.10, 1.36, 0, '-x'): stripes(.55, .12, 6)
+# (the right end of it is the hydraulic tank: on a D6N it is at the right rear corner (getmaintainx.com, its oil check, read through a web search, 2027-01-01). Gauge and filler on the back, est., he reads it standing behind)
+hyd_tank('-x', (-2.10, 1.17, .69), (-2.10, 1.17, .40))
 prism([(-1.52, .50), (-2.36, .52), (-2.40, .60), (-2.40, .90), (-2.30, .98), (-1.52, 1.12)], -.50, .50, D, b=.025); box(-2.5875, -2.30, .665, .705, -.13, .13, D, 0); box(-2.5875, -2.30, .765, .805, -.13, .13, D, 0); cyl((-2.50, .62, 0), (-2.50, .86, 0), .032, S); cyl((-2.50, .855, 0), (-2.50, .875, 0), .05, S)
 
 # --- The cab: floor on mounts, posts, glass, back panel over the tank, roof with lamps; handholds; the door

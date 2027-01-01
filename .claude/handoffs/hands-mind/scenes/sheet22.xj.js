@@ -11,6 +11,12 @@ const SHOTS = {
   laser: ['machine:laser', '.', [2, 4, 8]],
   rack: ['machine:woodshop', '[Dd]ry|rack|oil', [2, 5, 9]],
   // (sheet 23)
+  // (hands-sheet-25: KNOWN from scenes/hyd-end.xj.js)
+  gkx: ['he:kx', '^(\\[.*\\] )?(Reading the sight glass|The filler cap|The nozzle into)', [1, 3, 5, 7, 9, 12, 15]],
+  gdozer: ['he:dozer', '^(\\[.*\\] )?(Reading the sight glass|The filler cap|The nozzle into)', [1, 3, 5, 7, 9, 12, 15]],
+  ggrader: ['he:grader', '^(\\[.*\\] )?(Reading the sight glass|The filler cap|The nozzle into)', [1, 3, 5, 7, 9, 12, 15]],
+  gwrecker: ['he:wrecker', '^(\\[.*\\] )?(Reading the sight glass|The filler cap|The nozzle into)', [1, 3, 5, 7, 9, 12, 15]],
+  gtruck: ['he:truck', '^(\\[.*\\] )?(Reading the sight glass|The filler cap|The nozzle into)', [1, 3, 5, 7, 9, 12, 15]],
   tank: ['garage:hydraulics dump truck', '^(\\[.*\\] )?(Reading the sight glass|The filler cap|The nozzle into|Refilling|New filter on|The fitting together)', [1, 3, 6, 8, 11, 14]],
   kx: ['garage:hydraulics excavator', 'drain plug|leaking fitting|A smear of fresh|together again', [3, 6, 9]],
   up: ['garage:oil pickup', 'New filter on|A smear of fresh|drain plug', [3, 6, 9]],

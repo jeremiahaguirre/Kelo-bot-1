@@ -1,3 +1,24 @@
+# Update 4 join #24 (2027-01-01), branch trial/update4c. No PR, no AI lines. HANDED OVER to #25 (context full), nothing of mine is running
+TESTED SHA 3dff1833cfcb00e3372e3c59050e2181343f6cc1 (round 18: fix/watch2 b692e3d88, Hands READY 15 34efd476d, BUG-792; 600 of 600 affected files, builds, site-smoke, smoke, six saves, 11 walks). LIVE = main code dd79b23dd. Checker 917c48a7ba
+## NEXT, in this order
+1. ROUND 19, GATES NOT RUN. Joined, code of the tip ece18bc71f3896658294d1bd1d19f6b8d63a7f80: fix/early-count2 3b7bdf563 (first part), fix/home-draw e60edfcd5, fix/watch3 43ada0bd1 (READY 3b), fix/hands-mind22 37fc73dc7, fix/hands-mind23 38555bac0, and my cures BUG-802, 807, 808. STILL TO COME, the coordinator names the shas: fix/early-count (BUG-805, 791, 796) and the second READY of fix/early-count2 (803, 806). Join both, then all gates in one go.
+   Base for affected-tests: 3dff1833cfcb00e3372e3c59050e2181343f6cc1. How: join23/fast.sh <base> r19 (SCRATCH put right in fast, good, sum .sh; a worktree with node_modules linked at SCRATCH/j on the tip; live's build in SCRATCH/b/live), then good.sh r19. Round 18 took 15 min. Tell the coordinator the tested sha: the counting machines change to it.
+2. When the coordinator says that everything is in: the full npm test once, alone; then the final check shared out (final/split.cjs).
+## THE GROWN LIST: my part is through
+final/grown.txt has 280 entries (out: buying the penthouse, farm2:year order; both say nothing). Results: join24/grown-results.json (the scooter in it is the old, wrong entry). Early count #3 has the last 70 (final/share-last70.txt).
+0 let through, 0 page errors in all. Red, and no better on live: two bulldozer tows by the low-loader (BUG-777), excavator to lake and anywhere, excavator, airplane, bike and pickup to lake "cannot", snowmobile to lake waits for gear. The three excavator tows are true on round 19's code (join24/tows-round19.json; BUG-801).
+Slower than live where live is true: the garage's body work and the mixer's oil (BUG-791), grader and bike rounds. The boats are NOT (BUG-804: three spots by dice; join24/boat2.x.js fixes them).
+Entries changed: farm:his own year on one field (4640 s), road:new with its kit and materials (400 pieces, ends after 4500 s), scooter:to its dock from the road (true, 49 s; live 61).
+## CURED, each with a test that is red without it
+- BUG-802 js/farm2view.js: the sold cow stood behind the dealer's trailer for its 600 s (BUG-718 made it solid to her). Calf 358 s (was 923; live 356), surplus 376, cattle 352.
+- BUG-807 js/lowloader.js (llLookAhead, LL_AHEAD_MS 90 s): the place to unload is looked for before the machine is loaded; none: on its own tracks; one left on the deck comes down where the rig stands. Live has the fault too. Played from the base course to the curing, 4754 s, vehicles in things 0 (join24/road-from-base-cured.txt, road.x.js try:base). The let-down from the deck is proven by its test only.
+- BUG-808 js/roadworks.js, js/earthworks.js: the step says what is tipped. The words seen in play; the heap in no picture.
+## NO FAULT
+- BUG-813 (low-loader "in the railway"): false alarm of mine. The rig was set down by hand, the checker kept a wrong shape of it; measured anew nothing touches. Why the shape was wrong is not known.
+- The whole-farm save that "differs: stock" now and then: bought hay goes onto the stack as he looks for feed (5000 + 12 -> 0 + 5012). 21 loads on round 19, once; 6 on live, never. scripts/live-old-save.cjs counts both together now and names what differs. That the one load was this is likely, not shown.
+## TOOLS here (join24/)
+grown.sh <scratch> <share lists>; road.x.js (try:road whole, try:base from the base course; PROG=<file> writes as it goes, that needs the line with PROG in SCRATCH/t4/all-jobs.cjs, not in the repository); pave.x.js (from the paving); calf, cow, boat, boat2 .x.js; played with join23/xj.sh. Never pause a play (SIGSTOP broke one). A container restart kills plays.
+
 # Update 4 join #23 (2026-12-31), branch trial/update4c. No PR, no AI lines. HANDED OVER to #24 (context full), nothing of mine is running
 TESTED SHA c9f8b821ed6a2dda02da7267ed2c497a6a201153 (round 17). After it in the game code only BUG-792 (78c3144b2f2cd2e5da1a493cbe93ff9ab8c2af71: js/farmland.js, played, its own tests 9 of 9, the affected ones NOT run). LIVE = main code dd79b23dd
 ## NEXT, in this order (coordinator)

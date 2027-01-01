@@ -308,7 +308,7 @@ Audit (get_session usage, 2026-12-15): almost all cost is cache reads, the whole
 ## 5. Current status
 
 - 2026-12-28 UPDATE 4: Jeremiah approved the look of the rock drill and the quarry shift and of the new blast dust ("Yes" to both; not going live).
-- 2027-01-01 09:05 UTC Hands READY 17 (fix/hands-mind23 38555bac) named for round 19, its four pictures shown to Jeremiah (waiting); Hands #28 (fix/hands-mind24): BUG-816.
+- 2027-01-01 09:05 UTC Hands READY 17 (fix/hands-mind23 38555bac) named for round 19, its four pictures shown to Jeremiah: "Yes" (the look, not yet going live); Hands #28 (fix/hands-mind24): BUG-816.
 - 2027-01-01 08:45 UTC Watch #3 handed off (READY 3b 43ada0bd in round 19; Explore no longer left behind, LA day good to 9:44, five old complaints good); Watch #4 (fix/watch4): BUG-814 Explore's leaps, BUG-815 stairs and lift in Follow, the other scenes, LA evening. Join #24: BUG-807 in play, BUG-813 low-loader in the railway.
 - 2027-01-01 08:10 UTC Whole-farm save: no loss. What once differed fits bought hay going from the stock onto the stack when he looks for feed (5000 + 12 bales to 0 + 5012); scripts/live-old-save.cjs now names what differs and counts both together (Join #24; 21 loads on round 19, 6 on live). Round 19 waits for fix/early-count, fix/early-count2 second READY, fix/watch3 READY 3b (Explore at the rail bridge).
 - 2027-01-01 07:45 UTC Hands READY 16 (fix/hands-mind22 37fc73dc7) named for round 19; Hands #27 (fix/hands-mind23): a real sight glass on the dump truck's tank, last touches.

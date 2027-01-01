@@ -1,10 +1,10 @@
 {
   "format": "kelo1-growth",
   "version": 1,
-  "updatedAt": "2026-12-31T19:59:09.863Z",
-  "runs": 112,
+  "updatedAt": "2027-01-01T07:15:09.883Z",
+  "runs": 113,
   "curiosities": [
-    "Global biodiversity"
+    "Algospongia"
   ],
   "entries": [
     {
@@ -3924,6 +3924,43 @@
         "text": "I remember a quiet night dreaming about Blossomcrown. The two blossomcrowns comprise the genus Anthocephala. It still makes me curious.",
         "emoji": "🌙"
       }
+    },
+    {
+      "id": "dream-1798787709883",
+      "at": 1798787709883,
+      "brain": "procedural",
+      "topic": "Global biodiversity",
+      "title": "Dreaming of Agronomy",
+      "text": "Dear Diary, while nobody was around I looked up \"Global biodiversity\" and drifted from Global biodiversity to Bryophyte to Agronomy. Agronomy is the sub-discipline of plant agriculture focused on the science and technology of crop production and soil management as it pertains to field crops in the context of industrial agriculture and cultivation with intensive farming methods. I keep turning it over in my head.",
+      "read": [
+        {
+          "title": "Global biodiversity",
+          "url": "https://en.wikipedia.org/wiki/Global_biodiversity",
+          "extract": "Global biodiversity is the measure of biodiversity on Earth and is defined as the total variability of life forms. More than 99 percent of all species that ever lived on Earth are estimated to be extinct. Estimates on the number of Earth's current species range from 2 million to "
+        },
+        {
+          "title": "Bryophyte",
+          "url": "https://en.wikipedia.org/wiki/Bryophyte",
+          "extract": "Bryophytes are a group of land plants (embryophytes), sometimes treated as a taxonomic division referred to as Bryophyta sensu lato, that contains three groups of non-vascular land plants: the liverworts, hornworts, and mosses. In the strict sense, the division Bryophyta consists"
+        },
+        {
+          "title": "Agronomy",
+          "url": "https://en.wikipedia.org/wiki/Agronomy",
+          "extract": "Agronomy is the sub-discipline of plant agriculture focused on the science and technology of crop production and soil management as it pertains to field crops in the context of industrial agriculture and cultivation with intensive farming methods. Agronomy has come to include the"
+        }
+      ],
+      "concept": {
+        "name": "Biodiversity Agronomy Principle",
+        "emoji": "🔮",
+        "definition": "The idea that global biodiversity and agronomy share a hidden pattern.",
+        "builtFrom": [
+          "Global biodiversity",
+          "Agronomy"
+        ]
+      },
+      "shapeFrom": "Agronomy",
+      "nextCuriosity": "Algospongia",
+      "coreMemory": null
     }
   ]
 }

@@ -281,7 +281,10 @@ async function elSolderLid(ctx, open) {
       const u = ctx.model.userData; if (!u.lid) return;
       const from = u.lid.rotation.x, to = open ? EL_SOLDER.open : 0, P = new THREE.Vector3();
       const free = wshHands(() => { u.handle.updateWorldMatrix(true, false); return u.handle.getWorldPosition(P); });
-      try { await ctx.wait(450); await ctx.animate(1100, k => { u.lid.rotation.x = from + (to - from) * k * k * (3 - 2 * k); }); } finally { free(); }
+      // (he leans back from its edge, his chin up, as at the line's lids: js/electronicsline.js smtOpen)
+      const T = typeof indoorTrip !== 'undefined' && indoorTrip.active && !wshHolding() ? indoorTrip : null, was = T && T.pose, back = () => { keloBody.rotation.x = -0.16; keloHead.rotation.x = -0.05; };
+      if (T) { T.pose = back; smtChinUp.on = true; }
+      try { await ctx.wait(450); await ctx.animate(1100, k => { u.lid.rotation.x = from + (to - from) * k * k * (3 - 2 * k); }); } finally { free(); smtChinUp.on = false; if (T && T.pose === back) T.pose = was || null; }
     }
 // The pot at part k of its round: along under the board to each pin, up to it, a moment there, down again
 function elSolderAt(u, k) {

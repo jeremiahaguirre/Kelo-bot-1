@@ -158,7 +158,7 @@ async function hydCheck(ctx, stand) {
         await ctx.walk(S.look.x, S.look.z); await garageTurnTo(new THREE.Vector3(indoorTrip.pos.x + Math.sin(OIL_SIDE_ON), 0, indoorTrip.pos.z + Math.cos(OIL_SIDE_ON)));
         const t = keloClock(), w = new THREE.Vector3(), get = () => w.set(glass.x - 0.03, glass.y + 0.05 * Math.sin(t() / 350), glass.z); get.n = () => new THREE.Vector3(-1, 0, 0);
         // (wiped up and down, then his hand lies on the tank beside it and he reads it: under his palm it was not to be seen; his face to the glass all the while)
-        let aside = 0; const rub = get, lie = gauge ? Object.assign(() => { rub(); w.y += -0.1 * aside + (1 - aside) * 0.07 * Math.sin(t() / 350); w.z += 0.34 * aside; return w; }, { n: get.n }) : get;
+        let aside = 0; const rub = get, lie = gauge ? Object.assign(() => { rub(); w.y += -0.1 * aside + (1 - aside) * 0.07 * Math.sin(t() / 350); w.z -= 0.28 * aside; return w; }, { n: get.n }) : get;
         const free = await oilReach(lie), pose = indoorTrip.pose; if (gauge) indoorTrip.pose = () => { pose(); hydEyes(glass); };
         try { await oilHandsThere(null, lie); await oilStep(ctx, 'Reading the sight glass', 1, k => { aside = smoothstep(Math.max(0, Math.min(1, (k - 0.35) / 0.12))); }, say); } finally { free(); }
       } else await garageStep(ctx, () => glass || garageCarSide(1.3), 'Reading the sight glass', jobMinutesMs(oilJob.S.mode === 'floor' ? 0.5 : 1), null, say);

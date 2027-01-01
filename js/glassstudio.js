@@ -732,7 +732,7 @@ const GLASS_SPOTS = {
 };
 
 // The annealer's lid (radians): as far as his hand takes it, and wide open
-const GLASS_LID = { hand: -0.4, up: -1 };
+const GLASS_LID = { hand: -0.25, up: -1 };
 
 registerWorkshopMachine({
   key: 'glassstudio', name: 'Glass blowing studio', short: 'glass studio', kind: 'glass', floor: 3, learnAs: 'glass', emoji: '🔥', skill: 'Glass blowing',
@@ -885,7 +885,7 @@ registerWorkshopMachine({
       R.items.push(hand); hands();
       crouch(lidHandle(W()).y - wsFloorY(3));
       await handsOn(ctx);
-      const a0 = u.lid.rotation.x, a1 = open ? GLASS_LID.hand : 0;   // (up about 23 degrees: the handle stays in his reach)
+      const a0 = u.lid.rotation.x, a1 = open ? GLASS_LID.hand : 0;   // (up about 14 degrees: at 23 its front edge came by his face, 10 cm)
       await ctx.animate(ms, k => {
         const e = k * k * (3 - 2 * k); u.lid.rotation.x = a0 + (a1 - a0) * e;
         // (his knees straighten as the handle rises)

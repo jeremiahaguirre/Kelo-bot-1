@@ -1253,7 +1253,7 @@ async function wshToStand(ctx, key) {
     }
 // A resin printer's cover (and the cure's hood) turned back on its hinge along its rear foot, a radians: its front goes up and
 // away from him (lifted straight up it hung in the air with his face in it, 16 cm)
-const AM_COVER = { open: -1.25, hand: -0.6 };   // (as far as his hands take it; the rest of the way it swings by itself)
+const AM_COVER = { open: -1.25, hand: -0.35 };   // (as far as his hands take it; the rest of the way it swings by itself)
 const _amCv = new THREE.Vector3(), _amCq = new THREE.Quaternion();
 function amCoverTurn(lid, a) {
       const u = lid.userData;
@@ -1275,7 +1275,9 @@ async function amCover(ctx, inner, up) {
       if (Math.abs(from - to) < 1e-4) return;
       const G = lid.userData.grip || [0.19, 0.2, 0.1];
       const free = wshHands(() => ((lid.userData.turn || 0) < AM_COVER.hand ? null : { l: wshWorld(lid, -G[0], G[1], G[2]), r: wshWorld(lid, G[0], G[1], G[2]) }));
-      try { await ctx.wait(350); await ctx.animate(900, k => { amCoverTurn(lid, from + (to - from) * k * k * (3 - 2 * k)); }); } finally { free(); }
+      const chin = on => { if (typeof smtChinUp !== 'undefined') smtChinUp.on = on; };   // (his face back from its edge)
+      chin(true);
+      try { await ctx.wait(350); await ctx.animate(900, k => { amCoverTurn(lid, from + (to - from) * k * k * (3 - 2 * k)); }); } finally { free(); chin(false); }
     }
 // The print off its plate into his hands: the FDM part scraped off the steel sheet with the scraper from the
 // printer bench, a resin part's cover lifted, the platform up and the part lifted off it

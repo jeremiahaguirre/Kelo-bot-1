@@ -180,6 +180,7 @@ const FCAM_ZOOM = [0.6, 2.4];               // the player's zoom, as a share of 
 const FCAM_BLOCK_S = 0.3, FCAM_CLEAR_S = 1.4, FCAM_LOST_S = 1.5, FCAM_OUTSIDE_S = 4, FCAM_SHUT_S = 1.6;
 const FCAM_IN_SPEED = 5, FCAM_OUT_SPEED = 1.8;   // units a second, drawing in and letting out (faster out of a very close view)
 const FCAM_RIDE_CLEAR_S = 2, FCAM_RIDE_OUT = 4;   // (at the wheel: in once, and out again when there has been room for that long, BUG-823)
+const FCAM_RIDE_STAY = [0.6, 1.3];          // (from so near to so far off, as a share of its length, it may stay where it is when its place is shut off)
 const FCAM_RISE_S = 1.2;                    // (...and as long as this it may be on its way up over what is behind the vehicle)
 const FCAM_CORNER_S = 0.35;                 // so long before a house of LA comes between them it follows him round
 const FCAM_MIN = 1.2;                       // never drawn in closer than this
@@ -657,7 +658,10 @@ function fcamLensStep(V, S, yaw, pitch, dist, dt, cast, floorAt) {
   // (or its place is right at his back, a house beyond it, as he goes round a corner or up to a door: it comes along his steps, no nearer than FCAM_DOOR_NEAR)
   else if (hid || !fcamClear(cast, P, G) || (G = fcamOnHisSteps(V, S, G, dist, cast)).steps) {
     V.stuckT += G.steps ? 0 : dt;
-    if (G.steps) round = true; else if (V.stuckT > FCAM_BLOCK_S || hid) {
+    // (at the wheel, its place not to be got to for now and the vehicle well seen from where it is: it stays there and lets it turn. It went after it along its tracks, low and close, and out again a moment later, BUG-823)
+    const h = V.rideT > 0 ? Math.hypot(P.x - S.x, P.y - S.y, P.z - S.z) : 0;
+    if (h > dist * FCAM_RIDE_STAY[0] && h < dist * FCAM_RIDE_STAY[1] && fcamClear(cast, P, S)) { G = { x: P.x, y: P.y, z: P.z }; round = true; V.stuckT = Math.min(V.stuckT, FCAM_BLOCK_S); }
+    else if (G.steps) round = true; else if (V.stuckT > FCAM_BLOCK_S || hid) {
       const w0 = V.rideT > 0 ? fcamStepSeen(V, S, cast, dist * 0.7) || fcamStepSeen(V, S, cast, dist * 0.55) : fcamStepSeen(V, S, cast, Math.min(FCAM_LEAVE_WAIT, dist * 0.7)) || fcamStepSeen(V, S, cast);   // (at the wheel no nearer than need be: it shot in to half its length round every shed, and out again)
       if (w0) { G = w0; round = true; } else
       for (let i = V.trail.length - 1; i >= 0; i--) {

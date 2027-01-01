@@ -1550,6 +1550,10 @@ function waitForDriveArrival(maxMs = 600000, stallMs = 40000, onCheck = null) {
         // corner, where the mixer then could not get round: 0 of 3, and 60 of 60 with it at its dock. The stop beside it is 1.2 u off, vehicleDestination)
         const small = (state.vehicles || []).find(o => o.id === state.riding && o.kind === 'scooter'), dock = small && typeof homeBayFor === 'function' ? homeBayFor(small) : null;
         const docking = Boolean(dock && Math.hypot(state.targetPos.x - dock.x, state.targetPos.z - dock.z) < 2);
+        // (home to its bay from anything else, a practice run say: the mixer stood 3.1 u short of it backing in, that was not its bay to js/vehicles.js returnVehicleHome, and it
+        // drove round the whole plant once more, 168 s, to park again; the tow truck and the grader the same)
+        const rides = (state.vehicles || []).find(o => o.id === state.riding), ownBay = rides && state.ridingMode === 'land' && typeof homeBayFor === 'function' ? homeBayFor(rides) : null;
+        const home = Boolean(ownBay && Math.hypot(state.targetPos.x - ownBay.x, state.targetPos.z - ownBay.z) < 0.5);
         let best = Infinity, least = Infinity, leftWas = Infinity, dWas = Infinity, lookAt = 0, lastAt = t0, last = { x: state.botPos.x, z: state.botPos.z };
         const check = () => {
           const tp = state.targetPos, p = state.botPos, now = driveGameMs();
@@ -1566,7 +1570,7 @@ function waitForDriveArrival(maxMs = 600000, stallMs = 40000, onCheck = null) {
           // (looked at every half second; and ten times a second whether it stands there already or goes away from it again: the dump truck, 2.1 u from its
           // place, was off on a loop round to it, 14 s and 46 u, before the next look)
           // (home to its bay it goes on for as long as that still brings it nearer: the grader and the wrecker were left 3.3 u short of theirs, crooked)
-          const away = d >= dWas - 0.01, look = now >= lookAt, homing = typeof returningVehicleHome !== 'undefined' && returningVehicleHome; dWas = d;
+          const away = d >= dWas - 0.01, look = now >= lookAt, homing = home || typeof returningVehicleHome !== 'undefined' && returningVehicleHome; dWas = d;
           if (detour && (away || look && !homing) && !posedNow && !docking && !(manoeuvring && manState.traj.exact) && state.ridingMode === 'land' && d < driveNearUnposed()) {
             state.targetPos = { x: p.x, z: p.z };
             if (typeof drvState !== 'undefined') drvState.turnSpot = null;

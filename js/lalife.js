@@ -863,13 +863,18 @@ function laKuberPlan(W, here, door) {
       }));
       return best;
     }
-// Would he take one by himself: a real way to go (200 m and more), and no long round for it (he stood 40 s for a car to be driven 45 m)
-const LA_KUBER_WISH = { from: 320, round: 1.5, often: 0.6 };
+// Would he take one by himself: a real way to go (200 m and more), and only where it is not clearly slower than his own feet. In seconds, as played and
+// measured: the car's way to him and his getting in, the ride, the lights on both, getting out and the walk at the end. (He called one for every such way: to
+// the park 142 s, 81 m on foot to the car and 41 s of waiting for it, for a way of 66 s; to the ice cream 133 s for 81. BUG-800)
+const LA_KUBER_WISH = { from: 320, slower: 1.2, often: 0.6, feet: 7.9, light: 10, lightIn: 6, getIn: 8, getOut: 5.5 };
+function laKuberSeconds(W, here, door, Q) {
+      const K = LA_KUBER_WISH, way = laDriveLane(W, Q.inPoly, false, true, LA_KUBER), ride = laDriveLane(W, Q.poly, true, true, LA_KUBER), feet = (p, q) => Math.hypot(p.x - q.x, p.z - q.z) / K.feet;
+      return Math.max(feet(here, Q.P), way.plan.t[0] + way.cross.length * K.lightIn) + K.getIn + ride.plan.t[0] + ride.cross.length * K.light + K.getOut + feet(Q.E, door);
+    }
 function laKuberWorth(W, here, door, dist) {
-      if (dist < LA_KUBER_WISH.from || Math.random() >= LA_KUBER_WISH.often) return false;
+      const K = LA_KUBER_WISH; if (dist < K.from || Math.random() >= K.often) return false;
       const Q = laKuberPlan(W, here, door); if (!Q) return false;
-      const feet = Math.hypot(Q.P.x - here.x, Q.P.z - here.z) + Math.hypot(Q.E.x - door.x, Q.E.z - door.z);
-      return Q.len > feet * 1.5 && Q.len + feet < dist * LA_KUBER_WISH.round;
+      return laKuberSeconds(W, here, door, Q) <= dist / K.feet * K.slower;
     }
 async function laKuberRide(id, W = laWorld) {
       if (!W || !W.places || !W.places[id] || !laTrip.walkRoot || !W.streets) return false;

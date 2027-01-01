@@ -1,0 +1,61 @@
+farm2:BottleMilk
+farm2:Prune apple
+farm2:SprayOrchard apple
+farm2:Pick apple
+farm2:Prune cherry
+farm:from the start
+farm2:from the start
+farm2:ted
+farm2:haul round bales
+farm2:harvest potato
+farm2:harvest carrot
+farm2:year order
+farm2:sell at the stand
+farm2:house:meal
+farm:field harvest
+farm:field ted
+farm:field balesq
+farm2:FeedHens
+farm2:CollectEggs
+farm2:SellSurplus
+farm2:FeedReview
+farm2:SprayOrchard cherry
+farm2:Pick cherry
+farm2:till
+farm2:plant
+farm2:close the drip
+farm2:harvest bean
+farm2:pack fruit
+farm2:scout
+farm2:house:stove
+farm2:house:shower
+farm2:house:desk
+farm2:coop:muck
+farm2:milk:wash
+farm2:hay:probe
+farm2:shed:grease
+farm:field till
+farm:field orchardspray
+farm:field mow
+farm:field bale
+farm2:rake
+farm2:bale round
+farm2:bale square
+farm2:cultivate
+farm2:open the drip
+farm2:bed the stalls
+farm2:dead hens
+farm2:calving pen
+farm2:unload, dry and mill
+farm2:haul grain to sell
+farm2:coop:tend
+farm2:shed:sharpen
+farm:field disc
+farm:field spray
+farm:field plant
+farm:field dig
+farm:field rake
+farm2:HealthCheck
+farm2:MoveHerd out
+farm2:sow hay
+farm2:mow

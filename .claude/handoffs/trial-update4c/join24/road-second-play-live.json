@@ -1,0 +1,948 @@
+{
+ "scooter:to its dock": {
+  "build": {
+   "r": "true 0.0 u from the dock",
+   "s": 61.2,
+   "title": "Plugging the e-scooter in",
+   "says": "While you were away I dreamt 20 times, about Archaeodromus, Brown nightjar, Blossomcrown.",
+   "at": "21,4",
+   "free": true,
+   "trace": {
+    "by": {
+     "First Day Awake": {
+      "s": 1,
+      "walk": 0,
+      "ride": 0,
+      "stand": 1,
+      "m": 0
+     },
+     "Unplugging the e-scooter": {
+      "s": 18,
+      "walk": 5.3,
+      "ride": 0,
+      "stand": 12.7,
+      "m": 14.4
+     },
+     "Walking to the Stand-up electric scooter": {
+      "s": 9.8,
+      "walk": 7.5,
+      "ride": 0,
+      "stand": 2.3,
+      "m": 27.2
+     },
+     "Parking the Stand-up electric scooter at its dock": {
+      "s": 17.3,
+      "walk": 4.3,
+      "ride": 11,
+      "stand": 2,
+      "m": 33.7
+     },
+     "Plugging the e-scooter in": {
+      "s": 15,
+      "walk": 1.5,
+      "ride": 0,
+      "stand": 13.5,
+      "m": 0.9
+     }
+    },
+    "tl": [
+     "0 4.0,-9.0 foot First Day Awake | While you were away I dreamt 20 times, about Archaeodromus, Brown nightjar, Blossomcrown.",
+     "1 4.0,-9.0 foot Unplugging the e-scooter | While you were away I dreamt 20 times, about Archaeodromus, Brown nightjar, Blossomcrown.",
+     "19 20.6,4.3 foot Walking to the Stand-up electric scooter | While you were away I dreamt 20 times, about Archaeodromus, Brown nightjar, Blossomcrown.",
+     "29 62.9,5.2 rides Parking the Stand-up electric scooter at its dock | While you were away I dreamt 20 times, about Archaeodromus, Brown nightjar, Blossomcrown.",
+     "46 20.9,5.7 foot Plugging the e-scooter in | While you were away I dreamt 20 times, about Archaeodromus, Brown nightjar, Blossomcrown."
+    ],
+    "drv": [
+     "1 {\"t\":25101,\"what\":\"route\",\"found\":true,\"cells\":58,\"road\":58,\"offroad\":0,\"goal\":[21.4,5.2]}",
+     "1 {\"t\":25101,\"what\":\"loop\",\"word\":\"RSL\",\"poses\":8}",
+     "31 {\"t\":55400,\"what\":\"route\",\"found\":true,\"cells\":58,\"road\":58,\"offroad\":0,\"goal\":[21.4,8.2]}",
+     "31 {\"t\":55401,\"what\":\"loop\",\"word\":\"RSL\",\"poses\":9}",
+     "36 {\"t\":59633,\"what\":\"manoeuvre-done\"}",
+     "36 {\"t\":59667,\"what\":\"route\",\"found\":true,\"cells\":47,\"road\":47,\"offroad\":0,\"goal\":[21.4,8.2]}",
+     "42 DROVE Stand-up electric scoote to 21.4,8.2 -> true at 21.6,8.1 | While you were away I dreamt 20 times, about Archaeodromus, Brown nightjar, Blossomcrown."
+    ]
+   },
+   "climbs": [
+    {
+     "v": "Stand-up electric scooter",
+     "dir": "in",
+     "at": [
+      62.9,
+      5.2
+     ],
+     "s": 2.37,
+     "still": 0.23,
+     "in": {}
+    },
+    {
+     "v": "Stand-up electric scooter",
+     "dir": "out",
+     "at": [
+      21.6,
+      8.1
+     ],
+     "s": 2.17,
+     "still": 0.13,
+     "in": {}
+    }
+   ],
+   "touch": {
+    "town": {},
+    "he": 0,
+    "veh": 0,
+    "other": 0,
+    "walked": 76,
+    "ev": [],
+    "cab": [],
+    "on": []
+   },
+   "alone": true
+  }
+ },
+ "try:road": {
+  "build": {
+   "r": "509 step 1 to 3, \"unreachable\" for a clear way through for the machines\n1 STEP survey\n1 Build a 16 m paved road: parts list sent 4,-9\n1 Retrieving the survey kit: total station, tripod and prism pole from t 4,-9\n6 Ordering A survey kit: total station, tripod and prism pole on AS/RS ( 8,-13\n7 Retrieving A survey kit: total station, tripod and prism pole from BAY 8,-13\n8 A survey kit: total station, tripod and prism pole arriving on conveyo 8,-13\n9 A survey kit: total station, tripod and prism pole arrived at pickup! 10,-13\n147 STEP clear\n147 Putting the survey kit: total station, tripod and prism pole back -36,-48\n160 Checking in survey kit: total station, tripod and prism pole for stora 8,-13\n163 Placing survey kit: total station, tripod and prism pole on intake con 10,-13\n164 Scanning & routing survey kit: total station, tripod and prism pole on 10,-13\n166 Stored survey kit: total station, tripod and prism pole in BAY A-01 10,-13\n170 Build a 16 m paved road: clearing and grubbing 8,-10\n176 Walking to the bulldozer 8,-10\n206 Bringing the bulldozer out to where the low-loader can load it 63,-162 riding\n262 Walking to the low-loader: a heavy-haul tractor unit with a detachable -71,-165\n268 Bringing the low-loader to the bulldozer -44,-144 riding\n319 Backing the low-loader up to the bulldozer -22,-111 riding\n354 Loading the bulldozer on the low-loader -47,-142\n460 Build a 16 m paved road: clearing and grubbing -62,-157\n509 Reading how to build the rock plinth and tower of the Okanagan Island  -62,-157",
+   "s": 508.9,
+   "title": "Reading how to build the rock plinth and tower of the Okanagan Island Lighthouse",
+   "says": "Next for the Okanagan Island Lighthouse: stage 1 of 4, the rock plinth and tower. Let me read how it is done.",
+   "at": "-62,-157",
+   "free": true,
+   "trace": {
+    "by": {
+     "Build a 16 m paved road: parts list sent": {
+      "s": 0.5,
+      "walk": 0,
+      "ride": 0,
+      "stand": 0.5,
+      "m": 0
+     },
+     "Retrieving the survey kit: total station, tripod and prism p": {
+      "s": 4.8,
+      "walk": 4,
+      "ride": 0,
+      "stand": 0.8,
+      "m": 4.6
+     },
+     "Ordering A survey kit: total station, tripod and prism pole ": {
+      "s": 0.8,
+      "walk": 0.3,
+      "ride": 0,
+      "stand": 0.5,
+      "m": 0.1
+     },
+     "Retrieving A survey kit: total station, tripod and prism pol": {
+      "s": 1.3,
+      "walk": 0,
+      "ride": 0,
+      "stand": 1.3,
+      "m": 0
+     },
+     "A survey kit: total station, tripod and prism pole arriving ": {
+      "s": 1.5,
+      "walk": 1.5,
+      "ride": 0,
+      "stand": 0,
+      "m": 1.5
+     },
+     "A survey kit: total station, tripod and prism pole arrived a": {
+      "s": 137.8,
+      "walk": 14.5,
+      "ride": 0,
+      "stand": 123.2,
+      "m": 40.6
+     },
+     "Putting the survey kit: total station, tripod and prism pole": {
+      "s": 13.3,
+      "walk": 11,
+      "ride": 0,
+      "stand": 2.3,
+      "m": 38.3
+     },
+     "Checking in survey kit: total station, tripod and prism pole": {
+      "s": 3,
+      "walk": 1.8,
+      "ride": 0,
+      "stand": 1.3,
+      "m": 1.8
+     },
+     "Placing survey kit: total station, tripod and prism pole on ": {
+      "s": 1,
+      "walk": 0.3,
+      "ride": 0,
+      "stand": 0.8,
+      "m": 0.2
+     },
+     "Scanning & routing survey kit: total station, tripod and pri": {
+      "s": 1.8,
+      "walk": 0,
+      "ride": 0,
+      "stand": 1.8,
+      "m": 0
+     },
+     "Stored survey kit: total station, tripod and prism pole in B": {
+      "s": 4.3,
+      "walk": 2.8,
+      "ride": 0,
+      "stand": 1.5,
+      "m": 2.7
+     },
+     "Build a 16 m paved road: clearing and grubbing": {
+      "s": 54.8,
+      "walk": 0,
+      "ride": 0,
+      "stand": 54.8,
+      "m": 0
+     },
+     "Walking to the bulldozer": {
+      "s": 30.5,
+      "walk": 30.3,
+      "ride": 0,
+      "stand": 0.3,
+      "m": 142.5
+     },
+     "Bringing the bulldozer out to where the low-loader can load ": {
+      "s": 55.8,
+      "walk": 4.5,
+      "ride": 51,
+      "stand": 0.3,
+      "m": 104.7
+     },
+     "Walking to the low-loader: a heavy-haul tractor unit with a ": {
+      "s": 6,
+      "walk": 5.8,
+      "ride": 0,
+      "stand": 0.3,
+      "m": 20.9
+     },
+     "Bringing the low-loader to the bulldozer": {
+      "s": 50.8,
+      "walk": 2.8,
+      "ride": 48,
+      "stand": 0,
+      "m": 148.1
+     },
+     "Backing the low-loader up to the bulldozer": {
+      "s": 35,
+      "walk": 2.8,
+      "ride": 32.3,
+      "stand": 0,
+      "m": 28.7
+     },
+     "Loading the bulldozer on the low-loader": {
+      "s": 105.8,
+      "walk": 43.5,
+      "ride": 33,
+      "stand": 29.3,
+      "m": 122.2
+     },
+     "Reading how to build the rock plinth and tower of the Okanag": {
+      "s": 53,
+      "walk": 44.3,
+      "ride": 0,
+      "stand": 8.8,
+      "m": 174.2
+     },
+     "Planning the rock plinth and tower of the Okanagan Island Li": {
+      "s": 0.3,
+      "walk": 0,
+      "ride": 0,
+      "stand": 0.3,
+      "m": 0
+     }
+    },
+    "tl": [
+     "0 4.0,-9.0 foot Build a 16 m paved road: parts list sent | I wrote out everything the job takes and sent it: 7 lines. I'll start each step when its machines and material",
+     "1 4.0,-9.0 foot Retrieving the survey kit: total station, tripod and prism p | Total station on the tripod, prism on the pole. A stake every 7.5 m along both edges, the offsets marked in pa",
+     "6 7.9,-13.3 foot Ordering A survey kit: total station, tripod and prism pole  | Looking up A survey kit: total station, tripod and prism pole on the terminal — BAY A-01...",
+     "6 7.9,-13.3 foot Retrieving A survey kit: total station, tripod and prism pol | Looking up A survey kit: total station, tripod and prism pole on the terminal — BAY A-01...",
+     "8 8.1,-13.1 foot A survey kit: total station, tripod and prism pole arriving  | Looking up A survey kit: total station, tripod and prism pole on the terminal — BAY A-01...",
+     "9 10.5,-12.6 foot A survey kit: total station, tripod and prism pole arrived a | A survey kit: total station, tripod and prism pole arrived on the conveyor!",
+     "14 8.4,-10.5 foot A survey kit: total station, tripod and prism pole arrived a | Sight, measure, drive the stake, paint the offset. Next one.",
+     "147 -35.9,-48.1 foot Putting the survey kit: total station, tripod and prism pole | Putting the survey kit: total station, tripod and prism pole back where it goes.",
+     "160 7.9,-13.3 foot Checking in survey kit: total station, tripod and prism pole | Logging survey kit: total station, tripod and prism pole into the AS/RS terminal...",
+     "163 10.5,-12.6 foot Placing survey kit: total station, tripod and prism pole on  | Logging survey kit: total station, tripod and prism pole into the AS/RS terminal...",
+     "164 10.5,-12.6 foot Scanning & routing survey kit: total station, tripod and pri | Logging survey kit: total station, tripod and prism pole into the AS/RS terminal...",
+     "166 10.5,-12.6 foot Stored survey kit: total station, tripod and prism pole in B | Logging survey kit: total station, tripod and prism pole into the AS/RS terminal...",
+     "170 8.4,-10.5 foot Stored survey kit: total station, tripod and prism pole in B | The survey kit: total station, tripod and prism pole is back in storage.",
+     "170 8.4,-10.5 foot Build a 16 m paved road: clearing and grubbing | Blade down just below the topsoil, push it to the side.",
+     "176 8.4,-10.5 foot Walking to the bulldozer | Blade down just below the topsoil, push it to the side.",
+     "206 63.3,-162.2 rides Bringing the bulldozer out to where the low-loader can load  | Blade down just below the topsoil, push it to the side.",
+     "262 -70.6,-164.6 foot Walking to the low-loader: a heavy-haul tractor unit with a  | Blade down just below the topsoil, push it to the side.",
+     "268 -43.7,-144.1 rides Bringing the low-loader to the bulldozer | Blade down just below the topsoil, push it to the side.",
+     "319 -21.8,-110.7 rides Backing the low-loader up to the bulldozer | Reversing slowly, straight back, watching the ramps in the mirrors.",
+     "354 -47.3,-141.8 foot Loading the bulldozer on the low-loader | Reversing slowly, straight back, watching the ramps in the mirrors.",
+     "359 -62.2,-157.0 foot Loading the bulldozer on the low-loader | Pins out, ramps down onto firm ground.",
+     "365 -70.3,-164.3 rides Loading the bulldozer on the low-loader | In the bulldozer's cab. Up the ramps slowly, centred, nose first.",
+     "411 -57.7,-140.7 foot Loading the bulldozer on the low-loader | Chain 1 of 4: hooked to the bulldozer, binder tightened.",
+     "419 -51.7,-146.5 foot Loading the bulldozer on the low-loader | Chain 2 of 4: hooked to the bulldozer, binder tightened.",
+     "428 -66.5,-149.5 foot Loading the bulldozer on the low-loader | Chain 3 of 4: hooked to the bulldozer, binder tightened.",
+     "438 -60.9,-155.7 foot Loading the bulldozer on the low-loader | Chain 4 of 4: hooked to the bulldozer, binder tightened.",
+     "441 -62.2,-157.0 foot Loading the bulldozer on the low-loader | Ramps up and pinned. Load checked.",
+     "459 -62.2,-157.0 foot Loading the bulldozer on the low-loader | There's no straight open run for the low-loader by the new site. The bulldozer stays where it is.",
+     "460 -62.2,-157.0 foot Build a 16 m paved road: clearing and grubbing | Blade down just below the topsoil, push it to the side.",
+     "476 -62.2,-157.0 foot Build a 16 m paved road: clearing and grubbing | There's no straight open run for the low-loader by the new site. The bulldozer stays where it is.",
+     "476 -62.2,-157.0 foot Build a 16 m paved road: clearing and grubbing | Blade down just below the topsoil, push it to the side.",
+     "492 -62.2,-157.0 foot Build a 16 m paved road: clearing and grubbing | There's no straight open run for the low-loader by the new site. The bulldozer stays where it is.",
+     "493 -62.2,-157.0 foot Build a 16 m paved road: clearing and grubbing | Blade down just below the topsoil, push it to the side.",
+     "509 -62.2,-157.0 foot Reading how to build the rock plinth and tower of the Okanag | Next for the Okanagan Island Lighthouse: stage 1 of 4, the rock plinth and tower. Let me read how it is done.",
+     "562 -4.6,2.9 foot Planning the rock plinth and tower of the Okanagan Island Li | To build it I need 1,530 bags of concrete mix (80 lb), 1,750 concrete blocks, a claw hammer. I've written lett"
+    ],
+    "drv": [
+     "211 {\"t\":235134,\"what\":\"route\",\"found\":true,\"cells\":203,\"road\":154,\"offroad\":49,\"goal\":[-61.4,-161]}",
+     "211 {\"t\":235134,\"what\":\"edge-route\",\"gate\":[-61.4,-161],\"road\":false}",
+     "214 {\"t\":237610,\"what\":\"manoeuvre-planning\"}",
+     "214 {\"t\":237634,\"what\":\"manoeuvre\",\"poses\":14,\"legs\":0,\"exp\":43,\"ms\":0,\"wall\":24}",
+     "222 {\"t\":245733,\"what\":\"manoeuvre-done\"}",
+     "222 {\"t\":245767,\"what\":\"wide-same\",\"pts\":1,\"len\":11,\"other\":11}",
+     "222 {\"t\":245801,\"what\":\"route\",\"found\":true,\"cells\":171,\"road\":122,\"offroad\":49,\"goal\":[-61.4,-161]}",
+     "222 {\"t\":245801,\"what\":\"edge-route\",\"gate\":[-61.4,-161],\"road\":false}",
+     "233 {\"t\":257467,\"what\":\"wide-same\",\"pts\":1,\"len\":11,\"other\":11}",
+     "233 {\"t\":257500,\"what\":\"route\",\"found\":true,\"cells\":105,\"road\":77,\"offroad\":28,\"goal\":[-61.4,-161]}",
+     "233 {\"t\":257500,\"what\":\"edge-route\",\"gate\":[-61.4,-161],\"road\":false}",
+     "243 {\"t\":267034,\"what\":\"route\",\"found\":true,\"cells\":30,\"road\":26,\"offroad\":4,\"goal\":[-61.4,-161]}",
+     "243 {\"t\":267034,\"what\":\"edge-route\",\"gate\":[-61.4,-161],\"road\":false}",
+     "243 {\"t\":267034,\"what\":\"manoeuvre-planning\"}",
+     "243 {\"t\":267442,\"what\":\"manoeuvre-failed\",\"exp\":70000,\"ms\":140,\"wall\":408}",
+     "243 {\"t\":267467,\"what\":\"wide-same\",\"pts\":1,\"len\":11,\"other\":11}",
+     "243 {\"t\":267500,\"what\":\"route\",\"found\":true,\"cells\":30,\"road\":26,\"offroad\":4,\"goal\":[-61.4,-161]}",
+     "243 {\"t\":267500,\"what\":\"edge-route\",\"gate\":[-61.4,-161],\"road\":false}",
+     "251 {\"t\":275034,\"what\":\"manoeuvre-planning\"}",
+     "251 {\"t\":275033,\"what\":\"manoeuvre-failed\",\"exp\":1,\"ms\":0,\"wall\":0}",
+     "251 {\"t\":275033,\"what\":\"manoeuvre-skip\"}",
+     "262 DROVE A bulldozer to -72.3,-161.0 -> true at -72.1,-161.0 | Blade down just below the topsoil, push it to the side.",
+     "272 {\"t\":295800,\"what\":\"artic-swing-wide\",\"err\":0.29,\"dist\":15.8}",
+     "315 DROVE A low-loader: a heavy-ha to -21.5,-110.4 -> true at -21.7,-110.6 | Blade down just below the topsoil, push it to the side.",
+     "443 {\"t\":235134,\"what\":\"route\",\"found\":true,\"cells\":203,\"road\":154,\"offroad\":49,\"goal\":[-61.4,-161]}",
+     "443 {\"t\":466968,\"what\":\"route\",\"found\":true,\"cells\":9,\"road\":3,\"offroad\":6,\"goal\":[-13.1,-37.6]}",
+     "443 {\"t\":235134,\"what\":\"route\",\"found\":true,\"cells\":203,\"road\":154,\"offroad\":49,\"goal\":[-61.4,-161]}",
+     "443 {\"t\":235134,\"what\":\"route\",\"found\":true,\"cells\":203,\"road\":154,\"offroad\":49,\"goal\":[-61.4,-161]}",
+     "444 {\"t\":235134,\"what\":\"route\",\"found\":true,\"cells\":203,\"road\":154,\"offroad\":49,\"goal\":[-61.4,-161]}",
+     "444 {\"t\":468501,\"what\":\"route\",\"found\":true,\"cells\":32,\"road\":24,\"offroad\":8,\"goal\":[-13.1,-37.6]}",
+     "444 {\"t\":235134,\"what\":\"route\",\"found\":true,\"cells\":203,\"road\":154,\"offroad\":49,\"goal\":[-61.4,-161]}",
+     "444 {\"t\":235134,\"what\":\"route\",\"found\":true,\"cells\":203,\"road\":154,\"offroad\":49,\"goal\":[-61.4,-161]}",
+     "445 {\"t\":235134,\"what\":\"route\",\"found\":true,\"cells\":203,\"road\":154,\"offroad\":49,\"goal\":[-61.4,-161]}",
+     "445 {\"t\":469534,\"what\":\"route\",\"found\":true,\"cells\":28,\"road\":3,\"offroad\":25,\"goal\":[-13.1,-37.6]}",
+     "445 {\"t\":235134,\"what\":\"route\",\"found\":true,\"cells\":203,\"road\":154,\"offroad\":49,\"goal\":[-61.4,-161]}",
+     "445 {\"t\":235134,\"what\":\"route\",\"found\":true,\"cells\":203,\"road\":154,\"offroad\":49,\"goal\":[-61.4,-161]}",
+     "447 {\"t\":235134,\"what\":\"route\",\"found\":true,\"cells\":203,\"road\":154,\"offroad\":49,\"goal\":[-61.4,-161]}",
+     "447 {\"t\":471368,\"what\":\"route\",\"found\":true,\"cells\":32,\"road\":3,\"offroad\":29,\"goal\":[-13.1,-37.6]}",
+     "447 {\"t\":235134,\"what\":\"route\",\"found\":true,\"cells\":203,\"road\":154,\"offroad\":49,\"goal\":[-61.4,-161]}",
+     "447 {\"t\":235134,\"what\":\"route\",\"found\":true,\"cells\":203,\"road\":154,\"offroad\":49,\"goal\":[-61.4,-161]}",
+     "450 {\"t\":235134,\"what\":\"route\",\"found\":true,\"cells\":203,\"road\":154,\"offroad\":49,\"goal\":[-61.4,-161]}",
+     "450 {\"t\":473667,\"what\":\"route\",\"found\":true,\"cells\":44,\"road\":28,\"offroad\":16,\"goal\":[-13.1,-37.6]}",
+     "450 {\"t\":235134,\"what\":\"route\",\"found\":true,\"cells\":203,\"road\":154,\"offroad\":49,\"goal\":[-61.4,-161]}",
+     "450 {\"t\":235134,\"what\":\"route\",\"found\":true,\"cells\":203,\"road\":154,\"offroad\":49,\"goal\":[-61.4,-161]}",
+     "451 {\"t\":235134,\"what\":\"route\",\"found\":true,\"cells\":203,\"road\":154,\"offroad\":49,\"goal\":[-61.4,-161]}",
+     "451 {\"t\":475334,\"what\":\"route\",\"found\":true,\"cells\":57,\"road\":14,\"offroad\":43,\"goal\":[-13.1,-37.6]}",
+     "451 {\"t\":235134,\"what\":\"route\",\"found\":true,\"cells\":203,\"road\":154,\"offroad\":49,\"goal\":[-61.4,-161]}",
+     "451 {\"t\":235134,\"what\":\"route\",\"found\":true,\"cells\":203,\"road\":154,\"offroad\":49,\"goal\":[-61.4,-161]}",
+     "454 {\"t\":235134,\"what\":\"route\",\"found\":true,\"cells\":203,\"road\":154,\"offroad\":49,\"goal\":[-61.4,-161]}",
+     "454 {\"t\":478101,\"what\":\"route\",\"found\":true,\"cells\":66,\"road\":58,\"offroad\":8,\"goal\":[-13.1,-37.6]}",
+     "454 {\"t\":235134,\"what\":\"route\",\"found\":true,\"cells\":203,\"road\":154,\"offroad\":49,\"goal\":[-61.4,-161]}",
+     "454 {\"t\":235134,\"what\":\"route\",\"found\":true,\"cells\":203,\"road\":154,\"offroad\":49,\"goal\":[-61.4,-161]}",
+     "456 {\"t\":235134,\"what\":\"route\",\"found\":true,\"cells\":203,\"road\":154,\"offroad\":49,\"goal\":[-61.4,-161]}",
+     "456 {\"t\":480201,\"what\":\"route\",\"found\":true,\"cells\":70,\"road\":3,\"offroad\":67,\"goal\":[-13.1,-37.6]}",
+     "456 {\"t\":235134,\"what\":\"route\",\"found\":true,\"cells\":203,\"road\":154,\"offroad\":49,\"goal\":[-61.4,-161]}",
+     "456 {\"t\":235134,\"what\":\"route\",\"found\":true,\"cells\":203,\"road\":154,\"offroad\":49,\"goal\":[-61.4,-161]}",
+     "459 DROVE A bulldozer to -13.1,-37.6 -> false at -59.4,-148.3 | There's no straight open run for the low-loader by the new site. The bulldozer stays where it is.",
+     "459 {\"t\":235134,\"what\":\"route\",\"found\":true,\"cells\":203,\"road\":154,\"offroad\":49,\"goal\":[-61.4,-161]}",
+     "459 {\"t\":483534,\"what\":\"route\",\"found\":true,\"cells\":9,\"road\":3,\"offroad\":6,\"goal\":[-13.1,-37.6]}",
+     "459 {\"t\":235134,\"what\":\"route\",\"found\":true,\"cells\":203,\"road\":154,\"offroad\":49,\"goal\":[-61.4,-161]}",
+     "459 {\"t\":235134,\"what\":\"route\",\"found\":true,\"cells\":203,\"road\":154,\"offroad\":49,\"goal\":[-61.4,-161]}",
+     "461 {\"t\":235134,\"what\":\"route\",\"found\":true,\"cells\":203,\"road\":154,\"offroad\":49,\"goal\":[-61.4,-161]}",
+     "461 {\"t\":485034,\"what\":\"route\",\"found\":true,\"cells\":32,\"road\":24,\"offroad\":8,\"goal\":[-13.1,-37.6]}",
+     "461 {\"t\":235134,\"what\":\"route\",\"found\":true,\"cells\":203,\"road\":154,\"offroad\":49,\"goal\":[-61.4,-161]}",
+     "461 {\"t\":235134,\"what\":\"route\",\"found\":true,\"cells\":203,\"road\":154,\"offroad\":49,\"goal\":[-61.4,-161]}",
+     "462 {\"t\":235134,\"what\":\"route\",\"found\":true,\"cells\":203,\"road\":154,\"offroad\":49,\"goal\":[-61.4,-161]}",
+     "462 {\"t\":486067,\"what\":\"route\",\"found\":true,\"cells\":28,\"road\":3,\"offroad\":25,\"goal\":[-13.1,-37.6]}",
+     "462 {\"t\":235134,\"what\":\"route\",\"found\":true,\"cells\":203,\"road\":154,\"offroad\":49,\"goal\":[-61.4,-161]}",
+     "462 {\"t\":235134,\"what\":\"route\",\"found\":true,\"cells\":203,\"road\":154,\"offroad\":49,\"goal\":[-61.4,-161]}",
+     "464 {\"t\":235134,\"what\":\"route\",\"found\":true,\"cells\":203,\"road\":154,\"offroad\":49,\"goal\":[-61.4,-161]}",
+     "464 {\"t\":487901,\"what\":\"route\",\"found\":true,\"cells\":32,\"road\":3,\"offroad\":29,\"goal\":[-13.1,-37.6]}",
+     "464 {\"t\":235134,\"what\":\"route\",\"found\":true,\"cells\":203,\"road\":154,\"offroad\":49,\"goal\":[-61.4,-161]}",
+     "464 {\"t\":235134,\"what\":\"route\",\"found\":true,\"cells\":203,\"road\":154,\"offroad\":49,\"goal\":[-61.4,-161]}",
+     "466 {\"t\":235134,\"what\":\"route\",\"found\":true,\"cells\":203,\"road\":154,\"offroad\":49,\"goal\":[-61.4,-161]}",
+     "466 {\"t\":490201,\"what\":\"route\",\"found\":true,\"cells\":44,\"road\":28,\"offroad\":16,\"goal\":[-13.1,-37.6]}",
+     "466 {\"t\":235134,\"what\":\"route\",\"found\":true,\"cells\":203,\"road\":154,\"offroad\":49,\"goal\":[-61.4,-161]}",
+     "466 {\"t\":235134,\"what\":\"route\",\"found\":true,\"cells\":203,\"road\":154,\"offroad\":49,\"goal\":[-61.4,-161]}",
+     "468 {\"t\":235134,\"what\":\"route\",\"found\":true,\"cells\":203,\"road\":154,\"offroad\":49,\"goal\":[-61.4,-161]}",
+     "468 {\"t\":491868,\"what\":\"route\",\"found\":true,\"cells\":57,\"road\":14,\"offroad\":43,\"goal\":[-13.1,-37.6]}",
+     "468 {\"t\":235134,\"what\":\"route\",\"found\":true,\"cells\":203,\"road\":154,\"offroad\":49,\"goal\":[-61.4,-161]}",
+     "468 {\"t\":235134,\"what\":\"route\",\"found\":true,\"cells\":203,\"road\":154,\"offroad\":49,\"goal\":[-61.4,-161]}",
+     "471 {\"t\":235134,\"what\":\"route\",\"found\":true,\"cells\":203,\"road\":154,\"offroad\":49,\"goal\":[-61.4,-161]}",
+     "471 {\"t\":494634,\"what\":\"route\",\"found\":true,\"cells\":66,\"road\":58,\"offroad\":8,\"goal\":[-13.1,-37.6]}",
+     "471 {\"t\":235134,\"what\":\"route\",\"found\":true,\"cells\":203,\"road\":154,\"offroad\":49,\"goal\":[-61.4,-161]}",
+     "471 {\"t\":235134,\"what\":\"route\",\"found\":true,\"cells\":203,\"road\":154,\"offroad\":49,\"goal\":[-61.4,-161]}",
+     "473 {\"t\":235134,\"what\":\"route\",\"found\":true,\"cells\":203,\"road\":154,\"offroad\":49,\"goal\":[-61.4,-161]}",
+     "473 {\"t\":496734,\"what\":\"route\",\"found\":true,\"cells\":70,\"road\":3,\"offroad\":67,\"goal\":[-13.1,-37.6]}",
+     "473 {\"t\":235134,\"what\":\"route\",\"found\":true,\"cells\":203,\"road\":154,\"offroad\":49,\"goal\":[-61.4,-161]}",
+     "473 {\"t\":235134,\"what\":\"route\",\"found\":true,\"cells\":203,\"road\":154,\"offroad\":49,\"goal\":[-61.4,-161]}",
+     "475 DROVE A bulldozer to -13.1,-37.6 -> false at -59.4,-148.3 | There's no straight open run for the low-loader by the new site. The bulldozer stays where it is.",
+     "476 {\"t\":235134,\"what\":\"route\",\"found\":true,\"cells\":203,\"road\":154,\"offroad\":49,\"goal\":[-61.4,-161]}",
+     "476 {\"t\":500035,\"what\":\"route\",\"found\":true,\"cells\":9,\"road\":3,\"offroad\":6,\"goal\":[-13.1,-37.6]}",
+     "476 {\"t\":235134,\"what\":\"route\",\"found\":true,\"cells\":203,\"road\":154,\"offroad\":49,\"goal\":[-61.4,-161]}",
+     "476 {\"t\":235134,\"what\":\"route\",\"found\":true,\"cells\":203,\"road\":154,\"offroad\":49,\"goal\":[-61.4,-161]}",
+     "477 {\"t\":235134,\"what\":\"route\",\"found\":true,\"cells\":203,\"road\":154,\"offroad\":49,\"goal\":[-61.4,-161]}",
+     "477 {\"t\":501535,\"what\":\"route\",\"found\":true,\"cells\":32,\"road\":24,\"offroad\":8,\"goal\":[-13.1,-37.6]}",
+     "477 {\"t\":235134,\"what\":\"route\",\"found\":true,\"cells\":203,\"road\":154,\"offroad\":49,\"goal\":[-61.4,-161]}",
+     "477 {\"t\":235134,\"what\":\"route\",\"found\":true,\"cells\":203,\"road\":154,\"offroad\":49,\"goal\":[-61.4,-161]}",
+     "478 {\"t\":235134,\"what\":\"route\",\"found\":true,\"cells\":203,\"road\":154,\"offroad\":49,\"goal\":[-61.4,-161]}",
+     "478 {\"t\":502568,\"what\":\"route\",\"found\":true,\"cells\":28,\"road\":3,\"offroad\":25,\"goal\":[-13.1,-37.6]}",
+     "478 {\"t\":235134,\"what\":\"route\",\"found\":true,\"cells\":203,\"road\":154,\"offroad\":49,\"goal\":[-61.4,-161]}",
+     "479 {\"t\":235134,\"what\":\"route\",\"found\":true,\"cells\":203,\"road\":154,\"offroad\":49,\"goal\":[-61.4,-161]}",
+     "480 {\"t\":235134,\"what\":\"route\",\"found\":true,\"cells\":203,\"road\":154,\"offroad\":49,\"goal\":[-61.4,-161]}",
+     "480 {\"t\":504401,\"what\":\"route\",\"found\":true,\"cells\":32,\"road\":3,\"offroad\":29,\"goal\":[-13.1,-37.6]}",
+     "480 {\"t\":235134,\"what\":\"route\",\"found\":true,\"cells\":203,\"road\":154,\"offroad\":49,\"goal\":[-61.4,-161]}",
+     "480 {\"t\":235134,\"what\":\"route\",\"found\":true,\"cells\":203,\"road\":154,\"offroad\":49,\"goal\":[-61.4,-161]}",
+     "483 {\"t\":235134,\"what\":\"route\",\"found\":true,\"cells\":203,\"road\":154,\"offroad\":49,\"goal\":[-61.4,-161]}",
+     "483 {\"t\":506701,\"what\":\"route\",\"found\":true,\"cells\":44,\"road\":28,\"offroad\":16,\"goal\":[-13.1,-37.6]}",
+     "483 {\"t\":235134,\"what\":\"route\",\"found\":true,\"cells\":203,\"road\":154,\"offroad\":49,\"goal\":[-61.4,-161]}",
+     "483 {\"t\":235134,\"what\":\"route\",\"found\":true,\"cells\":203,\"road\":154,\"offroad\":49,\"goal\":[-61.4,-161]}",
+     "484 {\"t\":235134,\"what\":\"route\",\"found\":true,\"cells\":203,\"road\":154,\"offroad\":49,\"goal\":[-61.4,-161]}",
+     "484 {\"t\":508368,\"what\":\"route\",\"found\":true,\"cells\":57,\"road\":14,\"offroad\":43,\"goal\":[-13.1,-37.6]}",
+     "484 {\"t\":235134,\"what\":\"route\",\"found\":true,\"cells\":203,\"road\":154,\"offroad\":49,\"goal\":[-61.4,-161]}",
+     "484 {\"t\":235134,\"what\":\"route\",\"found\":true,\"cells\":203,\"road\":154,\"offroad\":49,\"goal\":[-61.4,-161]}",
+     "487 {\"t\":235134,\"what\":\"route\",\"found\":true,\"cells\":203,\"road\":154,\"offroad\":49,\"goal\":[-61.4,-161]}",
+     "487 {\"t\":511134,\"what\":\"route\",\"found\":true,\"cells\":66,\"road\":58,\"offroad\":8,\"goal\":[-13.1,-37.6]}",
+     "487 {\"t\":235134,\"what\":\"route\",\"found\":true,\"cells\":203,\"road\":154,\"offroad\":49,\"goal\":[-61.4,-161]}",
+     "487 {\"t\":235134,\"what\":\"route\",\"found\":true,\"cells\":203,\"road\":154,\"offroad\":49,\"goal\":[-61.4,-161]}",
+     "489 {\"t\":235134,\"what\":\"route\",\"found\":true,\"cells\":203,\"road\":154,\"offroad\":49,\"goal\":[-61.4,-161]}",
+     "489 {\"t\":513234,\"what\":\"route\",\"found\":true,\"cells\":70,\"road\":3,\"offroad\":67,\"goal\":[-13.1,-37.6]}",
+     "489 {\"t\":235134,\"what\":\"route\",\"found\":true,\"cells\":203,\"road\":154,\"offroad\":49,\"goal\":[-61.4,-161]}",
+     "489 {\"t\":235134,\"what\":\"route\",\"found\":true,\"cells\":203,\"road\":154,\"offroad\":49,\"goal\":[-61.4,-161]}",
+     "492 DROVE A bulldozer to -13.1,-37.6 -> false at -59.4,-148.3 | There's no straight open run for the low-loader by the new site. The bulldozer stays where it is.",
+     "492 {\"t\":235134,\"what\":\"route\",\"found\":true,\"cells\":203,\"road\":154,\"offroad\":49,\"goal\":[-61.4,-161]}",
+     "492 {\"t\":516534,\"what\":\"route\",\"found\":true,\"cells\":9,\"road\":3,\"offroad\":6,\"goal\":[-13.1,-37.6]}",
+     "492 {\"t\":235134,\"what\":\"route\",\"found\":true,\"cells\":203,\"road\":154,\"offroad\":49,\"goal\":[-61.4,-161]}",
+     "492 {\"t\":235134,\"what\":\"route\",\"found\":true,\"cells\":203,\"road\":154,\"offroad\":49,\"goal\":[-61.4,-161]}",
+     "494 {\"t\":235134,\"what\":\"route\",\"found\":true,\"cells\":203,\"road\":154,\"offroad\":49,\"goal\":[-61.4,-161]}",
+     "494 {\"t\":518034,\"what\":\"route\",\"found\":true,\"cells\":32,\"road\":24,\"offroad\":8,\"goal\":[-13.1,-37.6]}",
+     "494 {\"t\":235134,\"what\":\"route\",\"found\":true,\"cells\":203,\"road\":154,\"offroad\":49,\"goal\":[-61.4,-161]}",
+     "494 {\"t\":235134,\"what\":\"route\",\"found\":true,\"cells\":203,\"road\":154,\"offroad\":49,\"goal\":[-61.4,-161]}",
+     "495 {\"t\":235134,\"what\":\"route\",\"found\":true,\"cells\":203,\"road\":154,\"offroad\":49,\"goal\":[-61.4,-161]}",
+     "495 {\"t\":519068,\"what\":\"route\",\"found\":true,\"cells\":28,\"road\":3,\"offroad\":25,\"goal\":[-13.1,-37.6]}",
+     "495 {\"t\":235134,\"what\":\"route\",\"found\":true,\"cells\":203,\"road\":154,\"offroad\":49,\"goal\":[-61.4,-161]}",
+     "495 {\"t\":235134,\"what\":\"route\",\"found\":true,\"cells\":203,\"road\":154,\"offroad\":49,\"goal\":[-61.4,-161]}",
+     "497 {\"t\":235134,\"what\":\"route\",\"found\":true,\"cells\":203,\"road\":154,\"offroad\":49,\"goal\":[-61.4,-161]}",
+     "497 {\"t\":520901,\"what\":\"route\",\"found\":true,\"cells\":32,\"road\":3,\"offroad\":29,\"goal\":[-13.1,-37.6]}",
+     "497 {\"t\":235134,\"what\":\"route\",\"found\":true,\"cells\":203,\"road\":154,\"offroad\":49,\"goal\":[-61.4,-161]}",
+     "497 {\"t\":235134,\"what\":\"route\",\"found\":true,\"cells\":203,\"road\":154,\"offroad\":49,\"goal\":[-61.4,-161]}",
+     "499 {\"t\":235134,\"what\":\"route\",\"found\":true,\"cells\":203,\"road\":154,\"offroad\":49,\"goal\":[-61.4,-161]}",
+     "499 {\"t\":523201,\"what\":\"route\",\"found\":true,\"cells\":44,\"road\":28,\"offroad\":16,\"goal\":[-13.1,-37.6]}",
+     "499 {\"t\":235134,\"what\":\"route\",\"found\":true,\"cells\":203,\"road\":154,\"offroad\":49,\"goal\":[-61.4,-161]}",
+     "499 {\"t\":235134,\"what\":\"route\",\"found\":true,\"cells\":203,\"road\":154,\"offroad\":49,\"goal\":[-61.4,-161]}",
+     "501 {\"t\":235134,\"what\":\"route\",\"found\":true,\"cells\":203,\"road\":154,\"offroad\":49,\"goal\":[-61.4,-161]}",
+     "501 {\"t\":524868,\"what\":\"route\",\"found\":true,\"cells\":57,\"road\":14,\"offroad\":43,\"goal\":[-13.1,-37.6]}",
+     "501 {\"t\":235134,\"what\":\"route\",\"found\":true,\"cells\":203,\"road\":154,\"offroad\":49,\"goal\":[-61.4,-161]}",
+     "501 {\"t\":235134,\"what\":\"route\",\"found\":true,\"cells\":203,\"road\":154,\"offroad\":49,\"goal\":[-61.4,-161]}",
+     "504 {\"t\":235134,\"what\":\"route\",\"found\":true,\"cells\":203,\"road\":154,\"offroad\":49,\"goal\":[-61.4,-161]}",
+     "504 {\"t\":527634,\"what\":\"route\",\"found\":true,\"cells\":66,\"road\":58,\"offroad\":8,\"goal\":[-13.1,-37.6]}",
+     "504 {\"t\":235134,\"what\":\"route\",\"found\":true,\"cells\":203,\"road\":154,\"offroad\":49,\"goal\":[-61.4,-161]}",
+     "504 {\"t\":235134,\"what\":\"route\",\"found\":true,\"cells\":203,\"road\":154,\"offroad\":49,\"goal\":[-61.4,-161]}",
+     "506 {\"t\":235134,\"what\":\"route\",\"found\":true,\"cells\":203,\"road\":154,\"offroad\":49,\"goal\":[-61.4,-161]}",
+     "506 {\"t\":529734,\"what\":\"route\",\"found\":true,\"cells\":70,\"road\":3,\"offroad\":67,\"goal\":[-13.1,-37.6]}",
+     "506 {\"t\":235134,\"what\":\"route\",\"found\":true,\"cells\":203,\"road\":154,\"offroad\":49,\"goal\":[-61.4,-161]}",
+     "506 {\"t\":235134,\"what\":\"route\",\"found\":true,\"cells\":203,\"road\":154,\"offroad\":49,\"goal\":[-61.4,-161]}",
+     "508 DROVE A bulldozer to -13.1,-37.6 -> false at -59.4,-148.3 | There's no straight open run for the low-loader by the new site. The bulldozer stays where it is."
+    ]
+   },
+   "climbs": [
+    {
+     "v": "A bulldozer",
+     "dir": "in",
+     "at": [
+      63.3,
+      -162.2
+     ],
+     "s": 4.8,
+     "still": 0,
+     "in": {
+      "shin in body_paint_yellow": {
+       "s": 0.066,
+       "cm": 5,
+       "u": [
+        0.47,
+        0.47
+       ]
+      },
+      "trunk in body_black": {
+       "s": 0.132,
+       "cm": 12.5,
+       "u": [
+        0.52,
+        0.53
+       ]
+      },
+      "trunk in body_chrome": {
+       "s": 0.099,
+       "cm": 10.2,
+       "u": [
+        0.52,
+        0.53
+       ]
+      },
+      "thigh in body_bits": {
+       "s": 0.132,
+       "cm": 5,
+       "u": [
+        0.8,
+        0.83
+       ]
+      },
+      "thigh in body_console_grey": {
+       "s": 0.165,
+       "cm": 6.9,
+       "u": [
+        0.8,
+        0.85
+       ]
+      },
+      "thigh in body_seat_passenger": {
+       "s": 0.132,
+       "cm": 6.9,
+       "u": [
+        0.82,
+        0.85
+       ]
+      },
+      "shin in body_console_grey": {
+       "s": 0.198,
+       "cm": 5,
+       "u": [
+        0.84,
+        0.9
+       ]
+      }
+     }
+    },
+    {
+     "v": "A bulldozer",
+     "dir": "out",
+     "at": [
+      -73.1,
+      -162
+     ],
+     "s": 4.63,
+     "still": 0,
+     "in": {
+      "shin in body_console_grey": {
+       "s": 0.297,
+       "cm": 5,
+       "u": [
+        0.15,
+        0.27
+       ]
+      },
+      "thigh in body_console_grey": {
+       "s": 0.132,
+       "cm": 6.9,
+       "u": [
+        0.19,
+        0.22
+       ]
+      },
+      "thigh in body_seat_passenger": {
+       "s": 0.033,
+       "cm": 3.2,
+       "u": [
+        0.2,
+        0.2
+       ]
+      },
+      "thigh in body_bits": {
+       "s": 0.099,
+       "cm": 4.8,
+       "u": [
+        0.22,
+        0.24
+       ]
+      },
+      "trunk in body_black": {
+       "s": 0.099,
+       "cm": 5.1,
+       "u": [
+        0.51,
+        0.52
+       ]
+      },
+      "trunk in body_chrome": {
+       "s": 0.066,
+       "cm": 3.6,
+       "u": [
+        0.51,
+        0.52
+       ]
+      }
+     }
+    },
+    {
+     "v": "A low-loader: a heavy-haul tractor unit with a detachable-gooseneck lowboy trailer",
+     "dir": "in",
+     "at": [
+      -43.7,
+      -144.1
+     ],
+     "s": 3.3,
+     "still": 0.17,
+     "in": {
+      "shin in body_steel": {
+       "s": 0.066,
+       "cm": 5,
+       "u": [
+        0.33,
+        0.39
+       ]
+      },
+      "thigh in body_steel": {
+       "s": 0.165,
+       "cm": 6.9,
+       "u": [
+        0.34,
+        0.38
+       ]
+      },
+      "thigh in body_paint_blue": {
+       "s": 0.066,
+       "cm": 3.5,
+       "u": [
+        0.47,
+        0.48
+       ]
+      },
+      "shin in body_paint_blue": {
+       "s": 0.231,
+       "cm": 5,
+       "u": [
+        0.68,
+        0.75
+       ]
+      },
+      "shin in body_frame_dark": {
+       "s": 0.231,
+       "cm": 5,
+       "u": [
+        0.7,
+        0.77
+       ]
+      },
+      "shin in body_rubber": {
+       "s": 0.231,
+       "cm": 5,
+       "u": [
+        0.71,
+        0.78
+       ]
+      }
+     }
+    },
+    {
+     "v": "A low-loader: a heavy-haul tractor unit with a detachable-gooseneck lowboy trailer",
+     "dir": "out",
+     "at": [
+      -19.9,
+      -109.9
+     ],
+     "s": 2.73,
+     "still": 0.1,
+     "in": {
+      "shin in body_frame_dark": {
+       "s": 0.198,
+       "cm": 5,
+       "u": [
+        0.26,
+        0.36
+       ]
+      },
+      "shin in body_rubber": {
+       "s": 0.165,
+       "cm": 5,
+       "u": [
+        0.26,
+        0.35
+       ]
+      },
+      "shin in body_paint_blue": {
+       "s": 0.099,
+       "cm": 5,
+       "u": [
+        0.3,
+        0.38
+       ]
+      },
+      "thigh in body_paint_blue": {
+       "s": 0.132,
+       "cm": 6.9,
+       "u": [
+        0.54,
+        0.58
+       ]
+      },
+      "shin in body_steel": {
+       "s": 0.198,
+       "cm": 5,
+       "u": [
+        0.66,
+        0.73
+       ]
+      }
+     }
+    },
+    {
+     "v": "A low-loader: a heavy-haul tractor unit with a detachable-gooseneck lowboy trailer",
+     "dir": "in",
+     "at": [
+      -17.8,
+      -112.3
+     ],
+     "s": 3.27,
+     "still": 0.13,
+     "in": {
+      "shin in body_steel": {
+       "s": 0.165,
+       "cm": 5,
+       "u": [
+        0.33,
+        0.42
+       ]
+      },
+      "thigh in body_steel": {
+       "s": 0.132,
+       "cm": 6.9,
+       "u": [
+        0.34,
+        0.37
+       ]
+      },
+      "thigh in body_paint_blue": {
+       "s": 0.066,
+       "cm": 3.1,
+       "u": [
+        0.47,
+        0.49
+       ]
+      },
+      "shin in body_paint_blue": {
+       "s": 0.198,
+       "cm": 5,
+       "u": [
+        0.69,
+        0.74
+       ]
+      },
+      "shin in body_frame_dark": {
+       "s": 0.231,
+       "cm": 5,
+       "u": [
+        0.71,
+        0.77
+       ]
+      },
+      "shin in body_rubber": {
+       "s": 0.198,
+       "cm": 5,
+       "u": [
+        0.72,
+        0.77
+       ]
+      }
+     }
+    },
+    {
+     "v": "A low-loader: a heavy-haul tractor unit with a detachable-gooseneck lowboy trailer",
+     "dir": "out",
+     "at": [
+      -49.4,
+      -139.4
+     ],
+     "s": 2.73,
+     "still": 0.1,
+     "in": {
+      "shin in body_frame_dark": {
+       "s": 0.165,
+       "cm": 5,
+       "u": [
+        0.27,
+        0.36
+       ]
+      },
+      "shin in body_rubber": {
+       "s": 0.132,
+       "cm": 5,
+       "u": [
+        0.27,
+        0.35
+       ]
+      },
+      "shin in body_paint_blue": {
+       "s": 0.099,
+       "cm": 5,
+       "u": [
+        0.3,
+        0.38
+       ]
+      },
+      "thigh in body_paint_blue": {
+       "s": 0.033,
+       "cm": 3.1,
+       "u": [
+        0.57,
+        0.57
+       ]
+      },
+      "thigh in body_steel": {
+       "s": 0.033,
+       "cm": 4.1,
+       "u": [
+        0.7,
+        0.7
+       ]
+      },
+      "shin in body_steel": {
+       "s": 0.066,
+       "cm": 5,
+       "u": [
+        0.72,
+        0.73
+       ]
+      }
+     }
+    },
+    {
+     "v": "A bulldozer",
+     "dir": "in",
+     "at": [
+      -70.3,
+      -164.3
+     ],
+     "s": 4.77,
+     "still": 0,
+     "in": {
+      "trunk in body_black": {
+       "s": 0.132,
+       "cm": 10.1,
+       "u": [
+        0.52,
+        0.53
+       ]
+      },
+      "trunk in body_chrome": {
+       "s": 0.099,
+       "cm": 8.4,
+       "u": [
+        0.52,
+        0.53
+       ]
+      },
+      "thigh in body_bits": {
+       "s": 0.132,
+       "cm": 4.9,
+       "u": [
+        0.8,
+        0.83
+       ]
+      },
+      "thigh in body_console_grey": {
+       "s": 0.165,
+       "cm": 6.9,
+       "u": [
+        0.8,
+        0.85
+       ]
+      },
+      "thigh in body_seat_passenger": {
+       "s": 0.132,
+       "cm": 6.9,
+       "u": [
+        0.82,
+        0.85
+       ]
+      },
+      "shin in body_console_grey": {
+       "s": 0.198,
+       "cm": 5,
+       "u": [
+        0.84,
+        0.9
+       ]
+      }
+     }
+    },
+    {
+     "v": "A bulldozer",
+     "dir": "out",
+     "at": [
+      -60.3,
+      -149.2
+     ],
+     "s": 4.97,
+     "still": 0,
+     "in": {
+      "shin in body_console_grey": {
+       "s": 0.264,
+       "cm": 5,
+       "u": [
+        0.17,
+        0.26
+       ]
+      },
+      "shin in body_bits": {
+       "s": 0.099,
+       "cm": 5,
+       "u": [
+        0.19,
+        0.21
+       ]
+      },
+      "thigh in body_bits": {
+       "s": 0.033,
+       "cm": 3.3,
+       "u": [
+        0.23,
+        0.23
+       ]
+      },
+      "trunk in body_black": {
+       "s": 0.132,
+       "cm": 6.8,
+       "u": [
+        0.51,
+        0.53
+       ]
+      },
+      "trunk in body_chrome": {
+       "s": 0.099,
+       "cm": 5.4,
+       "u": [
+        0.51,
+        0.52
+       ]
+      }
+     }
+    }
+   ],
+   "touch": {
+    "town": {},
+    "he": 4.3,
+    "veh": 0,
+    "other": 0,
+    "walked": 841,
+    "ev": [
+     "he -18.9,-110.6 0.67 6.9",
+     "he -43,-141.9 0.63 6.9",
+     "he -18.7,-110.9 0.6 6.9",
+     "he -71,-162.7 0.53 6.9",
+     "he -58.1,-149.8 0.43 6.8",
+     "he 59.8,-162.3 0.37 6.9"
+    ],
+    "cab": [
+     "seated  thigh unnamed BufferGeometry in the scene 1.07 6.9",
+     "climbing out  thigh body_console_grey < vglb:body < A bulldozer < A bulldozer 0.43 6.9",
+     "climbing in  thigh body_console_grey < vglb:body < A bulldozer < A bulldozer 0.37 6.9",
+     "climbing in  shin body_paint_blue < vglb:body < A low-loader: a heavy-haul tra 0.3 5"
+    ],
+    "on": []
+   },
+   "alone": true
+  }
+ }
+}

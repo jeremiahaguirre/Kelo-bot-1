@@ -557,3 +557,17 @@ describe('a reach starts from his hand as drawn', () => {
     assert.ok(r.off < 0.03, `the reach eased from ${r.off} units off where his hand is in his own frame`);
   });
 });
+
+describe('the gas for a weld (BUG-803)', () => {
+  const ask = body => { const ctx = setup(); runInCtx(ctx, 'var ITEM_MODEL_RULES = [], hasItem = re => ownedItemNames().find(n => re.test(n)) || null;'); loadScript(ctx, 'js/groundwork.js'); runInCtx(ctx, `var __kept = {}; keptInWorkshop = n => __kept[n] || 0; state.weldSetup = null;`); return JSON.parse(runInCtx(ctx, `JSON.stringify((() => { ${body} })())`)); };
+  const HP = 'A cylinder of high-purity argon', OWN = 'A 100% argon shielding gas cylinder';
+  it("the metal printer's argon, set down at its machine, is not his welding gas: it is missing, and one of his own is not", () => {
+    const r = ask(`const gas = WELD_CONSUMABLES.mig.aluminium.find(m => m.role === 'gas'), plan = { consumables: [gas] }, miss = () => missingForJob('x', { tools: [], materials: [gas] }).map(m => m.ask);
+      state.toolInventory = ['${HP}']; __kept['${HP}'] = 1; const at = [weldGear(plan).gas.name, miss()]; state.toolInventory.push('${OWN}'); return [at, [weldGear(plan).gas.name, miss()]];`);
+    assert.deepEqual(r, [[null, [OWN]], [OWN, []]]);
+  });
+  it('a second copy the machine does not hold, and the one on the welder, do count', () => {
+    const r = ask(`const gas = WELD_CONSUMABLES.mig.aluminium.find(m => m.role === 'gas'); __kept['${HP}'] = 1; state.toolInventory = ['${HP}', '${HP}']; const two = gas.has(); state.toolInventory = ['${HP}']; state.weldSetup = { cylinder: '${HP}' }; return [two, gas.has()];`);
+    assert.deepEqual(r, [HP, HP]);
+  });
+});

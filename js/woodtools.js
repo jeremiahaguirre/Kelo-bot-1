@@ -21,7 +21,7 @@ const WOOD_TOOL_HOME = {
 // The two clamps against the assembly table's end: standing on the floor, leaning on the top's edge
 const WOOD_CLAMP_HOME = [-0.09, 0.09].map(z => ({ at: [-0.648, 0.379, z], x: [0.075, 0.9972, 0], y: [-0.9972, 0.075, 0] }));
 const WOOD_TOOL_FOR = { measure: 'rule', saw: 'saw', pare: 'chisel', sand: 'block', plane: 'plane' };
-const WOOD_TOOL_STAND = { saw: 0.56, block: 0.45, chisel: 0.45, plane: 0.44, rule: 0.45 };   // (how far in front of the board he stands, metres)
+const WOOD_TOOL_STAND = { saw: 0.56, block: 0.50, chisel: 0.50, plane: 0.50, rule: 0.50 };   // (how far in front of the board he stands, metres: bent over it from 0.45 his chest was 4 cm in the bench's edge, all the while he pared and planed, BUG-806)
 const _wtA = new THREE.Vector3(), _wtB = new THREE.Vector3(), _wtC = new THREE.Vector3(), _wtM = new THREE.Matrix4(), _wtN = new THREE.Matrix4(), _wtQ = new THREE.Quaternion(), _wtS = new THREE.Vector3();
 
 // One tool of its own, joined per material, or null while the model is not there
@@ -112,7 +112,9 @@ function woodToolBend(t) {
       };
     }
 // Taken from where it lies: he stands before it, his hands go to its grips, it comes up with them
-async function woodToolTake(ctx, t, hands, standZ = 0.47) {
+// (the bench's edge is 0.31 m from its middle, his trunk 0.2 deep: from 0.47 he stood 4 cm in it, upright too, with every tool he took or laid back, BUG-806)
+const WOOD_TOOL_TAKE = 0.52;
+async function woodToolTake(ctx, t, hands, standZ = WOOD_TOOL_TAKE) {
       const def = ctx.def, g = t.userData.grips, F = ctx.model.userData.glb;
       t.updateWorldMatrix(true, true);
       const a = F.worldToLocal(g.r.getWorldPosition(new THREE.Vector3())), b = g.l ? F.worldToLocal(g.l.getWorldPosition(new THREE.Vector3())) : a;
@@ -188,6 +190,15 @@ function woodToolStroke(t, kind, O, f, L, T, tt, k) {
       woodToolAt(t, at(0.05 * e, 0, 0), f);
       return { shift: 0, chips: false, x: 0 };
     }
+// Where along the bench (its own metres) his two hands are at this tool's work: before them he stands, not before the middle of the board. The chisel lies along the
+// board with both hands on its handle's side: from the middle he leaned over to them as far as he can, 0.5 rad, and his chest was in the bench's edge (BUG-806)
+function woodToolHandsX(ctx, t, name, O, f, L, T) {
+      const g = t.userData.grips, at = t.position.clone(), q = t.quaternion.clone(), sc = t.scale.clone();
+      woodToolStroke(t, name, O, f, L, T, 0, 0); t.updateWorldMatrix(true, true);
+      const F = ctx.model.userData.glb, xs = [g.r, g.l].filter(Boolean).map(n => F.worldToLocal(n.getWorldPosition(new THREE.Vector3())).x);
+      t.position.copy(at); t.quaternion.copy(q); t.scale.copy(sc); t.updateWorldMatrix(true, true);
+      return xs.reduce((a, v) => a + v, 0) / xs.length;
+    }
 // One step of the bench work with its tool: taken off the bench, used on the board, laid back. False: no tool for it here
 async function woodToolWork(ctx, title, speech, kind, ms, target) {
       const name = WOOD_TOOL_FOR[kind], u = ctx.model && ctx.model.userData, t = name && u && u.tools && u.tools[name], def = ctx.def;
@@ -197,7 +208,7 @@ async function woodToolWork(ctx, title, speech, kind, ms, target) {
       const F = u.glb, box = new THREE.Box3().setFromObject(target), O = new THREE.Vector3(), f = Math.atan2(-Math.sin(def.at.ry || 0), -Math.cos(def.at.ry || 0));
       box.getCenter(O); O.y = box.max.y;
       const size = box.getSize(new THREE.Vector3()), across = Math.abs(Math.cos(f)) > 0.7, L = (across ? size.x : size.z) / WOOD_U, T = size.y / WOOD_U;
-      const c = F.worldToLocal(O.clone()), work = woodAt(def, c.x, c.z + WOOD_TOOL_STAND[name]), look = woodAt(def, c.x, c.z);
+      const c = F.worldToLocal(O.clone()), sx = name === 'chisel' ? woodToolHandsX(ctx, t, name, O, f, L, T) : c.x, work = woodAt(def, sx, c.z + WOOD_TOOL_STAND[name]), look = woodAt(def, sx, c.z);
       let working = false;
       const hx = name === 'saw' ? 0.02 : Math.min(0.24, L / 2 - 0.05);
       const hold = q => (working ? q.set(O.x + hx * Math.cos(f) * WOOD_U, O.y, O.z - hx * Math.sin(f) * WOOD_U) : null);

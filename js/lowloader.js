@@ -1300,9 +1300,16 @@ function llSideOff(ll) {
 // 3.6 u. Loaded, the rig's footprint is the machine's too: live, the first chain spot was against it and his walk
 // ended 11.7 u away.
 // Beside the deck, level with a machine on it, on its door's side, at the rig's working distance (llSideOff)
+// The line of its deck: the trailer's, not the tractor's. Bent by 0.1 rad where it stopped, the deck's end is 1.7 u off the tractor's line: at the levers
+// beside that he stood before the ramps, and the excavator stayed on the deck, waiting for him (BUG-801). at(along): the point of it, along in units from the rig's origin
+function llDeckLine(ll) {
+      const m = typeof vehicleMeshes !== 'undefined' ? vehicleMeshes[ll.id] : null, a = ll.rotY || 0, h = a + ((m && m.userData && m.userData.llArtic) || 0), K = LL_KINGPIN * HV_U;
+      const fx = Math.cos(h), fz = -Math.sin(h), kx = ll.x + Math.cos(a) * K, kz = ll.z - Math.sin(a) * K;
+      return { h, fx, fz, at: along => ({ x: kx + fx * (along - K), z: kz + fz * (along - K) }) };
+    }
 function llDeckSideSpot(ll, v) {
       const cm = vehicleMeshes[v.id], c = cm ? { x: cm.position.x, z: cm.position.z } : { x: v.x, z: v.z };
-      const fx = Math.cos(ll.rotY || 0), fz = -Math.sin(ll.rotY || 0), b = boardingSpot(v);
+      const { fx, fz } = llDeckLine(ll), b = boardingSpot(v);
       const s = (b.x - c.x) * fz - (b.z - c.z) * fx < 0 ? -1 : 1, off = llSideOff(ll);
       return llClearSide({ x: c.x + fz * s * off, z: c.z - fx * s * off }, fz * s, -fx * s);
     }
@@ -1405,9 +1412,9 @@ async function llTelescope(ll, to, plain) {
 // then the other side: the chain goes over the deck. (Between the rig and the end of the track there was no way for him: the excavator stayed on it unchained)
 const LL_CHAIN_STEPS = [0, 2.5, -2.5, 5, -5];
 function llBesideSpots(ll, along, side) {
-      const fx = Math.cos(ll.rotY || 0), fz = -Math.sin(ll.rotY || 0), out = [];
+      const { fx, fz, at } = llDeckLine(ll), out = [];
       for (const s of [side, -side]) for (const d of LL_CHAIN_STEPS) {
-        const a = along + d, w = s * llSideOff(ll), q = llClearSide({ x: ll.x + fx * a + fz * w, z: ll.z + fz * a - fx * w }, fz * s, -fx * s);
+        const p = at(along + d), w = s * llSideOff(ll), q = llClearSide({ x: p.x + fz * w, z: p.z - fx * w }, fz * s, -fx * s);
         out.push({ ...q, over: s !== side });
       }
       return out;
@@ -1460,6 +1467,18 @@ function llRunClear(ll, p, h, n, high = 0) {
       for (let k = 0; k <= n; k += 2.5) if (llDrawnNear(ll, p.x + Math.cos(h) * k, p.z - Math.sin(h) * k, LL_DRAWN + 0.2, true, high)) return false;
       return true;
     }
+// Ground no rig drives on: too steep or under water, beyond the route grid too (there only the sea was asked for)
+function llBadGround(x, z) { return (typeof drvBadGround === 'function' && drvBadGround(x, z)) || (typeof drvOffGridGrade === 'function' && typeof drvCell === 'function' && drvCell(x, z) < 0 && drvOffGridGrade(x, z)); }
+// A straight run of n units from p along the heading h on ground it drives on, under both its sides. (Only what stands in the way was asked: to a
+// place in the quarry the run-in of the loaded rig began up on the rock west of the pit, and it dropped 2.2 u off it in one frame, BUG-785)
+const LL_GROUND = { step: 1.5, half: 1.6 };   // units
+function llRunLevel(p, h, n) {
+      const fx = Math.cos(h), fz = -Math.sin(h);
+      for (let k = 0; ; k = Math.min(n, k + LL_GROUND.step)) {
+        for (const s of [0, LL_GROUND.half, -LL_GROUND.half]) if (llBadGround(p.x + fx * k + fz * s, p.z + fz * k - fx * s)) return false;
+        if (k >= n) return true;
+      }
+    }
 // Where the rig can stand to let a machine down at foot, for each of these headings [{ d: its stop, w: the start of its straight run in, h }]: room
 // for the run, and past the stop to the tractor's nose (LL_NOSE). gl: how far past the ramps the machine stands
 // (what is within 2.2 u of a spot, by squares, as long as everything stands where it stood: a place is asked for hundreds of times in a row)
@@ -1481,7 +1500,7 @@ function llUnloadPoses(ll, foot, gl, heads, run, look, v) {
       for (const h of heads) {
         const fx2 = Math.cos(h), fz2 = -Math.sin(h), ft = { x: foot.x + fx2 * gl, z: foot.z + fz2 * gl };
         const d = { x: ft.x - fx2 * rampFoot, z: ft.z - fz2 * rampFoot }, w = { x: d.x - fx2 * run, z: d.z - fz2 * run };
-        if ([0, 0.25, 0.5, 0.75, 1].every(k => openAt(d.x + (w.x - d.x) * k, d.z + (w.z - d.z) * k)) && [LL_NOSE / 2, LL_NOSE].every(k => openAt(d.x + fx2 * k, d.z + fz2 * k)) && (!look || llRunClear(ll, w, h, Math.hypot(d.x - w.x, d.z - w.z) + LL_NOSE, high))) out.push({ d, w, h });
+        if ([0, 0.25, 0.5, 0.75, 1].every(k => openAt(d.x + (w.x - d.x) * k, d.z + (w.z - d.z) * k)) && [LL_NOSE / 2, LL_NOSE].every(k => openAt(d.x + fx2 * k, d.z + fz2 * k)) && llRunLevel(w, h, Math.hypot(d.x - w.x, d.z - w.z) + LL_NOSE) && (!look || llRunClear(ll, w, h, Math.hypot(d.x - w.x, d.z - w.z) + LL_NOSE, high))) out.push({ d, w, h });
       }
       return out;
     }
@@ -1563,8 +1582,10 @@ async function llPlaceForRun(ll, v, K, foot, gl, here, far) {
       const poses = (list, run, at = foot) => llUnloadPoses(ll, at, gl, list, run, true, v);
       // (easy: with LL_EASY to spare on both sides all the way. A place it only gets to by a hair is the last choice: the paver's haul to a road by the
       // Workshop was held by the street lamp at (59, -41) at every try, BUG-572)
+      const late = () => K.most > 0 && performance.now() - far.at > K.most;
       const pick = async (list, how) => {
         for (const q of list) {
+          if (late()) return null;
           if (!(await llWayOut(ll, q.d, q.h, how === 'turns'))) continue;
           const to = { x: q.w.x, z: q.w.z, h: q.h + Math.PI / 2 };
           const route = how === 'turns' ? await llRouteTo(ll, here, to) : [to]; if (how === 'turns') to.shunt = true;
@@ -1595,9 +1616,11 @@ async function llPlaceForRun(ll, v, K, foot, gl, here, far) {
         return null;
       }
       let near = null;
+      // (the one found while the rig was fetched, before all others)
+      if (K.place) { const P = await pick([K.place], 'just'); if (P) return P; }
       for (const how of ['easy', 'just']) {
         let P = await pick(list, how);
-        if (!P) for (const c of near = near || await drops()) if ((await on(c)) && (P = await drop(c, how))) break;
+        if (!P && !late()) for (const c of near = near || await drops()) if (late() || ((await on(c)) && (P = await drop(c, how)))) break;
         if (P) return P;
       }
       return null;
@@ -1690,8 +1713,16 @@ async function llCarryRun(v, ll, K) {
           } else if (!ok(P) && ok(Q)) P = Q;
         }
         const { back, face, ffx, ffz, spot, via, fwd } = P;
+        // (no place by the site to let it down: it is not loaded at all. Known by now, or once the rig has come)
+        const none = async wait => {
+          const A = K.ahead; if (!A || (!wait && !A.done)) return false; if (!A.done) await A.ready;
+          if (A.place) K.place = A.place; if (A.place || A.failed) return false;
+          state.speechBubble = `The low-loader gets in nowhere near ${to.name} with the ${plain(v)} on it, so it goes there on its own tracks. Slowly.`; maintNote('lowloader-no-place-ahead', { id: v.id }); return true;
+        };
+        if (await none(false)) return 'tracks';
         maintNote('lowloader-start', { id: v.id, ll: ll.id, spot: [+spot.x.toFixed(1), +spot.z.toFixed(1)], via: [+via.x.toFixed(1), +via.z.toFixed(1)], fwd: [+fwd.x.toFixed(1), +fwd.z.toFixed(1)], back });
         if ((await driveVehicle(ll, fwd, `Bringing the low-loader to the ${plain(v)}`, { rotY: face, via })) === false) { return K.fail(); }
+        if (await none(true)) return 'tracks';
         // back in the cab, and straight back to the loading spot, slowly, mirrors on the ramps
         state.targetPos = boardingSpot(ll); await waitForArrival(60000);
         // (only from where the drive really stopped on the run-in line: within 1.5 units of it, past the loading
@@ -1796,9 +1827,15 @@ async function llCarryRun(v, ll, K) {
       const heads = llHeadsAt(foot, K.heads || [0, Math.PI]);
       const poses = (list, run, look, at = foot) => llUnloadPoses(ll, at, gl, list, run, look, v);
       const long = LL_RUN_IN - rampFoot, first = poses(heads, long, true);
+      // (let down where the rig stands now: the trailer straight behind it, room for the machine at the ramps' foot, and a way on from there on its own tracks)
+      const downHere = async () => {
+        const a = ll.rotY || 0, x = ll.x + Math.cos(a) * (rampFoot - gl), z = ll.z - Math.sin(a) * (rampFoot - gl);
+        return K.drops && Math.hypot(x - foot.x, z - foot.z) < (K.reach || Infinity) - 1 && Math.abs(m.userData.llArtic || 0) <= 0.2 && !llUnderHall(x, z) && llStandsFree(v, x, z, a + Math.PI / 2) && (await llTracksOn(v, { x, z, r: 1 }, foot)) ? { x, z } : null;
+      };
       let P = null;
       if (K.heads && typeof articWayJob === 'function' && typeof drvCell === 'function') {
-        P = await llPlaceFor(ll, v, K, foot, gl, { x: ll.x, z: ll.z, h: (ll.rotY || 0) + Math.PI / 2 });
+        // (left on the deck from another time and it could come down here: looked for no longer than LL_DECK_MS. He stood 285 s over it with the paver up there, and let it down here then, BUG-821)
+        P = await llPlaceFor(ll, v, loaded && !K.most && (await downHere()) ? Object.assign({}, K, { most: LL_DECK_MS }) : K, foot, gl, { x: ll.x, z: ll.z, h: (ll.rotY || 0) + Math.PI / 2 });
         maintNote('lowloader-unload-place', { id: v.id, way: Boolean(P), rotY: P ? +P.h.toFixed(2) : null, run: P ? Math.round(Math.hypot(P.d.x - P.w.x, P.d.z - P.w.z)) : null });
       }
       // (on the deck, and no place to let it down any more: with it to the rig's own place then, off the road, and from there another time)
@@ -1811,28 +1848,25 @@ async function llCarryRun(v, ll, K) {
       }
       P = P || first[0] || poses(heads, long, false)[0];
       if (P) { dest = P.d; via = P.w; headRot = P.h; }
-      // (let down where the rig stands now: the trailer straight behind it, room for the machine at the ramps' foot, and a way on from there on its own tracks)
-      const downHere = async () => {
-        const offX = ll.x + Math.cos(ll.rotY || 0) * (rampFoot - gl), offZ = ll.z - Math.sin(ll.rotY || 0) * (rampFoot - gl);
-        return K.drops && Math.hypot(offX - foot.x, offZ - foot.z) < (K.reach || Infinity) - 1 && Math.abs(m.userData.llArtic || 0) <= 0.2 && !llUnderHall(offX, offZ) && llStandsFree(v, offX, offZ, (ll.rotY || 0) + Math.PI / 2) && (await llTracksOn(v, { x: offX, z: offZ, r: 1 }, foot)) ? { x: offX, z: offZ } : null;
-      };
-      // (no way out of where it stands with the load, its nose 12 u from the fuel depot: it is let down there. It stayed chained on the deck for good, every next try the same, 24 u from its own bay, BUG-818)
-      const stay = !dest && K.mustOpen && !first.length && loaded ? await downHere() : null;
-      if (!dest && K.mustOpen && !stay) { maintNote('lowloader-no-room', { id: v.id, at: [+foot.x.toFixed(1), +foot.z.toFixed(1)] }); state.speechBubble = `There's no straight open run for the low-loader by ${to.name}. The ${plain(v)} stays where it is.`; return K.fail(); }
-      if (!dest && !stay) { const h = 0; dest = { x: foot.x - rampFoot, z: foot.z }; via = { x: dest.x - LL_RUN_IN, z: dest.z }; headRot = h; }
+      // (no place for it, or no way there for the loaded rig, its nose 12 u from the fuel depot, and the machine is on the deck: down it comes here, and on by itself.
+      // It stayed up there for good, every next try the same, 24 u from its own bay, BUG-807, 818)
+      const stay = !dest && K.mustOpen ? await downHere() : null;
+      if (stay) { dest = { x: ll.x, z: ll.z }; headRot = ll.rotY || 0; maintNote('lowloader-down-here', { id: v.id, at: [+stay.x.toFixed(1), +stay.z.toFixed(1)] }); }
+      if (!dest && K.mustOpen) { maintNote('lowloader-no-room', { id: v.id, at: [+foot.x.toFixed(1), +foot.z.toFixed(1)] }); state.speechBubble = `There's no straight open run for the low-loader by ${to.name}. The ${plain(v)} stays where it is.`; return K.fail(); }
+      if (!dest) { const h = 0; dest = { x: foot.x - rampFoot, z: foot.z }; via = { x: dest.x - LL_RUN_IN, z: dest.z }; headRot = h; }
       let drove;
       // (still his job: the tow holds isPracticing, js/maintenance.js; run 10 found it cleared by the time of the
       // haul and the place-noticing walk, js/plants.js noticeNewPlaces, took him off across the yard)
       state.isPracticing = true;
       type.speed = speed0 * LL_LOADED_SPEED;
-      try { drove = stay ? false : await driveVehicle(ll, dest, `Hauling the ${plain(v)} to ${to.name} on the low-loader`, { rotY: headRot, via }); } finally { type.speed = speed0; }
-      if (!stay) maintNote('tow-arrive', { id: v.id, towOff: +Math.hypot(ll.x - dest.x, ll.z - dest.z).toFixed(2), lowloader: true });
+      try { drove = stay ? true : await driveVehicle(ll, dest, `Hauling the ${plain(v)} to ${to.name} on the low-loader`, { rotY: headRot, via }); } finally { type.speed = speed0; }
+      maintNote('tow-arrive', { id: v.id, towOff: +Math.hypot(ll.x - dest.x, ll.z - dest.z).toFixed(2), lowloader: true });
       // (there, but across it: let down from there the machine stands 33 u from its place. The heading counts too)
       const askew = K.heads ? Math.abs(Math.sin(((ll.rotY || 0) - headRot) / 2)) > 0.2 : false;
       const short = drove === false || askew || Math.hypot(ll.x - dest.x, ll.z - dest.z) > 4 || Math.abs(m.userData.llArtic || 0) > 0.2;
       // (stopped short with the trailer straight behind it, and the machine can go on from there by itself: down it comes. It stayed on the
       // deck, and every next try stopped at the same place, BUG-572)
-      const here = stay || (short ? await downHere() : null);
+      const here = short ? await downHere() : null;
       if (here) maintNote('lowloader-drop-here', { id: v.id, at: [+here.x.toFixed(1), +here.z.toFixed(1)] });
       if (short && !here) {
         state.speechBubble = `The low-loader stopped short of ${to.name}. The ${plain(v)} stays chained on it; I'll finish the haul later.`;
@@ -1840,9 +1874,9 @@ async function llCarryRun(v, ll, K) {
         return K.fail();
       }
       // 6. off again, backwards: ramps down, chains off, down the ramps (on the winch's brake, or crawling)
-      const f2x = Math.cos(ll.rotY || 0), f2z = -Math.sin(ll.rotY || 0);
+      const { h: deckH, fx: f2x, fz: f2z } = llDeckLine(ll);
       const rear = (llDeckRear(ll) - 0.8) * HV_U;
-      state.moodTitle = `Unloading the ${plain(v)} at ${to.name}`;
+      state.moodTitle = stay ? `Letting the ${plain(v)} down again` : `Unloading the ${plain(v)} at ${to.name}`;
       if (!(await llGoBeside(ll, rear, 1))) { maintNote('lowloader-not-there', { id: v.id, step: 'unload ramps down', off: +llGoOff.toFixed(2), at: [+state.botPos.x.toFixed(1), +state.botPos.z.toFixed(1)] }); return K.fail(); }
       state.speechBubble = 'Ramps down.';
       await lowloaderRampsTo(ll, 'down', 2600);
@@ -1851,7 +1885,7 @@ async function llCarryRun(v, ll, K) {
       if (m.userData.chains) m.userData.chains.visible = false;
       delete R.tied;
       const ramp = lowloaderRampPath(ll, v), path = [{ x: cm.position.x, z: cm.position.z, y: cm.position.y }, ramp[1], ramp[0], lowloaderGroundEnd(ll, v, ramp)];
-      const rotY = (ll.rotY || 0) + (R.loadedBack ? Math.PI : 0);
+      const rotY = deckH + (R.loadedBack ? Math.PI : 0);
       const crawl = K.crawl;
       state.speechBubble = crawl ? `Down the ramps under its own power, slowly.` : `Easing the ${plain(v)} down the ramps on the winch brake.`;
       // (marked in the save: a reload part way down puts it on the ground at the foot of the ramps)
@@ -1959,6 +1993,17 @@ function llStandsFree(v, x, z, h) {
       const s = drvSize(v, cm); return vsPoseHits(v, x, z, h, { len: s.len, half: s.half, cx: s.cx || 0 }, 0.1) === 0;
     }
 async function llLookOver(p) { if (typeof vsLandAgain === 'function') await vsLandAgain(p.x - LL_LAND, p.z - LL_LAND, p.x + LL_LAND, p.z + LL_LAND); }
+// Is there a place by the new site that the rig, loaded where this loading place has it, gets in to and out of? Looked for while the machine is brought out, for so long at
+// the most (ms). { done, place }. He loaded the paver first and looked then: near a road by the Workshop there is none, he stood for four minutes, gave up with it on
+// the deck, and did the same at every try; the road was never paved (BUG-807)
+const LL_AHEAD_MS = 90000, LL_DECK_MS = 20000;
+function llLookAhead(ll, v, to, place) {
+      if (typeof articWayJob !== 'function' || typeof drvCell !== 'function' || !vehicleMeshes[v.id]) return null;
+      const A = { done: false, place: null }, q = llLoadSide(v, place, Boolean(place.back)), foot = { x: to.x, z: to.z };
+      const K = { foot, atGround: true, heads: LL_TRANSPORT_HEADS, mustOpen: true, drops: true, most: LL_AHEAD_MS }, gl = parkBody(v, vehicleMeshes[v.id]).len / 2 + 0.8 * HV_U;
+      A.ready = llPlaceFor(Object.assign({}, ll, { load: v.id }), v, K, foot, gl, { x: q.spot.x, z: q.spot.z, h: q.face + Math.PI / 2, straight: true }).then(P => { A.place = P || null; }, () => { A.failed = true; }).then(() => { A.done = true; return A; });
+      return A;
+    }
 const LL_HAUL_LEAST = 70;   // units: the loading alone takes four minutes
 const LL_TRACKS_SHARE = 2 / 3;   // of the way to the site (that haul: 0.73 at the least; the excavator with LA: 0.61)
 async function llTransportRun(v, to, job) {
@@ -1987,7 +2032,7 @@ async function llTransportRun(v, to, job) {
       if (typeof savePersistentBrainState === 'function') savePersistentBrainState();
       await llLookOver(to);
       // (not on the rig yet: out on its tracks to where the rig can load it, if it can't where it stands)
-      let side = null, heading = null;
+      let side = null, heading = null, ahead = null;
       if (ll.load !== v.id && !v.llHaul.onLowloader) {
         const place = await llLoadPlace(v, ll, to);
         // (none, or only so far off that it is most of the way to the site on its tracks already: all the way on its tracks then, as the
@@ -2001,6 +2046,7 @@ async function llTransportRun(v, to, job) {
           delete v.llHaul;
           return true;
         }
+        ahead = llLookAhead(ll, v, to, place);
         if (place.move) {
           maintNote('lowloader-load-place', { id: v.id, at: [+place.x.toFixed(1), +place.z.toFixed(1)], rotY: +place.rotY.toFixed(2) });
           if ((await driveVehicle(v, { x: place.x, z: place.z }, `Bringing the ${plain(v)} out to where the low-loader can load it`, { rotY: place.rotY, ownPower: true })) === false) { delete v.llHaul; return false; }
@@ -2014,7 +2060,8 @@ async function llTransportRun(v, to, job) {
         if (Math.abs(dh) > Math.PI / 2) { side = side === 'back' ? 'front' : 'back'; maintNote('lowloader-load-flip', { id: v.id, dh: +dh.toFixed(2), side }); }
         else if (Math.abs(dh) > 0.5) maintNote('lowloader-load-heading', { id: v.id, dh: +dh.toFixed(2) });
       }
-      const r = await llCarryRun(v, ll, { rec: v.llHaul, to: dest, foot: { x: to.x, z: to.z }, atGround: true, heading, heads: LL_TRANSPORT_HEADS, mustOpen: true, drops: true, crawl: true, ride: true, plain, side, fail: () => 'failed' });
+      const r = await llCarryRun(v, ll, { rec: v.llHaul, to: dest, foot: { x: to.x, z: to.z }, atGround: true, heading, heads: LL_TRANSPORT_HEADS, mustOpen: true, drops: true, crawl: true, ride: true, plain, side, ahead, fail: () => 'failed' });
+      if (r === 'tracks') { delete v.llHaul; if (typeof savePersistentBrainState === 'function') savePersistentBrainState(); return true; }   // (no place to let it down: all the way by itself)
       // (stopped part way: still chained on the deck, the record stays and the next move carries on from there;
       // anything else, it is where it stood and the record goes)
       if (r !== 'carried') {
@@ -2077,7 +2124,7 @@ async function llLoadPlace(v, ll, dest, look = true, plain = false, far = false)
       // (the same tests as drvSpotBlocked, with the other machines listed once and each spot (to 0.5 u) worked out once)
       const others = me && typeof drvOtherVehicles === 'function' ? drvOtherVehicles(me) : [], memo = new Map();
       const asRig = f => { const was = typeof railBridgeForMotor === 'function' && railBridgeForMotor(true); try { return f(); } finally { if (typeof railBridgeForMotor === 'function') railBridgeForMotor(was); } };
-      const by = me && typeof worldObstacles !== 'undefined' ? typeof obstacleSquares === 'function' ? obstacleSquares(worldObstacles, 0.4) : () => worldObstacles : null, blocked = (x, z) => !llOffRunway(x, z) || drvBadGround(x, z) || (by !== null && by(x, z).some(o => !(o.parkedMachine && (o.parkedMachine === ll.id || o.parkedMachine === v.id)) && obstacleProbe(o, x, z).d < 0.4)) || others.some(b => drvInBox(b, x, z, 0.4));
+      const by = me && typeof worldObstacles !== 'undefined' ? typeof obstacleSquares === 'function' ? obstacleSquares(worldObstacles, 0.4) : () => worldObstacles : null, blocked = (x, z) => !llOffRunway(x, z) || llBadGround(x, z) || (by !== null && by(x, z).some(o => !(o.parkedMachine && (o.parkedMachine === ll.id || o.parkedMachine === v.id)) && obstacleProbe(o, x, z).d < 0.4)) || others.some(b => drvInBox(b, x, z, 0.4));
       const open1 = (x, z) => {
         if (!me) return llOffRunway(x, z) && (typeof openGroundAt === 'function' ? openGroundAt(x, z, 2.2) : (typeof obstacleClearAt !== 'function' || obstacleClearAt(x, z, 2.2)));
         const k = Math.round(x * 2) * 100003 + Math.round(z * 2);

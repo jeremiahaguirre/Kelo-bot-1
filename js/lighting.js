@@ -174,7 +174,7 @@ const KELO_LIGHTING = {
     weldShop: 5,                               // multiplies the weld studio's shop light (weldstudio.js)
     workshopBay: { intensity: 30, distance: 18, decay: 1.6 },  // the Workshop's LED high-bays: shop floor 1 and the north wing (workshopbuilding.js)
     hangarBay: { intensity: 46, distance: 24, decay: 1.6 },    // the hangar's high-bays (workshopbuilding.js)
-    companionNight: { intensity: 4.2, distance: 5.5, decay: 2 } // companion bot's bedside night-light (companions.js)
+    companionNight: { intensity: 1.6, distance: 5.5, decay: 2 } // companion bot's bedside night-light (companions.js)
   }
 };
 

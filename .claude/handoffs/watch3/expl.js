@@ -1,0 +1,9 @@
+try{ const N=(...a)=>window.__notes.push(a.join(' ')); const btn=m=>document.querySelector(`[data-explore-mode="${m}"]`).click(), key=(c,d)=>{ const t=document.body; t.dispatchEvent(new KeyboardEvent(d?'keydown':'keyup',{code:c,key:c.replace('Key','').toLowerCase(),bubbles:true})); };
+const hold=async(c,s)=>{ for(let i=0;i<s*2;i++){ key(c,true); await wait(500);} key(c,false); };
+const L=n=>{ const c=camera.position,t=controls.target; let hit=''; { const r=new THREE.Raycaster(t.clone().add(new THREE.Vector3(0,0.5,0)),c.clone().sub(t).normalize(),0,c.distanceTo(t)); } N('E',n,state.cameraMode,'lens',c.toArray().map(a=>a.toFixed(0)).join(),'target',t.toArray().map(a=>a.toFixed(0)).join(),'dist',c.distanceTo(t).toFixed(1),'over ground',(c.y-getAnalyticalGroundHeight(c.x,c.z)).toFixed(1)); };
+let last=null,big=0,bigAt=''; const was=renderWorld; setInterval(()=>{ const c=camera.position.clone(); if(last){const d=c.distanceTo(last); if(d>big){big=d;bigAt=window.__n||'';}} last=c; },33);
+const step=async(n,f)=>{ window.__n=n; big=0; state.moodTitle=n; await f(); L(n); N('most in a frame',n,big.toFixed(2)); };
+L('follow'); await step('explore',async()=>{btn('explore');await wait(3000);});
+await step('forward 25 s',()=>hold('KeyW',25)); await step('left 25 s',()=>hold('KeyA',25)); await step('back 60 s',()=>hold('KeyS',60)); await step('right 60 s',()=>hold('KeyD',60));
+await step('zoom out',()=>hold('Minus',6)); await step('zoom in',()=>hold('Equal',8)); await step('turn',()=>hold('KeyQ',4)); await step('follow again',async()=>{btn('follow');await wait(6000);}); await step('eyes',async()=>{btn('eyes');await wait(5000);}); await step('explore from eyes',async()=>{btn('explore');await wait(5000);}); await step('forward 5 s',()=>hold('KeyW',5)); await step('follow at last',async()=>{btn('follow');await wait(6000);});
+}catch(e){window.__notes.push('ERR '+e.stack);} window.__over=true; return 1;

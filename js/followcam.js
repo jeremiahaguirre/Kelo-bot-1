@@ -226,7 +226,16 @@ function fcamLensInRoom(x0, x1, z0, z1, top, was) {
 }
 
 // Solid for the lens: drawn and not see-through, or see-through only because it is faded here
-function fcamSolid(o) { return fcamFades.has(o) || exploreArmShownSolid(o); }
+function fcamSolid(o) { return fcamFades.has(o) || exploreArmShownSolid(o) || (fcamCabPane(o) && fcamShown(o)); }
+// A window of something on wheels. What is see-through is nothing to the lens, and as he ran back along the mixer from the farm's gate it slid over the bonnet, in through the
+// windscreen, and for two seconds the picture was the inside of the cab. It stays outside
+const fcamPanes = new WeakMap(), fcamShown = o => { for (let p = o; p; p = p.parent) if (!p.visible) return false; return true; };
+function fcamCabPane(o) {
+  if (!/_(glass|windshield)$/.test(o.name)) return false;
+  let is = fcamPanes.get(o); if (is) return true;
+  if (typeof vehicleMeshes !== 'undefined') for (let p = o.parent; p && !is; p = p.parent) for (const id in vehicleMeshes) if (vehicleMeshes[id] === p) { is = true; break; }
+  if (is) fcamPanes.set(o, true); return Boolean(is);
+}
 function fcamIsOwn(o) {
   if (typeof fcamRig !== 'undefined' && fcamRig.root && fcamRigOwns(o)) return true;
   if (!fcamOwn) return false;
@@ -423,6 +432,7 @@ fcamCast.open = (a, b) => {
 };
 // Los Angeles's buildings are whole blocks in one mesh, too big for the list: their boxes stand for them
 let fcamBoxes = [];
+const FCAM_ROOF_DOWN = 0.9;   // what the lens looks at is 1.8 over the floor he stands on: nearer to a roof than this he goes down through it, he does not stand on it
 function fcamBoxCast(o, d, near, far) {
   let best = Infinity;
   for (const b of fcamBoxes) {
@@ -454,7 +464,8 @@ function fcamGather(T, reach) {
   const L = fcamView.on ? fcamView.p : null;
   if (typeof laInLaArea === 'function' && laInLaArea(T.x, T.z) && typeof laCamBuildingBoxes === 'function') {
     fcamBoxes = laCamBuildingBoxes().filter(b => Math.abs(b.x - T.x) < b.hw + reach + 2 && Math.abs(b.z - T.z) < b.hd + reach + 2
-      && !(Math.abs(b.x - T.x) < b.hw && Math.abs(b.z - T.z) < b.hd && T.y < b.roof)
+      && !(Math.abs(b.x - T.x) < b.hw && Math.abs(b.z - T.z) < b.hd && T.y < b.roof + FCAM_ROOF_DOWN)
+      // (FCAM_ROOF_DOWN: down the footbridge's stairs into the station the box stood between them till the list was made again, and the lens shot in from 3.9 u to 1.7 and out, BUG-794)
       // (nor the one the lens is still in, coming out after him: it was held there and then cut across to him)
       && !(L && Math.abs(b.x - L.x) < b.hw + 0.4 && Math.abs(b.z - L.z) < b.hd + 0.4 && L.y < b.roof));
   }
@@ -845,6 +856,14 @@ function fcamPut(v, was, x, y, z) {
   v.set(was.x, was.y, was.z);
 }
 
+// The controls keep the lens above what it looks at (js/scene.js maxPolarAngle). Up a stair he is soon higher than the lens after him: they pushed it up in every frame,
+// that was taken for another view having had the camera, and what it looks at began anew each time and stayed where it was: he walked out of the picture for 1 to 2.5 s
+// on every stair (BUG-815). So far as the lens looks up, and no further, the limit gives way
+function fcamLookUp(free) {
+  const e = exploreCam, c = camera.position, t = controls.target; if (e.orbitUp === undefined) e.orbitUp = controls.maxPolarAngle; if (!(e.orbitUp > 0)) return;
+  controls.maxPolarAngle = free ? e.orbitUp : Math.min(Math.PI, Math.max(e.orbitUp, Math.atan2(Math.hypot(c.x - t.x, c.z - t.z), c.y - t.y) + 0.01));
+}
+
 // Where it looks from V.p, asked to look at (x, y, z): turned towards it no faster than FCAM_SWING
 const fcamSwingAt = { x: 0, y: 0, z: 0 };
 function fcamSwing(V, x, y, z, dt) {
@@ -957,6 +976,7 @@ function fcamFrame(dt) {
   fcamPut(controls.target, fcamPutLook, look.x, look.y, look.z);
   if (exploreCam.orbitMin === undefined) exploreCam.orbitMin = controls.minDistance;
   controls.minDistance = Math.min(exploreCam.orbitMin, camera.position.distanceTo(controls.target) * 0.98);
+  fcamLookUp();
   fcamFadeStep(T, dt);
 }
 
@@ -1604,6 +1624,7 @@ function fcamOpenYaw(yaw, dist, pitch) {
 
 // The view was given to something else (Explore, a flight, his eyes): start afresh next time
 function fcamLetGo() {
+  if (exploreCam.orbitUp !== undefined) fcamLookUp(true);
   const V = fcamView;
   V.on = false; V.wrote = null; V.trail.length = 0; V.last = null; V.turnTo = null; V.back = null; V.yawV = 0; V.bias = 0; V.lift = 0; V.tight = 0; V.seatS = null; V.seatOk = 0;
 }

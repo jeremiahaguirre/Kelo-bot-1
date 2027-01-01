@@ -65,3 +65,8 @@ describe('What is solid near him in a big world', () => {
     seen = 0; for (let i = 1; i < 160 && !seen; i++) { c.clock.t += 1100; if (Array.from(c.ctx.look(T, 6)).includes(arm)) seen = i; } assert.ok(seen && seen <= 110, 'arm ' + seen);
   });
 });
+it('the rail bridge\'s ramp walls are marked for the lens, its road is not (seven seconds of their far side as he got out of the tow truck)', () => {
+  const src = require('node:fs').readFileSync(require('node:path').join(__dirname, '..', 'js', 'railbridge.js'), 'utf8');
+  assert.match(src, /if \(name !== 'road'\) m\.userData\.lotWall = true;/);
+  const arm = require('node:fs').readFileSync(require('node:path').join(__dirname, '..', 'js', 'explore.js'), 'utf8'); assert.match(arm, /r > 200 \|\| !u\.lotWall && !u\.lotAt/);
+});

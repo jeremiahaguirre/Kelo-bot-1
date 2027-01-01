@@ -347,3 +347,19 @@ describe('down a wide stair (BUG-794)', { skip: !has }, () => {
   });
   it('up the same stair nothing is different', () => { const r = go(false); assert.ok(r.most <= 0.241, JSON.stringify(r)); });
 });
+describe('down a stair into one of LA\'s buildings (BUG-794)', { skip: !has }, () => {
+  it('its box no longer stands between them as he comes down through its roof; it does while he is on it, or beside it', () => {
+    const r = JSON.parse(run(`(() => { const keep = [exploreArmMeshes, fcamLook, fcamView.on];
+      globalThis.laInLaArea = () => true; globalThis.laCamBuildingBoxes = () => [{ x: 0, z: 0, hw: 15, hd: 20, roof: 7.8 }]; exploreArmMeshes = () => []; fcamLook = () => {}; fcamView.on = false;
+      const n = (x, y) => { fcamGather({ x, y, z: 0 }, 8); return fcamBoxes.length; }; try { return JSON.stringify([n(0, 7.8 + 1.8), n(0, 8.2), n(0, 7), n(17, 8.2)]); }
+      finally { [exploreArmMeshes, fcamLook, fcamView.on] = keep; delete globalThis.laInLaArea; delete globalThis.laCamBuildingBoxes; fcamBoxes = []; } })()`));
+    assert.deepEqual(r, [1, 0, 0, 1]);
+  });
+});
+describe('the windows of a parked vehicle', { skip: !has }, () => {
+  it('hold the lens; a see-through thing that is no window of one does not, nor a pane that is not drawn', () => {
+    const r = JSON.parse(run(`(() => { const mk = (name, parent) => ({ name, parent, visible: true, material: { transparent: true, opacity: 0.15 }, userData: {} }), car = { name: 'mixer', visible: true }, house = { name: 'shop', visible: true }; vehicleMeshes.__m = car;
+      try { const pane = mk('body_glass', car), off = mk('door_glass', car); off.visible = false; return JSON.stringify([pane, mk('shadow', car), mk('body_glass', house), off].map(o => fcamSolid(o))); } finally { delete vehicleMeshes.__m; } })()`));
+    assert.deepEqual(r, [true, false, false, false]);
+  });
+});

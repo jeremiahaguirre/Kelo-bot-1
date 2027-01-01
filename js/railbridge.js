@@ -339,6 +339,8 @@ function railBridgeRampMesh() {
         // (one wall round all the ramps, 359 u wide: js/solid.js leaves out what is wider than any building, and both he and what he drives
         // went through these walls)
         m.userData.solidWide = name !== 'road';
+        // (and too long for the lens's list, js/explore.js exploreArmLong: getting out of the tow truck beside it, seven seconds of the picture were its far side)
+        if (name !== 'road') m.userData.lotWall = true;
         g.add(m);
       });
       return g;

@@ -1,0 +1,7 @@
+// the boats with the same three spots on every build (they are thrown with dice, js/vehicles.js goBoating): is the time the dice's or the game's?
+const SEQ = { near: [-10, 30, -15, 31, 8, 30], far: [14, 30, -16, 28, 18, 32] };
+const one = (k, q) => ({ day: 200, hour: 9, run: `(async () => { const T = window.__clock, t0 = T.now, seq = ${JSON.stringify(SEQ[q].map((v, j) => (j % 2 ? (v - 14) / 18 : (v + 20) / 40)))}, gb = goBoating, hb = homeBayFor, lz = siteLakeZ, mr = Math.random, P = []; let i = 9;
+ goBoating = (...a) => { homeBayFor = (...b) => { const r = hb(...b); homeBayFor = hb; i = 0; Math.random = () => { const v = seq[i++]; if (i >= 6) Math.random = mr; return v; }; return r; }; return gb(...a); }; siteLakeZ = (x, z) => { const r = lz(x, z); if (i <= 6 && P.length < 6) P.push([x.toFixed(0), Math.min(36, r).toFixed(0)] + ''); return r; };
+ let row = 0, l = null; const I = setInterval(() => { const p = state.botPos, t = state.targetPos && [Math.round(state.targetPos.x), Math.round(state.targetPos.z)] + ''; if (state.riding && l) row += Math.hypot(p.x - l.x, p.z - l.z); l = { x: p.x, z: p.z }; }, 250);
+ const r = await takeTrip('${k}', 'lake'); clearInterval(I); Math.random = mr; goBoating = gb; siteLakeZ = lz; return ((T.now - t0) / 1000).toFixed(1) + ' s, rowed ' + row.toFixed(0) + ' u, dice used ' + i + ', ' + JSON.stringify(r); })()` });
+module.exports = {}; for (const k of ['rowboat', 'canoe', 'kayak']) for (const q of ['near', 'far']) module.exports['try:' + k + ' ' + q] = one(k, q);

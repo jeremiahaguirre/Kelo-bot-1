@@ -688,7 +688,8 @@ function buildCompanionBot3D() {
       const nightCfg = (typeof KELO_LIGHTING !== 'undefined' && KELO_LIGHTING.lamps && KELO_LIGHTING.lamps.companionNight)
         || { intensity: 2.8, distance: 4.5, decay: 1.5 };
       const nightLight = new THREE.PointLight(0xfbbf24, 0, nightCfg.distance, nightCfg.decay);
-      nightLight.position.set(0, 1.0, 0);
+      // (over the amber tip of its antenna, 1.32 up: at 1.0 it was inside its own white head, and on Medium at night the picture of him asleep was one white blaze)
+      nightLight.position.set(0.08, 1.62, -0.02);
       g.add(nightLight);
       g.scale.setScalar(1.1);
       const entry = state.unlockedFeatures && state.unlockedFeatures.friend;

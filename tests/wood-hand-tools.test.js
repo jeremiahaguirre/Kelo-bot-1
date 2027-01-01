@@ -44,12 +44,14 @@ describe('Woodshop hand tools', () => {
       boxes.forEach(r => { if (r.n > q.n) assert.ok(q.hi[0] <= r.lo[0] || r.hi[0] <= q.lo[0] || q.hi[2] <= r.lo[2] || r.hi[2] <= q.lo[2], `${q.n} on ${r.n}`); });
     });
   });
-  it('each within his reach from the bench\'s front, upright: leaning over for the rule his trunk was 7 cm in the bench', () => {
-    // (woodToolTake: 0.47 m before the bench's middle; what he leans to is the middle between his two hands)
+  it('each within his reach from the bench\'s front, and his trunk clear of its edge where he stands', () => {
+    // (woodToolTake: so far before the bench's middle; what he leans to is the middle between his two hands. The bench's edge: 0.306; his trunk's half: 0.2, and 3 cm is what the checker lets pass)
+    const TAKE = +src.match(/const WOOD_TOOL_TAKE = ([\d.]+)/)[1], STAND = Function('return ' + src.match(/const WOOD_TOOL_STAND = (\{[^}]*\})/)[1])();
+    for (const [n, d] of [['taken', TAKE], ...Object.entries(STAND).map(([k, v]) => [k, v + 0.02])]) assert.ok(d >= 0.306 + 0.2, `${n}: ${d} m before the bench's middle`);
     Object.entries(HOME).forEach(([n, H]) => {
       const z = [`${n}_r`, `${n}_l`].map(g => J.nodes.find(q => q.name === g)).filter(Boolean).map(g => { const t = g.translation, x = H.x, y = H.y; return H.at[2] + x[2] * t[0] + y[2] * t[1] + (x[0] * y[1] - x[1] * y[0]) * t[2]; });
-      const out = 0.47 - z.reduce((a, v) => a + v, 0) / z.length;
-      assert.ok(z.length && out < 0.36, `${n}: ${out.toFixed(3)} m out from him`);
+      const out = TAKE - z.reduce((a, v) => a + v, 0) / z.length;
+      assert.ok(z.length && out < 0.41, `${n}: ${out.toFixed(3)} m out from him`);
     });
   });
 });

@@ -176,7 +176,7 @@ function idleCardTick(now = Date.now()) {
         && (v || !(typeof keloClipActive === 'function' && keloClipActive())) && !(typeof carriedObject !== 'undefined' && carriedObject && /^(Carrying|Bringing|Taking)\b/.test(t));
       if (!idle || t !== idleCard.was) { idleCard.was = t; idleCard.since = now; return false; }
       if (now - idleCard.since < 1500 || !IDLE_CARD_OVER.test(t) || (v && /^Sitting in (NetNode|the cafe)$/.test(t)) || (takingEasy.on && t === EASY_CARD.home)) return false;
-      state.moodTitle = idleCard.was = (v ? `Sitting in ${v.key === 'cyber' ? 'NetNode' : 'the cafe'}` : `At ${currentPlaceLabel()}`).slice(0, 80);
+      state.moodTitle = idleCard.was = (v ? `Sitting in ${v.key === 'cyber' ? 'NetNode' : 'the cafe'}` : /^on the way/i.test(currentPlaceLabel()) ? 'Out and about' : `At ${currentPlaceLabel()}`).slice(0, 80);
       if (typeof renderAllUI === 'function') renderAllUI();
       return true;
     }

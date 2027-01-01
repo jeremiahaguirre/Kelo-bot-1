@@ -328,7 +328,7 @@ function garageLeanMost(b) {
       const off = Math.hypot(k.x - Math.max(b.min.x, Math.min(b.max.x, k.x)), k.z - Math.max(b.min.z, Math.min(b.max.z, k.z)));
       return () => { let a = 0; for (; a < 1.2; a += 0.04) if (Math.hypot(Math.max(0, off - L * Math.sin(a)), Math.max(0, keloGroup.position.y + KELO_HIP_Y + L * Math.cos(a) - b.max.y)) < R + 0.04) break; return Math.max(0, a - 0.04); };
     }
-async function garageBendTo(at, size = null, ms = 600, squat = false) {   // (squat: down on his knees as far as his hands need, from where he stands now: before a shelf with others over it he can't lean in)
+async function garageBendTo(at, size = null, ms = 600, squat = false) {   // (squat: down on his knees as far as his hands need, from where he stands now: before a shelf with others over it he can't lean in; a number: no further bent than that, radians)
       if (typeof indoorTrip === 'undefined' || !indoorTrip.active || !indoorTrip.pos || typeof reachPose !== 'function' || typeof KELO_SHOULDER === 'undefined' || !at) return null;
       let top = null, c = null;
       if (at.isObject3D) {
@@ -347,7 +347,7 @@ async function garageBendTo(at, size = null, ms = 600, squat = false) {   // (sq
       const box = new THREE.Box3(); if (at.isObject3D) box.setFromObject(at); else if (size && size.isObject3D) { box.setFromObject(size); const m = box.getCenter(new THREE.Vector3()); box.translate(m.set(at.x - m.x, at.y - box.min.y, at.z - m.z)); }
       const most = garageLeanMost(box);
       indoorTrip.pose = () => {
-        reachPose(h, out); if (most) keloBody.rotation.x = Math.min(keloBody.rotation.x, most());
+        reachPose(h, out); if (most) keloBody.rotation.x = Math.min(keloBody.rotation.x, most()); if (squat > 0 && squat !== true) keloBody.rotation.x = Math.min(keloBody.rotation.x, squat);
         if (squat) { const k = reachCrouch(h, Math.hypot(c.x - indoorTrip.pos.x, c.z - indoorTrip.pos.z), keloBody.rotation.x, 0.9 * (KELO_UPPER_ARM + KELO_FOREARM + KELO_PALM)); if (k > indoorTrip.crouchTarget) { indoorTrip.crouchTarget = k; keloSquat(indoorTrip.crouch); } }
       };
       if (typeof tripPause === 'function') await tripPause(ms);
@@ -379,7 +379,7 @@ async function garageTake(model, from, ctx = null, opts = null) {
       c.userData = { ...part.userData, garagePart: true, ownSize: true };   // (ownSize: never shrunk to an armful, js/items3d.js; a routed 1.75 m sign was half its size in his hands)
       if (opts && opts.fist) c.userData.fist = { ...opts.fist, at: opts.fist.at.slice() };
       c.traverse(o => { o.visible = true; });
-      let up = opts && opts.bent ? null : await garageBendTo(from, model);   // (bent: he is bent to it already)
+      let up = opts && opts.bent ? null : await garageBendTo(from, model, 600, (opts && opts.squat) || false);   // (bent: he is bent to it already)
       try {
         // (the very thing he takes: from how it lies, turned into his hands as he lifts it, not at once as he touches it)
         setCarriedObject(c, 0, { from, turned: model === from && from.isObject3D, ...(opts || {}) });
@@ -401,7 +401,7 @@ async function garageSetDown(part, ctx = null, opts = null) {
         const b = new THREE.Box3().setFromObject(part), c = b.getCenter(new THREE.Vector3());
         to = { x: c.x, y: b.min.y, z: c.z };
       }
-      const up = await garageBendTo(part && part.isObject3D ? part : to, carriedObject, 150);   // (down with it: bent before it goes down, a wheel stood in his head)
+      const up = await garageBendTo(part && part.isObject3D ? part : to, carriedObject, 150, (opts && opts.squat) || false);   // (down with it: bent before it goes down, a wheel stood in his head)
       try {
         setCarriedObject(null, 0, { to, way: (opts && opts.way) || null, placed: obj => { if (obj) keloHandoffDispose(obj); if (part && part.isObject3D) part.visible = true; shown = true; } });
         await keloHandoffSettled();
@@ -813,7 +813,7 @@ registerWorkshopMachine({
           if (!oilUnderDone(oilJob) && oilJob.S.up > 0) await liftTo(ctx, oilJob.S.up, 2800);
         }
         await nitrile(ctx);
-        return oilChange(ctx, { nose: oilJob.S.fill || nose, bay: () => garageCarSide(1.35), down: () => liftTo(ctx, 0, 2200), hoodTo: async () => {} });
+        return oilChange(ctx, { nose: oilJob.S.fill || nose, bay: () => hydAt(v, 'hydfill') || garageCarSide(1.35), down: () => liftTo(ctx, 0, 2200), hoodTo: async () => {} });
       });
       Object.assign(stops[stops.length - 1], { resumable: true, rest: true });   // (v.hydDone says what is done)
     }

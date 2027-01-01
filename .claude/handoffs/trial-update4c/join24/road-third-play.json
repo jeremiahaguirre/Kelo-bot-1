@@ -1,0 +1,3602 @@
+{
+ "try:road": {
+  "build": {
+   "r": "5891 step 1 to 10, \"enough of the road\"\n1 STEP survey\n1 Build a 16 m paved road: parts list sent 4,-9\n1 Retrieving the survey kit: total station, tripod and prism pole from t 4,-9\n6 Ordering A survey kit: total station, tripod and prism pole on AS/RS ( 8,-13\n7 Retrieving A survey kit: total station, tripod and prism pole from BAY 8,-13\n8 A survey kit: total station, tripod and prism pole arriving on conveyo 9,-13\n9 A survey kit: total station, tripod and prism pole arrived at pickup! 10,-13\n15 Off to the next stretch: Survey and stake out 8,-10\n21 Survey and stake out -14,-36\n105 STEP clear\n105 Fetching the survey kit: total station, tripod and prism pole back in -40,-40\n106 Putting the survey kit: total station, tripod and prism pole back -40,-40\n118 Checking in survey kit: total station, tripod and prism pole for stora 8,-13\n121 Placing survey kit: total station, tripod and prism pole on intake con 10,-13\n122 Scanning & routing survey kit: total station, tripod and prism pole on 10,-13\n123 Stored survey kit: total station, tripod and prism pole in BAY A-01 10,-13\n128 Build a 16 m paved road: clearing and grubbing 8,-10\n132 Walking to the bulldozer 8,-10\n163 Bringing the bulldozer to the start 63,-162 riding\n242 Clear and grub (bulldozer): the bulldozer -17,-39 riding\n337 STEP grade\n337 Moving the bulldozer off the road line -35,-45 riding\n373 Build a 16 m paved road: rough grading -43,-31\n374 Walking to the motor grader with a 14 ft moldboard -43,-31\n406 Bringing the motor grader to the start 56,-162 riding\n556 Rough grade (motor grader): first pass, cutting -13,-38 riding\n561 Rough grade (motor grader): backing up for the second pass -35,-49 riding\n576 Rough grade (motor grader): second pass, crowning -13,-38 riding\n588 STEP drain\n589 Moving the motor grader off the road line -35,-45 riding\n631 Walking to the mountain bike -28,-60\n637 Moving the mountain bike off the road line -5,-43 riding\n670 Walking to the KX308 excavator -7,-48\n699 Bringing the excavator to dig the ditches 84,-163 riding\n757 Digging the side ditch -16,-32 riding\n833 Round to the other side of the road -32,-41 riding\n886 Digging the side ditch -31,-54 riding\n893 Bringing the excavator to dig the ditches -32,-57 riding\n925 Digging the side ditch -29,-53 riding\n1029 Bringing the excavator to dig the ditches -8,-45 riding\n1048 Digging the side ditches -14,-32 riding\n1070 Looking the side ditches over -40,-43\n1146 Bringing the excavator to the drain -40,-43 riding\n1176 Build a 16 m paved road: the trench for the drain, by hand -16,-42\n1241 Going to NetNode -22,-47\n1252 Reading how to build the rock plinth and tower of the Okanagan Island  3,7\n1266 Planning the rock plinth and tower of the Okanagan Island Lighthouse -5,3\n1266 Build a 16 m paved road: the pipe goes in -5,3\n1306 Bringing the mixer truck under the chute -26,-44\n1309 Waiting: the way is shut -27,-42\n1313 Bringing the mixer truck under the chute -27,-41\n1350 Batching: 1:2:3 path and pad mix (25 MPa) 177,-81\n1365 Weighing the cement 177,-81\n1380 Weighing sand and stone 177,-81\n1410 Water and admixture 177,-81\n1425 Mixing 2 m³ of concrete 177,-81\n1455 Loading the mixer truck 177,-81\n1500 Walking to the KX308 excavator 177,-81\n1538 Moving the kx308 excavator off the road line -16,-42 riding\n1573 Walking to the concrete mixer truck -8,-63\n1610 Backing the ready-mix up to the drain 181,-61 riding\n1753 Build a 16 m paved road: pouring the headwalls -37,-48\n1790 Walking to the concrete mixer truck -28,-42\n1795 Moving the concrete mixer truck off the road line -38,-47 riding\n1850 Build a 16 m paved road: shovelling the drain shut 2,-68\n1880 STEP subgrade\n1881 Walking to the single-drum vibratory soil compactor -20,-43\n1917 Bringing the single-drum vibratory soil compactor to the start -32,-161 riding\n1988 Compact the subgrade (soil roller): the single-drum vibratory soil com -15,-37 riding\n2009 A second pass with the single-drum vibratory soil compactor -37,-48 riding\n2064 STEP base\n2085 Walking to the bulldozer -11,-41\n2092 Bringing the bulldozer out to where the low-loader can load it -43,-31 riding\n2121 Walking to the low-loader: a heavy-haul tractor unit with a detachable -82,-33\n2164 Bringing the low-loader to the bulldozer -43,-144 riding\n2245 Backing the low-loader up to the bulldozer -78,-106 riding\n2282 Loading the bulldozer on the low-loader -81,-65\n2368 Walking to the low-loader: a heavy-haul tractor unit with a detachable -82,-45\n2374 Hauling the bulldozer to the new site on the low-loader -82,-66 riding\n2452 Unloading the bulldozer at the new site 74,-151\n2509 Walking to the low-loader: a heavy-haul tractor unit with a detachable 53,-153\n2513 Taking the low-loader back to its place 74,-152 riding\n2596 Walking to the bulldozer -44,-143\n2609 Parking the bulldozer at its bay 43,-154 riding\n2639 Walking to the single-drum vibratory soil compactor 59,-163\n2668 Moving the single-drum vibratory soil compactor off the road line -12,-41 riding\n2699 Build a 16 m paved road: aggregate base, load 1 of 2 -44,-34\n2700 Walking to the dump truck -44,-34\n2732 Loading crushed base at the stockpile 77,-159 riding\n2876 Hauling crushed base to the road 197,-60 riding\n2983 Walking back to the dump truck -15,-37\n2989 Tipping the hot mix into the paver -13,-38 riding\n3000 Loading crushed base at the stockpile -15,-37 riding\n3182 Hauling crushed base to the road 197,-60 riding\n3295 Walking back to the dump truck -26,-42\n3301 Tipping the hot mix into the paver -24,-44 riding\n3311 Moving the dump truck off the road line -26,-42 riding\n3366 Walking to the motor grader with a 14 ft moldboard -15,-77\n3372 Bringing the motor grader to the start -28,-60 riding\n3407 Haul and spread the aggregate base: the motor grader -11,-41 riding\n3454 STEP compactbase\n3455 Moving the motor grader off the road line -34,-44 riding\n3497 Walking to the single-drum vibratory soil compactor -26,-59\n3504 Bringing the single-drum vibratory soil compactor to the start -43,-33 riding\n3536 Compact the base: the single-drum vibratory soil compactor -14,-40 riding\n3564 A second pass with the single-drum vibratory soil compactor -37,-48 riding\n3612 STEP prime\n3612 Moving the single-drum vibratory soil compactor off the road line -11,-41 riding\n3643 Build a 16 m paved road: prime coat -44,-34\n3656 Off to the next stretch: Prime coat (distributor) 17,-25\n3674 Prime coat (distributor) -14,-36\n3746 STEP pave\n3747 Walking to the concrete mixer truck -31,-58\n3754 Parking the concrete mixer truck at its bay 1,-67 riding\n3933 Starting up the asphalt plant 180,-60\n3946 Heating the bitumen 249,-74\n3977 Walking to the single-drum vibratory soil compactor 249,-74\n4026 Parking the single-drum vibratory soil compactor at its bay -43,-33 riding\n4113 At Kelo-1 Concrete & Asphalt Plant -36,-159\n4114 Walking to the dump truck -36,-159\n4145 Parking the dump truck at its bay -16,-76 riding\n4242 Starting up the asphalt plant 71,-161\n4283 Lighting the burner 249,-74\n4328 Feeding cold aggregate 249,-74\n4358 Drying and heating in the drum 249,-74\n4448 Coating with bitumen 249,-74\n4478 Up the slat conveyor to the silo 249,-74\n4493 Bringing the dump truck under the silo 249,-74\n4494 Walking to the dump truck 249,-74\n4529 Driving the dump truck under the silo 70,-162 riding\n4630 Loading hot asphalt 249,-74\n4660 Build a 16 m paved road: paving 249,-74\n4664 Walking to the tracked asphalt paver with a heated screed 249,-74\n4701 Bringing the tracked asphalt paver with a heated screed out to where t 12,-163 riding\n4711 Walking to the heavy wrecker tow truck 10,-164\n4716 Taking the heavy wrecker tow truck out of the way 3,-158 riding\n4758 Walking to the tracked asphalt paver with a heated screed -15,-159\n4764 Bringing the tracked asphalt paver with a heated screed out to where t 10,-164 riding\n4865 Walking to the low-loader: a heavy-haul tractor unit with a detachable -24,-124\n4871 Bringing the low-loader to the tracked asphalt paver with a heated scr -44,-144 riding\n4877 Looking for a way to turn the low-loader -45,-140 riding\n4899 Bringing the low-loader to the tracked asphalt paver with a heated scr -67,-140 riding\n4975 Backing the low-loader up to the tracked asphalt paver with a heated s -97,-127 riding\n5012 Loading the tracked asphalt paver with a heated screed on the low-load -56,-124\n5379 Walking to the motor grader with a 14 ft moldboard -36,-123\n5408 Parking the motor grader with a 14 ft moldboard at its bay -26,-59 riding\n5631 Wheeling the asphalt distributor (emulsion sprayer cart) home -73,-121\n5702 Walking to the dump truck 17,-25\n5740 Parking the dump truck at its bay 241,-61 riding\n5834 At beside his Storehouse 71,-161",
+   "s": 5891.2,
+   "title": "At beside his Storehouse",
+   "says": "There's no straight open run for the low-loader by the new site. The tracked asphalt paver with a heated screed stays where it is.",
+   "at": "71,-161",
+   "free": true,
+   "trace": {
+    "by": {
+     "Build a 16 m paved road: parts list sent": {
+      "s": 0.5,
+      "walk": 0,
+      "ride": 0,
+      "stand": 0.5,
+      "m": 0
+     },
+     "Retrieving the survey kit: total station, tripod and prism p": {
+      "s": 4.8,
+      "walk": 3.8,
+      "ride": 0,
+      "stand": 1,
+      "m": 4.5
+     },
+     "Ordering A survey kit: total station, tripod and prism pole ": {
+      "s": 0.8,
+      "walk": 0.3,
+      "ride": 0,
+      "stand": 0.5,
+      "m": 0.2
+     },
+     "Retrieving A survey kit: total station, tripod and prism pol": {
+      "s": 1.5,
+      "walk": 0.3,
+      "ride": 0,
+      "stand": 1.3,
+      "m": 0.1
+     },
+     "A survey kit: total station, tripod and prism pole arriving ": {
+      "s": 1.5,
+      "walk": 1.5,
+      "ride": 0,
+      "stand": 0,
+      "m": 1.6
+     },
+     "A survey kit: total station, tripod and prism pole arrived a": {
+      "s": 5.5,
+      "walk": 3,
+      "ride": 0,
+      "stand": 2.5,
+      "m": 2.6
+     },
+     "Off to the next stretch: Survey and stake out": {
+      "s": 6.3,
+      "walk": 6.3,
+      "ride": 0,
+      "stand": 0,
+      "m": 21.7
+     },
+     "Survey and stake out": {
+      "s": 83.8,
+      "walk": 8.3,
+      "ride": 0,
+      "stand": 75.5,
+      "m": 21.8
+     },
+     "Fetching the survey kit: total station, tripod and prism pol": {
+      "s": 1.3,
+      "walk": 0,
+      "ride": 0,
+      "stand": 1.3,
+      "m": 0
+     },
+     "Putting the survey kit: total station, tripod and prism pole": {
+      "s": 12,
+      "walk": 11.2,
+      "ride": 0,
+      "stand": 0.8,
+      "m": 37.7
+     },
+     "Checking in survey kit: total station, tripod and prism pole": {
+      "s": 3,
+      "walk": 1.8,
+      "ride": 0,
+      "stand": 1.3,
+      "m": 1.8
+     },
+     "Placing survey kit: total station, tripod and prism pole on ": {
+      "s": 0.8,
+      "walk": 0,
+      "ride": 0,
+      "stand": 0.8,
+      "m": 0
+     },
+     "Scanning & routing survey kit: total station, tripod and pri": {
+      "s": 1.8,
+      "walk": 0,
+      "ride": 0,
+      "stand": 1.8,
+      "m": 0
+     },
+     "Stored survey kit: total station, tripod and prism pole in B": {
+      "s": 4.3,
+      "walk": 2.8,
+      "ride": 0,
+      "stand": 1.5,
+      "m": 2.7
+     },
+     "Build a 16 m paved road: clearing and grubbing": {
+      "s": 4.8,
+      "walk": 0,
+      "ride": 0,
+      "stand": 4.8,
+      "m": 0
+     },
+     "Walking to the bulldozer": {
+      "s": 50,
+      "walk": 49.3,
+      "ride": 0,
+      "stand": 0.8,
+      "m": 219.6
+     },
+     "Bringing the bulldozer to the start": {
+      "s": 78.8,
+      "walk": 5.5,
+      "ride": 72.3,
+      "stand": 1,
+      "m": 237
+     },
+     "Clear and grub (bulldozer): the bulldozer": {
+      "s": 95.3,
+      "walk": 5.5,
+      "ride": 19.8,
+      "stand": 70,
+      "m": 22
+     },
+     "Moving the bulldozer off the road line": {
+      "s": 36,
+      "walk": 5,
+      "ride": 26.8,
+      "stand": 4.3,
+      "m": 17.8
+     },
+     "Build a 16 m paved road: rough grading": {
+      "s": 0.5,
+      "walk": 0,
+      "ride": 0,
+      "stand": 0.5,
+      "m": 0
+     },
+     "Walking to the motor grader with a 14 ft moldboard": {
+      "s": 67,
+      "walk": 64.5,
+      "ride": 0,
+      "stand": 2.5,
+      "m": 270.9
+     },
+     "Bringing the motor grader to the start": {
+      "s": 184.3,
+      "walk": 4,
+      "ride": 179.5,
+      "stand": 0.8,
+      "m": 347.5
+     },
+     "Rough grade (motor grader): first pass, cutting": {
+      "s": 4.8,
+      "walk": 0,
+      "ride": 4.8,
+      "stand": 0,
+      "m": 15.1
+     },
+     "Rough grade (motor grader): backing up for the second pass": {
+      "s": 15.5,
+      "walk": 0,
+      "ride": 15.5,
+      "stand": 0,
+      "m": 15.8
+     },
+     "Rough grade (motor grader): second pass, crowning": {
+      "s": 12.8,
+      "walk": 4,
+      "ride": 5,
+      "stand": 3.8,
+      "m": 17.9
+     },
+     "Moving the motor grader off the road line": {
+      "s": 85,
+      "walk": 8.3,
+      "ride": 70.3,
+      "stand": 6.5,
+      "m": 82.7
+     },
+     "Walking to the mountain bike": {
+      "s": 6.3,
+      "walk": 5.5,
+      "ride": 0,
+      "stand": 0.8,
+      "m": 18.2
+     },
+     "Moving the mountain bike off the road line": {
+      "s": 33,
+      "walk": 3,
+      "ride": 8.5,
+      "stand": 21.5,
+      "m": 10.2
+     },
+     "Walking to the KX308 excavator": {
+      "s": 67.3,
+      "walk": 64.3,
+      "ride": 0,
+      "stand": 3,
+      "m": 281.4
+     },
+     "Bringing the excavator to dig the ditches": {
+      "s": 108,
+      "walk": 10.5,
+      "ride": 90.5,
+      "stand": 7,
+      "m": 165
+     },
+     "Digging the side ditch": {
+      "s": 187.3,
+      "walk": 7,
+      "ride": 177.3,
+      "stand": 3,
+      "m": 28.5
+     },
+     "Round to the other side of the road": {
+      "s": 53,
+      "walk": 0,
+      "ride": 53,
+      "stand": 0,
+      "m": 17.4
+     },
+     "Digging the side ditches": {
+      "s": 22.8,
+      "walk": 3.5,
+      "ride": 17,
+      "stand": 2.3,
+      "m": 20
+     },
+     "Looking the side ditches over": {
+      "s": 75.5,
+      "walk": 0,
+      "ride": 0,
+      "stand": 75.5,
+      "m": 0
+     },
+     "Bringing the excavator to the drain": {
+      "s": 30.5,
+      "walk": 3.3,
+      "ride": 24.8,
+      "stand": 2.5,
+      "m": 23
+     },
+     "Build a 16 m paved road: the trench for the drain, by hand": {
+      "s": 65,
+      "walk": 7.8,
+      "ride": 0,
+      "stand": 57.3,
+      "m": 9.8
+     },
+     "Going to NetNode": {
+      "s": 10.8,
+      "walk": 9.5,
+      "ride": 0,
+      "stand": 1.3,
+      "m": 40
+     },
+     "Reading how to build the rock plinth and tower of the Okanag": {
+      "s": 13.8,
+      "walk": 6.8,
+      "ride": 0,
+      "stand": 7,
+      "m": 7.1
+     },
+     "Planning the rock plinth and tower of the Okanagan Island Li": {
+      "s": 0.3,
+      "walk": 0,
+      "ride": 0,
+      "stand": 0.3,
+      "m": 0
+     },
+     "Build a 16 m paved road: the pipe goes in": {
+      "s": 39.8,
+      "walk": 32,
+      "ride": 0,
+      "stand": 7.8,
+      "m": 57.7
+     },
+     "Bringing the mixer truck under the chute": {
+      "s": 40,
+      "walk": 39.3,
+      "ride": 0,
+      "stand": 0.8,
+      "m": 163.5
+     },
+     "Waiting: the way is shut": {
+      "s": 4.3,
+      "walk": 0.8,
+      "ride": 0,
+      "stand": 3.5,
+      "m": 0.7
+     },
+     "Batching: 1:2:3 path and pad mix (25 MPa)": {
+      "s": 15,
+      "walk": 0,
+      "ride": 0,
+      "stand": 15,
+      "m": 0
+     },
+     "Weighing the cement": {
+      "s": 15,
+      "walk": 0,
+      "ride": 0,
+      "stand": 15,
+      "m": 0
+     },
+     "Weighing sand and stone": {
+      "s": 30,
+      "walk": 0,
+      "ride": 0,
+      "stand": 30,
+      "m": 0
+     },
+     "Water and admixture": {
+      "s": 15,
+      "walk": 0,
+      "ride": 0,
+      "stand": 15,
+      "m": 0
+     },
+     "Mixing 2 m³ of concrete": {
+      "s": 30,
+      "walk": 0,
+      "ride": 0,
+      "stand": 30,
+      "m": 0
+     },
+     "Loading the mixer truck": {
+      "s": 45,
+      "walk": 0,
+      "ride": 0,
+      "stand": 45,
+      "m": 0
+     },
+     "Moving the kx308 excavator off the road line": {
+      "s": 34.8,
+      "walk": 3.3,
+      "ride": 28.3,
+      "stand": 3.3,
+      "m": 24.1
+     },
+     "Walking to the concrete mixer truck": {
+      "s": 48.5,
+      "walk": 45.3,
+      "ride": 0,
+      "stand": 3.3,
+      "m": 186
+     },
+     "Backing the ready-mix up to the drain": {
+      "s": 143,
+      "walk": 2.8,
+      "ride": 137.8,
+      "stand": 2.5,
+      "m": 372.5
+     },
+     "Build a 16 m paved road: pouring the headwalls": {
+      "s": 37,
+      "walk": 12.3,
+      "ride": 0,
+      "stand": 24.8,
+      "m": 23
+     },
+     "Moving the concrete mixer truck off the road line": {
+      "s": 55.3,
+      "walk": 2.3,
+      "ride": 50.5,
+      "stand": 2.5,
+      "m": 49.2
+     },
+     "Build a 16 m paved road: shovelling the drain shut": {
+      "s": 31,
+      "walk": 9.8,
+      "ride": 0,
+      "stand": 21.3,
+      "m": 24.6
+     },
+     "Walking to the single-drum vibratory soil compactor": {
+      "s": 121.8,
+      "walk": 117.5,
+      "ride": 0,
+      "stand": 4.3,
+      "m": 525.2
+     },
+     "Bringing the single-drum vibratory soil compactor to the sta": {
+      "s": 102.5,
+      "walk": 6.3,
+      "ride": 93,
+      "stand": 3.3,
+      "m": 233.9
+     },
+     "Compact the subgrade (soil roller): the single-drum vibrator": {
+      "s": 20.8,
+      "walk": 3,
+      "ride": 16,
+      "stand": 1.8,
+      "m": 19.1
+     },
+     "A second pass with the single-drum vibratory soil compactor": {
+      "s": 125,
+      "walk": 6,
+      "ride": 46.3,
+      "stand": 72.8,
+      "m": 57.6
+     },
+     "Bringing the bulldozer out to where the low-loader can load ": {
+      "s": 28.5,
+      "walk": 5.5,
+      "ride": 21.8,
+      "stand": 1.3,
+      "m": 27.3
+     },
+     "Walking to the low-loader: a heavy-haul tractor unit with a ": {
+      "s": 59.3,
+      "walk": 56.5,
+      "ride": 0,
+      "stand": 2.8,
+      "m": 239.5
+     },
+     "Bringing the low-loader to the bulldozer": {
+      "s": 80.8,
+      "walk": 3.3,
+      "ride": 75,
+      "stand": 2.5,
+      "m": 239.5
+     },
+     "Backing the low-loader up to the bulldozer": {
+      "s": 37,
+      "walk": 2.5,
+      "ride": 32,
+      "stand": 2.5,
+      "m": 27.8
+     },
+     "Loading the bulldozer on the low-loader": {
+      "s": 86.8,
+      "walk": 38.8,
+      "ride": 35,
+      "stand": 13,
+      "m": 107.7
+     },
+     "Hauling the bulldozer to the new site on the low-loader": {
+      "s": 78,
+      "walk": 2.5,
+      "ride": 73.3,
+      "stand": 2.3,
+      "m": 207.4
+     },
+     "Unloading the bulldozer at the new site": {
+      "s": 57.3,
+      "walk": 15.5,
+      "ride": 32.5,
+      "stand": 9.3,
+      "m": 39.3
+     },
+     "Taking the low-loader back to its place": {
+      "s": 82.8,
+      "walk": 2.5,
+      "ride": 77.5,
+      "stand": 2.8,
+      "m": 259.5
+     },
+     "Parking the bulldozer at its bay": {
+      "s": 30.8,
+      "walk": 6,
+      "ride": 24,
+      "stand": 0.8,
+      "m": 16.3
+     },
+     "Moving the single-drum vibratory soil compactor off the road": {
+      "s": 61.8,
+      "walk": 6,
+      "ride": 52.3,
+      "stand": 3.5,
+      "m": 58.3
+     },
+     "Build a 16 m paved road: aggregate base, load 1 of 2": {
+      "s": 0.5,
+      "walk": 0,
+      "ride": 0,
+      "stand": 0.5,
+      "m": 0
+     },
+     "Walking to the dump truck": {
+      "s": 135.5,
+      "walk": 130.8,
+      "ride": 0,
+      "stand": 4.8,
+      "m": 579.3
+     },
+     "Loading crushed base at the stockpile": {
+      "s": 326.5,
+      "walk": 5.3,
+      "ride": 171,
+      "stand": 150.3,
+      "m": 428.7
+     },
+     "Hauling crushed base to the road": {
+      "s": 220.5,
+      "walk": 5.5,
+      "ride": 210.5,
+      "stand": 4.5,
+      "m": 648.2
+     },
+     "Walking back to the dump truck": {
+      "s": 11.3,
+      "walk": 0.5,
+      "ride": 10.3,
+      "stand": 0.5,
+      "m": 4.5
+     },
+     "Tipping the hot mix into the paver": {
+      "s": 21,
+      "walk": 4.5,
+      "ride": 10.5,
+      "stand": 6,
+      "m": 3.6
+     },
+     "Build a 16 m paved road: aggregate base, load 2 of 2": {
+      "s": 0.3,
+      "walk": 0,
+      "ride": 0,
+      "stand": 0.3,
+      "m": 0
+     },
+     "Moving the dump truck off the road line": {
+      "s": 54.8,
+      "walk": 2.8,
+      "ride": 49.8,
+      "stand": 2.3,
+      "m": 57.9
+     },
+     "Haul and spread the aggregate base: the motor grader": {
+      "s": 48,
+      "walk": 4.3,
+      "ride": 31,
+      "stand": 12.8,
+      "m": 29.2
+     },
+     "Compact the base: the single-drum vibratory soil compactor": {
+      "s": 27.8,
+      "walk": 3,
+      "ride": 23.3,
+      "stand": 1.5,
+      "m": 28.8
+     },
+     "Build a 16 m paved road: prime coat": {
+      "s": 12.8,
+      "walk": 11,
+      "ride": 0,
+      "stand": 1.8,
+      "m": 40.8
+     },
+     "Off to the next stretch: Prime coat (distributor)": {
+      "s": 18,
+      "walk": 17.3,
+      "ride": 0,
+      "stand": 0.8,
+      "m": 20.6
+     },
+     "Prime coat (distributor)": {
+      "s": 72.8,
+      "walk": 50.5,
+      "ride": 0,
+      "stand": 22.3,
+      "m": 24.2
+     },
+     "Parking the concrete mixer truck at its bay": {
+      "s": 179,
+      "walk": 2.5,
+      "ride": 173.8,
+      "stand": 2.8,
+      "m": 289.1
+     },
+     "Starting up the asphalt plant": {
+      "s": 54.5,
+      "walk": 52.5,
+      "ride": 0,
+      "stand": 2,
+      "m": 230.5
+     },
+     "Heating the bitumen": {
+      "s": 30.8,
+      "walk": 0,
+      "ride": 0,
+      "stand": 30.8,
+      "m": 0
+     },
+     "Parking the single-drum vibratory soil compactor at its bay": {
+      "s": 87.5,
+      "walk": 3,
+      "ride": 81.5,
+      "stand": 3,
+      "m": 215.2
+     },
+     "At Kelo-1 Concrete & Asphalt Plant": {
+      "s": 0.8,
+      "walk": 0,
+      "ride": 0,
+      "stand": 0.8,
+      "m": 0
+     },
+     "Parking the dump truck at its bay": {
+      "s": 191,
+      "walk": 5.5,
+      "ride": 178.5,
+      "stand": 7,
+      "m": 532.5
+     },
+     "Lighting the burner": {
+      "s": 45,
+      "walk": 0,
+      "ride": 0,
+      "stand": 45,
+      "m": 0
+     },
+     "Feeding cold aggregate": {
+      "s": 30,
+      "walk": 0,
+      "ride": 0,
+      "stand": 30,
+      "m": 0
+     },
+     "Drying and heating in the drum": {
+      "s": 90,
+      "walk": 0,
+      "ride": 0,
+      "stand": 90,
+      "m": 0
+     },
+     "Coating with bitumen": {
+      "s": 30,
+      "walk": 0,
+      "ride": 0,
+      "stand": 30,
+      "m": 0
+     },
+     "Up the slat conveyor to the silo": {
+      "s": 15,
+      "walk": 0,
+      "ride": 0,
+      "stand": 15,
+      "m": 0
+     },
+     "Bringing the dump truck under the silo": {
+      "s": 0.5,
+      "walk": 0,
+      "ride": 0,
+      "stand": 0.5,
+      "m": 0
+     },
+     "Driving the dump truck under the silo": {
+      "s": 101.5,
+      "walk": 9.3,
+      "ride": 89.5,
+      "stand": 2.8,
+      "m": 270.6
+     },
+     "Loading hot asphalt": {
+      "s": 30,
+      "walk": 0,
+      "ride": 0,
+      "stand": 30,
+      "m": 0
+     },
+     "Build a 16 m paved road: paving": {
+      "s": 4,
+      "walk": 0,
+      "ride": 0,
+      "stand": 4,
+      "m": 0
+     },
+     "Walking to the tracked asphalt paver with a heated screed": {
+      "s": 43.5,
+      "walk": 42.3,
+      "ride": 0,
+      "stand": 1.3,
+      "m": 195.3
+     },
+     "Bringing the tracked asphalt paver with a heated screed out ": {
+      "s": 110.3,
+      "walk": 8,
+      "ride": 102.3,
+      "stand": 0,
+      "m": 134.5
+     },
+     "Walking to the heavy wrecker tow truck": {
+      "s": 5.3,
+      "walk": 4.3,
+      "ride": 0,
+      "stand": 1,
+      "m": 10
+     },
+     "Taking the heavy wrecker tow truck out of the way": {
+      "s": 41.5,
+      "walk": 2.8,
+      "ride": 37,
+      "stand": 1.8,
+      "m": 31.9
+     },
+     "Bringing the low-loader to the tracked asphalt paver with a ": {
+      "s": 82.3,
+      "walk": 3,
+      "ride": 76.8,
+      "stand": 2.5,
+      "m": 222.4
+     },
+     "Looking for a way to turn the low-loader": {
+      "s": 22,
+      "walk": 0,
+      "ride": 22,
+      "stand": 0,
+      "m": 13.7
+     },
+     "Backing the low-loader up to the tracked asphalt paver with ": {
+      "s": 37,
+      "walk": 2.3,
+      "ride": 32,
+      "stand": 2.8,
+      "m": 27.8
+     },
+     "Loading the tracked asphalt paver with a heated screed on th": {
+      "s": 367,
+      "walk": 39.8,
+      "ride": 33.8,
+      "stand": 293.5,
+      "m": 109.3
+     },
+     "Parking the motor grader with a 14 ft moldboard at its bay": {
+      "s": 223.5,
+      "walk": 4.3,
+      "ride": 215.3,
+      "stand": 4,
+      "m": 309.9
+     },
+     "Wheeling the asphalt distributor (emulsion sprayer cart) hom": {
+      "s": 70.5,
+      "walk": 61,
+      "ride": 0,
+      "stand": 9.5,
+      "m": 164.3
+     },
+     "At beside his Storehouse": {
+      "s": 57.8,
+      "walk": 0,
+      "ride": 0,
+      "stand": 57.8,
+      "m": 0
+     }
+    },
+    "tl": [
+     "0 4.0,-9.0 foot Build a 16 m paved road: parts list sent | I wrote out everything the job takes and sent it: 7 lines. I'll start each step when its machines and material",
+     "1 4.0,-9.0 foot Retrieving the survey kit: total station, tripod and prism p | Total station on the tripod, prism on the pole. A stake every 7.5 m along both edges, the offsets marked in pa",
+     "6 7.9,-13.3 foot Ordering A survey kit: total station, tripod and prism pole  | Looking up A survey kit: total station, tripod and prism pole on the terminal — BAY A-01...",
+     "6 7.9,-13.3 foot Retrieving A survey kit: total station, tripod and prism pol | Looking up A survey kit: total station, tripod and prism pole on the terminal — BAY A-01...",
+     "8 8.3,-12.9 foot A survey kit: total station, tripod and prism pole arriving  | Looking up A survey kit: total station, tripod and prism pole on the terminal — BAY A-01...",
+     "9 10.5,-12.6 foot A survey kit: total station, tripod and prism pole arrived a | A survey kit: total station, tripod and prism pole arrived on the conveyor!",
+     "15 8.4,-10.5 foot Off to the next stretch: Survey and stake out | Sight, measure, drive the stake, paint the offset. Next one.",
+     "21 -13.6,-36.2 foot Survey and stake out | Sight, measure, drive the stake, paint the offset. Next one.",
+     "105 -40.3,-40.1 foot Fetching the survey kit: total station, tripod and prism pol | Sight, measure, drive the stake, paint the offset. Next one.",
+     "106 -40.3,-40.1 foot Putting the survey kit: total station, tripod and prism pole | Putting the survey kit: total station, tripod and prism pole back where it goes.",
+     "118 7.9,-13.3 foot Checking in survey kit: total station, tripod and prism pole | Logging survey kit: total station, tripod and prism pole into the AS/RS terminal...",
+     "121 10.5,-12.6 foot Placing survey kit: total station, tripod and prism pole on  | Logging survey kit: total station, tripod and prism pole into the AS/RS terminal...",
+     "122 10.5,-12.6 foot Scanning & routing survey kit: total station, tripod and pri | Logging survey kit: total station, tripod and prism pole into the AS/RS terminal...",
+     "123 10.5,-12.6 foot Stored survey kit: total station, tripod and prism pole in B | Logging survey kit: total station, tripod and prism pole into the AS/RS terminal...",
+     "126 8.4,-12.7 foot Stored survey kit: total station, tripod and prism pole in B | I wish Kelowna had a Summer Pier Regatta this summer. Maybe one day.",
+     "127 8.4,-10.5 foot Stored survey kit: total station, tripod and prism pole in B | The survey kit: total station, tripod and prism pole is back in storage.",
+     "128 8.4,-10.5 foot Build a 16 m paved road: clearing and grubbing | Blade down just below the topsoil, push it to the side.",
+     "132 8.4,-10.5 foot Walking to the bulldozer | There's no open ground near the bulldozer for the low-loader to load it, so it goes there on its own tracks. S",
+     "163 63.3,-162.2 rides Bringing the bulldozer to the start | There's no open ground near the bulldozer for the low-loader to load it, so it goes there on its own tracks. S",
+     "170 59.8,-161.0 rides Bringing the bulldozer to the start | The way is blocked. I will wait here rather than drive off the road.",
+     "242 -16.9,-38.9 rides Clear and grub (bulldozer): the bulldozer | The way is blocked. I will wait here rather than drive off the road.",
+     "337 -35.1,-45.3 rides Moving the bulldozer off the road line | The bulldozer stands on the line. Off it goes, beside the road.",
+     "373 -42.9,-31.2 foot Build a 16 m paved road: rough grading | Moldboard angled, cutting to the stakes.",
+     "374 -42.9,-31.2 foot Walking to the motor grader with a 14 ft moldboard | Moldboard angled, cutting to the stakes.",
+     "406 55.7,-162.0 rides Bringing the motor grader to the start | Moldboard angled, cutting to the stakes.",
+     "412 51.9,-161.0 rides Bringing the motor grader to the start | The way is blocked. I will wait here rather than drive off the road.",
+     "556 -13.2,-37.6 rides Rough grade (motor grader): first pass, cutting | Blade down, angled to the right: cutting the high spots to the stakes. The cut rolls off the end into a windro",
+     "560 -35.0,-49.2 rides Rough grade (motor grader): backing up for the second pass | Blade up, and straight back to the start for the second pass. No room to swing ten metres of grader round here",
+     "576 -13.1,-37.6 rides Rough grade (motor grader): second pass, crowning | Blade angled the other way: pulling the windrow in to fill the low spots, and crowning the road so rain runs o",
+     "589 -35.3,-45.3 rides Moving the motor grader off the road line | The motor grader stands on the line. Off it goes, beside the road.",
+     "631 -27.9,-60.0 foot Walking to the mountain bike | The mountain bike stands on the line. Off it goes, beside the road.",
+     "637 -4.5,-42.6 rides Moving the mountain bike off the road line | The mountain bike stands on the line. Off it goes, beside the road.",
+     "670 -7.1,-48.5 foot Walking to the KX308 excavator | There's no open ground near the kx308 excavator for the low-loader to load it, so it goes there on its own tra",
+     "699 83.6,-162.6 rides Bringing the excavator to dig the ditches | There's no open ground near the kx308 excavator for the low-loader to load it, so it goes there on its own tra",
+     "757 -15.9,-32.3 rides Digging the side ditch | There's no open ground near the kx308 excavator for the low-loader to load it, so it goes there on its own tra",
+     "833 -31.8,-40.7 rides Round to the other side of the road | There's no open ground near the kx308 excavator for the low-loader to load it, so it goes there on its own tra",
+     "886 -31.1,-53.7 rides Digging the side ditch | There's no open ground near the kx308 excavator for the low-loader to load it, so it goes there on its own tra",
+     "893 -32.3,-56.7 rides Bringing the excavator to dig the ditches | There's no open ground near the kx308 excavator for the low-loader to load it, so it goes there on its own tra",
+     "925 -29.0,-53.0 rides Digging the side ditch | There's no open ground near the kx308 excavator for the low-loader to load it, so it goes there on its own tra",
+     "1029 -8.0,-45.1 rides Bringing the excavator to dig the ditches | Ditches along both sides, and a culvert under the road where the water wants to cross.",
+     "1047 -14.3,-32.1 rides Digging the side ditches | Ditches along both sides, and a culvert under the road where the water wants to cross.",
+     "1070 -39.9,-42.5 foot Looking the side ditches over | Even sides, and falling the way the water should go.",
+     "1146 -39.9,-42.5 rides Bringing the excavator to the drain | A trench right across the road for the pipe, a little deeper on the low side.",
+     "1176 -15.5,-42.1 foot Build a 16 m paved road: the trench for the drain, by hand | No room for the excavator here. Then I dig it with the shovel, backwards along the line.",
+     "1241 -22.2,-47.3 foot Going to NetNode | Next for the Okanagan Island Lighthouse: stage 1 of 4, the rock plinth and tower. Let me read how it is done.",
+     "1252 3.2,6.8 foot Reading how to build the rock plinth and tower of the Okanag | Next for the Okanagan Island Lighthouse: stage 1 of 4, the rock plinth and tower. Let me read how it is done.",
+     "1266 -4.6,2.9 foot Planning the rock plinth and tower of the Okanagan Island Li | To build it I need 1,530 bags of concrete mix (80 lb), 1,750 concrete blocks, a claw hammer. I've written lett",
+     "1266 -4.6,2.9 foot Build a 16 m paved road: the pipe goes in | Corrugated steel, 45 centimetres across. Swing it round, over the edge and down.",
+     "1306 -26.1,-44.5 foot Bringing the mixer truck under the chute | First the truck goes under the loading chute. For the culvert headwalls on my road.",
+     "1308 -26.8,-41.6 foot Waiting: the way is shut | Something is in the way here. I'll wait and go on as soon as it is clear.",
+     "1313 -27.2,-40.6 foot Bringing the mixer truck under the chute | Something is in the way here. I'll wait and go on as soon as it is clear.",
+     "1350 176.6,-80.8 foot Batching: 1:2:3 path and pad mix (25 MPa) | Mix design 1:2:3, water-cement ratio 0.45 with a water reducer. The sand is 4% wet, so I hold back 44 L of wat",
+     "1365 176.6,-80.8 foot Weighing the cement | Screw conveyors feed 729 kg of cement from the silos into the weigh hopper.",
+     "1380 176.6,-80.8 foot Weighing sand and stone | 1457 kg of sand and 2186 kg of stone onto the weigh belt and up the conveyor.",
+     "1410 176.6,-80.8 foot Water and admixture | 284 L of water and 4.4 L of water reducer into the weigh tank.",
+     "1425 176.6,-80.8 foot Mixing 2 m³ of concrete | Everything drops into the twin-shaft mixer. One minute of mixing, until it is all one even grey.",
+     "1455 176.6,-80.8 foot Loading the mixer truck | Discharge gate open: two cubic metres of fresh concrete down the chute into the truck.",
+     "1500 176.6,-80.8 foot Walking to the KX308 excavator | The kx308 excavator stands on the line. Off it goes, beside the road.",
+     "1538 -15.5,-42.4 rides Moving the kx308 excavator off the road line | The kx308 excavator stands on the line. Off it goes, beside the road.",
+     "1573 -7.9,-62.8 foot Walking to the concrete mixer truck | The kx308 excavator stands on the line. Off it goes, beside the road.",
+     "1610 180.9,-60.8 rides Backing the ready-mix up to the drain | The kx308 excavator stands on the line. Off it goes, beside the road.",
+     "1753 -37.5,-47.9 foot Build a 16 m paved road: pouring the headwalls | Forms at each end of the pipe, chute down, pour. The headwalls hold the fill and stop the water washing it out",
+     "1790 -27.6,-41.8 foot Walking to the concrete mixer truck | The concrete mixer truck stands on the line. Off it goes, beside the road.",
+     "1794 -38.1,-47.4 rides Moving the concrete mixer truck off the road line | The concrete mixer truck stands on the line. Off it goes, beside the road.",
+     "1850 1.7,-67.8 foot Build a 16 m paved road: shovelling the drain shut | Earth back in round the pipe in layers, trodden down, and the road is whole again.",
+     "1881 -19.5,-42.8 foot Walking to the single-drum vibratory soil compactor | Rolling the subgrade.",
+     "1917 -31.9,-160.6 rides Bringing the single-drum vibratory soil compactor to the sta | Rolling the subgrade.",
+     "1988 -15.3,-37.2 rides Compact the subgrade (soil roller): the single-drum vibrator | Rolling the subgrade.",
+     "2008 -37.3,-48.2 rides A second pass with the single-drum vibratory soil compactor | Rolling the subgrade.",
+     "2085 -11.1,-41.2 foot Walking to the bulldozer | Rolling the subgrade.",
+     "2092 -42.5,-31.0 rides Bringing the bulldozer out to where the low-loader can load  | Rolling the subgrade.",
+     "2121 -81.7,-33.4 foot Walking to the low-loader: a heavy-haul tractor unit with a  | Rolling the subgrade.",
+     "2164 -43.1,-143.9 rides Bringing the low-loader to the bulldozer | Rolling the subgrade.",
+     "2244 -78.3,-106.1 rides Backing the low-loader up to the bulldozer | Reversing slowly, straight back, watching the ramps in the mirrors.",
+     "2281 -81.1,-65.4 foot Loading the bulldozer on the low-loader | Reversing slowly, straight back, watching the ramps in the mirrors.",
+     "2286 -82.5,-45.2 foot Loading the bulldozer on the low-loader | Pins out, ramps down onto firm ground.",
+     "2292 -81.8,-33.9 rides Loading the bulldozer on the low-loader | In the bulldozer's cab. Up the ramps slowly, centred, nose first.",
+     "2340 -74.1,-59.1 foot Loading the bulldozer on the low-loader | Chain 1 of 4: hooked to the bulldozer, binder tightened.",
+     "2347 -82.5,-59.9 foot Loading the bulldozer on the low-loader | Chain 2 of 4: hooked to the bulldozer, binder tightened.",
+     "2355 -74.2,-46.8 foot Loading the bulldozer on the low-loader | Chain 3 of 4: hooked to the bulldozer, binder tightened.",
+     "2361 -82.4,-46.6 foot Loading the bulldozer on the low-loader | Chain 4 of 4: hooked to the bulldozer, binder tightened.",
+     "2364 -82.5,-45.2 foot Loading the bulldozer on the low-loader | Ramps up and pinned. Load checked.",
+     "2368 -82.5,-44.9 foot Walking to the low-loader: a heavy-haul tractor unit with a  | Ramps up and pinned. Load checked.",
+     "2373 -82.2,-66.0 rides Hauling the bulldozer to the new site on the low-loader | Ramps up and pinned. Load checked.",
+     "2451 73.6,-150.8 foot Unloading the bulldozer at the new site | Ramps up and pinned. Load checked.",
+     "2456 53.3,-152.3 foot Unloading the bulldozer at the new site | Ramps down.",
+     "2459 53.1,-152.3 foot Unloading the bulldozer at the new site | Chains off, one at a time.",
+     "2461 53.1,-152.3 foot Unloading the bulldozer at the new site | Down the ramps under its own power, slowly.",
+     "2509 52.8,-152.8 foot Walking to the low-loader: a heavy-haul tractor unit with a  | Down the ramps under its own power, slowly.",
+     "2513 74.0,-151.9 rides Taking the low-loader back to its place | Down the ramps under its own power, slowly.",
+     "2596 -44.6,-142.8 foot Walking to the bulldozer | Down the ramps under its own power, slowly.",
+     "2608 42.9,-154.0 rides Parking the bulldozer at its bay | Down the ramps under its own power, slowly.",
+     "2639 58.9,-163.5 foot Walking to the single-drum vibratory soil compactor | The single-drum vibratory soil compactor stands on the line. Off it goes, beside the road.",
+     "2668 -11.9,-41.4 rides Moving the single-drum vibratory soil compactor off the road | The single-drum vibratory soil compactor stands on the line. Off it goes, beside the road.",
+     "2699 -44.2,-34.4 foot Build a 16 m paved road: aggregate base, load 1 of 2 | Loading 15 t of crushed base at my stockpile, then out to the road.",
+     "2700 -44.3,-34.1 foot Walking to the dump truck | Loading 15 t of crushed base at my stockpile, then out to the road.",
+     "2731 77.0,-159.0 rides Loading crushed base at the stockpile | Loading 15 t of crushed base at my stockpile, then out to the road.",
+     "2876 197.1,-60.2 rides Hauling crushed base to the road | Loading 15 t of crushed base at my stockpile, then out to the road.",
+     "2983 -15.5,-37.2 foot Walking back to the dump truck | Bed up: the gravel goes down in a windrow for the grader.",
+     "2989 -12.6,-37.7 rides Tipping the hot mix into the paver | Bed up: the gravel goes down in a windrow for the grader.",
+     "2999 -15.4,-37.2 foot Build a 16 m paved road: aggregate base, load 2 of 2 | Loading 4 t of crushed base at my stockpile, then out to the road.",
+     "3000 -15.4,-37.2 rides Loading crushed base at the stockpile | Loading 4 t of crushed base at my stockpile, then out to the road.",
+     "3182 196.9,-60.2 rides Hauling crushed base to the road | Loading 4 t of crushed base at my stockpile, then out to the road.",
+     "3295 -26.1,-42.2 foot Walking back to the dump truck | Bed up: the gravel goes down in a windrow for the grader.",
+     "3300 -23.7,-43.8 rides Tipping the hot mix into the paver | Bed up: the gravel goes down in a windrow for the grader.",
+     "3311 -26.1,-42.2 rides Moving the dump truck off the road line | The dump truck stands on the line. Off it goes, beside the road.",
+     "3366 -15.0,-76.6 foot Walking to the motor grader with a 14 ft moldboard | Spreading and trimming the base course.",
+     "3372 -27.6,-59.9 rides Bringing the motor grader to the start | Spreading and trimming the base course.",
+     "3406 -10.6,-40.8 rides Haul and spread the aggregate base: the motor grader | Spreading and trimming the base course.",
+     "3454 -33.6,-44.3 foot Haul and spread the aggregate base: the motor grader | The motor grader stands on the line. Off it goes, beside the road.",
+     "3454 -33.6,-44.3 rides Moving the motor grader off the road line | The motor grader stands on the line. Off it goes, beside the road.",
+     "3497 -25.6,-58.8 foot Walking to the single-drum vibratory soil compactor | Rolling the base course.",
+     "3504 -42.7,-33.2 rides Bringing the single-drum vibratory soil compactor to the sta | Rolling the base course.",
+     "3536 -14.0,-39.7 rides Compact the base: the single-drum vibratory soil compactor | Rolling the base course.",
+     "3564 -37.1,-47.9 rides A second pass with the single-drum vibratory soil compactor | Rolling the base course.",
+     "3612 -11.2,-41.0 rides Moving the single-drum vibratory soil compactor off the road | The single-drum vibratory soil compactor stands on the line. Off it goes, beside the road.",
+     "3643 -44.3,-34.1 foot Build a 16 m paved road: prime coat | About 0.9 L of emulsion per square metre seals the base and makes the asphalt stick.",
+     "3656 17.2,-25.2 foot Off to the next stretch: Prime coat (distributor) | Spray bar open, a steady walking pace.",
+     "3674 -13.8,-36.4 foot Prime coat (distributor) | Spray bar open, a steady walking pace.",
+     "3746 -30.9,-57.9 foot Walking to the concrete mixer truck | Spray bar open, a steady walking pace.",
+     "3753 0.8,-67.2 rides Parking the concrete mixer truck at its bay | Spray bar open, a steady walking pace.",
+     "3932 180.0,-60.2 foot Starting up the asphalt plant | To the panel by the control house. For my road (0 of 7 t laid).",
+     "3946 249.3,-73.7 foot Heating the bitumen | The bitumen tank is only 15 °C and binder has to be about 160 °C to pump and spray. I set the hot-oil heater g",
+     "3976 249.4,-73.7 foot Walking to the single-drum vibratory soil compactor | The bitumen tank is only 15 °C and binder has to be about 160 °C to pump and spray. I set the hot-oil heater g",
+     "4026 -42.7,-33.1 rides Parking the single-drum vibratory soil compactor at its bay | The bitumen tank is only 15 °C and binder has to be about 160 °C to pump and spray. I set the hot-oil heater g",
+     "4113 -35.9,-159.2 foot At Kelo-1 Concrete & Asphalt Plant | The bitumen tank is only 15 °C and binder has to be about 160 °C to pump and spray. I set the hot-oil heater g",
+     "4114 -36.0,-159.0 foot Walking to the dump truck | The bitumen tank is only 15 °C and binder has to be about 160 °C to pump and spray. I set the hot-oil heater g",
+     "4145 -16.3,-76.3 rides Parking the dump truck at its bay | The bitumen tank is only 15 °C and binder has to be about 160 °C to pump and spray. I set the hot-oil heater g",
+     "4242 70.7,-161.4 foot Starting up the asphalt plant | To the panel by the control house. For my road (0 of 7 t laid).",
+     "4283 249.3,-73.7 foot Lighting the burner | Exhaust fan on, drum turning, and the burner lights on diesel.",
+     "4328 249.3,-73.7 foot Feeding cold aggregate | The feeder belts meter 2.8 t of crushed stone and 1.9 t of sand onto the conveyor, over the scalping screen an",
+     "4358 249.3,-73.7 foot Drying and heating in the drum | The flame dries the stone and heats it to 160 °C. All that white is steam, and the baghouse catches the dust.",
+     "4448 249.3,-73.7 foot Coating with bitumen | In the pugmill: 275 kg of hot bitumen, 5.5% of the mix, sprayed onto the hot stone.",
+     "4478 249.3,-73.7 foot Up the slat conveyor to the silo | The fresh mix rides up into the insulated silo.",
+     "4493 249.3,-73.7 foot Bringing the dump truck under the silo | Truck under the silo gate...",
+     "4494 249.4,-73.7 foot Walking to the dump truck | Truck under the silo gate...",
+     "4528 70.0,-161.8 rides Driving the dump truck under the silo | Truck under the silo gate...",
+     "4630 249.3,-73.7 foot Loading hot asphalt | Clam gate open: five tonnes of black, steaming asphalt drop into the truck bed.",
+     "4660 249.3,-73.7 foot Build a 16 m paved road: paving | The truck backs up to the paver and tips the hot mix into the hopper.",
+     "4664 249.4,-73.7 foot Walking to the tracked asphalt paver with a heated screed | The truck backs up to the paver and tips the hot mix into the hopper.",
+     "4701 11.8,-163.0 rides Bringing the tracked asphalt paver with a heated screed out  | The truck backs up to the paver and tips the hot mix into the hopper.",
+     "4711 10.5,-163.9 foot Walking to the heavy wrecker tow truck | The heavy wrecker tow truck shuts the only way there. I'll drive it out of the way.",
+     "4716 3.0,-158.1 rides Taking the heavy wrecker tow truck out of the way | The heavy wrecker tow truck shuts the only way there. I'll drive it out of the way.",
+     "4757 -14.7,-159.4 foot Walking to the tracked asphalt paver with a heated screed | The heavy wrecker tow truck shuts the only way there. I'll drive it out of the way.",
+     "4764 10.4,-164.1 rides Bringing the tracked asphalt paver with a heated screed out  | The heavy wrecker tow truck shuts the only way there. I'll drive it out of the way.",
+     "4864 -23.9,-123.6 foot Walking to the low-loader: a heavy-haul tractor unit with a  | The heavy wrecker tow truck shuts the only way there. I'll drive it out of the way.",
+     "4871 -43.6,-143.9 rides Bringing the low-loader to the tracked asphalt paver with a  | The heavy wrecker tow truck shuts the only way there. I'll drive it out of the way.",
+     "4877 -45.4,-140.0 rides Looking for a way to turn the low-loader | The heavy wrecker tow truck shuts the only way there. I'll drive it out of the way.",
+     "4899 -67.4,-140.0 rides Bringing the low-loader to the tracked asphalt paver with a  | The heavy wrecker tow truck shuts the only way there. I'll drive it out of the way.",
+     "4975 -96.5,-127.1 rides Backing the low-loader up to the tracked asphalt paver with  | Reversing slowly, straight back, watching the ramps in the mirrors.",
+     "5012 -56.0,-124.3 foot Loading the tracked asphalt paver with a heated screed on th | Reversing slowly, straight back, watching the ramps in the mirrors.",
+     "5017 -35.6,-122.9 foot Loading the tracked asphalt paver with a heated screed on th | Pins out, ramps down onto firm ground.",
+     "5023 -24.4,-123.6 rides Loading the tracked asphalt paver with a heated screed on th | In the tracked asphalt paver with a heated screed's cab. Up the ramps slowly, centred, nose first.",
+     "5069 -49.9,-131.3 foot Loading the tracked asphalt paver with a heated screed on th | Chain 1 of 4: hooked to the tracked asphalt paver with a heated screed, binder tightened.",
+     "5076 -50.3,-122.9 foot Loading the tracked asphalt paver with a heated screed on th | Chain 2 of 4: hooked to the tracked asphalt paver with a heated screed, binder tightened.",
+     "5084 -37.3,-131.3 foot Loading the tracked asphalt paver with a heated screed on th | Chain 3 of 4: hooked to the tracked asphalt paver with a heated screed, binder tightened.",
+     "5090 -37.1,-123.0 foot Loading the tracked asphalt paver with a heated screed on th | Chain 4 of 4: hooked to the tracked asphalt paver with a heated screed, binder tightened.",
+     "5093 -35.6,-122.9 foot Loading the tracked asphalt paver with a heated screed on th | Ramps up and pinned. Load checked.",
+     "5378 -35.5,-122.9 foot Loading the tracked asphalt paver with a heated screed on th | There's no straight open run for the low-loader by the new site. The tracked asphalt paver with a heated scree",
+     "5379 -35.5,-122.9 foot Walking to the motor grader with a 14 ft moldboard | There's no straight open run for the low-loader by the new site. The tracked asphalt paver with a heated scree",
+     "5408 -25.9,-58.7 rides Parking the motor grader with a 14 ft moldboard at its bay | There's no straight open run for the low-loader by the new site. The tracked asphalt paver with a heated scree",
+     "5414 -24.8,-62.6 rides Parking the motor grader with a 14 ft moldboard at its bay | The way is blocked. I will wait here rather than drive off the road.",
+     "5631 -72.6,-120.8 foot Wheeling the asphalt distributor (emulsion sprayer cart) hom | The asphalt distributor (emulsion sprayer cart) goes back beside the Storehouse.",
+     "5702 17.0,-25.2 foot Walking to the dump truck | The asphalt distributor (emulsion sprayer cart) goes back beside the Storehouse.",
+     "5739 241.2,-61.1 rides Parking the dump truck at its bay | The asphalt distributor (emulsion sprayer cart) goes back beside the Storehouse.",
+     "5834 71.2,-161.5 foot At beside his Storehouse | The asphalt distributor (emulsion sprayer cart) goes back beside the Storehouse.",
+     "5890 71.2,-161.5 foot At beside his Storehouse | There's no straight open run for the low-loader by the new site. The tracked asphalt paver with a heated scree"
+    ],
+    "drv": [
+     "1 {\"t\":24603,\"what\":\"route\",\"found\":true,\"cells\":258,\"road\":188,\"offroad\":70,\"goal\":[-13.1,-37.6]}",
+     "1 {\"t\":24669,\"what\":\"route\",\"found\":true,\"cells\":311,\"road\":225,\"offroad\":86,\"goal\":[-35.4,-49.4]}",
+     "131 {\"t\":155368,\"what\":\"route\",\"found\":true,\"cells\":203,\"road\":154,\"offroad\":49,\"goal\":[-61.4,-161]}",
+     "131 {\"t\":155401,\"what\":\"edge-route\",\"gate\":[-61.4,-161],\"road\":false}",
+     "132 {\"t\":156268,\"what\":\"route\",\"found\":true,\"cells\":142,\"road\":142,\"offroad\":0,\"goal\":[12,-106]}",
+     "132 {\"t\":156301,\"what\":\"road-chain\",\"pts\":13,\"len\":233,\"roads\":[\"bridge_lane_join\",\"bridge_lane\"]}",
+     "170 {\"t\":194134,\"what\":\"route\",\"found\":false,\"cells\":291,\"road\":260,\"offroad\":31,\"goal\":[-13.1,-37.6]}",
+     "170 {\"t\":194134,\"what\":\"blocked\",\"goal\":[-13.1,-37.6]}",
+     "170 {\"t\":194168,\"what\":\"route\",\"found\":false,\"cells\":242,\"road\":211,\"offroad\":31,\"goal\":[-13.1,-37.6]}",
+     "170 {\"t\":194168,\"what\":\"blocked\",\"goal\":[-13.1,-37.6]}",
+     "170 {\"t\":194201,\"what\":\"route\",\"found\":false,\"cells\":98,\"road\":67,\"offroad\":31,\"goal\":[-13.1,-37.6]}",
+     "170 {\"t\":194201,\"what\":\"blocked\",\"goal\":[-13.1,-37.6]}",
+     "170 {\"t\":194234,\"what\":\"route\",\"found\":false,\"cells\":291,\"road\":260,\"offroad\":31,\"goal\":[-13.1,-37.6]}",
+     "170 {\"t\":194234,\"what\":\"blocked\",\"goal\":[-13.1,-37.6]}",
+     "170 {\"t\":194267,\"what\":\"route\",\"found\":true,\"cells\":73,\"road\":66,\"offroad\":7,\"goal\":[-13.1,-37.6]}",
+     "170 {\"t\":194301,\"what\":\"route\",\"found\":true,\"cells\":239,\"road\":239,\"offroad\":0,\"goal\":[-60.8,-122.4]}",
+     "170 {\"t\":194337,\"what\":\"wide-leg\",\"room\":2.6,\"pts\":3,\"looks\":1}",
+     "170 {\"t\":194337,\"what\":\"around-outside\",\"pts\":24}",
+     "171 {\"t\":194603,\"what\":\"route\",\"found\":false,\"cells\":288,\"road\":273,\"offroad\":15,\"goal\":[-13.1,-37.6]}",
+     "171 {\"t\":194603,\"what\":\"blocked\",\"goal\":[-13.1,-37.6]}",
+     "5593 {\"t\":5617401,\"what\":\"road-chain\",\"pts\":13,\"len\":142,\"roads\":[\"bridge_lane\"]}",
+     "5595 {\"t\":5619101,\"what\":\"held\",\"by\":\"A low-loader: a heavy-haul tractor unit with a detachable-gooseneck lowboy trailer\",\"moving\":false,\"deep\":0.01,\"man\":false}",
+     "5595 {\"t\":5619101,\"what\":\"back-off\"}",
+     "5597 {\"t\":5620634,\"what\":\"route\",\"found\":true,\"cells\":246,\"road\":246,\"offroad\":0,\"goal\":[8,-161]}",
+     "5597 {\"t\":5620634,\"what\":\"road-chain\",\"pts\":13,\"len\":142,\"roads\":[\"bridge_lane\"]}",
+     "5598 {\"t\":5622300,\"what\":\"held\",\"by\":\"A low-loader: a heavy-haul tractor unit with a detachable-gooseneck lowboy trailer\",\"moving\":false,\"deep\":0,\"man\":false}",
+     "5598 {\"t\":5622300,\"what\":\"back-off\"}",
+     "5600 {\"t\":5623834,\"what\":\"route\",\"found\":true,\"cells\":246,\"road\":246,\"offroad\":0,\"goal\":[8,-161]}",
+     "5600 {\"t\":5623834,\"what\":\"road-chain\",\"pts\":13,\"len\":142,\"roads\":[\"bridge_lane\"]}",
+     "5601 {\"t\":5625534,\"what\":\"held\",\"by\":\"A low-loader: a heavy-haul tractor unit with a detachable-gooseneck lowboy trailer\",\"moving\":false,\"deep\":0.01,\"man\":false}",
+     "5601 {\"t\":5625534,\"what\":\"back-off\"}",
+     "5603 {\"t\":5627068,\"what\":\"route\",\"found\":true,\"cells\":246,\"road\":246,\"offroad\":0,\"goal\":[8,-161]}",
+     "5603 {\"t\":5627068,\"what\":\"road-chain\",\"pts\":13,\"len\":142,\"roads\":[\"bridge_lane\"]}",
+     "5605 {\"t\":5628734,\"what\":\"held\",\"by\":\"A low-loader: a heavy-haul tractor unit with a detachable-gooseneck lowboy trailer\",\"moving\":false,\"deep\":0,\"man\":false}",
+     "5605 {\"t\":5628734,\"what\":\"back-off\"}",
+     "5606 {\"t\":5630267,\"what\":\"route\",\"found\":true,\"cells\":246,\"road\":246,\"offroad\":0,\"goal\":[8,-161]}",
+     "5606 {\"t\":5630267,\"what\":\"road-chain\",\"pts\":13,\"len\":142,\"roads\":[\"bridge_lane\"]}",
+     "5608 {\"t\":5631967,\"what\":\"held\",\"by\":\"A low-loader: a heavy-haul tractor unit with a detachable-gooseneck lowboy trailer\",\"moving\":false,\"deep\":0.01,\"man\":false}",
+     "5608 {\"t\":5631967,\"what\":\"back-off\"}",
+     "5609 {\"t\":5633501,\"what\":\"route\",\"found\":true,\"cells\":246,\"road\":246,\"offroad\":0,\"goal\":[8,-161]}",
+     "5609 {\"t\":5633501,\"what\":\"road-chain\",\"pts\":13,\"len\":142,\"roads\":[\"bridge_lane\"]}",
+     "5611 {\"t\":5635167,\"what\":\"held\",\"by\":\"A low-loader: a heavy-haul tractor unit with a detachable-gooseneck lowboy trailer\",\"moving\":false,\"deep\":0,\"man\":false}",
+     "5611 {\"t\":5635167,\"what\":\"back-off\"}",
+     "5613 {\"t\":5636701,\"what\":\"route\",\"found\":true,\"cells\":246,\"road\":246,\"offroad\":0,\"goal\":[8,-161]}",
+     "5613 {\"t\":5636701,\"what\":\"road-chain\",\"pts\":13,\"len\":142,\"roads\":[\"bridge_lane\"]}",
+     "5614 {\"t\":5638401,\"what\":\"held\",\"by\":\"A low-loader: a heavy-haul tractor unit with a detachable-gooseneck lowboy trailer\",\"moving\":false,\"deep\":0.01,\"man\":false}",
+     "5614 {\"t\":5638401,\"what\":\"back-off\"}",
+     "5616 {\"t\":5639934,\"what\":\"route\",\"found\":true,\"cells\":246,\"road\":246,\"offroad\":0,\"goal\":[8,-161]}",
+     "5616 {\"t\":5639934,\"what\":\"road-chain\",\"pts\":13,\"len\":142,\"roads\":[\"bridge_lane\"]}",
+     "5618 {\"t\":5641600,\"what\":\"held\",\"by\":\"A low-loader: a heavy-haul tractor unit with a detachable-gooseneck lowboy trailer\",\"moving\":false,\"deep\":0,\"man\":false}",
+     "5618 {\"t\":5641600,\"what\":\"back-off\"}",
+     "5619 {\"t\":5643134,\"what\":\"route\",\"found\":true,\"cells\":246,\"road\":246,\"offroad\":0,\"goal\":[8,-161]}",
+     "5619 {\"t\":5643134,\"what\":\"road-chain\",\"pts\":13,\"len\":142,\"roads\":[\"bridge_lane\"]}",
+     "5621 {\"t\":5644834,\"what\":\"held\",\"by\":\"A low-loader: a heavy-haul tractor unit with a detachable-gooseneck lowboy trailer\",\"moving\":false,\"deep\":0.01,\"man\":false}",
+     "5621 {\"t\":5644834,\"what\":\"back-off\"}",
+     "5622 {\"t\":5646367,\"what\":\"route\",\"found\":true,\"cells\":246,\"road\":246,\"offroad\":0,\"goal\":[8,-161]}",
+     "5622 {\"t\":5646367,\"what\":\"road-chain\",\"pts\":13,\"len\":142,\"roads\":[\"bridge_lane\"]}",
+     "5623 {\"t\":3782567,\"what\":\"manoeuvre\",\"poses\":9,\"legs\":2,\"exp\":255,\"ms\":1,\"wall\":30}",
+     "5623 {\"t\":5646701,\"what\":\"route\",\"found\":true,\"cells\":246,\"road\":246,\"offroad\":0,\"goal\":[8,-161]}",
+     "5623 {\"t\":3782567,\"what\":\"manoeuvre\",\"poses\":9,\"legs\":2,\"exp\":255,\"ms\":1,\"wall\":30}",
+     "5623 {\"t\":5646735,\"what\":\"road-chain\",\"pts\":13,\"len\":142,\"roads\":[\"bridge_lane\"]}",
+     "5623 {\"t\":3782567,\"what\":\"manoeuvre\",\"poses\":9,\"legs\":2,\"exp\":255,\"ms\":1,\"wall\":30}",
+     "5623 {\"t\":5646736,\"what\":\"keep-end\",\"left\":248}",
+     "5623 {\"t\":5646736,\"what\":\"not-there\",\"off\":87.9}",
+     "5630 DROVE A motor grader with a 14 to 8.0,-161.0 -> false at -69.2,-119.0 | The way is blocked. I will wait here rather than drive off the road.",
+     "5701 {\"t\":3782567,\"what\":\"manoeuvre\",\"poses\":9,\"legs\":2,\"exp\":255,\"ms\":1,\"wall\":30}",
+     "5701 {\"t\":3782567,\"what\":\"manoeuvre\",\"poses\":9,\"legs\":2,\"exp\":255,\"ms\":1,\"wall\":30}",
+     "5701 {\"t\":3782567,\"what\":\"manoeuvre\",\"poses\":9,\"legs\":2,\"exp\":255,\"ms\":1,\"wall\":30}",
+     "5701 {\"t\":3782567,\"what\":\"manoeuvre\",\"poses\":9,\"legs\":2,\"exp\":255,\"ms\":1,\"wall\":30}",
+     "5701 {\"t\":3782567,\"what\":\"manoeuvre\",\"poses\":9,\"legs\":2,\"exp\":255,\"ms\":1,\"wall\":30}",
+     "5701 {\"t\":5725202,\"what\":\"wide-leg\",\"room\":0.5,\"pts\":6,\"looks\":2}",
+     "5701 {\"t\":3782567,\"what\":\"manoeuvre\",\"poses\":9,\"legs\":2,\"exp\":255,\"ms\":1,\"wall\":30}",
+     "5701 {\"t\":3782567,\"what\":\"manoeuvre\",\"poses\":9,\"legs\":2,\"exp\":255,\"ms\":1,\"wall\":30}",
+     "5701 {\"t\":5725268,\"what\":\"route\",\"found\":true,\"cells\":164,\"road\":154,\"offroad\":10,\"goal\":[73.6,-161]}",
+     "5701 {\"t\":3782567,\"what\":\"manoeuvre\",\"poses\":9,\"legs\":2,\"exp\":255,\"ms\":1,\"wall\":30}",
+     "5701 {\"t\":5725301,\"what\":\"edge-route\",\"gate\":[87.4,-57.5],\"road\":false}",
+     "5701 {\"t\":3782567,\"what\":\"manoeuvre\",\"poses\":9,\"legs\":2,\"exp\":255,\"ms\":1,\"wall\":30}",
+     "5701 {\"t\":3782567,\"what\":\"manoeuvre\",\"poses\":9,\"legs\":2,\"exp\":255,\"ms\":1,\"wall\":30}",
+     "5701 {\"t\":3782567,\"what\":\"manoeuvre\",\"poses\":9,\"legs\":2,\"exp\":255,\"ms\":1,\"wall\":30}",
+     "5701 {\"t\":3782567,\"what\":\"manoeuvre\",\"poses\":9,\"legs\":2,\"exp\":255,\"ms\":1,\"wall\":30}",
+     "5701 {\"t\":3782567,\"what\":\"manoeuvre\",\"poses\":9,\"legs\":2,\"exp\":255,\"ms\":1,\"wall\":30}",
+     "5701 {\"t\":3782567,\"what\":\"manoeuvre\",\"poses\":9,\"legs\":2,\"exp\":255,\"ms\":1,\"wall\":30}",
+     "5701 {\"t\":5725468,\"what\":\"wide-leg\",\"room\":0.5,\"pts\":6,\"looks\":2}",
+     "5701 {\"t\":5725469,\"what\":\"wide-same\",\"pts\":6,\"len\":178,\"other\":178}",
+     "5701 {\"t\":3782567,\"what\":\"manoeuvre\",\"poses\":9,\"legs\":2,\"exp\":255,\"ms\":1,\"wall\":30}",
+     "5701 {\"t\":3782567,\"what\":\"manoeuvre\",\"poses\":9,\"legs\":2,\"exp\":255,\"ms\":1,\"wall\":30}",
+     "5701 {\"t\":5725535,\"what\":\"route\",\"found\":true,\"cells\":164,\"road\":154,\"offroad\":10,\"goal\":[73.6,-161]}",
+     "5701 {\"t\":3782567,\"what\":\"manoeuvre\",\"poses\":9,\"legs\":2,\"exp\":255,\"ms\":1,\"wall\":30}",
+     "5701 {\"t\":5725568,\"what\":\"edge-route\",\"gate\":[87.4,-57.5],\"road\":false}",
+     "5701 {\"t\":3782567,\"what\":\"manoeuvre\",\"poses\":9,\"legs\":2,\"exp\":255,\"ms\":1,\"wall\":30}",
+     "5749 {\"t\":5773401,\"what\":\"manoeuvre-planning\"}",
+     "5749 {\"t\":5773401,\"what\":\"turn-start\",\"err\":-1.35}",
+     "5749 {\"t\":5773434,\"what\":\"loop-none\",\"to\":[287.9,-40.3]}",
+     "5749 {\"t\":5773501,\"what\":\"rig-loop\",\"len\":38.4}",
+     "5764 {\"t\":5787934,\"what\":\"manoeuvre-done\"}",
+     "5764 {\"t\":5788003,\"what\":\"loop-none\",\"to\":[273.8,-24.4]}",
+     "5764 {\"t\":5788003,\"what\":\"manoeuvre-planning\"}",
+     "5764 {\"t\":5788003,\"what\":\"reverse-leg\",\"leg\":33.6}",
+     "5764 {\"t\":5788036,\"what\":\"rig-loop\",\"len\":59.1}",
+     "5781 {\"t\":5805267,\"what\":\"manoeuvre-done\"}",
+     "5781 {\"t\":5805337,\"what\":\"wide-same\",\"pts\":1,\"len\":128,\"other\":128}",
+     "5781 {\"t\":5805337,\"what\":\"turn-done\",\"legs\":1}",
+     "5792 {\"t\":5815601,\"what\":\"held\",\"by\":\"something moving\",\"moving\":true,\"deep\":0.14,\"man\":false}",
+     "5793 {\"t\":5817534,\"what\":\"route\",\"found\":true,\"cells\":32,\"road\":32,\"offroad\":0,\"goal\":[65.5,-7]}",
+     "5793 {\"t\":5817535,\"what\":\"route\",\"found\":true,\"cells\":79,\"road\":79,\"offroad\":0,\"goal\":[73.6,-161]}",
+     "5793 {\"t\":5817535,\"what\":\"edge-route\",\"gate\":[86.8,2.6],\"road\":true}",
+     "5802 {\"t\":5826171,\"what\":\"corner\",\"turn\":1.44,\"n\":22}",
+     "5813 {\"t\":5837034,\"what\":\"route\",\"found\":true,\"cells\":43,\"road\":43,\"offroad\":0,\"goal\":[73.6,-161]}",
+     "5813 {\"t\":5837036,\"what\":\"manoeuvre-planning\"}",
+     "5813 {\"t\":5837068,\"what\":\"loop-none\",\"to\":[73.6,-161]}",
+     "5813 {\"t\":5837135,\"what\":\"manoeuvre\",\"poses\":9,\"legs\":2,\"exp\":864,\"ms\":2,\"wall\":35}",
+     "5819 {\"t\":5843200,\"what\":\"reverse\"}",
+     "5824 {\"t\":5848100,\"what\":\"forward\"}",
+     "5826 {\"t\":5849900,\"what\":\"manoeuvre-done\"}",
+     "5832 DROVE A dump truck to 73.6,-161.0 -> true at 73.9,-160.6 | The asphalt distributor (emulsion sprayer cart) goes back beside the Storehouse.",
+     "5833 {\"t\":3782567,\"what\":\"manoeuvre\",\"poses\":9,\"legs\":2,\"exp\":255,\"ms\":1,\"wall\":30}",
+     "5833 {\"t\":5857568,\"what\":\"route\",\"found\":true,\"cells\":290,\"road\":280,\"offroad\":10,\"goal\":[8,-161]}",
+     "5833 {\"t\":3782567,\"what\":\"manoeuvre\",\"poses\":9,\"legs\":2,\"exp\":255,\"ms\":1,\"wall\":30}",
+     "5834 {\"t\":3782567,\"what\":\"manoeuvre\",\"poses\":9,\"legs\":2,\"exp\":255,\"ms\":1,\"wall\":30}",
+     "5834 {\"t\":3782567,\"what\":\"manoeuvre\",\"poses\":9,\"legs\":2,\"exp\":255,\"ms\":1,\"wall\":30}",
+     "5834 {\"t\":5857834,\"what\":\"route\",\"found\":true,\"cells\":54,\"road\":54,\"offroad\":0,\"goal\":[8,-161]}",
+     "5834 {\"t\":3782567,\"what\":\"manoeuvre\",\"poses\":9,\"legs\":2,\"exp\":255,\"ms\":1,\"wall\":30}",
+     "5834 {\"t\":3782567,\"what\":\"manoeuvre\",\"poses\":9,\"legs\":2,\"exp\":255,\"ms\":1,\"wall\":30}",
+     "5835 {\"t\":3782567,\"what\":\"manoeuvre\",\"poses\":9,\"legs\":2,\"exp\":255,\"ms\":1,\"wall\":30}",
+     "5835 {\"t\":5859535,\"what\":\"route\",\"found\":true,\"cells\":283,\"road\":267,\"offroad\":16,\"goal\":[8,-161]}",
+     "5835 {\"t\":3782567,\"what\":\"manoeuvre\",\"poses\":9,\"legs\":2,\"exp\":255,\"ms\":1,\"wall\":30}",
+     "5835 {\"t\":3782567,\"what\":\"manoeuvre\",\"poses\":9,\"legs\":2,\"exp\":255,\"ms\":1,\"wall\":30}",
+     "5836 {\"t\":3782567,\"what\":\"manoeuvre\",\"poses\":9,\"legs\":2,\"exp\":255,\"ms\":1,\"wall\":30}",
+     "5836 {\"t\":5859834,\"what\":\"route\",\"found\":true,\"cells\":11,\"road\":11,\"offroad\":0,\"goal\":[8,-161]}",
+     "5836 {\"t\":3782567,\"what\":\"manoeuvre\",\"poses\":9,\"legs\":2,\"exp\":255,\"ms\":1,\"wall\":30}",
+     "5836 {\"t\":3782567,\"what\":\"manoeuvre\",\"poses\":9,\"legs\":2,\"exp\":255,\"ms\":1,\"wall\":30}",
+     "5836 {\"t\":3782567,\"what\":\"manoeuvre\",\"poses\":9,\"legs\":2,\"exp\":255,\"ms\":1,\"wall\":30}",
+     "5836 {\"t\":5860001,\"what\":\"route\",\"found\":true,\"cells\":20,\"road\":20,\"offroad\":0,\"goal\":[8,-161]}",
+     "5836 {\"t\":3782567,\"what\":\"manoeuvre\",\"poses\":9,\"legs\":2,\"exp\":255,\"ms\":1,\"wall\":30}",
+     "5836 {\"t\":3782567,\"what\":\"manoeuvre\",\"poses\":9,\"legs\":2,\"exp\":255,\"ms\":1,\"wall\":30}",
+     "5837 {\"t\":3782567,\"what\":\"manoeuvre\",\"poses\":9,\"legs\":2,\"exp\":255,\"ms\":1,\"wall\":30}",
+     "5837 {\"t\":5861435,\"what\":\"route\",\"found\":true,\"cells\":52,\"road\":23,\"offroad\":29,\"goal\":[8,-161]}",
+     "5837 {\"t\":3782567,\"what\":\"manoeuvre\",\"poses\":9,\"legs\":2,\"exp\":255,\"ms\":1,\"wall\":30}",
+     "5837 {\"t\":3782567,\"what\":\"manoeuvre\",\"poses\":9,\"legs\":2,\"exp\":255,\"ms\":1,\"wall\":30}",
+     "5837 {\"t\":3782567,\"what\":\"manoeuvre\",\"poses\":9,\"legs\":2,\"exp\":255,\"ms\":1,\"wall\":30}",
+     "5838 {\"t\":5861601,\"what\":\"route\",\"found\":true,\"cells\":77,\"road\":57,\"offroad\":20,\"goal\":[8,-161]}",
+     "5838 {\"t\":3782567,\"what\":\"manoeuvre\",\"poses\":9,\"legs\":2,\"exp\":255,\"ms\":1,\"wall\":30}",
+     "5838 {\"t\":3782567,\"what\":\"manoeuvre\",\"poses\":9,\"legs\":2,\"exp\":255,\"ms\":1,\"wall\":30}",
+     "5838 {\"t\":3782567,\"what\":\"manoeuvre\",\"poses\":9,\"legs\":2,\"exp\":255,\"ms\":1,\"wall\":30}",
+     "5838 {\"t\":5862101,\"what\":\"route\",\"found\":true,\"cells\":234,\"road\":229,\"offroad\":5,\"goal\":[8,-161]}",
+     "5838 {\"t\":3782567,\"what\":\"manoeuvre\",\"poses\":9,\"legs\":2,\"exp\":255,\"ms\":1,\"wall\":30}",
+     "5838 {\"t\":3782567,\"what\":\"manoeuvre\",\"poses\":9,\"legs\":2,\"exp\":255,\"ms\":1,\"wall\":30}",
+     "5839 {\"t\":3782567,\"what\":\"manoeuvre\",\"poses\":9,\"legs\":2,\"exp\":255,\"ms\":1,\"wall\":30}",
+     "5839 {\"t\":5862801,\"what\":\"route\",\"found\":true,\"cells\":78,\"road\":59,\"offroad\":19,\"goal\":[8,-161]}",
+     "5839 {\"t\":3782567,\"what\":\"manoeuvre\",\"poses\":9,\"legs\":2,\"exp\":255,\"ms\":1,\"wall\":30}",
+     "5839 {\"t\":3782567,\"what\":\"manoeuvre\",\"poses\":9,\"legs\":2,\"exp\":255,\"ms\":1,\"wall\":30}",
+     "5839 {\"t\":3782567,\"what\":\"manoeuvre\",\"poses\":9,\"legs\":2,\"exp\":255,\"ms\":1,\"wall\":30}",
+     "5839 {\"t\":5863301,\"what\":\"route\",\"found\":true,\"cells\":84,\"road\":54,\"offroad\":30,\"goal\":[8,-161]}",
+     "5839 {\"t\":3782567,\"what\":\"manoeuvre\",\"poses\":9,\"legs\":2,\"exp\":255,\"ms\":1,\"wall\":30}",
+     "5839 {\"t\":3782567,\"what\":\"manoeuvre\",\"poses\":9,\"legs\":2,\"exp\":255,\"ms\":1,\"wall\":30}",
+     "5840 {\"t\":3782567,\"what\":\"manoeuvre\",\"poses\":9,\"legs\":2,\"exp\":255,\"ms\":1,\"wall\":30}",
+     "5840 {\"t\":5864301,\"what\":\"route\",\"found\":true,\"cells\":209,\"road\":209,\"offroad\":0,\"goal\":[8,-161]}",
+     "5840 {\"t\":3782567,\"what\":\"manoeuvre\",\"poses\":9,\"legs\":2,\"exp\":255,\"ms\":1,\"wall\":30}",
+     "5840 {\"t\":3782567,\"what\":\"manoeuvre\",\"poses\":9,\"legs\":2,\"exp\":255,\"ms\":1,\"wall\":30}",
+     "5890 DROVE A tracked asphalt paver  to 8.0,-161.0 -> false at -44.2,-127.2 | There's no straight open run for the low-loader by the new site. The tracked asphalt paver with a heated scree"
+    ]
+   },
+   "climbs": [
+    {
+     "v": "A bulldozer",
+     "dir": "in",
+     "at": [
+      63.3,
+      -162.2
+     ],
+     "s": 7.1,
+     "still": 0.47,
+     "in": {
+      "shin in body_black": {
+       "s": 0.033,
+       "cm": 5,
+       "u": [
+        0.6,
+        0.6
+       ]
+      },
+      "thigh in body_console_grey": {
+       "s": 0.066,
+       "cm": 3.5,
+       "u": [
+        0.69,
+        0.7
+       ]
+      }
+     }
+    },
+    {
+     "v": "A bulldozer",
+     "dir": "out",
+     "at": [
+      -14.4,
+      -36.4
+     ],
+     "s": 6.53,
+     "still": 0.47,
+     "in": {
+      "thigh in body_console_grey": {
+       "s": 0.396,
+       "cm": 6.9,
+       "u": [
+        0.25,
+        0.38
+       ]
+      },
+      "thigh in body_bits": {
+       "s": 0.033,
+       "cm": 3.5,
+       "u": [
+        0.26,
+        0.26
+       ]
+      },
+      "trunk in body_bits": {
+       "s": 0.561,
+       "cm": 5.7,
+       "u": [
+        0.28,
+        0.37
+       ]
+      },
+      "trunk in body_console_grey": {
+       "s": 0.396,
+       "cm": 6.9,
+       "u": [
+        0.31,
+        0.35
+       ]
+      }
+     }
+    },
+    {
+     "v": "A bulldozer",
+     "dir": "in",
+     "at": [
+      -16.9,
+      -38.9
+     ],
+     "s": 7.07,
+     "still": 0.13,
+     "in": {
+      "thigh in body_console_grey": {
+       "s": 0.132,
+       "cm": 4.4,
+       "u": [
+        0.69,
+        0.71
+       ]
+      },
+      "thigh in body_bits": {
+       "s": 0.033,
+       "cm": 3.2,
+       "u": [
+        0.7,
+        0.7
+       ]
+      }
+     }
+    },
+    {
+     "v": "A bulldozer",
+     "dir": "out",
+     "at": [
+      -33.6,
+      -48.5
+     ],
+     "s": 9.17,
+     "still": 3.07,
+     "in": {
+      "thigh in body_black": {
+       "s": 0.033,
+       "cm": 4,
+       "u": [
+        0.38,
+        0.38
+       ]
+      }
+     }
+    },
+    {
+     "v": "A bulldozer",
+     "dir": "in",
+     "at": [
+      -35.1,
+      -45.3
+     ],
+     "s": 7.63,
+     "still": 0.63,
+     "in": {
+      "shin in body_black": {
+       "s": 0.033,
+       "cm": 5,
+       "u": [
+        0.6,
+        0.6
+       ]
+      },
+      "thigh in body_console_grey": {
+       "s": 0.033,
+       "cm": 5,
+       "u": [
+        0.6,
+        0.6
+       ]
+      },
+      "shin in body_console_grey": {
+       "s": 0.066,
+       "cm": 3.7,
+       "u": [
+        0.61,
+        0.62
+       ]
+      }
+     }
+    },
+    {
+     "v": "A bulldozer",
+     "dir": "out",
+     "at": [
+      -41.4,
+      -34.4
+     ],
+     "s": 9.23,
+     "still": 3.03,
+     "in": {
+      "thigh in body_black": {
+       "s": 0.099,
+       "cm": 4.1,
+       "u": [
+        0.38,
+        0.43
+       ]
+      }
+     }
+    },
+    {
+     "v": "A motor grader with a 14 ft moldboard",
+     "dir": "in",
+     "at": [
+      55.7,
+      -162
+     ],
+     "s": 5.97,
+     "still": 0.47,
+     "in": {
+      "thigh in body_steel": {
+       "s": 0.033,
+       "cm": 4.7,
+       "u": [
+        0.25,
+        0.25
+       ]
+      },
+      "shin in body_console_grey": {
+       "s": 0.066,
+       "cm": 5,
+       "u": [
+        0.96,
+        0.96
+       ]
+      }
+     }
+    },
+    {
+     "v": "A motor grader with a 14 ft moldboard",
+     "dir": "out",
+     "at": [
+      -34,
+      -48.6
+     ],
+     "s": 7.3,
+     "still": 2.83,
+     "in": {
+      "shin in body_console_grey": {
+       "s": 0.033,
+       "cm": 5,
+       "u": [
+        0,
+        0
+       ]
+      }
+     }
+    },
+    {
+     "v": "A motor grader with a 14 ft moldboard",
+     "dir": "in",
+     "at": [
+      -35.3,
+      -45.3
+     ],
+     "s": 5.87,
+     "still": 0.27,
+     "in": {
+      "thigh in body_steel": {
+       "s": 0.066,
+       "cm": 4.5,
+       "u": [
+        0.24,
+        0.27
+       ]
+      },
+      "shin in body_steel": {
+       "s": 0.033,
+       "cm": 3.7,
+       "u": [
+        0.25,
+        0.25
+       ]
+      },
+      "thigh in body_frame_dark": {
+       "s": 0.033,
+       "cm": 4.3,
+       "u": [
+        0.39,
+        0.39
+       ]
+      },
+      "shin in body_console_grey": {
+       "s": 0.066,
+       "cm": 5,
+       "u": [
+        0.96,
+        0.97
+       ]
+      }
+     }
+    },
+    {
+     "v": "A motor grader with a 14 ft moldboard",
+     "dir": "out",
+     "at": [
+      -26.2,
+      -63.3
+     ],
+     "s": 7.33,
+     "still": 2.9,
+     "in": {
+      "shin in body_console_grey": {
+       "s": 0.033,
+       "cm": 5,
+       "u": [
+        0.03,
+        0.03
+       ]
+      }
+     }
+    },
+    {
+     "v": "A mountain bike",
+     "dir": "in",
+     "at": [
+      -4.5,
+      -42.6
+     ],
+     "s": 3.4,
+     "still": 0.23,
+     "in": {}
+    },
+    {
+     "v": "A mountain bike",
+     "dir": "out",
+     "at": [
+      -6.2,
+      -50.1
+     ],
+     "s": 3.23,
+     "still": 0.13,
+     "in": {}
+    },
+    {
+     "v": "A KX308 excavator",
+     "dir": "in",
+     "at": [
+      83.6,
+      -162.6
+     ],
+     "s": 6.47,
+     "still": 1.47,
+     "in": {}
+    },
+    {
+     "v": "A KX308 excavator",
+     "dir": "out",
+     "at": [
+      -16.3,
+      -31.4
+     ],
+     "s": 5.8,
+     "still": 1.6,
+     "in": {}
+    },
+    {
+     "v": "A KX308 excavator",
+     "dir": "in",
+     "at": [
+      -18.6,
+      -30.5
+     ],
+     "s": 6.27,
+     "still": 1.43,
+     "in": {}
+    },
+    {
+     "v": "A KX308 excavator",
+     "dir": "out",
+     "at": [
+      -32,
+      -54.2
+     ],
+     "s": 5.7,
+     "still": 1.5,
+     "in": {
+      "shin in house_frame_dark": {
+       "s": 0.033,
+       "cm": 3,
+       "u": [
+        0.68,
+        0.68
+       ]
+      }
+     }
+    },
+    {
+     "v": "A KX308 excavator",
+     "dir": "in",
+     "at": [
+      -32.3,
+      -56.7
+     ],
+     "s": 12.07,
+     "still": 2.6,
+     "in": {
+      "thigh in body_track": {
+       "s": 0.693,
+       "cm": 6.9,
+       "u": [
+        0.03,
+        0.03
+       ]
+      },
+      "thigh in body_frame_dark": {
+       "s": 1.023,
+       "cm": 6.9,
+       "u": [
+        0.03,
+        0.03
+       ]
+      },
+      "shin in body_frame_dark": {
+       "s": 0.099,
+       "cm": 5,
+       "u": [
+        0.03,
+        0.03
+       ]
+      },
+      "shin in body_paint_yellow": {
+       "s": 0.264,
+       "cm": 5,
+       "u": [
+        0.03,
+        0.03
+       ]
+      },
+      "shin in body_track": {
+       "s": 0.066,
+       "cm": 5,
+       "u": [
+        0.03,
+        0.03
+       ]
+      },
+      "thigh in A KX308 excavator": {
+       "s": 0.198,
+       "cm": 6.9,
+       "u": [
+        0.03,
+        0.03
+       ]
+      },
+      "thigh in body_paint_yellow": {
+       "s": 0.198,
+       "cm": 6.9,
+       "u": [
+        0.03,
+        0.03
+       ]
+      },
+      "trunk in body_track": {
+       "s": 0.957,
+       "cm": 12.5,
+       "u": [
+        0.03,
+        0.03
+       ]
+      },
+      "shin in body_steel": {
+       "s": 0.033,
+       "cm": 3.3,
+       "u": [
+        0.03,
+        0.03
+       ]
+      },
+      "thigh in wheel_SR_frame_dark": {
+       "s": 0.165,
+       "cm": 6.9,
+       "u": [
+        0.03,
+        0.03
+       ]
+      },
+      "thigh in wheel_SR_steel": {
+       "s": 0.099,
+       "cm": 6.9,
+       "u": [
+        0.03,
+        0.03
+       ]
+      },
+      "trunk in wheel_SR_frame_dark": {
+       "s": 0.099,
+       "cm": 8,
+       "u": [
+        0.03,
+        0.03
+       ]
+      },
+      "shin in wheel_SR_steel": {
+       "s": 0.099,
+       "cm": 5,
+       "u": [
+        0.03,
+        0.03
+       ]
+      },
+      "trunk in body_frame_dark": {
+       "s": 0.099,
+       "cm": 10.2,
+       "u": [
+        0.03,
+        0.03
+       ]
+      },
+      "shin in wheel_SR_frame_dark": {
+       "s": 0.033,
+       "cm": 5,
+       "u": [
+        0.03,
+        0.03
+       ]
+      },
+      "shin in wheel_SL_frame_dark": {
+       "s": 0.033,
+       "cm": 5,
+       "u": [
+        0.03,
+        0.03
+       ]
+      },
+      "thigh in wheel_SL_frame_dark": {
+       "s": 0.198,
+       "cm": 6.9,
+       "u": [
+        0.03,
+        0.03
+       ]
+      },
+      "thigh in wheel_SL_steel": {
+       "s": 0.099,
+       "cm": 6.9,
+       "u": [
+        0.03,
+        0.03
+       ]
+      },
+      "shin in wheel_SL_steel": {
+       "s": 0.165,
+       "cm": 5,
+       "u": [
+        0.03,
+        0.03
+       ]
+      }
+     }
+    },
+    {
+     "v": "A KX308 excavator",
+     "dir": "out",
+     "at": [
+      -28.6,
+      -53.9
+     ],
+     "s": 5.73,
+     "still": 1.37,
+     "in": {}
+    },
+    {
+     "v": "A KX308 excavator",
+     "dir": "in",
+     "at": [
+      -26.4,
+      -54.7
+     ],
+     "s": 6.27,
+     "still": 1.17,
+     "in": {}
+    },
+    {
+     "v": "A KX308 excavator",
+     "dir": "out",
+     "at": [
+      -11.2,
+      -43.5
+     ],
+     "s": 3.83,
+     "still": 0.57,
+     "in": {
+      "shin in house_console_grey": {
+       "s": 0.132,
+       "cm": 5,
+       "u": [
+        0.22,
+        0.25
+       ]
+      },
+      "shin in house_glass": {
+       "s": 0.132,
+       "cm": 5,
+       "u": [
+        0.24,
+        0.26
+       ]
+      },
+      "shin in house_black": {
+       "s": 0.066,
+       "cm": 5,
+       "u": [
+        0.25,
+        0.25
+       ]
+      },
+      "thigh in house_black": {
+       "s": 0.198,
+       "cm": 6.9,
+       "u": [
+        0.26,
+        0.29
+       ]
+      },
+      "thigh in house_console_grey": {
+       "s": 0.264,
+       "cm": 6.9,
+       "u": [
+        0.26,
+        0.3
+       ]
+      },
+      "thigh in house_glass": {
+       "s": 0.198,
+       "cm": 6.9,
+       "u": [
+        0.27,
+        0.32
+       ]
+      },
+      "trunk in house_black": {
+       "s": 0.099,
+       "cm": 7.1,
+       "u": [
+        0.3,
+        0.31
+       ]
+      },
+      "trunk in house_glass": {
+       "s": 0.132,
+       "cm": 12.5,
+       "u": [
+        0.3,
+        0.31
+       ]
+      },
+      "thigh in boom_frame_dark": {
+       "s": 0.858,
+       "cm": 6.9,
+       "u": [
+        0.41,
+        0.64
+       ]
+      },
+      "thigh in boom_paint_yellow": {
+       "s": 0.297,
+       "cm": 6.9,
+       "u": [
+        0.41,
+        0.63
+       ]
+      },
+      "thigh in boom_steel": {
+       "s": 0.726,
+       "cm": 6.9,
+       "u": [
+        0.42,
+        0.61
+       ]
+      },
+      "thigh in house_steel": {
+       "s": 0.693,
+       "cm": 6.9,
+       "u": [
+        0.43,
+        0.61
+       ]
+      },
+      "trunk in boom_rubber": {
+       "s": 0.561,
+       "cm": 6.8,
+       "u": [
+        0.47,
+        0.61
+       ]
+      },
+      "shin in boom_paint_yellow": {
+       "s": 0.033,
+       "cm": 5,
+       "u": [
+        0.48,
+        0.48
+       ]
+      },
+      "shin in A KX308 excavator": {
+       "s": 0.396,
+       "cm": 5,
+       "u": [
+        0.48,
+        0.6
+       ]
+      },
+      "thigh in house_paint_yellow": {
+       "s": 0.528,
+       "cm": 6.9,
+       "u": [
+        0.48,
+        0.65
+       ]
+      },
+      "trunk in boom_paint_yellow": {
+       "s": 1.122,
+       "cm": 12.5,
+       "u": [
+        0.49,
+        0.8
+       ]
+      },
+      "thigh in A KX308 excavator": {
+       "s": 0.165,
+       "cm": 6.9,
+       "u": [
+        0.6,
+        0.64
+       ]
+      },
+      "trunk in A KX308 excavator": {
+       "s": 1.155,
+       "cm": 12.5,
+       "u": [
+        0.65,
+        0.85
+       ]
+      }
+     }
+    },
+    {
+     "v": "A KX308 excavator",
+     "dir": "in",
+     "at": [
+      -7.9,
+      -45.1
+     ],
+     "s": 4.9,
+     "still": 0.87,
+     "in": {
+      "shin in house_frame_dark": {
+       "s": 0.231,
+       "cm": 5,
+       "u": [
+        0.15,
+        0.19
+       ]
+      },
+      "thigh in house_black": {
+       "s": 0.033,
+       "cm": 6.9,
+       "u": [
+        0.17,
+        0.17
+       ]
+      },
+      "trunk in house_steel": {
+       "s": 0.066,
+       "cm": 7.5,
+       "u": [
+        0.17,
+        0.17
+       ]
+      },
+      "shin in house_black": {
+       "s": 0.033,
+       "cm": 5,
+       "u": [
+        0.17,
+        0.17
+       ]
+      },
+      "thigh in house_glass": {
+       "s": 0.033,
+       "cm": 3.9,
+       "u": [
+        0.17,
+        0.17
+       ]
+      },
+      "shin in house_console_grey": {
+       "s": 0.099,
+       "cm": 5,
+       "u": [
+        0.73,
+        0.74
+       ]
+      },
+      "shin in house_paint_yellow": {
+       "s": 0.033,
+       "cm": 5,
+       "u": [
+        0.74,
+        0.74
+       ]
+      }
+     }
+    },
+    {
+     "v": "A KX308 excavator",
+     "dir": "out",
+     "at": [
+      -15.1,
+      -34.3
+     ],
+     "s": 5.8,
+     "still": 1.47,
+     "in": {}
+    },
+    {
+     "v": "A KX308 excavator",
+     "dir": "in",
+     "at": [
+      -14.3,
+      -32.1
+     ],
+     "s": 6.3,
+     "still": 1.37,
+     "in": {}
+    },
+    {
+     "v": "A KX308 excavator",
+     "dir": "out",
+     "at": [
+      -37.7,
+      -43.5
+     ],
+     "s": 5.83,
+     "still": 1.47,
+     "in": {}
+    },
+    {
+     "v": "A KX308 excavator",
+     "dir": "in",
+     "at": [
+      -39.9,
+      -42.5
+     ],
+     "s": 8.43,
+     "still": 3.37,
+     "in": {}
+    },
+    {
+     "v": "A KX308 excavator",
+     "dir": "out",
+     "at": [
+      -17.7,
+      -41.1
+     ],
+     "s": 5.8,
+     "still": 1.63,
+     "in": {}
+    },
+    {
+     "v": "A KX308 excavator",
+     "dir": "in",
+     "at": [
+      -15.5,
+      -42.4
+     ],
+     "s": 6.5,
+     "still": 1.4,
+     "in": {}
+    },
+    {
+     "v": "A KX308 excavator",
+     "dir": "out",
+     "at": [
+      -5.7,
+      -63.6
+     ],
+     "s": 5.83,
+     "still": 1.67,
+     "in": {}
+    },
+    {
+     "v": "A concrete mixer truck",
+     "dir": "in",
+     "at": [
+      180.9,
+      -60.8
+     ],
+     "s": 5.23,
+     "still": 0.33,
+     "in": {
+      "shin in body_steel": {
+       "s": 0.033,
+       "cm": 3.4,
+       "u": [
+        0.4,
+        0.4
+       ]
+      },
+      "shin in body_paint_white": {
+       "s": 0.033,
+       "cm": 3.6,
+       "u": [
+        0.41,
+        0.41
+       ]
+      }
+     }
+    },
+    {
+     "v": "A concrete mixer truck",
+     "dir": "out",
+     "at": [
+      -37.3,
+      -49.8
+     ],
+     "s": 5,
+     "still": 0.73,
+     "in": {
+      "thigh in body_paint_white": {
+       "s": 0.033,
+       "cm": 6.9,
+       "u": [
+        0.64,
+        0.64
+       ]
+      },
+      "shin in body_steel": {
+       "s": 0.066,
+       "cm": 3.6,
+       "u": [
+        0.64,
+        0.65
+       ]
+      }
+     }
+    },
+    {
+     "v": "A concrete mixer truck",
+     "dir": "in",
+     "at": [
+      -38.1,
+      -47.4
+     ],
+     "s": 5.4,
+     "still": 0.47,
+     "in": {
+      "thigh in body_steel": {
+       "s": 0.099,
+       "cm": 3.5,
+       "u": [
+        0.21,
+        0.23
+       ]
+      },
+      "shin in body_steel": {
+       "s": 0.132,
+       "cm": 5,
+       "u": [
+        0.32,
+        0.4
+       ]
+      },
+      "thigh in body_frame_dark": {
+       "s": 0.033,
+       "cm": 3.3,
+       "u": [
+        0.41,
+        0.41
+       ]
+      },
+      "shin in body_paint_white": {
+       "s": 0.033,
+       "cm": 5,
+       "u": [
+        0.41,
+        0.41
+       ]
+      },
+      "thigh in body_rubber": {
+       "s": 0.033,
+       "cm": 4.1,
+       "u": [
+        0.42,
+        0.42
+       ]
+      }
+     }
+    },
+    {
+     "v": "A concrete mixer truck",
+     "dir": "out",
+     "at": [
+      1.9,
+      -69.8
+     ],
+     "s": 4.67,
+     "still": 0.57,
+     "in": {
+      "thigh in body_paint_white": {
+       "s": 0.033,
+       "cm": 5.2,
+       "u": [
+        0.64,
+        0.64
+       ]
+      }
+     }
+    },
+    {
+     "v": "A single-drum vibratory soil compactor",
+     "dir": "in",
+     "at": [
+      -31.9,
+      -160.6
+     ],
+     "s": 6.03,
+     "still": 1.33,
+     "in": {}
+    },
+    {
+     "v": "A single-drum vibratory soil compactor",
+     "dir": "out",
+     "at": [
+      -12.8,
+      -37
+     ],
+     "s": 4.67,
+     "still": 0.67,
+     "in": {}
+    },
+    {
+     "v": "A single-drum vibratory soil compactor",
+     "dir": "in",
+     "at": [
+      -15.3,
+      -37.2
+     ],
+     "s": 5.7,
+     "still": 1.27,
+     "in": {}
+    },
+    {
+     "v": "A single-drum vibratory soil compactor",
+     "dir": "out",
+     "at": [
+      -35,
+      -49.1
+     ],
+     "s": 4.73,
+     "still": 0.7,
+     "in": {}
+    },
+    {
+     "v": "A single-drum vibratory soil compactor",
+     "dir": "in",
+     "at": [
+      -37.3,
+      -48.2
+     ],
+     "s": 5.67,
+     "still": 1.13,
+     "in": {}
+    },
+    {
+     "v": "A single-drum vibratory soil compactor",
+     "dir": "out",
+     "at": [
+      -12.8,
+      -39.1
+     ],
+     "s": 4.73,
+     "still": 0.7,
+     "in": {}
+    },
+    {
+     "v": "A bulldozer",
+     "dir": "in",
+     "at": [
+      -42.5,
+      -31
+     ],
+     "s": 8.57,
+     "still": 1.33,
+     "in": {
+      "thigh in body_console_grey": {
+       "s": 0.033,
+       "cm": 6.9,
+       "u": [
+        0.6,
+        0.6
+       ]
+      },
+      "thigh in body_paint_yellow": {
+       "s": 0.033,
+       "cm": 6.9,
+       "u": [
+        0.6,
+        0.6
+       ]
+      },
+      "shin in body_console_grey": {
+       "s": 0.033,
+       "cm": 3.6,
+       "u": [
+        0.61,
+        0.61
+       ]
+      }
+     }
+    },
+    {
+     "v": "A bulldozer",
+     "dir": "out",
+     "at": [
+      -78.2,
+      -33.7
+     ],
+     "s": 6.6,
+     "still": 0.57,
+     "in": {
+      "trunk in body_console_grey": {
+       "s": 0.066,
+       "cm": 3.1,
+       "u": [
+        0.34,
+        0.35
+       ]
+      }
+     }
+    },
+    {
+     "v": "A low-loader: a heavy-haul tractor unit with a detachable-gooseneck lowboy trailer",
+     "dir": "in",
+     "at": [
+      -43.1,
+      -143.9
+     ],
+     "s": 6.17,
+     "still": 0.43,
+     "in": {}
+    },
+    {
+     "v": "A low-loader: a heavy-haul tractor unit with a detachable-gooseneck lowboy trailer",
+     "dir": "out",
+     "at": [
+      -79.1,
+      -107.7
+     ],
+     "s": 4.93,
+     "still": 0.5,
+     "in": {}
+    },
+    {
+     "v": "A low-loader: a heavy-haul tractor unit with a detachable-gooseneck lowboy trailer",
+     "dir": "in",
+     "at": [
+      -81.9,
+      -107.5
+     ],
+     "s": 5.3,
+     "still": 0.37,
+     "in": {}
+    },
+    {
+     "v": "A low-loader: a heavy-haul tractor unit with a detachable-gooseneck lowboy trailer",
+     "dir": "out",
+     "at": [
+      -79.1,
+      -66.4
+     ],
+     "s": 5,
+     "still": 0.73,
+     "in": {}
+    },
+    {
+     "v": "A bulldozer",
+     "dir": "in",
+     "at": [
+      -81.8,
+      -33.9
+     ],
+     "s": 7.03,
+     "still": 0.47,
+     "in": {
+      "shin in body_black": {
+       "s": 0.033,
+       "cm": 5,
+       "u": [
+        0.6,
+        0.6
+       ]
+      },
+      "thigh in body_console_grey": {
+       "s": 0.066,
+       "cm": 3.5,
+       "u": [
+        0.69,
+        0.7
+       ]
+      }
+     }
+    },
+    {
+     "v": "A bulldozer",
+     "dir": "out",
+     "at": [
+      -78.3,
+      -51.7
+     ],
+     "s": 5.57,
+     "still": 0.07,
+     "in": {
+      "trunk in body_console_grey": {
+       "s": 0.132,
+       "cm": 3.5,
+       "u": [
+        0.33,
+        0.36
+       ]
+      }
+     }
+    },
+    {
+     "v": "A low-loader: a heavy-haul tractor unit with a detachable-gooseneck lowboy trailer",
+     "dir": "in",
+     "at": [
+      -82.2,
+      -66
+     ],
+     "s": 5.57,
+     "still": 0.63,
+     "in": {}
+    },
+    {
+     "v": "A low-loader: a heavy-haul tractor unit with a detachable-gooseneck lowboy trailer",
+     "dir": "out",
+     "at": [
+      74.5,
+      -148.8
+     ],
+     "s": 4.83,
+     "still": 0.53,
+     "in": {}
+    },
+    {
+     "v": "A bulldozer",
+     "dir": "in",
+     "at": [
+      60.8,
+      -153.1
+     ],
+     "s": 6.53,
+     "still": 0.13,
+     "in": {
+      "thigh in body_black": {
+       "s": 0.033,
+       "cm": 6.9,
+       "u": [
+        0.59,
+        0.59
+       ]
+      },
+      "thigh in body_glass": {
+       "s": 0.033,
+       "cm": 6.9,
+       "u": [
+        0.59,
+        0.59
+       ]
+      },
+      "shin in body_black": {
+       "s": 0.033,
+       "cm": 3.3,
+       "u": [
+        0.6,
+        0.6
+       ]
+      },
+      "thigh in body_console_grey": {
+       "s": 0.198,
+       "cm": 6.9,
+       "u": [
+        0.6,
+        0.64
+       ]
+      },
+      "shin in body_glass": {
+       "s": 0.033,
+       "cm": 5,
+       "u": [
+        0.6,
+        0.6
+       ]
+      },
+      "thigh in body_paint_yellow": {
+       "s": 0.066,
+       "cm": 6.9,
+       "u": [
+        0.6,
+        0.61
+       ]
+      },
+      "shin in body_console_grey": {
+       "s": 0.033,
+       "cm": 5,
+       "u": [
+        0.62,
+        0.62
+       ]
+      }
+     }
+    },
+    {
+     "v": "A bulldozer",
+     "dir": "out",
+     "at": [
+      43.3,
+      -150.5
+     ],
+     "s": 6.6,
+     "still": 0.6,
+     "in": {
+      "thigh in body_console_grey": {
+       "s": 0.66,
+       "cm": 6.9,
+       "u": [
+        0.25,
+        0.38
+       ]
+      },
+      "thigh in body_bits": {
+       "s": 0.231,
+       "cm": 5.2,
+       "u": [
+        0.27,
+        0.28
+       ]
+      },
+      "trunk in body_bits": {
+       "s": 0.495,
+       "cm": 7.2,
+       "u": [
+        0.29,
+        0.37
+       ]
+      },
+      "trunk in body_console_grey": {
+       "s": 0.165,
+       "cm": 7.8,
+       "u": [
+        0.31,
+        0.35
+       ]
+      }
+     }
+    },
+    {
+     "v": "A low-loader: a heavy-haul tractor unit with a detachable-gooseneck lowboy trailer",
+     "dir": "in",
+     "at": [
+      74,
+      -152
+     ],
+     "s": 5.57,
+     "still": 0.63,
+     "in": {}
+    },
+    {
+     "v": "A low-loader: a heavy-haul tractor unit with a detachable-gooseneck lowboy trailer",
+     "dir": "out",
+     "at": [
+      -43.6,
+      -140.8
+     ],
+     "s": 5.07,
+     "still": 0.73,
+     "in": {}
+    },
+    {
+     "v": "A bulldozer",
+     "dir": "in",
+     "at": [
+      42.9,
+      -154
+     ],
+     "s": 7.3,
+     "still": 0.4,
+     "in": {
+      "shin in body_black": {
+       "s": 0.033,
+       "cm": 5,
+       "u": [
+        0.6,
+        0.6
+       ]
+      },
+      "thigh in body_console_grey": {
+       "s": 0.066,
+       "cm": 3.6,
+       "u": [
+        0.69,
+        0.7
+       ]
+      }
+     }
+    },
+    {
+     "v": "A bulldozer",
+     "dir": "out",
+     "at": [
+      58.1,
+      -160
+     ],
+     "s": 6.6,
+     "still": 0.6,
+     "in": {}
+    },
+    {
+     "v": "A single-drum vibratory soil compactor",
+     "dir": "in",
+     "at": [
+      -11.9,
+      -41.4
+     ],
+     "s": 6.03,
+     "still": 1.3,
+     "in": {}
+    },
+    {
+     "v": "A single-drum vibratory soil compactor",
+     "dir": "out",
+     "at": [
+      -42.1,
+      -35.7
+     ],
+     "s": 4.73,
+     "still": 0.73,
+     "in": {}
+    },
+    {
+     "v": "A dump truck",
+     "dir": "in",
+     "at": [
+      77,
+      -159
+     ],
+     "s": 5.2,
+     "still": 0.33,
+     "in": {
+      "shin in body_steel": {
+       "s": 0.033,
+       "cm": 3.4,
+       "u": [
+        0.4,
+        0.4
+       ]
+      },
+      "shin in body_paint_red": {
+       "s": 0.033,
+       "cm": 3.6,
+       "u": [
+        0.41,
+        0.41
+       ]
+      }
+     }
+    },
+    {
+     "v": "A dump truck",
+     "dir": "out",
+     "at": [
+      198,
+      -58.4
+     ],
+     "s": 4.77,
+     "still": 0.57,
+     "in": {
+      "shin in body_steel": {
+       "s": 0.033,
+       "cm": 3.3,
+       "u": [
+        0.65,
+        0.65
+       ]
+      }
+     }
+    },
+    {
+     "v": "A dump truck",
+     "dir": "in",
+     "at": [
+      197.1,
+      -60.2
+     ],
+     "s": 4.93,
+     "still": 0.23,
+     "in": {
+      "shin in body_steel": {
+       "s": 0.033,
+       "cm": 3.4,
+       "u": [
+        0.4,
+        0.4
+       ]
+      },
+      "shin in body_paint_red": {
+       "s": 0.033,
+       "cm": 3.6,
+       "u": [
+        0.41,
+        0.41
+       ]
+      }
+     }
+    },
+    {
+     "v": "A dump truck",
+     "dir": "out",
+     "at": [
+      -14.1,
+      -38.7
+     ],
+     "s": 4.8,
+     "still": 0.6,
+     "in": {
+      "shin in body_steel": {
+       "s": 0.033,
+       "cm": 3.5,
+       "u": [
+        0.65,
+        0.65
+       ]
+      }
+     }
+    },
+    {
+     "v": "A dump truck",
+     "dir": "in",
+     "at": [
+      -15.8,
+      -37.3
+     ],
+     "s": 5.27,
+     "still": 0.57,
+     "in": {
+      "shin in body_steel": {
+       "s": 0.099,
+       "cm": 3.4,
+       "u": [
+        0.32,
+        0.4
+       ]
+      },
+      "shin in body_paint_red": {
+       "s": 0.033,
+       "cm": 5,
+       "u": [
+        0.41,
+        0.41
+       ]
+      }
+     }
+    },
+    {
+     "v": "A dump truck",
+     "dir": "out",
+     "at": [
+      -14.2,
+      -38.8
+     ],
+     "s": 4.73,
+     "still": 0.6,
+     "in": {
+      "thigh in body_paint_red": {
+       "s": 0.033,
+       "cm": 6.9,
+       "u": [
+        0.64,
+        0.64
+       ]
+      },
+      "shin in body_steel": {
+       "s": 0.033,
+       "cm": 5,
+       "u": [
+        0.64,
+        0.64
+       ]
+      }
+     }
+    },
+    {
+     "v": "A dump truck",
+     "dir": "in",
+     "at": [
+      -15.4,
+      -37.2
+     ],
+     "s": 4.97,
+     "still": 0.4,
+     "in": {
+      "shin in body_steel": {
+       "s": 0.066,
+       "cm": 3.7,
+       "u": [
+        0.38,
+        0.4
+       ]
+      },
+      "shin in body_paint_red": {
+       "s": 0.033,
+       "cm": 5,
+       "u": [
+        0.41,
+        0.41
+       ]
+      }
+     }
+    },
+    {
+     "v": "A dump truck",
+     "dir": "out",
+     "at": [
+      197.8,
+      -58.5
+     ],
+     "s": 4.77,
+     "still": 0.57,
+     "in": {
+      "shin in body_steel": {
+       "s": 0.033,
+       "cm": 3.3,
+       "u": [
+        0.65,
+        0.65
+       ]
+      }
+     }
+    },
+    {
+     "v": "A dump truck",
+     "dir": "in",
+     "at": [
+      196.9,
+      -60.2
+     ],
+     "s": 4.93,
+     "still": 0.2,
+     "in": {
+      "shin in body_steel": {
+       "s": 0.033,
+       "cm": 3.4,
+       "u": [
+        0.4,
+        0.4
+       ]
+      },
+      "shin in body_paint_red": {
+       "s": 0.033,
+       "cm": 3.6,
+       "u": [
+        0.41,
+        0.41
+       ]
+      }
+     }
+    },
+    {
+     "v": "A dump truck",
+     "dir": "out",
+     "at": [
+      -25.5,
+      -44.1
+     ],
+     "s": 4.87,
+     "still": 0.6,
+     "in": {
+      "shin in body_steel": {
+       "s": 0.033,
+       "cm": 3.3,
+       "u": [
+        0.65,
+        0.65
+       ]
+      }
+     }
+    },
+    {
+     "v": "A dump truck",
+     "dir": "in",
+     "at": [
+      -26.5,
+      -42.2
+     ],
+     "s": 4.97,
+     "still": 0.2,
+     "in": {
+      "shin in body_steel": {
+       "s": 0.066,
+       "cm": 3.4,
+       "u": [
+        0.38,
+        0.4
+       ]
+      },
+      "shin in body_paint_red": {
+       "s": 0.033,
+       "cm": 5,
+       "u": [
+        0.41,
+        0.41
+       ]
+      }
+     }
+    },
+    {
+     "v": "A dump truck",
+     "dir": "out",
+     "at": [
+      -25.5,
+      -44.2
+     ],
+     "s": 4.8,
+     "still": 0.6,
+     "in": {
+      "thigh in body_paint_red": {
+       "s": 0.033,
+       "cm": 6.9,
+       "u": [
+        0.64,
+        0.64
+       ]
+      },
+      "shin in body_steel": {
+       "s": 0.033,
+       "cm": 5,
+       "u": [
+        0.64,
+        0.64
+       ]
+      }
+     }
+    },
+    {
+     "v": "A dump truck",
+     "dir": "in",
+     "at": [
+      -26.1,
+      -42.2
+     ],
+     "s": 4.97,
+     "still": 0.3,
+     "in": {
+      "shin in body_steel": {
+       "s": 0.099,
+       "cm": 3.7,
+       "u": [
+        0.32,
+        0.4
+       ]
+      },
+      "shin in body_paint_red": {
+       "s": 0.033,
+       "cm": 5,
+       "u": [
+        0.41,
+        0.41
+       ]
+      }
+     }
+    },
+    {
+     "v": "A dump truck",
+     "dir": "out",
+     "at": [
+      -14.7,
+      -78.6
+     ],
+     "s": 4.87,
+     "still": 0.67,
+     "in": {
+      "shin in body_steel": {
+       "s": 0.033,
+       "cm": 3.1,
+       "u": [
+        0.65,
+        0.65
+       ]
+      }
+     }
+    },
+    {
+     "v": "A motor grader with a 14 ft moldboard",
+     "dir": "in",
+     "at": [
+      -27.6,
+      -59.9
+     ],
+     "s": 5.9,
+     "still": 0.47,
+     "in": {
+      "shin in body_steel": {
+       "s": 0.033,
+       "cm": 5,
+       "u": [
+        0.25,
+        0.25
+       ]
+      },
+      "shin in body_console_grey": {
+       "s": 0.033,
+       "cm": 5,
+       "u": [
+        0.96,
+        0.96
+       ]
+      }
+     }
+    },
+    {
+     "v": "A motor grader with a 14 ft moldboard",
+     "dir": "out",
+     "at": [
+      -13.8,
+      -38.9
+     ],
+     "s": 4.8,
+     "still": 0.47,
+     "in": {
+      "shin in body_console_grey": {
+       "s": 0.033,
+       "cm": 5,
+       "u": [
+        0,
+        0
+       ]
+      }
+     }
+    },
+    {
+     "v": "A motor grader with a 14 ft moldboard",
+     "dir": "in",
+     "at": [
+      -10.6,
+      -40.8
+     ],
+     "s": 5.9,
+     "still": 0.47,
+     "in": {
+      "thigh in body_steel": {
+       "s": 0.033,
+       "cm": 4.9,
+       "u": [
+        0.25,
+        0.25
+       ]
+      },
+      "shin in body_console_grey": {
+       "s": 0.066,
+       "cm": 5,
+       "u": [
+        0.96,
+        0.96
+       ]
+      }
+     }
+    },
+    {
+     "v": "A motor grader with a 14 ft moldboard",
+     "dir": "out",
+     "at": [
+      -31.5,
+      -47.4
+     ],
+     "s": 4.87,
+     "still": 0.4,
+     "in": {
+      "shin in body_console_grey": {
+       "s": 0.033,
+       "cm": 5,
+       "u": [
+        0.03,
+        0.03
+       ]
+      }
+     }
+    },
+    {
+     "v": "A motor grader with a 14 ft moldboard",
+     "dir": "in",
+     "at": [
+      -33.6,
+      -44.3
+     ],
+     "s": 5.93,
+     "still": 0.43,
+     "in": {
+      "thigh in body_steel": {
+       "s": 0.033,
+       "cm": 5.5,
+       "u": [
+        0.24,
+        0.24
+       ]
+      },
+      "thigh in body_frame_dark": {
+       "s": 0.033,
+       "cm": 3.8,
+       "u": [
+        0.39,
+        0.39
+       ]
+      },
+      "shin in body_console_grey": {
+       "s": 0.033,
+       "cm": 5,
+       "u": [
+        0.96,
+        0.96
+       ]
+      }
+     }
+    },
+    {
+     "v": "A motor grader with a 14 ft moldboard",
+     "dir": "out",
+     "at": [
+      -23.9,
+      -62
+     ],
+     "s": 7.37,
+     "still": 2.83,
+     "in": {
+      "shin in body_console_grey": {
+       "s": 0.033,
+       "cm": 5,
+       "u": [
+        0.03,
+        0.03
+       ]
+      }
+     }
+    },
+    {
+     "v": "A single-drum vibratory soil compactor",
+     "dir": "in",
+     "at": [
+      -42.7,
+      -33.2
+     ],
+     "s": 6.27,
+     "still": 1,
+     "in": {}
+    },
+    {
+     "v": "A single-drum vibratory soil compactor",
+     "dir": "out",
+     "at": [
+      -13.5,
+      -37.3
+     ],
+     "s": 4.6,
+     "still": 0.63,
+     "in": {}
+    },
+    {
+     "v": "A single-drum vibratory soil compactor",
+     "dir": "in",
+     "at": [
+      -14,
+      -39.7
+     ],
+     "s": 5.77,
+     "still": 1.27,
+     "in": {}
+    },
+    {
+     "v": "A single-drum vibratory soil compactor",
+     "dir": "out",
+     "at": [
+      -35,
+      -49.2
+     ],
+     "s": 4.63,
+     "still": 0.7,
+     "in": {}
+    },
+    {
+     "v": "A single-drum vibratory soil compactor",
+     "dir": "in",
+     "at": [
+      -37.1,
+      -47.9
+     ],
+     "s": 5.7,
+     "still": 1.17,
+     "in": {}
+    },
+    {
+     "v": "A single-drum vibratory soil compactor",
+     "dir": "out",
+     "at": [
+      -12.8,
+      -39.2
+     ],
+     "s": 4.77,
+     "still": 0.8,
+     "in": {}
+    },
+    {
+     "v": "A single-drum vibratory soil compactor",
+     "dir": "in",
+     "at": [
+      -11.2,
+      -41
+     ],
+     "s": 5.73,
+     "still": 1.17,
+     "in": {}
+    },
+    {
+     "v": "A single-drum vibratory soil compactor",
+     "dir": "out",
+     "at": [
+      -42,
+      -35.6
+     ],
+     "s": 4.73,
+     "still": 0.67,
+     "in": {}
+    },
+    {
+     "v": "A concrete mixer truck",
+     "dir": "in",
+     "at": [
+      0.8,
+      -67.2
+     ],
+     "s": 5.27,
+     "still": 0.3,
+     "in": {
+      "shin in body_steel": {
+       "s": 0.033,
+       "cm": 3.3,
+       "u": [
+        0.4,
+        0.4
+       ]
+      },
+      "shin in body_paint_white": {
+       "s": 0.033,
+       "cm": 5,
+       "u": [
+        0.41,
+        0.41
+       ]
+      }
+     }
+    },
+    {
+     "v": "A concrete mixer truck",
+     "dir": "out",
+     "at": [
+      180.9,
+      -58.3
+     ],
+     "s": 5.17,
+     "still": 1.1,
+     "in": {
+      "thigh in body_rubber": {
+       "s": 0.033,
+       "cm": 3.1,
+       "u": [
+        0.62,
+        0.62
+       ]
+      },
+      "thigh in body_paint_white": {
+       "s": 0.033,
+       "cm": 6.9,
+       "u": [
+        0.64,
+        0.64
+       ]
+      },
+      "shin in body_steel": {
+       "s": 0.033,
+       "cm": 5,
+       "u": [
+        0.64,
+        0.64
+       ]
+      }
+     }
+    },
+    {
+     "v": "A single-drum vibratory soil compactor",
+     "dir": "in",
+     "at": [
+      -42.7,
+      -33.1
+     ],
+     "s": 6.27,
+     "still": 1.07,
+     "in": {}
+    },
+    {
+     "v": "A single-drum vibratory soil compactor",
+     "dir": "out",
+     "at": [
+      -34,
+      -160.8
+     ],
+     "s": 4.6,
+     "still": 0.67,
+     "in": {}
+    },
+    {
+     "v": "A dump truck",
+     "dir": "in",
+     "at": [
+      -16.3,
+      -76.3
+     ],
+     "s": 5.6,
+     "still": 0.67,
+     "in": {
+      "shin in body_steel": {
+       "s": 0.033,
+       "cm": 3.6,
+       "u": [
+        0.4,
+        0.4
+       ]
+      }
+     }
+    },
+    {
+     "v": "A dump truck",
+     "dir": "out",
+     "at": [
+      72.6,
+      -162.3
+     ],
+     "s": 4.9,
+     "still": 0.73,
+     "in": {
+      "thigh in body_paint_red": {
+       "s": 0.033,
+       "cm": 6.9,
+       "u": [
+        0.64,
+        0.64
+       ]
+      },
+      "shin in body_steel": {
+       "s": 0.033,
+       "cm": 5,
+       "u": [
+        0.64,
+        0.64
+       ]
+      }
+     }
+    },
+    {
+     "v": "A dump truck",
+     "dir": "in",
+     "at": [
+      70,
+      -161.8
+     ],
+     "s": 5.3,
+     "still": 0.5,
+     "in": {
+      "shin in body_steel": {
+       "s": 0.033,
+       "cm": 3.4,
+       "u": [
+        0.4,
+        0.4
+       ]
+      },
+      "shin in body_paint_red": {
+       "s": 0.033,
+       "cm": 3.6,
+       "u": [
+        0.41,
+        0.41
+       ]
+      }
+     }
+    },
+    {
+     "v": "A dump truck",
+     "dir": "out",
+     "at": [
+      241.7,
+      -58.3
+     ],
+     "s": 4.73,
+     "still": 0.57,
+     "in": {
+      "shin in body_steel": {
+       "s": 0.033,
+       "cm": 3.2,
+       "u": [
+        0.65,
+        0.65
+       ]
+      }
+     }
+    },
+    {
+     "v": "A tracked asphalt paver with a heated screed",
+     "dir": "in",
+     "at": [
+      11.8,
+      -163
+     ],
+     "s": 5.03,
+     "still": 1.1,
+     "in": {}
+    },
+    {
+     "v": "A tracked asphalt paver with a heated screed",
+     "dir": "out",
+     "at": [
+      8.5,
+      -163
+     ],
+     "s": 4.03,
+     "still": 0.67,
+     "in": {
+      "thigh in body_console_grey": {
+       "s": 0.066,
+       "cm": 3.3,
+       "u": [
+        0.48,
+        0.49
+       ]
+      }
+     }
+    },
+    {
+     "v": "A heavy wrecker tow truck",
+     "dir": "in",
+     "at": [
+      3,
+      -158.1
+     ],
+     "s": 5.03,
+     "still": 0.5,
+     "in": {}
+    },
+    {
+     "v": "A heavy wrecker tow truck",
+     "dir": "out",
+     "at": [
+      -16.7,
+      -158.1
+     ],
+     "s": 4.43,
+     "still": 0.47,
+     "in": {}
+    },
+    {
+     "v": "A tracked asphalt paver with a heated screed",
+     "dir": "in",
+     "at": [
+      10.4,
+      -164.1
+     ],
+     "s": 5.03,
+     "still": 1.13,
+     "in": {}
+    },
+    {
+     "v": "A tracked asphalt paver with a heated screed",
+     "dir": "out",
+     "at": [
+      -23.9,
+      -125.8
+     ],
+     "s": 4.03,
+     "still": 0.6,
+     "in": {
+      "thigh in body_console_grey": {
+       "s": 0.198,
+       "cm": 5.2,
+       "u": [
+        0.46,
+        0.5
+       ]
+      }
+     }
+    },
+    {
+     "v": "A low-loader: a heavy-haul tractor unit with a detachable-gooseneck lowboy trailer",
+     "dir": "in",
+     "at": [
+      -43.6,
+      -143.9
+     ],
+     "s": 5.53,
+     "still": 0.47,
+     "in": {}
+    },
+    {
+     "v": "A low-loader: a heavy-haul tractor unit with a detachable-gooseneck lowboy trailer",
+     "dir": "out",
+     "at": [
+      -98.6,
+      -126.3
+     ],
+     "s": 4.8,
+     "still": 0.57,
+     "in": {}
+    },
+    {
+     "v": "A low-loader: a heavy-haul tractor unit with a detachable-gooseneck lowboy trailer",
+     "dir": "in",
+     "at": [
+      -98.2,
+      -123.5
+     ],
+     "s": 5.33,
+     "still": 0.53,
+     "in": {}
+    },
+    {
+     "v": "A low-loader: a heavy-haul tractor unit with a detachable-gooseneck lowboy trailer",
+     "dir": "out",
+     "at": [
+      -57,
+      -126.3
+     ],
+     "s": 5,
+     "still": 0.77,
+     "in": {}
+    },
+    {
+     "v": "A tracked asphalt paver with a heated screed",
+     "dir": "in",
+     "at": [
+      -24.4,
+      -123.6
+     ],
+     "s": 5.03,
+     "still": 1.1,
+     "in": {}
+    },
+    {
+     "v": "A tracked asphalt paver with a heated screed",
+     "dir": "out",
+     "at": [
+      -42.1,
+      -125.9
+     ],
+     "s": 4.83,
+     "still": 0.6,
+     "in": {
+      "thigh in body_console_grey": {
+       "s": 0.165,
+       "cm": 4.6,
+       "u": [
+        0.46,
+        0.5
+       ]
+      }
+     }
+    },
+    {
+     "v": "A motor grader with a 14 ft moldboard",
+     "dir": "in",
+     "at": [
+      -25.9,
+      -58.7
+     ],
+     "s": 6.03,
+     "still": 0.43,
+     "in": {
+      "thigh in body_steel": {
+       "s": 0.033,
+       "cm": 4.1,
+       "u": [
+        0.25,
+        0.25
+       ]
+      },
+      "shin in body_console_grey": {
+       "s": 0.066,
+       "cm": 5,
+       "u": [
+        0.96,
+        0.97
+       ]
+      }
+     }
+    },
+    {
+     "v": "A motor grader with a 14 ft moldboard",
+     "dir": "out",
+     "at": [
+      -70,
+      -118.2
+     ],
+     "s": 7.33,
+     "still": 2.83,
+     "in": {
+      "shin in body_console_grey": {
+       "s": 0.066,
+       "cm": 5,
+       "u": [
+        0,
+        0.03
+       ]
+      }
+     }
+    },
+    {
+     "v": "A dump truck",
+     "dir": "in",
+     "at": [
+      241.2,
+      -61.1
+     ],
+     "s": 5.37,
+     "still": 0.5,
+     "in": {
+      "shin in body_steel": {
+       "s": 0.033,
+       "cm": 3.4,
+       "u": [
+        0.4,
+        0.4
+       ]
+      },
+      "shin in body_paint_red": {
+       "s": 0.033,
+       "cm": 3.6,
+       "u": [
+        0.41,
+        0.41
+       ]
+      }
+     }
+    },
+    {
+     "v": "A dump truck",
+     "dir": "out",
+     "at": [
+      73,
+      -162.4
+     ],
+     "s": 6.23,
+     "still": 1.93,
+     "in": {
+      "thigh in body_frame_dark": {
+       "s": 0.066,
+       "cm": 3.4,
+       "u": [
+        0.61,
+        0.62
+       ]
+      },
+      "thigh in body_rubber": {
+       "s": 0.033,
+       "cm": 3.7,
+       "u": [
+        0.61,
+        0.61
+       ]
+      },
+      "shin in body_paint_red": {
+       "s": 0.033,
+       "cm": 3.5,
+       "u": [
+        0.62,
+        0.62
+       ]
+      },
+      "shin in body_steel": {
+       "s": 0.066,
+       "cm": 5,
+       "u": [
+        0.64,
+        0.65
+       ]
+      },
+      "thigh in body_steel": {
+       "s": 0.099,
+       "cm": 4.8,
+       "u": [
+        0.67,
+        0.74
+       ]
+      }
+     }
+    }
+   ],
+   "touch": {
+    "town": {},
+    "he": 10.91,
+    "veh": 0.03,
+    "other": 0,
+    "walked": 9823,
+    "ev": [
+     "he -33.4,-54 2.3 12.5",
+     "he -8.3,-44.8 2.13 12.5",
+     "he 43.8,-151.3 0.83 7.8",
+     "he -14.6,-37.4 0.8 6.9",
+     "he -38.3,-48.8 0.3 5",
+     "he 60.5,-149.8 0.27 6.9"
+    ],
+    "cab": [
+     "boarding  shin house_seat < vglb:house < A KX308 excavator < A KX308 excava 1.97 5",
+     "boarding  thigh body_seat < vglb:body < A tracked asphalt paver with a heate 1.63 6.9",
+     "boarding  thigh body_seat < vglb:body < A tracked asphalt paver with a heate 1.4 6.9",
+     "seated  thigh unnamed BufferGeometry in the scene 1.2 6.9"
+    ],
+    "on": [
+     "A KX308 excavator | culvert pipe < culvert pipe < road drain | -22.63,0.84,-43.01 | 6.9 | 0.03 | thing at -25.09,1.58,-44.27 | 6.47x0.8x3.93 | undefined | body | vehicle A KX308 excavator driven | Bringing the excavator to the drain",
+     "A KX308 excavator | culvert pipe < culvert pipe < road drain | -22.63,0.84,-43.01 | 6.9 | 0.03 | thing at -25.09,1.58,-44.27 | 6.47x0.8x3.93 | undefined | body | vehicle A KX308 excavator driven | Bringing the excavator to the drain"
+    ]
+   },
+   "alone": true
+  }
+ }
+}

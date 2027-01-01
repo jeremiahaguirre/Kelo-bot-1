@@ -189,3 +189,19 @@ describe('camera spring arm: exploreArmStep', () => {
     assert.equal(r.walk.clip, 0, 'frames with the lens within 0.3 of the wall');
   });
 });
+
+describe('Explore flown on through a building', { skip: !has }, () => {
+  const fly = () => JSON.parse(run(`(() => { const keep = [exploreCam.arm, state.cameraMode, exploreCam.fly]; state.cameraMode = 'explore'; exploreCam.fly = null;
+    const P = { x: 0, y: 2, z: -6 }, wall = (o, d, a, far) => { if (Math.abs(d.z) < 1e-9) return Infinity; const t = (0 - o.z) / d.z; return t >= a && t <= far ? t : Infinity; }; exploreCam.arm = { p: P, t: { x: 0, y: 0.5, z: -1 }, d: 5 };
+    let most = 0, lag = 0, blind = 0, last = { ...P }; const V = (x, y, z) => ({ x, y, z, set(a, b, c) { this.x = a; this.y = b; this.z = c; return this; } }), off = (a, b) => Math.hypot(a.x - b.x, a.y - b.y, a.z - b.z), out = V(0, 0, 0), T = V(0, 0.5, -1);
+    for (let i = 0; i < 300; i++) { T.z += 0.15; out.set(0, 2, T.z - 4.8); if (!exploreArmBehind(T, out, 1 / 60)) { const arm = exploreCam.arm || (exploreCam.arm = {}); exploreArmStep(arm, T, { x: out.x, y: out.y, z: out.z }, 1 / 60, wall, out); }
+      if (i) most = Math.max(most, Math.hypot(out.x - last.x, out.y - last.y, out.z - last.z)); last = { x: out.x, y: out.y, z: out.z }; lag = Math.max(lag, off(out, T)); if (out.z < 0 && T.z > 0) blind++; }
+    const r = { most, lag, blind: blind / 60, end: off(out, T) }; [exploreCam.arm, state.cameraMode, exploreCam.fly] = keep; return JSON.stringify(r); })()`));
+  it('the lens comes after the view and is not left at the wall, nor leaps when it catches up', () => {
+    const r = fly(); assert.ok(r.lag < 9, `left ${r.lag.toFixed(1)} u behind`); assert.ok(r.blind < 1.2, `behind the wall for ${r.blind.toFixed(1)} s`); assert.ok(r.end < 6, `${r.end.toFixed(1)} off at the end`); assert.ok(r.most < 5, `${r.most.toFixed(1)} u in a frame`);
+  });
+  it('an arm that begins close in goes on from where it is, not from the middle of the map', () => {
+    const r = JSON.parse(run(`(() => { const arm = {}, T = { x: 50, y: 0, z: 50 }, a = exploreArmStep(arm, T, { x: 50, y: 0.2, z: 50.3 }, 1 / 60, () => Infinity), b = { ...a }, c = exploreArmStep(arm, T, { x: 50, y: 2, z: 54 }, 1 / 60, () => Infinity); return JSON.stringify(Math.hypot(c.x - b.x, c.y - b.y, c.z - b.z)); })()`));
+    assert.ok(r < 1, `${r} u in a frame`);
+  });
+});

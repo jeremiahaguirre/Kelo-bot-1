@@ -45,6 +45,12 @@ describe('chaining a machine down where one side of the rig has no room', () => 
     const r = await work(`llOnFootTo = q => q.z < 0; llGo = async q => { tried.push(q.z < 0); return true; }; const a = await llGoBeside(V, -5, -1), b = await llGoBeside(V, -5, 1); return [a.over, a.z < 0, b.over, b.z < 0, tried];`);
     assert.deepEqual(r, [true, true, false, true, [true, true]]);
   });
+  it('with the trailer bent he stands beside the trailer, not before its ramps where the machine comes down (BUG-801)', async () => {
+    const r = await work(`llOnFootTo = () => true; llGo = async () => true; const out = []; for (const bend of [0, 0.12, -0.12]) for (const side of [1, -1]) { U.llArtic = bend; V.rotY = 0.7;
+      const rear = (llDeckRear(V) - 0.8) * HV_U, q = await llGoBeside(V, rear, side), K = LL_KINGPIN * HV_U, kx = Math.cos(V.rotY) * K, kz = -Math.sin(V.rotY) * K, h = V.rotY + bend;
+      out.push(Math.abs((q.x - kx) * Math.sin(h) + (q.z - kz) * Math.cos(h))); } return out;`);
+    for (const d of r) assert.ok(Math.abs(d - 5) < 1e-6, `${r}: so far off the line the machine comes down on`);
+  });
   it('a way for the planner that his body does not get along: the next spot', async () => {
     const r = await work(`llOnFootTo = () => true; let n = 0; llGo = async q => ++n > 1; const a = await llGoBeside(V, -5, 1); return [n, a.over, Math.round((a.x + 5) * 10) / 10];`);
     assert.deepEqual(r, [2, false, 2.5]);

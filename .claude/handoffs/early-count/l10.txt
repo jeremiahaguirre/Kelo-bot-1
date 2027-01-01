@@ -1,0 +1,55 @@
+la place:plaza
+la place:bank
+la place:park
+la place:stationBridge
+la:shop:sunsetThreads
+la:shop:casaLuz
+la:shop:pacificSurf
+la:coast:iceCream
+la:city:officeTower
+la trip:there and home
+la place:sunsetThreads by Kuber
+la place:casaLuz by Kuber
+la place:motors by Kuber
+la place:foodStalls by Kuber
+la place:iceCream by Kuber
+la place:bikeRental by Kuber
+la place:carousel by Kuber
+la place:pierObs by Kuber
+la place:pierTackle by Kuber
+la place:beach by Kuber
+la place:casting by Kuber
+la place:backlot by Kuber
+la place:officeTower by Kuber
+la place:plaza by Kuber
+la place:bank by Kuber
+la place:park by Kuber
+la place:stationBridge by Kuber
+la:shop:brightByte
+la:shop:starLane
+la:shop:bikeRental
+la:coast:wheel
+la:downtown:penthouse
+la:city:cafe
+la:city:bank
+la trip:buys the penthouse
+garage:hydraulics heavy wrecker tow truck
+garage:battery heavy wrecker tow truck
+garage:body heavy wrecker tow truck
+tow:low-loader excavator and its new battery
+tow:low-loader, winch cable, bulldozer
+tow:wheel-lift pickup and its new tyres
+garage:tires heavy wrecker tow truck
+garage:brakes heavy wrecker tow truck
+garage:engine heavy wrecker tow truck
+tow:chain pickup truck
+tow:low-loader, its own power, KX308 excavator
+tow:wheel-lift tandem-axle grain truck 
+tow:chain snowmobile
+tow:low-loader, its own power, bulldozer
+tow:wheel-lift dump truck
+tow:wheel-lift pickup from the farm lane
+garage:oil heavy wrecker tow truck
+tow:low-loader, winch cable, KX308 excavator
+tow:wheel-lift pickup truck
+tow:wheel-lift pickup from beside East Road

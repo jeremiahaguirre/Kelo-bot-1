@@ -1,0 +1,4 @@
+try{ const N=(...a)=>window.__notes.push(a.join(' ')), T=()=>((window.__clock.now-window.__from)/1000).toFixed(0); const R=railBridgeRamps(); N("RAMPS",R.map(r=>r.id+":"+r.pts.map(p=>p.map(Math.round)).join(" ")).join(" | "));
+const go=async(x,z,t)=>{ state.moodTitle=t; state.isBusy=true; state.targetPos={x,z}; const r=await waitForArrival(90000); state.isBusy=false; N('AT',t,T(),state.botPos.x.toFixed(0),state.botPos.z.toFixed(0),r); };
+const o=q=>({x:q[0],z:q[1]}), P=R.map(r=>({id:r.id,pts:r.pts.map(o)})); const a=P[0].pts.slice().reverse(), p0=a[0], p1=a[a.length-1]; put(p0.x,p0.z); await wait(3000); await go(p1.x,p1.z,'up ramp 1'); if(P[1]){const b=P[1].pts; await go(b[0].x,b[0].z,'on to ramp 2'); await go(b[b.length-1].x,b[b.length-1].z,'ramp 2');} put(40,-103.5); await wait(2500); await go(0,-103.5,'along the wall west'); await go(40,-104,'and back east');
+}catch(e){window.__notes.push('ERR '+e.stack);} window.__over=true; return 1;

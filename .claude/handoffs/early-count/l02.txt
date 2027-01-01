@@ -1,0 +1,34 @@
+garage:engine pickup
+drive:KX308 excavator
+drive:tracked asphalt paver wi
+garage to the end:engine truck
+garage:battery dump truck
+garage:battery KX308 excavator
+garage:engine KX308 excavator
+garage:oil concrete mixer truck
+garage:battery concrete mixer truck
+garage:engine concrete mixer truck
+fuel:motor grader with a 14 f
+garage:brakes mountain bike
+scooter:to its dock
+skill:driving the dump truck
+skill:driving the tow truck
+skill:operating the excavator
+skill:riding the snowmobile
+garage:tires excavator
+garage:brakes pickup
+drive:heavy wrecker tow truck
+drive:Stand-up electric scoote
+drive:bulldozer
+garage to the end:engine pickup
+garage to the end:engine excavator
+garage:engine dump truck
+garage:body dump truck
+garage:brakes KX308 excavator
+fuel:tracked asphalt paver wi
+garage:body mountain bike
+skill:boating in the boat
+skill:driving the low-loader
+skill:flying the airplane
+skill:riding the bike
+round:tractor and disc

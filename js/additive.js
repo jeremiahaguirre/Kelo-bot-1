@@ -399,7 +399,7 @@ function postStop(key, title, ms, anim, opts = {}) {
               host.children.filter(c => c.userData && c.userData.amKept).forEach(c => host.remove(c));
               part = amMark(held ? amPieceLike(held, host) : wsPartOn(host, opts.part, opts.size || 0.14), opts.part);
               host.add(part);
-              if (wshHolding()) await wshPut(part); else part.visible = true;
+              if (wshHolding()) { if (lid && typeof smtChinUp !== 'undefined') smtChinUp.on = true; await wshPut(part); if (lid && typeof smtChinUp !== 'undefined') smtChinUp.on = false; } else part.visible = true;   // (in under the waterjet's lid, his chin up from its edge)
             }
           }
           // (opts.clean: the station that takes the last powder or gel off it, or a hot one. The part is in: his gloves

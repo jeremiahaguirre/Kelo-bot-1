@@ -1,4 +1,89 @@
-# Hands and mind #24 (2026-12-31), on fix/hands-mind20 (from #23's 5356e88c, trial/update4c ca0a77d4b joined). READ FIRST; #23's to #1's handoffs follow below. READY 14: section 4
+# Hands and mind #26 (2026-12-31), on fix/hands-mind22 (from #25's 2063679d). READ FIRST; #25's to #1's handoffs follow below. READY 16: section 4
+
+## 1. Cured (cm in him, looks of half a second; live's from #25)
+| what | live | before | now |
+|---|---|---|---|
+| dump truck's hydraulics: sight glass | 26 | 27, 60 looks | 0, he wipes the glass on the tank |
+| the same: nozzle back 22, filter off 20, wrench 11 | 24 | 20 | 0. What was left then was the truck's flat ground shadow (MeshBasic, 1.5 u round): it went up with the lift. It stays on the floor now (js/garagehall.js hallHoldVehicle) |
+| KX308's hydraulics, the cab | 16 | 8 to 15, over 600 looks | single looks to 9 (nozzle) |
+| KX308's oil | 16 | not asked alone | single looks to 12 |
+| dump truck's oil: leak check | - | 13, 55 looks (plate of the steps before the tank) | 0; dipstick 10, 4 looks |
+| new filter under the lift: far arm across his eyes | - | 33 looks | 0, the near hand |
+| pickup's leak check, service counter | 9 | 11, 35 looks | 7, 1 look |
+| avid60120: clamps | 15 | 15, 25 looks | 0; sliding the sheet across still 14, 4 looks |
+| KX308's tires | - | 12, 115 looks (grease), 11, 84 looks (bolts); hands 2 to 8 off | 0 in both (js/garagehall.js garageAhead: what is before him whichever way he looks), hands 2 to 8 off as before. Single looks left: a shelf filter 25 as he takes the new shoe, the worn shoe off 10 |
+
+## 2. How it is done
+- What is up beside his head under a lift (filter, leaking line) is before that shoulder: he keeps looking straight on (js/oilchange.js oilAhead), the hand on that side takes it, his palm on the can's side (oilCanHold, n = the way the side looks). Turned to it, as before, the far arm went across his eyes.
+- Under a lift he bends his knees first and leans after that (OIL_UP, oilKneesFirst), hands up he stays upright. js/solid.js moves him off when something is near his head; he steps back to his place before each part (oilBackTo).
+- Beside a machine on the floor he crouches half side-on, that shoulder toward it (OIL_SIDE_ON). The second lean of his arms' reach (js/kelo-ik.js, 0.3 on top of the pose's) asks oilHeadRoom now too: that was the whole of the KX308's cab.
+- The filler and the sight glass of a truck: where its side comes out furthest (the tank), not at the bare frame under the bed.
+- Big router: the drawn frame is 1.2 m from its middle, his arm 0.44 m: clamps with longer straps, their blocks 0.24 m in from the rail (routerClampLong). The drawn model hangs beside userData.frame, not in it: ask the model.
+- body-in now also finds an arm across his own face (ARM; both hands forward at a hood count too, that is no fault: look), and with SEE the side of the machine.
+
+## 2b. Times (same job alone, s; before = #25's READY 15 build, then now)
+KX308's hydraulics 885 / 889, dump truck's 987 / 972 (live 944), pickup's oil 837 / 833 (live 777; 33 s of that is the drive home, so about 3 % over; nothing found that he walks twice), avid60120 1633 / 1606, KX308's tires 648 / 650 to 662.
+
+## 3. STILL WRONG, worst first
+1. avid60120: "Sliding the sheet across onto the bed" chest 14 in the rail, 4 looks: the sheet's near edge is out of his arms' reach there.
+2. KX308's tires: a filter on the shelf 25 in his head as he takes the new shoe off the lowest board (3 looks); the worn shoe off its link 10, 2 looks. Bolts by hand: palms 3 to 8 cm off them, as before.
+3. Single looks: getting up under the pickup's lift 23 and 21; a wheel 27 as he walks out from beside the dump truck in his gloves; pickup's door 13 to 17 (driving's); parts washer's door 5 to 7.
+4. Dump truck's tank has no sight glass drawn on it (never had): his hand wipes the bare tank. It would be a part for tools/blender.
+5. The big router's clamps stand 18 mm over the bed (on the sheet's height, beside the sheet), as before; seen better now that they stand further out.
+6. NOT done: solder machine's lid 24, PolyJet part at the waterjet 24, annealer, resin covers, paste printer (one to three looks each). The coordinator's extra one, own:shopMakerOnMyOwn, 5 to 7 cm into the bench's seat for 1.17 s as he sits down: read (js/shopmaker.js makerSit, makerPlantLegs), not quick, not done. Shopsaber and Laguna not asked again.
+7. The heavy wrecker's jobs cannot be asked: it never gets into the garage hall (BUG-789).
+Asked to their end and clean but for single looks: engine of the dump truck (5823 s) and of the mixer (6216 s), tires, brakes, battery, body of pickup, dump truck, mixer and KX308, the three bike jobs, oil of pickup, dump truck, mixer, KX308. An engine job needs --cap 9000 --cap2 9000 (the press alone is over an hour of his day).
+
+Sheet: .claude/handoffs/hands-sheet-23.jpg (scene sheet22, its entries tank, kx, up, router; made 1.05 to 1.35 times brighter; the first picture from a camera placed by hand, also with 1.6 times the game's exposure).
+
+## 4. Gates
+CODE = 37fc73dc767de618063499f32806225a1ed8fde9 (after it only papers). Affected against 34efd476d: 196 files, all passed. Syntax, build:site, build:web, smoke (176 models, 0 page errors, 0 missing), live's six saves (dd79b23dd): 0 page errors in all. Farm half built: nothing differs. Whole farm: the first time its stock differed (which item was cut off in the print, cause not known; no farm file is changed here), three more times nothing differed. Quarry: the record the same but for `notch`, which the newer code adds.
+The jobs were played on the build of dedc9769; after it only a test and papers changed. Before the last change (the track job) were played: oil and hydraulics, tires but the KX308's, brakes, battery, body, the routers. NOT run: full npm test, frame times, all 73 jobs again, Shopsaber, Laguna, LA.
+
+# Hands and mind #25 (2026-12-31), on fix/hands-mind21 (from #24's 55c95c64, round 17 c9f8b821e joined). #24's to #1's handoffs follow below. READY 15: section 4
+
+## 1. body-in over all garage and machine jobs (machines fetched again too: collecting was never asked before)
+cm in him, live (dd79b23dd) / now, looks of half a second. "-" not asked there.
+| what | live | #24 | now | how |
+|---|---|---|---|---|
+| glass: blowpipe and punty in head | 19 | 17 | 0 | js/glassstudio.js: a rod ends before his belly (GLASS_HOLD), at the bench across the front rail before him (GLASS_ACROSS), carried upright well to his left, turned round before him |
+| glass: rods in belly | 12 | 12 | 0 | the same |
+| annealer's lid | 17 | 11 | 10 (single looks as his hand takes it up) | swings wide by itself (GLASS_LID), chin up |
+| Haas VS-1, VS-3 doors | 16 | 16 | 4 | js/cnc.js HAAS_CLEAR, round the open leaves, spindle up while he is at the vise (haasHeadLift) |
+| the DED part at the Haas, doors | 21 | 12 | 8 | out of their way first (haasCycle) |
+| GM-2-5AX, the propeller on the jib | 27 | 20 | 0 | nearly down before he goes beside it (js/workshopnorth.js) |
+| resin printers' covers, cure | 18 | 16 | 11 | on a hinge at the back (amCoverTurn), a step further off |
+| MJF station | 13 | 26 (594 looks at 13) | 12 (1 look) | the part lay down in its base: on the grate now (plate) |
+| glove boxes (SLS, binder, EBM), window | - | 7 to 9 (50 to 100 looks) | 0 | AM_ARMS.near, chin up |
+| binder, lifting out | 18 | 19 | 0 | chin up |
+| LOM, lid | 8 | 13 | 6 | lid goes right up by itself |
+| paste printer, shutter | 20 | 15 | 13 (its fixed window) | shutter higher; half cured |
+| pickup's oil, pan's handle in his chest | - | 13 | 0 | the handle is pushed in as he bends (oilPanBar) |
+A find "in far" in older lists is a machine's distant stand-in, not drawn up close: not real; the scene skips it now.
+
+## 2. Tried, no good, taken back
+Standing further off at a vehicle's side (pickup's fender, the excavator's cab): his arms' reach (js/kelo-ik.js) leans him in as far again, the pickup got worse. The cure must be there or in the crouch, not in the distance.
+
+## 3. STILL WRONG, worst first
+1. Dump truck's hydraulics: "Reading the sight glass" 27 cm of the bed in his head for half a minute (he stands under its edge), nozzle back 22, filter off 20. The filter wrench 27 to 11 by S.gap (js/oilchange.js: the truck goes up until what hangs lowest over him is clear). Live the same: sight glass 26, filter wrench 24.
+2. KX308's oil and hydraulics: the cab 8 to 15 cm in his head through every step (live 16, the same steps). Its tires: grease and bolts 10 to 12, a filter from the kit 25 in his head for a look as he takes a new shoe off the shelf (live not asked).
+3. avid60120: chest 15 cm in the rail as he clamps (live 15): the rail is as high as his shoulders, he would need a step. Shopsaber, Laguna 11 to 12 (live not asked).
+4. PolyJet's part at the waterjet: its lid 24 cm in his head, 3 looks (live not asked). Solder machine's lid 24, 1 look; "Looking at the line's screen" 14; AOI 8 to 10.
+5. Pickup: "Start it, check for leaks" and "Service counter reset" 8 to 12 of the fender for 10 s each (live 9); battery 7 for the whole step (live not asked); runway single looks to 14 (live 23).
+6. Dump and mixer truck's oil: 7 to 11 at filter and gasket (live not asked).
+7. Getting in and out of cabs (driving's): door 13 to 17.
+Asked and clean: tires pickup, truck, mixer; brakes pickup, truck, mixer; battery, body of dump truck, mixer, excavator; the three bike jobs (one look at the handlebar 9); plasma, MIG/TIG, woodturning, EDM. The engines of pickup and KX308: 3600 s without a find, not to their end. NOT asked: engine of the dump truck and the mixer, the heavy wrecker's (BUG-789).
+
+## 3b. Times against live (same job alone on both, s)
+sla 77 / 70, lom 54 / 48, mjf 208 / 212, polyjet 186 / 197, glass 727 / 715, pcbline 384 / 378, dump truck's hydraulics 944 / 983, VS-3 206 / 216, VS-1 172 / 175 (after 9 s taken out of the homing), DED 53 / 81 (the welding helmet of update 4 put on), pickup's oil 777 / 840 to 860: 33 s of that is the drive home, live leaves the truck outside the hall (99, -105); without it 3 to 6 %, he goes round the dolly and the pan where live goes through them.
+
+Scenes: body-in (STAY=1: not fetched), sheet22 (pictures for a sheet, nothing see-through), bike-on FOV=52. Sheet: .claude/handoffs/hands-sheet-22.jpg (its oil picture made 1.5 times brighter). Two jobs at a time, give the call timeout 7200000: 30 min is the usual end.
+
+## 4. Gates
+CODE = 34efd476da23f0211fcbd98bfd7137bb593d0be9 (after it only papers). Affected against 32e8606a20541969076046284f728dc6a17c4dc5: 407 files, all passed. build:site, build:web, smoke (176 models, 0 page errors, 0 missing), live's six saves (dd79b23ddd5b0e9023d9c3f2cb00e27e0d2bd6b4): 0 page errors, farms differ: nothing. The glass job played to its end on this very commit; the other cures each on the build of their change. NOT run: full npm test, frame times, body-in again over all jobs on the final code.
+A machine's marks (tools/blender/workshop/machines/marks.json) follow the code: node scripts/machine-marks.cjs after any change of a mark. What hangs on a drawn model is held to the .glb, not to the plain shape in the code: longer hooks in the code left the jacks 6 cm in the air (taken back).
+
+# Hands and mind #24 (2026-12-31), on fix/hands-mind20 (from #23's 5356e88c, trial/update4c ca0a77d4b joined). #23's to #1's handoffs follow below. READY 14: section 4
 
 ## 1. The 73 garage and machine jobs to their end (all-jobs --hands 1 --tools 1 --looks 1 --at 7 --group 1: each alone, so --cap2 counts, 3600 and more)
 65 of 73 run to their end (what "running" gives back is a machine left at work: that IS the job's end; the jobs "to the end" played the rest: four engines about 6500 s each, the circuit board line 6700, the propeller 1490, the mill 1520). The other 8 are the heavy wrecker's: it never gets into the garage hall (BUG-789, Join #23).

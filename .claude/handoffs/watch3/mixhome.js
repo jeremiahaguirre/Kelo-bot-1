@@ -1,0 +1,4 @@
+window.__re=[/mixer/i,/wrecker/i,/grader/i];
+try{ const N=(...a)=>window.__notes.push(a.join(' ')), T=()=>((window.__clock.now-window.__from)/1000).toFixed(0); const free=async()=>{for(let i=0;i<300&&!keloIsFree();i++)await wait(200);};
+for(const re of (window.__re||[/mixer/i])){ const v=state.vehicles.find(q=>re.test(q.name)); const b=homeBayFor(v); N('BAY',v.kind,b.x,b.z,b.rotY,'at',v.x,v.z); const p={x:206.8,z:-22}; if(v.kind!=='mixer'){p.x=17;p.z=-106;} put(v.x+4,v.z-4); await wait(500); N('GO',T()); N('OUT',await driveVehicle(v,p,'Practising',{ownPower:true}),T()); N('HOME',await driveVehicle(v,{x:b.x,z:b.z},'Bringing it home'),T(),'off',Math.hypot(v.x-b.x,v.z-b.z).toFixed(2)); await free(); N('AGAIN',await returnVehicleHome(v),T(),'off',Math.hypot(v.x-b.x,v.z-b.z).toFixed(2)); }
+}catch(e){window.__notes.push('ERR '+e.stack);} window.__over=true; return 1;

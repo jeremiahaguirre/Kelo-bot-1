@@ -2749,11 +2749,14 @@ async function digBringExcavator(ex, at, opts) {
 // and its north building, 5.9 u wide for a truck of 5 u. Out of the turn before it, it went in askew, its side in the wall, or stuck in
 // there. So where its way goes through there it lines up first, on the middle of it, nose toward it, and goes straight through: the stops
 // before the drive proper, [{ x, z, h }]
+const DIG_GAP_TRACKED = 2.3;   // units, half its width
 async function gapStops(v, to) {
       const G = typeof DRV_GAP !== 'undefined' ? DRV_GAP : null, m = vehicleMeshes[v.id], west = p => p.x < DIG_GAP.x;
       if (!G || !(typeof laExpansionOn === 'function' && laExpansionOn()) || !m || typeof manOpenPoseNear !== 'function' || typeof drvPlanFor !== 'function') return [];
       const me = drvSize(v, m);
-      if (me.half < G.half || me.artic || me.tracked) return [];
+      // (one on tracks turns where it stands, and a narrow one needs no lining up. The paver, 5 u wide, cut the corner going in, its side a centimetre in the wall, and
+      // found no way on from there: BUG-821)
+      if (me.half < (me.tracked ? Math.max(G.half, DIG_GAP_TRACKED) : G.half) || me.artic) return [];
       // (where does its way cross the line between the two, and which way? Further north it is the yard's street or the bridge's lane. A way
       // that is told only as far as its first stretch, short of the line: through there if it is from or to the ground behind the town. The one to
       // the quarry is told so too, and went a long way round through here)

@@ -615,3 +615,8 @@ it('the first meeting waits till the little robot is about: from across the vall
   assert.equal(await vm.runInContext('state.botPos = { x: 10, z: -170 }; state.unlockedFeatures.friend.met = true; chatWithCompanion()', c), 'begins', 'a friend he knows he walks over to');
   assert.match(src, /if \(chatBtn\)[\s\S]{0,260}if \(companionTooFarToMeet\(\)\) \{ callCompanions\(\); return; \}/, 'the button calls it over instead of doing nothing');
 });
+
+it('the friend\'s night light stands clear over its own head, or its white shell is one blaze beside the bed', () => {
+  const src = require('fs').readFileSync(require('path').join(__dirname, '..', 'js', 'companions.js'), 'utf8'), at = src.match(/nightLight\.position\.set\(([-\d.]+), ([-\d.]+), ([-\d.]+)\)/);
+  const headTop = 0.42 + 0.5 + 0.22, tip = 0.42 + 0.5 + 0.4; assert.ok(+at[2] > tip + 0.2 && +at[2] - headTop > 0.4, at[0]);
+});

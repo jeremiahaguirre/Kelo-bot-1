@@ -2,15 +2,19 @@
 // The grader and the wrecker stopped 3.3 u short of their bays, crooked: "near enough" ended the drive while it was still rolling in. And in a full yard the
 // wrecker's bay has its nose on the gasoline pump's place: the pickup never got its fuel (js/vehicles.js waitForDriveArrival, js/fueldepot.js fuelLinePlaces)
 const { it } = require('node:test'), assert = require('node:assert/strict'), { loadBundle } = require('./bundle-sandbox');
-const roll = home => loadBundle().run(`(async () => { let t = 0; driveGameMs = () => t; const go = []; setTimeout = f => { go.push(f); return 1; };
+const roll = (home, bay = null) => loadBundle().run(`(async () => { let t = 0; driveGameMs = () => t; const go = []; setTimeout = f => { go.push(f); return 1; };
   state.vehicles = [{ id: 'g', name: 'A motor grader', kind: 'grader', x: 0, z: 10 }]; state.riding = 'g'; state.ridingMode = 'land'; state.botPos = { x: 0.7, z: 10 }; state.targetPos = { x: 0, z: 0 };
-  drvRiding = () => ({ len: 16, half: 2.6 }); manState.traj = { exact: false }; returningVehicleHome = ${home}; let done = null; waitForDriveArrival().then(r => { done = r; });
+  drvRiding = () => ({ len: 16, half: 2.6 }); manState.traj = { exact: false }; returningVehicleHome = ${home}; homeBayFor = () => (${JSON.stringify(bay)}); let done = null; waitForDriveArrival().then(r => { done = r; });
   for (let i = 0; i < 400 && done === null; i++) { t += 100; state.botPos.z -= 0.2; const f = go.splice(0); f.forEach(q => q()); await null; await null; }
   return JSON.stringify([done, +Math.hypot(state.botPos.x, state.botPos.z).toFixed(1)]); })()`).then(JSON.parse);
 it('home to its bay: it rolls on while that brings it nearer; elsewhere near enough is there', async () => {
   const home = await roll(true), out = await roll(false);
   assert.equal(home[0], true); assert.ok(home[1] < 1.2, 'stopped ' + home[1] + ' u off');
   assert.equal(out[0], true); assert.ok(out[1] > 2.5 && out[1] <= 4, 'stopped ' + out[1] + ' u off');
+});
+it('home from a practice run it is its own bay too: it stopped 3 u short of it and drove round the whole plant once more to park', async () => {
+  const own = await roll(false, { x: 0, z: 0 }), other = await roll(false, { x: 30, z: 0 });
+  assert.equal(own[0], true); assert.ok(own[1] < 1.2, 'stopped ' + own[1] + ' u off'); assert.ok(other[1] > 2.5, 'another place: near enough, ' + other[1]);
 });
 const pump = wrecker => JSON.parse(loadBundle().run(`(() => { const v = { id: 'p', name: 'A pickup truck', kind: 'pickup', x: 8, z: -151, rotY: 3 }, w = { id: 'w', name: 'A heavy wrecker tow truck', kind: 'wrecker', x: -0.5, z: ${wrecker}, rotY: -Math.PI / 2 };
   state.vehicles = [v, w]; vehicleMeshes.p = {}; drvSize = () => ({ half: 1.7, len: 7.5 }); vsExtent = undefined; const P = FUEL_DEPOT.pumps.gasoline; return JSON.stringify(fuelLinePlaces(v, { x: P.x, z: P.z - 7.6 }, P)); })()`));

@@ -1079,9 +1079,9 @@ function exploreArmKeep(top) {
     }
 const EXPLORE_ARM_TOP_MS = 3000, EXPLORE_ARM_OFF_MS = 30000, EXPLORE_ARM_PARTS = 150;
 const exploreArmLate = { n: 0, ms: 0, i: 0, from: 0, stop: 0 };   // (walks of parts out of his reach in this look: 20 or half a millisecond of their own; the next look goes on where this one stopped, so each has its turn)
-// One of LA's joined meshes or walls (js/fadelots.js) that stands up, as long as a lot
+// One of LA's joined meshes or walls (js/fadelots.js), or the walls of the rail bridge's ramps (js/railbridge.js), that stands up, as long as a lot
 function exploreArmLong(o, r) {
-      const u = o.userData; if (r > 160 || !u.lotWall && !u.lotAt) return false;
+      const u = o.userData; if (r > 200 || !u.lotWall && !u.lotAt) return false;   // (200: the rail bridge's ramps, 184)
       if (u.armTall === undefined) { const g = o.geometry; if (!g.boundingBox) g.computeBoundingBox(); u.armTall = (g.boundingBox.max.y - g.boundingBox.min.y) * o.scale.y > 1; }
       return u.armTall;
     }
@@ -1120,7 +1120,7 @@ function exploreArmParts(list, o, T, R, now, c = exploreArmTops.get(o)) {
         const t0 = late ? performance.now() : 0;
         if (c.r < 0 && c.items) o.updateWorldMatrix(false, true);
         const K = { top: o, items: null, at: null, walk: null, next: 0 }; exploreArmWalk(K, Infinity); c.items = K.items; c.where = K.at; c.at = now;
-        const A = K.at, B = exploreArmBox.makeEmpty(); for (let k = 0; k < A.length; k += 4) { const r = A[k + 3]; if (r > 60) continue; if (A[k] - r < B.min.x) B.min.x = A[k] - r; if (A[k] + r > B.max.x) B.max.x = A[k] + r; if (A[k + 1] - r < B.min.y) B.min.y = A[k + 1] - r; if (A[k + 1] + r > B.max.y) B.max.y = A[k + 1] + r; if (A[k + 2] - r < B.min.z) B.min.z = A[k + 2] - r; if (A[k + 2] + r > B.max.z) B.max.z = A[k + 2] + r; }
+        const A = K.at, B = exploreArmBox.makeEmpty(); for (let k = 0; k < A.length; k += 4) { const r = A[k + 3]; if (r > 60 && !exploreArmLong(K.items[k / 4], r)) continue; if (A[k] - r < B.min.x) B.min.x = A[k] - r; if (A[k] + r > B.max.x) B.max.x = A[k] + r; if (A[k + 1] - r < B.min.y) B.min.y = A[k + 1] - r; if (A[k + 1] + r > B.max.y) B.max.y = A[k + 1] + r; if (A[k + 2] - r < B.min.z) B.min.z = A[k + 2] - r; if (A[k + 2] + r > B.max.z) B.max.z = A[k + 2] + r; }
         c.r = -1; if (!B.isEmpty()) { const S = B.getBoundingSphere(exploreArmSphere); c.r = S.radius; c.x = S.center.x; c.y = S.center.y; c.z = S.center.z; c.ox = w[12]; c.oy = w[13]; c.oz = w[14]; }
         far = off(); if (late) { Q.n++; Q.ms += performance.now() - t0; }
       }

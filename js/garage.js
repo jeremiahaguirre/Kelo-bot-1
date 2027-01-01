@@ -568,6 +568,8 @@ registerWorkshopMachine({
       if (service === 'battery') { machineSkill(liftKey, 2); await nitrile(ctx); return true; }   // (its hood is at his height on the floor)
       // (gone on with, the new filter on already: the rest is done on the floor)
       if ((service === 'oil' || hyd) && oilUnderDone(oilJob)) { machineSkill(liftKey, 2); await nitrile(ctx); return true; }
+      // (gloves before it goes up: fetched after that, he walked through under it, its wheels 25 cm in his head)
+      if (oily && lift === 'columns') await nitrile(ctx, { x: keloGroup.position.x - ctx.site.group.position.x, z: keloGroup.position.z - ctx.site.group.position.z });
       await machineStep(ctx, `Raising the ${vname}`, 100);
       await liftTo(ctx, service === 'oil' || hyd ? oilJob.S.up : service === 'engine' ? up : service === 'body' && big ? 0.3 : 1.2, 2800);   // (the frame of a big one is at his chest as it stands: lifted 1.2 he welded the air under it, BUG-744)
       machineSkill(liftKey, 2);

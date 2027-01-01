@@ -19,7 +19,7 @@ import os, sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from truckkit import *
 
-colour('paint_red', 0xa3121a, .3, .36); colour('paint_red_cap', 0xa8151d, .3, .34); colour('paint_box', 0x4b5058, .35, .5)
+colour('paint_red', 0xa3121a, .3, .36); colour('paint_red_cap', 0xa8151d, .3, .34); colour('paint_box', 0x4b5058, .35, .5); colour('bit_oil', 0xd08a12)
 body = begin(); glass()
 P, D, B, S, X = 'paint_red', 'frame_dark', 'black', 'steel', 'paint_box'
 FX, R1, R2, FZ, WR = 2.95, -1.32, -2.68, 1.02, .52
@@ -49,6 +49,34 @@ box(.68, 1.78, .52, 1.02, .455, 1.06, S, .03); box(.62, .70, .80, .98, .42, .62,
 for i in range(4):
     with wall(.80+i*.27, .78, 1.06): quad(-.085, .085, -.17, .17, .003, 'decal_black'); [quad(-.075, .075, -.15+k*.06, -.125+k*.06, .006, 'bit_steel') for k in range(6)]
 steps_on(1.12, 1.56, -1.19, -.90, (.64, 1.0), .21); steps_on(1.12, 1.56, 1.19, 1.0, (.64, 1.0), .21)
+# --- Behind the left steps the hoist's oil tank on its brackets, 0.74 x 0.50 x 0.58 m (about 190 L; wet kits for a tandem dump body hold 30 to 50 US
+# gal), its filler cap on the sloping edge, the return filter's head on top; on its side a level gauge with a thermometer, 254 mm between its two
+# hollow bolts (the common long size, as Hydac FSA-254 and its like; the short one is 127), 36 mm wide, 30 mm deep, est. beyond that
+HX0, HX1, HZI, HZO, HY0, HY1 = -.32, .42, -.50, -1.08, .50, 1.00
+prism([(HZI, HY0), (HZO+.04, HY0), (HZO, HY0+.04), (HZO, HY1-.12), (HZO+.12, HY1), (HZI, HY1)], HX0, HX1, D, 'x', .016, 2)
+for x in (HX0+.13, HX1-.13):      # brackets off the frame, a strap over each
+    box(x-.03, x+.03, HY0-.045, HY0+.002, -1.02, -.41, D, .004); box(x-.03, x+.03, HY0-.045, .98, -.50, -.45, D, .004)
+    rail([(x, HY0-.03, HZO+.07), (x, HY0-.008, HZO+.045), (x, HY0+.036, HZO-.006), (x, HY1-.118, HZO-.006), (x, HY1+.006, HZO+.118), (x, HY1+.006, HZI)], .009, S, .02, 6, 2)
+lathe([(.062, 0), (.062, .045), (.048, .055), (0, .057)], 'alu', 'y', -.18, HY1, -.68, 14); rail([(-.18, 1.03, -.64), (-.18, 1.03, -.47), (-.30, .96, -.44), (-.60, .92, -.42)], .020, 'rubber', .05, 7, 2)
+rail([(.30, HY0+.05, -.505), (.30, HY0+.05, -.44), (.10, .60, -.36), (-.40, .66, -.30)], .024, 'rubber', .05, 7, 2); cyl((.05, HY0-.03, -.80), (.05, HY0+.01, -.80), .020, S, seg=6)
+HF = (-.02, HY1-.06, HZO+.06); HN = math.sqrt(.5)      # the filler's neck, square to the sloping edge
+cyl(HF, (HF[0], HF[1]+.045*HN, HF[2]-.045*HN), .042, S, seg=16); cyl(HF, (HF[0], HF[1]+.010*HN, HF[2]-.010*HN), .056, S, seg=16)
+empty('mark_hydfill', (HF[0], HF[1]+.045*HN, HF[2]-.045*HN))
+GX, GY = .16, .707
+with wall(GX, GY, HZO, '-z'):
+    box(-.018, .018, -.150, .150, -.002, .010, 'alu', .004); box(-.0145, .0145, -.100, .100, .009, .0115, 'decal_white', 0)
+    for s in (-1, 1): cb(0, s*.127, .014, .036, .046, .026, B, .005); lathe([(.0125, .027), (.0125, .034), (.009, .036), (0, .036)], S, 'z', 0, s*.127, 0, 6, cap=False)
+    for s in (-1, 1): box(s*.0165-.0015, s*.0165+.0015, -.104, .104, .008, .027, 'alu', 0)
+    for i in range(9): y = -.08 + i*.02; quad(-.0135, -.0135+(.008 if i % 2 == 0 else .005), y-.0008, y+.0008, .0236, 'decal_black')
+    quad(.0070, .0100, -.090, .088, .0232, 'decal_white'); quad(.0076, .0094, -.090, .010, .0236, 'decal_red'); quad(.0062, .0108, -.096, -.088, .0238, 'decal_red')      # (its thermometer)
+    box(-.015, .015, -.104, .104, .0125, .0265, 'glass', .002)
+empty('mark_hydglass', (GX, GY, HZO-.0265))
+# (the oil in it: as high as js/trackservice.js hydGlass sets it, from its foot up, 0.20 m when the glass is full)
+with on(empty('ctl_hydoil', (GX, GY-.100, HZO))): box(-.0143, .0143, 0, .200, -.0222, -.0118, 'bit_oil', 0)
+# (and its cap, turned up on its hinge as he fills it)
+with on(empty('ctl_hydcap', (HF[0], HF[1]+.045*HN+.052*HN, HF[2]-.045*HN+.052*HN))):
+    with at(0, -.052*HN, -.052*HN, rx=-135): lathe([(0, 0), (.048, 0), (.050, .006), (.050, .030), (.044, .036), (0, .037)], 'chrome', 'z', seg=18, cap=False); [box(.049*math.cos(math.radians(q))-.004, .049*math.cos(math.radians(q))+.004, .049*math.sin(math.radians(q))-.004, .049*math.sin(math.radians(q))+.004, .006, .030, 'chrome', 0) for q in range(0, 360, 45)]
+    cyl((-.02, 0, 0), (.02, 0, 0), .006, S, seg=6)
 stack(.60, 1.345, 1.30, 3.20, .072, 'chrome', (1.66, 2.60)); rail([(.60, 1.34, 1.345), (.60, 1.16, 1.345), (.60, 1.02, 1.20), (.72, .90, 1.0)], .058, 'exhaust_steel', .12, 8, 2)
 for y in (1.52, 2.72): box(.57, .66, y-.02, y+.02, 1.12, 1.30, D, 0)
 

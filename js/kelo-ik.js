@@ -370,7 +370,7 @@ function keloApplyIK(t, dt, ctx) {
         // (getting up off a high seat, his bed, his feet hang free until they come near the floor: he was pulled down to it)
         const rising = typeof keloClip !== 'undefined' && keloClip.cur && keloClip.cur.phase === 'out' && keloClip.cur.A.hold && keloClip.root && keloClip.root.k > 0.1;
         const own = typeof keloClip !== 'undefined' && keloClip.cur && keloClip.cur.A.legs;   // (legs: an action with a foot off the ground, its boot coming off it: as drawn)
-        if (own) want = 0;
+        if (own || typeof makerSeat !== 'undefined' && makerSeat && makerSeat.high && makerSeat.k > 0) want = 0;   // (a stool or a chair he made, too high for his soles: they hang. Drawn down to the ground, his thighs went through it)
         else if (footMode && !rising) want = 1;
         else if (near('L') && near('R')) want = 1;
       }

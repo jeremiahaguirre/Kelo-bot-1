@@ -37,7 +37,8 @@ Asked to their end and clean but for single looks: engine of the dump truck (582
 Sheet: .claude/handoffs/hands-sheet-23.jpg (scene sheet22, its entries tank, kx, up, router; made 1.05 to 1.35 times brighter; the first picture from a camera placed by hand, also with 1.6 times the game's exposure).
 
 ## 4. Gates
-Running: not known yet.
+CODE = 37fc73dc767de618063499f32806225a1ed8fde9 (after it only papers). Affected against 34efd476d: 196 files, all passed. Syntax, build:site, build:web, smoke (176 models, 0 page errors, 0 missing), live's six saves (dd79b23dd): 0 page errors in all. Farm half built: nothing differs. Whole farm: the first time its stock differed (which item was cut off in the print, cause not known; no farm file is changed here), three more times nothing differed. Quarry: the record the same but for `notch`, which the newer code adds.
+The jobs were played on the build of dedc9769; after it only a test and papers changed. Before the last change (the track job) were played: oil and hydraulics, tires but the KX308's, brakes, battery, body, the routers. NOT run: full npm test, frame times, all 73 jobs again, Shopsaber, Laguna, LA.
 
 # Hands and mind #25 (2026-12-31), on fix/hands-mind21 (from #24's 55c95c64, round 17 c9f8b821e joined). #24's to #1's handoffs follow below. READY 15: section 4
 

@@ -8,6 +8,7 @@
 // it is ready) and followed exactly. No way found: he walks as he used to.
 
 const PUSH_ROUTE = { slice: 3, step: 0.6, dirs: 24, cell: 0.4, off: 7, nodes: 14000, quick: 1500, first: 200, stopsFrom: 20, sweep: 0.08, room: 0.04, body: 0.16, tool: 0.42, turnCost: 0.6, backCost: 2.2, backPace: 0.55, accel: 2.4, yawAccel: 4 };
+const PUSH_NONE = { tries: 4, ms: 1200, over: 20000 }, pushRouteNo = { x: NaN, z: NaN, n: 0, at: 0 };   // (looked for again so often, after so long; a new time from `over` on)
 let pushRoute = null;                       // { x, z, plan (searching), pieces, i, s, v, w, none }
 let pushRouteFace = null;                   // { x, z, ry }: which way he has to face when he gets there (js/chores.js choreStand)
 
@@ -293,7 +294,16 @@ function pushRouteStep(m, p, dt) {
         const face = F && F.x === t.x && F.z === t.z ? F : null, from = { x: p.x, z: p.z, h: m.heading };
         R = pushRoute = { x: t.x, z: t.z, held, signature, i: 0, s: 0, v: m.speed, w: 0, pieces: [], plan: (face && pushRouteTakeKept(t, held, from, signature)) || pushRoutePlan(T, from, { x: goal.x, z: goal.z }, face) };
       }
-      if (R.none) return null;
+      // (no way for what he pushes: something that lies or passes there for a moment, mostly. He stands and looks again, a few times, before he goes on as on foot, which knows nothing
+      // of its width: on his own road he took the roller along the railway platform's edge that way, BUG-805)
+      if (R.none) {
+        const N = pushRouteNo, now = performance.now();
+        if (Math.hypot(N.x - t.x, N.z - t.z) > 0.01 || now - N.at > PUSH_NONE.over) Object.assign(N, { x: t.x, z: t.z, n: 0 });
+        if (!R.noneAt) { R.noneAt = N.at = now; N.n++; }
+        if (N.n > PUSH_NONE.tries) return null;
+        if (now - R.noneAt > PUSH_NONE.ms) pushRoute = null;
+        return still();
+      }
       if (R.plan) {
         const t0 = Date.now();
         let q;

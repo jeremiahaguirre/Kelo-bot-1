@@ -308,6 +308,7 @@ Audit (get_session usage, 2026-12-15): almost all cost is cache reads, the whole
 ## 5. Current status
 
 - 2026-12-28 UPDATE 4: Jeremiah approved the look of the rock drill and the quarry shift and of the new blast dust ("Yes" to both; not going live).
+- 2027-01-01 09:05 UTC Hands READY 17 (fix/hands-mind23 38555bac) named for round 19, its four pictures shown to Jeremiah (waiting); Hands #28 (fix/hands-mind24): BUG-816.
 - 2027-01-01 08:45 UTC Watch #3 handed off (READY 3b 43ada0bd in round 19; Explore no longer left behind, LA day good to 9:44, five old complaints good); Watch #4 (fix/watch4): BUG-814 Explore's leaps, BUG-815 stairs and lift in Follow, the other scenes, LA evening. Join #24: BUG-807 in play, BUG-813 low-loader in the railway.
 - 2027-01-01 08:10 UTC Whole-farm save: no loss. What once differed fits bought hay going from the stock onto the stack when he looks for feed (5000 + 12 bales to 0 + 5012); scripts/live-old-save.cjs now names what differs and counts both together (Join #24; 21 loads on round 19, 6 on live). Round 19 waits for fix/early-count, fix/early-count2 second READY, fix/watch3 READY 3b (Explore at the rail bridge).
 - 2027-01-01 07:45 UTC Hands READY 16 (fix/hands-mind22 37fc73dc7) named for round 19; Hands #27 (fix/hands-mind23): a real sight glass on the dump truck's tank, last touches.
@@ -369,7 +370,7 @@ Audit (get_session usage, 2026-12-15): almost all cost is cache reads, the whole
 - 2026-12-31 06:10 UTC LA helicopter #6 STARTED (fix/la-helicopter5 from fd4d9e0b): Jeremiah's words on the outside first. fix/hands-mind13 a0da83f5b READY for trial/update4c.
 - 2026-12-31 06:00 UTC JEREMIAH: LA's roofs, land, streets, shops, arcade and rain (LA surfaces sheet 5, ten places, fix/la-surfaces5 6f322c365) 2026-12-31, "Do LA's roofs, land and shops look right to you now?": "Yes, LA looks right". No picture question open for update 4.
 - 2026-12-31 05:55 UTC JEREMIAH: Five Follow camera views (lift, office desk, food stalls, climbing into the bulldozer, walking into NetNode; Camera-five-views, on trial/update4c) 2026-12-31: "Yes, the five camera views look right". LA surfaces sheet 5 is with him, answer open.
-- 2026-12-31 05:50 UTC fix/la-surfaces5 6f322c365 READY (base for all LA branches after update 4); LA station #6 STARTED (fix/la-station2). BUG-767 (clouds) new. Next free number: BUG-816.
+- 2026-12-31 05:50 UTC fix/la-surfaces5 6f322c365 READY (base for all LA branches after update 4); LA station #6 STARTED (fix/la-station2). BUG-767 (clouds) new. Next free number: BUG-817.
 - 2026-12-31 05:35 UTC JEREMIAH on the LA helicopter: "Make the textures and materials look better for the helicopter, specifically the exterior": LA helicopter #5 does it before everything else. Five camera views asked again, answer open.
 - 2026-12-31 05:25 UTC JEREMIAH: Costume and make-up room and casting offices (LA-studio-rooms, on trial/update4c) 2026-12-31, "can the costume room and casting offices go live as they are, and get the realistic materials in the LA update after it?": "Yes". Update 4 as a whole still needs his own yes.
 - 2026-12-31 05:15 UTC LA helicopter #5 STARTED (fix/la-helicopter4 from 2697a13e): lacquer, gold, turbine, cabin walls, sky edge, sheet 5. Costume room and casting offices asked again (go live with update 4 as they are, realism later?), answer open.

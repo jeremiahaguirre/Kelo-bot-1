@@ -982,7 +982,7 @@ function rwSay(t, title, speech) {
     }
 function rwShare(J, need, k) { return J.runway ? (need[k] || 0) / RWY_SECTIONS : (need[k] || 0); }
 function rwUsedFor(J, k, amount) { J.usedFor = J.usedFor || {}; J.usedFor[k] = Math.round(((Number(J.usedFor[k]) || 0) + amount) * 100) / 100; }
-async function rwTipTruck(v) {
+async function rwTipTruck(v, hot = false) {   // (hot: the plant's mix into the paver; else the base, on the ground)
       const m = v && vehicleMeshes[v.id];
       if (m && m.userData.bed) { m.userData.bed.rotation.z = 0.55; await new Promise(r => setTimeout(r, 1500)); m.userData.bed.rotation.z = 0; }
     }
@@ -1132,7 +1132,7 @@ const RW_STEP_RUN = {
     const roller = rwGearOwned('tandemroller');
     const behind = roller && rwAlong(e, fill - ((long(paver) + long(roller)) / 2 + 1.5) / len);
     if (roller && !(await rwDrive(roller, behind, 'Bringing the roller up behind the paver', undefined, RW_ARRIVE * 2))) return 'unreachable';
-    if ((await rwTipTruck(truck)) === false) return 'unreachable';
+    if ((await rwTipTruck(truck, true)) === false) return 'unreachable';
     rwHopperLoaded(paver, true);
     await rwClearLine(e, [paver.id, ...(roller ? [roller.id] : [])]);   // (the empty truck out of the paver's way)
     const stop = rwWatch(e, 'hot', f0, f1);
@@ -1736,7 +1736,7 @@ async function rwyPaveSection(t) {
       if (!(await rwDrive(truck, rwAlong(e, Math.max(0, f0 - 0.01), -0.3), 'Hauling hot mix from my plant to the paver'))) return 'unreachable';
       // (the roller up behind the paver first: nothing laid that it can't get to)
       if (roller && !(await rwDrive(roller, rwAlong(e, f0), 'Bringing the roller up behind the paver'))) return 'unreachable';
-      if ((await rwTipTruck(truck)) === false) return 'unreachable';
+      if ((await rwTipTruck(truck, true)) === false) return 'unreachable';
       rwHopperLoaded(paver, true);
       const stop = rwWatch(e, 'hot', f0, f1);
       let laid;

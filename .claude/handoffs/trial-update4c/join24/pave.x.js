@@ -1,0 +1,9 @@
+// BUG-807: the road begun at its paving (the base primed, the hot mix in hand): does the paver get there on the low-loader? With maintNote's and the rig's notes and every card
+module.exports = { 'try:pave': { day: 200, hour: 9, run: `(async () => { const T = window.__clock, t0 = T.now, P = [], s = () => Math.round((T.now - t0) / 1000); let c0 = '';
+ const mn = maintNote; maintNote = (w, x) => { P.push(s() + ' NOTE ' + w + ' ' + JSON.stringify(x || '')); return mn(w, x); };
+ const I = setInterval(() => { const c = String(state.moodTitle || ''), p = state.botPos; if (c !== c0) { c0 = c; P.push(s() + ' ' + c.slice(0, 80) + ' ' + [Math.round(p.x), Math.round(p.z)] + (state.riding ? ' riding' : '') + ' "' + String(state.speechBubble || '').slice(0, 110) + '"'); } }, 500);
+ for (const k in RW_GEAR) if (!rwGearOwned(k)) state.toolInventory.push(RW_GEAR[k].ask); for (const k in RW_SUPPLIES) rwState().stock[k] = 5000; state.toolInventory.push('A load of hot mix asphalt');
+ const t = startRoadworks(null, null, 'test'), pv = RW_STEP_RUN.pave, i = RW_STEPS.findIndex(q => q[0] === 'pave'); t.step = i; t.data.reached = true; let once = false; RW_STEP_RUN.pave = async q => { if (!once) { once = true; rwSetStage(rwEdit(q), 'primed'); } return pv(q); };
+ P.push('road ' + [t.data.x, t.data.z, t.data.toX, t.data.toZ].map(q => q.toFixed(1))); const R = []; const v = rwGearOwned('paver');
+ for (let n = 0; n < 6 && t.step === i && T.now - t0 < 3000e3; n++) { await free(); R.push(s() + ' ' + JSON.stringify(await rwRunTask(t)) + ' paver ' + [v.x.toFixed(1), v.z.toFixed(1), v.llHaul ? 'on the rig ' + Boolean(v.llHaul.onLowloader) : '']); await wait(500); }
+ clearInterval(I); maintNote = mn; return 'step ' + t.step + ' (' + (t.step > i ? 'PAVED' : 'not paved') + ') ' + R.join(' | ') + '\\n' + P.join('\\n'); })()` } };

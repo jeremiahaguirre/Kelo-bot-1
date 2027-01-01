@@ -112,7 +112,9 @@ function woodToolBend(t) {
       };
     }
 // Taken from where it lies: he stands before it, his hands go to its grips, it comes up with them
-async function woodToolTake(ctx, t, hands, standZ = 0.47) {
+// (the bench's edge is 0.31 m from its middle, his trunk 0.2 deep: from 0.47 he stood 4 cm in it, upright too, with every tool he took or laid back, BUG-806)
+const WOOD_TOOL_TAKE = 0.52;
+async function woodToolTake(ctx, t, hands, standZ = WOOD_TOOL_TAKE) {
       const def = ctx.def, g = t.userData.grips, F = ctx.model.userData.glb;
       t.updateWorldMatrix(true, true);
       const a = F.worldToLocal(g.r.getWorldPosition(new THREE.Vector3())), b = g.l ? F.worldToLocal(g.l.getWorldPosition(new THREE.Vector3())) : a;

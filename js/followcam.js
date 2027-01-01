@@ -618,8 +618,11 @@ function fcamLensStep(V, S, yaw, pitch, dist, dt, cast, floorAt) {
   if (free) { V.clearT += dt; V.blockT = 0; } else { V.blockT += dt; V.clearT = 0; }
   // (on its way round to a place beside the vehicle it grazes the corner of what stood behind: not drawn in for that, nor held there after it. It hung 1.6 u from a pickup for seconds, BUG-793)
   const swings = V.rideT > 0 && fcamRigSwings(); if (swings) V.blockT = 0;
+  // (at the wheel, its place not to be got to for now and the vehicle well seen from where it is: it stays there and lets it turn. It was drawn in, or went after it along its tracks, low and close, and out again a moment later, BUG-823)
+  const h = Math.hypot(P.x - S.x, P.y - S.y, P.z - S.z), stays = V.rideT > 0 && !free && h > dist * FCAM_RIDE_STAY[0] && h < dist * FCAM_RIDE_STAY[1] && fcamClear(cast, P, S);
+  if (stays) { V.blockT = 0; if (h < dist * 0.9) V.short = true; if (V.short) { V.reach = Math.min(dist, h); V.letOut = V.drawing = false; V.hold = Math.max(V.hold || 0, FCAM_RIDE_CLEAR_S); } }   // (and what it has come nearer by then it keeps, till there has been room for a while)
   if (!V.short && V.blockT > (V.rideT > 0 && fcamRigRises() ? FCAM_RISE_S : FCAM_BLOCK_S)) { V.short = true; V.reach = Math.min(dist, Math.hypot(P.x - S.x, P.y - S.y, P.z - S.z)); }
-  if (V.short) {
+  if (V.short && !stays) {
     // The furthest spot on its line that has room and that it can get to from where it is (something thin in
     // between only fades), else in front of what is right behind him: drawn in at a limited speed, let out only
     // once it has stayed clear. Looked at a few times a second
@@ -643,7 +646,7 @@ function fcamLensStep(V, S, yaw, pitch, dist, dt, cast, floorAt) {
     if (room < V.reach - 0.05) { V.reach = Math.max(room, V.reach - FCAM_IN_SPEED * dt); V.hold = (near ? 0.15 : V.rideT > 0 ? FCAM_RIDE_CLEAR_S : V.reach < dist * 0.5 ? FCAM_CLEAR_S * 0.4 : FCAM_CLEAR_S) * 2 ** Math.ceil(V.pumps); }
     else { V.hold = Math.max(0, Math.min(V.hold || 0, near ? 0.15 : V.rideT > 0 ? FCAM_RIDE_CLEAR_S * 2 ** Math.ceil(V.pumps) : 99) - dt); const to = near ? Math.max(more, Math.min(room, FCAM_NEED)) : more; if (!V.hold && to > V.reach + (near ? 0.05 : 0.4)) V.letOut = true; if (V.letOut) { V.reach = Math.min(Math.max(V.reach, to), V.reach + Math.max(V.rideT > 0 ? Math.max(FCAM_RIDE_OUT, (dist - V.reach) * 1.5) : FCAM_OUT_SPEED, (dist * 0.7 - V.reach) * 2, near ? (FCAM_NEED - V.reach) * 5 : 0) * dt); if (V.reach >= to - 0.01) V.letOut = false; } }
     if (V.reach >= dist - 0.02 && V.clearT > FCAM_CLEAR_S) V.short = false;
-  } else V.reach = dist;
+  } else if (!stays) V.reach = dist;
   let G = at(Math.min(dist, V.reach));
   const floor = floorAt ? floorAt(G.x, G.z) : -Infinity;
   if (G.y < floor) G.y = floor;
@@ -656,12 +659,10 @@ function fcamLensStep(V, S, yaw, pitch, dist, dt, cast, floorAt) {
     if (V.leave.home) { V.short = true; V.reach = V.wall = Math.min(dist0, Math.max(FCAM_DOOR_NEAR, Math.hypot(P.x - S.x, P.y - S.y, P.z - S.z))); V.hold = V.blockT = 0; }
   }
   // (or its place is right at his back, a house beyond it, as he goes round a corner or up to a door: it comes along his steps, no nearer than FCAM_DOOR_NEAR)
+  else if (stays) { G = { x: P.x, y: P.y, z: P.z }; round = true; V.stuckT = 0; }
   else if (hid || !fcamClear(cast, P, G) || (G = fcamOnHisSteps(V, S, G, dist, cast)).steps) {
     V.stuckT += G.steps ? 0 : dt;
-    // (at the wheel, its place not to be got to for now and the vehicle well seen from where it is: it stays there and lets it turn. It went after it along its tracks, low and close, and out again a moment later, BUG-823)
-    const h = V.rideT > 0 ? Math.hypot(P.x - S.x, P.y - S.y, P.z - S.z) : 0;
-    if (h > dist * FCAM_RIDE_STAY[0] && h < dist * FCAM_RIDE_STAY[1] && fcamClear(cast, P, S)) { G = { x: P.x, y: P.y, z: P.z }; round = true; V.stuckT = Math.min(V.stuckT, FCAM_BLOCK_S); }
-    else if (G.steps) round = true; else if (V.stuckT > FCAM_BLOCK_S || hid) {
+    if (G.steps) round = true; else if (V.stuckT > FCAM_BLOCK_S || hid) {
       const w0 = V.rideT > 0 ? fcamStepSeen(V, S, cast, dist * 0.7) || fcamStepSeen(V, S, cast, dist * 0.55) : fcamStepSeen(V, S, cast, Math.min(FCAM_LEAVE_WAIT, dist * 0.7)) || fcamStepSeen(V, S, cast);   // (at the wheel no nearer than need be: it shot in to half its length round every shed, and out again)
       if (w0) { G = w0; round = true; } else
       for (let i = V.trail.length - 1; i >= 0; i--) {

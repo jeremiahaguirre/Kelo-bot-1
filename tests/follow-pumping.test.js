@@ -54,4 +54,20 @@ describe('Follow view: no pumping', { skip: !has && 'the bundle did not load' },
       return Math.abs(V.p.x - S.x + 11.46) < 0.3 ? most : 99; } finally { fcamState.lastUserOrbitAt = was; } })()`);
     assert.ok(r <= 0.75, r.toFixed(2) + ' u in a frame');
   });
+
+  // (BUG-823: a dump truck turning beside the Workshop was seen from 20 u, 4 u and 18 u within eight seconds)
+  const RIDE = `const was = fcamState.lastUserOrbitAt; fcamState.lastUserOrbitAt = 0; const S = { x: 0, y: 2, z: 0 }, far = V => Math.hypot(V.p.x - S.x, V.p.y - S.y, V.p.z - S.z);
+    const V = { p: { x: -12, y: 7, z: -15 }, s: { ...S }, rideT: 9, quick: 3, still: 0, trail: [], clearT: 9, blockT: 0, stuckT: 0, lostT: 0, yawV: 0, cuts: 0 };`;
+  it('at the wheel, its place gone over to the other side: round the vehicle, never past it', () => {
+    const r = JSON.parse(run(`(() => { ${RIDE} try { let least = 99; fcamLensStep(V, S, Math.atan2(-12, -15), 0.25, 20, 1 / 30, () => Infinity, null); for (let i = 0; i < 300; i++) { fcamLensStep(V, S, Math.atan2(12, 15), 0.25, 20, 1 / 30, () => Infinity, null); least = Math.min(least, far(V)); }
+      return JSON.stringify([least, far(V), V.p.x]); } finally { fcamState.lastUserOrbitAt = was; } })()`));
+    assert.ok(r[0] > 14.5, 'as near as ' + r[0].toFixed(1)); assert.ok(Math.abs(r[1] - 20) < 0.3 && r[2] > 0, 'and it gets there: ' + r);
+  });
+
+  it('at the wheel, its place shut off by a wall: it stays where it sees the vehicle, and does not come in along its tracks', () => {
+    const r = JSON.parse(run(`(() => { ${RIDE} const wall = (o, d, near, far) => { if (Math.abs(d.z) < 1e-9) return Infinity; const t = -o.z / d.z, x = o.x + d.x * t; return t >= near && t <= far && x < -4 && o.y + d.y * t < 60 ? t : Infinity; }; wall.open = () => {};
+      try { for (let i = 0; i < 20; i++) V.trail.push({ x: -2, y: 2, z: -10 + i * 0.4 }); let least = 99, most = 0; for (let i = 0; i < 150; i++) { S.x = i / 150; S.z = -1 - i / 300; fcamLensStep(V, S, Math.atan2(-15, 12), 0.25, 20, 1 / 30, wall, null); least = Math.min(least, far(V)); most = Math.max(most, far(V)); }
+      return JSON.stringify([least, most]); } finally { fcamState.lastUserOrbitAt = was; } })()`));
+    assert.ok(r[0] > 15 && r[1] < 26, 'between ' + r.map(q => q.toFixed(1)).join(' and '));
+  });
 });

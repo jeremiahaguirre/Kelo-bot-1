@@ -67,7 +67,7 @@ function skillCandidates(only = null) {
         const word = SKILL_WORDS.find(s => s.kind === kind) || w;
         if (!word || v.kind === 'trailer') return; // a trailer is towed, not practised
         // (a broken-down machine won't go, and one chained on the low-loader isn't driven: neither is practised)
-        if (v.broken) return;
+        if (v.broken || (v.llHaul && v.llHaul.onLowloader)) return;   // (driven off the deck still chained, it was back up there as he got out)
         // A snowmobile only counts when there's snow it can get to, by itself or on its trailer (js/trips.js)
         if (kind === 'snowmobile' && !(typeof snowmobileHasSnow === 'function' ? snowmobileHasSnow(v) : /winter/i.test(typeof currentSeason === 'function' ? currentSeason() : ''))) return;
         // (called what it is, skillNounFor, BUG-360, 458; the skill itself is shared by its kind)

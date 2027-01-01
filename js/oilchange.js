@@ -552,6 +552,8 @@ const oilHeadRoom = (h = 0) => (oilUnderIt() ? OIL_UP.room + Math.max(0, Math.mi
 const oilKneesFirst = h => (oilUnderIt() ? Math.max(0, Math.min(OIL_UP.down, (OIL_UP.knees - h) * 2)) : null);
 function oilRoom(at, front) {
       const J = oilJob && oilJob.S, S = J && J.wall ? J : typeof garageWall !== 'undefined' && garageWall ? { wall: [garageWall] } : null, k = indoorTrip.pos;   // (garageWall: the side of what he works at in any other job, js/garagehall.js garageStep)
+      const A = typeof garageWall !== 'undefined' && garageWall && garageWall.d && indoorTrip.active && k ? garageWall : null;   // (js/garagehall.js garageAhead)
+      if (A) return (at === 'x' ? A.ahead : A.low) - front - (k.x - A.from.x) * A.d.x - (k.z - A.from.z) * A.d.z;
       if (!S || !S.wall || !indoorTrip.active || !k) return Infinity;
       const z = k.z - wnBuilt.hall.position.z, w = S.wall.find(q => Math.abs(q.z - z) < 1), way = w && w.s || 1, s = way * Math.sin(indoorTrip.rotY), x = way * (k.x - wnBuilt.hall.position.x);
       return !w || s < 0.35 || !(w[at] < Infinity) || w[at] - x > 2 ? Infinity : (w[at] - x - front) / s;

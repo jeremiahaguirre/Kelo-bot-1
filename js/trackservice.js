@@ -204,7 +204,7 @@ function trackEnd() {
       trackJob = null;
       [J.on, J.floorNew, J.floorOld].forEach(o => { if (o.parent) o.parent.remove(o); o.traverse(c => { if (c.geometry && !c.userData.sharedGeometry) c.geometry.dispose(); }); });
     }
-const trackShoePoint = Object.assign(() => (trackJob ? oilWorld(trackJob.at) : null), { still: true });
+const trackShoePoint = Object.assign(() => (trackJob ? oilWorld(trackJob.at) : null), { still: true, ahead: true });
 // A tool from its place to the work and back: his right hand a tool's length short of the point, the left behind it
 async function trackTool(ctx, node, home, stand, point, title, ms, speech, anim = null) {
       const look = new THREE.Vector3(), wrench = node.name === 'impact' || Boolean(ctx.model && ctx.model.userData.impact === node);
@@ -216,9 +216,9 @@ async function trackTool(ctx, node, home, stand, point, title, ms, speech, anim 
       if (p) {
         await garageTurnTo(p);
         const pos = indoorTrip.pos, l = new THREE.Vector3(), r = new THREE.Vector3(), ran = keloClock(), pose = () => reachPose(p.y - pos.y, Math.hypot(p.x - pos.x, p.z - pos.z) - 0.2);
-        indoorTrip.pose = pose; await ctx.wait(650);
+        if (!wrench) garageWall = garageAhead(p); indoorTrip.pose = pose; await ctx.wait(650);
         const free = wshHands(() => { if (wrench) return garageWrenchHands(p, l, r, ran() / 1000); const f = indoorTrip.rotY, fx = Math.sin(f), fz = Math.cos(f), j = 0.01 * Math.sin(ran() / 1000 * 30); r.set(p.x - fx * (0.26 + j), p.y, p.z - fz * (0.26 + j)); l.set(p.x - fx * 0.34 + fz * 0.12, p.y + 0.02, p.z - fz * 0.34 - fx * 0.12); return { l, r }; });
-        try { await machineStep({ ...ctx, work: () => { indoorTrip.pose = pose; } }, title, ms, anim, speech); } finally { free(); indoorTrip.pose = null; indoorTrip.crouchTarget = 0; }
+        try { await machineStep({ ...ctx, work: () => { indoorTrip.pose = pose; } }, title, ms, anim, speech); } finally { free(); garageWall = null; indoorTrip.pose = null; indoorTrip.crouchTarget = 0; }
       }
       await ctx.walk(home.x, home.z);
       await garageSetDown(node, ctx);
@@ -267,8 +267,8 @@ function trackStops(v, at, side) {
       at('garage', side, async ctx => {
         if (!trackBegin(v)) return false;
         const S = OIL_HOME.shelf, J = trackJob, fit = Object.assign(() => J.fit || (J.fit = garageCarSide(0.7)), { still: true });
-        const st = { x: side.x, z: side.z };
-        if (!(await trackTool(ctx, trackKit.gun, { x: S.x + 0.85, z: S.z + 0.56 }, st, fit, 'Grease into the track adjuster', jobMinutesMs(2), 'Stroke by stroke: the grease pushes the front wheel out and the track comes tight.'))) return false;
+        const st = { x: side.x, z: side.z }, close = { x: st.x + 0.15, z: st.z };   // (close: a hand's width nearer with the gun: his head stays out of the track now)
+        if (!(await trackTool(ctx, trackKit.gun, { x: S.x + 0.85, z: S.z + 0.56 }, close, fit, 'Grease into the track adjuster', jobMinutesMs(2), 'Stroke by stroke: the grease pushes the front wheel out and the track comes tight.'))) return false;
         await ctx.walk(st.x, st.z);
         await garageStep(ctx, () => garageCarSide(0.95), 'Checking how far the track hangs', jobMinutesMs(1), null, 'Not bar tight, not loose: it hangs just as far as the book says.');
         machineSkill('garage', 2);

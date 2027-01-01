@@ -1,7 +1,17 @@
 # Hands and mind #26 (2026-12-31), on fix/hands-mind22 (from #25's 2063679d). READ FIRST; #25's to #1's handoffs follow below. READY 16: section 4
 
 ## 1. Cured (cm in him, looks of half a second; live's from #25)
-@@TABLE@@
+| what | live | before | now |
+|---|---|---|---|
+| dump truck's hydraulics: sight glass | 26 | 27, 60 looks | 0, he wipes the glass on the tank |
+| the same: nozzle back 22, filter off 20, wrench 11 | 24 | 20 | 0. What was left then was the truck's flat ground shadow (MeshBasic, 1.5 u round): it went up with the lift. It stays on the floor now (js/garagehall.js hallHoldVehicle) |
+| KX308's hydraulics, the cab | 16 | 8 to 15, over 600 looks | single looks to 9 (nozzle) |
+| KX308's oil | 16 | not asked alone | single looks to 12 |
+| dump truck's oil: leak check | - | 13, 55 looks (plate of the steps before the tank) | 0; dipstick 10, 4 looks |
+| new filter under the lift: far arm across his eyes | - | 33 looks | 0, the near hand |
+| pickup's leak check, service counter | 9 | 11, 35 looks | 7, 1 look |
+| avid60120: clamps | 15 | 15, 25 looks | 0; sliding the sheet across still 14, 4 looks |
+| KX308's tires | - | 12, 115 looks (grease), 11, 84 looks (bolts); hands 2 to 8 off | 0 in both (js/garagehall.js garageAhead: what is before him whichever way he looks), hands 2 to 8 off as before. Single looks left: a shelf filter 25 as he takes the new shoe, the worn shoe off 10 |
 
 ## 2. How it is done
 - What is up beside his head under a lift (filter, leaking line) is before that shoulder: he keeps looking straight on (js/oilchange.js oilAhead), the hand on that side takes it, his palm on the can's side (oilCanHold, n = the way the side looks). Turned to it, as before, the far arm went across his eyes.

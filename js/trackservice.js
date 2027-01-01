@@ -252,7 +252,7 @@ async function trackTool(ctx, node, home, stand, point, title, ms, speech, anim 
       const look = new THREE.Vector3(), wrench = node.name === 'impact' || Boolean(ctx.model && ctx.model.userData.impact === node);
       await ctx.walk(home.x, home.z);
       await garageTurnTo(node.getWorldPosition(look));
-      const low = node === trackKit.gun ? { squat: 0.1 } : null;   // (the grease gun lies on the lowest board too)
+      const low = node === trackKit.gun ? { squat: 0.1, step: 0.8 } : null;   // (the grease gun lies on the lowest board too)
       if (!(await garageTake(node, node, ctx, wrench ? { fist: GARAGE_WRENCH } : low))) return false;
       await ctx.walk(stand.x, stand.z);
       const p = point();
@@ -273,7 +273,7 @@ async function trackShoeSwap(ctx) {
       if (J.done.shoe) return true;
       const fresh = trackKit.shoes[v.kind];
       await ctx.walk(shelf.x, shelf.z); ctx.say('A new track shoe off the shelf', `${v.kind === 'dozer' ? 'Sixteen' : 'Nine'} kilos of hardened steel. Back straight.`);
-      if (!(await garageTake(fresh, fresh, ctx, { squat: 0.1 }))) return false;   // (down on his knees to the lowest board: bent over to it his head was in the filters on the one above)
+      if (!(await garageTake(fresh, fresh, ctx, { squat: 0.1, step: 0.8 }))) return false;   // (down on his knees to the lowest board: bent over to it his head was in the filters on the one above)
       await ctx.walk(J.floorNew.position.x, J.stand.z + 0.95); await garageSetDown(J.floorNew, ctx);
       await near(); ctx.say('The worn shoe off its link', 'Its edge is worn down to a third. No bite left.');
       if (!(await garageTake(J.old, J.old, ctx))) return false;
@@ -285,7 +285,7 @@ async function trackShoeSwap(ctx) {
       await garageStep(ctx, trackShoePoint, 'Four new bolts in by hand', jobMinutesMs(1.5), null, 'A drop of oil on the threads, all four started by hand before the wrench.');
       await ctx.walk(J.floorOld.position.x, J.stand.z + 0.95);
       if (!(await garageTake(J.floorOld, J.floorOld, ctx))) return false;
-      await ctx.walk(shelf.x, shelf.z); await garageSetDown(trackKit.scrap[v.kind], ctx, { squat: 0.1 });
+      await ctx.walk(shelf.x, shelf.z); await garageSetDown(trackKit.scrap[v.kind], ctx, { squat: 0.1, step: 0.8 });
       return indoorTrip.active;
     }
 // The job's stops (js/garage.js plan), as many as a tire change has, so a saved step number still finds one

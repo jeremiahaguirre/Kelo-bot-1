@@ -1532,6 +1532,13 @@ function makerSeatTop(mesh, box, face) {
       }
       mesh.visible = shown; return y === null ? box.max.y : y;
     }
+// How far before his place the seat's front edge is, at its own height (units), or 0
+function makerSeatEdge(mesh, spot, face, y) {
+      if (!mesh || !mesh.isObject3D) return 0;
+      mesh.updateMatrixWorld(true); const ray = new THREE.Raycaster(), dn = new THREE.Vector3(0, -1, 0), from = new THREE.Vector3();
+      for (let f = 0.7; f > 0; f -= 0.02) { for (const q of [0, 0.14, -0.14]) { ray.set(from.set(spot.x + Math.sin(face) * f + Math.cos(face) * q, y + 0.3, spot.z + Math.cos(face) * f - Math.sin(face) * q), dn); const h = ray.intersectObject(mesh, true)[0]; if (h && h.point.y > y - 0.08) return f; } }   // (before either leg too)
+      return 0;
+    }
 // The bend of shoulder and elbow that lays his palm on his thigh, just behind the knee (his hands hung in the air before him): looked for once, as he sits
 function makerSeatArm() {
       const leg = keloLeftLeg.getWorldPosition(new THREE.Vector3()), to = keloLeftKnee.getWorldPosition(new THREE.Vector3()).lerp(leg, 0.25), p = new THREE.Vector3(), A = keloLeftArm.rotation, E = keloLeftElbow.rotation, a0 = A.clone(), e0 = E.clone();
@@ -1547,8 +1554,9 @@ function makerSeatArm() {
 function makerSit(spot, face, y, mesh = null) {
       const ease = k => k * k * (3 - 2 * k), stood = { x: state.botPos.x, z: state.botPos.z, r: state.botRotY }, turn = Math.atan2(Math.sin(face - stood.r), Math.cos(face - stood.r));
       // (first round to his place before it, his back to it, never through it; then his hips back and down, his feet where they are. plant: how far before the seat that is)
-      const before = 0.5, wa = Math.atan2(stood.x - spot.x, stood.z - spot.z), wr = Math.hypot(stood.x - spot.x, stood.z - spot.z), round = Math.atan2(Math.sin(face - wa), Math.cos(face - wa)), way = Math.abs(round) * Math.max(wr, before) + Math.abs(wr - before), walk = 300 + 900 * way, down = 2000;
-      makerSeat = { y, mesh, k: 0, spot, plant: before };
+      const before = 0.5, wa = Math.atan2(stood.x - spot.x, stood.z - spot.z), wr = Math.hypot(stood.x - spot.x, stood.z - spot.z), round = Math.atan2(Math.sin(face - wa), Math.cos(face - wa)), way = Math.abs(round) * Math.max(wr, before) + Math.abs(wr - before), walk = Math.max(300 + 900 * way, Math.abs(turn) * 320), down = 2000;
+      // (high: with his thighs level his soles don't come down to the ground, they hang: js/kelo-ik.js. edge: his thighs stay over the seat up to there)
+      makerSeat = { y, mesh, k: 0, spot, plant: before, edge: mesh ? makerSeatEdge(mesh, spot, face, y) : 0, high: Boolean(mesh && mesh.isObject3D) && y - keloFloorAt(spot.x, spot.z) + KELO_THIGH_R > KELO_LEG_Y - KELO_THIGH + 0.04 };
       // (k: 0 beside it, standing; 1 on it)
       const S = makerSeat, laps = makerLaps(), hands = on => { if (on) { if (typeof setKeloReach === 'function' && keloGroup) setKeloReach(laps, 60 * 60000, { held: true }); } else if (typeof clearKeloReach === 'function') clearKeloReach(laps); };
       S.off = () => hands(false);
@@ -1593,18 +1601,22 @@ async function sitOnMadeSeat(name, originLabel = 'Sitting Down') {
         const wide = /bench|settle|sofa|couch/i.test(name) ? 0.85 : 0.45, spot = ring.find(p => obstacleClearAt(p.x, p.z, wide) && getAnalyticalGroundHeight(p.x, p.z) > WATER_LEVEL + 0.1) || openGroundNear({ x: fire.x - 1.8, z: fire.z + 1.6 }, 0.7) || { x: fire.x - 1.8, z: fire.z + 1.6 };
         state.currentLocKey = 'custom';
         state.customPlaceName = Math.hypot(spot.x - fire.x, spot.z - fire.z) < 3 ? 'the fire ring by his house' : 'the meadow by his house';
-        state.targetPos = { x: spot.x, z: spot.z + 0.6 };
+        // (he comes to the front of it: at its end he walked through a bench to sit down)
+        const toFire = Math.atan2(fire.x - spot.x, fire.z - spot.z), front = { x: spot.x + Math.sin(toFire) * 0.6, z: spot.z + Math.cos(toFire) * 0.6 }, stand = obstacleClearAt(front.x, front.z, 0.3) ? front : { x: spot.x, z: spot.z + 0.6 };
+        state.targetPos = { ...stand };
         state.moodEmoji = '🪑';
         state.moodTitle = `Carrying the ${plain} out to sit on`.slice(0, 80);
         renderAllUI();
         // (he sits down only once he is there: a blocked walk is tried again, then he gives up and puts it away)
-        if (!(await waitForArrival(90000)) && !(await keloGoTo({ x: spot.x, z: spot.z + 0.6 }, 60000, 2))) {
+        if (!(await waitForArrival(90000)) && !(await keloGoTo({ ...stand }, 60000, 2))) {
           state.speechBubble = `I can't get out to the fire ring from here, so the ${plain} goes back in the storehouse for now.`;
           if (!state.unstoredItems.includes(name)) state.unstoredItems.push(name);
           if (typeof putAwayItems === 'function') doWhenFree(putAwayItems, { key: 'putaway' });
           return false;
         }
         seatMesh = lifeSize(buildItemModel3D(name, { label: false }), 1.6);
+        // (its real shape first, three seconds at most: he measured the plain one shown till then, a chair half as deep, and sat down through the front of the real one)
+        for (let i = 0; i < 60 && typeof realModelsPending === 'function' && seatMesh.isObject3D && realModelsPending(seatMesh); i++) await new Promise(r => setTimeout(r, 50));
         const gy = getIslandGroundHeight(spot.x, spot.z);
         seatMesh.position.set(spot.x, gy, spot.z);
         const face = Math.atan2(fire.x - spot.x, fire.z - spot.z);
@@ -1624,7 +1636,9 @@ async function sitOnMadeSeat(name, originLabel = 'Sitting Down') {
         show(null);
         const spin = Math.atan2(Math.sin(face - from.y), Math.cos(face - from.y));
         if (Math.hypot(from.p.x - spot.x, from.p.y - gy, from.p.z - spot.z) > 0.02 || Math.abs(spin) > 0.02) await keloTween(700, k => { seatMesh.position.set(from.p.x + (spot.x - from.p.x) * ease(k), from.p.y + (gy - from.p.y) * ease(k), from.p.z + (spot.z - from.p.z) * ease(k)); seatMesh.rotation.y = from.y + spin * ease(k); });
-        makerSit(spot, face, makerSeatTop(seatMesh, box, face), seatMesh);
+        // (his knees past its front edge: on a deep seat he sits that much further forward)
+        const top = makerSeatTop(seatMesh, box, face), fwd = Math.max(0, makerSeatEdge(seatMesh, spot, face, top) + 0.1 - KELO_THIGH);
+        makerSit({ x: spot.x + Math.sin(face) * fwd, z: spot.z + Math.cos(face) * fwd }, face, top, seatMesh);
         await makerSeat.move(0, 1);
         state.moodTitle = `Sitting on the ${plain} he made`.slice(0, 80);
         state.speechBubble = pick([`I made this ${plain} myself, and it holds me. That's the best test there is.`, `Sitting on my own ${plain}. Steady as anything.`, `A seat I made with my own hands, by my own fire ring.`]);
@@ -1671,10 +1685,12 @@ if (typeof poseKeloForWelding === 'function') {
     keloGroup.position.set(state.botPos.x, stand + (makerSeat.y - drop - stand) * down, state.botPos.z);
     keloGroup.rotation.set(0, state.botRotY, 0);
     // (his feet stay before the seat as his hips go back over it and down: they were folded at an even pace instead, and his shins went 20 cm through the log)
-    if (makerSeat.plant && k < 1) {
+    if (makerSeat.plant && (k < 1 || makerSeat.edge)) {
       const gone = Math.max(0, Math.min(1, 1 - Math.hypot(state.botPos.x - makerSeat.spot.x, state.botPos.z - makerSeat.spot.z) / makerSeat.plant)), T = KELO_THIGH, C = KELO_SHIN;
       const ahead = (T * Math.sin(-a1) - C * Math.sin(a1 + b1)) * gone, hip = KELO_LEG_Y + (makerSeat.y - drop - stand) * down, foot = KELO_LEG_Y - T - C, last = KELO_LEG_Y + makerSeat.y - drop - stand - T * Math.cos(a1) - C * Math.cos(a1 + b1);
-      const L = makerPlantLegs(ahead, hip - foot - (last - foot) * down), on = Math.min(1, k / 0.12); parts.forEach((o, i) => { o.rotation.x = was[i] + ((i < 2 ? L.a : L.b) - was[i]) * on; });
+      const L = makerPlantLegs(ahead, hip - foot - (last - foot) * down), on = Math.min(1, k / 0.12);
+      // (never down into the seat: over it up to its edge, his shins as they hang. On a stool and a chair they went 12 and 15 cm through it)
+      if (makerSeat.edge) { const H = Math.max(0, hip - (makerSeat.y - stand) - KELO_THIGH_R), dx = makerSeat.edge - makerSeat.plant * (1 - gone), th = dx > 0 && H < T ? Math.min(Math.acos(H / T), Math.atan2(dx, H)) : 0; if (-L.a < th) { L.b += L.a + th; L.a = -th; } } parts.forEach((o, i) => { o.rotation.x = was[i] + ((i < 2 ? L.a : L.b) - was[i]) * on; });
     }
     // (as his seat meets it: where his palms go once he is down)
     if (!makerSeat.arm) { const y = parts.map(o => o.rotation.x); makerSitLegs(makerSeat.y, stand); makerSeat.arm = makerSeatArm(); parts.forEach((o, i) => { o.rotation.x = y[i]; }); }

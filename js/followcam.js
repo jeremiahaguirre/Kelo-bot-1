@@ -179,7 +179,7 @@ const FCAM_ORBIT_MS = 3000;
 const FCAM_ZOOM = [0.6, 2.4];               // the player's zoom, as a share of the usual distance
 const FCAM_BLOCK_S = 0.3, FCAM_CLEAR_S = 1.4, FCAM_LOST_S = 1.5, FCAM_OUTSIDE_S = 4, FCAM_SHUT_S = 1.6;
 const FCAM_IN_SPEED = 5, FCAM_OUT_SPEED = 1.8;   // units a second, drawing in and letting out (faster out of a very close view)
-const FCAM_RIDE_CLEAR_S = 0.5, FCAM_RIDE_OUT = 4;   // (at the wheel: all of the vehicle belongs in the picture again as soon as there is room)
+const FCAM_RIDE_CLEAR_S = 2, FCAM_RIDE_OUT = 4;   // (at the wheel: in once, and out again when there has been room for that long, BUG-823)
 const FCAM_RISE_S = 1.2;                    // (...and as long as this it may be on its way up over what is behind the vehicle)
 const FCAM_CORNER_S = 0.35;                 // so long before a house of LA comes between them it follows him round
 const FCAM_MIN = 1.2;                       // never drawn in closer than this
@@ -578,6 +578,16 @@ function fcamWallsStay(p) { return (typeof laTrip !== 'undefined' && laTrip.phas
 // One step of the lens. V: the view's state; S: what it looks at; yaw, pitch, dist: where it belongs from
 // there; cast as in js/explore.js exploreArmStep. Leaves the lens in V.p
 const fcamRideTop = V => Math.max(FCAM_RIDE_TOP, (V.goes || 0) + 4);
+// The step to (x, y, z) taken round what he drives instead of past it: pushed out to the circle it is on, and on along that as far as the step was long
+const FCAM_RIDE_PAST = 0.75, fcamRideAt = { x: 0, y: 0, z: 0 };
+function fcamRideRound(Q, S, G, dist, out, x, y, z) {
+  out.x = x; out.y = y; out.z = z; const r0 = Math.hypot(Q.x - S.x, Q.y - S.y, Q.z - S.z), r1 = Math.hypot(x - S.x, y - S.y, z - S.z), least = Math.min(r0, dist * FCAM_RIDE_PAST, Math.hypot(G.x - S.x, G.y - S.y, G.z - S.z));
+  if (!(least > 1) || r1 >= least - 1e-6) return out;
+  const u = { x: (Q.x - S.x) / r0, y: (Q.y - S.y) / r0, z: (Q.z - S.z) / r0 }; let tx = G.x - Q.x, ty = G.y - Q.y, tz = G.z - Q.z; const on = tx * u.x + ty * u.y + tz * u.z; tx -= u.x * on; ty -= u.y * on; tz -= u.z * on;
+  let t = Math.hypot(tx, ty, tz); if (t < 0.05) { tx = -u.z; ty = 0; tz = u.x; t = Math.hypot(tx, tz) || 1; }   // (straight through: to one side)
+  const step = Math.hypot(x - Q.x, y - Q.y, z - Q.z) / r0, c = Math.cos(step) * r0, n = Math.sin(step) * r0 / t;
+  out.x = S.x + u.x * c + tx * n; out.y = Math.max(S.y, S.y + u.y * c + ty * n); out.z = S.z + u.z * c + tz * n; return out;
+}
 function fcamLensStep(V, S, yaw, pitch, dist, dt, cast, floorAt) {
   const cp = Math.cos(pitch), dir = { x: Math.sin(yaw) * cp, y: Math.sin(pitch), z: Math.cos(yaw) * cp };
   const P = V.p, dist0 = Math.max(dist, FCAM_DOOR_NEAR), at = r => ({ x: S.x + dir.x * r, y: S.y + dir.y * r, z: S.z + dir.z * r });
@@ -688,7 +698,7 @@ function fcamLensStep(V, S, yaw, pitch, dist, dt, cast, floorAt) {
   const most = Math.max(FCAM_LENS_SPEED * quick, Math.min(FCAM_LENS_TOP * Math.max(1, (round ? Math.min(FCAM_STEP_QUICK, V.quick || 1) : V.quick || 1) / 2), round ? behind * 1.8 : e * 1.2)) * dt;
   const k = e > 1e-6 ? Math.min(1, Math.min(most, round ? e : e * (1 - Math.exp(-7 * dt))) / e) : 0;
   const x0 = P.x, y0 = P.y, z0 = P.z;
-  let gx = Q.x + ex * k, gz = Q.z + ez * k;
+  let gx = Q.x + ex * k, gy = Q.y + ey * k, gz = Q.z + ez * k;
   // (in a room the lens goes round him, not through him: a step that would bring it nearer than FCAM_OFF goes along
   // the circle it is on instead, the way round to its seat)
   if (V.boxed && !round) {
@@ -707,9 +717,12 @@ function fcamLensStep(V, S, yaw, pitch, dist, dt, cast, floorAt) {
       gx = S.x + Math.sin(a) * r; gz = S.z + Math.cos(a) * r;
     }
   }
+  // (nor at the wheel past the vehicle: from one side of it to the other beside the Workshop the straight way led over its roof, 20 u off, then 4, then 18 in seven seconds, BUG-823. Round it, no nearer than
+  // FCAM_RIDE_PAST of its length, unless it is nearer already or belongs there)
+  if (V.rideT > 0) fcamRideRound(Q, S, G, dist, fcamRideAt, gx, gy, gz), gx = fcamRideAt.x, gy = fcamRideAt.y, gz = fcamRideAt.z;
   // (at the wheel: carried along, swung round and catching up all at once it went 0.86 u in a frame behind a fast pickup in a bend. All of it together at most FCAM_RIDE_TOP, or a little
   // more than what he drives goes itself: then it is there a little later)
-  let sx = gx - x0, sy = Q.y + ey * k - y0, sz = gz - z0;
+  let sx = gx - x0, sy = gy - y0, sz = gz - z0;
   if (V.rideT > 0 && Date.now() - fcamState.lastUserOrbitAt > 500) { const l = Math.hypot(sx, sy, sz), top = fcamRideTop(V) * dt; if (l > top) { sx *= top / l; sy *= top / l; sz *= top / l; } }
   exploreArmSlide(cast, P, sx, sy, sz);
   // Something came up to it (a door swinging, a machine's arm): off it, sideways

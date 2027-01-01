@@ -21,7 +21,7 @@ const WOOD_TOOL_HOME = {
 // The two clamps against the assembly table's end: standing on the floor, leaning on the top's edge
 const WOOD_CLAMP_HOME = [-0.09, 0.09].map(z => ({ at: [-0.648, 0.379, z], x: [0.075, 0.9972, 0], y: [-0.9972, 0.075, 0] }));
 const WOOD_TOOL_FOR = { measure: 'rule', saw: 'saw', pare: 'chisel', sand: 'block', plane: 'plane' };
-const WOOD_TOOL_STAND = { saw: 0.56, block: 0.45, chisel: 0.45, plane: 0.44, rule: 0.45 };   // (how far in front of the board he stands, metres)
+const WOOD_TOOL_STAND = { saw: 0.56, block: 0.50, chisel: 0.50, plane: 0.44, rule: 0.50 };   // (how far in front of the board he stands, metres: bent over it from 0.45 his chest was 4 cm in the bench's edge, all the while he pared, BUG-806)
 const _wtA = new THREE.Vector3(), _wtB = new THREE.Vector3(), _wtC = new THREE.Vector3(), _wtM = new THREE.Matrix4(), _wtN = new THREE.Matrix4(), _wtQ = new THREE.Quaternion(), _wtS = new THREE.Vector3();
 
 // One tool of its own, joined per material, or null while the model is not there

@@ -1318,7 +1318,7 @@ const WOOD_FLOOR = {
   drillpress: { at: [12.0, 14.0, -Math.PI / 2], size: [0.773, 2.642, 1.146], st: [0, 0.36] },
   woodlathe: { at: [10.2, -3.6, 0], size: [2.824, 1.822, 0.992], st: [-0.48, 0.70] },
   sanders: { at: [11.9, 2.6, -Math.PI / 2], size: [2.065, 1.788, 1.123], st: [0, 0.45] },
-  woodbench: { at: [-2.8, 14.6, 0], size: [3.049, 1.441, 1.138], st: [0.10, 0.45] },
+  woodbench: { at: [-2.8, 14.6, 0], size: [3.049, 1.441, 1.138], st: [0.10, 0.50] },   // (BUG-806: js/woodtools.js WOOD_TOOL_STAND)
   assemblytable: { at: [-7.2, 12.9, 0], size: [1.92, 0.56, 0.8], st: [0, 0.52] },   // (st: he bends his knees at a table this low: at 0.45 his thighs were 7 cm in its edge)
   clamprack: { at: [-2.8, 19.4, Math.PI], size: [2.56, 2.08, 0.352], st: [0, 0.45] },
   spraybooth: { at: [-10.6, 18.4, Math.PI], size: [3.84, 3.84, 2.4], st: [0, 0.90] },
@@ -1421,7 +1421,7 @@ async function woodWorkFill(ctx, ms, target, steps = WOOD_FILL_STEPS) {
 async function woodStandBefore(ctx, target) {
       const F = ctx.model && ctx.model.userData.glb;
       if (!F || !ctx.def || !target || target === ctx.model || !target.parent || typeof woodAt !== 'function') return;
-      const c = F.worldToLocal(new THREE.Box3().setFromObject(target).getCenter(new THREE.Vector3())), at = woodAt(ctx.def, c.x, 0.45), to = woodAt(ctx.def, c.x, 0);
+      const c = F.worldToLocal(new THREE.Box3().setFromObject(target).getCenter(new THREE.Vector3())), at = woodAt(ctx.def, c.x, WOOD_FLOOR.woodbench.st[1]), to = woodAt(ctx.def, c.x, 0);
       if (!Number.isFinite(at.x)) return;
       await ctx.walk(at.x, at.z); ctx.face(to.x, to.z); await woodTurnedRound(ctx);
     }

@@ -252,7 +252,8 @@ async function trackTool(ctx, node, home, stand, point, title, ms, speech, anim 
       const look = new THREE.Vector3(), wrench = node.name === 'impact' || Boolean(ctx.model && ctx.model.userData.impact === node);
       await ctx.walk(home.x, home.z);
       await garageTurnTo(node.getWorldPosition(look));
-      if (!(await garageTake(node, node, ctx, wrench ? { fist: GARAGE_WRENCH } : null))) return false;
+      const low = node === trackKit.gun ? { squat: 0.1 } : null;   // (the grease gun lies on the lowest board too)
+      if (!(await garageTake(node, node, ctx, wrench ? { fist: GARAGE_WRENCH } : low))) return false;
       await ctx.walk(stand.x, stand.z);
       const p = point();
       if (p) {
@@ -263,7 +264,7 @@ async function trackTool(ctx, node, home, stand, point, title, ms, speech, anim 
         try { await machineStep({ ...ctx, work: () => { indoorTrip.pose = pose; } }, title, ms, anim, speech); } finally { free(); garageWall = null; indoorTrip.pose = null; indoorTrip.crouchTarget = 0; }
       }
       await ctx.walk(home.x, home.z);
-      await garageSetDown(node, ctx);
+      await garageSetDown(node, ctx, low);
       return Boolean(p) && indoorTrip.active;
     }
 // The shoes changed over: the new one from the shelf laid ready, the worn one off, the new one on, the old one to the shelf

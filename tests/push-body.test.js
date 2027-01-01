@@ -30,5 +30,5 @@ test('the roller\'s way along the railway platform keeps the roller itself off i
     for (const b of q.value) for (let k = 0; k <= 40; k++) { let x = b.x, z = b.z, h = b.h; const t = k / 40; if (b.d !== undefined) { x += Math.sin(h) * b.d * t; z += Math.cos(h) * b.d * t; } else if (b.r) { const s = Math.sign(b.a), e = b.h + b.a * t; x += b.r * s * (Math.cos(b.h) - Math.cos(e)); z += b.r * s * (Math.sin(e) - Math.sin(b.h)); h = e; } else h += b.a * t;
       for (const d of [T.hold, T.hold + T.long * PUSH_U]) for (const w of [-half, half]) { const px = x + Math.sin(h) * d + Math.cos(h) * w, pz = z + Math.cos(h) * d - Math.sin(h) * w; if (px > -61 && px < -46.1) most = Math.max(most, pz); } } out.push(+(most + 29.5).toFixed(3)); }
     return out;`);
-  assert.ok(r, 'a way'); assert.ok(r.every(d => d < 0.035), `${r.join(' and ')} over the edge`);
+  assert.ok(r, 'a way'); assert.ok(r.every(d => d < -0.04), `${r.join(' and ')} over the edge`);
 });

@@ -7,7 +7,7 @@
 // round the corners where they fit. It is searched a few milliseconds at a time (he stands holding the tool until
 // it is ready) and followed exactly. No way found: he walks as he used to.
 
-const PUSH_ROUTE = { slice: 3, step: 0.6, dirs: 24, cell: 0.4, off: 7, nodes: 14000, quick: 1500, first: 200, stopsFrom: 20, sweep: 0.08, room: 0.04, body: 0.16, tool: 0.3, turnCost: 0.6, backCost: 2.2, backPace: 0.55, accel: 2.4, yawAccel: 4 };
+const PUSH_ROUTE = { slice: 3, step: 0.6, dirs: 24, cell: 0.4, off: 7, nodes: 14000, quick: 1500, first: 200, stopsFrom: 20, sweep: 0.08, room: 0.04, body: 0.16, tool: 0.42, turnCost: 0.6, backCost: 2.2, backPace: 0.55, accel: 2.4, yawAccel: 4 };
 let pushRoute = null;                       // { x, z, plan (searching), pieces, i, s, v, w, none }
 let pushRouteFace = null;                   // { x, z, ry }: which way he has to face when he gets there (js/chores.js choreStand)
 

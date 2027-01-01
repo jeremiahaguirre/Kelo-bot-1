@@ -1,0 +1,60 @@
+do:cleanTheSolarPanels
+do:disposeItem
+do:digAt
+do:putAwayItems
+machine:sla
+machine:plasma
+machine:migtig
+garage:oil pickup
+farm2:FeedCattle
+mega:lighthouse
+mega:ferry_pier
+mega:foothill_bridge
+project:feeder
+shape:gravel road
+garage:tires mountain bike
+own:disposeUnwanted
+do:raiseHill hollow
+do:solarBringHome
+do:lineBringIn
+do:startProject
+do:clearTheSnow
+machine:taurus
+mega:boathouse_restore
+project:bench
+project:raisedbed
+project:kayakrack
+do:raiseHill
+farm2:till
+farm2:plant
+farm2:coop:muck
+own:tradeCounterOnMyOwn
+parts:to the shop
+do:forkliftFetchPoCrate
+do:pickUpMail
+do:buildProject
+garage:engine pickup
+project:doghouse
+shape:chop a tree
+own:shapeTheValleyOnMyOwn
+do:pourConcrete pad
+do:paveRoad
+farm2:bed the stalls
+hobby:tricks
+order:a part for his own build
+do:mowTheLawn
+do:loadingBayRun
+do:makerWeldRun
+do:runWeldJob
+machine:fdm
+mega:observatory
+project:picnic
+project:windchime
+project:treehouse
+shape:plant seeds
+garage:engine dump truck
+own:startTidyUp
+do:pourConcrete path
+do:undoEdit
+farm2:haul square bales
+order:a steel bracket for a visitor

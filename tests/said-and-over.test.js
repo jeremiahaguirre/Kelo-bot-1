@@ -21,6 +21,12 @@ test('a practice round: a pad or a road 30 to 90 units off that the planner can 
   for (let n = 0; n < 20; n++) { const p = await c.place(v, 'truck', 0); assert.ok(far(p) >= 30 && far(p) <= 90, JSON.stringify(p)); assert.ok(p.z === -58 || p.z === -106, 'on a road or a pad, never on a garden path'); }
   const slow = await c.place({ ...v, name: 'A bulldozer' }, 'truck', 9); assert.ok(far(slow) <= 45); assert.equal(await c.place(v, 'air', 3), null);
   ways = () => null; asked.length = 0; assert.equal(await c.place(v, 'truck', 0), null); assert.ok(asked.length <= 4); ways = () => undefined; assert.equal(await c.place(v, 'truck', 0), null);
+  // (the low-loader bends: the planner answers for it by the roads only and else says nothing, so it was told "no room" everywhere)
+  c.vehicleMeshes = { ll: {}, dt: {} }; c.drvSize = v => ({ artic: v.id === 'll' }); c.drvPlanFor = async (v, p, o = {}) => (v.id === 'll' && !o.grid ? undefined : o.grid && v.id !== 'll' ? null : [{ x: 0, z: 0 }]);
+  assert.ok(await c.place({ ...v, id: 'll', name: 'A low-loader' }, 'lowloader', 0), 'the low-loader has a round'); assert.ok(await c.place({ ...v, id: 'dt' }, 'truck', 0));
+  // (to one of its known places that it gets home from; with all of them shut still the first it can reach by road)
+  const ll = { ...v, id: 'll', kind: 'lowloader' }, no = []; c.llWayOut = async (r, p) => p.x === -86; for (let n = 0; n < 5; n++) assert.equal((await c.place(ll, 'lowloader', 0)).z, -94);
+  c.llWayOut = async (r, p) => { no.push(p); return false; }; assert.ok((await c.place(ll, 'lowloader', 0)).x > 0); assert.equal(no.length, 2);
   assert.match(src, /await practicePlace\(v, c\.kind, level\) \|\| practiceWaypoint/); assert.doesNotMatch(src, /of \$\{laps \+ 1\}/);
 });
 test('a practice in the air is a real round, 60 units off at least; on wheels with no place to go there is none', () => {
@@ -28,4 +34,11 @@ test('a practice in the air is a real round, 60 units off at least; on wheels wi
   vm.runInContext(src.slice(src.indexOf('function practiceWaypoint'), src.indexOf('// A real place for a round')) + ';globalThis.way = practiceWaypoint;', c);
   for (let n = 0; n < 40; n++) { const p = c.way({ x: 0, z: -100 }, 'air', 0, 0), d = Math.hypot(p.x, p.z + 100); assert.ok(d > 59 && d < 61, String(d)); assert.ok(p.z <= 8.6); }
   assert.equal(c.way({ x: 0, z: -100 }, 'truck', 5, 0), null); assert.equal(c.way({ x: 0, z: 400 }, 'air', 0, 0), null);
+});
+test('he is at a practice run from when he sits in it, not while he still walks to it, and not at all when it never begins', async () => {
+  const src = read('skills.js'), i = src.indexOf('async function practiceAtOnce'), state = { riding: null, customPlaceName: 'his Storehouse' }; let n = 0, seat = 3, on = true;
+  const c = vm.createContext({ state, renderAllUI() {}, sleep: async () => { assert.equal(state.customPlaceName, 'his Storehouse'); if (++n === seat) state.riding = 'll'; if (n > 9) on = false; } });
+  vm.runInContext(src.slice(i, src.indexOf('\n    }\n', i) + 7) + ';globalThis.at = practiceAtOnce;', c);
+  await c.at({ id: 'll' }, 'a practice run', () => on); assert.equal(n, 3); assert.equal(state.customPlaceName, 'a practice run'); assert.equal(state.currentLocKey, 'custom');
+  Object.assign(state, { riding: null, customPlaceName: 'his Storehouse' }); n = 0; seat = 99; await c.at({ id: 'll' }, 'a practice run', () => on); assert.equal(state.customPlaceName, 'his Storehouse');
 });

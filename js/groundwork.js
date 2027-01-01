@@ -210,13 +210,13 @@ async function paveRoad(id = 'any', why = '', originLabel = 'Paving a Road') {
           if (barrow) pushHeap('asphalt', 1);
           state.speechBubble = st.say;
           renderAllUI();
-          if (!(await pushWalk(e.x, e.z))) return false;
+          if (!(await pushWalkOn(e.x, e.z))) return false;
           if (!barrow) pushWork(true);
           const minutes = roadStepMinutes(st.minutes, Math.hypot(e.toX - e.x, e.toZ - e.z), steps);
           for (let i = 1; i <= steps; i++) {
             const part = { ...e, id: e.id + '-pave', surface: 'asphalt', stage: st.stage, toX: e.x + (e.toX - e.x) * i / steps, toZ: e.z + (e.toZ - e.z) * i / steps };
             const point = { x: part.toX, z: part.toZ };
-            if (!(await pushWalk(point.x, point.z))) return false;
+            if (!(await pushWalkOn(point.x, point.z))) return false;
             if (barrow) await pushTip(1 - i / steps);
             if (!(await workAtPoint(point, minutes))) return false;
             removeEditMesh(part.id);

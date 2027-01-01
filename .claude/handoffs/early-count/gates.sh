@@ -1,0 +1,1 @@
+cd /home/user/Kelo-bot-1; S=/tmp/claude-0/s/188484402033/scratchpad; node scripts/affected-tests.mjs 3dff1833 > $S/aff.log 2>&1; echo "affected rc $?"; tail -1 $S/aff.log; npm run build:web > $S/web.log 2>&1; echo "web rc $?"; npm run smoke > $S/smoke.log 2>&1; echo "smoke rc $?"; tail -1 $S/smoke.log

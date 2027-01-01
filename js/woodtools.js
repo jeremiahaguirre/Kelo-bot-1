@@ -190,6 +190,15 @@ function woodToolStroke(t, kind, O, f, L, T, tt, k) {
       woodToolAt(t, at(0.05 * e, 0, 0), f);
       return { shift: 0, chips: false, x: 0 };
     }
+// Where along the bench (its own metres) his two hands are at this tool's work: before them he stands, not before the middle of the board. The chisel lies along the
+// board with both hands on its handle's side: from the middle he leaned over to them as far as he can, 0.5 rad, and his chest was in the bench's edge (BUG-806)
+function woodToolHandsX(ctx, t, name, O, f, L, T) {
+      const g = t.userData.grips, at = t.position.clone(), q = t.quaternion.clone(), sc = t.scale.clone();
+      woodToolStroke(t, name, O, f, L, T, 0, 0); t.updateWorldMatrix(true, true);
+      const F = ctx.model.userData.glb, xs = [g.r, g.l].filter(Boolean).map(n => F.worldToLocal(n.getWorldPosition(new THREE.Vector3())).x);
+      t.position.copy(at); t.quaternion.copy(q); t.scale.copy(sc); t.updateWorldMatrix(true, true);
+      return xs.reduce((a, v) => a + v, 0) / xs.length;
+    }
 // One step of the bench work with its tool: taken off the bench, used on the board, laid back. False: no tool for it here
 async function woodToolWork(ctx, title, speech, kind, ms, target) {
       const name = WOOD_TOOL_FOR[kind], u = ctx.model && ctx.model.userData, t = name && u && u.tools && u.tools[name], def = ctx.def;
@@ -199,7 +208,7 @@ async function woodToolWork(ctx, title, speech, kind, ms, target) {
       const F = u.glb, box = new THREE.Box3().setFromObject(target), O = new THREE.Vector3(), f = Math.atan2(-Math.sin(def.at.ry || 0), -Math.cos(def.at.ry || 0));
       box.getCenter(O); O.y = box.max.y;
       const size = box.getSize(new THREE.Vector3()), across = Math.abs(Math.cos(f)) > 0.7, L = (across ? size.x : size.z) / WOOD_U, T = size.y / WOOD_U;
-      const c = F.worldToLocal(O.clone()), work = woodAt(def, c.x, c.z + WOOD_TOOL_STAND[name]), look = woodAt(def, c.x, c.z);
+      const c = F.worldToLocal(O.clone()), sx = name === 'chisel' ? woodToolHandsX(ctx, t, name, O, f, L, T) : c.x, work = woodAt(def, sx, c.z + WOOD_TOOL_STAND[name]), look = woodAt(def, sx, c.z);
       let working = false;
       const hx = name === 'saw' ? 0.02 : Math.min(0.24, L / 2 - 0.05);
       const hold = q => (working ? q.set(O.x + hx * Math.cos(f) * WOOD_U, O.y, O.z - hx * Math.sin(f) * WOOD_U) : null);

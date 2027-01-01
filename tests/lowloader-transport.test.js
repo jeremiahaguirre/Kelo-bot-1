@@ -119,6 +119,12 @@ describe('low-loader transport: a working tracked machine between sites', () => 
     const r = await runInCtx(ctx, `driveVehicle(state.vehicles[1], { x: 250, z: -40 }, 'x').then(res => ({ res, load: state.vehicles[0].load, notes: maintLog.map(n => n.what) }))`);
     assert.equal(r.res, false); assert.ok(r.load, 'still on the deck'); assert.ok(![...r.notes].includes('lowloader-drop-here'));
   });
+  it('BUG-821: on the deck from another time and it can come down where the rig stands: the place by the site is looked for LL_DECK_MS at the most, and the card says so; where it cannot, as long as it takes', async () => {
+    const play = more => { const ctx = setup(); return runInCtx(ctx, `drvCell = () => 0; var asked = []; llPlaceFor = async (l, v, K) => { asked.push([K.most || 0, state.moodTitle]); return null; }; state.vehicles[0].load = 'x'; Object.assign(state.vehicles[1], { x: 40, z: -86, llHaul: { to: { x: 250, z: -40 }, onLowloader: 'L', tied: true } });
+      llUnloadPoses = () => []; llStandsFree = () => ${more}; driveVehicle(state.vehicles[1], { x: 250, z: -40 }, 'x').then(() => ({ asked: asked.slice(), most: LL_DECK_MS }))`); };
+    const r = await play('true'); assert.equal(r.asked.length, 1); assert.equal(r.asked[0][0], r.most); assert.match(r.asked[0][1], /^Looking for a place to let the /);
+    const q = await play('false'); assert.equal(q.asked[0][0], 0); assert.doesNotMatch(String(q.asked[0][1]), /^Looking for a place/);
+  });
   it('BUG-818: on the deck and no way out of where the rig stands: let down right there, never driven first; no way on from there, or no room for it, and it stays on the deck', async () => {
     const play = more => { const ctx = setup(); return runInCtx(ctx, `state.vehicles[0].load = 'x'; Object.assign(state.vehicles[1], { x: 40, z: -86, llHaul: { to: { x: 250, z: -40 }, onLowloader: 'L', tied: true } });
       llUnloadPoses = () => []; llStandsFree = () => true; ${more}; driveVehicle(state.vehicles[1], { x: 250, z: -40 }, 'x').then(res => ({ res, order: order.slice(), on: Boolean(state.vehicles[1].llHaul && state.vehicles[1].llHaul.onLowloader), notes: maintLog.map(n => n.what) }))`); };

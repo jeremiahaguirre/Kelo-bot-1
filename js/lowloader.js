@@ -1835,7 +1835,9 @@ async function llCarryRun(v, ll, K) {
       let P = null;
       if (K.heads && typeof articWayJob === 'function' && typeof drvCell === 'function') {
         // (left on the deck from another time and it could come down here: looked for no longer than LL_DECK_MS. He stood 285 s over it with the paver up there, and let it down here then, BUG-821)
-        P = await llPlaceFor(ll, v, loaded && !K.most && (await downHere()) ? Object.assign({}, K, { most: LL_DECK_MS }) : K, foot, gl, { x: ll.x, z: ll.z, h: (ll.rotY || 0) + Math.PI / 2 });
+        const brief = loaded && !K.most && K.mustOpen && Boolean(await downHere());
+        if (brief) { state.moodTitle = `Looking for a place to let the ${plain(v)} down`.slice(0, 80); state.speechBubble = `The ${plain(v)} is still on the low-loader. Is there room by ${to.name} for the whole rig?`; renderAllUI(); }
+        P = await llPlaceFor(ll, v, brief ? Object.assign({}, K, { most: LL_DECK_MS }) : K, foot, gl, { x: ll.x, z: ll.z, h: (ll.rotY || 0) + Math.PI / 2 });
         maintNote('lowloader-unload-place', { id: v.id, way: Boolean(P), rotY: P ? +P.h.toFixed(2) : null, run: P ? Math.round(Math.hypot(P.d.x - P.w.x, P.d.z - P.w.z)) : null });
       }
       // (on the deck, and no place to let it down any more: with it to the rig's own place then, off the road, and from there another time)

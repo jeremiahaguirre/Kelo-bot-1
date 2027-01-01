@@ -260,13 +260,13 @@ function lsCartFrame() {
       }
       if (typeof pushRoute !== 'undefined' && pushRoute && pushRoute.fixed) return false;
       const out = []; T.updateWorldMatrix(true, true); lsPlace(T, Math.sin(M.ry), Math.cos(M.ry), out);
-      const seen = lsInDrawn([M.group, ...solidOwn()], keloFloorAt(p.x, p.z), C.memo), piece = [{ id: null, to: null, boxes: out, hitch: null, pivot: null }], D = seen(vsMoved(piece, last, now).flat());
+      const seen = lsInDrawn([M.group, ...(M.goods && M.goods.group ? [M.goods.group] : []), ...solidOwn()], keloFloorAt(p.x, p.z), C.memo), piece = [{ id: null, to: null, boxes: out, hitch: null, pivot: null }], D = seen(vsMoved(piece, last, now).flat());
       if (D.max <= LS_ARM_SLIP || D.max <= seen(out).max + 0.004) { C.since = 0; C.free = false; return false; }
       if (C.free && D.max <= LS_CART_BRUSH) return false;
-      const t = performance.now(); if (!C.since) { C.since = t; if (typeof solidYardKnow === 'function' && D.by) solidYardKnow(D.by); lsHeld.n++; if (lsHeld.log.length < 12) lsHeld.log.push(`${M.key} in ${solidPathOf(D.by.o)} ${D.by.b.map(q => q.toFixed(1)).join(' ')} deep ${D.max.toFixed(3)} at ${now.x.toFixed(2)} ${now.z.toFixed(2)}`); }
+      const t = performance.now(); if (!C.since) { C.since = t; lsHeld.n++; if (lsHeld.log.length < 12) lsHeld.log.push(`${M.key} in ${solidPathOf(D.by.o)} ${D.by.b.map(q => q.toFixed(1)).join(' ')} deep ${D.max.toFixed(3)} at ${now.x.toFixed(2)} ${now.z.toFixed(2)}`); }
       // (his work never hangs on a hair: after a while he may brush a thing, never go through it. Let go altogether, the roller went 45 cm deep through the railway and the parked
-      // barrow, BUG-805. What holds him is on his planner's map from the first moment, and his way is looked for anew: round it, or back)
-      if (t - C.since > LS_GIVE_MS) { C.free = true; if (D.max <= LS_CART_BRUSH) { C.since = 0; return false; } C.since = t; if (typeof pushRoute !== 'undefined') pushRoute = null; }
+      // barrow, BUG-805. What holds him goes on his planner's map then, unless it is goods he moves about himself, and his way is looked for anew: round it, or back)
+      if (t - C.since > LS_GIVE_MS) { C.free = true; if (D.max <= LS_CART_BRUSH) { C.since = 0; return false; } C.since = t; if (typeof solidYardKnow === 'function' && D.by && !(typeof heavyThings !== 'undefined' && heavyThings.some(H => solidIsOwn(D.by.o, [H.group])))) solidYardKnow(D.by); if (typeof pushRoute !== 'undefined') pushRoute = null; }
       p.x = last.x; p.z = last.z; keloGroup.rotation.y = last.h; state.botPos.x = last.x; state.botPos.z = last.z; state.botRotY = keloMotion.heading = last.h; keloMotion.speed = 0;
       C.at = last;
       return true;

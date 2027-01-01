@@ -124,7 +124,7 @@ function hydTank(v) {
       r = null; mesh.traverse(o => { if (!r && o.userData.anchors && o.userData.anchors.hydglass && o.userData.controls && o.userData.controls.hydoil) r = o; });
       return (mesh.userData.hydTank = r);
     }
-function hydAt(v, name, out = new THREE.Vector3()) { const r = hydTank(v); if (!r) return null; r.updateWorldMatrix(true, false); return r.localToWorld(out.copy(r.userData.anchors[name])); }
+function hydAt(v, name, out = new THREE.Vector3()) { const r = hydTank(v); if (!r || !r.userData.anchors[name]) return null; r.updateWorldMatrix(true, false); return r.localToWorld(out.copy(r.userData.anchors[name])); }
 // Where he stands to fill a tank with a filler and a gauge of its own and to read it, whichever side of the machine they are on (mark_hydout: a metre out from the glass; the dump truck's has none, its
 // places are js/oilchange.js oilSpec's): the excavator's and the grader's right side, the bulldozer's back, the tow truck's left. n: the way out, t: along it, as -x and +z are at the west side
 function hydPlaces(v, S) {

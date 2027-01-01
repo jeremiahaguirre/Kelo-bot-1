@@ -47,3 +47,8 @@ test('the dump truck\'s drain is in the underside of its own tank', () => {
   const P = places(json('dumptruck.glb')), q = P.mark_hydplug.p, g = P.mark_hydglass.p;
   assert.ok(q.y < g.y - 0.15 && q.z > g.z + 0.2 && q.z < -0.5 && Math.abs(q.x - g.x) < 0.3, q.toArray().join());
 });
+
+test('a place the model does not have is null, not an error (the dump truck has no hydout, the grader no hydplug)', () => {
+  const src = read('js/trackservice.js'), line = src.match(/function hydAt\(.*/)[0], r = new THREE.Group(); r.userData.anchors = { hydglass: new THREE.Vector3(1, 2, 3) };
+  const at = new Function('THREE', 'hydTank', line + '; return hydAt;')(THREE, () => r); assert.equal(at({}, 'hydout'), null); assert.deepEqual(at({}, 'hydglass').toArray(), [1, 2, 3]);
+});

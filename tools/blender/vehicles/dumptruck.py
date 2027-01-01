@@ -19,7 +19,7 @@ import os, sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from truckkit import *
 
-colour('paint_red', 0xa3121a, .3, .36); colour('paint_red_cap', 0xa8151d, .3, .34); colour('paint_box', 0x4b5058, .35, .5); colour('hyd_oil', 0xd08a12, 0, .25)
+colour('paint_red', 0xa3121a, .3, .36); colour('paint_red_cap', 0xa8151d, .3, .34); colour('paint_box', 0x4b5058, .35, .5); colour('bit_oil', 0xd08a12)
 body = begin(); glass()
 P, D, B, S, X = 'paint_red', 'frame_dark', 'black', 'steel', 'paint_box'
 FX, R1, R2, FZ, WR = 2.95, -1.32, -2.68, 1.02, .52
@@ -72,7 +72,7 @@ with wall(GX, GY, HZO, '-z'):
     box(-.015, .015, -.104, .104, .0125, .0265, 'glass', .002)
 empty('mark_hydglass', (GX, GY, HZO-.0265))
 # (the oil in it: as high as js/trackservice.js hydGlass sets it, from its foot up, 0.20 m when the glass is full)
-with on(empty('ctl_hydoil', (GX, GY-.100, HZO))): box(-.0143, .0143, 0, .200, -.0222, -.0118, 'hyd_oil', 0)
+with on(empty('ctl_hydoil', (GX, GY-.100, HZO))): box(-.0143, .0143, 0, .200, -.0222, -.0118, 'bit_oil', 0)
 # (and its cap, turned up on its hinge as he fills it)
 with on(empty('ctl_hydcap', (HF[0], HF[1]+.045*HN+.052*HN, HF[2]-.045*HN+.052*HN))):
     with at(0, -.052*HN, -.052*HN, rx=-135): lathe([(0, 0), (.048, 0), (.050, .006), (.050, .030), (.044, .036), (0, .037)], 'chrome', 'z', seg=18, cap=False); [box(.049*math.cos(math.radians(q))-.004, .049*math.cos(math.radians(q))+.004, .049*math.sin(math.radians(q))-.004, .049*math.sin(math.radians(q))+.004, .006, .030, 'chrome', 0) for q in range(0, 360, 45)]

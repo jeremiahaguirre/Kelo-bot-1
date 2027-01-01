@@ -1,6 +1,6 @@
 # Update 4 join #25 (2027-01-01), branch trial/update4c. No PR, no AI lines
 TESTED SHA e13a4f6828298dca2af20be31315de5c4348c7ce (round 19, game code ece18bc71; 518 of 518 affected files, builds, site-smoke, smoke, six saves, 11 walks). LIVE = main code dd79b23dd. Checker 917c48a7ba
-ROUND 20, gates NOT run: joined fix/early-count2 762034b43 (BUG-803, half of 806). To come: fix/early-count3 (BUG-817, a blocker: js/cabdoors.js keloDoorPerch), fix/early-count (805, 791, 796), fix/watch4, fix/hands-mind24. Base e13a4f6828298dca2af20be31315de5c4348c7ce.
+ROUND 20, gates NOT run: joined fix/early-count2 a2da39136 (BUG-803, 806). To come: fix/early-count3 (BUG-817, a blocker: js/cabdoors.js keloDoorPerch), fix/early-count (805, 791, 796), fix/watch4, fix/hands-mind24. Base e13a4f6828298dca2af20be31315de5c4348c7ce.
 The full npm test on round 19: running
 
 # Update 4 join #24 (2027-01-01), branch trial/update4c. No PR, no AI lines. HANDED OVER to #25 (context full), nothing of mine is running

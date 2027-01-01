@@ -45,7 +45,7 @@ for s in both():
     for x in (TM-TS/2, TM+TS/2):
         lathe([(.17, .81), (.17, .845), (.15, .855), (.0, .855)], D, x=x, y=TR, seg=11, cap=False)
         with at(x, TR, .845): ring(.155, 6, .011, S)
-    lathe([(.24, .42), (.24, .63)], D, x=TM, y=.74, seg=16)
+    lathe([(.24, .42), (.24, .63)], D, x=TM, y=.74, seg=13)
     with wall(TM, .72, .82): door(.46, .24, Y, hinge=0, latch=False); bolts([(-.19, .08), (.19, .08), (-.19, -.08), (.19, -.08)], .012, h=.020)
 box(TM-.24, TM+.24, .60, .95, -.46, .46, D, .03)
 for s in both(): box(-4.90, -.75, .92, 1.16, .30, .43, D, .012)
@@ -59,18 +59,18 @@ loft([[(x, y - (.09 if i and y > 2 else 0), z) for x, y in q] for z, i in ((-EW,
 for s in both():
     for x, w in ((-4.06, 1.12), (-2.74, 1.26)):
         with wall(x, 1.52, EW): door(w, .92, Y, hinge=-1 if x < -3 else 1)
-        with wall(x, 1.72, EW+.012): louvre(w*.70, .34, 7, D)
+        with wall(x, 1.72, EW+.012): louvre(w*.70, .34, 6, D)
     with wall(-2.74, 1.28, EW+.0145): text('KG140', .15)
     with wall(-1.86, 1.90, EW): sign(.10)
     with wall(-1.86, 1.70, EW): info(.13, .08)
     with wall(-1.86, 1.40, EW): box(-.10, .10, -.12, .12, -.004, .008, B, 0); lathe([(.05, .006), (.05, .02), (.04, .03), (0, .03)], S, seg=12, cap=False)      # the fuel filler's recess
     rail([(-4.5, 2.29, .56), (-4.5, 2.42, .56), (-1.95, 2.50, .56), (-1.95, 2.38, .56)], .014, B, .05); cyl((-3.2, 2.36, .56), (-3.2, 2.462, .56), .012, B)
 with wall(E0, 1.52, 0, '-x'): door(1.34, .86, Y, hinge=-1)
-with wall(E0-.012, 1.52, 0, '-x'): mesh_grille(1.16, .70, 11, 8, D)
+with wall(E0-.012, 1.52, 0, '-x'): mesh_grille(1.16, .70, 8, 6, D)
 for x, w in ((-3.75, .9), (-2.62, .7)):
     with at(x, 2.400 + (x+1.76)*.026, 0, rz=1.49), wall(0, 0, 0, 'y'): door(w, .92, YC, hinge=0, latch=False, t=.010); louvre(w*.6, .5, 6, D)
 exhaust(-2.05, 2.38, .42, .68, .055, 'exhaust_steel', guard=False)
-lathe([(.07, 0), (.07, .10), (.12, .115), (.125, .20), (.10, .24), (0, .25)], B, 'y', -2.10, 2.385, -.42, 14, cap=False)
+lathe([(.07, 0), (.07, .10), (.12, .115), (.125, .20), (.10, .24), (0, .25)], B, 'y', -2.10, 2.385, -.42, 9, cap=False)
 # the counterweight with the ladder's step, lamps; the ripper: two parallel arms a side, its beam, shanks and points, the lift ram
 prism([(-5.10, .80), (-5.02, .74), (-4.80, .74), (-4.72, .86), (-4.72, 1.22), (-5.06, 1.22), (-5.10, 1.16)], -.97, .97, Y, b=.025)
 with wall(-5.10, .98, 0, '-x'): stripes(.60, .12, 7)
@@ -86,7 +86,7 @@ for z in (-.55, 0, .55):
 
 # --- The articulation: the fork at the front end of the rear frame, its pin, the two rams; the tank under the cab's right side
 for y in (.90, 1.34): prism([(-.95, -.40), (-.45, -.24), (-.28, -.16), (-.28, .16), (-.45, .24), (-.95, .40)], y-.028, y+.028, D, 'y', .006)
-box(-.99, -.86, .87, 1.37, -.40, .40, D, .012); cyl((PIV, .85, 0), (PIV, 1.39, 0), .07, S, seg=14); cyl((PIV, 1.365, 0), (PIV, 1.40, 0), .11, D, seg=14)
+box(-.99, -.86, .87, 1.37, -.40, .40, D, .012); cyl((PIV, .85, 0), (PIV, 1.39, 0), .07, S, seg=9); cyl((PIV, 1.365, 0), (PIV, 1.40, 0), .11, D, seg=9)
 for s in both(): ram((-.90, 1.02, .46), (.30, 1.02, .27), .042, .55); box(-.98, -.86, .96, 1.08, .38, .50, D, 0)
 box(-.88, -.20, .62, 1.36, .56, .90, D, .05, 2); cyl((-.30, 1.34, .82), (-.30, 1.43, .82), .045, S); box(-.80, -.28, 1.35, 1.41, .60, .80, D, 0)
 for x in (-.75, -.33): box(x-.022, x+.022, .60, 1.41, .552, .908, S, 0)
@@ -98,7 +98,8 @@ LX, DE = -1.02, -.90      # the ladder's middle, under the door's free rear edge
 box(-1.62, .52, 1.405, 1.455, -.88, .95, D, 0); box(-1.62, .52, 1.405, 1.455, -1.08, -.88, D, 0); box(-1.55, .55, 1.45, Y0, -Z1-.02, Z1+.02, D, .01); box(-1.5, .46, Y0-.002, Y0+.006, -Z1+.06, Z1-.06, 'rubber', 0)
 for i in range(3): step(LX, .5 + i*.32 + .015, -1.0, .34, .20)
 for x in (LX-.176, LX+.176): box(x-.006, x+.006, .47, 1.42, -1.10, -1.02, D, 0)
-for i in range(6): box(-1.55+i*.33, -1.33+i*.33, 1.455, 1.460, -1.05, -.84, S, 0)
+for i in range(6):
+    with wall(-1.44+i*.33, 1.455, -.945, 'y'): quad(-.11, .11, -.105, .105, .005, S)
 rail([(-1.3, 1.45, -1.05), (-1.3, 2.4, -1.05), (-1.60, 2.4, -1.05), (-1.60, 1.45, -1.05)], .018, B, .08)
 rail([(.25, 1.45, -1.05), (.25, 2.4, -1.05), (.47, 2.4, -1.05), (.47, 1.45, -1.05)], .018, B, .08)
 P = .034
@@ -179,7 +180,7 @@ with on(front):
         with wall(3.32, 2.17, .20, 'x'): lamp(.13, .09, .07)
     # the saddle the lift rams stand in (they hang at 1.555, 2.1, +-0.42), the side-shift ram
     prism([(fx(1.55)-.17, 2.03), (fx(1.55)+.17, 2.03), (fx(1.55)+.13, 2.15), (fx(1.55)-.13, 2.15)], -.34, .34, Y, b=.012); box(fx(1.55)-.19, fx(1.55)+.19, 1.70, 2.05, -.235, .235, Y, .015)
-    for s in both(): lathe([(.115, .33), (.115, .40), (.09, .42)], D, x=fx(1.55), y=2.10, seg=14); box(fx(1.55)-.12, fx(1.55)+.12, 2.02, 2.18, .32, .36, D, .01); cyl((fx(1.55)-.13, 2.10, .42), (fx(1.55)+.13, 2.10, .42), .05, D, seg=10)
+    for s in both(): lathe([(.115, .33), (.115, .40), (.09, .42)], D, x=fx(1.55), y=2.10, seg=9); box(fx(1.55)-.12, fx(1.55)+.12, 2.02, 2.18, .32, .36, D, .01); cyl((fx(1.55)-.13, 2.10, .42), (fx(1.55)+.13, 2.10, .42), .05, D, seg=10)
     # nose, push plate with its bolts, lamps, tow hook
     box(3.84, 4.50, .84, 1.20, -.20, .20, Y, .02); prism([(4.465, .74), (4.785, .78), (4.785, 1.22), (4.70, 1.26), (4.465, 1.26)], -.60, .60, Y, b=.03)
     for s in both():
@@ -188,7 +189,7 @@ with on(front):
     with wall(4.785, .97, 0, 'x'): stripes(.52, .11, 6)
     # the axle: a beam that rocks on its pin, the knuckles, the leaning bar with its ram, tie rod
     ax_ = fx(4.45); prism([(-.80, .60), (-.30, .72), (.30, .72), (.80, .60), (.80, .76), (.30, .94), (-.30, .94), (-.80, .76)], ax_-.13, ax_+.13, Y, 'x', .012)
-    cyl((ax_-.20, .83, 0), (ax_+.20, .83, 0), .08, D, seg=12); box(ax_-.18, ax_-.135, .78, 1.10, -.16, .16, Y, .008); box(ax_+.135, ax_+.18, .78, 1.10, -.16, .16, Y, .008)
+    cyl((ax_-.20, .83, 0), (ax_+.20, .83, 0), .08, D, seg=9); box(ax_-.18, ax_-.135, .78, 1.10, -.16, .16, Y, .008); box(ax_+.135, ax_+.18, .78, 1.10, -.16, .16, Y, .008)
     for s in both(): box(ax_-.09, ax_+.09, .50, .86, .765, .885, D, .02); cyl((ax_, .43, .83), (ax_, .90, .83), .045, S, seg=10); ram((ax_-.17, .84, .12), (ax_-.17, .74, .80), .030, .55); prism([(.80, .50), (.90, .50), (.90, .62), (.80, .62)], ax_-.24, ax_-.06, D, 'x', .004)
     cyl((ax_-.22, .56, -.86), (ax_-.22, .56, .86), .022, S, seg=8)
     # the drawbar: a ball at the nose, two arms, the cross plate over the circle; the circle with its teeth, shoes and drive
@@ -202,7 +203,7 @@ with on(front):
     for a in (35, 145, 215, 325):
         with at(CX, .74, 0, ry=a): box(.70, .96, .046, .075, -.07, .07, D, 0); box(.94, .97, -.07, .07, -.07, .07, D, 0); box(.88, .97, -.075, -.048, -.07, .07, D, 0)
     for s in both(): box(CX-.10, CX+.55, .782, .82, .56, .66, Y, 0); box(CX-.62, CX-.10, .782, .82, .44, .54, Y, 0)
-    cyl((CX-.42, .72, 0), (CX-.42, 1.02, 0), .11, D, seg=14); cyl((CX-.42, 1.0, 0), (CX-.42, 1.05, 0), .07, S, seg=10); box(CX-.75, CX-.32, .74, .80, -.10, .10, D, .01)
+    cyl((CX-.42, .72, 0), (CX-.42, 1.02, 0), .11, D, seg=9); cyl((CX-.42, 1.0, 0), (CX-.42, 1.05, 0), .07, S, seg=10); box(CX-.75, CX-.32, .74, .80, -.10, .10, D, .01)
     # the arms from the circle to the board's hangers (turned as the board rests)
     with at(CX, .74, 0, ry=math.degrees(.45)):
         for s in both(): box(-.13, -.01, -.075, -.005, .47, .90, Y, .008)

@@ -389,7 +389,7 @@ function postStop(key, title, ms, anim, opts = {}) {
           if (oven && opts.part) { ctx.say(lid ? 'Lifting the lid' : 'Opening the furnace'); await amDoor(ctx, oven, true); }
           if (opts.part) await wshStepIn(ctx, key);
           const hood = key === 'cure' && host && host.userData.lid ? host : null;   // (the cure's hood: off, the part on the turntable, on again)
-          if (hood && opts.part) await amCover(ctx, hood, true, AM_COVER.cure);
+          if (hood && opts.part) await amCover(ctx, hood, true);
           if (host && opts.part) {
             part = amFindPart(host);
             if (!part) {
@@ -427,7 +427,7 @@ function postStop(key, title, ms, anim, opts = {}) {
           if (part && opts.keep) { part.userData.amPart = false; part.userData.amKept = true; if (opts.after) opts.after(u); machineSkill(key, 3); return true; }
           if (part && part.parent && key === 'furnace') await gloveFor(ctx, 'heat', key, 'Still hot: the long gloves on.');
           if (oven && part && part.parent) { await amDoor(ctx, oven, true); await wshStepIn(ctx, key); }
-          if (hood && part && part.parent) await amCover(ctx, hood, true, AM_COVER.cure);
+          if (hood && part && part.parent) await amCover(ctx, hood, true);
           if (part && part.parent) { if (!(await wshTake(part)) && part.parent) part.parent.remove(part); }
           if (hood) await amCover(ctx, hood, false);
           if (oven && amDoorIsOpen(oven)) await amDoor(ctx, oven, false);
@@ -1254,7 +1254,7 @@ async function wshToStand(ctx, key) {
     }
 // A resin printer's cover (and the cure's hood) turned back on its hinge along its rear foot, a radians: its front goes up and
 // away from him (lifted straight up it hung in the air with his face in it, 16 cm)
-const AM_COVER = { open: -1.25, hand: -0.35, cure: -1.75 };   // (cure: right over, he leans in under it with the part; as far as his hands take it; the rest of the way it swings by itself)
+const AM_COVER = { open: -1.25, hand: -0.35 };   // (as far as his hands take it; the rest of the way it swings by itself)
 const _amCv = new THREE.Vector3(), _amCq = new THREE.Quaternion();
 function amCoverTurn(lid, a) {
       const u = lid.userData;
@@ -1269,10 +1269,10 @@ function amCoverTurn(lid, a) {
       lid.position.copy(u.home).add(u.hinge).sub(_amCv.copy(u.hinge).applyQuaternion(_amCq));
       lid.updateMatrixWorld(true);
     }
-async function amCover(ctx, inner, up, open = AM_COVER.open) {
+async function amCover(ctx, inner, up) {
       const lid = inner.userData.lid;
       if (!lid) return;
-      const from = lid.userData.turn || 0, to = up ? open : 0;
+      const from = lid.userData.turn || 0, to = up ? AM_COVER.open : 0;
       if (Math.abs(from - to) < 1e-4) return;
       const G = lid.userData.grip || [0.19, 0.2, 0.1];
       const free = wshHands(() => ((lid.userData.turn || 0) < AM_COVER.hand ? null : { l: wshWorld(lid, -G[0], G[1], G[2]), r: wshWorld(lid, G[0], G[1], G[2]) }));
@@ -1324,7 +1324,7 @@ async function amCollect(ctx, title, rec) {
         const part = amFindPart(m), u = (m.userData.inner || m).userData;
         if (key === 'wash') await nitrileFor(ctx, key, 'It is still sticky with resin: gloves on.');
         if (u.basket) { const y0 = u.basket.position.y; await ctx.animate(800, k => { u.basket.position.y = y0 + (0.36 - y0) * k; if (part) part.position.y = u.basket.position.y + 0.01; }); }
-        if (key === 'cure') await amCover(ctx, m.userData.inner || m, true, AM_COVER.cure);
+        if (key === 'cure') await amCover(ctx, m.userData.inner || m, true);
         if (part) { await wshTake(part); if (part.parent) part.parent.remove(part); }
         if (key === 'cure') await amCover(ctx, m.userData.inner || m, false);
         if (wshHolding()) ctx.say(key === 'wash' ? 'Carrying the washed print to the cure' : 'Carrying the cured print to the bench');
@@ -1354,7 +1354,7 @@ async function amFetch(ctx) {
         if (!part) continue;
         if (key === 'wash' || AM_RESIN.includes(key)) await nitrileFor(ctx, key, 'Wet resin on it: gloves on first.');
         await wshToStand(ctx, key);
-        if (key === 'wash' || key === 'cure') { const I = m.userData.inner || m; if (key === 'cure') await amCover(ctx, I, true, AM_COVER.cure); const ok = await wshTake(part); if (part.parent) part.parent.remove(part); if (key === 'cure') await amCover(ctx, I, false); return ok; }
+        if (key === 'wash' || key === 'cure') { const I = m.userData.inner || m; if (key === 'cure') await amCover(ctx, I, true); const ok = await wshTake(part); if (part.parent) part.parent.remove(part); if (key === 'cure') await amCover(ctx, I, false); return ok; }
         return amOffThePlate(ctx, m, 'Taking the print off the plate');
       }
       return false;

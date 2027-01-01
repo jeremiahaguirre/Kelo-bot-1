@@ -216,20 +216,20 @@ def hyd_tank(face, gauge, fill, parent=None):
     X, Z, turn = HYD_OUT[face]; turn = math.radians(turn); S, N = 'steel', math.sqrt(.5); out = lambda p, o, u=0: (p[0]+X*o, p[1]+u, p[2]+Z*o)
     if 'bit_oil' not in PAL: colour('bit_oil', 0xd08a12)
     with wall(*gauge, face):
-        box(-.018, .018, -.150, .150, -.002, .010, 'alu', .004); box(-.0145, .0145, -.100, .100, .009, .0115, 'decal_white', 0)
-        for s in (-1, 1): cb(0, s*.127, .014, .036, .046, .026, 'black', .005); lathe([(.0125, .027), (.0125, .034), (.009, .036), (0, .036)], S, 'z', 0, s*.127, 0, 6, cap=False); box(s*.0165-.0015, s*.0165+.0015, -.104, .104, .008, .027, 'alu', 0)
-        for i in range(9): y = -.08 + i*.02; quad(-.0135, -.0135+(.008 if i % 2 == 0 else .005), y-.0008, y+.0008, .0236, 'decal_black')
-        quad(.0070, .0100, -.090, .088, .0232, 'decal_white'); quad(.0076, .0094, -.090, .010, .0236, 'decal_red'); quad(.0062, .0108, -.096, -.088, .0238, 'decal_red')      # (its thermometer)
-        box(-.015, .015, -.104, .104, .0125, .0265, 'glass', .002)
+        box(-.018, .018, -.150, .150, -.002, .010, 'alu', 0); quad(-.0145, .0145, -.100, .100, .0115, 'decal_white')
+        for s in (-1, 1): cb(0, s*.127, .014, .036, .046, .026, 'black', 0); lathe([(.0125, .027), (.0115, .035), (0, .035)], S, 'z', 0, s*.127, 0, 6, cap=False); box(s*.0165-.0015, s*.0165+.0015, -.104, .104, .010, .027, 'alu', 0)
+        for i in range(7): y = -.075 + i*.025; quad(-.0135, -.0135+(.008 if i % 2 == 0 else .005), y-.0008, y+.0008, .0236, 'decal_black')
+        quad(.0070, .0100, -.090, .088, .0232, 'decal_white'); quad(.0076, .0094, -.090, .010, .0236, 'decal_red')      # (its thermometer)
+        quad(-.015, .015, -.104, .104, .0265, 'glass')
     empty('mark_hydglass', out(gauge, .0265), parent=parent); empty('mark_hydout', out(gauge, 1), parent=parent)
     # (the oil in it, from its foot up, 0.20 m when the glass is full)
     with on(empty('ctl_hydoil', out(gauge, 0, -.100), parent=parent, ry=turn)): box(-.0143, .0143, 0, .200, -.0222, -.0118, 'bit_oil', 0)
-    tip = out(fill, .085*N, .085*N); cyl(out(fill, -.03, -.03), tip, .042, S, seg=16); cyl(out(fill, .050*N, .050*N), out(fill, .060*N, .060*N), .054, S, seg=16)
-    with wall(*fill, face): lathe([(.066, 0), (.066, .006), (.050, .010)], S, 'z', 0, 0, 0, 16, cap=False)
+    tip = out(fill, .085*N, .085*N); cyl(out(fill, -.03, -.03), tip, .042, S, seg=12)
+    with wall(*fill, face): lathe([(.066, .003), (.048, .010)], S, 'z', 0, 0, 0, 12, cap=False)
     empty('mark_hydfill', tip, parent=parent)
     with on(empty('ctl_hydcap', out(tip, -.052*N, .052*N), parent=parent, ry=turn)):
-        with at(0, -.052*N, -.052*N, rx=-135): lathe([(0, 0), (.048, 0), (.050, .006), (.050, .030), (.044, .036), (0, .037)], 'chrome', 'z', seg=18, cap=False); [box(.049*math.cos(math.radians(q))-.004, .049*math.cos(math.radians(q))+.004, .049*math.sin(math.radians(q))-.004, .049*math.sin(math.radians(q))+.004, .006, .030, 'chrome', 0) for q in range(0, 360, 45)]
-        cyl((-.02, 0, 0), (.02, 0, 0), .006, S, seg=6)
+        with at(0, -.052*N, -.052*N, rx=-135): lathe([(0, 0), (.050, 0), (.050, .030), (.044, .037), (0, .037)], 'chrome', 'z', seg=12, cap=False)
+        box(-.02, .02, -.006, .006, -.006, .006, S, 0)
 def lamp(w, h, d=.06, m='lamp_white', body='black', b=.004):
     """A work lamp whose glass looks out of the open wall; its back is the wall."""
     box(-w/2-.008, w/2+.008, -h/2-.008, h/2+.008, -.004, d, body, .008); box(-w/2+.004, w/2-.004, -h/2+.004, h/2-.004, d-.004, d+.005, m, b)

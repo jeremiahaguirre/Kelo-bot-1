@@ -30,7 +30,7 @@ for s in both():
     for x in (1.55, 2.60): box(x-.05, x+.05, 1.11, 1.43, .38, .48, D, 0)
 for x in (-4.20, -1.70, -.30, .75, 2.30, 4.35): box(x-.05, x+.05, .88, 1.06, -.40, .40, D, 0)
 axle_beam(A1, R, 1.94, True); axle_beam(A2, R, 1.94, True); axle_beam(FX, R, 2.0)
-cyl((A1+.3, .60, 0), (2.35, .82, 0), .05, S, seg=8); cyl((A2+.3, .60, 0), (A1-.18, .58, 0), .05, S, seg=8); box(2.3, 4.2, .80, 1.25, -.28, .28, D, 0)
+cyl((A1+.3, .60, 0), (2.35, .82, 0), .05, S, seg=5); cyl((A2+.3, .60, 0), (A1-.18, .58, 0), .05, S, seg=5); box(2.3, 4.2, .80, 1.25, -.28, .28, D, 0)
 
 # --- Tanks with the steps up to the doors, stacks behind the cab, the bar he pulls himself up by
 for s in both():
@@ -55,9 +55,9 @@ for s in both():
     loft([[(x, y0, z0), (x, y1, z0), (x, y1-.03, z1), (x, y0, z1)] for x, y0, y1, z0, z1 in ((3.46, 1.17, 1.28, .76, 1.18), (3.95, 1.09, 1.41, .74, 1.19), (4.45, .92, 1.42, .66, 1.16), (4.60, .92, 1.40, .64, 1.12), (4.63, .95, 1.37, .64, 1.09))], P)
     with wall(4.628, 1.17, .87, 'x'):
         box(-.185, .165, -.115, .115, -.006, .012, B, .012)
-        for u in (-.095, .070): lathe([(.076, .010), (.072, .024), (0, .032)], 'glow_white', x=u, seg=12, cap=False)
+        for u in (-.095, .070): lathe([(.076, .010), (.072, .024), (0, .032)], 'glow_white', x=u, seg=10, cap=False)
     box(4.52, 4.615, 1.10, 1.24, 1.105, 1.155, 'lamp_amber', .010)
-    with at(3.62, 1.68, .888, ry=8.0): louvre(.46, .22, 6, D)
+    with at(3.62, 1.68, .888, ry=8.0): louvre(.46, .22, 5, D)
     with wall(3.10, 1.36, .934): cyl((-.05, 0, .0), (.05, 0, .0), .014, B); box(-.02, .02, -.05, .05, -.01, .02, 'rubber', .004)
     west_coast_mirror(K, 2.05, 2.86, 1.52)
     box(4.60, 4.97, .80, 1.00, .36, .48, D, 0)
@@ -87,27 +87,27 @@ for nm, x in (('wheel_R1', A1), ('wheel_R2', A2)):
 
 # --- The recovery body: deck, headboard with the light bridge and the chains, lockers along both sides, over the wheels too
 box(REAR, FRONT, DECK-.065, DECK, -.75, .75, S, 0)
-for i in range(9): x = .20 - i*.52; box(x-.012, x+.012, DECK, DECK+.007, -.70, .70, S, 0)
-box(FRONT-.055, FRONT-.010, DECK-.055, 2.34, -1.02, 1.02, W, .008)
+for i in range(9): x = .20 - i*.52; flat([(x-.012, DECK+.0018, -.70), (x-.012, DECK+.0018, .70), (x+.012, DECK+.0018, .70), (x+.012, DECK+.0018, -.70)], S)
+box(FRONT-.055, FRONT-.010, DECK-.055, 2.34, -1.02, 1.02, W, 0)
 for z in (-.75, 0, .75): prism([(z-.04, 1.24), (z+.04, 1.24), (z+.03, 2.30), (z-.03, 2.30)], FRONT-.075, FRONT-.045, W, 'x', 0)
 box(FRONT-.076, FRONT+.002, 2.864, 2.936, -1.00, 1.00, D, 0)
 for z in (-.56, -.32, .32, .56):      # chains on their hooks
     box(FRONT-.12, FRONT-.05, 2.125, 2.150, z-.045, z+.045, S, 0); L_ = .62 if abs(z) > .4 else .50
     hose([(FRONT-.10, 2.145, z-.03), (FRONT-.10, 1.86, z-.055), (FRONT-.10, 2.145-L_, z), (FRONT-.10, 1.86, z+.055), (FRONT-.10, 2.145, z+.03)], .015, 'chain', 3, 2)
 for s in both():
-    box(FRONT-.08, FRONT+.006, DECK-.05, 2.94, .98, 1.06, D, .008)
+    box(FRONT-.08, FRONT+.006, DECK-.05, 2.94, .98, 1.06, D, 0)
     with wall(FRONT-.07, 2.80, .62, '-x'): box(-.128, .128, -.073, .073, -.004, .07, B, 0); box(-.115, .115, -.060, .060, .066, .076, 'glow_white', 0); box(-.02, .02, .06, .10, .0, .03, D, 0)
     lathe([(.072, 0), (.066, .09), (.034, .125), (0, .128)], 'glow_amber', 'y', FRONT-.04, 2.935, .82, 10, cap=False)
     prism([(FRONT, .66), (FRONT, TOP), (REAR, TOP), (REAR, 1.27), (-.42, 1.27), (-.42, .66)], .74, 1.21, W, b=.012)
     for i in range(2):      # the tall lockers ahead of the wheels, then the row over them
         # (left, the lower half of the second is the hydraulic tank's own side)
-        with wall(.315 - i*.485, 1.335 if s > 0 or not i else 1.67, 1.208): door(.455, 1.23 if s > 0 or not i else .56, W, hinge=1 if i else -1, b=0)
+        with wall(.315 - i*.485, 1.335 if s > 0 or not i else 1.67, 1.208): door(.455, 1.23 if s > 0 or not i else .56, W, hinge=0, b=0)
     for i in range(6):
         with wall(-.745 - i*.641, 1.645, 1.208): door(.60, .61, W, hinge=0, b=0)
     box(REAR+.02, FRONT-.02, 1.975, 2.14, 1.205, 1.219, P, 0)      # the red band with his name on it
     with wall(-1.86, 2.0575, 1.219): text('RECOVERY', .125, 'decal_white')
     box(REAR, -.42, 1.245, 1.285, 1.19, 1.235, 'rubber', 0)
-    for i in range(12): u = -.62 - i*.31; quad(u-.11, u+.11, 1.297, 1.327, 1.2115, 'lamp_tape' if i % 2 else 'decal_white')
+    for i in range(9): u = -.66 - i*.41; quad(u-.15, u+.15, 1.297, 1.327, 1.2115, 'lamp_tape' if i % 2 else 'decal_white')
     for i in range(3): u = .40 - i*.32; quad(u-.12, u+.12, .672, .702, 1.2115, 'lamp_tape' if i % 2 else 'decal_white')
     box(REAR+.02, FRONT-.10, TOP-.004, TOP+.006, .78, 1.17, S, 0)
     box(-4.27, -4.20, .90, 1.27, .56, .62, D, 0); mudflap(-4.235, .80, .56, .20, .92); box(-4.28, -4.20, .90, .96, .44, 1.08, D, 0)
@@ -115,7 +115,7 @@ for s in both():
     box(REAR-.055, REAR+.01, 1.20, 1.98, .80, 1.20, W, .008)
     with wall(REAR-.054, 1.60, 1.00, '-x'):
         box(-.12, .12, -.24, .24, -.004, .014, B, .004)
-        for v, m in ((.15, 'glow_red'), (0, 'glow_red'), (-.15, 'glow_amber')): lathe([(.066, .010), (.062, .026), (0, .034)], m, y=v, seg=12, cap=False)
+        for v, m in ((.15, 'glow_red'), (0, 'glow_red'), (-.15, 'glow_amber')): lathe([(.066, .010), (.062, .026), (0, .034)], m, y=v, seg=9, cap=False)
     box(-4.46, -4.36, .95, 1.11, .24, 1.12, D, 0)
     with wall(-4.46, 1.03, .62, '-x'): stripes(.66, .10, 7)
     box(-4.56, -4.34, .84, 1.02, 1.08, 1.37, D, 0); box(-4.54, -4.36, 1.018, 1.030, 1.20, 1.36, S, 0)
@@ -124,7 +124,7 @@ for s in both():
     prism([(-4.645, .70), (-4.60, .60), (-4.32, .60), (-4.32, 1.14), (-4.50, 1.14), (-4.645, .84)], .182, .235, D, b=0); box(-4.46, -4.32, .86, 1.10, .22, .41, D, 0)
 box(-4.40, -4.32, .62, .74, -.20, .20, D, 0); cyl((-4.60, .75, -.262), (-4.60, .75, .262), .040, S, seg=8)
 
-box(-.395, .055, .735, 1.365, -1.224, -1.20, D, .006); hyd_tank('-z', (-.27, 1.02, -1.224), (-.07, 1.06, -1.224))      # the hydraulic tank low in the left side, its level gauge and filler (est.)
+box(-.395, .055, .735, 1.365, -1.224, -1.20, D, 0); hyd_tank('-z', (-.27, 1.02, -1.224), (-.07, 1.06, -1.224))      # the hydraulic tank low in the left side, its level gauge and filler (est.)
 
 # --- The mast the boom stands on, its lift rams' feet
 box(-1.80, -1.20, DECK-.01, 2.12, -.235, .235, P, .02); box(-2.05, -.95, DECK-.01, DECK+.035, -.44, .44, D, 0)
@@ -143,9 +143,9 @@ with on(boom):
         with wall(-1.10, -.01, .216): text('KELO 25 T', .13, 'decal_white')
         with wall(-2.52, 0, .216): stripes(.18, .30, 3)
         # a winch: drum with its rope, flanges, gearbox
-        cyl((-.45, .37, .05), (-.45, .37, .26), .119, S, seg=12)
-        for z in (.045, .262): cyl((-.45, .37, z-.009), (-.45, .37, z+.009), .165, D, seg=12)
-        cyl((-.45, .37, .27), (-.45, .37, .37), .10, D, seg=12); prism([(-.62, .20), (-.28, .20), (-.38, .42), (-.52, .42)], .285, .305, D, b=0)
+        cyl((-.45, .37, .05), (-.45, .37, .26), .119, S, seg=10)
+        for z in (.045, .262): cyl((-.45, .37, z-.009), (-.45, .37, z+.009), .165, D, seg=10)
+        cyl((-.45, .37, .27), (-.45, .37, .37), .10, D, seg=10); prism([(-.62, .20), (-.28, .20), (-.38, .42), (-.52, .42)], .285, .305, D, b=0)
     cyl((-1.35, -.18, -.475), (-1.35, -.18, .475), .034, S, seg=8); box(-.68, -.22, .200, .232, -.34, .34, D, .004); prism([(-.60, .22), (-.30, .22), (-.40, .42), (-.50, .42)], -.020, .020, D, b=0)
 ropes = empty('ropes', (-.45, .25, 0), parent=boom)
 with on(ropes):
@@ -169,7 +169,7 @@ with on(hook):
 # --- The wheel-lift, stowed up against the tail: the arm, and on the beam that slides out of it the cross bar with its two cradles
 lift = empty('lift', (-4.60, .75, 0), rz=-1.35)
 with on(lift):
-    cyl((0, 0, -.172), (0, 0, .172), .118, D, seg=14); box(-1.24, .02, -.105, .105, -.150, .150, D, .010); box(-1.27, -1.18, -.118, .118, -.165, .165, D, .006)
+    cyl((0, 0, -.172), (0, 0, .172), .118, D, seg=10); box(-1.24, .02, -.105, .105, -.150, .150, D, .010); box(-1.27, -1.18, -.118, .118, -.165, .165, D, .006)
     with wall(-.66, .106, 0, 'y'): text('KELO 11 T', .10, 'decal_white')
     for s in both():
         with wall(-1.02, 0, .151): stripes(.22, .16, 3)

@@ -81,7 +81,7 @@ with on(house):
     prism([(.54, .15), (.54, .76), (.58, .81), (1.03, .81), (1.09, .75), (1.09, .15)], -.08, .97, Y, 'x', .012)
     box(-.135, -.075, .15, .82, .56, 1.08, B, 0)
     # (its front half is the hydraulic tank, where the real one of this size has it, est.: no manual to be had: its level gauge and filler on the side, within his reach from the ground)
-    hyd_tank('z', (.82, .42, 1.09), (.58, .50, 1.09), house)
+    hyd_tank('z', (.82, .42, 1.09), (.58, .50, 1.075), house)
     with wall(.18, .48, 1.09): door(.40, .46, Y, hinge=-1)
     with wall(.18, .60, 1.1045): sign(.10)
     with wall(.18, .46, 1.1045): info(.14, .08)

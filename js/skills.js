@@ -152,6 +152,12 @@ async function practicePlace(v, kind, level) {
       return null;
     }
 
+// He is "at a practice run" from when he sits in it, not before: the card said so while he still stood at the Storehouse, and with no room for a round it stayed
+async function practiceAtOnce(v, name, on) {
+      while (on() && state.riding !== v.id) await sleep(250);
+      if (!on()) return;
+      state.currentLocKey = 'custom'; state.customPlaceName = name; renderAllUI();
+    }
 // One real practice session
 async function practiseSkill(c, visitor = null) {
       if (!c || skillSessionRunning) return false;
@@ -182,8 +188,6 @@ async function practiseSkill(c, visitor = null) {
       const home = bay && Math.hypot(v.x - bay.x, v.z - bay.z) < 8 ? { x: bay.x, z: bay.z } : { x: v.x, z: v.z };
       const laps = 1 + Math.min(3, Math.floor(level / 3));
       try {
-        state.currentLocKey = 'custom';
-        state.customPlaceName = `a practice run ${/^(bike|scooter|snowmobile)$/.test(c.kind) ? 'on' : 'in'} the ${c.noun}`;
         state.moodEmoji = c.kind === 'air' ? '🚁' : '🏁';
         state.moodTitle = `Practising ${c.label}`.slice(0, 80);
         state.speechBubble = level === 0 ? `Time to really learn ${c.label}.${who} I'll take it slow and get a feel for the controls.`
@@ -192,6 +196,7 @@ async function practiseSkill(c, visitor = null) {
         for (let i = 0; i < laps; i++) {
           const wp = await practicePlace(v, c.kind, level) || practiceWaypoint(v, c.kind, level, i);
           if (!wp) { if (i) break; state.moodTitle = 'Out and about'; state.speechBubble = `There is no room for a real round ${/^(bike|scooter|snowmobile)$/.test(c.kind) ? 'on' : 'in'} the ${c.noun} from here just now.`; renderAllUI(); return 'no-room'; }
+          if (!i) practiceAtOnce(v, `a practice run ${/^(bike|scooter|snowmobile)$/.test(c.kind) ? 'on' : 'in'} the ${c.noun}`, () => skillSessionRunning);
           // (he could not get to it: no practice happened, so none is counted and nothing is said of it; a practice lap
           // is driven on its own wheels or tracks, never taken on the low-loader, js/lowloader.js)
           if ((await driveVehicle(v, wp, `Practising ${c.label}${laps > 1 ? ` (run ${i + 1} of ${laps})` : ''}`, { ownPower: true })) === false) { renderAllUI(); return false; }

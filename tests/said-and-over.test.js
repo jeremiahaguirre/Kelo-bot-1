@@ -35,3 +35,10 @@ test('a practice in the air is a real round, 60 units off at least; on wheels wi
   for (let n = 0; n < 40; n++) { const p = c.way({ x: 0, z: -100 }, 'air', 0, 0), d = Math.hypot(p.x, p.z + 100); assert.ok(d > 59 && d < 61, String(d)); assert.ok(p.z <= 8.6); }
   assert.equal(c.way({ x: 0, z: -100 }, 'truck', 5, 0), null); assert.equal(c.way({ x: 0, z: 400 }, 'air', 0, 0), null);
 });
+test('he is at a practice run from when he sits in it, not while he still walks to it, and not at all when it never begins', async () => {
+  const src = read('skills.js'), i = src.indexOf('async function practiceAtOnce'), state = { riding: null, customPlaceName: 'his Storehouse' }; let n = 0, seat = 3, on = true;
+  const c = vm.createContext({ state, renderAllUI() {}, sleep: async () => { assert.equal(state.customPlaceName, 'his Storehouse'); if (++n === seat) state.riding = 'll'; if (n > 9) on = false; } });
+  vm.runInContext(src.slice(i, src.indexOf('\n    }\n', i) + 7) + ';globalThis.at = practiceAtOnce;', c);
+  await c.at({ id: 'll' }, 'a practice run', () => on); assert.equal(n, 3); assert.equal(state.customPlaceName, 'a practice run'); assert.equal(state.currentLocKey, 'custom');
+  Object.assign(state, { riding: null, customPlaceName: 'his Storehouse' }); n = 0; seat = 99; await c.at({ id: 'll' }, 'a practice run', () => on); assert.equal(state.customPlaceName, 'his Storehouse');
+});

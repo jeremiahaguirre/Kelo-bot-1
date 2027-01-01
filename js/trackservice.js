@@ -116,20 +116,62 @@ async function hydSeals(ctx) {
       await wrench('The fitting tight', 0.9, 4, true, 'Tight, then a wipe with the rag: the next drop would show.');
       oilMark(J.v, 'seals');
     }
+// The level gauge on a vehicle's hydraulic tank, where its file has one (tools/blender/vehicles/dumptruck.py: ctl_hydoil, mark_hydglass, ctl_hydcap, mark_hydfill):
+// a place on it in the world, or null
+function hydTank(v) {
+      const mesh = vehicleMeshes[v.id]; if (!mesh) return null;
+      let r = mesh.userData.hydTank; if (r && r.parent) return r;
+      r = null; mesh.traverse(o => { if (!r && o.userData.anchors && o.userData.anchors.hydglass && o.userData.controls && o.userData.controls.hydoil) r = o; });
+      return (mesh.userData.hydTank = r);
+    }
+function hydAt(v, name, out = new THREE.Vector3()) { const r = hydTank(v); if (!r) return null; r.updateWorldMatrix(true, false); return r.localToWorld(out.copy(r.userData.anchors[name])); }
+// How full the tank is: what the job has drained and filled, and between jobs lower with every litre the leaking line has lost (an oil check at 80 % wear: six tenths)
+function hydLevelOf(v) {
+      const s = maintService(v), had = Number.isFinite(s.hydLevel) ? s.hydLevel : 1, D = v.hydDone;
+      return (D && (D.drained || D.filled)) || (typeof oilJob !== 'undefined' && oilJob && oilJob.hyd && oilJob.v === v) ? had : Math.min(had > 0 ? had : 1, 1 - 0.5 * Math.max(0, Math.min(1, (s.hydraulics - 15) / 80)));
+    }
+// (how much of the glass that is: a little over its middle when the tank is right, low in it at half, nothing under three tenths)
+const hydGlassAt = l => (l >= 0.5 ? 0.08 + (l - 0.5) * 1.08 : Math.max(0, 0.08 - (0.5 - l) * 0.4));
+function hydGlassSet(v) {
+      const r = hydTank(v); if (!r) return;
+      const o = r.userData.controls.hydoil, k = hydGlassAt(hydLevelOf(v)); if (o.userData.hydAt === k) return;
+      o.userData.hydAt = k; o.visible = k > 0.004; o.scale.y = o.scale.x * Math.max(0.004, k);
+    }
+let hydGlassNext = 0;   // (twice a second)
+function hydGlassTick() { const now = performance.now(); if (now < hydGlassNext) return; hydGlassNext = now + 500; for (const v of state.vehicles || []) if (v && v.kind === 'truck' && vehicleMeshes[v.id]) hydGlassSet(v); }
+if (typeof updateVehicles === 'function') { const hydBaseFrame = updateVehicles; updateVehicles = function (t) { hydBaseFrame(t); hydGlassTick(); }; }
+// Its filler cap up on its hinge or down again, by his hand
+async function hydCap(ctx, v, open, hand) {
+      const r = hydTank(v), c = r && r.userData.controls.hydcap; if (!c || Boolean(c.userData.hydOpen) === open) return;
+      const w = new THREE.Vector3(), get = () => { c.updateWorldMatrix(true, false); return c.localToWorld(w.set(0, -0.055, -0.075)); }, turn = k => { c.quaternion.copy(c.userData.restQuaternion).multiply(_hydQ.setFromAxisAngle(_hydX, 1.9 * k)); };
+      await hand(get, () => wsAnimate(500, k => turn(smoothstep(open ? k : 1 - k))));
+      turn(open ? 1 : 0); c.userData.hydOpen = open;
+    }
+const _hydQ = new THREE.Quaternion(), _hydX = new THREE.Vector3(1, 0, 0);
 async function hydCheck(ctx, stand) {
       const v = oilJob.v, s = maintService(v);
       await ctx.walk(stand.x, stand.z);
-      const S = oilJob.S, G = wnBuilt.hall.position, glass = S.glass && new THREE.Vector3(G.x + S.glass.x, G.y + HALL_FLOOR_Y + S.glass.y, G.z + S.glass.z);
+      const S = oilJob.S, G = wnBuilt.hall.position, gauge = hydAt(v, 'hydglass'), glass = gauge || S.glass && new THREE.Vector3(G.x + S.glass.x, G.y + HALL_FLOOR_Y + S.glass.y, G.z + S.glass.z);
       const say = TRACK_POSE[v.kind] ? 'Oil up to the middle of the glass. The air comes out when I run the cylinders.' : 'Oil up to the middle of the glass, and no foam in it.';
       if (S.look && glass) {
         // (half side-on beside the tank, the glass wiped with the hand on that side: square to it he stood off for the bed over it, both hands in the air)
         await ctx.walk(S.look.x, S.look.z); await garageTurnTo(new THREE.Vector3(indoorTrip.pos.x + Math.sin(OIL_SIDE_ON), 0, indoorTrip.pos.z + Math.cos(OIL_SIDE_ON)));
         const t = keloClock(), w = new THREE.Vector3(), get = () => w.set(glass.x - 0.03, glass.y + 0.05 * Math.sin(t() / 350), glass.z); get.n = () => new THREE.Vector3(-1, 0, 0);
-        const free = await oilReach(get); try { await oilHandsThere(null, get); await oilStep(ctx, 'Reading the sight glass', 1, null, say); } finally { free(); }
+        // (wiped up and down, then his hand lies on the tank beside it and he reads it: under his palm it was not to be seen; his face to the glass all the while)
+        let aside = 0; const rub = get, lie = gauge ? Object.assign(() => { rub(); w.y += -0.1 * aside + (1 - aside) * 0.07 * Math.sin(t() / 350); w.z += 0.34 * aside; return w; }, { n: get.n }) : get;
+        const free = await oilReach(lie), pose = indoorTrip.pose; if (gauge) indoorTrip.pose = () => { pose(); hydEyes(glass); };
+        try { await oilHandsThere(null, lie); await oilStep(ctx, 'Reading the sight glass', 1, k => { aside = smoothstep(Math.max(0, Math.min(1, (k - 0.35) / 0.12))); }, say); } finally { free(); }
       } else await garageStep(ctx, () => glass || garageCarSide(1.3), 'Reading the sight glass', jobMinutesMs(oilJob.S.mode === 'floor' ? 0.5 : 1), null, say);
       s.hydLevel = 1;
       maintNote('hydraulic-service', { id: v.id, litres: OIL_HYD_L });
     }
+
+// His face to a point: what his neck can turn of it
+function hydEyes(p) {
+      keloHead.parent.updateWorldMatrix(true, false); const q = keloHead.parent.worldToLocal(_hydP.copy(p)).sub(keloHead.position); q.y -= 0.42;   // (0.42: his eyes over his neck)
+      keloHead.rotation.y = Math.max(-1.05, Math.min(1.05, Math.atan2(q.x, q.z))); keloHead.rotation.x = Math.max(-0.5, Math.min(0.6, Math.atan2(-q.y, Math.hypot(q.x, q.z))));
+    }
+const _hydP = new THREE.Vector3();
 
 // --- The tracks ------------------------------------------------------------------------------------------------
 let trackKit = null;           // on the oil shelf's lowest board: { shoe, scrap, gun }
@@ -230,7 +272,7 @@ async function trackShoeSwap(ctx) {
       if (J.done.shoe) return true;
       const fresh = trackKit.shoes[v.kind];
       await ctx.walk(shelf.x, shelf.z); ctx.say('A new track shoe off the shelf', `${v.kind === 'dozer' ? 'Sixteen' : 'Nine'} kilos of hardened steel. Back straight.`);
-      if (!(await garageTake(fresh, fresh, ctx))) return false;
+      if (!(await garageTake(fresh, fresh, ctx, { squat: 0.1 }))) return false;   // (down on his knees to the lowest board: bent over to it his head was in the filters on the one above)
       await ctx.walk(J.floorNew.position.x, J.stand.z + 0.95); await garageSetDown(J.floorNew, ctx);
       await near(); ctx.say('The worn shoe off its link', 'Its edge is worn down to a third. No bite left.');
       if (!(await garageTake(J.old, J.old, ctx))) return false;
@@ -242,7 +284,7 @@ async function trackShoeSwap(ctx) {
       await garageStep(ctx, trackShoePoint, 'Four new bolts in by hand', jobMinutesMs(1.5), null, 'A drop of oil on the threads, all four started by hand before the wrench.');
       await ctx.walk(J.floorOld.position.x, J.stand.z + 0.95);
       if (!(await garageTake(J.floorOld, J.floorOld, ctx))) return false;
-      await ctx.walk(shelf.x, shelf.z); await garageSetDown(trackKit.scrap[v.kind], ctx);
+      await ctx.walk(shelf.x, shelf.z); await garageSetDown(trackKit.scrap[v.kind], ctx, { squat: 0.1 });
       return indoorTrip.active;
     }
 // The job's stops (js/garage.js plan), as many as a tire change has, so a saved step number still finds one

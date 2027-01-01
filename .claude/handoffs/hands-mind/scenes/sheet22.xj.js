@@ -10,7 +10,7 @@ const SHOTS = {
   laser: ['machine:laser', '.', [2, 4, 8]],
   rack: ['machine:woodshop', '[Dd]ry|rack|oil', [2, 5, 9]],
   // (sheet 23)
-  tank: ['garage:hydraulics dump truck', '^(\\[.*\\] )?(Reading the sight glass|New filter on|The fitting together)', [3, 8, 14]],
+  tank: ['garage:hydraulics dump truck', '^(\\[.*\\] )?(Reading the sight glass|The filler cap|The nozzle into|Refilling|New filter on|The fitting together)', [1, 3, 6, 8, 11, 14]],
   kx: ['garage:hydraulics excavator', 'drain plug|leaking fitting|A smear of fresh|together again', [3, 6, 9]],
   up: ['garage:oil pickup', 'New filter on|A smear of fresh|drain plug', [3, 6, 9]],
   router: ['machine:avid60120', '^(Clamping|Undoing)', [0.2, 0.8, 1.5, 4, 8, 12, 16, 20, 24, 28, 32, 36]]

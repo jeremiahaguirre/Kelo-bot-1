@@ -262,6 +262,7 @@ function routerSideZ(m, side) {
       }
       return side > 0 ? u.sideZ.hi : u.sideZ.lo;
     }
+const ROUTER_SLIDE_IN = 0.26;   // (how far in from the frame's side his hands still are as he pushes the sheet, metres)
 const ROUTER_CLAMP_IN = 0.24, ROUTER_CLAMP_STAND = 0.17;   // (the block in from the frame's side, his middle out from it, metres)
 function routerClampLong(m) {
       const u = m.userData; if (u.clampLong !== undefined) return u.clampLong;
@@ -583,8 +584,8 @@ function routerPlan(def, job) {
         await turned(ctx);
       };
       // beside the frame's long side (side +1 / -1 across it), at x along it, facing in
-      const beside = async (ctx, m, x, side) => {
-        const u = m.userData, at = routerToLocal(def, m, x, side * (u.d / 2 + 0.22)), to = routerToLocal(def, m, x, 0);
+      const beside = async (ctx, m, x, side, off = m.userData.d / 2 + 0.22) => {
+        const at = routerToLocal(def, m, x, side * off), to = routerToLocal(def, m, x, 0);
         await ctx.walk(at.x, at.z);
         ctx.face(to.x, to.z);
         await turned(ctx);
@@ -612,11 +613,13 @@ function routerPlan(def, job) {
         // up to 2 cm short of the datum (from the loading end its edge is out of his reach before that)
         const fr = routerBed(m).front;
         if (fr && Math.abs(u.sheet.position.z) >= 0.003) {
-          const za0 = u.sheet.position.z, xs = x1 - s * 0.02, nz = Math.max(1, Math.ceil(Math.max(Math.abs(za0), Math.abs(xs - x0)) / 0.15));
+          const za0 = u.sheet.position.z, xs = x1 - s * 0.02, nz0 = Math.abs(xs - x0);
           const near = () => u.sheet.position.z + fr * ROUTER_SHEET.w / 2;
+          // (as far across as his arms go over the rail; the rest of it from the loading end, below: pushed all the way from here he lay with his chest in the rail)
+          const rail = fr * routerSideZ(m, fr), zEnd = Math.sign(za0) * Math.min(Math.abs(za0), u.sideZ ? Math.max(0, rail - ROUTER_SLIDE_IN - ROUTER_SHEET.w / 2) : 0), nz = Math.max(1, Math.ceil(Math.max(Math.abs(za0 - zEnd), nz0) / 0.15));
           for (let i = 0; i < nz; i++) {
-            const za = za0 * (1 - i / nz), zb = za0 * (1 - (i + 1) / nz), xa = x0 + (xs - x0) * i / nz, xb = x0 + (xs - x0) * (i + 1) / nz;
-            await beside(ctx, m, u.sheet.position.x, fr);
+            const za = za0 + (zEnd - za0) * i / nz, zb = za0 + (zEnd - za0) * (i + 1) / nz, xa = x0 + (xs - x0) * i / nz, xb = x0 + (xs - x0) * (i + 1) / nz;
+            await beside(ctx, m, u.sheet.position.x, fr, Math.max(u.d / 2 + 0.22, rail + ROUTER_CLAMP_STAND));
             const L = V(), R = V(), F = u.frame || m;
             // (keloLeftArm's side: +x as he faces in from +z, -x from -z, as leftZ)
             const grip = () => ({ l: F.localToWorld(L.set(u.sheet.position.x + fr * 0.2, y, near())), r: F.localToWorld(R.set(u.sheet.position.x - fr * 0.2, y, near())) });
@@ -627,10 +630,10 @@ function routerPlan(def, job) {
               const e = k * k * (3 - 2 * k);
               u.sheet.position.z = za + (zb - za) * e;
               u.sheet.position.x = xa + (xb - xa) * e;
-            }, i === nz - 1 ? 'Across the bed, square to the rails.' : null);
+            }, i === nz - 1 && !zEnd ? 'Across the bed, square to the rails.' : null);
             free(); still();
           }
-          u.sheet.position.z = 0;
+          u.sheet.position.z = zEnd;
           x0 = u.sheet.position.x;
         }
         const z0 = u.sheet.position.z;
@@ -638,10 +641,10 @@ function routerPlan(def, job) {
         const edge = () => u.sheet.position.x + s * ROUTER_SHEET.l / 2;
         // In strokes of at most 15 cm: his middle 0.3 m off the back edge (never nearer the frame than 0.22 m), his hands
         // on it, a push; then his hands off, a step after it, and the next push. The sheet moves only with his hands on it.
-        const n = Math.max(1, Math.ceil(Math.abs(x1 - x0) / 0.15));
+        const n = Math.max(1, Math.ceil(Math.max(Math.abs(x1 - x0), Math.abs(z0)) / 0.15));
         for (let i = 0; i < n; i++) {
           const xa = x0 + (x1 - x0) * i / n, xb = x0 + (x1 - x0) * (i + 1) / n, za = z0 * (1 - i / n), zb = z0 * (1 - (i + 1) / n);
-          await atEnd(ctx, m, 0, Math.max(0.22, s * (edge() - routerFaceX(m)) + 0.3));
+          await atEnd(ctx, m, za, Math.max(0.22, s * (edge() - routerFaceX(m)) + 0.3));
           const grip = edgeHands(m, edge, () => u.sheet.position.z, y);
           hands(grip);
           leanTo(() => { const g = grip(); return g.l.clone().add(g.r).multiplyScalar(0.5); });

@@ -261,7 +261,10 @@ function lsCartFrame() {
       if (typeof pushRoute !== 'undefined' && pushRoute && pushRoute.fixed) return false;
       const out = []; T.updateWorldMatrix(true, true); lsPlace(T, Math.sin(M.ry), Math.cos(M.ry), out);
       const seen = lsInDrawn([M.group, ...(M.goods && M.goods.group ? [M.goods.group] : []), ...solidOwn()], keloFloorAt(p.x, p.z), C.memo), piece = [{ id: null, to: null, boxes: out, hitch: null, pivot: null }], D = seen(vsMoved(piece, last, now).flat());
-      if (D.max <= LS_ARM_SLIP || D.max <= seen(out).max + 0.004) { C.since = 0; C.free = false; return false; }
+      const here = seen(out).max;
+      // (no deeper than where it first touched: from step to step it crept in by a hair each time, and past 8 cm, where the gauge ends, nothing held it any more, BUG-805)
+      C.was = here < 0.004 ? null : Math.min(C.was === null || C.was === undefined ? here : C.was, here);
+      if (D.max <= LS_ARM_SLIP || D.max <= (C.was || 0) + 0.004) { C.since = 0; C.free = false; return false; }
       if (C.free && D.max <= LS_CART_BRUSH) return false;
       const t = performance.now(); if (!C.since) { C.since = t; lsHeld.n++; if (lsHeld.log.length < 12) lsHeld.log.push(`${M.key} in ${solidPathOf(D.by.o)} ${D.by.b.map(q => q.toFixed(1)).join(' ')} deep ${D.max.toFixed(3)} at ${now.x.toFixed(2)} ${now.z.toFixed(2)}`); }
       // (his work never hangs on a hair: after a while he may brush a thing, never go through it. Let go altogether, the roller went 45 cm deep through the railway and the parked

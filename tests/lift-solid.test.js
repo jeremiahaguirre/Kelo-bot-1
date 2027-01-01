@@ -120,6 +120,13 @@ test('held for long it may brush a thing, and is never let through one (BUG-805)
   assert.ok(most < 0.12, `a minute against it: ${most.toFixed(2)} in it`); assert.ok(go(z - 0.05), 'and back from it he may');
 });
 
+test('by a hair at a time it does not creep into a thing either (BUG-805)', () => {
+  const w = world(), K = w.ctx.keloGroup, group = new THREE.Group(), tilt = new THREE.Group(); group.add(tilt); w.ctx.scene.add(group); w.box(0.8, 1.4, 0.8, 0, 1, 0, tilt); w.box(3, 2, 2, 0, 1, 4.9, undefined, 'platform'); w.look();
+  w.ctx.pushHeld = { key: 'roller', group, tilt, ry: 0 };
+  let z = 0; for (let i = 0; i < 1500; i++) { K.position.set(0, 0, z + 0.003); w.ctx.state.botPos = { x: 0, z: z + 0.003 }; if (!w.run('lsCartFrame()')) z += 0.003; group.position.set(0, 0, K.position.z + 1.2); w.ctx.scene.updateMatrixWorld(true); w.tick(2); }
+  assert.ok(z + 1.6 > 3.8 && z + 1.6 - 3.9 < 0.1, `${(z + 1.6 - 3.9).toFixed(3)} in it`);
+});
+
 // --- In the whole bundle ---
 const { loadBundle } = require('./bundle-sandbox');
 test('what is in the way is said in plain words, by its name and without numbers', () => {

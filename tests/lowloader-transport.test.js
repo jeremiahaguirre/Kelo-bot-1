@@ -128,6 +128,22 @@ describe('low-loader transport: a working tracked machine between sites', () => 
     assert.equal(r.rec, undefined);
     assert.ok([...r.notes].includes('lowloader-no-load-place'));
   });
+  // (the paver went up on the rig first, and the place to let it down was looked for then: none by a road beside the Workshop, and it stayed on the deck for good, BUG-807)
+  const site = async (setUp, more = '') => { const ctx = setup(); runInCtx(ctx, `drvCell = () => 0; llLoadPlace = async v => ({ x: v.x, z: v.z, rotY: 0, back: false, cost: 0 }); articInSlices = async j => articAtOnce(j); llWayOn = async () => true; drvPlanFor = async () => [{ x: 1, z: 1 }]; llStandsFree = () => true; llUnderHall = () => false; ${setUp}`);
+    return runInCtx(ctx, `driveVehicle(state.vehicles[1], { x: 250, z: -160 }, 'x').then(res => ({ res, order: order.slice(), rec: state.vehicles[1].llHaul, load: state.vehicles[0].load, notes: maintLog.map(n => n.what) ${more} }))`); };
+  it('no place by the new site to let it down: known before it is loaded, and it goes there on its own tracks (BUG-807)', async () => {
+    const r = await site('llPlaceFor = async () => null;'), o = [...r.order];
+    assert.equal(r.res, true, JSON.stringify(r)); assert.ok(!o.some(q => /ramps|move|reverse|site/.test(q)), 'never loaded: ' + o); assert.ok(o.includes('own tracks'), String(o)); assert.equal(r.rec, undefined); assert.ok(!r.load); assert.ok([...r.notes].includes('lowloader-no-place-ahead'));
+  });
+  it('a place found ahead: hauled there as ever, and that place is the first asked for again', async () => {
+    const r = await site('var asked = []; llPlaceFor = async (ll, v, K) => { asked.push(K.place ? K.place.d.x : null); return { d: { x: 260, z: -160 }, w: { x: 230, z: -160 }, h: 0 }; };', ', asked: asked.slice()'), o = [...r.order];
+    assert.equal(r.res, true, JSON.stringify(r)); assert.ok(o.includes('rig to site') && o.filter(q => q === 'move riding').length === 2, String(o)); assert.deepEqual([...r.asked], [null, 260]);
+  });
+  it('on the deck already and no place any more: down where the rig stands, and on by itself; not where it would stand in something', async () => {
+    const on = "const v = state.vehicles[1], L = state.vehicles[0]; v.llHaul = { to: { x: 250, z: -160 }, job: 'x', onLowloader: 'L', tied: true }; L.load = 'x'; llPlaceFor = async () => null; llUnloadPoses = () => [];";
+    const r = await site(on), o = [...r.order]; assert.equal(r.res, true, JSON.stringify(r)); assert.ok(!o.includes('rig to site') && o.includes('ramps down') && o.includes('own tracks'), String(o)); assert.ok(!r.load); assert.ok([...r.notes].includes('lowloader-down-here'));
+    const s = await site(on + ' llStandsFree = () => false;'); assert.equal(s.res, false); assert.ok(s.load, 'still on the deck'); assert.ok([...s.notes].includes('lowloader-no-room'));
+  });
   it('a short move on the same site, and a practice lap (ownPower), stay on its own tracks', async () => {
     const ctx = setup();
     const r = await runInCtx(ctx, `(async () => { const v = state.vehicles[1]; await driveVehicle(v, { x: 80, z: -150 }, 'along the ditch'); await driveVehicle(v, { x: 300, z: -150 }, 'Practising', { ownPower: true }); return order.slice(); })()`);

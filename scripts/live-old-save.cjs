@@ -62,6 +62,8 @@ const { serve } = require('./perf-lib.cjs');
   console.log('new', JSON.stringify(f2), 'trip', await p2.evaluate(() => (typeof laTrip === 'undefined' ? 'LA not loaded' : laTrip.phase)), 'body', await p2.evaluate(() => [state.botPos.x, state.botPos.z].map(Math.round).join('/')), 'planted edit kept', kept); console.log('page errors', errs.length, errs.slice(0, 3).join(' | '));
   // (LATER=90: what he does for so many seconds after)
   for (let t = 0; t < (+process.env.LATER || 0); t += 10) { await p2.waitForTimeout(10000); console.log('later', t + 10, await p2.evaluate(() => [typeof laTrip === 'undefined' ? '' : laTrip.phase, state.botPos.x.toFixed(0), state.botPos.z.toFixed(0), state.moodTitle, (state.speechBubble || '').slice(0, 90)].join(' | '))); }
+  // (THEN='farm2FeedCattle()': that, in the new build after loading, for at most 20 s, before the farm is compared)
+  if (process.env.THEN) console.log('then', process.env.THEN, await p2.evaluate(async js => { const r = (0, eval)(js); return String(await Promise.race([r, new Promise(q => setTimeout(() => q('still at it'), 20000))])); }, process.env.THEN));
   let farmSame = true;
   if (process.env.FARM) { const farm2 = await farm(p2), A = JSON.parse(farm1), B = JSON.parse(farm2 || '{}'), moved = [A, B].map(q => [(q.stock || {}).hay_bought || 0, (q.hay || {}).round || 0]);
     // (the bales he bought go on the stack as soon as he looks for feed, js/farmlife.js farm2StackBought: counted together. Counted apart, the save "differed" once in five loads)

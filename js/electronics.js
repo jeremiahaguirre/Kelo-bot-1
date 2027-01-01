@@ -1089,7 +1089,10 @@ registerWorkshopMachine({
           await smtOpen(ctx, SMT_SET.paste(u), 0, 1);
           {
             const at = s => smtMark(m, 'paste', s * 0.06), free = wshHands(() => { const l = at(-1), r = at(1); return l && r ? wshPair(l, r) : null; });
-            try { await machineStep(ctx, 'Spreading solder paste along the stencil', elGameMin(1), k => { if (u.paste) u.paste.scale.x = Math.max(0.05, k); }, 'A fat even bead, right across.'); } finally { free(); }
+            // (upright, his chin up: only his arms go in under the shutter. Bent over it he had its window 15 cm in his forehead all the while)
+            const T = typeof indoorTrip !== 'undefined' && indoorTrip.active ? indoorTrip : null, up = () => { keloBody.rotation.x = -0.1; keloHead.rotation.x = -0.05; }, over = { ...ctx, work: () => { if (T) T.pose = up; } };
+            if (T) { T.pose = up; smtChinUp.on = true; }
+            try { await machineStep(over, 'Spreading solder paste along the stencil', elGameMin(1), k => { if (u.paste) u.paste.scale.x = Math.max(0.05, k); }, 'A fat even bead, right across.'); } finally { free(); smtChinUp.on = false; if (T && T.pose === up) T.pose = null; }
           }
           await smtOpen(ctx, SMT_SET.paste(u), 1, 0);
           machineSkill('paste', 1);

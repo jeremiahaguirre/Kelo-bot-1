@@ -1829,12 +1829,7 @@ async function llCarryRun(v, ll, K) {
       const long = LL_RUN_IN - rampFoot, first = poses(heads, long, true);
       let P = null;
       if (K.heads && typeof articWayJob === 'function' && typeof drvCell === 'function') {
-        // (loaded already when he comes to it, a working machine: he looks once, for LL_DECK_LOOK_MS at the most, and says so; none: down it comes where the rig stands
-        // and on by itself. He stood 285 s under "paving" and looked at 26 places one after the other, BUG-821. Not again for the same site either, R.nowhere)
-        const site = [Math.round(foot.x), Math.round(foot.z)].join(), once = loaded && K.mustOpen && K.drops && !K.turns;
-        if (once) { state.moodTitle = `Looking for a place to let the ${plain(v)} down`; state.speechBubble = `The ${plain(v)} is still on the low-loader. Is there room by ${to.name} for the whole rig?`; if (typeof renderAllUI === 'function') renderAllUI(); }
-        if (!(once && R.nowhere === site)) P = await llPlaceFor(ll, v, once ? { ...K, most: LL_DECK_LOOK_MS } : K, foot, gl, { x: ll.x, z: ll.z, h: (ll.rotY || 0) + Math.PI / 2 });
-        if (once) { if (P) delete R.nowhere; else { R.nowhere = site; state.speechBubble = `No room for the rig by ${to.name}.`; } }
+        P = await llPlaceFor(ll, v, K, foot, gl, { x: ll.x, z: ll.z, h: (ll.rotY || 0) + Math.PI / 2 });
         maintNote('lowloader-unload-place', { id: v.id, way: Boolean(P), rotY: P ? +P.h.toFixed(2) : null, run: P ? Math.round(Math.hypot(P.d.x - P.w.x, P.d.z - P.w.z)) : null });
       }
       // (on the deck, and no place to let it down any more: with it to the rig's own place then, off the road, and from there another time)
@@ -2000,7 +1995,7 @@ async function llLookOver(p) { if (typeof vsLandAgain === 'function') await vsLa
 // Is there a place by the new site that the rig, loaded where this loading place has it, gets in to and out of? Looked for while the machine is brought out, for so long at
 // the most (ms). { done, place }. He loaded the paver first and looked then: near a road by the Workshop there is none, he stood for four minutes, gave up with it on
 // the deck, and did the same at every try; the road was never paved (BUG-807)
-const LL_AHEAD_MS = 90000, LL_DECK_LOOK_MS = 20000;
+const LL_AHEAD_MS = 90000;
 function llLookAhead(ll, v, to, place) {
       if (typeof articWayJob !== 'function' || typeof drvCell !== 'function' || !vehicleMeshes[v.id]) return null;
       const A = { done: false, place: null }, q = llLoadSide(v, place, Boolean(place.back)), foot = { x: to.x, z: to.z };

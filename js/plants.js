@@ -1335,8 +1335,8 @@ function plantTruckViz(kind, t, dt) {
           const lm = m.userData.loadMesh;
           if (!lm.userData.baseColor) lm.userData.baseColor = lm.material.color.getHex();
           const hot = Boolean(v.hotMix || v.charging);
-          if (typeof rwStoneLoad === 'function') rwStoneLoad(lm, Boolean(v.stone && v.load > 0 && !hot));   // (crushed base: js/roadworks.js)
-          if (hot) { lm.visible = true; lm.material.color.copy(plantTruckDark); lm.material.roughness = 0.6; }
+          if (typeof rwStoneLoad === 'function') rwStoneLoad(lm, hot ? 'hot' : v.stone && v.load > 0 ? 'stone' : null);   // (js/roadworks.js)
+          if (hot) { lm.visible = true; if (!lm.userData.earthMat) { lm.material.color.copy(plantTruckDark); lm.material.roughness = 0.6; } }
           else if (!lm.userData.earthMat && lm.material.color.getHex() !== lm.userData.baseColor) { lm.material.color.setHex(lm.userData.baseColor); lm.material.roughness = 1; lm.visible = (v.load || 0) > 0; }
           if (hot && !m.userData.hotPlume) {
             m.userData.hotPlume = makePlantPlume(m, 0xf1f5f9, { count: 9, rise: 0.6, spread: 0.6, size: 0.9, life: 3, opacity: 0.45, label: 'Steam off the hot asphalt' });

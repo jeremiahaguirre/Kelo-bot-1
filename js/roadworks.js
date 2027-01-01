@@ -1340,13 +1340,14 @@ agendaRegisterKind('roadwork', {
 // --- The crushed base he tips (BUG-820) --------------------------------------------------------------------
 // It is the same stone everywhere: in the box, falling out of it, as the heap and spread (RW_STAGE_LOOK.loose). It was brown earth till the grader came
 // (still: false, the picture goes with the truck)
-function rwStoneMat() { return typeof floorMaterial === 'function' ? floorMaterial('gravel', { color: RW_STAGE_LOOK.loose.color, still: false }) : new THREE.MeshStandardMaterial({ color: RW_STAGE_LOOK.loose.color, roughness: 1 }); }
+function rwStoneMat(hot = false) { const o = hot ? { color: 0x1b1b1e, rough: 0.6 } : { color: RW_STAGE_LOOK.loose.color }; return typeof floorMaterial === 'function' ? floorMaterial('gravel', { ...o, still: false }) : new THREE.MeshStandardMaterial({ color: o.color, roughness: o.rough || 1 }); }
 function rwStoneIn(truck) { truck.load = 1; truck.stone = true; delete truck.rock; if (typeof renderVehicles3D === 'function') renderVehicles3D(); }
 function rwStoneOut(truck) { truck.load = 0; delete truck.stone; if (typeof renderVehicles3D === 'function') renderVehicles3D(); }
-// The load in the box is stone, or earth again (js/plants.js asks every frame)
-function rwStoneLoad(mesh, on) {
-      const D = mesh.userData; if (on === Boolean(D.earthMat)) return;
-      if (on) { D.earthMat = mesh.material; mesh.material = rwStoneMat(); } else { mesh.material = D.earthMat; D.earthMat = null; }
+// The load in the box is stone, hot mix ('hot': black, the dust on the earth's material made it a light grey) or, null, earth again (js/plants.js asks every frame)
+function rwStoneLoad(mesh, kind) {
+      const D = mesh.userData; if (kind === (D.loadKind || null)) return;
+      if (!D.earthMat) D.earthMat = mesh.material;
+      mesh.material = kind ? rwStoneMat(kind === 'hot') : D.earthMat; D.loadKind = kind; if (!kind) D.earthMat = null;
     }
 // A shovelful of it falling from the box's tail to the heap
 let rwStones = null;

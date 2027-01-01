@@ -3,7 +3,7 @@
 const { it } = require('node:test'), assert = require('node:assert/strict'), { loadBundle } = require('./bundle-sandbox');
 const { run } = loadBundle(), J = async s => JSON.parse(await run(`(async () => { ${s} })()`));
 it('the box holds stone while it carries base, and earth again after it', async () => {
-  const r = await J(`const earth = { color: new THREE.Color(), is: 'earth' }, lm = { material: earth, userData: {} }, o = []; rwStoneLoad(lm, true); o.push(lm.material === earth); rwStoneLoad(lm, true); rwStoneLoad(lm, false); o.push(lm.material === earth);
+  const r = await J(`const earth = { color: new THREE.Color(), is: 'earth' }, lm = { material: earth, userData: {} }, o = []; rwStoneLoad(lm, 'stone'); o.push(lm.material === earth); rwStoneLoad(lm, 'stone'); rwStoneLoad(lm, 'hot'); rwStoneLoad(lm, null); o.push(lm.material === earth);
     const t = { rock: true }; rwStoneIn(t); o.push([t.load, t.stone, t.rock === undefined]); rwStoneOut(t); o.push([t.load, t.stone === undefined]); return JSON.stringify(o);`);
   assert.deepEqual(r, [false, true, [1, true, true], [0, true]]);
 });

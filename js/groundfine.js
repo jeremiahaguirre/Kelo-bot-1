@@ -21,7 +21,7 @@ function groundGridLines(v, lo, hi) {
       out.push([v[v.length - 1], v.length - 2, 1]);
       return { at: out, cut };
     }
-// Closer lines through this box. What is drawn stays as it is to the last corner: each new corner lies on the faces there were
+// Closer lines through this box. What is drawn stays as it is: each new corner lies on the faces there were
 function groundGridRefine(mesh, box) {
       const M = groundGridOf(mesh); if (!M || M.W < 2 || M.H < 2) return false;
       const { g, p, W, H, S } = M, xs = Array.from({ length: W }, (_, q) => p.getX(q)), zs = Array.from({ length: H }, (_, r) => p.getZ(r * W)), s = GROUND_FINE.snap;
@@ -47,6 +47,8 @@ function groundGridRefine(mesh, box) {
       for (let j = 0; j < border.length; j++) { const a = border[j], b = border[(j + 1) % border.length], a2 = n + j, b2 = n + (j + 1) % border.length; idx.push(a, a2, b, b, a2, b2, a, b, a2, b, b2, a2); }
       geo.setIndex(total > 65535 ? new THREE.Uint32BufferAttribute(idx, 1) : new THREE.Uint16BufferAttribute(idx, 1));
       Object.assign(geo.userData, g.userData, S ? { siteGrid: { ...S, W: w, H: h, n, border, xs: X.at.map(q => q[0]), zs: Z.at.map(q => q[0]) } } : { gridW: w });
+      // (beside the box, where only one side's lines are closer, its faces are cut another way: up to 1 cm off. Under the roads again)
+      if (typeof roadsCutGround === 'function' && roadsCutGround(geo.attributes.position.array, w, h)) border.forEach((e, j) => geo.attributes.position.setY(n + j, geo.attributes.position.getY(e) - S.drop));
       geo.computeBoundingSphere();
       mesh.geometry = geo; g.dispose();
       return true;

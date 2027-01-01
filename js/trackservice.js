@@ -175,7 +175,7 @@ async function hydCheck(ctx, stand) {
         let aside = 0; const rub = get, lie = gauge ? Object.assign(() => { rub(); w.y += (S.look.n ? -0.27 : -0.1) * aside + (1 - aside) * 0.07 * Math.sin(t() / 350); w.addScaledVector(a, (S.look.n ? -0.12 : -0.28) * aside); return w; }, { n: get.n }) : get;
         if (S.lookWall) garageWall = S.lookWall;
         const free = await oilReach(lie), pose = indoorTrip.pose; if (gauge) indoorTrip.pose = () => { pose(); hydEyes(glass); };
-        try { await oilHandsThere(null, lie); await oilStep(ctx, 'Reading the sight glass', 1, k => { aside = smoothstep(Math.max(0, Math.min(1, (k - 0.35) / 0.12))); }, say); } finally { free(); if (S.lookWall) garageWall = null; }
+        try { await oilHandsThere(null, lie); await oilStep(ctx, 'Reading the sight glass', S.mode === 'floor' ? 0.5 : 1, k => { aside = smoothstep(Math.max(0, Math.min(1, (k - 0.35) / 0.12))); }, say); } finally { free(); if (S.lookWall) garageWall = null; }
       } else await garageStep(ctx, () => glass || garageCarSide(1.3), 'Reading the sight glass', jobMinutesMs(oilJob.S.mode === 'floor' ? 0.5 : 1), null, say);
       s.hydLevel = 1;
       maintNote('hydraulic-service', { id: v.id, litres: OIL_HYD_L });

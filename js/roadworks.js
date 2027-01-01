@@ -1340,7 +1340,7 @@ agendaRegisterKind('roadwork', {
 // --- The crushed base he tips (BUG-820) --------------------------------------------------------------------
 // It is the same stone everywhere: in the box, falling out of it, as the heap and spread (RW_STAGE_LOOK.loose). It was brown earth till the grader came
 // (still: false, the picture goes with the truck)
-function rwStoneMat(hot = false) { const o = hot ? { color: 0x1b1b1e, rough: 0.6, scale: 1.6 } : { color: RW_STAGE_LOOK.loose.color, ...RW_STONE }; return typeof floorMaterial === 'function' ? floorMaterial(hot ? 'gravel' : 'ballast', { ...o, still: false }) : new THREE.MeshStandardMaterial({ color: o.color, roughness: o.rough || 1 }); }
+function rwStoneMat(hot = false) { const o = hot ? { color: 0x1f1e1e, rough: 0.72, ...RW_STONE } : { color: RW_STAGE_LOOK.loose.color, ...RW_STONE }; return typeof floorMaterial === 'function' ? floorMaterial('ballast', { ...o, still: false }) : new THREE.MeshStandardMaterial({ color: o.color, roughness: o.rough || 1 }); }
 function rwStoneIn(truck) { truck.load = 1; truck.stone = true; delete truck.rock; if (typeof renderVehicles3D === 'function') renderVehicles3D(); }
 function rwStoneOut(truck) { truck.load = 0; delete truck.stone; if (typeof renderVehicles3D === 'function') renderVehicles3D(); }
 // The load in the box is stone, hot mix ('hot': black, the dust on the earth's material made it a light grey) or, null, earth again (js/plants.js asks every frame)
@@ -1397,13 +1397,13 @@ function rwHeapsSpread(e, f, done = false) {
       if (moved) { e.heaps = e.heaps.filter(L => L.k > 0); if (!e.heaps.length) delete e.heaps; }
     }
 // Single stones all over it, at its foot and a little way round it, light and dark: it ends as poured stone does, not at a line (one mesh, one draw)
-const RW_HEAP_STONES = 1100; let rwHeapStone = null;
+const RW_HEAP_STONES = 1700; let rwHeapStone = null;
 function rwHeapStones(L) {
       if (typeof THREE.InstancedMesh !== 'function') return null;
       if (!rwHeapStone) { const g = new THREE.IcosahedronGeometry(1, 0), P = g.attributes.position; for (let i = 0; i < P.count; i++) { const k = 0.8 + 0.35 * rwDice(Math.round(P.getX(i) * 50 + P.getY(i) * 170 + P.getZ(i) * 330), 2); P.setXYZ(i, P.getX(i) * k, P.getY(i) * k * 0.75, P.getZ(i) * k); } g.computeVertexNormals(); rwHeapStone = { g, m: new THREE.MeshStandardMaterial({ roughness: 1, flatShading: true }) }; }
       const q = new THREE.InstancedMesh(rwHeapStone.g, rwHeapStone.m, RW_HEAP_STONES), o = new THREE.Object3D(), c = new THREE.Color(), pale = new THREE.Color(0xbab3a8), dark = new THREE.Color(0x6c675f);
       for (let i = 0; i < RW_HEAP_STONES; i++) {
-        const a = rwDice(i, 5) * Math.PI * 2, u = rwDice(i, 6), on = i < 720, d = L.r * (on ? Math.sqrt(u) : 0.92 + 0.38 * u * u), x = L.x + Math.cos(a) * d, z = L.z + Math.sin(a) * d, r = 0.022 + 0.04 * rwDice(i, 7) ** 2;
+        const a = rwDice(i, 5) * Math.PI * 2, u = rwDice(i, 6), on = i < 1250, d = L.r * (on ? Math.sqrt(u) : 0.92 + 0.38 * u * u), x = L.x + Math.cos(a) * d, z = L.z + Math.sin(a) * d, r = 0.022 + 0.04 * rwDice(i, 7) ** 2;
         o.position.set(x, getIslandGroundHeight(x, z) + (d < L.r * 0.97 ? 0.085 : 0.03) + r * 0.3, z); o.rotation.set(rwDice(i, 8) * 0.8, rwDice(i, 9) * 6, rwDice(i, 10) * 0.8); o.scale.setScalar(r); o.updateMatrix();
         q.setMatrixAt(i, o.matrix); q.setColorAt(i, c.copy(dark).lerp(pale, rwDice(i, 11)));
       }

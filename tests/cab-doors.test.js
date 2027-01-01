@@ -67,6 +67,25 @@ describe('cab doors by his hand', () => {
     assert.equal(at('excavator', 1.03), true); assert.equal(at('excavator', 2.69), false); assert.equal(at('pickup', 2.69), true);
   });
 });
+describe('BUG-817: whatever happens to the machine while he is at its door', () => {
+  it('every door keeps its measures till he is done, in and out: level, on a slope, lifted 1.67 u; then a back-hinged one up there is not worked any more', () => {
+    for (const n of Object.keys(world().X.KELO_DOORS)) for (const dir of ['in', 'out']) {
+      const { ctx, m } = world(), run = s => vm.runInContext(s, ctx); Object.assign(ctx, { __m: m, __n: n, getIslandGroundHeight: () => 0, keloCabOf: () => ({ model: { userData: { glbModel: 'x/' + n + '.glb' } }, steps: [1], bar: null }) });
+      run(`keloDoor = { m: __m, v: {}, K: keloDoorOf(__m), dir: '${dir}', part: 'perch' }`); assert.ok(run('keloDoor.K === KELO_DOORS[__n]'), n);
+      const mark = () => m.worldToLocal(run('keloDoorStand(__m, 0.3, -1.3, new THREE.Vector3())').clone()), low = mark();
+      for (const [y, x, z] of [[0, 0.1, 0.08], [1.67, 0, 0], [1.67, 0.1, -0.1], [-0.6, 0, 0]]) { m.position.y = y; m.rotation.x = x; m.rotation.z = z; m.updateMatrixWorld(true); assert.ok(mark().distanceTo(low) < 1e-9, `${n} ${dir} ${y}`); assert.ok(run('boardHandles(__m).length') >= 2, n + ': his palm is on it'); }
+      m.position.y = 1.67; run('keloDoor = null'); assert.equal(run('keloDoorOf(__m)') === null, Boolean(run('KELO_DOORS[__n].back')), n);
+    }
+  });
+  it('nothing asked during a climb asks keloDoorOf again: only before one', () => {
+    const at = src.split('\n').filter(l => !/^\s*\/\//.test(l)).filter(l => /keloDoorOf\(/.test(l)).map(l => l.trim().slice(0, 34));
+    assert.deepEqual(at, ['function keloDoorOf(m) {', 'const keloDoorNow = m => (keloDoor', 'const K = keloDoorOf(m), C = keloCa', 'if (last !== state.riding) { last =', "if (out && (!S || S.dir !== 'out' |", "const m = dir === 'out' && v && veh", 'const p = doorBaseSpot(v), m = p &&'].map(s => s.slice(0, 34)), 'a new one: keloDoorNow, if he may be at the door then');
+  });
+  it('a save made while he stood frozen: nothing of the door is in it, and loaded he is at none', () => {
+    const js = path.join(__dirname, '../js'); for (const f of fs.readdirSync(js).filter(f => f.endsWith('.js'))) assert.ok(!/(state|v)\.(keloDoor|doorRoom)\b/.test(fs.readFileSync(path.join(js, f), 'utf8')), f);
+    assert.equal(vm.runInContext('keloDoor', world().ctx), null);
+  });
+});
 describe('little room beside the pickup', () => {
   it('the narrow way is nearer to it at every point and still clear of the door; in the open the full one, once a place', () => {
     const { ctx, X, m } = world(), K = X.KELO_DOORS.pickup, T = K.tight, far = q => Math.max(...q.way.map(w => -w[2]), -q.via[1]);

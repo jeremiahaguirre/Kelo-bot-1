@@ -844,7 +844,7 @@ async function walkOnIce(originLabel = 'Out on the Ice') {
         }
         const x = iceWalkX(state.botPos.x + randRange(-6, 6));
         state.currentLocKey = 'custom';
-        state.customPlaceName = 'out on the frozen lake';
+        state.customPlaceName = 'the frozen lake';
         state.targetPos = { x, z: Math.round(siteLakeZ(x, randRange(13, 19)) * 10) / 10 };   // (as far out as ever from where the lake begins)
         state.ridingSpeed = skates ? 1.65 : 0.8;
         state.moodEmoji = skates ? '⛸️' : '🧊';

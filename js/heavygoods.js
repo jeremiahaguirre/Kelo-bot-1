@@ -630,7 +630,7 @@ async function heavyHome() {
       state.isBusy = true;
       try {
         state.currentLocKey = 'custom';
-        state.customPlaceName = 'beside his Storehouse';
+        state.customPlaceName = 'the yard beside his Storehouse';
         if (inside) heavyWing(true);
         state.microPose = 'normal';
         state.moodEmoji = '🛒';

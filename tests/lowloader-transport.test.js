@@ -119,6 +119,12 @@ describe('low-loader transport: a working tracked machine between sites', () => 
     const r = await runInCtx(ctx, `driveVehicle(state.vehicles[1], { x: 250, z: -40 }, 'x').then(res => ({ res, load: state.vehicles[0].load, notes: maintLog.map(n => n.what) }))`);
     assert.equal(r.res, false); assert.ok(r.load, 'still on the deck'); assert.ok(![...r.notes].includes('lowloader-drop-here'));
   });
+  it('BUG-818: on the deck and no way out of where the rig stands: let down right there, never driven first; no way on from there, or no room for it, and it stays on the deck', async () => {
+    const play = more => { const ctx = setup(); return runInCtx(ctx, `state.vehicles[0].load = 'x'; Object.assign(state.vehicles[1], { x: 40, z: -86, llHaul: { to: { x: 250, z: -40 }, onLowloader: 'L', tied: true } });
+      llUnloadPoses = () => []; llStandsFree = () => true; ${more}; driveVehicle(state.vehicles[1], { x: 250, z: -40 }, 'x').then(res => ({ res, order: order.slice(), on: Boolean(state.vehicles[1].llHaul && state.vehicles[1].llHaul.onLowloader), notes: maintLog.map(n => n.what) }))`); };
+    const r = await play(''), o = [...r.order]; assert.equal(r.on, false, JSON.stringify(r)); assert.ok([...r.notes].includes('lowloader-drop-here')); assert.ok(!o.includes('rig to site'), o.join()); assert.ok(o.includes('own tracks'), o.join());
+    for (const no of ['llTracksOn = async () => false', 'llStandsFree = () => false', 'llUnderHall = () => true']) { const q = await play(no); assert.equal(q.res, false, no); assert.equal(q.on, true, no); assert.ok(![...q.order].some(w => /^move/.test(w)), no); }
+  });
   it('no open place near it at all: not loaded, it goes on its own tracks', async () => {
     const ctx = setup();
     runInCtx(ctx, `openGroundAt = () => false;`);

@@ -226,7 +226,10 @@ function fcamLensInRoom(x0, x1, z0, z1, top, was) {
 }
 
 // Solid for the lens: drawn and not see-through, or see-through only because it is faded here
-function fcamSolid(o) { return fcamFades.has(o) || exploreArmShownSolid(o) || (fcamCabPane(o) && fcamShown(o)); }
+// (and drawn at all: the cafe's plain shell, put away behind its real front, was still faded here, and nothing but that stood in the doorway: the lens stayed on the
+// sill behind him for 3 s and he was 13 u off)
+function fcamSolid(o) { return (fcamFades.has(o) && !fcamPutAway(o)) || exploreArmShownSolid(o) || (fcamCabPane(o) && fcamShown(o)); }
+const fcamPutAway = o => { for (let p = o; p; p = p.parent) if (p.visible === false) return true; return false; };
 // A window of something on wheels. What is see-through is nothing to the lens, and as he ran back along the mixer from the farm's gate it slid over the bonnet, in through the
 // windscreen, and for two seconds the picture was the inside of the cab. It stays outside
 const fcamPanes = new WeakMap(), fcamShown = o => { for (let p = o; p; p = p.parent) if (!p.visible) return false; return true; };

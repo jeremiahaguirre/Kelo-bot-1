@@ -120,3 +120,12 @@ test('past the edge of the map grid the planner looks a little at a time, and fi
   assert.deepEqual([r.kept, r.calls, r.same], [1, 0, true]);
   assert.ok(r.len >= 2);
 });
+test('no way for what he pushes: he stands and looks again, goes when there is one, and only after some tries as on foot (BUG-805)', () => {
+  const { run } = loadBundle(), r = JSON.parse(run(`(() => { let now = 1000, asked = 0, from = 3; performance.now = () => now; worldObstacles = []; obstacleVersion++; const T = PUSH_TOOLS.roller;
+    const again = function* (T, a) { asked++; return asked < from ? null : [{ x: a.x, z: a.z, h: a.h, d: 3 }, { x: a.x, z: a.z + 3, h: a.h }]; }; pushRoutePlan = again;
+    const play = (z, s) => { const p = state.botPos = { x: 0, z: 0 }; state.riding = null; pushHeld = { key: 'roller', tool: T }; pushRoute = null; pushRouteFace = null; Object.assign(keloMotion, { heading: 0, speed: 0, lastX: 0, lastZ: 0 }); state.targetPos = { x: 0, z }; asked = 0; let foot = null, moved = null;
+      for (let i = 0; i < s * 60; i++) { now += 1000 / 60; const q = pushRouteStep(keloMotion, p, 1 / 60); if (!q) { foot = i / 60; break; } if (moved === null && p.z > 0.01) moved = i / 60; } return [asked, moved, foot, +p.z.toFixed(2)]; };
+    const soon = play(3, 8); from = 99; const never = play(40, 20); return JSON.stringify({ soon, never }); })()`));
+  assert.equal(r.soon[2], null, 'never on foot with it: ' + JSON.stringify(r)); assert.equal(r.soon[0], 3); assert.ok(r.soon[1] > 2 && r.soon[1] < 4, `set off after ${r.soon[1]} s`); assert.ok(r.soon[3] > 2.9);
+  assert.ok(r.never[2] > 4 && r.never[2] < 7.5, `as on foot after ${r.never[2]} s, before he gives it up at 8`); assert.equal(r.never[3], 0, 'not a step till then');
+});

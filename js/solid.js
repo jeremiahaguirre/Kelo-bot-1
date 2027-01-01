@@ -263,12 +263,23 @@ function solidNearest(t, x, z, y0, y1) {
 // way never hangs on where somebody looks from; a stand-in painted for a camera far away has userData.solidPass
 function solidThere(o) { return o.visible || o.userData.solidKept === true; }
 function solidShown(o) { while (o) { if (!solidThere(o)) return false; o = o.parent; } return true; }
+// The gloves he has on, each pair an object of its own laid on his hands every frame (js/weldgloves.js, js/workgloves.js, js/nitrilegloves.js): his, as his hands are. A pair that
+// lies somewhere is a thing. (the last check on what he pushes took them for something in the barrow's way, BUG-805; so did the excavator's, BUG-547)
+function solidWorn() {
+      const out = [], sets = [typeof weldGloves !== 'undefined' ? weldGloves : null, typeof nitrileGloves !== 'undefined' ? nitrileGloves : null, ...(typeof wgMore !== 'undefined' ? wgMore : [])];
+      for (const q of sets) if (q) for (const k of ['left', 'right']) if (q[k] && q[k].at === 'on' && q[k].group) out.push(q[k].group);
+      // (and his snowshoes or skis with their poles, on his feet or his back, js/snowgear.js)
+      const snow = typeof gearWorn === 'function' && typeof gearParts !== 'undefined' ? gearWorn() || (typeof gearCarried === 'function' && gearCarried()) : null; if (snow && gearParts[snow]) out.push(...gearParts[snow]);
+      return out;
+    }
 function solidOwn() {   // (what is his: in his hands, under him, or the thing he is climbing into or pushing)
-      const own = [keloGroup];
+      const own = [keloGroup, ...solidWorn()];
       if (typeof carriedObject !== 'undefined' && carriedObject) own.push(carriedObject);
       if (typeof keloHeldTool !== 'undefined' && keloHeldTool.obj) own.push(keloHeldTool.obj);
       if (typeof jobToolGoing !== 'undefined' && jobToolGoing) own.push(jobToolGoing);
       if (typeof bikeInHand === 'function' && bikeInHand()) own.push(bikeInHand());
+      // (what he pushes, with the goods on it: standing still while he worked it went on his planner's map as a thing in the way, and he looked for a way round his own roller, BUG-805)
+      if (typeof pushHeld !== 'undefined' && pushHeld) { if (pushHeld.group) own.push(pushHeld.group); if (pushHeld.goods && pushHeld.goods.group) own.push(pushHeld.goods.group); }
       if (typeof vehicleMeshes !== 'undefined' && state.riding && vehicleMeshes[state.riding]) own.push(vehicleMeshes[state.riding]);
       if (typeof indoorTrip !== 'undefined' && indoorTrip.active && indoorTrip.into) own.push(indoorTrip.into, ...(indoorTrip.into.userData && indoorTrip.into.userData.solidWith || []));   // (a gondola, and with it its bar, a carousel, a cab: from the step in to the step out)
       return own;
@@ -995,7 +1006,7 @@ function solidYardFrame() {
       if (inOf !== (Y.inOf || '')) { Y.inOf = inOf; Y.from = null; Y.job = null; }
       // (the e-scooter he wheels stands nowhere: a look round begun as he got off it still had it where it stood, he went round that bare spot with
       // it and came to its dock slanting, js/escooter.js)
-      const push = typeof scooterInHand === 'function' && scooterInHand() || typeof bikeInHand === 'function' && bikeInHand() || null;
+      const push = typeof scooterInHand === 'function' && scooterInHand() || typeof bikeInHand === 'function' && bikeInHand() || typeof pushHeld !== 'undefined' && pushHeld && pushHeld.group || null;   // (and the barrow, the roller or the truck he pushes, BUG-805)
       if (push !== (Y.push || null)) { Y.push = push; Y.from = null; Y.job = null; }
       if (!Y.job) { if (now - Y.at < SOLID_YARD.AGAIN_MS && Y.from && Math.hypot(p.x - Y.from.x, p.z - Y.from.z) < 6) return; Y.at = now; Y.from = { x: p.x, z: p.z }; Y.job = solidYardSteps(Y.from); }
       for (const t0 = performance.now(); performance.now() - t0 < 1;) {

@@ -1,10 +1,11 @@
 # Update 4 join #25 (2027-01-01), branch trial/update4c. No PR, no AI lines
 TESTED SHA e13a4f6828298dca2af20be31315de5c4348c7ce (round 19, game code ece18bc71; 518 of 518 affected files, builds, site-smoke, smoke, six saves, 11 walks). LIVE = main code dd79b23dd. Checker 917c48a7ba
-ROUND 20, gates NOT run: joined fix/early-count2 a2da39136 (BUG-803, 806), fix/watch4 b77809c93 (BUG-814, 815), fix/early-count3 cf5ad06a5 (BUG-817, was a blocker). To come: fix/early-count (805, 791, 796), fix/hands-mind24. Base e13a4f6828298dca2af20be31315de5c4348c7ce.
+ROUND 20, gates NOT run: joined fix/early-count2 a2da39136 (BUG-803, 806), fix/watch4 d392edcff (BUG-814, 815), fix/early-count3 cf5ad06a5 (BUG-817, was a blocker). fix/early-count df7633da2 (805, 791, 796). To round 21: fix/hands-mind24, BUG-818 to 821. Base e13a4f6828298dca2af20be31315de5c4348c7ce.
 FULL npm test on round 19: 6441 of 6441, 0 skipped, 864 s (four at a time)
 BUG-808 seen in play (join25/base-heap-on-the-bed.jpg): heap drawn on the road's bed, +0.31 u. Found: BUG-819 (northPatch), BUG-820 (looks like earth), another machine's.
 BUG-807 played from a made save (join25/deck.sh): the paver left on the deck comes down where the rig stands, vehicles in things 0, rig home, paver at the road after 780 s. He stands 285 s while the place is looked for.
-SPEED: join25/speed.sh <build>, home and LA, both orders, three levels; nothing beside it.
+ROUND 20 played on 8eafb0ac4: paving (first 5 of 7 t laid and rolled; try:pave2 with --grown 1 --la 1, without grown there is no roller and it only waits), pallet truck 12 bags 116 s, 0 touches (join25/pal.x.js; early-count/hh.x.js with 20 bags moves nothing and says true). Gates running.
+SPEED of round 19 against live at home (join25/speed-r19): ten places, Low, Balanced, High, both orders: nothing slower over 3 %, farm the same, the rest 6 to 50 % less. LA: NOT run, after round 20's gates (perf-drawn.cjs of main's drawn-times in scripts/ of the worktree, then the LA half of join25/speed.sh).
 
 # Update 4 join #24 (2027-01-01), branch trial/update4c. No PR, no AI lines. HANDED OVER to #25 (context full), nothing of mine is running
 TESTED SHA 3dff1833cfcb00e3372e3c59050e2181343f6cc1 (round 18: fix/watch2 b692e3d88, Hands READY 15 34efd476d, BUG-792; 600 of 600 affected files, builds, site-smoke, smoke, six saves, 11 walks). LIVE = main code dd79b23dd. Checker 917c48a7ba

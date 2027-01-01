@@ -54,8 +54,19 @@ describe('Explore flown over buildings (BUG-814)', () => {
     const W = world([box(0, 0, 9, 9, 7)]); W.at(0, 11, 0, 8); const f = W.fly(null, 1); assert.ok(f.high < 8.6 && f.step < 0.1, `a look at a front is tipped up as it was before, no more: ${f.high.toFixed(1)}`);
     W.at(0, -3, 0, 8); const r = W.fly('KeyA', 0.4); assert.ok(r.high < 4 && r.inside > 0, 'he looks round inside');
   });
+  it('the way in from outside: stopped at the front, zoomed in close, flown on he is in the room', () => {
+    for (const walls of [[box(0, 0, 9, 9, 7)], [box(-9, 0, 0.3, 9, 7), box(9, 0, 0.3, 9, 7), box(0, 9, 9, 0.3, 7), box(0, -9, 9, 0.3, 7)]]) {
+      const W = world(walls, { rooms: [box(0, 0, 8.6, 8.6, 6.5)] }); W.at(0, 6, 0, 9); const z = W.fly('Equal', 2.5), r = W.fly('KeyW', 0.6), on = W.fly(null, 1.5);
+      assert.ok(Math.max(z.step, r.step, on.step) <= 1.5, `${Math.max(z.step, r.step, on.step).toFixed(1)} u in a frame`); assert.ok(on.inside > 35 && on.high < 6.5, `in the room: ${on.inside} of 45 frames, ${on.high.toFixed(1)} high`);
+      const out = W.fly('KeyW', 3); assert.ok(out.step <= 1.5, `out of it ${out.step.toFixed(2)} u in a frame, ${walls.length} boxes`); const back = W.fly('KeyS', 4); assert.ok(back.step <= 1.5 && back.inside === 0, 'and from out there over the roof again');
+    }
+  });
   it('turned on the spot past a house the lens glides in front of it', () => {
     const W = world([box(0, -7, 4, 3, 7)]); W.at(0, 0, 0, 8); const r = W.fly('KeyQ', 4); assert.ok(r.step <= 1.5, `${r.step.toFixed(2)} u in a frame`);
+  });
+  it('the arm of a room lets go on a flight to a place: what it was short of is glided off, and the lens gets where it belongs', () => {
+    const W = world([]); W.at(0, 0, 0, 8); const A = W.ctx.cam; A.arm = { p: { x: 0, y: 1, z: 3 }, d: 3, settled: false }; A.goal.dist = 40; A.cur.dist = 20;
+    const r = W.fly(null, 3); assert.equal(A.arm, null); assert.ok(Math.abs(r.end.z - 40 * Math.cos(0.3)) < 0.5, `the lens stands ${r.end.z.toFixed(1)} off`);
   });
   it('a long flight is not left behind: what it catches up goes with the view', () => {
     const W = world([]), c = W.ctx; W.at(0, 0, 0, 30); const P = { x: 0, y: 9, z: 90 }; c.cam.arm = { p: P, d: 30 }; c.cam.adj.way = 3;

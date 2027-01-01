@@ -1,0 +1,4 @@
+// tr.cjs <tag> <entry> : seconds under each card, live beside new
+const fs=require('fs'),[,,t,k,mode]=process.argv,S='/tmp/claude-0/s/188484402033/scratchpad/re/',g=w=>JSON.parse(fs.readFileSync(S+t+'-'+w+'/results.json'))[k].build.trace,a=g('live'),b=g('new');
+if(mode==='tl'){for(const x of [a,b]){console.log('-----');console.log(x.tl.map(l=>JSON.stringify(l).slice(0,150)).join('\n'))}}
+else{const s=x=>((x||{}).s||0);const K=[...new Set([...Object.keys(a.by),...Object.keys(b.by)])];console.log(k,JSON.stringify(Object.entries(b.by)[0]));for(const q of K){const u=s(a.by[q]),v=s(b.by[q]);if(Math.abs(u-v)>3)console.log(u.toFixed(0).padStart(5),v.toFixed(0).padStart(5),(v-u).toFixed(0).padStart(5),q.slice(0,80),JSON.stringify(b.by[q]||a.by[q]))}console.log('still',JSON.stringify(b.still||'').slice(0,700))}

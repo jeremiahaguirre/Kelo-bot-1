@@ -1,11 +1,12 @@
 'use strict';
 // js/pushtools.js pushWalkOn: a walk that did not get there is walked again, the job with the barrow is not over with it (BUG-805); after some tries it says so, and when he
 // has let go of what he pushed meanwhile it does not go on without it
-const { it } = require('node:test'), assert = require('node:assert/strict');
-const { loadBundle } = require('./bundle-sandbox');
+const { it } = require('node:test'), assert = require('node:assert/strict'), vm = require('node:vm'), fs = require('node:fs'), path = require('node:path');
+const src = fs.readFileSync(path.join(__dirname, '../js/pushtools.js'), 'utf8'), from = src.indexOf('const PUSH_AGAIN'), part = src.slice(from, src.indexOf('\n    }\n', from) + 7);
 it('a job\'s walk that was stopped is tried again, a few times', async () => {
-  const { run } = loadBundle();
-  const r = JSON.parse(await run(`(async () => { let n = 0, no = 2; PUSH_AGAIN.ms = 0; pushWalk = async () => ++n > no; const out = [[await pushWalkOn(1, 2), n]];
-    n = 0; no = 99; out.push([await pushWalkOn(1, 2), n]); n = 0; pushHeld = { key: 'barrow' }; pushWalk = async () => { n++; pushHeld = null; return false; }; out.push([await pushWalkOn(1, 2), n]); return JSON.stringify(out); })()`));
-  assert.deepEqual(r, [[true, 3], [false, 4], [false, 1]]);
+  let n = 0, no = 2, slept = 0; const barrow = { key: 'barrow' }, c = vm.createContext({ pushHeld: barrow, pushRoute: { x: 1 }, state: {}, sleep: async ms => { slept += ms; }, pushWalk: async () => ++n > no });
+  vm.runInContext(part + ';globalThis.on = pushWalkOn;', c);
+  assert.equal(await c.on(1, 2), true); assert.equal(n, 3); assert.equal(slept, 4000); assert.equal(c.pushRoute, null, 'its way looked for anew');
+  n = 0; no = 99; assert.equal(await c.on(1, 2), false); assert.equal(n, 4);
+  n = 0; c.pushWalk = async () => { n++; c.pushHeld = null; return false; }; assert.equal(await c.on(1, 2), false); assert.equal(n, 1);
 });

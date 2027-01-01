@@ -131,7 +131,7 @@ function practiceWaypoint(v, kind, level, i) {
 
 // A real place for a round on wheels or tracks: a turning pad, a road or the farm's field road, 30 to 90 units off, that the planner which drives him says it
 // can get to (js/driving.js drvPlanFor). The old spot, 10 units off in any direction, was 5 for the grain truck: he got in, rolled on and said he had done it
-const PRACTICE_ROUND = { near: 30, far: 90, slow: 45, asks: 4, rig: [[-120, -104], [-117, -144], [-86, -94]] };
+const PRACTICE_ROUND = { near: 30, far: 90, slow: 45, asks: 4, rig: [[-117, -144], [-86, -94]] };
 async function practicePlace(v, kind, level) {
       if (/^(air|balloon|boat|snowmobile)$/.test(kind) || typeof drvPlanFor !== 'function' || typeof KELO_ROADS === 'undefined') return null;
       const R = PRACTICE_ROUND, small = /^(bike|scooter)$/.test(kind), far = /^(excavator|bulldozer|dozer|roller|paver)$/.test(kind) || /excavator|bulldozer|roller|paver/i.test(v.name) ? R.slow : R.far, out = [];

@@ -26,7 +26,7 @@ test('a practice round: a pad or a road 30 to 90 units off that the planner can 
   assert.ok(await c.place({ ...v, id: 'll', name: 'A low-loader' }, 'lowloader', 0), 'the low-loader has a round'); assert.ok(await c.place({ ...v, id: 'dt' }, 'truck', 0));
   // (to one of its known places that it gets home from; with all of them shut still the first it can reach by road)
   const ll = { ...v, id: 'll', kind: 'lowloader' }, no = []; c.llWayOut = async (r, p) => p.x === -86; for (let n = 0; n < 5; n++) assert.equal((await c.place(ll, 'lowloader', 0)).z, -94);
-  c.llWayOut = async (r, p) => { no.push(p); return false; }; assert.ok((await c.place(ll, 'lowloader', 0)).x > 0); assert.equal(no.length, 3);
+  c.llWayOut = async (r, p) => { no.push(p); return false; }; assert.ok((await c.place(ll, 'lowloader', 0)).x > 0); assert.equal(no.length, 2);
   assert.match(src, /await practicePlace\(v, c\.kind, level\) \|\| practiceWaypoint/); assert.doesNotMatch(src, /of \$\{laps \+ 1\}/);
 });
 test('a practice in the air is a real round, 60 units off at least; on wheels with no place to go there is none', () => {

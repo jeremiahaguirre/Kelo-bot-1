@@ -1,0 +1,2 @@
+#!/bin/bash
+G=$(npm root -g); for p in "$@"; do NODE_PATH=$G node t/scripts/play-check.cjs --out runs/p-$p --site b/w3g --part $p --level balanced --seed 7 --mode follow --size 480x300 --every 8 --game 1300 --from 20 --sight --touch > runs/p-$p.out 2>&1; echo "== $p: $(grep "let through" runs/p-$p.out | cut -c1-200)"; grep -E "^SIGHT" runs/p-$p/log.txt | cut -c1-330; grep -E "^TOUCH|JUMP|PAGE ERR" runs/p-$p/log.txt | head -7 | cut -c1-190; grep -E "STEP" runs/p-$p/log.txt | grep -iE "error|false|time up|not there|stood" | head -5 | cut -c1-200; done

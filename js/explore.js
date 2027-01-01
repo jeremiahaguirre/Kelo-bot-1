@@ -403,7 +403,12 @@ function exploreCameraUpdate() {
       // a wall or ending up inside one. The lift is kept apart from cur, so it never fights the easing.
       const c = exploreCam.cur;
       const v = exploreCopy(c);
+      const adj = exploreCam.adj || (exploreCam.adj = { lift: 0, bld: 0, laPull: 1 });
       const blds = exploreNearBuildings(v.target, v.dist);
+      // (over the roofs in its way, the whole view: exploreRiseStep)
+      v.pitch = Math.min(1.5, c.pitch + adj.lift);
+      const lens = exploreOffset(v, exploreRiseLens).add(c.target); v.pitch = c.pitch;
+      v.target.y += exploreRiseStep(adj, lens, c.target, dt, exploreBlocksNear(lens.x, lens.z, state.cameraMode === 'explore' ? 90 : 0), Boolean(exploreCam.arm));
       const needFor = (withBuildings) => {
         const off = exploreOffset(v, exploreOffsetTmp);
         let need = -1;
@@ -430,15 +435,16 @@ function exploreCameraUpdate() {
       const liftGround = liftFor(false);
       v.pitch = c.pitch + liftGround;
       const liftBld = liftFor(true);
-      const adj = exploreCam.adj || (exploreCam.adj = { lift: 0, bld: 0, laPull: 1 });
       // Up over the ground at once (never under it), back down gently
       adj.lift = liftGround >= adj.lift ? liftGround : adj.lift + (liftGround - adj.lift) * (1 - Math.exp(-4 * dt));
       // Over a roof quickly but smoothly, back down gently
       // (in and near the Workshop at most EXPLORE_ARM_SPEED a second at the lens: it swung up 2 u a frame there)
       const bldStep = (liftBld - adj.bld) * (1 - Math.exp(-(liftBld > adj.bld ? 10 : 3) * dt));
-      const bldMost = exploreArmHere(c.target.x, c.target.z) ? EXPLORE_ARM_SPEED * dt / Math.max(1, c.dist) : Infinity;
+      // (flown never quicker than a slow nod, and together with the rise no more than the glide)
+      const bldMost = state.cameraMode === 'explore' ? Math.min(adj.flown ? 1.3 : 4, Math.max(3, Math.max(EXPLORE_GLIDE, c.dist) - adj.riseBy) / Math.max(1, c.dist)) * dt
+        : exploreArmHere(c.target.x, c.target.z) ? EXPLORE_ARM_SPEED * dt / Math.max(1, c.dist) : Infinity;
       adj.bld += Math.max(-bldMost, Math.min(bldMost, bldStep));
-      const shown = { target: c.target, yaw: c.yaw, pitch: Math.min(1.5, c.pitch + adj.lift + adj.bld), dist: c.dist };
+      const shown = { target: v.target, yaw: c.yaw, pitch: Math.min(1.5, c.pitch + adj.lift + adj.bld), dist: c.dist };
       // In LA, never let a building/skyscraper block the line of sight to Kelo in Follow mode
       let laPullTarget = 1;
       if (state.cameraMode === 'follow' && typeof laCamBuildingBoxes === 'function' && typeof laInLaArea === 'function' && laInLaArea(shown.target.x, shown.target.z)) {
@@ -458,15 +464,17 @@ function exploreCameraUpdate() {
       adj.laPull = laPullTarget < adj.laPull ? laPullTarget : adj.laPull + (laPullTarget - adj.laPull) * (1 - Math.exp(-5 * dt));
       shown.dist = Math.max(4.5, shown.dist * adj.laPull);
       // The hard rule under the smooth ones: the lens is never inside a building (exploreHardPull)
-      const hardPull = exploreHardPull(shown);
       // (in and near the Workshop the spring arm below keeps the lens out of its walls, so the pull is eased
       // there too, at most EXPLORE_ARM_SPEED a second: no jump in)
       // (and after it, until the lens is back where it would be without it: dropping it there jumped it 21 u)
-      const armHere = exploreArmHere(shown.target.x, shown.target.z) || Boolean(exploreCam.arm && !exploreCam.arm.settled);
+      // (Explore flown or looked round outside goes over the roofs: the arm is for the inside, and until it has let go)
+      const armHere = exploreArmHere(shown.target.x, shown.target.z) && (state.cameraMode !== 'explore' || Boolean(exploreCam.fly || adj.visit)) || Boolean(exploreCam.arm && !exploreCam.arm.settled);
+      const hardPull = exploreHardPull(shown, state.cameraMode === 'explore' && !adj.visit ? adj : null);
       // (and on the flight back to him, which comes in by an open side of him: it cut 12 u at the cafe's door)
-      const hardEased = armHere || Boolean(exploreCam.fly && exploreCam.fly.follow);
+      // (and looked round or flown in Explore: it glides, no cut of 6 to 8 u in one frame)
+      const hardEased = armHere || state.cameraMode === 'explore' || Boolean(exploreCam.fly && exploreCam.fly.follow);
       if (adj.hard === undefined || (hardPull < adj.hard && !hardEased)) adj.hard = hardPull;
-      else if (hardPull < adj.hard) adj.hard = Math.max(hardPull, adj.hard - EXPLORE_ARM_SPEED * dt / Math.max(1, shown.dist));
+      else if (hardPull < adj.hard) adj.hard = Math.max(hardPull, adj.hard - (armHere || exploreCam.fly && exploreCam.fly.follow ? EXPLORE_ARM_SPEED : Math.max(EXPLORE_GLIDE, shown.dist)) * dt / Math.max(1, shown.dist));
       else adj.hard += (hardPull - adj.hard) * (1 - Math.exp(-4 * dt));
       shown.dist *= adj.hard;
       // (the orbit controls keep the camera at least their minDistance out, 4: drawn in closer, that
@@ -476,14 +484,19 @@ function exploreCameraUpdate() {
 
       controls.target.copy(shown.target);
       camera.position.copy(shown.target).add(exploreOffset(shown, exploreOffsetTmp));
+      if (adj.blocks && !armHere) exploreRiseHold(adj, camera.position, controls.target, dt); else adj.p = adj.e = null;
       // ...nor below the ground as drawn or the lake's surface (a hump between him and a drawn-in lens)
       const floorY = exploreSolidGroundAt(camera.position.x, camera.position.z) + EXPLORE_LENS_FLOOR;
       if (camera.position.y < floorY) camera.position.y = floorY;
       // In and near the Workshop: in front of the walls, decks, machines and pillars inside it (the spring arm)
       if (armHere) {
         if (!exploreArmBehind(shown.target, camera.position, dt)) exploreArm(exploreCam.arm || (exploreCam.arm = {}), shown.target, camera.position, dt, camera.position);
+        // (flown on inside, a wall or a machine let go of it and it leapt 3 to 5 u)
+        if (adj.flown && adj.shown && exploreCam.arm && exploreCam.arm.p) { const P = exploreCam.arm.p, x = camera.position.x - adj.shown.x, y = camera.position.y - adj.shown.y, z = camera.position.z - adj.shown.z, L = Math.hypot(x, y, z), most = EXPLORE_GLIDE * dt + adj.way;
+          if (L > most) { camera.position.copy(adj.shown); camera.position.x += x / L * most; camera.position.y += y / L * most; camera.position.z += z / L * most; P.x = camera.position.x; P.y = camera.position.y; P.z = camera.position.z; } }
         controls.minDistance = Math.min(controls.minDistance, camera.position.distanceTo(shown.target) * 0.98);
       } else exploreCam.arm = null;
+      if (!adj.shown) adj.shown = new THREE.Vector3(); adj.shown.copy(camera.position);
       exploreCam.driving = true;
 
       // Optional: drift back to Kelo-1 after a while with nobody touching anything
@@ -797,8 +810,14 @@ function exploreWallBoxes() {
       return exploreBoxesKept.list;
     }
 
+function explorePassed(pass, o) {
+      const by = !pass.passed.has(o) && (pass.held.has(o) || !pass.flown);
+      (by ? pass.heldNow : pass.passedNow).add(o); return !by;
+    }
+
 // The share of the line T -> T + off (length dist) clear of every wall box near it
-function exploreLineShare(T, off, dist) {
+// (pass: a box that comes on to the line while the view is flown is one it has gone through, no wall in front, until the line is clear of it; one that drew the lens in before goes on)
+function exploreLineShare(T, off, dist, pass) {
       const reach = dist + EXPLORE_WALL_ROOM;
       let f = 1;
       const boxes = exploreWallBoxes();
@@ -807,6 +826,7 @@ function exploreLineShare(T, off, dist) {
         if (o.hw === undefined || !(o.hw > 0) || !(o.hd > 0)) continue;
         if (Math.abs(o.x - T.x) > reach + o.hw + o.hd || Math.abs(o.z - T.z) > reach + o.hw + o.hd) continue;
         const e = exploreHardEntry(T, off, dist, o, false);
+        if (pass && e < 1 && explorePassed(pass, o)) continue;
         if (e < f) f = e;
       }
       if (typeof laCamBuildingBoxes === 'function' && typeof laInLaArea === 'function' && laInLaArea(T.x, T.z)) {
@@ -815,15 +835,137 @@ function exploreLineShare(T, off, dist) {
           const o = la[i];
           if (Math.abs(o.x - T.x) > reach + o.hw + o.hd || Math.abs(o.z - T.z) > reach + o.hw + o.hd) continue;
           const e = exploreHardEntry(T, off, dist, o, true);
+          if (pass && e < 1 && explorePassed(pass, o)) continue;
           if (e < f) f = e;
         }
       }
       return f;
     }
 
-function exploreHardPull(shown) {
-      const f = exploreLineShare(shown.target, exploreOffset(shown, exploreHardOff), shown.dist);
+function exploreHardPull(shown, R) {
+      const pass = R ? { flown: R.flown || Boolean(exploreCam.fly && !exploreCam.fly.follow), passed: R.passed || new Set(), held: R.held || new Set(), passedNow: new Set(), heldNow: new Set() } : null;
+      const f = exploreLineShare(shown.target, exploreOffset(shown, exploreHardOff), shown.dist, pass);
+      if (R) { R.passed = pass ? pass.passedNow : null; R.held = pass ? pass.heldNow : null; }
       return Math.max(Math.min(1, EXPLORE_MIN_PULL_DIST / Math.max(1e-6, shown.dist)), f);
+    }
+
+// --- Flown over buildings (Explore) ---------------------------------------------------------------
+// Away from the Workshop the lens stood in front of a building in ONE frame as soon as the view had gone through it (6 to 8 u), and was inside it until then.
+// Flown (keys, joystick, a dragged map) the whole view now rises over what lies in its way, looking the same way, and comes down behind it; a building it has
+// passed is no longer a wall in front of it. Walls that touch are one building (a hall is three thin boxes: between them is its room)
+const EXPLORE_RISE = 40;        // the most it rises in a second
+const EXPLORE_RISE_ROOM = 1.5;  // above the roof
+const EXPLORE_RISE_SIDE = 1;    // and risen this far before the wall
+const EXPLORE_GLIDE = 30;       // the most the lens moves on its own in a second (drawn in to a wall, tipped up over a roof, catching up)
+let exploreBlocksKept = { from: null, n: -1, ver: -1, at: -1e9, list: [] };
+// The Workshop's own buildings, whole: their doors are so wide that their walls do not touch
+function exploreShops() {
+      return [typeof WORKSHOP_SITE !== 'undefined' && WORKSHOP_SITE, typeof WORKSHOP_HANGAR !== 'undefined' && WORKSHOP_HANGAR, typeof NORTH_BUILDING !== 'undefined' && NORTH_BUILDING, typeof NORTH_HANGAR !== 'undefined' && NORTH_HANGAR]
+        .filter(Boolean).map(s => ({ x: s.x, z: s.z, hw: s.w / 2, hd: s.d / 2, rot: 0, parts: [] }));
+    }
+function exploreJoinWalls(boxes, shops = []) {
+      const out = shops.slice(), thin = [];
+      for (const b of boxes) {
+        const of = shops.find(s => Math.abs(b.x - s.x) < s.hw + 0.6 && Math.abs(b.z - s.z) < s.hd + 0.6);
+        if (of) { of.parts.push(b); continue; }
+        if (!(b.hw > 0) || !(b.hd > 0) || Math.max(b.hw, b.hd) < 1.5) continue;
+        if (Math.min(b.hw, b.hd) >= 0.9) { out.push({ x: b.x, z: b.z, hw: b.hw, hd: b.hd, rot: b.rot || 0, parts: [b] }); continue; }
+        const c = Math.abs(Math.cos(b.rot || 0)), n = Math.abs(Math.sin(b.rot || 0)), w = b.hw * c + b.hd * n, d = b.hw * n + b.hd * c;
+        thin.push({ b, x0: b.x - w, x1: b.x + w, z0: b.z - d, z1: b.z + d, seen: false });
+      }
+      for (const t of thin) {
+        if (t.seen) continue;
+        t.seen = true; const set = [t]; let x0 = t.x0, x1 = t.x1, z0 = t.z0, z1 = t.z1;
+        for (let i = 0; i < set.length; i++) for (const o of thin) if (!o.seen && o.x0 < set[i].x1 + 0.8 && o.x1 > set[i].x0 - 0.8 && o.z0 < set[i].z1 + 0.8 && o.z1 > set[i].z0 - 0.8) { o.seen = true; set.push(o); x0 = Math.min(x0, o.x0); x1 = Math.max(x1, o.x1); z0 = Math.min(z0, o.z0); z1 = Math.max(z1, o.z1); }
+        // (a wall alone, or so long a row that it is a yard's wall and no building: each by itself)
+        if (set.length > 1 && x1 - x0 < 70 && z1 - z0 < 70) out.push({ x: (x0 + x1) / 2, z: (z0 + z1) / 2, hw: (x1 - x0) / 2, hd: (z1 - z0) / 2, rot: 0, parts: set.map(q => q.b) });
+        else for (const { b } of set) out.push({ x: b.x, z: b.z, hw: b.hw, hd: b.hd, rot: b.rot || 0, parts: [b] });
+      }
+      return out;
+    }
+function exploreBlocks() {
+      const boxes = exploreWallBoxes(), K = exploreBlocksKept, now = performance.now(), ver = typeof obstacleVersion !== 'undefined' ? obstacleVersion : 0;
+      if (K.from !== worldObstacles || K.n !== boxes.length || K.ver !== ver && now - K.at > 1000 || now - K.at > 10000) exploreBlocksKept = { from: worldObstacles, n: boxes.length, ver, at: now, list: exploreJoinWalls(boxes, exploreShops()) };
+      return exploreBlocksKept.list;
+    }
+// (null: not measured yet, or too low to be in the way)
+function exploreBlockRoof(b) {
+      if (b.roof !== undefined) return b.roof;
+      let h = null; for (const p of b.parts) { const r = exploreRoofOf(p); if (r !== null && r !== undefined && (h === null || r > h)) h = r; }
+      return h !== null && h - getAnalyticalGroundHeight(b.x, b.z) > 2 ? h : null;
+    }
+// Within `side` of a building in plan?
+function exploreOverBlock(b, x, z, side) {
+      const c = Math.cos(b.rot || 0), n = Math.sin(b.rot || 0), dx = x - b.x, dz = z - b.z;
+      return Math.abs(dx * c - dz * n) < b.hw + side && Math.abs(dx * n + dz * c) < b.hd + side;
+    }
+// The buildings within reach of a place
+function exploreBlocksNear(x, z, reach) {
+      const out = [], la = typeof laInLaArea === 'function' && typeof laCamBuildingBoxes === 'function' && laInLaArea(x, z);
+      for (const L of la ? [exploreBlocks(), laCamBuildingBoxes()] : [exploreBlocks()]) for (const b of L) {
+        if (Math.abs(b.x - x) > reach + b.hw + b.hd || Math.abs(b.z - z) > reach + b.hw + b.hd) continue;
+        out.push(b);
+      }
+      return out;
+    }
+// How far the view has to rise: p the lens as it would be, v its way over the ground a second, blocks [{ b, roof }]
+function exploreRiseWant(p, v, blocks, visit) {
+      const sp = Math.hypot(v.x, v.z); let want = 0;
+      for (const { b, roof } of blocks) {
+        const need = roof + EXPLORE_RISE_ROOM - p.y;
+        if (b === visit || need <= want) continue;
+        if (!exploreOverBlock(b, p.x, p.z, EXPLORE_RISE_SIDE)) {
+          if (sp < 0.5) continue;
+          const far = sp * (need / EXPLORE_RISE * 1.15 + 0.45), c = Math.cos(b.rot || 0), n = Math.sin(b.rot || 0), dx = p.x - b.x, dz = p.z - b.z, ux = v.x / sp * far, uz = v.z / sp * far;
+          const H = exploreHard; H.t0 = 0; H.t1 = 1;
+          if (!exploreHardSlab(dx * c - dz * n, ux * c - uz * n, b.hw + EXPLORE_RISE_SIDE) || !exploreHardSlab(dx * n + dz * c, ux * n + uz * c, b.hd + EXPLORE_RISE_SIDE)) continue;
+        }
+        want = need;
+      }
+      // the rail bridge, a bank 184 u long with walls on it: no building, its road is asked for
+      if (typeof railBridgeRawSurfaceAt === 'function') {
+        const ux = sp > 0.5 ? v.x / sp : 0, uz = sp > 0.5 ? v.z / sp : 0;
+        for (let far = 0; far <= sp * 0.7; far += 1) { const y = railBridgeRawSurfaceAt(p.x + ux * far, p.z + uz * far); if (y !== null) want = Math.max(want, y + RAIL_BRIDGE_WALL_H + 1 - p.y); if (sp <= 0.5) break; }
+      }
+      return want;
+    }
+// Once a frame: R (exploreCam.adj) keeps how far it has risen, what it flies and the building it looks round in. Returns the rise
+function exploreRiseStep(R, p, T, dt, near, arm) {
+      const V = R.v || (R.v = { x: 0, z: 0, tx: T.x, tz: T.z }), flown = state.cameraMode === 'explore' && !exploreCam.fly, k = 1 - Math.exp(-12 * dt);
+      const vx = dt > 0 ? (T.x - V.tx) / dt : 0, vz = dt > 0 ? (T.z - V.tz) / dt : 0, put = !flown || !R.was || Math.hypot(vx, vz) > 400;   // (put down somewhere else, or on a flight to a place, is not flown)
+      R.way = Math.hypot(vx, vz) > 400 ? 0 : Math.hypot(vx, vz) * dt;
+      if (put) V.x = V.z = 0; else { V.x += (vx - V.x) * k; V.z += (vz - V.z) * k; } V.tx = T.x; V.tz = T.z;
+      R.flown = flown && Math.hypot(V.x, V.z) > 0.5;
+      let want = 0;
+      if (flown) {
+        const blocks = []; for (const b of near) { const roof = exploreBlockRoof(b); if (roof !== null) blocks.push({ b, roof }); }
+        R.blocks = blocks;
+        // looked into from the start, or zoomed into: he looks round in it until the lens is out of it again
+        const at = R.was && R.shown || p;   // (the lens as it was shown: the arm holds it at a wall, zoomed out)
+        if (R.visit && !exploreOverBlock(R.visit, at.x, at.z, 0)) R.visit = null;
+        if (!R.visit && !(R.rise > 0.3) && (!R.was || !R.flown)) { const q = blocks.find(q => at.y < q.roof && exploreOverBlock(q.b, at.x, at.z, 0)); if (q) R.visit = q.b; }
+        // (turned on the spot over a house he is tipped up or drawn in, as ever; only what was flown over it stays up there. Inside, the arm has the lens)
+        if (!arm && (R.flown || R.rise > 0.3)) want = exploreRiseWant(p, V, blocks, R.visit);
+      } else { R.visit = null; R.blocks = null; }
+      R.was = flown;
+      const rise = R.rise || 0, by = (want - rise) * (1 - Math.exp(-(want > rise ? 9 : 2.5) * dt));
+      R.rise = Math.max(0, rise + Math.max(-EXPLORE_GLIDE * 0.6 * dt, Math.min(EXPLORE_RISE * dt, by)));
+      R.riseBy = dt > 0 ? Math.abs(R.rise - rise) / dt : 0;   // (what it tips up at the same time is so much less)
+      if (R.rise < 0.002 && !want) R.rise = 0;
+      return R.rise;
+    }
+// Not risen far enough yet: it waits before the wall, at most this far behind, and glides after. out: where the lens belongs, and where it goes. T: what it looks at goes along
+const EXPLORE_RISE_LAG = 12, exploreRiseLens = new THREE.Vector3();
+function exploreRiseHold(R, out, T, dt) {
+      const e = R.e || (R.e = { x: 0, z: 0 }), l = Math.hypot(e.x, e.z), P = R.p;
+      if (l > 0) { const go = Math.min(l, Math.min(R.riseBy > 10 ? 3 : EXPLORE_GLIDE, 6 + 5 * l) * dt); e.x -= e.x / l * go; e.z -= e.z / l * go; }
+      else e.x = e.z = 0;
+      let x = out.x + e.x, z = out.z + e.z;
+      const inside = (X, Y, Z) => R.blocks.some(q => q.b !== R.visit && Y < q.roof + 0.4 && exploreOverBlock(q.b, X, Z, EXPLORE_WALL_ROOM));
+      if (R.flown && P && R.blocks && inside(x, out.y, z) && !inside(P.x, out.y, P.z) && Math.hypot(P.x - out.x, P.z - out.z) < EXPLORE_RISE_LAG) { x = P.x; z = P.z; e.x = x - out.x; e.z = z - out.z; }
+      R.p = { x, z };
+      if (!e.x && !e.z) return;
+      out.x = x; out.z = z; T.x += e.x; T.z += e.z;
     }
 
 // --- The spring arm (in and near the Workshop) ---------------------------------------------------
@@ -1218,7 +1360,7 @@ function exploreArmBehind(T, want, dt) {
       const arm = exploreCam.arm, P = arm && arm.p; if (!P || !(arm.d >= 0) && !arm.after || state.cameraMode !== 'explore' || exploreCam.fly) { if (arm) arm.after = false; return false; }
       const off = Math.hypot(P.x - T.x, P.y - T.y, P.z - T.z) - Math.hypot(want.x - T.x, want.y - T.y, want.z - T.z);
       if (!arm.after && !(off > EXPLORE_ARM_LAG)) return false;
-      const x = want.x - P.x, y = want.y - P.y, z = want.z - P.z, L = Math.hypot(x, y, z), go = (EXPLORE_ARM_SPEED + 6 * L) * Math.min(dt, 1 / 30);
+      const x = want.x - P.x, y = want.y - P.y, z = want.z - P.z, L = Math.hypot(x, y, z), way = exploreCam.adj && exploreCam.adj.way || 0, go = Math.min(Math.max(EXPLORE_GLIDE, 2 * L), EXPLORE_ARM_SPEED + 6 * L) * Math.min(dt, 1 / 30) + way;   // (way: how far the view itself went in this frame)
       if (L <= go + 0.05) { exploreCam.arm = null; return false; }
       arm.after = true; P.x += x / L * go; P.y += y / L * go; P.z += z / L * go; want.set(P.x, P.y, P.z); return true;
     }

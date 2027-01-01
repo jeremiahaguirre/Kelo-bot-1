@@ -856,6 +856,14 @@ function fcamPut(v, was, x, y, z) {
   v.set(was.x, was.y, was.z);
 }
 
+// The controls keep the lens above what it looks at (js/scene.js maxPolarAngle). Up a stair he is soon higher than the lens after him: they pushed it up in every frame,
+// that was taken for another view having had the camera, and what it looks at began anew each time and stayed where it was: he walked out of the picture for 1 to 2.5 s
+// on every stair (BUG-815). So far as the lens looks up, and no further, the limit gives way
+function fcamLookUp(free) {
+  const e = exploreCam, c = camera.position, t = controls.target; if (e.orbitUp === undefined) e.orbitUp = controls.maxPolarAngle; if (!(e.orbitUp > 0)) return;
+  controls.maxPolarAngle = free ? e.orbitUp : Math.min(Math.PI, Math.max(e.orbitUp, Math.atan2(Math.hypot(c.x - t.x, c.z - t.z), c.y - t.y) + 0.01));
+}
+
 // Where it looks from V.p, asked to look at (x, y, z): turned towards it no faster than FCAM_SWING
 const fcamSwingAt = { x: 0, y: 0, z: 0 };
 function fcamSwing(V, x, y, z, dt) {
@@ -968,6 +976,7 @@ function fcamFrame(dt) {
   fcamPut(controls.target, fcamPutLook, look.x, look.y, look.z);
   if (exploreCam.orbitMin === undefined) exploreCam.orbitMin = controls.minDistance;
   controls.minDistance = Math.min(exploreCam.orbitMin, camera.position.distanceTo(controls.target) * 0.98);
+  fcamLookUp();
   fcamFadeStep(T, dt);
 }
 
@@ -1615,6 +1624,7 @@ function fcamOpenYaw(yaw, dist, pitch) {
 
 // The view was given to something else (Explore, a flight, his eyes): start afresh next time
 function fcamLetGo() {
+  if (exploreCam.orbitUp !== undefined) fcamLookUp(true);
   const V = fcamView;
   V.on = false; V.wrote = null; V.trail.length = 0; V.last = null; V.turnTo = null; V.back = null; V.yawV = 0; V.bias = 0; V.lift = 0; V.tight = 0; V.seatS = null; V.seatOk = 0;
 }

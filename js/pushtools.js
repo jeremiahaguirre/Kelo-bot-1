@@ -519,7 +519,7 @@ async function pushToolsHome() {
       state.isBusy = true;
       try {
         state.currentLocKey = 'custom';
-        state.customPlaceName = 'beside his Storehouse';
+        state.customPlaceName = 'the yard beside his Storehouse';
         state.moodEmoji = '🛞';
         state.moodTitle = `Wheeling the ${plain} home`.slice(0, 80);
         state.speechBubble = fromPost ? `The ${plain} is here! I'll wheel it home.` : `The ${plain} goes back beside the Storehouse.`;

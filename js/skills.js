@@ -143,18 +143,18 @@ async function practicePlace(v, kind, level) {
       out.sort((a, b) => a.w - b.w);
       // (a rig that bends is only answered by the roads, js/driving.js drvPlanFor: asked as the others it was always told nothing, and the low-loader never practised)
       const rig = typeof drvSize === 'function' && typeof vehicleMeshes !== 'undefined' && vehicleMeshes[v.id] && drvSize(v, vehicleMeshes[v.id]).artic;
-      let any = null; const said = [];   // (a rig: rather a place it gets home from on ahead. On Yard Street it stood across the road looking for a way to turn, backed the whole way home and stopped 6 u off its bay, BUG-796)
-      for (const p of rig ? out : out.slice(0, R.asks)) {
-        // (the places beside one that would not do will not either: the first sixteen all lay on one stretch of Bridge Lane)
-        if (rig) { if (said.length >= R.rigAsks) break; if (said.some(q => Math.hypot(q.x - p.x, q.z - p.z) < R.rigApart)) continue; said.push(p); }
-        let way = null; try { way = await drvPlanFor(v, p, rig ? { grid: true } : {}); } catch (e) { way = null; }
-        if (!Array.isArray(way) || !way.length) continue;
-        if (!rig || v.kind !== 'lowloader' || typeof llWayOut !== 'function') return { x: p.x, z: p.z };
-        const a = [{ x: v.x, z: v.z }, ...way].filter(q => Math.hypot(q.x - p.x, q.z - p.z) > 3).pop() || v;
-        if (await llWayOut(v, p, Math.atan2(p.x - a.x, p.z - a.z) - Math.PI / 2)) return { x: p.x, z: p.z };
-        any = any || { x: p.x, z: p.z };
+      // (the low-loader: open ground, where it gets home from on ahead whichever way it stands. On Yard Street it stood across the road looking for a way to turn, backed the
+      // whole way home and stopped 6 u off its bay. The places beside one that would not do will not either, BUG-796)
+      if (rig && v.kind === 'lowloader' && typeof llWayOut === 'function') {
+        const said = [];
+        for (const p of out) {
+          if (said.length >= R.rigAsks) break;
+          if (said.some(q => Math.hypot(q.x - p.x, q.z - p.z) < R.rigApart)) continue;
+          said.push(p); let ok = true; for (let k = 0; ok && k < 8; k++) ok = await llWayOut(v, p, k * Math.PI / 4);
+          if (ok) return { x: p.x, z: p.z };
+        }
       }
-      if (any) return any;
+      for (const p of out.slice(0, R.asks)) { let way = null; try { way = await drvPlanFor(v, p, rig ? { grid: true } : {}); } catch (e) { way = null; } if (Array.isArray(way) && way.length) return { x: p.x, z: p.z }; }
       return null;
     }
 

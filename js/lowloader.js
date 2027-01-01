@@ -1811,23 +1811,29 @@ async function llCarryRun(v, ll, K) {
       }
       P = P || first[0] || poses(heads, long, false)[0];
       if (P) { dest = P.d; via = P.w; headRot = P.h; }
-      if (!dest && K.mustOpen) { maintNote('lowloader-no-room', { id: v.id, at: [+foot.x.toFixed(1), +foot.z.toFixed(1)] }); state.speechBubble = `There's no straight open run for the low-loader by ${to.name}. The ${plain(v)} stays where it is.`; return K.fail(); }
-      if (!dest) { const h = 0; dest = { x: foot.x - rampFoot, z: foot.z }; via = { x: dest.x - LL_RUN_IN, z: dest.z }; headRot = h; }
+      // (let down where the rig stands now: the trailer straight behind it, room for the machine at the ramps' foot, and a way on from there on its own tracks)
+      const downHere = async () => {
+        const offX = ll.x + Math.cos(ll.rotY || 0) * (rampFoot - gl), offZ = ll.z - Math.sin(ll.rotY || 0) * (rampFoot - gl);
+        return K.drops && Math.hypot(offX - foot.x, offZ - foot.z) < (K.reach || Infinity) - 1 && Math.abs(m.userData.llArtic || 0) <= 0.2 && !llUnderHall(offX, offZ) && llStandsFree(v, offX, offZ, (ll.rotY || 0) + Math.PI / 2) && (await llTracksOn(v, { x: offX, z: offZ, r: 1 }, foot)) ? { x: offX, z: offZ } : null;
+      };
+      // (no way out of where it stands with the load, its nose 12 u from the fuel depot: it is let down there. It stayed chained on the deck for good, every next try the same, 24 u from its own bay, BUG-818)
+      const stay = !dest && K.mustOpen && !first.length && loaded ? await downHere() : null;
+      if (!dest && K.mustOpen && !stay) { maintNote('lowloader-no-room', { id: v.id, at: [+foot.x.toFixed(1), +foot.z.toFixed(1)] }); state.speechBubble = `There's no straight open run for the low-loader by ${to.name}. The ${plain(v)} stays where it is.`; return K.fail(); }
+      if (!dest && !stay) { const h = 0; dest = { x: foot.x - rampFoot, z: foot.z }; via = { x: dest.x - LL_RUN_IN, z: dest.z }; headRot = h; }
       let drove;
       // (still his job: the tow holds isPracticing, js/maintenance.js; run 10 found it cleared by the time of the
       // haul and the place-noticing walk, js/plants.js noticeNewPlaces, took him off across the yard)
       state.isPracticing = true;
       type.speed = speed0 * LL_LOADED_SPEED;
-      try { drove = await driveVehicle(ll, dest, `Hauling the ${plain(v)} to ${to.name} on the low-loader`, { rotY: headRot, via }); } finally { type.speed = speed0; }
-      maintNote('tow-arrive', { id: v.id, towOff: +Math.hypot(ll.x - dest.x, ll.z - dest.z).toFixed(2), lowloader: true });
+      try { drove = stay ? false : await driveVehicle(ll, dest, `Hauling the ${plain(v)} to ${to.name} on the low-loader`, { rotY: headRot, via }); } finally { type.speed = speed0; }
+      if (!stay) maintNote('tow-arrive', { id: v.id, towOff: +Math.hypot(ll.x - dest.x, ll.z - dest.z).toFixed(2), lowloader: true });
       // (there, but across it: let down from there the machine stands 33 u from its place. The heading counts too)
       const askew = K.heads ? Math.abs(Math.sin(((ll.rotY || 0) - headRot) / 2)) > 0.2 : false;
       const short = drove === false || askew || Math.hypot(ll.x - dest.x, ll.z - dest.z) > 4 || Math.abs(m.userData.llArtic || 0) > 0.2;
       // (stopped short with the trailer straight behind it, and the machine can go on from there by itself: down it comes. It stayed on the
       // deck, and every next try stopped at the same place, BUG-572)
-      const offX = ll.x + Math.cos(ll.rotY || 0) * (rampFoot - gl), offZ = ll.z - Math.sin(ll.rotY || 0) * (rampFoot - gl);
-      const here = short && K.drops && Math.hypot(offX - foot.x, offZ - foot.z) < (K.reach || Infinity) - 1 && Math.abs(m.userData.llArtic || 0) <= 0.2 && !llUnderHall(offX, offZ) && llStandsFree(v, offX, offZ, (ll.rotY || 0) + Math.PI / 2) && (await llTracksOn(v, { x: offX, z: offZ, r: 1 }, foot));
-      if (here) maintNote('lowloader-drop-here', { id: v.id, at: [+offX.toFixed(1), +offZ.toFixed(1)] });
+      const here = stay || (short ? await downHere() : null);
+      if (here) maintNote('lowloader-drop-here', { id: v.id, at: [+here.x.toFixed(1), +here.z.toFixed(1)] });
       if (short && !here) {
         state.speechBubble = `The low-loader stopped short of ${to.name}. The ${plain(v)} stays chained on it; I'll finish the haul later.`;
         maintNote('tow-failed', { id: v.id, tow: ll.id, step: 'haul', at: [+ll.x.toFixed(1), +ll.z.toFixed(1)] });

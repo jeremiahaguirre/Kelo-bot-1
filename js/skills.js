@@ -131,7 +131,7 @@ function practiceWaypoint(v, kind, level, i) {
 
 // A real place for a round on wheels or tracks: a turning pad, a road or the farm's field road, 30 to 90 units off, that the planner which drives him says it
 // can get to (js/driving.js drvPlanFor). The old spot, 10 units off in any direction, was 5 for the grain truck: he got in, rolled on and said he had done it
-const PRACTICE_ROUND = { near: 30, far: 90, slow: 45, asks: 4, rigAsks: 16, rigApart: 15 };
+const PRACTICE_ROUND = { near: 30, far: 90, slow: 45, asks: 4, rig: [[-120, -104], [-117, -144], [-86, -94]] };
 async function practicePlace(v, kind, level) {
       if (/^(air|balloon|boat|snowmobile)$/.test(kind) || typeof drvPlanFor !== 'function' || typeof KELO_ROADS === 'undefined') return null;
       const R = PRACTICE_ROUND, small = /^(bike|scooter)$/.test(kind), far = /^(excavator|bulldozer|dozer|roller|paver)$/.test(kind) || /excavator|bulldozer|roller|paver/i.test(v.name) ? R.slow : R.far, out = [];
@@ -143,16 +143,10 @@ async function practicePlace(v, kind, level) {
       out.sort((a, b) => a.w - b.w);
       // (a rig that bends is only answered by the roads, js/driving.js drvPlanFor: asked as the others it was always told nothing, and the low-loader never practised)
       const rig = typeof drvSize === 'function' && typeof vehicleMeshes !== 'undefined' && vehicleMeshes[v.id] && drvSize(v, vehicleMeshes[v.id]).artic;
-      // (the low-loader: open ground, where it gets home from on ahead whichever way it stands. On Yard Street it stood across the road looking for a way to turn, backed the
-      // whole way home and stopped 6 u off its bay. The places beside one that would not do will not either, BUG-796)
-      if (rig && v.kind === 'lowloader' && typeof llWayOut === 'function') {
-        const said = [];
-        for (const p of out) {
-          if (said.length >= R.rigAsks) break;
-          if (said.some(q => Math.hypot(q.x - p.x, q.z - p.z) < R.rigApart)) continue;
-          said.push(p); let ok = true; for (let k = 0; ok && k < 8; k++) ok = await llWayOut(v, p, k * Math.PI / 4);
-          if (ok) return { x: p.x, z: p.z };
-        }
+      // (the low-loader: to one of its known places in the west, from where it swings home on ahead. On Yard Street it stood across the road looking for a way to turn, backed
+      // the whole way home and stopped 6 u off its bay; on the lane at z -150 it did not get to its place at all, four times of six, BUG-796)
+      if (rig && v.kind === 'lowloader' && typeof llWayOut === 'function') for (const [x, z] of R.rig.slice().sort(() => Math.random() - 0.5)) {
+        if (Math.hypot(x - v.x, z - v.z) >= R.near && await llWayOut(v, { x, z }, Math.atan2(x - v.x, z - v.z) - Math.PI / 2)) return { x, z };
       }
       for (const p of out.slice(0, R.asks)) { let way = null; try { way = await drvPlanFor(v, p, rig ? { grid: true } : {}); } catch (e) { way = null; } if (Array.isArray(way) && way.length) return { x: p.x, z: p.z }; }
       return null;

@@ -24,8 +24,9 @@ test('a practice round: a pad or a road 30 to 90 units off that the planner can 
   // (the low-loader bends: the planner answers for it by the roads only and else says nothing, so it was told "no room" everywhere)
   c.vehicleMeshes = { ll: {}, dt: {} }; c.drvSize = v => ({ artic: v.id === 'll' }); c.drvPlanFor = async (v, p, o = {}) => (v.id === 'll' && !o.grid ? undefined : o.grid && v.id !== 'll' ? null : [{ x: 0, z: 0 }]);
   assert.ok(await c.place({ ...v, id: 'll', name: 'A low-loader' }, 'lowloader', 0), 'the low-loader has a round'); assert.ok(await c.place({ ...v, id: 'dt' }, 'truck', 0));
-  // (and rather a place it gets home from on ahead; with none, still the first it can reach)
-  c.llWayOut = async (r, p) => p.x > 80; for (let n = 0; n < 5; n++) assert.ok((await c.place({ ...v, id: "ll", kind: "lowloader" }, "lowloader", 0)).x > 80); const no = []; c.llWayOut = async (r, p) => { no.push(p); return false; }; assert.ok(await c.place({ ...v, id: 'll', kind: 'lowloader' }, 'lowloader', 0)); assert.ok(no.length > 2 && no.every((p, i) => no.every((q, j) => i === j || Math.hypot(p.x - q.x, p.z - q.z) >= 15)), 'never two places side by side');
+  // (to one of its known places that it gets home from; with all of them shut still the first it can reach by road)
+  const ll = { ...v, id: 'll', kind: 'lowloader' }, no = []; c.llWayOut = async (r, p) => p.x === -86; for (let n = 0; n < 5; n++) assert.equal((await c.place(ll, 'lowloader', 0)).z, -94);
+  c.llWayOut = async (r, p) => { no.push(p); return false; }; assert.ok((await c.place(ll, 'lowloader', 0)).x > 0); assert.equal(no.length, 3);
   assert.match(src, /await practicePlace\(v, c\.kind, level\) \|\| practiceWaypoint/); assert.doesNotMatch(src, /of \$\{laps \+ 1\}/);
 });
 test('a practice in the air is a real round, 60 units off at least; on wheels with no place to go there is none', () => {

@@ -726,14 +726,14 @@ async function buildRoad(fromX, fromZ, toX, toZ, why = '', originLabel = 'Shapin
           state.moodTitle = `Building a road: ${st.say.replace(/^(First|Now|And) /, '').replace(/\.$/, '')}`.slice(0, 80);
           state.speechBubble = st.say;
           renderAllUI();
-          if (!(await pushWalk(e.x, e.z))) return false;
+          if (!(await pushWalkOn(e.x, e.z))) return false;
           if (!barrow) pushWork(true);
           const minutes = roadStepMinutes(st.minutes, Math.hypot(e.toX - e.x, e.toZ - e.z), steps);
           for (let i = 1; i <= steps; i++) {
             const part = { ...e, id: e.id + '-wip', stage: st.stage, toX: e.x + (e.toX - e.x) * i / steps, toZ: e.z + (e.toZ - e.z) * i / steps };
             const done = { ...e, id: e.id + '-wip0', stage: stages[stages.indexOf(st) - 1] ? stages[stages.indexOf(st) - 1].stage : 'none' };
             const point = { x: part.toX, z: part.toZ };
-            if (!(await pushWalk(point.x, point.z))) return false;
+            if (!(await pushWalkOn(point.x, point.z))) return false;
             if (barrow) await pushTip(1 - i / steps);
             if (!(await workAtPoint(point, minutes))) return false;
             removeEditMesh(part.id);
@@ -794,7 +794,7 @@ async function raiseHill(x, z, why = '', originLabel = 'Shaping the Valley', low
           const barrow = pushHeld === pushTools.barrow && pushHeld;
           if (barrow) pushHeap('soil', 1);
           const point = i % 2 ? spot : { x: spot.x - 1, z: spot.z + 1 };
-          const there = i === 1 || await pushWalk(point.x, point.z);
+          const there = i === 1 || await pushWalkOn(point.x, point.z);
           if (there && barrow) await pushTip(0);
           if (!there || !(await workAtPoint(point, 6))) {
             // Keep earth already moved, but never leave a zero-height edit behind.

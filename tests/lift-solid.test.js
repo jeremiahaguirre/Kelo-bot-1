@@ -101,6 +101,17 @@ test('what he pushes is taken back with him, and he may turn away', () => {
   assert.ok(go(z - 0.05), 'back from it');
 });
 
+test('the gloves he has on are not in the way of what he pushes; the fence behind them still is (BUG-805)', () => {
+  const far = at => {
+    const w = world(), K = w.ctx.keloGroup, group = new THREE.Group(), tilt = new THREE.Group(), glove = new THREE.Group(); group.add(tilt); w.ctx.scene.add(group); w.box(0.8, 1.4, 0.8, 0, 1, 0, tilt); w.box(3, 2, 0.2, 0, 1, 4, undefined, 'fence');
+    glove.name = 'leatherGlove left'; w.ctx.scene.add(glove); w.box(0.2, 0.2, 0.2, 0, 1, 2, glove, 'hide'); w.ctx.wgMore = [{ left: { group: glove, at }, right: null }]; w.look();
+    w.ctx.pushHeld = { key: 'barrow', group, tilt, ry: 0 };
+    const go = z => { K.position.set(0, 0, z); w.ctx.state.botPos = { x: 0, z }; const no = w.run('lsCartFrame()'); group.position.set(0, 0, K.position.z + 1.2); w.ctx.scene.updateMatrixWorld(true); w.tick(16); return !no; };
+    let z = 0; for (let i = 0; i < 200 && go(z + 0.02); i++) z += 0.02; return z + 1.6;
+  };
+  const on = far('on'), lying = far('cart'); assert.ok(on > 3.8 && on < 3.95, `its front at ${on}, the fence at 3.9`); assert.ok(lying < 2, `a pair that lies there is a thing: stopped at ${lying}`);
+});
+
 // --- In the whole bundle ---
 const { loadBundle } = require('./bundle-sandbox');
 test('what is in the way is said in plain words, by its name and without numbers', () => {

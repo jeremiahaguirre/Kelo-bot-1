@@ -34,7 +34,13 @@ function lsInside(wx, wz) {
       return Boolean((H && Math.abs(wx - H.x) < H.w / 2 && Math.abs(wz - H.z) < H.d / 2) || (typeof workshopAreaAt === 'function' && workshopAreaAt(wx, wz)) || (typeof inNorthBuilding === 'function' && inNorthBuilding(wx, wz)));
     }
 function lsGone(o) { while (o.parent) o = o.parent; return o !== scene; }   // (taken out of the world: in the index till its next round)
-function lsPassed(r) { return lsGone(r.o) || r.o === keloGroup || (typeof solidDoor === 'function' && solidDoor(r.o)); }   // (a door's leaf has its own gate)
+// A glove he has on (js/weldgloves.js, js/workgloves.js: an object of its own, laid on his hand every frame) is no thing beside what he holds. The grips of the barrow were
+// "in" his leather gloves for good: every push stood still for LS_GIVE_MS, and after that nothing was looked at any more, the roller went through the railway (BUG-805)
+function lsWorn(o) {
+      while (o && !/Glove (left|right)$/.test(o.name || '')) o = o.parent;
+      return Boolean(o) && [typeof weldGloves !== 'undefined' ? weldGloves : null, typeof nitrileGloves !== 'undefined' ? nitrileGloves : null, ...(typeof wgMore !== 'undefined' ? wgMore : [])].some(q => q && ['left', 'right'].some(k => q[k] && q[k].group === o && q[k].at === 'on'));
+    }
+function lsPassed(r) { return lsGone(r.o) || r.o === keloGroup || lsWorn(r.o) || (typeof solidDoor === 'function' && solidDoor(r.o)); }   // (a door's leaf has its own gate)
 function lsReady() { return typeof solid !== 'undefined' && solid.pass >= 2 && typeof solidNear === 'function' && !window.KELO_SOLID_OFF; }
 // The index goes round all things a little a frame, some seconds for all of them: one that is not where it was then (a lift's gate
 // that has slid open: it held the truck up to 30 s) is looked at anew at once. True when there was one

@@ -308,6 +308,7 @@ Audit (get_session usage, 2026-12-15): almost all cost is cache reads, the whole
 ## 5. Current status
 
 - 2026-12-28 UPDATE 4: Jeremiah approved the look of the rock drill and the quarry shift and of the new blast dust ("Yes" to both; not going live).
+- 2027-01-01 09:35 UTC ROUND 19 GOOD: e13a4f6828298dca2af20be31315de5c4348c7ce (code ece18bc71; 518 of 518 affected files, builds, smoke, six saves, eleven walks clear); full npm test running on it. It still holds BUG-817. Round 20 waits for fix/early-count3 (817), fix/early-count, fix/watch4, fix/hands-mind24.
 - 2027-01-01 09:25 UTC BLOCKER BUG-817: boarding the bulldozer can freeze Kelo until the save is loaded (js/cabdoors.js, not in live); Early count #3 cures it on fix/early-count3, round 20 is not good without it. Round 20 so far: fix/early-count2 762034b4.
 - 2027-01-01 09:15 UTC Join #24 handed off to Join #25 (trial/update4c e13a4f682, code ece18bc71; gates not run). ROUND 19 = what is joined (fix/early-count2 first, fix/home-draw, fix/watch3 3b, Hands 16 and 17, BUG-802, 807, 808), its gates now; ROUND 20 = fix/early-count, fix/early-count2 second, fix/watch4, fix/hands-mind24; then full test and the final check.
 - 2027-01-01 09:05 UTC Hands READY 17 (fix/hands-mind23 38555bac) named for round 19, its four pictures shown to Jeremiah: "Yes" (the look, not yet going live); Hands #28 (fix/hands-mind24): BUG-816.

@@ -291,7 +291,7 @@ async function trackShoeSwap(ctx) {
       if (!(await garageTake(fresh, fresh, ctx, { squat: 0.1, step: 0.8 }))) return false;   // (down on his knees to the lowest board: bent over to it his head was in the filters on the one above)
       await ctx.walk(J.floorNew.position.x, J.stand.z + 0.95); await garageSetDown(J.floorNew, ctx);
       await near(); ctx.say('The worn shoe off its link', 'Its edge is worn down to a third. No bite left.');
-      if (!(await garageTake(J.old, J.old, ctx))) return false;
+      if (!(await garageTake(J.old, J.old, ctx, v.kind === 'dozer' ? { step: 0.75 } : null))) return false;   // (the bulldozer's tank comes out over its track there: no closer, 17 cm of it was in his head)
       await ctx.walk(J.floorOld.position.x, J.stand.z + 0.95); await garageSetDown(J.floorOld, ctx);
       await ctx.walk(J.floorNew.position.x, J.stand.z + 0.95);
       if (!(await garageTake(J.floorNew, J.floorNew, ctx))) return false;

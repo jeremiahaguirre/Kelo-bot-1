@@ -587,8 +587,7 @@ function oilSpec(v) {
         // (how far out its side comes at the height of his head, bent knees or straight, where he works at it and at its filler: oilHeadRoom)
         const wall = (z, y0, y1) => { let x = Infinity; for (let a = -0.6; a < 0.7; a += 0.3) for (let y = y0; y < y1; y += 0.2) x = Math.min(x, side(z + a, y)); return x; };
         S.wall = [best.z, spot.z - 2.2].map(z => ({ z, x: wall(z, 1.25, 2.7) - 0.12, low: wall(z, 0.3, 1.2) }));   // (low: before his knees; 0.12: js/garagehall.js garageWallAt)
-        // (a low drain, the bulldozer's at 47 cm: he goes down to it, the filter further along then, it was beside his head there, 16 cm in it)
-        Object.assign(S, { plug: best, filter: { x: best.x, y: Math.max(best.y + 0.1, 1.24), z: best.z + (best.y < 0.9 ? 0.66 : 0.3) }, line: { x: best.x, y: best.y, z: best.z - 0.28 }, stand: { x: stand, z: best.z + 0.2 }, pan: { x: best.x - 0.72, z: best.z - 0.72, h: -Math.PI / 2 } });
+        Object.assign(S, { plug: best, filter: { x: best.x, y: Math.max(best.y + 0.1, 1.24), z: best.z + 0.3 }, line: { x: best.x, y: best.y, z: best.z - 0.28 }, stand: { x: stand, z: best.z + 0.2 }, pan: { x: best.x - 0.72, z: best.z - 0.72, h: -Math.PI / 2 } });
       } else {
         const hyd = oilJob.hyd, mid = /grader|combine/.test(v.kind), dz = mode === 'lift4' ? -1.25 : mid ? 1 : hyd ? -1.5 : -3, own = hyd && hydAt(v, 'hydplug'), z   /* (the hydraulic tank: behind the cab, or under its own where it is a part of the model) */ = own ? own.z - G.z : spot.z + dz, x0 = own ? own.x - G.x : spot.x, b = own ? 0.32 : 0.4;
         const low = (x, z) => { const h = oilRay(mesh, new THREE.Vector3(G.x + x0 + x, mesh.position.y - 2, G.z + z), new THREE.Vector3(0, 1, 0), 9); return h ? h.point.y - mesh.position.y : null; }, h = low(0, z), under = h === null ? 0.6 : h;
@@ -735,6 +734,8 @@ async function oilBringPan(ctx) {
       if (!D.filter) stock.push([K.shelfFilter, K.filterNew, J.hyd ? 'The new return filter onto the pan' : 'The new oil filter onto the pan']);
       if (!D.air && oilJobParts().airFilter) stock.push([K.shelfAir, K.airNew, 'The new air filter with it']);
       oilFilterSize(S.heavy);
+      // (a low drain, the bulldozer's at 47 cm: he goes down to it, and the new filter stood beside his head on the grate, 16 cm in it: at its far side)
+      { const [x, z] = S.mode === 'floor' && S.plug.y < 0.9 ? [0.2, -0.13] : OIL_SLOT.filterNew; K.filterNew.position.x = x; K.filterNew.position.z = z; }
       for (const [from, to, title] of stock) {
         await ctx.walk(H.shelf.x + 0.85, from === K.shelfAir ? H.shelf.z + 0.5 : H.shelf.z + 0.12);
         ctx.say(title);

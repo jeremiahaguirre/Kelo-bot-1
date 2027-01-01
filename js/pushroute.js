@@ -17,7 +17,7 @@ function pushRouteHeld() { return pushHeld || (typeof trolleyHeld === 'function'
 function pushRouteAim(x, z, ry) { pushRouteFace = pushRouteHeld() ? { x, z, ry } : null; }
 function pushRouteOn() {
       const R = pushRoute, t = state.targetPos;
-      return Boolean(R && pushRouteHeld() && !R.none && R.x === t.x && R.z === t.z && (R.plan || R.i < R.pieces.length));
+      return Boolean(R && pushRouteHeld() && R.x === t.x && R.z === t.z && (R.none ? pushRouteNo.n <= PUSH_NONE.tries : R.plan || R.i < R.pieces.length));   // (waiting for a way to open is being under way)
     }
 
 // Is there room for him and what he holds, standing at (x, z) facing h? The tool is a row of circles ahead of him.
@@ -270,6 +270,15 @@ function pushRouteTakeKept(t, held, from, signature) {
       return K && K.x === t.x && K.z === t.z && K.held === held && K.signature === signature && Math.hypot(K.from.x - from.x, K.from.z - from.z) < 1e-3 && Math.abs(keloMotionWrap(K.from.h - from.h)) < 1e-3 ? K.plan : null;
     }
 
+// True while he waits for a way to open
+function pushRouteNone(R, t, dt) {
+      const N = pushRouteNo, now = performance.now();
+      if (!(Math.hypot(N.x - t.x, N.z - t.z) < 0.01) || now - N.at > PUSH_NONE.over) Object.assign(N, { x: t.x, z: t.z, n: 0 });
+      if (R.waited === undefined) { R.waited = 0; N.at = now; N.n++; }
+      if (N.n > PUSH_NONE.tries) return false;
+      if ((R.waited += dt * 1000) > PUSH_NONE.ms) R.again = true;   // (looked for anew with the next step)
+      return true;
+    }
 // js/motion.js keloLocomote: one step of pushing. Null: nothing of his to push, or no route; he walks as usual.
 function pushRouteStep(m, p, dt) {
       const held = pushRouteHeld();
@@ -283,6 +292,7 @@ function pushRouteStep(m, p, dt) {
         // his pace began at nothing with every step, 2 cm a second, and he gave the paving up at the road's end, BUG-659)
         else if (!(R.from && Math.hypot(p.x - R.from[0], p.z - R.from[1]) > 0.5 * Math.hypot(R.px - R.from[0], R.pz - R.from[1]))) { Object.assign(R, R.before); R.v = R.w = 0; }
       }
+      if (R && R.again) R = null;
       const signature = obstacleSignature();
       // (one that is driven to its end stays so: planned again it had no way to face any more, and he spun with the cart)
       // (nor the last straight up to a thing or back from it, js/pushtools.js pushStraight: thrown away because something changed far
@@ -296,21 +306,14 @@ function pushRouteStep(m, p, dt) {
       }
       // (no way for what he pushes: something that lies or passes there for a moment, mostly. He stands and looks again, a few times, before he goes on as on foot, which knows nothing
       // of its width: on his own road he took the roller along the railway platform's edge that way, BUG-805)
-      if (R.none) {
-        const N = pushRouteNo, now = performance.now();
-        if (Math.hypot(N.x - t.x, N.z - t.z) > 0.01 || now - N.at > PUSH_NONE.over) Object.assign(N, { x: t.x, z: t.z, n: 0 });
-        if (!R.noneAt) { R.noneAt = N.at = now; N.n++; }
-        if (N.n > PUSH_NONE.tries) return null;
-        if (now - R.noneAt > PUSH_NONE.ms) pushRoute = null;
-        return still();
-      }
+      if (R.none) return pushRouteNone(R, t, dt) ? still() : null;
       if (R.plan) {
         const t0 = Date.now();
         let q;
         do q = R.plan.next(); while (!q.done && Date.now() - t0 < PUSH_ROUTE.slice);
         if (!q.done) return still();
         R.plan = null;
-        if (!q.value) { R.none = true; return null; }
+        if (!q.value) { R.none = true; return pushRouteNone(R, t, dt) ? still() : null; }
         R.end = q.value.pop();
         R.pieces = q.value;
       }

@@ -1396,21 +1396,24 @@ function rwHeapsSpread(e, f, done = false) {
       }
       if (moved) { e.heaps = e.heaps.filter(L => L.k > 0); if (!e.heaps.length) delete e.heaps; }
     }
-// Single stones on it, at its foot and a little way round it: it ends as poured stone does, not at a line
+// Single stones all over it, at its foot and a little way round it, light and dark: it ends as poured stone does, not at a line (one mesh, one draw)
+const RW_HEAP_STONES = 1100; let rwHeapStone = null;
 function rwHeapStones(L) {
-      if (typeof shotRockMesh !== 'function') return null;
-      const at = [];
-      for (let i = 0; i < 300; i++) {
-        const a = rwDice(i, 5) * Math.PI * 2, u = rwDice(i, 6), d = L.r * (i < 90 ? Math.sqrt(u) * 0.95 : 0.9 + 0.42 * u * u), x = L.x + Math.cos(a) * d, z = L.z + Math.sin(a) * d, r = (0.024 + 0.045 * rwDice(i, 7) ** 2) * (d > L.r * 1.15 ? 0.8 : 1);
-        at.push([x - L.x, getIslandGroundHeight(x, z) + (d < L.r * 1.02 ? 0.085 : 0.03) + r * 0.35, z - L.z, r]);
+      if (typeof THREE.InstancedMesh !== 'function') return null;
+      if (!rwHeapStone) { const g = new THREE.IcosahedronGeometry(1, 0), P = g.attributes.position; for (let i = 0; i < P.count; i++) { const k = 0.8 + 0.35 * rwDice(Math.round(P.getX(i) * 50 + P.getY(i) * 170 + P.getZ(i) * 330), 2); P.setXYZ(i, P.getX(i) * k, P.getY(i) * k * 0.75, P.getZ(i) * k); } g.computeVertexNormals(); rwHeapStone = { g, m: new THREE.MeshStandardMaterial({ roughness: 1, flatShading: true }) }; }
+      const q = new THREE.InstancedMesh(rwHeapStone.g, rwHeapStone.m, RW_HEAP_STONES), o = new THREE.Object3D(), c = new THREE.Color(), pale = new THREE.Color(0xbab3a8), dark = new THREE.Color(0x6c675f);
+      for (let i = 0; i < RW_HEAP_STONES; i++) {
+        const a = rwDice(i, 5) * Math.PI * 2, u = rwDice(i, 6), on = i < 720, d = L.r * (on ? Math.sqrt(u) : 0.92 + 0.38 * u * u), x = L.x + Math.cos(a) * d, z = L.z + Math.sin(a) * d, r = 0.022 + 0.04 * rwDice(i, 7) ** 2;
+        o.position.set(x, getIslandGroundHeight(x, z) + (d < L.r * 0.97 ? 0.085 : 0.03) + r * 0.3, z); o.rotation.set(rwDice(i, 8) * 0.8, rwDice(i, 9) * 6, rwDice(i, 10) * 0.8); o.scale.setScalar(r); o.updateMatrix();
+        q.setMatrixAt(i, o.matrix); q.setColorAt(i, c.copy(dark).lerp(pale, rwDice(i, 11)));
       }
-      const m = rwStonesAt(at, TRUCK_LOOSE.stone.color, 'road bed'); m.position.set(L.x, 0, L.z); m.userData.solidPass = 'loose stones'; return m;
+      q.name = 'road bed'; q.receiveShadow = true; q.userData.castLocked = true; q.userData.solidPass = 'loose stones'; q.userData.keepShared = true; if (q.computeBoundingSphere) q.computeBoundingSphere(); return q;
     }
 // The stone over the raised ground, its rim a little uneven and down in the ground round it
 function rwHeapGeo(L) {
       const rings = 9, n = 28, pos = [L.x, getIslandGroundHeight(L.x, L.z) + 0.09, L.z], idx = [];
       for (let i = 1; i <= rings; i++) for (let j = 0; j < n; j++) {
-        const a = j / n * Math.PI * 2, d = L.r * 1.06 * i / rings * (1 + 0.07 * i / rings * Math.sin(a * 5 + L.x) + 0.04 * i / rings * Math.sin(a * 11 + L.z)), x = L.x + Math.cos(a) * d, z = L.z + Math.sin(a) * d;
+        const a = j / n * Math.PI * 2, d = L.r * 1.0 * i / rings * (1 + 0.07 * i / rings * Math.sin(a * 5 + L.x) + 0.04 * i / rings * Math.sin(a * 11 + L.z)), x = L.x + Math.cos(a) * d, z = L.z + Math.sin(a) * d;
         pos.push(x, getIslandGroundHeight(x, z) + (i === rings ? -0.04 : 0.085 + 0.022 * Math.sin(i * 7.3 + j * 4.1)), z);
         const o = 1 + (i - 1) * n + j, p = 1 + (i - 1) * n + (j + 1) % n;
         if (i === 1) idx.push(0, p, o); else idx.push(o - n, p - n, o, p - n, p, o);
@@ -1422,14 +1425,14 @@ function rwHeapGeo(L) {
 // floor: which ground it is (js/floors.js: real size, wet in the rain, snow on it in winter)
 const RW_SHOULDER = 0.6;                     // the gravel past the asphalt on each side, 37 cm: the base is laid that much wider
 // (crushed stone of 20 to 40 mm: every stone seen, light and dark ones)
-const RW_STONE = { scale: 2.2, contrast: 1.35, relief: 2.4, stains: 0.15 };
+const RW_STONE = { scale: 0.95, contrast: 1.6, relief: 2.6, stains: 0.1 };
 const RW_STAGE_LOOK = {
   staked: null,
   cleared: { color: 0x6b4a2b, lift: 0.01, wide: 1.2, floor: 'soil' },
   graded: { color: 0x8a6a45, lift: 0.015, wide: 1.2, floor: 'soil' },
   subgrade: { color: 0x7a5c3c, rough: 0.92, lift: 0.02, wide: 1.2, floor: 'soil' },
-  loose: { color: 0x938d84, lift: 0.05, wide: 1.2, floor: 'ballast', more: RW_STONE, bumpy: true },
-  raked: { color: 0x938d84, lift: 0.04, wide: 1.2, floor: 'ballast', more: RW_STONE },
+  loose: { color: 0x857f76, lift: 0.05, wide: 1.2, floor: 'ballast', more: RW_STONE, bumpy: true },
+  raked: { color: 0x857f76, lift: 0.04, wide: 1.2, floor: 'ballast', more: RW_STONE },
   basecompact: { color: 0x9a948e, rough: 0.92, lift: 0.04, wide: 1.2, floor: 'gravel' },
   primed: { color: 0x3a2a1c, rough: 0.35, lift: 0.045, wide: 0, floor: 'asphalt' },
   hot: { color: 0x161618, rough: 0.55, lift: 0.07, wide: 0, floor: 'asphalt' },

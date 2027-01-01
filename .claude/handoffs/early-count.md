@@ -1,5 +1,5 @@
 # Early count #1, branch fix/early-count (2027-01-01). No PR, no AI lines, no questions to Jeremiah; reports to the coordinator
-Lists early-count/l01 to l10.txt (618 entries, ordinary game), checker 917c48a7ba, counted beside live-count with early-count/cmp.cjs; small results in early-count/new.json. Grown game: Join #23. l05, l07 to l10: Early count #2 (fix/early-count2).
+Lists early-count/l01 to l10.txt (618 entries, ordinary game), checker 917c48a7ba, counted beside live-count with early-count/cmp.cjs; small results in early-count/new.json. Grown game: Join #23. l05 to l10: Early count #2 (fix/early-count2).
 | list | sha | entries | let through | minutes, two pages | lost |
 |---|---|---|---|---|---|
 | l01 | 8c05cdb11 | 38 | 0 | 68 | none |
@@ -7,7 +7,7 @@ Lists early-count/l01 to l10.txt (618 entries, ordinary game), checker 917c48a7b
 | l03 | c9f8b821e | 77 | 0 | 65 | low-loader's practice (BUG-796) |
 | l04 | 3dff1833c | 29 | 0 | 73 | do:paveRoad (BUG-805) |
 | push.txt (60 jobs in which he pushes, or may) | 79c7cc1f | 60 | 0 | 49 | none |
-| **l06: NOT played, mine** | | 84 | | | |
+| l06: Early count #2, not mine any more | | 84 | | | |
 
 ## Cured here
 | bug | cause | cure | played |
@@ -25,7 +25,7 @@ Farm tractor rounds longer: takes the implement back first. Grader, bike: other 
 3. "garage to the end:engine": still at it at 6000 s on both; play ONE of them long on both.
 4. farmland:fence the same, 6000 s on both. do:returnVehicleHome 46 s to live's 37, twice: not looked into.
 5. order:a part for his own build: false after 22.5 s on ours, one play, live has no count: second play, live beside it.
-6. l06.
+6. (l06 is Early count #2's.)
 ## How
 Build to SCRATCH/b/<name>, live = origin/main to SCRATCH/b/live, its game code is that of the stored counts. list.sh <nn>: a list and its comparison. re.sh <tag> live new '<regex>': once more alone, traced, both; tr.cjs <tag> '<entry>': seconds under each card side by side. *.x.js: own scenes (XJ=). Replace the scratchpad path in all of them.
 ## Traps

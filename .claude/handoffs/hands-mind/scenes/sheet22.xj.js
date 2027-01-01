@@ -8,7 +8,12 @@ const SHOTS = {
   haas: ['machine:haasvs1', '^(\\[.*\\] )?(Tool change|Clamping the stock|Measuring it)', [1, 4, 5.5, 7, 8.5, 10, 12]],
   oil: ['garage:oil pickup', 'drain plug|old filter|New filter', [3, 7]],
   laser: ['machine:laser', '.', [2, 4, 8]],
-  rack: ['machine:woodshop', '[Dd]ry|rack|oil', [2, 5, 9]]
+  rack: ['machine:woodshop', '[Dd]ry|rack|oil', [2, 5, 9]],
+  // (sheet 23)
+  tank: ['garage:hydraulics dump truck', '^(\\[.*\\] )?(Reading the sight glass|New filter on|The fitting together)', [3, 8, 14]],
+  kx: ['garage:hydraulics excavator', 'drain plug|leaking fitting|A smear of fresh|together again', [3, 6, 9]],
+  up: ['garage:oil pickup', 'New filter on|A smear of fresh|drain plug', [3, 6, 9]],
+  router: ['machine:avid60120', '^(Clamping|Undoing)', [0.2, 0.8, 1.5, 4, 8, 12, 16, 20, 24, 28, 32, 36]]
 };
 const run = (r, card, at) => `(async()=>{window.__looks=[];const V=()=>new THREE.Vector3(),ray=new THREE.Raycaster(),cam=new THREE.PerspectiveCamera(36,4/3,0.05,900),re=new RegExp(${JSON.stringify(card)}),AT=${JSON.stringify(at)};ray.layers.mask=-1;let c0='',since=0,i=0,n=0;const seen={};
 const mine=o=>{for(let p=o;p;p=p.parent)if(p===keloGroup||p===carriedObject||p===keloHeldTool.obj||p.userData&&(p.userData.inHands||p.userData.glassTool))return true;return false;},shown=o=>{for(let p=o;p;p=p.parent)if(!p.visible)return false;return true;};

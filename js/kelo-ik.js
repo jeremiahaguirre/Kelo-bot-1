@@ -875,6 +875,9 @@ function keloApplyReach(t, dt, ctx) {
         }
       }
       if (leanWant && !ctx.riding && typeof skinSits === 'object' && skinSits.size < 0.95) leanWant = Math.max(0, leanWant - 0.08);   // (a big head already in the machine's way, js/skins.js: his hands rather a little short)
+      // (at the side of a machine only as far as his head has room there: the pose leaned him that far already and he goes down on his knees for the rest, js/basements.js
+      // reachPose. 0.3 more on top of that put his head 8 to 16 cm in the excavator's cab at every step, however far off he stood)
+      if (leanWant && mode === 'world' && typeof oilHeadRoom === 'function') { const room = oilHeadRoom(Math.max(K.hasReachL ? K.reachPosL.y : -99, K.hasReachR ? K.reachPosR.y : -99) - keloGroup.position.y); if (room < Infinity) leanWant = Math.min(leanWant, Math.max(0, reachLeanMost(room) - keloBody.rotation.x)); }
       K.rideLean = dampTo(K.rideLean || 0, leanWant, 5, dt);
       if (K.rideLean > 1e-4) {
         keloBody.rotation.x += K.rideLean;

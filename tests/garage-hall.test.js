@@ -134,3 +134,12 @@ describe('the garage hall', () => {
     assert.equal(r.a, 0.126);
   });
 });
+
+// The soft shadow under a vehicle stays on the floor while it goes up on a lift (it went up with the truck, through his head), and is under it again off the lift
+describe('the shadow under a vehicle on a lift', () => {
+  it('lies on the floor at every height', () => {
+    const r = JSON.parse(run(`JSON.stringify((() => { const keep = wnTrip.lift, m = new THREE.Group(), sh = new THREE.Object3D(), out = []; sh.position.y = 0.03; m.add(sh); m.userData.contactShadow = sh;
+      for (const lift of ['columns', 'lift4', 'lift2']) for (const y of [0, 0.8, 1.9, 0]) { wnTrip.lift = lift; hallHoldVehicle(m, y); out.push(m.position.y + sh.position.y - WORKSHOP_PAD_Y - HALL_FLOOR_Y); } wnTrip.lift = keep; return out; })())`));
+    r.forEach(y => assert.ok(Math.abs(y - 0.03) < 1e-6, JSON.stringify(r)));
+  });
+});

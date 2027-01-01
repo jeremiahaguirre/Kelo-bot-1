@@ -21,6 +21,24 @@
 - Big router: the drawn frame is 1.2 m from its middle, his arm 0.44 m: clamps with longer straps, their blocks 0.24 m in from the rail (routerClampLong). The drawn model hangs beside userData.frame, not in it: ask the model.
 - body-in now also finds an arm across his own face (ARM; both hands forward at a hood count too, that is no fault: look), and with SEE the side of the machine.
 
+## 2b. Times (same job alone, s; before = #25's READY 15 build, then now)
+KX308's hydraulics 885 / 889, dump truck's 987 / 972 (live 944), pickup's oil 837 / 833 (live 777; 33 s of that is the drive home, so about 3 % over; nothing found that he walks twice), avid60120 1633 / 1606, KX308's tires 648 / 650 to 662.
+
+## 3. STILL WRONG, worst first
+1. avid60120: "Sliding the sheet across onto the bed" chest 14 in the rail, 4 looks: the sheet's near edge is out of his arms' reach there.
+2. KX308's tires: a filter on the shelf 25 in his head as he takes the new shoe off the lowest board (3 looks); the worn shoe off its link 10, 2 looks. Bolts by hand: palms 3 to 8 cm off them, as before.
+3. Single looks: getting up under the pickup's lift 23 and 21; a wheel 27 as he walks out from beside the dump truck in his gloves; pickup's door 13 to 17 (driving's); parts washer's door 5 to 7.
+4. Dump truck's tank has no sight glass drawn on it (never had): his hand wipes the bare tank. It would be a part for tools/blender.
+5. The big router's clamps stand 18 mm over the bed (on the sheet's height, beside the sheet), as before; seen better now that they stand further out.
+6. NOT done: solder machine's lid 24, PolyJet part at the waterjet 24, annealer, resin covers, paste printer (one to three looks each). The coordinator's extra one, own:shopMakerOnMyOwn, 5 to 7 cm into the bench's seat for 1.17 s as he sits down: read (js/shopmaker.js makerSit, makerPlantLegs), not quick, not done. Shopsaber and Laguna not asked again.
+7. The heavy wrecker's jobs cannot be asked: it never gets into the garage hall (BUG-789).
+Asked to their end and clean but for single looks: engine of the dump truck (5823 s) and of the mixer (6216 s), tires, brakes, battery, body of pickup, dump truck, mixer and KX308, the three bike jobs, oil of pickup, dump truck, mixer, KX308. An engine job needs --cap 9000 --cap2 9000 (the press alone is over an hour of his day).
+
+Sheet: .claude/handoffs/hands-sheet-23.jpg (scene sheet22, its entries tank, kx, up, router; made 1.05 to 1.35 times brighter; the first picture from a camera placed by hand, also with 1.6 times the game's exposure).
+
+## 4. Gates
+Running: not known yet.
+
 # Hands and mind #25 (2026-12-31), on fix/hands-mind21 (from #24's 55c95c64, round 17 c9f8b821e joined). #24's to #1's handoffs follow below. READY 15: section 4
 
 ## 1. body-in over all garage and machine jobs (machines fetched again too: collecting was never asked before)

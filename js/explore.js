@@ -1357,7 +1357,7 @@ function exploreArm(arm, T, want, dt, out) {
 // want: where it belongs, and where the lens goes (written into it). True while it is on that way
 const EXPLORE_ARM_LAG = 2.5;
 function exploreArmBehind(T, want, dt) {
-      const arm = exploreCam.arm, P = arm && arm.p; if (!P || !(arm.d >= 0) && !arm.after || state.cameraMode !== 'explore' || exploreCam.fly) { if (arm) arm.after = false; return false; }
+      const arm = exploreCam.arm, P = arm && arm.p; if (!P || !(arm.d >= 0) && !arm.after || state.cameraMode !== 'explore' || exploreCam.fly && exploreCam.fly.follow) { if (arm) arm.after = false; return false; }
       const off = Math.hypot(P.x - T.x, P.y - T.y, P.z - T.z) - Math.hypot(want.x - T.x, want.y - T.y, want.z - T.z);
       if (!arm.after && !(off > EXPLORE_ARM_LAG)) return false;
       const x = want.x - P.x, y = want.y - P.y, z = want.z - P.z, L = Math.hypot(x, y, z), way = exploreCam.adj && exploreCam.adj.way || 0, go = Math.min(Math.max(EXPLORE_GLIDE, 2 * L), EXPLORE_ARM_SPEED + 6 * L) * Math.min(dt, 1 / 30) + way;   // (way: how far the view itself went in this frame)

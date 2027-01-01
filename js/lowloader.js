@@ -1933,10 +1933,9 @@ const LL_TRANSPORT_MIN = 60;   // units (37.5 m): farther than this between site
 const LL_TRANSPORT_HEADS = [0, Math.PI, Math.PI / 2, -Math.PI / 2, Math.PI / 4, -Math.PI / 4, Math.PI * 3 / 4, -Math.PI * 3 / 4];
 var llHauling = null;   // (the machine on its way: its own short drives on and off the rig are not sent round again)
 function llTransportWanted(v, target, opts) {
-      if (!v || !target || !Number.isFinite(target.x) || !Number.isFinite(target.z) || (opts && opts.ownPower)) return false;
-      if (typeof DRV_TRACKED === 'undefined' || !DRV_TRACKED.has(v.kind) || v.broken || llHauling === v.id) return false;
-      if (typeof state !== 'undefined' && state.riding === v.id) return false;
-      if (v.llHaul && v.llHaul.onLowloader) return true;   // (still chained on the deck: it never drives off it by itself, however near)
+      if (!v || !target || !Number.isFinite(target.x) || !Number.isFinite(target.z) || v.broken || llHauling === v.id || (typeof state !== 'undefined' && state.riding === v.id)) return false;
+      if (v.llHaul && v.llHaul.onLowloader) return true;   // (still chained on the deck: it never drives off it by itself, however near, and whoever wants it there on its own tracks: a practice drive took it off still chained, and the rig had it back as he got out, BUG-817)
+      if ((opts && opts.ownPower) || typeof DRV_TRACKED === 'undefined' || !DRV_TRACKED.has(v.kind)) return false;
       return Math.hypot(target.x - v.x, target.z - v.z) > LL_TRANSPORT_MIN;
     }
 async function lowloaderTransport(v, to, job) {

@@ -26,8 +26,9 @@ describe('hauls on the low-loader', () => {
   });
   it('a machine on the deck goes on by low-loader however near it is, any other one drives the last 60 u itself', () => {
     const r = play(`const v = { id: 'e', kind: 'excavator', name: 'A KX308 excavator', x: 0, z: 0 }, a = llTransportWanted(v, { x: 30, z: 0 }), b = llTransportWanted(Object.assign(v, { llHaul: { onLowloader: 'rig' } }), { x: 30, z: 0 });
-      return JSON.stringify([a, b, llTransportWanted(v, { x: 30, z: 0 }, { ownPower: true })]);`);
-    assert.deepEqual(r, [false, true, false]);
+      const own = () => llTransportWanted(v, { x: 30, z: 0 }, { ownPower: true }), c = own(); llHauling = 'e'; const d = own(); llHauling = null; delete v.llHaul.onLowloader; return JSON.stringify([a, b, c, d, own()]);`);
+    // (c: wanted there on its own tracks, it is let down first all the same, BUG-817; d: the haul's own short drives, up the ramps and off them)
+    assert.deepEqual(r, [false, true, true, false, false]);
   });
   it('no way twice as wide as the rig: one that its whole body fits along is taken', async () => {
     const { run } = loadBundle();

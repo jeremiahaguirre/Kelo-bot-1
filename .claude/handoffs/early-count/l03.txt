@@ -1,0 +1,77 @@
+round:tractor and drill
+round:tractor and cart
+round:heavy wrecker tow truck
+round:bulldozer
+round:farm combine
+round:farm combine with header
+round:farm compact with planter
+round:farm compact with balewagon
+round:tractor
+round:tractor and plough
+round:tractor and sprayer
+round:KX308 excavator
+round:tracked asphalt paver wi
+round:farm tractor with drill
+round:farm tractor with sprayer
+round:farm tractor with cart
+round:farm tractor with mower
+round:farm tractor with rake
+round:combine
+round:big tractor
+round:pickup
+round:dump truck
+round:tractor and spreader
+round:Stand-up electric scoote
+round:concrete mixer truck
+round:low-loader: a heavy-haul
+round:farm bigtractor
+round:farm tractor with spreader
+round:farm compact with tiller
+round:farm compact with digger
+round:farm compact with airblast
+round:farm tractor with baler
+round:grain truck
+round:combine and header
+round:pickup truck
+round:motor grader with a 14 f
+round:mountain bike
+round:electric forklift
+round:farm compact
+round:farm tractor with plough
+round:farm tractor with disc
+round:farm compact with cultivator
+round:farm tractor with tedder
+round:farm tractor with squarebaler
+do:learnToFly
+do:flyBuiltAirplane
+do:farmHaulSupplies
+do:forkliftMovePallet
+do:forkliftNorthSetUp
+do:digAt
+do:paveWithOwnAsphalt
+do:flyBalloon
+farmland:grade
+farmbuild:farmhouse
+farmbuild:barn
+farmbuild:shed
+farmbuild:workshop
+farmbuild:bins
+farmbuild:dryer
+farmbuild:fueltank
+farmbuild:stand
+farmbuild:packshed
+farmbuild:hayshed
+farmbuild:coop
+farmbuild:milkhouse
+farmbuild:stalls
+farmbuild:well
+haul:paver
+haul:paver far
+road:new
+shape:gravel road
+do:raiseHill hollow
+deed:pit
+farmland:grade with later tries
+do:solarBringHome
+do:lineBringIn
+do:clearTheSnow

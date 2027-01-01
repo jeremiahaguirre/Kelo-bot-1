@@ -370,7 +370,7 @@ function keloApplyIK(t, dt, ctx) {
         // (getting up off a high seat, his bed, his feet hang free until they come near the floor: he was pulled down to it)
         const rising = typeof keloClip !== 'undefined' && keloClip.cur && keloClip.cur.phase === 'out' && keloClip.cur.A.hold && keloClip.root && keloClip.root.k > 0.1;
         const own = typeof keloClip !== 'undefined' && keloClip.cur && keloClip.cur.A.legs;   // (legs: an action with a foot off the ground, its boot coming off it: as drawn)
-        if (own) want = 0;
+        if (own || typeof makerSeat !== 'undefined' && makerSeat && makerSeat.high && makerSeat.k > 0) want = 0;   // (a stool or a chair he made, too high for his soles: they hang. Drawn down to the ground, his thighs went through it)
         else if (footMode && !rising) want = 1;
         else if (near('L') && near('R')) want = 1;
       }
@@ -875,6 +875,9 @@ function keloApplyReach(t, dt, ctx) {
         }
       }
       if (leanWant && !ctx.riding && typeof skinSits === 'object' && skinSits.size < 0.95) leanWant = Math.max(0, leanWant - 0.08);   // (a big head already in the machine's way, js/skins.js: his hands rather a little short)
+      // (at the side of a machine only as far as his head has room there: the pose leaned him that far already and he goes down on his knees for the rest, js/basements.js
+      // reachPose. 0.3 more on top of that put his head 8 to 16 cm in the excavator's cab at every step, however far off he stood)
+      if (leanWant && mode === 'world' && typeof oilHeadRoom === 'function') { const room = oilHeadRoom(Math.max(K.hasReachL ? K.reachPosL.y : -99, K.hasReachR ? K.reachPosR.y : -99) - keloGroup.position.y); if (room < Infinity) leanWant = Math.min(leanWant, Math.max(0, reachLeanMost(room) - keloBody.rotation.x)); }
       K.rideLean = dampTo(K.rideLean || 0, leanWant, 5, dt);
       if (K.rideLean > 1e-4) {
         keloBody.rotation.x += K.rideLean;

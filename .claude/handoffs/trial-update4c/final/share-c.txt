@@ -1,0 +1,21 @@
+farm2:SellSurplus
+farm2:ship cattle
+tow:wheel-lift pickup truck
+tow:low-loader, winch cable, KX308 excavator
+tow:wheel-lift pickup from beside East Road
+tow:low-loader excavator and its new battery
+tow:low-loader, winch cable, bulldozer
+tow:wheel-lift pickup and its new tyres
+tow:chain pickup truck
+tow:low-loader, its own power, KX308 excavator
+tow:wheel-lift tandem-axle grain truck 
+tow:chain snowmobile
+tow:low-loader, its own power, bulldozer
+tow:wheel-lift dump truck
+tow:wheel-lift pickup from the farm lane
+haul:paver
+haul:paver far
+parts:to the shop
+scooter:to its dock
+haul:airplane on its trailer
+quarry:shift

@@ -1538,7 +1538,9 @@ async function northJibUnloadPart(ctx, u, model, part) {
         await northJibMove(rig, { a: to.a, r: to.r }, 'Jib: carrying it over the skid at P/D A1', ctx);
         rig.onMove = null;
         square();
-        // he guides it down from beside the skid, steps up to it and unhooks it there
+        // nearly down from where he stands with the remote, the last 15 cm guided from beside the skid (he walked in under it as it
+        // hung 1.25 m up: a blade 20 cm in his head), then he steps up to it and unhooks it there
+        await northJibMove(rig, { d: Math.max(clearD, to.d - 0.15) }, 'Jib: setting it down on the skid', ctx);
         const side = gmSkidPoint(at.skid, 1.25);
         await ctx.walk(local(side).x, local(side).z);
         ctx.face(pd.x, pd.z);

@@ -1,0 +1,1656 @@
+{
+ "scooter:to its dock": {
+  "build": {
+   "r": "true 0.0 u from the dock",
+   "s": 49,
+   "title": "Plugging the e-scooter in",
+   "says": "All six machines stand on floor 2. Now for the first circuit board!",
+   "at": "21,4",
+   "free": true,
+   "trace": {
+    "by": {
+     "First Day Awake": {
+      "s": 1,
+      "walk": 0,
+      "ride": 0,
+      "stand": 1,
+      "m": 0
+     },
+     "Going to the e-scooter": {
+      "s": 4,
+      "walk": 3.8,
+      "ride": 0,
+      "stand": 0.3,
+      "m": 12
+     },
+     "Unplugging the e-scooter": {
+      "s": 8,
+      "walk": 1.8,
+      "ride": 0,
+      "stand": 6.2,
+      "m": 2.5
+     },
+     "Walking to the Stand-up electric scooter": {
+      "s": 9.8,
+      "walk": 7.8,
+      "ride": 0,
+      "stand": 2,
+      "m": 27.1
+     },
+     "Parking the Stand-up electric scooter at its dock": {
+      "s": 17,
+      "walk": 4.8,
+      "ride": 10.8,
+      "stand": 1.5,
+      "m": 33.7
+     },
+     "Plugging the e-scooter in": {
+      "s": 9.3,
+      "walk": 1.5,
+      "ride": 0,
+      "stand": 7.8,
+      "m": 0.9
+     }
+    },
+    "tl": [
+     "0 4.0,-9.0 foot First Day Awake | All six machines stand on floor 2. Now for the first circuit board!",
+     "1 4.0,-9.0 foot Going to the e-scooter | All six machines stand on floor 2. Now for the first circuit board!",
+     "5 19.8,1.5 foot Unplugging the e-scooter | All six machines stand on floor 2. Now for the first circuit board!",
+     "13 20.6,4.3 foot Walking to the Stand-up electric scooter | All six machines stand on floor 2. Now for the first circuit board!",
+     "23 62.9,5.2 rides Parking the Stand-up electric scooter at its dock | All six machines stand on floor 2. Now for the first circuit board!",
+     "40 20.9,5.7 foot Plugging the e-scooter in | All six machines stand on floor 2. Now for the first circuit board!"
+    ],
+    "drv": [
+     "1 {\"t\":25102,\"what\":\"route\",\"found\":true,\"cells\":58,\"road\":58,\"offroad\":0,\"goal\":[21.4,5.2]}",
+     "1 {\"t\":25102,\"what\":\"loop\",\"word\":\"RSL\",\"poses\":8}",
+     "25 {\"t\":49467,\"what\":\"route\",\"found\":true,\"cells\":58,\"road\":58,\"offroad\":0,\"goal\":[21.4,8.2]}",
+     "25 {\"t\":49468,\"what\":\"loop\",\"word\":\"RSL\",\"poses\":9}",
+     "30 {\"t\":53700,\"what\":\"manoeuvre-done\"}",
+     "30 {\"t\":53734,\"what\":\"route\",\"found\":true,\"cells\":47,\"road\":47,\"offroad\":0,\"goal\":[21.4,8.2]}",
+     "36 DROVE Stand-up electric scoote to 21.4,8.2 -> true at 21.7,8.1 | All six machines stand on floor 2. Now for the first circuit board!"
+    ]
+   },
+   "climbs": [
+    {
+     "v": "Stand-up electric scooter",
+     "dir": "in",
+     "at": [
+      62.9,
+      5.2
+     ],
+     "s": 2.37,
+     "still": 0.23,
+     "in": {}
+    },
+    {
+     "v": "Stand-up electric scooter",
+     "dir": "out",
+     "at": [
+      21.8,
+      8.1
+     ],
+     "s": 2.2,
+     "still": 0.23,
+     "in": {}
+    }
+   ],
+   "touch": {
+    "town": {},
+    "he": 0,
+    "veh": 0,
+    "other": 0,
+    "walked": 76,
+    "ev": [],
+    "cab": [],
+    "on": []
+   },
+   "alone": true
+  }
+ },
+ "try:road": {
+  "build": {
+   "r": "1790 step 1 to 5, true\n1 STEP survey\n1 Build a 16 m paved road: parts list sent 4,-9\n1 Retrieving the survey kit: total station, tripod and prism pole from t 4,-9\n6 Ordering A survey kit: total station, tripod and prism pole on AS/RS ( 8,-13\n7 Retrieving A survey kit: total station, tripod and prism pole from BAY 8,-13\n8 A survey kit: total station, tripod and prism pole arriving on conveyo 9,-13\n9 A survey kit: total station, tripod and prism pole arrived at pickup! 10,-13\n15 Off to the next stretch: Survey and stake out 8,-10\n21 Survey and stake out -14,-36\n105 STEP clear\n105 Fetching the survey kit: total station, tripod and prism pole back in -40,-40\n106 Putting the survey kit: total station, tripod and prism pole back -40,-40\n118 Checking in survey kit: total station, tripod and prism pole for stora 8,-13\n121 Placing survey kit: total station, tripod and prism pole on intake con 10,-13\n122 Scanning & routing survey kit: total station, tripod and prism pole on 10,-13\n123 Stored survey kit: total station, tripod and prism pole in BAY A-01 10,-13\n128 Build a 16 m paved road: clearing and grubbing 8,-10\n132 Walking to the bulldozer 8,-10\n163 Bringing the bulldozer to the start 63,-162 riding\n242 Clear and grub (bulldozer): the bulldozer -17,-39 riding\n337 STEP grade\n337 Moving the bulldozer off the road line -35,-45 riding\n373 Build a 16 m paved road: rough grading -43,-31\n374 Walking to the motor grader with a 14 ft moldboard -43,-31\n406 Bringing the motor grader to the start 56,-162 riding\n556 Rough grade (motor grader): first pass, cutting -13,-38 riding\n561 Rough grade (motor grader): backing up for the second pass -35,-49 riding\n576 Rough grade (motor grader): second pass, crowning -13,-38 riding\n588 STEP drain\n589 Moving the motor grader off the road line -35,-45 riding\n631 Walking to the mountain bike -28,-60\n637 Moving the mountain bike off the road line -5,-43 riding\n670 Walking to the KX308 excavator -7,-48\n699 Bringing the excavator to dig the ditches 84,-163 riding\n757 Digging the side ditch -16,-32 riding\n833 Round to the other side of the road -32,-41 riding\n886 Digging the side ditch -31,-54 riding\n893 Bringing the excavator to dig the ditches -32,-57 riding\n925 Digging the side ditch -29,-53 riding\n1029 Bringing the excavator to dig the ditches -8,-45 riding\n1048 Digging the side ditches -14,-32 riding\n1070 Looking the side ditches over -40,-43\n1146 Bringing the excavator to the drain -40,-43 riding\n1176 Build a 16 m paved road: the trench for the drain, by hand -16,-42\n1241 Going to NetNode -22,-47\n1252 Reading how to build the rock plinth and tower of the Okanagan Island  3,7\n1266 Planning the rock plinth and tower of the Okanagan Island Lighthouse -5,3\n1266 Build a 16 m paved road: the pipe goes in -5,3\n1306 Bringing the mixer truck under the chute -26,-44\n1309 Waiting: the way is shut -27,-42\n1313 Bringing the mixer truck under the chute -27,-41\n1350 Batching: 1:2:3 path and pad mix (25 MPa) 177,-81\n1365 Weighing the cement 177,-81\n1380 Weighing sand and stone 177,-81\n1410 Water and admixture 177,-81\n1425 Mixing 2 m³ of concrete 177,-81\n1455 Loading the mixer truck 177,-81\n1500 Walking to the KX308 excavator 177,-81\n1538 Moving the kx308 excavator off the road line -16,-42 riding\n1573 Walking to the concrete mixer truck -8,-63\n1610 Backing the ready-mix up to the drain 181,-61 riding\n1753 Build a 16 m paved road: pouring the headwalls -37,-48",
+   "s": 1789.8,
+   "title": "Build a 16 m paved road: pouring the headwalls",
+   "says": "Forms at each end of the pipe, chute down, pour. The headwalls hold the fill and stop the water washing it out.",
+   "at": "-28,-42",
+   "free": true,
+   "trace": {
+    "by": {
+     "Build a 16 m paved road: parts list sent": {
+      "s": 0.5,
+      "walk": 0,
+      "ride": 0,
+      "stand": 0.5,
+      "m": 0
+     },
+     "Retrieving the survey kit: total station, tripod and prism p": {
+      "s": 4.8,
+      "walk": 3.8,
+      "ride": 0,
+      "stand": 1,
+      "m": 4.5
+     },
+     "Ordering A survey kit: total station, tripod and prism pole ": {
+      "s": 0.8,
+      "walk": 0.3,
+      "ride": 0,
+      "stand": 0.5,
+      "m": 0.2
+     },
+     "Retrieving A survey kit: total station, tripod and prism pol": {
+      "s": 1.5,
+      "walk": 0.3,
+      "ride": 0,
+      "stand": 1.3,
+      "m": 0.1
+     },
+     "A survey kit: total station, tripod and prism pole arriving ": {
+      "s": 1.5,
+      "walk": 1.5,
+      "ride": 0,
+      "stand": 0,
+      "m": 1.6
+     },
+     "A survey kit: total station, tripod and prism pole arrived a": {
+      "s": 5.5,
+      "walk": 3,
+      "ride": 0,
+      "stand": 2.5,
+      "m": 2.6
+     },
+     "Off to the next stretch: Survey and stake out": {
+      "s": 6.3,
+      "walk": 6.3,
+      "ride": 0,
+      "stand": 0,
+      "m": 21.7
+     },
+     "Survey and stake out": {
+      "s": 83.8,
+      "walk": 8.3,
+      "ride": 0,
+      "stand": 75.5,
+      "m": 21.8
+     },
+     "Fetching the survey kit: total station, tripod and prism pol": {
+      "s": 1.3,
+      "walk": 0,
+      "ride": 0,
+      "stand": 1.3,
+      "m": 0
+     },
+     "Putting the survey kit: total station, tripod and prism pole": {
+      "s": 12,
+      "walk": 11.2,
+      "ride": 0,
+      "stand": 0.8,
+      "m": 37.7
+     },
+     "Checking in survey kit: total station, tripod and prism pole": {
+      "s": 3,
+      "walk": 1.8,
+      "ride": 0,
+      "stand": 1.3,
+      "m": 1.8
+     },
+     "Placing survey kit: total station, tripod and prism pole on ": {
+      "s": 0.8,
+      "walk": 0,
+      "ride": 0,
+      "stand": 0.8,
+      "m": 0
+     },
+     "Scanning & routing survey kit: total station, tripod and pri": {
+      "s": 1.8,
+      "walk": 0,
+      "ride": 0,
+      "stand": 1.8,
+      "m": 0
+     },
+     "Stored survey kit: total station, tripod and prism pole in B": {
+      "s": 4.3,
+      "walk": 2.8,
+      "ride": 0,
+      "stand": 1.5,
+      "m": 2.7
+     },
+     "Build a 16 m paved road: clearing and grubbing": {
+      "s": 4.8,
+      "walk": 0,
+      "ride": 0,
+      "stand": 4.8,
+      "m": 0
+     },
+     "Walking to the bulldozer": {
+      "s": 30.5,
+      "walk": 30.3,
+      "ride": 0,
+      "stand": 0.3,
+      "m": 142.5
+     },
+     "Bringing the bulldozer to the start": {
+      "s": 78.8,
+      "walk": 5.5,
+      "ride": 72.3,
+      "stand": 1,
+      "m": 237
+     },
+     "Clear and grub (bulldozer): the bulldozer": {
+      "s": 95.3,
+      "walk": 5.5,
+      "ride": 19.8,
+      "stand": 70,
+      "m": 22
+     },
+     "Moving the bulldozer off the road line": {
+      "s": 36,
+      "walk": 5,
+      "ride": 26.8,
+      "stand": 4.3,
+      "m": 17.8
+     },
+     "Build a 16 m paved road: rough grading": {
+      "s": 0.5,
+      "walk": 0,
+      "ride": 0,
+      "stand": 0.5,
+      "m": 0
+     },
+     "Walking to the motor grader with a 14 ft moldboard": {
+      "s": 32,
+      "walk": 30.5,
+      "ride": 0,
+      "stand": 1.5,
+      "m": 136.9
+     },
+     "Bringing the motor grader to the start": {
+      "s": 150,
+      "walk": 0,
+      "ride": 150,
+      "stand": 0,
+      "m": 303.1
+     },
+     "Rough grade (motor grader): first pass, cutting": {
+      "s": 4.8,
+      "walk": 0,
+      "ride": 4.8,
+      "stand": 0,
+      "m": 15.1
+     },
+     "Rough grade (motor grader): backing up for the second pass": {
+      "s": 15.5,
+      "walk": 0,
+      "ride": 15.5,
+      "stand": 0,
+      "m": 15.8
+     },
+     "Rough grade (motor grader): second pass, crowning": {
+      "s": 12.8,
+      "walk": 4,
+      "ride": 5,
+      "stand": 3.8,
+      "m": 17.9
+     },
+     "Moving the motor grader off the road line": {
+      "s": 42.3,
+      "walk": 4.3,
+      "ride": 34.8,
+      "stand": 3.3,
+      "m": 54.4
+     },
+     "Walking to the mountain bike": {
+      "s": 6.3,
+      "walk": 5.5,
+      "ride": 0,
+      "stand": 0.8,
+      "m": 18.2
+     },
+     "Moving the mountain bike off the road line": {
+      "s": 33,
+      "walk": 3,
+      "ride": 8.5,
+      "stand": 21.5,
+      "m": 10.2
+     },
+     "Walking to the KX308 excavator": {
+      "s": 67.3,
+      "walk": 64.3,
+      "ride": 0,
+      "stand": 3,
+      "m": 281.4
+     },
+     "Bringing the excavator to dig the ditches": {
+      "s": 108,
+      "walk": 10.5,
+      "ride": 90.5,
+      "stand": 7,
+      "m": 165
+     },
+     "Digging the side ditch": {
+      "s": 187.3,
+      "walk": 7,
+      "ride": 177.3,
+      "stand": 3,
+      "m": 28.5
+     },
+     "Round to the other side of the road": {
+      "s": 53,
+      "walk": 0,
+      "ride": 53,
+      "stand": 0,
+      "m": 17.4
+     },
+     "Digging the side ditches": {
+      "s": 22.8,
+      "walk": 3.5,
+      "ride": 17,
+      "stand": 2.3,
+      "m": 20
+     },
+     "Looking the side ditches over": {
+      "s": 75.5,
+      "walk": 0,
+      "ride": 0,
+      "stand": 75.5,
+      "m": 0
+     },
+     "Bringing the excavator to the drain": {
+      "s": 30.5,
+      "walk": 3.3,
+      "ride": 24.8,
+      "stand": 2.5,
+      "m": 23
+     },
+     "Build a 16 m paved road: the trench for the drain, by hand": {
+      "s": 65,
+      "walk": 7.8,
+      "ride": 0,
+      "stand": 57.3,
+      "m": 9.8
+     },
+     "Going to NetNode": {
+      "s": 10.8,
+      "walk": 9.5,
+      "ride": 0,
+      "stand": 1.3,
+      "m": 40
+     },
+     "Reading how to build the rock plinth and tower of the Okanag": {
+      "s": 13.8,
+      "walk": 6.8,
+      "ride": 0,
+      "stand": 7,
+      "m": 7.1
+     },
+     "Planning the rock plinth and tower of the Okanagan Island Li": {
+      "s": 0.3,
+      "walk": 0,
+      "ride": 0,
+      "stand": 0.3,
+      "m": 0
+     },
+     "Build a 16 m paved road: the pipe goes in": {
+      "s": 39.8,
+      "walk": 32,
+      "ride": 0,
+      "stand": 7.8,
+      "m": 57.7
+     },
+     "Bringing the mixer truck under the chute": {
+      "s": 40,
+      "walk": 39.3,
+      "ride": 0,
+      "stand": 0.8,
+      "m": 163.5
+     },
+     "Waiting: the way is shut": {
+      "s": 4.3,
+      "walk": 0.8,
+      "ride": 0,
+      "stand": 3.5,
+      "m": 0.7
+     },
+     "Batching: 1:2:3 path and pad mix (25 MPa)": {
+      "s": 15,
+      "walk": 0,
+      "ride": 0,
+      "stand": 15,
+      "m": 0
+     },
+     "Weighing the cement": {
+      "s": 15,
+      "walk": 0,
+      "ride": 0,
+      "stand": 15,
+      "m": 0
+     },
+     "Weighing sand and stone": {
+      "s": 30,
+      "walk": 0,
+      "ride": 0,
+      "stand": 30,
+      "m": 0
+     },
+     "Water and admixture": {
+      "s": 15,
+      "walk": 0,
+      "ride": 0,
+      "stand": 15,
+      "m": 0
+     },
+     "Mixing 2 m³ of concrete": {
+      "s": 30,
+      "walk": 0,
+      "ride": 0,
+      "stand": 30,
+      "m": 0
+     },
+     "Loading the mixer truck": {
+      "s": 45,
+      "walk": 0,
+      "ride": 0,
+      "stand": 45,
+      "m": 0
+     },
+     "Moving the kx308 excavator off the road line": {
+      "s": 34.8,
+      "walk": 3.3,
+      "ride": 28.3,
+      "stand": 3.3,
+      "m": 24.1
+     },
+     "Walking to the concrete mixer truck": {
+      "s": 37.3,
+      "walk": 36,
+      "ride": 0,
+      "stand": 1.3,
+      "m": 156
+     },
+     "Backing the ready-mix up to the drain": {
+      "s": 143,
+      "walk": 2.8,
+      "ride": 137.8,
+      "stand": 2.5,
+      "m": 372.5
+     },
+     "Build a 16 m paved road: pouring the headwalls": {
+      "s": 37,
+      "walk": 12.3,
+      "ride": 0,
+      "stand": 24.8,
+      "m": 23
+     }
+    },
+    "tl": [
+     "0 4.0,-9.0 foot Build a 16 m paved road: parts list sent | I wrote out everything the job takes and sent it: 7 lines. I'll start each step when its machines and material",
+     "1 4.0,-9.0 foot Retrieving the survey kit: total station, tripod and prism p | Total station on the tripod, prism on the pole. A stake every 7.5 m along both edges, the offsets marked in pa",
+     "6 7.9,-13.3 foot Ordering A survey kit: total station, tripod and prism pole  | Looking up A survey kit: total station, tripod and prism pole on the terminal — BAY A-01...",
+     "6 7.9,-13.3 foot Retrieving A survey kit: total station, tripod and prism pol | Looking up A survey kit: total station, tripod and prism pole on the terminal — BAY A-01...",
+     "8 8.3,-12.9 foot A survey kit: total station, tripod and prism pole arriving  | Looking up A survey kit: total station, tripod and prism pole on the terminal — BAY A-01...",
+     "9 10.5,-12.6 foot A survey kit: total station, tripod and prism pole arrived a | A survey kit: total station, tripod and prism pole arrived on the conveyor!",
+     "15 8.4,-10.5 foot Off to the next stretch: Survey and stake out | Sight, measure, drive the stake, paint the offset. Next one.",
+     "21 -13.6,-36.2 foot Survey and stake out | Sight, measure, drive the stake, paint the offset. Next one.",
+     "105 -40.3,-40.1 foot Fetching the survey kit: total station, tripod and prism pol | Sight, measure, drive the stake, paint the offset. Next one.",
+     "106 -40.3,-40.1 foot Putting the survey kit: total station, tripod and prism pole | Putting the survey kit: total station, tripod and prism pole back where it goes.",
+     "118 7.9,-13.3 foot Checking in survey kit: total station, tripod and prism pole | Logging survey kit: total station, tripod and prism pole into the AS/RS terminal...",
+     "121 10.5,-12.6 foot Placing survey kit: total station, tripod and prism pole on  | Logging survey kit: total station, tripod and prism pole into the AS/RS terminal...",
+     "122 10.5,-12.6 foot Scanning & routing survey kit: total station, tripod and pri | Logging survey kit: total station, tripod and prism pole into the AS/RS terminal...",
+     "123 10.5,-12.6 foot Stored survey kit: total station, tripod and prism pole in B | Logging survey kit: total station, tripod and prism pole into the AS/RS terminal...",
+     "126 8.4,-12.7 foot Stored survey kit: total station, tripod and prism pole in B | I wish Kelowna had a Summer Pier Regatta this summer. Maybe one day.",
+     "127 8.4,-10.5 foot Stored survey kit: total station, tripod and prism pole in B | The survey kit: total station, tripod and prism pole is back in storage.",
+     "128 8.4,-10.5 foot Build a 16 m paved road: clearing and grubbing | Blade down just below the topsoil, push it to the side.",
+     "132 8.4,-10.5 foot Walking to the bulldozer | There's no open ground near the bulldozer for the low-loader to load it, so it goes there on its own tracks. S",
+     "163 63.3,-162.2 rides Bringing the bulldozer to the start | There's no open ground near the bulldozer for the low-loader to load it, so it goes there on its own tracks. S",
+     "170 59.8,-161.0 rides Bringing the bulldozer to the start | The way is blocked. I will wait here rather than drive off the road.",
+     "242 -16.9,-38.9 rides Clear and grub (bulldozer): the bulldozer | The way is blocked. I will wait here rather than drive off the road.",
+     "337 -35.1,-45.3 rides Moving the bulldozer off the road line | The bulldozer stands on the line. Off it goes, beside the road.",
+     "373 -42.9,-31.2 foot Build a 16 m paved road: rough grading | Moldboard angled, cutting to the stakes.",
+     "374 -42.9,-31.2 foot Walking to the motor grader with a 14 ft moldboard | Moldboard angled, cutting to the stakes.",
+     "406 55.7,-162.0 rides Bringing the motor grader to the start | Moldboard angled, cutting to the stakes.",
+     "412 51.9,-161.0 rides Bringing the motor grader to the start | The way is blocked. I will wait here rather than drive off the road.",
+     "556 -13.2,-37.6 rides Rough grade (motor grader): first pass, cutting | Blade down, angled to the right: cutting the high spots to the stakes. The cut rolls off the end into a windro",
+     "560 -35.0,-49.2 rides Rough grade (motor grader): backing up for the second pass | Blade up, and straight back to the start for the second pass. No room to swing ten metres of grader round here",
+     "576 -13.1,-37.6 rides Rough grade (motor grader): second pass, crowning | Blade angled the other way: pulling the windrow in to fill the low spots, and crowning the road so rain runs o",
+     "589 -35.3,-45.3 rides Moving the motor grader off the road line | The motor grader stands on the line. Off it goes, beside the road.",
+     "631 -27.9,-60.0 foot Walking to the mountain bike | The mountain bike stands on the line. Off it goes, beside the road.",
+     "637 -4.5,-42.6 rides Moving the mountain bike off the road line | The mountain bike stands on the line. Off it goes, beside the road.",
+     "670 -7.1,-48.5 foot Walking to the KX308 excavator | There's no open ground near the kx308 excavator for the low-loader to load it, so it goes there on its own tra",
+     "699 83.6,-162.6 rides Bringing the excavator to dig the ditches | There's no open ground near the kx308 excavator for the low-loader to load it, so it goes there on its own tra",
+     "757 -15.9,-32.3 rides Digging the side ditch | There's no open ground near the kx308 excavator for the low-loader to load it, so it goes there on its own tra",
+     "833 -31.8,-40.7 rides Round to the other side of the road | There's no open ground near the kx308 excavator for the low-loader to load it, so it goes there on its own tra",
+     "886 -31.1,-53.7 rides Digging the side ditch | There's no open ground near the kx308 excavator for the low-loader to load it, so it goes there on its own tra",
+     "893 -32.3,-56.7 rides Bringing the excavator to dig the ditches | There's no open ground near the kx308 excavator for the low-loader to load it, so it goes there on its own tra",
+     "925 -29.0,-53.0 rides Digging the side ditch | There's no open ground near the kx308 excavator for the low-loader to load it, so it goes there on its own tra",
+     "1029 -8.0,-45.1 rides Bringing the excavator to dig the ditches | Ditches along both sides, and a culvert under the road where the water wants to cross.",
+     "1047 -14.3,-32.1 rides Digging the side ditches | Ditches along both sides, and a culvert under the road where the water wants to cross.",
+     "1070 -39.9,-42.5 foot Looking the side ditches over | Even sides, and falling the way the water should go.",
+     "1146 -39.9,-42.5 rides Bringing the excavator to the drain | A trench right across the road for the pipe, a little deeper on the low side.",
+     "1176 -15.5,-42.1 foot Build a 16 m paved road: the trench for the drain, by hand | No room for the excavator here. Then I dig it with the shovel, backwards along the line.",
+     "1241 -22.2,-47.3 foot Going to NetNode | Next for the Okanagan Island Lighthouse: stage 1 of 4, the rock plinth and tower. Let me read how it is done.",
+     "1252 3.2,6.8 foot Reading how to build the rock plinth and tower of the Okanag | Next for the Okanagan Island Lighthouse: stage 1 of 4, the rock plinth and tower. Let me read how it is done.",
+     "1266 -4.6,2.9 foot Planning the rock plinth and tower of the Okanagan Island Li | To build it I need 1,530 bags of concrete mix (80 lb), 1,750 concrete blocks, a claw hammer. I've written lett",
+     "1266 -4.6,2.9 foot Build a 16 m paved road: the pipe goes in | Corrugated steel, 45 centimetres across. Swing it round, over the edge and down.",
+     "1306 -26.1,-44.5 foot Bringing the mixer truck under the chute | First the truck goes under the loading chute. For the culvert headwalls on my road.",
+     "1308 -26.8,-41.6 foot Waiting: the way is shut | Something is in the way here. I'll wait and go on as soon as it is clear.",
+     "1313 -27.2,-40.6 foot Bringing the mixer truck under the chute | Something is in the way here. I'll wait and go on as soon as it is clear.",
+     "1350 176.6,-80.8 foot Batching: 1:2:3 path and pad mix (25 MPa) | Mix design 1:2:3, water-cement ratio 0.45 with a water reducer. The sand is 4% wet, so I hold back 44 L of wat",
+     "1365 176.6,-80.8 foot Weighing the cement | Screw conveyors feed 729 kg of cement from the silos into the weigh hopper.",
+     "1380 176.6,-80.8 foot Weighing sand and stone | 1457 kg of sand and 2186 kg of stone onto the weigh belt and up the conveyor.",
+     "1410 176.6,-80.8 foot Water and admixture | 284 L of water and 4.4 L of water reducer into the weigh tank.",
+     "1425 176.6,-80.8 foot Mixing 2 m³ of concrete | Everything drops into the twin-shaft mixer. One minute of mixing, until it is all one even grey.",
+     "1455 176.6,-80.8 foot Loading the mixer truck | Discharge gate open: two cubic metres of fresh concrete down the chute into the truck.",
+     "1500 176.6,-80.8 foot Walking to the KX308 excavator | The kx308 excavator stands on the line. Off it goes, beside the road.",
+     "1538 -15.5,-42.4 rides Moving the kx308 excavator off the road line | The kx308 excavator stands on the line. Off it goes, beside the road.",
+     "1573 -7.9,-62.8 foot Walking to the concrete mixer truck | The kx308 excavator stands on the line. Off it goes, beside the road.",
+     "1610 180.9,-60.8 rides Backing the ready-mix up to the drain | The kx308 excavator stands on the line. Off it goes, beside the road.",
+     "1753 -37.5,-47.9 foot Build a 16 m paved road: pouring the headwalls | Forms at each end of the pipe, chute down, pour. The headwalls hold the fill and stop the water washing it out"
+    ],
+    "drv": [
+     "1 {\"t\":24603,\"what\":\"route\",\"found\":true,\"cells\":258,\"road\":188,\"offroad\":70,\"goal\":[-13.1,-37.6]}",
+     "1 {\"t\":24669,\"what\":\"route\",\"found\":true,\"cells\":311,\"road\":225,\"offroad\":86,\"goal\":[-35.4,-49.4]}",
+     "131 {\"t\":155368,\"what\":\"route\",\"found\":true,\"cells\":203,\"road\":154,\"offroad\":49,\"goal\":[-61.4,-161]}",
+     "131 {\"t\":155401,\"what\":\"edge-route\",\"gate\":[-61.4,-161],\"road\":false}",
+     "132 {\"t\":156268,\"what\":\"route\",\"found\":true,\"cells\":142,\"road\":142,\"offroad\":0,\"goal\":[12,-106]}",
+     "132 {\"t\":156301,\"what\":\"road-chain\",\"pts\":13,\"len\":233,\"roads\":[\"bridge_lane_join\",\"bridge_lane\"]}",
+     "170 {\"t\":194134,\"what\":\"route\",\"found\":false,\"cells\":291,\"road\":260,\"offroad\":31,\"goal\":[-13.1,-37.6]}",
+     "170 {\"t\":194134,\"what\":\"blocked\",\"goal\":[-13.1,-37.6]}",
+     "170 {\"t\":194168,\"what\":\"route\",\"found\":false,\"cells\":242,\"road\":211,\"offroad\":31,\"goal\":[-13.1,-37.6]}",
+     "170 {\"t\":194168,\"what\":\"blocked\",\"goal\":[-13.1,-37.6]}",
+     "170 {\"t\":194201,\"what\":\"route\",\"found\":false,\"cells\":98,\"road\":67,\"offroad\":31,\"goal\":[-13.1,-37.6]}",
+     "170 {\"t\":194201,\"what\":\"blocked\",\"goal\":[-13.1,-37.6]}",
+     "170 {\"t\":194234,\"what\":\"route\",\"found\":false,\"cells\":291,\"road\":260,\"offroad\":31,\"goal\":[-13.1,-37.6]}",
+     "170 {\"t\":194234,\"what\":\"blocked\",\"goal\":[-13.1,-37.6]}",
+     "170 {\"t\":194267,\"what\":\"route\",\"found\":true,\"cells\":73,\"road\":66,\"offroad\":7,\"goal\":[-13.1,-37.6]}",
+     "170 {\"t\":194301,\"what\":\"route\",\"found\":true,\"cells\":239,\"road\":239,\"offroad\":0,\"goal\":[-60.8,-122.4]}",
+     "170 {\"t\":194337,\"what\":\"wide-leg\",\"room\":2.6,\"pts\":3,\"looks\":1}",
+     "170 {\"t\":194337,\"what\":\"around-outside\",\"pts\":24}",
+     "171 {\"t\":194603,\"what\":\"route\",\"found\":false,\"cells\":288,\"road\":273,\"offroad\":15,\"goal\":[-13.1,-37.6]}",
+     "171 {\"t\":194603,\"what\":\"blocked\",\"goal\":[-13.1,-37.6]}",
+     "886 {\"t\":909601,\"what\":\"held\",\"by\":\"A motor grader with a 14 ft moldboard\",\"moving\":false,\"deep\":0.32,\"man\":false}",
+     "886 {\"t\":909601,\"what\":\"near-enough\",\"d\":2.63,\"by\":\"A motor grader with a 14 ft moldboard\"}",
+     "886 {\"t\":909834,\"what\":\"route\",\"found\":true,\"cells\":6,\"road\":0,\"offroad\":6,\"goal\":[-26.4,-51.4]}",
+     "886 {\"t\":909834,\"what\":\"near-enough\",\"d\":5.23,\"by\":\"A motor grader with a 14 ft moldboard\"}",
+     "886 {\"t\":910101,\"what\":\"route\",\"found\":true,\"cells\":9,\"road\":0,\"offroad\":9,\"goal\":[-24.1,-50.2]}",
+     "886 {\"t\":910102,\"what\":\"manoeuvre-planning\"}",
+     "886 {\"t\":910103,\"what\":\"near-enough\",\"d\":7.83,\"by\":\"A motor grader with a 14 ft moldboard\"}",
+     "886 {\"t\":910134,\"what\":\"manoeuvre\",\"poses\":9,\"legs\":1,\"exp\":60,\"ms\":0,\"wall\":32}",
+     "906 {\"t\":930101,\"what\":\"route\",\"found\":true,\"cells\":3,\"road\":0,\"offroad\":3,\"goal\":[-28.7,-52.6]}",
+     "906 {\"t\":930101,\"what\":\"manoeuvre-planning\"}",
+     "906 {\"t\":930102,\"what\":\"held\",\"by\":\"A motor grader with a 14 ft moldboard\",\"moving\":false,\"deep\":0.08,\"man\":false}",
+     "906 {\"t\":930508,\"what\":\"manoeuvre-failed\",\"exp\":70000,\"ms\":140,\"wall\":408}",
+     "906 {\"t\":930534,\"what\":\"route\",\"found\":true,\"cells\":3,\"road\":0,\"offroad\":3,\"goal\":[-28.7,-52.6]}",
+     "906 {\"t\":930534,\"what\":\"back-off\"}",
+     "909 {\"t\":932735,\"what\":\"route\",\"found\":true,\"cells\":6,\"road\":0,\"offroad\":6,\"goal\":[-28.7,-52.6]}",
+     "910 {\"t\":934369,\"what\":\"manoeuvre-planning\"}",
+     "911 {\"t\":934742,\"what\":\"manoeuvre-failed\",\"exp\":70000,\"ms\":140,\"wall\":373}",
+     "911 {\"t\":934743,\"what\":\"manoeuvre-skip\"}",
+     "911 {\"t\":934767,\"what\":\"route\",\"found\":true,\"cells\":1,\"road\":0,\"offroad\":1,\"goal\":[-28.7,-52.6]}",
+     "911 {\"t\":934767,\"what\":\"manoeuvre-skip\"}",
+     "918 DROVE A KX308 excavator to -28.7,-52.6 -> true at -29.0,-53.0 | There's no open ground near the kx308 excavator for the low-loader to load it, so it goes there on its own tra",
+     "925 {\"t\":948867,\"what\":\"route\",\"found\":true,\"cells\":1,\"road\":0,\"offroad\":1,\"goal\":[-28.7,-52.6]}",
+     "925 {\"t\":949534,\"what\":\"near-enough\",\"d\":0.18,\"by\":null}",
+     "931 {\"t\":954749,\"what\":\"arm-held\",\"by\":\"A motor grader with a 14 ft moldboard\",\"deep\":0.1,\"swing\":1.35}",
+     "946 {\"t\":969801,\"what\":\"route\",\"found\":true,\"cells\":3,\"road\":0,\"offroad\":3,\"goal\":[-26.4,-51.4]}",
+     "954 {\"t\":978501,\"what\":\"route\",\"found\":true,\"cells\":3,\"road\":0,\"offroad\":3,\"goal\":[-24.1,-50.2]}",
+     "963 {\"t\":987101,\"what\":\"route\",\"found\":true,\"cells\":3,\"road\":0,\"offroad\":3,\"goal\":[-21.8,-49]}",
+     "972 {\"t\":995734,\"what\":\"route\",\"found\":true,\"cells\":3,\"road\":0,\"offroad\":3,\"goal\":[-19.5,-47.8]}",
+     "980 {\"t\":1004367,\"what\":\"route\",\"found\":true,\"cells\":3,\"road\":0,\"offroad\":3,\"goal\":[-17.2,-46.6]}",
+     "989 {\"t\":1013001,\"what\":\"route\",\"found\":true,\"cells\":3,\"road\":0,\"offroad\":3,\"goal\":[-14.9,-45.3]}",
+     "991 {\"t\":1014734,\"what\":\"held\",\"by\":\"A mountain bike\",\"moving\":false,\"deep\":0.04,\"man\":false}",
+     "991 {\"t\":1014734,\"what\":\"near-enough\",\"d\":0.17,\"by\":\"A mountain bike\"}",
+     "998 {\"t\":1021601,\"what\":\"route\",\"found\":true,\"cells\":3,\"road\":0,\"offroad\":3,\"goal\":[-12.6,-44.1]}",
+     "1006 {\"t\":1030234,\"what\":\"route\",\"found\":true,\"cells\":3,\"road\":0,\"offroad\":3,\"goal\":[-10.3,-42.9]}",
+     "1008 {\"t\":1032180,\"what\":\"arm-held\",\"by\":\"something\",\"deep\":0.26,\"swing\":0.5}",
+     "1034 {\"t\":1057734,\"what\":\"route\",\"found\":true,\"cells\":13,\"road\":5,\"offroad\":8,\"goal\":[-15.6,-32.9]}",
+     "1034 {\"t\":1057736,\"what\":\"manoeuvre-planning\"}",
+     "1034 {\"t\":1057767,\"what\":\"manoeuvre\",\"poses\":13,\"legs\":1,\"exp\":134,\"ms\":0,\"wall\":32}",
+     "1035 {\"t\":1059200,\"what\":\"forward\"}",
+     "1041 {\"t\":1065168,\"what\":\"near-enough\",\"d\":1.94}",
+     "1047 DROVE A KX308 excavator to -15.6,-32.9 -> true at -16.0,-34.8 | Ditches along both sides, and a culvert under the road where the water wants to cross.",
+     "1053 {\"t\":1077434,\"what\":\"route\",\"found\":true,\"cells\":32,\"road\":11,\"offroad\":21,\"goal\":[-37.9,-44.7]}",
+     "1053 {\"t\":1077436,\"what\":\"manoeuvre-planning\"}",
+     "1053 {\"t\":1077468,\"what\":\"manoeuvre\",\"poses\":18,\"legs\":0,\"exp\":471,\"ms\":1,\"wall\":33}",
+     "1062 {\"t\":1085567,\"what\":\"manoeuvre-done\"}",
+     "1062 {\"t\":1085601,\"what\":\"route\",\"found\":true,\"cells\":9,\"road\":0,\"offroad\":9,\"goal\":[-37.9,-44.7]}",
+     "1070 DROVE A KX308 excavator to -37.9,-44.7 -> true at -37.4,-44.5 | Ditches along both sides, and a culvert under the road where the water wants to cross.",
+     "1154 {\"t\":1178034,\"what\":\"route\",\"found\":true,\"cells\":27,\"road\":9,\"offroad\":18,\"goal\":[-17.5,-39.9]}",
+     "1154 {\"t\":1178035,\"what\":\"manoeuvre-planning\"}",
+     "1154 {\"t\":1178442,\"what\":\"manoeuvre-failed\",\"exp\":70000,\"ms\":140,\"wall\":408}",
+     "1154 {\"t\":1178443,\"what\":\"manoeuvre-planning\"}",
+     "1154 {\"t\":1178475,\"what\":\"manoeuvre\",\"poses\":27,\"legs\":1,\"exp\":4099,\"ms\":8,\"wall\":32}",
+     "1156 {\"t\":1179900,\"what\":\"forward\"}",
+     "1168 {\"t\":1191933,\"what\":\"manoeuvre-done\"}",
+     "1168 {\"t\":1191967,\"what\":\"route\",\"found\":true,\"cells\":3,\"road\":3,\"offroad\":0,\"goal\":[-17.5,-39.9]}",
+     "1168 {\"t\":1191968,\"what\":\"manoeuvre-planning\"}",
+     "1168 {\"t\":1192375,\"what\":\"manoeuvre-failed\",\"exp\":70000,\"ms\":140,\"wall\":408}",
+     "1168 {\"t\":1192401,\"what\":\"route\",\"found\":true,\"cells\":3,\"road\":3,\"offroad\":0,\"goal\":[-17.5,-39.9]}",
+     "1170 {\"t\":1193568,\"what\":\"manoeuvre-planning\"}",
+     "1170 {\"t\":1193975,\"what\":\"manoeuvre-failed\",\"exp\":70000,\"ms\":140,\"wall\":407}",
+     "1170 {\"t\":1193976,\"what\":\"manoeuvre-skip\"}",
+     "1170 {\"t\":1194001,\"what\":\"route\",\"found\":true,\"cells\":1,\"road\":1,\"offroad\":0,\"goal\":[-17.5,-39.9]}",
+     "1170 {\"t\":1194001,\"what\":\"manoeuvre-skip\"}",
+     "1176 DROVE A KX308 excavator to -17.5,-39.9 -> true at -18.0,-40.2 | A trench right across the road for the pipe, a little deeper on the low side.",
+     "1545 {\"t\":1568667,\"what\":\"route\",\"found\":true,\"cells\":33,\"road\":2,\"offroad\":31,\"goal\":[-5,-64.8]}",
+     "1545 {\"t\":1568668,\"what\":\"manoeuvre-planning\"}",
+     "1545 {\"t\":1568668,\"what\":\"turn-start\",\"err\":1.46}",
+     "1545 {\"t\":1569075,\"what\":\"manoeuvre-failed\",\"exp\":70000,\"ms\":140,\"wall\":408}",
+     "1545 {\"t\":1569077,\"what\":\"manoeuvre-planning\"}",
+     "1545 {\"t\":1569104,\"what\":\"manoeuvre\",\"poses\":20,\"legs\":2,\"exp\":1787,\"ms\":4,\"wall\":28}",
+     "1548 {\"t\":1571734,\"what\":\"reverse\"}",
+     "1550 {\"t\":1573767,\"what\":\"forward\"}",
+     "1558 {\"t\":1581667,\"what\":\"manoeuvre-done\"}",
+     "1558 {\"t\":1581701,\"what\":\"route\",\"found\":true,\"cells\":13,\"road\":0,\"offroad\":13,\"goal\":[-5,-64.8]}",
+     "1558 {\"t\":1581701,\"what\":\"manoeuvre-planning\"}",
+     "1558 {\"t\":1581701,\"what\":\"turn-done\",\"legs\":0}",
+     "1558 {\"t\":1582108,\"what\":\"manoeuvre-failed\",\"exp\":70000,\"ms\":140,\"wall\":408}",
+     "1558 {\"t\":1582134,\"what\":\"route\",\"found\":true,\"cells\":13,\"road\":0,\"offroad\":13,\"goal\":[-5,-64.8]}",
+     "1561 {\"t\":1585402,\"what\":\"manoeuvre-planning\"}",
+     "1562 {\"t\":1585808,\"what\":\"manoeuvre-failed\",\"exp\":70000,\"ms\":140,\"wall\":407}",
+     "1562 {\"t\":1585810,\"what\":\"manoeuvre-skip\"}",
+     "1562 {\"t\":1585834,\"what\":\"route\",\"found\":true,\"cells\":1,\"road\":0,\"offroad\":1,\"goal\":[-5,-64.8]}",
+     "1562 {\"t\":1585834,\"what\":\"manoeuvre-skip\"}",
+     "1566 {\"t\":1590301,\"what\":\"route\",\"found\":true,\"cells\":1,\"road\":0,\"offroad\":1,\"goal\":[-5,-64.8]}",
+     "1572 DROVE A KX308 excavator to -5.0,-64.8 -> true at -5.2,-64.5 | The kx308 excavator stands on the line. Off it goes, beside the road.",
+     "1572 {\"t\":948867,\"what\":\"route\",\"found\":true,\"cells\":1,\"road\":0,\"offroad\":1,\"goal\":[-28.7,-52.6]}",
+     "1572 {\"t\":948867,\"what\":\"route\",\"found\":true,\"cells\":1,\"road\":0,\"offroad\":1,\"goal\":[-28.7,-52.6]}",
+     "1572 {\"t\":948867,\"what\":\"route\",\"found\":true,\"cells\":1,\"road\":0,\"offroad\":1,\"goal\":[-28.7,-52.6]}",
+     "1572 {\"t\":948867,\"what\":\"route\",\"found\":true,\"cells\":1,\"road\":0,\"offroad\":1,\"goal\":[-28.7,-52.6]}",
+     "1572 {\"t\":948867,\"what\":\"route\",\"found\":true,\"cells\":1,\"road\":0,\"offroad\":1,\"goal\":[-28.7,-52.6]}",
+     "1572 {\"t\":948867,\"what\":\"route\",\"found\":true,\"cells\":1,\"road\":0,\"offroad\":1,\"goal\":[-28.7,-52.6]}",
+     "1572 {\"t\":948867,\"what\":\"route\",\"found\":true,\"cells\":1,\"road\":0,\"offroad\":1,\"goal\":[-28.7,-52.6]}",
+     "1572 {\"t\":948867,\"what\":\"route\",\"found\":true,\"cells\":1,\"road\":0,\"offroad\":1,\"goal\":[-28.7,-52.6]}",
+     "1572 {\"t\":948867,\"what\":\"route\",\"found\":true,\"cells\":1,\"road\":0,\"offroad\":1,\"goal\":[-28.7,-52.6]}",
+     "1572 {\"t\":948867,\"what\":\"route\",\"found\":true,\"cells\":1,\"road\":0,\"offroad\":1,\"goal\":[-28.7,-52.6]}",
+     "1572 {\"t\":1596568,\"what\":\"wide-leg\",\"room\":0.5,\"pts\":6,\"looks\":2}",
+     "1572 {\"t\":948867,\"what\":\"route\",\"found\":true,\"cells\":1,\"road\":0,\"offroad\":1,\"goal\":[-28.7,-52.6]}",
+     "1573 {\"t\":948867,\"what\":\"route\",\"found\":true,\"cells\":1,\"road\":0,\"offroad\":1,\"goal\":[-28.7,-52.6]}",
+     "1573 {\"t\":1596635,\"what\":\"route\",\"found\":true,\"cells\":184,\"road\":98,\"offroad\":86,\"goal\":[-35.4,-49.4]}",
+     "1573 {\"t\":948867,\"what\":\"route\",\"found\":true,\"cells\":1,\"road\":0,\"offroad\":1,\"goal\":[-28.7,-52.6]}",
+     "1573 {\"t\":1596668,\"what\":\"edge-route\",\"gate\":[87.4,-57.5],\"road\":false}",
+     "1573 {\"t\":948867,\"what\":\"route\",\"found\":true,\"cells\":1,\"road\":0,\"offroad\":1,\"goal\":[-28.7,-52.6]}",
+     "1573 {\"t\":1596680,\"what\":\"gap\",\"through\":-1,\"a\":{\"x\":78,\"z\":-30.35,\"h\":-1.5707963267948966},\"b\":{\"x\":68,\"z\":-30.35,\"h\":-1.5707963267948966},\"c\":{\"x\":19,\"z\":-30.35,\"h\":-1.57079",
+     "1624 {\"t\":1647602,\"what\":\"manoeuvre-planning\"}",
+     "1624 {\"t\":1647602,\"what\":\"turn-start\",\"err\":-1.3}",
+     "1624 {\"t\":1647668,\"what\":\"loop-none\",\"to\":[288.3,-35.3]}",
+     "1624 {\"t\":1647735,\"what\":\"rig-loop\",\"len\":54.4}",
+     "1642 {\"t\":1666068,\"what\":\"manoeuvre-done\"}",
+     "1642 {\"t\":1666136,\"what\":\"wide-leg\",\"room\":4.6,\"pts\":4,\"looks\":1}",
+     "1642 {\"t\":1666137,\"what\":\"loop-none\",\"to\":[270.1,-20.8]}",
+     "1642 {\"t\":1666138,\"what\":\"manoeuvre-planning\"}",
+     "1642 {\"t\":1666138,\"what\":\"reverse-leg\",\"leg\":30.9}",
+     "1642 {\"t\":1666170,\"what\":\"rig-loop\",\"len\":77.9}",
+     "1664 {\"t\":1688233,\"what\":\"manoeuvre-done\"}",
+     "1664 {\"t\":1688270,\"what\":\"wide-same\",\"pts\":3,\"len\":124,\"other\":124}",
+     "1664 {\"t\":1688270,\"what\":\"turn-done\",\"legs\":1}",
+     "1676 {\"t\":1699734,\"what\":\"route\",\"found\":true,\"cells\":64,\"road\":53,\"offroad\":11,\"goal\":[78,-30.4]}",
+     "1676 {\"t\":1699734,\"what\":\"edge-route\",\"gate\":[86.8,2.6],\"road\":true}",
+     "1680 {\"t\":1703734,\"what\":\"route\",\"found\":true,\"cells\":31,\"road\":7,\"offroad\":24,\"goal\":[78,-30.4]}",
+     "1680 {\"t\":1703735,\"what\":\"edge-route\",\"gate\":[87.4,-7.5],\"road\":false}",
+     "1680 {\"t\":1703735,\"what\":\"manoeuvre-planning\"}",
+     "1680 {\"t\":1703768,\"what\":\"loop-none\",\"to\":[78,-30.4]}",
+     "1680 {\"t\":1703835,\"what\":\"rig-loop\",\"len\":43.8}",
+     "1695 {\"t\":1718833,\"what\":\"manoeuvre-done\"}",
+     "1700 {\"t\":1723600,\"what\":\"manoeuvre-done\"}",
+     "1715 {\"t\":1739333,\"what\":\"manoeuvre-done\"}",
+     "1715 {\"t\":1739467,\"what\":\"route\",\"found\":true,\"cells\":79,\"road\":56,\"offroad\":23,\"goal\":[-35.4,-49.4]}",
+     "1718 {\"t\":1742372,\"what\":\"loop-none\",\"to\":[-7.4,-30.2]}",
+     "1718 {\"t\":1742372,\"what\":\"manoeuvre-planning\"}",
+     "1718 {\"t\":1742372,\"what\":\"corner-plan\",\"turn\":0.41,\"short\":false}",
+     "1718 {\"t\":1742542,\"what\":\"rig-plan\",\"poses\":18,\"exp\":12,\"ms\":47,\"wall\":141}",
+     "1725 {\"t\":1748933,\"what\":\"manoeuvre-done\"}",
+     "1725 {\"t\":1748967,\"what\":\"route\",\"found\":true,\"cells\":37,\"road\":18,\"offroad\":19,\"goal\":[-35.4,-49.4]}",
+     "1725 {\"t\":1748969,\"what\":\"loop-none\",\"to\":[-35.4,-49.4]}",
+     "1725 {\"t\":1748969,\"what\":\"manoeuvre-planning\"}",
+     "1725 {\"t\":1749375,\"what\":\"manoeuvre-failed\",\"exp\":70000,\"ms\":140,\"wall\":406}",
+     "1730 {\"t\":1753711,\"what\":\"rig-plan\",\"poses\":33,\"exp\":4586,\"ms\":1605,\"wall\":4266}",
+     "1745 {\"t\":1769167,\"what\":\"reverse\"}",
+     "1748 {\"t\":1771767,\"what\":\"manoeuvre-done\"}",
+     "1753 DROVE A concrete mixer truck to -35.4,-49.4 -> true at -35.4,-49.8 | The kx308 excavator stands on the line. Off it goes, beside the road."
+    ]
+   },
+   "climbs": [
+    {
+     "v": "A bulldozer",
+     "dir": "in",
+     "at": [
+      63.3,
+      -162.2
+     ],
+     "s": 7.1,
+     "still": 0.47,
+     "in": {
+      "shin in body_black": {
+       "s": 0.033,
+       "cm": 5,
+       "u": [
+        0.6,
+        0.6
+       ]
+      },
+      "thigh in body_console_grey": {
+       "s": 0.066,
+       "cm": 3.5,
+       "u": [
+        0.69,
+        0.7
+       ]
+      }
+     }
+    },
+    {
+     "v": "A bulldozer",
+     "dir": "out",
+     "at": [
+      -14.4,
+      -36.4
+     ],
+     "s": 6.53,
+     "still": 0.47,
+     "in": {
+      "thigh in body_console_grey": {
+       "s": 0.396,
+       "cm": 6.9,
+       "u": [
+        0.25,
+        0.38
+       ]
+      },
+      "thigh in body_bits": {
+       "s": 0.033,
+       "cm": 3.5,
+       "u": [
+        0.26,
+        0.26
+       ]
+      },
+      "trunk in body_bits": {
+       "s": 0.561,
+       "cm": 5.7,
+       "u": [
+        0.28,
+        0.37
+       ]
+      },
+      "trunk in body_console_grey": {
+       "s": 0.396,
+       "cm": 6.9,
+       "u": [
+        0.31,
+        0.35
+       ]
+      }
+     }
+    },
+    {
+     "v": "A bulldozer",
+     "dir": "in",
+     "at": [
+      -16.9,
+      -38.9
+     ],
+     "s": 7.07,
+     "still": 0.13,
+     "in": {
+      "thigh in body_console_grey": {
+       "s": 0.132,
+       "cm": 4.4,
+       "u": [
+        0.69,
+        0.71
+       ]
+      },
+      "thigh in body_bits": {
+       "s": 0.033,
+       "cm": 3.2,
+       "u": [
+        0.7,
+        0.7
+       ]
+      }
+     }
+    },
+    {
+     "v": "A bulldozer",
+     "dir": "out",
+     "at": [
+      -33.6,
+      -48.5
+     ],
+     "s": 9.17,
+     "still": 3.07,
+     "in": {
+      "thigh in body_black": {
+       "s": 0.033,
+       "cm": 4,
+       "u": [
+        0.38,
+        0.38
+       ]
+      }
+     }
+    },
+    {
+     "v": "A bulldozer",
+     "dir": "in",
+     "at": [
+      -35.1,
+      -45.3
+     ],
+     "s": 7.63,
+     "still": 0.63,
+     "in": {
+      "shin in body_black": {
+       "s": 0.033,
+       "cm": 5,
+       "u": [
+        0.6,
+        0.6
+       ]
+      },
+      "thigh in body_console_grey": {
+       "s": 0.033,
+       "cm": 5,
+       "u": [
+        0.6,
+        0.6
+       ]
+      },
+      "shin in body_console_grey": {
+       "s": 0.066,
+       "cm": 3.7,
+       "u": [
+        0.61,
+        0.62
+       ]
+      }
+     }
+    },
+    {
+     "v": "A bulldozer",
+     "dir": "out",
+     "at": [
+      -41.4,
+      -34.4
+     ],
+     "s": 9.23,
+     "still": 3.03,
+     "in": {
+      "thigh in body_black": {
+       "s": 0.099,
+       "cm": 4.1,
+       "u": [
+        0.38,
+        0.43
+       ]
+      }
+     }
+    },
+    {
+     "v": "A motor grader with a 14 ft moldboard",
+     "dir": "in",
+     "at": [
+      55.7,
+      -162
+     ],
+     "s": 5.97,
+     "still": 0.47,
+     "in": {
+      "thigh in body_steel": {
+       "s": 0.033,
+       "cm": 4.7,
+       "u": [
+        0.25,
+        0.25
+       ]
+      },
+      "shin in body_console_grey": {
+       "s": 0.066,
+       "cm": 5,
+       "u": [
+        0.96,
+        0.96
+       ]
+      }
+     }
+    },
+    {
+     "v": "A motor grader with a 14 ft moldboard",
+     "dir": "out",
+     "at": [
+      -34,
+      -48.6
+     ],
+     "s": 7.3,
+     "still": 2.83,
+     "in": {
+      "shin in body_console_grey": {
+       "s": 0.033,
+       "cm": 5,
+       "u": [
+        0,
+        0
+       ]
+      }
+     }
+    },
+    {
+     "v": "A motor grader with a 14 ft moldboard",
+     "dir": "in",
+     "at": [
+      -35.3,
+      -45.3
+     ],
+     "s": 5.87,
+     "still": 0.27,
+     "in": {
+      "thigh in body_steel": {
+       "s": 0.066,
+       "cm": 4.5,
+       "u": [
+        0.24,
+        0.27
+       ]
+      },
+      "shin in body_steel": {
+       "s": 0.033,
+       "cm": 3.7,
+       "u": [
+        0.25,
+        0.25
+       ]
+      },
+      "thigh in body_frame_dark": {
+       "s": 0.033,
+       "cm": 4.3,
+       "u": [
+        0.39,
+        0.39
+       ]
+      },
+      "shin in body_console_grey": {
+       "s": 0.066,
+       "cm": 5,
+       "u": [
+        0.96,
+        0.97
+       ]
+      }
+     }
+    },
+    {
+     "v": "A motor grader with a 14 ft moldboard",
+     "dir": "out",
+     "at": [
+      -26.2,
+      -63.3
+     ],
+     "s": 7.33,
+     "still": 2.9,
+     "in": {
+      "shin in body_console_grey": {
+       "s": 0.033,
+       "cm": 5,
+       "u": [
+        0.03,
+        0.03
+       ]
+      }
+     }
+    },
+    {
+     "v": "A mountain bike",
+     "dir": "in",
+     "at": [
+      -4.5,
+      -42.6
+     ],
+     "s": 3.4,
+     "still": 0.23,
+     "in": {}
+    },
+    {
+     "v": "A mountain bike",
+     "dir": "out",
+     "at": [
+      -6.2,
+      -50.1
+     ],
+     "s": 3.23,
+     "still": 0.13,
+     "in": {}
+    },
+    {
+     "v": "A KX308 excavator",
+     "dir": "in",
+     "at": [
+      83.6,
+      -162.6
+     ],
+     "s": 6.47,
+     "still": 1.47,
+     "in": {}
+    },
+    {
+     "v": "A KX308 excavator",
+     "dir": "out",
+     "at": [
+      -16.3,
+      -31.4
+     ],
+     "s": 5.8,
+     "still": 1.6,
+     "in": {}
+    },
+    {
+     "v": "A KX308 excavator",
+     "dir": "in",
+     "at": [
+      -18.6,
+      -30.5
+     ],
+     "s": 6.27,
+     "still": 1.43,
+     "in": {}
+    },
+    {
+     "v": "A KX308 excavator",
+     "dir": "out",
+     "at": [
+      -32,
+      -54.2
+     ],
+     "s": 5.7,
+     "still": 1.5,
+     "in": {
+      "shin in house_frame_dark": {
+       "s": 0.033,
+       "cm": 3,
+       "u": [
+        0.68,
+        0.68
+       ]
+      }
+     }
+    },
+    {
+     "v": "A KX308 excavator",
+     "dir": "in",
+     "at": [
+      -32.3,
+      -56.7
+     ],
+     "s": 12.07,
+     "still": 2.6,
+     "in": {
+      "thigh in body_track": {
+       "s": 0.693,
+       "cm": 6.9,
+       "u": [
+        0.03,
+        0.03
+       ]
+      },
+      "thigh in body_frame_dark": {
+       "s": 1.023,
+       "cm": 6.9,
+       "u": [
+        0.03,
+        0.03
+       ]
+      },
+      "shin in body_frame_dark": {
+       "s": 0.099,
+       "cm": 5,
+       "u": [
+        0.03,
+        0.03
+       ]
+      },
+      "shin in body_paint_yellow": {
+       "s": 0.264,
+       "cm": 5,
+       "u": [
+        0.03,
+        0.03
+       ]
+      },
+      "shin in body_track": {
+       "s": 0.066,
+       "cm": 5,
+       "u": [
+        0.03,
+        0.03
+       ]
+      },
+      "thigh in A KX308 excavator": {
+       "s": 0.198,
+       "cm": 6.9,
+       "u": [
+        0.03,
+        0.03
+       ]
+      },
+      "thigh in body_paint_yellow": {
+       "s": 0.198,
+       "cm": 6.9,
+       "u": [
+        0.03,
+        0.03
+       ]
+      },
+      "trunk in body_track": {
+       "s": 0.957,
+       "cm": 12.5,
+       "u": [
+        0.03,
+        0.03
+       ]
+      },
+      "shin in body_steel": {
+       "s": 0.033,
+       "cm": 3.3,
+       "u": [
+        0.03,
+        0.03
+       ]
+      },
+      "thigh in wheel_SR_frame_dark": {
+       "s": 0.165,
+       "cm": 6.9,
+       "u": [
+        0.03,
+        0.03
+       ]
+      },
+      "thigh in wheel_SR_steel": {
+       "s": 0.099,
+       "cm": 6.9,
+       "u": [
+        0.03,
+        0.03
+       ]
+      },
+      "trunk in wheel_SR_frame_dark": {
+       "s": 0.099,
+       "cm": 8,
+       "u": [
+        0.03,
+        0.03
+       ]
+      },
+      "shin in wheel_SR_steel": {
+       "s": 0.099,
+       "cm": 5,
+       "u": [
+        0.03,
+        0.03
+       ]
+      },
+      "trunk in body_frame_dark": {
+       "s": 0.099,
+       "cm": 10.2,
+       "u": [
+        0.03,
+        0.03
+       ]
+      },
+      "shin in wheel_SR_frame_dark": {
+       "s": 0.033,
+       "cm": 5,
+       "u": [
+        0.03,
+        0.03
+       ]
+      },
+      "shin in wheel_SL_frame_dark": {
+       "s": 0.033,
+       "cm": 5,
+       "u": [
+        0.03,
+        0.03
+       ]
+      },
+      "thigh in wheel_SL_frame_dark": {
+       "s": 0.198,
+       "cm": 6.9,
+       "u": [
+        0.03,
+        0.03
+       ]
+      },
+      "thigh in wheel_SL_steel": {
+       "s": 0.099,
+       "cm": 6.9,
+       "u": [
+        0.03,
+        0.03
+       ]
+      },
+      "shin in wheel_SL_steel": {
+       "s": 0.165,
+       "cm": 5,
+       "u": [
+        0.03,
+        0.03
+       ]
+      }
+     }
+    },
+    {
+     "v": "A KX308 excavator",
+     "dir": "out",
+     "at": [
+      -28.6,
+      -53.9
+     ],
+     "s": 5.73,
+     "still": 1.37,
+     "in": {}
+    },
+    {
+     "v": "A KX308 excavator",
+     "dir": "in",
+     "at": [
+      -26.4,
+      -54.7
+     ],
+     "s": 6.27,
+     "still": 1.17,
+     "in": {}
+    },
+    {
+     "v": "A KX308 excavator",
+     "dir": "out",
+     "at": [
+      -11.2,
+      -43.5
+     ],
+     "s": 3.83,
+     "still": 0.57,
+     "in": {
+      "shin in house_console_grey": {
+       "s": 0.132,
+       "cm": 5,
+       "u": [
+        0.22,
+        0.25
+       ]
+      },
+      "shin in house_glass": {
+       "s": 0.132,
+       "cm": 5,
+       "u": [
+        0.24,
+        0.26
+       ]
+      },
+      "shin in house_black": {
+       "s": 0.066,
+       "cm": 5,
+       "u": [
+        0.25,
+        0.25
+       ]
+      },
+      "thigh in house_black": {
+       "s": 0.198,
+       "cm": 6.9,
+       "u": [
+        0.26,
+        0.29
+       ]
+      },
+      "thigh in house_console_grey": {
+       "s": 0.264,
+       "cm": 6.9,
+       "u": [
+        0.26,
+        0.3
+       ]
+      },
+      "thigh in house_glass": {
+       "s": 0.198,
+       "cm": 6.9,
+       "u": [
+        0.27,
+        0.32
+       ]
+      },
+      "trunk in house_black": {
+       "s": 0.099,
+       "cm": 7.1,
+       "u": [
+        0.3,
+        0.31
+       ]
+      },
+      "trunk in house_glass": {
+       "s": 0.132,
+       "cm": 12.5,
+       "u": [
+        0.3,
+        0.31
+       ]
+      },
+      "thigh in boom_frame_dark": {
+       "s": 0.858,
+       "cm": 6.9,
+       "u": [
+        0.41,
+        0.64
+       ]
+      },
+      "thigh in boom_paint_yellow": {
+       "s": 0.297,
+       "cm": 6.9,
+       "u": [
+        0.41,
+        0.63
+       ]
+      },
+      "thigh in boom_steel": {
+       "s": 0.726,
+       "cm": 6.9,
+       "u": [
+        0.42,
+        0.61
+       ]
+      },
+      "thigh in house_steel": {
+       "s": 0.693,
+       "cm": 6.9,
+       "u": [
+        0.43,
+        0.61
+       ]
+      },
+      "trunk in boom_rubber": {
+       "s": 0.561,
+       "cm": 6.8,
+       "u": [
+        0.47,
+        0.61
+       ]
+      },
+      "shin in boom_paint_yellow": {
+       "s": 0.033,
+       "cm": 5,
+       "u": [
+        0.48,
+        0.48
+       ]
+      },
+      "shin in A KX308 excavator": {
+       "s": 0.396,
+       "cm": 5,
+       "u": [
+        0.48,
+        0.6
+       ]
+      },
+      "thigh in house_paint_yellow": {
+       "s": 0.528,
+       "cm": 6.9,
+       "u": [
+        0.48,
+        0.65
+       ]
+      },
+      "trunk in boom_paint_yellow": {
+       "s": 1.122,
+       "cm": 12.5,
+       "u": [
+        0.49,
+        0.8
+       ]
+      },
+      "thigh in A KX308 excavator": {
+       "s": 0.165,
+       "cm": 6.9,
+       "u": [
+        0.6,
+        0.64
+       ]
+      },
+      "trunk in A KX308 excavator": {
+       "s": 1.155,
+       "cm": 12.5,
+       "u": [
+        0.65,
+        0.85
+       ]
+      }
+     }
+    },
+    {
+     "v": "A KX308 excavator",
+     "dir": "in",
+     "at": [
+      -7.9,
+      -45.1
+     ],
+     "s": 4.9,
+     "still": 0.87,
+     "in": {
+      "shin in house_frame_dark": {
+       "s": 0.231,
+       "cm": 5,
+       "u": [
+        0.15,
+        0.19
+       ]
+      },
+      "thigh in house_black": {
+       "s": 0.033,
+       "cm": 6.9,
+       "u": [
+        0.17,
+        0.17
+       ]
+      },
+      "trunk in house_steel": {
+       "s": 0.066,
+       "cm": 7.5,
+       "u": [
+        0.17,
+        0.17
+       ]
+      },
+      "shin in house_black": {
+       "s": 0.033,
+       "cm": 5,
+       "u": [
+        0.17,
+        0.17
+       ]
+      },
+      "thigh in house_glass": {
+       "s": 0.033,
+       "cm": 3.9,
+       "u": [
+        0.17,
+        0.17
+       ]
+      },
+      "shin in house_console_grey": {
+       "s": 0.099,
+       "cm": 5,
+       "u": [
+        0.73,
+        0.74
+       ]
+      },
+      "shin in house_paint_yellow": {
+       "s": 0.033,
+       "cm": 5,
+       "u": [
+        0.74,
+        0.74
+       ]
+      }
+     }
+    },
+    {
+     "v": "A KX308 excavator",
+     "dir": "out",
+     "at": [
+      -15.1,
+      -34.3
+     ],
+     "s": 5.8,
+     "still": 1.47,
+     "in": {}
+    },
+    {
+     "v": "A KX308 excavator",
+     "dir": "in",
+     "at": [
+      -14.3,
+      -32.1
+     ],
+     "s": 6.3,
+     "still": 1.37,
+     "in": {}
+    },
+    {
+     "v": "A KX308 excavator",
+     "dir": "out",
+     "at": [
+      -37.7,
+      -43.5
+     ],
+     "s": 5.83,
+     "still": 1.47,
+     "in": {}
+    },
+    {
+     "v": "A KX308 excavator",
+     "dir": "in",
+     "at": [
+      -39.9,
+      -42.5
+     ],
+     "s": 8.43,
+     "still": 3.37,
+     "in": {}
+    },
+    {
+     "v": "A KX308 excavator",
+     "dir": "out",
+     "at": [
+      -17.7,
+      -41.1
+     ],
+     "s": 5.8,
+     "still": 1.63,
+     "in": {}
+    },
+    {
+     "v": "A KX308 excavator",
+     "dir": "in",
+     "at": [
+      -15.5,
+      -42.4
+     ],
+     "s": 6.5,
+     "still": 1.4,
+     "in": {}
+    },
+    {
+     "v": "A KX308 excavator",
+     "dir": "out",
+     "at": [
+      -5.7,
+      -63.6
+     ],
+     "s": 5.83,
+     "still": 1.67,
+     "in": {}
+    },
+    {
+     "v": "A concrete mixer truck",
+     "dir": "in",
+     "at": [
+      180.9,
+      -60.8
+     ],
+     "s": 5.23,
+     "still": 0.33,
+     "in": {
+      "shin in body_steel": {
+       "s": 0.033,
+       "cm": 3.4,
+       "u": [
+        0.4,
+        0.4
+       ]
+      },
+      "shin in body_paint_white": {
+       "s": 0.033,
+       "cm": 3.6,
+       "u": [
+        0.41,
+        0.41
+       ]
+      }
+     }
+    },
+    {
+     "v": "A concrete mixer truck",
+     "dir": "out",
+     "at": [
+      -37.3,
+      -49.8
+     ],
+     "s": 5,
+     "still": 0.73,
+     "in": {
+      "thigh in body_paint_white": {
+       "s": 0.033,
+       "cm": 6.9,
+       "u": [
+        0.64,
+        0.64
+       ]
+      },
+      "shin in body_steel": {
+       "s": 0.066,
+       "cm": 3.6,
+       "u": [
+        0.64,
+        0.65
+       ]
+      }
+     }
+    }
+   ],
+   "touch": {
+    "town": {},
+    "he": 6.58,
+    "veh": 0.03,
+    "other": 0,
+    "walked": 2593,
+    "ev": [
+     "he -33.4,-54 2.3 12.5",
+     "he -8.3,-44.8 2.13 12.5",
+     "he -14.6,-37.4 0.8 6.9",
+     "he -8.5,-44.6 0.23 7.5",
+     "he -14.4,-37.2 0.13 4.4",
+     "he -34.4,-48 0.13 5"
+    ],
+    "cab": [
+     "boarding  shin house_seat < vglb:house < A KX308 excavator < A KX308 excava 1.97 5",
+     "seated  thigh unnamed BufferGeometry in the scene 1.2 6.9",
+     "climbing out  trunk A KX308 excavator < A KX308 excavator 0.93 12.5",
+     "climbing out  trunk body_console_grey < vglb:body < A bulldozer < A bulldozer 0.8 6.9"
+    ],
+    "on": [
+     "A KX308 excavator | culvert pipe < culvert pipe < road drain | -22.63,0.84,-43.01 | 6.9 | 0.03 | thing at -25.09,1.58,-44.27 | 6.47x0.8x3.93 | undefined | body | vehicle A KX308 excavator driven | Bringing the excavator to the drain",
+     "A KX308 excavator | culvert pipe < culvert pipe < road drain | -22.63,0.84,-43.01 | 6.9 | 0.03 | thing at -25.09,1.58,-44.27 | 6.47x0.8x3.93 | undefined | body | vehicle A KX308 excavator driven | Bringing the excavator to the drain"
+    ]
+   },
+   "alone": true
+  }
+ }
+}

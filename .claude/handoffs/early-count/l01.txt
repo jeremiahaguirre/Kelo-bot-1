@@ -1,0 +1,38 @@
+garage:tires pickup
+garage:tires truck
+garage:hydraulics excavator
+garage:oil pickup
+garage:brakes truck
+garage:body pickup
+drive:pickup truck
+drive:motor grader with a 14 f
+garage to the end:engine mixer
+garage:body KX308 excavator
+fuel:concrete mixer truck
+fuel:heavy wrecker tow truck
+garage:tires mountain bike
+fuel:low-loader: a heavy-haul
+fuel:bulldozer
+skill:driving the bulldozer
+skill:driving the motor grader
+skill:flying the helicopter
+skill:riding the e-scooter
+garage:oil truck
+garage:battery pickup
+drive:dump truck
+drive:concrete mixer truck
+drive:mountain bike
+drive:low-loader: a heavy-haul
+garage to the end:engine wrecker
+garage:hydraulics dump truck
+fuel:pickup truck
+fuel:KX308 excavator
+garage:brakes concrete mixer truck
+garage:body concrete mixer truck
+parts:to the shop
+skill:driving the concrete mixer truck
+skill:driving the pickup truck
+skill:flying the hot-air balloon
+skill:running the asphalt paver
+garage:tires mixer
+garage:oil excavator

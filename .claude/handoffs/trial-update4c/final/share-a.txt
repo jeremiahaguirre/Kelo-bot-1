@@ -1,0 +1,46 @@
+farm2:haul round bales
+farm2:haul grain to sell
+farm2:haul square bales
+farm2:move herd in
+farm2:sell a calf
+farm2:ship cattle
+farm2:receive cattle
+farm:his own year
+farm2:SprayOrchard apple
+farm2:ted
+farm2:harvest potato
+farm2:harvest carrot
+farm2:sell at the stand
+farm2:house:meal
+farm2:SprayOrchard cherry
+farm2:Pick cherry
+farm2:till
+farm2:plant
+farm2:close the drip
+farm2:harvest bean
+farm2:scout
+farm2:house:stove
+farm2:house:shower
+farm2:house:desk
+farm2:coop:muck
+farm2:milk:wash
+farm2:hay:probe
+farm2:shed:grease
+farm2:rake
+farm2:bale round
+farm2:bale square
+farm2:cultivate
+farm2:open the drip
+farm2:bed the stalls
+farm2:dead hens
+farm2:calving pen
+farm2:unload, dry and mill
+farm2:coop:tend
+farm2:shed:sharpen
+farm2:mow
+farm2:harvest squash
+farm2:treat
+farm2:house:rest
+farm2:milk:check
+farm2:pack:rotate
+farm2:shed:sweep

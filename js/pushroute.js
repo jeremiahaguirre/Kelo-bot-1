@@ -7,7 +7,8 @@
 // round the corners where they fit. It is searched a few milliseconds at a time (he stands holding the tool until
 // it is ready) and followed exactly. No way found: he walks as he used to.
 
-const PUSH_ROUTE = { slice: 3, step: 0.6, dirs: 24, cell: 0.4, off: 7, nodes: 14000, quick: 1500, first: 200, stopsFrom: 20, sweep: 0.08, room: 0.04, body: 0.16, turnCost: 0.6, backCost: 2.2, backPace: 0.55, accel: 2.4, yawAccel: 4 };
+const PUSH_ROUTE = { slice: 3, step: 0.6, dirs: 24, cell: 0.4, off: 7, nodes: 14000, quick: 1500, first: 200, stopsFrom: 20, sweep: 0.08, room: 0.04, body: 0.16, tool: 0.42, turnCost: 0.6, backCost: 2.2, backPace: 0.55, accel: 2.4, yawAccel: 4 };
+const PUSH_NONE = { tries: 4, ms: 1200, over: 20000 }, pushRouteNo = { x: NaN, z: NaN, n: 0, at: 0 };   // (looked for again so often, after so long; a new time from `over` on)
 let pushRoute = null;                       // { x, z, plan (searching), pieces, i, s, v, w, none }
 let pushRouteFace = null;                   // { x, z, ry }: which way he has to face when he gets there (js/chores.js choreStand)
 
@@ -16,7 +17,7 @@ function pushRouteHeld() { return pushHeld || (typeof trolleyHeld === 'function'
 function pushRouteAim(x, z, ry) { pushRouteFace = pushRouteHeld() ? { x, z, ry } : null; }
 function pushRouteOn() {
       const R = pushRoute, t = state.targetPos;
-      return Boolean(R && pushRouteHeld() && !R.none && R.x === t.x && R.z === t.z && (R.plan || R.i < R.pieces.length));
+      return Boolean(R && pushRouteHeld() && R.x === t.x && R.z === t.z && (R.none ? pushRouteNo.n <= PUSH_NONE.tries : R.plan || R.i < R.pieces.length));   // (waiting for a way to open is being under way)
     }
 
 // Is there room for him and what he holds, standing at (x, z) facing h? The tool is a row of circles ahead of him.
@@ -24,7 +25,9 @@ function pushRouteOn() {
 // (`without`: boxes that will not be there by then, the load's own)
 // (`body`: so much further his own body keeps from the squares of what is drawn, js/solid.js: their middles may lie half a square behind the face, and
 // a route is followed exactly, nothing slides him along it. The tool too: the roller went 3 cm into the railway's edge, BUG-742. On his way past the parked snowmobile the last check took every step back, for good, BUG-513)
-function pushRouteRoom(T, from, target, without = [], body = 0) {
+// (`tool`: the same for what he pushes. The squares count 0.25 smaller than they are, for his slim body; the roller planned by that went over the railway platform's edge, 45 cm
+// deep, BUG-805. Its true room first; only where there is no such way the closer one of before)
+function pushRouteRoom(T, from, target, without = [], body = 0, tool = body) {
       const half = T.wide / 2 * PUSH_U, far = T.hold + T.long * PUSH_U, r = half * 1.06 + PUSH_ROUTE.room;
       const circles = [[0, KELO_RADIUS]];
       const first = T.hold + half * 0.6, last = far - half * 0.35, n = Math.max(1, Math.ceil((last - first) / (half * 0.9)));
@@ -32,13 +35,14 @@ function pushRouteRoom(T, from, target, without = [], body = 0) {
       const S = 4, buckets = new Map(), lims = new Map(), sin0 = Math.sin(from.h), cos0 = Math.cos(from.h);
       for (const o of worldObstacles) {
         if (without.includes(o) || (typeof obstacleHoldsTarget === 'function' && obstacleHoldsTarget(o, target))) continue;
-        const reach = (o.hw === undefined ? Math.max(0, o.r || 0) : Math.hypot(o.hw, o.hd || 0)) + 0.8, need = (k, q) => (o.drawn ? q + body : q);
+        const reach = (o.hw === undefined ? Math.max(0, o.r || 0) : Math.hypot(o.hw, o.hd || 0)) + 0.8, need = (k, q) => (o.drawn ? q + (k ? tool : body) : q);
         let deep = null;
         if (Math.hypot(o.x - from.x, o.z - from.z) < reach + far) circles.forEach(([d, q], k) => {
           const e = obstacleProbe(o, from.x + sin0 * d, from.z + cos0 * d).d;
           if (e < need(k, q)) { deep = deep || circles.map((c, i) => need(i, c[1])); deep[k] = Math.min(deep[k], e - 0.01); }
         });
-        if (deep) lims.set(o, Math.min(...deep.map((e, k) => e - need(k, circles[k][1]))));
+        // (his body and the tool each their own: a tool close to a thing at the start let his body come as much closer to it)
+        if (deep) { const L = deep.map((e, k) => e - need(k, circles[k][1])); lims.set(o, [L[0], Math.min(...L.slice(1))]); }
         for (let i = Math.floor((o.x - reach) / S); i <= Math.floor((o.x + reach) / S); i++) for (let j = Math.floor((o.z - reach) / S); j <= Math.floor((o.z + reach) / S); j++) {
           const key = i * 100003 + j, b = buckets.get(key);
           if (b) b.push(o); else buckets.set(key, [o]);
@@ -46,9 +50,10 @@ function pushRouteRoom(T, from, target, without = [], body = 0) {
       }
       return (x, z, h) => {
         const s = Math.sin(h), c = Math.cos(h);
-        for (const [d, q] of circles) {
+        for (let k = 0; k < circles.length; k++) {
+          const [d, q] = circles[k], more = k ? tool : body;
           const px = x + s * d, pz = z + c * d, b = buckets.get(Math.floor(px / S) * 100003 + Math.floor(pz / S));
-          if (b) for (const o of b) if (obstacleProbe(o, px, pz).d < q + (o.drawn ? body : 0) + (lims.get(o) || 0)) return false;
+          if (b) for (const o of b) if (obstacleProbe(o, px, pz).d < q + (o.drawn ? more : 0) + (lims.has(o) ? lims.get(o)[k ? 1 : 0] : 0)) return false;
         }
         return true;
       };
@@ -199,7 +204,7 @@ const PUSH_STOPS = [{ x: -2, z: -30 }, { x: 18.2, z: -30 }, { x: 42, z: -28.5 },
 // Straight there; else by one or two of those stops, the shortest way first; else the same from the other end; else once more with all the patience it takes
 // (`tryOut`: only looking, js/heavygoods.js tries several places: not that last one, and without these boxes)
 function* pushRoutePlan(T, from, target, face, tryOut = null) {
-      let room = pushRouteRoom(T, from, target, tryOut || [], PUSH_ROUTE.body);
+      let room;
       const leg = function* (a, b, face, nodes) {
         if (typeof pathLegAhead === 'function') yield* pathLegAhead(a, b);
         const partial0 = currentPathPartial, way = findPath(a, b), partial = currentPathPartial;
@@ -230,8 +235,9 @@ function* pushRoutePlan(T, from, target, face, tryOut = null) {
       // (a way there is, is mostly found at once: a little patience for all of them first, then more)
       let by = null;
       // (with room for his body beside what is drawn; no way like that: as near as he can stand)
-      for (const [nodes, body] of [[PUSH_ROUTE.first, 1], [PUSH_ROUTE.first, 0], [PUSH_ROUTE.quick, 0]]) {
-        if (!by && !body) room = pushRouteRoom(T, from, target, tryOut || []);
+      const B = PUSH_ROUTE.body, W = PUSH_ROUTE.tool;
+      for (const [nodes, body, tool] of [[PUSH_ROUTE.first, B, W], [PUSH_ROUTE.quick, B, W], [PUSH_ROUTE.first, B, B], [PUSH_ROUTE.first, 0, 0], [PUSH_ROUTE.quick, 0, 0]]) {
+        if (!by) room = pushRouteRoom(T, from, target, tryOut || [], body, tool);
         if (!by) by = yield* find(from, target, face, nodes);
         // (out of a corner it was steered into: the way in, looked for from the other end and gone backwards)
         if (!by && face && T.long > 2) {
@@ -264,6 +270,15 @@ function pushRouteTakeKept(t, held, from, signature) {
       return K && K.x === t.x && K.z === t.z && K.held === held && K.signature === signature && Math.hypot(K.from.x - from.x, K.from.z - from.z) < 1e-3 && Math.abs(keloMotionWrap(K.from.h - from.h)) < 1e-3 ? K.plan : null;
     }
 
+// True while he waits for a way to open
+function pushRouteNone(R, t, dt) {
+      const N = pushRouteNo, now = performance.now();
+      if (!(Math.hypot(N.x - t.x, N.z - t.z) < 0.01) || now - N.at > PUSH_NONE.over) Object.assign(N, { x: t.x, z: t.z, n: 0 });
+      if (R.waited === undefined) { R.waited = 0; N.at = now; N.n++; }
+      if (N.n > PUSH_NONE.tries) return false;
+      if ((R.waited += dt * 1000) > PUSH_NONE.ms) R.again = true;   // (looked for anew with the next step)
+      return true;
+    }
 // js/motion.js keloLocomote: one step of pushing. Null: nothing of his to push, or no route; he walks as usual.
 function pushRouteStep(m, p, dt) {
       const held = pushRouteHeld();
@@ -277,6 +292,7 @@ function pushRouteStep(m, p, dt) {
         // his pace began at nothing with every step, 2 cm a second, and he gave the paving up at the road's end, BUG-659)
         else if (!(R.from && Math.hypot(p.x - R.from[0], p.z - R.from[1]) > 0.5 * Math.hypot(R.px - R.from[0], R.pz - R.from[1]))) { Object.assign(R, R.before); R.v = R.w = 0; }
       }
+      if (R && R.again) R = null;
       const signature = obstacleSignature();
       // (one that is driven to its end stays so: planned again it had no way to face any more, and he spun with the cart)
       // (nor the last straight up to a thing or back from it, js/pushtools.js pushStraight: thrown away because something changed far
@@ -288,14 +304,16 @@ function pushRouteStep(m, p, dt) {
         const face = F && F.x === t.x && F.z === t.z ? F : null, from = { x: p.x, z: p.z, h: m.heading };
         R = pushRoute = { x: t.x, z: t.z, held, signature, i: 0, s: 0, v: m.speed, w: 0, pieces: [], plan: (face && pushRouteTakeKept(t, held, from, signature)) || pushRoutePlan(T, from, { x: goal.x, z: goal.z }, face) };
       }
-      if (R.none) return null;
+      // (no way for what he pushes: something that lies or passes there for a moment, mostly. He stands and looks again, a few times, before he goes on as on foot, which knows nothing
+      // of its width: on his own road he took the roller along the railway platform's edge that way, BUG-805)
+      if (R.none) return pushRouteNone(R, t, dt) ? still() : null;
       if (R.plan) {
         const t0 = Date.now();
         let q;
         do q = R.plan.next(); while (!q.done && Date.now() - t0 < PUSH_ROUTE.slice);
         if (!q.done) return still();
         R.plan = null;
-        if (!q.value) { R.none = true; return null; }
+        if (!q.value) { R.none = true; return pushRouteNone(R, t, dt) ? still() : null; }
         R.end = q.value.pop();
         R.pieces = q.value;
       }

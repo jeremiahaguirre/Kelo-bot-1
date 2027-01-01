@@ -1,0 +1,954 @@
+{
+ "road:new": {
+  "build": {
+   "r": "step 1 to 5, true",
+   "s": 1801.5,
+   "title": "Build a 16 m paved road: pouring the headwalls",
+   "says": "Forms at each end of the pipe, chute down, pour. The headwalls hold the fill and stop the water washing it out.",
+   "at": "-28,-42",
+   "free": true,
+   "climbs": [
+    {
+     "v": "A bulldozer",
+     "dir": "in",
+     "at": [
+      63.3,
+      -162.2
+     ],
+     "s": 7.1,
+     "still": 0.47,
+     "in": {
+      "shin in body_black": {
+       "s": 0.033,
+       "cm": 5,
+       "u": [
+        0.6,
+        0.6
+       ]
+      },
+      "thigh in body_console_grey": {
+       "s": 0.066,
+       "cm": 3.5,
+       "u": [
+        0.69,
+        0.7
+       ]
+      }
+     }
+    },
+    {
+     "v": "A bulldozer",
+     "dir": "out",
+     "at": [
+      -14.4,
+      -36.4
+     ],
+     "s": 6.53,
+     "still": 0.47,
+     "in": {
+      "thigh in body_console_grey": {
+       "s": 0.396,
+       "cm": 6.9,
+       "u": [
+        0.25,
+        0.38
+       ]
+      },
+      "thigh in body_bits": {
+       "s": 0.033,
+       "cm": 3.5,
+       "u": [
+        0.26,
+        0.26
+       ]
+      },
+      "trunk in body_bits": {
+       "s": 0.561,
+       "cm": 5.7,
+       "u": [
+        0.28,
+        0.37
+       ]
+      },
+      "trunk in body_console_grey": {
+       "s": 0.396,
+       "cm": 6.9,
+       "u": [
+        0.31,
+        0.35
+       ]
+      }
+     }
+    },
+    {
+     "v": "A bulldozer",
+     "dir": "in",
+     "at": [
+      -16.9,
+      -38.9
+     ],
+     "s": 7.07,
+     "still": 0.13,
+     "in": {
+      "thigh in body_console_grey": {
+       "s": 0.132,
+       "cm": 4.4,
+       "u": [
+        0.69,
+        0.71
+       ]
+      },
+      "thigh in body_bits": {
+       "s": 0.033,
+       "cm": 3.2,
+       "u": [
+        0.7,
+        0.7
+       ]
+      }
+     }
+    },
+    {
+     "v": "A bulldozer",
+     "dir": "out",
+     "at": [
+      -33.6,
+      -48.5
+     ],
+     "s": 9.17,
+     "still": 3.07,
+     "in": {
+      "thigh in body_black": {
+       "s": 0.033,
+       "cm": 4,
+       "u": [
+        0.38,
+        0.38
+       ]
+      }
+     }
+    },
+    {
+     "v": "A bulldozer",
+     "dir": "in",
+     "at": [
+      -35.1,
+      -45.3
+     ],
+     "s": 7.63,
+     "still": 0.63,
+     "in": {
+      "shin in body_black": {
+       "s": 0.033,
+       "cm": 5,
+       "u": [
+        0.6,
+        0.6
+       ]
+      },
+      "thigh in body_console_grey": {
+       "s": 0.033,
+       "cm": 5,
+       "u": [
+        0.6,
+        0.6
+       ]
+      },
+      "shin in body_console_grey": {
+       "s": 0.066,
+       "cm": 3.7,
+       "u": [
+        0.61,
+        0.62
+       ]
+      }
+     }
+    },
+    {
+     "v": "A bulldozer",
+     "dir": "out",
+     "at": [
+      -41.4,
+      -34.4
+     ],
+     "s": 9.23,
+     "still": 3.03,
+     "in": {
+      "thigh in body_black": {
+       "s": 0.099,
+       "cm": 4.1,
+       "u": [
+        0.38,
+        0.43
+       ]
+      }
+     }
+    },
+    {
+     "v": "A motor grader with a 14 ft moldboard",
+     "dir": "in",
+     "at": [
+      55.7,
+      -162
+     ],
+     "s": 5.97,
+     "still": 0.47,
+     "in": {
+      "thigh in body_steel": {
+       "s": 0.033,
+       "cm": 4.7,
+       "u": [
+        0.25,
+        0.25
+       ]
+      },
+      "shin in body_console_grey": {
+       "s": 0.066,
+       "cm": 5,
+       "u": [
+        0.96,
+        0.96
+       ]
+      }
+     }
+    },
+    {
+     "v": "A motor grader with a 14 ft moldboard",
+     "dir": "out",
+     "at": [
+      -34,
+      -48.6
+     ],
+     "s": 7.3,
+     "still": 2.83,
+     "in": {
+      "shin in body_console_grey": {
+       "s": 0.033,
+       "cm": 5,
+       "u": [
+        0,
+        0
+       ]
+      }
+     }
+    },
+    {
+     "v": "A motor grader with a 14 ft moldboard",
+     "dir": "in",
+     "at": [
+      -35.3,
+      -45.3
+     ],
+     "s": 5.87,
+     "still": 0.27,
+     "in": {
+      "thigh in body_steel": {
+       "s": 0.066,
+       "cm": 4.5,
+       "u": [
+        0.24,
+        0.27
+       ]
+      },
+      "shin in body_steel": {
+       "s": 0.033,
+       "cm": 3.7,
+       "u": [
+        0.25,
+        0.25
+       ]
+      },
+      "thigh in body_frame_dark": {
+       "s": 0.033,
+       "cm": 4.3,
+       "u": [
+        0.39,
+        0.39
+       ]
+      },
+      "shin in body_console_grey": {
+       "s": 0.066,
+       "cm": 5,
+       "u": [
+        0.96,
+        0.97
+       ]
+      }
+     }
+    },
+    {
+     "v": "A motor grader with a 14 ft moldboard",
+     "dir": "out",
+     "at": [
+      -26.2,
+      -63.3
+     ],
+     "s": 7.33,
+     "still": 2.9,
+     "in": {
+      "shin in body_console_grey": {
+       "s": 0.033,
+       "cm": 5,
+       "u": [
+        0.03,
+        0.03
+       ]
+      }
+     }
+    },
+    {
+     "v": "A mountain bike",
+     "dir": "in",
+     "at": [
+      -4.5,
+      -42.6
+     ],
+     "s": 3.4,
+     "still": 0.23,
+     "in": {}
+    },
+    {
+     "v": "A mountain bike",
+     "dir": "out",
+     "at": [
+      -6.2,
+      -50.1
+     ],
+     "s": 3.23,
+     "still": 0.13,
+     "in": {}
+    },
+    {
+     "v": "A KX308 excavator",
+     "dir": "in",
+     "at": [
+      83.6,
+      -162.6
+     ],
+     "s": 6.47,
+     "still": 1.47,
+     "in": {}
+    },
+    {
+     "v": "A KX308 excavator",
+     "dir": "out",
+     "at": [
+      -16.3,
+      -31.4
+     ],
+     "s": 5.8,
+     "still": 1.6,
+     "in": {}
+    },
+    {
+     "v": "A KX308 excavator",
+     "dir": "in",
+     "at": [
+      -18.6,
+      -30.5
+     ],
+     "s": 6.27,
+     "still": 1.43,
+     "in": {}
+    },
+    {
+     "v": "A KX308 excavator",
+     "dir": "out",
+     "at": [
+      -32,
+      -54.2
+     ],
+     "s": 5.7,
+     "still": 1.5,
+     "in": {
+      "shin in house_frame_dark": {
+       "s": 0.033,
+       "cm": 3.2,
+       "u": [
+        0.68,
+        0.68
+       ]
+      }
+     }
+    },
+    {
+     "v": "A KX308 excavator",
+     "dir": "in",
+     "at": [
+      -32.3,
+      -56.7
+     ],
+     "s": 12.07,
+     "still": 2.6,
+     "in": {
+      "thigh in body_track": {
+       "s": 0.693,
+       "cm": 6.9,
+       "u": [
+        0.03,
+        0.03
+       ]
+      },
+      "thigh in body_frame_dark": {
+       "s": 1.023,
+       "cm": 6.9,
+       "u": [
+        0.03,
+        0.03
+       ]
+      },
+      "shin in body_frame_dark": {
+       "s": 0.099,
+       "cm": 5,
+       "u": [
+        0.03,
+        0.03
+       ]
+      },
+      "shin in body_paint_yellow": {
+       "s": 0.264,
+       "cm": 5,
+       "u": [
+        0.03,
+        0.03
+       ]
+      },
+      "shin in body_track": {
+       "s": 0.066,
+       "cm": 5,
+       "u": [
+        0.03,
+        0.03
+       ]
+      },
+      "thigh in A KX308 excavator": {
+       "s": 0.198,
+       "cm": 6.9,
+       "u": [
+        0.03,
+        0.03
+       ]
+      },
+      "thigh in body_paint_yellow": {
+       "s": 0.198,
+       "cm": 6.9,
+       "u": [
+        0.03,
+        0.03
+       ]
+      },
+      "trunk in body_track": {
+       "s": 0.957,
+       "cm": 12.5,
+       "u": [
+        0.03,
+        0.03
+       ]
+      },
+      "shin in body_steel": {
+       "s": 0.033,
+       "cm": 3.2,
+       "u": [
+        0.03,
+        0.03
+       ]
+      },
+      "thigh in wheel_SR_frame_dark": {
+       "s": 0.165,
+       "cm": 6.9,
+       "u": [
+        0.03,
+        0.03
+       ]
+      },
+      "thigh in wheel_SR_steel": {
+       "s": 0.099,
+       "cm": 6.9,
+       "u": [
+        0.03,
+        0.03
+       ]
+      },
+      "trunk in wheel_SR_frame_dark": {
+       "s": 0.099,
+       "cm": 8,
+       "u": [
+        0.03,
+        0.03
+       ]
+      },
+      "shin in wheel_SR_steel": {
+       "s": 0.099,
+       "cm": 5,
+       "u": [
+        0.03,
+        0.03
+       ]
+      },
+      "trunk in body_frame_dark": {
+       "s": 0.099,
+       "cm": 10,
+       "u": [
+        0.03,
+        0.03
+       ]
+      },
+      "shin in wheel_SR_frame_dark": {
+       "s": 0.033,
+       "cm": 5,
+       "u": [
+        0.03,
+        0.03
+       ]
+      },
+      "shin in wheel_SL_frame_dark": {
+       "s": 0.033,
+       "cm": 5,
+       "u": [
+        0.03,
+        0.03
+       ]
+      },
+      "thigh in wheel_SL_frame_dark": {
+       "s": 0.198,
+       "cm": 6.9,
+       "u": [
+        0.03,
+        0.03
+       ]
+      },
+      "thigh in wheel_SL_steel": {
+       "s": 0.099,
+       "cm": 6.9,
+       "u": [
+        0.03,
+        0.03
+       ]
+      },
+      "shin in wheel_SL_steel": {
+       "s": 0.165,
+       "cm": 5,
+       "u": [
+        0.03,
+        0.03
+       ]
+      }
+     }
+    },
+    {
+     "v": "A KX308 excavator",
+     "dir": "out",
+     "at": [
+      -28.6,
+      -53.9
+     ],
+     "s": 5.73,
+     "still": 1.37,
+     "in": {}
+    },
+    {
+     "v": "A KX308 excavator",
+     "dir": "in",
+     "at": [
+      -26.4,
+      -54.7
+     ],
+     "s": 6.27,
+     "still": 1.17,
+     "in": {}
+    },
+    {
+     "v": "A KX308 excavator",
+     "dir": "out",
+     "at": [
+      -11.2,
+      -43.5
+     ],
+     "s": 3.83,
+     "still": 0.57,
+     "in": {
+      "shin in house_console_grey": {
+       "s": 0.132,
+       "cm": 5,
+       "u": [
+        0.22,
+        0.25
+       ]
+      },
+      "shin in house_glass": {
+       "s": 0.132,
+       "cm": 5,
+       "u": [
+        0.24,
+        0.26
+       ]
+      },
+      "shin in house_black": {
+       "s": 0.066,
+       "cm": 5,
+       "u": [
+        0.25,
+        0.25
+       ]
+      },
+      "thigh in house_black": {
+       "s": 0.198,
+       "cm": 6.9,
+       "u": [
+        0.26,
+        0.29
+       ]
+      },
+      "thigh in house_console_grey": {
+       "s": 0.264,
+       "cm": 6.9,
+       "u": [
+        0.26,
+        0.3
+       ]
+      },
+      "thigh in house_glass": {
+       "s": 0.198,
+       "cm": 6.9,
+       "u": [
+        0.27,
+        0.32
+       ]
+      },
+      "trunk in house_black": {
+       "s": 0.099,
+       "cm": 7.1,
+       "u": [
+        0.3,
+        0.31
+       ]
+      },
+      "trunk in house_glass": {
+       "s": 0.132,
+       "cm": 12.5,
+       "u": [
+        0.3,
+        0.31
+       ]
+      },
+      "thigh in boom_frame_dark": {
+       "s": 0.858,
+       "cm": 6.9,
+       "u": [
+        0.41,
+        0.64
+       ]
+      },
+      "thigh in boom_paint_yellow": {
+       "s": 0.297,
+       "cm": 6.9,
+       "u": [
+        0.41,
+        0.63
+       ]
+      },
+      "thigh in boom_steel": {
+       "s": 0.726,
+       "cm": 6.9,
+       "u": [
+        0.42,
+        0.61
+       ]
+      },
+      "thigh in house_steel": {
+       "s": 0.693,
+       "cm": 6.9,
+       "u": [
+        0.43,
+        0.61
+       ]
+      },
+      "trunk in boom_rubber": {
+       "s": 0.561,
+       "cm": 6.8,
+       "u": [
+        0.47,
+        0.61
+       ]
+      },
+      "shin in boom_paint_yellow": {
+       "s": 0.033,
+       "cm": 5,
+       "u": [
+        0.48,
+        0.48
+       ]
+      },
+      "shin in A KX308 excavator": {
+       "s": 0.396,
+       "cm": 5,
+       "u": [
+        0.48,
+        0.6
+       ]
+      },
+      "thigh in house_paint_yellow": {
+       "s": 0.528,
+       "cm": 6.9,
+       "u": [
+        0.48,
+        0.65
+       ]
+      },
+      "trunk in boom_paint_yellow": {
+       "s": 1.122,
+       "cm": 12.5,
+       "u": [
+        0.49,
+        0.8
+       ]
+      },
+      "thigh in A KX308 excavator": {
+       "s": 0.165,
+       "cm": 6.9,
+       "u": [
+        0.6,
+        0.64
+       ]
+      },
+      "trunk in A KX308 excavator": {
+       "s": 1.155,
+       "cm": 12.5,
+       "u": [
+        0.65,
+        0.85
+       ]
+      }
+     }
+    },
+    {
+     "v": "A KX308 excavator",
+     "dir": "in",
+     "at": [
+      -7.9,
+      -45.1
+     ],
+     "s": 4.9,
+     "still": 0.87,
+     "in": {
+      "shin in house_frame_dark": {
+       "s": 0.231,
+       "cm": 5,
+       "u": [
+        0.15,
+        0.19
+       ]
+      },
+      "thigh in house_black": {
+       "s": 0.033,
+       "cm": 6.9,
+       "u": [
+        0.17,
+        0.17
+       ]
+      },
+      "trunk in house_steel": {
+       "s": 0.066,
+       "cm": 7.5,
+       "u": [
+        0.17,
+        0.17
+       ]
+      },
+      "shin in house_black": {
+       "s": 0.033,
+       "cm": 5,
+       "u": [
+        0.17,
+        0.17
+       ]
+      },
+      "thigh in house_glass": {
+       "s": 0.033,
+       "cm": 3.9,
+       "u": [
+        0.17,
+        0.17
+       ]
+      },
+      "shin in house_console_grey": {
+       "s": 0.099,
+       "cm": 5,
+       "u": [
+        0.73,
+        0.74
+       ]
+      },
+      "shin in house_paint_yellow": {
+       "s": 0.033,
+       "cm": 5,
+       "u": [
+        0.74,
+        0.74
+       ]
+      }
+     }
+    },
+    {
+     "v": "A KX308 excavator",
+     "dir": "out",
+     "at": [
+      -15.1,
+      -34.3
+     ],
+     "s": 5.8,
+     "still": 1.47,
+     "in": {}
+    },
+    {
+     "v": "A KX308 excavator",
+     "dir": "in",
+     "at": [
+      -14.3,
+      -32.1
+     ],
+     "s": 6.3,
+     "still": 1.37,
+     "in": {}
+    },
+    {
+     "v": "A KX308 excavator",
+     "dir": "out",
+     "at": [
+      -37.7,
+      -43.5
+     ],
+     "s": 5.83,
+     "still": 1.47,
+     "in": {}
+    },
+    {
+     "v": "A KX308 excavator",
+     "dir": "in",
+     "at": [
+      -39.9,
+      -42.5
+     ],
+     "s": 8.43,
+     "still": 3.37,
+     "in": {}
+    },
+    {
+     "v": "A KX308 excavator",
+     "dir": "out",
+     "at": [
+      -17.7,
+      -41.1
+     ],
+     "s": 5.8,
+     "still": 1.63,
+     "in": {}
+    },
+    {
+     "v": "A KX308 excavator",
+     "dir": "in",
+     "at": [
+      -15.5,
+      -42.4
+     ],
+     "s": 8.43,
+     "still": 3.43,
+     "in": {}
+    },
+    {
+     "v": "A KX308 excavator",
+     "dir": "out",
+     "at": [
+      -5.7,
+      -63.6
+     ],
+     "s": 5.83,
+     "still": 1.7,
+     "in": {}
+    },
+    {
+     "v": "A concrete mixer truck",
+     "dir": "in",
+     "at": [
+      180.8,
+      -60.8
+     ],
+     "s": 5.23,
+     "still": 0.33,
+     "in": {
+      "shin in body_steel": {
+       "s": 0.033,
+       "cm": 3.4,
+       "u": [
+        0.4,
+        0.4
+       ]
+      },
+      "shin in body_paint_white": {
+       "s": 0.033,
+       "cm": 3.6,
+       "u": [
+        0.41,
+        0.41
+       ]
+      }
+     }
+    },
+    {
+     "v": "A concrete mixer truck",
+     "dir": "out",
+     "at": [
+      -37.2,
+      -49.9
+     ],
+     "s": 5.03,
+     "still": 0.73,
+     "in": {
+      "thigh in body_paint_white": {
+       "s": 0.033,
+       "cm": 6.9,
+       "u": [
+        0.64,
+        0.64
+       ]
+      },
+      "shin in body_steel": {
+       "s": 0.066,
+       "cm": 5,
+       "u": [
+        0.64,
+        0.65
+       ]
+      }
+     }
+    }
+   ],
+   "touch": {
+    "town": {},
+    "he": 6.58,
+    "veh": 0.03,
+    "other": 0,
+    "walked": 2609,
+    "ev": [
+     "he -33.4,-54 2.3 12.5",
+     "he -8.3,-44.8 2.13 12.5",
+     "he -14.6,-37.4 0.8 6.9",
+     "he -8.5,-44.6 0.23 7.5",
+     "he -14.4,-37.2 0.13 4.4",
+     "he -34.4,-48 0.13 5"
+    ],
+    "cab": [
+     "boarding  shin house_seat < vglb:house < A KX308 excavator < A KX308 excava 1.97 5",
+     "seated  thigh unnamed BufferGeometry in the scene 1.2 6.9",
+     "climbing out  trunk A KX308 excavator < A KX308 excavator 0.93 12.5",
+     "climbing out  trunk body_console_grey < vglb:body < A bulldozer < A bulldozer 0.8 6.9"
+    ],
+    "on": [
+     "A KX308 excavator | culvert pipe < culvert pipe < road drain | -22.63,0.84,-43.01 | 6.9 | 0.03",
+     "A KX308 excavator | culvert pipe < culvert pipe < road drain | -22.63,0.84,-43.01 | 6.9 | 0.03"
+    ]
+   },
+   "alone": true
+  }
+ }
+}

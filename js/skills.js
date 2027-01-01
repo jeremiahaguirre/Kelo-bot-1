@@ -67,7 +67,7 @@ function skillCandidates(only = null) {
         const word = SKILL_WORDS.find(s => s.kind === kind) || w;
         if (!word || v.kind === 'trailer') return; // a trailer is towed, not practised
         // (a broken-down machine won't go, and one chained on the low-loader isn't driven: neither is practised)
-        if (v.broken) return;
+        if (v.broken || (v.llHaul && v.llHaul.onLowloader)) return;   // (driven off the deck still chained, it was back up there as he got out)
         // A snowmobile only counts when there's snow it can get to, by itself or on its trailer (js/trips.js)
         if (kind === 'snowmobile' && !(typeof snowmobileHasSnow === 'function' ? snowmobileHasSnow(v) : /winter/i.test(typeof currentSeason === 'function' ? currentSeason() : ''))) return;
         // (called what it is, skillNounFor, BUG-360, 458; the skill itself is shared by its kind)
@@ -131,7 +131,7 @@ function practiceWaypoint(v, kind, level, i) {
 
 // A real place for a round on wheels or tracks: a turning pad, a road or the farm's field road, 30 to 90 units off, that the planner which drives him says it
 // can get to (js/driving.js drvPlanFor). The old spot, 10 units off in any direction, was 5 for the grain truck: he got in, rolled on and said he had done it
-const PRACTICE_ROUND = { near: 30, far: 90, slow: 45, asks: 4 };
+const PRACTICE_ROUND = { near: 30, far: 90, slow: 45, asks: 4, rig: [[-117, -144], [-86, -94]] };
 async function practicePlace(v, kind, level) {
       if (/^(air|balloon|boat|snowmobile)$/.test(kind) || typeof drvPlanFor !== 'function' || typeof KELO_ROADS === 'undefined') return null;
       const R = PRACTICE_ROUND, small = /^(bike|scooter)$/.test(kind), far = /^(excavator|bulldozer|dozer|roller|paver)$/.test(kind) || /excavator|bulldozer|roller|paver/i.test(v.name) ? R.slow : R.far, out = [];
@@ -141,10 +141,23 @@ async function practicePlace(v, kind, level) {
         for (let i = 1; i < r.pts.length; i++) { const [ax, az] = r.pts[i - 1], [bx, bz] = r.pts[i], n = Math.max(1, Math.round(Math.hypot(bx - ax, bz - az) / 12)); for (let k = 1; k <= n; k++) add(ax + (bx - ax) * k / n, az + (bz - az) * k / n, false); } }
       if (typeof farmSite === 'function' && farmSite() && typeof FARM_FIELD_ROAD_XM === 'number') for (let dm = 15; dm <= 150; dm += 15) { const p = farmWorld(FARM_FIELD_ROAD_XM, dm); add(p.x, p.z, true); }
       out.sort((a, b) => a.w - b.w);
-      for (const p of out.slice(0, R.asks)) { let way = null; try { way = await drvPlanFor(v, p); } catch (e) { way = null; } if (Array.isArray(way) && way.length) return { x: p.x, z: p.z }; }
+      // (a rig that bends is only answered by the roads, js/driving.js drvPlanFor: asked as the others it was always told nothing, and the low-loader never practised)
+      const rig = typeof drvSize === 'function' && typeof vehicleMeshes !== 'undefined' && vehicleMeshes[v.id] && drvSize(v, vehicleMeshes[v.id]).artic;
+      // (the low-loader: to one of its known places in the west, from where it swings home on ahead. On Yard Street it stood across the road looking for a way to turn, backed
+      // the whole way home and stopped 6 u off its bay; on the lane at z -150 it did not get to its place at all, four times of six, BUG-796)
+      if (rig && v.kind === 'lowloader' && typeof llWayOut === 'function') for (const [x, z] of R.rig.slice().sort(() => Math.random() - 0.5)) {
+        if (Math.hypot(x - v.x, z - v.z) >= R.near && await llWayOut(v, { x, z }, Math.atan2(x - v.x, z - v.z) - Math.PI / 2)) return { x, z };
+      }
+      for (const p of out.slice(0, R.asks)) { let way = null; try { way = await drvPlanFor(v, p, rig ? { grid: true } : {}); } catch (e) { way = null; } if (Array.isArray(way) && way.length) return { x: p.x, z: p.z }; }
       return null;
     }
 
+// He is "at a practice run" from when he sits in it, not before: the card said so while he still stood at the Storehouse, and with no room for a round it stayed
+async function practiceAtOnce(v, name, on) {
+      while (on() && state.riding !== v.id) await sleep(250);
+      if (!on()) return;
+      state.currentLocKey = 'custom'; state.customPlaceName = name; renderAllUI();
+    }
 // One real practice session
 async function practiseSkill(c, visitor = null) {
       if (!c || skillSessionRunning) return false;
@@ -175,8 +188,6 @@ async function practiseSkill(c, visitor = null) {
       const home = bay && Math.hypot(v.x - bay.x, v.z - bay.z) < 8 ? { x: bay.x, z: bay.z } : { x: v.x, z: v.z };
       const laps = 1 + Math.min(3, Math.floor(level / 3));
       try {
-        state.currentLocKey = 'custom';
-        state.customPlaceName = `a practice run ${/^(bike|scooter|snowmobile)$/.test(c.kind) ? 'on' : 'in'} the ${c.noun}`;
         state.moodEmoji = c.kind === 'air' ? '🚁' : '🏁';
         state.moodTitle = `Practising ${c.label}`.slice(0, 80);
         state.speechBubble = level === 0 ? `Time to really learn ${c.label}.${who} I'll take it slow and get a feel for the controls.`
@@ -185,6 +196,7 @@ async function practiseSkill(c, visitor = null) {
         for (let i = 0; i < laps; i++) {
           const wp = await practicePlace(v, c.kind, level) || practiceWaypoint(v, c.kind, level, i);
           if (!wp) { if (i) break; state.moodTitle = 'Out and about'; state.speechBubble = `There is no room for a real round ${/^(bike|scooter|snowmobile)$/.test(c.kind) ? 'on' : 'in'} the ${c.noun} from here just now.`; renderAllUI(); return 'no-room'; }
+          if (!i) practiceAtOnce(v, `a practice run ${/^(bike|scooter|snowmobile)$/.test(c.kind) ? 'on' : 'in'} the ${c.noun}`, () => skillSessionRunning);
           // (he could not get to it: no practice happened, so none is counted and nothing is said of it; a practice lap
           // is driven on its own wheels or tracks, never taken on the low-loader, js/lowloader.js)
           if ((await driveVehicle(v, wp, `Practising ${c.label}${laps > 1 ? ` (run ${i + 1} of ${laps})` : ''}`, { ownPower: true })) === false) { renderAllUI(); return false; }

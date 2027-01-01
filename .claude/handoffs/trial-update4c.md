@@ -1,4 +1,43 @@
-# Update 4 join #23 (2026-12-31), branch trial/update4c. No PR, no AI lines. AT WORK
+# Update 4 join #25 (2027-01-01), branch trial/update4c. No PR, no AI lines
+TESTED SHA e13a4f6828298dca2af20be31315de5c4348c7ce (round 19, game code ece18bc71; 518 of 518 affected files, builds, site-smoke, smoke, six saves, 11 walks). LIVE = main code dd79b23dd. Checker 917c48a7ba
+ROUND 20, gates NOT run: joined fix/early-count2 a2da39136 (BUG-803, 806), fix/watch4 d392edcff (BUG-814, 815), fix/early-count3 cf5ad06a5 (BUG-817, was a blocker). fix/early-count df7633da2 (805, 791, 796). To round 21: fix/hands-mind24, BUG-818 to 821. Base e13a4f6828298dca2af20be31315de5c4348c7ce.
+FULL npm test on round 19: 6441 of 6441, 0 skipped, 864 s (four at a time)
+BUG-808 seen in play (join25/base-heap-on-the-bed.jpg): heap drawn on the road's bed, +0.31 u. Found: BUG-819 (northPatch), BUG-820 (looks like earth), another machine's.
+BUG-807 played from a made save (join25/deck.sh): the paver left on the deck comes down where the rig stands, vehicles in things 0, rig home, paver at the road after 780 s. He stands 285 s while the place is looked for.
+SPEED of round 19 against live at home (join25/speed-r19): ten places, Low, Balanced, High, both orders: nothing slower over 3 %, farm the same, the rest 6 to 50 % less. LA: NOT run, after round 20's gates (perf-drawn.cjs of main's drawn-times in scripts/ of the worktree, then the LA half of join25/speed.sh).
+
+# Update 4 join #24 (2027-01-01), branch trial/update4c. No PR, no AI lines. HANDED OVER to #25 (context full), nothing of mine is running
+TESTED SHA 3dff1833cfcb00e3372e3c59050e2181343f6cc1 (round 18: fix/watch2 b692e3d88, Hands READY 15 34efd476d, BUG-792; 600 of 600 affected files, builds, site-smoke, smoke, six saves, 11 walks). LIVE = main code dd79b23dd. Checker 917c48a7ba
+## NEXT, in this order
+1. ROUND 19, GATES NOT RUN. Joined, code of the tip ece18bc71f3896658294d1bd1d19f6b8d63a7f80: fix/early-count2 3b7bdf563 (first part), fix/home-draw e60edfcd5, fix/watch3 43ada0bd1 (READY 3b), fix/hands-mind22 37fc73dc7, fix/hands-mind23 38555bac0, and my cures BUG-802, 807, 808. STILL TO COME, the coordinator names the shas: fix/early-count (BUG-805, 791, 796) and the second READY of fix/early-count2 (803, 806). Join both, then all gates in one go.
+   Base for affected-tests: 3dff1833cfcb00e3372e3c59050e2181343f6cc1. How: join23/fast.sh <base> r19 (SCRATCH put right in fast, good, sum .sh; a worktree with node_modules linked at SCRATCH/j on the tip; live's build in SCRATCH/b/live), then good.sh r19. Round 18 took 15 min. Tell the coordinator the tested sha: the counting machines change to it.
+2. When the coordinator says that everything is in: the full npm test once, alone; then the final check shared out (final/split.cjs).
+## THE GROWN LIST: my part is through
+final/grown.txt has 280 entries (out: buying the penthouse, farm2:year order; both say nothing). Results: join24/grown-results.json (the scooter in it is the old, wrong entry). Early count #3 has the last 70 (final/share-last70.txt).
+0 let through, 0 page errors in all. Red, and no better on live: two bulldozer tows by the low-loader (BUG-777), excavator to lake and anywhere, excavator, airplane, bike and pickup to lake "cannot", snowmobile to lake waits for gear. The three excavator tows are true on round 19's code (join24/tows-round19.json; BUG-801).
+Slower than live where live is true: the garage's body work and the mixer's oil (BUG-791), grader and bike rounds. The boats are NOT (BUG-804: three spots by dice; join24/boat2.x.js fixes them).
+Entries changed: farm:his own year on one field (4640 s), road:new with its kit and materials (400 pieces, ends after 4500 s), scooter:to its dock from the road (true, 49 s; live 61).
+## CURED, each with a test that is red without it
+- BUG-802 js/farm2view.js: the sold cow stood behind the dealer's trailer for its 600 s (BUG-718 made it solid to her). Calf 358 s (was 923; live 356), surplus 376, cattle 352.
+- BUG-807 js/lowloader.js (llLookAhead, LL_AHEAD_MS 90 s): the place to unload is looked for before the machine is loaded; none: on its own tracks; one left on the deck comes down where the rig stands. Live has the fault too. Played from the base course to the curing, 4754 s, vehicles in things 0 (join24/road-from-base-cured.txt, road.x.js try:base). The let-down from the deck is proven by its test only.
+- BUG-808 js/roadworks.js, js/earthworks.js: the step says what is tipped. The words seen in play; the heap in no picture.
+## NO FAULT
+- BUG-813 (low-loader "in the railway"): false alarm of mine. The rig was set down by hand, the checker kept a wrong shape of it; measured anew nothing touches. Why the shape was wrong is not known.
+- The whole-farm save that "differs: stock" now and then: bought hay goes onto the stack as he looks for feed (5000 + 12 -> 0 + 5012). 21 loads on round 19, once; 6 on live, never. scripts/live-old-save.cjs counts both together now and names what differs. That the one load was this is likely, not shown.
+## TOOLS here (join24/)
+grown.sh <scratch> <share lists>; road.x.js (try:road whole, try:base from the base course; PROG=<file> writes as it goes, that needs the line with PROG in SCRATCH/t4/all-jobs.cjs, not in the repository); pave.x.js (from the paving); calf, cow, boat, boat2 .x.js; played with join23/xj.sh. Never pause a play (SIGSTOP broke one). A container restart kills plays.
+
+# Update 4 join #23 (2026-12-31), branch trial/update4c. No PR, no AI lines. HANDED OVER to #24 (context full), nothing of mine is running
+TESTED SHA c9f8b821ed6a2dda02da7267ed2c497a6a201153 (round 17). After it in the game code only BUG-792 (78c3144b2f2cd2e5da1a493cbe93ff9ab8c2af71: js/farmland.js, played, its own tests 9 of 9, the affected ones NOT run). LIVE = main code dd79b23dd
+## NEXT, in this order (coordinator)
+1. ROUND 18, both in one, when Hands READY 15 (fix/hands-mind21: glass studio and Haas doors) is NAMED: fix/watch2 ef820802cd902ea690cce8453dc05da6d28f6163 (tested code 6fbb17ba3a2b9ea406bf9effa205212df9e38cc2; it contains fix/watch 35932af84) and READY 15. Base for affected-tests: c9f8b821ed6a2dda02da7267ed2c497a6a201153. BUG-792 goes through it too. In the saves check "differs: stock" now and then on the save with the whole farm is hay he has begun to fetch (5000 + 12), no loss.
+2. Until then the GROWN LIST (final/grown.txt, 282 entries; what it leaves out and why stands at its top): 70 played, 212 left. Order agreed: the rest of the farm, then garage and road, then the tows, then the rest. What is red on ours gets one play on live beside it (live has no counts for the farm ones).
+   Go on: copy join23/grown-results.json to SCRATCH/final9/jobs-grown-new/results.json, the build to SCRATCH/b/new, live's to SCRATCH/b/live, then STEP=grown WHO=new PAGES=2 GROWN=grown.txt LIST=part1.txt bash final/final.sh 9 SCRATCH (it skips what is played, plays a cut off page again). An own list file there called share-*.txt gives an order. Compare: join23/gcmp.js. About 40 min for 25 entries, two pages.
+   Played: 5 on 8c05cdb1, 60 farm entries on c9f8b821, on 78c3144b2 three trips to LA and home (alone, with a job, with a place; 549 to 1242 s), his day on the mixed farm, and "buys the penthouse" (2 s: it is his already in the grown game, so it says nothing; take it out of grown.txt): 0 let through, 0 page errors. False: five wide implements at the farm's gate (disc, drill, sprayer, tedder, rake; on live too).
+   farm:his own year (the grain year) was still ploughing after 5818 s: out of time, says NOTHING. To say something it needs a shorter piece (one field), scripts/all-jobs-list.cjs.
+3. The final check of all entries: the machine "Early count #1" (fix/early-count, session_014qc4kKAPG6PZkYfTwFy8fJ) plays the ordinary ones on 8c05cdb1 since this afternoon; its cures come through the coordinator. There farm2:SprayOrchard is red because of BUG-792.
+4. Not run since ca0a77d4b: the full npm test. Not run at all: the 80 trips, frame times, whole days.
+## BUG-785 (the rig springs 2.16 u in height at (-266,-224)) is Watch #1's; not looked at here
 ## BUG-786 CURED (d44cf4411d7944b5b09cedc071bc65b2ee1633e6), js/lowloader.js, played there and back in one run (join23/rt.x.js, STORE = watch/bug786-before-turn.json, xj.sh)
 | | before (47975bf2) | now | live |
 |---|---|---|---|
@@ -10,9 +49,17 @@ Whole round trip now 733 s, 0 touches, 0 let through, 0 page errors.
 - Tried and taken back: setting off at once and planning from near the place (6fa4e4e6): it ended without unloading.
 - The 26 s of looking for an unloading place before he sets out: cured (ac6ff531), 1 s; round trip 713 s. The frames over 400 ms were the checker's own: alone (scripts/hitches.cjs, three runs) longest 122 ms, live 85.
 ## ROUND 16 GOOD on 8af3acde (hands-mind19 5356e88c4, fix/watch 94cb86773, BUG-786), base ca0a77d4b: 129 of 129 files, both builds, site-smoke, smoke 176 models 0 page errors, six saves nothing lost, 11 of 11 clear, checker 917c48a7ba
+## ROUND 17 GOOD on c9f8b821ed6a2dda02da7267ed2c497a6a201153 (hands-mind20 55c95c641, BUG-789, the 26 s, the grown list), base 8af3acde: 355 of 355 files, both builds, site-smoke, smoke 176 models 0 page errors, six saves nothing lost, 11 of 11 clear, checker 917c48a7ba
+Played on it: all seven garage jobs of the heavy wrecker (six true, 615 to 1191 s; engine "running" as live), the pickup's oil change true 833 s (live 770), its engine "running" 1482 s (live 1469), out of the hall after it; 0 let through, 0 page errors
+## BUG-792 CURED: the orchard's spraying (apple, cherry) stopped after 155 s, live 523 s true, in the ordinary game and the grown one. Since d6f23a2cd (29 December): the orchard became a wall for whoever plans a way, and an alley begins and ends outside it. js/farmland.js farmPenGrounds: not for the one at work down that alley. Played: apple 513 s (ordinary), cherry 513 s (grown), 0 touches
 ## BUG-789 CURED at the root (8c05cdb1), js/vehicles.js keloAtVehicle: where a vehicle has just set him down (up to 1.6 u from its door, BUG-684's 0165efee) he is at it, for every step that asks. All seven garage jobs of the heavy wrecker finish (live 4 of 7), played on cc466dc2; on 8c05cdb1 battery alone, true 615 s
 ## The farm's year in prepare() (fix/watch): 11 farm entries played with it and without it on 8c05cdb1 (build t7), ordinary game: the same to the tenth of a second (field seed, fertilize; FeedCattle, HealthCheck, FeedReview; six rounds, round:farm bigtractor to tractor with drill). The run was stopped by its time limit at the twelfth of 26. NOT played: the other 15 and the grown game, where his own farm plan starts from it
 ## Final check, shared out (final/split.cjs <machines>, then LIST=share-<i>.txt GROWN=share-grown-<i>.txt WHO=new PAGES=2 bash final.sh <i> <scratchpad>): 614 entries + 125 grown, none twice; pace of seven garage jobs (0.28 s real for one of the clock; ten farm entries: 0.33), two pages at a time: 14.3 h on one machine, 7.2 on two, 4.8 on three. The 80 trips, frame times and whole days come on top, not timed. The grown step's pattern picks exactly its list; the step itself has not been run
+## Traps
+- Background commands end at their own time limit (30 min unless a longer one is asked for): a count cut there leaves PAGE entries, which read as played. final.sh drops them now, all-jobs.cjs by itself does not.
+- "No loss" speaks only for what was played, on which sha: BUG-789 and BUG-792 stood for two days in lists nobody had played.
+- join23/bis.sh <sha> <sha>: builds two commits and plays one entry on each, 3 min; the clone needs git fetch --shallow-since=2026-12-28 first.
+- A machine put somewhere by script far from where it stood gives touches of things 170 u off: the checker measured it while it was moved. Play from where it stands.
 # Update 4 join #22 (2026-12-31), branch trial/update4c. No PR, no AI lines. HANDED OVER to #23 (context full), nothing of mine is running
 FULL npm test on ca0a77d4b: 6377 of 6377, 0 failed, 0 skipped, alone, 821 s
 ## NEXT, in this order (coordinator)

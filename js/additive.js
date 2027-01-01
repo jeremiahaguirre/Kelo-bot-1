@@ -300,6 +300,7 @@ function wshHolding() {
     }
 // A job stopped part way with its piece in his hands: set down on the floor in front of him, where it stays
 async function wshLetGo() {
+      if (typeof smtChinUp !== 'undefined') smtChinUp.on = false;
       if (!wshHolding() || typeof keloGroup === 'undefined') return false;
       const f = keloGroup.rotation.y, k = keloGroup.position;
       setCarriedObject(null, 0, { to: { x: k.x + Math.sin(f) * 0.45, y: k.y, z: k.z + Math.cos(f) * 0.45 } });
@@ -332,7 +333,7 @@ const AM_PORTS = {
 // His arms in the long rubber gloves of a closed station, in through its ports: right up to it, his hands to the rings, the gloves that hung in from
 // them on his hands, on in to the piece (left) and to the gun over it (right); a sleeve from each ring to the glove's cuff. (He stood 45 cm off,
 // his bare fingertips at the rims, for as long as it took.) Returns { out(): his arms out again, the gloves hang there }, or null
-const AM_ARMS = { near: 0.34, deep: 0.21, inMs: 1100, wrist: 0.2 };   // (near: his middle that far before the rings, units; wrist: the sleeve ends that far up his forearm, under the cuff)
+const AM_ARMS = { near: 0.46, deep: 0.21, inMs: 1100, wrist: 0.2 };   // (near: his middle that far before the rings, units: at 0.34 his face was 7 to 13 cm in the window; wrist: the sleeve ends that far up his forearm, under the cuff)
 async function amPortArms(ctx, m, key, part) {
       const u = (m.userData.inner || m).userData, ports = AM_PORTS[key], set = typeof workGloves !== 'undefined' ? workGloves.port : null;
       if (!u.gloves || !ports || !set || typeof keloGroup === 'undefined' || !keloGroup || !(await workGloveLoad(set))) return null;
@@ -373,8 +374,8 @@ async function amPortArms(ctx, m, key, part) {
       if (P0) await go({ x: to.x, y: P0.y, z: to.z });
       await ctx.wait(500);
       u.gloves.visible = false; set.st = m; set.key = key; set.busy = true; ['left', 'right'].forEach(k => { Object.assign(set[k], { at: 'on', by: null, key: '' }); set[k].group.userData.solidPass = 'on his hands'; }); if (tool) tool.userData.solidPass = 'in his hand';   // (they pushed him back from it, 32 to 50 cm)
-      frame(); await glide(1, AM_ARMS.inMs); await ctx.wait(700); if (typeof skinAway !== 'undefined') skinAway.still = true;
-      return { out: async () => { if (typeof skinAway !== 'undefined') skinAway.still = false; if (gun) { tool.position.copy(gun); delete tool.userData.solidPass; } await glide(0, AM_ARMS.inMs); on = false; sleeves.forEach(o => { scene.remove(o); o.geometry.dispose(); }); set.busy = false; workGloveSettle(set); u.gloves.visible = true; free(); if (P0) await go(P0); } };
+      if (typeof smtChinUp !== 'undefined') smtChinUp.on = true; frame(); await glide(1, AM_ARMS.inMs); await ctx.wait(700); if (typeof skinAway !== 'undefined') skinAway.still = true;
+      return { out: async () => { if (typeof smtChinUp !== 'undefined') smtChinUp.on = false; if (typeof skinAway !== 'undefined') skinAway.still = false; if (gun) { tool.position.copy(gun); delete tool.userData.solidPass; } await glide(0, AM_ARMS.inMs); on = false; sleeves.forEach(o => { scene.remove(o); o.geometry.dispose(); }); set.busy = false; workGloveSettle(set); u.gloves.visible = true; free(); if (P0) await go(P0); } };
     }
 function postStop(key, title, ms, anim, opts = {}) {
       return {
@@ -398,7 +399,7 @@ function postStop(key, title, ms, anim, opts = {}) {
               host.children.filter(c => c.userData && c.userData.amKept).forEach(c => host.remove(c));
               part = amMark(held ? amPieceLike(held, host) : wsPartOn(host, opts.part, opts.size || 0.14), opts.part);
               host.add(part);
-              if (wshHolding()) await wshPut(part); else part.visible = true;
+              if (wshHolding()) { if (lid && typeof smtChinUp !== 'undefined') smtChinUp.on = true; await wshPut(part); if (lid && typeof smtChinUp !== 'undefined') smtChinUp.on = false; } else part.visible = true;   // (in under the waterjet's lid, his chin up from its edge)
             }
           }
           // (opts.clean: the station that takes the last powder or gel off it, or a hot one. The part is in: his gloves
@@ -621,7 +622,9 @@ async function amDoor(ctx, u, open) {
         if (moving && !gone && arm < Infinity) gone = keloGroup.localToWorld(S.set(open ? KELO_SHOULDER.x : -KELO_SHOULDER.x, KELO_SHOULDER.y, 0)).distanceTo(q) > arm * keloGroup.scale.x;
         return { [mine]: gone ? null : q, [other]: keep ? keloGroup.localToWorld(K.copy(keep)) : null };
       });
+      const chin = g.up && !off && typeof smtChinUp !== 'undefined';   // (his face back from a lid's edge as it goes by)
       try {
+        if (chin) smtChinUp.on = true;
         await ctx.wait(550);
         moving = true;
         let step = null;
@@ -631,7 +634,7 @@ async function amDoor(ctx, u, open) {
         go();
         amDoorSet(u, to);
         if (step) await step;
-      } finally { free(); }
+      } finally { free(); if (chin) smtChinUp.on = false; }
       await ctx.wait(300);
       if (obj) delete obj.userData.armHold;
       if (off) await wshToStand(ctx, off.key);
@@ -724,7 +727,9 @@ async function amBigCollect(ctx, title, key, name, size = 0.14) {
       // (it comes up out of the powder in the unit, not onto it from nowhere)
       if (key === 'mjf') { const y1 = piece.position.y, y0 = y1 - 0.45 * (parked ? 1.6 : 0.6); piece.userData.popOk = 'dug up out of its powder'; await ctx.animate(900, k => { piece.position.y = y0 + (y1 - y0) * k * k * (3 - 2 * k); }); }
       await ctx.wait(400);
+      if (typeof smtChinUp !== 'undefined') smtChinUp.on = true;   // (in through a door or under a lid)
       await wshTake(piece);
+      if (typeof smtChinUp !== 'undefined') smtChinUp.on = false;
       if (piece.parent) piece.parent.remove(piece);
       if (amDoorIsOpen(u)) { ctx.say(u.doorGrip.up ? 'Shutting the lid' : 'Shutting the chamber door'); await amDoor(ctx, u, false); ctx.say('Taking it to the next station'); }
       if (key === 'mjf' && u.unit && !parked && u.unit.parent === inner) {
@@ -1246,16 +1251,31 @@ async function wshToStand(ctx, key) {
       await ctx.walk(s.x, s.z);
       if (ctx.face) ctx.face(def.at.x, def.at.z);
     }
-// A resin printer's cover lifted (or shut) with his hands on its sides
+// A resin printer's cover (and the cure's hood) turned back on its hinge along its rear foot, a radians: its front goes up and
+// away from him (lifted straight up it hung in the air with his face in it, 16 cm)
+const AM_COVER = { open: -1.25, hand: -0.6 };   // (as far as his hands take it; the rest of the way it swings by itself)
+const _amCv = new THREE.Vector3(), _amCq = new THREE.Quaternion();
+function amCoverTurn(lid, a) {
+      const u = lid.userData;
+      if (!u.hinge) {
+        lid.updateWorldMatrix(true, true);
+        const inv = new THREE.Matrix4().copy(lid.matrixWorld).invert(), box = new THREE.Box3(), b = new THREE.Box3();
+        lid.traverse(o => { if (o.isMesh && o.name !== 'far') { if (!o.geometry.boundingBox) o.geometry.computeBoundingBox(); box.union(b.copy(o.geometry.boundingBox).applyMatrix4(new THREE.Matrix4().multiplyMatrices(inv, o.matrixWorld))); } });
+        u.hinge = new THREE.Vector3(0, box.min.y, box.min.z).multiply(lid.scale); u.home = lid.position.clone(); u.turn = 0;
+      }
+      u.turn = a;
+      _amCq.setFromAxisAngle(_amCv.set(1, 0, 0), a); lid.quaternion.copy(_amCq);
+      lid.position.copy(u.home).add(u.hinge).sub(_amCv.copy(u.hinge).applyQuaternion(_amCq));
+      lid.updateMatrixWorld(true);
+    }
 async function amCover(ctx, inner, up) {
       const lid = inner.userData.lid;
       if (!lid) return;
-      lid.userData.y0 = lid.userData.y0 === undefined ? lid.position.y : lid.userData.y0;
-      const from = lid.position.y, to = lid.userData.y0 + (up ? 0.32 : 0);
+      const from = lid.userData.turn || 0, to = up ? AM_COVER.open : 0;
       if (Math.abs(from - to) < 1e-4) return;
       const G = lid.userData.grip || [0.19, 0.2, 0.1];
-      const free = wshHands(() => ({ l: wshWorld(lid, -G[0], G[1], G[2]), r: wshWorld(lid, G[0], G[1], G[2]) }));
-      try { await ctx.wait(350); await ctx.animate(900, k => { lid.position.y = from + (to - from) * k * k * (3 - 2 * k); }); } finally { free(); }
+      const free = wshHands(() => ((lid.userData.turn || 0) < AM_COVER.hand ? null : { l: wshWorld(lid, -G[0], G[1], G[2]), r: wshWorld(lid, G[0], G[1], G[2]) }));
+      try { await ctx.wait(350); await ctx.animate(900, k => { amCoverTurn(lid, from + (to - from) * k * k * (3 - 2 * k)); }); } finally { free(); }
     }
 // The print off its plate into his hands: the FDM part scraped off the steel sheet with the scraper from the
 // printer bench, a resin part's cover lifted, the platform up and the part lifted off it
@@ -1474,6 +1494,7 @@ const DESK_ROW = [[-1.11, 0.76, 0.72], [-0.305, 0.63, 0.63], [0.44, 0.64, 0.63],
 const DESK_WORK = [0, DESK.top, 0.1];   // (where the print lies, in the bench's space: +z its front)
 // (he stands close to the bench's front edge, 0.26 units off it; closer stands inside the walk circles round it, tests/workshop-access.test.js)
 const DESK_STAND = DESK.d / 2 + 0.34;   // (at 0.26 his chest was up to 5 cm in the DLP printer as he filled its tank)
+const DESK_STAND_TALL = DESK_STAND + 0.12;   // (before a resin printer or the cure: their covers are as high as his face, 10 cm of them in it)
 // (each to the bench's front edge, where he reaches it)
 function deskSpot(i) { return { x: DESK.x - DESK.d / 2 + 0.02 + DESK_ROW[i][2] / 2, z: DESK_ROW[i][0] }; }
 // (a machine on it, in its own metres)
@@ -1503,7 +1524,7 @@ function deskPrinterDef(key, name, short, modelFn, i, extra) {
       const at = deskSpot(i);
       return registerWorkshopMachine({
         key, name, short, kind: 'printer', floor: 1, at: { x: at.x, z: at.z, ry: -Math.PI / 2 }, size: { w: DESK_ROW[i][1], h: 1.1, d: DESK_ROW[i][2] }, color: 0xf26b1d,
-        stand: { x: DESK.x - DESK_STAND, z: at.z }, model: () => deskMachine(modelFn()),
+        stand: { x: DESK.x - (AM_RESIN.includes(key) ? DESK_STAND_TALL : DESK_STAND), z: at.z }, model: () => deskMachine(modelFn()),
         ...extra
       });
     }
@@ -1659,7 +1680,7 @@ registerWorkshopMachine({
 });
 registerWorkshopMachine({
   key: 'cure', name: 'Form Cure (UV)', short: 'cure station', kind: 'post', floor: 1, at: { x: deskSpot(5).x, z: deskSpot(5).z, ry: -Math.PI / 2 }, size: { w: DESK_ROW[5][1], h: 0.7, d: DESK_ROW[5][2] },
-  stand: { x: DESK.x - DESK_STAND, z: deskSpot(5).z }, learnAs: 'cure', skill: 'UV curing',
+  stand: { x: DESK.x - DESK_STAND_TALL, z: deskSpot(5).z }, learnAs: 'cure', skill: 'UV curing',
   model: () => deskMachine(cureStationModel())
 });
 

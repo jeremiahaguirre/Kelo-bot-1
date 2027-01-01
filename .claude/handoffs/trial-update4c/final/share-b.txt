@@ -1,0 +1,36 @@
+garage:tires pickup
+garage:tires truck
+garage:hydraulics excavator
+garage:oil pickup
+garage:brakes truck
+garage:body pickup
+garage:body KX308 excavator
+garage:hydraulics heavy wrecker tow truck
+garage:battery heavy wrecker tow truck
+garage:body heavy wrecker tow truck
+garage:tires mountain bike
+garage:oil truck
+garage:battery pickup
+garage:hydraulics dump truck
+garage:brakes concrete mixer truck
+garage:body concrete mixer truck
+garage:tires heavy wrecker tow truck
+garage:brakes heavy wrecker tow truck
+garage:engine heavy wrecker tow truck
+garage:tires mixer
+garage:oil excavator
+garage:engine pickup
+garage:battery dump truck
+garage:battery KX308 excavator
+garage:engine KX308 excavator
+garage:oil concrete mixer truck
+garage:battery concrete mixer truck
+garage:engine concrete mixer truck
+garage:brakes mountain bike
+garage:tires excavator
+garage:brakes pickup
+garage:engine dump truck
+garage:body dump truck
+garage:brakes KX308 excavator
+garage:oil heavy wrecker tow truck
+garage:body mountain bike

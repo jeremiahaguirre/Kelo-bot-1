@@ -1,0 +1,84 @@
+farm2:haul square bales
+farm2:harvest squash
+farm2:treat
+farm2:move herd in
+farm2:sell a calf
+farm2:ship cattle
+farm2:receive cattle
+farm2:house:rest
+farm2:milk:check
+farm2:pack:rotate
+farm2:shed:sweep
+trip:pickup
+trip:excavator
+trip:kayak
+trip:dump truck
+trip:helicopter
+trip:airplane
+trip:bike to lake
+trip:bike to anywhere
+trip:snowmobile to lake
+trip:pickup to lake
+trip:pickup to anywhere
+trip:dump truck to lake
+trip:scooter to lake
+trip:helicopter to lake
+trip:mixer to lake
+trip:grader to mountain
+trip:grader to lake
+trip:paver to mountain
+trip:paver to lake
+trip:paver to anywhere
+trip:tow truck to mountain
+trip:tow truck to lake
+trip:tow truck to anywhere
+trip:bulldozer to mountain
+trip:bulldozer to lake
+trip:bulldozer to anywhere
+trip:low-loader to mountain
+trip:low-loader to lake
+trip:balloon to anywhere
+trip:forklift to lake
+trip:forklift to anywhere
+trip:farm tractor to lake
+trip:farm bigtractor to lake
+trip:farm combine to lake
+trip:farm truck to lake
+trip:farm compact to lake
+trip:excavator to lake
+trip:scooter to mountain
+trip:mixer to anywhere
+trip:forklift to mountain
+trip:farm bigtractor to anywhere
+trip:farm combine to anywhere
+trip:farm truck to anywhere
+trip:snowmobile
+trip:rowboat
+trip:scooter
+trip:snowmobile to anywhere
+trip:helicopter to mountain
+trip:mixer to mountain
+trip:farm tractor to anywhere
+trip:bike
+trip:canoe
+trip:excavator to anywhere
+trip:dump truck to mountain
+trip:grader to anywhere
+trip:low-loader to anywhere
+trip:rowboat to mountain
+trip:farm compact to anywhere
+do:synthesizeUnboundedExperience
+do:cleanTheSolarPanels
+do:playFetch
+do:dropPetTreat
+do:disposeItem
+do:goalWalkAndNote
+do:researchJob
+do:practiceHobby
+do:warmUpByFire
+do:drinkFromLake
+do:browseInternet
+farm2:his own year
+farm:his own year
+la trip:a job there and home
+la trip:a place there and home

@@ -34,7 +34,7 @@ function lsInside(wx, wz) {
       return Boolean((H && Math.abs(wx - H.x) < H.w / 2 && Math.abs(wz - H.z) < H.d / 2) || (typeof workshopAreaAt === 'function' && workshopAreaAt(wx, wz)) || (typeof inNorthBuilding === 'function' && inNorthBuilding(wx, wz)));
     }
 function lsGone(o) { while (o.parent) o = o.parent; return o !== scene; }   // (taken out of the world: in the index till its next round)
-function lsPassed(r) { return lsGone(r.o) || r.o === keloGroup || (typeof solidDoor === 'function' && solidDoor(r.o)); }   // (a door's leaf has its own gate)
+function lsPassed(r) { return lsGone(r.o) || r.o === keloGroup || solidIsOwn(r.o, solidWorn()) || (typeof solidDoor === 'function' && solidDoor(r.o)); }   // (a door's leaf has its own gate)
 function lsReady() { return typeof solid !== 'undefined' && solid.pass >= 2 && typeof solidNear === 'function' && !window.KELO_SOLID_OFF; }
 // The index goes round all things a little a frame, some seconds for all of them: one that is not where it was then (a lift's gate
 // that has slid open: it held the truck up to 30 s) is looked at anew at once. True when there was one
@@ -241,6 +241,7 @@ function lsArmGate(rig, floorY, own = []) {
 // The hand truck, cylinder cart, pallet truck or barrow with its goods goes where he goes (js/pushtools.js pushFollow): right after the
 // last check on him (js/scene.js) the same for it. Would it come deeper into a thing drawn there, his step is taken back, both stand,
 // and his route goes on from there (js/pushroute.js R.before). The last straight up to its goods is not held: they are to touch
+const LS_CART_BRUSH = 0.06;
 const lsCart = { at: null, job: null, node: null, since: 0, free: false, memo: lsMemo() };
 function lsCartFrame() {
       const C = lsCart, M = typeof pushHeld !== 'undefined' ? pushHeld : null, p = keloGroup.position, trip = typeof indoorTrip !== 'undefined' && indoorTrip.active, now = { x: p.x, z: p.z, h: keloGroup.rotation.y };
@@ -259,11 +260,16 @@ function lsCartFrame() {
       }
       if (typeof pushRoute !== 'undefined' && pushRoute && pushRoute.fixed) return false;
       const out = []; T.updateWorldMatrix(true, true); lsPlace(T, Math.sin(M.ry), Math.cos(M.ry), out);
-      const seen = lsInDrawn([M.group, keloGroup], keloFloorAt(p.x, p.z), C.memo), piece = [{ id: null, to: null, boxes: out, hitch: null, pivot: null }], D = seen(vsMoved(piece, last, now).flat());
-      if (D.max <= LS_ARM_SLIP || D.max <= seen(out).max + 0.004) { C.since = 0; C.free = false; return false; }
-      if (C.free) return false;
+      const seen = lsInDrawn([M.group, ...(M.goods && M.goods.group ? [M.goods.group] : []), ...solidOwn()], keloFloorAt(p.x, p.z), C.memo), piece = [{ id: null, to: null, boxes: out, hitch: null, pivot: null }], D = seen(vsMoved(piece, last, now).flat());
+      const here = seen(out).max;
+      // (no deeper than where it first touched: from step to step it crept in by a hair each time, and past 8 cm, where the gauge ends, nothing held it any more, BUG-805)
+      C.was = here < 0.004 ? null : Math.min(C.was === null || C.was === undefined ? here : C.was, here);
+      if (D.max <= LS_ARM_SLIP || D.max <= (C.was || 0) + 0.004) { C.since = 0; C.free = false; return false; }
+      if (C.free && D.max <= LS_CART_BRUSH) return false;
       const t = performance.now(); if (!C.since) { C.since = t; lsHeld.n++; if (lsHeld.log.length < 12) lsHeld.log.push(`${M.key} in ${solidPathOf(D.by.o)} ${D.by.b.map(q => q.toFixed(1)).join(' ')} deep ${D.max.toFixed(3)} at ${now.x.toFixed(2)} ${now.z.toFixed(2)}`); }
-      if (t - C.since > LS_GIVE_MS) { C.free = true; C.since = 0; return false; }   // (his work never hangs on it)
+      // (his work never hangs on a hair: after a while he may brush a thing, never go through it. Let go altogether, the roller went 45 cm deep through the railway and the parked
+      // barrow, BUG-805. What holds him goes on his planner's map then, unless it is goods he moves about himself, and his way is looked for anew: round it, or back)
+      if (t - C.since > LS_GIVE_MS) { C.free = true; if (D.max <= LS_CART_BRUSH) { C.since = 0; return false; } C.since = t; if (typeof solidYardKnow === 'function' && D.by && !(typeof heavyThings !== 'undefined' && heavyThings.some(H => solidIsOwn(D.by.o, [H.group])))) solidYardKnow(D.by); if (typeof pushRoute !== 'undefined') pushRoute = null; }
       p.x = last.x; p.z = last.z; keloGroup.rotation.y = last.h; state.botPos.x = last.x; state.botPos.z = last.z; state.botRotY = keloMotion.heading = last.h; keloMotion.speed = 0;
       C.at = last;
       return true;

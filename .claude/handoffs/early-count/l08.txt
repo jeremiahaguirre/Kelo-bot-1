@@ -1,0 +1,80 @@
+deed:flowers
+do:takeItEasy
+hobby:kite
+hobby:plant
+machine to the end:pcbmill
+no:a treat without treats
+no:test the ice without an auger
+own:tradeCounterOnMyOwn
+paint:ink
+do:walkToNetNodeAndLookUp
+do:doReadyDeed
+do:useItemFor
+do:goToSleep
+do:researchMedium
+do:learnConstellation
+do:sitByCampfire
+do:photoBrowse
+do:pickUpMail
+do:setUpPrinter
+do:buildProject
+do:makerIdeaFromInternet
+do:practiseSkill
+do:researchIce
+do:studyWildlife
+machine:msla
+machine:sls
+machine:dmls
+machine:ebm
+machine:avid60120
+machine:laguna
+machine:haasvs1
+machine:haasvs3
+machine:glassstudio
+project:doghouse
+own:getStuckInSnow
+walk:post_office
+walk:couch
+walk:weld
+walk:garden
+walk:shoreline
+walk:mountain_peak
+walk:museum
+walk:workshop
+own:choreOnMyOwn
+own:paintOnMyOwn
+own:shapeTheValleyOnMyOwn
+deed:think
+deed:overlook
+do:tradeCounterVisit
+hobby:mural
+hobby:tricks
+machine to the end:taurus
+no:an upgrade without its parts
+order:a part for his own build
+paint:acrylic
+paint:oil
+skill:stargazing with the telescope
+do:visitLookSpot
+do:researchBuild
+do:petCompanion
+do:learnToUse
+do:stargaze
+do:researchMachine
+do:eatSomething
+do:waterPlants
+do:collectPrint
+do:makerWeldRun
+do:sitOnMadeSeat
+do:buildSnowmanActivity
+do:runWeldJob
+machine:fdm
+machine:dlp
+machine:edm
+machine:polyjet
+machine:lom
+mega:observatory
+project:picnic
+project:windchime
+project:treehouse
+walk:cyber

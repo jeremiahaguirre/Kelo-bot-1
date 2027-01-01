@@ -340,6 +340,18 @@ async function pushWalk(x, z, ms = 240000) {
       if (pushHeld) return choreGo(x, z, 0.35, ms);
       return walkToJobSpot({ x, z }, 30000);
     }
+// A job's own walk: stopped on the way, the way is looked for anew, and the job goes on. One walk that did not get there ended the paving, the road built and the asphalt in the barrow (BUG-805)
+const PUSH_AGAIN = { tries: 4, ms: 2000 };
+async function pushWalkOn(x, z) {
+      for (let n = 1; ; n++) {
+        const held = pushHeld; if (await pushWalk(x, z)) return true;
+        // (only held with what he pushes. Sent somewhere else meanwhile, or on foot without it, the job stops as ever)
+        const t = state.targetPos, sent = !t || Math.hypot(t.x - x, t.z - z) > 1;
+        if (n >= PUSH_AGAIN.tries || !held || pushHeld !== held || sent || state.isSleeping) return false;
+        if (typeof pushRoute !== 'undefined') pushRoute = null;
+        await sleep(PUSH_AGAIN.ms);
+      }
+    }
 // The barrow emptied at the end of a road: left standing 2.6 units beside it, out of the way of the raking and packing
 // (off: how far from its middle. The sprayer left where the priming ended held the dump truck with the hot mix, BUG-572)
 // He chooses the place before he sets off: one the tool stands on with room, that he finds a way to with it, and that shuts nothing the job still needs. With the

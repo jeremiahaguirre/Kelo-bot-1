@@ -1,0 +1,165 @@
+1 STEP base
+1 Build a 16 m paved road: aggregate base, load 1 of 2 4,-9
+1 Walking to the dump truck 4,-9
+32 Loading crushed base at the stockpile 77,-159 riding
+179 Hauling crushed base to the road 194,-57 riding
+298 Walking back to the dump truck -16,-37
+304 Tipping the base -13,-38 riding
+314 Build a 16 m paved road: aggregate base, load 2 of 2 -15,-37
+315 Loading crushed base at the stockpile -15,-37 riding
+501 Hauling crushed base to the road 195,-56 riding
+637 Walking back to the dump truck -26,-42
+643 Tipping the base -24,-44 riding
+654 Moving the dump truck off the road line -26,-42 riding
+684 Build a 16 m paved road: spreading the base -18,-56
+685 Walking to the motor grader with a 14 ft moldboard -18,-56
+715 Bringing the motor grader to the start 56,-162 riding
+821 Haul and spread the aggregate base: the motor grader -17,-39 riding
+869 STEP compactbase
+869 Moving the motor grader off the road line -32,-45 riding
+918 Walking to the single-drum vibratory soil compactor -20,-69
+956 Bringing the single-drum vibratory soil compactor to the start -32,-161 riding
+1032 Compact the base: the single-drum vibratory soil compactor -15,-37 riding
+1048 A second pass with the single-drum vibratory soil compactor -37,-48 riding
+1108 STEP prime
+1108 Moving the single-drum vibratory soil compactor off the road line -11,-41 riding
+1139 Build a 16 m paved road: prime coat -44,-34
+1152 Off to the next stretch: Prime coat (distributor) 17,-25
+1170 Prime coat (distributor) -14,-36
+1243 STEP pave
+1243 Starting up the asphalt plant -31,-58
+1291 Heating the bitumen 249,-74
+1322 Walking to the dump truck 249,-74
+1369 Parking the dump truck at its bay -19,-55 riding
+1464 At Kelo-1 Concrete & Asphalt Plant 71,-162
+1465 Going to NetNode 71,-162
+1494 Reading how to build the rock plinth and tower of the Okanagan Island  3,7
+1508 Planning the rock plinth and tower of the Okanagan Island Lighthouse -5,3
+1509 Starting up the asphalt plant -5,3
+1566 Lighting the burner 249,-74
+1611 Feeding cold aggregate 249,-74
+1641 Drying and heating in the drum 249,-74
+1731 Coating with bitumen 249,-74
+1761 Up the slat conveyor to the silo 249,-74
+1776 Walking to the dump truck 249,-74
+1811 Driving the dump truck under the silo 70,-162 riding
+1911 Loading hot asphalt 249,-74
+1940 NOTE lowloader-move {"id":"veh-1797958818001-837","ll":"veh-1797958818001-807","from":[8,-161],"to":{"x":-13.1,"z":-37.6}}
+1941 Build a 16 m paved road: paving 249,-74
+1943 NOTE artic-way-none {"to":[-13.1,-37.6],"ms":370}
+1944 NOTE artic-way-none {"to":[-13.1,-37.6],"ms":400}
+1944 NOTE artic-way {"to":[-13.1,-37.6],"len":156,"looks":36,"ms":135}
+1945 NOTE lowloader-load-place {"id":"veh-1797958818001-837","at":[-40,-161],"rotY":-2.36}
+1945 NOTE artic-way {"to":[-13.1,-37.6],"len":156,"looks":36,"ms":135}
+1945 NOTE artic-way-none {"to":[-81,-140],"ms":64}
+1945 NOTE artic-way {"to":[-81,-140],"len":138,"looks":6,"ms":36}
+1945 Walking to the tracked asphalt paver with a heated screed 249,-74
+1950 NOTE artic-way-none {"to":[-16.3,-40.8],"ms":5433}
+1950 NOTE artic-way-none {"to":[-81,-140],"ms":37}
+1950 NOTE artic-way {"to":[-81,-140],"len":146,"looks":6,"ms":32}
+1956 NOTE artic-way-none {"to":[-10.6,-35.1],"ms":5433}
+1956 NOTE artic-way-none {"to":[-81,-140],"ms":98}
+1956 NOTE artic-way {"to":[-81,-140],"len":130,"looks":4872,"ms":264}
+1962 NOTE artic-way-none {"to":[-31.1,-34.7],"ms":5436}
+1962 NOTE artic-way-none {"to":[-81,-140],"ms":35}
+1962 NOTE artic-way {"to":[-81,-140],"len":134,"looks":18,"ms":33}
+1967 NOTE artic-way-none {"to":[-23.7,-52.4],"ms":5433}
+1967 NOTE artic-way-none {"to":[-81,-140],"ms":32}
+1967 NOTE artic-way {"to":[-81,-140],"len":150,"looks":12,"ms":35}
+1973 NOTE artic-way-none {"to":[-0.6,-54.6],"ms":5432}
+1973 NOTE artic-way-none {"to":[-81,-140],"ms":33}
+1973 NOTE artic-way-none {"to":[-81,-140],"ms":36}
+1973 NOTE artic-way-none {"to":[-81,-140],"ms":99}
+1973 NOTE artic-way {"to":[-81,-140],"len":158,"looks":150,"ms":65}
+1979 NOTE artic-way-none {"to":[-47.2,-49.8],"ms":5434}
+1979 NOTE artic-way {"to":[-81,-140],"len":106,"looks":0,"ms":34}
+1983 Bringing the tracked asphalt paver with a heated screed out to where t 12,-163 riding
+1984 NOTE artic-way-none {"to":[-45.8,-53],"ms":5430}
+1984 NOTE artic-way {"to":[-81,-140],"len":171,"looks":198,"ms":67}
+1990 NOTE artic-way-none {"to":[-45.9,-9.3],"ms":5437}
+1990 NOTE artic-way {"to":[-81,-140],"len":109,"looks":0,"ms":34}
+1995 NOTE artic-way-none {"to":[-32.9,-74.6],"ms":5431}
+1995 NOTE artic-way {"to":[-81,-140],"len":182,"looks":672,"ms":68}
+2001 NOTE artic-way-none {"to":[-31.6,-71.4],"ms":5431}
+2001 NOTE artic-way-none {"to":[-81,-140],"ms":65}
+2001 NOTE artic-way {"to":[-81,-140],"len":138,"looks":6,"ms":35}
+2016 NOTE lowloader-start {"id":"veh-1797958818001-837","ll":"veh-1797958818001-807","spot":[-60.3,-140.4],"via":[-64.5,-136.2],"fwd":[-90,-110.7],"back":false}
+2017 Walking to the low-loader: a heavy-haul tractor unit with a detachable -36,-160
+2017 NOTE artic-way-none {"to":[-16.3,-40.8],"ms":16129}
+2017 NOTE artic-way-none {"to":[-81,-140],"ms":35}
+2017 NOTE artic-way {"to":[-81,-140],"len":146,"looks":6,"ms":32}
+2021 Bringing the low-loader to the tracked asphalt paver with a heated scr -43,-144 riding
+2033 NOTE artic-way-none {"to":[-10.6,-35.1],"ms":16108}
+2033 NOTE artic-way-none {"to":[-81,-140],"ms":95}
+2033 NOTE artic-way {"to":[-81,-140],"len":130,"looks":4872,"ms":265}
+2050 NOTE artic-way-none {"to":[-31.1,-34.7],"ms":16101}
+2074 NOTE lowloader-no-place-ahead {"id":"veh-1797958818001-837"}
+2075 Walking to the tracked asphalt paver with a heated screed -88,-109
+2086 Setting the paver at the joint -36,-160 riding
+2413 Walking to the dump truck -17,-38
+2456 Backing the hot mix up to the paver 241,-61 riding
+2578 Walking to the tandem vibratory asphalt roller -26,-41
+2616 Bringing the roller up behind the paver -7,-160 riding
+2673 Walking back to the dump truck -7,-32
+2683 Tipping the hot mix into the paver -23,-43 riding
+2693 Moving the dump truck off the road line -26,-41 riding
+2721 Walking to the tracked asphalt paver with a heated screed -18,-56
+2726 Laying the mat with the paver -17,-39 riding
+2750 Walking to the tandem vibratory asphalt roller -28,-42
+2755 Breakdown rolling while it is hot -8,-33 riding
+2768 Walking to the motor grader with a 14 ft moldboard -22,-40
+2776 Parking the motor grader with a 14 ft moldboard at its bay -20,-69 riding
+2934 Starting up the asphalt plant 47,-159
+2976 Lighting the burner 249,-74
+3021 Feeding cold aggregate 249,-74
+3051 Drying and heating in the drum 249,-74
+3141 Coating with bitumen 249,-74
+3171 Up the slat conveyor to the silo 249,-74
+3186 Bringing the dump truck under the silo 249,-74
+3187 Walking to the dump truck 249,-74
+3233 Driving the dump truck under the silo -18,-55 riding
+3367 Loading hot asphalt 249,-74
+3397 Walking to the tracked asphalt paver with a heated screed 249,-74
+3444 Setting the paver at the joint -28,-42 riding
+3454 Walking to the dump truck -28,-42
+3497 Backing the hot mix up to the paver 241,-61 riding
+3617 Walking to the tandem vibratory asphalt roller -42,-50
+3622 Bringing the roller up behind the paver -23,-40 riding
+3629 Walking back to the dump truck -23,-40
+3638 Tipping the hot mix into the paver -40,-52 riding
+3649 Moving the dump truck off the road line -42,-50 riding
+3682 Walking to the tracked asphalt paver with a heated screed -8,-50
+3687 Laying the mat with the paver -28,-42 riding
+3700 Moving the tracked asphalt paver off the road line -35,-45 riding
+3743 Walking to the tandem vibratory asphalt roller -24,-64
+3749 Breakdown rolling while it is hot -23,-40 riding
+3759 STEP roll
+3760 Wheeling the asphalt distributor (emulsion sprayer cart) home -37,-48
+3802 Walking to the tandem vibratory asphalt roller 17,-25
+3811 Bringing the tandem vibratory asphalt roller to the start -36,-48 riding
+3832 Finish rolling (tandem roller): the tandem vibratory asphalt roller -12,-39 riding
+3852 A second pass with the tandem vibratory asphalt roller -36,-48 riding
+3895 STEP cure
+3895 Moving the tandem vibratory asphalt roller off the road line -12,-41 riding
+3919 At his new road -29,-61
+3920 Walking to the dump truck -29,-61
+3925 Parking the dump truck at its bay -9,-50 riding
+4046 Walking to the tracked asphalt paver with a heated screed 71,-162
+4077 Bringing the tracked asphalt paver with a heated screed out to where t -24,-64 riding
+4192 Walking to the low-loader: a heavy-haul tractor unit with a detachable -71,-111
+4197 Bringing the low-loader to the tracked asphalt paver with a heated scr -87,-107 riding
+4247 Backing the low-loader up to the tracked asphalt paver with a heated s -17,-160 riding
+4284 Loading the tracked asphalt paver with a heated screed on the low-load -48,-134
+4369 Walking to the low-loader: a heavy-haul tractor unit with a detachable -63,-120
+4374 Hauling the tracked asphalt paver with a heated screed to the new site -48,-135 riding
+4457 Unloading the tracked asphalt paver with a heated screed at the new si -33,-157
+4512 Walking to the low-loader: a heavy-haul tractor unit with a detachable -36,-137
+4517 Taking the low-loader back to its place -34,-157 riding
+4557 Walking to the tracked asphalt paver with a heated screed -45,-143
+4563 Parking the tracked asphalt paver with a heated screed at its bay -37,-126 riding
+4572 Walking to the heavy wrecker tow truck -37,-126
+4581 Taking the heavy wrecker tow truck out of the way 3,-158 riding
+4601 Walking to the tracked asphalt paver with a heated screed 24,-149
+4613 Parking the tracked asphalt paver with a heated screed at its bay -37,-126 riding
+4638 At his new road 5,-164
+4640 Walking to the tandem vibratory asphalt roller 5,-164

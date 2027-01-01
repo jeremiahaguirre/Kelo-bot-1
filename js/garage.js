@@ -79,7 +79,8 @@ gh({ key: 'press', name: 'Hydraulic shop press (20 t)', short: 'shop press', at:
 gh({ key: 'partswasher', name: 'Spray-cabinet parts washer', short: 'parts washer', at: { x: 13.0, z: -11.4, ry: 0 }, size: { w: 1.6, h: 2.4, d: 1.5 }, skill: 'Cleaning parts', model: partsWasherModel });
 gh({ key: 'compressor', name: '80-gallon air compressor', short: 'air compressor', at: { x: -14.6, z: -7.5, ry: Math.PI / 2 }, size: { w: 3, h: 2, d: 1 }, skill: 'Running the air system', model: compressorModel });
 gh({ key: 'airtools', name: 'Air tools: impact wrench, air jack, sandblaster', short: 'air tools', at: { x: 14.95, z: 10.9, ry: -Math.PI / 2 }, size: { w: 1.4, h: 1.7, d: 0.8 }, skill: 'Using air tools', model: airToolsModel });
-gh({ key: 'hallmig', name: 'MIG welder on its cart', short: 'MIG welder', at: { x: 8.1, z: -7.4, ry: Math.PI / 2 }, size: { w: 0.8, h: 1.6, d: 1.6 }, skill: 'MIG and TIG welding', model: migTigModel });
+// (it faces the aisle: turned to the four-post lift his place before it lay in the lift's own footprint, and from the gloves two steps off he went 27 m round to it, BUG-791)
+gh({ key: 'hallmig', name: 'MIG welder on its cart', short: 'MIG welder', at: { x: 8.1, z: -7.4, ry: -Math.PI / 2 }, size: { w: 0.8, h: 1.6, d: 1.6 }, skill: 'MIG and TIG welding', model: migTigModel });
 // The bicycle's stand, in bay 3 before the cabinets (js/bikestand.js): posts: its foot plate, and the arm at his chest
 gh({ key: 'bikestand', name: 'Bicycle repair stand', short: 'repair stand', at: { x: 1.5, z: -5.6, ry: 0 }, size: { w: 1.5, h: 1.95, d: 0.98 }, posts: [{ x: 0.23, z: 0, r: 0.55 }, { x: 0.8, z: 0, r: 0.2 }], skill: 'Working on bicycles', model: () => bikeStandDrawn(), stand: { x: 4.1, z: -5.6 } });
 // The garage itself: what the AI or a visitor asks for ("change the truck's oil")
@@ -328,7 +329,7 @@ function garageLeanMost(b) {
       const off = Math.hypot(k.x - Math.max(b.min.x, Math.min(b.max.x, k.x)), k.z - Math.max(b.min.z, Math.min(b.max.z, k.z)));
       return () => { let a = 0; for (; a < 1.2; a += 0.04) if (Math.hypot(Math.max(0, off - L * Math.sin(a)), Math.max(0, keloGroup.position.y + KELO_HIP_Y + L * Math.cos(a) - b.max.y)) < R + 0.04) break; return Math.max(0, a - 0.04); };
     }
-async function garageBendTo(at, size = null, ms = 600, squat = false) {   // (squat: down on his knees as far as his hands need, from where he stands now: before a shelf with others over it he can't lean in)
+async function garageBendTo(at, size = null, ms = 600, squat = false) {   // (squat: down on his knees as far as his hands need, from where he stands now: before a shelf with others over it he can't lean in; a number: no further bent than that, radians)
       if (typeof indoorTrip === 'undefined' || !indoorTrip.active || !indoorTrip.pos || typeof reachPose !== 'function' || typeof KELO_SHOULDER === 'undefined' || !at) return null;
       let top = null, c = null;
       if (at.isObject3D) {
@@ -347,7 +348,7 @@ async function garageBendTo(at, size = null, ms = 600, squat = false) {   // (sq
       const box = new THREE.Box3(); if (at.isObject3D) box.setFromObject(at); else if (size && size.isObject3D) { box.setFromObject(size); const m = box.getCenter(new THREE.Vector3()); box.translate(m.set(at.x - m.x, at.y - box.min.y, at.z - m.z)); }
       const most = garageLeanMost(box);
       indoorTrip.pose = () => {
-        reachPose(h, out); if (most) keloBody.rotation.x = Math.min(keloBody.rotation.x, most());
+        reachPose(h, out); if (most) keloBody.rotation.x = Math.min(keloBody.rotation.x, most()); if (squat > 0 && squat !== true) keloBody.rotation.x = Math.min(keloBody.rotation.x, squat);
         if (squat) { const k = reachCrouch(h, Math.hypot(c.x - indoorTrip.pos.x, c.z - indoorTrip.pos.z), keloBody.rotation.x, 0.9 * (KELO_UPPER_ARM + KELO_FOREARM + KELO_PALM)); if (k > indoorTrip.crouchTarget) { indoorTrip.crouchTarget = k; keloSquat(indoorTrip.crouch); } }
       };
       if (typeof tripPause === 'function') await tripPause(ms);
@@ -379,7 +380,7 @@ async function garageTake(model, from, ctx = null, opts = null) {
       c.userData = { ...part.userData, garagePart: true, ownSize: true };   // (ownSize: never shrunk to an armful, js/items3d.js; a routed 1.75 m sign was half its size in his hands)
       if (opts && opts.fist) c.userData.fist = { ...opts.fist, at: opts.fist.at.slice() };
       c.traverse(o => { o.visible = true; });
-      let up = opts && opts.bent ? null : await garageBendTo(from, model);   // (bent: he is bent to it already)
+      let up = opts && opts.bent ? null : await garageBendTo(from, model, 600, (opts && opts.squat) || false);   // (bent: he is bent to it already)
       try {
         // (the very thing he takes: from how it lies, turned into his hands as he lifts it, not at once as he touches it)
         setCarriedObject(c, 0, { from, turned: model === from && from.isObject3D, ...(opts || {}) });
@@ -401,7 +402,7 @@ async function garageSetDown(part, ctx = null, opts = null) {
         const b = new THREE.Box3().setFromObject(part), c = b.getCenter(new THREE.Vector3());
         to = { x: c.x, y: b.min.y, z: c.z };
       }
-      const up = await garageBendTo(part && part.isObject3D ? part : to, carriedObject, 150);   // (down with it: bent before it goes down, a wheel stood in his head)
+      const up = await garageBendTo(part && part.isObject3D ? part : to, carriedObject, 150, (opts && opts.squat) || false);   // (down with it: bent before it goes down, a wheel stood in his head)
       try {
         setCarriedObject(null, 0, { to, way: (opts && opts.way) || null, placed: obj => { if (obj) keloHandoffDispose(obj); if (part && part.isObject3D) part.visible = true; shown = true; } });
         await keloHandoffSettled();
@@ -452,7 +453,7 @@ async function garageMigTake(ctx) {
       gun.userData.itemName = 'the MIG gun'; gun.userData.garagePart = true; gun.userData.ownSize = true; gun.userData.fist = { at: [0, 0, 0], thick: 0.02, tilt: [0, 0] };
       gun.userData.popOk = 'off the holder on the cart'; const hung = ctx.model.userData.gun; if (hung) hung.visible = false; setCarriedObject(gun, 0, { from: at(GARAGE_MIG.holder) }); await keloHandoffSettled(); if (carriedObject !== gun) { if (hung) hung.visible = true; return null; }
       // (the lead: from the socket down to the floor, along it, and up to the gun, drawn anew as he moves)
-      const lead = { mesh: new THREE.Mesh(new THREE.BufferGeometry(), weldMat(0x1b1d20, 0.75)), radius: 0.016 }, A = new THREE.Vector3(), B = new THREE.Vector3(), W = new THREE.Vector3(); lead.mesh.name = 'MIG gun lead'; lead.mesh.frustumCulled = false; scene.add(lead.mesh);
+      const lead = { mesh: new THREE.Mesh(new THREE.BufferGeometry(), weldMat(0x1b1d20, 0.75)), radius: 0.016 }, A = new THREE.Vector3(), B = new THREE.Vector3(), W = new THREE.Vector3(); lead.mesh.name = 'MIG gun lead'; lead.mesh.userData.solidPass = true; lead.mesh.frustumCulled = false; scene.add(lead.mesh);
       const T = { gun, on: true, at, done() { T.on = false; if (hung) hung.visible = true; if (lead.mesh.parent) lead.mesh.parent.remove(lead.mesh); if (lead.tube) lead.tube.dispose(); } };
       (async () => {
         while (T.on && gun.parent) {
@@ -813,7 +814,7 @@ registerWorkshopMachine({
           if (!oilUnderDone(oilJob) && oilJob.S.up > 0) await liftTo(ctx, oilJob.S.up, 2800);
         }
         await nitrile(ctx);
-        return oilChange(ctx, { nose: oilJob.S.fill || nose, bay: () => garageCarSide(1.35), down: () => liftTo(ctx, 0, 2200), hoodTo: async () => {} });
+        return oilChange(ctx, { nose: oilJob.S.fill || nose, bay: () => hydAt(v, 'hydfill') || garageCarSide(1.35), down: () => liftTo(ctx, 0, 2200), hoodTo: async () => {} });
       });
       Object.assign(stops[stops.length - 1], { resumable: true, rest: true });   // (v.hydDone says what is done)
     }

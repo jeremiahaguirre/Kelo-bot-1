@@ -117,7 +117,7 @@ async function studio() {
         say: t => said.push(t), work: () => {}, reach: () => {}, idle: () => {},
         wait: async ms => { clock += ms; sample('wait'); },
         animate: async (ms, fn) => { for (let i = 1; i <= 10; i++) { clock += ms / 10; fn(i / 10, clock / 1000); sample('move'); } },
-        face: (x, z) => { keloGroup.rotation.y = Math.atan2(x - keloGroup.position.x, z - keloGroup.position.z); keloGroup.updateMatrixWorld(true); },
+        face: (x, z) => { keloGroup.rotation.y = Math.atan2(x - keloGroup.position.x, z - keloGroup.position.z); keloGroup.updateMatrixWorld(true); clock += 300; sample('turn'); },   // (what he holds turns with him, as every frame in the game)
         walk: async (x, z) => { keloGroup.position.set(x, 0, z); keloGroup.updateMatrixWorld(true); clock += 2000; sample('walk'); } };
     }
   `);

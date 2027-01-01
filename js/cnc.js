@@ -93,10 +93,11 @@ function wsClearSpray(model) {
 
 // A hold-down clamp: a stepped block outside the sheet, a slotted strap across onto the sheet edge,
 // the stud through the T-track and its flange nut
-function routerClamp(parent, x, y, z, side) {
+// long: so much longer its strap (the big routers': from near the frame's side to the sheet)
+function routerClamp(parent, x, y, z, side, long = 0) {
       const c = mmGroup(parent, x, y, z);
       [0, 1, 2].forEach(i => mmBox(c, 0.05 - i * 0.012, 0.016, 0.06, 'dark', side * (0.03 + i * 0.006), i * 0.016, 0));
-      mmBox(c, 0.16, 0.014, 0.035, 'steel', -side * 0.03, 0.048, 0);
+      mmBox(c, 0.16 + long, 0.014, 0.035, 'steel', -side * (0.03 + long / 2), 0.048, 0);
       mmCyl(c, 0.008, 0.09, 'chrome', -side * 0.01, 0.05, 0);
       mmCyl(c, 0.016, 0.014, 'steel', -side * 0.01, 0.066, 0, { seg8: true });
       return c;
@@ -242,15 +243,38 @@ function routerClear(m) {
       u.runLoop = null;
     }
 // The clamps' parking spots on the loading end of the frame, and their places by the sheet's corners (frame metres)
-function routerClampPark(u, i) { return { x: u.w / 2 - 0.05, y: u.bedTop - 0.1 + 0.14, z: -0.45 + i * 0.3 }; }
-function routerClampSpot(i, x0 = 0) {
+// (long ones lie two and two on each other: 0 and 1 on top)
+function routerClampPark(u, i) { if (u.clampLong > 0.1) return { x: u.w / 2 - 0.05, y: u.bedTop + 0.04 + (i < 2 ? 0.075 : 0), z: i % 2 ? 0.115 : -0.445 }; return { x: u.w / 2 - 0.05, y: u.bedTop - 0.1 + 0.14, z: -0.45 + i * 0.3 }; }
+function routerClampSpot(i, x0 = 0, m = null) {
       const sx = i < 2 ? 1 : -1, sz = i % 2 ? 1 : -1;
-      return { x: x0 + sx * (ROUTER_SHEET.l / 2 - 0.15), z: sz * (ROUTER_SHEET.w / 2 + 0.06), side: sz };
+      return { x: x0 + sx * (ROUTER_SHEET.l / 2 - 0.15), z: sz * (ROUTER_SHEET.w / 2 + 0.06 + (m ? routerClampLong(m) : 0)), side: sz };
+    }
+// How far out its frame comes on that side (frame metres, its drawn rail; the plain one's: its frame), and how much further out than the sheet's edge the clamps' blocks
+// stand on the bed: near enough to that side for his arm. By the sheet he would have to lie over the rail, which is as high as his chest: it was 15 cm in it
+function routerSideZ(m, side) {
+      const u = m.userData, F = u.frame || m;
+      if (!u.sideZ) {
+        F.updateWorldMatrix(true, true);
+        const inv = new THREE.Matrix4().copy(F.matrixWorld).invert(), b = new THREE.Box3(); let lo = -u.d / 2, hi = u.d / 2, drawn = false;
+        m.updateWorldMatrix(true, true); m.traverse(o => { if (!o.isMesh || !/^body__/.test(o.name)) return; b.setFromObject(o).applyMatrix4(inv); if (b.max.y < 0.8 || b.min.y > 1) return; drawn = true; lo = Math.min(lo, b.min.z); hi = Math.max(hi, b.max.z); });
+        if (!drawn) return side * u.d / 2;
+        u.sideZ = { lo, hi };
+      }
+      return side > 0 ? u.sideZ.hi : u.sideZ.lo;
+    }
+const ROUTER_SLIDE_IN = 0.26;   // (how far in from the frame's side his hands still are as he pushes the sheet, metres)
+const ROUTER_CLAMP_IN = 0.24, ROUTER_CLAMP_STAND = 0.17;   // (the block in from the frame's side, his middle out from it, metres)
+function routerClampLong(m) {
+      const u = m.userData; if (u.clampLong !== undefined) return u.clampLong;
+      if (!routerSideZ(m, 1) || !u.sideZ) return 0;
+      const F = u.frame || m, bed = u.bed ? new THREE.Box3().setFromObject(u.bed).applyMatrix4(new THREE.Matrix4().copy(F.matrixWorld).invert()) : null, half = bed ? Math.min(bed.max.z, -bed.min.z) - 0.04 : Infinity;
+      return u.clampLong = Math.max(0, Math.min(half, Math.min(u.sideZ.hi, -u.sideZ.lo) - ROUTER_CLAMP_IN) - ROUTER_SHEET.w / 2 - 0.06);
     }
 function routerClampsBuilt(m) {
       const u = m.userData, F = u.frame || m;
       if (u.clamps || u.vacuum) return;
-      u.clamps = [0, 1, 2, 3].map(i => { const p = routerClampPark(u, i); const c = routerClamp(F, p.x, p.y, p.z, 1); c.rotation.y = Math.PI / 2; c.userData.park = { ...p }; return c; });
+      const long = routerClampLong(m);
+      u.clamps = [0, 1, 2, 3].map(i => { const p = routerClampPark(u, i); const c = routerClamp(F, p.x, p.y, p.z, 1, long); c.rotation.y = Math.PI / 2; c.userData.park = { ...p }; return c; });
     }
 // A point of the router's frame (metres) in the building's own frame (what ctx.walk takes)
 function routerToLocal(def, m, x, z) {
@@ -281,7 +305,7 @@ function routerSheetShow(m, mdf, clamped = true) {
       if (!u.sheet) u.sheet = mmBox(F, ROUTER_SHEET.l, ROUTER_SHEET.t, ROUTER_SHEET.w, mdf ? 'mdf' : 'ply', routerSheetX(m), u.bedTop, 0);
       u.sheet.visible = true;
       routerClampsBuilt(m);
-      if (clamped && u.clamps && !u.vacuum) u.clamps.forEach((c, i) => { const sp = routerClampSpot(i, routerSheetX(m)); c.position.set(sp.x, u.bedTop + ROUTER_SHEET.t, sp.z); c.rotation.y = sp.side > 0 ? -Math.PI / 2 : Math.PI / 2; });
+      if (clamped && u.clamps && !u.vacuum) u.clamps.forEach((c, i) => { const sp = routerClampSpot(i, routerSheetX(m), m); c.position.set(sp.x, u.bedTop + ROUTER_SHEET.t, sp.z); c.rotation.y = sp.side > 0 ? -Math.PI / 2 : Math.PI / 2; });
     }
 
 // What the cut leaves (coordinator, 2026-12-21: he comes back, vacuums, and lifts the parts and the skeleton
@@ -508,11 +532,12 @@ function routerPlan(def, job) {
         routerClampsBuilt(m);
         if (!u.clamps) return;
         const W = new THREE.Vector3();
-        for (let i = 0; i < 4; i++) {
-          const c = u.clamps[i], sp = routerClampSpot(i, routerSheetX(m)), park = c.userData.park;
+        for (const i of put ? [0, 1, 2, 3] : [3, 2, 1, 0]) {   // (the lower ones back first)
+          const c = u.clamps[i], sp = routerClampSpot(i, routerSheetX(m), m), park = c.userData.park;
           const go = async (x, z, side) => {
             // (beside the router, a hand's width out from its frame at that point, facing in)
-            const at = routerToLocal(def, m, x, side * (u.d / 2 + 0.22)), to = routerToLocal(def, m, x, 0);
+            // (the shoulder of the hand that takes it in line with it, and close up: his arm goes over the rail, he all but upright, routerClampLong)
+            const x1 = x + side * 0.18, at = routerToLocal(def, m, x1, routerSideZ(m, side) + side * ROUTER_CLAMP_STAND), to = routerToLocal(def, m, x1, 0);
             await ctx.walk(at.x, at.z);
             ctx.face(to.x, to.z);
             await turned(ctx);
@@ -559,8 +584,8 @@ function routerPlan(def, job) {
         await turned(ctx);
       };
       // beside the frame's long side (side +1 / -1 across it), at x along it, facing in
-      const beside = async (ctx, m, x, side) => {
-        const u = m.userData, at = routerToLocal(def, m, x, side * (u.d / 2 + 0.22)), to = routerToLocal(def, m, x, 0);
+      const beside = async (ctx, m, x, side, off = m.userData.d / 2 + 0.22) => {
+        const at = routerToLocal(def, m, x, side * off), to = routerToLocal(def, m, x, 0);
         await ctx.walk(at.x, at.z);
         ctx.face(to.x, to.z);
         await turned(ctx);
@@ -588,11 +613,13 @@ function routerPlan(def, job) {
         // up to 2 cm short of the datum (from the loading end its edge is out of his reach before that)
         const fr = routerBed(m).front;
         if (fr && Math.abs(u.sheet.position.z) >= 0.003) {
-          const za0 = u.sheet.position.z, xs = x1 - s * 0.02, nz = Math.max(1, Math.ceil(Math.max(Math.abs(za0), Math.abs(xs - x0)) / 0.15));
+          const za0 = u.sheet.position.z, xs = x1 - s * 0.02, nz0 = Math.abs(xs - x0);
           const near = () => u.sheet.position.z + fr * ROUTER_SHEET.w / 2;
+          // (as far across as his arms go over the rail; the rest of it from the loading end, below: pushed all the way from here he lay with his chest in the rail)
+          const rail = fr * routerSideZ(m, fr), zEnd = Math.sign(za0) * Math.min(Math.abs(za0), u.sideZ ? Math.max(0, rail - ROUTER_SLIDE_IN - ROUTER_SHEET.w / 2) : 0), nz = Math.max(1, Math.ceil(Math.max(Math.abs(za0 - zEnd), nz0) / 0.15));
           for (let i = 0; i < nz; i++) {
-            const za = za0 * (1 - i / nz), zb = za0 * (1 - (i + 1) / nz), xa = x0 + (xs - x0) * i / nz, xb = x0 + (xs - x0) * (i + 1) / nz;
-            await beside(ctx, m, u.sheet.position.x, fr);
+            const za = za0 + (zEnd - za0) * i / nz, zb = za0 + (zEnd - za0) * (i + 1) / nz, xa = x0 + (xs - x0) * i / nz, xb = x0 + (xs - x0) * (i + 1) / nz;
+            await beside(ctx, m, u.sheet.position.x, fr, Math.max(u.d / 2 + 0.22, rail + ROUTER_CLAMP_STAND));
             const L = V(), R = V(), F = u.frame || m;
             // (keloLeftArm's side: +x as he faces in from +z, -x from -z, as leftZ)
             const grip = () => ({ l: F.localToWorld(L.set(u.sheet.position.x + fr * 0.2, y, near())), r: F.localToWorld(R.set(u.sheet.position.x - fr * 0.2, y, near())) });
@@ -603,10 +630,10 @@ function routerPlan(def, job) {
               const e = k * k * (3 - 2 * k);
               u.sheet.position.z = za + (zb - za) * e;
               u.sheet.position.x = xa + (xb - xa) * e;
-            }, i === nz - 1 ? 'Across the bed, square to the rails.' : null);
+            }, i === nz - 1 && !zEnd ? 'Across the bed, square to the rails.' : null);
             free(); still();
           }
-          u.sheet.position.z = 0;
+          u.sheet.position.z = zEnd;
           x0 = u.sheet.position.x;
         }
         const z0 = u.sheet.position.z;
@@ -614,10 +641,10 @@ function routerPlan(def, job) {
         const edge = () => u.sheet.position.x + s * ROUTER_SHEET.l / 2;
         // In strokes of at most 15 cm: his middle 0.3 m off the back edge (never nearer the frame than 0.22 m), his hands
         // on it, a push; then his hands off, a step after it, and the next push. The sheet moves only with his hands on it.
-        const n = Math.max(1, Math.ceil(Math.abs(x1 - x0) / 0.15));
+        const n = Math.max(1, Math.ceil(Math.max(Math.abs(x1 - x0), Math.abs(z0)) / 0.15));
         for (let i = 0; i < n; i++) {
           const xa = x0 + (x1 - x0) * i / n, xb = x0 + (x1 - x0) * (i + 1) / n, za = z0 * (1 - i / n), zb = z0 * (1 - (i + 1) / n);
-          await atEnd(ctx, m, 0, Math.max(0.22, s * (edge() - routerFaceX(m)) + 0.3));
+          await atEnd(ctx, m, za, Math.max(0.22, s * (edge() - routerFaceX(m)) + 0.3));
           const grip = edgeHands(m, edge, () => u.sheet.position.z, y);
           hands(grip);
           leanTo(() => { const g = grip(); return g.l.clone().add(g.r).multiplyScalar(0.5); });
@@ -1067,7 +1094,8 @@ registerWorkshopMachine({
 async function haasCycle(ctx, u, title, ms, name) {
       const m = ctx.model;
       const w = u.w - 0.6;
-      // Close the doors
+      // Close the doors (he out of their way first: they shut through his head, 12 cm)
+      if (ctx.walk && ctx.def && ctx.def.at) { const r = ctx.def.at.ry || 0, f = u.d / 2 + 0.12 + HAAS_CLEAR; await ctx.walk(ctx.def.at.x + Math.sin(r) * f, ctx.def.at.z + Math.cos(r) * f); ctx.face(ctx.def.at.x, ctx.def.at.z); }
       await ctx.animate(900, k => u.doors.forEach((d, i) => { const s = i ? 1 : -1; d.position.x = d.userData.closedX + s * (w / 4) * 0.85 * (1 - k); }));
       mmSetTower(u.tower, 'run');
       if (u.workLight === undefined) {
@@ -1263,6 +1291,19 @@ function haasStopRunning(u) {
       u.runLoop = null;
     }
 
+// How far off the doors he stands to slide them (u)
+const HAAS_CLEAR = 0.5;
+// The spindle up and out of his way while he works at the vise (as on the real machine, run up before anybody reaches in: it
+// hung 80 cm over the table, in his head), down again as it homes. By itself, over ms
+const HAAS_HEAD_UP = 1.1;
+function haasHeadLift(u, up, ms = 1400) {
+      if (u.liftStop) { u.liftStop(); u.liftStop = null; }
+      const y0 = u.head.position.y, y1 = u.headY + (up ? HAAS_HEAD_UP : 0);
+      if (typeof woodEachFrame !== 'function') { u.head.position.y = y1; return; }
+      const ran = keloClock();
+      u.liftStop = woodEachFrame(() => { const k = Math.min(1, ran() / ms); u.head.position.y = y0 + (y1 - y0) * k * k * (3 - 2 * k); if (k >= 1 && u.liftStop) { u.liftStop(); u.liftStop = null; } });
+    }
+
 function haasDef(spec) {
       return registerWorkshopMachine({
         kind: 'cnc', floor: 1, emoji: '⚙️', mill: true,
@@ -1284,16 +1325,24 @@ function haasDef(spec) {
         reach = fn ? routerEasedReach(fn) : null;
         if (reach && typeof setKeloReach === 'function') setKeloReach(reach, 600000, { held: true });
       };
-          const free = () => hands(null);
+          const chin = on => { if (typeof smtChinUp !== 'undefined') smtChinUp.on = on; };
+          const free = () => { hands(null); chin(false); };
           // leaning in through the door from the hips to a point well inside the machine (world), as far as it is
           const leanIn = p => {
             const k = keloGroup.position, h = Math.max(0.3, p.y - (typeof wsFloorY === 'function' ? wsFloorY(1) : 0)), out = Math.hypot(p.x - k.x, p.z - k.z);
             indoorTrip.pose = () => { if (typeof reachPose === 'function') reachPose(h, out); };
+            chin(true);   // (his face over the work, not in it)
           };
-          // at the open doors, square to the machine (side: along the front, toward the vise's crank on its right)
-          const atDoor = (ctx, side = 0, back = 0) => {
-            const u = ctx.model.userData, a = def.at.ry || 0, f = u.d / 2 + 0.12 + back;
-            const x = def.at.x + Math.sin(a) * f + Math.cos(a) * side, z = def.at.z + Math.cos(a) * f - Math.sin(a) * side;
+          // at the open doors, square to the machine (side: along the front, toward the vise's crank on its right).
+          // Between the middle, where he stands close in the opening, and either side he goes straight out first and along
+          // the front clear of the doors: the short way took his head through the leaf beside him
+          let doorAt = null;
+          const atDoor = async (ctx, side = 0, back = 0) => {
+            const u = ctx.model.userData, a = def.at.ry || 0, f = u.d / 2 + 0.12 + back, spot = (s, g) => [def.at.x + Math.sin(a) * g + Math.cos(a) * s, def.at.z + Math.cos(a) * g - Math.sin(a) * s];
+            const [x, z] = spot(side, f), clear = u.d / 2 + 0.12 + HAAS_CLEAR, from = doorAt;
+            chin(false); indoorTrip.pose = null;
+            if (from !== null && Math.abs(from.side - side) > 0.4) { if (from.back < 0.3) await ctx.walk(...spot(from.side, clear)); if (back < 0.3) await ctx.walk(...spot(side, clear)); }
+            doorAt = { side, back };
             return ctx.walk(x, z).then(() => { ctx.face(x - Math.sin(a), z - Math.cos(a)); return typeof woodTurnedRound === 'function' ? woodTurnedRound(ctx) : true; });
           };
           const C = ctx => Object.assign({}, ctx, { work: () => {} });
@@ -1304,10 +1353,10 @@ function haasDef(spec) {
             for (const i of [0, 1]) {
               const d = u.doors[i], s = i ? 1 : -1, x0 = d.position.x, to = shut ? d.userData.closedX : d.userData.closedX + s * (w / 4) * 0.85, hx = -s * (w / 4 - 0.12);
               if (Math.abs(to - x0) < 1e-3) continue;
-              await atDoor(ctx, x0 + hx, 0.38);   // (room for his bent arms: 0.4 units from the handle)
+              await atDoor(ctx, x0 + hx, HAAS_CLEAR);   // (his arms nearly straight, his face clear of the leaf: at 0.38, leaning, it went 16 cm through it)
               const l = W(), r = W(), grip = () => { d.localToWorld(l.set(hx, 0.62, 0.08)); d.localToWorld(r.set(hx, 0.86, 0.08)); return { l, r }; };
               hands(grip);
-              leanIn(grip().r);
+              indoorTrip.pose = () => { keloBody.rotation.x = 0; }; chin(true);   // (upright)
               await ctx.wait(600);
               const p0 = indoorTrip.pos ? { x: indoorTrip.pos.x, z: indoorTrip.pos.z } : null;
               await ctx.animate(1500, k => {
@@ -1329,6 +1378,7 @@ function haasDef(spec) {
           // in front of a part of the machine (its own frame): walked to and faced square to the front, side along it
           const inFront = async (ctx, part, side = 0, out = 0) => {
             const m = ctx.model, u = m.userData, a = def.at.ry || 0;
+            chin(false); doorAt = null;
             m.updateWorldMatrix(true, true);
             const p = m.worldToLocal(part.getWorldPosition(W())), lx = p.x + side, f = Math.max(u.d / 2, p.z) + 0.3;
             const x = def.at.x + Math.cos(a) * lx + Math.sin(a) * f, z = def.at.z - Math.sin(a) * lx + Math.cos(a) * f;
@@ -1369,6 +1419,7 @@ function haasDef(spec) {
             u.part.visible = true;
             mmSetTower(u.tower, 'idle');
             u.head.position.set(0, u.headY, u.workZ);
+            haasHeadLift(u, true);
             await doors(ctx, u, false);
             await atDoor(ctx);
             leanIn(u.vise.getWorldPosition(W()));
@@ -1390,6 +1441,7 @@ function haasDef(spec) {
                 const keys = u.startBtn.parent && u.startBtn.parent.isGroup && u.startBtn.parent !== m ? u.startBtn.parent : u.startBtn;
                 hands(() => { const t = keloPoseTime(); return { l: keys.localToWorld(W().set(-0.12, -0.1 + Math.sin(t * 5) * 0.012, 0.08)), r: keys.localToWorld(W().set(0.12, -0.1 + Math.sin(t * 5 + 2) * 0.012, 0.08)) }; });
                 try { await writeCam(C(ctx), this, name, strokePoints(PART_STROKES, 0.26, 0.12)); } finally { free(); }
+                haasHeadLift(u, true, 2500);
                 // the saw-cut billet (2.3 kg in aluminium, 6.6 kg in steel) off the rack beside the machine, in his hands
                 const billet = haasRackBillet(m, steel);
                 if (billet) billet.visible = true;
@@ -1412,8 +1464,10 @@ function haasDef(spec) {
                 await atDoor(ctx);
                 useWorkshopSupply(steel ? 'steelStock' : 'aluStock', 1, `${this.short} job`);
                 // (the set-up comes to CNC_JOB_MIN.setup: homing and probing take what is left of it, less the tool change,
-                // the doors and Cycle Start after it, about 6 s)
-                await machineStep(ctx, 'Homing, tool lengths, work offset', Math.max(2000, cncFill(CNC_JOB_MIN.setup, t0, 0) - 6000), k => { u.head.position.y = u.headY - Math.sin(k * Math.PI) * 0.15; }, 'G54 set from the probe. Tool lengths measured.');
+                // the doors, the way round them and Cycle Start after it, about 15 s)
+                if (u.liftStop) { u.liftStop(); u.liftStop = null; }
+                const up0 = u.head.position.y - u.headY, home = Math.max(2000, cncFill(CNC_JOB_MIN.setup, t0, 0) - 15000), down = Math.min(1, 1800 / home);
+                await machineStep(ctx, 'Homing, tool lengths, work offset', home, k => { const q = Math.min(1, k / down); u.head.position.y = u.headY + up0 * (1 - q * q * (3 - 2 * q)) - Math.sin(k * Math.PI) * 0.15; }, 'G54 set from the probe. Tool lengths measured.');
                 await machineStep(ctx, 'Tool change: face mill in', 2200, (k, t) => {
                   if (u.carousel) u.carousel.rotation.y = k * Math.PI * 0.67;
                   if (u.atcArm) u.atcArm.rotation.y = Math.sin(k * Math.PI) * 1.4;

@@ -423,8 +423,8 @@ async function truckTip(v, vol = 2.2, opts = {}) {
       return back;
     }
 if (typeof rwTipTruck === 'function') {
-  rwTipTruck = async function (v) {
-    const paving = /pave|hot mix|asphalt/i.test(state.moodTitle || '');
+  // (paving: the step says so. Read off the card, every "paved road" was hot mix: the crushed base made no heap, BUG-808)
+  rwTipTruck = async function (v, paving = false) {
     // (he climbs in to tip it: the box went up with him beside the truck, or at the roller. false: he could not get to it)
     return workFromSeat(v, async () => { await truckTip(v, 1.6, { noPile: paving }); return true; }, paving ? 'Tipping the hot mix into the paver' : 'Tipping the base');
   };

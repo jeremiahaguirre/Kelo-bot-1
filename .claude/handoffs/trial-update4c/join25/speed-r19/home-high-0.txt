@@ -1,0 +1,10 @@
+town      A 2506 B 1708 ms, median -31.9 least -31.8 %   draws 1195/1047 tris 875k/867k
+above     A 3025 B 2250 ms, median -25.6 least -25.2 %   draws 1454/1602 tris 994k/1014k
+yard      A 2624 B 1716 ms, median -34.6 least -34.0 %   draws 1399/1473 tris 941k/957k
+shop      A 2056 B 1264 ms, median -38.5 least -38.5 %   draws 422/424 tris 816k/819k
+north     A 2426 B 1352 ms, median -44.3 least -44.6 %   draws 371/373 tris 912k/912k
+farm      A 876 B 865 ms, median -1.2 least -1.2 %   draws 95/94 tris 333k/333k
+quarry    A 1168 B 1012 ms, median -13.4 least -13.0 %   draws 86/91 tris 394k/398k
+beach     A 1840 B 1448 ms, median -21.3 least -21.0 %   draws 1173/1243 tris 962k/925k
+woods     A 1533 B 1107 ms, median -27.8 least -27.7 %   draws 65/65 tris 312k/312k
+airfield  A 1018 B 895 ms, median -12.1 least -12.4 %   draws 138/138 tris 386k/386k

@@ -513,7 +513,8 @@ function cowMay(s, x, z, h) {
       return true;
     }
 // The vehicles on the farm, as far down as she reaches: looked at four times a second, while one of them is on her feet. A cow knew him and the other cows, and
-// walked through a truck that stood in her way (BUG-718). (Not the cattle dealer's lorry: she walks out of it and up into it, js/farmhaul.js)
+// walked through a truck that stood in her way (BUG-718). (The cattle dealer's trailer is none to the one that goes up into it, only to her: held off by it she stood
+// behind its open gate for ten minutes, until the time ran out: BUG-802, js/farmhaul.js)
 const COW_CAR = { ROOM: 0.3, TURN: 0.05, IN: -0.05, WAIT: 1.2, AGAIN: 3 }, cowCars = { at: -1e9, list: [] };
 function cowCarsNow() {
       const C = cowCars, now = performance.now(); if (now - C.at < 250 && now >= C.at) return C.list;
@@ -534,6 +535,7 @@ function cowCarsNow() {
 function cowCar(s, x, z, h) {
       const U = FARM_U, L = s.kind === 'hen' ? 0.2 : 1.8 * s.sc * U, c = Math.cos(h) * s.sc * U, n = -Math.sin(h) * s.sc * U; let m = 9;
       for (const v of cowCarsNow()) {
+        if (s.area === 'trailer' && v.id === FARM_HAUL_IDS[1]) continue;
         if (Math.hypot(v.x - x, v.z - z) > v.r + L + U) continue; const w = s.kind === 'hen' ? 0.12 : cowWide(s);
         for (const b of v.boxes) for (const [u, p] of s.kind === 'hen' ? COW_HEN : COW_ROUNDS) {
           const dx = x + c * u - b.x, dz = z + n * u - b.z, a = Math.abs(dx * b.ux + dz * b.uz) - b.hl, e = Math.abs(dz * b.ux - dx * b.uz) - b.hw, d = (a > 0 || e > 0 ? Math.hypot(Math.max(a, 0), Math.max(e, 0)) : Math.max(a, e)) / U - w * p; if (d < m) { m = d; s.car = v; }

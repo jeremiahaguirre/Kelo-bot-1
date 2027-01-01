@@ -77,7 +77,10 @@ function keloDoorPoint(m, K, p, a, out) {
       const D = m.userData.door, U = keloDoorU(D), t = a * keloDoorWay(m), x = (p[0] - K.hinge[0]) * U, z = (p[2] - K.hinge[1]) * U;
       return D.parent.localToWorld(out.set(D.position.x + x * Math.cos(t) + z * Math.sin(t), D.position.y + (p[1] - (K.y0 || 0)) * U, D.position.z - x * Math.sin(t) + z * Math.cos(t)));
     }
-const keloDoorStand = (m, x, z, out) => { const D = m.userData.door, U = keloDoorU(D), K = keloDoorOf(m); return D.parent.localToWorld(out.set(D.position.x + (x - K.hinge[0]) * U, D.position.y - (K.y0 || 0) * U, D.position.z + (z - K.hinge[1]) * U)); };
+// The door he is at keeps its own measures till he is done with it, whatever happens to the machine meanwhile (BUG-817: one that came up off the ground in the middle of
+// his climb had none any more, every frame broke off there, and he stood for the rest of the day). Everything asked during a climb asks this; keloDoorOf is for before it
+const keloDoorNow = m => (keloDoor && keloDoor.m === m ? keloDoor.K : keloDoorOf(m));
+const keloDoorStand = (m, x, z, out) => { const D = m.userData.door, U = keloDoorU(D), K = keloDoorNow(m); return D.parent.localToWorld(out.set(D.position.x + (x - K.hinge[0]) * U, D.position.y - (K.y0 || 0) * U, D.position.z + (z - K.hinge[1]) * U)); };
 function keloDoorWayAt(K, a) {
       const w = K.way; let i = 0; while (i < w.length - 2 && a > w[i + 1][0]) i++;
       const k = Math.max(0, Math.min(1, (a - w[i][0]) / (w[i + 1][0] - w[i][0]))); return [w[i][1] + (w[i + 1][1] - w[i][1]) * k, w[i][2] + (w[i + 1][2] - w[i][2]) * k];
@@ -88,7 +91,7 @@ function keloDoorWayFit(S, t) {
       p.x = h.x + (p.x - h.x) * f; p.z = h.z + (p.z - h.z) * f; S.D.parent.worldToLocal(p); const U = keloDoorU(S.D); return [(p.x - S.D.position.x) / U + S.K.hinge[0], (p.z - S.D.position.z) / U + S.K.hinge[1]];
     }
 // Where a palm may be on it, for the checker (scripts/solid-page.js): the handle and the pull, as the door is turned now
-function boardHandles(m) { const K = keloDoorOf(m); if (!K) return []; const a = Math.abs(m.userData.door.rotation.y); return [K.out, K.in, ...(K.rail ? [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12].map(i => i / 12).map(k => [K.rail[0] + (K.rail[1] - K.rail[0]) * k, K.in[1], K.in[2]]) : [])].map(p => keloDoorPoint(m, K, p, a, new THREE.Vector3())); }
+function boardHandles(m) { const K = keloDoorNow(m); if (!K) return []; const a = Math.abs(m.userData.door.rotation.y); return [K.out, K.in, ...(K.rail ? [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12].map(i => i / 12).map(k => [K.rail[0] + (K.rail[1] - K.rail[0]) * k, K.in[1], K.in[2]]) : [])].map(p => keloDoorPoint(m, K, p, a, new THREE.Vector3())); }
 // The least it has to be open not to touch him (rad): legs, hips and shoulders as last drawn, round the hinge (low: its lower edge; a foot on the step under it is not in its way)
 function keloDoorClear(m, K) {
       let a = 0; const D = m.userData.door, U = keloDoorU(D), arm = K.slow ? 0.18 + 0.08 * Math.max(0, Math.min(1, (Math.abs(D.rotation.y) - 0.3) / 0.3)) : K.rail ? 0.26 : 0.12;   // (nearly shut, his bent arm is beside him, not between)
@@ -314,6 +317,6 @@ if (typeof updateVehicles === 'function' && typeof keloCabOf === 'function') {
 }
 const keloDoorSideways = () => Boolean(keloDoor && keloDoor.dir === 'in' && !keloDoor.C.steps.length);
 // js/boarding.js leaves a door to his hand: he can work this one, and is at it, or it is shut
-const keloDoorByHand = (v, m) => Boolean(keloDoorOf(m)) && ((keloDoor && keloDoor.v.id === v.id) || Math.abs(m.userData.door.rotation.y) < 1e-4 || (typeof vehClimb !== 'undefined' && vehClimb && vehClimb.id === v.id)) && !keloDoorNobody(v);
+const keloDoorByHand = (v, m) => Boolean(keloDoorNow(m)) && ((keloDoor && keloDoor.v.id === v.id) || Math.abs(m.userData.door.rotation.y) < 1e-4 || (typeof vehClimb !== 'undefined' && vehClimb && vehClimb.id === v.id)) && !keloDoorNobody(v);
 // (he climbs in or out and no hand is at it: then it opens by itself. The tow truck's stayed shut, its model only just there, and he went in through it, 12.5 cm)
 function keloDoorNobody(v) { return !keloDoor && typeof vehClimb !== 'undefined' && Boolean(vehClimb) && vehClimb.id === v.id && driveGameMs() - vehClimb.t0 > (vehClimb.dir === 'in' ? 100 : 250); }

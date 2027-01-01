@@ -465,6 +465,7 @@ function renderVehicles3D() {
         }
         if (m.userData.loadMesh) { const rock = v.kind === 'truck' && typeof shotRockInTray === 'function' && shotRockInTray(v, m); m.userData.loadMesh.visible = (v.load || 0) > 0 && !rock; }   // (broken rock from the quarry: js/shotrock.js)
         if (!v.load && v.rock) delete v.rock;
+        if (!v.load && v.stone) delete v.stone;
       });
       if (!dockGroup && state.vehicles.some(v => v.kind === 'boat')) buildDock3D();
     }

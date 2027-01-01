@@ -399,7 +399,8 @@ async function truckTip(v, vol = 2.2, opts = {}) {
       if (load) load.visible = true;
       u.bed.rotation.z = 0.85;                                            // the hoist lifts the box
       await earthWait(1800);
-      // the load slides back and out over the tailgate as it goes
+      // the load slides back and out over the tailgate as it goes (base: crushed stone, seen falling, and its heap grows under it: js/roadworks.js)
+      const stone = opts.stone, dust = opts.rock || stone ? 0xa9a7a2 : opts.noPile ? 0x334155 : 0x7d5a38;
       const a = m.rotation.y, back = { x: m.position.x - Math.cos(a) * 4.0 * HV_U, z: m.position.z + Math.sin(a) * 4.0 * HV_U };
       for (let i = 1; i <= 12 && load; i++) {
         load.position.x = start.x - i * 0.32;
@@ -408,12 +409,16 @@ async function truckTip(v, vol = 2.2, opts = {}) {
         if (opts.each) { const lip = u.bed.getWorldPosition(new THREE.Vector3()); opts.each(i / 12, lip); }   // (into the crusher's hopper, js/quarryramp.js: lip is the box's hinge)
         else if (typeof _vehEmitPuff === 'function' && i % 2 === 0) {
           const gy = typeof getIslandGroundHeight === 'function' ? getIslandGroundHeight(back.x, back.z) + 0.35 : 0.35;
-          _vehEmitPuff(back.x + (Math.random() - 0.5) * 0.8, gy, back.z + (Math.random() - 0.5) * 0.8, opts.rock ? 0xa9a7a2 : opts.noPile ? 0x334155 : 0x7d5a38, 1.0, 0.8, (Math.random() - 0.5) * 0.6, 0.55, (Math.random() - 0.5) * 0.6);
+          _vehEmitPuff(back.x + (Math.random() - 0.5) * 0.8, gy, back.z + (Math.random() - 0.5) * 0.8, dust, 1.0, 0.8, (Math.random() - 0.5) * 0.6, 0.55, (Math.random() - 0.5) * 0.6);
+        }
+        if (stone && typeof rwStoneFall === 'function') {
+          if (i % 2) rwStoneFall(u.bed.getWorldPosition(new THREE.Vector3()), back, m.rotation.y);
+          if (i % 3 === 0) { rwHeapAdd(stone.road, back, 2.2, vol / 4); earthFlush(true); }
         }
         await earthWait(120);
       }
       m.updateMatrixWorld(true);
-      if (!opts.noPile) {
+      if (!opts.noPile && !stone) {
         earthPile(back.x, back.z, vol, 2.2);
         earthFlush(true);
       }
@@ -424,8 +429,9 @@ async function truckTip(v, vol = 2.2, opts = {}) {
     }
 if (typeof rwTipTruck === 'function') {
   // (paving: the step says so. Read off the card, every "paved road" was hot mix: the crushed base made no heap, BUG-808)
-  rwTipTruck = async function (v, paving = false) {
+  // (road: the one the base is for; its heap is kept with it, as stone, till the grader has spread it)
+  rwTipTruck = async function (v, paving = false, road = null) {
     // (he climbs in to tip it: the box went up with him beside the truck, or at the roller. false: he could not get to it)
-    return workFromSeat(v, async () => { await truckTip(v, 1.6, { noPile: paving }); return true; }, paving ? 'Tipping the hot mix into the paver' : 'Tipping the base');
+    return workFromSeat(v, async () => { await truckTip(v, 1.6, paving ? { noPile: true } : { stone: { road } }); return true; }, paving ? 'Tipping the hot mix into the paver' : 'Tipping the base');
   };
 }

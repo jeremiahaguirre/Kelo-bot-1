@@ -1029,7 +1029,8 @@ async function farmBuildStep(key) {
         const corners = [[-1, 1], [1, 1], [1, -1], [-1, -1]];
         // (the workshop's corner is inside the machine shed, whose walls and doors are real: from the floor before the bench. Round the outside of its square he
         // was sent into the shed's walls, and a new farm was never finished)
-        const within = B.inside === 'shed' && typeof farmShedOpen === 'function' && farmShedOpen() ? FARM_SHED.sweep.map(([x, z]) => farmShedSpot(x, z, 0, -1)) : null;
+        // (asked at every stop: the shed's own walls stand from the moment its model is there, which may be after he began)
+        const inShed = () => B.inside === 'shed' && typeof farmShedOpen === 'function' && farmShedOpen() ? FARM_SHED.sweep.map(([x, z]) => farmShedSpot(x, z, 0, -1)) : null;
         // Each stage (frame, walls, roof) is a stage's game time (js/jobtimes.js farm.*.stage: a barn stage two days,
         // a farmhouse stage three, a shed six hours, a small building four). He works his way round the building in
         // sessions of up to two game hours; b.prog (saved) grows only with the time he spends working, so a reload
@@ -1039,7 +1040,7 @@ async function farmBuildStep(key) {
         const stepMs = Math.max(2200, Math.min(30000, stageMs / 12));
         const sessionMs = Math.min(stageMs, typeof worldHoursMs === 'function' ? worldHoursMs(2) : stageMs);
         for (let i = 0, worked = 0; worked < sessionMs && (b.prog || 0) < 0.999 && i < 5000; i++) {
-          const [a, c] = corners[i % 4];
+          const [a, c] = corners[i % 4], within = inShed();
           if (within) { if (!(await farmShedStand(within[i % within.length]))) return farmRouteWait('reaching the building'); }
           else {
             if (!(await farmGo({ x: r.x + a * (r.hw + 1.4), z: r.z + c * (r.hd + 1.4) }, 240000))) return farmRouteWait('reaching the building');

@@ -126,6 +126,7 @@ function siteTileHeightAt(x, z) {
         if (!G) continue;
         const a = m.geometry.attributes.position.array, W = G.W, H = G.H;
         let q = Math.max(0, Math.min(W - 2, Math.floor((x - G.x0) / G.step))), r = Math.max(0, Math.min(H - 2, Math.floor((z - G.z0) / G.step)));
+        if (G.xs) { q = W - 2; while (q > 0 && G.xs[q] > x) q--; r = H - 2; while (r > 0 && G.zs[r] > z) r--; }   // (with closer lines where earth was moved: js/groundfine.js)
         // (a line moved onto the home ground's edge, siteTileLines: the cell beside it)
         if (q > 0 && x < a[q * 3]) q--; else if (q < W - 2 && x > a[(q + 1) * 3]) q++;
         if (r > 0 && z < a[r * W * 3 + 2]) r--; else if (r < H - 2 && z > a[(r + 1) * W * 3 + 2]) r++;
@@ -614,35 +615,38 @@ function buildHomesteadAndBuildings3D() {
 // Re-shape the terrain around a point after digging, colouring freshly dug ground as dirt
 function refreshTerrainAround(cx, cz, radius) {
       if (!terrainGroundMesh) return;
-      const geo = terrainGroundMesh.geometry;
-      const pos = geo.attributes.position;
-      const col = geo.attributes.color;
       const dirt = new THREE.Color(0x7a4b2a), deep = new THREE.Color(0x4a2c17), loose = new THREE.Color(0x8a5a33);
-      for (let i = 0; i < pos.count; i++) {
-        const vx = pos.getX(i), vz = pos.getZ(i);
-        if (Math.hypot(vx - cx, vz - cz) > radius) continue;
-        pos.setY(i, getAnalyticalGroundHeight(vx, vz));
+      // (tint.c: the colour of moved earth there, or false: it keeps its own)
+      const tint = (vx, vz) => {
         const dug = groundDugAt(vx, vz);
         if (dug > 0.05) {
-          const c = dirt.clone().lerp(deep, Math.min(1, dug / 3));
-          if (typeof mottleGround === 'function') mottleGround(c, vx, vz);
-          col.setXYZ(i, c.r, c.g, c.b);
-        } else if (typeof dirtPileRaiseAt === 'function' && dirtPileRaiseAt(vx, vz) > 0.03) {
-          // Fresh loose dirt on the piles: a little lighter than the hole
-          const c = loose.clone();
-          if (typeof mottleGround === 'function') mottleGround(c, vx, vz, 0.1);
-          col.setXYZ(i, c.r, c.g, c.b);
+          tint.c = dirt.clone().lerp(deep, Math.min(1, dug / 3));
+          if (typeof mottleGround === 'function') mottleGround(tint.c, vx, vz);
+          return true;
         }
-      }
+        if (typeof dirtPileRaiseAt !== 'function' || !(dirtPileRaiseAt(vx, vz) > 0.03)) return false;
+        // Fresh loose dirt on the piles: a little lighter than the hole
+        tint.c = loose.clone();
+        if (typeof mottleGround === 'function') mottleGround(tint.c, vx, vz, 0.1);
+        return true;
+      };
+      const box = { minX: cx - radius - 1.5, maxX: cx + radius + 1.5, minZ: cz - radius - 1.5, maxZ: cz + radius + 1.5 };
       // (the roads there lie on the ground as it is now, and the drawn ground stays under them: js/roads.js)
-      if (typeof roadsCutGround === 'function') {
-        const box = { minX: cx - radius - 1.5, maxX: cx + radius + 1.5, minZ: cz - radius - 1.5, maxZ: cz + radius + 1.5 };
-        roadsGroundMoved(box);
-        roadsCutGround(pos.array, geo.parameters.widthSegments + 1, geo.parameters.heightSegments + 1, box);
+      if (typeof roadsCutGround === 'function') roadsGroundMoved(box);
+      if (box.maxX > ISLAND_MIN_X && box.minX < ISLAND_MAX_X && box.maxZ > -ISLAND_HALF_Z && box.minZ < ISLAND_HALF_Z) {
+        const geo = terrainGroundMesh.geometry, pos = geo.attributes.position, col = geo.attributes.color;
+        for (let i = 0; i < pos.count; i++) {
+          const vx = pos.getX(i), vz = pos.getZ(i);
+          if (Math.hypot(vx - cx, vz - cz) > radius) continue;
+          pos.setY(i, getAnalyticalGroundHeight(vx, vz));
+          if (tint(vx, vz)) col.setXYZ(i, tint.c.r, tint.c.g, tint.c.b);
+        }
+        if (typeof roadsCutGround === 'function') roadsCutGround(pos.array, geo.parameters.widthSegments + 1, geo.parameters.heightSegments + 1, box);
+        pos.needsUpdate = true;
+        col.needsUpdate = true;
+        geo.computeVertexNormals();
       }
-      pos.needsUpdate = true;
-      col.needsUpdate = true;
-      geo.computeVertexNormals();
+      if (typeof groundRefreshBeyond === 'function') groundRefreshBeyond(cx, cz, radius, tint);   // (past the home ground: js/groundfine.js)
     }
 
 // --- Ogopogo, the Okanagan Lake sea dragon --------------------------------------------------
@@ -1032,6 +1036,7 @@ function siteValleyBuildLevel(t, k, geo = null) {
       m.name = 'outerLands'; m.userData.siteTile = m.userData.still = true; m.userData.lod = k;
       B.group.add(m);
       t.levels[k] = m;
+      if (k === 0 && typeof groundRefineMade === 'function') groundRefineMade(m, t);
       // Apply farm/quarry terrain edits if this newly-built tile overlaps them
       try {
         if (typeof farmSinkOldGround === 'function' && typeof farmGroundMesh !== 'undefined' && farmGroundMesh &&
@@ -1270,6 +1275,7 @@ function buildNorthPatch3D(material) {
       const Q = SHORE_PATCH;
       shorePatchMesh = groundGridMesh(rangeSteps(Q.minX, Q.maxX, Q.cell), rangeSteps(Q.minZ, Q.maxZ, Q.cell), (x, z) => getAnalyticalGroundHeight(x, z), siteLandColour, material);
       shorePatchMesh.name = 'northPatch shore';
+      if (typeof groundRefineMade === 'function') { groundRefineMade(northPatchMesh); groundRefineMade(shorePatchMesh); }
       siteGroundShadows(shorePatchMesh);
       northPatchMesh.add(shorePatchMesh);   // (shown and hidden with it)
       siteGroundShadows(northPatchMesh);

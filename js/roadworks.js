@@ -770,10 +770,10 @@ function rwWatch(e, stage, from = 0, to = 1) {
       rwSetStage(e, stage, from);
       const timer = setInterval(() => {
         const f = Math.max(from, Math.min(to, rwProgressOf(e)));
-        if (f - last > 0.08) { last = f; e.prog = f; rwRender(e); }
+        if (f - last > 0.08) { last = f; e.prog = f; if (stage === 'raked') rwHeapsSpread(e, f); rwRender(e); }
       }, 700);
       // (done false: the pass stopped short, and only what he really covered shows)
-      return (done = true) => { clearInterval(timer); e.prog = done ? to : Math.max(from, last); rwRender(e); };
+      return (done = true) => { clearInterval(timer); e.prog = done ? to : Math.max(from, last); if (stage === 'raked') rwHeapsSpread(e, e.prog, done); rwRender(e); };
     }
 // A drive for the road works: true only when the machine really got there (within RW_ARRIVE of the spot). A
 // drive that gave up on the way (driveVehicle returns true once he is in the cab, and false where he never got
@@ -1077,15 +1077,12 @@ const RW_STEP_RUN = {
       rwSay(t, `${t.title}: aggregate base, load ${J.baseLoads + 1} of ${loads}`, `Loading ${Math.round(tonnes)} t of crushed base at my stockpile, then out to the road.`);
       if (!(await rwDrive(truck, rwStockpileSpot(), 'Loading crushed base at the stockpile'))) return 'unreachable';
       await rwWorkMinutes(1 + tonnes / 3);
-      if (truck.load !== undefined) truck.load = 1;
-      const m = vehicleMeshes[truck.id];
-      if (m && m.userData.loadMesh) { m.userData.loadMesh.visible = true; m.userData.loadMesh.material.color.setHex(0x9ca3af); }
+      rwStoneIn(truck);
       const f0 = J.baseLoads / loads, f1 = (J.baseLoads + 1) / loads;
       if (!(await rwDrive(truck, rwAlong(e, f0, -RW_LANE_UNITS * 0.1), 'Hauling crushed base to the road'))) return 'unreachable';
       rwSay(t, `${t.title}: tipping the base`, 'Bed up: the gravel goes down in a windrow for the grader.');
-      if ((await rwTipTruck(truck)) === false) return 'unreachable';
-      if (m && m.userData.loadMesh) m.userData.loadMesh.visible = false;
-      if (truck.load !== undefined) truck.load = 0;
+      if ((await rwTipTruck(truck, false, e)) === false) return 'unreachable';
+      rwStoneOut(truck);
       rwUse('base', tonnes); rwUsedFor(J, 'base', tonnes);
       J.baseLoads += 1;
       rwSetStage(e, 'loose', f1);
@@ -1340,6 +1337,64 @@ agendaRegisterKind('roadwork', {
   resume: t => rwRunTask(t)
 });
 
+// --- The crushed base he tips (BUG-820) --------------------------------------------------------------------
+// It is the same stone everywhere: in the box, falling out of it, as the heap and spread (RW_STAGE_LOOK.loose). It was brown earth till the grader came
+// (still: false, the picture goes with the truck)
+function rwStoneMat() { return typeof floorMaterial === 'function' ? floorMaterial('gravel', { color: RW_STAGE_LOOK.loose.color, still: false }) : new THREE.MeshStandardMaterial({ color: RW_STAGE_LOOK.loose.color, roughness: 1 }); }
+function rwStoneIn(truck) { truck.load = 1; truck.stone = true; delete truck.rock; if (typeof renderVehicles3D === 'function') renderVehicles3D(); }
+function rwStoneOut(truck) { truck.load = 0; delete truck.stone; if (typeof renderVehicles3D === 'function') renderVehicles3D(); }
+// The load in the box is stone, or earth again (js/plants.js asks every frame)
+function rwStoneLoad(mesh, on) {
+      const D = mesh.userData; if (on === Boolean(D.earthMat)) return;
+      if (on) { D.earthMat = mesh.material; mesh.material = rwStoneMat(); } else { mesh.material = D.earthMat; D.earthMat = null; }
+    }
+// A shovelful of it falling from the box's tail to the heap
+let rwStones = null;
+function rwStoneFall(from, to, turn) {
+      if (typeof scene === 'undefined' || !scene || typeof keloTween !== 'function' || typeof shotRockMesh !== 'function') return;
+      if (!rwStones) { const at = []; for (let i = 0; i < 46; i++) { const r = k => { const s = Math.sin(i * 12.9898 + k * 78.233) * 43758.5; return s - Math.floor(s); }; at.push([(r(1) - 0.5) * 0.7, (r(2) - 0.5) * 1.1, (r(3) - 0.5) * 2.6, 0.03 + r(4) * 0.06]); } rwStones = shotRockMesh(at, 'crushed stone falling'); rwStones.castShadow = false; }
+      const s = rwStones.clone(), y1 = getIslandGroundHeight(to.x, to.z) + 0.15, drop = Math.max(0.2, from.y - y1); s.rotation.y = turn; s.position.copy(from); scene.add(s);
+      keloTween(Math.sqrt(2 * drop / 16) * 1000, k => { s.position.set(from.x + (to.x - from.x) * k, from.y - drop * k * k, from.z + (to.z - from.z) * k); s.scale.y = 0.6 + 0.9 * k; }).then(() => scene.remove(s));
+    }
+// Its heap: the ground is raised there (js/earthworks.js) and the road remembers by how much, cell by cell (c: x, z, hundredths of a unit in turn), so that the
+// grader takes it down again to the very ground there was. k: how much of it still lies there
+function rwHeapAdd(e, at, r, vol) {
+      const n = Math.ceil(r / EARTH_CELL) + 1, gx = Math.floor(at.x / EARTH_CELL), gz = Math.floor(at.z / EARTH_CELL), was = [];
+      for (let i = -n; i <= n; i++) for (let j = -n; j <= n; j++) was.push([gx + i, gz + j, Math.round(earthCell(gx + i, gz + j) * 100)]);
+      const h = vol * 3 / (Math.PI * r * r); earthAdd(at.x, at.z, r, h);
+      if (!e) return;
+      const H = e.heaps || (e.heaps = []); let L = H.find(q => q.k === 1 && Math.hypot(q.x - at.x, q.z - at.z) < 0.05);
+      if (!L) H.push(L = { x: Math.round(at.x * 100) / 100, z: Math.round(at.z * 100) / 100, r, k: 1, c: [] });
+      const sum = new Map(); for (let i = 0; i < L.c.length; i += 3) sum.set(L.c[i] + ',' + L.c[i + 1], L.c[i + 2]);
+      for (const [x, z, w] of was) { const d = Math.round(earthCell(x, z) * 100) - w; if (d) sum.set(x + ',' + z, (sum.get(x + ',' + z) || 0) + d); }
+      L.c = [...sum].flatMap(([q, d]) => [...q.split(',').map(Number), d]);
+      rwRender(e);
+    }
+// The grader has come as far as f: what lay behind its blade is down
+function rwHeapsSpread(e, f, done = false) {
+      if (!e.heaps || !e.heaps.length) return;
+      const len = Math.hypot(e.toX - e.x, e.toZ - e.z) || 1, at = f * len; let moved = false;
+      for (const L of e.heaps) {
+        const s = ((L.x - e.x) * (e.toX - e.x) + (L.z - e.z) * (e.toZ - e.z)) / len;
+        const k = done && (f >= 1 || s < at + L.r) ? 0 : Math.max(0, Math.min(L.k, (s + L.r - at) / (2 * L.r)));
+        if (L.k - k < 0.02 && k > 0) continue;
+        for (let i = 0; i < L.c.length; i += 3) earthSet(L.c[i], L.c[i + 1], earthCell(L.c[i], L.c[i + 1]) - (Math.round(L.c[i + 2] * L.k) - Math.round(L.c[i + 2] * k)) / 100);
+        L.k = k; moved = true; earthVersion++; earthDirty(L.x, L.z, L.r + 1); earthFlush(true);
+      }
+      if (moved) { e.heaps = e.heaps.filter(L => L.k > 0); if (!e.heaps.length) delete e.heaps; }
+    }
+// The stone over the raised ground, its rim a little uneven and down in the ground round it
+function rwHeapGeo(L) {
+      const rings = 9, n = 28, pos = [L.x, getIslandGroundHeight(L.x, L.z) + 0.09, L.z], idx = [];
+      for (let i = 1; i <= rings; i++) for (let j = 0; j < n; j++) {
+        const a = j / n * Math.PI * 2, d = L.r * 1.06 * i / rings * (1 + 0.07 * i / rings * Math.sin(a * 5 + L.x) + 0.04 * i / rings * Math.sin(a * 11 + L.z)), x = L.x + Math.cos(a) * d, z = L.z + Math.sin(a) * d;
+        pos.push(x, getIslandGroundHeight(x, z) + (i === rings ? -0.04 : 0.085 + 0.022 * Math.sin(i * 7.3 + j * 4.1)), z);
+        const o = 1 + (i - 1) * n + j, p = 1 + (i - 1) * n + (j + 1) % n;
+        if (i === 1) idx.push(0, p, o); else idx.push(o - n, p - n, o, p - n, p, o);
+      }
+      const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(new Float32Array(pos.length / 3 * 2), 2)); g.setIndex(idx); g.computeVertexNormals(); return g;
+    }
+
 // --- Drawing his road at each stage ------------------------------------------------------------------------
 // floor: which ground it is (js/floors.js: real size, wet in the rain, snow on it in winter)
 const RW_SHOULDER = 0.6;                     // the gravel past the asphalt on each side, 37 cm: the base is laid that much wider
@@ -1534,6 +1589,7 @@ function proRoadMesh(e) {
       };
       strip(cur, 0, prog);
       if (prev) strip(prev, prog, 1);
+      for (const L of e.heaps || []) { const m = new THREE.Mesh(rwHeapGeo(L), rwMat('loose', RW_STAGE_LOOK.loose)); m.name = 'road bed'; m.receiveShadow = true; g.add(m); }   // (the base he has tipped: stone)
       // The gravel shoulders beside the asphalt, down to the ground (before it the base lies as wide, RW_STAGE_LOOK)
       const paved = ['primed', 'hot', 'asphalt'].includes(cur) || ['primed', 'hot', 'asphalt'].includes(prev), side = (geo, key, look, name) => { if (geo) g.add(Object.assign(new THREE.Mesh(geo, rwMat(key, look)), { name, receiveShadow: true, renderOrder: -2, userData: { castLocked: true, noShadow: true } })); };   // (drawn before the ground (js/roads.js: -1) and solid, its edge a grain, not a haze: the ground under it is not worked out as well. As a layer over it, it cost 7 to 12 % of a frame)
       if (paved && !e.runway) side(rwVergeGeo(e, W, [[-0.12, 0.036, 0xa59a86, 1], [0.05, 0.05, 0xa59a86, 1], [0.4, 0.034, 0x9a8f7c, 1], [RW_SHOULDER + 0.06, 0.004, 0x877c69, 1]], 1.1, (s, d) => ({ out: rwWaver(d * 2.1, s) * 0.07, up: 1, on: 1 })), 'shoulder', { floor: 'gravel', color: 0xffffff, extra: { vertexColors: true } }, 'road shoulder');
@@ -1710,8 +1766,10 @@ async function rwyBaseSection(t) {
         if (!truck) return false;
         if (!(await rwDrive(truck, rwStockpileSpot(), 'Loading crushed base at the stockpile'))) return 'unreachable';
         await rwWorkMinutes(1 + Math.min(share, RW_BASE_LOAD_T) / 3);
+        rwStoneIn(truck);
         if (!(await rwDrive(truck, rwAlong(e, f0, -J.width * 0.3), 'Hauling crushed base to the runway'))) return 'unreachable';
-        if ((await rwTipTruck(truck)) === false) return 'unreachable';
+        if ((await rwTipTruck(truck, false, e)) === false) return 'unreachable';
+        rwStoneOut(truck);
         rwUse('base', share); rwUsedFor(J, 'base', share);
         rwSetStage(e, 'loose', f1);
         J.baseTipped[sec] = true;

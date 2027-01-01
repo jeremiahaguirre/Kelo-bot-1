@@ -235,22 +235,25 @@ function gradeRefreshAt(x, z, r) {
     }
 function gradeTint(x, z, r) {
       if (!terrainGroundMesh) return;
-      const geo = terrainGroundMesh.geometry, pos = geo.attributes.position, col = geo.attributes.color;
-      if (!col) return;
-      const ox = terrainGroundMesh.position.x, oz = terrainGroundMesh.position.z, c = new THREE.Color();
-      let any = false;
-      for (let i = 0; i < pos.count; i++) {
-        const vx = pos.getX(i) + ox, vz = pos.getZ(i) + oz;
-        if (Math.abs(vx - x) > r || Math.abs(vz - z) > r) continue;
-        gradeRaiseAt(vx, vz, 0);
-        if (gradeParts.wr > 0.04) {
-          c.copy(gradeLoose);
-          if (typeof mottleGround === 'function') mottleGround(c, vx, vz, 0.12);
-          col.setXYZ(i, c.r, c.g, c.b);
-          any = true;
+      const c = new THREE.Color();
+      for (const mesh of [terrainGroundMesh, ...(typeof groundPatchMeshes === 'function' ? groundPatchMeshes() : [])]) {
+        const geo = mesh.geometry, pos = geo.attributes.position, col = geo.attributes.color;
+        if (!col) continue;
+        const ox = mesh.position.x, oz = mesh.position.z;
+        let any = false;
+        for (let i = 0; i < pos.count; i++) {
+          const vx = pos.getX(i) + ox, vz = pos.getZ(i) + oz;
+          if (Math.abs(vx - x) > r || Math.abs(vz - z) > r) continue;
+          gradeRaiseAt(vx, vz, 0);
+          if (gradeParts.wr > 0.04) {
+            c.copy(gradeLoose);
+            if (typeof mottleGround === 'function') mottleGround(c, vx, vz, 0.12);
+            col.setXYZ(i, c.r, c.g, c.b);
+            any = true;
+          }
         }
+        if (any) col.needsUpdate = true;
       }
-      if (any) col.needsUpdate = true;
     }
 function gradeRefreshRoad(e) {
       const cx = (e.x + e.toX) / 2, cz = (e.z + e.toZ) / 2, r = Math.hypot(e.toX - e.x, e.toZ - e.z) / 2 + 8;

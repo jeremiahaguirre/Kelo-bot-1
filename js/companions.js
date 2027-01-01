@@ -1870,36 +1870,41 @@ function companionBallReflect(ball) {
       ball.vx *= 0.8; ball.vz *= 0.8;
     }
 
+// One step of the ball on its own: in the air, bouncing, rolling to where it lies
+function companionBallStep(ball, dt, F) {
+      if (ball.state === 'flight') {
+        ball.vy -= COMPANION_G * dt;
+        // A wall, post or trunk in the way: it bounces off (everything solid at home stands taller than
+        // a thrown ball flies: the house walls are 3.6 units)
+        companionBallMoveXZ(ball, dt, F);
+        ball.y += ball.vy * dt;
+        const wet = companionInWater(ball.x, ball.z);
+        const floor = wet ? (typeof WATER_LEVEL === 'number' ? WATER_LEVEL : -0.18) + COMPANION_BALL_R * 0.4 : companionGroundY(ball.x, ball.z) + COMPANION_BALL_R;
+        if (ball.y <= floor) {
+          ball.y = floor;
+          if (wet) { ball.vx = 0; ball.vy = 0; ball.vz = 0; ball.state = 'float'; }   // it floats where it came down
+          else if (Math.abs(ball.vy) * COMPANION_BALL_BOUNCE > 1.2) { ball.vy = -ball.vy * COMPANION_BALL_BOUNCE; ball.vx *= 0.8; ball.vz *= 0.8; F.bounces++; }
+          else { ball.vy = 0; ball.state = 'roll'; }
+        }
+      } else {
+        const v = Math.hypot(ball.vx, ball.vz);
+        const nv = Math.max(0, v - COMPANION_BALL_ROLL_DECEL * dt);
+        if (nv <= 0.02) { ball.vx = 0; ball.vz = 0; ball.state = 'rest'; }
+        else { ball.vx *= nv / v; ball.vz *= nv / v; }
+        const nx = ball.x + ball.vx * dt, nz = ball.z + ball.vz * dt;
+        // Off a wall it rolls back a little; at the water's edge (or the pit's rim) it stops
+        if (companionNoGo(nx, nz)) { ball.vx = 0; ball.vz = 0; ball.state = 'rest'; }
+        else companionBallMoveXZ(ball, dt, F);
+        ball.y = companionGroundY(ball.x, ball.z) + COMPANION_BALL_R;
+        ball.roll += v * dt / COMPANION_BALL_R;
+      }
+    }
+
 function companionFetchFrame(p, dt, petGy) {
       const F = companionFetch, ball = F.ball, S = p.species;
       if (ball.state === 'kelo') companionBallHand(ball);
       else if (ball.state === 'flight' || ball.state === 'roll') {
-        if (ball.state === 'flight') {
-          ball.vy -= COMPANION_G * dt;
-          // A wall, post or trunk in the way: it bounces off (everything solid at home stands taller than
-          // a thrown ball flies: the house walls are 3.6 units)
-          companionBallMoveXZ(ball, dt, F);
-          ball.y += ball.vy * dt;
-          const wet = companionInWater(ball.x, ball.z);
-          const floor = wet ? (typeof WATER_LEVEL === 'number' ? WATER_LEVEL : -0.18) + COMPANION_BALL_R * 0.4 : companionGroundY(ball.x, ball.z) + COMPANION_BALL_R;
-          if (ball.y <= floor) {
-            ball.y = floor;
-            if (wet) { ball.vx = 0; ball.vy = 0; ball.vz = 0; ball.state = 'float'; }   // it floats where it came down
-            else if (Math.abs(ball.vy) * COMPANION_BALL_BOUNCE > 1.2) { ball.vy = -ball.vy * COMPANION_BALL_BOUNCE; ball.vx *= 0.8; ball.vz *= 0.8; F.bounces++; }
-            else { ball.vy = 0; ball.state = 'roll'; }
-          }
-        } else {
-          const v = Math.hypot(ball.vx, ball.vz);
-          const nv = Math.max(0, v - COMPANION_BALL_ROLL_DECEL * dt);
-          if (nv <= 0.02) { ball.vx = 0; ball.vz = 0; ball.state = 'rest'; }
-          else { ball.vx *= nv / v; ball.vz *= nv / v; }
-          const nx = ball.x + ball.vx * dt, nz = ball.z + ball.vz * dt;
-          // Off a wall it rolls back a little; at the water's edge (or the pit's rim) it stops
-          if (companionNoGo(nx, nz)) { ball.vx = 0; ball.vz = 0; ball.state = 'rest'; }
-          else companionBallMoveXZ(ball, dt, F);
-          ball.y = companionGroundY(ball.x, ball.z) + COMPANION_BALL_R;
-          ball.roll += v * dt / COMPANION_BALL_R;
-        }
+        companionBallStep(ball, dt, F);
       } else if (ball.state === 'mouth') {
         const reach = 0.78 * S.scale;
         ball.x = p.pos.x + Math.sin(p.heading) * reach;
@@ -1968,14 +1973,32 @@ function pickFetchLandingSpot(origin, throwNo) {
         return true;
       };
       const base = throwNo * 2.1;
+      let first = null, looked = 0;
       for (let attempt = 0; attempt < 48; attempt++) {
         const ang = base + attempt * 2.399;   // round the compass, a different way each throw
         const dist = 5 + ((attempt * 0.618 + throwNo * 0.3) % 1) * 8;
         const x = origin.x + Math.sin(ang) * dist;
         const z = origin.z + Math.cos(ang) * dist;
-        if (valid(x, z)) return { x, z };
+        if (!valid(x, z)) continue;
+        const land = { x, z };
+        if (!first) first = land;
+        if (looked++ >= FETCH_LOOKS) break;
+        if (fetchRestsFree(origin, land)) return land;
       }
-      return null;
+      return first;
+    }
+// Where the ball comes to lie when he throws it there: in the open, with room round it for the dog's nose. It bounces and rolls on for 6 units and more;
+// the first throw of every game rolled in beside something by the house, the dog ran round it for 25 s and he had to fetch the ball himself
+const FETCH_LOOKS = 16, FETCH_ROOM = 1.3, FETCH_HAND = { up: 2.6, ahead: 0.45 };   // (his hand as he lets go)
+function fetchRestsFree(origin, land) {
+      if (typeof worldObstacles === 'undefined') return true;
+      const k = FETCH_HAND.ahead / (Math.hypot(land.x - origin.x, land.z - origin.z) || 1), from = { x: origin.x + (land.x - origin.x) * k, y: companionGroundY(origin.x, origin.z) + FETCH_HAND.up, z: origin.z + (land.z - origin.z) * k };
+      const ball = { ...from, state: 'flight', roll: 0 }, F = {}, all = worldObstacles;
+      companionThrowVelocity(from, land, ball);
+      const near = all.filter(o => Math.hypot(o.x - origin.x, o.z - origin.z) - (o.hw !== undefined ? Math.hypot(o.hw, o.hd || 0) : o.r || 0) < 26);
+      worldObstacles = near;
+      try { for (let i = 0; i < 600 && (ball.state === 'flight' || ball.state === 'roll'); i++) companionBallStep(ball, 1 / 30, F); } finally { worldObstacles = all; }
+      return ball.state === 'rest' && companionMinObstacleDist(ball.x, ball.z, null, near) > FETCH_ROOM && (typeof segmentClear !== 'function' || segmentClear(origin.x, origin.z, ball.x, ball.z, COMPANION_NOWHERE));
     }
 
 // The launch speed for a throw from height h0 to a spot d away at 35° (gravity only)

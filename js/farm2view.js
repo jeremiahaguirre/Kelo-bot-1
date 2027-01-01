@@ -446,7 +446,7 @@ function farm2StepSprite(s, dt, now, lv, night) {
           // (on the way with the herd, one after another through a gate: the nearest to it goes, the next stands till she has room. All at once each gave way to
           // the others, and four of six turned about before the pen's gate for a minute and a half)
           if (big && wp && !(s.pass > 0) && s.area !== 'barn' && !s.barnTrip && cowQueue(s, wp, dist)) { s.mode = 'stand'; return 0; }
-          s.mode = 'walk'; s.g += (0 - s.g) * Math.min(1, dt * 3); if (wp && s.car && cowRoundCar(s, dt)) return 0;
+          s.mode = 'walk'; s.g += (0 - s.g) * Math.min(1, dt * 3); if (wp && s.car && cowRoundCar(s, dt)) return 0; if (big && wp && s.by && s.area !== 'barn' && !s.barnTrip && !(s.pass > 0) && cowRoundCow(s, dt)) return 0;
           // stand up first if lying, then turn toward it, and only then walk (no sliding sideways)
           if (s.lie > 0.05) { s.lie = Math.max(0, s.lie - dt * (big ? CATTLE.up : 0.6)); return 0; }
           const back = Boolean(wp && wp.back), want = back ? Math.atan2(dz, -dx) : Math.atan2(-dz, dx); let dh = want - s.h; while (dh > Math.PI) dh -= 6.283; while (dh < -Math.PI) dh += 6.283; if (s.round && Math.abs(dh) < 0.5) s.round = 0; if (s.round && dh * s.round < 0) dh += 6.283 * s.round;   // (round the other way, where another stands in her way)
@@ -509,7 +509,7 @@ function cowMay(s, x, z, h) {
       const him = cowHim(s, x, z, h); if (him < COW_ROOM && him < cowHim(s, s.x, s.z, s.h) - 1e-5) return false;   // (nor into him)
       if (!cowCarMay(s, x, z, h)) return false;   // (nor into a vehicle, held up for however long: BUG-718)
       if (s.pass > 0) return true;
-      for (const o of farm2V.big || []) { if (o === s || o.dead || o.boarded) continue; const d = cowGap(s, x, z, h, o); if (d < COW_ROOM * Math.min(s.sc, o.sc) && d < cowGap(s, s.x, s.z, s.h, o) - 1e-5) { s.by = o; return false; } }
+      for (const o of farm2V.big || []) { if (o === s || o.dead || o.boarded) continue; const d = cowGap(s, x, z, h, o); if (d < COW_ROOM * Math.min(s.sc, o.sc) && d < cowGap(s, s.x, s.z, s.h, o) - 1e-5) { s.by = o; s.byAt = performance.now(); return false; } }
       return true;
     }
 // The vehicles on the farm, as far down as she reaches: looked at four times a second, while one of them is on her feet. A cow knew him and the other cows, and
@@ -555,9 +555,31 @@ function cowBackFree(s, q, side) { const y = getIslandGroundHeight(s.x, s.z); re
 function cowRoundCar(s, dt) {
       const now = performance.now(); if (!s.car || !(now - s.carAt < 400)) { s.carS = 0; return false; }
       s.carS = (s.carS || 0) + dt; if (s.carS < COW_CAR.WAIT || s.carAsk > now) return false; s.carAsk = now + COW_CAR.AGAIN * 1000;
-      const v = s.car, U = FARM_U, far = (1.25 * s.sc + COW_CAR.ROOM) * U, side = (cowWide(s) + COW_CAR.ROOM + 0.1) * U; let j = s.pi; while (j < s.path.length - 1 && cowCar(s, s.path[j].x, s.path[j].z, s.h) < COW_CAR.ROOM + 0.2) j++;
+      const way = cowWayRound(s, s.car, (x, z, h, more = 0) => cowCar(s, x, z, h) < COW_CAR.ROOM + more); s.car = null; if (!way) return false; s.carS = 0; return true;
+    }
+// Held up by another that stands or lies in her way: round her in the same manner; with no room for that the other gets up and makes way. Every step towards her was
+// undone by the push apart, so the minute and a half for a knot never ran out either: a calf stood before a cow lying by the trailer for the dealer's ten minutes
+const COW_BY = { WAIT: 1.5, AGAIN: 4, UP: 2 };
+function cowRoundCow(s, dt) {
+      const now = performance.now(), o = s.by; if (!o || !(now - s.byAt < 1500) || o.dead || o.boarded) { s.byS = s.byNo = 0; return false; }
+      s.byS = (s.byS || 0) + dt; if (s.byS < COW_BY.WAIT || s.byAsk > now || o.path.length > o.pi || s.held > Date.now()) return false; s.byAsk = now + COW_BY.AGAIN * 1000;
+      const U = FARM_U, ux = Math.cos(o.h), uz = -Math.sin(o.h), a = o.x * ux + o.z * uz, c = o.z * ux - o.x * uz, L = 1.3 * o.sc * U, W = cowWide(o) * U, v = { ux, uz, O: { a0: a - L, a1: a + L, c0: c - W, c1: c + W } };
+      const hit = (x, z, h, more = 0) => { if (cowCar(s, x, z, h) < COW_CAR.ROOM + more) return true; for (const q of farm2V.big || []) if (q !== s && !q.dead && !q.boarded && cowGap(s, x, z, h, q) < COW_ROOM * Math.min(s.sc, q.sc) + 0.03 + more) return true; return false; };
+      if (cowWayRound(s, v, hit)) { s.by = null; s.byS = s.byNo = 0; return true; }
+      if ((s.byNo = (s.byNo || 0) + 1) >= COW_BY.UP && !(o.held > Date.now()) && o.area !== 'barn' && o.area !== 'milk' && o.area !== 'trailer') { cowMakeWay(o, s); s.byNo = 0; }
+      return false;
+    }
+// Up, and to the place in her pen that lies furthest off the other's way (she walks there as always: into nobody)
+function cowMakeWay(o, s) {
+      const A = farm2Areas(), r = A[o.area] || A.pen, pad = Math.min(farm2AreaPad(o.kind), (r.x1 - r.x0) / 2 - 0.1, (r.z1 - r.z0) / 2 - 0.1), w = s.path[s.pi], L = Math.hypot(w.x - s.x, w.z - s.z) || 1, ux = (w.x - s.x) / L, uz = (w.z - s.z) / L; let best = null;
+      for (let i = 0; i < 24; i++) { const p = farm2RandIn(r, pad), a = Math.max(0, Math.min(L, (p.x - s.x) * ux + (p.z - s.z) * uz)), off = Math.min(6, Math.hypot(p.x - s.x - ux * a, p.z - s.z - uz * a)) - 0.1 * Math.hypot(p.x - o.x, p.z - o.z); if (!best || off > best.off) best = { off, x: p.x, z: p.z }; }
+      o.hayAt = null; o.tx = best.x; o.tz = best.z; o.mode = 'walk'; o.stuck = 0;
+    }
+// Round a thing on the ground (ux, uz: the way it faces, O: its outline along that) to the first point of her way past it. hit: what she may not be in on it. True: her way goes round it now
+function cowWayRound(s, v, hit) {
+      const U = FARM_U, far = (1.25 * s.sc + COW_CAR.ROOM) * U, side = (cowWide(s) + COW_CAR.ROOM + 0.1) * U; let j = s.pi; while (j < s.path.length - 1 && hit(s.path[j].x, s.path[j].z, s.h, 0.2)) j++;
       const at = (a, c) => ({ x: a * v.ux - c * v.uz, z: a * v.uz + c * v.ux }), O = v.O, corners = far => [at(O.a0 - far, O.c0 - far), at(O.a1 + far, O.c0 - far), at(O.a1 + far, O.c1 + far), at(O.a0 - far, O.c1 + far)], to = s.path[j];
-      const ok = (p, q) => { const L = Math.hypot(q.x - p.x, q.z - p.z), n = Math.max(1, Math.ceil(L / 0.6)), h = Math.atan2(-(q.z - p.z), q.x - p.x), y = getIslandGroundHeight(p.x, p.z); for (let i = 1; i <= n; i++) { const x = p.x + (q.x - p.x) * i / n, z = p.z + (q.z - p.z) * i / n; if (cowCar(s, x, z, h) < COW_CAR.ROOM) return false; if (typeof solidStill === 'function' && solidRoom(solidStill(x, z, y, side + 0.3), x, z, y, side).d < side - 0.02) return false; } return true; };
+      const ok = (p, q) => { const L = Math.hypot(q.x - p.x, q.z - p.z), n = Math.max(1, Math.ceil(L / 0.6)), h = Math.atan2(-(q.z - p.z), q.x - p.x), y = getIslandGroundHeight(p.x, p.z); for (let i = 1; i <= n; i++) { const x = p.x + (q.x - p.x) * i / n, z = p.z + (q.z - p.z) * i / n; if (hit(x, z, h)) return false; if (typeof solidStill === 'function' && solidRoom(solidStill(x, z, y, side + 0.3), x, z, y, side).d < side - 0.02) return false; } return true; };
       // (with her nose at it every first leg swung her side into it, and she stood there for as long as it did: then a step or two backwards first)
       let best = null, back = 0, me = { x: s.x, z: s.z };
       for (; back <= 3 && !best; back++) {
@@ -571,8 +593,8 @@ function cowRoundCar(s, dt) {
       }
       }
       }
-      s.car = null; if (!best) return false;
-      s.path.splice(s.pi, j - s.pi, ...best.pts); s.carS = 0; return true;
+      if (!best) return false;
+      s.path.splice(s.pi, j - s.pi, ...best.pts); return true;
     }
 // A spot in r to go to with nobody on it or on the straight way there; null: none found now
 function cowSpot(s, r, pad, pick) {

@@ -1175,7 +1175,7 @@ function drvEdgeRouteBy(from, to, me, not) {
         if (currentPathPartial) return none();
       }
       let grid;
-      S.edgeStart = out;   // (it is not there yet: no turning round at the edge)
+      S.edgeStart = out || Boolean(S.overGrid);   // (it is not there yet: no turning round at the edge)
       try { grid = drvGridRoute(out ? gate : from, out ? to : gate); } finally { S.edgeStart = false; }
       if (!grid || !grid.length || currentPathPartial) { if (road) not.push(gate); return none(); }
       drvNote('edge-route', { gate: [+gate.x.toFixed(1), +gate.z.toFixed(1)], road: Boolean(road) });
@@ -1594,6 +1594,22 @@ function drvRingOut(base, from, to, me) {
       currentPathPartial = false;
       return null;
     }
+// Both ends past the grid's edge, on different sides of it, and the way out there much longer than straight over: on to it beside him, over it by its own
+// planner and out by the road. Turned round at the meadow the mixer stood a unit past the west edge, its next stop past the east one: no way over the
+// grid was ever asked for, and it drove home round the north, 356 u for 215. (overGrid: to no turning spot first, it has just turned: that was a circle of 72 u.) The way, or null: the one out there is no detour, or there is none over it
+const DRV_OVER = { detour: 1.35, lead: 40 };
+function drvOverGrid(from, to, me, out) {
+      if (!me.v || me.kind === 'boat' || me.artic || !pathOffGrid(from) || !pathOffGrid(to) || drvSameSide(from, to)) return null;
+      if (out <= DRV_OVER.detour * Math.hypot(to.x - from.x, to.z - from.z) || (typeof laTrip !== 'undefined' && laTrip.inLA) || pathPassRoute(from, to)) return null;
+      const on = pathGridEdge(from); if (Math.hypot(on.x - from.x, on.z - from.z) > DRV_OVER.lead) return null;
+      let way = null; currentPathPartial = false;
+      try { const lead = drvOffGridPath(pathOffGridLeg, from, on, me); if (lead && lead.length && !currentPathPartial) { drvState.overGrid = true; const rest = drvEdgeRoute(on, to, me); if (rest && rest.length && !currentPathPartial) way = [...lead, ...rest]; } }
+      catch (e) { if (e === DRV_LATER) throw e; console.warn('driving.js over the grid:', e); } finally { drvState.overGrid = false; }
+      currentPathPartial = false;
+      if (!way || drvWayLen(from, way) >= out) return null;
+      drvNote('over-grid', { len: Math.round(drvWayLen(from, way)), round: Number.isFinite(out) ? Math.round(out) : null });
+      return way;
+    }
 if (typeof findPath === 'function') {
   const drvBaseFindPath = findPath;
   findPath = function (from, to) {
@@ -1627,7 +1643,11 @@ if (typeof findPath === 'function') {
         try { edge = me.v && me.kind !== 'boat' && !me.artic && pathOffGrid(from) !== pathOffGrid(to) ? drvEdgeRoute(from, to, me) : null; } catch (e) { if (e === DRV_LATER) throw e; console.warn('driving.js edge route:', e); currentPathPartial = false; }
         if (edge) drvRingLeft(from, to);
         if (!edge) { let round = null; try { round = pathOffGrid(from) !== pathOffGrid(to) ? drvAroundOutside(from, to, me) : null; } catch (e) { if (e === DRV_LATER) throw e; console.warn('driving.js round outside:', e); currentPathPartial = false; } if (round) return round; }
-        return edge || drvOffGridPath(drvBaseFindPath, from, to, me);
+        if (edge) return edge;
+        const round = drvOffGridPath(drvBaseFindPath, from, to, me), shut = currentPathPartial;
+        const over = drvOverGrid(from, to, me, round && round.length && !shut ? drvWayLen(from, round) : Infinity);
+        if (over) return over;
+        currentPathPartial = shut; return round;
       }
       // (on the bridge now, or going to a place on it: by its road there too, though both are on the grid)
       if (me.v && me.kind !== 'boat' && (drvChainOnBridge(from) || drvChainOnBridge(to))) {

@@ -114,9 +114,10 @@ function farmCard() {
       return back;
     }
 // Says what he does now. The function it returns gives the card back what it said before, for a short act in the middle of
-// something longer (a gate, fuel, a hitch); once something else is on the card it leaves that alone.
+// something longer (a gate, fuel, a hitch); once something else is on the card it leaves that alone. (had: that card is the farm's own again, farmWayCard:
+// after the gate he stood "Off to work on the farm" for as long as he waited for the hauler)
 function farmSay(title, emoji, speech) {
-      const before = farmCard();
+      const before = farmCard(), had = farmSay.mine;
       state.currentLocKey = 'custom';
       state.customPlaceName = 'his farm';
       state.moodEmoji = emoji || '🌾';
@@ -124,7 +125,7 @@ function farmSay(title, emoji, speech) {
       if (speech) state.speechBubble = clipSaid(String(speech), 400);
       if (typeof renderAllUI === 'function') renderAllUI();
       const mine = farmSay.mine = state.moodTitle;
-      return () => { if (state.moodTitle === mine) before(); else keloAsideOver(mine, before.was); };
+      return () => { if (state.moodTitle === mine) { before(); if (farmSay.mine === mine) farmSay.mine = had; } else keloAsideOver(mine, before.was); };
     }
 // On his way in a farm job with the card of what he did before it still up: the way's own card. "Stored framing kit" stayed while he fetched the tractor
 // and drove out with it (BUG-566)

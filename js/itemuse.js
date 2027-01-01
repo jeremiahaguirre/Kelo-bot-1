@@ -523,7 +523,7 @@ async function eatStoredFood(name = storedFoodName(), originLabel = 'Hungry') {
         state.speechBubble = taste ? taste.text : `That ${plain} hit the spot.`;
         if (!drink && before < 45 && typeof discoverNeed === 'function' && !(typeof knows === 'function' && knows('food'))) discoverNeed('food', `I ate some of my ${plain} and the fog in my head lifted.`);
         const r = useUpItem(name, 1, { why: drink ? 'with a drink' : 'at a meal' });
-        if (!r.ranOut) state.speechBubble += ` (${supplyNote(name) || 'some'} left.)`;
+        if (!r.ranOut) state.speechBubble += ` (${supplyNote(name) || 'some left'}.)`;
         savePersistentBrainState();
         renderAllUI();
         return true;

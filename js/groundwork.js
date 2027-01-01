@@ -65,7 +65,7 @@ function missingForJob(key, job = GROUND_JOBS[key]) {
       if (!job) return [];
       return [
         ...job.tools.filter(t => !hasItem(t.re)).map(t => ({ ...t, kind: 'tool' })),
-        ...job.materials.filter(m => !hasItem(m.re)).map(m => ({ ...m, kind: 'material' }))
+        ...job.materials.filter(m => !(m.has ? m.has() : hasItem(m.re))).map(m => ({ ...m, kind: 'material' }))
       ];
     }
 

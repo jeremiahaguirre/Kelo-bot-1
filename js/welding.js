@@ -82,6 +82,14 @@ const WELD_CONSUMABLES = {
   }
 };
 
+// A gas cylinder he can take to the welder: on its rack, or one of his that no machine of the Workshop holds. The metal printer's argon counted as his welding
+// gas: he set off to weld his airplane's aluminium, no cylinder was there to fetch, and he dropped the job without a word (BUG-803)
+function weldGasOwned(re) {
+      const rig = state.weldSetup && state.weldSetup.cylinder, all = ownedItemNames(), free = n => n === rig || all.filter(q => q === n).length > (typeof keptInWorkshop === 'function' ? keptInWorkshop(n) : 0);
+      return all.find(n => re.test(n) && free(n)) || null;
+    }
+Object.values(WELD_CONSUMABLES).forEach(P => Object.values(P).forEach(list => list.forEach(m => { if (m.role === 'gas') m.has = () => weldGasOwned(m.re); })));
+
 // The metal itself: every weld uses some stock (bar, tube, angle and plate), ordered like the gas and wire
 const WELD_STOCK = {
   steel: { role: 'stock', re: /mild steel (bar|tube|stock|angle|plate)|steel (bar|tube|angle|square tube|flat bar)s?\b|steel stock bundle/i, ask: 'A bundle of mild steel stock (square tube, angle, flat bar and plate)', why: 'because every weld needs the steel itself: tube, angle, flat bar and plate to cut and fit' },
@@ -905,7 +913,9 @@ async function weldHeavyReady(key, name, P, say) {
       if (weldStanding(key, P, name).there) return true;
       const other = weldStanding(key, P);
       if (other.there && !(await heavyPlaceAt(other.H, heavyHomes(other.H.rec)[other.H.rec.home], 'home'))) return false;
-      const { H } = weldStanding(key, P, name);
+      // (its model may still be on its way: it was asked for in the same moment)
+      let { H } = weldStanding(key, P, name);
+      for (let i = 0; i < 60 && !H && heavyState().some(r => r.name === name); i++) { await weldWait(250); H = weldStanding(key, P, name).H; }
       if (!H) return false;
       state.moodTitle = say[0]; state.speechBubble = say[1];
       renderAllUI();
@@ -1195,7 +1205,7 @@ function weldDropCarried() {
 // Gear he needs this time, by role
 function weldGear(plan) {
       const out = {};
-      [...WELD_SAFETY, ...plan.consumables].forEach(m => { out[m.role] = { ...m, name: hasItem(m.re) }; });
+      [...WELD_SAFETY, ...plan.consumables].forEach(m => { out[m.role] = { ...m, name: m.has ? m.has() : hasItem(m.re) }; });
       return out;
     }
 
@@ -1837,7 +1847,7 @@ function useWeldSupplies(plan = weldLastPlan) {
       const s = weldSetupState();
       const used = [];
       plan.consumables.forEach(m => {
-        const name = hasItem(m.re);
+        const name = m.has ? m.has() : hasItem(m.re);
         if (!name) return;
         const before = typeof supplyOf === 'function' ? supplyOf(name) : null;
         const res = useUpItem(name, 1, { why: 'welding' });

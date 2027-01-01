@@ -1,3 +1,41 @@
+# Hands and mind #27 (2027-01-01), on fix/hands-mind23 (from #26's 74d9eb84). READ FIRST; #26's to #1's handoffs follow below. READY 17: section 4
+
+## 1. Done (cm in him, looks of half a second; before = #26's)
+| what | before | now |
+|---|---|---|
+| dump truck: no glass on the tank, he wiped bare metal | - | a hydraulic tank of its own behind the left steps (0.74 x 0.50 x 0.58 m, about 190 L), level gauge 254 mm between its bolts with scale and thermometer, filler on the sloping edge with a hinged cap, return filter head, straps. Sizes after common wet kits and Hydac FSA-254 from memory, est.: not looked up |
+| the oil in the glass | - | low before, none while drained, a little over the middle after (js/trackservice.js hydLevelOf, hydGlassAt) |
+| filling: nozzle at the truck's bare side | - | he turns the cap up, the nozzle goes into the neck, cap down again |
+| reading it | - | he wipes up and down, his hand goes aside toward the cab, his face to the glass (hydEyes) |
+| avid60120: sliding the sheet across | 14, 4 looks | no find. From the side as far as his arms go over the rail, the rest from the loading end |
+| KX308's tires: new shoe and grease gun off the lowest board | 25 | 9 (kneeling, upright: squat may be a number now, the most he bends, js/garage.js garageBendTo) |
+| stool, chair he made: thighs through the seat all the while he sat (not known before) | 14, 15.5 | 0.2, 2.9 (0.2 s on the way down) |
+| bench he made: through its end as he went to sit | 12, 0.6 s | 0.3: he comes to the front of it |
+| solder machine's lid | 24 | no find |
+| PolyJet part at the waterjet | 24 | no find; lifting its lid 12, 2 looks |
+| paste printer, spreading the paste | 15, 37 looks | no find |
+| Shopsaber, Laguna | not asked | vacuum tables: they have no clamps. Vacuuming the chips 5 and 6, 2 and 3 looks |
+| pickup's oil, under the lift | 23 | single looks to 14: nothing changed there, where the looks fall differs from run to run |
+
+Why the seats: his soles don't reach the ground from a stool or chair (seat 0.72 to 0.77 u); js/kelo-ik.js drew his feet down to it, through the seat. makerSeat.high: they hang. And a seat is measured on its real model now, not the plain one shown until it is loaded.
+The mixer and the low-loader: not in MAINT_HYD, they never get the hydraulic job, no card speaks of a glass: nothing changed.
+
+## 2. Times (same job alone, s; before, now)
+Dump truck's hydraulics 972 / 1001 (+3 %; live 944, so 6 % over live), KX308's 889 / 888, its tires 650 to 662 / 659, pickup's oil 833 / 838, avid60120 1606 / 1614.
+
+## 3. STILL WRONG
+1. The KX308 (and bulldozer, grader, heavy wrecker by the code) get the card "Reading the sight glass" too, and the KX308's model has no glass: he looks at its bare side there. Same way as the dump truck's would do: marks hydglass, hydfill and ctl_hydoil, ctl_hydcap in its script; js/trackservice.js hydGlassTick asks only kind truck.
+2. The dump truck's drain and filter still hang on a plain block under the middle of the frame, not under the new tank.
+3. KX308's hydraulics: rolling the oil up 13, 1 look. Line: looking at its screen 15 (1 look), AOI 6 to 13. Chair 2.9 on the way down.
+4. NOT done: annealer's lid, resin printers' covers (one to three looks each).
+
+Scenes: seat-in (his thighs in a seat), sheet22 takes CARD, BRIGHT, NEAR, CAMS, LOOSE now. Sheet: .claude/handoffs/hands-sheet-24.jpg (first picture two moments side by side; tank 1.45, excavator 1.5, pickup 1.1 times brighter, all at twice the game's exposure). Taken before the last model change (the oil's material); the gauge looked at again after it: the same.
+Blender here: numpy for Python 3.12 in PYTHONPATH (pip3 install --target <dir> --python-version 3.12 --only-binary=:all: 'numpy<2'); the old script rebuilt dumptruck.glb byte for byte first.
+
+## 4. Gates
+CODE = 38555bac07de9a4b27f0821ef6ba0740c1c8206a (after it only papers). Affected against 37fc73dc: 163 files, all passed (first round: one failed, the oil's new material was not in the surfaces table; it is among the small coloured parts now). Syntax, build:site, build:web, smoke (176 models, 0 page errors, 0 missing), live's six saves (dd79b23dd): 0 page errors, farms: nothing differs; quarry the same but for `notch`.
+Played on CODE: KX308's hydraulics to its end, the dump truck's for the pictures. The others on the builds of their changes. NOT run: full npm test, frame times, all 73 jobs again, LA.
+
 # Hands and mind #26 (2026-12-31), on fix/hands-mind22 (from #25's 2063679d). READ FIRST; #25's to #1's handoffs follow below. READY 16: section 4
 
 ## 1. Cured (cm in him, looks of half a second; live's from #25)

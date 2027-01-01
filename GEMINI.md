@@ -308,6 +308,7 @@ Audit (get_session usage, 2026-12-15): almost all cost is cache reads, the whole
 ## 5. Current status
 
 - 2026-12-28 UPDATE 4: Jeremiah approved the look of the rock drill and the quarry shift and of the new blast dust ("Yes" to both; not going live).
+- 2027-01-01 08:10 UTC Whole-farm save: no loss. What once differed fits bought hay going from the stock onto the stack when he looks for feed (5000 + 12 bales to 0 + 5012); scripts/live-old-save.cjs now names what differs and counts both together (Join #24; 21 loads on round 19, 6 on live). Round 19 waits for fix/early-count, fix/early-count2 second READY, fix/watch3 READY 3b (Explore at the rail bridge).
 - 2027-01-01 07:45 UTC Hands READY 16 (fix/hands-mind22 37fc73dc7) named for round 19; Hands #27 (fix/hands-mind23): a real sight glass on the dump truck's tank, last touches.
 - 2027-01-01 07:30 UTC Watch #3 READY 3 (fix/watch3 d1f9e17a2: BUG-785, 794 rest, 809 to 812) named for round 19; both home days watched to midnight, good. Still to come for round 19: fix/early-count (BUG-805, 791, 796), fix/early-count2 second READY (803, 806), BUG-807 and 808 (Join #24), Hands #26 if in time.
 - 2027-01-01 07:10 UTC GROWN LIST played (280 entries but for road:new's paving): 0 let through, nothing worse than live; ordinary list 473 of 618. Cures on the way to round 19: BUG-805 (gloves counted as a thing in the way of what he pushes), 803, 806, 791, 796 (fix/early-count, fix/early-count2), 785 (fix/watch3).

@@ -345,7 +345,9 @@ const PUSH_AGAIN = { tries: 4, ms: 2000 };
 async function pushWalkOn(x, z) {
       for (let n = 1; ; n++) {
         const held = pushHeld; if (await pushWalk(x, z)) return true;
-        if (n >= PUSH_AGAIN.tries || pushHeld !== held || state.isSleeping) return false;
+        // (only held with what he pushes. Sent somewhere else meanwhile, or on foot without it, the job stops as ever)
+        const t = state.targetPos, sent = !t || Math.hypot(t.x - x, t.z - z) > 1;
+        if (n >= PUSH_AGAIN.tries || !held || pushHeld !== held || sent || state.isSleeping) return false;
         if (typeof pushRoute !== 'undefined') pushRoute = null;
         await sleep(PUSH_AGAIN.ms);
       }

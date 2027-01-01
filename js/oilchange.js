@@ -1057,7 +1057,8 @@ async function oilChange(ctx, H) {
         if (!indoorTrip.active) return false;
         if (!(await oilPanOut(ctx))) return false;
       }
-      await ctx.walk(H.nose.x, H.nose.z);
+      // (on the floor with its tank on another side: nothing to let down here, and no hood)
+      if (!(S.tank && S.mode === 'floor')) await ctx.walk(H.nose.x, H.nose.z);
       await H.down();
       oilRigGone();
       J.stream = mmCyl(oilKit.root, 0.02, 1, 'oil', 0, 0, 0); J.stream.visible = false;
@@ -1069,8 +1070,7 @@ async function oilChange(ctx, H) {
       if (J.hyd) await hydCheck(ctx, S.look ? null : H.nose); else await oilCheck(ctx, H.bay, H.nose);
       const back = J.jugBack || J.dollyBack;
       if (back) await back();
-      await ctx.walk(H.nose.x, H.nose.z);
-      await H.hoodTo(0);
+      if (!S.tank) { await ctx.walk(H.nose.x, H.nose.z); await H.hoodTo(0); }
       oilMark(v, 'all');   // (kept till the job is booked, js/garage.js finish: a reload before that did all of it again)
       return true;
     }

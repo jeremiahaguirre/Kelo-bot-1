@@ -1,10 +1,10 @@
 {
   "format": "kelo1-growth",
   "version": 1,
-  "updatedAt": "2027-01-01T07:15:09.883Z",
-  "runs": 113,
+  "updatedAt": "2027-01-02T06:46:35.839Z",
+  "runs": 114,
   "curiosities": [
-    "Algospongia"
+    "Anthracoporellopsidae"
   ],
   "entries": [
     {
@@ -3960,6 +3960,38 @@
       },
       "shapeFrom": "Agronomy",
       "nextCuriosity": "Algospongia",
+      "coreMemory": null
+    },
+    {
+      "id": "dream-1798872395839",
+      "at": 1798872395839,
+      "brain": "procedural",
+      "topic": "Algospongia",
+      "title": "Dreaming of Algae",
+      "text": "Dear Diary, while nobody was around I looked up \"Algospongia\" and drifted from Algospongia to Algae. Algae are any of a large and diverse group of photosynthetic organisms. I keep turning it over in my head.",
+      "read": [
+        {
+          "title": "Algospongia",
+          "url": "https://en.wikipedia.org/wiki/Algospongia",
+          "extract": "Algospongia is a class of small, calcified fossil organisms of uncertain taxonomic position, assigned in a comprehensive 2010 review to \"Animalia\" incertae sedis, but both prior to and post that to an unnamed phylum of Algae; other workers simply list them as Problematica, a term"
+        },
+        {
+          "title": "Algae",
+          "url": "https://en.wikipedia.org/wiki/Algae",
+          "extract": "Algae are any of a large and diverse group of photosynthetic organisms. It excludes the land plants (embryophytes). Such organisms range from microscopic unicellular microalgae to seaweeds, multicellular macroalgae which may grow up to 50 metres (160 ft) in length. Most algae are"
+        }
+      ],
+      "concept": {
+        "name": "Algospongia Algae Rhythm",
+        "emoji": "🧩",
+        "definition": "The idea that algospongia and algae share a hidden pattern.",
+        "builtFrom": [
+          "Algospongia",
+          "Algae"
+        ]
+      },
+      "shapeFrom": "Algae",
+      "nextCuriosity": "Anthracoporellopsidae",
       "coreMemory": null
     }
   ]
